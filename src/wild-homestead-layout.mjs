@@ -1,4 +1,4 @@
-import {activeHouse,faceHouseTableChairs} from './house-design.mjs';
+import {activeHouse,faceHouseTableChairs,isPublishedGardenVilla} from './house-design.mjs';
 import {houseFloorZones} from './house-surfaces.mjs';
 import {WILD_HOMESTEAD} from './overlook-maze-layout.mjs';
 import {BOARD_TABLE} from './board-table-geometry.mjs';
@@ -76,6 +76,12 @@ export function wildHomestead(design){
   if(source.name==='The Garden Villa'&&car&&garage){
    car.x=garage.x+garage.w/2;
    car.y+=40;
+  }
+  if(isPublishedGardenVilla(source)){
+   // The desktop has a site-specific rug placement. Keep the original save ID
+   // so any browser Live Edit overrides still apply to the same rug.
+   const rug=house.furniture.find(f=>f.id==='homestead:rug:920:720');
+   if(rug){rug.x=8326;rug.y=6974;}
   }
   house.hearth=chooseHearth(house);house.board=chooseBoard(house);houses.set(design,house);
  }
