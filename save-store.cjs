@@ -45,10 +45,11 @@ async function read(file, kind) {
   }
 }
 function write(file, data, kind) {
-  validate(data, kind);
-  const body = JSON.stringify(data);
+  const encodedSession = kind === "session" && typeof data === "string";
+  const body = encodedSession ? data : JSON.stringify(validate(data, kind));
   if (Buffer.byteLength(body) > 10_000_000)
     return Promise.reject(Error("Save exceeds 10 MB"));
+  if (encodedSession) validate(JSON.parse(body), kind);
   const task = (queues.get(file) || Promise.resolve())
     .catch(() => {})
     .then(async () => {

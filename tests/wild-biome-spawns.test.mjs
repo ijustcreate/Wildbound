@@ -7,6 +7,7 @@ import {WILD_LANDS_GATES,WILD_LANDS_EXIT,wildLandsInteract,wildLandsSurfaceAt} f
 import {nearestTrainTrack} from '../src/train-track.mjs';
 import {WILD_BIOME_GROUPS,tickWildBiomeSpawns,wildBiomeSafe,wildBiomeTargets} from '../src/wild-biome-spawns.mjs';
 import {saveSession,restoreSession} from '../src/session.mjs';
+import {wildHomesteadBackyardAt} from '../src/wild-homestead-layout.mjs';
 
 function fixture(){
  const g=new Game(()=>.5),p=g.addPlayer('keyboard','Wilds explorer');
@@ -41,6 +42,47 @@ test('surface habitat populations wake around explorers on valid ground, away fr
   }
   assert.ok(active(g).length<=24);
  }
+});
+
+test('ambient Homestead backyard placements stay clear and the nearby wilderness still spawns',()=>{
+ const {g,p,t}=fixture();
+ const backyard={x:7900,y:6528},southApproach={x:7900,y:7190};
+ assert.ok(wildHomesteadBackyardAt(t.design,backyard.x,backyard.y));
+ assert.equal(wildHomesteadBackyardAt(t.design,southApproach.x,southApproach.y),false);
+ assert.ok(wildBiomeSafe(t,backyard.x,backyard.y));
+ (t.wildBiomeSpawns??={})['surface:15:12:0']={home:backyard,hp:20};
+ wakeAt(g,p,southApproach.x,southApproach.y);
+ assert.ok(active(g).length>0);
+ assert.ok(active(g).every(enemy=>!wildHomesteadBackyardAt(t.design,enemy.homeX,enemy.homeY)));
+});
+
+test('older backyard snapshots retire ambient birth points and preserve a Gameboard encounter at the same site',()=>{
+ const {g,p,t}=fixture();
+ const site={x:7900,y:6528};
+ const ambientKey='surface:15:12:0',boardKey='homestead-board-encounter';
+ const enemy=(kind,key)=>({id:g.nextId++,kind,wildSpawnKey:key,wildSpawnRoom:'surface',faction:'enemy',
+  ...site,homeX:site.x,homeY:site.y,hp:20,maxHp:70,speed:100});
+ g.enemies.push(enemy('spider',ambientKey),enemy('wolf',boardKey));
+ const authored={id:g.nextId++,kind:'beetle',...site,hp:40};
+ g.enemies.push(authored);
+ t.wildBiomeSpawns={[ambientKey]:{home:site,hp:20}};
+ t.homesteadBoard={encounter:{...site,kind:'wolf',biome:'house'}};
+ Object.assign(p,{x:site.x-36,y:site.y});
+ const loaded=restoreSession(serialize(g)),restored=loaded.trainTest;
+ assert.ok(!loaded.enemies.some(actor=>actor.wildSpawnKey===ambientKey));
+ assert.deepEqual(restored.wildBiomeSpawns[ambientKey],{hp:20});
+ assert.ok(loaded.enemies.some(actor=>actor.id===authored.id));
+ const boardEnemy=loaded.enemies.find(actor=>actor.wildSpawnKey===boardKey);
+ assert.equal(boardEnemy?.x,site.x);
+ assert.deepEqual(wildBiomeTargets(loaded,boardEnemy,loaded.players),loaded.players);
+
+ // The saved board record can also wake through the real population path.
+ loaded.enemies=loaded.enemies.filter(actor=>actor.id!==authored.id&&actor!==boardEnemy);
+ wakeAt(loaded,loaded.players[0],7900,7190);
+ const respawned=loaded.enemies.find(actor=>actor.wildSpawnKey===boardKey);
+ assert.deepEqual([respawned?.homeX,respawned?.homeY],[site.x,site.y]);
+ assert.ok(active(loaded).every(actor=>actor.wildSpawnKey===boardKey||
+  !wildHomesteadBackyardAt(restored.design,actor.homeX,actor.homeY)));
 });
 
 test('an occupied train does not wake packs and protected actors are outside the monsters’ target list',()=>{

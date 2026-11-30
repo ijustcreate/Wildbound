@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {drawLobbyCeilingWash,drawLobbyCastShadow,lobbyFootContacts} from '../src/lobby-lighting.mjs';
+import {LOBBY_HOP_FURNITURE} from '../src/lobby-furniture-streak.mjs';
+import {drawLobbyHopFurniture} from '../src/lobby-prop-art.mjs';
 
 function context(){
   const calls={rects:[],polygons:0,ellipses:0,gradients:[]};
@@ -27,4 +29,21 @@ test('standing foot contacts turn with the rig, follow elevated support and disa
  assert.equal(front.length,2);assert.notDeepEqual(front,side);assert.ok(front.every(p=>Math.abs(p.y-a.y)<8));
  const raised=lobbyFootContacts({...a,groundHeight:40},0);assert.deepEqual(raised,front.map(p=>({...p,y:p.y-40})));
  assert.deepEqual(lobbyFootContacts({...a,jumpHeight:30},0),[]);assert.deepEqual(lobbyFootContacts({...a,wingHover:true},0),[]);
+});
+
+test('each lobby jump chair clips airborne and standing shadows to its raised cushion',()=>{
+ for(const chair of LOBBY_HOP_FURNITURE){
+  const {x,y,w,h,surfaceHeight}=chair;
+  const actor={x:x+w/2,y:y+h/2,hp:100,equipment:{},faceX:0,faceY:1,animationAction:'idle'};
+  for(const pose of [{groundHeight:surfaceHeight,jumpHeight:0},{groundHeight:0,jumpHeight:surfaceHeight+30}]){
+   const c=context(),clipPaths=[],shadowOrigins=[];
+   c.rect=(...rect)=>clipPaths.push(rect);
+   c.clip=()=>{};
+   c.translate=(...point)=>shadowOrigins.push(point);
+   drawLobbyHopFurniture(c,chair,[{...actor,...pose}],0,86);
+   assert.deepEqual(clipPaths,[[x,y-surfaceHeight,w,h]],chair.id);
+   assert.deepEqual(shadowOrigins,[[actor.x+2,actor.y-surfaceHeight-2]],chair.id);
+   assert.equal(c.calls.ellipses,pose.jumpHeight?0:2,chair.id);
+  }
+ }
 });

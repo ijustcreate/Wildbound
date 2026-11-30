@@ -47,7 +47,8 @@ export class FixedClock {
     this.remainder += Math.min(0.25, Math.max(0, elapsed));
     let steps = 0;
     while (this.remainder + 1e-9 >= this.step && steps < 15) {
-      update(this.step);
+      const lastStep = steps === 14 || this.remainder + 1e-9 < this.step * 2;
+      update(this.step, lastStep);
       this.remainder -= this.step;
       steps++;
     }

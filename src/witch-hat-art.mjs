@@ -10,7 +10,9 @@ export const WITCH_HAT_PALETTES = Object.freeze({
 });
 
 const fittings = {leather:'#43352e', brass:'#b89457', glint:'#ddba76'};
-export const WITCH_HAT_BOUNDS = Object.freeze({left:-17, right:17, top:-23, bottom:-1});
+const wornWidth = .77, wornHeight = .81, bandY = -7;
+const wornDrops = [2, 2, 2, 4, 5, 4, 2, 2];
+export const WITCH_HAT_BOUNDS = Object.freeze({left:-13, right:13, top:-19, bottom:2});
 
 // Skull-local drawings in S, SW, W, NW, N, NE, E, SE order. The upper
 // contour rolls back from a broad seated crown. The front ends of the brim
@@ -102,20 +104,18 @@ function rasterize(view, crownFlex = 0, brimFlex = 0, icon = false, lean = 1) {
       for (let column = x; column < x+w; column++) pixels[index(column,y)] = this.fillStyle;
     },
   };
-  const projectedX = x => icon ? x*.78 : x;
+  // Resize about the band before rasterizing so the lowered brim keeps a sharp pixel edge.
+  const project = (x,y) => icon ? {x:x*.78,y} : {x:x*wornWidth,y:bandY+(y-bandY)*wornHeight};
   const brimPoint = ([x,y]) => {
     const edge = Math.max(0, (Math.abs(x)-5)/8);
-    return {x:projectedX(x), y:y-Math.sign(x)*brimFlex*.7*edge};
+    return project(x,y-Math.sign(x)*brimFlex*.7*edge);
   };
   const crownPoint = ([x,y]) => {
     // The band is pinned to the skull. Only the cloth above it can bend.
     const height = Math.max(0, (-y-8)/13);
     const tip = Math.min(1, Math.max(0, (x*lean-1)/8));
     const fold = crownFlex*lean;
-    return {
-      x:projectedX(x)+crownFlex*1.6*height*height,
-      y:y+fold*(fold>0 ? 2.2 : .6)*tip*height,
-    };
+    return project(x+crownFlex*1.6*height*height,y+fold*(fold>0 ? 2.2 : .6)*tip*height);
   };
   const shape = (vertices, color, point) => pixelPolygon(pen, vertices.map(point), color);
 
@@ -125,11 +125,11 @@ function rasterize(view, crownFlex = 0, brimFlex = 0, icon = false, lean = 1) {
   shape(view.crown, 'body', crownPoint);
   shape(view.shade, 'shadow', crownPoint);
   shape(view.light, 'light', crownPoint);
-  shape(view.band, 'leather', ([x,y]) => ({x:projectedX(x),y}));
+  shape(view.band, 'leather', ([x,y]) => project(x,y));
 
   if (view.clasp) {
-    const [anchor,y] = view.clasp;
-    const x = Math.round(projectedX(anchor));
+    const clasp = project(...view.clasp);
+    const x = Math.round(clasp.x), y = Math.round(clasp.y);
     pen.fillStyle = 'brass';
     pen.fillRect(x,y,3);
     pen.fillRect(x,y+1,3);
@@ -183,7 +183,7 @@ export function drawWitchHat(c, h, d, id = 'witch_hat', motion) {
     runs = rasterize(views[d], crown, brim, false, d>=5 ? -1 : 1);
     poses.set(key, runs);
   }
-  paint(c, runs, Math.round(h.x), Math.round(h.y), id);
+  paint(c, runs, Math.round(h.x), Math.round(h.y)+wornDrops[d], id);
   return true;
 }
 

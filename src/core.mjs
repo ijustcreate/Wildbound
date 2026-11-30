@@ -82,9 +82,15 @@ import {BANSHEE_EVENT,initializeBansheeQueen,tickBansheeQueen,cancelBansheeSkill
 import {SUCCUBUS_EVENT,initializeSuccubus,tickSuccubus} from './succubus.mjs';
 import {IMP_EVENT,initializeImp,tickImp,tickImpHazards} from './imps.mjs';
 import {ZOMBIE_EVENT,initializeZombie,tickZombie} from './zombies.mjs';
-import {isCharmed,clearCharm,tickCharmStatuses,charmInputs,tickCharmedPlayer,charmCanTarget,playerCombatTargets} from './succubus-charm.mjs';
+import {isCharmed,clearCharm,tickCharmStatuses,charmInputs,tickCharmedPlayer,charmCanTarget,playerCombatTargets,charmShot} from './succubus-charm.mjs';
+import {EXCALIBUR} from './museum-relic-items.mjs';
+import {tickHovercars,tickHovercarPlayer} from './museum-hovercar.mjs';
+import {tickMoonwalk} from './wildbound-desktop-moonwalk.mjs';
 import {arenaCanFight,arenaFighter,arenaPlayerSource,inDiagonArena} from './diagon-arena-layout.mjs';
 import {arenaKnockout} from './diagon-arena.mjs';
+import {hogwartsDuelKnockout} from './hogwarts-duelling-club.mjs';
+import {hogwartsDuelAttackAllowed,hogwartsDuelTargetRule} from './hogwarts-duelling-rules.mjs';
+import {scoobyCaseKnockout} from './scooby-tunnel-cases.mjs';
 import {championPower} from './arena-drink-state.mjs';
 import {shrinkingScale} from './shrinking-candy.mjs';
 import {seedWildFauna,tickWildFauna} from './wild-fauna.mjs';
@@ -124,6 +130,7 @@ import {VILLAGER_EVENT,spawnVillagerCamp,tickVillagers} from './villagers.mjs';
 import {NPC_QUEST_EVENT} from './npc-quest-data.mjs';
 import {spawnQuestNpc,tickNpcQuests,recordNpcQuestKill} from './npc-quests.mjs';
 import {SANTA_EVENT,spawnSanta,tickChristmas,hitToyTrain} from './christmas.mjs';
+import {recordReindeerFrost,reindeerFrostAt} from './reindeer-frost.mjs';
 import {
   waterAt,
   isShallow,
@@ -757,7 +764,7 @@ export class Game {
         [0, radius],
         [0, -radius],
       ])
-        if (waterAt(this, x + dx, y + footOffset + dy) === "water") return true;
+        if (!reindeerFrostAt(this,x+dx,y+footOffset+dy)&&waterAt(this,x+dx,y+footOffset+dy)==="water") return true;
     return (
       !flying &&
       nearbyScenery(this.scenery, x, y + footOffset, radius).some((prop) => {
@@ -801,13 +808,15 @@ export class Game {
       dx *= 0.45;
       dy *= 0.45;
     }
-    const ground = waterAt(this, actor.x, actor.y + collisionOffset(this,collider));
-    const canSwim=this.players.includes(actor)||actor.heroFollower===true||['snake','anaconda','oathless_captain','river_otter'].includes(actor.kind)||actor.villagerId==='april';
-    if(canSwim&&groundedForTerrain&&ground==='water'){dx*=.58;dy*=.58;}
+    const ground = actor.kind==='scooby_doo'&&actor.underBridge&&actor.swimming?'water':waterAt(this, actor.x, actor.y + collisionOffset(this,collider));
+    const canSwim=this.players.includes(actor)||actor.heroFollower===true||['snake','anaconda','oathless_captain','river_otter','scooby_doo'].includes(actor.kind)||actor.villagerId==='april';
+    const crossesWater=canSwim||actor.holidayReindeer;
+    const frosted=reindeerFrostAt(this.trainTest||this,actor.x,actor.y);
+    if(canSwim&&groundedForTerrain&&ground==='water'&&!frosted){dx*=.58;dy*=.58;}
     if (groundedForTerrain && isQuicksand(ground)) {
       dx *= 0.32;
       dy *= 0.32;
-    } else if (groundedForTerrain && isShallow(ground)) {
+    } else if (groundedForTerrain && isShallow(ground)&&!actor.holidayReindeer&&!frosted) {
       dx *= ground==='mud'?.85:.55;
       dy *= ground==='mud'?.85:.55;
     }
@@ -819,10 +828,10 @@ export class Game {
       const x = this.mapMode==='boundless'?actor.x+dx/steps:clamp(actor.x + dx / steps, 24, WORLD - 24);
       const hostile = this.mapMode==='boundless' && this.enemies.includes(actor) && !['ally','neutral'].includes(actor.faction);
       const outsideSanctuary = (x - CENTER) ** 2 + (actor.y - CENTER) ** 2 >= BOUNDLESS_SAFE_RADIUS ** 2;
-      if ((!hostile||outsideSanctuary) && !(actor.vehicleId?vehicleColliderBlocked(this,actor,x,actor.y):this.blocked(x, actor.y, actorRadius(collider), flying,canSwim,false,collisionOffset(this,collider),(actor.groundHeight||0)+(actor.jumpHeight||0),false,actor))) actor.x = x;
+      if ((!hostile||outsideSanctuary) && !(actor.vehicleId?vehicleColliderBlocked(this,actor,x,actor.y):this.blocked(x, actor.y, actorRadius(collider), flying,crossesWater,false,collisionOffset(this,collider),(actor.groundHeight||0)+(actor.jumpHeight||0),false,actor))) actor.x = x;
       const y = this.mapMode==='boundless'?actor.y+dy/steps:clamp(actor.y + dy / steps, north + 24, WORLD - 24);
       const outsideSanctuaryY = (actor.x - CENTER) ** 2 + (y - CENTER) ** 2 >= BOUNDLESS_SAFE_RADIUS ** 2;
-      if ((!hostile||outsideSanctuaryY) && !(actor.vehicleId?vehicleColliderBlocked(this,actor,actor.x,y):this.blocked(actor.x, y, actorRadius(collider), flying,canSwim,false,collisionOffset(this,collider),(actor.groundHeight||0)+(actor.jumpHeight||0),false,actor))) actor.y = y;
+      if ((!hostile||outsideSanctuaryY) && !(actor.vehicleId?vehicleColliderBlocked(this,actor,actor.x,y):this.blocked(actor.x, y, actorRadius(collider), flying,crossesWater,false,collisionOffset(this,collider),(actor.groundHeight||0)+(actor.jumpHeight||0),false,actor))) actor.y = y;
     }
     const moved = Math.hypot(actor.x - oldX, actor.y - oldY);
     if (!this.players.includes(actor)) {
@@ -950,6 +959,7 @@ export class Game {
     this.log = this.log.slice(0, 5);
   }
   hurt(p, amount, source, {charge = false} = {}) {
+    if(hogwartsDuelTargetRule(this,source,p)===false)return;
     if(p.lupinWerewolf){
       if(p.hp<=0||p.invuln>0||source&&!clearShot(this,source,p))return;
       const damage=damageEnemy(p,amount,'physical',{g:this,p:source,secondary:true});
@@ -957,8 +967,7 @@ export class Game {
       return;
     }
     if(inDiagonArena(this)&&this.players.includes(p)&&arenaPlayerSource(this,source)&&!arenaCanFight(this,source,p))return;
-    if(this.players.includes(p)&&source?.id&&(this.enemies.includes(source)||(this.ghosts||[]).includes(source)))p.reindeerThreatId=source.id;
-    if(p.holidayReindeer){if(p.hp>0&&!(p.invuln>0)){p.hp=Math.max(0,p.hp-Math.max(1,amount));p.invuln=.6;p.hit=.2;if(!p.hp){p.defeated=true;this.message('Your reindeer fell protecting you.');}}return;}
+    if(p.holidayReindeer)return;
     if(this.players.includes(p)){
       const controlled=controlledFollower(this,p);
       if(controlled){
@@ -1010,6 +1019,8 @@ export class Game {
     const healthBefore=p.hp;
     p.hp=Math.max(0,p.hp-amount);
     const healthLost=healthBefore-p.hp;
+    if(p.hp===0&&scoobyCaseKnockout(this,p))return charge?'hit':undefined;
+    if(p.hp===0&&hogwartsDuelKnockout(this,p))return charge?'hit':undefined;
     if(p.hp===0&&inDiagonArena(this)&&arenaKnockout(this,p,source))return charge?'hit':undefined;
     let protection=0.75;
     if (p.hp === 0 && p.field?.skills?.second_wind && !p.secondWindUsed) {
@@ -1046,6 +1057,7 @@ export class Game {
     }
   }
   attack(p, charge = 0) {
+    if(!hogwartsDuelAttackAllowed(this,p))return false;
     if(inDiagonArena(this)&&!arenaFighter(this,p))return false;
     if(p.frozen>0)return false;
     if(this.worldTravel)return false;
@@ -1139,6 +1151,13 @@ export class Game {
       Math.round(charge * 16));
     const melee = meleeProfile(p);
     const handItems=[p.equipment.hand1,p.equipment.hand2].filter(Boolean);
+    if(handItems.includes(EXCALIBUR)&&p.hp>0&&p.hp>=p.maxHp){
+      const length=Math.hypot(p.faceX||0,p.faceY||0),x=length?p.faceX/length:0,y=length?p.faceY/length:1;
+      this.spells.push({...charmShot(p),owner:p.id,x:p.x+x*26,y:p.y+y*26,vx:x*310,vy:y*310,
+        size:12,age:0,life:.85,remaining:240,damage:Math.max(1,Math.round(damage*.66)),
+        color:'#a3e9de',glow:.2,excaliburLight:true});
+      this.onSound?.('magic',p);
+    }
     const blade=handItems.some(id=>['sword','dagger','scythe'].includes(itemKind(id)));
     const flame=handItems.some(id=>ITEMS[id]?.fire||ITEMS[id]?.meleeBurn);
     const energyContact=energyBladeAt(p)?target=>energyBladeContact(this,p,target):undefined;
@@ -1784,10 +1803,18 @@ export class Game {
   updateCombatActors(dt){
     maintainEnemyGroupCombat(this);
     const lupin=lupinWolf(this);
-    const targets = [...this.players,...hunterPets(this),...(this.ghosts||[]).filter(a=>a.pet),...(this.villageFollowers||[]),...this.enemies.filter(e=>e.holidayReindeer)].filter((p) => p.hp > 0 && !p.room);
+    const targets = [...this.players,...hunterPets(this),...(this.ghosts||[]).filter(a=>a.pet),...(this.villageFollowers||[])].filter((p) => p.hp > 0 && !p.room);
     tickSkunkClouds(this, dt, damageEnemy);
     const launched = tickWeaponKnockback(this, dt, damageEnemy);
     for (const e of this.enemies) {
+      if(e.northernSquid||e.holidayTurkeyResident)continue;
+      if(e.holidayReindeer){
+        if(e.hp>0){
+          tickFriendlyCreature(this,e,dt);
+          recordReindeerFrost(this,e,waterAt);
+        }
+        continue;
+      }
       if(launched?.has(e))continue;
       if(e.cryptBoss)continue;
       if(e.smokeMonsterRole){tickSmokeMonster(this,e,dt);continue;}
@@ -1800,7 +1827,7 @@ export class Game {
       if(e.graveEmergence)continue;
       if(e.hp>0&&tickRaven(this,e,dt))continue;
       const lupinTarget=lupinTargetForEnemy(lupin,e);
-      const eligible=e.borginReflection?borginReflectionTargets(this,targets,BORGIN_MIRROR_STORE):
+      const eligible=e.duellingClubMatch?targets.filter(p=>hogwartsDuelTargetRule(this,e,p)===true):e.borginReflection?borginReflectionTargets(this,targets,BORGIN_MIRROR_STORE):
         e.shackBoggart?shackBoggartTargets(targets):lupinTarget?[...targets,lupinTarget]:targets;
       let alive = wildBiomeTargets(this,e,eligible.filter(p=>enemyCanSeeTarget(e,p)&&(e.kind==='succubus'||!isCharmed(p))));
       if(e.wildSlimeRole){
@@ -2424,6 +2451,7 @@ export class Game {
     }
     separateActorBodies(this,dt);
     for (const e of this.enemies.filter((e) => e.hp <= 0 && !e.defeated)) {
+      if(e.duellingClubMatch||e.scoobyCaseBoss){e.defeated=true;continue;}
       if(settleSmokeMonsterDefeat(this,e))continue;
       if(settleRuneboundCatDeath(this,e))continue;
       if(settlePirateDefeat(this,e))continue;
@@ -2533,6 +2561,7 @@ export class Game {
     this.tableShake = Math.max(0, this.tableShake - dt);
     this.eventTime = Math.max(0, this.eventTime - dt);
     for(const vehicle of this.house?.vehicles||[])tickVehicleEffects(this,vehicle,dt);
+    tickHovercars(this,dt);
     if (this.event?.chain?.some((action, index) => action.trigger === "delay" && !this.eventActionRun?.has(index))) {
       this.event.chainRuntime = (this.event.chainRuntime || 0) + dt;
       this.runEventActions("delay");
@@ -2546,6 +2575,7 @@ export class Game {
       tickEnergyBlade(this,p,dt);
       const activeVehicle=houseVehicleForPlayer(this,p), passenger=activeVehicle&&vehicleDriver(this,activeVehicle)!==p;
       let rawInput=inputs[p.device]||{};
+      if(activeVehicle?.hover&&tickHovercarPlayer(this,p,rawInput,false,dt))continue;
       if(this.openingBoard&&rawInput.jump)p.boardJumpRelease=true;
       if(p.boardJumpRelease){if(!rawInput.jump)delete p.boardJumpRelease;else rawInput={...rawInput,jump:false};}
       const input=p.broomMount?{...rawInput,jump:false,block:false,holdPosition:false,attack:false,trap:false,controlCycle:false}:activeVehicle?{...rawInput,jump:false,dodge:false,block:passenger&&rawInput.block,controlCycle:false,trap:false}:rawInput;
@@ -2577,6 +2607,7 @@ export class Game {
         continue;
       }
       if (p.hp <= 0) {this.tickDownedPlayer(p,dt,inputs);continue;}
+      if(tickMoonwalk(this,p,dt))continue;
       let mx = input.x || 0,
         my = input.y || 0;
       const len = Math.hypot(mx, my);
@@ -2624,9 +2655,10 @@ export class Game {
       this.tickMeleeContact(p);
       syncControlledFollower(this,p,dt);
       if(controlled){const pouncing=controlled.controlledAttack?.phase==='pounce';tickFollowerAttack(this,controlled,dt);if(pouncing){p.x=controlled.x;p.y=controlled.y;}}
-      // April is outside `enemies`; advance her jump in the player update.
-      if(controlled?.villagerId==='april'&&this.villageFollowers?.includes(controlled)){
+      // Controlled companions outside `enemies` need their own jump tick.
+      if(controlled?.kind==='scooby_doo'||controlled?.villagerId==='april'&&this.villageFollowers?.includes(controlled)){
         tickJump(controlled,dt,this,collisionOffset(this,controlled));
+        if(controlled.kind==='scooby_doo')for(const key of ['jumpHeight','groundHeight','jumpVelocity','jumpAge','landTime'])p[key]=controlled[key]||0;
       }
       if (!this.openingBoard && input.trap) this.trap(p);
       for (const fruit of this.pickups) {

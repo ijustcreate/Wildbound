@@ -27,10 +27,22 @@ export function snapshot(g, {combatPresentation = false} = {}) {
   const state = serializedEncounter(Object.fromEntries(
     Object.entries(g).filter(([key, value]) => !omit.has(key) && typeof value !== "function"),
   ));
-  if (state.players?.some(actor => actor.levelUp)) {
+  if (state.pocketConsole) {
+    const { players, readyAt, ...placement } = state.pocketConsole;
+    state.pocketConsole = placement;
+  }
+  if (state.players?.some(actor => actor.levelUp || actor.nothingMoonwalk)) {
     state.players = state.players.map(actor => {
-      if (!actor.levelUp || combatPresentation && activeLevelUp(actor, g.time)) return actor;
-      const {levelUp, ...player} = actor;
+      const transientWalk = actor.nothingMoonwalk && !combatPresentation;
+      const transientLevel = actor.levelUp && !(combatPresentation && activeLevelUp(actor, g.time));
+      if (!transientWalk && !transientLevel) return actor;
+      const player = { ...actor };
+      if (transientLevel) delete player.levelUp;
+      if (transientWalk) {
+        Object.assign(player, { x: actor.nothingMoonwalk.x, y: actor.nothingMoonwalk.y, moving: false, walking: false, movementGait: 'idle' });
+        delete player.nothingMoonwalk;
+        delete player.animationAction;
+      }
       return player;
     });
   }

@@ -1,5 +1,7 @@
+import {drawMysteryDog} from './mystery-inc-art.mjs';
 import {enemyCombatAnimation} from './enemy-combat-animation.mjs';
 import {drawTacticalTell} from './combat-tactics-state.mjs';
+import {paintTwilightActor,paintTwilightConsumption,twilightActorRole} from './twilight-reality-art.mjs';
 import {visualActorId} from './animation-id.mjs';
 import {drawGorilla} from './temple.mjs';
 import {CapeInertia} from './cape-inertia.mjs';
@@ -26,6 +28,8 @@ import {headwearDrawSubject,recordHeadwearTarget,renderedHeadwearFit,wornHeadwea
 import {drawBee,drawBeeHive} from './bee-art.mjs';
 import {drawTsetse} from './tsetse-art.mjs';
 import {drawRaven} from './raven-art.mjs';
+import {drawSnowyOwl,OWL_RENDER_SCALE} from './snowy-owl-art.mjs';
+import {spiderPetRenderScale} from './hunter-pet-render.mjs';
 import {drawSpiderEgg} from './spider-egg-art.mjs';
 import { NIGHT_KINDS, STAMPEDE_KINDS, nightMotions, nightMotionRevisions, nightAction, nightFrame } from './night-rigs.mjs';
 import { ITEMS } from "./items.mjs";
@@ -67,6 +71,41 @@ import {
 import { facingIndex } from "./player-motion.mjs";
 import {drawPatronus} from './patronus-art.mjs';
 import {drawHeldTorchFlame,hasHeldTorch} from './torch-flame.mjs';
+
+const fallbackSkeletonGear={
+  skeleton_deckhand:{hand1:'sword'},
+  skeleton_caster:{hand1:'staff',chest:'warlock_robe',cape:'warlock_cape'},
+  necromancer:{hand1:'staff',head:'warlock_hood',chest:'warlock_robe',cape:'warlock_cape',pants:'warlock_trousers'},
+};
+
+function fallbackSkeletonKind(actor){
+  const name=actor.sprite||actor.kind;
+  if(!Object.hasOwn(fallbackSkeletonGear,name)||actor.rigOverride||
+     creatures[name]?.edited||rigSubject(name)?.hasAuthoredAppearance)return null;
+  return name;
+}
+
+export function actorMotionSubject(actor){
+  return rigSubject(fallbackSkeletonKind(actor)?'skeleton':actor.sprite||actor.kind);
+}
+
+function renderFallbackSkeleton(actor){
+  const kind=fallbackSkeletonKind(actor);
+  if(!kind)return actor;
+  const action=actor.animationAction;
+  const legacyAction=['attack','special','strike'].includes(action);
+  const deckhand=kind==='skeleton_deckhand';
+  return {...actor,sprite:'skeleton',nativeDeckhand:deckhand,nativeSkeletalHead:kind==='necromancer',
+    animationAction:legacyAction?(deckhand?'slash':'cast'):action,
+    equipment:{...fallbackSkeletonGear[kind],...actor.equipment}};
+}
+
+function drawTorchLayer(ctx,torches,actor,time,size,behind){
+  for(const torch of torches){
+    if(torch.behind===behind)drawHeldTorchFlame(ctx,torch.x,torch.y,time,torch.seed,size/48,actor.torchMotion);
+  }
+}
+
 // Poses are independent of frame rate. Rasterize articulated parts at 64px,
 // then scale with nearest-neighbour sampling to retain actual pixel edges.
 export class Animator {
@@ -92,8 +131,10 @@ export class Animator {
   }
   draw(ctx, actor, time, size = 48) {
     if(actor.patronus)return drawPatronus(ctx,actor,time,(pen,pose)=>this.draw(pen,pose,time,size));
+    const twilightRole=twilightActorRole(this.twilightReality,ctx,actor);
     size=(actor.shackBoggart?actor.boggartSize??size:size)*championPower(actor)*shrinkingScale(actor);
     if(actor.kind==='baby_spider'&&!actor.sprite)actor={...actor,sprite:'spider'};
+    actor=renderFallbackSkeleton(actor);
     actor=enemyCombatAnimation(actor,rigSubject(actor.sprite||actor.kind)?.data);
     const rig=rigSubject(actor.sprite||actor.kind);
     const headwear=rig?.draw===drawPlayer?headwearDrawSubject(this.liveHeadwearGame,actor):null;
@@ -134,7 +175,11 @@ export class Animator {
         const {bounds,hatBounds}=playerHeadwearPickingBounds(actor,time,size,rig.data,headwear.itemId);
         recordHeadwearTarget(this.liveHeadwearGame,headwear,bounds,hatBounds,headwearView);
       }
-      const result=celShadingEnabled()&&character?this.drawCutoutCharacter(ctx,actor,time,size,lighting):this.drawActor(ctx,actor,time,size,lighting);
+      const consumed=this.twilightReality?.canvas===ctx.canvas&&actor.twilightConsumption>0;
+      if(consumed)paintTwilightConsumption(ctx,actor,time,size,false);
+      const draw=pen=>celShadingEnabled()&&character&&pen===ctx?this.drawCutoutCharacter(pen,actor,time,size,lighting):this.drawActor(pen,actor,time,size,lighting);
+      const result=twilightRole?paintTwilightActor(this,ctx,actor,time,size,twilightRole,draw):draw(ctx);
+      if(consumed)paintTwilightConsumption(ctx,actor,time,size,true);
       drawTacticalTell(ctx,actor,time,size);
       return result;
     });
@@ -150,10 +195,11 @@ export class Animator {
     const c=source.getContext('2d');c.resetTransform();c.clearRect(0,0,320,320);c.globalAlpha=1;c.filter='none';c.globalCompositeOperation='source-over';c.imageSmoothingEnabled=false;
     const scale=96/size;c.setTransform(scale,0,0,scale,160,160);
     const torches=[];
-    this.drawActor(c,{...actor,x:0,y:0},time,size,null,(x,y,seed)=>torches.push({x,y,seed}));
+    this.drawActor(c,{...actor,x:0,y:0},time,size,null,torch=>torches.push({...torch,x:actor.x+torch.x,y:actor.y+torch.y}));
     const surface=cutoutSurface(source,{pixelScale:2,outputScale:4}),span=160*size/48;
+    drawTorchLayer(ctx,torches,actor,time,size,true);
     ctx.save();ctx.imageSmoothingEnabled=true;ctx.drawImage(this.litFrame(surface,lighting,span),actor.x-span/2,actor.y-span/2,span,span);ctx.restore();
-    for(const {x,y,seed} of torches)drawHeldTorchFlame(ctx,actor.x+x,actor.y+y,time,seed,size/48,actor.torchMotion);
+    drawTorchLayer(ctx,torches,actor,time,size,false);
   }
   litFrame(surface,lighting,worldWidth){
     if(!lighting?.lights.length)return surface;
@@ -163,7 +209,14 @@ export class Animator {
     const c=target.getContext('2d');c.clearRect(0,0,target.width,target.height);c.imageSmoothingEnabled=false;c.drawImage(surface,0,0);
     shadeCharacterSurface(target,lighting,{pixelsPerWorld:surface.width/worldWidth});return target;
   }
-  drawActor(ctx, actor, time, size = 48,lighting=null,paintTorch) {
+  drawActor(ctx, actor, time, size = 48,lighting=null,collectTorch) {
+    if(actor.kind==='scooby_doo'){drawMysteryDog(ctx,actor,time,size);return;}
+    if(actor.hunterPet===true&&actor.owlVariant){
+      drawSnowyOwl(ctx,{...actor,owlHeight:0,owlPhase:actor.moving?'fly':'perch'},time,size);
+      return;
+    }
+    if(actor.kind==='great_owl'&&actor.owlVariant!=='parrot')size*=OWL_RENDER_SCALE;
+    if(actor.hunterPet===true)size*=spiderPetRenderScale(actor.kind);
     if(actor.kind==='river_otter'){drawOtter(ctx,actor,time,size);return;}
     if(drawRaven(ctx,actor,time,size))return;
     if(actor.kind==='anaconda'){drawAnaconda(ctx,actor,time);return;}
@@ -290,6 +343,7 @@ export class Animator {
           Object.values(actor.equipment||{}).map(id=>ITEMS[id]?.artRevision||0),
           actor.appearance,
           actor.greyhavenCostume,
+          actor.easterCostume,
           isDefaultExplorer(actor),
           actor.field?.cosmetics,
           (actor.inventory || [])
@@ -431,17 +485,18 @@ export class Animator {
         surface=this.tallHumanoidSurface;
       }
       const halfSpan=surface.width/(detailed?8:2),drawSize=size*halfSpan/24;
+      const x=Math.round(actor.x-drawSize/2),y=Math.round(actor.y-drawSize/2),pixel=drawSize/surface.width;
       const c = surface.getContext("2d");
       c.clearRect(0, 0, surface.width, surface.height);
       c.save();
       if(detailed)c.scale(4,4);
       c.translate(halfSpan,halfSpan);
-      // Capture the transformed wick while painting the item. Draw the plume on
-      // the scene canvas so the actor raster cannot crop the flame or its glow.
+      // Keep the wick's pose and the item's layer. The scene canvas lets the
+      // plume extend past the sprite while the head or body can cover it.
       const torches=[];
-      if(torch)actor={...actor,collectHeldTorch:(x,y,seed)=>{
+      if(torch)actor={...actor,collectHeldTorch:(wickX,wickY,seed,behind)=>{
         const m=c.getTransform();
-        torches.push({x:m.a*x+m.c*y+m.e,y:m.b*x+m.d*y+m.f,seed});
+        torches.push({x:x+(m.a*wickX+m.c*wickY+m.e)*pixel,y:y+(m.b*wickX+m.d*wickY+m.f)*pixel,seed,behind});
       }};
       const cfg = creatures[nameKey];
       const motionDuration =
@@ -464,18 +519,15 @@ export class Animator {
       rigSubject(nameKey).draw(c, (actor.tactics||NIGHT_KINDS.includes(nameKey)||nameKey==='dreadmane_lion') ? actor : { ...actor, motionDuration }, time);
       c.restore();
       ctx.imageSmoothingEnabled = false;
-      const x=Math.round(actor.x-drawSize/2),y=Math.round(actor.y-drawSize/2);
+      if(collectTorch)torches.forEach(collectTorch);
+      else drawTorchLayer(ctx,torches,actor,time,size,true);
       ctx.drawImage(
         this.litFrame(surface,lighting,drawSize),
         x,y,
         drawSize,
         drawSize,
       );
-      if(torches.length){
-        const pixel=drawSize/surface.width;
-        const paint=paintTorch??((x,y,seed)=>drawHeldTorchFlame(ctx,x,y,time,seed,size/48,actor.torchMotion));
-        for(const wick of torches)paint(x+wick.x*pixel,y+wick.y*pixel,wick.seed);
-      }
+      if(!collectTorch)drawTorchLayer(ctx,torches,actor,time,size,false);
       return;
     }
     if (rig?.mode === "rig") {

@@ -42,7 +42,7 @@ test('the rail bridge donor starts at wet pier feet and omits dry and broken spa
  const routeAt=(id,x,z)=>({id,length:48,points:[{x,y,z,s:0},{x:x+48,y,z,s:48}]});
  const collect=(route,left)=>{
   const marks=[],faces=[];
-  const c={save(){},restore(){},fillRect(x,y,w,h){marks.push({x,y,w,h});},beginPath(){faces.push([]);},moveTo(x,y){faces.at(-1).push({x,y});},lineTo(x,y){faces.at(-1).push({x,y});},closePath(){},fill(){}};
+  const c={save(){},restore(){},fillRect(x,y,w,h){marks.push({x,y,w,h});},beginPath(){faces.push({color:this.fillStyle,points:[]});},moveTo(x,y){faces.at(-1).points.push({x,y});},lineTo(x,y){faces.at(-1).points.push({x,y});},closePath(){},fill(){}};
   const pieces=drawTrackBridgeReflection(c,d,route,{left:left-60,right:left+100,top:y-65,bottom:y+100});
   return {pieces,marks,faces};
  };
@@ -53,7 +53,11 @@ test('the rail bridge donor starts at wet pier feet and omits dry and broken spa
   const shadow=wet.marks.find(m=>m.x===foot.x-5&&m.y===foot.y&&m.w===10);
   assert.ok(shadow&&shadow.h>0&&shadow.h<24);
  }
- assert.ok(wet.faces.flat().every(p=>p.y>y+43));
+ const beams=wet.faces.filter(face=>face.color==='#574c43');
+ const fascia=wet.faces.filter(face=>face.color==='#47362f');
+ assert.ok(beams.length&&fascia.length);
+ assert.ok(fascia.flatMap(face=>face.points).every(point=>point.y>y+43));
+ assert.ok(beams.every(({points})=>Math.min(...points.map(p=>p.y))<y&&Math.max(...points.map(p=>p.y))>y+43));
  assert.equal(collect(routeAt('dry-reflection',100,24),100).pieces,0);
  railwayBridgeState(d).broken.add(route.id+':0');
  assert.equal(collect(route,riverX).pieces,0);

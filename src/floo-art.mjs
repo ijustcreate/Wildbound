@@ -23,6 +23,11 @@ export function drawFlooHearth(c,time=0,green=false){
  r(-23,-39,46,6,'#51433f');r(-24,-44,48,5,'#af937a');r(-25,-45,50,2,'#c2a58a');
  r(-19,-31,38,2,'#ba9d7f');r(-11,-30,22,1,'#89705f');r(-21,-1,42,4,'#7a675e');
  r(-14,-3,28,2,'#995f3a');r(-10,-4,20,2,'#332a27');r(-10,-5,6,1,'#e18b51');r(1,-5,8,1,'#c96940');
+ drawFlooFlame(c,time,green);
+}
+
+export function drawFlooFlame(c,time=0,green=false){
+ const r=(...args)=>pixel(c,...args);
  const colors=green?emerald:amber;
  const timeStep=Math.floor(time*16)/16;
  for(let i=0;i<4;i++){

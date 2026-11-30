@@ -2,6 +2,8 @@ import {give,take,stat} from './items.mjs';
 import {SANTA_EQUIPMENT} from './christmas-items.mjs';
 import {drawToyTrain} from './christmas-art.mjs';
 import {dropTempleLoot} from './temple-loot-data.mjs';
+import {clearReindeerFrost,pruneReindeerFrost} from './reindeer-frost.mjs';
+export const SANTA_APPEARANCE=Object.freeze({skin:'#d59f79',shirt:'#b63840',pants:'#a72e36',shoes:'#352e32',hair:'long',hairColor:'#e6dfcb',facialHair:'fullbeard',facialHairColor:'#e6dfcb',face:'classic',build:'broad'});
 const protectedItem=(p,type)=>!!p.field?.favorites?.includes(type);
 export const SANTA_EVENT=Object.freeze({name:'A little Christmas spirit',type:'santa',kind:'santa',environment:'ice',weight:4,count:0,hp:1,speed:0,damage:0,
  verse:'Two antlers crest the drifting snow.\nA merry voice calls, “Ho, ho, ho!”',tip:'Santa has arrived with two reindeer. Approach and talk. Perhaps he is waiting for a letter.'});
@@ -17,7 +19,7 @@ export function spawnSanta(g,{force=false}={}){
   if(![-66,0,66].some(offset=>g.blocked(x+offset,y+20,24,false,false,false,0))){spot={x,y};break;}}
  if(!spot)return false;
  const npc={id:g.nextId++,npcId:'santa',santa:true,name:'Santa',title:'Bearer of Christmas Spirit',sprite:'player',...spot,hp:1,maxHp:1,invincible:true,unattackable:true,faction:'ally',faceX:0,faceY:1,moving:false,
-  equipment:{...SANTA_EQUIPMENT},appearance:{skin:'#d59f79',shirt:'#b63840',pants:'#a72e36',shoes:'#352e32',hair:'long',hairColor:'#e6dfcb',facialHair:'fullbeard',facialHairColor:'#e6dfcb',face:'classic',build:'broad'},chocolateGiven:[]};
+  equipment:{...SANTA_EQUIPMENT},appearance:{...SANTA_APPEARANCE},chocolateGiven:[]};
  (g.questNpcs??=[]).push(npc);
  g.santaDeer=[-1,1].map((side,i)=>({id:g.nextId++,kind:'stag',name:i?'Comet':'Dasher',x:spot.x+side*66,y:spot.y+20,hp:120,maxHp:120,faction:'neutral',faceX:side,faceY:1,state:'graze',step:0,moving:false}));
  g.reveal={...spot,life:6};g.message?.('A merry laugh carries through the snow. Santa and two reindeer have arrived.');g.persist?.();return npc;
@@ -84,10 +86,10 @@ export function useChristmasItem(g,p,index,action='use'){
   const existing=(g.enemies||[]).find(e=>e.holidayReindeer&&e.allyOwner===p.id&&e.hp>0);
   if(existing){notice('Your reindeer is already beside you.');return true;}
   if(p.room||g.phase!=='play'){notice('Ring the bell outside during an expedition.');return true;}
-  const spots=[[32,24],[-32,24],[0,40],[40,0],[-40,0],[0,-40]],spot=spots.find(([x,y])=>!g.blocked(p.x+x,p.y+y,12));
+  const spots=[[32,24],[-32,24],[0,40],[40,0],[-40,0],[0,-40]],spot=spots.find(([x,y])=>!g.blocked(p.x+x,p.y+y,12,false,true,false,0));
   if(!spot){notice('There is no safe space for your reindeer here.');return true;}
-  g.enemies.push({id:g.nextId++,kind:'stag',skin:'stag',name:'Christmas Reindeer',holidayReindeer:true,allyOwner:p.id,faction:'ally',x:p.x+spot[0],y:p.y+spot[1],hp:140,maxHp:140,damage:18,speed:135,state:'idle',cooldown:0,attack:0,faceX:0,faceY:1,step:0,moving:false});
-  notice('Your reindeer answers the bell. It will defend you for this expedition.');g.onSound?.('magic',p);
+  g.enemies.push({id:g.nextId++,kind:'stag',skin:'stag',name:'Christmas Reindeer',holidayReindeer:true,allyOwner:p.id,faction:'ally',x:p.x+spot[0],y:p.y+spot[1],hp:140,maxHp:140,speed:135,state:'idle',cooldown:0,attack:0,faceX:0,faceY:1,step:0,moving:false});
+  notice('Your reindeer answers the bell, leaving a trail of sparkles and ice.');g.onSound?.('magic',p);
  }
  if(type==='toy_train'){
   if(p.room||g.phase!=='play'){notice('Place the train outside during an expedition.');return true;}
@@ -108,7 +110,9 @@ export function hitToyTrain(g,p,range=45){
  g.toyTrains=g.toyTrains.filter(t=>t!==toy);g.dropLoot(toy.x,toy.y,'toy_train',1,'Packed blue train',true);g.onSound?.('drop',toy);g.persist?.();return true;
 }
 export function tickChristmas(g,dt){
- if(g.phase!=='play'){g.enemies=(g.enemies||[]).filter(e=>!e.holidayReindeer);return;}
+ const world=g.trainTest||g;
+ if(g.phase!=='play'){g.enemies=(g.enemies||[]).filter(e=>!e.holidayReindeer);clearReindeerFrost(world);return;}
+ pruneReindeerFrost(world);
  for(const toy of g.toyTrains||[]){if(!(toy.lapsLeft>0))continue;toy.angle=(toy.angle||0)+dt*1.5;while(toy.angle>=Math.PI*2&&toy.lapsLeft>0){toy.angle-=Math.PI*2;toy.lapsLeft--;}if(!toy.lapsLeft)toy.angle=0;}
  const santa=(g.questNpcs||[]).find(n=>n.santa);if(santa){const laughing=Number.isFinite(santa.laughStarted)&&g.time-santa.laughStarted<1.3;santa.animationAction=laughing?'santa_laugh':'idle';santa.playerFrame=laughing?(g.time-santa.laughStarted)*24:undefined;}
  for(const e of g.enemies||[])if(e.holidayReindeer&&e.hp>0){const owner=g.players.find(p=>p.id===e.allyOwner);if(!owner)continue;

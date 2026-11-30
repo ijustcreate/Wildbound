@@ -1,7 +1,8 @@
 const tint=(hex,k)=>'#'+[1,3,5].map(i=>Math.min(255,Math.round(parseInt(hex.slice(i,i+2),16)*k)).toString(16).padStart(2,'0')).join('');
 export function trainEngineProfile(car){
- const radius=car.width*.34,centerZ=42;
- return {radius,centerZ,top:centerZ+radius,stackTop:centerZ+radius+26};
+ const radius=car.width*.30,centerZ=42,cabFront=-car.length*.08;
+ return {radius,centerZ,top:centerZ+radius,stackTop:centerZ+radius+26,
+  cabFront,rearX:cabFront+.5,frontX:car.length*.42};
 }
 export function paintTrainFrame(p,c,P){
  const L=c.length,W=c.width;

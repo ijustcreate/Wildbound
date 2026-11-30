@@ -1,4 +1,5 @@
 import {tooltipPlacement} from './inventory-tooltip-layout.mjs';
+import {inTwilightReality} from './twilight-reality.mjs';
 import {drawActorGameplayFx} from './gameplay-fx.mjs';
 import {beginParticleFrame} from './particles.mjs';
 import {drawRoomVending} from './vending-art.mjs';
@@ -18,7 +19,8 @@ import {GEAR_SETS,setProgress,socketCount,gearStat,RARITIES,relicBagBonuses,refr
 import {drawSocketWorkshop} from './socket-workshop.mjs';
 import {salvageYield,salvageReason,salvageProgress} from './salvage.mjs';
 import {inventoryToolbar} from './inventory-toolbar.mjs';
-import {guardInventoryKeys} from './inventory-input.mjs';
+import {guardInventoryKeys,inventoryPetCareAvailable} from './inventory-input.mjs';
+import {companionMenuIcon,openPetCare} from './hunter-pet-ui.mjs';
 import {planPlayerPanels,openPlayArea,centeredPopupBox,fitPanePanel} from './player-panel-layout.mjs';
 import {Animator} from './animation.mjs';
 import {drawOldWellRoom,wellForPlayer,WELL_TITLE} from './old-well.mjs';
@@ -46,6 +48,7 @@ import { shopPanel, drawVending } from "./shop-ui.mjs";
 import { defaultPlayerMotion, drawPlayer } from "./player-motion.mjs";
 import { ITEMS, SLOTS, count, itemKind, itemStats, sellValue } from "./items.mjs";
 import { drawItem } from "./item-art.mjs";
+import {HOVER_BRIEFCASE,hasHoverFuel,paintMuseumRelic} from './museum-relic-items.mjs';
 import {stolenHeartName} from './stolen-heart.mjs';
 const el = (tag, text, cls) => {
   const e = document.createElement(tag);
@@ -212,6 +215,11 @@ export class HeroUI {
         this.panels.set(p.id, panel);
       }
       panel.dataset.ownerDevice=p.ui?.ownerDevice??p.device;
+      panel.classList.toggle('twilight-reality-panel',inTwilightReality(game,p));
+      if(p.ui?.petCareRequested&&!p.device.startsWith('net:')&&!document.querySelector('dialog[open]')){
+        delete p.ui.petCareRequested;
+        openPetCare(game,p,{ownerDevice:panel.dataset.ownerDevice,returnFocus:()=>panel.querySelector('.inventory-pet-launch')});
+      }
       const focus = panel.contains(document.activeElement)
         ? document.activeElement.dataset.action
         : null;
@@ -234,6 +242,7 @@ export class HeroUI {
         owner?.robotRepaired,
         p.ui?.panel,
         p.ui?.index,
+        !!p.ui?.petCareSelected,
         p.ui?.storage,
         p.ui&&game.storageFor(p)?JSON.stringify([p.inventory,game.storageFor(p),canAccess(game,p,true),canAccess(game,p,false)]):'',
         p.ui?.shop,
@@ -274,7 +283,7 @@ export class HeroUI {
         continue;
       }
       panel.uiSignature = signature;
-      const selectionKey=p.ui?`${p.ui.panel}:${p.ui.index}:${p.ui.vendingView}:${p.ui.vendingOrderId}`:'';
+      const selectionKey=p.ui?`${p.ui.panel}:${p.ui.index}:${p.ui.vendingView}:${p.ui.vendingOrderId}:${!!p.ui.petCareSelected}`:'';
       panel.revealSelection=panel.selectionKey!==undefined&&panel.selectionKey!==selectionKey;
       panel.selectionKey=selectionKey;
       layoutChanged = true;
@@ -327,6 +336,16 @@ export class HeroUI {
         b.onclick = fn;
         return b;
       };
+      if(panel.classList.contains('inventory-workbench')){
+        head.classList.add('inventory-header');
+        const title=el('span',head.textContent,'inventory-heading-text');
+        const pets=button('','pet-care',()=>game.inventoryAction(p,'pet-care'));
+        pets.type='button';pets.className='inventory-pet-launch';pets.setAttribute('aria-label','Open Companion care');
+        pets.setAttribute('aria-haspopup','dialog');pets.disabled=!inventoryPetCareAvailable(p.ui);
+        pets.classList.toggle('selected',!!p.ui.petCareSelected);
+        pets.append(companionMenuIcon(),el('span','Pets','pet-launch-label'));
+        head.replaceChildren(title,pets);
+      }
       panel.append(
         button(
           p.ui ? "\u00d7" : wellForPlayer(game,p)?(wellForPlayer(game,p).mausoleum?'Climb stairs':'Climb rope'):p.room === "temple-upper" ? "Return downstairs" : p.room ? "Return through portal" : "Close",
@@ -419,6 +438,14 @@ export class HeroUI {
         panel.tooltipExpanded=false;if(this.tooltipAltOwner===panel.hero.id)this.tooltipAlt=false;const tip=panel.querySelector('.item-tooltip');if(tip)tip.hidden=true;
       }
       const selected=panel.querySelector('.storage-sheet.active .selected,.robot-item-slot.selected,.npc-dialogue-choice.selected,.merchant-row.selected,.vending-slots .selected,.vending-tray .selected,.vending-collect-all.selected');
+      if(layoutChanged&&selected&&panel.classList.contains('starter-chest-session')){
+        const scroll=panel.querySelector('.storage-containers');
+        if(scroll.scrollHeight>scroll.clientHeight){
+          const viewport=scroll.getBoundingClientRect(),slot=selected.getBoundingClientRect();
+          if(slot.bottom>viewport.bottom)scroll.scrollTop+=slot.bottom-viewport.bottom+2;
+          else if(slot.top<viewport.top)scroll.scrollTop+=slot.top-viewport.top-2;
+        }
+      }
       if(panel.revealSelection&&(!panel.classList.contains('inventory-redesign')||panel.classList.contains('npc-dialogue-session')))selected?.scrollIntoView({block:'nearest',inline:'nearest',container:'nearest'});
       if(panel.revealSelection&&panel.classList.contains('inventory-workbench')){
         const grid=selected?.closest('.item-grid');if(grid&&grid.scrollHeight>grid.clientHeight+1)selected.scrollIntoView({block:'nearest',inline:'nearest',container:'nearest'});
@@ -438,31 +465,35 @@ export class HeroUI {
     }
   }
   storagePopup(panel,game,p,button){
-    const u=p.ui,storage=game.storageFor(p),reusable=Number.isInteger(u.storage)||u.storage==='shared'||u.storage==='starter';
+    const u=p.ui,storage=game.storageFor(p),reusable=Number.isInteger(u.storage)||u.storage==='shared'||u.storage==='starter'||u.storage==='bank-lockbox';
+    const starter=u.storage==='starter';
     u.loot=true;if(!reusable)u.panel='chest';
     panel.classList.add('loot-popup');panel.classList.toggle('chest-transfer',reusable);
     const door=game.portals.find(d=>d.id===p.room),owner=game.players.find(q=>q.id===door?.owner);
-    const title=reusable?(u.storage==='starter'?'Starter chest':u.storage==='shared'?'Shared stash':chestName(owner||p,u.storage)):u.storage==='old-well'?(wellForPlayer(game,p)?.mausoleum?'Crypt lantern chest':'Buried well treasure'):u.storage==='temple'?'Ritual chest':'Victory spoils';
+    const title=reusable?(u.storage==='starter'?'Starter chest':u.storage==='shared'?'Shared stash':u.storage==='bank-lockbox'?'Gringotts lockbox':chestName(owner||p,u.storage)):u.storage==='old-well'?(wellForPlayer(game,p)?.mausoleum?'Crypt lantern chest':'Buried well treasure'):u.storage==='temple'?'Ritual chest':'Victory spoils';
     const controls=this.controllerText(game,p);
     const header=panel.querySelector('header');header.replaceChildren(
-      el('strong',title,'chest-menu-title'),
+      ...(starter?[]:[el('strong',title,'chest-menu-title')]),
       el('small',p.name+' · LV '+p.level,'chest-menu-owner'),
-      ...(reusable?[el('small','Both inventories · move between grids with ↑ / ↓','storage-switch-hint')]:[]),
+      ...(reusable&&!starter?[el('small','Both inventories · move between grids with ↑ / ↓','storage-switch-hint')]:[]),
     );
     const switchTo=(mode,index)=>{game.inventoryAction(p,'panel:'+mode);if(index!==undefined)game.inventoryAction(p,'select:'+index);};
     const surface=el('div',null,'storage-containers');
     for(const mode of reusable?['pack','chest']:['chest']){
       const list=mode==='pack'?p.inventory:storage,deposit=mode==='pack',active=u.panel===mode;
       const section=el('section',null,'storage-container storage-sheet');section.classList.toggle('active',active);section.dataset.container=mode;
-      const head=button(deposit?'Your backpack':'Chest contents','storage-'+mode,()=>switchTo(mode));
+      const heading=starter?(deposit?'Your inventory':'Starter chest'):(deposit?'Your backpack':'Chest contents');
+      const head=button(heading,'storage-'+mode,()=>switchTo(mode));
       head.className='storage-container-heading';head.append(el('span',list.filter(Boolean).length+(!deposit&&['shared','starter'].includes(u.storage)?' items':deposit?' / 32':' / 24'),'storage-capacity'));head.setAttribute('aria-pressed',String(active));section.append(head);
       const grid=el('div',null,'storage-slots');grid.dataset.container=mode;
-      const page=active?Math.floor(u.index/24):(u.storagePages?.[mode]||0);(u.storagePages||={})[mode]=page;
-      for(let index=page*24;index<Math.min(page*24+24,deposit?32:Infinity);index++){
+      const fullPack=starter&&deposit;
+      const page=fullPack?0:active?Math.floor(u.index/24):(u.storagePages?.[mode]||0);(u.storagePages||={})[mode]=page;
+      const end=fullPack?32:Math.min(page*24+24,deposit?32:Infinity);
+      for(let index=page*24;index<end;index++){
         const item=list[index],def=ITEMS[item?.type],b=button('',mode+'-slot-'+index,()=>switchTo(mode,index));
         b.dataset.index=index;b.dataset.mode=mode;b.dataset.rarity=def?.rarity||'common';
         b.classList.toggle('selected',active&&u.index===index);b.classList.toggle('empty-slot',!item);
-        b.setAttribute('aria-label',(deposit?'Backpack':'Chest')+' slot '+(index+1)+': '+(def?.name||item?.type||'Empty')+(item?' ×'+item.qty:''));
+        b.setAttribute('aria-label',(deposit?(starter?'Inventory':'Backpack'):'Chest')+' slot '+(index+1)+': '+(def?.name||item?.type||'Empty')+(item?' ×'+item.qty:''));
         b.style.setProperty('--rarity',RARITIES[def?.rarity]||RARITIES.common);
         if(item){
           const icon=el('canvas');icon.width=icon.height=48;icon.className='item-icon';drawItem(icon.getContext('2d'),item.type,24,24,48);b.append(icon);
@@ -479,7 +510,7 @@ export class HeroUI {
         const selectedItem=list[u.index],selectedDef=ITEMS[selectedItem?.type];
         section.append(el('p',selectedItem&&selectedDef?`${selectedDef.name}${selectedItem.qty>1?' ×'+selectedItem.qty:''} · ${selectedDef.description||'Reward item'}`:'Select a reward to see its details.','victory-item-detail'));
       }
-      if(deposit||list.length>24){
+      if(!fullPack&&(deposit||list.length>24)){
         const pages=Math.ceil((deposit?32:list.length)/24),nav=el('nav',null,'storage-pages');
         const previous=button('‹','storage-page-'+mode+'-prev',()=>switchTo(mode,Math.max(0,page-1)*24));previous.disabled=page===0;
         const next=button('›','storage-page-'+mode+'-next',()=>switchTo(mode,Math.min(pages-1,page+1)*24));next.disabled=page>=pages-1;
@@ -497,7 +528,6 @@ export class HeroUI {
     const footer=el('footer',null,'chest-menu-footer');footer.append(actions);
     if(notice)footer.append(notice);
     footer.append(el('small',reusable?`${controls.select}: select · ${controls.accept}: transfer · ${controls.close}: close`:`${controls.select}: select · ${controls.accept}: take · ${controls.close}: close`,'storage-help'));
-    if(u.storage==='starter')footer.append(el('small','Your supplies · includes 4 health potions · use private storage for permanent deposits.','storage-help starter-stock-help'));
     panel.append(footer);
     if(u.storage==='victory'&&game.expeditionDebrief){const d=game.expeditionDebrief;footer.append(el('p',`${d.cleared} trials cleared · ${d.skipped} unresolved · ${d.score} reward marks`,'expedition-debrief'));}
     if(u.storage==='victory'){const nav=el('nav',null,'victory-loot-actions');for(const [text,action]of [['Restart this level','restart'],['Return to lobby','lobby']])nav.append(button(text,'victory-'+action,()=>panel.dispatchEvent(new CustomEvent('victory-action',{bubbles:true,detail:action}))));footer.append(nav);}
@@ -698,7 +728,7 @@ export class HeroUI {
           action,
           () => { select(mode, n); if (def?.bag&&!def.wizardCardCollection) u.bag = {mode, index:n, selected:0}; },
         );
-        b.classList.toggle("selected", active && n === index);
+        b.classList.toggle("selected", active && n === index && !u.petCareSelected);
         b.classList.toggle('carried-source',!!u.carry&&u.carry.from.mode===mode&&(gear?u.carry.from.slot===item.slot:u.carry.from.index===n));
         b.classList.toggle('carry-target',!!u.carry&&active&&n===index);
         b.dataset.index = n;
@@ -739,7 +769,10 @@ export class HeroUI {
           const icon = el("canvas");
           icon.width = icon.height = 48;
           icon.className = "item-icon";
-          drawItem(icon.getContext("2d"), displayItem.type, 24, 24, 48);
+          const surface=icon.getContext("2d");
+          if(displayItem.type===HOVER_BRIEFCASE&&hasHoverFuel(p)){
+            surface.save();surface.scale(2,2);paintMuseumRelic(surface,HOVER_BRIEFCASE,true);surface.restore();
+          }else drawItem(surface, displayItem.type, 24, 24, 48);
           b.prepend(icon);
         }
         if(gear&&itemKind(item.type)==='quiver'){
@@ -808,7 +841,10 @@ export class HeroUI {
     const controls = this.controllerText(game, p);
     const detectedFamily = liveControllerFamily(p);
     const family = p.device === 'keyboard' ? 'Keyboard + mouse' : CONTROLLER_NAMES[detectedFamily] || 'Game controller';
-    panel.append(el('small',u.carry?`Moving ${u.carry.name} · ${p.device==='keyboard'?'M / Enter':'LS / A'}: place · ${controls.close}: cancel`:`${controls.select}: select · ${controls.tabs}: equipment / bag · ${controls.close}: close`,'inventory-help'));
+    const help=u.carry?`Moving ${u.carry.name} · ${p.device==='keyboard'?'M / Enter':'LS / A'}: place · ${controls.close}: cancel`:
+      u.petCareSelected?`${controls.accept}: open Pets · ↓: return to items · ${controls.close}: close`:
+      `${controls.select}: select · ${controls.tabs}: equipment / bag · ↑ above Head: Pets · ${controls.close}: close`;
+    panel.append(el('small',help,'inventory-help'));
     this.inventoryPopovers(panel, game, p, button);
   }
 
@@ -969,6 +1005,7 @@ export class HeroUI {
       if(wanted.has(p.room))continue;wanted.add(p.room);
       let panel=this.storageBackdrops.get(p.room);
       if(!panel){panel=el('section',null,'hero-panel private-storage-room storage-room-backdrop');const canvas=el('canvas',null,'room-view');canvas.setAttribute('aria-label','Storage room behind shop');panel.append(el('header','STORAGE'),canvas,el('p','Storage remains open'));this.root.prepend(panel);this.storageBackdrops.set(p.room,panel);}
+      panel.classList.toggle('twilight-reality-panel',inTwilightReality(game,p));
       const box=storagePanelBox(game,p,bounds,{width:420,height:bounds.height-36,side:'left'});
       Object.assign(panel.style,{position:'absolute',left:box.x+'px',top:box.y+'px',width:box.width+'px',height:box.height+'px',zIndex:'0',pointerEvents:'none'});
       this.room(panel.querySelector('canvas'),game,p,game.portals.find(d=>d.id===p.room),renderer);
@@ -1043,8 +1080,13 @@ export class HeroUI {
     // private storeroom map a stable centered dialog footprint, even in lobby.
     if(layout?.size===1&&panel.classList.contains('victory-loot-session'))
       box={...centeredPopupBox(bounds.width,bounds.height,440,520,18),side:'center'};
-    else if(layout?.size===1&&panel.classList.contains('starter-chest-session'))
-      box={...centeredPopupBox(bounds.width,bounds.height,480,620,18),side:'center'};
+    else if(panel.classList.contains('starter-chest-session')){
+      if(layout?.size===1)box={...centeredPopupBox(bounds.width,bounds.height,382,480,18),side:'center'};
+      else{
+        const width=Math.min(382,box.width),height=Math.min(480,box.height);
+        box={...box,width,height,x:box.x+(box.width-width)/2,y:box.y+(box.height-height)/2};
+      }
+    }
     else if(layout?.size===1&&panel.classList.contains('chest-redesign'))
       box={...centeredPopupBox(bounds.width,bounds.height,520,620,18),side:'center'};
     if(!splitBox&&panel.classList.contains('npc-dialogue-session')){
@@ -1071,8 +1113,15 @@ export class HeroUI {
     const chestWide=width>=610||(height<=460&&width>=460);
     panel.classList.toggle('chest-wide',chestWide);panel.classList.remove('chest-tabs');
     if(panel.classList.contains('chest-redesign')){
-      const columns=width>=420?6:4;
+      const starter=panel.classList.contains('starter-chest-session');
+      const columns=starter?8:width>=420?6:4;
       p.ui.storageColumns=columns;panel.style.setProperty('--chest-columns',columns);panel.style.setProperty('--chest-rows',24/columns);
+      if(starter){
+        const overflow=game.storageFor(p)?.length>24?25:0;
+        const notice=p.ui.notice?16:0;
+        const size=Math.max(14,Math.floor(Math.min((width-58)/8,(height-185-overflow-notice)/7)));
+        panel.style.setProperty('--starter-cell',`${size}px`);
+      }
     }
     panel.style.boxSizing = 'border-box';
     panel.style.zIndex=p.ui?'2':'1';

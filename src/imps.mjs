@@ -1,4 +1,4 @@
-import {drawAttackFootprint} from './enemy-telegraphs.mjs';
+import {drawImpLob,drawImpScorch,drawImpWarning,IMP_LANDING_SECONDS} from './imp-fire-art.mjs';
 import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
 import {clearShot,navigateEnemy} from './navigation.mjs';
 import {waterAt} from './environment.mjs';
@@ -20,7 +20,7 @@ export function tickImp(g,e,targets,dt,stats={},behaviors={}){
   e.impWindup=Math.max(0,e.impWindup-dt);e.moving=false;if(e.impWindup>0)return;
   const aim=e.impAim;cancel(e);e.cooldown=stats.rangedCooldown||3;e.attack=.4;
   if(aim&&behaviors.ranged!==false&&clearShot(g,e,aim)){
-   const bombs=(g.impBombs||=[]);if(bombs.length<IMP_BOMB_LIMIT){const d=distance(e,aim),duration=Math.max(.65,Math.min(1.25,d/220));bombs.push({id:g.nextId++,owner:e.id,x:e.x,y:e.y,originX:e.x,originY:e.y,targetX:aim.x,targetY:aim.y,age:0,duration,z:32,damage:e.damage});}
+   const bombs=(g.impBombs||=[]);if(bombs.length<IMP_BOMB_LIMIT){const d=distance(e,aim),duration=Math.max(.65,Math.min(1.25,d/220));bombs.push({id:g.nextId++,owner:e.id,x:e.x,y:e.y,originX:e.x,originY:e.y,targetX:aim.x,targetY:aim.y,age:0,duration,z:32,damage:e.damage,flightClock:true});}
   }return;
  }
  const d=distance(e,p)||1,visible=clearShot(g,e,p);e.faceX=(p.x-e.x)/d;e.faceY=(p.y-e.y)/d;
@@ -44,12 +44,15 @@ function hitCircle(g,patch,amount,initial=false){
 export function explodeImpBomb(g,b){
  if(b.exploded)return false;b.exploded=true;
  const wet=['water','shallow','floodbridge'].includes(waterAt(g,b.x,b.y));
- spawnParticleEffect(g,wet?'arrow-splash':'px-fire-burst',b.x,b.y,b.id||0);if(wet)return false;
+ if(wet){spawnParticleEffect(g,'arrow-splash',b.x,b.y,b.id||0);return false;}
+ const effects=g.effects||=[];
+ if(effects.filter(fx=>fx.impLanding).length<IMP_BOMB_LIMIT)effects.push({impLanding:true,x:b.x,y:b.y,seed:b.id||0,life:IMP_LANDING_SECONDS,duration:IMP_LANDING_SECONDS});
  const fires=(g.impFireCircles||=[]);if(fires.length>=IMP_FIRE_LIMIT)return false;
  const patch={id:g.nextId++,owner:b.owner,x:b.x,y:b.y,radius:IMP_FIRE_RADIUS,life:IMP_FIRE_SECONDS,age:0,tick:.45,damage:b.damage>0?4:0};fires.push(patch);
  hitCircle(g,patch,Math.max(0,b.damage||0),true);return true;
 }
 export function tickImpHazards(g,dt){
+ if(!g.impBombs?.length&&!g.impFireCircles?.length)return;
  const bombs=(g.impBombs||[]).slice(-IMP_BOMB_LIMIT);
  for(const b of bombs){
   if(![b.x,b.y,b.originX,b.originY,b.targetX,b.targetY,b.age,b.duration].every(Number.isFinite)||b.duration<=0){b.exploded=true;continue;}
@@ -67,21 +70,21 @@ export function tickImpHazards(g,dt){
  for(const f of fires){f.life-=dt;f.age=(f.age||0)+dt;f.tick-=dt;if(g.enemies.find(e=>e.id===f.owner)?.faction==='ally'){f.life=0;continue;}if(f.life>0&&f.tick<=0){f.tick=.45;hitCircle(g,f,f.damage);}}
  g.impFireCircles=fires.filter(f=>f.life>0);
 }
-function pixel(c,x,y,w,h,color){c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);}
+export function discardStalledWildLandsLobs(g){
+ // Old Wild Lands checkpoints could pile up warnings without ever starting their flight.
+ for(const layer of [g,...Object.values(g.trainTest?.expeditionRoomActors||{})]){
+  if(layer.impBombs?.length)layer.impBombs=layer.impBombs.filter(b=>b.flightClock||b.age>0);
+ }
+}
 export function drawImpGround(c,g){
+ const windups=g.enemies.filter(e=>e.kind==='imp'&&e.hp>0&&e.impWindup>0&&e.impAim).slice(-IMP_BOMB_LIMIT);
+ if(!g.impBombs?.length&&!g.impFireCircles?.length&&!windups.length)return;
  c.save();
- const circles=[...(g.impFireCircles||[]).slice(-IMP_FIRE_LIMIT),...(g.impBombs||[]).slice(-IMP_BOMB_LIMIT).map(b=>({x:b.targetX,y:b.targetY,radius:IMP_FIRE_RADIUS,warning:true})),...g.enemies.filter(e=>e.kind==='imp'&&e.hp>0&&e.impWindup>0&&e.impAim).slice(-IMP_BOMB_LIMIT).map(e=>({...e.impAim,radius:IMP_FIRE_RADIUS,warning:true}))];
- for(const f of circles){
-  if(f.warning){c.globalAlpha=1;drawAttackFootprint(c,{shape:'circle',x:f.x,y:f.y,range:f.radius});continue;}
-  c.globalAlpha=Math.min(.85,f.life/.7);
-  for(let y=-f.radius;y<=f.radius;y+=3)for(let x=-f.radius;x<=f.radius;x+=3){const r=Math.hypot(x,y);if(r>f.radius)continue;const wave=Math.sin(r*.7-f.age*11+Math.atan2(y,x)*3);pixel(c,f.x+x,f.y+y,3,3,r>f.radius-4?'#f6b23c':wave>.6?'#db662e':wave<-.4?'#73312b':'#a93f27');}
-  for(let n=0;n<14;n++){const a=n*Math.PI*2/14+f.id*.2,x=f.x+Math.cos(a)*f.radius*.85,y=f.y+Math.sin(a)*f.radius*.85,lift=3+Math.floor((Math.sin(f.age*12+n)+1)*3);pixel(c,x-1,y-lift,3,lift,'#ec8130');pixel(c,x,y-lift,1,Math.max(2,lift-2),'#ffe296');}
- }c.restore();
+ for(const fire of (g.impFireCircles||[]).slice(-IMP_FIRE_LIMIT))drawImpScorch(c,fire);
+ for(const e of windups)drawImpWarning(c,e.impAim.x,e.impAim.y,IMP_FIRE_RADIUS,.35*(1-e.impWindup/(e.impWindupDuration||.9)));
+ for(const bomb of (g.impBombs||[]).slice(-IMP_BOMB_LIMIT))drawImpWarning(c,bomb.targetX,bomb.targetY,IMP_FIRE_RADIUS,.35+.65*bomb.age/bomb.duration);
+ c.restore();
 }
 export function drawImpBombs(c,g){
- c.save();for(const b of (g.impBombs||[]).slice(-IMP_BOMB_LIMIT)){
-  c.globalAlpha=.3;c.fillStyle='#321d29';c.beginPath();c.ellipse(b.x,b.y,7,3,0,0,Math.PI*2);c.fill();c.globalAlpha=1;
-  pixel(c,b.x-5,b.y-b.z-5,10,10,'#8e3526');pixel(c,b.x-4,b.y-b.z-5,8,8,'#ef882e');pixel(c,b.x-2,b.y-b.z-5,4,6,'#fff0a3');
-  for(let i=0;i<3;i++)pixel(c,b.x-(b.targetX-b.originX)/b.duration*.015*i-1,b.y-b.z-8-i*3,2,3,i?'#dd5b26':'#ffcc58');
- }c.restore();
+ for(const bomb of (g.impBombs||[]).slice(-IMP_BOMB_LIMIT))drawImpLob(c,bomb);
 }

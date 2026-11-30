@@ -287,7 +287,7 @@ export class LiveEditor {
         }
       }
       gesture.last = point;
-    } else if (gesture.target && this.category !== 'characters' && Math.hypot(position.x-gesture.position.x,position.y-gesture.position.y) > 3) {
+    } else if (gesture.target && !gesture.target.readOnly && this.category !== 'characters' && Math.hypot(position.x-gesture.position.x,position.y-gesture.position.y) > 3) {
       const {id,x,y,radius} = gesture.target;
       const before = radius == null ? {x,y} : {x,y,radius};
       const delta = {x:Math.round(x+point.x-gesture.point.x),y:Math.round(y+point.y-gesture.point.y)};
@@ -437,6 +437,10 @@ export class LiveEditor {
       this.inspector.append(element('p',brushes.length ? guides.ground : 'Ground painting is available outdoors in the Wild Lands.'));
     } else if (target && this.category === 'characters') {
       this.renderHeadwear(target);
+    } else if (target?.readOnly) {
+      this.inspector.append(element('p',this.category==='buildings'
+        ? 'Fixed structure with linked room entrances.'
+        : 'Fixed fixture with a linked room interaction.'));
     } else if (target) {
       const {id,x,y,radius} = target, kind = this.category === 'spawns' ? 'spawn' : 'placement';
       const before = radius == null ? {x,y} : {x,y,radius};

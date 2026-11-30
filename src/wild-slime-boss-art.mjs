@@ -102,4 +102,5 @@ export function drawMireheartHealth(c,boss,w,h){
   c.fillStyle='#b5d270';
   c.fillRect(x,y,Math.round(width*clamp(boss.hp/boss.maxHp)),6);
   c.restore();
+  return {x:x-2,y:y-21,w:width+4,h:29};
 }

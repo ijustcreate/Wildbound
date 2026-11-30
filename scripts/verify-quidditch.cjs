@@ -29,7 +29,7 @@ app.whenReady().then(async()=>{
    const {mirroredShopPoint}=await import('./src/diagon-shop-rooms.mjs');
    const {QUIDDITCH_TEAM_SHOP}=await import('./src/quidditch-team-shop.mjs');
    const {merchantRows}=await import('./src/traveling-merchant.mjs');
-   const {petCard}=await import('./src/hunter-pet-ui.mjs');
+   const {openPetCare}=await import('./src/hunter-pet-ui.mjs');
    const {BACKPACK_SLOTS,count,give,stat}=await import('./src/items.mjs');
    const {broomFlightSpeed}=await import('./src/broom-mount.mjs');
    const {WIZARD_CARDS}=await import('./src/wizard-cards.mjs');
@@ -296,7 +296,7 @@ app.whenReady().then(async()=>{
     'Adopting the Snowy Owl activates a companion immediately and leaves no cage item');
    keyboard({close:true});keyboard();
    function openCare(){
-    petCard(game,hero).querySelector('button').click();
+    openPetCare(game,hero);
     const dialog=document.querySelector('.pet-care-dialog[open]');
     if(!dialog)throw Error('Companion care did not open');
     return dialog;
@@ -308,7 +308,7 @@ app.whenReady().then(async()=>{
    interact();selectStock('eeylops_pigwidgeon_cage');keyboard({close:true});keyboard();
    ok(hero.hunterPet?.owlVariant==='pigwidgeon'&&hero.hunterPet.name==='Tiny Barn Owl','Adopting a second owl activates it without removing the first adoption');
    const switcher=openCare();
-   [...switcher.querySelectorAll('button')].find(button=>button.textContent==='Switch to Juniper')?.click();
+   switcher.querySelector('button[aria-label="Switch to Juniper"]')?.click();
    ok(hero.hunterPet?.owlVariant==='hedwig'&&hero.hunterPet.name==='Juniper','Companion care switches back to the first owl with its saved name');
    if(switcher.open)switcher.close();
    keyboard({},8);

@@ -1,4 +1,21 @@
 import {pixelChatTextWidth,drawPixelChatText} from './pixel-chat-font.mjs';
+import {pixelPolygon} from './pixel-shapes.mjs';
+
+export const TWILIGHT_MUMBLE = '“…mm… ah… mmm…”';
+
+// Direct split-screen rendering can draw both realities on this same context.
+const twilightSpeechContexts = new WeakSet();
+export function withTwilightSpeech(context, twilight, draw) {
+ const wasTwilight=twilightSpeechContexts.has(context);
+ if(wasTwilight===twilight)return draw();
+ if(twilight)twilightSpeechContexts.add(context);
+ else twilightSpeechContexts.delete(context);
+ try{return draw();}
+ finally{
+  if(wasTwilight)twilightSpeechContexts.add(context);
+  else twilightSpeechContexts.delete(context);
+ }
+}
 export const CHAT_THEMES=Object.freeze({paper:{ink:'#ece7db',edge:'#142027',fill:'#263641',shade:'#1d2b34',name:'#c5ab77'},night:{ink:'#f3efdf',edge:'#171925',fill:'#2e3045',shade:'#252738',name:'#e7c370'}});
 export const PIXEL_CHAT_STYLES=Object.freeze(['round','box','thought','soft','shout','burst']);
 export const PIXEL_CHAT_TAILS=Object.freeze(['bottom-left','bottom-right','top-left','top-right']);
@@ -9,18 +26,26 @@ export function chatLines(text,measure,maxWidth){
   const next=line?line+' '+word:word;if(line&&measure(next)>maxWidth){lines.push(line);line=word;}else line=next;
  }if(line)lines.push(line);return lines.length?lines:[''];
 }
-export function chatLayout(c,{text,name='',anchorX,anchorY,width,height,maxWidth=136,margin=6,topInset=margin,bottomInset=margin,maxLines=3,page=0,style='round',lineHeight=9,nameHeight=10,verticalPadding=14,avoid=[],preferSide=false,previous,measure=s=>c.measureText(s).width}){
+export function chatLayout(c,{text,name='',anchorX,anchorY,width,height,maxWidth=136,margin=6,topInset=margin,bottomInset=margin,maxLines=3,page=0,style='round',lineHeight=9,nameHeight=10,verticalPadding=14,avoid=[],preferSide=false,besideAbove=false,previous,measure=s=>c.measureText(s).width}){
  const padding=style==='round'?32:20,usable=Math.max(32,Math.min(maxWidth,width-margin*2)),inner=Math.max(16,usable-padding),allLines=chatLines(text,measure,inner),limit=Math.max(1,Math.floor(maxLines)),pages=Math.ceil(allLines.length/limit),pageIndex=Math.max(0,Math.floor(page))%pages,lines=allLines.slice(pageIndex*limit,(pageIndex+1)*limit),bodyWidth=Math.min(usable,Math.max(48,Math.ceil(Math.max(measure(name),...allLines.map(measure)))+padding)),bodyHeight=verticalPadding+Math.min(limit,allLines.length)*lineHeight+(name?nameHeight:0);
  const canAbove=anchorY-bodyHeight-8>=topInset,idealX=canAbove?anchorX-bodyWidth/2:anchorX+bodyWidth+12<=width-margin?anchorX+12:anchorX-bodyWidth-12;
  const initial={x:idealX,y:canAbove?anchorY-bodyHeight-8:anchorY+10,side:canAbove?'top':'bottom'},candidates=[];
  if(previous?.w===bodyWidth&&previous?.h===bodyHeight)candidates.push({x:anchorX+previous.dx,y:anchorY+previous.dy,side:previous.side,retained:true});
+ if(besideAbove)for(const side of ['right','left'])candidates.push({
+  x:side==='right'?anchorX+15:anchorX-bodyWidth-15,y:anchorY-bodyHeight-5,side,beside:true,
+ });
  if(!preferSide)candidates.push(initial);
  for(const gap of [14,38,62,86])for(const shift of [0,-bodyHeight/2-12,bodyHeight/2+12,-bodyHeight/2-36,bodyHeight/2+36])for(const side of ['right','left'])candidates.push({x:side==='right'?anchorX+gap:anchorX-bodyWidth-gap,y:anchorY-bodyHeight/2+shift,side});
  for(const gap of [12,36,60])candidates.push({x:anchorX-bodyWidth/2,y:anchorY-bodyHeight-gap,side:'top'},{x:anchorX-bodyWidth/2,y:anchorY+gap,side:'bottom'});
  let best=null;for(const [rank,q]of candidates.entries()){
   const x=Math.round(Math.max(margin,Math.min(width-margin-bodyWidth,q.x))),y=Math.round(Math.max(topInset,Math.min(height-bottomInset-bodyHeight,q.y)));
   const side=anchorX<x?'right':anchorX>x+bodyWidth?'left':anchorY>=y+bodyHeight/2?'top':'bottom';
-  const overlap=avoid.reduce((sum,r)=>sum+Math.max(0,Math.min(x+bodyWidth,r.x+r.w)-Math.max(x,r.x))*Math.max(0,Math.min(y+bodyHeight,r.y+r.h)-Math.max(y,r.y))*(r.weight??1),0),distance=Math.hypot(Math.max(x-anchorX,0,anchorX-x-bodyWidth),Math.max(y-anchorY,0,anchorY-y-bodyHeight)),score=overlap*1000+distance*.1+rank*.2+(q.retained?-10:0)+(preferSide&&['top','bottom'].includes(side)?40:0)+(!avoid.length&&!preferSide&&rank>0&&!q.retained?20:0);
+  const overlap=avoid.reduce((sum,r)=>sum+Math.max(0,Math.min(x+bodyWidth,r.x+r.w)-Math.max(x,r.x))*Math.max(0,Math.min(y+bodyHeight,r.y+r.h)-Math.max(y,r.y))*(r.weight??1),0);
+  const distance=Math.hypot(Math.max(x-anchorX,0,anchorX-x-bodyWidth),Math.max(y-anchorY,0,anchorY-y-bodyHeight));
+  const centered=side==='top'||side==='bottom';
+  const legacyFirst=!besideAbove&&!avoid.length&&!preferSide&&rank>0&&!q.retained;
+  const score=overlap*1000+distance*.1+rank*.2-(q.retained?10:0)+(preferSide&&centered?40:0)
+   +(legacyFirst?20:0)-(q.beside&&side===q.side?8:0);
   if(!best||score<best.score)best={x,y,side,score,overlap};
  }
  const {x,y,side}=best,above=anchorY>=y+bodyHeight/2;
@@ -80,4 +105,86 @@ export function drawPixelChat(c,options){
  b.lines.forEach((line,i)=>{const x=(options.style||'round')==='round'?Math.round(b.x+(b.w-measure(line))/2):b.x+11;c.fillText(line,x,y+i*14);});
  if(b.pages>1){for(let i=0;i<b.pages;i++){c.fillStyle=i===b.page?p.name:p.shade;c.fillRect(Math.round(b.x+b.w/2-b.pages*3+i*6),b.y+b.h-6,i===b.page?4:2,2);}}
  c.restore();return b;
+}
+
+const speechPaper = {edge:'#786754',fill:'#fcf6e6',shade:'#e9dfcb',shadow:'#32251d35',name:'#735644',ink:'#302722'};
+const speechTwilight = {edge:'#8b76bc',fill:'#26203e',shade:'#312851',shadow:'#0d091e85',name:'#c6aef0',ink:'#f1e7fd'};
+const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+
+function drawSpeechTail(c, bubble, colors) {
+ const {x,y,w,h,anchorX,anchorY} = bubble;
+ const above = anchorY <= y, below = anchorY >= y+h;
+ const vertical = above || below;
+ const left = anchorX < x;
+ const base = vertical
+  ? {x:clamp(anchorX,x+13,x+w-13),y:above?y+2:y+h-2}
+  : {x:left?x+2:x+w-2,y:clamp(anchorY,y+12,y+h-12)};
+ const dx=anchorX-base.x,dy=anchorY-base.y,distance=Math.hypot(dx,dy);
+ if(distance<3)return;
+ const nx=vertical?1:0,ny=vertical?0:1;
+ const tipDistance=Math.min(distance-2,32);
+ for(const [halfWidth,inset,color] of [[6,0,colors.edge],[4,2,colors.fill]]){
+  const reach=Math.max(1,tipDistance-inset)/distance;
+  pixelPolygon(c,[
+   {x:base.x-nx*halfWidth,y:base.y-ny*halfWidth},
+   {x:base.x+nx*halfWidth,y:base.y+ny*halfWidth},
+   {x:base.x+dx*reach,y:base.y+dy*reach},
+  ],color);
+ }
+}
+
+function fillSpeechSpans(c, spans, color, role, dx, dy) {
+ c.fillStyle=color;
+ const shape=typeof c.rect==='function'&&typeof c.fill==='function';
+ if(shape)c.beginPath();
+ for(const [x,y,w,tone] of spans){
+  if(role!==null&&tone!==role)continue;
+  if(shape)c.rect(dx+x,dy+y,w,1);
+  else c.fillRect(dx+x,dy+y,w,1);
+ }
+ if(shape)c.fill();
+}
+
+export function drawWorldSpeech(c, options) {
+ if(!options.text)return null;
+ const twilight=twilightSpeechContexts.has(c);
+ const colors=twilight?speechTwilight:speechPaper;
+ if(twilight)options={...options,text:TWILIGHT_MUMBLE,page:0};
+ const {bounds, name='', maxWidth=196} = options;
+ const left=bounds?.left??0,top=bounds?.top??0;
+ const transform=bounds&&c.getTransform?.();
+ const scale=transform?Math.min(1.5,1.55/(Math.hypot(transform.a,transform.b)||1)):1;
+ const width=bounds?(bounds.right-left)/scale:options.width,height=bounds?(bounds.bottom-top)/scale:options.height;
+ if(!(width>=48&&height>=40)||!Number.isFinite(options.anchorX)||!Number.isFinite(options.anchorY))return null;
+ const spareHeight=Math.max(0,height-34-(name?15:0));
+ const topInset=Math.min(options.topInset??8,spareHeight),bottomInset=Math.min(options.bottomInset??8,spareHeight-topInset);
+ const avoid=(options.avoid||[]).map(area=>({...area,x:(area.x-left)/scale,y:(area.y-top)/scale,
+  w:area.w/scale,h:area.h/scale}));
+ c.save();
+ if(bounds){c.translate(left,top);c.scale(scale,scale);}
+ c.font='600 13px system-ui';c.textAlign='left';c.textBaseline='top';
+ const measure=text=>c.measureText(text).width;
+ const maxLines=Math.max(1,Math.min(options.maxLines??4,Math.floor((height-topInset-bottomInset-18-(name?15:0))/16)));
+ const b=chatLayout(c,{...options,anchorX:(options.anchorX-left)/scale,anchorY:(options.anchorY-top)/scale,width,height,
+  maxWidth,maxLines,topInset,bottomInset,avoid,style:'soft',besideAbove:true,lineHeight:16,nameHeight:15,verticalPadding:17,measure});
+ const spans=chatSilhouette(b.w,b.h,'soft');
+ fillSpeechSpans(c,spans,colors.shadow,null,b.x+1,b.y+2);
+ fillSpeechSpans(c,spans,colors.fill,null,b.x,b.y);
+ fillSpeechSpans(c,spans,colors.edge,0,b.x,b.y);
+ fillSpeechSpans(c,spans,colors.shade,2,b.x,b.y);
+ drawSpeechTail(c,b,colors);
+ let textY=b.y+8;
+ if(name){
+  c.font='700 11px system-ui';c.fillStyle=colors.name;c.fillText(name,b.x+10,textY,b.w-20);
+  textY+=15;c.font='600 13px system-ui';
+ }
+ c.fillStyle=colors.ink;
+ b.lines.forEach((line,row)=>c.fillText(line,b.x+10,textY+row*16));
+ if(b.pages>1)for(let page=0;page<b.pages;page++){
+  c.fillStyle=page===b.page?colors.name:colors.shade;
+  c.fillRect(Math.round(b.x+b.w/2-b.pages*3+page*6),b.y+b.h-5,3,2);
+ }
+ c.restore();
+ return bounds?{...b,x:left+b.x*scale,y:top+b.y*scale,w:b.w*scale,h:b.h*scale,
+  anchorX:options.anchorX,anchorY:options.anchorY}:b;
 }

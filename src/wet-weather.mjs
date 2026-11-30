@@ -1,6 +1,7 @@
 import {waterAt} from './environment.mjs';
 import {terrainHash} from './world.mjs';
 const states=new WeakMap();
+export const WET_ACTOR_SECONDS=4;
 export function clearWetWeather(g){states.delete(g);}
 export const rainActive=g=>['monsoon','thunderstorm'].includes(g.weather?.type);
 export function weatherIntensity(g){
@@ -13,6 +14,10 @@ export function weatherIntensity(g){
 export function sheltered(g,a){return !!a.room||(g.house?.floors||[]).some(f=>a.x>=f.x&&a.x<f.x+f.w&&a.y>=f.y&&a.y<f.y+f.h);}
 export function rainExposed(g,a){return rainActive(g)&&!sheltered(g,a);}
 export function wetWeatherState(g){let s=states.get(g);if(!s||s.seed!==g.seed||s.terrain!==g.terrain){s={seed:g.seed,terrain:g.terrain,actors:new WeakMap(),drops:[],puddles:[],timer:0};states.set(g,s);}return s;}
+export function actorWet(g,actor){
+ const state=states.get(g);
+ return state?.seed===g.seed&&state?.terrain===g.terrain&&state?.actors.get(actor)?.wet>0;
+}
 export function inRainPuddle(g,x,y){
  const s=states.get(g);
  return !!s&&s.seed===g.seed&&s.terrain===g.terrain&&s.puddles.some(p=>Math.hypot(x-p.x,(y-p.y)*1.6)<p.radius*Math.min(1,p.life/15));
@@ -35,8 +40,8 @@ export function tickWetWeather(g,dt){
   if(a.hp<=0)continue;
   let state=s.actors.get(a);if(!state){state={wet:0,clock:0};s.actors.set(a,state);}
   const soaked=(!a.room&&waterAt(g,a.x,a.y)==='water'&&!(a.jumpHeight>4))||rainExposed(g,a);
-  state.wet=soaked?4:Math.max(0,state.wet-dt);state.clock-=dt;
-  if(!soaked&&state.wet>0&&state.clock<=0){state.clock=.13+(4-state.wet)*.04;
+  state.wet=soaked?WET_ACTOR_SECONDS:Math.max(0,state.wet-dt);state.clock-=dt;
+  if(!soaked&&state.wet>0&&state.clock<=0){state.clock=.13+(WET_ACTOR_SECONDS-state.wet)*.04;
    const seed=terrainHash(a.x+(g.time||0)*37,a.id||0);
    s.drops.push({x:(a.room?a.roomX:a.x)+(seed-.5)*12,y:(a.room?a.roomY:a.y)-6-seed*22,z:6+seed*22,vy:8,life:.65,room:a.room||null});
   }

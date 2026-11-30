@@ -1,6 +1,8 @@
 import {BREATH_SECONDS} from './swimming.mjs';
 export function drawSwimmer(c,a,time,draw){
- const depth=a.diveDepth||0;c.save();
+ const depth=a.diveDepth||0;
+ if(a.kind==='scooby_doo'&&depth<=.12){draw(a);return;}
+ c.save();
  if(depth>.12){c.fillStyle=`rgba(4,29,38,${.56-depth*.2})`;c.beginPath();c.ellipse(a.x,a.y,13-depth*7,6-depth*3,0,0,Math.PI*2);c.fill();}
  else{c.beginPath();c.rect(a.x-70,a.y-90,140,91);c.clip();draw({...a,y:a.y+20+Math.sin(time*3)*.6,equipment:{...a.equipment,hand1:null,hand2:null,cape:null},groundHeight:0});}
  c.restore();

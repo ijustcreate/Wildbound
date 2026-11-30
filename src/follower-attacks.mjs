@@ -7,19 +7,23 @@ import {strikeTallGrass} from './tall-grass.mjs';
 import {PEACEFUL_FAUNA_KINDS} from './wild-fauna-data.mjs';
 import {ITEMS,itemKind} from './items.mjs';
 import {FELINE_CONTROL_KINDS} from './follower-control.mjs';
+import {samePirateCombatFloor} from './pirate-combat-floor.mjs';
+import {scoobySnackDamage} from './scooby-pet.mjs';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const controllableBird=e=>['bat','crow','raven'].includes(e?.kind);
 const controlledCat=e=>FELINE_CONTROL_KINDS.has(e?.kind);
 const captainRig=e=>e?.kind==='oathless_captain'||e?.villagerId==='april';
+const scoobyBiteContact = .52, groundStrikeRecovery = .24;
 
 function targetsFor(game,follower,owner){
  return (game.enemies||[]).filter(e=>e!==follower&&e.hp>0&&!e.defeated&&!e.practiceTarget&&
-  e.faction!=='ally'&&(e.faction!=='neutral'||PEACEFUL_FAUNA_KINDS.includes(e.kind))&&owner?.id!==e.id);
+  e.faction!=='ally'&&(e.faction!=='neutral'||PEACEFUL_FAUNA_KINDS.includes(e.kind))&&owner?.id!==e.id&&
+  (follower.kind!=='scooby_doo'||samePirateCombatFloor(owner||follower,e)));
 }
 function hitTarget(game,follower,owner,target,damage=follower.damage||9){
  if(!target||target.hp<=0||!clearShot(game,follower,target))return false;
- const amount=Math.max(1,damage);
+ const amount=Math.max(1,follower.kind==='scooby_doo'?scoobySnackDamage(follower,game.time,damage):damage);
  target.killedBy=owner?.id??follower.allyOwner;
  damageEnemy(target,amount,'physical',{g:game,p:owner});
  target.aggro=true;
@@ -32,7 +36,8 @@ export function startFollowerAttack(game,owner,follower,charge=0){
  // Humanoid archers use the same bow, inventory ammunition, charge and aimed
  // projectile path as their owner. The creature melee branch consumes input.
  if(follower.kind==='archer'&&itemKind(owner.equipment?.hand1)==='bow')return false;
- if(follower.hp<=0||follower.frozen>0||follower.cooldown>0)return true;
+ const scooby=follower.kind==='scooby_doo';
+ if(follower.hp<=0||follower.frozen>0||follower.cooldown>0||scooby&&follower.controlledAttack)return true;
  const rawX=Number.isFinite(owner.faceX)?owner.faceX:(follower.faceX??0),rawY=Number.isFinite(owner.faceY)?owner.faceY:(follower.faceY??1),faceLength=Math.hypot(rawX,rawY)||1;
  const aimX=rawX/faceLength,aimY=rawY/faceLength;
  if(controlledCat(follower)&&owner.pounceAimActive&&charge>=.18){
@@ -72,7 +77,8 @@ export function startFollowerAttack(game,owner,follower,charge=0){
   game.onSound?.('attack',follower);return true;
  }
  const bird=controllableBird(follower),windup=follower.kind==='bat' ? .18 : bird ? .24 : .16;
- let nativeAction='attack';
+ let nativeAction=scooby?'bite':'attack';
+ if(scooby)delete follower.playerFrame;
  if(follower.kind==='imp')nativeAction='attack';
  if(follower.kind==='werewolf')nativeAction='pounce';
  if(captainRig(follower)){
@@ -117,7 +123,12 @@ export function tickFollowerAttack(game,follower,dt){
  }
  action.timer=Math.max(0,action.timer-dt);
  if(action.phase==='windup'){
- if(action.timer>0){follower.state=controllableBird(follower)?(follower.kind==='bat'?'windup':'attack'):'attack';follower.timer=action.timer;follower.attack=action.timer;if(captainRig(follower))follower.poseTime=Math.min(.48,(1-action.timer/action.windup)*.48);return true;}
+ if(action.timer>0){
+  follower.state=controllableBird(follower)?(follower.kind==='bat'?'windup':'attack'):'attack';follower.timer=action.timer;follower.attack=action.timer;
+  if(captainRig(follower))follower.poseTime=Math.min(.48,(1-action.timer/action.windup)*.48);
+  if(action.nativeAction==='bite')follower.poseTime=(1-action.timer/action.windup)*scoobyBiteContact;
+  return true;
+ }
   action.phase=follower.kind==='bat'?'charge':'strike';
   action.timer=follower.kind==='bat'?.24:.12;
   follower.state=follower.kind==='bat'?'charge':'attack';
@@ -136,7 +147,8 @@ export function tickFollowerAttack(game,follower,dt){
   return true;
  }
  if(action.phase==='strike'){
-  const owner=game.players.find(p=>p.id===follower.allyOwner),reach=follower.kind==='bat'?34:controllableBird(follower)?38:captainRig(follower)?72:Math.max(30,follower.attackRange||34);
+  const ownerId=follower.allyOwner??(action.nativeAction==='bite'?follower.owner:undefined);
+  const owner=game.players.find(p=>p.id===ownerId),reach=follower.kind==='bat'?34:controllableBird(follower)?38:captainRig(follower)?72:Math.max(30,follower.attackRange||34);
   // Native follower attacks bypass Game.attack's normal melee harvesting path.
   // Let their basic strike damage nearby tombstones just like a hero's melee.
   // Route the native strike through the same world targets as a hero melee
@@ -154,12 +166,15 @@ export function tickFollowerAttack(game,follower,dt){
    ((e.x-follower.x)*action.aimX+(e.y-follower.y)*action.aimY)>=-2&&clearShot(game,follower,e))
    .sort((a,b)=>distance(a,follower)-distance(b,follower))[0];
   if(target)hitTarget(game,follower,owner,target,follower.kind==='golem'?damage:undefined);
-  follower.attack=action.timer;follower.state='attack';follower.timer=action.timer;follower.animationAction=action.nativeAction;follower.poseTime=captainRig(follower)?.72:null;
+  follower.attack=action.timer;follower.state='attack';follower.timer=action.timer;follower.animationAction=action.nativeAction;
+  follower.poseTime=action.nativeAction==='bite'?scoobyBiteContact:captainRig(follower)?.72:null;
   if(follower.raven){follower.raven.phase='recover';follower.raven.phaseTime=0;}
-  action.phase='recover';action.timer=follower.kind==='bat'?.3:.24;if(follower.kind==='golem')follower.cooldown=.42;return true;
+  action.phase='recover';action.timer=follower.kind==='bat'?.3:groundStrikeRecovery;
+  if(follower.kind==='golem')follower.cooldown=.42;return true;
  }
  if(action.phase==='recover'){
   follower.state='recover';follower.timer=action.timer;follower.attack=0;
+  if(action.nativeAction==='bite')follower.poseTime=1-action.timer/groundStrikeRecovery*(1-scoobyBiteContact);
   if(action.timer<=0){delete follower.controlledAttack;follower.state='idle';follower.animationAction=null;follower.poseTime=null;follower.attack=0;if(captainRig(follower))follower.captainAction=null;if(follower.raven)follower.raven.phase='perch';}
   return true;
  }

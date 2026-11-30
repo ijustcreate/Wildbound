@@ -6,12 +6,41 @@ import {AdaptiveMusic} from '../src/adaptive-music.mjs';
 import {CombatMusicThreat,audioDistance,activeHostile} from '../src/adaptive-music-threat.mjs';
 import {GameAudio,AUDIO_LIMITS,footstepMaterial,landingCue} from '../src/audio.mjs';
 import {CUES,SOUND_FILES,creatureCue} from '../src/sound-bank.mjs';
+import {LOBBY_BELL_SECOND_STRIKE,synthesizeLobbyBell} from '../src/lobby-bell-sound.mjs';
 import {wetWeatherState} from '../src/wet-weather.mjs';
+import {HOGWARTS_GROUND_FLOOR,HOGWARTS_TUNNEL_ROOM,hogwartsWorldPoint} from '../src/hogwarts-layout.mjs';
+import {HOGWARTS_TUNNEL} from '../src/hogwarts-tunnel.mjs';
 const root=new URL('../',import.meta.url);
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 const world=()=>({phase:'play',seed:1,environment:'forest',time:1,players:[{id:1,x:100,y:100,hp:100}],enemies:[]});
 const enemy=extra=>({kind:'lion',hp:100,x:160,y:100,state:'hunt',moving:false,...extra});
 const ticks=(threat,g,n=10,options={})=>{let value;for(let i=0;i<n;i++)value=threat.update(g,.1,true,options);return value;};
+test('The lobby ready bell is room-wide, above ordinary effects, and strikes twice',()=>{
+ const sampleRate=24000;
+ const result=synthesizeLobbyBell({sampleRate,createBuffer:(_channels,length)=>{
+   const samples=new Float32Array(length);return {getChannelData:()=>samples};
+ }}).getChannelData(0);
+ const peak=(start,end)=>Math.max(...result.subarray(Math.round(start*sampleRate),Math.round(end*sampleRate)).map(Math.abs));
+ assert.ok(peak(0,.05)>.45);
+ assert.ok(peak(LOBBY_BELL_SECOND_STRIKE,LOBBY_BELL_SECOND_STRIKE+.05)>.45);
+ assert.ok(peak(.14,.17)<.2);
+ assert.ok(peak(0,.67)<1);
+ assert.equal(CUES.lobbyBell.spatial,false);
+ assert.ok(CUES.lobbyBell.gain>CUES.woodBreak.gain);
+});
+test('Hogwarts uses stone footsteps and the suspension bridge uses wood',()=>{
+ const g=world(),p=g.players[0];
+ g.trainTest={design:{activeRoom:HOGWARTS_TUNNEL_ROOM,wildLands:true}};
+ Object.assign(p,hogwartsWorldPoint(HOGWARTS_TUNNEL.entrances.shack.spawn));
+ assert.equal(footstepMaterial(g,p),'stone');
+ Object.assign(p,hogwartsWorldPoint({x:1168.5,y:777}));
+ assert.equal(footstepMaterial(g,p),'wood');
+ p.swimming=true;
+ assert.equal(footstepMaterial(g,p),'water');
+ p.swimming=false;
+ g.trainTest.design.activeRoom=HOGWARTS_GROUND_FLOOR;
+ assert.equal(footstepMaterial(g,p),'stone');
+});
 test('fixed level pairs reference existing assets and keep explicit/random options',()=>{
  assert.deepEqual(Object.keys(LEVEL_MUSIC_PAIRS),['forest','desert','ice','temple','house','tv','lobby','beach','graveyard','swamp','caverns','shadow']);
  for(const level of Object.keys(LEVEL_MUSIC_PAIRS)){

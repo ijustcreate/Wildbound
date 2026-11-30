@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ITEMS, itemKind } from '../src/items.mjs';
+import { ITEMS, itemKind, itemStats } from '../src/items.mjs';
 import { fittedGear, fittedShield, gearPalette, bootFrame, withBootPose } from '../src/gear-art.mjs';
 import { directionalHelmet } from '../src/wearable-art.mjs';
 import { drawWitchHat, WITCH_HAT_BOUNDS } from '../src/witch-hat-art.mjs';
 import { MERLIN_HAT_BOUNDS } from '../src/merlin-hat-art.mjs';
 import { paintItem } from '../src/item-art.mjs';
+import { itemStatDelta } from '../src/field-systems.mjs';
+import { meleeProfile } from '../src/melee-geometry.mjs';
 import { renderLayers } from '../src/render-order.mjs';
 import { drawPlayer, defaultPlayerMotion, directionVector, poseAt, projectPoint } from '../src/player-motion.mjs';
 
@@ -18,6 +20,22 @@ function raster(draw) {
   }};
   draw(c);return pixels;
 }
+
+test('Ashwood practice sword shows a full wooden blade and its actual melee reach', () => {
+  const type = 'greyhaven_practice_sword';
+  const icon = raster(context => paintItem(context, type));
+  const points = [...icon.keys()].map(point => point.split(',').map(Number));
+  assert.ok(points.some(([x, y]) => x >= 17 && y <= 7), 'blade tip');
+  assert.ok(points.some(([x, y]) => x <= 5 && y >= 18), 'grip and pommel');
+  assert.ok([...icon.values()].includes(ITEMS[type].artColor), 'wooden blade face');
+
+  const reach = meleeProfile({equipment: {hand1: type}}).range;
+  assert.equal(reach, 76);
+  assert.match(itemStats(type), /Damage 7 · Melee reach 76 · 1 trinket socket/);
+  assert.deepEqual(itemStatDelta({equipment: {hand1: 'sword'}}, type), [
+    {key: 'damage', label: 'Damage', value: -17, next: 7, current: 24},
+  ]);
+});
 
 test('Shields turn edge-on in profile and show different rear straps',()=>{
  const front=raster(c=>fittedShield(c,'shield',{x:0,y:0},0,false));
@@ -47,7 +65,7 @@ test('Held items depth-sort independently of arms and relics are not worn in all
 
 test('Every fitted gear piece follows its joint in eight directions without changing item definitions',()=>{
   const before=JSON.stringify(ITEMS);
-  const extendedHeadwear={bone_carver_crown:{x:18,y:22},alley_inkcap:{x:12,y:19},horned_helm:{x:11,y:14},halo:{x:10,y:13},pirate_captain_hat:{x:14,y:14}};
+  const extendedHeadwear={bone_carver_crown:{x:18,y:22},alley_inkcap:{x:12,y:19},horned_helm:{x:11,y:14},halo:{x:10,y:13},pirate_captain_hat:{x:14,y:14},bunny_costume:{x:10,y:22}};
   for(const [id,def] of Object.entries(ITEMS)) {
     const kind=itemKind(id);
     const headwear=kind==='hat'||def.style==='witch';
@@ -105,6 +123,23 @@ test('Witch-hat cloth bends within picking bounds while its seated band stays fi
     assert.notDeepEqual(paint(direction,{crown:1,brim:0}),paint(direction,{crown:-1,brim:0}));
     assert.notDeepEqual(paint(direction,{crown:0,brim:1}),paint(direction,{crown:0,brim:-1}));
   }
+});
+
+test('The worn witch hat has a compact silhouette and sits lower at the rear of the skull', () => {
+  const extent = direction => {
+    const painted = raster(context => drawWitchHat(context, {x: 0, y: 0}, direction, 'witch_hat_plum'));
+    const points = [...painted.keys()].map(point => point.split(',').map(Number));
+    const xs = points.map(([x]) => x);
+    return {
+      width: Math.max(...xs) - Math.min(...xs) + 1,
+      centerBottom: Math.max(...points.filter(([x]) => x === 0).map(([, y]) => y)),
+    };
+  };
+  for (let direction = 0; direction < 8; direction++) assert.ok(extent(direction).width <= 21);
+  assert.equal(extent(4).centerBottom, 1);
+  assert.equal(extent(0).centerBottom, -1);
+  assert.equal(extent(3).centerBottom, 0);
+  assert.equal(extent(5).centerBottom, 0);
 });
 
 test('Dye changes fitted material while retaining the outline and distinct light/shadow ramps',()=>{

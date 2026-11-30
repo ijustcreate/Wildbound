@@ -1,6 +1,6 @@
 import {drawParticleEffect,effects,particleFrameStats} from './particles.mjs';
 import {GAMEPLAY_FX} from './gameplay-fx-presets.mjs';
-import {ITEMS} from './items.mjs';
+import {ITEMS,RARITIES} from './items.mjs';
 import {magicBoltColor,magicChargePalette} from './magic-bolt-render.mjs';
 import {wandTipWorld} from './player-motion.mjs';
 import {drawManaWardSparkles} from './diagon-garden-ward-art.mjs';
@@ -23,6 +23,39 @@ export function drawGameplayFx(c,id,x,y,time,seed=0,context,overrides){
  if(['loot','fog','fireflies','leaves','rain-splash','snow'].includes(id)&&particleFrameStats(c).pixelFxEmitters>=4)return;
  const effect=overrides?{...effects[slot],...overrides}:slot;
  drawParticleEffect(c,effect,x,y,time,seed,context);
+}
+const lootBeamHeights={rare:19,unique:23,legendary:27};
+
+export function drawLootDropGlow(c,rarity,x,y,time,id){
+ const height=lootBeamHeights[rarity];
+ if(!Number.isFinite(height))return;
+ const color=RARITIES[rarity],slot=effects[GAMEPLAY_FX.loot.slot];
+ if(slot.pixelfx!==GAMEPLAY_FX.loot.module){
+  c.save();
+  c.globalAlpha*=.48;
+  drawGameplayFx(c,'loot',x,y,time,id,undefined,{
+   pxScale:Math.min(slot.pxScale??.22,.22),start:color,end:color,
+   pxOptions:{...slot.pxOptions,palette:magicChargePalette(color)},
+  });
+  c.restore();
+  return;
+ }
+ const base=c.globalAlpha,px=Math.round(x),py=Math.round(y);
+ const wave=(time*.65+(Number(id)||0)*.219)%1;
+ c.save();
+ c.fillStyle=color;
+ c.globalAlpha=base*.11;
+ c.fillRect(px-6,py-1,13,2);
+ c.fillRect(px-3,py-2,7,4);
+ c.globalAlpha=base*.13;
+ c.fillRect(px-2,py-Math.floor(height*.64),5,Math.floor(height*.64)-3);
+ c.globalAlpha=base*.38;
+ c.fillRect(px-1,py-Math.floor(height*.75),3,Math.floor(height*.75)-5);
+ c.globalAlpha=base*.22;
+ c.fillRect(px,py-height,1,height-9);
+ c.globalAlpha=base*.42*Math.sin(wave*Math.PI);
+ c.fillRect(px+1,py-8-Math.floor(wave*(height-8)),1,2);
+ c.restore();
 }
 export function drawGameplayTransient(c,g,fx){
  const target=fx.targetId!=null?[...(g.players||[]),...(g.enemies||[]),...(g.ghosts||[])].find(a=>a.id===fx.targetId):null;

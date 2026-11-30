@@ -59,6 +59,8 @@ const cast = [
   },
 ];
 
+export {cast as GREYHAVEN_RESIDENT_PROFILES};
+
 const runtimes = new WeakMap();
 const close = {label: 'See you around the castle.', action: 'close'};
 const owlQuestion = {label: 'Tell me about Archimedes.', action: 'owl'};

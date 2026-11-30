@@ -156,7 +156,7 @@ test('expanded rooms have distinct drawables, mirrored doors and an unobstructed
  const {g,p}=setup();enter(g,p);
  for(const shop of ALLEY_SHOPS.filter(s=>s.id!=='ollivanders')){
   const assets=alleyShopAssets(shop), props=ALLEY_SHOP_ROOMS[shop.id].props;
-  const counts={quidditch:22,'nocturne-curios':19};
+  const counts={quidditch:22,'nocturne-curios':19,gringotts:21};
   assert.equal(assets.length,counts[shop.id]??(shop.district==='garden'?11:20),shop.id);
   assert.equal(new Set(assets.map(a=>a.id)).size,assets.length,shop.id);
   for(const prop of props.filter(a=>a.surface)){

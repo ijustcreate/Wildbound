@@ -83,6 +83,12 @@ function planks(c,x,y,w,h){
   fill(c,n>.59?'#dcb47331':'#2c281e42',x+col,y+row,Math.min(w-col,3+Math.floor(n*12)),1);
  }
 }
+
+export function drawCastleMaterial(c,w,h,kind){
+ if(kind==='oak'){planks(c,0,0,w,h);return;}
+ if(kind==='marble'){flagstones(c,0,0,w,h,['#343b3a','#575e59','#646961','#707264','#7a7969'],28,20);return;}
+ flagstones(c,0,0,w,h);
+}
 const motif=[
  '       ##   ','      ####  ','   #  ###   ','  ## ##### #','   #####  ##','     ### ## ','     ###### ','    ######  ',
  '   ### ##   ','  ###  ##   ','  ##   ###  ',' ###    ### ',' ##      #  ',
@@ -133,6 +139,8 @@ function rug(c,{x,y,w,h,kind},dim=false){
  }
  c.restore();
 }
+
+export function drawCastleRunner(c,r){rug(c,r);}
 function radialLight(c,x,y,r,color){
  const g=c.createRadialGradient(x,y,4,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'#dd9b4900');
  fill(c,g,x-r,y-r,r*2,r*2);
@@ -200,6 +208,8 @@ function drawLanding(c,{x,y,w,h},outer=false){
  }
  drawCastleStack(c,x,y,layers);
 }
+
+export function drawCastleLanding(c,landing){drawLanding(c,landing);}
 function drawAtrium(c,{x,y,w,h},runner){
  c.save();c.beginPath();c.rect(x,y,w,h);c.clip();
  flagstones(c,x,y,w,h,['#171923','#242730','#2b2d33','#33343b','#39373a']);
@@ -326,6 +336,8 @@ function drawCastleSpiral(c,{x,y,side},stairs){
  }
 }
 
+export function drawCastleWindingStair(c,up){drawCastleSpiral(c,{x:0,y:0,side:up?1:-1},[]);}
+
 const masonryStamps=new Map();
 function wallLayers(w,h,kind,profile='side'){
  const key=`${kind},${profile},${w},${h}`;
@@ -413,6 +425,12 @@ export function castleWall(c,p){
   fill(c,'#514940',x+2,y+h-4,w-3,2);return;
  }
  drawCastleStack(c,x,y,wallLayers(w,h,kind,profile));
+}
+
+export function drawCastleWallSpan(c,{x,y,length,profile,angle,kind='inside'}){
+ const thickness=kind==='outer'?9:7;
+ const layers=kind==='rail'?railingLayers(length,6):wallLayers(length,thickness,kind,profile);
+ drawCastleStack(c,x,y,layers,{angle});
 }
 
 function plate(c,x,y,r,type){

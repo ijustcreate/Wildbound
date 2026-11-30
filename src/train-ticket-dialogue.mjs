@@ -1,9 +1,11 @@
 import {stationTicketBooths} from './railway-station.mjs';
 import {railwayTicketStatus,requestRailwayTicket} from './train-ticket-service.mjs';
+import {railServiceForRoute,withRailService} from './railway-dual-service.mjs';
 
 export const TRAIN_TICKET_PRICE=5;
 const TALK_RANGE=52;
 const EXIT={label:'Back to the platform',action:'close'};
+const officeTrack=booth=>booth.platform??railServiceForRoute(booth.routeId);
 
 function canSpeak(g,p){
  return Boolean(g.trainTest?.design&&!g.trainTest.design.activeRoom&&
@@ -24,7 +26,7 @@ export function openTrainTicketDialogue(g,p){
  const booth=nearbyTrainTicketBooth(g,p);
  if(!booth)return false;
  p.ui={shop:'npc-dialogue',trainTicketStation:booth.stationId,npcId:booth.seller.id,
-  ownerDevice:p.device,index:0,node:'tickets'};
+  ownerDevice:p.device,index:0,node:'tickets',railService:officeTrack(booth)};
  p.consumeInput=true;p.moving=false;p.charge=0;
  g.onSound?.('ui',p);
  return true;
@@ -52,7 +54,7 @@ function occupiedReport(status){
 export function trainTicketDialogueView(g,p){
  const booth=activeBooth(g,p);
  if(!booth)return {text:'The ticket office is out of reach.',choices:[EXIT]};
- const status=railwayTicketStatus(g,booth.stationId);
+ const track=officeTrack(booth),status=withRailService(g.trainTest,track,()=>railwayTicketStatus(g,booth.stationId));
  let text,choices=[EXIT];
  if(status.occupied){
   text=occupiedReport(status);
@@ -63,14 +65,14 @@ export function trainTicketDialogueView(g,p){
  }else if(status.atRequestedPlatform){
   text='The train is already at this platform. You can board from the doorway.';
  }else if(status.available){
-  text='I can call the empty train to '+booth.stationName+'. It’ll stop here in ten seconds.';
+  text='I can call '+(track?'the empty Track '+track+' train':'the empty train')+' to '+booth.stationName+'. It’ll stop here in ten seconds.';
   const poor=(p.coins||0)<TRAIN_TICKET_PRICE;
   choices=[{label:'Buy a ticket · '+TRAIN_TICKET_PRICE+' gold',action:'ticket:buy',
    disabled:poor,detail:poor?'You’re short '+(TRAIN_TICKET_PRICE-(p.coins||0))+' gold.':'The train will wait at the platform.'},EXIT];
  }else{
   text='There’s no train available on this line right now.';
  }
- return {npc:booth.seller,title:booth.stationName+' ticket office',text,choices,notice:p.ui.notice||''};
+ return {npc:booth.seller,title:booth.stationName+(track?' · Track '+track:'')+' ticket office',text,choices,notice:p.ui.notice||''};
 }
 
 export function tickTrainTicketDialogue(g,p){
@@ -92,7 +94,7 @@ export function trainTicketDialogueAction(g,p,action){
  if(action?.startsWith('choice:'))action=choices[Number(action.slice(7))]?.action;
  if(action==='close'){p.ui=null;p.consumeInput=true;return true;}
  if(action!=='ticket:buy'||!choices.some(c=>c.action===action&&!c.disabled))return true;
- const sale=requestRailwayTicket(g,p,booth.stationId,TRAIN_TICKET_PRICE);
+ const sale=withRailService(g.trainTest,officeTrack(booth),()=>requestRailwayTicket(g,p,booth.stationId,TRAIN_TICKET_PRICE));
  if(!sale.ok){ui.notice=sale.message||'The ticket office is unavailable.';return true;}
  p.ui=null;p.consumeInput=true;
  g.onSound?.('purchase',p);

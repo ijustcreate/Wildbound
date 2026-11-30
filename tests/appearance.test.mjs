@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { Profiles } from '../src/profiles.mjs';
 import { DEFAULT_APPEARANCE, EXPLORER_PRESET, HAIR_STYLES } from '../src/appearance.mjs';
 import { drawPlayer, defaultPlayerMotion, defaultNativePlayerMotion, directionVector, heldItemWorld, isDefaultExplorer, validatePlayerMotion,playerPose,playerRenderPose,projectPoint,quiverPose } from '../src/player-motion.mjs';
-import { fitDefaultExplorerPose } from '../src/default-explorer-art.mjs';
+import { defaultExplorerHeadFit } from '../src/default-explorer-head.mjs';
+import { greyhavenCastLook } from '../src/greyhaven-cast-art.mjs';
 import {renderLayers} from '../src/render-order.mjs';
 import { RigStudio } from '../src/player-studio.mjs';
 test('Stock explorer art recognizes new and legacy playable defaults', () => {
@@ -19,56 +20,60 @@ test('Stock explorer art recognizes new and legacy playable defaults', () => {
   assert.equal(isDefaultExplorer(preview),true);
   assert.equal(isDefaultExplorer({...preview,appearance:{...EXPLORER_PRESET,hair:'long'}}),false);
 });
-test('The stock explorer fit preserves foot contacts and visibly lengthens both arm segments', () => {
-  const model=defaultPlayerMotion();
-  const [faceX,faceY]=directionVector(7);
-  const pose=playerPose({faceX,faceY,animationAction:'run',playerFrame:3.5},0,model);
-  const original=structuredClone(pose);
-  const points=Object.fromEntries(Object.entries(pose).map(([joint,point])=>[joint,projectPoint(point,7)]));
-  const originalPoints=structuredClone(points);
-  const fitted=fitDefaultExplorerPose(pose,points);
-
-  assert.deepEqual(pose,original);
-  for(const joint of ['footL','footR']){
-    assert.deepEqual(fitted[joint],original[joint]);
-    assert.deepEqual(points[joint],originalPoints[joint]);
-  }
-  assert.ok(points.pelvis.y>originalPoints.pelvis.y);
-  const eyeOffset=posePoints=>posePoints.head.y-posePoints.eyeL.y;
-  assert.ok(Math.abs(eyeOffset(points)-eyeOffset(originalPoints))<1e-9);
-  assert.ok(Math.abs(points.handR.y-projectPoint(fitted.handR,7).y)<1e-9);
-  const distance=(a,b)=>Math.hypot(...a.map((value,index)=>value-b[index]));
-  for(const side of ['L','R']){
-    const joints=['shoulder','elbow','hand'].map(joint=>joint+side);
-    const previous=joints.map((joint,index)=>{
-      const [x,y,z]=original[joint];
-      return [x,y,z-[3.75,3.25,2.7][index]];
-    });
-    assert.deepEqual(fitted[joints[0]],previous[0]);
-    for(let i=1;i<joints.length;i++){
-      const length=distance(fitted[joints[i-1]],fitted[joints[i]]);
-      assert.ok(Math.abs(length/distance(previous[i-1],previous[i])-1.1)<1e-9);
-    }
+test('Native explorers and player-backed NPCs draw the original body pose with the current directional head fit', () => {
+  const model=defaultNativePlayerMotion();
+  const transforms=[];
+  const context=new Proxy({__legacyHumanoid:false,
+    translate(x,y){transforms.push(['translate',x,y]);},
+    scale(x,y){transforms.push(['scale',x,y]);},
+  }, {get:(target,key)=>target[key]??(()=>{})});
+  const subject={kind:'player',sprite:'explorer-teal',x:40,y:80,hp:100,groundHeight:3,jumpHeight:7,equipment:{hand1:'wand'}};
+  const examples=[
+    {name:'Stock explorer',width:1,actor:{...subject,stockExplorerPreview:true,appearance:EXPLORER_PRESET}},
+    {name:'Custom explorer',width:1.12,actor:{...subject,appearance:{...DEFAULT_APPEARANCE,build:'broad',hair:'long',shirt:'#5d4b81'}}},
+    {name:'Greyhaven Robin',width:.9,actor:greyhavenCastLook(subject,'greyhaven-robin')},
+  ];
+  for(const {name,width,actor} of examples)for(const [animationAction,playerFrame] of [['idle',0],['run',3.5],['cast',4]])for(let d=0;d<8;d++){
+    const [faceX,faceY]=directionVector(d);
+    const poseActor={...actor,faceX,faceY,animationAction,playerFrame};
+    const label=[name,animationAction,'direction '+d].join(', ');
+    const raw=playerPose(poseActor,0,model);
+    assert.deepEqual(playerRenderPose(poseActor,0,model),raw,label);
+    const projected=joint=>{const [x,y,z]=raw[joint];return projectPoint([x*width,y,z],d);};
+    transforms.length=0;
+    const drawn=drawPlayer(context,poseActor,0,model);
+    for(const joint of ['pelvis','chest','shoulderR','elbowR','handL','handR'])assert.deepEqual(drawn[joint],projected(joint),label+', '+joint);
+    for(const foot of ['footL','footR'])assert.equal(drawn[foot].y,projected(foot).y,label+', '+foot+' contact');
+    const head=projected('head');
+    assert.deepEqual(drawn.head,{...head,y:head.y+1},label+', head seated at the collar');
+    const {scale,anchorY}=defaultExplorerHeadFit(d);
+    assert.ok(transforms.some(([method,x,y],i)=>method==='scale'&&x===scale&&y===scale&&
+      transforms[i-1]?.[0]==='translate'&&transforms[i-1][1]===drawn.head.x&&transforms[i-1][2]===drawn.head.y+anchorY),label+', directional head fit');
+    const size=43,hand=drawn.handR;
+    assert.deepEqual(heldItemWorld(poseActor,'hand1',0,model,size),{
+      x:poseActor.x+hand.x*size/48,
+      y:poseActor.y-poseActor.jumpHeight-poseActor.groundHeight+hand.y*size/48,
+    },label+', held-item anchor');
   }
 });
-test('Custom native humanoids share the fitted pose and its held-item origin', () => {
-  const model=defaultNativePlayerMotion();
-  const actor={x:40,y:80,hp:100,faceX:0,faceY:1,animationAction:'idle',playerFrame:0,
-    appearance:{...DEFAULT_APPEARANCE,hair:'long',shirt:'#5d4b81'},equipment:{hand1:'wand'}};
-  const raw=playerPose(actor,0,model),fitted=playerRenderPose(actor,0,model);
-  assert.deepEqual(fitted,fitDefaultExplorerPose(raw));
-  assert.deepEqual(fitted.footL,raw.footL);
-  const hand=projectPoint(fitted.handR,0);
-  assert.deepEqual(heldItemWorld(actor,'hand1',0,model,48),{x:actor.x+hand.x,y:actor.y+hand.y});
 
-  const hatted={...actor,equipment:{...actor.equipment,head:'hat'}};
-  assert.deepEqual(playerRenderPose(hatted,0,model),playerPose(hatted,0,model));
-  const separate={...model,type:'villager'};
-  assert.deepEqual(playerRenderPose(actor,0,separate),playerPose(actor,0,separate));
-  const painted={...model,boneSprites:{'Body and pelvis':{0:{}}}};
-  assert.deepEqual(playerRenderPose(actor,0,painted),playerPose(actor,0,painted));
-  painted.boneSprites['Body and pelvis'][0].humanoidBaseFit=true;
-  assert.deepEqual(playerRenderPose(actor,0,painted),fitted);
+test('Saved humanoidBaseFit part art still draws on the original rig pose', () => {
+  const model=defaultNativePlayerMotion();
+  const authoredColor='#df29ac';
+  model.boneSprites={'Body and pelvis':{0:{width:1,height:1,x:0,y:0,palette:['transparent',authoredColor],pixels:[1],humanoidBaseFit:true}}};
+  const actor={hp:100,faceX:0,faceY:1,animationAction:'idle',playerFrame:0,appearance:DEFAULT_APPEARANCE};
+  const authoredPixels=[],scales=[];
+  const context=new Proxy({__legacyHumanoid:false,
+    fillRect(x,y,w,h){if(this.fillStyle===authoredColor)authoredPixels.push([x,y,w,h]);},
+    scale(x,y){if(x===y)scales.push(x);},
+  }, {get:(target,key)=>target[key]??(()=>{})});
+  const raw=playerPose(actor,0,model);
+  assert.deepEqual(playerRenderPose(actor,0,model),raw);
+  const drawn=drawPlayer(context,actor,0,model);
+  const pelvis=projectPoint(raw.pelvis,0);
+  assert.deepEqual(drawn.pelvis,pelvis);
+  assert.deepEqual(authoredPixels,[[Math.round(pelvis.x),Math.round(pelvis.y),1,1]]);
+  assert.ok(scales.includes(defaultExplorerHeadFit(0).scale));
 });
 test('Appearance persists with a character independently of stat-bearing gear', () => {
   const profiles = new Profiles(); profiles.save = () => {};

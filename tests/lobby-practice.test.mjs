@@ -8,6 +8,7 @@ import {startJump,tickJump} from '../src/jumping.mjs';
 import {LOBBY_FLOOR,LOBBY_TV} from '../src/lobby-geometry.mjs';
 import {lobbyActorDepth,lobbyPropDepth} from '../src/lobby-scene.mjs';
 import {drawLobbyBackdrop} from '../src/lobby-backdrop.mjs';
+import {LOBBY_ROOM_ART_BOUNDS} from '../src/lobby-room-art.mjs';
 const setup=()=>{const game=new Game(),p=game.addPlayer('keyboard'),lobby=new LobbyState(),practice=new LobbyPractice();lobby.sync([p]);Object.assign(lobby.members.get(p.id),{spawned:true,panel:null});const tick=input=>practice.stepPractice(.05,[p],lobby.members,{keyboard:input});return {p,practice,lobby,tick};};
 
 test('lobby walking leaves fading floor footprints, not airborne steps',()=>{
@@ -35,13 +36,12 @@ test('lobby feet can reach every visible floor edge without leaving the map',()=
  }
 });
 
-test('right and bottom gray trim is flush with floor edges, not inset across tiles',()=>{
+test('right and near stone caps start at the walkable floor boundary',()=>{
  const rects=[],c={fillStyle:'',fillRect(x,y,w,h){rects.push({color:this.fillStyle,x,y,w,h});}};
  drawLobbyBackdrop(c,{warm:true,pack:false});
- const trim=rects.filter(r=>r.color==='#343d40');
- assert.ok(trim.some(r=>r.x+r.w===LOBBY_FLOOR.right&&r.w===7));
- assert.ok(trim.some(r=>r.y+r.h===LOBBY_FLOOR.bottom&&r.h===12));
- assert.equal(trim.some(r=>r.x===1010||r.y===590),false);
+ assert.ok(rects.some(r=>r.x===LOBBY_FLOOR.right&&r.x+r.w===LOBBY_ROOM_ART_BOUNDS.right));
+ assert.ok(rects.some(r=>r.y===LOBBY_FLOOR.bottom&&r.y+r.h===LOBBY_ROOM_ART_BOUNDS.bottom));
+ assert.ok(rects.some(r=>r.x===LOBBY_ROOM_ART_BOUNDS.left&&r.y===LOBBY_ROOM_ART_BOUNDS.top));
 });
 
 test('TV has a reachable matching top and stable airborne depth at its edges',()=>{
@@ -100,8 +100,8 @@ test('Every lobby object has a solid visible footprint and remains reachable for
 });
 test('Target lever toggles motion; actual arrows and spells score without hurting saved heroes',()=>{
  const {practice,tick}=setup();tick({});const t=practice.targets[0],x=t.x;practice.updateTargets(1);assert.equal(t.x,x);practice.toggleTargets();practice.updateTargets(.5);assert.notEqual(t.x,x);practice.toggleTargets();const stopped=t.x;practice.updateTargets(1);assert.equal(t.x,stopped);
- practice.arrows.push({x:t.x,y:165,z:20,vz:0,vx:0,vy:-300,damage:12,owner:practice.players[0].id});for(let i=0;i<5;i++)tick({});assert.equal(t.hits,1);assert.equal(t.score,12);
- practice.spells.push({x:t.x,y:165,vx:0,vy:-300,life:1,remaining:200,size:6,damage:15});for(let i=0;i<5;i++)tick({});assert.equal(t.hits,2);assert.equal(practice.spells.length,0);
+ practice.arrows.push({x:t.x,y:t.y-40,z:20,vz:0,vx:0,vy:300,damage:12,owner:practice.players[0].id});for(let i=0;i<5;i++)tick({});assert.equal(t.hits,1);assert.equal(t.score,12);
+ practice.spells.push({x:t.x,y:t.y-40,vx:0,vy:300,life:1,remaining:200,size:6,damage:15});for(let i=0;i<5;i++)tick({});assert.equal(t.hits,2);assert.equal(practice.spells.length,0);
 });
 test('Tray contains exactly the selected number of centered dice',()=>{assert.deepEqual(lobbyDiceOffsets('1'),[-12]);assert.equal(lobbyDiceOffsets('2').length,2);});
 test('Lobby uses real jumping, dodging, blocking and weapon attacks without changing the saved player',()=>{

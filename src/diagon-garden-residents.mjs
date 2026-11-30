@@ -1,4 +1,5 @@
 import {GARDEN_PATHS} from './diagon-garden-layout.mjs';
+import {BUCKBEAK} from './diagon-visiting-adventurers.mjs';
 
 const [entry,loop,north]=GARDEN_PATHS.map(path=>path.points);
 const pathPoint=([x,y])=>({x,y});
@@ -32,6 +33,7 @@ export const GARDEN_RESIDENT_PLACES=Object.freeze({
  gardenOwl:stop(...north[3],'the owl walk','watch',-1,-.4),
  gardenStudy:stop(7390,4195,'the south bench','read',.35,1),
  gardenShade:stop(7352,3998,'the linden walk','read',1,.4),
+ gardenBuckbeak:stop(7376,3910,'the northern lawn',null,.6,1),
 });
 
 export const GARDEN_RESIDENT_WALKS=[
@@ -101,4 +103,5 @@ export const GARDEN_RESIDENTS=Object.freeze([
    {label:'I have the equipment I need.',text:'“Good. Leave yourself room to move and try to keep off the flower beds.”',sound:'alleyCloth'},
   ]},
  },
+ BUCKBEAK,
 ]);

@@ -5,7 +5,7 @@ import {startFollowerAttack,tickFollowerAttack} from '../src/follower-attacks.mj
 import {Game,EVENTS} from '../src/core.mjs';
 import {saveSession,restoreSession} from '../src/session.mjs';
 import {Profiles} from '../src/profiles.mjs';
-import {controlledUnit} from '../src/controlled-unit.mjs';
+import {controlledUnit,expeditionPlayerPresentation,followingHeroPresentation} from '../src/controlled-unit.mjs';
 import {applyDefinitions} from '../src/definitions.mjs';
 import fs from 'node:fs';
 import {actorRenderSize,creatureRenderSize,PLAYER_RENDER_SIZE} from '../src/render-settings.mjs';
@@ -37,11 +37,37 @@ test("death of the controlled follower restores the main character immediately",
   cycleFollowerControl(game, player);
   wolf.hp = 0;
   assert.equal(controlledFollower(game, player), null);
+  assert.equal(wolf.controlledBy,undefined);
   assert.deepEqual([player.x, player.y], [10, 20]);
 });
 test('controlled-unit lookup includes tamed, pet, ghost and village-follower pools',()=>{
  const p={id:1,controlledFollowerId:4},village={id:4,hp:10,kind:'villager'};
  assert.equal(controlledUnit({players:[p],villageFollowers:[village]},p),village);
+});
+
+test('expedition control uses the selected unit sprite and keeps the following hero distinct',()=>{
+ const hero={id:1,profileId:'profile',hp:100,x:100,y:100,kind:'player',sprite:'explorer1',
+  appearance:{hair:'waves'},npcQuests:{scoobyPet:{active:true}},equipment:{head:'crooked_witch_hat'}};
+ const wolf={kind:'wolf',hunterPet:true,hp:60,x:127,y:120};
+ const scooby={id:3,kind:'scooby_doo',hunterPet:true,hp:90,x:141,y:130,owner:1,ownerProfileId:'profile'};
+ const fox={id:4,kind:'fox',allyOwner:1,hp:40,x:152,y:133};
+ const g={players:[hero],enemies:[fox],message(){}};
+ Object.assign(hero,{hunterPet:wolf,scoobyPet:scooby});
+ assert.equal(controlledUnit(g,hero),null,'an uninitialized pet has no control ID');
+ wolf.id=2;
+ for(const follower of [fox,wolf,scooby]){
+  assert.equal(cycleFollowerControl(g,hero),follower);
+  const viewed=expeditionPlayerPresentation(g,hero),background=followingHeroPresentation(hero);
+  assert.equal(viewed.id,hero.id,'the controlled camera stays assigned to the hero');
+  assert.equal(viewed.kind,follower.kind);
+  assert.equal(viewed.sprite,follower.kind);
+  assert.equal(viewed.appearance,undefined);
+  assert.equal(background.sprite,'explorer1');
+  assert.equal(background.equipment.head,'crooked_witch_hat');
+ }
+ assert.equal(cycleFollowerControl(g,hero),null);
+ assert.equal(expeditionPlayerPresentation(g,hero),hero);
+ assert.equal(followingHeroPresentation(hero),null);
 });
 
 test('creature bags stay separate and persistent through switching, session reload and profile capture',()=>{

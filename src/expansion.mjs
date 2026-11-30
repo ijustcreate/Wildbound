@@ -6,15 +6,17 @@ import {nearbyScenery} from './performance.mjs';
 import {drawFurniture,drawWindow} from './house-render.mjs';
 import {surfaceAction,visibleSurfaceItems} from './house-surfaces.mjs';
 import {drawHouseFloor,drawHouseWall,drawHouseDoor} from './house-architecture-art.mjs';
+import {houseDoorProgress,setHouseDoorOpen} from './house-door-motion.mjs';
 import {drawHouseInteriorWalls} from './house-interior-art.mjs';
 import {boardTableBlocked} from './board-table.mjs';
 import {raisedSurfaceBlocked} from './terrain-support.mjs';
 import {drawWaterSurface} from './water-surface.mjs';
 import {activeHouse, contains, furnitureHeight} from './house-design.mjs';
+import {houseSofaSurfaces,indoorPlantBlocked} from './house-furniture-collision.mjs';
 import {navigateEnemy} from './navigation.mjs';
 import {triggerEnemyTrap} from './enemy-traps.mjs';
 import {creatures} from './definitions.mjs';
-import {sectionBlocked,drawBreakable,breakDamagedWindow} from './structure-destruction.mjs';
+import {sectionBlocked,drawBreakable,breakDamagedWindow,drawStructureDebris} from './structure-destruction.mjs';
 import {controlledFollower} from './follower-control.mjs';
 import {overlookBlocked} from './overlook-maze.mjs';
 export const ENVIRONMENTS=['forest','desert','ice','house','temple','beach','graveyard','swamp','caverns','shadow'];
@@ -81,8 +83,11 @@ export function structureBlocked(g,x,y,r=8,canOpenDoors=false,footOffset=14,elev
  if(candidates?.walls?.some(w=>!(clearsFence&&w.kind==='fence')&&!(w.kind==='window'&&w.broken&&!w.sectionDamage&&(projectile||elevation>=10))&&sectionBlocked(w,x,y,r)))return true;
  if(!canOpenDoors&&candidates?.doors?.some(d=>!(clearsFence&&d.kind==='gate')&&!d.open&&sectionBlocked(d,x,y,r)))return true;
  return !!candidates?.furniture?.some(f=>{
-  if(f.wallMounted||f.kind==='rug'||f.kind==='plant'||f.kind==='wall_clock'||!sectionBlocked(f,x,y,r))return false;
+  if(f.wallMounted||f.kind==='rug'||f.kind==='wall_clock'||!sectionBlocked(f,x,y,r))return false;
+  if(f.kind==='plant')return indoorPlantBlocked(g.house,f,x,y,r);
   const height=furnitureHeight(f);
+  if(height>0&&f.kind==='sofa'&&!f.lobbySurface)return houseSofaSurfaces(f).some(part=>
+   elevation<part.height&&raisedSurfaceBlocked(part,x,y,r,projectile?null:from,footOffset));
   if(height>0&&elevation>=height)return false;
   return raisedSurfaceBlocked(f,x,y,r,height>0&&!projectile?from:null,footOffset);
  });
@@ -96,7 +101,8 @@ export function toggleDoor(g,p){
   const d=g.house?.doors.find(d=>!d.destroyed&&Math.hypot(p.x-d.x-d.w/2,p.y-d.y-d.h/2)<64);
   if(!d)return false;
   if(d.open&&[...g.players,...g.enemies].some(a=>a.hp>0&&Math.abs(a.x-d.x-d.w/2)<d.w/2+12&&Math.abs(a.y-d.y-d.h/2)<d.h/2+12)){g.message('Doorway occupied.');return true;}
-  d.open=!d.open;g.onSound(d.open?'doorOpen':'doorClose',p);g.message(d.open?'Door opened.':'Door closed.');return true;
+  setHouseDoorOpen(d,!d.open,g.time||0);
+  g.onSound(d.open?'doorOpen':'doorClose',p);g.message(d.kind==='gate'?(d.open?'Gate opened.':'Gate closed.'):(d.open?'Door opened.':'Door closed.'));return true;
 }
 export const isSpider=e=>['spider','tarantula','baby_spider'].includes(e?.kind);
 const adultSpider=e=>e.kind==='spider'||e.kind==='tarantula';
@@ -230,13 +236,23 @@ export function drawExpansion(c,g,visible=()=>true,{floorOnly=false,structuresOn
  const paint=(shape,draw,key)=>{const run=ctx=>drawBreakable(ctx,g,shape,draw,key);if(lightPaint)lightPaint(c,key.startsWith('furniture:')?{...shape,surfaceArtKey:key}:shape,run);else run(c);};
   // The clock and its wall face sit in front of the outdoor ground detail.
   if(g.generatedEnvironment==='house')drawHouseInteriorWalls(c,g.house,g.players,visible,{clockPass:'mounted'});
-  for(const f of g.house.furniture||[]){if(!visible({x:f.x+f.w/2,y:f.y+f.h/2},Math.max(f.w,f.h)+64))continue;if(f.kind==='wall_clock'){drawFurniture(c,f,g);continue;}paint(f,(pen,shape)=>drawFurniture(pen,shape,g),'furniture:'+JSON.stringify(visibleSurfaceItems(g,f)));}
+  for(const f of g.house.furniture||[]){
+    if(!visible({x:f.x+f.w/2,y:f.y+f.h/2},Math.max(f.w,f.h)+64))continue;
+    if(f.kind==='wall_clock'){drawFurniture(c,f,g);continue;}
+    const variant=[f.opened,f.artTurn,f.facing,f.chairFacing,f.faceX,f.faceY,visibleSurfaceItems(g,f)];
+    paint(f,(pen,shape)=>drawFurniture(pen,shape,g),'furniture:'+JSON.stringify(variant));
+  }
   drawHouseAppliances(c,g);
   const nearby=(g.players||[]).filter(p=>p.hp>0&&!p.room&&!p.vehicleId&&!p.ui).map(p=>surfaceAction(g,p)).filter(Boolean).sort((a,b)=>a.d-b.d)[0];
   if(nearby){const {f,prop}=nearby,label='Interact · '+({kettle:'Cook broth',recipe_book:'Read recipe',candle:prop.lit?'Extinguish candle':'Light candle'}[prop.kind]||'Inspect '+prop.kind.replaceAll('_',' '));
     c.save();c.font='8px sans-serif';c.textAlign='center';const width=c.measureText(label).width+12;c.fillStyle='#142c27ed';c.fillRect(f.x+f.w/2-width/2,f.y-28,width,14);c.fillStyle='#f0dfb7';c.fillText(label,f.x+f.w/2,f.y-18);c.restore();}
-  for(const b of g.house.walls){if(g.house.temple)continue;if(!visible({x:b.x+b.w/2,y:b.y+b.h/2},Math.max(b.w,b.h)+64))continue;paint(b,b.kind==='window'?drawWindow:drawHouseWall,b.kind==='window'?'window':'wall');}
-  for(const d of g.house.doors){paint(d,drawHouseDoor,'door:'+!!d.open);
-    if(g.players.some(p=>!p.room&&Math.hypot(p.x-d.x-d.w/2,p.y-d.y)<65)){c.fillStyle='#fff3c5';c.font='9px sans-serif';c.textAlign='center';c.fillText(d.open?'Interact: close':'Interact: open',d.x+d.w/2,d.y-8);}}
+  for(const b of g.house.walls){if(g.house.temple)continue;if(!visible({x:b.x+b.w/2,y:b.y+b.h/2},Math.max(b.w,b.h)+64))continue;
+    if(b.kind==='fence'){drawHouseWall(c,b);drawStructureDebris(c,g,b,{brokenCells:true});}
+    else paint(b,b.kind==='window'?drawWindow:drawHouseWall,b.kind==='window'?'window':'wall');}
+  for(const d of g.house.doors){
+    if(!visible({x:d.x+d.w/2,y:d.y+d.h/2},Math.max(d.w,d.h)+64))continue;
+    drawHouseDoor(c,d,{progress:houseDoorProgress(d,g.time||0)});
+    drawStructureDebris(c,g,d,{brokenCells:true});
+    if(g.players.some(p=>!p.room&&Math.hypot(p.x-d.x-d.w/2,p.y-d.y)<65)){c.fillStyle='#fff3c5';c.font='9px sans-serif';c.textAlign='center';c.fillText(d.open?'Interact: close':'Interact: open',d.x+d.w/2,d.y-(d.kind==='gate'?25:40));}}
 
 }

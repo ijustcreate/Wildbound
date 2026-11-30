@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import {LOBBY_OBJECTS,LobbyState,PlayableLobby,moveLobbyCharacter,lobbyCamera} from '../src/playable-lobby.mjs';
 import {Game} from '../src/core.mjs';
 import {LobbyPractice} from '../src/lobby-practice.mjs';
+import {LOBBY_DESK_BELL} from '../src/lobby-geometry.mjs';
+import {LOBBY_HOP_FURNITURE,LobbyFurnitureStreaks} from '../src/lobby-furniture-streak.mjs';
+import {LOBBY_ROOM_ART_BOUNDS} from '../src/lobby-room-art.mjs';
+import {lobbyLabelY} from '../src/lobby-scene.mjs';
 import {playerFrame,defaultPlayerMotion} from '../src/player-motion.mjs';
 import {controllerButtonNames,controllerFamily} from '../src/controls.mjs';
 
@@ -97,11 +101,60 @@ test('Lobby inventory equips the saved hero, blocks practice input, and cancels 
 test('Lobby camera fits the room and outer station labels at common viewport sizes',()=>{
   for(const [w,h] of [[1264,600],[1904,970],[784,470],[600,740]]){
     const camera=lobbyCamera(w,h);
-    for(const [x,y] of [[8,28],[1024,620],...LOBBY_OBJECTS.map(o=>[o.x,o.y+58])]){
+    const {left,top,right,bottom}=LOBBY_ROOM_ART_BOUNDS;
+    for(const [x,y] of [[left,top],[right,bottom],...LOBBY_OBJECTS.map(o=>[o.x,lobbyLabelY(o)])]){
       const sx=w/2+(x-camera.x)*camera.zoom,sy=h/2+(y-camera.y)*camera.zoom;
       assert.ok(sx>=-.001&&sx<=w+.001&&sy>=-.001&&sy<=h+.001);
     }
   }
+});
+
+test('The bell has one aligned fixture and interaction at the bottom left',()=>{
+  const lobby=Object.create(PlayableLobby.prototype),hero={id:1};
+  const heard=[];
+  Object.assign(lobby,{state:new LobbyState(),practice:new LobbyPractice(),sound:(name,point)=>heard.push([name,point])});
+  lobby.state.sync([hero]);
+  const member=lobby.state.members.get(hero.id);
+  const {x,y}=LOBBY_DESK_BELL;
+  Object.assign(member,{spawned:true,x,y:y+23});
+  const board=LOBBY_OBJECTS.find(object=>object.id==='board');
+  assert.ok(x<board.x&&y>board.y);
+  assert.equal(lobby.state.nearest(hero)?.id,'desk-bell');
+  assert.ok(lobby.practice.blocked(x,y));
+  assert.ok(!lobby.practice.blocked(975,336));
+  assert.ok(!lobby.practice.blocked(120,280));
+  lobby.open(hero,'desk-bell');
+  lobby.open(hero,'desk-bell');
+  assert.deepEqual(heard,[['lobbyBell',LOBBY_DESK_BELL]],'A second Interact during the cue does not overlap the dings');
+  lobby.practice.time+=.7;
+  lobby.open(hero,'desk-bell');
+  assert.equal(heard.length,2);
+});
+
+test('The right-hand seat course scores every distinct seat transfer until the floor',()=>{
+  const [first,second,third]=LOBBY_HOP_FURNITURE;
+  assert.ok(first.x===second.x&&second.x===third.x&&first.x>900);
+  assert.ok(first.y+first.h<second.y&&second.y+second.h<third.y);
+  const active=new LobbyFurnitureStreaks(),furniture=new LobbyPractice().house.furniture;
+  const actor={id:42,x:first.x-30,y:first.y-30,groundHeight:0,jumpHeight:0,jumpVelocity:0};
+  const update=()=>active.update([actor],furniture);
+  const jump=destination=>{
+    Object.assign(actor,{jumpHeight:30,jumpVelocity:200,jumpAge:0,jumpSupportHeight:actor.groundHeight});update();
+    Object.assign(actor,{x:destination.x+destination.w/2,y:destination.y+destination.h/2,
+      jumpHeight:24,jumpVelocity:-200,jumpAge:.4});update();
+    Object.assign(actor,{groundHeight:destination.surfaceHeight,jumpHeight:0,jumpVelocity:0});return update();
+  };
+  update();
+  assert.deepEqual(jump(first),[]);
+  assert.deepEqual(jump(first),[]);
+  assert.equal(jump(second)[0].count,1);
+  assert.deepEqual(jump(second),[]);
+  assert.equal(jump(first)[0].count,2);
+  assert.equal(jump(second)[0].count,3);
+  assert.equal(jump(third)[0].count,4);
+  Object.assign(actor,{x:actor.x-100,groundHeight:0});
+  assert.deepEqual(update(),[{playerId:42,count:0,best:4,finished:4,kind:'end'}]);
+  assert.deepEqual(jump(third),[]);
 });
 
 

@@ -111,6 +111,11 @@ async function verify() {
   const scene = new Renderer(canvas, assets);
   scene.camera = { x: 795, y: 670, zoom: 1.4 };
   scene.draw(game, 0);
+  const shaderDeadline = performance.now() + 5000;
+  while (scene.waterInteractions.pendingProgram && performance.now() < shaderDeadline) {
+    await new Promise(resolve => setTimeout(resolve, 16));
+    scene.draw(game, 0);
+  }
   const frame = canvas.toDataURL();
   const stats = scene.waterInteractions.stats;
   assert(stats.mode === 'webgl' && stats.swimmers === 1, JSON.stringify(stats));
@@ -120,6 +125,10 @@ async function verify() {
 
   // Isolate the renderer to sample real reflected pixels above and below the bank.
   const reflection = new WaterInteractionRenderer();
+  const reflectionDeadline = performance.now() + 5000;
+  while (!reflection.prepareShader() && !reflection.failed && performance.now() < reflectionDeadline) {
+    await new Promise(resolve => setTimeout(resolve, 16));
+  }
   const layer = document.createElement('canvas');
   layer.width = 400;
   layer.height = 220;

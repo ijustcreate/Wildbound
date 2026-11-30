@@ -6,6 +6,7 @@ import {boardLightVolumes,BOARD_TABLE} from '../src/board-table-geometry.mjs';
 import {groundShadowPolygon} from '../src/world-lighting.mjs';
 import {pointLightVisibility} from '../src/realtime-shadows.mjs';
 import {createForestUnderstory,FOREST_PROP_ASSETS} from '../src/forest-props.mjs';
+import {forestPlantBrush} from '../src/forest-grounding-art.mjs';
 import {drawProp} from '../src/environment.mjs';
 
 test('grass wake persists behind a grounded walker, fades, and never mutates actor data',()=>{
@@ -70,4 +71,38 @@ test('live terrain masks hide understory after a Boundless entrance replaces its
  const p={kind:'forest_understory',forestAsset:'forest_porcini_pair',x:500,y:500,rootY:500,size:48};
  g.terrain[Math.floor(p.y/32)*50+Math.floor(p.x/32)]='path';
  assert.equal(drawProp({},p,0,g),true,'the live paving mask consumes the decorative draw without touching the canvas');
+});
+
+test('woodland brush leans away from grounded footsteps, rebounds after exit and settles',()=>{
+ const prop={x:100,y:100},player={x:94,y:100,hp:100,faceX:1,moving:false},g={time:10,players:[player]};
+ const sample=time=>{g.time=time;return forestPlantBrush(prop,g,prop.y,20);};
+ assert.equal(sample(10),0);
+ player.moving=true;player.jumpHeight=18;
+ assert.equal(sample(10.01),0);
+ player.jumpHeight=0;player.redwoodTier=2;
+ assert.equal(sample(10.02),0);
+ player.redwoodTier=0;
+ assert.ok(sample(10.03)>0);
+ player.x=124;
+ assert.ok(sample(10.19)<0,'the plant springs back after the walker has passed');
+ assert.equal(sample(10.4),0);
+ player.x=108;player.faceX=-1;
+ assert.ok(sample(10.41)<0,'crossing from the other side reverses the lean');
+ const original=structuredClone(prop);
+ assert.equal(sample(10.76),0);
+ assert.deepEqual(prop,original,'contact is transient and does not change saved scenery');
+});
+
+test('one woodland contact settles under a standing explorer and a second walker can brush the plant',()=>{
+ const prop={x:0,y:0},first={x:0,y:0,hp:100,faceX:1,moving:true},second={x:30,y:0,hp:100,faceX:-1,moving:true};
+ const g={time:0,players:[first,second]},sample=time=>{g.time=time;return forestPlantBrush(prop,g,prop.y,20);};
+ assert.ok(sample(0)>0);
+ first.moving=false;
+ assert.ok(sample(.13)<0);
+ assert.ok(sample(.29)!==0);
+ assert.equal(sample(.35),0);
+ first.moving=true;
+ assert.equal(sample(.4),0,'the same inside contact does not restart the wiggle');
+ second.x=15;
+ assert.ok(sample(.41)<0,'a second walker can trigger a new lean even with an explorer already touching');
 });

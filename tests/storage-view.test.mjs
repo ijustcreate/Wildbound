@@ -9,7 +9,12 @@ test('storage stays narrow for part of a party and widens only when everyone sha
  assert.equal(storageRoomRepresentative(g,p),true);assert.equal(storageRoomRepresentative(g,q),false);
  p.ui={panel:'pack'};assert.equal(storageRoomRepresentative(g,q),true);
 });
-test('storage camera fills the viewport with room artwork in narrow and shared views',()=>{
- const p={id:1,room:9,roomX:160,roomY:150},g={players:[p]};
- for(const width of [100,200,460]){const c=storageRoomCamera(g,p,width,300,1.7);assert.ok(width/c.zoom<=290+.001);assert.ok(300/c.zoom<=197+.001);assert.ok(c.x>=0&&c.x<=320);assert.ok(c.y>=0&&c.y<=240);}
+test('storage keeps the incoming world scale while framing the actor within the room',()=>{
+ const p={id:1,room:9,roomX:42,roomY:198},g={players:[p]};
+ for(const [width,height,zoom] of [[100,160,1.7],[200,300,1.35],[600,500,.85]]){
+  const camera=storageRoomCamera(g,p,width,height,zoom);
+  assert.equal(camera.zoom,zoom);
+  assert.ok(Math.abs(p.roomX-camera.x)*zoom<=width/2);
+  assert.ok(Math.abs(p.roomY-camera.y)*zoom<=height/2);
+ }
 });

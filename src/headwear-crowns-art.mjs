@@ -6,6 +6,8 @@ const CARVED_BONE = { bone: '#c4ac8d', boneDark: '#81716e', boneLight: '#f0deba'
 const FORGED_HORN = { horn: '#b7a582', hornLight: '#e1cf9c', hornDark: '#847775' };
 const MOONLIGHT = { stone: '#c7d8ec', stoneDark: '#7a91b7', stoneLight: '#eff8ef', mount: '#5b4c77' };
 const SUNLIGHT = { ember: '#b96b34', gold: '#e1ac56', goldLight: '#fbde8b' };
+const ARTHUR_GOLD = {ink:'#463132',body:'#c59654',light:'#e0b96d',gold:'#95663e',rim:'#eed08a',
+  recess:'#715040',stone:'#54869c',stoneShade:'#38566f',stoneLight:'#bed7cd'};
 const IMP_BONE = { body: '#b39164', dark: '#815e49', light: '#e9d3a1', collar: '#8c493b' };
 const SUCCUBUS_HORN = { body: '#963f59', dark: '#582b45', light: '#cf7181', collar: '#583344' };
 
@@ -124,6 +126,59 @@ function sunCrown(p,look) {
   poly([[x,-9],[x+2,-7],[x,-5],[x-2,-7]],'ember');
   if(!look.profile)light([[x-5,-7],[x-3,-7],[x-2,-5],[x-4,-5]],'goldLight');
   dot(x,-7,'goldLight');
+}
+
+const arthurRims=[
+ [[-7,-6.5],[-4.5,-5],[0,-4.6],[4.7,-5],[7,-6.6],[7,-3.75],[4.4,-2.9],[-4.4,-2.9],[-7,-3.75]],
+ [[-7,-6.45],[-4.8,-5.22],[-1.5,-4.56],[3.8,-5.04],[6.5,-6.74],[6.1,-4.74],[4.1,-3.8],[-1.7,-2.84],[-5.9,-3.85]],
+ [[-6,-5.65],[-3.9,-4.85],[-1,-4.98],[2.9,-5.67],[6,-7],[6,-5],[3.1,-3.72],[-1.8,-3.55],[-5.9,-3.8]],
+ [[-6.8,-5.77],[-4.1,-4.91],[-.7,-4.76],[4.22,-5.57],[6.65,-6.78],[6.56,-4.45],[4.1,-3.91],[-1.7,-3.05],[-6.3,-3.87]],
+ [[-7,-5.8],[-4.7,-5.09],[0,-4.02],[4.25,-4.8],[7,-5.68],[7,-4],[4.6,-3.03],[-4.6,-3.03],[-7,-4]],
+];
+
+const arthurFlowers=[
+ [[-6,-5.84,.55,3.55],[-3.9,-4.98,.74,4.75],[0,-4.71,1,7.1],[3.95,-4.96,.73,4.6],[6,-5.86,.53,3.6]],
+ [[-5.9,-5.81,.61,3.57],[-2.7,-5.05,.93,6.53],[1.5,-4.98,.74,4.7],[5.11,-6.01,.53,3.8]],
+ [[-4.67,-5.32,.72,5.43],[-.6,-5.13,.81,4.72],[3.6,-6.15,.72,4.4],[5.44,-6.93,.41,2.65]],
+ [[-5.22,-5.62,.67,4],[-2,-4.99,.76,4.42],[1.95,-5.3,.74,4.62],[5.24,-6.13,.63,3.78]],
+ [[-6.05,-5.42,.53,3.52],[-3.9,-4.95,.78,4.71],[0,-4.35,.67,3.85],[3.9,-4.9,.76,4.69],[6.06,-5.55,.55,3.34]],
+];
+
+function arthurCrown(p,look,icon) {
+  const {poly,dot,path,light}=p,rim=arthurRims[look.view];
+  if(icon){
+    poly([[-7.21,-6.25],[-6.34,-8.37],[-2.9,-9.78],[2.57,-9.67],[6.36,-8.15],[6.61,-6.45],
+      [5.21,-6.1],[4.72,-7.24],[2.24,-8.14],[-2.54,-8.21],[-5.33,-7.24],[-5.99,-6.13]],'recess');
+    path([[-6.39,-7.78],[-2.74,-9.32],[2.62,-9.36],[5.81,-8.34]],'light');
+  }
+  for(const [x,y,w,height] of arthurFlowers[look.view]){
+    const rise=icon?height*1.23:height;
+    const at=(dx,dy)=>[x+dx*w,y+dy*rise];
+    const petals=[at(-1.29,.05),at(-.96,-.31),at(-2.01,-.56),at(-1.75,-.80),at(-.68,-.64),
+      at(0,-1),at(.71,-.64),at(1.8,-.81),at(2.02,-.57),at(.92,-.31),at(1.23,.04)];
+    poly(petals,'gold');
+    poly([at(-.68,.05),at(-.52,-.42),at(-1.48,-.62),at(-.57,-.56),at(0,-.86),
+      at(.44,-.57),at(1.37,-.65),at(.63,-.39),at(.61,.08)],'body');
+    light([at(-.9,-.02),at(-.46,-.47),at(-.08,-.83),at(.37,-.58),at(-.16,-.26),at(-.14,.03)],'rim');
+  }
+  poly(rim,'body');
+  path(rim.slice(0,5),'light');
+  path(rim.slice(5),'gold');
+  light([[-6.8,-6.3],[-4,-5.25],[-1.9,-4.65],[.46,-4.57],[-1,-3.67],[-4.7,-4.2],[-6.6,-5.02]],'rim');
+  if(look.rear){
+    dot(look.view===4?-1:2,-4,'recess');
+    dot(look.view===4?0:3,-4,'rim');
+    return;
+  }
+  const x=[0,-2.7,-4.62][look.view],y=[-6.78,-7.04,-6.44][look.view];
+  const width=look.profile?1.13:1.9;
+  poly([[x,y-1.75],[x+width+.4,y],[x,y+1.92],[x-width-.45,y]],'recess');
+  poly([[x,y-1.32],[x+width-.32,y],[x,y+1.3],[x-width+.16,y]],'stoneShade');
+  poly([[x-.17,y-1.25],[x+.59,y],[x,y+.6],[x-.81,y-.15]],'stone');
+  dot(x-.43,y-.58,'stoneLight');
+  for(const jewel of look.profile?[2.3]:look.view===1?[1.7,4.78]:[-4.45,4.45]){
+    dot(jewel,-5.22,'recess');dot(jewel,-6,'rim');
+  }
 }
 
 
@@ -286,6 +341,7 @@ const art = {
   iron_coif:{draw:ironCoif},
   moon_helm:{draw:moonHelm},
   sun_crown:{draw:sunCrown, accents:SUNLIGHT},
+  arthur_crown:{draw:arthurCrown, accents:ARTHUR_GOLD},
   arcanist_circlet:{draw:arcanistCirclet, accents:MOONLIGHT},
   imp_horns:{draw:impHorns, accents:IMP_BONE},
   succubus_horns:{draw:succubusHorns, accents:SUCCUBUS_HORN},

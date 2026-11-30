@@ -4,17 +4,19 @@ import {wildHomestead} from './wild-homestead-layout.mjs';
 import {nativeWildProps,drawNativeWildTile,nativeWildBiome} from './wild-native-biomes.mjs';
 import {drawPortal} from './portal-art.mjs';
 import {drawProp} from './environment.mjs';
-import {eastWoodlandLakeDepth,eastWoodlandUniformTile,sketchBiome,sketchUniformSurfaceTile,wildLandsPathAt,mossbellPathAt,WILD_BRIDGES,REGION_SHAPES} from './wild-lands-geography.mjs';
+import {eastWoodlandLakeDepth,eastWoodlandUniformTile,sketchBiome,sketchUniformSurfaceTile,wildLandsCoastDistance,wildLandsPathAt,mossbellPathAt,WILD_BRIDGES,REGION_SHAPES} from './wild-lands-geography.mjs';
 import {WILD_LANDS_SITES,wildSiteVisible,VEIL_GLAIVE_CHEST} from './wild-lands-content.mjs';
 import {drawStarterChest} from './starter-chest.mjs';
 import {drawIceChest} from './ice-chest-art.mjs';
 import {drawVeilkeeperChest} from './glaive-art.mjs';
 import {forestGroundTone} from './forest-art.mjs';
-import {drawWildWater,wildCoastShelf,wildOceanAt} from './wild-water-art.mjs';
-import {drawWildSandTile,wildSandTone} from './wild-sand-art.mjs';
+import {brackishWaterBands,drawWildWater,wildCoastShelf,wildOceanAt} from './wild-water-art.mjs';
+import {drawCastleBeachEdge,drawWildSandTile,wildSandTone} from './wild-sand-art.mjs';
 import {drawRailwayFloorFallback} from './railway-floor-fallback.mjs';
 import {wildHash,wildLandsGround,wildLandsSurface,wildLandsSurfaceAt,WILD_LANDS_STOPS,WILD_LANDS_GATES,WILD_LANDS_EXIT} from './wild-lands-world.mjs';
+import {inTwilightReality} from './twilight-reality.mjs';
 import {nearestTrainTrack} from './train-track.mjs';
+import {railwayTreeClear} from './railway-tree-clearance.mjs';
 import {HOLLOW_ROOM,MOUNTAIN_BOUNDS} from './wild-mountain-layout.mjs';
 import {GREYWAKE_SHORE_BOUNDS} from './wild-mountain-shore.mjs';
 import {drawMountainMap} from './wild-mountain-art.mjs';
@@ -27,12 +29,58 @@ import {MOONVEIL_CIRCLE} from './wild-runic-sanctuary-site.mjs';
 import {coastalSiteIntersects} from './wild-coastal-sites.mjs';
 import {drawMermaidLagoonMap,mermaidLagoonGroundTone,mermaidLagoonWaterTone} from './wild-mermaid-lagoon.mjs';
 import {drawSkullRockMap,skullRockGround} from './wild-skull-rock.mjs';
+import {wildLandsTop} from './wild-north-geography.mjs';
+import {drawHogwartsMapMark} from './wild-north-art.mjs';
+import {drawJungleApproachGround} from './wild-jungle-approach-art.mjs';
+import {drawWildStationVerge} from './wild-station-ground-art.mjs';
+import {desertSandTone,NORTH_PYRAMID} from './wildbound-north-desert.mjs';
+import {drawNorthDesertTile,northDesertGroundTone,northDesertMapTone} from './wildbound-north-desert-art.mjs';
+import {wildLandsMinimapPreview} from './wild-lands-minimap-preview.mjs';
+import {paintWildTerrainTransition} from './wild-terrain-transitions.mjs';
+import {paintWildFootbridge} from './wild-footbridge-art.mjs';
+import {TWILIGHT_MAP_BOUNDS} from './wildbound-twilight-edge.mjs';
+import {twilightMinimapTerrain} from './twilight-minimap-terrain.mjs';
 const COLORS={forest:['#4a663c','#4b673d','#4c683e'],jungle:['#3d6339','#3e643a','#3f653b'],ice:['#bccfd0','#c4d6d5','#b3c9cd'],graveyard:['#354b43','#394e47','#3d5148'],house:['#526f40','#587645','#5e7947'],beach:['#b9a57b','#c5b188','#cdb992'],swamp:['#465c42','#4c6145','#40573e'],caverns:['#35434c','#3c4a53','#414e56'],mountain:['#48594c','#4b5d50','#536255'],shadow:['#343547','#393a50','#3e3c54'],water:['#235765','#265e6c','#2b6470'],shallow:['#59918e','#629e98','#6ba49b']};
 const rect=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);};
 const nativePlan={seed:42,routes:[],landmarks:[],routeField:new Float32Array(10000).fill(200),paving:{cells:Array(576).fill(0)}};
 const waterMasks=new WeakMap();
 const coastDirections=[[-1,0],[1,0],[0,-1],[0,1]];
 const wetCell=(cells,col,row)=>Number(cells[row+2][col+2]!=='grass');
+
+// Extend the sea outside the authored terrain raster. The native water pass
+// adds waves and animation wherever this extra water is visible at play zoom.
+function drawWildOceanApron(c,d,bounds,distant=false){
+ const {left,top,right,bottom}=bounds,north=wildLandsTop(d),step=distant?96:32;
+ const band=(l,t,r,b)=>{
+  if(l>=r||t>=b)return;
+  for(let y=Math.floor(t/step)*step;y<b;y+=step)for(let x=Math.floor(l/step)*step;x<r;x+=step){
+   const x0=Math.max(x,l),y0=Math.max(y,t);
+   c.fillStyle=COLORS.water[Math.floor(wildHash(x/32,y/32)*3)];
+   c.fillRect(x0,y0,Math.min(x+step,r)-x0,Math.min(y+step,b)-y0);
+  }
+ };
+ band(left,top,right,Math.min(north,bottom));
+ band(left,Math.max(d.height,top),right,bottom);
+ const upper=Math.max(top,north),lower=Math.min(bottom,d.height);
+ band(left,upper,Math.min(0,right),lower);
+ band(Math.max(d.width,left),upper,right,lower);
+}
+
+const oceanMapAprons=new WeakMap();
+export function drawWildOceanMapApron(c,d,twilight=false){
+ const area=TWILIGHT_MAP_BOUNDS,width=area.right-area.left,height=area.bottom-area.top;
+ let image=oceanMapAprons.get(d);
+ if(!image){
+  image=document.createElement('canvas');
+  image.width=Math.ceil(width/96);image.height=Math.ceil(height/96);
+  const pen=image.getContext('2d');
+  pen.scale(image.width/width,image.height/height);pen.translate(-area.left,-area.top);
+  drawWildOceanApron(pen,d,area,true);
+  oceanMapAprons.set(d,image);
+ }
+ c.imageSmoothingEnabled=false;
+ c.drawImage(twilight?twilightMinimapTerrain(image):image,area.left,area.top,width,height);
+}
 
 function coastNormal(cells,col,row){
  let nx=0,ny=0;
@@ -102,9 +150,8 @@ export function wildWaterTileMask(x,y,d,t,requestedChunks){
   }
   tile=data?.tiles[(ty-cy/32)*16+tx-cx/32];
   if(!tile){
-   // Use the same mask while its Worker tile arrives so the narrow moat
-   // never shows a square edge between fallback fill and animated water.
-   if(d.activeRoom||!castleMoatIntersects(x,y,x+32,y+32))return null;
+   // An adjoining worker chunk may finish later. Both sides of a world
+   // seam use the same pixel coverage even during that handoff.
    tile=nativeWaterRuns(d,x,y);
   }
  }else tile=nativeWaterRuns(d,x,y);
@@ -115,27 +162,63 @@ export function wildWaterTileMask(x,y,d,t,requestedChunks){
    shore:tile.shore,sampleX:wx+width/2,sampleY:wy+height/2};
   for(const run of tile.wet)mask.wet.rect(...run);
   for(const run of tile.shallow)mask.shallow.rect(...run);
+  if(!d.activeRoom&&wildLandsCoastDistance(x+16,y+16)<32)mask.waterRuns=tile;
  }
  if(cache.size>=6000)cache.delete(cache.keys().next().value);
  cache.set(key,mask);return mask;
+}
+function splitRiverMouth(mask){
+ if(mask.mouth!==undefined)return mask.mouth;
+ const tile=mask.waterRuns;
+ if(!tile)return mask.mouth=null;
+ const ocean=new Path2D(),fresh=new Path2D(),oceanShallows=new Path2D(),freshShallows=new Path2D();
+ let salt=false,river=false;
+ for(const [shallow,runs]of [[false,tile.wet],[true,tile.shallow]])for(const [left,top,width,height]of runs){
+  for(let y=top;y<top+height;y+=2)for(let x=left;x<left+width;x+=2){
+   const isSalt=wildOceanAt(x+1,y+1);
+   (isSalt?(shallow?oceanShallows:ocean):(shallow?freshShallows:fresh)).rect(x,y,2,2);
+   if(isSalt)salt=true;else river=true;
+  }
+ }
+ if(!salt||!river)return mask.mouth=null;
+ return mask.mouth={ocean,fresh,oceanShallows,freshShallows,
+  oceanShore:tile.shore.filter(([x,y])=>wildOceanAt(x,y)),
+  freshShore:tile.shore.filter(([x,y])=>!wildOceanAt(x,y))};
 }
 function coastalSiteTone(d,x,y,surface){
  if(d.activeRoom)return null;
  if(surface!=='grass')return mermaidLagoonWaterTone(x,y);
  return mermaidLagoonGroundTone(x,y)??(skullRockGround(x,y)?wildSandTone(x,y):null);
 }
-function floorColor(d,x,y,detail=false){
- const water=wildLandsSurface(d,x,y);
+function floorColor(d,x,y,detail=false,map=false,dry=false){
+ const water=dry?'grass':wildLandsSurface(d,x,y);
  const coastal=coastalSiteTone(d,x,y,water);if(coastal)return coastal;
  if(water==='water'&&!d.activeRoom&&castleSurface(x,y)==='water')return castleMoatTone(x,y);
  if(water==='grass'&&!d.activeRoom){
   const eastern=tideglassGroundTone(x,y);
   if(eastern)return eastern;
  }
- if(water==='grass'&&!d.activeRoom&&wildLandsPathAt(x,y))return mossbellPathAt(x,y)?'#9f8659':'#94876c';
+ if(water==='grass'&&!d.activeRoom&&(!detail||map||y<0)&&wildLandsPathAt(x,y))return mossbellPathAt(x,y)?'#9f8659':'#94876c';
+ if(water==='grass'&&!d.activeRoom){
+  const desert=map&&northDesertMapTone(x,y)||northDesertGroundTone(x,y);if(desert)return desert;
+ }
  if(water==='grass'&&!detail&&wildLandsGround(d,x,y)==='beach')return wildSandTone(x,y);
  const biome=water==='grass'?nativeWildBiome(d,x,y):water,kind=biome==='beach'?sketchBiome(x,y):biome;
- return ['forest','jungle','house'].includes(kind)?forestGroundTone(nativePlan,x,y):COLORS[kind][Math.floor(wildHash(x/32,y/32)*3)];
+ if(kind==='desert')return desertSandTone(x,y);
+ return ['forest','jungle','house'].includes(kind)?forestGroundTone(nativePlan,x,y):(COLORS[kind]||COLORS.forest)[Math.floor(wildHash(x/32,y/32)*3)];
+}
+function drawFineDryBank(c,d,x,y,originX,originY,scale){
+ if(sketchUniformSurfaceTile(x,y))return;
+ for(let dy=0;dy<32;dy+=16)for(let dx=0;dx<32;dx+=16){
+  const left=x+dx,top=y+dy;
+  if(wildLandsSurface(d,left+8,top+8)==='grass')continue;
+  for(let py=top;py<top+16;py+=2)for(let px=left;px<left+16;px+=2){
+   const sx=px+1,sy=py+1;
+   if(wildLandsSurfaceAt(d,sx,sy)!=='grass')continue;
+   c.fillStyle=floorColor(d,sx,sy,true,false,true);
+   c.fillRect((px-originX)/scale,(py-originY)/scale,2/scale,2/scale);
+  }
+ }
 }
 function drawWildFloorFallback(c,d,x,y,span){
  const room=d.activeRoom||'surface';
@@ -145,8 +228,12 @@ function drawWildFloorFallback(c,d,x,y,span){
   if(surface==='water'&&!d.activeRoom&&castleSurface(wx,wy)==='water')return castleMoatTone(wx,wy);
   if(surface==='grass'&&!d.activeRoom){const eastern=tideglassGroundTone(wx,wy);if(eastern)return eastern;}
   if(surface==='grass'&&!d.activeRoom&&wildLandsPathAt(wx,wy))return mossbellPathAt(wx,wy)?'#9f8659':'#94876c';
+  if(surface==='grass'&&!d.activeRoom){
+   const desert=northDesertGroundTone(wx,wy);if(desert)return desert;
+  }
   const kind=surface==='grass'?wildLandsGround(d,wx,wy):surface;
   if(kind==='beach')return wildSandTone(wx,wy);
+  if(kind==='desert')return desertSandTone(wx,wy);
   const palette=COLORS[kind]||COLORS.forest;
   return palette[Math.floor(wildHash(wx/32,wy/32)*3)];
  },room);
@@ -172,42 +259,79 @@ function drawCastleBankFloor(c,bounds){
  c.drawImage(castleBankFloor,left,top,width,height);
 }
 function paintMapTerrain(pen,d,width,height,step){
- const scaleX=d.width/width,scaleY=d.height/height,half=step/2;
+ const top=wildLandsTop(d),scaleX=d.width/width,scaleY=(d.height-top)/height,half=step/2;
  for(let y=0;y<height;y+=step)for(let x=0;x<width;x+=step)
-  rect(pen,x,y,step,step,floorColor(d,(x+half)*scaleX,(y+half)*scaleY));
+  rect(pen,x,y,step,step,floorColor(d,(x+half)*scaleX,top+(y+half)*scaleY,false,true));
 }
-function paintMapMarkers(pen){
+function paintMapMarkers(pen,overview=false){
+ const pyramidScale=overview?102:93;
+ rect(pen,NORTH_PYRAMID.x-pyramidScale/2,NORTH_PYRAMID.y-pyramidScale/2,pyramidScale,pyramidScale,'#e5c087');
  drawMountainMap(pen);drawTideglassMapMarks(pen);drawCastleMapMark(pen,GREYHAVEN.x,GREYHAVEN.y,24);drawMossbellMapMark(pen);drawMoonveilMapMark(pen);
- drawMermaidLagoonMap(pen);drawSkullRockMap(pen);
+ drawMermaidLagoonMap(pen);drawSkullRockMap(pen);drawHogwartsMapMark(pen,overview);
+}
+const mapHeight=(d,width)=>Math.ceil(width*(d.height-wildLandsTop(d))/d.width);
+function scaleMap(pen,d,canvas){
+ const top=wildLandsTop(d);
+ pen.scale(canvas.width/d.width,canvas.height/(d.height-top));
+ pen.translate(0,-top);
+}
+const miniDetails=new WeakMap(),miniCustomPreviews=new WeakMap();
+function cachedMiniLayer(design,width,cache){
+ const stored=cache.get(design);if(stored)return stored;
+ const d={...design,activeRoom:null},canvas=document.createElement('canvas');
+ canvas.width=width;canvas.height=mapHeight(d,width);
+ const pen=canvas.getContext('2d');
+ paintMapTerrain(pen,d,canvas.width,canvas.height,2);
+ scaleMap(pen,d,canvas);paintMapMarkers(pen);
+ cache.set(design,canvas);
+ return canvas;
 }
 function miniLayer(t){
- if(t.wildMap)return t.wildMap;if(railwayStream(t))return streamImage(t,'map','map',{size:320,height:192},40);const canvas=document.createElement('canvas');canvas.width=320;canvas.height=192;const pen=canvas.getContext('2d'),d={...t.design,activeRoom:null};
- paintMapTerrain(pen,d,canvas.width,canvas.height,2);
- pen.save();pen.scale(canvas.width/d.width,canvas.height/d.height);paintMapMarkers(pen);pen.restore();t.wildMap=canvas;return canvas;
+ const {design}=t,stream=railwayStream(t);
+ if(!stream)return cachedMiniLayer(design,320,miniDetails);
+ const detail=stream.request('map','map',{size:320,height:mapHeight(design,320),room:design.activeRoom||null},194);
+ // Sector and nearby ground jobs may take priority. Keep their shared worker
+ // free while the real terrain preview displays underneath the live markers.
+ return detail||wildLandsMinimapPreview(design,wildLandsTop(design))||cachedMiniLayer(design,56,miniCustomPreviews);
 }
-function overviewLayer(t){
- const revision=t.wildExploration?.opened.size||0;if(t.wildOverview&&t.wildOverviewRevision===revision)return t.wildOverview;const canvas=document.createElement('canvas');canvas.width=1200;canvas.height=720;const pen=canvas.getContext('2d'),d={...t.design,activeRoom:null};
+function overviewLayer(t,g){
+ const twilight=!!g&&inTwilightReality(g);
+ const revision=`${t.wildExploration?.opened.size||0}:${twilight}`;if(t.wildOverview&&t.wildOverviewRevision===revision)return t.wildOverview;
+ const d={...t.design,activeRoom:null},top=wildLandsTop(d),bounds={left:0,top,right:d.width,bottom:d.height};
+ const canvas=document.createElement('canvas');canvas.width=1200;canvas.height=mapHeight(d,1200);const pen=canvas.getContext('2d');
  paintMapTerrain(pen,d,canvas.width,canvas.height,4);
- pen.scale(canvas.width/d.width,canvas.height/d.height);pen.imageSmoothingEnabled=false;paintMapMarkers(pen);
+ scaleMap(pen,d,canvas);pen.imageSmoothingEnabled=false;paintMapMarkers(pen,true);
  const savedVisible=t.visibleForest,savedZoom=t.viewZoom;
  let all;
  t.viewZoom=.05;
- try{all=wildLandsProps(t,{left:0,top:0,right:d.width,bottom:d.height});}
+ try{all=wildLandsProps(t,bounds);}
  finally{t.visibleForest=savedVisible;t.viewZoom=savedZoom;}
  for(const prop of all){const x=prop.x,y=prop.rootY||prop.y;if(prop.kind==='gravestone'){rect(pen,x-14,y-30,28,30,'#9caaa0');continue;}rect(pen,x-5,y-15,10,18,'#69533f');const winter=prop.kind==='snow_tree';rect(pen,x-38,y-90,76,66,winter?'#466868':'#294d36');rect(pen,x-28,y-105,56,60,winter?'#c5d5ce':'#47713b');}
- drawWildLandsLandmarks(pen,{...t,design:d,viewZoom:.05},{left:0,top:0,right:d.width,bottom:d.height});t.wildOverview=canvas;t.wildOverviewRevision=revision;return canvas;
+ drawWildLandsLandmarks(pen,{...t,design:d,viewZoom:.05},bounds,null,twilight);t.wildOverview=canvas;t.wildOverviewRevision=revision;return canvas;
 }
 export function drawWildLandsFloor(c,t,bounds,overview=false,g=null){
- const d=t.design,step=overview?96:32;
+ const d=t.design,top=wildLandsTop(d);
+ if(g&&d.wildLands&&!d.activeRoom){
+  if(overview)drawWildOceanMapApron(c,d);
+  else drawWildOceanApron(c,d,bounds,(t.viewZoom||1)<.3);
+ }
  // Small cached native-resolution tile chunks; never rasterize the entire world at play scale.
- if(overview&&!d.activeRoom){c.imageSmoothingEnabled=false;if(railwayStream(t)){const image=streamImage(t,'overview','overview:'+(t.wildExploration?.opened.size||0),{size:1200,height:720,opened:[...(t.wildExploration?.opened||[])]},10)||miniLayer(t);if(image)c.drawImage(image,0,0,d.width,d.height);}else c.drawImage(overviewLayer(t),0,0,d.width,d.height);return;}
+ if(overview&&!d.activeRoom){
+  c.imageSmoothingEnabled=false;
+  const opened=[...(t.wildExploration?.opened||[])];
+  const image=railwayStream(t)&&!(g&&inTwilightReality(g))?streamImage(t,'overview','overview:'+opened.length,{size:1200,height:mapHeight(d,1200),opened},195)||miniLayer(t):overviewLayer(t,g);
+  if(image)c.drawImage(image,0,top,d.width,d.height-top);
+  return;
+ }
 
  const far=(t.viewZoom||1)<.3,chunkSize=far?2048:512,tile=far?32:16,scale=chunkSize/256;
+ const minRow=Math.floor(Math.max(top,bounds.top)/chunkSize);
  let refineBank=far;
+ const landKind=(x,y)=>wildLandsSurface(d,x,y)==='grass'?wildLandsGround(d,x,y):null;
  t.wildFloorChunks??=new Map();
  const stream=railwayStream(t);
  if(stream){
-  const tiles=[];for(let cy=Math.max(0,Math.floor(bounds.top/chunkSize));cy<=Math.min(Math.ceil(d.height/chunkSize)-1,Math.floor(bounds.bottom/chunkSize));cy++)for(let cx=Math.max(0,Math.floor(bounds.left/chunkSize));cx<=Math.min(Math.ceil(d.width/chunkSize)-1,Math.floor(bounds.right/chunkSize));cx++){const key='floor:'+ [d.activeRoom||'surface',chunkSize,cx,cy].join(':');stream.pinned.add(key);tiles.push({cx,cy,image:streamImage(t,'floor',key,{x:cx*chunkSize,y:cy*chunkSize,span:chunkSize,far,seed:t.grassSeed||42},180)});}
+  const tiles=[];for(let cy=minRow;cy<=Math.min(Math.ceil(d.height/chunkSize)-1,Math.floor(bounds.bottom/chunkSize));cy++)for(let cx=Math.max(0,Math.floor(bounds.left/chunkSize));cx<=Math.min(Math.ceil(d.width/chunkSize)-1,Math.floor(bounds.right/chunkSize));cx++){const key='floor:'+ [d.activeRoom||'surface',chunkSize,cx,cy].join(':');stream.pinned.add(key);tiles.push({cx,cy,image:streamImage(t,'floor',key,{x:cx*chunkSize,y:cy*chunkSize,span:chunkSize,far,seed:t.grassSeed||42},180)});}
   const missing=tiles.filter(q=>!q.image).length;if(t.streamCoverage){t.streamCoverage.groundPending+=missing;t.streamCoverage.groundReady=true;}
   let lod=t.floorLod;if(!lod||lod.room!==(d.activeRoom||'surface'))lod=t.floorLod={room:d.activeRoom||'surface',far,transition:false};if(!far&&lod.far){lod.transition=true;delete lod.start;}lod.far=far;
   let alpha=1;if(!far&&lod.transition){if(!missing)lod.start??=performance.now();alpha=lod.start===undefined?0:Math.min(1,(performance.now()-lod.start)/300);if(alpha===1)lod.transition=false;}lod.detailAlpha=far?0:alpha;
@@ -226,15 +350,23 @@ export function drawWildLandsFloor(c,t,bounds,overview=false,g=null){
   }
   if(alpha>0){c.save();c.globalAlpha*=alpha;c.imageSmoothingEnabled=false;for(const q of tiles)if(q.image)c.drawImage(q.image,q.cx*chunkSize,q.cy*chunkSize,chunkSize,chunkSize);c.restore();}
  }else{
- for(let cy=Math.max(0,Math.floor(bounds.top/chunkSize));cy<=Math.min(Math.ceil(d.height/chunkSize)-1,Math.floor(bounds.bottom/chunkSize));cy++)for(let cx=Math.max(0,Math.floor(bounds.left/chunkSize));cx<=Math.min(Math.ceil(d.width/chunkSize)-1,Math.floor(bounds.right/chunkSize));cx++){
+ for(let cy=minRow;cy<=Math.min(Math.ceil(d.height/chunkSize)-1,Math.floor(bounds.bottom/chunkSize));cy++)for(let cx=Math.max(0,Math.floor(bounds.left/chunkSize));cx<=Math.min(Math.ceil(d.width/chunkSize)-1,Math.floor(bounds.right/chunkSize));cx++){
   const key=[d.activeRoom||'surface',chunkSize,cx,cy].join(':');let canvas=t.wildFloorChunks.get(key);
   if(!canvas){canvas=document.createElement('canvas');canvas.width=canvas.height=256;const pen=canvas.getContext('2d');
    for(let y=0;y<chunkSize;y+=tile)for(let x=0;x<chunkSize;x+=tile){const wx=cx*chunkSize+x,wy=cy*chunkSize+y,color=floorColor(d,wx+tile/2,wy+tile/2,!far);rect(pen,x/scale,y/scale,tile/scale,tile/scale,color);const n=wildHash(wx,wy);pen.globalAlpha=.18;for(let i=0;i<(far?2:1);i++)rect(pen,x/scale+Math.floor(wildHash(wx+i,wy)*Math.max(1,tile/scale-2)),y/scale+Math.floor(wildHash(wx,wy+i)*Math.max(1,tile/scale-2)),2,1,n>.5?'#ced29e':'#152d31');pen.globalAlpha=1;}
+   if(far&&cy<0&&!d.activeRoom){
+    const x0=cx*chunkSize,y0=cy*chunkSize;
+    for(let y=0;y<chunkSize;y+=32)for(let x=0;x<chunkSize;x+=32)drawCastleBeachEdge(pen,x0+x,y0+y,x0,y0,scale);
+   }
    if(!far)for(let y=0;y<chunkSize;y+=32)for(let x=0;x<chunkSize;x+=32){
     const x0=cx*chunkSize,y0=cy*chunkSize;
-    drawNativeWildTile(pen,t,x0+x,y0+y,x0,y0,scale);
-    drawWildSandTile(pen,d,x0+x,y0+y,x0,y0,scale);
-    if(!d.activeRoom&&tideglassIntersects(x0+x,y0+y,x0+x+32,y0+y+32))drawTideglassGroundTile(pen,x0+x,y0+y,x0,y0,scale);
+    const wx=x0+x,wy=y0+y;
+    if(d.wildLands&&!d.activeRoom)drawFineDryBank(pen,d,wx,wy,x0,y0,scale);
+    drawNativeWildTile(pen,t,wx,wy,x0,y0,scale);
+    drawWildSandTile(pen,d,wx,wy,x0,y0,scale);
+    if(d.wildLands&&!d.activeRoom&&landKind(wx+16,wy+16))paintWildTerrainTransition(pen,wx,wy,x0,y0,scale,landKind);
+    drawNorthDesertTile(pen,d,wx,wy,x0,y0,scale);
+    if(!d.activeRoom&&tideglassIntersects(wx,wy,wx+32,wy+32))drawTideglassGroundTile(pen,wx,wy,x0,y0,scale);
    }
    if(t.wildFloorChunks.size>=80)t.wildFloorChunks.delete(t.wildFloorChunks.keys().next().value);t.wildFloorChunks.set(key,canvas);
   }
@@ -247,7 +379,7 @@ export function drawWildLandsFloor(c,t,bounds,overview=false,g=null){
   const left=Math.floor(bounds.left/32)*32,top=Math.floor(bounds.top/32)*32;
   const width=Math.ceil(bounds.right/32)*32-left,height=Math.ceil(bounds.bottom/32)*32-top;
   let wet=null,ocean=null,inland=null,lake=null,lagoon=null,coastalShallows=null;
-  const freshShallows=new Path2D(),shelf=[];
+  const freshShallows=new Path2D(),shelf=[],brackish=[];
   for(let y=top;y<bounds.bottom;y+=32)for(let x=left;x<bounds.right;x+=32){
    const mask=wildWaterTileMask(x,y,d,t,requestedChunks);
    if(!mask)continue;
@@ -264,6 +396,21 @@ export function drawWildLandsFloor(c,t,bounds,overview=false,g=null){
     if(mask.shore.length)freshBanks.push(mask.shore);
     continue;
    }
+   if(mask.brackish===undefined)mask.brackish=brackishWaterBands(x,y);
+   mask.brackish?.forEach((band,index)=>(brackish[index]??=new Path2D()).addPath(band));
+   const mouth=splitRiverMouth(mask);
+   if(mouth){
+    (ocean??=new Path2D()).addPath(mouth.ocean);
+    (inland??=new Path2D()).addPath(mouth.fresh);
+    freshShallows.addPath(mouth.freshShallows);
+    if(mouth.oceanShore.length)coastalBanks.push(mouth.oceanShore);
+    if(mouth.freshShore.length)freshBanks.push(mouth.freshShore);
+    if(mask.hasShallow){
+     (coastalShallows??=new Path2D()).addPath(mouth.oceanShallows);
+     (mask.shelf??=wildCoastShelf(x,y)).forEach((band,index)=>(shelf[index]??=new Path2D()).addPath(band));
+    }
+    continue;
+   }
    mask.ocean??=wildOceanAt(mask.sampleX,mask.sampleY);
    if(mask.ocean){
     (ocean??=new Path2D()).addPath(mask.wet);
@@ -277,12 +424,12 @@ export function drawWildLandsFloor(c,t,bounds,overview=false,g=null){
     if(mask.hasShallow)freshShallows.addPath(mask.shallow);
    }
   }
-  if(wet)return ()=>drawWildWater(c,g,{left,top,width,height},{wet,ocean,inland,lake,lagoon,coastalShallows,freshShallows,shelf,coastalBanks,freshBanks});
+  if(wet)return ()=>drawWildWater(c,g,{left,top,width,height},{wet,ocean,inland,lake,lagoon,coastalShallows,freshShallows,shelf,coastalBanks,freshBanks,brackish});
  }
 }
 export function wildLandsProps(t,bounds){
  const native=nativeWildProps(t,bounds),home=!t.design.activeRoom&&wildHomestead(t.design);
- return home?[...native,...home.trees.filter(t=>visiblePoint(bounds,t,t.size+80))]:native;
+ return home?[...native,...home.trees.filter(tree=>visiblePoint(bounds,tree,tree.size+80)&&railwayTreeClear(t,tree))]:native;
 }
 function visiblePoint(bounds,p,r=500){return p.x>bounds.left-r&&p.x<bounds.right+r&&p.y>bounds.top-r&&p.y<bounds.bottom+r;}
 export function drawWildLandsCrossings(c,d,bounds){
@@ -293,10 +440,7 @@ export function drawWildLandsCrossings(c,d,bounds){
  }
 }
 export function drawWildLandsCrossing(c,b){
- const x=b.x-b.w/2,y=b.y-b.h/2-10,across=b.w>b.h;
- rect(c,x,y,b.w,b.h,'#5d5140');
- for(let z=0;z<(across?b.w:b.h);z+=18)rect(c,x+(across?z:0),y+(across?0:z),across?3:b.w,across?b.h:3,'#aa8c60');
- for(const side of[-1,1])rect(c,x+(across||side<0?0:b.w-5),y+(across&&side>0?b.h-5:0),across?b.w:5,across?5:b.h,'#c4ae7e');
+ paintWildFootbridge(c,b);
 }
 function drawCemeteryFence(c,bounds){
  const points=REGION_SHAPES.graveyard.map(([x,y])=>({x:x*16000,y:y*9600}));
@@ -352,15 +496,23 @@ function drawMossbellMapMark(c){
  rect(c,x-65,y-80,130,124,'#e6c98b');
  rect(c,x-31,y-50,62,61,'#67553b');
 }
-export function drawWildLandsLandmarks(c,t,bounds,g=null){
+export function drawWildLandsLandmarks(c,t,bounds,g=null,twilight=!!g&&inTwilightReality(g)){
  const d=t.design;if(!d.activeRoom){if(!g)drawWildLandsCrossings(c,d,bounds);drawCemeteryFence(c,bounds);}if(d.activeRoom){
   drawPortal(c,{...WILD_LANDS_EXIT,color:d.activeRoom==='shadow'?'#aa55ff':'#66c6d7'},t.time,'');drawExplorationSites(c,t,bounds,!!g&&(t.viewZoom||1)>=.3&&!t.wildLandsOverview);return;
  }
+ if(g&&(t.viewZoom||1)>=.26){
+  drawJungleApproachGround(c,bounds);
+  drawWildStationVerge(c,t,bounds);
+ }
  if((t.viewZoom||1)<.3&&railwayStream(t)){const image=streamImage(t,'landmarks','landmarks:'+(t.destructionRevision||0),{size:1200,height:720,span:d.width,x:0,y:0,damaged:t.damagedBuildings||[]},40);if(image)c.drawImage(image,0,0,d.width,d.height);}else drawWildBuildingGround(c,d,bounds,g);
  drawExplorationSites(c,t,bounds,!!g&&(t.viewZoom||1)>=.3&&!t.wildLandsOverview);
- for(const gate of WILD_LANDS_GATES){if(gate.id===HOLLOW_ROOM||gate.x<bounds.left-200||gate.x>bounds.right+200||gate.y<bounds.top-200||gate.y>bounds.bottom+200)continue;
+ for(const gate of WILD_LANDS_GATES){if(gate.id===HOLLOW_ROOM||twilight&&gate.id==='shadow'||gate.x<bounds.left-200||gate.x>bounds.right+200||gate.y<bounds.top-200||gate.y>bounds.bottom+200)continue;
   c.save();c.translate(gate.x,gate.y);c.scale(1.55,1.55);drawPortal(c,{x:0,y:0,color:gate.id==='shadow'?'#aa55ff':'#66c6d7',closing:null},t.time,'');c.restore();
   c.save();c.font='14px system-ui';c.fillStyle='#ead9b0';c.textAlign='center';c.fillText(gate.name,gate.x,gate.y+30);c.restore();
  }
 }
-export function drawWildLandsMap(c,t,x,y,w,h){c.imageSmoothingEnabled=false;const image=miniLayer(t);if(image)c.drawImage(image,x,y,w,h);}
+export function drawWildLandsMap(c,t,x,y,w,h,twilight=false){
+ c.imageSmoothingEnabled=false;
+ const image=miniLayer(t);
+ if(image)c.drawImage(twilight?twilightMinimapTerrain(image):image,x,y,w,h);
+}

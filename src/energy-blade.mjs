@@ -1,6 +1,5 @@
 import {ITEMS} from './items.mjs';
-import {ignite} from './hazards.mjs';
-import {damageEnemy} from './enemy-damage.mjs';
+import {ignite} from './burn-status.mjs';
 import {waterAt} from './environment.mjs';
 import {heatGround} from './terrain-fire.mjs';
 import {facingIndex,heldItemWorld,projectPoint} from './player-motion.mjs';
@@ -63,7 +62,6 @@ export function energyBladeContact(g,p,target,{body=false}={}){
  if(!energyBladeAt(p)||p.energyBladeActive===false)return false;
  if(body&&target.hp>0){
   ignite(target,1.9,2);target.burnOwner=p.id;
-  if(g.trainTest){target.energyBladeBurnUntil=g.time+1.9;g.energyBladeBurnUntil=g.time+1.95;}
  }
  const x=target.x,y=target.rootY??target.y;
  if(g.trainTest&&target.kind==='tall_grass')g.energyGrassUntil=g.time+5.5;
@@ -77,16 +75,8 @@ export function energyBladeContact(g,p,target,{body=false}={}){
  return true;
 }
 
-export function tickRailwayEnergyBurns(g,dt){
+export function tickRailwayEnergyGrass(g,dt){
  if(g.energyGrassUntil>g.time||g.grassBurnDirty)tickTallGrass(g,dt);
- if(!(g.energyBladeBurnUntil>g.time))return;
- for(const actor of g.enemies){
-  if(!actor.energyBladeBurnUntil||actor.hp<=0)continue;
-  if(g.time>=actor.energyBladeBurnUntil){actor.burning=0;delete actor.energyBladeBurnUntil;continue;}
-  actor.burning=Math.max(0,actor.energyBladeBurnUntil-g.time);
-  actor.burnTick-=dt;
-  if(actor.burnTick<=0){actor.burnTick=.5;damageEnemy(actor,2,'fire');}
- }
 }
 
 export const energyEffectOnLayer=(g,fx)=>fx.layer===worldLayer(g);

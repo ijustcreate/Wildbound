@@ -224,15 +224,17 @@ export function drawNightLight(c, g, camera, w, h,room=null,{occluded=false}={})
   }
   c.restore();
 }
-export function drawNightStatus(c, g, w, h, avoidRight = 0) {
+export function drawNightStatus(c, g, w, h, map) {
   if (g.phase !== 'play') return;
   const phase = timeOfDay(g), t = (g.sky?.elapsed || 0) % DAY_LENGTH;
   const next = phase === 'day' ? 240 : phase === 'dusk' ? 300 : phase === 'night' ? 450 : DAY_LENGTH;
   c.save(); c.font = '8px monospace'; c.textAlign = 'right';
   const text = g.generatedEnvironment==='caverns'?'UNDERGROUND':g.generatedEnvironment==='shadow'?'THE ENCHANTED SHADOW FOREST':`${phase.toUpperCase()} · ${Math.ceil(next - t)}s`;
-  const right = w - 9 - avoidRight;
-  c.fillStyle = '#11281fe8'; c.fillRect(right - 124, h - 68, 124, 17);
-  c.fillStyle = phase === 'night' ? '#c8d8ff' : '#ebd494'; c.fillText(text, right - 8, h - 56);
+  const right = map?.right ?? w - 6;
+  const bottom = map ? map.top - 5 : h - 7;
+  const width = Math.max(86, Math.round(c.measureText(text).width + 16));
+  c.fillStyle = '#11281fe8'; c.fillRect(right - width, bottom - 17, width, 17);
+  c.fillStyle = phase === 'night' ? '#c8d8ff' : '#ebd494'; c.fillText(text, right - 8, bottom - 5);
   const hunter = g.enemies?.find(e=>e.kind==='hunter' && e.night?.objective?.status==='active');
   if(hunter) {
     const remaining=Math.ceil(120-hunter.night.objective.elapsed);

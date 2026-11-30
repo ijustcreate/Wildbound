@@ -1,6 +1,7 @@
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
 
-export const HOOK_LOOT=['pirate_captain_hat','pirate_captain_coat','pirate_hand_hook','fancy_rapier'];
+export const HOOK_SNACK='scooby_snack';
+export const HOOK_LOOT=['pirate_captain_hat','pirate_captain_coat','pirate_hand_hook','fancy_rapier',HOOK_SNACK];
 export const PARROT_CAGE='pirate_parrot_cage';
 export const PARROT_CAGE_CHANCE=.24;
 const outfit=(skin,hair,hairColor,shirt,pants,details={})=>({...DEFAULT_APPEARANCE,skin,hair,hairColor,shirt,pants,...details});

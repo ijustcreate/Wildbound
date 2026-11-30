@@ -4,6 +4,7 @@ import {CONTROLLED_WATER_FIELDS} from './controlled-water.mjs';
 import {updateAnacondaBody} from './anaconda-body.mjs';
 import {creatureEgg} from './stationary-creatures.mjs';
 import {actorRadius,navigateEnemy} from './navigation.mjs';
+import {activeScoobyPet} from './scooby-pet.mjs';
 
 const heroFollowActors=new WeakMap();
 const FOLLOW_SPEED=145;
@@ -63,14 +64,19 @@ export function followControlledUnit(game,player,follower,dt){
 const ownerKey = (p) => String(p.profileId || p.id);
 export const FELINE_CONTROL_KINDS = new Set(['lion','tiger','panther','white_lion','snow_leopard']);
 
-export function ownedFollowers(game, player) {
-  const candidates = [
+function followerCandidates(game,player){
+  return [
     ...(game.enemies || []).filter((a) => a.allyOwner === player.id),
     ...(game.villageFollowers || []).filter((a) => a.ownerKey === ownerKey(player)),
     ...(game.ghosts || []).filter((a) => a.pet && a.owner === player.id),
     player.hunterPet,
     player.ritualPet,
-  ].filter((a) => a && a.hp > 0 && !a.defeated && !creatureEgg(a));
+    activeScoobyPet(player),
+  ];
+}
+
+export function ownedFollowers(game, player) {
+  const candidates = followerCandidates(game,player).filter(a=>a&&a.hp>0&&!a.defeated&&!creatureEgg(a));
   return [...new Map(candidates.map((a) => [a.id, a])).values()];
 }
 
@@ -97,6 +103,8 @@ export function controlledFollower(game, player) {
     if(player.controlMainLoadout){follower.inventory=player.inventory;follower.equipment=player.equipment;follower.equipmentSockets=player.equipmentSockets;}
     return follower;
   }
+  const inactive=followerCandidates(game,player).find(a=>a?.id===player.controlledFollowerId);
+  if(inactive?.controlledBy===player.id)delete inactive.controlledBy;
   restoreMain(player);
   game.message?.(`${player.name}'s follower fell. Control returned to ${player.name}.`);
   return null;
@@ -184,6 +192,12 @@ export function syncControlledFollower(game, player, dt = 1 / 60) {
   follower.moving = player.moving;
   follower.walking = player.walking;
   follower.step = player.step;
+  if(follower.kind==='scooby_doo'){
+    const dx=player.x-follower.x,dy=player.y-follower.y,travel=Math.hypot(dx,dy);
+    follower.moveX=travel>.01?dx/travel:0;
+    follower.moveY=travel>.01?dy/travel:0;
+    follower.locomotionSpeed=dt>0?travel/dt:0;
+  }
   if(!follower.controlledAttack){
     // Pack AI may have left a run/windup clip on the follower before control
     // changed hands. Clear it so the renderer derives idle/walk/run from the

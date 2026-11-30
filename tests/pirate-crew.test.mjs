@@ -110,14 +110,36 @@ test('native melee and spell hit Hook on his deck and rewards stay attached to t
  for(let i=0;i<12;i++)g.tickProjectiles(.035);
  assert.ok(hook.hp<before,'a real bolt advances and hits on the launching deck');
  hook.hp=0;find(g,'orla').hp=0;g.tickCombatActors(.05);
- assert.deepEqual(g.loot.filter(l=>l.source==='Captain Hook').map(l=>l.type),HOOK_LOOT);
+ const hookLoot=g.loot.filter(l=>l.source==='Captain Hook');
+ assert.deepEqual(hookLoot.map(l=>l.type),HOOK_LOOT);
+ const snack=hookLoot.find(l=>l.type==='scooby_snack');
+ assert.equal(snack.qty,1);
+ assert.equal(snack.manualPickup,true);
+ assert.equal(snack.railwaySurface.level,'deck');
  assert.ok(g.loot.some(l=>l.type===PARROT_CAGE&&l.railwaySurface.level==='hold'));
  assert.ok(g.loot.filter(l=>l.source==='Captain Hook').every(l=>canReachRailwayLoot(p,l)));
  assert.ok(g.loot.filter(l=>l.source==='Captain Hook').every(l=>!canReachRailwayLoot({...p,pirateRide:{...p.pirateRide,level:'hold'}},l)));
  const restored=checkpoint(g);restored.persist=()=>{};
  advance(restored,.2,true);
- assert.equal(restored.loot.filter(l=>l.source==='Captain Hook').length,4);
+ assert.deepEqual(restored.loot.filter(l=>l.source==='Captain Hook').map(l=>l.type),HOOK_LOOT);
  assert.ok(find(restored,'hook').hp<=0);
+
+ // Recreate an older expedition whose captain rewards were picked up.
+ const oldSave=JSON.parse(JSON.stringify(saveSession(g)));
+ delete oldSave.wilds.progress.pirateCrew.hookSnackDropped;
+ oldSave.state.loot=oldSave.state.loot.filter(l=>l.source!=='Captain Hook');
+ const recovered=restoreSession(oldSave);recovered.persist=()=>{};
+ advance(recovered,.2,true);
+ const recoveredLoot=recovered.loot.filter(l=>l.source==='Captain Hook');
+ assert.deepEqual(recoveredLoot.map(l=>l.type),['scooby_snack']);
+ const [recoveredSnack]=recoveredLoot,recoveringPlayer=recovered.players[0];
+ const {level,x,y}=recoveredSnack.railwaySurface;
+ put(recovered,recoveringPlayer,{level,x,y});
+ assert.ok(recovered.collect(recoveringPlayer,recoveredSnack));
+ const resumed=checkpoint(recovered);resumed.persist=()=>{};
+ advance(resumed,.2,true);
+ assert.ok(resumed.players[0].inventory.some(item=>item?.type==='scooby_snack'&&item.qty===1));
+ assert.ok(!resumed.loot.some(l=>l.source==='Captain Hook'));
 });
 
 test('the separate wreck has only native cutlass skeletons guarding its top deck',()=>{

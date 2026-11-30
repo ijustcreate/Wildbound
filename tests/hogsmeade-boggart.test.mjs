@@ -3,8 +3,10 @@ import test from 'node:test';
 import {Game} from '../src/core.mjs';
 import {enterWildLands} from '../src/wild-lands.mjs';
 import {HOGSMEADE_SHACK,hogsmeadeDoor,inHogsmeadeBuilding} from '../src/hogsmeade-layout.mjs';
-import {BOGGART_CABINET,BOGGART_COOLDOWN,BOGGART_FORMS,BOGGART_LOOT,SHACK_TRAPDOOR,SHACK_TRAPDOOR_MESSAGE,
+import {BOGGART_CABINET,BOGGART_COOLDOWN,BOGGART_FORMS,BOGGART_LOOT,SHACK_TRAPDOOR,
  shackBoggartState,shackTrapdoorClick} from '../src/hogsmeade-boggart.mjs';
+import {HOGWARTS_TUNNEL_ROOM,hogwartsWorldPoint} from '../src/hogwarts-layout.mjs';
+import {HOGWARTS_TUNNEL} from '../src/hogwarts-tunnel.mjs';
 import {saveSession,restoreSession} from '../src/session.mjs';
 import {trainInteraction,trainPrompt,trainWorldBlocked} from '../src/train-test.mjs';
 import {LUPIN_MIDNIGHT,lupinWolf,tickLupin} from '../src/remus-lupin.mjs';
@@ -101,17 +103,16 @@ test('the cabinet werewolf and transformed Lupin coexist and resolve independent
  assert.equal(g.loot.filter(l=>l.source===BOGGART_LOOT).length,1);
 });
 
-test('the Shack floor trapdoor is passable, clickable from nearby, and stays locked',()=>{
+test('the Shack floor trapdoor is passable and lets a nearby explorer descend into the tunnel',()=>{
  const {g,p}=setup(4);
  Object.assign(p,{x:SHACK_TRAPDOOR.x,y:SHACK_TRAPDOOR.y-17});
  assert.equal(g.blocked(SHACK_TRAPDOOR.x,SHACK_TRAPDOOR.y,7),false);
- assert.match(trainPrompt(g,p),/CHECK THE TRAPDOOR/);
+ assert.match(trainPrompt(g,p),/DESCEND THROUGH THE TRAPDOOR/);
  assert.ok(shackTrapdoorClick(g,p,SHACK_TRAPDOOR));
  assert.equal(shackTrapdoorClick(g,p,{x:SHACK_TRAPDOOR.x+26,y:SHACK_TRAPDOOR.y}),false);
- const previous={x:p.x,y:p.y,room:g.trainTest.design.activeRoom};
  assert.ok(trainInteraction(g,p));
- assert.equal(g.trainTest.notice,SHACK_TRAPDOOR_MESSAGE);
- assert.deepEqual({x:p.x,y:p.y,room:g.trainTest.design.activeRoom},previous);
+ assert.equal(g.trainTest.design.activeRoom,HOGWARTS_TUNNEL_ROOM);
+ assert.deepEqual({x:p.x,y:p.y},hogwartsWorldPoint(HOGWARTS_TUNNEL.entrances.shack.spawn));
  assert.equal(shackBoggartState(g),undefined);
  Object.assign(p,hogsmeadeDoor(HOGSMEADE_SHACK));
  assert.equal(shackTrapdoorClick(g,p,SHACK_TRAPDOOR),false);

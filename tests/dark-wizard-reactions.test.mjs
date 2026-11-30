@@ -44,8 +44,10 @@ test('only a nearby living player wearing one of the three Death Eater masks ala
  assert.notEqual(nearbyAlleyResident(g,player,empty),civilian);
  assert.equal(openAlleyResidentDialogue(g,player,civilian),false);
  const lines=[];
- drawAlleyResidentActivity({save(){},restore(){},strokeText(){},fillText:line=>lines.push(line)},g,()=>true);
- assert.deepEqual(lines,[DARK_WIZARD_WARNING]);
+ const bounds={left:origin.x-200,top:origin.y-150,right:origin.x+200,bottom:origin.y+150};
+ drawAlleyResidentActivity({save(){},restore(){},translate(){},scale(){},fillRect(){},
+  measureText(text){return {width:text.length*6};},fillText:line=>lines.push(line)},g,()=>true,bounds);
+ assert.equal(lines.join(' '),DARK_WIZARD_WARNING);
  assert.deepEqual(NOCTURNE_DARK_WIZARDS,darkBefore);
  tick(45);
  const waiting={x:civilian.x,y:civilian.y};

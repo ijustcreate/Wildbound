@@ -3,6 +3,7 @@ import {stationVisualTheme} from './station-polish.mjs';
 import {block as b,shape as p} from './diagon-shop-brush.mjs';
 import {drawPixelChatText,pixelChatTextWidth} from './pixel-chat-font.mjs';
 import {PLAYER_RENDER_SIZE} from './render-settings.mjs';
+import {JUNCTION_SIGN} from './station-junction-art.mjs';
 
 const clerks={
  jungle:['Mara Reed',  'braids',  '#2d271f','#a56f51','#445c4b','#303b37','freckles'],
@@ -13,6 +14,7 @@ const clerks={
  house: ['Tarin Vale', 'crop',    '#4b362f','#c3986f','#68524f','#494456','classic'],
  graveyard:['Edith Wick','waves', '#9e9b94','#b98171','#51485e','#3e364a','glasses'],
  west:  ['Felix Tide', 'afro',    '#312927','#8c5d48','#4d6577','#37434d','goatee'],
+ 'wilds-junction-b':['Mira Fen', 'waves','#282d42','#a77158','#55788b','#354455','classic'],
  lakewood:['Ada Quill','pixie',   '#884f43','#dca78a','#4c6457','#414536','scar'],
 };
 const customFirst=['Ceri','Jory','Lena','Orin','Vera','Mina','Rafe','Sela','Perry','Naia','Ari','Tess'];
@@ -37,10 +39,11 @@ export function makeStationTicketBooth(station,x,y,inside){
   x,y:y-9,faceX:0,faceY:1,moving:false,equipment:{},appearance:{...DEFAULT_APPEARANCE,
    trainTicketSeller:true,hair,hairColor,skin,shirt,pants,face,shoes:'#373132'}};
  return {id,stationId,stationName:station.name||'Lakewood',x,y,inside,seller,
+  ...(station.platform?{platform:station.platform,routeId:station.routeId}:{}),
   theme:stationVisualTheme(station),footprint:ticketBoothFootprint(x,y),approach:{x,y:y+30}};
 }
 
-function paintBack(c,theme){
+function paintBack(c,theme,platform){
  const [dark,mid,lit,trim]=theme.wood,[eave,rim,tile,tileLight]=theme.roof;
  p(c,'#252b2977',[[-36,1],[-33,-8],[27,-15],[40,-4],[43,8],[29,13],[-28,12]]);
  b(c,-35,0,70,6,theme.paving[0]);b(c,-33,0,66,2,theme.paving[3]);
@@ -59,9 +62,14 @@ function paintBack(c,theme){
  b(c,-37,-58,75,5,eave);b(c,-35,-57,71,2,mid);
  b(c,-22,-57,44,12,dark);b(c,-21,-55,42,8,trim);b(c,-19,-54,38,6,dark);
  const sign='TICKETS';drawPixelChatText(c,sign,-pixelChatTextWidth(sign)/2,-54,'#f3dca3');
+ const badge=JUNCTION_SIGN[platform];
+ if(badge){
+  b(c,23,-58,12,14,badge.ink);b(c,24,-57,10,12,badge.body);b(c,24,-57,10,1,badge.edge);
+  drawPixelChatText(c,platform,26,-53,badge.text);
+ }
 }
 
-function paintFront(c,theme){
+function paintFront(c,theme,platform){
  const [dark,mid,lit,trim]=theme.wood;
  b(c,-28,-19,56,19,dark);b(c,-26,-16,52,15,mid);b(c,-23,-13,46,10,lit);
  for(const x of [-22,-10,6,20])b(c,x,-12,1,8,mid);
@@ -72,27 +80,34 @@ function paintFront(c,theme){
  b(c,-22,-25,12,3,'#63503a');b(c,-21,-26,10,3,'#e3bd76');b(c,-19,-26,4,1,'#f4d697');
  b(c,15,-26,9,3,'#6b5848');b(c,16,-27,7,3,'#dcc19b');b(c,20,-27,3,1,'#806b55');
  b(c,-29,-38,7,11,'#554338');b(c,-28,-37,5,7,'#b68950');b(c,-27,-36,3,5,'#e9bd75');
+ const badge=JUNCTION_SIGN[platform];
+ if(badge){
+  const textWidth=pixelChatTextWidth(badge.line),width=textWidth+8;
+  b(c,-width/2,-14,width,11,badge.ink);b(c,-width/2+1,-13,width-2,9,badge.body);
+  drawPixelChatText(c,badge.line,-textWidth/2,-11,badge.text);
+ }
 }
 
 const rasters=new WeakMap();
-function layer(c,theme,face,painter){
- if(typeof OffscreenCanvas!=='function'&&typeof document==='undefined'){painter(c,theme);return;}
+function layer(c,theme,face,painter,platform){
+ if(typeof OffscreenCanvas!=='function'&&typeof document==='undefined'){painter(c,theme,platform);return;}
  let sides=rasters.get(theme);
  if(!sides){sides={};rasters.set(theme,sides);}
- let canvas=sides[face];
+ const key=face+'-'+(platform||'base');
+ let canvas=sides[key];
  if(!canvas){
   canvas=typeof OffscreenCanvas==='function'?new OffscreenCanvas(96,94):document.createElement('canvas');
   canvas.width=96;canvas.height=94;
-  const pen=canvas.getContext('2d');pen.translate(47,79);painter(pen,theme);sides[face]=canvas;
+  const pen=canvas.getContext('2d');pen.translate(47,79);painter(pen,theme,platform);sides[key]=canvas;
  }
  c.drawImage(canvas,-47,-79);
 }
 
 export function drawStationTicketBooth(c,booth,time,renderer){
  c.save();c.translate(booth.x,booth.y);c.imageSmoothingEnabled=false;
- layer(c,booth.theme,'back',paintBack);
+ layer(c,booth.theme,'back',paintBack,booth.platform);
  c.save();c.beginPath();c.rect(-22,-48,44,29);c.clip();
  renderer.animator.draw(c,{...booth.seller,x:0,y:booth.seller.y-booth.y},time,PLAYER_RENDER_SIZE);
  c.restore();
- layer(c,booth.theme,'front',paintFront);c.restore();
+ layer(c,booth.theme,'front',paintFront,booth.platform);c.restore();
 }

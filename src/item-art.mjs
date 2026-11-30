@@ -9,6 +9,7 @@ import {drawMerlinRobeIcon,drawMerlinWand} from './merlin-outfit-art.mjs';
 import {paintSkeletonItem} from './skeleton-item-art.mjs';
 import {paintReaperItem} from './reaper-art.mjs';
 import {paintChristmasItem} from './christmas-art.mjs';
+import {paintHolidayItem} from './holiday-items.mjs';
 import {paintGhostItem} from './ghost-art.mjs';
 import { ITEMS, itemKind } from "./items.mjs";
 import { gearPalette, mixGearColor, paintGearIcon } from './gear-art.mjs';
@@ -19,6 +20,8 @@ import {paintKeeperItem} from './keeper-gear-art.mjs';
 import {paintPumpkinItem} from './pumpkin-art.mjs';
 import {paintCursedAxeIcon} from './cursed-axe-art.mjs';
 import {paintDarkLordWand} from './dark-lord-wand-art.mjs';
+import {drawRedwoodItem} from './redwood-items.mjs';
+import {paintMuseumRelic} from './museum-relic-items.mjs';
 import {paintPirateCaptainItem} from './pirate-captain-gear.mjs';
 import {paintGlaiveIcon} from './glaive-art.mjs';
 import {overlookNorth} from './overlook-maze-layout.mjs';
@@ -28,7 +31,11 @@ import {paintDeathEaterMaskIcon} from './death-eater-masks.mjs';
 import {paintDiagonCritterIcon} from './diagon-critter-art.mjs';
 import {BIRD_CAGES} from './owl-emporium.mjs';
 import {WRONG_TURN_KEY,drawWrongTurnKeyIcon} from './wrong-turn-key.mjs';
+import {MYSTERY_MACHINE_KEY,drawMysteryMachineKey} from './mystery-machine-items.mjs';
 import {paintZonkoConsumableIcon} from './zonko-item-art.mjs';
+import scoobySnack from '../assets/pixel-recipes/scooby-snack.pixel.json' with {type:'json'};
+import scoobyWhistle from '../assets/pixel-recipes/scooby-whistle.pixel.json' with {type:'json'};
+import {compilePixelRecipe} from './pixel-recipe.mjs';
 import {HAND_GEAR_ICON_SIZE,hasHandGearIcon,paintHandGearIcon} from './hand-gear-icon-art.mjs';
 // Small, exact-pixel item silhouettes shared by ground loot and inventory.
 export const ITEM_ART_TYPES = [
@@ -51,6 +58,10 @@ export const ITEM_ART_TYPES = [
   "charm",
 ];
 const cache = new Map();
+const scoobyIcons = {
+  scooby_snack: compilePixelRecipe(scoobySnack).sprite,
+  scooby_whistle: compilePixelRecipe(scoobyWhistle).sprite,
+};
 export function clearItemArtCache() { cache.clear(); }
 for (const id of Object.keys(ITEMS))
   if (!ITEM_ART_TYPES.includes(id)) ITEM_ART_TYPES.push(id);
@@ -59,8 +70,28 @@ export function paintItem(c, type) {
   if(type==='greyhaven_starwatch_hat')return drawMerlinHatIcon(c);
   if(type==='greyhaven_merlin_robe')return drawMerlinRobeIcon(c);
   if(type==='greyhaven_rowan_wand')return drawMerlinWand(c,{x:5,y:19},{x:19,y:4});
+  if(drawRedwoodItem(c,type))return;
+  if(paintMuseumRelic(c,type))return;
+  if(type==='gringotts_lockbox_key'){
+    const r=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
+    r(4,4,8,9,'#3d3030');r(5,3,6,1,'#6c5139');r(5,5,6,7,'#ba8952');
+    r(6,6,4,4,'#6e4b38');r(6,5,4,1,'#ebc66e');r(10,8,5,4,'#7d593d');
+    r(12,10,3,4,'#d1a85e');r(14,12,3,4,'#bd9052');r(16,14,5,3,'#996e48');
+    r(16,16,3,3,'#e0b561');r(19,16,2,4,'#59473c');r(13,10,2,1,'#f0cf80');
+    return;
+  }
   if(hasHandGearIcon(type))return paintHandGearIcon(c,type,24);
+  if(Object.hasOwn(scoobyIcons,type)){
+    const {palette,pixels,width}=scoobyIcons[type];
+    pixels.forEach((color,index)=>{
+      if(!color)return;
+      c.fillStyle=palette[color];
+      c.fillRect(index%width,Math.floor(index/width),1,1);
+    });
+    return;
+  }
   if(paintZonkoConsumableIcon(c,type))return;
+  if(paintHolidayItem(c,type))return;
   if(paintPirateCaptainItem(c,type))return;
   if(type==='glaive')return paintGlaiveIcon(c);
   if(ITEMS[type]?.style==='witch')return drawWitchHatIcon(c,type);
@@ -98,6 +129,7 @@ export function paintItem(c, type) {
   if(['cave_crystal_shard','veil_shard'].includes(type)){const veil=type==='veil_shard';c.fillStyle=veil?'#34273f':'#244b50';c.fillRect(7,5,10,15);c.fillRect(10,2,5,20);c.fillStyle=veil?'#9f78b8':'#73bdb9';c.fillRect(8,7,5,12);c.fillRect(11,3,3,16);c.fillStyle=veil?'#d4b5e2':'#caeade';c.fillRect(9,8,2,8);c.fillRect(12,4,1,5);if(veil){c.fillStyle='#211e34';c.fillRect(12,12,4,2);c.fillRect(10,14,3,2);}else{c.fillStyle='#4f949e';c.fillRect(3,13,4,8);c.fillStyle='#a6e5d9';c.fillRect(4,12,2,7);}return;}
 
   if(type===WRONG_TURN_KEY)return drawWrongTurnKeyIcon(c);
+  if(type===MYSTERY_MACHINE_KEY)return drawMysteryMachineKey(c);
   if(type==='car_key'){
     const r=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
     r(4,4,9,9,'#59452c');r(5,5,7,7,'#e6c66f');r(7,7,3,3,'#59452c');

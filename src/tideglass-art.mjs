@@ -3,6 +3,7 @@ import {GREYHAVEN_APPROACH_PATH,TIDEGLASS_BEACON,TIDEGLASS_CAMP,TIDEGLASS_SIGNAL
 import {TIDEGLASS_SURVEYOR,tideglassBeaconLit,tideglassSignalLit} from './tideglass-quest.mjs';
 import {paintTideglassBeacon,paintTideglassCamp} from './tideglass-landmark-art.mjs';
 import {castleSiteAt} from './wild-castle-site.mjs';
+import {pixelPolygon} from './pixel-shapes.mjs';
 
 const stone=['#263e43','#374e52','#4b6464','#627775','#80928a','#a1aaa0'];
 const brass=['#564942','#7c644c','#ad895f','#d0ad7c'];
@@ -22,19 +23,23 @@ function hash(x,y){
  return ((n^(n>>>16))>>>0)/4294967296;
 }
 function basalt(c,x,y,w,h,seed=0){
- const top=y-h;
- face(c,[[x-w*.65,y-4],[x-w*.34,y-14],[x+w*.6,y-10],[x+w*.89,y+10],[x-w*.25,y+16]],'#233e4170');
- face(c,[[x-w*.5,top+9],[x-w*.27,top],[x+w*.29,top-2],[x+w*.52,top+12],[x+w*.46,y-5],[x+w*.2,y+1],[x-w*.44,y-3]],stone[0]);
- face(c,[[x-w*.46,top+12],[x-w*.18,top+17],[x+w*.03,top+12],[x+w*.03,y-4],[x-w*.45,y-2]],stone[2]);
- face(c,[[x+w*.03,top+12],[x+w*.5,top+12],[x+w*.43,y-5],[x+w*.2,y-2],[x+w*.05,y-4]],stone[1]);
- face(c,[[x-w*.46,top+10],[x-w*.28,top+1],[x+w*.3,top-1],[x+w*.5,top+11],[x+w*.02,top+17]],stone[3]);
- box(c,x-w*.28,top+3,w*.35,3,stone[4]);
- for(let i=0;i<Math.min(5,h/13);i++){
-  const px=x+(i%2-.6)*w*.42,py=top+17+i*14+Math.floor(hash(seed+i,29)*5);
-  if(py>y-8)continue;
-  box(c,px,py,4+i%2*5,2,stone[1]);
-  if(i%2===0)box(c,px+2,py-2,4,2,kelp[1]);
+ const tint=hash(seed,Math.floor(x/10)),side=.56+(tint-.5)*.2;
+ const px=(points,color)=>pixelPolygon(c,points.map(([u,v])=>({x:Math.round(x+u*w),y:Math.round(y+v*h)})),color);
+ px([[-.53,-.04],[-.31,-.19],[.48,-.11],[.70,.13],[.52,.25],[-.35,.22],[-.56,.12]],'#233e415a');
+ px([[-.52,-.18],[-.55,-.51],[-.43,-.69],[-.32,-.93],[-.12,-1.00],[.17,-.99],
+  [.23,-.92],[.37,-.89],[side,-.63],[.52,-.36],[.44,-.17],[.28,-.08],[-.35,-.10]],stone[0]);
+ px([[-.50,-.49],[-.30,-.76],[.06,-.72],[.16,-.58],[.11,-.24],[-.09,-.13],[-.35,-.14],[-.48,-.22]],stone[2]);
+ px([[.07,-.70],[.33,-.79],[side-.06,-.60],[.48,-.42],[.38,-.17],[.24,-.13],[.11,-.19]],stone[1]);
+ px([[-.44,-.58],[-.37,-.76],[-.28,-.91],[-.07,-.94],[.19,-.92],[.33,-.83],[.48,-.65],[.29,-.61],
+  [.13,-.49],[-.05,-.50],[-.17,-.56],[-.30,-.54]],stone[3]);
+ px([[-.36,-.71],[-.28,-.88],[-.06,-.91],[.15,-.89],[.17,-.82],[-.06,-.81],[-.21,-.75]],stone[4]);
+ for(let i=0;i<6;i++){
+  const px=x+(hash(seed+i,29)-.5)*w*.63,py=y-h*(.80-i*.105);
+  const size=1+Math.floor(hash(seed+53,i)*4);
+  box(c,px,py,size+2,1,i%3===0?stone[4]:stone[2]);
+  if(i%2===0)box(c,px+size*.5,py+1,size,1,stone[1]);
  }
+ for(let i=0;i<3;i++)box(c,x+(-.35+i*.10)*w,y-h*.13-i%2,3+i,2,kelp[i%2]);
 }
 
 function ruinArch(c,x,y){
@@ -121,12 +126,22 @@ function coastPlants(cx,cy){
  scattered.set(key,result);return result;
 }
 function saltLeaves(c,{x,y,tone,size,seed},time){
- const sway=Math.round(Math.sin(time*1.8+seed)*2);
- ellipse(c,x,y+1,size*.6,4,'#2c4c435c');
- for(let j=-2;j<=2;j++){
-  const h=size-3*Math.abs(j),direction=j*3,top=x+direction+sway;
-  face(c,[[x+j*2,y],[top-2,y-h*.71],[top,y-h],[top+2,y-h*.64],[x+j*2+2,y]],kelp[(j+4)%3]);
-  if(tone>.67&&j%2===0)box(c,top-1,y-h-2,4,3,tone>.74?'#c1afcb':'#d4c79c');
+ const sway=Math.round(Math.sin(time*1.8+seed));
+ box(c,x-size*.36,y,size*.78,2,'#2c4c435c');
+ box(c,x-size*.26,y+2,size*.58,1,'#2c4c4338');
+ for(const j of [-2,2,-1,1,0]){
+  const h=size-3*Math.abs(j),bend=j*(2+size*.08);
+  for(let py=0;py<h;py++){
+   const t=py/h,px=Math.round(x+j*1.05+bend*t*t+sway*t);
+   const w=t>.81?1:t>.37?2:3;
+   c.fillStyle=kelp[(j+4)%2];c.fillRect(px-1,Math.round(y-py),w+1,1);
+   if(t>.24&&py%4!==0){c.fillStyle=kelp[t>.68?3:2];c.fillRect(px,Math.round(y-py),1,1);}
+  }
+  if(tone>.67&&j%2===0){
+   const top=x+j*1.05+bend+sway;
+   box(c,top-1,y-h-2,3,2,tone>.74?'#c1afcb':'#d4c79c');
+   box(c,top,y-h-3,1,1,'#e6d9ba');
+  }
  }
 }
 const sightSigns=[

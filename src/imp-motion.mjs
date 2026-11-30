@@ -1,6 +1,6 @@
 import {defaultSuccubusMotion} from './succubus-motion.mjs';
 import {drawPlayer,validateMotion,upgradePlayerMotion} from './player-motion.mjs';
-import {drawParticleEffect} from './particles.mjs';
+import {drawImpWindupEmber} from './imp-fire-art.mjs';
 export function defaultImpMotion(){
  const m=defaultSuccubusMotion();m.type='imp';m.name='Ember imp / small winged demon';
  Object.assign(m.palette,{head:'#ed865b',headShade:'#a3423b',body:'#ce543c',bodyShade:'#782738',arms:'#ed865b',armShade:'#a3423b',legs:'#a43736',legShade:'#63263a'});
@@ -22,6 +22,6 @@ export function impVisualActor(actor){
 }
 export function drawImp(c,actor,time,model=impMotion,pose=null){
  const a=impVisualActor(actor),p=drawPlayer(c,a,time,model,pose);
- if(actor.impWindup>0&&actor.hp>0&&!(actor.frozen>0))drawParticleEffect(c,'px-fire',p.handR.x,p.handR.y-2,Math.min(.9,.15+(1-actor.impWindup/(actor.impWindupDuration||.9))*.75),actor.id||0);
+ if(actor.impWindup>0&&actor.hp>0&&!(actor.frozen>0))drawImpWindupEmber(c,p.handR.x,p.handR.y-2,1-actor.impWindup/(actor.impWindupDuration||.9),actor.id||0);
  return p;
 }

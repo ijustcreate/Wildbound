@@ -61,6 +61,19 @@ const fans = [
   [.10,-.14, -.19,1.03, .48, 5],
 ];
 
+export function paintConiferBough(c,x,y,dx,dy,depth,palette,{shade=4,highlights=false,snow=false}={}) {
+  raster(c, Bough, x, y, dx, dy, depth, palette[shade - 3]);
+  raster(c, Face, x, y - .45, dx * .97, dy, depth * .88, palette[shade]);
+  if (highlights) {
+    for (let i = 0; i < Tips.length; i++) raster(c, Tips[i], x, y - .2, dx, dy, depth * .9, palette[shade + Number(i === 1)]);
+  }
+  if (snow) {
+    raster(c, Snow, x, y - 1, dx * .98, dy, depth * 1.13, '#849bb7');
+    raster(c, Snow, x, y - 2, dx * .94, dy, depth * .99, '#cadbec');
+    raster(c, Tips[1], x, y - 2.6, dx * .96, dy, depth * .90, '#edf3fa');
+  }
+}
+
 export function paintPineTier(c, x, y, rx, ry, palette, seed, { top = false, snow = false } = {}) {
   const lean = Math.sin(seed * 9.7) * .11;
   const reach = Math.sin(seed * 7.3) * .13;
@@ -68,16 +81,7 @@ export function paintPineTier(c, x, y, rx, ry, palette, seed, { top = false, sno
   function branch(startX, startY, tipX, tipY, width, shade, highlights, snowCap) {
     const bx = x + startX * rx, by = y + startY * ry;
     const dx = (tipX - startX) * rx, dy = (tipY - startY) * ry, depth = width * ry;
-    raster(c, Bough, bx, by, dx, dy, depth, palette[shade - 3]);
-    raster(c, Face, bx, by - .45, dx * .97, dy, depth * .88, palette[shade]);
-    if (highlights) {
-      for (let i = 0; i < Tips.length; i++) raster(c, Tips[i], bx, by - .2, dx, dy, depth * .9, palette[shade + Number(i === 1)]);
-    }
-    if (snow && snowCap) {
-      raster(c, Snow, bx, by - 1, dx * .98, dy, depth * 1.13, '#849bb7');
-      raster(c, Snow, bx, by - 2, dx * .94, dy, depth * .99, '#cadbec');
-      raster(c, Tips[1], bx, by - 2.6, dx * .96, dy, depth * .90, '#edf3fa');
-    }
+    paintConiferBough(c,bx,by,dx,dy,depth,palette,{shade,highlights,snow:snow&&snowCap});
   }
   if (top) branch(0,.65,lean * 2,-1.16,.29,4,true,true);
   for (const [i, [sx,sy,tx,ty,width,value]] of fans.entries()) {

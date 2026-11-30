@@ -1,7 +1,9 @@
 import {drawCagedSnowyOwl,drawOwlCage} from './snowy-owl-art.mjs';
 import {railwayStream,streamImage} from './railway-stream.mjs';
 import {wildLandmarkBuildings} from './wild-landmark-buildings.mjs';
-import {drawStationCargo,STATION_LANTERN_GLASS} from './station-prop-art.mjs';
+import {drawStationCargo} from './station-prop-art.mjs';
+import {stationLanternGlass,stationLanternPalette,stationLanternStyle} from './station-lantern-style.mjs';
+import {spriteStackPropReady} from './sprite-stack-props.mjs';
 import {buildTrainRoute,nearestTrainTrack,sampleTrainRoute} from './train-track.mjs';
 import {
  drawStationBackwall, drawStationBuilding, drawStationFloorDetails, drawStationForecourt,
@@ -9,6 +11,7 @@ import {
  stationVisualTheme,
 } from './station-polish.mjs';
 import {stationAssetHouse,stationEntrance} from './station-building.mjs';
+import {stationForecourtGeometry} from './station-hardscape.mjs';
 import {sectionBlocked,drawBreakable} from './structure-destruction.mjs';
 import {furnitureHeight} from './house-design.mjs';
 import {wildLandsBridgeDeck} from './wild-lands-geography.mjs';
@@ -17,10 +20,13 @@ import {drawMountedClock,drawPostClock} from './wall-clock.mjs';
 import {drawHouseFloor} from './house-architecture-art.mjs';
 import {drawFurniture} from './house-render.mjs';
 import {drawStationTicketBooth,makeStationTicketBooth,ticketBoothFootprint} from './station-ticket-booth.mjs';
+import {
+ drawJunctionConcourse,drawJunctionPlatformMarker,drawJunctionShelter,junctionPlatformMarker,junctionTransferLayout,
+} from './station-junction-art.mjs';
 // Shared editable station layout and thirteen native environmental subjects.
 export const STATION_FLAVOR=Object.freeze([
  {kind:'clock',name:'Ticking station clock',animated:true},{kind:'pennants',name:'Wind-tossed pennants',animated:true},{kind:'weathercock',name:'Turning weathercock',animated:true},{kind:'newspaper',name:'Fluttering newspaper',animated:true},{kind:'luggage_cart',name:'Rocking luggage cart',animated:true},
- {kind:'lantern',name:'Amber platform lantern',light:true},{kind:'brazier',name:'Coal brazier and sparks',light:true},{kind:'fireflies',name:'Lakeside fireflies',light:true},{kind:'steam_vent',name:'Hissing steam valve',light:true},
+ {kind:'lantern',name:'Platform lantern',light:true},{kind:'brazier',name:'Coal brazier and sparks',light:true},{kind:'fireflies',name:'Lakeside fireflies',light:true},{kind:'steam_vent',name:'Hissing steam valve',light:true},
  {kind:'trunks',name:'Stacked travel trunks'},{kind:'parcels',name:'Twine-wrapped parcels'},{kind:'owl_crate',name:'Owl carrier crate'},{kind:'flower_tub',name:'Flower-filled barrel'}
 ]);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -28,20 +34,30 @@ export function defaultRailwayStation(d){const top=Math.min(...d.nodes.map(n=>n.
 const stationThemes=[['clock','pennants','owl_crate','trunks','luggage_cart','lantern','flower_tub','fireflies','parcels'],['clock','brazier','trunks','trunks','lantern','steam_vent','parcels','luggage_cart','weathercock'],['clock','fireflies','steam_vent','flower_tub','parcels','lantern','trunks','newspaper'],['clock','flower_tub','flower_tub','luggage_cart','trunks','lantern','pennants','newspaper'],['clock','pennants','weathercock','parcels','luggage_cart','lantern','flower_tub','trunks'],['clock','flower_tub','parcels','newspaper','trunks','lantern','owl_crate','luggage_cart'],['clock','lantern','lantern','brazier','trunks','owl_crate','newspaper','parcels'],['clock','weathercock','pennants','luggage_cart','trunks','steam_vent','flower_tub','parcels']];
 function stationArrangement(id,x,y,index=0,all=false){const points=[[-225,45],[-105,130],[165,130],[212,155],[-300,155],[300,150],[-150,-115],[160,-115],[-245,-60],[245,-45],[345,110],[-355,85],[290,-80]];return (all?STATION_FLAVOR.map(f=>f.kind):stationThemes[index%stationThemes.length]).map((kind,i)=>({id:id+'-'+kind+'-'+i,kind,x:x+points[(i+index*2)%points.length][0],y:y+points[(i+index*2)%points.length][1]}));}
 const stationRoutes=new WeakMap(),platformCache=new WeakMap();
-function stationRoute(d){let saved=stationRoutes.get(d);if(!saved||saved.revision!==(d.trackRevision||0)){saved={revision:d.trackRevision||0,route:buildTrainRoute(d)};stationRoutes.set(d,saved);}return saved.route;}
+function stationRoute(d){
+ const routeId=d._stationContext?.routeId||d.activeRoute,resolved=d.trackRevision||0;
+ let saved=stationRoutes.get(d.routes);
+ if(!saved||saved.revision!==resolved){saved={revision:resolved,routes:new Map()};stationRoutes.set(d.routes,saved);}
+ if(!saved.routes.has(routeId))saved.routes.set(routeId,buildTrainRoute(d,routeId));
+ return saved.routes.get(routeId);
+}
 export function platformSamples(d){const s=d.station,key=[d.trackRevision||0,s.platformLength,s.platformWidth,d.gauge,s.x,s.y,d._stationContext?.x,d._stationContext?.y].join(':');const cached=platformCache.get(d);if(cached?.key===key)return cached.points;const route=stationRoute(d),origin=d._stationContext?{x:d._stationContext.x,y:d._stationContext.y}:s,at=nearestTrainTrack(route,origin.x,origin.y),side=Math.sign(-(stationPoint(d,{x:s.x,y:s.y}).x-at.x)*Math.sin(at.a)+(stationPoint(d,{x:s.x,y:s.y}).y-at.y)*Math.cos(at.a))||-1,result=[];for(let z=-s.platformLength/2;z<=s.platformLength/2;z+=24){const q=sampleTrainRoute(route,at.s+z),normal={x:-Math.sin(q.a)*side,y:Math.cos(q.a)*side},near=d.gauge/2+38;result.push({near:{x:q.x+normal.x*near,y:q.y+normal.y*near},far:{x:q.x+normal.x*(near+s.platformWidth),y:q.y+normal.y*(near+s.platformWidth)}});}platformCache.set(d,{key,points:result});return result;}
 const houses=new WeakMap();
-export function stationHouse(d){const s=d.station;let h=houses.get(s);const key=[s.x,s.y,s.w,s.h,s.layoutVariant||0,s.doorSide||'south'].join(':');if(h?.key===key)return h;const x=s.x-s.w/2,y=s.y-s.h/2;h={key,name:'Lakewood waiting room',floors:[{x,y,w:s.w,h:s.h}],floorZones:[{x:s.x-20,y:y+8,w:40,h:s.h-16,material:'checker'},{x:x+16,y:y+20,w:135,h:100,material:'carpet'}],furniture:[{kind:'sofa',x:x+22,y:y+36,w:38,h:70},{kind:'sofa',x:x+104,y:y+36,w:38,h:70},{kind:'table',x:x+65,y:y+50,w:34,h:40},{kind:'counter',x:s.x+75,y:s.y-15,w:80,h:24},{kind:'bookcase',x:s.x+130,y:y+12,w:60,h:26},{kind:'plant',x:x+15,y:y+125,w:24,h:24},{kind:'plant',x:x+s.w-40,y:y+125,w:24,h:24}]};const variant=s.layoutVariant||0;if(variant&2){for(const [i,f]of h.furniture.entries())if(f.kind==='sofa')Object.assign(f,{kind:'bench',x:x+22,y:y+36+(i?78:0),w:120,h:24});const table=h.furniture.find(f=>f.kind==='table');table.y=y+70;table.h=28;}if(variant&4){const counter=h.furniture.find(f=>f.kind==='counter');counter.x=s.x+58;counter.y=s.y+39;counter.w=94;h.furniture.push({kind:'chair',x:s.x+96,y:s.y+10,w:24,h:24});}if(variant&1){for(const f of [...h.furniture,...h.floorZones.filter(z=>z.material==='carpet')])f.x=s.x*2-f.x-f.w;}if(['west','east'].includes(s.doorSide)){
+export function stationHouse(d){const s=d.station;let h=houses.get(s);
+ if(s.platformOnly){
+  if(!h){h={name:s.name,floors:[],floorZones:[],furniture:[]};houses.set(s,h);}
+  return h;
+ }
+ const key=[s.x,s.y,s.w,s.h,s.layoutVariant||0,s.doorSide||'south'].join(':');if(h?.key===key)return h;const x=s.x-s.w/2,y=s.y-s.h/2;h={key,name:'Lakewood waiting room',floors:[{x,y,w:s.w,h:s.h}],floorZones:[{x:s.x-20,y:y+8,w:40,h:s.h-16,material:'checker'},{x:x+16,y:y+20,w:135,h:100,material:'carpet'}],furniture:[{kind:'sofa',x:x+22,y:y+36,w:38,h:70},{kind:'sofa',x:x+104,y:y+36,w:38,h:70},{kind:'table',x:x+65,y:y+50,w:34,h:40},{kind:'counter',x:s.x+75,y:s.y-15,w:80,h:24},{kind:'bookcase',x:s.x+130,y:y+12,w:60,h:26},{kind:'plant',x:x+15,y:y+125,w:24,h:24},{kind:'plant',x:x+s.w-40,y:y+125,w:24,h:24}]};const variant=s.layoutVariant||0;if(variant&2){for(const [i,f]of h.furniture.entries())if(f.kind==='sofa')Object.assign(f,{kind:'bench',x:x+22,y:y+36+(i?78:0),w:120,h:24});const table=h.furniture.find(f=>f.kind==='table');table.y=y+70;table.h=28;}if(variant&4){const counter=h.furniture.find(f=>f.kind==='counter');counter.x=s.x+58;counter.y=s.y+39;counter.w=94;h.furniture.push({kind:'chair',x:s.x+96,y:s.y+10,w:24,h:24});}if(variant&1){for(const f of [...h.furniture,...h.floorZones.filter(z=>z.material==='carpet')])f.x=s.x*2-f.x-f.w;}if(['west','east'].includes(s.doorSide)){
  const v=s.layoutVariant||0,shift=(v&1)?20:0;
  h.floorZones=[{x:x+12,y:s.y-22,w:s.w-24,h:44,material:'checker'}];
  h.furniture=[{kind:'bench',x:x+35+shift,y:y+23,w:110,h:24},{kind:'bench',x:x+35,y:y+s.h-47,w:110+(v&2?18:0),h:24},{kind:'counter',x:x+s.w-126,y:y+27,w:90,h:24},{kind:'table',x:x+166,y:y+(v&4?s.h-56:23),w:40,h:30},{kind:'plant',x:x+s.w-45,y:y+s.h-43,w:24,h:24}];
  if(v&4)h.furniture.push({kind:'chair',x:x+230,y:y+s.h-43,w:24,h:24});
  }
  houses.set(s,h);return h;}
-function baseStationDeckAt(d,x,y){const s=d.station;if(!s)return 0;return Math.abs(x-s.x)<s.w/2&&Math.abs(y-s.y)<s.h/2+25||Math.abs(x-s.platformX)<s.platformLength/2&&Math.abs(y-s.platformY)<s.platformWidth/2?s.floorHeight:0;}
-export function stationInside(d,p){const s=d.station;return !!s&&Math.abs(p.x-s.x)<s.w/2-10&&Math.abs(p.y-s.y)<s.h/2-8;}
+export function stationInside(d,p){const s=d.station;return !!s&&!s.platformOnly&&Math.abs(p.x-s.x)<s.w/2-10&&Math.abs(p.y-s.y)<s.h/2-8;}
 function stationCutaway(d,player){
- if(player.trainRide)return false;
+ if(player.trainRide||d.station.platformOnly)return false;
  if(stationInside(d,player))return true;
  const entry=stationEntrance(d.station),dx=player.x-entry.x,dy=player.y-entry.y;
  const approach=dx*entry.nx+dy*entry.ny,across=dx*entry.ny-dy*entry.nx;
@@ -120,24 +136,33 @@ function platformLanterns(d) {
  if(lamps)return lamps;
  const landing=s.platformLanding||{x:s.x,y:s.platformY};
  lamps=[];
- for(const fraction of [.11,.3,.64,.85]){
-  const p=samples[Math.floor((samples.length-1)*fraction)]?.far;
+ for(const [index,fraction] of [.11,.3,.64,.85].entries()){
+  const sample=samples[Math.floor((samples.length-1)*fraction)],p=sample?.far;
   if(!p||Math.hypot(p.x-landing.x,p.y-landing.y)<70)continue;
   const local=stationPoint(d,p,true);
-  lamps.push({x:local.x,y:local.y,kind:'lantern',r:74,raise:31});
+  const near=stationPoint(d,sample.near,true),dx=near.x-local.x,dy=near.y-local.y;
+  // Point each platform lamp into the boarding lane, with the arm also facing the approach.
+  const sign=Math.sign(-dy*(landing.x-local.x)+dx*(landing.y-local.y));
+  const toward={x:near.x-dy*sign*.7,y:near.y+dx*sign*.7};
+  lamps.push({...local,kind:'lantern',r:84,lantern:stationLanternStyle(s.visualId,index,local,toward)});
  }
  platformFixtures.set(samples,lamps);
  return lamps;
 }
+function lanternFor(world,p){
+ const s=world.station, index=s.props.indexOf(p),aim=s.platformLanding||{x:s.x,y:s.platformY};
+ return p.lantern||stationLanternStyle(s.visualId,Math.max(0,index),p,aim);
+}
 function baseStationLamps(d,time){
  const s=d.station;
  if(!s)return [];
- const lights=[...stationEntranceLights(s),...platformLanterns(d)];
+ const lights=[...(s.platformOnly?[]:stationEntranceLights(s)),...platformLanterns(d)];
  for(const p of s.props) {
-  if(p.kind==='lantern')lights.push({x:p.x,y:p.y,kind:p.kind,r:72,raise:31});
+  if(p.kind==='lantern')lights.push({x:p.x,y:p.y,kind:p.kind,r:84,lantern:lanternFor(d,p)});
   if(p.kind==='brazier')lights.push({x:p.x,y:p.y,r:61,raise:21});
  }
- return lights.map((l,i)=>({...l,gain:.65+Math.sin(time*4+i)*.05}));
+ return lights.map((l,i)=>({...l,raise:l.lantern?-stationLanternGlass(l.lantern).y:l.raise,
+  glow:l.lantern?stationLanternPalette(l.lantern.color).glass:undefined,gain:.65+Math.sin(time*4+i)*.05}));
 }
 function outdoorClockAnchor(d,p){
  const s=d.station;
@@ -160,8 +185,10 @@ function baseStationSubjects(d,t,cats){
  if(!s)return [];
  const h=stationAssetHouse(d,stationHouse(d)),back=s.y-s.h/2-2;
  return [
-  {stationBackwall:true,x:s.x,y:back,depth:back},
-  {stationBuilding:true,x:s.x,y:s.y+s.h/2,depth:s.y+s.h/2},
+  ...(s.platformOnly?[]:[
+   {stationBackwall:true,x:s.x,y:back,depth:back},
+   {stationBuilding:true,x:s.x,y:s.y+s.h/2,depth:s.y+s.h/2},
+  ]),
   ...platformLanterns(d).map(p=>({...p,stationProp:true,depth:p.y})),
   ...s.props.filter(p=>!h.furniture.some(f=>f.stationDecor?.id===p.id)).map(p=>{
    const subject=p.kind==='clock'?outdoorClockAnchor(d,p):p;
@@ -181,12 +208,12 @@ function baseDrawStationSubject(c,d,o,time,renderer,players){const s=d.station;
  if(o.stationCat){renderer.animator.draw(c,{...o,stationCatId:o.id,kind:'graveyard_cat',hp:20,idle:o.idle||'idle',moving:!!o.moving,step:o.step||0},time,34);return;}
  const x=o.x,y=o.y;
  if(o.kind==='clock'){drawPostClock(c,x,y);return;}
- const a=Math.sin(time*2+o.x),shadow=(w=28)=>rect(c,x-w/2+5,y+3,w,8,'#263a2d44');shadow();if(drawStationCargo(c,o.kind,x,y,time))return;
+ const a=Math.sin(time*2+o.x),shadow=(w=28)=>rect(c,x-w/2+5,y+3,w,8,'#263a2d44');shadow();
+ if(drawStationCargo(c,o.kind,x,y,time,o.kind==='lantern'?lanternFor(d,o):undefined))return;
  if(o.kind==='pennants'){rect(c,x-34,y-58,68,3,'#8d7654');for(let i=0;i<5;i++){c.fillStyle=i%2?'#a44b4d':'#c5a45d';c.beginPath();c.moveTo(x-28+i*13,y-56);c.lineTo(x-17+i*13,y-56);c.lineTo(x-22+i*13+a*3,y-39);c.fill();}}
  if(o.kind==='weathercock'){rect(c,x-2,y-60,4,60,'#5e6a54');rect(c,x-15-a*6,y-64,30+a*12,5,'#c2a15c');rect(c,x+8+a*5,y-72,10,13,'#d9ba70');}
  if(o.kind==='newspaper'){rect(c,x-18,y-8+a*2,36,12,'#e5d9b3');for(let i=0;i<3;i++)rect(c,x-14,y-5+i*3+a*2,24-i*5,1,'#737c69');}
  if(o.kind==='luggage_cart'){rect(c,x-25,y-8,50,5,'#38443b');rect(c,x+23,y-31+a,4,28,'#997c4f');for(const dx of[-18,18]){rect(c,x+dx-5,y-3,10,10,'#283a35');rect(c,x+dx-2,y,4,4,'#b3b69a');}rect(c,x-18,y-27+a,25,18,'#865440');rect(c,x-12,y-24+a,4,14,'#c3a067');}
- if(o.kind==='lantern'){rect(c,x-3,y-42,6,42,'#35483c');rect(c,x-11,y-57,22,18,'#735736');rect(c,x-8,y-54,16,12,'#f5c675');rect(c,x-7,y-53,3,9,'#fff0b6');}
  if(o.kind==='brazier'){rect(c,x-14,y-16,28,16,'#34453b');for(let i=0;i<5;i++)rect(c,x-10+i*5,y-22-Math.sin(time*9+i)*7,5,10,'#ffc573');for(let i=0;i<4;i++){const f=(time*.7+i*.23)%1;rect(c,x+Math.sin(i+time)*10,y-24-f*34,2,2,'#ffe5a0');}}
  if(o.kind==='fireflies')for(let i=0;i<7;i++){c.globalAlpha=.35+Math.sin(time*2+i)*.3;rect(c,x+Math.sin(time*.7+i*2)*24,y-12+Math.cos(time*.9+i)*17,2,2,'#e6f4a1');c.globalAlpha=1;}
  if(o.kind==='steam_vent'){rect(c,x-11,y-6,22,8,'#5d6d61');for(let i=0;i<5;i++){const f=(time*.6+i*.17)%1;c.globalAlpha=(1-f)*.35;c.fillStyle='#d3e0d2';c.beginPath();c.ellipse(x+Math.sin(time+i)*5,y-8-f*35,4+f*8,3+f*7,0,0,Math.PI*2);c.fill();}c.globalAlpha=1;}
@@ -203,29 +230,70 @@ export function drawStationLights(c,d,time,night){
   for(const local of baseStationLamps(world,time)) {
    const l=stationPoint(world,local);
    if(view&&(l.x+l.r<view.left||l.x-l.r>view.right||l.y+l.r<view.top||l.y-l.r>view.bottom))continue;
-   if(local.kind==='lantern')l.glass=stationPoint(world,{x:local.x+STATION_LANTERN_GLASS.x,y:local.y+STATION_LANTERN_GLASS.y});
+   if(local.lantern){const glass=stationLanternGlass(local.lantern);l.glass=stationPoint(world,{x:local.x+glass.x,y:local.y+glass.y});}
    drawStationLightPool(c,l,night);
   }
  }
 }
 
 const stationSets=new WeakMap();
+function seatStationPlanters(world,entry,landing){
+ const s=world.station,dx=landing.x-entry.x,dy=landing.y-entry.y,len2=dx*dx+dy*dy||1;
+ const soil=(x,y)=>{
+  const q=stationPoint(world,{x,y});
+  return railwaySurface(world,q.x,q.y)==='grass'||stationHardscapeHeightAt(world,q.x,q.y)>0;
+ };
+ // The foot includes the whole tub base, with the foliage free to overhang the edge.
+ const supported=({x,y},margin=0)=>[[-16-margin,-5-margin],[16+margin,-5-margin],[-13-margin,1+margin],[13+margin,1+margin],[0,-2]].every(([u,v])=>soil(x+u,y+v));
+ const open=(p,spot)=>{
+  if(Math.abs(spot.x-s.x)<s.w/2+17&&Math.abs(spot.y-s.y)<s.h/2+7)return false;
+  const u=clamp(((spot.x-entry.x)*dx+(spot.y-entry.y)*dy)/len2,0,1);
+  if(Math.hypot(spot.x-entry.x-u*dx,spot.y-entry.y-u*dy)<59)return false;
+  if(s.props.some(other=>other!==p&&Math.hypot(spot.x-other.x,spot.y-other.y)<52))return false;
+  return supported(spot,7);
+ };
+ for(const prop of s.props){
+  if(prop.kind!=='flower_tub'||supported(prop))continue;
+  let placed=false;
+  for(let radius=16;radius<=192&&!placed;radius+=8)for(let segment=0;segment<16;++segment){
+   const angle=segment*Math.PI/8,x=Math.round(prop.x+Math.cos(angle)*radius),y=Math.round(prop.y+Math.sin(angle)*radius);
+   if(!open(prop,{x,y}))continue;
+   Object.assign(prop,{x,y});placed=true;break;
+  }
+ }
+}
 export function railwayStations(d){
  if(d._stationContext||!d.wildLands)return d.station?[d]:[];
  if(d.activeRoom)return [];
  const stops=d.wildStops||[];let saved=stationSets.get(d);if(saved?.stops===stops&&saved.revision===(d.wildStopsRevision||0))return saved.worlds;
  const worlds=stops.map((stop,index)=>{
- const angle=stop.a||0,nx=Math.sin(angle),ny=-Math.cos(angle),setback=Math.abs(nx)*210+Math.abs(ny)*85+d.gauge/2+38+92+36;
+ const angle=stop.a||0,nx=Math.sin(angle),ny=-Math.cos(angle),platformOnly=stop.junction&&stop.platform==='B';
+ const routeId=stop.routeId||stop.stationRouteId;
+ const platformWidth=platformOnly?66:92;
+ const setback=platformOnly?d.gauge/2+38+platformWidth*.58:Math.abs(nx)*210+Math.abs(ny)*85+d.gauge/2+38+platformWidth+36;
  const x=stop.x+nx*setback,y=stop.y+ny*setback,toX=stop.x-x,toY=stop.y-y,doorSide=Math.abs(toX)>Math.abs(toY)?(toX<0?'west':'east'):(toY<0?'north':'south');
- const station={name:stop.name,visualId:stop.id,layoutVariant:index,x,y,doorSide,w:420,h:170,platformX:stop.x,platformY:stop.y-82,platformLength:1080,platformWidth:92,floorHeight:10,lake:{x:stop.x,y:stop.y-500,rx:100,ry:80},props:stationArrangement(stop.id,x,y,index),cats:[{id:stop.id+'-cat-1',x:x-65,y:y+40},{id:stop.id+'-cat-2',x:x+105,y:y+25}]};
- const world={...d,_stationContext:{x:stop.x,y:stop.y,angle:0,upright:true},station},entry=stationEntrance(station);
+ const station={name:stop.name,visualId:stop.id,layoutVariant:index,x,y,doorSide,w:platformOnly?255:420,h:platformOnly?56:170,
+  platformX:stop.x,platformY:stop.y+(platformOnly?82:-82),platformLength:1080,platformWidth,floorHeight:10,
+  lake:{x:stop.x,y:stop.y-500,rx:100,ry:80},props:platformOnly?[]:stationArrangement(stop.id,x,y,index),
+  cats:platformOnly?[]:[{id:stop.id+'-cat-1',x:x-65,y:y+40},{id:stop.id+'-cat-2',x:x+105,y:y+25}],
+  ...(stop.junction?{routeId,platform:stop.platform,platformOnly,assetId:stop.platform==='A'?'Jungle Ruins':'Wilds Junction north platform'}:{}),
+ };
+ const world={...d,_stationContext:{x:stop.x,y:stop.y,angle:0,upright:true,routeId},station},entry=stationEntrance(station);
  const samples=platformSamples(world);station.platformLanding=samples.map(p=>p.far).reduce((a,b)=>Math.hypot(a.x-entry.x,a.y-entry.y)<Math.hypot(b.x-entry.x,b.y-entry.y)?a:b);
+ if(stop.junction)station.platformMarker=junctionPlatformMarker(station,samples);
  const land=station.platformLanding,dx=land.x-entry.x,dy=land.y-entry.y,len=Math.hypot(dx,dy)||1;
  for(const p of station.props){for(let attempt=0;attempt<20;attempt++){
    const q=stationPoint(world,p),t=Math.max(0,Math.min(1,((q.x-entry.x)*dx+(q.y-entry.y)*dy)/(len*len))),aisle=Math.hypot(q.x-entry.x-dx*t,q.y-entry.y-dy*t)<48;
    if(nearestTrainTrack(stationRoute(world),q.x,q.y).distance>d.gauge/2+65&&!aisle)break;
    if(aisle){p.x-=dy/len*24;p.y+=dx/len*24;}else p.y-=18;
- }}return world;});stationSets.set(d,{stops,revision:d.wildStopsRevision||0,worlds});return worlds;
+ }}seatStationPlanters(world,entry,land);return world;});
+ const primary=worlds.find(world=>world.station.platform==='A'),secondary=worlds.find(world=>world.station.platform==='B');
+ if(primary&&secondary){
+  const layout=junctionTransferLayout(primary.station,secondary.station,platformSamples(primary),platformSamples(secondary));
+  Object.assign(secondary.station,{transferGround:layout.ways,transferBooth:layout.booth,transferShelter:layout.shelter,
+   transferApproach:{mainland:layout.mainland,northern:layout.northern}});
+ }
+ stationSets.set(d,{stops,revision:d.wildStopsRevision||0,worlds});return worlds;
 }
 export function stationPoint(d,p,inverse=false){const t=d._stationContext;if(!t)return {...p};const a=t.angle*(inverse?-1:1),dx=p.x-t.x,dy=p.y-t.y;return {...p,x:t.x+Math.cos(a)*dx-Math.sin(a)*dy,y:t.y+Math.sin(a)*dx+Math.cos(a)*dy};}
 function stationCanvas(c,d,paint){const t=d._stationContext;c.save();if(t){c.translate(t.x,t.y);c.rotate(t.angle);c.translate(-t.x,-t.y);}paint();c.restore();}
@@ -235,6 +303,10 @@ function stationTicketBooth(world,house=stationAssetHouse(world,stationHouse(wor
  const route=stationRoute(world),cached=stationBooths.get(house);
  if(cached?.route===route)return cached.booth;
  const station=world.station,entry=house.entrance,nearNorth=entry.side==='north';
+ if(station.transferBooth){
+  const {x,y}=station.transferBooth,booth=makeStationTicketBooth(station,x,y,false);
+  stationBooths.set(house,{route,booth});return booth;
+ }
  const solid=[...house.walls,...house.furniture.filter(f=>!f.wallMounted)];
  const preferred=entry.nx||1,signs=[preferred,-preferred];
  const setbacks=entry.nx?[45,60,31,72]:[31,45,58,72];
@@ -270,14 +342,87 @@ export function stationTicketBooths(d){
  return d?.activeRoom||!d?[]:railwayStations(d).map(world=>stationTicketBooth(world));
 }
 
-export function stationDeckAt(d,x,y){if(d._stationContext){const p=stationPoint(d,{x,y});x=p.x;y=p.y;}let height=wildLandsBridgeDeck(d,x,y);for(const world of railwayStations(d)){const h=stationAssetHouse(world,stationHouse(world)),s=world.station;if(h.floors.some(f=>x>=f.x&&x<=f.x+f.w&&y>=f.y&&y<=f.y+f.h))height=Math.max(height,s.floorHeight);const samples=platformSamples(world);for(let i=1;i<samples.length;i++){const a=samples[i-1],b=samples[i],cross=(p,q)=>(q.x-p.x)*(y-p.y)-(q.y-p.y)*(x-p.x),v=[cross(a.near,b.near),cross(b.near,b.far),cross(b.far,a.far),cross(a.far,a.near)];if(v.every(n=>n>=-1)||v.every(n=>n<=1)){height=Math.max(height,s.floorHeight);break;}}}return height;}
+const stationHardscapes=new WeakMap();
+const hardscapeIndexes=new WeakMap();
+function hardscapeBounds(points){
+ return {left:Math.min(...points.map(p=>p.x)),right:Math.max(...points.map(p=>p.x)),
+  top:Math.min(...points.map(p=>p.y)),bottom:Math.max(...points.map(p=>p.y))};
+}
+const inHardscapeBounds=(b,x,y,pad)=>x>=b.left-pad&&x<=b.right+pad&&y>=b.top-pad&&y<=b.bottom+pad;
+function stationHardscape(world){
+ const s=world.station,samples=platformSamples(world),landing=s.platformLanding;
+ const key=[s.x,s.y,s.w,s.h,s.doorSide,landing?.x,landing?.y,s.platformY].join(':');
+ const saved=stationHardscapes.get(world);
+ if(saved?.samples===samples&&saved.key===key)return saved;
+ const {apron,path}=stationForecourtGeometry(s);
+ const polygons=(s.platformOnly?s.transferGround||[]:[apron,path]).map(points=>points.map(p=>stationPoint(world,p)));
+ const firstPlatform=polygons.length;
+ for(let i=1;i<samples.length;i++){
+  const a=samples[i-1],b=samples[i];
+  polygons.push([a.near,b.near,b.far,a.far]);
+ }
+ const parts=polygons.map(points=>({points,...hardscapeBounds(points)}));
+ const geometry={samples,key,bounds:hardscapeBounds(polygons.flat()),parts,platforms:parts.slice(firstPlatform)};
+ stationHardscapes.set(world,geometry);
+ return geometry;
+}
+
+function hardscapeContains(part,x,y,pad){
+ if(!inHardscapeBounds(part,x,y,pad))return false;
+ const points=part.points,squaredMargin=pad*pad+1e-8;
+ let inside=false;
+ for(let i=0,j=points.length-1;i<points.length;j=i++){
+  const a=points[j],b=points[i],dx=b.x-a.x,dy=b.y-a.y;
+  const lengthSquared=dx*dx+dy*dy;
+  if(lengthSquared>0){
+   const t=clamp(((x-a.x)*dx+(y-a.y)*dy)/lengthSquared,0,1);
+   if((x-a.x-t*dx)**2+(y-a.y-t*dy)**2<=squaredMargin)return true;
+  }
+  if((a.y>y)!==(b.y>y)&&x<a.x+(y-a.y)*dx/dy)inside=!inside;
+ }
+ return inside;
+}
+
+export function railwayStationWaitingArea(design,{x,y}){
+ if(design.activeRoom)return false;
+ return railwayStations(design).some(world=>{
+  if(stationInside(world,stationPoint(world,{x,y},true)))return true;
+  const platform=stationHardscape(world);
+  return inHardscapeBounds(platform.bounds,x,y,0)&&platform.platforms.some(part=>hardscapeContains(part,x,y,0));
+ });
+}
+
+// These are solid station floors and paving at world coordinates. The
+// underwater space beneath actual railway and foot bridges is separate.
+export function stationHardscapeHeightAt(d,x,y,pad=0){
+ if(d.activeRoom)return 0;
+ const worlds=railwayStations(d);
+ let index=hardscapeIndexes.get(d);
+ if(!index||index.worlds!==worlds){
+  index={worlds,entries:worlds.map(world=>({world,geometry:stationHardscape(world)}))};
+  hardscapeIndexes.set(d,index);
+ }
+ let height=0;
+ for(const {world,geometry} of index.entries){
+  if(inHardscapeBounds(geometry.bounds,x,y,pad)&&geometry.parts.some(part=>hardscapeContains(part,x,y,pad)))
+   height=Math.max(height,world.station.floorHeight);
+ }
+ return height;
+}
+export function stationDeckAt(d,x,y){
+ if(d._stationContext){const p=stationPoint(d,{x,y});x=p.x;y=p.y;}
+ return Math.max(wildLandsBridgeDeck(d,x,y),stationHardscapeHeightAt(d,x,y));
+}
 const stationCollisionBounds=new WeakMap();
 export function stationBlocked(d,x,y,r=7,elevation=0){
  if(d._stationContext){const p=stationPoint(d,{x,y});x=p.x;y=p.y;}
  for(const world of railwayStations(d)){
   const s=world.station,h=stationAssetHouse(world,stationHouse(world));
-  if(elevation<58&&Math.abs(x-s.x)<s.w/2+180+r&&Math.abs(y-s.y)<s.h/2+180+r&&
+  const nearBooth=s.platformOnly||Math.abs(x-s.x)<s.w/2+180+r&&Math.abs(y-s.y)<s.h/2+180+r;
+  if(elevation<58&&nearBooth&&
    sectionBlocked(stationTicketBooth(world,h).footprint,x,y,r))return true;
+  const shelter=s.transferShelter;
+  if(shelter&&elevation<24&&sectionBlocked({x:shelter.x-24,y:shelter.y-8,w:49,h:11},x,y,r))return true;
   let bounds=stationCollisionBounds.get(h);
   if(!bounds){
    bounds={left:Infinity,right:-Infinity,top:Infinity,bottom:-Infinity};
@@ -321,7 +466,7 @@ export function stationLamps(d,time){return railwayStations(d).flatMap(world=>ba
 const stationViewBounds=new WeakMap();
 export function stationInView(world,bounds){
  if(!bounds)return true;const points=platformSamples(world);let box=stationViewBounds.get(world);
- if(!box||box.points!==points){const s=world.station,house=stationAssetHouse(world,stationHouse(world)),samples=points.flatMap(p=>[p.near,p.far]);for(const f of [...house.floors,...house.walls,...house.furniture])for(const [x,y]of [[f.x,f.y],[f.x+f.w,f.y+f.h]])samples.push({x,y},stationPoint(world,{x,y}));for(const p of s.props||[])samples.push(stationPoint(world,p));box={points,left:Math.min(...samples.map(p=>p.x))-220,top:Math.min(...samples.map(p=>p.y))-300,right:Math.max(...samples.map(p=>p.x))+220,bottom:Math.max(...samples.map(p=>p.y))+160};stationViewBounds.set(world,box);}
+ if(!box||box.points!==points){const s=world.station,house=stationAssetHouse(world,stationHouse(world)),samples=points.flatMap(p=>[p.near,p.far]);for(const f of [...house.floors,...house.walls,...house.furniture])for(const [x,y]of [[f.x,f.y],[f.x+f.w,f.y+f.h]])samples.push({x,y},stationPoint(world,{x,y}));for(const p of s.props||[])samples.push(stationPoint(world,p));samples.push(...(s.transferGround||[]).flat());box={points,left:Math.min(...samples.map(p=>p.x))-220,top:Math.min(...samples.map(p=>p.y))-300,right:Math.max(...samples.map(p=>p.x))+220,bottom:Math.max(...samples.map(p=>p.y))+160};stationViewBounds.set(world,box);}
  return box.right>=bounds.left&&box.left<=bounds.right&&box.bottom>=bounds.top&&box.top<=bounds.bottom;
 }
 const visualFloors=new WeakMap();
@@ -342,10 +487,11 @@ export function drawStationGround(c,d,time,bounds=null){
  for(const world of railwayStations(d)){
   if(!stationInView(world,bounds))continue;
   const house=stationAssetHouse(world,stationHouse(world));
-  stationCanvas(c,world,()=>drawStationForecourt(c,world.station));
+  if(world.station.platformOnly)drawJunctionConcourse(c,world.station,bounds);
+  else stationCanvas(c,world,()=>drawStationForecourt(c,world.station));
   drawStationPlatform(c,world.station,platformSamples(world),bounds);
   drawHouseFloor(c,stationVisualFloor(house));
-  stationCanvas(c,world,()=>drawStationFloorDetails(c,world.station));
+  if(!world.station.platformOnly)stationCanvas(c,world,()=>drawStationFloorDetails(c,world.station));
  }
 }
 export function stationSubjects(d,time,cats,bounds=null){
@@ -359,12 +505,17 @@ export function stationSubjects(d,time,cats,bounds=null){
    const p=stationPoint(world,local);
    return {...p,depth:p.y,stationWorld:world,stationLocal:local};
   });
+  const {platformMarker,transferShelter}=world.station;
+  if(platformMarker)figures.push({...platformMarker,depth:platformMarker.y,junctionMarker:true,stationWorld:world});
+  if(transferShelter)figures.push({...transferShelter,depth:transferShelter.y,junctionShelter:true,stationWorld:world});
   return [...assets,...figures,{x:booth.x,y:booth.y,depth:booth.y+6,stationWorld:world,stationTicketBooth:booth}];
  });
 }
 
 export function drawStationSubject(c,d,o,time,renderer,players,game={}){
  const world=o.stationWorld||d;
+ if(o.junctionMarker){drawJunctionPlatformMarker(c,o);return;}
+ if(o.junctionShelter){drawJunctionShelter(c,o);return;}
  if(o.stationTicketBooth){
   const booth=o.stationTicketBooth;
   if(!booth.inside||players.some(p=>stationCutaway(world,stationPoint(world,p,true))))drawStationTicketBooth(c,booth,time,renderer);
@@ -390,7 +541,7 @@ export function drawStationSubject(c,d,o,time,renderer,players,game={}){
   }
   const decor=b.stationDecor?.kind;
   const animated=decor&&(STATION_FLAVOR.find(f=>f.kind===decor)?.animated||decor==='brazier'||decor==='steam_vent');
-  const frame=animated?Math.floor(time*8):0;
+  const frame=animated?Math.floor(time*8):decor==='lantern'?Number(spriteStackPropReady(decor)):0;
   const wall=['window','wall','fence'].includes(b.kind);
   const inside=wall&&players.some(p=>stationCutaway(world,stationPoint(world,p,true)));
   drawBreakable(c,game,b,(pen,asset)=>{

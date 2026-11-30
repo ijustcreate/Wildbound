@@ -1,4 +1,6 @@
 import {drawEnemyTelegraph} from './enemy-telegraphs.mjs';
+import {drawMoonwalkShards} from './wildbound-desktop-moonwalk.mjs';
+import {drawImperioWords} from './imperio.mjs';
 import {drawSmokeMonsterSubject,smokeMonsterSubjects} from './smoke-monster-art.mjs';
 import {stolenHeartName} from './stolen-heart.mjs';
 import {drawEnergyBladeMarks,energyEffectOnLayer} from './energy-blade.mjs';
@@ -11,13 +13,16 @@ import {beginHeadwearFrame} from './live-edit-headwear.mjs';
 import {drawSwordCombatEffect} from './sword-charge-art.mjs';
 import {paintSwordAfterimages} from './sword-charge-state.mjs';
 import {snapPortalCamera,drawPortalFlash} from './portal-transition.mjs';
+import {drawTwilightWorld,twilightActorView} from './twilight-reality-art.mjs';
 import {drawSnowyOwl} from './snowy-owl-art.mjs';
 import {drawHouseRoof,drawHouseRoofLights} from './house-roof.mjs';
 import {setPixelFxActorRenderer,setPixelFxPreviewActor} from './pixelfx-actor.mjs';
 import {WaterInteractionRenderer} from './water-interactions.mjs';
 import {escapedChocolateFrogs,drawChocolateFrog} from './chocolate-frogs.mjs';
-import {drawActorGameplayFx,drawGameplayAtmosphere,drawGameplayTransient,drawGameplayFx} from './gameplay-fx.mjs';
+import {drawActorGameplayFx,drawGameplayAtmosphere,drawGameplayTransient,drawLootDropGlow} from './gameplay-fx.mjs';
 import {drawBedSleeper} from './house-living.mjs';
+import {activeHouseSeat,houseSeatDepth,houseSeatPose} from './house-chair-seating.mjs';
+import {drawRefinedFurniture} from './furniture-art.mjs';
 import {heldChickenVisual} from './chicken-visual.mjs';
 import {drawCarPrompts,carInteractionPrompt} from './car-prompts.mjs';
 import {drawActionFeedback} from './action-feedback.mjs';
@@ -47,7 +52,7 @@ import {drawVictoryChest} from './victory-chest.mjs';
 import {packAssets} from './world-pack-assets.mjs';
 import {drawOldWells} from './old-well.mjs';
 import {drawRoomScene} from './hero-ui.mjs';
-import {sharedRoomGroups,roomWindowLayout,sharedRoomCamera} from './room-windows.mjs';
+import {sharedRoomGroups,roomWindowLayout,sharedRoomCamera,fixedRoomCamera} from './room-windows.mjs';
 import {anacondaRenderParts,drawAnacondaSegment,drawAnacondaShadow} from './anaconda-art.mjs';
 import {drawMerchant} from './traveling-merchant.mjs';
 import {visibleVillagers,drawVillagerNpc,drawVillagerCampfire} from './villagers.mjs';
@@ -64,6 +69,7 @@ import {drawShadowTrackerTrail,shadowTrackerActors} from './shadow-tracker.mjs';
 import {drawMarshFireflyGlows} from './swamp-fireflies.mjs';
 import {drawBeachGround,drawBeachGulls} from './beach-art.mjs';
 import {drawWildFaunaTells} from './wild-fauna.mjs';
+import {drawPocketConsole,pocketConsoleSubject} from './holiday-console-prop.mjs';
 import {WILD_FAUNA_KINDS} from './wild-fauna-data.mjs';
 import {clipRiverTile,drawDepthCorners} from './river-edges.mjs';
 import {drawSupplyChest} from './supply-chests.mjs';
@@ -90,6 +96,7 @@ import {viewCombatImpact} from './combat-impact.mjs';
 import {drawSinking} from './quicksand.mjs';
 import {QuicksandSurface} from './quicksand-surface.mjs';
 import {drawNightLight, drawNightStatus, enemyVisibility,enemySightOpacity} from './night-cycle.mjs';
+import {placePlayMap,registerPlayMap} from './play-map-layout.mjs';
 import {drawMysteryWorld,drawMysteryTracker} from './mysteries.mjs';
 import {drawHouseLights} from './house-lights.mjs';
 import {drawHouseCar,drawVehicleEffects,drawVehicleHood,drawVehicleWheels} from './house-render.mjs';
@@ -112,8 +119,13 @@ import { waterAt, isShallow, drawTracks, drawProp } from "./environment.mjs";
 import {playgroundActors,drawPlayground} from './playground-art.mjs';
 import {drawBansheeSteps} from './banshee-steps.mjs';
 import {drawChristmasGround,drawChristmasSpirit} from './christmas.mjs';
+import {drawReindeerFrost,reindeerFrostAt} from './reindeer-frost.mjs';
+import {drawStarfall} from './redwood-starfall.mjs';
+import {hovercarsFor} from './museum-hovercar.mjs';
+import {drawMuseumHovercar} from './museum-hovercar-art.mjs';
 import {drawSuccubusEffects} from './succubus-charm.mjs';
 import {drawImpGround,drawImpBombs} from './imps.mjs';
+import {drawImpLanding} from './imp-fire-art.mjs';
 import {drawZombieTells} from './zombies.mjs';
 import {renderLOD,DecorationCache,ActorPoseCache} from './render-lod.mjs';
 import { drawRain, drawFog } from "./weather-art.mjs";
@@ -129,7 +141,7 @@ import {
   clamp,
 } from "./core.mjs";
 import { propDepth, isOccluded } from "./world.mjs";
-import { Animator } from "./animation.mjs";
+import { Animator, actorMotionSubject } from "./animation.mjs";
 import {characterLightingFrame} from './character-lighting.mjs';
 import {WorldLightRenderer,propLightGeometry} from './world-lighting.mjs';
 import { drawBoard } from "./board.mjs";
@@ -159,7 +171,7 @@ import {SealVortex,sealSurfaceSize} from './seal-vortex.mjs';
 import {drawWorldTravel,clearWorldTravelArt,warmWorldTravelArt} from './wildbound-travel-art.mjs';
 import {houseKeepsWorld,recalledEnemy} from './house-victory.mjs';
 import {drawGraveyardGround,drawGraveEmergence} from './graveyard-art.mjs';
-import {controlledUnit} from './controlled-unit.mjs';
+import {controlledUnit,controlledUnitPresentation,followingHeroPresentation} from './controlled-unit.mjs';
 import {drawCampfire,drawCampfireLabel} from './campfire-art.mjs';
 import {drawGraveyardEcology} from './graveyard-ecology.mjs';
 import {drawCryptWeaponFlames} from './crypt-gear.mjs';
@@ -331,6 +343,7 @@ export class Renderer {
   drawCombatGround(game,w,h,{omitTelegraphs=false,paintWaterDonors}={}){const ctx=this.ctx;
     this.waterInteractions ||= new WaterInteractionRenderer();
     this.waterInteractions.draw(ctx,game,this,w,h,paintWaterDonors);
+    drawStarfall(ctx,game,(point,padding)=>this.visible(point,w,h,padding));
     drawEnergyBladeMarks(ctx,game,(point,pad)=>this.visible(point,w,h,pad));
     drawFlamingFootprints(ctx,game,(point,pad)=>this.visible(point,w,h,pad));
     for(const fx of game.effects)if(fx.type==='energyMotionTail'&&energyEffectOnLayer(game,fx)&&this.visible(fx,w,h,55))drawEnergyMotionTail(ctx,fx);
@@ -405,8 +418,8 @@ export class Renderer {
       ctx.fillRect(b.x - 4, b.y - 3, 8, 6);
     }
   }
-  drawAttachedLoot(game,w,h,items){this.drawLootItems(game,w,h,items,true);}
-  drawLootItems(game,w,h,items,attached){
+  drawAttachedLoot(game,w,h,items,positionFor){this.drawLootItems(game,w,h,items,true,positionFor);}
+  drawLootItems(game,w,h,items,attached,positionFor){
     const ctx=this.ctx;
     const selectedLoot = new Set(
       game.players
@@ -415,42 +428,43 @@ export class Renderer {
     );
     for (const l of items) {
       if (!!l.railwaySurface!==attached) continue;
-      const lootY=l.y-(l.railwayLootLift||0)+(l.quicksandSink||0);
-      if (!this.visible({x:l.x,y:lootY}, w, h, 40)) continue;
+      const {x,y,railwayLootLift}=positionFor?.(l)||l;
+      const lootY=y-(railwayLootLift||0)+(l.quicksandSink||0)+(l.floatingBriefcase?Math.sin(game.time*3.2+l.id)*1.8:0);
+      if (!this.visible({x,y:lootY}, w, h, 40)) continue;
       if (!canSee(game, l)) continue;
       if(l.quicksandHidden)continue;
       ctx.fillStyle = "#07100d88";
       ctx.beginPath();
-      ctx.ellipse(l.x, lootY + (l.embedded?1:6), l.embedded?3:9, l.embedded?1.5:4, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, lootY + (l.embedded?1:6), l.embedded?3:9, l.embedded?1.5:4, 0, 0, Math.PI * 2);
       ctx.fill();
       const selected = selectedLoot.has(l);
       if (selected) {
         ctx.strokeStyle = "#f0d79d";
         ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.ellipse(l.x, lootY + 6, 12, 6, 0, 0, Math.PI * 2);
+        ctx.ellipse(x, lootY + 6, 12, 6, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
       if (l.embedded && l.type === "arrow") {
-        drawEmbeddedArrow(ctx,{...l,y:lootY},game.time,this.showLootDetails);
+        drawEmbeddedArrow(ctx,{...l,x,y:lootY},game.time,this.showLootDetails);
       } else {
-        if (['rare','unique','legendary'].includes(ITEMS[l.type]?.rarity))drawGameplayFx(ctx,'loot',l.x,lootY,game.time,l.id);
-        if (ITEMS[l.type]?.gmOnly) drawParticleEffect(ctx,'pink-sparkle',l.x,lootY-8,game.time,l.id);
+        drawLootDropGlow(ctx,ITEMS[l.type]?.rarity,x,lootY,game.time,l.id);
+        if (ITEMS[l.type]?.gmOnly) drawParticleEffect(ctx,'pink-sparkle',x,lootY-8,game.time,l.id);
         const fall=l.salvageBorn===undefined?0:Math.max(0,1-(game.time-l.salvageBorn)/.55);
-        if(l.type==='jack_o_lantern')drawPumpkin(ctx,l.x,lootY-3-Math.sin(fall*Math.PI/2)*24,{carved:true,time:game.time});
-        else drawItem(ctx, l.type, l.x, lootY + (l.type==='log'?6:-3) - Math.sin(fall*Math.PI/2)*24, 24);
+        if(l.type==='jack_o_lantern')drawPumpkin(ctx,x,lootY-3-Math.sin(fall*Math.PI/2)*24,{carved:true,time:game.time});
+        else drawItem(ctx, l.type, x, lootY + (l.type==='log'?6:-3) - Math.sin(fall*Math.PI/2)*24, 24);
       }
       if (ITEMS[l.type]?.slot) {
         ctx.fillStyle = ITEMS[l.type].color;
-        ctx.fillRect(l.x - 8, lootY + 9, 16, 1);
+        ctx.fillRect(x - 8, lootY + 9, 16, 1);
       }
       if (l.qty > 1) {
         ctx.font = "bold 6px monospace";
         ctx.textAlign = "right";
         ctx.fillStyle = "#101e18";
-        ctx.fillRect(l.x + 2, lootY + 5, 12, 8);
+        ctx.fillRect(x + 2, lootY + 5, 12, 8);
         ctx.fillStyle = "#f0e6c5";
-        ctx.fillText(l.qty, l.x + 13, lootY + 11);
+        ctx.fillText(l.qty, x + 13, lootY + 11);
       }
     }
   }
@@ -526,6 +540,7 @@ export class Renderer {
           if(i%2===0){ctx.globalAlpha=alpha*.8;ctx.beginPath();ctx.arc(Math.round(x),Math.round(y),r+1,0,Math.PI*2);ctx.stroke();}
         }
         ctx.restore();
+      }else if(fx.impLanding){drawImpLanding(ctx,fx);
       }else if(fx.dragonBreath){drawDragonBreath(ctx,fx);
       }else if(fx.swordImpact){paintSwordImpact(ctx,fx);
       }else if(fx.magicBolt){drawMagicBurst(ctx,fx);
@@ -542,6 +557,7 @@ export class Renderer {
       }
       ctx.globalAlpha = 1;
     }
+    drawImperioWords(ctx,game);
   }
   releaseSplitRenderer(child){
     for(const grass of child.sharedGrass?[]:[child.grassField,child.railwayGrass]){const gl=grass?.gl;grass?.dispose();gl?.getExtension('WEBGL_lose_context')?.loseContext();}
@@ -551,8 +567,11 @@ export class Renderer {
   drawMultiplayer(game,dt){return drawMultiplayerFrame(this,game,dt,Renderer);}
   draw(game, dt, {sealCapture=false, sharedWorldShadows}={}) {
     this.animator.liveHeadwearGame=game;
+    if(!sealCapture)this.playHudBounds=[];
+    if(!this.splitChild&&!sealCapture)this.minimapTravelTargets=[];
     if(!this.splitChild&&!sealCapture)beginHeadwearFrame(game);
     if(!this.splitChild&&!sealCapture&&this.drawMultiplayer(game,dt))return;
+    this.animator.twilightReality=twilightActorView(this,game);
     const fxHero=game.current||game.players?.[0];if(fxHero)setPixelFxPreviewActor(fxHero,game.time,PLAYER_RENDER_SIZE);
     if(game.trainTest){
       drawTrainTest(this,game,dt);
@@ -692,6 +711,7 @@ export class Renderer {
     drawBiomeAccents(ctx,game,p=>this.visible(p,w,h,120)&&(!this.lod||Math.abs(Math.floor(p.x+p.y))%(this.lod===1?2:4)===0));
     drawTracks(ctx, game);
     drawChristmasGround(ctx,game);
+    drawReindeerFrost(ctx,game,{left:bridgeBounds.sx*32,right:bridgeBounds.ex*32,top:bridgeBounds.sy*32,bottom:bridgeBounds.ey*32});
     for(const v of game.house?.vehicles||[])drawVehicleEffects(ctx,v);
     drawBansheeSteps(ctx,game);drawDeathSteps(ctx,game);
     drawZombieTells(ctx,game);
@@ -731,6 +751,7 @@ export class Renderer {
         drawTreeWeb(ctx,d);ctx.restore();snowRim(ctx,game,d.x,base.y,d.size*.5);
       }
     this.drawCombatGround(game,w,h);
+    for(const player of game.players)drawMoonwalkShards(ctx,player);
     drawIceHints(ctx,game);
     drawFieldWorld(ctx, game);
     const boardVisible=b=>this.visible({x:b.x+b.w/2,y:b.y+b.h/2-b.surfaceHeight/2},w,h,Math.max(b.w,b.h)+b.surfaceHeight+32);
@@ -738,22 +759,32 @@ export class Renderer {
     if(!sealCapture&&game.eventTestBoard&&boardVisible(game.eventTestBoard))this.boardBase(ctx,game,game.eventTestBoard);
     const actors = this.actorQueue;
     actors.length = 0;
+    const pocket=pocketConsoleSubject(game,(actor,padding)=>this.visible(actor,w,h,padding));
+    if(pocket)actors.push({pocketStation:pocket.station,drawDepth:pocket.depth});
     if(overlookDetail)for (const subject of overlookSubjects(overlook,overlookVisible,game)) actors.push({overlookSubject:subject,drawDepth:subject.depth});
     for(const o of playgroundActors(game))if(this.visible(o,w,h,110))actors.push(o);
     for(const a of escapedChocolateFrogs(game))if(!a.room&&this.visible(a,w,h,40))actors.push({...a,isChocolateFrog:true,drawDepth:a.y});
     for(const p of airborneDestruction(game))if(this.visible(p,w,h,80))actors.push({isDestructionFragment:true,particle:p,drawDepth:p.y});
     if(!sealCapture)for(const v of game.house?.vehicles||[])if(this.visible(v,w,h,120))actors.push({...v,isHouseVehicle:true,drawDepth:v.y});
+    if(!sealCapture)for(const v of hovercarsFor(game))if(this.visible(v,w,h,80))actors.push({hovercar:v,drawDepth:v.y});
     for(const chest of game.supplyChests||[])actors.push({...chest,isSupplyChest:true,drawDepth:chest.y});
-    for(const pet of hunterPets(game))if(!sealCapture&&!pet.controlledBy&&Number.isFinite(pet.x))actors.push({...pet,drawDepth:pet.y+(pet.roostHeight>0?1:0)});
+    const controlledPresentation=actor=>{
+      const owner=game.players.find(p=>controlledUnit(game,p)===actor);
+      return owner?controlledUnitPresentation(owner,actor):actor;
+    };
+    for(const pet of hunterPets(game))if(!sealCapture&&Number.isFinite(pet.x))actors.push({...controlledPresentation(pet),drawDepth:pet.y+(pet.roostHeight>0?1:0)});
     if(!sealCapture)for(const a of activePatronuses(game))if(this.visible(a,w,h,70))actors.push({...a,drawDepth:terrainActorDepth(game,a,boardActorDepth(game,a))});
     for (const p of game.players) if (!sealCapture) {
-      if (!p.vehicleId&&!p.controlledFollowerId&&!p.room&&this.visible({x:p.x,y:p.y-(p.jumpHeight||0)-(p.groundHeight||0)},w,h,120)) actors.push({ ...p, isPlayer: true, hidePlayerMarker:!!p.bedRest, drawDepth: terrainActorDepth(game,p,boardActorDepth(game,p)) });
-      else if(p.controlledFollowerId&&p.controlPetPosition&&!p.controlPetPosition.room){
-        const hero={...p,...p.controlPetPosition,...(p.controlMainLoadout||{}),controlledFollowerId:null,controlledByFollower:true,moving:!!p.controlPetPosition.moving,walking:!!p.controlPetPosition.walking,animationAction:null,poseTime:null,playerFrame:undefined,attack:0,charge:0,jumpHeight:0,groundHeight:0,dodge:0,dashTime:0,blocking:false,bowAiming:false};
-        actors.push({...hero,isPlayer:true,hidePlayerMarker:true,drawDepth:terrainActorDepth(game,hero,boardActorDepth(game,hero))});
+      if (!p.vehicleId&&!p.controlledFollowerId&&!p.room&&this.visible({x:p.x,y:p.y-(p.jumpHeight||0)-(p.groundHeight||0)},w,h,120)) {
+        const chair=activeHouseSeat(game,p);
+        actors.push({...p,isPlayer:true,houseSeat:chair,hidePlayerMarker:!!p.bedRest,
+          drawDepth:chair?houseSeatDepth(chair):terrainActorDepth(game,p,boardActorDepth(game,p))});
+      }
+      else{
+        const hero=followingHeroPresentation(p);
+        if(hero)actors.push({...hero,isPlayer:true,hidePlayerMarker:true,drawDepth:terrainActorDepth(game,hero,boardActorDepth(game,hero))});
       }
     }
-    const controlledPresentation=actor=>{const owner=game.players.find(p=>controlledUnit(game,p)===actor);return owner?{...actor,isPlayer:true,controlledBy:owner.id,name:owner.name,color:owner.color}:actor;};
     for(const ghost of game.ghosts||[])if(!sealCapture&&!ghost.room){const shown=controlledPresentation(ghost);actors.push({...shown,isGhostActor:true,drawDepth:terrainActorDepth(game,shown,boardActorDepth(game,shown))});}
     const queued=new Set(actors.map(a=>a.id).filter(Boolean));
     for(const follower of game.followers||[])if(!sealCapture&&!follower.room&&!queued.has(follower.id)&&this.visible(follower,w,h,180)){const shown=controlledPresentation(follower);actors.push({...shown,drawDepth:terrainActorDepth(game,shown,boardActorDepth(game,shown))});}
@@ -809,6 +840,7 @@ export class Renderer {
     for(const a of realmGroundActors(game))if(this.visible(a,w,h,100))actors.push(a);
     actors.sort((a, b) => a.drawDepth - b.drawDepth);
     for (const a of actors) {
+      if(a.pocketStation){drawPocketConsole(ctx,a.pocketStation);continue;}
       if(a.overlookSubject){drawOverlookSubject(ctx,a.overlookSubject);continue;}
       if(a.smokeMonster){
         const part=a.smokeMonster;
@@ -833,6 +865,7 @@ export class Renderer {
       if(a.isVillager){drawVillagerNpc(ctx,game,a,this.animator);if(a.isPlayer){ctx.save();ctx.strokeStyle=a.color;ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(a.x,a.y+10,18,6,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle=a.color;ctx.font='7px sans-serif';ctx.textAlign='center';if(game.players.length>1)ctx.fillText(a.name.toUpperCase(),a.x,a.y-48);ctx.restore();}continue;}
       if(a.isQuestNpc){drawQuestNpc(ctx,game,a,this.animator);continue;}
       if(a.isSupplyChest){drawSupplyChest(ctx,game,a);continue;}
+      if(a.hovercar){drawMuseumHovercar(ctx,game,a.hovercar);continue;}
       if(a.isEventTestBoard){this.eventTestBoard(ctx,game);continue;}
       if (a.isBoard) {
         this.boardTop(ctx, game);
@@ -863,6 +896,14 @@ export class Renderer {
       if(a.hunterPet===true&&!a.controlledBy){const owner=game.players.find(p=>p.id===a.owner);if(owner){ctx.save();if(a.spiritGhost){ctx.globalAlpha=.78;ctx.filter='sepia(.6) hue-rotate(155deg) saturate(1.7)';}if(a.ritualPet)this.animator.draw(ctx,a,game.time,43);else drawHunterPet(ctx,a,owner,game.time,a.kind==='bat'?34:43);ctx.restore();}continue;}
       const player = a.isPlayer,
         size = actorRenderSize(a);
+      if(a.houseSeat){
+        const chair=a.houseSeat,actor=houseSeatPose(a,chair,size);
+        drawActorGameplayFx(ctx,game,actor,size,'back');
+        this.animator.draw(ctx,actor,game.time,size);
+        if(houseSeatDepth(chair)<chair.y+chair.h)drawRefinedFurniture(ctx,chair);
+        drawActorGameplayFx(ctx,game,actor,size,'front');
+        continue;
+      }
       if(a.kind==='slime'&&a.oozeTrail?.length){ctx.save();for(const [i,mark] of a.oozeTrail.entries()){const age=Math.max(0,game.time-(mark.time||game.time)),alpha=Math.max(0,.18*(1-age/7));if(alpha<=0)continue;ctx.globalAlpha=alpha;ctx.fillStyle=({forest:'#7ab84a',desert:'#d39445',ice:'#6dc5df',temple:'#54a777',beach:'#43c7bb',graveyard:'#9a7ccb',house:'#c4779b'})[a.slimeBiome]||'#7ab84a';ctx.beginPath();ctx.ellipse(mark.x,mark.y+3,12+i*.6,5.5,0,0,Math.PI*2);ctx.fill();}ctx.restore();}
       const cleanupProgress=corpseCleanupProgress(a);
       if(cleanupProgress>=1)continue;
@@ -871,7 +912,7 @@ export class Renderer {
       if(a.isGhostActor)ctx.filter='sepia(.6) hue-rotate(155deg) saturate(1.7)';
       const rigged=player||!!rigSubject(a.kind)||!!(a.sprite&&rigSubject(a.sprite))||WILD_FAUNA_KINDS.includes(a.kind);
       const contact=actorContact(game,a,size,rigged);
-      const floating=waterAt(game,a.x,a.y)==='water'&&!(a.jumpHeight>0)&&!(a.groundHeight>0);
+      const floating=waterAt(game,a.x,a.y)==='water'&&!a.holidayReindeer&&!reindeerFrostAt(game,a.x,a.y)&&!(a.jumpHeight>0)&&!(a.groundHeight>0);
       const snowShadow=snowShadowFactor(game,a.x,a.y);
       if(!a.carriedBy&&!this.dynamicShadows){
         const alpha=a.swimming||floating?0:contact.alpha*snowShadow*corpseOpacity(cleanupProgress)*(1-Math.min(1,(a.sink||0)/48));
@@ -987,7 +1028,7 @@ export class Renderer {
       drawActorGameplayFx(ctx,game,a,size,'back');
       const dead = !player && a.hp <= 0;
       if (dead) {
-        const draw=()=>drawCorpse(ctx,a,rigSubject(a.sprite||a.kind)?.data,contact,size,
+        const draw=()=>drawCorpse(ctx,a,actorMotionSubject(a)?.data,contact,size,
           (actor,time,scale)=>this.animator.draw(ctx,actor,time,scale));
         drawCorpseCleanup(ctx,a,contact,size,()=>{
           if(floating)drawWaterline(ctx,a,game.time,draw,{radius:18});else draw();
@@ -1223,9 +1264,9 @@ export class Renderer {
     drawPortalFlash(ctx,game,w,h,this.cameraOwnerIds);
     ctx.save();ctx.translate(w/2,h/2);ctx.scale(this.camera.zoom,this.camera.zoom);ctx.translate(-this.camera.x,-this.camera.y);drawHouseRoofLights(ctx,game,(a,margin)=>this.visible(a,w,h,margin));ctx.restore();
     drawMarshFireflyGlows(ctx,game,this.camera,w,h);
+    drawTwilightWorld(this,game,w,h);
     if(sealCapture)return;
     drawWeather(ctx, game, w, h);
-    if(!this.splitChild)drawNightStatus(ctx, game, w, h, 85);
     this.houseRoomTitle(ctx,game,w,h);
     drawMysteryTracker(ctx,game,w);
     this.lootPrompts(game, w, h);
@@ -1294,7 +1335,10 @@ export class Renderer {
       ctx.textAlign = "center";
       ctx.fillText(p.name + " · REVIVE", x, y + 14);
     }
-    if(!this.splitChild)this.minimap(ctx, game, w, h);
+    if(!this.splitChild){
+      this.minimap(ctx, game, w, h);
+      drawNightStatus(ctx,game,w,h,this.playHudMap);
+    }
     finishSharedCamera(this,game,w,h);
     this.drawRoomWindows(ctx,game,w,h);
     applyCelShading(ctx);
@@ -1311,8 +1355,15 @@ export class Renderer {
       ctx.save();ctx.beginPath();ctx.rect(x+4,y+header,innerW,innerH);ctx.clip();ctx.translate(x+4,y+header);
       const previous=this.animator.lighting;this.animator.lighting=characterLightingFrame(game,box.id);
       try{
-        if(portal.oldWell){const camera=sharedRoomCamera(players,innerW,innerH-24,this.camera.zoom||2.6);drawRoomScene(ctx,game,p,portal,this,{width:innerW,height:innerH,top:12,bottom:12,...camera});}
-        else{const scale=Math.min(innerW/320,innerH/240);ctx.translate((innerW-320*scale)/2,(innerH-240*scale)/2);ctx.scale(scale,scale);drawRoomScene(ctx,game,p,portal,this);}
+        const worldZoom=this.camera.zoom||2.6;
+        const camera=sharedRoomCamera(players,innerW,innerH-24,worldZoom);
+        if(portal.oldWell)drawRoomScene(ctx,game,p,portal,this,{width:innerW,height:innerH,top:12,bottom:12,...camera});
+        else{
+          const room=fixedRoomCamera({x:camera.focus.roomX,y:camera.focus.roomY},innerW,innerH,worldZoom,{x:0,y:0,width:320,height:240});
+          ctx.translate(innerW/2-room.x*room.zoom,innerH/2-room.y*room.zoom);
+          ctx.scale(room.zoom,room.zoom);
+          drawRoomScene(ctx,game,p,portal,this);
+        }
       }finally{this.animator.lighting=previous;}
       ctx.restore();ctx.fillStyle='#d0c59e';ctx.font='7px sans-serif';ctx.fillText(players.map(q=>q.name||'Player').join(' · ')+'  |  Return at the stairs / exit',x+7,y+height-5,width-14);ctx.restore();
     }
@@ -1787,9 +1838,8 @@ export class Renderer {
   }
   minimap(ctx, game, w, h) {
     ctx.save();
-    const s = this.splitChild?Math.min(38,h*.22,w*.18):65,
-      x = this.hudAnchor?.x??w - s - 14,
-      y = this.hudAnchor?.y??h - s - (this.splitChild?32:50);
+    const s = this.splitChild?Math.min(38,h*.22,w*.18):65;
+    const {x,y}=placePlayMap(this,w,h,s,s,{border:4,below:game.mapMode==='boundless'?9:4});
     const markerScale = this.splitChild ? .8 : 1;
     ctx.fillStyle = "#10271ecc";
     ctx.fillRect(x - 4, y - 4, s + 8, s + 8);
@@ -1797,6 +1847,7 @@ export class Renderer {
     ctx.strokeRect(x, y, s, s);
     if(game.mapMode==='boundless'){
       const cells=21,cell=s/cells,cx=Math.floor(this.camera.x/32),cy=Math.floor(this.camera.y/32),startX=cx-10,startY=cy-10;
+      registerPlayMap(this,{x,y,w:s,h:s},{left:startX*32,top:startY*32,width:cells*32,height:cells*32});
       const screen=(point)=>({x:x+(point.x/32-startX)*cell,y:y+(point.y/32-startY)*cell});
       for(let ty=startY;ty<startY+cells;ty++)for(let tx=startX;tx<startX+cells;tx++){
         if(!game.explored.has(`${tx},${ty}`))continue;
@@ -1819,6 +1870,7 @@ export class Renderer {
     const north = overlookNorth(game), unit = s / (WORLD - north);
     const mapX = wx => x + (s - WORLD * unit) / 2 + wx * unit;
     const mapY = wy => y + (wy - north) * unit;
+    registerPlayMap(this,{x:mapX(0),y,w:WORLD*unit,h:s},{left:0,top:north,width:WORLD,height:WORLD-north});
     for (const i of game.explored) {
       const tx = ((i % 50) + 50) % 50,
         ty = Math.floor(i / 50),

@@ -5,6 +5,7 @@ import {WILD_LANDS_STOPS,WILD_LANDS_WIDTH,WILD_LANDS_HEIGHT} from './wild-lands-
 import {WILD_HOMESTEAD} from './overlook-maze-layout.mjs';
 import {syncStationAssets} from './railway-station.mjs';
 import {wildHomestead} from './wild-homestead-layout.mjs';
+import {ensureNorthernRailDesign,MAIN_WILDS_ROUTE,NORTH_RAIL_STOPS,NORTH_RAIL_ROUTE,WILDS_JUNCTION_STOPS} from './northern-rail-layout.mjs';
 
 function startAtHomestead(g){
  const t=g.trainTest,home=wildHomestead(t.design),points=[];
@@ -24,7 +25,7 @@ function startAtHomestead(g){
   const at=open[i]||fallback;
   Object.assign(p,at,{faceX:0,faceY:1});
   if(p.controlPetPosition)Object.assign(p.controlPetPosition,at);
-  for(const pet of [p.hunterPet,p.ritualPet,...(g.enemies||[]).filter(ally=>ally.allyOwner===p.id),...(g.ghosts||[]).filter(ghost=>ghost.pet===p.id)].filter(Boolean)){
+  for(const pet of [p.hunterPet,p.ritualPet,p.scoobyPet,...(g.enemies||[]).filter(ally=>ally.allyOwner===p.id),...(g.ghosts||[]).filter(ghost=>ghost.pet===p.id)].filter(Boolean)){
    const nearby=open.find(point=>point!==at&&Math.hypot(point.x-at.x,point.y-at.y)<50)||at;
    Object.assign(pet,nearby);
   }
@@ -38,14 +39,28 @@ export function wildLandsDesign(){
  Object.assign(d,{name:'The Wild Lands',wildLands:true,width:WILD_LANDS_WIDTH,height:WILD_LANDS_HEIGHT,nativeForest:false,scenery:[],station:null,maxSpeed:240,spawnDistance:5600});
  const points=[[1900,2850],[1900,2150],[2600,1850],[5000,1850],[6000,2400],[6900,4000],[7800,4400],[9000,4300],[10200,2900],[11000,1850],[13300,1850],[14000,2500],[14000,4700],[14000,6900],[13300,7800],[11000,7800],[8000,7800],[5000,7800],[2600,7800],[1900,7100],[1900,4800]];
  d.nodes=points.map(([x,y],i)=>({id:'wild-'+i,x,y,z:0}));d.routes=[{id:'wild-loop',name:'Wild Lands circuit',nodes:d.nodes.map(n=>n.id)}];d.activeRoute='wild-loop';
- return d;
+ return ensureNorthernRailDesign(d);
 }
-export function enterWildLands(g,{persistent=false,homeStart=false}={}){
+export function ensureNorthernRailStops(t){
+ const routes=new Map([t.route,...(t.otherRoutes||[])].map(route=>[route.id,route]));
+ const main=routes.get(MAIN_WILDS_ROUTE),north=routes.get(NORTH_RAIL_ROUTE);
+ if(!main||!north)return;
+ const saved=(t.design.wildStops?.length?t.design.wildStops:WILD_LANDS_STOPS).filter(stop=>stop.routeId!==NORTH_RAIL_ROUTE);
+ const place=(stop,route)=>{
+  const track=nearestTrainTrack(route,stop.x,stop.y);
+  return {...stop,stationRouteId:route.id,x:track.x,y:track.y,a:track.a};
+ };
+ const junction=WILDS_JUNCTION_STOPS[0];
+ const mainStops=saved.map(stop=>place(stop.id===junction.id?{...stop,...junction}:stop,main));
+ t.design.wildStops=[...mainStops,...NORTH_RAIL_STOPS.map(stop=>place(stop,north))];
+ t.design.wildStopsRevision=(t.design.wildStopsRevision||0)+1;
+}
+export function enterWildLands(g,{persistent=false,homeStart=false,design}={}){
  if(g.trainTest)return {ok:false,message:'Return from the current dev world before entering The Wild Lands.'};
- const result=enterTrainTest(g,wildLandsDesign(),{persistent});
+ const result=enterTrainTest(g,design||wildLandsDesign(),{persistent});
  if(result.ok){
   const t=g.trainTest;
-  t.design.wildStops=WILD_LANDS_STOPS.map(s=>{const q=nearestTrainTrack(t.route,s.x,s.y);return {...s,x:q.x,y:q.y,a:q.a};});
+  ensureNorthernRailStops(t);
   if(homeStart)startAtHomestead(g);
   t.notice=homeStart?'Welcome to the Homestead. The Wild Lands are yours to explore.':persistent?'Welcome to The Wild Lands. Jump aboard the train or explore on foot.':'Welcome to The Wild Lands. Jump aboard the train, explore on foot, or use Dev → Wild Lands destinations.';
   t.noticeUntil=12;

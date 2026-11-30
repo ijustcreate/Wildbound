@@ -14,7 +14,7 @@ export function salvageYield(type,metadata={}){
  return result;
 }
 export function salvageReason(p){
- if(!p.ui||p.ui.panel!=='pack'||p.ui.shop||p.ui.socket)return 'Select gear in your backpack.';
+ if(!p.ui||p.ui.panel!=='pack'||p.ui.shop||p.ui.socket||p.ui.petCareSelected)return 'Select gear in your backpack.';
  if(p.room&&p.room!=='temple-upper')return 'Leave the storage room to salvage at your feet.';
  if(p.hp<=0||p.stun>0)return 'Cannot salvage while incapacitated.';
  const item=p.inventory[p.ui.index];
@@ -25,6 +25,7 @@ export function salvageReason(p){
 // Requires a fresh hold for each item. Changing selection or performing another
 // inventory action cancels the hold instead of destroying the next selected item.
 export function tickSalvage(g,p,held,dt,lootAnchor){
+ if(p.ui?.petCareSelected)held=false;
  if(tickPresentUnwrap(g,p,held,dt))return;
  if(!held){delete p.salvageHold;return;}
  if(p.salvageHold?.latched)return;

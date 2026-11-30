@@ -9,6 +9,11 @@ import {
   validateMotion,
 } from "./player-motion.mjs";
 
+const batwoodPalette={
+  body:'#60454d',bodyShade:'#3d2e3a',head:'#715057',wing:'#9b5946',
+  wingShade:'#684050',bone:'#64404b',eyes:'#efb85c',outline:'#2c232d',ears:'#a76753',
+};
+
 export const BAT_JOINTS = {
   pelvis: ["", 0, -12, 25],
   chest: ["pelvis", 0, 2, 25],
@@ -224,7 +229,7 @@ export function drawBat(
   const p = Object.fromEntries(
     Object.entries(pose).map(([n, v]) => [n, projectPoint(v, direction)]),
   );
-  const pal = model.palette,
+  const pal = actor.holidayTown==='holiday-halloween'?batwoodPalette:model.palette,
     s = model.shape,
     visible = (n) => model.visibility[n]?.[direction] !== false,
     queue = [];

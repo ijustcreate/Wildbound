@@ -1,13 +1,62 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {wildLandsDesign} from '../src/wild-lands.mjs';
-import {wildLandsGround,wildLandsSurface,wildLandsSurfaceAt} from '../src/wild-lands-world.mjs';
-import {nativeWildBiome,nativeWildProps} from '../src/wild-native-biomes.mjs';
+import {WILD_LANDS_STOPS,wildLandsGround,wildLandsSurface,wildLandsSurfaceAt} from '../src/wild-lands-world.mjs';
+import {nativeSwampFloor,nativeWildBiome,nativeWildProps,nativeWildWorld} from '../src/wild-native-biomes.mjs';
+import {swampSurface} from '../src/swamp-terrain.mjs';
 import {nativeWaterRuns} from '../src/wild-lands-art.mjs';
 import {wildOceanAt} from '../src/wild-water-art.mjs';
-import {wildLandsPathAt} from '../src/wild-lands-geography.mjs';
-import {buildTrainRoute} from '../src/train-track.mjs';
+import {jungleApproachDistance,wildLandsPathAt} from '../src/wild-lands-geography.mjs';
+import {meadowAllowed} from '../src/pixel-meadow.mjs';
+import {buildTrainRoute,nearestTrainTrack} from '../src/train-track.mjs';
+import {platformSamples,railwayStations} from '../src/railway-station.mjs';
+import {stationVegetationBlocked} from '../src/wild-station-grounds.mjs';
 import {CASTLE_OUTER_BANK,castleOuterBankPoint,castleSurface} from '../src/wild-castle-site.mjs';
+import {HOGWARTS_APPROACH,HOGWARTS_ESTATE,WILD_NORTH_TOP,hogwartsExteriorBlocked,hogwartsExteriorClearsScenery,wildLandsTop} from '../src/wild-north-geography.mjs';
+
+function stationWorld(){
+ const design=wildLandsDesign(),route=buildTrainRoute(design);
+ design.wildStops=WILD_LANDS_STOPS.map(stop=>{
+  const {x,y,a}=nearestTrainTrack(route,stop.x,stop.y);
+  return {...stop,x,y,a};
+ });
+ return {design,route,streamDisabled:true};
+}
+
+test('the Bayou bank pond remains shallow and curves above the dry river bank',()=>{
+ const design=wildLandsDesign();
+ const covered=(x,y)=>nativeWaterRuns(design,Math.floor(x/32)*32,Math.floor(y/32)*32)
+  .shallow.some(([left,top,width,height])=>x>=left&&x<left+width&&y>=top&&y<top+height);
+ const center=[12535,2981],bank=[12535,3060],roundedShoulder=[12710,3026];
+ assert.equal(wildLandsGround(design,...center),'swamp');
+ assert.equal(wildLandsSurface(design,...center),'shallow');
+ assert.equal(wildLandsSurfaceAt(design,...center),'shallow');
+ assert.ok(covered(...center));
+ for(const point of [bank,roundedShoulder]){
+  assert.equal(wildLandsSurfaceAt(design,...point),'grass');
+  assert.ok(!covered(...point));
+ }
+ assert.equal(wildLandsSurface(design,...bank),'grass');
+});
+
+test('Bayou ground uses the same dry terrain across both axes of a native region seam',()=>{
+ const t={design:wildLandsDesign(),streamDisabled:true};
+ const point={x:14400,y:1600};
+ const northWest=nativeWildWorld(t,point.x-16,point.y-16,'swamp');
+ const southEast=nativeWildWorld(t,point.x+16,point.y+16,'swamp');
+ const west=nativeSwampFloor(t,northWest),east=nativeSwampFloor(t,southEast);
+ for(let y=-2;y<=2;y++)for(let x=-2;x<=2;x++){
+  const early=west.at(x+50,y+50),late=east.at(x,y);
+  assert.equal(early,late);
+  assert.ok(['mud','marsh_grass'].includes(late));
+ }
+ for(const [dx,dy] of [[-1,-1],[-1,1],[1,-1],[1,1]]){
+  const a=swampSurface(west.at,point.x+dx-west.x,point.y+dy-west.y);
+  const b=swampSurface(east.at,point.x+dx-east.x,point.y+dy-east.y);
+  assert.deepEqual(a,b);
+  assert.ok(a.height>=1);
+ }
+});
 
 test('Wilds markup fills the coastal forest, cemetery edge, and exterior snow around the Overlook',()=>{
  const design=wildLandsDesign();
@@ -54,6 +103,64 @@ test('The east woodland surrounds a sandy freshwater lake and populates beyond t
  assert.ok(!tile.shallow.length);
  const mask=[5280,5312,5344,5376].map(y=>nativeWaterRuns(design,15328,y));
  assert.ok(mask.some(entry=>entry.shallow.length&&entry.shore.length),'the lake has a waterline and shallows in its native pixel mask');
+});
+
+test('Hogwarts has dry northern grounds and a deep ocean between the continents',()=>{
+ const design=wildLandsDesign(),{x,y}=HOGWARTS_APPROACH;
+ const t={design,route:buildTrainRoute(design),streamDisabled:true};
+ assert.equal(wildLandsTop(design),WILD_NORTH_TOP);
+ assert.equal(wildLandsTop({...design,activeRoom:'caverns'}),0);
+ for(const point of [[x,y],[3600,-4300],[15000,-5400],[8500,-4100]]){
+  assert.equal(wildLandsSurface(design,...point),'grass');
+  assert.equal(wildLandsSurfaceAt(design,...point),'grass');
+  assert.equal(wildOceanAt(...point),false);
+ }
+ for(const point of [[x,-1000],[6200,-1200],[10200,-4600]]){
+  assert.equal(wildLandsSurface(design,...point),'water');
+  assert.equal(wildLandsSurfaceAt(design,...point),'water');
+  assert.equal(wildOceanAt(...point),true);
+ }
+ assert.ok(wildLandsPathAt(x,y+48));
+ assert.equal(hogwartsExteriorBlocked(x,y,10),false);
+ assert.equal(hogwartsExteriorBlocked(x,y-35,10),true);
+ const grounds=nativeWildProps(t,{left:2400,top:-6300,right:4500,bottom:-4800});
+ assert.ok(grounds.some(prop=>prop.kind==='tree'));
+ assert.ok(HOGWARTS_ESTATE.right-HOGWARTS_ESTATE.left>2500&&HOGWARTS_ESTATE.bottom-HOGWARTS_ESTATE.top>2400);
+ assert.ok(grounds.every(prop=>!hogwartsExteriorClearsScenery(prop.x,prop.rootY??prop.y,prop.kind.includes('tree')?60:22)));
+ const shore=Array.from({length:12},(_,i)=>nativeWaterRuns(design,3072,-2592+i*32));
+ assert.ok(shore.some(tile=>tile.wet.length&&tile.shallow.length&&tile.shore.length));
+});
+
+test('The Jungle Ruins station approach has planted shoulders and keeps the path and platform clear',()=>{
+ const t=stationWorld(),g={trainTest:t};
+ assert.equal(meadowAllowed(g,2940,2174),true);
+ assert.equal(meadowAllowed(g,3122,2174),true);
+ assert.equal(meadowAllowed(g,3013,2174),false,'the traveled path is clear of meadow cover');
+ const {x,y}=railwayStations(t.design)[0].station.platformLanding;
+ assert.equal(meadowAllowed(g,x,y),false,'the railway platform landing remains clear');
+ const props=nativeWildProps(t,{left:2830,top:2020,right:3210,bottom:2340}).filter(o=>
+  o.x>2830&&o.x<3210&&o.rootY>2020&&o.rootY<2340);
+ const trees=props.filter(o=>o.kind==='tree'||o.kind==='palm');
+ assert.ok(trees.length>0,'jungle trees return to the station approach');
+ assert.ok(trees.every(o=>jungleApproachDistance(o.x,o.rootY)>83));
+ assert.ok(props.every(o=>!wildLandsPathAt(o.x,o.rootY)));
+});
+
+test('Every Wild Lands station keeps its actual paving clear and grows native scenery around it',()=>{
+ const t=stationWorld(),{design}=t,g={trainTest:t};
+ for(const [i,world] of railwayStations(design).entries()){
+  const station=world.station,stop=design.wildStops[i],samples=platformSamples(world);
+  for(const sample of [samples[0],samples[Math.floor(samples.length/2)],samples.at(-1)]){
+   const x=(sample.near.x+sample.far.x)/2,y=(sample.near.y+sample.far.y)/2;
+   assert.equal(stationVegetationBlocked(design,x,y),true,station.name+' platform');
+   assert.equal(meadowAllowed(g,x,y),false,station.name+' platform keeps clear');
+  }
+  assert.equal(stationVegetationBlocked(design,station.x,station.y),true,station.name+' waiting room');
+  const bounds={left:stop.x-510,top:stop.y-510,right:stop.x+510,bottom:stop.y+510};
+  const nearby=nativeWildProps(t,bounds).filter(p=>p.nativeSource&&Math.hypot(p.x-stop.x,(p.rootY??p.y)-stop.y)<510);
+  assert.ok(nearby.length>0,station.name+' has native scenery inside the old cleared circle');
+  assert.ok(nearby.every(p=>!stationVegetationBlocked(design,p.x,p.rootY??p.y)),station.name+' keeps fixed surfaces and fixtures clear');
+ }
 });
 
 test('Greyhaven’s outer cliff lip agrees with the native water mask around every inlet',()=>{

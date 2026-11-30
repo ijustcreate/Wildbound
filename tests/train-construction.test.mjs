@@ -4,9 +4,11 @@ import {trainEngineProfile} from '../src/train-construction.mjs';
 import {trainShadowPolygons,drawTrainShadows} from '../src/train-shadows.mjs';
 
 const car={kind:'engine',length:240,width:96,x:500,y:300,z:0,a:0};
-test('narrower boiler keeps its base and chimney seated on the engine',()=>{
+test('narrower boiler joins the cab and keeps its base and chimney seated on the engine',()=>{
  const p=trainEngineProfile(car);
- assert.equal(p.radius,car.width*.34);
+ assert.equal(p.radius,car.width*.30);
+ assert.equal(p.rearX-.5,p.cabFront);
+ assert.equal(p.cabFront,-car.length*.08);
  assert.ok(p.centerZ-p.radius<20);
  assert.equal(p.stackTop-p.top,26);
 });

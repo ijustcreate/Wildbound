@@ -88,9 +88,9 @@ function garden(shop){
   return plants;
 }
 
-export function assembleAlleyShop(c,shop,g,objects,animator=null) {
+export function assembleAlleyShop(c,shop,g,objects,animator=null,staffed=true) {
   const side=shopEntrySide(shop),room=ALLEY_SHOP_ROOMS[shop.id];
-  const open=shopCutawayOpen(shop,g.players.filter(p=>!p.room))||shop.id==='floreans'&&shopCutawayOpen(shop,g.trainTest?.alleyVisitors||[]);
+  const open=shopCutawayOpen(shop,g.players.filter(p=>!p.room))||staffed&&shop.id==='floreans'&&shopCutawayOpen(shop,g.trainTest?.alleyVisitors||[]);
   groundShop(c,shop,side,open,room.props);
   for(const plant of garden(shop))objects.push({depth:plant.rootY,paint:()=>drawForestAsset(c,plant,g.time,g)});
   if(!open){
@@ -103,6 +103,7 @@ export function assembleAlleyShop(c,shop,g,objects,animator=null) {
       for(const {asset,x,y} of members)drawAlleyShopAsset(c,shop,asset,x,y,g.time,g,animator);
     }});
   }
+  if(!staffed)return;
   const actor=alleyMerchantActor(shop);
   objects.push({depth:actor.y,player:actor});
   if(shop.id==='quidditch'){

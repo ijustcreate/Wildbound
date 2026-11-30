@@ -1,10 +1,10 @@
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
 import {HOGSMEADE_PROPS,HOGSMEADE_SHACK,inHogsmeadeBuilding} from './hogsmeade-layout.mjs';
+import {enterShackTunnel} from './hogwarts-travel.mjs';
 
 const wardrobe=HOGSMEADE_PROPS.find(prop=>prop.id==='clawed-wardrobe');
 export const BOGGART_CABINET={x:wardrobe.building.x+wardrobe.x,y:wardrobe.building.y+wardrobe.y};
 export const SHACK_TRAPDOOR={x:8818,y:4114,w:36,h:23};
-export const SHACK_TRAPDOOR_MESSAGE='Seems this passage is locked for now.';
 export const BOGGART_COOLDOWN=45;
 export const BOGGART_LOOT='Shrieking Shack Boggart';
 const bunnyLifetime=7;
@@ -51,17 +51,11 @@ function say(g,text){
 
 export function shackFixturePrompt(g,p){
  const fixture=fixtureNear(g,p);
- if(fixture==='trapdoor')return 'CHECK THE TRAPDOOR';
+ if(fixture==='trapdoor')return 'DESCEND THROUGH THE TRAPDOOR';
  if(fixture!=='cabinet')return '';
  const status=shackBoggartState(g);
  if(activeBoggart(g,status)?.hp>0||status?.bunnyUntil>g.trainTest.time)return 'BOGGART CABINET · OCCUPIED';
  return ready(g,status)?'OPEN THE BOGGART CABINET':'BOGGART CABINET · QUIET';
-}
-
-function useTrapdoor(g,p){
- p.consumeInput=true;
- say(g,SHACK_TRAPDOOR_MESSAGE);
- return true;
 }
 
 export function shackTrapdoorClick(g,p,world){
@@ -80,7 +74,7 @@ function releasePoint(g,p){
 
 export function interactShackFixture(g,p){
  const fixture=fixtureNear(g,p);
- if(fixture==='trapdoor')return useTrapdoor(g,p);
+ if(fixture==='trapdoor')return enterShackTunnel(g,p);
  if(fixture!=='cabinet')return false;
  p.consumeInput=true;
  const t=g.trainTest,status=(t.hogsmeade.boggartCabinet??={});

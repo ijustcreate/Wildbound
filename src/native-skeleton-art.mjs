@@ -1,4 +1,5 @@
 import {limb,ellipse} from './player-motion.mjs';
+import {drawWreckPirateHat} from './pirate-wreck-hat.mjs';
 
 // Bones follow the same animated attachment points as the living humanoid.
 // Paired forearm/shin bones and open rib gaps distinguish this from a grey body.
@@ -48,6 +49,18 @@ export function drawSkeletonSkull(c,p,d,pal,visible,scale=1){
  const h=p.head;c.save();c.translate(h.x,h.y);c.scale(scale,scale);c.translate(-h.x,-h.y);
  const points=scale===1?p:Object.fromEntries(Object.entries(p).map(([key,v])=>[key,{...v,x:h.x+(v.x-h.x)/scale,y:h.y+(v.y-h.y)/scale}]));
  try{return paintSkeletonSkull(c,points,d,pal,visible);}finally{c.restore();}
+}
+
+export function drawDeckhandHeadwear(c,head,d,tricorn){
+ if(tricorn){drawWreckPirateHat(c,head,d,tricorn);return;}
+ const x=Math.round(head.x),y=Math.round(head.y),side=d===2||d===6;
+ const l=x-(side?4:5),w=side?9:11;
+ c.fillStyle='#493234';c.fillRect(l,y-5,w,4);
+ c.fillStyle='#805052';c.fillRect(l+1,y-5,w-2,2);
+ c.fillStyle='#ae7c62';c.fillRect(l+2,y-5,Math.max(3,w-5),1);
+ const knot=d>=5?l+w-2:l+1;
+ c.fillStyle='#5d3c42';c.fillRect(knot,y-3,3,4);
+ c.fillStyle='#99705b';c.fillRect(knot,y-3,2,1);
 }
 function paintSkeletonSkull(c,p,d,pal,visible){
  const h=p.head,profile=d===2||d===6,back=d>=3&&d<=5;

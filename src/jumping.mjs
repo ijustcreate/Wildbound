@@ -4,12 +4,28 @@ import {boardTableSupport} from './board-table.mjs';
 import {terrainSupport} from './terrain-support.mjs';
 import {playgroundSupport} from './playground-geometry.mjs';
 import {trainSupportHeight} from './train-surfaces.mjs';
+import {houseSofaSupport} from './house-furniture-collision.mjs';
+import {wildHomesteadAt} from './wild-homestead-layout.mjs';
 export const CHICKEN_GLIDE_FALL_SPEED=32;
 export const chickenGliding=a=>!!a.heldChickenId&&a.hp>0&&a.jumpHeight>0&&a.jumpVelocity<=0&&!a.swimming&&!a.wingHover&&!a.broomMount&&!a.vehicleId&&!a.room;
+function houseFurnitureSupport(g,x,y,homestead=false){
+ let support=0;
+ for(const f of g?.house?.furniture||[]){
+  if((homestead&&f.kind!=='sofa'&&f.kind!=='chair')||!contains(f,x,y)||!sectionBlocked(f,x,y,.1))continue;
+  const height=furnitureHeight(f);
+  const top=height&&f.kind==='sofa'&&!f.lobbySurface?houseSofaSupport(f,x,y):height;
+  support=Math.max(support,top);
+ }
+ return support;
+}
 export function supportHeight(g,a,offset=0){
  if(a.room)return 0;
- if(g?.trainTest)return trainSupportHeight(g,a);
- return Math.max(playgroundSupport(g,a,offset),boardTableSupport(g,a.x,a.y),terrainSupport(g,a,offset),...(g?.house?.furniture||[]).filter(f=>!f.destroyed&&contains(f,a.x,a.y+offset)&&sectionBlocked(f,a.x,a.y+offset,.1)).map(furnitureHeight));
+ if(g?.trainTest){
+  const rail=trainSupportHeight(g,a);
+  if(a.trainRide||!wildHomesteadAt(g.trainTest.design,a.x,a.y))return rail;
+  return Math.max(rail,houseFurnitureSupport(g,a.x,a.y+offset,true));
+ }
+ return Math.max(playgroundSupport(g,a,offset),boardTableSupport(g,a.x,a.y),terrainSupport(g,a,offset),houseFurnitureSupport(g,a.x,a.y+offset));
 }
 export function startJump(a){
  // Jumping is gated by contact with the ground/support, never by a timer.

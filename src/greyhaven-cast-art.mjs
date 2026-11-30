@@ -1,4 +1,6 @@
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
+import {projectPoint} from './actor-projection.mjs';
+import {pixelPolygon} from './pixel-shapes.mjs';
 
 const look = (skin, hair, hairColor, shirt, pants, shoes, details = {}) =>
   ({...DEFAULT_APPEARANCE, skin, hair, hairColor, shirt, pants, shoes, ...details});
@@ -55,6 +57,44 @@ function stitch(c, x0, y0, x1, y1, width, color) {
 
 const fronts = [1, .72, .24, 0, 0, 0, .24, .72];
 const side = [0, -1, -1, -1, 0, 1, 1, 1];
+
+// The red feather is pinned into the left side of the turned-up brim.
+const robinCapViews = [
+  {crown:[[-8,-6],[-5,-9],[-2,-14],[2,-12],[6,-8],[8,-6],[6,-4],[-6,-4]], brim:[[-8,-7],[-3,-6],[4,-6],[7,-8],[9,-6],[6,-4],[-5,-4],[-9,-5]], plume:[5,-7,12,-18]},
+  {crown:[[-10,-5],[-7,-10],[-6,-14],[0,-12],[5,-9],[8,-7],[6,-5],[-7,-4]], brim:[[-10,-7],[-4,-6],[4,-7],[7,-9],[9,-7],[6,-5],[-7,-4],[-11,-5]], plume:[5,-8,12,-18]},
+  {crown:[[-10,-5],[-8,-10],[-8,-13],[-3,-13],[4,-10],[7,-8],[7,-6],[-8,-4]], brim:[[-11,-7],[-5,-6],[2,-7],[6,-9],[8,-8],[7,-6],[-7,-4],[-11,-4]], plume:[2,-7,11,-17]},
+  {crown:[[-8,-5],[-6,-10],[-5,-12],[-1,-13],[4,-10],[7,-7],[6,-5],[-5,-4]], brim:[[-8,-7],[-2,-6],[4,-6],[7,-8],[8,-7],[6,-5],[-5,-4],[-8,-5]], plume:[2,-7,9,-17]},
+  {crown:[[-7,-6],[-5,-9],[-1,-12],[3,-12],[6,-9],[8,-6],[6,-4],[-6,-4]], brim:[[-8,-7],[-4,-6],[4,-6],[8,-7],[9,-5],[6,-4],[-6,-4],[-9,-5]], plume:[-5,-7,-11,-17]},
+  {crown:[[-7,-7],[-4,-10],[1,-13],[5,-12],[7,-8],[8,-5],[5,-4],[-6,-5]], brim:[[-8,-8],[-5,-7],[1,-6],[7,-7],[9,-6],[8,-5],[5,-4],[-6,-5]], plume:[-4,-8,-11,-17], far:true},
+  {crown:[[-7,-7],[-4,-10],[3,-13],[8,-13],[8,-10],[10,-5],[8,-4],[-7,-6]], brim:[[-8,-8],[-5,-9],[0,-7],[8,-6],[11,-7],[11,-4],[7,-4],[-7,-6]], plume:[-3,-8,-12,-17], far:true},
+  {crown:[[-8,-7],[-5,-9],[0,-12],[6,-14],[7,-10],[10,-5],[7,-4],[-6,-5]], brim:[[-9,-7],[-7,-9],[-3,-7],[4,-6],[10,-7],[11,-5],[7,-4],[-6,-5]], plume:[-5,-8,-12,-18], far:true},
+];
+
+export function drawGreyhavenRobinCap(c, head, direction) {
+  const {crown, brim, plume, far} = robinCapViews[direction];
+  const x = Math.round(head.x), y = Math.round(head.y);
+  const paint = (shape, color) => pixelPolygon(c, shape.map(([dx, dy]) => ({x: x + dx, y: y + dy})), color);
+  const feather = () => {
+    const [baseX, baseY, tipX, tipY] = plume;
+    const lean = Math.sign(tipX - baseX);
+    paint([[tipX,tipY],[tipX,tipY+4],[baseX+lean,baseY],[baseX-lean,baseY+1],
+      [baseX-lean,baseY-3],[tipX-lean*3,tipY+2]], '#512d28');
+    paint([[tipX-lean,tipY+1],[tipX-lean,tipY+4],[baseX,baseY-1],
+      [baseX,baseY-4],[tipX-lean*3,tipY+3]], '#c9573c');
+    paint([[tipX-lean,tipY+1],[tipX-lean*2,tipY+4],[baseX,baseY-4],[tipX-lean*3,tipY+3]], '#f08c58');
+  };
+
+  if (far) feather();
+  paint(crown, '#26362b');
+  const top = crown.slice(0, 6).map(([dx, dy]) => [dx * .84, dy + 1]);
+  paint([...top, crown[6], crown[7]], '#5d7941');
+  paint([top[0],top[1],top[2],top[3],[top[3][0]-2,-8],[-4,-6]], '#8a9e53');
+  paint(brim, '#26362b');
+  const fold = brim.map(([dx, dy], i) => [dx * .86, dy + (i < 4 ? 1 : -.6)]);
+  paint(fold, '#49623d');
+  paint([fold[0],fold[1],fold[2],[fold[1][0]+2,fold[1][1]+1.1],fold.at(-1)], '#acac65');
+  if (!far) feather();
+}
 
 // Clothing sits on the projected joints so a turn keeps the closures on the same side.
 export function drawGreyhavenBodice(c, p, d, costume) {
@@ -149,7 +189,7 @@ export function drawGreyhavenHem(c, p, d, costume) {
   }
 }
 
-export function drawGreyhavenCarry(c, p, d, costume) {
+export function drawGreyhavenCarry(c, p, d, costume, resting = 0, skin = '#b97b59') {
   if (costume === 'kay') {
     const {x, y} = p.shoulderR;
     rect(c, x - 2, y - 2, 5, 5, '#38424b');
@@ -160,11 +200,21 @@ export function drawGreyhavenCarry(c, p, d, costume) {
   }
   if (costume === 'ector') {
     const {x, y} = p.handR;
-    rect(c, x - 2, y - 6, 5, 7, '#45322e');
-    rect(c, x - 1, y - 6, 4, 1, '#cab48e');
-    rect(c, x - 1, y - 5, 3, 5, '#744f37');
-    rect(c, x + 1, y - 4, 1, 2, '#b48950');
-    rect(c, x - 1, y - 2, 2, 2, '#d7a17b');
+    if(resting>0){
+      const tilt=(side[d]||1)*resting,edge=d===2||d===6,half=edge?1.6:2.8;
+      const cover=(points,color)=>pixelPolygon(c,points.map(([dx,dy])=>({x:x+dx+tilt*dy*.28,y:y+dy})),color);
+      cover([[-half,-7],[half,-6],[half,1],[-half,0]], '#352924');
+      cover([[-half+.65,-6.7],[half-.55,-5.85],[half-.55,-4.8],[-half+.65,-5.6]], '#dfc897');
+      cover([[-half+.55,-5.55],[half-.55,-4.8],[half-.55,.35],[-half+.55,-.35]], '#9a6340');
+      cover([[-half+.55,-5.55],[-half+1.4,-5.3],[-half+1.4,-.15],[-half+.55,-.35]], '#603c30');
+      rect(c,x-.6,y-1,2,2,skin);
+    }else{
+      rect(c, x - 2, y - 6, 5, 7, '#45322e');
+      rect(c, x - 1, y - 6, 4, 1, '#cab48e');
+      rect(c, x - 1, y - 5, 3, 5, '#744f37');
+      rect(c, x + 1, y - 4, 1, 2, '#b48950');
+      rect(c, x - 1, y - 2, 2, 2, skin);
+    }
   }
   if (costume === 'robin') {
     const {x, y} = p.chest;
@@ -183,8 +233,14 @@ export function drawGreyhavenCarry(c, p, d, costume) {
   if (costume === 'john') {
     const hand = p.handR;
     const turn = side[d] || 1;
-    stitch(c, hand.x + turn * 6, hand.y - 18, hand.x - turn * 5, hand.y + 13, 3, '#533c2d');
-    stitch(c, hand.x + turn * 6, hand.y - 17, hand.x - turn * 5, hand.y + 11, 1, '#b59162');
-    rect(c, hand.x - 1, hand.y - 1, 3, 3, '#b97b59');
+    const axis = projectPoint([4.3,3.7,14.6], d);
+    const below = Math.max(0, Math.max(p.footL.y, p.footR.y) - hand.y - .75);
+    const tipX = hand.x + turn*6+(axis.x-turn*6)*resting;
+    const tipY = hand.y - 18+(axis.y+18)*resting;
+    const buttX = hand.x - turn*5+(turn*5-axis.x*below/-axis.y)*resting;
+    const buttY = hand.y + 13+(below-13)*resting;
+    stitch(c, tipX, tipY, buttX, buttY, 3, '#533c2d');
+    stitch(c, tipX, tipY+1, buttX, buttY-2, 1, '#b59162');
+    rect(c, hand.x - 1, hand.y - 1, 3, 3, skin);
   }
 }

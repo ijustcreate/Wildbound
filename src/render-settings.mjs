@@ -4,7 +4,9 @@ export const creatureRenderSize=kind=>['skeleton','archer','skeleton_unarmed','f
   ['bat','wasp','bee','tsetse'].includes(kind)?34:47;
 export const LOBBY_WORLD_SCALE = 2;
 export const LOBBY_PLAYER_SIZE = PLAYER_RENDER_SIZE * LOBBY_WORLD_SCALE;
-export const actorRenderSize=actor=>actor?.isPlayer?(actor.controlledBy&&actor.kind?creatureRenderSize(actor.kind):PLAYER_RENDER_SIZE):creatureRenderSize(actor?.kind);
+export const REINDEER_RENDER_SCALE = .5;
+export const actorRenderSize=actor=>actor?.isPlayer?(actor.controlledBy&&actor.kind?creatureRenderSize(actor.kind):PLAYER_RENDER_SIZE):
+  creatureRenderSize(actor?.kind)*(actor?.holidayReindeer?REINDEER_RENDER_SCALE:1);
 
 // Both scenes use the same logical viewport and nearest-neighbour sprite sampling.
 export function resizeGameSurface(canvas,ctx,pixelScale=2,{densityLimit=2}={}){

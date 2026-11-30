@@ -1,4 +1,5 @@
 import {houseLivingTarget,interactHouseLiving,tickHouseLiving} from './house-living.mjs';
+import {activeHouseSeat,houseSeatPrompt} from './house-chair-seating.mjs';
 import {houseLightOn,isHouseLight,toggleWorldLight} from './house-lights.mjs';
 import {interactHouseSurface,surfaceAction} from './house-surfaces.mjs';
 import {
@@ -32,6 +33,7 @@ export function interactWildHomestead(g,p){
 export function wildHomesteadPrompt(g,p){
  if(!available(g))return '';
  if(p.vehicleId||p.bedRest)return '';
+ if(activeHouseSeat(g,p))return 'STAND UP';
  if(!onFoot(p))return '';
  const nearHome=canUseHome(g,p);
  const furniture=g.house?.furniture||[],doors=g.house?.doors||[];
@@ -41,6 +43,7 @@ export function wildHomesteadPrompt(g,p){
  const board=homesteadBoardPrompt(g,p);if(board)return board;
  if(houseChestFor(g,p))return 'OPEN CHEST';
  const living=houseLivingTarget(g,p);
+ if(living?.kind==='chair')return houseSeatPrompt(g,p,living);
  if(living?.kind==='bed')return 'REST';
  if(living?.kind==='wrapped_gift')return 'UNWRAP GIFT';
  if(living)return (living.kind==='sink'?'TAP ':'STOVE ')+(living.applianceOn?'OFF':'ON');

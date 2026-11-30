@@ -10,6 +10,7 @@ import { waterAt } from "./environment.mjs";
 import { drawCampfire } from "./campfire-art.mjs";
 import { drawSwimmer } from "./swim-render.mjs";
 import { drawWaterActor } from "./actor-water-art.mjs";
+import {imperioActorBusy} from './imperio.mjs';
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y),
   ownerKey = (p) => String(p.profileId || p.id);
 export { VILLAGER_EVENT };
@@ -112,7 +113,7 @@ function bringAprilToCamp(g){
 }
 function nearby(g, p) {
   return visibleVillagers(g)
-    .filter((v) => !v.ownerKey && !v.incoming && distance(v, p) <= 68)
+    .filter((v) => !v.ownerKey && !v.incoming && !imperioActorBusy(v) && distance(v, p) <= 68)
     .sort((a, b) => distance(a, p) - distance(b, p))[0];
 }
 export function openVillagerDialogue(g, p) {
@@ -146,7 +147,7 @@ const talkActor = (g, p) =>
 function valid(g, p) {
   const v = talkActor(g, p);
   return (
-    !!v &&
+    !!v && !imperioActorBusy(v) &&
     p.hp > 0 &&
     !p.room &&
     g.phase === "play" &&
@@ -258,6 +259,7 @@ function threat(g, owner, april) {
 export function tickVillagers(g, dt) {
   if (g.phase !== "play") return;
   for (const v of g.villagers || []) {
+    if(imperioActorBusy(v))continue;
     animate(v, dt);
     if(v.incoming){const path=v.incomingPath||[];while(path.length&&distance(v,path[0])<7)path.shift();const next=path[0]||{x:v.targetX,y:v.targetY},d=distance(v,next),step=Math.min(d,(v.speed||165)*dt*(1-snowAt(g,v.x,v.y)*.45));v.moving=d>1;v.walking=true;if(d>1){const dx=(next.x-v.x)/d,dy=(next.y-v.y)/d,x=v.x+dx*step,y=v.y+dy*step;if(!g.blocked(x,y,10,false,true,false,0)){v.x=x;v.y=y;}else if(!g.blocked(x,v.y,10,false,true,false,0))v.x=x;else if(!g.blocked(v.x,y,10,false,true,false,0))v.y=y;else path.shift();v.faceX=dx;v.faceY=dy;}if(!path.length&&distance(v,{x:v.targetX,y:v.targetY})<=30){v.incoming=false;v.moving=false;gesture(v,"cheer");g.message?.("April has made it back to the fire. She wants to meet you.");}continue;}
     const p = g.players.find((p) => p.ui?.villagerActorId === v.id);
@@ -409,7 +411,7 @@ export function drawVillagerNpc(c, g, v, animator) {
   c.font = "5px sans-serif";
   c.fillStyle = "#efd5a1";
   c.fillText(
-    v.ownerKey ? "April · Your friend" : "Interact · Talk",
+    v.imperio?.phase==='bound' ? "Imperio" : v.ownerKey ? "April · Your friend" : imperioActorBusy(v) ? "" : "Interact · Talk",
     v.x,
     v.y + 10,
   );

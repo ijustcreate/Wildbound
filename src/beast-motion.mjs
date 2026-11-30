@@ -2,7 +2,7 @@ import { defaultLionMotion, drawLion } from "./lion-motion.mjs";
 import {withCompanionClips} from './companion-motion.mjs';
 import { paintLayers } from "./render-order.mjs";
 import {validateSprite} from './pixels.mjs';
-import { defaultRhinoMotion, drawRhino } from "./rhino-motion.mjs";
+import { defaultRhinoMotion, drawRhino, rhinoAction, rhinoFrame } from "./rhino-motion.mjs";
 import {defaultBeetleMotion,upgradeBeetleMotion,drawBeetle} from './beetle-motion.mjs';
 import {defaultSpiderMotion,upgradeSpiderMotion,drawSpider} from './spider-motion.mjs';
 import {applyWowCreatureMotion,upgradeWowCreatureMotion} from './wow-creature-transfer.mjs';
@@ -69,7 +69,11 @@ export function defaultBeastMotion(kind) {
     panther.clips.walk=structuredClone(panther.clips.prowl);
     return panther;
   }
-  if (kind === "boar") return balanceBoarRush(applyWowCreatureMotion(nativeBoarMotion(), 'boar'));
+  if (kind === "boar") {
+    const model=balanceBoarRush(applyWowCreatureMotion(nativeBoarMotion(), 'boar'));
+    model.clips.death=nativeBoarFall(model);
+    return model;
+  }
   return legacyInsectMotion(kind);
 }
 export function nativeBoarMotion() {
@@ -98,6 +102,52 @@ export function nativeBoarMotion() {
     return m;
 }
 const boarRushClips=['windup','charge','recover'];
+const boarFeet=['frontPawL','frontPawR','rearPawL','rearPawR'];
+const boarBone=/^(chest|neck|head|shoulder.|elbow.|frontPaw.|hip.|knee.|hock.|rearPaw.)$/;
+
+function nativeBoarFall(model){
+ const frames=[[0,0,0],[2,.2,.24],[4,.66,.58],[6,1.19,.84],[8,1.48,1],[10,1.36,1],[11,1.38,1]];
+ const rest=Object.fromEntries(Object.entries(model.joints).map(([name,joint])=>[name,joint.position]));
+ const keys=frames.map(([frame,roll,tuck])=>{
+  const pose=Object.assign({},rest);
+  for(const side of ['L','R'])for(const [name,tilt] of [['elbow',-.46],['frontPaw',-.67],['knee',-.42],['hock',-.30],['rearPaw',-.34]]){
+   const joint=name+side,parent=model.joints[joint].parent;
+   const [dx,dy,dz]=rest[joint].map((v,i)=>v-rest[parent][i]);
+   const angle=tilt*tuck*(side==='L'?1:.65),c=Math.cos(angle),s=Math.sin(angle);
+   pose[joint]=[pose[parent][0]+dx,pose[parent][1]+dy*c-dz*s,pose[parent][2]+dy*s+dz*c];
+  }
+  const pivot=rest.pelvis[2],c=Math.cos(roll),s=Math.sin(roll);
+  for(const [name,[x,y,z]] of Object.entries(pose))pose[name]=[x*c-(z-pivot)*s,y,pivot+x*s+(z-pivot)*c];
+  const ground=Math.min(...boarFeet.map(name=>pose[name][2]),pose.pelvis[2]-model.shape.bodyWidth*.42,pose.chest[2]-model.shape.bodyWidth*.42);
+  const offset=1-ground;
+  return {frame,joints:Object.fromEntries(Object.entries(pose).map(([name,[x,y,z]])=>[name,[x-rest[name][0],y-rest[name][1],z+offset-rest[name][2]]]))};
+ });
+ return {fps:16,length:12,loop:false,keys};
+}
+
+export function boarPoseAt(model,action,frame){
+ const raw=poseAt(model,action,frame),pose={};
+ function resolve(name){
+  if(pose[name])return pose[name];
+  const joint=model.joints[name],parent=joint.parent;
+  if(!parent)return pose[name]=raw[name];
+  const anchor=resolve(parent),rest=joint.position.map((value,i)=>value-model.joints[parent].position[i]);
+  let direction=raw[name].map((value,i)=>value-raw[parent][i]);
+  let length=Math.hypot(...direction),restLength=Math.hypot(...rest);
+  if(boarBone.test(name)&&restLength>0){
+   if(length<.01){direction=rest;length=restLength;}
+   const factor=Math.max(restLength*.86,Math.min(restLength*1.14,length))/length;
+   direction=direction.map(value=>value*factor);
+  }
+  return pose[name]=anchor.map((value,i)=>value+direction[i]);
+ }
+ for(const name of Object.keys(raw))resolve(name);
+ const lowest=Math.min(...boarFeet.map(name=>pose[name][2]));
+ const lift=action==='death'?0:Math.max(0,Math.min(5,-lowest));
+ if(lift>0)for(const [name,[x,y,z]] of Object.entries(pose))pose[name]=[x,y,z+lift];
+ return pose;
+}
+
 function balanceBoarRush(model){
  for(const action of boarRushClips){
   const clip=model.clips[action];
@@ -118,7 +168,7 @@ function upgradeBoarMotion(saved){
  const original=applyWowCreatureMotion(nativeBoarMotion(),'boar');
  const fresh=defaultBeastMotion('boar');
  const model=upgradeWowCreatureMotion(saved,nativeBoarMotion(),fresh);
- for(const action of boarRushClips){
+ for(const action of [...boarRushClips,'death']){
   if(JSON.stringify(model.clips[action])===JSON.stringify(original.clips[action]))model.clips[action]=fresh.clips[action];
  }
  return model;
@@ -249,7 +299,12 @@ export function drawBeast(
     if(m.type==='snow_leopard'){c.fillStyle='#496073';for(let i=0;i<7;i++){const t=i/7;c.fillRect(Math.round(p.pelvis.x*(1-t)+p.chest.x*t)+(i%2?2:-2),Math.round(p.pelvis.y*(1-t)+p.chest.y*t)-2,2,2);}}
     return p;
   }
-  if (m.type === "boar") return drawRhino(c, a, time, m, suppliedPose);
+  if (m.type === "boar") {
+    const actor=a.hp<=0&&!a.animationAction?{...a,animationAction:'death'}:a;
+    const action=rhinoAction(actor);
+    const pose=suppliedPose||boarPoseAt(m,action,rhinoFrame(actor,time,m));
+    return drawRhino(c,actor,time,m,pose);
+  }
   const action =
     a.animationAction ||
     (a.flash > 0

@@ -6,6 +6,7 @@ import {locationClearing} from './location-clearing.mjs';
 import {drawCampfire,drawCampfireLabel} from './campfire-art.mjs';
 import {emporiumOwlOffer,owlAdoptionReason,purchaseEmporiumOwl} from './owl-companions.mjs';
 import {drawWaterActor} from './actor-water-art.mjs';
+import {drawPintoHorse} from './pinto-horse-art.mjs';
 export function merchantSites(g){
  const queue=[[25,25]],seen=new Set(['25:25']),sites=[];
  for(let i=0;i<queue.length;i++){const [tx,ty]=queue[i],x=tx*32+16,y=ty*32+16;
@@ -93,13 +94,6 @@ export function drawMerchant(c,g,animator){const m=g.merchant;if(!m)return;
  if(m.horse)drawPackHorse(c,m.horse,g.time);
  c.save();c.textAlign='center';c.font='9px sans-serif';c.fillStyle='#f1e1b9';c.fillText('Marlow Moss · Trade E / Y',m.x,m.y+33);c.restore();
 }
-export function drawPackHorse(c,h,time){
- c.save();c.translate(Math.round(h.x),Math.round(h.y));const side=Math.abs(h.faceX||0)>.45,sign=(h.faceX||0)<0?-1:1;c.scale(sign,1);
- const r=(x,y,w,hh,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,hh);};
- c.fillStyle='#172a2355';c.beginPath();c.ellipse(0,4,side?25:15,7,0,0,7);c.fill();
- const stride=h.moving?Math.sin(h.step||0)*5:0,bob=h.moving?Math.abs(Math.sin(h.step||0)):Math.sin(time*1.7)*.4;
- for(const [x,phase]of [[-13,1],[10,-1]]){r(side?x:-8,-4+stride*phase,4,14,'#594837');r(side?x+3:6,-4-stride*phase,4,14,'#80664b');r(side?x:-8,8+stride*phase,5,3,'#302c26');}
- r(side?-19:-12,-23-bob,side?38:24,24,'#927354');r(side?-16:-10,-24-bob,side?31:20,5,'#b6996b');r(side?12:-6,-37-bob,10,25,'#91704c');r(side?16:-8,-39-bob,side?16:16,14,'#ab895d');r(side?24:-6,-29-bob,side?10:13,6,'#d2bd8c');r(side?19:-7,-46-bob,3,8,'#7b603f');r(side?27:5,-45-bob,3,7,'#7b603f');r(side?24:-4,-35-bob,2,2,'#1b2924');if(!side)r(5,-35-bob,2,2,'#1b2924');r(side?11:-9,-37,3,20,'#3e372d');r(side?-23:-2,-21,3,20,'#46392c');
- for(const x of side?[-15,2]:[-15,5]){r(x,-19-bob,13,19,'#62573b');r(x+1,-18-bob,11,14,'#b1a178');r(x+2,-17-bob,9,4,'#d0bc8a');r(x+5,-12-bob,2,4,'#695b3f');r(x+5,-10-bob,2,1,'#ecda99');}
- c.restore();
+export function drawPackHorse(c,horse,time){
+ drawPintoHorse(c,{...horse,coat:'pack'},time);
 }

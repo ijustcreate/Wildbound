@@ -27,8 +27,10 @@ function atConductor(g,p){
 
 function openChoices(g,p){
  assert.ok(trainInteraction(g,p,atConductor(g,p)));
- assert.equal(npcDialogueView(g,p).choices[0].label,'Which station?');
+ assert.equal(npcDialogueView(g,p).choices[0].label,'All destinations');
  g.inventoryAction(p,'use');
+ assert.deepEqual(npcDialogueView(g,p).choices.slice(0,2).map(choice=>choice.action),['stations:A','stations:B']);
+ g.inventoryAction(p,'stations:A');
  return npcDialogueView(g,p).choices;
 }
 
@@ -69,7 +71,8 @@ test('the conductor lists all active stations, accelerates from park and stops a
 test('a moving train retains speed on selection, its exact destination survives save, and manual takeover clears it',()=>{
  const {g,p,t}=fixture(),station=trainRouteStations(t)[3];
  Object.assign(t,{distance:station.s-600,engine:true,speed:130,throttle:.85});
- const choices=openChoices(g,p),choice=choices.findIndex(c=>c.action==='station:'+station.id);
+ const choices=openChoices(g,p),choice=choices.findIndex(c=>c.action==='station:A:'+station.id);
+ assert.ok(choice>=0);
  g.inventoryAction(p,'choice:'+choice);
  assert.equal(t.speed,130);assert.equal(t.distance,station.s-600);assert.equal(t.throttle,CONDUCTOR_THROTTLE);
  g.update(.05,{});assert.equal(t.speed,128);

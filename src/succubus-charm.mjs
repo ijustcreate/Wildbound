@@ -3,6 +3,7 @@ import {pirateShotFloor,samePirateCombatFloor} from './pirate-combat-floor.mjs';
 import {friendlyIceTarget} from './frost-prison.mjs';
 import {clearShot} from './navigation.mjs';
 import {arenaCanFight,arenaShotPermit,inDiagonArena} from './diagon-arena-layout.mjs';
+import {hogwartsDuelTargetRule} from './hogwarts-duelling-rules.mjs';
 export const CHARM_SECONDS=5,CHARM_GRACE=2,CHARM_KISS_LIMIT=16;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export const isCharmed=p=>Number.isFinite(p?.succubusCharm?.remaining)&&p.succubusCharm.remaining>0&&p.hp>0&&!p.room;
@@ -46,8 +47,8 @@ export function charmCanTarget(g,source,target){
 export function playerCombatTargets(g,source){
  const owner=source?.owner??source?.id;
   return [...(g.enemies||[]),...(g.ghosts||[]).filter(a=>a.wildTiger&&a.faction==='hostile'&&!a.room&&a.hp>0),...(g.players||[]).filter(p=>p.id!==owner&&!p.room&&
-   (inDiagonArena(g)?arenaCanFight(g,source,p):friendlyIceTarget(g,source,p)||g.pvp||isCharmed(p)||source?.charmShot||isCharmed(source)))].filter(e=>
-    !((e.wildSlimeRole||e.smokeMonsterRole)&&e.unattackable)&&samePirateCombatFloor(source,e)&&charmCanTarget(g,source,e));
+   (hogwartsDuelTargetRule(g,source,p)??(inDiagonArena(g)?arenaCanFight(g,source,p):friendlyIceTarget(g,source,p)||g.pvp||isCharmed(p)||source?.charmShot||isCharmed(source))))].filter(e=>
+    hogwartsDuelTargetRule(g,source,e)!==false&&!((e.wildSlimeRole||e.smokeMonsterRole)&&e.unattackable)&&samePirateCombatFloor(source,e)&&charmCanTarget(g,source,e));
 }
 export const charmShot=p=>({charmShot:isCharmed(p),...arenaShotPermit(p),...pirateShotFloor(p)});
 export function tickCharmedPlayer(g,p,dt){

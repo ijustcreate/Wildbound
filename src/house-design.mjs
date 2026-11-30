@@ -31,6 +31,30 @@ export function flushHouseStorage(){
  return pendingSave;
 }
 export const contains=(r,x,y)=>x>=r.x&&y>=r.y&&x<r.x+r.w&&y<r.y+r.h;
+export function faceHouseTableChairs(house){
+ const tables=house.furniture.filter(f=>f.kind==='table');
+ const barriers=[...(house.walls||[]),...(house.doors||[])];
+ for(const chair of house.furniture){
+  if(chair.kind!=='chair'||Number.isInteger(chair.artTurn)||chair.chairFacing||chair.facing||chair.faceX||chair.faceY)continue;
+  const x=chair.x+chair.w/2,y=chair.y+chair.h/2;
+  let nearest=72;
+  for(const table of tables){
+   const padding=8+Math.min(chair.w,chair.h)/2;
+   const across=x>=table.x-padding&&x<=table.x+table.w+padding;
+   const along=y>=table.y-padding&&y<=table.y+table.h+padding;
+   const sides=[['south',x,table.y,across],['north',x,table.y+table.h,across],
+    ['east',table.x,y,along],['west',table.x+table.w,y,along]];
+   for(const [facing,edgeX,edgeY,aligned] of sides){
+    const distance=facing==='south'?edgeY-y:facing==='north'?y-edgeY:facing==='east'?edgeX-x:x-edgeX;
+    if(!aligned||distance<0||distance>=nearest)continue;
+    if(barriers.some(b=>b.x<=Math.max(x,edgeX)&&b.x+b.w>=Math.min(x,edgeX)&&
+      b.y<=Math.max(y,edgeY)&&b.y+b.h>=Math.min(y,edgeY)))continue;
+    nearest=distance;chair.chairFacing=facing;
+   }
+  }
+ }
+ return house;
+}
 let defaultHouseUpgradePending=false;
 const legacyDefaultFingerprint=h=>{const json=JSON.stringify(h);let hash=2166136261;for(let i=0;i<json.length;i++){hash^=json.charCodeAt(i);hash=Math.imul(hash,16777619);}return json.length===4068&&(hash>>>0)===0xf0817f23;};
 export const LOW_FURNITURE={bed:12,table:16,desk:16,sofa:10,chair:8,bench:8,counter:16};
@@ -138,7 +162,7 @@ export function houseLibrary(){
  }}catch{}
  return {active:'default',designs:[{id:'default',house:defaultHouse()}]};
 }
-export function activeHouse(){const lib=houseLibrary();return ensureHouseChristmas(structuredClone((lib.designs.find(d=>d.id===lib.active)||lib.designs[0]).house));}
+export function activeHouse(){const lib=houseLibrary();return faceHouseTableChairs(ensureHouseChristmas(structuredClone((lib.designs.find(d=>d.id===lib.active)||lib.designs[0]).house)));}
 export function saveHouseVersion(h,id=null,activate=true){
  if(!validateHouse(h))throw Error('Keep the board and starting area clear (700–900, 700–878), include a floor under the board, and keep objects within the map.');
  const lib=houseLibrary();id ||= crypto.randomUUID();const entry=lib.designs.find(d=>d.id===id);if(entry)entry.house=structuredClone(h);else lib.designs.push({id,house:structuredClone(h)});if(activate)lib.active=id;

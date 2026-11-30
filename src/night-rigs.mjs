@@ -302,9 +302,9 @@ export function drawNightRig(c, actor, time, model = nightMotions[actor.sprite] 
           const v=wingPose[joint+side];if(v){v[0]+=sign*width;v[2]+=lift;}
         }
       }
-      return drawChickenPixels(c,model,wingPose,d);
+      return drawChickenPixels(c,model,wingPose,d,actor.holidayTurkey);
     }
-    return drawChickenPixels(c,model,pose,d);
+    return drawChickenPixels(c,model,pose,d,actor.holidayTurkey);
   }
   if(kind==='squashling')return drawSquashlingPixels(c,model,pose,d,time);
   if(kind==='fox')return drawFoxPixels(c,model,pose,d);

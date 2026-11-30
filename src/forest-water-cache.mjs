@@ -1,6 +1,7 @@
 import {waterAt} from './environment.mjs';
 import {clipRiverTile,drawDepthCorners} from './river-edges.mjs';
 import {drawForestBankBase,drawForestBankFlow,drawForestWater,forestShoreline} from './forest-shoreline.mjs';
+import {prepareWaterSurface,waterShaderStatus} from './water-surface.mjs';
 // One native-resolution atlas per bounded forest, shared by every camera.
 // Four-pixel gutters retain bank overhangs and the original tile/depth order.
 const layers=new WeakMap(),wet=new Set(['water','shallow','bridge','floodbridge']);
@@ -11,9 +12,10 @@ export function forestWaterLayer(g,bounds=null){
  const frame=Math.floor((g.time||0)*30);
  const c=layer.canvas.getContext('2d');c.imageSmoothingEnabled=false;let visible=layer.tiles;
  if(bounds){visible=[];for(let y=Math.max(0,bounds.sy);y<Math.min(50,bounds.ey);y++)for(let x=Math.max(0,bounds.sx);x<Math.min(50,bounds.ex);x++){const index=y*50+x,slot=layer.tiles.get(index);if(slot)visible.push([index,slot]);}}
+ const shader=(visible.length??visible.size)>0&&prepareWaterSurface();
  layer.updatedTiles=0;
  for(const [index,slot] of visible){
-  if(slot.frame===frame) continue;
+  if(slot.frame===frame&&slot.shader===shader) continue;
   const x=index%50*32,y=Math.floor(index/50)*32,kind=slot.kind;
   if(!slot.shore){
    const bank=layer.banks.getContext('2d');
@@ -39,7 +41,7 @@ export function forestWaterLayer(g,bounds=null){
   c.drawImage(layer.banks,slot.x,slot.y,40,40,x-4,y-4,40,40);
   drawForestBankFlow(c,slot.shore,g.time||0);
   c.restore();
-  slot.frame=frame;
+  slot.frame=frame;slot.shader=waterShaderStatus()==='webgl';
   layer.updatedTiles++;
  }
  layer.frame=frame;return layer;

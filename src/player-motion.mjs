@@ -11,6 +11,7 @@ import {drawFancyRapier,drawPirateHook,drawWillyEyepatch} from './pirate-captain
 import {drawHeldGlaive} from './glaive-art.mjs';
 import {drawPatronService,poseTavernPatron} from './three-broomsticks-patrons.mjs';
 import {drawConductorCap,drawConductorDetails,drawConductorMoustache} from './train-conductor-art.mjs';
+import {drawFrontierCoat,drawFrontierHeadwear} from './train-frontier-passengers.mjs';
 import {withHeadwearFit,fittedHeadwearPoint} from './live-edit-headwear.mjs';
 import {drawStudentScarf,drawHarryFace,drawHogwartsHem} from './train-students-art.mjs';
 import {drawScarfTails} from './school-scarves.mjs';
@@ -24,13 +25,14 @@ import {BONE_PALETTE} from './skeleton-equipment.mjs';
 import {upgradeNativeHumanoid} from './native-humanoid-base.mjs';
 import {NATIVE_STRIDE} from './native-locomotion.mjs';
 import {drawNativeArm,drawNativeLeg,drawNativeTorso,drawNativePelvis} from './native-humanoid-art.mjs';
-import {drawDefaultExplorerArm,drawDefaultExplorerBoot,drawDefaultExplorerLeg,drawDefaultExplorerPelvis,drawDefaultExplorerTorso,fitDefaultExplorerPose,humanoidBaseMaterials} from './default-explorer-art.mjs';
+import {drawDefaultExplorerArm,drawDefaultExplorerBoot,drawDefaultExplorerLeg,drawDefaultExplorerPelvis,drawDefaultExplorerTorso,humanoidBaseMaterials} from './default-explorer-art.mjs';
 import {defaultExplorerHeadFit,drawDefaultExplorerEyes,drawDefaultExplorerHair,drawDefaultExplorerSkull} from './default-explorer-head.mjs';
 import {drawNativeHair,coveredHairOpening} from './hair-design.mjs';
 import {drawHoodLining,headwearStyle} from './resolved-headwear.mjs';
-import {drawSkeletonLimb,drawSkeletonTorso,drawSkeletonSkull,drawSkeletonWizardHat} from './native-skeleton-art.mjs';
+import {drawSkeletonLimb,drawSkeletonTorso,drawSkeletonSkull,drawSkeletonWizardHat,drawDeckhandHeadwear} from './native-skeleton-art.mjs';
 import {drawLobbyController} from './lobby-controller-art.mjs';
 import {reaperHood,reaperRibs,reaperGlove,reaperSleeve,reaperSkirt,drawScythe} from './reaper-art.mjs';
+import {drawScoobyDivingHelmet,drawScoobyKnightHelmet} from './scooby-case-costume-art.mjs';
 import {drawTorchFlame} from './torch-flame.mjs';
 import {detailedLimb,humanoidArtAvailable,materialIndex,withDetailedHeadScale,detailedChain,detailedArm,detailedNeck,detailedPelvis} from './humanoid-hd.mjs';
 import {drawWhip} from './whip-visual.mjs';
@@ -43,11 +45,17 @@ import {drawParticleEffect} from './particles.mjs';
 import {SALVAGE_SECONDS} from './salvage.mjs';
 import {defaultAnimationLayers,validAnimationLayers,blendJointMask} from './animation-layers.mjs';
 import { capeRows } from './cape-motion.mjs';
+import {drawTurkeyTail} from './holiday-wearables.mjs';
 import { witchHatMotion } from './witch-hat-motion.mjs';
 import { WITCH_HAT_BOUNDS } from './witch-hat-art.mjs';
 import {MERLIN_HAT_BOUNDS} from './merlin-hat-art.mjs';
 import {drawMerlinBeard,drawMerlinRobe,drawMerlinWand,merlinBeardFrame} from './merlin-outfit-art.mjs';
-import {drawGreyhavenBodice,drawGreyhavenCarry,drawGreyhavenHem} from './greyhaven-cast-art.mjs';
+import {drawGreyhavenBodice,drawGreyhavenCarry,drawGreyhavenHem,drawGreyhavenRobinCap} from './greyhaven-cast-art.mjs';
+import {drawEasterApron,drawEasterBodice,drawEasterHandProp,drawEasterRibbon} from './easter-costume-art.mjs';
+import {drawHalloweenBodice,drawHalloweenCarriedProp,drawHalloweenHeadwear,drawHalloweenHem,poseHalloweenResident} from './halloween-resident-art.mjs';
+import {drawHolidayVisitorCoat,drawHolidayVisitorHead,drawHolidayVisitorProp,poseHolidayVisitor} from './holiday-visitor-art.mjs';
+import {drawDiagonMuppetCoat,drawDiagonMuppetDetails,drawDiagonMuppetHandProp,drawDiagonMuppetHead} from './diagon-carol-muppet-art.mjs';
+import {greyhavenIdleBow,greyhavenIdleWeight,poseGreyhavenIdleArms} from './greyhaven-idle.mjs';
 import {drawGhostRobe,drawGhostMist,drawGhostClaws,drawGhostGloves,drawGhostEyes,SPECTRAL_CLOTH} from './ghost-art.mjs';
 import {widenBansheeCape} from './banshee-gear-art.mjs';
 import {keeperGearDetails,keeperHeadgear,keeperStaff,keeperBlade,keeperBand} from './keeper-gear-art.mjs';
@@ -57,12 +65,14 @@ import { wearableDetails, directionalHelmet } from "./wearable-art.mjs";
 import { drawHumanHead, skinPalette } from './human-head.mjs';
 import {BLANK_EXPLORER_LOOK,BLANK_EXPLORER_COLORS,drawBlankExplorerFace} from './blank-explorer.mjs';
 import {drawFaceAccessories} from './face-accessories.mjs';
+import {drawTrelawneyRobe,drawTrelawneyShawl,drawTrelawneySpectacles} from './hogwarts-trelawney-art.mjs';
 import {drawZombieSkull,drawZombieFace,drawZombieClaws,drawZombieRags} from './zombie-art.mjs';
 import {drawHeroTorso,withPixelRotation,unrotateFace} from './hero-art.mjs';
 import { gearPalette, fittedGear, fittedShield, withBootPose } from './gear-art.mjs';
 import { drawTrialMeleeBlade, drawTrialBoomerang } from './hand-gear-melee-art.mjs';
 import { drawRefinedBow, drawRefinedRifle, drawRefinedShield, drawRefinedStaff, drawRefinedWand } from './hand-gear-ranged-art.mjs';
 import {paintDarkLordWand} from './dark-lord-wand-art.mjs';
+import {drawRedwoodStaff} from './redwood-items.mjs';
 import { paintLayers } from "./render-order.mjs";
 import { jointAngle, validAngles } from "./joint-angles.mjs";
 import { ITEMS, count, itemKind, stat } from "./items.mjs";
@@ -463,6 +473,13 @@ export function wandLocalTip(visual, direction=0, side='R') {
 }
 function posedWandTip(actor,time,model,d,side,visual){
   const action=playerEquipmentAction(actor,time,model);
+  if(!visual&&side==='R'&&actor.greyhavenCostume==='mim'&&actor.equipment?.hand1==='greyhaven_rowan_wand'){
+    const weight=greyhavenIdleWeight(actor,action.action);
+    if(weight>0){
+      const tip=wandLocalTip(visual,d,side),lowered=projectPoint([2.9,2.4,-7.1],d);
+      return {x:tip.x+(lowered.x-tip.x)*weight,y:tip.y+(lowered.y-tip.y)*weight};
+    }
+  }
   if(model.combatRevision!==4||visual||action.action!=='cast')return wandLocalTip(visual,d,side);
   const t=action.frame/(model.clips.cast.length-1);
   return projectPoint(castWandVector(t,side),d);
@@ -501,6 +518,12 @@ export function bowRigGeometry(hand,d,length=10,carried=false){
   return {top:{x:hand.x-dx*3+px*length,y:hand.y-dy*3+py*length},
     mid:hand,bottom:{x:hand.x-dx*3-px*length,y:hand.y-dy*3-py*length}};
 }
+
+function blendBowHold(from,to,weight){
+  const point=key=>({x:from[key].x+(to[key].x-from[key].x)*weight,y:from[key].y+(to[key].y-from[key].y)*weight});
+  return {top:point('top'),mid:from.mid,bottom:point('bottom')};
+}
+
 export function wandTipWorld(actor,slot,time,model=playerMotion,size=43){
   const d=facingIndex(actor.faceX,actor.faceY),side=slot==='hand1'?'R':'L',joint='hand'+side;
   const pose=playerRenderPose(actor,time,model);
@@ -708,6 +731,32 @@ export function playerPose(actor,time,model=playerMotion){
     applyIK(model,pose);
   }
   pose=fitHeroGrip(pose,actor,model,action);
+  const greyhavenRest=greyhavenIdleWeight(actor,action);
+  if(greyhavenRest>0)poseGreyhavenIdleArms(pose,model,actor.greyhavenCostume,greyhavenRest);
+  if(actor.easterCostume&&action==='idle'){
+    const [x,y,z]=pose.chest;
+    const tall=actor.easterCostume==='ranger';
+    pose.handR=[x+7.6,y+(tall?3:4.4),z-(tall?8.7:7.1)];
+    if(actor.easterCostume==='orchard')pose.handL=[x-7.1,y+.7,z-13.3];
+    applyIK(model,pose);
+  }
+  if(actor.halloweenCostume&&['idle','walk','run'].includes(action)){
+    poseHalloweenResident(pose,actor.halloweenCostume,action);
+    applyIK(model,pose);
+  }
+  if(actor.holidayVisitor&&['idle','walk','run'].includes(action)){
+    poseHolidayVisitor(pose,actor.holidayVisitor,actor.caroling);
+    applyIK(model,pose);
+  }
+  if(actor.horseRider&&action==='broom_ride'){
+    const [x,y,z]=pose.pelvis;
+    for(const [side,sign] of [['L',-1],['R',1]]){
+      pose['knee'+side]=[x+sign*6.4,y+3.9,z-3.1];
+      pose['foot'+side]=[x+sign*7.2,y+.8,z-10.1];
+      pose['hand'+side]=[x+sign*2.6,y+8.4,z+2.4];
+    }
+    applyIK(model,pose);
+  }
   if(itemKind(actor.equipment?.hand1)==='bow'&&!actor.animationAction&&Number.isFinite(actor.bowAimBlend)&&['idle','walk','run','draw','ranged'].includes(action)){
     const blend=actor.bowAimBlend,aimed=['draw','ranged'].includes(action);
     const other=playerPose({...actor,bowAimBlend:undefined,animationAction:aimed?(actor.moving?(actor.walking?'walk':'run'):'idle'):'draw',charge:aimed?0:.65,bowAiming:!aimed,attack:0},time,model);
@@ -873,10 +922,6 @@ export function playerHeadwearPickingBounds(actor,time,size,model,itemId) {
 }
 
 const stockExplorerLooks=[DEFAULT_APPEARANCE,EXPLORER_PRESET].map(Object.entries);
-const fittedHumanoidSlots=['head','chest','pants','feet','gloves','shoulders','cape','back','neck'];
-export const hasFittedHumanoidGear=gear=>fittedHumanoidSlots.some(slot=>gear[slot]);
-const fixedSeatActions=new Set(['train_sit','car_sit','car_drive','broom_ride']);
-
 function applyHumanoidCosmetics(gear,cosmetics){
   for(const slot of ['head','chest','cape']){
     if(cosmetics[slot]&&ITEMS[cosmetics[slot]]?.slot===slot)gear[slot]=cosmetics[slot];
@@ -890,6 +935,7 @@ function usesSharedHumanoidBase(model){
 }
 
 function hasLegacyHumanoidArt(model,d,headDirection){
+  // Generated layer captures carry this tag when compatible with the shared head.
   const legacy=part=>part&&!part.humanoidBaseFit;
   return Object.values(model.boneSprites||{}).some(views=>legacy(views?.[d])||legacy(views?.[headDirection]));
 }
@@ -900,21 +946,9 @@ function canFitHumanoidHead(actor,model,gear,headDirection){
     !model.wearables?.['hair:'+hair]?.[headDirection];
 }
 
-function canFitHumanoidBody(actor,gear){
-  return !actor._keepExplorerFittedPose&&!hasFittedHumanoidGear(gear)&&
-    !actor.broomMount&&!actor.trainRide?.seat&&!fixedSeatActions.has(actor.animationAction);
-}
-
-// Equipment and combat origins use the same displayed hands as the shared base.
-// The editable pose stays in the original coordinate system.
+// Equipment and combat origins share the original pose used by the renderer.
 export function playerRenderPose(actor,time,model=playerMotion){
-  const pose=playerPose(actor,time,model);
-  if(!usesSharedHumanoidBase(model))return pose;
-  const facing=visualFacingFor(actor)??facingIndex(actor.faceX,actor.faceY);
-  const direction=facingBucket(facing),headDirection=facingBucket(headVisualFacingFor(actor,facing));
-  const gear=applyHumanoidCosmetics({...actor.equipment},actor.field?.cosmetics||{});
-  if(hasLegacyHumanoidArt(model,direction,headDirection)||!canFitHumanoidHead(actor,model,gear,headDirection)||!canFitHumanoidBody(actor,gear))return pose;
-  return fitDefaultExplorerPose(pose);
+  return playerPose(actor,time,model);
 }
 
 export function isDefaultExplorer(actor){
@@ -994,9 +1028,12 @@ export function drawPlayer(
     gear.hand2 = null;
   }
   const boneHead=gear.head==='skeleton_skull',boneArms=gear.gloves==='skeleton_arms',boneLegs=gear.pants==='skeleton_legs',boneChest=gear.chest==='skeleton_ribcage';
-  const fullRobe=gear.chest==='greyhaven_merlin_robe'&&!model.wearables?.[gear.chest]?.[d]?.pixels?.some(Boolean);
+  const fullRobe=actor.divinationCostume||gear.chest==='greyhaven_merlin_robe'&&!model.wearables?.[gear.chest]?.[d]?.pixels?.some(Boolean);
   const human = (!model.skeleton||actor.skeletonCostume) && !model.robot;
-  const humanHead=human&&!boneHead;
+  const caseHelmet=actor.scoobyCaseCostume==='knight'?drawScoobyKnightHelmet:actor.scoobyCaseCostume==='diver'?drawScoobyDivingHelmet:null;
+  const humanHead=human&&!boneHead&&!actor.nativeSkeletalHead&&!caseHelmet;
+  const carolMuppet=actor.carolMuppet;
+  const carolMarley=carolMuppet?.endsWith('marley');
   const sculpted=human&&model.artGeneration===3;
   const native=human&&(model.nativeHumanoidRevision===1||actor.skeletonCostume);
   // Compact artwork has a shorter chin than the old head oval. Seat the whole
@@ -1010,13 +1047,10 @@ export function drawPlayer(
   const sharedBase=commonHumanoid&&!authoredHumanoidParts;
   const baseArt=sharedBase||approvedExplorer;
   const defaultCoat=baseArt&&!gear.chest;
-  const chibiHead=sharedBase&&canFitHumanoidHead(actor,model,gear,headDirection);
-  const indexedCrop=chibiHead&&naturalLook?.hair==='crop'&&!Object.keys(naturalLook.hairDesign||{}).length;
-  const sharedBaseEyes=chibiHead&&(headDirection===0||headDirection===1||headDirection===7);
-  const headArtFit=chibiHead?defaultExplorerHeadFit(headDirection):undefined;
-  const chibiBody=chibiHead&&canFitHumanoidBody(actor,gear);
-  const originalBootKnees=chibiBody?{L:p.kneeL,R:p.kneeR}:null;
-  if(chibiBody)positions=fitDefaultExplorerPose(positions,p);
+  const sharedHead=sharedBase&&canFitHumanoidHead(actor,model,gear,headDirection);
+  const indexedCrop=sharedHead&&naturalLook?.hair==='crop'&&!Object.keys(naturalLook.hairDesign||{}).length;
+  const sharedBaseEyes=sharedHead&&(headDirection===0||headDirection===1||headDirection===7);
+  const headArtFit=sharedHead?defaultExplorerHeadFit(headDirection):undefined;
   const nativeSkeleton=model.skeleton&&!actor.skeletonCostume&&model.nativeSkeletonRevision>=1;
   if(sculpted){
     const eyeDirection=sharedBaseEyes?headDirection:d;
@@ -1024,6 +1058,7 @@ export function drawPlayer(
     alignWorkKnees(p,playerAction(actor));
   }
   const equipmentPose=playerEquipmentAction(actor,time,model);
+  const greyhavenRest=greyhavenIdleWeight(actor,equipmentPose.action);
   const curseEyeColor = ITEMS[gear.hand1]?.curseEyeColor || ITEMS[gear.hand2]?.curseEyeColor;
   const look = naturalLook && curseEyeColor ? {...naturalLook, eyeColor:curseEyeColor, curseEyeColor} : naturalLook;
   const ink = blankExplorer ? BLANK_EXPLORER_COLORS.outline : human ? "#302b2b" : pal.outline;
@@ -1044,13 +1079,14 @@ export function drawPlayer(
     });
   const baseMaterials=baseArt&&!approvedExplorer?humanoidBaseMaterials(pal,look?.shoes):undefined;
   const queue = [];
+  let torchLayerOrder;
   const add = (depth, fn, id, bones) => queue.push({ depth, fn, id, bones });
   const legDepthBySide=Object.fromEntries(['L','R'].map(side=>[side,
     (p['hip'+side].depth+p['knee'+side].depth+p['foot'+side].depth)/3,
   ]));
   if(humanHead&&!indexedCrop&&look?.hair&&look.hair!=='none'&&!model.wearables?.['hair:'+look.hair]?.[d]?.pixels?.some(Boolean)){
     const hairAngle=sculpted?Math.atan2(p.head.x-p.chest.x,p.chest.y-p.head.y):0;
-    add(Math.min(p.head.depth,p.chest.depth)-12,()=>withPixelRotation(c,p.head,hairAngle,()=>withDetailedHeadScale(c,p.head,true,()=>drawNativeHair(c,p.head,look,headDirection,playerFrame(actor,time,model),playerAction(actor),'rear',chibiHead?1.18:1),model.joints.head.editor?.baseScale,headArtFit)),'Hair / nape and accessory',['head']);
+    add(Math.min(p.head.depth,p.chest.depth)-12,()=>withPixelRotation(c,p.head,hairAngle,()=>withDetailedHeadScale(c,p.head,true,()=>drawNativeHair(c,p.head,look,headDirection,playerFrame(actor,time,model),playerAction(actor),'rear',sharedHead?1.18:1),model.joints.head.editor?.baseScale,headArtFit)),'Hair / nape and accessory',['head']);
     // Nape pixels belong over the back of the torso but beneath the skull.
     queue.at(-1).attachmentOrder={anchors:['Body and pelvis'],behind:!(d>=3&&d<=5)};
   }
@@ -1168,6 +1204,7 @@ export function drawPlayer(
       () => {
         wear("cape", p.chest, () => {
           if(gear.cape==='bone_carver_mantle'){drawCarverMantle(c,p,d);return;}
+          if(gear.cape==='turkey_costume'){drawTurkeyTail(c,[bottom[0],bottom[1]-4,bottom[2]+3],d,.85);return;}
           const cloth=gearPalette(gear.cape,cosmetics.dye);
           const safariLining=gear.cape==='safari_cape'&&!back?(ITEMS[gear.cape]?.lining||'#8d252d'):null;
           if(gear.cape==='alan_leaf_cape')Object.assign(cloth,{base:'#3e6838',dark:'#264b30',light:'#80a458',ink:'#203b29',trim:'#6f9048'});
@@ -1221,10 +1258,10 @@ export function drawPlayer(
             ? ITEMS[gear.pants]?.artColor || "#819a9b"
             : pal.legs,
           shade = gear.pants ? gearPalette(gear.pants,cosmetics.dye).dark : pal.legShade;
-        if(ITEMS[gear.pants]?.spectralLegs)return;
+        if(carolMarley||ITEMS[gear.pants]?.spectralLegs)return;
         if(!fullRobe)wear("pants", hip, () => {
           if(boneLegs||nativeSkeleton&&!gear.pants)return drawSkeletonLimb(c,p,side,boneLegs?BONE_PALETTE:pal,true);
-          if(baseArt&&!gear.pants)return drawDefaultExplorerLeg(c,p,side,chibiBody,d,baseMaterials);
+          if(baseArt&&!gear.pants)return drawDefaultExplorerLeg(c,p,side,baseMaterials);
           if(native)return drawNativeLeg(c,positions,side,visualDirection??d,color);
           if(human&&detailedChain(c,[hip,knee,foot],[6,4.65,3.9],color,materialIndex(gear.pants),'leg'))return;
           if (human) {
@@ -1250,9 +1287,9 @@ export function drawPlayer(
           ],
           d,
         );
-        withBootPose(c,foot,originalBootKnees?.[side]||knee,()=>rotateJoint('foot'+side,foot,()=>{
+        withBootPose(c,foot,knee,()=>rotateJoint('foot'+side,foot,()=>{
         if(baseArt&&!gear.feet){
-          drawDefaultExplorerBoot(c,foot,toe,legDepthBySide[side]>=legDepthBySide[side==='L'?'R':'L']-.6,chibiBody,d,baseMaterials);
+          drawDefaultExplorerBoot(c,foot,toe,legDepthBySide[side]>=legDepthBySide[side==='L'?'R':'L']-.6,baseMaterials);
           return;
         }
         if (!gear.feet) {
@@ -1290,7 +1327,7 @@ export function drawPlayer(
     const captainSleeve=gear.chest==='pirate_captain_coat',captainHook=side==='L'&&gear.hand2==='pirate_hand_hook';
     if(splitArm)add(shoulder.depth+upperBias,()=>{
       if(model.type==='zombie'&&actor.missingArm===side){ellipse(c,shoulder.x,shoulder.y,2.5,2.5,pal.headShade);pixel(shoulder.x-1,shoulder.y-1,2,2,pal.head);return;}
-      if(defaultCoat)drawDefaultExplorerArm(c,p,side,pal.head,'upper',chibiBody,d,baseMaterials);
+      if(defaultCoat)drawDefaultExplorerArm(c,p,side,pal.head,'upper',baseMaterials);
       else if(native)drawNativeArm(c,positions,side,visualDirection??d,gear.chest?ITEMS[gear.chest]?.artColor||'#6c8580':pal.arms,pal.head,'upper',captainSleeve);
       else detailedArm(c,shoulder,elbow,hand,gear.chest?ITEMS[gear.chest]?.artColor||'#6c8580':pal.arms,pal.head,gear.chest,'upper');
       paintShoulder();
@@ -1303,7 +1340,7 @@ export function drawPlayer(
         const armPart=splitArm?'lower':'all';
         let hdArm;
         if(boneArms||nativeSkeleton&&!gear.chest)hdArm=drawSkeletonLimb(c,p,side,boneArms?BONE_PALETTE:pal);
-        else if(defaultCoat&&!captainHook){drawDefaultExplorerArm(c,p,side,pal.head,armPart,chibiBody,d,baseMaterials);hdArm=true;}
+        else if(defaultCoat&&!captainHook){drawDefaultExplorerArm(c,p,side,pal.head,armPart,baseMaterials);hdArm=true;}
         else if(native)hdArm=drawNativeArm(c,positions,side,visualDirection??d,armColor,pal.head,armPart,captainSleeve,captainHook);
         else if(human)hdArm=detailedArm(c,shoulder,elbow,hand,armColor,pal.head,gear.chest,armPart);
         if(hdArm&&gear.chest==='hogwarts_student_robes'){const cuff={x:elbow.x+(hand.x-elbow.x)*.78,y:elbow.y+(hand.y-elbow.y)*.78};limb(c,elbow,cuff,5,'#272730');limb(c,elbow,cuff,3.5,'#383641');}
@@ -1397,8 +1434,12 @@ export function drawPlayer(
             drawItem(c, weaponId, hand.x, hand.y + (weapon === "lantern" ? 5 : -7), 15);
             if(weapon === "torch"){
               const seed=side==="L"?2:4;
-              if(actor.collectHeldTorch)actor.collectHeldTorch(hand.x,hand.y-11,seed);
-              else drawTorchFlame(c,hand.x,hand.y-11,time,seed);
+              if(actor.collectHeldTorch){
+                const itemLayer=torchLayerOrder.indexOf('Held item '+side);
+                const coverLayer=Math.max(torchLayerOrder.indexOf('Body and pelvis'),
+                  torchLayerOrder.indexOf('Head shape'),torchLayerOrder.indexOf('Head and headwear'));
+                actor.collectHeldTorch(hand.x,hand.y-11,seed,itemLayer<coverLayer);
+              }else drawTorchFlame(c,hand.x,hand.y-11,time,seed);
             }
           }
           if(weapon==='critter_net'){
@@ -1574,7 +1615,8 @@ export function drawPlayer(
             const angle=staffPitch*(d<4?-1:1),dx=Math.sin(angle),dy=-Math.cos(angle);
             const wizardOffset=model.type==='skeleton_wizard'?{x:d===2?-12:12,y:0}:{x:0,y:0};
             const tip={x:hand.x+dx*23+wizardOffset.x,y:hand.y+dy*23+wizardOffset.y},butt={x:hand.x-dx*7,y:hand.y-dy*7};
-            if(!drawRefinedStaff(c,weaponId,{hand,butt,tip})&&!keeperStaff(c,weaponId,hand,tip)){
+            if(weaponId==='redwood_starfall_staff')drawRedwoodStaff(c,butt,tip);
+            else if(!drawRefinedStaff(c,weaponId,{hand,butt,tip})&&!keeperStaff(c,weaponId,hand,tip)){
             limb(c,butt,tip,3,material.ink);limb(c,butt,tip,1,material.base);
             if(ITEMS[weaponId]?.warlockGear){
               pixel(tip.x-3,tip.y-3,7,6,'#302936');pixel(tip.x-2,tip.y-3,5,4,'#c9c0a0');pixel(tip.x-1,tip.y-4,3,1,'#e0d6b5');
@@ -1658,7 +1700,7 @@ export function drawPlayer(
         else if(native){
           const hood=gear.head&&['hood','warlock','ghost','reaper','banshee'].includes(headwearStyle(gear.head,ITEMS[gear.head]||{}));
           const cowl=hood&&back&&!model.wearables?.[gear.head]?.[d]?gearPalette(gear.head,cosmetics.dye).dark:null;
-          if(defaultCoat&&!cowl)drawDefaultExplorerTorso(c,p,d,pal.head,chibiBody,baseMaterials,buildWidth,look?.shirtStripe);
+          if(defaultCoat&&!cowl)drawDefaultExplorerTorso(c,p,d,pal.head,baseMaterials,buildWidth,look?.shirtStripe);
           else drawNativeTorso(c,positions,visualDirection??d,color,cowl||pal.head,actor.appearance?.shirtStripe);
         }
         else if(sculpted){
@@ -1708,6 +1750,11 @@ export function drawPlayer(
         keeperGearDetails(c,gear.chest,p,d,cosmetics.dye);
         if(gear.chest==='reaper_chest')reaperRibs(c,p,d);
         if(actor.greyhavenCostume)drawGreyhavenBodice(c,p,d,actor.greyhavenCostume);
+        if(actor.easterCostume)drawEasterBodice(c,p,d,actor.easterCostume);
+        if(actor.halloweenCostume)drawHalloweenBodice(c,p,d,actor.halloweenCostume);
+        if(actor.trainFrontier)drawFrontierCoat(c,p,d,actor.trainFrontier);
+        if(carolMuppet)drawDiagonMuppetCoat(c,p,d,carolMuppet);
+        if(actor.divinationCostume)drawTrelawneyShawl(c,p,d,time);
         if (model.skeleton && !nativeSkeleton && !gear.chest) {
           limb(c, p.pelvis, p.chest, 1, pal.head);
           c.fillStyle = pal.outline;
@@ -1720,10 +1767,10 @@ export function drawPlayer(
             );
         }
       });
-      if (!fullRobe&&(!model.skeleton || gear.pants)) {
+      if (!carolMarley&&!fullRobe&&(!model.skeleton || gear.pants)) {
         wear("pants", p.pelvis, () => {
           if(boneLegs||gear.pants==='reaper_skirt'||gear.pants==='bone_carver_skirt'||ITEMS[gear.pants]?.spectralLegs)return;
-          if(baseArt&&!gear.pants){drawDefaultExplorerPelvis(c,p,d,chibiBody,baseMaterials,buildWidth);return;}
+          if(baseArt&&!gear.pants){drawDefaultExplorerPelvis(c,p,d,baseMaterials,buildWidth);return;}
           const pantsColor = gear.pants ? ITEMS[gear.pants]?.artColor || "#819a9b" : pal.legs;
           const pantsShade = gear.pants ? gearPalette(gear.pants,cosmetics.dye).dark : pal.legShade;
           if(native?drawNativePelvis(c,positions,visualDirection??d,pantsColor,blankExplorer):human&&detailedPelvis(c,p,d,pantsColor,back)){
@@ -1814,7 +1861,7 @@ export function drawPlayer(
     queue.at(-1).attachmentOrder={anchors:['Leg L','Leg R','Body and pelvis'],behind:false};
   }
   if(fullRobe){
-    add(p.pelvis.depth+.3,()=>drawMerlinRobe(c,p,d,gearPalette(gear.chest,cosmetics.dye)),
+    add(p.pelvis.depth+.3,()=>actor.divinationCostume?drawTrelawneyRobe(c,p,d):drawMerlinRobe(c,p,d,gearPalette(gear.chest,cosmetics.dye)),
       'Robe skirt',['pelvis','hipL','hipR','footL','footR']);
     queue.at(-1).attachmentOrder={anchors:['Leg L','Leg R','Body and pelvis'],behind:false};
   }
@@ -1828,14 +1875,47 @@ export function drawPlayer(
       const quiver=costume==='robin';
       const arm=costume==='kay'?p.shoulderR:p.handR;
       add(quiver?p.chest.depth+(back?.2:-.2):arm.depth+.6,
-        ()=>drawGreyhavenCarry(c,p,d,costume),'Greyhaven carried gear');
+        ()=>drawGreyhavenCarry(c,p,d,costume,greyhavenRest,pal.head),'Greyhaven carried gear');
       queue.at(-1).attachmentOrder={anchors:quiver?['Body and pelvis']:costume==='kay'?['Arm R upper','Arm R']:['Arm R lower','Arm R'],behind:quiver&&!back};
+    }
+  }
+  if(actor.easterCostume){
+    const costume=actor.easterCostume;
+    if(costume==='chocolate'){
+      add(p.pelvis.depth+.3,()=>drawEasterApron(c,p,d),'Chocolate apron',['pelvis','hipL','hipR']);
+      queue.at(-1).attachmentOrder={anchors:['Leg L','Leg R','Body and pelvis'],behind:false};
+    }
+    for(const side of costume==='orchard'?['L','R']:['R']){
+      add(p['hand'+side].depth+.35,()=>drawEasterHandProp(c,p,d,costume,side),'Easter hand prop '+side,['hand'+side]);
+      queue.at(-1).attachmentOrder={anchors:['Arm '+side+' lower','Arm '+side],behind:true};
+    }
+  }
+  if(actor.halloweenCostume){
+    const costume=actor.halloweenCostume,keeper=costume==='cinder';
+    add(p.pelvis.depth+.3,()=>drawHalloweenHem(c,p,d,costume),'Halloween hem',['pelvis','hipL','hipR','footL','footR']);
+    queue.at(-1).attachmentOrder={anchors:['Leg L','Leg R','Body and pelvis'],behind:false};
+    const propDepth=keeper?p.handR.depth:(p.handL.depth+p.handR.depth)/2;
+    add(propDepth+.18,()=>drawHalloweenCarriedProp(c,p,d,costume,time),'Halloween hand prop',keeper?['handR']:['handL','handR']);
+  }
+  if(actor.holidayVisitor){
+    const costume=actor.holidayVisitor;
+    add(p.pelvis.depth+.31,()=>drawHolidayVisitorCoat(c,p,d,costume),'Town visitor coat',['chest','pelvis']);
+    add(Math.max(p.handL.depth,p.handR.depth)+.25,()=>drawHolidayVisitorProp(c,p,d,costume,time),'Town visitor prop',['handL','handR']);
+  }
+  if(carolMuppet){
+    add(p.pelvis.depth+.29,()=>drawDiagonMuppetDetails(c,p,d,carolMuppet),'Carol costume hem',['pelvis','hipL','hipR']);
+    queue.at(-1).attachmentOrder={anchors:['Leg L','Leg R','Body and pelvis'],behind:false};
+    if(['tiny-tim','dickens','robert-marley'].includes(carolMuppet)){
+      const hand=carolMuppet==='dickens'?'L':'R';
+      add(p['hand'+hand].depth+.25,()=>drawDiagonMuppetHandProp(c,p,d,carolMuppet),'Carol hand prop',['hand'+hand]);
+      queue.at(-1).attachmentOrder={anchors:['Forearm '+hand,'Arm '+hand],behind:true};
     }
   }
   if(gear.pants==='bone_carver_skirt'){add(p.pelvis.depth+.2,()=>wear('pants',p.pelvis,()=>drawCarverDress(c,p,d)),'Bone Carver dress',['pelvis','chest','footL','footR']);queue.at(-1).attachmentOrder={anchors:['Body and pelvis','Leg L','Leg R'],behind:false};}
   if(humanHead){add(
     p.head.depth + 0.14,
     () => {
+      if(carolMuppet)return;
       const d=headDirection;
       const hasCustomHead=model.wearables?.[gear.head]?.[d]||model.wearables?.['hair:'+look?.hair]?.[d];
       const headAngle=sculpted&&!hasCustomHead?Math.atan2(p.head.x-p.chest.x,p.chest.y-p.head.y):0;
@@ -1843,7 +1923,7 @@ export function drawPlayer(
       const faceLook=sculpted?{...look,eyesClosed:['sleep','death'].includes(playerAction(actor)),laughing:playerAction(actor)==='santa_laugh'}:look;
       withPixelRotation(c,p.head,headAngle,()=>withDetailedHeadScale(c,p.head,!hasCustomHead,()=>{
         if(model.type==='zombie'){drawZombieSkull(c,facePoints,d,actor);return;}
-        if(chibiHead){drawDefaultExplorerSkull(c,p.head,d,pal.head);return;}
+        if(sharedHead){drawDefaultExplorerSkull(c,p.head,d,pal.head);return;}
         if(!hasCustomHead&&coveredHairOpening(ITEMS[gear.head],d).length)
           withHeadwearFit(c,p.head,actor.liveHeadwearFit,()=>drawHoodLining(c,p.head,d,gearPalette(gear.head,cosmetics.dye).dark));
         drawHumanHead(c,facePoints,d,pal.head,faceLook,()=>false);
@@ -1860,10 +1940,20 @@ export function drawPlayer(
     p.head.depth + 0.15,
     () => {
       const d=headDirection;
+      if(caseHelmet){
+        const angle=Math.atan2(p.head.x-p.chest.x,p.chest.y-p.head.y);
+        withPixelRotation(c,p.head,angle,()=>caseHelmet(c,p.head,d));
+        return;
+      }
+      if(carolMuppet){
+        const angle=Math.atan2(p.head.x-p.chest.x,p.chest.y-p.head.y);
+        withPixelRotation(c,p.head,angle,()=>drawDiagonMuppetHead(c,p.head,d,carolMuppet));
+        return;
+      }
       const hasCustomHead=model.wearables?.[gear.head]?.[d]||model.wearables?.['hair:'+look?.hair]?.[d];
       const headAngle=sculpted&&!hasCustomHead?Math.atan2(p.head.x-p.chest.x,p.chest.y-p.head.y):0;
       const facePoints=sculpted?unrotateFace(p,headAngle):p;
-      const faceLook=sculpted||chibiHead?{...look,eyesClosed:['sleep','death'].includes(playerAction(actor)),laughing:playerAction(actor)==='santa_laugh'}:look;
+      const faceLook=sculpted||sharedHead?{...look,eyesClosed:['sleep','death'].includes(playerAction(actor)),laughing:playerAction(actor)==='santa_laugh'}:look;
       withPixelRotation(c,p.head,headAngle,()=>withDetailedHeadScale(c,p.head,!hasCustomHead,()=>{
       const h = p.head,
         side = d === 2 || d === 6;
@@ -1889,7 +1979,7 @@ export function drawPlayer(
           ellipse(c, p[name].x, p[name].y, 1.2, 1.8, pal.headShade);
       if(boneHead){
         wear('head',h,()=>directionalHelmet(c,gear.head,h,d,cosmetics,time),d);
-      } else if(nativeSkeleton){
+      } else if(nativeSkeleton||actor.nativeSkeletalHead){
         drawSkeletonSkull(c,p,d,pal,visible,actor.skeletonCostume||model.nativeSkeletonRevision>=3?.76:1);
       } else if (!humanHead) {
         ellipse(c, h.x, h.y, side ? 3.5 : 4.2, 5, pal.headShade);
@@ -1952,7 +2042,7 @@ export function drawPlayer(
           c.clip();
           drawNativeHair(c, h, look, d, playerFrame(actor,time,model), playerAction(actor),'front');
           c.restore();
-        } else drawNativeHair(c, h, look, d, playerFrame(actor,time,model), playerAction(actor),'front',chibiHead?1.18:1);
+        } else drawNativeHair(c, h, look, d, playerFrame(actor,time,model), playerAction(actor),'front',sharedHead?1.18:1);
       },d);
       if(humanHead&&model.type!=='zombie'){
         const faceVisible=sharedBaseEyes?name=>name!=='eyeL'&&name!=='eyeR'&&visible(name):visible;
@@ -1977,8 +2067,15 @@ export function drawPlayer(
           if(enlarged)c.restore();
         },d);
       if(model.type==='skeleton_wizard')drawSkeletonWizardHat(c,h,d);
+      if(actor.nativeDeckhand&&(!gear.head||boneHead))drawDeckhandHeadwear(c,h,d,actor.pirateWreckHat);
+      if(actor.greyhavenCostume==='robin'&&!gear.head)drawGreyhavenRobinCap(c,h,d);
+      if(actor.easterCostume&&!gear.head)drawEasterRibbon(c,h,d,actor.easterCostume);
+      if(actor.halloweenCostume&&!gear.head)drawHalloweenHeadwear(c,h,d,actor.halloweenCostume);
+      if(actor.holidayVisitor&&!gear.head)drawHolidayVisitorHead(c,h,d,actor.holidayVisitor,time,actor.caroling);
+      if(actor.trainFrontier&&!gear.head)drawFrontierHeadwear(c,h,d,actor.trainFrontier);
       if(ITEMS[gear.head]?.spectralEyes)drawGhostEyes(c,facePoints,d,time,actor,visible,curseEyeColor);
-      drawFaceAccessories(c,facePoints,d,faceLook,visible);
+      if(actor.divinationCostume)drawTrelawneySpectacles(c,facePoints,headDirection,visible);
+      else drawFaceAccessories(c,facePoints,d,faceLook,visible);
       },model.joints.head.editor?.baseScale,headArtFit));
     },
     "Head and headwear",
@@ -2000,13 +2097,19 @@ export function drawPlayer(
             mid = { x: hand.x + facing*bulge, y: hand.y },
             bottom = { x: hand.x + facing, y: hand.y + length };
           const action=equipmentPose.action,aimed=['draw','ranged'].includes(action),t=equipmentPose.frame/(model.clips[action]?.length-1||1);
+          const bowDirection=visualDirection??d;
+          const carriedBow=weight=>{
+            const original=bowRigGeometry(hand,bowDirection,length,true);
+            return actor.greyhavenCostume==='robin'&&weight>0
+              ? blendBowHold(original,greyhavenIdleBow(hand,bowDirection,length),weight) : original;
+          };
           if(model.combatRevision===4||!aimed){
-            ({top,mid,bottom}=bowRigGeometry(hand,visualDirection??d,length,!aimed));
+            ({top,mid,bottom}=aimed?bowRigGeometry(hand,bowDirection,length,false):carriedBow(greyhavenRest));
           }
           if(!actor.animationAction&&Number.isFinite(actor.bowAimBlend)&&['idle','walk','run','draw','ranged'].includes(action)){
-            const low=bowRigGeometry(hand,visualDirection??d,length,true),high=bowRigGeometry(hand,visualDirection??d,length,false),blend=actor.bowAimBlend;
-            const mix=key=>({x:low[key].x+(high[key].x-low[key].x)*blend,y:low[key].y+(high[key].y-low[key].y)*blend});
-            top=mix('top');mid=hand;bottom=mix('bottom');
+            const idleWeight=aimed&&actor.greyhavenCostume==='robin'&&!actor.moving
+              ? greyhavenIdleWeight({...actor,attack:0,charge:0,bowAiming:false},'idle') : greyhavenRest;
+            ({top,mid,bottom}=blendBowHold(carriedBow(idleWeight),bowRigGeometry(hand,bowDirection,length,false),actor.bowAimBlend));
           }
           const aimLength=Math.hypot(actor.faceX||0,actor.faceY||0)||1,aimX=(actor.faceX||0)/aimLength,aimY=(actor.faceY||0)/aimLength;
           const nock={x:hand.x-aimX*6,y:hand.y-aimY*6};
@@ -2045,7 +2148,7 @@ export function drawPlayer(
             }
           }
           const relaxed=['idle','walk','run'].includes(action);
-          if(relaxed&&count({...actor,inventory:actor.inventory||[]},quiverType({...actor,inventory:actor.inventory||[]}))>0){
+          if(relaxed&&!(actor.greyhavenCostume==='robin'&&greyhavenRest>0)&&count({...actor,inventory:actor.inventory||[]},quiverType({...actor,inventory:actor.inventory||[]}))>0){
             const v=projectPoint([14,0,-10],visualDirection??d),tip={x:hand.x+v.x,y:hand.y+v.y};
             limb(c,p.handR,tip,1,'#d8bd80');
             const dx=tip.x-p.handR.x,dy=tip.y-p.handR.y,len=Math.hypot(dx,dy)||1,ux=dx/len,uy=dy/len;
@@ -2129,7 +2232,7 @@ export function drawPlayer(
   if(isolated.length){
     const equipment={...actor.equipment},cosmetics={...actor.field?.cosmetics};
     for(const e of isolated){equipment[e.slot]=null;if(cosmetics[e.slot]===e.id)cosmetics[e.slot]=null;}
-    let body=[];drawPlayer(c,{...actor,equipment,field:{...actor.field,cosmetics},_isolatedHeadwear:!!gear.head,_keepExplorerFittedPose:hasFittedHumanoidGear(gear),_collectItemBody:parts=>body=parts},time,model,suppliedPose||playerPose(actor,time,model),restModel);
+    let body=[];drawPlayer(c,{...actor,equipment,field:{...actor.field,cosmetics},_isolatedHeadwear:!!gear.head,_collectItemBody:parts=>body=parts},time,model,suppliedPose||playerPose(actor,time,model),restModel);
     drawQueue=body.slice();
     for(const e of isolated)for(const [id,sprite]of Object.entries(e.layers))if(sprite.itemOnly){
       const native=queue.find(p=>p.id===id),base=body.find(p=>p.id===id),bone=sprite.bone||native?.bone||native?.bones?.[0]||'chest';
@@ -2145,7 +2248,8 @@ export function drawPlayer(
     for(const [slot,id]of Object.entries(gear))if(ITEMS[id])for(const color of Object.values(gearPalette(id,cosmetics.dye)))if(color!=='#302b2b')materials.set(color,materialIndex(id,['head','shoulders','chest','hand1','hand2'].includes(slot)?'metal':'leather'));
     c.__humanoidMaterials=materials;
   }
-  try{paintLayers(drawQueue, model, d, c, p,itemKind(gear.hand1)==='bow',legacyItemSprites,chibiBody);}
+  try{paintLayers(drawQueue, model, d, c, p,itemKind(gear.hand1)==='bow',legacyItemSprites,sharedHead,
+    actor.collectHeldTorch?order=>{torchLayerOrder=order;}:undefined);}
   finally{c.__humanoidDetail=previousDetail;c.__humanoidMaterials=previousMaterials;}
   if(blankExplorer)drawHeroTorso(c,p,d,ITEMS[gear.chest]?.artColor||'#858f90',pal.head,back,true);
   if (!human) wearableDetails(c, p, {}, look, d, time, cosmetics);

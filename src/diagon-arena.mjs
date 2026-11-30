@@ -10,9 +10,12 @@ import {hasAimWeapon,updateAimFacing,updateBowAimBlend} from './ranged-aim.mjs';
 import {clearSwordPolish} from './sword-charge-state.mjs';
 import {clearCharm} from './succubus-charm.mjs';
 import {spellTransition} from './portal-transition.mjs';
+import {expeditionLayersActive,switchPartitionedExpeditionLayer} from './expedition-player-layers.mjs';
 import {tickNightEquipment} from './night-equipment.mjs';
 import {tickPlayerIce} from './frost-prison.mjs';
 import {collectNearbyWorldLoot} from './inventory-world.mjs';
+import {inTwilightReality} from './twilight-reality.mjs';
+import {openTwilightMumble} from './twilight-npc.mjs';
 
 const POOLED_ACTORS=['enemies','loot','pickups','baits','spells','arrows','traps','effects',
  'xpOrbs','ghosts','villageFollowers','boomerangs','rifleShots','scenery','succubusKisses','barricades'];
@@ -42,14 +45,18 @@ export function enterDiagonArena(g,p,entranceId){
  }
  for(const q of g.players)if(q.broomMount)dismountBroom(g,q);
  clearGardenCats(g);
+ const partitioned=expeditionLayersActive(g);
  const visit=t.arenaSerial=(t.arenaSerial||0)+1;
- t.arena={visit,entranceId,enteredAt:g.time,house:g.house||null,actors:Object.fromEntries(POOLED_ACTORS.map(key=>[key,g[key]||[]])),
+ t.arena={visit,entranceId,enteredAt:g.time,house:partitioned?null:g.house||null,
+  actors:partitioned?null:Object.fromEntries(POOLED_ACTORS.map(key=>[key,g[key]||[]])),
   entryHealth:Object.fromEntries(g.players.map(q=>[q.id,q.hp])),talk:{},combatEvents:[],nextCombatEvent:1};
- for(const key of POOLED_ACTORS)g[key]=[];
- g.loot=t.arenaGroundLoot||[];
- delete t.arenaGroundLoot;
- g.house=null;
- t.design.activeRoom=DIAGON_ARENA_ROOM;
+ if(!switchPartitionedExpeditionLayer(g,DIAGON_ARENA_ROOM)){
+  for(const key of POOLED_ACTORS)g[key]=[];
+  g.loot=t.arenaGroundLoot||[];
+  delete t.arenaGroundLoot;
+  g.house=null;
+  t.design.activeRoom=DIAGON_ARENA_ROOM;
+ }
  t.wildLandsOverview=false;
  t.noticeUntil=0;
  for(const [i,q] of g.players.entries()){
@@ -57,7 +64,7 @@ export function enterDiagonArena(g,p,entranceId){
   settle(q,ARENA_ARRIVAL,i);
   q.arenaVisit=visit;
  }
- spellTransition(g);
+ spellTransition(g,g.players);
  g.persist?.();
  return true;
 }
@@ -65,15 +72,17 @@ export function enterDiagonArena(g,p,entranceId){
 export function leaveDiagonArena(g){
  const t=g.trainTest,state=t?.arena,door=state&&ARENA_ENTRANCES[state.entranceId];
  if(!inDiagonArena(g)||!door)return false;
- t.arenaGroundLoot=g.loot;
- Object.assign(g,state.actors,{house:state.house});
- t.design.activeRoom='diagon';
+ if(!switchPartitionedExpeditionLayer(g,'diagon')){
+  t.arenaGroundLoot=g.loot;
+  Object.assign(g,state.actors,{house:state.house});
+  t.design.activeRoom='diagon';
+ }
  delete t.arena;
  for(const [i,p] of g.players.entries()){
   delete p.arenaVisit;
   settle(p,door.arrival,i);
  }
- spellTransition(g);
+ spellTransition(g,g.players);
  g.persist?.();
  return true;
 }
@@ -166,7 +175,7 @@ export function diagonArenaPrompt(g,p){
  if(!inDiagonArena(g)||p.hp<=0||p.ui)return '';
  if(within(p,ARENA_STAIRS,28))return 'RETURN TO MERIDIAN HALL';
  const guest=nearbyGuest(p);
- if(guest)return 'TALK TO '+guest.name.toUpperCase();
+ if(guest)return inTwilightReality(g,p)?'Listen to '+guest.name:'TALK TO '+guest.name.toUpperCase();
  if(within(p,ARENA_BAR_SERVICE,25))return 'THE BAR IS A SAFE AREA';
  return '';
 }
@@ -175,6 +184,7 @@ export function interactDiagonArena(g,p){
  if(within(p,ARENA_STAIRS,28))return leaveDiagonArena(g);
  const guest=nearbyGuest(p);
  if(!guest)return false;
+ if(openTwilightMumble(g,p,guest))return true;
  if(guest===bartender){p.ui={shop:'npc-dialogue',arenaBar:true,ownerDevice:p.device,index:0,node:'drinks'};p.consumeInput=true;return true;}
  const state=g.trainTest.arena,previous=state.talk[p.id],lines=guest.dialogue||[];
  if(!lines.length)return true;

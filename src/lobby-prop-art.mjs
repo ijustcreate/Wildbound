@@ -1,5 +1,9 @@
 // Native world-pixel artwork. No bitmap stretching, fonts, randomness, or DOM.
 // Coordinates follow the existing lobby furniture/fixtures, with room below for captions.
+import {LOBBY_BELL_SECOND_STRIKE} from './lobby-bell-sound.mjs';
+import {drawFlooFlame} from './floo-art.mjs';
+import {drawLobbyActorShadow, drawLobbyCastShadow, drawLobbyFootShadows} from './lobby-lighting.mjs';
+
 export const LOBBY_PROP_ART_BOUNDS = Object.freeze({
   environment: Object.freeze({ x: -47, y: -35, w: 94, h: 65 }),
   'dice-count': Object.freeze({ x: -43, y: -34, w: 86, h: 64 }),
@@ -84,7 +88,8 @@ export function drawLobbyDeskBell(c, o, ringAge) {
     rect(c, P.woodLight, -25, 1, 50, 1);
     rect(c, P.greenDark, -16, -16, 32, 13);
     rect(c, P.green, -15, -15, 30, 10);
-    const pressed = ringAge < .11 ? 2 : 0;
+    const strikeAge = ringAge >= LOBBY_BELL_SECOND_STRIKE ? ringAge - LOBBY_BELL_SECOND_STRIKE : ringAge;
+    const pressed = strikeAge >= 0 && strikeAge < .08 ? 2 : 0;
     rect(c, P.ink, -10, -9, 20, 4);
     rect(c, P.brassDark, -9, -11, 18, 3);
     rect(c, P.brass, -7, -16, 14, 6);
@@ -103,7 +108,7 @@ export function drawLobbyDeskBell(c, o, ringAge) {
   });
 }
 
-export function drawLobbyFireplace(c, goal, goalTime) {
+export function drawLobbyFireplace(c, goal, goalTime, lit = false, time = 0) {
   at(c, goal, () => {
     rect(c, '#29292288', -38, -1, 80, 8);
     rect(c, P.ink, -35, -48, 70, 49);
@@ -115,6 +120,11 @@ export function drawLobbyFireplace(c, goal, goalTime) {
     }
     rect(c, '#392f2b', -24, -34, 48, 32);
     rect(c, '#252721', -20, -31, 40, 29);
+    if (lit) {
+      rect(c, '#50372b', -18, -17, 36, 15);
+      rect(c, '#7f4b30', -13, -6, 26, 2);
+      drawFlooFlame(c, time);
+    }
     rect(c, '#68564a', -26, -32, 4, 29);
     rect(c, '#4e4038', 22, -32, 4, 29);
     rect(c, P.ink, -38, -51, 76, 7);
@@ -122,7 +132,7 @@ export function drawLobbyFireplace(c, goal, goalTime) {
     rect(c, '#746055', -37, -49, 74, 3);
     rect(c, '#544239', -37, -4, 74, 6);
     rect(c, '#a58367', -35, -4, 70, 2);
-    const metal = goalTime > 0 ? '#efbd60' : '#776858';
+    const metal = goalTime > 0 ? '#efbd60' : lit ? '#9a754f' : '#776858';
     for (let x = -19; x <= 19; x += 7) rect(c, metal, x, -17, 2, 12);
     rect(c, metal, -20, -8, 40, 2);
     rect(c, '#b78250', -17, -13, 34, 1);
@@ -135,21 +145,38 @@ const HOP_FABRICS = {
   'hop-bench': ['#51404f', '#7d5a71', '#a77f91'],
 };
 
-export function drawLobbyHopFurniture(c, f) {
+export function drawLobbyHopFurnitureShadow(c, f) {
+  const x = Math.round(f.x), floor = Math.round(f.y + f.h);
+  drawLobbyCastShadow(c, x + f.w / 2, floor - 6, f.w + 6, 12);
+  for (const foot of [x + 3, x + f.w - 8]) {
+    rect(c, '#17221e60', foot - 1, floor - 1, 8, 3);
+  }
+}
+
+export function drawLobbyHopFurniture(c, f, actors, time, playerSize) {
   const x = Math.round(f.x), y = Math.round(f.y - f.surfaceHeight);
   const front = y + f.h;
   const [shade, fabric, highlight] = HOP_FABRICS[f.id];
-  rect(c, '#22291f55', x + 2, f.y + f.h - 3, f.w + 4, 8);
   for (const foot of [x + 3, x + f.w - 8]) {
     rect(c, P.woodDark, foot, front - 2, 5, f.surfaceHeight + 2);
     rect(c, P.woodLight, foot + 1, front, 1, f.surfaceHeight - 2);
   }
-  rect(c, P.ink, x, y + 2, f.w, f.h + 3);
+  rect(c, P.ink, x, y, f.w, f.h + 4);
   rect(c, shade, x + 1, y + 1, f.w - 2, f.h + 2);
   rect(c, fabric, x + 2, y + 2, f.w - 4, f.h - 3);
   rect(c, highlight, x + 3, y + 2, f.w - 6, 2);
   rect(c, highlight, x + 4, front - 4, f.w - 8, 1);
   for (const tuft of [.3, .7]) rect(c, shade, x + Math.round(f.w * tuft), y + Math.floor(f.h / 2), 2, 2);
+  if (!actors.length) return;
+  c.save();
+  c.beginPath();
+  c.rect(x, y, f.w, f.h);
+  c.clip();
+  for (const actor of actors) {
+    drawLobbyActorShadow(c, actor, f.surfaceHeight);
+    drawLobbyFootShadows(c, actor, time, playerSize);
+  }
+  c.restore();
 }
 
 export function drawLobbyPlayBall(c, ball) {
@@ -166,6 +193,7 @@ export function drawLobbyPlayBall(c, ball) {
   rect(c, '#ad6248', x - 7, cy - 4, 14, 7);
   rect(c, '#df9e6f', x - 5, cy - 5, 8, 2);
   rect(c, '#d48861', x - 6, cy - 3, 3, 4);
+  if (ball.flash > .07) rect(c, '#f7d7a3', x - 4, cy - 5, 6, 2);
   const seam = Math.round(Math.sin(ball.roll) * 4);
   rect(c, '#f2cb88', x + seam - 1, cy - 3, 2, 7);
   rect(c, '#713e35', x - 5, cy + 4, 9, 1);
@@ -393,6 +421,11 @@ export function drawLobbyTargetLever(c,o,moving){
   rect(c,P.ink,-5,-13,10,10);rect(c,P.brassDark,-4,-12,8,8);rect(c,P.brassLight,-3,-12,6,2);
   const sign=moving?1:-1;
   for(let i=0;i<20;i++){const x=Math.round(i*sign*.5),y=-10-i;rect(c,P.ink,x-2,y,5,2);rect(c,P.paperShade,x-1,y,2,2);}
-  rect(c,P.ink,sign*10-7,-35,14,9);rect(c,moving?P.greenLight:'#b65c46',sign*10-6,-34,12,6);rect(c,moving?'#b2d6a0':'#e4a476',sign*10-5,-34,10,2);
+  const grip=sign*10;
+  rect(c,P.ink,grip-3,-38,6,13);rect(c,P.ink,grip-5,-36,10,10);rect(c,P.ink,grip-6,-34,12,6);
+  const finish=moving?'#5d9c71':'#b65c46';
+  rect(c,finish,grip-3,-37,6,11);rect(c,finish,grip-5,-34,10,6);
+  rect(c,moving?'#a9c392':'#e4a476',grip-3,-36,5,2);rect(c,moving?'#80b487':'#d28360',grip-4,-34,3,3);
+  rect(c,moving?'#3c7258':'#854533',grip+1,-29,3,2);
  });
 }

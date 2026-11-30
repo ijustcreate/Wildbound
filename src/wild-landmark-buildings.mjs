@@ -1,5 +1,6 @@
 import {templeLayout} from './temple.mjs';
 import {drawHouseFloor,drawHouseWall,drawHouseDoor} from './house-architecture-art.mjs';
+import {houseDoorProgress} from './house-door-motion.mjs';
 import {drawHouseInteriorWalls,drawTempleWallFinish} from './house-interior-art.mjs';
 import {paintInteriorMaterial} from './interior-materials.mjs';
 import {drawFurniture,drawWindow,drawHouseCar,drawVehicleEffects} from './house-render.mjs';
@@ -14,6 +15,8 @@ import {WILD_HOMESTEAD,WILDS_OVERLOOK,inOverlookGround} from './overlook-maze-la
 import {flooFireGreen} from './floo-travel.mjs';
 import {drawFlooHearth} from './floo-art.mjs';
 import {wildHomestead,wildHomesteadAt} from './wild-homestead-layout.mjs';
+import {wildHomesteadDivingBoard} from './wild-homestead-pool-board.mjs';
+import {drawDivingBoard,drawDivingBoardShadow} from './wild-homestead-pool-art.mjs';
 import {inHogsmeade} from './hogsmeade-layout.mjs';
 import {inBayouGoblinHut} from './bayou-goblin-hut-layout.mjs';
 const cache=new WeakMap();
@@ -88,6 +91,8 @@ export function drawWildBuildingGround(c,d,bounds=null,g=null){
   else{
    drawHomesteadPaths(c,h);drawHouseFloor(c,h);
    for(const pool of h.pools)if(visible({x:pool.x+pool.w/2,y:pool.y+pool.h/2},Math.max(pool.w,pool.h)/2+18))drawHousePool(c,g||{},pool);
+   const board=wildHomesteadDivingBoard(d);
+   if(board&&visible({x:(board.baseX+board.tipX)/2,y:board.y},60))drawDivingBoardShadow(c,board,g?.trainTest);
   }
   for(const rug of h.furniture||[])if(rug.kind==='rug'&&!rug.destroyed&&assetVisible(rug)){
    drawBreakable(c,g||{},rug,(pen,asset)=>drawFurniture(pen,asset,g||{}),'wild-floor-rug');
@@ -109,10 +114,13 @@ export function wildBuildingSubjects(d){
   for(const vehicle of h.vehicles)subjects.push({wildBuildingAsset:vehicle,wildBuildingVehicle:true,x:vehicle.x,y:vehicle.y,depth:vehicle.y});
   if(h.hearth){const {x,y}=h.hearth;subjects.push({wildBuildingAsset:{kind:'floo-hearth'},x,y,depth:y-16});}
  }
+ const board=wildHomesteadDivingBoard(d);
+ if(board)subjects.push({wildBuildingAsset:board,x:(board.baseX+board.tipX)/2,y:board.y,depth:board.y-board.halfWidth-1});
  return subjects;
 }
 export function drawWildBuildingSubject(c,g,o){
  const b=o.wildBuildingAsset;
+ if(b.kind==='pool-springboard'){drawDivingBoard(c,b,g.trainTest);return;}
  if(o.wildBuildingVehicle){
   drawHouseCar(c,b,g);return;
  }
@@ -123,12 +131,14 @@ export function drawWildBuildingSubject(c,g,o){
  }
  if(b.destroyed)return;
  if(b.kind==='wall_clock'){drawFurniture(c,b,{house:o.clockHouse,players:g.players});return;}
- const door=['door','gate','garage'].includes(b.kind),wall=['wall','fence','window'].includes(b.kind);
- const key=door?'door:'+!!b.open:wall?'wild-wall':
-  'wild-furniture:'+JSON.stringify([b.opened,b.applianceOn,b.lightMode,visibleSurfaceItems(g,b)]);
+ // Moving artwork can extend beyond the authored collision rectangle.
+ if(['door','gate','garage'].includes(b.kind)){drawHouseDoor(c,b,{progress:houseDoorProgress(b,g.time||0)});return;}
+ if(b.kind==='fence'){drawHouseWall(c,b,{groundShadow:false});return;}
+ const wall=['wall','window'].includes(b.kind);
+ const key=wall?'wild-wall':
+  'wild-furniture:'+JSON.stringify([b.opened,b.artTurn,b.facing,b.chairFacing,b.faceX,b.faceY,b.applianceOn,b.lightMode,visibleSurfaceItems(g,b)]);
  drawBreakable(c,g,b,(pen,asset)=>{
   if(asset.kind==='window')drawWindow(pen,asset);
-  else if(door)drawHouseDoor(pen,asset);
   else if(asset.kind==='wall'&&o.wildBuildingTemple)drawTempleWallFinish(pen,asset);
   else if(wall)drawHouseWall(pen,asset,{groundShadow:false});
   else drawFurniture(pen,asset,g);

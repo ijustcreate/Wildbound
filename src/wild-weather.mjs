@@ -30,6 +30,21 @@ export function wildRainIntensity(g,biome){
  return ease((time-storm.start)/26)*ease((storm.end-time)/35);
 }
 
+export function wildCloudCover(g,biome){
+ const t=g.trainTest;
+ if(!t?.design.wildLands||t.design.activeRoom||t.wildLandsOverview)return 0;
+ const elapsed=g.sky?.elapsed||0;
+ const interval=elapsed/230,band=Math.floor(interval),phase=ease(interval-band);
+ const salt=({forest:15901,swamp:32232,ice:52333,jungle:97342,graveyard:2381,beach:98984,mountain:17823,house:21141})[biome]||74453;
+ const frequency=({forest:.62,swamp:.81,ice:.72,jungle:.67,graveyard:.59,beach:.42,mountain:.48,house:.43})[biome]||.42;
+ const cover=slot=>{
+  const v=wildHash((g.seed||0)^salt,slot);
+  return v<frequency?.22+.55*(1-v/frequency):0;
+ };
+ const base=cover(band)*(1-phase)+cover(band+1)*phase;
+ return Math.max(base,wildRainIntensity(g,biome)*.94);
+}
+
 export function wildWeatherAt(g,p){
  const t=g.trainTest,d=t?.design;
  if(!p||p.hp<=0||p.room||p.houseInterior||p.trainRide||p.pirateRide?.level==='hold'||!d?.wildLands||

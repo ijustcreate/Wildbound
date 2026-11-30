@@ -1,5 +1,5 @@
 import {vegetationWind,vegetationWindStrength} from './vegetation-motion.mjs';
-import {drawMushroomGrass,mushroomGrassBend} from './forest-grounding-art.mjs';
+import {drawMushroomGrass,forestPlantBrush,mushroomGrassBend} from './forest-grounding-art.mjs';
 import {paintWoodlandShrub} from './forest-shrub-art.mjs';
 // Native pixel silhouettes inspired by the supplied woodland prop sheet.
 // IDs are stable editor/save identifiers; labels describe the actual prop.
@@ -28,9 +28,10 @@ export const FOREST_PROP_ASSETS=Object.freeze({
 const hash=(x,y=0)=>{const v=Math.sin(x*127.1+y*311.7)*43758.5453;return v-Math.floor(v);};
 const sprites=new Map();
 const MUSHROOM_POINTS=[null,[[0,0,1]],[[-7,0,1],[8,3,.7]],[[-10,1,.85],[3,-5,1.1],[13,4,.65]]];
-export function forestAssetFor(p){
+export function forestAssetFor(p,forceProcedural=false){
  if(FOREST_PROP_ASSETS[p.forestAsset])return p.forestAsset;
- if(!p.procedural)return null;
+ if(FOREST_PROP_ASSETS[p.kind])return p.kind;
+ if(!p.procedural&&!forceProcedural)return null;
  if(p.kind==='rock')return hash(p.x,p.y)>.55?'forest_moss_rock_cluster':p.size>55?'forest_limestone_boulder':'forest_limestone_rock';
  if(p.kind==='bush')return p.size>45?'forest_round_shrub_large':'forest_round_shrub_medium';
  return null;
@@ -99,7 +100,11 @@ export function paintForestAsset(c,id,variant=0,style={}){
    poly([[x,y-4],[x-10,y-10],[x-12,y-16],[x-6,y-14],[x+1,y-7],[x+7,y-16],[x+12,y-17],[x+9,y-9],[x+2,y-3]],'#649343');
   }
  }else if(a.family==='flower'){
-  for(const [x,y]of [[-7,0],[5,-3]]){root(x,y);r(x,y-10,2,10,'#45693a');for(const [dx,dy]of [[-3,0],[3,0],[0,-3],[0,3]])r(x+dx,y-12+dy,4,3,'#e0d9b0');r(x,y-12,3,3,'#b4a454');}
+  for(const [x,y,bend]of [[-7,0,style.daisyLeft||0],[5,-3,style.daisyRight||0]]){
+   root(x,y);r(x,y-6,2,6,'#45693a');r(x+bend,y-10,2,5,'#45693a');
+   for(const [dx,dy]of [[-3,0],[3,0],[0,-3],[0,3]])r(x+bend+dx,y-12+dy,4,3,'#e0d9b0');
+   r(x+bend,y-12,3,3,'#b4a454');
+  }
  }
  if(a.family==='tuft'&&style.shadow){
   for(const [dx,h]of [[-17,18],[-9,29],[1,35],[11,27],[18,16]]){
@@ -112,27 +117,35 @@ export function paintForestAsset(c,id,variant=0,style={}){
  }
  c.restore();
 }
-export function drawForestAsset(c,p,time=0,g={}){
- const id=forestAssetFor(p);if(!id)return false;
+export function drawForestAsset(c,p,time=0,g={},forceProcedural=false){
+ const id=forestAssetFor(p,forceProcedural);if(!id)return false;
  const a=FOREST_PROP_ASSETS[id],variant=Math.floor(hash(p.x,p.y)*4);
  const root=p.rootY??p.y+(p.size||48)*.19,scale=(p.size||64)/64;
- const shadow=p.realmPalette==='shadow',shrub=a.family==='shrub';
- const sways=shrub||a.family==='tuft'||a.family==='cattail'||a.family==='flower';
- const breeze=sways?vegetationWind(p.x,root,time,vegetationWindStrength(g)):0;
- const rustle=shrub?Math.sin(Math.floor(time*12)/12*24+p.x)*(p.rustle||0):0;
+ const shadow=p.realmPalette==='shadow',shrub=a.family==='shrub',mushroom=a.family==='porcini'||a.family==='agaric';
+ const daisy=a.family==='flower'&&!shadow;
+ const brush=shrub||mushroom?forestPlantBrush(p,g,root,shrub?Math.max(17,Math.min(42,scale*a.scale*29)):20):0;
+ const sways=shrub||a.family==='tuft'||a.family==='cattail'||a.family==='flower'&&!daisy;
+ const strength=sways||daisy?vegetationWindStrength(g):1;
+ const breeze=sways?vegetationWind(p.x,root,time,strength):0;
+ const windTime=Number.isFinite(g.time)?g.time:time;
+ // Two staggered flower tips share the local breeze and keep their stems rooted.
+ const petalLean=(x,offset)=>Math.max(-1,Math.min(1,Math.round(vegetationWind(x,root,windTime+offset,strength))));
+ const daisyLeft=daisy?petalLean(p.x-7,0):0,daisyRight=daisy?petalLean(p.x+5,.38):0;
+ const rustle=shrub&&!Number.isFinite(g.time)?Math.sin(Math.floor(time*12)/12*24+p.x)*(p.rustle||0):0;
  // Leaf tips use three baked poses; the rooted shear shares the same breeze as the grass.
  const windPose=shrub&&!shadow?Math.max(-1,Math.min(1,Math.round(rustle-breeze))):0;
- const key=`${id}:${variant}:${p.realmPalette||'forest'}:${windPose}`;
+ const key=`${id}:${variant}:${p.realmPalette||'forest'}:${windPose}:${daisyLeft}:${daisyRight}`;
  let sprite=sprites.get(key);if(!sprite){
   if(typeof document==='undefined')return false;
-  sprite=document.createElement('canvas');sprite.width=sprite.height=64;paintForestAsset(sprite.getContext('2d'),id,variant,{shadow,windPose,mushroomGrass:false});
+  sprite=document.createElement('canvas');sprite.width=sprite.height=64;paintForestAsset(sprite.getContext('2d'),id,variant,{shadow,windPose,daisyLeft,daisyRight,mushroomGrass:false});
   if(a.scale!==1){const base=sprite;sprite=document.createElement('canvas');sprite.width=sprite.height=64;const pen=sprite.getContext('2d');pen.imageSmoothingEnabled=false;pen.drawImage(base,32-Math.round(32*a.scale),55-Math.round(55*a.scale),Math.round(64*a.scale),Math.round(64*a.scale));}
   if(sprites.size>=160)sprites.delete(sprites.keys().next().value);sprites.set(key,sprite);
  }
  c.save();c.imageSmoothingEnabled=false;c.translate(Math.round(p.x),Math.round(root));
- if(sways)c.transform(1,0,breeze*.025-rustle*.04+(p.plantBend||0),1,0,0);
+ const shear=(sways?breeze*.025-rustle*.04+(p.plantBend||0):0)-brush*(shrub?.095:.12);
+ if(shear)c.transform(1,0,shear,1,0,0);
  c.scale(scale,scale);c.drawImage(sprite,-32,-55);c.restore();
- if((a.family==='porcini'||a.family==='agaric')&&p.realmPalette!=='shadow'){
+ if(mushroom&&!shadow){
   const frameScale=scale*a.scale,bend=mushroomGrassBend(p,g,root);
   for(const [x,y,s]of MUSHROOM_POINTS[a.count])drawMushroomGrass(c,p.x+x*frameScale,root+y*frameScale,frameScale*s,bend);
  }

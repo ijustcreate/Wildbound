@@ -10,6 +10,7 @@ import { ignite, firePatch } from "./hazards.mjs";
 import { clearShot } from "./navigation.mjs";
 import { propBase } from "./environment.mjs";
 import { emitNoise } from "./night-cycle.mjs";
+import {drawTreeFire} from './tree-fire-art.mjs';
 
 // Parent hooks: attack BEFORE default combat; tick once per simulation step;
 // draw in world coordinates after actors; applyTorchHit after confirmed melee
@@ -165,10 +166,7 @@ export function drawNightEquipment(c, g) {
     c.beginPath(); c.moveTo(b.prevX, b.prevY); c.lineTo(b.x, b.y); c.stroke();
   }
   for (const s of g.scenery || []) {
-    if (!(s.torchBurn > 0) || s.depleted) continue;
-    const b = propBase(s), flicker = Math.sin((g.time || 0) * 18 + s.x) * 3;
-    c.fillStyle = "#ed7439"; c.fillRect(b.x - 7, b.y - 19 - flicker, 14, 19 + flicker);
-    c.fillStyle = "#ffe091"; c.fillRect(b.x - 3, b.y - 12, 6, 12);
+    if (s.torchBurn > 0 || s.cryptBurn > 0) drawTreeFire(c,s,propBase(s),g.time||0);
   }
   c.restore();
 }

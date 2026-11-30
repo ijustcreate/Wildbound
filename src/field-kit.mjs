@@ -9,6 +9,7 @@ import {companionReserve,tamePet} from './hunter-pets.mjs';
 import {openPetCare} from './hunter-pet-ui.mjs';
 import { knownWeaponCombos, weaponComboCatalog } from './weapon-combo-discovery.mjs';
 import { appearanceControls, DEFAULT_APPEARANCE } from "./appearance.mjs";
+import { playControlIcon } from './play-chrome-icons.mjs';
 import {
   SYMBOLS,
   BOONS,
@@ -73,7 +74,14 @@ export class FieldKit {
         this.moveFocus(e.key === "ArrowDown" ? 1 : -1);
       }
     });
-    this.button = node("button", "Field Kit · G / R3", "field-open");
+    this.button = node("button", null, "field-open");
+    this.button.type = 'button';
+    this.button.title = 'Field Kit · G / R3';
+    this.button.setAttribute('aria-label', 'Field Kit');
+    this.button.setAttribute('aria-keyshortcuts', 'G');
+    this.button.setAttribute('aria-haspopup', 'dialog');
+    this.button.setAttribute('aria-controls', 'field-kit-dialog');
+    this.button.append(playControlIcon('kit'));
     this.button.onclick = () => this.open();
     document.getElementById("play").append(this.button);
     this.status = node("div", null, "field-status");
@@ -985,7 +993,7 @@ export class FieldKit {
     }
   }
   tick(time) {
-    this.button.textContent =
+    this.button.title =
       "Field Kit · G / " +
       (PAD_NAMES[this.mapping.field] || this.mapping.field);
     const g = this.game();

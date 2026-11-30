@@ -1,6 +1,7 @@
 import {dismountBroom} from './broom-mount.mjs';
 import {playerInput} from './inventory-input.mjs';
 import {spellTransition} from './portal-transition.mjs';
+import {switchPartitionedExpeditionLayer} from './expedition-player-layers.mjs';
 import {QUIDDITCH_ROOM,QUIDDITCH_ARRIVAL,QUIDDITCH_RETURN,QUIDDITCH_RACK,QUIDDITCH_TEAMS,PITCH_FLIGHT_MIN,PITCH_FLIGHT_MAX,quidditchFieldBlocked} from './quidditch-layout.mjs';
 import {createQuidditchMatch,advanceQuidditchMatch,quidditchAction,quidditchPrompt} from './quidditch-match.mjs';
 import {clearGardenCats} from './diagon-garden-cats.mjs';
@@ -14,6 +15,7 @@ import {jumpMotion,releaseJump,startJump,tickJump} from './jumping.mjs';
 import {tickWingFlight} from './wing-flight.mjs';
 import {updateAimFacing} from './ranged-aim.mjs';
 import {tickPlayerIce} from './frost-prison.mjs';
+import {inTwilightReality} from './twilight-reality.mjs';
 
 export {QUIDDITCH_COACH,quidditchCoachActor} from './quidditch-dialogue.mjs';
 
@@ -84,11 +86,13 @@ export function visitQuidditchPitch(g,p,returnPoint){
  clearGardenCats(g);
  t.quidditchReturn={x:returnPoint.x,y:returnPoint.y+12};
  t.quidditch=createQuidditchMatch({players:g.players,seed:g.seed||1});
- enterPitchLoot(g);
- t.design.activeRoom=QUIDDITCH_ROOM;
+ if(!switchPartitionedExpeditionLayer(g,QUIDDITCH_ROOM)){
+  enterPitchLoot(g);
+  t.design.activeRoom=QUIDDITCH_ROOM;
+ }
  t.wildLandsOverview=false;t.noticeUntil=0;
  placeParty(g,QUIDDITCH_ARRIVAL);
- spellTransition(g,null,{effect:'portkey'});g.persist?.();
+ spellTransition(g,g.players,{effect:'portkey'});g.persist?.();
  return true;
 }
 
@@ -96,15 +100,17 @@ export function leaveQuidditchPitch(g){
  const t=g.trainTest;
  if(!t.quidditchReturn)return false;
  for(const p of g.players)if(!land(g,p))return false;
- enterPitchLoot(g);
- t.pitchGroundLoot=g.loot;
- Object.assign(g,t.pitchEntranceLoot);
- delete t.pitchEntranceLoot;
+ if(!switchPartitionedExpeditionLayer(g,'diagon')){
+  enterPitchLoot(g);
+  t.pitchGroundLoot=g.loot;
+  Object.assign(g,t.pitchEntranceLoot);
+  delete t.pitchEntranceLoot;
+  t.design.activeRoom='diagon';
+ }
  placeParty(g,t.quidditchReturn);
- t.design.activeRoom='diagon';
  if(t.quidditch?.result)t.alleyQuidditchResult=t.quidditch.result;
  delete t.quidditchReturn;delete t.quidditch;
- spellTransition(g,null,{effect:'portkey'});g.persist?.();
+ spellTransition(g,g.players,{effect:'portkey'});g.persist?.();
  return true;
 }
 function matchFor(g){const t=g.trainTest;return t.quidditch??=createQuidditchMatch({players:g.players,seed:g.seed||1});}
@@ -115,7 +121,7 @@ export function quidditchScenePrompt(g,p){
  const action=quidditchPrompt(matchFor(g),p,g.players);
  if(action)return action;
  const actor=nearbyQuidditchTalker(g,p);
- return actor?'TALK TO '+actor.name.toUpperCase():'';
+ return actor?(inTwilightReality(g,p)?'Listen to '+actor.name:'TALK TO '+actor.name.toUpperCase()):'';
 }
 
 export function interactQuidditchScene(g,p){

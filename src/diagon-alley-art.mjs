@@ -1,4 +1,5 @@
 import {assembleOllivanders,drawOllivandersSubject} from './diagon-wand-shop.mjs';
+import {inTwilightReality} from './twilight-reality.mjs';
 import {PLAYER_RENDER_SIZE} from './render-settings.mjs';
 import {
  ALLEY,ALLEY_PATHS,NOCTURNE_STREETS,ALLEY_SHOPS,ALLEY_CLOSED_FRONTAGES,OLLIVANDERS_PASSAGE,NOCTURNE_CONNECTOR,
@@ -6,7 +7,7 @@ import {
 } from './diagon-alley.mjs';
 import {drawPortal} from './portal-art.mjs';
 import {drawStoragePortals} from './storage-portals.mjs';
-import {drawSnowyOwl} from './snowy-owl-art.mjs';
+import {drawExpeditionCompanion,expeditionCompanionSubjects} from './expedition-companion-art.mjs';
 import {assembleAlleyShop} from './diagon-shop-scenes.mjs';
 import {drawAlleyPaving,drawNocturnePaving,streetLamp,drawAlleyFountain,paintAlleyHeadstone,drawClosedFrontageGround,drawClosedFrontage,
  DIAGON_STREET_LAMPS,NOCTURNE_WALL_CANDLES,drawNocturneWallCandles} from './diagon-alley-street-art.mjs';
@@ -20,6 +21,7 @@ import {drawActorGameplayFx} from './gameplay-fx.mjs';
 import {activePatronuses} from './patronus.mjs';
 import {drawSwimmer,drawBreath} from './swim-render.mjs';
 import {drawPortalFlash} from './portal-transition.mjs';
+import {drawTwilightWorld} from './twilight-reality-art.mjs';
 import {queueAlleyStreetProps} from './diagon-alley-props.mjs';
 import {shape} from './diagon-shop-brush.mjs';
 import {alleyResidentsFor,drawAlleyResidentActivity} from './diagon-residents.mjs';
@@ -30,7 +32,6 @@ import {drawMageGardenGround,queueMageGarden,insideMageGarden} from './diagon-ma
 import {queueNocturneSpiderStall} from './nocturne-spider-merchant.mjs';
 import {nocturneDuelLootHint,queueNocturneDarkWizards} from './nocturne-dark-wizard-art.mjs';
 import {NOCTURNE_EDGE_FRONTAGES} from './nocturne-edge-frontages.mjs';
-import {queueHunterOwlPets} from './hunter-pet-render.mjs';
 import {queueAlleyGardenProps} from './diagon-garden-props.mjs';
 import {queueDiagonCritters} from './diagon-critter-art.mjs';
 import {nocturneCatFor,NOCTURNE_RAT_HOLES} from './diagon-garden-cats.mjs';
@@ -49,7 +50,7 @@ const curbOpenings={west:[...shopCurbOpenings('west'),GARDEN_STREET_CURB_OPENING
  [OLLIVANDERS_PASSAGE.y+3,OLLIVANDERS_PASSAGE.y+OLLIVANDERS_PASSAGE.h-3]],
  east:[...shopCurbOpenings('east'),[NOCTURNE_CONNECTOR.y+2,NOCTURNE_CONNECTOR.y+NOCTURNE_CONNECTOR.h-2]]};
 function text(c,t,x,y,size=14,color='#eee0b4'){c.font=`${size}px Georgia`;c.textAlign='center';c.fillStyle=color;c.fillText(t,x,y);c.textAlign='start';}
-export function drawAlleyGate(c,g){const a=alleyGate(g);if(!a)return;const t=g.trainTest,open=t.alleyOpened,progress=open?Math.min(1,(t.time-t.alleyOpenedAt)/.65):0;
+export function drawAlleyGate(c,g,visible){const a=alleyGate(g);if(!a||visible&&!visible(a,148))return;const t=g.trainTest,open=t.alleyOpened,progress=open?Math.min(1,(t.time-t.alleyOpenedAt)/.65):0;
  c.save();c.translate(Math.round(a.x),Math.round(a.y));
  paintDiagonBrickWing(c,-141,9,55,45);paintDiagonBrickWing(c,86,9,55,45);
  shape(c,'#33423966',[[-92,-3],[-72,-18],[78,-15],[102,-3],[98,18],[72,29],[-81,24],[-96,13]]);
@@ -81,7 +82,8 @@ export function drawAlleyGate(c,g){const a=alleyGate(g);if(!a)return;const t=g.t
 }
 const alleyFrontages=[...ALLEY_CLOSED_FRONTAGES,...NOCTURNE_EDGE_FRONTAGES];
 
-export function drawDiagonAlley(renderer,g,w,h){const c=renderer.ctx,t=g.trainTest,cam=renderer.camera;
+export function drawDiagonAlley(renderer,g,w,h,party=g.players.filter(p=>!p.room)){const c=renderer.ctx,t=g.trainTest,cam=renderer.camera;
+ const staffed=!inTwilightReality(g);
  const halfWidth=w/(2*cam.zoom),halfHeight=h/(2*cam.zoom);
  const bounds={left:cam.x-halfWidth,right:cam.x+halfWidth,top:cam.y-halfHeight,bottom:cam.y+halfHeight};
  const visible=(x,y,padX,padY)=>Math.abs(x-cam.x)<halfWidth+padX&&Math.abs(y-cam.y)<halfHeight+padY;
@@ -109,9 +111,11 @@ export function drawDiagonAlley(renderer,g,w,h){const c=renderer.ctx,t=g.trainTe
  if(alleyCat&&visible(alleyCat.x,alleyCat.y,35,48))objects.push({depth:alleyCat.y,player:alleyCat,size:36});
  if(visible(8000,4163,90,115))objects.push({depth:4183,paint:()=>drawAlleyFountain(c,g.time)});
  queueAlleyStreetProps(c,g.time,visible,objects);
- queueNocturneSpiderStall(c,g,visible,objects);
- queueHunterOwlPets(c,g,visible,objects);
- queueNocturneDarkWizards(c,g,visible,objects,renderer.animator,bounds);
+ queueNocturneSpiderStall(c,g,visible,objects,staffed);
+ for(const companion of expeditionCompanionSubjects(g,actor=>visible(actor.x,actor.y,80,100))){
+  objects.push({depth:companion.depth,companion});
+ }
+ if(staffed)queueNocturneDarkWizards(c,g,visible,objects,renderer.animator,bounds);
  queueNocturneGraves(c,g,visible,objects);
  queueAlleyWayfinding(c,visible,objects);
  queueNocturneConnectorWall(c,visible,objects);
@@ -124,8 +128,8 @@ export function drawDiagonAlley(renderer,g,w,h){const c=renderer.ctx,t=g.trainTe
   objects.push({depth:frontage.y+frontage.halfDepth,paint:()=>drawClosedFrontage(c,frontage)});
  }
  for(const s of shops){
-  if(s.id==='ollivanders')assembleOllivanders(c,s,g,objects);
-  else assembleAlleyShop(c,s,g,objects,renderer.animator);
+  if(s.id==='ollivanders')assembleOllivanders(c,s,g,objects,staffed);
+  else assembleAlleyShop(c,s,g,objects,renderer.animator,staffed);
  }
  drawOllivandersPassage(c,OLLIVANDERS_PASSAGE,visible);
  drawDiagonFootprints(c,g,visible);
@@ -136,13 +140,12 @@ export function drawDiagonAlley(renderer,g,w,h){const c=renderer.ctx,t=g.trainTe
   if(visible(x,y,34,73))objects.push({depth:y,paint:()=>streetLamp(c,x,y,district,g.time)});
  for(const candle of NOCTURNE_WALL_CANDLES)
   if(visible(candle.x,candle.y,24,52))objects.push({depth:candle.y+4,paint:()=>drawNocturneWallCandles(c,candle,g.time)});
- const actors=[...g.players.filter(p=>!p.room),...alleyResidentsFor(g)];
+ const actors=staffed?[...party,...alleyResidentsFor(g)]:party;
  for(const p of actors)if(visible(p.x,p.y,80,100))objects.push({depth:p.y,player:gardenBenchActor(g,p)});
- for(const e of g.enemies||[])if(e.borginReflection&&(e.hp>0||(e.deathTimer||0)<1.7)&&visible(e.x,e.y,64,85)){
+ if(staffed)for(const e of g.enemies||[])if(e.borginReflection&&(e.hp>0||(e.deathTimer||0)<1.7)&&visible(e.x,e.y,64,85)){
   objects.push({depth:e.y,player:e,size:PLAYER_RENDER_SIZE});
  }
  for(const a of activePatronuses(g))if(visible(a.x,a.y,80,100))objects.push({depth:a.y,player:a,size:43});
- for(const a of g.stationOwls||[])if(!a.hidden&&visible(a.x,a.y,80,100))objects.push({depth:a.y,owl:a});
  const lighting=drawAlleyStreetLighting(c,renderer,g,bounds,visible,{
   lamps:DIAGON_STREET_LAMPS,candles:NOCTURNE_WALL_CANDLES,
   shops,facades:alleyFrontages,nocturnePaths:nocturnePaving,actors,paths:ALLEY_PATHS,
@@ -151,6 +154,7 @@ export function drawDiagonAlley(renderer,g,w,h){const c=renderer.ctx,t=g.trainTe
  renderer.animator.lighting=lighting;
  try{
  for(const a of objects.sort((a,b)=>a.depth-b.depth)){
+  if(a.companion){drawExpeditionCompanion(c,a.companion,g.time,PLAYER_RENDER_SIZE);continue;}
   if(a.paint)a.paint();
   if(a.shopAsset)drawOllivandersSubject(c,a);
   if(a.player?.visitorCreature){
@@ -163,11 +167,10 @@ export function drawDiagonAlley(renderer,g,w,h){const c=renderer.ctx,t=g.trainTe
    if(inGardenPond(a.player))drawSwimmer(c,a.player,g.time,paint);
    else {
     const conversation=a.player.residentId==='hermione'?g.players.find(p=>p.ui?.alleyResident===a.player.id)?.ui:undefined;
-    paintDiagonVisitorForm(c,a.player,g.time,size,paint,false,conversation);
+    paintDiagonVisitorForm(c,a.player,g.time,size,paint,false,conversation,g.time,renderer.animator);
    }
    drawActorGameplayFx(c,g,a.player,size,'front');
   }
-  if(a.owl)drawSnowyOwl(c,a.owl,g.time);
  }
  }finally{renderer.animator.lighting=priorLight;}
  renderer.drawCombatEffects(g);
@@ -175,15 +178,16 @@ export function drawDiagonAlley(renderer,g,w,h){const c=renderer.ctx,t=g.trainTe
  drawNocturneStreetFog(c,g,bounds,nocturnePaving);
  drawAlleyDust(c,g.time,bounds,{paths:ALLEY_PATHS,insideNocturne,zoom:cam.zoom});
  for(const p of g.players)if(inGardenPond(p)&&visible(p.x,p.y,30,34))drawBreath(c,p);
- drawAlleyResidentActivity(c,g,visible);
+ if(staffed)drawAlleyResidentActivity(c,g,visible,bounds,party);
  drawStoragePortals(c,g,d=>visible(d.x,d.y,70,70));
  drawPortal(c,{...ALLEY.entry,color:DIAGON_PORTAL_COLOR,forestTravel:true},g.time,'RETURN');text(c,'Return to Jungle Ruins station',8000,5725,12);
  c.restore();
+ drawTwilightWorld(renderer,g,w,h);
  const nearWorkshop=g.players.some(p=>shops.some(s=>Math.hypot(p.x-s.x,p.y-s.y)<188));
  if(!nearWorkshop&&!g.players.some(p=>insideMageGarden(p.x,p.y))){
   const nocturne=g.players.some(p=>insideNocturne(p.x,p.y));
   rect(c,16,16,244,46,nocturne?'#252337e8':'#152b2ce8');c.font='17px Georgia';c.fillStyle='#edddb2';c.fillText(nocturne?'Nocturne Alley':'Diagon Alley',27,36);
-  c.font='10px system-ui';c.fillText('Walk into a shop · Interact to browse',27,51);
+  c.font='10px system-ui';c.fillText(staffed?'Walk into a shop · Interact to browse':'Return through the golden arch',27,51);
  }
  for(const p of g.players){
   const seated=activeGardenBench(g,p),loot=seated?'':nocturneDuelLootHint(g,p);

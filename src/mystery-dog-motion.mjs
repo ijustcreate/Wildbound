@@ -1,5 +1,6 @@
 import {poseAt} from './player-motion.mjs';
 import {ikChain, solveTwoBone} from './ik.mjs';
+import {companionVisualActor} from './companion-locomotion.mjs';
 
 const TAU = Math.PI * 2;
 const sides = ['L', 'R'];
@@ -115,6 +116,57 @@ function stridePose(phase, action) {
   return pose;
 }
 
+function strafePose(phase, direction) {
+  const angle = phase * TAU;
+  const lean = direction * (.65 + .55 * Math.cos(angle * 2));
+  const rise = -.95 + Math.sin(angle * 2) * .38;
+  const pose = {...rest};
+  for (const joint of ['pelvis', 'chest', 'neck', 'tag', 'tailBase']) {
+    pose[joint] = offset(rest[joint], lean, 0, rise);
+  }
+  setHead(pose, .04);
+  setTail(pose, -lean * .2, -lean * .27);
+  for (const [index, side] of sides.entries()) {
+    const stagger = (direction < 0 ? index : 1 - index) * .5;
+    const [frontX, frontZ] = step(phase + stagger, .64, 3.3, 3.2);
+    const [rearX, rearZ] = step(phase + stagger + .22, .65, 2.7, 2.6);
+    pose[`shoulder${side}`] = offset(rest[`shoulder${side}`], lean, 0, rise);
+    pose[`hip${side}`] = offset(rest[`hip${side}`], lean, 0, rise);
+    const front = offset(rest[`frontPaw${side}`], direction * frontX, -.8, frontZ);
+    const rear = offset(rest[`rearPaw${side}`], direction * rearX, 0, rearZ);
+    setLegs(pose, side, front, rear, [-2, 3]);
+  }
+  return pose;
+}
+
+function swimmingPose(phase, forward, side) {
+  const angle = phase * TAU;
+  const effort = Math.abs(forward) + Math.abs(side);
+  const bob = Math.sin(angle * 2) * (.5 + .3 * effort);
+  const roll = Math.cos(angle) * (.55 + .45 * effort);
+  const lean = side * 1.2 + roll * .76;
+  const rise = 1 + bob;
+  const pose = {...rest};
+  pose.pelvis = offset(rest.pelvis, lean * .6, 0, -1 + bob);
+  pose.chest = offset(rest.chest, lean, forward * .7, rise);
+  pose.neck = offset(rest.neck, lean, forward, rise + 1.5);
+  pose.tag = offset(rest.tag, lean, forward, rise + 1.5);
+  pose.tailBase = offset(rest.tailBase, lean * .6, 0, -1 + bob);
+  setHead(pose, .12 + .06 * Math.cos(angle));
+  setTail(pose, roll * .29 - side * .24, roll * .33 - side * .32);
+  for (const [index, leg] of sides.entries()) {
+    const paddle = angle + index * Math.PI;
+    const reach = Math.cos(paddle);
+    const scoop = Math.sin(paddle);
+    pose[`shoulder${leg}`] = offset(rest[`shoulder${leg}`], lean, forward * .7, rise);
+    pose[`hip${leg}`] = offset(rest[`hip${leg}`], lean * .6, 0, -1 + bob);
+    const front = offset(rest[`frontPaw${leg}`], side * reach * 3.5, forward * reach * 4.1, 4 + scoop * 2.9);
+    const rear = offset(rest[`rearPaw${leg}`], side * scoop * -2.6, forward * scoop * -2.6, 2.9 + reach * 1.75);
+    setLegs(pose, leg, front, rear, [-2, 3]);
+  }
+  return pose;
+}
+
 function restingPose(phase, action) {
   const sit = action === 'sit';
   const wag = action === 'wag';
@@ -141,16 +193,83 @@ function restingPose(phase, action) {
   return pose;
 }
 
+function bitePose(phase) {
+  const lunge = Math.sin(phase * Math.PI) ** 2;
+  const pose = {...rest};
+  pose.chest = offset(rest.chest, 0, 3.7 * lunge, -2.7 * lunge);
+  pose.neck = offset(rest.neck, 0, 6 * lunge, -4 * lunge);
+  setHead(pose, -.24 * lunge);
+  for (const side of sides) {
+    pose[`shoulder${side}`] = offset(rest[`shoulder${side}`], 0, 2 * lunge, -2 * lunge);
+    const front = offset(rest[`frontPaw${side}`], 0, 2.4 * lunge, 0);
+    setLegs(pose, side, front, rest[`rearPaw${side}`], [-2, 3]);
+  }
+  return pose;
+}
+
+function jumpPose(phase) {
+  if (phase === 0 || phase === 1) return rest;
+  const swell = (start, end) => phase > start && phase < end
+    ? Math.sin(Math.PI * (phase - start) / (end - start)) ** 2 : 0;
+  const gather = swell(0, .29), reach = swell(.12, .88), brace = swell(.7, 1);
+  const height = -4 * gather - 3.5 * brace;
+  const pitch = (1 - 2 * phase) * reach * 3 - brace * .6;
+  const frontHeight = height + pitch, rearHeight = height - pitch;
+  const pose = {...rest};
+  pose.pelvis = offset(rest.pelvis, 0, 0, rearHeight);
+  pose.chest = offset(rest.chest, 0, 0, frontHeight);
+  pose.neck = offset(rest.neck, 0, reach, frontHeight);
+  pose.tag = offset(rest.tag, 0, reach, frontHeight);
+  pose.tailBase = offset(rest.tailBase, 0, 0, rearHeight);
+  setHead(pose, pitch * .16 - reach * .14);
+  setTail(pose, reach * .16, reach * .24);
+  for (const [index, side] of sides.entries()) {
+    pose[`shoulder${side}`] = offset(rest[`shoulder${side}`], 0, 0, frontHeight);
+    pose[`hip${side}`] = offset(rest[`hip${side}`], 0, 0, rearHeight);
+    const front = offset(rest[`frontPaw${side}`], 0, (5 - index) * reach - gather, reach * 6);
+    const rear = offset(rest[`rearPaw${side}`], 0, (index - 4) * reach + gather * 3, reach * 4);
+    setLegs(pose, side, front, rear, [-2, 3]);
+  }
+  return pose;
+}
+
+function groundGesture(amount, {back, frontDrop, rearDrop, pitch}) {
+  if (amount === 0) return rest;
+  const pose = {...rest};
+  pose.pelvis = offset(rest.pelvis, 0, back * amount, -rearDrop * amount);
+  pose.chest = offset(rest.chest, 0, back * amount, -frontDrop * amount);
+  pose.neck = offset(rest.neck, 0, back * amount, -frontDrop * amount);
+  pose.tag = offset(rest.tag, 0, back * amount, -frontDrop * amount);
+  pose.tailBase = offset(rest.tailBase, 0, back * amount, -rearDrop * amount);
+  setHead(pose, pitch * amount);
+  setTail(pose, -.24 * amount, -.3 * amount);
+  for (const side of sides) {
+    pose[`shoulder${side}`] = offset(rest[`shoulder${side}`], 0, back * amount, -frontDrop * amount);
+    pose[`hip${side}`] = offset(rest[`hip${side}`], 0, back * amount, -rearDrop * amount);
+    const front = offset(rest[`frontPaw${side}`], 0, frontDrop * amount * .38, 0);
+    const rear = offset(rest[`rearPaw${side}`], 0, -rearDrop * amount * .19, 0);
+    setLegs(pose, side, front, rear, [-2, 3]);
+  }
+  return pose;
+}
+
+function snackPose(phase) {
+  const bow = Math.sin(Math.PI * phase) ** 2;
+  const chew = .07 * Math.sin(phase * TAU * 5);
+  return groundGesture(bow, {back: -.8, frontDrop: 7, rearDrop: 1.1, pitch: -.95 + chew});
+}
+
 // Store original motion as the same per-joint delta keys the native timeline
 // reads. A looping clip omits the repeated terminal sample.
-function makeClip(cycle, length, sample) {
+function makeClip(cycle, length, sample, loop = true) {
+  const frameSpan = loop ? length : length - 1;
   return {
     length,
-    fps: length / cycle,
-    loop: true,
+    fps: frameSpan / cycle,
+    loop,
     keys: Array.from({length}, (_, frame) => ({
       frame,
-      joints: Object.fromEntries(Object.entries(sample(frame / length)).map(([name, point]) => [name, delta(point, rest[name])])),
+      joints: Object.fromEntries(Object.entries(sample(frame / frameSpan)).map(([name, point]) => [name, delta(point, rest[name])])),
     })),
   };
 }
@@ -169,8 +288,83 @@ export const MYSTERY_DOG_RIG = {
     walk: makeClip(gaits.walk.cycle, 28, phase => stridePose(phase, 'walk')),
     trot: makeClip(gaits.trot.cycle, 18, phase => stridePose(phase, 'trot')),
     run: makeClip(gaits.run.cycle, 16, phase => stridePose(phase, 'run')),
+    strafe_left: makeClip(.72, 20, phase => strafePose(phase, -1)),
+    strafe_right: makeClip(.72, 20, phase => strafePose(phase, 1)),
+    walk_backwards: makeClip(1.05, 28, phase => stridePose(1 - phase, 'walk')),
+    swim_idle: makeClip(1.45, 24, phase => swimmingPose(phase, 0, 0)),
+    swim: makeClip(.78, 22, phase => swimmingPose(phase, 1, 0)),
+    swim_backwards: makeClip(.94, 22, phase => swimmingPose(phase, -1, 0)),
+    swim_left: makeClip(.88, 22, phase => swimmingPose(phase, 0, -1)),
+    swim_right: makeClip(.88, 22, phase => swimmingPose(phase, 0, 1)),
+    bite: makeClip(.34, 9, bitePose, false),
+    jump: makeClip(.54, 15, jumpPose, false),
+    hurt: makeClip(.2, 7, phase => groundGesture(Math.sin(phase * Math.PI),
+      {back: -4, frontDrop: 2.1, rearDrop: 1.4, pitch: .24}), false),
+    downed: makeClip(.45, 12, phase => groundGesture(phase * phase * (3 - 2 * phase),
+      {back: -1.5, frontDrop: 11.8, rearDrop: 10.8, pitch: -.81}), false),
+    eat: makeClip(1, 21, snackPose, false),
   },
 };
+
+function movementDirection(actor) {
+  const ahead = actor.moveX * actor.faceX + actor.moveY * actor.faceY;
+  const right = actor.moveX * actor.faceY - actor.moveY * actor.faceX;
+  if (Math.abs(right) > Math.abs(ahead)) return right > 0 ? 'right' : 'left';
+  return ahead < 0 ? 'backwards' : 'forward';
+}
+
+function movementClip(actor, animationAction, stride) {
+  const {length} = MYSTERY_DOG_RIG.clips[animationAction];
+  // Keep the same cycle phase when a change in pace selects another gait.
+  const playerFrame = (actor.step || 0) * length / (.13 * stride);
+  return {...actor, animationAction, playerFrame, poseTime: undefined};
+}
+
+export function mysteryDogVisualActor(actor, {ownerDistance = 0} = {}) {
+  if (actor.hp <= 0) {
+    const poseTime = actor.downedRemaining == null ? 1 : Math.min(1, (60 - actor.downedRemaining) / .45);
+    return {...actor, animationAction: 'downed', playerFrame: undefined, poseTime};
+  }
+  if (actor.hit > 0) {
+    return {...actor, animationAction: 'hurt', playerFrame: undefined, poseTime: Math.max(0, 1 - actor.hit / .2)};
+  }
+  if (actor.controlledAttack?.nativeAction === 'bite') {
+    const {aimX, aimY} = actor.controlledAttack;
+    return {...actor, faceX: aimX, faceY: aimY, animationAction: 'bite', playerFrame: undefined};
+  }
+  const hopProgress = actor.trainPetHop?.progress;
+  if (actor.hp > 0 && actor.jumpHeight > 0 && Number.isFinite(hopProgress)) {
+    return {...actor, animationAction: 'jump', playerFrame: undefined, poseTime: hopProgress};
+  }
+  if (actor.attack > 0 || actor.jumpHeight > 0) {
+    const action = companionVisualActor(actor, MYSTERY_DOG_RIG);
+    if (action.animationAction === 'bite' || action.animationAction === 'jump') return action;
+  }
+  if (!actor.hunterPet) return actor;
+  if (actor.flash > 0 || actor.frozen > 0) {
+    return {...actor, animationAction: actor.swimming ? 'swim_idle' : 'idle', playerFrame: undefined, poseTime: undefined};
+  }
+  if (actor.swimming) {
+    if (!actor.moving) return {...actor, animationAction: 'swim_idle', playerFrame: undefined, poseTime: undefined};
+    const direction = movementDirection(actor);
+    return movementClip(actor, direction === 'forward' ? 'swim' : `swim_${direction}`, 60);
+  }
+  if (Object.hasOwn(MYSTERY_DOG_RIG.clips, actor.animationAction)) return actor;
+  if (actor.moving) {
+    const direction = movementDirection(actor);
+    if (direction === 'backwards') return movementClip(actor, 'walk_backwards', 90);
+    if (direction !== 'forward') return movementClip(actor, `strafe_${direction}`, 90);
+    const speed = actor.locomotionSpeed ?? actor.speed ?? 150;
+    const action = speed <= 100 ? 'walk' : speed >= 175 || ownerDistance > 105 ? 'run' : 'trot';
+    return movementClip(actor, action, 90);
+  }
+  if (actor.heartTime > 2) {
+    return {...actor, animationAction: 'eat', playerFrame: undefined, poseTime: Math.max(0, 3 - actor.heartTime)};
+  }
+  if (actor.heartTime > 0) return {...actor, animationAction: 'wag'};
+  if (actor.ownerIdle >= 5 && ownerDistance < 62) return {...actor, animationAction: 'sit'};
+  return {...actor, animationAction: 'idle'};
+}
 
 export function sampleMysteryDogPose(actor, time = 0) {
   const {clips} = MYSTERY_DOG_RIG;

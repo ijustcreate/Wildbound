@@ -1,9 +1,11 @@
-import {vehicleWaterTarget,startVehicleSplash,tickVehicleWaterParticles} from './vehicle-water.mjs';
+import {groundVehicleSurface,vehicleWaterTarget,startVehicleSplash,tickVehicleWaterParticles} from './vehicle-water.mjs';
 import {waterAt,isShallow,propBase} from './environment.mjs';
 import {setTreeFallDirection} from './tree-fall.mjs';
 import {damageStructureVehicle} from './structure-destruction.mjs';
 import {damageEnemy} from './enemy-damage.mjs';
 import {stationaryCreature} from './stationary-creatures.mjs';
+import {mysteryMachineFootprintWet} from './mystery-machine.mjs';
+import {setHouseDoorOpen} from './house-door-motion.mjs';
 
 export const VEHICLE_SEATS=Object.freeze([
  {id:'driver',label:'Driver',side:'left',x:-22,y:-34},
@@ -34,7 +36,10 @@ export function houseVehicleEntry(g,p){
 }
 export function interactHouseVehicle(g,p){return enterOrExitHouseVehicle(g,p);}
 export function tryInstallVehiclePart(g,p,index){const item=p.inventory?.[index],v=vehicleForPoint(g,p);if(item?.type!=='car_engine_part'||!v||!v.hoodOpen||v.enginePartInstalled)return false;item.qty--;if(item.qty<=0)p.inventory[index]=null;v.enginePartInstalled=true;g.message('Optional engine spare fitted. The car is ready to drive.');g.onSound?.('repairDone',v);g.persist?.();return true;}
-export function houseVehicleForPlayer(g,p){return (g.house?.vehicles||[]).find(v=>Object.values(v.seats||{}).includes(p.id)||v.occupiedBy===p.id)||null;}
+export function houseVehicleForPlayer(g,p){
+ return (g.house?.vehicles||[]).find(v=>Object.values(v.seats||{}).includes(p.id)||v.occupiedBy===p.id)||
+  (p.vehicleId&&(g.relicHovercars||[]).find(v=>v.id===p.vehicleId&&(v.occupiedBy===p.id||Object.values(v.seats||{}).includes(p.id))))||null;
+}
 export function vehicleDriver(g,v){const id=occupiedSeats(v).driver||v.occupiedBy;return (g.players||[]).find(p=>p.id===id)||null;}
 export function vehicleSeatForPlayer(v,p){return Object.entries(v.seats||{}).find(([,id])=>id===p.id)?.[0]||null;}
 export function vehiclePassengers(g,v){return Object.entries(v.seats||{}).filter(([seat])=>seat!=='driver').map(([,id])=>g.players.find(p=>p.id===id)).filter(Boolean);}
@@ -55,7 +60,7 @@ export function enterOrExitHouseVehicle(g,p){
  const vehicle=entry.vehicle,seats=occupiedSeats(vehicle),seat=entry.seat.id;
  seats[seat]=p.id;p.vehicleId=vehicle.id;p.vehicleSeat=seat;p.x=vehicle.x;p.y=vehicle.y;p.moving=false;vehicle.occupiedBy=seats.driver||null;if(seat==='driver'){vehicle.hoodOpen=false;vehicle.engineOn=true;vehicle.engineWarning=false;vehicle.keyWarning=false;vehicle.engineStart=.35;g.onSound?.('engineStart',vehicle);}p.jumpHeight=0;p.jumpVelocity=0;p.jumpHeld=false;p.dashTime=0;p.dashRecovery=0;p.charge=0;p.bowAiming=false;p.swimming=false;delete p.queuedAttack;g.message(seat==='driver'?'You are driving. Stick left/right: steer. Bottom face: gas. Left face: reverse gas. Opposite pedal brakes before changing direction. Keyboard: W/S gas and brake/reverse; A/D steer.':'Passenger seat occupied. Aim and fire through the window.');return true;
 }
-export function toggleGarageDoor(g,p){const b=(g.house?.furniture||[]).find(f=>f.kind==='garage_button'&&distance(p,{x:f.x+f.w/2,y:f.y+f.h/2})<58);if(!b)return false;const d=(g.house?.doors||[]).find(d=>d.kind==='garage');if(!d)return false;d.open=!d.open;g.message(d.open?'Garage door opened.':'Garage door closed.');g.onSound?.(d.open?'doorOpen':'doorClose',p);return true;}
+export function toggleGarageDoor(g,p){const b=(g.house?.furniture||[]).find(f=>f.kind==='garage_button'&&distance(p,{x:f.x+f.w/2,y:f.y+f.h/2})<58);if(!b)return false;const d=(g.house?.doors||[]).find(d=>d.kind==='garage'&&!d.destroyed);if(!d)return false;setHouseDoorOpen(d,!d.open,g.time||0);g.message(d.open?'Garage door opened.':'Garage door closed.');g.onSound?.(d.open?'doorOpen':'doorClose',p);return true;}
 export function vehicleMotion(g,p,input,dt){
  const v=houseVehicleForPlayer(g,p);if(!v||vehicleDriver(g,v)!==p)return {dx:0,dy:0};
  if(v.submerging){v.speed=0;v.engineOn=false;return {dx:0,dy:0};}
@@ -63,7 +68,7 @@ export function vehicleMotion(g,p,input,dt){
  const gas=pad?clamp(input.vehicleGas||0,0,1):Math.max(0,keyboard);
  const brake=pad?clamp(input.vehicleBrake||0,0,1):Math.max(0,-keyboard);
  const reversing=pad?brake>gas:keyboard<0;
- const steer=clamp(input.x||0,-1,1),water=waterAt(g,v.x,v.y),deep=water==='water',shallow=isShallow(water);
+ const steer=clamp(input.x||0,-1,1),water=groundVehicleSurface(g,v.x,v.y),deep=water==='water',shallow=isShallow(water);
  v.speed??=0;v.heading??=0;v.wheelAngle??=0;
  const wantsPower=pad?gas>0||brake>0:keyboard!==0;
  if(wantsPower&&!v.engineOn){
@@ -82,7 +87,7 @@ export function vehicleMotion(g,p,input,dt){
   v.speed=clamp(v.speed+targetSign*(reversing?(v.reverseAcceleration||95):(v.acceleration||150))*power*dt,-(v.reverseSpeed||105),v.maxSpeed||280);
  }else v.speed*=Math.exp(-(v.coastDrag||1.8)*dt);
  if(Math.abs(v.speed)<.1)v.speed=0;
- if(shallow||deep)v.speed*=Math.exp(-(deep?3.5:1.8)*dt);
+ if(!v.hover&&(shallow||deep))v.speed*=Math.exp(-(deep?3.5:1.8)*dt);
  v.reverse=v.speed<-.1;
  const maxSteer=(v.maxSteer??.58)/(1+Math.abs(v.speed)/240);
  v.wheelAngle+=(steer*maxSteer-v.wheelAngle)*(1-Math.exp(-dt*(v.steeringResponse||8)));
@@ -101,6 +106,7 @@ export function vehicleMotion(g,p,input,dt){
 export function vehicleColliderBlocked(g,p,x,y){
  const v=houseVehicleForPlayer(g,p);if(!v)return false;
  const a=v.heading||0,r=(v.w||96)*.42,axle=(v.h||144)*.24;
+ if(v.groundOnly&&mysteryMachineFootprintWet(g,x,y,a,v.w,v.h))return true;
  return [-axle,0,axle].some(offset=>g.blocked(x-Math.sin(a)*offset,y+Math.cos(a)*offset,r,false,true,false,0,0,false,p));
 }
 export function hitVehicleTree(g,p,oldX,oldY){
@@ -116,7 +122,7 @@ export function hitVehicleTree(g,p,oldX,oldY){
 export function syncHouseVehicle(g,p){const v=houseVehicleForPlayer(g,p);if(!v)return;v.x=p.x;v.y=p.y;v.moving=Math.abs(v.speed||0)>5;p.faceX=Math.sin(v.heading||0);p.faceY=-Math.cos(v.heading||0);v.occupants={...occupiedSeats(v)};}
 export function tickVehicleEffects(g,v,dt){
  v.waterProbe=Math.max(0,(v.waterProbe||0)-dt);
- if(v.waterProbe===0&&v.occupiable!==false&&(v.submerging||waterAt(g,v.x,v.y)==='water')){
+ if(v.waterProbe===0&&v.occupiable!==false&&(v.submerging||groundVehicleSurface(g,v.x,v.y)==='water')){
   const target=vehicleWaterTarget(g,v);v.waterProbe=.3;if(target){v.waterEntry={fromX:v.x,fromY:v.y,fromHeading:v.heading||0,...target,progress:0};v.submerging=true;v.occupiable=false;v.engineOn=false;v.moving=false;}
   if(v.submerging)g.message?.('The car is sinkingâ€¦');
  }

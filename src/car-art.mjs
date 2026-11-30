@@ -1,6 +1,6 @@
 import {drawPixelShadedCar} from './car-pixel-shader.mjs';
 import {drawCarRoof} from './car-roof.mjs';
-import {drawVehicleWater} from './vehicle-water.mjs';
+import {drawVehicleWater,groundVehicleDeckHeight} from './vehicle-water.mjs';
 import {timeOfDay} from './night-cycle.mjs';
 import {carCabinWindows,carInteriorImage} from './car-interior.mjs';
 export {carOccupantActor} from './car-interior.mjs';
@@ -21,6 +21,8 @@ export function vehicleReflectionColors(v,g){const key=Math.floor(v.x/24)+':'+Ma
 function glass(c,v,g,corners){const poly=corners.map(p=>carProject(v,...p));paint(c,poly,palette.glass);return {poly,reflect(){const colors=vehicleReflectionColors(v,g);c.save();c.globalAlpha*=.14;for(let y=0;y<4;y++)for(let x=0;x<8;x++){const point=(u,t)=>corners[0].map((n,i)=>(n*(1-u)+corners[1][i]*u)*(1-t)+(corners[3][i]*(1-u)+corners[2][i]*u)*t);paint(c,[[x/8,y/4],[(x+1)/8,y/4],[(x+1)/8,(y+1)/4],[x/8,(y+1)/4]].map(([u,t])=>carProject(v,...point(u,t))),colors[y*8+x]);}c.restore();}};}
 export function drawCar(c,v,g){
  if(!(v.sink>=1)){
+  const deck=v.submerging?0:groundVehicleDeckHeight(g,v.x,v.y);
+  if(deck){c.save();c.translate(0,-deck);}
   const w=v.w||96,h=v.h||144;
   paint(c,[[-w*.39,-h*.5],[w*.39,-h*.5],[w*.47,-h*.43],[w*.47,h*.43],[w*.38,h*.5],[-w*.38,h*.5],[-w*.47,h*.43],[-w*.47,-h*.43]].map(([x,y])=>carProject(v,x+3,y+5,0)),'#10282155');
   if(timeOfDay(g||{})==='night'&&!(v.sink>0)){c.save();c.globalAlpha*=.10;for(const side of[-1,1]){const x=side*w*.31;paint(c,[[x-4,-h*.515,20],[x-23,-h*1.35,0],[x+23,-h*1.35,0],[x+4,-h*.515,20]].map(p=>carProject(v,...p)),'#f5e4ad');}c.restore();}
@@ -28,6 +30,7 @@ export function drawCar(c,v,g){
   // Effect timers and tracks change while parked; only shell inputs invalidate it.
   const cacheKey=occupied?null:JSON.stringify([v.x,v.y,v.w,v.h,v.heading,v.hoodOpen,v.braking,v.sink,v.wheelAngle,v.wheelRotation,vehicleReflectionColors(v,g)]);
   drawPixelShadedCar(c,v,g,drawCarShell,{cacheKey});
+  if(deck)c.restore();
  }
  drawVehicleWater(c,v);
 }

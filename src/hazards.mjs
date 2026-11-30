@@ -10,6 +10,8 @@ import { creatures } from "./definitions.mjs";
 import {stampedeDestruction,tickDestruction} from './structure-destruction.mjs';
 import {heatGround} from './terrain-fire.mjs';
 import {meltSnowAt} from './snow-surface.mjs';
+import {ignite,tickActorBurns} from './burn-status.mjs';
+export {ignite} from './burn-status.mjs';
 export const HAZARD_EVENTS = [
  {name:'A bargain with the bushes',type:'merchant',kind:'merchant',count:0,weight:5,verse:'A hat, a horse, a fire so bright.\nTrade well before they leave tonight.',tip:'Marlow Moss has set up camp away from the board. He stays until this map ends.'},
  {name:'The dunes take flight',type:'sandstorm',kind:'sandstorm',environment:'desert',count:0,weight:7,duration:45,intensity:1,verse:'The desert shakes its golden mane.\nHold fast until the dunes are tame.',tip:'Sand sweeps across the dunes. Stay together until the storm passes.'},
@@ -72,11 +74,6 @@ export function initHazards(g) {
   g.firePatches = [];
   g.fireParticles = [];
   g.impBombs=[];g.impFireCircles=[];
-}
-export function ignite(target, duration = 2, damage = 3) {
-  target.burning = Math.max(target.burning || 0, duration);
-  target.burnDamage = Math.max(target.burnDamage || 0, damage);
-  target.burnTick ??= 0.5;
 }
 export function firePatch(g, x, y, life = 2.6, damage = 3) {
   meltSnowAt(g,x,y,16);
@@ -156,21 +153,21 @@ export function startHazard(g, event) {
   }
   return false;
 }
-export function tickHazards(g, dt) {
-  tickDestruction(g,dt);
-  tickMerchant(g,dt);
-  tickSnow(g,dt);
+export function tickElementalFireballs(g,dt,duelOnly=false) {
   for (const b of g.fireballs || []) {
+    const sparring=b.owner!=null&&g.trainTest?.hogwartsDuellingClub?.match?.opponentId===b.owner;
+    if(duelOnly&&!sparring)continue;
     const fromX=b.x,fromY=b.y;
     if(!advanceShot(g,b,dt,3))continue;
-    if(!b.ice&&!b.water){const steps=Math.max(1,Math.ceil(Math.hypot(b.x-fromX,b.y-fromY)/8));for(let i=0;i<=steps;i++)heatGround(g,fromX+(b.x-fromX)*i/steps,fromY+(b.y-fromY)*i/steps);}
+    if(!sparring&&!b.ice&&!b.water){const steps=Math.max(1,Math.ceil(Math.hypot(b.x-fromX,b.y-fromY)/8));for(let i=0;i<=steps;i++)heatGround(g,fromX+(b.x-fromX)*i/steps,fromY+(b.y-fromY)*i/steps);}
     b.life -= dt;
     b.trail -= dt;
     const cold=!!(b.ice||b.water);
     if (b.trail <= 0) {
-      if(!cold&&!b.friendly)firePatch(g, b.x, b.y, 2, b.burnDamage);
+      if(!sparring&&!cold&&!b.friendly)firePatch(g, b.x, b.y, 2, b.burnDamage);
       b.trail = 0.14;
       if(cold)g.effects.push({x:b.x,y:b.y,life:.35,radius:5,color:'#a7edff'});
+      else if(sparring)g.effects.push({x:b.x,y:b.y,life:.18,radius:4,color:'#fb9749'});
       else g.fireParticles.push({ x: b.x, y: b.y, life: 0.5, smoke: false });
     }
     if(b.friendly){
@@ -186,21 +183,29 @@ export function tickHazards(g, dt) {
         !isCharmed(p) &&
         !p.room &&
         p.hp > 0 &&
+        (!sparring||g.trainTest.hogwartsDuellingClub.match.players.includes(p.id)) &&
         !((p.jumpHeight||0)>2 || (p.groundHeight||0)>2 || p.flying || p.flightHeight || p.roostHeight) &&
         Math.hypot(p.x - b.x, p.y - b.y) < 18 && clearShot(g,b,p)
       ) {
         if (!g.shieldBlocks(p, b) && p.invuln <= 0) {
           g.hurt(p, b.damage, b);
-          if(!cold)ignite(p, 2, b.burnDamage);
+          if(!sparring&&!cold)ignite(p, 2, b.burnDamage);
         }
         b.life = 0;
       }
     if (b.life > 0 && g.projectileBlocked(b.x, b.y, 5,true)) {
-      if(!cold)firePatch(g, b.x, b.y, 2, b.burnDamage);
+      if(!sparring&&!cold)firePatch(g, b.x, b.y, 2, b.burnDamage);
       b.life = 0;
     }
   }
   g.fireballs = (g.fireballs || []).filter((b) => b.life > 0);
+}
+
+export function tickHazards(g, dt) {
+  tickDestruction(g,dt);
+  tickMerchant(g,dt);
+  tickSnow(g,dt);
+  tickElementalFireballs(g,dt);
   for (const f of g.firePatches || []) {
     f.life -= dt;
     f.tick -= dt;
@@ -226,29 +231,7 @@ export function tickHazards(g, dt) {
       }
   }
   g.firePatches = (g.firePatches || []).filter((f) => f.life > 0);
-  for (const target of [...g.players, ...g.enemies])
-    if (target.burning > 0) {
-      target.burning = Math.max(0, target.burning - dt);
-      target.burnTick = (target.burnTick || 0) - dt;
-      if (target.burnTick <= 0) {
-        if (target.hp > 0) {
-          if (g.players.includes(target))
-            g.hurt(target, target.burnDamage || 3);
-          else damageEnemy(target,target.burnDamage || 3,'fire');
-        }
-        target.burnTick = 0.5;
-      }
-      target.burnParticleTimer = (target.burnParticleTimer || 0) - dt;
-      if (target.burnParticleTimer <= 0) {
-        target.burnParticleTimer = 0.07;
-        g.fireParticles.push({
-          x: target.x + (Math.random() - 0.5) * 16,
-          y: target.y + (Math.random() - 0.5) * 14,
-          life: 0.55,
-          smoke: Math.random() < 0.35,
-        });
-      }
-    }
+  tickActorBurns(g,dt);
   for (const f of g.fireParticles) f.life -= dt;
   g.fireParticles = g.fireParticles.filter((f) => f.life > 0);
   if (g.weather) {
@@ -401,15 +384,7 @@ export function drawWeather(ctx, g, w, h) {
   ctx.fillText((g.weather.type==='thunderstorm'?'THUNDERSTORM':'MONSOON')+" · "+severity+" · "+Math.ceil(g.weather.life)+"s", 12, 65);
   if(g.weather.type==='thunderstorm'&&(g.time%9<.08||(g.time%9>.2&&g.time%9<.25))){ctx.fillStyle='#e9f5ff30';ctx.fillRect(0,0,w,h);}
 }
-export function drawHazards(ctx, g) {
-  for (const f of g.firePatches || []) {
-    ctx.fillStyle = f.color ? f.color+"50" : "#9c3b2670";
-    ctx.fillRect(f.x, f.y, 32, 32);
-    ctx.fillStyle = f.color || (Math.sin(g.time * 12 + f.x) > 0 ? "#ff9b3c" : "#f05b2d");
-    ctx.fillRect(f.x + 7 + Math.floor((g.time * 9 + f.y) % 9), f.y + 12, 10, 8);
-    ctx.fillStyle = f.color ? "#e9c5ff" : "#ffd45d";
-    ctx.fillRect(f.x + 12, f.y + 8, 5, 9);
-  }
+export function drawElementalFireballs(ctx,g) {
   for (const b of g.fireballs || []) {
     if(b.ice||b.water){
       ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.atan2(b.vy,b.vx));
@@ -425,6 +400,18 @@ export function drawHazards(ctx, g) {
     ctx.arc(b.x, b.y, 4, 0, Math.PI * 2);
     ctx.fill();
   }
+}
+
+export function drawHazards(ctx, g) {
+  for (const f of g.firePatches || []) {
+    ctx.fillStyle = f.color ? f.color+"50" : "#9c3b2670";
+    ctx.fillRect(f.x, f.y, 32, 32);
+    ctx.fillStyle = f.color || (Math.sin(g.time * 12 + f.x) > 0 ? "#ff9b3c" : "#f05b2d");
+    ctx.fillRect(f.x + 7 + Math.floor((g.time * 9 + f.y) % 9), f.y + 12, 10, 8);
+    ctx.fillStyle = f.color ? "#e9c5ff" : "#ffd45d";
+    ctx.fillRect(f.x + 12, f.y + 8, 5, 9);
+  }
+  drawElementalFireballs(ctx,g);
   for (const c of g.lava) {
     ctx.fillStyle =
       c.life <= 0

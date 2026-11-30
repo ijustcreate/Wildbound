@@ -1,4 +1,5 @@
 import {honeyCatMotion,defaultHoneyCat,replaceHoneyCat,drawHoneyCat} from './honey-cat.mjs';
+import {redwoodBearMotion,defaultRedwoodBearMotion,replaceRedwoodBearMotion,drawRedwoodBearRig} from './redwood-bear-motion.mjs';
 import {fireflyMotion,defaultFireflyMotion,replaceFireflyMotion,drawFireflyRig} from './firefly-motion.mjs';
 import {shoreGoblinMotion,defaultShoreGoblinMotion,replaceShoreGoblinMotion,drawShoreGoblin} from './shore-goblin-motion.mjs';
 import {reaperMotion,defaultReaperMotion,replaceReaperMotion,drawReaper} from './reaper-motion.mjs';
@@ -77,8 +78,28 @@ import { CREATURE_PACK_SUBJECTS } from './creature-packs/index.mjs';
 import {ARENA_SUBJECTS} from './tv-arena-creatures.mjs';
 import {defaultLagoonMermaidMotion,lagoonMermaidMotion,replaceLagoonMermaidMotion} from './lagoon-mermaid-rig.mjs';
 import {drawLagoonMermaidRig} from './lagoon-mermaid-art.mjs';
+import {defaultPintoHorseMotion,pintoHorseMotion,replacePintoHorseMotion} from './pinto-horse-rig.mjs';
+import {drawPintoHorse} from './pinto-horse-art.mjs';
 export const RIG_SUBJECTS = {
+  redwood_bear: {
+    name: 'Redwood bear / quadruped',
+    data: redwoodBearMotion,
+    defaults: defaultRedwoodBearMotion,
+    replace: replaceRedwoodBearMotion,
+    draw: (c, actor, time, model, pose)=>drawRedwoodBearRig(c,{...actor,atOrigin:true,noShadow:true},time,model,pose),
+    sprite: 'redwood_bear',
+    selected: 'head',
+    palette: Object.keys(redwoodBearMotion.palette),
+    shapeKeys: Object.keys(redwoodBearMotion.shape),
+    tracks: ['frontPawL','frontPawR','rearPawL','rearPawR','jaw'],
+    clip: 'walk',
+    scale: 6,
+  },
   ...ARENA_SUBJECTS,
+  pinto_horse:{name:'Pinto horse / articulated flight',data:pintoHorseMotion,defaults:defaultPintoHorseMotion,
+    replace:replacePintoHorseMotion,draw:drawPintoHorse,sprite:'pinto_horse',selected:'wingWristR',
+    palette:Object.keys(pintoHorseMotion.palette),shapeKeys:Object.keys(pintoHorseMotion.shape),
+    tracks:['frontHoofL','rearHoofR','head','tailTip','wingWristR','wingTipR'],clip:'fly',scale:4},
   lagoon_mermaid:{name:'Lagoon mermaid / articulated tail',data:lagoonMermaidMotion,defaults:defaultLagoonMermaidMotion,
     replace:replaceLagoonMermaidMotion,draw:drawLagoonMermaidRig,sprite:'lagoon_mermaid',selected:'tailMid',
     palette:Object.keys(lagoonMermaidMotion.palette),shapeKeys:Object.keys(lagoonMermaidMotion.shape),

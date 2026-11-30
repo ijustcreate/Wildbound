@@ -1,20 +1,24 @@
 // One drain promise covers every snapshot requested while a write is active.
 // Keep runtime status outside game snapshots so saving cannot dirty itself.
-export function createSaveCoordinator(write, { onChange = () => {}, now = Date.now } = {}) {
+export function createSaveCoordinator(write, { onChange = () => {}, now = Date.now, writeEncoded = false } = {}) {
   const state = { saving: false, error: null, requested: 0, committed: 0, savedAt: null };
-  let pending = null, task = null, committedBody = null, invalidRevision = 0;
+  let pending = null, task = null, committed = null, invalidRevision = 0;
   const publish = () => onChange({ ...state });
   function fail(error) {
     invalidRevision=++state.requested;
     state.error=error?.message||String(error);
     publish();return Promise.reject(error);
   }
-  function save(data) {
-    let body;
-    try { body = JSON.stringify(data); }
+  function save(data, destination) {
+    let body, payload;
+    try {
+      body = JSON.stringify(data);
+      if (typeof body !== 'string') throw Error('Invalid checkpoint data');
+      if (!task && committed?.body === body && committed.destination === destination && !state.error) return Promise.resolve();
+      payload = writeEncoded ? body : JSON.parse(body);
+    }
     catch (error) { return fail(error); }
-    if (!task && body === committedBody && !state.error) return Promise.resolve();
-    pending = { body, data: JSON.parse(body), revision: ++state.requested };
+    pending = { body, payload, destination, revision: ++state.requested };
     state.saving = true;
     publish();
     if (task) return task;
@@ -24,8 +28,8 @@ export function createSaveCoordinator(write, { onChange = () => {}, now = Date.n
         const next = pending;
         pending = null;
         try {
-          await write(next.data);
-          committedBody = next.body;
+          await write(next.payload, next.destination);
+          committed = { body: next.body, destination: next.destination };
           state.committed = next.revision;
           state.savedAt = now();
           if(next.revision>=invalidRevision){state.error = null;failure = null;}

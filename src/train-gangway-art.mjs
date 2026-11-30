@@ -1,9 +1,11 @@
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 import {trainWorld} from './train-track.mjs';
 
-export function drawTrainGangway(ctx,a,b){
+export function drawTrainGangway(ctx,a,b,bounds){
  const at=(c,x,y,z)=>{const p=trainWorld(c,x,y,z);return {x:Math.round(p.x),y:Math.round(p.y-p.z)};};
  const p=[at(a,a.length/2-4,-12,20),at(b,-b.length/2+4,-12,20),at(b,-b.length/2+4,12,20),at(a,a.length/2-4,12,20)];
+ if(bounds&&(p.every(q=>q.x+1<bounds.left)||p.every(q=>q.x-1>bounds.right)||
+             p.every(q=>q.y+6<bounds.top)||p.every(q=>q.y-1>bounds.bottom)))return;
  const mix=(a,b,t)=>({x:Math.round(a.x+(b.x-a.x)*t),y:Math.round(a.y+(b.y-a.y)*t)});
  // A shallow steel bridge with hinged tread plates, staying at the existing
  // walking height. No new rails or collision volumes block a jump off.

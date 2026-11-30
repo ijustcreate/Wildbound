@@ -4,13 +4,14 @@ import {drawTracks} from './environment.mjs';
 import {drawRealmSprite,REALM_COLORS} from './realm-art.mjs';
 import { buildCreationMenu } from './creation-menu.mjs';
 import {drawLobbyBackdrop} from './lobby-backdrop.mjs';
-import {drawLobbyCeilingWash,drawLobbyCastShadow,drawLobbyActorShadow} from './lobby-lighting.mjs';
-import {LOBBY_FLOOR} from './lobby-geometry.mjs';
+import {drawLobbyCeilingWash,drawLobbyCastShadow,drawLobbyActorShadow,drawLobbyFootShadows} from './lobby-lighting.mjs';
+import {LOBBY_DESK_BELL,LOBBY_FLOOR} from './lobby-geometry.mjs';
+import {LOBBY_OUTSIDE,LOBBY_ROOM_ART_BOUNDS} from './lobby-room-art.mjs';
 import { Animator } from './animation.mjs';
 import {characterLightingFrame} from './character-lighting.mjs';
 import {resizeGameSurface,LOBBY_PLAYER_SIZE} from './render-settings.mjs';
 import {drawLobbyBoard} from './lobby-board.mjs';
-import {drawLobbyMapTable,drawLobbyDifficultyTotem,drawLobbyDiceTray,drawLobbyExplorerStation,drawLobbyTargetLever,drawLobbyDeskBell,drawLobbyFireplace,drawLobbyHopFurniture,drawLobbyPlayBall} from './lobby-prop-art.mjs';
+import {drawLobbyMapTable,drawLobbyDifficultyTotem,drawLobbyDiceTray,drawLobbyExplorerStation,drawLobbyTargetLever,drawLobbyDeskBell,drawLobbyFireplace,drawLobbyHopFurniture,drawLobbyHopFurnitureShadow,drawLobbyPlayBall} from './lobby-prop-art.mjs';
 import {applyCelShading} from './cel-shading.mjs';
 import {drawBansheeSteps} from './banshee-steps.mjs';
 import {drawEmbeddedArrow,groupLodgedArrows,drawFlyingArrow,arrowVisualAngle,drawArrowTrail} from './embedded-arrow.mjs';
@@ -45,9 +46,9 @@ import {drawItem} from './item-art.mjs';
 import {blankExplorerPreview} from './blank-explorer.mjs';
 import {EXPLORER_PRESET} from './appearance.mjs';
 import {LOBBY_FIREPLACE_GOAL,LobbyFireplaceBall} from './lobby-fireplace-ball.mjs';
-import {LOBBY_HOP_FURNITURE,LobbyFurnitureStreaks} from './lobby-furniture-streak.mjs';
+import {LOBBY_HOP_FURNITURE,LobbyFurnitureStreaks,lobbyHopSeatAt} from './lobby-furniture-streak.mjs';
+import {hasLobbyFlooPowder,lobbyFlooDestinations} from './lobby-floo.mjs';
 
-const DESK_BELL={id:'desk-bell',name:'Desk bell',x:120,y:280,reach:62};
 export const LOBBY_OBJECTS = [
   {id:'environment',name:'Map table',x:625,y:548},
   {id:'difficulty',name:'Difficulty totem',x:955,y:165},
@@ -57,11 +58,12 @@ export const LOBBY_OBJECTS = [
   {id:'character-station',name:'Explorer station',x:635,y:165},
   {id:'television',name:'Arcade TV',x:785,y:165},
   {id:'starter-chest',name:'Starter chest',x:950,y:548},
-  DESK_BELL,
+  LOBBY_DESK_BELL,
 ];
 const HOP_PROPS=LOBBY_HOP_FURNITURE.map(f=>({id:f.id,depth:f.y+f.h,furniture:f}));
 const FIREPLACE_PROP={id:'fireplace',depth:LOBBY_FIREPLACE_GOAL.y+2};
 const LOBBY_SCENE_PROPS=[...LOBBY_OBJECTS,...HOP_PROPS,FIREPLACE_PROP];
+const FLOO_HEARTH={id:'floo-destinations',x:LOBBY_FIREPLACE_GOAL.x,y:LOBBY_FIREPLACE_GOAL.y+15,reach:38};
 const LOOK_PRESETS = [
   EXPLORER_PRESET,
   { skin:'#865437', shirt:'#d3b562', pants:'#49372d', shoes:'#272c35', hair:'curls', hairColor:'#272c35' },
@@ -103,8 +105,10 @@ export function moveLobbyCharacter(s,input,dt){
   s.step+=moved*.13;
 }
 export function lobbyCamera(width,height){
-  const zoom=Math.min(Math.max(1,width)/1024,Math.max(1,height)/592);
-  return {x:516,y:324,zoom};
+  const {left,top,right,bottom}=LOBBY_ROOM_ART_BOUNDS;
+  const gutter=Math.min(10,Math.round(Math.min(width,height)*.012));
+  const zoom=Math.min(Math.max(1,width-2*gutter)/(right-left),Math.max(1,height-2*gutter)/(bottom-top));
+  return {x:(left+right)/2,y:(top+bottom)/2,zoom};
 }
 export class LobbyState {
   constructor(){
@@ -154,7 +158,7 @@ export class PlayableLobby {
     root.querySelector('.party-help').textContent=this.defaultHelp;
     this.canvas.onclick=e=>{
       const p=this.getGame().players.find(p=>p.device==='keyboard');if(!p)return;
-      const r=this.canvas.getBoundingClientRect(),view=this.view||{x:512,y:310,zoom:r.width/1024};
+      const r=this.canvas.getBoundingClientRect(),view=lobbyCamera(r.width,r.height);
       const x=view.x+(e.clientX-r.left-r.width/2)/view.zoom,y=view.y+(e.clientY-r.top-r.height/2)/view.zoom;
       if(this.boardReadyMenuOpen||this.tvWildbound||this.television.players.has(p.id)||this.state.members.get(p.id)?.panel||p.room||p.lobbyDisconnected)return;
       const o=this.interactionFor(p);
@@ -164,6 +168,7 @@ export class PlayableLobby {
   }
   configurePractice(){
     this.practice.onSound=this.sound;
+    this.practice.bindBallTarget(this.state.fireplaceBall);
     this.practice.persist=()=>{
       const game=this.getGame();
       for(const a of this.practice.players){
@@ -176,6 +181,11 @@ export class PlayableLobby {
     };
     this.practice.onLobbyPickup=actor=>{const p=this.getGame().players.find(p=>p.id===actor.id);if(p){p.inventory=structuredClone(actor.inventory);p.field=structuredClone(actor.field);this.getGame().persist();}};
     this.practice.onPetFeed=(a,food)=>{const p=this.getGame().players.find(p=>p.id===a.id);return !!p&&take(p.inventory,food);};
+    this.getGame().companionCareTarget=p=>{
+      if(this.getGame().phase!=='lobby')return null;
+      const player=this.practice.players.find(actor=>actor.id===p.id);
+      return player?{game:this.practice,player}:null;
+    };
     this.getGame().canDropLobbyItem=p=>!!this.state.members.get(p.id)?.spawned;
     this.getGame().dropLobbyItem=(p,type,qty,metadata)=>this.dropItem(p,type,qty,metadata);
   }
@@ -183,10 +193,75 @@ export class PlayableLobby {
   interactionFor(p){
     const s=this.state.members.get(p.id);
     const station=this.state.nearest(p,this.television?.controllers),ball=this.state.fireplaceBall;
+    if(this.canUseFloo(p))return FLOO_HEARTH;
     if(!s?.spawned||!ball.canKick(s))return station;
     const {x,y}=ball;
     if(station&&Math.hypot(s.x-station.x,s.y-station.y)<=Math.hypot(s.x-x,s.y-y))return station;
     return {id:'fireplace-ball',x,y};
+  }
+  canUseFloo(p){
+    const member=this.state.members.get(p.id);
+    return member?.spawned&&!this.state.flooTrip&&this.state.fireplaceBall.lit&&hasLobbyFlooPowder(p)&&
+      lobbyObjectInReach(FLOO_HEARTH,member);
+  }
+  showFlooPanel(p,panel,focus=0){
+    const member=this.state.members.get(p.id);
+    member.panel=panel;member.focus=focus;
+    this.renderPanel(p);
+  }
+  requestFlooTrip(player,destination){
+    if(!this.canUseFloo(player))return this.close(player);
+    const players=this.getGame().players;
+    if(players.some(p=>!p.profileId||!this.state.members.get(p.id)?.spawned||p.lobbyDisconnected||p.device?.startsWith('net:'))){
+      this.showFlooError(player,'Every local explorer needs a selected character and an active controller or keyboard.');
+      return;
+    }
+    this.state.invalidate(players);
+    this.state.flooTrip={game:this.getGame(),player,destination,voters:players.map(p=>({player:p,device:p.device,accepted:p===player}))};
+    this.showFlooPanel(player,'floo-wait');
+    this.advanceFlooTrip();
+  }
+  showFlooError(player,message){
+    const member=this.state.members.get(player.id);
+    if(!member)return;
+    member.flooError=message;
+    this.showFlooPanel(player,'floo-destinations');
+  }
+  closeFlooTrip(trip,message){
+    if(this.state.flooTrip!==trip)return;
+    delete this.state.flooTrip;
+    for(const {player} of trip.voters){
+      if(this.state.members.get(player.id)?.panel?.startsWith('floo-'))this.close(player);
+    }
+    if(message&&this.canUseFloo(trip.player))this.showFlooError(trip.player,message);
+  }
+  voteFlooTrip(player,accepted){
+    const trip=this.state.flooTrip;
+    const vote=trip?.voters.find(voter=>voter.player===player&&voter.device===player.device);
+    if(!vote||trip.starting)return;
+    if(!accepted){this.closeFlooTrip(trip,'Floo trip canceled.');return;}
+    vote.accepted=true;
+    this.showFlooPanel(player,'floo-wait');
+    this.advanceFlooTrip();
+  }
+  advanceFlooTrip(){
+    const trip=this.state.flooTrip;
+    if(!trip||trip.starting)return;
+    const game=this.getGame();
+    if(game!==trip.game||game.players.length!==trip.voters.length||trip.voters.some(({player,device})=>
+      !game.players.includes(player)||player.device!==device||player.lobbyDisconnected||!this.state.members.get(player.id)?.spawned)){
+      this.closeFlooTrip(trip,'The party changed. Choose a destination again.');
+      return;
+    }
+    for(const {player,accepted} of trip.voters){
+      const member=this.state.members.get(player.id);
+      if(!accepted&&!member.panel&&!player.ui&&!player.room)this.showFlooPanel(player,'floo-vote',1);
+    }
+    if(trip.voters.some(voter=>!voter.accepted))return;
+    trip.starting=true;
+    this.startWilds(trip.player,()=>this.closeFlooTrip(trip),{flooDestinationId:trip.destination.id}).then(result=>{
+      if(this.state.flooTrip===trip)this.closeFlooTrip(trip,result?.reason||'The fireplace could not open a route.');
+    });
   }
   dropItem(player,type,qty,metadata={}){const member=this.state.members.get(player.id);if(!member?.spawned)return false;return this.practice.dropLoot(member.x,member.y,type,qty,player.name+' dropped',true,metadata);}
   returnFromTv(){
@@ -224,14 +299,18 @@ export class PlayableLobby {
     const canvasBounds=this.canvas.getBoundingClientRect(),view=lobbyCamera(canvasBounds.width,canvasBounds.height);
     const viewportKey=[bounds.width,bounds.height,canvasBounds.left-bounds.left,canvasBounds.top-bounds.top,canvasBounds.width,canvasBounds.height].join('|');
     const resized=viewportKey!==this.panelViewportKey;
-    const key=[viewportKey,players.length,...open.map(p=>`${p.id}:${this.state.members.get(p.id)?.panel}`)].join('|');
+    const shortExpedition=p=>this.nodes.get(p.id)?.matches('.expedition-menu:not(.is-classic)');
+    const key=[viewportKey,players.length,...open.map(p=>`${p.id}:${this.state.members.get(p.id)?.panel}:${shortExpedition(p)}`)].join('|');
     if(key===this.panelLayoutKey)return;
     this.panelViewportKey=viewportKey;
     const expeditionGrid=open.length>1&&open.every(p=>this.state.members.get(p.id)?.panel==='environment');
+    const pairedCreators=open.length===2&&open.every(p=>this.state.members.get(p.id)?.panel==='create');
+    const emptyChooserSize={width:284,height:300},savedChooserSize={width:340,height:520};
+    const chooserSize=p=>this.nodes.get(p.id).classList.contains('empty-chooser')?emptyChooserSize:savedChooserSize;
     this.panels.classList.toggle('expedition-grid',expeditionGrid);
     const layout=planPlayerPanels(players,open,bounds.width,bounds.height,{
-      width:p=>this.state.members.get(p.id)?.panel==='environment'?440:this.state.members.get(p.id)?.panel==='board'?300:['choose','confirm-delete'].includes(this.state.members.get(p.id)?.panel)?340:this.state.members.get(p.id)?.panel==='create'?540:280,
-      height:p=>this.state.members.get(p.id)?.panel==='dice-count'?280:this.state.members.get(p.id)?.panel==='environment'?780:this.state.members.get(p.id)?.panel==='board'?310:this.state.members.get(p.id)?.panel==='create'?560:this.state.members.get(p.id)?.panel==='choose'&&!this.available(p).length?410:['choose','confirm-delete'].includes(this.state.members.get(p.id)?.panel)?520:390,
+      width:p=>this.state.members.get(p.id)?.panel==='environment'?440:this.state.members.get(p.id)?.panel==='board'?300:['choose','confirm-delete'].includes(this.state.members.get(p.id)?.panel)?chooserSize(p).width:this.state.members.get(p.id)?.panel==='create'?540:280,
+      height:p=>this.state.members.get(p.id)?.panel==='dice-count'?280:this.state.members.get(p.id)?.panel==='environment'?780:this.state.members.get(p.id)?.panel==='board'?310:this.state.members.get(p.id)?.panel==='create'?560:['choose','confirm-delete'].includes(this.state.members.get(p.id)?.panel)?chooserSize(p).height:390,
     });
     if(expeditionGrid){
       const columns=bounds.width>=720?2:1,rows=Math.ceil(open.length/columns),gap=10,rosterHeight=78;
@@ -240,14 +319,19 @@ export class PlayableLobby {
       const left=(bounds.width-columns*width-(columns-1)*gap)/2;
       open.forEach((p,i)=>layout.set(p.id,{width,height,x:left+(i%columns)*(width+gap),y:rosterHeight+gap+Math.floor(i/columns)*(height+gap)}));
     }
+    if(pairedCreators){
+      const gap=8,width=Math.min(540,(bounds.width-3*gap)/2),height=Math.min(560,bounds.height-2*gap);
+      open.forEach((p,index)=>layout.set(p.id,{width,height,x:index===0?gap:bounds.width-gap-width,y:gap}));
+    }
     for(const p of open){
       const box=layout.get(p.id),panel=this.nodes.get(p.id);
+      if(shortExpedition(p))box.height=Math.round(box.height*2/3);
       const chooser=['choose','confirm-delete'].includes(this.state.members.get(p.id)?.panel);
-      const cardHeight=panel.classList.contains('empty-chooser')?410:520;
+      const {width:cardWidth,height:cardHeight}=chooserSize(p);
       // Compact the card in small windows without letting its text become tiny.
-      const scale=chooser?Math.max(.8,Math.min(1,bounds.width/960,bounds.height/640,box.width/340,box.height/cardHeight)):1;
+      const scale=chooser?Math.max(.8,Math.min(1,bounds.width/960,bounds.height/640,box.width/cardWidth,box.height/cardHeight)):1;
       if(chooser){
-        const width=Math.min(box.width,340*scale),height=Math.min(box.height,cardHeight*scale);
+        const width=Math.min(box.width,cardWidth*scale),height=Math.min(box.height,cardHeight*scale);
         if(box.side==='right')box.x+=box.width-width;
         if([2,3].includes(players.indexOf(p)%4))box.y+=box.height-height;
         box.width=width;box.height=height;
@@ -270,7 +354,7 @@ export class PlayableLobby {
       }
       panel.style.position='absolute';panel.style.boxSizing='border-box';
       // A viewport resize must be immediate; party joins may still animate docks.
-      if(resized||expeditionGrid)panel.style.transition='none';else panel.style.removeProperty('transition');
+      if(resized||expeditionGrid||pairedCreators)panel.style.transition='none';else panel.style.removeProperty('transition');
       panel.style.zoom=String(scale);
       panel.style.left=box.x/scale+'px';panel.style.top=box.y/scale+'px';
       panel.style.width=box.width/scale+'px';panel.style.height=box.height/scale+'px';panel.style.maxHeight=box.height/scale+'px';
@@ -279,9 +363,17 @@ export class PlayableLobby {
   }
   open(p,panel){
     const s=this.state.members.get(p.id);if(!s?.spawned||p.ui)return;
+    if(panel==='floo-destinations'){
+      if(!this.canUseFloo(p))return;
+      delete s.flooError;
+      this.showFlooPanel(p,panel);
+      this.sound?.('ui');
+      return;
+    }
     if(panel==='desk-bell'){
+      if(this.practice.time-this.state.bellRangAt<.65)return;
       this.state.bellRangAt=this.practice.time;
-      this.sound?.('lobbyBell',DESK_BELL);
+      this.sound?.('lobbyBell',LOBBY_DESK_BELL);
       return;
     }
     if(panel==='fireplace-ball'){
@@ -325,6 +417,7 @@ export class PlayableLobby {
   }
   isPlayingTelevision(device){const player=this.getGame().players.find(p=>p.device===device);return !!player&&!!this.television?.players.has(player.id);}
   openBoardReadyMenu(player){
+    if(this.state.flooTrip)return;
     if(player)player.ready=false;
     this.state.countdown=null;this.boardReadyMenuOpen=true;
     if(!this.boardReadyNode)this.renderBoardReadyMenu();
@@ -491,6 +584,31 @@ export class PlayableLobby {
       panel.append(info);
       button(p.ready?'Cancel readiness':'Ready',()=>{p.ready=!p.ready;this.close(p);});
       button('Not yet',()=>this.close(p));
+    }else if(s.panel==='floo-destinations'){
+      heading.textContent='Floo Powder';
+      const text=document.createElement('p');
+      text.textContent='Choose a fireplace to start a fresh expedition in The Wilds. The trip uses one pinch of your Floo Powder.';
+      panel.append(text);
+      for(const destination of lobbyFlooDestinations(p,this.getGame().players)){
+        const option=button(destination.label,()=>this.requestFlooTrip(p,destination));
+        option.dataset.flooDestination=destination.id;
+        option.disabled=!!destination.disabled;
+        if(destination.detail)option.title=destination.detail;
+      }
+      button('Stay here',()=>this.close(p));
+      error.textContent=s.flooError||'';
+    }else if(s.panel==='floo-vote'||s.panel==='floo-wait'){
+      const trip=this.state.flooTrip;
+      heading.textContent=s.panel==='floo-vote'?'Start The Wilds?':'Floo Powder';
+      const text=document.createElement('p');
+      text.textContent=s.panel==='floo-vote'?
+        `${trip.player.name} is going to ${trip.destination.label}. Do you want to start The Wilds here?`:
+        `Waiting for the party to agree to start at ${trip.destination.label}.`;
+      panel.append(text);
+      if(s.panel==='floo-vote'){
+        button('Yes',()=>this.voteFlooTrip(p,true)).dataset.flooVote='yes';
+        button('No',()=>this.voteFlooTrip(p,false)).dataset.flooVote='no';
+      }else button('Cancel',()=>this.voteFlooTrip(p,false));
     }else if(s.panel==='environment'){
       buildExpeditionMenu({panel,member:s,player:p,game:this.getGame(),select:document.getElementById('environment'),mode:document.getElementById('map-mode'),details:MAP_DETAILS,drawIcon:(...args)=>this.drawMapIcon(...args),highlight:()=>{if(panel.isConnected)this.highlight(p);},close:()=>this.close(p),accept:draft=>{
         const game=this.getGame();
@@ -499,10 +617,10 @@ export class PlayableLobby {
         const environment=draft.wild?'house':draft.map,mapMode=draft.boundless?'boundless':'bounded';
         const modeChanged=game.houseWorldsEnabled!==draft.wild;
         const environmentChanged=env.value!==environment, mapModeChanged=mode.value!==mapMode;
-        const dailyChanged=draft.daily?game.dailyExpedition?.day!==draft.dailyDay:!!game.dailyExpedition;
-        if(dailyChanged){
-          game.seed=draft.daily?draft.dailySeed:Math.floor(game.random()*1000000);
-          game.dailyExpedition=draft.daily?{day:draft.dailyDay,seed:draft.dailySeed}:null;
+        const hadLegacyDaily=!!game.dailyExpedition;
+        if(hadLegacyDaily){
+          game.seed=Math.floor(game.random()*1000000);
+          delete game.dailyExpedition;
           game.generatedEnvironment=null;
         }
         game.houseWorldsEnabled=draft.wild;
@@ -511,7 +629,7 @@ export class PlayableLobby {
         localStorage.setItem('wildbound-mode',draft.wild?'on':'off');
         if(environmentChanged)env.dispatchEvent(new Event('change'));
         if(mapModeChanged)mode.dispatchEvent(new Event('change'));
-        if((modeChanged||dailyChanged)&&!environmentChanged&&!mapModeChanged)this.state.invalidate(game.players);
+        if((modeChanged||hadLegacyDaily)&&!environmentChanged&&!mapModeChanged)this.state.invalidate(game.players);
         this.close(p);this.refreshMapMenus();this.sync();
       }});
     }else{
@@ -609,7 +727,8 @@ export class PlayableLobby {
     if(panel.creationNavigate){panel.creationNavigate({x,y,accept,back,adjust,rotate});return;}
     if(back){
       this.sound?.('cancel');
-      if(s.panel==='confirm-delete'||s.panel==='create'){s.panel='choose';s.focus=null;this.renderPanel(p);}
+      if(s.panel==='floo-vote'||s.panel==='floo-wait')this.voteFlooTrip(p,false);
+      else if(s.panel==='confirm-delete'||s.panel==='create'){s.panel='choose';s.focus=null;this.renderPanel(p);}
       else if(s.panel==='choose')this.closeCharacterPicker(p);
       else this.close(p);
       return;
@@ -683,6 +802,7 @@ export class PlayableLobby {
   }
   update(dt,inputs,blocked=false){
     this.sync();blocked=blocked||this.boardReadyMenuOpen;const players=this.getGame().players;
+    if(!blocked)this.advanceFlooTrip();
     if(this.tvWildbound){
       const game=this.getGame();
       // Runtime link is deliberately non-enumerable: never save the TV simulation.
@@ -821,7 +941,7 @@ export class PlayableLobby {
     if(this.petHudClock>.25&&this.area&&typeof document!=='undefined'){
       this.petHudClock=0;let hud=this.area.querySelector('.lobby-pets');
       if(!hud){hud=document.createElement('div');hud.className='lobby-pets';this.area.append(hud);}
-      if(!hud.contains(document.activeElement)){hud.replaceChildren();for(const a of this.practice.players){const card=petCard(this.practice,a);if(card){const owner=document.createElement('small');owner.textContent=a.name+"’s companion";card.prepend(owner);hud.append(card);}}}
+      if(!hud.contains(document.activeElement)){hud.replaceChildren();for(const a of this.practice.players){const card=petCard(a);if(card){const owner=document.createElement('small');owner.textContent=a.name+"’s companion";card.prepend(owner);hud.append(card);}}}
     }
     if(!this.tvWildbound&&!blocked&&this.state.tick(dt,players))this.start();
     this.draw();
@@ -892,10 +1012,10 @@ export class PlayableLobby {
     this.root?.classList.toggle('lobby-exploring',this.getGame().players.some(p=>this.state.members.get(p.id)?.spawned));
     const c=this.canvas.getContext('2d'),{w,h,scale}=resizeGameSurface(this.canvas,c);
     if(this.tvWildbound){this.tvWildbound.draw(c,w,h,this.animator);return;}
-    // Fit the room, totem card, and lower captions. Joining never crops stations.
+    // Fit the walls and interactive floor to the lobby canvas with a narrow outer gutter.
     this.view=lobbyCamera(w*2,h*2);
     const view=this.view;this.labels=[];
-    c.fillStyle='#20292d';c.fillRect(0,0,w,h);
+    c.fillStyle=LOBBY_OUTSIDE;c.fillRect(0,0,w,h);
     c.translate(w/2,h/2);c.scale(view.zoom/2,view.zoom/2);c.translate(-view.x,-view.y);
     this.drawBackdrop(c);
     drawLobbyCeilingWash(c,LOBBY_FLOOR);
@@ -908,27 +1028,47 @@ export class PlayableLobby {
       c.fillStyle='#3b3832';c.fillRect(-65,-22,130,5);c.fillStyle='#96958b';c.fillRect(-61,-21,122,1);
       c.fillStyle='#74604a';c.fillRect(travel-3,-18,6,19);
       for(const [radius,color] of [[23,'#8d744a'],[20,'#dbca99'],[16,'#e5e1ca'],[12,'#36464c'],[9,'#598ea6'],[6,'#bf5948'],[3,'#e8bf52']]){c.fillStyle=t.flash>0&&radius===23?'#fff5b2':color;c.beginPath();c.arc(travel,0,radius,0,Math.PI*2);c.fill();}
-      c.restore();const alpha=targetReportAlpha(t);if(alpha)this.label(t.hits+' hits · '+Math.round(t.score)+' damage',t.x+(t.angle<-1?54:0),t.y+(t.angle<-1?14:30),12,'#f4efdc',500,alpha);
+      c.restore();const alpha=targetReportAlpha(t);if(alpha)this.label(t.hits+' hits · '+Math.round(t.score)+' damage',t.x+(t.angle<-1?54:0),t.y+(t.angle===Math.PI?-55:t.angle<-1?14:30),12,'#f4efdc',500,alpha);
     }
     this.drawPracticeGround(c);
     const actors=this.getGame().players.filter(p=>this.state.members.get(p.id)?.spawned&&!p.room).map(p=>this.practice.players.find(a=>a.id===p.id)||{...p,...this.state.members.get(p.id)});
+    const furniture=this.practice.house.furniture;
+    const chairShadows=new Map();
+    for(const {furniture:chair} of HOP_PROPS)drawLobbyHopFurnitureShadow(c,chair);
+    const actorEntries=actors.map(actor=>{
+      const seat=lobbyHopSeatAt(furniture,actor);
+      const elevation=(actor.groundHeight||0)+(actor.jumpHeight||0);
+      const shadowSeat=seat&&elevation>=seat.surfaceHeight?seat.id:null;
+      if(shadowSeat){
+        if(!chairShadows.has(shadowSeat))chairShadows.set(shadowSeat,[]);
+        chairShadows.get(shadowSeat).push(actor);
+      }else{
+        drawLobbyActorShadow(c,actor);
+        if(!actor.groundHeight)drawLobbyFootShadows(c,actor,this.practice.time,LOBBY_PLAYER_SIZE);
+      }
+      return {actor,shadowSeat,depth:lobbyActorDepth(actor,furniture,LOBBY_SCENE_PROPS)};
+    });
     const scene=[
       ...LOBBY_SCENE_PROPS.map(o=>({depth:lobbyPropDepth(o),object:o})),
-      ...actors.map(a=>({depth:lobbyActorDepth(a,this.practice.house.furniture,LOBBY_SCENE_PROPS),actor:a})),
+      ...actorEntries,
       {depth:this.state.fireplaceBall.y+4,ball:this.state.fireplaceBall},
     ].sort((a,b)=>a.depth-b.depth);
     for(const entry of scene){
       if(entry.ball){drawLobbyPlayBall(c,entry.ball);continue;}
       if(entry.actor){
         const actor=entry.actor,slot=this.television.players.get(actor.id)?.slot;
-        drawLobbyActorShadow(c,actor,this.practice.time,LOBBY_PLAYER_SIZE);
+        if(!entry.shadowSeat&&actor.groundHeight)drawLobbyFootShadows(c,actor,this.practice.time,LOBBY_PLAYER_SIZE);
         if(slot!==undefined)drawSeatedLobbyPlayer(c,actor,slot);
         else {paintSwordCharge(c,actor,this.practice.time);this.animator.draw(c,{...actor,kind:'player'},this.practice.time,LOBBY_PLAYER_SIZE);drawBowAim(c,actor,LOBBY_PLAYER_SIZE/48,this.practice.time,this.practice);}
         continue;
       }
       const o=entry.object;
-      if(o.furniture){drawLobbyHopFurniture(c,o.furniture);continue;}
-      if(o.id==='fireplace'){drawLobbyFireplace(c,LOBBY_FIREPLACE_GOAL,this.state.fireplaceBall.goalTime);continue;}
+      if(o.furniture){drawLobbyHopFurniture(c,o.furniture,chairShadows.get(o.id)||[],this.practice.time,LOBBY_PLAYER_SIZE);continue;}
+      if(o.id==='fireplace'){
+        const hearth=this.state.fireplaceBall;
+        drawLobbyFireplace(c,LOBBY_FIREPLACE_GOAL,hearth.goalTime,hearth.lit,this.practice.time);
+        continue;
+      }
       if(['board','starter-chest'].includes(o.id))drawLobbyCastShadow(c,o.x,o.y+12,112,22);
       if(o.id==='environment'){
         drawLobbyMapTable(c,o,this.mapPreviewEnvironment());
@@ -958,17 +1098,18 @@ export class PlayableLobby {
     for(const a of this.practice.players)if(a.hunterPet&&!this.getGame().players.find(p=>p.id===a.id)?.room)drawHunterPet(c,a.hunterPet,a,this.practice.time,48);
     this.drawPractice(c);
     for(const door of this.getGame().portals.filter(d=>d.lobby))drawPortal(c,door,this.practice.time,this.getGame().players.some(p=>{const s=this.state.members.get(p.id);return s?.spawned&&Math.hypot(s.x-door.x,s.y-door.y)<100;})?'STORAGE · WALK IN':'');
-    for(const t of this.practice.targets)for(const f of [...t.combatText].reverse()){
-      c.save();c.globalAlpha=Math.min(1,f.life/.12);c.translate(t.x,t.y-42-f.age*34-f.offset);
-      const scale=1+Math.sin(Math.min(1,f.age/.12)*Math.PI)*.25;c.scale(scale,scale);
-      c.font='bold 18px system-ui';c.textAlign='center';c.lineWidth=3;c.strokeStyle='#142021';c.fillStyle=DAMAGE_COLORS[f.type]||DAMAGE_COLORS.physical;this.label(String(Math.round(f.amount)),t.x,t.y-42-f.age*34-f.offset,18,DAMAGE_COLORS[f.type]||DAMAGE_COLORS.physical,700);c.restore();
+    const ball=this.state.fireplaceBall;
+    for(const target of [...this.practice.targets,ball])for(const hit of [...target.combatText].reverse()){
+      const above=target===ball?22:42;
+      const alpha=Math.min(1,hit.life/.12);
+      this.label(String(Math.round(hit.amount)),target.x,target.y-above-hit.age*34-hit.offset,18,DAMAGE_COLORS[hit.type]||DAMAGE_COLORS.physical,700,alpha);
     }
     for(const p of this.getGame().players){
       const s=this.state.members.get(p.id);if(!s.spawned||p.room||s.panel||p.ui||p.lobbyDisconnected)continue;
       const o=this.interactionFor(p);if(!o)continue;
       const names=controllerButtonNames(p.controllerFamily||'generic'),interact=p.device==='keyboard'?'E':names[this.getGame().mapping?.interact??3];
-      const action=o.id==='fireplace-ball'?'kick':o.id==='desk-bell'?'ring':'interact';
-      const y=o.id==='fireplace-ball'?o.y-25:lobbyLabelY(o)-18;
+      const action=o.id==='fireplace-ball'?'kick':o.id==='desk-bell'?'ring':o===FLOO_HEARTH?'use Floo Powder':'interact';
+      const y=o.id==='fireplace-ball'?o.y-25:o===FLOO_HEARTH?o.y+22:lobbyLabelY(o)-18;
       this.label(this.television.players.has(p.id)?'Walk away · leave':`${interact} · ${action}`,o.x,y,12,p.color,650);
     }
     this.drawToyLabels(actors);
@@ -998,7 +1139,7 @@ export class PlayableLobby {
     const middleSeat=LOBBY_HOP_FURNITURE[1];
     const routeX=middleSeat.x+middleSeat.w/2,routeY=middleSeat.y+middleSeat.h/2;
     if(active.some(a=>Math.hypot(a.x-routeX,a.y-routeY)<106)&&!active.some(a=>furnitureStreaks.players.get(a.id)?.count)){
-      this.label('Jump from seat to seat',routeX,routeY+41,13,'#f4efdc',650);
+      this.label('Jump from seat to seat',routeX-78,routeY+26,13,'#f4efdc',650);
     }
     for(const actor of active){
       const streak=furnitureStreaks.players.get(actor.id);
@@ -1007,7 +1148,7 @@ export class PlayableLobby {
       if(!count)continue;
       const aboveHead=actor.y-(actor.jumpHeight||0)-(actor.groundHeight||0)-53;
       const labelY=ball.canKick(actor)?Math.min(aboveHead,ball.y-43):aboveHead;
-      this.label(`${count} ${count===1?'hop':'hops'} · Best ${streak?.best??result.best}`,actor.x,labelY,13,actor.color,700);
+      this.label(`${count} ${count===1?'hop':'hops'} · Best ${streak?.best??result.best}`,Math.min(actor.x,LOBBY_FLOOR.right-71),labelY,13,actor.color,700);
     }
   }
   label(text,x,y,size=14,color='#f4efdc',weight=500,alpha=1){this.labels.push({text,x,y,size,color,weight,alpha});}

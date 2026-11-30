@@ -25,11 +25,19 @@ test('regular starter chest withdraws and deposits, retaining equipment sockets 
   assert.deepEqual(p.inventory.find(i=>i?.type==='armor_bag').contents,[{type:'hat',qty:1}]);assert.equal(p.starterChest.filter(Boolean).length,0);
   g.inventoryAction(p,'close');g.openInventory(p,'starter');assert.equal(g.storageFor(p).filter(Boolean).length,0);
 });
-test('starter chest empty slots, four-column navigation, full packs and favorites are safe',()=>{
-  const {g,p}=setup();g.openInventory(p,'starter');g.inventoryAction(p,'down');assert.equal(p.ui.index,4);g.inventoryAction(p,'prev');assert.equal(p.ui.index,3);
+test('starter chest uses eight columns and keeps full packs and favorites safe',()=>{
+  const {g,p}=setup();g.openInventory(p,'starter');g.inventoryAction(p,'down');assert.equal(p.ui.index,8);g.inventoryAction(p,'prev');assert.equal(p.ui.index,7);
   p.inventory=Array.from({length:32},()=>({type:'hat',qty:1}));const before=JSON.stringify(p.starterChest);g.inventoryAction(p,'use');assert.equal(JSON.stringify(p.starterChest),before);assert.match(p.ui.notice,/full/);
   g.inventoryAction(p,'panel:pack');p.field.favorites=['hat'];g.inventoryAction(p,'use');assert.match(p.ui.notice,/Unlock/);assert.equal(p.inventory.length,32);
   g.inventoryAction(p,'panel:chest');g.inventoryAction(p,'select:23');g.inventoryAction(p,'use');assert.equal(JSON.stringify(p.starterChest),before);
+});
+test('starter chest navigation reaches all 32 inventory slots and crosses into the matching column',()=>{
+  const {g,p}=setup();
+  g.openInventory(p,'starter');g.inventoryAction(p,'panel:pack');
+  g.inventoryAction(p,'down');assert.equal(p.ui.index,8);
+  g.inventoryAction(p,'select:23');g.inventoryAction(p,'down');assert.equal(p.ui.index,31);
+  g.inventoryAction(p,'down');assert.equal(p.ui.panel,'chest');assert.equal(p.ui.index,7);
+  g.inventoryAction(p,'up');assert.equal(p.ui.panel,'pack');assert.equal(p.ui.index,31);
 });
 test('each player owns finite starter stock, with no free refill on close, reopen or session restore',()=>{
   const {g,p,q}=setup();g.openInventory(p,'starter');g.openInventory(q,'starter');g.inventoryAction(p,'lootAll');

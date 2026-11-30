@@ -1,5 +1,6 @@
 import {cancelConductorDestination,nextTrainStation} from './train-autostop.mjs';
 import {playTrainAudio} from './train-audio.mjs';
+import {onCurrentRailService} from './railway-dual-service.mjs';
 export function trainCarName(car,short=false){return (short?{engine:'Cab',tender:'Tender',compartments:'Rooms',seats:'Seating',caboose:'Caboose'}:{engine:'Locomotive',tender:'Coal tender',compartments:'Compartment coach',seats:'Seating coach',caboose:'Caboose'})[car?.kind]||'Carriage';}
 export function emergencyTrainBrake(g,p,car){
  const t=g.trainTest;if(!t||!p.trainRide?.driving||t.driver!==p.id)return false;
@@ -24,6 +25,7 @@ export function tickTrainJourney(g,dt,previousDistance,previousRoute,engine){
 export function tickTrainRest(g,dt,cs){
  const t=g.trainTest;t.passengerRest??={};
  for(const p of g.players){const r=p.trainRide,input=t.previous.get(p.id)||{},c=r&&cs[r.car],old=t.passengerRest[p.id],damaged=old&&p.hp<old.hp-.001;
+  if(r&&!onCurrentRailService(t,r))continue;
   if(!r?.seat||!c||!['seats','compartments','caboose'].includes(c.kind)||p.hp<=0||p.hit>0||p.attack>0||!p.ui&&(input.attack||input.dodge||input.trap)||damaged){delete t.passengerRest[p.id];continue;}
   const state=t.passengerRest[p.id]??={seat:r.seat,elapsed:0,clock:0,hp:p.hp};if(state.seat!==r.seat){delete t.passengerRest[p.id];continue;}
   state.elapsed+=dt;if(state.elapsed>=3){state.resting=true;state.clock+=dt;if(state.clock>=2){state.clock-=2;if(p.hp<p.maxHp){p.hp=Math.min(p.maxHp,p.hp+1);g.effects??=[];g.effects.push({x:p.x,y:p.y-20-c.z-35,text:'+1',color:'#bbdea2',life:.8});}}}state.hp=p.hp;

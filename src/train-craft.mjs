@@ -38,7 +38,7 @@ export function paintTrainSeat(p,o,kind,P,details=true){
  for(const side of[-1,1]){const xx=x+(dy?side*(w/2-2):0),yy=y+(dx?side*(h/2-2):0);p.box(xx,yy,26,dy?3:w-4,dx?3:h-4,3,wood);p.line([[xx-(dy?0:w/2-3),yy-(dx?0:h/2-3),29],[xx+(dy?0:w/2-3),yy+(dx?0:h/2-3),29]],'#a87c56',1);}
 }
 export function paintTrainMachinery(p,car,P){
- const L=car.length,W=car.width,x0=-L*.02,x1=L*.42,{radius:R,centerZ:zc,stackTop}=trainEngineProfile(car);
+ const L=car.length,W=car.width,{rearX:x0,frontX:x1,radius:R,centerZ:zc,stackTop}=trainEngineProfile(car);
  const pipe=side=>{for(const x of[L*.04,L*.25])p.box(x,side*(R+1),zc-5,3,5,5,'#4b5655');p.line([[-L*.06,side*(R+2),zc-2],[L*.23,side*(R+2),zc-2],[L*.27,side*(R+2),zc-12],[L*.4,side*(R+2),zc-12]],shade(P.lining,.62),4);p.line([[-L*.06,side*(R+2),zc-1],[L*.23,side*(R+2),zc-1],[L*.27,side*(R+2),zc-11],[L*.4,side*(R+2),zc-11]],P.lining,2);};
  for(const x of[L*.04,L*.28])p.box(x,0,7,18,R*2+4,10,'#2e3e43',true);
  for(const side of[-1,1].filter(side=>side*Math.cos(car.a)<-1e-6))pipe(side);
@@ -142,6 +142,18 @@ export function paintTrainPartition(p,o,P,details=true){
  }
  p.wallBox(x,y,44,w,h,3,'#8d674b');
  p.wallBox(x,y,46,w,h,1,'#b08a60');
+}
+export function paintTrainPartitionSill(p,object,P,open=false){
+ const {x,y,w,h,kind}=object;
+ if(kind==='door'&&open){
+  // Flush track across the open doorway.
+  p.box(x,y,20,w,h,1,'#514039');
+  p.line([[x-w/2+1,y,21],[x+w/2-1,y,21]],shade(P.lining,.72),1);
+  return;
+ }
+ p.box(x,y,20,w,h,3,kind==='door'?'#6f4d3c':'#514039',true);
+ p.line([[x-w/2+1,y,23],[x+w/2-1,y,23]],'#95734f',1);
+ if(kind==='door')p.box(x,y,23,4,h-1,1,P.lining);
 }
 export function paintTrainCabWindows(p,car,P){
  const x=-car.length*.06+3.5;

@@ -3,6 +3,7 @@ import {QUIDDITCH_ROOM,QUIDDITCH_TEAMS} from './quidditch-layout.mjs';
 import {controllerButtonNames} from './controls.mjs';
 import {actionInputLabel} from './action-prompts.mjs';
 import {resetQuidditchMatch} from './quidditch-match.mjs';
+import {openTwilightMumble} from './twilight-npc.mjs';
 
 export const QUIDDITCH_COACH=Object.freeze({x:7830,y:5528,id:'quidditch-coach',name:'Madam Hooch',title:'Flying instructor'});
 const coach={...QUIDDITCH_COACH,sprite:'player',kind:'player',hp:1,faceX:0,faceY:1,equipment:{},
@@ -28,6 +29,7 @@ export function nearbyQuidditchTalker(g,p){
 }
 export function openQuidditchDialogue(g,p,actor){
  if(p.ui||!actor||!room(g)||!grounded(p)||!within(p,actor,43))return false;
+ if(openTwilightMumble(g,p,actor))return true;
  p.ui={shop:'npc-dialogue',ownerDevice:p.device,npcId:actor.id,quidditchTalk:actor.id,node:'hello',index:0};
  p.consumeInput=true;p.moving=false;
  g.onSound?.('ui',p);

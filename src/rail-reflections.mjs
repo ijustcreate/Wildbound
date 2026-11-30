@@ -4,7 +4,7 @@ import {railwayWater,trainWorld} from './train-track.mjs';
 import {drawWildLandsCrossing} from './wild-lands-art.mjs';
 import {WILD_BRIDGES} from './wild-lands-geography.mjs';
 
-export function paintRailReflections(c,t,cars,bounds){
+export function paintRailReflections(c,t,cars,bounds,stateForCar=()=>t,roofForCar=(car,state)=>state.roof?.[car.id]??1){
  const d=t.design;
  let bridge=0,train=0,footbridge=0;
  for(const route of [t.route,...(t.otherRoutes||[])])if(route)bridge+=drawTrackBridgeReflection(c,d,route,bounds);
@@ -18,6 +18,7 @@ export function paintRailReflections(c,t,cars,bounds){
  }
  for(const car of cars){
   if(car.sink>=1)continue;
+  const state=stateForCar(car);
   const cos=Math.cos(car.a),sin=Math.sin(car.a);
   const halfX=Math.abs(cos)*car.length/2+Math.abs(sin)*car.width/2+28;
   const halfY=Math.abs(sin)*car.length/2+Math.abs(cos)*car.width/2+28;
@@ -31,8 +32,8 @@ export function paintRailReflections(c,t,cars,bounds){
   const shear=Math.max(-.60,Math.min(.60,sin*cos*1.5)),surfaceY=car.y+5,vertical=-.58;
   c.save();
   c.transform(1,shear,0,vertical,0,surfaceY*(1-vertical)-car.x*shear);
-  drawTrainCar(c,d,car,{time:t.time,distance:t.distance,speed:t.speed,engine:t.engine,doors:t.doors,
-   roofAlpha:t.roof[car.id]??1,cocoaTaken:t.cocoaTaken,staticArt:true});
+  drawTrainCar(c,d,car,{time:t.time,distance:state.distance,speed:state.speed,engine:state.engine,doors:state.doors,
+   roofAlpha:roofForCar(car,state),cocoaTaken:state.cocoaTaken,staticArt:true});
   c.restore();
   train++;
  }

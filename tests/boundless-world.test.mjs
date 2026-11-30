@@ -76,8 +76,23 @@ test('graveyard ground paints negative/distant viewports even before the bounded
 
 test('pathfinding routes around obstacles in negative coordinates instead of clamping to the old board',async()=>{
  const {findPath}=await import('../src/navigation.mjs');const wall=(x,y)=>x>-3840&&x< -3800&&y>-3150&&y< -2900;
- const g={mapMode:'boundless',time:0,blocked:wall},e={kind:'skeleton',x:-4000,y:-3000},target={x:-3600,y:-3000};const path=findPath(g,e,target);
+ let probes=0;
+ const g={mapMode:'boundless',time:0,blocked(x,y){probes++;return wall(x,y);}},e={kind:'skeleton',x:-4000,y:-3000},target={x:-3600,y:-3000};const path=findPath(g,e,target);
  assert.ok(path.length>14);assert.ok(path.every(p=>p.x<0&&p.y<0&&!wall(p.x,p.y)));assert.ok(Math.hypot(path.at(-1).x-target.x,path.at(-1).y-target.y)<32);
+ assert.ok(probes<300,`Local detour sampled ${probes} collision cells`);
+ const firstProbes=probes;
+ assert.deepEqual(findPath(g,e,target),path);
+ assert.equal(probes,firstProbes,'Repeated routes should reuse collision samples');
+});
+
+test('a blocked route target ends hostile searches and preserves closest reachable follower steps',async()=>{
+ const {findPath}=await import('../src/navigation.mjs');
+ let probes=0;
+ const g={mapMode:'boundless',time:0,blocked(x,y){probes++;return x===208&&y===80;}},actor={kind:'skeleton',x:80,y:80},target={x:208,y:80};
+ assert.deepEqual(findPath(g,actor,target),[]);
+ assert.equal(probes,1);
+ assert.deepEqual(findPath(g,{...actor,faction:'ally'},target),[{x:112,y:80},{x:144,y:80},{x:176,y:80}]);
+ assert.ok(probes<16,`Blocked follower target sampled ${probes} collision cells`);
 });
 
 

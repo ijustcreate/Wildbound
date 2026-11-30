@@ -86,3 +86,32 @@ test('legacy East Flotsam active guards relocate while edited posts persist',()=
   assert.deepEqual(enemies.find(e=>e.id===edited.id),edited);
  }
 });
+
+test('North Flotsam on the reshaped coast preserves active and hibernated guards',()=>{
+ const g=new Game(()=>.5,{deferWorld:true}),p=g.addPlayer('keyboard','Beach explorer');
+ g.phase='play';g.persist=()=>{};
+ assert.ok(enterWildLands(g,{persistent:true}).ok);
+ const camp=MERLOCK_CAMPS.find(entry=>entry.key.endsWith('north-flotsam'));
+ const [active,sleeping]=camp.members;
+ g.trainTest.preparing=false;
+ Object.assign(p,{x:camp.x,y:camp.y-195});
+ for(let i=0;i<5;i++){g.trainTest.time+=.36;tickWildBiomeSpawns(g);}
+ assert.equal(g.enemies.filter(e=>e.merlockCamp===camp.key).length,2,'Both default posts are reachable from the new beach.');
+ const guard=g.enemies.find(e=>e.wildSpawnKey===active.key);
+ const original={x:6998,y:674};
+ const oldPost=member=>({x:member.x-camp.x+original.x,y:member.y-camp.y+original.y});
+ const oldActive=oldPost(active);
+ Object.assign(guard,{...oldActive,homeX:oldActive.x,homeY:oldActive.y,merlockCampCenter:original,hp:19});
+ delete guard.wildSpawnLayout;
+ g.enemies=g.enemies.filter(e=>e.wildSpawnKey!==sleeping.key);
+ g.trainTest.wildBiomeSpawns={...g.trainTest.wildBiomeSpawns,[sleeping.key]:{home:oldPost(sleeping),hp:17}};
+ const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
+ const t=restored.trainTest;t.preparing=false;
+ for(let i=0;i<5;i++){t.time+=.36;tickWildBiomeSpawns(restored);}
+ assert.equal(restored.enemies.filter(e=>e.merlockCamp===camp.key).length,2);
+ const posts=camp.members.map(member=>restored.enemies.find(e=>e.wildSpawnKey===member.key));
+ assert.deepEqual(posts.map(e=>({x:e.homeX,y:e.homeY,hp:e.hp,layout:e.wildSpawnLayout})),[
+  {x:active.x,y:active.y,hp:19,layout:active.layout},
+  {x:sleeping.x,y:sleeping.y,hp:17,layout:sleeping.layout},
+ ]);
+});

@@ -34,18 +34,17 @@ function tickFriendly(g,e,dt,cfg){
  // Also migrate already-charmed actors from older saved sessions.
  for(const key of ['playerFrame','animationProgress','animationTime','night'])delete e[key];
  if(e.frozen>0||owned&&!owner)return;
- const beh=e.holidayReindeer?{hunt:true,melee:true}:cfg?.behaviors||{};
+ const beh=cfg?.behaviors||{};
  let target=null,nearest=Infinity;
- if(!owner||distance(e,owner)<280)for(const q of (e.holidayReindeer?[...g.enemies,...(g.ghosts||[]).filter(a=>a.faction==='hostile'||a.wildTiger&&!a.owner)]:g.enemies)){
-  if(q===e||q.hp<=0||q.defeated||q.practiceTarget||q.faction==='ally'||creatures[q.kind]?.faction==='ally'||((q.faction==='neutral'||creatures[q.kind]?.faction==='neutral')&&!(e.holidayReindeer&&owner&&(q.killedBy===owner.id||q.id===owner.reindeerThreatId||q.id===e.reindeerTargetId))))continue;
+ if(!e.holidayReindeer&&(!owner||distance(e,owner)<280))for(const q of g.enemies){
+  if(q===e||q.hp<=0||q.defeated||q.practiceTarget||['ally','neutral'].includes(q.faction)||['ally','neutral'].includes(creatures[q.kind]?.faction))continue;
   if(owner&&distance(owner,q)>220)continue;
-  if(e.holidayReindeer&&owner&&q.killedBy!==owner.id&&q.id!==owner.reindeerThreatId&&q.id!==e.reindeerTargetId)continue;
   const d=distance(e,q);if(d<nearest){nearest=d;target=q;}
  }
- if(e.holidayReindeer&&target)e.reindeerTargetId=target.id;
+ if(e.holidayReindeer){e.attack=0;e.state='idle';e.swimming=false;delete e.reindeerTargetId;}
  const goal=target||owner;
  if(!goal)return;
- const d=distance(e,goal),stop=target?38:65;
+ const d=distance(e,goal),stop=e.holidayReindeer?32:target?38:65;
  // Owned creatures follow even when their wild species is non-hunting (for
  // example fox kits, penguins and other peaceful wildlife). Only pursue a
  // separate target when that species has its hunt behavior.

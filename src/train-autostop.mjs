@@ -1,4 +1,5 @@
 import {nearestTrainTrack} from './train-track.mjs';
+import {onCurrentRailService} from './railway-dual-service.mjs';
 
 export const CONDUCTOR_THROTTLE=2/5;
 const STATION_TOLERANCE=.005;
@@ -12,7 +13,7 @@ function distanceToStop(t,s,at,minAhead){
 export function trainRouteStations(t){
  const d=t.design,key=[d.wildStopsRevision||0,d.trackRevision||0,d.station?.x,d.station?.y,d.station?.name].join(':'),markers=d.wildLands?(d.wildStops||[]):d.station?[{...d.station,...d._stationContext}]:[];
  let cached=t.stationStopCache;if(!cached||cached.route!==t.route||cached.design!==d||cached.markers!==(d.wildLands?d.wildStops:d.station)||cached.key!==key){
-  const stops=markers.map((origin,i)=>{const q=nearestTrainTrack(t.route,origin.x,origin.y);return q.distance<=700?{id:origin.id||'station-'+i,name:origin.name||'Lakewood',s:q.s,x:q.x,y:q.y}:null;}).filter(Boolean).sort((a,b)=>a.s-b.s);
+  const stops=markers.map((origin,i)=>{const route=origin.routeId??(t.railServiceState?origin.stationRouteId:null);if(route&&route!==t.route.id)return null;const q=nearestTrainTrack(t.route,origin.x,origin.y);return q.distance<=700?{id:origin.id||'station-'+i,name:origin.name||'Lakewood',s:q.s,x:q.x,y:q.y,platform:origin.platform}:null;}).filter(Boolean).sort((a,b)=>a.s-b.s);
   cached={route:t.route,design:d,markers:d.wildLands?d.wildStops:d.station,key,stops};t.stationStopCache=cached;
  }
  return cached.stops;
@@ -33,15 +34,15 @@ export function cancelConductorDestination(t){
  return true;
 }
 
-export function requestConductorDestination(g,p,stationId){
+export function requestConductorDestination(g,p,stationId,{transfer}={}){
  const t=g.trainTest;
- if(!t?.route||t.derailed||!g.players.includes(p)||p.hp<=0||!p.trainRide)return {ok:false,message:'A passenger can request a platform from the train.'};
- if(t.driver||g.players.some(actor=>actor.trainRide?.driving))return {ok:false,message:'An explorer has the cab controls. Ask again after the controls are released.'};
+ if(!t?.route||t.derailed||!g.players.includes(p)||p.hp<=0||!onCurrentRailService(t,p.trainRide))return {ok:false,message:'A passenger can request a platform from the train.'};
+ if(t.driver||g.players.some(actor=>actor.trainRide?.driving&&onCurrentRailService(t,actor.trainRide)))return {ok:false,message:'An explorer has the cab controls. Ask again after the controls are released.'};
  if(t.railwayTicket)return {ok:false,message:'The train is serving an express call from the ticket office.'};
  const stop=trainRouteStations(t).find(marker=>marker.id===stationId);
  if(!stop)return {ok:false,message:'That station is unavailable on the active line.'};
  const brakeDistance=t.speed*t.speed/(2*t.design.brakePower),distance=distanceToStop(t,stop.s,t.distance,Math.max(4,brakeDistance+1));
- t.conductorDestination={stationId,routeId:t.route.id,distance,offset:t.routeSegments?.at(-1)?.offset||0};
+ t.conductorDestination={stationId,routeId:t.route.id,distance,offset:t.routeSegments?.at(-1)?.offset||0,...(transfer?{transfer}:{})};
  t.autoStationStop={...stop,route:t.route,distance,requested:true,conductor:true};
  t.requestedStop=true;t.engine=true;t.throttle=CONDUCTOR_THROTTLE;
  delete t.emergencyBrake;delete t.conductorWhistles;
@@ -63,7 +64,7 @@ export function unattendedTrainTarget(g){
    return t.autoStationStop;
   }
  }
- if(!t.requestedStop&&g.players.some(p=>p.hp>0&&p.trainRide)){delete t.autoStationStop;return null;}
+ if(!t.requestedStop&&g.players.some(p=>p.hp>0&&onCurrentRailService(t,p.trainRide))){delete t.autoStationStop;return null;}
  if(t.autoStationStop?.route===t.route)return t.autoStationStop;
  // Use physical stop markers, including while the last explorer is in a cave
  // or portal room. The station renderer intentionally hides surface stations
@@ -88,9 +89,19 @@ export function finishUnattendedStop(g){
  const tolerance=stop.conductor?STATION_TOLERANCE:2;
  if(t.distance<stop.distance-tolerance||stop.conductor&&t.speed>.05*t.design.brakePower)return false;
  t.distance=stop.distance;t.speed=0;t.throttle=0;t.engine=false;
- const driver=g.players.find(p=>p.id===t.driver&&p.hp>0&&p.trainRide?.driving);t.driver=driver?.id??null;
- for(const p of g.players)if(p!==driver&&p.trainRide?.driving)delete p.trainRide.driving;
- t.lastStationStop={...stop,at:t.time};t.notice='Stopped at '+stop.name+'. '+(stop.requested?'Your requested stop is complete. Restart at the cab when ready.':'The empty train will wait here.');t.noticeUntil=t.time+6;delete t.autoStationStop;delete t.requestedStop;
+ const driver=g.players.find(p=>p.id===t.driver&&p.hp>0&&p.trainRide?.driving&&onCurrentRailService(t,p.trainRide));t.driver=driver?.id??null;
+ for(const p of g.players)if(p!==driver&&p.trainRide?.driving&&onCurrentRailService(t,p.trainRide))delete p.trainRide.driving;
+ const transfer=t.conductorDestination?.transfer;
+ t.lastStationStop={...stop,at:t.time};
+ const arrival='Stopped at '+stop.name+'. ';
+ if(transfer||stop.requested){
+  t.notice=arrival+(transfer?'Switch to Track '+transfer.service+' for '+transfer.name+'.':'Your requested stop is complete. Restart at the cab when ready.');
+  t.noticeUntil=t.time+6;
+ }else{
+  t.stationArrivalNotice={text:arrival+'The empty train is waiting.',until:t.time+6};
+ }
+ delete t.autoStationStop;delete t.requestedStop;
+ if(transfer)t.conductorSpeech={text:t.notice,started:t.time,until:t.time+9};
  if(stop.conductor){delete t.conductorDestination;t.conductorWhistles={remaining:3,next:t.time};g.persist?.();}
  return true;
 }

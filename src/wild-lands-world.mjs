@@ -1,4 +1,5 @@
 import {spellTransition} from './portal-transition.mjs';
+import {inTwilightReality} from './twilight-reality.mjs';
 import {inDiagon,switchAlleyLayer} from './diagon-alley.mjs';
 import {inDiagonArena} from './diagon-arena-layout.mjs';
 import {leaveDiagonArena} from './diagon-arena.mjs';
@@ -16,7 +17,14 @@ import {gardenPondContains} from './diagon-garden-layout.mjs';
 import {TIDEGLASS_BLOCKERS,tideglassGround,tideglassSurface} from './tideglass-layout.mjs';
 import {castleSurface} from './wild-castle-site.mjs';
 import {castleStory} from './wild-castle.mjs';
+import {HOGWARTS_TUNNEL_ROOM,hogwartsLocalPoint,hogwartsMap} from './hogwarts-layout.mjs';
+import {hogwartsTunnelSurface} from './hogwarts-tunnel.mjs';
+import {scoobyCase,scoobyCaseBlocked} from './scooby-case-layout.mjs';
+import {switchPartitionedExpeditionLayer} from './expedition-player-layers.mjs';
 import {coastalSiteBlocked,coastalSiteGround,coastalSiteSurface} from './wild-coastal-sites.mjs';
+import {isLighthouseRoom,twilightLighthouseSurface} from './wildbound-twilight-lighthouse.mjs';
+import {REDWOOD_LAKE,REDWOOD_SITE} from './redwood-layout.mjs';
+import {holidayHubBlocked,holidayRoom,holidayWorldBlocked} from './holiday-layout.mjs';
 // The user's landscape sketch, expressed in world coordinates (Classic is 1600²).
 export const WILD_LANDS_WIDTH=EAST_WILDS_WIDTH,WILD_LANDS_HEIGHT=9600;
 export const WILD_LANDS_STOPS=[
@@ -30,16 +38,25 @@ export const WILD_LANDS_STOPS=[
  {id:'west',name:'West Beach',x:1900,y:4400}
 ];
 export const WILD_LANDS_GATES=[{id:'caverns',name:'Caverns',x:3900,y:6600},{id:'shadow',name:'Shadow Realm',x:14600,y:8500},HOLLOW_GATE];
+export const WILD_LANDS_REDWOOD_DESTINATIONS=[REDWOOD_SITE,{...REDWOOD_LAKE,approach:{x:15131,y:5378}}];
 export const WILD_LANDS_EXIT={x:8000,y:5600};
 export const wildHash=(x,y)=>{let n=Math.imul(x|0,374761393)^Math.imul(y|0,668265263);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;};
 export const wildLandsBiome=sketchBiome;
 function resolveWildLandsSurface(d,x,y,sketch){
+ if(scoobyCase(d.activeRoom))return 'grass';
+ if(isLighthouseRoom(d))return 'grass';
+ if(holidayRoom(d.activeRoom))return 'grass';
  if(d.activeRoom==='diagon')return gardenPondContains(x,y)?'water':'grass';
  if(d.activeRoom===QUIDDITCH_ROOM)return 'grass';
- if(castleStory(d.activeRoom))return 'grass';
+ if(d.activeRoom===HOGWARTS_TUNNEL_ROOM){
+  const point=hogwartsLocalPoint({x,y});
+  return hogwartsTunnelSurface(point.x,point.y);
+ }
+ if(castleStory(d.activeRoom)||hogwartsMap(d.activeRoom))return 'grass';
  if(d.activeRoom===HOLLOW_ROOM){const surface=hollowSurface(x,y);return surface==='void'?'water':surface;}
  if(d.activeRoom)return x>6500&&x<9500&&y>3900&&y<5900?'grass':'water';
  const castle=castleSurface(x,y);if(castle)return castle;
+ const outcrop=twilightLighthouseSurface(x,y);if(outcrop)return outcrop;
  if(wildHomesteadPoolAt(d,x,y))return 'water';
  if(d.wildStops?.some(s=>Math.abs(x-s.x)<580&&y>s.y-390&&y<s.y+100))return 'grass';
  const mountain=mountainSurface(x,y);
@@ -57,6 +74,7 @@ export function wildLandsSurfaceAt(d,x,y){
  return resolveWildLandsSurface(d,x,y,sketchSurfaceAt);
 }
 export function wildLandsGround(d,x,y){
+ if(holidayRoom(d.activeRoom))return 'forest';
  if(d.activeRoom)return d.activeRoom==='shadow'?'shadow':'caverns';
  if(greywakeShoreAt(x,y)==='sand')return 'beach';
  if(mountainLand(x,y))return 'mountain';
@@ -69,7 +87,8 @@ export function wildLandsGround(d,x,y){
 }
 export function wildLandsTravel(g,id){
  const t=g.trainTest;if(!t?.design.wildLands)return {ok:false,message:'Enter The Wild Lands first.'};
- const stop=(t.design.wildStops||WILD_LANDS_STOPS).find(s=>s.id===id)||WILD_LANDS_GATES.find(s=>s.id===id)||WILD_LANDS_SITES.find(s=>s.id===id&&!s.room);
+ const stop=(t.design.wildStops||WILD_LANDS_STOPS).find(s=>s.id===id)||WILD_LANDS_GATES.find(s=>s.id===id)||
+  WILD_LANDS_SITES.find(s=>s.id===id&&!s.room)||WILD_LANDS_REDWOOD_DESTINATIONS.find(s=>s.id===id);
  if(!stop)return {ok:false,message:'Unknown destination.'};
  if(inQuidditch(g)&&!leaveQuidditchPitch(g))return {ok:false,message:'Return to Diagon Alley through the Portkey first.'};
  if(inDiagonArena(g)&&!leaveDiagonArena(g))return {ok:false,message:'Return to Diagon Alley through the vault stairs first.'};
@@ -80,20 +99,22 @@ export function wildLandsTravel(g,id){
  for(const [i,p]of g.players.entries()){
   clearPirateRide(p);
   delete p.mountainDescent;
+  delete p.redwoodTier;delete p.redwoodFall;
   delete p.trainRide;Object.assign(p,{x:arrival.x+i*35,y:arrival.y,swimming:false,underBridge:false,trainDeck:false,trainGround:0,jumpHeight:0,jumpVelocity:0,ui:null});
  }
  spellTransition(g);return {ok:true,message:'Arrived at '+stop.name+(stop.id==='jungle'?' · an enchanted brick wall waits beside the station.':'.')};
 }
 function nearbyWildGate(g,p){
  const t=g.trainTest,d=t?.design;
- if(!d?.wildLands||p.trainRide||p.pirateRide||inDiagon(g)||castleStory(d.activeRoom))return null;
+ if(!d?.wildLands||p.trainRide||p.pirateRide||inDiagon(g)||castleStory(d.activeRoom)||hogwartsMap(d.activeRoom))return null;
  if(d.activeRoom){
   const exit=d.activeRoom===HOLLOW_ROOM?HOLLOW_EXIT:WILD_LANDS_EXIT;
   if(d.activeRoom===HOLLOW_ROOM&&g.players.some(q=>q.pirateRide))return null;
   return t.wildLandsReturn&&Math.hypot(p.x-exit.x,p.y-exit.y)<=(exit===HOLLOW_EXIT?84:130)?exit:null;
  }
  if(g.players.some(q=>q.trainRide||q.pirateRide))return null;
- const gate=WILD_LANDS_GATES.find(s=>Math.hypot(s.x-p.x,s.y-p.y)<(s===HOLLOW_GATE?105:150));
+ const twilight=inTwilightReality(g,p);
+ const gate=WILD_LANDS_GATES.find(s=>(!twilight||s.id!=='shadow')&&Math.hypot(s.x-p.x,s.y-p.y)<(s===HOLLOW_GATE?105:150));
  if(gate||p.swimming||p.underBridge)return gate??null;
  const shrine=nearbyNativeBayouShrine(t,p.x,p.y);
  return shrine&&{id:'caverns',name:'Bayou Caverns',entrance:shrine.id,x:p.x,y:p.y};
@@ -120,12 +141,13 @@ function crossBiomeRoom(g,t,room,entering){
  delete layers[incoming];
 }
 export function switchWildLandsLayer(g,room){
+ if(switchPartitionedExpeditionLayer(g,room))return;
  const t=g.trainTest,previous=t.design.activeRoom||null;
  if(previous===(room||null))return;
  if(previous===HOLLOW_ROOM)crossHollow(g,t,false);
- else if(previous==='caverns'||previous==='shadow'||castleStory(previous))crossBiomeRoom(g,t,previous,false);
+ else if(previous==='caverns'||previous==='shadow'||castleStory(previous)||hogwartsMap(previous))crossBiomeRoom(g,t,previous,false);
  if(room===HOLLOW_ROOM)crossHollow(g,t,true);
- else if(room==='caverns'||room==='shadow'||castleStory(room))crossBiomeRoom(g,t,room,true);
+ else if(room==='caverns'||room==='shadow'||castleStory(room)||hogwartsMap(room))crossBiomeRoom(g,t,room,true);
  t.design.activeRoom=room||undefined;
 }
 export function wildLandsInteract(g,p){
@@ -154,6 +176,9 @@ export function wildLandsInteract(g,p){
 }
 
 export function wildLandsBlocked(d,x,y,t=null,radius=0){
+ if(scoobyCase(d.activeRoom))return scoobyCaseBlocked(d.activeRoom,x,y,radius);
+ if(holidayRoom(d.activeRoom))return holidayWorldBlocked(d.activeRoom,x,y,radius);
+ if(!d.activeRoom&&holidayHubBlocked(x,y,radius))return true;
  if(!d.activeRoom&&coastalSiteBlocked(x,y,radius))return true;
  if(!d.activeRoom&&x>15520&&x<17200&&TIDEGLASS_BLOCKERS.some(s=>((x-s.x)/(s.rx+radius))**2+((y-s.y)/(s.ry+radius))**2<1))return true;
  if(d.activeRoom===HOLLOW_ROOM||!d.activeRoom)return mountainTerrainBlocked(d,x,y,radius);

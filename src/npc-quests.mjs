@@ -1,13 +1,18 @@
 import {emitGameplayFx} from './gameplay-fx.mjs';
+import {inTwilightReality} from './twilight-reality.mjs';
+import {openTwilightMumble,twilightMumbleAction,twilightMumbleView,twilightSpeaker,usesTwilightMumble} from './twilight-npc.mjs';
 import {openBoneCarver,boneCarverView,boneCarverAction,tickBoneCarver,drawBoneCarver} from './bone-carver.mjs';
 import {openVillagerDialogue,villagerDialogueView,villagerDialogueAction} from './villagers.mjs';
 import {bellglassDialogueAction,bellglassDialogueView} from './divination.mjs';
+import {divinationCrystalAction,divinationCrystalDialogue} from './hogwarts-divination-interactions.mjs';
 import {getNpcQuestConfig} from './npc-quest-data.mjs';
-import {ITEMS,give,take} from './items.mjs';
+import {ITEMS,give,take,refreshVitals} from './items.mjs';
+import {museumDialogue,museumAction} from './museum-exhibits.mjs';
 import {merchantSites} from './traveling-merchant.mjs';
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
 import {alanActor} from './alan-ally.mjs';
 import {openSantaDialogue,santaDialogueView,santaDialogueAction,drawSanta} from './christmas.mjs';
+import {holidayDialogueAction,holidayDialogueView} from './holiday-world.mjs';
 import {trainStudentGiftAction,trainStudentGiftView} from './train-students.mjs';
 import {trainConductorDialogueAction,trainConductorDialogueView} from './train-conductor.mjs';
 import {alleyResidentDialogueAction,alleyResidentDialogueView} from './diagon-residents.mjs';
@@ -17,16 +22,23 @@ import {quidditchDialogueAction,quidditchDialogueView} from './quidditch-dialogu
 import {trainTicketDialogueAction,trainTicketDialogueView} from './train-ticket-dialogue.mjs';
 import {hogsmeadeDialogueAction,hogsmeadeDialogueView} from './hogsmeade.mjs';
 import {arenaBarAction,arenaBarView} from './diagon-arena.mjs';
+import {hogwartsDuelingMenuAction,hogwartsDuelingMenuView} from './hogwarts-duelling-club.mjs';
 import {meridianClueAction,meridianClueView} from './diagon-meridian-clue.mjs';
 import {gringottsAction,gringottsView} from './gringotts-dialogue.mjs';
+import {bankLockboxAction,bankLockboxDialogue} from './gringotts-lockbox.mjs';
 import {tideglassDialogueAction,tideglassDialogueView} from './tideglass-quest.mjs';
 import {bayouGoblinDialogueAction,bayouGoblinDialogueView} from './bayou-goblin-hut.mjs';
 import {patronusDialogueAction,patronusDialogueView} from './patronus-dialogue.mjs';
 import {mysteryDialogue,mysteryDialogueAction} from './mystery-inc.mjs';
+import {scoobyMysteryDialogue,scoobyMysteryAction} from './scooby-tunnel-cases.mjs';
 import {castleResidentDialogue,castleResidentDialogueAction} from './wild-castle-residents.mjs';
+import {hogwartsResidentDialogue,hogwartsResidentDialogueAction} from './hogwarts-cast.mjs';
+import {hogwartsPortraitDialogue,hogwartsPortraitDialogueAction} from './hogwarts-portraits.mjs';
 import {greyhavenCastDialogue,greyhavenCastDialogueAction} from './greyhaven-cast.mjs';
 import {lagoonMermaidDialogue,lagoonMermaidDialogueAction} from './lagoon-mermaids.mjs';
-import {flooDialogueAction,flooDialogueView} from './floo-travel.mjs';
+import {flooDialogueAction,flooDialogueView,flooInviteDialogueAction,flooInviteDialogueView} from './floo-travel.mjs';
+import {currentExpeditionRoom,expeditionLayersActive,expeditionRoom,withExpeditionPlayer} from './expedition-player-layers.mjs';
+import {nothingDialogueAction,nothingDialogueView} from './wildbound-twilight-lighthouse.mjs';
 import {ALLEY_SHOP_HEARTH} from './diagon-alley.mjs';
 import {lupinDialogueNpc} from './remus-lupin.mjs';
 import {borginDialogueAction,borginDialogueView,validBorginDialogue} from './borgin-heart-dialogue.mjs';
@@ -98,6 +110,7 @@ export function spawnQuestNpc(g){
   g.reveal={x:npc.x,y:npc.y,life:4};g.message?.(`${config.name} has made camp. Approach and interact to talk.`);g.persist?.();return npc;
 }
 export function openNpcDialogue(g,p){
+  if(inTwilightReality(g,p))return openTwilightMumble(g,p,twilightSpeaker(g,p));
   if(openBoneCarver(g,p))return true;
   if(openSantaDialogue(g,p))return true;
   if(openVillagerDialogue(g,p))return true;
@@ -108,7 +121,7 @@ export function openNpcDialogue(g,p){
     p.ui={shop:'npc-dialogue',ownerDevice:p.device,npcId:'alan',node:'story',index:0};
     p.consumeInput=true;p.charge=0;p.interactUsed=true;p.menuRepeat=0;g.onSound?.('ui',p);return true;
   }
-  const npc=(g.questNpcs||[]).filter(n=>distance(n,p)<=68).sort((a,b)=>distance(a,p)-distance(b,p))[0];if(!npc)return false;
+  const npc=(g.questNpcs||[]).filter(n=>!n.imperio&&distance(n,p)<=68).sort((a,b)=>distance(a,p)-distance(b,p))[0];if(!npc)return false;
   if(npc.rescueExplorer){
     if(!npc.rescueReady||npc.fleeing)return false;
     npc.talked=true;npc.moving=false;
@@ -124,11 +137,26 @@ const carried=(p,item)=>(p.inventory||[]).reduce((n,s)=>n+(s?.type===item?s.qty|
 function progress(p,a){return a.contract.objective.type==='collect'?Math.min(a.contract.objective.count,carried(p,a.contract.objective.item)):a.progress||0;}
 function choicesForNode(config,node){const def=config.dialogue.nodes[node];return (def?.choices||[]).map(c=>({label:c.label,action:'node:'+c.next}));}
 export function npcDialogueView(g,p){
+  if(p.ui?.twilightMumble)return twilightMumbleView(p);
+  if(p.ui?.flooInvite)return flooInviteDialogueView(g,p);
+  if(expeditionLayersActive(g)&&(expeditionRoom(g,p)!==currentExpeditionRoom(g)||inTwilightReality(g,p)!==inTwilightReality(g)))
+    return withExpeditionPlayer(g,p,()=>npcDialogueView(g,p));
+  const view=ordinaryDialogueView(g,p);
+  return usesTwilightMumble(g,p)?twilightMumbleView(p,view?.npc):view;
+}
+
+function ordinaryDialogueView(g,p){
+  if(p.ui?.nothingIslandNpc)return nothingDialogueView(g,p);
+  if(p.ui?.holidayNpc)return holidayDialogueView(g,p);
   if(p.ui?.shadowTracker)return shadowTrackerView(g,p);
   if(p.ui?.borginHeart)return borginDialogueView(g,p);
   if(p.ui?.flooHearth)return flooDialogueView(g,p,ALLEY_SHOP_HEARTH);
   if(p.ui?.mysteryVisitor)return mysteryDialogue(g,p);
+  if(p.ui?.scoobyMystery)return scoobyMysteryDialogue(g,p);
   if(p.ui?.castleResident)return castleResidentDialogue(g,p);
+  if(p.ui?.hogwartsResident)return hogwartsResidentDialogue(g,p);
+  if(p.ui?.hogwartsPortrait)return hogwartsPortraitDialogue(g,p);
+  if(p.ui?.hogwartsCrystal)return divinationCrystalDialogue(p);
   if(p.ui?.greyhavenCast)return greyhavenCastDialogue(g,p);
   if(p.ui?.lagoonMermaid)return lagoonMermaidDialogue(g,p);
   if(p.ui?.pirateCrew)return pirateCrewDialogue(g,p);
@@ -136,9 +164,12 @@ export function npcDialogueView(g,p){
   if(p.ui?.tideglassSurveyor)return tideglassDialogueView(g,p);
   if(p.ui?.bayouGoblin)return bayouGoblinDialogueView(g,p);
   if(p.ui?.gringotts)return gringottsView(g,p);
+  if(p.ui?.bankLockbox)return bankLockboxDialogue(g,p);
+  if(Number.isInteger(p.ui?.museumExhibit))return museumDialogue(g,p);
   if(p.ui?.bellglassDivination)return bellglassDialogueView(g,p);
   if(p.ui?.meridianClerk)return meridianClueView(g,p);
   if(p.ui?.arenaBar)return arenaBarView(g,p);
+  if(p.ui?.hogwartsDuelMenu)return hogwartsDuelingMenuView(g,p);
   if(p.ui?.hogsmeadeNpc)return hogsmeadeDialogueView(g,p);
   if(p.ui?.trainTicketStation)return trainTicketDialogueView(g,p);
   if(p.ui?.trainConductor)return trainConductorDialogueView(g,p);
@@ -187,15 +218,25 @@ export function npcDialogueView(g,p){
   if(!view.choices.length)view.choices=[{label:'Goodbye.',action:'close'}];
   return view;
 }
-function validTalk(g,p){const u=p.ui,npc=u?.npcId==='alan'?alanActor(g):(g.questNpcs||[]).find(n=>n.npcId===u?.npcId);return u?.shop==='npc-dialogue'&&u.ownerDevice===p.device&&g.players.filter(q=>q.device===p.device).length===1&&npc&&!(npc.kind==='alan'&&npc.dialogueResolved)&&!npc.fled&&!p.room&&p.hp>0&&distance(npc,p)<=110;}
+function validTalk(g,p){const u=p.ui,npc=u?.npcId==='alan'?alanActor(g):(g.questNpcs||[]).find(n=>n.npcId===u?.npcId);return u?.shop==='npc-dialogue'&&u.ownerDevice===p.device&&g.players.filter(q=>q.device===p.device).length===1&&npc&&!npc.imperio&&!(npc.kind==='alan'&&npc.dialogueResolved)&&!npc.fled&&!p.room&&p.hp>0&&distance(npc,p)<=110;}
 export function npcDialogueAction(g,p,action){
+  if(twilightMumbleAction(g,p,action))return true;
+  if(p.ui?.shop==='npc-dialogue'&&p.ui.flooInvite)return flooInviteDialogueAction(g,p,action);
+  if(p.ui?.shop==='npc-dialogue'&&expeditionRoom(g,p)!==currentExpeditionRoom(g))
+    return withExpeditionPlayer(g,p,()=>npcDialogueAction(g,p,action));
   if(villagerDialogueAction(g,p,action))return true;
   const u=p.ui;if(u?.shop!=='npc-dialogue')return false;
+  if(u.nothingIslandNpc)return nothingDialogueAction(g,p,action,give);
+  if(u.holidayNpc)return holidayDialogueAction(g,p,action);
   if(u.shadowTracker)return shadowTrackerAction(g,p,action);
   if(u.borginHeart)return borginDialogueAction(g,p,action);
   if(u.flooHearth)return flooDialogueAction(g,p,ALLEY_SHOP_HEARTH,action);
   if(u.mysteryVisitor)return mysteryDialogueAction(g,p,action);
+  if(u.scoobyMystery)return scoobyMysteryAction(g,p,action);
   if(u.castleResident)return castleResidentDialogueAction(g,p,action);
+  if(u.hogwartsResident)return hogwartsResidentDialogueAction(g,p,action);
+  if(u.hogwartsPortrait)return hogwartsPortraitDialogueAction(g,p,action);
+  if(u.hogwartsCrystal)return divinationCrystalAction(g,p,action);
   if(u.greyhavenCast)return greyhavenCastDialogueAction(g,p,action);
   if(u.lagoonMermaid)return lagoonMermaidDialogueAction(g,p,action);
   if(u.pirateCrew)return pirateCrewDialogueAction(g,p,action);
@@ -207,8 +248,11 @@ export function npcDialogueAction(g,p,action){
   if(u.trainConductor)return trainConductorDialogueAction(g,p,action);
   if(u.hogsmeadeNpc)return hogsmeadeDialogueAction(g,p,action,give);
   if(u.arenaBar)return arenaBarAction(g,p,action,give);
+  if(u.hogwartsDuelMenu)return hogwartsDuelingMenuAction(g,p,action);
   if(u.meridianClerk)return meridianClueAction(g,p,action);
-  if(u.gringotts)return gringottsAction(g,p,action,take);
+  if(u.gringotts)return gringottsAction(g,p,action,take,give);
+  if(u.bankLockbox)return bankLockboxAction(g,p,action);
+  if(Number.isInteger(u.museumExhibit))return museumAction(g,p,action,{give,take,refreshVitals});
   if(u.quidditchTalk)return quidditchDialogueAction(g,p,action);
   if(u.nocturneSpiderMerchant)return nocturneSpiderAction(g,p,action);
   if(u.nocturneDarkWizard)return nocturneDarkWizardAction(g,p,action);
@@ -286,6 +330,7 @@ export function recordNpcQuestKill(g,e){
 export function tickNpcQuests(g,dt){
   if(g.phase!=='play')return;
   for(const npc of g.questNpcs||[]){
+    if(npc.imperio)continue;
     if(npc.boneCarver){tickBoneCarver(g,npc,dt);continue;}
     const talk=g.players.find(p=>p.ui?.shop==='npc-dialogue'&&p.ui.npcId===npc.npcId);
     if(npc.rescueExplorer){

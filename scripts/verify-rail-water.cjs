@@ -14,7 +14,7 @@ async function verify(){
  window.Worker=undefined;
  const load=name=>import('./src/'+name+'.mjs');
  const [{Game},{Assets},{Renderer},{enterWildLands},{trainCars,sampleTrainRoute},{wildLandsSurfaceAt},
-  {drawWaterSurface,waterShaderStatus},{tickStationOwls}]=await Promise.all([
+  {drawWaterSurface,prepareWaterSurface,waterShaderStatus},{tickStationOwls}]=await Promise.all([
   'core','assets','render','wild-lands','train-track','wild-lands-world','water-surface','station-owls',
  ].map(load));
  const tests=[],images={},assert=(condition,label)=>{if(!condition)throw Error(label);tests.push(label);};
@@ -46,8 +46,13 @@ async function verify(){
  t.distance=12220;t.speed=96;
  const engine=trainCars(t)[0],viewY=engine.y+10;
  Object.assign(p,{x:engine.x-80,y:engine.y+205,swimming:false});
- const reflected=render(engine.x,viewY);
+ let reflected=render(engine.x,viewY);
  const water=r.waterInteractions;
+ const reflectionDeadline=performance.now()+5000;
+ while(water.pendingProgram&&performance.now()<reflectionDeadline){
+  await new Promise(resolve=>setTimeout(resolve,16));
+  reflected=render(engine.x,viewY);
+ }
  const reflectionStats=structuredClone(water.stats);
  images['rail-reflected']=canvas.toDataURL();
  assert(reflectionStats.mode==='webgl'&&reflectionStats.kinds.train>=1&&reflectionStats.kinds.bridge>=3,
@@ -72,6 +77,10 @@ async function verify(){
  swatch.width=400;swatch.height=360;
  const pen=swatch.getContext('2d');
  pen.translate(-1400,-1420);
+ const waterDeadline=performance.now()+5000;
+ while(!prepareWaterSurface()&&waterShaderStatus()!=='fallback'&&performance.now()<waterDeadline){
+  await new Promise(resolve=>setTimeout(resolve,16));
+ }
  drawWaterSurface(pen,g,1400,1420,400,360,{shallow:false,shoreRipples:false});
  const pixels=pen.getImageData(0,0,400,360).data;
  const measure=(at,vertical)=>{

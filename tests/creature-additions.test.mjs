@@ -17,6 +17,8 @@ import {befriendCreature} from '../src/friendly-creatures.mjs';
 import {saveSession,restoreSession} from '../src/session.mjs';
 import {collisionOffset,usesDoors,clearShot} from '../src/navigation.mjs';
 import {actorContact} from '../src/contact-shadow.mjs';
+import {enterWildLands} from '../src/wild-lands.mjs';
+import {stopRailwayStream} from '../src/railway-stream.mjs';
 function field(){const g=new Game(()=>.5),p=g.addPlayer('keyboard','Tester');g.phase='play';g.openingBoard=false;g.scenery=[];g.house=null;g.terrain.fill('grass');g.enemies=[];g.traps=[];Object.assign(p,{x:650,y:600,equipment:{},hp:100,invuln:0});return {g,p};}
 function actor(g,kind,extra={}){const cfg=creatures[kind],e={id:g.nextId++,kind,x:500,y:600,faceX:1,faceY:0,hp:cfg.stats.hp,maxHp:cfg.stats.hp,speed:cfg.stats.speed,damage:cfg.stats.damage,faction:cfg.faction,state:'hunt',step:0,moving:false,flash:0,frozen:0,cooldown:0,tacticTime:1,attack:0,...extra};if(kind==='imp')initializeImp(e);if(kind==='zombie')initializeZombie(e);g.enemies.push(e);return e;}
 function advance(g,e,fn,time){for(let n=0;n<Math.ceil(time/.05);n++){e.cooldown-=.05;fn(g,e,g.players,.05,creatures[e.kind].stats,creatures[e.kind].behaviors);g.time+=.05;}}
@@ -81,7 +83,24 @@ test('Imp fire respects air clearance, walls, water, zero-damage editing and fri
 });
 test('Imp hazard arrays and transient effects have hard ceilings; defeated owner does not duplicate them',()=>{
  const {g}=field();g.impBombs=Array.from({length:100},()=>bomb(g,{targetX:700}));tickImpHazards(g,.1);assert.equal(g.impBombs.length,IMP_BOMB_LIMIT);g.impFireCircles=[];for(let n=0;n<100;n++)explodeImpBomb(g,bomb(g,{x:700}));assert.equal(g.impFireCircles.length,IMP_FIRE_LIMIT);assert.ok(g.effects.filter(f=>f.particle).length<=48);
+ assert.equal(g.effects.filter(f=>f.impLanding).length,IMP_BOMB_LIMIT);assert.ok(!g.effects.some(f=>f.particle==='px-fire-burst'));
  const e=actor(g,'imp');e.hp=0;g.update(.05,{});const xp=g.xpOrbs.length;g.update(.05,{});assert.equal(g.xpOrbs.length,xp);assert.ok(e.defeated);
+});
+test('Wild Lands updates imp flight and expires its scorch, including after saved legacy warnings',()=>{
+ const {g,p}=field();assert.ok(enterWildLands(g,{persistent:true,homeStart:true}).ok);
+ stopRailwayStream(g.trainTest);Object.assign(g.trainTest,{streamDisabled:true,preparing:false});
+ const {x,y}=p,older=bomb(g,{x,y,originX:x,originY:y,targetX:x,targetY:y,duration:.3});
+ g.impBombs=[older,{...older,id:g.nextId++,flightClock:true}];
+ const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
+ stopRailwayStream(restored.trainTest);Object.assign(restored.trainTest,{streamDisabled:true,preparing:false});
+ assert.deepEqual(restored.impBombs.map(lob=>lob.id),[g.impBombs[1].id]);
+ restored.projectileBlocked=()=>false;
+ restored.update(.05,{});assert.ok(restored.impBombs[0].age>0);
+ for(let i=0;i<7;i++)restored.update(.05,{});
+ assert.equal(restored.impBombs.length,0);assert.equal(restored.impFireCircles.length,1);
+ assert.ok(restored.effects.some(fx=>fx.impLanding));
+ for(let i=0;i<68;i++)restored.update(.05,{});
+ assert.equal(restored.impFireCircles.length,0);assert.ok(!restored.effects.some(fx=>fx.impLanding));
 });
 test('Pig variants are peaceful, approach-safe unarmed, flee weapons/injury and freeze correctly',()=>{
  for(const kind of PIG_KINDS){const {g,p}=field(),e=actor(g,kind,{x:690,homeX:690,homeY:600,state:'graze',wildLastHp:48,wanderIn:2});assert.equal(creatures[kind].stats.damage,0);assert.equal(creatures[kind].behaviors.melee,false);tickWildFauna(g,e,.05,[p]);assert.notEqual(e.state,'flee');p.equipment.hand1='sword';const x=e.x;tickWildFauna(g,e,.05,[p]);assert.equal(e.state,'flee');assert.ok(e.x>x);assert.equal(p.hp,100);e.frozen=1;const frozen=e.x;tickWildFauna(g,e,.05,[p]);assert.equal(e.x,frozen);assert.equal(pigPose(e,3).stride,0);p.equipment={};e.frozen=0;e.hp--;tickWildFauna(g,e,.05,[p]);assert.equal(e.state,'flee');}

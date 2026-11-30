@@ -1,6 +1,7 @@
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
 import {PLAYER_RENDER_SIZE} from './render-settings.mjs';
 import {drawPortalFlash} from './portal-transition.mjs';
+import {drawTwilightWorld} from './twilight-reality-art.mjs';
 import {QUIDDITCH_TEAMS} from './quidditch-layout.mjs';
 import {quidditchCheckPrompt,quidditchTeam} from './quidditch-match.mjs';
 import {quidditchCoachActor,quidditchScenePrompt,quidditchVisualActor} from './quidditch-scene.mjs';
@@ -84,6 +85,7 @@ export function drawQuidditchScene(renderer,g,w,h,bounds){
  }
  for(const item of world.sort((a,b)=>a.depth-b.depth))item.paint();
  c.restore();
+ drawTwilightWorld(renderer,g,w,h);
  drawQuidditchScoreboard(c,match,w,h);
  const local=g.players.filter(p=>!renderer.cameraOwnerIds?.length||renderer.cameraOwnerIds.includes(p.id));
  const actions=local.filter(p=>p.hp>0&&!p.ui&&!p.room).map(player=>({

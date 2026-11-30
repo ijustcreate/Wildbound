@@ -8,13 +8,16 @@ import {mountWebFeedback} from './src/web-feedback.mjs';
 import {renderVictoryReport,scrollVictoryReport} from './src/victory-ui.mjs';
 import {continueAfterDefeat} from './src/defeat-flow.mjs';
 import {enterWildLands} from './src/wild-lands.mjs';
+import {enterWildLandsByFloo} from './src/lobby-floo.mjs';
 import {leaveTrainTest} from './src/train-test.mjs';
 import {shackTrapdoorClick} from './src/hogsmeade-boggart.mjs';
 import {stopRailwayStream} from './src/railway-stream.mjs';
+import {captureTrainRenderStep,prepareTrainRenderFrame} from './src/train-render-motion.mjs';
 import {celShadingEnabled,setCelShading} from './src/cel-shading.mjs';
 import {worldGridSettings,setWorldGridSettings} from './src/world-grid.mjs';
 import {dynamicShadowsEnabled,setDynamicShadowsEnabled} from './src/shadow-settings.mjs';
 import {hudIcon} from './src/hud-icons.mjs';
+import {playControlIcon,syncPlayPvpBadge} from './src/play-chrome-icons.mjs';
 import {tickMeltingIce} from './src/ice-crafting.mjs';
 import {petCard} from './src/hunter-pet-ui.mjs';
 import {RosterPortraits} from './src/roster-portrait.mjs';
@@ -28,6 +31,13 @@ import { GameAudio } from './src/audio.mjs';
 import { creatureCue } from './src/sound-bank.mjs';
 import { openCharacterGallery } from "./src/character-gallery.mjs";
 import { controlLabels, KEYS, PAD_NAMES, DEFAULT_MAPPING, KEYBOARD_ACTION_CODES, normalizeMapping, serializeMapping, renderPlayerMappings, controllerFamily, controllerMenuButtons, controllerButtonNames, CONTROLLER_NAMES, vehiclePadInput, lobbyPadInput, isDpadButton, trainCabButtons, trainCabThrottleY } from "./src/controls.mjs";
+import {observatoryPartnerCanMove,placeObservatoryOverlay} from './src/observatory-ui.mjs';
+import {minimapTravelPoint,syncPlayMapOffset} from './src/play-map-layout.mjs';
+import {inTwilightReality} from './src/twilight-reality.mjs';
+import {travelFromDevMinimap} from './src/dev-minimap-travel.mjs';
+import {placeWildboundChessOverlay} from './src/wildbound-chess-ui.mjs';
+import {joinPocketConsole,openPocketGame,placePocketConsole,pocketArcadeActive,pocketGamePrompt,releasePocketController,startReadyPocketGame} from './src/holiday-pocket-game.mjs';
+import {syncNothingDesktopFrame} from './src/wildbound-desktop-portal.mjs';
 import { controllerGlyph } from './src/controller-glyphs.mjs';
 import { openControllerKeyboard, navigateControllerKeyboard } from "./src/controller-keyboard.mjs";
 import {drawCreationPreview,creationFamily,creationHelp,creationButtonLabels,creationMenuButtons} from './src/creation-preview.mjs';
@@ -41,11 +51,12 @@ import { DEFAULT_APPEARANCE, appearanceControls } from "./src/appearance.mjs";
 import { drawPlayer } from "./src/player-motion.mjs";
 import { generateWorld } from "./src/world.mjs";
 import { restoreForestLandscape } from './src/forest-landscape.mjs';
-import { MUSIC_TRACKS, musicTrack, levelMusicPair } from "./src/music.mjs";
+import { MUSIC_TRACKS, musicTrack, levelMusicPair, expeditionMusicLevel } from "./src/music.mjs";
 import { AdaptiveMusic } from './src/adaptive-music.mjs';
 import { CombatMusicThreat } from './src/adaptive-music-threat.mjs';
 import { mountMusicPicker } from './src/music-picker.mjs';
 import { Game, CENTER, EVENTS, FINISH, cameraTarget } from "./src/core.mjs";
+import {canSee} from './src/adventure.mjs';
 import { Assets } from "./src/assets.mjs";
 import { Renderer, drawMenu,drawDie } from "./src/render.mjs";
 import {warmSealVortex} from './src/seal-vortex.mjs';
@@ -108,6 +119,10 @@ const $ = (id) => document.getElementById(id);
 const assets = new Assets();
 const lobbyAnimator = new Animator(assets);
 const rosterPortraits = new RosterPortraits(lobbyAnimator);
+const playRoster=$('roster');
+new ResizeObserver(([{contentRect}])=>{
+  if(playRoster.parentElement?.id==='play')$('play').style.setProperty('--game-roster-height',`${contentRect.height}px`);
+}).observe(playRoster);
 let playableLobby;
 let lobbyLanding;
 import {LobbyLanding,landingPadActive} from './src/lobby-landing.mjs';
@@ -144,6 +159,7 @@ const controllerClaimKey = (pad) =>
 const controllerSettingsRouter = createLobbySettingsControllerRouter();
 const trackDebugCode = createDebugCodeTracker();
 const pauseCheat = createPauseCheatTracker();
+let minimapCheatUnlocked=false,minimapTravelHeld=false;
 const campPauseOpen = () => $('settings-dialog').open && $('settings-dialog').dataset.pauseMenu==='true';
 const pauseMenuHost = () => campPauseOpen() ? $('settings-dialog') : $('pause-dialog');
 const pauseCheatActive = () => screen==='play' && game.phase==='play' && paused && $('pause-dialog').open && [...document.querySelectorAll('dialog[open]')].at(-1)===pauseMenuHost();
@@ -192,7 +208,7 @@ function releaseControllerClaim(key) {
 let soundEnabled = localStorage.getItem('wildbound-sound') !== 'off';
 let musicVolume = Number(localStorage.getItem('wildbound-music-volume') ?? .45);
 const audio = new GameAudio(); audio.enabled=soundEnabled;
-let selectedMusic = musicTrack('curious-groove'), levelMusicKey=null, musicIntensity=0;
+let selectedMusic = musicTrack('curious-groove'), levelMusicKey=null, sceneMusicLevel=null, musicIntensity=0;
 const music = new AdaptiveMusic(),musicThreat=new CombatMusicThreat();
 music.setPair(levelMusicPair('lobby'));
 const musicPreview = new Audio();musicPreview.loop=true;musicPreview.volume=0;
@@ -217,8 +233,9 @@ window.wildboundSound=sound;
 function routeMusic(dt=.016){
  const active=screen==='play',television=screen==='lobby'&&playableLobby?.television?.players.size>0;
  const tv=screen==='lobby'&&(playableLobby?.tvWildbound||(television?playableLobby.television:null));
- const level=active?(game.generatedEnvironment||game.environment||'forest'):tv?'tv':'lobby';
  const choice=active||tv?localStorage.getItem('wildbound-level-music')||'adaptive':'adaptive';
+ const level=active?(choice==='adaptive'?expeditionMusicLevel(game,sceneMusicLevel):game.generatedEnvironment||game.environment||'forest'):tv?'tv':'lobby';
+ sceneMusicLevel=level;
  const key=level+':'+(active?game.seed:tv?.landscapeSeed||(television?'platformer':'menu'))+':'+choice;
  if(key!==levelMusicKey){levelMusicKey=key;const pair=packMusicPair(game,levelMusicPair(level,choice));selectedMusic=pair.calm;music.setPair(pair);if(audio.unlocked)startMusic();if(!previewTrack&&$('music-status'))$('music-status').textContent=(active?'Expedition: ':tv?'TV: ':'Menu: ')+selectedMusic.name+' · adaptive mix';}
  musicIntensity=musicThreat.update(tv||game,dt,!paused&&(active||!!tv),{tv:!!tv});
@@ -248,6 +265,12 @@ window.addEventListener('wildbound-location-applied',e=>{
 });
 function wireGame() {
   game.onSound = sound;
+  const pocketWorld = game;
+  const playPocket = () => openPocketGame(pocketWorld, renderer?.animator, () => newLobby({keepParty:true}));
+  game.onPlacePocketConsole = player => placePocketConsole(pocketWorld,player);
+  game.onPocketController = player => joinPocketConsole(pocketWorld,player,playPocket);
+  game.onPocketPrompt = player => pocketGamePrompt(pocketWorld,player);
+  game.onPocketReady = () => startReadyPocketGame(pocketWorld,playPocket);
   game.trainAudio = audio;
   game.onVictoryBoard = () => openNextGamePrompt();
   game.mapping = mapping;
@@ -272,24 +295,25 @@ const gameSaves = new WeakMap();
 function gameSaveQueue(target) {
   let queue = gameSaves.get(target);
   if (!queue) {
-    queue = createSaveCoordinator(async data => {
+    queue = createSaveCoordinator(async (body, mode) => {
       const started = performance.now();
       try {
-        if (target.localWorld) {
-          if (window.desktop?.saveWorld) await window.desktop.saveWorld(data);
-          else {
-            localStorage.setItem('wildbound-world-'+data.id, JSON.stringify(data));
+        await metrics.measure('saveSubmit', () => {
+          if (mode === 'local-world') {
+            const data = JSON.parse(body);
+            if (window.desktop?.saveWorld) return window.desktop.saveWorld(data);
+            localStorage.setItem('wildbound-world-'+data.id, body);
             const index=JSON.parse(localStorage.getItem('wildbound-world-index')||'[]').filter(w=>w.id!==data.id);
             index.unshift({id:data.id,name:data.session.state.localWorld.name,pack:data.session.state.localWorld.pack.name,seed:data.session.state.seed,savedAt:data.savedAt,regions:Object.keys(data.session.state.localWorld.regions).length});
             localStorage.setItem('wildbound-world-index',JSON.stringify(index));
+            return;
           }
-        } else {
-          const mode=data.wilds?.progress?.homeStart?'wilds-fresh':data.wilds?'wilds':undefined;
-          if(window.desktop)await window.desktop.saveSession(data,mode);
-          else localStorage.setItem(mode?'wildbound-session-'+mode:'wildbound-session',JSON.stringify(data));
-        }
+          if (window.desktop?.saveSessionJson) return window.desktop.saveSessionJson(body, mode);
+          if (window.desktop) return window.desktop.saveSession(JSON.parse(body), mode);
+          localStorage.setItem(mode ? 'wildbound-session-'+mode : 'wildbound-session', body);
+        });
       } finally { metrics.record('save',performance.now()-started); }
-    }, {onChange: state => {
+    }, {writeEncoded: true, onChange: state => {
       target.saving = state.saving;
       target.saveError = state.error;
       refreshSaveStatus();
@@ -300,8 +324,15 @@ function gameSaveQueue(target) {
 }
 function persistSession(target=game) {
   if ((target.trainTest&&!target.trainTest.persistent) || rooms.role === 'client' || !target.players.length || target.phase === 'lobby') return Promise.resolve();
-  try { return gameSaveQueue(target).save(target.localWorld ? saveLocalWorld(target) : saveSession(target)); }
-  catch (error) { return gameSaveQueue(target).fail(error); }
+  const queue = gameSaveQueue(target);
+  return metrics.measure('saveCapture', () => {
+    try {
+      if (target.localWorld) return queue.save(saveLocalWorld(target), 'local-world');
+      const data = saveSession(target);
+      const mode = data.wilds?.progress?.homeStart ? 'wilds-fresh' : data.wilds ? 'wilds' : undefined;
+      return queue.save(data, mode);
+    } catch (error) { return queue.fail(error); }
+  });
 }
 
 wireGame();
@@ -358,7 +389,7 @@ async function openExpeditionCheckpoint(saved,mode,{isCurrent,onOpen}={}) {
   for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();
   delete $('settings-dialog').dataset.pauseMenu;
   renderer=new Renderer($('game-canvas'),assets);renderer.showLootDetails=lootDetailsVisible;
-  keys.clear();mouse.down=false;mouse.dash=false;paused=false;fixedClock.reset();show('play');renderRoster();
+  keys.clear();mouse.down=false;mouse.dash=false;paused=false;resetPlayClock();show('play');renderRoster();
   if(game.phase==='lost')showDefeatMenu();
   else if(disconnected().length)pause('Saved party restored. Reconnect its controllers or assign keyboard control.');
 }
@@ -396,7 +427,7 @@ function activateLocalGame(next){
   game=next;const stash=game.sharedStash;wireGame();game.sharedStash=stash;
   renderer=new Renderer($('game-canvas'),assets);renderer.showLootDetails=lootDetailsVisible;
   $('world-status-button').hidden=false;$('world-status-button').textContent=game.localWorld.name+' · WORLD';
-  show('play');paused=true;worldsWasPaused=false;fixedClock.reset();renderRoster();
+  show('play');paused=true;worldsWasPaused=false;resetPlayClock();renderRoster();
 }
 const worldsUI=mountWorldsUI({getGame:()=>game,
   create:async options=>{
@@ -429,7 +460,7 @@ const worldsUI=mountWorldsUI({getGame:()=>game,
   save:()=>persistLocalGame(),
   action:async id=>{const message=worldAction(game,id,give);await persistLocalGame();return message;},
   onOpen:()=>{worldsWasPaused=paused;paused=true;keys.clear();mouse.down=false;},
-  onClose:()=>{paused=worldsWasPaused;keys.clear();mouse.down=false;fixedClock.reset();},
+  onClose:()=>{paused=worldsWasPaused;keys.clear();mouse.down=false;resetPlayClock();},
   chooseParty:()=>newLobby({keepParty:true}),
 });
 $('worlds-button').onclick=()=>worldsUI.open();
@@ -441,6 +472,11 @@ for(const [id,parent,label]of [['pause-worlds','pause-dialog','WORLDS · SAVE & 
 }
 const metrics = new FrameMetrics(),
   fixedClock = new FixedClock();
+let previousTrainRenderStep=null;
+function resetPlayClock(){
+  fixedClock.reset();
+  previousTrainRenderStep=null;
+}
 const performanceOverlay = createPerformanceOverlay(metrics);
 const liveEditor = new LiveEditor({
   root:$("play"),
@@ -466,7 +502,7 @@ const fieldKit = new FieldKit({
     paused = fieldWasPaused;
     keys.clear();
     mouse.down = false;
-    fixedClock.reset();
+    resetPlayClock();
   },
 });
 const backupButton = document.createElement('button');
@@ -494,7 +530,7 @@ function prepareAdventureMotion() {
   }).finally(() => {
     adventureMotionRequest = null;
     loading.hidden = true;
-    fixedClock.reset();
+    resetPlayClock();
     last = performance.now();
   });
 }
@@ -505,6 +541,7 @@ function show(next) {
   (next === 'lobby' ? $('lobby') : $('play')).append(heroRoot);
   (next==='lobby'?(playableLobby?.area||$('lobby')):$('play')).append($('roster'));
   document.body.dataset.screen = next;
+  if(next!=='play')document.body.classList.remove('twilight-reality-ui');
   keys.clear();
   mouse.down = false;
   for (const el of document.querySelectorAll(".screen"))
@@ -835,6 +872,7 @@ function renderRoster() {
     const wardSeconds=Math.ceil(gardenManaWardRemaining(p));
     const hasMana = wardSeconds>0||Boolean(ITEMS[p.equipment?.hand1]?.magic);
     el.className = "roster-card" + (p === game.current ? " current" : "") + (hasMana ? " has-mana" : "") + (wardSeconds?" mana-ward":"");
+    el.classList.toggle('twilight-reality-card',screen==='play'&&inTwilightReality(game,p));
     el.style.setProperty("--player", p.color);
     const name = document.createElement("div");
     name.className = "roster-name";
@@ -925,7 +963,7 @@ function renderRoster() {
     const portraitWrap=document.createElement('div');portraitWrap.className='roster-portrait-wrap';
     const portraitGlow=document.createElement('span');portraitGlow.className='roster-portrait-glow';portraitGlow.setAttribute('aria-hidden','true');
     portraitWrap.append(portraitGlow,portrait);
-    const companion=petCard(game,p);if(companion)minions.append(companion);
+    const companion=petCard(p);if(companion)minions.append(companion);
     el.append(portraitWrap,name, health, info, mana,minions);
     const existing = [...$("roster").children].find((card) => card.hero === p);
     if (existing) {
@@ -979,6 +1017,8 @@ function updateControlGuide(message){
   $('game-control-groups').replaceChildren(...groups);
 }
 function updateHud() {
+  const localPlayers=game.players.filter(player=>!player.device?.startsWith('net:'));
+  document.body.classList.toggle('twilight-reality-ui',screen==='play'&&localPlayers.length>0&&localPlayers.every(player=>inTwilightReality(game,player)));
   if(game.trainTest){
     const t=game.trainTest,closeup=homesteadBoardView(game,true),home=closeup||(boardPinned&&homesteadBoardView(game));
     if(home){
@@ -1189,6 +1229,7 @@ function pause(reason,device) {
   if (!['play','lobby'].includes(screen)) return;
   const owner=game.players.find(p=>p.device===(device||'keyboard'))||game.current||game.players[0];
   const dialog=$('pause-dialog');
+  dialog.classList.toggle('twilight-reality-dialog',screen==='play'&&inTwilightReality(game,owner));
   if(owner)dialog.dataset.debugOwnerId=String(owner.id);
   if(device?.startsWith('pad:'))dialog.dataset.ownerDevice=device;
   else delete dialog.dataset.ownerDevice;
@@ -1242,7 +1283,7 @@ function transitionTrainScreen(next){
   document.querySelectorAll('.game-debug-console').forEach(el=>el.remove());
   if(next==='play'&&!renderer)renderer=new Renderer($('game-canvas'),assets);
   if(renderer)renderer.trainScene=null;
-  show(next);paused=false;keys.clear();mouse.down=false;mouse.dash=false;pauseCheat.reset();fixedClock.reset();
+  show(next);paused=false;keys.clear();mouse.down=false;mouse.dash=false;pauseCheat.reset();resetPlayClock();
   if(next==='lobby'){playableLobby?.sync();renderLobby();}else updateHud();
 }
 let pendingFreshWilds=null;
@@ -1265,7 +1306,7 @@ function continueFreshWildsAfterSelection(player){
   if(result?.ok===false)continueNotice.textContent=result.reason;
  });
 }
-async function startWildsExpedition(player,done=()=>{}){
+async function startWildsExpedition(player,done=()=>{},{flooDestinationId}={}){
  if(startWildsExpedition.pending)return;
  const target=game;
  const isCurrent=()=>game===target&&screen==='lobby';
@@ -1274,17 +1315,20 @@ async function startWildsExpedition(player,done=()=>{}){
   if(!isCurrent())return;
   const unfinished=target.players.find(p=>!profiles.data.heroes.some(hero=>hero.id===p.profileId));
   if(unfinished){
+   if(flooDestinationId)return {ok:false,reason:'Every explorer must select a character before traveling by Floo Powder.'};
    pendingFreshWilds={game:target,playerId:unfinished.id,done};
    transitionTrainScreen('lobby');playableLobby.openCharacterStation(unfinished);
    return;
   }
   pendingFreshWilds=null;
   prepareAdventureMotion();
-  const result=enterWildLands(target,{persistent:true,homeStart:true});
+  const result=flooDestinationId?enterWildLandsByFloo(target,player,flooDestinationId,target.players):
+   enterWildLands(target,{persistent:true,homeStart:true});
   if(!result.ok)return {ok:false,reason:result.message};
   done();
   enterTrainScreen();
   target.persist();
+  return {ok:true};
  }catch(error){
   return {ok:false,reason:'Could not open The Wilds. '+error.message};
  }finally{startWildsExpedition.pending=false;}
@@ -1356,8 +1400,10 @@ for(const sign of ['down','up']){
  $('pause-sfx-'+sign).onclick=()=>{audio.set('sfx',audio.settings.sfx+(sign==='up'?.1:-.1));$('sfx-volume').value=audio.settings.sfx;refreshPauseOptions();};
 }
 $('pause-settings').onclick=()=>openSettings(controllerDialogDevice||'keyboard',true);
-$('pause-dev').onclick=()=>{gameDebug ||= createGameDebug({getGame:()=>game,events:EVENTS,items:ITEMS,give,metrics,onTrainEnter:enterTrainScreen,onTrainReturn:leaveTrainScreen,onPerformanceChange:enabled=>performanceOverlay.panel.hidden=!enabled});const host=$('settings-dialog').open?$('settings-dialog'):$('pause-dialog');host.dataset.debugOwnerId=$('pause-dialog').dataset.debugOwnerId||'';gameDebug.open(host);};
+$('pause-dev').onclick=()=>{gameDebug ||= createGameDebug({getGame:()=>game,events:EVENTS,items:ITEMS,give,metrics,onTrainEnter:enterTrainScreen,onTrainReturn:leaveTrainScreen,onPerformanceChange:enabled=>performanceOverlay.panel.hidden=!enabled});const host=$('settings-dialog').open?$('settings-dialog'):$('pause-dialog');host.dataset.debugOwnerId=$('pause-dialog').dataset.debugOwnerId||'';gameDebug.open(host);if(rooms.role!=='client')minimapCheatUnlocked=true;};
 $("board-button").onclick = () => (boardPinned = !boardPinned);
+$('board-button').append(playControlIcon('board'));
+$('game-controls-help').querySelector('summary').append(playControlIcon('journal'));
 $("close-board").onclick = () => {
   if(homesteadBoardView(game,true)?.roll){
     if(rooms.role!=='client'&&dismissHomesteadBoardResult(game))boardPinned=false;
@@ -1463,7 +1509,7 @@ recoveryButton.onclick=()=>{
 for(const [selector,entrance]of [['near',false],['entrance',true]])recoveryDialog.querySelector('[data-recovery-'+selector+']').onclick=()=>{
   const result=recoverToSafety(game,recoveryOwner,{entrance});
   recoveryDialog.querySelector('[data-recovery-result]').textContent=result.message;
-  if(result.ok){keys.clear();mouse.down=false;mouse.dash=false;fixedClock.reset();}
+  if(result.ok){keys.clear();mouse.down=false;mouse.dash=false;resetPlayClock();}
 };
 recoveryDialog.querySelector('[data-recovery-cancel]').onclick=()=>recoveryDialog.close();
 $("reassign-button").onclick = () => {
@@ -1508,6 +1554,8 @@ function openSettings(device = controllerDialogDevice || 'keyboard', fromPause =
   const dialog = $("settings-dialog");
   if (dialog.open&&!fromPause) return;
   if (screen === "play"&&!paused){pause(undefined,device);return;}
+  const owner=game.players.find(p=>p.device===device)||game.current;
+  dialog.classList.toggle('twilight-reality-dialog',screen==='play'&&inTwilightReality(game,owner));
   const actions=$('camp-session-actions');
   actions.hidden=!fromPause;
   if(fromPause){
@@ -1647,8 +1695,23 @@ const campSettings=mountCampSettings($('settings-dialog'),{mapping,defaults:DEFA
   promptsChanged:()=>renderPlayerMappings($('player-mappings'),game,mapping)});
 mountWebFeedback(() => screen);
 window.addEventListener("keydown", (e) => {
+  const modal = [...document.querySelectorAll('dialog[open]')].at(-1);
+  if(minimapCheatUnlocked&&screen==='play'&&!paused&&!modal&&!liveEditor.active&&rooms.role!=='client'&&
+     e.ctrlKey&&e.shiftKey&&!e.altKey&&!e.metaKey&&(e.code==='KeyA'||keys.has('KeyA')||minimapTravelHeld)){
+    minimapTravelHeld=true;keys.delete('KeyA');e.preventDefault();return;
+  }
+  if(screen==='lobby'&&!modal&&e.key==='Escape'&&!e.repeat){
+    const hero=game.players.find(player=>player.device==='keyboard');
+    const member=hero&&playableLobby?.state.members.get(hero.id);
+    const owner=e.target.closest?.('[data-owner-device]')?.dataset.ownerDevice;
+    const idle=member?.spawned&&!member.panel&&!hero.ui&&!hero.room&&!hero.ready&&
+      playableLobby.state.countdown==null&&!playableLobby.boardReadyMenuOpen&&
+      !playableLobby.tvWildbound&&!playableLobby.isPlayingTelevision('keyboard');
+    if(lobbyLanding?.active||(idle&&(!owner||owner==='keyboard'))){
+      e.preventDefault();pause();return;
+    }
+  }
   if(lobbyLanding?.handleKey(e))return;
-  const modal = document.querySelector('dialog[open]');
   if(!modal&&liveEditor.keyboard(e)){e.preventDefault();return;}
   if(e.code==='KeyY' && pauseCheatActive()){
     e.preventDefault();
@@ -1671,7 +1734,14 @@ window.addEventListener("keydown", (e) => {
     if (renderer) renderer.showLootDetails = lootDetailsVisible;
     return;
   }
-  if(modal)return;
+  if(modal){
+    if(screen==='play'&&observatoryPartnerCanMove(game,modal,'keyboard')&&
+      ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].includes(e.code)&&
+      !e.target.matches?.('input,textarea,select,[contenteditable=true]')){
+      e.preventDefault();e.stopPropagation();keys.add(e.code);
+    }
+    return;
+  }
   const nativeControl=e.target.closest?.('button, a[href], summary, input, select, textarea, [contenteditable=true]');
   if (e.key==='Tab' && (nativeControl||screen==='lobby')) return;
   if (nativeControl && ['Enter',' '].includes(e.key)) {
@@ -1753,10 +1823,12 @@ window.addEventListener("keydown", (e) => {
   }
 }, true);
 window.addEventListener("keyup", (e) => {
+  if(e.code==='KeyA'||!e.ctrlKey||!e.shiftKey)minimapTravelHeld=false;
   keys.delete(e.code);
 },true);
 window.addEventListener("blur", () => {
   keys.clear();
+  minimapTravelHeld=false;
   mouse.down = false;
   mouse.dash = false;
   mouse.active = false;
@@ -1770,6 +1842,12 @@ $("game-canvas").addEventListener("pointermove", (e) => {
 });
 $("game-canvas").addEventListener("pointerdown", (e) => {
   if(liveEditor.pointerDown(e)){e.preventDefault();return;}
+  if(e.button===0&&minimapTravelHeld&&e.ctrlKey&&e.shiftKey&&!e.altKey&&!e.metaKey&&screen==='play'&&!paused&&!liveEditor.active&&
+     rooms.role!=='client'&&!document.querySelector('dialog[open]')){
+    const target=minimapTravelPoint(renderer,e.clientX,e.clientY);
+    if(target)travelFromDevMinimap(game,target);
+    e.preventDefault();return;
+  }
   if (e.button === 2) mouse.dash = true;
   if (e.button === 0) {
     if(screen==='play'&&!paused&&renderer?.viewport&&game?.trainTest?.design?.wildLands&&!document.querySelector('dialog[open]')){
@@ -1791,13 +1869,13 @@ window.addEventListener("pointerup", () => {
   mouse.dash = false;
 });
 window.addEventListener("gamepaddisconnected", (e) => {
-  if (
-    screen === "play" &&
-    game.players.some((p) => p.device === "pad:" + e.gamepad.index)
-  )
+  const player=game.players.find(p=>p.device==='pad:'+e.gamepad.index);
+  if (screen === "play" && player) {
+    releasePocketController(game,player.id);
     pause(
       "Controller disconnected. Reconnect it and press a button to reclaim your explorer.",
     );
+  }
 });
 function lobbyController(pad, previous) { playableLobby?.controller(pad, previous); }
 const previousDialogAxes = new Map();
@@ -1809,6 +1887,9 @@ function dialogController(pad, previous) {
   if(dialog.dataset.ownerDevice && dialog.dataset.ownerDevice!=='pad:'+pad.index)return;
   const menuButtons=controllerMenuButtons(pad);
   dialog.updateControllerFamily?.(controllerFamily(pad),menuButtons);
+  if(dialog.stepObservatoryController){dialog.stepObservatoryController(pad,previous,menuButtons);return;}
+  if(dialog.stepWildboundChessController){dialog.stepWildboundChessController(pad,previous,menuButtons);return;}
+  if(dialog.stepPocketArcadeController){dialog.stepPocketArcadeController(pad,previous,menuButtons);return;}
   if(dialog===pauseMenuHost()&&pad.buttons[mapping.pause]?.pressed&&!previous[mapping.pause]){
     if(campPauseOpen())closeSettings();else resume();
     return;
@@ -1900,6 +1981,9 @@ function dialogController(pad, previous) {
     selected.focus();
   } else if (active >= 0 && (dialog.id==='pause-dialog'||selected?.closest('#camp-session-actions .pause-actions')) && (left||right||up||down) && !(selected instanceof HTMLSelectElement) && !dialog.querySelector('.game-debug-console')) {
     selected = dialogNeighbour(controls,selected,left?-1:right?1:0,up?-1:down?1:0);
+    selected.focus();
+  } else if (active >= 0 && dialog.classList.contains('pet-care-dialog') && (left||right) && !(selected instanceof HTMLSelectElement)) {
+    selected=dialogNeighbour(controls,selected,left?-1:1,0);
     selected.focus();
   } else if (active >= 0 && (up || down)) {
     selected =
@@ -2038,10 +2122,15 @@ function inputFrame() {
     }
     if (modal) {
       if(studioPreviewOwnsPad(pad.index)){previousPads.set(pad.index,pad.buttons.map(button=>button.pressed));inputs[device]={};continue;}
-      controllerDialogDevice = device;
-      try { dialogController(pad, previous); }
-      finally { controllerDialogDevice = null; }
-      inputs[device]={};
+      if(screen==='play'&&observatoryPartnerCanMove(game,openDialog,device)){
+        const [x=0,y=0]=pad.axes;
+        inputs[device]={x:Math.abs(x)>.18?x:0,y:Math.abs(y)>.18?y:0};
+      }else{
+        controllerDialogDevice = device;
+        try { dialogController(pad, previous); }
+        finally { controllerDialogDevice = null; }
+        inputs[device]={};
+      }
       previousPads.set(pad.index,pad.buttons.map(button=>button.pressed));
       continue;
     }
@@ -2276,6 +2365,13 @@ function inputFrame() {
     drop: keys.has("Delete") && !keys.has("ShiftLeft") && !keys.has("ShiftRight"),
     dropOne: keys.has("Delete") && (keys.has("ShiftLeft") || keys.has("ShiftRight")),
   };
+  if(document.querySelector('#observatory-dialog[open]')){
+    const modal=[...document.querySelectorAll('dialog[open]')].at(-1);
+    const keyboard=inputs.keyboard;
+    // Keep button values for the modal release latch. Only the partner's movement can pass through.
+    Object.assign(keyboard,{walkX:0,walkY:0,aimX:0,aimY:0});
+    if(screen!=='play'||!observatoryPartnerCanMove(game,modal,'keyboard'))Object.assign(keyboard,{x:0,y:0});
+  }
   mouse.shackInteract=false;
   return inputs;
 }
@@ -2337,12 +2433,16 @@ function frame(now) {
       framesWorkshop?.animate(now / 1000);
     }
     if (screen === "play" && renderer && !adventureMotionRequest) {
+      game.onPocketReady?.();
       const effective = rooms.tick(game, dt, inputs);
-      if (!paused && !liveEditor.holding && rooms.role !== "client")
+      if (!paused && !liveEditor.holding && !pocketArcadeActive(game) && rooms.role !== "client")
         metrics.measure("simulation", () =>
-          fixedClock.advance(elapsed, (step) => game.update(step, effective)),
+          fixedClock.advance(elapsed, (step,lastStep) => {
+            if(lastStep)previousTrainRenderStep=captureTrainRenderStep(game);
+            game.update(step, effective);
+          }),
         );
-      else fixedClock.reset();
+      else resetPlayClock();
       if(!paused&&rooms.role!=='client')rememberSafePositions(game,dt);
       saveAge += dt;
       if (saveAge > 5 && !paused && rooms.role !== "client") {
@@ -2352,7 +2452,12 @@ function frame(now) {
       }
       renderer.animator.metrics = metrics;
       metrics.measure("world", () => {
+        renderer.playHudMap=null;
+        renderer.trainMotionFrame=prepareTrainRenderFrame(game,previousTrainRenderStep,fixedClock.remainder/fixedClock.step);
         renderer.draw(game, dt);
+        syncPlayMapOffset($('play'),renderer);
+        placeObservatoryOverlay(game,renderer);
+        placeWildboundChessOverlay(game,renderer);
         if(liveEditor.active)metrics.measure('liveEdit',()=>liveEditor.draw(renderer));
         (renderer.bellglassEffect??=new BellglassScreenEffect()).draw(renderer.ctx,game);
       });
@@ -2410,15 +2515,16 @@ function frame(now) {
       if (game.phase === "lost" && !paused) showDefeatMenu();
     }
   }
+  syncNothingDesktopFrame(game,renderer,ready&&screen==='play'&&!paused&&!liveEditor.active&&!adventureMotionRequest&&rooms.role!=='client',drawItem);
   if (ready && screen === "lobby") {rooms.tick(game, dt, {});if(rooms.role!=='client')tickMeltingIce(game,dt,'lobby');}
   if(!audio.unlocked&&Array.from(navigator.getGamepads?.()||[]).some(p=>p?.buttons.some(b=>b.pressed)))startMusic();
-  $('pvp-safe-indicator').hidden=screen!=='play'||game.pvp;
+  syncPlayPvpBadge($('pvp-safe-indicator'),game.pvp,screen==='play');
   routeMusic(elapsed); audio.update(game,screen==="play"&&!paused);updateTrainAudio(audio,game,screen==="play"&&!paused);
   if(metrics.enabled&&cpuStart)metrics.record('cpu',performance.now()-cpuStart);
-  performanceOverlay.tick(now,{game,screen,paused:paused||liveEditor.holding,canvas:renderer?.canvas,views:renderer?.splitViews?.length||1,memory:performance.memory,errors:diagnosticErrors});
+  performanceOverlay.tick(now,{game,screen,paused:paused||liveEditor.holding,renderer,canvas:renderer?.canvas,views:renderer?.splitViews?.length||1,memory:performance.memory,errors:diagnosticErrors,version:window.desktop?.version,isVisible:canSee});
   requestAnimationFrame(frame);
 }
-document.addEventListener('visibilitychange',()=>{last=performance.now();metrics.reset();});
+document.addEventListener('visibilitychange',()=>{last=performance.now();resetPlayClock();metrics.reset();});
 requestAnimationFrame(frame);
 try {
   await assets.load();
@@ -2480,7 +2586,7 @@ if (
     get game(){return game;},set game(value){game=value;wireGame();},
     get profiles(){return profiles;},get assets(){return assets;},get renderer(){return renderer;},set renderer(value){renderer=value;},
     get screen(){return screen;},get paused(){return paused;},
-    show,pause,resume,inputFrame,persistSession,flushProgress,
+    show,pause,resume,inputFrame,updateHud,persistSession,flushProgress,
     get heroUI(){return heroUI;},rememberSafePositions,recoverToSafety,
     saveState:()=>gameSaves.get(game)?.state,
   };

@@ -55,10 +55,10 @@ app.whenReady().then(async () => {
 async function survey(baseline) {
  await wildboundBoot.ready;
  const tools = wildboundPolishTest;
- const [{Game}, {Renderer}, {enterWildLands}, surface, mountain, train, sessions, {nativeWaterRuns}] = await Promise.all([
+ const [{Game}, {Renderer}, {enterWildLands}, surface, mountain, train, sessions, {nativeWaterRuns,drawWildLandsMap}, {wildLandsTop}] = await Promise.all([
   import('./src/core.mjs'), import('./src/render.mjs'), import('./src/wild-lands.mjs'),
   import('./src/wild-lands-world.mjs'), import('./src/wild-mountain-layout.mjs'), import('./src/train-test.mjs'),
-  import('./src/session.mjs'), import('./src/wild-lands-art.mjs'),
+  import('./src/session.mjs'), import('./src/wild-lands-art.mjs'),import('./src/wild-north-geography.mjs'),
  ]);
  const requestFrame = window.requestAnimationFrame.bind(window);
  window.requestAnimationFrame = () => 0;
@@ -260,6 +260,28 @@ async function survey(baseline) {
    const expected = Array.from({length: 256}, (_, index) => nativeWaterRuns(design(), lakeChunk.x + index % 16 * 32,
     lakeChunk.y + Math.floor(index / 16) * 32));
    expect(JSON.stringify(tiles) === JSON.stringify(expected), 'The Worker and direct lake masks match across the shoreline chunk');
+   const coastChunk={x:8192,y:-2048};
+   const coastMask=await request('water',coastChunk);
+   const expectedCoast=Array.from({length:256},(_,index)=>nativeWaterRuns(design(),coastChunk.x+index%16*32,
+    coastChunk.y+Math.floor(index/16)*32));
+   expect(JSON.stringify(coastMask.value.tiles)===JSON.stringify(expectedCoast),'The Worker and direct desert beach masks use the same shoreline');
+   const miniWidth=320,miniHeight=Math.ceil(miniWidth*(design().height-wildLandsTop(design()))/design().width);
+   const mini=await request('map',{size:miniWidth,height:miniHeight});
+   const direct=document.createElement('canvas'),streamed=document.createElement('canvas');
+   direct.width=streamed.width=miniWidth;direct.height=streamed.height=miniHeight;
+   drawWildLandsMap(direct.getContext('2d'),g.trainTest,0,0,miniWidth,miniHeight);
+   streamed.getContext('2d').drawImage(mini.bitmap,0,0);mini.bitmap.close();
+   const first=direct.getContext('2d').getImageData(0,0,miniWidth,miniHeight).data;
+   const second=streamed.getContext('2d').getImageData(0,0,miniWidth,miniHeight).data;
+   let delta=0,cells=0;
+   for(let y=97;y<176;y++)for(let x=88;x<192;x++){
+    const offset=(y*miniWidth+x)*4;
+    delta+=Math.abs(first[offset]-second[offset])+Math.abs(first[offset+1]-second[offset+1])+Math.abs(first[offset+2]-second[offset+2]);
+    cells+=3;
+   }
+   samples.desertMinimapChannelDifference=delta/cells;
+   expect(delta/cells<.5,'The Worker and direct minimaps match the woodland and desert bands');
+   images['desert-minimap']=streamed.toDataURL();
    if (difference >= .5) {
     images['worker-overview-diagnostic'] = workerCanvas.toDataURL();
     images['direct-overview-diagnostic'] = nativeOverview.toDataURL();

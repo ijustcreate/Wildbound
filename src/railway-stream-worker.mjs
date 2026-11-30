@@ -1,5 +1,7 @@
 // The native painters need only canvas creation, supplied by OffscreenCanvas.
 import {railwayRegionInterior} from './railway-stream.mjs';
+import {wildLandsTop} from './wild-north-geography.mjs';
+import {forestSettings} from './forest-settings.mjs';
 
 globalThis.document={createElement(tag){if(tag!=='canvas')throw Error('Unsupported worker element '+tag);const canvas=new OffscreenCanvas(1,1);canvas.getContext('2d',{willReadFrequently:true});return canvas;}};
 let t,initialization,fieldSent=false;
@@ -48,8 +50,19 @@ self.onmessage=async({data:j})=>{try{
   if(t.design.wildLands){const {nativeWildProps}=await import('./wild-native-biomes.mjs');nativeWildProps(t,bounds);}
   else{const {railwayForestProps}=await import('./railway-forest.mjs');railwayForestProps(t,bounds);}
  }
- else{canvas=new OffscreenCanvas(a.size||256,a.height||a.size||256);const c=canvas.getContext('2d',{willReadFrequently:true});if(j.kind==='prop'){const {drawProp}=await import('./environment.mjs');c.translate(a.half,a.above);if(a.scale)c.scale(a.scale,a.scale);drawProp(c,a.prop,a.phase/4,{environment:a.biome,generatedEnvironment:a.biome==='jungle'?'temple':a.biome,phase:'play',spriteLibrary:a.sprite?{[a.prop.kind]:a.sprite}:{}},{dynamicShadows:true});}
- else if(j.kind==='overview'){const {drawWildLandsFloor}=await import('./wild-lands-art.mjs');t.wildExploration={opened:new Set(a.opened)};c.scale(canvas.width/t.design.width,canvas.height/t.design.height);drawWildLandsFloor(c,t,{left:0,top:0,right:t.design.width,bottom:t.design.height},true);}
+ else{canvas=new OffscreenCanvas(a.size||256,a.height||a.size||256);const c=canvas.getContext('2d',{willReadFrequently:true});if(j.kind==='prop'){
+  const {drawProp}=await import('./environment.mjs');
+  if(a.forestSettings)Object.assign(forestSettings,a.forestSettings);
+  c.translate(a.half,a.above);if(a.scale)c.scale(a.scale,a.scale);c.translate(-a.prop.x,-a.prop.y);
+  drawProp(c,a.prop,a.phase/4,{environment:a.biome,generatedEnvironment:a.biome==='jungle'?'temple':a.biome,phase:'play',spriteLibrary:a.sprite?{[a.prop.kind]:a.sprite}:{}},{dynamicShadows:true});
+ }
+ else if(j.kind==='overview'){
+  const {drawWildLandsFloor}=await import('./wild-lands-art.mjs'),top=wildLandsTop(t.design);
+  t.wildExploration={opened:new Set(a.opened)};
+  c.scale(canvas.width/t.design.width,canvas.height/(t.design.height-top));
+  c.translate(0,-top);
+  drawWildLandsFloor(c,t,{left:0,top,right:t.design.width,bottom:t.design.height},true);
+ }
  else if(j.kind==='landmarks'){const {drawWildBuildingGround,wildBuildingSubjects,drawWildBuildingSubject}=await import('./wild-landmark-buildings.mjs');c.scale(canvas.width/t.design.width,canvas.height/t.design.height);drawWildBuildingGround(c,t.design);for(const o of wildBuildingSubjects(t.design)){const damage=a.damaged.find(b=>b.id===o.wildBuildingAsset.id);if(damage)Object.assign(o.wildBuildingAsset,damage);drawWildBuildingSubject(c,{},o);}}
  else if(j.kind==='station'){const {railwayStations,drawStationGround,stationSubjects,drawStationSubject}=await import('./railway-station.mjs'),world=railwayStations(t.design).find(w=>{const o=w._stationContext||w.station;return o.x===a.origin.x&&o.y===a.origin.y;});if(world){c.translate(80,80);c.scale(.1,.1);c.translate(-a.origin.x,-a.origin.y);drawStationGround(c,world,0);const players=a.inside?[{x:a.origin.x,y:a.origin.y}]:[];for(const o of stationSubjects(world,0))if(!o.stationCat)drawStationSubject(c,world,o,0,{animator:{draw(){}}},players,{});}}
  else if(j.kind==='car'){const {drawTrainCar}=await import('./train-art.mjs');t.design.paint=a.paint;t.design.trackRevision=a.revision;c.translate(80,100);c.scale(.25,.25);drawTrainCar(c,t.design,a.car,{time:0,distance:0,speed:0,engine:a.engine,doors:a.doors,roofAlpha:a.roof,staticArt:true});}

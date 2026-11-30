@@ -2,6 +2,8 @@ import {waterAt} from './environment.mjs';
 import {isUndergroundRoom} from './underground-audio.mjs';
 import {weatherIntensity} from './wet-weather.mjs';
 import {DIAGON_AMBIENCE,diagonStreetListeners,inDiagonAudio} from './diagon-alley-audio.mjs';
+import {HOGWARTS_AMBIENCE,isHogwartsAudioRoom} from './hogwarts-audio.mjs';
+import {twilightEdgeSample} from './wildbound-twilight-edge.mjs';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
@@ -10,10 +12,24 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // every render frame or starting a voice for every water tile.
 export function worldAmbienceEmitters(game,listeners){
  const found=new Map();
+ const floor=game.trainTest?.design?.activeRoom;
+ if(isHogwartsAudioRoom(floor))return HOGWARTS_AMBIENCE.filter(emitter=>emitter.floor===floor);
  if(inDiagonAudio(game)){
   const street=diagonStreetListeners(listeners);
   for(const emitter of DIAGON_AMBIENCE)addNear(found,street,emitter);
   return [...found.values()];
+ }
+ if(game.trainTest?.design?.wildLands&&!floor){
+  const surface=listeners.filter(p=>p.hp>0&&!p.room&&!p.wildLandsRoom&&!p.nothingDesktop);
+  for(const listener of surface){
+   const edge=twilightEdgeSample(listener.x,listener.y);
+   if(Math.abs(edge.signed)>675)continue;
+   const sx=Math.round(edge.x/96)*96,sy=Math.round(edge.y/96)*96;
+   const outward=edge.inwardY<-.23;
+   addNear(found,surface,{key:`twilight-sea:${sx}:${sy}`,kind:'water',x:sx+edge.inwardX*100,y:sy+edge.inwardY*100,
+    radius:610,gain:.075});
+   addNear(found,surface,{key:`twilight-fall:${sx}:${sy}`,kind:'cascade',x:sx,y:sy,radius:outward?680:520,gain:outward?.14:.092});
+  }
  }
  for(const listener of listeners){
   if(listener.room||listener.hp<=0||game.trainTest)continue;

@@ -1,7 +1,7 @@
 import {LOBBY_FLOOR} from './lobby-geometry.mjs';
 
-export const LOBBY_FIREPLACE_GOAL=Object.freeze({x:226,y:113,halfWidth:24});
-export const LOBBY_BALL_SPAWN=Object.freeze({x:226,y:270});
+export const LOBBY_FIREPLACE_GOAL=Object.freeze({x:262,y:113,halfWidth:24});
+export const LOBBY_BALL_SPAWN=Object.freeze({x:LOBBY_FIREPLACE_GOAL.x,y:270});
 export const LOBBY_BALL_RADIUS=8;
 
 const KICK_RANGE=38;
@@ -19,11 +19,30 @@ function outsideFloor(x,y,r){
 export class LobbyFireplaceBall {
   constructor(){
     this.goals=0;
+    this.lit=false;
+    this.kind='practice_ball';
+    this.practiceTarget=true;
+    this.ignoreBodySeparation=true;
+    this.hitRadius=LOBBY_BALL_RADIUS;
+    this.practiceHitHeight=5;
+    this.hp=this.maxHp=1e9;
     this.resetBall();
   }
 
   resetBall(){
-    Object.assign(this,LOBBY_BALL_SPAWN,{vx:0,vy:0,roll:0,goalTime:0,scorer:null,lastKicker:null});
+    Object.assign(this,LOBBY_BALL_SPAWN,{vx:0,vy:0,roll:0,goalTime:0,scorer:null,lastKicker:null,lastTouch:null,
+      hits:0,score:0,flash:0,combatText:[],state:'idle'});
+  }
+
+  onPracticeHit(amount,source,shot){
+    if(this.goalTime>0||(!source&&!shot))return;
+    let dx=shot?.vx||0,dy=shot?.vy||0;
+    if(!dx&&!dy&&source){dx=this.x-source.x;dy=this.y-source.y;}
+    if(Math.hypot(dx,dy)<2){dx=source?.faceX||0;dy=source?.faceY||-1;}
+    const speed=Math.min(380,120+amount*4),distance=Math.hypot(dx,dy);
+    this.vx=dx*speed/distance;
+    this.vy=dy*speed/distance;
+    this.lastTouch=source?.id??shot?.owner??this.lastTouch;
   }
 
   canKick(actor){
@@ -59,6 +78,7 @@ export class LobbyFireplaceBall {
     this.vx=dx*scale;
     this.vy=dy*scale;
     this.lastKicker=actor.id;
+    this.lastTouch=actor.id;
     return true;
   }
 
@@ -88,8 +108,9 @@ export class LobbyFireplaceBall {
           this.vx=0;
           this.vy=0;
           this.goalTime=GOAL_RECOVERY;
-          this.scorer=this.lastKicker;
+          this.scorer=this.lastTouch;
           this.goals++;
+          this.lit=true;
           return this.scorer;
         }
       }

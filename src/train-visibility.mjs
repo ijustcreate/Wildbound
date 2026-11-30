@@ -23,6 +23,12 @@ export function trainActorDepth(p,cars){
  }
  return lower>upper?lower:Math.max(lower,Math.min(upper,p.y));
 }
+// From the compartment side the tall aisle wall hides a standing rider's legs.
+// Use a sill for that view while keeping the full height on the aisle side.
+export function trainAisleCutaway(car,aisle,riders){
+ if(!aisle||Math.cos(car.a)>=-.15)return false;
+ return riders.some(rider=>!rider.seat&&Math.abs(rider.x)<car.length/2&&rider.y>=aisle.center-aisle.half&&rider.y<=car.width/2);
+}
 // Test a wall's projected span and its near footprint edge against an actor.
 export function trainWallOccludes(car,riders,x,y,z,w,h,height){
  const ca=Math.cos(car.a),sa=Math.sin(car.a),base={...car,x:ca*x-sa*y,y:sa*x+ca*y,length:w,width:h},corners=[];

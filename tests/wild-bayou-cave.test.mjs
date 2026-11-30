@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/core.mjs';
 import { restoreSession, saveSession } from '../src/session.mjs';
-import { trainPrompt } from '../src/train-test.mjs';
+import { trainPrompt, trainWorldBlocked } from '../src/train-test.mjs';
 import { enterWildLands } from '../src/wild-lands.mjs';
+import { WILD_LANDS_SITES } from '../src/wild-lands-content.mjs';
 import { WILD_LANDS_EXIT, WILD_LANDS_GATES, wildLandsGatePrompt } from '../src/wild-lands-world.mjs';
-import { nativeWildProps } from '../src/wild-native-biomes.mjs';
+import { nativeWildProps, nativeWildTile } from '../src/wild-native-biomes.mjs';
 
 test('existing Wild Lands Bayou shrines enter the native Caverns and return to the same doorstep after reload', () => {
   const game = new Game(() => .5, { deferWorld: true });
@@ -41,6 +42,15 @@ test('existing Wild Lands Bayou shrines enter the native Caverns and return to t
   assert.deepEqual(train.wildLandsReturn.entryPoints, entryPoints);
   assert.ok(game.players.every(player => player.x >= 8000 && player.y === 5450));
   assert.equal(game.loot.length, 0, 'Surface loot stays on the surface');
+
+  for (const y of [4784, 4816]) {
+    assert.equal(nativeWildTile(train, 8752, y), 'cave_floor');
+    assert.equal(trainWorldBlocked(game, 8752, y, 8), false, 'The north passage opens across both terrain regions');
+    assert.equal(trainWorldBlocked(game, 8656, y, 8), true, 'The rock beside the passage stays solid');
+  }
+  const grotto = WILD_LANDS_SITES.find(site => site.id === 'grotto');
+  assert.equal(nativeWildTile(train, grotto.x, grotto.y), 'cave_floor');
+  assert.equal(trainWorldBlocked(game, grotto.x, grotto.y + 55, 8), false, 'The chest reward drops onto clear ground');
 
   const restored = restoreSession(JSON.parse(JSON.stringify(saveSession(game))));
   const returning = restored.players[0];

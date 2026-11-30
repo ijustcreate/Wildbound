@@ -3,6 +3,7 @@ import {nearOverlookChest,overlookPartArt} from './overlook-maze.mjs';
 import {drawStarterChest} from './starter-chest.mjs';
 import {pixelPolygon} from './pixel-shapes.mjs';
 import {overlookSnowCoverage} from './overlook-maze-layout.mjs';
+import {drawOverlookThaw} from './overlook-thaw-art.mjs';
 
 const STEP = 8, PAD = 80, SOUTH = 76;
 const grass = ['#405c3e', '#445f40', '#486242', '#4b6442'];
@@ -10,7 +11,7 @@ const dirt = ['#73684d', '#7b7052', '#807454', '#877a59'];
 const paving = ['#7d8072', '#8b8b79', '#95927e', '#828573'];
 const snowSoil=['#9fb6b8','#aec5c6','#bed1d2','#ccdddc'];
 const frostPaving=['#849a9c','#94a7a6','#a7b4ad','#8e9e9a'];
-let groundRaster;
+const groundRasters=new WeakMap();
 
 const hash = (x, y) => {
   const n = Math.imul(x + 677, 374761393) ^ Math.imul(y + 883, 668265263);
@@ -101,7 +102,7 @@ function paintSnowPatch(c,px,py,x,y,coverage,pick) {
   }
 }
 
-function drawGardenRaster(c, maze, offsetX, offsetY) {
+function drawGardenRaster(c, maze, offsetX, offsetY, nativeOutside) {
   const {w, h} = maze;
   const trail = maze.walk.map(p => ({x:p.x-maze.x,y:p.y-maze.y}));
   const south = maze.southWalk.map(p => ({x:p.x-maze.x,y:p.y-maze.y}));
@@ -109,6 +110,7 @@ function drawGardenRaster(c, maze, offsetX, offsetY) {
     const cx = px + STEP / 2, cy = py + STEP / 2;
     const inside = cx >= 0 && cx < w && cy >= 0 && cy < h;
     const path = inside || Math.min(walkDistance(trail,cx,cy),walkDistance(south,cx,cy)) < (23 + hash(px,py) * 5) ** 2;
+    if(nativeOutside&&!path)continue;
     const edge = Math.max(-cx, cx - w, -cy, cy - h);
     const alpha = path ? 1 : Math.max(0, .82 - edge / 84 + hash(px, py) * .2);
     if (!alpha) continue;
@@ -137,16 +139,19 @@ function gardenVisible(maze, visible) {
   return maze && visible({x: maze.x + maze.w / 2, y: maze.y + maze.h / 2}, maze.h / 2 + 140);
 }
 
-export function drawOverlookGarden(c, maze, visible, detail = true) {
+export function drawOverlookGarden(c, maze, visible, detail = true, wildDesign = null) {
   if (!gardenVisible(maze, visible)) return;
+  if(wildDesign&&detail)drawOverlookThaw(c,wildDesign,maze,visible);
+  let groundRaster=groundRasters.get(maze);
   if (!groundRaster && typeof document !== 'undefined') {
     groundRaster = document.createElement('canvas');
     groundRaster.width = maze.w + PAD * 2;
     groundRaster.height = maze.h + PAD + SOUTH;
-    drawGardenRaster(groundRaster.getContext('2d'), maze, PAD, PAD);
+    drawGardenRaster(groundRaster.getContext('2d'), maze, PAD, PAD, Boolean(wildDesign));
+    groundRasters.set(maze,groundRaster);
   }
   if (groundRaster) c.drawImage(groundRaster, maze.x - PAD, maze.y - PAD);
-  else drawGardenRaster(c, maze, maze.x, maze.y);
+  else drawGardenRaster(c, maze, maze.x, maze.y, Boolean(wildDesign));
   for (const part of maze.parts) if (!part.entranceGap&&visible({x: part.x + part.w / 2, y: part.y + part.h / 2}, 40)) {
     const art = overlookPartArt(maze, part);
     if(detail)drawOverlookHedgeGround(c, art);

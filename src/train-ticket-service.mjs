@@ -1,12 +1,13 @@
 import {cancelConductorDestination,finishUnattendedStop,trainRouteStations} from './train-autostop.mjs';
 import {railSpanBroken,railwayBridgeState} from './train-bridges.mjs';
 import {trainCars} from './train-track.mjs';
+import {onCurrentRailService} from './railway-dual-service.mjs';
 
 export const TRAIN_TICKET_ARRIVAL_SECONDS=10;
 const duration=TRAIN_TICKET_ARRIVAL_SECONDS,views=new WeakMap();
 const wrap=(n,length)=>((n%length)+length)%length;
 const visibleIn=(q,view,r)=>q.x+r>view.left&&q.x-r<view.right&&q.y+r>view.top&&q.y-r<view.bottom;
-const occupied=g=>g.players.some(p=>p.trainRide);
+const occupied=g=>g.players.some(p=>onCurrentRailService(g.trainTest,p.trainRide));
 
 export function observeRailwayTicketView(t,bounds,owners){
  const key=owners?.length?owners.join('|'):'shared';

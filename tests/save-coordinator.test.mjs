@@ -23,6 +23,21 @@ test('failed saves reject flush, retain failure, and retry the same snapshot',as
   fail=false;await queue.save({coins:3});assert.equal(writes,2);assert.equal(queue.state.error,null);
   await queue.save({coins:3});assert.equal(writes,2);
 });
+test('encoded checkpoints remain immutable and retain the destination of each write',async()=>{
+  const first=deferred(),writes=[];
+  const queue=createSaveCoordinator(async (body,destination)=>{
+    writes.push([body,destination]);
+    if(writes.length===1)await first.promise;
+  },{writeEncoded:true});
+  const data={coins:1};
+  const a=queue.save(data,'wilds');await Promise.resolve();
+  data.coins=2;const b=queue.save(data,'wilds');
+  const c=queue.save(data,'wilds-fresh');data.coins=99;
+  first.resolve();await Promise.all([a,b,c]);
+  assert.deepEqual(writes,[['{"coins":1}','wilds'],['{"coins":2}','wilds-fresh']]);
+  await queue.save({coins:2},'wilds-fresh');assert.equal(writes.length,2);
+  await queue.save({coins:2},'wilds');assert.equal(writes.length,3);
+});
 test('a queued successful newer snapshot supersedes a failed write',async()=>{
   const hold=deferred();let count=0;const queue=createSaveCoordinator(async()=>{if(++count===1){await hold.promise;throw Error('temporary');}});
   const a=queue.save({n:1});await Promise.resolve();const b=queue.save({n:2});hold.resolve();

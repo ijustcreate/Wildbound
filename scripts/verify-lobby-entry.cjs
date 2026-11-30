@@ -22,11 +22,14 @@ app.whenReady().then(async()=>{
   for(const [width,height]of [[1440,900],[1920,1080],[800,600],[640,420]]){
    w.setContentSize(width,height);await pause();
    const layout=await js(`(()=>{const r=document.querySelector('.lobby-world').getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,iw:innerWidth,ih:innerHeight,buttons:[...document.querySelectorAll('#party-menu button')].filter(b=>b.getBoundingClientRect().height).map(b=>b.textContent),heading:getComputedStyle(document.querySelector('.party-heading')).display,help:getComputedStyle(document.querySelector('.party-help')).display,overflow:document.documentElement.scrollHeight>innerHeight};})()`);
-   assert(layout.x===0&&layout.y===44&&layout.w===layout.iw&&layout.h===layout.ih-44&&!layout.overflow,'Room fills viewport below toolbar '+width+'x'+height);
-   assert(layout.buttons.join()==='Continue saved expedition,Start The Wilds,Save backups,Studio'&&layout.heading==='none'&&layout.help==='none','Title shows expedition choices, backups and Studio above the room '+width+'x'+height);
+   assert(layout.x===0&&layout.y===0&&Math.abs(layout.w-layout.iw)<1&&Math.abs(layout.h-layout.ih)<1&&!layout.overflow,'Room fills viewport behind the Studio overlay '+width+'x'+height);
+   assert(layout.buttons.join()==='Studio'&&layout.heading==='none'&&layout.help==='none','Studio is the sole title overlay '+width+'x'+height);
    await capture('title-'+width+'x'+height);
   }
   w.setContentSize(1280,850);await pause();
+  await js('reset()');w.webContents.sendInputEvent({type:'keyDown',keyCode:'Escape'});w.webContents.sendInputEvent({type:'keyUp',keyCode:'Escape'});await pause();
+  assert(await js(`c.game.players.length===0&&document.querySelector('#settings-dialog').open&&!!document.querySelector('#camp-session-actions #pause-continue-expedition')`),'Escape opens Camp actions from the title without adding an explorer');
+  await js(`document.querySelector('#close-settings').click()`);await pause();
   for(const key of ['K','Enter','Space','Shift','Left']){
    await js('reset()');w.webContents.sendInputEvent({type:'keyDown',keyCode:key});w.webContents.sendInputEvent({type:'keyUp',keyCode:key});await pause();
    const keyboard=await js(`({count:c.game.players.length,device:c.game.players[0]?.device,panel:c.playableLobby.state.members.get(c.game.players[0]?.id)?.panel,selected:!!c.playableLobby.state.members.get(c.game.players[0]?.id)?.spawned,focus:document.activeElement.outerHTML.slice(0,200)})`);

@@ -1,4 +1,4 @@
-import {drawPixelChat} from './pixel-chat.mjs';
+import {drawWorldSpeech} from './pixel-chat.mjs';
 import {trainChatPlacement,rememberTrainChat} from './train-chat-placement.mjs';
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
 import {BACKPACK_SLOTS,ITEMS,clearSlot,give,take} from './items.mjs';
@@ -10,6 +10,8 @@ import {TRAIN_SEATED_PELVIS_HEIGHT} from './train-clips.mjs';
 import {spawnChocolateFrog,CHOCOLATE_FROG_LIMIT} from './chocolate-frogs.mjs';
 import {WIZARD_CARDS} from './wizard-cards.mjs';
 import {WIZARD_CARD_COLLECTION,mergeWizardCardCollection,wizardCardIds} from './wizard-card-collection.mjs';
+import {FRONTIER_PASSENGERS} from './train-frontier-passengers.mjs';
+import {railServiceForRoute,railServiceOfRide} from './railway-dual-service.mjs';
 
 export const TRAIN_STUDENT_RENDER_SIZE=52;
 export const TRAIN_STUDENTS=Object.freeze([
@@ -18,28 +20,57 @@ export const TRAIN_STUDENTS=Object.freeze([
  {id:'ron',name:'Ron Weasley',gift:'chocolate_frog',hair:'sidepart',hairColor:'#b75d2d',face:'freckles',eyeColor:'#6486a1',lines:["Do you reckon there's still anything left on the trolley?","I wonder who'll be on my next Chocolate Frog card.","Wake me up when we're nearly at Hogwarts, will you?"],offer:"Fancy a Chocolate Frog? Best eat it before it makes a jump for the window.",thanks:"Go on, see who you got on the card!"},
 ]);
 const state=p=>{p.npcQuests??={};return p.npcQuests.train_students??={received:{},pending:[]};};
-export function studentCompartment(t,cs){
- const car=cs.find(c=>c.kind==='compartments');if(!car)return null;
+function passengerCompartments(t,cs,limit=1){
+ const car=cs.find(c=>c.kind==='compartments');if(!car)return [];
  const objects=trainInterior(t.design,car),tables=objects.filter(o=>o.kind==='table').sort((a,b)=>a.x-b.x);
- for(const table of tables){const walls=objects.filter(o=>o.kind==='wall'&&o.h>car.width*.4).map(o=>o.x).sort((a,b)=>a-b),left=walls.filter(x=>x<table.x).at(-1)??-car.length/2+8,right=walls.find(x=>x>table.x)??car.length/2-8;
+ const walls=objects.filter(o=>o.kind==='wall'&&o.h>car.width*.4).map(o=>o.x).sort((a,b)=>a-b);
+ const aisle=nativeCompartmentAisle(t.design,car);
+ const rooms=[];
+ for(const table of tables){
+  const left=walls.filter(x=>x<table.x).at(-1)??-car.length/2+8,right=walls.find(x=>x>table.x)??car.length/2-8;
   const seats=objects.filter(o=>o.kind==='seat'&&o.x>left&&o.x<right).sort((a,b)=>a.x-b.x);
-  const aisle=nativeCompartmentAisle(t.design,car);
-  if(seats.length>=2)return {car,table,seats:[seats[0],seats.at(-1)],left,right,roomEdgeY:(aisle?.wallY??car.width/2-23)+3};
- }return null;
+  if(seats.length<2)continue;
+  rooms.push({car,table,seats:[seats[0],seats.at(-1)],left,right,roomEdgeY:(aisle?.wallY??car.width/2-23)+3});
+  if(rooms.length===limit)break;
+ }
+ return rooms;
 }
+export const studentCompartment=(t,cs)=>passengerCompartments(t,cs)[0]??null;
 export function trainStudents(g,cs){
- const t=g.trainTest;if(!t||t.derailed)return [];const room=studentCompartment(t,cs);if(!room)return [];
- const [left,right]=room.seats,spots=[{seat:left,offset:-left.h*.25},{seat:right,offset:0},{seat:left,offset:left.h*.25}];
+ const t=g.trainTest;if(!t||t.derailed)return [];
+ const northern=(cs[0]?.service??t.railService??railServiceForRoute(t.route))==='B';
+ const rooms=passengerCompartments(t,cs,northern?3:1),first=rooms[0];
+ if(!first)return [];
+ const second=rooms[2]??first;
+ const [left,right]=first.seats;
+ // Leave the tailor's middle compartment open and put each western pair
+ // opposite one another. An edited coach with one room uses both cushion ends.
+ const spots=northern?
+  [first,second].flatMap((room,group)=>room.seats.map(seat=>({room,seat,offset:seat.h*(group===0&&second===first?-.25:.2)}))):
+  [{room:first,seat:left,offset:-left.h*.25},{room:first,seat:right,offset:0},{room:first,seat:left,offset:left.h*.25}];
  // The pose already raises the pelvis above its origin. Align the lower
  // edge of the seated body to the cushion at the actual character scale.
  const seatHeight=TRAIN_SEAT_HEIGHT+2-TRAIN_SEATED_PELVIS_HEIGHT*TRAIN_STUDENT_RENDER_SIZE/48;
- return TRAIN_STUDENTS.map((student,i)=>{const spot=spots[i],local={x:spot.seat.x,y:spot.seat.y+spot.offset},q=trainWorld(room.car,local.x,local.y,seatHeight),a=room.car.a+(spot.seat.facing||0)*Math.PI/2;
-  return {...student,local,seatHeight,car:room.car,room,seatId:room.car.id+':'+spot.seat.id,actor:{id:'train-student:'+student.id,name:student.name,kind:'player',sprite:'player',hp:1,maxHp:1,isPlayer:true,faction:'neutral',invincible:true,unattackable:true,x:q.x,y:q.y-20-q.z,faceX:Math.cos(a),faceY:Math.sin(a),animationAction:'train_sit',moving:false,step:0,equipment:{chest:'hogwarts_student_robes',back:'hogwarts_scarf_red'},appearance:{...DEFAULT_APPEARANCE,skin:i===1?'#dcaf8c':'#e6bd9c',shirt:'#99969a',pants:'#3c3943',shoes:'#393137',hair:student.hair,hairColor:student.hairColor,face:student.face,eyeColor:student.eyeColor}}};
+ return (northern?FRONTIER_PASSENGERS:TRAIN_STUDENTS).map((student,i)=>{
+  const {room,seat,offset}=spots[i],local={x:seat.x,y:seat.y+offset};
+  const q=trainWorld(room.car,local.x,local.y,seatHeight),a=room.car.a+(seat.facing||0)*Math.PI/2;
+  const appearance=northern?{...DEFAULT_APPEARANCE,...student.appearance}:
+   {...DEFAULT_APPEARANCE,skin:i===1?'#dcaf8c':'#e6bd9c',shirt:'#99969a',pants:'#3c3943',shoes:'#393137',
+    hair:student.hair,hairColor:student.hairColor,face:student.face,eyeColor:student.eyeColor};
+  const equipment=northern?{}:{chest:'hogwarts_student_robes',back:'hogwarts_scarf_red'};
+  return {...student,local,seatHeight,car:room.car,room,seatId:room.car.id+':'+seat.id,
+   actor:{id:'train-student:'+student.id,name:student.name,kind:'player',sprite:'player',hp:1,maxHp:1,isPlayer:true,
+    faction:'neutral',invincible:true,unattackable:true,x:q.x,y:q.y-20-q.z,faceX:Math.cos(a),faceY:Math.sin(a),
+    animationAction:'train_sit',moving:false,step:0,equipment,appearance,trainFrontier:student.frontier}};
  });
+}
+function aboardPassengerCar(t,ride,car){
+ return !!ride&&ride.car===car?.index&&(!car.service||railServiceOfRide(t,ride)===car.service);
 }
 function reachableStudents(g,p,cs){
  const r=p.trainRide;if(!r||r.seat||r.gangway||r.driving||p.hp<=0)return null;
- return trainStudents(g,cs).filter(n=>n.car.index===r.car&&r.x>n.room.left+2&&r.x<n.room.right-2&&r.y<n.room.roomEdgeY&&Math.hypot(r.x-n.local.x,r.y-n.local.y)<64);
+ return trainStudents(g,cs).filter(n=>aboardPassengerCar(g.trainTest,r,n.car)&&r.x>n.room.left+2&&r.x<n.room.right-2&&
+  r.y<n.room.roomEdgeY&&Math.hypot(r.x-n.local.x,r.y-n.local.y)<64);
 }
 export function nearbyTrainStudent(g,p,cs){
  const candidates=reachableStudents(g,p,cs);
@@ -48,7 +79,7 @@ export function nearbyTrainStudent(g,p,cs){
  // A nearer friend must not permanently consume Interact for the whole bench.
  // Unclaimed gifts come first; after that, repeated presses from one spot let
  // every reachable passenger speak. Moving restores ordinary nearest targeting.
- const received=p.npcQuests?.train_students?.received||{},unclaimed=candidates.filter(n=>!received[n.id]);
+ const received=p.npcQuests?.train_students?.received||{},unclaimed=candidates.filter(n=>n.gift&&!received[n.id]);
  const focus=g.trainTest.studentConversations?.[p.id];
  const pool=unclaimed.length?unclaimed:candidates;
  if((!unclaimed.length||focus?.declined)&&focus?.car===r.car&&Math.hypot(r.x-focus.x,r.y-focus.y)<8){const i=pool.findIndex(n=>n.id===focus.id);if(i>=0)return pool[(i+1)%pool.length];}
@@ -68,7 +99,7 @@ export function interactTrainStudent(g,p,cs){
  if(p.ui)return false;
  const npc=nearbyTrainStudent(g,p,cs);if(!npc)return false;
  const t=g.trainTest;
- if(p.npcQuests?.train_students?.received?.[npc.id]){
+ if(!npc.gift||p.npcQuests?.train_students?.received?.[npc.id]){
   rememberStudent(t,p,npc);
   sayStudent(g,npc,npc.lines[Math.floor(t.time/7)%npc.lines.length]);
  }else{
@@ -172,14 +203,19 @@ export function useChocolateFrog(g,p){
  if(p.ui)p.ui.notice=outcome+card;
  g.message?.(outcome+card);g.onSound?.(escapes?'pickup':'heal',p);g.persist?.();return true;
 }
-export function studentSpeech(g,cs){
- const students=trainStudents(g,cs),t=g.trainTest;if(!students.length)return null;
+export function studentSpeech(g,cs,students=trainStudents(g,cs)){
+ const t=g.trainTest;if(!students.length)return null;
  if(t.conductorSpeech?.until>t.time)return null;
  const forced=t.studentSpeech?.until>t.time?t.studentSpeech:null,npc=forced?students.find(n=>n.id===forced.id):students[Math.floor(t.time/7)%students.length];
- if(!npc||!g.players.some(p=>!p.ui?.trainStudentGift&&p.trainRide?.car===npc.car.index&&Math.abs(p.trainRide.x-npc.local.x)<110))return null;
+ if(!npc||!g.players.some(p=>!p.ui?.trainStudentGift&&aboardPassengerCar(t,p.trainRide,npc.car)&&Math.abs(p.trainRide.x-npc.local.x)<110))return null;
  if(!forced&&t.time%7>5.5)return null;return {npc,text:forced?.text||npc.lines[Math.floor(t.time/21)%npc.lines.length],elapsed:forced?t.time-(forced.started??forced.until-7):t.time%7};
 }
-export function drawStudentSpeech(c,g,cs,camera,w,h,actors=trainStudents(g,cs).map(n=>n.actor)){
- const speech=studentSpeech(g,cs);if(!speech)return;const {npc,text}=speech;
- const b=drawPixelChat(c,{text,name:npc.name.split(' ')[0],style:'box',anchorX:w/2+(npc.actor.x-camera.x)*camera.zoom,anchorY:h/2+(npc.actor.y-camera.y-35)*camera.zoom,width:w,height:h,maxWidth:120,topInset:62,page:Math.floor(speech.elapsed/2.7),...trainChatPlacement(g,cs,camera,w,h,actors,npc.id)});rememberTrainChat(g,npc.id,b);return b;
+export function drawStudentSpeech(c,g,cs,camera,w,h,actors,students=trainStudents(g,cs)){
+ const speech=studentSpeech(g,cs,students);if(!speech)return;const {npc,text}=speech;
+ actors??=students.map(n=>n.actor);
+ const b=drawWorldSpeech(c,{text,name:npc.name.split(' ')[0],anchorX:w/2+(npc.actor.x-camera.x)*camera.zoom,
+  anchorY:h/2+(npc.actor.y-camera.y-35)*camera.zoom,width:w,height:h,maxWidth:174,topInset:62,
+  page:Math.floor(speech.elapsed/2.7),...trainChatPlacement(g,cs,camera,w,h,actors,npc.id)});
+ if(b)rememberTrainChat(g,npc.id,b);
+ return b;
 }

@@ -43,6 +43,11 @@ const BLADES = {
     tip: 33, shoulder: 28, width: 3, guard: 7,
     steel: SILVER, metal: ['#3d414a', '#626871', '#939998', '#c6c6b7'],
   },
+  greyhaven_practice_sword: {
+    tip: 32, shoulder: 28, width: 4, guard: 6, blunt: true,
+    steel: ['#483029', '#8b613e', '#c29460', '#ecc58c'],
+    metal: ['#432e29', '#704e35', '#a2714e', '#d3a671'],
+  },
   starter_dagger: {
     tip: 29, shoulder: 22, width: 3, guard: 5,
     steel: ['#423e3b', '#7f7d73', '#b6b4a7', '#e6dfca'], metal: BRASS,
@@ -69,7 +74,7 @@ const BLADES = {
 
 function paintBlade(c, style) {
   const p = bladeBrush(c);
-  const { tip, shoulder, width, guard, steel, metal, jewel, hooked } = style;
+  const { tip, shoulder, width, guard, steel, metal, jewel, hooked, blunt } = style;
   const [edge, shadow, face, light] = steel;
   const [guardEdge, guardShadow, guardFace, guardLight] = metal;
   p(INK, [-3,-2], [2,-3], [8,-2], [8,3], [1,3], [-3,2]);
@@ -80,9 +85,11 @@ function paintBlade(c, style) {
   p(guardLight, [-2,-2], [0,-2], [0,-1], [-1,0]);
 
   // The dark back plane and thin honed face separate the edge from the body.
-  p(edge, [8,-width+1], [shoulder,-width], [tip,0], [tip-3,width-1],
+  const tipEdge = blunt ? [[tip,-2], [tip,2]] : [[tip,0]];
+  const tipFace = blunt ? [[tip-1,-1], [tip-1,1]] : [[tip-2,0]];
+  p(edge, [8,-width+1], [shoulder,-width], ...tipEdge, [tip-3,width-1],
     [shoulder,width+1], [hooked?16:11,width+1], [10,hooked?width+3:width], [9,1]);
-  p(shadow, [10,-width+2], [shoulder,-width+1], [tip-2,0], [tip-4,width-2],
+  p(shadow, [10,-width+2], [shoulder,-width+1], ...tipFace, [tip-4,width-2],
     [shoulder,width], [12,width], [10,1]);
   p(face, [11,-width+2], [shoulder,-width+1], [tip-2,0], [tip-7,1],
     [13,1], [10,0]);

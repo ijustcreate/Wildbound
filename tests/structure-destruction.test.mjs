@@ -4,6 +4,7 @@ import {Game} from '../src/core.mjs';
 import {structureBlocked, withStructureCollisionQueries} from '../src/expansion.mjs';
 import {saveSession, restoreSession} from '../src/session.mjs';
 import {propBase, tickEnvironment} from '../src/environment.mjs';
+import {drawRefinedFurniture} from '../src/furniture-art.mjs';
 import {
   WALL_SECTION_SIZE, DESTRUCTION_PARTICLE_LIMIT, damageStructureMelee,
   damageStructureProjectile, sectionBlocked, stampedeDestruction,
@@ -338,4 +339,24 @@ test('headless breakable rendering clips surviving cells and omits the broken se
   assert.deepEqual(rectangles, [[340, 280, 40, 40], [340, 360, 40, 40]]);
   assert.equal(painted.length,1,'one clipped source draw covers every surviving cell');
   assert.ok(debris.length > 0, 'broken cells retain rubble rendering');
+});
+
+test('breaking the end off a rotated sofa removes its complete raised layers',()=>{
+ const {g}=setup(),sofa={kind:'sofa',x:340,y:280,w:38,h:80,artTurn:1};
+ g.house.furniture.push(sofa);
+ const pixels=[];
+ const c={save(){},restore(){},translate(){},scale(){},fillRect(x,y,w,h){pixels.push({x,y,w,h});}};
+ const top=()=>Math.min(...pixels.map(p=>p.y));
+ drawBreakable(c,g,sofa,drawRefinedFurniture,'sofa',{debris:false});
+ const intactTop=top();pixels.length=0;
+ assert.equal(damageStructureProjectile(g,bolt({x:358,y:300})),true);
+ drawBreakable(c,g,sofa,drawRefinedFurniture,'sofa',{debris:false});
+ assert.ok(pixels.length>0);
+ assert.ok(top()>=intactTop+33,'the elevated back and arm from the missing end are gone');
+ assert.equal(sectionBlocked(sofa,358,300),false);
+ assert.equal(sectionBlocked(sofa,358,340),true);
+ pixels.length=0;
+ assert.equal(damageStructureProjectile(g,bolt({x:358,y:340})),true);
+ drawBreakable(c,g,sofa,drawRefinedFurniture,'sofa',{debris:false});
+ assert.equal(pixels.length,0,'a fully broken model has no raised pixels');
 });

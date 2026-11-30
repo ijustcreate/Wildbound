@@ -2,7 +2,7 @@ export const SANTA_EQUIPMENT=Object.freeze({head:'santa_hat',chest:'santa_coat',
 export const CHRISTMAS_ITEMS={
  santa_letter:{name:'Undelivered letter to Santa',stack:1,rarity:'unique',color:'#eedfb7',sellPrice:0,description:'A child’s letter, forgotten in a broken mailbox. Carry it into the ice lands and look for Santa. He may have something for you.'},
  wrapped_present:{name:'Wrapped present',stack:1,rarity:'unique',color:'#b83239',sellPrice:0,description:'A gift from Santa. Unwrap it to find a Christmas bell, chocolate and a blue toy train. Anything that does not fit drops safely at your feet.'},
- christmas_bell:{name:'Christmas bell',stack:1,rarity:'unique',color:'#d9b24b',sellPrice:0,description:'Ring to summon one antlered reindeer companion for this expedition. It defends you and fights enemies you attack. Remains until killed or the expedition ends.'},
+ christmas_bell:{name:'Christmas bell',stack:1,rarity:'unique',color:'#d9b24b',sellPrice:0,description:'Ring to summon a gentle reindeer companion for this expedition. Follow its sparkling hoofprints across water on a trail of ice that melts after it leaves.'},
  christmas_chocolate:{name:'Christmas chocolate',stack:12,color:'#75452e',sellPrice:0,description:'Eat to restore all health.'},
  toy_train:{name:'Blue toy train',stack:1,rarity:'rare',color:'#579bb9',sellPrice:0,description:'Place a small oval track and blue train on the ground. Interact to run two more laps. Strike the track to pack it back into an item.'},
  santa_hat:{name:'Santa’s hat',base:'hat',slot:'head',stack:1,armor:1,color:'#b9343b',artColor:'#b9343b',santaGear:true,style:'santa',description:'A soft red hat with white fur and a bobbing pom-pom.'},

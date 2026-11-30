@@ -12,6 +12,9 @@ import {inRainPuddle} from './wet-weather.mjs';
 import {playThunder} from './thunder.mjs';
 import {CUES,creatureCue,SOUND_FILES} from './sound-bank.mjs';
 import {synthesizeEnergyBlade} from './energy-blade-sound.mjs';
+import {synthesizeHolidayCarol} from './holiday-carol-audio.mjs';
+import {synthesizeLobbyBell} from './lobby-bell-sound.mjs';
+import {synthesizePoolBoard} from './pool-board-audio.mjs';
 import {audioDistance,audioPosition,sameAudioRoom} from './adaptive-music-threat.mjs';
 import {isUndergroundRoom,createUndergroundReverb} from './underground-audio.mjs';
 import {worldAmbienceEmitters,weatherAudioState} from './world-ambience.mjs';
@@ -19,9 +22,14 @@ import {DIAGON_FOLEY,diagonFloorMaterial,diagonStreetListeners,fillCascade,inDia
 import {alleyResidentsFor} from './diagon-residents.mjs';
 import {latestDiagonFootfall} from './diagon-footprints.mjs';
 import {HOLLOW_ROOM,mountainLand} from './wild-mountain-layout.mjs';
+import {HOGWARTS_TUNNEL_ROOM,hogwartsLocalPoint,hogwartsMap} from './hogwarts-layout.mjs';
+import {HOGWARTS_DIVINATION_ROOM} from './hogwarts-divination-room.mjs';
+import {hogwartsTunnelOnBridge} from './hogwarts-tunnel.mjs';
+import {fillHogwartsHarpsichord,fillHogwartsHearth,HARP_DURATION,HOGWARTS_FOLEY,hogwartsPurrBuffer,hogwartsSpatial,isHogwartsAudioRoom} from './hogwarts-audio.mjs';
 const clamp=v=>Math.max(0,Math.min(1,Number(v)||0));
+const railwayCaveAudio=room=>room===HOLLOW_ROOM||room===HOGWARTS_TUNNEL_ROOM;
 export const AMBIENT_TRACKS={forest:'forest_ambient',desert:'desert_ambient',ice:'ice_ambient',house:'house_ambient',temple:'temple_ambient',graveyard:'graveyard_ambient',beach:'beach_ambient',swamp:'swamp_ambient',caverns:'cave_ambient',shadow:'shadow_ambient',diagon:'alley_ambient'};
-const ambienceCutoff={water:1900,cascade:4200,steam:3100,fire:3600,rain:4800};
+const ambienceCutoff={water:1900,cascade:4200,steam:3100,fire:3600,rain:4800,harpsichord:3600,hearth:1650,bubbles:2000};
 export const AUDIO_LIMITS=Object.freeze({voices:24,cache:96,cooldowns:128,variants:96});
 function boundedSet(map,key,value,limit){map.delete(key);map.set(key,value);while(map.size>limit)map.delete(map.keys().next().value);}
 const surfaceCues=new Map(Object.entries({
@@ -41,6 +49,13 @@ function floorCue(h,x,y){
 }
 function railwayFootstep(t,x,y){
  const d=t.design;
+ if(d.activeRoom==='holiday-christmas')return 'snow';
+ if(d.activeRoom===HOGWARTS_TUNNEL_ROOM){
+  const local=hogwartsLocalPoint({x,y});
+  return hogwartsTunnelOnBridge(local.x,local.y)?'wood':'stone';
+ }
+ if(d.activeRoom===HOGWARTS_DIVINATION_ROOM)return 'wood';
+ if(hogwartsMap(d.activeRoom))return 'stone';
  if(d.wildLands&&(d.activeRoom===HOLLOW_ROOM||!d.activeRoom&&mountainLand(x,y)))return 'stone';
  if(!d.activeRoom&&t.route){
   for(const route of [t.route,...(t.otherRoutes||[])]){
@@ -63,7 +78,7 @@ function railwayFootstep(t,x,y){
 }
 export function footstepMaterial(game,p){
  const {x,y}=p;
- if(p.pirateRide||p.trainRide||p.trainDeck||p.playLogId)return 'wood';
+ if(p.pirateRide||p.trainRide||p.trainDeck||p.playLogId||p.divingBoardSupport)return 'wood';
  if(p.room){
   const portal=game.portals?.find(d=>d.id===p.room);
   return p.room==='temple-upper'||portal?.oldWell||portal?.mausoleum||portal?.crypt?'stone':'wood';
@@ -122,7 +137,13 @@ export class GameAudio {
   if(!actor||cue.spatial===false||cue.bus==='ui')return {attenuation:1,pan:0};
   let listener=null,distance=Infinity;
   const listeners=cue.alleyStreet?(this.alleyListeners||[]):this.listeners.length?this.listeners:this.listener?[this.listener]:[];
-  for(const p of listeners){const d=audioDistance(actor,p);if(d<distance){listener=p;distance=d;}}
+  const floor=this.game?.trainTest?.design?.activeRoom;
+  if(actor.hogwartsRoom&&actor.hogwartsRoom!==floor)return {attenuation:0,pan:0};
+  if(!actor.room&&isHogwartsAudioRoom(floor))return hogwartsSpatial(floor,actor,listeners,cue.distance??650);
+  for(const p of listeners){
+   if(cue.synthesis==='holiday-carol'&&p.wildLandsRoom!==actor.wildLandsRoom)continue;
+   const d=audioDistance(actor,p);if(d<distance){listener=p;distance=d;}
+  }
   if(!listener)return {attenuation:0,pan:0};
   const radius=cue.distance??650,falloff=clamp((distance-45)/(radius-45));
   const a=audioPosition(actor),p=audioPosition(listener);
@@ -142,8 +163,11 @@ export class GameAudio {
  }
  noiseBuffer(kind){
   this.worldNoise||=new Map();if(this.worldNoise.has(kind))return this.worldNoise.get(kind);
-  const c=this.ctx,b=c.createBuffer(1,c.sampleRate*(kind==='cascade'?5:2),c.sampleRate),a=b.getChannelData(0);
-  if(kind==='cascade')fillCascade(a,c.sampleRate);
+  const c=this.ctx,duration=kind==='harpsichord'?HARP_DURATION:kind==='cascade'||kind==='bubbles'||kind==='hearth'?5:2;
+  const b=c.createBuffer(1,Math.round(c.sampleRate*duration),c.sampleRate),a=b.getChannelData(0);
+  if(kind==='cascade'||kind==='bubbles')fillCascade(a,c.sampleRate);
+  else if(kind==='harpsichord')fillHogwartsHarpsichord(a,c.sampleRate);
+  else if(kind==='hearth')fillHogwartsHearth(a,c.sampleRate);
   else {let last=0;for(let i=0;i<a.length;i++){const white=Math.random()*2-1;last=last*.28+white*.72;a[i]=last*.72+white*.28;}}
   const overlap=Math.min(1024,Math.floor(a.length/8)),edge=a.length-overlap,anchor=a[edge-1],first=a[0];
   for(let i=0;i<overlap;i++){const f=i/(overlap-1);a[edge+i]=anchor*(1-f)+first*f;}
@@ -156,6 +180,11 @@ export class GameAudio {
    if(t>=this.worldScanAt){this.worldEmitters=worldAmbienceEmitters(game,this.listeners);this.worldScanAt=t+.35;}
    const listeners=scene==='diagon'?this.alleyListeners||[]:this.listeners;
    for(const e of this.worldEmitters||[]){
+    if(e.floor){
+     const {attenuation,pan}=hogwartsSpatial(e.floor,e,listeners,e.radius,e.near);
+     if(attenuation>.002)desired.set(e.key,{kind:e.kind,pan,gain:e.gain*attenuation});
+     continue;
+    }
     let nearest=null,distance=e.radius;
     for(const p of listeners){
      if(p.hp<=0||p.room)continue;
@@ -170,7 +199,8 @@ export class GameAudio {
   for(const [key,target]of desired){let loop=this.worldLoops.get(key);
    if(!loop){const noise=this.noiseBuffer(target.kind),source=this.ctx.createBufferSource(),filter=this.ctx.createBiquadFilter(),gain=this.ctx.createGain(),pan=this.ctx.createStereoPanner();
     source.buffer=noise;source.loop=true;filter.type='lowpass';filter.frequency.value=ambienceCutoff[target.kind]||1250;
-    source.connect(filter);filter.connect(gain);gain.connect(pan);pan.connect(this.buses.ambience);gain.gain.value=0;source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();pan.disconnect();};source.start(0,Math.random()*noise.duration);loop={source,filter,gain,pan,kind:target.kind};this.worldLoops.set(key,loop);
+    if(target.kind==='bubbles')source.playbackRate.value=.7;
+    source.connect(filter);filter.connect(gain);gain.connect(pan);pan.connect(this.buses.ambience);gain.gain.value=0;source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();pan.disconnect();};source.start(0,target.kind==='harpsichord'?0:Math.random()*noise.duration);loop={source,filter,gain,pan,kind:target.kind};this.worldLoops.set(key,loop);
    }
    loop.retireAt=0;loop.pan.pan.setTargetAtTime(target.pan,t,.22);loop.gain.gain.setTargetAtTime(target.gain,t,.32);
   }
@@ -197,6 +227,22 @@ export class GameAudio {
    const previous=this.alleyResidentSteps.get(resident);
    this.alleyResidentSteps.set(resident,stride);
    if(resident.moving&&previous!==undefined&&stride!==previous)this.play('alleyStep',resident);
+  }
+ }
+ updateHogwartsFoley(floor,active){
+  if(!active||!isHogwartsAudioRoom(floor)||!this.enabled||!this.settings.master||!this.settings.sfx){
+   this.hogwartsCueAt?.clear();return;
+  }
+  this.hogwartsCueAt??=new Map();
+  const now=this.ctx.currentTime;
+  for(const source of HOGWARTS_FOLEY){
+   if(source.floor!==floor||this.spatial(CUES[source.cue],source).attenuation<.04){this.hogwartsCueAt.delete(source);continue;}
+   const next=this.hogwartsCueAt.get(source);
+   if(next===undefined)this.hogwartsCueAt.set(source,now+1.5+Math.random()*2.5);
+   else if(now>=next){
+    this.hogwartsCueAt.set(source,now+source.interval*(.82+Math.random()*.36));
+    this.play(source.cue,source);
+   }
   }
  }
  async updateWeatherBed(game,active){
@@ -241,19 +287,28 @@ export class GameAudio {
   if(actor&&typeof actor==='object'){if(!this.actorLast.has(actor))this.actorLast.set(actor,new Map());cooldowns=this.actorLast.get(actor);}
   if(now-(cooldowns.get(key)??-10000)<(cue.cooldown??160))return;
   boundedSet(cooldowns,key,now,AUDIO_LIMITS.cooldowns);
-  const token={key,group:cue.group||'action',priority:cue.priority??45,polyphony:cue.polyphony??6,at:now,epoch:this.epoch,room:actor?.room||null,actor,cue};
+  const floor=this.game?.trainTest?.design?.activeRoom;
+  const token={key,group:cue.group||'action',priority:cue.priority??45,polyphony:cue.polyphony??6,at:now,epoch:this.epoch,room:actor?.room||null,actor,cue,
+   floor:actor&&cue.bus!=='ui'&&isHogwartsAudioRoom(floor)?floor:null};
   if(!this.reserve(token))return;
   let buffer;
   if(cue.synthesis){
    this.synthesized??=new Map();
    buffer=this.synthesized.get(cue.synthesis);
-   if(!buffer){buffer=synthesizeEnergyBlade(this.ctx,cue.synthesis);this.synthesized.set(cue.synthesis,buffer);}
+   if(!buffer){
+    if(cue.synthesis==='hogwarts-purr')buffer=hogwartsPurrBuffer(this.ctx);
+    else if(cue.synthesis==='holiday-carol')buffer=synthesizeHolidayCarol(this.ctx);
+    else if(cue.synthesis==='lobby-bell')buffer=synthesizeLobbyBell(this.ctx);
+    else if(cue.synthesis==='pool-springboard')buffer=synthesizePoolBoard(this.ctx);
+    else buffer=synthesizeEnergyBlade(this.ctx,cue.synthesis);
+    this.synthesized.set(cue.synthesis,buffer);
+   }
   }else{
    const previous=this.variants.get(key),choices=cue.files.filter(f=>f!==previous),pool=choices.length?choices:cue.files;
    const file=pool[Math.floor(Math.random()*pool.length)];boundedSet(this.variants,key,file,AUDIO_LIMITS.variants);
    buffer=await this.buffer(file);
   }
-  if(!this.pending.delete(token)||!buffer||!this.enabled||token.epoch!==this.epoch||!clamp(this.settings[cue.bus||'sfx'])||token.room!==(actor?.room||null))return;
+  if(!this.pending.delete(token)||!buffer||!this.enabled||token.epoch!==this.epoch||!clamp(this.settings[cue.bus||'sfx'])||token.room!==(actor?.room||null)||token.floor&&token.floor!==this.game?.trainTest?.design?.activeRoom)return;
   const pos=this.spatial(cue,actor);if(pos.attenuation<=.002)return;
   // Re-reserve after decode, including active voices created by other completed loads.
   if(!this.reserve(token))return;this.pending.delete(token);
@@ -264,7 +319,7 @@ export class GameAudio {
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(volume,t+attack);g.gain.setValueAtTime(volume,t+duration-release);g.gain.linearRampToValueAtTime(0,t+duration);
   s.connect(g);g.connect(p);p.connect(this.buses[cue.bus||'sfx']);
   const room=actor?actor.room||null:(this.listeners.length&&this.listeners.every(q=>q.room===this.listeners[0].room)?this.listeners[0].room:null);
-  if((cue.bus||'sfx')==='sfx'&&(isUndergroundRoom(this.game,room)||this.game?.trainTest?.design?.activeRoom===HOLLOW_ROOM)){
+  if((cue.bus||'sfx')==='sfx'&&(isUndergroundRoom(this.game,room)||railwayCaveAudio(this.game?.trainTest?.design?.activeRoom))){
     this.undergroundFx??=createUndergroundReverb(this.ctx,this.buses.sfx);p.connect(this.undergroundFx.input);
   }
   this.voices.add(s);this.voiceInfo.set(s,{...token,source:s});
@@ -287,23 +342,26 @@ export class GameAudio {
   if(!this.unlocked)return;
   if(this.game!==game||this.seed!==game.seed){
    this.cancelPending();this.previous=new WeakMap();this.playerState=new WeakMap();this.playerLevels=new Map();this.actorLast=new WeakMap();this.last.clear();this.worldScanAt=0;this.worldEmitters=[];this.game=game;this.seed=game.seed;
-   this.alleyCueAt?.clear();
+   this.alleyCueAt?.clear();this.hogwartsCueAt?.clear();
    for(const s of this.voices)if(this.voiceInfo.get(s)?.group!=='ui')this.stopVoice(s);
   }
   this.listeners=(game.players||[]).filter(p=>p.hp>0);this.listener=this.listeners[0];
   const inAlley=inDiagonAudio(game);
+  const railwayRoom=game.trainTest?.design?.activeRoom,inHogwarts=isHogwartsAudioRoom(railwayRoom);
   this.alleyListeners=inAlley&&active&&game.phase==='play'?diagonStreetListeners(this.listeners):[];
   this.updateVehicleEngines(game,active&&game.phase==='play');
-  for(const s of this.voices){const info=this.voiceInfo.get(s);if(info?.actor&&this.spatial(info.cue,info.actor).attenuation<=.002)this.stopVoice(s);}
-  const biome=inAlley?'diagon':game.trainTest?game.trainTest.design?.activeRoom===HOLLOW_ROOM?'caverns':'forest':game.generatedEnvironment||game.environment||'forest';
-  const ambientCue=AMBIENT_TRACKS[biome]||'wind';
+  for(const s of this.voices){const info=this.voiceInfo.get(s);if(info?.actor&&(info.floor&&info.floor!==railwayRoom||this.spatial(info.cue,info.actor).attenuation<=.002))this.stopVoice(s);}
+  const railwayBiome=railwayCaveAudio(railwayRoom)?'caverns':hogwartsMap(railwayRoom)?'house':'forest';
+  const biome=inAlley?'diagon':game.trainTest?railwayBiome:game.generatedEnvironment||game.environment||'forest';
+  const ambientCue=railwayRoom==='hogwarts-b1'||railwayRoom==='hogwarts-b2'?'temple_ambient':AMBIENT_TRACKS[biome]||'wind';
   const inLobby=game.phase==='lobby',inRooms=this.listeners.length&&this.listeners.every(p=>p.room);
   const roomAmbient=biome==='temple'?'temple_ambient':this.listeners.some(p=>isUndergroundRoom(game,p.room))?'cave_ambient':'house_ambient';
   this.ambient(inLobby?'house_ambient':active&&!['won','lost'].includes(game.phase)&&this.listeners.length?(inRooms?roomAmbient:ambientCue):null);
   this.updateWorldAmbience(game,active&&game.phase==='play');
   this.updateDiagonFoley(game);
-  this.updateWeatherBed(game,active&&game.phase==='play'&&!inAlley);
-  const thunder=active&&game.phase==='play'&&!inAlley&&game.weather?.type==='thunderstorm'&&this.listeners.some(p=>!p.room)?game.seed+':'+Math.floor(game.time/9):null;
+  this.updateHogwartsFoley(railwayRoom,active&&game.phase==='play');
+  this.updateWeatherBed(game,active&&game.phase==='play'&&!inAlley&&!inHogwarts);
+  const thunder=active&&game.phase==='play'&&!inAlley&&!inHogwarts&&game.weather?.type==='thunderstorm'&&this.listeners.some(p=>!p.room)?game.seed+':'+Math.floor(game.time/9):null;
   if(thunder&&thunder!==this.thunderCycle&&this.voices.size+this.pending.size<AUDIO_LIMITS.voices)playThunder(this);this.thunderCycle=thunder;
   if(!active&&this.wasActive)this.cancelPending();this.wasActive=active;
   if(!active&&game.phase!=='lobby')return;

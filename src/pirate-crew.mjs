@@ -1,9 +1,10 @@
-import {HOOK_LOOT,PARROT_CAGE,PARROT_CAGE_CHANCE,PIRATE_CREW} from './pirate-crew-data.mjs';
+import {HOOK_LOOT,HOOK_SNACK,PARROT_CAGE,PARROT_CAGE_CHANCE,PIRATE_CREW} from './pirate-crew-data.mjs';
 import {PIRATE_CAVE_BERTH,PIRATE_SHIP_BERTH,PIRATE_SHIP_LAYOUT,movePirateShipPlayer,pirateShip,pirateShipLocal,syncPirateShipPlayer} from './pirate-ship.mjs';
 import {railwayLootAnchor} from './railway-loot.mjs';
 import {clearShot} from './navigation.mjs';
 import {samePirateCombatFloor} from './pirate-combat-floor.mjs';
 import {pirateWreckActors,recordWreckDefeat,tickPirateWreckCrew} from './pirate-wreck-crew.mjs';
+import {openTwilightMumble} from './twilight-npc.mjs';
 
 const byKey=new Map(PIRATE_CREW.map(spec=>[spec.key,spec]));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -94,6 +95,11 @@ export function tickPirateCrew(g,ship,dt){
  let state=crewFor(g);
  const nearby=g.players.some(p=>p.hp>0&&!p.room&&distance(p,ship)<720);
  if(!state){if(!nearby)return;state=createCrew(g,ship);}
+ // Older expeditions can have a defeated captain without this reward.
+ if(nearby&&!state.hookSnackDropped&&state.defeated.includes('hook')){
+  const hook=state.actors.find(actor=>actor.pirateRole==='hook');
+  if(hook&&dropCrewLoot(g,state,hook,[HOOK_SNACK],HOOK_LOOT.indexOf(HOOK_SNACK)))g.persist?.();
+ }
  for(const [index,saved] of state.actors.entries()){
   const actor=g.enemies.find(e=>e.id===saved.id&&e.pirateRole===saved.pirateRole)||saved;
   state.actors[index]=actor;
@@ -130,6 +136,7 @@ export function interactPirateCrew(g,p){
  if(p.ui)return false;
  const actor=nearbyPirate(g,p,p.pirateRide?.level==='nest'?28:37);
  if(!actor)return false;
+ if(openTwilightMumble(g,p,actor))return true;
  p.ui={shop:'npc-dialogue',pirateCrew:actor.pirateRole,ownerDevice:p.device,node:'hello',index:0};
  p.consumeInput=true;p.charge=0;
  return true;
@@ -233,6 +240,19 @@ export function tickPirateFighter(g,e,dt){
  toward(g,ship,e,pursuePoint(ship,e,target),e.speed,dt);
 }
 
+function dropCrewLoot(g,state,actor,items,firstIndex=0){
+ const center=railwayLootAnchor(g,actor);
+ if(!center)return false;
+ for(const [index,type] of items.entries()){
+  const side=actor.pirateRide.x+15*(firstIndex+index-1.5);
+  const anchor=railwayLootAnchor(g,{pirateRide:{...actor.pirateRide,x:side}});
+  const spot=anchor&&!g.blocked(anchor.x,anchor.y,3,false,true,false,0,0,false,actor)?anchor:center;
+  g.dropLoot(spot.x,spot.y,type,1,actor.name,true,spot);
+  if(type===HOOK_SNACK)state.hookSnackDropped=true;
+ }
+ return true;
+}
+
 export function settlePirateDefeat(g,e){
  if(!e.pirateRole)return false;
  const state=crewFor(g);
@@ -241,14 +261,7 @@ export function settlePirateDefeat(g,e){
  if(!state||state.defeated.includes(e.pirateRole)||!atSea(pirateShip(g)))return true;
  state.defeated.push(e.pirateRole);
  const items=e.pirateRole==='hook'?HOOK_LOOT:g.random()<PARROT_CAGE_CHANCE?[PARROT_CAGE]:[];
- const center=railwayLootAnchor(g,e);
- for(const [index,type] of items.entries()){
-  if(!center)break;
-  const side=e.pirateRide.x+15*(index-1.5);
-  const anchor=railwayLootAnchor(g,{pirateRide:{...e.pirateRide,x:side}});
-  const spot=anchor&&!g.blocked(anchor.x,anchor.y,3,false,true,false,0,0,false,e)?anchor:center;
-  g.dropLoot(spot.x,spot.y,type,1,e.name,true,spot);
- }
+ if(items.length)dropCrewLoot(g,state,e,items);
  if(e.pirateRole==='hook')g.message?.(captainWin);
  g.persist?.();
  return true;

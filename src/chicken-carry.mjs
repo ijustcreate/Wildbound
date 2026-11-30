@@ -16,12 +16,13 @@ function placeChicken(g,p,chicken,{thrown=false}={}){
  return true;
 }
 
-export function interactChicken(g,p){
+export function interactChicken(g,p,requested=null){
  if(p.chickenThrowTime>0)return false;
  if(p.heldChickenId){const chicken=heldChicken(g,p);if(chicken)return placeChicken(g,p,chicken);delete p.heldChickenId;p.carryingChicken=false;}
  if(p.room||p.ui||p.hp<=0||p.vehicleId)return false;
  let nearest=null,nearestDistance=42;
  for(const chicken of g.enemies){
+  if(requested&&chicken!==requested)continue;
   if(chicken.kind!=='chicken'||chicken.hp<=0||chicken.carriedBy||chicken.room)continue;
   const distance=Math.hypot(chicken.x-p.x,chicken.y-p.y);
   if(distance<nearestDistance){nearest=chicken;nearestDistance=distance;}

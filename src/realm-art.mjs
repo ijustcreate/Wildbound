@@ -8,8 +8,8 @@ import {makeSwampTreeSprite,swampMossCurtains} from './swamp-art.mjs';
 import {swampSurface,swampGroundColor} from './swamp-terrain.mjs';
 import {makeUnderworldSprite,drawUnderworldGround,drawUnderworldAtmosphere} from './shadow-underworld-art.mjs';
 import {drawShadowSceneryReflections} from './shadow-water-reflections.mjs';
-import {caveEdgeMask,drawCaveWallCell} from './cave-wall-art.mjs';
-import {caveFloorEdges,drawCaveFloorCell} from './cave-floor-art.mjs';
+import {caveBackingMask,caveEdgeMask,drawCaveWallCell} from './cave-wall-art.mjs';
+import {caveFloorEdges,drawCaveFloorCell,drawCavePoolCell} from './cave-floor-art.mjs';
 import {drawCeilingHazard} from './ceiling-hazards.mjs';
 // Same indexed-pixel format as the sprite editor. No external raster dependency.
 function painter(){
@@ -46,8 +46,27 @@ export function makeRealmSprite(kind){
  }else if(kind==='stalagmite'){
   o(32,59,24,4,outline);
   for(const [x,y,w]of [[19,34,10],[32,12,13],[47,39,9]]){p([[x-w,59],[x-5,y+13],[x-2,y],[x+2,y-2],[x+5,y+15],[x+w,59]],'#364343');p([[x-w+3,57],[x-3,y+14],[x-1,y+2],[x+1,y+2],[x+3,57]],'#99a295');p([[x+1,y+3],[x+4,y+16],[x+w-2,57],[x+3,57]],'#66786e');r(x-2,y+8,2,11,'#c9cbb0');}
+ }else if(kind==='cave_crystal'||kind==='amber_crystal'){
+  const amber=kind==='amber_crystal';
+  const [rim,shade,face,glint]=amber?['#4d393a','#946042','#dca664','#ffe5a4']:['#213740','#315f70','#66aeb7','#cbf4df'];
+  p([[5,57],[12,51],[20,52],[31,47],[39,49],[48,50],[58,55],[60,59],[50,62],[17,62],[6,60]],rim);
+  p([[8,58],[16,53],[23,55],[32,50],[43,54],[50,53],[55,57],[47,59],[32,57],[27,60],[13,60]],shade);
+  const shards=amber?[[12,34,13,24,-4],[43,30,13,28,5],[23,17,20,42,1],[33,37,10,23,4]]:
+   [[13,36,13,23,-8],[39,24,14,34,6],[23,9,17,51,-4],[34,42,10,18,4]];
+  for(const [x,y,w,h,lean] of shards){
+   const tip=x+Math.round(w*.44)+lean,mid=x+Math.round(w*.52),base=y+h;
+   p([[x,base-3],[x+lean,y+10],[tip-2,y],[tip+2,y],[x+w+lean,y+9],[x+w,base-2],[mid,base]],rim);
+   p([[x+2,base-5],[x+lean+2,y+11],[tip,y+2],[mid,base-3]],face);
+   p([[tip,y+2],[x+w+lean-2,y+10],[x+w-2,base-4],[mid,base-3]],shade);
+   p([[tip-2,y+3],[tip,y+2],[tip+2,y+9],[tip+1,y+14],[tip-1,y+13]],glint);
+   p([[x+lean+3,y+13],[x+lean+5,y+13],[x+6,base-7],[x+4,base-7]],amber?'#eec67c':'#a7d9d1');
+   r(mid,base-7,3,2,rim);
+  }
+  for(const [x,y] of [[9,55],[16,58],[42,56],[51,58],[54,54]]){
+   r(x,y,4,2,rim);r(x+1,y-1,2,1,face);
+  }
  }else if(type==='crystal'||type==='mineral'){
-  const colors=kind==='amber_crystal'?['#58443e','#a36f45','#e6b96d','#f6e4aa']:kind==='shadow_obsidian'?['#29263c','#625174','#aa80ba','#ded1ee']:kind==='stalagmite'?['#3a4247','#66716d','#a4a693','#d3cbb0']:['#24434b','#397e8b','#7cc8c6','#c7f3e1'];
+  const colors=kind==='shadow_obsidian'?['#29263c','#625174','#aa80ba','#ded1ee']:['#24434b','#397e8b','#7cc8c6','#c7f3e1'];
   o(32,59,24,4,outline);
   for(const [x,y,w,h]of [[13,34,12,24],[28,10,16,49],[44,29,13,28]]){p([[x,y+7],[x+w*.5,y],[x+w,y+9],[x+w-2,y+h],[x+2,y+h]],colors[0]);p([[x+2,y+8],[x+w*.5,y+2],[x+w*.5,y+h-2],[x+3,y+h-2]],colors[2]);p([[x+w*.5,y+2],[x+w-2,y+9],[x+w-3,y+h-2],[x+w*.5,y+h-2]],colors[1]);r(x+3,y+9,2,h*.5,colors[3]);}
  }else if(type==='rock'){
@@ -136,8 +155,8 @@ export function drawLivingSwampTree(c,p,y,time=0,library,x=p.x){
  return true;
 }
 export const REALM_COLORS={swamp:{marsh_grass:'#435d42',mud:'#665f43',water:'#233c38',shallow:'#4d6957',bridge:'#8b7956'},caverns:{cave_floor:'#495258',cave_void:'#11151f',water:'#203b48',shallow:'#3b6470'},shadow:{shadow_soil:'#2d404d',shadow_void:'#214a57',shallow:'#2a5a63'}};
-export function drawRealmGround(c,g,{sx=0,sy=0,ex=50,ey=50,shadowFloorMaterial}={}){
- if(g.generatedEnvironment==='swamp')return drawSwampGround(c,g,{sx,sy,ex,ey});
+export function drawRealmGround(c,g,{sx=0,sy=0,ex=50,ey=50,shadowFloorMaterial,swampFloorMaterial}={}){
+ if(g.generatedEnvironment==='swamp')return drawSwampGround(c,g,{sx,sy,ex,ey},swampFloorMaterial);
  if(g.generatedEnvironment==='shadow'){const bounds={sx,sy,ex,ey},at=(tx,ty)=>realmTerrainAt(g,tx,ty);drawUnderworldGround(c,g,bounds,at,shadowFloorMaterial);drawShadowSceneryReflections(c,g,bounds,at,drawRealmSprite);return true;}
  const palette=REALM_COLORS[g.generatedEnvironment];if(!palette)return false;
  c.fillStyle=g.generatedEnvironment==='swamp'?'#233c38':'#100f1c';c.fillRect(sx*32,sy*32,(ex-sx+1)*32,(ey-sy+1)*32);
@@ -149,8 +168,9 @@ export function drawRealmGround(c,g,{sx=0,sy=0,ex=50,ey=50,shadowFloorMaterial}=
  };
  for(let ty=g.mapMode==='boundless'?sy:Math.max(0,sy);ty<(g.mapMode==='boundless'?ey+1:Math.min(50,ey+1));ty++)for(let tx=g.mapMode==='boundless'?sx:Math.max(0,sx);tx<(g.mapMode==='boundless'?ex+1:Math.min(50,ex+1));tx++){
   const k=tile(tx,ty),x=tx*32,y=ty*32,r=realmHash(tx+g.seed,ty),isVoid=k?.endsWith('_void');
-  if(caverns&&isVoid){drawCaveWallCell(c,x,y,32,caveEdgeMask(tx,ty,openCave),g.seed,tx,ty);continue;}
+  if(caverns&&isVoid){drawCaveWallCell(c,x,y,32,caveEdgeMask(tx,ty,openCave),g.seed,tx,ty,'limestone',caveBackingMask(tx,ty,openCave));continue;}
   if(caverns&&k==='cave_floor'){drawCaveFloorCell(c,x,y,32,g.seed,tx,ty,caveFloorEdges(tx,ty,openCave));continue;}
+  if(caverns&&(k==='water'||k==='shallow')){drawCavePoolCell(c,x,y,g.seed,tx,ty,tile);continue;}
   c.fillStyle=palette[k]||'#55634c';c.fillRect(x,y,32.5,32.5);
   if(isVoid){
    // Broken shelves follow only exposed boundaries, with a solid interior behind them.
@@ -171,14 +191,19 @@ export function drawRealmGround(c,g,{sx=0,sy=0,ex=50,ey=50,shadowFloorMaterial}=
 // Chunk-sized, bounded cache. Signatures include the editable neighbor tiles so
 // painting a bank invalidates both its own chunk and the adjacent interpolation.
 const swampGroundCache=new Map();
-function drawSwampGround(c,g,{sx,sy,ex,ey}){
- const at=(tx,ty)=>realmTerrainAt(g,tx,ty)||'water';
+function drawSwampGround(c,g,{sx,sy,ex,ey},material){
+ const at=material?.at??((tx,ty)=>realmTerrainAt(g,tx,ty)||'water');
+ const originX=material?.x??0,originY=material?.y??0;
  for(let cy=Math.floor(sy/8);cy<=Math.floor(ey/8);cy++)for(let cx=Math.floor(sx/8);cx<=Math.floor(ex/8);cx++){
   const tiles=[];for(let y=cy*8-1;y<=cy*8+8;y++)for(let x=cx*8-1;x<=cx*8+8;x++)tiles.push(at(x,y));
-  const key=cx+','+cy+':'+tiles.join(','),lookup=(x,y)=>tiles[(y-(cy*8-1))*10+x-(cx*8-1)]||'water';
+  const key=[originX,originY,cx,cy,tiles.join(',')].join(':');
+  const lookup=(x,y)=>{
+   const col=x-cx*8+1,row=y-cy*8+1;
+   return col>=0&&col<10&&row>=0&&row<10?tiles[row*10+col]:at(x,y);
+  };
   let canvas=swampGroundCache.get(key);
   if(!canvas){canvas=document.createElement('canvas');canvas.width=canvas.height=128;const p=canvas.getContext('2d'),ox=cx*256,oy=cy*256;
-   for(let y=0;y<128;y++)for(let x=0;x<128;x++){const wx=ox+x*2+1,wy=oy+y*2+1,surface=swampSurface(lookup,wx,wy);p.fillStyle=swampGroundColor(surface.height,wx,wy);p.fillRect(x,y,1,1);}
+   for(let y=0;y<128;y++)for(let x=0;x<128;x++){const wx=ox+x*2+1,wy=oy+y*2+1,surface=swampSurface(lookup,wx,wy);p.fillStyle=swampGroundColor(surface.height,wx+originX,wy+originY);p.fillRect(x,y,1,1);}
    paintBayouHabitat(p,lookup,ox,oy);
    // Editable crossings retain their exact physical support footprint.
    for(let y=0;y<8;y++)for(let x=0;x<8;x++)if(lookup(cx*8+x,cy*8+y)==='bridge')paintBayouBridge(p,x*16,y*16,x+cx*8+(y+cy*8)*51);

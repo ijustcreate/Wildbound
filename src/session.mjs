@@ -19,10 +19,18 @@ import {upgradeCemeteryFeatures} from './graveyard-world.mjs';
 import {trialState} from './expedition-trials.mjs';
 import {migrateEmporiumOwl} from './hunter-pets.mjs';
 import {restoreMoonveilSanctuary} from './wild-runic-sanctuary.mjs';
-import {restoreEastFlotsam} from './wild-merlock-camps.mjs';
+import {restoreRelocatedMerlockCamps} from './wild-merlock-camps.mjs';
+import {redwoodCheckpointPlayer,restoreRedwoodFooting} from './redwood-traversal.mjs';
+import {expeditionPlayers,focusExpeditionLayer} from './expedition-player-layers.mjs';
+import {retireLegacyBackyardSpawns} from './wild-biome-spawns.mjs';
+import {discardStalledWildLandsLobs} from './imps.mjs';
+import {hogwartsDuelMatch,hogwartsDuelSnapshotActors,hogwartsDuelSnapshotPlayer,inHogwartsDuellingFloor} from './hogwarts-duelling-rules.mjs';
 export function saveSession(game) {
   if(game.trainTest?.persistent){
-    const state=snapshot(game);
+    const duel=inHogwartsDuellingFloor(game)&&hogwartsDuelMatch(game);
+    const snapshotGame={...game,...hogwartsDuelSnapshotActors(game,duel),
+      players:expeditionPlayers(game).map(p=>redwoodCheckpointPlayer(game.trainTest,hogwartsDuelSnapshotPlayer(p)))};
+    const state=snapshot(snapshotGame);
     delete state.trainTest;
     state.house=null;
     return {version:1,state,wilds:snapshotWildLands(game.trainTest)};
@@ -58,6 +66,10 @@ export function restoreSession(saved) {
     throw Error("Invalid expedition save");
   const g = new Game(Math.random,{deferWorld:Boolean(saved.wilds)});
   Object.assign(g, saved.state);
+  if (g.pocketConsole) {
+    const { players, readyAt, ...placement } = g.pocketConsole;
+    g.pocketConsole = { ...placement, players: new Map() };
+  }
   hydrateEncounterState(g);
   for (const world of Object.values(g.houseWorlds?.worlds ?? {})) {
     delete world.trainAudio;
@@ -112,9 +124,13 @@ export function restoreSession(saved) {
   }
   if(saved.wilds){
     g.trainTest=restoreWildLands(saved.wilds);
+    focusExpeditionLayer(g);
+    discardStalledWildLandsLobs(g);
+    retireLegacyBackyardSpawns(g);
     restoreMoonveilSanctuary(g);
-    restoreEastFlotsam(g);
+    restoreRelocatedMerlockCamps(g);
     restoreCompartmentRiders(g.trainTest,g.players);
+    for(const p of g.players)if(p.redwoodTier||p.redwoodFall)restoreRedwoodFooting(g.trainTest,p);
   }
   else initializeBoundlessWorld(g);
   for(const p of g.players)restoreFollowerControl(g,p);

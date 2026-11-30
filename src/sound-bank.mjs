@@ -10,7 +10,12 @@ const streetFoley=(names,gain,options={})=>({
  files:files('rpg',names),gain,alleyStreet:true,group:'alley-foley',priority:16,polyphony:3,
  cooldown:180,distance:180,maxDuration:.55,...options,
 });
+const castleFoley=(sources,gain,distance,options={})=>({
+ files:sources,gain,distance,group:'castle-foley',priority:23,polyphony:4,
+ cooldown:180,maxDuration:.65,...options,
+});
 export const CUES={
+ holidayCarol:{synthesis:'holiday-carol',gain:.20,distance:340,group:'holiday-carol',priority:24,polyphony:1,cooldown:1000,maxDuration:8},
  energyBladeIgnite:{synthesis:'ignite',gain:.12,group:'energy-blade',priority:36,polyphony:3,cooldown:260,distance:310,maxDuration:.43},
  energyBladeSwing:{synthesis:'swing',gain:.19,group:'energy-blade',priority:46,polyphony:4,cooldown:110,distance:420,maxDuration:.24},
  energyBladeHit:{synthesis:'hit',gain:.19,group:'impact',priority:52,polyphony:4,cooldown:125,distance:420,maxDuration:.14},
@@ -39,6 +44,15 @@ export const CUES={
  alleyPost:streetFoley('metalLatch,metalClick',.09,{distance:170}),
  alleyKettle:streetFoley('metalPot1,metalPot2,metalPot3',.11,{rate:1.05,distance:220}),
  alleyStep:streetFoley('footstep00,footstep01,footstep03,footstep04',.085,{distance:140,maxDuration:.34}),
+ hogwartsPage:castleFoley(files('rpg','bookFlip1,bookFlip2,bookFlip3'),.132,155),
+ hogwartsChime:castleFoley(files('ui','glass_001,glass_002,glass_003'),.13,170,{rate:.84,maxDuration:.8}),
+ hogwartsSpark:castleFoley(oga('spell_fire_01'),.12,175,{rate:.9}),
+ hogwartsKettle:castleFoley(files('rpg','metalPot1,metalPot2,metalPot3'),.15,210,{rate:.93}),
+ hogwartsMechanism:castleFoley(files('rpg','metalClick,metalLatch'),.12,155,{rate:.84}),
+ hogwartsBrush:castleFoley(files('rpg','cloth1,cloth2,cloth3'),.115,140,{rate:.79}),
+ hogwartsVial:castleFoley(files('ui','glass_004,glass_005,glass_006'),.115,165,{rate:1.08}),
+ hogwartsTraining:castleFoley(files('impact','impactWood_light_000,impactWood_light_001,impactWood_light_002'),.14,195,{rate:.86}),
+ hogwartsCat:{synthesis:'hogwarts-purr',gain:.27,distance:108,group:'castle-foley',priority:23,polyphony:3,cooldown:550,maxDuration:.8},
  desert_ambient:{files:['assets/sfx/ambience/desert-wind-06.mp3'],bus:'ambience',gain:.075,maxDuration:8},
  ice_ambient:{files:['assets/sfx/ambience/blizzard-wind-04.wav'],bus:'ambience',gain:.11},
  beach_ambient:{files:['assets/sfx/ambience/beach_waves_01.flac','assets/sfx/ambience/beach_waves_02.flac'],bus:'ambience',gain:.08},
@@ -49,6 +63,8 @@ export const CUES={
  graveyard_ambient:{files:['assets/sfx/ambience/horror-wind-whisper-38.wav'],bus:'ambience',gain:.055,maxDuration:6},
  shadow_ambient:{files:['assets/sfx/ambience/night-ambience-01.wav'],bus:'ambience',gain:.07},
  jump:rpg('cloth1,cloth2',.13),land:impact('impactSoft_medium',.21),splash:{...recordedSteps('water',.26),rate:.84,group:'movement',priority:40,cooldown:200,distance:420,maxDuration:.55},
+ poolBoardBoing:{synthesis:'pool-springboard',gain:.25,group:'movement',priority:44,polyphony:3,cooldown:195,distance:390,maxDuration:.42},
+ poolDiveSplash:{...recordedSteps('water',.39),rate:.68,group:'movement',priority:47,cooldown:200,distance:500,maxDuration:.72},
  repair:impact('impactMetal_light',.13),repairDone:ui('confirmation_003'),engineStart:impact('impactMetal_heavy',.22),engineRun:impact('impactMetal_light',.08),carHit:impact('impactMetal_heavy',.28),death:impact('impactSoft_heavy',.3),
 };
 // Explicit action aliases let custom controller/canvas UI share the same polished
@@ -104,7 +120,7 @@ CUES.treeBreak.files.push(...oga('wood_01'));
 CUES.shield.files.push(...oga('metal_01'));
 CUES.magic.files.push(...oga('spell_fire_01'));
 CUES.coin={files:oga('item_coins_01,item_coins_02'),bus:'sfx',gain:.24,group:'reward',priority:55,polyphony:6,cooldown:90,distance:520,maxDuration:.9};
-CUES.lobbyBell={...impact('impactBell_heavy',.15),rate:1.7,maxDuration:.75,cooldown:200};
+CUES.lobbyBell={synthesis:'lobby-bell',gain:.42,priority:76,group:'lobby-bell',polyphony:1,cooldown:650,maxDuration:.67,spatial:false};
 CUES.lobbyKick={...impact('impactSoft_heavy',.13),rate:1.32,maxDuration:.32};
 CUES.pickup={files:oga('item_misc_01'),bus:'sfx',gain:.22,group:'reward',priority:45,polyphony:6,cooldown:100,distance:520,maxDuration:.9};
 CUES.chestOpen={files:oga('item_wood_01,lock_01,lock_02'),bus:'sfx',gain:.24,group:'interaction',priority:50,polyphony:4,cooldown:220,distance:520,maxDuration:1.1};

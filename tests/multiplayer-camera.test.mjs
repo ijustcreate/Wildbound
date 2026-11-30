@@ -13,6 +13,33 @@ test('settings sanitize corrupt values and keep the zoom range ordered',()=>{con
 test('jumping headroom participates in group fit and targets stay finite',()=>{const a=cameraFit([p(1,50,50),{...p(2,50,50),jumpHeight:160}],320,210);assert.ok(a.y<50);assert.ok(Number.isFinite(a.zoom));});
 test('disabling automatic split retains one camera',()=>assert.equal(new MultiplayerCamera().update([p(1,0),p(2,9000)],640,400,0,{...S,enabled:false}).length,1));
 
+test('overlapping coordinates in different expedition rooms still require separate panes',()=>{
+ const camera=new MultiplayerCamera(),settings={...S,enabled:false};
+ const alice={...p(1,100),wildLandsRoom:'hogwarts-floor-1'},bob={...p(2,100),wildLandsRoom:'hogwarts-floor-2'};
+ const views=camera.update([alice,bob],640,400,.016,settings);
+ assert.deepEqual(views.map(view=>view.players.map(player=>player.id)),[[1],[2]]);
+ assert.equal(camera.mergeProgress,0);
+ bob.wildLandsRoom='hogwarts-floor-1';
+ assert.deepEqual(camera.update([alice,bob],640,400,.016,settings).map(view=>view.players.map(player=>player.id)),[[1,2]]);
+});
+
+test('surface players stay together while travelers get distinct map panes',()=>{
+ const players=[{...p(1,100),wildLandsRoom:null},{...p(2,100),wildLandsRoom:'diagon'},p(3,100),{...p(4,100),wildLandsRoom:'hogwarts-divination'}];
+ const camera=new MultiplayerCamera();
+ for(let frame=0;frame<25;frame++){
+  const views=camera.update(players,640,400,.1);
+  assert.deepEqual(views.map(view=>view.players.map(player=>player.id)),[[1,3],[2],[4]]);
+ }
+});
+
+test('each of six different rooms has a visible pane',()=>{
+ const players=Array.from({length:6},(_,i)=>({...p(i,100),wildLandsRoom:i===0?null:`room-${i}`}));
+ const views=new MultiplayerCamera().update(players,640,400,.1);
+ assert.equal(views.length,6);
+ assert.deepEqual(views.flatMap(view=>view.players),players);
+ assert.ok(views.every(view=>view.w>0&&view.h>0&&view.x+view.w<=640&&view.y+view.h<=400));
+});
+
 test('player view slots follow roster order even when players cross screen axes',()=>{const players=[p(1,1600,1600),p(2,0,1600),p(3,1600,0),p(4,0,0)],views=new MultiplayerCamera().update(players,640,400,0);assert.deepEqual(views.map(v=>v.players[0].id),[1,2,3,4]);});
 
 test('full regroup presents one completely aligned split frame before removing the divider',()=>{const c=new MultiplayerCamera(),ps=[p(1,0),p(2,2000)];c.update(ps,640,400,0);ps[1].x=20;let aligned=false;for(let i=0;i<15;i++){const views=c.update(ps,640,400,.1);if(views.length===2&&c.mergeProgress===1)aligned=true;if(views.length===1){assert.ok(aligned);return;}}assert.fail('never regrouped');});

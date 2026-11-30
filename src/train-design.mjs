@@ -2,13 +2,16 @@ import {defaultInterior,trainInterior} from './train-interior.mjs';
 export {defaultInterior,trainInterior};
 import {defaultRailwayStation,STATION_FLAVOR} from './railway-station.mjs';
 import {EAST_WILDS_WIDTH} from './wild-mountain-layout.mjs';
+import {authoredNorthRailPoint,NORTH_RAIL_DEPTH} from './northern-rail-layout.mjs';
+import {WILD_NORTH_TOP} from './wild-north-geography.mjs';
+import {DEFAULT_TRAIN_PAINT} from './train-livery.mjs';
 export const TRAIN_DESIGN_KEY='wildbound-railway-library-v2',TRAIN_DRAFT_KEY='wildbound-railway-draft-v2';
 export const TRAIN_VIEWS=['South','Southwest','West','Northwest','North','Northeast','East','Southeast'];
 export const TRAIN_PARTS=['chassis','wheels','body','furniture','machinery','trim','roof'];
 const clone=v=>structuredClone(v),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function defaultTrainDesign(){
  const nodes=Array.from({length:12},(_,i)=>{const a=i*Math.PI/6;return{id:'rail-'+i,x:3200+2200*Math.cos(a),y:2200+1300*Math.sin(a),z:0};});
- const design={version:2,name:'Scarlet woodland railway',width:6400,height:4400,river:{x:3200,width:230},nodes,routes:[{id:'main',name:'Main oval',nodes:nodes.map(n=>n.id)}],activeRoute:'main',maxSpeed:170,acceleration:18,brakePower:40,gauge:52,spawnDistance:2000,paint:{body:'#9b3546',lining:'#d8b66e',roof:'#34424b',wood:'#ad8055',seats:'#a44250',glass:'#9dc7c6'},cars:[{id:'locomotive',kind:'engine',length:250,width:96},{id:'tender',kind:'tender',length:112,width:96},{id:'compartments',kind:'compartments',length:320,width:100},{id:'saloon',kind:'seats',length:320,width:100},{id:'caboose',kind:'caboose',length:200,width:100}],scenery:defaultRailwayScenery(),nativeForest:true,interiors:{},art:{}};design.station=defaultRailwayStation(design);return design;
+ const design={version:2,name:'Scarlet woodland railway',width:6400,height:4400,river:{x:3200,width:230},nodes,routes:[{id:'main',name:'Main oval',nodes:nodes.map(n=>n.id)}],activeRoute:'main',maxSpeed:170,acceleration:18,brakePower:40,gauge:52,spawnDistance:2000,paint:{...DEFAULT_TRAIN_PAINT},cars:[{id:'locomotive',kind:'engine',length:250,width:96},{id:'tender',kind:'tender',length:112,width:96},{id:'compartments',kind:'compartments',length:320,width:100},{id:'saloon',kind:'seats',length:320,width:100},{id:'caboose',kind:'caboose',length:200,width:100}],scenery:defaultRailwayScenery(),nativeForest:true,interiors:{},art:{}};design.station=defaultRailwayStation(design);return design;
 }
 export function validateTrainDesign(raw){
  if(!raw||raw.version!==2)throw Error('Choose a version 2 railway design.');
@@ -17,7 +20,8 @@ export function validateTrainDesign(raw){
  if(!finite(d.width,3000,d.wildLands?EAST_WILDS_WIDTH:16000)||!finite(d.height,3000,16000))throw Error(d.wildLands?'Wild Lands map bounds exceed the supported dimensions.':'Map bounds must be 3000–16000 pixels.');
  if(!d.river||!finite(d.river.x,300,d.width-300)||!finite(d.river.width,80,700))throw Error('River is outside the map.');
  if(!Array.isArray(d.nodes)||d.nodes.length<4||d.nodes.length>128)throw Error('Use 4–128 track control points.');
- const ids=new Set();for(const n of d.nodes){if(typeof n.id!=='string'||ids.has(n.id)||![n.x,n.y,n.z].every(Number.isFinite)||n.x<100||n.y<100||n.x>d.width-100||n.y>d.height-100||n.z<0||n.z>160)throw Error('Invalid or duplicate track point.');ids.add(n.id);}
+ const ids=new Set();for(const n of d.nodes){const north=authoredNorthRailPoint(d,n);
+  if(typeof n.id!=='string'||ids.has(n.id)||![n.x,n.y,n.z].every(Number.isFinite)||n.x<100||n.y<(north?WILD_NORTH_TOP+100:100)||n.x>d.width-100||n.y>d.height-100||n.z<(north?-NORTH_RAIL_DEPTH:0)||n.z>160)throw Error('Invalid or duplicate track point.');ids.add(n.id);}
  if(!Array.isArray(d.routes)||!d.routes.length||d.routes.length>12)throw Error('Use 1–12 railway routes.');
  const routes=new Set();for(const r of d.routes){if(typeof r.id!=='string'||routes.has(r.id)||typeof r.name!=='string'||!Array.isArray(r.nodes)||r.nodes.length<4||r.nodes.length>128||new Set(r.nodes).size!==r.nodes.length||r.nodes.some(id=>!ids.has(id)))throw Error('Each route needs at least four different existing track points.');routes.add(r.id);}
  if(!routes.has(d.activeRoute))throw Error('Choose an existing active route.');

@@ -516,7 +516,7 @@ export function greyhavenOutlawActorHidden(g, id) {
 function duelActor(actor, f) {
   const animationAction = f.windup || f.swing ? 'slash' : f.guard ? 'block' : undefined;
   const animationProgress = f.windup ? clamp(1 - f.windup / .36,0,.49) : .5 + .5 * (1 - (f.swing || 0) / .23);
-  return {...actor, equipment:{}, greyhavenCostume:'john', animationAction, animationProgress,
+  return {...actor, equipment:{}, greyhavenCostume:'john', greyhavenStaffDuel:true, animationAction, animationProgress,
     faceX:f.face, faceY:0, moving:Math.abs(f.move || 0) > .1,
     walking:true, movementGait:f.move ? 'walk' : 'idle',
     flash:f.hit || 0};

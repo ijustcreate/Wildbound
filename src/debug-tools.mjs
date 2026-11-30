@@ -45,12 +45,16 @@ export function installDebugTools(ctx) {
       const step=()=>{lobby.update(.02,ctx.inputFrame());};
       const press=(pad,button)=>{pads[pad].buttons[button]={pressed:true,value:1};step();pads[pad].buttons[button]={pressed:false,value:0};step();};
       step();const [a,b]=heroes.map(p=>lobby.nodes.get(p.id));
-      if(!a.textContent.includes('A: choose')||!b.textContent.includes('B: choose'))throw Error('Creator families wrong');
-      const previewStage=a.querySelector('.creation-preview-stage'),colorRows=a.querySelector('.creation-colors'),rotateButton=a.querySelector('[aria-label="Rotate character view"]');
-      if(!previewStage||!rotateButton||colorRows?.querySelectorAll('button').length!==5||a.querySelector('[aria-label="Randomize appearance"]'))throw Error('Creator preview controls do not match the five-color layout');
-      const stageRect=previewStage.getBoundingClientRect(),colorsRect=colorRows.getBoundingClientRect();
-      if(stageRect.width<200||Math.abs((stageRect.top+stageRect.height/2)-(colorsRect.top+colorsRect.height/2))>8)throw Error('Creator preview is too small or color rows are not vertically centered');
-      const fullPreview=a.querySelector('.creation-preview-stage canvas'),frontView=fullPreview.toDataURL();rotateButton.click();if(fullPreview.toDataURL()===frontView)throw Error('Creator rotate button did not change the preview direction');
+      if(!a.textContent.includes('A: choose')||!b.textContent.includes('A: choose'))throw Error('Creator confirm labels do not match the current Xbox and Switch bindings');
+      const previewStage=a.querySelector('.creation-preview-stage'),options=a.querySelector('.creation-appearance-column'),rotateButton=a.querySelector('[aria-label="Rotate character view"]');
+      const optionRows=[...options.querySelectorAll('.creation-color-row,.creation-select-row')];
+      if(optionRows.length!==7||options.querySelectorAll('.creation-choice-sample').length!==2||a.querySelector('[aria-label="Randomize appearance"]'))throw Error('Creator must show seven appearance rows with two live samples');
+      const stageRect=previewStage.getBoundingClientRect(),optionsRect=options.getBoundingClientRect(),rowHeights=optionRows.map(row=>row.getBoundingClientRect().height);
+      if(stageRect.width<200||Math.abs(stageRect.top-optionsRect.top)>2||Math.abs(stageRect.height-optionsRect.height)>2||Math.max(...rowHeights)-Math.min(...rowHeights)>2)throw Error('Appearance rows must share the available height beside the preview');
+      const fullPreview=a.querySelector('.creation-preview-stage canvas'),frontView=fullPreview.toDataURL(),directions=new Set();
+      for(let view=0;view<8;view++){rotateButton.click();directions.add(fullPreview.dataset.direction);if(view===0&&fullPreview.toDataURL()===frontView)throw Error('Creator rotate button did not change the preview direction');}
+      if(directions.size!==8||fullPreview.dataset.direction!=='0'||!a.querySelector('.creation-stage-turns').textContent.includes('LB'))throw Error('Creator rotation did not cycle across all views with shoulder labels');
+      if([...b.querySelectorAll('.creation-stage-turns kbd')].map(key=>key.textContent).join('/')!=='L/R')throw Error('Creator must label Switch shoulders L and R');
       const focusButtons=[...a.querySelectorAll('button')].filter(q=>!q.closest('[hidden]')),skinIndex=focusButtons.findIndex(q=>q.dataset.label==='Skin'),hairColorIndex=focusButtons.findIndex(q=>q.dataset.label==='Hair color');
       const creatorState=lobby.state.members.get(heroes[0].id);
       creatorState.focus=skinIndex;a.creationNavigate({y:1});if(creatorState.focus!==hairColorIndex)throw Error('Creator down navigation did not follow the color column');
@@ -62,41 +66,44 @@ export function installDebugTools(ctx) {
       b.querySelector('[aria-label="Next hair style"]').click();if(c.toDataURL()===before)throw Error('Hair preview did not update');
       press(1,5);if(!b.querySelector('.creation-inline-controls:not([hidden])')||c.toDataURL()===before)throw Error('Preview rotation closed inline picker');
       a.querySelector('button').focus();const qBefore=JSON.stringify(lobby.state.members.get(heroes[0].id).creationLook);press(1,13);if(JSON.stringify(lobby.state.members.get(heroes[0].id).creationLook)!==qBefore)throw Error('Other controller changed look');
-      press(1,1);row(b,'Face details').click();if(!b.querySelector('.creation-inline-controls:not([hidden]) .creation-carousel-count')?.textContent.endsWith('1 / 9'))throw Error('Face carousel missing');
+      press(1,0);row(b,'Face details').click();if(!b.querySelector('.creation-inline-controls:not([hidden]) .creation-carousel-count')?.textContent.endsWith('1 / 9'))throw Error('Face carousel missing');
       b.querySelector('[aria-label="Next face details"]').click();if(lobby.state.members.get(heroes[1].id).creationLook.face!=='freckles')throw Error('Face selection not applied');
       b.querySelector('[aria-label="Next face details"]').click();b.querySelector('[aria-label="Next face details"]').click();
-      if(lobby.state.members.get(heroes[1].id).creationLook.face!=='glasses')throw Error('Glasses selection not applied');press(1,1);
+      if(lobby.state.members.get(heroes[1].id).creationLook.face!=='glasses')throw Error('Glasses selection not applied');press(1,0);
       b.querySelector('.creation-name button').click();let kb=document.querySelector('#controller-keyboard');
       if(kb.dataset.ownerDevice!=='pad:1'||!kb.textContent.includes('Y: delete')||!kb.textContent.includes('+: done'))throw Error('Keyboard labels/owner wrong');
       const nameBefore=kb.querySelector('output').textContent;press(0,0);if(kb.querySelector('output').textContent!==nameBefore)throw Error('Wrong owner typed');
       press(1,15);const selected=kb.querySelector('.keyboard-selected');if(!selected||selected.textContent!=='2')throw Error('Keyboard selection lost '+JSON.stringify({selected:selected?.textContent,active:document.activeElement?.outerHTML,owner:kb.dataset.ownerDevice,dialogs:[...document.querySelectorAll('dialog[open]')].map(q=>q.id)}));
       const computed=getComputedStyle(selected);if(computed.backgroundColor!=='rgb(249, 217, 108)')throw Error('Cursor is not high contrast '+JSON.stringify({background:computed.backgroundColor,image:computed.backgroundImage,classes:selected.className,connected:selected.isConnected,parent:selected.parentElement.outerHTML.slice(0,150),matches:selected.matches('#controller-keyboard .controller-keyboard-grid button.keyboard-selected'),rule:[...document.styleSheets].at(-1).cssRules[0].cssText,media:[...document.styleSheets].at(-1).media.mediaText}));
-      press(1,0);if(!kb.querySelector('output').textContent.includes('2'))throw Error('Selected letter not typed');press(1,2);if(kb.querySelector('output').textContent!==nameBefore)throw Error('Nintendo delete not routed');press(1,9);if(document.querySelector('#controller-keyboard'))throw Error('Plus failed to commit name');
+      press(1,1);if(!kb.querySelector('output').textContent.includes('2'))throw Error('Selected letter not typed');press(1,2);if(kb.querySelector('output').textContent!==nameBefore)throw Error('Nintendo delete not routed');press(1,9);if(document.querySelector('#controller-keyboard'))throw Error('Plus failed to commit name');
       // The second creation path also uses close-ups and family labels.
       ctx.nameNewCharacter(heroes[1]);const dialog=document.querySelector('#character-name-dialog');dialog.querySelector('details').open=true;
       dialog.querySelector('[aria-label="Hair style"]').focus();step();if(dialog.querySelector('canvas').dataset.previewMode!=='hair')throw Error('Drop-in hair close-up missing');
-      dialog.querySelector('[aria-label="Face details"]').focus();step();if(dialog.querySelector('canvas').dataset.previewMode!=='face'||!dialog.textContent.includes('B: choose'))throw Error('Drop-in face close-up/family missing');dialog.querySelector('.name-cancel').click();
+      dialog.querySelector('[aria-label="Face details"]').focus();step();if(dialog.querySelector('canvas').dataset.previewMode!=='face'||!dialog.textContent.includes('A: choose'))throw Error('Drop-in face close-up/family missing');dialog.querySelector('.name-cancel').click();
       row(b,'Hair style').click();window.creatorVerification={g,lobby,heroes,a,b,press};
       return {checks:'Actual inputFrame: Xbox/Switch prompts, 19 hair and 9 face carousel options including glasses, live close-ups/rotation, independent look control, keyboard cursor and owner-only typing/delete/Plus commit; drop-in creator close-ups'};
     }finally{if(original)Object.defineProperty(navigator,'getGamepads',original);else delete navigator.getGamepads;ctx.previousPads.clear();ctx.keys.clear();}
   };
   window.verifyStarterChestControls=async()=>{
     ctx.newLobby();const g=ctx.game,lobby=ctx.playableLobby;
+    const {LOBBY_OBJECTS}=await import('./playable-lobby.mjs');
+    const chest=LOBBY_OBJECTS.find(object=>object.id==='starter-chest');
     const original=Object.getOwnPropertyDescriptor(navigator,'getGamepads');
     const pads=['Xbox Wireless Controller','Nintendo Switch Pro Controller'].map((id,index)=>({index,id,mapping:'standard',connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))}));
     Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>pads});ctx.previousPads.clear();ctx.keys.clear();
     try{
       const keyboard=g.addPlayer('keyboard'),p=g.addPlayer('pad:0'),q=g.addPlayer('pad:1');lobby.sync();
-      for(const [i,hero] of [keyboard,p,q].entries()){hero.profileId='starter-controls-'+i;hero.inventory=[];Object.assign(lobby.state.members.get(hero.id),{spawned:true,panel:null,x:i?866:300,y:i?536:440});lobby.close(hero);}
+      for(const [i,hero] of [keyboard,p,q].entries()){hero.profileId='starter-controls-'+i;hero.inventory=[];Object.assign(lobby.state.members.get(hero.id),{spawned:true,panel:null,x:i?chest.x+(i===1?-10:10):300,y:i?chest.y+24:440});lobby.close(hero);}
       const step=()=>{lobby.update(.05,ctx.inputFrame());ctx.heroUI.draw(g,ctx.renderer);};
       const press=(pad,button)=>{pads[pad].buttons[button]={pressed:true,value:1};step();pads[pad].buttons[button]={pressed:false,value:0};step();};
-      step();press(0,0);if(p.ui?.storage!=='starter'||p.inventory.length||p.starterChest.filter(Boolean).length!==9)throw Error('Starter opening skipped UI or auto-looted');
-      press(1,0);if(q.ui?.storage!=='starter'||q.starterChest===p.starterChest)throw Error('Starter stock not player-owned');
-      const panel=ctx.heroUI.panels.get(p.id);if(panel.querySelectorAll('[data-container="chest"] .item-icon').length!==9||panel.querySelectorAll('.storage-slots button').length!==48)throw Error('Starter gear or empty slots missing');
+      const interact=g.mapping.interact;
+      step();press(0,interact);if(p.ui?.storage!=='starter'||p.inventory.length||p.starterChest.filter(Boolean).length!==9)throw Error('Starter opening skipped UI or auto-looted');
+      press(1,interact);if(q.ui?.storage!=='starter'||q.starterChest===p.starterChest)throw Error('Starter stock not player-owned');
+      const panel=ctx.heroUI.panels.get(p.id);if(panel.querySelectorAll('[data-container="chest"] .item-icon').length!==9||panel.querySelectorAll('.storage-slots button').length!==BACKPACK_SLOTS+24)throw Error('Starter gear or empty slots missing');
       if(!ctx.heroUI.panels.get(q.id).textContent.includes('B ·'))throw Error('Nintendo chest labels wrong');
       g.openInventory(keyboard);step();ctx.heroUI.panels.get(keyboard.id).querySelector('button').focus();press(0,15);if(p.ui.index!==1||q.ui.index!==0||keyboard.ui.index!==0)throw Error('Starter controller focus leaked');
       press(0,0);if(!p.inventory.some(i=>i?.type==='starter_sword')||q.inventory.length||q.starterChest.filter(Boolean).length!==9)throw Error('Starter withdrawal affected another hero');
-      press(0,1);press(0,0);if(p.starterChest.filter(Boolean).length!==8)throw Error('Starter restocked on reopening');
+      press(0,1);press(0,interact);if(p.starterChest.filter(Boolean).length!==8)throw Error('Starter restocked on reopening');
       // Real storage buttons, including full-pack refusal and two-way metadata.
       keyboard.ui=null;q.ui=null;step();const a=ctx.heroUI.panels.get(p.id);
       p.inventory=[{type:'moon_blade',qty:1,sockets:['azure_bead']}];step();a.querySelector('[data-action="pack-slot-0"]').click();step();a.querySelector('[data-action="storage-transfer"]').click();step();

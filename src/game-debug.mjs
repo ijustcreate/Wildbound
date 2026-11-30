@@ -1,7 +1,7 @@
 import {readTrainDesign,saveTrainDesign} from './train-design.mjs';
 import {WILD_LANDS_SITES} from './wild-lands-content.mjs';
 import {enterWildLands} from './wild-lands.mjs';
-import {WILD_LANDS_STOPS,WILD_LANDS_GATES,wildLandsTravel} from './wild-lands-world.mjs';
+import {WILD_LANDS_STOPS,WILD_LANDS_GATES,WILD_LANDS_REDWOOD_DESTINATIONS,wildLandsTravel} from './wild-lands-world.mjs';
 import {enterTrainTest,leaveTrainTest,openTrainEditor,requestTrainRoute,repairTrain} from './train-test.mjs';
 import {ITEMS,give as giveItem} from './items.mjs';
 import {spawnEventTestBoard} from './event-test-board.mjs';
@@ -34,17 +34,18 @@ export function createGameDebug({getGame,events,items,metrics,onPerformanceChang
    root=el('section',null,'game-debug-console');root.setAttribute('aria-label','Developer field console');
    root.style.cssText='position:fixed;z-index:1000;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 32px));max-height:80vh;overflow:auto;padding:18px;font:14px system-ui';
    root.append(el('h2','GM field console'),el('p','Testing tools: spawn events, protect the party and create items.'));
+   root.append(el('p','Host shortcut after resuming: hold Ctrl+Shift+A and left-click the minimap to move the party.'));
    if(metrics){
     const perf=el('button');perf.dataset.debug='performance';
     const sync=()=>{perf.textContent='On-screen FPS + diagnostics: '+(metrics.enabled?'ON':'OFF');perf.setAttribute('aria-pressed',String(metrics.enabled));};
     perf.onclick=()=>{metrics.enabled=!metrics.enabled;metrics.reset();sync();onPerformanceChange(metrics.enabled);};sync();root.append(perf);
     const reset=el('button','Reset performance samples');reset.dataset.debug='performance-reset';reset.onclick=()=>metrics.reset();root.append(reset);
-    root.append(el('p','Live FPS, frame spikes, update/draw costs, scene counts and available JS memory. Profiling is session-only.'));
+    root.append(el('p','Drag the Field diagnostics title bar to move it. Copy report includes location, facing, enemies in view, frame timings and renderer errors. Profiling is session-only.'));
    }
    const train=el('button','Preview the railway');train.dataset.debug='train-test';train.onclick=()=>{const result=enterTrainTest(getGame());say(result);if(result.ok){root.remove();onTrainEnter();}};root.append(train);
    const wild=el('button','Preview The Wild Lands');wild.dataset.debug='wild-lands';wild.onclick=()=>{const result=enterWildLands(getGame());say(result);if(result.ok){root.remove();onTrainEnter();}};root.append(wild);
    root.append(el('p','Preview gear and loot are temporary. For a saved adventure, choose The Wilds at the Adventure Board.'));
-   const destinations=el('select');destinations.ariaLabel='Wild Lands destination';destinations.dataset.debug='wild-destination';for(const stop of [...WILD_LANDS_STOPS,...WILD_LANDS_GATES,...WILD_LANDS_SITES.filter(s=>!s.room)])destinations.add(new Option(stop.name,stop.id));root.append(destinations);
+   const destinations=el('select');destinations.ariaLabel='Wild Lands destination';destinations.dataset.debug='wild-destination';for(const stop of [...WILD_LANDS_STOPS,...WILD_LANDS_GATES,...WILD_LANDS_REDWOOD_DESTINATIONS,...WILD_LANDS_SITES.filter(s=>!s.room)])destinations.add(new Option(stop.name,stop.id));root.append(destinations);
    const travel=el('button','Travel to Wild Lands destination');travel.dataset.debug='wild-travel';travel.onclick=()=>{const result=wildLandsTravel(getGame(),destinations.value);say(result);if(result.ok){root.remove();onTrainEnter();}};root.append(travel);
    const overview=el('button','Wild Lands: toggle world overview');overview.dataset.debug='wild-overview';overview.onclick=()=>{const t=getGame().trainTest;if(!t?.design.wildLands){say({ok:false,message:'Enter The Wild Lands first.'});return;}t.wildLandsOverview=!t.wildLandsOverview;root.remove();onTrainEnter();};root.append(overview);
    const railRouteLabel=el('label','Next train route at shared junction'),railRoute=el('select');railRoute.ariaLabel='Next train route';railRoute.onfocus=()=>{const t=getGame().trainTest;railRoute.replaceChildren();if(t)for(const r of t.design.routes)railRoute.add(new Option(r.name,r.id,false,r.id===(t.pendingRoute||t.design.activeRoute)));};railRoute.onchange=()=>say(requestTrainRoute(getGame(),railRoute.value));railRouteLabel.append(railRoute);root.append(railRouteLabel);

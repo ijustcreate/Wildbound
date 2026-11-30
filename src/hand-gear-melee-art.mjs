@@ -27,6 +27,12 @@ const BLADE_ART = {
     outline:[[-1.6,2],[-2.4,3.2],[-2.25,9.3],[-1.35,11],[0,12],[1.35,11],[2.25,9.3],[2.4,3.2],[1.6,2]],
     ridge:[[0,3],[0,9],[0,11]], guardWidth:3.7,
   },
+  greyhaven_practice_sword: {
+    ink:'#483029', shade:'#8b613e', face:'#c29460', edge:'#ecc58c',
+    guardInk:'#432e29', guard:'#a2714e', brass:'#d3a671', grip:'#704e35', binding:'#b89065',
+    outline:[[-1.8,2],[-2.2,3.4],[-2.1,10.3],[-1.2,12],[1,12],[2.1,10.3],[2.2,3.4],[1.8,2]],
+    ridge:[[0,3],[0,8.5],[0,11]], guardWidth:3.3,
+  },
   sun_blade: {
     ink:'#60383a', shade:'#bc713b', face:'#f5bb5b', edge:'#fff1ab',
     guardInk:'#5e3832', guard:'#af6c3d', brass:'#ffd278', grip:'#663d3e', binding:'#b47854',

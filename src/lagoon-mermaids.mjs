@@ -17,6 +17,7 @@ const cast=[
   question:'Are you waiting for Coralie?',answer:'She said she’d come swimming when the rock cooled. She said that yesterday, too.'},
 ].map(Object.freeze);
 const [brush,harp,lounger,swimmer]=cast;
+export {cast as LAGOON_MERMAID_PROFILES};
 const leave={label:'Leave her to it.',action:'close'};
 
 export function lagoonMermaids(t){

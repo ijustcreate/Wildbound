@@ -4,8 +4,12 @@ import {drawFlooHearth} from './floo-art.mjs';
 import {drawLagoonMermaid} from './lagoon-mermaid-art.mjs';
 import {DIAGON_VISITING_CREATURE_BOUNDS,drawDiagonVisitingCreature} from './diagon-visiting-creature-art.mjs';
 import {paintDiagonVisitorForm} from './diagon-visitor-render.mjs';
+import {drawHalloweenResident,isHalloweenResident} from './halloween-resident-art.mjs';
+import {drawHolidayVisitor} from './holiday-visitor-art.mjs';
 import {controllerButtonNames} from './controls.mjs';
 import {ITEMS} from './items.mjs';
+import {drawDivinationCrystalPortrait} from './hogwarts-divination-art.mjs';
+import {cameraSettings} from './multiplayer-camera.mjs';
 
 const el = (tag, text = '', cls = '') => {
   const node = document.createElement(tag);
@@ -26,6 +30,8 @@ function rewardText(value) {
 
 export function npcDialoguePanel(panel, g, p, button) {
   const u = p.ui, view = npcDialogueView(g, p);
+  const invite=!!u.flooInvite;
+  const inviteTitle=invite?(view?.title||'Travel by Floo Powder'):null;
   panel.npcDialogueView = view;
   const names = controllerButtonNames(p.controllerFamily || 'generic');
   const controls = panel.npcDialogueControls || (p.device === 'keyboard'
@@ -33,17 +39,21 @@ export function npcDialoguePanel(panel, g, p, button) {
     : {accept: names[0], close: names[1], select: 'D-pad'});
   const npc = view?.npc;
   const head = panel.querySelector('header');
-  if (head) head.textContent = `${p.name} · Conversation`;
+  if (head) head.textContent = `${p.name} · ${invite?'Floo Invitation':u.hogwartsCrystal?'Crystal Reading':view?.twilightMumble?'Twilight':'Conversation'}`;
   const close = panel.querySelector('[data-action="close"]');
   if (close) {
-    close.setAttribute('aria-label', `End conversation · ${controls.close}`);
-    close.title = `${controls.close} · End conversation`;
+    const closeLabel=invite?'Decline Floo invitation':'End conversation';
+    close.setAttribute('aria-label', `${closeLabel} · ${controls.close}`);
+    close.title = `${controls.close} · ${closeLabel}`;
     close.textContent='×';
     close.onclick = () => { if (p.ui === u) npcDialogueAction(g, p, 'close'); };
   }
   const box = el('section', '', 'npc-dialogue');
+  box.classList.toggle('floo-invite-dialogue',invite);
+  box.classList.toggle('twilight-mumble-dialogue',!!view?.twilightMumble);
   box.setAttribute('role', 'dialog');
-  box.setAttribute('aria-label', u.flooHearth?'Choose a fireplace':`Conversation with ${npc?.name || 'a friend'}`);
+  box.setAttribute('aria-label', invite?`${inviteTitle} · Invitation for ${p.name}`:
+    u.flooHearth?'Choose a fireplace':u.hogwartsCrystal?'Crystal reading':`Conversation with ${npc?.name || 'a friend'}`);
   const cast = el('div', '', 'npc-dialogue-cast');
   for (const [side, actor] of [
     ['npc', npc],
@@ -53,14 +63,22 @@ export function npcDialoguePanel(panel, g, p, button) {
     canvas.width = 200; canvas.height = 220;
     canvas.dataset.portrait = side;
     canvas.setAttribute('role', 'img');
-    canvas.setAttribute('aria-label', `${actor?.name || 'Friend'} · live portrait`);
+    canvas.setAttribute('aria-label', invite?'Fireplace with green Floo flames':`${actor?.name || 'Friend'} · live portrait`);
     portrait.append(canvas); cast.append(portrait);
   }
   const body = el('div', '', 'npc-dialogue-body');
   const heading = el('div', '', 'npc-dialogue-heading');
-  heading.append(el('h2',npc?.name||'A friendly face'));
-  if(view?.title||npc?.title)heading.append(el('small',view?.title||npc.title,'npc-dialogue-subtitle'));
-  body.append(heading, el('p', view?.text || 'Our friend has stepped away. You can close this conversation.', 'npc-dialogue-text'));
+  heading.append(el('h2',inviteTitle||npc?.name||'A friendly face'));
+  const subtitle=invite?`For ${p.name}`:view?.title||npc?.title;
+  if(subtitle)heading.append(el('small',subtitle,'npc-dialogue-subtitle'));
+  const description=el('p',view?.text||(invite?'This Floo invitation has expired.':
+    'Our friend has stepped away. You can close this conversation.'),'npc-dialogue-text');
+  if(npc?.carolKind==='christmas-yet-to-come')description.replaceChildren(el('em',view.text));
+  if(invite){
+    description.id=`floo-invite-${encodeURIComponent(p.id)}`;
+    box.setAttribute('aria-describedby',description.id);
+  }
+  body.append(heading,description);
   if (view?.quest) {
     const quest = view.quest, card = el('section', '', 'npc-dialogue-quest');
     card.setAttribute('aria-label', 'Quest');
@@ -78,7 +96,7 @@ export function npcDialoguePanel(panel, g, p, button) {
     body.append(card);
   }
   const choices = el('nav', '', 'npc-dialogue-choices');
-  choices.setAttribute('aria-label', u.flooHearth?'Floo destinations':'Conversation choices');
+  choices.setAttribute('aria-label', invite?'Floo invitation response':u.flooHearth?'Floo destinations':'Conversation choices');
   const node = u.node;
   for (const [index, choice] of (view?.choices || []).entries()) {
     const selected = index === (u.index ?? 0);
@@ -102,7 +120,9 @@ export function npcDialoguePanel(panel, g, p, button) {
   const notice = el('p', view?.notice || u.notice || '', 'npc-dialogue-notice');
   notice.setAttribute('role', 'status'); notice.hidden = !notice.textContent;
   body.append(notice);
-  box.append(cast, body, el('small', `${controls.select}: Choose · ${controls.accept}: ${u.flooHearth?'Travel':'Reply'} · ${controls.close}: Close`, 'npc-dialogue-help'));
+  const help=invite?`${controls.select} to choose · ${controls.accept} to confirm · ${controls.close} to decline`:
+    `${controls.select}: Choose · ${controls.accept}: ${u.flooHearth?'Travel':u.hogwartsCrystal?'Confirm':'Reply'} · ${controls.close}: Close`;
+  box.append(cast,body,el('small',help,'npc-dialogue-help'));
   panel.append(box);
 }
 
@@ -116,18 +136,32 @@ export function drawNpcDialoguePortraits(panel, g, p, animator) {
     const c = canvas.getContext('2d');
     if (!c) continue;
     c.clearRect(0, 0, canvas.width, canvas.height);
-    if (!source) continue;
-    if(!player&&p.ui.flooHearth){
+    if(!player&&(p.ui.flooHearth||p.ui.flooInvite)){
       c.save();c.imageSmoothingEnabled=false;c.translate(canvas.width/2,canvas.height-14);c.scale(3.3,3.3);
-      drawFlooHearth(c,time,true);c.restore();continue;
+      drawFlooHearth(c,p.ui.flooInvite&&cameraSettings().reducedMotion?0:time,true);c.restore();continue;
+    }
+    if (!source) continue;
+    if(!player&&p.ui.hogwartsCrystal){
+      c.save();c.imageSmoothingEnabled=false;c.translate(canvas.width/2,180);c.scale(4,4);
+      drawDivinationCrystalPortrait(c,time,cameraSettings());c.restore();continue;
     }
     if(!player&&source.dog&&p.ui.mysteryVisitor){
-      drawMysteryDog(c,{...source,x:canvas.width/2,y:canvas.height-29,faceX:1,faceY:1},time,176);
+      const animationAction=['greeting','recruited'].includes(p.ui.node)?'wag':'idle';
+      drawMysteryDog(c,{...source,x:canvas.width/2,y:canvas.height-57,faceX:1,faceY:1,animationAction},time,176);
       continue;
     }
     if(!player&&p.ui.lagoonMermaid){
       drawLagoonMermaid(c,{...source,x:canvas.width/2,y:canvas.height*.43,faceX:0,faceY:1,size:218},time,{portrait:true});
       continue;
+    }
+    if(!player&&p.ui.holidayNpc&&isHalloweenResident(source.id)){
+      drawHalloweenResident(c,{...source,x:canvas.width/2,y:canvas.height-17,faceX:0,faceY:1,
+        moving:false,animationAction:'idle'},time,animator,173);
+      continue;
+    }
+    if(!player&&p.ui.holidayNpc&&source.look){
+      if(drawHolidayVisitor(c,{...source,x:canvas.width/2,y:canvas.height-22,faceX:1,faceY:1,
+       moving:false,animationAction:'idle'},time,animator,153))continue;
     }
     if(!player&&source.visitorCreature){
       const {halfWidth,height,below}=DIAGON_VISITING_CREATURE_BOUNDS[source.residentId];
@@ -144,7 +178,7 @@ export function drawNpcDialoguePortraits(panel, g, p, animator) {
     // the canvas edge, keeping the head/shoulders and equipped upper body.
     const portrait={
       ...source, sprite:nativeNpc?source.sprite:!player&&source.villagerId?'villager':'explorer-teal', kind:nativeNpc?source.kind:!player&&source.villagerId?'villager':'player',
-      x: canvas.width / 2, y: canvas.height + (tallHat?12:source.sprite==='alley_goblin'?4:34),
+      x: canvas.width / 2, y: source.carolKind?canvas.height-16:canvas.height+(tallHat?12:source.sprite==='alley_goblin'?4:34),
       // A dialogue portrait is a stable presentation render, never the live
       // actor's direction or movement state.
       faceX: 0, faceY: 1,
@@ -156,8 +190,8 @@ export function drawNpcDialoguePortraits(panel, g, p, animator) {
       equipment: source.equipment || {},
       step: undefined, dx: 0, dy: 0, direction: undefined,
     };
-    const size=tallHat?166:260;
-    paintDiagonVisitorForm(c,portrait,time,size,(actor,scale)=>animator.draw(c,actor,time,scale),true,player?undefined:p.ui,g.time);
+    const size=source.carolKind?146:tallHat?166:260;
+    paintDiagonVisitorForm(c,portrait,time,size,(actor,scale)=>animator.draw(c,actor,time,scale),true,player?undefined:p.ui,g.time,animator);
     c.restore();
   }
 }

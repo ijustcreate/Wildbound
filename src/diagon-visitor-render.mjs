@@ -1,6 +1,9 @@
 import {tradeGestureActor} from './diagon-trade-gestures.mjs';
+import {drawDiagonCarolMuppet} from './diagon-carol-muppet-art.mjs';
+import {drawDiagonCarolSpirit} from './diagon-carol-spirit-art.mjs';
 
-export function paintDiagonVisitorForm(c,actor,time,size,paint,portrait=false,conversation,tradeTime=time){
+export function paintDiagonVisitorForm(c,actor,time,size,paint,portrait=false,conversation,tradeTime=time,animator){
+ if(actor.carolKind&&animator&&(drawDiagonCarolMuppet(c,actor,time,animator,size)||drawDiagonCarolSpirit(c,actor,time,animator,size)))return;
  actor=tradeGestureActor(actor,tradeTime,conversation);
  if(actor.visitorForm==='elf'){
   paint(actor,portrait?size:size*.83);

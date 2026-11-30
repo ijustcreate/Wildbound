@@ -10,6 +10,7 @@ import {buildTrainRoute} from '../src/train-track.mjs';
 import {wildLandsGround,wildLandsSurfaceAt} from '../src/wild-lands-world.mjs';
 import {wildLandsPathAt} from '../src/wild-lands-geography.mjs';
 import {WHEAT_HEAD,WHEAT_STEM} from '../src/wheat-grass.mjs';
+import {WILD_WHEAT_FIELDS,wildWheatFieldAt,wildWheatProps} from '../src/wild-wheat-fields.mjs';
 
 test('shadow grass is dense and tall while leaving the clearing and void uncovered',()=>{
  const g={...realmWorld(42,'shadow'),seed:42,generatedEnvironment:'shadow'};
@@ -79,6 +80,25 @@ test('wheat stalks and ears share their roots and cut state across streamed chun
   p.cut=true;
   assert.deepEqual(grassFieldInstances(g,bounds,[p],()=>5),geometry);
   p.cut=false;
+ }
+});
+
+test('cultivated beds exclude meadow blades while remaining walkable and growing wheat',()=>{
+ const design=wildLandsDesign(),g={seed:42,trainTest:{design,route:buildTrainRoute(design)}};
+ for(const {x,y,w,h} of WILD_WHEAT_FIELDS){
+  const bounds={left:x-w/2-24,top:y-h/2-24,right:x+w/2+24,bottom:y+h/2+24};
+  const crops=wildWheatProps(design,bounds);
+  const data=grassFieldInstances(g,{sx:bounds.left,sy:bounds.top,ex:bounds.right,ey:bounds.bottom},crops);
+  let inside=0,outside=0;
+  for(let i=0;i<data.length;i+=8){
+   const [rootX,rootY,,,,,,style]=data.subarray(i,i+8);
+   if(wildWheatFieldAt(rootX,rootY)){
+    assert.ok(style===WHEAT_STEM||style===WHEAT_HEAD,'only crop geometry grows inside the soil footprint');
+    inside++;
+   }else if(style===0)outside++;
+  }
+  assert.ok(inside>1000&&outside>0);
+  assert.equal(wildLandsSurfaceAt(design,x,y),'grass','soil art leaves walkable terrain behavior intact');
  }
 });
 

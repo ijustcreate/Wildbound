@@ -1,7 +1,6 @@
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
 import {take} from './items.mjs';
-import {ADOPTABLE_SPIDER_KINDS,petRecord,restoreHunterPet} from './hunter-pets.mjs';
-import {drawHunterPet} from './hunter-pet-render.mjs';
+import {petRecord,restoreHunterPet} from './hunter-pets.mjs';
 import {rigSubject} from './rig-subjects.mjs';
 import {nocturneLaneX} from './alley-street-layout.mjs';
 
@@ -107,17 +106,12 @@ function drawTerrarium(c,x,y,time,s,index){
  r(-13,-2,26,2,'#8c6951');r(-12,3,4,2,'#322735');r(8,3,4,2,'#322735');
 }
 
-export function queueNocturneSpiderStall(c,g,visible,objects){
+export function queueNocturneSpiderStall(c,g,visible,objects,staffed=true){
  if(visible(actor.x,actor.y,65,90)){
-  objects.push({depth:actor.y,player:actor});
+  if(staffed)objects.push({depth:actor.y,player:actor});
   for(const [index,s] of NOCTURNE_SPIDER_STOCK.entries()){
    const x=nocturneLaneX(9200),y=5277+index*25;
    objects.push({depth:y,paint:()=>drawTerrarium(c,x,y,g.time,s,index)});
   }
- }
- for(const p of g.players){
-  const pet=p.hunterPet;
-  if(!pet||!ADOPTABLE_SPIDER_KINDS.includes(pet.kind)||pet.controlledBy||!Number.isFinite(pet.x)||!visible(pet.x,pet.y,65,90))continue;
-  objects.push({depth:pet.y,paint:()=>drawHunterPet(c,pet,p,g.time)});
  }
 }

@@ -10,7 +10,9 @@ export function trainShadowPolygons(c){
  if(c.sink>=1)return [];
  const L=c.length,W=c.width,parts=[{x:0,y:0,w:L-6,h:W-8,z:16}];
  if(c.kind==='engine'){
-  const e=trainEngineProfile(c);parts.push({x:-L*.29,y:0,w:L*.43,h:W+4,z:76},{x:L*.2,y:0,w:L*.46,h:e.radius*2,z:e.top},{x:L*.39,y:0,w:24,h:26,z:e.stackTop});
+  const e=trainEngineProfile(c);parts.push({x:-L*.29,y:0,w:L*.43,h:W+4,z:76},
+   {x:(e.rearX+e.frontX)/2,y:0,w:e.frontX-e.rearX+2,h:e.radius*2,z:e.top},
+   {x:L*.39,y:0,w:24,h:26,z:e.stackTop});
  }else if(c.kind==='tender')parts.push({x:0,y:0,w:Math.max(30,L-48),h:Math.max(28,W-48),z:51});
  else {parts.push({x:0,y:0,w:L-3,h:W+8,z:76});if(c.kind==='caboose')parts.push({x:0,y:0,w:70,h:W*.74,z:108});}
  const ca=Math.cos(c.a),sa=Math.sin(c.a),project=(x,y,z)=>({x:Math.round(c.x+ca*x-sa*y+z*.48),y:Math.round(c.y+sa*x+ca*y+z*.32)});

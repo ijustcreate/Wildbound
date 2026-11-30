@@ -5,6 +5,9 @@ import {alleyGate,interactAlley} from '../src/diagon-alley.mjs';
 import {LOCKSMITH_DOOR_ROW,LOCKSMITH_SHOP} from '../src/diagon-locksmith.mjs';
 import {pirateShip,pirateShipBlocked} from '../src/pirate-ship.mjs';
 import {enterWildLands} from '../src/wild-lands.mjs';
+import {WILD_LANDS_STOPS} from '../src/wild-lands-world.mjs';
+import {NORTH_RAIL_STOPS} from '../src/northern-rail-layout.mjs';
+import {spellTransition} from '../src/portal-transition.mjs';
 import {HOLLOW_ROOM,mountainTrail} from '../src/wild-mountain-layout.mjs';
 import {railwayStations} from '../src/railway-station.mjs';
 import {trainCars,trainRiderWorld} from '../src/train-track.mjs';
@@ -81,10 +84,10 @@ test('all thirteen Wrong Turn outcomes are native safe landings from Diagon Alle
  }
 });
 
-test('the station category draws all eight native stations and keeps a surface companion in place',()=>{
+test('the station category draws mainland and northern stations and keeps a surface companion in place',()=>{
  const {g,t,p,q}=fixture();
  const stations=railwayStations(t.design).map(w=>w.station);
- assert.equal(stations.length,8);
+ assert.deepEqual(stations.map(station=>station.visualId),[...WILD_LANDS_STOPS,...NORTH_RAIL_STOPS].map(stop=>stop.id));
  const other={x:q.x,y:q.y};
  for(const [index,station]of stations.entries()){
   const outcome=through(g,p,'station',(index+.5)/stations.length);
@@ -94,6 +97,17 @@ test('the station category draws all eight native stations and keeps a surface c
   assert.deepEqual({x:q.x,y:q.y},other);
   checkGround(g,p,station.name);
  }
+});
+
+test('a same-frame Portkey starts its own scope after a whole-party door',context=>{
+ context.mock.method(performance,'now',()=>100);
+ const g={players:[{id:1},{id:2}]};
+ spellTransition(g);
+ assert.equal(g.portalTransition.ids,null);
+ spellTransition(g,g.players[0],{effect:'portkey'});
+ assert.deepEqual(g.portalTransition.ids,[1]);
+ spellTransition(g,g.players[1],{effect:'portkey'});
+ assert.deepEqual(g.portalTransition.ids,[1,2]);
 });
 
 test('Wrong Turn enters a moving real coach and restores its native rider after a checkpoint',()=>{

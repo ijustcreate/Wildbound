@@ -4,10 +4,12 @@ import {PLAYER_RENDER_SIZE} from './render-settings.mjs';
 import {drawBowAim} from './bow-aim.mjs';
 import {paintSwordCharge} from './sword-feel.mjs';
 import {drawPortalFlash} from './portal-transition.mjs';
+import {drawTwilightWorld} from './twilight-reality-art.mjs';
 import {actionInputLabel} from './action-prompts.mjs';
 import {pixelLine} from './pixel-shapes.mjs';
 import {drawArenaSpectators} from './arena-spectators.mjs';
 import {drawManaWardSparkles} from './diagon-garden-ward-art.mjs';
+import {drawWorldSpeech} from './pixel-chat.mjs';
 
 const rect=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.ceil(w),Math.ceil(h));};
 const tone=(x,y)=>((Math.imul(x+57,0x9e3779b1)^Math.imul(y-33,0x85ebca77))>>>28);
@@ -319,22 +321,20 @@ function label(c,text,x,y,size,color=trim){
  c.font=size+'px Georgia';c.textAlign='center';c.fillStyle=color;c.fillText(text,x,y);c.textAlign='start';
 }
 
-function dialogue(c,talk,w,h,offset=0){
- const lines=[''];
- c.font='11px system-ui';
- const width=Math.min(w-28,410);
- for(const word of talk.line.split(' ')){
-  const line=lines.at(-1);
-  if(line&&c.measureText(line+' '+word).width>width-23)lines.push(word);
-  else lines[lines.length-1]=line?line+' '+word:word;
+function dialogue(c,talks,guests,w,h,bounds,time){
+ const zoom=w/(bounds.right-bounds.left),seen=new Set(),avoid=[];
+ for(const talk of talks){
+  const actor=guests.find(guest=>talk.id?guest.id===talk.id:guest.name===talk.speaker);
+  if(!actor||seen.has(actor.id))continue;
+  const anchorX=(actor.x-bounds.left)*zoom;
+  const anchorY=(actor.y-bounds.top-(actor.role==='bartender'?22:38))*zoom;
+  if(anchorX<0||anchorX>w||anchorY<0||anchorY>h)continue;
+  const page=Number.isFinite(talk.until)?Math.floor(Math.max(0,time-(talk.until-5))/2.5):0;
+  const bubble=drawWorldSpeech(c,{text:talk.line,name:actor.name,anchorX,anchorY,width:w,height:h,
+   maxWidth:184,maxLines:4,topInset:52,bottomInset:36,avoid,page});
+  if(bubble)avoid.push(bubble);
+  seen.add(actor.id);
  }
- const height=30+lines.length*14,x=(w-width)/2,y=h-48-height-offset;
- rect(c,x,y,width,height,'#222321ec');
- rect(c,x,y,width,1,'#af8a56');
- c.fillStyle='#debb80';c.fillText(talk.speaker,x+11,y+15);
- c.fillStyle='#eee0c8';
- for(const [i,line] of lines.entries())c.fillText(line,x+11,y+31+i*14);
- return height+7;
 }
 
 export function drawDiagonArena(renderer,g,w,h,bounds){
@@ -367,7 +367,8 @@ export function drawDiagonArena(renderer,g,w,h,bounds){
    queue.push({depth:part.depth,paint:()=>c.drawImage(part.art,part.x,part.y)});
  }
  for(const o of ARENA_FURNITURE)if(visible(o))queue.push({depth:o.y+o.h,paint:()=>furniture(c,o)});
- for(const p of [...diagonArenaGuests(),...g.players])if(visible(p)){
+ const guests=diagonArenaGuests();
+ for(const p of [...guests,...g.players])if(visible(p)){
   queue.push({depth:p.y,paint:()=>{
    renderer.animator.draw(c,{...p,y:p.y+(p.role==='bartender'?12:0),kind:p.kind||'player'},g.time,PLAYER_RENDER_SIZE);
    drawManaWardSparkles(c,p,g.time);
@@ -377,20 +378,18 @@ export function drawDiagonArena(renderer,g,w,h,bounds){
  renderer.drawCombatProjectiles(g,w,h);
  renderer.drawCombatEffects(g);
  c.restore();
+ drawTwilightWorld(renderer,g,w,h);
  const local=g.players.filter(p=>!renderer.cameraOwnerIds?.length||renderer.cameraOwnerIds.includes(p.id));
  const fighting=local.some(p=>arenaFighter(g,p));
  rect(c,14,13,143,33,'#232321e8');
  c.font='bold 11px system-ui';c.fillStyle=fighting?'#f5b485':'#d7c79d';
  c.fillText(fighting?'RING · PVP ACTIVE':'GALLERY · SAFE',24,32);
- let offset=0;
- for(const p of local){
-  const talk=arena?.talk[p.id];
-  if(talk?.until>g.time)offset+=dialogue(c,talk,w,h,offset);
- }
- if(!offset){
+ const talks=local.map(p=>arena?.talk[p.id]).filter(talk=>talk?.until>g.time);
+ if(!talks.length){
   const exchange=local.map(p=>diagonArenaExchange(g,p)).find(Boolean);
-  if(exchange)dialogue(c,exchange,w,h);
+  if(exchange)talks.push(exchange);
  }
+ dialogue(c,talks,guests,w,h,bounds,g.time);
  for(const p of local){
   const prompt=diagonArenaPrompt(g,p);
   if(!prompt)continue;

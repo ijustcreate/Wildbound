@@ -1,5 +1,5 @@
 import {drawWaterSurface} from './water-surface.mjs';
-import {EAST_WOODLAND_LAKE_BOUNDS,eastWoodlandLakeDepth,wildLandsCoastDistance,wildLandsOpenOcean} from './wild-lands-geography.mjs';
+import {EAST_WOODLAND_LAKE_BOUNDS,eastWoodlandLakeDepth,wildLandsCoastDistance,wildLandsOpenOcean,wildLandsRiverDistance} from './wild-lands-geography.mjs';
 import {tideglassEdge,tideglassLagoonAt} from './tideglass-layout.mjs';
 import {greywakeShoreDepth} from './wild-mountain-shore.mjs';
 import {wildHash} from './wild-lands-world.mjs';
@@ -11,11 +11,31 @@ const oceanTint='#6ba9a375';
 const cellSize=8;
 const causticPatterns=new WeakMap();
 const waterBottoms=new WeakMap();
+const freshwaterBankPaths=new WeakMap();
 let causticTexture;
 
 export function wildOceanAt(x,y){
  // The rendered edge has up to nine pixels of coastal scalloping.
  return wildLandsOpenOcean(x,y)&&!tideglassLagoonAt(x,y,10);
+}
+
+const soften=u=>{const t=Math.max(0,Math.min(1,u));return t*t*(3-2*t);};
+export function brackishWaterStrength(x,y){
+ const river=wildLandsRiverDistance(x,y);
+ if(river>=216||tideglassLagoonAt(x,y,12))return 0;
+ const coast=wildLandsCoastDistance(x,y);
+ const grain=3*Math.sin(x*.081+y*.026)+4*Math.sin(x*.033-y*.044);
+ return soften((128-coast+grain)/123)*soften((216-river)/97);
+}
+
+export function brackishWaterBands(x,y){
+ if(wildLandsRiverDistance(x+16,y+16)>241||wildLandsCoastDistance(x+16,y+16)>159)return null;
+ const bands=[];
+ for(let row=0;row<32;row+=4)for(let col=0;col<32;col+=4){
+  const amount=Math.round(brackishWaterStrength(x+col+2,y+row+2)*14);
+  if(amount)(bands[amount]??=new Path2D()).rect(x+col,y+row,4,4);
+ }
+ return bands.length?bands:null;
 }
 
 function coastalDepth(x,y){
@@ -140,22 +160,39 @@ function drawOceanWash(c,tiles,time){
  fillStrips(c,[damp,wash,backwash,foam,lace],['#95785046','#e4d9ae70','#c5e2cf87','#fff6d9e6','#fbf5d2b3']);
 }
 
-function drawFreshwaterBanks(c,tiles,time){
- const earth=new Path2D(),shade=new Path2D(),moss=new Path2D(),
-  nearBank=new Path2D(),rim=new Path2D(),ripples=new Path2D();
+function freshwaterBankGeometry(c,tiles){
+ let views=freshwaterBankPaths.get(c);
+ if(!views)freshwaterBankPaths.set(c,views=[]);
+ const index=views.findIndex(view=>view.tiles.length===tiles.length&&view.tiles.every((shore,i)=>shore===tiles[i]));
+ if(index>=0){const [view]=views.splice(index,1);views.push(view);return view;}
+ const earth=new Path2D(),moss=new Path2D(),nearBank=new Path2D(),shade=new Path2D();
+ const edges=[];
  for(const shore of tiles)for(const [x,y,nx,ny] of shore){
   const broken=Math.sin(x*.195+y*.151)+.48*Math.sin(x*.435-y*.289);
   const slope=Math.sin(x*.048+y*.069);
   const width=5+Math.round(slope*3+Math.max(0,ny)*2)+Math.max(0,Math.round(broken*2));
-  const slip=Math.round(Math.sin(time*1.8+x*.161-y*.13));
   shoreStrip(earth,x,y,nx,ny,-width,-.8);
   shoreStrip(nearBank,x,y,nx,ny,.6,7+broken*2+slope*2);
   shoreStrip(shade,x,y,nx,ny,-.9,2.4);
   if(broken>-.39)shoreStrip(moss,x,y,nx,ny,-width-2.2,-width+.9);
-  if(broken>-.79)shoreStrip(rim,x,y,nx,ny,.8+slip,2+slip);
-  if(broken>.6&&Math.sin(time*1.35+x*.14+y*.091)>.31)shoreStrip(ripples,x,y,nx,ny,5+slip,6+slip);
+  if(broken>-.79)edges.push({x,y,nx,ny,ripple:broken>.6});
  }
- fillStrips(c,[earth,moss,nearBank,shade,rim,ripples],
+ const view={tiles,paths:[earth,moss,nearBank,shade],edges};
+ // Up to four panes can share the same drawing context.
+ if(views.length>=4)views.shift();
+ views.push(view);
+ return view;
+}
+
+function drawFreshwaterBanks(c,tiles,time){
+ const {paths,edges}=freshwaterBankGeometry(c,tiles);
+ const rim=new Path2D(),ripples=new Path2D();
+ for(const {x,y,nx,ny,ripple} of edges){
+  const slip=Math.round(Math.sin(time*1.8+x*.161-y*.13));
+  shoreStrip(rim,x,y,nx,ny,.8+slip,2+slip);
+  if(ripple&&Math.sin(time*1.35+x*.14+y*.091)>.31)shoreStrip(ripples,x,y,nx,ny,5+slip,6+slip);
+ }
+ fillStrips(c,[...paths,rim,ripples],
   ['#b49a68d9','#8a945ec2','#344c372e','#415940a3','#eeebc5c1','#dde7bc7e']);
 }
 
@@ -193,7 +230,7 @@ function drawWaterBottom(c,mask,bounds,tone){
  c.restore();
 }
 
-export function drawWildWater(c,g,area,{wet,ocean,inland,lake,lagoon,coastalShallows,freshShallows,shelf,coastalBanks,freshBanks}){
+export function drawWildWater(c,g,area,{wet,ocean,inland,lake,lagoon,coastalShallows,freshShallows,shelf,coastalBanks,freshBanks,brackish=[]}){
  const {left,top,width,height}=area,time=g.time||0;
  c.save();
  c.clip(wet);
@@ -226,6 +263,13 @@ export function drawWildWater(c,g,area,{wet,ocean,inland,lake,lagoon,coastalShal
   c.clip(coastalShallows);
   fillStrips(c,shelf,shelfColors);
   drawCoastalCaustics(c,area,time);
+  c.restore();
+ }
+ if(brackish.length){
+  c.save();c.clip(wet);
+  const alpha=c.globalAlpha;
+  c.fillStyle='#527e78';
+  brackish.forEach((band,index)=>{c.globalAlpha=alpha*index/14*.88;c.fill(band);});
   c.restore();
  }
  if(!freshBanks.length&&!coastalBanks.length)return;

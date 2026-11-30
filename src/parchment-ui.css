@@ -52,7 +52,8 @@
 #pause-dialog{width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;}
 #pause-dialog button{min-height:44px;}
 .pause-control-help{font-size:12px;color:#493e29;}
-#pvp-safe-indicator{position:fixed;top:10px;right:12px;z-index:30;background:#eadba5;color:#284833;border:3px solid #68482c;padding:5px 9px;font:700 13px system-ui;pointer-events:none;}
+#pvp-safe-indicator{position:fixed;top:10px;right:12px;z-index:30;display:grid;place-items:center;width:34px;height:34px;box-sizing:border-box;border:1px solid #7baf7d;border-radius:4px;background:#163e2af2;box-shadow:inset 0 0 0 1px #0f211a;}
+#pvp-safe-indicator[data-active="true"]{border-color:#d7887c;background:#54282af2;}
 #pvp-safe-indicator[hidden]{display:none;}
 .hero-panel.scrap-shop .scrap-item-row{border-image:none!important;background:#dfcf9f!important;border-width:2px!important;}
 .hero-panel.scrap-shop .scrap-item-row.selected{background:#c7d7a4!important;}

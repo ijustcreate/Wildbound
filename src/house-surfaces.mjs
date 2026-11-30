@@ -32,16 +32,4 @@ export function interactHouseSurface(g,p){
  f.surfaceItems=structuredClone(furnishSurface(f));const stored=f.surfaceItems.find(q=>q.kind===prop.kind&&q.u===prop.u&&q.v===prop.v);stored.lit=!prop.lit;g.message(stored.lit?'Table candle lit.':'Table candle extinguished.');g.persist?.();
  return true;
 }
-export function drawSurfaceProp(c,item,x,y){
- const r=(a,b,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x+a),Math.round(y+b),w,h);};
- const kind=item.kind;c.save();r(-7,2,16,3,'#182b2838');
- if(kind==='recipe_book'){r(-8,-6,16,12,'#403b2d');r(-7,-7,14,11,'#e6d5a1');r(-1,-7,2,11,'#988055');for(const a of [-5,3])for(let b=-4;b<3;b+=3)r(a,b,3,1,'#927c58');}
- if(kind==='cutting_board'||kind==='bread_board'){r(-10,-5,20,10,'#765236');r(-9,-6,18,9,'#cda574');r(8,-4,5,4,'#a27d4f');r(-5,-4,9,1,'#e4bc87');if(kind==='bread_board'){r(-4,-6,9,6,'#a96e36');r(-3,-7,7,5,'#e8bd75');r(0,-6,1,3,'#f4dca7');}else{r(-4,-2,9,2,'#a9b8ab');r(5,-1,4,2,'#4d4236');}}
- if(kind==='fruit_bowl'){r(-8,-2,16,7,'#4b5c57');r(-7,-3,14,6,'#a2b9ad');r(-5,-6,5,5,'#c56a40');r(0,-7,5,5,'#d9b94d');r(3,-4,4,4,'#859547');r(-5,2,10,2,'#6e8a80');}
- if(kind==='kettle'){r(-7,-7,14,12,'#273e42');r(-6,-8,11,10,'#8aa4a0');r(-4,-6,3,5,'#d9e0c8');r(-3,-10,7,2,'#273e42');r(6,-6,5,4,'#778e88');r(-10,-6,3,8,'#314a47');r(-8,-8,3,2,'#314a47');}
- if(kind==='mug'){r(-4,-6,8,9,'#587f77');r(-3,-7,6,2,'#e1dfbc');r(-2,-6,4,2,'#594a37');r(4,-5,3,5,'#b5c8b1');}
- if(kind==='plate'){r(-8,-3,16,8,'#879c90');r(-7,-4,14,7,'#e9e0bd');r(-4,-2,8,3,'#bdc7ae');}
- if(kind==='candle'){r(-5,1,10,3,'#8f7747');r(-2,-9,4,11,'#ead7a1');r(-1,-11,2,3,'#493e30');if(item.lit){r(-2,-15,4,5,'#e9a348');r(-1,-15,2,3,'#fff1a1');}}
- if(kind==='vase'){r(-4,-2,8,8,'#548b89');r(-3,-4,6,4,'#b5d2bb');r(-1,-13,2,9,'#597c45');r(-6,-11,6,3,'#8ca05e');r(1,-14,5,3,'#d8b978');}
- c.restore();
-}
+export {drawHouseSurfaceModel as drawSurfaceProp} from './house-surface-art.mjs';

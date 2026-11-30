@@ -1,4 +1,5 @@
 import {trainInterior} from './train-interior.mjs';
+import {homesteadSpringboardSupport} from './wild-homestead-pool-motion.mjs';
 
 export const TRAIN_TABLE_HEIGHT=14;
 export const TRAIN_SEAT_HEIGHT=8;
@@ -11,7 +12,9 @@ export function trainFurnitureBlocks(o,x,y,height=0,r=7){
  return overlaps(o,x,y,r);
 }
 export function trainSupportHeight(g,a){
- const ride=a.trainRide;if(!ride||ride.seat||ride.driving||ride.gangway)return 0;
+ const ride=a.trainRide;
+ if(!ride)return homesteadSpringboardSupport(g.trainTest.design,a)?.height??0;
+ if(ride.seat||ride.driving||ride.gangway)return 0;
  const car=g.trainTest.design.cars[ride.car];if(!car)return 0;
  let support=0;
  // A small sole footprint can still contact the lip of a narrow tabletop.

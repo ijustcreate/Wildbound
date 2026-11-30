@@ -1,5 +1,7 @@
 // Noise adapted from boona13/threejs-grass-water-shaders (MIT); see THIRD_PARTY_WATER.md.
 import {waterAt} from './environment.mjs';
+import {beginWebGLProgram,readyWebGLProgram} from './webgl-program.mjs';
+const vertex='attribute vec2 position;varying vec2 uv;void main(){uv=(position+1.)*.5;gl_Position=vec4(position,0,1);}';
 const fragment=`precision highp float;
 uniform float time; varying vec2 uv;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -10,23 +12,31 @@ float light=pow(max(0.,dot(normalize(vec3(-slope,1.)),normalize(vec3(.4,.6,1.)))
 float foam=smoothstep(.74,.81,n)*.32;
  float ripple=pow(max(0.,sin(p.y*8.953539+sin(p.x*2.984513+time)*1.4+time*1.4)),22.)*smoothstep(.46,.68,n);
 vec3 color=mix(vec3(.035,.24,.32),vec3(.11,.52,.57),n);color+=light*vec3(.16,.24,.24)+foam+ripple*vec3(.13,.24,.23);gl_FragColor=vec4(color,1.);}`;
-let renderer,failed=false;
+let renderer,pending,failed=false;
 export function waterShaderStatus(){return renderer?'webgl':failed?'fallback':'uninitialized';}
-function init(){
+function begin(){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=400;
  const gl=canvas.getContext('webgl',{alpha:false,antialias:false,preserveDrawingBuffer:true});if(!gl)throw Error('WebGL unavailable');
- const program=gl.createProgram();
- for(const [type,source] of [[gl.VERTEX_SHADER,'attribute vec2 position;varying vec2 uv;void main(){uv=(position+1.)*.5;gl_Position=vec4(position,0,1);}'],[gl.FRAGMENT_SHADER,fragment]]){
-  const shader=gl.createShader(type);gl.shaderSource(shader,source);gl.compileShader(shader);if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));gl.attachShader(program,shader);gl.deleteShader(shader);
- }
- gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
+ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();renderer=pending=null;failed=true;});
+ canvas.addEventListener('webglcontextrestored',()=>{failed=false;});
+ return {canvas,gl,link:beginWebGLProgram(gl,vertex,fragment)};
+}
+function finish({canvas,gl},program){
+ gl.useProgram(program);
  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
  const location=gl.getAttribLocation(program,'position');gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,2,gl.FLOAT,false,0,0);
- canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();renderer=null;failed=true;});canvas.addEventListener('webglcontextrestored',()=>{failed=false;});
  const surface=document.createElement('canvas');surface.width=surface.height=400;return {canvas,surface,pen:surface.getContext('2d'),gl,time:gl.getUniformLocation(program,'time'),frame:-1,patterns:new WeakMap()};
 }
+export function prepareWaterSurface(){
+ if(!renderer&&!failed)try{
+  pending??=begin();
+  const program=readyWebGLProgram(pending.gl,pending.link);
+  if(program){renderer=finish(pending,program);pending=null;}
+ }catch(e){pending=null;failed=true;console.warn('Water shader fallback:',e.message);}
+ return !!renderer;
+}
 export function drawWaterSurface(c,g,x,y,w,h,options={}){
- if(!renderer&&!failed)try{renderer=init();}catch(e){failed=true;console.warn('Water shader fallback:',e.message);}
+ prepareWaterSurface();
  const t=g.time||0;
  if(renderer){
   const r=renderer,frame=Math.floor(t*30);

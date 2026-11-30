@@ -291,6 +291,34 @@ html,body,body * {scrollbar-width:none!important;scrollbar-gutter:auto!important
 .hero-panel.chest-redesign.loot-tight {grid-template-rows:50px minmax(0,1fr) auto!important;}
 .hero-panel.chest-redesign.loot-tight>header {height:50px!important;max-height:50px!important;}
 .hero-panel.chest-redesign .storage-detail {display:none!important;}
+
+.hero-panel.inventory-redesign.chest-redesign.starter-chest-session{
+  grid-template-rows:24px minmax(0,1fr) auto!important;
+  gap:6px!important;padding:8px!important;
+}
+.hero-panel.chest-redesign.starter-chest-session>header{
+  height:24px!important;max-height:24px!important;padding-right:34px!important;
+}
+.hero-panel.chest-redesign.starter-chest-session>.storage-containers{
+  display:flex!important;flex-direction:column;gap:6px!important;overflow:auto!important;
+}
+.hero-panel.chest-redesign.starter-chest-session .storage-container{
+  flex:none!important;height:auto!important;padding:4px!important;gap:4px!important;overflow:visible!important;
+}
+.hero-panel.chest-redesign.starter-chest-session .storage-container-heading{
+  flex-basis:24px!important;height:24px!important;min-height:24px!important;max-height:24px!important;
+}
+.hero-panel.chest-redesign.starter-chest-session .storage-slots{
+  --starter-rows:3;
+  flex:none!important;justify-content:center;gap:3px!important;
+  grid-template-columns:repeat(8,var(--starter-cell,32px))!important;
+  grid-template-rows:repeat(var(--starter-rows),var(--starter-cell,32px))!important;
+}
+.hero-panel.chest-redesign.starter-chest-session .storage-slots[data-container=pack]{--starter-rows:4}
+.hero-panel.chest-redesign.starter-chest-session>.chest-menu-footer{padding-top:3px!important;gap:4px!important}
+.hero-panel.chest-redesign.starter-chest-session .storage-popup-actions button{
+  height:29px!important;min-height:29px!important;max-height:29px!important;
+}
 .hero-panel.victory-loot-session .storage-slots button {flex-direction:column!important;gap:1px!important;}
 .hero-panel.victory-loot-session .storage-slots canvas.item-icon {height:62%!important;max-height:62%!important;max-width:62%!important;}
 .hero-panel.victory-loot-session .victory-item-label {display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;color:#f4e7c7;font:600 9px/11px system-ui;}

@@ -1,5 +1,5 @@
-import {wildHash} from './wild-lands-world.mjs';
-import {easeWildWeather,wildWeatherAt} from './wild-weather.mjs';
+import {wildHash,wildLandsGround} from './wild-lands-world.mjs';
+import {easeWildWeather,wildCloudCover,wildWeatherAt} from './wild-weather.mjs';
 
 const views=new WeakMap();
 const clear={rain:0,snow:0};
@@ -59,6 +59,68 @@ function snow(c,camera,w,h,t,strength){
  }
 }
 
+const cloudRows = [
+ [-3,-2,2],[-5,-4,5],[-6,-4,6],[-7,-2,6],[-7,-3,7],[-6,-2,7],[-6,-1,5],[-4,0,4],[-3,0,2],
+];
+const cloudWetByDesign = new WeakMap();
+
+export function drawWildCloudShadows(c,g,bounds,waterAt){
+ const d=g.trainTest?.design;
+ if(!d?.wildLands||d.activeRoom||g.trainTest.wildLandsOverview)return;
+ const cell=525, time=g.sky?.elapsed||0;
+ const firstX=Math.floor((bounds.left-220)/cell),lastX=Math.floor((bounds.right+220)/cell);
+ const firstY=Math.floor((bounds.top-170)/cell),lastY=Math.floor((bounds.bottom+170)/cell);
+ if(!cloudWetByDesign.has(d))cloudWetByDesign.set(d,new Map());
+ const wet=cloudWetByDesign.get(d);
+ c.save();
+ for(let gy=firstY;gy<=lastY;gy++)for(let gx=firstX;gx<=lastX;gx++){
+  const seed=wildHash(gx+15,gy-13),x=gx*cell+seed*230,y=gy*cell+wildHash(gx+24,gy)*275;
+  const density=wildCloudCover(g,wildLandsGround(d,x,y));
+  if(density<.03||seed>.52+density*.28)continue;
+  const size=19+Math.round(seed*9),drift=Math.round(Math.sin(gx*.3+gy+time*.025)*18);
+  const shadow=[Math.round(x+drift),Math.round(y)], shade=Math.round(density*100)/100;
+  const bands=[];
+  for(let row=0;row<cloudRows.length;row++){
+   const [left,split,right]=cloudRows[row];
+   const py=Math.round(shadow[1]+(row-4)*size*.52),bottom=Math.round(shadow[1]+(row-3)*size*.52);
+   for(let col=left;col<right;col++){
+    const px=shadow[0]+col*size;
+    if(px+size<bounds.left||px>bounds.right||bottom<bounds.top||py>bounds.bottom)continue;
+    const tx=Math.floor((px+size*.5)/16),ty=Math.floor((py+size*.25)/16),key=tx+':'+ty;
+    let reflected=wet.get(key);
+    if(reflected===undefined){
+     if(wet.size>=1536)wet.delete(wet.keys().next().value);
+     reflected=waterAt(tx*16+8,ty*16+8);wet.set(key,reflected);
+    }
+    const band=Number(reflected)*2+Number(col>=split);
+    (bands[band]??=new Path2D()).rect(px,py,size,bottom-py);
+   }
+  }
+  // Fill shared edges once so adjacent pixel spans cannot darken each other.
+  bands.forEach((path,band)=>{
+   c.globalAlpha=(band>=2?.095:.19)*shade*(band%2?1:.75);
+   c.fillStyle=band>=2?'#b0b4c9':'#29393c';c.fill(path);
+  });
+ }
+ c.restore();
+}
+
+function lightning(c,g,viewer,w,h,strength){
+ if(!viewer||strength<.61)return;
+ const time=g.sky?.elapsed||0,cycle=Math.floor(time/17),phase=time%17;
+ const seed=wildHash((g.seed||0)+cycle,Math.floor(viewer.x/850)+Math.floor(viewer.y/850)*17);
+ if(seed<.74||phase>1.1)return;
+ const fade=Math.max(0,1-phase/.56)+Math.max(0,1-Math.abs(phase-.65)/.22)*.33;
+ c.save();
+ c.globalAlpha=.08*fade;
+ c.fillStyle='#d7e2f2';c.fillRect(0,0,w,h);
+ c.globalAlpha=.35*fade;
+ c.strokeStyle='#ced8eb';c.lineWidth=1.4;c.beginPath();
+ const x=Math.round(w*(.14+seed*.64));
+ c.moveTo(x,-2);c.lineTo(x-8,15);c.lineTo(x+4,25);c.lineTo(x-5,40);c.lineTo(x+3,48);c.stroke();
+ c.restore();
+}
+
 export function drawWildWeather(c,g,renderer,camera,w,h,dt){
  const viewer=weatherViewer(g,renderer,camera);
  const prior=views.get(renderer);
@@ -71,6 +133,7 @@ export function drawWildWeather(c,g,renderer,camera,w,h,dt){
   c.globalAlpha=value.rain*.14;
   c.fillStyle='#2e4d60';c.fillRect(0,0,w,h);
   rain(c,camera,w,h,g.time||0,value.rain);
+  lightning(c,g,viewer,w,h,value.rain);
  }
  if(value.snow>=.015)snow(c,camera,w,h,g.time||0,value.snow);
  c.restore();

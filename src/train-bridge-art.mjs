@@ -9,7 +9,8 @@ const PIER_WATERLINE=14;
 const REFLECTION_SCALE=.65;
 const MAX_REFLECTION_DEPTH=48;
 const COLORS={deck:'#55463c',railBed:'#a18460',edge:'#926348',edgeLight:'#bb8863',edgeShadow:'#47362f',
- pier:'#625953',pierLight:'#908272',pierShadow:'#453f3e',contact:'#284a49',water:'#a4d9cf'};
+ pier:'#625953',pierLight:'#908272',pierShadow:'#453f3e',contact:'#284a49',water:'#a4d9cf',
+ reflectedBeam:'#574c43',reflectedBeamEdge:'#88745d'};
 
 function face(c,points,color){
  c.fillStyle=color;c.beginPath();
@@ -71,6 +72,18 @@ export function drawTrackBridgeDeck(c,d,q,z){
 const waterPixel=(d,x,y)=>railwaySurface(d,x,y)!=='grass';
 const reflectedDepth=height=>Math.min(MAX_REFLECTION_DEPTH,Math.max(0,height*REFLECTION_SCALE));
 
+function reflectedCrossbeam(c,q,across,depth){
+ const mirror=(side,along)=>{
+  const p=bridgePoint(q,side,along);
+  return {x:p.x,y:p.y+depth};
+ };
+ // The near end meets the mirrored fascia. The far end recedes under the
+ // original deck, so the water pass exposes only the reflected underside.
+ const strip=(start,end,color)=>face(c,[mirror(-across,start),mirror(across,start),mirror(across,end),mirror(-across,end)],color);
+ strip(-2.7,2.7,COLORS.reflectedBeam);
+ strip(-2.7,-1.35,COLORS.reflectedBeamEdge);
+}
+
 export function drawTrackBridgeReflection(c,d,route,bounds){
  const ranges=trackRangesInView(route,bounds);
  const side=d.gauge/2+17,pad=side+12;
@@ -99,14 +112,15 @@ export function drawTrackBridgeReflection(c,d,route,bounds){
   }
 
   if(!waterUnderTrack&&!waterUnderEdge)continue;
-  // Mirror the visible fascia from its local waterline. There are no rails or deck planks in the donor.
+  // Fascia and underside braces share the reflected local waterline.
   const height=PIER_WATERLINE+z-2;
   const top=PIER_WATERLINE+reflectedDepth(height-FASCIA_HEIGHT);
   const bottom=PIER_WATERLINE+reflectedDepth(height);
   if(bottom<=top)continue;
+  reflectedCrossbeam(c,q,across,top);
   face(c,[{x:a.x,y:a.y+top},{x:b.x,y:b.y+top},{x:b.x,y:b.y+bottom},{x:a.x,y:a.y+bottom}],COLORS.edgeShadow);
   face(c,[{x:a.x,y:a.y+bottom-2},{x:b.x,y:b.y+bottom-2},{x:b.x,y:b.y+bottom},{x:a.x,y:a.y+bottom}],COLORS.edgeLight);
-  pieces++;
+  pieces+=2;
  }
  c.restore();
  return pieces;

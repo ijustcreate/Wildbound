@@ -1,5 +1,5 @@
-import {trainOcclusionGeometry,paintTrainOcclusionGeometry} from './train-occlusion-geometry.mjs';
-import {drawTrainPart,trainPartPhase,trainViewIndex,trainVisualPartCar} from './train-art.mjs';
+import {trainOcclusionGeometry,paintTrainOcclusionGeometry,selectTrainOcclusionGroups} from './train-occlusion-geometry.mjs';
+import {drawTrainPart,trainPartPhase,trainPartVisibilitySignature,trainViewIndex,trainVisualPartCar} from './train-art.mjs';
 import {TRAIN_PARTS} from './train-design.mjs';
 
 const surfaces=new WeakMap();
@@ -10,10 +10,12 @@ function matteKey(actor,occluders,left,top){
  for(const {car,rider,options} of occluders){
   const d=options.design,view=trainViewIndex(car.a),alpha=options.roofAlpha??1;
   if(car.kind==='tender'||alpha>.025&&alpha<.995||TRAIN_PARTS.some(part=>d.art?.[car.kind+':'+part+':'+view]))return null;
+  const posed=trainVisualPartCar(d,car,'body');
+  const bodyWalls=trainPartVisibilitySignature(d,posed,'body',options);
+  const furnitureWalls=trainPartVisibilitySignature(d,posed,'furniture',options);
   parts.push([car.id,Math.round(car.a*128/Math.PI),Math.round(car.x-left),Math.round(car.y-car.z-top),
    car.length,car.width,Math.round(rider.x),Math.round(rider.y),Math.round(rider.height||0),rider.seatCushionId,
-   alpha>.995,trainPartPhase(car,'body',options.time),trainPartPhase(car,'furniture',options.time),options.engine,
-   (options.riders||[]).map(p=>[Math.round(p.x),Math.round(p.y),Math.round(p.height||0)]),
+   alpha>.995,trainPartPhase(car,'body',options.time),trainPartPhase(car,'furniture',options.time),options.engine,bodyWalls,furnitureWalls,
    Object.entries(options.doors||{}).filter(([id])=>id.startsWith(car.id+':')),
    [...(options.cocoaTaken||[])].filter(id=>id.startsWith(car.id+':'))]);
  }
@@ -44,10 +46,14 @@ function riderMatte(cache,key,size,maker){
  return image;
 }
 function paintRiderOcclusion(c,m,occluders,left,top,composite){
- const opaqueFaces=[],opaqueLines=new Map(),maskPath={path:new Path2D(),count:0,lines:new Map()};
- m.save();m.translate(-left,-top);c.save();c.translate(-left,-top);
+ const groups=[];
+ let maskPath,opaqueFaces,opaqueLines;
+ c.save();c.translate(-left,-top);
  for(const {car,rider,options}of occluders){
-  c.save();c.translate(car.x,car.y-car.z);m.save();m.translate(car.x,car.y-car.z);
+  c.save();c.translate(car.x,car.y-car.z);
+  const transform=c.getTransform(),query={depth:0,left:-transform.e-1,right:c.canvas.width-transform.e+1,
+   top:-transform.f-1,bottom:c.canvas.height-transform.f+1};
+  let carMask=false;
   for(const part of TRAIN_PARTS){
    const alpha=part==='roof'?(options.roofAlpha<.025?0:options.roofAlpha??1):1;
    if(!alpha||part==='roof'&&car.kind==='tender')continue;
@@ -56,12 +62,21 @@ function paintRiderOcclusion(c,m,occluders,left,top,composite){
    const clip={...rider,x:Math.cos(delta)*rider.x-Math.sin(delta)*rider.y,y:Math.sin(delta)*rider.x+Math.cos(delta)*rider.y};
    c.globalAlpha=alpha;c.globalCompositeOperation=composite;
    const mesh=trainOcclusionGeometry(c,options.design,posed,part,options);
-   if(mesh)paintTrainOcclusionGeometry(c,m,mesh,posed,clip,options,opaqueFaces,opaqueLines,maskPath,composite);
+   query.depth=Math.sin(posed.a)*clip.x+Math.cos(posed.a)*clip.y;
+   if(mesh&&!selectTrainOcclusionGroups(mesh,query,groups).length)continue;
+   if(!maskPath){
+    m.setTransform(1,0,0,1,0,0);m.globalAlpha=1;m.globalCompositeOperation='source-over';
+    m.clearRect(0,0,m.canvas.width,m.canvas.height);
+    maskPath={path:new Path2D(),count:0,lines:new Map()};opaqueFaces=[];opaqueLines=new Map();
+   }
+   if(!carMask){m.save();m.setTransform(transform);carMask=true;}
+   if(mesh)paintTrainOcclusionGeometry(c,m,groups,query,transform,posed,clip,options,opaqueFaces,opaqueLines,maskPath,composite);
    else drawTrainPart(c,options.design,posed,part,{...options,riderClip:clip,actorMask:true,opaqueFaces,opaqueLines,opaqueRaster:m});
   }
-  c.restore();m.restore();
+  c.restore();if(carMask)m.restore();
  }
- m.restore();c.restore();
+ c.restore();
+ if(!maskPath)return null;
  for(const face of opaqueFaces){
   const area=face.reduce((sum,[x,y],i)=>{const b=face[(i+1)%face.length];return sum+x*b[1]-y*b[0];},0);
   if(area<0)face.reverse();
@@ -94,15 +109,14 @@ export function drawTrainRiderLayer(ctx,renderer,actor,occluders,paint){
  const painted=metrics?performance.now():0,key=matteKey(actor,occluders,left,top);
  const cached=key?riderMatte(maskCache(renderer,occluders[0].options.design),size+':'+key,size,
   (tint,mask)=>paintRiderOcclusion(tint,mask,occluders,left,top,'source-over')):null;
- let faces=0;
+ let faces;
  if(cached){c.globalCompositeOperation='source-atop';c.drawImage(cached.tint,0,0);}
- else {
-  m.setTransform(1,0,0,1,0,0);m.globalAlpha=1;m.globalCompositeOperation='source-over';m.clearRect(0,0,size,size);
-  faces=paintRiderOcclusion(c,m,occluders,left,top,'source-atop');
+ else faces=paintRiderOcclusion(c,m,occluders,left,top,'source-atop');
+ if(cached||faces!==null){
+  c.globalAlpha=1;c.globalCompositeOperation='destination-out';c.drawImage(cached?.mask||layer.mask,0,0);
  }
- c.globalAlpha=1;c.globalCompositeOperation='destination-out';c.drawImage(cached?.mask||layer.mask,0,0);
  const masked=metrics?performance.now():0;
  ctx.drawImage(layer.canvas,left,top);
- if(metrics){metrics.calls=(metrics.calls||0)+1;metrics.cached=(metrics.cached||0)+Number(!!cached);metrics.paintMs=(metrics.paintMs||0)+painted-started;metrics.maskMs=(metrics.maskMs||0)+masked-painted;metrics.copyMs=(metrics.copyMs||0)+performance.now()-masked;metrics.faces=(metrics.faces||0)+faces;}
+ if(metrics){metrics.calls=(metrics.calls||0)+1;metrics.cached=(metrics.cached||0)+Number(!!cached);metrics.empty=(metrics.empty||0)+Number(faces===null);metrics.paintMs=(metrics.paintMs||0)+painted-started;metrics.maskMs=(metrics.maskMs||0)+masked-painted;metrics.copyMs=(metrics.copyMs||0)+performance.now()-masked;metrics.faces=(metrics.faces||0)+(faces||0);}
 }
 export function trainRiderLayerSize(){return {width:192,height:192};}

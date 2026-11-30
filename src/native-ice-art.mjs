@@ -23,42 +23,89 @@ export function drawNativeSnow(c,x,y,worldX,worldY){
  if(motif%3===0){c.fillStyle='#b0c9d13e';c.fillRect(x+dx+3,y+dy+2,5,1);}
 }
 
-// Edges [north,east,south,west]. The roughness is sampled along the world edge
-// so adjacent 32-pixel ground tiles make a continuous snow shelf.
-export function drawIceSnowShelf(c,x,y,worldX,worldY,snowEdges){
- const enclosed=snowEdges.filter(Boolean).length>=3;
- for(let side=0;side<4;side++){
-  if(!snowEdges[side])continue;
-  const horizontal=side%2===0,flipped=side===1||side===2;
-  const along=horizontal?worldX:worldY;
-  for(let i=0;i<32;i+=4){
-   const t=along+i,rough=2+Math.round((1+Math.sin(t*.089))*1.25+(1+Math.sin(t*.39))*.65);
-   const depth=enclosed?rough+3+Math.round(Math.sin(t*.17)*2):rough;
-   const draw=(inset,size,color)=>{
-    const cross=flipped?32-inset-size:inset;
-    c.fillStyle=color;
-    if(horizontal)c.fillRect(x+i,y+cross,4,size);else c.fillRect(x+cross,y+i,size,4);
-   };
-   draw(0,depth+2,'#4b819d80');draw(0,depth+1,'#9fbdcb');
-   draw(0,depth,'#c9dfe7');draw(0,Math.max(1,depth-2),'#e4eff2');
-  }
- }
- // Round off convex ice corners with a longer stepped snow drift. Long banks
- // stay narrow and keep crystals, ice and snow in the same depth plane.
- for(let corner=0;corner<4;corner++){
-  const next=(corner+1)%4;
-  if(!snowEdges[corner]||!snowEdges[next])continue;
-  const east=corner===0||corner===1,south=corner===1||corner===2;
-  const widths=enclosed?[12,11,8,5,2]:[9,7,4,2];
-  for(let row=0;row<widths.length;row++){
-   const width=widths[row],py=south?y+30-row*2:y+row*2;
-   c.fillStyle='#a5c4d080';c.fillRect(east?x+30-width:x,py,width+2,2);
-   c.fillStyle='#d4e7ee';c.fillRect(east?x+32-width:x,py,width,2);
+const lakeTones=['#709daf','#7ba7b7','#85afbd','#92bbc6','#9bc3cb'];
+const shoreDepth=(along,cross)=>4.6+Math.sin(along*.095+cross*.08)*2.5+Math.sin(along*.26+cross*.14)*1.2;
+
+// The eight neighbours start at north and then run clockwise in two groups:
+// cardinal edges, then NE/SE/SW/NW corners. Each pair shares world-space noise.
+export function nativeIceSpans(worldX,worldY,snow,visit){
+ if(!snow.some(Boolean)){for(let y=0;y<32;y+=2)visit(0,y,32,3);return;}
+ const enclosed=snow.slice(0,4).filter(Boolean).length===4;
+ const north=Array.from({length:16},(_,i)=>shoreDepth(worldX+i*2+1,worldY));
+ const south=Array.from({length:16},(_,i)=>shoreDepth(worldX+i*2+1,worldY+32));
+ const centerX=16+Math.sin(worldX*.19+worldY*.07)*2.2;
+ const centerY=16+Math.cos(worldX*.11-worldY*.15)*1.8;
+ for(let y=0;y<32;y+=2){
+  const py=y+1,wy=worldY+py;
+  const east=shoreDepth(wy,worldX+32),west=shoreDepth(wy,worldX);
+  let previous=-1,start=0;
+  for(let x=0;x<=32;x+=2){
+   let level=-1;
+   if(x<32){
+    const px=x+1,wx=worldX+px;
+    let depth=Infinity;
+    if(enclosed){
+     const radius=Math.hypot((px-centerX)/12.5,(py-centerY)/11.5);
+     depth=(1-radius)*12+Math.sin(wx*.43+wy*.31)*1.1+Math.cos(wy*.48)*.9;
+    }else{
+     const distances=[py,32-px,32-py,px];
+     const edges=[north[x/2],east,south[x/2],west];
+     for(let i=0;i<4;i++){
+      if(snow[i])depth=Math.min(depth,distances[i]-edges[i]);
+      const j=(i+1)%4;
+      if(snow[i+4]||snow[i]&&snow[j]){
+       const round=Math.hypot(distances[i],distances[j]);
+       depth=Math.min(depth,round-9-Math.sin((wx+wy)*.16)*1.6);
+      }
+     }
+    }
+    level=depth>4.5?3:depth>2.25?2:depth>0?1:0;
+   }
+   if(level===previous)continue;
+   if(previous>0)visit(start,y,x-start,previous);
+   start=x;previous=level;
   }
  }
 }
 
+export function drawNativeIce(c,x,y,worldX,worldY,snowEdges){
+ if(snowEdges.some(Boolean))drawNativeSnow(c,x,y,worldX,worldY);
+ nativeIceSpans(worldX,worldY,snowEdges,(left,row,width,level)=>{
+  const wy=worldY+row;
+  let start=left,previous=-1;
+  for(let col=left;col<=left+width;col+=2){
+   const wx=worldX+col;
+   const facet=2.05+Math.sin(wx*.026+wy*.016)*1.25+Math.sin(wy*.038-wx*.011)*.74+Math.sin(wy*.071+wx*.052)*.28;
+   const shade=col===left+width?-1:Math.max(0,Math.min(4,Math.floor(facet)));
+   if(shade===previous)continue;
+   if(previous>=0){c.fillStyle=lakeTones[previous];c.fillRect(x+start,y+row,col-start,2);}
+   start=col;previous=shade;
+  }
+  if(level<3){
+   c.fillStyle=level===1?'#e9f5f3bc':'#c6e5ea92';c.fillRect(x+left,y+row,width,2);return;
+  }
+  for(let col=left;col<left+width;col+=2){
+   const wx=worldX+col;
+   const vein=Math.sin(wx*.033+wy*.075+Math.sin(wy*.09)*.65),segment=Math.sin(wx*.087-wy*.04);
+   if(Math.abs(vein)<.075&&segment>.32){c.fillStyle='#d6f2ef72';c.fillRect(x+col,y+row,2,1);}
+   else if(Math.abs(vein)<.22&&segment>.15){c.fillStyle='#beddd942';c.fillRect(x+col,y+row,2,2);}
+  }
+ });
+}
+
 const bit=(p,m=0)=>((Math.imul(Math.round(p.seed??p.x),2654435761)^Math.imul(Math.round(p.y),1597334677)^m)>>>0);
+
+export function drawSnowDrift(c,p){
+ const n=bit(p,64),direction=n%2?-1:1,height=8+n%6;
+ const shape=(points,color)=>outline(c,points.map(([x,y])=>[x*direction,y]),color);
+ shape([[-30,3],[-24,0],[-13,-3],[4,-3],[21,-1],[31,2],[26,5],[13,6],[-6,6],[-21,5]],'#91b2bf65');
+ shape([[-30,2],[-23,-1],[-18,-4],[-12,-7],[-5,-height+1],[1,-height],[8,-height+2],[14,-height+4],[23,-3],[30,1],[24,4],[11,5],[-7,5],[-23,4]],'#bbd2db');
+ shape([[-29,2],[-20,-2],[-15,-4],[-8,-7],[-3,-height+1],[2,-height+1],[9,-height+3],[15,-height+5],[10,-3],[3,-1],[-8,0],[-17,2]],'#e8f2f3');
+ shape([[3,-height+1],[9,-height+3],[17,-height+5],[23,-3],[28,0],[22,2],[14,1],[9,-1]],'#cddfe5');
+ shape([[-29,2],[-16,1],[-13,2],[-6,1],[3,2],[14,1],[22,2],[25,3],[15,4],[5,4],[-3,5],[-17,4],[-24,4]],'#dce9ee');
+ shape([[-21,1],[-17,-1],[-12,-2],[-10,-1],[-13,1],[-18,2]],'#f4faf9');
+ shape([[-3,-7],[0,-height+2],[4,-height+3],[4,-6],[1,-5]],'#f4faf9');
+}
 
 export function drawFrozenLog(c,p){
  const kind=bit(p,23)%5,slope=[-.28,-.13,0,.14,.28][kind],flip=kind%2===1;

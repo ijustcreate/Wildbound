@@ -8,9 +8,13 @@ import {wildWaterTileMask} from './wild-lands-art.mjs';
 import {wildLandsSurfaceAt} from './wild-lands-world.mjs';
 import {wildLandsPathAt} from './wild-lands-geography.mjs';
 import {nativeWildBiome,nativeWildTile,nativeIceSnowEdges} from './wild-native-biomes.mjs';
-import {drawIceSnowShelf} from './native-ice-art.mjs';
+import {nativeIceSpans} from './native-ice-art.mjs';
 import {bridgeAt} from './terrain-support.mjs';
 import {snowAt} from './ice-world.mjs';
+import {beginWebGLProgram,readyWebGLProgram} from './webgl-program.mjs';
+import {twilightSwimRenderOffset} from './wildbound-twilight-edge.mjs';
+import {hunterPets} from './hunter-pets.mjs';
+import {drawHunterPet} from './hunter-pet-render.mjs';
 
 const RIPPLE_LIMIT=8,RIPPLE_SECONDS=.92,STEP_DISTANCE=30,ICE_SHELF_CACHE_LIMIT=768;
 
@@ -32,21 +36,8 @@ function iceShelfInterior(t,x,y,cache){
  const edges=nativeIceSnowEdges(t,x,y);
  let interior=null;
  if(edges.some(Boolean)){
-  const covered=new Uint8Array(32*32);
-  // Reuse the exact static snow painter so the mirror cannot cross its irregular rim.
-  drawIceSnowShelf({fillRect(px,py,w,h){
-   const left=Math.max(0,px),right=Math.min(32,px+w);
-   for(let row=Math.max(0,py);row<Math.min(32,py+h);row++)covered.fill(1,row*32+left,row*32+right);
-  }},0,0,x,y,edges);
   interior=new Path2D();
-  for(let row=0;row<32;row++){
-   if(row%8===7)continue;
-   let start=-1;
-   for(let col=0;col<=32;col++){
-    if(col<32&&!covered[row*32+col]){if(start<0)start=col;}
-    else if(start>=0){interior.rect(x+start,y+row,col-start,1);start=-1;}
-   }
-  }
+  nativeIceSpans(x,y,edges,(left,row,width,level)=>{if(level>=2)interior.rect(x+left,y+row,width,2);});
  }
  if(cache.size>=ICE_SHELF_CACHE_LIMIT)cache.delete(cache.keys().next().value);
  cache.set(key,interior);
@@ -69,10 +60,9 @@ function reflectionMasks(g,left,top,ww,hh,iceShelves){
   }
   if(wilds?bareIceAt(g,centerX,centerY):!t&&material==='ice'&&snowAt(g,centerX,centerY)<.2){
    ice??=new Path2D();
-   // Thin, fixed gaps break the reflection like frost in the lake's finish.
    const interior=wilds?iceShelfInterior(t,x,y,iceShelves):null;
    if(interior)ice.addPath(interior);
-   else for(let stripe=0;stripe<step;stripe+=8)ice.rect(x,y+stripe,step,Math.min(7,step-stripe));
+   else ice.rect(x,y,step,step);
    iceCells.add(surfaceKey(centerX,centerY,step));
   }
  }
@@ -161,7 +151,7 @@ export class WaterInteractionRenderer{
     const splash=(g.effects||[]).findLast(p=>p.particle==='jump-splash'&&p.seed===(a.id||0)&&p.life>.72&&
      Math.hypot(p.x-a.x,p.y-a.y)<20);
     const x=splash?.x??a.x,y=splash?.y??a.y;
-    if(wet(g,x,y))this.addImpact(x,y,now-(splash?1-splash.life:Math.max(0,.22-landTime)),1);
+    if(wet(g,x,y))this.addImpact(x,y,now-(splash?1-splash.life:Math.max(0,.22-landTime)),splash?.waterImpact??1);
    }
    let distance=0,side=previous?.side??1;
    if(wading&&previous?.wading&&!landing&&now-previous.time<.24){
@@ -193,16 +183,29 @@ export class WaterInteractionRenderer{
  initSource(){
   this.source=document.createElement('canvas');this.source.width=512;this.source.height=384;this.pen=this.source.getContext('2d');
  }
- init(){
-  const canvas=this.canvas=document.createElement('canvas');canvas.width=512;canvas.height=384;
-  const gl=this.gl=canvas.getContext('webgl',{alpha:true,antialias:false,premultipliedAlpha:false,preserveDrawingBuffer:true});if(!gl)throw Error('Water interactions WebGL unavailable');
-  const program=gl.createProgram();for(const [type,source]of [[gl.VERTEX_SHADER,'attribute vec2 position;varying vec2 uv;void main(){uv=(position+1.)*.5;gl_Position=vec4(position,0,1);}'],[gl.FRAGMENT_SHADER,fragment]]){const shader=gl.createShader(type);gl.shaderSource(shader,source);gl.compileShader(shader);if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));gl.attachShader(program,shader);gl.deleteShader(shader);}
-  gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);this.program=program;
+ beginShader(){
+  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=384;
+  const gl=canvas.getContext('webgl',{alpha:true,antialias:false,premultipliedAlpha:false,preserveDrawingBuffer:true});if(!gl)throw Error('Water interactions WebGL unavailable');
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.pendingProgram=null;this.failed=true;this.stats.mode='fallback';});
+  const vertex='attribute vec2 position;varying vec2 uv;void main(){uv=(position+1.)*.5;gl_Position=vec4(position,0,1);}';
+  return {canvas,gl,link:beginWebGLProgram(gl,vertex,fragment)};
+ }
+ finishShader({canvas,gl},program){
+  gl.useProgram(program);
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);const pos=gl.getAttribLocation(program,'position');gl.enableVertexAttribArray(pos);gl.vertexAttribPointer(pos,2,gl.FLOAT,false,0,0);
   const texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture);for(const key of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,key,gl.NEAREST);for(const key of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,key,gl.CLAMP_TO_EDGE);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
   this.uniforms=Object.fromEntries(['time','view','swimmers[0]','headings[0]','impacts[0]'].map(key=>[key,gl.getUniformLocation(program,key)]));
-  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.failed=true;this.stats.mode='fallback';});
-  this.stats.mode='webgl';
+  this.canvas=canvas;this.gl=gl;
+ }
+ prepareShader(){
+  try{
+   this.pendingProgram??=this.beginShader();
+   const program=readyWebGLProgram(this.pendingProgram.gl,this.pendingProgram.link);
+   if(!program)return false;
+   this.finishShader(this.pendingProgram,program);
+   this.pendingProgram=null;
+   return true;
+  }catch(error){this.pendingProgram=null;this.failed=true;console.warn(error.message);return false;}
  }
  draw(c,g,renderer,w,h,paintWaterDonors){
   const cam=renderer.camera,ww=w/cam.zoom,hh=h/cam.zoom,left=cam.x-ww/2,top=cam.y-hh/2;
@@ -215,11 +218,12 @@ export class WaterInteractionRenderer{
    this.iceShelves.clear();
   }
   const key=[Math.floor((g.time||0)*24),Math.floor(cam.x/64),Math.floor(cam.y/64),cam.zoom,w,h,g.seed,g.generatedEnvironment,design?.activeRoom,Math.round((g.snowDepth||0)*32)].join(':');
-  if(key!==this.frame){
+  const shaderReady=this.pendingProgram&&!this.failed&&this.prepareShader();
+  if(key!==this.frame||shaderReady){
    const masks=reflectionMasks(g,left,top,ww,hh,this.iceShelves);
    this.mask=masks.water;this.iceMask=masks.ice;this.dryMask=masks.dry;
    if(!this.mask&&!this.iceMask){this.frame=key;this.stats={mode:'off',donors:0,swimmers:0,landings:0,steps:0,iceTiles:0};return;}
-   if(this.mask&&!this.gl&&!this.failed)try{this.init();}catch(error){this.failed=true;this.stats.mode='fallback';console.warn(error.message);}
+   if(this.mask&&!this.gl&&!this.pendingProgram&&!this.failed)this.prepareShader();
    const water=!!this.mask,waterShader=water&&this.gl&&!this.failed;
    if(!this.source)this.initSource();
    const pc=this.pen;pc.setTransform(1,0,0,1,0,0);pc.clearRect(0,0,512,384);pc.setTransform(512/ww,0,0,384/hh,-left*512/ww,-top*384/hh);pc.imageSmoothingEnabled=false;
@@ -274,8 +278,20 @@ export class WaterInteractionRenderer{
    for(const f of g.house?.furniture||[])if(donors<32&&!f.destroyed)mirror({x:f.x+f.w/2,y:f.y+f.h},f.w/2+8,40,f.kind,pen=>drawFurniture(pen,f,g));
    for(const b of g.house?.walls||[])if(donors<32&&!b.destroyed&&b.kind!=='fence')mirror({x:b.x+b.w/2,y:b.y+b.h},b.w/2+8,30,'wall',pen=>drawHouseWall(pen,b));
    for(const v of g.house?.vehicles||[])if(donors<32)mirror(v,75,60,'vehicle',pen=>drawHouseCar(pen,v,g));
-   const actors=[...(g.players||[]),...(g.enemies||[])].filter(a=>!a.room&&a.hp>0&&visible(a,60,68));
+   const actors=[...(g.players||[]),...(g.enemies||[])].filter(a=>
+    !a.hunterPet&&!a.room&&a.hp>0&&visible(a,60,68)&&!twilightSwimRenderOffset(a));
    for(const a of actors.slice(0,16))mirror(a,52,66,'actor',pen=>{const actor={...a,isPlayer:(g.players||[]).includes(a)},shown=a.swimming?{...actor,y:a.y+20,groundHeight:0,equipment:{...a.equipment,hand1:null,hand2:null,cape:null}}:actor;renderer.animator.draw(pen,shown,g.time,actorRenderSize(actor));});
+   for(const pet of hunterPets(g)){
+    if(pet.hp<=0||pet.room||pet.trainRide||pet.trainDeck||pet.pirateRide||twilightSwimRenderOffset(pet))continue;
+    const owner=g.players.find(p=>p.id===pet.owner);
+    if(!owner)continue;
+    const lift=pet.owlVariant?pet.owlHeight||0:(pet.roostHeight||0)+(pet.jumpHeight||0)+(pet.groundHeight||0);
+    mirror(pet,48,Math.max(52,32+lift),'companion',pen=>{
+     if(pet.spiritGhost){pen.globalAlpha*=.78;pen.filter='sepia(.6) hue-rotate(155deg) saturate(1.7)';}
+     if(pet.ritualPet)renderer.animator.draw(pen,pet,g.time,43);
+     else drawHunterPet(pen,pet,owner,g.time,pet.kind==='bat'?34:43,{reflection:true});
+    });
+   }
    let swimmers=0,impacts={landings:0,steps:0};
    if(waterShader){
     const positions=this.swimmerPositions,headings=this.swimmerHeadings;

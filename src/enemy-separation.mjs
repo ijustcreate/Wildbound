@@ -3,12 +3,13 @@ import {enemyCanSeeTarget} from './enemy-sight.mjs';
 import {stationaryCreature} from './stationary-creatures.mjs';
 import {meleeBodyRadius} from './melee-geometry.mjs';
 import {activeGardenBench} from './diagon-garden-benches.mjs';
+import {activeHouseSeat} from './house-chair-seating.mjs';
 const spacingRadius=a=>Math.max(actorRadius(a),meleeBodyRadius(a)*.75);
 
 // Separate living bodies after their independent AI steps. Movement still goes
 // through moveActor, so terrain and world bounds remain authoritative.
 export function separateActorBodies(game,dt){
-  const players=(game.players||[]).filter(a=>a.hp>0&&!a.room&&!a.controlledFollowerId),enemies=[...(game.enemies||[]),...(game.ghosts||[]).filter(a=>a.wildTiger)].filter(a=>a.hp>0&&!a.room&&!a.graveEmergence&&!a.controlledBy&&!a.smokeMonsterRole);
+  const players=(game.players||[]).filter(a=>a.hp>0&&!a.room&&!a.controlledFollowerId&&!activeHouseSeat(game,a)),enemies=[...(game.enemies||[]),...(game.ghosts||[]).filter(a=>a.wildTiger)].filter(a=>a.hp>0&&!a.room&&!a.graveEmergence&&!a.controlledBy&&!a.smokeMonsterRole&&!a.ignoreBodySeparation);
   const actors=[...players,...enemies];
   const seated=game.trainTest?.design.activeRoom==='diagon'?new Set(players.filter(p=>activeGardenBench(game,p))):null;
   for(let pass=0;pass<2;pass++)for(let i=0;i<actors.length;i++)for(let j=i+1;j<actors.length;j++){
@@ -22,7 +23,7 @@ export function separateActorBodies(game,dt){
     if(d>=minimum)continue;
     const angle=d>1e-5?Math.atan2(dy,dx):(((a.id||i)*37+(b.id||j)*19)%360)*Math.PI/180;
     const push=Math.min((minimum-d)*.52,Math.max(1,dt*110)),ux=Math.cos(angle),uy=Math.sin(angle);
-    const fixedA=seated?.has(a)||stationaryCreature(a),fixedB=seated?.has(b)||stationaryCreature(b);
+    const fixedA=a.vehicleId||seated?.has(a)||stationaryCreature(a),fixedB=b.vehicleId||seated?.has(b)||stationaryCreature(b);
     if(fixedA&&fixedB)continue;
     if(fixedB)game.moveActor(a,-ux*push*2,-uy*push*2,flies(a));
     else if(fixedA)game.moveActor(b,ux*push*2,uy*push*2,flies(b));

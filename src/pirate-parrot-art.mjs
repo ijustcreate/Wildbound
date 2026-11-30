@@ -6,7 +6,7 @@ const red={outline:'#342332',shade:'#8e3545',body:'#c34842',light:'#ef7960'};
 const flightFeathers={ink:'#273041',shade:'#244754',black:'#326677',sheen:'#46988c',glint:'#e4ad60'};
 const feet='#967b66';
 
-export function drawPirateParrot(c,a,time,size){
+export function drawPirateParrot(c,a,time,size,{reflection=false}={}){
  const direction=facingIndex(a.faceX||0,a.faceY??1);
  const project=point=>projectPoint(point,direction);
  const polygon=(vertices,color)=>pixelPolygon(c,vertices.map(project),color);
@@ -18,8 +18,7 @@ export function drawPirateParrot(c,a,time,size){
  const shadow=Math.max(3,Math.round(5*scale));
  c.save();
  c.translate(Math.round(a.x),Math.round(a.y));
- c.fillStyle='#26343b44';
- c.fillRect(-shadow,-1,shadow*2,3);
+ if(!reflection){c.fillStyle='#26343b44';c.fillRect(-shadow,-1,shadow*2,3);}
  c.translate(0,-Math.round(a.owlHeight||0));
  c.scale(scale,scale);
 

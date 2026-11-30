@@ -1,5 +1,9 @@
 import {spellTransition} from './portal-transition.mjs';
 import {samePirateCombatFloor} from './pirate-combat-floor.mjs';
+import {launchStarfall,tickStarfall} from './redwood-starfall.mjs';
+import {launchImperio,tickImperio,tickImperioBolt} from './imperio.mjs';
+import {BANK_LOCKBOX_STORAGE,bankStorageFor} from './gringotts-lockbox.mjs';
+import {useHoverBriefcase,usePortableVanKey,tickHovercarPlayer} from './museum-hovercar.mjs';
 import {stolenHeartName,storedHeartMetadata} from './stolen-heart.mjs';
 import {actionFeedback} from './action-feedback.mjs';
 import {interactShadowPassage} from './shadow-passages.mjs';
@@ -14,11 +18,12 @@ import {dropWildSlimeHollowLoot,recordWildSlimeHollowPickup} from './wild-slime-
 import {smokeMonsterProjectileHit} from './smoke-monster.mjs';
 import {hitGreyhavenArrow} from './greyhaven-outlaws.mjs';
 import {interactHouseLiving} from './house-living.mjs';
+import {tickHouseSeat} from './house-chair-seating.mjs';
 import {interactPlayground,useApple} from './playground.mjs';
 import {swordLoadout} from './sword-feel.mjs';
 import {BACKPACK_SLOTS} from "./items.mjs";
 import {useHotChocolate} from './hot-chocolate.mjs';
-import {useBroom,dismountBroom} from './broom-mount.mjs';
+import {useBroom,dismountBroom,summonAstralSteed} from './broom-mount.mjs';
 import {interactCreaturePackActor} from './creature-packs/index.mjs';
 import {interactChicken} from './chicken-carry.mjs';
 import {throwHeldChicken} from './chicken-carry.mjs';
@@ -39,6 +44,7 @@ import {overlookNorth} from './overlook-maze-layout.mjs';
 import {openNpcDialogue,npcDialogueAction} from './npc-quests.mjs';
 import {CRYSTAL_BALL_ID,MAGIC_MUSHROOM_ID} from './divination-content.mjs';
 import {useCrystalBall} from './divination.mjs';
+import {withExpeditionPlayer} from './expedition-player-layers.mjs';
 import {useFlooPowder} from './diagon-alley.mjs';
 import {consumeBellglassMushroom} from './bellglass-mushroom-state.mjs';
 import {isZonkoConsumable,tickFlamingFootprints,tickZonkoFireworks,useZonkoConsumable} from './zonko-consumables.mjs';
@@ -54,6 +60,7 @@ import {robotShopAction} from './robot-shop.mjs';
 import {bansheeArrowBonus,bansheeArrowImpact} from './banshee-queen.mjs';
 import {freezeBansheeTarget} from './frost-prison.mjs';
 import {isCharmed,clearCharm,charmShot,playerCombatTargets,tickSuccubusKisses} from './succubus-charm.mjs';
+import {hogwartsDuelTargetRule} from './hogwarts-duelling-rules.mjs';
 import {starterChestFor} from './starter-chest.mjs';
 import {waterAt} from './environment.mjs';
 import {tickBoomerangs} from './boomerang.mjs';
@@ -61,7 +68,7 @@ import {anacondaProjectileHit,anacondaBody,anacondaContact} from './anaconda-bod
 import {interactMystery} from './mysteries.mjs';
 import {toggleWorldLight} from './house-lights.mjs';
 import {inventoryCarryAction} from './inventory-carry.mjs';
-import {playerInput} from './inventory-input.mjs';
+import {inventoryPetCareAction,playerInput} from './inventory-input.mjs';
 import {magicBoltColor,magicBoltGlow} from './magic-bolt-render.mjs';
 import {heatGround} from './terrain-fire.mjs';
 import {merchantAction,openMerchant} from './traveling-merchant.mjs';
@@ -77,6 +84,8 @@ import {tickStorageRoom,resetStorageJump} from './storage-room.mjs';
 import {railwayStorageScene,storagePortalsInScene,tickPortalClosures,walkIntoPortal} from './storage-portals.mjs';
 import {cancelRobotRepair,robotOnline,openRobotIntroduction} from './storage-repair.mjs';
 import {canDropInventoryItem,dropInventoryItem} from './inventory-world.mjs';
+import {nothingUseItem} from './wildbound-desktop-portal.mjs';
+import {EMPRESS_PEARL} from './wildbound-desktop-items.mjs';
 import {canReachRailwayLoot} from './railway-loot.mjs';
 import {arrowVisualAngle,recordArrowTrail} from './embedded-arrow.mjs';
 import {arrowFlameSources,stepArrowFlame,flameArrowDamage,flameArrowTargetHit,flameArrowGroundHit} from './flame-arrows.mjs';
@@ -95,6 +104,7 @@ import {rangedLaunchOrigin,rangedRenderSize} from './ranged-launch.mjs';
 import {chargedProjectileRange,arrowFlightGravity,arrowBeyondWorld,chargedSpellDiameter} from './projectile-range.mjs';
 import {finishMagicBolt} from './magic-bolt-effects.mjs';
 import {hunterPets} from './hunter-pets.mjs';
+import {SCOOBY_SNACK,SCOOBY_WHISTLE,offerScoobySnack,useScoobyWhistle} from './scooby-pet.mjs';
 import {SKILLS,SCROLL_BOSSES,skillAvailable,skillScrollId} from './field-skills.mjs';
 import {hasAimWeapon, updateAimFacing,updateBowAimBlend} from './ranged-aim.mjs';
 import {damageEnemy} from './enemy-damage.mjs';
@@ -108,7 +118,7 @@ import {summonEmporiumOwl} from './station-owls.mjs';
 import {lightTorchFire} from './night-equipment.mjs';
 import {templeRoomStep,summonTempleTigers} from './temple.mjs';
 import {interactIce} from './ice-world.mjs';
-import {clearShot} from './navigation.mjs';
+import {clearShot,findPath} from './navigation.mjs';
 import {controlledFollower,FELINE_CONTROL_KINDS} from './follower-control.mjs';
 import {resolveEnvironment,toggleDoor} from './expansion.mjs';
 import {interactHouseVehicle,openHouseChest,tryInstallVehiclePart,toggleGarageDoor,houseVehicleForPlayer,houseVehicleEntry,vehicleDriver} from './house-vehicles.mjs';
@@ -121,6 +131,7 @@ import {
   record,
 } from "./field-systems.mjs";
 import { clearSlot } from "./items.mjs";
+import {dropHolidayWolfLoot,useHolidayItem} from './holiday-world.mjs';
 import {refreshVitals} from './items.mjs';
 import {socketAction} from './socket-workshop.mjs';
 import {tickSalvage} from './salvage.mjs';
@@ -728,6 +739,7 @@ export const adventureMethods = {
     p.charge = 0;
   },
   storageFor(p) {
+    if(p.ui?.storage===BANK_LOCKBOX_STORAGE)return bankStorageFor(this,p);
     if(p.ui?.storage==='old-well')return wellForPlayer(this,p)?.well.chest.items||null;
     if(p.ui?.storage==='starter')return starterChestFor(this,p);
     if(p.ui?.storage==="temple")return this.templeChest;
@@ -767,14 +779,19 @@ export const adventureMethods = {
     return ok;
   },
   inventoryAction(p,action) {
-    try{return this.performInventoryAction(p,action);}
-    finally{if(p.controlledFollowerId)controlledFollower(this,p);}
+    return withExpeditionPlayer(this,p,()=>{
+      try{return this.performInventoryAction(p,action);}
+      finally{if(p.controlledFollowerId)controlledFollower(this,p);}
+    });
   },
   performInventoryAction(p, action) {
     if(npcDialogueAction(this,p,action))return;
+    if((action==='use'||action==='equip')&&p.ui?.panel==='pack'&&!p.ui.shop&&p.ui.storage==null&&
+      (usePortableVanKey(this,p,p.ui.index)||useHoverBriefcase(this,p,p.ui.index)))return;
     if (typeof action !== "string") return;
     const u = p.ui;
     if (!u) return;
+    if(inventoryPetCareAction(u,action))return;
     if(u.wizardCards){
       const album=p.inventory[u.wizardCards.packIndex];
       if(album?.type!==WIZARD_CARD_COLLECTION||action==='close'||action==='panel'||action.startsWith('panel:'))delete u.wizardCards;
@@ -797,16 +814,16 @@ export const adventureMethods = {
         return;
       }
       if(action==='closeStorage'){p.ui=null;return;}
-      const reusable=Number.isInteger(u.storage)||u.storage==='shared'||u.storage==='starter';
+      const reusable=Number.isInteger(u.storage)||u.storage==='shared'||u.storage==='starter'||u.storage===BANK_LOCKBOX_STORAGE;
       if(reusable&&(action==='panel'||['panel:pack','panel:chest'].includes(action))){u.panel=action==='panel'?(u.panel==='chest'?'pack':'chest'):action.slice(6);const source=u.panel==='pack'?p.inventory:this.storageFor(p);u.index=Math.max(0,source?.findIndex(Boolean)??0);u.notice='';return;}
       if(!reusable)u.panel='chest';
       const list=(u.panel==='pack'?p.inventory:this.storageFor(p))||[],occupied=list.map((item,index)=>item?index:-1).filter(index=>index>=0);
       if(['up','prev','down','next'].includes(action)){
-        if(reusable){const limit=u.panel==='pack'?BACKPACK_SLOTS:Math.max(24,Math.ceil(list.length/24)*24),columns=u.storageColumns===6?6:4;
+        if(reusable){const limit=u.panel==='pack'?BACKPACK_SLOTS:Math.max(24,Math.ceil(list.length/24)*24),columns=u.storage==='starter'?8:u.storageColumns===6?6:4;
           const crossesDown=action==='down'&&u.panel==='pack'&&u.index>=limit-columns;
           const crossesUp=action==='up'&&u.panel==='chest'&&u.index<columns;
           if(crossesDown||crossesUp){u.panel=crossesDown?'chest':'pack';const target=u.panel==='pack'?p.inventory:this.storageFor(p);u.index=crossesDown?u.index%columns:Math.min(BACKPACK_SLOTS-1,Math.floor((BACKPACK_SLOTS-1)/columns)*columns+(u.index%columns));u.notice='';}
-          else {const step=action==='down'?columns:action==='up'?-columns:action==='next'?1:-1;u.index=!list.some(Boolean)?0:['up','down'].includes(action)?Math.max(0,Math.min(limit-1,u.index+step)):(u.index+step+limit)%limit;}}
+          else {const step=action==='down'?columns:action==='up'?-columns:action==='next'?1:-1;u.index=u.storage!=='starter'&&!list.some(Boolean)?0:['up','down'].includes(action)?Math.max(0,Math.min(limit-1,u.index+step)):(u.index+step+limit)%limit;}}
         else if(['victory','tv-victory'].includes(u.storage)){const limit=Math.max(24,Math.ceil(list.length/24)*24),step=action==='down'?6:action==='up'?-6:action==='next'?1:-1;u.index=list.some(Boolean)?(u.index+step+limit)%limit:0;}
         else {const at=occupied.indexOf(u.index),step=['up','prev'].includes(action)?-1:1;u.index=occupied[(at<0?(step>0?0:occupied.length-1):(at+step+occupied.length)%occupied.length)]??0;}
         return;
@@ -1071,10 +1088,16 @@ export const adventureMethods = {
       if (action === "down") u.index = (u.index + stride) % limit;
       if (action === "up") u.index = (u.index + limit - stride) % limit;
     }
+    if(['use','equip','summon-astral-steed'].includes(action)&&u.panel==='pack'&&!u.shop&&!storage&&
+      p.inventory[u.index]?.type==='astral_bridle'&&summonAstralSteed(this,p,p.inventory[u.index].type))return;
+    if(['use','equip'].includes(action)&&u.panel==='pack'&&!u.shop&&!storage&&useHolidayItem(this,p,u.index))return;
     if(['use','equip','unwrap'].includes(action)&&u.panel==='pack'&&!u.shop&&useChristmasItem(this,p,u.index,action))return;
     if(action==='carve'||['use','equip'].includes(action)&&u.panel==='pack'&&!storage&&!u.shop&&p.inventory[u.index]?.type==='pumpkin'){
       carvePumpkin(this,p,u.index);return;
     }
+    if(!storage&&!u.shop&&u.panel==='pack'&&this.trainTest?.design.wildLands&&p.broomMount&&p.inventory[u.index]?.type===EMPRESS_PEARL&&
+      ['use','equip','empress-pearl'].includes(action)&&!dismountBroom(this,p))return;
+    if(!storage&&!u.shop&&u.panel==='pack'&&nothingUseItem(this,p,action,p.inventory[u.index]?.type,false))return;
     if (action === "use" || action === "equip") {
       const selectedList = u.panel === 'chest' ? storage : p.inventory;
       const item = p.inventory[u.index];
@@ -1085,6 +1108,8 @@ export const adventureMethods = {
       }
       if (u.panel === "gear") unequip(p, SLOTS[u.index % SLOTS.length]);
       else if (storage && action === "use") moveItem();
+      else if(item?.type===SCOOBY_WHISTLE)useScoobyWhistle(this,p);
+      else if(item?.type===SCOOBY_SNACK)offerScoobySnack(this,p);
       else if(item?.type==='gravemysts_idol'){
         const cat=spawnSurfaceEcology(this).find(a=>a.kind==='graveyard_cat'&&a.bondedOwner===p.id);
         if(cat){cat.companionActive=!cat.companionActive;cat.idle=cat.companionActive?'walk':'sit';u.notice=cat.companionActive?"Gravemyst's cat follows you.":'Gravemyst’s cat settles down.';this.persist?.();}
@@ -1144,7 +1169,7 @@ export const adventureMethods = {
         p.equipment[slot]=null;
         if(p.equipmentSockets)delete p.equipmentSockets[slot];
         if(ITEMS[type].twoHanded)p.equipment.hand2=null;
-        refreshVitals(p);u.notice=ITEMS[type].name+' dropped on the ground.';
+        refreshVitals(p);if(!p.nothingDesktop)u.notice=ITEMS[type].name+' dropped on the ground.';
       }
     }
     if (action === "store" && storage && ["pack", "chest"].includes(u.panel))
@@ -1235,7 +1260,13 @@ export const adventureMethods = {
         if(oldWellRoomStep(this,p,i,dt)||templeRoomStep(this,p,i,dt)){p.previousInput={...i};continue;}
         tickStorageRoom(this,p,i,dt,edge('interact'));
       } else if (!p.consumeInput) {
+        if(tickHouseSeat(this,p,i,edge('interact'),edge('jump'))){
+          p.consumeInput=true;p.interactTime=0;p.interactUsed=!!i.interact;p.previousInput={...i};continue;
+        }
         const car=houseVehicleForPlayer(this,p);
+        if(edge('interact')&&!this.openingBoard&&tickHovercarPlayer(this,p,i,true,0)){
+          p.interactTime=0;p.interactUsed=true;p.previousInput={...i};continue;
+        }
         if(edge('interact')&&(car||houseVehicleEntry(this,p))){interactHouseVehicle(this,p);p.interactTime=0;p.interactUsed=true;p.previousInput={...i};continue;}
         if(car&&vehicleDriver(this,car)===p){
           p.charge=0;p.bowAiming=false;p.blocking=false;delete p.queuedAttack;
@@ -1276,7 +1307,7 @@ export const adventureMethods = {
         if(!sealPriority&&!this.openingBoard&&!p.interactUsed&&edge('interact')&&interactShadowPassage(this,p)){p.previousInput={...i};return;}
         if(!sealPriority&&!this.openingBoard&&!p.interactUsed&&edge('interact')&&interactPlayground(this,p)){p.interactUsed=true;p.charge=0;}
         if(!sealPriority&&!this.openingBoard&&!p.interactUsed&&edge('interact')&&interactHouseLiving(this,p)){p.interactUsed=true;p.charge=0;}
-        if(!sealPriority&&!this.openingBoard&&!p.interactUsed&&edge('interact')&&interactChicken(this,p)){p.interactUsed=true;p.charge=0;}
+        if(!sealPriority&&!this.openingBoard&&!p.interactUsed&&edge('interact')&&(this.onPocketController?.(p)||interactChicken(this,p))){p.interactUsed=true;p.charge=0;}
         if(!sealPriority&&!this.openingBoard&&!p.interactUsed&&edge('interact')&&openNpcDialogue(this,p)){p.interactUsed=true;p.doodadAttackConsumed=true;}
         if (!sealPriority && !this.openingBoard && !p.interactUsed && edge('interact') && !this.nearbyLoot(p) && !this.nearbyArrow(p)) {
           const opened = !!p.ui||(edge('interact')&&openNpcDialogue(this,p))||(edge('interact')&&interactCreaturePackActor(this,p))||interactGraveyardCat(this,p)||interactOldWell(this,p)||openMerchant(this,p)||openHouseChest(this,p)||openSupplyChest(this,p)||(edge('interact')&&toggleDoor(this,p))||interactIce(this,p)||pickPumpkin(this,p);
@@ -1410,7 +1441,9 @@ export const adventureMethods = {
         }
         if (!i.attack && old.attack && p.charge&&!p.swimming) {
           p.swordDashRequested=!!(swordReady&&(i.block||i.holdPosition||old.block||old.holdPosition));
+          p.imperioAimOnRelease=Boolean(i.block||old.block);
           this.attack(p, p.charge);
+          delete p.imperioAimOnRelease;
           delete p.swordDashRequested;
           p.charge = 0;
           p.pounceAimActive=false;p.pounceAim=null;
@@ -1418,8 +1451,26 @@ export const adventureMethods = {
         updateSwordChargePolish(this,p,dt);
   },
   tickProjectiles(dt){
+    tickImperio(this,dt,clearShot,findPath,(target,actor,caster)=>{
+      if(damageEnemy(target,14,'physical',{g:this,p:caster,source:actor,melee:true})>0){
+        target.killedBy=caster.id;
+        target.ritualKill=false;
+      }
+    },enemy=>enemy.hp>0&&!enemy.defeated&&!enemy.practiceTarget&&!enemy.unattackable&&!enemy.allyOwner&&
+      !enemy.friendly&&!enemy.neutral&&!['ally','neutral'].includes(enemy.faction));
+    tickStarfall(this,playerCombatTargets,(target,impact,caster)=>{
+      if(this.players.includes(target))this.hurt(target,impact.damage,impact);
+      else if(damageEnemy(target,impact.damage,'magic',{g:this,p:caster,shot:impact})>0){
+        target.killedBy=caster.id;
+        target.ritualKill=false;
+      }
+    });
     this.spells ||= [];
     for (const bolt of this.spells) {
+      if(bolt.imperioTarget!==undefined){
+        if(tickImperioBolt(this,bolt,dt,clearShot))finishMagicBolt(this,bolt,true);
+        continue;
+      }
       const targets=bolt.hostile
         ? [...this.players,...hunterPets(this),...(this.ghosts||[]).filter(p=>p.pet)].filter(p=>!p.room&&!isCharmed(p)&&(p.jumpHeight||0)<24&&samePirateCombatFloor(bolt,p))
         : playerCombatTargets(this,bolt);
@@ -1440,16 +1491,22 @@ export const adventureMethods = {
         const target = targets.find(
           (e) => e.kind==='anaconda'?anacondaProjectileHit(this,e,bolt,(bolt.size||6)/2):e.hp > 0 &&
             (e.smokeMonsterRole?smokeMonsterProjectileHit(e,bolt,16,(bolt.size||6)/2):dist(e,bolt)<
-            (e.tickTockCrocodile?48:e.wildSlimeRole==='boss'?e.hitRadius:16)+(bolt.size||6)/2)&&clearShot(this,bolt,e),
+            (e.tickTockCrocodile?48:e.wildSlimeRole==='boss'||e.practiceHitHeight!==undefined?e.hitRadius:16)+(bolt.size||6)/2)&&clearShot(this,bolt,e),
         );
         if (target) {
-          finishMagicBolt(this,bolt,true);
-          if(bolt.hostile||this.players.includes(target))this.hurt(target,bolt.damage,bolt);else {
+          let dealt;
+          if(bolt.hostile||this.players.includes(target)){
+            const before=target.hp;
+            this.hurt(target,bolt.damage,bolt);
+            dealt=Math.max(0,before-target.hp);
+          }else {
             const caster=this.players.find(p=>p.id===bolt.owner);
             if(bolt.patronusWand)patronusOnWandHit(this,caster,target);
-            damageEnemy(target,bolt.damage,bolt.fire?'fire':bolt.ice?'ice':'magic',{g:this,p:caster,shot:bolt});
+            dealt=damageEnemy(target,bolt.damage,bolt.fire?'fire':bolt.ice?'ice':'magic',{g:this,p:caster,shot:bolt});
+            if(target.practiceTarget)dealt=target.combatText?.[0]?.amount;
             target.killedBy=bolt.owner;target.ritualKill=false;
           }
+          finishMagicBolt(this,bolt,true,dealt);
           if (!this.players.includes(target) && bolt.friendship&&befriendCreature(target,bolt.owner))this.message(`${target.kind} has joined your side.`);
           target.flash = 0.2;
           target.aggro = target.faction!=='ally';
@@ -1511,10 +1568,10 @@ export const adventureMethods = {
         if(a.z>0)stepArrowFlame(this,a,previous,getShotFlames);
         recordArrowTrail(a,this.time-dt+(n+1)*s);
         const target = a.hostile
-          ? [...this.players,...hunterPets(this),...(this.ghosts||[]).filter(p=>p.pet)].find((p) => !p.room && p.hp > 0 && !isCharmed(p) && samePirateCombatFloor(a,p) && dist(p, a) < 16 && clearShot(this,a,p))
+          ? [...this.players,...hunterPets(this),...(this.ghosts||[]).filter(p=>p.pet)].find((p) => !p.room && p.hp > 0 && !isCharmed(p) && samePirateCombatFloor(a,p) && hogwartsDuelTargetRule(this,a,p)!==false && dist(p, a) < 16 && clearShot(this,a,p))
           : playerCombatTargets(this,a).find((e) => e.kind==='anaconda'?anacondaProjectileHit(this,e,a,1,a.z):e.hp > 0 &&
             (e.smokeMonsterRole ? a.z>0&&smokeMonsterProjectileHit(e,a,a.z,1) : e.practiceTarget
-              ? a.z>0 && Math.hypot(a.x-e.x,(a.y-a.z)-(e.y-18))<23
+              ? a.z>0 && Math.hypot(a.x-e.x,(a.y-a.z)-(e.y-(e.practiceHitHeight??18)))<(e.practiceHitHeight===undefined?23:e.hitRadius)
               : dist(e,a)<(e.tickTockCrocodile?57:e.wildSlimeRole==='boss'?e.hitRadius:19) && a.z<38) && clearShot(this,a,e));
         if (target && (target.practiceTarget || target.smokeMonsterRole || a.z < 38)) {
           this.onSound("hit",a);
@@ -1540,6 +1597,7 @@ export const adventureMethods = {
             frostImpact(this,a,target);
             if (a.ice && target.hp > 0 && this.random() < 0.35) applyCombatFrost(this,target,1.6,a.owner);
             bansheeArrowImpact(this,a,target);
+            if(target.kind==='practice_ball'){a.remove=true;break;}
             a.enemy = target.id;
             a.hitOffsetX = a.x - target.x;
             a.hitOffsetY = a.y - target.y;
@@ -1650,6 +1708,12 @@ export const adventureMethods = {
     const strength = Math.max(0, Math.min(1, charge / 1.2));
     const origin=rangedLaunchOrigin(p,this.time,'magic',{slot,size:rangedRenderSize(this)});
     const aim = aimedDirection(this, p, origin, 0.18);
+    const damage=Math.round((def.damage+stat(p,'damageBonus')+stat(p,'spellDamage'))*(1+strength)*Math.max(.1,comboDamage||1));
+    if(def.redwoodStarfall){
+      launchStarfall(this,p,charge,aim,damage,playerCombatTargets(this,p),clearShot);
+      return true;
+    }
+    if(launchImperio(this,p,slot,origin,chargedProjectileRange(charge),clearShot))return true;
     this.spells.push({
       ...charmShot(p),
       ...weaponHitContext(p,slot),owner:p.id,slot,age:0,visualSeed:(p.id+1)*977+Math.round(this.time*1000)+(slot==='hand2'?479:0),
@@ -1661,7 +1725,7 @@ export const adventureMethods = {
       remaining: chargedProjectileRange(charge),
       size: chargedSpellDiameter(strength),
       structureCharge: strength,
-      damage: Math.round((def.damage+stat(p,'damageBonus')+stat(p,'spellDamage')) * (1 + strength) * Math.max(.1, comboDamage || 1)),
+      damage,
       color: magicBoltColor(def),
       glow: magicBoltGlow(def),
       fire: def.spellType === "fire",
@@ -1754,6 +1818,7 @@ export const adventureMethods = {
     );
   },
   enemyLoot(e) {
+    if(dropHolidayWolfLoot(this,e))return;
     if(dropWildSlimeHollowLoot(this,e))return;
     if(dropNocturneBossLoot(this,e))return;
     if(dropNocturneDarkWizardLoot(this,e))return;

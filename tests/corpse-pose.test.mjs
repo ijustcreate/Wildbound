@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {corpsePose,corpseCleanupProgress,drawCorpse,drawCorpseCleanup} from '../src/corpse-pose.mjs';
 import {rigSubject} from '../src/rig-subjects.mjs';
+import {boarPoseAt,defaultBeastMotion} from '../src/beast-motion.mjs';
+import {rhinoFrame} from '../src/rhino-motion.mjs';
 test('Corpses settle horizontally regardless of previous facing, movement or jump',()=>{
  for(const kind of ['lion','tiger','skeleton','monkey','wolf','bat'])for(let i=0;i<8;i++){
   const a={kind,faceX:Math.cos(i*Math.PI/4),faceY:Math.sin(i*Math.PI/4),jumpHeight:25,groundHeight:10,moving:true,hp:0};
@@ -15,6 +17,30 @@ test('Floor projection has no rotation and anchors to the receiving surface',()=
  const calls=[],ctx={globalAlpha:1,save(){},restore(){},translate(...v){calls.push(['translate',...v]);},scale(...v){calls.push(['scale',...v]);},rotate(){throw Error('Corpse must not rotate');}};
  drawCorpse(ctx,{deathTimer:2},null,{x:100,y:188},48,()=>{});
  assert.deepEqual(calls,[['translate',100,188],['scale',1.08,.38]]);assert.ok(ctx.globalAlpha<1);
+});
+
+test('Boar gait and collapse retain native proportions and advance from the death clock',()=>{
+ const model=defaultBeastMotion('boar');
+ const distance=(a,b)=>Math.hypot(...a.map((coord,i)=>coord-b[i]));
+ const joints=['chest','neck','head','elbowL','elbowR','frontPawL','frontPawR','kneeL','kneeR','hockL','hockR'];
+ for(const action of ['walk','run','charge','windup','recover','death']){
+  const clip=model.clips[action];
+  for(let frame=0;frame<clip.length;frame+=.25){
+   const pose=boarPoseAt(model,action,frame);
+   for(const name of joints){
+    const joint=model.joints[name],rest=distance(joint.position,model.joints[joint.parent].position);
+    const length=distance(pose[name],pose[joint.parent]);
+    assert.ok(length>=rest*.859&&length<=rest*1.141,`${action} ${name} at ${frame}`);
+   }
+  }
+ }
+ const actor={kind:'boar',hp:0,animationAction:'death',deathTimer:.25,faceX:-.7,faceY:.7};
+ assert.equal(rhinoFrame(actor,1000,model),4);
+ const ctx={globalAlpha:1,save(){},restore(){},translate(){},scale(){throw Error('Boar is already grounded by its native pose');}};
+ drawCorpse(ctx,actor,model,{x:20,y:30},43,(pose,time)=>{
+  assert.equal(pose.faceX,actor.faceX);assert.equal(pose.faceY,actor.faceY);
+  assert.equal(rhinoFrame(pose,time,model),4);
+ });
 });
 
 test('Cleanup holds the body, releases floor-level pixels, then leaves no silhouette',()=>{

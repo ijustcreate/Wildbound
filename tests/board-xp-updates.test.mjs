@@ -16,7 +16,9 @@ test('Equipment navigation matches the body-shaped grid beside the live portrait
  assert.equal(seen.size,SLOTS.length);
  const g=new Game(),p=g.addPlayer('pad:0');g.start();g.openInventory(p);p.ui.panel='gear';p.ui.index=SLOTS.indexOf('hand1');g.inventoryAction(p,'up');assert.equal(SLOTS[p.ui.index],'gloves');
  p.ui.index=SLOTS.indexOf('neck');g.inventoryAction(p,'up');assert.equal(p.ui.panel,'gear');assert.equal(SLOTS[p.ui.index],'head');
- g.inventoryAction(p,'up');assert.equal(p.ui.panel,'gear');assert.equal(SLOTS[p.ui.index],'feet');g.inventoryAction(p,'up');assert.equal(SLOTS[p.ui.index],'pants');
+ g.inventoryAction(p,'up');assert.equal(p.ui.petCareSelected,true);
+ g.inventoryAction(p,'down');assert.equal(p.ui.petCareSelected,undefined);assert.equal(SLOTS[p.ui.index],'head');
+ p.ui.index=SLOTS.indexOf('feet');g.inventoryAction(p,'up');assert.equal(SLOTS[p.ui.index],'pants');
 });
 
 function rolling(){

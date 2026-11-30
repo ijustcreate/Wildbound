@@ -3,8 +3,9 @@
 import {diagonLaneX,nocturneLaneX} from './alley-street-layout.mjs';
 import {DIAGON_VISITING_WIZARDS} from './diagon-visiting-wizards.mjs';
 import {DIAGON_VISITING_ADVENTURERS,DIAGON_VISITING_CREATURES} from './diagon-visiting-adventurers.mjs';
+import {DIAGON_CAROL_RESIDENTS,DIAGON_CAROL_STOPS,DIAGON_CAROL_EXCHANGES} from './diagon-carol.mjs';
 
-export const ALLEY_RESIDENT_PLACES = Object.freeze(Object.fromEntries(Object.entries({
+export const ALLEY_RESIDENT_PLACES = Object.freeze({...Object.fromEntries(Object.entries({
  arch: {x:7880,y:5520,name:'the station arch',activity:'Checks station arrivals',faceX:0,faceY:1},
  sweets: {x:7810,y:5385,name:'the ice-cream shop',activity:'Reads today’s flavors',faceX:-1,faceY:0},
  apothecary: {x:7835,y:5015,name:'the apothecary',activity:'Checks the potion list',faceX:-1,faceY:0},
@@ -16,11 +17,10 @@ export const ALLEY_RESIDENT_PLACES = Object.freeze(Object.fromEntries(Object.ent
  brooms: {x:8180,y:4640,name:'the broom shop',activity:'Compares broom repairs',faceX:1,faceY:0},
  owls: {x:8185,y:5015,name:'the owl emporium',activity:'Checks for new parcels',faceX:1,faceY:0},
  bank: {x:8000,y:3960,name:'the bank steps',activity:'Checks a change receipt',faceX:0,faceY:-1},
- buckbeakCourtyard: {x:8052,y:4082,name:'the north courtyard',faceX:-1,faceY:1,fixed:true},
  branch: {x:8750,y:5225,name:'the Nocturne lane',activity:'Checks the lane’s lamps',faceX:1,faceY:0},
  oddities: {x:9040,y:4945,name:'the Nocturne antiques window',activity:'Inspects an antique in the window',faceX:1,faceY:0},
  charms: {x:9040,y:5500,name:'the Nocturne charm shop',activity:'Reads the new charm labels',faceX:1,faceY:0},
-}).map(([id,place])=>[id,{...place,x:place.x>=8970?nocturneLaneX(place.x):place.x<8250?diagonLaneX(place.x):place.x}])));
+}).map(([id,place])=>[id,{...place,x:place.x>=8970?nocturneLaneX(place.x):place.x<8250?diagonLaneX(place.x):place.x}])),...DIAGON_CAROL_STOPS});
 
 export const ALLEY_RESIDENTS = Object.freeze([
  {
@@ -205,6 +205,7 @@ export const ALLEY_RESIDENTS = Object.freeze([
  ...DIAGON_VISITING_WIZARDS,
  ...DIAGON_VISITING_ADVENTURERS,
  ...DIAGON_VISITING_CREATURES,
+ ...DIAGON_CAROL_RESIDENTS,
 ]);
 
 export const ALLEY_SOCIAL_EXCHANGES={
@@ -220,4 +221,5 @@ export const ALLEY_SOCIAL_EXCHANGES={
  'dara|orin':['Two late parcels, both with blue cord.','I’ve got them. Is the larger one still arguing?'],
  'cass|juniper':['I can try a softer time charm.','Can it skip the hour when the watch argues?'],
  'emmett|isla':['I brought exact change this time.','Put it right here. I’ll watch for your frog.'],
+ ...DIAGON_CAROL_EXCHANGES,
 };

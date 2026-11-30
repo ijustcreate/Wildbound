@@ -1,5 +1,6 @@
 import {requestedCreatureDefaults,upgradeRequestedCreature} from './requested-creature-transfer.mjs';
 import {drawDragonPixels} from './dragon-pixels.mjs';
+import {drawVineJaws,drawVineLeaf,drawVineRoot,drawVineStem} from './vine-pixel-art.mjs';
 import { paintLayers } from "./render-order.mjs";
 import {
   poseAt,
@@ -400,10 +401,10 @@ function makeKeys(kind, action) {
         ];
       const gape =
         action === "windup"
-          ? t * 5
+          ? t * 6
           : action === "bite"
-            ? Math.max(0, 1 - t * 2) * 5
-            : 1 + Math.sin(a) * 0.5;
+            ? t < .6 ? Math.sin(t / .6 * Math.PI / 2) * 6 : Math.max(-2, 6 - (t - .6) * 27)
+            : .5 + Math.sin(a) * .8;
       j.jawTop[2] += gape;
       j.jawBottom[2] -= gape;
       j.leafL[2] = Math.sin(a) * 2;
@@ -718,6 +719,8 @@ export function creatureFrame(kind, a, time, model = creatureMotions[kind]) {
   if (Number.isFinite(a.poseTime)) return a.poseTime * (clip.length - 1);
   if (kind === "trap" && ["snap", "arm"].includes(action))
     return Math.min(7, ((a.age || 0) / 0.5) * 7);
+  if (kind === "vine" && a.spitTime > 0)
+    return Math.max(0,Math.min(1,(.6-a.spitTime)/.6))*(clip.length-1);
   if (action === "throw") return Math.max(0, 1 - (a.throwTime || 0) / 0.5) * 7;
   if (
     kind === "dragon" &&
@@ -1100,64 +1103,14 @@ export function drawCreature(
       if (visible("tongue")) line("jaw", "tongue", 1, "#de6e71");
     });
   } else if (kind === "vine") {
-    add(-100, () => {
-      ellipse(
-        c,
-        p.pelvis.x,
-        p.pelvis.y,
-        s.bodyWidth * 1.5,
-        s.bodyWidth * 0.625,
-        pal.shade,
-      );
-      ellipse(
-        c,
-        p.pelvis.x,
-        p.pelvis.y - 1,
-        s.bodyWidth * 1.125,
-        s.bodyWidth * 0.375,
-        pal.body,
-      );
-    });
-    for (const [a, b] of [
-      ["pelvis", "stem1"],
-      ["stem1", "stem2"],
-      ["stem2", "neck"],
-      ["neck", "head"],
-      ["stem1", "leafL"],
-      ["stem1", "leafR"],
-    ])
-      add((p[a].depth + p[b].depth) / 2, () =>
-        line(
-          a,
-          b,
-          a === "stem1" && b.startsWith("leaf") ? 6 : s.limbWidth + 1,
-          pal.body,
-        ),
-      );
-    add(p.head.depth, () => {
-      ellipse(c, p.head.x, p.head.y, s.headRadius, s.headRadius, pal.face);
-      ellipse(
-        c,
-        p.head.x,
-        p.head.y,
-        s.headRadius * 0.83,
-        s.headRadius * 0.62,
-        pal.outline,
-      );
-      for (const n of ["jawTop", "jawBottom"]) {
-        ellipse(c, p[n].x, p[n].y, s.headRadius, s.headRadius * 0.48, pal.face);
-        const edge = n === "jawTop" ? 1 : -1;
-        for (let x = -6; x <= 6; x += 4)
-          ((c.fillStyle = pal.detail),
-            c.fillRect(
-              Math.round(p[n].x + x),
-              Math.round(p[n].y + edge * 2),
-              2,
-              3,
-            ));
-        ellipse(c, p[n].x - 3, p[n].y - 1, 1.5, 1, pal.detail);
-      }
-    });
+    add(-100,()=>drawVineRoot(c,p.pelvis));
+    for(const [a,b] of [["pelvis","stem1"],["stem1","stem2"],["stem2","neck"],["neck","head"]]){
+      add(-90,()=>drawVineStem(c,p[a],p[b],Math.max(3,s.limbWidth+1)));
+    }
+    for(const leaf of ["leafL","leafR"]){
+      add(-80,()=>drawVineLeaf(c,p.stem1,p[leaf]));
+    }
+    add(p.head.depth,()=>drawVineJaws(c,p,d,s,pal.face));
   } else if (kind === "trap") {
     ellipse(
       c,

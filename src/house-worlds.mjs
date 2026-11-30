@@ -100,7 +100,7 @@ function carryTravelFollowers(g,followers){
  // with the party and place each one beside its owner after the map swap.
  for(const owner of g.players){
   const base=positions.get(owner.id)||{x:owner.x,y:owner.y};
-  for(const pet of [owner.hunterPet,owner.ritualPet])if(pet){
+  for(const pet of [owner.hunterPet,owner.ritualPet,owner.scoobyPet])if(pet){
    const index=counts.get(owner.id)||0;counts.set(owner.id,index+1);
    const angle=index*2.399963229728653,radius=38+Math.floor(index/8)*22;
    pet.x=base.x+Math.cos(angle)*radius;pet.y=base.y+Math.sin(angle)*radius;pet.room=null;pet.pvpTarget=null;

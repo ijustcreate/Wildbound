@@ -7,6 +7,7 @@ import {creatures} from '../src/definitions.mjs';
 import {saveSession,restoreSession} from '../src/session.mjs';
 import {defaultHouse} from '../src/house-design.mjs';
 import {drawHouseFloor,drawHouseWall,drawHouseDoor} from '../src/house-architecture-art.mjs';
+import {houseDoorProgress,setHouseDoorOpen} from '../src/house-door-motion.mjs';
 import {SMOKE_MONSTER_KIND} from '../src/smoke-monster.mjs';
 const make=env=>{const g=new Game(()=>.5);g.seed=1234;g.environment=env||'forest';g.addPlayer('keyboard','Reviewer');g.start();g.openingBoard=false;return g;};
 const pool=[{name:'A',kind:'lion',count:1,hp:100},{name:'B',kind:'bat',count:5,hp:24},{name:'C',kind:'snake',count:4,hp:36},{name:'D',kind:'golem',count:1,hp:200},{name:'Boss',kind:'dragon',count:1,hp:310,weight:20}];
@@ -63,9 +64,27 @@ test('Native House architecture is read-only, balanced and honors saved open doo
  drawHouseFloor(c,h);for(const b of h.walls)if(b.kind!=='window')drawHouseWall(c,b);for(const d of h.doors){drawHouseDoor(c,d);drawHouseDoor(c,{...d,open:true});}
  assert.equal(balance,0);assert.deepEqual(h,saved);assert.ok(calls.filter(c=>c[0]==='fillRect').length>100);assert.ok(calls.some(c=>c[0]==='clip'));
 });
-test('Open doors rotate their complete authored leaf around its hinge',()=>{
- for(const d of [{x:100,y:200,w:96,h:16},{x:300,y:400,w:16,h:96}]){
-  const calls=[],c=new Proxy({save(){},restore(){}},{get:(t,k)=>k in t?t[k]:(...args)=>calls.push([k,...args]),set:(t,k,v)=>(t[k]=v,true)});
-  drawHouseDoor(c,{...d,open:true});assert.ok(calls.some(([k,a])=>k==='rotate'&&a===Math.PI/2));assert.ok(calls.some(([k,x,y,w,h])=>k==='fillRect'&&x===0&&y===0&&w===d.w&&h===d.h));
+test('Both wide gate leaves keep their hinges on the actual fence posts as they open together',()=>{
+ const gate={kind:'gate',x:100,y:200,w:128,h:16};
+ const transforms=[];
+ const c=new Proxy({transform:(...args)=>transforms.push(args)},{get:(t,k)=>t[k]||(()=>{}),set:(t,k,v)=>(t[k]=v,true)});
+ drawHouseDoor(c,gate,{progress:.5});
+ assert.equal(transforms.length,2);
+ assert.deepEqual(transforms.map(parts=>parts.slice(4)),[[105,212],[223,212]]);
+ assert.ok(transforms[0][0]>0&&transforms[1][0]<0,'leaves rotate away from the central seam');
+ assert.ok(transforms.every(parts=>parts[1]>0),'leaves open on the same side of the fence');
+});
+
+test('House door animations reverse from their current pose and remain outside saved state',()=>{
+ for(const kind of ['door','gate','garage']){
+  const d={kind,open:false};
+  setHouseDoorOpen(d,true,3);
+  const middle=houseDoorProgress(d,3.12);
+  assert.ok(middle>0&&middle<1);
+  assert.deepEqual(structuredClone(d),{kind,open:true});
+  assert.equal(houseDoorProgress(structuredClone(d),3.12),1,'a loaded door resumes its saved end state');
+  setHouseDoorOpen(d,false,3.12);
+  assert.equal(houseDoorProgress(d,3.12),middle);
+  assert.equal(houseDoorProgress(d,4),0);
  }
 });

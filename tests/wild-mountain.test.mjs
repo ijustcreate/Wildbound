@@ -12,7 +12,7 @@ import {mysteryVisitors} from '../src/mystery-inc.mjs';
 import {npcDialogueView,npcDialogueAction} from '../src/npc-quests.mjs';
 import {PIRATE_SHIP_LAYOUT,pirateShip,movePirateShipPlayer,syncPirateShipPlayer} from '../src/pirate-ship.mjs';
 import {WILLY_CHAIR,WILLY_EYEPATCH,WRECK_TREASURE_TABLE} from '../src/pirate-wreck-treasure.mjs';
-import {count} from '../src/items.mjs';
+import {count,give} from '../src/items.mjs';
 
 function wilds(){
  const g=new Game(()=>.5);g.addPlayer('keyboard');g.persist=()=>{};
@@ -39,12 +39,33 @@ test('Mystery Inc. investigates the coast, and any explorer can inspect Willy on
   assert.match(trainPrompt(g,p),/TALK TO/);
   assert.equal(wildLandsSurface(g.trainTest.design,p.x,p.y),'grass');
   step(g,{interact:true});step(g);
-  assert.equal(npcDialogueView(g,p).npc.name,npc.name);
+  const greeting=npcDialogueView(g,p);
+  assert.equal(greeting.npc.name,npc.name);
+  assert.ok(!greeting.choices.some(choice=>choice.action==='give-scooby-snack'));
+  if(npc.dog)assert.match(greeting.text,/^Ruh-roh/);
   npcDialogueAction(g,p,'choice:0');
   assert.equal(npcDialogueView(g,p).text,npc.clue);
+  if(npc.dog)assert.match(npcDialogueView(g,p).text,/^Right below deck/);
   npcDialogueAction(g,p,'close');
   step(g);
  }
+ const scooby=mysteryVisitors(g).find(npc=>npc.dog);
+ assert.ok(give(p.inventory,'scooby_snack'));
+ Object.assign(p,{x:scooby.x,y:scooby.y+8});
+ step(g,{interact:true});step(g);
+ const offer=npcDialogueView(g,p).choices.findIndex(choice=>choice.action==='give-scooby-snack');
+ assert.ok(offer>=0);
+ npcDialogueAction(g,p,'choice:'+offer);
+ assert.match(npcDialogueView(g,p).text,/^Ranks for the snack/);
+ assert.equal(count(p,'scooby_snack'),0);
+ assert.equal(count(p,'scooby_whistle'),1);
+ assert.equal(p.scoobyPet?.owner,p.id);
+ assert.ok(!mysteryVisitors(g).some(npc=>npc.dog));
+ npcDialogueAction(g,p,'give-scooby-snack');
+ assert.equal(count(p,'scooby_whistle'),1);
+ npcDialogueAction(g,p,'close');
+ step(g);
+
  Object.assign(p,{x:HOLLOW_GATE.x,y:HOLLOW_GATE.y,invuln:999});
  step(g,{interact:true});step(g);
  assert.equal(g.trainTest.design.activeRoom,HOLLOW_ROOM);

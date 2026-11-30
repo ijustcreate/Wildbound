@@ -39,3 +39,60 @@
  .hero-panel.npc-dialogue-session button.npc-dialogue-choice:not(:disabled) .npc-dialogue-choice-detail {grid-column:3;}
 }
 @container npc-dialogue (max-width:400px){.hero-panel.npc-dialogue-session .npc-dialogue{grid-template-columns:50px minmax(0,1fr);gap:4px 8px}.hero-panel.npc-dialogue-session .npc-dialogue-heading h2{font-size:16px}.hero-panel.npc-dialogue-session .npc-dialogue-text{font-size:13px}}
+
+#hero-overlays .hero-panel.npc-dialogue-session:has(>.floo-invite-dialogue) {
+  height:auto!important;
+  container:floo-invite / inline-size;
+  background:linear-gradient(145deg,#1e4234d9,#132825eb 72%),url('../assets/settings-wood.png') center/cover!important;
+  border-color:#18241b!important;
+  outline-color:#8da984;
+}
+#hero-overlays .split-player-pane:has(>.hero-panel>.floo-invite-dialogue) {
+  background:none;
+  pointer-events:none;
+}
+#hero-overlays .floo-invite-dialogue .npc-dialogue-subtitle {color:#b6ceb2!important;}
+.hero-panel.npc-dialogue-session .floo-invite-dialogue .npc-dialogue-portrait {
+  background:radial-gradient(ellipse at 50% 59%,#649b6966,#172b2600 72%)!important;
+}
+#hero-overlays .floo-invite-dialogue button.npc-dialogue-choice:is(.selected,:focus-visible) {
+  background:linear-gradient(90deg,#e1ebba,#aec493)!important;
+  border-color:#35563d!important;
+}
+#hero-overlays .floo-invite-dialogue .npc-dialogue-help {color:#b8ccba!important;}
+@container floo-invite (max-width:290px) {
+  #hero-overlays .hero-panel .floo-invite-dialogue {grid-template-columns:minmax(0,1fr)!important;}
+  #hero-overlays .floo-invite-dialogue .npc-dialogue-cast {position:absolute;top:9px;left:9px;width:27px;}
+  #hero-overlays .floo-invite-dialogue .npc-dialogue-body {grid-column:1;padding-right:1px;}
+  #hero-overlays .floo-invite-dialogue .npc-dialogue-heading {padding-left:28px;}
+  #hero-overlays .floo-invite-dialogue .npc-dialogue-heading h2 {font-size:15px;overflow-wrap:normal;}
+  #hero-overlays .floo-invite-dialogue .npc-dialogue-text {font-size:12px;}
+  #hero-overlays .floo-invite-dialogue .npc-dialogue-choices {
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:6px;
+  }
+}
+#hero-overlays .hero-panel.twilight-reality-panel.npc-dialogue-session:has(>.twilight-mumble-dialogue) {
+  --dialogue-frame: none;
+  background: linear-gradient(130deg, #232038, #151627) !important;
+  border: 1px solid #75618f !important;
+  border-image: none !important;
+  outline-color: #75618f !important;
+}
+.hero-panel.npc-dialogue-session .twilight-mumble-dialogue .npc-dialogue-person {
+  background: #232138 !important;
+  border-color: #63557e !important;
+}
+.hero-panel.npc-dialogue-session .twilight-mumble-dialogue .npc-dialogue-portrait {
+  filter: grayscale(.75) sepia(.22) hue-rotate(225deg) brightness(.82);
+  opacity: .72;
+}
+.hero-panel.npc-dialogue-session .twilight-mumble-dialogue .npc-dialogue-heading h2,
+.hero-panel.npc-dialogue-session .twilight-mumble-dialogue .npc-dialogue-text { color: #e9def4; }
+#hero-overlays .hero-panel.twilight-reality-panel.npc-dialogue-session .twilight-mumble-dialogue button.npc-dialogue-choice.selected {
+  background: linear-gradient(90deg, #493c65, #302943) !important;
+  border-color: #876ca7 !important;
+  border-image: none !important;
+  box-shadow: inset 2px 0 #bfa0e1 !important;
+}

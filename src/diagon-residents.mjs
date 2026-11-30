@@ -9,6 +9,9 @@ import { drawPixelRecipe } from './pixel-recipe-canvas.mjs';
 import { DARK_WIZARD_WARNING,maskWearers,stationaryWizardWarning,tickDarkWizardAlarm,tickStationaryWizardAlarms } from './dark-wizard-reactions.mjs';
 import {clearFortescuePose,fortescueResidentStart,tickFortescueResident,visitingFortescue} from './diagon-ice-cream-residents.mjs';
 import {diagonLaneX,nocturneLaneX} from './alley-street-layout.mjs';
+import {carolMuppetFit} from './diagon-carol-muppet-art.mjs';
+import {drawWorldSpeech} from './pixel-chat.mjs';
+import {PLAYER_RENDER_SIZE} from './render-settings.mjs';
 
 export const ALLEY_RESIDENT_DAY = 480;
 const TALK_REACH = 68, TALK_HOLD = 100, RESIDENT_RADIUS = 7;
@@ -16,7 +19,7 @@ const WEST_LANE = diagonLaneX(7870), EAST_LANE = diagonLaneX(8120), CROSS_STREET
 const BRANCH_GATE = {x:diagonLaneX(8140),y:5225}, BRANCH_CORNER = {x:nocturneLaneX(9040),y:5225};
 const dist = (a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const inAlley = g=>g.trainTest?.design.activeRoom==='diagon';
-export const alleyResidentsFor = g=>[...(g.trainTest?.alleyVisitors||[]),...(g.trainTest?.gardenVisitors||[])];
+export const alleyResidentsFor = g=>g.trainTest?.activeTwilightReality?[]:[...(g.trainTest?.alleyVisitors||[]),...(g.trainTest?.gardenVisitors||[])];
 const places = {...ALLEY_RESIDENT_PLACES,...GARDEN_RESIDENT_PLACES,
  flourishStudy:{x:diagonLaneX(8210),y:4246,name:'Flourish & Blotts',routine:'read',faceX:1,faceY:0,fixed:true},
 };
@@ -126,8 +129,10 @@ function makeResident(resident,index,time,blocked,gardenResident=false,iceCreamS
   ...(elf?{goblinRole:'diagon-helper'}:{}),
   ...(resident.visitorCreature?{visitorCreature:true}:{}),
   ...(resident.visitorForm?{visitorForm:resident.visitorForm}:{}),
+  ...(resident.carolKind?{carolKind:resident.carolKind}:{}),
   ...(resident.shoulderBroom?{shoulderBroom:resident.shoulderBroom}:{}),
   ...(gardenResident?{gardenResident:true}:{}),
+  ...(resident.silent?{silent:true}:{}),
  };
 }
 
@@ -199,7 +204,7 @@ function gardenRoutine(actor,time){
 
 function matchingTalk(g,p,reach=TALK_HOLD){
  if(!inAlley(g)||p.hp<=0||p.room||p.trainRide||!p.ui?.alleyResident||p.ui.ownerDevice!==p.device)return null;
- return alleyResidentsFor(g).find(actor=>actor.id===p.ui.alleyResident&&!actor.darkWizardAlarm&&dist(actor,p)<=reach);
+ return alleyResidentsFor(g).find(actor=>actor.id===p.ui.alleyResident&&!actor.silent&&!actor.darkWizardAlarm&&dist(actor,p)<=reach);
 }
 
 export function tickAlleyResidents(g,dt,blocked,nearStationaryWizard,iceCreamShop){
@@ -228,6 +233,7 @@ export function tickAlleyResidents(g,dt,blocked,nearStationaryWizard,iceCreamSho
    actor.moving=false;actor.moveSpeed=0;actor.movementGait='idle';
    clearFortescuePose(actor,time);
    if(actor.gardenResident)clearGardenRoutine(actor);
+   if(actor.silent)continue;
    if((wearers.length||actor.darkWizardAlarm)&&tickDarkWizardAlarm(actor,wearers,time,dt,blocked,RESIDENT_RADIUS,p=>segmentClear(actor,p,blocked))){
     if(companions.has(actor.id))for(const p of g.players)if(p.ui?.alleyResident===actor.id){p.ui=null;p.consumeInput=true;}
     continue;
@@ -246,8 +252,9 @@ export function tickAlleyResidents(g,dt,blocked,nearStationaryWizard,iceCreamSho
   .sort((a,b)=>a.lastSocialAt-b.lastSocialAt);
  const pairs=[];
  for(const [i,a] of available.entries())for(const b of available.slice(i+1)){
-  if(a.place!==b.place||dist(a,b)>58||!segmentClear(a,b,blocked))continue;
-  pairs.push({a,friend:b,exchange:ALLEY_SOCIAL_EXCHANGES[exchangeKey(a,b)]});
+  const exchange=ALLEY_SOCIAL_EXCHANGES[exchangeKey(a,b)];
+  if((a.place!==b.place&&!(a.carolKind&&b.carolKind&&exchange))||dist(a,b)>58||!segmentClear(a,b,blocked))continue;
+  pairs.push({a,friend:b,exchange});
  }
  pairs.sort((a,b)=>Number(!!b.exchange)-Number(!!a.exchange));
  for(const {a,friend,exchange} of pairs){
@@ -267,7 +274,7 @@ export function nearbyAlleyResident(g,p,blocked){
  if(!inAlley(g)||p.hp<=0||p.room||p.trainRide||p.ui)return null;
  let nearest=null,reach=TALK_REACH;
  for(const actor of alleyResidentsFor(g)){
-  if(actor.darkWizardAlarm)continue;
+  if(actor.silent||actor.darkWizardAlarm)continue;
   const distance=dist(actor,p);
   if(distance<reach&&segmentClear(p,actor,blocked)){nearest=actor;reach=distance;}
  }
@@ -275,7 +282,8 @@ export function nearbyAlleyResident(g,p,blocked){
 }
 
 export function openAlleyResidentDialogue(g,p,actor){
- if(!actor||actor.darkWizardAlarm||p.ui)return false;
+ if(g.trainTest?.activeTwilightReality)return false;
+ if(!actor||actor.silent||actor.darkWizardAlarm||p.ui)return false;
  p.ui={shop:'npc-dialogue',ownerDevice:p.device,npcId:actor.id,alleyResident:actor.id,node:'hello',index:0};
  p.consumeInput=true;p.charge=0;p.interactUsed=true;p.moving=false;p.menuRepeat=0;
  if(actor.gardenResident)clearGardenRoutine(actor);
@@ -307,6 +315,7 @@ export function alleyResidentDialogueView(g,p){
  if(npc.place!==destination)route=`I’m on my way to ${place}. Catch me there if you need me.`;
  else if(destination===nextStop)route=`I’m staying at ${place} awhile. Come find me here.`;
  if(npc.fortescueCone)route=`I’m taking my cone for a walk. After that I’m due at ${next}.`;
+ if(npc.carolKind==='christmas-yet-to-come')route=`The spirit turns toward ${place}. A shadow reaches across the road.`;
  const topic=resident.topic;
  const matchLine=resident.id==='lee'?leeResult(g.trainTest.alleyQuidditchResult):'';
  if(node==='hello'){
@@ -371,17 +380,22 @@ export function alleyResidentDialogueAction(g,p,action){
  return true;
 }
 
-export function drawAlleyResidentActivity(c,g,visible){
+export function drawAlleyResidentActivity(c,g,visible,bounds,party=g.players){
  const time=g.trainTest.time,actors=alleyResidentsFor(g);
  for(const actor of actors){
   const age=time-actor.gardenFlourishAt;
   if(!(age>=0&&age<.35)||!visible(actor.x,actor.y,28,60))continue;
   drawPixelRecipe(c,flourish,age*1000,actor.x+actor.faceX*13,actor.y-35-age*16);
  }
- const alarm=actors.find(a=>time<a.darkWizardAlarm?.warningUntil&&visible(a.x,a.y,80,100))||stationaryWizardWarning(g.trainTest,time,visible);
- const actor=alarm||actors.find(a=>a.activity&&time>=(a.activityFrom||0)&&time<a.activityUntil&&visible(a.x,a.y,80,100)&&g.players.some(p=>!p.ui&&dist(a,p)<160));
- if(!actor)return;
+ const onScreen=(x,y)=>visible(x,y,0,0);
+ const alarm=actors.find(a=>time<a.darkWizardAlarm?.warningUntil&&onScreen(a.x,a.y))||stationaryWizardWarning(g.trainTest,time,onScreen);
+ const actor=alarm||actors.find(a=>a.activity&&time>=(a.activityFrom||0)&&time<a.activityUntil&&onScreen(a.x,a.y)&&party.some(p=>!p.ui&&dist(a,p)<160));
+ if(!actor||!bounds)return;
  const line=alarm?DARK_WIZARD_WARNING:actor.activity;
- c.save();c.font='600 10px system-ui';c.textAlign='center';c.lineWidth=3;c.strokeStyle='#251c24';c.fillStyle='#f2d9aa';
- c.strokeText(line,actor.x,actor.y-57);c.fillText(line,actor.x,actor.y-57);c.restore();
+ const size=PLAYER_RENDER_SIZE,fit=carolMuppetFit(actor,time,size);
+ const headY=actor.y-(fit?.lift||0)-.65*(fit?.size??(actor.visitorForm==='elf'?size*.83:size));
+ const avoid=[...party,...actors].filter(other=>other!==actor&&dist(actor,other)<175)
+  .map(other=>({x:other.x-9,y:other.y-44,w:18,h:46}));
+ return drawWorldSpeech(c,{text:line,anchorX:actor.x+(actor.faceX||0)*3,anchorY:headY,bounds,
+  avoid,maxWidth:148,topInset:24,bottomInset:16});
 }

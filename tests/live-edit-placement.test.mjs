@@ -5,6 +5,9 @@ import {enterWildLands} from '../src/wild-lands.mjs';
 import {wildBuildingSubjects,wildLandmarkBuildings} from '../src/wild-landmark-buildings.mjs';
 import {nativeWildBlocked} from '../src/wild-native-biomes.mjs';
 import {applyPlacement,getPlacement,placementOverride,placementTargets,restorePlacementOverrides} from '../src/live-edit-placement.mjs';
+import {hogwartsExteriorBlocked} from '../src/wild-north-geography.mjs';
+import {hogwartsBlocked} from '../src/hogwarts-layout.mjs';
+import {HOGWARTS_DUELLING_CLUB as club} from '../src/hogwarts-duelling-club-layout.mjs';
 
 function wilds(){
  const game=new Game(()=>.4,{deferWorld:true});
@@ -12,6 +15,49 @@ function wilds(){
  assert.ok(enterWildLands(game,{persistent:true,homeStart:true}).ok);
  return game;
 }
+
+test('Hogwarts campus placement moves the front lantern and restores it per expedition',()=>{
+ const game=wilds(),design=game.trainTest.design;
+ const id='hogwarts-campus:lantern:712:685';
+ const original=getPlacement(game,id);
+ const target={x:original.x-37,y:original.y+24};
+ assert.ok(placementTargets(game,{x:original.x,y:original.y-20},'props').some(item=>item.id===id));
+ assert.equal(hogwartsExteriorBlocked(original.x,original.y,1,design),true);
+ assert.equal(applyPlacement(game,id,{x:3380,y:-5196}),false,'the approach must remain open');
+ assert.ok(applyPlacement(game,id,target));
+ assert.equal(hogwartsExteriorBlocked(original.x,original.y,1,design),false);
+ assert.equal(hogwartsExteriorBlocked(target.x,target.y,1,design),true);
+ const reloaded=wilds();
+ assert.deepEqual(getPlacement(reloaded,id),original);
+ restorePlacementOverrides(reloaded,{[id]:placementOverride(game,id,target)});
+ assert.deepEqual(getPlacement(reloaded,id),getPlacement(game,id));
+ const entrance=placementTargets(game,{x:3380,y:-5283},'buildings')
+  .find(item=>item.label==='Hogwarts main entrance');
+ assert.equal(entrance.readOnly,true);
+ assert.equal(applyPlacement(game,entrance.id,target),false);
+});
+
+test('B1 spectator seating can move with its collision while club stations and the ring stay fixed',()=>{
+ const game=wilds(),design=game.trainTest.design;
+ design.activeRoom=club.room;
+ const id='hogwarts-club:duelling-club-bench:87:886',original=getPlacement(game,id);
+ const moved={x:original.x,y:original.y+12};
+ const at=position=>({x:position.x+22,y:position.y+7});
+ const blocked=({x,y})=>hogwartsBlocked(club.room,x,y,0,0,design);
+ assert.ok(placementTargets(game,at(original),'props').some(item=>item.id===id));
+ assert.equal(blocked(at(original)),true);
+ assert.equal(applyPlacement(game,id,{x:club.ring.x+8,y:club.ring.y+8}),false);
+ assert.equal(applyPlacement(game,id,moved),true);
+ assert.equal(blocked(at(original)),false);
+ assert.equal(blocked(at(moved)),true);
+ const signUp=getPlacement(game,'hogwarts-club:'+club.deskId);
+ assert.equal(signUp.readOnly,true);
+ assert.equal(applyPlacement(game,signUp.id,moved),false);
+ const reloaded=wilds();
+ reloaded.trainTest.design.activeRoom=club.room;
+ restorePlacementOverrides(reloaded,{[id]:placementOverride(game,id,moved)});
+ assert.deepEqual(getPlacement(reloaded,id),getPlacement(game,id));
+});
 
 test('live placement leaves Classic and custom railway objects out of the editor',()=>{
  const tree={id:'tree-1',kind:'tree',x:100,y:130};

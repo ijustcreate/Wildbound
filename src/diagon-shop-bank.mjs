@@ -1,6 +1,7 @@
 import {block as b, shape as p, line as l, casework} from './diagon-shop-brush.mjs';
 import {GRINGOTTS_VAULT_OFFSET,gringottsVaultProgress} from './gringotts-vault.mjs';
 import {paintGringottsVault} from './gringotts-vault-art.mjs';
+import {drawLockboxCarriageDoor} from './gringotts-lockbox-art.mjs';
 
 const ink='#36383b', stone='#9c9f97', pale='#d9d0b7', cream='#eee0bd';
 const brass='#b99a61', gleam='#dfc182', mahogany=[ink,'#59433c','#79554b','#a58063','#c49e73'];
@@ -110,6 +111,7 @@ const props=[
   {id:'deposit-drawer-wall',w:63,h:63,x:-67,y:-63,paint:drawers,solid:{width:62,depth:13}},
   {id:'round-vault-door',w:57,h:64,...GRINGOTTS_VAULT_OFFSET,animated:true,
     paint:(c,time,g)=>paintGringottsVault(c,time,g?gringottsVaultProgress(g):0),solid:{width:54,depth:12}},
+  {id:'lockbox-carriage-door',w:30,h:36,x:-43,y:-43,paint:drawLockboxCarriageDoor},
   {id:'coin-trolley',w:47,h:35,x:-78,y:56,paint:trolley,solid:{width:34,depth:13}},
   {id:'bank-quill-and-ink',w:24,h:25,x:-46,y:-27,paint:quill,surface:'marble-teller-desk'},
   {id:'banker-chair',w:24,h:33,x:-63,y:-39,paint:chair,solid:{width:18,depth:11}},

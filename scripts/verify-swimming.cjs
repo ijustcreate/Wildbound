@@ -2,9 +2,10 @@ const {app,BrowserWindow}=require('electron');const fs=require('node:fs'),path=r
 const root=path.resolve(__dirname,'..'),out=path.join(root,'test-output');fs.mkdirSync(out,{recursive:true});
 app.setPath('userData',fs.mkdtempSync(path.join(out,'swimming-')));app.commandLine.appendSwitch('use-angle','swiftshader');app.commandLine.appendSwitch('enable-unsafe-swiftshader');
 app.whenReady().then(async()=>{
- const win=new BrowserWindow({show:false});await win.loadFile(path.join(root,'index.html'));
+ const win=new BrowserWindow({show:false});win.webContents.setAudioMuted(true);await win.loadFile(path.join(root,'index.html'));
  const result=await win.webContents.executeJavaScript(`(async()=>{
- const {drawPlayer,defaultPlayerMotion}=await import('./src/player-motion.mjs');const {drawSwimmer,drawBreath}=await import('./src/swim-render.mjs');const {drawWaterSurface,waterShaderStatus}=await import('./src/water-surface.mjs');const {drawParticleEffect}=await import('./src/particles.mjs');
+ const {drawPlayer,defaultPlayerMotion}=await import('./src/player-motion.mjs');const {drawSwimmer,drawBreath}=await import('./src/swim-render.mjs');const {drawWaterSurface,prepareWaterSurface,waterShaderStatus}=await import('./src/water-surface.mjs');const {drawParticleEffect}=await import('./src/particles.mjs');
+ const waterDeadline=performance.now()+5000;while(!prepareWaterSurface()&&waterShaderStatus()!=='fallback'&&performance.now()<waterDeadline){await new Promise(resolve=>setTimeout(resolve,16));}
  const cv=document.createElement('canvas');cv.width=1000;cv.height=600;const c=cv.getContext('2d');c.imageSmoothingEnabled=false;c.fillStyle='#172c31';c.fillRect(0,0,1000,600);
  const labels=['Surface stroke · reach','Surface stroke · sweep','Dive · shallow','Dive · deep','Entry splash','Breath running low'];
  for(let i=0;i<6;i++){c.save();c.translate((i%3)*330+15,Math.floor(i/3)*295+10);c.scale(3,3);drawWaterSurface(c,{time:2},0,0,100,78);

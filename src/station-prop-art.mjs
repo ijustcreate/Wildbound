@@ -1,9 +1,10 @@
 import {drawOwlCage,drawCagedSnowyOwl} from './snowy-owl-art.mjs';
 import {drawSpriteStackProp} from './sprite-stack-props.mjs';
-export const STATION_LANTERN_GLASS = Object.freeze({x:11, y:-26});
+import {stationLanternGlass,stationLanternPalette} from './station-lantern-style.mjs';
+const defaultLantern={heading:Math.PI/4,color:'amber'};
 // Station study: stepped silhouettes, broad material planes, dark openings.
 // Native pixels remain readable at gameplay size; no bitmap or save replacement.
-export function drawStationCargo(c,kind,x,y,time=0){
+export function drawStationCargo(c,kind,x,y,time=0,lantern){
  const r=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h);},p=(points,col)=>{c.fillStyle=col;const low=Math.floor(Math.min(...points.map(p=>p[1]))),high=Math.ceil(Math.max(...points.map(p=>p[1])));for(let row=low;row<high;row++){const hits=[];for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length],yy=row+.5;if((a[1]<=yy&&b[1]>yy)||(b[1]<=yy&&a[1]>yy))hits.push(a[0]+(yy-a[1])*(b[0]-a[0])/(b[1]-a[1]));}hits.sort((a,b)=>a-b);for(let i=0;i+1<hits.length;i+=2)c.fillRect(Math.round(x+hits[i]),Math.round(y+row),Math.round(hits[i+1])-Math.round(hits[i]),1);}};
  const box=(dx,dy,w,h,front,top,side)=>{p([[dx,dy],[dx+7,dy-5],[dx+w+7,dy-5],[dx+w,dy]],top);p([[dx+w,dy],[dx+w+7,dy-5],[dx+w+7,dy+h-5],[dx+w,dy+h]],side);r(x+dx,y+dy,w,h,front);};
  if(kind==='trunks'){
@@ -35,10 +36,17 @@ export function drawStationCargo(c,kind,x,y,time=0){
   r(x-28,y-6,57,5,'#343d37');r(x-26,y-7,53,2,'#b9a073');r(x+24,y-36,3,31,'#b99861');r(x+18,y-39,9,3,'#e1c28b');
   c.save();c.translate(0,Math.round(bob));box(-22,-27,29,19,'#70473b','#ab7453','#493a32');r(x-17,y-26,3,17,'#c7a36b');r(x+1,y-26,3,17,'#c7a36b');box(-6,-40,20,12,'#63776b','#9ca88c','#3c554c');r(x+1,y-43,7,2,'#343e36');r(x+3,y-38,4,5,'#d6bb87');c.restore();
  }else if(kind==='lantern'){
-  if(drawSpriteStackProp(c,kind,x,y,time))return true;
-  p([[-7,0],[-7,-4],[-3,-7],[-3,-46],[1,-49],[8,-49],[11,-46],[11,-39],[8,-39],[8,-44],[1,-44],[1,-7],[5,-4],[5,0]],'#35453d');r(x-2,y-42,1,35,'#8c9677');
-  p([[1,-37],[5,-42],[13,-42],[18,-37],[17,-34],[16,-22],[19,-19],[0,-19],[3,-23],[3,-34]],'#403e31');
-  r(x+5,y-34,9,11,'#e9ac51');r(x+6,y-33,5,8,'#ffdda0');r(x+7,y-32,2,5,'#fff1bf');r(x+12,y-34,2,13,'#856b42');r(x+2,y-37,15,3,'#b89a60');r(x+1,y-22,17,3,'#a58652');
+  const style=lantern||defaultLantern;
+  if(drawSpriteStackProp(c,kind,x,y,time,style))return true;
+  const glass=stationLanternGlass(style), palette=stationLanternPalette(style.color),gx=x+glass.x,gy=y+glass.y;
+  const metal=`rgb(${palette.metal.join(',')})`,polish=`rgb(${palette.polished.join(',')})`;
+  const postTop=y-61;
+  p([[-7,0],[-7,-4],[-4,-7],[-3,-11],[3,-11],[4,-7],[7,-4],[7,0]],metal);
+  r(x-3,postTop,6,55,metal);r(x-2,postTop+2,1,50,polish);
+  r(Math.min(x,gx)-1,postTop,Math.abs(gx-x)+3,4,metal);r(gx-2,postTop+2,4,Math.max(3,gy-8-postTop),metal);
+  r(gx-7,gy-8,14,17,'#403e31');r(gx-8,gy-10,16,4,'#aa8b59');r(gx-8,gy+6,16,4,'#aa8b59');
+  r(gx-5,gy-5,10,11,`rgb(${palette.glass.join(',')})`);
+  r(gx-3,gy-4,5,8,`rgb(${palette.pale.join(',')})`);r(gx+3,gy-5,1,11,'#856b42');
  }else if(kind==='brazier'){
   for(const dx of[-12,9]){r(x+dx,y-10,3,13,'#3c4139');r(x+dx-2,y+2,7,2,'#687360');}
   p([[-18,-16],[-15,-7],[-9,-3],[10,-3],[16,-8],[19,-16]],'#303c37');p([[-16,-16],[-12,-20],[12,-20],[17,-16],[12,-12],[-11,-12]],'#7f8470');r(x-11,y-17,22,4,'#282d29');

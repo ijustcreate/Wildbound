@@ -3,6 +3,7 @@ import {wildLandsBridgeDeck} from './wild-lands-geography.mjs';
 import {inWildLandmark} from './wild-landmark-buildings.mjs';
 import {wildHash,wildLandsGround,wildLandsSurface,wildLandsSurfaceAt} from './wild-lands-world.mjs';
 import {wildSandTone} from './wild-sand-art.mjs';
+import {hogwartsCampusWalkAt,hogwartsExteriorBlocked,wildLandsTop} from './wild-north-geography.mjs';
 
 const cellSize=32,chunkSize=512;
 const brushOptions=[
@@ -27,16 +28,17 @@ function chunkKey(x,y){
 }
 
 function readCell(train,id){
- if(typeof id!=='string'||!/^\d+,\d+$/.test(id))return null;
+ if(typeof id!=='string'||!/^\d+,-?\d+$/.test(id))return null;
  const [col,row]=id.split(',').map(Number);
  const x=col*cellSize,y=row*cellSize,d=train.design;
- if(x+cellSize>d.width||y+cellSize>d.height)return null;
+ if(y<wildLandsTop(d)||x+cellSize>d.width||y+cellSize>d.height)return null;
  return {id:col+','+row,x,y,size:cellSize};
 }
 
 function dryCell(design,cell){
  const {x,y}=cell,center=cellSize/2;
  if(wildLandsGround(design,x+center,y+center)==='mountain'||inWildLandmark(design,x+center,y+center,center))return false;
+ if(hogwartsCampusWalkAt(x+center,y+center,center)||hogwartsExteriorBlocked(x+center,y+center,center,design))return false;
  // Respect the fine shoreline geometry along with the simulation's tile.
  for(const dx of [1,center,cellSize-1])for(const dy of [1,center,cellSize-1]){
   if(wildLandsSurface(design,x+dx,y+dy)!=='grass'||wildLandsSurfaceAt(design,x+dx,y+dy)!=='grass'||

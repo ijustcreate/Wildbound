@@ -5,26 +5,35 @@ import {wildLandsPathAt} from './wild-lands-geography.mjs';
 import {WILD_LANDS_SITES} from './wild-lands-content.mjs';
 import {WILD_SLIME_HOLLOW} from './wild-slime-hollow-site.mjs';
 import {MOONVEIL_CIRCLE} from './wild-runic-sanctuary-site.mjs';
-import {WILD_LANDS_STOPS,wildLandsGround,wildLandsSurfaceAt} from './wild-lands-world.mjs';
+import {wildLandsGround,wildLandsSurfaceAt} from './wild-lands-world.mjs';
 import {railwaySurface} from './railway-water.mjs';
 import {nearestTrainTrack} from './train-track.mjs';
 import {forestHash,forestNoise,routeDistance,clearingDistance,forestPavingAt} from './forest-landscape.mjs';
 import {boundlessRegionPlan,regionRouteDistance} from './boundless-generation.mjs';
+import {castleIslandGrassAt,castleIslandShoreRegion,wildLandsTop} from './wild-north-geography.mjs';
+import {stationVegetationBlocked} from './wild-station-grounds.mjs';
+import {wildWheatFieldAt} from './wild-wheat-fields.mjs';
+import {wildTrailCover} from './wild-terrain-transitions.mjs';
 export const MEADOW_CHUNK=256;
 export function meadowTerrain(g,x,y){
- if(g.trainTest)return x>=0&&y>=0&&x<g.trainTest.design.width&&y<g.trainTest.design.height?railwaySurface(g.trainTest.design,x,y):null;
+ if(g.trainTest){
+  const d=g.trainTest.design;
+  return x>=0&&y>=wildLandsTop(d)&&x<d.width&&y<d.height?railwaySurface(d,x,y):null;
+ }
  const tx=Math.floor(x/32),ty=Math.floor(y/32);
  if(tx>=0&&ty>=0&&tx<50&&ty<50)return g.terrain[ty*50+tx];
  if(g.mapMode!=='boundless')return null;
  const p=boundlessRegionPlan(g,Math.floor(tx/50),Math.floor(ty/50));
  return p.terrain[((ty%50+50)%50)*50+(tx%50+50)%50];
 }
-export function meadowAllowed(g,x,y,margin=0,bayouBlades=false){
+export function meadowAllowed(g,x,y,margin=0,bayouBlades=false,cultivated=false){
  if(g.trainTest){
   const t=g.trainTest,d=t.design,biome=d.wildLands&&wildLandsGround(d,x,y),bayou=bayouBlades&&biome==='swamp';
-  if(d.wildLands&&(d.activeRoom||!bayou&&!['forest','jungle','house'].includes(biome)||
-   inWildLandmark(d,x,y,margin+12)||wildLandsPathAt(x,y)||
-   WILD_LANDS_SITES.some(s=>s!==WILD_SLIME_HOLLOW&&!s.room&&Math.hypot(s.x-x,s.y-y)<(s===MOONVEIL_CIRCLE?142:300))||WILD_LANDS_STOPS.some(s=>Math.hypot(s.x-x,s.y-y)<550)))return false;
+  const campus=d.wildLands&&!d.activeRoom&&y<0&&castleIslandShoreRegion(x,y);
+  const meadow=campus?castleIslandGrassAt(x,y,margin):bayou||['forest','jungle','house'].includes(biome);
+  if(d.wildLands&&(d.activeRoom||!cultivated&&wildWheatFieldAt(x,y)||!meadow||
+   inWildLandmark(d,x,y,margin+12)||(y<0?wildLandsPathAt(x,y):wildTrailCover(x,y)>.35)||stationVegetationBlocked(d,x,y,margin+6)||
+   WILD_LANDS_SITES.some(s=>s!==WILD_SLIME_HOLLOW&&!s.room&&Math.hypot(s.x-x,s.y-y)<(s===MOONVEIL_CIRCLE?142:300))))return false;
   if(bayou){
    // Leave shallow water and the crowded waterline to the wetland plants.
    const edge=margin+2;

@@ -16,8 +16,10 @@ const STYLES = {
 };
 const styles = Object.keys(STYLES);
 const VARIANTS = 8;
-const WALL_CACHE_LIMIT = styles.length * 15 * VARIANTS;
+const LIMESTONE_CACHE_LIMIT = 384;
+const WALL_CACHE_LIMIT = 15 * VARIANTS + LIMESTONE_CACHE_LIMIT;
 const atlas = new Map();
+const limestoneCliffs = new Map();
 
 // All edge polygons stay inside their original solid cell. Ground at the edge
 // therefore remains readable, even in narrow passages and co-op closeups.
@@ -28,10 +30,109 @@ export function caveEdgeMask(x, y, openAt) {
     (openAt(x - 1, y) ? WEST : 0);
 }
 
+export function caveBackingMask(x, y, openAt) {
+  return (!openAt(x, y - 1) && openAt(x, y - 2) ? NORTH : 0) |
+    (!openAt(x + 1, y) && openAt(x + 2, y) ? EAST : 0) |
+    (!openAt(x, y + 1) && openAt(x, y + 2) ? SOUTH : 0) |
+    (!openAt(x - 1, y) && openAt(x - 2, y) ? WEST : 0);
+}
+
 function seedAt(seed, x, y) {
   let value = (seed | 0) ^ Math.imul(x + 61, 374761393) ^ Math.imul(y + 113, 668265263);
   value = Math.imul(value ^ (value >>> 13), 1274126177);
   return (value ^ (value >>> 16)) >>> 0;
+}
+
+function strata(seed, position, interval, layer) {
+  const index = Math.floor(position / interval), t = position / interval - index;
+  const a = seedAt(seed, index, layer) % 128, b = seedAt(seed, index + 1, layer) % 128;
+  return (a + (b - a) * t) / 127;
+}
+
+function cliffSections(mask, backing, seed, tx, ty) {
+  const sections = [];
+  for (const side of [NORTH, EAST, SOUTH, WEST]) {
+    if (!((mask | backing) & side)) continue;
+    const far = !!(backing & side), horizontal = side === NORTH || side === SOUTH;
+    const positive = side === SOUTH || side === EAST;
+    const edge = (horizontal ? ty : tx) + (positive ? 1 : 0) + (far ? positive ? 1 : -1 : 0);
+    const anchor = seedAt(seed, edge, side), start = (horizontal ? tx : ty) * TILE;
+    const columns = [];
+    for (let i = 0; i < TILE; i++) {
+      const along = start + i, broad = strata(anchor, along, 67, 1), chip = strata(anchor, along, 9, 6);
+      const bedding = strata(anchor, along, 29, 5), mineral = strata(anchor, along, 43, 4);
+      const rise = side === SOUTH ? 42 : side === NORTH ? 11 : 26;
+      const crest = Math.round(rise + broad * (side === NORTH ? 12 : 23) + chip * 4);
+      const toe = 2 + Math.floor(chip * 4), lip = 9 + Math.floor(bedding * 8);
+      const shelf = Math.round(crest * (.50 + bedding * .16));
+      columns.push({along, crest, toe, lip, shelf, bedding, mineral});
+    }
+    sections.push({horizontal, positive, start:far ? TILE : 0, anchor, columns, side});
+  }
+  return sections;
+}
+
+function limestoneFace(section, col, depth, grain) {
+  const {toe, lip, shelf, crest, bedding, mineral, along} = col;
+  if (depth < toe) return depth < 1 || bedding > .65 ? '#202c31' : '#354349';
+  if (depth >= crest - 2) return depth < crest - 1 ? '#2a3940' : '#1d2a33';
+
+  // Fractures wander through the whole stone face and across tile boundaries.
+  const drift = Math.floor(depth * (.10 + bedding * .42)) + Math.floor(strata(section.anchor, depth, 10, 9) * 5);
+  const column = along - drift, joint = ((column % 44) + 44) % 44;
+  const plane = seedAt(section.anchor, Math.floor(column / 44), 18) % 4;
+  const lit = section.side !== EAST && plane > 0;
+  if (joint < 2 && depth > toe + 2 && depth < crest - 4) return lit ? '#2c3b40' : '#253239';
+  if (mineral > .74 && grain < 4 && depth > lip && depth < shelf + 5) return grain === 0 ? '#8d9380' : '#62796e';
+  if (depth === shelf || depth === lip) {
+    if (joint < 8 || grain < 8) return '#4a5b59';
+    return lit ? depth === lip ? '#798778' : '#687e76' : '#596b65';
+  }
+  if (depth === shelf + 1 || depth === lip + 1) return '#313f45';
+  if (depth < lip) return grain < 9 ? '#4e6664' : lit ? '#526462' : '#425458';
+  if (depth < shelf) return grain < 10 ? '#475d5a' : lit ? '#5c7169' : '#435659';
+  return grain < 9 ? '#3e5256' : lit ? '#425557' : '#36474d';
+}
+
+function paintLimestoneCliff(c, mask, backing, seed, tx, ty) {
+  const sections = cliffSections(mask, backing, seed, tx, ty);
+  const rock = STYLES.limestone;
+  c.fillStyle = rock.void;
+  c.fillRect(0, 0, TILE, TILE);
+  for (let y = 0; y < TILE; y++) {
+    let last = rock.void, run = 0;
+    for (let x = 0; x <= TILE; x++) {
+      let color = rock.void;
+      if (x < TILE) {
+        let closest = 1.1;
+        for (const section of sections) {
+          const normal = section.horizontal ? y : x;
+          const depth = (section.positive ? TILE - normal - 1 : normal) + section.start;
+          const col = section.columns[section.horizontal ? x : y];
+          const ratio = depth / col.crest;
+          if (ratio >= closest || depth > col.crest) continue;
+          closest = ratio;
+          const grain = seedAt(seed, Math.floor((tx * TILE + x) / 2), Math.floor((ty * TILE + y) / 2)) % 128;
+          color = limestoneFace(section, col, depth, grain);
+        }
+      }
+      if (color === last) continue;
+      if (last !== rock.void) {
+        c.fillStyle = last;
+        c.fillRect(run, y, x - run, 1);
+      }
+      last = color;
+      run = x;
+    }
+  }
+}
+
+function tileCanvas() {
+  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(TILE, TILE);
+  if (typeof document === 'undefined') return null;
+  const image = document.createElement('canvas');
+  image.width = image.height = TILE;
+  return image;
 }
 
 function wallPoint(side, across, depth) {
@@ -100,38 +201,50 @@ function raster(mask, variant, style) {
   const key = (styles.indexOf(style) * 16 + mask) * VARIANTS + variant;
   let image = atlas.get(key);
   if (image) return image;
-  if (typeof OffscreenCanvas !== 'undefined') image = new OffscreenCanvas(TILE, TILE);
-  else if (typeof document !== 'undefined') {
-    image = document.createElement('canvas');
-    image.width = image.height = TILE;
-  } else return null;
+  image = tileCanvas();
+  if (!image) return null;
   paintStone(image.getContext('2d'), mask, variant, STYLES[style]);
   atlas.set(key, image);
   return image;
 }
 
-export function drawCaveWallCell(c, x, y, size, mask, seed, tx, ty, style = 'limestone') {
+export function drawCaveWallCell(c, x, y, size, mask, seed, tx, ty, style = 'limestone', backing = 0) {
   const color = STYLES[style];
-  if (!mask) {
+  if (!mask && !backing) {
     c.fillStyle = color.void;
     c.fillRect(x, y, size, size);
     return;
   }
+  const limestone = style === 'limestone';
   const variant = (seedAt(seed,tx,ty)>>>14)%VARIANTS;
-  const image = raster(mask, variant, style);
+  let image;
+  if (limestone) {
+    const key = [seed, tx, ty, mask, backing].join(':');
+    image = limestoneCliffs.get(key);
+    if (image) limestoneCliffs.delete(key);
+    else {
+      image = tileCanvas();
+      if (image) paintLimestoneCliff(image.getContext('2d'), mask, backing, seed, tx, ty);
+    }
+    if (image) {
+      if (limestoneCliffs.size >= LIMESTONE_CACHE_LIMIT) limestoneCliffs.delete(limestoneCliffs.keys().next().value);
+      limestoneCliffs.set(key, image);
+    }
+  } else image = raster(mask, variant, style);
   if (image) {
     c.imageSmoothingEnabled = false;
     c.drawImage(image, x, y, size, size);
   } else {
     c.save();c.beginPath();c.rect(x,y,size,size);c.clip();
     c.translate(x,y);c.scale(size/TILE,size/TILE);
-    paintStone(c, mask, variant, color);
+    if (limestone) paintLimestoneCliff(c, mask, backing, seed, tx, ty);
+    else paintStone(c, mask, variant, color);
     c.restore();
   }
 }
 
 export function caveWallCacheStats() {
-  return {surfaces: atlas.size, limit: WALL_CACHE_LIMIT};
+  return {surfaces: atlas.size + limestoneCliffs.size, limit: WALL_CACHE_LIMIT};
 }
 
 // The opt-in smooth-contour study paints the same bands from its distance

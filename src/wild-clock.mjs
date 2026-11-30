@@ -21,28 +21,30 @@ export function wildClockReading(g) {
 
 export function drawWildClock(ctx, g, right, bottom, mapWidth) {
   const {time, phase, progress} = wildClockReading(g);
-  const {label, color} = PHASES[phase];
+  const twilight = g.trainTest?.activeTwilightReality === true;
+  const {label, color} = twilight ? {label: 'Twilight', color: '#cdb4f9'} : PHASES[phase];
   const width = Math.max(84, Math.round(mapWidth));
   const left = Math.round(right) - width;
   const top = Math.round(bottom) - 22;
 
   ctx.save();
-  ctx.fillStyle = '#162b27f2';
+  ctx.fillStyle = twilight ? '#242037f2' : '#162b27f2';
   ctx.fillRect(left, top, width, 22);
-  ctx.fillStyle = '#726b4d';
+  ctx.fillStyle = twilight ? '#675687' : '#726b4d';
   ctx.fillRect(left, top, width, 1);
   ctx.textBaseline = 'middle';
   ctx.font = 'bold 9px monospace';
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#f8efd7';
+  ctx.fillStyle = twilight ? '#ede3ff' : '#f8efd7';
   ctx.fillText(time, left + 6, top + 8);
   ctx.font = '8px monospace';
   ctx.textAlign = 'right';
   ctx.fillStyle = color;
   ctx.fillText(label, left + width - 6, top + 8);
-  ctx.fillStyle = '#465450';
+  ctx.fillStyle = twilight ? '#48415c' : '#465450';
   ctx.fillRect(left + 6, top + 16, width - 12, 2);
   ctx.fillStyle = color;
   ctx.fillRect(left + 6, top + 16, 1 + Math.floor(progress * (width - 13)), 2);
   ctx.restore();
+  return { x:left, y:top, width, height:22 };
 }

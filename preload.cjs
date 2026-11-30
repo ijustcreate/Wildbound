@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld("desktop", {
   loadProfiles: () => ipcRenderer.invoke("profiles-load"),
   loadSession: (mode) => ipcRenderer.invoke("session-load", mode),
   saveSession: (data,mode) => ipcRenderer.invoke("session-save", data, mode),
+  saveSessionJson: (body,mode) => ipcRenderer.invoke("session-save", body, mode),
   saveProfiles: (data) => ipcRenderer.invoke("profiles-save", data),
   hostRoom: () => ipcRenderer.invoke("room-host"),
   joinRoom: (address, name) => ipcRenderer.invoke("room-join", address, name),
@@ -32,4 +33,13 @@ contextBridge.exposeInMainWorld("desktop", {
   fullscreen: () => ipcRenderer.invoke("fullscreen"),
   claimController: (key) => ipcRenderer.invoke("controller-claim", key),
   releaseController: (key) => ipcRenderer.invoke("controller-release", key),
+  nothingDesktop: {
+    geometry: () => ipcRenderer.invoke('wildbound-nothing:geometry'),
+    onGeometry: callback => ipcRenderer.on('wildbound-nothing:geometry', (_event, geometry) => callback(geometry)),
+    onDrag: callback => {
+      ipcRenderer.on('wildbound-nothing:drag', (_event, drag) => callback(drag));
+    },
+    shape: (holes, protectedRects) => ipcRenderer.send('wildbound-nothing:shape', holes, protectedRects),
+    overlay: frame => ipcRenderer.send('wildbound-nothing:overlay', frame),
+  },
 });

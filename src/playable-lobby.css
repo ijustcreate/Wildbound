@@ -106,6 +106,12 @@ body[data-screen="lobby"] #hero-overlays{position:fixed;inset:104px 24px 28px}
 .lobby-player-panel.delete-confirmation .danger{background:linear-gradient(#c78370,#9c5147);color:#fff7e9;border-color:#e4a28d}
 .lobby-player-panel.delete-confirmation .danger.lobby-focus{outline-color:#ffdc8c}
 @media(max-height:680px){.lobby-player-panel.character-select,.lobby-player-panel.delete-confirmation{padding:10px 13px;gap:4px}.lobby-player-panel.character-select>h2{font-size:22px}.lobby-character-stage{min-height:100px}.lobby-player-panel.character-select>button{min-height:30px;padding:4px 8px}.lobby-player-panel.character-select>.choice-new,.lobby-player-panel.character-select>.choice-close{margin-top:3px}}
+.lobby-player-panel.character-select.empty-chooser{padding:12px 14px;gap:6px}
+.lobby-player-panel.empty-chooser>h2{font-size:23px;margin:0 0 1px}
+.lobby-player-panel.empty-chooser .lobby-character-stage{min-height:102px;max-height:164px}
+.lobby-player-panel.empty-chooser .lobby-character-stage::after{width:84px;height:12px;bottom:8px}
+.lobby-player-panel.empty-chooser>:is(.choice-new,.choice-close){min-height:35px;margin-top:0}
+.lobby-player-panel.empty-chooser>.lobby-error:empty{display:none}
 @media(prefers-reduced-motion:reduce){.lobby-player-panel{transition-duration:.01ms}}
 .lobby-player-panel.creation-menu{overflow:hidden;gap:4px}
 .lobby-player-panel.creation-menu .creation-body{flex:1 1 auto;overflow:hidden;gap:5px}

@@ -21,3 +21,11 @@ export function sharedRoomCamera(players,width,height,preferredZoom=2.6){
  const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
  return {focus:{roomX:(minX+maxX)/2,roomY:(minY+maxY)/2},zoom:Math.max(.1,Math.min(preferredZoom,width/(maxX-minX+100),height/(maxY-minY+110)))};
 }
+
+export function fixedRoomCamera(focus,width,height,zoom,bounds){
+ const center=(point,start,span,view)=>{
+  const half=view/(2*zoom);
+  return half*2>=span?start+span/2:Math.max(start+half,Math.min(start+span-half,point));
+ };
+ return {x:center(focus.x,bounds.x,bounds.width,width),y:center(focus.y,bounds.y,bounds.height,height),zoom};
+}

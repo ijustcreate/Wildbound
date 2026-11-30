@@ -2,6 +2,8 @@ import {drawJungleFern,fernAccentGroup} from './fern-art.mjs';
 import {vegetationWindStrength} from './vegetation-motion.mjs';
 import {forestHash as hash, forestNoise as noise, forestWind, clearingDistance, routeDistance,forestPavingAt} from './forest-landscape.mjs';
 import {addPixelShadowPolygon} from './pixel-shadow.mjs';
+import {drawNativeSnow} from './native-ice-art.mjs';
+import {drawDesertSand} from './desert-art.mjs';
 
 const rect = (c, x, y, w, h, color) => {
   c.fillStyle = color; c.fillRect(Math.round(x), Math.round(y), Math.ceil(w), Math.ceil(h));
@@ -156,31 +158,51 @@ function stoneBlock(c, x, y, w, h, seed) {
     rect(c, x + 2, y + h - 4, w * .6, 3, '#657e47'); rect(c, x + 3, y + h - 3, w * .3, 1, '#a1ad64');
   }
 }
-function drawPillarCapGrass(c,left,top,width,depth,seed) {
-  const x=Math.round(left)+5,y=Math.round(top)+5,w=Math.floor(width)-10,h=Math.floor(depth)-12;
-  if(w<9||h<8)return;
-  const [root,shade,grass,light]=grassColors.slice(1,5);
-  // The uneven sod sits inside the lit stone rim.
-  rect(c,x+2,y,w-4,1,shade);
-  rect(c,x,y+1,w,h-2,shade);
-  rect(c,x+2,y+h-1,w-4,1,root);
-  for(let row=0;row<h-3;row+=5)for(let col=0;col<w-4;col+=7){
-    const tone=hash(seed+row,col);
-    if(tone<.3)continue;
-    const px=x+1+col,py=y+1+row,run=Math.min(5,w-col-2);
-    rect(c,px,py,run,2,tone>.68?grass:root);
-    rect(c,px+1,py+2,run-2,1,tone>.68?grass:root);
+function drawRuinCap(c,left,top,p) {
+  const x=Math.round(left)+4,y=Math.round(top)+4,w=Math.floor(p.width)-8,h=Math.floor(p.depth)-10,seed=p.seed||0;
+  if(w<12||h<8)return;
+  const cap=p.capTerrain||'grass';
+  c.save();c.beginPath();
+  for(let row=0;row<h;row+=2){
+    const rim=row===0||row+2>=h?3:1;
+    const insetLeft=rim+Math.floor(hash(seed+8,row*.32)*3);
+    const insetRight=rim+Math.floor(hash(seed-13,row*.32)*4);
+    c.rect(x+insetLeft,y+row,w-insetLeft-insetRight,Math.min(2,h-row));
   }
-  for(let row=5;row<h-1;row+=7)for(let col=4;col<w-4;col+=8){
-    const tone=hash(seed+col,row);
-    if(tone<.17)continue;
-    const px=x+col+(tone>.66?1:0),py=y+row,lean=tone>.5?1:-1;
-    rect(c,px-2,py,5,2,root);
-    rect(c,px-1,py-2,3,2,grass);
-    rect(c,px+lean*2,py-3,1,3,grass);
-    rect(c,px,py-3,1,2,light);
-    if(tone>.48)rect(c,px-lean,py-4,1,1,light);
+  c.clip();
+  if(cap==='snow'){
+    for(let row=0;row<h;row+=32)for(let col=0;col<w;col+=32)drawNativeSnow(c,x+col,y+row,col+seed,row+seed);
+    for(let col=1;col<w;col+=7){
+      const edge=y+h-Math.round(hash(col,seed)*3);
+      rect(c,x+col,edge-2,6,3,'#a6c1cc');
+      rect(c,x+col,edge-4,4,2,'#ecf5f4');
+    }
+  }else if(cap==='sand'){
+    drawDesertSand(c,seed,seed,w,h,42,seed-x,seed-y);
+    for(let col=3;col<w;col+=8){
+      const row=3+Math.floor(h*.22+Math.sin(col*.14+seed)*h*.24),length=3+Math.floor(hash(col,seed)*4);
+      rect(c,x+col,y+row,length,1,'#efd39c');
+      rect(c,x+col+1,y+row+1,length,1,'#b89263');
+    }
+  }else{
+    const [root,shade,grass,light]=grassColors.slice(1,5);
+    rect(c,x,y,w,h,shade);
+    for(let row=0;row<h;row+=4)for(let col=0;col<w;col+=5){
+      const tone=noise(col*.12,row*.17,seed),px=x+col,py=y+row;
+      rect(c,px,py,5,3,tone>.5?grass:tone<.33?root:shade);
+      if(tone>.56)rect(c,px+1,py+2,2,2,grass);
+    }
+    for(let row=5;row<h;row+=5)for(let col=3;col<w;col+=6){
+      const sprout=hash(seed+col,row),px=x+col+Math.floor(sprout*4),py=y+row,side=sprout>.5?1:-1;
+      if(sprout<.26)continue;
+      rect(c,px-2,py,5,2,root);
+      rect(c,px-1,py-2,3,2,grass);
+      rect(c,px+side*2,py-3,1,3,grass);
+      rect(c,px-side,py-3,1,2,light);
+      if(sprout>.59)rect(c,px,py-4,1,2,grass);
+    }
   }
+  c.restore();
 }
 
 export function drawForestRuin(c, p) {
@@ -199,14 +221,7 @@ export function drawForestRuin(c, p) {
   rect(c, left - 3, top + p.depth - 3, p.width + 6, 6, '#acb399');
   rect(c, left - 3, top + p.depth + 3, p.width + 6, 3, '#526564');
   polygon(c, [[left, top], [left + p.width, top + 2], [left + p.width + 3, top + p.depth - 3], [left - 3, top + p.depth - 3]], '#a7af8b');
-  if (p.shape === 'pillar' || p.grassCap) drawPillarCapGrass(c,left,top,p.width,p.depth,p.seed);
-  else {
-    rect(c, left + 5, top + 3, p.width - 10, Math.max(4, p.depth - 10), '#7f9958');
-    for (let i = 0; i < p.width * .65; i++) {
-      const x = left + hash(i, p.seed) * p.width, y = top + hash(p.seed, i) * (p.depth - 3);
-      rect(c, x, y, 1, 2 + hash(i, 3) * 4, i % 3 ? '#b9c47e' : '#526f45');
-    }
-  }
+  drawRuinCap(c,left,top,p);
   if (p.shape === 'shrine') {
     rect(c, p.x - 12, top + p.depth + 13, 24, Math.max(12, p.height - 19), '#304c49');
     rect(c, p.x - 5, top + p.depth + 17, 10, 10, '#a3aa94');

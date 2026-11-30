@@ -1,8 +1,30 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ITEMS } from "../src/items.mjs";
+import { ITEMS, RARITIES } from "../src/items.mjs";
 import { ITEM_ART_TYPES, paintItem } from "../src/item-art.mjs";
 import { Game, CENTER } from "../src/core.mjs";
+import { drawLootDropGlow } from "../src/gameplay-fx.mjs";
+
+test("Loot drop beams keep the rarity color and a low, narrow footprint", () => {
+  const calls = [];
+  const c = {
+    globalAlpha: 1,
+    save() { this.savedAlpha = this.globalAlpha; },
+    restore() { this.globalAlpha = this.savedAlpha; },
+    fillRect(x,y,w,h) { calls.push({x,y,w,h,alpha:this.globalAlpha,color:this.fillStyle}); }
+  };
+  for (const rarity of ["rare", "unique", "legendary"]) {
+    calls.length = 0;
+    drawLootDropGlow(c, rarity, 80, 70, 12, 321);
+    assert.ok(calls.length > 0 && calls.length <= 6);
+    assert.ok(calls.every(p => p.color === RARITIES[rarity] && p.alpha <= .42));
+    assert.ok(calls.every(p => p.x >= 74 && p.x + p.w <= 87 && p.y >= 43 && p.y + p.h <= 72));
+    assert.equal(c.globalAlpha, 1);
+  }
+  calls.length = 0;
+  drawLootDropGlow(c, "common", 80, 70, 12, 321);
+  assert.equal(calls.length, 0);
+});
 test("Every item has a unique transparent pixel silhouette within its 24px cell", (t) => {
   const Canvas = globalThis.OffscreenCanvas, Data = globalThis.ImageData;
   t.after(() => {

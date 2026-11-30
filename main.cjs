@@ -1,4 +1,5 @@
-const { app, BrowserWindow, ipcMain, dialog, shell } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog, shell, screen } = require("electron");
+const { installWildboundDesktopNothing } = require('./wildbound-desktop-nothing.cjs');
 const path = require("node:path");
 const fs = require("node:fs");
 const { createHash, randomUUID } = require("node:crypto");
@@ -15,7 +16,9 @@ const worldsSmoke=process.argv.includes('--worlds-smoke-test');
 const shadowPipelineSmoke=process.argv.includes('--shadow-pipeline-smoke-test');
 const bootSmoke = process.argv.includes('--boot-smoke-test')||worldsSmoke;
 const qaRemediationSmoke = process.argv.includes('--qa-remediation-smoke-test');
-const testMode = bootSmoke || shadowPipelineSmoke || qaRemediationSmoke || process.argv.includes('--smoke-test');
+const nothingFocusSmoke = process.argv.includes('--nothing-focus-smoke-test');
+const nothingSmoke = nothingFocusSmoke || process.argv.includes('--nothing-smoke-test');
+const testMode = bootSmoke || shadowPipelineSmoke || qaRemediationSmoke || nothingSmoke || process.argv.includes('--smoke-test');
 const preview = process.argv.includes('--preview');
 if (preview) app.setPath('userData', path.join(app.getPath('appData'), 'Wildbound Night Hunt Preview'));
 let releaseControllerClaims = () => {};
@@ -115,7 +118,7 @@ app.whenReady().then(async () => {
       nodeIntegration: false,
       sandbox: true,
       backgroundThrottling: false,
-      offscreen: process.argv.includes("--smoke-test"),
+      offscreen: (nothingSmoke && !nothingFocusSmoke) || process.argv.includes("--smoke-test"),
     },
   });
   window.setMenuBarVisibility(false);
@@ -132,6 +135,7 @@ app.whenReady().then(async () => {
   window.on('page-title-updated', event => { if(preview)event.preventDefault(); });
   if (testMode)
     window.webContents.setAudioMuted(true);
+  installWildboundDesktopNothing({ gameWindow: window, BrowserWindow, screen, ipcMain });
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event, url) => {
     if (!url.startsWith("file://")) event.preventDefault();
@@ -226,7 +230,9 @@ app.whenReady().then(async () => {
     return store.restore(recoveryFiles[kind], kind);
   });
   await window.loadFile("index.html");
-  if(qaRemediationSmoke)
+  if(nothingSmoke)
+    await require('./scripts/verify-nothing-game.cjs')({window,testOutput,app,focusOnly:nothingFocusSmoke});
+  else if(qaRemediationSmoke)
     await require('./scripts/verify-qa-remediation.cjs')({window,testOutput,app});
   else if(shadowPipelineSmoke)
     await require('./scripts/shadow-pipeline-smoke.cjs')({window,testOutput,app});

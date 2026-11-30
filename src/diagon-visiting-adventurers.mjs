@@ -108,26 +108,19 @@ export const DIAGON_VISITING_CREATURES=[
    ['Hold up a shiny coin.','Its paws spring up together. It keeps watching the coin long after you’ve put it away.'],
    ['Hold out an empty hand.','It checks between each finger and settles back down disappointed.']),
  },
- {
-  id:'fawkes',name:'Fawkes',title:'Phoenix',visitorCreature:true,speed:27,
-  stops:['wands','fountain','wands','fountain'],
-  greeting:'Warm air stirs above the paving. The phoenix watches you with one bright eye.',
-  question:'Listen to the phoenix.',
-  story:'Fawkes lets out two low notes. A little warmth lingers after the sound fades.',
-  social:'A bright note carries over the paving.',
-  topic:exchange('Spend a moment with Fawkes','A few gold sparks drift out of the folds of the phoenix’s wings.',
-   ['Wait quietly.','Fawkes settles, and the sparks fade one by one.'],
-   ['Hum back to the bird.','Fawkes answers a note higher and flicks the long end of his tail.']),
- },
- {
-  id:'buckbeak',name:'Buckbeak',title:'Hippogriff',visitorCreature:true,speed:25,
-  stops:['buckbeakCourtyard','buckbeakCourtyard'],
-  greeting:'Buckbeak lifts his head as you approach. His talons click once against the ground.',
-  question:'Watch how he stands.',
-  story:'His weight shifts to the back legs as you draw near. A little open space helps him relax.',
-  social:'Buckbeak ruffles his feathers.',
-  topic:exchange('Greet Buckbeak','Buckbeak follows your hands with his eyes and waits.',
-   ['Bow and stay where you are.','After a long look he dips his head, then lets his wings settle.'],
-   ['Take another step forward.','He draws up tall. You give him room to settle before trying again.']),
- },
 ];
+
+export const BUCKBEAK = {
+ id:'buckbeak',name:'Buckbeak',title:'Hippogriff',visitorCreature:true,silent:true,
+ stops:['gardenBuckbeak'],speed:25,
+};
+
+export const FAWKES = {
+ id:'fawkes',name:'Fawkes',title:'Phoenix',visitorCreature:true,
+ greeting:'Warm air stirs in the office. The phoenix watches you with one bright eye.',
+ question:'Listen to the phoenix.',
+ story:'Fawkes lets out two low notes. A little warmth lingers after the sound fades.',
+ topic:exchange('Spend a moment with Fawkes','A few gold sparks drift out of the folds of the phoenix’s wings.',
+  ['Wait quietly.','Fawkes settles, and the sparks fade one by one.'],
+  ['Hum back to the bird.','Fawkes answers a note higher and flicks the long end of his tail.']),
+};

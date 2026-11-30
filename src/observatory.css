@@ -1,0 +1,311 @@
+.observatory-dialog {
+  --scope: min(620px, calc(100vw - 46px), max(126px, calc(100dvh - 226px)));
+  --brass: #b89055;
+  --cream: #eee1b7;
+  position: fixed;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  margin: 0;
+  width: calc(var(--scope) + 18px);
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+  border: 1px solid #c4a068;
+  border-radius: 9px;
+  color: var(--cream);
+  background: radial-gradient(ellipse at top, #2e403a, #142628 68%, #101d24);
+  box-shadow: inset 0 0 0 3px #392f28, inset 0 0 0 4px #a779434a, 0 10px 32px #0b141bde;
+  font: 600 12px/1.34 system-ui, sans-serif;
+  text-shadow: 0 1px #12191a;
+}
+.observatory-dialog::backdrop { background: #0c151c70; backdrop-filter: none; }
+.observatory-titlebar, .observatory-context, .observatory-reading, .observatory-controls {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.observatory-titlebar { justify-content: space-between; padding: 0 5px 0 7px; }
+.observatory-titlebar h2 { margin: 0; color: #f3dfad; font: 700 20px/1.3 Georgia, serif; }
+.observatory-context { flex-wrap: wrap; gap: 3px 8px; padding: 2px 7px 5px; color: #c3d4c6; font-size: 11px; }
+.observatory-context strong { color: #e7d09a; }
+.observatory-time { margin-left: auto; }
+.observatory-lens { position: relative; width: 100%; min-width: 0; }
+.observatory-bezel {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 3px 6px #140e0de6);
+}
+.observatory-bezel[hidden] { display: none; }
+.observatory-lens canvas {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  image-rendering: pixelated;
+  touch-action: none;
+  cursor: grab;
+  filter: drop-shadow(0 4px 6px #070b10);
+}
+.observatory-lens canvas:active { cursor: grabbing; }
+.observatory-reading { justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; padding: 3px 7px 6px; font-size: 11px; }
+.observatory-target { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.observatory-target.has-target { color: #f7d092; }
+.observatory-view { color: #adcdc9; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.observatory-controls { flex-wrap: wrap; justify-content: center; }
+.observatory-dialog button, .observatory-dialog input {
+  box-sizing: border-box;
+  min-width: 0;
+  border: 1px solid #8c744e;
+  border-radius: 3px;
+  color: #f3dfae;
+  background: linear-gradient(#374941, #233630);
+  box-shadow: inset 0 0 0 1px #dec08f20;
+  font: inherit;
+}
+.observatory-dialog button { padding: 4px 8px; min-height: 26px; }
+.observatory-dialog button:hover, .observatory-dialog button[aria-expanded=true] { border-color: #d7b980; background: #465344; }
+.observatory-dialog button[aria-pressed=true] { border-color: #9bbda0; color: #d4eee4; }
+.observatory-dialog button:disabled { opacity: .55; }
+.observatory-dialog :is(button,input,canvas):focus-visible {
+  outline: 2px solid #f3c878;
+  outline-offset: 2px;
+}
+.observatory-dialog button[data-observatory-action=close] {
+  min-height: 23px;
+  min-width: 25px;
+  padding: 0;
+  border-color: #705643;
+  color: #f6dac1;
+  background: #493332;
+  font-size: 17px;
+  line-height: 1;
+}
+.observatory-dialog button[data-observatory-action=in],.observatory-dialog button[data-observatory-action=out] {
+  width: 29px;
+  padding: 2px;
+  font: 700 17px/1 Georgia, serif;
+}
+.observatory-help { margin: 6px 2px 1px; color: #b5c8bb; font-size: 10px; text-align: center; }
+.observatory-settings[hidden] { display: none; }
+.observatory-dialog :is(.observatory-picker,.observatory-view-panel,.observatory-location-tools)[hidden] { display: none; }
+.observatory-settings {
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid #9e8558;
+  border-radius: 3px;
+  background: #293a37;
+}
+.observatory-location-form { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: 6px; }
+.observatory-location-form label,.observatory-calendar label { display: grid; gap: 3px; min-width: 0; }
+.observatory-location-form input,.observatory-calendar input { width: 100%; min-height: 27px; padding: 4px 6px; background: #182b2e; }
+.observatory-calendar { display: grid; grid-template-columns: minmax(123px, 1fr) auto; align-items: end; gap: 6px; margin-top: 8px; }
+.observatory-location-actions,.observatory-preview-clock { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 6px; }
+.observatory-location-message { margin: 6px 0 0; color: #e8cc91; }
+.observatory-location-message:empty { display: none; }
+body:has(> #observatory-dialog[open][data-mode=sky]) #play .game-title {
+  visibility: hidden;
+}
+.observatory-dialog[data-mode=sky] {
+  --view-width: calc(100vw - 36px);
+  --view-height: calc(100dvh - 32px);
+  --scope: min(640px, var(--view-width), max(100px, calc(var(--view-height) - 61px)));
+  width: calc(var(--scope) + 12px);
+  padding: 6px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.observatory-dialog[data-mode=sky]::backdrop { background: transparent; }
+.observatory-dialog[data-mode=sky]:has(.observatory-settings:not([hidden])) {
+  --scope: min(560px, var(--view-width), max(126px, calc(var(--view-height) - 237px)));
+  width: min(calc(var(--view-width) + 12px), max(calc(var(--scope) + 12px), 300px));
+}
+.observatory-dialog[data-mode=sky] .observatory-titlebar {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  z-index: 3;
+  padding: 0;
+}
+.observatory-dialog[data-mode=sky] :is(.observatory-titlebar h2,.observatory-help) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.observatory-dialog[data-mode=sky] .observatory-lens {
+  width: min(100%, var(--scope));
+  margin-inline: auto;
+  container-type: inline-size;
+}
+.observatory-aim,.observatory-compass {
+  position: absolute;
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.observatory-aim {
+  top: 55%;
+  max-width: 56%;
+  overflow: hidden;
+  color: #e4ede9;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 2px #040814, 0 0 5px #040814;
+}
+.observatory-aim:empty { display: none; }
+.observatory-compass {
+  bottom: 9%;
+  padding: 2px 8px;
+  background: #101923da;
+  color: #f9dc9a;
+  font: 700 13px/1.3 ui-monospace, monospace;
+}
+.observatory-zoom {
+  position: absolute;
+  right: 4%;
+  bottom: 9%;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+}
+@container (max-width: 260px) {
+  .observatory-compass { bottom: 15%; padding: 1px 5px; font-size: 11px; }
+  .observatory-zoom { right: 0; bottom: 0; gap: 2px; }
+  .observatory-dialog .observatory-zoom button:is([data-observatory-action=in],[data-observatory-action=out]) {
+    width: 22px;
+    min-height: 22px;
+  }
+}
+.observatory-dock {
+  display: grid;
+  grid-template-columns: minmax(27px,1fr) minmax(0,max-content) minmax(27px,1fr);
+  align-items: center;
+  gap: 5px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 100%;
+  min-height: 40px;
+  margin: 3px auto 0;
+  padding: 3px 6px;
+  background: #152327df;
+}
+.observatory-compass,.observatory-dock {
+  border: 2px solid #d4a55f;
+  border-top-color: #f0ce8b;
+  border-bottom-color: #a86c39;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px #41281c, inset 0 0 0 1px #6c4730, 0 2px 4px #0b1018ad;
+}
+.observatory-dock .observatory-context {
+  grid-column: 2;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  min-width: 0;
+  padding: 0;
+  text-align: center;
+  text-shadow: 0 1px #10131b, 1px 0 #10131b, -1px 0 #10131b, 0 -1px #10131b;
+}
+.observatory-dock .observatory-context strong {
+  color: #f2ddaf;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.observatory-dock .observatory-controls {
+  grid-column: 3;
+  justify-self: start;
+}
+.observatory-dialog button[data-observatory-action=settings] {
+  display: grid;
+  width: 27px;
+  padding: 0;
+  place-items: center;
+}
+.observatory-gear {
+  font: 19px/1 system-ui, sans-serif;
+}
+.observatory-dialog[data-mode=sky] .observatory-settings {
+  max-width: 440px;
+  margin: 8px auto 0;
+}
+.observatory-dialog[data-mode=location] {
+  --scope: min(514px, calc(100vw - 42px));
+  padding: 11px;
+}
+.observatory-dialog[data-mode=location] .observatory-titlebar h2 { font-size: 23px; }
+.observatory-picker { padding: 0 6px; }
+.observatory-picker-intro { margin: 4px 0 10px; color: #c7d8c7; }
+.observatory-city-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 6px;
+  max-height: clamp(82px, calc(100dvh - 175px), 424px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #9b8257 #243a38;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+  margin: 0 -2px 9px;
+  padding: 3px;
+}
+.observatory-city-list button {
+  min-height: 33px;
+  text-align: left;
+  background: linear-gradient(#293f3b,#203432);
+}
+.observatory-city-list button:focus {
+  color: #2b2117;
+  background: #e0be7c;
+  outline: 1px solid #f8dc9e;
+  outline-offset: 1px;
+  text-shadow: none;
+}
+.observatory-location-tools {
+  margin-top: 6px;
+  padding: 8px;
+  border: 1px solid #9e8558;
+  border-radius: 3px;
+  background: #293a37;
+}
+.observatory-picker:has(.observatory-location-tools:not([hidden])) .observatory-city-list {
+  max-height: clamp(70px, calc(100dvh - 290px), 335px);
+}
+@media(max-width: 340px) {
+  .observatory-city-list { grid-template-columns: 1fr; }
+}
+@media(max-width: 450px) {
+  .observatory-context { justify-content: start; }
+  .observatory-time { margin-left: 0; }
+  .observatory-location-form { grid-template-columns: 1fr 1fr; }
+  .observatory-location-form button { grid-column: 1/-1; justify-self: start; }
+}
+.observatory-dialog[data-pane-layout] {
+  max-width: var(--pane-width);
+  max-height: var(--pane-height);
+}
+.observatory-dialog[data-pane-layout]::backdrop { background: transparent; }
+.observatory-dialog[data-pane-layout][data-mode=sky] {
+  --view-width: calc(var(--pane-width) - 12px);
+  --view-height: var(--pane-height);
+}
+.observatory-dialog[data-pane-layout] .observatory-calendar { grid-template-columns: minmax(0,1fr) auto; }
+.observatory-dialog[data-pane-layout] .observatory-city-list {
+  max-height: clamp(40px, calc(var(--pane-height) - 160px), 424px);
+}
+.observatory-dialog[data-pane-layout] .observatory-picker:has(.observatory-location-tools:not([hidden])) .observatory-city-list {
+  max-height: clamp(40px, calc(var(--pane-height) - 276px), 335px);
+}

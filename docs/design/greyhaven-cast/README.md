@@ -9,13 +9,15 @@ The cast uses original human designs for Wildbound’s coastal fortress. The ref
 | Madam Mim | [Frank Thomas’s rough animation sequence](https://comics.ha.com/itm/animation-art/production-drawing/the-sword-in-the-stone-rare-madam-mim-rough-animation-drawing-sequence-of-3-by-frank-thomas-walt-disney-1963-/a/7375-19275.s) | Crooked silver hair, crowberry mantle, copper crescent and an ochre sash. |
 | Sir Ector | [Bill Peet’s storyboard drawing](https://vegalleries.com/art/walt-disney/144/the-sword-in-the-stone-1963/the-sword-in-the-stone-storyboard-drawing-id-jundis025) and [a full-figure production drawing](https://comics.ha.com/itm/animation-art/production-drawing/the-sword-in-the-stone-sir-ector-animation-drawing-walt-disney-1963-/a/40317-86192.s) | Rounded shoulders, heavy moustache, brass pendant and a stable apron over a russet doublet. |
 | Kay | [Kay and Ector production drawings](https://www.icollector.com/Sword-and-the-Stone-Sir-Kay-Sir-Ector-Original-Production-Drawings_i16374072) | Long silhouette and swept hair, with a cream scarf over burgundy riding clothes. |
-| Robin Hood | [Disney Animation Research Library’s human and fox studies](https://d23.com/must-see-rare-artwork-from-robin-hood/) | Human archer in a teal tunic, low green hood and russet quiver. |
+| Robin Hood | [Disney Animation Research Library’s human and fox studies](https://d23.com/must-see-rare-artwork-from-robin-hood/) | Human archer in a teal tunic, pointed green cap with a red feather, and russet quiver. |
 | Little John | [Original Little John model sheet](https://choicefineart.com/products/robin-hood-original-stat-model-sheet-little-john) | Broad human silhouette, cinnamon beard, tan sleeves and an ash staff. |
 | Maid Marian | [Ken Anderson’s castle concept study](https://comics.ha.com/itm/animation-art/concept-art/robin-hood-maid-marian-concept-art-by-ken-anderson-walt-disney-1973-/a/7173-95203.s) and [the archive’s human studies](https://d23.com/must-see-rare-artwork-from-robin-hood/) | Braided hair, indigo mantle, mulberry dress and a gold key. |
 
 Mim’s transformations draw on [the rosy maple moth](https://mothphotographersgroup.msstate.edu/species.php?hodges=7715), [the green treefrog](https://dnr.maryland.gov/wildlife/Pages/plants_wildlife/herps/Anura.aspx?FrogToadName=Green+Treefrog) and [John Bauer’s Study of a Troll](https://collection.nationalmuseum.se/en/collection/item/48729/).
 
 The lineup was generated with the built-in image tool using a landscape brief for six separate full-body figures in gouache and dark colored pencil on warm parchment. The prompt uses the costume details above, calls for distinct silhouettes suitable for pixel translation, and includes small moth, frog and moss giant studies below Mim. The runtime costume layers use warm dark contours, broad cloth planes and one identifying prop or piece of trim per character.
+
+![Matched Greyhaven poses before and after the body and idle-stance revisions](proportions-before-after.png)
 
 ![Eight in-game sprite facings for each Greyhaven character](native-sprites.png)
 

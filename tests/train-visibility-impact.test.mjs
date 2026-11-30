@@ -4,7 +4,7 @@ import {Game} from '../src/core.mjs';
 import {enterTrainTest} from '../src/train-test.mjs';
 import {enterWildLands} from '../src/wild-lands.mjs';
 import {defaultTrainDesign,validateTrainDesign,trainInterior} from '../src/train-design.mjs';
-import {trainWorld,trainCars,nearestTrainTrack} from '../src/train-track.mjs';
+import {buildTrainRoute,trainWorld,trainCars,nearestTrainTrack} from '../src/train-track.mjs';
 import {trainCarDepth,trainActorDepth,trainFootprintSlice,trainWallOccludes} from '../src/train-visibility.mjs';
 import {trainFrontContact,tickTrainImpacts} from '../src/train-impact.mjs';
 import {syncStationAssets,stationBlocked,railwayStations,stationPlatformSamples,stationHouse} from '../src/railway-station.mjs';
@@ -17,7 +17,18 @@ test('old four-car designs upgrade with a caboose without changing authored coac
 test('front contact sweeps across fast motion and excludes the side and rear',()=>{for(let v=0;v<8;v++){const c={x:1000,y:1000,a:v*Math.PI/4,length:250,width:96},b={...c,...trainWorld(c,80,0)};assert.ok(trainFrontContact(c,b,trainWorld(c,170,0)));assert.ok(!trainFrontContact(c,b,trainWorld(c,0,0)));assert.ok(!trainFrontContact(c,b,trainWorld(c,170,90)));}});
 test('train impacts damage front targets once per contact and spare riders and swimmers below bridges',()=>{const g=game(),t=g.trainTest,c=trainCars(t)[0],nose=trainWorld(c,c.length/2+12,0),e={id:900,kind:'lion',x:nose.x,y:nose.y,hp:1000,maxHp:1000};g.enemies=[e];t.speed=100;t.time=1;tickTrainImpacts(g,c,c);assert.ok(e.hp<1000);const hp=e.hp;tickTrainImpacts(g,c,c);assert.equal(e.hp,hp);e.hp=1000;e.underBridge=true;t.time=2;tickTrainImpacts(g,c,c);assert.equal(e.hp,1000);t.speed=0;e.underBridge=false;t.time=3;tickTrainImpacts(g,c,c);assert.equal(e.hp,1000);});
 test('native station wall sections share destruction and collision',()=>{const g=game();syncStationAssets(g);const wall=g.house.walls.find(w=>w.kind==='wall'&&w.h>=80&&w.h>w.w),x=wall.x+wall.w/2,y=wall.y+55;assert.ok(stationBlocked(g.trainTest.design,x,y,4));damageStructureVehicle(g,{x,y,faceX:1,faceY:0},240,18);assert.ok(Object.values(wall.sectionDamage).some(s=>s.broken));assert.equal(stationBlocked(g.trainTest.design,x,y,4),false);});
-test('each station platform follows the curve with a clear rail shoulder and different cargo combinations',()=>{const g=game(enterWildLands),t=g.trainTest,worlds=railwayStations(t.design),combos=new Set();for(const w of worlds){combos.add(w.station.props.map(p=>p.kind).join(','));for(const p of stationPlatformSamples(w)){assert.ok(nearestTrainTrack(t.route,p.near.x,p.near.y).distance>t.design.gauge/2+28);}}assert.equal(combos.size,8);const interiors=new Set(worlds.map(w=>JSON.stringify(stationHouse(w).furniture.map(f=>[f.kind,f.x-w.station.x,f.y-w.station.y,f.w,f.h]))));assert.equal(interiors.size,8);});
+test('station platforms preserve their rail shoulders and waiting halls retain distinct furnishings',()=>{
+ const {trainTest:t}=game(enterWildLands),worlds=railwayStations(t.design),combos=new Set(),interiors=new Set();
+ for(const w of worlds){
+  const route=buildTrainRoute(t.design,w._stationContext.routeId);
+  for(const p of stationPlatformSamples(w))assert.ok(nearestTrainTrack(route,p.near.x,p.near.y).distance>t.design.gauge/2+28);
+  if(w.station.platformOnly)continue;
+  combos.add(w.station.props.map(p=>p.kind).join(','));
+  interiors.add(JSON.stringify(stationHouse(w).furniture.map(f=>[f.kind,f.x-w.station.x,f.y-w.station.y,f.w,f.h])));
+ }
+ assert.equal(combos.size,8);
+ assert.equal(interiors.size,8);
+});
 
 import {wildLandmarkBuildings} from '../src/wild-landmark-buildings.mjs';
 import {structureBlocked,toggleDoor} from '../src/expansion.mjs';

@@ -5,7 +5,7 @@ import { ALLEY_SHOPS,alleyBlocked,alleyPrompt,interactAlley,tickAlley } from '..
 import { ALLEY_RESIDENTS } from '../src/diagon-resident-schedules.mjs';
 import { GARDEN_RESIDENTS } from '../src/diagon-garden-residents.mjs';
 import { insideMageGarden } from '../src/diagon-garden-layout.mjs';
-import { ALLEY_RESIDENT_DAY,alleyResidentsFor } from '../src/diagon-residents.mjs';
+import { ALLEY_RESIDENT_DAY,alleyResidentsFor,openAlleyResidentDialogue } from '../src/diagon-residents.mjs';
 import { visitingFortescue } from '../src/diagon-ice-cream-residents.mjs';
 import { shopCutawayOpen,shopLocalPosition,shopServiceReach } from '../src/diagon-shop-rooms.mjs';
 import { npcDialogueAction,npcDialogueView } from '../src/npc-quests.mjs';
@@ -22,9 +22,9 @@ test('the requested wizarding cast appears once in Diagon Alley',()=>{
  const newcomerIds=[
   'dobby','arthur-weasley','cedric-diggory','newt-scamander','newts-niffler','viktor-krum',
   'fleur-delacour','rita-skeeter','severus-snape','sirius-black','remus-lupin','peeves',
-  'nearly-headless-nick','fawkes','buckbeak','mad-eye-moody','gilderoy-lockhart',
+  'nearly-headless-nick','mad-eye-moody','gilderoy-lockhart',
  ];
- const creatureIds=new Set(['newts-niffler','fawkes','buckbeak']);
+ const creatureIds=new Set(['newts-niffler']);
  const visitorForms={dobby:'elf',peeves:'poltergeist','nearly-headless-nick':'ghost'};
  const topics=new Set();
  for(const id of newcomerIds){
@@ -44,13 +44,38 @@ test('the requested wizarding cast appears once in Diagon Alley',()=>{
  assert.equal(sprout.length,1,'Professor Sprout is represented by one actor');
  assert.equal(sprout[0].residentId,'sprout');
  assert.ok(g.trainTest.gardenVisitors.includes(sprout[0]));
+ assert.ok(!residents.some(actor=>actor.residentId==='fawkes'));
+});
+
+test('Buckbeak stays silent on clear ground inside the Mage Garden',()=>{
+ const p={id:1,device:'keyboard',hp:10},g=fixture([p]);
+ tickAlley(g,0);
+ const bucks=alleyResidentsFor(g).filter(actor=>actor.residentId==='buckbeak');
+ assert.equal(bucks.length,1);
+ const [buckbeak]=bucks,{x,y}=buckbeak;
+ assert.ok(g.trainTest.gardenVisitors.includes(buckbeak));
+ assert.ok(buckbeak.visitorCreature&&insideMageGarden(x,y)&&!alleyBlocked(g,x,y,14));
+ Object.assign(p,{x,y:y+16});
+ assert.doesNotMatch(alleyPrompt(g,p)??'',/buckbeak/i);
+ assert.equal(interactAlley(g,p),false);
+ assert.equal(openAlleyResidentDialogue(g,p,buckbeak),false);
+ p.equipment={head:'death_eater_ivory_mask'};
+ for(const elapsed of [0,120,240,360,480]){
+  g.sky.elapsed=elapsed;
+  g.trainTest.time=5+elapsed;
+  tickAlley(g,.25);
+  assert.deepEqual([buckbeak.x,buckbeak.y],[x,y]);
+  assert.equal(buckbeak.moving,false);
+  assert.equal(buckbeak.darkWizardAlarm,undefined);
+  assert.equal(buckbeak.activity,undefined);
+ }
 });
 
 test('street residents walk every daily route and meet a neighbor on clear ground',()=>{
  const g=fixture(),dt=.25;
  tickAlley(g,0);
  const visitors=g.trainTest.alleyVisitors,start=visitors.map(a=>({place:a.place,x:a.x,y:a.y}));
- const dressed=visitors.filter(actor=>!actor.visitorCreature);
+ const dressed=visitors.filter(actor=>!actor.visitorCreature&&!actor.carolKind);
  const moved=new Set(),socialized=new Set(),reached=new Map(visitors.map(a=>[a.id,new Set()]));
  assert.equal(new Set(visitors.map(a=>a.id)).size,ALLEY_RESIDENTS.length);
  for(const actor of visitors){
@@ -76,7 +101,7 @@ test('street residents walk every daily route and meet a neighbor on clear groun
   const stops=new Set(ALLEY_RESIDENTS[index].stops);
   assert.deepEqual(reached.get(actor.id),stops,actor.name);
   if(stops.size>1)assert.ok(moved.has(actor.id),actor.name+' walks between stops');
-  if(!actor.visitorCreature)assert.ok(socialized.has(actor.id),actor.name+' meets another resident');
+  if(!actor.visitorCreature&&!actor.carolKind)assert.ok(socialized.has(actor.id),actor.name+' meets another resident');
   if(start[index].place==='sweets'&&!actor.visitorCreature){
    assert.equal(actor.place,'sweets',actor.name+' returns on the next day');
    assert.ok(actor.fortescueVisit,actor.name+' resumes the ice cream district route');
@@ -195,7 +220,7 @@ test('four named garden residents act, walk clear routes and visit the bookshop'
  g.trainTest.gardenVisitors=[{residentId:'irene-mossmere'},{residentId:'celia-pollen'},
   {residentId:'vesper-rill'},{residentId:'adwin-chime'}];
  tickAlley(g,0);
- const visitors=g.trainTest.gardenVisitors;
+ const visitors=g.trainTest.gardenVisitors.filter(actor=>!actor.visitorCreature);
  assert.equal(new Set(alleyResidentsFor(g).map(actor=>actor.name)).size,ALLEY_RESIDENTS.length+GARDEN_RESIDENTS.length);
  assert.deepEqual(visitors.map(actor=>actor.name),['Neville Longbottom','Luna Lovegood','Hermione Granger','Professor Pomona Sprout']);
  assert.equal(new Set(visitors.map(actor=>JSON.stringify(actor.equipment))).size,4);
@@ -214,7 +239,9 @@ test('four named garden residents act, walk clear routes and visit the bookshop'
    if(actor.residentId==='hermione'&&actor.moving)areas.add(insideMageGarden(actor.x,actor.y));
   }
  }
- for(const resident of GARDEN_RESIDENTS)assert.deepEqual(stops.get(resident.id),new Set(resident.stops),resident.name);
+ for(const resident of GARDEN_RESIDENTS.filter(resident=>!resident.visitorCreature)){
+  assert.deepEqual(stops.get(resident.id),new Set(resident.stops),resident.name);
+ }
  assert.deepEqual(areas,new Set([true,false]));
  assert.deepEqual(seenProps,new Set(['seedling','openBook']));
  for(const [id,action] of [['neville','pickup'],['sprout','pickup'],['luna','interact'],['hermione','carry']]){
@@ -258,7 +285,7 @@ test('each garden resident has a two-answer interaction and samples remain one-t
  assert.deepEqual(p.npcQuests.wandmakers_garden,{'irene-mossmere':true,'celia-pollen':true,'vesper-rill':true});
  p.inventory=[];
  for(const actor of g.trainTest.gardenVisitors){
-  if(!GARDEN_RESIDENTS.find(resident=>resident.id===actor.residentId).topic.replies[0].reward)continue;
+  if(!talkers.find(resident=>resident.id===actor.residentId)?.topic.replies[0].reward)continue;
   Object.assign(p,{x:actor.x,y:actor.y});
   assert.ok(interactAlley(g,p));
   npcDialogueAction(g,p,'choice:2');npcDialogueAction(g,p,'choice:0');

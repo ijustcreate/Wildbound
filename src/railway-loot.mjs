@@ -1,7 +1,8 @@
-import {trainCars,trainRiderWorld} from './train-track.mjs';
+import {trainRiderWorld} from './train-track.mjs';
+import {railServiceOfRide,trainCarsForService} from './railway-dual-service.mjs';
 import {pirateShip,pirateShipPoint,piratePlankHeight,PIRATE_SHIP_LAYOUT} from './pirate-ship.mjs';
 
-function positionOnTrain(cars,surface){
+export function trainLootPosition(cars,surface){
  if(!cars[surface.car]||surface.gangway&&!cars[surface.gangway.to])return null;
  const {x,y,z}=trainRiderWorld(cars,surface);
  return {x,y,railwayLootLift:20+z};
@@ -20,8 +21,9 @@ export function railwayLootAnchor(g,p){
  const train=p.trainRide,ride=p.pirateRide;
  if(train){
   const {car,x,y,gangway}=train;
-  const railwaySurface={kind:'train',car,x,y,...(gangway?{gangway:{...gangway}}:{})};
-  const position=positionOnTrain(trainCars(g.trainTest),railwaySurface);
+  const service=railServiceOfRide(g.trainTest,train);
+  const railwaySurface={kind:'train',car,x,y,...(g.trainTest.railServiceState?{service}:{}),...(gangway?{gangway:{...gangway}}:{})};
+  const position=trainLootPosition(trainCarsForService(g.trainTest,service),railwaySurface);
   return position&&{...position,railwaySurface};
  }
  if(ride){
@@ -35,11 +37,12 @@ export function railwayLootAnchor(g,p){
  return null;
 }
 
-export function tickRailwayLoot(g,cars){
+export function tickRailwayLoot(g,cars,services){
  for(const item of g.loot||[]){
   const surface=item.railwaySurface;
   if(!surface)continue;
-  const position=surface.kind==='train'?positionOnTrain(cars,surface):positionOnShip(pirateShip(g),surface);
+  if(surface.kind==='train'&&services&&!surface.service)surface.service=g.trainTest.legacyRailService??'A';
+  const position=surface.kind==='train'?trainLootPosition(services?.[surface.service]||cars,surface):positionOnShip(pirateShip(g),surface);
   if(position)Object.assign(item,position);
  }
 }
@@ -49,7 +52,7 @@ export function canReachRailwayLoot(p,item){
  if(!surface)return !p.trainRide&&!p.pirateRide;
  if(surface.kind==='train'){
   const ride=p.trainRide;
-  return !!ride&&(ride.car===surface.car||ride.gangway?.to===surface.car||
+  return !!ride&&(!surface.service||surface.service===(ride.service||'A'))&&(ride.car===surface.car||ride.gangway?.to===surface.car||
    !!surface.gangway&&(ride.car===surface.gangway.to||ride.gangway?.to===surface.gangway.to));
  }
  const ride=p.pirateRide;

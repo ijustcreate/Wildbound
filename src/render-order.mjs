@@ -26,7 +26,7 @@ function inferredBones(id, joints) {
   if (name.includes("body") || name.includes("pelvis") || name.includes("chest")) return has("pelvis", "chest", "neck");
   return Object.keys(joints || {}).slice(0, 1);
 }
-export function paintLayers(queue, model, direction, context, joints, posedDepth=false, itemSprites=null, humanoidBaseFit=false) {
+export function paintLayers(queue, model, direction, context, joints, posedDepth=false, itemSprites=null, humanoidBaseFit=false, onOrder) {
   // Static studio ordering cannot describe crossed arms moving around a bow.
   const order = posedDepth?[]:model.renderOrder?.[direction] || [];
   const sorted = queue.map((part,i)=>({...part,id:part.id || `Layer ${i+1}`})).sort((a,b)=>a.depth-b.depth);
@@ -50,7 +50,9 @@ export function paintLayers(queue, model, direction, context, joints, posedDepth
     const index=indices.length?(behind?Math.min(...indices):Math.max(...indices)+1):sorted.length;
     sorted.splice(index,0,part);
   }
-  const views=layers.get(model)||{}; views[direction]=sorted.map(p=>p.id); layers.set(model,views);
+  const finalOrder=sorted.map(p=>p.id);
+  const views=layers.get(model)||{}; views[direction]=finalOrder; layers.set(model,views);
+  onOrder?.(finalOrder);
   const captured=[];
   sorted.forEach(part=>{
     const bones = part.bones?.length ? part.bones : inferredBones(part.id, joints);

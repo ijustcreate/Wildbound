@@ -21,3 +21,21 @@ test("Queued saves retain newest data and recover valid backup from corruption",
     await fs.rm(dir, { recursive: true, force: true });
   }
 });
+
+test("Encoded expedition saves preserve input bytes, validation, and the previous checkpoint", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "wildbound-session-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "session.json");
+  const original = { version: 1, state: { players: [{ name: "First" }] } };
+  const updated = { version: 1, state: { players: [{ name: "Second" }] } };
+  const body = JSON.stringify(updated, null, 2) + "\n";
+  await store.write(file, original, "session");
+  await store.write(file, body, "session");
+  assert.equal(await fs.readFile(file, "utf8"), body);
+  assert.deepEqual(await store.read(file, "session"), updated);
+  assert.deepEqual(await store.readBackup(file, "session"), original);
+  assert.throws(() => store.write(file, "not-json", "session"), SyntaxError);
+  assert.throws(() => store.write(file, '{"version":1,"state":{"players":[]}}', "session"), /Invalid expedition/);
+  await assert.rejects(store.write(file, body + " ".repeat(10_000_000), "session"), /Save exceeds 10 MB/);
+  assert.equal(await fs.readFile(file, "utf8"), body);
+});

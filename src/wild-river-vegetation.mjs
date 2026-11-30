@@ -1,8 +1,10 @@
 import {WILD_BRIDGES,WILD_RIVERS} from './wild-lands-geography.mjs';
 import {wildLandsGround,wildLandsSurfaceAt} from './wild-lands-world.mjs';
 import {vegetationWind,vegetationWindStrength} from './vegetation-motion.mjs';
+import {wildWaterTileMask} from './wild-lands-art.mjs';
 
 const CELL=256,SPACING=44,cache=new WeakMap();
+const rippleMasks=new WeakMap();
 const bareBanks=new Set(['ice','beach','mountain','caverns','shadow']);
 const jitter=(seed,n)=>((Math.imul(seed+n*131,2654435761)>>>16)&255)/256;
 const pixel=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
@@ -108,7 +110,35 @@ export function drawRiverCattails(c,p,time,strength=1){
  }
 }
 
+function shoreRippleMask(train,plant){
+ let mask=rippleMasks.get(plant);
+ if(mask)return mask;
+ mask=new Path2D();
+ const {x,y}=plant,radius=plant.kind==='cattail'?22:15;
+ for(let row=Math.floor((y-9)/32)*32;row<=y+11;row+=32)for(let col=Math.floor((x-radius)/32)*32;col<=x+radius;col+=32){
+  const tile=wildWaterTileMask(col,row,train.design,train);
+  if(tile)mask.addPath(tile.wet);
+ }
+ rippleMasks.set(plant,mask);
+ return mask;
+}
+
+function drawShoreRipple(c,train,plant,time){
+ const {x,y,seed,side}=plant,cattail=plant.kind==='cattail';
+ const phase=(time*(.44+jitter(seed,91)*.16)+jitter(seed,52)+(side<0?.43:0))%1;
+ const radius=(cattail?10:6)+Math.round(phase*(cattail?11:8)),rise=Math.max(2,Math.round(radius*.31));
+ const width=Math.max(2,Math.round(radius*.51)),alpha=Math.min(1,phase*5,(1-phase)*2)*(cattail?.32:.20);
+ c.save();c.clip(shoreRippleMask(train,plant));c.globalAlpha*=alpha;
+ pixel(c,x-radius,y+1,width,1,'#d2eadd');
+ pixel(c,x+radius-width,y+2,width,1,'#d2eadd');
+ pixel(c,x-Math.round(width*.4),y+rise,width+2,1,'#afdbd4');
+ pixel(c,x-width,y-rise+1,width+2,1,'#5d9c98');
+ c.restore();
+}
+
 export function drawRiverShallows(c,g,plants){
  const strength=vegetationWindStrength(g);
+ const train=g.trainTest;
+ if(train)for(const plant of plants)if(plant.kind==='cattail'||jitter(plant.seed,65)>.48)drawShoreRipple(c,train,plant,g.time||0);
  for(const plant of plants)if(plant.kind==='grass')drawRiverBankGrass(c,plant,g.time,strength);
 }

@@ -13,6 +13,7 @@ import {drawRiverCattails,riverBankVegetation} from '../src/wild-river-vegetatio
 import {nativeWildProps} from '../src/wild-native-biomes.mjs';
 import {wildBiomeSafe} from '../src/wild-biome-spawns.mjs';
 import {MOSSBELL_TRAIL,WILD_SLIME_HOLLOW} from '../src/wild-slime-hollow-site.mjs';
+import {MAIN_WILDS_ROUTE,NORTH_RAIL_ROUTE,WILDS_JUNCTION_STOPS} from '../src/northern-rail-layout.mjs';
 test('Wild Lands follows the sketch and keeps each surface territory larger than Classic',()=>{
  const d=wildLandsDesign(),area={};
  for(let y=100;y<d.height;y+=100)for(let x=100;x<d.width;x+=100){if(wildLandsSurface(d,x,y)!=='grass')continue;const b=wildLandsGround(d,x,y);area[b]=(area[b]||0)+10000;}
@@ -114,9 +115,25 @@ test('station geometry cache follows replaced stop layouts and explicit editor r
  d.wildStops[0].x=4500;d.wildStopsRevision=1;assert.equal(railwayStations(d)[0]._stationContext.x,4500);
  d.activeRoom='caverns';assert.deepEqual(railwayStations(d),[]);
 });
-test('the single closed circuit carries all five native train parts at every position',()=>{
- const design=wildLandsDesign(),route=buildTrainRoute(design);assert.equal(design.routes.length,1);assert.ok(route.length>30000);
- for(let i=0;i<100;i++){const cars=trainCars({design,route,distance:i/100*route.length});assert.equal(cars.length,5);for(const c of cars)assert.ok(Number.isFinite(c.x+c.y+c.a+c.z));}
+test('both closed circuits carry all five native train parts at every sampled position',()=>{
+ const design=wildLandsDesign();
+ const main=design.routes.find(route=>route.id===MAIN_WILDS_ROUTE);
+ const northern=design.routes.find(route=>route.id===NORTH_RAIL_ROUTE);
+ assert.ok(main&&northern);
+ assert.equal(design.activeRoute,main.id);
+ assert.ok(northern.nodes.every(node=>!main.nodes.includes(node)),'the two circuits have independent track');
+ assert.deepEqual(WILDS_JUNCTION_STOPS.map(stop=>stop.routeId),[main.id,northern.id]);
+ assert.ok(WILDS_JUNCTION_STOPS.every(stop=>stop.name==='Wilds Junction'));
+ assert.ok(buildTrainRoute(design,main.id).length>30000);
+ for(const {id} of [main,northern]){
+  const route=buildTrainRoute(design,id),first=route.points[0],last=route.points.at(-1);
+  assert.deepEqual([last.x,last.y,last.z],[first.x,first.y,first.z]);
+  for(let i=0;i<100;i++){
+   const cars=trainCars({design,route,distance:i/100*route.length});
+   assert.equal(cars.length,5);
+   for(const c of cars)assert.ok(Number.isFinite(c.x+c.y+c.a+c.z),id+' contains only finite train transforms');
+  }
+ }
 });
 test('underground and shadow are enclosed rooms rather than surface biomes',()=>{
  const d=wildLandsDesign();for(const activeRoom of ['caverns','shadow']){d.activeRoom=activeRoom;assert.equal(wildLandsGround(d,8000,4800),activeRoom);assert.equal(wildLandsSurface(d,8000,4800),'grass');assert.equal(wildLandsBlocked(d,10000,4800),true);assert.equal(wildLandsBlocked(d,8000,4800),false);}

@@ -4,6 +4,9 @@ import {emitGameplayFx} from './gameplay-fx.mjs';
 import {WILD_SLIME_HOLLOW} from './wild-slime-hollow-site.mjs';
 import {MOONVEIL_CIRCLE} from './wild-runic-sanctuary-site.mjs';
 import {WILD_COASTAL_SITES} from './wild-coastal-sites.mjs';
+import {NOTHING_PORTAL,NOTHING_SHORE} from './wildbound-nothing-layout.mjs';
+import {TWILIGHT_LIGHTHOUSE} from './wildbound-twilight-edge.mjs';
+import {NORTH_PYRAMID} from './wildbound-north-desert.mjs';
 
 export const VEIL_GLAIVE_CHEST=Object.freeze({
  id:'veil-glaive-chest',name:'Veilkeeper’s Chest',x:8816,y:5370,kind:'glaive-chest',room:'shadow',item:'glaive',qty:1,reach:70
@@ -20,11 +23,14 @@ export const WILD_LANDS_SITES=[
  MOONVEIL_CIRCLE,
  {id:'hearth',name:'The Old Homestead',x:8580,y:7456,kind:'garden',item:'potion',qty:2},
  {id:'driftwood',name:'Driftwood Cove',x:11300,y:8550,kind:'camp',item:'fruit',qty:4},
- {id:'grotto',name:'Crystal Grotto',x:8000,y:4450,kind:'crystals',room:'caverns',item:'potion',qty:2},
+ {id:'grotto',name:'Crystal Grotto',x:8272,y:4424,kind:'crystals',room:'caverns',item:'potion',qty:2},
  {id:'reliquary',name:'Veil Reliquary',x:8000,y:4450,kind:'stones',room:'shadow',item:'potion',qty:2},
  VEIL_GLAIVE_CHEST,
  {id:'greywake-summit',name:'Greywake Summit',x:17900,y:6500,kind:'lookout',item:'potion',qty:3},
  ...WILD_COASTAL_SITES,
+ {id:'the-nothing',name:'The Nothing',kind:'landmark',...NOTHING_PORTAL,approach:NOTHING_SHORE},
+ {id:'northern-lighthouse',name:'Northern Lighthouse',kind:'landmark',...TWILIGHT_LIGHTHOUSE,approach:{x:TWILIGHT_LIGHTHOUSE.x,y:TWILIGHT_LIGHTHOUSE.y+76}},
+ {id:'buried-pyramid',name:'Buried Pyramid',kind:'landmark',...NORTH_PYRAMID,approach:{x:NORTH_PYRAMID.x,y:NORTH_PYRAMID.y+57}},
  {id:'hollow-cache',name:'Smuggler’s Cache',x:8570,y:5500,kind:'wreck-cache',room:HOLLOW_ROOM,item:'stamina_potion',qty:3},
 ];
 function state(t){return t.wildExploration??={discovered:new Set(),opened:new Set(),nextCheck:0};}
@@ -32,7 +38,7 @@ export const wildSiteVisible=(d,site)=>(d.activeRoom||null)===(site.room||null);
 export function nearbyWildSite(g,p){const t=g.trainTest;if(!t?.design.wildLands||p.trainRide||t.design.activeRoom==='diagon')return null;return WILD_LANDS_SITES.find(s=>s.item&&wildSiteVisible(t.design,s)&&(s!==VEIL_GLAIVE_CHEST||p.hp>0&&!p.room&&!p.swimming&&!p.broomMount)&&Math.hypot(p.x-s.x,p.y-s.y)<(s.reach??125))||null;}
 export function tickWildLandsContent(g){
  const t=g.trainTest;if(!t?.design.wildLands||t.wildLandsOverview)return;const data=state(t);if(t.time<data.nextCheck)return;data.nextCheck=t.time+.25;
- for(const s of WILD_LANDS_SITES){if(!wildSiteVisible(t.design,s)||data.discovered.has(s.id)||!g.players.some(p=>p.hp>0&&!p.trainRide&&Math.hypot(p.x-s.x,p.y-s.y)<420))continue;
+ for(const s of WILD_LANDS_SITES){if(t.activeTwilightReality&&s.id==='the-nothing'||!wildSiteVisible(t.design,s)||data.discovered.has(s.id)||!g.players.some(p=>p.hp>0&&!p.trainRide&&Math.hypot(p.x-s.x,p.y-s.y)<420))continue;
   data.discovered.add(s.id);t.notice='Discovered '+s.name+' · '+data.discovered.size+'/'+WILD_LANDS_SITES.length+' places explored';t.noticeUntil=t.time+4;
  }
 }

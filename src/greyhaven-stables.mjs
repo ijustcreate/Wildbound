@@ -351,7 +351,7 @@ export function greyhavenStableActorHidden(g, id) {
 export function drawGreyhavenRider(c, g, p, animator) {
   const race = runtime(g)?.race;
   if (race?.owner !== p) return false;
-  drawGreyhavenHorse(c, p, g.time, 'chestnut', p, animator);
+  drawGreyhavenHorse(c, p, g.time, 'pinto', p, animator);
   return true;
 }
 
@@ -367,13 +367,13 @@ export function greyhavenStableSubjects(g, story, animator, actorFor) {
   }).filter(Boolean);
   if (story) return subjects;
   const stable = {x: gate.x, y: 2193};
-  subjects.push(subject(stable, c => drawGreyhavenStable(c, !!state?.gateOpen)));
-  subjects.push(subject(gate, c => drawGreyhavenStable(c, !!state?.gateOpen, true)));
+  subjects.push(subject(stable, c => drawGreyhavenStable(c, !!state?.gateOpen, false, t)));
+  subjects.push(subject(gate, c => drawGreyhavenStable(c, !!state?.gateOpen, true, t)));
   for (const chore of [dayChores[1], dayChores[2], nightChores[0], nightChores[5]]) {
     const full = g.players.some(p => recordFor(p).dayStep > (chore.kind === 'trough' ? 1 : 2));
     subjects.push(subject(chore, c => drawStableChore(c, chore, t, jobs.has(chore), full)));
   }
-  if (!state?.race) subjects.push(subject(mount, c => drawGreyhavenHorse(c, mount, t, 'chestnut')));
+  if (!state?.race) subjects.push(subject(mount, c => drawGreyhavenHorse(c, mount, t, 'pinto')));
   if (jobs.has(nightChores[4])) subjects.push(subject(ponyStart, c => drawGreyhavenHorse(c, {...ponyStart, faceX: -.5, faceY: 1}, t, 'pony')));
   for (const p of g.players || []) {
     const record = recordFor(p);

@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="src/playable-lobby.css" />
     <link rel="stylesheet" href="src/inventory.css" />
     <link rel="stylesheet" href="src/parchment-ui.css" />
+    <link rel="stylesheet" href="src/observatory.css" />
     <link rel="stylesheet" href="src/inventory-polish.css" />
     <link rel="stylesheet" href="src/inventory-workbench.css" />
     <link rel="stylesheet" href="src/character-creator.css" />
@@ -27,6 +28,7 @@
     <link rel="stylesheet" href="src/vending-ui.css" />
     <link rel="stylesheet" href="src/npc-dialogue.css" />
     <link rel="stylesheet" href="src/npc-dialogue-frame.css" />
+    <link rel="stylesheet" href="src/wildbound-chess.css" />
     <link rel="stylesheet" href="src/dialogue-polish.css" />
     <link rel="stylesheet" href="src/worlds.css" />
     <link rel="stylesheet" href="src/play-hud.css" />
@@ -40,11 +42,12 @@
     <link rel="stylesheet" href="src/action-polish.css" />
     <link rel="stylesheet" href="src/live-edit.css" />
     <link rel="stylesheet" href="src/web-feedback.css" />
+    <link rel="stylesheet" href="src/twilight-reality.css" />
   </head>
   <body>
     <div id="loading">
       <canvas id="infinity" width="220" height="100"></canvas>
-      <p>THE JUNGLE IS WAKING</p>
+      <p>THE WILDS ARE WAKING</p>
     </div>
     <script src="src/boot.js"></script>
     <header id="site-header">
@@ -138,9 +141,9 @@
         </div>
         <div class="game-top-right">
           <button id="world-status-button" class="small-button" hidden>LOCAL WORLD</button>
-          <button id="board-button" class="small-button">BOARD · B</button>
-          <span id="threat-label">0 CREATURES</span
-          ><button id="pause-button" class="small-button">Ⅱ PAUSE</button>
+          <span id="threat-label">0 CREATURES</span>
+          <button id="board-button" class="small-button" type="button" aria-label="Board" aria-controls="board-panel" aria-keyshortcuts="B" title="Board · B"></button>
+          <button id="pause-button" class="small-button" hidden>Ⅱ PAUSE</button>
         </div>
       </div>
       <div id="event-card" class="hidden" role="status" aria-live="polite"><div class="encounter-art"><canvas id="event-portrait" width="144" height="144" aria-hidden="true"></canvas><span id="event-count"></span></div><div class="encounter-copy">
@@ -150,7 +153,7 @@
         <div class="encounter-tactic"><span aria-hidden="true">◆</span><small id="event-tip"></small></div></div><div class="encounter-progress" aria-hidden="true"><i id="event-progress"></i></div>
       </div>
       <div id="dice-result" class="hidden"></div>
-      <details id="game-controls-help"><summary>Controls &amp; journal</summary><div id="game-hint">
+      <details id="game-controls-help"><summary aria-label="Controls and journal" title="Controls and journal"></summary><div id="game-hint">
         <p id="game-help-context"></p><div id="game-control-groups"></div>
         <section id="last-encounter" hidden aria-labelledby="last-encounter-title">
           <h3 id="last-encounter-title">Last encounter</h3><strong id="last-encounter-name"></strong><p id="last-encounter-tip"></p>
@@ -444,7 +447,7 @@
       <p id="defeat-status" class="defeat-status" role="status"></p>
       <p class="defeat-help">↑ / ↓ choose · Enter select</p>
     </dialog>
-    <div id="pvp-safe-indicator" role="status" aria-label="PvP off: players cannot damage each other" hidden>♜ PvP OFF</div>
+    <div id="pvp-safe-indicator" role="status" aria-label="PvP off: players cannot damage each other" hidden></div>
     <dialog id="victory-results" aria-labelledby="victory-title" tabindex="-1">
       <div class="victory-heading">
       <div class="victory-kicker">EXPEDITION COMPLETE</div>

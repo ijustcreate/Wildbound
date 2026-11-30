@@ -1,6 +1,6 @@
 import {isolateItemSprite,itemArtLayers} from './item-layer-art.mjs';
 import {InlinePixelEditor} from './inline-pixel-editor.mjs';
-import { drawPlayer,hasFittedHumanoidGear,playerPose,playerMotion,directionVector,DIRECTIONS } from './player-motion.mjs';
+import { drawPlayer,playerPose,playerMotion,directionVector,DIRECTIONS } from './player-motion.mjs';
 import { paintItem,clearItemArtCache } from './item-art.mjs';
 import { captureLayers,releaseLayers,capturedLayers } from './render-order.mjs';
 import { DEFAULT_APPEARANCE } from './appearance.mjs';
@@ -32,7 +32,7 @@ export class ItemStudioPreview {
     const worn=def.slot?{[def.slot]:this.id}:{};
     // The with/without render pair must share a pose when extracting item pixels.
     return {itemArtItems:this.items,faceX,faceY,appearance:DEFAULT_APPEARANCE,
-      _keepExplorerFittedPose:hasFittedHumanoidGear(worn)||!!def.mount,_isolatedHeadwear:def.slot==='head',
+      _isolatedHeadwear:def.slot==='head',
       ...(equipped&&def.mount?{broomMount:{time:this.frame/12}}:{}),equipment:equipped?worn:{},inventory:equipped&&def.relic?[{type:this.id,qty:1}]:[],animationAction:this.clip,playerFrame:this.frame};
   }
   animate(dt) {

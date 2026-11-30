@@ -1,0 +1,5 @@
+# Private storage keeps the Wild Lands exterior view
+
+Entering private storage at the Homestead station could send the background camera to the locomotive. With every explorer indoors, the railway renderer had no outside player and used the engine as its camera target. During storage it now keeps the last exterior position and zoom. A renderer opened directly into storage uses the door’s exterior position. The world keeps drawing while the private room is open. If another player is still outside or aboard, the camera continues to follow that player. Leaving storage restores normal camera tracking and split views.
+
+The muted storage replay passed 56 checks at source, including a full 1280 × 850 Wild Lands raster, a moving engine during solo storage, fresh camera initialization, and a second player riding while the first enters and leaves storage. The 21 focused storage, multiplayer-camera, and train cutaway checks also passed. The source image and report are under `test-output/storage-refresh/`.

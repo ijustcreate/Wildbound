@@ -2,11 +2,11 @@
 import {forestSettings} from './forest-settings.mjs';
 import {applyTreeFall} from './tree-fall.mjs';
 import {vegetationWindStrength,leafClusterMotion} from './vegetation-motion.mjs';
-import {MAPLE_BARK,paintMapleFoliageCluster} from './forest-maple-art.mjs';
+import {MAPLE_BARK,mapleFoliageColors,paintMapleFoliageCluster} from './forest-maple-art.mjs';
 import {paintForestCanopy} from './forest-canopy-art.mjs';
 import {paintPineTier} from './forest-pine-art.mjs';
 import {makeTreeForm,treeStemAt,TALL_TREE_LOWER_CROWNS,TALL_TREE_TRUNK_JUNCTION} from './forest-tree-form.mjs';
-import {drawPalmFronds,drawPalmWood} from './forest-palm-art.mjs';
+import {drawPalmFronds,drawPalmWood,palmStructure,palmTrunkPoint} from './forest-palm-art.mjs';
 export {drawPalmFronds,palmStructure} from './forest-palm-art.mjs';
 const hash=(x,y)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n);};
 const standardTreeTypes=['oak','birch','pine'];
@@ -300,6 +300,78 @@ export function drawForestTree(c,p,time,g={},tier){
    if(!tier||tier==='roots')drawTreeWood(c,p,'roots');
   }
  }else drawSplitTree(c,p,()=>drawTreeWood(c,p,'trunk'),()=>{drawTreeWood(c,p,'branches');drawTreeFoliage(c,p,time,g);});
+ c.restore();
+}
+
+const previewPaths=new WeakMap();
+const previewCrownEdge=[[-.99,.25],[-.93,-.23],[-.67,-.4],[-.5,-.74],[-.24,-.65],[-.14,-.96],[.22,-.91],[.33,-.62],[.63,-.66],[.92,-.35],[.83,-.08],[1,.15],[.75,.56],[.38,.56],[.22,.92],[-.17,.77],[-.34,.91],[-.72,.7]];
+function previewCrown(path,x,y,rx,ry){
+ const [[a,b],...outline]=previewCrownEdge;
+ path.moveTo(x+a*rx,y+b*ry);
+ for(const [dx,dy]of outline)path.lineTo(x+dx*rx,y+dy*ry);
+ path.closePath();
+}
+export function drawForestTreePreview(c,p,g={}){
+ const palm=p.kind==='palm',shape=palm?palmStructure(p):treeStructure(p);
+ let paths=previewPaths.get(shape);
+ if(!paths){
+  const wood=new Path2D(),leaves=new Path2D(),face=new Path2D(),light=new Path2D();
+  if(palm){
+   wood.moveTo(-shape.trunkWidth/2,3);
+   wood.quadraticCurveTo(shape.bend*.6,-shape.height/2,shape.lean-shape.tipWidth/2,-shape.height);
+   wood.lineTo(shape.lean+shape.tipWidth/2,-shape.height);
+   wood.quadraticCurveTo(shape.bend*.6+shape.trunkWidth/2,-shape.height/2,shape.trunkWidth/2,3);
+   wood.closePath();
+   for(const frond of shape.fronds){
+    const {x,y}=palmTrunkPoint(shape,frond.collar);
+    leaves.moveTo(x,y);light.moveTo(x,y-1);
+    for(const point of frond.samples){leaves.lineTo(x+point.leftX,y+point.leftY);light.lineTo(x+point.x,y+point.y-1);}
+    for(let i=frond.samples.length-1;i>=0;i--){
+     const point=frond.samples[i];leaves.lineTo(x+point.rightX,y+point.rightY);light.lineTo(x+point.x,y+point.y+1);
+    }
+    leaves.closePath();light.closePath();
+   }
+  }else{
+   const {trunk,branches,crowns}=forestTreeForm(p,shape);
+   wood.moveTo(-trunk[0][2]/2,3);
+   for(const [x,y,w]of trunk)wood.lineTo(x-w/2,y);
+   for(let i=trunk.length-1;i>=0;i--){const [x,y,w]=trunk[i];wood.lineTo(x+w/2,y);}
+   wood.lineTo(trunk[0][2]/2,3);wood.closePath();
+   for(const {x,y,elbowX,elbowY,tipX,tipY,thickness:w}of branches){
+    wood.moveTo(x,y+w/2);wood.lineTo(elbowX,elbowY+w/2);wood.lineTo(tipX,tipY);
+    wood.lineTo(elbowX,elbowY-w/2);wood.lineTo(x,y-w/2);wood.closePath();
+   }
+   const pine=treeType(p)==='pine';
+   for(const [x,y,rx,ry]of crowns){
+    if(pine){
+     for(const side of [-1,1]){
+      previewCrown(leaves,x+rx*side*.43,y,rx*.60,ry*.53);
+      previewCrown(face,x+rx*side*.39,y-ry*.18,rx*.53,ry*.34);
+      previewCrown(light,x+rx*side*.41,y-ry*.34,rx*.37,ry*.16);
+     }
+     previewCrown(leaves,x,y-ry*.31,rx*.33,ry*.74);
+     previewCrown(light,x,y-ry*.46,rx*.16,ry*.48);
+    }else{
+     previewCrown(leaves,x,y,rx,ry);
+     previewCrown(face,x-rx*.16,y-ry*.10,rx*.77,ry*.76);
+     previewCrown(light,x-rx*.28,y-ry*.32,rx*.45,ry*.51);
+     previewCrown(light,x+rx*.42,y-ry*.16,rx*.31,ry*.36);
+    }
+   }
+  }
+  paths={wood,leaves,face,light};previewPaths.set(shape,paths);
+ }
+ const base=palm?palmBase(p):treeBase(p),scale=p.size/64;
+ c.save();c.translate(Math.round(base.x),Math.round(base.y));c.scale(scale,scale);
+ if(!palm)c.transform(shape.width,0,shape.lean,shape.height,0,0);
+ c.fillStyle=treeStumpPalette(p).bark;c.fill(paths.wood);
+ const season=treeSeason(p,g),habit=leafHabit(p),type=treeType(p);
+ if(p.kind!=='leafless_tree'&&(season!=='winter'||habit!=='deciduous')){
+  const palette=palm?null:type==='maple'&&p.realmPalette!=='shadow'?mapleFoliageColors(season):treeFoliageStyle(p,type,season,habit,shape).colors;
+  c.fillStyle=palette?.[1]??'#35623d';c.fill(paths.leaves);
+  c.fillStyle=palette?.[3]??'#568449';c.fill(paths.face);
+  c.fillStyle=(season==='winter'?'#9eb7ca':palette?.[4])??'#83a85b';c.fill(paths.light);
+ }
  c.restore();
 }
 export function drawPalmTree(c,p,time){

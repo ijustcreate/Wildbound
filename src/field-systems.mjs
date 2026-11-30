@@ -141,6 +141,15 @@ export function searchStorage(g, p, query = "", group = "All") {
     ),
   );
 }
+function takeExactDesktopRecovery(to,item,capacity){
+  if(to.filter(Boolean).length>=capacity)return false;
+  const {desktopDropRecovery:_,...record}=item;
+  const index=to.findIndex(entry=>!entry);
+  if(index<0)to.push(record);
+  else to[index]=record;
+  return true;
+}
+
 export function transferBatch(
   p,
   from,
@@ -152,7 +161,8 @@ export function transferBatch(
     left = 0;
   from.forEach((item, index) => {
     if (!item || protectedItem(p, item.type) || !predicate(item)) return;
-    if (give(to, item.type, item.qty, capacity,item)) {
+    const desktopRecovery=from===p.field?.overflow&&item.desktopDropRecovery;
+    if (desktopRecovery?takeExactDesktopRecovery(to,item,capacity):give(to, item.type, item.qty, capacity,item)) {
       from[index] = null;
       moved++;
     } else left++;

@@ -1,0 +1,154 @@
+const {app,BrowserWindow}=require('electron');
+const {mkdirSync,mkdtempSync,writeFileSync}=require('node:fs');
+const {tmpdir}=require('node:os');
+const path=require('node:path');
+
+const root=path.resolve(__dirname,'..'),base=path.resolve(root,process.env.WILDBOUND_VERIFY_APP||'.');
+const output=path.resolve(root,process.env.WILDBOUND_HORSE_OUTPUT||'test-output/wildbound-horses');
+mkdirSync(output,{recursive:true});
+app.setPath('userData',mkdtempSync(path.join(tmpdir(),'wildbound-horses-')));
+app.commandLine.appendSwitch('mute-audio');
+
+app.whenReady().then(async()=>{
+ const win=new BrowserWindow({show:false,width:1180,height:770,webPreferences:{offscreen:true,backgroundThrottling:false}});
+ win.webContents.setAudioMuted(true);
+ const errors=[];
+ win.webContents.on('console-message',event=>{if(event.level==='error')errors.push(event.message);});
+ try{
+  await win.loadFile(path.join(base,'index.html'),{query:{tools:'1'}});
+  const {checks,images,positions}=await win.webContents.executeJavaScript(`(${verify})()`);
+  for(const [name,data]of Object.entries(images))writeFileSync(path.join(output,name+'.png'),Buffer.from(data,'base64'));
+  const report={base,title:await win.webContents.getTitle(),muted:win.webContents.isAudioMuted(),errors,checks,positions};
+  writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2));
+  if(errors.length)throw Error(errors.join('\n'));
+  console.log(JSON.stringify(report));app.exit(0);
+ }catch(error){console.error(error.stack);app.exit(1);}
+});
+
+async function verify(){
+ await wildboundBoot.ready;
+ const nextFrame=window.requestAnimationFrame.bind(window);
+ window.requestAnimationFrame=()=>0;
+ await new Promise(resolve=>nextFrame(resolve));
+ const {Game}=await import('./src/core.mjs');
+ const {Renderer}=await import('./src/render.mjs');
+ const {enterWildLands}=await import('./src/wild-lands.mjs');
+ const {switchWildLandsLayer}=await import('./src/wild-lands-world.mjs');
+ const {isAstralSteed,ASTRAL_STEED_HOVER,ASTRAL_STEED_CLIMB}=await import('./src/broom-mount.mjs');
+ const {trainInteraction,trainPrompt,tryBoardTrain}=await import('./src/train-test.mjs');
+ const {trainCars,trainWorld}=await import('./src/train-track.mjs');
+ const {greyhavenCastDialogueAction}=await import('./src/greyhaven-cast.mjs');
+ const {inventoryToolbar}=await import('./src/inventory-toolbar.mjs');
+ const {drawGreyhavenHorse}=await import('./src/greyhaven-stable-art.mjs');
+ const {directionVector}=await import('./src/player-motion.mjs');
+ const {ASTRAL_BRIDLE}=await import('./src/museum-relic-items.mjs');
+ const {give}=await import('./src/items.mjs');
+ const {saveSession,restoreSession}=await import('./src/session.mjs');
+ const checks=[],images={},positions={};
+ const check=(condition,label)=>{if(!condition)throw Error(label);checks.push(label);};
+ const g=new Game(()=>.5,{deferWorld:true}),p=g.addPlayer('keyboard','Mount Test Explorer');
+ g.persist=()=>{};g.openingBoard=false;
+ check(enterWildLands(g,{persistent:true}).ok&&/^Wildbound\b/.test(document.title),'Loaded the ordinary Wild Lands in native Electron.');
+ const t=g.trainTest;
+ t.terrainStream?.worker.terminate();delete t.terrainStream;t.streamDisabled=true;t.preparing=false;
+ g.sky.elapsed=128;g.spriteLibrary=wildboundPolishTest.assets.library;
+ wildboundPolishTest.game=g;wildboundPolishTest.show('play');
+ const renderer=new Renderer(document.querySelector('#game-canvas'),wildboundPolishTest.assets);
+ wildboundPolishTest.renderer=renderer;renderer.cameraZoomFloor=.25;
+ const draw=(name,x=p.x,y=p.y-20,zoom=1.65)=>{
+  renderer.camera={x,y,zoom};renderer.cameraOverride={x,y,zoom};renderer.trainScene=null;
+  renderer.draw(g,.035,{sealCapture:true});images[name]=renderer.canvas.toDataURL().split(',')[1];
+ };
+ const step=(frames,input={})=>{for(let i=0;i<frames;i++)g.update(.05,{keyboard:input});};
+ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+ const place=(x,y)=>Object.assign(p,{x,y,jumpHeight:0,jumpVelocity:0,swimming:false,groundHeight:0,consumeInput:false,ui:null,faceX:1,faceY:0});
+ const pose=()=>({x:p.x,y:p.y,z:p.jumpHeight,walking:p.walking,speed:p.moveSpeed});
+ const count=()=>p.inventory.filter(item=>item?.type===ASTRAL_BRIDLE).reduce((n,item)=>n+item.qty,0);
+ const bridle=()=>{
+  g.openInventory(p);p.ui.panel='pack';p.ui.index=p.inventory.findIndex(item=>item?.type===ASTRAL_BRIDLE);
+  return inventoryToolbar(g,p,[]).options?.[0]??inventoryToolbar(g,p,[])[0];
+ };
+
+ place(17954,2265);draw('01-stable-pinto',17974,2228,1.8);
+ draw('01b-stable-yard-approach',17971,2256,1.18);
+ (p.npcQuests??={}).greyhavenStables={stableUnlocked:true};
+ place(17994,2258);
+ check(/TALK TO KAY/.test(trainPrompt(g,p))&&trainInteraction(g,p)&&greyhavenCastDialogueAction(g,p,'start'),
+  'Started the real Greyhaven horse race through Kay.');
+ step(65);
+ const start=pose();
+ step(10,{x:.72,y:.1,jump:true,attack:true});
+ positions.pinto=pose();
+ check(distance(start,p)>55&&p.jumpHeight===0&&!p.broomMount,'The stable horse gallops on the ground with Jump held.');
+ draw('02-grounded-stable-gallop');
+ step(1,{interact:true});
+ check(!p.broomMount&&!/ATTACK TO GALLOP/.test(trainPrompt(g,p)),'Interact dismounts from the stable horse.');
+ step(1);
+
+ check(give(p.inventory,ASTRAL_BRIDLE)&&count()===1,'Prepared one reusable Astral Bridle in an isolated backpack.');
+ switchWildLandsLayer(g,'castle-greyhaven-1');
+ const indoor=bridle();
+ g.inventoryAction(p,indoor.action);
+ check(!p.broomMount&&/on foot in the open/.test(p.ui.notice),'The normal item action blocks an indoor summon.');
+ p.ui=null;switchWildLandsLayer(g,null);
+ place(9070,-1575);
+ const outdoor=bridle();
+ check(outdoor.action==='summon-astral-steed'&&/Summon steed/.test(outdoor.label),'Backpack shows the explicit steed action.');
+ g.inventoryAction(p,outdoor.action);
+ check(isAstralSteed(p)&&count()===1&&!p.ui,'Summoned the winged horse from the backpack without consuming the bridle.');
+ step(25);
+ positions.hover=pose();
+ check(Math.abs(p.jumpHeight-ASTRAL_STEED_HOVER)<2&&!p.swimming,'The winged horse reaches its normal hover height.');
+ draw('03-astral-hover',p.x,p.y-72,1.5);
+ const hover=pose();
+ step(27,{x:1,jump:true});
+ positions.climb=pose();
+ check(distance(hover,p)>140&&Math.abs(p.jumpHeight-ASTRAL_STEED_CLIMB)<2,'Movement and held Jump produce the normal winged flight and climb.');
+ draw('04-astral-climb',p.x,p.y-116,1.65);
+ step(25,{x:.4,y:.65});
+ positions.glide=pose();
+ check(Math.abs(p.jumpHeight-ASTRAL_STEED_HOVER)<2,'Releasing Jump returns to the glide height.');
+ draw('05-astral-glide',p.x,p.y-78,1.65);
+ const [car]=trainCars(t);
+ const position={x:p.x,y:p.y};
+ Object.assign(p,trainWorld(car,0,0));
+ check(!tryBoardTrain(g,p)&&!p.trainRide,'The winged horse cannot board the train.');
+ Object.assign(p,position);
+ const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
+ const copy=restored.players[0];
+ check(copy.inventory.filter(item=>item?.type===ASTRAL_BRIDLE).length===1&&(!copy.broomMount||isAstralSteed(copy)),
+  'Saving and reopening retains exactly one usable bridle.');
+ step(1,{loot:true});
+ step(35);
+ positions.landing=pose();
+ check(!p.broomMount&&count()===1&&p.jumpHeight===0,'Loot dismisses the steed and the explorer lands with the same bridle.');
+ draw('06-astral-landed');
+ const lineup=document.createElement('canvas');
+ lineup.width=1450;lineup.height=800;
+ const pen=lineup.getContext('2d');pen.imageSmoothingEnabled=false;
+ pen.fillStyle='#263b38';pen.fillRect(0,0,lineup.width,lineup.height);
+ const labels=['S','SW','W','NW','N','NE','E','SE'];
+ const poses=[
+  {name:'Stable pinto · standing',coat:'pinto',moving:false,flightHeight:0,phase:0},
+  {name:'Stable pinto · gallop',coat:'pinto',moving:true,flightHeight:0,phase:.32},
+  {name:'Winged steed · glide',coat:'astral',moving:true,flightHeight:82,phase:.82},
+  {name:'Winged steed · climb',coat:'astral',moving:true,flightHeight:138,phase:1.43},
+ ];
+ for(const [row,{name,coat,moving,flightHeight,phase}]of poses.entries()){
+  const bottom=174+row*194;
+  pen.fillStyle=row%2?'#728264':'#5f795f';pen.fillRect(16,bottom-139,1418,151);
+  pen.fillStyle='#ead9b5';pen.font='bold 15px system-ui';pen.fillText(name,30,bottom-118);
+  for(let d=0;d<8;d++){
+   const [faceX,faceY]=directionVector(d),x=120+d*170;
+   pen.save();pen.translate(x,bottom-36);pen.scale(1.28,1.28);
+   const lift=flightHeight?18+(row%2)*6:0;
+   const horse={x:0,y:lift,faceX,faceY,coat,moving,moveSpeed:moving?260:0,winged:!!flightHeight,
+    flightBlend:flightHeight?1:0,flightHeight:lift};
+   drawGreyhavenHorse(pen,horse,phase,'pinto',row===0?null:{...p,broomMount:null,faceX,faceY},renderer.animator);
+   pen.restore();
+   pen.fillStyle='#ded4b9';pen.font='13px system-ui';pen.fillText(labels[d],x-6,bottom+3);
+  }
+ }
+ images['07-all-native-horse-views']=lineup.toDataURL().split(',')[1];
+ return {checks,images,positions};
+}

@@ -28,6 +28,63 @@ const result=await win.webContents.executeJavaScript(`(async()=>{
 for(const [name,data]of Object.entries(result.images))fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(data.split(',')[1],'base64'));
 for(const [width,height]of [[1280,850],[640,480]]){win.setContentSize(width,height);await new Promise(resolve=>setTimeout(resolve,120));for(const state of ['room','robot','vending','robot-intro']){await win.webContents.executeJavaScript(`(()=>{const q=storageQA;q.p.ui=null;if('${state}'==='robot-intro')q.p.ui={panel:'robot-intro',shop:'robot-intro',index:0};else if('${state}'!=='room')q.g.openShop(q.p,'${state}');q.paint();})()`);await new Promise(resolve=>setTimeout(resolve,70));await win.webContents.executeJavaScript(`(()=>{const q=storageQA;q.paint();const panel=q.ui.panels.get(q.p.id),b=panel.getBoundingClientRect();q.ok(b.right<=innerWidth+1&&b.bottom<=innerHeight+1,'${width}px ${state} panel fits');if('${state}'!=='room'){q.ok(q.root.querySelector('.storage-room-backdrop canvas'),'${width}px ${state} keeps room visible');q.ok(q.p.room!=null,'${width}px ${state} preserves room state');}for(const selector of ['.robot-actions','.vending-slots','.vending-collect-all']){const e=panel.querySelector(selector);if(e){const v=e.getBoundingClientRect();q.ok(v.top>=b.top&&v.bottom<=b.bottom+1,'${width}px ${state} '+selector+' fits');}}})()`);fs.writeFileSync(path.join(out,state+'-'+width+'.png'),(await win.webContents.capturePage()).toPNG());}}
 await win.webContents.executeJavaScript(`(()=>{const q=storageQA,room=q.p.room;q.p.ui=null;q.g.openShop(q.p,'robot');q.paint();q.ui.panels.get(q.p.id).querySelector('[data-action="close"]').click();q.paint();q.ok(q.p.room===room&&!q.p.ui,'closing robot returns to the same room');q.ok(!q.root.querySelector('.storage-room-backdrop'),'shop backdrop cleans up on room return');q.g.openShop(q.p,'vending');q.paint();const coins=q.p.coins;q.ui.panels.get(q.p.id).querySelector('[data-action="vend-0"]').click();q.ok(q.p.coins===coins-10&&q.p.vendingOrders.length===1,'vending product click buys exactly one order');q.g.tickHeroVitals(q.p,1.7);q.paint();q.ui.panels.get(q.p.id).querySelector('[data-action="vending-collect-all"]').click();q.ok(!q.p.vendingOrders.length,'collect all delivers the purchased item');q.g.inventoryAction(q.p,'close');q.paint();q.ok(q.p.room===room&&!q.p.ui,'closing vending preserves storage room');})()`);
+const cameraImage=await win.webContents.executeJavaScript(`(async()=>{
+ const {Game}=await import('./src/core.mjs'),{Renderer}=await import('./src/render.mjs');
+ const {enterWildLands}=await import('./src/wild-lands.mjs');
+ const {trainCarsForService,markRailwayRide}=await import('./src/railway-dual-service.mjs');
+ const {trainWorld}=await import('./src/train-track.mjs');
+ const {ok,r:base}=storageQA,g=new Game(()=>.5),owner=g.addPlayer('keyboard','Explorer');
+ g.start();g.openingBoard=false;g.onSound=()=>{};g.persist=()=>{};g.spriteLibrary=base.assets.library;
+ ok(enterWildLands(g,{persistent:true,homeStart:true}).ok,'Wild Lands storage camera fixture enters Homestead');
+ const train=g.trainTest;train.streamDisabled=true;train.preparing=false;
+ const buildRenderer=()=>{
+  const canvas=document.createElement('canvas');canvas.style.cssText='position:fixed;inset:0;width:1280px;height:850px';
+  document.body.prepend(canvas);
+  const renderer=new Renderer(canvas,base.assets);renderer.setDynamicShadows(false);return renderer;
+ };
+ const r=buildRenderer(),near=(a,b,epsilon=.001)=>Math.hypot(a.x-b.x,a.y-b.y)<epsilon;
+ const open=()=>{
+  // Find open ground by the Homestead station using normal portal clearance.
+  for(let attempt=0;attempt<16;attempt++){
+   const angle=attempt*Math.PI/8,radius=attempt<8?110:180;
+   const x=8000+Math.cos(angle)*radius,y=7800+Math.sin(angle)*radius;
+   if(g.blocked(x,y,18))continue;
+   Object.assign(owner,{x,y});g.portal(owner);
+   const door=g.portals.find(door=>door.owner===owner.id);
+   if(door){Object.assign(owner,{x:door.x,y:door.y});return door;}
+  }
+  throw Error('Homestead station storage portal could not open');
+ };
+ const door=open();r.draw(g,1/60);
+ ok(r.canvas.width===1280&&r.canvas.height===850,'camera fixture draws a full 1280 × 850 raster');
+ const before={...r.camera},engineBefore=trainCarsForService(train,'A')[0];
+ ok(g.enterRoom(owner,door),'solo explorer enters real Wild Lands storage');
+ train.distance+=120;
+ ok(!near(engineBefore,trainCarsForService(train,'A')[0],20),'the engine moves away while storage is open');
+ for(let i=0;i<8;i++)r.draw(g,.1);
+ ok(near(r.camera,before)&&r.camera.zoom===before.zoom,'solo storage holds the exact exterior position and zoom');
+ const image=r.canvas.toDataURL();
+ const fresh=buildRenderer();fresh.draw(g,1/60);
+ ok(near(fresh.camera,door),'a first frame inside storage centers on the exterior portal');
+ fresh.canvas.remove();
+ g.leaveRoom(owner);owner.x+=80;r.draw(g,.3);
+ ok(!near(r.camera,before,20),'leaving solo storage restores exterior movement and camera tracking');
+ const rider=g.addPlayer('pad:0','Rail rider');
+ rider.trainRide=markRailwayRide(train,{car:2,x:0,y:0},'A');
+ const placeRider=()=>Object.assign(rider,trainWorld(trainCarsForService(train,'A')[2],0,0));
+ placeRider();const secondDoor=open();r.draw(g,1/60);
+ ok(r.splitViews?.length===2,'outdoor and onboard players have separate Wild Lands views');
+ ok(g.enterRoom(owner,secondDoor),'on-foot player enters storage while the other stays onboard');
+ r.draw(g,1/60);
+ ok(!r.splitViews&&r.cameraOwnerIds?.length===1&&r.cameraOwnerIds[0]===rider.id,
+  'storage leaves the active rider in control of the exterior view');
+ const riderBefore={...r.camera};train.distance+=100;placeRider();r.draw(g,.5);
+ ok(!near(r.camera,riderBefore,30)&&near(r.camera,rider,80),'exterior camera keeps tracking the rider while storage stays open');
+ g.leaveRoom(owner);r.draw(g,1/60);
+ ok(r.splitViews?.length===2,'leaving storage restores the split with the moving train');
+ return image;
+})()`);
+fs.writeFileSync(path.join(out,'wild-lands-storage-background.png'),Buffer.from(cameraImage.split(',')[1],'base64'));
 const report=await win.webContents.executeJavaScript(`({passed:storageQA.checks.length,checks:storageQA.checks})`);if(errors.length)throw Error(errors.join('\n'));fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({...report,failed:0,errors,muted:win.webContents.isAudioMuted()},null,2));console.log(JSON.stringify({...report,failed:0,errors}));clearTimeout(deadline);app.exit(0);
 }catch(e){console.error(e.stack,errors);clearTimeout(deadline);app.exit(1);}});
 

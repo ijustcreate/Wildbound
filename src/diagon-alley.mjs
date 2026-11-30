@@ -1,5 +1,6 @@
 import {ITEMS,itemKind,give,take} from './items.mjs';
-import {railwayStations} from './railway-station.mjs';
+import {inTwilightReality} from './twilight-reality.mjs';
+import {railwayStations,syncStationAssets} from './railway-station.mjs';
 import {spellTransition} from './portal-transition.mjs';
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
 import {alleyStreetPropBlocked} from './diagon-alley-props.mjs';
@@ -9,6 +10,7 @@ import {ALLEY_SHOP_ROOMS, mirroredShopPoint, shopCutawayOpen, shopServiceReach, 
 import {openBorginDialogue,transferBorginHeartTrades} from './borgin-heart-dialogue.mjs';
 import {nearbyAlleyResident,openAlleyResidentDialogue,tickAlleyResidents} from './diagon-residents.mjs';
 import {flooPrompt,hearthBlocks,startFlooTravel,THREE_BROOMSTICKS_HEARTH,tickFlooTravel} from './floo-travel.mjs';
+import {captureFlooCompanions,releaseFlooCompanions} from './floo-companions.mjs';
 import {wildHomesteadHearth} from './wild-homestead-layout.mjs';
 import {visitQuidditchPitch} from './quidditch-scene.mjs';
 import {QUIDDITCH_SHOP_PORTKEY_LOCAL} from './quidditch-layout.mjs';
@@ -31,13 +33,16 @@ import {GARDEN_PERIMETER_FRONTAGES} from './diagon-garden-layout.mjs';
 import {LOCKSMITH_LOOK} from './diagon-locksmith.mjs';
 import {WRONG_TURN_KEY} from './wrong-turn-key.mjs';
 import {interactWrongTurnDoor,tickWrongTurnDoors,wrongTurnDoorBlocked,wrongTurnDoorPrompt} from './wrong-turn-doors.mjs';
-import {planWildGroundArrivals,travelThroughWrongTurn} from './wrong-turn-travel.mjs';
+import {placeWildTraveler,planWildGroundArrivals,travelThroughWrongTurn} from './wrong-turn-travel.mjs';
 import {switchWildLandsLayer} from './wild-lands-world.mjs';
+import {hogwartsMap} from './hogwarts-layout.mjs';
+import {expeditionLayersActive,switchPartitionedExpeditionLayer} from './expedition-player-layers.mjs';
 import {EMPORIUM_OWL_STOCK} from './owl-emporium.mjs';
 import {transferPreviewCompanions} from './hunter-pets.mjs';
 import {NOCTURNE_REAR_AREAS,nocturneGraveBlocked,nocturneCemeteryInteraction,interactNocturneCemetery,restoreNocturneCemeteryGhosts} from './diagon-nocturne-rear.mjs';
 import {enterDiagonArena} from './diagon-arena.mjs';
 import {GRINGOTTS_VAULT_OFFSET,gringottsVaultPrompt,interactGringottsVault,tickGringottsVault} from './gringotts-vault.mjs';
+import {bankCarriagePrompt,interactBankCarriage} from './gringotts-lockbox.mjs';
 import {diagonEntryBlocked} from './diagon-entry-plaza.mjs';
 import {DIAGON_STREET,DIAGON_STREET_INSET,NOCTURNE_CONNECTOR,NOCTURNE_LANE,NOCTURNE_STREET_INSET} from './alley-street-layout.mjs';
 export const ALLEY={left:7100,right:9688,top:3720,bottom:5750,entry:{x:8000,y:5660}};
@@ -129,6 +134,8 @@ export function alleyPrompt(g,p){
  const hearth=flooPrompt(g,p,ALLEY_SHOP_HEARTH);
  if(hearth!==null)return hearth;
  if(inDiagon(g)){
+  const empty=inTwilightReality(g,p);
+  const cart=bankCarriagePrompt(g,p);if(cart)return cart;
   const vault=gringottsVaultPrompt(g,p,ALLEY_BANK_VAULT);
   if(vault)return vault;
   const cemetery=nocturneCemeteryInteraction(g,p);
@@ -136,12 +143,13 @@ export function alleyPrompt(g,p){
   const bench=gardenBenchPrompt(g,p,(x,y,r)=>alleyBlocked(g,x,y,r));
   if(bench)return bench;
   if(nearMeridianChart(p))return 'EXAMINE THE BROKEN MIRROR';
-  if(nearMeridianClerk(p))return 'TALK TO CELIA ORRERY';
+  if(!empty&&nearMeridianClerk(p))return 'TALK TO CELIA ORRERY';
   const wrongTurn=wrongTurnDoorPrompt(g,p);
   if(wrongTurn)return wrongTurn;
   if(Math.hypot(p.x-ALLEY_PITCH_PORTKEY.x,p.y-ALLEY_PITCH_PORTKEY.y)<26)return 'PORTKEY TO THE QUIDDITCH PITCH';
-  if(nearQuidditchKitMerchant(portkeyShop,p))return 'TALK TO ELSPETH TREWICK';
+  if(!empty&&nearQuidditchKitMerchant(portkeyShop,p))return 'TALK TO ELSPETH TREWICK';
   if(Math.hypot(p.x-ALLEY.entry.x,p.y-ALLEY.entry.y)<80)return 'RETURN TO STATION';
+  if(empty)return '';
   const spiderMerchant=nocturneSpiderPrompt(g,p);
   if(spiderMerchant)return spiderMerchant;
   const shop=nearbyAlleyShop(g,p);
@@ -156,6 +164,11 @@ export function alleyPrompt(g,p){
 export function switchAlleyLayer(g,room){
  const t=g.trainTest;
  if((t.design.activeRoom||null)===(room||null))return;
+ if(expeditionLayersActive(g)){
+  if(room==='diagon')prepareDiagonArrival(ALLEY);
+  switchPartitionedExpeditionLayer(g,room);
+  return;
+ }
  if(room==='diagon'){
   prepareDiagonArrival(ALLEY);
   const actors=['enemies','loot','pickups','baits','spells','arrows','traps','effects','xpOrbs','ghosts','villageFollowers','boomerangs','rifleShots'];
@@ -175,32 +188,42 @@ export function switchAlleyLayer(g,room){
 }
 function travel(g,room,point,travellers=g.players,effect){
  const t=g.trainTest,source=t.design.activeRoom||null;
+ const castlePassage=hogwartsMap(source)||hogwartsMap(room);
  if(source!==(room||null)){
-  if(source==='diagon')switchAlleyLayer(g,null);
-  else if(source)switchWildLandsLayer(g,null);
-  if(room==='diagon')switchAlleyLayer(g,room);
-  else if(room)switchWildLandsLayer(g,room);
+  if(expeditionLayersActive(g)){
+   if(room==='diagon')switchAlleyLayer(g,room);
+   else switchPartitionedExpeditionLayer(g,room);
+  }else{
+   if(source==='diagon')switchAlleyLayer(g,null);
+   else if(source)switchWildLandsLayer(g,null);
+   if(room==='diagon')switchAlleyLayer(g,room);
+   else if(room)switchWildLandsLayer(g,room);
+  }
  }
  t.wildLandsOverview=false;
  t.notice=room?'Welcome to Diagon Alley. Explore the shops and return through the golden arch.':'Returned to Jungle Ruins station.';
  t.noticeUntil=t.time+4;
  for(const [i,p]of travellers.entries()){
   const arrival=point.arrivals?.[i]||{x:point.x+i*28,y:point.y};
+  if(castlePassage){placeWildTraveler(g,p,{position:arrival});continue;}
   delete p.trainRide;
   delete p.gardenBench;
   Object.assign(p,{...arrival,room:null,ui:null,swimming:false,trainGround:0,trainVisualLift:0,trainDeck:false,
    jumpHeight:0,jumpVelocity:0,dashTime:0,dashRecovery:0,charge:0});
  }
+ if(castlePassage){syncStationAssets(g);g.scenery=[];}
  spellTransition(g,effect?travellers:null,{effect});
 }
 export function interactAlley(g,p){if(p.hp<=0||p.trainRide)return false;const t=g.trainTest;if(!t?.design.wildLands)return false;
  if(startFlooTravel(g,p,ALLEY_SHOP_HEARTH))return true;
  if(inDiagon(g)){
+  const empty=inTwilightReality(g,p);
+  if(interactBankCarriage(g,p))return true;
   if(interactGringottsVault(g,p,ALLEY_BANK_VAULT))return true;
   if(interactNocturneCemetery(g,p))return true;
   if(interactGardenBench(g,p,(x,y,r)=>alleyBlocked(g,x,y,r)))return true;
   if(nearMeridianChart(p))return enterDiagonArena(g,p,MERIDIAN_ARENA_ENTRANCE.id);
-  if(nearMeridianClerk(p)){
+  if(!empty&&nearMeridianClerk(p)){
    p.ui={shop:'npc-dialogue',meridianClerk:{...alleyMerchantActor(meridianShop),name:meridianShop.owner,title:'Meridian Hall'},ownerDevice:p.device,index:0,node:'intro'};
    p.consumeInput=true;return true;
   }
@@ -209,12 +232,12 @@ export function interactAlley(g,p){if(p.hp<=0||p.trainRide)return false;const t=
    delta[WRONG_TURN_KEY]=(delta[WRONG_TURN_KEY]||0)-1;
   }))return true;
   if(Math.hypot(p.x-ALLEY_PITCH_PORTKEY.x,p.y-ALLEY_PITCH_PORTKEY.y)<26)return visitQuidditchPitch(g,p,ALLEY_PITCH_PORTKEY);
-  if(openQuidditchKitShop(g,p,portkeyShop))return true;
-  if(openNocturneSpiderMerchant(g,p))return true;
+  if(!empty&&(openQuidditchKitShop(g,p,portkeyShop)||openNocturneSpiderMerchant(g,p)))return true;
   if(Math.hypot(p.x-ALLEY.entry.x,p.y-ALLEY.entry.y)<80){
    if(g.players.some(q=>q.room)){g.message('Everyone must leave storage before returning to the station.');return true;}
    travel(g,null,t.alleyReturn);return true;
   }
+  if(empty)return false;
   const s=nearbyAlleyShop(g,p);
   if(!s)return openNocturneDarkWizard(g,p)||openAlleyResidentDialogue(g,p,nearbyAlleyResident(g,p,(x,y,r)=>alleyBlocked(g,x,y,r)));
   if(s.id==='gringotts'){
@@ -236,7 +259,7 @@ export function interactAlley(g,p){if(p.hp<=0||p.trainRide)return false;const t=
  t.alleyReturn={x:gate.x,y:gate.y+65};travel(g,'diagon',{x:8000,y:5560});return true;
 }
 export function nearbyAlleyShop(g,p){
- return inDiagon(g)&&!p.trainRide?ALLEY_SHOPS.find(s=>s.id==='ollivanders'
+ return inDiagon(g)&&!p.trainRide&&!inTwilightReality(g,p)?ALLEY_SHOPS.find(s=>s.id==='ollivanders'
    ? ollivandersInCounterReach(s,p)
    : shopServiceReach(s,p)):null;
 }
@@ -304,7 +327,7 @@ export function transferAlleyPurchases(g,t){let changed=false;for(const original
  transferPreviewCompanions(original,p,r);
  }return changed;}
 
-function completeHearthTravel(g,hearth,p,travellers,arrivals){
+export function completeHearthTravel(g,hearth,p,travellers,arrivals,{persist=true}={}){
  const t=g.trainTest;
  if(!t.persistent){
   const {delta}=alleyReceipt(g,p);
@@ -314,20 +337,23 @@ function completeHearthTravel(g,hearth,p,travellers,arrivals){
   const gate=surfaceAlleyGate({...t.design,activeRoom:undefined});
   if(gate)t.alleyReturn={x:gate.x,y:gate.y+65};
  }
+ const companions=captureFlooCompanions(g,travellers);
  travel(g,hearth.room,{arrivals},travellers,'floo');
+ releaseFlooCompanions(g,hearth,companions);
  t.notice=hearth.name||(hearth.id==='three-broomsticks'?'The Three Broomsticks':hearth.room==='diagon'?'Nocturne Curios':'Wilds Homestead');
- g.persist?.();
+ if(persist)g.persist?.();
 }
 
 export function tickAlley(g,dt){const t=g.trainTest;if(!t?.design.wildLands)return;
  if(t.flooTransfer&&tickFlooTravel(g,ALLEY_SHOP_HEARTH,
   (hearth,travellers)=>planWildGroundArrivals(g,hearth.room,hearth.landing||{x:hearth.x,y:hearth.y+19},travellers,72),
-  (...args)=>completeHearthTravel(g,...args)))return;
+  (...args)=>completeHearthTravel(g,...args)))return true;
  const gate=alleyGate(g),p=g.players.every(p=>!p.room)&&g.players.find(p=>p.hp>0&&!p.trainRide&&!p.ui&&(inDiagon(g)?Math.hypot(p.x-ALLEY.entry.x,p.y-ALLEY.entry.y)<24:gate&&t.alleyOpened&&t.time-t.alleyOpenedAt>.65&&Math.hypot(p.x-gate.x,p.y-(gate.y-12))<24));if(p)interactAlley(g,p);
  if(!inDiagon(g))return;
  tickGringottsVault(g,ALLEY_BANK_VAULT,dt);
  if(tickWrongTurnDoors(g,travelThroughWrongTurn))return;
- restoreNocturneCemeteryGhosts(g);
+ const empty=inTwilightReality(g);
+ if(!empty)restoreNocturneCemeteryGhosts(g);
  // Older saves could place an explorer on what is now a dark service yard.
  for(const actor of g.players){
   if(!alleyBlocked(g,actor.x,actor.y,7,actor,(actor.groundHeight||0)+(actor.jumpHeight||0)))continue;
@@ -339,10 +365,12 @@ export function tickAlley(g,dt){const t=g.trainTest;if(!t?.design.wildLands)retu
  }
  for(const actor of g.players)if(actor.gardenBench&&!activeGardenBench(g,actor))delete actor.gardenBench;
  const blocked=(x,y,r)=>alleyBlocked(g,x,y,r);
- tickAlleyResidents(g,dt,blocked,p=>stationaryWizardNear(g,p),ALLEY_SHOPS.find(s=>s.id==='floreans'));
- tickNocturneDarkWizards(g);
- tickNocturneBoss(g);
- tickBorginMirror(g,BORGIN_MIRROR_STORE,dt);
+ if(!empty){
+  tickAlleyResidents(g,dt,blocked,p=>stationaryWizardNear(g,p),ALLEY_SHOPS.find(s=>s.id==='floreans'));
+  tickNocturneDarkWizards(g);
+  tickNocturneBoss(g);
+  tickBorginMirror(g,BORGIN_MIRROR_STORE,dt);
+ }
  tickDiagonCritters(g,dt,blocked,tickNocturneCatHunt);
  tickGardenCats(g,dt,blocked);
 }

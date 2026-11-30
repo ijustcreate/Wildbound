@@ -18,3 +18,11 @@ test('disabled measurements execute normally without retained samples',()=>{
  const m=new FrameMetrics();assert.equal(m.measure('world',()=>42),42);assert.deepEqual(m.samples,{});
  assert.match(performanceLines(m).join('\n'),/collecting samples/);
 });
+test('save diagnostics report synchronous capture and submission apart from the round trip',()=>{
+ const m=new FrameMetrics();m.enabled=true;
+ m.record('saveCapture',7);m.record('saveSubmit',2);m.record('save',45);
+ const text=performanceLines(m).join('\n');
+ assert.match(text,/Save capture CPU: 7.0/);
+ assert.match(text,/Save submit CPU: 2.0/);
+ assert.match(text,/Save round trip: 45.0/);
+});

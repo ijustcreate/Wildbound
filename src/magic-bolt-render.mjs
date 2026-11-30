@@ -47,7 +47,16 @@ export function drawMagicBolt(ctx,bolt){
   if(!extra&&f<.5){pixel(ctx,px-dx*unit,py-dy*unit,scale);}
  });
  ctx.globalAlpha=base;
- if(bolt.friendship)drawFriendshipHeart(ctx,x,y,Math.max(11,Math.round(size*1.15)));
+ if(bolt.excaliburLight){
+  const nx=-dy,ny=dx;
+  for(let i=-6;i<=6;i++){
+   const front=1+(6-Math.abs(i))*.85;
+   const px=x+nx*i*2+dx*front,py=y+ny*i*2+dy*front;
+   ctx.fillStyle='#459694';pixel(ctx,px-dx*4,py-dy*4,3);
+   ctx.fillStyle='#8ce5d5';pixel(ctx,px-dx*2,py-dy*2,3);
+   ctx.fillStyle=Math.abs(i)<4?'#f5f7c8':'#c2efdf';pixel(ctx,px,py,2);
+  }
+ }else if(bolt.friendship)drawFriendshipHeart(ctx,x,y,Math.max(11,Math.round(size*1.15)));
  else{
   const px=speed===1&&vx===0&&vy===0?1:dx,py=speed===1&&vx===0&&vy===0?0:dy;
   // Tapered coloured dart; ice uses a wider faceted crystal, fire a jagged tail.

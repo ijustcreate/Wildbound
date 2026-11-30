@@ -13,7 +13,7 @@ function recipe(kind){
  return compiled.get(kind);
 }
 
-function drawCritter(c,a,time){
+export function drawCritter(c,a,time){
  const {x,y}=a,air=a.kind==='moonvein_butterfly',lift=a.altitude||0;
  c.save();c.translate(Math.round(x),Math.round(y));
  paint(c,air?-4:-7,0,air?9:15,2,air?'#253b3c40':'#1e293b77');

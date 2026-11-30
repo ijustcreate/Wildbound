@@ -31,7 +31,7 @@ export const GREYHAVEN_GEAR = {
   },
   greyhaven_practice_sword: {
     name: 'Ashwood practice sword', base: 'sword', slot: 'hand1', eitherHand: true,
-    stack: 1, rarity: 'uncommon', supplyOnly: true, damage: 7,
+    stack: 1, rarity: 'uncommon', supplyOnly: true, damage: 7, reach: 76,
     color: '#bc925d', artColor: '#c29460', trimColor: '#704e35',
     description: 'A blunt ashwood sword, polished smooth by Wart’s footwork drills.',
   },

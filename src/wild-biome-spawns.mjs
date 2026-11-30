@@ -12,13 +12,14 @@ import {initializeImp} from './imps.mjs';
 import {initializeZombie} from './zombies.mjs';
 import {tideglassIntersects,tideglassSafePoint} from './tideglass-layout.mjs';
 import {stopCrabPincer} from './crab-pincer.mjs';
-import {wildHomesteadAt} from './wild-homestead-layout.mjs';
+import {wildHomesteadAt,wildHomesteadBackyardAt} from './wild-homestead-layout.mjs';
 import {inBayouGoblinHut} from './bayou-goblin-hut-layout.mjs';
 import {MERLOCK_CAMP_AGGRO,MERLOCK_CAMP_WAKE,merlockCampGround,merlockCampOf,strollMerlockCamp} from './wild-merlock-camps.mjs';
 import {effectiveMerlockCamps} from './live-edit-spawns.mjs';
 import {interruptShoreGoblin} from './shore-goblin-state.mjs';
 import {mossbellSafePoint} from './wild-slime-hollow-site.mjs';
 import {moonveilSafePoint} from './wild-runic-sanctuary-site.mjs';
+import {hogwartsEstateAt,wildLandsTop} from './wild-north-geography.mjs';
 
 const biomeGroups={
  forest:[['wolf','wolf'],['boar'],['vine','snake'],['beetle','spider']],
@@ -39,6 +40,7 @@ export const WILD_BIOME_GROUPS=Object.freeze(Object.fromEntries(Object.entries(b
 
 const CELL=512,WAKE_NEAR=490,WAKE_FAR=940,SLEEP_DISTANCE=1660;
 const CHASE_RADIUS=365,MAX_LIVE=24,MAX_LOCAL=12,REGROW_TIME=480;
+const BOARD_ENCOUNTER='homestead-board-encounter';
 const roomKey=d=>d.activeRoom||'surface';
 const enabled=d=>d?.wildLands&&(!d.activeRoom||d.activeRoom==='caverns'||d.activeRoom==='shadow');
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -47,14 +49,15 @@ const onFoot=p=>p.hp>0&&!p.room&&!p.trainRide&&!p.pirateRide&&!p.broomMount&&!p.
 const collisionNeighbors=[[42,0],[-42,0],[0,42],[0,-42]];
 const runtimes=new WeakMap();
 
-export function wildBiomeSafe(t,x,y){
+export function wildBiomeSafe(t,x,y,spawnKey){
  const d=t.design,point={x,y};
  if(d.activeRoom)return distance(point,WILD_LANDS_EXIT)<285||
   WILD_LANDS_SITES.some(s=>s.room===d.activeRoom&&distance(s,point)<145);
- return (d.wildStops||WILD_LANDS_STOPS).some(s=>Math.abs(x-s.x)<625&&Math.abs(y-(s.y-100))<420)||
+ return (spawnKey!==BOARD_ENCOUNTER&&wildHomesteadBackyardAt(d,x,y))||
+  (d.wildStops||WILD_LANDS_STOPS).some(s=>Math.abs(x-s.x)<625&&Math.abs(y-(s.y-100))<420)||
   WILD_LANDS_GATES.some(s=>distance(s,point)<285)||
   WILD_LANDS_SITES.some(s=>!s.room&&distance(s,point)<(s.id==='hearth'?450:170))||
-  mossbellSafePoint(x,y)||moonveilSafePoint(x,y)||Boolean(coastalSiteSurface(x,y))||inOverlookGround(WILDS_OVERLOOK,x,y,100)||inBayouGoblinHut(x,y,235)||distance(PIRATE_SHIP_BERTH,point)<520||
+  hogwartsEstateAt(x,y,300)||mossbellSafePoint(x,y)||moonveilSafePoint(x,y)||Boolean(coastalSiteSurface(x,y))||inOverlookGround(WILDS_OVERLOOK,x,y,100)||inBayouGoblinHut(x,y,235)||distance(PIRATE_SHIP_BERTH,point)<520||
   wildLandsGround(d,x,y)==='mountain'||tideglassIntersects(x-1,y-1,x+1,y+1)&&tideglassSafePoint(x,y);
 }
 
@@ -90,8 +93,8 @@ function groupPlan(d,cx,cy,key){
 
 function fixedPlacement(g,t,plan,member,point,live){
  const {x,y}=point,d=t.design,r=actorRadius(member);
- if(x<32||y<32||x>d.width-32||y>d.height-32||wildLandsGround(d,x,y)!==plan.biome||
-    wildLandsSurfaceAt(d,x,y)!=='grass'||wildBiomeSafe(t,x,y)||!d.activeRoom&&wildLandsPathAt(x,y))return false;
+ if(x<32||y<wildLandsTop(d)+32||x>d.width-32||y>d.height-32||wildLandsGround(d,x,y)!==plan.biome||
+    wildLandsSurfaceAt(d,x,y)!=='grass'||wildBiomeSafe(t,x,y,member.key)||!d.activeRoom&&wildLandsPathAt(x,y))return false;
  if(!d.activeRoom&&[t.route,...(t.otherRoutes||[])].some(route=>route&&nearestTrainTrack(route,x,y).distance<105))return false;
  if(live.some(e=>distance(e,point)<54))return false;
  if(!streamRegion(t,x,y,4))return null;
@@ -160,7 +163,6 @@ function wakeMerlockCamps(g,t,anchors,live,active){
  }
 }
 
-const BOARD_ENCOUNTER='homestead-board-encounter';
 export function spawnHomesteadBoardEncounter(g,rollerId){
  const t=g.trainTest,d=t.design,board=t.homesteadBoard;
  if(!board||board.encounter||g.enemies.some(e=>e.wildSpawnKey===BOARD_ENCOUNTER&&e.hp>0))return null;
@@ -176,6 +178,28 @@ export function spawnHomesteadBoardEncounter(g,rollerId){
   if(enemy){if(t.wildBiomeSpawns)delete t.wildBiomeSpawns[BOARD_ENCOUNTER];board.encounter={x,y,kind,biome:plan.biome};return enemy;}
  }
  return null;
+}
+
+export function retireLegacyBackyardSpawns(g){
+ const t=g.trainTest;
+ if(!t?.design.wildLands)return;
+ const surface={...t.design,activeRoom:null};
+ const obsolete=(key,x,y)=>typeof key==='string'&&key.startsWith('surface:')&&wildHomesteadBackyardAt(surface,x,y);
+ // The recorded birth anchor distinguishes these old population actors from
+ // a board encounter, a hand-placed actor, and a wilderness enemy in motion.
+ const layers=[t.design.activeRoom?null:g,t.expeditionRoomActors?.surface,
+  t.wildBiomeRoomActors?.surface,t.alleyActors,t.hollowSurfaceActors];
+ for(const layer of layers){
+  if(!layer?.enemies?.some(retired))continue;
+  layer.enemies=layer.enemies.filter(enemy=>!retired(enemy));
+ }
+ for(const [key,record] of Object.entries(t.wildBiomeSpawns||{})){
+  if(record?.home&&obsolete(key,record.home.x,record.home.y))delete record.home;
+ }
+ function retired(enemy){
+  return (enemy.faction==null||enemy.faction==='enemy')&&!enemy.allyOwner&&!enemy.ownerKey&&!enemy.controlledBy&&
+   obsolete(enemy.wildSpawnKey,enemy.homeX??enemy.x,enemy.homeY??enemy.y);
+ }
 }
 
 export function recordWildBiomeDefeat(g,enemy){
@@ -234,11 +258,11 @@ function placeWolfPack(g,t,plan,live,active,anchors,probe){
 
 export function tickWildBiomeSpawns(g){
  const t=g.trainTest,d=t?.design;
- if(!enabled(d)||t.wildLandsOverview||d.activeRoom&&!t.wildBiomeRoomActors?.surface)return;
- let runtime=runtimes.get(t);
- if(!runtime||runtime.room!==roomKey(d)){
-  runtime={room:roomKey(d),next:t.time+.45,plans:new Map(),invalid:new Map()};runtimes.set(t,runtime);
- }
+ if(!enabled(d)||t.wildLandsOverview||d.activeRoom&&!t.expeditionRoomActors&&!t.wildBiomeRoomActors?.surface)return;
+ if(!runtimes.has(t))runtimes.set(t,new Map());
+ const scenes=runtimes.get(t),key=(t.activeTwilightReality?'twilight:':'')+roomKey(d);
+ if(!scenes.has(key))scenes.set(key,{next:t.time+.45,plans:new Map(),invalid:new Map()});
+ const runtime=scenes.get(key);
  if(t.time<runtime.next)return;
  runtime.next=t.time+.35;
  const anchors=g.players.filter(onFoot);
@@ -312,7 +336,7 @@ export function wildBiomeTargets(g,enemy,targets){
  const t=g.trainTest,camp=merlockCampOf(enemy);
  const x=camp?.x??enemy.homeX,y=camp?.y??enemy.homeY,radius=camp?MERLOCK_CAMP_AGGRO:CHASE_RADIUS;
  return targets.filter(p=>onFoot(p)&&Math.hypot(p.x-x,p.y-y)<radius&&
-  !wildBiomeSafe(t,p.x,p.y));
+  !wildBiomeSafe(t,p.x,p.y,enemy.wildSpawnKey));
 }
 
 export function tickWildBiomeLeash(g,e,dt,targets){

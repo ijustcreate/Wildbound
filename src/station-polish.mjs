@@ -3,6 +3,7 @@ import {houseRoofGeometry} from './house-roof.mjs';
 import {drawPixelChatText, pixelChatTextWidth} from './pixel-chat-font.mjs';
 import {pixelLine, pixelPolygon} from './pixel-shapes.mjs';
 import {stationEntrance} from './station-building.mjs';
+import {stationForecourtGeometry} from './station-hardscape.mjs';
 import {drawInteriorCutawayEdge, drawInteriorFace, paintInteriorMaterial} from './interior-materials.mjs';
 
 const theme = (id, profile, roof, wall, wood, paving, fabric, plant, ornament) =>
@@ -17,6 +18,12 @@ const designs = Object.freeze({
     ['#42382d','#624833','#8e6444','#c19969'],
     ['#434f43','#616958','#79816d','#9a9a7c'],
     ['#394c40','#577257','#839569'],'forest_moss_rock_pair','ruin'),
+  'wilds-junction-b': theme('wilds-junction-b','shed',
+    ['#233341','#344b5d','#4f7083','#688793','#99aeb2'],
+    ['#414d51','#617075','#819092','#a8b3ab'],
+    ['#35383b','#4e5557','#717974','#b2a683'],
+    ['#495457','#687777','#84918b','#a6ada0'],
+    ['#3a4f60','#5c7886','#8aa1a6'],'forest_limestone_stone','wave'),
   ice: theme('ice','ridge',
     ['#283143','#41516a','#52647d','#788b9d','#c5d4d5'],
     ['#4e555b','#696f75','#94999b','#b3bdba'],
@@ -122,12 +129,12 @@ function rasterLayer(c,s,key,box,painter) {
   c.restore();
 }
 
-function steppedPool(c,x,y,rx,ry,strength=1) {
+function steppedPool(c,x,y,rx,ry,strength=1,glow=[252,190,108]) {
   for (const [scale,alpha] of [[1,.05],[.76,.08],[.48,.12]]) {
     const w=rx*scale,h=ry*scale;
     shape(c,[[x-w,y],[x-w*.68,y-h*.74],[x-w*.26,y-h],[x+w*.36,y-h],
       [x+w*.73,y-h*.64],[x+w,y+1],[x+w*.63,y+h*.77],[x+w*.18,y+h],
-      [x-w*.43,y+h*.9],[x-w*.83,y+h*.54]],'rgba(252,190,108,'+alpha*strength+')');
+      [x-w*.43,y+h*.9],[x-w*.83,y+h*.54]],`rgba(${glow.join(',')},${alpha*strength})`);
   }
 }
 
@@ -153,12 +160,6 @@ function pavers(c,outline,box,colors,kind='stone') {
   c.restore();
 }
 
-function approach(s,entry) {
-  if (s.platformLanding) return s.platformLanding;
-  // Older authored Lakewood layouts still lead to their existing landing.
-  return {x:s.x,y:s.platformY};
-}
-
 function plantAt(c,x,y,id,variant,scale=.74) {
   c.save();
   c.translate(Math.round(x),Math.round(y));
@@ -168,21 +169,13 @@ function plantAt(c,x,y,id,variant,scale=.74) {
   c.restore();
 }
 
-function paintForecourt(c,s,t) {
-  const {left,right,top,bottom,entry}=layout(s);
-  const end=approach(s,entry);
+function paintForecourt(c,s,t,ground) {
+  const {left,right,top,bottom}=layout(s);
+  const {apron,path,entry,landing:end,dx,dy,length:len}=ground;
   const timber=t.id==='swamp';
   const pathInk=t.paving;
-  const apron=[[left-27,top-8],[left-18,top-20],[left+27,top-29],
-    [right-56,top-26],[right-13,top-19],[right+22,top-10],[right+30,top+12],
-    [right+28,bottom+36],[right+6,bottom+53],[right-42,bottom+53],
-    [left+42,bottom+51],[left-16,bottom+44],[left-30,bottom+24]];
-  pavers(c,apron,{x:left-31,y:top-29,w:s.w+64,h:s.h+84},pathInk,timber?'timber':'stone');
-
-  const dx=end.x-entry.x,dy=end.y-entry.y,len=Math.hypot(dx,dy)||1;
-  const ax=dy/len*29,ay=-dx/len*29;
-  const route=[[entry.x+ax,entry.y+ay],[end.x+ax,end.y+ay],[end.x-ax,end.y-ay],[entry.x-ax,entry.y-ay]];
-  pavers(c,route,{x:Math.floor(Math.min(entry.x,end.x)-30),y:Math.floor(Math.min(entry.y,end.y)-30),
+  pavers(c,apron.map(({x,y})=>[x,y]),{x:left-31,y:top-29,w:s.w+64,h:s.h+84},pathInk,timber?'timber':'stone');
+  pavers(c,path.map(({x,y})=>[x,y]),{x:Math.floor(Math.min(entry.x,end.x)-30),y:Math.floor(Math.min(entry.y,end.y)-30),
     w:Math.ceil(Math.abs(dx)+60),h:Math.ceil(Math.abs(dy)+60)},pathInk,timber?'timber':'stone');
 
   // Low vegetation stays outside the avenue and uses the forest's own contours.
@@ -212,11 +205,11 @@ function paintForecourt(c,s,t) {
   }
 }
 export function drawStationForecourt(c,s) {
-  const {left,right,top,bottom,entry}=layout(s),end=approach(s,entry),t=stationVisualTheme(s);
+  const {left,right,top,bottom}=layout(s),ground=stationForecourtGeometry(s),end=ground.landing,t=stationVisualTheme(s);
   const x=Math.floor(Math.min(left-45,end.x-32)),y=Math.floor(Math.min(top-46,end.y-32));
   const box={x,y,w:Math.ceil(Math.max(right+46,end.x+32)-x),
     h:Math.ceil(Math.max(bottom+67,end.y+32)-y)};
-  rasterLayer(c,s,'court',box,pen=>paintForecourt(pen,s,t));
+  rasterLayer(c,s,'court',box,pen=>paintForecourt(pen,s,t,ground));
 }
 
 function paintRoofPlane(c,points,color,s,t,index) {
@@ -600,8 +593,8 @@ export function drawStationFloorDetails(c,s) {
 
 export function drawStationLightPool(c,l,night) {
   // Pools strengthen at night without casting a blurred circle over the roof.
-  steppedPool(c,l.x,l.y+4,Math.min(38,l.r*.54),Math.min(23,l.r*.28),night?1.6:.38);
-  if(l.raise) steppedPool(c,l.glass?.x??l.x+1,l.glass?.y??l.y-l.raise,11,9,night?1.8:.32);
+  steppedPool(c,l.x,l.y+4,Math.min(38,l.r*.54),Math.min(23,l.r*.28),night?1.6:.38,l.glow);
+  if(l.raise) steppedPool(c,l.glass?.x??l.x+1,l.glass?.y??l.y-l.raise,11,9,night?1.8:.32,l.glow);
 }
 
 function support(c,f,t) {

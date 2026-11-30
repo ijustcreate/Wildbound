@@ -3,6 +3,8 @@ import {nearbyScenery} from './performance.mjs';
 import {setTreeFallDirection} from './tree-fall.mjs';
 import {propBase} from './environment.mjs';
 import {damageOverlookProjectile,damageOverlookVehicle} from './overlook-maze.mjs';
+import {houseFurnitureKinds} from './house-furniture-model.mjs';
+import {paintSofaDebris,sofaFragmentColors} from './house-sofa-debris.mjs';
 
 // Geometry remains authored as whole assets. Only damaged cells are serialized;
 // spatial indices, raster caches and cosmetic debris never enter a save/network snapshot.
@@ -19,7 +21,7 @@ const rectDistance=(r,x,y)=>Math.hypot(x-clamp(x,r.x,r.x+r.w),y-clamp(y,r.y,r.y+
 const material=(g,b)=>b.kind==='window'?'glass':b.kind==='fence'||b.destructionGroup==='doors'||b.destructionGroup==='furniture'?'wood':g.house?.temple?'stone':'plaster';
 const toughness=(g,b)=>({glass:1,wood:100,plaster:200,stone:200})[material(g,b)];
 const crackThreshold=(g,b)=>b.kind==='window'?Infinity:['fence','gate'].includes(b.kind)||['furniture','doors'].includes(b.destructionGroup)?40:60;
-const debrisPalette=b=>b.kind==='window'?['#95c8ca','#c9e4d8','#759da2']:b.kind==='bed'?['#527b60','#7d9b69','#895f3c','#6b4a31']:b.kind==='plant'?['#3f8752','#78a354','#895f3c','#65462f']:b.kind==='sofa'?['#49766d','#89a28a','#895f3c','#6b4a31']:b.kind==='bookcase'?['#d6b874','#8e5143','#617d71','#895f3c']:b.kind==='chest'?['#895d38','#bc8b53','#d6b36d','#68472e']:['#895f3c','#6b4a31','#a77d4d'];
+const debrisPalette=b=>b.kind==='window'?['#95c8ca','#c9e4d8','#759da2']:b.kind==='bed'?['#527b60','#7d9b69','#895f3c','#6b4a31']:b.kind==='plant'?['#3f8752','#78a354','#895f3c','#65462f']:b.kind==='bookcase'?['#d6b874','#8e5143','#617d71','#895f3c']:b.kind==='chest'?['#895d38','#bc8b53','#d6b36d','#68472e']:['#895f3c','#6b4a31','#a77d4d'];
 function addDebris(b,r,n){b.debris||=[];const palette=debrisPalette(b);for(let i=0;i<5;i++){const seed=(Math.imul((n+1)*71+i*113,1103515245)+Math.round((b.x+b.y)*31))>>>0,a=(seed%628)/100,radius=4+(seed>>>8)%15;b.debris.push({x:r.x+r.w/2+Math.cos(a)*radius,y:r.y+r.h/2+Math.sin(a)*radius*.6,color:palette[(seed>>>16)%palette.length],w:1+seed%3,h:1+(seed>>>4)%2});}if(b.debris.length>80)b.debris.splice(0,b.debris.length-80);}
 function dropContents(g,b,x,y){if(b.breakLootDropped)return;b.breakLootDropped=true;b.opened=true;for(const item of b.loot||[]){let qty=0;for(let i=0;i<(item.qty||1);i++)if(g.random()<.6)qty++;if(qty)g.dropLoot(x,y,item.type,qty,b.chestId||'Broken chest',true);}b.loot=[];g.onSound?.('woodBreak',{x,y});}
 function state(g){let s=visuals.get(g);if(!s||s.house!==g.house){s={house:g.house,particles:[],soundAt:-Infinity,shatterAt:-Infinity,saveAt:-Infinity};visuals.set(g,s);}return s;}
@@ -65,7 +67,8 @@ export function sectionBlocked(b,x,y,r=8){
 }
 function burst(g,r,b,dx,dy,broken){
   const s=state(g),count=Math.min(broken?7:2,DESTRUCTION_PARTICLE_LIMIT-s.particles.length),m=material(g,b);
-  const colors={stone:['#9b997e','#6b7067','#ccc7a7'],wood:['#9e7448','#d4af73','#604632'],glass:['#99d2d7','#d9f4e5','#6c969f'],plaster:['#d8c8a1','#97856b','#6d4d36']}[m];
+  const colors=b.kind==='sofa'?sofaFragmentColors:
+    {stone:['#9b997e','#6b7067','#ccc7a7'],wood:['#9e7448','#d4af73','#604632'],glass:['#99d2d7','#d9f4e5','#6c969f'],plaster:['#d8c8a1','#97856b','#6d4d36']}[m];
   for(let n=0;n<count;n++){
     const seed=(Math.imul(Math.round(r.x+r.y*13),1103515245)+n*977)>>>0,a=(seed%628)/100,speed=12+seed%24;
     s.particles.push({x:r.x+r.w/2,y:r.y+r.h/2,z:2+seed%7,vx:Math.cos(a)*speed+clamp(dx,-1,1)*12,vy:Math.sin(a)*speed*.6+clamp(dy,-1,1)*8,vz:30+seed%26,
@@ -83,7 +86,8 @@ function damageCell(g,b,n,damage,dx=0,dy=0){
   state(g).dirty=true;
   if(broken){g.house.destructionRevision=(g.house.destructionRevision||0)+1;
     if(Object.values(b.sectionDamage).filter(s=>s.broken).length===cols(b)*rows(b))b.destroyed=true;
-    addDebris(b,at(b,n),n);if(b.kind==='chest'&&b.destroyed)dropContents(g,b,b.x+b.w/2,b.y+b.h+12);
+    if(b.kind!=='sofa')addDebris(b,at(b,n),n);
+    if(b.kind==='chest'&&b.destroyed)dropContents(g,b,b.x+b.w/2,b.y+b.h+12);
     if(b.kind==='window')b.broken=true;
     if(b.kind==='mailbox'&&!b.santaLetterDropped){b.santaLetterDropped=true;g.dropLoot?.(b.x+b.w/2,b.y+b.h+10,'santa_letter',1,'Undelivered mailbox letter',true);}
   }
@@ -171,6 +175,7 @@ export function tickDestruction(g,dt){
 export function destructionStats(g){return {particles:visuals.get(g)?.particles.length||0,particleLimit:DESTRUCTION_PARTICLE_LIMIT,rasterBytes:rasterPixels*8,rasterByteLimit:RASTER_PIXEL_LIMIT*8};}
 function paintBrokenCellDebris(c,b,n,palette){
   const r=at(b,n);
+  if(b.kind==='sofa'){paintSofaDebris(c,r,n);return;}
   for(let i=0;i<7;i++){c.fillStyle=palette[i%2];c.fillRect(r.x+((n*17+i*11)%Math.max(1,r.w-4)),r.y+((n*13+i*7)%Math.max(1,r.h-3)),3+i%4,2+i%3);}
 }
 function splinterPalette(g,b){
@@ -196,51 +201,61 @@ function paintDamage(c,g,b,n,record,debris){
 // One raster per asset, patched only in cells that changed. No full-building
 // redraw, framebuffer reads, physics bodies, canvas filters or particle lights.
 export function drawBreakable(c,g,b,painter,style='default',{debris=true}={}){
-  // Rotate the intact cached leaf and its damage together. A cache allocated
-  // for the closed doorway otherwise clips the open leaf to the wall thickness.
-  if(style==='door:true'&&b.kind!=='garage'){
-    c.save();c.translate(b.x+b.h,b.y);c.rotate(Math.PI/2);c.translate(-b.x,-b.y);
-    drawBreakable(c,g,b,(pen,door)=>painter(pen,{...door,open:false}),'door:false',{debris});c.restore();return;
-  }
   // Huge editor rectangles use one clipped draw instead of allocating giant
   // surfaces. Normal assets share a globally bounded LRU of paired rasters.
-  const topPad=b.kind==='christmas_tree'?80:48;
-  if(typeof document==='undefined'||(b.w+16)*(b.h+topPad+16)>512*1024){
+  const topPad=b.artTopPad??(b.kind==='christmas_tree'?80:48),sidePad=b.artSidePad??8;
+  const oversized=(b.w+sidePad*2)*(b.h+topPad+16)>512*1024;
+  const modelDamage=b.sectionDamage&&!oversized&&!b.locationKind&&houseFurnitureKinds.has(b.kind)
+    ?Object.keys(b.sectionDamage).filter(n=>b.sectionDamage[n].broken):[];
+  const clipModel=modelDamage.length>0;
+  // Each surviving ground section retains its own raised model layers.
+  const furnitureShape=()=>({...b,intactFurnitureSections:Array.from({length:cols(b)*rows(b)},(_,i)=>i)
+    .filter(n=>!b.sectionDamage[n]?.broken).map(n=>at(b,n))});
+  if(typeof document==='undefined'||oversized){
+    if(clipModel){
+      painter(c,furnitureShape());
+      for(const [n,record] of Object.entries(b.sectionDamage))if(!record.broken)paintDamage(c,g,b,Number(n),record,false);
+      if(debris)drawStructureDebris(c,g,b,{brokenCells:true});
+      return;
+    }
     if(!b.sectionDamage){painter(c,b);if(debris)drawStructureDebris(c,g,b);return;}c.save();c.beginPath();
     for(let n=0;n<cols(b)*rows(b);n++){const r=at(b,n);if(!b.sectionDamage[n]?.broken)c.rect(r.x,r.y,r.w,r.h);}
     c.clip();painter(c,b);c.restore();
     for(const [n,record]of Object.entries(b.sectionDamage))paintDamage(c,g,b,Number(n),record,debris);if(debris)drawStructureDebris(c,g,b);return;
   }
   let cache=rasters.get(b);
-  const key=style+':'+(painter.artRevision||0)+':'+debris+':'+(b.kind==='window'&&!b.sectionDamage?!!b.broken:false)+':'+(b.kind==='wrapped_gift'?!!b.opened:'');
+  const opened=b.kind==='wrapped_gift'||b.kind==='chest'?!!b.opened:'';
+  const key=style+':'+(painter.artRevision||0)+':'+debris+':'+(b.kind==='window'&&!b.sectionDamage?!!b.broken:false)+':'+opened+':'+(b.artTurn??0)+':'+modelDamage.join(',');
   if(!cache||cache.style!==key){
     if(cache){rasterPixels-=cache.pixels;cache.source.width=cache.canvas.width=1;rasters.delete(b);}
-    const pixels=(b.w+16)*(b.h+topPad+16);
+    const pixels=(b.w+sidePad*2)*(b.h+topPad+16);
     while(rasterPixels+pixels>RASTER_PIXEL_LIMIT&&rasters.size){const oldest=rasters.keys().next().value,entry=rasters.get(oldest);rasterPixels-=entry.pixels;entry.source.width=entry.canvas.width=1;rasters.delete(oldest);}
-    const source=document.createElement('canvas');source.width=b.w+16;source.height=b.h+topPad+16;
-    const sc=source.getContext('2d');sc.translate(8-b.x,topPad-b.y);painter(sc,b.kind==='window'&&b.sectionDamage?{...b,broken:false}:b);
+    const source=document.createElement('canvas');source.width=b.w+sidePad*2;source.height=b.h+topPad+16;
+    const sc=source.getContext('2d');sc.translate(sidePad-b.x,topPad-b.y);
+    painter(sc,clipModel?furnitureShape():b.kind==='window'&&b.sectionDamage?{...b,broken:false}:b);
     const canvas=document.createElement('canvas');canvas.width=source.width;canvas.height=source.height;canvas.getContext('2d').drawImage(source,0,0);
-    cache={source,canvas,style:key,revision:-1,seen:{},pixels,topPad};rasters.set(b,cache);rasterPixels+=pixels;
+    cache={source,canvas,style:key,revision:-1,seen:{},pixels,topPad,sidePad};rasters.set(b,cache);rasterPixels+=pixels;
   }
   else {rasters.delete(b);rasters.set(b,cache);}
   if(b.sectionDamage&&cache.revision!==b.destructionRevision){
     const cc=cache.canvas.getContext('2d');
     for(const [key,record] of Object.entries(b.sectionDamage)){
-      if(cache.seen[key]===record.damage)continue;const n=Number(key),r=at(b,n),sx=r.x-b.x+8,sy=r.y-b.y+cache.topPad;
+      if(clipModel&&record.broken)continue;
+      if(cache.seen[key]===record.damage)continue;const n=Number(key),r=at(b,n),sx=r.x-b.x+cache.sidePad,sy=r.y-b.y+cache.topPad;
       const height=r.h+(r.y+r.h===b.y+b.h?8:0);
       cc.clearRect(sx,sy,r.w,height);
       if(!record.broken)cc.drawImage(cache.source,sx,sy,r.w,height,sx,sy,r.w,height);
-      cc.save();cc.translate(8-b.x,cache.topPad-b.y);paintDamage(cc,g,b,n,record,debris);cc.restore();cache.seen[key]=record.damage;
+      cc.save();cc.translate(cache.sidePad-b.x,cache.topPad-b.y);paintDamage(cc,g,b,n,record,debris);cc.restore();cache.seen[key]=record.damage;
     }
     cache.revision=b.destructionRevision;
   }
-  c.drawImage(cache.canvas,b.x-8,b.y-cache.topPad);if(debris)drawStructureDebris(c,g,b);
+  c.drawImage(cache.canvas,b.x-cache.sidePad,b.y-cache.topPad);if(debris)drawStructureDebris(c,g,b,{brokenCells:clipModel});
 }
 export function drawStructureDebris(c,g,b,{brokenCells=false}={}){
  if(!b.debris?.length&&(!brokenCells||!b.sectionDamage))return;
  c.save();
  if(brokenCells&&b.sectionDamage){const palette=splinterPalette(g,b);for(const [n,record]of Object.entries(b.sectionDamage))if(record.broken)paintBrokenCellDebris(c,b,Number(n),palette);}
- for(const p of b.debris||[]){c.fillStyle=p.color;c.fillRect(Math.round(p.x),Math.round(p.y),p.w,p.h);}
+ if(b.kind!=='sofa')for(const p of b.debris||[]){c.fillStyle=p.color;c.fillRect(Math.round(p.x),Math.round(p.y),p.w,p.h);}
  c.restore();
 }
 export function airborneDestruction(g){return (visuals.get(g)?.particles||[]).filter(p=>p.z>0&&!p.dust);}

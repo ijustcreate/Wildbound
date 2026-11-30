@@ -24,3 +24,11 @@ Muted source and packaged Electron sampled every frame in the Nocturne connector
 The normal-profile `1.2.178` package was used to verify the portrait before the checkout advanced to `1d7d016828832dde460986ddba403c30ee26799a`. Its executable passed muted lobby boot and all three portrait files matched the source.
 
 The delivered normal-profile build is `1.2.184`, packaged from the modified checkout at `4f5a265aff90222b12527182211abf2c90c0ed17`. Its three portrait files matched the checkout by hash. The exact executable passed muted lobby boot and the in-alley animation check. The `Wildbound Worlds (1.2.184).lnk` shortcut targets `Play Wildbound.cmd` with `-BuildDirectory "dist\1.2.184\Wildbound-win32-x64"` and passed the launcher check.
+
+## Held torch depth
+
+Drawing every held flame after the character let far-hand fire cover the face and hat. The wick still uses the transformed hand anchor. Its plume now paints in front of or behind the character according to the rig’s finalized item, torso, and headwear order. The ordinary and cutout paths both draw the plume on the scene canvas, giving the glow and movement trail their full bounds.
+
+Muted Electron compared desktop `1.2.205` with the fixed source. All 48 ordinary poses matched the finalized order, including 36 rear and 12 front poses. Two additional cutout poses confirmed that the rear flame stays behind the sprite and the front flame is visible. Running east and west still reverses the flame, smoke, and ember trail. Effect edge alpha was zero. All 20 focused rig, motion, hat, and particle tests passed. Captures and reports are in `test-output/held-torch-occlusion/`.
+
+Normal-profile desktop build `1.2.206` was packaged from the modified checkout at `a5537f3d36015b49f44f3073354d6e1d1329f98f`. Node parsed 1,329 runtime files. The three torch layering modules matched the package by hash. The exact executable passed muted lobby boot, and the packaged renderer passed all 48 ordinary and two cutout poses with zero renderer errors. The `Wildbound Worlds (1.2.206).lnk` shortcut targets `Play Wildbound.cmd` with `-BuildDirectory "dist\1.2.206\Wildbound-win32-x64"`.

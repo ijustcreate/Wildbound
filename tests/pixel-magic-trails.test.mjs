@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {drawMagicBolt,magicBoltColor,magicChargePalette,visitMagicTrail,MAGIC_TRAIL_LIMIT,MAGIC_TRAIL_SECONDS} from '../src/magic-bolt-render.mjs';
-import {drawMagicBurst} from '../src/magic-bolt-effects.mjs';
+import {drawMagicBurst,finishMagicBolt} from '../src/magic-bolt-effects.mjs';
 import {ITEMS} from '../src/items.mjs';
 function canvas(){const calls=[];return {calls,globalAlpha:1,save(){},restore(){},fillRect(x,y,w,h){assert.ok([x,y,w,h].every(Number.isInteger));calls.push([x,y,w,h,this.fillStyle]);},createRadialGradient(){throw Error('Blurred glow forbidden');},ellipse(){throw Error('Smooth orb forbidden');},stroke(){throw Error('Antialiased streak forbidden');}};}
 test('magic trail is dense, deterministic, finite, and bounded without live particle actors',()=>{
@@ -24,6 +24,26 @@ test('newborn bolts cannot draw pre-emission particles and zero range cannot dra
 });
 test('spell impact uses small pixel chips rather than smooth lines',()=>{
  const c=canvas();drawMagicBurst(c,{x:90,y:70,color:'#ff7938',life:.2,duration:.32,hit:true});assert.ok(c.calls.length>=13&&c.calls.length<=20);assert.ok(c.calls.every(p=>p[2]===p[3]&&p[4]==='#ff7938'));
+});
+test('ordinary wand hits stay compact and only high damage adds late spell-colored runes',()=>{
+ const compare=(damage,color,age)=>{
+  const g={time:0,effects:[]};
+  const shot={x:90,y:86,color};
+  finishMagicBolt(g,shot,true,damage);
+  finishMagicBolt(g,shot,true,damage);
+  assert.equal(g.effects.length,1,'one effect even if the projectile expires on the hit');
+  const fx=g.effects[0],c=canvas(),palette=magicChargePalette(color);
+  drawMagicBurst(c,{...fx,life:fx.duration-age});
+  assert.ok(c.calls.every(pixel=>palette.includes(pixel[4])));
+  return {fx,c};
+ };
+ const weak=compare(16,'#68baff',.13),medium=compare(42,'#f98542',.13),strong=compare(78,'#74ec3b',.13);
+ assert.deepEqual([weak.fx.impact.pops,medium.fx.impact.pops,strong.fx.impact.pops],[0,2,3]);
+ assert.deepEqual([weak.fx.impact.runes,medium.fx.impact.runes,strong.fx.impact.runes],[0,0,5]);
+ assert.ok(weak.c.calls.every(([x,y])=>Math.abs(90-x)<=10&&Math.abs(70-y)<=9));
+ assert.ok(medium.c.calls.length>weak.c.calls.length);
+ assert.equal(compare(42,'#f98542',.39).c.calls.length,0);
+ assert.ok(compare(78,'#74ec3b',.39).c.calls.length>20);
 });
 test('the ivory wand uses the same green base for a bolt and its charge',()=>{
  const wand=ITEMS.dark_lord_wand,color=magicBoltColor(wand),c=canvas();

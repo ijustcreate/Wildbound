@@ -20,6 +20,7 @@ import {drawUpperSanctum} from './temple-upper-art.mjs';
 import {drawStorageChest} from './storage-art.mjs';
 import {drawNightLight} from './night-cycle.mjs';
 import {templeCombatInput,tickTempleBolts,drawTempleBolts} from './temple-combat.mjs';
+import {PLAYER_RENDER_SIZE} from './render-settings.mjs';
 export const TEMPLE_STAIRS={get x(){const f=activeLocationDesign('temple')?.house?.furniture?.find(f=>f.locationKind==='temple_stairs');return f?f.x+f.w/2:1040;},get y(){const f=activeLocationDesign('temple')?.house?.furniture?.find(f=>f.locationKind==='temple_stairs');return f?f.y+f.h/2:590;}};
 export function templeLayout({authored=true}={}){
  const design=authored&&activeLocationDesign('temple');if(design?.house)return {...structuredClone(design.house),temple:true};
@@ -164,8 +165,8 @@ export function drawTempleRoom(c,g,p,animator){
  c.fillStyle='#e8e6b5';c.font='10px sans-serif';c.textAlign='center';c.fillText('THE JADE SANCTUM',160,18);
  if(g.players.some(q=>q.room===p.room&&!q.ui&&Math.hypot(q.roomX-chest.x,q.roomY-chest.y)<68)){c.fillStyle='#ffe6a3';c.font='bold 8px sans-serif';c.fillText('INTERACT · RITUAL CHEST',chest.x,chest.y-28);}
  c.fillStyle='#f2d78e';c.font='9px sans-serif';c.fillText('↓ Return downstairs',160,236);
- const actors=[...(g.enemies||[]).filter(a=>a.holidayReindeer&&a.hp>0&&a.room===p.room).map(a=>({...a,x:a.roomX,y:a.roomY})),...(g.ghosts||[]).filter(a=>a.room===p.room).map(a=>({...a,x:a.roomX,y:a.roomY,spectral:true})),...g.players.filter(q=>q.room===p.room).map(q=>({...storageVisualActor(q),bowAiming:!!q.bowAiming,blocking:!!q.blocking}))];
- for(const a of actors.sort((a,b)=>a.y-b.y)){c.save();if(a.spectral){c.globalAlpha=.78;c.filter='sepia(.6) hue-rotate(155deg) saturate(1.7)';}animator.draw(c,a,g.time,a.spectral?36:40);c.restore();if(a.scaredTime>0)drawFearFace(c,a.x,a.y-30);}
+ const actors=[...(g.enemies||[]).filter(a=>a.holidayReindeer&&a.hp>0&&a.room===p.room).map(a=>({...a,x:a.roomX,y:a.roomY})),...(g.ghosts||[]).filter(a=>a.room===p.room).map(a=>({...a,x:a.roomX,y:a.roomY,spectral:true})),...g.players.filter(q=>q.room===p.room).map(q=>({...storageVisualActor(q),roomRenderSize:PLAYER_RENDER_SIZE,bowAiming:!!q.bowAiming,blocking:!!q.blocking}))];
+ for(const a of actors.sort((a,b)=>a.y-b.y)){c.save();if(a.spectral){c.globalAlpha=.78;c.filter='sepia(.6) hue-rotate(155deg) saturate(1.7)';}animator.draw(c,a,g.time,a.spectral?36:a.roomRenderSize??40);c.restore();if(a.scaredTime>0)drawFearFace(c,a.x,a.y-30);}
  drawTempleBolts(c,g);
  for(const q of g.players.filter(q=>q.room===p.room))for(const companion of [q.hunterPet,q.ritualPet].filter(a=>a?.spiritGhost)){c.save();c.globalAlpha=.8;c.filter='sepia(.6) hue-rotate(155deg) saturate(1.7)';animator.draw(c,{...companion,room:p.room,x:companion.roomX??q.roomX+25,y:companion.roomY??q.roomY+15},g.time,36);c.restore();}
  drawNightLight(c,g,{x:160,y:120,zoom:1},320,240,p.room);

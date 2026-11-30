@@ -4,7 +4,7 @@ export const HAIR_DESIGN_REVISION=2;
 import {drawNativeHair as drawApprovedHair} from './hero-approved-art.mjs';
 // Hood openings rise above the ordinary hat band in side/diagonal views.
 // Keep hair behind that opening; equipment is drawn afterward over the crown.
-import {hoodOpening} from './resolved-headwear.mjs';
+import {hoodOpening} from './headwear-geometry.mjs';
 export function coveredHairOpening(def={},direction=0){
  return ['hood','warlock','ghost','reaper','banshee'].includes(def.style)?hoodOpening(direction):[];
 }

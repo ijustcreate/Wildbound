@@ -23,3 +23,21 @@ The executable is `dist/1.2.177/Wildbound-win32-x64/Wildbound.exe`. It was packa
 The exact packaged renderer passed 135 checks with zero renderer errors. The cast review covered all six NPCs, their live portraits and the keyboard, Xbox and PlayStation prompt labels. The three gameplay walkthroughs covered Mim, Ector and Kay, and the outlaws. Each report records the `resources/app` path for 1.2.177. The encounter modules, costume artwork and banquet audio match the packaged copies. Other changes made later to the shared source files cover the minimap, scenery reveal and trade gestures.
 
 All 22 focused tests passed. The whole-game suite was stopped during the broader rebuild attempt. Scripted input was used for the test passes.
+
+## Robin’s feathered cap in desktop 1.2.190
+
+Robin now wears a pointed green cap with a rust-red feather pinned on the left. The eight views are drawn on the native head layer, retaining his head and hair proportions. Greyhaven’s resident, dialogue portrait and borrowed archer appearance all use the same costume. The revised sprite lineup changes Robin’s row.
+
+Thirteen focused tests and 64 scripted checks against the packaged renderer passed. The walkthroughs covered the live dialogue portraits and Robin’s playable archery sequence. The two changed runtime files match the package by SHA-256. The muted executable boot and the pinned launcher check passed.
+
+The normal-profile `Wildbound Worlds (1.2.190)` shortcut targets `Play Wildbound.cmd -BuildDirectory "dist\1.2.190\Wildbound-win32-x64"`. The executable was built from modified source at `a5537f3d36015b49f44f3073354d6e1d1329f98f`.
+
+## Idle arms and held props
+
+The six residents use individual resting arm positions on the restored body. Sir Ector carries the ledger toward his waist, Kay rests a hand near his belt, and Marian holds one near her sash. Mim’s wand points down at rest. Robin holds his bow low at his side and ahead of his body in profile. Little John’s shaft leans away from his face and rests at his boot line. Idle poses use the same arm lengths and hand anchors as the shared rig. Robin’s aim blends from the relaxed grip, and the staff duel keeps its encounter stance.
+
+The [matched comparison](../design/greyhaven-cast/proportions-before-after.png) uses 1.2.190 for the short-body baseline with Robin’s cap. Both columns use each resident’s gameplay render size and the same ground pivot. All six were captured in eight idle and eight walking facings per version. The comparison includes front, three-quarter and profile views, with 1× front samples and equally enlarged views for detail. The muted renderer passed all 192 captures with zero renderer errors. Receipts are under `test-output/greyhaven-proportions-review/`.
+
+Desktop 1.2.199 was packaged from modified source at `a5537f3d36015b49f44f3073354d6e1d1329f98f`. The normal-profile `Wildbound Worlds (1.2.199)` shortcut targets `Play Wildbound.cmd -BuildDirectory "dist\1.2.199\Wildbound-win32-x64"`. The executable passed a muted boot, and the idle, gear, head and rig files matched the package by SHA-256. The 33 focused tests cover arm segment lengths, held-item origins, aim blending, and the cast’s active and encounter poses.
+
+The exact packaged renderer also passed 64 muted cast and outlaw checks with zero renderer errors. The current eight-facing sprite lineup was refreshed from that package.

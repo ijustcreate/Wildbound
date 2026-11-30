@@ -12,12 +12,18 @@ export function drawMinimapPlayer(ctx, x, y, player, scale = 1) {
   ctx.bezierCurveTo(-4.4, 4.6, -4.4, -4.6, .1, -2.8);
   ctx.closePath();
   ctx.lineJoin = 'round';
+  const twilight = player.twilightReality === true;
+  if (twilight) {
+    ctx.strokeStyle = '#a86ff0a0';
+    ctx.lineWidth = 3.6;
+    ctx.stroke();
+  }
   ctx.strokeStyle = '#101e1d';
   ctx.lineWidth = 2;
   ctx.stroke();
   ctx.fillStyle = player.color || '#75e6c6';
   ctx.fill();
-  ctx.strokeStyle = '#fff9e9';
+  ctx.strokeStyle = twilight ? '#f2deff' : '#fff9e9';
   ctx.lineWidth = .65;
   ctx.stroke();
   ctx.restore();

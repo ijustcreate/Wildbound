@@ -39,7 +39,7 @@ export function drawDesertChunk(c,g,cx,cy){
   const kind=DESERT_CLUTTER[Math.floor(hash(gx+5,gy+11,seed)*DESERT_CLUTTER.length)];drawDesertClutter(c,kind,px-x,py-y,Math.floor(r*100));
  }
 }
-export function drawDesertWind(c,g,bounds={left:0,top:0,right:1600,bottom:1600},lod=0){
+export function drawDesertWind(c,g,bounds={left:0,top:0,right:1600,bottom:1600},lod=0,allowAt=null){
  const t=g.time||0,seed=g.seed||0,count=lod>=2?48:lod===1?96:DESERT_WIND_LIMIT;
  const w=Math.max(1,bounds.right-bounds.left),h=Math.max(1,bounds.bottom-bounds.top),wrap=(n,r)=>(n%r+r)%r;
  const gust=.65+.35*Math.sin(t*.7+seed*.01),speed=32+gust*28,base=c.globalAlpha;
@@ -47,7 +47,7 @@ export function drawDesertWind(c,g,bounds={left:0,top:0,right:1600,bottom:1600},
  for(let i=0;i<count;i++){
   const x=bounds.left+wrap(hash(i,17,seed)*w+t*speed*(.7+hash(i,7,seed)*.6),w);
   const y=bounds.top+wrap(hash(i,29,seed)*h+t*7+Math.sin(t*.9+i)*3,h);
-  if(Math.hypot(x-800,y-800)>(g.bloom??3)*430)continue;
+  if(allowAt?!allowAt(x,y):Math.hypot(x-800,y-800)>(g.bloom??3)*430)continue;
   const pulse=.35+.65*Math.sin(t*.8+i*.9)**2;c.globalAlpha=base*(.16+gust*.16)*pulse;
   const length=i%7===0?5:2;rect(c,x,y,length,1,i%3?'#efcf99':'#a87f54');
   if(i%7===0){c.globalAlpha*=.4;rect(c,x-4,y+1,3,1,'#edcc97');}

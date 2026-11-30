@@ -9,11 +9,19 @@ export function lobbyFootContacts(actor,time,size=86){
     return {x:actor.x+foot.x*scale,y:actor.y-(actor.groundHeight||0)+(foot.y+1)*scale};
   });
 }
-export function drawLobbyActorShadow(c,actor,time,size=86){
-  c.save();c.globalAlpha*=Math.max(.35,1-(actor.jumpHeight||0)/150);
-  drawLobbyCastShadow(c,actor.x,actor.y-5,26,8);
+export function drawLobbyActorShadow(c,actor,surfaceHeight=0){
+  const clearance=Math.max(0,(actor.jumpHeight||0)+(actor.groundHeight||0)-surfaceHeight);
+  c.save();c.globalAlpha*=Math.max(.35,1-clearance/150);
+  drawLobbyCastShadow(c,actor.x,actor.y-surfaceHeight-5,26,8);
+  c.restore();
+}
+
+export function drawLobbyFootShadows(c,actor,time,size=86){
+  const contacts=lobbyFootContacts(actor,time,size);
+  if(!contacts.length)return;
+  c.save();
   c.fillStyle='rgba(9,16,18,.36)';
-  for(const foot of lobbyFootContacts(actor,time,size)){
+  for(const foot of contacts){
     c.beginPath();c.ellipse(foot.x,foot.y,5,2,0,0,Math.PI*2);c.fill();
   }
   c.restore();

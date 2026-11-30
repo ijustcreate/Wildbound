@@ -1,5 +1,8 @@
 import {facingIndex, projectPoint} from './actor-projection.mjs';
-import {sampleMysteryDogPose} from './mystery-dog-motion.mjs';
+import {mysteryDogVisualActor,sampleMysteryDogPose} from './mystery-dog-motion.mjs';
+import {drawWaterline} from './swim-render.mjs';
+
+export const MYSTERY_DOG_SCALE = .6;
 
 const ink = '#2e201d';
 const coat = '#b27831';
@@ -261,7 +264,7 @@ const lastFrames = new Map();
 
 function dogFrame(actor, time, direction) {
   const tick = Math.floor(time * 20);
-  const key = [tick, actor.animationAction, actor.state, actor.moving,
+  const key = [tick, actor.animationAction, actor.state, actor.moving, actor.walking,
     actor.playerFrame, actor.poseTime, actor.step].join(':');
   const last = lastFrames.get(direction);
   if (last?.key === key) return last.canvas;
@@ -288,14 +291,22 @@ function dogFrame(actor, time, direction) {
   return canvas;
 }
 
-export function drawMysteryDog(c, actor, time, size) {
+function paintMysteryDogFrame(c, actor, time, size) {
   const direction = facingIndex(actor.faceX, actor.faceY);
   const frame = dogFrame(actor, time, direction);
-  const scale = size / 54;
+  const scale = size * MYSTERY_DOG_SCALE / 54;
   c.save();
   c.imageSmoothingEnabled = false;
   c.translate(Math.round(actor.x), Math.round(actor.y));
   c.scale(scale, scale);
   c.drawImage(frame, -originX, -originY);
   c.restore();
+}
+
+export function drawMysteryDog(c, actor, time, size, options) {
+  const visual = mysteryDogVisualActor(actor, options);
+  if (actor.swimming && !actor.trainRide && !(actor.jumpHeight > 0)) {
+    const shift = size * MYSTERY_DOG_SCALE * .32;
+    drawWaterline(c, visual, time, pose => paintMysteryDogFrame(c, pose, time, size), {shift, radius:shift});
+  } else paintMysteryDogFrame(c, visual, time, size);
 }

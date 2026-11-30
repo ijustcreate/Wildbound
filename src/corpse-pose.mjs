@@ -57,6 +57,9 @@ export function corpsePose(actor,model){
 export function drawCorpse(ctx,actor,model,contact,size,draw){
  const fade=actor.corpseCleanup?0:Math.max(0,Math.min(1,((actor.deathTimer||0)-1.15)/2.1));
  ctx.save();ctx.globalAlpha*=1-fade;
- ctx.translate(contact.x,contact.y);ctx.scale(1.08,.38);
- draw(corpsePose(actor,model),0,size);ctx.restore();
+ ctx.translate(contact.x,contact.y);
+ const pose=corpsePose(actor,model);
+ if(model?.type==='boar')Object.assign(pose,{faceX:actor.faceX,faceY:actor.faceY,playerFrame:undefined,poseTime:undefined});
+ else ctx.scale(1.08,.38);
+ draw(pose,0,size);ctx.restore();
 }

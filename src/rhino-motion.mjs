@@ -108,6 +108,7 @@ export function rhinoFrame(a, time, model = rhinoMotion) {
     clip = model.clips[action] || model.clips.idle;
   if (Number.isFinite(a.playerFrame)) return a.playerFrame;
   if (Number.isFinite(a.poseTime)) return a.poseTime * (clip.length - 1);
+  if(action==='death'&&model.type==='boar')return Math.min(clip.length-1,Math.max(0,a.deathTimer??a.deathTime??0)*clip.fps);
   if (["run", "walk", "charge"].includes(action))
     return a.step === undefined
       ? time * clip.fps

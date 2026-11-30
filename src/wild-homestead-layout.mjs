@@ -1,4 +1,4 @@
-import {activeHouse} from './house-design.mjs';
+import {activeHouse,faceHouseTableChairs} from './house-design.mjs';
 import {houseFloorZones} from './house-surfaces.mjs';
 import {WILD_HOMESTEAD} from './overlook-maze-layout.mjs';
 import {BOARD_TABLE} from './board-table-geometry.mjs';
@@ -68,6 +68,7 @@ export function wildHomestead(design){
    trees:source.trees.map(b=>({...move(b,'tree'),procedural:true})),vehicles:(source.vehicles||[]).map(b=>move(b)),
    rooms:source.rooms.map(b=>move(b)),
   };
+  faceHouseTableChairs(house);
   // The original bay is only clear on the door axis. Keep the save identity
   // derived from the authored position while placing this legacy parked car.
   const car=house.vehicles.find(v=>v.id==='homestead:villa-car:400:1168');
@@ -95,6 +96,11 @@ export function wildHomesteadPoolAt(design,x,y){
 export function wildHomesteadYardAt(design,x,y,padding=0){
  const localX=x-WILD_HOMESTEAD.x+size,localY=y-WILD_HOMESTEAD.y+size;
  return design?.wildLands&&!design.activeRoom&&localX>288-padding&&localX<1312+padding&&localY>112-padding&&localY<1520+padding;
+}
+
+export function wildHomesteadBackyardAt(design,x,y){
+ // The Garden Villa's fenced north garden ends at the rear wall (layout y=480).
+ return y<WILD_HOMESTEAD.y-size+480&&wildHomesteadYardAt(design,x,y);
 }
 
 export function wildHomesteadHearth(design){return wildHomestead(design)?.hearth||HOMESTEAD_HEARTH;}

@@ -14,7 +14,7 @@ function setup(){const g=new Game(()=>.5),original=g.addPlayer('keyboard','Visit
 test('an empty running train targets the next station, brakes and waits there',()=>{
  const {g,t}=setup();t.engine=true;t.throttle=1;t.speed=170;const stop=unattendedTrainTarget(g);assert.ok(stop.distance>t.distance);let braking=false;
  for(let i=0;i<50000&&t.engine;i++){const target=unattendedTrainSpeed(g);if(target<t.speed)braking=true;t.speed+=Math.max(-t.design.brakePower*.05,Math.min(t.design.acceleration*.05,target-t.speed));t.distance+=t.speed*.05;finishUnattendedStop(g);}
- assert.ok(braking);assert.equal(t.engine,false);assert.equal(t.speed,0);assert.equal(t.throttle,0);assert.equal(t.distance,stop.distance);assert.match(t.notice,/empty train/);
+ assert.ok(braking);assert.equal(t.engine,false);assert.equal(t.speed,0);assert.equal(t.throttle,0);assert.equal(t.distance,stop.distance);assert.match(t.stationArrivalNotice.text,/empty train/);
 });
 test('boarding cancels automatic braking; a conductor is not a player; route edits replan',()=>{
  const {g,p,t}=setup();t.engine=true;t.throttle=.7;const old=unattendedTrainTarget(g);assert.ok(trainConductor(g,trainCars(t)));assert.equal(unattendedTrainTarget(g),old);p.trainRide={car:2,x:0,y:37};assert.equal(unattendedTrainTarget(g),null);assert.equal(unattendedTrainSpeed(g),t.design.maxSpeed*.7);delete p.trainRide;t.route={...t.route};assert.notEqual(unattendedTrainTarget(g),old);

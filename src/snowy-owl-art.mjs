@@ -4,6 +4,7 @@ import {ravenPose,drawRavenWing} from './raven-art.mjs';
 import {drawPirateParrot} from './pirate-parrot-art.mjs';
 import {STATION_OWL_CAGE_SCALE,STATION_OWL_CAGE_FOOT_Y,STATION_OWL_CAGE_PERCH_HEIGHT} from './station-building.mjs';
 const colors={ink:'#424c56',black:'#e9eadc',shade:'#a5b6bc',sheen:'#cbd6d0',glint:'#fff9e9'};
+export const OWL_RENDER_SCALE=.8;
 const owlLooks={
  snowy:{...colors,disk:'#fff9e9',feet:'#8f8470',eye:'#d8b84c',mark:'#82959c',beak:'#565447',size:1},
  hedwig:{...colors,disk:'#fff9e9',feet:'#8f8470',eye:'#e3ad51',mark:'#81919b',beak:'#565447',size:.9},
@@ -12,13 +13,16 @@ const owlLooks={
  archimedes:{ink:'#41322c',black:'#95663f',shade:'#654833',sheen:'#b58555',glint:'#e1b881',
   disk:'#d5ad78',feet:'#957555',eye:'#ecab4b',mark:'#583e32',beak:'#584435',horns:true,size:1},
 };
-export function drawSnowyOwl(c,a,time=0,size=38){
- if(a.owlVariant==='parrot')return drawPirateParrot(c,a,time,size);
+export function drawSnowyOwl(c,a,time=0,size=38,{reflection=false}={}){
+ if(a.owlVariant==='parrot')return drawPirateParrot(c,a,time,size,{reflection});
+ size*=OWL_RENDER_SCALE;
  const d=facingIndex(a.faceX||0,a.faceY??1),pose=ravenPose({...a,id:Number(a.visualSeed)||Number(a.id)||1,faction:null,hunterPet:false,raven:{phase:a.owlPhase||'perch',phaseTime:a.owlPhaseTime||0}},time),p=v=>projectPoint(v,d),near=d<=3?-1:1;
  const look=owlLooks[a.owlVariant]||owlLooks.snowy;
  const palette={body:look.black,shade:look.shade,light:look.glint,outline:look.ink};
  const shadow=Math.max(4,Math.round(7*size/38*look.size));
- c.save();c.translate(Math.round(a.x),Math.round(a.y));c.fillStyle='#26343b44';c.fillRect(-shadow,-1,shadow*2,3);c.translate(0,-Math.round(a.owlHeight||0));c.scale(size/48*look.size,size/48*look.size);
+ c.save();c.translate(Math.round(a.x),Math.round(a.y));
+ if(!reflection){c.fillStyle='#26343b44';c.fillRect(-shadow,-1,shadow*2,3);}
+ c.translate(0,-Math.round(a.owlHeight||0));c.scale(size/48*look.size,size/48*look.size);
  // Same articulated shoulder/elbow/wrist strokes as the raven. The owl has
  // a round body, short tail, broad facial disc and tucked hook beak.
  for(const side of [-1,1]){pixelLine(c,p([side*3,0,4]),p([side*3,1,1]),look.glint,3);pixelLine(c,p([side*3,1,0]),p([side*3,4,0]),look.feet);}

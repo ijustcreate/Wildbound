@@ -28,9 +28,16 @@ app.whenReady().then(async()=>{
    const {alleyBlocked,alleyPrompt,tickAlley}=await import('./src/diagon-alley.mjs');
    const {ALLEY_RESIDENTS}=await import('./src/diagon-resident-schedules.mjs');
    const {GARDEN_RESIDENTS}=await import('./src/diagon-garden-residents.mjs');
+   const {insideMageGarden}=await import('./src/diagon-garden-layout.mjs');
    const {alleyResidentsFor}=await import('./src/diagon-residents.mjs');
    const {drawDiagonVisitingCreature}=await import('./src/diagon-visiting-creature-art.mjs');
    const {paintDiagonVisitorForm}=await import('./src/diagon-visitor-render.mjs');
+   const {hogwartsCastActors}=await import('./src/hogwarts-cast.mjs');
+   const {hogwartsCastleRoomAt}=await import('./src/hogwarts-castle.mjs');
+   const {DUMBLEDORE_OFFICE}=await import('./src/hogwarts-castle-plans.mjs');
+   const {hogwartsLocalPoint}=await import('./src/hogwarts-layout.mjs');
+   const {switchWildLandsLayer}=await import('./src/wild-lands-world.mjs');
+   const {trainPrompt}=await import('./src/train-test.mjs');
    const checks=[],images={},ok=(condition,label)=>{if(!condition)throw Error(label);checks.push(label);};
    const assets=new Assets();await assets.load();
    const g=new Game(()=>.5);g.addPlayer('keyboard','Alley visitor');g.start();g.openingBoard=false;
@@ -47,7 +54,7 @@ app.whenReady().then(async()=>{
    const draw=()=>{r.draw(g,.016);ui.draw(g,r);};
    const tick=input=>g.update(.05,{keyboard:input});
    const conversations=[...ALLEY_RESIDENTS,...GARDEN_RESIDENTS.filter(a=>a.topic)];
-   ok(t.gardenVisitors.length===4,'garden has four named resident actors');
+   ok(t.gardenVisitors.length===GARDEN_RESIDENTS.length,'garden includes each named resident');
    ok(new Set(alleyResidentsFor(g).map(a=>a.name)).size===alleyResidentsFor(g).length,'garden and avenue use one actor per named resident');
    for(const resident of conversations){
     const actor=alleyResidentsFor(g).find(a=>a.residentId===resident.id);
@@ -107,19 +114,31 @@ app.whenReady().then(async()=>{
     ink.fillStyle='#efdcaa';ink.font='600 16px Georgia';ink.fillText(actor.name,x,y+19);
    }
    images.cast=board.toDataURL();
-   const gardenBoard=document.createElement('canvas');gardenBoard.width=780;gardenBoard.height=218;
+   const gardenBoard=document.createElement('canvas');gardenBoard.width=GARDEN_RESIDENTS.length*195;gardenBoard.height=218;
    const gardenInk=gardenBoard.getContext('2d');gardenInk.fillStyle='#243833';gardenInk.fillRect(0,0,gardenBoard.width,gardenBoard.height);
    gardenInk.imageSmoothingEnabled=false;gardenInk.textAlign='center';
    for(const [i,actor] of t.gardenVisitors.entries()){
-    const x=97+(i%5)*195,y=174+Math.floor(i/5)*215;
+    const x=97+i*195,y=174;
     gardenInk.fillStyle='#364d43';gardenInk.fillRect(x-87,y-156,174,187);
-    for(const facing of [-1,1])r.animator.draw(gardenInk,{...actor,x:x+facing*35,y:y-12,faceX:facing*.55,faceY:1,animationAction:'idle'},1.5,113);
+    for(const facing of [-1,1]){
+     const pose={...actor,x:x+facing*35,y:y-12,faceX:facing*.55,faceY:1,animationAction:'idle'};
+     if(pose.visitorCreature)drawDiagonVisitingCreature(gardenInk,pose,1.5);
+     else r.animator.draw(gardenInk,pose,1.5,113);
+    }
     gardenInk.fillStyle='#efdcaa';gardenInk.font='600 16px Georgia';gardenInk.fillText(actor.name,x,y+19);
    }
    images.gardenCast=gardenBoard.toDataURL();
    const inScene=(actor,name)=>{
     Object.assign(p,{x:actor.x+48,y:actor.y+47});r.trainScene=null;draw();images[name]=canvas.toDataURL();
    };
+   const buckbeak=t.gardenVisitors.find(a=>a.residentId==='buckbeak');
+   ok(buckbeak?.visitorCreature&&insideMageGarden(buckbeak.x,buckbeak.y),'Buckbeak appears in the Mage Garden');
+   ok(!alleyResidentsFor(g).some(a=>a.residentId==='fawkes'),'Fawkes is absent from Diagon Alley');
+   Object.assign(p,{x:buckbeak.x,y:buckbeak.y+16});t.previous.clear();
+   ok(!alleyPrompt(g,p).includes('BUCKBEAK'),'Buckbeak has no Talk prompt');
+   tick({interact:true});
+   ok(!p.ui,'Buckbeak has no conversation');
+   inScene(buckbeak,'buckbeak-garden');
    for(const [id,name,at,action] of [
     ['neville','neville-tending',17.7,'pickup'],['sprout','sprout-tending',16.35,'pickup'],
     ['luna','luna-pool-watch',20.6,'interact'],['hermione','hermione-studying',22,'carry'],
@@ -143,6 +162,25 @@ app.whenReady().then(async()=>{
    const walker=t.alleyVisitors.find(a=>a.residentId==='juniper');
    ok(walker.moving&&walker.movementGait==='walk','resident moves with native walking pose in Nocturne');
    Object.assign(p,{x:walker.x+48,y:walker.y+60});r.trainScene=null;draw();images.nocturne=canvas.toDataURL();
+   const officeFloor='hogwarts-floor-3';
+   switchWildLandsLayer(g,officeFloor);
+   const phoenix=()=>hogwartsCastActors(g).find(a=>a.residentId==='fawkes');
+   const fawkes=phoenix(),local=hogwartsLocalPoint(fawkes);
+   ok(fawkes.visitorCreature&&hogwartsCastleRoomAt(officeFloor,local.x,local.y)===DUMBLEDORE_OFFICE,'Fawkes appears in Dumbledore’s office');
+   Object.assign(p,{x:fawkes.x,y:fawkes.y+16});t.previous.clear();
+   ok(trainPrompt(g,p)==='E · OBSERVE FAWKES','Fawkes can be observed in the office');
+   tick({interact:true});draw();
+   ok(p.ui?.hogwartsResident==='fawkes','native Interact opens the Fawkes observation');
+   ok(uiRoot.querySelector('.npc-dialogue h2')?.textContent==='Fawkes','Fawkes has a native observation panel');
+   const phoenixPortrait=uiRoot.querySelector('.npc-dialogue-portrait');
+   ok(phoenixPortrait?.getContext('2d').getImageData(0,0,phoenixPortrait.width,phoenixPortrait.height).data.some((value,i)=>i%4===3&&value>0),'Fawkes observation shows a native creature portrait');
+   uiRoot.querySelector('[data-index="1"]').click();draw();
+   ok(uiRoot.querySelector('.npc-dialogue-text')?.textContent===fawkes.profile.topic.text,'Fawkes still has the original observation choices');
+   g.inventoryAction(p,'close');
+   g.sky.elapsed=300;tick({});
+   ok(phoenix().x===fawkes.x&&phoenix().y===fawkes.y,'Fawkes remains in the office during a schedule change');
+   inScene(fawkes,'fawkes-office');
+   switchWildLandsLayer(g,'diagon');
    g.sky.elapsed=0;t.alleyVisitors=null;t.time+=40;tickAlley(g,0);
    const speaker=t.alleyVisitors[0];Object.assign(p,{x:speaker.x,y:speaker.y+25});r.trainScene=null;draw();images.avenue=canvas.toDataURL();
    t.previous.clear();tick({interact:true});draw();

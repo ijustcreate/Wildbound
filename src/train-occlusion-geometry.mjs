@@ -1,15 +1,19 @@
-import {drawTrainPart,drawTrainCoalFallback,trainPartPhase,trainViewIndex} from './train-art.mjs';
+import {drawTrainPart,drawTrainCoalFallback,trainPartPhase,trainPartVisibilitySignature,trainViewIndex} from './train-art.mjs';
 import {drawTenderCoal} from './train-coal.mjs';
+import {trainLiveryKey} from './train-livery.mjs';
 
 const caches=new WeakMap(),MAX_VERTICES=50000,MAX_ENTRIES=64;
-const OCCLUSION_GROUP_SIZE=16;
+const OCCLUSION_GROUP_SIZE=16, GROUP_RANGE_SIZE=8;
 const pixel=n=>Math.round(n);
-function geometryGroups(primitives){
+function geometryGroups(primitives,car){
  const groups=[];
  let group;
  for(const p of primitives){
   if(p.kind==='coal'){
-   groups.push({coal:true,primitives:[p]});
+   const ca=Math.abs(Math.cos(car.a)),sa=Math.abs(Math.sin(car.a));
+   const hw=Math.max(15,(car.length-44)/2),hh=Math.max(14,(car.width-44)/2);
+   const xReach=ca*hw+sa*hh+8,yReach=sa*hw+ca*hh+8;
+   groups.push({primitives:[p],left:-xReach,right:xReach,top:-yReach-58,bottom:yReach-25,depth:Infinity});
    group=null;
    continue;
   }
@@ -31,6 +35,40 @@ function geometryGroups(primitives){
   group.minBottom=Math.min(group.minBottom,p.bottom);
  }
  return groups;
+}
+function geometryGroupRanges(groups){
+ if(groups.length<=GROUP_RANGE_SIZE)return null;
+ const ranges=[];
+ for(let start=0;start<groups.length;start+=GROUP_RANGE_SIZE){
+  const end=Math.min(start+GROUP_RANGE_SIZE,groups.length);
+  const range={start,end,left:Infinity,right:-Infinity,top:Infinity,bottom:-Infinity,depth:-Infinity};
+  for(let i=start;i<end;i++){
+   const group=groups[i];
+   range.left=Math.min(range.left,group.left);range.right=Math.max(range.right,group.right);
+   range.top=Math.min(range.top,group.top);range.bottom=Math.max(range.bottom,group.bottom);
+   range.depth=Math.max(range.depth,group.depth);
+  }
+  ranges.push(range);
+ }
+ return ranges;
+}
+function missesRiderCrop(bounds,query){
+ return bounds.depth<query.depth-1e-6||bounds.right<query.left||bounds.left>query.right||
+  bounds.bottom<query.top||bounds.top>query.bottom;
+}
+export function selectTrainOcclusionGroups(mesh,query,out){
+ out.length=0;
+ // Preserve paint order for overlapping transparent faces.
+ if(mesh.ranges){
+  for(const range of mesh.ranges){
+   if(missesRiderCrop(range,query))continue;
+   for(let i=range.start;i<range.end;i++){
+    const group=mesh.groups[i];
+    if(!missesRiderCrop(group,query))out.push(group);
+   }
+  }
+ }else for(const group of mesh.groups)if(!missesRiderCrop(group,query))out.push(group);
+ return out;
 }
 function addOpaquePolygon(path,points){
  let area=0;
@@ -67,11 +105,12 @@ export function trainOcclusionGeometry(ctx,d,car,part,options){
  const frame=options.occlusionFrame,frameKey=part+':'+car.a+':'+(options.omitFurnitureId||'');
  if(frame?.parts.has(frameKey))return frame.parts.get(frameKey);
  let cache=caches.get(d);if(!cache){cache={meshes:new Map(),vertices:0};caches.set(d,cache);}
- const bits=[];if(part==='body'||part==='furniture')drawTrainPart(ctx,d,car,part,{...options,signatureOnly:true,occlusionOnly:true,visibilityBits:bits});
- const phase=trainPartPhase(car,part,options.time||0);
+ const walls=trainPartVisibilitySignature(d,car,part,options);
+ // Coal is painted at the current phase through the ordered marker below.
+ const phase=car.kind==='tender'&&part==='body'?0:trainPartPhase(car,part,options.time||0);
  const doors=part==='furniture'?Object.entries(options.doors||{}).filter(([k])=>k.startsWith(car.id+':')):[];
  const cups=part==='furniture'?[...(options.cocoaTaken||[])].filter(k=>k.startsWith(car.id+':')):[];
- const key=JSON.stringify([d.trackRevision||0,car.id,car.kind,car.a,car.length,car.width,part,phase,options.engine||false,options.omitFurnitureId||null,d.paint,d.interiors?.[car.id],doors,cups,bits]);
+ const key=JSON.stringify([d.trackRevision||0,car.id,car.kind,car.a,car.length,car.width,part,phase,part==='furniture'&&!!options.engine,options.omitFurnitureId||null,trainLiveryKey(d,car),d.interiors?.[car.id],doors,cups,walls]);
  let mesh=cache.meshes.get(key);
  if(mesh){cache.meshes.delete(key);cache.meshes.set(key,mesh);}
  else {
@@ -91,18 +130,16 @@ export function trainOcclusionGeometry(ctx,d,car,part,options){
    const colorAlpha=/^#[a-f0-9]{8}$/i.test(p.color)?parseInt(p.color.slice(7,9),16)/255:1;
    primitives.push({...p,points,pixels,opacity:p.alpha*colorAlpha,left:left-pad,right:right+pad,top:top-pad,bottom:bottom+pad,depth,minDepth});mesh.vertices+=points.length;
   }});ctx.restore();
-  mesh.groups=geometryGroups(primitives);
+  mesh.groups=geometryGroups(primitives,car);
+  mesh.ranges=geometryGroupRanges(mesh.groups);
   if(mesh.vertices<=MAX_VERTICES){while(cache.meshes.size&&(cache.meshes.size>=MAX_ENTRIES||cache.vertices+mesh.vertices>MAX_VERTICES)){const k=cache.meshes.keys().next().value;cache.vertices-=cache.meshes.get(k).vertices;cache.meshes.delete(k);}cache.meshes.set(key,mesh);cache.vertices+=mesh.vertices;}
  }
  frame?.parts.set(frameKey,mesh);return mesh;
 }
-export function paintTrainOcclusionGeometry(ctx,raster,mesh,car,rider,options,faces,lines,maskPath,composite='source-atop'){
- const transform=ctx.getTransform(),depth=Math.sin(car.a)*rider.x+Math.cos(car.a)*rider.y,partAlpha=ctx.globalAlpha;
- const left=-transform.e-1,right=ctx.canvas.width-transform.e+1,top=-transform.f-1,bottom=ctx.canvas.height-transform.f+1;
+export function paintTrainOcclusionGeometry(ctx,raster,groups,query,transform,car,rider,options,faces,lines,maskPath,composite='source-atop'){
+ const {depth,left,right,top,bottom}=query,partAlpha=ctx.globalAlpha;
  const moved=points=>points.map(([x,y])=>[transform.a*x+transform.c*y+transform.e,transform.b*x+transform.d*y+transform.f]);
- const misses=p=>p.depth<depth-1e-6||p.right<left||p.left>right||p.bottom<top||p.top>bottom;
- for(const group of mesh.groups){
-  if(!group.coal&&misses(group))continue;
+ for(const group of groups){
   let primitives=group.primitives;
   // Batch only when every member overlaps the crop and clears the rider plane.
   // Seat contact, translucency and crossing faces use the original tests.
@@ -113,13 +150,10 @@ export function paintTrainOcclusionGeometry(ctx,raster,mesh,car,rider,options,fa
   }
   for(const p of primitives){
    if(p.kind==='coal'){
-    const ca=Math.abs(Math.cos(car.a)),sa=Math.abs(Math.sin(car.a)),hw=Math.max(15,(car.length-44)/2),hh=Math.max(14,(car.width-44)/2);
-    const xReach=ca*hw+sa*hh+8,yReach=sa*hw+ca*hh+8;
-    if(xReach<left||-xReach>right||yReach-25<top||-yReach-58>bottom)continue;
     if(!drawTenderCoal(raster,car,options.time,options.speed,rider))drawTrainCoalFallback(ctx,car,options.time,options.speed,{riderClip:rider,actorMask:true,opaqueFaces:faces,opaqueLines:lines});
     continue;
    }
-   if(p.seatCushionId&&p.seatCushionId===rider.seatCushionId||misses(p))continue;
+   if(p.seatCushionId&&p.seatCushionId===rider.seatCushionId||missesRiderCrop(p,query))continue;
    const alpha=partAlpha*p.alpha,opaque=partAlpha*p.opacity>=.999,fullyInFront=p.minDepth>=depth;
    if(p.kind==='line'){
     for(let i=1;i<p.points.length;i++){

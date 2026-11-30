@@ -854,9 +854,15 @@ const defaults=Object.fromEntries(specList.map(([kind,name,baseKind,form,stats,b
   behaviors:{health:true,hunt:true,melee:true,...behaviors,customPackAI:true},
   motionSource:'native approximation; supplied Wowhead donor animation data not imported or verified',
 }]));
+const stockDeckhandRig=JSON.stringify(models.skeleton_deckhand);
+let authoredDeckhandRig=false;
 const subjects=Object.fromEntries(Object.keys(specs).map(kind=>{
   const data=models[kind],s=specs[kind],selected={blaise:'core',voodoo_doll:'needle',enchanted_book:'pages',gargoyle:'wingTipL',crystal_golem:'crystalCore',skeleton_deckhand:'cutlassTip',ogre:'clubTip',jimothy:'nose',mindflayer:'eyeThird',succubus_2:'wingTipL',mana_golem:'core',enchanted_broom:'bristles',forest_golem:'mossCore'}[kind];
-  return [kind,{name:s.name,data,defaults:()=>clone(models[kind]),replace:m=>{Object.assign(models[kind],clone(m));},draw:(c,a,t,m=models[kind],p)=>drawConstruct(c,a,t,m,p),sprite:kind,selected,palette:Object.keys(data.palette),shapeKeys:Object.keys(data.shape),tracks:[selected,...Object.keys(data.joints).filter(n=>/^(foot|hand|wing|crystal|tentacle|root|core)/.test(n)&&n!==selected)].slice(0,5),clip:kind==='enchanted_book'?'special':kind==='gargoyle'||kind==='succubus_2'?'walk':kind==='enchanted_broom'?'run':'attack',scale:s.form==='heavy'?4:5}];
+  return [kind,{name:s.name,data,defaults:()=>clone(models[kind]),replace:m=>{
+    if(kind==='skeleton_deckhand')authoredDeckhandRig=JSON.stringify(m)!==stockDeckhandRig;
+    Object.assign(models[kind],clone(m));
+  },get hasAuthoredAppearance(){return kind==='skeleton_deckhand'&&authoredDeckhandRig;},
+  draw:(c,a,t,m=models[kind],p)=>drawConstruct(c,a,t,m,p),sprite:kind,selected,palette:Object.keys(data.palette),shapeKeys:Object.keys(data.shape),tracks:[selected,...Object.keys(data.joints).filter(n=>/^(foot|hand|wing|crystal|tentacle|root|core)/.test(n)&&n!==selected)].slice(0,5),clip:kind==='enchanted_book'?'special':kind==='gargoyle'||kind==='succubus_2'?'walk':kind==='enchanted_broom'?'run':'attack',scale:s.form==='heavy'?4:5}];
 }));
 
 export const CREATURE_PACK=Object.freeze({

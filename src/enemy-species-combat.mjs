@@ -10,6 +10,8 @@ import {tickBananaAttack} from './enemy-banana.mjs';
 import {chargeRecoveryTime,openChargeCounter} from './counterattack.mjs';
 import {forgetHiddenTarget} from './enemy-sight.mjs';
 import {patrolTickTock,TICK_TOCK_SCALE,tickTockTargets} from './tick-tock-crocodile.mjs';
+import {BATWOOD_EDGE} from './halloween-town-layout.mjs';
+import {holidayWorldPoint} from './holiday-size.mjs';
 // Only the old shared-contact/charge routes are replaced. Bespoke bosses,
 // wildlife, pack roles and user-edited AI retain their own controllers.
 export const SPECIES_ATTACKS=Object.freeze({
@@ -36,6 +38,7 @@ export const SPECIES_ATTACKS=Object.freeze({
  skeleton_wizard:{style:'support',windup:.8,active:.12,recover:.95,range:420,arc:.3},
 });
 const crocRush=SPECIES_ATTACKS.crocodile;
+const batwoodLimit=holidayWorldPoint('holiday-halloween',{x:0,y:BATWOOD_EDGE}).y;
 const TICK_TOCK_RUSH={...crocRush,windup:1.2,active:.56,recover:1.75,speed:390,
  range:crocRush.range*TICK_TOCK_SCALE,width:crocRush.width*TICK_TOCK_SCALE};
 export function speciesPhase(e,phase,duration){
@@ -69,6 +72,20 @@ export function tickSpeciesCombat(g,e,dt,targets){
   return true;
  }
  if(e.spawnReadyAt>g.time)return true;
+ if(e.kind==='bat'&&e.holidayTown==='holiday-halloween'){
+  targets=targets.filter(target=>target.y<batwoodLimit);
+  // The belfry garden is a refuge. Keep the existing rush and windup in the woods.
+  if(e.y>batwoodLimit+16||!targets.length){
+   if(e.speciesCombat?.phase!=='approach')speciesPhase(e,'approach',0);
+   const dx=e.homeX-e.x,dy=e.homeY-e.y,distance=Math.hypot(dx,dy);
+   if(distance>5){
+    const stride=Math.min(distance,76*dt),x=e.x,y=e.y;
+    g.moveActor(e,dx/distance*stride,dy/distance*stride,true);
+    e.faceX=dx/distance;e.faceY=dy/distance;e.moving=e.x!==x||e.y!==y;
+   }
+   return true;
+  }
+ }
  // Preserve saved/externally interrupted legacy attacks on first adoption.
  if(!e.speciesCombat){
   const oldState=e.state,remaining=e.timer,faceX=e.faceX,faceY=e.faceY;
@@ -126,13 +143,13 @@ export function tickSpeciesCombat(g,e,dt,targets){
      }
     }else if(s.support==='summon'){g.summonNecromancerMinions?.(e);e.summonCooldown=Math.max(e.summonCooldown||0,4);}
     else if(s.support==='bolt'&&clearShot(g,e,{x:e.x+s.dx*d,y:e.y+s.dy*d})){
-     g.arrows.push({id:g.nextId++,x:e.x,y:e.y,z:20,vx:s.dx*210,vy:s.dy*210,vz:0,damage:Math.max(1,e.damage-4),hostile:true,ice:true});e.cooldown=2.8;
+     g.arrows.push({id:g.nextId++,x:e.x,y:e.y,z:20,vx:s.dx*210,vy:s.dy*210,vz:0,damage:Math.max(1,e.damage-4),hostile:true,ice:true,...(e.duellingClubMatch&&{owner:e.id})});e.cooldown=2.8;
     }
     speciesPhase(e,'recover',base.recover);
    }else if(base.style==='spell'){
     if(clearShot(g,e,{x:e.x+s.dx*d,y:e.y+s.dy*d})){
      const water=e.kind==='water_elemental',angles=water?[-.2,0,.2]:[0],angle=Math.atan2(s.dy,s.dx);g.fireballs??=[];
-     for(const offset of angles)g.fireballs.push({x:e.x,y:e.y,vx:Math.cos(angle+offset)*(water?150:190),vy:Math.sin(angle+offset)*(water?150:190),life:3.1,trail:0,damage:e.damage,burnDamage:cfg.stats.burnDamage,water,ice:water});
+     for(const offset of angles)g.fireballs.push({x:e.x,y:e.y,vx:Math.cos(angle+offset)*(water?150:190),vy:Math.sin(angle+offset)*(water?150:190),life:3.1,trail:0,damage:e.damage,burnDamage:cfg.stats.burnDamage,water,ice:water,...(e.duellingClubMatch&&{owner:e.id})});
      e.fireballsAttack=.45;
     }
     speciesPhase(e,'recover',base.recover);e.cooldown=cfg.stats.fireCooldown||2.4;

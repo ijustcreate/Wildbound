@@ -8,6 +8,7 @@ import {emitNoise} from './night-cycle.mjs';
 import {isCharmed} from './succubus-charm.mjs';
 import {finishMagicBolt} from './magic-bolt-effects.mjs';
 import {HEALING_COLOR,magicBoltColor,magicBoltGlow} from './magic-bolt-render.mjs';
+import {activeScoobyPet} from './scooby-pet.mjs';
 
 export {HEALING_COLOR};
 export const HEALING_HOT_AMOUNT = 4;
@@ -19,7 +20,7 @@ const pending = new WeakMap();
 const playerOwner = (g, source) => (g.players || []).find(p => p === source || p.id === source?.owner);
 const actors = g => [...new Set([
   ...(g.players || []), ...(g.enemies || []), ...(g.ghosts || []),
-  ...(g.players || []).flatMap(p => [p.hunterPet, p.ritualPet]).filter(Boolean), ...(g.villageFollowers || []),
+  ...(g.players || []).flatMap(p => [p.hunterPet, p.ritualPet, activeScoobyPet(p)]).filter(Boolean), ...(g.villageFollowers || []),
 ])];
 const companionOwner = (g, target) => target.allyOwner ?? target.owner ??
   (g.players || []).find(p => p.hunterPet === target || p.ritualPet === target)?.id ??
@@ -46,7 +47,7 @@ export function canSpellHeal(g, source, target) {
     (target.faction == null && petOwner != null &&
       ((g.ghosts || []).includes(target) || target.hunterPet || target.ritualPet));
   const present=(g.enemies || []).includes(target) || (g.ghosts || []).includes(target) ||
-    (g.players || []).some(p => p.hunterPet===target || p.ritualPet===target) ||
+    (g.players || []).some(p => p.hunterPet===target || p.ritualPet===target || activeScoobyPet(p)===target) ||
     (g.villageFollowers || []).includes(target);
   return present && friendly && (!g.pvp || petOwner == null || petOwner === owner.id);
 }

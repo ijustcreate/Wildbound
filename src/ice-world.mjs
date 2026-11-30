@@ -3,7 +3,7 @@ import {drawBiomeSprite} from './biome-sprites.mjs';
 import {dropIceRecipe} from './ice-crafting.mjs';
 import {drawWinterFixture} from './winter-night.mjs';
 import {drawIceChest} from './ice-chest-art.mjs';
-import {drawNativeIceScenery} from './native-ice-art.mjs';
+import {drawNativeIceScenery,drawSnowDrift} from './native-ice-art.mjs';
 const hash=(x,y)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n);};
 export const ICE_PROPS=['snow_tree','ice_rock','snow_drift','frost_shrub','ice_spire','frozen_log','winter_cache','winter_lodge','winter_lantern'];
 export const iceSolid=p=>['snow_tree','ice_rock','ice_spire','frozen_log','winter_cache','winter_lodge','winter_lantern'].includes(p.kind);
@@ -82,7 +82,7 @@ export function drawIceProp(c,p,time=0){if(!ICE_PROPS.includes(p.kind))return fa
   for(let i=0;i<4;i++){const y=-61+i*12,w=9+i*5;poly([[0,y-9],[-w,y+15],[w,y+15]],'#285650');poly([[0,y-9],[-w+2,y+10],[-3,y+6],[5,y+11],[w-3,y+10]],i%2?'#d6e9eb':'#edf8f6');r(-w+3,y+13,w*2-6,2,'#86afb6');}
  }else if(['ice_rock','ice_spire','frozen_log'].includes(p.kind)){
   drawNativeIceScenery(c,p);
- }else if(p.kind==='snow_drift'){poly([[-29,0],[-20,-9],[-4,-14],[16,-10],[29,0]],'#c1dce4');poly([[-24,-2],[-17,-8],[-4,-12],[15,-8],[25,-2]],'#edf6f6');}
+ }else if(p.kind==='snow_drift')drawSnowDrift(c,p);
  else if(p.kind==='frost_shrub'){for(let i=-2;i<=2;i++){const x=i*9+Math.sin(time*1.4+p.x+i)*.8,y=-24+Math.abs(i)*4;r(x,-18-Math.abs(i)*3,3,22,'#6d6450');for(let j=0;j<4;j++){r(x-7+j*3,y+(j%2)*3,7,8,'#3e7370');r(x-6+j*3,y+(j%2)*3,5,3,'#91b7aa');r(x-6+j*3,y-1+(j%2)*3,4,2,'#e7f0df');}if(!p.used){r(x,y+8,4,4,'#9e4d61');r(x,y+8,2,1,'#e3a0a3');}}r(-22,-3,46,4,'#eaf5e3');}
  else if(p.kind==='winter_cache'){drawIceChest(c,0,-5,p.used);}
  c.restore();return true;

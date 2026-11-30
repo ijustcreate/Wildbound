@@ -1,8 +1,10 @@
 import {ALLEY_SHOPS,alleyGate,switchAlleyLayer} from './diagon-alley.mjs';
+import {inTwilightReality} from './twilight-reality.mjs';
 import {mirroredShopPoint} from './diagon-shop-rooms.mjs';
 import {houseLivingTarget,interactHouseLiving,wakeFromBed} from './house-living.mjs';
 import {clearPirateRide,pirateShip,pirateShipBlocked,pirateShipPoint,syncPirateShipPlayer} from './pirate-ship.mjs';
 import {spellTransition} from './portal-transition.mjs';
+import {expeditionActorsFor,expeditionPlayers,expeditionReality,expeditionRoom} from './expedition-player-layers.mjs';
 import {railwayStations,syncStationAssets} from './railway-station.mjs';
 import {railwaySurface} from './railway-water.mjs';
 import {stationEntrance} from './station-building.mjs';
@@ -38,7 +40,8 @@ function landingWorld(g,room){
   streamDisabled:true,terrainStream:null,nativeCollisionRoom:undefined,
   wildNativeWorlds:new Map(live.wildNativeWorlds),nativeKinds:new Map(live.nativeKinds),stationAssetRoom:undefined};
  if(room!==roomOf(live)){
-  view.enemies=room==='diagon'?[]:room===HOLLOW_ROOM?live.hollowActors?.enemies:
+  const layer=expeditionActorsFor(g,room);
+  view.enemies=layer?layer.enemies:room==='diagon'?[]:room===HOLLOW_ROOM?live.hollowActors?.enemies:
    room?live.wildBiomeRoomActors?.[room]?.enemies:
     roomOf(live)==='diagon'?live.alleyActors?.enemies:
      roomOf(live)===HOLLOW_ROOM?live.hollowSurfaceActors?.enemies:live.wildBiomeRoomActors?.surface?.enemies;
@@ -65,20 +68,20 @@ function clearGround(view,point,reserved){
  return !view.blocked(x,y,9,false,false,false,0,0,false,{x,y});
 }
 
-function groundLandings(view,anchor,travellers,reserved=[],firstPoint,limit){
+function groundLandings(view,anchor,travellers,reserved=[],firstPoint,limit,{accept=()=>true,allowPartial=false}={}){
  const points=ringPoints(anchor,limit),used=[...reserved],placements=[];
  for(const [i] of travellers.entries()){
-  const position=i===0&&firstPoint?firstPoint:points.find(point=>clearGround(view,point,used));
-  if(!position)return null;
+  const position=i===0&&firstPoint?firstPoint:points.find(point=>clearGround(view,point,used)&&accept(point));
+  if(!position)return allowPartial?placements:null;
   placements.push({position});used.push(position);
  }
  return placements;
 }
 
-export function planWildGroundArrivals(g,room,anchor,travellers,limit){
+export function planWildGroundArrivals(g,room,anchor,travellers,limit,{occupied=[],...options}={}){
  const view=landingWorld(g,room);
- const reserved=room===roomOf(g.trainTest)?g.players.filter(p=>!travellers.includes(p)):[];
- return groundLandings(view,anchor,travellers,reserved,null,limit)?.map(({position})=>position)||null;
+ const reserved=expeditionPlayers(g).filter(p=>expeditionRoom(g,p)===room&&expeditionReality(g,p)===expeditionReality(g)&&!travellers.includes(p));
+ return groundLandings(view,anchor,travellers,[...reserved,...occupied],null,limit,options)?.map(({position})=>position)||null;
 }
 
 function coachCanReceive(t){
@@ -174,7 +177,7 @@ function returnLandings(surface,room,travellers){
  return spots&&{...gate,entryPoints:spots.map(({position},i)=>({...position,id:travellers[i].id}))};
 }
 
-function placeTraveler(g,p,{position,trainRide,pirateRide}){
+export function placeWildTraveler(g,p,{position,trainRide,pirateRide}){
  const t=g.trainTest;
  if(t.driver===p.id)t.driver=null;
  wakeFromBed(p);clearPirateRide(p);clearSwordPolish(p);
@@ -193,7 +196,7 @@ export function travelThroughWrongTurn(g,p,roll=g.random){
  if(!t?.design.wildLands||!supportedRooms.includes(source)||!g.players.includes(p)||!(p.hp>0)){
   return refused('The door cannot find this explorer’s way through.');
  }
- const category=pick(WRONG_TURN_DESTINATIONS,roll);
+ const category=pick(inTwilightReality(g,p)?WRONG_TURN_DESTINATIONS.filter(id=>id!=='shadow'):WRONG_TURN_DESTINATIONS,roll);
  if(category==='coach'&&!coachCanReceive(t))return refused('The door cannot reach a coach while the railway is stopped for safety.');
  const surface=landingWorld(g,null),spec=destination(category,surface,roll);
  if(!spec)return refused('The door cannot find a clear landing.');
@@ -227,7 +230,7 @@ export function travelThroughWrongTurn(g,p,roll=g.random){
   syncStationAssets(g);
  }
  t.wildLandsOverview=false;
- for(const [index,traveler] of travellers.entries())placeTraveler(g,traveler,placements[index]);
+ for(const [index,traveler] of travellers.entries())placeWildTraveler(g,traveler,placements[index]);
  if(category==='coach'&&t.speed<1){
   t.engine=true;t.throttle=.18;t.speed=Math.min(18,t.design.maxSpeed*t.throttle);
  }

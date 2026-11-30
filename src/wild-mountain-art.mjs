@@ -2,6 +2,7 @@ import {HOLLOW_BOUNDS,HOLLOW_EXIT,HOLLOW_NAV,HOLLOW_OUTLINE,HOLLOW_ROCKS,HOLLOW_
 import {drawMountainPennant,mountainPines,paintHollowPathDetails,paintMountainPines,paintMountainSlopeDetails,paintMountainTrailDetails,paintMountainTrailVerges} from './wild-mountain-details.mjs';
 import {railwayStream,streamImage} from './railway-stream.mjs';
 import {drawGreywakeShore,drawGreywakeShoreMap,GREYWAKE_SHORE_BOUNDS} from './wild-mountain-shore.mjs';
+import {twilightMapColors} from './twilight-minimap-style.mjs';
 
 const mountainStone=['#27353a','#34434a','#3f5054','#475a56','#526360','#5f6b66'];
 const caveStone=['#192b33','#203840','#28454a','#355258','#426267','#4d6f71'];
@@ -444,12 +445,12 @@ export function drawMountainLights(c,bounds,time,hollow,dark){
  const lamps=hollow?caveLamps:gateLamps;
  for(const p of lamps)if(visible(bounds,{left:p.x-83,top:p.y-p.z-83,right:p.x+83,bottom:p.y-p.z+83}))glow(c,p,time,hollow?.43:.13+dark*.32);
 }
-export function drawHollowMap(c,x,y,w,h){
+export function drawHollowMap(c,x,y,w,h,twilight=false){
  c.save();c.translate(x,y);c.scale(w/(HOLLOW_BOUNDS.right-HOLLOW_BOUNDS.left),h/(HOLLOW_BOUNDS.bottom-HOLLOW_BOUNDS.top));c.translate(-HOLLOW_BOUNDS.left,-HOLLOW_BOUNDS.top);
- box(c,HOLLOW_BOUNDS.left,HOLLOW_BOUNDS.top,HOLLOW_BOUNDS.right-HOLLOW_BOUNDS.left,HOLLOW_BOUNDS.bottom-HOLLOW_BOUNDS.top,'#10232b');
- fill(c,HOLLOW_OUTLINE,'#426565');fill(c,HOLLOW_WATER,'#287d85');
- for(const r of HOLLOW_ROCKS)fill(c,r,'#273e46');
- box(c,HOLLOW_EXIT.x-22,HOLLOW_EXIT.y-12,44,24,'#ecc685');c.restore();
+ box(c,HOLLOW_BOUNDS.left,HOLLOW_BOUNDS.top,HOLLOW_BOUNDS.right-HOLLOW_BOUNDS.left,HOLLOW_BOUNDS.bottom-HOLLOW_BOUNDS.top,twilight?twilightMapColors.void:'#10232b');
+ fill(c,HOLLOW_OUTLINE,twilight?twilightMapColors.floor:'#426565');fill(c,HOLLOW_WATER,twilight?twilightMapColors.water:'#287d85');
+ for(const r of HOLLOW_ROCKS)fill(c,r,twilight?twilightMapColors.rock:'#273e46');
+ box(c,HOLLOW_EXIT.x-22,HOLLOW_EXIT.y-12,44,24,twilight?twilightMapColors.trim:'#ecc685');c.restore();
 }
 export function drawMountainMap(c){
  fill(c,MOUNTAIN_OUTLINE,'#60705e');

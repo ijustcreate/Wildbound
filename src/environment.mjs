@@ -1,4 +1,4 @@
-import {railwaySurface} from './railway-water.mjs';
+import {railwayTravelSurface} from './railway-water.mjs';
 import {overlookNorth} from './overlook-maze-layout.mjs';
 import {vegetationBlocked} from './house-surfaces.mjs';
 import {setTreeFallDirection,treeFallVector,applyTreeFall} from './tree-fall.mjs';
@@ -29,12 +29,12 @@ import {tickFlamingTrees} from './crypt-gear.mjs';
 import {flies} from './navigation.mjs';
 import {drawGrassProp,tickTallGrass} from './tall-grass.mjs';
 import {drawMossbellCheckpoint} from './wild-slime-hollow-site.mjs';
-export const propBase = (p) => ['tree','snow_tree'].includes(p.kind)?treeBase(p):p.kind==='palm'?palmBase(p):Number.isFinite(p.rootY)?{x:p.x,y:p.rootY}:ICE_PROPS.includes(p.kind)?iceBase(p):({
+export const propBase = (p) => ['tree','snow_tree'].includes(p.kind)||p.kind==='leafless_tree'&&!p.graveyard?treeBase(p):p.kind==='palm'?palmBase(p):Number.isFinite(p.rootY)?{x:p.x,y:p.rootY}:ICE_PROPS.includes(p.kind)?iceBase(p):({
   x: p.x,
   y: p.y + p.size * (p.kind === "tree" ? 0.35 : 0.19),
 });
 export function waterAt(g, x, y) {
-  if(g.trainTest)return railwaySurface(g.trainTest.design,x,y);
+  if(g.trainTest)return railwayTravelSurface(g.trainTest.design,x,y);
   if (g.phase === "won"&&!houseKeepsWorld(g)) return "grass";
   const tx = Math.floor(x / 32),
     ty = Math.floor(y / 32);
@@ -284,6 +284,13 @@ export function drawTracks(c, g, visible=()=>true) {
     }
   }
 }
+export function drawTreeHarvestProgress(c,p,time){
+  if(!p.harvest||p.falling||time-(p.hitAt||0)>=4)return;
+  const b=p.kind==='palm'?palmBase(p):treeBase(p);
+  c.fillStyle='#152c25';c.fillRect(b.x-17,b.y+8,34,5);
+  c.fillStyle='#cba568';c.fillRect(b.x-16,b.y+9,32*Math.min(1,p.harvest/(p.maxHarvest||90)),3);
+}
+
 export function drawProp(c, p, time,game={},renderOptions={}) {
   if(p.kind==='mossbell_checkpoint'){drawMossbellCheckpoint(c,p,time);return true;}
   // Boundless entrances and player-built floors can replace terrain after the
@@ -315,10 +322,11 @@ export function drawProp(c, p, time,game={},renderOptions={}) {
   if(p.procedural&&['tree','snow_tree','palm','leafless_tree'].includes(p.kind)){
     const tier=renderOptions.treeTier;
     if(p.kind==='palm')drawPalmTree(c,p,time);else drawForestTree(c,p,time,game,tier);
-    if((!tier||tier==='roots')&&p.harvest&&!p.falling&&time-(p.hitAt||0)<4){const b=propBase(p);c.fillStyle='#152c25';c.fillRect(b.x-17,b.y+8,34,5);c.fillStyle='#cba568';c.fillRect(b.x-16,b.y+9,32*Math.min(1,p.harvest/(p.maxHarvest||90)),3);}return true;
+    if(!tier||tier==='roots')drawTreeHarvestProgress(c,p,time);
+    return true;
   }
   if(p.kind==='bush'){
-    if(!drawForestAsset(c,{...p,procedural:true},time,game))drawBush(c,p,time,{...renderOptions,windStrength:vegetationWindStrength(game)});
+    if(!drawForestAsset(c,p,time,game,true))drawBush(c,p,time,{...renderOptions,windStrength:vegetationWindStrength(game)});
     return true;
   }
   if(p.procedural&&p.kind==='fern'&&(game.generatedEnvironment||game.environment)==='forest'){

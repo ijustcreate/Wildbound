@@ -5,6 +5,7 @@ import {shrinkingScale} from './shrinking-candy.mjs';
 import {waterBelowBridge} from './swimming.mjs';
 import {bridgeAt} from './terrain-support.mjs';
 import {wildLandsSurfaceAt} from './wild-lands-world.mjs';
+import {reindeerFrostAt} from './reindeer-frost.mjs';
 
 const flyingKinds=new Set(['bat','cave_bat','wasp','bee','tsetse','pelican','sparrow','raven','crow','snowy_owl']);
 const halfFootprint=8;
@@ -28,6 +29,7 @@ export function actorWaterDepth(g,actor,{footOffset=0,supported=false}={}){
   const design=g.trainTest?.design;
   const {x}=actor,y=actor.y+footOffset;
   if(!Number.isFinite(x)||!Number.isFinite(y))return 0;
+  if(actor.holidayReindeer||reindeerFrostAt(g.trainTest||g,x,actor.y))return 0;
   const onBridge=!design&&bridgeAt(g,x,actor.y);
   if((supported===true||onBridge||!design&&bridgeAt(g,x,y))&&!actor.underBridge)return 0;
   const supportedHere=()=>!actor.underBridge&&typeof supported==='function'&&supported();

@@ -1,10 +1,3 @@
-export function dailyExpeditionSeed(date = new Date()) {
-  const day = date.toISOString().slice(0, 10);
-  let hash = 2166136261;
-  for (const character of `wildbound:${day}`) hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
-  return { day, seed: (hash >>> 0) % 1000000 };
-}
-
 const MODE_LABELS = [
   ['wild', 'Wildbound', 'A connected, evolving world', 'Start at Home and open portals to linked worlds.'],
   ['classic', 'Classic', 'A single destination', 'Start at the board in one destination.'],
@@ -38,9 +31,6 @@ export function buildExpeditionMenu({panel, member, player, game, select, mode, 
     wilds: false,
     boundless: mode.value === 'boundless',
     map: committedMap,
-    daily: !!game.dailyExpedition,
-    dailyDay: game.dailyExpedition?.day,
-    dailySeed: game.dailyExpedition?.seed,
   };
   panel.replaceChildren();
   panel.classList.add('expedition-menu');
@@ -67,7 +57,11 @@ export function buildExpeditionMenu({panel, member, player, game, select, mode, 
     node('strong', '', title, wrapper);
     if (description) node('small', '', description, wrapper);
   };
-  for (const [variant, file] of [['unrolled', 'frame-unrolled-v1.png'], ['rolled', 'frame-rolled-v2.png']]) {
+  for (const [variant, file] of [
+    ['unrolled', 'frame-unrolled-v1.png'],
+    ['rolled', 'frame-rolled-v2.png'],
+    ['rolled-footer', 'frame-rolled-v2.png'],
+  ]) {
     const art = node('img', `expedition-skin ${variant}`);
     art.src = new URL(`../assets/ui/expedition/${file}`, import.meta.url).href;
     art.alt = '';
@@ -114,18 +108,6 @@ export function buildExpeditionMenu({panel, member, player, game, select, mode, 
   copy(toggle, 'Boundless World', 'Explore without world boundaries.');
   node('i', 'expedition-switch', '', toggle).setAttribute('aria-hidden', 'true');
   const toggleState = node('span', 'expedition-switch-state', 'Off', toggle);
-  const today = dailyExpeditionSeed();
-  const daily = button('expedition-daily', 'Daily Seed', () => {
-    draft.daily = !draft.daily;
-    if (draft.daily) { draft.dailyDay = today.day; draft.dailySeed = today.seed; }
-    update();
-  }, body);
-  daily.setAttribute('role', 'switch');
-  copy(daily, 'Daily Seed', '');
-  const dailyInfo = node('small', 'expedition-daily-info', '', daily.querySelector('.expedition-copy'));
-  node('i', 'expedition-switch', '', daily).setAttribute('aria-hidden', 'true');
-  const dailyState = node('span', 'expedition-switch-state', '', daily);
-
   const starting = node('section', 'expedition-starting', '', body);
   node('h3', 'expedition-map-heading', 'Starting Map', starting);
   const list = node('div', 'expedition-map-list', '', starting);
@@ -173,7 +155,7 @@ export function buildExpeditionMenu({panel, member, player, game, select, mode, 
     done.disabled = true;
     status.textContent = '';
     try {
-      const result = await accept({...draft, boundless: !draft.wild && !draft.wilds && draft.boundless, daily: !draft.wilds && draft.daily});
+      const result = await accept({...draft, boundless: !draft.wild && !draft.wilds && draft.boundless});
       if (result?.ok === false) status.textContent = result.reason || 'Unable to begin this expedition.';
     } catch (error) {
       status.textContent = error.message;
@@ -194,10 +176,6 @@ export function buildExpeditionMenu({panel, member, player, game, select, mode, 
     toggle.hidden = starting.hidden = chosen !== classic;
     toggle.setAttribute('aria-checked', String(draft.boundless));
     toggleState.textContent = draft.boundless ? 'On' : 'Off';
-    daily.hidden = draft.wilds;
-    daily.setAttribute('aria-checked', String(draft.daily));
-    dailyState.textContent = draft.daily ? 'On' : 'Off';
-    dailyInfo.textContent = draft.daily ? `${draft.dailyDay} · Seed ${draft.dailySeed}` : `${today.day} · Shared world seed`;
     panel.dataset.mapPreview = draft.wild ? 'house' : draft.wilds ? 'forest' : draft.map;
     list.querySelectorAll('button').forEach(control => control.setAttribute('aria-pressed', String(draft.map === control.dataset.map)));
     showPreview(selectedOption());
