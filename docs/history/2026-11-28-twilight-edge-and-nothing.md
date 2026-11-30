@@ -27,3 +27,23 @@ The native region test reads physical window and region coordinates in a per-mon
 Wildbound **1.2.252** was built from modified Wildbound_worlds source at commit a5537f3d36015b49f44f3073354d6e1d1329f98f. All 2,403 runtime and art files matched the checkout. Nineteen focused Node checks passed. The packaged Windows executable passed the muted Nothing smoke, including the two window sizes, HUD and popup coverage, the jump into the desktop, Recovery after reload, and the Pearl return. The exact package also passed seven rendered native region comparisons at 125 percent display scaling, including pan, zoom, resize, window movement, and two real local split panes. The game and blur masks had zero sampled mismatches beyond the seven-CSS-pixel contour stencil. Fine pixel rounding at the boundary is expected from Windows band quantization.
 
 The normal-profile shortcut Wildbound Worlds (1.2.252).lnk runs Play Wildbound.cmd with -BuildDirectory "dist\1.2.252\Wildbound-win32-x64". The shortcut target, icon, arguments, and working directory were verified. The native region report and whole-rim preview are in test-output/nothing-alignment/1.2.252/.
+
+## Same-frame desktop backdrop in 1.2.260
+
+The recording showed the backdrop flashing dark and moving past the stone lip while the camera panned. Windows was changing the game and blur window regions on separate passes after the in-game camera draw. The lake now draws a cached, softened sample of the current Windows wallpaper in the same canvas frame as the stone rim. The wallpaper stays in screen coordinates, and the rim and islet clip it in world coordinates. Foreground players and HUD paint normally over the scene. The same contour still positions and masks the desktop excursion actors, and real breaks at the game window edge still open a native region.
+
+The focused muted Electron replay measures 27 camera views, including partly visible apertures. It checks the rim, islet, foreground explorer, focus change, ordinary jump to desktop, desktop movement, Pearl return, and native edge break. The synthetic sample keeps camera checks independent of personal wallpaper. Screenshot previews use the stock Windows wallpaper. The native mask test ran at 125 percent Windows DPI on one display.
+
+The exact 1.2.260 executable passed the muted Nothing smoke in wide and compact views. The compact screenshot used the renderer canvas when Electron display capture failed after resize. All 2,395 runtime and art files matched the checkout, along with the native wallpaper and window-region modules and both smoke fixtures. The package was built from modified source at `17c883788fcd0096ef7fe855dfd7513015d6ddb3`. The verified `Wildbound Worlds (1.2.260).lnk` shortcut uses the normal profile and targets `Play Wildbound.cmd` with `-BuildDirectory "dist\1.2.260\Wildbound-win32-x64"`. The motion report is in `test-output/nothing-live-composite/1.2.260/`.
+
+## Falling rim pixels in 1.2.261
+
+The Nothing's stone border and the Empress's islet had little visible movement at their edges. Both exposed contours now shed small stepped clusters of stone pixels. The clusters peel into the gap, curve down the screen, and taper into dust. The existing aperture clips detached pixels, and the rim itself shows small changes as chips break away.
+
+The exact Windows package passed the muted smoke test and a 30-view wallpaper alignment replay that also checked foreground occlusion, desktop traversal, the Pearl return, and the native edge breach. An isolated 24-frame replay shows motion along both rims using the stock Windows wallpaper. The compact smoke screenshot used the renderer capture fallback. Eighteen focused Node tests passed, and all 2,395 runtime and art files matched the checkout. The motion capture and report are in `test-output/nothing-depixelization/1.2.261/`.
+
+The 1.2.261 package was built from modified source at `17c883788fcd0096ef7fe855dfd7513015d6ddb3`. The verified `Wildbound Worlds (1.2.261).lnk` desktop shortcut uses the normal profile and targets `Play Wildbound.cmd` with `-BuildDirectory "dist\1.2.261\Wildbound-win32-x64"`.
+
+## Browser publication
+
+The clean source commit containing this note publishes the same moving stone chips from the desktop build. The browser shows a dark well behind both rims. On Electron, the cached desktop wallpaper still appears beneath the chips. The numbered web manifest identifies the exact published source.

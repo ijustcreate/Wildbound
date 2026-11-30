@@ -1,5 +1,5 @@
 const path = require('node:path');
-const {createNothingBlur}=require('./wildbound-desktop-blur.cjs');
+const {createNothingBackdrop}=require('./wildbound-desktop-blur.cjs');
 const { createDesktopIconBounds } = require('./wildbound-desktop-icon-bounds.cjs');
 const { createDesktopWindowBounds } = require('./wildbound-desktop-window-bounds.cjs');
 
@@ -110,7 +110,7 @@ function createNothingWindowShape(frame, content, holes, protectedRects) {
 
 function installWildboundDesktopNothing({ gameWindow, BrowserWindow, screen, ipcMain, platform = process.platform, loadNothingWallpaper }) {
   const supported = platform === 'win32' && typeof gameWindow.setShape === 'function';
-  const backdrop=supported?createNothingBlur({gameWindow,BrowserWindow,screen,loadWallpaper:loadNothingWallpaper,onShown:raiseDesktopActors}):null;
+  const backdrop=supported?createNothingBackdrop({gameWindow,screen,loadWallpaper:loadNothingWallpaper}):null;
   const icons = supported ? createDesktopIconBounds(screen, () => {
     if (!gameWindow.isDestroyed()) gameWindow.webContents.send(`${CHANNEL}:geometry`, geometry());
   }) : null;
@@ -180,10 +180,6 @@ function installWildboundDesktopNothing({ gameWindow, BrowserWindow, screen, ipc
     setPointerTarget(overlay, null);
     if (!overlay.isDestroyed() && phase === 'cancel') overlay.webContents.send(`${CHANNEL}:cancel-pointer`);
   }
-  function raiseDesktopActors(){
-    for(const overlay of overlays.values())if(!overlay.isDestroyed()&&overlay.isVisible())overlay.moveTop();
-  }
-
   function geometry() {
     return { supported, frame: gameWindow.getBounds(), content: gameWindow.getContentBounds(),
       displays: screen.getAllDisplays().map(({ id, bounds }) => ({ id, ...bounds })),
@@ -193,7 +189,6 @@ function installWildboundDesktopNothing({ gameWindow, BrowserWindow, screen, ipc
   function clearShape() {
     if (holeKey && !gameWindow.isDestroyed()) gameWindow.setShape([]);
     holeKey = '';
-    backdrop?.clear();
   }
 
   function publishOverlayFrame() {
@@ -286,6 +281,7 @@ function installWildboundDesktopNothing({ gameWindow, BrowserWindow, screen, ipc
 
   const isGame = event => event.sender === gameWindow.webContents && event.senderFrame === gameWindow.webContents.mainFrame;
   ipcMain.handle(`${CHANNEL}:geometry`, event => isGame(event) ? geometry() : null);
+  ipcMain.handle(`${CHANNEL}:backdrop`, event => isGame(event) ? backdrop?.() ?? null : null);
 
   function updatePointer(event, pointer) {
     const overlay = [...overlays.values()].find(window => !window.isDestroyed() && window.webContents === event.sender);
@@ -323,7 +319,7 @@ function installWildboundDesktopNothing({ gameWindow, BrowserWindow, screen, ipc
     if (!Array.isArray(holes) || !holes.length) return clearShape();
     const frame = gameWindow.getBounds();
     const content = gameWindow.getContentBounds();
-    const {solid, openings} = createNothingWindowMask(frame, content, holes, protectedRects);
+    const solid = createNothingWindowShape(frame, content, holes, protectedRects);
     if (!solid.length) return clearShape();
     const key = JSON.stringify([content, solid]);
     if (key !== holeKey) {
@@ -331,7 +327,6 @@ function installWildboundDesktopNothing({ gameWindow, BrowserWindow, screen, ipc
       // to native pixels using the window's current DPI.
       gameWindow.setShape(solid);
       holeKey = key;
-      backdrop?.update(content, openings);
       icons?.refresh();
     }
   }
@@ -376,7 +371,6 @@ function installWildboundDesktopNothing({ gameWindow, BrowserWindow, screen, ipc
     hideOverlays();
   });
   for (const name of ['focus', 'restore', 'show']) gameWindow.on(name, refreshOverlays);
-  for(const name of ['blur','minimize','hide','focus','restore','show'])gameWindow.on(name,()=>backdrop?.sync());
   gameWindow.webContents.on('render-process-gone', () => {
     clearShape();
     latestFrame = emptyFrame();
@@ -385,12 +379,12 @@ function installWildboundDesktopNothing({ gameWindow, BrowserWindow, screen, ipc
   });
   gameWindow.once('closed', () => {
     disposed = true;
-    backdrop?.dispose();
     icons?.dispose();
     windows?.dispose();
     closeOverlays();
     for (const name of displayEvents) screen.removeListener(name, updateGeometry);
     ipcMain.removeHandler(`${CHANNEL}:geometry`);
+    ipcMain.removeHandler(`${CHANNEL}:backdrop`);
     ipcMain.removeListener(`${CHANNEL}:shape`, updateShape);
     ipcMain.removeListener(`${CHANNEL}:overlay`, updateOverlay);
     ipcMain.removeListener(`${CHANNEL}:overlay`, refreshDesktopIcons);

@@ -763,7 +763,7 @@ function drawTrainScene(renderer,g,dt){
   if(!d.activeRoom&&!starting){
    drawTwilightBoundary(ctx,bounds,t.time,g,t.wildLandsOverview,g.players.find(p=>p.id===leader?.id));
    if(!t.wildLandsOverview){
-    if(!t.activeTwilightReality)drawNothingIsland(ctx,bounds,t.time);
+    if(!t.activeTwilightReality)drawNothingIsland(ctx,bounds,t.time,renderer);
     drawTwilightLighthouseGround(ctx,g,bounds);
    }
   }

@@ -11,6 +11,7 @@ import { PLAYER_RENDER_SIZE } from './render-settings.mjs';
 import { moonwalkUnavailable, startMoonwalk } from './wildbound-desktop-moonwalk.mjs';
 import { collectPlayHudBounds, playHudCovers } from './play-hud-bounds.mjs';
 import { NOTHING_CUTOUT_WORLD,NOTHING_EMPRESS_ARRIVAL,NOTHING_SHORE,nothingHoleAt } from './wildbound-nothing-layout.mjs';
+import { prepareNothingBackdrop } from './wildbound-nothing-backdrop.mjs';
 export * from './wildbound-nothing-layout.mjs';
 
 const NOW = () => globalThis.performance.now() / 1000;
@@ -365,20 +366,25 @@ export function syncNothingDesktopFrame(game, renderer, visible, drawItem) {
         time-breach.openedAt<8;
     });
   }
-  const holes = active ? frame.views.flatMap(view => view.cutouts) : [];
+  const lakeHoles = active ? frame.views.flatMap(view => view.cutouts) : [];
+  if (lakeHoles.length) prepareNothingBackdrop(nativePlatform, geometry.content, geometry.displays);
+  const breachHoles = [];
   if(active&&views.length&&geometry.frame)for(const breach of frame.breaches)if(breach.open){
     const hole=desktopBreachHole(breach,geometry.frame,geometry.content);
-    if(!renderer.splitViews?.length)holes.push(hole);
+    if(!renderer.splitViews?.length)breachHoles.push(hole);
     else for(const view of views){
       const fragment=clipNothingShapeToPane(hole,view.paneOutline);
-      if(fragment.length>=3)holes.push(fragment);
+      if(fragment.length>=3)breachHoles.push(fragment);
     }
   }
+  // In-world lake pixels are painted with the rim. Outside actors still use
+  // that contour for masking. Only a physical edge breach reshapes the HWND.
+  const holes = [...lakeHoles, ...breachHoles];
   const protectedRects = holes.length || alive.length ? collectPlayHudBounds(renderer, canvas) : [];
   if (frame) frame.protectedRects = protectedRects;
-  const key = JSON.stringify([holes.map(hole => hole.map(point => point.map(Math.round))), holes.length ? protectedRects : []]);
+  const key = JSON.stringify([breachHoles.map(hole => hole.map(point => point.map(Math.round))), breachHoles.length ? protectedRects : []]);
   if (key !== previousShape) {
-    nativePlatform.shape(holes, protectedRects);
+    nativePlatform.shape(breachHoles, protectedRects);
     previousShape = key;
   }
   if (time - lastPublish < 1 / 32) return;

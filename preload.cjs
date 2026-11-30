@@ -35,6 +35,7 @@ contextBridge.exposeInMainWorld("desktop", {
   releaseController: (key) => ipcRenderer.invoke("controller-release", key),
   nothingDesktop: {
     geometry: () => ipcRenderer.invoke('wildbound-nothing:geometry'),
+    backdrop: () => ipcRenderer.invoke('wildbound-nothing:backdrop'),
     onGeometry: callback => ipcRenderer.on('wildbound-nothing:geometry', (_event, geometry) => callback(geometry)),
     onDrag: callback => {
       ipcRenderer.on('wildbound-nothing:drag', (_event, drag) => callback(drag));

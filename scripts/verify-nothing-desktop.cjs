@@ -300,7 +300,13 @@ app.whenReady().then(async () => {
   const loadFixture = window => window.loadURL('data:text/html;charset=utf-8,' +
     encodeURIComponent('<!doctype html><title>Muted Wildbound Nothing validation</title><main>Wildbound Nothing validation</main>'));
   const window = createWindow();
-  installWildboundDesktopNothing({ gameWindow: window, BrowserWindow, screen, ipcMain });
+  let wallpaperLoads = 0;
+  installWildboundDesktopNothing({ gameWindow: window, BrowserWindow, screen, ipcMain,
+    loadNothingWallpaper() {
+      wallpaperLoads++;
+      return { width: 1, height: 1, bytes: Buffer.from([45, 91, 132, 255]) };
+    },
+  });
   try {
     await loadFixture(window);
     if (process.argv.includes('--pointer-only')) {
@@ -369,8 +375,24 @@ app.whenReady().then(async () => {
     await poll();
     const restored = verifyWindowsRegion(window, pixel(110, 110), pixel(30, 30));
     assert.ok(restored.type === 0 || restored.opening, 'closed portal must restore the ordinary window');
+    const readBackdrop = () => window.webContents.executeJavaScript('desktop.nothingDesktop.backdrop()');
+    const backdrop = await readBackdrop();
+    assert.deepEqual(backdrop.bounds, window.getContentBounds());
+    assert.ok(backdrop.width > 0 && backdrop.height > 0);
+    const texels = Buffer.from(backdrop.data, 'base64');
+    assert.equal(texels.length, backdrop.width * backdrop.height * 4);
+    assert.deepEqual([...texels.subarray(0, 4)], [132, 91, 45, 255], 'Wallpaper data is sampled as RGBA');
+    assert.deepEqual(await readBackdrop(), backdrop, 'Matching content bounds reuse the backdrop');
+    const oldFrame = window.getBounds();
+    window.setBounds({ ...oldFrame, x: oldFrame.x + 11, width: oldFrame.width - 60 });
+    await poll();
+    const movedBackdrop = await readBackdrop();
+    assert.deepEqual(movedBackdrop.bounds, window.getContentBounds());
+    assert.notDeepEqual(movedBackdrop.bounds, backdrop.bounds, 'Changed bounds invalidate the cached projection');
+    assert.equal(wallpaperLoads, 1, 'Repositioning samples the same local wallpaper');
+    assert.equal(BrowserWindow.getAllWindows().length, 1, 'The wallpaper does not add a separate backdrop window');
     process.stdout.write(JSON.stringify({ failed: 0, mute: window.webContents.isAudioMuted(), displays: geometry.displays.length,
-      shaped, tall, donut, protectedHud, restored }) + '\n', () => app.exit(0));
+      shaped, tall, donut, protectedHud, restored, backdrop: { rgba: true, cached: true, projectionUpdated: true, separateWindow: false } }) + '\n', () => app.exit(0));
   } catch (error) {
     console.error(error.stack);
     app.exit(1);

@@ -77,36 +77,30 @@ async function verifyControllerFocus(window, run) {
 }
 
 async function verifyHudOverPortal(window, run) {
-  let shape;
+  let nativeCutout = false;
   const setShape = window.setShape;
   window.setShape = function (rectangles) {
     setShape.call(this, rectangles);
-    shape = rectangles;
+    nativeCutout ||= rectangles.length > 0;
   };
   try {
     const points = await run('window.nothingVerify.overlayProbePoints()');
-    const kept = point => shape.some(rect => point.x >= rect.x && point.x < rect.x + rect.width &&
-      point.y >= rect.y && point.y < rect.y + rect.height);
-    const checkShape = async (protectsHud, label, layout) => {
+    const checkHud = async kind => {
       await run('window.nothingVerify.draw()');
-      const frame = window.getBounds(), content = window.getContentBounds();
-      const [covered, nearby] = points.map(({ x, y }) => ({
-        x: x + content.x - frame.x,
-        y: y + content.y - frame.y,
-      }));
-      if (!shape?.length || kept(covered) !== protectsHud || kept(nearby)) {
-        throw Error(`The portal window region must ${label} while the adjoining opening stays visible: ` +
-          JSON.stringify({ covered, nearby, layout, shape: shape?.length, retained: shape?.length ? [kept(covered), kept(nearby)] : null }));
+      const layers = await run(`window.nothingVerify.portalHudLayers(${JSON.stringify(points)})`);
+      if (nativeCutout || layers[0] !== kind || layers[1] !== 'world') {
+        throw Error('The lake and adjacent HUD should share the normal game surface: ' +
+          JSON.stringify({ expected: kind, layers, nativeCutout }));
       }
     };
-    await checkShape(false, 'show the desktop before UI overlaps');
-    const card = await run(`window.nothingVerify.placeOverlay('roster', ${JSON.stringify(points[0])})`);
-    await checkShape(true, 'retain the player card', card);
-    const popup = await run(`window.nothingVerify.placeOverlay('popup', ${JSON.stringify(points[0])})`);
-    await checkShape(true, 'retain the open popup', popup);
-    await run('window.nothingVerify.placeOverlay(null)');
-    await checkShape(false, 'restore the opening once the popup closes');
-    return { playerCard: true, popup: true, adjacentOpening: true, restored: true };
+    await checkHud('world');
+    await run(`window.nothingVerify.placeOverlay('roster', ${JSON.stringify(points[0])})`);
+    await checkHud('roster');
+    await run(`window.nothingVerify.placeOverlay('popup', ${JSON.stringify(points[0])})`);
+    await checkHud('popup');
+    await run('window.nothingVerify.placeOverlay(null, null, true)');
+    await checkHud('world');
+    return { playerCard: true, popup: true, adjacentOpening: true, restored: true, composited: true };
   } finally {
     window.setShape = setShape;
     await run('window.nothingVerify.placeOverlay(null)');
@@ -258,9 +252,20 @@ module.exports = async ({ window, testOutput, app, focusOnly }) => {
     return result.value;
   };
   const shot = async name => {
-    const image = await window.webContents.capturePage();
-    if (!image.isEmpty()) await fs.writeFile(path.join(output, `${name}.png`), image.toPNG());
-    return !image.isEmpty();
+    let png;
+    try {
+      const image = await window.webContents.capturePage();
+      if (!image.isEmpty()) png = image.toPNG();
+    } catch (error) {
+      if (!String(error.message).includes('UnknownVizError')) throw error;
+      const canvas = await run("document.querySelector('#game-canvas')?.toDataURL()?.split(',')[1]");
+      if (canvas) {
+        png = Buffer.from(canvas, 'base64');
+        (report.rendererCaptureFallbacks ??= []).push(name);
+      }
+    }
+    if (png) await fs.writeFile(path.join(output, `${name}.png`), png);
+    return Boolean(png);
   };
   const watchdog = setTimeout(() => app.exit(2), 110000);
   try {
@@ -447,12 +452,21 @@ async function verifyScene() {
       x: rect.left + (viewport.w / 2 + (NOTHING_PORTAL.x + dx - camera.x) * camera.zoom) * rect.width / viewport.w,
       y: rect.top + (viewport.h / 2 + (NOTHING_PORTAL.y + 11 - camera.y) * camera.zoom) * rect.height / viewport.h,
     }));
-  }, placeOverlay: (kind, point) => {
+  }, portalHudLayers: points => points.map(({ x, y }) => {
+    const covers = element => {
+      const rect = element?.getBoundingClientRect();
+      return rect && x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom &&
+        getComputedStyle(element).visibility === 'visible';
+    };
+    if (dialog.open && covers(dialog)) return 'popup';
+    if (covers(roster.querySelector('.roster-card'))) return 'roster';
+    return 'world';
+  }), placeOverlay: (kind, point, keepCamera = false) => {
     roster.style.cssText = rosterStyle;
     if (dialog.open) dialog.close();
     dialog.style.cssText = dialogStyle;
     if (!kind) {
-      renderer.cameraOverride = null;
+      if (!keepCamera) renderer.cameraOverride = null;
       return;
     }
     if (kind === 'popup') {
