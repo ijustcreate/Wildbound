@@ -1,0 +1,79 @@
+import {houseFurnitureTurn} from './furniture-art.mjs';
+import {sectionBlocked} from './structure-destruction.mjs';
+import {isCharmed} from './succubus-charm.mjs';
+import {TRAIN_SEATED_PELVIS_HEIGHT} from './train-clips.mjs';
+
+const seats=new WeakMap();
+const facing=[[0,1],[-1,0],[0,-1],[1,0]];
+
+function onFoot(g,p){
+ return !g.trainTest?.design.activeRoom&&p.hp>0&&!p.room&&!p.vehicleId&&!p.trainRide&&!p.pirateRide&&
+  !p.swimming&&!p.broomMount&&!p.wingHover&&!p.heldChickenId&&!p.controlledFollowerId&&
+  !p.groundHeight&&!p.jumpHeight&&!(p.dashTime>0)&&!(p.stun>0)&&!(p.frozen>0)&&!(p.sleeping>0)&&!isCharmed(p);
+}
+
+const intact=chair=>sectionBlocked(chair,chair.x+chair.w/2,chair.y+chair.h/2,.1);
+
+export function activeHouseSeat(g,p){
+ const record=seats.get(p);
+ if(!record)return null;
+ if(record.house===g.house&&onFoot(g,p)&&intact(record.chair)&&g.house.furniture.includes(record.chair)&&
+    Math.hypot(p.x-record.x,p.y-record.y)<2)return record.chair;
+ seats.delete(p);
+ return null;
+}
+
+export function houseChairApproachable(g,p,chair){
+ if(chair.lobbySurface||chair.wallMounted||!intact(chair)||p.ui||!onFoot(g,p))return false;
+ const dx=Math.max(chair.x,Math.min(chair.x+chair.w,p.x))-p.x;
+ const dy=Math.max(chair.y,Math.min(chair.y+chair.h,p.y))-p.y;
+ const gap=Math.hypot(dx,dy);
+ if(gap<7||gap>30)return false;
+ // Stop the approach test at the edge of the player's collision circle.
+ const length=Math.max(0,gap-9),steps=Math.max(1,Math.ceil(length/5));
+ for(let i=0;i<=steps;i++){
+  const t=i*length/(steps*gap);
+  if(g.blocked?.(p.x+dx*t,p.y+dy*t,8,false,false,false,0))return false;
+ }
+ return true;
+}
+
+function occupied(g,p,chair){
+ return (g.players||[]).some(other=>other!==p&&activeHouseSeat(g,other)===chair);
+}
+
+export function houseSeatPrompt(g,p,chair){
+ if(activeHouseSeat(g,p)===chair)return 'STAND UP';
+ return occupied(g,p,chair)?'SEAT OCCUPIED':'SIT ON CHAIR';
+}
+
+export function interactHouseSeat(g,p,chair){
+ if(activeHouseSeat(g,p)===chair){seats.delete(p);return true;}
+ if(occupied(g,p,chair))return true;
+ // Save and collision keep the clear floor position. Only the pose moves onto the seat.
+ seats.set(p,{house:g.house,chair,x:p.x,y:p.y});
+ const [faceX,faceY]=facing[houseFurnitureTurn(chair)];
+ Object.assign(p,{faceX,faceY,moving:false,walking:false,moveSpeed:0,movementGait:'idle',
+  locomotionTransition:null,locomotionVisualDirection:null,locomotionHeadDirection:null,
+  attack:0,charge:0,blocking:false,bowAiming:false,slideX:0,slideY:0,consumeInput:true});
+ for(const key of ['queuedAttack','swordStrike','swordFacing','swordDash','swordChargeAim','playerFrame','poseTime'])delete p[key];
+ return true;
+}
+
+export function tickHouseSeat(g,p,input,use,jump){
+ if(!activeHouseSeat(g,p))return false;
+ if(use||jump){seats.delete(p);if(jump)p.jumpHeld=true;return true;}
+ if(Math.hypot(input.x||0,input.y||0)>.2||input.attack||input.dodge){seats.delete(p);return false;}
+ return true;
+}
+
+export function houseSeatPose(p,chair,size){
+ const [faceX,faceY]=facing[houseFurnitureTurn(chair)];
+ const cushionHeight=11;
+ return {...p,x:chair.x+chair.w/2,y:chair.y+chair.h/2-cushionHeight+TRAIN_SEATED_PELVIS_HEIGHT*size/48,
+  faceX,faceY,animationAction:'train_sit',moving:false,step:0};
+}
+
+export function houseSeatDepth(chair){
+ return chair.y+chair.h+(houseFurnitureTurn(chair)===2?-.1:.1);
+}
