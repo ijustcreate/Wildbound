@@ -30,7 +30,7 @@ import {tickStationOwls} from './station-owls.mjs';
 import {tickTrainTest} from './train-test.mjs';
 import {tickGardenManaWards} from './diagon-garden-ward.mjs';
 import {BONE_CARVER_EVENT,spawnBoneCarver} from './bone-carver.mjs';
-import {broomDashCooldownMultiplier,broomFlightSpeed,tickBroomFlight} from './broom-mount.mjs';
+import {broomDashCooldownMultiplier,broomFlightSpeed,isAstralSteed,tickBroomFlight} from './broom-mount.mjs';
 import {vehicleRollsOver} from './vehicle-ground.mjs';
 import {awakenCemeteryPumpkins} from './squashling-awakening.mjs';
 import {DRAGON_EVENTS,dragonBreath} from './dragon-events.mjs';
@@ -797,7 +797,7 @@ export class Game {
     const collider=this.players.includes(actor)?controlledFollower(this,actor)||actor:actor;
     if(stationaryCreature(collider)){actor.moving=false;actor.slideX=actor.slideY=0;return 0;}
     flying ||= flies(collider);
-    const groundedForTerrain=!flying&&!actor.trainRide&&!actor.trainDeck&&!actor.broomMount&&!actor.wingHover&&!(actor.jumpHeight>0)&&!(actor.groundHeight>0);
+    const groundedForTerrain=!flying&&!actor.trainRide&&!actor.trainDeck&&(!actor.broomMount||isAstralSteed(actor))&&!actor.wingHover&&!(actor.jumpHeight>0)&&!(actor.groundHeight>0);
     if(groundedForTerrain&&this.trainTest?.design.wildLands){
       const slope=mountainMovementScale(this.trainTest.design,actor.x,actor.y,dx,dy);
       dx*=slope;dy*=slope;

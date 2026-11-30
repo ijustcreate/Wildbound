@@ -15,6 +15,7 @@ import {synthesizeEnergyBlade} from './energy-blade-sound.mjs';
 import {synthesizeHolidayCarol} from './holiday-carol-audio.mjs';
 import {synthesizeLobbyBell} from './lobby-bell-sound.mjs';
 import {synthesizePoolBoard} from './pool-board-audio.mjs';
+import {isAstralSteed,isAstralSteedFlying} from './broom-mount.mjs';
 import {audioDistance,audioPosition,sameAudioRoom} from './adaptive-music-threat.mjs';
 import {isUndergroundRoom,createUndergroundReverb} from './underground-audio.mjs';
 import {worldAmbienceEmitters,weatherAudioState} from './world-ambience.mjs';
@@ -382,7 +383,8 @@ export class GameAudio {
   for(const p of game.players||[]){
    if(p.level>this.playerLevels.get(p.id))partyLeveledUp=true;
    playerLevels.set(p.id,p.level);
-    const old=this.playerState.get(p),pos=audioPosition(p),air=(p.jumpHeight||0)>0,flying=!!(p.wingHover||p.broomMount),now=performance.now();let flightAt=old?.flightAt||now;
+    const broom=p.broomMount&&!isAstralSteed(p),flying=!!(p.wingHover||broom||isAstralSteedFlying(p));
+    const old=this.playerState.get(p),pos=audioPosition(p),air=(p.jumpHeight||0)>0,now=performance.now();let flightAt=old?.flightAt||now;
    const offFoot=flying||!!p.vehicleId;
    const footfall=inAlley?latestDiagonFootfall(game,p):null;
    let distance=inAlley?0:old?.distance||0;
@@ -409,7 +411,7 @@ export class GameAudio {
     if(JSON.stringify(p.equipment)!==old.gear)this.play('equip',p);
     if(p.hp<=0&&old.hp>0)this.play('death',p);
     if(p.robotRepaired&&!old.robotRepaired)this.play('repairDone',p);
-    if(flying&&now-flightAt>(p.broomMount?760:520)){this.play(p.broomMount?'broomFlight':'flight',p);flightAt=now;}
+    if(flying&&now-flightAt>(broom?760:520)){this.play(broom?'broomFlight':'flight',p);flightAt=now;}
    }
    if(p.robotRepair?.progress>0)this.play('repair',p);
    this.playerState.set(p,{trainCar:p.trainRide?.car,trainX:p.trainRide?.x,trainY:p.trainRide?.y,x:pos.x,y:pos.y,room:p.room||null,air,offFoot,distance,footfall,hp:p.hp,ui:!!p.ui,inventory:p.ui?JSON.stringify(p.inventory):null,burning:p.burning||0,slow:p.slow||0,gear:JSON.stringify(p.equipment),robotRepaired:!!p.robotRepaired,flightAt:flying?flightAt:0});

@@ -15,7 +15,7 @@ export const MUSEUM_RELIC_ITEMS={
   [HOVER_BRIEFCASE]:{name:'Futuristic briefcase',stack:1,rarity:'unique',sellPrice:0,supplyOnly:true,
     color:'#b4c6cb',description:'An unusually futuristic silver briefcase. Blue Magic Essence makes the power mark glow.'},
   [ASTRAL_BRIDLE]:{name:'Astral Bridle',stack:1,rarity:'unique',sellPrice:0,supplyOnly:true,
-    color:'#a5caca',description:'A star-set bridle from the Museum of Lost Relics. Use it outdoors to summon your Celestial Steed.'},
+    color:'#a5caca',description:'This star-set museum bridle summons your Celestial Steed outdoors. Tap Jump to hop or hold Jump for a flying leap.'},
 };
 
 export const hasHoverFuel=p=>(p.inventory||[]).some(item=>item?.type==='magic_essence'&&item.qty>0);

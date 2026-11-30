@@ -28,6 +28,7 @@ import {northDesertBiome} from './wildbound-north-desert.mjs';
 import {northDesertIntersects,northDesertProps} from './wildbound-north-desert-art.mjs';
 import {stationVegetationBlocked} from './wild-station-grounds.mjs';
 import {wildSurfaceRelics} from './wild-surface-relics.mjs';
+import {voidPyramidClearsScenery} from './twilight-pyramid-layout.mjs';
 
 const cemeteryScale=.8,graveSite=WILD_LANDS_SITES.find(site=>site.kind==='graves');
 const cemeteryBrushes=new Set(['gravestone','mausoleum','grave_candles']);
@@ -146,6 +147,8 @@ export function drawNativeWildTile(c,t,x,y,originX,originY,scale){
 }
 function collisionLayer(t){const layer=t.design.activeRoom||'surface';if(t.nativeCollisionRoom!==layer){t.nativeCollisionRoom=layer;t.nativeCollision=new Map();t.nativePopulated=new Set();t.nativeCollisionAreas=new Set();delete t.nativeWheatCleared;delete t.nativeClearingProps;}}
 const nativeBucket=p=>Math.floor(p.x/256)+':'+Math.floor((p.rootY??p.y)/256);
+const clearVoidPyramid=t=>t.activeTwilightReality&&!t.design.activeRoom;
+const onVoidPyramid=p=>voidPyramidClearsScenery(p.x,p.rootY??p.y);
 function applyNativePropPosition(prop,position){
  const dx=position.x-prop.x,dy=position.y-prop.y;
  prop.x=position.x;prop.y=position.y;
@@ -255,7 +258,8 @@ export function nativeWildProps(t,bounds){collisionLayer(t);if(t.design.activeRo
  });
  indexNativeProps(t,scenery);t.nativePopulated.add(key);}
  for(const o of record.accepted||[])if(o.x>bounds.left-220&&o.x<bounds.right+220&&o.y>bounds.top-220&&o.y<bounds.bottom+300&&(!far||o.size>=70&&forestHash(o.x,o.y)<.55)&&!t.nativeWheatCleared?.has(o)&&!t.nativeClearingProps?.has(o))result.push(o);
- }}if(far){const spacing=(t.viewZoom||1)<.12?256:128,groups=new Map();for(const o of result){const key=Math.floor(o.x/spacing)+':'+Math.floor((o.rootY??o.y)/spacing),old=groups.get(key);if(!old||(o.size||0)>(old.size||0))groups.set(key,o);}const lod=[...groups.values()];t.visibleForest=lod;if(farKey)t.nativeFarView={key:farKey,props:lod};return lod;}t.visibleForest=result;return result;
+ }}const visible=clearVoidPyramid(t)?result.filter(p=>!onVoidPyramid(p)):result;
+ if(far){const spacing=(t.viewZoom||1)<.12?256:128,groups=new Map();for(const o of visible){const key=Math.floor(o.x/spacing)+':'+Math.floor((o.rootY??o.y)/spacing),old=groups.get(key);if(!old||(o.size||0)>(old.size||0))groups.set(key,o);}const lod=[...groups.values()];t.visibleForest=lod;if(farKey)t.nativeFarView={key:farKey,props:lod};return lod;}t.visibleForest=visible;return visible;
 }
 // Check accepted world props independently of the current camera. The doorway
 // responds only in front of its ground contact.
@@ -279,7 +283,7 @@ export function nearbyNativeBayouShrine(t,x,y){
 export function nativeWildBlocked(t,x,y,r=8,from=null){if(!streamRegion(t,x,y,100))return true;collisionLayer(t);if(wildPortalRuins(t.design,t.activeTwilightReality).some(o=>!o.overhead&&footprintHit(o,null,x,y,r))||wildSurfaceRelics(t.design).some(o=>footprintHit(o,null,x,y,r)))return true;
  if(t.design.wildLands&&!t.design.activeRoom&&mossbellCheckpointBlocked(x,y,r))return true;
  if(wildHomesteadYardAt(t.design,x,y,180)&&wildHomestead(t.design).trees.some(o=>!o.depleted&&!o.falling&&footprintHit(o,t.spriteLibrary?.[o.kind],x,y,r,from)&&railwayTreeClear(t,o)))return true;
- const area=Math.floor(x/1600)+':'+Math.floor(y/1600);t.nativeCollisionAreas??=new Set();if(!t.nativeCollisionAreas.has(area)){const visible=t.visibleForest;nativeWildProps(t,{left:x-200,top:y-200,right:x+200,bottom:y+200});t.visibleForest=visible;t.nativeCollisionAreas.add(area);}for(let cy=Math.floor((y-100)/256);cy<=Math.floor((y+100)/256);cy++)for(let cx=Math.floor((x-160)/256);cx<=Math.floor((x+160)/256);cx++)for(const p of t.nativeCollision.get(cx+':'+cy)||[]){if(p.depleted||p.falling)continue;if(p.graveyardFootprint){const b=p.graveyardFootprint;if(Math.hypot(x-Math.max(b.x,Math.min(x,b.x+b.w)),y-Math.max(b.y,Math.min(y,b.y+b.h)))<r)return true;}else if(footprintHit(p,t.spriteLibrary?.[p.kind],x,y,r,from))return true;}return false;
+ const area=Math.floor(x/1600)+':'+Math.floor(y/1600),clearPyramid=clearVoidPyramid(t);t.nativeCollisionAreas??=new Set();if(!t.nativeCollisionAreas.has(area)){const visible=t.visibleForest;nativeWildProps(t,{left:x-200,top:y-200,right:x+200,bottom:y+200});t.visibleForest=visible;t.nativeCollisionAreas.add(area);}for(let cy=Math.floor((y-100)/256);cy<=Math.floor((y+100)/256);cy++)for(let cx=Math.floor((x-160)/256);cx<=Math.floor((x+160)/256);cx++)for(const p of t.nativeCollision.get(cx+':'+cy)||[]){if(p.depleted||p.falling||clearPyramid&&onVoidPyramid(p))continue;if(p.graveyardFootprint){const b=p.graveyardFootprint;if(Math.hypot(x-Math.max(b.x,Math.min(x,b.x+b.w)),y-Math.max(b.y,Math.min(y,b.y+b.h)))<r)return true;}else if(footprintHit(p,t.spriteLibrary?.[p.kind],x,y,r,from))return true;}return false;
 }
 
 export function harvestNativeGravestone(g,p,damage,range){

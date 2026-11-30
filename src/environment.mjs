@@ -29,12 +29,17 @@ import {tickFlamingTrees} from './crypt-gear.mjs';
 import {flies} from './navigation.mjs';
 import {drawGrassProp,tickTallGrass} from './tall-grass.mjs';
 import {drawMossbellCheckpoint} from './wild-slime-hollow-site.mjs';
+import {voidPyramidQuicksandAt} from './twilight-pyramid-layout.mjs';
 export const propBase = (p) => ['tree','snow_tree'].includes(p.kind)||p.kind==='leafless_tree'&&!p.graveyard?treeBase(p):p.kind==='palm'?palmBase(p):Number.isFinite(p.rootY)?{x:p.x,y:p.rootY}:ICE_PROPS.includes(p.kind)?iceBase(p):({
   x: p.x,
   y: p.y + p.size * (p.kind === "tree" ? 0.35 : 0.19),
 });
 export function waterAt(g, x, y) {
-  if(g.trainTest)return railwayTravelSurface(g.trainTest.design,x,y);
+  if(g.trainTest){
+    const {design,activeTwilightReality}=g.trainTest;
+    if(activeTwilightReality&&design.wildLands&&!design.activeRoom&&voidPyramidQuicksandAt(x,y))return 'quicksand';
+    return railwayTravelSurface(design,x,y);
+  }
   if (g.phase === "won"&&!houseKeepsWorld(g)) return "grass";
   const tx = Math.floor(x / 32),
     ty = Math.floor(y / 32);

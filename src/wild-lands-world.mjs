@@ -25,6 +25,7 @@ import {coastalSiteBlocked,coastalSiteGround,coastalSiteSurface} from './wild-co
 import {isLighthouseRoom,twilightLighthouseSurface} from './wildbound-twilight-lighthouse.mjs';
 import {REDWOOD_LAKE,REDWOOD_SITE} from './redwood-layout.mjs';
 import {holidayHubBlocked,holidayRoom,holidayWorldBlocked} from './holiday-layout.mjs';
+import {TWILIGHT_PYRAMID_RETURN,TWILIGHT_PYRAMID_ROOM,voidPyramidChamberBlocked} from './twilight-pyramid-layout.mjs';
 // The user's landscape sketch, expressed in world coordinates (Classic is 1600²).
 export const WILD_LANDS_WIDTH=EAST_WILDS_WIDTH,WILD_LANDS_HEIGHT=9600;
 export const WILD_LANDS_STOPS=[
@@ -45,6 +46,7 @@ export const wildLandsBiome=sketchBiome;
 function resolveWildLandsSurface(d,x,y,sketch){
  if(scoobyCase(d.activeRoom))return 'grass';
  if(isLighthouseRoom(d))return 'grass';
+ if(d.activeRoom===TWILIGHT_PYRAMID_ROOM)return 'grass';
  if(holidayRoom(d.activeRoom))return 'grass';
  if(d.activeRoom==='diagon')return gardenPondContains(x,y)?'water':'grass';
  if(d.activeRoom===QUIDDITCH_ROOM)return 'grass';
@@ -97,10 +99,11 @@ export function wildLandsTravel(g,id){
  t.wildLandsOverview=false;
  const arrival=stop.approach??{x:stop.x,y:stop.y-120};
  for(const [i,p]of g.players.entries()){
+  const point=stop.id==='buried-pyramid'&&inTwilightReality(g,p)?TWILIGHT_PYRAMID_RETURN:arrival;
   clearPirateRide(p);
   delete p.mountainDescent;
   delete p.redwoodTier;delete p.redwoodFall;
-  delete p.trainRide;Object.assign(p,{x:arrival.x+i*35,y:arrival.y,swimming:false,underBridge:false,trainDeck:false,trainGround:0,jumpHeight:0,jumpVelocity:0,ui:null});
+  delete p.trainRide;Object.assign(p,{x:point.x+i*35,y:point.y,swimming:false,underBridge:false,trainDeck:false,trainGround:0,jumpHeight:0,jumpVelocity:0,ui:null});
  }
  spellTransition(g);return {ok:true,message:'Arrived at '+stop.name+(stop.id==='jungle'?' · an enchanted brick wall waits beside the station.':'.')};
 }
@@ -176,6 +179,7 @@ export function wildLandsInteract(g,p){
 }
 
 export function wildLandsBlocked(d,x,y,t=null,radius=0){
+ if(d.activeRoom===TWILIGHT_PYRAMID_ROOM)return voidPyramidChamberBlocked(x,y,radius);
  if(scoobyCase(d.activeRoom))return scoobyCaseBlocked(d.activeRoom,x,y,radius);
  if(holidayRoom(d.activeRoom))return holidayWorldBlocked(d.activeRoom,x,y,radius);
  if(!d.activeRoom&&holidayHubBlocked(x,y,radius))return true;
