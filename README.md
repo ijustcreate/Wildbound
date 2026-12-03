@@ -86,6 +86,23 @@ node scripts/build-web.cjs --versioned
 
 The game source lives on [`Wildbound_worlds`](https://github.com/ijustcreate/Wildbound/tree/Wildbound_worlds). GitHub Pages publishes from `gh-pages`, and the version chooser links to `latest/`, the original and permanent snapshots. Keep the original and previous releases intact when publishing. Generated packages, dependencies and personal profiles stay out of source control. [Publishing workflow](https://github.com/ijustcreate/Wildbound/blob/Wildbound_worlds/BROWSER-PLAY.md)
 
+### Early development on the original Windows PC
+
+**September 23, 2026 · The pitch.** Wildbound began in an empty local project folder called `JumanjiRogue`. The first prompt asked for a “simple 32 bit retro pixel graphics” top-down Electron game, inspired by the way a Jumanji roll brings danger into the room. The camera would start close enough to show only the board and the edges of the explorers. A player would roll little pixel-styled 3D dice, move a miniature, and draw an event. If a lion appeared, the camera would pull back to reveal more of the play area. The party could fight it, trap it, or risk rolling again while it was still loose.
+
+**The first design pass.** “uers hitting the game table should roll the dice” became the board interaction. Only the current player’s hit would count. The map became a 50 × 50 tile grid with the party and board at the center, and the shared camera zoomed based on how far apart the players were. The immediate goal was one screen, two controllers, and keyboard and mouse for an additional player. The original brief considered online rooms and up to six players. The first build prioritized same-computer play.
+
+**The first playable build and v0.2.** The prototype had ten encounters, real-time combat, traps, revives, and a Sprite Workshop. During development, the team generated a 5 × 5 sheet of creatures, explorers, and props. The in-game editor let players crop imported art, repaint it, and erase pixels to transparency. The first round of feedback asked for a “collision footprint” layer, trees that faded when they covered an explorer, and animals that moved like animals. V0.2 added paintable collision, translucent canopies over solid trunks, articulated explorers, quadruped gaits, segmented snakes, and more varied enemy behavior. The board gained folding covers and miniatures that hopped from space to space. [Original sprite-sheet prompt](assets/ART_PIPELINE.md) · [Early visual references and character-kit design](assets/STYLE_DIRECTION.md)
+
+| Desktop milestone | What changed |
+| --- | --- |
+| **0.3.0 · September 24** | “the players should start with no gear. and should just attack with fists.” The skeleton carrying a sword supplied an obvious first upgrade. The build added weapon drops, recoverable arrows, inventory and a paper doll, storage portals, fog of war, weather, and a snapping plant with a flexible stem. Calling **WILDBOUND** at the end cleared the map to gray. Hitting the board again brought the world back in color. |
+| **0.3.1–0.3.8 · September 24** | Early procedural animation depended on where body parts sat in each source image. That made replacement sheets difficult to use. The new editor exposed individual parts, bones, and keyframes. It started with eight-direction explorer poses and visible equipment attached to the same joints, then expanded to the lion and other creature rigs. |
+| **0.4–0.6 · September 24** | The first round began setting turn order by who struck the board first. Runs gained fresh maps and a shared victory chest. Saved characters accumulated gear and coins, private storage became a room, and a robot merchant and potion vending machine joined it. Wands, mana, and additional equipment slots expanded combat and loadouts. |
+| **0.7–0.8 · September 24–26** | Dragons and elementals broadened the encounters. Forest and desert became selectable environments, and later builds added a wolf-pack event, configurable audio, per-facing rig draw order, and editable animation graphs. |
+
+These builds predate the repository’s first commit, which records **1.0.5** on September 27. The dates above follow the original development chat in Pacific time. The preserved browser edition is also available to play. [Early desktop README](docs/history/README-before-0.9.md) · [First Git commit](https://github.com/ijustcreate/Wildbound/commit/59f1299) · [Preserved browser edition](https://ijustcreate.github.io/Wildbound/original/)
+
 ## Character animation viewer
 
 This branch also retains the separate character animation viewer, including its Site source and stored-feedback integration. [Character animation viewer](docs/CHARACTER_VIEWER.md)
