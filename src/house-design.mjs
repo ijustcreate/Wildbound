@@ -1,15 +1,20 @@
 import {CLOCK_FACE_SIZE} from './wall-clock.mjs';
 import {ensureHouseChristmas} from './holiday-decor.mjs';
+import publishedGardenVilla from './published-garden-villa.mjs';
 export const HOUSE_KEY='wildbound-house-designs-v1';
 export const HOUSE_STATE_KEY='wildbound-house-state-v1';
+const browserUsesPublishedVilla=()=>typeof document!=='undefined'&&!globalThis.desktop;
 let pendingSave=Promise.resolve(),saveTimer;
 export async function loadHouseStorage(){
- if(!globalThis.desktop?.loadHouseDesigns)return;
- const disk=await globalThis.desktop.loadHouseDesigns();
- let local;try{local=JSON.parse(globalThis.localStorage.getItem(HOUSE_STATE_KEY)||'null');}catch{}
- if(disk?.version===1&&(!local||disk.updatedAt>local.updatedAt)){
-  globalThis.localStorage.setItem(HOUSE_STATE_KEY,JSON.stringify(disk));
-  if(disk.library)globalThis.localStorage.setItem(HOUSE_KEY,JSON.stringify(disk.library));
+ if(globalThis.desktop?.loadHouseDesigns){
+  const disk=await globalThis.desktop.loadHouseDesigns();
+  let local;try{local=JSON.parse(globalThis.localStorage.getItem(HOUSE_STATE_KEY)||'null');}catch{}
+  if(disk?.version===1&&(!local||disk.updatedAt>local.updatedAt)){
+   globalThis.localStorage.setItem(HOUSE_STATE_KEY,JSON.stringify(disk));
+   if(disk.library)globalThis.localStorage.setItem(HOUSE_KEY,JSON.stringify(disk.library));
+  }
+ }else if(!browserUsesPublishedVilla()){
+  return;
  }
  // A saved copy of the original built-in floorplan predates the gallery
  // layout. Persist the safe upgrade before another launch reloads the disk.
@@ -104,7 +109,7 @@ export function upgradeHouseFeatures(h){
  }
  h.walls=walls;return h;
 }
-export function defaultHouse(){
+function stockGardenVilla(){
  const walls=[],doors=[];
  const wall=(x,y,w,h,kind='wall')=>walls.push({x,y,w,h,kind});
  const horizontal=(x,y,w,openings,kind='wall')=>{let left=x;for(const center of openings){const size=kind==='fence'?128:96;wall(left,y,center-size/2-left,16,kind);doors.push({x:center-size/2,y,w:size,h:16,open:false,kind:kind==='fence'?'gate':'door'});left=center+size/2;}wall(left,y,x+w-left,16,kind);};
@@ -129,6 +134,23 @@ export function defaultHouse(){
  const house=upgradeHouseFeatures({version:1,floorplanVersion:3,name:'The Garden Villa',walls,doors,floors:[{x:480,y:480,w:640,h:640},{x:320,y:1120,w:240,h:240,material:'cement'}],pools:[{x:896,y:240,w:256,h:160}],paths:[{x:736,y:1120,w:128,h:352},{x:736,y:400,w:128,h:80},{x:576,y:432,w:576,h:48},{x:1120,y:552,w:128,h:96},{x:320,y:1184,w:160,h:64}],furniture,trees:[{x:400,y:256,size:92},{x:416,y:400,size:82},{x:1200,y:240,size:96},{x:1216,y:416,size:80},{x:400,y:1248,size:96},{x:512,y:1392,size:80},{x:1248,y:1232,size:92},{x:1216,y:1456,size:80}],vehicles:[{id:'villa-car',unitCategory:'vehicle',unitType:'car',kind:'car',x:400,y:1168,w:80,h:128,heading:0,occupiable:true,maxSpeed:280,acceleration:150,brakePower:270,reverseSpeed:105,steering:2.35,seats:{}}],rooms:[{name:'Kitchen & dining',x:624,y:648},{name:'Bedroom one',x:976,y:648},{name:'Bedroom two',x:976,y:800},{name:'Board & living room',x:800,y:904},{name:'Study',x:624,y:1080},{name:'Garage',x:400,y:1168}]});
  return faceHouseTableChairs(house);
 }
+export function defaultHouse(){
+ return browserUsesPublishedVilla()?upgradeHouseFeatures(structuredClone(publishedGardenVilla)):stockGardenVilla();
+}
+
+function houseSignature(house){
+ const canonical=faceHouseTableChairs(structuredClone(house));
+ return JSON.stringify(canonical,(_key,value)=>value&&typeof value==='object'&&!Array.isArray(value)
+  ?Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]])):value);
+}
+
+let stockVillaSignature,publishedVillaSignature;
+export function isPublishedGardenVilla(house){
+ if(!browserUsesPublishedVilla())return false;
+ publishedVillaSignature??=houseSignature(defaultHouse());
+ return houseSignature(house)===publishedVillaSignature;
+}
+
 export function validateHouse(h){
  if(h?.version!==1||typeof h.name!=='string'||!h.name.trim()||h.name.length>60)return false;
  const rect=r=>r&&['x','y','w','h'].every(k=>Number.isFinite(r[k]))&&r.x>=16&&r.y>=16&&r.w>=8&&r.h>=8&&r.x+r.w<=1584&&r.y+r.h<=1584;
@@ -151,7 +173,13 @@ export function houseLibrary(){
   }
   for(const d of data.designs)upgradeHouseFeatures(d.house);
   const currentDefault=data.designs.find(d=>d.id==='default');
-  if(currentDefault&&Number(currentDefault.house.floorplanVersion||0)<3){
+  if(currentDefault&&browserUsesPublishedVilla()){
+   stockVillaSignature??=houseSignature(stockGardenVilla());
+   if(houseSignature(currentDefault.house)===stockVillaSignature){
+    currentDefault.house=defaultHouse();defaultHouseUpgradePending=true;
+    globalThis.localStorage.setItem(HOUSE_KEY,JSON.stringify(data));
+   }
+  }else if(currentDefault&&Number(currentDefault.house.floorplanVersion||0)<3){
    const archived=structuredClone(currentDefault);archived.id='original-house-garden-layout';archived.house.name='The Living House (previous layout)';
    if(!data.designs.some(d=>d.id===archived.id))data.designs.push(archived);
    currentDefault.house=defaultHouse();defaultHouseUpgradePending=true;

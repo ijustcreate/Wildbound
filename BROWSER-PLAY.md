@@ -1,13 +1,14 @@
 # Wildbound browser edition
 
 - [Choose a version](https://ijustcreate.github.io/Wildbound/)
+- [Play Alpha](https://ijustcreate.github.io/Wildbound/alpha/)
 - [Latest build](https://ijustcreate.github.io/Wildbound/latest/)
 - [Preserved original](https://ijustcreate.github.io/Wildbound/original/)
 - [Permanent 1.2.93 snapshot](https://ijustcreate.github.io/Wildbound/releases/1.2.93/)
 - [Earlier 1.2.79 snapshot](https://ijustcreate.github.io/Wildbound/releases/1.2.79/)
 - [Earlier 1.0.74 snapshot](https://ijustcreate.github.io/Wildbound/releases/1.0.74/)
 
-The original is the exact root game from gh-pages commit 68c739c03499648f686f44ceb73508f62fb0808e, copied into original/ without modifying its game files. The root now provides a version chooser. Existing root asset URLs remain available for historical bookmarks.
+Bookmark Alpha for a fixed address that opens the current numbered browser release. The original is the exact root game from gh-pages commit 68c739c03499648f686f44ceb73508f62fb0808e, copied into original/ without modifying its game files. The root now provides a version chooser. Existing root asset URLs remain available for historical bookmarks.
 
 ## Local play
 
@@ -25,7 +26,7 @@ Electron, localhost and GitHub Pages have separate storage. Historical versions 
 
 1. Verify source and tests, then run `node scripts/build-web.cjs --versioned`. It checks runtime syntax, takes the next number in the shared desktop and browser build sequence, and writes `dist/web-<build version>/` with the runtime, assets, shared rigs and world manifests. Existing output folders are never overwritten.
 2. Use a separate checkout of the latest gh-pages. Run node scripts/assemble-web-pages.cjs <pages-checkout> <web-build>. The first run preserves the old root in original/. Every run refuses to overwrite an existing versioned release.
-3. The assembler takes the release number from web-build.json and uses it in the chooser and latest/ redirect. The README play link always points to latest/.
+3. The assembler takes the release number from `web-build.json` and updates the chooser and both `alpha/` and `latest/` to open that numbered release.
 4. Run `scripts/verify-web-build.cjs` with the exact web build directory. Set `WILDBOUND_WEB_VERSION` to the assigned build version when running `scripts/verify-web-pages.cjs` against the assembled Pages checkout. Verify browser loading, Workshop, Worlds, game rendering, save separation, historical file hashes and links. Commit and push source and Pages without force-pushing, then check the live build identity.
 
 Keep original/ and earlier releases/ unchanged. Do not publish local saves, credentials, test profiles, dependencies or desktop packages. web-build.json identifies the source commit and whether it contained modified source. Publishing Pages does not update desktop packages or create a downloadable GitHub release.

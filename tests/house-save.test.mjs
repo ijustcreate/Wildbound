@@ -4,6 +4,7 @@ import {Game} from '../src/core.mjs';
 import {defaultHouse,houseLibrary,saveHouseVersion,preserveHouseDraft,flushHouseStorage,loadHouseStorage,activeHouse,houseDraft,HOUSE_KEY,HOUSE_STATE_KEY} from '../src/house-design.mjs';
 import {applyActiveHouse,applyChangedHouse} from '../src/apply-house.mjs';
 import {readFileSync} from 'node:fs';
+import publishedGardenVilla from '../src/published-garden-villa.mjs';
 
 test('Removed original house layouts cannot be selected or restored as the editor draft',()=>{
  const prior=globalThis.localStorage,data=new Map();globalThis.localStorage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v)};
@@ -37,6 +38,37 @@ test('Unedited original default upgrades without erasing its saved draft',async(
   assert.equal(disk.library.designs.find(d=>d.id==='default').house.floorplanVersion,3);
   const count=disk.library.designs.length;await loadHouseStorage();assert.equal(disk.library.designs.length,count);
  }finally{globalThis.localStorage=oldStorage;globalThis.desktop=oldDesktop;}
+});
+
+test('The browser upgrades the stock Villa and preserves a custom selection and draft',async()=>{
+ const oldStorage=globalThis.localStorage,oldDocument=globalThis.document;
+ const stock=defaultHouse();
+ const custom={...structuredClone(stock),name:'Browser home'};
+ const draft={id:'custom',house:{...structuredClone(custom),name:'Unfinished browser home'}};
+ const library={active:'custom',designs:[{id:'default',house:stock},{id:'custom',house:custom}]};
+ const values=new Map([[HOUSE_KEY,JSON.stringify(library)],[HOUSE_STATE_KEY,JSON.stringify({draft})]]);
+ globalThis.document={};
+ globalThis.localStorage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
+ try{
+  await loadHouseStorage();
+  assert.deepEqual(houseLibrary().designs[0].house.walls,publishedGardenVilla.walls);
+  assert.deepEqual(JSON.parse(values.get(HOUSE_STATE_KEY)).library,houseLibrary());
+  assert.equal(activeHouse().name,custom.name);
+  assert.deepEqual(houseDraft(),draft);
+
+  const edited={...structuredClone(stock),floorplanVersion:2};
+  edited.furniture[0].x+=8;
+  const editedLibrary={active:'default',designs:[{id:'default',house:edited}]};
+  values.set(HOUSE_KEY,JSON.stringify(editedLibrary));
+  await loadHouseStorage();
+  assert.equal(activeHouse().furniture[0].x,edited.furniture[0].x);
+  assert.equal(activeHouse().floorplanVersion,2);
+  assert.deepEqual(houseDraft(),draft);
+ }finally{
+  if(oldDocument===undefined)delete globalThis.document;
+  else globalThis.document=oldDocument;
+  globalThis.localStorage=oldStorage;
+ }
 });
 
 test('Live house application relocates blocked actors while preserving progress and inventory',()=>{

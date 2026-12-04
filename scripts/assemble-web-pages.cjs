@@ -18,7 +18,12 @@ fs.cpSync(build, release, {recursive: true});
 const root = path.resolve(__dirname, '..');
 const chooser = fs.readFileSync(path.join(root, 'docs/web-index.html'), 'utf8');
 fs.writeFileSync(path.join(pages, 'index.html'), chooser.replaceAll('{{version}}', metadata.version));
-fs.mkdirSync(path.join(pages, 'latest'), {recursive: true});
-fs.writeFileSync(path.join(pages, 'latest/index.html'), `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="0;url=../releases/${metadata.version}/"><title>Play Wildbound ${metadata.version}</title><a href="../releases/${metadata.version}/">Play Wildbound ${metadata.version}</a></html>`);
+const target = `../releases/${metadata.version}/`;
+const redirect = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="0;url=${target}"><title>Play Wildbound ${metadata.version}</title><a href="${target}">Play Wildbound ${metadata.version}</a></html>`;
+for (const alias of ['latest', 'alpha']) {
+  const directory = path.join(pages, alias);
+  fs.mkdirSync(directory, {recursive: true});
+  fs.writeFileSync(path.join(directory, 'index.html'), redirect);
+}
 fs.writeFileSync(path.join(pages, '.nojekyll'), '');
 console.log(JSON.stringify({pages, original, release, metadata}, null, 2));
