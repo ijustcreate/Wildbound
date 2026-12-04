@@ -1,3 +1,4 @@
+import {renderedEnemyActors} from './editor-render-visibility.mjs';
 import {drawHogwartsCastleGround,drawHogwartsCastleMinimap,hogwartsCastleRoomDisplayName,hogwartsCastleSubjects} from './hogwarts-castle.mjs';
 import {drawHogwartsTunnelGround,drawHogwartsTunnelMinimap,hogwartsTunnelSubjects} from './hogwarts-tunnel.mjs';
 import {drawHogwartsTunnelWadeRipples} from './hogwarts-tunnel-art.mjs';
@@ -121,7 +122,7 @@ export function drawHogwartsScene(renderer,g,w,h,bounds,party,promptFor,followin
  ctx.restore();
  renderer.drawWorldLoot(g,w,h);
  renderer.drawCombatGround(g,w,h);
- const actors=[...party,...followingHeroes,...(g.enemies||[]),...(g.villageFollowers||[]),...(g.ghosts||[]),...hogwartsCastActors(g),...hogwartsDuellingActors(g)];
+ const actors=[...party,...followingHeroes,...renderedEnemyActors(g),...(g.villageFollowers||[]),...(g.ghosts||[]),...hogwartsCastActors(g),...hogwartsDuellingActors(g)];
  const museum=museumPresentation(g);
  if(museum)actors.push(museum.attendant);
  const visible=actor=>!actor.room&&(!actor.controlledBy||actor.isPlayer)&&actor.x>=bounds.left-96&&actor.x<=bounds.right+96&&

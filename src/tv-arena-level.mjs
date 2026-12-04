@@ -13,6 +13,15 @@ export function createArenaLevel(){
   ledge(2290,317,430);ledge(1810,197,625);
   ledge(1100,317,190);ledge(1290,317,300,24,'bridge');ledge(1590,317,190);
   ledge(1280,197,320);
+  // Place one practice span on each tier, clear of the existing ascent routes.
+  const practiceGap=(start,y,span)=>{
+    const platform=platforms.find(p=>p.x===start&&p.y===y);
+    const end=platform.x+platform.w,lip=start+span;
+    platform.w=span;platform.practiceLip='right';
+    platforms.push({...platform,x:lip+56,w:end-lip-56,practiceLip:'left'});
+  };
+  practiceGap(160,317,115);
+  practiceGap(1810,197,345);
   const tubes=[
     {id:'a-low',pair:'a-high',rune:'A',x:430,y:389,w:48,h:48},
     {id:'a-high',pair:'a-low',rune:'A',x:800,y:149,w:48,h:48},

@@ -1,3 +1,4 @@
+import {snapshotWildLands,restoreWildLands} from './wild-lands-session.mjs';
 import {activeCounterOpening} from './counterattack.mjs';
 import {activeLevelUp} from './level-up.mjs';
 
@@ -27,6 +28,13 @@ export function snapshot(g, {combatPresentation = false} = {}) {
   const state = serializedEncounter(Object.fromEntries(
     Object.entries(g).filter(([key, value]) => !omit.has(key) && typeof value !== "function"),
   ));
+  if(combatPresentation&&g.trainTest?.persistent&&g.trainTest.design?.wildLands){
+    // Worker handles, rendered canvases and derived spatial caches stay local.
+    state.wildsRoomState=snapshotWildLands(g.trainTest);
+    delete state.trainTest;
+  }
+  if(combatPresentation)state.campSleep=g.campSleep||null;
+  else delete state.campSleep;
   if (state.pocketConsole) {
     const { players, readyAt, ...placement } = state.pocketConsole;
     state.pocketConsole = placement;
@@ -67,6 +75,13 @@ export function snapshot(g, {combatPresentation = false} = {}) {
     };
   }
   return { ...state, explored: [...g.explored] };
+}
+export function applyWildsRoomState(game,record){
+  if(!record)return;
+  const t=game.trainTest;
+  if(!t?.networkMirror||t.design.activeRoom!==record.design.activeRoom||t.activeTwilightReality!==record.progress.activeTwilightReality){
+    game.trainTest=restoreWildLands(record);game.trainTest.networkMirror=true;
+  }else Object.assign(t,record.progress);
 }
 export function cleanInput(input) {
   const out = {};

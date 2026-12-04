@@ -269,6 +269,20 @@ test('aimed charged cat attack shows a range target and launches a longer pounce
  assert.ok(moved>170,'fully charged pounce covers a much longer distance than a basic step');assert.equal(cat.jumpHeight,0);assert.equal(cat.controlledAttack.phase,'recover');
 });
 
+test('an unobstructed feline pounce lands at its marker across frame rates and charges',()=>{
+ for(const hz of [20,30,60,144])for(const charge of [.2,.7,1.2]){
+  const owner={faceX:3,faceY:4,pounceAimActive:true};
+  const cat={kind:'lion',hp:80,x:100,y:200};
+  const game={moveActor(actor,dx,dy){actor.x+=dx;actor.y+=dy;return Math.hypot(dx,dy);}};
+  startFollowerAttack(game,owner,cat,charge);
+  for(let frame=0;frame<hz&&cat.controlledAttack.phase==='pounce';frame++){
+   tickFollowerAttack(game,cat,1/hz);
+  }
+  assert.equal(cat.controlledAttack.phase,'recover');
+  assert.ok(Math.hypot(cat.x-cat.pounceAim.x,cat.y-cat.pounceAim.y)<1e-8,`missed at ${hz} Hz, charge ${charge}`);
+ }
+});
+
 test('holding attack and L on a controlled cat charges and releases the aimed pounce',()=>{
  const g=new Game(()=>.5),p=g.addPlayer('keyboard','Hero');g.start();g.openingBoard=false;
  const cat={id:884,kind:'lion',allyOwner:p.id,faction:'ally',hp:90,maxHp:90,speed:92,x:400,y:400,faceX:1,faceY:0,inventory:[],equipment:{},equipmentSockets:{},cooldown:0};

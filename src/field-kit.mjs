@@ -187,6 +187,7 @@ export class FieldKit {
     return s;
   }
   render() {
+    this.dialog.classList.toggle("skills-open", this.tab === "Skills" && !this.backupsOpen);
     if (this.backupsOpen) {
       this.renderBackups();
       return;
@@ -688,7 +689,19 @@ export class FieldKit {
     const rangerDetail=node('div',null,'field-expanded-detail');rangerDetail.append(node('p','Wear all five Ranger pieces, approach a lion, wolf, bat, panther, or tiger, then press R / RB. Your one companion stays after removing the gear.','field-expanded-copy'));
     const tame=this.action('Tame nearby animal',()=>{if(g.remoteAuthoritative)return g.serverAction(p,'tamePet');tamePet(g,p);return 'Use R / RB while near a wild animal.';},rangerDetail);tame.disabled=!hasSetSkill(p,'tame_pet')||!!p.hunterPet;
     if(p.hunterPet||companionReserve(p).length)this.action('Companion care',()=>{openPetCare(g,p);return '';},rangerDetail);ranger.classList.remove('is-expanded');this.cardTooltipFor(ranger,rangerHead,rangerDetail,'skill:ranger');skillGrid.append(ranger);
-    this.body.append(node("p", `Training points · ${trainingPoints(p)} available · Earn one per level. XP: ${p.xp || 0} · Level ${p.level || 1} · ${((p.level || 1) * 50) - (p.xp || 0)} XP to go.`, "field-training-summary"));
+    const level = p.level || 1, xp = p.xp || 0, target = level * 50;
+    const overview = node('div', null, 'skill-overview');
+    const points = node('div', null, 'skill-points');
+    points.append(node('strong', String(trainingPoints(p))), node('span', 'Training points'));
+    points.title = 'Earn one training point per level.';
+    const experience = node('div', null, 'skill-experience');
+    const meter = node('progress');
+    meter.max = target;
+    meter.value = xp;
+    meter.setAttribute('aria-label', 'Experience toward next level');
+    experience.append(node('strong', `Level ${level}`), node('span', `${Math.max(0, target - xp)} XP to next level`), meter);
+    overview.append(points, experience);
+    this.body.append(overview);
     const skillIcons={second_wind:'potion',long_jump:'boots',quick_revive:'potion',pack_mule:'crafting_bag',scavenger:'bone_shard',steady_hand:'arrow'};
     for (const s of SKILLS) {
       const rank = f.skills?.[s.id] || 0;
@@ -697,13 +710,15 @@ export class FieldKit {
       const detail=node('div',null,'field-expanded-detail');detail.append(node('p',s.detail,'field-expanded-copy'));
       const unlocked=skillAvailable(p,s.id);
       detail.append(node('p',!unlocked?'Find this skill scroll on a defeated boss to unlock training.':rank>=s.max?'Fully mastered.':'Train to improve this skill; training spends one point.','field-skill-instruction'));
+      const status = head.querySelector('small');
+      status.textContent = !unlocked ? `Scroll required · ${rank}/${s.max}` : rank >= s.max ? `Mastered · ${rank}/${s.max}` : `Rank ${rank}/${s.max}`;
+      if (unlocked) card.classList.add('skill-learned');
       const canTrain=unlocked&&rank<s.max&&trainingPoints(p)>=1;
       const button = this.action(!unlocked ? 'Find skill scroll' : rank >= s.max ? 'Mastered' : canTrain?'Train · 1 point':'Need 1 Training Point', () => trainSkill(p,s.id), detail);
       button.disabled = !canTrain;
       this.cardTooltipFor(card,head,detail,`skill:${s.id}`);skillGrid.append(card);
     }
     this.body.append(skillGrid);
-    this.body.append(node("p", "More possible skills: silent movement, stronger parries, faster gathering, better lantern range, and a once-per-round emergency dodge.", "subtle"));
   }
   look(g, p, f) {
     const preview = node("canvas", null, "field-preview");

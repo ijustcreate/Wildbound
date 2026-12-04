@@ -45,6 +45,8 @@ import {borginDialogueAction,borginDialogueView,validBorginDialogue} from './bor
 import {openShadowTrackerDialogue,shadowTrackerAction,shadowTrackerView,validShadowTrackerDialogue} from './shadow-tracker.mjs';
 import {pirateCrewDialogue,pirateCrewDialogueAction} from './pirate-crew.mjs';
 import {drawWaterActor} from './actor-water-art.mjs';
+import {quidditchCupReaction} from './quidditch-records.mjs';
+import {openVoidMoonveil,voidMoonveilDialogueAction,voidMoonveilDialogueView} from './void-moonveil-quest.mjs';
 
 const clone=x=>structuredClone(x),distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const key=p=>p.profileId||String(p.id);
@@ -110,6 +112,8 @@ export function spawnQuestNpc(g){
   g.reveal={x:npc.x,y:npc.y,life:4};g.message?.(`${config.name} has made camp. Approach and interact to talk.`);g.persist?.();return npc;
 }
 export function openNpcDialogue(g,p){
+  if(p.fate)return false;
+  if(openVoidMoonveil(g,p))return true;
   if(inTwilightReality(g,p))return openTwilightMumble(g,p,twilightSpeaker(g,p));
   if(openBoneCarver(g,p))return true;
   if(openSantaDialogue(g,p))return true;
@@ -137,15 +141,18 @@ const carried=(p,item)=>(p.inventory||[]).reduce((n,s)=>n+(s?.type===item?s.qty|
 function progress(p,a){return a.contract.objective.type==='collect'?Math.min(a.contract.objective.count,carried(p,a.contract.objective.item)):a.progress||0;}
 function choicesForNode(config,node){const def=config.dialogue.nodes[node];return (def?.choices||[]).map(c=>({label:c.label,action:'node:'+c.next}));}
 export function npcDialogueView(g,p){
+  if(p.ui?.voidMoonveil)return voidMoonveilDialogueView(g,p);
   if(p.ui?.twilightMumble)return twilightMumbleView(p);
   if(p.ui?.flooInvite)return flooInviteDialogueView(g,p);
   if(expeditionLayersActive(g)&&(expeditionRoom(g,p)!==currentExpeditionRoom(g)||inTwilightReality(g,p)!==inTwilightReality(g)))
     return withExpeditionPlayer(g,p,()=>npcDialogueView(g,p));
   const view=ordinaryDialogueView(g,p);
-  return usesTwilightMumble(g,p)?twilightMumbleView(p,view?.npc):view;
+  return quidditchCupReaction(p,usesTwilightMumble(g,p)?twilightMumbleView(p,view?.npc):view);
 }
 
+import {bartokDialogue} from './shadow-reliquary-art.mjs';
 function ordinaryDialogueView(g,p){
+  if(p.ui?.npcId==='bartok')return bartokDialogue(g,p);
   if(p.ui?.nothingIslandNpc)return nothingDialogueView(g,p);
   if(p.ui?.holidayNpc)return holidayDialogueView(g,p);
   if(p.ui?.shadowTracker)return shadowTrackerView(g,p);
@@ -220,12 +227,22 @@ function ordinaryDialogueView(g,p){
 }
 function validTalk(g,p){const u=p.ui,npc=u?.npcId==='alan'?alanActor(g):(g.questNpcs||[]).find(n=>n.npcId===u?.npcId);return u?.shop==='npc-dialogue'&&u.ownerDevice===p.device&&g.players.filter(q=>q.device===p.device).length===1&&npc&&!npc.imperio&&!(npc.kind==='alan'&&npc.dialogueResolved)&&!npc.fled&&!p.room&&p.hp>0&&distance(npc,p)<=110;}
 export function npcDialogueAction(g,p,action){
+  if(p.ui?.voidMoonveil)return voidMoonveilDialogueAction(g,p,action);
+  if(action==='quidditch-cup:reaction'){p.ui.quidditchCupReaction=true;p.ui.notice='';return true;}
+  if(action==='quidditch-cup:reaction-back'){delete p.ui.quidditchCupReaction;p.ui.index=0;return true;}
   if(twilightMumbleAction(g,p,action))return true;
   if(p.ui?.shop==='npc-dialogue'&&p.ui.flooInvite)return flooInviteDialogueAction(g,p,action);
   if(p.ui?.shop==='npc-dialogue'&&expeditionRoom(g,p)!==currentExpeditionRoom(g))
     return withExpeditionPlayer(g,p,()=>npcDialogueAction(g,p,action));
   if(villagerDialogueAction(g,p,action))return true;
   const u=p.ui;if(u?.shop!=='npc-dialogue')return false;
+  if(u.npcId==='bartok'){
+    if(u.ownerDevice!==p.device)return false;
+    if(action==='close')p.ui=null;
+    else if(['mirror','master'].includes(action)){u.node=action;u.index=0;}
+    else return false;
+    return true;
+  }
   if(u.nothingIslandNpc)return nothingDialogueAction(g,p,action,give);
   if(u.holidayNpc)return holidayDialogueAction(g,p,action);
   if(u.shadowTracker)return shadowTrackerAction(g,p,action);

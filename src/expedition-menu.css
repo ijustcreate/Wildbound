@@ -348,6 +348,8 @@
 }
 #lobby .expedition-menu:is(.is-wildbound, .is-wilds) .expedition-status { top: auto; bottom: 17.5%; }
 
+#lobby .expedition-menu.is-wilds button.expedition-boundless:not([hidden]) { top: 68%; height: 11%; }
+#lobby .expedition-menu button.expedition-boundless[aria-pressed="true"] { outline: 2px solid #e0b763; }
 @container (max-height: 370px) {
   #lobby .expedition-menu .expedition-copy small,
   #lobby .expedition-menu .expedition-map-detail { display: none; }

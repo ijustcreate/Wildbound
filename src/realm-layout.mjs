@@ -43,7 +43,10 @@ export function realmWorld(seed,env,{authored=true,settings:overrides={},layout=
   }else if(env==='swamp'){
    terrain[id]=swampTile(swamp,seed,x,y);
   }else{
-   terrain[id]=edge?'shadow_void':room<noise+60||route(x,y)<95?'shadow_soil':'shadow_void';
+   const marginX=54+22*Math.sin(y*.014+seed)+12*Math.cos(y*.032);
+   const marginY=56+21*Math.cos(x*.016-seed)+14*Math.sin(x*.037);
+   const outerBank=Math.min(x,1600-x)<marginX||Math.min(y,1600-y)<marginY;
+   terrain[id]=!outerBank&&(room<noise+60||route(x,y)<95+noise*.4)?'shadow_soil':'shadow_void';
    if(center<240)terrain[id]='shadow_soil';
    if(!edge&&Math.hypot(x-1240,(y-440)*1.3)<90)terrain[id]='shallow';
   }

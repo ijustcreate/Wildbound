@@ -163,6 +163,15 @@ function wakeMerlockCamps(g,t,anchors,live,active){
  }
 }
 
+export function spawnBoardCardActor(g,kind,point,group,index){
+ const enemy=spawn(g,{key:group,biome:wildLandsGround(g.trainTest.design,point.x,point.y)},{kind,key:group+'-'+index},point);
+ if(!enemy)return null;
+ delete enemy.wildSpawnKey;
+ if(kind==='shore_goblin'){enemy.shoreRole=['melee','spear','healer'][index%3];enemy.shoreColor=index%3;}
+ enemy.group=group;enemy.fromWildboundBoard=true;
+ return enemy;
+}
+
 export function spawnHomesteadBoardEncounter(g,rollerId){
  const t=g.trainTest,d=t.design,board=t.homesteadBoard;
  if(!board||board.encounter||g.enemies.some(e=>e.wildSpawnKey===BOARD_ENCOUNTER&&e.hp>0))return null;
@@ -334,6 +343,12 @@ export function tickWildBiomeSpawns(g){
 export function wildBiomeTargets(g,enemy,targets){
  if(!enemy.wildSpawnKey)return targets;
  const t=g.trainTest,camp=merlockCampOf(enemy);
+ const retaliation=enemy.wildRetaliation;
+ if(retaliation){
+  const attacker=targets.find(p=>p.id===retaliation.owner&&onFoot(p)&&distance(p,enemy)<CHASE_RADIUS);
+  if(attacker&&retaliation.until>g.time&&!wildBiomeSafe(t,attacker.x,attacker.y,enemy.wildSpawnKey))return [attacker];
+  delete enemy.wildRetaliation;
+ }
  const x=camp?.x??enemy.homeX,y=camp?.y??enemy.homeY,radius=camp?MERLOCK_CAMP_AGGRO:CHASE_RADIUS;
  return targets.filter(p=>onFoot(p)&&Math.hypot(p.x-x,p.y-y)<radius&&
   !wildBiomeSafe(t,p.x,p.y,enemy.wildSpawnKey));
@@ -344,7 +359,7 @@ export function tickWildBiomeLeash(g,e,dt,targets){
  const x=e.homeX-e.x,y=e.homeY-e.y,distance=Math.hypot(x,y);
  const camp=merlockCampOf(e);
  const inRange=camp?Math.hypot(e.x-camp.x,e.y-camp.y)<MERLOCK_CAMP_AGGRO:distance<CHASE_RADIUS;
- if(targets.length&&inRange&&!e.returningToWildSpawn)return false;
+ if(targets.length&&(inRange||e.wildRetaliation)&&!e.returningToWildSpawn)return false;
  if(camp&&!targets.length&&distance<21&&!e.attack&&!e.shoreAction){
   delete e.returningToWildSpawn;
   strollMerlockCamp(g,e,dt);return true;
@@ -354,16 +369,18 @@ export function tickWildBiomeLeash(g,e,dt,targets){
  if(!e.returningToWildSpawn){
   e.returningToWildSpawn=true;e.attack=0;
   if(camp&&e.shoreAction)interruptShoreGoblin(e);
-  delete e.speciesCombat;delete e.tactics;delete e.groupTurn;
+  delete e.speciesCombat;delete e.tactics;delete e.groupTurn;delete e.enemyCombatRead;
+  delete e.animationAction;delete e.poseTime;delete e.playerFrame;delete e.animationProgress;
+  e.state='idle';
  }
  e.moving=false;
  if(distance<21){delete e.returningToWildSpawn;return !targets.length;}
  if(e.speed<=0)return true;
  const step=Math.min(e.speed*.68*dt,distance),dx=x/distance,dy=y/distance;
  e.faceX=dx;e.faceY=dy;
- if(camp){e.animationAction='walk';e.poseTime=null;}
+ if(e.kind==='shore_goblin'){e.animationAction='walk';delete e.poseTime;}
  const moved=g.moveActor(e,dx*step,dy*step);
- if(camp){e.step+=moved*.12;e.moving=moved>0;}
+
  if(!moved){
   const side=e.id%2?1:-1;
   if(!g.moveActor(e,(dx-dy*side*.85)*step,(dy+dx*side*.85)*step))

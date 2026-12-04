@@ -28,4 +28,12 @@ export function zombieVisualActor(actor,model=zombieMotion){
   else a.animationAction='idle';
  }return a;
 }
-export const drawZombie=(c,a,time,m=zombieMotion,pose=null)=>drawPlayer(c,zombieVisualActor(a,m),time,m,pose);
+import {forsakenClips} from './forsaken-motion-data.mjs';
+const forsakenMotion={...zombieMotion,clips:{...zombieMotion.clips,...forsakenClips}};
+export function drawZombie(c,a,time,m=zombieMotion,pose=null){
+ if(a.fate==='zombie'){
+  const undead=zombieVisualActor({...a,appearance:{...a.appearance,skin:'#7c975d'}},forsakenMotion);
+  return drawPlayer(c,undead,time,forsakenMotion);
+ }
+ return drawPlayer(c,zombieVisualActor(a,m),time,m,pose);
+}

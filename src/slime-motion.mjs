@@ -96,29 +96,25 @@ export function drawSlime(c, actor, time, model=slimeMotion, suppliedPose=null) 
   const eyes=()=>{
     for(const name of ['eyeL','eyeR']){
       if(model.visibility?.[name]?.[d]===false)continue;
-      const sourceEye=pose[name], eyeLocal=core.map((v,i)=>v+(sourceEye[i]-v)*(i===0?.5:i===1?.6:.72));
-      const eye=projectPoint(eyeLocal,d), side=name==='eyeL'?-1:1;
-      if(actor.wildSlimeRole==='boss'){
-        // The giant slime's squash exposes more of the native eye travel. Keep
-        // the fallback eye patch attached to the body bands during the slam.
-        const anchor=projectPoint(translated(core,-side*size*.30,size*.36,height*.35),d);
-        const limit=(n,min,max)=>Math.max(min,Math.min(max,n));
-        eye.x=limit(eye.x,anchor.x-2,anchor.x+2);
-        eye.x=limit(eye.x,p.core.x-size*.5,p.core.x+size*.5);
-        eye.y=limit(eye.y,p.core.y-height*.28,p.core.y-height*.17);
-      }
+      const side=name==='eyeL'?1:-1;
+      // Embedded eyes follow the gel surface. The back of each eye is a muted seed visible through the dome.
+      const rest=model.joints[name].position,travel=pose[name][2]-core[2]-rest[2];
+      const eye=projectPoint(translated(core,side*size*.37,size*.42,height*.32+Math.max(-2,Math.min(2,travel*.15))),d);
       const x=Math.round(eye.x),y=Math.round(eye.y);
-      // Each eye is a separate editable pixel patch on the wobbling face.
-      // Stair-stepped oval sockets keep the face soft and gelatinous rather than goggled.
-      c.fillStyle=pal.outline;
-      c.fillRect(x-2,y-7,4,1);c.fillRect(x-3,y-6,6,2);c.fillRect(x-4,y-4,8,7);
-      c.fillRect(x-3,y+3,6,2);c.fillRect(x-2,y+5,4,1);
-      c.fillStyle=pal.eyes;c.fillRect(x-2,y-4,4,7);c.fillRect(x-1,y-5,2,1);
-      c.fillStyle=pal.mouth;c.fillRect(x+(actor.gazeX||0)*side,y-1,2,4);
-      c.fillStyle=pal.highlight;c.fillRect(x-1,y-3,1,2);
+      const angle=d*Math.PI/4,front=.8*Math.cos(angle)+side*.6*Math.sin(angle);
+      if(front<-.25){
+        c.fillStyle=pal.shade;c.fillRect(x-1,y-1,3,3);
+        c.fillStyle=pal.body;c.fillRect(x-1,y-2,2,1);
+        continue;
+      }
+      const width=front>.4?6:4,left=x-Math.floor(width/2);
+      c.fillStyle=pal.outline;c.fillRect(left+1,y-4,width-2,1);c.fillRect(left,y-3,width,6);c.fillRect(left+1,y+3,width-2,1);
+      c.fillStyle=pal.eyes;c.fillRect(left+1,y-3,width-2,5);
+      c.fillStyle=pal.mouth;c.fillRect(x+(d>4?0:-1),y-1,2,3);
+      c.fillStyle=pal.highlight;c.fillRect(x-1,y-3,2,1);
     }
   };
-  add('Slime eyes',['eyeL','eyeR'],(actor.wildSlimeRole==='boss'?p.core.depth:p.eyeL.depth)+10,eyes);
+  add('Slime eyes',['eyeL','eyeR'],p.core.depth+20,eyes);
   const detail=()=>{
     const mark=(x,y,color,w=2,h=2)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);};
     const front=projectPoint(translated(core,0,size*.3,height*.45),d), side=projectPoint(translated(core,-size*.35,-size*.18,height*.28),d),variation=(actor.slimeVariant||0)*2;
@@ -139,4 +135,21 @@ export function drawSlime(c, actor, time, model=slimeMotion, suppliedPose=null) 
   add('Location marks and slime droplets',['core','crest','gelL','gelR'],p.core.depth+12,detail);
   paintLayers(q,model,d,c,p);
   return p;
+}
+
+export function drawSlimeTrail(c,actor,time,visible){
+ const palette=palettes[actor.slimeBiome]||palettes.forest;
+ c.save();
+ const opacity=c.globalAlpha;
+ for(const mark of actor.oozeTrail||[]){
+  const fade=1-Math.max(0,time-mark.time)/6;
+  if(!(fade>0)||!visible(mark))continue;
+  const x=Math.round(mark.x),y=Math.round(mark.y)+2;
+  const w=7+Math.round(2*Math.sin(x*.4+y));
+  c.globalAlpha=opacity*fade*.48;
+  c.fillStyle=palette.shade;c.fillRect(x-w+2,y-3,w*2-4,7);c.fillRect(x-w,y-1,w*2,3);
+  c.fillStyle=palette.body;c.fillRect(x-w+2,y-2,w+3,3);
+  c.fillStyle=palette.highlight;c.fillRect(x-w+3,y-2,3,1);
+ }
+ c.restore();
 }

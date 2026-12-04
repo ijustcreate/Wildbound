@@ -34,9 +34,10 @@ async function verify(){
  const {Renderer}=await import('./src/render.mjs');
  const {enterWildLands}=await import('./src/wild-lands.mjs');
  const {switchWildLandsLayer}=await import('./src/wild-lands-world.mjs');
- const {isAstralSteed,ASTRAL_STEED_HOVER,ASTRAL_STEED_CLIMB}=await import('./src/broom-mount.mjs');
+ const {isAstralSteed,BROOM_HOVER_HEIGHT}=await import('./src/broom-mount.mjs');
  const {trainInteraction,trainPrompt,tryBoardTrain}=await import('./src/train-test.mjs');
  const {trainCars,trainWorld}=await import('./src/train-track.mjs');
+ const {trainSideDoorSpans}=await import('./src/train-design.mjs');
  const {greyhavenCastDialogueAction}=await import('./src/greyhaven-cast.mjs');
  const {inventoryToolbar}=await import('./src/inventory-toolbar.mjs');
  const {drawGreyhavenHorse}=await import('./src/greyhaven-stable-art.mjs');
@@ -62,7 +63,7 @@ async function verify(){
  const step=(frames,input={})=>{for(let i=0;i<frames;i++)g.update(.05,{keyboard:input});};
  const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
  const place=(x,y)=>Object.assign(p,{x,y,jumpHeight:0,jumpVelocity:0,swimming:false,groundHeight:0,consumeInput:false,ui:null,faceX:1,faceY:0});
- const pose=()=>({x:p.x,y:p.y,z:p.jumpHeight,walking:p.walking,speed:p.moveSpeed});
+ const pose=()=>({x:p.x,y:p.y,z:p.jumpHeight,walking:p.walking,speed:p.moveSpeed,swimming:!!p.swimming});
  const count=()=>p.inventory.filter(item=>item?.type===ASTRAL_BRIDLE).reduce((n,item)=>n+item.qty,0);
  const bridle=()=>{
   g.openInventory(p);p.ui.panel='pack';p.ui.index=p.inventory.findIndex(item=>item?.type===ASTRAL_BRIDLE);
@@ -97,23 +98,59 @@ async function verify(){
  g.inventoryAction(p,outdoor.action);
  check(isAstralSteed(p)&&count()===1&&!p.ui,'Summoned the winged horse from the backpack without consuming the bridle.');
  step(25);
- positions.hover=pose();
- check(Math.abs(p.jumpHeight-ASTRAL_STEED_HOVER)<2&&!p.swimming,'The winged horse reaches its normal hover height.');
- draw('03-astral-hover',p.x,p.y-72,1.5);
- const hover=pose();
- step(27,{x:1,jump:true});
- positions.climb=pose();
- check(distance(hover,p)>140&&Math.abs(p.jumpHeight-ASTRAL_STEED_CLIMB)<2,'Movement and held Jump produce the normal winged flight and climb.');
- draw('04-astral-climb',p.x,p.y-116,1.65);
- step(25,{x:.4,y:.65});
- positions.glide=pose();
- check(Math.abs(p.jumpHeight-ASTRAL_STEED_HOVER)<2,'Releasing Jump returns to the glide height.');
- draw('05-astral-glide',p.x,p.y-78,1.65);
- const [car]=trainCars(t);
- const position={x:p.x,y:p.y};
- Object.assign(p,trainWorld(car,0,0));
- check(!tryBoardTrain(g,p)&&!p.trainRide,'The winged horse cannot board the train.');
- Object.assign(p,position);
+ positions.idle=pose();
+ check(isAstralSteed(p)&&p.jumpHeight===0&&!p.swimming&&!p.moving,'The summoned winged horse stands on land.');
+ draw('03-astral-grounded',p.x,p.y-35,1.8);
+ const walkStart=pose();
+ step(10,{x:.6});
+ positions.walk=pose();
+ check(p.x>walkStart.x+15&&p.walking&&p.jumpHeight===0&&isAstralSteed(p),'The mounted rider can walk on the ground before taking off.');
+
+ step(1,{jump:true});
+ let shortPeak=p.jumpHeight;
+ for(let frame=0;frame<45&&p.jumpHeight>0;frame++){
+  step(1);
+  shortPeak=Math.max(shortPeak,p.jumpHeight);
+ }
+ check(shortPeak>0&&p.jumpHeight===0&&isAstralSteed(p),'Tapping Jump gives the mounted rider a short hop.');
+ const launch=pose();
+ let longPeak=0,longPeakPose=launch,capturedWingJump=false,testedTrainBoarding=false;
+ for(let frame=0;frame<65;frame++){
+  step(1,{x:1,jump:true});
+  if(p.jumpHeight>longPeak){longPeak=p.jumpHeight;longPeakPose=pose();}
+  if(p.jumpHeight>40&&!testedTrainBoarding){
+   const cars=trainCars(t),car=cars[2],door=trainSideDoorSpans(car)[0];
+   const doorX=(door.min+door.max)/2;
+   const doorway=trainWorld(car,doorX,car.width/2-3);
+   const approach=trainWorld(car,doorX,car.width/2+3);
+   const rider={...p,...doorway,trainGround:0,jumpHeight:car.z+25};
+   const walker={...rider,broomMount:null};
+   check(tryBoardTrain(g,walker,cars,approach)&&!tryBoardTrain(g,rider,cars,approach)&&!rider.trainRide,
+    'A raised doorway that admits a jumping explorer still blocks a mounted steed.');
+   testedTrainBoarding=true;
+  }
+  if(p.jumpHeight>40&&p.jumpVelocity<=0&&!capturedWingJump){
+   draw('04-astral-long-jump',p.x,p.y-75,1.8);
+   capturedWingJump=true;
+  }
+  if(longPeak>0&&p.jumpHeight===0)break;
+ }
+ positions.jump={launch,shortPeak,longPeak,apex:longPeakPose,landing:pose()};
+ check(longPeak>=shortPeak*2&&longPeak>55&&p.x>launch.x+100&&capturedWingJump,'Holding Jump gives a higher, longer wing-assisted jump.');
+ check(p.jumpHeight===0&&!p.swimming&&isAstralSteed(p),'The rider automatically lands on the same steed even while holding Jump.');
+ const landing=pose();
+ let autoJump=false;
+ for(let frame=0;frame<14;frame++){
+  step(1,{x:-.6,jump:true});
+  autoJump||=p.jumpHeight>0;
+ }
+ positions.walkAfterLanding=pose();
+ check(!autoJump&&p.x<landing.x-15&&p.walking&&isAstralSteed(p),'Ground travel resumes at landing and a held button cannot trigger another jump.');
+ draw('05-astral-walking-after-landing',p.x,p.y-35,1.8);
+ step(1);
+ step(1,{jump:true});
+ check(p.jumpHeight>0&&isAstralSteed(p),'Releasing and pressing Jump again starts a new jump.');
+ step(30);
  const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
  const copy=restored.players[0];
  check(copy.inventory.filter(item=>item?.type===ASTRAL_BRIDLE).length===1&&(!copy.broomMount||isAstralSteed(copy)),
@@ -123,6 +160,14 @@ async function verify(){
  positions.landing=pose();
  check(!p.broomMount&&count()===1&&p.jumpHeight===0,'Loot dismisses the steed and the explorer lands with the same bridle.');
  draw('06-astral-landed');
+ place(9070,-1575);
+ check(give(p.inventory,'flying_broom'),'Prepared a standard broom to check its ordinary mount action.');
+ g.openInventory(p);p.ui.panel='pack';p.ui.index=p.inventory.findIndex(item=>item?.type==='flying_broom');
+ g.inventoryAction(p,'use');
+ step(25);
+ positions.broom=pose();
+ check(p.broomMount&&!isAstralSteed(p)&&Math.abs(p.jumpHeight-BROOM_HOVER_HEIGHT)<2,'A regular broom still hovers with no Jump input.');
+ step(1,{loot:true});
  const lineup=document.createElement('canvas');
  lineup.width=1450;lineup.height=800;
  const pen=lineup.getContext('2d');pen.imageSmoothingEnabled=false;
@@ -131,8 +176,8 @@ async function verify(){
  const poses=[
   {name:'Stable pinto · standing',coat:'pinto',moving:false,flightHeight:0,phase:0},
   {name:'Stable pinto · gallop',coat:'pinto',moving:true,flightHeight:0,phase:.32},
-  {name:'Winged steed · glide',coat:'astral',moving:true,flightHeight:82,phase:.82},
-  {name:'Winged steed · climb',coat:'astral',moving:true,flightHeight:138,phase:1.43},
+  {name:'Winged steed · walking',coat:'astral',moving:true,flightHeight:0,phase:.82},
+  {name:'Winged steed · long jump',coat:'astral',moving:true,flightHeight:85,phase:1.43},
  ];
  for(const [row,{name,coat,moving,flightHeight,phase}]of poses.entries()){
   const bottom=174+row*194;

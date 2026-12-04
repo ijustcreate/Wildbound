@@ -141,6 +141,7 @@ function paintBow(c, reed) {
 }
 
 const WAND_FOCI = {
+  rasputin_telequary: {wood:['#292528','#514737','#887044','#c0a752'],frame:['#6c5635','#806b3c','#b59a4c','#d6c078'],gem:['#245a32','#43a83b','#75e64c','#dcff8a'],silhouette:[[34,3],[42,7],[44,14],[38,19],[31,16],[29,9]],window:[[35,7],[40,9],[41,13],[37,16],[33,13]],},
   alley_ashwood_wand: {
     wood: ['#372c30', '#5f4943', '#8c6d57', '#b79772'],
     frame: SILVER,

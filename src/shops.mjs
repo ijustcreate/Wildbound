@@ -1,7 +1,7 @@
 import { ITEMS, give, sellValue, take } from "./items.mjs";
 import {activeLocationDesign,locationMarker,locationFloorBlocked} from './location-designs.mjs';
 export const ROOM_STATIONS={get robot(){return {...locationMarker('storage','robot',{x:65,y:184}),r:12};},get vending(){return {...locationMarker('storage','vending',{x:255,y:158}),halfW:16,halfH:10};}};
-export const storageChestPoints=()=>{const all=activeLocationDesign('storage')?.markers?.filter(m=>m.role==='storage_chest')||[];return [60,160,260].map((x,index)=>all.find(m=>m.index===index)||{x,y:94,index});};
+export const storageChestPoints=()=>{const all=activeLocationDesign('storage')?.markers?.filter(m=>m.role==='storage_chest')||[];return [60,160,260].map((x,index)=>all.find(m=>m.index===index)||{x,y:70,index});};
 export function roomBlocked(x, y) {
   if(locationFloorBlocked('storage',x,y))return true;
   return (

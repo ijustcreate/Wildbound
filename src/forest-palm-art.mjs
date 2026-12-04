@@ -39,7 +39,7 @@ function makeFrond(form,index,seed,rotation){
 }
 
 export function palmStructure(p){
- const seed=p.seed??hash(p.x,p.y)*1000;
+ const seed=p.seed??hash(p.artSourceX??p.x,p.artSourceY??p.y)*1000;
  const formSeed=p.treeVariantSeed??seed;
  const {trunkHeight,canopyWidth,branchSpread}=forestSettings;
  const key=[seed,formSeed,trunkHeight,canopyWidth,branchSpread].join(':');

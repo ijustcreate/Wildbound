@@ -9,7 +9,7 @@ export function merlinBeardFrame(actor, time) {
   return Math.round(sway + gait);
 }
 
-export function drawMerlinBeard(c, head, direction, sway = 0) {
+export function drawMerlinBeard(c, head, direction, sway = 0, palette = null) {
   if (direction === 4) return;
   const rear = direction === 3 || direction === 5;
   const side = direction === 2 || direction === 6;
@@ -18,7 +18,7 @@ export function drawMerlinBeard(c, head, direction, sway = 0) {
     head.x + x + sway * Math.max(0, y - 4) / 15,
     head.y + y,
   ]), color);
-  const ink = '#535969', shadow = '#9aa0a5', base = '#cdd0cb', light = '#eeece0';
+  const ink = palette?.ink||'#535969', shadow = palette?.shadow||'#9aa0a5', base = palette?.base||'#cdd0cb', light = palette?.light||'#eeece0';
 
   if (rear) {
     const edge = direction === 3 ? -1 : 1;

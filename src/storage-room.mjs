@@ -1,3 +1,4 @@
+import {bodyStepClear,relieveRoomOverlap,roomContacts} from './enemy-separation.mjs';
 import {locationMarker} from './location-designs.mjs';
 import {catchChocolateFrog} from './chocolate-frogs.mjs';
 import {roomBlocked,ROOM_STATIONS,storageChestPoints} from './shops.mjs';
@@ -6,7 +7,7 @@ import {storageRoomLoot} from './room-loot-data.mjs';
 import {collectRoomLoot,nearbyRoomLoot} from './room-loot.mjs';
 export function nearbyStorageChest(p){
   if(p.ui||p.roomJumpHeight>0||p.hp<=0)return -1;
-  return storageChestPoints().findIndex(c=>Math.hypot(c.x-p.roomX,c.y-14-p.roomY)<50);
+  return storageChestPoints().findIndex(c=>Math.hypot(c.x-p.roomX,c.y-p.roomY)<=50);
 }
 
 // Room-local height avoids ticking expedition physics twice, and also works
@@ -39,11 +40,13 @@ function tickStorageJump(game,p,input,dt){
 export function tickStorageRoom(game,p,input,dt,interact=false,loot=input.loot&&!p.previousInput?.loot){
   if(input.attack&&!p.previousInput?.attack){if(!catchChocolateFrog(game,p)){p.attack=.3;game.onSound?.('swing',p);}}
   tickStorageJump(game,p,input,dt);
+  const bodies=roomContacts(game,p,p.room);
+  relieveRoomOverlap(game,p,bodies,(x,y)=>x<25||x>295||y<45||y>218||roomBlocked(x,y),dt);
   const beforeX=p.roomX,beforeY=p.roomY;
   const nx=Math.max(25,Math.min(295,p.roomX+(input.x||0)*90*dt));
   const ny=Math.max(45,Math.min(218,p.roomY+(input.y||0)*90*dt));
-  if(!roomBlocked(nx,p.roomY))p.roomX=nx;
-  if(!roomBlocked(p.roomX,ny))p.roomY=ny;
+  if(bodyStepClear(bodies,{x:p.roomX,y:p.roomY},nx,p.roomY)&&!roomBlocked(nx,p.roomY))p.roomX=nx;
+  if(bodyStepClear(bodies,{x:p.roomX,y:p.roomY},p.roomX,ny)&&!roomBlocked(p.roomX,ny))p.roomY=ny;
   const dx=p.roomX-beforeX,dy=p.roomY-beforeY,distance=Math.hypot(dx,dy);
   p.roomMoving=distance>.001;p.roomStep=(p.roomStep||0)+distance*.13;
   if(p.roomMoving){p.faceX=dx/distance;p.faceY=dy/distance;}

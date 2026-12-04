@@ -45,6 +45,10 @@ export function damageEnemy(target,amount,type='physical',context){
       ?readCounterOpening(game,target,source):null;
     amount+=(frost?.bonus||0)+(opening?Math.min(22,Math.round(raw*(opening.bonusMultiplier-1))):0);
     const dealt=Math.min(Math.max(0,target.hp),amount);if(!dealt)return 0;
+    if((target.returningToWildSpawn||target.wildRetaliation)&&source&&game?.players?.some(p=>p.id===source.id)){
+      delete target.returningToWildSpawn;
+      target.wildRetaliation={owner:source.id,until:game.time+8};
+    }
     recordEnemyPressure(game,target,source,amount,{heavy:!!context?.heavy,type});
     const impact=frost?.kind!=='thermal_shock'?showHit():null;
     if(target.kind==='skunk')markSkunkAttacked(context?.g,target,context?.p||context?.shot||null);

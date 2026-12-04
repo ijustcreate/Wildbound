@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld("desktop", {
   reportDiagnostics: (data) => ipcRenderer.send('live-diagnostics', data),
   loadProjectRigs: () => ipcRenderer.invoke('project-rigs-load'),
   saveProjectRigs: (data) => ipcRenderer.invoke('project-rigs-save', data),
+  carveStudioViews: input => ipcRenderer.invoke('studio-carve-views',input),
   restoreBackup: kind => ipcRenderer.invoke("restore-backup",kind),
   loadHouseDesigns: () => ipcRenderer.invoke("house-designs-load"),
   saveHouseDesigns: (data) => ipcRenderer.invoke("house-designs-save", data),
@@ -35,6 +36,7 @@ contextBridge.exposeInMainWorld("desktop", {
   releaseController: (key) => ipcRenderer.invoke("controller-release", key),
   nothingDesktop: {
     geometry: () => ipcRenderer.invoke('wildbound-nothing:geometry'),
+    backdrop: () => ipcRenderer.invoke('wildbound-nothing:backdrop'),
     onGeometry: callback => ipcRenderer.on('wildbound-nothing:geometry', (_event, geometry) => callback(geometry)),
     onDrag: callback => {
       ipcRenderer.on('wildbound-nothing:drag', (_event, drag) => callback(drag));

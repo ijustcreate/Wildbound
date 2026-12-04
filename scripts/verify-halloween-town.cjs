@@ -53,11 +53,15 @@ async function verify(baseline){
   const {npcDialogueView}=await import('./src/npc-quests.mjs');
   const room='holiday-halloween';
   const art=baseline?null:await import('./src/halloween-resident-art.mjs');
+  const visitors=baseline?null:await import('./src/holiday-visitor-art.mjs');
   const town=baseline?null:await import('./src/halloween-town-layout.mjs');
-  const sites=baseline?[
+  const {holidayWorldPoint}=baseline?await import('./src/holiday-size.mjs').catch(()=>({holidayWorldPoint:(_,p)=>p})):
+   await import('./src/holiday-size.mjs');
+  const world=point=>holidayWorldPoint(room,point);
+  const sites=(baseline?[
    {id:'door-arrival',...HOLIDAY_ARRIVAL}, {id:'lantern-lane',x:7743,y:5100},
    {id:'oven-lane',x:8084,y:5115}, {id:'north-orchard',x:7700,y:4830}, {id:'northern-woods',x:7960,y:4790},
-  ]:town.HALLOWEEN_QA_STOPS;
+  ]:town.HALLOWEEN_QA_STOPS).map(world);
   const tools=wildboundPolishTest;
   const game=new Game(()=>.456,{deferWorld:true});
   const player=game.addPlayer('keyboard','Lantern visitor');
@@ -90,7 +94,9 @@ async function verify(baseline){
    images[id]=renderer.canvas.toDataURL().split(',')[1];
   };
   capture('00-halloween-town-wide',{x:7900,y:5019},.55);
-  const bounds=HOLIDAY_BOUNDS;
+  const near=world({x:HOLIDAY_BOUNDS.left,y:HOLIDAY_BOUNDS.top});
+  const far=world({x:HOLIDAY_BOUNDS.right,y:HOLIDAY_BOUNDS.bottom});
+  const bounds={left:near.x,top:near.y,right:far.x,bottom:far.y};
   const blocked=(x,y,r)=>holidayWorldBlocked(room,x,y,r)||game.blocked(x,y,r,false,false,false,14,0,false,player);
   const walk=(target,id)=>{
    const from={x:player.x,y:player.y};
@@ -120,20 +126,25 @@ async function verify(baseline){
    const bats=()=>game.enemies.filter(actor=>actor.kind==='bat'&&actor.holidayTown===room&&actor.hp>0);
    const lunging=()=>bats().find(actor=>['windup','active'].includes(actor.speciesCombat?.phase));
    for(let i=0;i<55&&!lunging();i++)step();
-   check(batwood.y<town.BATWOOD_EDGE&&lunging(),'A Batwood bat uses its native attack inside the wood.');
+   const batwoodEdge=world({x:7900,y:town.BATWOOD_EDGE}).y;
+   check(batwood.y<batwoodEdge&&lunging(),'A Batwood bat uses its native attack inside the wood.');
    capture('batwood-native-windup',batwood,1.55);
    walk(sites.find(site=>site.id==='lantern-square'),'Lantern Square after Batwood');
    const safeHealth=player.hp;
    for(let i=0;i<55;i++)step();
-   check(!lunging()&&bats().every(actor=>actor.y<=town.BATWOOD_EDGE+16)&&player.hp===safeHealth,
+   check(!lunging()&&bats().every(actor=>actor.y<=batwoodEdge+16)&&player.hp===safeHealth,
     'Bats return north after pursuit and the lantern district stays safe.');
   }
   for(const resident of residents){
    const offsets=[[29,22],[-29,22],[0,27],[-24,0],[24,0],[0,-27],[-20,18],[20,18],[0,0]];
-   const approach=offsets.map(([dx,dy])=>({x:resident.x+dx,y:resident.y+dy})).find(point=>
-    !blocked(point.x,point.y,9)&&holidayPrompt(game,{...player,...point})==='Talk to '+resident.name);
-   if(!approach)throw Error('No public approach to '+resident.name);
-   walk(approach,resident.name);
+    const live=holidayResidents(game).find(npc=>npc.id===resident.id);
+    const approach=offsets.map(([dx,dy])=>({x:live.x+dx,y:live.y+dy})).find(point=>
+     !blocked(point.x,point.y,9)&&holidayPrompt(game,{...player,...point})==='Talk to '+resident.name);
+    if(!approach)throw Error('No public approach to '+resident.name);
+    // The district walk above exercises navigation. Stage each moving visitor's
+    // live approach so a conversation check does not chase yesterday's position.
+    if(resident.look){Object.assign(player,approach);visits.push({id:resident.name,staged:true,...approach});}
+    else walk(approach,resident.name);
    check(holidayPrompt(game,player)==='Talk to '+resident.name,'The native prompt names '+resident.name+'.');
    interact();
    check(npcDialogueView(game,player).npc?.id===resident.id,'Interacted with '+resident.name+' using ordinary input.');
@@ -142,7 +153,7 @@ async function verify(baseline){
    const pixels=npc?.getContext('2d').getImageData(0,0,npc.width,npc.height).data;
    check(pixels?.some((value,index)=>index%4===3&&value>=128),resident.name+' has an actual native NPC portrait.');
    images['portrait-'+resident.id]=npc.toDataURL().split(',')[1];
-   capture('native-'+resident.id,resident,1.62);
+   capture('native-'+resident.id,holidayResidents(game).find(npc=>npc.id===resident.id),1.62);
    step({close:true});step();
    check(!player.ui,'Native Close finishes speaking with '+resident.name+'.');
   }
@@ -165,7 +176,8 @@ async function verify(baseline){
     const pen=pan.getContext('2d');pen.imageSmoothingEnabled=false;
     const pose={...actor,x:pan.width/2,y:108,faceX:-Math.sin(angle),faceY:Math.cos(angle),
      halloweenTalking:true,animationAction:actor.kind==='bat'?'fly':'idle'};
-    const custom=art?.drawHalloweenResident(pen,pose,1.25,renderer.animator,85);
+    const custom=art?.drawHalloweenResident(pen,pose,1.25,renderer.animator,85)||
+     visitors?.drawHolidayVisitor(pen,pose,1.25,renderer.animator,85);
     if(!custom)renderer.animator.draw(pen,pose,1.25,actor.kind==='bat'?72:85);
     const opacity=pen.getImageData(0,0,pan.width,pan.height).data;
     let opaque=0,minY=pan.height,maxY=0;
@@ -196,7 +208,8 @@ async function verify(baseline){
      pen.fillStyle='#353140';pen.fillRect(x,top+23,142,130);
      const pose={...actor,x:x+71,y:top+134,faceX:.7,faceY:.71,moving:true,walking:true,animationAction:'walk',
       playerFrame:playerMotion.clips.walk.length*frame/8};
-     art.drawHalloweenResident(pen,pose,frame/8,renderer.animator,94);
+     if(!art.drawHalloweenResident(pen,pose,frame/8,renderer.animator,94))
+      visitors.drawHolidayVisitor(pen,pose,frame/8,renderer.animator,94);
     }
    }
    images['native-prop-walk-cycles']=walkBoard.toDataURL().split(',')[1];
@@ -207,7 +220,8 @@ async function verify(baseline){
   walk(exit,'the return arch');
   check(holidayPrompt(game,player)==='Return to Redwood Forest','The return arch remains reachable on foot.');
   interact();
-  check(!player.wildLandsRoom&&Math.hypot(player.x-door.x,player.y-door.y)<31,'The native return uses the original Redwood door.');
+  const landing=holidayDoorArrival(door);
+  check(!player.wildLandsRoom&&Math.hypot(player.x-landing.x,player.y-landing.y)<8,'The native return uses the original Redwood door threshold.');
   return {images,checks,visits,cast};
  }catch(error){return {images,checks,visits,cast,failure:error.stack};}
 
@@ -232,7 +246,8 @@ async function verify(baseline){
     const id=cell(x+dx,y+dy);
     if(prev.has(id))continue;
     const a=point(at),b=point(id);
-    if(blocked(b.x,b.y,11)||blocked((a.x+b.x)/2,(a.y+b.y)/2,11))continue;
+    if(blocked(b.x,b.y,14)||blocked((a.x+b.x)/2,(a.y+b.y)/2,14))continue;
+    if(dx&&dy&&(blocked(a.x,b.y,14)||blocked(b.x,a.y,14)))continue;
     prev.set(id,at);queue.push(id);
    }
   }

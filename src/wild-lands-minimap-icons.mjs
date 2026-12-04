@@ -3,8 +3,12 @@ import { HOGWARTS_APPROACH } from './wild-north-geography.mjs';
 import { SKULL_ROCK } from './wild-skull-rock.mjs';
 import { NOTHING_PORTAL } from './wildbound-nothing-layout.mjs';
 import { NORTH_PYRAMID } from './wildbound-north-desert.mjs';
+import { FOSSIL_HOLLOW } from './fossil-hollow-art.mjs';
 
 const glyphs = {
+  rainwheel: { color:'#759683',light:'#e2bf75',rows:[
+    '...k...', '..khk..', '.kchck.', '.kckck.', 'kchhhck', 'kcckcck', 'kkkkkkk',
+  ] },
   hogwarts: { color:'#a9a7eb', light:'#ece4ff', rows:[
     '...k...', '.k.k.k.', 'khkhkhk', 'kccccck', 'khchchk', 'kcckcck', 'kkkkkkk',
   ] },
@@ -20,6 +24,9 @@ const glyphs = {
   skull: { color:'#bfaf91', light:'#f5e5c7', rows:[
     '.kkkkk.', 'khhhhhk', 'khkhkhk', 'khhkhhk', '.kccck.', '.khkhk.', '..kkk..',
   ] },
+  fossil: { color:'#c4b79f', light:'#74c9cf', rows:[
+    'kk...kk', 'kck.kck', 'kccccck', 'kckkkck', 'kkckckk', 'kckkkck', '..kkk..',
+  ] },
   station: { light:'#e5e0d2', rows:[
     '..kkk..', '.kccck.', '.khkhk.', '.kccck.', 'kkkkkkk',
   ] },
@@ -29,6 +36,7 @@ const landmarks = [
   { point:HOGWARTS_APPROACH, kind:'hogwarts' },
   { point:NOTHING_PORTAL, kind:'nothing' },
   { point:NORTH_PYRAMID, kind:'pyramid' },
+  { point:FOSSIL_HOLLOW, kind:'fossil' },
   { point:GREYHAVEN, kind:'greyhaven' },
   { point:SKULL_ROCK, kind:'skull' },
 ];
@@ -66,12 +74,13 @@ function drawGlyph(ctx, { x, y, kind, scale, color }, twilight) {
   ctx.drawImage(stamp, x - w / 2, y - h / 2, w, h);
 }
 
-export function drawWildLandsMinimapIcons(ctx, { width, mapX, mapY, transitions, stations, stationColor, twilight }) {
+export function drawWildLandsMinimapIcons(ctx, { width, mapX, mapY, transitions, stations, stationColor, twilight, rainwheel }) {
   const scale = Math.max(.68, Math.min(1, width / 85));
   const stationScale = .62 * scale;
   const project = p => ({ x:mapX(p.x), y:mapY(p.y) });
   const points = landmarks.filter(mark => !twilight || mark.kind !== 'nothing')
     .map(({ point, kind }) => ({ ...project(point), kind, scale:.9 * scale }));
+  if(rainwheel&&!twilight)points.push({...project(rainwheel),kind:'rainwheel',scale:.9*scale});
   const occupied = [...points.map(p => ({ ...p, radius:3.15 * scale })),
     ...transitions.map(({ point, kind }) => ({ ...project(point), radius:kind === 'door' ? 2.7 : 3.4 }))];
   const junctions = new Set();

@@ -1,21 +1,43 @@
-import {drawPalmTree,drawTreeRoots,drawStump,treeFallPose,TREE_CUT_Y} from './forest.mjs';
+import {cypressFans,cypressFanScale,cypressLimbs} from './coastal-cypress-form.mjs';
+import {drawPalmTree,drawStump,treeFallPose,TREE_CUT_Y} from './forest.mjs';
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 const hash=(x,y)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n);};
 const rect=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.ceil(w),Math.ceil(h));};
 const line=(c,x,y,xx,yy,color,width=1)=>pixelLine(c,{x,y},{x:xx,y:yy},color,width);
 const poly=(c,points,color)=>pixelPolygon(c,points.map(([x,y])=>({x,y})),color);
-const crown=(c,x,y,rx,ry,color,seed)=>{for(let row=-ry;row<=ry;row+=2){const w=Math.sqrt(Math.max(0,1-row*row/(ry*ry)))*rx,jag=hash(row,seed)*2;rect(c,x-w+jag,y+row,w*2-jag,2,color);}};
 function cypressTrunk(c,p){
- drawTreeRoots(c,p);
- for(const [a,b,w]of [[[-1,-4],[4,-22],9],[[4,-22],[-4,-42],8],[[-4,-42],[-16,-61],6]]){line(c,...a,...b,'#353d32',w+2);line(c,...a,...b,'#80664a',w);line(c,a[0]-2,a[1],b[0]-2,b[1],'#b09364',2);}
- for(const [x,y,xx,yy]of [[3,-24,26,-44],[-3,-37,-31,-50],[-9,-47,16,-61],[-14,-58,-31,-65]]){line(c,x,y,xx,yy,'#353d32',4);line(c,x-1,y-1,xx,yy-1,'#9b8057',2);}
+ const toes=[[-1,-10,-8,-1,-18,3],[-1,-8,7,-2,15,1],[0,-7,0,1,-5,7]];
+ for(const [x,y,k,v,tip,end] of toes){
+  poly(c,[[x-3,y],[x+4,y+1],[k+4,v],[tip,end],[k,v+3],[x-5,-1]],'#4c4736');
+ }
+ // Outline the joined wood once so segment caps never cross the bark.
+ const limbs=cypressLimbs;
+ for(const [x,y,u,v,w] of limbs)line(c,x,y,u,v,'#353d32',w+2);
+ for(const [x,y,u,v,w] of limbs)line(c,x,y,u,v,'#80664a',w);
+ for(const [x,y,k,v,tip,end] of toes){
+  poly(c,[[x-2,y],[x+3,y+1],[k+2,v],[tip,end],[k,v+2],[x-4,-2]],'#80664a');
+ }
+ for(const [x,y,u,v,w] of limbs){
+  line(c,x-w*.23,y-1,u-w*.23,v,'#b09364',w>5?2:1);
+ }
+ line(c,-2,-9,-8,-1,'#ad8f63',2);line(c,-8,-1,-15,2,'#a48960');
+ line(c,2,-6,7,-2,'#987e58',2);line(c,0,-4,-3,4,'#ad8f63');
 }
+// Wind-pruned branch fans. Each profile keeps its own tips, gaps and underside.
+
 function cypressCrown(c,p,time){
- const wind=Math.sin(time*1.1+p.x)*.8;
- for(const [i,[x,y,rx,ry]]of [[-29,-53,20,8],[20,-47,23,9],[2,-64,24,9],[-28,-69,21,8],[-8,-77,28,10]].entries()){
-  const seed=hash(p.x+i,p.rootY),xx=x+wind;
-  crown(c,xx,y,rx,ry,'#244939',seed);crown(c,xx-2,y-2,rx-3,ry-2,'#3d6743',seed);
-  for(let n=0;n<13;n++){const lx=(hash(n,seed)-.5)*rx*1.6,ly=(hash(seed,n)-.6)*ry*1.4;if(lx*lx/(rx*rx)+ly*ly/(ry*ry)>.7)continue;rect(c,xx+lx-2,y+ly-2,5,2,n%4?'#78934e':'#a4ad64');rect(c,xx+lx,y+ly,3,2,'#5f8047');}
+ for(const [i,fan] of cypressFans.entries()){
+  const seed=hash(p.x+i,p.rootY),wind=Math.round(Math.sin(time*1.1+seed)*.8);
+  c.save();c.translate(fan.x+wind,fan.y+Math.round(seed*2));c.scale(1,cypressFanScale[i]);
+  poly(c,fan.shape,'#284737');
+  poly(c,fan.shape.map(([x,y])=>[x*.94,y*.80-.75]),'#375c3e');
+  for(const [x,y,w] of fan.shoots){
+   poly(c,[[x-3,y+2],[x+1,y-1],[x,y-3],[x+4,y-3],[x+w-3,y-6],[x+w-4,y-3],[x+w+3,y-4],[x+w,y-1],[x+4,y+1]],'#486e46');
+   const tip=hash(x+i,p.x);
+   poly(c,[[x,y-1],[x+3,y-4],[x+5,y-4],[x+w-2,y-6],[x+w-3,y-3],[x+6,y-2],[x+3,y]],tip>.45?'#759455':'#63854e');
+   if(tip>.65)line(c,x+3,y-4,x+6,y-5,'#9da969');
+  }
+  c.restore();
  }
 }
 function cypress(c,p,time){
@@ -63,7 +85,7 @@ export function drawNativeBeachProp(c,p,time=0){
  else if(p.kind==='beach_driftwood'){
   line(c,-19,-4,19,-8,'#4f5341',8);line(c,-19,-6,19,-10,'#9b9170',5);line(c,-16,-7,13,-10,'#d0bf94',2);line(c,-6,-8,-14,-17,'#7d795f',3);line(c,6,-10,12,-19,'#9e9372',3);rect(c,-4,-10,6,1,'#514f41');rect(c,11,-3,5,2,'#e5d1a7');rect(c,-13,-2,4,2,'#e9deba');
  }else if(p.kind==='beach_grass'){
-  const wind=Math.sin(time*1.5+p.x)*2;for(let i=0;i<9;i++){const x=-12+i*3,h=9+hash(i,p.x)*15,lean=(i-4)*2+wind;line(c,x,0,x+lean*.3,-h*.55,'#56754b',2);line(c,x+lean*.3,-h*.55,x+lean,-h,i%2?'#b7b878':'#8e9c60',1);if(i%3===0){rect(c,x+lean-1,-h-3,3,5,'#dcc69a');}}
+  const wind=Math.sin(time*1.5+p.x)*2;for(let i=0;i<9;i++){const x=-12+i*3,h=9+hash(i,p.x)*15,lean=(i-4)*2+wind,base=Math.round(2.4*Math.cos((i-3)*.72+(p.seed||0)%3)+hash(i+2,p.x)*1.5);line(c,x,base,x+lean*.3,base-h*.55,'#56754b',2);line(c,x+lean*.3,base-h*.55,x+lean,base-h,i%2?'#b7b878':'#8e9c60',1);if(i%3===0){rect(c,x+lean-1,base-h-3,3,5,'#dcc69a');}}
   for(let i=0;i<3;i++){const x=-10+i*9,y=-6-i%2*4;rect(c,x,y,4,3,'#c47e87');rect(c,x+1,y-1,2,2,'#efb8b1');rect(c,x+1,y+1,1,1,'#f2dc9a');}rect(c,-17,1,4,2,'#f0e3c5');rect(c,14,0,5,2,'#ddc9a5');
  }
  c.restore();return true;

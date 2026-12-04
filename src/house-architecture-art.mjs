@@ -159,8 +159,16 @@ export function drawHouseWall(c,b,{groundShadow=true}={}){
    ['#a49678','#baac8e','#c8ba98','#d7c9a7','#efe0b5','#a19376']);
  c.fillStyle='#f0e2b8';c.fillRect(x+2,y+1,Math.max(1,w-4),1);
  c.fillStyle='#675943';c.fillRect(x+1,y+h-3,w-2,2);
- if(horizontal){c.fillStyle='#ae9670';c.fillRect(x+2,y+h-5,Math.max(1,w-4),1);}
- else{c.fillStyle='#aa9a7d';c.fillRect(x+w-4,y+3,2,Math.max(1,h-6));}
+ // A warm timber sill caps the pale stone. Its shadow sits below the lip.
+ if(horizontal){
+  fill(c,'#594938',x,y+h-6,w,5);
+  fill(c,'#9f7957',x+1,y+h-6,w-2,2);
+  fill(c,'#dbbe8d',x+2,y+h-7,w-4,1);
+  for(let at=23;at<w-5;at+=43)fill(c,'#76583f',x+at,y+h-5,2,3);
+ }else{
+  fill(c,'#75664f',x+w-5,y+2,4,h-4);
+  fill(c,'#c6ac80',x+w-6,y+2,1,h-4);
+ }
  const length=horizontal?w:h;
  for(const end of [0,Math.max(0,length-5)]){
    const px=x+(horizontal?end:0),py=y+(horizontal?0:end);

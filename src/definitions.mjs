@@ -669,6 +669,8 @@ export function validateRig(r) {
   }
   return true;
 }
+import {applyWildBoardPack,boardSites,wildBoardCards,wildBoardPortal} from './wild-board-cards.mjs';
+
 export function loadDefinitions(events, items) {
   try {
     const d = JSON.parse(localStorage.getItem("wildbound-design") || "null");
@@ -679,6 +681,7 @@ export function loadDefinitions(events, items) {
   }
 }
 export function applyDefinitions(d, events, items, { spriteOverrides = true } = {}) {
+  if(d.wildBoard)applyWildBoardPack(d.wildBoard);
   // Migrate missing built-in clips in memory; never replace authored keys/art.
   d={...d};
   for(const key of ['player','imp','zombie','ghost','succubus','banshee','warlock'])if(d[key])d[key]=upgradePlayerMotion(d[key]);
@@ -919,6 +922,7 @@ export function definitionPack(events, items) {
   if (!validateNpcQuestConfig(npcQuestConfig)) throw Error('Invalid NPC quest configuration');
   return {
     version: 1,
+    wildBoard:structuredClone({sites:boardSites,cards:wildBoardCards,portal:wildBoardPortal}),
     arenaRigs: arenaRigPack(),
     npcQuests: structuredClone(npcQuestConfig),
     creatures,

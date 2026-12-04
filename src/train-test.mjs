@@ -1,3 +1,10 @@
+import {atSleepTent,requestCampSleep} from './camp-sleep.mjs';
+import {actionInputLabel} from './action-prompts.mjs';
+import {nearbyAlleyTreat,feedAlleyCat} from './diagon-garden-cats.mjs';
+import {tentBlocked} from './wild-campsite.mjs';
+import {CAMP as HOLLOW_TENTS} from './fossil-hollow-art.mjs';
+import {nearbyStationTreat,feedStationCat} from './railway-station.mjs';
+import {nearbyCampsite,interactCampsite} from './wild-campsite.mjs';
 import {trainEngineProfile} from './train-construction.mjs';
 import {emergencyTrainBrake,trainBrakingPower,tickTrainJourney,tickTrainRest,trainCarName,resetTrainJourney} from './train-journey.mjs';
 import {cancelConductorDestination,unattendedTrainSpeed,finishUnattendedStop} from './train-autostop.mjs';
@@ -7,7 +14,8 @@ import {clearSwordPolish} from './sword-charge-state.mjs';
 import {pruneReindeerFrost,reindeerFrostAt} from './reindeer-frost.mjs';
 import {bankLockboxPrompt,inBankLockboxes,interactBankLockbox,tickBankLockboxes} from './gringotts-lockbox.mjs';
 import {interactMuseum,museumPrompt,tickMuseum} from './museum-exhibits.mjs';
-import {hovercarPrompt,nearHovercar,portableVehicleName,tickHovercars,tickHovercarPlayer} from './museum-hovercar.mjs';
+import {tickSkiffOwnership} from './void-skiff.mjs';
+import {hovercarsFor,hovercarPrompt,nearHovercar,portableVehicleName,tickHovercars,tickHovercarPlayer} from './museum-hovercar.mjs';
 import {tickAlley,interactAlley,alleyPrompt,alleyBlocked,alleyFlooPrompt,interactFlooHearth,inDiagon,transferAlleyPurchases} from './diagon-alley.mjs';
 import {privateStoragePortal,tickPortalClosures,tickRailwayStoragePlayer} from './storage-portals.mjs';
 import {collectNearbyWorldLoot} from './inventory-world.mjs';
@@ -43,9 +51,11 @@ import {tickTrainImpacts} from './train-impact.mjs';
 import {tickWildLandsContent,interactWildLandsSite,nearbyWildSite,VEIL_GLAIVE_CHEST} from './wild-lands-content.mjs';
 import {interactOverlookChest} from './overlook-maze.mjs';
 import {tickPlayerIce} from './frost-prison.mjs';
-import {ASTRAL_STEED_CLIMB,ASTRAL_STEED_HOVER,BROOM_HOVER_HEIGHT,dismountBroom,isAstralSteed,tickBroomFlight} from './broom-mount.mjs';
+import {BROOM_HOVER_HEIGHT,dismountBroom,isAstralSteed,tickBroomFlight} from './broom-mount.mjs';
 import {tickWingFlight} from './wing-flight.mjs';
-import {tickGhosts} from './temple.mjs';
+import {interactSurfaceTemple,surfaceTemplePrompt,tickSurfaceTemple} from './rainwheel-temple.mjs';
+import {rainwheelBlocked,rainwheelHeight} from './rainwheel-site.mjs';
+import {templeRoomStep,tickGhosts} from './temple.mjs';
 import {hunterPets,tickHunterPets} from './hunter-pets.mjs';
 import {transferPreviewScooby} from './scooby-pet.mjs';
 import {tickVillagers} from './villagers.mjs';
@@ -55,6 +65,7 @@ import {tickField} from './field-systems.mjs';
 import {tickCharmStatuses,charmInputs,isCharmed,tickCharmedPlayer} from './succubus-charm.mjs';
 import {playerInput} from './inventory-input.mjs';
 import {tickSwimBreath} from './swimming.mjs';
+import {tickQuicksand,tickQuicksandLoot} from './quicksand.mjs';
 import {tickNightEquipment} from './night-equipment.mjs';
 import {tickNightCycle} from './night-cycle.mjs';
 import {swordStep} from './sword-feel.mjs';
@@ -96,6 +107,7 @@ import {interactTideglass,tideglassPrompt} from './tideglass-quest.mjs';
 import {interactLagoonMermaid,lagoonMermaidPrompt} from './lagoon-mermaids.mjs';
 import {HOLLOW_ROOM,advanceMountainDescent,beginMountainDescent,mountainDescentCorridor,mountainDescentLaunch,mountainHeight,mountainLand,mountainTerrainBlocked,mountainTrail} from './wild-mountain-layout.mjs';
 import {tickMountainEncounters} from './wild-mountain-encounters.mjs';
+import {updateFinalExploration,wardBlocks} from './final-expedition.mjs';
 import {tickWildBiomeSpawns} from './wild-biome-spawns.mjs';
 import {tickImpHazards} from './imps.mjs';
 import {tickElementalFireballs} from './hazards.mjs';
@@ -103,6 +115,9 @@ import {tickActorBurns} from './burn-status.mjs';
 import {coastalSiteBlocked} from './wild-coastal-sites.mjs';
 import {interactWildSlimeCheckpoint,tickWildSlimeHollow,wildSlimeCheckpointPrompt} from './wild-slime-hollow.mjs';
 import {tickMoonveilSanctuary} from './wild-runic-sanctuary.mjs';
+import {beachPrompt,searchFallenStar,impactBlocked} from './fallen-star-beach.mjs';
+import {fossilHollowBlocked} from './fossil-hollow-art.mjs';
+import {openVoidMoonveil,voidMoonveilPrompt,tendHollowCamp,hollowCampPrompt} from './void-moonveil-quest.mjs';
 import {moonveilCatOutside,moonveilStoneBlocked} from './wild-runic-sanctuary-site.mjs';
 import {redwoodGroundBlocked} from './redwood-layout.mjs';
 import {interactRedwoodLake,interactRedwoodQuest,redwoodLakePrompt,redwoodQuestPrompt} from './redwood-quest.mjs';
@@ -132,7 +147,9 @@ import {openTwilightMumble,twilightSpeaker} from './twilight-npc.mjs';
 import {tickMoonwalk} from './wildbound-desktop-moonwalk.mjs';
 import {tickTwilightCrossing,tickTwilightFall,TWILIGHT_MAP_BOUNDS} from './wildbound-twilight-edge.mjs';
 import {northDesertPyramidBlocked} from './wildbound-north-desert.mjs';
-import {blockedLighthouseInterior,interactLighthouse,isLighthouseRoom,lighthousePrompt} from './wildbound-twilight-lighthouse.mjs';
+import {TWILIGHT_PYRAMID_ROOM,voidPyramidBodyBlocked,voidPyramidChamberBlocked,voidPyramidInnerRimAt,voidPyramidQuicksandAt} from './twilight-pyramid-layout.mjs';
+import {interactTwilightPyramid,twilightPyramidCanEnter,twilightPyramidPrompt,voidPyramidFlying} from './twilight-pyramid-travel.mjs';
+import {blockedLighthouseExterior,blockedLighthouseInterior,interactLighthouse,isLighthouseRoom,lighthousePrompt} from './wildbound-twilight-lighthouse.mjs';
 import {readTrainDesign,validateTrainDesign,trainInterior,tenderLayout,trainDoorGeometry,trainSideDoorSpans,trainSideDoorway,trainSideWallHeight} from './train-design.mjs';
 import {compartmentSeatStandY,nativeCompartmentAisle} from './train-interior.mjs';
 import {buildTrainRoute,sampleTrainRoute,trainCars,trainWorld,trainLocal,nearestTrainTrack,railwayWater,railElevation,trainRiderWorld,trainGangwayEnds} from './train-track.mjs';
@@ -271,9 +288,8 @@ function doorwayGuide(car,x){
 }
 
 function broomTrainHover(p,cs,jump){
- if(isAstralSteed(p))return jump?ASTRAL_STEED_CLIMB:ASTRAL_STEED_HOVER;
  if(p.trainRide)return BROOM_CABIN_HOVER;
- if(!p.broomMount||!jump)return BROOM_HOVER_HEIGHT;
+ if(!p.broomMount||isAstralSteed(p)||!jump)return BROOM_HOVER_HEIGHT;
  const ground=p.trainGround||0;
  let target=BROOM_HOVER_HEIGHT,doorHeight=null;
  for(const car of cs){
@@ -375,13 +391,27 @@ function nearCompartmentDoor(aisle,c,r,door){
  // From inside a native room, reaching toward a sofa should not open the door next to it.
  return !aisle||r.y>=door.y||Math.abs(r.x-door.x)<Math.min(door.w/2+2,(c.length-70)/16);
 }
+import {nearBartok,nearShrineLedger} from './shadow-reliquary-art.mjs';
 export function trainInteraction(g,p,cs=null){
+ if(requestCampSleep(g,p)||feedAlleyCat(g,p)||feedStationCat(g,p)||interactCampsite(g,p))return true;
+ if(interactSurfaceTemple(g,p))return true;
+ if(!p.ui&&nearShrineLedger(g,p)){
+  const pages=['The last carriage. Brass latch. Red upholstery. The girl sits beside the window.', 'The glass went dark beneath the lake. I heard claws on the carriage floor. A dog?', 'Bartok has added a note in the margin: Master, have you tried just buying a ticket?'];
+  const page=p.shrineLedgerPage||0;notice(g.trainTest,pages[page]);p.shrineLedgerPage=(page+1)%pages.length;
+  p.consumeInput=true;g.onSound?.('ui',p);return true;
+ }
+ if(!p.ui&&nearBartok(g,p)){
+  p.ui={shop:'npc-dialogue',npcId:'bartok',ownerDevice:p.device,node:'hello',index:0};
+  p.consumeInput=true;p.moving=false;g.onSound?.('ui',p);return true;
+ }
  const train=g.trainTest;
  if(train?.railServiceState){
   const service=railServiceForPlayer(train,p);
   if(service!==train.railService)return withRailService(train,service,()=>trainInteraction(g,p,trainCarsForService(train,service)));
  }
+ if(expeditionRoom(g,p)===TWILIGHT_PYRAMID_ROOM||twilightPyramidCanEnter(g,p))return interactTwilightPyramid(g,p);
  cs??=trainCarsForService(train);
+ if(searchFallenStar(g,p)||tendHollowCamp(g,p)||openVoidMoonveil(g,p))return true;
  if(inTwilightReality(g,p)&&openTwilightMumble(g,p,twilightSpeaker(g,p,worldTrainPrompt(g,p))))return true;
  if(inBankLockboxes(g))return interactBankLockbox(g,p);
  if(inDiagonArena(g))return interactDiagonArena(g,p);
@@ -430,6 +460,14 @@ export function trainInteraction(g,p,cs=null){
 }
 function closerTrainCocoa(g,p,cs){const t=g.trainTest,r=p.trainRide,c=r&&cs[r.car];if(!c||c.kind!=='compartments')return null;const cup=trainInterior(t.design,c).filter(o=>o.kind==='table').slice(0,2).find(o=>!t.cocoaTaken.has(c.id+':'+o.id)&&Math.hypot(o.x-r.x,o.y-r.y)<30);if(!cup)return null;const npc=nearbyTrainStudent(g,p,cs)||nearbyTrainTailor(g,p,cs);return !npc||Math.hypot(cup.x-r.x,cup.y-r.y)<Math.hypot(npc.local.x-r.x,npc.local.y-r.y)?cup:null;}
 export function trainPrompt(g,p){
+ if(atSleepTent(g,p))return actionInputLabel(g,p,'interact')+' · Sleep until morning';
+ if(nearbyAlleyTreat(g,p)||nearbyStationTreat(g.trainTest,p))return actionInputLabel(g,p,'interact')+' · Give meat treat';
+ const temple=surfaceTemplePrompt(g,p);
+ if(temple)return (p.device==='keyboard'?'E':controllerButtonNames(p.controllerFamily||'generic')[3])+' · '+temple;
+ if(!p.ui&&nearShrineLedger(g,p))return (p.device==='keyboard'?'E':controllerButtonNames(p.controllerFamily||'generic')[3])+' · Read scrying journal';
+ if(!p.ui&&nearBartok(g,p))return (p.device==='keyboard'?'E':controllerButtonNames(p.controllerFamily||'generic')[3])+' · Talk to Bartok';
+ const star=beachPrompt(g,p);if(star)return star;
+ const familiar=voidMoonveilPrompt(g,p);if(familiar)return familiar;
  const prompt=worldTrainPrompt(g,p);
  const speaker=twilightSpeaker(g,p,prompt);
  if(!speaker)return prompt;
@@ -443,15 +481,19 @@ function worldTrainPrompt(g,p){
   if(service!==train.railService)return withRailService(train,service,()=>worldTrainPrompt(g,p));
  }
  if(inBankLockboxes(g))return bankLockboxPrompt(g,p);
+ const fossil=hollowCampPrompt(g,p);if(fossil)return fossil;
  const museum=museumPrompt(g,p);if(museum)return museum;
- const ride=(g.relicHovercars||[]).find(vehicle=>vehicle.id===p.vehicleId),hovercar=nearHovercar(g,p);
+ const ride=hovercarsFor(g).find(vehicle=>vehicle.id===p.vehicleId),hovercar=nearHovercar(g,p);
  const hoverKey=p.device==='keyboard'?'E':controllerButtonNames(p.controllerFamily||'generic')[3];
  if(ride)return hoverKey+(Math.abs(ride.speed)<18?' · LEAVE '+portableVehicleName(ride).toUpperCase():' · STOP TO GET OUT');
- if(hovercar)return hoverKey+' · '+hovercarPrompt(hovercar).toUpperCase();
+ if(hovercar)return hoverKey+' · '+hovercarPrompt(hovercar,p).toUpperCase();
  if(isHogwartsBalconyDropping(g,p))return '';
  if(p.nothingDesktop)return '';
  if(inQuidditch(g))return quidditchScenePrompt(g,p);
  const t=g.trainTest,r=p.trainRide,names=controllerButtonNames(p.controllerFamily||'generic'),key=p.device==='keyboard'?'E':names[3],jump=p.device==='keyboard'?'J':names[0];
+ const pyramid=twilightPyramidPrompt(g,p);
+ if(pyramid||expeditionRoom(g,p)===TWILIGHT_PYRAMID_ROOM)
+  return /^(ENTER|LEAVE) /.test(pyramid)?key+' · '+pyramid:pyramid;
  const northernRider=r&&t.route?.id===NORTH_RAIL_ROUTE&&aquariumPoint(p);
  const aquarium=(northernRider||p.northernAquarium)&&northernRailPrompt(g,p,northernRider?trainCars(t):[]);if(aquarium)return key+' · '+aquarium;
  const pocket=g.onPocketPrompt?.(p);if(pocket)return key+' · '+pocket;
@@ -525,6 +567,7 @@ function tickRailwaySalvage(g,dt,inputs){
 }
 
 export function tickTrainTest(g,dt,inputs){
+ tickSkiffOwnership(g,Math.min(dt,.05));
  if(!expeditionLayersActive(g)){
   try{return tickTrainTestLayer(g,dt,inputs);}
   finally{focusExpeditionLayer(g);}
@@ -555,12 +598,17 @@ export function tickTrainTest(g,dt,inputs){
 
 function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer){
  const t=g.trainTest,d=t.design;
- const old=t.previous.get(p.id)||{},input=trainPlayerInput(g,p,inputs,old),use=input.interact&&!old.interact,jump=input.jump&&!old.jump;t.previous.set(p.id,{...input});
+ const old=t.previous.get(p.id)||{},input=trainPlayerInput(g,p,inputs,old);
+  const social=p.fate==='zombie'&&input.interact&&!old.interact&&/talk|speak|chat|greet|merchant|banker|conversation|shop|gringotts/i.test(trainPrompt(g,p)||'');
+  const use=input.interact&&!old.interact&&!social,jump=input.jump&&!old.jump;
+  if(social)input.interact=false;
+  t.previous.set(p.id,{...input});
   if(atriumDropping||t.greyhavenAtriumDrop){p.moving=false;p.walking=false;p.charge=0;return;}
   if(input.inventory&&!old.inventory){if(p.ui)p.ui=null;else g.openInventory?.(p);}
   tickEnergyBlade(g,p,dt);
   if(p.trainRide){const ride=p.trainRide,car=cs[ride.car];if(car){p.trainVisualLift=20+car.z;const carried=trainRiderWorld(cs,ride);p.x=carried.x;p.y=carried.y;if(ride.seat){p.faceX=Math.cos(car.a+ride.facing);p.faceY=Math.sin(car.a+ride.facing);}}}
   p.consumeInput=!!p.ui;tickPlayerIce(p,dt);const swordPause=g.tickPlayerCombatTimers?.(p,dt)||0;g.tickHeroVitals?.(p,dt);
+  if(p.sink>0||p.quicksandUnder||t.activeTwilightReality&&!d.activeRoom&&voidPyramidQuicksandAt(p.x,p.y))tickQuicksand(g,p,input,dt);
   if(tickTwilightFall(g,p,dt))return;
   if(tickHogwartsBalconyDrop(g,p))return;
   if(homesteadBoardHolds(g,p)||p.id===dismissedBoardPlayer){p.moving=false;p.walking=false;p.charge=0;return;}
@@ -595,12 +643,17 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
   }
   if(tickNothingDesktopPlayer(g,p,input,old,dt)||tickMoonwalk(g,p,dt))return;
   if(tickNorthernSwimmer(g,p,cs,dt))return;
+  if(p.room&&g.portals.some(d=>d.id===p.room&&d.temple)){
+   if(p.hp<=0){g.leaveRoom(p,true);return;}
+   p.previousInput=old;templeRoomStep(g,p,input,dt);p.previousInput={...input};return;
+  }
   if(tickRailwayStoragePlayer(g,p,input,old,dt))return;
   let r=p.trainRide,c=r?cs[r.car]:null;const locomotionStep=p.step||0,motionStart=r?{car:r.car,x:r.x,y:r.y,gangway:!!r.gangway}:{x:p.x,y:p.y};let mx=clamp(input.x||0,-1,1),my=clamp(input.y||0,-1,1);const norm=Math.max(1,Math.hypot(mx,my));
   if(tickGardenBench(g,p,input,use,jump)||tickDivinationSeat(g,p,input,use,jump)||tickHouseSeat(g,p,input,use,jump))return;
   if(p.hp<=0){g.tickDownedPlayer?.(p,dt,inputs);p.moving=false;return;}
   if(isCharmed(p)){tickCharmedPlayer(g,p,dt);return;}
   if(p.stun>0||p.frozen>0||p.sleeping>0){p.moving=false;return;}
+  if(use&&twilightPyramidCanEnter(g,p)&&interactTwilightPyramid(g,p))return true;
   tickRedwoodGuide(t,p,dt);
   if(tickCastleSeat(g,p,input,old))return;
   if(beginHogwartsBalconyDrop(g,p,mx,my,jump))return;
@@ -616,7 +669,7 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
   }
   if(tickHovercarPlayer(g,p,input,use,dt)||tickWildHomesteadVehicle(g,p,input,old,dt,use))return;
   const pick=input.loot&&!old.loot,onRedwood=redwoodCanopyActive(t,p);
-  const picked=!onRedwood&&(pick?collectNearbyWorldLoot(g,p):use&&collectNearbyWorldLoot(g,p,true));
+  const picked=!onRedwood&&(pick?collectNearbyWorldLoot(g,p):use&&!atSleepTent(g,p)&&!nearbyCampsite(g,p)&&!hollowCampPrompt(g,p)&&!beachPrompt(g,p)&&!nearbyAlleyTreat(g,p)&&!nearbyStationTreat(t,p)&&collectNearbyWorldLoot(g,p,true));
   if(input.controlCycle&&!old.controlCycle&&!p.trainRide)cycleFollowerControl(g,p);const controlled=controlledFollower(g,p);
   updateAimFacing(p,input);p.bowAiming=!!(input.block&&hasAimWeapon(p)&&!p.swimming&&!r?.seat&&!r?.driving);p.holdingPosition=!!input.holdPosition;updateBowAimBlend(p,input,dt);p.blocking=!!input.block&&!hasAimWeapon(p)&&itemKind(p.equipment?.hand2)==='shield';
   tryStrikeNorthernSquid(g,p,input,old);
@@ -632,8 +685,9 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
    return;
   }
   const jumpBeforeMovement=p.jumpHeight||0;
+  const astralSteed=isAstralSteed(p);
   if(!p.pirateRide){
-   if(jump&&!p.broomMount){
+   if(jump&&(!p.broomMount||astralSteed)){
     const underDeck=p.underBridge||p.swimming&&railwayTravelSurface(d,p.x,p.y)!=='grass'&&
      (bridgeSupportAt(t,p.x,p.y)||stationDeckAt(d,p.x,p.y)>0||castleBridgeSupport(t,p.x,p.y)>0||
       d.wildLands&&!d.activeRoom&&greyhavenDuelDeckAt(p.x,p.y)>0||homesteadSpringboardAt(d,p.x,p.y));
@@ -641,11 +695,14 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
     else if(r?.driving){delete r.driving;t.driver=null;mx=my=0;notice(t,'Controls released. Steam setting held.');}
     else if(!underDeck){
      const springboard=springboardForTakeoff(d,p);
-     if(startJump(p)&&springboard)launchHomesteadDive(g,p,springboard,mx,my);
+     if(startJump(p)){
+      if(astralSteed)p.broomMount.longJump=false;
+      else if(springboard)launchHomesteadDive(g,p,springboard,mx,my);
+     }
     }
    }
    if(!input.jump)releaseJump(p);p.jumpHeld=!!input.jump;
-   if(!tickBroomFlight(g,p,dt,broomTrainHover(p,cs,input.jump))&&!tickWingFlight(g,p,input,dt,0))tickJump(p,dt,g);
+   if(!tickBroomFlight(g,p,dt,broomTrainHover(p,cs,input.jump))&&(astralSteed||!tickWingFlight(g,p,input,dt,0)))tickJump(p,dt,g);
   }
   if(moveScale>0&&!p.dashTime&&!p.dashRecovery){const stride=jumpMotion(p,mx,my,moveScale,dt);if(stride){mx=stride.dx/(moveScale*dt);my=stride.dy/(moveScale*dt);}}
   if(step&&moveScale){mx+=(p.swordFacing?.x||0)*step/(moveScale*dt);my+=(p.swordFacing?.y||0)*step/(moveScale*dt);}
@@ -676,12 +733,13 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
    syncHomesteadSpringboard(d,p,previous);
    if(wasOnSpringboard&&!p.divingBoardSupport&&!p.jumpHeight&&p.groundHeight>0)tickJump(p,0,g);
    updateTrainWater(t,p,previous);
-   finishHomesteadDive(g,p);
+   if(p.swimming&&isAstralSteed(p))dismountBroom(g,p);
+   finishHomesteadDive(g,p,previous);
    const boarded=tryBoardTrain(g,p,cs,previous);
    if(!boarded)separateCarExterior(p,cs);
    p.moving=Math.hypot(mx,my)>.1;p.moveSpeed=p.moving?145:0;if(p.moving&&!p.swordFacing&&!input.aimX&&!input.aimY){p.faceX=mx/(Math.hypot(mx,my)||1);p.faceY=my/(Math.hypot(mx,my)||1);}
    if(!boarded&&!stepOntoPiratePlank(g,p,previous)){
-    if(!(p.jumpHeight>0)&&use&&!picked){
+    if(use&&!picked&&(!(p.jumpHeight>0)||twilightPyramidCanEnter(g,p))){
      const room=d.activeRoom;
      if(!trainInteraction(g,p,cs))collectNearbyWorldLoot(g,p);
      if(d.activeRoom!==room)return true;
@@ -718,6 +776,10 @@ function advanceTrainService(g,dt){
   tickTrainImpacts(g,previousEngine,cs[0]);
  }
  t.audioEngine=cs[0];tickTrainJourney(g,dt,previousDistance,previousRoute,cs[0]);
+ if(previousSpeed<=2&&t.speed>2){
+  (t.departureBeatByService??={})[t.railService||'main']=t.time;
+  cue(g,'coupler',cs[0]);
+ }
  if(t.speed>2&&t.time>(t.nextChuff||0)){cue(g,'chuff',cs[0]);t.nextChuff=t.time+Math.max(.09,26/(t.speed+25));}
  if(t.speed>12&&t.time>(t.nextClack||0)){cue(g,'clack',cs[2]);t.nextClack=t.time+Math.max(.16,65/t.speed);}
  return {cs,delta};
@@ -767,14 +829,15 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
  if(movingStairsMap(d.activeRoom))tickMovingStairs(g,dt,hunterPets(g));
  if(castleStory(d.activeRoom))tickCastleResidents(g,dt);
  if(inHogwarts(g)){tickHogwartsCast(g,dt);tickHogwartsCritters(g,dt);tickMuseum(g,dt);tickHogwartsGreenhouse(g);}
- tickGreyhavenCast(g,dt);
+ tickGreyhavenCast(g,dt);tickSurfaceTemple(g);
  tickLupin(g);tickWildLandsContent(g);
  if(tickAlley(g,dt)&&expeditionLayersActive(g))return true;
- tickPirateShip(g,dt);tickTickTockCrocodile(g);tickMountainEncounters(g);tickWildBiomeSpawns(g);
+ tickPirateShip(g,dt);tickTickTockCrocodile(g);if(!t.finalGame||t.finalGame.opened){tickMountainEncounters(g);tickWildBiomeSpawns(g);}
  tickWildCoastalCritters(g,dt);
  tickShackBoggart(g);
  if(g.portals.length)tickPortalClosures(g,dt,g.portals.filter(d=>d.railwayScene&&privateStoragePortal(d)));
  tickCharmStatuses(g,dt);inputs=charmInputs(g,inputs);tickField(g,dt,inputs);g.tickWorldLoot?.(dt);tickGhosts(g,dt);tickVillagers(g,dt);
+ if(t.activeTwilightReality&&!d.activeRoom)tickQuicksandLoot(g,dt);
  const dismissedBoardPlayer=tickWildHomestead(g,dt,inputs);
  mark('globals');
  const frames=primary?advanceNativeTrainServices(g,dt):null;
@@ -782,7 +845,7 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
  if(primary)tickRailwayLoot(g,cs,groups);
  if(groups)withRailService(t,'B',()=>tickNorthernRail(g,groups.B,dt));
  else tickNorthernRail(g,cs,dt);
- mark('movement-impacts');tickStationCats(t,dt,g.players);mark('cats');
+ mark('movement-impacts');tickStationCats(t,dt,g.players,g.time);mark('cats');
  for(const p of g.players){
   const service=railServiceForPlayer(t,p,groups);
   if(withRailService(t,service,()=>{
@@ -791,6 +854,7 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
    return changedRoom;
   }))return true;
  }
+ updateFinalExploration(g);
  const petFurniture=new Map(),petCollider=(c,x,y)=>{
   const key=(c.service??'')+c.id;
   if(!petFurniture.has(key))petFurniture.set(key,trainInterior(d,c));
@@ -905,7 +969,7 @@ export function updateTrainWater(t,p,previous=p){
   return;
  }
  const d=t.design,q=[t.route,...(t.otherRoutes||[])].map(route=>nearestTrainTrack(route,p.x,p.y)).sort((a,b)=>a.distance-b.distance)[0];
- const stationFloor=stationHardscapeHeightAt(d,p.x,p.y),surface=stationFloor>0?'grass':railwaySurface(d,p.x,p.y),water=surface!=='grass';
+ const stationFloor=Math.max(stationHardscapeHeightAt(d,p.x,p.y),rainwheelHeight(d,p.x,p.y)),surface=stationFloor>0?'grass':railwaySurface(d,p.x,p.y),water=surface!=='grass';
  const footbridge=wildLandsBridgeDeck(d,p.x,p.y),railSupport=bridgeSupportAt(t,p.x,p.y),
   castleDeck=castleBridgeSupport(t,p.x,p.y)||(d.wildLands&&!d.activeRoom?greyhavenDuelDeckAt(p.x,p.y):0);
  const bridge=water&&(railSupport||footbridge>0||castleDeck>0),deckHeight=bridge?castleDeck||Math.max(footbridge,railElevation(d,q)):0;
@@ -916,25 +980,38 @@ export function updateTrainWater(t,p,previous=p){
  p.trainGround=water?(p.trainDeck?deckHeight:0):Math.max(d.wildLands?mountainHeight(d,p.x,p.y):0,stationFloor,footbridge,q.distance<d.gauge/2+17&&railSupport?railElevation(d,q):0);
  // Move the airborne reference plane with the deck while preserving screen height.
  if(airborne&&oldGround!==p.trainGround&&(p.trainDeck||oldDeck||stationFloor>0||
-   stationHardscapeHeightAt(d,previous.x,previous.y)>0))p.jumpHeight=Math.max(.01,p.jumpHeight+oldGround-p.trainGround);
+   stationHardscapeHeightAt(d,previous.x,previous.y)>0||rainwheelHeight(d,previous.x,previous.y)>0))p.jumpHeight=Math.max(.01,p.jumpHeight+oldGround-p.trainGround);
  p.underBridge=bridge&&!p.trainDeck;
  p.swimming=surface==='water'&&!p.trainDeck&&!airborne&&!reindeerFrostAt(t,p.x,p.y);
  if(!p.swimming)p.diveDepth=0;
 }
 
 export function trainWorldBlocked(g,x,y,radius=7,flying=false,ignoreWater=false,height=0,projectile=false,from=null){
+ if(g.trainTest.finalGame&&from&&g.players.includes(from)&&wardBlocks(g.trainTest,x,y,radius))return true;
  if(inDiagonArena(g))return diagonArenaBlocked(x,y,radius);
  if(inQuidditch(g))return quidditchFieldBlocked(x,y,radius,height,g.trainTest.quidditch);
  const t=g.trainTest,d=t.design,story=castleStory(d.activeRoom);
  if(scoobyCase(d.activeRoom))return scoobyCaseBlocked(d.activeRoom,x,y,radius);
  if(holidayRoom(d.activeRoom))return holidayWorldBlocked(d.activeRoom,x,y,radius);
  if(isLighthouseRoom(d))return blockedLighthouseInterior(x,y,radius);
+ if(d.activeRoom===TWILIGHT_PYRAMID_ROOM)return voidPyramidChamberBlocked(x,y,radius);
  if(hogwartsMap(d.activeRoom))return hogwartsBlocked(d.activeRoom,x,y,radius,t.time,d);
  if(d.wildLands&&!d.activeRoom){
+  if(!flying&&height<32&&!expeditionReality(g)&&tentBlocked(HOLLOW_TENTS,x,y,radius,from))return true;
+  if(!flying&&height<30&&!expeditionReality(g)&&impactBlocked(t,x,y,radius,projectile?null:from))return true;
+  if(!flying&&fossilHollowBlocked(x,y,radius,height,expeditionReality(g),projectile?null:from))return true;
+  if(!flying&&height<180&&blockedLighthouseExterior(x,y,radius,from))return true;
   if(!flying&&height<=0&&!projectile&&!expeditionReality(g)&&nothingHoleAt(x,y))return true;
-  if(!flying&&height<66&&northDesertPyramidBlocked(x,y,radius))return true;
+  if(!flying){
+   if(expeditionReality(g)){
+    if(voidPyramidBodyBlocked(x,y,radius,height,t.time,projectile?null:from))return true;
+    if(!projectile&&!voidPyramidFlying(from)&&voidPyramidInnerRimAt(x,y,radius)&&
+     !(from&&voidPyramidInnerRimAt(from.x,from.y,radius)))return true;
+   }else if(height<66&&northDesertPyramidBlocked(x,y,radius))return true;
+  }
+  if(rainwheelBlocked(g,x,y,radius,from,height,projectile))return true;
   if(redwoodGroundBlocked(x,y,radius,height+(from?.trainGround||0)))return true;
-  if(from?.runeboundCat&&!projectile&&moonveilCatOutside(x,y,radius))return true;
+  if(from?.runeboundCat&&!from.voidFamiliar&&!projectile&&moonveilCatOutside(x,y,radius))return true;
   if(!flying&&height<46&&moonveilStoneBlocked(x,y,radius))return true;
   if(!flying&&height<46&&castleLandscapeBlocked(x,y,radius,from))return true;
   if(!flying&&height<40&&greyhavenStableBlocked(g,x,y,radius,from))return true;
@@ -972,4 +1049,12 @@ export function moveTrainRider(g,p,dx,dy){
  const t=g.trainTest,r=p.trainRide,c=r&&trainCarsForService(t,railServiceOfRide(t,r))[r.car];if(!c||r.seat||r.driving||r.gangway)return 0;const old={x:r.x,y:r.y};walkInside(t,c,r,Math.cos(c.a)*dx+Math.sin(c.a)*dy,-Math.sin(c.a)*dx+Math.cos(c.a)*dy,p.jumpHeight||p.groundHeight||0);const world=trainWorld(c,r.x,r.y);p.x=world.x;p.y=world.y;return Math.hypot(r.x-old.x,r.y-old.y);
 }
 
-function trainPlayerInput(g,p,inputs,old){const input={...playerInput(g.players,p,inputs)};if(p.broomMount&&!p.ui){if(input.loot&&!old.loot)dismountBroom(g,p);for(const key of ['attack','block','holdPosition','trap','controlCycle','interact'])input[key]=false;}return input;}
+function trainPlayerInput(g,p,inputs,old){
+ const input={...playerInput(g.players,p,inputs)};
+ if(p.broomMount&&!p.ui){
+  if(input.loot&&!old.loot)dismountBroom(g,p);
+  for(const key of ['attack','block','holdPosition','trap','controlCycle'])input[key]=false;
+  if(!twilightPyramidCanEnter(g,p))input.interact=false;
+ }
+ return input;
+}

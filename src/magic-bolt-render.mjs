@@ -56,6 +56,12 @@ export function drawMagicBolt(ctx,bolt){
    ctx.fillStyle='#8ce5d5';pixel(ctx,px-dx*2,py-dy*2,3);
    ctx.fillStyle=Math.abs(i)<4?'#f5f7c8':'#c2efdf';pixel(ctx,px,py,2);
   }
+ }else if(bolt.telequaryBat){
+  const flap=Math.sin(age*22+(bolt.swarmIndex||0))>0?2:0;
+  ctx.fillStyle='#319a28';pixel(ctx,x-5,y-1,4);pixel(ctx,x+5,y-1,4);
+  ctx.fillStyle='#72f53e';pixel(ctx,x-4,y-2-flap,3);pixel(ctx,x+4,y-2-flap,3);pixel(ctx,x,y,4);
+  ctx.fillStyle='#d8ff7a';pixel(ctx,x-1,y-1,1);pixel(ctx,x+1,y-1,1);
+  ctx.fillStyle='#b9f878';pixel(ctx,x,y+3,2);
  }else if(bolt.friendship)drawFriendshipHeart(ctx,x,y,Math.max(11,Math.round(size*1.15)));
  else{
   const px=speed===1&&vx===0&&vy===0?1:dx,py=speed===1&&vx===0&&vy===0?0:dy;

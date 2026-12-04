@@ -49,7 +49,8 @@ export function drawHoneyCat(c,a,time=0,model=honeyCatMotion,supplied=null){
   pose=Object.fromEntries(Object.entries(pose).map(([joint,coords])=>[joint,coords.map((v,i)=>standing[joint][i]+(v-standing[joint][i])*a.restBlend)]));
  }
  const d=facingIndex(a.faceX,a.faceY),p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)])),q=[],pal=model.palette;
- const coat=runebound?runeboundCatCoat:Object.keys(stockPalette).every(key=>pal[key]===stockPalette[key])?honeyCatCoat(a):null;
+ const voidFur={body:'#a69acb',shade:'#645781',light:'#e6def8',outline:'#463c60'};
+ const coat=a.voidFamiliar?{...runeboundCatCoat,fur:voidFur,ears:voidFur,eye:'#89f5ed',nose:'#8b6fa2'}:runebound?runeboundCatCoat:Object.keys(stockPalette).every(key=>pal[key]===stockPalette[key])?honeyCatCoat(a):null;
  const fur=coat?.fur||{body:pal.body,shade:pal.shade,light:pal.light,outline:pal.outline};
  const white={...fur,body:pal.cream,light:'#fff4da',shade:'#a9b7a7'};
  const paws=coat?.paws||white,bib=coat?.bib||white,muzzle=coat?.muzzle||white;
@@ -81,7 +82,16 @@ export function drawHoneyCat(c,a,time=0,model=honeyCatMotion,supplied=null){
  },p.head.depth+.2);
  for(const side of ['L','R'])add('Cat eye '+side,'eye'+side,()=>{
   const e=p['eye'+side];c.fillStyle=fur.outline;c.fillRect(Math.round(e.x)-1,Math.round(e.y)-1,3,2);
-  if(chosen!=='sleep'&&!(runebound&&chosen==='death')){c.fillStyle=coat?.eye||pal.eye;c.fillRect(Math.round(e.x)-1,Math.round(e.y),2,1);}
+  if((a.forceEyesOpen||chosen!=='sleep')&&!(runebound&&chosen==='death')){c.fillStyle=coat?.eye||pal.eye;c.fillRect(Math.round(e.x)-1,Math.round(e.y),2,1);}
  },p.head.depth+.8);
- paintLayers(q,model,d,c,p);return p;
+ paintLayers(q,model,d,c,p);
+ if(a.treatHearts>0){
+  const age=3.2-a.treatHearts;
+  for(let n=0;n<2;n++){
+   const rise=(age*.85+n*.5)%1,x=Math.round(p.head.x+Math.sin(age*2+n*3)*4),y=Math.round(p.head.y-8-rise*11);
+   c.save();c.globalAlpha*=Math.min(1,a.treatHearts*2)*(1-rise*.65);c.fillStyle='#f58b9a';
+   c.fillRect(x-3,y,2,2);c.fillRect(x,y,2,2);c.fillRect(x-2,y+2,3,1);c.fillRect(x-1,y+3,1,1);c.restore();
+  }
+ }
+ return p;
 }

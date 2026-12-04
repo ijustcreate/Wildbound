@@ -1,3 +1,7 @@
+import {paintRoomContact} from './ground-contact-art.mjs';
+import {ARCHIVE,CROWN,archiveAction,descendCrown,finishRainwright,tickRainwright,useSummitValve} from './rainwheel-temple.mjs';
+import {drawRainwright,drawRainwrightSurge,drawTempleClues} from './rainwheel-art.mjs';
+import {rainwheelSite,templeFoot} from './rainwheel-site.mjs';
 import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
 import {templeFixtures} from './temple-fixtures.mjs';
 import {drawRoomVillagerFollowers} from './villager-followers-render.mjs';
@@ -5,7 +9,7 @@ import {activeLocationDesign,locationFloorBlocked,locationMarker} from './locati
 import {hasAimWeapon,updateBowAimBlend} from './ranged-aim.mjs';
 import {storageVisualActor} from './storage-room.mjs';
 import {collectTempleLoot,drawTempleLoot} from './temple-loot.mjs';
-import {separateRoomEnemyBodies} from './enemy-separation.mjs';
+import {bodyStepClear,roomContacts,relieveRoomOverlap,separateRoomEnemyBodies} from './enemy-separation.mjs';
 import {drawDeathSteps} from './death-steps.mjs';
 import {drawParticleEffect} from './particles.mjs';
 import {clearShot,navigateEnemy} from './navigation.mjs';
@@ -16,6 +20,7 @@ import {drawBansheeSteps} from './banshee-steps.mjs';
 import {drawBreakable} from './structure-destruction.mjs';
 import {drawTempleWallFinish} from './house-interior-art.mjs';
 import {drawHunterPet} from './hunter-pet-render.mjs';
+import {drawLegacyRainCrown} from './rainwheel-terrain-art.mjs';
 import {drawUpperSanctum} from './temple-upper-art.mjs';
 import {drawStorageChest} from './storage-art.mjs';
 import {drawNightLight} from './night-cycle.mjs';
@@ -33,23 +38,34 @@ export function ensureTemple(g){
  if(g.templeTigersSummoned&&g.templeChest.some(i=>i?.type==='ritual_dagger')){
   g.ghosts=(g.ghosts||[]).filter(a=>!a.ritualTiger);g.templeTigersSummoned=false;
  }
- const stairs=g.portals.find(d=>d.temple);if(stairs){stairs.x=TEMPLE_STAIRS.x;stairs.y=TEMPLE_STAIRS.y;}
+ const stairs=g.portals.find(d=>d.id===ARCHIVE);if(stairs){stairs.x=TEMPLE_STAIRS.x;stairs.y=TEMPLE_STAIRS.y;}
  if(!g.portals.some(d=>d.temple))g.portals.push({id:'temple-upper',temple:true,...TEMPLE_STAIRS,owner:null,closing:null,entryReady:[]});
 }
 export function templeRoomStep(g,p,i,dt){
  const d=g.portals.find(d=>d.id===p.room);if(!d?.temple)return false;
+ const summit=p.room===CROWN;
+ const bodies=roomContacts(g,p,p.room);
+ const blocked=(x,y)=>x<28||x>292||y<48||y>214||(summit?(x<47||x>273||y<83):locationFloorBlocked('temple-upper',x,y));
+ relieveRoomOverlap(g,p,bodies,blocked,dt);
  const held=!!(i.block||i.holdPosition),x=p.roomX,y=p.roomY,length=Math.hypot(i.x||0,i.y||0),norm=Math.max(1,length),nx=Math.max(28,Math.min(292,x+(held?0:i.x||0)/norm*90*dt)),ny=Math.max(48,Math.min(214,y+(held?0:i.y||0)/norm*90*dt));
- if(!locationFloorBlocked('temple-upper',nx,p.roomY))p.roomX=nx;if(!locationFloorBlocked('temple-upper',p.roomX,ny))p.roomY=ny;
+ if(!blocked(nx,p.roomY)&&bodyStepClear(bodies,{x,y},nx,p.roomY))p.roomX=nx;
+ if(!blocked(p.roomX,ny)&&bodyStepClear(bodies,{x:p.roomX,y},p.roomX,ny))p.roomY=ny;
  p.roomMoving=x!==p.roomX||y!==p.roomY;p.roomStep=(p.roomStep||0)+Math.hypot(p.roomX-x,p.roomY-y)*.13;
  p.walking=p.roomMoving&&length<.6;p.movementGait=p.roomMoving?(p.walking?'walk':'run'):'idle';
  if(p.roomMoving){const len=Math.hypot(p.roomX-x,p.roomY-y);p.faceX=(p.roomX-x)/len;p.faceY=(p.roomY-y)/len;}
  templeCombatInput(g,p,i,dt);
  p.bowAiming=!!i.block&&hasAimWeapon(p);updateBowAimBlend(p,i,dt);
  const exit=locationMarker('temple-upper','exit',null),chest=locationMarker('temple-upper','chest',{x:160,y:78});
+ if(summit){
+  if(p.roomY>200&&Math.abs(p.roomX-160)<27){descendCrown(g,p);return true;}
+  if((i.interact&&!p.previousInput?.interact||i.loot&&!p.previousInput?.loot)&&!collectTempleLoot(g,p))useSummitValve(g,p);
+  return true;
+ }
  if(exit?Math.hypot(p.roomX-exit.x,p.roomY-exit.y)<10:p.roomY>202&&Math.abs(p.roomX-160)<24){g.leaveRoom(p);return true;}
  const nearChest=Math.hypot(p.roomX-chest.x,p.roomY-chest.y)<68;
  if((i.interact&&!p.previousInput?.interact||i.loot&&!p.previousInput?.loot||i.pick&&!p.previousInput?.pick)&&collectTempleLoot(g,p))return true;
  if(i.summon&&!p.previousInput?.summon)g.raiseSkeleton?.(p);
+ if(i.interact&&!p.previousInput?.interact&&archiveAction(g,p))return true;
  if(i.interact&&!p.previousInput?.interact&&nearChest){g.openInventory(p,'temple');g.onSound('inventory',p);g.message('Ritual chest opened.');}
  return true;
 }
@@ -61,8 +77,9 @@ export function summonGhost(g,e){
 export function summonTempleTigers(g,p){
  g.ghosts??=[];
  const portal=g.portals.find(d=>d.temple),room=!!p.room,chest=locationMarker('temple-upper','chest',{x:160,y:78});
- for(let n=0;n<2;n++)g.ghosts.push({id:g.nextId++,kind:'tiger',name:`Sanctum Ghost Tiger ${n+1}`,ritualTiger:true,wildTiger:true,ghost:true,faction:'hostile',targetPlayerId:p.id,owner:null,hp:120,maxHp:120,life:Infinity,speed:92,damage:12,cooldown:0,scareCooldown:0,attack:0,state:'hunt',moving:false,step:0,faceX:n?1:-1,faceY:0,x:room?chest.x+(n?17:-17):(portal?.x||p.x),y:room?chest.y+(n?2:-2):(portal?.y||p.y),room:room?'temple-upper':null,roomX:chest.x+(n?17:-17),roomY:chest.y+(n?2:-2)});
- g.message('The Ritual Dagger wakes two ghost tigers in the sanctum.');g.onSound('magic',p);g.persist();
+ const site=!room&&rainwheelSite(g.trainTest?.design),anchor=site?templeFoot(site.focus.coffer):null;
+ for(let n=0;n<2;n++)g.ghosts.push({id:g.nextId++,kind:'werewolf',jaguarSkin:n?'nightglass':'sunspot',name:n?'Nightglass':'Sunspot',ritualTiger:true,wildTiger:true,ghost:true,faction:'hostile',targetPlayerId:p.id,owner:null,hp:120,maxHp:120,life:Infinity,speed:92,damage:12,cooldown:0,scareCooldown:0,attack:0,state:'hunt',moving:false,step:0,faceX:n?1:-1,faceY:0,x:room?chest.x+(n?17:-17):anchor?anchor.x+(n?65:-65):(portal?.x||p.x),y:room?chest.y+(n?2:-2):anchor?anchor.y+22:(portal?.y||p.y),room:room?'temple-upper':null,roomX:chest.x+(n?17:-17),roomY:chest.y+(n?2:-2)});
+ g.message('The jade brake slips free. Sunspot and Nightglass rise to guard the wheel.');g.onSound('magic',p);g.persist();
 }
 export function summonNecromancerPet(g,owner){
  if(!owner||owner.hp<=0||owner.room)return false;
@@ -81,8 +98,9 @@ export function summonNecromancerOnKill(g,enemy){
 export function tickGhosts(g,dt){
  tickFear(g,dt);
  tickTempleBolts(g,dt);
- for(const a of g.ghosts||[]){if(a.hp<=0)continue;a.hit=Math.max(0,(a.hit||0)-dt);a.invuln=Math.max(0,(a.invuln||0)-dt);a.life=a.wildTiger?Infinity:a.life-dt;a.cooldown=Math.max(0,a.cooldown-dt);a.attack=Math.max(0,(a.attack||0)-dt);tickJump(a,dt,g);
+ for(const a of g.ghosts||[]){if(a.rainwright){if(a.hp<=0)finishRainwright(g,a);else tickRainwright(g,a,dt);continue;}if(a.hp<=0)continue;a.hit=Math.max(0,(a.hit||0)-dt);a.invuln=Math.max(0,(a.invuln||0)-dt);a.life=a.wildTiger?Infinity:a.life-dt;a.cooldown=Math.max(0,a.cooldown-dt);a.attack=Math.max(0,(a.attack||0)-dt);tickJump(a,dt,g);
  if(a.wildTiger){
+  if(a.ritualTiger&&!a.jaguarSkin){a.kind='werewolf';a.jaguarSkin=a.id%2?'nightglass':'sunspot';}
   const target=g.players.find(p=>p.id===a.targetPlayerId&&p.hp>0&&!p.underBridge&&!p.quicksandUnder&&!(p.swimming&&p.diveDepth>.12)),portal=g.portals.find(d=>d.temple);a.moving=false;
   if(!target)continue;
   if(target.room==='temple-upper'){
@@ -99,12 +117,12 @@ export function tickGhosts(g,dt){
    if(a.room==='temple-upper'){a.room=null;a.x=portal?.x||target.x;a.y=portal?.y||target.y;}
    const dx=target.x-a.x,dy=target.y-a.y,d=Math.hypot(dx,dy)||1;
    a.faceX=dx/d;a.faceY=dy/d;
-   if(d>48){const step=Math.min(d-36,a.speed*dt);a.x=Math.max(24,Math.min(1576,a.x+a.faceX*step));a.y=Math.max(24,Math.min(1576,a.y+a.faceY*step));a.moving=true;}
+   if(d>40){const step=Math.min(d-32,a.speed*dt);g.moveActor(a,a.faceX*step,a.faceY*step);}
   }
   const separation=target.room==='temple-upper'&&a.room==='temple-upper'?Math.hypot(target.roomX-a.roomX,target.roomY-a.roomY):!target.room&&!a.room?Math.hypot(target.x-a.x,target.y-a.y):Infinity;
   if(separation<42&&a.cooldown<=0){a.cooldown=1.2;a.attack=.34;if(target.room){if(!(target.invuln>0)){target.hp=Math.max(0,target.hp-12);target.invuln=.7;}}else g.hurt(target,12,a);}
   if(a.moving)a.step=(a.step||0)+a.speed*dt*.13;
-  a.state='hunt';a.timer=a.attack;a.animationAction=a.attack>0?'bite':null;continue;
+  a.state='hunt';a.timer=a.attack;a.animationAction=a.attack>0?(a.jaguarSkin?'pounce':'bite'):null;continue;
  }
  const owner=g.players.find(p=>p.id===a.owner);if(!owner||owner.hp<=0||owner.room){a.moving=false;continue;}
  const candidates=g.enemies.filter(e=>e.hp>0&&e.faction!=="ally"&&e.faction!=="neutral"&&Math.hypot(e.x-owner.x,e.y-owner.y)<=(a.pet?180:260));
@@ -122,7 +140,7 @@ export function tickGhosts(g,dt){
 }
 function scarePlayer(g,p,source){
  p.scaredTime=3+g.random()*2;p.scaredDirectionTime=0;p.scaredBy=source.id;p.ui=null;
- g.message(`${p.name} is terrified by the ghost tiger!`);g.onSound('lose',p);
+ g.message(`${p.name} recoils from a jaguar guardian!`);g.onSound('lose',p);
 }
 function tickFear(g,dt){
  for(const p of g.players){if(!(p.scaredTime>0))continue;p.scaredTime=Math.max(0,p.scaredTime-dt);p.scaredDirectionTime=(p.scaredDirectionTime||0)-dt;
@@ -153,22 +171,25 @@ export function drawTemple(c,g,animator,{lightPaint=null}={}){
   for(let x=490;x<1110;x+=28){c.strokeStyle='#315d3b';c.lineWidth=3;c.beginPath();c.moveTo(x,455);c.lineTo(x+7,485+(x%4)*8);c.stroke();c.fillStyle='#4d7b41';c.fillRect(x+2,471,11,5);}
   c.restore();
  }
- if(g.generatedEnvironment==='temple'){const s=TEMPLE_STAIRS;c.fillStyle='#ffe9ad';c.font='12px sans-serif';c.textAlign='center';c.fillText('STAIRS · UPPER SANCTUM',s.x,s.y-43);}
+ if(g.generatedEnvironment==='temple'){const s=TEMPLE_STAIRS;c.fillStyle='#ffe9ad';c.font='12px sans-serif';c.textAlign='center';c.fillText('WATERFALL COURT · ECHO ARCHIVE ↑',s.x,s.y-43);}
 }
 export function drawTempleRoom(c,g,p,animator){
- drawUpperSanctum(c,g);
+ const summit=p.room===CROWN;
+ if(summit){drawLegacyRainCrown(c,g);for(const boss of g.ghosts||[])if(boss.rainwright&&boss.room===CROWN)drawRainwrightSurge(c,boss);}
+ else drawUpperSanctum(c,g);
  drawTempleLoot(c,g,p);
  drawBansheeSteps(c,g,{room:p.room});drawDeathSteps(c,g,{room:p.room});
  drawRoomVillagerFollowers(c,g,p.room,animator,48);
  const chest=locationMarker('temple-upper','chest',{x:160,y:78});
- drawStorageChest(c,chest.x,chest.y+8,0,!!g.players.find(q=>q.room===p.room&&q.ui?.storage==='temple'),Math.hypot(p.roomX-chest.x,p.roomY-chest.y)<68);
- c.fillStyle='#e8e6b5';c.font='10px sans-serif';c.textAlign='center';c.fillText('THE JADE SANCTUM',160,18);
- if(g.players.some(q=>q.room===p.room&&!q.ui&&Math.hypot(q.roomX-chest.x,q.roomY-chest.y)<68)){c.fillStyle='#ffe6a3';c.font='bold 8px sans-serif';c.fillText('INTERACT · RITUAL CHEST',chest.x,chest.y-28);}
+ if(!summit)drawStorageChest(c,chest.x,chest.y+8,0,!!g.players.find(q=>q.room===p.room&&q.ui?.storage==='temple'),Math.hypot(p.roomX-chest.x,p.roomY-chest.y)<68);
+ c.fillStyle='#e8e6b5';c.font='10px sans-serif';c.textAlign='center';
+ if(!summit&&g.players.some(q=>q.room===p.room&&!q.ui&&Math.hypot(q.roomX-chest.x,q.roomY-chest.y)<68)){c.fillStyle='#ffe6a3';c.font='bold 8px sans-serif';c.fillText('INTERACT · RITUAL CHEST',chest.x,chest.y-28);}
  c.fillStyle='#f2d78e';c.font='9px sans-serif';c.fillText('↓ Return downstairs',160,236);
- const actors=[...(g.enemies||[]).filter(a=>a.holidayReindeer&&a.hp>0&&a.room===p.room).map(a=>({...a,x:a.roomX,y:a.roomY})),...(g.ghosts||[]).filter(a=>a.room===p.room).map(a=>({...a,x:a.roomX,y:a.roomY,spectral:true})),...g.players.filter(q=>q.room===p.room).map(q=>({...storageVisualActor(q),roomRenderSize:PLAYER_RENDER_SIZE,bowAiming:!!q.bowAiming,blocking:!!q.blocking}))];
- for(const a of actors.sort((a,b)=>a.y-b.y)){c.save();if(a.spectral){c.globalAlpha=.78;c.filter='sepia(.6) hue-rotate(155deg) saturate(1.7)';}animator.draw(c,a,g.time,a.spectral?36:a.roomRenderSize??40);c.restore();if(a.scaredTime>0)drawFearFace(c,a.x,a.y-30);}
- drawTempleBolts(c,g);
- for(const q of g.players.filter(q=>q.room===p.room))for(const companion of [q.hunterPet,q.ritualPet].filter(a=>a?.spiritGhost)){c.save();c.globalAlpha=.8;c.filter='sepia(.6) hue-rotate(155deg) saturate(1.7)';animator.draw(c,{...companion,room:p.room,x:companion.roomX??q.roomX+25,y:companion.roomY??q.roomY+15},g.time,36);c.restore();}
+ const actors=[...(g.enemies||[]).filter(a=>a.holidayReindeer&&a.hp>0&&a.room===p.room).map(a=>({...a,x:a.roomX,y:a.roomY})),...(g.ghosts||[]).filter(a=>a.room===p.room).map(a=>({...a,x:a.roomX,y:a.roomY,spectral:!a.jaguarSkin&&!a.rainwright})),...g.players.filter(q=>q.room===p.room).map(q=>({...storageVisualActor(q),roomRenderSize:PLAYER_RENDER_SIZE,bowAiming:!!q.bowAiming,blocking:!!q.blocking}))];
+ for(const a of actors.sort((a,b)=>a.y-b.y)){paintRoomContact(c,a,a.spectral?36:a.roomRenderSize??40);if(a.rainwright){drawRainwright(c,a,g.time);continue;}c.save();if(a.spectral){c.globalAlpha=.78;c.filter='sepia(.6) hue-rotate(155deg) saturate(1.7)';}animator.draw(c,a,g.time,a.spectral?36:a.roomRenderSize??40);c.restore();if(a.scaredTime>0)drawFearFace(c,a.x,a.y-30);}
+ drawTempleBolts(c,g,p.room);
+ for(const q of g.players.filter(q=>q.room===p.room))for(const companion of [q.hunterPet,q.ritualPet].filter(a=>a?.spiritGhost)){paintRoomContact(c,companion,36,companion.roomX??q.roomX+25,companion.roomY??q.roomY+15);c.save();c.globalAlpha=.8;c.filter='sepia(.6) hue-rotate(155deg) saturate(1.7)';animator.draw(c,{...companion,room:p.room,x:companion.roomX??q.roomX+25,y:companion.roomY??q.roomY+15},g.time,36);c.restore();}
  drawNightLight(c,g,{x:160,y:120,zoom:1},320,240,p.room);
+ drawTempleClues(c,g,p);
 }
 export function drawFearFace(c,x,y){c.save();c.fillStyle='#f5d76c';c.strokeStyle='#52341f';c.lineWidth=1.5;c.beginPath();c.arc(x,y,7,0,Math.PI*2);c.fill();c.stroke();c.fillStyle='#34271e';c.fillRect(x-3,y-2,1.5,2);c.fillRect(x+2,y-2,1.5,2);c.beginPath();c.arc(x,y+3,1.5,0,Math.PI*2);c.fill();c.restore();}

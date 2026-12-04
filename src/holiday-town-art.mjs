@@ -1,3 +1,4 @@
+import {renderedEnemyActors} from './editor-render-visibility.mjs';
 import {drawForestTree} from './forest-tree-art.mjs';
 import {drawChristmasTree} from './holiday-decor.mjs';
 import {drawItem} from './item-art.mjs';
@@ -316,7 +317,7 @@ export function drawHolidayRoom(renderer,g,w,h,bounds,party,prompt){
   {...HOLIDAY_EXIT,depth:HOLIDAY_EXIT.y-58,seasonalGate:'evergreen'},
  ]:[...HOLIDAY_HOUSES.map(house=>({...house,house:true})),...HOLIDAY_TREES.map(([x,y],i)=>({x,y,tree:i}))];
  const scene=[...scenery.map(prop=>({...prop,layoutProp:true})),
-  ...holidayResidents(g),...g.enemies.filter(enemy=>enemy.hp>0&&!enemy.carriedBy&&!enemy.holidayTurkeyResident),...party];
+  ...holidayResidents(g),...renderedEnemyActors(g).filter(enemy=>enemy.hp>0&&!enemy.carriedBy&&!enemy.holidayTurkeyResident),...party];
  if(easter)for(const butterfly of easterButterflySubjects(g,t.time,layoutBounds))scene.push({...butterfly,easterButterfly:true,layoutProp:true});
  const pocket=pocketConsoleSubject(g,visible);if(pocket)scene.push({...pocket.station,pocket:true,y:pocket.depth});
  const sortDepth=actor=>{
@@ -339,7 +340,7 @@ export function drawHolidayRoom(renderer,g,w,h,bounds,party,prompt){
     else if(actor.halloweenTree)drawHalloweenTree(c,actor.halloweenTree,t.time,layoutParty);
     else if(actor.halloweenRock)drawHalloweenRock(c,actor);
     else if(actor.halloweenFixture)drawHalloweenFixture(c,actor,t.time);
-    else if(actor.halloweenGate)drawHalloweenReturnArch(c,actor,t.time);
+    else if(actor.halloweenGate)drawHalloweenReturnArch(c,actor,t.time,layoutParty);
     else if(actor.thanksgivingBuilding)drawThanksgivingBuilding(c,actor,t.time);
     else if(actor.thanksgivingYard)drawThanksgivingYardProp(c,actor,t.time);
     else if(actor.thanksgivingInterior)actor.paint(c);

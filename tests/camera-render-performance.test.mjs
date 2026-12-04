@@ -22,3 +22,24 @@ test('many water tiles use a shared 2D snapshot and issue one shader draw per an
 test('station culling retains every curved platform in all eight headings and rejects distant stations',async()=>{
  const {defaultTrainDesign}=await import('../src/train-design.mjs'),{railwayStations,stationInView,stationPlatformSamples}=await import('../src/railway-station.mjs');const {buildTrainRoute,sampleTrainRoute}=await import('../src/train-track.mjs');const d=defaultTrainDesign(),route=buildTrainRoute(d);d.wildLands=true;d.wildStops=Array.from({length:8},(_,i)=>({id:'heading-'+i,name:'Station '+i,...sampleTrainRoute(route,route.length*i/8)}));const stations=railwayStations(d);assert.equal(stations.length,8);for(const world of stations){for(const p of stationPlatformSamples(world).flatMap(q=>[q.near,q.far]))assert.ok(stationInView(world,{left:p.x-1,right:p.x+1,top:p.y-1,bottom:p.y+1}));assert.equal(stationInView(world,{left:100000,right:101000,top:100000,bottom:101000}),false);}
 });
+
+test('landmark culling preserves every visible subject after a layout edit',async()=>{
+ const {wildLandsDesign}=await import('../src/wild-lands.mjs');
+ const {wildBuildingSubjects,wildLandmarkBuildings}=await import('../src/wild-landmark-buildings.mjs');
+ const design=wildLandsDesign();
+ const house=wildLandmarkBuildings(design).find(h=>h.furniture.length);
+ const asset=house.furniture.find(o=>o.kind!=='rug'&&o.rainPart!=='stair');
+ const original={x:asset.x,y:asset.y};
+ const visible=(q,b)=>q.x>b.left-200&&q.x<b.right+200&&q.y>b.top-200&&q.y<b.bottom+200;
+ function check(b,revision){
+  const expected=wildBuildingSubjects(design).filter(q=>visible(q,b));
+  assert.deepEqual(wildBuildingSubjects(design,b,revision).filter(q=>visible(q,b)),expected);
+  return expected;
+ }
+ try{
+  const b={left:29900,right:30100,top:29900,bottom:30100};
+  assert.equal(check(b,0).length,0);
+  Object.assign(asset,{x:30000,y:30000});
+  assert.ok(check(b,1).some(q=>q.wildBuildingAsset===asset));
+ }finally{Object.assign(asset,original);}
+});

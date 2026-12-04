@@ -16,11 +16,11 @@ function includeMeadowField(result){
  return result;
 }
 async function meadow(x,y,seed=42){const key=[t.design.activeRoom||'surface',x,y,seed].join(':');let image=meadowCache.get(key);if(!image){const {paintPixelMeadow}=await import('./pixel-meadow.mjs');image=paintPixelMeadow({seed,trainTest:t,generatedEnvironment:'forest',environment:'forest',mapMode:'boundless',forestLandscape:{seed}},x,y).transferToImageBitmap();meadowCache.set(key,image);if(meadowCache.size>256){const first=meadowCache.keys().next().value;meadowCache.get(first).close();meadowCache.delete(first);}}return image;}
-const sentWorlds=new Set(),sentForest=new Set();
+const sentWorlds=new Set(),sentPrepared=new Set(),sentForest=new Set();
 self.onmessage=async({data:j})=>{try{
  if(j.kind==='init'){
   initialization=import('./train-track.mjs').then(({buildTrainRoute})=>{
-   t={design:j.design,route:buildTrainRoute(j.design),otherRoutes:j.design.routes.filter(r=>r.id!==j.design.activeRoute).map(r=>buildTrainRoute(j.design,r.id)),streamDisabled:true,time:0,viewZoom:1};
+   t={design:j.design,route:buildTrainRoute(j.design),otherRoutes:j.design.routes.filter(r=>r.id!==j.design.activeRoute).map(r=>buildTrainRoute(j.design,r.id)),streamDisabled:true,prepareWorkerRegions:true,time:0,viewZoom:1};
   });
   await initialization;return;
  }
@@ -85,5 +85,15 @@ self.onmessage=async({data:j})=>{try{
   if(!t.forestChunks?.has(cx+':'+cy))railwayForestProps(t,railwayRegionInterior(cx,cy));
   drawRailwayForestFloor(c,t,bounds,0);
  }}}
- const result=includeMeadowField({key:j.key,baseGrass,worlds:t.wildNativeWorlds?[...t.wildNativeWorlds].filter(([k])=>!sentWorlds.has(k)&&sentWorlds.add(k)).map(([k,r])=>[k,{cx:r.cx,cy:r.cy,biome:r.biome,props:r.accepted||r.props,accepted:r.accepted,world:{seed:r.world.seed,terrain:r.world.terrain,environment:r.world.environment,generatedEnvironment:r.world.generatedEnvironment}}]):null,forest:t.forestChunks?[...t.forestChunks].filter(([k])=>!sentForest.has(k)&&sentForest.add(k)):null});if(canvas){result.bitmap=canvas.transferToImageBitmap();self.postMessage(result,[result.bitmap,...baseGrass.map(item=>item.data.buffer)]);}else self.postMessage(result);
+ const newWorlds=t.wildNativeWorlds?[...t.wildNativeWorlds].filter(([key,r])=>!sentWorlds.has(key)||r.prepared&&!sentPrepared.has(key)):[];
+ const worlds=[];
+ if(newWorlds.length){
+  for(const [key,r] of newWorlds){
+   sentWorlds.add(key);
+   const prepared=r.prepared;
+   if(prepared)sentPrepared.add(key);
+   worlds.push([key,{cx:r.cx,cy:r.cy,biome:r.biome,props:r.accepted||r.props,accepted:r.accepted,prepared,world:{seed:r.world.seed,terrain:r.world.terrain,environment:r.world.environment,generatedEnvironment:r.world.generatedEnvironment}}]);
+  }
+ }
+ const result=includeMeadowField({key:j.key,baseGrass,worlds,forest:t.forestChunks?[...t.forestChunks].filter(([k])=>!sentForest.has(k)&&sentForest.add(k)):null});if(canvas){result.bitmap=canvas.transferToImageBitmap();self.postMessage(result,[result.bitmap,...baseGrass.map(item=>item.data.buffer)]);}else self.postMessage(result);
  }catch(e){self.postMessage({key:j.key,error:String(e.stack||e)});}};

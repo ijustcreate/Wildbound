@@ -1,3 +1,5 @@
+import {paintActorContact,lootHover} from './ground-contact-art.mjs';
+import {playCollectFeedback} from './gameplay-fx.mjs';
 import {ITEMS} from './items.mjs';
 import {givePickup} from './inventory-containers.mjs';
 import {actionInputLabel} from './action-prompts.mjs';
@@ -21,7 +23,7 @@ export function collectRoomLoot(game,p,items,item) {
   items.splice(index,1);
   p.pickupTime=.42;
   p.pickupItem=item.type;
-  game.onSound?.('loot',p);
+  playCollectFeedback(game,item,p);
   game.persist?.();
   return true;
 }
@@ -32,12 +34,7 @@ export function roomLootPrompt(game,p,item) {
   return `${actionInputLabel(game,p,'interact')} · Collect ${stolenHeartName(item)||ITEMS[item.type]?.name||item.type}`;
 }
 
-export function drawRoomLootItem(c,item,size=12) {
-  c.save();
-  c.fillStyle='#0a211c80';
-  c.beginPath();
-  c.ellipse(item.x,item.y+2,size*.55,size*.2,0,0,Math.PI*2);
-  c.fill();
-  drawItem(c,item.type,item.x,item.y-3,size);
-  c.restore();
+export function drawRoomLootItem(c,item,size=12,time=0) {
+  paintActorContact(c,{x:item.x,y:item.y+2,rx:size*.45,ry:size*.16,alpha:.33});
+  drawItem(c,item.type,item.x,item.y-3-lootHover(item,time)*size/24,size);
 }

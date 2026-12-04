@@ -159,6 +159,9 @@ test('Actual enter/explore/chest/exit preserves the original expedition and new 
     g.loot.push({id: 70001, x: 300, y: 310, type: 'stone', qty: 3});
     const refs = [g.terrain, g.scenery, g.house, g.enemies, g.loot, g.explored], before = outer(g), anchor = {x: p.x, y: p.y};
     assert.equal(interactOldWell(g, p), true); assert.equal(wellForPlayer(g, p), d);
+    // This traversal drives only player input. Clear living blockers so its fixed
+    // tile-center route measures terrain, exploration, loot and return state.
+    d.well.enemies=[];
     const explored = d.well.explored.length;
     for (const r of d.well.rooms) walkTunnel(g, p, {x: (r.x + Math.floor(r.w / 2)) * 16 + 8, y: (r.y + Math.floor(r.h / 2)) * 16 + 8});
     assert.ok(d.well.explored.length > explored + 150);
@@ -378,4 +381,15 @@ test('Actual Attack release casts a charged offhand healer and retains damaging 
   const count = d.well.bolts.length;
   // The offhand key remains an inventory action; it cannot trigger another cast.
   g.tickAdventure(.05, {keyboard: {offhand: true}}); assert.ok(d.well.bolts.length <= count);
+});
+
+test('well encounters block walking through a solid enemy but allow spectral overlap',()=>{
+  const {g,p,d}=setup();enterOldWell(g,p,d);
+  Object.assign(p,{roomX:60,roomY:70});
+  d.well.enemies=[{kind:'skeleton',x:77,y:70,hp:40}];
+  press(g,p,{x:1},.1);
+  assert.ok(p.roomX<=63);
+  d.well.enemies[0].kind='ghost';
+  press(g,p,{x:1},.1);
+  assert.ok(p.roomX>68);
 });

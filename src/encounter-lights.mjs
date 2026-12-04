@@ -12,7 +12,7 @@ const validColor=value=>typeof value==='string'&&/^#[\da-f]{6}$/i.test(value);
 // A few graveyard bosses carry small, colored lights that reach actors and the
 // cemetery fog. They follow active encounters and vanish with the boss.
 export function encounterLightSources(game,room=null){
- if(!room&&game?.generatedEnvironment==='forest')return encounterCampfires(game).map(fire=>({
+ if(!room&&game?.generatedEnvironment==='forest')return [...encounterCampfires(game),...(game.scenery||[]).filter(p=>p.kind==='wild_campsite'&&(p.fireUntil||0)>(game.time||0))].map(fire=>({
   x:fire.x,y:fire.y,height:20,radius:150,intensity:.91,color:'#ffad4c',owner:`camp:${fire.id}`,
  }));
  if(room||game?.generatedEnvironment!=='graveyard'||!(game.eventTime>0))return [];

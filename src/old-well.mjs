@@ -1,3 +1,8 @@
+import {meleeProfile,meleeCanHit} from './melee-geometry.mjs';
+import {paintRoomContact,lootHover} from './ground-contact-art.mjs';
+import {mitigatedHit} from './combat-fairness.mjs';
+import {applyZombieBite,resolveHardcoreDeath} from './hardcore-characters.mjs';
+import {bodyStepClear,relieveRoomOverlap,roomContacts} from './enemy-separation.mjs';
 import {spellTransition} from './portal-transition.mjs';
 import {catchChocolateFrog} from './chocolate-frogs.mjs';
 import {drawDungeonDecor} from './dungeon-decor.mjs';
@@ -107,12 +112,12 @@ export function wellTunnelBlocked(s, x, y, radius = 6) {
   }
   return false;
 }
-function moveInTunnels(s, a, dx, dy, radius = 6) {
+function moveInTunnels(s, a, dx, dy, radius = 6, bodies=[]) {
   const start = {x: a.x, y: a.y};
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 4));
   for (let n = 0; n < steps; n++) {
-    if (!wellTunnelBlocked(s, a.x + dx / steps, a.y, radius)) a.x += dx / steps;
-    if (!wellTunnelBlocked(s, a.x, a.y + dy / steps, radius)) a.y += dy / steps;
+    if (bodyStepClear(bodies,a,a.x+dx/steps,a.y) && !wellTunnelBlocked(s, a.x + dx / steps, a.y, radius)) a.x += dx / steps;
+    if (bodyStepClear(bodies,a,a.x,a.y+dy/steps) && !wellTunnelBlocked(s, a.x, a.y + dy / steps, radius)) a.y += dy / steps;
   }
   return distance(a, start);
 }
@@ -337,8 +342,8 @@ function attackInWell(g, p, s, input, charge = 0, slot = 'hand1') {
     s.bolts.push({x: p.roomX, y: p.roomY - 4, vx: aimX / len * 170, vy: aimY / len * 170,
       life: 1.1, damage, owner: p.id, room: p.room, slot, magic: !!weapon.magic, patronusWand:isPatronusWand(p.equipment?.[slot])});
   } else for (const e of s.enemies) {
-    const from = roomPoint(p), dx = e.x - from.x, dy = e.y - from.y, d = Math.hypot(dx, dy);
-    if (e.hp > 0 && (s.theme !== 'mausoleum' || cryptEnemyCanBeHit(e)) && d < 40 && (d < 12 || (dx * aimX + dy * aimY) / (d * len) > .1) && tunnelSight(s, from, e)) {
+    const from={...roomPoint(p),faceX:aimX/len,faceY:aimY/len};
+    if (e.hp > 0 && (s.theme !== 'mausoleum' || cryptEnemyCanBeHit(e)) && meleeCanHit(from,e,meleeProfile(p),point=>tunnelSight(s,from,point))) {
       hitWellEnemy(g, s, e, damage, p);
       if (s.theme === 'mausoleum' && e.hp > 0 && weapon?.meleeBurn) {
         ignite(e, weapon.meleeBurn.duration, weapon.meleeBurn.damage); e.burnOwner = p.id;
@@ -368,9 +373,11 @@ export function oldWellRoomStep(g, p, input, dt) {
   if(!input.interact && (!d.mausoleum || !input.use))p.wellExitArmed=true;
   dt = clamp(Number(dt) || 0, 0, .2);
   p.wellAttackCooldown = Math.max(0, (p.wellAttackCooldown || 0) - dt);
+  const bodies=roomContacts(g,p,d.id,s.enemies);
+  relieveRoomOverlap(g,p,bodies,(x,y)=>wellTunnelBlocked(s,x,y),dt);
   const a = roomPoint(p), ix = clamp(input.x || 0, -1, 1), iy = clamp(input.y || 0, -1, 1), norm = Math.max(1, Math.hypot(ix, iy));
   const speed=133*(p.field?.boon==='scout'?1.12:1)*(1+stat(p,'speedBonus'));
-  const moved = moveInTunnels(s, a, ix / norm * speed * dt, iy / norm * speed * dt);
+  const moved = moveInTunnels(s, a, ix / norm * speed * dt, iy / norm * speed * dt,6,bodies);
   p.roomX = a.x; p.roomY = a.y; p.roomMoving = moved > 0; p.roomStep = (p.roomStep || 0) + moved * .13;
   p.walking=moved>0&&Math.hypot(ix,iy)<.6;
   if (moved) {p.faceX = ix / norm; p.faceY = iy / norm;}
@@ -478,16 +485,18 @@ export function tickOldWells(g, dt, inputs={}) {
       const target = roomPoint(p), goal = tunnelWaypoint(s, e, target), len = distance(e, goal) || 1;
       e.faceX = (goal.x - e.x) / len; e.faceY = (goal.y - e.y) / len;
       if (distance(e, target) > 17) {
-        const moved = moveInTunnels(s, e, e.faceX * Math.min(len, e.speed * dt), e.faceY * Math.min(len, e.speed * dt), 5);
+        const moved = moveInTunnels(s, e, e.faceX * Math.min(len, e.speed * dt), e.faceY * Math.min(len, e.speed * dt), 5,roomContacts(g,e,d.id,s.enemies));
         e.moving = moved > 0; e.step += moved * .13;
       }
       if (distance(e, target) < 23 && e.cooldown <= 0 && tunnelSight(s, e, target)) {
         if (e.state !== 'windup') {e.state = 'windup'; e.attack = .45;}
         else if (e.attack <= 0) {
           e.cooldown = 1.3; e.state = 'hunt';
-          if (!(p.invuln > 0) && !p.invincible) {
-            const damage = g.difficulty === 'gentle' ? 1 : Math.max(1, e.damage - stat(p, 'armor'));
-            p.hp = Math.max(0, p.hp - (p.blocking ? Math.ceil(damage / 3) : damage));
+          if (!(p.invuln > 0) && !p.invincible && p.fate!=='ghost') {
+            const difficulty=p.hardcore?'wild':g.difficulty;
+            const damage=mitigatedHit(p.blocking?e.damage/3:e.damage,stat(p,'armor'),difficulty);
+            if(e.kind==='zombie')applyZombieBite(p,difficulty);
+            p.hp=Math.max(0,p.hp-damage);resolveHardcoreDeath(g,p);
             p.invuln = .7; p.hit = .2; g.onSound?.('hit', p);
           }
           if (p.hp <= 0) leaveOldWell(g, p);
@@ -647,18 +656,20 @@ export function drawOldWellRoom(c, g, p, animator = null, view=WELL_VIEW) {
   rect(c, ch.x - 8, ch.y - 11, 2, 14, '#d2ba79'); rect(c, ch.x + 6, ch.y - 11, 2, 14, '#d2ba79');
   rect(c, ch.x - 2, ch.y - 6, 4, 4, '#edcf80');
   for (const drop of s.drops) {
-    if(drop.manualPickup&&c.drawImage)drawRoomLootItem(c,drop);
-    else rect(c,drop.x-2,drop.y-2,4,4,ITEMS[drop.type]?.color||'#eac093');
+    if(drop.manualPickup&&c.drawImage)drawRoomLootItem(c,drop,12,g.time);
+    else rect(c,drop.x-2,drop.y-2-lootHover(drop,g.time||0)*.5,4,4,ITEMS[drop.type]?.color||'#eac093');
   }
   for (const e of s.enemies.filter(e => e.hp > 0)) if (known.has(tileIndex(s, Math.floor(e.x / 16), Math.floor(e.y / 16)))) {
+    if(animator)paintRoomContact(c,e,creatureRenderSize(e.kind));
     if(animator)animator.draw(c,{...e,room:d.id},g.time||0,creatureRenderSize(e.kind));else drawCaveCreature(c,e,g.time||0);
   }
-  if(animator)for(const a of activePatronuses(g,d.id))animator.draw(c,a,g.time,40);
+  if(animator)for(const a of activePatronuses(g,d.id)){paintRoomContact(c,a,40);animator.draw(c,a,g.time,40);}
   for (const b of s.bolts) {
     if (b.healing) drawMagicBolt(c, b);
     else rect(c, b.x - 2, b.y - 2, b.magic ? 4 : 5, 2, b.magic ? '#b9eadd' : '#e7c47d');
   }
   for (const q of g.players.filter(q => q.room === d.id)) {
+    if(animator)paintRoomContact(c,q,PLAYER_RENDER_SIZE,q.roomX,q.roomY);
     if (animator) animator.draw(c, {...q, x: q.roomX, y: q.roomY, moving: q.roomMoving, step: q.roomStep}, g.time, PLAYER_RENDER_SIZE);
     else {rect(c, q.roomX - 4, q.roomY - 14, 8, 12, q.color || '#87b8f2'); rect(c, q.roomX - 3, q.roomY - 19, 6, 6, '#e2bc88');}
     if (q.attack > 0) rect(c, q.roomX + (q.faceX || 1) * 12, q.roomY - 8 + (q.faceY || 0) * 10, 8, 2, '#edd7b0');

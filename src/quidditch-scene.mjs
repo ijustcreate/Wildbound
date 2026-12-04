@@ -2,7 +2,7 @@ import {dismountBroom} from './broom-mount.mjs';
 import {playerInput} from './inventory-input.mjs';
 import {spellTransition} from './portal-transition.mjs';
 import {switchPartitionedExpeditionLayer} from './expedition-player-layers.mjs';
-import {QUIDDITCH_ROOM,QUIDDITCH_ARRIVAL,QUIDDITCH_RETURN,QUIDDITCH_RACK,QUIDDITCH_TEAMS,PITCH_FLIGHT_MIN,PITCH_FLIGHT_MAX,quidditchFieldBlocked} from './quidditch-layout.mjs';
+import {QUIDDITCH_ROOM,QUIDDITCH_ARRIVAL,QUIDDITCH_RETURN,QUIDDITCH_RACK,QUIDDITCH_BOARD,QUIDDITCH_TEAMS,PITCH_FLIGHT_MIN,PITCH_FLIGHT_MAX,quidditchFieldBlocked} from './quidditch-layout.mjs';
 import {createQuidditchMatch,advanceQuidditchMatch,quidditchAction,quidditchPrompt} from './quidditch-match.mjs';
 import {clearGardenCats} from './diagon-garden-cats.mjs';
 import {nearbyQuidditchTalker,openQuidditchDialogue} from './quidditch-dialogue.mjs';
@@ -16,6 +16,7 @@ import {tickWingFlight} from './wing-flight.mjs';
 import {updateAimFacing} from './ranged-aim.mjs';
 import {tickPlayerIce} from './frost-prison.mjs';
 import {inTwilightReality} from './twilight-reality.mjs';
+import {addQuidditchFlight,recordQuidditchEvent} from './quidditch-records.mjs';
 
 export {QUIDDITCH_COACH,quidditchCoachActor} from './quidditch-dialogue.mjs';
 
@@ -86,6 +87,7 @@ export function visitQuidditchPitch(g,p,returnPoint){
  clearGardenCats(g);
  t.quidditchReturn={x:returnPoint.x,y:returnPoint.y+12};
  t.quidditch=createQuidditchMatch({players:g.players,seed:g.seed||1});
+ t.quidditch.sessionId=g.nextId++;
  if(!switchPartitionedExpeditionLayer(g,QUIDDITCH_ROOM)){
   enterPitchLoot(g);
   t.design.activeRoom=QUIDDITCH_ROOM;
@@ -116,6 +118,7 @@ export function leaveQuidditchPitch(g){
 function matchFor(g){const t=g.trainTest;return t.quidditch??=createQuidditchMatch({players:g.players,seed:g.seed||1});}
 export function quidditchScenePrompt(g,p){
  if(!inQuidditch(g)||p.hp<=0||p.ui)return '';
+ if(nearby(p,QUIDDITCH_BOARD,74))return 'READ THE QUIDDITCH BULLETIN BOARD';
  if((p.jumpHeight||0)<52&&nearby(p,QUIDDITCH_RETURN,41))return 'PORTKEY TO DIAGON ALLEY';
  if(!p.broomMount&&nearby(p,QUIDDITCH_RACK,48))return 'BORROW A PRACTICE BROOM';
  const action=quidditchPrompt(matchFor(g),p,g.players);
@@ -126,6 +129,10 @@ export function quidditchScenePrompt(g,p){
 
 export function interactQuidditchScene(g,p){
  if(!inQuidditch(g)||p.hp<=0||p.ui)return false;
+ if(nearby(p,QUIDDITCH_BOARD,74)){
+  p.ui={quidditchBoard:true,tab:'record',selection:0,ownerDevice:p.device};p.consumeInput=true;
+  return true;
+ }
  if((p.jumpHeight||0)<52&&nearby(p,QUIDDITCH_RETURN,41))return leaveQuidditchPitch(g);
  if(!p.broomMount&&nearby(p,QUIDDITCH_RACK,48)){
   p.broomMount={item:{type:'flying_broom',qty:1},time:0};p.quidditchLoaner=true;
@@ -162,8 +169,10 @@ function movePitchPlayer(g,p,input,dt,staggered){
  recoverPitchFooting(g,p);
  const speed=motion.speed*(staggered?.38:1);
  const stride=!p.broomMount&&!p.dashTime&&!p.dashRecovery?jumpMotion(p,motion.x,motion.y,speed,dt):null;
+ const oldX=p.x,oldY=p.y;
  const moved=g.moveActor(p,stride?.dx??motion.x*speed*dt,stride?.dy??motion.y*speed*dt,!!p.broomMount);
  p.moveSpeed=moved/Math.max(dt,.001);
+ if(p.broomMount)addQuidditchFlight(p,Math.hypot(p.x-oldX,p.y-oldY));
 }
 
 export function tickQuidditchScene(g,dt,inputs){
@@ -217,6 +226,7 @@ export function tickQuidditchScene(g,dt,inputs){
  for(const event of match.events)if(event.id>=firstEvent){
   const sounds={open:'door',throw:'swing','quaffle-caught':'pickup','quaffle-stolen':'pickup','quaffle-knocked-loose':'hit',
    'bludger-swatted':'hit',goal:'confirm',stagger:'hit','snitch-caught':'magic','snitch-stolen':'magic',finish:'win'};
+  recordQuidditchEvent(g,match,event);
   if(sounds[event.type])g.onSound?.(sounds[event.type],event);
   if(event.type==='finish'){
    const result=match.winner==='tie'?'The match ends in a draw.':`${QUIDDITCH_TEAMS[match.winner].name} wins the match!`;

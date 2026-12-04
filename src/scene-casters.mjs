@@ -1,3 +1,4 @@
+import {groundLight} from './ground-contact-art.mjs';
 import {propLightGeometry} from './world-lighting.mjs';
 import {treeType} from './forest-tree-art.mjs';
 import {BOARD_TABLE} from './board-table.mjs';
@@ -53,7 +54,7 @@ export function prepareWorldShadowFrame(game, {shareRegions = false} = {}) {
  }
  for (const group of [game.players, game.followers, game.enemies, game.questNpcs, game.villagers, game.ghosts]) {
   for (const actor of group || []) {
-   if (!actor || actor.room || actor.hp === 0 || actor.swimming) continue;
+   if (!actor || groundLight(actor) || actor.room || actor.hp === 0 || actor.swimming) continue;
    const kind = String(actor.kind || 'actor').toLowerCase();
    const shape = actor.shadowShape || (kind === 'golem' ? 'golem'
     : /bat|crow|raven|wasp|bee|tsetse/.test(kind) ? 'bird'
@@ -67,7 +68,7 @@ export function prepareWorldShadowFrame(game, {shareRegions = false} = {}) {
   }
  }
  for (const pet of hunterPets(game)) {
-  if (!pet.room && Number.isFinite(pet.x)) {
+  if (!groundLight(pet) && !pet.room && Number.isFinite(pet.x)) {
    casters.push({...pet, shadowDynamic:true, shadowHeight:Math.max(18,pet.shadowHeight || pet.roostHeight || 38), radius:13});
   }
  }

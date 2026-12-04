@@ -87,7 +87,21 @@ export function railwayStream(t){
   if(data.railField)t.meadowRailField=data.railField;
   if(data.worlds?.length){
    s.generation++;t.wildNativeWorlds??=new Map();
-   for(const [key,value] of data.worlds)if(!t.wildNativeWorlds.has(key))t.wildNativeWorlds.set(key,value);
+   for(const [key,value] of data.worlds){
+    const existing=t.wildNativeWorlds.get(key);
+    if(existing&&!value.prepared)continue;
+    // Terrain may have arrived first. Preserve any live prop identities if the
+    // main thread has already accepted and indexed that earlier record.
+    const record=existing?.accepted?existing:value;
+    t.wildNativeWorlds.set(key,record);
+    if(value.prepared){
+     (s.regionActivation??=new Map()).set(key,record);
+     const cell=key.slice(0,key.indexOf(':'))+':'+value.cx+':'+value.cy;
+     const byCell=s.sceneryByCell??=new Map();
+     if(!byCell.has(cell))byCell.set(cell,new Map());
+     byCell.get(cell).set(key,record);
+    }
+   }
   }
   if(data.forest?.length){
    t.forestChunks??=new Map();

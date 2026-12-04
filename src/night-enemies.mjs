@@ -38,7 +38,7 @@ const specs = [
 const warnings = {
   scorpion_boss:['A crowned tail rises from the sand.\nSmall pincers answer its command.','The matriarch leads four desert scorpions. Leave the marked tail-strike circle, avoid the front pincers and attack during recovery.'],
   werewolf:['Claws wake where the shadows lie.\nThree rough voices split the sky.','Werewolves howl before leaping toward a locked position. Step aside, then strike while they recover.'],
-  squashling:['A lantern grins beneath the moon.\nThe tangled roots will follow soon.','Some cemetery pumpkins awaken when approached. Dodge their warned vine lashes, then strike while they recover.'],
+  squashling:['A lantern grins beneath the moon.\nThe tangled roots will follow soon.','Some cemetery pumpkins awaken when gathered. Dodge their warned vine lashes, then strike while they recover.'],
   fox:['Copper tails weave through the fern.\nSmall sharp teeth wait their turn.','Foxes warn before biting, then pause to recover. Wild forest foxes stay peaceful until provoked.'],
   night_stalker: ['The leaves lie still. The footsteps creep.\nSomething hungry will not sleep.', 'Listen for footsteps. Light reveals the stalker and drives it back; dodge its warned pounce.'],
   carrion_pack: ['A wounded trail, a hungry ring.\nStay close to those still breathing.', 'The pack follows wounded explorers. Guard anyone helping a downed friend.'],

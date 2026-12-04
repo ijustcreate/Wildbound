@@ -1,3 +1,5 @@
+import {requestCampSleep} from './camp-sleep.mjs';
+import {claimSkiff,tickSkiffEncounter,useCharonDeed} from './void-skiff.mjs';
 import {spellTransition} from './portal-transition.mjs';
 import {samePirateCombatFloor} from './pirate-combat-floor.mjs';
 import {launchStarfall,tickStarfall} from './redwood-starfall.mjs';
@@ -9,11 +11,12 @@ import {actionFeedback} from './action-feedback.mjs';
 import {interactShadowPassage} from './shadow-passages.mjs';
 import {updateSwordChargePolish} from './sword-charge-state.mjs';
 import {catchChargeGuard,raiseCounterGuard} from './counterattack.mjs';
-import {emitGameplayFx} from './gameplay-fx.mjs';
+import {emitGameplayFx,playCollectFeedback} from './gameplay-fx.mjs';
 import {useChocolateFrog} from './train-students.mjs';
 import {collectNocturneDarkWizardLoot,dropNocturneDarkWizardLoot} from './nocturne-dark-wizards.mjs';
 import {collectNocturneBossLoot,dropNocturneBossLoot} from './nocturne-boss.mjs';
 import {recordWildBiomeDefeat} from './wild-biome-spawns.mjs';
+import {quidditchBoardAction} from './quidditch-records.mjs';
 import {dropWildSlimeHollowLoot,recordWildSlimeHollowPickup} from './wild-slime-hollow.mjs';
 import {smokeMonsterProjectileHit} from './smoke-monster.mjs';
 import {hitGreyhavenArrow} from './greyhaven-outlaws.mjs';
@@ -116,6 +119,7 @@ import {sightRadius, emitNoise} from './night-cycle.mjs';
 import {cutLivingVines,releaseCritter} from './living-ecosystem.mjs';
 import {summonEmporiumOwl} from './station-owls.mjs';
 import {lightTorchFire} from './night-equipment.mjs';
+import {CROWN,descendCrown} from './rainwheel-temple.mjs';
 import {templeRoomStep,summonTempleTigers} from './temple.mjs';
 import {interactIce} from './ice-world.mjs';
 import {clearShot,findPath} from './navigation.mjs';
@@ -133,6 +137,8 @@ import {
 import { clearSlot } from "./items.mjs";
 import {dropHolidayWolfLoot,useHolidayItem} from './holiday-world.mjs';
 import {refreshVitals} from './items.mjs';
+import {interactCampsite} from './wild-campsite.mjs';
+import {useVoidCrystal} from './void-moonveil-quest.mjs';
 import {socketAction} from './socket-workshop.mjs';
 import {tickSalvage} from './salvage.mjs';
 import {
@@ -304,6 +310,7 @@ export const adventureMethods = {
     this.sealTime = 0;
     this.roll = null;
     this.message(p.name + " calls WILDBOUND!");
+    this.onSound("wildboundCall",p);
     this.onSound("win");
     return true;
   },
@@ -369,6 +376,7 @@ export const adventureMethods = {
     Object.assign(this, generateWorld(this.seed, env));
     this.boundlessLoadedChunks=[];
     this.templeTigersSummoned = false;
+    this.rainwheelTemple=null;this.templeLoot=[];
     this.templeBolts=[];
     this.generatedEnvironment = env;
     initializeBoundlessWorld(this,{fresh:true});
@@ -447,7 +455,7 @@ export const adventureMethods = {
       const near=this.loot.find(l=>l.type===type&&!l.railwaySurface&&!l.surfaceEmbedded&&Math.hypot(l.x-x,l.y-y)<24);
       return arrowDrop(this,{...(near?{x:near.x,y:near.y}:lootSpot(this,x,y)),type,...metadata},qty,source);
     }
-    const position = metadata.railwaySurface
+    const position = type==='void_moonshard'?{x,y}:metadata.railwaySurface
       ? {x,y,railwaySurface:metadata.railwaySurface,railwayLootLift:metadata.railwayLootLift}
       : lootSpot(this, x, y);
     const item = {
@@ -554,6 +562,7 @@ export const adventureMethods = {
     actionFeedback(this,p,{key:'inventory-full',text:'Bag full · make space to collect',kind:'failure'});
   },
   collect(p, l, quick = false) {
+    if(p.fate==='ghost')return false;
     if (!l || !this.loot.includes(l) || !canReachRailwayLoot(p,l) || dist(p, l) > 65 + stat(p, "magnet"))
       return false;
     const skill=ITEMS[l.type]?.skillScroll;
@@ -573,15 +582,16 @@ export const adventureMethods = {
         p,
         p.inventory.findIndex((i) => i?.type === l.type),
       );
-    this.onSound("loot",p);
     const controlled=controlledFollower(this,p),april=controlled?.villagerId==='april';
     const looter=april?controlled:p;
+    playCollectFeedback(this,l,looter,p);
     looter.pickupTime = 0.42;
     looter.pickupItem = l.type;
     if (!april&&["unique", "legendary"].includes(ITEMS[l.type]?.rarity)) looter.foundUnique = 1.1;
     if(april){p.pickupTime=0;p.foundUnique=0;}
     this.loot = this.loot.filter((i) => i !== l);
     collectNocturneDarkWizardLoot(this,p,l);
+    claimSkiff(this,p,l);
     collectNocturneBossLoot(this,p,l);
     recordWildSlimeHollowPickup(this,l);
     actionFeedback(this,p,{key:l.type,text:stolenHeartName(l)||ITEMS[l.type]?.name||l.type,quantity:l.qty||1});
@@ -676,6 +686,7 @@ export const adventureMethods = {
     if (p.hp <= 0 || p.room || dist(p, door) > 26) return false;
     spellTransition(this,p);
     p.room = door.id;
+    if(door.id==='temple-upper'){p.rainwheelNote='The valley is dry, but water still roars above. Search the expedition desk and the jade chest.';p.rainwheelNoteUntil=this.time+7;}
     p.roomX = 160;
     p.roomY = 158;
     p.roomMoving = false;
@@ -697,6 +708,7 @@ export const adventureMethods = {
   leaveRoom(p, forced = false) {
     const d = this.portals.find((d) => d.id === p.room);
     if (!d) return;
+    if(p.room===CROWN&&!forced&&p.hp>0){descendCrown(this,p);return true;}
     if(d.oldWell){
       if(!forced&&p.hp>0&&p.wellExitArmed===false){this.message(d.mausoleum?'Release Interact after descending, then use the entrance stairs.':'Release Interact after descending, then use the rope to climb out.');return false;}
       if(!forced&&p.hp>0&&Math.hypot(p.roomX-d.well.exit.x,p.roomY-d.well.exit.y)>=36){this.message(d.mausoleum?'Find the entrance stairs and use Interact to return.':'Find the shaft of light and climb the rope to return.');return false;}
@@ -723,6 +735,7 @@ export const adventureMethods = {
     this.persist();
   },
   openInventory(p, storage = null) {
+    if(p.fate==='ghost'&&storage)return false;
     cancelRobotRepair(p);
     this.onSound("inventory",p);
     if(storage==='starter')emitGameplayFx(this,'chest',p,{targetId:p.id});
@@ -739,6 +752,7 @@ export const adventureMethods = {
     p.charge = 0;
   },
   storageFor(p) {
+    if(p.fate==='ghost')return null;
     if(p.ui?.storage===BANK_LOCKBOX_STORAGE)return bankStorageFor(this,p);
     if(p.ui?.storage==='old-well')return wellForPlayer(this,p)?.well.chest.items||null;
     if(p.ui?.storage==='starter')return starterChestFor(this,p);
@@ -785,12 +799,20 @@ export const adventureMethods = {
     });
   },
   performInventoryAction(p, action) {
+    if((action==='use'||action==='equip')&&p.ui?.panel==='pack'&&p.inventory[p.ui.index]?.type==='phoenix_down_potion'){
+      const target=p.fate==='ghost'?p:this.players.find(q=>q.fate==='ghost'&&q.room===p.room&&Math.hypot(p.x-q.x,p.y-q.y)<65);
+      if(target&&take(p.inventory,'phoenix_down_potion')){target.fate=null;target.fateRevision=Date.now();target.hp=target.maxHp;target.invuln=2;this.message(target.name+' returns to life.');this.persist?.();}
+      return;
+    }
+    const packEquip=action==='use'&&p.ui?.panel==='pack'&&!!ITEMS[p.inventory[p.ui.index]?.type]?.slot;
+    if(p.fate==='ghost'&&(!packEquip&&!['equip','unequip','offhand','equipOffhand','move','swap','sort','close','pick'].includes(action)||p.ui?.storage||p.ui?.shop))return;
     if(npcDialogueAction(this,p,action))return;
     if((action==='use'||action==='equip')&&p.ui?.panel==='pack'&&!p.ui.shop&&p.ui.storage==null&&
-      (usePortableVanKey(this,p,p.ui.index)||useHoverBriefcase(this,p,p.ui.index)))return;
+      (useCharonDeed(this,p,p.ui.index)||usePortableVanKey(this,p,p.ui.index)||useHoverBriefcase(this,p,p.ui.index)))return;
     if (typeof action !== "string") return;
     const u = p.ui;
     if (!u) return;
+    if(u.quidditchBoard){quidditchBoardAction(p,action);return;}
     if(inventoryPetCareAction(u,action))return;
     if(u.wizardCards){
       const album=p.inventory[u.wizardCards.packIndex];
@@ -872,6 +894,10 @@ export const adventureMethods = {
       return;
     }
     if(['use','equip'].includes(action)&&u.panel==='pack'&&!u.shop&&useBroom(this,p,u.index))return;
+    if(['use','equip'].includes(action)&&u.panel==='pack'&&!u.shop&&selected?.type==='void_crystal'){
+      if(!useVoidCrystal(this,p))u.notice='Return your current companion before calling the Moonveil Kit.';
+      return;
+    }
     if(['use','equip'].includes(action)&&u.panel==='pack'&&!u.shop&&ITEMS[selected?.type]?.relic){
       if(protectedItem(p,selected.type)){u.notice='Unlock this item in Field Kit first.';return;}
       const bags=p.inventory.filter(item=>item?.type==='relic_bag');
@@ -1301,7 +1327,7 @@ export const adventureMethods = {
         } else p.sealHold = 0;
         if(p.swimming){p.charge=0;delete p.queuedAttack;}
         if(this.openingBoard&&edge('attack')){this.attack(p);p.charge=0;}
-        if(!sealPriority&&!this.openingBoard&&!p.ui&&!p.interactUsed&&edge('interact')&&interactOverlookChest(this,p)){
+        if(!sealPriority&&!this.openingBoard&&!p.ui&&!p.interactUsed&&edge('interact')&&(requestCampSleep(this,p)||interactCampsite(this,p)||interactOverlookChest(this,p))){
           p.interactUsed=true;p.charge=0;p.doodadAttackConsumed=!!i.attack;
         }
         if(!sealPriority&&!this.openingBoard&&!p.interactUsed&&edge('interact')&&interactShadowPassage(this,p)){p.previousInput={...i};return;}
@@ -1309,6 +1335,9 @@ export const adventureMethods = {
         if(!sealPriority&&!this.openingBoard&&!p.interactUsed&&edge('interact')&&interactHouseLiving(this,p)){p.interactUsed=true;p.charge=0;}
         if(!sealPriority&&!this.openingBoard&&!p.interactUsed&&edge('interact')&&(this.onPocketController?.(p)||interactChicken(this,p))){p.interactUsed=true;p.charge=0;}
         if(!sealPriority&&!this.openingBoard&&!p.interactUsed&&edge('interact')&&openNpcDialogue(this,p)){p.interactUsed=true;p.doodadAttackConsumed=true;}
+        // Harvest patches before generic loot/arrow handling so nearby drops
+        // cannot swallow the cemetery's Interact press.
+        if(!sealPriority&&!this.openingBoard&&!p.interactUsed&&edge('interact')&&pickPumpkin(this,p)){p.interactUsed=true;p.charge=0;}
         if (!sealPriority && !this.openingBoard && !p.interactUsed && edge('interact') && !this.nearbyLoot(p) && !this.nearbyArrow(p)) {
           const opened = !!p.ui||(edge('interact')&&openNpcDialogue(this,p))||(edge('interact')&&interactCreaturePackActor(this,p))||interactGraveyardCat(this,p)||interactOldWell(this,p)||openMerchant(this,p)||openHouseChest(this,p)||openSupplyChest(this,p)||(edge('interact')&&toggleDoor(this,p))||interactIce(this,p)||pickPumpkin(this,p);
           if(opened){p.interactUsed=true;p.charge=0;p.doodadAttackConsumed=!!i.attack;}
@@ -1471,11 +1500,23 @@ export const adventureMethods = {
         if(tickImperioBolt(this,bolt,dt,clearShot))finishMagicBolt(this,bolt,true);
         continue;
       }
-      const targets=bolt.hostile
+      const allTargets=bolt.hostile
         ? [...this.players,...hunterPets(this),...(this.ghosts||[]).filter(p=>p.pet)].filter(p=>!p.room&&!isCharmed(p)&&(p.jumpHeight||0)<24&&samePirateCombatFloor(bolt,p))
         : playerCombatTargets(this,bolt);
+      const targets=bolt.swarm&&bolt.swarmCenter?allTargets.filter(e=>Math.hypot(e.x-bolt.swarmCenter.x,e.y-bolt.swarmCenter.y)<=180):allTargets;
       bolt.age=(bolt.age||0)+dt;
       bolt.life -= dt;
+      if(bolt.telequaryBat){
+        let target=null,nearest=Infinity;
+        for(const e of targets){if(e.hp<=0||e.defeated||e.unattackable||e.practiceTarget||e.friendly||e.neutral||['ally','neutral'].includes(e.faction))continue;
+          const d=dist(e,bolt);if(d<nearest){nearest=d;target=e;}}
+        if(target){const dx=target.x-bolt.x,dy=target.y-bolt.y,speed=300;
+          const swirl=bolt.swarm?Math.sin(bolt.age*8+(bolt.swarmIndex||0)*.8)*.48:0;
+          const a=Math.atan2(dy,dx)+swirl;bolt.vx=Math.cos(a)*speed;bolt.vy=Math.sin(a)*speed;
+        }else if(bolt.swarm&&bolt.swarmCenter){const dx=bolt.x-bolt.swarmCenter.x,dy=bolt.y-bolt.swarmCenter.y,r=Math.hypot(dx,dy)||1,angle=Math.atan2(dy,dx)+.9;
+          const desired=70+(bolt.swarmIndex%5)*18,correction=Math.max(-1,Math.min(1,(desired-r)*.035)),tx=Math.cos(angle)*230-dx/r*correction*180,ty=Math.sin(angle)*230-dy/r*correction*180,n=Math.hypot(tx,ty)||1;
+          bolt.vx=tx/n*245;bolt.vy=ty/n*245;}
+      }
       const steps = Math.max(1, Math.ceil((260 * dt) / 4));
       for (let n = 0; n < steps && bolt.life > 0; n++) {
         bolt.remaining ??= chargedProjectileRange(0);
@@ -1645,7 +1686,10 @@ export const adventureMethods = {
     if(blocked&&stat(p,'guardBreakResist')>0)p.guardWardTime=Math.max(p.guardWardTime||0,.75);
     if(blocked){
       triggerCombatImpact(this,source,p,{kind:'shieldBlock'});
-      emitGameplayFx(this,p.parry>0?'parry':'block',{x:p.x+p.faceX*16,y:p.y+p.faceY*10-20},{angle:Math.atan2(p.faceY,p.faceX)});
+      const dx=(source.x-p.x)/d,dy=(source.y-p.y)/d;
+      p.shieldContactAt=this.time;
+      emitGameplayFx(this,p.parry>0?'parry':'block',{x:(p.room?p.roomX:p.x)+dx*16,y:(p.room?p.roomY:p.y)+dy*10-20,room:p.room},{angle:Math.atan2(dy,dx)});
+      if(!p.room&&!p.jumpHeight)emitGameplayFx(this,'debris',{x:p.x-dx*8,y:p.y-dy*5},{scale:.13,life:.16});
     }
     return caught ? 'caught' : blocked;
   },
@@ -1709,6 +1753,20 @@ export const adventureMethods = {
     const origin=rangedLaunchOrigin(p,this.time,'magic',{slot,size:rangedRenderSize(this)});
     const aim = aimedDirection(this, p, origin, 0.18);
     const damage=Math.round((def.damage+stat(p,'damageBonus')+stat(p,'spellDamage'))*(1+strength)*Math.max(.1,comboDamage||1));
+    if(def.telequaryBatWand){
+      const count=strength>.28?Math.min(15,2+Math.floor(strength*13)):1;
+      const center={x:origin.x+aim.x*180,y:origin.y+aim.y*180};
+      if(count>1)this.effects.push({x:center.x,y:center.y,radius:180,color:'#70f64b',life:.9,duration:.9,telequaryCircle:true});
+      for(let i=0;i<count;i++){
+        const angle=Math.atan2(aim.y,aim.x)+(count===1?0:(i/count)*Math.PI*2),radius=count===1?0:26;
+        this.spells.push({...weaponHitContext(p,slot),owner:p.id,slot,age:0,visualSeed:(p.id+1)*977+Math.round(this.time*1000)+i*61,
+          x:origin.x+Math.cos(angle)*radius,y:origin.y+Math.sin(angle)*radius,
+          vx:Math.cos(angle)*300,vy:Math.sin(angle)*300,life:count===1?3.1:3.5,remaining:360,
+          size:9,damage:count===1?damage:Math.max(7,Math.round(damage*.48)),color:'#72f53e',glow:.22,telequaryBat:true,swarm:count>1,swarmIndex:i,
+          ...(count>1?{swarmCenter:{...center}}:{})});
+      }
+      return true;
+    }
     if(def.redwoodStarfall){
       launchStarfall(this,p,charge,aim,damage,playerCombatTargets(this,p),clearShot);
       return true;
@@ -1818,6 +1876,8 @@ export const adventureMethods = {
     );
   },
   enemyLoot(e) {
+    if(e.skiffCaptain&&this.trainTest?.voidSkiff){const v=this.trainTest.voidSkiff;v.captainDefeated=true;tickSkiffEncounter(this,v);this.persist?.();return;}
+
     if(dropHolidayWolfLoot(this,e))return;
     if(dropWildSlimeHollowLoot(this,e))return;
     if(dropNocturneBossLoot(this,e))return;

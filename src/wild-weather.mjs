@@ -49,6 +49,8 @@ export function wildWeatherAt(g,p){
  const t=g.trainTest,d=t?.design;
  if(!p||p.hp<=0||p.room||p.houseInterior||p.trainRide||p.pirateRide?.level==='hold'||!d?.wildLands||
   d.activeRoom||t.wildLandsOverview||inBayouGoblinHut(p.x,p.y))return clear;
+ const local=t.homesteadBoard?.quests?.find(q=>!q.done&&q.card.weather&&Math.hypot(p.x-q.x,p.y-q.y)<480);
+ if(local)return local.card.weather==='snow'?{snow:.96,rain:0}:{snow:0,rain:.96};
  const cover=overlookSnowCoverage(WILDS_OVERLOOK,p.x,p.y);
  const biome=wildLandsGround(d,p.x,p.y);
  if(cover>=.45||biome==='ice')return {rain:0,snow:biome==='ice' ? .68 : .39+cover*.27};

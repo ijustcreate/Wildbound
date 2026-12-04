@@ -53,7 +53,6 @@ async function buildDesktop() {
       /^\/tests/,
       /^\/dist/,
       /^\/\.git/,
-      /^\/Concept Art Pixel/,
     ],
   });
   if (git('rev-parse', 'HEAD') !== sourceCommit) {

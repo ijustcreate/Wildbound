@@ -7,8 +7,8 @@ export const isRailwayTree=prop=>/(^|_)(tree|palm)(_|$)/.test(prop.kind||'')||re
 export function railwayTreeClear(train,prop,destination=prop){
  const design=train.design;
  if(!design.wildLands||design.activeRoom||!isRailwayTree(prop))return true;
- const size=prop.size||64;
- const rootOffset=Number.isFinite(prop.rootY)?prop.rootY-prop.y:size*(prop.kind==='palm'?.19:.35);
+ const size=destination.size||prop.size||64;
+ const rootOffset=Number.isFinite(prop.rootY)?prop.rootY-prop.y:(prop.size||64)*(prop.kind==='palm'?.19:.35);
  const rootY=destination.y+rootOffset;
  const rootMargin=Math.min(30,size*.2);
  // Leave a car-length of clear approach beyond the ends of each road bridge.

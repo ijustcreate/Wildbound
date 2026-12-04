@@ -1,3 +1,4 @@
+import {renderedEnemyActors} from './editor-render-visibility.mjs';
 import {drawMinimapPlayer} from './minimap-player.mjs';
 import {drawMinimapTransitionIcon} from './minimap-transition-icon.mjs';
 import {placePlayMap,registerPlayMap} from './play-map-layout.mjs';
@@ -421,7 +422,7 @@ export function drawScoobyCaseScene(renderer,g,w,h,bounds,party,actors,promptFor
  for(const clue of room.clues)paintEvidence(c,room,clue,time);
  c.restore();
  renderer.drawWorldLoot(g,w,h);renderer.drawCombatGround(g,w,h);
- const people=[...party,...actors,...(g.enemies||[])].filter(a=>!a.room&&!a.controlledBy);
+ const people=[...party,...actors,...renderedEnemyActors(g)].filter(a=>!a.room&&!a.controlledBy);
  const companions=expeditionCompanionSubjects(g);
  const subjects=[{exit:true,depth:room.exit.y},...people.map(actor=>({actor,depth:actor.y})),
   ...room.props.map(prop=>({prop,depth:room.origin.y+prop.y})),...companions].sort((a,b)=>a.depth-b.depth);

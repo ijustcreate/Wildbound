@@ -7,6 +7,7 @@ import {WILD_COASTAL_SITES} from './wild-coastal-sites.mjs';
 import {NOTHING_PORTAL,NOTHING_SHORE} from './wildbound-nothing-layout.mjs';
 import {TWILIGHT_LIGHTHOUSE} from './wildbound-twilight-edge.mjs';
 import {NORTH_PYRAMID} from './wildbound-north-desert.mjs';
+import {FOSSIL_HOLLOW} from './fossil-hollow-art.mjs';
 
 export const VEIL_GLAIVE_CHEST=Object.freeze({
  id:'veil-glaive-chest',name:'Veilkeeper’s Chest',x:8816,y:5370,kind:'glaive-chest',room:'shadow',item:'glaive',qty:1,reach:70
@@ -31,6 +32,7 @@ export const WILD_LANDS_SITES=[
  {id:'the-nothing',name:'The Nothing',kind:'landmark',...NOTHING_PORTAL,approach:NOTHING_SHORE},
  {id:'northern-lighthouse',name:'Northern Lighthouse',kind:'landmark',...TWILIGHT_LIGHTHOUSE,approach:{x:TWILIGHT_LIGHTHOUSE.x,y:TWILIGHT_LIGHTHOUSE.y+76}},
  {id:'buried-pyramid',name:'Buried Pyramid',kind:'landmark',...NORTH_PYRAMID,approach:{x:NORTH_PYRAMID.x,y:NORTH_PYRAMID.y+57}},
+ {id:FOSSIL_HOLLOW.id,name:FOSSIL_HOLLOW.name,kind:'landmark',x:FOSSIL_HOLLOW.x,y:FOSSIL_HOLLOW.y},
  {id:'hollow-cache',name:'Smuggler’s Cache',x:8570,y:5500,kind:'wreck-cache',room:HOLLOW_ROOM,item:'stamina_potion',qty:3},
 ];
 function state(t){return t.wildExploration??={discovered:new Set(),opened:new Set(),nextCheck:0};}

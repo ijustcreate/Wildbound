@@ -10,7 +10,7 @@ import {TRAIN_SEATED_PELVIS_HEIGHT} from './train-clips.mjs';
 import {spawnChocolateFrog,CHOCOLATE_FROG_LIMIT} from './chocolate-frogs.mjs';
 import {WIZARD_CARDS} from './wizard-cards.mjs';
 import {WIZARD_CARD_COLLECTION,mergeWizardCardCollection,wizardCardIds} from './wizard-card-collection.mjs';
-import {FRONTIER_PASSENGERS} from './train-frontier-passengers.mjs';
+import {northernCabooseCast} from './train-northern-passengers.mjs';
 import {railServiceForRoute,railServiceOfRide} from './railway-dual-service.mjs';
 
 export const TRAIN_STUDENT_RENDER_SIZE=52;
@@ -39,35 +39,31 @@ export const studentCompartment=(t,cs)=>passengerCompartments(t,cs)[0]??null;
 export function trainStudents(g,cs){
  const t=g.trainTest;if(!t||t.derailed)return [];
  const northern=(cs[0]?.service??t.railService??railServiceForRoute(t.route))==='B';
- const rooms=passengerCompartments(t,cs,northern?3:1),first=rooms[0];
+ if(northern)return northernCabooseCast(g,cs);
+ const rooms=passengerCompartments(t,cs,1),first=rooms[0];
  if(!first)return [];
- const second=rooms[2]??first;
  const [left,right]=first.seats;
- // Leave the tailor's middle compartment open and put each western pair
- // opposite one another. An edited coach with one room uses both cushion ends.
- const spots=northern?
-  [first,second].flatMap((room,group)=>room.seats.map(seat=>({room,seat,offset:seat.h*(group===0&&second===first?-.25:.2)}))):
-  [{room:first,seat:left,offset:-left.h*.25},{room:first,seat:right,offset:0},{room:first,seat:left,offset:left.h*.25}];
+ const spots=[{room:first,seat:left,offset:-left.h*.25},{room:first,seat:right,offset:0},{room:first,seat:left,offset:left.h*.25}];
  // The pose already raises the pelvis above its origin. Align the lower
  // edge of the seated body to the cushion at the actual character scale.
  const seatHeight=TRAIN_SEAT_HEIGHT+2-TRAIN_SEATED_PELVIS_HEIGHT*TRAIN_STUDENT_RENDER_SIZE/48;
- return (northern?FRONTIER_PASSENGERS:TRAIN_STUDENTS).map((student,i)=>{
+ return TRAIN_STUDENTS.map((student,i)=>{
   const {room,seat,offset}=spots[i],local={x:seat.x,y:seat.y+offset};
   const q=trainWorld(room.car,local.x,local.y,seatHeight),a=room.car.a+(seat.facing||0)*Math.PI/2;
-  const appearance=northern?{...DEFAULT_APPEARANCE,...student.appearance}:
-   {...DEFAULT_APPEARANCE,skin:i===1?'#dcaf8c':'#e6bd9c',shirt:'#99969a',pants:'#3c3943',shoes:'#393137',
+  const appearance={...DEFAULT_APPEARANCE,skin:i===1?'#dcaf8c':'#e6bd9c',shirt:'#99969a',pants:'#3c3943',shoes:'#393137',
     hair:student.hair,hairColor:student.hairColor,face:student.face,eyeColor:student.eyeColor};
-  const equipment=northern?{}:{chest:'hogwarts_student_robes',back:'hogwarts_scarf_red'};
+  const equipment={chest:'hogwarts_student_robes',back:'hogwarts_scarf_red'};
   return {...student,local,seatHeight,car:room.car,room,seatId:room.car.id+':'+seat.id,
    actor:{id:'train-student:'+student.id,name:student.name,kind:'player',sprite:'player',hp:1,maxHp:1,isPlayer:true,
     faction:'neutral',invincible:true,unattackable:true,x:q.x,y:q.y-20-q.z,faceX:Math.cos(a),faceY:Math.sin(a),
-    animationAction:'train_sit',moving:false,step:0,equipment,appearance,trainFrontier:student.frontier}};
+    animationAction:'train_sit',moving:false,step:0,equipment,appearance}};
  });
 }
 function aboardPassengerCar(t,ride,car){
  return !!ride&&ride.car===car?.index&&(!car.service||railServiceOfRide(t,ride)===car.service);
 }
 function reachableStudents(g,p,cs){
+ if(p.fate)return null;
  const r=p.trainRide;if(!r||r.seat||r.gangway||r.driving||p.hp<=0)return null;
  return trainStudents(g,cs).filter(n=>aboardPassengerCar(g.trainTest,r,n.car)&&r.x>n.room.left+2&&r.x<n.room.right-2&&
   r.y<n.room.roomEdgeY&&Math.hypot(r.x-n.local.x,r.y-n.local.y)<64);

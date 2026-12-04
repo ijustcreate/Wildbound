@@ -262,7 +262,7 @@ export function nightAction(kind, actor = {}, model = nightMotions[kind]) {
 // a countdown timer + motionDuration, or elapsed stateAge/animationTime in seconds.
 export function nightFrame(kind, actor, time, model = nightMotions[kind]) {
   const action = nightAction(kind, actor, model), clip = model.clips[action];
-  if(kind==='chicken'&&action==='peck'&&actor.hp>0&&!Number.isFinite(actor.playerFrame))return (time*clip.fps)%(clip.length-1);
+  if(kind==='chicken'&&action==='peck'&&actor.hp>0&&!actor.releasePeck&&!Number.isFinite(actor.playerFrame))return (time*clip.fps)%(clip.length-1);
   if (Number.isFinite(actor.playerFrame)) return actor.playerFrame;
   if (Number.isFinite(actor.poseTime)) return actor.poseTime * (clip.length - 1);
   if (Number.isFinite(actor.animationProgress)) return Math.max(0, Math.min(1, actor.animationProgress)) * (clip.length - 1);
@@ -291,10 +291,10 @@ export function drawNightRig(c, actor, time, model = nightMotions[actor.sprite] 
   if(kind==='carnivorous_flower')return drawCarnivorous(c,actor,model,pose,d);
   if(kind==='elephant')return drawElephantPixels(c,model,pose,d);
   if(kind==='pelican'&&model.pelicanRavenRevision===1)return drawPelicanPixels(c,model,pose,d);
-  if(kind==='werewolf')return drawWerewolfPixels(c,model,pose,d);
+  if(kind==='werewolf')return drawWerewolfPixels(c,model,pose,d,actor.jaguarSkin);
   if(kind==='scorpion_boss')return drawScorpionBossPixels(c,model,pose,d);
   if(kind==='chicken'){
-    if(actor.carriedFlap){
+    if(actor.carriedFlap||actor.thrownFlutter&&actor.jumpHeight>0){
       const wingPose=Object.fromEntries(Object.entries(pose).map(([name,value])=>[name,Array.isArray(value)?value.slice():value]));
       const flap=Math.sin(time*28+(actor.id||0)),spread=3+(1-Math.abs(flap))*3;
       for(const [side,sign]of [['L',-1],['R',1]]){
@@ -303,6 +303,11 @@ export function drawNightRig(c, actor, time, model = nightMotions[actor.sprite] 
         }
       }
       return drawChickenPixels(c,model,wingPose,d,actor.holidayTurkey);
+    }
+    if(actor.scamperUntil>time&&actor.moving){
+      const frame=(.27+time-actor.scamperUntil)*2/.27;
+      const run=model.clips.run;
+      if(run)return drawChickenPixels(c,model,poseAt(model,'run',frame*run.length),d,actor.holidayTurkey);
     }
     return drawChickenPixels(c,model,pose,d,actor.holidayTurkey);
   }

@@ -3,7 +3,6 @@ import {inWildLandmark} from './wild-landmark-buildings.mjs';
 import {VILLA_OVERLOOK,inOverlookGround,overlookNorth} from './overlook-maze-layout.mjs';
 import {wildLandsPathAt} from './wild-lands-geography.mjs';
 import {WILD_LANDS_SITES} from './wild-lands-content.mjs';
-import {WILD_SLIME_HOLLOW} from './wild-slime-hollow-site.mjs';
 import {MOONVEIL_CIRCLE} from './wild-runic-sanctuary-site.mjs';
 import {wildLandsGround,wildLandsSurfaceAt} from './wild-lands-world.mjs';
 import {railwaySurface} from './railway-water.mjs';
@@ -33,7 +32,8 @@ export function meadowAllowed(g,x,y,margin=0,bayouBlades=false,cultivated=false)
   const meadow=campus?castleIslandGrassAt(x,y,margin):bayou||['forest','jungle','house'].includes(biome);
   if(d.wildLands&&(d.activeRoom||!cultivated&&wildWheatFieldAt(x,y)||!meadow||
    inWildLandmark(d,x,y,margin+12)||(y<0?wildLandsPathAt(x,y):wildTrailCover(x,y)>.35)||stationVegetationBlocked(d,x,y,margin+6)||
-   WILD_LANDS_SITES.some(s=>s!==WILD_SLIME_HOLLOW&&!s.room&&Math.hypot(s.x-x,s.y-y)<(s===MOONVEIL_CIRCLE?142:300))))return false;
+   WILD_LANDS_SITES.some(s=>!s.room&&(s===MOONVEIL_CIRCLE?Math.hypot(s.x-x,s.y-y)<142:
+    s.item&&Math.abs(s.x-x)<(s.kind==='boardwalk'?220:12)+margin&&Math.abs(s.y-y)<(s.kind==='boardwalk'?160:9)+margin))))return false;
   if(bayou){
    // Leave shallow water and the crowded waterline to the wetland plants.
    const edge=margin+2;

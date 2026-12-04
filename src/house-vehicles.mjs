@@ -37,6 +37,8 @@ export function houseVehicleEntry(g,p){
 export function interactHouseVehicle(g,p){return enterOrExitHouseVehicle(g,p);}
 export function tryInstallVehiclePart(g,p,index){const item=p.inventory?.[index],v=vehicleForPoint(g,p);if(item?.type!=='car_engine_part'||!v||!v.hoodOpen||v.enginePartInstalled)return false;item.qty--;if(item.qty<=0)p.inventory[index]=null;v.enginePartInstalled=true;g.message('Optional engine spare fitted. The car is ready to drive.');g.onSound?.('repairDone',v);g.persist?.();return true;}
 export function houseVehicleForPlayer(g,p){
+ const skiff=g.trainTest?.voidSkiff;
+ if(skiff&&p.vehicleId===skiff.id&&Object.values(skiff.seats).includes(p.id))return skiff;
  return (g.house?.vehicles||[]).find(v=>Object.values(v.seats||{}).includes(p.id)||v.occupiedBy===p.id)||
   (p.vehicleId&&(g.relicHovercars||[]).find(v=>v.id===p.vehicleId&&(v.occupiedBy===p.id||Object.values(v.seats||{}).includes(p.id))))||null;
 }
@@ -98,7 +100,7 @@ export function vehicleMotion(g,p,input,dt){
  v.wheelRotation=(v.wheelRotation||0)+travel/10;
  const turn=travel/wheelBase*Math.tan(v.wheelAngle),mid=oldHeading+turn*.5;
  v.heading=oldHeading+turn;v.steer=steer;v.moving=Math.abs(v.speed)>5;v.wet=shallow;
- if(Math.abs(v.speed)>125&&Math.abs(steer)>.72&&(v.skidSoundCooldown||0)<=0){g.onSound?.('vehicleSkid',v);v.skidSoundCooldown=.62;}
+ if(!v.voidSkiff&&Math.abs(v.speed)>125&&Math.abs(steer)>.72&&(v.skidSoundCooldown||0)<=0){g.onSound?.('vehicleSkid',v);v.skidSoundCooldown=.62;}
  v.skidSoundCooldown=Math.max(0,(v.skidSoundCooldown||0)-dt);
  return {dx:Math.sin(mid)*travel+(Math.sin(v.heading)-Math.sin(oldHeading))*wheelBase*.5,
   dy:-Math.cos(mid)*travel-(Math.cos(v.heading)-Math.cos(oldHeading))*wheelBase*.5};

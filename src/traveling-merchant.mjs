@@ -33,7 +33,7 @@ export function tickMerchant(g,dt){
  if(!trade){const t=(g.time||0)*.13;walk(m,m.campX+Math.sin(t)*28,m.campY+Math.cos(t)*20,10,8);}else m.moving=false;
  const h=m.horse;if(h){const gap=Math.hypot(h.x-m.x,h.y-m.y);if(gap>44)walk(h,m.x-(m.faceX||1)*35,m.y-(m.faceY||0)*35,25,14);else h.moving=false;}
 }
-export function openMerchant(g,p){const m=g.merchant;if(!m||p.room||Math.hypot(p.x-m.x,p.y-m.y)>65)return false;p.ui={shop:'merchant',panel:'stock',index:0,page:0,notice:'“Mind the horse. She counts your change.”'};return true;}
+export function openMerchant(g,p){if(p.fate)return false;const m=g.merchant;if(!m||p.room||Math.hypot(p.x-m.x,p.y-m.y)>65)return false;p.ui={shop:'merchant',panel:'stock',index:0,page:0,notice:'“Mind the horse. She counts your change.”'};return true;}
 export const merchantFor=(g,p)=>p.ui?.alleyShop?g.trainTest?.alleyMerchants?.[p.ui.alleyShop]:p.ui?.trainTailor?g.trainTest?.tailor:g.merchant;
 export function merchantRows(g,p){
  const mode=p.ui?.panel,owner=p.profileId||p.id;

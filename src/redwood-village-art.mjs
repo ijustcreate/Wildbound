@@ -198,6 +198,18 @@ function paintLanding(c,deck){
   const points=edge.map(([x,y])=>[x*rx,y*ry]).filter(point=>guardKeepsOpening(deck,point));
   if(points.length>1&&guardKeepsOpening(deck,mix(points[0],points.at(-1),.5)))timberGuard(c,points,rx>50?12:10);
  }
+ if(deck.id==='west-roost'||deck.id==='blossom-roost'){
+  const blossom=deck.id==='blossom-roost',px=rx*.43,py=-ry*.3;
+  poly(c,timber.shade,[[px-13,py-8],[px+10,py-8],[px+14,py+2],[px-10,py+4]]);
+  poly(c,blossom?'#53613e':'#46583d',[[px-10,py-7],[px+8,py-7],[px+11,py],[px-8,py+1]]);
+  for(let i=0;i<5;i++){
+   const x=px-7+i*4,y=py-3-(i%2)*3;
+   line(c,blossom?'#667548':'#71804a',x,y+4,x+(i%2?1:-1),y-2,1);
+   rect(c,blossom?(i%2?'#d98f9e':'#e7b0a7'):(i%2?'#b8c66d':'#d0d69a'),x-1,y-3,3,2);
+   if(blossom)rect(c,'#f2d4a0',x,y-3,1,1);
+  }
+  for(let i=0;i<3;i++)ironPeg(c,px-9+i*10,py+2);
+ }
 }
 
 export function drawRedwoodLanding(c,deck,gap=0){

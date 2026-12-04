@@ -153,3 +153,6 @@ body[data-screen="lobby"] #hero-overlays{position:fixed;inset:104px 24px 28px}
 #lobby.playable-lobby.lobby-exploring .party-topbar>span{display:none}
 #lobby.playable-lobby.lobby-exploring .party-topbar{justify-content:flex-end}
 #lobby.playable-lobby.lobby-exploring{padding-bottom:0}
+.lobby-explorer-cycle{display:flex;align-items:center;justify-content:center;gap:6px;text-align:center}
+.lobby-explorer-cycle>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.lobby-explorer-cycle>button{flex:0 0 36px;padding:4px;min-height:35px}

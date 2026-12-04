@@ -150,7 +150,7 @@ export function directionalHelmet(c, id, h, d, cosmetics = {}, time = 0, witchMo
     if(back){r(-5,-2,11,6,p.ink);r(-4,-2,9,5,p.base);r(-3,-2,2,4,p.light);r(2,-2,2,4,p.dark);}
     else{const near=side?(d===2?3:-5):-5;r(near,-3,3,7,p.ink);r(near+1,-3,1,6,p.base);
       if(!side){r(3,-3,3,7,p.ink);r(4,-3,1,6,p.light);}
-      r(-3,-3,side?4:7,2,p.dark);r(side?(d===2?-2:2):-2,-2,1,1,'#91d9bc');if(!side)r(2,-2,1,1,'#91d9bc');
+      r(-3,-3,side?4:7,2,p.dark);const sigil=def.rasputinGear?'#a7f553':'#91d9bc';r(side?(d===2?-2:2):-2,-2,1,1,sigil);if(!side)r(2,-2,1,1,sigil);
     }
     r(-5,4,11,1,p.ink);r(-4,3,9,1,p.base);r(front,-8,1,2,'#baa780');return true;
   }

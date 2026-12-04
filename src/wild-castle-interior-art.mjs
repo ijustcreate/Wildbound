@@ -188,7 +188,9 @@ function sourceLights(c,plan){
    floorLight(c,x,y+(great?31:18),great?103:76,great?128:74,'#ffd0789a','#df7e363e');
    floorLight(c,x,y+8,great?39:29,41,'#ffb9555b','#dd753718');
   }
-  if(p.kind==='feast'||p.kind==='dining'||p.kind==='roundTable')floorLight(c,x,y,61,47,'#e9a45248','#a6652928');
+  if(p.kind==='feast'){
+   for(const offset of feastCandles)floorLight(c,x,p.y+offset,47,34,'#f6c27870','#bc74372c');
+  }else if(p.kind==='dining'||p.kind==='roundTable')floorLight(c,x,y,61,47,'#e9a45248','#a6652928');
   if(p.kind==='orb')floorLight(c,x,y,69,63,'#91d9ff88','#4384d250');
  }
 }
@@ -489,6 +491,7 @@ function platter(c,x,y){
  foot(c,'#6c7949',x,y,7,4);foot(c,'#a76144',x-1,y-1,5,4);
  fill(c,'#d38e5c',x-4,y-3,5,1);fill(c,'#e9d7b0',x+3,y-1,4,2);
 }
+const feastCandles=[37,108];
 function tableSettings(c,p){
  const {x,w,h,kind}=p,y=p.y-10;
  const cx=x+w/2,cy=y+h/2;
@@ -506,6 +509,15 @@ function tableSettings(c,p){
  if(kind==='feast'){
   fill(c,'#753e32',cx-7,y+2,14,h-4);
   fill(c,'#ad7d48',cx-7,y+2,1,h-4);fill(c,'#ad7d48',cx+6,y+2,1,h-4);
+  // A darn near the serving end crosses the original gold selvedge.
+  for(let stitch=0;stitch<5;stitch++)
+   fill(c,stitch%2?'#ad7954':'#a56749',cx+3,y+8+stitch*2,4-stitch%2,1);
+  for(const offset of feastCandles){
+   const baseY=p.y+offset;
+   foot(c,'#ac693d55',cx,baseY,12,6);
+   foot(c,'#e0a45666',cx,baseY,7,3);
+   fill(c,'#dec493',cx+3,baseY+1,3,1);
+  }
   platter(c,cx,y+57);breadBasket(c,cx,y+91);pitcher(c,cx+2,y+130);
   for(const [side,offset,food] of [[-1,16,1],[1,30,2],[-1,81,0],[1,105,3],[-1,124,2],[1,141,-1]]){
    const px=cx+side*11,py=y+offset;
@@ -553,7 +565,7 @@ function table(c,p,time){
   c.drawImage(bakedTableSettings.get(p),x-inset,y-inset);
  }
  if(kind==='desk')candle(c,x+w-9,y,time,0);
- if(kind==='feast'){candle(c,cx,y+37,time,1);candle(c,cx,y+108,time,2);}
+ if(kind==='feast')for(const [i,offset] of feastCandles.entries())candle(c,cx,y+offset,time,i+1);
  if(kind==='dining'){candle(c,cx-w*.23,cy-2,time,1);candle(c,cx+w*.23,cy-2,time,2);}
 }
 function roundTable(c,p,time){

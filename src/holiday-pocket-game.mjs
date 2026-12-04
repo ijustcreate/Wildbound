@@ -193,6 +193,7 @@ export function openPocketGame(g,animator,onLobby){
     state.tv.step(dt,commands);
     if(state.tv.completed){
      state.arena=new TvWildbound(party,state.tv.seed);
+      state.arena.onLand=(id,weight)=>g.onSound?.(weight>.7?'arenaLandingHeavy':'arenaLandingSoft',party.find(p=>p.id===id));
      state.arena.onLoot=()=>g.persist?.();
      title.textContent='Mossroot Coliseum';help.textContent='Strike the center board to roll · E / top face to use · Esc / Start to pause';
     }

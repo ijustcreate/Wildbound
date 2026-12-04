@@ -5,17 +5,21 @@ const buildings=new WeakMap();
 export const STATION_OWL_CAGE_SCALE=.7;
 export const STATION_OWL_CAGE_FOOT_Y=5;
 export const STATION_OWL_CAGE_PERCH_HEIGHT=Math.round(9*STATION_OWL_CAGE_SCALE-STATION_OWL_CAGE_FOOT_Y*(1-STATION_OWL_CAGE_SCALE));
-export function stationEntrance(s){
- const side=s.doorSide||'south';
+function entranceForSide(s,side){
  return side==='west'?{side,x:s.x-s.w/2,y:s.y,nx:-1,ny:0}:side==='east'?{side,x:s.x+s.w/2,y:s.y,nx:1,ny:0}:side==='north'?{side,x:s.x,y:s.y-s.h/2,nx:0,ny:-1}:{side,x:s.x,y:s.y+s.h/2,nx:0,ny:1};
 }
+export function stationEntrances(s){
+ const sides=Array.isArray(s.doorSides)&&s.doorSides.length?s.doorSides:[s.doorSide||'south'];
+ return [...new Set(sides)].map(side=>entranceForSide(s,side));
+}
+export function stationEntrance(s){return stationEntrances(s)[0]||entranceForSide(s,s.doorSide||'south');}
 export function stationAssetHouse(world,local){
  let house=buildings.get(local);if(house)return house;
- const s=world.station,left=s.x-s.w/2,top=s.y-s.h/2,walls=[],entry=stationEntrance(s),id=s.assetId||s.name||'lakewood';
+ const s=world.station,left=s.x-s.w/2,top=s.y-s.h/2,walls=[],entries=stationEntrances(s),doorSides=new Set(entries.map(entry=>entry.side)),entry=entries[0]||stationEntrance(s),id=s.assetId||s.name||'lakewood';
  const add=(name,x,y,w,h,kind='wall')=>{if(w>0&&h>0)walls.push({id:id+':'+name,kind,x,y,w,h});};
  for(const side of s.platformOnly?[]:['north','south','west','east']){
   const horizontal=side==='north'||side==='south',length=horizontal?s.w:s.h,base=horizontal?left:top,edge=side==='north'?top:side==='south'?top+s.h-16:side==='west'?left:left+s.w-16;
-  const cuts=[];if(side===entry.side)cuts.push({at:length/2-38,length:76,kind:'door'});
+  const cuts=[];if(doorSides.has(side))cuts.push({at:length/2-38,length:76,kind:'door'});
   const centers=horizontal?[-s.w*.34,-s.w*.15,s.w*.15,s.w*.34]:[-s.h*.32,s.h*.32];
   for(const center of centers){const at=length/2+center-17;if(at<16||at+34>length-16||cuts.some(q=>at<q.at+q.length+12&&at+34>q.at-12))continue;cuts.push({at,length:34,kind:'window'});}
   cuts.sort((a,b)=>a.at-b.at);let cursor=0;

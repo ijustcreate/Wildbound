@@ -1,11 +1,13 @@
+import {PlacementWorkbench} from './live-edit-workbench.mjs';
+import {applyUnitRoute} from './live-edit-routes.mjs';
 import {LiveEditState,liveEditScene} from './live-edit-state.mjs';
-import {placementTargets,getPlacement,applyPlacement,placementOverride,restorePlacementOverrides} from './live-edit-placement.mjs';
+import {castlePropsAvailable,placementValue,placementTargets,getPlacement,applyPlacement,placementOverride,restorePlacementOverrides} from './live-edit-placement.mjs';
 import {terrainBrushes,terrainCellAt,applyTerrainCell} from './live-edit-terrain.mjs';
 import {spawnTargets,getSpawn,applySpawn} from './live-edit-spawns.mjs';
 import {headwearTargets,headwearFor,applyHeadwear,setHeadwearPicking,setHeadwearPreview,DEFAULT_HEADWEAR_FIT} from './live-edit-headwear.mjs';
 
 const categories = [['props','Props'],['buildings','Buildings'],['trees','Trees'],['ground','Ground'],['spawns','Spawns'],['characters','Characters']];
-const applyEdit = {placement:applyPlacement,terrain:applyTerrainCell,spawn:applySpawn,headwear:applyHeadwear};
+const applyEdit = {route:applyUnitRoute,placement:applyPlacement,terrain:applyTerrainCell,spawn:applySpawn,headwear:applyHeadwear};
 const headwearScene = 'characters';
 const compass = {N:'North',NE:'Northeast',E:'East',SE:'Southeast',S:'South',SW:'Southwest',W:'West',NW:'Northwest'};
 const headwearFields = [['x','Offset X',-30,30,.5],['y','Offset Y',-30,30,.5],['scale','Scale',.25,3,.05],['rotation','Angle',-180,180,1]];
@@ -38,6 +40,7 @@ export class LiveEditor {
     this.state = new LiveEditState();
     this.category = 'props';
     this.active = false;
+    this.workbench=new PlacementWorkbench(this);
     this.build(root);
     this.load = this.state.load().catch(error => { this.loadError = error; }).finally(() => { this.loaded = true; });
   }
@@ -79,6 +82,7 @@ export class LiveEditor {
     this.profile.setAttribute('aria-pressed','false');
     options.append(hold,this.profile);
     this.panel.append(header,tabs,this.inspector,this.status,footer,options);
+    this.workbench.build(this.panel);
     root.append(this.toggle,this.overlay,this.panel);
     header.addEventListener('pointerdown',event => this.panelDrag(event,header));
     window.addEventListener('pointermove',event => this.pointerMove(event));
@@ -101,7 +105,9 @@ export class LiveEditor {
       this.finishGesture();
       this.clearHatPreview();
     }
+    if(!active){this.workbench.compare(false);this.workbench.pending=null;this.workbench.walk=null;}
     this.active = !!active;
+    this.workbench.syncView();
     this.panel.hidden = this.overlay.hidden = !this.active;
     this.toggle.textContent = this.active ? 'Done editing' : 'Edit';
     this.toggle.setAttribute('aria-expanded',String(this.active));
@@ -114,11 +120,12 @@ export class LiveEditor {
     }
   }
 
-  get holding() { return this.active && this.hold.checked; }
+  get holding() { return this.active && !!(this.hold.checked||this.workbench.compared||this.workbench.walk); }
 
   choose(category) {
     this.finishGesture();
     this.clearHatPreview();
+    this.workbench.reset();
     this.category = category;
     this.selected = null;
     this.hatOpen = false;
@@ -136,13 +143,18 @@ export class LiveEditor {
     if (this.loadError) this.message = `Could not load edits. ${this.loadError.message}`;
     const scene = liveEditScene(game), design = game.trainTest?.design || null;
     if (scene !== this.scene || game !== this.game || design !== this.design) {
+      this.workbench.compare(false);
       this.finishGesture();
       this.clearHatPreview();
       if (game !== this.game) {
         setHeadwearPicking(this.game,false);
         for (const [key,value] of Object.entries(this.state.records(headwearScene,'headwear') || {})) applyHeadwear(game,key,value);
       }
+      if(this.game)delete this.game.liveEditView;
+      this.workbench.reset();
+      this.workbench.original.clear();
       this.game = game;
+      this.workbench.syncView();
       this.design = design;
       this.scene = scene;
       this.selected = null;
@@ -150,8 +162,11 @@ export class LiveEditor {
       this.cursor = null;
       this.sceneName.textContent = label || 'Current scene';
       const placement = this.state.records(scene,'placement');
-      if (placement) restorePlacementOverrides(game,placement);
-      for (const kind of ['terrain','spawn']) {
+      if (placement){
+        for(const id of Object.keys(placement))this.workbench.remember(id,placementValue(getPlacement(game,id)));
+        restorePlacementOverrides(game,placement);
+      }
+      for (const kind of ['terrain','spawn','route']) {
         for (const [id,value] of Object.entries(this.state.records(scene,kind) || {})) applyEdit[kind](game,id,value);
       }
       setHeadwearPicking(game,this.active && this.category === 'characters');
@@ -182,6 +197,8 @@ export class LiveEditor {
 
   keyboard(event) {
     if (!this.active) return false;
+    const field=event.target instanceof Element&&this.panel.contains(event.target)&&event.target.matches('input,select,textarea,[contenteditable]');
+    if((!field||event.key==='Escape')&&this.workbench.key(event))return true;
     if (event.key === 'Escape') {
       this.setActive(false);
       this.toggle.focus();
@@ -213,13 +230,14 @@ export class LiveEditor {
 
   pointerDown(event) {
     if (!this.active) return false;
-    if (event.button !== 0 || !this.game) return true;
+    if (event.button !== 0 || !this.game || this.gesture) return true;
     const renderer = this.getContext().renderer;
     const position = pointFromEvent(event), point = renderer.screenToWorld(position.x,position.y);
     this.cursor = position;
     this.message = '';
     this.canvas.setPointerCapture(event.pointerId);
     this.gesture = {pointer:event.pointerId,scene:this.scene,position,point,last:point,changes:new Map()};
+    if(this.workbench.down(event,point,position)){this.refresh();return true;}
     if (this.category === 'ground') {
       this.applyGesture(position);
     } else {
@@ -256,7 +274,7 @@ export class LiveEditor {
   pointerEnd(event,cancel = false) {
     if (this.panelMove?.pointer === event.pointerId) this.panelMove = null;
     if (this.gesture?.pointer !== event.pointerId) return;
-    if (!cancel && this.pending) this.applyGesture(this.pending);
+    if (!cancel && (this.pending || this.gesture.dragging || (this.gesture.marquee&&this.gesture.end))) this.applyGesture(pointFromEvent(event));
     this.finishGesture(cancel);
   }
 
@@ -264,7 +282,10 @@ export class LiveEditor {
     if (this.category === 'characters') return headwearTargets(this.game,point);
     if (this.category === 'spawns') return spawnTargets(this.game,point);
     if (this.category === 'ground') return [];
-    return placementTargets(this.game,point,this.category);
+    const screen=this.cursor,renderer=this.getContext().renderer;
+    const origin=screen&&renderer.screenToWorld(screen.x,screen.y),near=screen&&renderer.screenToWorld(screen.x+4,screen.y);
+    const tolerance=origin&&near?Math.min(12,Math.abs(near.x-origin.x)):4;
+    return placementTargets(this.game,point,this.category,tolerance);
   }
 
   currentTarget() {
@@ -277,6 +298,7 @@ export class LiveEditor {
     const gesture = this.gesture;
     if (!gesture || gesture.scene !== this.scene) return;
     const renderer = this.getContext().renderer, point = renderer.screenToWorld(position.x,position.y);
+    if(this.workbench.drag(position,point))return;
     if (this.category === 'ground') {
       const last = gesture.last;
       const steps = Math.min(192,Math.max(1,Math.ceil(Math.hypot(point.x-last.x,point.y-last.y)/12)));
@@ -302,6 +324,7 @@ export class LiveEditor {
       return false;
     }
     this.message = '';
+    if(kind==='placement')this.workbench.remember(id,before);
     const change = {kind,id,before,after};
     if (kind === 'placement') change.record = placementOverride(this.game,id,after);
     if (this.gesture) this.gesture.changes.set(id,change);
@@ -312,6 +335,7 @@ export class LiveEditor {
   finishGesture(cancel = false) {
     this.pending = null;
     if (!this.gesture) return;
+    this.workbench.end(this.gesture,cancel);
     const {changes,scene} = this.gesture;
     this.gesture = null;
     if (cancel) for (const edit of changes.values()) applyEdit[edit.kind](this.game,edit.id,edit.before);
@@ -440,26 +464,31 @@ export class LiveEditor {
     } else if (target?.readOnly) {
       this.inspector.append(element('p',this.category==='buildings'
         ? 'Fixed structure with linked room entrances.'
-        : 'Fixed fixture with a linked room interaction.'));
+        : target.label+' is anchored to its room interaction.'));
     } else if (target) {
       const {id,x,y,radius} = target, kind = this.category === 'spawns' ? 'spawn' : 'placement';
       const before = radius == null ? {x,y} : {x,y,radius};
       const fields = element('div','',{'class':'live-edit-numbers'});
       for (const [key,value] of Object.entries(before)) {
-        const label = {x:'World X',y:'World Y',radius:'Area radius'}[key];
-        fields.append(this.field(label,value,next => {
+        const origin=kind==='placement'&&this.workbench.relative?this.workbench.room(target):null;
+        const offset=origin?.[key]||0;
+        const label = origin?(key==='x'?'Room X':'Room Y'):{x:'World X',y:'World Y',radius:'Area radius'}[key];
+        fields.append(this.field(label,value-offset,next => {
           const current = this.currentTarget();
           if (!current) { this.refresh(); return; }
           const {x,y,radius} = current, previous = radius == null ? {x,y} : {x,y,radius};
-          this.preview(kind,id,previous,{...previous,[key]:next});
+          const base=kind==='placement'?placementValue(current):previous;
+          this.preview(kind,id,base,{...base,[key]:next+offset});
           this.refreshStatus();
-          return this.currentTarget()?.[key];
+          return this.currentTarget()?.[key]-offset;
         }));
       }
       this.inspector.append(fields);
     }
+    this.workbench.refresh(target);
+    if(this.category==='characters'&&this.workbench.view.paths)this.inspector.append(element('p',this.workbench.routeId?'Drag a route node. Shift-click to insert after the selected node.':'Select a pirate crew member, Greyhaven castle resident, or Diagon Alley resident to inspect their route.'));
     if (!target && this.category !== 'ground') {
-      const scope = this.category === 'characters' || this.design?.wildLands && !this.design.activeRoom;
+      const scope = this.category === 'characters' || this.category === 'props' && castlePropsAvailable(this.design) || this.design?.wildLands && !this.design.activeRoom;
       this.inspector.append(element('p',scope ? guides[this.category] : 'This tool is available outdoors in the Wild Lands.'));
     }
     this.refreshStatus();
@@ -469,6 +498,10 @@ export class LiveEditor {
     const dirty = this.state.dirty;
     this.toggle.classList.toggle('has-edits',dirty);
     this.status.textContent = this.message || (this.saving ? 'Saving…' : dirty ? 'Unsaved edits' : 'All edits saved');
+    for(const [btn,verb,stack] of [[this.undo,'Undo',this.state.undo],[this.redo,'Redo',this.state.redo]]){
+      const item=stack.at(-1)?.entries?.[0];btn.textContent=item?verb+' '+(item.label||item.kind):verb;
+      btn.title=btn.textContent;btn.setAttribute('aria-label',btn.textContent);btn.dataset.action=verb;
+    }
     this.undo.disabled = !this.state.undo.length;
     this.redo.disabled = !this.state.redo.length;
     this.save.disabled = !dirty || this.saving || !!this.loadError;
@@ -513,6 +546,7 @@ export class LiveEditor {
       const a = project(cell), b = project({x:cell.x+cell.size,y:cell.y+cell.size});
       ctx.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y);
     }
+    this.workbench.draw(ctx,project,point);
     if (!target) return;
     const anchor = project(target), bounds = target.bounds;
     if (bounds) {

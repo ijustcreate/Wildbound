@@ -11,7 +11,7 @@ import {drawFancyRapier,drawPirateHook,drawWillyEyepatch} from './pirate-captain
 import {drawHeldGlaive} from './glaive-art.mjs';
 import {drawPatronService,poseTavernPatron} from './three-broomsticks-patrons.mjs';
 import {drawConductorCap,drawConductorDetails,drawConductorMoustache} from './train-conductor-art.mjs';
-import {drawFrontierCoat,drawFrontierHeadwear} from './train-frontier-passengers.mjs';
+import {drawTrainPassengerCoat,drawTrainPassengerHat,drawTrainPassengerMustache} from './train-northern-passenger-art.mjs';
 import {withHeadwearFit,fittedHeadwearPoint} from './live-edit-headwear.mjs';
 import {drawStudentScarf,drawHarryFace,drawHogwartsHem} from './train-students-art.mjs';
 import {drawScarfTails} from './school-scarves.mjs';
@@ -626,7 +626,7 @@ export function playerAction(actor) {
   if(actor.attack>0&&actor.attackClip)return actor.attackClip;
   if(actor.bowAiming && ['hand1','hand2'].some(slot=>ITEMS[actor.equipment?.[slot]]?.magic))return 'cast';
   if (actor.attack > 0)
-    return actor.equipment?.hand1 || ITEMS[actor.equipment?.hand2]?.damage
+    return actor.equipment?.hand1&&!ITEMS[actor.equipment.hand1]?.unarmedHeld || ITEMS[actor.equipment?.hand2]?.damage
       ? "slash"
       : "punch";
   if (actor.charge > 0) return "punch";
@@ -660,7 +660,12 @@ export function playerFrame(actor, time, model = playerMotion, action = playerAc
     return Math.min(clip.length - 1, Math.max(actor.bowAiming?.65:0,actor.charge ?? 1) * (clip.length-1));
   if(action==='death')return Math.min(1,(actor.deathTime??.5)/.5)*(clip.length-1);
   if(action==='get_up')return (1-(actor.getUpTime||0)/.4)*(clip.length-1);
-  if(action==='land')return (1-(actor.landTime||0)/.22)*(clip.length-1);
+  if(action==='land'){
+    const progress=1-(actor.landTime||0)/.22;
+    // Enter further into the recovery for a light tap; use the deepest key for a drop.
+    const compression=.55+.45*(actor.landingWeight??1);
+    return (1-(1-progress)*compression)*(clip.length-1);
+  }
   if(actor.bowAiming && action==='cast')return (clip.length-1)*.5;
   if(actor.attack>0&&actor.attackClip===action)return Math.max(0,1-actor.attack/(actor.attackDuration||.34))*(clip.length-1);
   if (actor.charge > 0 && !action.startsWith('jump')) return 0;
@@ -731,6 +736,18 @@ export function playerPose(actor,time,model=playerMotion){
     applyIK(model,pose);
   }
   pose=fitHeroGrip(pose,actor,model,action);
+  const guardAge=time-actor.shieldContactAt;
+  if(actor.blocking&&guardAge>=0&&guardAge<.19){
+    const wrist=pose[itemKind(actor.equipment?.hand1)==='shield'?'handR':'handL'];
+    const recoil=Math.sin(guardAge/.19*Math.PI)*(1-guardAge/.19);
+    if(wrist){wrist[1]-=4*recoil;applyIK(model,pose);}
+  }
+  const catchAge=time-actor.bladeCatchAt;
+  if(catchAge>=0&&catchAge<.18&&!(actor.attack>0)){
+    const wrist=pose[actor.bladeCatchSlot==='hand2'?'handL':'handR'];
+    const recoil=Math.sin(catchAge/.18*Math.PI)*(1-catchAge/.18);
+    if(wrist){wrist[1]-=3*recoil;wrist[2]+=2*recoil;applyIK(model,pose);}
+  }
   const greyhavenRest=greyhavenIdleWeight(actor,action);
   if(greyhavenRest>0)poseGreyhavenIdleArms(pose,model,actor.greyhavenCostume,greyhavenRest);
   if(actor.easterCostume&&action==='idle'){
@@ -1028,7 +1045,7 @@ export function drawPlayer(
     gear.hand2 = null;
   }
   const boneHead=gear.head==='skeleton_skull',boneArms=gear.gloves==='skeleton_arms',boneLegs=gear.pants==='skeleton_legs',boneChest=gear.chest==='skeleton_ribcage';
-  const fullRobe=actor.divinationCostume||gear.chest==='greyhaven_merlin_robe'&&!model.wearables?.[gear.chest]?.[d]?.pixels?.some(Boolean);
+  const fullRobe=actor.divinationCostume||['greyhaven_merlin_robe','rasputin_robe'].includes(gear.chest)&&!model.wearables?.[gear.chest]?.[d]?.pixels?.some(Boolean);
   const human = (!model.skeleton||actor.skeletonCostume) && !model.robot;
   const caseHelmet=actor.scoobyCaseCostume==='knight'?drawScoobyKnightHelmet:actor.scoobyCaseCostume==='diver'?drawScoobyDivingHelmet:null;
   const humanHead=human&&!boneHead&&!actor.nativeSkeletalHead&&!caseHelmet;
@@ -1427,6 +1444,11 @@ export function drawPlayer(
           return;
         }
         rotateJoint('hand'+side,hand,()=>wear(side === "R" ? "hand1" : "hand2", hand, () => {
+          if(ITEMS[weaponId]?.quidditchCup){
+            drawItem(c,weaponId,hand.x+(side==='R'?2:-2),hand.y-8,16);
+            pixel(hand.x-1,hand.y-1,3,2,gear.gloves?gearPalette(gear.gloves,cosmetics.dye).base:pal.head);
+            return;
+          }
           if(actor.tavernPatron&&side==='R')drawPatronService(c,actor,hand,time);
           if(captainHook)drawPirateHook(c,hand,elbow,d);
           if(weaponId==='glaive'){drawHeldGlaive(c,hand,d);return;}
@@ -1752,7 +1774,7 @@ export function drawPlayer(
         if(actor.greyhavenCostume)drawGreyhavenBodice(c,p,d,actor.greyhavenCostume);
         if(actor.easterCostume)drawEasterBodice(c,p,d,actor.easterCostume);
         if(actor.halloweenCostume)drawHalloweenBodice(c,p,d,actor.halloweenCostume);
-        if(actor.trainFrontier)drawFrontierCoat(c,p,d,actor.trainFrontier);
+        if(actor.trainPassengerStyle)drawTrainPassengerCoat(c,p,d,actor.trainPassengerStyle);
         if(carolMuppet)drawDiagonMuppetCoat(c,p,d,carolMuppet);
         if(actor.divinationCostume)drawTrelawneyShawl(c,p,d,time);
         if (model.skeleton && !nativeSkeleton && !gear.chest) {
@@ -2050,7 +2072,9 @@ export function drawPlayer(
         if(sharedBaseEyes)drawDefaultExplorerEyes(c,facePoints,d,faceLook,visible);
       }
       if(humanHead)drawHarryFace(c,facePoints,d,faceLook);
-      if(humanHead&&faceLook?.facialHair==='wizardbeard')drawMerlinBeard(c,facePoints.head,d,merlinBeardFrame(actor,time));
+      if(actor.trainPassengerStyle)drawTrainPassengerMustache(c,facePoints,d,actor.trainPassengerStyle);
+      if(humanHead&&faceLook?.facialHair==='wizardbeard')drawMerlinBeard(c,facePoints.head,d,merlinBeardFrame(actor,time),
+        actor.rasputinBeard?{ink:'#33402b',shadow:'#4b7035',base:'#71a63e',light:'#a1d95b'}:null);
       if(actor.appearance?.trainConductor)drawConductorMoustache(c,facePoints,d);
       if(actor.appearance?.trainConductor||actor.appearance?.trainTicketSeller)drawConductorCap(c,h,d);
       if(model.type==='zombie')drawZombieFace(c,facePoints,d,actor,time,visible);
@@ -2072,7 +2096,7 @@ export function drawPlayer(
       if(actor.easterCostume&&!gear.head)drawEasterRibbon(c,h,d,actor.easterCostume);
       if(actor.halloweenCostume&&!gear.head)drawHalloweenHeadwear(c,h,d,actor.halloweenCostume);
       if(actor.holidayVisitor&&!gear.head)drawHolidayVisitorHead(c,h,d,actor.holidayVisitor,time,actor.caroling);
-      if(actor.trainFrontier&&!gear.head)drawFrontierHeadwear(c,h,d,actor.trainFrontier);
+      if(actor.trainPassengerStyle&&!gear.head)drawTrainPassengerHat(c,h,d,actor.trainPassengerStyle);
       if(ITEMS[gear.head]?.spectralEyes)drawGhostEyes(c,facePoints,d,time,actor,visible,curseEyeColor);
       if(actor.divinationCostume)drawTrelawneySpectacles(c,facePoints,headDirection,visible);
       else drawFaceAccessories(c,facePoints,d,faceLook,visible);
@@ -2218,6 +2242,16 @@ export function drawPlayer(
     const hand=actor.tradeGesture.kind==='satchel'?'handL':'handR';
     add(p[hand].depth+.3,()=>paintTradeProp(pixel,actor.tradeGesture,p.handL,p.handR,d),'Trade prop',[hand]);
     queue.at(-1).attachmentOrder={anchors:['Body and pelvis'],behind:p[hand].depth<p.chest.depth};
+  }
+  if(actor.fate==='zombie')for(const side of ['L','R']){
+    const hand=p['hand'+side],elbow=p['elbow'+side],foot=p['foot'+side];
+    add(hand.depth+.65,()=>{
+      for(let i=0;i<7;i++){
+        const u=i/6;pixel(elbow.x+(hand.x-elbow.x)*u,elbow.y+(hand.y-elbow.y)*u,2,2,i%3?'#b7aa86':'#e6d8ae');
+      }
+      for(let n=0;n<3;n++)pixel(hand.x-1+n,hand.y+1+(n%2),1,2,'#e1d6af');
+    },'Exposed forearm',['elbow'+side,'hand'+side]);
+    add(foot.depth+.4,()=>{pixel(foot.x-2,foot.y-1,4,2,'#b4a787');for(let n=0;n<3;n++)pixel(foot.x-2+n*2,foot.y+1,1,2,'#e1d6af');},'Exposed foot',['foot'+side]);
   }
   if(actor.appearance?.trainConductor||actor.appearance?.trainTicketSeller)add(p.chest.depth+.35,()=>drawConductorDetails(c,p,d),'Conductor uniform',['chest','neck']);
   if(ITEMS[gear.back]?.scarf){const colors=ITEMS[gear.back].scarf;add(p.chest.depth+(back?.6:-.6),()=>drawScarfTails(c,positions,d,actor.scarfMotion,colors,projectPoint),'Scarf tails',['chest','pelvis']);queue.at(-1).attachmentOrder={anchors:['Body and pelvis'],behind:!back};add(p.chest.depth+.3,()=>drawStudentScarf(c,p,d,colors,true),'Scarf collar',['chest','neck']);queue.at(-1).attachmentOrder={anchors:['Body and pelvis'],behind:false};}

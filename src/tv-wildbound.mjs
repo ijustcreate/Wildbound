@@ -158,12 +158,23 @@ export class TvWildbound {
       }
       p.attackHeld=!!input.attack;p.attackTime=Math.max(0,p.attackTime-dt);p.invulnerable=Math.max(0,p.invulnerable-dt);
       const bodyHeight=p.bodyHeight||58,before=p.x,beforeY=p.y,oldHead=p.y-bodyHeight;p.previousY=beforeY;
+      const incomingSpeed=p.vy,wasAirborne=!p.grounded;
       moveArenaBody(p,dt,this.solids,TV_WILDBOUND_WIDTH,{height:bodyHeight});p.step+=Math.abs(p.x-before)*.14;
       for(const block of this.blocks)if(Math.abs(p.x-block.x)<29){
         if(p.vy<0&&oldHead>=block.y+32&&p.y-bodyHeight<=block.y+32){
           p.y=block.y+32+bodyHeight;block.bump=.25;p.vy=80;
           if(!block.used){block.used=true;this.loot.push({x:block.x,y:block.y-18,vy:-145,age:0,type:'unknown_mushroom',floor:block.y});this.blockParticles.push(...blockBreakParticles(block.x,block.y,()=>this.random()));if(this.blockParticles.length>128)this.blockParticles.splice(0,this.blockParticles.length-128);this.message='A strange purple mushroom! Collect it — its purpose is unknown.';}
         }else if(p.vy>=0&&beforeY<=block.y&&p.y>=block.y){p.y=block.y;p.vy=0;p.grounded=true;}
+      }
+      if(wasAirborne&&p.grounded&&incomingSpeed>90){
+        const weight=Math.min(1,incomingSpeed/800);
+        this.onLand?.(p.id,weight);
+        for(const side of [-1,1]){
+          for(let i=0;i<Math.ceil(weight*3)&&this.blockParticles.length<128;i++){
+            this.blockParticles.push({x:p.x+side*(6+i*2),y:p.y-2,vx:side*(19+i*16),vy:-30-i*14,
+              age:0,life:.13+i*.035,size:i===0?3:2,color:i===0?'#9c9273':'#c6b892'});
+          }
+        }
       }
       for(const seed of this.pickups)if(!seed.collected&&Math.abs(seed.x-p.x)<23&&Math.abs(seed.y-(p.y-24))<32){seed.collected=true;this.sunseeds++;if(this.sunseeds%5===0)p.hp=Math.min(3,p.hp+1);}
 

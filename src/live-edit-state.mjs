@@ -1,5 +1,5 @@
 const storageKey = 'wildbound-live-edits-v1';
-const kinds = ['placement', 'terrain', 'spawn', 'headwear'];
+const kinds = ['placement', 'terrain', 'spawn', 'headwear', 'route'];
 const historyLimit = 80;
 const empty = () => ({version: 1, scenes: Object.create(null)});
 
@@ -14,6 +14,7 @@ export function normalizeLiveEdits(data) {
       if (!entries || typeof entries !== 'object') continue;
       const valid = Object.entries(entries).filter(([id, value]) => {
         if (!id || value == null) return false;
+        if (kind === 'route') return Array.isArray(value.nodes) && value.nodes.length>0 && value.nodes.length<=256 && value.nodes.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y));
         if (kind === 'terrain') return typeof value === 'string';
         return typeof value === 'object' && Number.isFinite(value.x) && Number.isFinite(value.y);
       });

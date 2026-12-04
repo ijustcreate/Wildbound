@@ -40,6 +40,16 @@ function paintFace(c,w,height,kind,temple,sunken) {
     return;
   }
   drawInteriorFace(c,{x:0,y:0,w,height,material:temple?'masonry':'plaster',palette:temple?stone:undefined,trim:t});
+  if(!temple){
+    const base=-Math.round(height*.4);
+    c.fillStyle='#745848';c.fillRect(0,base,w,-base);
+    c.fillStyle='#b7936b';c.fillRect(0,base,w,2);
+    for(let x=5;x<w-10;x+=24){
+      const width=Math.min(19,w-x-3);
+      c.fillStyle='#533f38';c.fillRect(x,base+3,width,-base-5);
+      c.fillStyle='#977654';c.fillRect(x+1,base+4,width-2,Math.max(1,-base-7));
+    }
+  }
   for(let x=4;x<w-5;x+=72){
     c.fillStyle=t[0];c.fillRect(x,-height+3,4,height-4);
     c.fillStyle=t[1];c.fillRect(x+1,-height+4,2,height-6);
@@ -97,7 +107,7 @@ function roomEdges(b,rooms,horizontal){
   return hits.some(Boolean)||onRoom?hits:null;
 }
 
-export function drawHouseInteriorWalls(c,house,players=[],visible=()=>true,{always=false,clockPass='all'}={}){
+export function drawHouseInteriorWalls(c,house,players=[],visible=()=>true,{always=false,clockPass='all',wall=null}={}){
   if(!house?.floors?.length)return;
   const rooms=always?house.floors:house.floors.filter(f=>players.some(p=>validPlayer(p,f)));
   if(!rooms.length)return;
@@ -110,7 +120,7 @@ export function drawHouseInteriorWalls(c,house,players=[],visible=()=>true,{alwa
     clocks.get(mount.wall).push({x:mount.x,clock});
   }
   c.save();c.imageSmoothingEnabled=false;
-  for(const b of house.walls||[]){
+  for(const b of wall?[wall]:house.walls||[]){
     if(clockPass==='mounted'&&!clocks.has(b))continue;
     if(b.destroyed||b.kind==='fence'||b.w<2||b.h<2)continue;
     if(!visible({x:b.x+b.w/2,y:b.y+b.h/2},Math.max(b.w,b.h)+52))continue;

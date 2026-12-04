@@ -180,7 +180,7 @@ function stretchNode(g,core,node,next,dt,squeeze){
   const span=(reach+Math.sin(phase+.4)*7)*core.smokeMonsterScale*progress*squeeze;
   const spread={x:next.x+Math.cos(facing)*span,y:next.y+Math.sin(facing)*span};
   const extended=stepToward(node,spread,164*dt);
-  if(clearPath(g,next,extended,FOLD_CLEARANCE)&&clearPath(g,node,extended,WISP_RADIUS,true)&&
+  if(core.ritualTrail||clearPath(g,next,extended,FOLD_CLEARANCE)&&clearPath(g,node,extended,WISP_RADIUS,true)&&
     (next===core||clearPath(g,core,extended,FOLD_CLEARANCE))){
     node.x=extended.x;
     node.y=extended.y;
@@ -239,10 +239,13 @@ export function tickSmokeMonster(g,actor,dt){
   core.hitRadius=lerp(9,20,core.smokeMonsterScale);
   const immobilized=core.frozen>0||core.rooted>0||core.stun>0||core.sleeping>0;
   for(const key of ['frozen','rooted','stun','sleeping','jumanjiVines'])core[key]=Math.max(0,(core[key]||0)-dt);
-  const players=g.players.filter(p=>p.hp>0&&!p.room&&!p.spectator&&!p.disconnected&&!p.lobbyDisconnected&&
-    !p.unavailable&&!p.trainRide&&!p.pirateRide&&!p.vehicleId&&!p.broomMount&&!p.wingHover);
-  const target=players.reduce((best,p)=>!best||distance(core,p)<distance(core,best)?p:best,null);
-  const next=forming||immobilized?core:chaseStep(g,core,target,dt);
+  const eligible=g.players.filter(p=>p.hp>0&&!p.room&&!p.spectator&&!p.disconnected&&!p.lobbyDisconnected&&
+    !p.unavailable&&(core.ritualTrail||(!p.trainRide&&!p.pirateRide&&!p.vehicleId&&!p.broomMount&&!p.wingHover)));
+  const players=core.ritualTrail?eligible.filter(p=>!p.twilightReality):eligible;
+  const target=players.find(p=>core.ritualTrail&&p.id===core.ritualGuide)||players.reduce((best,p)=>!best||distance(core,p)<distance(core,best)?p:best,null);
+  // The ritual shadow can follow a guide across open water to Northwind.
+  const next=forming||immobilized||!target?core:core.ritualTrail?
+    stepToward(core,target,dt*(distance(core,target)>300?175:core.speed)):chaseStep(g,core,target,dt);
   const length=distance(core,next);
   if(length>.01){
     const x=lerp(core.faceX,(next.x-core.x)/length,Math.min(1,dt*5));
@@ -252,7 +255,7 @@ export function tickSmokeMonster(g,actor,dt){
     core.faceY=y/norm;
   }
   const sideX=-core.faceY*21,sideY=core.faceX*21;
-  const squeezed=clearPath(g,next,{x:next.x+sideX,y:next.y+sideY},CORE_RADIUS)&&
+  const squeezed=core.ritualTrail||clearPath(g,next,{x:next.x+sideX,y:next.y+sideY},CORE_RADIUS)&&
     clearPath(g,next,{x:next.x-sideX,y:next.y-sideY},CORE_RADIUS)?1:.65;
   let canMove=true;
   for(const node of living)canMove=stretchNode(g,core,node,next,dt,squeezed)&&canMove;

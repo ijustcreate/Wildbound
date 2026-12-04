@@ -3,6 +3,8 @@ import {QUIDDITCH_ROOM,QUIDDITCH_TEAMS} from './quidditch-layout.mjs';
 import {controllerButtonNames} from './controls.mjs';
 import {actionInputLabel} from './action-prompts.mjs';
 import {resetQuidditchMatch} from './quidditch-match.mjs';
+import {give} from './items.mjs';
+import {QUIDDITCH_CUP_TIERS,earnedQuidditchCups,quidditchRecord} from './quidditch-records.mjs';
 import {openTwilightMumble} from './twilight-npc.mjs';
 
 export const QUIDDITCH_COACH=Object.freeze({x:7830,y:5528,id:'quidditch-coach',name:'Madam Hooch',title:'Flying instructor'});
@@ -28,6 +30,7 @@ export function nearbyQuidditchTalker(g,p){
  return nearby;
 }
 export function openQuidditchDialogue(g,p,actor){
+ if(p.fate)return false;
  if(p.ui||!actor||!room(g)||!grounded(p)||!within(p,actor,43))return false;
  if(openTwilightMumble(g,p,actor))return true;
  p.ui={shop:'npc-dialogue',ownerDevice:p.device,npcId:actor.id,quidditchTalk:actor.id,node:'hello',index:0};
@@ -44,6 +47,8 @@ const rulesChoice={label:'How do I play?',action:'quidditch:rules'};
 const finishChoice={label:'What about the Snitch?',action:'quidditch:snitch'};
 const offerReset={label:'Stop this match and reset.',action:'quidditch:ask-reset'};
 const confirmReset={label:'End the match and put the chest back.',action:'quidditch:reset'};
+function cupChoices(p){return earnedQuidditchCups(p).map(cup=>({label:`Claim ${cup.name}.`,action:'quidditch:claim-cup:'+cup.id,
+ detail:`+${Math.round(cup.speed*100)}% broom speed · ${cup.dash.toFixed(2)}s less broom dash cooldown`}));}
 export function quidditchDialogueView(g,p){
  const actor=talker(g,p);
  if(!actor)return {text:'The conversation has ended.',choices:[closeChoice]};
@@ -54,7 +59,13 @@ export function quidditchDialogueView(g,p){
  if(p.ui.node==='ask-reset'&&actor===coach&&phase==='playing')return {
   npc,text:'I can call off this match and put the balls back in the center chest. The score will reset for both teams.',choices:[confirmReset,closeChoice],
  };
- if(p.ui.node==='hello'&&(actor!==coach||finished))return {npc,text:'Good game! The balls are back in the center chest. Open it when everyone is ready for another match.',choices:[rulesChoice,closeChoice]};
+ if(p.ui.node==='hello'&&(actor!==coach||finished)){
+  const cups=actor===coach?cupChoices(p):[];
+  const record=quidditchRecord(p);
+  const text=cups.length?`Congratulations, ${p.name}! You’ve won ${record.gamesWon} Quidditch matches. There’s a cup here with your name on it. Keep flying as well as that and I’ll have to find a bigger cabinet.`:
+   'Good game! The balls are back in the center chest. Open it when everyone is ready for another match.';
+  return {npc,text,choices:[rulesChoice,...cups,closeChoice]};
+ }
  if(p.ui.node==='rules'){
   const knock=p.device==='keyboard'?'F':actionInputLabel(g,p,'interact');
   return {npc,text:`Borrow a broom and open the center chest. Fly close and press ${ballKey(p)} to grab the Quaffle or steal it from an opponent at your height. Press ${knock} near that rider to knock the ball loose. Aim at the other team’s hoops and press ${ballKey(p)} to throw for one point.`,choices:[finishChoice,closeChoice]};
@@ -63,13 +74,14 @@ export function quidditchDialogueView(g,p){
   const grab=p.device==='keyboard'?'X or F':ballKey(p);
   return {npc,text:`Use ${ballKey(p)} to catch the Snitch. Fly level with an opposing carrier and use ${grab} to steal it. Bring it to your own stand and Interact to add three points and end the match. Use ${ballKey(p)} near a Bludger to knock it away.`,choices:[rulesChoice,closeChoice]};
  }
- if(actor===coach&&phase==='playing')return {npc,text:'The match is underway. If both teams need a fresh start, I can reset the field.',choices:[rulesChoice,finishChoice,offerReset,closeChoice]};
- return {npc,text:'First time on the pitch? The broom rack is just to the south. Once you’re ready, open the ball chest at midfield.',choices:[rulesChoice,finishChoice,closeChoice]};
+ if(actor===coach&&phase==='playing')return {npc,text:'The match is underway. If both teams need a fresh start, I can reset the field.',choices:[rulesChoice,finishChoice,...cupChoices(p),offerReset,closeChoice]};
+ return {npc,text:'First time on the pitch? The broom rack is just to the south. Once you’re ready, open the ball chest at midfield.',choices:[rulesChoice,finishChoice,...(actor===coach?cupChoices(p):[]),closeChoice]};
 }
 
 export function quidditchDialogueAction(g,p,action){
  const close=()=>{p.ui=null;p.consumeInput=true;return true;};
- if(action==='close'||!talker(g,p))return close();
+ const actor=talker(g,p);
+ if(action==='close'||!actor)return close();
  const ui=p.ui,choices=quidditchDialogueView(g,p).choices;
  if(['next','prev','up','down'].includes(action)){
   ui.index=(ui.index+(['next','down'].includes(action)?1:-1)+choices.length)%choices.length;
@@ -78,6 +90,13 @@ export function quidditchDialogueAction(g,p,action){
  if(action==='use')action=choices[ui.index]?.action;
  if(action?.startsWith('choice:'))action=choices[Number(action.slice(7))]?.action;
  if(action==='close')return close();
+ if(action?.startsWith('quidditch:claim-cup:')){
+  const id=action.slice('quidditch:claim-cup:'.length),cup=QUIDDITCH_CUP_TIERS.find(entry=>entry.id===id);
+  if(actor!==coach||!cup||!earnedQuidditchCups(p).some(entry=>entry.id===id))return true;
+  if(!give(p.inventory,id,1,32)){ui.notice='Make room in your backpack for the trophy, then ask again.';return true;}
+  (p.quidditchCupsClaimed??=[]).push(id);ui.notice=`${cup.name} received. ${cup.line}`;ui.index=0;
+  g.onSound?.('loot',p);g.persist?.();return true;
+ }
  if(action===confirmReset.action&&choices.includes(confirmReset)){
   resetQuidditchMatch(g.trainTest.quidditch);
   g.message?.('Madam Hooch stopped the match. The ball chest is back at midfield.');

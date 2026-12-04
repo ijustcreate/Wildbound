@@ -93,3 +93,24 @@ test('invalid coordinates and dates are rejected',()=>{
   assert.throws(()=>observeSky({date:'not a date'}),RangeError);
   assert.doesNotThrow(()=>observeSky({latitude:-90,longitude:180,date:time}));
 });
+
+test('Stockton eyepiece reproduces the two photographed fields around Alcyone',()=>{
+  // Angular separations recovered from the matched stellar centroids in the
+  // Dec 3 phone photos, allowing 0.2 degrees for the wide-angle camera fit.
+  const fields=[
+    ['2026-12-04T07:43:00Z',[[24608,28.31],[21421,13.66],[25428,22.54]]],
+    ['2026-12-04T07:42:00Z',[[9884,22.86],[15863,26.14],[14576,18.70]]],
+  ];
+  for(const [date,measurements] of fields){
+    const sky=observeSky({date,latitude:37.99,longitude:-121.35,apparent:true});
+    const anchor=sky.starById.get(17702);
+    for(const [id,degrees] of measurements){
+      const star=sky.starById.get(id);
+      assert.ok(star.alt>0 && Math.abs(skySeparation(anchor,star)-degrees)<.2,star.name);
+    }
+    const low=sky.stars.find(star=>star.alt>0 && star.alt<1);
+    const geometric=observeSky({date,latitude:37.99,longitude:-121.35}).starById.get(low.id);
+    assert.ok(low.alt-geometric.alt>.3 && low.alt-geometric.alt<.7);
+    assert.ok(Math.abs(low.direction.z-Math.sin(low.alt*Math.PI/180))<1e-12);
+  }
+});

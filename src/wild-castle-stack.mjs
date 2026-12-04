@@ -39,7 +39,7 @@ function paint(c, spans, x, y) {
  }
 }
 
-function bake(spans) {
+function measure(spans) {
  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
  for (const [x, y, edgeX, edgeY] of spans) {
   left = Math.min(left, x);
@@ -47,26 +47,45 @@ function bake(spans) {
   right = Math.max(right, edgeX);
   bottom = Math.max(bottom, edgeY);
  }
+ return {left, top, width:right-left, height:bottom-top};
+}
+
+function bake(spans, {left, top, width, height}) {
  const image = document.createElement('canvas');
- image.width = right - left;
- image.height = bottom - top;
+ image.width = width;
+ image.height = height;
  paint(image.getContext('2d'), spans, -left, -top);
- return {image, left, top};
+ return image;
 }
 
 // Layers run from the ground up. Each rectangle is [left, top, width, depth, color].
 // Reuse a layers array to share a bake across placements with the same projection.
-export function drawCastleStack(c, x, y, layers, {squash = 1, lift = 1, angle = 0} = {}) {
+function stackProjection(layers, {squash = 1, lift = 1, angle = 0} = {}) {
  const key = `${squash},${lift},${angle}`;
  let projections = stacks.get(layers);
  if (!projections) stacks.set(layers, projections = new Map());
  if (!projections.has(key)) {
   const spans = stackSpans(layers, squash, lift, angle);
-  const projection = spans.length && typeof document !== 'undefined' ? bake(spans) : {spans};
+  const bounds = spans.length ? measure(spans) : {left:0,top:0,width:0,height:0};
+  const projection = {bounds,spans};
   if (projections.size >= 12) projections.delete(projections.keys().next().value);
   projections.set(key, projection);
  }
- const {image, left, top, spans} = projections.get(key);
+ return projections.get(key);
+}
+
+export function castleStackBounds(layers,options) {
+ return stackProjection(layers,options).bounds;
+}
+
+export function drawCastleStack(c,x,y,layers,options) {
+ const projection = stackProjection(layers,options);
+ const {bounds} = projection;
+ if (!projection.image && bounds.width && typeof document !== 'undefined') {
+  projection.image = bake(projection.spans,bounds);
+  delete projection.spans;
+ }
+ const {image,spans} = projection, {left,top} = bounds;
  const px = Math.round(x), py = Math.round(y);
  if (image) {
   c.save();

@@ -1,9 +1,11 @@
+import {drawCampSleep} from './src/camp-sleep.mjs';
 import {createSaveCoordinator,saveStatusText} from './src/save-coordinator.mjs';
+import {spawnParticleEffect} from './src/particles.mjs';
 import {rememberSafePositions,recoverToSafety,recoveryReason} from './src/safe-recovery.mjs';
 import {updateTrainAudio} from './src/train-audio.mjs';
 import {routeLootController} from './src/loot-controller.mjs';
 import {seatOpeningParty} from './src/opening-board.mjs';
-import {mountCampSettings,readCampInputSettings,shapeCampStick} from './src/settings-camp.mjs';
+import {mountCampSettings,shapeCampStick} from './src/settings-camp.mjs';
 import {mountWebFeedback} from './src/web-feedback.mjs';
 import {renderVictoryReport,scrollVictoryReport} from './src/victory-ui.mjs';
 import {continueAfterDefeat} from './src/defeat-flow.mjs';
@@ -15,6 +17,7 @@ import {stopRailwayStream} from './src/railway-stream.mjs';
 import {captureTrainRenderStep,prepareTrainRenderFrame} from './src/train-render-motion.mjs';
 import {celShadingEnabled,setCelShading} from './src/cel-shading.mjs';
 import {worldGridSettings,setWorldGridSettings} from './src/world-grid.mjs';
+import {worldPixelScale,setReducedWorldResolution} from './src/render-settings.mjs';
 import {dynamicShadowsEnabled,setDynamicShadowsEnabled} from './src/shadow-settings.mjs';
 import {hudIcon} from './src/hud-icons.mjs';
 import {playControlIcon,syncPlayPvpBadge} from './src/play-chrome-icons.mjs';
@@ -60,6 +63,10 @@ import {canSee} from './src/adventure.mjs';
 import { Assets } from "./src/assets.mjs";
 import { Renderer, drawMenu,drawDie } from "./src/render.mjs";
 import {warmSealVortex} from './src/seal-vortex.mjs';
+import {boardLetterPhase,styleBoardLetters} from "./src/board-magic.mjs";
+import {eventDuration as boardRevealDuration} from "./src/board-sequence.mjs";
+import {boardSettings as boardMagicSettings} from "./src/board-settings.mjs";
+import {boardEmblem,drawBoardEmblem} from "./src/board-emblem.mjs";
 import { drawBoard } from "./src/board.mjs";
 import { dismissHomesteadBoardResult, homesteadBoardView } from "./src/homestead-board.mjs";
 import { Animator } from "./src/animation.mjs";
@@ -100,7 +107,7 @@ import { createDebugCodeTracker, createPauseCheatTracker } from './src/debug-cod
 loadDefinitions(EVENTS, ITEMS);
 await (await import('./src/project-rigs.mjs')).loadProjectRigs(EVENTS, ITEMS);
 let designer;
-import { Rooms, cleanInput } from "./src/rooms.mjs";
+import { Rooms, cleanInput, applyWildsRoomState } from "./src/rooms.mjs";
 import { saveSession, restoreSession } from "./src/session.mjs";
 import {createLocalWorld,saveLocalWorld,restoreLocalWorld,worldAction} from './src/world-instances.mjs';
 import {mountWorldsUI} from './src/worlds-ui.mjs';
@@ -611,8 +618,18 @@ function onRoomEvent(data) {
           if (h) profiles.assign(p, h);
         }
       }
+      if(p&&screen==='lobby'&&playableLobby){
+        p.profileId??='guest:'+p.id;
+        playableLobby.state.sync(game.players);
+        const member=playableLobby.state.members.get(p.id);member.spawned=true;member.panel=null;
+        playableLobby.state.invalidate(game.players);
+      }
       rooms.send({ type: "welcome", peer: data.peer, playerId: p?.id });
       if (screen === "lobby") renderLobby();
+    }
+    if(data.type==='board-vote'&&playableLobby?.boardReadyMenuOpen&&data.nonce===playableLobby.ballotNonce){
+      const voter=game.players.find(p=>p.device==='net:'+data.peer);
+      if(voter&&!!data.ready!==!!voter.ready)playableLobby.toggleBoardPlayerReady(voter);
     }
     if (data.type === "input")
       rooms.inputs["net:" + data.peer] = cleanInput(data.input);
@@ -646,6 +663,17 @@ function onRoomEvent(data) {
       }
     }
   } else if (rooms.role === "client") {
+    if(data.type==='board-invite'){
+      let dialog=document.getElementById('room-board-invite');
+      if(!dialog){dialog=document.createElement('dialog');dialog.id='room-board-invite';document.body.append(dialog);}
+      dialog.replaceChildren();
+      const heading=document.createElement('h2');heading.textContent=data.mode==='final'?'Final Game mode test':'The Wilds';dialog.append(heading);
+      const copy=document.createElement('p');copy.textContent='Start this expedition with the party?';dialog.append(copy);
+      for(const [label,ready] of [['OK',true],['Wait',false]]){
+        const button=document.createElement('button');button.textContent=label;button.onclick=()=>{rooms.send({type:'board-vote',nonce:data.nonce,ready});dialog.close();};dialog.append(button);
+      }
+      if(!dialog.open)dialog.showModal();
+    }
     if (data.type === "welcome" && !rooms.peer) {
       rooms.peer = data.peer;
       rooms.playerId = data.playerId;
@@ -656,7 +684,8 @@ function onRoomEvent(data) {
     }
     if (data.type === "state") {
       const oldSeed = game.seed;
-      Object.assign(game, data.state);
+      const {wildsRoomState,...incoming}=data.state;
+      Object.assign(game,incoming);if(wildsRoomState)applyWildsRoomState(game,wildsRoomState);
       restoreForestLandscape(game,data.state.forestLandscapeVersion??0);
       if (game.phase === "won") game.scenery = [];
       else if (!data.state.scenery && oldSeed !== game.seed)
@@ -781,6 +810,9 @@ function nameNewCharacter(p, done = () => {}) {
   const editName=document.createElement('button');editName.type='button';editName.textContent='Edit name · on-screen keyboard';editName.onclick=()=>openControllerKeyboard(input);
   nameTools.append(editName,nameButton);
   input.parentElement.after(nameTools);
+  const hardcoreBox=document.createElement('input');hardcoreBox.type='checkbox';hardcoreBox.disabled=(profiles.data.playtime?.wild||0)<3600;
+  const hardcoreLabel=document.createElement('label');hardcoreLabel.title='Unlock after one hour on Hard';
+  hardcoreLabel.append(hardcoreBox,' Hardcore characters become ghosts');nameTools.after(hardcoreLabel);
   appearanceControls(
     dialog.querySelector(".creation-appearance"),
     appearance,
@@ -802,7 +834,7 @@ function nameNewCharacter(p, done = () => {}) {
       input.focus();
       return;
     }
-    profiles.assign(p, profiles.create(input.value, appearance));
+    profiles.assign(p, profiles.create(input.value, appearance,hardcoreBox.checked));
     if (starterKit !== "classic") {
       p.inventory = [];
       give(p.inventory, "trap", starterKit === "trapper" ? 5 : 1);
@@ -1220,6 +1252,91 @@ function showDefeatMenu(){
   $('defeat-confirm-detail').textContent=reset;
   dialog.showModal();focusDialogControl(dialog,$('defeat-continue'));
 }
+function spawnPresenceBurst(x,y,room,color='#8ce7db'){
+  game.effects||=[];
+  const ring={x,y,room:room||null,color,radius:26,life:.8};game.effects.push(ring);
+  spawnParticleEffect(game,'portal-runes',x,y,Math.floor((game.time||0)*997)+Math.round(x+y));
+  if(room){ring.room=room;if(game.effects.at(-1)!==ring)game.effects.at(-1).room=room;}
+}
+function pushEnemiesFrom(x,y,room){
+  for(const enemy of [...(game.enemies||[]),...(game.ghosts||[])]){
+    if((enemy.room||null)!==(room||null)||enemy.hp<=0)continue;
+    const dx=(room?enemy.roomX??enemy.x:enemy.x)-x,dy=(room?enemy.roomY??enemy.y:enemy.y)-y,d=Math.hypot(dx,dy);
+    if(d>132)continue;
+    const force=(132-d)*.72,n=d||1;
+    game.moveActor(enemy,dx/n*force,dy/n*force,!!enemy.flying);
+    enemy.stun=Math.max(enemy.stun||0,.45);
+  }
+}
+function placeDroppedInPlayer(player){
+  const party=game.players.filter(p=>p!==player&&p.hp>0&&!p.spectator&&!p.disconnected);
+  if(!party.length)return;
+  // The third and later explorer rotates the anchor, so arrivals spread among
+  // the party instead of collecting around the first player.
+  const anchor=party[(party.length-1)%party.length],angle=(player.id*2.399963)+Math.PI/4;
+  let x=anchor.x,y=anchor.y,room=anchor.room||null,roomX=anchor.roomX,roomY=anchor.roomY;
+  const origin=room?{x:roomX??anchor.x,y:roomY??anchor.y}:anchor;
+  const offsets=[0,1,2,3,4,5,6,7].map(i=>angle+i*Math.PI/4);
+  for(const a of offsets){
+    const candidate={x:origin.x+Math.cos(a)*54,y:origin.y+Math.sin(a)*54};
+    if(room||!game.blocked(candidate.x,candidate.y,18,false,false,false,0)){x=candidate.x;y=candidate.y;break;}
+  }
+  player.room=room;
+  player.x=room?anchor.x:x;player.y=room?anchor.y:y;player.roomX=room?x:null;player.roomY=room?y:null;
+  player.hp=Math.max(1,player.hp||player.maxHp||100);
+  player.invuln=10;player.hit=0;player.jumpHeight=0;player.jumpVelocity=0;
+  spawnPresenceBurst(x,y,room,'#8ce7db');
+  // A short radial shove gives the arriving explorer breathing room.
+  pushEnemiesFrom(x,y,room);
+}
+function removeLocalPlayer(player,{burst=true}={}){
+  if(!player||!game.players.includes(player))return false;
+  if(burst){const x=player.room?(player.roomX??player.x):player.x,y=player.room?(player.roomY??player.y):player.y;spawnPresenceBurst(x,y,player.room,'#ffca78');pushEnemiesFrom(x,y,player.room);}
+  player.ui=null;
+  const panel=heroUI.panels.get(player.id);panel?.remove();heroUI.panels.delete(player.id);
+  if(game.house?.vehicles)for(const vehicle of game.house.vehicles)for(const [seat,id]of Object.entries(vehicle.seats||{}))if(id===player.id)delete vehicle.seats[seat];
+  profiles.capture(game);
+  game.players=game.players.filter(p=>p!==player);
+  playableLobby?.state.members.delete(player.id);
+  playableLobby?.state.invalidate(game.players);
+  profiles.capture(game);game.persist?.();renderRoster();
+  return true;
+}
+function dropOutPlayer(id){
+  const player=game.players.find(p=>p.id===id);if(!player)return;
+  $('settings-dialog').close();$('pause-dialog').close();paused=false;
+  removeLocalPlayer(player);
+  if(!game.players.length){newLobby();return;}
+  if(screen==='lobby'){renderLobby();return;}
+  if(!game.players.some(p=>p.device===player.device))previousPads.delete(Number(String(player.device).slice(4)));
+  $('pause-text').textContent=player.name+' left the expedition.';
+  persistSession().catch(()=>{});
+}
+function openDropInCharacterSelect(player){
+  const dialog=document.createElement('dialog');dialog.id='drop-in-character-dialog';dialog.className='camp-dialog';
+  dialog.dataset.dropIn='true';dialog.dataset.ownerDevice=player.device;dialog.innerHTML='<form method="dialog"><h2>Join the expedition</h2><p>Choose an available explorer. Any active player can press their controller’s back face button to cancel.</p><div class="drop-in-choices"></div><footer><button type="button" class="drop-in-cancel">Cancel</button></footer></form>';
+  document.body.append(dialog);
+  const choices=dialog.querySelector('.drop-in-choices');
+  const available=profiles.data.heroes.filter(hero=>!game.players.some(p=>p!==player&&p.profileId===hero.id));
+  const finish=()=>{
+    if(!dialog.isConnected)return;
+    paused=false;dialog.close();dialog.remove();placeDroppedInPlayer(player);
+    profiles.capture(game);game.persist?.();persistSession().catch(()=>{});renderRoster();
+  };
+  for(const hero of available){const button=document.createElement('button');button.type='button';button.textContent=hero.name+' · Level '+(hero.level||1);button.onclick=()=>{profiles.assign(player,hero);finish();};choices.append(button);}
+  const create=document.createElement('button');create.type='button';create.textContent='Create a new character';create.onclick=()=>{dialog.close();dialog.remove();nameNewCharacter(player,finish);};choices.append(create);
+  const cancel=()=>{if(!dialog.isConnected)return;dialog.close();dialog.remove();paused=false;removeLocalPlayer(player);};
+  dialog.querySelector('.drop-in-cancel').onclick=cancel;
+  dialog.oncancel=e=>{e.preventDefault();cancel();};
+  dialog.cancelDropIn=cancel;
+  dialog.showModal();choices.querySelector('button')?.focus();
+}
+function beginDropIn(device,pad){
+  if(rooms.role==='client'||game.players.length>=6)return false;
+  const player=game.addPlayer(device,undefined,true);if(!player)return false;
+  player.controllerFamily=controllerFamily(pad);player.controllerName=CONTROLLER_NAMES[player.controllerFamily];
+  paused=true;openDropInCharacterSelect(player);sound('join');return true;
+}
 function pause(reason,device) {
   // A completed expedition still leaves the player in the house/world so the
   // normal pause menu must remain available for restart/lobby actions.
@@ -1262,6 +1379,10 @@ function pause(reason,device) {
       : inLobby ? "Your party is waiting. Ready when you are." : "Take a breath. Your expedition is paused.");
   $("resume-button").classList.toggle("hidden", ended);
   $("resume-button").textContent = inLobby ? "Back to lobby" : "Resume expedition";
+  const pauseOwner=owner||game.players[0];
+  $('pause-drop-out').hidden=inLobby||!pauseOwner||game.players.length<2||rooms.role==='client';
+  $('pause-drop-out').textContent=pauseOwner?'Drop '+pauseOwner.name+' from game':'Drop out of game';
+  $('pause-drop-out').dataset.playerId=pauseOwner?String(pauseOwner.id):'';
   $("restart-button").textContent = inLobby ? "New party" : "New expedition";
   $("quit-button").textContent = railwayPreview() ? "Leave railway preview" : "Save and return to landing";
   refreshSaveStatus();
@@ -1294,36 +1415,38 @@ async function launchFreshWildsFromLobby(button){
   const device=controllerDialogDevice||'keyboard';
   const player=game.players.find(p=>p.device===device)||game.players[0]||game.addPlayer(device);
   if(!player)return;
-  const result=await startWildsExpedition(player);
-  continueNotice.textContent=result?.ok===false?result.reason:'';
+  game.wildsChoice??='wilds';playableLobby.state.invalidate(game.players);
+  playableLobby.openBoardReadyMenu(player);
+  continueNotice.textContent='Each explorer must confirm at the board.';
  }finally{button.disabled=false;}
 }
 function continueFreshWildsAfterSelection(player){
  const pending=pendingFreshWilds;
  if(pending?.game!==game||pending.playerId!==player.id)return;
  pendingFreshWilds=null;
- startWildsExpedition(player,pending.done).then(result=>{
+ startWildsExpedition(player,pending.done,pending.options).then(result=>{
   if(result?.ok===false)continueNotice.textContent=result.reason;
  });
 }
-async function startWildsExpedition(player,done=()=>{},{flooDestinationId}={}){
+async function startWildsExpedition(player,done=()=>{},{flooDestinationId,finalGame=false}={}){
  if(startWildsExpedition.pending)return;
  const target=game;
  const isCurrent=()=>game===target&&screen==='lobby';
  startWildsExpedition.pending=true;
  try {
   if(!isCurrent())return;
-  const unfinished=target.players.find(p=>!profiles.data.heroes.some(hero=>hero.id===p.profileId));
+  const unfinished=target.players.find(p=>!p.device.startsWith('net:')&&!profiles.data.heroes.some(hero=>hero.id===p.profileId));
   if(unfinished){
    if(flooDestinationId)return {ok:false,reason:'Every explorer must select a character before traveling by Floo Powder.'};
-   pendingFreshWilds={game:target,playerId:unfinished.id,done};
+   pendingFreshWilds={game:target,playerId:unfinished.id,done,options:{finalGame}};
    transitionTrainScreen('lobby');playableLobby.openCharacterStation(unfinished);
    return;
   }
   pendingFreshWilds=null;
   prepareAdventureMotion();
+  target.difficulty=$('difficulty').value||'adventure';
   const result=flooDestinationId?enterWildLandsByFloo(target,player,flooDestinationId,target.players):
-   enterWildLands(target,{persistent:true,homeStart:true});
+   enterWildLands(target,{persistent:true,homeStart:true,finalGame});
   if(!result.ok)return {ok:false,reason:result.message};
   done();
   enterTrainScreen();
@@ -1393,13 +1516,14 @@ function refreshPauseOptions(){
 }
 $('pause-fullscreen').onclick=()=>$('fullscreen-button').click();
 $('pause-pvp').onclick=()=>{$('pvp-toggle').checked=!game.pvp;$('pvp-toggle').dispatchEvent(new Event('change'));refreshPauseOptions();};
-$('pause-difficulty').onclick=()=>{const modes=['gentle','adventure','wild'];game.difficulty=modes[(modes.indexOf(game.difficulty)+1)%modes.length];$('difficulty').value=game.difficulty;game.persist();refreshPauseOptions();};
+$('pause-difficulty').onclick=()=>{const modes=(profiles.data.playtime?.adventure||0)>=3600?['gentle','adventure','wild']:['gentle','adventure'];game.difficulty=modes[(modes.indexOf(game.difficulty)+1)%modes.length];$('difficulty').value=game.difficulty;game.persist();refreshPauseOptions();};
 $('pause-mute').onclick=()=>{$('sound-toggle').checked=!soundEnabled;$('sound-toggle').dispatchEvent(new Event('change'));refreshPauseOptions();};
 for(const sign of ['down','up']){
  $('pause-music-'+sign).onclick=()=>{$('music-volume').value=Math.max(0,Math.min(1,musicVolume+(sign==='up'?.1:-.1)));$('music-volume').dispatchEvent(new Event('input'));refreshPauseOptions();};
  $('pause-sfx-'+sign).onclick=()=>{audio.set('sfx',audio.settings.sfx+(sign==='up'?.1:-.1));$('sfx-volume').value=audio.settings.sfx;refreshPauseOptions();};
 }
 $('pause-settings').onclick=()=>openSettings(controllerDialogDevice||'keyboard',true);
+$('pause-drop-out').onclick=()=>dropOutPlayer(Number($('pause-drop-out').dataset.playerId));
 $('pause-dev').onclick=()=>{gameDebug ||= createGameDebug({getGame:()=>game,events:EVENTS,items:ITEMS,give,metrics,onTrainEnter:enterTrainScreen,onTrainReturn:leaveTrainScreen,onPerformanceChange:enabled=>performanceOverlay.panel.hidden=!enabled});const host=$('settings-dialog').open?$('settings-dialog'):$('pause-dialog');host.dataset.debugOwnerId=$('pause-dialog').dataset.debugOwnerId||'';gameDebug.open(host);if(rooms.role!=='client')minimapCheatUnlocked=true;};
 $("board-button").onclick = () => (boardPinned = !boardPinned);
 $('board-button').append(playControlIcon('board'));
@@ -1640,6 +1764,8 @@ $('world-grid-toggle').checked=initialGrid.enabled;$('world-grid-style').value=i
 $('world-grid-toggle').onchange=e=>setWorldGridSettings({enabled:e.target.checked});
 $('world-grid-style').onchange=e=>setWorldGridSettings({style:e.target.value});
 $('world-grid-opacity').addEventListener('input',e=>setWorldGridSettings({opacity:Number(e.target.value)}));
+$("reduced-world-resolution").checked=worldPixelScale()<2;
+$("reduced-world-resolution").onchange=e=>{const scale=setReducedWorldResolution(e.target.checked);if(renderer)renderer.pixelScale=scale;};
 $("dynamic-shadows-toggle").checked=dynamicShadowsEnabled();
 $("dynamic-shadows-toggle").onchange=e=>{const enabled=setDynamicShadowsEnabled(e.target.checked);renderer?.setDynamicShadows(enabled);};
 $("sound-toggle").checked = soundEnabled;
@@ -2109,7 +2235,7 @@ function inputFrame() {
       const connected = new Set(pads.map((p) => "pad:" + p.index));
       const missing = game.players.find((p) => p.device.startsWith("pad:") && !connected.has(p.device)&&!p.ui);
       const solo = !modal && game.players.length === 1 && !game.players[0].ui && game.players[0].device === "keyboard" &&
-        !pad.buttons[9]?.pressed ? game.players[0] : null;
+        !!pad.buttons[9]?.pressed ? game.players[0] : null;
       const reclaim = (!modal || $("pause-dialog").open) && (missing || solo);
       if (reclaim) {
         reclaim.device = device;
@@ -2122,6 +2248,9 @@ function inputFrame() {
     }
     if (modal) {
       if(studioPreviewOwnsPad(pad.index)){previousPads.set(pad.index,pad.buttons.map(button=>button.pressed));inputs[device]={};continue;}
+      if(openDialog.cancelDropIn&&game.players.some(p=>p.device===device)&&pad.buttons[controllerMenuButtons(pad).back]?.pressed&&!previous[controllerMenuButtons(pad).back]){
+        openDialog.cancelDropIn();inputs[device]={};previousPads.set(pad.index,pad.buttons.map(button=>button.pressed));continue;
+      }
       if(screen==='play'&&observatoryPartnerCanMove(game,openDialog,device)){
         const [x=0,y=0]=pad.axes;
         inputs[device]={x:Math.abs(x)>.18?x:0,y:Math.abs(y)>.18?y:0};
@@ -2153,12 +2282,16 @@ function inputFrame() {
       (rising || pendingControllerJoins.has(claimKey)) &&
       !joinedNow &&
       rooms.role !== "client" &&
-      (screen === "lobby" || (screen === "play" && !game.locked && pad.buttons[9]?.pressed && !previous[9])) &&
+      (screen === "lobby" || (screen === "play" && game.phase==='play')) &&
       !modal
     ) {
-      const joined = game.addPlayer("pad:" + pad.index);
+      const joined = screen==='play'?null:game.addPlayer("pad:" + pad.index);
       pendingControllerJoins.delete(claimKey);
-      if (joined) {
+      if(screen==='play'){
+        if(beginDropIn(device,pad)){
+          inputs[device]={};previousPads.set(pad.index,pad.buttons.map(button=>button.pressed));continue;
+        }
+      }else if (joined) {
         joined.controllerFamily=controllerFamily(pad);
         joined.controllerName=CONTROLLER_NAMES[joined.controllerFamily];
         joinedNow = true;
@@ -2241,7 +2374,7 @@ function inputFrame() {
       else if (!modal) pause(undefined,device);
     }
     const dead = (v) => (Math.abs(v || 0) < 0.18 ? 0 : v);
-    const campInput=readCampInputSettings();
+    const campInput=campSettings.inputSettings;
     const continuousAim=shapeCampStick(pad.axes[2]||0,pad.axes[3]||0,campInput);
     if(campInput.vibration&&!modal&&pressed('attack')&&!previous[buttonFor('attack')]){
       try{pad.vibrationActuator?.playEffect('dual-rumble',{duration:65,strongMagnitude:.12,weakMagnitude:.2})?.catch(()=>{});}catch{}
@@ -2460,6 +2593,7 @@ function frame(now) {
         placeWildboundChessOverlay(game,renderer);
         if(liveEditor.active)metrics.measure('liveEdit',()=>liveEditor.draw(renderer));
         (renderer.bellglassEffect??=new BellglassScreenEffect()).draw(renderer.ctx,game);
+        drawCampSleep(renderer,game);
       });
       metrics.measure("inventory", () =>
         heroUI.draw(
@@ -2488,11 +2622,25 @@ function frame(now) {
         const reveal=roll?.resolved?Math.min(1,Math.max(0,(roll.elapsed-roll.landingAt)/.45)):0;
         const boardScale=1.9+5.9*(reveal*reveal*(3-2*reveal));
         c.scale(boardScale, boardScale);
-        drawBoard(c, boardGame, roll?.elapsed??game.time, { closeup: true,drawDie });
+        const card=homeBoard?.roll?.resolved&&homeBoard.event?.cardId?homeBoard.event:null;
+        const placard=$('wild-board-reveal');placard.hidden=!card;
+        const portal=card&&homeBoard.portal;
+        const duration=portal?portal.timing.revealSeconds:boardRevealDuration(game.eventDuration);
+        const letterAge=portal?duration-(portal.startsAt-game.trainTest.time):roll?.elapsed-roll?.landingAt;
+        if(card){
+          const phase=boardLetterPhase(letterAge,duration,boardMagicSettings.gatherTime);
+          styleBoardLetters(placard,phase,letterAge,boardMagicSettings.reducedMotion||matchMedia('(prefers-reduced-motion: reduce)').matches);
+          const icon=placard.querySelector('canvas'),type=boardEmblem(card);
+          if(icon.dataset.emblem!==type){
+            icon.dataset.emblem=type;
+            const pen=icon.getContext('2d');pen.clearRect(0,0,20,20);drawBoardEmblem(pen,type,8,8,4);
+          }
+          placard.children[0].textContent=card.name;placard.children[1].textContent=card.verse;placard.children[2].textContent=[card.destination,card.tip].filter(Boolean).join(" · ");}
+        drawBoard(c, boardGame, portal?roll.landingAt+letterAge:roll?.elapsed??game.time, { closeup: true,drawDie,revealDuration:duration,...(card?{previewTitle:card.name,previewWarning:card.verse,previewAge:letterAge,externalLetters:true}:{}) });
         c.restore();
         $("board-caption").textContent = roll
           ? roll.resolved
-            ? [boardGame.event?.name, boardGame.event?.tip].filter(Boolean).join(" — ")
+            ? card ? "Trail "+roll.targetProgress+" — "+roll.total+" rolled" : [boardGame.event?.name, boardGame.event?.tip].filter(Boolean).join(" — ")
             : roll.elapsed < 1.6
               ? "The dice are rolling…"
               : "Moving space " +
@@ -2519,7 +2667,7 @@ function frame(now) {
   if (ready && screen === "lobby") {rooms.tick(game, dt, {});if(rooms.role!=='client')tickMeltingIce(game,dt,'lobby');}
   if(!audio.unlocked&&Array.from(navigator.getGamepads?.()||[]).some(p=>p?.buttons.some(b=>b.pressed)))startMusic();
   syncPlayPvpBadge($('pvp-safe-indicator'),game.pvp,screen==='play');
-  routeMusic(elapsed); audio.update(game,screen==="play"&&!paused);updateTrainAudio(audio,game,screen==="play"&&!paused);
+  routeMusic(elapsed); audio.update(game,screen==="play"&&!paused,(screen==="play"||screen==="lobby")&&!paused);updateTrainAudio(audio,game,screen==="play"&&!paused);
   if(metrics.enabled&&cpuStart)metrics.record('cpu',performance.now()-cpuStart);
   performanceOverlay.tick(now,{game,screen,paused:paused||liveEditor.holding,renderer,canvas:renderer?.canvas,views:renderer?.splitViews?.length||1,memory:performance.memory,errors:diagnosticErrors,version:window.desktop?.version,isVisible:canSee});
   requestAnimationFrame(frame);
@@ -2555,9 +2703,10 @@ try {
     designer.open();
   };
   designer.dialog.addEventListener("close", () => {
-    if (screen === "play" && !$("pause-dialog").open && !$("defeat-dialog").open) paused = false;
+    if (screen === "play" && !$("pause-dialog").open && !$("defeat-dialog").open && !$('drop-in-character-dialog')?.open) paused = false;
   });
   playableLobby = new PlayableLobby({root:$('lobby'),game:()=>game,profiles,start:startGame,sound,onTrainEnter:enterTrainScreen,startWilds:startWildsExpedition,onExplorerSelected:continueFreshWildsAfterSelection});
+  playableLobby.inviteRoom=(nonce,mode)=>{if(rooms.role==='host'&&mode)rooms.send({type:'board-invite',nonce,mode});};
   playableLobby.showLootDetails=()=>lootDetailsVisible;
   lobbyLanding=new LobbyLanding({area:playableLobby.area,available:()=>screen==='lobby'&&game.players.length===0,join:(device,pad)=>{const player=game.addPlayer(device);if(!player)return null;if(pad){player.controllerFamily=controllerFamily(pad);player.controllerName=CONTROLLER_NAMES[player.controllerFamily];}renderLobby();playableLobby.sync();sound('join');return player;}});
   ready = true;

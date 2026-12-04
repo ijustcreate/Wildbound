@@ -108,6 +108,7 @@ function drawTorchLayer(ctx,torches,actor,time,size,behind){
 
 // Poses are independent of frame rate. Rasterize articulated parts at 64px,
 // then scale with nearest-neighbour sampling to retain actual pixel edges.
+import {drawFateAura} from './hardcore-characters.mjs';
 export class Animator {
   constructor(assets) {
     this.assets = assets;
@@ -130,6 +131,20 @@ export class Animator {
     this.nightStampedeRevisions = { ...nightMotionRevisions };
   }
   draw(ctx, actor, time, size = 48) {
+    if(!actor.fatePainted&&(actor.fate||actor.zombieBite)){
+      ctx.save();
+      if(actor.fate==='ghost'){ctx.globalAlpha*=.46;ctx.filter='grayscale(.85)';}
+      if(actor.zombieBite)ctx.filter='sepia(.45) hue-rotate(43deg)';
+      const pose={...actor,fatePainted:true};
+      if(actor.fate==='zombie'){pose.sprite='zombie';pose.appearance={...actor.appearance,skin:'#7c975d'};}
+      this.draw(ctx,pose,time,size);ctx.restore();
+      if(actor.zombieBite||actor.fate==='zombie')drawFateAura(ctx,actor,time,size);
+      return;
+    }
+    if(actor.catTreatUntil>time){
+      const left=actor.catTreatUntil-time;
+      actor={...actor,tvCrouch:Math.max(0,Math.min(1,left*4,(1.35-left)*5))};
+    }
     if(actor.patronus)return drawPatronus(ctx,actor,time,(pen,pose)=>this.draw(pen,pose,time,size));
     const twilightRole=twilightActorRole(this.twilightReality,ctx,actor);
     size=(actor.shackBoggart?actor.boggartSize??size:size)*championPower(actor)*shrinkingScale(actor);
@@ -320,7 +335,7 @@ export class Animator {
         !actor.shoulderBroom && !torch &&
         !ITEMS[actor.equipment?.back||actor.field?.cosmetics?.back]?.scarf &&
         actor.equipment?.head !== 'jack_o_lantern' && actor.equipment?.head !== 'bone_carver_crown' && actor.equipment?.gloves !== 'bone_carver_claws' &&
-        playerAction(actor) === "idle" && !playerLayers(actor,time).length && !actor.locomotionTransition && !actor.locomotionTurning
+        playerAction(actor) === "idle" && !playerLayers(actor,time).length && !actor.locomotionTransition && !actor.tvCrouch && !actor.locomotionTurning
       ) {
         if (this.playerRevision !== playerMotionRevision) {
           this.playerFrames.clear();
@@ -521,12 +536,15 @@ export class Animator {
       ctx.imageSmoothingEnabled = false;
       if(collectTorch)torches.forEach(collectTorch);
       else drawTorchLayer(ctx,torches,actor,time,size,true);
+      const opacity=ctx.globalAlpha;
+      if(nameKey==='slime')ctx.globalAlpha*=.74;
       ctx.drawImage(
         this.litFrame(surface,lighting,drawSize),
         x,y,
         drawSize,
         drawSize,
       );
+      ctx.globalAlpha=opacity;
       if(!collectTorch)drawTorchLayer(ctx,torches,actor,time,size,false);
       return;
     }

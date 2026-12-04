@@ -319,7 +319,30 @@ function engravedRedwood(c){
  for(const x of [-19,18])rect(c,x,-69,2,2,fire[4]);
 }
 
-export function drawHalloweenReturnArch(c,portal,time=0){
+let archLayer;
+export function drawHalloweenReturnArch(c,portal,time=0,party=[]){
+ const covered=p=>p.y<=portal.y-58&&p.y>portal.y-89&&Math.abs(p.x-portal.x)<47;
+ if(!party.some(covered)){paintReturnArch(c,portal,time);return;}
+ // Composite as one silhouette so the masonry seams never show through the sign.
+ archLayer??=new OffscreenCanvas(128,112);
+ const ink=archLayer.getContext('2d');
+ ink.clearRect(0,0,128,112);
+ paintReturnArch(ink,{x:64,y:90},time);
+ ink.save();ink.globalCompositeOperation='destination-out';
+ for(const p of party){
+  const behind=portal.y-p.y;
+  if(!covered(p))continue;
+  const x=64+p.x-portal.x,y=90-behind-6;
+  const opening=ink.createRadialGradient(x,y,7,x,y,22);
+  opening.addColorStop(0,'rgba(0,0,0,.86)');opening.addColorStop(1,'transparent');
+  ink.fillStyle=opening;ink.fillRect(x-22,y-22,44,44);
+ }
+ ink.restore();
+ c.save();c.imageSmoothingEnabled=false;
+ c.drawImage(archLayer,Math.round(portal.x)-64,Math.round(portal.y)-90);c.restore();
+}
+
+function paintReturnArch(c,portal,time){
  c.save();c.translate(Math.round(portal.x),Math.round(portal.y));
  contact(c,0,7,43,10);
  poly(c,[[-29,1],[-20,-6],[20,-6],[31,5],[22,13],[-20,13]],'#926b8775');

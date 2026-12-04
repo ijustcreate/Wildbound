@@ -97,6 +97,10 @@ export const REDWOOD_DECKS=[
  platform(3,'bridge-turn',314,-392,42,35),
  platform(3,'village',180,-474,75,57),
  platform(3,'owl-house',50,-445,44,37),
+ // Branch the inhabited landing into a wider village with its own satellite roosts.
+ platform(3,'west-roost',-92,-400,43,34),
+ platform(3,'flower-turn',465,-410,36,29),
+ platform(3,'blossom-roost',545,-544,48,37),
  platform(4,'crown-top',181,-470,46,36),
  platform(4,'crown-outlook',119,-541,34,29),
 ];
@@ -113,6 +117,9 @@ export const REDWOOD_SPANS=[
  segment(3,'branch',385,-312,314,-392,22),
  segment(3,'bridge',314,-392,180,-474,20),
  segment(3,'bridge',180,-474,50,-445,17),
+ segment(3,'bridge',50,-445,-92,-400,17),
+ segment(3,'bridge',385,-312,465,-410,18),
+ segment(3,'bridge',465,-410,545,-544,18),
  segment(4,'branch',181,-470,119,-541,19),
 ];
 

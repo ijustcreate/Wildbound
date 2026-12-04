@@ -1,4 +1,5 @@
-import {carOccupantActor} from './car-interior.mjs';
+import {drawVoidSkiff} from './void-skiff-art.mjs';
+import {carOccupantActor,carOccupantScale} from './car-interior.mjs';
 import {carProject} from './car-projection.mjs';
 import {waterAt} from './environment.mjs';
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
@@ -111,7 +112,8 @@ function paintCabin(c,v,at,g){
   if(rider){
    const anchor=at(x,y,17);
    queue.push({depth:depth(x,y)+.5,draw(){
-    c.save();c.translate(Math.round(anchor.x),Math.round(anchor.y));c.scale(.54,.54);
+    const scale=carOccupantScale(rider);
+    c.save();c.translate(Math.round(anchor.x),Math.round(anchor.y));c.scale(scale,scale);
     drawPlayer(c,carOccupantActor(rider,v,id),g.time||0,playerMotion);c.restore();
    }});
   }
@@ -178,6 +180,7 @@ function paintHovercar(c,g,v,lift){
 }
 
 export function drawMuseumHovercar(c,g,v){
+ if(v.voidSkiff)return drawVoidSkiff(c,g,v);
  if(isMysteryMachine(v))return drawMysteryMachine(c,g,v);
  const lift=9+Math.sin((g.time||0)*3.15+v.x*.012)*1.45;
  const surface=waterAt(g,v.x,v.y),wet=surface==='water'||surface==='shallow';

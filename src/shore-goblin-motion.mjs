@@ -33,31 +33,44 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
  const solid=(fn,rx,ry,rz,color)=>{const points=[];for(const z of [-.86,0,.86])for(let i=0;i<12;i++){const a=i*Math.PI/6,r=Math.sqrt(1-z*z);points.push(fn(Math.cos(a)*rx*r,Math.sin(a)*ry*r,z*rz));}points.push(fn(0,0,rz),fn(0,0,-rz));pixelPolygon(c,hull(points),color);};
  const volume=(fn,cx,cy,cz,rx,ry,rz,color)=>solid((x,y,z)=>fn(x+cx,y+cy,z+cz),rx,ry,rz,color);
  const polygon=(points,color)=>pixelPolygon(c,points,color);
- const capsule=(a,b,r1,r2,color)=>{const dx=b.x-a.x,dy=b.y-a.y,n=Math.hypot(dx,dy)||1,nx=-dy/n,ny=dx/n;for(const edge of [true,false]){const x=r1+(edge?1:0),y=r2+(edge?1:0),ink=edge?pal.outline:color;polygon([{x:a.x+nx*x,y:a.y+ny*x},{x:b.x+nx*y,y:b.y+ny*y},{x:b.x-nx*y,y:b.y-ny*y},{x:a.x-nx*x,y:a.y-ny*x}],ink);ellipse(c,a.x,a.y,x,x,ink);ellipse(c,b.x,b.y,y,y,ink);}};
+ // Draw each articulated chain as one skin silhouette, then fill across its joints.
+ const limb=(segments,edge)=>{
+  for(const [a,b,r1,r2,color] of segments){
+   const dx=b.x-a.x,dy=b.y-a.y,n=Math.hypot(dx,dy)||1,nx=-dy/n,ny=dx/n;
+   const x=r1+(edge ? .65 : 0),y=r2+(edge ? .65 : 0),ink=edge?pal.shade:color;
+   polygon([{x:a.x+nx*x,y:a.y+ny*x},{x:b.x+nx*y,y:b.y+ny*y},
+    {x:b.x-nx*y,y:b.y-ny*y},{x:a.x-nx*x,y:a.y-ny*x}],ink);
+   ellipse(c,a.x,a.y,x,x,ink);ellipse(c,b.x,b.y,y,y,ink);
+  }
+ };
+ const skin=segments=>{limb(segments,true);limb(segments,false);};
+ const capsule=(...segment)=>skin([segment]);
  const rear=d>=3&&d<=5;
  for(const s of ['L','R']){
   add('hip'+s,'Shore leg '+s,['hip'+s,'knee'+s,'ankle'+s,'foot'+s],()=>{
-   capsule(p['hip'+s],p['knee'+s],m.shape.legWidth*.72,m.shape.legWidth*.5,pal.body);
-   capsule(p['knee'+s],p['ankle'+s],m.shape.legWidth*.5,m.shape.legWidth*.33,pal.shade);
-   capsule(p['ankle'+s],p['foot'+s],1.4,1.7,pal.body);
+   skin([[p['hip'+s],p['knee'+s],m.shape.legWidth*.72,m.shape.legWidth*.5,pal.body],
+    [p['knee'+s],p['ankle'+s],m.shape.legWidth*.5,m.shape.legWidth*.33,pal.body],
+    [p['ankle'+s],p['foot'+s],1.4,1.7,pal.body]]);
    const foot=pose['foot'+s],fwd=normalize(subtract(foot,pose['ankle'+s])),lateral=normalize(cross(fwd,bodyUp));
    const toe=(x,y)=>projectPoint(foot.map((v,i)=>v+lateral[i]*x+fwd[i]*y),d);
    const outline=[[-3,-2],[3,-2],[4.5,4],[2,3],[1.5,5],[0,3.5],[-2,5],[-2.5,3],[-5,4]].map(v=>toe(...v));polygon(outline,pal.outline);
    polygon([[-2,-1],[2,-1],[3.5,3],[1,3],[0,4],[-2,3],[-3.5,3]].map(v=>toe(...v)),pal.fin);
   },(p['hip'+s].depth+p['foot'+s].depth)/2);
   add('shoulder'+s,'Shore arm '+s,['shoulder'+s,'elbow'+s,'hand'+s],()=>{
-   capsule(p['shoulder'+s],p['elbow'+s],m.shape.armWidth*.9,m.shape.armWidth*.58,pal.body);
-   capsule(p['elbow'+s],p['hand'+s],m.shape.armWidth*.6,m.shape.armWidth*.38,pal.body);
-   if(s==='R'){capsule(p.handR,p.gripR,1.3,1.6,pal.body);return;}
+   const arm=[[p['shoulder'+s],p['elbow'+s],m.shape.armWidth*.9,m.shape.armWidth*.58,pal.body],
+    [p['elbow'+s],p['hand'+s],m.shape.armWidth*.6,m.shape.armWidth*.38,pal.body]];
+   if(s==='R')arm.push([p.handR,p.gripR,1.3,1.6,pal.body]);
+   skin(arm);
+   if(s==='R')return;
    const h=p['hand'+s];ellipse(c,h.x,h.y,2.2,2.6,pal.fin);for(const k of [-1,0,1])pixelLine(c,{x:h.x+k*1.4,y:h.y+1},{x:h.x+k*2,y:h.y+3.5-Math.abs(k)},pal.fin,1.5);
   },(p['hand'+s].depth+p['shoulder'+s].depth)/2);
  }
  add('chest','Shore neck',['chest','head'],()=>{
-  for(const edge of [true,false])for(let i=0;i<=8;i++){const t=i/8,r=5.2-t*2+(edge?1:0);ellipse(c,p.chest.x+(p.head.x-p.chest.x)*t,p.chest.y+(p.head.y-p.chest.y)*t,r,r,edge?pal.outline:pal.body);}
+  for(const edge of [true,false])for(let i=0;i<=8;i++){const t=i/8,r=5.2-t*2+(edge?1:0);ellipse(c,p.chest.x+(p.head.x-p.chest.x)*t,p.chest.y+(p.head.y-p.chest.y)*t,r,r,edge?pal.shade:pal.body);}
  },Math.min(p.head.depth,p.chest.depth)-4);
  add('chest','Shore body',['pelvis','chest'],()=>{
   const w=m.shape.bodyWidth;
-  volume(body,0,1,bodyLength*.35,w*.95,6.3,bodyLength*.5+5.5,pal.outline);
+  volume(body,0,1,bodyLength*.35,w*.95,6.3,bodyLength*.5+5.5,pal.shade);
   volume(body,0,1,bodyLength*.35,w*.95-1,5.5,bodyLength*.5+4.8,pal.body);
   volume(body,-2,-1,bodyLength*.6,w*.52,4.2,bodyLength*.5+2.5,pal.light);
   for(const s of ['L','R'])capsule(p.pelvis,p['hip'+s],3.3,2.8,pal.body);

@@ -72,7 +72,10 @@ async function verify() {
   const steps = [];
   let pending = [];
   const play = audio.play.bind(audio);
-  audio.play = (name, actor) => { pending.push(play(name, actor).then(voice => steps.push({ name, played: !!voice }))); };
+  audio.play = (cue, actor) => {
+    const name = typeof cue === 'string' ? cue : materialNames.find(material => CUES[material].files === cue.files);
+    pending.push(play(cue, actor).then(voice => steps.push({ name, played: !!voice })));
+  };
   audio.updateWorldAmbience = () => {};
   audio.updateWeatherBed = () => {};
   audio.ambient = () => {};

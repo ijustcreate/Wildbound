@@ -148,7 +148,10 @@ export function buildCreationMenu({panel,state:s,profiles,presets,player,onCreat
   select('face','Face details',Object.entries(FACE_STYLES),'classic');
   const error=document.createElement('p');error.className='lobby-error';error.setAttribute('role','alert');body.append(error);
   const footer=document.createElement('div');footer.className='creation-footer-actions';body.append(footer);
-  add('Create & join',()=>{const problem=characterNameError(input.value,profiles.data.heroes);if(problem){error.textContent=problem;return;}onCreate(input.value,look);},footer).className='creation-primary';
+  const hardcore=add('Hardcore characters become ghosts',()=>{s.creationHardcore=!s.creationHardcore;hardcore.setAttribute('aria-pressed',String(s.creationHardcore));},body);
+  hardcore.disabled=(profiles.data?.playtime?.wild||0)<3600;hardcore.title='Unlocked after one hour on Hard';
+  hardcore.setAttribute('aria-pressed',String(!!s.creationHardcore));
+  add('Create & join',()=>{const problem=characterNameError(input.value,profiles.data.heroes);if(problem){error.textContent=problem;return;}onCreate(input.value,look,!!s.creationHardcore&&!hardcore.disabled);s.creationHardcore=false;},footer).className='creation-primary';
   add('Back',onBack,footer).className='creation-back';
   const hint=document.createElement('small');hint.dataset.creationHelp='menu';body.append(hint);
   function updateLabels(){

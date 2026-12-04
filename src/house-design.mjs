@@ -60,6 +60,14 @@ const legacyDefaultFingerprint=h=>{const json=JSON.stringify(h);let hash=2166136
 export const LOW_FURNITURE={bed:12,table:16,desk:16,sofa:10,chair:8,bench:8,counter:16};
 export function furnitureHeight(f){return f.jumpable!==false&&LOW_FURNITURE[f.kind]?Math.max(6,Math.min(f.lobbySurface?100:18,Number(f.surfaceHeight)||LOW_FURNITURE[f.kind])):0;}
 export function upgradeHouseFeatures(h){
+ // These two shipped garden layouts put the post on the south rail bed.
+ for(const post of h.furniture||[])if(post.kind==='mailbox'&&post.y===1536&&[880,896].includes(post.x)){
+  post.y=1440;
+ }
+ if(h.name==='The Garden Villa'){
+  const shelf=h.furniture?.find(f=>f.kind==='bookcase'&&[1040,1072].includes(f.x)&&f.y===736&&f.w===32&&f.h===128);
+  if(shelf){shelf.kind='piano';shelf.artTurn=1;}
+ }
  ensureHouseChristmas(h);
  if(!h.clockVersion){
   h.clockVersion=1;
@@ -119,7 +127,7 @@ export function defaultHouse(){
  add('mailbox',1136,1360,24,32);add('bench',528,288,112,32);add('plant',512,352,32,32);furniture.push({kind:'chest',x:1032,y:560,w:48,h:32,chestId:'house-car-key',opened:false,loot:[{type:'car_key',qty:1}]});furniture.push({kind:'chest',x:352,y:1184,w:48,h:32,chestId:'house-engine-part',opened:false,loot:[{type:'car_engine_part',qty:1}]});
  furniture.push({kind:'garage_button',x:496,y:1140,w:16,h:16});
  const house=upgradeHouseFeatures({version:1,floorplanVersion:3,name:'The Garden Villa',walls,doors,floors:[{x:480,y:480,w:640,h:640},{x:320,y:1120,w:240,h:240,material:'cement'}],pools:[{x:896,y:240,w:256,h:160}],paths:[{x:736,y:1120,w:128,h:352},{x:736,y:400,w:128,h:80},{x:576,y:432,w:576,h:48},{x:1120,y:552,w:128,h:96},{x:320,y:1184,w:160,h:64}],furniture,trees:[{x:400,y:256,size:92},{x:416,y:400,size:82},{x:1200,y:240,size:96},{x:1216,y:416,size:80},{x:400,y:1248,size:96},{x:512,y:1392,size:80},{x:1248,y:1232,size:92},{x:1216,y:1456,size:80}],vehicles:[{id:'villa-car',unitCategory:'vehicle',unitType:'car',kind:'car',x:400,y:1168,w:80,h:128,heading:0,occupiable:true,maxSpeed:280,acceleration:150,brakePower:270,reverseSpeed:105,steering:2.35,seats:{}}],rooms:[{name:'Kitchen & dining',x:624,y:648},{name:'Bedroom one',x:976,y:648},{name:'Bedroom two',x:976,y:800},{name:'Board & living room',x:800,y:904},{name:'Study',x:624,y:1080},{name:'Garage',x:400,y:1168}]});
- return house;
+ return faceHouseTableChairs(house);
 }
 export function validateHouse(h){
  if(h?.version!==1||typeof h.name!=='string'||!h.name.trim()||h.name.length>60)return false;

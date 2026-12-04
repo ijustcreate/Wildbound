@@ -84,6 +84,11 @@ export function drawArenaArchitecture(c,mode,left,right){
   if(s.style==='bridge'){rect(c,C.ink,s.x,s.y,s.w,24);for(let x=s.x;x<s.x+s.w;x+=12){rect(c,C.wood,x+1,s.y+1,10,13);rect(c,C.gold,x+1,s.y+1,9,2);}rect(c,'#382c26',s.x,s.y+15,s.w,5);}
   else for(let x=s.x;x<s.x+s.w;x+=32)prop(c,'tv_ruin_tile',x+16,s.y+28);
   c.restore();
+  if(s.practiceLip){
+   const right=s.practiceLip==='right',x=right?s.x+s.w-11:s.x+2;
+   rect(c,C.cream,x,s.y,9,2);rect(c,C.gold,x+2,s.y+2,5,2);
+   rect(c,C.ink,right?x+7:x,s.y+2,2,4);
+  }
   if(s.w>180){for(const x of[s.x+12,s.x+s.w-24]){rect(c,C.ink,x,s.y+28,12,22);rect(c,C.shade,x+2,s.y+28,8,21);}editedFern(c,s.x+25,s.y,.45);}
   if(s.style!=='bridge'&&s.x%3===0){c.fillStyle=C.moss;for(let i=0;i<7;i++)c.fillRect(s.x+18+(i%2)*3,s.y+28+i*4,2,5);}
  }

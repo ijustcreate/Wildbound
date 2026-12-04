@@ -1,3 +1,4 @@
+import {hasCatTreat,offerCatTreat,followCatTreat} from './cat-treat.mjs';
 import {drawCritter} from './diagon-critter-art.mjs';
 import {hogwartsCastleBlocked} from './hogwarts-castle.mjs';
 import {hogwartsShiftPoint,hogwartsSight} from './hogwarts-cast.mjs';
@@ -34,13 +35,13 @@ function animals(g) {
   return rooms.get(floor);
 }
 
-function beginWalk(a,time) {
+function beginWalk(a,time,design) {
   const span=a.kind===cat?42:a.kind===butterfly?31:25;
   const phase=time*.078+a.phase;
   for (let i=0;i<8;i++) {
     const angle=phase+i*Math.PI/4, x=a.home.x+Math.cos(angle)*span, y=a.home.y+Math.sin(angle)*span*.74;
     const target={x,y};
-    if (!hogwartsCastleBlocked(a.floor,x,y,5) && hogwartsSight(a.floor,a,target)) {
+    if (!hogwartsCastleBlocked(a.floor,x,y,5,design) && hogwartsSight(a.floor,a,target,design)) {
       a.target=target;
       return;
     }
@@ -48,11 +49,11 @@ function beginWalk(a,time) {
   a.wait=1.7;
 }
 
-function moveAnimal(a,dt,time) {
+function moveAnimal(a,dt,time,design) {
   a.moving=false;
   a.wait=Math.max(0,a.wait-dt);
   if (a.wait>0) return;
-  if (!a.target) beginWalk(a,time);
+  if (!a.target) beginWalk(a,time,design);
   const target=a.target;
   if (!target) return;
   const run=(a.startledUntil||0)>time;
@@ -61,7 +62,7 @@ function moveAnimal(a,dt,time) {
   if (gap>0) {
     const dx=(target.x-a.x)/gap, dy=(target.y-a.y)/gap;
     const x=a.x+step*dx,y=a.y+step*dy;
-    if (!hogwartsCastleBlocked(a.floor,x,y,4)) {
+    if (!hogwartsCastleBlocked(a.floor,x,y,4,design)) {
       Object.assign(a,{x,y,faceX:dx,faceY:dy,moving:step>0,idle:run?'run':'idle',step:a.step+step*.24});
       if (step<gap) return;
     }
@@ -70,10 +71,11 @@ function moveAnimal(a,dt,time) {
 }
 
 export function tickHogwartsCritters(g,dt) {
-  const time=g.trainTest.time;
+  const {time,design}=g.trainTest;
   for (const a of animals(g)) {
     if (a.kind===rat && g.players.some(p=>p.hp>0 && !p.room && dist(a,hogwartsLocalPoint(p))<27)) a.startledUntil=time+1;
-    moveAnimal(a,dt,time);
+    const owner=a.treatFollow&&g.players.find(p=>p.id===a.treatFollow.owner&&p.hp>0&&!p.room);
+    if(!followCatTreat(a,owner&&hogwartsLocalPoint(owner),dt,g.time,(x,y)=>hogwartsCastleBlocked(a.floor,x,y,5,design)))moveAnimal(a,dt,time,design);
     if (a.kind===butterfly) a.altitude=(a.moving?18:7)+Math.sin(time*4+a.phase)*4;
   }
 }
@@ -91,14 +93,15 @@ export function hogwartsCritterSubjects(g,view,animator) {
 
 export function nearbyHogwartsCritter(g,p) {
   const at=hogwartsLocalPoint(p);
-  return animals(g).filter(a=>dist(a,at)<29 && hogwartsSight(a.floor,at,a)).sort((a,b)=>dist(a,at)-dist(b,at))[0]||null;
+  return animals(g).filter(a=>dist(a,at)<29 && hogwartsSight(a.floor,at,a,g.trainTest.design)).sort((a,b)=>dist(a,at)-dist(b,at))[0]||null;
 }
 
-export const hogwartsCritterLabel=a=>a.kind===cat?`Greet ${a.name}`:`Observe ${a.name.toLowerCase()}`;
+export const hogwartsCritterLabel=(a,p)=>a.kind===cat&&hasCatTreat(p)&&a.treatFollow?.owner!==p.id?'Give meat treat':a.kind===cat?`Greet ${a.name}`:`Observe ${a.name.toLowerCase()}`;
 
-export function interactHogwartsCritter(g,a) {
+export function interactHogwartsCritter(g,a,p) {
   const time=g.trainTest.time;
   if (a.kind===cat) {
+    if(p&&offerCatTreat(g,p,a,hogwartsLocalPoint(p)))return a.name+' accepts the treat.';
     a.wait=3;a.moving=false;a.target=null;a.idle='sit';
     g.onSound?.('hogwartsCat',hogwartsWorldPoint(a));
   } else if (a.kind===rat) {a.wait=0;a.startledUntil=time+1.4;}

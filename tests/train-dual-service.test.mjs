@@ -7,6 +7,7 @@ import {trainLocal,trainWorld} from '../src/train-track.mjs';
 import {trainInteriorBlocked,trainInteraction,trainPrompt} from '../src/train-test.mjs';
 import {trainInterior,trainSideDoorway} from '../src/train-design.mjs';
 import {studentSpeech,trainStudents} from '../src/train-students.mjs';
+import {northernTrainBehavior} from '../src/train-northern-passengers.mjs';
 import {trainLiveryPaint} from '../src/train-livery.mjs';
 import {trainOcclusionGeometry} from '../src/train-occlusion-geometry.mjs';
 import {MAIN_WILDS_ROUTE,NORTH_RAIL_ROUTE,WILDS_JUNCTION_STOPS} from '../src/northern-rail-layout.mjs';
@@ -21,19 +22,24 @@ function setup(){
  return {game,t:game.trainTest,a,b};
 }
 
-test('northern travelers have their own seats and conversations without reaching the mainland train',()=>{
+test('northern caboose passengers have separate conversations without reaching the mainland train',()=>{
  const {game,t,a,b}=setup();
  const aCars=trainCarsForService(t,'A'),bCars=trainCarsForService(t,'B');
  const students=trainStudents(game,aCars),travelers=trainStudents(game,bCars);
  assert.deepEqual(students.map(person=>person.id),['harry','hermione','ron']);
- assert.equal(travelers.length,4);
- assert.equal(new Set(travelers.map(person=>person.seatId)).size,4);
+ assert.deepEqual(travelers.map(person=>person.id),['jasper','anya','pip','brindle']);
+ assert.ok(travelers.every(person=>person.car.kind==='caboose'));
+ assert.equal(new Set(travelers.map(person=>person.id)).size,4);
+ assert.equal(new Set(travelers.filter(person=>person.seatId).map(person=>person.seatId)).size,2);
+ const anya=travelers.find(person=>person.id==='anya'),puppy=travelers.find(person=>person.id==='pip');
+ assert.ok(puppy.actor.trainPuppy);assert.notEqual(puppy.actor.id,anya.actor.id);
+ assert.ok(Math.hypot(puppy.local.x-anya.local.x,puppy.local.y-anya.local.y)>20);
  withRailService(t,'B',()=>{
   const first=travelers[0];
   a.trainRide={car:first.car.index,service:'A',...first.local};
   assert.equal(studentSpeech(game,bCars),null);
   for(const person of travelers){
-   const {car,room,local}=person,x=local.x,y=room.roomEdgeY-14;
+   const {car,local}=person,x=local.x,y=person.id==='pip'?local.y:Math.sign(local.y||1)*8;
    assert.equal(trainInteriorBlocked(t,car,x,y),false);
    Object.assign(b,trainWorld(car,x,y),{trainRide:{car:car.index,service:'B',x,y},consumeInput:false});
    assert.match(trainPrompt(game,b),new RegExp(person.name.toUpperCase()));
@@ -46,6 +52,13 @@ test('northern travelers have their own seats and conversations without reaching
  const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(game))));
  const after=trainStudents(restored,trainCarsForService(restored.trainTest,'B'));
  assert.deepEqual(after.map(person=>person.seatId),travelers.map(person=>person.seatId));
+});
+
+test('northern caboose behavior changes for a station stop, the suspension bridge, and the reef tunnel',()=>{
+ assert.equal(northernTrainBehavior({speed:0},{x:0,y:0}),'stop');
+ assert.equal(northernTrainBehavior({speed:80},{x:9600,y:-4480}),'bridge');
+ assert.equal(northernTrainBehavior({speed:80},{x:7000,y:-4320}),'reef');
+ assert.equal(northernTrainBehavior({speed:80},{x:5000,y:-3500}),'rolling');
 });
 
 test('both physical trains leave their independent initial dwell on the appropriate circuit',()=>{

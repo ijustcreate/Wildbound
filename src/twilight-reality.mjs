@@ -1,6 +1,8 @@
 import {enableExpeditionLayers,expeditionReality,expeditionRoom} from './expedition-player-layers.mjs';
 import {MOONWALKER_SHOES} from './wildbound-desktop-items.mjs';
 import {clearTwilightVoidSwim,twilightSafeSwimSpot,twilightVoidSwimmer} from './wildbound-twilight-edge.mjs';
+import {TWILIGHT_PYRAMID_RETURN,TWILIGHT_PYRAMID_ROOM} from './twilight-pyramid-layout.mjs';
+import {placeTwilightPyramidTraveler} from './twilight-pyramid-travel.mjs';
 
 const CONSUMPTION_SECONDS=8;
 const transitions=new WeakMap();
@@ -10,6 +12,10 @@ export const twilightRealityTransition=player=>transitions.get(player);
 
 function changeReality(game,player,entering){
   enableExpeditionLayers(game);
+  if(!entering&&expeditionRoom(game,player)===TWILIGHT_PYRAMID_ROOM){
+    player.wildLandsRoom=null;
+    placeTwilightPyramidTraveler(player,TWILIGHT_PYRAMID_RETURN);
+  }
   player.twilightReality=entering;
   player.ui=null;
   delete player.twilightConsumption;
@@ -48,7 +54,7 @@ export function crossTwilightReality(game,player){
 }
 
 export function tickTwilightConsumption(game,player,dt){
-  if(!inTwilightReality(game,player)||player.equipment?.feet===MOONWALKER_SHOES){
+  if(!inTwilightReality(game,player)||(player.vehicleId&&player.vehicleId===game.trainTest?.voidSkiff?.id)||player.equipment?.feet===MOONWALKER_SHOES){
     delete player.twilightConsumption;
     return false;
   }

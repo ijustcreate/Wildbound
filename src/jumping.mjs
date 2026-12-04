@@ -1,3 +1,4 @@
+import {emitGameplayFx} from './gameplay-fx.mjs';
 import {furnitureHeight,contains} from './house-design.mjs';
 import {sectionBlocked} from './structure-destruction.mjs';
 import {boardTableSupport} from './board-table.mjs';
@@ -73,7 +74,16 @@ export function tickJump(a,dt,g=null,offset=0){
   if(!rising)a.jumpFallAge=(a.jumpFallAge||0)+step;
  }
  const landed=a.jumpVelocity<=0&&previous>=support&&a.jumpHeight<=support;
- if(landed||!a.jumpHeight){a.groundHeight=landed?support:0;a.jumpHeight=0;a.jumpVelocity=0;a.jumpHoldTime=0;a.jumpCut=false;a.landTime=.22;a.jumpLandingVX=a.jumpAirVX;a.jumpLandingVY=a.jumpAirVY;if(!a.kind&&!a.groundHeight)a.trackImpulse={x:a.x,y:a.y,kind:'landing'};}
+ if(landed||!a.jumpHeight){
+  // Normalize impact speed across authored gravity settings. The native short
+  // and held arcs arrive around 260 and 315 respectively at gravity 1200.
+  const impactSpeed=-a.jumpVelocity*Math.sqrt(1200/gravity);
+  a.landingWeight=Math.max(0,Math.min(1,(impactSpeed-150)/220));
+  if(g&&!a.kind&&!a.room&&!a.trainRide&&!a.vehicleId&&!a.broomMount){
+   const weight=a.landingWeight;
+   emitGameplayFx(g,a.swimming?'splash':'debris',{x:a.x,y:a.y-(landed?support:0)},{scale:.08+.24*weight,life:.14+.17*weight});
+  }
+  a.groundHeight=landed?support:0;a.jumpHeight=0;a.jumpVelocity=0;a.jumpHoldTime=0;a.jumpCut=false;a.landTime=.22;a.jumpLandingVX=a.jumpAirVX;a.jumpLandingVY=a.jumpAirVY;if(!a.kind&&!a.groundHeight)a.trackImpulse={x:a.x,y:a.y,kind:'landing'};}
 }
 
 // A small, hold-independent range boost preserves the arc and gentle steering.

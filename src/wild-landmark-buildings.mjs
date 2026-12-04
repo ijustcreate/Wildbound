@@ -1,11 +1,12 @@
-import {templeLayout} from './temple.mjs';
+import {rainwheelSite} from './rainwheel-site.mjs';
+import {drawSurfaceTempleGround,drawTempleFitting,fittingHeight} from './rainwheel-terrain-art.mjs';
 import {drawHouseFloor,drawHouseWall,drawHouseDoor} from './house-architecture-art.mjs';
 import {houseDoorProgress} from './house-door-motion.mjs';
-import {drawHouseInteriorWalls,drawTempleWallFinish} from './house-interior-art.mjs';
-import {paintInteriorMaterial} from './interior-materials.mjs';
+import {drawHouseInteriorWalls} from './house-interior-art.mjs';
+
 import {drawFurniture,drawWindow,drawHouseCar,drawVehicleEffects} from './house-render.mjs';
 import {drawHouseAppliances} from './house-living.mjs';
-import {drawHouseLights,houseLightSources} from './house-lights.mjs';
+import {drawHouseLampLight,houseLightSources} from './house-lights.mjs';
 import {drawHouseRoof,drawHouseRoofLights} from './house-roof.mjs';
 import {drawPavingTile} from './house-paving.mjs';
 import {visibleSurfaceItems} from './house-surfaces.mjs';
@@ -22,36 +23,11 @@ import {inBayouGoblinHut} from './bayou-goblin-hut-layout.mjs';
 const cache=new WeakMap();
 export function wildLandmarkBuildings(d){
  if(!d.wildLands||d.activeRoom)return [];let result=cache.get(d);if(result)return result;
- const temple=templeLayout({authored:false}),id='jungle-temple';
- const move=b=>({...b,x:b.x+2500,y:b.y+2100,id:id+':'+(b.id||b.kind||'asset')+':'+b.x+':'+b.y});
- const h={...temple,id,floors:temple.floors.map(move),floorZones:(temple.floorZones||[]).map(move),
-  walls:temple.walls.map(b=>move({kind:'wall',...b})),doors:temple.doors.map(b=>move({kind:'door',...b})),
-  furniture:temple.furniture.map(move),paths:(temple.paths||[]).map(move),pools:[],vehicles:[],trees:[],destructionRevision:0};
- result=[wildHomestead(d),h].filter(Boolean);cache.set(d,result);return result;
+ result=[wildHomestead(d),rainwheelSite(d)].filter(Boolean);cache.set(d,result);return result;
 }
 export function inWildLandmark(d,x,y,padding=0){return d.wildLands&&!d.activeRoom&&
  (inOverlookGround(WILDS_OVERLOOK,x,y,padding)||wildHomesteadAt(d,x,y,padding)||inHogsmeade(x,y,padding)||inBayouGoblinHut(x,y,padding)||
-  wildLandmarkBuildings(d).some(h=>h.temple&&h.floors.some(f=>x>f.x-padding&&x<f.x+f.w+padding&&y>f.y-padding&&y<f.y+f.h+padding)));
-}
-const templeFloors=new WeakMap();
-function paintTempleLandmark(c,f){
- const slab=['#4f5c51','#687b68','#788977','#869781','#a9b69b','#5a7259'];
- paintInteriorMaterial(c,f,'cement',slab);
- c.fillStyle='#a8aa7d';
- for(const x of [f.x+22,f.x+f.w-23])c.fillRect(x,f.y+17,1,Math.max(1,f.h-34));
-}
-function drawTempleLandmarkFloor(c,h){
- let saved=templeFloors.get(h);
- const f=h.floors[0];
- if(!f)return;
- if(typeof document==='undefined'){paintTempleLandmark(c,f);return;}
- if(!saved){
-  const canvas=document.createElement('canvas');
-  canvas.width=f.w;canvas.height=f.h;
-  const pen=canvas.getContext('2d');pen.translate(-f.x,-f.y);paintTempleLandmark(pen,f);
-  saved={canvas};templeFloors.set(h,saved);
- }
- c.drawImage(saved.canvas,f.x,f.y);
+  wildLandmarkBuildings(d).some(h=>h.temple&&[...h.floors,...h.stairs].some(f=>x>f.x-padding&&x<f.x+f.w+padding&&y>f.y-padding&&y<f.y+f.h+padding)));
 }
 const paving=new WeakMap();
 function drawHomesteadPaths(c,house){
@@ -87,14 +63,14 @@ export function drawWildBuildingGround(c,d,bounds=null,g=null){
  const assetVisible=(f,pad=0)=>visible({x:f.x+f.w/2,y:f.y+f.h/2},Math.max(f.w,f.h)/2+pad);
  for(const h of wildLandmarkBuildings(d)){
   if(![...h.floors,...h.paths,...h.pools].some(f=>visible({x:f.x+f.w/2,y:f.y+f.h/2},Math.max(f.w,f.h)/2+40)))continue;
-  if(h.temple)drawTempleLandmarkFloor(c,h);
+  if(h.temple)drawSurfaceTempleGround(c,h,g?.time||0);
   else{
    drawHomesteadPaths(c,h);drawHouseFloor(c,h);
    for(const pool of h.pools)if(visible({x:pool.x+pool.w/2,y:pool.y+pool.h/2},Math.max(pool.w,pool.h)/2+18))drawHousePool(c,g||{},pool);
    const board=wildHomesteadDivingBoard(d);
    if(board&&visible({x:(board.baseX+board.tipX)/2,y:board.y},60))drawDivingBoardShadow(c,board,g?.trainTest);
   }
-  for(const rug of h.furniture||[])if(rug.kind==='rug'&&!rug.destroyed&&assetVisible(rug)){
+  for(const rug of h.furniture||[])if(!h.temple&&rug.kind==='rug'&&!rug.destroyed&&assetVisible(rug)){
    drawBreakable(c,g||{},rug,(pen,asset)=>drawFurniture(pen,asset,g||{}),'wild-floor-rug');
   }
   for(const wall of h.walls)if(!h.temple&&assetVisible(wall,8))drawWallGroundShadow(c,wall);
@@ -102,13 +78,29 @@ export function drawWildBuildingGround(c,d,bounds=null,g=null){
    drawStructureDebris(c,{house:h},asset,{brokenCells:true});
   }
   if(!h.temple)for(const v of h.vehicles)if(visible(v,140))drawVehicleEffects(c,v);
-  if(bounds)drawHouseInteriorWalls(c,h,g?.players||[],visible,{always:!!h.temple});
+
  }
 }
-export function wildBuildingSubjects(d){
+const landmarkBounds=new WeakMap();
+function buildingInView(h,bounds,revision){
+ let box=landmarkBounds.get(h);
+ if(!box||box.revision!==revision||box.damage!==h.destructionRevision){
+  box={revision,damage:h.destructionRevision,left:Infinity,right:-Infinity,top:Infinity,bottom:-Infinity};
+  for(const assets of [h.walls,h.doors,h.furniture])for(const asset of assets){
+   const x=asset.x+asset.w/2,y=asset.y+asset.h;
+   if(!Number.isFinite(x)||!Number.isFinite(y))continue;
+   box.left=Math.min(box.left,x);box.right=Math.max(box.right,x);
+   box.top=Math.min(box.top,y);box.bottom=Math.max(box.bottom,y);
+  }
+  landmarkBounds.set(h,box);
+ }
+ return box.right>bounds.left-200&&box.left<bounds.right+200&&box.bottom>bounds.top-200&&box.top<bounds.bottom+200;
+}
+export function wildBuildingSubjects(d,bounds=null,revision=0){
  const subjects=[];
  for(const h of wildLandmarkBuildings(d)){
-  for(const asset of [...h.walls,...h.doors,...h.furniture.filter(f=>f.kind!=='rug')])subjects.push({wildBuildingAsset:asset,wildBuildingTemple:h.temple,
+  if(!bounds||buildingInView(h,bounds,revision))for(const asset of [...h.walls,...h.doors,...h.furniture.filter(f=>h.temple?f.rainPart!=='stair':f.kind!=='rug')])subjects.push({wildBuildingAsset:asset,templeHeight:h.temple?fittingHeight(h,asset):0,
+   ...(!h.temple&&h.walls.includes(asset)?{wallHouse:h}:{}),
    ...(asset.kind==='wall_clock'?{clockHouse:h}:{}),
    depth:asset.y+asset.h,x:asset.x+asset.w/2,y:asset.y+asset.h});
   for(const vehicle of h.vehicles)subjects.push({wildBuildingAsset:vehicle,wildBuildingVehicle:true,x:vehicle.x,y:vehicle.y,depth:vehicle.y});
@@ -120,6 +112,7 @@ export function wildBuildingSubjects(d){
 }
 export function drawWildBuildingSubject(c,g,o){
  const b=o.wildBuildingAsset;
+ if(b.rainPart){drawTempleFitting(c,g,b,o.templeHeight);return;}
  if(b.kind==='pool-springboard'){drawDivingBoard(c,b,g.trainTest);return;}
  if(o.wildBuildingVehicle){
   drawHouseCar(c,b,g);return;
@@ -130,6 +123,7 @@ export function drawWildBuildingSubject(c,g,o){
   c.restore();return;
  }
  if(b.destroyed)return;
+ if(o.wallHouse)drawHouseInteriorWalls(c,o.wallHouse,g.players,undefined,{wall:b});
  if(b.kind==='wall_clock'){drawFurniture(c,b,{house:o.clockHouse,players:g.players});return;}
  // Moving artwork can extend beyond the authored collision rectangle.
  if(['door','gate','garage'].includes(b.kind)){drawHouseDoor(c,b,{progress:houseDoorProgress(b,g.time||0)});return;}
@@ -139,10 +133,10 @@ export function drawWildBuildingSubject(c,g,o){
   'wild-furniture:'+JSON.stringify([b.opened,b.artTurn,b.facing,b.chairFacing,b.faceX,b.faceY,b.applianceOn,b.lightMode,visibleSurfaceItems(g,b)]);
  drawBreakable(c,g,b,(pen,asset)=>{
   if(asset.kind==='window')drawWindow(pen,asset);
-  else if(asset.kind==='wall'&&o.wildBuildingTemple)drawTempleWallFinish(pen,asset);
   else if(wall)drawHouseWall(pen,asset,{groundShadow:false});
   else drawFurniture(pen,asset,g);
  },key,{debris:false});
+ drawHouseLampLight(c,g,b);
 }
 
 export function drawWildHomesteadDetails(c,g,visible,lightPass=false){
@@ -156,7 +150,7 @@ export function drawWildHomesteadDetails(c,g,visible,lightPass=false){
    if(!visible(light,light.radius))continue;
    c.save();c.globalCompositeOperation='screen';c.fillStyle='#e6a76317';c.beginPath();c.ellipse(light.x,light.y,light.radius*.61,light.radius*.38,0,0,Math.PI*2);c.fill();c.restore();
   }
-  drawHouseLights(c,view);
+
  }
  drawHouseRoofLights(c,view,visible);
 }

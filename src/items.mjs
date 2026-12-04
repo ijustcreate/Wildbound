@@ -19,6 +19,7 @@ import {GARDEN_MANA_BONUS,gardenManaWardRemaining} from './garden-mana-state.mjs
 import {ARENA_DRINK_ITEMS} from './arena-drink-state.mjs';
 import {WRONG_TURN_KEY,WRONG_TURN_KEY_ITEM} from './wrong-turn-key.mjs';
 import {QUIDDITCH_TEAMS} from './quidditch-layout.mjs';
+import {QUIDDITCH_CUP_TIERS} from './quidditch-records.mjs';
 import {BROOM_SPEED_POTION,BROOM_SPEED_POTION_ITEM} from './broom-speed-potion.mjs';
 import {fortescueIceCreamBonus} from './fortescue-ice-cream.mjs';
 import {STOLEN_HEART,storedHeartMetadata} from './stolen-heart.mjs';
@@ -38,6 +39,10 @@ export const SLOTS = [
   "hand2",
 ];
 export const ITEMS = {
+  phoenix_down_potion:{name:'Phoenix Down Potion',devOnly:true,stack:1,rarity:'unique',supplyOnly:true,questReward:true,color:'#ffa35e',description:'Revives a departed explorer. Available through developer tools.'},
+  fallen_star_chunk:{name:'Fallen Star Chunk',stack:1,rarity:'unique',color:'#ffdb8d',questReward:true,supplyOnly:true,sellPrice:0,description:'A warm sliver of the star that fell on the north beach of Hogwarts.'},
+  void_moonshard:{name:'Cinder Shard',stack:1,rarity:'unique',color:'#80dedb',artColor:'#75cfd0',questReward:true,supplyOnly:true,sellPrice:0,description:'A bright shard left when the Cinder Wraith fell inside the giant fossil. Return it to the living Moonveil Familiar in the Void.'},
+  void_crystal:{name:'Moonveil Familiar Crystal',stack:1,rarity:'unique',color:'#9d79d1',artColor:'#9d79d1',supplyOnly:true,sellPrice:0,description:'Use to summon your Moonveil Kit. Use again to call it back into the crystal.'},
   ...GREYHAVEN_GEAR,
   ...ARENA_DRINK_ITEMS,
   ...ARENA_COSTUMES,
@@ -53,6 +58,11 @@ export const ITEMS = {
       stack:1,supplyOnly:true,rarity:'uncommon',color:team.color,artColor:team.color,
       description:`A ${team.name} team scarf with striped tails that move in flight. Worn in the back slot.`}],
   ])),
+  ...Object.fromEntries(QUIDDITCH_CUP_TIERS.map((cup,index)=>[cup.id,{
+    name:cup.name,base:'trophy',slot:'hand1',stack:1,rarity:index<2?'rare':'unique',supplyOnly:true,questReward:true,
+    color:cup.ink,artColor:cup.ink,quidditchCup:true,unarmedHeld:true,broomSpeedBonus:cup.speed,broomDashCooldownReduction:cup.dash,
+    description:`${cup.line} Carry it for +${Math.round(cup.speed*100)}% broom speed and ${cup.dash.toFixed(2)} seconds less broom dash cooldown. Trophy bonuses add together. Hold it to sparkle; attacks stay unarmed.`,
+  }])),
   golden_train_ticket:{name:'Golden Train Ticket',base:'treasure',stack:1,rarity:'rare',sellPrice:0,supplyOnly:true,description:'A gift from the train conductor. Gain 10% more experience while this ticket is in your backpack. Extra tickets do not stack.'},
   cursed_axe:{name:'Cursed Axe',base:'sword',slot:'hand1',stack:1,damage:29,reach:84,rarity:'unique',supplyOnly:true,color:'#a64655',artColor:'#68767e',curseEyeColor:'#f64256',description:'An iron axe from the heart of the Overlook Maze. Its crimson inlay turns your eyes red while you hold it.'},
   energy_blade_red:{name:'Red energy blade',base:'sword',slot:'hand1',stack:1,damage:34,reach:90,rarity:'unique',color:'#ff3949',artColor:'#ff263f',fire:true,energyBlade:true,supplyOnly:true,bladeColor:'#ff263f',lightSource:{radius:190,intensity:.72,color:'#ff263f'},description:'A humming red energy sword. Burns targets and casts a red glow; the blade powers down after ten seconds without an attack.'},
@@ -117,6 +127,7 @@ export const ITEMS = {
   alley_lantern_mantle:{name:'Lanternkeeper mantle',base:'cape',slot:'cape',stack:1,supplyOnly:true,rarity:'uncommon',armor:2,color:'#8d5140',artColor:'#8d5140',trimColor:'#d6a154',description:'A short russet shoulder cape with amber edging. Armor +2.'},
   alley_copperweave_gloves:{name:'Copperweave gloves',base:'gloves',slot:'gloves',stack:1,supplyOnly:true,rarity:'uncommon',armor:1,color:'#607153',artColor:'#607153',trimColor:'#b77b55',description:'Moss-dyed work gloves with copper cuffs. Armor +1.'},
   alley_ashwood_wand:{name:'Silver-vein ash wand',base:'wand',slot:'hand1',eitherHand:true,magic:true,damage:23,manaCost:11,stack:1,supplyOnly:true,rarity:'rare',color:'#afd392',artColor:'#796050',description:'A dark ash shaft with a silver band and a pale green focus. Casts 23 damage for 11 mana.'},
+  rasputin_telequary:{name:'Rasputin’s Evil Telequary',base:'wand',slot:'hand1',eitherHand:true,magic:true,damage:21,manaCost:9,stack:1,supplyOnly:true,rarity:'unique',color:'#7cf04a',artColor:'#544b38',spellColor:'#55ef35',telequaryBatWand:true,description:'A green-glass reliquary bound in dark bronze and a coiled serpent. Cast once to loose a seeking green bat. Hold Attack to summon a circling swarm of up to 15 for a short area assault.'},
   alley_lodestone_brooch:{name:'Lodestone brooch',base:'trinket',trinket:true,manaRegen:1,stack:1,supplyOnly:true,rarity:'rare',color:'#75aba3',artColor:'#75aba3',description:'A sea-green stone held by four brass claws. Socket into compatible gear for +1 mana regenerated per second.'},
   alley_moonmint_tonic:{name:'Moonmint tonic',base:'potion',food:true,heal:45,stack:10,supplyOnly:true,rarity:'uncommon',color:'#7bbfaf',artColor:'#7bbfaf',description:'A cool mint tonic that restores up to 45 health when used from your backpack.'},
   floo_powder:{name:'Floo Powder',stack:20,supplyOnly:true,rarity:'uncommon',color:'#71bc83',description:'Use beside a linked fireplace to choose a destination. Each journey uses one pinch.'},
@@ -132,6 +143,7 @@ export const ITEMS = {
   magic_essence:{name:'Magic Essence',stack:999,color:'#77d9ec',material:true,sellPrice:2,description:'Salvaged from magical or uncommon gear. Stacks to 999.'},
   legendary_essence:{name:'Legendary Essence',stack:999,color:'#f4bd62',material:true,sellPrice:10,description:'Salvaged from legendary gear. Stacks to 999.'},
   lantern: {
+    reach:42,
       name: "Trail lantern", slot: "hand1", eitherHand: true, damage: 3,
       stack: 1, color: "#edc776",
     lightSource: { radius: 150, intensity: 1, color: "#ffdf91" },
@@ -140,6 +152,7 @@ export const ITEMS = {
       description: "Either hand · a weak, flaming strike that can ignite enemies and trees.",
   },
   torch: {
+    reach:52,
     name: "Trail torch", slot: "hand1", eitherHand: true, damage: 5,
     stack: 1, color: "#ed954d",
     lightSource: { radius: 100, intensity: 0.8, color: "#ffb35e" },
@@ -157,7 +170,8 @@ export const ITEMS = {
     name: "Rifle cartridge", stack: 99, color: "#d5ad61",
     description: "One cartridge per rifle shot.",
   },
-  ritual_dagger:{name:'Ritual Dagger',base:'dagger',slot:'hand1',damage:32,stack:1,rarity:'legendary',color:'#efb94e',artColor:'#73e5cc',description:'While equipped, a friendly ghost tiger follows you and fights enemies you attack or that attack you. Unequipping dismisses it. Dagger kills also summon temporary spirits.'},
+  rainwheel_eye:{name:'Rainwheel Eye',base:'charm',slot:'neck',stack:1,rarity:'unique',supplyOnly:true,maxMana:12,manaRegen:1,artColor:'#64d8bb',color:'#d8b56f',description:'The bronze eye from the Rainwright’s mask. Wear it for +12 maximum mana and +1 mana per second.'},
+  ritual_dagger:{name:'Ritual Dagger',base:'dagger',slot:'hand1',damage:28,stack:1,rarity:'legendary',color:'#efb94e',artColor:'#73e5cc',description:'While equipped, a friendly ghost tiger follows you and fights enemies you attack or that attack you. Unequipping dismisses it. Dagger kills also summon temporary spirits. Strike the Rainwright during a marked surge to jam the rainwheel.'},
   barricade: {
     name: "Trail barricade",
     stack: 5,
@@ -1100,6 +1114,13 @@ for(const [slot,id]of Object.entries(WARLOCK_EQUIPMENT)){
  const base={head:'hat',neck:'charm',shoulders:'shoulder_armor',chest:'armor',gloves:'gloves',pants:'pants',feet:'boots',cape:'cape',hand1:'staff'}[slot];
  ITEMS[id]={name:{head:'Warlock cowl',neck:'Gravebound sigil',shoulders:'Bone mantle',chest:'Warlock ritual robe',gloves:'Ritual gloves',pants:'Warlock trousers',feet:'Gravewalker boots',cape:'Warlock vestment',hand1:'Warlock skull staff'}[slot],base,slot,stack:1,npcOnly:true,warlockGear:true,rarity:'unique',color:'#a176c1',artColor:{head:'#593568',neck:'#81ceb1',shoulders:'#bdb394',chest:'#5d396f',gloves:'#393047',pants:'#35293f',feet:'#382d39',cape:'#432952',hand1:'#ac9270'}[slot],style:{head:'hood',chest:'robe',gloves:'wraps',feet:'tall',cape:'tattered'}[slot],description:'Custom equipment worn by the purple warlock. Not part of random loot.',...(slot==='hand1'?{magic:true,damage:18,manaCost:10}:{})};
 }
+export const RASPUTIN_EQUIPMENT=Object.freeze({head:'rasputin_hood',neck:'rasputin_sigil',shoulders:'rasputin_mantle',chest:'rasputin_robe',gloves:'rasputin_gloves',pants:'rasputin_trousers',feet:'rasputin_boots',cape:'rasputin_cape',hand1:'rasputin_telequary'});
+for(const [slot,id]of Object.entries(RASPUTIN_EQUIPMENT)){
+ if(slot==='hand1')continue;
+ const base={head:'hat',neck:'charm',shoulders:'shoulder_armor',chest:'armor',gloves:'gloves',pants:'pants',feet:'boots',cape:'cape'}[slot];
+ const color={head:'#31412c',neck:'#6fbd45',shoulders:'#46553a',chest:'#425637',gloves:'#38382f',pants:'#34382f',feet:'#403a31',cape:'#303c2c'}[slot];
+ ITEMS[id]={name:{head:'Rasputin’s deepwood hood',neck:'Green reliquary clasp',shoulders:'Serpent mantle',chest:'Deepwood ritual robe',gloves:'Ritual hand wraps',pants:'Robe leggings',feet:'Gravewalker boots',cape:'Green-lined shroud'}[slot],base,slot,stack:1,npcOnly:true,warlockGear:true,rasputinGear:true,rarity:'unique',color,artColor:color,style:{head:'hood',chest:'robe',gloves:'wraps',feet:'tall',cape:'tattered'}[slot],description:'Custom moss-and-emerald gear fitted for Rasputin.'};
+}
 // Rare discoveries unique to supply chests in each environment.
 for(const [id,name,color,bonus,description] of [
  ['fern_pendant','Fern pendant','#8fb779',{armor:2},'Woodland charm · +2 armor.'],
@@ -1378,6 +1399,7 @@ export function fitsSlot(type, slot) {
   );
 }
 export function equip(p, index, preferred) {
+  if(p.fate==='zombie'&&['gloves','feet'].includes(ITEMS[p.inventory[index]?.type]?.slot))return false;
   const item = p.inventory[index],
     def = ITEMS[item?.type];
   if (!def?.slot) return false;

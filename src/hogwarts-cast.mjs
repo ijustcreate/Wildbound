@@ -1,3 +1,4 @@
+import {fleeUndead} from './hardcore-characters.mjs';
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
 import {WIZARD_CARDS} from './wizard-cards.mjs';
 import {DAY_LENGTH} from './night-cycle.mjs';
@@ -9,6 +10,7 @@ import {HOGWARTS_CAST,HOGWARTS_CAST_EXCHANGES} from './hogwarts-cast-schedule.mj
 import {DIVINATION_CLASSROOM,DIVINATION_TOWER_MAP,HOGWARTS_DIVINATION_ROOM,divinationTowerWalkable} from './hogwarts-divination-room.mjs';
 import {DIVINATION_LESSON_STOPS,DIVINATION_READINGS,DIVINATION_WALK_UP_OMENS,HOGWARTS_DIVINATION_CAST,TRELAWNEY_ID} from './hogwarts-divination-lesson.mjs';
 import {HOGWARTS_OBSERVATORY_TEACHER,observatoryLessonText} from './hogwarts-observatory-room.mjs';
+import {meteorStage,observatoryWeather} from './observatory-meteors.mjs';
 import {observatoryLessonState} from './observatory-ui.mjs';
 
 const cards = new Map(WIZARD_CARDS.map(card => [card.id,card]));
@@ -20,7 +22,7 @@ const radius = 7;
 const towerFloor = floor => floor===HOGWARTS_DIVINATION_ROOM;
 const floorMap = id => towerFloor(id)?DIVINATION_TOWER_MAP:HOGWARTS_FLOORS[id];
 const hasFloor = id => towerFloor(id)||Object.hasOwn(HOGWARTS_FLOORS,id);
-const residentBlocked=(floor,x,y,r) => towerFloor(floor)?!divinationTowerWalkable(x,y,r):hogwartsCastleBlocked(floor,x,y,r);
+const residentBlocked=(floor,x,y,r,design) => towerFloor(floor)?!divinationTowerWalkable(x,y,r):hogwartsCastleBlocked(floor,x,y,r,design);
 const residentRoomAt=(floor,x,y) => towerFloor(floor)?DIVINATION_CLASSROOM:hogwartsCastleRoomAt(floor,x,y);
 const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
 const close = {label:'See you around the castle.',action:'close'};
@@ -142,11 +144,11 @@ function face(actor,target) {
 
 export const hogwartsCastRoute = (position,destination) => residentNavigator().route({radius,...position},destination,residentBlocked);
 
-export function hogwartsSight(floor,from,to) {
+export function hogwartsSight(floor,from,to,design) {
   const samples = Math.ceil(distance(from,to)/4);
   for (let i=1; i<samples; i++) {
     const t = i/samples;
-    if (residentBlocked(floor,from.x+(to.x-from.x)*t,from.y+(to.y-from.y)*t,0)) return false;
+    if (residentBlocked(floor,from.x+(to.x-from.x)*t,from.y+(to.y-from.y)*t,0,design)) return false;
   }
   return true;
 }
@@ -159,7 +161,7 @@ function inReach(g,p,actor,reach) {
   const floor = g.trainTest?.design.activeRoom;
   if (!actor || !visitor(p) || actor.story!==floor) return false;
   const local = hogwartsLocalPoint(p);
-  return distance(actor,local)<=reach && hogwartsSight(floor,local,actor);
+  return distance(actor,local)<=reach && hogwartsSight(floor,local,actor,g.trainTest.design);
 }
 
 const cueFor = {cast:'hogwartsSpark',read:'hogwartsPage',write:'hogwartsPage',tend:'hogwartsVial',watch:'hogwartsMechanism'};
@@ -190,7 +192,7 @@ function chooseExchange(g,group,floor,time) {
   for (const {a,b,lines} of HOGWARTS_CAST_EXCHANGES) {
     const left = group.actors.find(actor => actor.residentId===a);
     const right = group.actors.find(actor => actor.residentId===b);
-    if (!left || !right || !available(left) || !available(right) || distance(left,right)>132 || !hogwartsSight(floor,left,right)) continue;
+    if (!left || !right || !available(left) || !available(right) || distance(left,right)>132 || !hogwartsSight(floor,left,right,g.trainTest.design)) continue;
     if (!g.players.some(p => visitor(p) && distance(left,hogwartsLocalPoint(p))<208)) continue;
     const last = Math.max(left.lastExchange??-Infinity,right.lastExchange??-Infinity);
     if (time-last<42) continue;
@@ -243,11 +245,22 @@ export function tickHogwartsCast(g,dt) {
   const group = cast(g);
   if (!group) return;
   const time = g.trainTest.time, floor = g.trainTest.design.activeRoom;
+  const revision=g.boundlessSceneryRevision||0;
+  if(!group.blocked||group.placementRevision!==revision){
+    group.placementRevision=revision;
+    group.blocked=(room,x,y,r)=>residentBlocked(room,x,y,r,g.trainTest.design);
+  }
   const chat = group.conversation;
   if (chat && (chat.left.imperio || chat.right.imperio || chat.left.story!==floor || chat.right.story!==floor || time-chat.starts>=5.8 ||
       g.players.some(p => [chat.left.residentId,chat.right.residentId].includes(p.ui?.hogwartsResident)))) group.conversation=null;
   for (const actor of group.actors) {
+    if(actor.story===g.trainTest.design.activeRoom&&fleeUndead(g,actor,dt))continue;
     if(actor.imperio)continue;
+    if(g.sky?.campMorning&&actor.campMorning!==g.sky.campMorning){
+      const shift=hogwartsShiftIndex(g,actor.profile),point=hogwartsShiftPoint(actor.profile.shifts[shift]);
+      if(point)Object.assign(actor,point,{shift,moving:false,walking:false});
+      actor.campMorning=g.sky.campMorning;
+    }
     const talker = g.players.find(p => p.ui?.hogwartsResident===actor.residentId && inReach(g,p,actor,100));
     if (actor.residentId===TRELAWNEY_ID) {
       teachDivination(g,group,actor,dt,time,talker);
@@ -263,7 +276,7 @@ export function tickHogwartsCast(g,dt) {
     } else if (actor.profile.shifts.length>1) {
       const desired = hogwartsShiftIndex(g,actor.profile);
       const goal = hogwartsShiftPoint(actor.profile.shifts[desired]);
-      if (residentNavigator().walk(actor,goal,dt,residentBlocked)) {
+      if (residentNavigator().walk(actor,goal,dt,group.blocked)) {
         if (actor.shift!==desired) Object.assign(actor,{shift:desired,faceX:0,faceY:1});
       }
     }
@@ -290,6 +303,12 @@ export function hogwartsCastSpeech(g) {
     const actor=reply?reading.student:reading.teacher;
     return {...hogwartsWorldPoint(actor),name:actor.name,text:reading.lines[reply?1:0]};
   }
+  const teacher=group?.actors.find(a=>a.residentId===HOGWARTS_OBSERVATORY_TEACHER&&a.story===g.trainTest?.design.activeRoom);
+  if(teacher){
+    const weather=observatoryWeather(g.trainTest);
+    if(weather.active&&(weather.age%58<8||weather.age>286))return {...hogwartsWorldPoint(teacher),name:teacher.name,
+      text:weather.age>286?'Watch the treeline! The last one is coming down.':`Meteor shower! Look toward ${weather.az}°, about 20° up. Keep the treeline in view.`};
+  }
   const chat = group?.conversation;
   if (!chat || chat.left.story!==g.trainTest.design.activeRoom) return null;
   const index = g.trainTest.time-chat.starts<2.9 ? 0 : 1;
@@ -298,6 +317,7 @@ export function hogwartsCastSpeech(g) {
 }
 
 export function nearbyHogwartsResident(g,p) {
+  if(p.fate)return null;
   if (p.ui) return null;
   const local = hogwartsLocalPoint(p);
   return (cast(g)?.actors || []).filter(actor => !actor.imperio&&inReach(g,p,actor,49))
@@ -323,6 +343,12 @@ export function hogwartsResidentDialogue(g,p) {
   const {topic}=actor.profile;
   const shift=actor.profile.shifts[actor.shift],greeting=node==='greeting';
   const astronomy=actor.residentId===HOGWARTS_OBSERVATORY_TEACHER;
+  const stage=astronomy&&meteorStage(g.trainTest,p);
+  const weather=astronomy&&observatoryWeather(g.trainTest);
+  if(astronomy&&node==='shower-bearing')return {npc:actor,title:'The northern radiant',
+    text:weather.active?`Aim at ${weather.az}°, about 20° above the northern treeline. Leave some beach pines in the bottom of the glass. The bright trails will last about ${Math.max(1,Math.ceil((300-weather.age)/60))} more minutes.`:'The shower has passed. I’ll call out when the next one begins.',choices:[close]};
+  if(astronomy&&node==='star-assignment')return {npc:actor,title:'A star on the strand',
+    text:'That flash was on Castle Island’s north beach, straight north of Hogwarts. Look for the split shore pines and a warm crater in the sand. Bring back a loose piece for your collection. I’ve marked the beach on your map.',choices:[close]};
   if (astronomy&&(node===lessonMenu||node?.startsWith(lessonAction))) {
     const entries=[...(observatoryLesson?.constellations||[]),...(observatoryLesson?.bodies||[])];
     const entry=entries.find(row=>node===lessonAction+row.id);
@@ -340,6 +366,9 @@ export function hogwartsResidentDialogue(g,p) {
   if (greeting&&topic) choices.push({label:topic.label,action:'topic'});
   if (actor.residentId===TRELAWNEY_ID) choices.unshift(...omenChoices);
   if (astronomy) choices.unshift({label:'What is visible in the sky right now?',action:lessonMenu});
+  if(weather?.active)choices.unshift({label:'Where is the meteor shower?',action:'shower-bearing'});
+  if(stage==='witness'||stage==='assigned')choices.unshift({label:stage==='witness'?'I saw a star fall into the trees.':'Where did the star fall?',action:'star-assignment'});
+  if(stage==='collected'&&greeting)return {npc:actor,title:actor.title,text:'Look at the gold seam in your fragment. Keep it. Very few astronomers get to hold the end of a light they saw cross the sky.',choices:[...choices,close]};
   if (shift.demonstration) choices.push({label:shift.demonstration,action:'demo'});
   choices.push(close);
   return {npc:actor,title:divinationOmen?.title??actor.title,text:divinationOmen?.text??(greeting?shift.greeting:shift.answer),choices,notice};
@@ -361,6 +390,11 @@ export function hogwartsResidentDialogueAction(g,p,action) {
   if ((selected==='topic'||selected?.startsWith('topic:'))&&view.choices.some(choice=>choice.action===selected)) {
     Object.assign(ui,{node:selected,index:0});
     return true;
+  }
+  if(selected==='shower-bearing'&&view.choices.some(c=>c.action===selected)){Object.assign(ui,{node:selected,index:0});return true;}
+  if(selected==='star-assignment'&&view.choices.some(c=>c.action===selected)){
+    g.trainTest.observatoryMeteors.observers[p.id]='assigned';
+    Object.assign(ui,{node:selected,index:0});g.persist?.();return true;
   }
   if (selected===lessonMenu&&view.choices.some(choice=>choice.action===selected)) {
     Object.assign(ui,{node:selected,index:0,observatoryLesson:observatoryLessonState()});

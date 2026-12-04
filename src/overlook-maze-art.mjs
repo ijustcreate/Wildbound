@@ -162,13 +162,15 @@ export function drawOverlookGarden(c, maze, visible, detail = true, wildDesign =
 export function overlookSubjects(maze, visible, game) {
   if (!gardenVisible(maze, visible)) return [];
   const subjects = [];
+  const flex=new Map();
+  for(const fx of game.effects||[])if(fx.overlookClippings&&fx.partial)flex.set(fx.partId,fx);
   const party = game.players.filter(p => p.hp > 0 && !p.room && !p.trainRide);
   for (const part of maze.parts) if (!part.entranceGap&&visible({x: part.x + part.w / 2, y: part.y - 8}, 74)) {
     const art = overlookPartArt(maze, part);
     if (!art.broken) {
       const obscuresPlayer = party.some(p => p.x > part.x - 7 && p.x < part.x + part.w + 7 &&
         p.y < part.y + part.h && p.y > part.y - 56);
-      subjects.push({hedge: art, depth: part.y + part.h, obscuresPlayer});
+      subjects.push({hedge: art, flex:flex.get(part.id), depth: part.y + part.h, obscuresPlayer});
     }
   }
   if (visible(maze.chest, 80)) {
@@ -183,9 +185,14 @@ export function overlookSubjects(maze, visible, game) {
 
 export function drawOverlookSubject(c, subject) {
   if (subject.hedge) {
-    if (subject.obscuresPlayer) { c.save(); c.globalAlpha *= .48; }
-    drawOverlookHedge(c, subject.hedge);
-    if (subject.obscuresPlayer) c.restore();
+    c.save();
+    if(subject.obscuresPlayer)c.globalAlpha*=.48;
+    if(subject.flex){
+      const f=subject.flex,t=1-f.life/f.maxLife,bend=Math.sin(t*Math.PI*2)*(1-t)*3;
+      c.translate(Math.round(f.dx*bend),Math.round(f.dy*bend));
+    }
+    drawOverlookHedge(c,subject.hedge);
+    c.restore();
     return;
   }
   if (subject.overlookSign) {
@@ -234,7 +241,15 @@ export function drawOverlookClippings(c, effects, visible) {
     if (!fx.overlookClippings || !visible(fx, 40)) continue;
     const time = 1 - fx.life / fx.maxLife;
     c.save(); c.globalAlpha *= Math.min(1, fx.life * 4);
-    for (let i = 0; i < 7; i++) {
+    const travel=(fx.partial?7:31)*time;
+    if(!fx.partial){
+      const sway=Math.sin(time*Math.PI*3)*(1-time);
+      const tipX=Math.round(fx.x+(fx.dx||0)*8+sway*5),tipY=Math.round(fx.y-7-Math.abs(sway)*4);
+      c.beginPath();c.moveTo(fx.x,fx.y);c.lineTo(tipX,tipY);c.strokeStyle='#674c32';c.lineWidth=2;c.stroke();
+      c.fillStyle='#8eaa60';c.fillRect(tipX-1,tipY-2,4,2);
+    }
+    c.translate((fx.dx||0)*travel,(fx.dy||0)*travel);
+    for (let i = 0; i < (fx.partial?3:7); i++) {
       const x = (hash(fx.seed, i) - .5) * (16 + 27 * time), y = (hash(i, fx.seed) - .5) * (12 + 18 * time);
       const z = Math.sin(Math.PI * time) * (8 + 16 * hash(fx.seed + i, 7));
       rect(c, Math.round(fx.x + x), Math.round(fx.y + y - z), i % 3 ? 3 : 4, 2, ['#708c49','#9ea65e','#4d6b40'][i % 3]);

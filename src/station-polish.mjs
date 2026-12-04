@@ -2,7 +2,7 @@ import {paintForestAsset} from './forest-props.mjs';
 import {houseRoofGeometry} from './house-roof.mjs';
 import {drawPixelChatText, pixelChatTextWidth} from './pixel-chat-font.mjs';
 import {pixelLine, pixelPolygon} from './pixel-shapes.mjs';
-import {stationEntrance} from './station-building.mjs';
+import {stationEntrance,stationEntrances} from './station-building.mjs';
 import {stationForecourtGeometry} from './station-hardscape.mjs';
 import {drawInteriorCutawayEdge, drawInteriorFace, paintInteriorMaterial} from './interior-materials.mjs';
 
@@ -361,14 +361,13 @@ function paintRoof(c,s,t) {
 }
 
 export function stationEntranceLights(s) {
-  const {left,right,bottom,entry}=layout(s);
+  const {left,right,bottom}=layout(s),entries=stationEntrances(s);
   const themes=stationVisualTheme(s);
   const pins=[{x:left+48,y:bottom-1},{x:right-48,y:bottom-1}];
-  // The physical center of the two doorway lamps is outside the collision lane.
-  if(entry.side!=='south'){
-    const sign=entry.nx||entry.ny;
-    pins.push({x:entry.x+(entry.nx?sign*3:48),y:entry.y+(entry.ny?sign*3:48)});
-    pins.push({x:entry.x+(entry.nx?sign*3:-48),y:entry.y+(entry.ny?sign*3:-48)});
+  // Keep two warm wall lamps beside each non-south doorway, clear of its lane.
+  for(const entry of entries)if(entry.side!=='south'){
+    pins.push({x:entry.x+(entry.nx?entry.nx*3:48),y:entry.y+(entry.ny?entry.ny*3:48)});
+    pins.push({x:entry.x+(entry.nx?entry.nx*3:-48),y:entry.y+(entry.ny?entry.ny*3:-48)});
   }
   return pins.map((p,i)=>({...p,r:themes.id==='graveyard'?62:70,raise:i<2?19:22}));
 }
@@ -385,8 +384,7 @@ function wallLantern(c,x,y,t) {
   fill(c,x-6,y-23,11,1,'#aa9463');
 }
 
-function threshold(c,s,t) {
-  const {entry}=layout(s);
+function threshold(c,s,t,entry=layout(s).entry) {
   const horizontal=entry.ny!==0;
   const x=entry.x-(horizontal?37:8),y=entry.y-(horizontal?8:37);
   const w=horizontal?74:16,h=horizontal?16:74;
@@ -397,8 +395,7 @@ function threshold(c,s,t) {
   for(const i of [21,48]) fill(c,x+(horizontal?i:2),y+(horizontal?2:i),horizontal?1:w-4,horizontal?h-4:1,t.wall[1]);
 }
 
-function doorFrame(c,s,t) {
-  const {entry}=layout(s);
+function doorFrame(c,s,t,entry=layout(s).entry) {
   const x=entry.x,y=entry.y;
   if(entry.ny!==0) {
     for(const at of [-40,40]) {
@@ -545,13 +542,13 @@ export function drawStationBuilding(c,s,inside,house=null) {
   rasterLayer(c,s,faceIsIntact?'closed':'roof',bounds,pen=>{
     // Keep foundations and doors part of the scene, so their movement and
     // interaction points stay aligned when the far roof cuts away.
-    const {bottom,entry}=layout(s);
+    const {bottom,entry}=layout(s),entries=stationEntrances(s);
     if(faceIsIntact) faces(pen,s,house,t,false);
-    if(entry.side==='north') doorFrame(pen,s,t);
+    for(const doorway of entries)if(doorway.side==='north')doorFrame(pen,s,t,doorway);
     const lamps=stationEntranceLights(s);
     if(entry.side==='north') for(const lamp of lamps.slice(2)) wallLantern(pen,lamp.x,lamp.y,t);
     paintRoof(pen,s,t);
-    if(entry.side!=='north') doorFrame(pen,s,t);
+    for(const doorway of entries)if(doorway.side!=='north')doorFrame(pen,s,t,doorway);
     for(const lamp of entry.side==='north'?lamps.slice(0,2):lamps) wallLantern(pen,lamp.x,lamp.y,t);
     nameboard(pen,s,t,bottom-(entry.side==='south'?51:46));
   });
@@ -583,18 +580,23 @@ export function drawStationFloorDetails(c,s) {
   const t=stationVisualTheme(s);
   rasterLayer(c,s,'floor-details',freshRect(s,[36,14,36,36]),pen=>{
     runner(pen,s,t);
-    threshold(pen,s,t);
     const {entry,left,right,top,bottom}=layout(s);
-    steppedPool(pen,entry.x+entry.nx*16,entry.y+entry.ny*16,34,19,.7);
+    for(const doorway of stationEntrances(s)){
+      threshold(pen,s,t,doorway);
+      steppedPool(pen,doorway.x+doorway.nx*16,doorway.y+doorway.ny*16,34,19,.7);
+    }
     for(const x of [left+55,right-55]) steppedPool(pen,x,top+25,45,18,.65);
     for(const x of [left+48,right-48]) steppedPool(pen,x,bottom+19,30,17,.7);
   });
 }
 
-export function drawStationLightPool(c,l,night) {
-  // Pools strengthen at night without casting a blurred circle over the roof.
-  steppedPool(c,l.x,l.y+4,Math.min(38,l.r*.54),Math.min(23,l.r*.28),night?1.6:.38,l.glow);
-  if(l.raise) steppedPool(c,l.glass?.x??l.x+1,l.glass?.y??l.y-l.raise,11,9,night?1.8:.32,l.glow);
+export function drawStationLightPool(c,l,night,layer='both') {
+  const darkness=Math.max(0,Math.min(1,Number(night))),gain=l.gain??.65;
+  const gx=l.glass?.x??l.x+1,gy=l.glass?.y??l.y-l.raise;
+  if(layer!=='bulb')steppedPool(c,l.ground?.x??gx,l.ground?.y??l.y+4,Math.min(40,l.r*.54),Math.min(19,l.r*.26),
+    (.06+darkness*1.65)*gain,l.glow);
+  if(layer!=='ground'&&l.raise)steppedPool(c,gx,gy,10,9,(.18+darkness*1.55)*gain,l.glow);
+
 }
 
 function support(c,f,t) {

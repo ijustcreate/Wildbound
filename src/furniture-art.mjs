@@ -1,4 +1,4 @@
-import {drawCastleStack} from './wild-castle-stack.mjs';
+import {drawCastleStack,castleStackBounds} from './wild-castle-stack.mjs';
 import {houseFurnitureKinds,houseFurnitureModel} from './house-furniture-model.mjs';
 
 const directions=['south','west','north','east'];
@@ -14,7 +14,7 @@ export function houseFurnitureTurn(f){
     return f.faceY<0?2:0;
   }
   if(f.h>f.w&&f.kind==='sofa')return 3;
-  if(f.h>f.w&&f.kind==='bookcase')return 1;
+  if(f.h>f.w&&['bookcase','piano'].includes(f.kind))return 1;
   return 0;
 }
 
@@ -66,16 +66,28 @@ function furnitureLayersInsideSections(layers,f,{turn,scaleX,scaleY}){
   });
 }
 
-export function drawRefinedFurniture(c,f){
-  if(!houseFurnitureKinds.has(f.kind))return false;
-  const projection=houseFurnitureProjection(f),{turn,w,d,scaleX,scaleY}=projection;
+function furnitureModel(f,{w,d}){
   const opened=(f.kind==='chest'||f.kind==='wrapped_gift')&&!!f.opened;
   const key=[f.kind,w,d,opened].join('/');
   if(!models.has(key)){
     if(models.size>=96)models.delete(models.keys().next().value);
     models.set(key,houseFurnitureModel(f.kind,w,d,opened));
   }
-  const model=models.get(key);
+  return models.get(key);
+}
+
+export function furnitureSelectionBounds(f){
+  if(!houseFurnitureKinds.has(f.kind))return null;
+  const projection=houseFurnitureProjection(f),{turn,scaleX,scaleY}=projection;
+  const bounds=castleStackBounds(furnitureModel(f,projection),{angle:turn*Math.PI/2});
+  return {x:f.x+f.w/2+bounds.left*scaleX,y:f.y+f.h/2+bounds.top*scaleY,
+    w:bounds.width*scaleX,h:bounds.height*scaleY};
+}
+
+export function drawRefinedFurniture(c,f){
+  if(!houseFurnitureKinds.has(f.kind))return false;
+  const projection=houseFurnitureProjection(f),{turn,scaleX,scaleY}=projection;
+  const model=furnitureModel(f,projection);
   const layers=f.intactFurnitureSections?furnitureLayersInsideSections(model,f,projection):model;
   c.save();
   c.translate(f.x+f.w/2,f.y+f.h/2);

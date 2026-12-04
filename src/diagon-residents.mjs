@@ -1,3 +1,4 @@
+import {sampledUnitRoute} from './unit-route-spline.mjs';
 import { DEFAULT_APPEARANCE } from './appearance.mjs';
 import { give } from './items.mjs';
 import { ALLEY_RESIDENT_PLACES, ALLEY_RESIDENTS, ALLEY_SOCIAL_EXCHANGES } from './diagon-resident-schedules.mjs';
@@ -141,6 +142,7 @@ function lookToward(actor,point){
  if(length>1){actor.faceX=dx/length;actor.faceY=dy/length;}
 }
 
+const activeEditorRoutes=new WeakMap();
 function walkResident(actor,resident,index,destination,time,dt,blocked){
  if(actor.place===destination&&actor.targetPlace===destination&&!actor.path.length)return;
  if(actor.targetPlace!==destination||(actor.place!==destination&&!actor.path.length&&time>=(actor.retryAt||0))){
@@ -230,6 +232,9 @@ export function tickAlleyResidents(g,dt,blocked,nearStationaryWizard,iceCreamSho
  for(const group of [railway.alleyVisitors,railway.gardenVisitors]){
   for(const [index,actor]of group.entries()){
    const resident=byId.get(actor.residentId),destination=resident.stops[scheduledShift(resident,dayTime)];
+   if(g.sky?.campMorning&&actor.campMorning!==g.sky.campMorning){
+    Object.assign(actor,placePoint(index,destination,blocked),{place:destination,targetPlace:destination,path:[],campMorning:g.sky.campMorning});
+   }
    actor.moving=false;actor.moveSpeed=0;actor.movementGait='idle';
    clearFortescuePose(actor,time);
    if(actor.gardenResident)clearGardenRoutine(actor);
@@ -240,6 +245,14 @@ export function tickAlleyResidents(g,dt,blocked,nearStationaryWizard,iceCreamSho
    }
    const conversation=companions.get(actor.id);
    if(conversation){lookToward(actor,conversation);continue;}
+   const authored=railway.liveAlleyRoutes?.[actor.id+':'+destination];
+   if(authored){
+    if(activeEditorRoutes.get(actor)!==authored){activeEditorRoutes.set(actor,authored);actor.path=sampledUnitRoute(authored.nodes).map(({x,y})=>({x,y}));actor.targetPlace=destination;}
+    followResidentPath(actor,resident.speed,dt,blocked);
+    if(!actor.path.length&&dist(actor,authored.nodes.at(-1))<1){actor.place=destination;if(actor.gardenResident)gardenRoutine(actor,time);}
+    continue;
+   }
+   if(activeEditorRoutes.delete(actor)){actor.path=[];actor.targetPlace=null;}
    if(iceCreamShop&&!actor.gardenResident&&!actor.visitorCreature&&tickFortescueResident(actor,resident,destination,time,dt,blocked,fortescue))continue;
    if(time<(actor.socialUntil||0)&&actor.place===destination)continue;
    walkResident(actor,resident,index,destination,time,dt,blocked);
@@ -284,7 +297,7 @@ export function nearbyAlleyResident(g,p,blocked){
 export function openAlleyResidentDialogue(g,p,actor){
  if(g.trainTest?.activeTwilightReality)return false;
  if(!actor||actor.silent||actor.darkWizardAlarm||p.ui)return false;
- p.ui={shop:'npc-dialogue',ownerDevice:p.device,npcId:actor.id,alleyResident:actor.id,node:'hello',index:0};
+ p.ui={shop:'npc-dialogue',ownerDevice:p.device,npcId:actor.id,alleyResident:actor.id,alleyResidentId:actor.residentId,node:'hello',index:0};
  p.consumeInput=true;p.charge=0;p.interactUsed=true;p.moving=false;p.menuRepeat=0;
  if(actor.gardenResident)clearGardenRoutine(actor);
  actor.activityUntil=0;lookToward(actor,p);

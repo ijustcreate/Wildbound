@@ -1,3 +1,5 @@
+import {drawZombie} from './zombie-motion.mjs';
+import {drawHardcorePedestal} from './hardcore-characters.mjs';
 import {drawPlayer} from './player-motion.mjs';
 import {freshCharacter} from './items.mjs';
 
@@ -29,9 +31,11 @@ export function openCharacterGallery({profiles,game,player,onChange,onNew}) {
     if(useButton){useButton.disabled=!available(hero);useButton.setAttribute('aria-label','Use '+hero.name);}
     if(removeButton){removeButton.disabled=!available(hero);removeButton.setAttribute('aria-label','Delete '+hero.name);}
     const c=portrait.getContext('2d');c.clearRect(0,0,110,125);c.save();c.imageSmoothingEnabled=false;c.translate(55,113);c.scale(2.5,2.5);
-    drawPlayer(c,{...hero,stockExplorerPreview:true,faceX:0,faceY:1,animationAction:'idle',playerFrame:0},0);c.restore();
+    if(hero.hardcore)drawHardcorePedestal(c,0,0,33);
+    if(hero.fate==='ghost')c.globalAlpha*=.5;
+    (hero.fate==='zombie'?drawZombie:drawPlayer)(c,{...hero,stockExplorerPreview:true,faceX:0,faceY:1,animationAction:'idle',playerFrame:0},0);c.restore();
     if(previousButton){const list=heroes(),i=list.findIndex(h=>h.id===selected);previousButton.hidden=i<=0;nextButton.hidden=i>=list.length-1;dots.textContent=list.length>1?'•'.repeat(Math.min(i,2))+' ● '+'•'.repeat(Math.min(list.length-i-1,2)):'';dots.setAttribute('aria-label','Character '+(i+1)+' of '+list.length);}
-    previewName.dataset.character=hero.id;previewName.disabled=!available(hero);previewName.textContent=hero.name;details.textContent='Lv '+(hero.level||1)+' · '+(hero.coins||0)+' gold';
+    previewName.dataset.character=hero.id;previewName.disabled=!available(hero);previewName.textContent=hero.name+(hero.fate==='zombie'?' · Zombie':hero.fate==='ghost'?' · Ghost':'');details.textContent='Lv '+(hero.level||1)+' · '+(hero.coins||0)+' gold';
   };
   const button=(text,action)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=action;b.onfocus=()=>focus(b);return b;};
   const confirmDelete=()=>{

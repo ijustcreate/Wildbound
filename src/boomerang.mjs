@@ -35,7 +35,7 @@ export function throwBoomerang(g,p,{slot='hand1',charge=0}={}){
  });
  if(weapon.glaive){p.glaiveInFlight=true;p.glaiveThrowSlot=slot;}
  else delete p.glaiveThrowSlot;
- p.attack=p.attackDuration=.34;p.attackClip='ranged';g.onSound?.('attack',p);
+ p.attack=p.attackDuration=.34;p.attackClip='ranged';g.onSound?.('bladeOutbound',p);
  return true;
 }
 
@@ -102,7 +102,8 @@ function hitAlongPath(g,p,b,targets,from,to) {
  }
 }
 
-function beginReturn(b) {
+function beginReturn(g,b,p) {
+ g.onSound?.('bladeReturning',p);
  b.returning=true;
  b.turnRemaining=combatTuning.boomerangTurnTime;
  b.vx=b.vy=0;
@@ -110,6 +111,9 @@ function beginReturn(b) {
 
 function catchBoomerang(g,b,hand) {
  b.remove=true;
+ const owner=g.players.find(p=>p.id===b.owner);
+ if(owner){owner.bladeCatchAt=g.time;owner.bladeCatchSlot=b.slot;}
+ g.onSound?.('bladeCaught',owner);
  emitGameplayFx(g,'salvage',{x:hand.x,y:hand.y-BLADE_HEIGHT},{scale:.4,life:.23});
 }
 
@@ -137,7 +141,7 @@ export function tickBoomerangs(g,dt){
    if(b.returning&&toHand<=CATCH_RADIUS){catchBoomerang(g,b,hand);break;}
    const rangeLeft=b.returning?toHand-CATCH_RADIUS:(b.range||weapon.range)-b.travel;
    if(rangeLeft<1e-6){
-    if(b.returning)catchBoomerang(g,b,hand);else beginReturn(b);
+    if(b.returning)catchBoomerang(g,b,hand);else beginReturn(g,b,p);
     continue;
    }
    const speed=(b.speed||weapon.speed)*(b.returning?combatTuning.boomerangReturnSpeed:1);
@@ -149,7 +153,7 @@ export function tickBoomerangs(g,dt){
    const next={x:from.x+direction.x*distance,y:from.y+direction.y*distance};
    remaining-=distance/speed;
    if(!b.returning&&g.projectileBlocked(next.x,next.y,1,true,b)){
-    beginReturn(b);
+    beginReturn(g,b,p);
     continue;
    }
    // The blade can still get home around a blocked throw. Each contact checks cover independently.
@@ -159,7 +163,7 @@ export function tickBoomerangs(g,dt){
     if(distance>=rangeLeft-1e-6)catchBoomerang(g,b,hand);
    }else{
     b.travel+=distance;
-    if(distance>=rangeLeft-1e-6||b.maxTargets&&b.hits.length>=b.maxTargets)beginReturn(b);
+    if(distance>=rangeLeft-1e-6||b.maxTargets&&b.hits.length>=b.maxTargets)beginReturn(g,b,p);
    }
   }
   const trail=b.trail??=[];

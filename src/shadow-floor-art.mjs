@@ -186,6 +186,9 @@ export function paintShadowFloor(image,ox,oy,at,seed,context,materialX=0,materia
     data[offset]=51+value-mineral*.5+wear*8+court*6+exit*6+basin*4;
     data[offset+1]=57+value-mineral+wear*7+court*8+exit*2+basin*15;
     data[offset+2]=73+value+mineral+wear*8+court*9+exit*11+basin*25;
+    // Lichen follows broad moisture pockets with small broken islands at their edges.
+    const lichen=smooth((band*.55+patina*.45-.54)*7)*(1-court)*(1-wear);
+    data[offset]-=lichen*5;data[offset+1]+=lichen*9;data[offset+2]-=lichen*10;
     data[offset+3]=255;
   }
 }

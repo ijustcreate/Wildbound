@@ -1,6 +1,10 @@
 import {ENEMY_COMBAT_CATALOG,combatPhase} from './enemy-combat-catalog.mjs';
 const clamp=t=>Math.max(0,Math.min(1,t)),smooth=t=>{t=clamp(t);return t*t*(3-2*t);};
 export function enemyCombatAnimation(actor,model){
+ if(actor.returningToWildSpawn){
+  const gait=actor.moving?(model?.clips?.walk?'walk':'run'):'idle';
+  return {...actor,animationAction:gait,poseTime:undefined,playerFrame:undefined,animationProgress:undefined};
+ }
  const profile=ENEMY_COMBAT_CATALOG[actor.kind];
  if(!profile||actor.hp<=0||actor.combatRole||actor.animationAction||actor.rigOverride||Number.isFinite(actor.playerFrame)||Number.isFinite(actor.poseTime))return actor;
  if(actor.tacticalBlocked&&actor.guardFlash>0)return {...actor,flash:0,hit:0,...(model?.clips?.block?{animationAction:'block',playerFrame:(model.clips.block.length-1)*.5}:{})};

@@ -1,0 +1,7 @@
+# Stockton telescope photo comparison
+
+Two phone photos from December 3, 2026 share the Pleiades. Fitting the catalog stars to each image independently gave approximate frame centers of 259 degrees azimuth and 82 degrees altitude at 11:43 p.m. Pacific, and 275 degrees azimuth and 59 degrees altitude at 11:42 p.m. The times come from the accompanying compass screenshots and the observer's confirmation. The JPEGs lacked capture timestamps. The screenshot headings differed from the fitted camera centers.
+
+The Hipparcos field geometry agreed with the photos. The live sky now uses Astronomy Engine standard refraction on stellar and solar-system altitudes, and the bezel shows pointing altitude alongside azimuth. The geometric ephemeris remains available for the existing airless Horizons checks. A regression compares six measured distances from Alcyone and checks the apparent direction near the horizon.
+
+Desktop 1.2.286 was packaged from modified source at 17c883788fcd0096ef7fe855dfd7513015d6ddb3. All 2,938 tests passed, the launcher identity check passed, and muted Electron checks using the packaged files verified Stockton selection, panning, time preview, compact layout, co-op and checkpoint recovery. The normal-profile desktop shortcut targets Play Wildbound.cmd with -BuildDirectory "dist\1.2.286\Wildbound-win32-x64". Photo annotations are local in test-output/stockton-star-maps. The photos establish angular spacing; actual atmospheric conditions and phone compass calibration were not measured.

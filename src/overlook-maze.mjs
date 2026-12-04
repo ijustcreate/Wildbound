@@ -59,17 +59,17 @@ export function overlookBlocked(game, x, y, r, elevation, projectile) {
   return elevation < 24 && Math.abs(x - chest.x) < 21 + r && Math.abs(y - chest.y + 4) < 12 + r;
 }
 
-function cutHedge(game, maze, part, amount) {
+function cutHedge(game, maze, part, amount, source) {
   const damage = Math.min(HEDGE_HEALTH, (maze.state.damage[part.id] || 0) + amount);
   maze.state.damage[part.id] = damage;
   const contact = {x: part.x + part.w / 2, y: part.y + part.h / 2};
-  if (damage === HEDGE_HEALTH) {
-    game.onSound?.('woodBreak', contact);
-    const clippings = game.effects ||= [];
-    if (clippings.filter(fx => fx.overlookClippings).length < 18) clippings.push({
-      ...contact, overlookClippings: true, seed: part.seed, life: .42, maxLife: .42,
-    });
-  } else game.onSound?.('hit', contact);
+  const broken=damage===HEDGE_HEALTH,life=broken?.56:.24;
+  game.onSound?.(broken?'woodBreak':'hit',contact);
+  const fx=(game.effects??=[]),dx=contact.x-(source?.x??contact.x),dy=contact.y-(source?.y??contact.y),length=Math.hypot(dx,dy)||1;
+  if(fx.filter(f=>f.overlookClippings).length<18)fx.push({
+    ...contact,partId:part.id,overlookClippings:true,partial:!broken,dx:dx/length,dy:dy/length,
+    seed:part.seed,life,maxLife:life,
+  });
   return true;
 }
 
@@ -88,7 +88,7 @@ export function damageOverlookMelee(game, player, damage, range, spin = false) {
     for (let d = 5; d < distance - 1; d += 5) if (game.projectileBlocked?.(player.x + dx * d / distance, player.y + dy * d / distance, .5)) { clear = false; break; }
     if (clear) best = {part, distance, edge};
   }
-  return !!best && cutHedge(game, maze, best.part, Math.max(14, damage));
+  return !!best && cutHedge(game, maze, best.part, Math.max(14, damage),player);
 }
 
 export function damageOverlookProjectile(game, bolt, radius) {
@@ -97,7 +97,7 @@ export function damageOverlookProjectile(game, bolt, radius) {
   for (const part of nearbyOverlookParts(maze, bolt.x, bolt.y, radius)) {
     if (overlookPartBroken(maze, part)) continue;
     const q = pointOnPart(part, bolt.x, bolt.y);
-    if (Math.hypot(bolt.x - q.x, bolt.y - q.y) <= radius) return cutHedge(game, maze, part, bolt.damage);
+    if (Math.hypot(bolt.x - q.x, bolt.y - q.y) <= radius) return cutHedge(game, maze, part, bolt.damage,bolt);
   }
   return false;
 }
@@ -116,7 +116,7 @@ export function damageOverlookVehicle(game,bumper,damage,halfWidth){
     }
     if(nearest)hit.add(nearest);
   }
-  for(const part of hit)cutHedge(game,maze,part,damage);
+  for(const part of hit)cutHedge(game,maze,part,damage,bumper);
   if(hit.size)game.persist?.();
   return hit.size>0;
 }

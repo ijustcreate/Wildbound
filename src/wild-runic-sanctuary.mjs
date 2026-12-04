@@ -12,6 +12,13 @@ const between=(g,a,b)=>a+(b-a)*g.random();
 export function restoreMoonveilSanctuary(g){
  const t=g.trainTest;
  if(t.moonveilSanctuary?.launch===launch)return;
+ // Keep the party's in-flight ritual and the position of its pursuer on reload.
+ if(t.voidMoonveilQuest?.stage==='waiting_wraith'&&t.moonveilSanctuary?.death){
+  t.moonveilSanctuary.launch=launch;
+  const surface=t.activeTwilightReality||t.design.activeRoom?t.expeditionRoomActors?.surface:g;
+  if(!surface?.enemies?.some(e=>e.smokeMonsterRole==='core'&&e.smokeMonsterSource==='sanctuary'&&e.hp>0))t.moonveilSanctuary.summoned=false;
+  return;
+ }
  delete t.moonveilSanctuary;
  for(const layer of [g,t.alleyActors,t.hollowSurfaceActors,t.wildBiomeRoomActors?.surface]){
   if(!layer?.enemies?.some(isSanctuaryActor))continue;
@@ -25,12 +32,25 @@ function isSanctuaryActor(actor){
 
 export function tickMoonveilSanctuary(g){
  const t=g.trainTest;
- if(!inSurface(t))return;
+ if(!inSurface(t)||t.activeTwilightReality)return;
+ const quest=t.voidMoonveilQuest;
+ if(quest?.rearm&&g.players.some(p=>playerOnGround(p)&&Math.hypot(p.x-circle.x,p.y-circle.y)<WATCH_RANGE)){
+  if(t.moonveilSanctuary?.death){
+   g.enemies=g.enemies.filter(actor=>!isSanctuaryActor(actor));
+   delete t.moonveilSanctuary;
+  }
+  quest.rearm=false;
+ }
  const state=t.moonveilSanctuary;
  if(state?.death){
   if(!state.summoned&&t.time-state.death.at>=SUMMON_DELAY){
    const monster=spawnSmokeMonster(g,state.death,{source:'sanctuary'});
    if(monster){
+    if(quest?.stage==='waiting_wraith'){
+     monster.ritualTrail=true;
+     monster.ritualGuide=state.death.guide;
+     for(const node of g.enemies)if(node.smokeMonsterCoreId===monster.id)node.ritualTrail=true;
+    }
     state.summoned=true;
     g.message('A Cinder Wraith is taking shape.');
     g.onSound?.('magic',state.death);
@@ -141,7 +161,7 @@ export function settleRuneboundCatDeath(g,cat){
   animationProgress:0,moving:false,aggro:false,corpseCleanup:true});
  const t=g.trainTest,state=t?.moonveilSanctuary;
  if(!state||state.catId!==cat.id||state.death)return true;
- state.death={x:cat.x,y:cat.y,at:t.time};
+ state.death={x:cat.x,y:cat.y,at:t.time,guide:cat.killedBy};
  g.message('The runes of Moonveil Circle darken.');
  g.onSound?.('magic',cat);
  g.persist?.();

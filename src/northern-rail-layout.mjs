@@ -8,7 +8,7 @@ export const NORTH_RAIL_GATE=Object.freeze({x:2929,y:-2390,w:158,h:118});
 // Decorative suspension towers on the open-water run from Pearlwater Isle to Northwind Harbor.
 export const NORTHERN_RAIL_SUSPENSION=Object.freeze({
  bounds:Object.freeze({left:8890,top:-5740,right:12200,bottom:-4060}),
- anchors:Object.freeze([[9160,-4344],[9826,-4564],[10522,-4798],[11231,-5032],[11920,-5456]].map(Object.freeze)),
+ anchors:Object.freeze([[9160,-4344],[9570,-4477],[9980,-4625],[10390,-4751],[10800,-4907],[11210,-5026],[11620,-5217],[11920,-5456]].map(Object.freeze)),
 });
 export const NORTHERN_AQUARIUM=Object.freeze({left:6200,top:-4750,right:7920,bottom:-4030});
 export const SQUID_HOME=Object.freeze({x:7060,y:-4428});

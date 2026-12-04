@@ -1,9 +1,11 @@
+import {fleeUndead} from './hardcore-characters.mjs';
+import {sampledUnitRoute} from './unit-route-spline.mjs';
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
 import {give, ITEMS} from './items.mjs';
 import {DAY_LENGTH} from './night-cycle.mjs';
 import {castleInteriorPlan} from './wild-castle-interior.mjs';
 import {castleInteriorBlocked, castleStory, CASTLE_INTERIOR_ORIGIN} from './wild-castle.mjs';
-import {walkCastleResident} from './wild-castle-resident-route.mjs';
+import {walkCastleResident,routeCastleResident} from './wild-castle-resident-route.mjs';
 
 const cast = [
   {
@@ -110,6 +112,7 @@ function clearSight(story, x, y, dx, dy, distance, perch) {
 }
 
 function canTalk(g, p, actor, reach) {
+  if(p.fate)return false;
   if (!actor || !castleVisitor(p) || actor.story !== castleStory(g.trainTest.design.activeRoom)) return false;
   const {x, y} = local(p);
   const dx = actor.x - x, dy = actor.y - y, distance = Math.hypot(dx, dy);
@@ -173,11 +176,37 @@ function tickOwl(g, owl, merlin, dt) {
   if (owl.owlPhase === 'perch') faceOwlAtVisitor(g, owl);
 }
 
+export function castleEditorRoutes(g){
+ const story=castleStory(g.trainTest?.design?.activeRoom),index=routineIndex(g);
+ if(!story)return [];
+ return (getCast(g)?.residents||[]).filter(actor=>actor.story===story).map(actor=>{
+  const id=['castle',actor.id,story,index].join(':');
+  return {id,label:actor.name,x:actor.x+CASTLE_INTERIOR_ORIGIN.x,y:actor.y+CASTLE_INTERIOR_ORIGIN.y,
+   actor,destination:actor.routine[index],story};
+ });
+}
+
+const inspectedRoutes=new WeakMap(),activeEditorRoutes=new WeakMap();
+export function castleEditorNodes(g,id){
+ const actor=castleEditorRoutes(g).find(t=>t.id===id);
+ if(!actor)return [];
+ const previous=inspectedRoutes.get(actor.actor);
+ if(previous?.id===id&&Math.hypot(previous.x-actor.x,previous.y-actor.y)<8)return previous.nodes;
+ const route=routeCastleResident(actor.actor,actor.destination,blocked);
+ const nodes=route?.waypoints?.length?route.waypoints:[actor.actor];
+ const projected=nodes.map(p=>({x:p.x,y:p.y,story:actor.story}));
+ inspectedRoutes.set(actor.actor,{id,x:actor.x,y:actor.y,nodes:projected});return projected;
+}
+
 export function tickCastleResidents(g, dt) {
   const group = getCast(g);
   if (!group) return;
   const index = routineIndex(g);
   for (const actor of group.residents) {
+    if(actor.story===g.trainTest.design.activeRoom&&fleeUndead(g,actor,dt))continue;
+    if(g.sky?.campMorning&&actor.campMorning!==g.sky.campMorning){
+      Object.assign(actor,actor.routine[index],{index,moving:false,editNode:0,campMorning:g.sky.campMorning});
+    }
     const talker = g.players.find(p => p.ui?.castleResident === actor.id && canTalk(g, p, actor, 80));
     if (talker) {
       const {x, y} = local(talker);
@@ -187,7 +216,14 @@ export function tickCastleResidents(g, dt) {
       continue;
     }
     const place = actor.routine[index];
-    if (walkCastleResident(actor, place, dt, blocked)) {
+    const key=['castle',actor.id,actor.story,index].join(':');
+    const override=g.trainTest.liveCastleRoutes?.[key];
+    if(activeEditorRoutes.get(actor)!==override){if(override)activeEditorRoutes.set(actor,override);else activeEditorRoutes.delete(actor);actor.editNode=0;}
+    const nodes=override?sampledUnitRoute(override.nodes):null;
+    const target=nodes?.[actor.editNode]||place;
+    if (walkCastleResident(actor, target, dt, blocked)) {
+      if(override&&actor.editNode<nodes.length-1){actor.editNode++;continue;}
+      if(override&&place.story!==actor.story){actor.editNode=nodes.length;if(target!==place)continue;}
       Object.assign(actor, {index, faceX: place.faceX, faceY: place.faceY});
       tickActivity(actor, place, g.time);
     } else {

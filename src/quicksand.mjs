@@ -1,4 +1,5 @@
 import {waterAt} from './environment.mjs';
+import {isAstralSteed} from './broom-mount.mjs';
 export const SAND_HEAD_DEPTH=38,MAX_SAND_DEPTH=48;
 export const QUICKSAND_LOOT_HIDE_DEPTH=24,QUICKSAND_LOOT_GRACE=1;
 /** Loot sinks below the sand surface, but remains interactable for one second. */
@@ -18,7 +19,7 @@ export function tickQuicksandLoot(g,dt){
  return changed;
 }
 export function tickQuicksand(g,p,input,dt){
- const airborne=p.broomMount||p.wingHover||(p.jumpHeight||0)>0||(p.groundHeight||0)>0;
+ const airborne=p.broomMount&&!isAstralSteed(p)||p.wingHover||(p.jumpHeight||0)>0||(p.groundHeight||0)>0;
  const sand=!p.room&&!airborne&&waterAt(g,p.x,p.y)==='quicksand';
  let depth=p.sink||0;
  if(p.hp<=0||!sand)depth=Math.max(0,depth-60*dt);

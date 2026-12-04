@@ -1,3 +1,4 @@
+import {tentBlocked} from './wild-campsite.mjs';
 import {railwayStream,streamRegion} from './railway-stream.mjs';
 import {inWildLandmark} from './wild-landmark-buildings.mjs';
 import {generateWorld,footprintHit} from './world.mjs';
@@ -8,7 +9,6 @@ import {drawRealmGround} from './realm-art.mjs';
 import {caveFloorEdges,drawCaveFloorCell,drawCavePoolCell} from './cave-floor-art.mjs';
 import {drawGraveyardGround} from './graveyard-art.mjs';
 import {chipGravestone,nearestGravestone} from './graveyard-world.mjs';
-import {WILD_LANDS_SITES} from './wild-lands-content.mjs';
 import {wildLandsGround,wildLandsSurface,WILD_LANDS_GATES} from './wild-lands-world.mjs';
 import {coastalSiteGround} from './wild-coastal-sites.mjs';
 import {jungleApproachDistance,wildLandsPaintedBiome,wildLandsPathAt,mossbellPathAt,moonveilPathAt} from './wild-lands-geography.mjs';
@@ -20,6 +20,7 @@ import {wildHomestead,wildHomesteadYardAt} from './wild-homestead-layout.mjs';
 import {tideglassGround} from './tideglass-layout.mjs';
 import {wildWheatFieldAt,wildWheatProps} from './wild-wheat-fields.mjs';
 import {WILD_SLIME_HOLLOW,mossbellScenery,mossbellClearsScenery,mossbellCheckpointBlocked} from './wild-slime-hollow-site.mjs';
+import {hollowClearing} from './fossil-hollow-art.mjs';
 import {moonveilClearsScenery} from './wild-runic-sanctuary-site.mjs';
 import {redwoodClearsScenery} from './redwood-layout.mjs';
 import {hogwartsExteriorClearsScenery,northernRoad,wildLandsTop} from './wild-north-geography.mjs';
@@ -28,9 +29,11 @@ import {northDesertBiome} from './wildbound-north-desert.mjs';
 import {northDesertIntersects,northDesertProps} from './wildbound-north-desert-art.mjs';
 import {stationVegetationBlocked} from './wild-station-grounds.mjs';
 import {wildSurfaceRelics} from './wild-surface-relics.mjs';
+import {voidPyramidClearsScenery} from './twilight-pyramid-layout.mjs';
+import {WILD_CEMETERY_SITE,wildCemeteryClearingAt,wildCemeteryProps} from './wild-cemetery-site.mjs';
 
-const cemeteryScale=.8,graveSite=WILD_LANDS_SITES.find(site=>site.kind==='graves');
-const cemeteryBrushes=new Set(['gravestone','mausoleum','grave_candles']);
+const cemeteryScale=.8,graveSite=WILD_CEMETERY_SITE;
+const cemeteryBrushes=new Set(['gravestone','mausoleum','grave_candles','cemetery_fence']);
 const cemeteryTrees=new Set(['leafless_tree','grave_forest_tree']);
 function fitNativeCemeteryProp(p){
  if(!p.graveyard||!cemeteryBrushes.has(p.kind)&&!cemeteryTrees.has(p.kind))return p;
@@ -41,12 +44,7 @@ function fitNativeCemeteryProp(p){
 }
 
 function cemeterySiteProps(t){
- return t.cemeterySiteProps??=Array.from({length:7},(_,i)=>{
-  const a=i*Math.PI*2/7,x=Math.round(graveSite.x+Math.cos(a)*190),y=Math.round(graveSite.y+Math.sin(a)*150);
-  return fitNativeCemeteryProp({id:graveSite.id+':gravestone:'+i,kind:'gravestone',x,y,rootY:y,size:44,
-   _biome:'graveyard',nativeSource:'graveyard',graveyard:true,procedural:true,variant:i%4,hp:48,maxHp:48,
-   graveyardFootprint:{x:x-16,y:y-8,w:32,h:12}});
- });
+ return t.cemeterySiteProps??=wildCemeteryProps().map(fitNativeCemeteryProp);
 }
 export function nativeWildBiome(d,x,y){
  const center=wildLandsGround(d,x,y);
@@ -79,11 +77,17 @@ export function nativeWildWorld(t,x,y,biome=nativeWildBiome(t.design,x,y)){
  if(env==='swamp')world.terrain=world.terrain.map(k=>['water','shallow','bridge'].includes(k)?'mud':k);
  if(t.design.activeRoom)world.terrain=world.terrain.map((kind,i)=>{
   const x=cx*1600+i%50*32+16,y=cy*1600+Math.floor(i/50)*32+16;
-  if(Math.abs(x-8000)<250&&y>5320&&y<5700)return env==='shadow'?'shadow_soil':'cave_floor';
+  if(env==='shadow'){
+   const dx=(x-8000)/272,dy=(y-5510)/216;
+   const bank=1+.07*Math.sin(dx*5+dy*3)+.05*Math.sin(dy*8-dx*2);
+   if(dx*dx+dy*dy<bank)return 'shadow_soil';
+  }else if(Math.abs(x-8000)<250&&y>5320&&y<5700)return 'cave_floor';
   if(env==='caverns'&&kind==='cave_void'&&hollowdeepPassageAt(x,y))return 'cave_floor';
   return kind;
  });
- record={world,cx,cy,biome,props:world.scenery.map(o=>fitNativeCemeteryProp({...o,id:'wild-native:'+key+':'+o.id,x:o.x+cx*1600,y:o.y+cy*1600,rootY:(o.rootY??o.y+o.size*(o.kind==='snow_tree'||o.kind==='tree'?.35:.19))+cy*1600,_biome:biome,nativeSource:env,...(o.graveyardFootprint?{graveyardFootprint:{...o.graveyardFootprint,x:o.graveyardFootprint.x+cx*1600,y:o.graveyardFootprint.y+cy*1600}}:{})}))};t.wildNativeWorlds.set(key,record);return record;
+ const site=biome==='graveyard'&&t.design.wildLands&&!t.design.activeRoom;
+ const scenery=site?world.scenery.filter(o=>!wildCemeteryClearingAt(o.x+cx*1600,(o.rootY??o.y+o.size*(o.kind==='snow_tree'||o.kind==='tree'?.35:.19))+cy*1600)):world.scenery;
+ record={world,cx,cy,biome,props:scenery.map(o=>fitNativeCemeteryProp({...o,id:'wild-native:'+key+':'+o.id,x:o.x+cx*1600,y:o.y+cy*1600,rootY:(o.rootY??o.y+o.size*(o.kind==='snow_tree'||o.kind==='tree'?.35:.19))+cy*1600,_biome:biome,nativeSource:env,...(o.graveyardFootprint?{graveyardFootprint:{...o.graveyardFootprint,x:o.graveyardFootprint.x+cx*1600,y:o.graveyardFootprint.y+cy*1600}}:{})}))};t.wildNativeWorlds.set(key,record);return record;
 }
 export function nativeWildTile(t,x,y){const r=nativeWildWorld(t,x,y);if(!r)return 'snow';const tx=Math.max(0,Math.min(49,Math.floor(x/32)-r.cx*50)),ty=Math.max(0,Math.min(49,Math.floor(y/32)-r.cy*50));return r.world.terrain[ty*50+tx];}
 function nativeCaveFloorOpen(t,r,tx,ty){
@@ -144,10 +148,26 @@ export function drawNativeWildTile(c,t,x,y,originX,originY,scale){
  else if(biome==='graveyard')drawGraveyardGround(c,r.world,{sx:tx,sy:ty,ex:tx+1,ey:ty+1},cemeteryScale,{x:r.cx*1600,y:r.cy*1600});
  c.restore();
 }
-function collisionLayer(t){const layer=t.design.activeRoom||'surface';if(t.nativeCollisionRoom!==layer){t.nativeCollisionRoom=layer;t.nativeCollision=new Map();t.nativePopulated=new Set();t.nativeCollisionAreas=new Set();delete t.nativeWheatCleared;delete t.nativeClearingProps;}}
+function collisionLayer(t){const layer=t.design.activeRoom||'surface';if(t.nativeCollisionRoom!==layer){t.nativeCollisionRoom=layer;t.nativeActivation=new Map();t.nativeCollision=new Map();t.nativePopulated=new Set();t.nativeCollisionAreas=new Set();delete t.nativeWheatCleared;delete t.nativeClearingProps;}}
 const nativeBucket=p=>Math.floor(p.x/256)+':'+Math.floor((p.rootY??p.y)/256);
+const clearVoidPyramid=t=>t.activeTwilightReality&&!t.design.activeRoom;
+const onVoidPyramid=p=>voidPyramidClearsScenery(p.x,p.rootY??p.y);
 function applyNativePropPosition(prop,position){
  const dx=position.x-prop.x,dy=position.y-prop.y;
+ if(isRailwayTree(prop)){
+  prop.artSourceX??=prop.x;prop.artSourceY??=prop.y;
+  prop.artSourceRootY??=prop.rootY??prop.y;
+  if(Number.isFinite(position.size)&&position.size!==prop.size){
+   const ratio=position.size/prop.size,root=prop.rootY??prop.y;
+   for(const key of ['width','height','depth','collisionWidth','collisionDepth'])if(Number.isFinite(prop[key]))prop[key]*=ratio;
+   if(prop.beachFootprint)prop.beachFootprint=prop.beachFootprint.map(v=>v*ratio);
+   if(prop.graveyardFootprint){
+    const f=prop.graveyardFootprint;f.x=prop.x+(f.x-prop.x)*ratio;f.y=root+(f.y-root)*ratio;
+    f.w*=ratio;f.h*=ratio;
+   }
+   prop.size=position.size;
+  }
+ }
  prop.x=position.x;prop.y=position.y;
  if(Number.isFinite(prop.rootY))prop.rootY+=dy;
  if(prop.graveyardFootprint){prop.graveyardFootprint.x+=dx;prop.graveyardFootprint.y+=dy;}
@@ -166,24 +186,107 @@ export function updateNativePropPlacement(t,prop,position){
  delete t.nativeFarView;
 }
 function indexNativeProps(t,props){
- for(const p of props){
+ for(const p of props)indexNativeProp(t,p,nativeBucket(p));
+}
+function indexNativeProp(t,p,bucket){
   if(p.kind==='gravestone'){
    const damage=t.nativeGravestoneDamage?.[p.id];
    if(Number.isFinite(damage)&&damage>0){p.hp=Math.max(0,p.maxHp-damage);p.harvest=p.maxHp-p.hp;p.depleted=p.hp===0;}
   }
-  const bucket=nativeBucket(p);
   if(!t.nativeCollision.has(bucket))t.nativeCollision.set(bucket,[]);
   t.nativeCollision.get(bucket).push(p);
- }
 }
 function piratePlankApproach(x,y){
  if(Math.abs(x-PIRATE_SHIP_BERTH.x)>380||Math.abs(y-PIRATE_SHIP_BERTH.y)>440)return false;
  const {plank}=PIRATE_SHIP_LAYOUT,local=pirateShipLocal(PIRATE_SHIP_BERTH,{x,y});
  return Math.abs(local.x-plank.x)<plank.width/2+35&&local.y>plank.farY-27&&local.y<plank.farY+105;
 }
-export function nativeWildProps(t,bounds){collisionLayer(t);if(t.design.activeRoom===HOLLOW_ROOM)return t.visibleForest=[];const farView=(t.viewZoom||1)<.3,farKey=farView?[t.design.activeRoom||'surface',!!t.activeTwilightReality,(t.viewZoom||1)<.12?256:128,t.terrainStream?.generation||0,...['left','top','right','bottom'].map(k=>Math.floor(bounds[k]/128))].join(':'):null;if(farKey&&t.nativeFarView?.key===farKey){t.visibleForest=t.nativeFarView.props;return t.visibleForest;}
+function clearingKind(surface,prop){
+  const propY=prop.rootY??prop.y;
+  if(surface&&(nothingLakeClearsProp(prop.x,propY)||northDesertBiome(prop.x,propY)==='desert'||hogwartsExteriorClearsScenery(prop.x,propY,prop.kind.includes('tree')?60:22)||northernRoad(prop.x,propY,prop.kind.includes('tree')?72:16)||
+   coastalSiteGround(prop.x,propY)||mossbellClearsScenery(prop)||hollowClearing(prop.x,propY)||moonveilClearsScenery(prop)||redwoodClearsScenery(prop)||mossbellPathAt(prop.x,propY)||moonveilPathAt(prop.x,propY))){
+   return 1;
+  }
+  const tree=prop.kind.includes('tree');
+  if(surface&&prop.kind!=='forest_ruin'&&wildWheatFieldAt(prop.x,prop.rootY??prop.y,tree?36:12,tree?28:10)){
+   // The cultivated ground stays open. Keep the source props available for
+   // existing local placement overrides, including those loaded after a visit.
+   return 2;
+  }
+  return 0;
+}
+
+// The worker calculates static inclusion and collision cell addresses once.
+// Runtime placements and damage still belong to the active game.
+function prepareNativeRegion(record,surface){
+ const cells=new Map();
+ const clearing=new Uint8Array(record.accepted.length),buckets=[];
+ for(let i=0;i<record.accepted.length;i++){
+  const prop=record.accepted[i];
+  clearing[i]=clearingKind(surface,prop);
+  buckets.push(nativeBucket(prop));
+  const cell=Math.floor(prop.x/256)+':'+Math.floor(prop.y/256);
+  if(!cells.has(cell))cells.set(cell,[]);
+  cells.get(cell).push(i);
+ }
+ return {clearing,buckets,cells};
+}
+
+function propsInRegionView(t,record,bounds){
+ const cells=record.prepared?.cells;
+ // Edited props can cross their original cells. The source list retains
+ // their live coordinates and order for this uncommon path.
+ if(!cells||t.liveEditNativePlacements)return record.accepted;
+ const left=Math.floor((bounds.left-220)/256),right=Math.floor((bounds.right+220)/256);
+ const top=Math.floor((bounds.top-220)/256),bottom=Math.floor((bounds.bottom+300)/256);
+ if((right-left+1)*(bottom-top+1)>=cells.size)return record.accepted;
+ const indices=[];
+ for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
+  const members=cells.get(x+':'+y);
+  if(members)for(const i of members)indices.push(i);
+ }
+ indices.sort((a,b)=>a-b);
+ return indices.map(i=>record.accepted[i]);
+}
+
+function activateNativeRegion(t,key,record,limit){
+ if(t.nativePopulated.has(key))return true;
+ const surface=t.design.wildLands&&!t.design.activeRoom;
+ if(t.prepareWorkerRegions&&!record.prepared)record.prepared=prepareNativeRegion(record,surface);
+ const prepared=record.prepared;
+ const start=t.nativeActivation.get(key)||0,end=Math.min(record.accepted.length,start+limit);
+ for(let i=start;i<end;i++){
+  const prop=record.accepted[i],edit=t.liveEditNativePlacements?.[prop.id];
+  if(edit&&railwayTreeClear(t,prop,edit)){
+   applyNativePropPosition(prop,edit);
+   indexNativeProp(t,prop,nativeBucket(prop));
+   continue;
+  }
+  const kind=prepared?.clearing[i]??clearingKind(surface,prop);
+  if(kind===1)(t.nativeClearingProps??=new WeakSet()).add(prop);
+  else if(kind===2)(t.nativeWheatCleared??=new WeakSet()).add(prop);
+  else indexNativeProp(t,prop,edit?nativeBucket(prop):(prepared?.buckets[i]??nativeBucket(prop)));
+ }
+ if(end<record.accepted.length){t.nativeActivation.set(key,end);return false;}
+ t.nativeActivation.delete(key);
+ t.nativePopulated.add(key);
+ return true;
+}
+
+function warmNativeRegion(t){
+ const queue=t.terrainStream?.regionActivation;
+ if(!queue?.size)return;
+ const [worldKey,record]=queue.entries().next().value;
+ if(worldKey.startsWith((t.design.activeRoom||'surface')+':')){
+  const key=[t.design.activeRoom||'surface',record.biome,record.cx,record.cy].join(':');
+  if(!activateNativeRegion(t,key,record,32))return;
+ }
+ queue.delete(worldKey);
+}
+
+export function nativeWildProps(t,bounds){collisionLayer(t);warmNativeRegion(t);if(t.design.activeRoom===HOLLOW_ROOM)return t.visibleForest=[];const farView=(t.viewZoom||1)<.3,farKey=farView?[t.design.activeRoom||'surface',!!t.activeTwilightReality,(t.viewZoom||1)<.12?256:128,t.terrainStream?.generation||0,...['left','top','right','bottom'].map(k=>Math.floor(bounds[k]/128))].join(':'):null;if(farKey&&t.nativeFarView?.key===farKey){t.visibleForest=t.nativeFarView.props;return t.visibleForest;}
  const site=t.design.wildLands&&!t.design.activeRoom?cemeterySiteProps(t):[];
- const result=[...wildPortalRuins(t.design,t.activeTwilightReality),...wildSurfaceRelics(t.design),...site].filter(o=>o.x>bounds.left-160&&o.x<bounds.right+160&&o.y>bounds.top-160&&o.y<bounds.bottom+160),far=(t.viewZoom||1)<.3;t.nativeCollision??=new Map();t.nativePopulated??=new Set();
+ const result=[...wildPortalRuins(t.design,t.activeTwilightReality),...wildSurfaceRelics(t.design),...site].filter(o=>{const pad=o.id===graveSite.id+':old-yew'?280:160;return o.x>bounds.left-pad&&o.x<bounds.right+pad&&o.y>bounds.top-pad&&o.y<bounds.bottom+pad;}),far=(t.viewZoom||1)<.3;t.nativeCollision??=new Map();t.nativePopulated??=new Set();
  if(!far)result.push(...wildWheatProps(t.design,bounds));
  if(site.length&&!t.nativePopulated.has(graveSite.id)){
   indexNativeProps(t,site);t.nativePopulated.add(graveSite.id);
@@ -234,28 +337,11 @@ export function nativeWildProps(t,bounds){collisionLayer(t);if(t.design.activeRo
    !WILD_LANDS_GATES.some(s=>Math.hypot(s.x-o.x,s.y-y)<240)&&
    (tree?railwayTreeClear(t,o):tracks.every(track=>nearestTrainTrack(track,o.x,y).distance>65));
  });
- const surface=t.design.wildLands&&!t.design.activeRoom;
- const scenery=record.accepted.filter(prop=>{
-  const edit=t.liveEditNativePlacements?.[prop.id];
-  if(edit&&railwayTreeClear(t,prop,edit)){applyNativePropPosition(prop,edit);return true;}
-  const propY=prop.rootY??prop.y;
-  if(surface&&(nothingLakeClearsProp(prop.x,propY)||northDesertBiome(prop.x,propY)==='desert'||hogwartsExteriorClearsScenery(prop.x,propY,prop.kind.includes('tree')?60:22)||northernRoad(prop.x,propY,prop.kind.includes('tree')?72:16)||
-   coastalSiteGround(prop.x,propY)||mossbellClearsScenery(prop)||moonveilClearsScenery(prop)||redwoodClearsScenery(prop)||mossbellPathAt(prop.x,propY)||moonveilPathAt(prop.x,propY))){
-   (t.nativeClearingProps??=new WeakSet()).add(prop);
-   return false;
-  }
-  const tree=prop.kind.includes('tree');
-  if(surface&&prop.kind!=='forest_ruin'&&wildWheatFieldAt(prop.x,prop.rootY??prop.y,tree?36:12,tree?28:10)){
-   // The cultivated ground stays open. Keep the source props available for
-   // existing local placement overrides, including those loaded after a visit.
-   (t.nativeWheatCleared??=new WeakSet()).add(prop);
-   return false;
-  }
-  return true;
- });
- indexNativeProps(t,scenery);t.nativePopulated.add(key);}
- for(const o of record.accepted||[])if(o.x>bounds.left-220&&o.x<bounds.right+220&&o.y>bounds.top-220&&o.y<bounds.bottom+300&&(!far||o.size>=70&&forestHash(o.x,o.y)<.55)&&!t.nativeWheatCleared?.has(o)&&!t.nativeClearingProps?.has(o))result.push(o);
- }}if(far){const spacing=(t.viewZoom||1)<.12?256:128,groups=new Map();for(const o of result){const key=Math.floor(o.x/spacing)+':'+Math.floor((o.rootY??o.y)/spacing),old=groups.get(key);if(!old||(o.size||0)>(old.size||0))groups.set(key,o);}const lod=[...groups.values()];t.visibleForest=lod;if(farKey)t.nativeFarView={key:farKey,props:lod};return lod;}t.visibleForest=result;return result;
+ activateNativeRegion(t,key,record,Infinity);
+ }
+ for(const o of propsInRegionView(t,record,bounds)||[])if(o.x>bounds.left-220&&o.x<bounds.right+220&&o.y>bounds.top-220&&o.y<bounds.bottom+300&&(!far||o.size>=70&&forestHash(o.x,o.y)<.55)&&!t.nativeWheatCleared?.has(o)&&!t.nativeClearingProps?.has(o))result.push(o);
+ }}const visible=clearVoidPyramid(t)?result.filter(p=>!onVoidPyramid(p)):result;
+ if(far){const spacing=(t.viewZoom||1)<.12?256:128,groups=new Map();for(const o of visible){const key=Math.floor(o.x/spacing)+':'+Math.floor((o.rootY??o.y)/spacing),old=groups.get(key);if(!old||(o.size||0)>(old.size||0))groups.set(key,o);}const lod=[...groups.values()];t.visibleForest=lod;if(farKey)t.nativeFarView={key:farKey,props:lod};return lod;}t.visibleForest=visible;return visible;
 }
 // Check accepted world props independently of the current camera. The doorway
 // responds only in front of its ground contact.
@@ -278,8 +364,8 @@ export function nearbyNativeBayouShrine(t,x,y){
 
 export function nativeWildBlocked(t,x,y,r=8,from=null){if(!streamRegion(t,x,y,100))return true;collisionLayer(t);if(wildPortalRuins(t.design,t.activeTwilightReality).some(o=>!o.overhead&&footprintHit(o,null,x,y,r))||wildSurfaceRelics(t.design).some(o=>footprintHit(o,null,x,y,r)))return true;
  if(t.design.wildLands&&!t.design.activeRoom&&mossbellCheckpointBlocked(x,y,r))return true;
- if(wildHomesteadYardAt(t.design,x,y,180)&&wildHomestead(t.design).trees.some(o=>!o.depleted&&!o.falling&&footprintHit(o,t.spriteLibrary?.[o.kind],x,y,r,from)&&railwayTreeClear(t,o)))return true;
- const area=Math.floor(x/1600)+':'+Math.floor(y/1600);t.nativeCollisionAreas??=new Set();if(!t.nativeCollisionAreas.has(area)){const visible=t.visibleForest;nativeWildProps(t,{left:x-200,top:y-200,right:x+200,bottom:y+200});t.visibleForest=visible;t.nativeCollisionAreas.add(area);}for(let cy=Math.floor((y-100)/256);cy<=Math.floor((y+100)/256);cy++)for(let cx=Math.floor((x-160)/256);cx<=Math.floor((x+160)/256);cx++)for(const p of t.nativeCollision.get(cx+':'+cy)||[]){if(p.depleted||p.falling)continue;if(p.graveyardFootprint){const b=p.graveyardFootprint;if(Math.hypot(x-Math.max(b.x,Math.min(x,b.x+b.w)),y-Math.max(b.y,Math.min(y,b.y+b.h)))<r)return true;}else if(footprintHit(p,t.spriteLibrary?.[p.kind],x,y,r,from))return true;}return false;
+ if(!t.design.activeRoom&&(wildHomesteadYardAt(t.design,x,y,180)||t.liveEditOutlyingTrees)&&wildHomestead(t.design).trees.some(o=>!o.depleted&&!o.falling&&footprintHit(o,t.spriteLibrary?.[o.kind],x,y,r,from)&&railwayTreeClear(t,o)))return true;
+ const area=Math.floor(x/1600)+':'+Math.floor(y/1600),clearPyramid=clearVoidPyramid(t);t.nativeCollisionAreas??=new Set();if(!t.nativeCollisionAreas.has(area)){const visible=t.visibleForest;nativeWildProps(t,{left:x-200,top:y-200,right:x+200,bottom:y+200});t.visibleForest=visible;t.nativeCollisionAreas.add(area);}for(let cy=Math.floor((y-100)/256);cy<=Math.floor((y+100)/256);cy++)for(let cx=Math.floor((x-160)/256);cx<=Math.floor((x+160)/256);cx++)for(const p of t.nativeCollision.get(cx+':'+cy)||[]){if(p.kind==='wild_campsite'){if(tentBlocked(p,x,y,r,from))return true;continue;}if(p.depleted||p.falling||clearPyramid&&onVoidPyramid(p))continue;if(p.graveyardFootprint){const b=p.graveyardFootprint;if(Math.hypot(x-Math.max(b.x,Math.min(x,b.x+b.w)),y-Math.max(b.y,Math.min(y,b.y+b.h)))<r)return true;}else if(footprintHit(p,t.spriteLibrary?.[p.kind],x,y,r,from))return true;}return false;
 }
 
 export function harvestNativeGravestone(g,p,damage,range){

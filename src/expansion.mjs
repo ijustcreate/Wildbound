@@ -1,3 +1,4 @@
+import {drawHouseLampLight} from './house-lights.mjs';
 import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
 import {drawHouseAppliances} from './house-living.mjs';
 import {drawGroundWeb} from './spider-web-art.mjs';
@@ -228,27 +229,32 @@ export function drawExpansion(c,g,visible=()=>true,{floorOnly=false,structuresOn
   if(!g.house)return;
   if(g.generatedEnvironment==='house'){
     drawHouseFloor(c,g.house);
-    drawHouseInteriorWalls(c,g.house,g.players,visible,{clockPass:'none'});
+
   }else if(g.house.temple)drawHouseInteriorWalls(c,g.house,g.players,visible,{always:true});
   for(const p of g.house.pools||[])drawHousePool(c,g,p);
  }
  if(!g.house||floorOnly)return;
  const paint=(shape,draw,key)=>{const run=ctx=>drawBreakable(ctx,g,shape,draw,key);if(lightPaint)lightPaint(c,key.startsWith('furniture:')?{...shape,surfaceArtKey:key}:shape,run);else run(c);};
-  // The clock and its wall face sit in front of the outdoor ground detail.
-  if(g.generatedEnvironment==='house')drawHouseInteriorWalls(c,g.house,g.players,visible,{clockPass:'mounted'});
-  for(const f of g.house.furniture||[]){
+  const walls=g.house.temple?[]:g.house.walls;
+  const subjects=[...walls,...(g.house.furniture||[])].sort((a,b)=>(a.kind==='rug'?-Infinity:a.y+a.h)-(b.kind==='rug'?-Infinity:b.y+b.h));
+  for(const f of subjects){
+    if(walls.includes(f)){
+      if(!visible({x:f.x+f.w/2,y:f.y+f.h/2},Math.max(f.w,f.h)+64))continue;
+      if(g.generatedEnvironment==='house')drawHouseInteriorWalls(c,g.house,g.players,visible,{wall:f});
+      if(f.kind==='fence'){drawHouseWall(c,f);drawStructureDebris(c,g,f,{brokenCells:true});}
+      else paint(f,f.kind==='window'?drawWindow:drawHouseWall,f.kind==='window'?'window':'wall');
+      continue;
+    }
     if(!visible({x:f.x+f.w/2,y:f.y+f.h/2},Math.max(f.w,f.h)+64))continue;
     if(f.kind==='wall_clock'){drawFurniture(c,f,g);continue;}
     const variant=[f.opened,f.artTurn,f.facing,f.chairFacing,f.faceX,f.faceY,visibleSurfaceItems(g,f)];
     paint(f,(pen,shape)=>drawFurniture(pen,shape,g),'furniture:'+JSON.stringify(variant));
+    drawHouseLampLight(c,g,f);
   }
   drawHouseAppliances(c,g);
   const nearby=(g.players||[]).filter(p=>p.hp>0&&!p.room&&!p.vehicleId&&!p.ui).map(p=>surfaceAction(g,p)).filter(Boolean).sort((a,b)=>a.d-b.d)[0];
   if(nearby){const {f,prop}=nearby,label='Interact · '+({kettle:'Cook broth',recipe_book:'Read recipe',candle:prop.lit?'Extinguish candle':'Light candle'}[prop.kind]||'Inspect '+prop.kind.replaceAll('_',' '));
     c.save();c.font='8px sans-serif';c.textAlign='center';const width=c.measureText(label).width+12;c.fillStyle='#142c27ed';c.fillRect(f.x+f.w/2-width/2,f.y-28,width,14);c.fillStyle='#f0dfb7';c.fillText(label,f.x+f.w/2,f.y-18);c.restore();}
-  for(const b of g.house.walls){if(g.house.temple)continue;if(!visible({x:b.x+b.w/2,y:b.y+b.h/2},Math.max(b.w,b.h)+64))continue;
-    if(b.kind==='fence'){drawHouseWall(c,b);drawStructureDebris(c,g,b,{brokenCells:true});}
-    else paint(b,b.kind==='window'?drawWindow:drawHouseWall,b.kind==='window'?'window':'wall');}
   for(const d of g.house.doors){
     if(!visible({x:d.x+d.w/2,y:d.y+d.h/2},Math.max(d.w,d.h)+64))continue;
     drawHouseDoor(c,d,{progress:houseDoorProgress(d,g.time||0)});

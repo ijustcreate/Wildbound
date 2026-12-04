@@ -136,7 +136,7 @@ const livingTrees=new Map();
 export function drawLivingSwampTree(c,p,y,time=0,library,x=p.x){
  if(typeof document==='undefined')return false;
  if(!['old_cypress','mangrove'].includes(p.kind)||library?.[p.kind]&&!library[p.kind].nativeSwampTree)return false;
- const seed=p.treeVariantSeed??Math.floor(realmHash(p.x,p.rootY??p.y)*100000),key=`${p.kind}:${seed}`;
+ const seed=p.treeVariantSeed??Math.floor(realmHash(p.artSourceX??p.x,p.artSourceRootY??p.rootY??p.y)*100000),key=`${p.kind}:${seed}`;
  let entry=livingTrees.get(key);
  if(!entry){
   const raster=s=>{const canvas=document.createElement('canvas');canvas.width=canvas.height=128;const pen=canvas.getContext('2d');for(let i=0;i<s.pixels.length;i++)if(s.pixels[i]){pen.fillStyle=s.palette[s.pixels[i]];pen.fillRect(i%128,Math.floor(i/128),1,1);}return canvas;};

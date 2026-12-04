@@ -16,11 +16,17 @@ function validate(record){
 }
 exports.createWorldStore=(root)=>{
   const folder=id=>path.join(root,safe(id));
-  async function readSnapshot(file){
-    const record=validate(JSON.parse(await fs.readFile(file,'utf8')));
+  async function readSnapshot(file, { allowDamaged = false } = {}){
     const {validateWorldState}=await import('./src/world-simulation.mjs');
-    validateWorldState(record.session.state.localWorld);
-    return record;
+    const contents = await fs.readFile(file, 'utf8');
+    try {
+      const record = validate(JSON.parse(contents));
+      validateWorldState(record.session.state.localWorld);
+      return record;
+    } catch (error) {
+      if (allowDamaged) return null;
+      throw error;
+    }
   }
   const loadBackup=id=>readSnapshot(path.join(folder(id),'save.snapshot.bak'));
   async function load(id){
@@ -41,8 +47,17 @@ exports.createWorldStore=(root)=>{
   function save(record){
     validate(record);const body=structuredClone(record),dir=folder(record.id),file=path.join(dir,'save.snapshot');
     const task=(queues.get(file)||Promise.resolve()).catch(()=>{}).then(async()=>{
+      const { validateWorldState } = await import('./src/world-simulation.mjs');
+      validateWorldState(body.session.state.localWorld);
       await fs.mkdir(dir,{recursive:true});
-      try{const previous=await readSnapshot(file);await atomic(file+'.bak',previous);}catch{}
+      let previous;
+      try {
+        previous = await readSnapshot(file, { allowDamaged: true });
+      } catch (error) {
+        // A missing or malformed predecessor cannot become the recovery copy.
+        if (error.code !== 'ENOENT') throw error;
+      }
+      if (previous) await atomic(file+'.bak', previous);
       await atomic(file,body);
       const s=body.session.state.localWorld;
       await atomic(path.join(dir,'world.json'),{version:1,id:s.id,name:s.name,seed:s.seed,pack:s.pack,seconds:s.seconds,savedAt:body.savedAt});

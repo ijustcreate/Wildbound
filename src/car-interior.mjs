@@ -1,6 +1,11 @@
 import {carRoofGeometry} from './car-roof.mjs';
 import {carProject} from './car-projection.mjs';
 import {drawPlayer,playerMotion} from './player-motion.mjs';
+import {PLAYER_RENDER_SIZE} from './render-settings.mjs';
+import {championPower} from './arena-drink-state.mjs';
+import {shrinkingScale} from './shrinking-candy.mjs';
+
+export const carOccupantScale=p=>PLAYER_RENDER_SIZE/48*championPower(p)*shrinkingScale(p);
 
 const paint=(c,points,color)=>{c.fillStyle=color;c.beginPath();points.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));c.closePath();c.fill();};
 export function carOccupantActor(p,v,seat=p.vehicleSeat||'driver'){
@@ -49,7 +54,7 @@ export function drawCarInterior(c,v,g){
   box(x-sw/2,y+5,sw,4,15,28,'#46594d','#8b9b83');
   box(x-sw*.33,y+5,sw*.66,3,28,32,'#53665a','#a6b29a');
   const pid=(v.seats||v.occupants||{driver:v.occupiedBy})[id],p=g?.players?.find(p=>p.id===pid);
-  if(p)queue.push({depth:depth(x,y,18),draw(){const anchor=carProject(v,x,y,6);c.save();c.translate(anchor.x,anchor.y);c.scale(1.05,1.05);drawPlayer(c,carOccupantActor(p,v,id),g?.time||0,playerMotion);c.restore();}});
+  if(p)queue.push({depth:depth(x,y,18),draw(){const anchor=carProject(v,x,y,6),scale=carOccupantScale(p);c.save();c.translate(anchor.x,anchor.y);c.scale(scale,scale);drawPlayer(c,carOccupantActor(p,v,id),g?.time||0,playerMotion);c.restore();}});
  }
  // Tilted steering ring, column and rotating spokes in front of the driver.
  const wheelX=-w*.18,wheelY=-h*.10-7.4,wheelZ=23;

@@ -49,7 +49,8 @@ export function drawQuidditchScene(renderer,g,w,h,bounds){
  crowd.begin(match,()=>g.players.filter(p=>p.hp>0&&!p.room&&visible(p.x,p.y-(p.jumpHeight||0),0,0)));
  drawQuidditchGround(c,bounds);
  renderer.drawWorldLoot(g,w,h);
- queueQuidditchPitch(c,match,t.time,visible,world,crowd,bounds);
+ const portraitPlayer=g.players.find(player=>renderer.cameraOwnerIds?.includes(player.id)&&player.hp>0)||g.players.find(player=>player.hp>0);
+ queueQuidditchPitch(c,match,t.time,visible,world,crowd,bounds,portraitPlayer,renderer.animator);
  const coach=quidditchCoachActor();
  if(visible(coach.x,coach.y,40,65))world.push({depth:coach.y,paint:()=>renderer.animator.draw(c,coach,g.time,PLAYER_RENDER_SIZE)});
  if(match){

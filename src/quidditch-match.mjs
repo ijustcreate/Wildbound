@@ -78,9 +78,9 @@ function stowBalls(match){
 }
 
 export function resetQuidditchMatch(match){
- const {teamAssignments,round,seed,nextEvent}=match;
+ const {teamAssignments,round,seed,nextEvent,sessionId}=match;
  const next=createQuidditchMatch({teamAssignments,seed:seed+round});
- Object.assign(match,next,{round:round+1,seed,nextEvent});
+ Object.assign(match,next,{round:round+1,seed,nextEvent,sessionId});
  stowBalls(match);
 }
 
@@ -199,7 +199,7 @@ function throwQuaffle(match,p,team,{aimX,aimY,aimZ}={}){
  const vx=hoop?(hoop.x-pivot.x)/duration:x*THROW_SPEED;
  const vy=hoop?(hoop.y-pivot.y)/duration:y*THROW_SPEED;
  const vz=hoop?(hoop.z-pivot.z)/duration+GRAVITY*duration/2:38+clamp(Number(aimZ)||0,-1,1)*94;
- Object.assign(b,pivot,{holderId:null,throwTeam:team,ignoreId:idOf(p),ignoreUntil:match.time+.48,vx,vy,vz});
+ Object.assign(b,pivot,{holderId:null,throwTeam:team,lastThrowerId:idOf(p),ignoreId:idOf(p),ignoreUntil:match.time+.48,vx,vy,vz});
  record(match,'throw',{team,playerId:idOf(p),x:b.x,y:b.y,z:b.z});
  return true;
 }
@@ -346,7 +346,7 @@ function stepQuaffle(match,players,dt){
    if(Math.hypot(y-h.y,z-h.z)<=h.radius-6){
     const team=b.throwTeam;
     match.scores[team]++;
-    record(match,'goal',{team,points:1,x:h.x,y:h.y,z:h.z});
+    record(match,'goal',{team,points:1,playerId:b.lastThrowerId,x:h.x,y:h.y,z:h.z});
     match.quaffle={...quaffleAt(PITCH.cx,PITCH.cy,36),resetAt:match.time+.9};
     return;
    }

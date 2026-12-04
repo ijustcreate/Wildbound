@@ -63,6 +63,56 @@ function verifyWindowsRegion(window, holePoint, titlePoint, edgePoints = []) {
   return nativeQuery(runner);
 }
 
+// GetWindowRgn can report a perfect opening even while DWM paints it charcoal.
+// Sample two known pixels on the composed screen over a changing test window.
+async function verifyVisibleOpening(window, setAperture) {
+  const backing = new BrowserWindow({ ...window.getBounds(), frame: false, show: false,
+    focusable: false, skipTaskbar: true, alwaysOnTop: true, webPreferences: { sandbox: true } });
+  backing.webContents.setAudioMuted(true);
+  try {
+    await backing.loadURL('data:text/html,<title>Wildbound portal color check</title>');
+    await window.webContents.executeJavaScript("document.body.style.background = 'rgb(29,210,90)'");
+    backing.showInactive();
+    window.setAlwaysOnTop(true);
+    window.showInactive();
+    window.moveTop();
+    await setAperture([[[70,70],[220,70],[220,180],[70,180]]], [{x:160,y:95,width:36,height:48}]);
+    const content = window.getContentBounds();
+    const points = [110, 180].map(x => screen.dipToScreenPoint({x:content.x+x, y:content.y+120}));
+    const samples = [];
+    for (const [r, g, b] of [[220,30,68], [20,100,229]]) {
+      await backing.webContents.executeJavaScript(`document.body.style.background='rgb(${r},${g},${b})'`);
+      await poll(150);
+      const rgb = nativeQuery(`
+        Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class PortalScreen {
+  [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+  [DllImport("user32.dll")] public static extern IntPtr GetDC(IntPtr window);
+  [DllImport("user32.dll")] public static extern int ReleaseDC(IntPtr window, IntPtr dc);
+  [DllImport("gdi32.dll")] public static extern uint GetPixel(IntPtr dc, int x, int y);
+}
+'@
+        [void][PortalScreen]::SetThreadDpiAwarenessContext([IntPtr](-4))
+        $dc = [PortalScreen]::GetDC([IntPtr]::Zero)
+        try { @(${points.map(p => `[PortalScreen]::GetPixel($dc,${p.x},${p.y})`).join('\n')}) | ConvertTo-Json -Compress }
+        finally { [void][PortalScreen]::ReleaseDC([IntPtr]::Zero,$dc) }`);
+      const [opening, hud] = rgb.map(value => [value & 255, (value >> 8) & 255, (value >> 16) & 255]);
+      const matches = (actual, wanted) => actual.every((value,i) => Math.abs(value-wanted[i]) <= 4);
+      assert.ok(matches(opening, [r,g,b]), `Composed portal RGB ${opening} should follow the backing window ${[r,g,b]}`);
+      assert.ok(matches(hud, [29,210,90]), `Protected game pixels changed to ${hud}`);
+      samples.push({ opening, hud });
+    }
+    return samples;
+  } finally {
+    window.hide();
+    window.setAlwaysOnTop(false);
+    backing.destroy();
+    await setAperture([]);
+  }
+}
+
 function startFocusPeer(point) {
   const script = `
     Add-Type -AssemblyName System.Windows.Forms
@@ -300,7 +350,13 @@ app.whenReady().then(async () => {
   const loadFixture = window => window.loadURL('data:text/html;charset=utf-8,' +
     encodeURIComponent('<!doctype html><title>Muted Wildbound Nothing validation</title><main>Wildbound Nothing validation</main>'));
   const window = createWindow();
-  installWildboundDesktopNothing({ gameWindow: window, BrowserWindow, screen, ipcMain });
+  let wallpaperLoads = 0;
+  installWildboundDesktopNothing({ gameWindow: window, BrowserWindow, screen, ipcMain,
+    loadNothingWallpaper() {
+      wallpaperLoads++;
+      return { width: 1, height: 1, bytes: Buffer.from([45, 91, 132, 255]) };
+    },
+  });
   try {
     await loadFixture(window);
     if (process.argv.includes('--pointer-only')) {
@@ -369,8 +425,25 @@ app.whenReady().then(async () => {
     await poll();
     const restored = verifyWindowsRegion(window, pixel(110, 110), pixel(30, 30));
     assert.ok(restored.type === 0 || restored.opening, 'closed portal must restore the ordinary window');
-    process.stdout.write(JSON.stringify({ failed: 0, mute: window.webContents.isAudioMuted(), displays: geometry.displays.length,
-      shaped, tall, donut, protectedHud, restored }) + '\n', () => app.exit(0));
+    const readBackdrop = () => window.webContents.executeJavaScript('desktop.nothingDesktop.backdrop()');
+    const backdrop = await readBackdrop();
+    assert.deepEqual(backdrop.bounds, window.getContentBounds());
+    assert.ok(backdrop.width > 0 && backdrop.height > 0);
+    const texels = Buffer.from(backdrop.data, 'base64');
+    assert.equal(texels.length, backdrop.width * backdrop.height * 4);
+    assert.deepEqual([...texels.subarray(0, 4)], [132, 91, 45, 255], 'Wallpaper data is sampled as RGBA');
+    assert.deepEqual(await readBackdrop(), backdrop, 'Matching content bounds reuse the backdrop');
+    const oldFrame = window.getBounds();
+    window.setBounds({ ...oldFrame, x: oldFrame.x + 11, width: oldFrame.width - 60 });
+    await poll();
+    const movedBackdrop = await readBackdrop();
+    assert.deepEqual(movedBackdrop.bounds, window.getContentBounds());
+    assert.notDeepEqual(movedBackdrop.bounds, backdrop.bounds, 'Changed bounds invalidate the cached projection');
+    assert.equal(wallpaperLoads, 1, 'Repositioning samples the same local wallpaper');
+    assert.equal(BrowserWindow.getAllWindows().length, 1, 'The wallpaper does not add a separate backdrop window');
+    const composedScreen = await verifyVisibleOpening(window, setAperture);
+    process.stdout.write(JSON.stringify({ failed: 0, mute: window.webContents.isAudioMuted(), displays: geometry.displays.length, composedScreen,
+      shaped, tall, donut, protectedHud, restored, backdrop: { rgba: true, cached: true, projectionUpdated: true, separateWindow: false } }) + '\n', () => app.exit(0));
   } catch (error) {
     console.error(error.stack);
     app.exit(1);

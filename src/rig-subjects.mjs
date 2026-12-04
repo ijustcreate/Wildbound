@@ -58,6 +58,7 @@ import {
   batMotion,
   defaultBatMotion,
   replaceBatMotion,
+  validateBatMotion,
   drawBat,
 } from "./bat-motion.mjs";
 import {
@@ -325,6 +326,17 @@ export const RIG_SUBJECTS = {
 };
 RIG_SUBJECTS.tiger={...RIG_SUBJECTS.lion,name:"Tiger / lion rig",data:tigerMotion,defaults:()=>defaultLionMotion(),replace:replaceTigerMotion,sprite:"tiger",draw:(c,a,t,m,p)=>drawLion(c,{...a,skin:"tiger"},t,m||tigerMotion,p)};
 RIG_SUBJECTS.tsetse={...RIG_SUBJECTS.bat,name:"Tsetse fly / winged rig",sprite:"bat"};
+function defaultBartokMotion(){
+ const model=defaultBatMotion();model.name='Bartok / pink-eared bat companion';
+ Object.assign(model.palette,{body:'#c5aaa0',bodyShade:'#84666a',head:'#e0c3b8',wing:'#a8757c',wingShade:'#76505d',bone:'#755563',eyes:'#f06a88',outline:'#49313b',ears:'#eb6385'});
+ return model;
+}
+const bartokMotion=defaultBartokMotion();
+RIG_SUBJECTS.bartok={name:'Bartok / pink-eared bat companion',data:bartokMotion,defaults:defaultBartokMotion,
+ replace:model=>{if(!validateBatMotion(model))throw Error('Invalid Bartok bat rig');Object.assign(bartokMotion,structuredClone(model));},
+ draw:(c,a,t,m,p)=>drawBat(c,a,t,m||bartokMotion,p),sprite:'bartok',selected:'head',
+ palette:Object.keys(bartokMotion.palette),shapeKeys:Object.keys(bartokMotion.shape),
+ tracks:['head','earL','earR','wingTipL','wingTipR'],clip:'idle',scale:6};
 // Boatless Captain uses the editable humanoid rig until a dedicated motion pack is authored.
 RIG_SUBJECTS.boatless_captain={...RIG_SUBJECTS.player,name:"Boatless Captain / controller humanoid",sprite:"boatless_captain"};
 RIG_SUBJECTS.coatless_captain={...RIG_SUBJECTS.boatless_captain,name:"Coatless Captain / controller humanoid",sprite:"coatless_captain"};

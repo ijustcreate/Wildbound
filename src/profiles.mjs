@@ -118,11 +118,12 @@ export class Profiles {
     }
     return this;
   }
-  create(name, appearance = DEFAULT_APPEARANCE) {
+  create(name, appearance = DEFAULT_APPEARANCE, hardcore=false) {
     const error = characterNameError(name, this.data.heroes);
     if (error) throw Error(error);
     const h = freshCharacter(crypto.randomUUID(), cleanCharacterName(name));
     if (appearance) h.appearance = structuredClone(appearance);
+    if(hardcore&&(this.data.playtime?.wild||0)>=3600)h.hardcore=true;
     this.data.heroes.push(h);
     this.save();
     return h;
@@ -130,6 +131,8 @@ export class Profiles {
   assign(p, h, { preserveStarterChest = false } = {}) {
     if (!preserveStarterChest) migrateSavedStarterChest(h);
     p.ready = false;
+    p.hardcore=!!h.hardcore;p.fateRevision=h.fateRevision||0;p.fate=h.fate||null;p.deathSite=structuredClone(h.deathSite||null);
+    p.difficultySeconds={...h.difficultySeconds};delete p.zombieBite;
     p.field = structuredClone(
       h.field || {
         favorites: [],
@@ -256,6 +259,16 @@ export class Profiles {
   capture(g) {
     if (this.loadError || this.importPromise || g.trainTest && !g.trainTest.persistent) return;
     const previous = g.profileRevisions;
+    const playtime=this.data.playtime??={};
+    for(const key of ['adventure','wild']){
+      const elapsed=Math.max(0,...g.players.map(p=>{
+        const saved=this.data.heroes.find(h=>h.id===p.profileId);
+        return saved?(p.difficultySeconds?.[key]||0)-(saved.difficultySeconds?.[key]||0):0;
+      }));
+      if(elapsed>0)playtime[key]=(playtime[key]||0)+elapsed;
+    }
+    g.departedHeroes=this.data.heroes.filter(h=>h.fate==='ghost'&&!g.players.some(p=>p.profileId===h.id))
+      .map(h=>({id:h.id,name:h.name,appearance:h.appearance,deathSite:h.deathSite}));
     for (const p of g.players) {
       let h = this.data.heroes.find((h) => h.id === p.profileId);
       if (!h) continue; // New local heroes must pass the name dialog first.
@@ -270,8 +283,14 @@ export class Profiles {
       // loadout instead, so opening the creature inventory cannot replace the
       // selected character's permanent gear.
       const loadout=p.controlMainLoadout||p;
+      if((h.fateRevision||0)>(p.fateRevision||0)){
+        p.fate=h.fate;p.fateRevision=h.fateRevision;p.hardcore=h.hardcore;p.deathSite=h.deathSite;
+        if(p.fate==='zombie'){delete p.equipment.gloves;delete p.equipment.feet;p.appearance={...p.appearance,skin:'#7c975d'};}
+      }
       const updated = {
         ...h,
+        hardcore:!!p.hardcore,fateRevision:p.fateRevision||0,fate:p.fate||null,deathSite:structuredClone(p.deathSite||null),
+        difficultySeconds:{...p.difficultySeconds},
         field: structuredClone(p.field || {}),
         name: p.name,
         npcQuests: structuredClone(p.npcQuests || {}),

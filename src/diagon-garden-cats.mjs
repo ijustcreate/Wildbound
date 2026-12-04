@@ -1,6 +1,8 @@
 import {GARDEN_BENCHES,GARDEN_PATHS} from './diagon-garden-layout.mjs';
 import {activeGardenBench} from './diagon-garden-benches.mjs';
 import {nocturneLaneX} from './alley-street-layout.mjs';
+import {followCatTreat,hasCatTreat,offerCatTreat} from './cat-treat.mjs';
+import {wallCatFor,feedWallCat,tickWallCatTreat} from './diagon-wall-cat.mjs';
 
 const cats=[
  {coat:'calico',seed:58,stops:[[7468,4012],[7414,3982],[7345,3985],[7295,4019]]},
@@ -39,6 +41,32 @@ export function nocturneCatFor(g){
 }
 
 export function clearGardenCats(g){scenes.delete(g.trainTest);}
+
+export function nearbyAlleyTreat(g,p){
+ if(g.trainTest?.design.activeRoom!=='diagon'||p.ui||p.hp<=0||!hasCatTreat(p))return null;
+ const wall=wallCatFor(g);
+ return [...gardenCatsFor(g),nocturneCatFor(g),wall]
+  .filter(a=>a&&a.treatFollow?.owner!==p.id&&distance(a,p)<54)
+  .sort((a,b)=>distance(a,p)-distance(b,p))[0];
+}
+export function feedAlleyCat(g,p){
+ const actor=nearbyAlleyTreat(g,p);if(!actor)return false;
+ if(actor.id==='nocturne-wall-cat')return feedWallCat(g,p,actor);
+ if(!offerCatTreat(g,p,actor))return false;
+ const t=g.trainTest;
+ if(actor.id===nocturneCat.id){
+  nocturneCats.set(t,{actor,next:0,watchAt:0});return true;
+ }
+ const scene=scenes.get(t)||{visits:new Map(),requests:new Map(),offsets:[]};
+ scenes.set(t,scene);
+ const index=cats.findIndex((_,i)=>actor.id==='diagon-garden-cat-'+i);
+ scene.visits.set(index,{actor,phase:'treat',route:[]});return true;
+}
+
+function followsTreat(g,actor,dt,blocked){
+ const owner=g.players.find(p=>p.id===actor.treatFollow?.owner&&p.hp>0&&!p.room);
+ return followCatTreat(actor,owner,dt,g.time,(x,y)=>blocked(x,y,RADIUS));
+}
 
 const paths=new Map();
 function pathNode(coords){
@@ -87,6 +115,7 @@ export function tickNocturneCatHunt(g,dt,animals,blocked,onHide){
  let scene=nocturneCats.get(t);
  if(!scene){scene={actor:wanderingCat(nocturneCat,0,g.time||0,0),next:0,watchAt:0};nocturneCats.set(t,scene);}
  const {actor}=scene;
+ if(actor.treatFollow&&followsTreat(g,actor,dt,blocked))return;
  if(!g.players.some(p=>p.hp>0&&!p.room&&distance(actor,p)<650))return;
  let rat=scene.rat&&animals.get(scene.rat);
  if(!rat&&t.time>=scene.watchAt&&t.time>=(scene.watchUntil||0)){
@@ -199,6 +228,7 @@ function beginVisit(scene,request,bench,player,time,blocked){
 export function tickGardenCats(g,dt,blocked){
  const world=g.trainTest;
  if(world?.design?.activeRoom!=='diagon'){clearGardenCats(g);return;}
+ tickWallCatTreat(g,dt,blocked);
  const seated=g.players.filter(p=>activeGardenBench(g,p));
  let scene=scenes.get(world);
  if(!scene){
@@ -216,6 +246,11 @@ export function tickGardenCats(g,dt,blocked){
   }
  }
  for(const [index,visit] of scene.visits){
+  if(visit.phase==='treat'){
+   if(followsTreat(g,visit.actor,dt,blocked))continue;
+   returnToWander(scene,index,visit,time,blocked);
+   if(!scene.visits.has(index))continue;
+  }
   const player=riders.get(visit.player);
   if(visit.phase!=='returning'&&(!player||scene.requests.get(visit.player)!==visit.request||time>=(visit.until??Infinity))){
    returnToWander(scene,index,visit,time,blocked);

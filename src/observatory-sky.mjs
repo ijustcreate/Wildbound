@@ -1,7 +1,7 @@
 import catalog from '../assets/astronomy/sky-catalog.json' with {type:'json'};
 import {
   Body, Constellation, Equator, EquatorFromVector, Horizon, Illumination, MakeTime, MoonPhase, Observer,
-  RotateVector, Rotation_EQD_EQJ, Rotation_EQJ_HOR, SiderealTime,
+  Spherical, VectorFromHorizon, Rotation_HOR_EQJ, Refraction, RotateVector, Rotation_EQD_EQJ, Rotation_EQJ_HOR, SiderealTime,
 } from './vendor/astronomy-engine/astronomy.mjs';
 
 export const OBSERVATORY_REFERENCE_SITE=Object.freeze({latitude:56.82,longitude:-5.44,height:0});
@@ -98,12 +98,17 @@ function starAtlas(){
   return referenceStars;
 }
 
-function observedStar({id,name,mag,color,position,motion,epoch},year,rotation){
+function observedStar({id,name,mag,color,position,motion,epoch},year,rotation,apparent){
   // Hipparcos pmRA already contains cos(declination). Move along the two
   // tangent axes so the longitude stays well behaved near the poles.
   const elapsed=year-epoch;
   const x=position[0]+elapsed*motion[0],y=position[1]+elapsed*motion[1],z=position[2]+elapsed*motion[2];
   const horizontal=rotatedHorizontal([x,y,z],rotation);
+  if(apparent){
+    horizontal.alt+=Refraction('normal',horizontal.alt);
+    const radius=cos(horizontal.alt);
+    horizontal.direction={x:sin(horizontal.az)*radius,y:cos(horizontal.az)*radius,z:sin(horizontal.alt)};
+  }
   return {id,name,mag,color,az:horizontal.az,alt:horizontal.alt,direction:horizontal.direction};
 }
 const constellationDefinitions=catalog.constellations.map(([id,name,figure,paths])=>{
@@ -123,9 +128,9 @@ function constellationCenter(stars){
   return horizontalVector(north,west,up);
 }
 
-function locateBody([body,color,radius,description],time,observer,toJ2000){
+function locateBody([body,color,radius,description],time,observer,toJ2000,apparent){
   const position=Equator(body,time,observer,true,true);
-  const {azimuth:az,altitude:alt}=Horizon(time,observer,position.ra,position.dec);
+  const {azimuth:az,altitude:alt}=Horizon(time,observer,position.ra,position.dec,apparent?'normal':null);
   const {ra,dec}=EquatorFromVector(RotateVector(toJ2000,position.vec));
   const {name:constellation,symbol:constellationId}=Constellation(ra,dec);
   const brightness=Illumination(body,time);
@@ -136,7 +141,7 @@ function locateBody([body,color,radius,description],time,observer,toJ2000){
     distanceAu:position.dist,angularDiameter:2*Math.atan2(radius,position.dist*AU_KM)/RAD};
 }
 
-export function observeSky({date=new Date(),latitude=OBSERVATORY_REFERENCE_SITE.latitude,longitude=OBSERVATORY_REFERENCE_SITE.longitude,height=0}={}){
+export function observeSky({date=new Date(),latitude=OBSERVATORY_REFERENCE_SITE.latitude,longitude=OBSERVATORY_REFERENCE_SITE.longitude,height=0,apparent=false}={}){
   const instant=new Date(date);
   if(!Number.isFinite(instant.valueOf()))throw RangeError('Use a valid observation date.');
   if(!Number.isFinite(latitude)||Math.abs(latitude)>90||!Number.isFinite(longitude)||Math.abs(longitude)>180||!Number.isFinite(height))
@@ -147,16 +152,23 @@ export function observeSky({date=new Date(),latitude=OBSERVATORY_REFERENCE_SITE.
   // Proper motion updates the ICRS positions before this common rotation
   // applies equinox precession, nutation and the local sky orientation.
   const year=2000+time.tt/365.25;
-  const stars=starAtlas().map(star=>observedStar(star,year,rot));
+  const stars=starAtlas().map(star=>observedStar(star,year,rot,apparent));
   const starById=new Map(stars.map(star=>[star.id,star]));
   const constellations=constellationDefinitions.map(({ids,...definition})=>{
     const members=ids.map(id=>starById.get(id));
     return {...definition,stars:members,...constellationCenter(members)};
   });
   const toJ2000=Rotation_EQD_EQJ(time);
-  const bodies=solarSystem.map(body=>locateBody(body,time,observer,toJ2000));
+  const bodies=solarSystem.map(body=>locateBody(body,time,observer,toJ2000,apparent));
   const [sun,moon]=bodies;
-  return {date:instant,latitude,longitude,height,stars,starById,constellations,bodies,sun,moon,
+  const toEquatorial=Rotation_HOR_EQJ(time,observer);
+  const regionAt=(az,alt)=>{
+    const line=VectorFromHorizon(new Spherical(alt,az,1),time,apparent?'normal':null);
+    const eq=EquatorFromVector(RotateVector(toEquatorial,line));
+    return Constellation(eq.ra,eq.dec);
+  };
+  const horizontalFromICRS=v=>rotatedHorizontal(v,rot).direction;
+  return {regionAt,horizontalFromICRS,date:instant,latitude,longitude,height,stars,starById,constellations,bodies,sun,moon,
     siderealAngle:cycle(SiderealTime(time)*15+longitude),
     daylight:clamp((sun.alt+18)/24,0,1)};
 }

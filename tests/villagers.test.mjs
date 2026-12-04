@@ -194,8 +194,11 @@ test("April stays with her player through a downed state and ends only when she 
   }
   assert.ok(a.roomX > 100 && a.roomX < p.roomX);
   const draws = [];
-  drawRoomVillagerFollowers({}, g, p.room, { draw: (_c, v) => draws.push(v) });
+  let shadows=0;
+  const floor={globalAlpha:1,save(){},restore(){},translate(){},scale(){},beginPath(){},arc(){},fill(){shadows++;}};
+  drawRoomVillagerFollowers(floor, g, p.room, { draw: (_c, v) => draws.push(v) });
   assert.equal(draws.length, 1);
+  assert.equal(shadows,1);
   assert.equal(draws[0].x, a.roomX);
   drawRoomVillagerFollowers({}, g, "other", {
     draw: () => assert.fail("Wrong room"),

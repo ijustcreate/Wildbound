@@ -13,7 +13,7 @@ export function drawPelicanPixels(c,model,pose,d){
    for(let i=0;i<4;i++){const t=(i+1)/5,base=elbow.map((v,n)=>v+(tip[n]-v)*t),end=[tip[0]+sign*(i+1),tip[1]-4-i*2,tip[2]-1-i*.7];shape([base,end,[end[0]-sign*2,end[1]-2,end[2]-1]],'#40585b');}
    pixelLine(c,p(root),p(elbow),pal.light,2);
   });
-  add('Pelican webbed foot '+side,'foot'+side,points['foot'+side].depth,()=>{pixelLine(c,points['hip'+side],points['knee'+side],bill,2);pixelLine(c,points['knee'+side],points['foot'+side],bill,2);const f=pose['foot'+side];shape([[f[0]-3,f[1]+4,f[2]],[f[0],f[1],f[2]+1],[f[0]+3,f[1]+4,f[2]]],bill);});
+  add('Pelican webbed foot '+side,'foot'+side,points['foot'+side].depth,()=>{pixelLine(c,points['hip'+side],points['knee'+side],bill,2);pixelLine(c,points['knee'+side],points['foot'+side],bill,2);const f=pose['foot'+side],toes=f[1]<pose['hip'+side][1]?-4:4;shape([[f[0]-3,f[1]+toes,f[2]],[f[0],f[1],f[2]+1],[f[0]+3,f[1]+toes,f[2]]],bill);});
  }
  add('Pelican body','chest',(points.chest.depth+points.pelvis.depth)/2,()=>pixelVolume(c,[0,-1,12],7,12,7,d,pal));
  add('Pelican tail','tailTip',points.tailTip.depth,()=>shape([[-4,-8,13],pose.tailTip,[4,-8,13]],pal.shade));

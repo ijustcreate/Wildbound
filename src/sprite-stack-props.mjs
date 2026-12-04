@@ -12,6 +12,26 @@ const definitions = {
 const images = new Map();
 const sprites = new Map();
 const tintedLanterns = new Map();
+export const studioStackProps=Object.keys(definitions);
+export function applyStudioStack(kind,strip,width,depth,count){
+ if(!studioStackProps.includes(kind)||!strip.startsWith('data:image/png;base64,')||
+  ![width,depth,count].every(v=>Number.isInteger(v)&&v>0&&v<=128))throw Error('Invalid sprite stack.');
+ const stored=JSON.parse(localStorage.getItem('wildbound-prop-stacks')||'{}');
+ stored[kind]={source:strip,width,depth,count};
+ localStorage.setItem('wildbound-prop-stacks',JSON.stringify(stored));
+ installStack(kind,stored[kind]);
+}
+function installStack(kind,stack){
+ const def=definitions[kind];
+ images.delete(def.source);
+ Object.assign(def,stack,{pivot:[stack.width/2,stack.depth/2],rope:null});
+ sprites.clear();tintedLanterns.clear();
+}
+if(typeof localStorage!=='undefined'){
+ try{const stored=JSON.parse(localStorage.getItem('wildbound-prop-stacks')||'{}');
+ for(const kind of studioStackProps)if(stored[kind]?.source?.startsWith('data:image/png;base64,'))installStack(kind,stored[kind]);
+ }catch(error){console.warn('Unable to load Studio prop stacks.',error);}
+}
 
 function loadStrip(path) {
   if (!images.has(path)) {
@@ -58,8 +78,12 @@ function tintedLantern(image,color) {
       const value=Math.min(1,Math.max(0,(green-125)/58));
       for (let channel=0;channel<3;channel++) data[i+channel]=glass[channel]+(pale[channel]-glass[channel])*value;
     } else if (green>=red&&green>blue+5) {
-      const value=Math.min(1,Math.max(0,(green-39)/102));
+      const value=Math.round(Math.min(1,Math.max(0,(green-30)/90))*4)/4;
       for (let channel=0;channel<3;channel++) data[i+channel]=metal[channel]+(polished[channel]-metal[channel])*value;
+    } else if(red>green*1.2&&blue<green*.6){
+      // Weathered brass hardware keeps the luminous panes as the brightest material.
+      const tone=red>155?[159,137,89]:red>105?[112,99,67]:[72,67,50];
+      for(let channel=0;channel<3;channel++)data[i+channel]=tone[channel];
     }
   }
   c.putImageData(pixels,0,0);tintedLanterns.set(color,strip);

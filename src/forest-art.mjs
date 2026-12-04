@@ -62,7 +62,18 @@ export function drawLandscapeGround(c, g, bounds) {
       if (path < edge || clear < .92) color = ['#89975d', '#929d64', '#9ca56d'][Math.min(2, Math.floor(detail * 3))];
       if (path < edge - 10 && clear > 1) color = ['#8a9270', '#969b78', '#a4a481'][Math.min(2, Math.floor(detail * 3))];
       rect(ctx, x, y, 8, 8, color);
-      if (hash(x, y + plan.seed) > .65) rect(ctx, x + 2, y + 4, 3, 1, path < edge ? '#b7b38a' : '#a4b06c');
+      const fleck = hash(x, y + plan.seed);
+      if (fleck > .65) {
+        const ox = Math.floor(hash(y, x + 17) * 6), oy = Math.floor(fleck * 21) % 8;
+        rect(ctx, x + ox, y + oy, 2 + Math.floor(fleck * 2), 1, path < edge ? '#b7b38a' : '#a4b06c');
+      }
+      // Tufts creep into the packed shoulder. Leave the middle clear underfoot.
+      if (plan.routes?.length && Math.abs(path - edge) < 7 && clear > 1) {
+        const tuftX = x + Math.floor(fleck * 5), tuftY = y + 4;
+        rect(ctx, tuftX, tuftY, 5, 2, '#778353');
+        rect(ctx, tuftX + 1, tuftY - 2, 1, 3, '#88935c');
+        if (fleck > .42) rect(ctx, tuftX + 3, tuftY - 1, 2, 1, '#a5aa71');
+      }
     }
     paving(ctx, plan, 800, 816, 137, 99, plan.seed);
     for (const l of plan.landmarks) paving(ctx, plan, l.x, l.y, 138, 108, l.seed);
@@ -77,6 +88,16 @@ export function drawLandscapeGround(c, g, bounds) {
       }
       if (p.kind !== 'tree') continue;
       const by = p.rootY ?? p.y + p.size * .35;
+      // A snapped fork collects on the outer edge of an older tree's litter.
+      if(p.size>108 && hash(p.x,p.y)>.58){
+        const bx=Math.round(p.x+p.size*.31), branchY=Math.round(by+9);
+        if(g.terrain[Math.floor(branchY/32)*50+Math.floor(bx/32)]==='grass' && routeDistance(plan,bx,branchY)>36){
+          rect(ctx,bx-7,branchY+2,11,2,'#46533d');rect(ctx,bx+3,branchY,7,2,'#46533d');
+          rect(ctx,bx-7,branchY,10,2,'#756446');rect(ctx,bx+2,branchY-2,8,2,'#827051');
+          rect(ctx,bx-2,branchY-3,2,4,'#756446');rect(ctx,bx-4,branchY-4,2,2,'#8a795a');
+          rect(ctx,bx+9,branchY-2,2,2,'#bba275');
+        }
+      }
       for (let i = 0; i < 52; i++) {
         const x = p.x + (hash(p.x, i) - .5) * p.size, y = by + (hash(i, p.y) - .5) * p.size * .55;
         if (g.terrain[Math.floor(y / 32) * 50 + Math.floor(x / 32)] !== 'grass') continue;

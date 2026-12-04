@@ -1,9 +1,11 @@
+import {renderedEnemyActors} from './editor-render-visibility.mjs';
 import {drawActorGameplayFx} from './gameplay-fx.mjs';
 import {drawMinimapPlayer} from './minimap-player.mjs';
 import {drawCastleMapTransitions} from './castle-minimap-transitions.mjs';
 import {drawTransitionPromptIcon,minimapTransitionKind} from './minimap-transition-icon.mjs';
 import {placePlayMap,registerPlayMap} from './play-map-layout.mjs';
 import {recordPlayHud} from './play-hud-bounds.mjs';
+import {drawTrainToast} from './train-toast.mjs';
 import {drawExpeditionCompanion,expeditionCompanionSubjects} from './expedition-companion-art.mjs';
 import {drawPortalFlash} from './portal-transition.mjs';
 import {drawTwilightWorld} from './twilight-reality-art.mjs';
@@ -142,7 +144,7 @@ export function drawCastleScene(renderer,g,w,h,story,party,promptFor,followingHe
   return {player,depth:seat.seatDepth,seated:true,actor:{...player,x:at.x,y:at.y+lift,
    faceX:seat.faceX,faceY:seat.faceY,animationAction:'train_sit',moving:false,step:0}};
  });
- const actors=[...(g.enemies||[]),...(g.villageFollowers||[]),...(g.ghosts||[])].filter(a=>!a.room&&!a.controlledBy);
+ const actors=[...renderedEnemyActors(g),...(g.villageFollowers||[]),...(g.ghosts||[])].filter(a=>!a.room&&!a.controlledBy);
  const companions=expeditionCompanionSubjects(g).map(companion=>({companion,depth:companion.depth-origin.y}));
  const subjects=[
   ...castleInteriorSubjects(story,g.time,raised,flooFireGreen(g,GREYHAVEN_HEARTH.id)),
@@ -177,8 +179,12 @@ export function drawCastleScene(renderer,g,w,h,story,party,promptFor,followingHe
  drawPortalFlash(ctx,g,w,h,renderer.cameraOwnerIds);
 }
 
-export function drawRailwayRoomNotice(ctx,renderer,{notice,noticeUntil,time},w,h){
+export function drawRailwayRoomNotice(ctx,renderer,{notice,noticeUntil,time,flooTransfer},w,h){
  if(!renderer.splitChild&&notice&&noticeUntil>time){
+  if(flooTransfer?.invites?.some(invite=>invite.answer===null)){
+   drawTrainToast(renderer,w,h,notice);
+   return;
+  }
   ctx.save();ctx.font='600 11px system-ui';ctx.textAlign='center';
   const space=Math.max(120,w-124),center=space/2;
   const lines=[''];

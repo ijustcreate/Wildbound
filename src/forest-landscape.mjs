@@ -5,6 +5,7 @@ import OverlappingModel from './vendor/wfc/overlapping-model.mjs';
 import {createForestTallGrass} from './tall-grass.mjs';
 import {vegetationWind} from './vegetation-motion.mjs';
 import {createForestUnderstory} from './forest-props.mjs';
+import {campsiteProps,tentBlocked} from './wild-campsite.mjs';
 import {treeType as renderedTreeType} from './forest-tree-art.mjs';
 
 export const forestHash = (x, y = 0) => {
@@ -201,6 +202,8 @@ export function placeFeaturedForestTrees(scenery, seed) {
 
 export function createForestScenery(seed, terrain, plan, {featuredTrees = false} = {}) {
   const scenery = forestRuinProps(plan, terrain);
+  const camps=campsiteProps(seed,terrain,plan);
+  scenery.push(...camps);
   for (let cy = 1; cy < 33; cy++) for (let cx = 1; cx < 33; cx++) {
     const x = cx * 48 + (forestHash(cx + seed, cy) - .5) * 34;
     const rootY = cy * 48 + (forestHash(cy, cx + seed) - .5) * 34;
@@ -213,6 +216,7 @@ export function createForestScenery(seed, terrain, plan, {featuredTrees = false}
     const tree = chance < (.055 + density * .31)*forestSettings.treeDensity;
     const kind=tree?'tree':chance>.3?'rock':'bush';const densityScale=forestSettings[tree?'treeDensity':kind==='rock'?'rockDensity':'bushDensity'];if(forestHash(cx+731,cy+seed)>densityScale)continue;
     const size = tree ? (88 + forestHash(cx + seed, cy + 4) * 57)*forestSettings.treeSize : 25 + forestHash(cx, cy) * 23;
+    if(camps.some(site=>tentBlocked(site,x,rootY,tree?size*.26:12)))continue;
     const grove = forestNoise(x / 280 + 12, rootY / 280, seed);
     const treeType = forestTreeType(grove);if(tree&&!['oak','birch','pine','palm','bare','snow'].some(k=>forestSettings[k+'Weight']>0))continue;
     scenery.push({id: `grove:${cx}:${cy}`, x, y: rootY - size * (tree&&treeType!=='palm' ? .35 : .19), rootY,

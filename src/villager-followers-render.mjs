@@ -1,3 +1,4 @@
+import {paintRoomContact} from './ground-contact-art.mjs';
 // Room painters already own their local camera transform and floor coordinates.
 export function drawRoomVillagerFollowers(c, g, room, animator, size = 43) {
   if (!animator) return;
@@ -10,6 +11,7 @@ export function drawRoomVillagerFollowers(c, g, room, animator, size = 43) {
           p.aprilFriend?.active,
       )
     ) {
+      paintRoomContact(c,a,size,a.roomX,a.roomY);
       animator.draw(c, { ...a, x: a.roomX, y: a.roomY }, g.time, size);
     }
 }

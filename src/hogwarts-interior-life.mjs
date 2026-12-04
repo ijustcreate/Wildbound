@@ -24,16 +24,16 @@ function nearestFeature(g,p) {
   const divination=nearbyDivinationFixture(g,p);
   if (divination) features.push({divination,label:divination.label,distance:divination.distance});
   if (actor) features.push({actor,label:actor.visitorCreature?`Observe ${actor.name}`:`Talk to ${actor.name}`,distance:distance(actor,at)});
-  if (critter) features.push({critter,label:hogwartsCritterLabel(critter),distance:distance(critter,at)});
+  if (critter) features.push({critter,label:hogwartsCritterLabel(critter,p),distance:distance(critter,at)});
   if (portrait) features.push({portrait,label:portrait.label,distance:portrait.distance});
   if(floor===POTIONS_CLASSROOM.floor)for(const station of POTIONS_CLASSROOM.stations){
     const gap=distance(at,station.anchor);
     if(gap<=25&&hogwartsSight(floor,at,station.anchor))features.push({station,label:station.label,distance:gap});
   }
-  for (const prop of hogwartsThemedProps(floor)) {
+  for (const prop of hogwartsThemedProps(floor,g.trainTest.design)) {
     if (!prop.interaction || !prop.anchor) continue;
     const gap=distance(at,prop.anchor);
-    if (gap<=34 && hogwartsSight(floor,at,prop.anchor)) features.push({prop,label:prop.interaction.label,distance:gap});
+    if (gap<=34 && hogwartsSight(floor,at,prop.anchor,g.trainTest.design)) features.push({prop,label:prop.interaction.label,distance:gap});
   }
   return features.sort((a,b)=>a.distance-b.distance)[0]||null;
 }
@@ -74,7 +74,7 @@ export function interactHogwartsLife(g,p) {
     if (id===HOGWARTS_OBSERVATORY_TELESCOPE&&!openObservatory(g,p)) return false;
     useProp(g,{id,anchor,...interaction});
     t.notice=interaction.response;
-  } else t.notice=interactHogwartsCritter(g,feature.critter);
+  } else t.notice=interactHogwartsCritter(g,feature.critter,p);
   t.noticeUntil=t.time+4.8;
   p.consumeInput=true;
   return true;

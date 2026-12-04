@@ -5,7 +5,7 @@ test('storage stays narrow for part of a party and widens only when everyone sha
  const p={id:1,room:9},q={id:2,room:null},g={players:[p,q],portals:[{id:9,owner:1}]},bounds={width:1600,height:900},rail={x:8,y:8,width:800,height:800,side:'left'};
  const narrow=storagePanelBox(g,p,bounds,rail);assert.equal(narrow.width,420);assert.equal(narrow.side,'left');
  q.room=10;assert.equal(storagePanelBox(g,p,bounds,rail).width,420);
- q.room=9;const shared=storagePanelBox(g,p,bounds,rail);assert.equal(shared.width,960);assert.equal(shared.side,'center');
+ q.room=9;const shared=storagePanelBox(g,p,bounds,rail);assert.equal(shared.width,598);assert.equal(shared.side,'center');
  assert.equal(storageRoomRepresentative(g,p),true);assert.equal(storageRoomRepresentative(g,q),false);
  p.ui={panel:'pack'};assert.equal(storageRoomRepresentative(g,q),true);
 });

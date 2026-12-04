@@ -1,5 +1,5 @@
 import {
- QUIDDITCH_PITCH,QUIDDITCH_TEAMS,QUIDDITCH_HOOPS,QUIDDITCH_TRUNK,QUIDDITCH_RETURN,QUIDDITCH_RACK,QUIDDITCH_SCOREBOARD,quidditchTrunkVisible,
+ QUIDDITCH_PITCH,QUIDDITCH_TEAMS,QUIDDITCH_HOOPS,QUIDDITCH_TRUNK,QUIDDITCH_RETURN,QUIDDITCH_RACK,QUIDDITCH_BOARD,QUIDDITCH_SCOREBOARD,quidditchTrunkVisible,
 } from './quidditch-layout.mjs';
 import {drawPitchSpectator} from './quidditch-spectators.mjs';
 import {compilePixelRecipe} from './pixel-recipe.mjs';
@@ -11,8 +11,9 @@ import whistle from '../assets/pixel-recipes/quidditch/brass-whistle-portkey.pix
 import quaffle from '../assets/pixel-recipes/quidditch/quaffle.pixel.json' with {type:'json'};
 import bludger from '../assets/pixel-recipes/quidditch/bludger.pixel.json' with {type:'json'};
 import snitch from '../assets/pixel-recipes/quidditch/golden-snitch.pixel.json' with {type:'json'};
+import bulletinBoard from '../assets/pixel-recipes/quidditch/bulletin-board-concept.pixel.json' with {type:'json'};
 
-const sprites=Object.fromEntries(Object.entries({closedTrunk,whistle,quaffle,bludger,snitch})
+const sprites=Object.fromEntries(Object.entries({closedTrunk,whistle,quaffle,bludger,snitch,bulletinBoard})
  .map(([id,recipe])=>[id,compilePixelRecipe(recipe)]));
 const {left,right,top,bottom,cx,cy}=QUIDDITCH_PITCH;
 const teamEntries=Object.entries(QUIDDITCH_TEAMS);
@@ -363,7 +364,24 @@ function recentEffects(c,match,time,visible){
  }
 }
 
-export function queueQuidditchPitch(c,match,time,visible,objects,crowd=null,viewBounds=null){
+function drawLivingCupPortrait(c,time,player,animator){
+ if(!player||!animator)return;
+ const x=QUIDDITCH_BOARD.x-45,y=QUIDDITCH_BOARD.y-67,w=90,h=22;
+ c.save();c.beginPath();c.rect(x,y,w,h);c.clip();
+ c.fillStyle='#26384b';c.fillRect(x,y,w,h);
+ c.fillStyle='#414558';c.fillRect(x+2,y+2,w-4,7);
+ c.fillStyle='#a16953';c.fillRect(x+5,y+6,28,4);c.fillRect(x+57,y+5,27,4);
+ c.fillStyle='#526c6c';c.fillRect(x+4,y+10,w-8,6);
+ c.fillStyle='#e1bd72';c.fillRect(x+7,y+15,4,3);c.fillRect(x+13,y+14,3,4);c.fillRect(x+72,y+15,4,3);
+ c.fillStyle='#73658c';c.fillRect(x+64,y+10,1,6);c.fillRect(x+74,y+8,1,8);c.fillRect(x+83,y+11,1,5);
+ c.fillStyle='#e9ca7f';c.fillRect(x+73,y+8,5,1);c.fillRect(x+83,y+11,5,1);
+ const rider={...player,id:'quidditch-board-rider:'+player.id,kind:'player',sprite:player.sprite||'player',
+  x:x+42,y:y+20,jumpHeight:0,groundHeight:0,animationAction:'broom_ride',moving:true,walking:false,movementGait:'run',
+  faceX:1,faceY:-.08,attack:0,charge:0,blocking:false,broomMount:{item:player.broomMount?.item||{type:'flying_broom',qty:1},time}};
+ animator.draw(c,rider,time,27);c.restore();
+}
+
+export function queueQuidditchPitch(c,match,time,visible,objects,crowd=null,viewBounds=null,portraitPlayer=null,animator=null){
  const add=(x,y,padX,padY,paint,depth=y)=>{if(visible(x,y,padX,padY))objects.push({depth,paint});};
  for(const fixture of bleachers){
   const {x,y,width}=fixture,pad=width/2+32;
@@ -383,6 +401,10 @@ export function queueQuidditchPitch(c,match,time,visible,objects,crowd=null,view
  for(const [team,{home:{x,y}}] of teamEntries)add(x,y,56,90,()=>stand(c,x,y,team,match,time));
  if(quidditchTrunkVisible(match))add(QUIDDITCH_TRUNK.x,QUIDDITCH_TRUNK.y,50,70,()=>trunk(c,time));
  add(QUIDDITCH_RACK.x,QUIDDITCH_RACK.y,39,63,()=>pitchRack(c,QUIDDITCH_RACK));
+ add(QUIDDITCH_BOARD.x,QUIDDITCH_BOARD.y,68,100,()=>{
+  drawPixelRecipe(c,sprites.bulletinBoard,time*1000,QUIDDITCH_BOARD.x,QUIDDITCH_BOARD.y);
+  drawLivingCupPortrait(c,time,portraitPlayer,animator);
+ });
  add(QUIDDITCH_RETURN.x,QUIDDITCH_RETURN.y,45,72,()=>drawQuidditchPortkey(c,QUIDDITCH_RETURN.x,QUIDDITCH_RETURN.y,time));
  objects.push({depth:bottom-3,paint:()=>recentEffects(c,match,time,visible)});
 }

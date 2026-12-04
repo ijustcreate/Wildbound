@@ -4,6 +4,29 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import store from "../save-store.cjs";
+test("a damaged backup with a missing primary surfaces a recovery error", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "wildbound-backup-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "profile.json");
+  assert.equal(await store.read(file, "profiles"), null);
+  await fs.writeFile(file + ".bak", "invalid");
+  await assert.rejects(store.read(file, "profiles"), SyntaxError);
+});
+test("a blocked backup leaves the previous character save intact and a retry succeeds", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "wildbound-save-retry-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "profile.json");
+  const first = { version: 1, heroes: [], sharedStash: [] };
+  const second = { ...first, sharedStash: [{ type: "fruit", qty: 2 }] };
+  await store.write(file, first, "profiles");
+  await fs.mkdir(file + ".bak");
+  await assert.rejects(store.write(file, second, "profiles"));
+  assert.deepEqual(await store.read(file, "profiles"), first);
+  await fs.rmdir(file + ".bak");
+  await store.write(file, second, "profiles");
+  assert.deepEqual(await store.readBackup(file, "profiles"), first);
+  assert.deepEqual(await store.read(file, "profiles"), second);
+});
 test("Queued saves retain newest data and recover valid backup from corruption", async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "wildbound-save-"));
   const file = path.join(dir, "profile.json");

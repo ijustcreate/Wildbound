@@ -7,7 +7,8 @@ export function pelicanRavenPose(action,time=0){
  const p={pelvis:[0,-4,11],chest:[0,4,13],neck:[0,9,bird.flight?18:22],head:[0,13,bird.flight?22:27],jaw:[0,16,bird.flight?20:25],beak:[0,32,bird.flight?21:26],pouch:[0,23,bird.flight?16:21],eyeL:[-3,16,bird.flight?23:28],eyeR:[3,16,bird.flight?23:28],tailBase:[0,-9,12],tailMid:[0,-14,10],tailTip:[0,-19,9+bird.tail]};
  for(const[side,sign]of[['L',-1],['R',1]]){
   p['shoulder'+side]=[sign*5,3,14];p['elbow'+side]=spread<.05?[sign*7,-3,12]:[sign*(8+spread*7),3,13+lift*.45];p['wingTip'+side]=spread<.05?[sign*5,-15,9]:[sign*(12+spread*13),-2,12+lift];p['hand'+side]=copy(p['wingTip'+side]);
-  p['hip'+side]=[sign*3,0,9];p['knee'+side]=[sign*4,2,4+bird.feet];p['foot'+side]=[sign*4,5,bird.flight?4+bird.feet:0];
+  p['hip'+side]=[sign*3,0,9];p['knee'+side]=bird.flight?[sign*4,-2,9]:[sign*4,2,4+bird.feet];
+  p['foot'+side]=bird.flight?[sign*4,-10,8]:[sign*4,5,0];
  }
  if(action==='death')for(const v of Object.values(p)){v[0]*=1.1;v[2]=Math.max(0,v[2]*.15);}
  return p;
@@ -20,7 +21,20 @@ export function ravenPelicanDefaults(legacy){
  model.pelicanRavenRevision=1;model.provenance={source:'Native raven articulated wing and flight rig',art:'Native pelican volumes, independent beak, pouch, eyes, webbed feet and feathers'};return model;
 }
 export function upgradeRavenPelican(input,legacy){
- if(input.pelicanRavenRevision===1)return copy(input);
+ if(input.pelicanRavenRevision===1){
+  const model=copy(input);
+  for(const action of ['fly','flap','run','charge','attack']){
+   for(const key of model.clips[action]?.keys||[]){
+    for(const side of ['L','R']){
+     const knee=key.joints['knee'+side],foot=key.joints['foot'+side];
+     // Upgrade the original hanging-leg keys while preserving studio-edited poses.
+     if(knee?.[0]===0&&knee[1]===0&&knee[2]===-3)key.joints['knee'+side]=[0,-4,5];
+     if(foot?.[0]===0&&foot[1]===0&&foot[2]===1)key.joints['foot'+side]=[0,-15,8];
+    }
+   }
+  }
+  return model;
+ }
  if(JSON.stringify(input.joints)!==JSON.stringify(legacy.joints))return copy(input);
  const next=ravenPelicanDefaults(legacy);
  for(const[key,value]of Object.entries(input))if(!['joints','clips','visibility'].includes(key))next[key]=copy(value);

@@ -1,3 +1,4 @@
+import {boardEmblem,drawBoardEmblem} from './board-emblem.mjs';
 import {drawBoardBackground} from './board-background.mjs';
 import {drawPreservedBoardForeground} from './board-scenery-skin.mjs';
 import {REALMS,realmWorld} from './realm-world.mjs';
@@ -8,7 +9,7 @@ import {boardSettings,BOARD_PIECES} from './board-settings.mjs';
 import {packAssets} from './world-pack-assets.mjs';
 import {drawBoardMagic} from './board-magic.mjs';
 import {PAWN_ATLAS} from './board-pawn-atlas.mjs';
-import {boardDicePose} from './board-sequence.mjs';
+import {boardDicePose,eventDuration} from './board-sequence.mjs';
 import {BOARD_ENTRY_TILE_PIXELS,boardImagePoint} from './board-layout.mjs';
 const load=path=>{if(typeof Image==='undefined')return null;const image=new Image();image.src=new URL(path,import.meta.url).href;return image;};
 export const BOARD_ART_ASSETS=Object.freeze({forest:'../assets/board-minimal.png',desert:'../assets/board-desert-v1.png',beach:'../assets/board-beach-v1.png',temple:'../assets/board-temple-v1.png',house:'../assets/board-house-v1.png',graveyard:'../assets/board-cemetery-v1.png',swamp:'../assets/board-bayou-v1.png',caverns:'../assets/board-caverns-v1.png',shadow:'../assets/board-shadow-v1.png','tv-arena':'../assets/tv-arena/board-mossroot-v1.png'});
@@ -33,9 +34,10 @@ function drawEntryStone(c){
   c.strokeStyle='#fff2d1';c.lineWidth=.35;const a=boardImagePoint(BOARD_ENTRY_TILE_PIXELS[0]),b=boardImagePoint(BOARD_ENTRY_TILE_PIXELS[1]);c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();
 }
 export function pawnFacing(dx,dy){return (Math.round(Math.atan2(-dx,dy)/(Math.PI/4))+8)%8;}
-export function drawAnimalPawn(c,x,y,animal,direction,color,size=17,hop=0){
+export function drawAnimalPawn(c,x,y,animal,direction,color,size=17,hop=0,tilt=0){
   const frame=PAWN_ATLAS[animal]?.[direction];c.save();c.translate(x,y-hop);
   c.fillStyle=color;c.beginPath();c.ellipse(0,1,size*.36,1.3,0,0,Math.PI*2);c.fill();
+  if(tilt)c.rotate(tilt);
   if(pieces?.complete&&pieces.naturalWidth&&frame){const scale=size/170;c.imageSmoothingEnabled=false;c.drawImage(pieces,frame.x,frame.y,frame.w,frame.h,-frame.w*scale/2,-frame.h*scale,frame.w*scale,frame.h*scale);}
   else {c.fillStyle=color;c.fillRect(-3,-8,6,8);}
   c.restore();
@@ -56,16 +58,49 @@ export function drawBoardScene(c,game,time,options,trail,point){
   const title=options.previewTitle??(center?'WILDBOUND':resolved?game.event.name:game.event&&game.eventTime>0?game.event.name:'');
   const warning=options.previewWarning??(center?'':resolved?game.event.tip:'');
   const age=options.previewAge??(game.roll?.resolved?Math.max(0,game.roll.elapsed-game.roll.landingAt):center?10:(game.eventTime||0));
-  drawBoardMagic(c,time,settings,{title,warning,age});
+  const duration=options.revealDuration??eventDuration(game.eventDuration);
+  const letterAge=options.previewAge??(center&&!resolved?duration/2:!game.roll&&game.eventTime>0?duration-game.eventTime:age);
+  const active=!!(game.roll||game.portal||game.follow||game.finale||options.previewTitle);
+  drawBoardMagic(c,time,settings,{active,title:game.finale?'':title,warning,age:letterAge,duration,externalLetters:options.externalLetters});
   // The entry tile was detached over the well rim in several map artworks;
   // the inner loop already meets the seal and remains walkable without it.
   if(settings.showPath){c.font='3px system-ui';c.textAlign='center';for(const [i,p]of trail.entries()){c.fillStyle='#0c211ccc';c.fillRect(p.x-2,p.y-2,4,4);c.fillStyle='#ffffff';c.fillText(String(i),p.x,p.y+1);}}
   const pawns=(game.players||[]).map((p,i)=>{const progress=p.boardProgress??p.progress??0,v=Math.max(0,Math.min(48,progress)),q=point(v),next=point(Math.min(48,v+.1)),prev=point(Math.max(0,v-.1));
     const occupants=game.players.filter(other=>Math.abs((other.boardProgress??other.progress??0)-v)<1e-6),crowded=Number.isInteger(v)&&occupants.length>1,slot=occupants.indexOf(p);
     return {p,i,x:q.x+(crowded?(slot%3-1)*1.1:0),y:q.y+(crowded?(Math.floor(slot/3)-(Math.ceil(occupants.length/3)-1)/2)*1.4:0),hop:q.hop,d:pawnFacing(next.x-prev.x,next.y-prev.y)};}).sort((a,b)=>a.y-b.y);
-  for(const a of pawns){drawAnimalPawn(c,a.x,a.y,settings.pieces[a.i%6]||BOARD_PIECES[a.i%6],a.d,a.p.color||'#b9dbbc',settings.pieceSize,a.hop);c.font='bold 3px system-ui';c.textAlign='center';c.fillStyle='#fff8dc';c.fillText(String(a.i+1),a.x,a.y+4);}
+  const reduced=settings.reducedMotion||globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const landingPawn=resolved&&pawns.find(a=>a.p.id===game.roll.playerId);
+  if(landingPawn&&age<1.5){
+    const t=reduced?1:Math.min(1,age/.58),ease=t*t*(3-2*t);
+    c.save();c.globalAlpha*=Math.min(1,(1.5-age)*3);
+    c.translate(landingPawn.x*(1-ease),landingPawn.y*(1-ease)-9-Math.sin(t*Math.PI)*9);
+    drawBoardEmblem(c,boardEmblem(game.event),0,0,1.5);
+    c.restore();
+  }
+  const ritual=game.finale;
+  if(ritual){
+    const age=reduced?0:ritual.age,after=ritual.after||0;
+    const radius=ritual.released?(after<.35?1+after*3:Math.max(.03,2.05*(1-(after-.35)/1.3))):1;
+    c.save();
+    for(let i=0;i<112;i++){
+      const a=i*2.4+age*(.8+i%5*.09),r=(2+Math.sqrt(i/112)*20)*radius;
+      c.fillStyle=['#42cbaf','#88d5bd','#f7d892','#faf3cd'][i%4];
+      c.globalAlpha=.25+.4*(.5+.5*Math.sin(a));
+      c.fillRect(Math.cos(a)*r,-2+Math.sin(a)*r*.67,.25+(i%4)*.13,.42);
+    }
+    c.restore();
+    const pawn=pawns.find(a=>a.p.id===ritual.owner);
+    if(pawn){const r=Math.min(1,ritual.age*2)*(reduced?4:10)*radius;pawn.x=Math.cos(age*2.8)*r;pawn.y=-2+Math.sin(age*2.8)*r*.58;}
+  }
+  for(const a of pawns){
+    const settling=!reduced&&a===landingPawn&&age<.36;
+    const tilt=settling?.17*Math.sin(age*26)*Math.exp(-age*9):0;
+    drawAnimalPawn(c,a.x,a.y,settings.pieces[a.i%6]||BOARD_PIECES[a.i%6],a.d,a.p.color||'#b9dbbc',settings.pieceSize*(ritual&&ritual.owner===a.p.id ? .78 : 1),a.hop,tilt);
+    if(ritual?.owner===a.p.id)continue;
+    c.font='bold 3px system-ui';c.textAlign='center';c.fillStyle='#fff8dc';c.fillText(String(a.i+1),a.x,a.y+4);
+  }
   if(game.roll&&options.drawDie)for(let i=0;i<game.roll.dice.length;i++){const d=boardDicePose(game.roll,i);options.drawDie(c,d.x,d.y,d.size,d.value,d.angle);}
   // Keep the finish word readable below the pawns resting in the well.
-  if(center&&age>.6){c.font='bold 5px system-ui';c.textAlign='center';c.fillStyle='#032a24';c.fillRect(-20,9,40,7);c.fillStyle='#ffe6a6';c.fillText('WILDBOUND',0,14.5);}
+  if(center&&age>.6){c.font='bold 5px system-ui';c.textAlign='center';c.fillStyle='#032a24';c.fillRect(-20,9,40,7);c.fillStyle='#ffe6a6';c.fillText(ritual&&!ritual.released?'HOLD Y / E':'WILDBOUND',0,14.5);if(ritual&&!ritual.released){c.fillStyle='#64dec0';c.fillRect(-17,16,34*ritual.hold,.8);}}
   c.restore();
 }

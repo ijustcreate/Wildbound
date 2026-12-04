@@ -7,9 +7,8 @@ import {museumBlocked} from './museum-exhibits.mjs';
 import {greenhouseWalkable,hogwartsGreenhouseMap} from './hogwarts-greenhouses.mjs';
 export {HOGWARTS_ORIGIN,hogwartsLocalPoint,hogwartsWorldPoint} from './hogwarts-coordinates.mjs';
 
-export const HOGWARTS_TUNNEL_ROOM='hogwarts-tunnel';
-export const HOGWARTS_GROUND_FLOOR='hogwarts-floor-1';
-export const HOGWARTS_SECOND_FLOOR='hogwarts-floor-2';
+import {HOGWARTS_TUNNEL_ROOM} from './hogwarts-coordinates.mjs';
+export {HOGWARTS_GROUND_FLOOR,HOGWARTS_SECOND_FLOOR,HOGWARTS_TUNNEL_ROOM} from './hogwarts-coordinates.mjs';
 
 export function hogwartsMap(room){
  if(room===HOGWARTS_DIVINATION_ROOM)return DIVINATION_TOWER_MAP;

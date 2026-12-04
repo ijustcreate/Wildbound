@@ -50,6 +50,6 @@ test('The raised guide starts at the raised hand and probes unshifted flight coo
 test('Lobby guides stop inside the actual practice floor',()=>{
  const g=new LobbyPractice();
  const p=g.addPlayer('keyboard');
- const path=projectedAimTrajectory(p,{origin:{x:900,y:390,z:16},direction:{x:1,y:0},kind:'magic',charge:1.2,world:g});
+ const path=projectedAimTrajectory(p,{origin:{x:900,y:300,z:16},direction:{x:1,y:0},kind:'magic',charge:1.2,world:g});
  assert.ok(path.at(-1).x>=1016.75&&path.at(-1).x<=1017);
 });

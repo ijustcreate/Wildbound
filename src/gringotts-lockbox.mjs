@@ -71,6 +71,7 @@ export function bankCarriagePrompt(g,p){
 }
 
 export function interactBankCarriage(g,p){
+ if(p.fate)return false;
   if(!bankCarriagePrompt(g,p))return false;
   if(!hasKey(p)){g.message?.('Ask Griphook for a character lockbox key first.');return true;}
   if(state(g).trip){g.message?.('The driver is still on the track.');return true;}
@@ -92,6 +93,7 @@ export function bankLockboxPrompt(g,p){
 }
 
 export function interactBankLockbox(g,p){
+ if(p.fate)return false;
   const prompt=bankLockboxPrompt(g,p);
   if(!prompt)return false;
   if(prompt==='OPEN THE GOLDEN LOCKBOX'){

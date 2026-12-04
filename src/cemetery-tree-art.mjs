@@ -15,7 +15,7 @@ function branchAttachment(trunk,index,offset){
 }
 export function drawCemeteryTree(c,p,forest=false){
  const h=p.size||120,v=((p.variant||0)%5+5)%5,lean=[-.12,.18,-.06,.11,-.2][v],flip=v%2?-1:1;
- const seed=p.treeVariantSeed??p.seed??((p.x??0)+(p.y??0));
+ const seed=p.treeVariantSeed??p.seed??((p.artSourceX??p.x??0)+(p.artSourceY??p.y??0));
  const root=[0,0],hip=[lean*h*.25,-h*.23],elbow=[lean*h*1.4,-h*.50],neck=[lean*h*.7,-h*.73],tip=[(lean+.09*flip)*h,-h];
  const trunk=[root,hip,elbow,neck,tip];
  const girth=branchJitter(seed,190+v);

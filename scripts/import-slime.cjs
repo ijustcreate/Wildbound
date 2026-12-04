@@ -36,7 +36,7 @@ const model = {
   clips,
   palette: { body: '#74b832', shade: '#2d7136', light: '#b7e84b', highlight: '#e8f78b', outline: '#183d2c', eyes: '#f5ed9b', mouth: '#244c36', accent: '#d4ef65' },
   shape: { width: 21, depth: 17, height: 40, pixelStep: 2 },
-  visibility: { eyeL: [true,true,true,true,false,false,false,true], eyeR: [true,true,true,false,false,false,true,true] },
+  visibility: { eyeL: [true,true,true,true,true,true,true,true], eyeR: [true,true,true,true,true,true,true,true] },
   boneSprites: {}, renderOrder: {},
   provenance: {
     reference: 'https://www.wowhead.com/npc=222603/slime#modelviewer', npcId: 222603,

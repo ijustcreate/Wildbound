@@ -7,6 +7,9 @@ function placeChicken(g,p,chicken,{thrown=false}={}){
  delete chicken.carriedBy;chicken.moving=false;chicken.faceX=f.x;chicken.faceY=f.y;
  chicken.fleeFromX=p.x;chicken.fleeFromY=p.y;chicken.fleeTime=thrown?3.4:0;
  chicken.calmPlacement=!thrown;chicken.wildLastHp=chicken.hp;chicken.homeX=chicken.x;chicken.homeY=chicken.y;chicken.wanderIn=2;
+ chicken.releasePeck=thrown?0:.45;
+ chicken.thrownFlutter=thrown;
+ g.onSound?.(thrown?'featherFlutter':'beakTap',chicken);
  if(thrown){
   chicken.state='flee';chicken.jumpHeight=30+(p.jumpHeight||0)+(p.groundHeight||0);chicken.jumpVelocity=118;chicken.jumpGravity=520;chicken.jumpAge=0;chicken.jumpHeld=false;chicken.jumpCut=false;
  }else{
@@ -28,6 +31,8 @@ export function interactChicken(g,p,requested=null){
   if(distance<nearestDistance){nearest=chicken;nearestDistance=distance;}
  }
  if(!nearest)return false;
+ nearest.releasePeck=0;nearest.thrownFlutter=false;
+ if(nearest.animationAction==='peck'){delete nearest.animationAction;delete nearest.poseTime;}
  nearest.carriedBy=p.id;nearest.state='carried';nearest.moving=false;nearest.fleeTime=0;nearest.calmPlacement=false;
  p.heldChickenId=nearest.id;p.carryingChicken=true;
  return true;

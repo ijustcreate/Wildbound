@@ -1,14 +1,15 @@
 import {catchChocolateFrog} from './chocolate-frogs.mjs';
+import {brakeRainwright} from './rainwheel-temple.mjs';
 import {ITEMS,itemKind,stat,take} from './items.mjs';
 import {damageEnemy} from './enemy-damage.mjs';
 import {drawMagicBolt} from './magic-bolt-render.mjs';
 import {createRoomHealingBolt,spellHealingTargets,spellHealingPoint,hitHealingBolt} from './healing-magic.mjs';
 
-const targets=g=>(g.ghosts||[]).filter(a=>a.wildTiger&&a.faction==='hostile'&&a.hp>0&&a.room==='temple-upper');
-function hit(g,p,e,damage){
+const targets=(g,room)=>(g.ghosts||[]).filter(a=>(a.wildTiger||a.rainwright)&&a.faction==='hostile'&&a.hp>0&&a.room===room);
+function hit(g,p,e,damage,weapon){
   const dealt=damageEnemy(e,damage,'physical',{g,p});
   if(!dealt)return;
-  e.killedBy=p.id;e.hit=.18;
+  e.killedBy=p.id;e.hit=.18;if(weapon==='ritual_dagger')brakeRainwright(g,p,e);
   g.effects.push({room:e.room,x:e.roomX,y:e.roomY-18,text:String(Math.round(dealt)),color:'#f6dfaa',life:.5});
   g.onSound('hit',p);g.persist();
 }
@@ -35,9 +36,9 @@ export function templeCombatInput(g,p,input,dt){
       if((p.mana||0)<cost){g.message('Not enough mana.');continue;}p.mana-=cost;
       const bolt={room:p.room,owner:p.id,x:p.roomX,y:p.roomY,vx:aim.x*190,vy:aim.y*190,life:1.5,damage,magic:!!weapon.magic,color:weapon.color||'#c7abef',size:6,age:0};
       const list=g.templeBolts||=[];list.push(bolt);if(list.length>64)list.shift();
-    }else for(const e of targets(g)){
+    }else for(const e of targets(g,p.room)){
       const dx=e.roomX-p.roomX,dy=e.roomY-p.roomY,d=Math.hypot(dx,dy);
-      if(d<Math.min(68,Math.max(38,(weapon?.reach||54)*.75))&&(d<12||(dx*aim.x+dy*aim.y)/d>.1))hit(g,p,e,damage);
+      if(d<Math.min(68,Math.max(38,(weapon?.reach||54)*.75))&&(d<12||(dx*aim.x+dy*aim.y)/d>.1))hit(g,p,e,damage,p.equipment?.[slot]);
     }
     const kind=itemKind(p.equipment?.[slot]);
     p.attackClip=kind==='scythe'?((p.templeCombo=(p.templeCombo||0)+1)%2?'scythe_sweep':'scythe_reap'):weapon?.magic?'cast':weapon?.ranged||['bow','rifle'].includes(kind)?'ranged':weapon?'swipe_one':'punch';
@@ -51,12 +52,12 @@ export function tickTempleBolts(g,dt){
       b.x+=b.vx*dt/steps;b.y+=b.vy*dt/steps;
       if(b.x<25||b.x>295||b.y<40||b.y>218){b.life=0;break;}
       if(b.healing){const a=spellHealingTargets(g,b).find(a=>a.room===b.room&&Math.hypot(spellHealingPoint(a).x-b.x,spellHealingPoint(a).y-b.y)<16);if(a&&hitHealingBolt(g,b,a))b.life=0;continue;}
-      const e=targets(g).find(e=>Math.hypot(e.roomX-b.x,e.roomY-b.y)<15),p=g.players.find(p=>p.id===b.owner);
+      const e=targets(g,b.room).find(e=>Math.hypot(e.roomX-b.x,e.roomY-b.y)<15),p=g.players.find(p=>p.id===b.owner);
       if(e&&p){hit(g,p,e,b.damage);b.life=0;}
     }
   }
   g.templeBolts=(g.templeBolts||[]).filter(b=>b.life>0).slice(-64);
 }
-export function drawTempleBolts(c,g){
-  for(const b of g.templeBolts||[]){if(b.magic)drawMagicBolt(c,b);else{c.save();c.strokeStyle='#ead2a2';c.lineWidth=1.5;c.beginPath();c.moveTo(b.x-b.vx*.035,b.y-b.vy*.035);c.lineTo(b.x,b.y);c.stroke();c.restore();}}
+export function drawTempleBolts(c,g,room){
+  for(const b of g.templeBolts||[]){if(b.room!==room)continue;if(b.magic)drawMagicBolt(c,b);else{c.save();c.strokeStyle='#ead2a2';c.lineWidth=1.5;c.beginPath();c.moveTo(b.x-b.vx*.035,b.y-b.vy*.035);c.lineTo(b.x,b.y);c.stroke();c.restore();}}
 }

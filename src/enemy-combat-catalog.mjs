@@ -1,3 +1,4 @@
+import {emitGameplayFx} from './gameplay-fx.mjs';
 // Explicit combat identities. Bespoke controllers keep their authored moves;
 // this contract adds species-specific reactions, openings and readable timing.
 const groups={
@@ -38,10 +39,15 @@ export function combatPhase(e){
   if(/charge|attack|strike|swoop|dive|slam|bite|swipe|grab|lash|breath|tailSwipe/.test(raw))return 'active';
   return 'approach';
 }
+function interruptSpellFeedback(g,e){
+ g.onSound?.('endCastRise',e);
+ emitGameplayFx(g,'ice-break',{x:e.x,y:e.y-17,room:e.room},{scale:.34,life:.3});
+}
 export function updateEnemyCombatReadability(g,dt){
   for(const e of g.enemies||[]){
     if(e.hp<=0||e.faction==='ally'||e.controlledBy||!ENEMY_COMBAT_CATALOG[e.kind])continue;
     if((e.frozen>0||e.stun>0||e.sleeping>0)&&(e.eldritchWindup>0||e.eldritchDash)){
+      if(e.eldritchWindup>0)interruptSpellFeedback(g,e);
       e.eldritchWindup=e.eldritchStrike=0;delete e.eldritchDash;e.eldritchImpactPending=false;e.eldritchRecovery=.8;e.state='recover';
     }
     if((e.frozen>0||e.stun>0)&&e.pantherContactPending)delete e.pantherContactPending;
@@ -58,6 +64,7 @@ export function reactSpeciesHit(g,e,amount,type,context){
   if((dx*(e.faceX||0)+dy*(e.faceY||0))/Math.max(1,Math.hypot(dx,dy))>.35){if(context?.heavy)e.guard=0;else return Math.round(amount*.55);}
  }
  if(context?.heavy&&e.eldritchWindup>0&&g.time>=(e.enemyInterruptAt||0)&&['arcane_eye','watcher','evil_hand','spore','butterfly_dragon'].includes(e.kind)){
+  interruptSpellFeedback(g,e);
   e.eldritchWindup=e.eldritchStrike=0;e.eldritchImpactPending=false;e.eldritchRecovery=.9;e.enemyInterruptAt=g.time+2;e.state='recover';e.animationAction='recover';e.poseTime=0;
  }
  if(!e.speciesCombat)return amount;

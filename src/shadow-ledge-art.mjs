@@ -173,6 +173,14 @@ export function drawShadowBankTile(c,tx,ty,at) {
       polyAt(c,axis,[[u,0],[u+w,0],[u+w-2,h-2],[u+2,h],[u-2,h-2]],tint);
       polyAt(c,axis,[[u,0],[u+w-2,0],[u+w-4,2],[u+2,2]],ledge?colors.rim:colors.plane);
     }
+    // Patchy wet moss and exposed forked roots bridge the cap and soil.
+    const u=4+(variant*5+side*3)%18;
+    polyAt(c,axis,[[u-5,0],[u+8,0],[u+6,4],[u+2,4],[u,8],[u-4,6]],'#465451');
+    polyAt(c,axis,[[u-3,2],[u+4,1],[u+2,4],[u-2,5]],'#647063');
+    if(variant%2===0){
+      polyAt(c,axis,[[u,2],[u+3,2],[u+6,9],[u+4,14],[u+9,20],[u+2,16],[u+3,10]],'#453d48');
+      polyAt(c,axis,[[u+4,10],[u-3,12],[u-6,17],[u-4,11],[u+3,8]],'#655662');
+    }
     if(ledge&&variant%3===0){
       polyAt(c,axis,[[16,6],[20,8],[24,6],[21,11],[17,10]],colors.seam);
       polyAt(c,axis,[[18,6],[21,6],[20,8],[16,7]],colors.accent);

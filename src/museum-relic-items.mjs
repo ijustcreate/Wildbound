@@ -6,7 +6,10 @@ export const EXCALIBUR='excalibur';
 export const HOVER_BRIEFCASE='futuristic_briefcase';
 export const ASTRAL_BRIDLE='astral_bridle';
 
+export const VOID_DEED='void_skiff_deed';
 export const MUSEUM_RELIC_ITEMS={
+  [VOID_DEED]:{name:'Deed to Charon',stack:1,rarity:'unique',sellPrice:0,supplyOnly:true,color:'#efc998',
+    description:'The Ferryman’s bronze seal binds the skiff across both realities. Use it outdoors to recall distant Charon. Losing the deed returns her to the Ferryman.'},
   [ARTHUR_CROWN]:{name:'King Arthur’s Crown',base:'hat',slot:'head',stack:1,rarity:'unique',supplyOnly:true,
     sellPrice:0,color:'#dabc6d',artColor:'#e0b65b',style:'arthur-crown',
     description:'A weathered golden relic. The lake remembers its king.'},
@@ -15,7 +18,7 @@ export const MUSEUM_RELIC_ITEMS={
   [HOVER_BRIEFCASE]:{name:'Futuristic briefcase',stack:1,rarity:'unique',sellPrice:0,supplyOnly:true,
     color:'#b4c6cb',description:'An unusually futuristic silver briefcase. Blue Magic Essence makes the power mark glow.'},
   [ASTRAL_BRIDLE]:{name:'Astral Bridle',stack:1,rarity:'unique',sellPrice:0,supplyOnly:true,
-    color:'#a5caca',description:'A star-set bridle from the Museum of Lost Relics. Use it outdoors to summon your Celestial Steed.'},
+    color:'#a5caca',description:'This star-set museum bridle summons your Celestial Steed outdoors. Tap Jump to hop or hold Jump for a flying leap.'},
 };
 
 export const hasHoverFuel=p=>(p.inventory||[]).some(item=>item?.type==='magic_essence'&&item.qty>0);
@@ -39,7 +42,11 @@ function paintAstralBridle(c){
 }
 
 export function paintMuseumRelic(c,id,powered=false){
-  if(id===ARTHUR_CROWN){
+  if(id===VOID_DEED){
+    pixel(c,5,3,14,18,'#74596d');pixel(c,6,4,12,15,'#ddc799');pixel(c,5,3,14,2,'#f8dfaf');
+    for(const y of [7,10,13])pixel(c,8,y,8-(y%3),1,'#956f65');
+    pixel(c,13,14,4,7,'#613853');pixel(c,12,14,6,4,'#aa5682');pixel(c,14,15,2,2,'#f0bc8d');
+  }else if(id===ARTHUR_CROWN){
     drawCrownHeadwearIcon(c,ARTHUR_CROWN);
   }else if(id===EXCALIBUR){
     for(let i=0;i<16;i++){

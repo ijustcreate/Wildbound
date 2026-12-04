@@ -28,6 +28,21 @@ function siteSeed(sky){
   return Math.imul(lat,619)+lon;
 }
 
+// Resolve the finale against the same near-bank trees the painter uses.
+export function showerTreeTop(sky,bearing){
+ const seed=siteSeed(sky);let nearest=null,gap=Infinity;
+ for(let i=0;i<78;i++){
+  const rowSeed=seed+3119+i*13;
+  if(hash(rowSeed+6)<.20)continue;
+  const az=(i+hash(rowSeed+3)*.91)*360/78,dist=Math.abs((az-bearing+540)%360-180);
+  if(dist>=gap)continue;
+  const height=2.6+hash(rowSeed+8)**1.5*6.25;
+  const base=.10+rolling(az,31,seed+127)*1.38+rolling(az,79,seed+788)*.19-.32;
+  nearest={az:az+(hash(rowSeed+4)-.5)*.49,alt:base+height};gap=dist;
+ }
+ return nearest;
+}
+
 const palette=(dark,daylight,day)=>'rgb('+dark.map((value,i)=>Math.round(value+(daylight[i]-value)*day)).join(',')+')';
 
 // The foliage is a painted local foreground. Bearings and elevations stay

@@ -1,17 +1,21 @@
+import {tickCampSleep} from './camp-sleep.mjs';
+import {sceneryCamps,tentBlocked} from './wild-campsite.mjs';
 import {BIOME_MIXED_EVENTS,encounterBiome,encounterContext,planBiomeEncounter,biomeEncounterSpot,mixedPressureAllows} from './biome-encounters.mjs';
 import {maintainEnemyGroupCombat,requestEnemyGroupTurn} from './enemy-group-combat.mjs';
 import {tickSpeciesCombat} from './enemy-species-combat.mjs';
 import {tickWildBiomeLeash,wildBiomeTargets} from './wild-biome-spawns.mjs';
 import {tickWildSlimeBoss,wildSlimeTargets} from './wild-slime-boss-combat.mjs';
+import {voidMoonveilKill} from './void-moonveil-quest.mjs';
 import {settleRuneboundCatDeath,tickRuneboundCat} from './wild-runic-sanctuary.mjs';
 import {settleSmokeMonsterDefeat,spawnSmokeMonster,tickSmokeMonster} from './smoke-monster.mjs';
 import {moveTickTock} from './tick-tock-crocodile.mjs';
-import {chargeRecoveryTime,openChargeCounter} from './counterattack.mjs';
+import {chargeContactRadius,chargeRecoveryTime,openChargeCounter} from './counterattack.mjs';
 import {launchMeleeTarget, tickWeaponKnockback} from './weapon-knockback.mjs';
 import {advanceCombatImpacts} from './combat-impact.mjs';
 import {triggerEnemyTrap} from './enemy-traps.mjs';
 import {tickBananaAttack} from './enemy-banana.mjs';
 import {ENEMY_COMBAT_CATALOG,updateEnemyCombatReadability} from './enemy-combat-catalog.mjs';
+import {brakeRainwright} from './rainwheel-temple.mjs';
 import {chooseEnemyTarget,tickEnemyFlinch} from './enemy-systems.mjs';
 import {tickTacticalEnemy,arrangeCrossfire} from './combat-tactics.mjs';
 import {CROSSFIRE_EVENT,initializeTacticalEnemy,swordCanDodge} from './combat-tactics-state.mjs';
@@ -30,9 +34,8 @@ import {tickStationOwls} from './station-owls.mjs';
 import {tickTrainTest} from './train-test.mjs';
 import {tickGardenManaWards} from './diagon-garden-ward.mjs';
 import {BONE_CARVER_EVENT,spawnBoneCarver} from './bone-carver.mjs';
-import {broomDashCooldownMultiplier,broomFlightSpeed,tickBroomFlight} from './broom-mount.mjs';
+import {broomDashCooldownMultiplier,broomDashCooldownReduction,broomFlightSpeed,isAstralSteed,tickBroomFlight} from './broom-mount.mjs';
 import {vehicleRollsOver} from './vehicle-ground.mjs';
-import {awakenCemeteryPumpkins} from './squashling-awakening.mjs';
 import {DRAGON_EVENTS,dragonBreath} from './dragon-events.mjs';
 import {swordLoadout,swordTiming,swordStep,swordChargeReach,swordChargeWidth,swordDashContact,tickSwordDash} from './sword-feel.mjs';
 import {REALMS,realmVoidBlocked,realmSafeSpawn,realmEventContext} from './realm-world.mjs';
@@ -50,6 +53,7 @@ import {eventHasStartingAreas,requiredSpawnSpot,unitStartingArea} from './starti
 import {selectEvent,rememberEvent,eventUnitStats} from './event-director.mjs';
 import {canRollSmokeMonster,SMOKE_MONSTER_EVENT,smokeMonsterBoardSite} from './smoke-monster-event.mjs';
 import {beginTrial,defeatTrialMember,BREATHER_EVENT,tickTrials,regionalObjective} from './expedition-trials.mjs';
+import {applyZombieBite,resolveHardcoreDeath,tickCharacterFates} from './hardcore-characters.mjs';
 import {mitigatedHit,spawnProtected} from './combat-fairness.mjs';
 import {polishDefaultEventCopy} from './event-flavor.mjs';
 import {glaiveInFlight,throwBoomerang} from './boomerang.mjs';
@@ -119,7 +123,7 @@ import {hasAimWeapon, updateAimFacing} from './ranged-aim.mjs';
 import {collisionOffset, actorRadius, clearShot, navigateEnemy,flies} from './navigation.mjs';
 import {mountainMovementScale} from './wild-mountain-layout.mjs';
 import {tickMountainPursuit} from './wild-mountain-encounters.mjs';
-import {separateActorBodies} from './enemy-separation.mjs';
+import {bodyStepClear,contactCandidates,separateActorBodies} from './enemy-separation.mjs';
 import { initializeField, record, tickField } from "./field-systems.mjs";
 import {resolveEnvironment,structureBlocked,withStructureCollisionQueries,breakWindow,webSlow,spawnSpot,spiderNest,tickSpider,maintainSpiderWebs,insideHouse} from './expansion.mjs';
 import { nearbyScenery } from "./performance.mjs";
@@ -630,30 +634,17 @@ for (const event of EVENTS) {
 import {enemyCanSeeTarget,forgetHiddenTarget} from './enemy-sight.mjs';
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+import {playCameraZoom} from './render-settings.mjs';
 export function cameraTarget(players, w, h, reveal = null, mapMode='bounded', north=0) {
-  if (reveal) {
-    const party = cameraTarget(players,w,h,null,mapMode,north);
-    const event = cameraTarget([...players,reveal],w,h,null,mapMode,north);
-    // Never sacrifice party visibility to frame a distant event. Reveal at most
-    // 15% more world, centered on the party, rather than the faraway spawn.
-    return {...party,zoom:Math.max(party.zoom*.85,event.zoom)};
-  }
   const points = players.length ? players : [{ x: CENTER, y: CENTER }];
   const xs = points.map((p) => p.x),
     ys = points.map((p) => p.y);
-  if (reveal) {
-    xs.push(reveal.x);
-    ys.push(reveal.y);
-  }
   const minX = Math.min(...xs),
     maxX = Math.max(...xs),
     minY = Math.min(...ys),
     maxY = Math.max(...ys);
-  const zoom = clamp(
-    Math.min(w / (maxX - minX + 340), h / (maxY - minY + 290)),
-    mapMode === 'boundless' ? 0.5 : 0.1,
-    2.35,
-  );
+  const fit=Math.max(mapMode==='boundless'?.5:.1,Math.min(w/(maxX-minX+128),h/(maxY-minY+128)));
+  const zoom=playCameraZoom(players,fit);
   const halfW = w / zoom / 2,
     halfH = h / zoom / 2;
   return {
@@ -727,6 +718,7 @@ export class Game {
   }
   blocked(x, y, radius = 8, flying = false, ignoreWater = false, canOpenDoors = false, footOffset = 14, elevation = 0, projectile = false, from = null) {
     if(this.trainTest)return trainWorldBlocked(this,x,y,radius,flying,ignoreWater,elevation,projectile,from);
+    if(!flying&&elevation<32&&sceneryCamps(this.scenery).some(c=>tentBlocked(c,x,y,radius,from)))return true;
     if(!flying&&(this.playground?.props||[]).some(o=>{const s=playShape(o);return s&&o.kind!=='log'&&elevation<s.height&&raisedSurfaceBlocked(s,x,y+(from&&!from.kind?0:footOffset),radius,from,from&&!from.kind?0:footOffset);}))return true;
     if(!flying&&oldWellBlocked(this,x,y,radius,from))return true;
     if(!flying&&victoryChestBlocked(this,x,y,radius,elevation,from))return true;
@@ -797,7 +789,7 @@ export class Game {
     const collider=this.players.includes(actor)?controlledFollower(this,actor)||actor:actor;
     if(stationaryCreature(collider)){actor.moving=false;actor.slideX=actor.slideY=0;return 0;}
     flying ||= flies(collider);
-    const groundedForTerrain=!flying&&!actor.trainRide&&!actor.trainDeck&&!actor.broomMount&&!actor.wingHover&&!(actor.jumpHeight>0)&&!(actor.groundHeight>0);
+    const groundedForTerrain=!flying&&!actor.trainRide&&!actor.trainDeck&&(!actor.broomMount||isAstralSteed(actor))&&!actor.wingHover&&!(actor.jumpHeight>0)&&!(actor.groundHeight>0);
     if(groundedForTerrain&&this.trainTest?.design.wildLands){
       const slope=mountainMovementScale(this.trainTest.design,actor.x,actor.y,dx,dy);
       dx*=slope;dy*=slope;
@@ -824,14 +816,15 @@ export class Game {
       oldY = actor.y,
       steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 3));
     const north = overlookNorth(this);
+    const bodies=contactCandidates(this,actor,dx,dy);
     for (let i = 0; i < steps; i++) {
       const x = this.mapMode==='boundless'?actor.x+dx/steps:clamp(actor.x + dx / steps, 24, WORLD - 24);
       const hostile = this.mapMode==='boundless' && this.enemies.includes(actor) && !['ally','neutral'].includes(actor.faction);
       const outsideSanctuary = (x - CENTER) ** 2 + (actor.y - CENTER) ** 2 >= BOUNDLESS_SAFE_RADIUS ** 2;
-      if ((!hostile||outsideSanctuary) && !(actor.vehicleId?vehicleColliderBlocked(this,actor,x,actor.y):this.blocked(x, actor.y, actorRadius(collider), flying,crossesWater,false,collisionOffset(this,collider),(actor.groundHeight||0)+(actor.jumpHeight||0),false,actor))) actor.x = x;
+      if (bodyStepClear(bodies,actor,x,actor.y) && (!hostile||outsideSanctuary) && !(actor.vehicleId?vehicleColliderBlocked(this,actor,x,actor.y):this.blocked(x, actor.y, actorRadius(collider), flying,crossesWater,false,collisionOffset(this,collider),(actor.groundHeight||0)+(actor.jumpHeight||0),false,actor))) actor.x = x;
       const y = this.mapMode==='boundless'?actor.y+dy/steps:clamp(actor.y + dy / steps, north + 24, WORLD - 24);
       const outsideSanctuaryY = (actor.x - CENTER) ** 2 + (y - CENTER) ** 2 >= BOUNDLESS_SAFE_RADIUS ** 2;
-      if ((!hostile||outsideSanctuaryY) && !(actor.vehicleId?vehicleColliderBlocked(this,actor,actor.x,y):this.blocked(actor.x, y, actorRadius(collider), flying,crossesWater,false,collisionOffset(this,collider),(actor.groundHeight||0)+(actor.jumpHeight||0),false,actor))) actor.y = y;
+      if (bodyStepClear(bodies,actor,actor.x,y) && (!hostile||outsideSanctuaryY) && !(actor.vehicleId?vehicleColliderBlocked(this,actor,actor.x,y):this.blocked(actor.x, y, actorRadius(collider), flying,crossesWater,false,collisionOffset(this,collider),(actor.groundHeight||0)+(actor.jumpHeight||0),false,actor))) actor.y = y;
     }
     const moved = Math.hypot(actor.x - oldX, actor.y - oldY);
     if (!this.players.includes(actor)) {
@@ -845,15 +838,24 @@ export class Game {
     actor.moving = moved > 0.01;
     if(['snake','anaconda','oathless_captain','river_otter'].includes(actor.kind)||actor.villagerId==='april')actor.swimming=waterAt(this,actor.x,actor.y)==='water';
     actor.step = (actor.step || 0) + moved * 0.13;
-    if(actor.kind==='slime'&&moved>.01){actor.oozeTrailDistance=(actor.oozeTrailDistance||0)+moved;if(actor.oozeTrailDistance>=11){actor.oozeTrailDistance=0;actor.oozeTrail||=[];actor.oozeTrail.push({x:oldX,y:oldY,time:this.time});if(actor.oozeTrail.length>8)actor.oozeTrail.shift();}}
+    if(actor.kind==='slime'&&groundedForTerrain&&moved>.01){
+      const spacing=7,prior=(actor.oozeTrailDistance||0)%spacing;
+      const trail=actor.oozeTrail??=[];
+      for(let offset=spacing-prior;offset<=moved;offset+=spacing){
+        const t=offset/moved;
+        trail.push({x:oldX+(actor.x-oldX)*t,y:oldY+(actor.y-oldY)*t,time:this.time});
+      }
+      actor.oozeTrailDistance=(prior+moved)%spacing;
+      if(trail.length>24)trail.splice(0,trail.length-24);
+    }
     if (this.players.includes(actor)) movementNoise(this, actor, moved);
     if(actor.kind==='anaconda'&&moved)updateAnacondaBody(this,actor);
     return moved;
   }
   navigateEnemy(actor,target,dt){return navigateEnemy(this,actor,target,dt);}
-  addPlayer(device, name) {
+  addPlayer(device, name, allowLocked = false) {
     if (
-      this.locked ||
+      (this.locked && !allowLocked) ||
       this.players.length >= 6 ||
       this.players.some((p) => p.device === device)
     )
@@ -959,6 +961,7 @@ export class Game {
     this.log = this.log.slice(0, 5);
   }
   hurt(p, amount, source, {charge = false} = {}) {
+    if(p.fate==='ghost'||source?.fate==='ghost')return;
     if(hogwartsDuelTargetRule(this,source,p)===false)return;
     if(p.lupinWerewolf){
       if(p.hp<=0||p.invuln>0||source&&!clearShot(this,source,p))return;
@@ -1015,13 +1018,15 @@ export class Game {
     }
     amount *= p.field?.boon === "guardian" ? 0.85 : 1;
     amount *= p.field?.curse ? 1.15 : 1;
-    amount=mitigatedHit(amount,stat(p,'armor'),this.difficulty);
+    amount=mitigatedHit(amount,stat(p,'armor'),p.hardcore?'wild':this.difficulty);
+    if(amount>0&&source?.kind==='zombie')applyZombieBite(p,p.hardcore?'wild':this.difficulty);
     const healthBefore=p.hp;
     p.hp=Math.max(0,p.hp-amount);
     const healthLost=healthBefore-p.hp;
     if(p.hp===0&&scoobyCaseKnockout(this,p))return charge?'hit':undefined;
     if(p.hp===0&&hogwartsDuelKnockout(this,p))return charge?'hit':undefined;
     if(p.hp===0&&inDiagonArena(this)&&arenaKnockout(this,p,source))return charge?'hit':undefined;
+    if(resolveHardcoreDeath(this,p))return charge?'hit':undefined;
     let protection=0.75;
     if (p.hp === 0 && p.field?.skills?.second_wind && !p.secondWindUsed) {
       p.hp = 35;
@@ -1057,6 +1062,7 @@ export class Game {
     }
   }
   attack(p, charge = 0) {
+    if(p.fate==='ghost')return false;
     if(!hogwartsDuelAttackAllowed(this,p))return false;
     if(inDiagonArena(this)&&!arenaFighter(this,p))return false;
     if(p.frozen>0)return false;
@@ -1140,6 +1146,7 @@ export class Game {
     return this.resolveMelee(p,charge,combo);
   }
   resolveMelee(p,charge,combo){
+    if(p.fate==='ghost')return false;
     const hands=['hand1','hand2'].map(slot=>({slot,item:ITEMS[p.equipment[slot]]}))
       .filter(({item})=>item?.damage&&(!item.magic||item.base==='staff')&&!item.ranged);
     const weapon=hands[0]?.item,off=hands[1]?.item;
@@ -1222,6 +1229,7 @@ export class Game {
         const chargedSlot=hands.find(({slot,item},index)=>(index===0||!item.magic)&&p.equipmentSockets?.[slot]?.includes('dark_essence'))?.slot;
         const cut=swordLoadout(p)||p.attackClip?.startsWith('scythe');
         const dealtDamage=damageEnemy(e,appliedDamage,'physical',{g:this,p,heavy,melee:true,cut,glancing:guard,shot:chargedSlot?weaponHitContext(p,chargedSlot):undefined});
+        if(e.rainwright&&dealtDamage>0&&hands.some(({item})=>item===ITEMS.ritual_dagger))brakeRainwright(this,p,e);
         if(p.equipment.hand1==='reaper_scythe'&&livingDamage>0)p.hp=Math.min(p.maxHp||100,p.hp+livingDamage*stat(p,'reaperLifeSteal'));
         if(livingDamage>0&&(p.equipment.hand1==='alan_jungle_knife'||p.equipment.hand2==='alan_jungle_knife')&&stat(p,'jumanjiVines')>0&&(p.jumanjiVineCooldown||0)<=0){
           e.frozen=Math.max(e.frozen||0,2);e.jumanjiVines=2;
@@ -1710,6 +1718,7 @@ export class Game {
     if(!origin)return null;for(let i=0;i<48;i++){const a=angle+i*.41,r=220+(i%5)*35,x=origin.x+Math.cos(a)*r,y=origin.y+Math.sin(a)*r;if(!this.blocked(x,y,20))return {x,y};}return null;
   }
   tickDownedPlayer(p,dt,inputs){
+    if(resolveHardcoreDeath(this,p)||p.fate==='ghost')return;
         let helper = this.players.find(
           (q) =>
             q.hp > 0 &&
@@ -1775,7 +1784,7 @@ export class Game {
           p.attack=0;delete p.swordStrike;delete p.swordFacing;clearSwordPolish(p);
           if(p.comboId&&this.time<(p.comboUntil||0))p.comboUntil=Math.max(p.comboUntil,this.time+rules.dashDuration+1);
         }
-        p.dodge = rules.dashCooldown * broomDashCooldownMultiplier(p) * (p.staminaBoost > 0 ? 0.5 : 1);
+        p.dodge = Math.max(.12,rules.dashCooldown * broomDashCooldownMultiplier(p)-broomDashCooldownReduction(p)) * (p.staminaBoost > 0 ? 0.5 : 1);
         p.dashTime = rules.dashDuration;
         p.dashRecovery=0;
         p.dashGhostTimer=0;
@@ -2305,7 +2314,7 @@ export class Game {
         if (travel < dt * 80 && !(beh.jump&&e.jumpHeight>0&&e.jumpVelocity>0)) e.timer = 0;
         let blocker;
         e.chargeHits??=[];
-        for (const q of alive) if (distance(e, q) < 30 && !e.chargeHits.includes(q.id)) {
+        for (const q of alive) if (distance(e, q) < chargeContactRadius(e,q,30) && !e.chargeHits.includes(q.id)) {
           e.chargeHits.push(q.id);
           const before = q.hp;
           const impact=this.hurt(q,e.damage,e,{charge:true});
@@ -2452,6 +2461,7 @@ export class Game {
     separateActorBodies(this,dt);
     for (const e of this.enemies.filter((e) => e.hp <= 0 && !e.defeated)) {
       if(e.duellingClubMatch||e.scoobyCaseBoss){e.defeated=true;continue;}
+      if(e.smokeMonsterRole||e.runeboundCat)voidMoonveilKill(this,e);
       if(settleSmokeMonsterDefeat(this,e))continue;
       if(settleRuneboundCatDeath(this,e))continue;
       if(settlePirateDefeat(this,e))continue;
@@ -2503,6 +2513,8 @@ export class Game {
     tickCharmStatuses(this,0); // Owner death/friendship breaks the spell this frame.
   }
   update(dt, inputs = {}) {
+    inputs=tickCharacterFates(this,Math.max(0,Math.min(dt,.05)),inputs);
+    if(tickCampSleep(this,dt,inputs))return;
     if(this.combatHitstop>0&&['play','won'].includes(this.phase)){
       const frozen=Math.min(Math.max(0,dt),this.combatHitstop);
       this.combatHitstop-=frozen;dt-=frozen;
@@ -2545,7 +2557,7 @@ export class Game {
     tickTrials(this,dt);
     tickImpHazards(this,dt);
     tickEnvironment(this, dt);
-    tickGraveyard(this,dt);awakenCemeteryPumpkins(this);tickSurfaceEcology(this,dt);
+    tickGraveyard(this,dt);tickSurfaceEcology(this,dt);
     tickMystery(this);
     tickNightEquipment(this, dt);
     tickNightEnemyHazards(this, dt);

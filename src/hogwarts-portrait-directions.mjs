@@ -1,6 +1,7 @@
 import {CASTLE_SCALE,HOGWARTS_CASTLE_PLANS} from './hogwarts-castle-plans.mjs';
 import {hogwartsCastleRoomAt} from './hogwarts-castle.mjs';
-import {HOGWARTS_GROUND_FLOOR,HOGWARTS_SECOND_FLOOR,HOGWARTS_TUNNEL_ROOM,hogwartsBlocked,hogwartsLocalPoint,hogwartsMap,hogwartsWorldPoint} from './hogwarts-layout.mjs';
+import {HOGWARTS_GROUND_FLOOR,HOGWARTS_SECOND_FLOOR,HOGWARTS_TUNNEL_ROOM} from './hogwarts-coordinates.mjs';
+import {hogwartsBlocked,hogwartsLocalPoint,hogwartsMap,hogwartsWorldPoint} from './hogwarts-layout.mjs';
 import {DIVINATION_CLASSROOM,HOGWARTS_DIVINATION_ROOM} from './hogwarts-divination-room.mjs';
 import {BELLKEEPERS_LOFT,MOVING_GALLERY,movingStairsLandingAt} from './hogwarts-moving-stairs.mjs';
 

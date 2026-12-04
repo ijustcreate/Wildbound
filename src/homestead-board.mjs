@@ -1,8 +1,12 @@
+import {firstHunt,revealFinalGround} from './final-expedition.mjs';
 import {dismissBoardResult,tickBoardSequence} from './board-sequence.mjs';
 import {wildHomesteadAt,wildHomesteadBoardTable} from './wild-homestead-layout.mjs';
 import {WILD_LANDS_STOPS,wildLandsSurfaceAt} from './wild-lands-world.mjs';
 import {spellTransition} from './portal-transition.mjs';
-import {spawnHomesteadBoardEncounter} from './wild-biome-spawns.mjs';
+import {spawnBoardCardActor,spawnHomesteadBoardEncounter} from './wild-biome-spawns.mjs';
+
+import {boardSites,drawWildBoardCard,wildBoardCards,wildBoardPortal} from './wild-board-cards.mjs';
+import {beginBoardEncounter,boardLanding,inBoardRoom,moveBoardTraveler,tickBoardEncounters} from './wild-board-encounters.mjs';
 
 const FINISH=48, SUCTION_SECONDS=.76;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -28,7 +32,7 @@ function nativeView(g,s){
   players:s.pawns,phase:'play',enemies:[],worldTravel:null,houseWorldsEnabled:false,
   diceCount:g.diceCount,eventDuration:g.eventDuration,random:()=>g.random(),
   message:text=>g.message?.(view.roll?.centerLanding?
-   'Center reached! Interact beside the board to call WILDBOUND.':text),onSound:(...args)=>g.onSound?.(...args),
+   'Center reached! Hold E / Xbox Y / Switch X to call WILDBOUND.':text),onSound:(cue,actor)=>g.onSound?.(cue,g.players.find(p=>p.id===actor?.id)||actor),
   spawnEvent(){resolveLanding(g,s,this);},
  });
  return view;
@@ -63,7 +67,9 @@ export function homesteadBoardPrompt(g,p){
  if(!access(g,p))return '';
  const s=g.trainTest.homesteadBoard;
  if(!s||!s.roll&&!s.portal&&restartable(g,s))return 'PLAY WILDBOUND';
+ if(s.finale)return 'HOLD E / Y · CALL WILDBOUND';
  if(s.portal)return '';
+ if(s.follow)return 'JUMP INTO PORTAL · '+s.follow.name+' · '+Math.ceil(Math.max(0,s.follow.until-g.trainTest.time))+'s';
  if(s.roll)return 'WILDBOUND · DICE ROLLING';
  if(s.pawns.some(q=>q.id===p.id&&q.progress>=FINISH))return 'CALL WILDBOUND';
  if(!canContinue(g,s))return 'WILDBOUND · A PAWN REACHED THE CENTER';
@@ -76,8 +82,8 @@ export function interactHomesteadBoard(g,p){
  if(!access(g,p))return false;
  const t=g.trainTest;
  let s=t.homesteadBoard;
- if(s?.roll||s?.portal)return true;
- if(!s||restartable(g,s))s=t.homesteadBoard={...initialize(g),encounter:s?.encounter};
+ if(s?.finale||s?.roll||s?.portal||s?.follow)return true;
+ if(!s||restartable(g,s))s=t.homesteadBoard={...initialize(g),encounter:s?.encounter,quests:s?.quests,cardHistory:s?.cardHistory};
  else if(s.pawns.some(q=>q.id===p.id&&q.progress>=FINISH)){
   s.winnerId=p.id;s.event={name:'WILDBOUND!',tip:`${p.name} reached the center.`};s.eventTime=5;
   g.message?.(`${p.name} calls WILDBOUND and wins! Interact at the board to play again.`);
@@ -109,8 +115,8 @@ function findDestination(g){
  const start=Math.floor(g.random()*stops.length), side=g.random()<.5?-1:1;
  for(let i=0;i<stops.length;i++){
   const s=stops[(start+i)%stops.length],shift=Math.floor(g.random()*7);
-  for(let j=0;j<7;j++){
-   const x=s.x+side*(145+(j+shift)%7*57),y=s.y-150-(j+shift)%3*66;
+  for(const direction of [side,-side])for(let j=0;j<7;j++){
+   const x=s.x+direction*(145+(j+shift)%7*57),y=s.y-150-(j+shift)%3*66;
    if(safeDestination(g,x,y))return {x,y,name:s.name};
   }
  }
@@ -119,54 +125,164 @@ function findDestination(g){
 
 function resolveLanding(g,s,view){
  const b=wildHomesteadBoardTable(g.trainTest.design),r=view.roll,p=g.players.find(q=>q.id===r.playerId&&available(q));
- if(b&&p&&[5,8].includes(r.total)){
-  const destination=findDestination(g);
-  if(destination){
-   s.portal={playerId:p.id,fromX:p.x,fromY:p.y,startsAt:g.trainTest.time,...destination,encounter:g.random()<.28};
-   view.event={name:'WILDS PORTAL',tip:`The board pulls ${p.name} into the Wild Lands.`};
-   return;
+ if(!b||!p)return;
+ const final=g.trainTest.finalGame;
+ const travel=wildBoardPortal.travelTotals.includes(r.total);
+ const openingLion=final&&!final.lionDrawn;
+ const lionCard=openingLion&&{id:'piano-lion',site:'home',name:'The Lion on the Keys',mode:'defeat',actors:['lion'],
+  verse:'One low chord shakes the room. A golden mane rises from the piano lid.',steps:['Face the lion in the board room.']};
+ let card=openingLion&&!travel?lionCard:travel&&s.forecast&&boardSites[s.forecast.site]?s.forecast:drawWildBoardCard(g,s,travel);
+ if(travel&&final&&!final.opened)card=structuredClone(firstHunt);
+ if(openingLion){
+  final.lionDrawn=true;
+  // A transport roll still opens its well. Stage the house encounter before
+  // transport so companions who stay behind experience the same opening.
+  if(travel)beginBoardEncounter(g,s,{...lionCard,perchDelay:wildBoardPortal.revealSeconds},center(b),p.id,center(b));
+ }
+ if(travel)delete s.forecast;
+ if(!card)return;
+ const home=center(b);let site=boardSites[card.site],destination=null;
+ if(travel){
+  const checked=new Set();
+  for(let i=0;i<wildBoardCards.length;i++){
+   if(!checked.has(card.site)){
+    checked.add(card.site);site=boardSites[card.site];
+    destination=inBoardRoom(g,site.room,()=>boardLanding(g,site));if(destination)break;
+   }
+   const next=wildBoardCards.find(c=>c.site!=='home'&&!checked.has(c.site)&&!(c.mode==='mireheart'&&g.trainTest.wildSlimeHollow?.cleared));
+   if(!next)break;
+   card=structuredClone(next);s.cardHistory??=[];s.cardHistory.push(card.id);
   }
  }
- view.event={name:'TRAIL '+view.players.find(p=>p.id===r.playerId).progress,tip:`${r.total} rolled`};
+ const danger=['challenge','defeat','survive','mireheart'].includes(card.mode);
+ view.event={emblem:danger?'danger':travel||card.mode==='trail'?'discovery':'ordinary',name:card.name,tip:card.steps[0],verse:card.verse,destination:travel?site.name:null,cardId:card.id};
+ if(openingLion&&travel){
+  view.event.name=lionCard.name;
+  view.event.verse=lionCard.verse;
+  view.event.tip='The lion appears as the well opens to '+site.name+'.';
+ }
+ if(!travel){r.homeCard={card,home,playerId:p.id};return;}
+ if(!destination){view.event.tip='No clear landing at '+site.name+'. Your pawn keeps its progress.';return;}
+ s.portal={playerId:p.id,fromX:p.x,fromY:p.y,startsAt:g.trainTest.time+wildBoardPortal.revealSeconds,...destination,timing:{...wildBoardPortal},site:{...site},name:site.name,room:site.room||null,card,home};
+ g.message?.(card.name+' · '+site.name);
+
 }
 
 export function homesteadBoardHolds(g,p){
  const t=g.trainTest,s=t?.homesteadBoard;
- return !!s&&!t.design.activeRoom&&(s.portal?.playerId===p.id||s.roll?.playerId===p.id&&!s.roll.resolved);
+ return !!s&&!t.design.activeRoom&&(s.portal?.playerId===p.id||s.roll?.playerId===p.id&&(!s.roll.resolved||s.finale));
 }
 
 export function homesteadBoardView(g,closeup=false){
  const t=g.trainTest;
  if(!t?.design.wildLands||t.design.activeRoom)return null;
  const s=t.homesteadBoard;
- const roll=closeup&&(s?.portal||s?.roll?.teleported)?null:s?.roll||null;
+ const roll=closeup&&(s?.portal&&t.time>=s.portal.startsAt||s?.roll?.teleported)?null:s?.roll||null;
  if(closeup&&!roll)return null;
  return {...s,players:s?.pawns||pawns(g),roll,time:g.time,generatedEnvironment:'forest'};
 }
 
 export function dismissHomesteadBoardResult(g){
  const t=g.trainTest,s=t?.homesteadBoard;
- if(!t?.design.wildLands||t.design.activeRoom||!s?.roll?.resolved||s.portal||s.roll.teleported)return false;
- const view=nativeView(g,s);
+ if(!t?.design.wildLands||t.design.activeRoom||!s?.roll?.resolved||s.portal||s.finale||s.roll.centerLanding||s.roll.teleported)return false;
+ const view=nativeView(g,s),result=s.roll;
  if(!dismissBoardResult(view))return false;
  sync(s,view);
+ beginHomeResult(g,s,result);
  g.persist?.();
  return true;
 }
 
+function beginHomeResult(g,s,roll){
+ if(!roll.homeCard)return;
+ const {card,home,playerId}=roll.homeCard;delete roll.homeCard;
+ beginBoardEncounter(g,s,card,home,playerId,home);
+}
+
 export function homesteadBoardSuction(g){
  const t=g.trainTest,s=t?.homesteadBoard,portal=s?.portal;
- if(!portal||t.design.activeRoom)return null;
+ if(t?.design.activeRoom)return null;
+ if(!portal||t.time<portal.startsAt){
+  const ring=s?.follow||s?.burst;if(!ring)return null;
+  const table=wildHomesteadBoardTable(t.design);
+  return table&&{table,...center(table),u:1,ring,remaining:Math.max(0,ring.until-t.time),burst:!s.follow};
+ }
  const table=wildHomesteadBoardTable(t.design);
  if(!table)return null;
- const {x,y}=center(table),u=Math.max(0,Math.min(1,(t.time-portal.startsAt)/SUCTION_SECONDS));
+ const {x,y}=center(table),u=Math.max(0,Math.min(1,(t.time-portal.startsAt)/(portal.timing?.suctionSeconds||SUCTION_SECONDS)));
  const pull=u*u*(3-2*u);
- return {table,playerId:portal.playerId,x,y,u,actorX:portal.fromX+(x-portal.fromX)*pull,actorY:portal.fromY+(y-portal.fromY-table.surfaceHeight)*pull-8*Math.sin(Math.PI*u),scale:1-.85*pull};
+ return {table,color:portal.site?.color||boardSites[portal.card?.site]?.color,playerId:portal.playerId,x,y,u,actorX:portal.fromX+(x-portal.fromX)*pull,actorY:portal.fromY+(y-portal.fromY-table.surfaceHeight)*pull-8*Math.sin(Math.PI*u),scale:1-.85*pull};
 }
 
 export function tickHomesteadBoard(g,dt,inputs={}){
  const t=g.trainTest,s=t?.homesteadBoard;
- if(!s||t.design.activeRoom)return;
+ if(!s)return;
+ if(s.finale&&!t.design.activeRoom){
+  const f=s.finale,p=g.players.find(a=>a.id===f.owner);
+  if(!p||!available(p)){s.roll=null;delete s.finale;return;}
+  f.age+=dt;
+  if(s.roll)s.roll.elapsed+=dt;
+  const held=inputs[p.device]?.interact;
+  if(!f.released){
+   f.hold=held?Math.min(1,f.hold+dt/1.15):0;
+   if(f.hold>=1){
+    f.released=true;f.after=0;s.winnerId=p.id;
+    g.onSound?.('wildboundCall',p);g.onSound?.('portal',p);
+    g.message?.(p.name+' calls WILDBOUND!');
+    g.persist?.();
+   }
+  }else{
+   f.after+=dt;
+   if(f.after<1.65){
+    const board=wildHomesteadBoardTable(t.design);
+    if(board&&f.after>.3){
+     const home=center(board),pull=1-Math.exp(-dt*(2+f.after*3));
+     for(const actor of g.enemies)if(actor.fromWildboundBoard){
+      actor.x+=(home.x-actor.x)*pull;actor.y+=(home.y-actor.y)*pull;
+      actor.stun=Math.max(actor.stun||0,.15);
+     }
+    }
+    return;
+   }
+   for(const room of new Set([null,...(s.quests||[]).map(q=>q.room)]))inBoardRoom(g,room,()=>{
+    g.enemies=g.enemies.filter(e=>!e.fromWildboundBoard&&!(s.quests||[]).some(q=>q.group===e.group));
+   });
+   for(const layer of Object.values(t.expeditionRoomActors||{})){
+    if(layer.enemies)layer.enemies=layer.enemies.filter(e=>!e.fromWildboundBoard);
+   }
+   delete s.follow;delete s.burst;s.quests=[];s.roll=null;delete s.finale;
+   spellTransition(g,[p.id],{effect:'portkey'});
+   g.message?.('The last echo folds into the board. The Wilds are yours.');g.persist?.();
+  }
+  return;
+ }
+ tickBoardEncounters(g,s,dt,inputs);
+ if(s.burst&&s.burst.until<=t.time)delete s.burst;
+ if(s.follow&&t.time>=s.follow.until){
+  const ring=s.follow;delete s.follow;
+  inBoardRoom(g,null,()=>{
+   const table=wildHomesteadBoardTable(t.design);if(!table)return;
+   const home=center(table);
+   if(ring.closing==='slimes'||ring.closing==='brine'){
+    const count=ring.closing==='slimes'?2:1;
+    for(let i=0;i<count;i++){
+     const spot=boardLanding(g,home,45+i*30);
+     if(spot)spawnBoardCardActor(g,count===2?'slime':'skeleton_deckhand',spot,g.nextId++,i);
+    }
+   }
+   s.burst={...ring,until:t.time+1.5};g.onSound?.('portal',home);
+  });
+  g.persist?.();
+ }
+ if(t.design.activeRoom)return;
+ if(s.follow){
+  const ring=s.follow,b=wildHomesteadBoardTable(t.design),q=s.quests?.find(q=>q.group===ring.group);
+  if(q&&b)for(const p of g.players){
+   if(!available(p)||p.room||p.trainRide||p.vehicleId||q.travelers.includes(p.id)||distance(p,center(b))>26||!(p.jumpHeight>1&&p.groundHeight>=b.surfaceHeight-2||inputs[p.device]?.jump&&p.groundHeight>=b.surfaceHeight-2))continue;
+   const landing=inBoardRoom(g,q.room,()=>boardLanding(g,q,32));if(!landing)continue;
+   moveBoardTraveler(g,p,{...landing,room:q.room});q.travelers.push(p.id);g.persist?.();
+  }
+ }
  trimTurn(g,s);
  let dismissedPlayerId;
  if(!s.roll)s.rollCooldown=Math.max(0,s.rollCooldown-dt);
@@ -178,15 +294,44 @@ export function tickHomesteadBoard(g,dt,inputs={}){
   if(pawn&&player)pawn.device=player.device;
   // The portal hides the closeup and runs to completion independently.
   const controls=input&&!s.portal&&!oldRoll.teleported?{[player.device]:{...input,use:input.use||input.interact||input.close}}:{};
+  if(s.portal?.card&&oldRoll.resolved)oldRoll.elapsed=Math.min(oldRoll.elapsed,oldRoll.landingAt+.5);
   tickBoardSequence(view,dt,controls);sync(s,view);
-  if(!s.roll)dismissedPlayerId=oldRoll.playerId;
+  if(oldRoll.centerLanding&&!wasResolved&&s.roll){
+   s.finale={owner:oldRoll.playerId,age:0,hold:0,released:false};
+   s.event={name:'Call WILDBOUND',tip:'Hold E / Xbox Y / Switch X to call out.'};
+  }
+  if(!s.roll){dismissedPlayerId=oldRoll.playerId;beginHomeResult(g,s,oldRoll);}
   if(wasResolved!==oldRoll.resolved||!s.roll)g.persist?.();
  }
  const portal=s.portal;
- if(!portal||t.time-portal.startsAt<SUCTION_SECONDS)return dismissedPlayerId;
+ if(portal?.card&&t.time>=portal.startsAt&&!portal.sounded){portal.sounded=true;g.onSound?.(portal.timing?.sound||'portal',portal.home);}
+ if(!portal||t.time-portal.startsAt<(portal.timing?.suctionSeconds||SUCTION_SECONDS))return dismissedPlayerId;
  s.portal=null;
  if(s.roll)s.roll.teleported=true;
  const p=g.players.find(q=>q.id===portal.playerId&&available(q));
+ if(p&&portal.card){
+  const spot=inBoardRoom(g,portal.room,()=>boardLanding(g,portal));
+  if(spot){
+   const final=g.trainTest.finalGame;
+   if(final&&!final.opened){
+    final.opened=true;revealFinalGround(final,spot.x,spot.y);
+    g.message?.('The garden mist breaks. The path home is yours to find.');
+   }
+   moveBoardTraveler(g,p,{...spot,room:portal.room});
+   const q=inBoardRoom(g,portal.room,()=>beginBoardEncounter(g,s,portal.card,spot,p.id,portal.home));
+   if(portal.card.id===firstHunt.id)inBoardRoom(g,null,()=>{
+    for(let i=0;i<2;i++){
+     const at=boardLanding(g,{x:portal.home.x+80*(i?1:-1),y:portal.home.y+125});
+     if(at){const wolf=spawnBoardCardActor(g,'wolf',at,g.nextId++,i);if(wolf)wolf.fromWildboundBoard=true;}
+    }
+   });
+   const site=portal.site||boardSites[portal.card.site]||{color:'#82e6b4',closing:'sparks'};
+   s.follow={group:q.group,site:portal.card.site,name:portal.name,color:site.color,closing:site.closing,until:t.time+(portal.timing?.followSeconds||20)};
+   if(s.roll){const view=nativeView(g,s);dismissBoardResult(view);sync(s,view);}
+   g.message?.(portal.name+' · '+portal.card.steps[0]+'. Jump into the tabletop portal to follow.');
+  }
+  g.persist?.();return dismissedPlayerId;
+ }
  const spot=p&&(safeDestination(g,portal.x,portal.y)?portal:findDestination(g));
  if(spot){
   Object.assign(p,{x:spot.x,y:spot.y,room:null,swimming:false,underBridge:false,trainDeck:false,trainGround:0,trainVisualLift:0,

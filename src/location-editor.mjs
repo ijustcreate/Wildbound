@@ -16,7 +16,7 @@ export async function locationTemplate(id){
  }
  const width=20,height=15,tiles=Array(width*height).fill(0);
  for(let y=3;y<14;y++)for(let x=2;x<19;x++)tiles[y*width+x]=1;
- const markers=id==='storage'?[{id:'exit',role:'exit',x:160,y:208},...[60,160,260].map((x,index)=>({id:'storage-chest-'+index,role:'storage_chest',index,x,y:94})),{id:'robot',role:'robot',x:65,y:184},{id:'vending',role:'vending',x:255,y:158}]:[{id:'exit',role:'exit',x:160,y:208},{id:'chest',role:'chest',x:160,y:78},...[[32,68],[288,68],[32,174],[288,174]].map(([x,y],i)=>({id:'light-'+i,role:'light',x,y}))];
+ const markers=id==='storage'?[{id:'exit',role:'exit',x:160,y:208},...[60,160,260].map((x,index)=>({id:'storage-chest-'+index,role:'storage_chest',index,x,y:70})),{id:'robot',role:'robot',x:65,y:184},{id:'vending',role:'vending',x:255,y:158}]:[{id:'exit',role:'exit',x:160,y:208},{id:'chest',role:'chest',x:160,y:78},...[[32,68],[288,68],[32,174],[288,174]].map(([x,y],i)=>({id:'light-'+i,role:'light',x,y}))];
  if(id==='temple-upper')markers.push({id:'statue-left',role:'prop',kind:'statue',x:70,y:60},{id:'statue-right',role:'prop',kind:'statue',x:236,y:60},{id:'jade-aisle',role:'prop',kind:'jade_aisle',x:160,y:143});return{version:1,id,name:def.name,type:'grid',sceneContentsVersion:2,width,height,tile:16,tiles,markers};
 }
 export class LocationEditor{

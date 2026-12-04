@@ -21,7 +21,7 @@ app.whenReady().then(async()=>{
    const {Game}=await import('./src/core.mjs'),{Renderer}=await import('./src/render.mjs');
    const {enterWildLands}=await import('./src/wild-lands.mjs');
    const {ALLEY_SHOPS,ALLEY_PITCH_PORTKEY,alleyGate,alleyBlocked}=await import('./src/diagon-alley.mjs');
-   const {QUIDDITCH_ROOM,QUIDDITCH_TRUNK,QUIDDITCH_RACK,QUIDDITCH_RETURN,QUIDDITCH_TEAMS,QUIDDITCH_HOOPS,quidditchFieldBlocked}=await import('./src/quidditch-layout.mjs');
+   const {QUIDDITCH_ROOM,QUIDDITCH_TRUNK,QUIDDITCH_RACK,QUIDDITCH_RETURN,QUIDDITCH_BOARD,QUIDDITCH_TEAMS,QUIDDITCH_HOOPS,quidditchFieldBlocked}=await import('./src/quidditch-layout.mjs');
    const {QUIDDITCH_COACH,quidditchVisualActor}=await import('./src/quidditch-scene.mjs');
    const {npcDialogueView,npcDialogueAction}=await import('./src/npc-quests.mjs');
    const {trainPrompt}=await import('./src/train-test.mjs');
@@ -32,6 +32,7 @@ app.whenReady().then(async()=>{
    const {openPetCare}=await import('./src/hunter-pet-ui.mjs');
    const {BACKPACK_SLOTS,count,give,stat}=await import('./src/items.mjs');
    const {broomFlightSpeed}=await import('./src/broom-mount.mjs');
+   const {quidditchRecord}=await import('./src/quidditch-records.mjs');
    const {WIZARD_CARDS}=await import('./src/wizard-cards.mjs');
    const game=new Game(()=>.5),hero=game.addPlayer('keyboard','Pitch tester');game.start();game.openingBoard=false;
    const tools=wildboundPolishTest,assets=tools.assets;tools.game=game;tools.show('play');game.spriteLibrary=assets.library;game.persist=()=>{};game.onSound=()=>{};
@@ -242,9 +243,19 @@ app.whenReady().then(async()=>{
    ok(match.phase==='playing','The opponent’s stand cannot take the Snitch');
    const home=QUIDDITCH_TEAMS.gold.home;point(home.x,home.y,40);interact();
    ok(match.phase==='finished'&&match.winner==='gold'&&match.scores.gold===4,'Own stand records the Snitch, awards three points, and announces Gold wins');
+   ok(quidditchRecord(hero).gamesWon===1&&quidditchRecord(hero).goals===1&&quidditchRecord(hero).snitchesCaught===1&&quidditchRecord(hero).snitchesStolen===1,
+    'The personal record counts this win, Quaffle goal, Snitch catch and stolen Snitch');
    ok([match.quaffle,match.snitch,...match.bludgers].every(b=>b.x===QUIDDITCH_TRUNK.x&&b.y===QUIDDITCH_TRUNK.y&&b.z===0),'All four balls return to the closed chest');
    keyboard({block:true});
    ok(!hero.broomMount&&!quidditchFieldBlocked(hero.x,hero.y,8),'Dismount at the pedestal settles the explorer beside it');
+   point(QUIDDITCH_BOARD.x,QUIDDITCH_BOARD.y-26,0);interact();
+   tools.heroUI.draw(game,renderer);
+   ok(hero.ui?.quidditchBoard&&document.querySelector('.quidditch-board-ui')?.textContent.includes('Pitch flight'),
+    'Interacting with the entrance board opens the animated personal record UI');
+   game.inventoryAction(hero,'down');tools.heroUI.draw(game,renderer);
+   ok(hero.ui.tab==='posts'&&document.querySelector('.quidditch-board-ui')?.textContent.includes('OPEN PRACTICE'),
+    'Down on the board switches to controller navigable pitch notices');
+   game.inventoryAction(hero,'close');
    for(let i=0;i<150;i++)keyboard();
    const rider=match.ai.find(a=>a.team==='gold');
    ok(match.ai.every(a=>a.landed&&a.jumpHeight===0&&!a.broomMount),'The five NPC teammates and opponents finish on foot');

@@ -83,3 +83,12 @@ export function claimCounterOpening(game, enemy, player, opening) {
   }
   return true;
 }
+
+// A raised shield reaches beyond the owner's body even when crowd separation
+// prevents the attacker's center from entering its normal damage radius.
+export function chargeContactRadius(attacker,defender,bodyReach){
+ if(!defender.blocking)return bodyReach;
+ const dx=attacker.x-defender.x,dy=attacker.y-defender.y;
+ const frontal=dx*defender.faceX+dy*defender.faceY>Math.hypot(dx,dy)*.25;
+ return bodyReach+(frontal?8:0);
+}

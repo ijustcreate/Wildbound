@@ -47,6 +47,7 @@ export function takeFromBag(bag, index, destination) {
 
 // Plan all destinations before committing: a full bag/backpack never loses loot.
 export function givePickup(p,item){
+ if(p.fate==='ghost')return false;
  const quantity=item?.qty??1;if(!Number.isFinite(quantity)||quantity<=0)return false;
  if(!ITEMS[item?.type]?.relic)return give(p.inventory,item.type,quantity,32,item);
  let remaining=quantity;const plan=[];

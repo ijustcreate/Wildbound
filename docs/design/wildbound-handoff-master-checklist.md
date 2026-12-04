@@ -1,6 +1,6 @@
 # Wildbound handoff master checklist
 
-Each checkbox includes the implementation target and the behavior to verify. Short quotes keep the work tied to the family's wording. This checklist uses the November 28 conversation and the attached 23-page Wildbound Codex Handoff. Page references below refer to that PDF. Project handoff conversation
+Each checkbox includes the implementation target and the behavior to verify. Short quotes keep the work tied to the family's wording. This checklist uses the November 28 conversation and the attached 23-page Wildbound Codex Handoff. Page references below refer to that PDF. [Shared conversation](https://chatgpt.com/share/6b0b7692-05f0-83e8-ba92-5b744cd297c0)
 
 Checked entries have source-level implementation and focused verification. The release section tracks verification of the integrated desktop package.
 

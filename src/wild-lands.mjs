@@ -1,3 +1,4 @@
+import {updateFinalExploration} from './final-expedition.mjs';
 import {readTrainDesign} from './train-design.mjs';
 import {enterTrainTest,trainWorldBlocked} from './train-test.mjs';
 import {nearestTrainTrack} from './train-track.mjs';
@@ -55,14 +56,20 @@ export function ensureNorthernRailStops(t){
  t.design.wildStops=[...mainStops,...NORTH_RAIL_STOPS.map(stop=>place(stop,north))];
  t.design.wildStopsRevision=(t.design.wildStopsRevision||0)+1;
 }
-export function enterWildLands(g,{persistent=false,homeStart=false,design}={}){
+export function enterWildLands(g,{persistent=false,homeStart=false,design,finalGame=false}={}){
  if(g.trainTest)return {ok:false,message:'Return from the current dev world before entering The Wild Lands.'};
  const result=enterTrainTest(g,design||wildLandsDesign(),{persistent});
  if(result.ok){
   const t=g.trainTest;
+  g.templeChest=null;g.templeTigersSummoned=false;g.templeLoot=[];g.rainwheelTemple=null;
   ensureNorthernRailStops(t);
   if(homeStart)startAtHomestead(g);
   t.notice=homeStart?'Welcome to the Homestead. The Wild Lands are yours to explore.':persistent?'Welcome to The Wild Lands. Jump aboard the train or explore on foot.':'Welcome to The Wild Lands. Jump aboard the train, explore on foot, or use Dev → Wild Lands destinations.';
+  if(finalGame){
+   t.finalGame={opened:false,cells:{},last:{}};
+   updateFinalExploration(g);
+   t.notice='The mist stops at the garden gate. Something in the house wants to play.';
+  }
   t.noticeUntil=12;
  }
  return result;

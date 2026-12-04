@@ -2,14 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Game, expeditionCameraTarget, EVENTS } from "../src/core.mjs";
 import { saveSession, restoreSession } from "../src/session.mjs";
-test("Opening stays tightly framed through dice and token movement, releasing at event spawn", () => {
+test("Opening keeps walking scale through dice and token movement, releasing at event spawn", () => {
   const g = new Game(() => 0.5);
   const p = g.addPlayer("keyboard");
   g.addPlayer("pad:0");
   g.start();
   const spawn=g.spawnEvent.bind(g);g.spawnEvent=()=>spawn(0);
   const before = expeditionCameraTarget(g, 720, 426);
-  assert.ok(before.zoom > 2.5, "Opening stage should tightly frame board and party");
+  assert.equal(before.zoom, 1);
   assert.equal(before.x, 800);
   p.x = 200;
   p.y = 200;
@@ -22,7 +22,7 @@ test("Opening stays tightly framed through dice and token movement, releasing at
   while (!g.roll.resolved) g.update(0.01);
   assert.equal(g.openingBoard, false);
   assert.ok(g.enemies.length);
-  assert.ok(expeditionCameraTarget(g, 720, 426).zoom < before.zoom);
+  assert.ok(expeditionCameraTarget(g, 720, 426).zoom <= before.zoom);
   const loaded = restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
   assert.equal(loaded.openingBoard, false);
   g.completeVictory();

@@ -13,15 +13,15 @@ import {HOGWARTS_DUELLING_CLUB} from './hogwarts-duelling-club-layout.mjs';
 import {sanitizeDesktopRips} from './wildbound-desktop-rifts.mjs';
 
 const TRAIN_PROGRESS=[
- 'distance','speed','throttle','engine','time','driver','doors','roof','derailed','emergencyBrake','homeStart',
+ 'distance','speed','throttle','engine','time','driver','doors','roof','derailed','emergencyBrake','homeStart','finalGame',
  'autoStationStop','requestedStop','lastArrivalKey','lastStationStop','passengerRest','conductor','railwayTicket','conductorDestination','conductorWhistles',
  'conductorSpeech','studentConversations','studentSpeech','studentFrogs','alleyActors','alleyMerchants',
  'alleyOpened','alleyOpenedAt','alleyReturn','wildLandsReturn','hollowActors','hollowSurfaceActors','hollowEncounter','mountainEncounter','damagedBuildings','destructionRevision','overlookMaze','quidditch','quidditchReturn','alleyQuidditchResult','nocturneDarkWizards','nocturneDarkWizardDrops',
  'wildBiomeSpawns','wildBiomeRoomActors','diagonCritterState','nativeGravestoneDamage','nocturneCemetery','hogsmeade','wrongTurnDoors',
  'pirateCrew','pirateWreckCrew',
  'arena','arenaSerial','wildCoastalCaught','alleyGroundLoot','arenaGroundLoot','pitchGroundLoot','pitchEntranceLoot','nocturneBoss','homesteadBoard','tickTockDefeated','hollowStalactites',
- 'borginMirrorFight','borginMirrorClaims','borginMirrorReturns','greyhavenBridgeRaised','wildSlimeHollow','moonveilSanctuary',
- 'expeditionRoomActors','activeTwilightReality','expeditionRealityProgress','holidaySeeded','twilightLighthouse','pendingRoute',
+ 'borginMirrorFight','borginMirrorClaims','borginMirrorReturns','greyhavenBridgeRaised','wildSlimeHollow','moonveilSanctuary','voidMoonveilQuest','fossilCamp','observatoryMeteors',
+ 'expeditionRoomActors','activeTwilightReality','expeditionRealityProgress','holidaySeeded','twilightLighthouse','voidSkiff','pendingRoute',
 ];
 
 export function snapshotWildLands(train) {

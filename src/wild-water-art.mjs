@@ -160,42 +160,123 @@ function drawOceanWash(c,tiles,time){
  fillStrips(c,[damp,wash,backwash,foam,lace],['#95785046','#e4d9ae70','#c5e2cf87','#fff6d9e6','#fbf5d2b3']);
 }
 
+// Trace the two-pixel shore grid along its tangent. Both the material bands
+// and the moving waterline use the same end sections, including diagonal runs.
+const bankTiles=new WeakMap();
+function buildBankTile(samples){
+ const byPosition=new Map(samples.map(p=>[p[0]+','+p[1],p])),used=new Set(),runs=[];
+ function neighbour(p,sign){
+  const [x,y,nx,ny]=p;
+  let best=null,score=.68;
+  for(const [dx,dy] of [[2,0],[-2,0],[0,2],[0,-2],[2,2],[2,-2],[-2,2],[-2,-2]]){
+   const tangent=sign*(dx*(-ny)+dy*nx)/Math.hypot(dx,dy);
+   if(tangent<score)continue;
+   const q=byPosition.get((x+dx)+','+(y+dy));
+   if(!q||q[2]*nx+q[3]*ny<.90)continue;
+   const rank=tangent-(dx&&dy?.055:0);
+   if(rank>score){best=q;score=rank;}
+  }
+  return best;
+ }
+ function trace(first){
+  let a=first,b=a;
+  while(a&&!used.has(a)){
+   used.add(a);b=a;
+   for(let i=1;i<9;i++){
+    const next=neighbour(b,1);
+    if(!next||used.has(next)||a[2]*next[2]+a[3]*next[3]<.97)break;
+    // Keep every intermediate sample within a pixel of the straight run.
+    if(Math.abs((next[0]-a[0])*a[2]+(next[1]-a[1])*a[3])>1)break;
+    used.add(next);b=next;
+   }
+   const next=neighbour(b,1);
+   const bend=!next||b[2]*next[2]+b[3]*next[3]<.97;
+   runs.push({a,b,bend});
+   a=next;
+  }
+ }
+ for(const p of samples)if(!used.has(p)&&!neighbour(p,-1))trace(p);
+ for(const p of samples)if(!used.has(p))trace(p);
+ const paths=Array.from({length:4},()=>new Path2D());
+ for(const run of runs){
+  const [x,y,nx,ny]=run.a,slope=Math.sin(x*.048+y*.069);
+  const width=5+Math.round(slope*3+Math.max(0,ny)*2);
+  bankRibbon(paths[0],run,-width,-.8);
+  if(Math.sin(x*.195+y*.151)>-.4)bankRibbon(paths[1],run,-width-2,-width+1);
+  bankRibbon(paths[2],run,.6,7+slope*2);
+  bankRibbon(paths[3],run,-.9,2.4);
+ }
+ return {paths,runs};
+}
+function bankRibbon(path,{a,b},from,to){
+ const point=(p,end,offset,line)=>{
+  const [x,y,nx,ny]=p,cap=end*1.9;
+  const px=Math.round(x+nx*offset-ny*cap),py=Math.round(y+ny*offset+nx*cap);
+  if(line)path.lineTo(px,py);else path.moveTo(px,py);
+ };
+ point(a,-1,from,false);point(a,-1,to,true);point(b,1,to,true);point(b,1,from,true);path.closePath();
+}
+const BANK_BLOCK=128;
+const bankBlocks=new WeakMap();
 function freshwaterBankGeometry(c,tiles){
  let views=freshwaterBankPaths.get(c);
  if(!views)freshwaterBankPaths.set(c,views=[]);
- const index=views.findIndex(view=>view.tiles.length===tiles.length&&view.tiles.every((shore,i)=>shore===tiles[i]));
- if(index>=0){const [view]=views.splice(index,1);views.push(view);return view;}
- const earth=new Path2D(),moss=new Path2D(),nearBank=new Path2D(),shade=new Path2D();
- const edges=[];
- for(const shore of tiles)for(const [x,y,nx,ny] of shore){
-  const broken=Math.sin(x*.195+y*.151)+.48*Math.sin(x*.435-y*.289);
-  const slope=Math.sin(x*.048+y*.069);
-  const width=5+Math.round(slope*3+Math.max(0,ny)*2)+Math.max(0,Math.round(broken*2));
-  shoreStrip(earth,x,y,nx,ny,-width,-.8);
-  shoreStrip(nearBank,x,y,nx,ny,.6,7+broken*2+slope*2);
-  shoreStrip(shade,x,y,nx,ny,-.9,2.4);
-  if(broken>-.39)shoreStrip(moss,x,y,nx,ny,-width-2.2,-width+.9);
-  if(broken>-.79)edges.push({x,y,nx,ny,ripple:broken>.6});
+ const cached=views.find(view=>view.tiles.length===tiles.length&&view.tiles.every((tile,i)=>tile===tiles[i]));
+ if(cached)return cached.blocks;
+ let rasters=bankBlocks.get(c);
+ if(!rasters)bankBlocks.set(c,rasters=new Map());
+ const sources=new Map();
+ for(const shore of tiles){
+  if(!shore.length)continue;
+  const x=Math.floor(shore[0][0]/32)*32,y=Math.floor(shore[0][1]/32)*32;
+  // Include adjacent tiles whose bank projects over a block edge.
+  for(let by=Math.floor((y-16)/BANK_BLOCK);by<=Math.floor((y+47)/BANK_BLOCK);by++)
+   for(let bx=Math.floor((x-16)/BANK_BLOCK);bx<=Math.floor((x+47)/BANK_BLOCK);bx++){
+    const key=bx+','+by;
+    if(!sources.has(key))sources.set(key,{x:bx*BANK_BLOCK,y:by*BANK_BLOCK,tiles:[]});
+    sources.get(key).tiles.push(shore);
+   }
  }
- const view={tiles,paths:[earth,moss,nearBank,shade],edges};
- // Up to four panes can share the same drawing context.
- if(views.length>=4)views.shift();
- views.push(view);
- return view;
+ const blocks=[];
+ for(const [key,source] of sources){
+  let block=rasters.get(key);
+  if(!block||block.tiles.length!==source.tiles.length||!block.tiles.every((tile,i)=>tile===source.tiles[i])){
+   const paths=Array.from({length:4},()=>new Path2D()),runs=[];
+   for(const shore of source.tiles){
+    let tile=bankTiles.get(shore);
+    if(!tile){tile=buildBankTile(shore);bankTiles.set(shore,tile);}
+    tile.paths.forEach((path,i)=>paths[i].addPath(path));runs.push(...tile.runs);
+   }
+   const canvas=document.createElement('canvas');canvas.width=canvas.height=BANK_BLOCK;
+   const pen=canvas.getContext('2d');pen.translate(-source.x,-source.y);
+   block={...source,paths,runs,canvas,pen};
+  }
+  rasters.delete(key);rasters.set(key,block);blocks.push(block);
+ }
+ while(rasters.size>64)rasters.delete(rasters.keys().next().value);
+ // Retain only the last pane's block list. Other panes reuse the bounded rasters.
+ views.length=0;views.push({tiles,blocks});return blocks;
 }
-
 function drawFreshwaterBanks(c,tiles,time){
- const {paths,edges}=freshwaterBankGeometry(c,tiles);
- const rim=new Path2D(),ripples=new Path2D();
- for(const {x,y,nx,ny,ripple} of edges){
-  const slip=Math.round(Math.sin(time*1.8+x*.161-y*.13));
-  shoreStrip(rim,x,y,nx,ny,.8+slip,2+slip);
-  if(ripple&&Math.sin(time*1.35+x*.14+y*.091)>.31)shoreStrip(ripples,x,y,nx,ny,5+slip,6+slip);
+ const frame=Math.floor(time*12),sampleTime=frame/12;
+ c.save();c.imageSmoothingEnabled=false;
+ for(const block of freshwaterBankGeometry(c,tiles)){
+  if(block.frame!==frame){
+   const rim=new Path2D(),ripples=new Path2D();
+   for(const run of block.runs){
+    const [x,y,nx,ny]=run.a,slip=Math.round(Math.sin(sampleTime*1.8+x*.161-y*.13));
+    bankRibbon(rim,run,.8+slip,2+slip);
+    if(run.bend&&Math.sin(sampleTime*1.35+x*.14+y*.091)>.31)shoreStrip(ripples,x,y,nx,ny,5+slip,6+slip);
+   }
+   block.pen.clearRect(block.x,block.y,BANK_BLOCK,BANK_BLOCK);
+   fillStrips(block.pen,[...block.paths,rim,ripples],
+    ['#b49a68d9','#8a945ec2','#344c372e','#415940a3','#eeebc5c1','#dde7bc7e']);
+   block.frame=frame;
+  }
+  c.drawImage(block.canvas,block.x,block.y);
  }
- fillStrips(c,[...paths,rim,ripples],
-  ['#b49a68d9','#8a945ec2','#344c372e','#415940a3','#eeebc5c1','#dde7bc7e']);
+ c.restore();
 }
-
 const woodlandLakeColors=['#a4c5ad','#91c1b4','#7cb9b8','#6aafb6','#59a3ae','#4d96a4','#438a98','#3b7f8e','#347386','#306a80'];
 function woodlandLakeTone(x,y,col,row){
  const depth=eastWoodlandLakeDepth(x,y);

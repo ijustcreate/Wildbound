@@ -1,7 +1,8 @@
-import {HOVER_BRIEFCASE,hasHoverFuel} from './museum-relic-items.mjs';
+import {boardSkiffPets,releaseSkiffPets,visibleSkiff,canPilotSkiff,flySkiff,tickSkiffEncounter} from './void-skiff.mjs';
+import {HOVER_BRIEFCASE,VOID_DEED,hasHoverFuel} from './museum-relic-items.mjs';
 import {take,clearSlot} from './items.mjs';
 import {waterAt} from './environment.mjs';
-import {VEHICLE_SEATS,vehicleMotion,syncHouseVehicle,hitVehicleTree,resolveVehicleImpact} from './house-vehicles.mjs';
+import {VEHICLE_SEATS,vehicleMotion,syncHouseVehicle,hitVehicleTree,resolveVehicleImpact,tickVehicleEffects} from './house-vehicles.mjs';
 import {currentExpeditionRoom} from './expedition-player-layers.mjs';
 import {isMysteryMachine,useMysteryMachineKey} from './mystery-machine.mjs';
 
@@ -15,18 +16,21 @@ const hasRider=(vehicle,p)=>VEHICLE_SEATS.some(seat=>seatOwner(vehicle,seat.id)=
 const inSeat=(g,vehicle,seat)=>g.players.find(player=>player.id===seatOwner(vehicle,seat.id));
 const riders=(g,vehicle)=>VEHICLE_SEATS.map(seat=>({seat,player:inSeat(g,vehicle,seat)})).filter(({player})=>player);
 export function hovercarsFor(g){
-  return (g.relicHovercars||[]).filter(vehicle=>vehicle.scene===scene(g));
+  const cars=(g.relicHovercars||[]).filter(vehicle=>vehicle.scene===scene(g));
+  const skiff=visibleSkiff(g);return skiff?[...cars,skiff]:cars;
 }
 
 export function nearHovercar(g,p){
   if(!ready(p)||p.vehicleId)return null;
-  return hovercarsFor(g).find(vehicle=>Math.abs(vehicle.speed||0)<18&&freeSeat(vehicle)&&
+  return hovercarsFor(g).find(vehicle=>vehicle.fading==null&&Math.abs(vehicle.speed||0)<18&&freeSeat(vehicle)&&
     Math.hypot(vehicle.x-p.x,vehicle.y-p.y)<(isMysteryMachine(vehicle)?77:58));
 }
 
-export const portableVehicleName=vehicle=>isMysteryMachine(vehicle)?'Mystery Machine':'hover car';
+export const portableVehicleName=vehicle=>vehicle?.voidSkiff?'Charon':isMysteryMachine(vehicle)?'Mystery Machine':'hover car';
 
-export function hovercarPrompt(vehicle){
+export function hovercarPrompt(vehicle,p){
+  if(vehicle.voidSkiff&&!vehicle.claimed)return vehicle.captainDefeated?'Collect the captain’s deed':'Defeat the Ferryman';
+  if(vehicle.voidSkiff&&freeSeat(vehicle)?.id==='driver'&&!canPilotSkiff(vehicle,p))return 'Charon · deed required';
   const seat=freeSeat(vehicle);
   return seat?.id==='driver'?'Drive '+portableVehicleName(vehicle):seat?'Ride as a passenger':'';
 }
@@ -66,6 +70,7 @@ function wet(g,x,y){
 function dismount(g,p,vehicle,at){
   Object.assign(p,at,{vehicleId:null,vehicleSeat:null,moving:false,groundHeight:0,jumpHeight:0,jumpVelocity:0,
     trainDeck:false,trainGround:0,trainVisualLift:0,underBridge:false,swimming:waterAt(g,at.x,at.y)==='water',charge:0});
+  if(vehicle.voidSkiff)releaseSkiffPets(p);
   vehicle.seats??={};
   for(const seat of VEHICLE_SEATS)if(seatOwner(vehicle,seat.id)===p.id)delete vehicle.seats[seat.id];
   if(vehicle.occupiedBy===p.id)vehicle.occupiedBy=null;
@@ -103,6 +108,7 @@ export function tickHovercars(g,dt){
         if(vehicle.occupiedBy===id)vehicle.occupiedBy=null;
       }else if(owner.hp<=0)dismount(g,owner,vehicle,exitPoint(g,vehicle,seat)??{x:vehicle.x,y:vehicle.y});
     }
+    if(vehicle.voidSkiff){tickSkiffEncounter(g,vehicle);if(vehicle.occupiedBy==null)vehicle.speed=0;continue;}
     vehicle.powerPulse=Math.max(0,(vehicle.powerPulse||0)-dt);
     if(vehicle.effects){
       vehicle.effects.hitCooldown=Math.max(0,(vehicle.effects.hitCooldown||0)-dt);
@@ -112,6 +118,7 @@ export function tickHovercars(g,dt){
       if(seatOwner(vehicle,'driver')==null){
         vehicle.speed=0;vehicle.moving=false;vehicle.engineOn=false;vehicle.braking=false;
       }
+      tickVehicleEffects(g,vehicle,dt);
       continue;
     }
     const p=g.players.find(player=>player.id===(seatOwner(vehicle,'driver')??vehicle.energyOwner));
@@ -134,12 +141,18 @@ export function tickHovercarPlayer(g,p,input,use,dt){
     const vehicle=use&&nearHovercar(g,p);
     if(!vehicle)return false;
     const seat=freeSeat(vehicle);
-    if(seat.id==='driver'&&!isMysteryMachine(vehicle)&&!hasHoverFuel(p)){g.message?.('Carry blue Magic Essence to drive.');return true;}
+    if(vehicle.voidSkiff&&(!vehicle.claimed||seat.id==='driver'&&!canPilotSkiff(vehicle,p))){
+      const deed=vehicle.captainDefeated&&!vehicle.claimed&&g.loot.find(l=>l.type===VOID_DEED&&l.source==='Ferryman of the Veil');
+      if(deed&&g.collect(p,deed))return true;
+      g.message?.(hovercarPrompt(vehicle,p));return true;
+    }
+    if(seat.id==='driver'&&!vehicle.voidSkiff&&!isMysteryMachine(vehicle)&&!hasHoverFuel(p)){g.message?.('Carry blue Magic Essence to drive.');return true;}
     (vehicle.seats??={})[seat.id]=p.id;
     vehicle.occupants={...vehicle.seats};
     if(seat.id==='driver'){vehicle.occupiedBy=p.id;vehicle.energyOwner=p.id;}
     Object.assign(p,{x:vehicle.x,y:vehicle.y,vehicleId:vehicle.id,vehicleSeat:seat.id,swimming:false,
       groundHeight:0,jumpHeight:0,dashTime:0,charge:0,consumeInput:true});
+    if(vehicle.voidSkiff)boardSkiffPets(p);
     g.persist?.();
     return true;
   }
@@ -157,6 +170,7 @@ export function tickHovercarPlayer(g,p,input,use,dt){
   }
   if(p.ui||p.hp<=0){ridden.speed=0;return true;}
   const oldX=p.x,oldY=p.y,motion=vehicleMotion(g,p,input,dt);
+  if(ridden.voidSkiff){flySkiff(g,ridden,p,motion);syncHouseVehicle(g,p);p.swimming=false;p.moving=false;return true;}
   g.moveActor(p,motion.dx,motion.dy);
   syncHouseVehicle(g,p);
   for(const {seat,player} of riders(g,ridden))if(seat.id!=='driver'){

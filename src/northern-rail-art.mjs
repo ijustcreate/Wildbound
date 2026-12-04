@@ -168,8 +168,41 @@ function tubeFloor(c,tube,bounds){
  }
 }
 
+function tubeMouth(c,q,exit,time){
+ const rim=[[-76,7],[-70,52],[-45,94],[-16,116],[19,116],[50,92],[72,51],[76,7]].map(([side,height])=>point(q,side,height));
+ path(c,[...rim,rim[0]],'#132e3c',15);path(c,[...rim,rim[0]],'#789d98',7);path(c,[...rim,rim[0]],'#c1dfc3',2);
+ const pulse=.62+.28*Math.sin(time*3.2+(exit?1.2:0));
+ for(const side of [-1,1]){
+  const [x,y]=point(q,side*79,40);rect(c,x-5,y-9,10,19,'#1f3f4a');rect(c,x-3,y-7,6,11,`rgba(116,244,126,${pulse})`);
+  rect(c,x-2,y-4,4,4,'#d7ffac');
+ }
+ const [sx,sy]=point(q,0,127);rect(c,sx-40,sy-4,80,12,'#24414a');rect(c,sx-34,sy-2,68,3,exit?'#91d5c8':'#a0f17b');
+ rect(c,sx-29,sy+2,58,2,'#577b78');
+}
+
 const tubeShape=[[-73,6],[-67,49],[-43,92],[-15,109],[20,112],[49,88],[70,45],[73,6]];
 const tubeTints=['#2768791d','#72bac514','#96cfc61c','#83ccc721','#a3d4c41b','#69acb615','#235f6d15'];
+
+function tubeFrames(c,tube,bounds,time){
+ const ribs=tube.map(q=>tubeShape.map(([side,height])=>point(q,side,height)));
+ const first=tube.findIndex(q=>visible(bounds,q.x,q.y,205));
+ if(first<0)return;
+ let last=first;
+ for(let i=first+1;i<tube.length;i++)if(visible(bounds,tube[i].x,tube[i].y,205))last=i;
+ for(let i=Math.max(0,first-1);i<=Math.min(tube.length-1,last+1);i++){
+  if(i%4!==0)continue;
+  const back=ribs[i],q=tube[i];
+  path(c,back,'#1c3846e6',7);path(c,back.slice(1,-1),'#79aeb5',2.4);
+  path(c,[back[2],back[3],back[4]],'#c3dad0a3',1.5);
+  for(const p of [back[0],back[7]]){
+   rect(c,p[0]-5,p[1]-2,10,5,'#263d4d');rect(c,p[0]-3,p[1]-3,6,2,'#719890');
+  }
+  const [x,y]=back[4];
+  rect(c,x-5,y-3,10,5,'#8a775b');rect(c,x-4,y-2,8,2,'#e0c48a');
+  const glint=(Math.sin(time*.8+i*.71)+1)*.5;
+  if(glint>.6)rect(c,x-2,y-2,4,1,'#f4d9a7');
+ }
+}
 
 function tubeGlass(c,tube,bounds,time){
  const ribs=tube.map(q=>tubeShape.map(([side,height])=>point(q,side,height)));
@@ -193,14 +226,6 @@ function tubeGlass(c,tube,bounds,time){
    path(c,[[x+4,y-2],[(x+u)*.5+4,(y+v)*.5-4],[u-4,v-4]],'#b0e0c33b',1.3);
   }
   if(i%4!==0)continue;
-  path(c,back,'#1c3846e6',7);path(c,back.slice(1,-1),'#79aeb5',2.4);
-  path(c,[back[2],back[3],back[4]],'#c3dad0a3',1.5);
-  for(const p of [back[0],back[7]]){
-   rect(c,p[0]-5,p[1]-2,10,5,'#263d4d');rect(c,p[0]-3,p[1]-3,6,2,'#719890');
-  }
-  const [x,y]=back[4];
-  rect(c,x-5,y-3,10,5,'#8a775b');rect(c,x-4,y-2,8,2,'#e0c48a');
-  if(glint>.6)rect(c,x-2,y-2,4,1,'#f4d9a7');
  }
 }
 
@@ -294,9 +319,13 @@ export function drawAquariumRailway(renderer,g,w,h,bounds,party,cars,prompt){
  }
  const paintLayer=layer=>{layer.sort((a,b)=>a.depth-b.depth);for(const entry of layer)entry.draw();};
  drawNorthernReefFloor(c,bounds,time);
+ if(tube.length>1){if(visible(bounds,tube[0].x,tube[0].y,150))tubeMouth(c,tube[0],false,time);const end=tube[tube.length-1];if(visible(bounds,end.x,end.y,150))tubeMouth(c,end,true,time);}
  drawReefLife(c,bounds,time,t);
  paintLayer(layers[0]);
  tubeFloor(c,tube,bounds);
+ // The rigid tunnel ribs are structural scenery behind the carriage. Keep
+ // only the translucent pane tint and glints in the foreground glass pass.
+ tubeFrames(c,tube,bounds,time);
  paintLayer(layers[1]);
  tubeGlass(c,tube,bounds,time);
  paintLayer(layers[2]);

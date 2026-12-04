@@ -38,8 +38,11 @@ async function read(file, kind) {
         JSON.parse(await fs.readFile(file + ".bak", "utf8")),
         kind,
       );
-    } catch {
-      if (error.code === "ENOENT") return null;
+    } catch (backupError) {
+      if (error.code === "ENOENT") {
+        if (backupError.code === "ENOENT") return null;
+        throw backupError;
+      }
       throw error;
     }
   }
@@ -54,13 +57,12 @@ function write(file, data, kind) {
     .catch(() => {})
     .then(async () => {
       await fs.mkdir(path.dirname(file), { recursive: true });
-      if (["profiles", "house", "locations", "liveEdits"].includes(kind)) await preserveInvalidFile(file, kind);
+      const previous = await readPreviousSave(file, kind, kind !== "session");
+      if (previous) {
+        await fs.writeFile(file + ".bak.tmp", previous);
+        await fs.rename(file + ".bak.tmp", file + ".bak");
+      }
       await fs.writeFile(file + ".tmp", body);
-      try {
-        const old = JSON.parse(await fs.readFile(file, "utf8"));
-        validate(old, kind);
-        await fs.copyFile(file, file + ".bak");
-      } catch {}
       await fs.rename(file + ".tmp", file);
       return true;
     });
@@ -71,18 +73,22 @@ async function readBackup(file, kind) {
   return validate(JSON.parse(await fs.readFile(file + ".bak", "utf8")), kind);
 }
 
-async function preserveInvalidFile(file, kind) {
+async function readPreviousSave(file, kind, preserveDamaged) {
   let body;
   try { body = await fs.readFile(file); }
   catch (error) { if (error.code === "ENOENT") return; throw error; }
   try { validate(JSON.parse(body), kind); }
-  catch { await fs.writeFile(file + ".damaged-" + randomUUID(), body, { flag: "wx" }); }
+  catch {
+    if (preserveDamaged) await fs.writeFile(file + ".damaged-" + randomUUID(), body, { flag: "wx" });
+    return;
+  }
+  return body;
 }
 
 function restore(file, kind) {
   const task = (queues.get(file) || Promise.resolve()).catch(() => {}).then(async () => {
     const data = await readBackup(file, kind);
-    await preserveInvalidFile(file, kind);
+    await readPreviousSave(file, kind, true);
     await fs.writeFile(file + ".tmp", JSON.stringify(data));
     await fs.rename(file + ".tmp", file);
     return true;

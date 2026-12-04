@@ -101,8 +101,9 @@ export function tickFollowerAttack(game,follower,dt){
  const action=follower.controlledAttack;if(!action)return false;
  if(follower.hp<=0||follower.frozen>0){delete follower.controlledAttack;return true;}
  if(action.phase==='pounce'){
-  action.timer=Math.max(0,action.timer-dt);
-  const progress=1-action.timer/action.duration,step=action.distance/action.duration*dt;
+  const elapsed=Math.min(dt,action.timer);
+  action.timer-=elapsed;
+  const progress=1-action.timer/action.duration,step=action.distance/action.duration*elapsed;
   const moved=game.moveActor(follower,action.aimX*step,action.aimY*step,false);
   follower.jumpHeight=Math.sin(Math.min(1,progress)*Math.PI)*20;
   follower.state='charge';follower.animationAction='pounce';follower.moving=moved>.01;follower.walking=false;follower.timer=action.timer;

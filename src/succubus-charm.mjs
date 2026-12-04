@@ -46,7 +46,7 @@ export function charmCanTarget(g,source,target){
 }
 export function playerCombatTargets(g,source){
  const owner=source?.owner??source?.id;
-  return [...(g.enemies||[]),...(g.ghosts||[]).filter(a=>a.wildTiger&&a.faction==='hostile'&&!a.room&&a.hp>0),...(g.players||[]).filter(p=>p.id!==owner&&!p.room&&
+  return [...(g.enemies||[]),...(g.ghosts||[]).filter(a=>(a.wildTiger||a.rainwright)&&a.faction==='hostile'&&!a.room&&a.hp>0),...(g.players||[]).filter(p=>p.id!==owner&&!p.room&&
    (hogwartsDuelTargetRule(g,source,p)??(inDiagonArena(g)?arenaCanFight(g,source,p):friendlyIceTarget(g,source,p)||g.pvp||isCharmed(p)||source?.charmShot||isCharmed(source))))].filter(e=>
     hogwartsDuelTargetRule(g,source,e)!==false&&!((e.wildSlimeRole||e.smokeMonsterRole)&&e.unattackable)&&samePirateCombatFloor(source,e)&&charmCanTarget(g,source,e));
 }

@@ -1,3 +1,5 @@
+import {stationPlatformAt} from './railway-station.mjs';
+import {playerFrame,playerMotion} from './player-motion.mjs';
 import {waterAt} from './environment.mjs';
 import {boardTableSupport} from './board-table.mjs';
 import {contains} from './house-design.mjs';
@@ -15,6 +17,7 @@ import {synthesizeEnergyBlade} from './energy-blade-sound.mjs';
 import {synthesizeHolidayCarol} from './holiday-carol-audio.mjs';
 import {synthesizeLobbyBell} from './lobby-bell-sound.mjs';
 import {synthesizePoolBoard} from './pool-board-audio.mjs';
+import {isAstralSteed,isAstralSteedFlying} from './broom-mount.mjs';
 import {audioDistance,audioPosition,sameAudioRoom} from './adaptive-music-threat.mjs';
 import {isUndergroundRoom,createUndergroundReverb} from './underground-audio.mjs';
 import {worldAmbienceEmitters,weatherAudioState} from './world-ambience.mjs';
@@ -57,6 +60,7 @@ function railwayFootstep(t,x,y){
  if(d.activeRoom===HOGWARTS_DIVINATION_ROOM)return 'wood';
  if(hogwartsMap(d.activeRoom))return 'stone';
  if(d.wildLands&&(d.activeRoom===HOLLOW_ROOM||!d.activeRoom&&mountainLand(x,y)))return 'stone';
+ if(stationPlatformAt(d,x,y))return 'wood';
  if(!d.activeRoom&&t.route){
   for(const route of [t.route,...(t.otherRoutes||[])]){
    const rail=nearestTrainTrack(route,x,y);
@@ -75,6 +79,10 @@ function railwayFootstep(t,x,y){
  const ground=record?.world.terrain[(Math.floor(y/32)-record.cy*50)*50+Math.floor(x/32)-record.cx*50];
  if(['ice','snow','sand','mud','marsh_grass','cave_floor','shadow_soil','path'].includes(ground)||d.activeRoom&&['water','shallow'].includes(ground))return surfaceCues.get(ground);
  return ({ice:'snow',beach:'sand',swamp:'grass',caverns:'stone',shadow:'stone'})[biome]||'grass';
+}
+function gaitContact(p){
+ const action=p.walking?'walk':'run',clip=playerMotion.clips[action];
+ return Number.isFinite(p.step)&&clip?Math.floor(2*playerFrame(p,0,playerMotion,action)/clip.length):null;
 }
 export function footstepMaterial(game,p){
  const {x,y}=p;
@@ -100,7 +108,22 @@ export function footstepMaterial(game,p){
 }
 export function landingCue(game,p){
  const material=footstepMaterial(game,p);
- return {...CUES[material],key:'land:'+material,group:'movement',priority:40,cooldown:220,gain:material==='water'?.24:.2,rate:.83,maxDuration:.55};
+ return {...CUES[material],key:'land:'+material,group:'movement',priority:40,cooldown:220,gain:(material==='water'?.24:.2)*(.65+.7*(p.landingWeight??.5)),rate:.99-.32*(p.landingWeight??.5),maxDuration:.55};
+}
+function feedbackTone(ctx,id){
+ const reward=id==='rare-find',duration=reward?.38:1.35;
+ const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*duration),ctx.sampleRate);
+ const samples=buffer.getChannelData(0);
+ let phase=0;
+ for(let i=0;i<samples.length;i++){
+  const t=i/ctx.sampleRate,second=t>=.105;
+  const frequency=reward?(second?880:587.33):195+360*t/duration;
+  phase+=2*Math.PI*frequency/ctx.sampleRate;
+  const age=reward&&second?t-.105:t;
+  const envelope=Math.min(1,age/.009,(duration-t)/.035)*(reward?Math.exp(-age*13):.4+.4*t/duration);
+  samples[i]=envelope*(Math.sin(phase)*.7+Math.sin(phase*2)*.16);
+ }
+ return buffer;
 }
 export class GameAudio {
  constructor(){
@@ -165,6 +188,10 @@ export class GameAudio {
   this.worldNoise||=new Map();if(this.worldNoise.has(kind))return this.worldNoise.get(kind);
   const c=this.ctx,duration=kind==='harpsichord'?HARP_DURATION:kind==='cascade'||kind==='bubbles'||kind==='hearth'?5:2;
   const b=c.createBuffer(1,Math.round(c.sampleRate*duration),c.sampleRate),a=b.getChannelData(0);
+  if(kind==='fluorescent'){
+   for(let i=0;i<a.length;i++){const phase=i*2*Math.PI*60/c.sampleRate;a[i]=.46*Math.sin(phase)+.33*Math.sin(2*phase)+.08*Math.sin(4*phase);}
+   this.worldNoise.set(kind,b);return b;
+  }
   if(kind==='cascade'||kind==='bubbles')fillCascade(a,c.sampleRate);
   else if(kind==='harpsichord')fillHogwartsHarpsichord(a,c.sampleRate);
   else if(kind==='hearth')fillHogwartsHearth(a,c.sampleRate);
@@ -173,8 +200,18 @@ export class GameAudio {
   for(let i=0;i<overlap;i++){const f=i/(overlap-1);a[edge+i]=anchor*(1-f)+first*f;}
   this.worldNoise.set(kind,b);return b;
  }
- updateWorldAmbience(game,active){
+ updateWorldAmbience(game,active,storageActive=active){
   const t=this.ctx.currentTime,desired=new Map(),scene=game.trainTest?.design?.activeRoom;
+  if(storageActive&&this.enabled&&this.settings.master&&this.settings.ambience){
+   for(const p of this.listeners){
+    const room=game.portals?.find(d=>d.id===p.room);
+    if(!room||room.oldWell||room.temple)continue;
+    const dx=160-p.roomX,distance=Math.hypot(dx,p.roomY-29);
+    const gain=.087*Math.max(0,1-distance/190)**2;
+    if(gain>.0001&&gain>(desired.get('storage-tube')?.gain||0))
+      desired.set('storage-tube',{kind:'fluorescent',gain,pan:Math.max(-.7,Math.min(.7,dx/150))});
+   }
+  }
   if(scene!==this.worldScene){this.worldScene=scene;this.worldScanAt=0;}
   if(active&&game.phase==='play'&&this.enabled&&this.settings.master>0&&this.settings.ambience>0){
    if(t>=this.worldScanAt){this.worldEmitters=worldAmbienceEmitters(game,this.listeners);this.worldScanAt=t+.35;}
@@ -279,6 +316,15 @@ export class GameAudio {
  }
  async play(name,actor){
   if(!this.enabled||!this.unlocked||!this.settings.master)return;
+  if(name==='endCastRise'||name==='bladeCaught'){
+   const key=name==='endCastRise'?'castRise':'bladeReturning';
+   for(const token of this.pending)if(token.actor===actor&&token.key===key)this.pending.delete(token);
+   for(const source of this.voices){
+    const info=this.voiceInfo.get(source);
+    if(info?.actor===actor&&info?.key===key)this.stopVoice(source);
+   }
+   if(name==='endCastRise')return;
+  }
   const cue=typeof name==='object'?name:CUES[name];if(!(cue?.files?.length||cue?.synthesis)||!clamp(this.settings[cue.bus||'sfx']))return;
   const {attenuation}=this.spatial(cue,actor);if(attenuation<=.002)return;
   const key=cue.key|| (typeof name==='string'?name:cue.synthesis||cue.files[0]),now=performance.now();
@@ -300,6 +346,7 @@ export class GameAudio {
     else if(cue.synthesis==='holiday-carol')buffer=synthesizeHolidayCarol(this.ctx);
     else if(cue.synthesis==='lobby-bell')buffer=synthesizeLobbyBell(this.ctx);
     else if(cue.synthesis==='pool-springboard')buffer=synthesizePoolBoard(this.ctx);
+    else if(['rare-find','cast-rise'].includes(cue.synthesis))buffer=feedbackTone(this.ctx,cue.synthesis);
     else buffer=synthesizeEnergyBlade(this.ctx,cue.synthesis);
     this.synthesized.set(cue.synthesis,buffer);
    }
@@ -338,10 +385,10 @@ export class GameAudio {
   for(let c=0;c<b.numberOfChannels;c++){const a=raw.getChannelData(c),out=b.getChannelData(c);out.set(a.subarray(0,length));for(let i=0;i<overlap;i++){const f=i/overlap;out[i]=a[i]*f+a[length+i]*(1-f);}}
   const s=this.ctx.createBufferSource(),g=this.ctx.createGain(),filter=cue.lowpass?this.ctx.createBiquadFilter():null;s.buffer=b;s.loop=true;s.playbackRate.value=cue.rate||1;s.connect(filter||g);if(filter){filter.type='lowpass';filter.frequency.value=cue.lowpass;filter.connect(g);}g.connect(this.buses.ambience);g.gain.value=0;g.gain.setTargetAtTime(cue.gain,this.ctx.currentTime,.6);s.onended=()=>{if(this.ambientRetired?.s===s)this.ambientRetired=null;s.disconnect();filter?.disconnect();g.disconnect();};s.start();this.ambientSource={s,g};
  }
- update(game,active){
+ update(game,active,storageActive=active){
   if(!this.unlocked)return;
   if(this.game!==game||this.seed!==game.seed){
-   this.cancelPending();this.previous=new WeakMap();this.playerState=new WeakMap();this.playerLevels=new Map();this.actorLast=new WeakMap();this.last.clear();this.worldScanAt=0;this.worldEmitters=[];this.game=game;this.seed=game.seed;
+   this.lastPortal=null;this.previewedPassage=null;this.cancelPending();this.previous=new WeakMap();this.playerState=new WeakMap();this.playerLevels=new Map();this.actorLast=new WeakMap();this.last.clear();this.worldScanAt=0;this.worldEmitters=[];this.game=game;this.seed=game.seed;
    this.alleyCueAt?.clear();this.hogwartsCueAt?.clear();
    for(const s of this.voices)if(this.voiceInfo.get(s)?.group!=='ui')this.stopVoice(s);
   }
@@ -350,14 +397,34 @@ export class GameAudio {
   const railwayRoom=game.trainTest?.design?.activeRoom,inHogwarts=isHogwartsAudioRoom(railwayRoom);
   this.alleyListeners=inAlley&&active&&game.phase==='play'?diagonStreetListeners(this.listeners):[];
   this.updateVehicleEngines(game,active&&game.phase==='play');
-  for(const s of this.voices){const info=this.voiceInfo.get(s);if(info?.actor&&(info.floor&&info.floor!==railwayRoom||this.spatial(info.cue,info.actor).attenuation<=.002))this.stopVoice(s);}
+  for(const s of this.voices){const info=this.voiceInfo.get(s);if(info?.actor&&(info.key==='castRise'&&(!(info.actor.hp>0)||!(info.actor.eldritchWindup>0))||info.floor&&info.floor!==railwayRoom||this.spatial(info.cue,info.actor).attenuation<=.002))this.stopVoice(s);}
   const railwayBiome=railwayCaveAudio(railwayRoom)?'caverns':hogwartsMap(railwayRoom)?'house':'forest';
   const biome=inAlley?'diagon':game.trainTest?railwayBiome:game.generatedEnvironment||game.environment||'forest';
   const ambientCue=railwayRoom==='hogwarts-b1'||railwayRoom==='hogwarts-b2'?'temple_ambient':AMBIENT_TRACKS[biome]||'wind';
   const inLobby=game.phase==='lobby',inRooms=this.listeners.length&&this.listeners.every(p=>p.room);
   const roomAmbient=biome==='temple'?'temple_ambient':this.listeners.some(p=>isUndergroundRoom(game,p.room))?'cave_ambient':'house_ambient';
+  const portal=game.trainTest?.homesteadBoard?.portal;
+  const passage=game.worldTravel?.stage==='depart'?game.worldTravel:null;
+  const preview=portal?.card&&game.trainTest.time>=portal.startsAt?portal:passage?.elapsed>=.8?passage:null;
+  if(active&&preview&&preview!==this.previewedPassage){
+   const traveler=portal===preview?this.listeners.find(p=>p.id===portal.playerId):this.listeners[0];
+   const site=preview.to||preview.card?.site,biome=({jungle:'temple',bayou:'swamp',cemetery:'graveyard',well:'forest'})[site]||site;
+   if(traveler)this.play({...CUES[AMBIENT_TRACKS[biome]||'forest_ambient'],key:'portal-air',cooldown:1400,maxDuration:1.55,gain:.16,distance:330},traveler);
+   this.previewedPassage=preview;
+  }
+  const transition=game.portalTransition;
+  if(active&&transition&&transition!==this.lastPortal){
+   const traveler=this.listeners.find(p=>!transition.ids||transition.ids.includes(p.id));
+   if(traveler){
+    const wildRoom=traveler.wildLandsRoom;
+    const localBiome=game.trainTest?.design.wildLands&&!railwayRoom?nativeWildBiome(game.trainTest.design,traveler.x,traveler.y):null;
+    const destination=AMBIENT_TRACKS[wildRoom]||AMBIENT_TRACKS[localBiome]||(traveler.room?(isUndergroundRoom(game,traveler.room)?'cave_ambient':'house_ambient'):ambientCue);
+    this.play({...CUES[destination],key:'portal-air',cooldown:1400,maxDuration:.95,gain:.17,distance:330},traveler);
+   }
+  }
+  this.lastPortal=transition;
   this.ambient(inLobby?'house_ambient':active&&!['won','lost'].includes(game.phase)&&this.listeners.length?(inRooms?roomAmbient:ambientCue):null);
-  this.updateWorldAmbience(game,active&&game.phase==='play');
+  this.updateWorldAmbience(game,active&&game.phase==='play',storageActive);
   this.updateDiagonFoley(game);
   this.updateHogwartsFoley(railwayRoom,active&&game.phase==='play');
   this.updateWeatherBed(game,active&&game.phase==='play'&&!inAlley&&!inHogwarts);
@@ -382,9 +449,11 @@ export class GameAudio {
   for(const p of game.players||[]){
    if(p.level>this.playerLevels.get(p.id))partyLeveledUp=true;
    playerLevels.set(p.id,p.level);
-    const old=this.playerState.get(p),pos=audioPosition(p),air=(p.jumpHeight||0)>0,flying=!!(p.wingHover||p.broomMount),now=performance.now();let flightAt=old?.flightAt||now;
+    const broom=p.broomMount&&!isAstralSteed(p),flying=!!(p.wingHover||broom||isAstralSteedFlying(p));
+    const old=this.playerState.get(p),pos=audioPosition(p),air=(p.jumpHeight||0)>0,now=performance.now();let flightAt=old?.flightAt||now;
    const offFoot=flying||!!p.vehicleId;
    const footfall=inAlley?latestDiagonFootfall(game,p):null;
+   const contact=gaitContact(p);
    let distance=inAlley?0:old?.distance||0;
    if(old){
     if(sameAudioRoom(old,p)&&p.hp>0){
@@ -396,8 +465,13 @@ export class GameAudio {
      }else{
       const moved=p.trainRide?(old.trainCar===p.trainRide.car?Math.hypot(p.trainRide.x-old.trainX,p.trainRide.y-old.trainY):0):Math.hypot(pos.x-old.x,pos.y-old.y);
       if(offFoot||old.offFoot||moved>=80||old.trainCar!==p.trainRide?.car)distance=0;
-      else if(!air&&!old.air)distance+=moved;
-      if(distance>=30){this.play(footstepMaterial(game,p),p);distance%=30;}
+      else if(!air&&!old.air&&moved>.01){
+       const animated=contact!=null&&old.contact!=null&&p.step!==old.step;
+       if(animated){
+        if(contact!==old.contact&&p.walking===old.walking)this.play({...CUES[footstepMaterial(game,p)],cooldown:70},p);
+        distance=0;
+       }else if((distance+=moved)>=30){this.play(footstepMaterial(game,p),p);distance%=30;}
+      }
      }
      if(air&&!old.air&&(p.jumpVelocity||0)>0)this.play('jump',p);
      if(!offFoot&&!air&&old.air&&p.landTime>0)this.play(landingCue(game,p),p);
@@ -409,10 +483,10 @@ export class GameAudio {
     if(JSON.stringify(p.equipment)!==old.gear)this.play('equip',p);
     if(p.hp<=0&&old.hp>0)this.play('death',p);
     if(p.robotRepaired&&!old.robotRepaired)this.play('repairDone',p);
-    if(flying&&now-flightAt>(p.broomMount?760:520)){this.play(p.broomMount?'broomFlight':'flight',p);flightAt=now;}
+    if(flying&&now-flightAt>(broom?760:520)){this.play(broom?'broomFlight':'flight',p);flightAt=now;}
    }
    if(p.robotRepair?.progress>0)this.play('repair',p);
-   this.playerState.set(p,{trainCar:p.trainRide?.car,trainX:p.trainRide?.x,trainY:p.trainRide?.y,x:pos.x,y:pos.y,room:p.room||null,air,offFoot,distance,footfall,hp:p.hp,ui:!!p.ui,inventory:p.ui?JSON.stringify(p.inventory):null,burning:p.burning||0,slow:p.slow||0,gear:JSON.stringify(p.equipment),robotRepaired:!!p.robotRepaired,flightAt:flying?flightAt:0});
+   this.playerState.set(p,{contact,step:p.step,walking:p.walking,trainCar:p.trainRide?.car,trainX:p.trainRide?.x,trainY:p.trainRide?.y,x:pos.x,y:pos.y,room:p.room||null,air,offFoot,distance,footfall,hp:p.hp,ui:!!p.ui,inventory:p.ui?JSON.stringify(p.inventory):null,burning:p.burning||0,slow:p.slow||0,gear:JSON.stringify(p.equipment),robotRepaired:!!p.robotRepaired,flightAt:flying?flightAt:0});
   }
   this.playerLevels=playerLevels;
   if(partyLeveledUp)this.play('level');

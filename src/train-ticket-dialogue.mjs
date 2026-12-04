@@ -23,6 +23,7 @@ export function nearbyTrainTicketBooth(g,p){
 }
 
 export function openTrainTicketDialogue(g,p){
+ if(p.fate)return false;
  const booth=nearbyTrainTicketBooth(g,p);
  if(!booth)return false;
  p.ui={shop:'npc-dialogue',trainTicketStation:booth.stationId,npcId:booth.seller.id,

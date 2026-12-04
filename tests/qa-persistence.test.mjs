@@ -1,7 +1,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { Game } from '../src/core.mjs';
@@ -201,6 +201,25 @@ test('a malformed newest named world uses its intact prior checkpoint', async ()
     const recovered=await disk.load(game.localWorld.id);
     assert.equal(recovered.savedAt,1000);
     assert.ok(restoreLocalWorld(recovered,1000));
+  });
+});
+
+test('a failed named-world backup preserves the active checkpoint for retry', async () => {
+  await withFiles(async root => {
+    const disk = worldStore.createWorldStore(root), game = localWorld();
+    await disk.save(saveLocalWorld(game, 1000));
+    const malformed = saveLocalWorld(game, 1500);
+    malformed.session.state.localWorld.seconds = 'yesterday';
+    await assert.rejects(disk.save(malformed), /Invalid world save/);
+    assert.equal((await disk.load(game.localWorld.id)).savedAt, 1000);
+    const backup = path.join(root, game.localWorld.id, 'save.snapshot.bak');
+    await mkdir(backup);
+    await assert.rejects(disk.save(saveLocalWorld(game, 2000)));
+    assert.equal((await disk.load(game.localWorld.id)).savedAt, 1000);
+    await rm(backup, { recursive: true });
+    await disk.save(saveLocalWorld(game, 2000));
+    assert.equal((await disk.loadBackup(game.localWorld.id)).savedAt, 1000);
+    assert.equal((await disk.load(game.localWorld.id)).savedAt, 2000);
   });
 });
 

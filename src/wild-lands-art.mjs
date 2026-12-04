@@ -1,4 +1,5 @@
 import {railwayStream,streamImage} from './railway-stream.mjs';
+import {rainwheelHeight} from './rainwheel-site.mjs';
 import {drawWildBuildingGround} from './wild-landmark-buildings.mjs';
 import {wildHomestead} from './wild-homestead-layout.mjs';
 import {nativeWildProps,drawNativeWildTile,nativeWildBiome} from './wild-native-biomes.mjs';
@@ -32,6 +33,7 @@ import {drawSkullRockMap,skullRockGround} from './wild-skull-rock.mjs';
 import {wildLandsTop} from './wild-north-geography.mjs';
 import {drawHogwartsMapMark} from './wild-north-art.mjs';
 import {drawJungleApproachGround} from './wild-jungle-approach-art.mjs';
+import {stationWaterBlocker} from './railway-station.mjs';
 import {drawWildStationVerge} from './wild-station-ground-art.mjs';
 import {desertSandTone,NORTH_PYRAMID} from './wildbound-north-desert.mjs';
 import {drawNorthDesertTile,northDesertGroundTone,northDesertMapTone} from './wildbound-north-desert-art.mjs';
@@ -95,6 +97,7 @@ function coastNormal(cells,col,row){
 }
 
 export function nativeWaterRuns(d,x,y){
+ const paved=stationWaterBlocker(d,x,y);
  const mountain=x+32>MOUNTAIN_BOUNDS.left&&x<MOUNTAIN_BOUNDS.right&&y+32>MOUNTAIN_BOUNDS.top&&y<MOUNTAIN_BOUNDS.bottom;
  const tideglass=!d.activeRoom&&tideglassIntersects(x,y,x+32,y+32)?tideglassEdge(x+16,y+16):-Infinity;
  const castle=!d.activeRoom&&castleMoatIntersects(x-4,y-4,x+36,y+36);
@@ -102,17 +105,20 @@ export function nativeWaterRuns(d,x,y){
  const woodland=d.activeRoom?undefined:eastWoodlandUniformTile(x,y);
  if(!mountain&&!castle&&!coastal){
   if(woodland==='grass'||woodland===undefined&&tideglass>42)return {x,y,wet:[],shallow:[],shore:[]};
-  if(woodland==='water')return {x,y,wet:[[x,y,32,32]],shallow:[],shore:[]};
+  if(!paved&&woodland==='water')return {x,y,wet:[[x,y,32,32]],shallow:[],shore:[]};
  }
  const greywake=x+32>GREYWAKE_SHORE_BOUNDS.left&&x<GREYWAKE_SHORE_BOUNDS.right&&y+32>GREYWAKE_SHORE_BOUNDS.top&&y<GREYWAKE_SHORE_BOUNDS.bottom;
- if(!d.activeRoom&&!mountain&&!greywake&&!coastal&&tideglass<-132&&!d.wildStops?.some(s=>Math.abs(x+16-s.x)<612&&y+32>s.y-390&&y<s.y+100)){
+ if(!paved&&!d.activeRoom&&!mountain&&!greywake&&!coastal&&tideglass<-132&&!d.wildStops?.some(s=>Math.abs(x+16-s.x)<612&&y+32>s.y-390&&y<s.y+100)){
   const uniform=sketchUniformSurfaceTile(x,y);
   if(uniform)return {x,y,wet:uniform==='grass'?[]:[[x,y,32,32]],shallow:uniform==='shallow'?[[x,y,32,32]]:[],shore:[]};
  }
  const wet=[],shallow=[],shore=[],cells=[];
  for(let row=-2;row<=17;row++){
   const line=[];
-  for(let col=-2;col<=17;col++)line.push(wildLandsSurfaceAt(d,x+col*2+1,y+row*2+1));
+  for(let col=-2;col<=17;col++){
+   const px=x+col*2+1,py=y+row*2+1;
+   line.push(paved?.(px,py)?'grass':wildLandsSurfaceAt(d,px,py));
+  }
   cells.push(line);
  }
  for(let row=0;row<16;row++){
@@ -480,8 +486,8 @@ function drawExplorationSites(c,t,bounds,depthSortedCache=false){
   if(site.kind==='camp'){rect(c,x-110,y-85,80,55,'#4d6041');for(let i=0;i<4;i++)rect(c,x-105+i*18,y-90-i%2*8,20,12,'#a49970');rect(c,x+100,y-15,100,18,'#6f553b');rect(c,x+112,y-12,85,3,'#ad8b59');}
   if(site===frozenExplorerCache){if(!depthSortedCache)drawFrozenExplorerCache(c,t);continue;}
   if(site===VEIL_GLAIVE_CHEST){if(!depthSortedCache)drawVeilGlaiveChest(c,t);continue;}
-  const opened=t.wildExploration?.opened.has(site.id);c.save();c.translate(x,y);c.scale(.35,.35);drawStarterChest(c,{x:0,y:0},opened?1:0);c.restore();
-  if((t.viewZoom||1)>.25){c.fillStyle='#ded5b2';c.font='11px system-ui';c.textAlign='center';c.fillText(site.name,x,y-100);c.textAlign='left';}
+  const opened=t.wildExploration?.opened.has(site.id);c.save();c.translate(x,y-(site.id==='jade-court'?rainwheelHeight(t.design,x,y):0));c.scale(.35,.35);drawStarterChest(c,{x:0,y:0},opened?1:0);c.restore();
+  if(site.id!=='jade-court'&&(t.viewZoom||1)>.25){c.fillStyle='#ded5b2';c.font='11px system-ui';c.textAlign='center';c.fillText(site.name,x,y-100);c.textAlign='left';}
  }
 }
 function drawMoonveilMapMark(c){

@@ -1,3 +1,5 @@
+import {drawAtlasLayer} from './observatory-atlas.mjs';
+import {drawMeteor} from './observatory-meteors.mjs';
 import {pixelLine} from './pixel-shapes.mjs';
 import {paintObservatoryHorizon} from './observatory-horizon-art.mjs';
 
@@ -203,7 +205,7 @@ function drawMeasuredStars(c, stars, camera, m, rad, night, fov, time, reducedMo
   if (night <= .02) return null;
   const gain = clamp((84 - fov) / 70);
   const magnitudeLimit = lerp(5.85, 8.2, gain) - (1 - night) * 4.5;
-  let target = null, nearest = .12;
+  let target = null, nearest = 2.4 / rad;
   for (const star of stars) {
     if (star.alt < 0 || star.mag > magnitudeLimit) continue;
     const vector = star.direction || direction(star.az, star.alt);
@@ -217,11 +219,8 @@ function drawMeasuredStars(c, stars, camera, m, rad, night, fov, time, reducedMo
     const magnitude = star.mag + Math.max(0, airMass - 1) * .18;
     if (magnitude > magnitudeLimit) continue;
     if (radial < nearest * nearest) {
-      const selectionGap = Math.sqrt(radial) + (star.name ? 0 : .028);
-      if (selectionGap < nearest) {
-        nearest = selectionGap;
-        target = {...star, name: star.name || `HIP ${star.id}`, screen};
-      }
+      nearest = Math.sqrt(radial);
+      target = {...star, name: star.name || `HIP ${star.id}`, screen};
     }
     const x = m + screen.x * rad, y = m + screen.y * rad;
     const shade = star.color || '#e4efff';
@@ -256,7 +255,7 @@ function drawMoon(c, x, y, radius, phase, angle) {
 
 function drawBodies(c, bodies, sun, camera, m, rad, skyTone, fov, starTarget) {
   const solar = sun && camera.project(sun);
-  let target = starTarget, nearest = starTarget ? Math.hypot(starTarget.screen.x, starTarget.screen.y) : .12;
+  let target = starTarget, nearest = starTarget ? Math.hypot(starTarget.screen.x, starTarget.screen.y) : 2.4 / rad;
   for (const body of bodies) {
     if (body.alt < 0) continue;
     const screen = camera.project(body);
@@ -346,7 +345,7 @@ function dial(c, m, r, bearing, illustratedBezel) {
 }
 
 export function renderObservatoryEyepiece(canvas, sky, {
-  az = 180, alt = 32, fov = 76, time = 0, showLines = true, reducedMotion = false, illustratedBezel = false,
+  az = 180, alt = 32, fov = 76, time = 0, showLines = true, reducedMotion = false, illustratedBezel = false, atlasOpacity = 0, meteor = null,
 } = {}) {
   const targetContext = canvas.getContext('2d');
   const diameter = Math.min(canvas.width, canvas.height);
@@ -364,12 +363,23 @@ export function renderObservatoryEyepiece(canvas, sky, {
   c.clip();
   const tone = atmosphere(c, m, rad, camera, sky?.sun?.alt ?? -27, sky?.sun?.az ?? az, az);
   let target = null, constellation = null;
+  let impact=false;
+  const region=sky?.regionAt?.(az,alt);
   if (scene) {
+    if(atlasOpacity>0)drawAtlasLayer(c,sky,scene,region?.symbol,camera,m,rad,atlasOpacity);
     constellation = drawConstellations(c, scene, camera, m, rad, tone.night, showLines);
     const starTarget = drawMeasuredStars(c, scene.stars, camera, m, rad, tone.night, fov, time, reducedMotion);
     target = drawBodies(c, scene.bodies, sky.sun, camera, m, rad, tone, fov, starTarget);
   }
+  impact=drawMeteor(c,meteor,camera,m,rad);
   paintObservatoryHorizon(c, camera, m, rad, tone.day, sky);
+  // Count the finale only when its flash survives the painted foreground.
+  if(impact){
+    const hit=camera.project(meteor);
+    const pixels=c.getImageData(Math.round(m+rad*hit.x)-3,Math.round(m+rad*hit.y)-3,7,7).data;
+    impact=false;
+    for(let i=0;i<pixels.length;i+=4)if(pixels[i]===255&&pixels[i+1]===232&&pixels[i+2]===177){impact=true;break;}
+  }
   if (!scene) px(c, m, m, 1, 1, INK);
   c.restore();
   dial(c, m, rad, az, illustratedBezel);
@@ -379,5 +389,6 @@ export function renderObservatoryEyepiece(canvas, sky, {
   targetContext.imageSmoothingEnabled = false;
   targetContext.drawImage(raster, Math.floor((canvas.width - diameter) / 2), Math.floor((canvas.height - diameter) / 2), diameter, diameter);
   targetContext.restore();
-  return {target, constellation};
+  const targetRegion=target&&sky?.regionAt?.(target.az,target.alt);
+  return {target,constellation:targetRegion||region||constellation,impact};
 }

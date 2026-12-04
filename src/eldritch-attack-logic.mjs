@@ -63,6 +63,7 @@ export function tickEldritchAttack(g,e,target,dt,targets=[target],defaults={}){
   if(e.eldritchWindup>aim.duration*.5){const d=distance(e,target)||1;aim.dx=(target.x-e.x)/d;aim.dy=(target.y-e.y)/d;aim.x=target.x;aim.y=target.y;}
   e.faceX=aim.dx;e.faceY=aim.dy;e.eldritchWindup=Math.max(0,e.eldritchWindup-dt);e.poseTime=Math.min(.38,(1-e.eldritchWindup/aim.duration)*.48);
   if(e.eldritchWindup===0){
+   g.onSound?.('endCastRise',e);
    if(s.shape==='dive'){
     const hits=[];for(const q of targets)if(distance(e,q)<=s.width&&visible(g,e,q)){hits.push(q.id);hit(g,e,q,s);}
     e.eldritchDash={dx:aim.dx,dy:aim.dy,remaining:s.duration,hits};e.eldritchStrike=s.duration;e.state='attack';e.poseTime=null;
@@ -81,6 +82,7 @@ export function tickEldritchAttack(g,e,target,dt,targets=[target],defaults={}){
  e.state='idle';e.animationAction='idle';
  if(enemyGroupBusy(g,e,target)&&!rooted&&d>160){const q=enemyGroupPosition(g,e,target,{backline:['lane','cone'].includes(s.shape)}),length=distance(e,q)||1;if(length>10){if(g.navigateEnemy)g.navigateEnemy(e,q,dt);else g.moveActor?.(e,(q.x-e.x)/length*(e.speed??40)*dt,(q.y-e.y)/length*(e.speed??40)*dt,!!s.fly);e.moving=true;}}
  if(e.cooldown<=0&&requestEnemyGroupTurn(g,e,target,{rush:s.shape==='dive'})){
+  if(['arcane_eye','watcher','evil_hand','spore','butterfly_dragon'].includes(e.kind))g.onSound?.('castRise',e);
   const duration=stats.windup||s.windup;e.eldritchWindup=duration;e.eldritchAim={targetId:target.id,x:target.x,y:target.y,dx:e.faceX,dy:e.faceY,duration,range:s.range,width:s.width};
   e.cooldown=(stats.strikeCooldown||stats.diveCooldown||stats.rayCooldown||stats.gazeCooldown||stats.breathCooldown||stats.slamCooldown||stats.pounceCooldown||stats.lashCooldown||stats.burstCooldown||2.5)+duration;
   e.state='windup';e.animationAction=e.kind==='evil_hand'?'windup':s.clip;e.poseTime=0;

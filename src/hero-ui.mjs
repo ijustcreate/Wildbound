@@ -37,11 +37,12 @@ import {drawHunterPet} from './hunter-pet-render.mjs';
 import {drawWizardCardPortrait,wizardCardCollectionPopup} from './wizard-card-ui.mjs';
 import {wizardCardCount} from './wizard-card-collection.mjs';
 import {WIZARD_CARDS} from './wizard-cards.mjs';
+import {quidditchRecord} from './quidditch-records.mjs';
 import {drawStorageBackdrop,drawStorageChest,drawStorageLight,drawStorageDust} from './storage-art.mjs';
 import {storageVisualActor,nearbyStorageChest} from './storage-room.mjs';
 import {storageRoomLoot} from './room-loot-data.mjs';
 import {drawRoomLootItem,nearbyRoomLoot,roomLootPrompt} from './room-loot.mjs';
-import {privateStorageRoom,storageRoomRepresentative,storagePanelBox,storageRoomCamera} from './storage-view.mjs';
+import {privateStorageRoom,storageRoomRepresentative,storagePanelBox,storageRoomCamera,STORAGE_VIEW} from './storage-view.mjs';
 import {robotOnline,nearStorageRobot,ROBOT_REPAIR_SECONDS} from './storage-repair.mjs';
 import { drawPortal } from "./portal-art.mjs";
 import { shopPanel, drawVending } from "./shop-ui.mjs";
@@ -59,6 +60,31 @@ const el = (tag, text, cls) => {
 function itemDisplayName(item,def){
  if(def?.wizardCardCollection)return `${def.name} · ${wizardCardCount(item)} / ${WIZARD_CARDS.length}`;
  return stolenHeartName(item)||def?.name||'Empty slot';
+}
+function drawQuidditchBoardPortrait(canvas,game,player,animator){
+ if(!canvas||!animator)return;
+ const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height,t=performance.now()/1000;
+ c.clearRect(0,0,w,h);c.imageSmoothingEnabled=false;
+ const sky=c.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#293247');sky.addColorStop(.58,'#75516b');sky.addColorStop(1,'#d09a69');
+ c.fillStyle=sky;c.fillRect(0,0,w,h);
+ c.fillStyle='#927081';c.fillRect(0,17,w,16);c.fillRect(18,11,73,8);c.fillRect(126,8,83,10);
+ c.fillStyle='#d09a69';c.fillRect(24,28,83,7);c.fillRect(133,27,78,6);
+ c.fillStyle='#28352f';c.fillRect(0,60,w,22);c.fillRect(0,73,w,29);
+ c.fillStyle='#485347';for(let i=0;i<17;i++){const x=i*17;c.fillRect(x,63+(i%3)*3,10,3);c.fillRect(x+5,59+(i%4)*2,2,7);}
+ c.fillStyle='#d1b071';for(let i=0;i<13;i++)c.fillRect((i*29+8)%w,75+(i%3)*4,2,2);
+ c.fillStyle='#dcb970';for(const [x,y] of [[187,27],[204,34],[226,23]]){c.fillRect(x,y,2,17);c.fillRect(x-3,y+4,8,2);}
+ c.fillStyle='#f6d78c';const snitchX=216+Math.sin(t*2)*5,snitchY=28+Math.cos(t*2.3)*3;
+ c.fillRect(snitchX,snitchY,4,3);c.fillRect(snitchX-7,snitchY-3,6,2);c.fillRect(snitchX+5,snitchY-4,6,2);
+ c.fillStyle='#f3dfaa';for(let i=0;i<6;i++)c.fillRect(snitchX-18-i*5,snitchY+4+i%2*2,2,1);
+ c.strokeStyle='#d3ad6a';c.lineWidth=3;c.strokeRect(1.5,1.5,w-3,h-3);
+ c.strokeStyle='#584230';c.lineWidth=1;c.strokeRect(5.5,5.5,w-11,h-11);
+ c.globalAlpha=.16;c.fillStyle='#f4d8a3';for(let y=9;y<h-8;y+=11)for(let x=(y%3)*5;x<w-8;x+=23)c.fillRect(x,y,3,1);c.globalAlpha=1;
+ c.save();c.translate(w*.54,h*.61);
+ const actor={...player,kind:'player',sprite:player.sprite||'player',x:0,y:0,jumpHeight:20,groundHeight:0,
+  broomMount:{...(player.broomMount||{}),time:t},quidditchAltitude:20,moving:true,walking:false,movementGait:'run',
+  animationAction:'broom_ride',faceX:1,faceY:-.2,attack:0,charge:0,blocking:false};
+ animator.draw(c,actor,t,63);
+ c.restore();
 }
 function liveControllerFamily(player) {
   if (player?.device?.startsWith('pad:')) {
@@ -251,6 +277,7 @@ export class HeroUI {
         p.ui?.vendingView,p.ui?.vendingOrderId,
         p.ui?.shop==='robot'?JSON.stringify([p.inventory,owner?.robotStock]):'',
         p.ui?.shop==='merchant'?JSON.stringify([p.inventory,p.field?.favorites]):'',
+        p.ui?.quidditchBoard?JSON.stringify([p.ui.tab,p.ui.selection,quidditchRecord(p)]):'',
         p.ui?.notice,
         p.ui&&!p.ui.shop?salvageReason(p):'',
         p.ui?.tab,
@@ -279,6 +306,7 @@ export class HeroUI {
         if (p.ui?.shop === "vending")
           drawVending(panel.querySelector(".vending-canvas"), game, p);
         drawRobotPortrait(panel.querySelector(".robot-portrait"), game.time);
+        if(p.ui?.quidditchBoard)drawQuidditchBoardPortrait(panel.querySelector('.quidditch-board-portrait'),game,p,renderer?.animator||(this.roomAnimator||=new Animator()));
         if(p.ui?.shop==='npc-dialogue')drawNpcDialoguePortraits(panel,game,p,renderer?.animator||(this.roomAnimator||=new Animator()));
         continue;
       }
@@ -308,13 +336,14 @@ export class HeroUI {
       panel.classList.toggle('storage-shop',!!(privateStorageRoom(game,p)&&['robot','robot-intro','vending'].includes(p.ui?.shop)));
       panel.classList.toggle('robot-intro-session',p.ui?.shop==='robot-intro');
       panel.classList.toggle('vending-refresh',p.ui?.shop==='vending');
+      panel.classList.toggle('quidditch-board-session',!!p.ui?.quidditchBoard);
       panel.replaceChildren();
       panel.style.borderColor = p.color;
       const head = el(
         "header",
         controlled?`${controlled.name||controlled.kind} · CONTROLLED UNIT`:panel.classList.contains('inventory-workbench')?`${p.name} · LV ${p.level}`:p.name +
           " · " +
-          (p.ui?.shop === "merchant" ? "TRADING POST" : p.ui?.storage === "victory" ? "VICTORY SPOILS" : wellForPlayer(game,p)?(wellForPlayer(game,p).mausoleum?'MAUSOLEUM CRYPT':WELL_TITLE.toUpperCase()):p.room === "temple-upper" ? "UPPER SANCTUM" : p.room ? "THE BETWEEN" : "BACKPACK") +
+          (p.ui?.shop === "merchant" ? "TRADING POST" : p.ui?.storage === "victory" ? "VICTORY SPOILS" : wellForPlayer(game,p)?(wellForPlayer(game,p).mausoleum?'MAUSOLEUM CRYPT':WELL_TITLE.toUpperCase()):p.room === "temple-rain-crown" ? "RAIN CROWN" : p.room === "temple-upper" ? "ECHO ARCHIVE" : p.room ? "THE BETWEEN" : "BACKPACK") +
           " · LV " +
           p.level,
       );
@@ -328,6 +357,7 @@ export class HeroUI {
       progressRow.append(el('span',(p.coins||0)+' GOLD','coin-balance'),xp);
       if(panel.classList.contains('private-storage-room')){head.textContent=p.name+' · STORAGE';panel.append(head);}
       else if(['robot','robot-intro','vending'].includes(p.ui?.shop)){head.textContent=p.ui.shop==='vending'?'BETWEEN-MART':'SCRAP-9';panel.append(head);if(p.ui.shop!=='robot-intro')panel.append(el('span',(p.coins||0)+' GOLD','shop-wallet'));}
+      else if(p.ui?.quidditchBoard)panel.append(head);
       else if(p.ui?.shop!=='merchant')panel.append(head,progressRow);
       const button = (text, action, fn) => {
         const b = el("button", text);
@@ -390,6 +420,41 @@ export class HeroUI {
           ),
         );
         }
+      } else if(p.ui?.quidditchBoard){
+        const ui=p.ui,stats=quidditchRecord(p),root=el('section','','quidditch-board-ui');
+        root.setAttribute('role','region');root.setAttribute('aria-label','Quidditch bulletin board and personal record');
+        const tabs=el('nav','','quidditch-board-tabs');
+        for(const [id,label] of [['record','PLAYER RECORD'],['posts','PITCH NOTICES']]){
+          const tab=button(label,'panel:'+id,()=>game.inventoryAction(p,'panel:'+id));
+          tab.classList.toggle('selected',ui.tab===id);tab.setAttribute('aria-pressed',String(ui.tab===id));tabs.append(tab);
+        }
+        root.append(tabs);
+        if(ui.tab==='posts'){
+          const posts=el('div','','quidditch-postings');
+          for(const [tag,title,body,ink] of [
+            ['MATCH DAY','OPEN PRACTICE','Borrow a broom at the rack. Keep your eyes up and mind the Bludgers.','#bd8b50'],
+            ['SEEKER WANTED','GOLD IN THE AIR','The Snitch has been seen circling above the western hoops. Quick eyes welcome.','#d8b356'],
+            ['TEAM NOTICE','KEEPER TRIALS','Three clean stops earns a place on the Violet practice roster. Speak to the coach.','#9a7abe'],
+            ['PITCH RULES','RETURN THE BALLS','Bring a caught Snitch to your stand. Quaffle shots through the rings add one point.','#718a65'],
+          ]){const note=el('article','','quidditch-post');note.style.setProperty('--post-ink',ink);note.append(el('small',tag),el('strong',title),el('p',body));posts.append(note);}
+          root.append(posts);
+        }else{
+          const flyer=el('div','','quidditch-flyer');
+          const portrait=el('canvas','','quidditch-board-portrait');portrait.width=260;portrait.height=102;portrait.setAttribute('aria-label',p.name+' riding a broom in the player newspaper portrait');
+          flyer.append(portrait,el('div','THE PITCH GAZETTE · PLAYER PROFILE','quidditch-flyer-kicker'),el('strong',p.name,'quidditch-flyer-name'),el('span',`${stats.gamesWon} won · ${stats.gamesLost} lost`,'quidditch-flyer-record'));
+          root.append(flyer);
+          const rows=[
+            ['Games won',stats.gamesWon],['Games lost',stats.gamesLost],['Snitch caught',stats.snitchesCaught],['Bludger hits',stats.bludgerHits],
+            ['Quaffle goals',stats.goals],['Snitch stolen',stats.snitchesStolen],['Pitch flight',`${Math.round(stats.distanceFlown)} px`],
+            ['Flight per game',`${Math.round(stats.distanceFlown/Math.max(1,stats.gamesStarted))} px`],
+          ];
+          const grid=el('div','','quidditch-stat-grid');
+          rows.forEach(([label,value],index)=>{const row=el('div','','quidditch-stat');row.classList.toggle('selected',ui.selection===0&&index===ui.row);row.append(el('span',label),el('strong',String(value)));grid.append(row);});
+          root.append(grid,el('p','Distance counts while mounted on a broom on this pitch. Flight average includes matches started.','quidditch-board-footnote'));
+        }
+        const names=controllerButtonNames(liveControllerFamily(p));
+        root.append(el('p',`${p.device==='keyboard'?'↑ / ↓ switch page · Enter select · Esc close':'D-pad ↑ / ↓ switch page · '+names[0]+' select · '+names[1]+' close'}`,'quidditch-board-help'));
+        panel.append(root);
       } else if(p.ui?.shop==='npc-dialogue'){
         panel.npcDialogueControls=this.controllerText(game,p);
         npcDialoguePanel(panel,game,p,button);
@@ -406,6 +471,7 @@ export class HeroUI {
         this.storagePanels(panel, game, p, button);
       }
       this.preview(panel, p, game.time,game);
+      if(p.ui?.quidditchBoard)drawQuidditchBoardPortrait(panel.querySelector('.quidditch-board-portrait'),game,p,renderer?.animator||(this.roomAnimator||=new Animator()));
       if(p.ui?.shop==='npc-dialogue')drawNpcDialoguePortraits(panel,game,p,renderer?.animator||(this.roomAnimator||=new Animator()));
       if (focus&&(!p.ui?.wizardCards||focus.startsWith('wizard-card-')))
         panel
@@ -432,6 +498,15 @@ export class HeroUI {
     if(renderer) {
       const area=openPlayArea(layout,bounds.width,bounds.height);
       renderer.uiPlayArea={x:area.x/Math.max(1,bounds.width),y:area.y/Math.max(1,bounds.height),width:area.width/Math.max(1,bounds.width)};
+      const invites = open.filter(p => p.ui?.flooInvite);
+      if (layoutChanged || invites.length !== renderer.flooPanelBounds?.length ||
+          invites.some(p => this.panels.get(p.id)?.splitLayoutChanged)) {
+        renderer.flooPanelBounds = invites.map(p => {
+          const box = this.panels.get(p.id).getBoundingClientRect();
+          return {x:(box.left-bounds.left)/bounds.width,y:(box.top-bounds.top)/bounds.height,
+            width:box.width/bounds.width,height:box.height/bounds.height};
+        });
+      }
     }
     for(const panel of this.panels.values()){
       if(panel.hero?.ui&&(panel.hero.ui.carry||(panel.hero.ui.socket||panel.hero.ui.bag||panel.hero.ui.split)&&!panel.tooltipAnchor?.closest('.inventory-popover'))){
@@ -1144,7 +1219,7 @@ export class HeroUI {
     if(privateStorageRoom(g,p)){
       const width=Math.max(1,(canvas.clientWidth||640)/2),height=Math.max(1,(canvas.clientHeight||480)/2),density=2*Math.min(2,globalThis.devicePixelRatio||1);
       const w=Math.round(width*density),h=Math.round(height*density);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
-      const camera=storageRoomCamera(g,p,width,height,renderer?.camera?.zoom||1.2),zoom=camera.zoom;
+      const camera=storageRoomCamera(g,p,width,height,Math.min(width/STORAGE_VIEW.width,height/STORAGE_VIEW.height)),zoom=camera.zoom;
       canvas.dataset.worldZoom=String(zoom);c.setTransform(density,0,0,density,0,0);c.fillStyle='#171426';c.fillRect(0,0,width,height);
       c.save();c.translate(width/2-camera.x*zoom,height/2-camera.y*zoom);c.scale(zoom,zoom);this.paintRoom(c,g,p,d,renderer);c.restore();return;
     }
@@ -1177,7 +1252,7 @@ export class HeroUI {
       "RETURN",
     );
     storageChestPoints().forEach(({x,y}, i) => {
-      const active=g.players.some(q=>q.room===d.id&&q.ui?.storage===i),near=Math.hypot(x-p.roomX,y-14-p.roomY)<50;
+      const active=g.players.some(q=>q.room===d.id&&q.ui?.storage===i),near=Math.hypot(x-p.roomX,y-p.roomY)<=50;
       drawStorageChest(c,x,y,i,active,near);c.fillStyle=near?'#edcd83':'#d4bd80';
       c.font = "8px monospace";
       c.textAlign = "center";
@@ -1187,7 +1262,7 @@ export class HeroUI {
           i,
         ).toUpperCase(),
         x,
-        y-42,
+        y-24,
         86,
       );
     });
@@ -1206,7 +1281,7 @@ export class HeroUI {
       robot.x,
       robot.y - 67,
     );
-    if(!online){c.fillStyle='#d5bd7a';c.font='6px monospace';c.fillText('OFFLINE · REPAIR',robot.x,robot.y+11);}
+    if(!online){c.fillStyle='#d5bd7a';c.font='6px monospace';c.fillText('OFFLINE · REPAIR',robot.x,robot.y+19);}
     if(p.robotRepair?.progress>0){c.fillStyle='#263d35';c.fillRect(robot.x-23,robot.y-54,46,5);c.fillStyle='#d9c081';c.fillRect(robot.x-22,robot.y-53,Math.max(1,Math.round(44*p.robotRepair.progress/ROBOT_REPAIR_SECONDS)),3);}
     c.save();
     c.translate(ROOM_STATIONS.vending.x-255,23+ROOM_STATIONS.vending.y-158);
@@ -1228,7 +1303,7 @@ export class HeroUI {
     );
     c.restore();
     const floorItems=storageRoomLoot(g,d);
-    for(const item of floorItems)drawRoomLootItem(c,item);
+    for(const item of floorItems)drawRoomLootItem(c,item,12,g.time);
     for (const q of g.players
       .filter((q) => q.room === d.id)
       .sort((a, b) => a.roomY - b.roomY)) {
@@ -1268,7 +1343,7 @@ export class HeroUI {
         continue;
       }
       const index=nearbyStorageChest(q);if(index<0)continue;
-      const x=[60,160,260][index],key=q.device==='keyboard'?'E':controllerButtonNames(liveControllerFamily(q))[3];
+      const x=storageChestPoints()[index].x,key=q.device==='keyboard'?'E':controllerButtonNames(liveControllerFamily(q))[3];
       c.fillStyle='#122b23';c.fillRect(x-36,22,72,17);c.strokeStyle='#d7bc78';c.lineWidth=1;c.strokeRect(x-36,22,72,17);
       c.fillStyle='#fff0c4';c.textAlign='center';c.font='bold 7px monospace';c.fillText(key+' · INTERACT',x,33);
     }

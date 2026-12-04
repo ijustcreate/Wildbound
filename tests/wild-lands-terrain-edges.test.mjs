@@ -179,3 +179,28 @@ test('Greyhaven’s outer cliff lip agrees with the native water mask around eve
   assert.equal(wetAt(wet.x,wet.y),true,`wet mask below edge ${i}`);
  }
 });
+
+
+test('worker-prepared scenery matches local draw order and collision after a partial region activation',()=>{
+ const worker=stationWorld(),local=stationWorld(),client=stationWorld();
+ worker.prepareWorkerRegions=true;
+ const broad={left:2400,top:-6300,right:4500,bottom:-4800};
+ nativeWildProps(worker,broad);
+ client.wildNativeWorlds=new Map();
+ const regionActivation=new Map();
+ for(const [key,source] of worker.wildNativeWorlds){
+  if(!source.prepared)continue;
+  const {cx,cy,biome,world,accepted,prepared}=source;
+  const record=structuredClone({cx,cy,biome,world:{terrain:world.terrain,seed:world.seed},accepted,props:accepted,prepared});
+  client.wildNativeWorlds.set(key,record);
+  regionActivation.set(key,record);
+ }
+ assert.ok([...regionActivation.values()].some(r=>r.accepted.length>32));
+ client.terrainStream={regionActivation};
+ const view=t=>nativeWildProps(t,broad).map(o=>o.id);
+ assert.deepEqual(view(client),view(local));
+ const narrow={left:2950,top:-5650,right:3030,bottom:-5580};
+ assert.deepEqual(nativeWildProps(client,narrow).map(o=>o.id),nativeWildProps(local,narrow).map(o=>o.id));
+ const cells=t=>[...t.nativeCollision].map(([key,props])=>[key,props.map(p=>p.id).sort()]).sort(([a],[b])=>a.localeCompare(b));
+ assert.deepEqual(cells(client),cells(local));
+});

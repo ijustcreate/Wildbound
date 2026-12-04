@@ -3,6 +3,7 @@ export const QUIDDITCH_PITCH={left:7000,right:9000,top:4400,bottom:5820,cx:8000,
 export const QUIDDITCH_TRUNK={x:8000,y:5110};
 export const QUIDDITCH_RETURN={x:8000,y:5670};
 export const QUIDDITCH_RACK={x:7920,y:5600};
+export const QUIDDITCH_BOARD={x:8120,y:5590};
 export const QUIDDITCH_SCOREBOARD={x:9104,y:5535};
 export const QUIDDITCH_ARRIVAL={x:8000,y:5575};
 export const QUIDDITCH_SHOP_PORTKEY_LOCAL={x:76,y:-28};
@@ -21,7 +22,7 @@ export const PITCH_FLIGHT_MAX=128;
 
 export const quidditchTrunkVisible=match=>match?.phase!=='playing';
 const trunkFootprint={...QUIDDITCH_TRUNK,w:23,h:10};
-const pitchFixtures=[{...QUIDDITCH_RETURN,w:13,h:8},{...QUIDDITCH_RACK,w:25,h:9},
+const pitchFixtures=[{...QUIDDITCH_RETURN,w:13,h:8},{...QUIDDITCH_RACK,w:25,h:9},{...QUIDDITCH_BOARD,w:48,h:12},
  ...Object.values(QUIDDITCH_TEAMS).map(team=>({...team.home,w:14,h:9}))];
 
 export function quidditchFieldBlocked(x,y,r=0,height=0,match=null){

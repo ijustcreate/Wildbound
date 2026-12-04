@@ -20,9 +20,9 @@ const feedbackOrigin = 'https://wildbound-playtest-feedback.felix13.chatgpt.site
 const html = fs.readFileSync(webIndex, 'utf8')
   .replace('<head>', `<head>\n    <script src="src/web-storage.js"></script>\n    <meta name="wildbound-playtest-feedback" content="${feedbackOrigin}/api/feedback" data-version="${version}">`)
   .replace("connect-src 'self';", `connect-src 'self' ${feedbackOrigin};`)
-  .replace('<title>Wildbound — The Living Board</title>', `<title>Wildbound — The Living Board · v${version}</title>`);
+  .replace(/(<title>[^<]*)(<\/title>)/, (_, title, close) => title + ' \u00b7 v' + version + close);
 fs.writeFileSync(webIndex, html);
-for (const folder of ['src', 'assets', 'worlds']) fs.cpSync(path.join(root, folder), path.join(output, folder), {recursive: true});
+for (const folder of ['src', 'assets', 'worlds', 'vendor/claude-pxl']) fs.cpSync(path.join(root, folder), path.join(output, folder), {recursive: true});
 fs.mkdirSync(path.join(output, 'authored'));
 if (fs.existsSync(path.join(root, 'authored', 'rigs.json'))) fs.copyFileSync(path.join(root, 'authored', 'rigs.json'), path.join(output, 'authored', 'rigs.json'));
 fs.writeFileSync(path.join(output, '.nojekyll'), '');

@@ -50,7 +50,7 @@ export function useMysteryMachineKey(g,p,index,scene,available){
   }).find(point=>freeGround(g,point,heading)&&!cars.some(car=>car!==van&&car.scene===scene&&
     Math.hypot(car.x-point.x,car.y-point.y)<(car.h+height)*.48));
   if(!point){notice('The van needs a clear, dry patch of ground.');return true;}
-  const parked={...point,scene,heading,w:width,h:height,carryItem:MYSTERY_MACHINE_KEY,summonedBy:owner,groundOnly:true,
+  const parked={...point,scene,heading,w:width,h:height,carryItem:MYSTERY_MACHINE_KEY,summonedBy:owner,
     speed:0,maxSpeed:228,acceleration:140,reverseSpeed:78,coastDrag:2.25,engineOn:false,occupiedBy:null,seats:{},
     occupants:{},effects:null,wheelAngle:0,wheelRotation:0,braking:false};
   if(van)Object.assign(van,parked);

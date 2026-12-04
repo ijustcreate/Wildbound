@@ -158,6 +158,9 @@ body:has(> #observatory-dialog[open][data-mode=sky]) #play .game-title {
   white-space: nowrap;
 }
 .observatory-aim {
+  white-space: pre-line;
+  text-align: center;
+  line-height: 1.2;
   top: 55%;
   max-width: 56%;
   overflow: hidden;
@@ -192,7 +195,7 @@ body:has(> #observatory-dialog[open][data-mode=sky]) #play .game-title {
 }
 .observatory-dock {
   display: grid;
-  grid-template-columns: minmax(27px,1fr) minmax(0,max-content) minmax(27px,1fr);
+  grid-template-columns: auto minmax(0,max-content) 27px;
   align-items: center;
   gap: 5px;
   box-sizing: border-box;
@@ -209,6 +212,14 @@ body:has(> #observatory-dialog[open][data-mode=sky]) #play .game-title {
   border-bottom-color: #a86c39;
   border-radius: 4px;
   box-shadow: 0 0 0 1px #41281c, inset 0 0 0 1px #6c4730, 0 2px 4px #0b1018ad;
+}
+.observatory-dock .observatory-atlas-control {
+  grid-column: 1;
+  max-width: 82px;
+  padding: 2px 5px;
+  font-size: 10px;
+  line-height: 1.2;
+  touch-action: none;
 }
 .observatory-dock .observatory-context {
   grid-column: 2;
@@ -309,3 +320,13 @@ body:has(> #observatory-dialog[open][data-mode=sky]) #play .game-title {
 .observatory-dialog[data-pane-layout] .observatory-picker:has(.observatory-location-tools:not([hidden])) .observatory-city-list {
   max-height: clamp(40px, calc(var(--pane-height) - 276px), 335px);
 }
+.observatory-guide:not([hidden]) {
+ position:absolute; z-index:8; inset:50% auto auto 50%; transform:translate(-50%,-50%);
+ width:min(25rem,90%); max-height:84%; overflow:auto; box-sizing:border-box;
+ padding:1.1rem 1.3rem; border:2px solid #bd9658; border-radius:6px;
+ color:#f3ead3; background:#172922; box-shadow:0 4px 18px #000b; line-height:1.35;
+}
+.observatory-guide h3 {margin:0; color:#ffdf9a;font-size:1.4rem}
+.observatory-guide ol {padding-left:1.3rem}
+.observatory-guide li+li {margin-top:.4rem}
+.observatory-guide small {display:block;color:#cfbea1;margin-bottom:.7rem}

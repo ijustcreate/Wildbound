@@ -40,9 +40,10 @@ export function drawStationCargo(c,kind,x,y,time=0,lantern){
   if(drawSpriteStackProp(c,kind,x,y,time,style))return true;
   const glass=stationLanternGlass(style), palette=stationLanternPalette(style.color),gx=x+glass.x,gy=y+glass.y;
   const metal=`rgb(${palette.metal.join(',')})`,polish=`rgb(${palette.polished.join(',')})`;
-  const postTop=y-61;
+  const postTop=y-57;
   p([[-7,0],[-7,-4],[-4,-7],[-3,-11],[3,-11],[4,-7],[7,-4],[7,0]],metal);
-  r(x-3,postTop,6,55,metal);r(x-2,postTop+2,1,50,polish);
+  r(x-3,postTop,6,51,metal);r(x-2,postTop+2,1,45,polish);
+  r(x-4,y-12,8,2,polish);r(x-4,y-16,8,2,metal);
   r(Math.min(x,gx)-1,postTop,Math.abs(gx-x)+3,4,metal);r(gx-2,postTop+2,4,Math.max(3,gy-8-postTop),metal);
   r(gx-7,gy-8,14,17,'#403e31');r(gx-8,gy-10,16,4,'#aa8b59');r(gx-8,gy+6,16,4,'#aa8b59');
   r(gx-5,gy-5,10,11,`rgb(${palette.glass.join(',')})`);

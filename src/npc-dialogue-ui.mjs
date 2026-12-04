@@ -10,6 +10,7 @@ import {controllerButtonNames} from './controls.mjs';
 import {ITEMS} from './items.mjs';
 import {drawDivinationCrystalPortrait} from './hogwarts-divination-art.mjs';
 import {cameraSettings} from './multiplayer-camera.mjs';
+import {drawHoneyCat} from './honey-cat.mjs';
 
 const el = (tag, text = '', cls = '') => {
   const node = document.createElement(tag);
@@ -145,6 +146,7 @@ export function drawNpcDialoguePortraits(panel, g, p, animator) {
       c.save();c.imageSmoothingEnabled=false;c.translate(canvas.width/2,180);c.scale(4,4);
       drawDivinationCrystalPortrait(c,time,cameraSettings());c.restore();continue;
     }
+    if(!player&&p.ui.voidMoonveil){c.save();c.translate(canvas.width/2,canvas.height-27);c.scale(5.5,5.5);drawHoneyCat(c,{kind:'runebound_cat',runeboundCat:true,x:0,y:0,faceX:1,faceY:0,animationAction:'idle',forceEyesOpen:true},time);c.restore();continue;}
     if(!player&&source.dog&&p.ui.mysteryVisitor){
       const animationAction=['greeting','recruited'].includes(p.ui.node)?'wag':'idle';
       drawMysteryDog(c,{...source,x:canvas.width/2,y:canvas.height-57,faceX:1,faceY:1,animationAction},time,176);

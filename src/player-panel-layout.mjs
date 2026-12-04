@@ -94,7 +94,9 @@ export function planPlayerPanels(players, open, width, height, sizing = {}) {
     const cellHeight = (height - GAP * (occupants.length + 1)) / Math.max(1, occupants.length);
     for (let row = 0; row < occupants.length; row++) {
       const {player} = occupants[row];
-      const w = Math.max(1, Math.min(sizing.width?.(player) ?? panelWidth(player), railWidth));
+      // Stacked invitations leave their traveller a readable strip beside the replies.
+      const invitationWidth = player.ui?.flooInvite && !hasBoth && open.length > 1 ? width * .55 : railWidth;
+      const w = Math.max(1, Math.min(sizing.width?.(player) ?? panelWidth(player), railWidth, invitationWidth));
       const h = Math.max(1, Math.min(sizing.height?.(player) ?? (player.ui?.shop === 'npc-dialogue' ? 600 : player.ui?.shop === 'robot-intro' ? 510 : player.ui?.loot && ['victory', 'tv-victory'].includes(player.ui.storage) ? 520 : 800), cellHeight));
       const bottomDock = [2, 3].includes(occupants[row].index % SIDE_ORDER.length);
       const y = bottomDock && row === occupants.length - 1

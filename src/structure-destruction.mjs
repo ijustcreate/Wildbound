@@ -32,6 +32,7 @@ function index(g){
   if(s&&s.walls===h.walls&&s.doors===h.doors&&s.furniture===h.furniture&&s.count===count)return s;
   s={walls:h.walls,doors:h.doors,furniture:h.furniture,count,buckets:new Map()};
   for(const group of ['walls','doors','furniture'])for(const b of h[group]||[]){
+    if(b.destructible===false)continue;
     if(group==='furniture'&&(b.kind==='rug'||(b.wallMounted&&b.kind!=='wall_clock')))continue;
     // Keep editor libraries untouched: only the active level receives this metadata.
     b.destructionGroup=group;
@@ -225,7 +226,7 @@ export function drawBreakable(c,g,b,painter,style='default',{debris=true}={}){
   }
   let cache=rasters.get(b);
   const opened=b.kind==='wrapped_gift'||b.kind==='chest'?!!b.opened:'';
-  const key=style+':'+(painter.artRevision||0)+':'+debris+':'+(b.kind==='window'&&!b.sectionDamage?!!b.broken:false)+':'+opened+':'+(b.artTurn??0)+':'+modelDamage.join(',');
+  const key=style+':'+b.w+':'+b.h+':'+(painter.artRevision||0)+':'+debris+':'+(b.kind==='window'&&!b.sectionDamage?!!b.broken:false)+':'+opened+':'+(b.artTurn??0)+':'+modelDamage.join(',');
   if(!cache||cache.style!==key){
     if(cache){rasterPixels-=cache.pixels;cache.source.width=cache.canvas.width=1;rasters.delete(b);}
     const pixels=(b.w+sidePad*2)*(b.h+topPad+16);

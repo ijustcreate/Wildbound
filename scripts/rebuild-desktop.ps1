@@ -11,7 +11,9 @@ try {
       -not (Test-Path -LiteralPath 'node_modules/electron/dist/electron.exe' -PathType Leaf)) {
     throw 'Desktop dependencies are missing. Install Node.js/npm and run npm ci, then rerun this script.'
   }
-  $tests = @(Get-ChildItem -Path 'tests' -Filter '*.test.mjs' -File | ForEach-Object FullName)
+  # Keep argv compact; absolute paths can exceed Windows' process command limit
+  # as this suite grows, even though all tests are already under the repo root.
+  $tests = @(Get-ChildItem -Path 'tests' -Filter '*.test.mjs' -File | ForEach-Object { Join-Path 'tests' $_.Name })
   & node --test --test-concurrency=$TestConcurrency @tests
   if ($LASTEXITCODE -ne 0) { throw 'Tests failed. The desktop build was not replaced.' }
   & node scripts/package.cjs

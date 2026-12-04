@@ -8,7 +8,7 @@ export function storageRoomRepresentative(game,p){
 }
 export function storagePanelBox(game,p,bounds,rail){
  const shared=game.players.length>0&&game.players.every(q=>q.room===p.room);
- const maxWidth=shared?960:Math.max(1,Math.min(420,bounds.width*.32,rail.width));
+ const maxWidth=shared?598:Math.max(1,Math.min(420,bounds.width*.32,rail.width));
  const maxHeight=Math.max(1,Math.min(shared?760:rail.height,bounds.height-36));
  const width=Math.max(1,Math.min(maxWidth,bounds.width-36,(maxHeight-STORAGE_CHROME)*290/197+18));
  const height=Math.min(maxHeight,(width-18)*197/290+STORAGE_CHROME);

@@ -271,7 +271,7 @@ export function hogwartsPortraitSubjects(g,floor,view,animator){
 }
 
 function walkBlock(g,floor,x,y,radius){
-  if(!movingFloor(floor))return hogwartsCastleBlocked(floor,x,y,radius);
+  if(!movingFloor(floor))return hogwartsCastleBlocked(floor,x,y,radius,g.trainTest?.design);
   return !movingStairsWalkable(floor,x,y,radius,g.trainTest?.time??0);
 }
 

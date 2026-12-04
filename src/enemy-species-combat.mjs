@@ -7,7 +7,7 @@ import {tickJump,startJump} from './jumping.mjs';
 import {enemyQuiver,retrieveEnemyArrows} from './arrow-supplies.mjs';
 import {nearbyEnemyTrap,triggerEnemyTrap} from './enemy-traps.mjs';
 import {tickBananaAttack} from './enemy-banana.mjs';
-import {chargeRecoveryTime,openChargeCounter} from './counterattack.mjs';
+import {chargeContactRadius,chargeRecoveryTime,openChargeCounter} from './counterattack.mjs';
 import {forgetHiddenTarget} from './enemy-sight.mjs';
 import {patrolTickTock,TICK_TOCK_SCALE,tickTockTargets} from './tick-tock-crocodile.mjs';
 import {BATWOOD_EDGE} from './halloween-town-layout.mjs';
@@ -169,13 +169,15 @@ export function tickSpeciesCombat(g,e,dt,targets){
    s.rushContact??=s.hits.length>0;
    for(let k=0;k<steps&&!blocker;k++){
     const x=e.x,y=e.y;g.moveActor(e,s.dx*distance/steps,s.dy*distance/steps,base.fly);
-    if(Math.hypot(e.x-x,e.y-y)<distance/steps*.3){wall=!(beh.jump&&e.jumpHeight>0&&e.jumpVelocity>0);break;}
-    for(const q of targets)if(!s.hits.includes(q.id)&&Math.hypot(q.x-e.x,q.y-e.y)<base.width&&clearShot(g,e,q)){
+    const stopped=Math.hypot(e.x-x,e.y-y)<distance/steps*.3;
+    for(const q of targets)if(!s.hits.includes(q.id)&&Math.hypot(q.x-e.x,q.y-e.y)<chargeContactRadius(e,q,e.kind==='snake'?Math.max(base.width,26):base.width)&&clearShot(g,e,q)){
      s.hits.push(q.id);const hp=q.hp,impact=g.hurt(q,e.damage,e,{charge:true});
      if(impact==='caught'){blocker=q;break;}
      if(impact==='hit'||impact==='blocked')s.rushContact=true;
      if(e.kind==='tsetse'&&q.hp<hp&&q.hp>0)q.sleeping=Math.max(q.sleeping||0,2);
     }
+    // Solid bodies can stop a rush on the same step that makes contact.
+    if(stopped){wall=!s.rushContact&&!(beh.jump&&e.jumpHeight>0&&e.jumpVelocity>0);break;}
    }
    e.moving=true;if(wall)s.remaining=0;
    if(wall)e.speciesWallMiss=true;

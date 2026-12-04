@@ -9,10 +9,10 @@ import {dismissHomesteadBoardResult,homesteadBoardSuction,homesteadBoardView} fr
 import {wildLandsSurfaceAt} from '../src/wild-lands-world.mjs';
 import {boardTableSupport} from '../src/board-table.mjs';
 
-function setup(){
+function setup(finalGame=false){
  const g=new Game(()=>.1,{deferWorld:true}),p=g.addPlayer('keyboard','Rowan'),q=g.addPlayer('pad:0','Rook');
  g.persist=()=>{};g.onSound=()=>{};
- assert.ok(enterWildLands(g,{persistent:true,homeStart:true}).ok);
+ assert.ok(enterWildLands(g,{persistent:true,homeStart:true,finalGame}).ok);
  const b=wildHomesteadBoardTable(g.trainTest.design),approach={x:b.x+32,y:b.y+56};
  Object.assign(p,approach);Object.assign(q,{x:b.x+106,y:b.y+56});
  g.eventDuration=1;
@@ -27,59 +27,37 @@ function roll(g,device,d1,d2){
 function step(g,n,inputs={}){for(let i=0;i<n;i++)g.update(.05,inputs);}
 const position=({x,y})=>({x,y});
 
-test('Physical Homestead table uses Classic dice with independent pawn state and roller-only portal across a mid-suction save',()=>{
+test('a five reveals a destination card, survives a mid-suction save and permits an optional tabletop jump',()=>{
  const {g,p,q,b,approach}=setup();
- assert.match(trainPrompt(g,p),/PLAY WILDBOUND/);
- assert.equal(boardTableSupport(g,b.x+32,b.y+16),16);
- assert.equal(g.blocked(b.x+32,b.y+16,8),true);
- assert.equal(g.blocked(approach.x,approach.y,8),false);
  const other=position(q);
- roll(g,p.device,1,4);
- assert.equal(homesteadBoardView(g,true).roll.total,5);
- assert.equal(g.roll,null);
- step(g,54,{keyboard:{x:1}});
- const rail=g.trainTest,s=rail.homesteadBoard;
- assert.equal(s.pawns[0].progress,5);
- assert.equal(p.progress,0);
- assert.deepEqual(position(p),approach);
- assert.deepEqual(position(q),other);
+ roll(g,p.device,2,3);
+ const s=g.trainTest.homesteadBoard;
+ Object.assign(s.pawns[0],{progress:9,boardProgress:9});
+ Object.assign(s.roll,{startProgress:9,targetProgress:14});
+ step(g,50);
+ assert.equal(s.pawns[0].progress,14);
+ assert.equal(s.event.cardId,s.portal.card.id);
+ assert.ok(homesteadBoardView(g,true).event.verse);
+ step(g,30);
  assert.equal(homesteadBoardView(g,true),null);
- const suction=homesteadBoardSuction(g);
- assert.equal(suction.playerId,p.id);
- assert.ok(suction.actorY<p.y&&suction.scale<.95);
- assert.equal(s.portal.encounter,true);
-
- const serialized=JSON.parse(JSON.stringify(saveSession(g))),live=restoreSession(serialized);
- const hero=live.players[0],friend=live.players[1],t=live.trainTest,home=t.homesteadBoard;
- live.random=()=>.1;live.persist=()=>{};live.onSound=()=>{};
- const {x,y}=s.portal;
- assert.deepEqual(position(home.portal),{x,y});
- step(live,12);
- assert.equal(home.portal,null);
- assert.deepEqual(position(hero),{x,y});
+ assert.equal(homesteadBoardSuction(g).playerId,p.id);
+ const live=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
+ live.persist=live.onSound=()=>{};
+ const [hero,friend]=live.players,board=live.trainTest.homesteadBoard;
+ step(live,20);
+ assert.ok(board.follow);
  assert.deepEqual(position(friend),other);
- assert.equal(wildLandsSurfaceAt(t.design,x,y),'grass');
- assert.equal(hero.swimming,false);
- assert.deepEqual(live.portalTransition.ids,[hero.id]);
- const serial=live.portalTransition.serial;
- step(live,36);
- assert.deepEqual(position(hero),{x,y});
- assert.equal(live.portalTransition.serial,serial);
- assert.ok(home.encounter);
- assert.equal(wildHomesteadAt(t.design,home.encounter.x,home.encounter.y,115),false);
- assert.equal(live.enemies.filter(e=>e.wildSpawnKey==='homestead-board-encounter'&&e.hp>0).length,1);
- assert.equal(home.roll,null);
- roll(live,hero.device,1,2);
- assert.equal(home.roll,null,'The teleported hero cannot roll remotely');
- Object.assign(friend,{x:b.x+32,y:b.y+56});
- roll(live,friend.device,1,2);
- assert.equal(home.roll.playerId,friend.id);
- step(live,88);
- assert.equal(home.roll,null);
- assert.match(trainPrompt(live,friend),/ROWAN’S TURN/);
- Object.assign(hero,approach);
- roll(live,hero.device,1,2);
- assert.equal(home.roll.playerId,hero.id);
+ assert.ok(Math.hypot(hero.x-approach.x,hero.y-approach.y)>200);
+ const quest=board.quests[0];
+ assert.deepEqual(quest.travelers,[hero.id]);
+ Object.assign(friend,{x:b.x+b.w/2,y:b.y+b.h/2,groundHeight:b.surfaceHeight});
+ step(live,1,{[friend.device]:{jump:true}});
+ assert.deepEqual(quest.travelers,[hero.id,friend.id]);
+ assert.ok(Math.hypot(hero.x-friend.x,hero.y-friend.y)<180);
+ live.trainTest.time=board.follow.until;
+ step(live,1);
+ assert.ok(!board.follow&&board.burst);
+ assert.equal(quest.card.id,s.event.cardId);
 });
 
 test('A pawn at the center calls Wildbound at the table and may start a fresh local board',()=>{
@@ -92,8 +70,12 @@ test('A pawn at the center calls Wildbound at the table and may start a fresh lo
  assert.equal(s.pawns[0].progress,48);
  assert.match(trainPrompt(g,p),/CALL WILDBOUND/);
  const before=position(p);
- roll(g,p.device,1,2);
+ step(g,10,{[p.device]:{interact:true}});step(g,2);
+ assert.equal(s.finale.hold,0);
+ assert.equal(s.winnerId,undefined);
+ step(g,24,{[p.device]:{interact:true}});
  assert.equal(s.winnerId,p.id);
+ step(g,36);
  assert.deepEqual(position(p),before);
  assert.equal(g.phase,'play');
  assert.equal(g.trainTest,t);
@@ -122,7 +104,7 @@ test('a saved Trail 35 result dismisses from the reassigned roller controller an
  assert.equal(s.roll.total,9);
  assert.equal(dismissHomesteadBoardResult(g),false,'dice and pawn movement cannot be skipped');
  step(g,73);
- assert.deepEqual(s.event,{name:'TRAIL 35',tip:'9 rolled'});
+ assert.ok(s.event.cardId&&s.event.verse&&s.event.tip);
  assert.equal(s.roll.resolved,true);
 
  const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
@@ -157,4 +139,23 @@ test('holding Interact through a roll leaves the result visible until a fresh in
  assert.equal(dismissHomesteadBoardResult(close.g),true);
  assert.equal(dismissHomesteadBoardResult(close.g),false);
  assert.equal(close.s.pawns[0].progress,35);
+});
+
+test('Final Game mode test opens the shared ward on arrival and reveals two separate islands',()=>{
+ const {g,p,q}=setup(true),t=g.trainTest,ward=t.finalGame,friend=position(q);
+ q.x+=2200;step(g,1);
+ assert.ok(Math.hypot(q.x-friend.x,q.y-friend.y)<180);
+ assert.equal(g.enemies.filter(e=>e.allyOwner==null&&!e.friendly).length,0);
+ roll(g,p.device,2,3);step(g,51);
+ assert.equal(ward.opened,false);assert.equal(t.homesteadBoard.portal.card.id,'final-first-hunt');
+ assert.ok(g.enemies.some(e=>e.kind==='lion'&&e.fromWildboundBoard));
+ step(g,66);
+ assert.equal(ward.opened,true);
+ assert.ok(Math.hypot(p.x-q.x,p.y-q.y)>900);
+ assert.ok(ward.cells[Math.floor(p.x/112)+','+Math.floor(p.y/112)]);
+ assert.ok(!ward.cells[Math.floor((p.x+q.x)/224)+','+Math.floor((p.y+q.y)/224)]);
+ assert.ok(g.enemies.filter(e=>e.fromWildboundBoard).length>=4);
+ const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
+ assert.equal(restored.trainTest.finalGame.opened,true);
+ assert.deepEqual(restored.trainTest.finalGame.cells,ward.cells);
 });

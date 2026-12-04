@@ -1,3 +1,4 @@
+import {sampledUnitRoute} from './unit-route-spline.mjs';
 import {HOOK_LOOT,HOOK_SNACK,PARROT_CAGE,PARROT_CAGE_CHANCE,PIRATE_CREW} from './pirate-crew-data.mjs';
 import {PIRATE_CAVE_BERTH,PIRATE_SHIP_BERTH,PIRATE_SHIP_LAYOUT,movePirateShipPlayer,pirateShip,pirateShipLocal,syncPirateShipPlayer} from './pirate-ship.mjs';
 import {railwayLootAnchor} from './railway-loot.mjs';
@@ -6,6 +7,7 @@ import {samePirateCombatFloor} from './pirate-combat-floor.mjs';
 import {pirateWreckActors,recordWreckDefeat,tickPirateWreckCrew} from './pirate-wreck-crew.mjs';
 import {openTwilightMumble} from './twilight-npc.mjs';
 
+const activeDutyRoutes=new WeakMap();
 const byKey=new Map(PIRATE_CREW.map(spec=>[spec.key,spec]));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const captainWin='Young Pan wins again… but tell him the sea has a long memory.';
@@ -48,17 +50,25 @@ function toward(g,ship,actor,{x,y},speed,dt){
 
 function followDuty(g,ship,actor,spec,dt){
  actor.moving=false;actor.moveSpeed=0;actor.movementGait='idle';
- if(spec.route.length===1||g.time<(actor.waitUntil||0))return;
+ const authored=g.trainTest.liveCrewRoutes?.[spec.key];
+ const route=authored?sampledUnitRoute(authored.nodes,true):spec.route;
+ if(activeDutyRoutes.get(actor)!==authored){
+  if(authored)activeDutyRoutes.set(actor,authored);else activeDutyRoutes.delete(actor);
+  const ride=actor.pirateRide;
+  let best=Infinity;
+  route.forEach((p,i)=>{const d=p.level===ride.level?distance(p,ride):Infinity;if(d<best){best=d;actor.pathIndex=i;}});
+ }
+ if(route.length===1||g.time<(actor.waitUntil||0))return;
  if(g.players.some(p=>p.ui?.pirateCrew===actor.pirateRole&&samePirateCombatFloor(p,actor)&&distance(p,actor)<68))return;
- const ride=actor.pirateRide,target=spec.route[actor.pathIndex];
+ const ride=actor.pirateRide,target=route[actor.pathIndex%route.length];
  const wantsFloor=target.level!==ride.level;
  if(wantsFloor&&distance(ride,PIRATE_SHIP_LAYOUT.hatch)<32){
   Object.assign(ride,{x:target.x,y:target.y,level:target.level});
   syncPirateShipPlayer(g,actor);
- }else toward(g,ship,actor,wantsFloor?{x:PIRATE_SHIP_LAYOUT.hatch.x,y:PIRATE_SHIP_LAYOUT.hatch.y+18}:target,spec.speed,dt);
+ }else toward(g,ship,actor,wantsFloor?{x:PIRATE_SHIP_LAYOUT.hatch.x,y:PIRATE_SHIP_LAYOUT.hatch.y+18}:target,spec.speed||(authored?32:0),dt);
  if(actor.pirateRide.level===target.level&&distance(actor.pirateRide,target)<.5){
-  actor.pathIndex=(actor.pathIndex+1)%spec.route.length;
-  actor.waitUntil=g.time+(wantsFloor?.85:2.2+(actor.pathIndex%3)*.54);
+  actor.pathIndex=(actor.pathIndex+1)%route.length;
+  actor.waitUntil=target.betweenNodes?g.time:g.time+(wantsFloor?.85:2.2+(actor.pathIndex%3)*.54);
  }
 }
 

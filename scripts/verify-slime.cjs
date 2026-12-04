@@ -57,8 +57,8 @@ app.whenReady().then(async()=>{
     ac.save();ac.translate(cx,cy);drawSlime(ac,actor,clip.length*.55,slimeMotion);ac.restore();
    }
    const animPng=animCanvas.toDataURL('image/png').split(',')[1];
-   const studioButton=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Rig studio');
-   if(!studioButton)throw Error('Game Rig Studio button missing; boot='+window.wildboundBoot.error+'; buttons='+[...document.querySelectorAll('button')].map(b=>b.textContent.trim()).filter(Boolean).join('|'));
+   const studioButton=document.getElementById('lobby-studio');
+   if(!studioButton)throw Error('Game Studio entry missing');
    studioButton.click();
    const picker=document.querySelector('.ps-subject');if(!picker)throw Error('Rig Studio did not open');picker.value='slime';picker.dispatchEvent(new Event('change'));
    if(picker.value!=='slime'||!document.querySelector('.designer-dialog[open]'))throw Error('Slime subject failed in Rig Studio');

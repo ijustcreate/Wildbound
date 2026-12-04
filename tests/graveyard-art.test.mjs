@@ -61,9 +61,9 @@ test('emergence clips body below the dirt plane, passes a shifted copy and retur
     actor=a;assert.equal(ctx,c);assert.equal(time,1);assert.equal(size,64);assert.ok(c.calls.some(v=>v[0]==='clip'));
     ctx.fillRect(a.x,a.y,4,4);
   }),true);
-  assert.equal(actor.y,e.graveEmergence.origin.y+32);assert.notEqual(actor,e);assert.deepEqual(e,before);
+  assert.equal(actor.y,Math.round(e.graveEmergence.origin.y+64*(1-.5/.78)**2.3));assert.notEqual(actor,e);assert.deepEqual(e,before);
   const clip=c.calls.find(v=>v[0]==='rect');assert.equal(clip[2]+clip[4],e.graveEmergence.origin.groundY);
-  assert.ok(c.calls.filter(v=>v[0]==='pixel').length<=30);assert.equal(c.depth,0);
+  assert.equal(c.calls.filter(v=>v[0]==='pixel'&&['#a08a62','#6c5943'].includes(v.at(-1))).length,12,'one flying clod per foreground dirt cluster');assert.equal(c.depth,0);
   assert.equal(drawGraveEmergence(canvas(),{},0,64),false);
   const c2=canvas();assert.equal(drawGraveEmergence(c2,original,0,64,()=>assert.fail('body still entirely buried')),true);
   assert.equal(c2.depth,0);

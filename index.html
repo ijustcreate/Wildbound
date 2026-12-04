@@ -128,7 +128,7 @@
       <select id="map-mode" hidden><option value="bounded" selected>Bounded</option><option value="boundless">Boundless</option></select>
       <select id="environment" hidden><option value="random">Random · All ten maps</option><option value="forest">Forest</option><option value="desert">Desert</option><option value="ice">Ice</option><option value="house">House &amp; Yard</option><option value="temple">Jungle Temple</option><option value="beach">Beach</option><option value="graveyard">Graveyard</option><option value="swamp">Bayou Marsh</option><option value="caverns">Hollowdeep Caverns</option><option value="shadow">The Shadow Realm</option></select>
       <select id="dice-count" hidden><option value="1">One die · longer game</option><option value="2" selected>Two dice · faster game</option></select>
-    <select id="difficulty" hidden><option value="gentle">Gentle</option><option value="adventure" selected>Adventure</option><option value="wild">Wild</option></select>
+    <select id="difficulty" hidden><option value="gentle">Easy</option><option value="adventure" selected>Adventure</option><option value="wild">Hard</option></select>
       <button id="back-home" hidden>Back</button><div id="device-status" hidden></div>
     </main>
     <main id="play" class="screen">
@@ -169,6 +169,7 @@
           <button id="close-board" aria-label="Close board view">×</button>
         </div>
         <canvas id="board-closeup" width="560" height="380"></canvas>
+        <section id="wild-board-reveal" hidden><strong></strong><em></em><span></span><canvas width="20" height="20" aria-hidden="true"></canvas></section>
         <p id="board-caption">
           Figures walk every space. The jungle keeps moving.
         </p>
@@ -418,6 +419,7 @@
       </div>
       <div class="pause-actions">
         <button id="reassign-button" class="small-button full hidden">Use keyboard for disconnected player</button>
+        <button id="pause-drop-out" class="small-button full" hidden>Drop out of game</button>
         <button id="restart-button" class="small-button full">New expedition</button>
         <button id="quit-button" class="text-button full">Landing screen</button>
       </div>
@@ -495,6 +497,7 @@
             <section class="settings-option-card">
               <label class="check-row"><input id="cel-shading-toggle" type="checkbox" aria-describedby="cel-shading-help" /> Cel-shaded smoothing</label>
               <p id="cel-shading-help" class="subtle">Cutout shapes and smooth shared edges.</p>
+              <label class="check-row"><input id="reduced-world-resolution" type="checkbox" /> Render game canvas at 75% resolution</label>
               <label class="check-row"><input id="dynamic-shadows-toggle" type="checkbox" aria-describedby="dynamic-shadows-help" /> Dynamic world shadows</label>
               <p id="dynamic-shadows-help" class="subtle">Real-time shadows for simple blobs.</p>
               <h3 class="camp-group-title">WORLD GRID</h3>

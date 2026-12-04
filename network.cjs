@@ -33,7 +33,7 @@ class RoomTransport {
       s.on("message", (raw) => {
         try {
           const data = JSON.parse(raw);
-          if (["hello", "input", "action"].includes(data.type))
+          if (["hello", "input", "action", "board-vote"].includes(data.type))
             this.emit({ ...data, peer: id });
         } catch {}
       });

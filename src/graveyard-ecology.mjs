@@ -1,3 +1,4 @@
+import {hasCatTreat,offerCatTreat,followCatTreat} from './cat-treat.mjs';
 import {perchReleasedCritter} from './broom-pets.mjs';
 import {graveyardHash,graveyardBlocked,GRAVEYARD_SAFE_AREA} from './graveyard-world.mjs';
 import {fleeGhostCritter} from './ghost-fear.mjs';
@@ -123,6 +124,8 @@ export function tickGraveyardCritter(g,a,dt,time=0,target=null) {
   const cat=a.kind==='graveyard_cat';
   if(cat) {
     if(a.flee){fleeGraveyardCat(g,a,dt);return true;}
+    if(a.treatFollow&&followCatTreat(a,g.players.find(p=>p.id===a.treatFollow.owner&&p.hp>0&&!p.room),dt,g.time,
+      (x,y)=>!graveyardHabitat(g,a.kind,x,y)))return true;
     const owner=a.bondedOwner!=null?(g.players||[]).find(p=>p.id===a.bondedOwner&&p.hp>0&&!p.room):null;
     if(owner&&a.companionActive){a.idle='walk';target={x:owner.x-22,y:owner.y+22};}
     else target=null;
@@ -175,13 +178,14 @@ export function drawGraveyardEcology(ctx,g,layer='ground') {
 function drawGraveyardCatPrompt(c,g,animals){
   const p=(g.players||[]).filter(p=>p.hp>0&&!p.room&&!p.ui).sort((a,b)=>0)[0];if(!p)return;
   const cat=animals.filter(a=>a.kind==='graveyard_cat'&&!a.flee&&Math.hypot(a.x-p.x,a.y-p.y)<68).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0];if(!cat)return;
-  const fish=(p.inventory||[]).some(i=>i?.type==='caught_fish');const label=cat.bondedOwner===p.id?(cat.companionActive?'Gravemyst follows':'Interact · Pet'):cat.offerPlayer===p.id&&fish?'Interact · Offer Treat':fish?'Interact · Pet  ·  Offer Treat':'Interact · Pet';
+  const fish=(p.inventory||[]).some(i=>i?.type==='caught_fish');const label=hasCatTreat(p)&&cat.treatFollow?.owner!==p.id?'Interact · Give meat treat':cat.bondedOwner===p.id?(cat.companionActive?'Gravemyst follows':'Interact · Pet'):cat.offerPlayer===p.id&&fish?'Interact · Offer Treat':fish?'Interact · Pet  ·  Offer Treat':'Interact · Pet';
   c.save();c.font='bold 9px sans-serif';c.textAlign='center';const w=c.measureText(label).width+14;c.fillStyle='#17201de8';c.fillRect(cat.x-w/2,cat.y-35,w,17);c.strokeStyle='#c7b37d';c.lineWidth=1;c.strokeRect(cat.x-w/2,cat.y-35,w,17);c.fillStyle='#f0e3c2';c.fillText(label,cat.x,cat.y-23);c.restore();
 }
 
 export function interactGraveyardCat(g,p){
  if(!active(g)||g.phase!=='play'||g.paused||!p||p.hp<=0||p.room||p.ui)return false;
  const cat=spawnSurfaceEcology(g).filter(a=>a.kind==='graveyard_cat'&&!a.flee&&Math.hypot(a.x-p.x,a.y-p.y)<68).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0];if(!cat)return false;
+ if(offerCatTreat(g,p,cat))return true;
  const fishIndex=(p.inventory||[]).findIndex(i=>i?.type==='caught_fish');
  if(cat.bondedOwner===p.id){cat.companionActive=!cat.companionActive;cat.idle=cat.companionActive?'walk':'sit';g.message?.(cat.companionActive?"Gravemyst's Idol answers. The cat pads after you.":'The cat curls up beside you.');g.persist?.();return true;}
  if(fishIndex>=0&&cat.offerPlayer===p.id){

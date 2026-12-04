@@ -1,3 +1,5 @@
+import {drawZombie} from './zombie-motion.mjs';
+import {difficultyUnlocked,drawHardcorePedestal,drawFateAura} from './hardcore-characters.mjs';
 import {buildExpeditionMenu} from './expedition-menu.mjs';
 import {drawDeathSteps} from './death-steps.mjs';
 import {drawTracks} from './environment.mjs';
@@ -9,7 +11,7 @@ import {LOBBY_DESK_BELL,LOBBY_FLOOR} from './lobby-geometry.mjs';
 import {LOBBY_OUTSIDE,LOBBY_ROOM_ART_BOUNDS} from './lobby-room-art.mjs';
 import { Animator } from './animation.mjs';
 import {characterLightingFrame} from './character-lighting.mjs';
-import {resizeGameSurface,LOBBY_PLAYER_SIZE} from './render-settings.mjs';
+import {resizeGameSurface,LOBBY_PLAYER_SIZE,LOBBY_WORLD_SCALE,playCameraZoom} from './render-settings.mjs';
 import {drawLobbyBoard} from './lobby-board.mjs';
 import {drawLobbyMapTable,drawLobbyDifficultyTotem,drawLobbyDiceTray,drawLobbyExplorerStation,drawLobbyTargetLever,drawLobbyDeskBell,drawLobbyFireplace,drawLobbyHopFurniture,drawLobbyHopFurnitureShadow,drawLobbyPlayBall} from './lobby-prop-art.mjs';
 import {applyCelShading} from './cel-shading.mjs';
@@ -73,9 +75,9 @@ const LOOK_PRESETS = [
   { skin:'#d9ab76', shirt:'#9a638c', pants:'#49372d', shoes:'#272c35', hair:'mohawk', hairColor:'#d9d4ba' },
 ];
 const DIFFICULTY_DETAILS={
-  gentle:'Each hit deals 1 damage.',
-  adventure:'Enemies deal 35% less damage.',
-  wild:'Enemies deal full damage.',
+  gentle:'Easy. Enemy hits deal 1 HP. A zombie bite drains 6 more over 30 seconds.',
+  adventure:'Normal. Standard weapon damage and recovery. Enemy hits use 65% of damage remaining after armor. Zombie bites drain 15 HP over 3 seconds.',
+  wild:'Hard. Enemies deal full damage. Zombie bites drain 30 HP over 30 seconds.',
 };
 const MAP_DETAILS={
   swamp:'Old-growth bayou islands, winding rivers, boardwalks, and fireflies.',
@@ -104,8 +106,15 @@ export function moveLobbyCharacter(s,input,dt){
   // Use the same distance-to-gait conversion as Game.move in core.mjs.
   s.step+=moved*.13;
 }
-export function lobbyCamera(width,height){
+export function lobbyCamera(width,height,players=[]){
   const {left,top,right,bottom}=LOBBY_ROOM_ART_BOUNDS;
+  if(players.length){
+    const xs=players.map(p=>p.x),ys=players.map(p=>p.y),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+    const fit=Math.min(width/(maxX-minX+180),height/(maxY-minY+180));
+    const zoom=playCameraZoom(players,fit*LOBBY_WORLD_SCALE/2)*2/LOBBY_WORLD_SCALE;
+    const center=(min,max,start,end,half)=>half*2>=end-start?(start+end)/2:Math.max(start+half,Math.min(end-half,(min+max)/2));
+    return {x:center(minX,maxX,left,right,width/(2*zoom)),y:center(minY,maxY,top,bottom,height/(2*zoom)),zoom};
+  }
   const gutter=Math.min(10,Math.round(Math.min(width,height)*.012));
   const zoom=Math.min(Math.max(1,width-2*gutter)/(right-left),Math.max(1,height-2*gutter)/(bottom-top));
   return {x:(left+right)/2,y:(top+bottom)/2,zoom};
@@ -158,7 +167,7 @@ export class PlayableLobby {
     root.querySelector('.party-help').textContent=this.defaultHelp;
     this.canvas.onclick=e=>{
       const p=this.getGame().players.find(p=>p.device==='keyboard');if(!p)return;
-      const r=this.canvas.getBoundingClientRect(),view=lobbyCamera(r.width,r.height);
+      const r=this.canvas.getBoundingClientRect(),view=this.playView(r.width,r.height);
       const x=view.x+(e.clientX-r.left-r.width/2)/view.zoom,y=view.y+(e.clientY-r.top-r.height/2)/view.zoom;
       if(this.boardReadyMenuOpen||this.tvWildbound||this.television.players.has(p.id)||this.state.members.get(p.id)?.panel||p.room||p.lobbyDisconnected)return;
       const o=this.interactionFor(p);
@@ -291,16 +300,20 @@ export class PlayableLobby {
     const count=players.filter(p=>p.ready).length;
     this.root.querySelector('#party-status').textContent=players.length?`${count} / ${players.length} ready · Walk to an object to interact`:'Press Enter or a controller button to join';
   }
+  playView(width,height){
+    const members=this.getGame().players.filter(p=>!p.room&&!p.lobbyDisconnected).map(p=>this.state.members.get(p.id)).filter(s=>s?.spawned);
+    return lobbyCamera(width,height,members);
+  }
   positionPanels(){
     if(!this.panels)return;
     const players=this.getGame().players,open=players.filter(p=>this.nodes.has(p.id));
     const bounds=this.panels.getBoundingClientRect();
     if(!bounds.width||!bounds.height)return;
-    const canvasBounds=this.canvas.getBoundingClientRect(),view=lobbyCamera(canvasBounds.width,canvasBounds.height);
+    const canvasBounds=this.canvas.getBoundingClientRect(),view=this.playView(canvasBounds.width,canvasBounds.height);
     const viewportKey=[bounds.width,bounds.height,canvasBounds.left-bounds.left,canvasBounds.top-bounds.top,canvasBounds.width,canvasBounds.height].join('|');
     const resized=viewportKey!==this.panelViewportKey;
     const shortExpedition=p=>this.nodes.get(p.id)?.matches('.expedition-menu:not(.is-classic)');
-    const key=[viewportKey,players.length,...open.map(p=>`${p.id}:${this.state.members.get(p.id)?.panel}:${shortExpedition(p)}`)].join('|');
+    const key=[viewportKey,players.length,view.x,view.y,view.zoom,...open.map(p=>`${p.id}:${this.state.members.get(p.id)?.panel}:${shortExpedition(p)}`)].join('|');
     if(key===this.panelLayoutKey)return;
     this.panelViewportKey=viewportKey;
     const expeditionGrid=open.length>1&&open.every(p=>this.state.members.get(p.id)?.panel==='environment');
@@ -418,9 +431,12 @@ export class PlayableLobby {
   isPlayingTelevision(device){const player=this.getGame().players.find(p=>p.device===device);return !!player&&!!this.television?.players.has(player.id);}
   openBoardReadyMenu(player){
     if(this.state.flooTrip)return;
-    if(player)player.ready=false;
+    if(!this.boardReadyMenuOpen)this.state.invalidate(this.getGame().players);
+    else if(player)player.ready=false;
     this.state.countdown=null;this.boardReadyMenuOpen=true;
-    if(!this.boardReadyNode)this.renderBoardReadyMenu();
+    if(!this.boardReadyNode){
+      this.renderBoardReadyMenu();this.ballotNonce=crypto.randomUUID();this.inviteRoom?.(this.ballotNonce,this.getGame().wildsChoice);
+    }
     this.syncBoardReadyMenu();
   }
   closeBoardReadyMenu(){
@@ -457,12 +473,12 @@ export class PlayableLobby {
     };
     const difficulty=difficultySelect?.value||game.difficulty||'adventure';
     addSetting('difficulty','DIFFICULTY',difficultySelect?.selectedOptions?.[0]?.text||'Adventure',DIFFICULTY_DETAILS[difficulty]||DIFFICULTY_DETAILS.adventure,c=>this.drawDifficulty(c,difficulty,0,0,56));
-    const wildbound=!!game.houseWorldsEnabled,level=wildbound?'Wildbound worlds':levelSelect?.selectedOptions?.[0]?.text||'Forest';
-    const levelKey=wildbound?'house':levelSelect?.value||'forest';
-    addSetting('level','LEVEL',level,wildbound?'Travel from home to nine worlds.':MAP_DETAILS[levelKey]||'Explore this destination.',c=>this.drawMapIcon(c,levelKey,0,0,56));
+    const wildbound=!!game.houseWorldsEnabled,level=game.wildsChoice?(game.wildsChoice==='final'?'Final Game mode test':'The Wilds'):wildbound?'Wildbound worlds':levelSelect?.selectedOptions?.[0]?.text||'Forest';
+    const levelKey=game.wildsChoice?'forest':wildbound?'house':levelSelect?.value||'forest';
+    addSetting('level','LEVEL',level,game.wildsChoice?(game.wildsChoice==='final'?'Play Wildbound Together. The first portal opens the garden mist.':'Start together at the Homestead and explore on foot or by rail.'):wildbound?'Travel from home to nine worlds.':MAP_DETAILS[levelKey]||'Explore this destination.',c=>this.drawMapIcon(c,levelKey,0,0,56));
     const badges=document.createElement('div');badges.className='board-ready-badges';
     for(const [label,value,cls] of [
-      ['MAP MODE',modeSelect?.value==='boundless'?'Boundless':'Bounded','map-mode'],
+      ['MAP MODE',game.wildsChoice?'Shared Wilds':modeSelect?.value==='boundless'?'Boundless':'Bounded','map-mode'],
       ['DICE',diceSelect?.selectedOptions?.[0]?.text||'Two dice','dice-count'],
     ]){const badge=document.createElement('span');badge.className='board-ready-badge '+cls;badge.append(document.createElement('small'),document.createElement('strong'));badge.firstChild.textContent=label;badge.lastChild.textContent=value;badges.append(badge);}
     panel.append(settings,badges);
@@ -511,7 +527,7 @@ export class PlayableLobby {
     }
     const keyboard=game.players.find(p=>p.device==='keyboard'),pad=game.players.find(p=>p.device?.startsWith('pad:')),ready=panel.querySelector('.board-ready-confirm');
     ready.setAttribute('aria-label',`${[keyboard?'Enter':'',pad||!keyboard?ready.dataset.controllerKey:''].filter(Boolean).join(' or ')} · ${keyboard?.ready?'Cancel ready':'Confirm ready'}`);
-    ready.querySelector('.board-ready-action-label').textContent=keyboard?.ready?'Cancel ready':'Confirm ready';
+    ready.querySelector('.board-ready-action-label').textContent=keyboard?.ready?'Cancel ready':game.wildsChoice==='final'?'OK · Play Wildbound Together':game.wildsChoice?'OK · Explore The Wilds':'Confirm ready';
     ready.disabled=!game.players.some(p=>p.profileId&&!p.lobbyDisconnected);
     const back=panel.querySelector('.board-ready-back');
     back.setAttribute('aria-label',`${[keyboard?'Escape':'',pad||!keyboard?back.dataset.controllerKey:''].filter(Boolean).join(' or ')} · Back to lobby`);
@@ -544,9 +560,20 @@ export class PlayableLobby {
       const stage=document.createElement('div');stage.className='lobby-character-stage';
       const preview=document.createElement('canvas');preview.width=260;preview.height=208;stage.append(preview);panel.append(stage);
       panel._idlePreview={canvas:preview,hero:h||blankExplorerPreview()};this.paintIdlePreview(panel,this.practice.time);
-      const choice=h?button('‹  '+h.name+'  ›',()=>{s.choice++;this.renderPanel(p);}):null;if(choice)choice.dataset.cycle='character';
-      if(h){const level=document.createElement('span');level.className='lobby-level';level.textContent='LEVEL '+(h.level||1);choice.append(level);}
-      if(s.focus===null)s.focus=h?1:0;
+      if(h){
+        const row=document.createElement('div');row.className='lobby-explorer-cycle';panel.append(row);
+        const arrow=(label,direction)=>{
+          const control=button(label,()=>{s.choice+=direction;this.renderPanel(p);},row);
+          control.dataset.cycle='character';
+          control.setAttribute('aria-label',direction<0?'Previous explorer':'Next explorer');
+        };
+        if(heroes.length>1)arrow('‹',-1);
+        const summary=document.createElement('span');summary.textContent=h.name+(h.fate==='zombie'?' · Zombie':h.fate==='ghost'?' · Ghost':'');summary.setAttribute('aria-live','polite');
+        const level=document.createElement('span');level.className='lobby-level';level.textContent='LEVEL '+(h.level||1);
+        summary.append(level);row.append(summary);
+        if(heroes.length>1)arrow('›',1);
+      }
+      if(s.focus===null)s.focus=panel.querySelectorAll('button').length;
       if(h)button('Choose',()=>{
         if(!this.available(p).some(q=>q.id===h.id)){this.renderPanel(p);return;}
         this.profiles.assign(p,h);s.spawned=true;this.state.invalidate(this.getGame().players);this.close(p);this.refreshChoosers();this.onExplorerSelected(p);
@@ -575,7 +602,7 @@ export class PlayableLobby {
     }else if(s.panel==='create'){
       heading.textContent='New explorer';
       buildCreationMenu({panel,state:s,profiles:this.profiles,presets:LOOK_PRESETS,player:p,
-        onCreate:(name,look)=>{this.profiles.assign(p,this.profiles.create(name,look));s.creationName=null;s.spawned=true;this.state.invalidate(this.getGame().players);this.close(p);this.refreshChoosers();this.onExplorerSelected(p);},
+        onCreate:(name,look,hardcore)=>{this.profiles.assign(p,this.profiles.create(name,look,hardcore));s.creationName=null;s.spawned=true;this.state.invalidate(this.getGame().players);this.close(p);this.refreshChoosers();this.onExplorerSelected(p);},
         onBack:()=>{s.panel='choose';s.focus=null;this.renderPanel(p);}});
     }else if(s.panel==='board'){
       heading.textContent='Ready to begin?';
@@ -612,7 +639,12 @@ export class PlayableLobby {
     }else if(s.panel==='environment'){
       buildExpeditionMenu({panel,member:s,player:p,game:this.getGame(),select:document.getElementById('environment'),mode:document.getElementById('map-mode'),details:MAP_DETAILS,drawIcon:(...args)=>this.drawMapIcon(...args),highlight:()=>{if(panel.isConnected)this.highlight(p);},close:()=>this.close(p),accept:draft=>{
         const game=this.getGame();
-        if(draft.wilds)return this.startWilds(p,()=>this.close(p));
+        const choice=draft.wilds?(draft.finalGame?'final':'wilds'):null;
+        if(game.wildsChoice!==choice)this.state.invalidate(game.players);
+        game.wildsChoice=choice;
+        if(choice){
+          game.houseWorldsEnabled=false;this.close(p);this.refreshMapMenus();this.sync();return;
+        }
         const env=document.getElementById('environment'),mode=document.getElementById('map-mode');
         const environment=draft.wild?'house':draft.map,mapMode=draft.boundless?'boundless':'bounded';
         const modeChanged=game.houseWorldsEnabled!==draft.wild;
@@ -663,11 +695,12 @@ export class PlayableLobby {
         if(select.id==='environment')this.refreshMapMenus();else this.close(p);
       });if(s.panel==='difficulty'){
         b.classList.add('difficulty-choice');
+        b.disabled=!difficultyUnlocked(this.profiles,option.value);
         b.setAttribute('aria-label',`${option.text}. ${DIFFICULTY_DETAILS[option.value]}`);
         const icon=document.createElement('canvas');icon.width=40;icon.height=40;icon.className='difficulty-choice-icon';this.drawDifficulty(icon.getContext('2d'),option.value,0,0,40);
         const copy=document.createElement('span');copy.className='difficulty-choice-copy';
         const name=document.createElement('strong');name.textContent=(select.value===option.value?'✓ ':'')+option.text;
-        const detail=document.createElement('small');detail.textContent=DIFFICULTY_DETAILS[option.value];
+        const detail=document.createElement('small');detail.textContent=DIFFICULTY_DETAILS[option.value]+(b.disabled?' Play Adventure for one hour to unlock.':'');
         copy.append(name,detail);b.append(icon,copy);
       }else if(s.panel==='environment'){
         b.classList.add('map-choice');
@@ -933,6 +966,7 @@ export class PlayableLobby {
       const worldSeed=(this.television.seed+Math.imul(this.tvWorldRun,0x9e3779b9))>>>0;
       this.tvWildbound=new TvWildbound(party,worldSeed);
       this.tvWildbound.interactButton=game.mapping?.interact??3;
+      this.tvWildbound.onLand=(id,weight)=>this.sound?.(weight>.7?'arenaLandingHeavy':'arenaLandingSoft',party.find(p=>p.id===id));
       this.tvWildbound.onLoot=()=>this.getGame().persist();
       this.panels?.replaceChildren();
       this.showTvGuide(party);
@@ -943,7 +977,13 @@ export class PlayableLobby {
       if(!hud){hud=document.createElement('div');hud.className='lobby-pets';this.area.append(hud);}
       if(!hud.contains(document.activeElement)){hud.replaceChildren();for(const a of this.practice.players){const card=petCard(a);if(card){const owner=document.createElement('small');owner.textContent=a.name+"’s companion";card.prepend(owner);hud.append(card);}}}
     }
-    if(!this.tvWildbound&&!blocked&&this.state.tick(dt,players))this.start();
+    if(!this.tvWildbound&&!blocked&&this.state.tick(dt,players)){
+      const mode=this.getGame().wildsChoice;
+      if(mode)this.startWilds(players[0],()=>{},{finalGame:mode==='final'}).then(result=>{
+        if(result?.ok===false){this.state.started=false;this.state.invalidate(players);this.getGame().message?.(result.reason);}
+      });
+      else this.start();
+    }
     this.draw();
     this.area.querySelector('.lobby-countdown').textContent=this.state.countdown!==null?`The board opens in ${Math.max(1,Math.ceil(this.state.countdown))}…`:'';
   }
@@ -1003,8 +1043,10 @@ export class PlayableLobby {
   paintIdlePreview(panel,time){
     const view=panel._idlePreview;if(!view)return;
     const {canvas,hero}=view,c=canvas.getContext('2d');c.clearRect(0,0,canvas.width,canvas.height);c.imageSmoothingEnabled=false;
-    drawLobbyCastShadow(c,130,175,48,13);c.save();c.translate(130,174);c.scale(3.5,3.5);
-    drawPlayer(c,{...hero,stockExplorerPreview:true,faceX:0,faceY:1,bowVisualAngle:undefined,animationAction:'idle',moving:false,playerFrame:undefined},time);c.restore();
+    drawLobbyCastShadow(c,130,175,48,13);if(hero.hardcore)drawHardcorePedestal(c,130,174,96);c.save();c.translate(130,174);c.scale(3.5,3.5);
+    if(hero.fate==='ghost')c.globalAlpha=.52;
+    if(hero.fate==='zombie')drawFateAura(c,{...hero,x:0,y:0},time,48);
+    (hero.fate==='zombie'?drawZombie:drawPlayer)(c,{...hero,stockExplorerPreview:true,faceX:0,faceY:1,bowVisualAngle:undefined,animationAction:'idle',moving:false,playerFrame:undefined},time);c.restore();
   }
   draw(){
     for(const panel of this.nodes.values())this.paintIdlePreview(panel,this.practice.time);
@@ -1013,7 +1055,7 @@ export class PlayableLobby {
     const c=this.canvas.getContext('2d'),{w,h,scale}=resizeGameSurface(this.canvas,c);
     if(this.tvWildbound){this.tvWildbound.draw(c,w,h,this.animator);return;}
     // Fit the walls and interactive floor to the lobby canvas with a narrow outer gutter.
-    this.view=lobbyCamera(w*2,h*2);
+    this.view=this.playView(w*2,h*2);
     const view=this.view;this.labels=[];
     c.fillStyle=LOBBY_OUTSIDE;c.fillRect(0,0,w,h);
     c.translate(w/2,h/2);c.scale(view.zoom/2,view.zoom/2);c.translate(-view.x,-view.y);

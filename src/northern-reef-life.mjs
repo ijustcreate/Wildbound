@@ -2,7 +2,7 @@ import {pixelPolygon} from './pixel-shapes.mjs';
 import {northernAquariumRoute,squidWaterBlocked} from './northern-squid-water.mjs';
 
 const schools=[
- {x:6650,y:-4688,rx:116,ry:58,count:13,phase:.48,kind:'silverfish',size:.7},
+ {x:6810,y:-4688,rx:78,ry:54,count:13,phase:.48,kind:'silverfish',size:.7},
  {x:6900,y:-4510,rx:155,ry:85,count:20,phase:2.1,kind:'reedfish',size:.82},
  {x:7228,y:-4385,rx:151,ry:46,count:17,phase:1.18,kind:'silverfish',size:.83},
  {x:7560,y:-4388,rx:181,ry:79,count:23,phase:3.6,kind:'trout',size:.88},

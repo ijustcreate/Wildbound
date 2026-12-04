@@ -14,13 +14,13 @@ import {updateSwimSurface} from './swimming.mjs';
 
 export const TAMABLE_KINDS=['lion','wolf','bat','panther','tiger'];
 export const ADOPTABLE_SPIDER_KINDS=['spider','tarantula','jumping_spider'];
-const petKinds=new Set([...TAMABLE_KINDS,...ADOPTABLE_SPIDER_KINDS,'great_owl']);
+const petKinds=new Set([...TAMABLE_KINDS,...ADOPTABLE_SPIDER_KINDS,'great_owl','graveyard_cat']);
 export const playerHunterPets=p=>[p.hunterPet,p.ritualPet,activeScoobyPet(p)].filter(Boolean);
 export const hunterPets=g=>g.players.filter(p=>!p.room).flatMap(playerHunterPets);
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export function petRecord(pet){
  if(!pet||!petKinds.has(pet.kind))return null;
- const record=Object.fromEntries(['kind','name','collar','hp','maxHp','damage','speed','downedRemaining'].map(k=>[k,pet[k]]));
+ const record=Object.fromEntries(['kind','name','collar','hp','maxHp','damage','speed','downedRemaining','runeboundCat','voidFamiliar','ownerProfileId'].map(k=>[k,pet[k]]));
  for(const key of ['owlVariant','spiritGhost','ghost'])if(pet[key])record[key]=pet[key];
  if(pet.inventory?.some(Boolean))record.inventory=structuredClone(pet.inventory);
  if(Object.values(pet.equipment||{}).some(Boolean))record.equipment={...pet.equipment};
@@ -38,7 +38,7 @@ export function restoreHunterPet(record){
   downedRemaining:record.hp<=0?Math.max(0,Math.min(60,record.downedRemaining??60)):undefined,
   hunterPet:true,faction:'ally',equipment:{...record.equipment},inventory:structuredClone(record.inventory||[]),
   ...(record.equipmentSockets?{equipmentSockets:structuredClone(record.equipmentSockets)}:{}),
-  ...(record.spiritGhost?{spiritGhost:true,ghost:!!record.ghost}:{}),state:'idle',step:0,faceX:0,faceY:1,cooldown:0,
+  ...(record.spiritGhost?{spiritGhost:true,ghost:!!record.ghost}:{}),...(record.runeboundCat?{runeboundCat:true}:{}),...(record.voidFamiliar?{voidFamiliar:true}:{}),state:'idle',step:0,faceX:0,faceY:1,cooldown:0,
   ...(owl?{owlVariant:owl.variant,owlHeight:0,owlPhase:'perch',owlPhaseTime:0}:{})};
 }
 
@@ -203,6 +203,8 @@ export function tickHunterPets(g,dt,inputs={},followTrain,updateWater=updateSwim
  tickRitualPets(g,dt,followTrain);
  for(const p of g.players)for(const pet of [p.hunterPet,ensureScoobyPet(g,p)]){
   if(!pet)continue;
+  if(p.vehicleId&&p.vehicleId===g.trainTest?.voidSkiff?.id){Object.assign(pet,{skiffAboard:true,x:p.x,y:p.y});continue;}
+  delete pet.skiffAboard;
   const scooby=pet.kind==='scooby_doo';
   const flies=pet.kind==='bat'||!!pet.owlVariant;
   pet.hunterPet=true;pet.owner=p.id;pet.id??=g.nextId++;pet.equipment??={};pet.inventory??=[];
@@ -309,6 +311,8 @@ export function tickRitualPets(g,dt,followTrain){
   const equipment=p.controlMainLoadout?.equipment||p.equipment;
   if(![equipment?.hand1,equipment?.hand2].includes('ritual_dagger')||p.hp<=0){delete p.ritualPet;continue;}
   const pet=p.ritualPet??=Object.assign(restoreHunterPet({kind:'tiger',name:'Ghost Tiger',collar:p.color}),{id:g.nextId++,owner:p.id,spiritGhost:true,ritualPet:true,...(p.trainRide?{}:{x:p.x,y:p.y})});
+  if(p.vehicleId&&p.vehicleId===g.trainTest?.voidSkiff?.id){Object.assign(pet,{skiffAboard:true,x:p.x,y:p.y});continue;}
+  delete pet.skiffAboard;
   if(controlledUnit(g,p)===pet)continue;
   const inRailway=followTrain?.(p,pet);
   const finish=inRailway?null:companionMovement(pet,dt);
@@ -318,7 +322,7 @@ export function tickRitualPets(g,dt,followTrain){
   if(inRailway)continue;
   if(p.room){
    pet.roomX=p.roomX+24;pet.roomY=p.roomY+10;pet.faceX=p.faceX;pet.faceY=p.faceY;pet.moving=!!p.roomMoving;pet.step=(pet.step||0)+(pet.moving?dt*12:0);
-   const foe=(g.ghosts||[]).find(a=>a.wildTiger&&a.hp>0&&a.room===p.room&&(a.killedBy===p.id||a.attack>0)&&Math.hypot(a.roomX-p.roomX,a.roomY-p.roomY)<80);
+   const foe=(g.ghosts||[]).find(a=>(a.wildTiger||a.rainwright)&&a.hp>0&&a.room===p.room&&(a.killedBy===p.id||a.attack>0)&&Math.hypot(a.roomX-p.roomX,a.roomY-p.roomY)<80);
    if(foe&&pet.cooldown<=0){damageEnemy(foe,pet.damage,'spectral');pet.attack=.34;pet.cooldown=.85;}
    pet.state='hunt';pet.animationAction=pet.attack>0?'bite':null;continue;
   }

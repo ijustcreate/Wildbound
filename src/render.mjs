@@ -1,3 +1,7 @@
+import {groundLight,paintActorContact,lootHover} from './ground-contact-art.mjs';
+import {drawDepartedHeroes} from './hardcore-characters.mjs';
+import {drawSlimeTrail} from './slime-motion.mjs';
+import {renderedEnemyActors} from './editor-render-visibility.mjs';
 import {drawEnemyTelegraph} from './enemy-telegraphs.mjs';
 import {drawMoonwalkShards} from './wildbound-desktop-moonwalk.mjs';
 import {drawImperioWords} from './imperio.mjs';
@@ -73,7 +77,7 @@ import {drawPocketConsole,pocketConsoleSubject} from './holiday-console-prop.mjs
 import {WILD_FAUNA_KINDS} from './wild-fauna-data.mjs';
 import {clipRiverTile,drawDepthCorners} from './river-edges.mjs';
 import {drawSupplyChest} from './supply-chests.mjs';
-import {resizeGameSurface,PLAYER_RENDER_SIZE,creatureRenderSize,actorRenderSize} from './render-settings.mjs';
+import {resizeGameSurface,WALK_ZOOM,PLAYER_RENDER_SIZE,creatureRenderSize,actorRenderSize,applyWorldCamera} from './render-settings.mjs';
 import {drawMagicBolt} from "./magic-bolt-render.mjs";
 import {drawFriendshipHearts} from './friendship-hearts.mjs';
 import {drawJumanjiVines} from './jumanji-vines.mjs';
@@ -95,6 +99,7 @@ import {drawBowAim,drawPounceAim} from './bow-aim.mjs';
 import {viewCombatImpact} from './combat-impact.mjs';
 import {drawSinking} from './quicksand.mjs';
 import {QuicksandSurface} from './quicksand-surface.mjs';
+import {drawSunriseLight} from './sunrise-light.mjs';
 import {drawNightLight, drawNightStatus, enemyVisibility,enemySightOpacity} from './night-cycle.mjs';
 import {placePlayMap,registerPlayMap} from './play-map-layout.mjs';
 import {drawMysteryWorld,drawMysteryTracker} from './mysteries.mjs';
@@ -110,6 +115,7 @@ import {NIGHT_KINDS} from './night-rigs.mjs';
 import {drawTemple} from './temple.mjs';
 import {drawDestruction,airborneDestruction,drawDestructionFragment} from './structure-destruction.mjs';
 import {drawIceHints,iceSolid,iceBase,clipSnow,snowRim,drawSnowGround,snowAt,snowShadowFactor,drawWinterTile} from './ice-world.mjs';
+import {rainwheelHeight} from './rainwheel-site.mjs';
 import { drawFieldWorld } from "./field-art.mjs";
 import {drawExpansion,drawTreeWeb} from './expansion.mjs';
 import {overlookNorth} from './overlook-maze-layout.mjs';
@@ -147,7 +153,7 @@ import {WorldLightRenderer,propLightGeometry} from './world-lighting.mjs';
 import { drawBoard } from "./board.mjs";
 import {BOARD_TABLE,boardActorDepth,boardTableDepth} from './board-table.mjs';
 import {boardTableLegs} from './board-table-geometry.mjs';
-import { canSee, VISION } from "./adventure.mjs";
+import { canSee as playerCanSee, VISION } from "./adventure.mjs";
 import { ITEMS,canGive } from "./items.mjs";
 import { drawHazards, drawWeather } from "./hazards.mjs";
 import { rules } from "./definitions.mjs";
@@ -159,6 +165,7 @@ import { actorContact } from './contact-shadow.mjs';
 import {drawRealtimeWorldShadows,runtimeSun} from './realtime-shadows.mjs';
 import {emptyShadowMaps} from './realtime-shadows.mjs';
 import {daylight} from './night-cycle.mjs';
+import {worldPixelScale} from './render-settings.mjs';
 import {dynamicShadowsEnabled} from './shadow-settings.mjs';
 import {corpseCleanupProgress,corpseOpacity,drawCorpse,drawCorpseCleanup} from './corpse-pose.mjs';
 import {drawEmbeddedArrow,drawFlyingArrow,arrowVisualAngle,drawArrowTrail} from './embedded-arrow.mjs';
@@ -271,6 +278,8 @@ export function drawConstructHazardProjectiles(ctx,game){
   }
 }
 
+const canSee=(game,actor)=>game.liveEditView?.expand&&!actor.room||playerCanSee(game,actor);
+
 export class Renderer {
   constructor(canvas, assets) {
     this.canvas = canvas;
@@ -282,14 +291,14 @@ export class Renderer {
     setPixelFxPreviewActor({id:-42,sprite:'player',color:'#79d7ba',equipment:{hand1:'sword'},hp:100,moving:false,faceX:0,faceY:1},0,43);
     this.canopyAlpha = new Map();
     this.treeTierAlpha = new WeakMap();
-    this.camera = { x: CENTER, y: CENTER, zoom: 2.6 };
+    this.camera = { x: CENTER, y: CENTER, zoom: WALK_ZOOM };
     this.age = 0;
     this.groundChunks = new Map();
     this.actorQueue = [];
     this.decor = [];
     this.showLootDetails = false;
     this.dynamicShadows = dynamicShadowsEnabled();
-    this.pixelScale = 2;
+    this.pixelScale = worldPixelScale();
     this.viewport = { w: 1, h: 1 };
     this.uiPlayArea = {x: .5, y: .5, width: 1};
   }
@@ -335,14 +344,18 @@ export class Renderer {
     return {x:rect.left+x/w*rect.width,y:rect.top+y/h*rect.height};
   }
   drawCombatTelegraphs(game,w,h){const ctx=this.ctx;
+    if(!game.trainTest)drawDepartedHeroes(ctx,game,this.animator);
     for(const fx of game.effects||[])if(!fx.room&&fx.trainCar==null&&fx.swordPolish&&fx.swordPolish!=='impact')drawSwordCombatEffect(ctx,fx);
-    for(const e of game.enemies)drawEnemyTelegraph(ctx,e);
+    if(game.liveEditView?.enemies!==false)for(const e of game.enemies)drawEnemyTelegraph(ctx,e);
     drawImpGround(ctx,game);
     drawWildFaunaTells(ctx,game,p=>canSee(game,p)&&this.visible(p,w,h,90));
   }
   drawCombatGround(game,w,h,{omitTelegraphs=false,paintWaterDonors}={}){const ctx=this.ctx;
     this.waterInteractions ||= new WaterInteractionRenderer();
     this.waterInteractions.draw(ctx,game,this,w,h,paintWaterDonors);
+    for(const actor of renderedEnemyActors(game))if(actor.kind==='slime'&&!actor.room&&actor.oozeTrail?.length){
+      drawSlimeTrail(ctx,actor,game.time,p=>this.visible(p,w,h,18)&&(game.trainTest||canSee(game,p)));
+    }
     drawStarfall(ctx,game,(point,padding)=>this.visible(point,w,h,padding));
     drawEnergyBladeMarks(ctx,game,(point,pad)=>this.visible(point,w,h,pad));
     drawFlamingFootprints(ctx,game,(point,pad)=>this.visible(point,w,h,pad));
@@ -405,7 +418,7 @@ export class Renderer {
       const y = orb.y - 5 - (orb.z||0) + Math.sin(game.time * 3 + orb.id) * 1.2;
       const size=orb.amount>4?3:2;
       if(orb.attracted){ctx.strokeStyle='#80e5ef77';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(orb.x,y);ctx.lineTo(orb.x-(orb.vx||0)*.035,y-(orb.vy||0)*.035);ctx.stroke();}
-      ellipse(ctx, orb.x, orb.y + 3, size+1, 1, "#071b2377");
+      if(game.liveEditView?.shadows!==false)ellipse(ctx,orb.x,orb.y+3,size+2,1.5,'#89d8ed59');
       ellipse(ctx, orb.x, y, size+3, size+3, "#53b4ef33");
       ellipse(ctx, orb.x, y, size, size, "#647adc");
       ellipse(ctx, orb.x, y, size-1, size-1, "#83d8f0");
@@ -429,20 +442,20 @@ export class Renderer {
     for (const l of items) {
       if (!!l.railwaySurface!==attached) continue;
       const {x,y,railwayLootLift}=positionFor?.(l)||l;
-      const lootY=y-(railwayLootLift||0)+(l.quicksandSink||0)+(l.floatingBriefcase?Math.sin(game.time*3.2+l.id)*1.8:0);
+      const groundY=y-(railwayLootLift??rainwheelHeight(game.trainTest?.design,x,y))+(l.quicksandSink||0);
+      const lootY=groundY-lootHover(l,game.time);
       if (!this.visible({x,y:lootY}, w, h, 40)) continue;
       if (!canSee(game, l)) continue;
       if(l.quicksandHidden)continue;
-      ctx.fillStyle = "#07100d88";
-      ctx.beginPath();
-      ctx.ellipse(x, lootY + (l.embedded?1:6), l.embedded?3:9, l.embedded?1.5:4, 0, 0, Math.PI * 2);
-      ctx.fill();
+      if(game.liveEditView?.shadows!==false)paintActorContact(ctx,{
+        x,y:groundY+(l.embedded?1:5),rx:l.embedded?3:7,ry:l.embedded?1.5:2.6,alpha:.33
+      });
       const selected = selectedLoot.has(l);
       if (selected) {
         ctx.strokeStyle = "#f0d79d";
         ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.ellipse(x, lootY + 6, 12, 6, 0, 0, Math.PI * 2);
+        ctx.ellipse(x, groundY + 6, 12, 6, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
       if (l.embedded && l.type === "arrow") {
@@ -546,6 +559,10 @@ export class Renderer {
       }else if(fx.magicBolt){drawMagicBurst(ctx,fx);
       }else if(fx.particle==='bubbles'&&fx.swimDepth!==undefined){drawSwimBubbles(ctx,fx);
       }else if(fx.particle){drawParticleEffect(ctx,fx.particle,fx.x,fx.y,Math.max(0,fx.duration-fx.life),Number(fx.seed)||0);
+      } else if (fx.telequaryCircle) {
+        const pulse=.72+.28*Math.sin((fx.duration-fx.life)*18);ctx.save();ctx.globalAlpha=Math.max(0,fx.life/fx.duration)*.82;
+        ctx.lineWidth=3;ctx.setLineDash([10,7]);ctx.beginPath();ctx.ellipse(fx.x,fx.y,fx.radius*pulse,fx.radius*.48*pulse,0,0,Math.PI*2);ctx.stroke();
+        ctx.setLineDash([]);ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(fx.x,fx.y,fx.radius*.78*pulse,fx.radius*.38*pulse,0,0,Math.PI*2);ctx.stroke();ctx.restore();
       } else if (fx.text) {
         ctx.textAlign = "center";
         ctx.font = "bold 7px monospace";
@@ -584,8 +601,9 @@ export class Renderer {
     if(!sealCapture)warmWorldTravelArt(this,game);
     if(!sealCapture&&this.worldTravelArt)clearWorldTravelArt(this);
     if(game.phase==='sealing'&&!sealCapture){this.drawSeal(game,dt);return;}
+    const dynamicShadows=this.dynamicShadows&&game.liveEditView?.shadows!==false;
     // Frozen travel/sealing frames must not scan scenery for local lights.
-    this.animator.lighting=characterLightingFrame(game,null,{occluded:this.dynamicShadows});
+    this.animator.lighting=characterLightingFrame(game,null,{occluded:dynamicShadows});
     this.worldLights ||= new WorldLightRenderer();
     if(!sealCapture&&this.sealReady&&(this.sealReady.game!==game||this.sealReady.seed!==game.seed||game.phase!=='play')){this.sealReady.canvas.width=this.sealReady.canvas.height=1;this.sealReady=null;}
     if(!sealCapture&&this.sealGame){this.sealVortex?.clear();for(const key of ['sealAnchors','sealFrame','sealHouseBackdrop'])if(this[key]){this[key].width=this[key].height=1;this[key]=null;}this.sealGame=null;}
@@ -614,19 +632,21 @@ export class Renderer {
     const target = this.cameraOverride ? {...this.cameraOverride} : expeditionCameraTarget(game, w * Math.max(.15, playArea.width), h);
     if(!this.cameraOverride){target.x -= (playArea.x - .5) * w / target.zoom;
     target.y -= (playArea.y - .5) * h / target.zoom;}
+    if(game.liveEditView?.expand){
+      target.zoom*=game.liveEditView.zoom;
+      if(game.liveEditView.focus)Object.assign(target,game.liveEditView.focus);
+    }
     if (game.phase === "play" && game.openingBoard)
       Object.assign(this.camera, target);
     snapPortalCamera(this,game,target);
-    const k = 1 - Math.exp(-dt * (this.cameraOverride?this.cameraFollowSpeed:3));
+    const k = 1 - Math.exp(-dt * (this.cameraOverride?(this.cameraFollowSpeed??3):3));
     if(game.players.some(p=>!p.room))for (const v of ["x", "y", "zoom"])
       this.camera[v] += (target[v] - this.camera[v]) * k;
-    if(this.cameraOverride)this.camera.zoom=Math.max(cameraSettings().minZoom,this.camera.zoom);
+    if(this.cameraOverride)this.camera.zoom=Math.max(Math.min(cameraSettings().minZoom,target.zoom),this.camera.zoom);
     ctx.fillStyle = "#10271f";
     ctx.fillRect(0, 0, w, h);
     ctx.save();
-    ctx.translate(w / 2, h / 2);
-    ctx.scale(this.camera.zoom, this.camera.zoom);
-    ctx.translate(-this.camera.x, -this.camera.y);
+    applyWorldCamera(ctx,this.camera,w,h);
     const impactOffset=viewCombatImpact(game,this.camera,w,h,cameraSettings().reducedMotion);
     if(impactOffset.x||impactOffset.y)ctx.translate(impactOffset.x/this.camera.zoom,impactOffset.y/this.camera.zoom);
     if(game.phase==='play'&&game.openingBoard){
@@ -662,7 +682,7 @@ export class Renderer {
     this.grassField ||= new GrassFieldRenderer();
     this.shaderGrass=this.grassField.draw(ctx,game,this.camera,w,h,false,this.canvas);
     if(!this.shaderGrass)drawShadowGrassFallback(ctx,game,this.camera,w,h);
-    drawForestGround(ctx,game,p=>this.visible(p,w,h,160)&&(!this.lod||Math.abs(Math.floor(p.x+p.y))%(this.lod===1?2:4)===0),{dynamicShadows:this.dynamicShadows,shaderGrass:this.shaderGrass});
+    drawForestGround(ctx,game,p=>this.visible(p,w,h,160)&&(!this.lod||Math.abs(Math.floor(p.x+p.y))%(this.lod===1?2:4)===0),{dynamicShadows,shaderGrass:this.shaderGrass});
     drawShadowGroundFog(ctx,game,bridgeBounds,'base');
     drawForestSunlight(ctx,game,{left:this.camera.x-w/(2*this.camera.zoom),right:this.camera.x+w/(2*this.camera.zoom),top:this.camera.y-h/(2*this.camera.zoom),bottom:this.camera.y+h/(2*this.camera.zoom)},daylight(game)*(game.weather?.type==='monsoon'?.35:1));
     if(game.generatedEnvironment==='graveyard'){
@@ -674,7 +694,7 @@ export class Renderer {
       this.swampMist.prepare(game,game.time,this.camera,w,h);
       this.swampMist.draw(ctx,this.camera,w,h,false,true);
     }
-    if(this.dynamicShadows){
+    if(dynamicShadows){
       const cameraLeft=this.camera.x-w/(2*this.camera.zoom),cameraTop=this.camera.y-h/(2*this.camera.zoom);
       const minX=Math.floor(cameraLeft/1600),minY=Math.floor(cameraTop/1600),maxX=Math.floor((cameraLeft+w/this.camera.zoom)/1600),maxY=Math.floor((cameraTop+h/this.camera.zoom)/1600);
       const shadows = sharedWorldShadows
@@ -703,9 +723,9 @@ export class Renderer {
         }
       }
     }
-    if(this.dynamicShadows&&game.phase==='play')this.worldLights.drawGround(ctx,this.animator.lighting,(s,radius)=>this.visible(s,w,h,radius));
-    drawExpansion(ctx,game,(p,margin=64)=>this.visible(p,w,h,margin),{structuresOnly:true,lightPaint:this.dynamicShadows?(c,f,paint)=>this.worldLights.drawStructure(c,f,paint,this.animator.lighting):null});
-    drawTemple(ctx,game,this.animator,{lightPaint:this.dynamicShadows?(c,f,paint)=>this.worldLights.drawStructure(c,f,paint,this.animator.lighting):null});
+    if(dynamicShadows&&game.phase==='play')this.worldLights.drawGround(ctx,this.animator.lighting,(s,radius)=>this.visible(s,w,h,radius));
+    drawExpansion(ctx,game,(p,margin=64)=>this.visible(p,w,h,margin),{structuresOnly:true,lightPaint:dynamicShadows?(c,f,paint)=>this.worldLights.drawStructure(c,f,paint,this.animator.lighting):null});
+    drawTemple(ctx,game,this.animator,{lightPaint:dynamicShadows?(c,f,paint)=>this.worldLights.drawStructure(c,f,paint,this.animator.lighting):null});
     drawDestruction(ctx,game,p=>this.visible(p,w,h,80),{groundOnly:true});
     drawNpcQuestMarkers(ctx,game,p=>this.visible(p,w,h,100));
     drawBiomeAccents(ctx,game,p=>this.visible(p,w,h,120)&&(!this.lod||Math.abs(Math.floor(p.x+p.y))%(this.lod===1?2:4)===0));
@@ -746,8 +766,8 @@ export class Renderer {
       ) {
         if(['short_grass','tall_grass','grass'].includes(d.kind)&&vegetationBlocked(game,d.x,d.rootY??d.y+d.size*.4,Math.max(6,(d.size||20)*.35)))continue;
         ctx.save();const base=iceBase(d);clipSnow(ctx,game,d.x,base.y,d.size*2);
-        const paint=c=>this.decorationCache.draw(c,d,this.lod,pen=>drawProp(pen, d, ['mangrove','old_cypress','wither_tree','thorn_fan','witch_fern','shadow_bloom'].includes(d.kind)&&this.lod<2?game.time:this.lod?0:game.time,game,{dynamicShadows:this.dynamicShadows,shaderGrass:this.shaderGrass,spriteLibrary:this.assets.library}) ||this.assets.draw(pen,d.kind,d.x,d.y,d.size));
-        if(this.dynamicShadows)this.worldLights.drawProp(ctx,d,paint,this.animator.lighting);else paint(ctx);
+        const paint=c=>this.decorationCache.draw(c,d,this.lod,pen=>drawProp(pen, d, ['mangrove','old_cypress','wither_tree','thorn_fan','witch_fern','shadow_bloom'].includes(d.kind)&&this.lod<2?game.time:this.lod?0:game.time,game,{dynamicShadows,shaderGrass:this.shaderGrass,spriteLibrary:this.assets.library}) ||this.assets.draw(pen,d.kind,d.x,d.y,d.size),game,this.camera.zoom);
+        if(dynamicShadows)this.worldLights.drawProp(ctx,d,paint,this.animator.lighting);else paint(ctx);
         drawTreeWeb(ctx,d);ctx.restore();snowRim(ctx,game,d.x,base.y,d.size*.5);
       }
     this.drawCombatGround(game,w,h);
@@ -788,7 +808,7 @@ export class Renderer {
     for(const ghost of game.ghosts||[])if(!sealCapture&&!ghost.room){const shown=controlledPresentation(ghost);actors.push({...shown,isGhostActor:true,drawDepth:terrainActorDepth(game,shown,boardActorDepth(game,shown))});}
     const queued=new Set(actors.map(a=>a.id).filter(Boolean));
     for(const follower of game.followers||[])if(!sealCapture&&!follower.room&&!queued.has(follower.id)&&this.visible(follower,w,h,180)){const shown=controlledPresentation(follower);actors.push({...shown,drawDepth:terrainActorDepth(game,shown,boardActorDepth(game,shown))});}
-    for (const e of game.enemies){
+    for (const e of renderedEnemyActors(game)){
       if(e.kind==='chicken'&&e.carriedBy)continue;
       if(e.smokeMonsterRole){
         for(const part of smokeMonsterSubjects(e,(point,margin)=>this.visible(point,w,h,margin))){
@@ -860,6 +880,10 @@ export class Renderer {
         if(waterAt(game,a.x,a.y)==='water')drawWaterline(ctx,a,game.time,draw,{radius:13});else drawWaterActor(ctx,game,a,40,draw);
         if(a.anacondaIndex===0&&a.anacondaActor.faction==='ally')drawFriendshipHearts(ctx,a.anacondaActor,game.time,70);ctx.restore();continue;}
       if(a.isVictoryChest){drawVictoryChest(ctx,game);continue;}
+      if(game.liveEditView?.shadows!==false&&(a.isMerchant||a.isVillager||a.isQuestNpc||a.hunterPet===true&&!a.controlledBy)){
+        const npc=a.isMerchant?game.merchant:a;
+        if(!npc.swimming&&!npc.carriedBy)paintActorContact(ctx,actorContact(game,npc,43,true),groundLight(npc));
+      }
       if(a.isMerchant){drawMerchant(ctx,game,this.animator);continue;}
       if(a.isVillagerCampfire){drawVillagerCampfire(ctx,game,game.villageCampState.fire);continue;}
       if(a.isVillager){drawVillagerNpc(ctx,game,a,this.animator);if(a.isPlayer){ctx.save();ctx.strokeStyle=a.color;ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(a.x,a.y+10,18,6,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle=a.color;ctx.font='7px sans-serif';ctx.textAlign='center';if(game.players.length>1)ctx.fillText(a.name.toUpperCase(),a.x,a.y-48);ctx.restore();}continue;}
@@ -887,8 +911,8 @@ export class Renderer {
         this.canopyAlpha.set(alphaKey, alpha);
         ctx.save();
         ctx.globalAlpha = alpha;const base=iceBase(a);clipSnow(ctx,game,a.x,base.y,a.size*2);
-        const paint=c=>this.decorationCache.draw(c,a,this.lod,pen=>drawProp(pen,a.sourceProp||a,['mangrove','old_cypress','wither_tree','thorn_fan','witch_fern','shadow_bloom'].includes(a.kind)&&this.lod<2?game.time:this.lod?0:game.time,game,{dynamicShadows:this.dynamicShadows,shaderGrass:this.shaderGrass,spriteLibrary:this.assets.library}) ||this.assets.draw(pen,a.kind,a.x,a.y,a.size));
-        if(this.dynamicShadows)this.worldLights.drawProp(ctx,a,paint,this.animator.lighting);else paint(ctx);
+        const paint=c=>this.decorationCache.draw(c,a,this.lod,pen=>drawProp(pen,a.sourceProp||a,['mangrove','old_cypress','wither_tree','thorn_fan','witch_fern','shadow_bloom'].includes(a.kind)&&this.lod<2?game.time:this.lod?0:game.time,game,{dynamicShadows,shaderGrass:this.shaderGrass,spriteLibrary:this.assets.library}) ||this.assets.draw(pen,a.kind,a.x,a.y,a.size),game,this.camera.zoom);
+        if(dynamicShadows)this.worldLights.drawProp(ctx,a,paint,this.animator.lighting);else paint(ctx);
         drawTreeWeb(ctx,a);
         ctx.restore();snowRim(ctx,game,a.x,base.y,a.size*.5);
         continue;
@@ -904,7 +928,6 @@ export class Renderer {
         drawActorGameplayFx(ctx,game,actor,size,'front');
         continue;
       }
-      if(a.kind==='slime'&&a.oozeTrail?.length){ctx.save();for(const [i,mark] of a.oozeTrail.entries()){const age=Math.max(0,game.time-(mark.time||game.time)),alpha=Math.max(0,.18*(1-age/7));if(alpha<=0)continue;ctx.globalAlpha=alpha;ctx.fillStyle=({forest:'#7ab84a',desert:'#d39445',ice:'#6dc5df',temple:'#54a777',beach:'#43c7bb',graveyard:'#9a7ccb',house:'#c4779b'})[a.slimeBiome]||'#7ab84a';ctx.beginPath();ctx.ellipse(mark.x,mark.y+3,12+i*.6,5.5,0,0,Math.PI*2);ctx.fill();}ctx.restore();}
       const cleanupProgress=corpseCleanupProgress(a);
       if(cleanupProgress>=1)continue;
       ctx.save();
@@ -914,11 +937,11 @@ export class Renderer {
       const contact=actorContact(game,a,size,rigged);
       const floating=waterAt(game,a.x,a.y)==='water'&&!a.holidayReindeer&&!reindeerFrostAt(game,a.x,a.y)&&!(a.jumpHeight>0)&&!(a.groundHeight>0);
       const snowShadow=snowShadowFactor(game,a.x,a.y);
-      if(!a.carriedBy&&!this.dynamicShadows){
+      if(game.liveEditView?.shadows!==false&&!a.carriedBy&&(!dynamicShadows||!player||groundLight(a))){
         const alpha=a.swimming||floating?0:contact.alpha*snowShadow*corpseOpacity(cleanupProgress)*(1-Math.min(1,(a.sink||0)/48));
-        if(alpha>0)ellipse(ctx,contact.x,contact.y,contact.rx,contact.ry,`rgba(9,28,22,${alpha})`);
+        if(alpha>0)paintActorContact(ctx,contact,groundLight(a),alpha/contact.alpha);
       }
-      if(this.dynamicShadows&&player&&!floating&&!a.swimming&&!(a.jumpHeight>1)){
+      if(dynamicShadows&&player&&!floating&&!a.swimming&&!(a.jumpHeight>1)){
         if(playerMotion.locomotionRevision>=1){
           this.animator.locomotionHistory??=new LocomotionHistory();
           const presentation=this.animator.locomotionHistory.sample(a,game.time,playerAction(a),playerFrame(a,game.time));
@@ -1220,7 +1243,7 @@ export class Renderer {
     drawShadowPropContacts(ctx,game,bridgeBounds);
     drawRealmAtmosphere(ctx,game,bridgeBounds);
     if(!sealCapture){
-      const visibleGame=Object.create(game);visibleGame.enemies=game.enemies.filter(e=>!e.room&&canSee(game,e)&&this.visible(e,w,h,120));
+      const visibleGame=Object.create(game);visibleGame.enemies=renderedEnemyActors(game).filter(e=>!e.room&&canSee(game,e)&&this.visible(e,w,h,120));
       drawShoreGoblinTells(ctx,visibleGame);drawDreadmaneTells(ctx,visibleGame);drawCaptainTells(ctx,visibleGame);drawReaperDrain(ctx,visibleGame);drawBansheeSkills(ctx,visibleGame);
       for(const e of visibleGame.enemies)if(e.hp>0&&e.spawnReadyAt>game.time){ctx.save();ctx.strokeStyle='#fff3ae';ctx.lineWidth=2;ctx.setLineDash([4,4]);ctx.beginPath();ctx.ellipse(e.x,e.y,24,10,0,0,Math.PI*2);ctx.stroke();ctx.restore();}
     }
@@ -1237,8 +1260,8 @@ export class Renderer {
     }
     this.drawCombatEffects(game);
     drawGameplayAtmosphere(ctx,game,this.camera,w,h,(a,margin)=>this.visible(a,w,h,margin));
-    drawRain(ctx, game, this.camera, w, h);
-    drawWetDrips(ctx,game);
+    if(game.liveEditView?.weather!==false)drawRain(ctx, game, this.camera, w, h);
+    if(game.liveEditView?.weather!==false)drawWetDrips(ctx,game);
     drawFallingLeaves(ctx,game,p=>this.visible(p,w,h,160));
     drawBiomeAir(ctx,game,p=>this.visible(p,w,h,30),{left:Math.max(0,this.camera.x-w/this.camera.zoom/2),top:Math.max(0,this.camera.y-h/this.camera.zoom/2),right:Math.min(WORLD,this.camera.x+w/this.camera.zoom/2),bottom:Math.min(WORLD,this.camera.y+h/this.camera.zoom/2)},this.lod);
     drawMysteryWorld(ctx,game);
@@ -1249,7 +1272,7 @@ export class Renderer {
     if(game.generatedEnvironment==='graveyard')this.cemeteryFog?.draw(ctx,this.camera,w,h,true);
     if(game.generatedEnvironment==='swamp')this.swampMist?.draw(ctx,this.camera,w,h,true);
     if(!sealCapture)this.rememberSealScene(game,w,h);
-    if(!sealCapture){
+    if(!sealCapture&&!game.liveEditView?.expand){
       // On restoring directly into a room there may be no last surface frame.
       // Preserve the entrance view for presentation only; never reveal tiles or
       // move/simulate a fake player in the actual world.
@@ -1260,13 +1283,14 @@ export class Renderer {
     // A visible exterior roof is not an unexplored room floor: draw it above the interior sight mask.
     ctx.save();ctx.translate(w/2,h/2);ctx.scale(this.camera.zoom,this.camera.zoom);ctx.translate(-this.camera.x,-this.camera.y);
     drawHouseRoof(ctx,game,(a,margin)=>this.visible(a,w,h,margin),false);ctx.restore();
-    drawNightLight(ctx, game, this.camera, w, h,null,{occluded:this.dynamicShadows});
+    drawNightLight(ctx, game, this.camera, w, h,null,{occluded:dynamicShadows});
     drawPortalFlash(ctx,game,w,h,this.cameraOwnerIds);
     ctx.save();ctx.translate(w/2,h/2);ctx.scale(this.camera.zoom,this.camera.zoom);ctx.translate(-this.camera.x,-this.camera.y);drawHouseRoofLights(ctx,game,(a,margin)=>this.visible(a,w,h,margin));ctx.restore();
     drawMarshFireflyGlows(ctx,game,this.camera,w,h);
+    if(['forest','beach','ice','desert','graveyard','swamp','house'].includes(game.generatedEnvironment)&&!this.animator.twilightReality)drawSunriseLight(ctx,game,this,w,h);
     drawTwilightWorld(this,game,w,h);
     if(sealCapture)return;
-    drawWeather(ctx, game, w, h);
+    if(game.liveEditView?.weather!==false)drawWeather(ctx, game, w, h);
     this.houseRoomTitle(ctx,game,w,h);
     drawMysteryTracker(ctx,game,w);
     this.lootPrompts(game, w, h);
@@ -1355,11 +1379,10 @@ export class Renderer {
       ctx.save();ctx.beginPath();ctx.rect(x+4,y+header,innerW,innerH);ctx.clip();ctx.translate(x+4,y+header);
       const previous=this.animator.lighting;this.animator.lighting=characterLightingFrame(game,box.id);
       try{
-        const worldZoom=this.camera.zoom||2.6;
-        const camera=sharedRoomCamera(players,innerW,innerH-24,worldZoom);
+        const camera=sharedRoomCamera(players,innerW,innerH-24);
         if(portal.oldWell)drawRoomScene(ctx,game,p,portal,this,{width:innerW,height:innerH,top:12,bottom:12,...camera});
         else{
-          const room=fixedRoomCamera({x:camera.focus.roomX,y:camera.focus.roomY},innerW,innerH,worldZoom,{x:0,y:0,width:320,height:240});
+          const room=fixedRoomCamera({x:camera.focus.roomX,y:camera.focus.roomY},innerW,innerH,camera.zoom,{x:0,y:0,width:320,height:240});
           ctx.translate(innerW/2-room.x*room.zoom,innerH/2-room.y*room.zoom);
           ctx.scale(room.zoom,room.zoom);
           drawRoomScene(ctx,game,p,portal,this);
@@ -1375,7 +1398,7 @@ export class Renderer {
     if(this.sealReady?.game!==game){if(this.sealReady){this.sealReady.canvas.width=this.sealReady.canvas.height=1;}this.sealReady={game,canvas:document.createElement('canvas')};}
     const saved=this.sealReady,c=saved.canvas;
     if(c.width!==size.width||c.height!==size.height){c.width=size.width;c.height=size.height;}
-    const pen=c.getContext('2d');pen.resetTransform();pen.globalCompositeOperation='copy';pen.drawImage(this.canvas,0,0,c.width,c.height);pen.globalCompositeOperation='source-over';
+    const pen=c.getContext('2d');pen.resetTransform();pen.imageSmoothingEnabled=false;pen.globalCompositeOperation='copy';pen.drawImage(this.canvas,0,0,c.width,c.height);pen.globalCompositeOperation='source-over';
     const sx=c.width/w,sy=c.height/h;
     // Replace the protected silhouettes with cached floor art, not empty square
     // holes. The real party/table are re-layered above the warp; no clones leave.
@@ -1857,7 +1880,7 @@ export class Renderer {
       for(const region of realmContexts(game))for(const n of region.realmState?.event?.nodes||[]){if(n.done||region.realmState.event.done)continue;const p=screen(n);if(p.x>=x&&p.x<=x+s&&p.y>=y&&p.y<=y+s){ctx.fillStyle='#d1b8e7';ctx.fillRect(p.x-1.5,p.y-1.5,3,3);}}
       // A local, player-centered map keeps this fast at any world coordinate.
       const center=screen({x:800,y:800});ctx.fillStyle='#d4ba72';ctx.fillRect(center.x-1.4,center.y-1.4,2.8,2.8);
-      for(const e of game.enemies)if(e.hp>0&&e.smokeMonsterRole!=='wisp'&&canSee(game,e)){const p=screen(e);if(p.x>=x&&p.x<=x+s&&p.y>=y&&p.y<=y+s){ctx.fillStyle='#ed9275';ctx.fillRect(p.x-1,p.y-1,2,2);}}
+      for(const e of renderedEnemyActors(game))if(e.hp>0&&e.smokeMonsterRole!=='wisp'&&canSee(game,e)){const p=screen(e);if(p.x>=x&&p.x<=x+s&&p.y>=y&&p.y<=y+s){ctx.fillStyle='#ed9275';ctx.fillRect(p.x-1,p.y-1,2,2);}}
       for(const item of game.loot)if(canSee(game,item)){const p=screen(item);if(p.x>=x&&p.x<=x+s&&p.y>=y&&p.y<=y+s){ctx.fillStyle='#ffe18c';ctx.fillRect(p.x-1,p.y-1,2,2);}}
       for(let i=game.players.length-1;i>=0;i--){
         const p=game.players[i],raw=screen(p),inset=4*markerScale;

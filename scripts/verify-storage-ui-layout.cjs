@@ -5,6 +5,12 @@ const deadline=setTimeout(()=>app.exit(1),90000);
 app.whenReady().then(async()=>{
  const w=new BrowserWindow({show:false,width:1000,height:720,useContentSize:true,webPreferences:{offscreen:true}}),errors=[];
  w.webContents.setAudioMuted(true);w.webContents.on('console-message',event=>{if(event.level==='error')errors.push(event.message);});
+ w.webContents.on('console-message',async event=>{
+  if(event.message!=='capture-storage-layout')return;
+  const shot=await w.webContents.capturePage();
+  fs.writeFileSync(path.join(out,'storage.png'),shot.toPNG());
+  await w.webContents.executeJavaScript('window.storageCaptured()');
+ });
  try{
   await w.loadFile(path.join(root,'index.html'),{query:{tools:'1'}});
   await w.webContents.executeJavaScript('(async()=>{await window.wildboundBoot.ready;window.requestAnimationFrame=()=>0;})()');
@@ -20,7 +26,17 @@ app.whenReady().then(async()=>{
    check(roomButtons.length===0,'Private storage uses in-room stations without bottom shortcut buttons');
    check(canvas.getBoundingClientRect().height>=250,'Private storage gives available height to the live room');
    check(Number(canvas.dataset.worldZoom)>0,'Private storage records its world-scale zoom');
+   const {drawPortal}=await import('./src/portal-art.mjs');
+   const sample=document.createElement('canvas');sample.width=480;sample.style.width='240px';host.append(sample);
+   const ctx=sample.getContext('2d'),draw=ctx.drawImage.bind(ctx),scales=[];
+   ctx.drawImage=(...args)=>{scales.push(ctx.getTransform().a*sample.clientWidth/sample.width);draw(...args);};
+   ctx.setTransform(1.4,0,0,1.4,0,0);drawPortal(ctx,{x:0,y:0,lobby:true},1,'');
+   ctx.setTransform(4,0,0,4,0,0);drawPortal(ctx,{x:0,y:0},1,'RETURN');sample.remove();
+   check(scales.length===2&&Math.abs(scales[0]-scales[1])<.001,'Lobby and return portal sprites have equal display scale');
    const roomReport={panel:rect(room),canvas:rect(canvas),buttons:roomButtons.map(rect)};
+   const zoom=Number(canvas.dataset.worldZoom),view=rect(canvas);
+   check(290*zoom*2/view.width>.88&&197*zoom*2/view.height>.88,'The room fills its canvas');
+   await new Promise(resolve=>{window.storageCaptured=resolve;setTimeout(()=>console.log('capture-storage-layout'),300);});
    room.remove();host.remove();
    const host2=document.createElement('div');host2.id='hero-overlays';host2.style.cssText='position:fixed!important;inset:0!important;z-index:99999';document.body.append(host2);
    p.room=null;g.portals=[];g.victoryRewards=[{type:'safari_pith_helmet',qty:1},{type:'potion',qty:2},{type:'sword',qty:1},{type:'hat',qty:1},{type:'boots',qty:1}];g.expeditionDebrief={cleared:4,skipped:5,score:4};g.openInventory(p,'victory');

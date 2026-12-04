@@ -23,7 +23,7 @@ fs.writeFileSync(preload,`
 `);
 ipcMain.handle('live-edits-load',()=>store.read(editFile,'liveEdits'));
 ipcMain.handle('live-edits-save',(_event,data)=>store.write(editFile,data,'liveEdits'));
-const timeout=setTimeout(()=>{console.error('Live Edit verification timed out.');app.exit(1);},160000);
+const timeout=setTimeout(()=>{console.error('Live Edit verification timed out.');app.exit(1);},320000);
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
 app.whenReady().then(async()=>{
@@ -49,8 +49,8 @@ app.whenReady().then(async()=>{
   }
   throw Error('Timed out waiting for '+source);
  };
- const gesture=async(from,to=from)=>{
-  const input=(type,point)=>win.webContents.sendInputEvent({type,x:Math.round(point.x),y:Math.round(point.y),
+ const gesture=async(from,to=from,modifiers=[])=>{
+  const input=(type,point)=>win.webContents.sendInputEvent({type,modifiers,x:Math.round(point.x),y:Math.round(point.y),
    ...(type==='mouseMove'?{}:{button:'left',clickCount:1})});
   input('mouseMove',from);
   input('mouseDown',from);
@@ -78,6 +78,39 @@ app.whenReady().then(async()=>{
  try{
   await store.write(editFile,{version:1,scenes:{characters:{headwear:{[legacyHatKey]:legacyHat}}}},'liveEdits');
   await boot();
+  if(process.argv.includes('--hogwarts')){
+   stage='moving the Astronomy Tower telescope';
+   const id='castle:hogwarts-floor-3:hogwarts-floor-3-astronomy-tower-brass-meridian-telescope';
+   const enter=async()=>{
+    await waitFor('liveEditQA.ready()');
+    await page("liveEditQA.enterTower()");
+    await waitFor("document.querySelector('.live-edit-toggle')&&!document.querySelector('.live-edit-toggle').disabled");
+   };
+   await enter();
+   await clickControl('.live-edit-toggle');
+   await page("liveEditQA.choose('props')");
+   await waitFor("liveEditQA.panel.textContent.includes('hogwarts-floor-3')");
+   check(!await page("liveEditQA.panel.textContent.includes('available outdoors')"),'Props offers castle selection on Floor 3');
+   const scope=await page(`liveEditQA.telescope(${JSON.stringify(id)})`);
+   await gesture(await page(`liveEditQA.centerOf(${JSON.stringify(id)})`));
+   await waitFor("liveEditQA.panel.querySelector('h3')?.textContent==='Brass meridian telescope'");
+   const grip=await page(`liveEditQA.centerOf(${JSON.stringify(id)})`);
+   await gesture(grip,{x:grip.x+22,y:grip.y});
+   const moved=await page(`liveEditQA.telescope(${JSON.stringify(id)})`);
+   check(moved.x>scope.x&&moved.anchor-scope.anchor===moved.x-scope.x,'Dragging the telescope moves its interaction anchor by the same distance');
+   await page("liveEditQA.press('Undo')");
+   check((await page(`liveEditQA.telescope(${JSON.stringify(id)})`)).x===scope.x,'Undo restores telescope');
+   await page("liveEditQA.press('Redo');liveEditQA.press('Save')");
+   await waitFor("liveEditQA.panel.querySelector('[role=status]').textContent==='Edits saved.'");
+   check((await store.read(editFile,'liveEdits')).scenes['wilds:hogwarts-floor-3'].placement[id].x===moved.x,'Save uses the Floor 3 scene key');
+   await boot();await enter();
+   await waitFor(`liveEditQA.telescope(${JSON.stringify(id)}).then(t=>t.x===${moved.x})`);
+   check(await page("liveEditQA.otherCastleFloors()"),'Other castle floors offer their own props');
+   check(!errors.length&&win.webContents.isAudioMuted(),'Muted Electron ran without renderer errors');
+   const report={checks,errors,muted:win.webContents.isAudioMuted()};
+   fs.writeFileSync(path.join(out,'hogwarts-report.json'),JSON.stringify(report,null,2));
+   console.log(JSON.stringify(report));app.exit(0);return;
+  }
   stage='opening and moving the nonmodal editor';
   await waitFor('liveEditQA.ready()');
   await page("document.querySelector('.live-edit-toggle').click()");
@@ -120,13 +153,79 @@ app.whenReady().then(async()=>{
    'Dragging a rendered Homestead furnishing moves its actual layout geometry');
   check(await page(`liveEditQA.fieldValue('World X')===${movedFurniture.x}`),'The inspector stays selected on the furnishing after its canvas drag');
   await capture('homestead-furnishing');
+  const selectedValue=()=>page(`liveEditQA.placement(${JSON.stringify(furniture.id)})`);
+  const tableBefore=await selectedValue();
+  await page("liveEditQA.press('Turn 90°')");
+  const turned=await selectedValue();
+  check(tableBefore.fields.w===turned.fields.h&&tableBefore.fields.h===turned.fields.w&&turned.fields.artTurn===(tableBefore.fields.artTurn+1)%4,'Quarter-turn changes the visual facing and rotates the native footprint about its center');
+  await page("liveEditQA.press('Undo')");
+  const grip=await page(`liveEditQA.xHandle(${JSON.stringify(furniture.id)})`);
+  await gesture(grip,{x:grip.x+24,y:grip.y+21});
+  const axisMove=await selectedValue();
+  check(axisMove.x>tableBefore.x&&axisMove.y===tableBefore.y,'Dragging the X handle diagonally constrains movement to one axis');
+  await page("liveEditQA.press('Undo')");
 
+  const audit=await page('liveEditQA.auditCatalog()');
+  check(audit.kinds===19&&audit.poses===76,'All 19 modeled furniture kinds pass painted bounds, picking, movement, reversal and override replay in four facings');
+  await page("liveEditQA.press('Duplicate selection')");
+  check(await page("liveEditQA.fieldValue('World X')==="+(movedFurniture.x+16)),'Duplicating selects the new furnishing at the expected offset');
+  await page("liveEditQA.press('Undo')");
+  const cameraBefore=await page('wildboundPolishTest.renderer.camera.zoom');
+  await page("liveEditQA.press('+')");
+  check(await page("document.querySelector('#game-canvas').style.scale==='1.25'&&wildboundPolishTest.renderer.camera.zoom==="+cameraBefore),'Default editor zoom magnifies the existing canvas and retains the play camera');
+  await page("liveEditQA.press('Reset view')");
+  await page("liveEditQA.option('Render beyond player view',true);liveEditQA.press('−')");
+  await waitFor('wildboundPolishTest.renderer.camera.zoom<.9');
+  check(await page("document.querySelector('#game-canvas').style.scale===''&&liveEditQA.game.liveEditView.expand"),'Expanded view widens the world camera instead of magnifying the existing image');
+  await page("liveEditQA.option('Show enemies',false);liveEditQA.option('Show weather',false);liveEditQA.option('Show shadows',false)");
+  check(await page('Object.values(liveEditQA.game.liveEditView).filter(x=>x===false).length>=3'),'The three visibility switches set independent editor rendering flags');
+  await page("liveEditQA.option('Show enemies',true);liveEditQA.option('Show weather',true);liveEditQA.option('Show shadows',true);liveEditQA.press('Reset view');liveEditQA.option('Render beyond player view',false)");
+
+
+
+  stage='placing and editing an arrangement';
+  const start=await page('liveEditQA.emptyPoint()');
+  await page("liveEditQA.openTools('Prop palette & presets');liveEditQA.findProp('chair')");
+  await gesture(start);
+  const chairId=await page('liveEditQA.lastCreated()');
+  check(!!chairId&&await page(`liveEditQA.placement(${JSON.stringify(chairId)})?.kind==='chair'`),'A palette thumbnail arms a ghost and a scene click creates real chair furniture');
+  await page("liveEditQA.openTools('Prop palette & presets');liveEditQA.press('Duplicate selection')");
+  const chair2=await page('liveEditQA.lastCreated()');
+  const first=await page(`liveEditQA.centerOf(${JSON.stringify(chairId)})`);
+  await gesture(first,first,['shift']);
+  check(await page("liveEditQA.panel.textContent.includes('2 selected')"),'Shift-click selects both chairs');
+  await page("liveEditQA.openTools('Align & distribute');liveEditQA.press('X center')");
+  check(await page(`liveEditQA.placement(${JSON.stringify(chairId)}).x===liveEditQA.placement(${JSON.stringify(chair2)}).x`),'Group alignment updates both authoritative chairs');
+  await page("liveEditQA.press('Undo');liveEditQA.press('Undo');liveEditQA.press('Undo')");
+  check(await page(`!liveEditQA.placement(${JSON.stringify(chairId)})&&!liveEditQA.placement(${JSON.stringify(chair2)})`),'Undo removes the duplicates and restores the room');
+  await page("liveEditQA.openTools('Prop palette & presets',false)");
+  stage='checking the rug under a table';
+  await page('liveEditQA.goToRug()');
+  const layered=await waitFor('liveEditQA.rugFixture()');
+  await gesture(layered.rug);
+  check(await page("liveEditQA.panel.querySelector('h3')?.textContent==='Rug'"),'The rug fringe selects the floor furnishing');
+  await capture('rug-selection');
+  await gesture(layered.table);
+  check(await page("liveEditQA.panel.querySelector('h3')?.textContent==='Table'"),'The tabletop wins a pick where its artwork overlaps the floor rug');
+  await gesture(layered.table,layered.table,['alt']);
+  check(await page("liveEditQA.panel.querySelector('h3')?.textContent==='Rug'"),'Alt-click cycles from the table down to its rug');
   stage='selecting and moving a native tree';
   await page("liveEditQA.choose('trees');liveEditQA.goToTree()");
   const tree=await waitFor('liveEditQA.treeFixture()',30000);
   await gesture(tree.screen);
   check(await page(`liveEditQA.fieldValue('World X')===${tree.x}`),'A real mouse click selects the visible native tree');
+  const treePixels=await page(`liveEditQA.treePixels(${JSON.stringify(tree.id)})`);
+  await gesture(tree.screen,{x:tree.screen.x-18,y:tree.screen.y+12});
+  check(await page(`liveEditQA.fieldValue('World X')!==${tree.x}&&liveEditQA.treePixels(${JSON.stringify(tree.id)})===${treePixels}`),'A real tree drag translates the same rendered tree pixel for pixel at a fixed wind phase');
+  await page("liveEditQA.press('Undo')");
+  const treeBefore=await page(`liveEditQA.treeArt(${JSON.stringify(tree.id)})`);
   await page(`liveEditQA.setField('World X',${tree.destination})`);
+  const treeAfter=await page(`liveEditQA.treeArt(${JSON.stringify(tree.id)})`);
+  check(JSON.stringify(treeBefore)===JSON.stringify(treeAfter),'Moving the tree preserves its species, branches, foliage arrangement and size');
+  await page(`liveEditQA.setField('Tree size',${treeBefore.size+12})`);
+  check(await page(`liveEditQA.treeArt(${JSON.stringify(tree.id)}).size===${treeBefore.size+12}`),'The size control scales the selected tree');
+  await page("liveEditQA.press('Undo')");
+  check(await page(`liveEditQA.treeArt(${JSON.stringify(tree.id)}).size===${treeBefore.size}`),'Undo restores tree size without reverting its move');
   check(await page(`liveEditQA.treeState(${JSON.stringify(tree.id)},${tree.x},${tree.destination},${tree.collisionY})`),
    'Moving the tree updates its live placement and collision footprint');
 
@@ -201,6 +300,19 @@ app.whenReady().then(async()=>{
   await page('liveEditQA.hold(true)');
   await capture('spawn-camp');
 
+  stage='editing crew duty nodes';
+  await page("liveEditQA.choose('characters');liveEditQA.option('Show selected unit path',true);liveEditQA.goToCrew()");
+  const crew=await waitFor('liveEditQA.crewFixture()');
+  await gesture(crew.actor);
+  await waitFor("liveEditQA.panel.querySelector('h3')?.textContent==='Captain Hook'");
+  await gesture(crew.node,crew.end);
+  check(await page('liveEditQA.crewChanged()'),'Dragging a visible spline node edits the duty route used by Captain Hook');
+  await gesture(crew.add,crew.add,['shift']);
+  check(await page('liveEditQA.crewNodes().length===5'),'Shift-click inserts a fifth patrol node');
+  await page("liveEditQA.press('Undo')");
+  check(await page('liveEditQA.crewNodes().length===4&&liveEditQA.crewChanged()'),'Undo removes just the inserted node');
+  await page("liveEditQA.press('Redo')");
+  await capture('crew-route');
   stage='checking performance and persistence';
   await page("liveEditQA.press('Performance')");
   await waitFor("document.querySelector('#performance-overlay')?.textContent.includes('FPS')");
@@ -212,6 +324,7 @@ app.whenReady().then(async()=>{
   check(Object.keys(records.terrain).length===2&&records.spawn[camp.id].radius===100&&records.placement[tree.id].x===tree.destination&&
    records.placement[furniture.id]?.x===movedFurniture.x&&records.placement[furniture.id]?.y===movedFurniture.y,
    'Save writes the authored ground, spawn, and placement records via isolated desktop IPC');
+  check(records.route.hook.nodes.length===5,'The edited patrol saves all five nodes');
   const savedHat=scenes.characters.headwear;
   const keyFor=direction=>JSON.stringify([...hatProfile,direction]);
   check(savedHat[keyFor('N')]?.x===11&&savedHat[keyFor('E')]?.x===-12&&savedHat[keyFor('E')]?.rotation===22&&
@@ -225,6 +338,7 @@ app.whenReady().then(async()=>{
   checks.push('A fresh application load reapplies the saved furnishing, terrain, tree, spawn and headwear edits');
   check(await page("liveEditQA.hat('N').values.x===11&&liveEditQA.hat('E').values.x===-12&&liveEditQA.hat('E').values.rotation===22&&liveEditQA.hat('NE').values.x===2&&liveEditQA.hat('NE').savedValues===null"),
    'After reopening, the two overrides and old fit fallback apply to their original directions');
+  check(await page('liveEditQA.crewNodes().length===5'),'Fresh expedition reload restores the authored crew route before the actor spawns');
   const report={passed:checks.length,checks,errors,muted:win.webContents.isAudioMuted()};
   fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2));
   fs.rmSync(path.join(out,'failed-checks.json'),{force:true});
@@ -246,7 +360,7 @@ async function prepareLiveEditGame(){
  const {enterWildLands}=await import('./src/wild-lands.mjs');
  const {terrainCellAt}=await import('./src/live-edit-terrain.mjs');
  const {getSpawn}=await import('./src/live-edit-spawns.mjs');
- const {getPlacement,placementTargets}=await import('./src/live-edit-placement.mjs');
+ const {placementValue,placementOverride,applyPlacement,restorePlacementOverrides,getPlacement,placementTargets}=await import('./src/live-edit-placement.mjs');
  const {headwearFor,headwearTargets}=await import('./src/live-edit-headwear.mjs');
  const {DIRECTIONS,facingIndex,playerHeadwearFacing}=await import('./src/player-motion.mjs');
  const {wildHomestead}=await import('./src/wild-homestead-layout.mjs');
@@ -286,13 +400,101 @@ async function prepareLiveEditGame(){
  const hit=screen=>screen&&document.elementFromPoint(screen.x,screen.y)===canvas;
  const explorerId='player:'+hero.id;
  const hat=direction=>headwearFor(game,explorerId,direction);
- const field=label=>[...panel.querySelectorAll('.live-edit-numbers label')].find(row=>row.firstChild.textContent===label)?.querySelector('input');
+ const field=label=>[...panel.querySelectorAll('.live-edit-fields label')].find(row=>row.firstChild.textContent===label)?.querySelector('input');
+ const {houseFurnitureKinds}=await import('./src/house-furniture-model.mjs');
+ const {drawRefinedFurniture,furnitureSelectionBounds}=await import('./src/furniture-art.mjs');
+ const {drawForestTree,treeBase,treeType,forestTreeForm,treeStructure}=await import('./src/forest-tree-art.mjs');
+ const {pirateShip,pirateShipPoint}=await import('./src/pirate-ship.mjs');
+ const {tickPirateCrew}=await import('./src/pirate-crew.mjs');
+ const {routeTargets,unitRoute,routeWorld}=await import('./src/live-edit-routes.mjs');
  const controls={
+  async enterTower(){
+   const {switchWildLandsLayer}=await import('./src/wild-lands-world.mjs');
+   switchWildLandsLayer(game,'hogwarts-floor-3');
+   Object.assign(hero,{x:11610,y:11885});renderer.trainScene=null;
+  },
+  async telescope(id){
+   const {hogwartsThemedProps}=await import('./src/hogwarts-castle.mjs');
+   const design=game.trainTest.design,prop=hogwartsThemedProps(design.activeRoom,design).find(p=>p.asset.model==='telescope');
+   return {x:getPlacement(game,id).x,anchor:prop.anchor.x};
+  },
+  async otherCastleFloors(){
+   const {scenePlacements}=await import('./src/live-edit-placement.mjs');
+   const {HOGWARTS_FLOORS}=await import('./src/hogwarts-castle.mjs');
+   return Object.keys(HOGWARTS_FLOORS).every(activeRoom=>{
+    const props=scenePlacements({trainTest:{design:{wildLands:true,activeRoom}}},'props');
+    return props.some(p=>!p.readOnly)&&props.every(p=>p.id.startsWith('castle:'+activeRoom+':')||p.id.startsWith('hogwarts-club:'));
+   });
+  },
+  option(label,value){const row=[...panel.querySelectorAll('.placement-workbench label')].find(el=>el.textContent===label);const el=row.querySelector('input');el.checked=value;el.dispatchEvent(new Event('change'));},
+  goToCrew(){
+   const ship=pirateShip(game);Object.assign(hero,pirateShipPoint(ship,-180,-12));tickPirateCrew(game,ship,0);renderer.trainScene=null;
+  },
+  lastCreated:()=>{const f=location().furniture.filter(f=>f.id.startsWith('editor-')).at(-1);return f?'furniture:homestead:'+f.id:null;},
+  centerOf(id){const b=getPlacement(game,id).bounds;return client(b.x+b.w/2,b.y+b.h/2);},
+  emptyPoint(){
+   for(let dy=-80;dy<130;dy+=12)for(let dx=-160;dx<180;dx+=12){
+    const x=hero.x+dx,y=hero.y+dy,p=client(x,y),end=client(x+48,y+32);
+    if(p.x<innerWidth*.42||!hit(p)||!hit(end))continue;
+    if(!placementTargets(game,{x,y},'props').length&&!placementTargets(game,{x:x+28,y:y+26},'props').length)return p;
+   }throw Error('No empty placement area');
+  },
+  openTools(label,open=true){const box=[...panel.querySelectorAll('details')].find(el=>el.firstChild.textContent===label);if(box)box.open=open;},
+  async findProp(kind){await new Promise(resolve=>requestAnimationFrame(resolve));const input=panel.querySelector('input[type=search]');input.value=kind;input.dispatchEvent(new Event('input'));panel.querySelector('.prop-tiles button').click();},
+  placement:id=>getPlacement(game,id),
+  xHandle(id){const {bounds:b}=getPlacement(game,id),p=client(b.x+b.w/2,b.y+b.h/2);return {x:p.x+38,y:p.y};},
+  crewNodes:()=>unitRoute(game,'hook').nodes,
+  crewChanged:()=>Math.abs(unitRoute(game,'hook').nodes[1].x+227)>1,
+  crewFixture(){
+   const target=routeTargets(game).find(a=>a.id==='hook');if(!target)return null;
+   const actor=client(target.x,target.y-14),n=unitRoute(game,'hook').nodes[1];
+   const pin=(x,y)=>{const p=routeWorld(game,{...n,x,y});return client(p.x,p.y);};
+   const points={actor,node:pin(n.x,n.y),end:pin(n.x+8,n.y+5),add:pin(n.x+15,n.y+12)};
+   return Object.values(points).every(hit)?points:null;
+  },
+  auditCatalog(){
+   const c=document.createElement('canvas');c.width=c.height=256;
+   const pen=c.getContext('2d',{willReadFrequently:true}),home=location(),stats={poses:0,kinds:0};
+   for(const kind of houseFurnitureKinds){
+    const base=home.furniture.find(f=>f.kind===kind)||{w:40,h:36};
+    const id='furniture:homestead:editor-audit-'+kind;
+    for(let artTurn=0;artTurn<4;artTurn++){
+     const f={kind,x:64,y:96,w:base.w,h:base.h,artTurn};
+     pen.clearRect(0,0,256,256);drawRefinedFurniture(pen,f);
+     const pix=pen.getImageData(0,0,256,256).data,box=furnitureSelectionBounds(f);
+     let l=256,t=256,r=-1,b=-1;
+     for(let y=0;y<256;y++)for(let x=0;x<256;x++)if(pix[(256*y+x)*4+3]){l=Math.min(l,x);t=Math.min(t,y);r=Math.max(r,x);b=Math.max(b,y);}
+     if(Math.max(Math.abs(l-box.x),Math.abs(t-box.y),Math.abs(r+1-box.x-box.w),Math.abs(b+1-box.y-box.h))>1)throw Error('Raster bounds '+kind+' facing '+artTurn);
+     const initial={...f,x:home.floors[0].x+60,y:home.floors[0].y+70};
+     if(!applyPlacement(game,id,initial))throw Error('Create '+kind);
+     const target=getPlacement(game,id),p={x:target.bounds.x+target.bounds.w/2,y:target.bounds.y+target.bounds.h/2};
+     if(!placementTargets(game,p,'props').some(q=>q.id===id))throw Error('Pick '+kind);
+     const previous=placementValue(target),next={...previous,x:previous.x+17};
+     if(!applyPlacement(game,id,next)||getPlacement(game,id).x!==next.x)throw Error('Move '+kind);
+     const record=placementOverride(game,id,next);
+     if(!applyPlacement(game,id,previous)||getPlacement(game,id).x!==previous.x)throw Error('Undo '+kind);
+     applyPlacement(game,id,null);restorePlacementOverrides(game,{[id]:record});
+     if(getPlacement(game,id)?.fields.artTurn!==artTurn||getPlacement(game,id).x!==next.x)throw Error('Reload '+kind);
+     applyPlacement(game,id,null);stats.poses++;
+    }
+    stats.kinds++;
+   }
+   return stats;
+  },
+  treePixels(id){
+   const p=location().trees.find(t=>'house-tree:homestead:'+t.id===id),base=treeBase(p),c=document.createElement('canvas');
+   c.width=c.height=512;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.translate(256-Math.round(base.x),460-Math.round(base.y));
+   drawForestTree(ctx,p,0,game);const pix=ctx.getImageData(0,0,512,512).data;
+   let hash=2166136261;for(const v of pix)hash=Math.imul(hash^v,16777619);return hash>>>0;
+  },
+  treeArt(id){const p=location().trees.find(f=>'house-tree:homestead:'+f.id===id);
+   return {size:p.size,type:treeType(p),form:forestTreeForm(p),shape:treeStructure(p)};
+  },
   game,panel,client,center,field,
   ready:()=>{const button=document.querySelector('.live-edit-toggle');return button&&!button.hidden&&!button.disabled&&!game.trainTest.preparing;},
   choose:category=>panel.querySelector('[data-category="'+category+'"]').click(),
-  hold:held=>{panel.querySelector('input[type=checkbox]').checked=held;},
-  press:label=>[...panel.querySelectorAll('button')].find(button=>button.textContent===label).click(),
+  hold:held=>{panel.querySelector('.live-edit-options input[type=checkbox]').checked=held;},
+  press:label=>[...panel.querySelectorAll('button')].find(button=>button.textContent===label||button.dataset.action===label).click(),
   fieldValue:label=>field(label)?.valueAsNumber,
   setField(label,value){const input=field(label);if(!input)throw Error('No field '+label);input.value=value;input.dispatchEvent(new Event('change',{bubbles:true}));},
   brush(id){const picker=panel.querySelector('select[aria-label="Ground material"]');picker.value=id;picker.dispatchEvent(new Event('change',{bubbles:true}));},
@@ -308,6 +510,21 @@ async function prepareLiveEditGame(){
    const p=client(terrainStart.x,terrainStart.y),rect=canvas.getBoundingClientRect();
    const x=Math.floor((p.x-rect.x)*canvas.width/rect.width),y=Math.floor((p.y-rect.y)*canvas.height/rect.height);
    return [...renderer.ctx.getImageData(x,y,1,1).data];
+  },
+  goToRug(){
+   const rug=location().furniture.find(f=>f.kind==='rug'&&location().furniture.some(t=>t.kind==='table'&&t.x>=f.x&&t.x<f.x+f.w&&t.y>=f.y&&t.y<f.y+f.h));
+   if(!rug)throw Error('No table over a rug in the Homestead fixture');
+   Object.assign(hero,{x:rug.x+rug.w/2,y:rug.y+rug.h/2});renderer.trainScene=null;
+  },
+  rugFixture(){
+   const home=location();
+   for(const rug of home.furniture.filter(f=>f.kind==='rug')){
+    const table=home.furniture.find(t=>t.kind==='table'&&t.x>=rug.x&&t.x<rug.x+rug.w&&t.y>=rug.y&&t.y<rug.y+rug.h);
+    if(!table)continue;
+    const r={x:rug.x+6,y:rug.y+rug.h-4},t={x:table.x+table.w*.35,y:table.y+table.h*.3},a=client(r.x,r.y),b=client(t.x,t.y);
+    if(!hit(a)||!hit(b)||placementTargets(game,r,'props')[0]?.label!=='Rug'||placementTargets(game,t,'props')[0]?.label!=='Table')continue;
+    return {rug:a,table:b};
+   }return null;
   },
   goToHomestead(){
    const table=location().furniture.find(item=>item.kind==='table');

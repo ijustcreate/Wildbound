@@ -1,8 +1,11 @@
-import {daylight} from './night-cycle.mjs';
+import {groundLight} from './ground-contact-art.mjs';
+import {DAY_LENGTH,daylight} from './night-cycle.mjs';
 import {runtimeSun} from './realtime-shadows.mjs';
 import {propLightGeometry,worldLightField} from './world-lighting.mjs';
 import {treeType} from './forest-tree-art.mjs';
 import {addPixelShadowPolygon} from './pixel-shadow.mjs';
+
+import {drawTreeCaster} from './tree-cast-shadow.mjs';
 
 const RADIANS = Math.PI / 180;
 const pixel = value => Math.round(value / 2) * 2;
@@ -73,16 +76,23 @@ function resetSunShadowMask(view,bounds){
  return mask;
 }
 
-export function drawOutdoorSunShadows(c,game,props,actors,{strength=daylight(game),underCover=()=>false,bounds,view=c}={}){
+export function drawOutdoorSunShadows(c,game,props,actors,{strength=daylight(game),underCover=()=>false,bounds,view=c,moonlight=false,treesOnly=false}={}){
+ const elapsed=((game.sky?.elapsed??0)%DAY_LENGTH+DAY_LENGTH)%DAY_LENGTH;
+ const lunar=moonlight&&elapsed>=300&&elapsed<450;
+ if(lunar)strength=.31*Math.sin(Math.PI*(elapsed-300)/150);
  if(strength<=.025)return;
  const sun=runtimeSun(game,206,54);
- const angle=sun.azimuth*RADIANS;
- const reach=Math.min(1.24,1/Math.tan(sun.elevation*RADIANS));
+ const angle=(sun.azimuth+(lunar?180:0))*RADIANS;
+ // High at the middle of the playable day, low at the two twilights.
+ const elevation=lunar?24+22*Math.sin(Math.PI*(elapsed-300)/150):
+  9+56*Math.max(0,Math.sin((elapsed+30)/300*Math.PI));
+ const reach=Math.min(1.85,1/Math.tan(elevation*RADIANS));
  const dx=-Math.cos(angle)*reach,dy=-Math.sin(angle)*reach*.69;
  const mask=resetSunShadowMask(view,bounds),raster=mask||c,step=mask?.step??2;
  c.save();
  if(!mask)c.beginPath();
  for(const prop of props){
+  if(drawTreeCaster(raster,prop,game,dx,dy,step,bounds)||treesOnly)continue;
   const geometry=propLightGeometry(prop);
   const crown=prop.lightGeometry?null:prop.kind==='tree'||prop.kind==='snow_tree'?
    (treeType(prop)==='pine'?coniferCrown:broadCrown):prop.kind==='bush'||prop.kind==='frost_shrub'?shrubCrown:null;
@@ -93,7 +103,7 @@ export function drawOutdoorSunShadows(c,game,props,actors,{strength=daylight(gam
   }
  }
  for(const actor of actors){
-  if(actor.hp<=0||actor.room||actor.carriedBy||actor.swimming||actor.underBridge||actor.trainRide||actor.trainDeck||actor.pirateRide||actor.vehicleId||underCover(actor))continue;
+  if(groundLight(actor)||actor.hp<=0||actor.room||actor.carriedBy||actor.swimming||actor.underBridge||actor.trainRide||actor.trainDeck||actor.pirateRide||actor.vehicleId||underCover(actor))continue;
   const lift=actor.jumpHeight||0,pet=actor.kind&&actor.kind!=='player';
   const radius=actor.radius??(pet?7:6);
   const body={x:actor.x,y:actor.y,rx:radius*.84,ry:radius*.53,minZ:lift+2,maxZ:lift+(actor.height??(pet?19:30))};

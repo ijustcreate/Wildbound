@@ -1,4 +1,5 @@
 import {give,itemKind,clearSlot} from './items.mjs';
+import {awakenCemeteryPumpkin} from './squashling-awakening.mjs';
 export const hasCarvingKnife=p=>['hand1','hand2'].some(slot=>itemKind(p.equipment?.[slot])==='dagger');
 export function carvePumpkin(g,p,index){
   const fail=notice=>{if(p.ui)p.ui.notice=notice;return false;};
@@ -14,9 +15,14 @@ export function carvePumpkin(g,p,index){
 }
 export function pickPumpkin(g,p){
   if(g.generatedEnvironment!=='graveyard'||g.phase!=='play'||p.room||p.ui||p.hp<=0)return false;
-  const crop=(g.scenery||[]).filter(s=>s.kind==='pumpkin_crop'&&!s.picked&&!s.depleted&&Math.hypot(p.x-s.x,p.y+14-s.rootY)<48)
+  const crop=(g.scenery||[]).filter(s=>s.kind==='pumpkin_crop'&&!s.picked&&!s.depleted&&Math.hypot(p.x-s.x,p.y+14-(s.rootY??s.y))<60)
     .sort((a,b)=>Math.hypot(p.x-a.x,p.y-a.y)-Math.hypot(p.x-b.x,p.y-b.y))[0];
   if(!crop)return false;
-  if(!give(p.inventory,'pumpkin',1)){g.message?.('Backpack full. The pumpkin stays in its patch.');return true;}
+  const inventory=structuredClone(p.inventory||[]);
+  if(!give(inventory,'pumpkin',1)){g.message?.('Backpack full. The pumpkin stays in its patch.');return true;}
+  if(awakenCemeteryPumpkin(g,crop,p)){
+    g.uiRevision=(g.uiRevision||0)+1;g.message?.('The pumpkin splits. A tangled squashling claws its way out!');g.persist?.();return true;
+  }
+  p.inventory.splice(0,p.inventory.length,...inventory);
   crop.picked=true;g.uiRevision=(g.uiRevision||0)+1;g.message?.('Pumpkin picked. Equip a knife to carve it from your backpack.');g.onSound?.('harvest',p);g.persist?.();return true;
 }

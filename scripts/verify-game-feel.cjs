@@ -1,0 +1,194 @@
+const {app,BrowserWindow}=require('electron');
+const path=require('node:path'),fs=require('node:fs'),os=require('node:os');
+const root=path.resolve(__dirname,'..'),base=process.env.WILDBOUND_VERIFY_APP||root;
+app.setPath('userData',fs.mkdtempSync(path.join(os.tmpdir(),'wildbound-feel-')));
+app.commandLine.appendSwitch('mute-audio');
+app.commandLine.appendSwitch('autoplay-policy','no-user-gesture-required');
+
+async function verify(){
+ await window.wildboundBoot.ready;
+ const {Game}=await import('./src/core.mjs');
+ const {GameAudio,footstepMaterial}=await import('./src/audio.mjs');
+ const {tickBoardSequence}=await import('./src/board-sequence.mjs');
+ const {drawBoard}=await import('./src/board.mjs');
+ const {drawDie}=await import('./src/render.mjs');
+ const {enterTrainTest}=await import('./src/train-test.mjs');
+ const {platformSamples}=await import('./src/railway-station.mjs');
+ const {CUES}=await import('./src/sound-bank.mjs');
+ const g=new Game(()=>.5),hero=g.addPlayer('keyboard','Alder'),partner=g.addPlayer('pad:1','Fern');
+ g.start();g.persist=()=>{};
+ const checks=[];
+ function check(ok,message){if(!ok)throw Error(message);checks.push(message);}
+ const {drawBoardMagic}=await import('./src/board-magic.mjs');
+ const {DEFAULT_BOARD_SETTINGS:defaults}=await import('./src/board-settings.mjs');
+ function wellFrame(time,reducedMotion){
+  const surface=document.createElement('canvas');surface.width=surface.height=128;
+  const pen=surface.getContext('2d');pen.translate(64,64);pen.scale(2,2);
+  drawBoardMagic(pen,time,{...defaults,reducedMotion});
+  return pen.getImageData(0,0,128,128).data;
+ }
+ const first=wellFrame(.25,false),next=wellFrame(1.5,false);
+ let changed=0;
+ for(let i=0;i<first.length;i+=4)if(first[i+1]!==next[i+1])changed++;
+ check(changed>450,'Sideways storage currents animate across the board well');
+ for(const [x,y] of [[0,64],[64,0],[20,25],[109,24],[20,96],[111,95]])
+  check(next[(y*128+x)*4+3]===0,'Stone rim stays clear at '+x+','+y);
+ const still=wellFrame(.25,true),later=wellFrame(1.5,true);
+ check(still.every((value,i)=>value===later[i]),'Reduced motion holds the portal still');
+ const audio=new GameAudio();audio.unlock();audio.listeners=[hero,partner];audio.game=g;
+ for(const name of ['wildboundCall','dieContact','pawnTap','pawnSettle','bladeOutbound','bladeReturning','bladeCaught','featherFlutter','beakTap','arenaLandingSoft','arenaLandingHeavy']){
+  for(const file of CUES[name].files)check((await audio.buffer(file))?.length>0,'Decode '+file);
+ }
+ hero.hp=100;hero.eldritchWindup=.7;
+ const voice=await audio.play('castRise',hero);
+ check(voice&&audio.voices.has(voice),'Cast rise starts through the live mixer');
+ await audio.play('endCastRise',hero);
+ check(!audio.voices.has(voice),'Interrupt stops only the caster voice');
+ const reward=await audio.play('rareFind',partner);
+ check(reward&&audio.voiceInfo.get(reward).actor===partner,'Rare two-note reward routes to the collecting explorer');
+ check(audio.synthesized.get('rare-find').duration>.3,'Both reward notes fit the audio buffer');
+ const cues=[];
+ g.onSound=(name,owner)=>cues.push({name,owner});
+ g.hitTable(hero);
+ check(g.roll?.playerId===hero.id,'Start the real board roll');
+ while(!g.roll.resolved)tickBoardSequence(g,1/60);
+ const steps=g.roll.targetProgress-g.roll.startProgress;
+ check(cues.filter(c=>c.name==='pawnTap').length===steps-1&&cues.some(c=>c.name==='pawnSettle'),'Board foley counts the spaces and final landing');
+ const canvas=document.createElement('canvas');canvas.width=620;canvas.height=430;
+ const c=canvas.getContext('2d');c.imageSmoothingEnabled=false;c.fillStyle='#15231f';c.fillRect(0,0,620,430);
+ c.translate(310,215);c.scale(2.1,2.1);g.roll.elapsed=g.roll.landingAt+.22;drawBoard(c,g,g.roll.elapsed,{closeup:true,drawDie});
+ const board=canvas.toDataURL('image/png');
+ g.roll=null;g.event=null;g.openingBoard=false;g.phase='play';
+ const trace=[];
+ audio.play=(cue,actor)=>{trace.push({cue,actor});};
+ audio.update(g,true);
+ g.worldTravel={stage:'depart',elapsed:.82,to:'beach'};audio.update(g,true);audio.update(g,true);
+ const preview=trace.filter(q=>q.cue?.key==='portal-air');
+ check(preview.length===1&&preview[0].cue.files[0].includes('beach'),'Beach is audible during departure, once per passage');
+ g.worldTravel=null;g.portalTransition={ids:[partner.id],at:performance.now()};audio.update(g,true);
+ check(trace.filter(q=>q.cue?.key==='portal-air').at(-1).actor===partner,'A solo portal arrival targets the traveler');
+ const {tickBoomerangs,throwBoomerang}=await import('./src/boomerang.mjs');
+ const {interactChicken,throwHeldChicken,tickChickenCarry}=await import('./src/chicken-carry.mjs');
+ const {tickJump}=await import('./src/jumping.mjs');
+ const {reactSpeciesHit}=await import('./src/enemy-combat-catalog.mjs');
+ Object.assign(g,{house:null,enemies:[],scenery:[],effects:[]});g.terrain.fill('grass');
+ Object.assign(hero,{x:500,y:500,faceX:1,faceY:0,room:null});
+ hero.equipment.hand1='starter_boomerang';
+ throwBoomerang(g,hero);
+ for(let i=0;i<300&&g.boomerangs.length;i++){g.time+=.016;tickBoomerangs(g,.016);}
+ check(cues.filter(q=>q.name==='bladeCaught'&&q.owner===hero).length===1&&!g.boomerangs.length,'A missed throw returns to its owner and frees the weapon exactly once');
+ Object.assign(hero,{blocking:true,parry:0});g.effects=[];
+ check(g.shieldBlocks(hero,{x:hero.x+20,y:hero.y+10}),'A glancing frontal strike contacts the shield');
+ const rim=g.effects.find(f=>f.gameplayFx==='block');
+ check(rim?.angle>0&&rim.x>hero.x&&g.effects.some(f=>f.gameplayFx==='debris'&&f.x<hero.x),'Rim contact and rear-foot debris preserve the incoming direction');
+ const caster={id:900,kind:'watcher',x:560,y:510,hp:100,eldritchWindup:.7};
+ reactSpeciesHit(g,caster,20,'physical',{heavy:true});
+ check(caster.eldritchWindup===0&&cues.some(q=>q.name==='endCastRise'&&q.owner===caster)&&g.effects.some(f=>f.gameplayFx==='ice-break'),'A heavy interruption cuts the cast and releases its fragments');
+ const bird={id:901,kind:'chicken',x:hero.x+8,y:hero.y,hp:5};
+ g.enemies=[bird];
+ check(interactChicken(g,hero,bird)&&interactChicken(g,hero,bird)&&bird.releasePeck>0,'Putting down the carried chicken starts one peck');
+ interactChicken(g,hero,bird);throwHeldChicken(g,hero);tickChickenCarry(g,hero,.2);
+ check(bird.thrownFlutter&&bird.jumpHeight>0&&!hero.heldChickenId,'Throwing the chicken starts the airborne wing reaction');
+ const land=speed=>{
+  g.effects=[];Object.assign(hero,{jumpHeight:1,jumpVelocity:-speed,groundHeight:0});
+  tickJump(hero,.03,g);return g.effects.find(f=>f.gameplayFx==='debris')?.scale;
+ };
+ check(land(235)>land(60),'A hard fall throws more ground debris than a short hop');
+ const rail=new Game(()=>.5),rider=rail.addPlayer('keyboard','Rider');rail.start();enterTrainTest(rail);
+ const points=platformSamples(rail.trainTest.design),q=points[Math.floor(points.length/2)];
+ Object.assign(rider,{x:(q.near.x+q.far.x)/2,y:(q.near.y+q.far.y)/2,room:null,trainRide:null,swimming:false});
+ check(footstepMaterial(rail,rider)==='wood','The physical station platform resolves to wood');
+ const t=rail.trainTest;
+ const {trainCars,trainWorld}=await import('./src/train-track.mjs');
+ const {trainInterior}=await import('./src/train-design.mjs');
+ const driver=rail.players[0],engine=trainCars(t)[0];
+ const controls=trainInterior(t.design,engine).find(o=>o.kind==='console');
+ driver.trainRide={car:0,x:controls.x,y:controls.y,driving:true};
+ Object.assign(driver,trainWorld(engine,controls.x,controls.y));
+ Object.assign(t,{driver:driver.id,engine:true,throttle:.8,speed:0,preparing:false});
+ for(let i=0;i<45&&t.speed<=2;i++)rail.update(.05,{});
+ const beat=t.departureBeatByService?.[t.railService||'main'];
+ check(Number.isFinite(beat)&&t.speed>2,'First moving wheel beat coincides with departure (speed '+t.speed+', clock '+t.time+', beat '+beat+')');
+ for(let i=0;i<4;i++)rail.update(.05,{});
+ check(t.departureBeatByService[t.railService||'main']===beat,'Coupler recoil stays a single beat during acceleration');
+ await audio.ctx.close();
+ const {buildExpeditionMenu}=await import('./src/expedition-menu.mjs');
+ const {enterWildLands}=await import('./src/wild-lands.mjs');
+ const {wildHomesteadBoardTable}=await import('./src/wild-homestead-layout.mjs');
+ const {homesteadBoardView}=await import('./src/homestead-board.mjs');
+ window.Worker=undefined; // Drive terrain synchronously in this offscreen simulation.
+ const party=new Game(()=>.1,{deferWorld:true}),roller=party.addPlayer('pad:0','Fern'),friend=party.addPlayer('keyboard','Alder');
+ party.persist=()=>{};party.onSound=()=>{};
+ const {PlayableLobby}=await import('./src/playable-lobby.mjs');
+ const {Profiles}=await import('./src/profiles.mjs');
+ window.requestAnimationFrame=()=>0;await new Promise(resolve=>setTimeout(resolve,40));
+ party.phase='lobby';roller.profileId='qa-fern';friend.profileId='qa-alder';document.getElementById('lobby').classList.remove('hidden');
+ const lobby=new PlayableLobby({root:document.getElementById('lobby'),game:()=>party,profiles:new Profiles(),start(){},sound(){}});lobby.reset();lobby.sync();
+ for(const p of party.players)Object.assign(lobby.state.members.get(p.id),{spawned:true,panel:null});
+ lobby.open(roller,'environment');
+ const selector=lobby.nodes.get(roller.id);
+ selector.querySelector('.expedition-wilds').click();selector.querySelector('[aria-label="Final Game mode test"]').click();
+ selector.querySelector('.expedition-accept').click();
+ check(party.wildsChoice==='final'&&!party.trainTest,'Expedition OK saves Final Game mode test without starting');
+ lobby.openBoardReadyMenu(roller);
+ check(lobby.boardReadyNode.textContent.includes('Final Game mode test'),'Shared board shows the selected mode');
+ lobby.toggleBoardPlayerReady(roller);
+ check(!lobby.state.tick(4,party.players)&&!party.trainTest,'One OK cannot start a two-player expedition');
+ lobby.toggleBoardPlayerReady(friend);
+ check(lobby.state.tick(4,party.players),'Both OKs allow the board countdown to finish');
+ enterWildLands(party,{persistent:true,homeStart:true,finalGame:party.wildsChoice==='final'});
+ const train=party.trainTest;
+ check(train.finalGame&&!train.finalGame.opened&&party.players.length===2,'Both explorers start inside the shared ward');
+ const table=wildHomesteadBoardTable(train.design);
+ Object.assign(roller,{x:table.x+32,y:table.y+56});
+ function run(frames,input={}){for(let i=0;i<frames;i++)party.update(.05,input);}
+ function throwDice(a,b){
+  const values=[(a-.5)/6,(b-.5)/6,.2,.15,.1,.16];
+  party.random=()=>values.shift()??.1;run(1,{[roller.device]:{interact:true}});run(1);
+ }
+ run(2);throwDice(2,3);run(125);
+ const session=train.homesteadBoard;
+ check(train.finalGame.opened&&Math.hypot(roller.x-friend.x,roller.y-friend.y)>900,'First board transport opens the ward for both players'+(train.finalGame.opened?'':' (roll '+JSON.stringify(session?.roll)+', portal '+JSON.stringify(session?.portal)+', event '+JSON.stringify(session?.event)+', preparing '+train.preparing+', phase '+party.phase+')'));
+ check(party.enemies.filter(e=>e.fromWildboundBoard).length>=4,'Howling pack emerges at the landing and house');
+ train.time=session.follow.until;run(2);
+ Object.assign(roller,{x:table.x+32,y:table.y+56});session.pawns[0].progress=session.pawns[0].boardProgress=47;
+ session.locked=true;session.turn=0;session.turnOrder=[roller.id,friend.id];session.rollCooldown=0;
+ throwDice(1,2);run(85);
+ check(session.finale?.owner===roller.id,'The winning piece waits in the well');
+ const shot=document.createElement('canvas');shot.width=720;shot.height=500;
+ const pen=shot.getContext('2d');pen.translate(360,250);pen.scale(10,10);
+ drawBoard(pen,homesteadBoardView(party,true),session.roll.elapsed,{closeup:true,drawDie});
+ const finale=shot.toDataURL();
+ run(10,{[roller.device]:{interact:true}});run(2);
+ check(session.finale.hold===0,'Releasing the call resets its charge');
+ run(24,{[roller.device]:{interact:true}});run(35);
+ check(session.winnerId===roller.id&&!session.finale&&!party.enemies.some(e=>e.fromWildboundBoard),'Held call reclaims the board creatures and leaves both explorers in play');
+ const {Animator}=await import('./src/animation.mjs');
+ const {drawHardcorePedestal}=await import('./src/hardcore-characters.mjs');
+ const art=document.createElement('canvas');art.width=540;art.height=148;const pen2=art.getContext('2d');
+ pen2.fillStyle='#253233';pen2.fillRect(0,0,540,148);
+ const painter=new Animator();
+ for(const [i,fate] of [null,null,'ghost','zombie'].entries()){
+   const x=66+i*135,y=112;if(i>0)drawHardcorePedestal(pen2,x,y,85);
+   painter.draw(pen2,{...roller,x,y,hp:100,hardcore:i>0,fate,sprite:'player',faceX:i===3?1:0,faceY:1,moving:true,step:6},1+i*.4,86);
+ }
+ check(art.toDataURL().length>2400,'Hardcore pedestal, ghost and Forsaken movement render in Electron');
+ return {checks,board,finale,forms:art.toDataURL()};
+}
+const watchdog=setTimeout(()=>{console.error('Game-feel verification timed out');app.exit(1);},180000);
+app.once('will-quit',()=>clearTimeout(watchdog));
+app.whenReady().then(async()=>{
+ const window=new BrowserWindow({show:false,width:1000,height:720});
+ window.webContents.setAudioMuted(true);
+ const errors=[];window.webContents.on('console-message',event=>{if(event.level==='error')errors.push(event.message);});
+ await window.loadFile(path.join(base,'index.html'));
+ const result=await window.webContents.executeJavaScript('('+verify.toString()+')()');
+ if(errors.length)throw Error(errors.join('\n'));
+ const out=path.join(root,'test-output','thirteen-game-feel',base===root?'source':'packaged');
+ fs.mkdirSync(out,{recursive:true});
+ fs.writeFileSync(path.join(out,'hardcore-forms.png'),Buffer.from(result.forms.split(',')[1],'base64'));
+ fs.writeFileSync(path.join(out,'finale.png'),Buffer.from(result.finale.split(',')[1],'base64'));
+ fs.writeFileSync(path.join(out,'board.png'),Buffer.from(result.board.split(',')[1],'base64'));
+ fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({base,checks:result.checks,errors},null,2));
+ console.log(result.checks.length+' checks passed. '+out);app.exit(0);
+}).catch(err=>{console.error(err);app.exit(1);});

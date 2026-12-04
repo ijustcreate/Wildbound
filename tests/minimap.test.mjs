@@ -37,8 +37,8 @@ test('Living heroes draw facing arrows in party colors at their map coordinates'
   ]);
   const arrows = marks.filter(mark => mark.kind === 'arrow' && mark.color);
   assert.deepEqual(arrows.map(({x, y, color, angle}) => [x, y, color, angle]), [
-    [321, 250, '#ff8822', -3 * Math.PI / 4],
-    [353.5, 217.5, '#123abc', 0],
+    [325, 290, '#ff8822', -3 * Math.PI / 4],
+    [357.5, 257.5, '#123abc', 0],
   ]);
   for (const arrow of arrows) {
     assert.deepEqual(arrow.scale, [1, 1]);
@@ -46,7 +46,7 @@ test('Living heroes draw facing arrows in party colors at their map coordinates'
   }
   const ping = marks.findIndex(mark => mark.stroke === '#ff0000');
   assert.ok(ping >= 0 && ping < marks.findIndex(mark => mark.kind === 'arrow'));
-  const primary = marks.filter(mark => mark.kind === 'arrow' && mark.x === 353.5);
+  const primary = marks.filter(mark => mark.kind === 'arrow' && mark.x === 357.5);
   assert.deepEqual(primary.map(mark => mark.stroke || mark.color), ['#101e1d', '#123abc', '#fff9e9']);
   assert.ok(primary[0].width > primary[2].width);
   assert.equal(marks.at(-1), primary[2]);

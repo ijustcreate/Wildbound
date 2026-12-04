@@ -77,36 +77,46 @@ async function verifyControllerFocus(window, run) {
 }
 
 async function verifyHudOverPortal(window, run) {
-  let shape;
+  let nativeCutout = false;
   const setShape = window.setShape;
   window.setShape = function (rectangles) {
     setShape.call(this, rectangles);
-    shape = rectangles;
+    nativeCutout = rectangles.length > 0;
   };
   try {
     const points = await run('window.nothingVerify.overlayProbePoints()');
-    const kept = point => shape.some(rect => point.x >= rect.x && point.x < rect.x + rect.width &&
-      point.y >= rect.y && point.y < rect.y + rect.height);
-    const checkShape = async (protectsHud, label, layout) => {
+    await pollLake();
+    const panCameras = [];
+    for (const offset of [24, 48, -24, 0]) {
+      const camera = await run(`window.nothingVerify.panLake(${offset})`);
+      if (nativeCutout) throw Error('A moving lake must be clipped by the same canvas frame as the rim: ' + JSON.stringify({offset, camera}));
+      panCameras.push(camera.x);
+    }
+    if (new Set(panCameras).size !== panCameras.length) throw Error('The replay must reach four distinct camera positions');
+    await pollLake();
+    async function pollLake() {
+      for (let i = 0; i < 12 && !nativeCutout; i++) {
+        await new Promise(resolve => setTimeout(resolve, 50));
+        await run('window.nothingVerify.draw()');
+      }
+      if (!nativeCutout) throw Error('The live desktop opening did not return when the camera stopped');
+    }
+    const checkHud = async kind => {
       await run('window.nothingVerify.draw()');
-      const frame = window.getBounds(), content = window.getContentBounds();
-      const [covered, nearby] = points.map(({ x, y }) => ({
-        x: x + content.x - frame.x,
-        y: y + content.y - frame.y,
-      }));
-      if (!shape?.length || kept(covered) !== protectsHud || kept(nearby)) {
-        throw Error(`The portal window region must ${label} while the adjoining opening stays visible: ` +
-          JSON.stringify({ covered, nearby, layout, shape: shape?.length, retained: shape?.length ? [kept(covered), kept(nearby)] : null }));
+      const layers = await run(`window.nothingVerify.portalHudLayers(${JSON.stringify(points)})`);
+      if (!nativeCutout || layers[0] !== kind || layers[1] !== 'world') {
+        throw Error('The lake must remain a native desktop opening while the adjacent HUD stays in the game surface: ' +
+          JSON.stringify({ expected: kind, layers, nativeCutout }));
       }
     };
-    await checkShape(false, 'show the desktop before UI overlaps');
-    const card = await run(`window.nothingVerify.placeOverlay('roster', ${JSON.stringify(points[0])})`);
-    await checkShape(true, 'retain the player card', card);
-    const popup = await run(`window.nothingVerify.placeOverlay('popup', ${JSON.stringify(points[0])})`);
-    await checkShape(true, 'retain the open popup', popup);
-    await run('window.nothingVerify.placeOverlay(null)');
-    await checkShape(false, 'restore the opening once the popup closes');
-    return { playerCard: true, popup: true, adjacentOpening: true, restored: true };
+    await checkHud('world');
+    await run(`window.nothingVerify.placeOverlay('roster', ${JSON.stringify(points[0])})`);
+    await checkHud('roster');
+    await run(`window.nothingVerify.placeOverlay('popup', ${JSON.stringify(points[0])})`);
+    await checkHud('popup');
+    await run('window.nothingVerify.placeOverlay(null, null, true)');
+    await checkHud('world');
+    return { playerCard: true, popup: true, adjacentOpening: true, restored: true, composited: true, nativeDesktopOpening: true, panCameras };
   } finally {
     window.setShape = setShape;
     await run('window.nothingVerify.placeOverlay(null)');
@@ -258,9 +268,20 @@ module.exports = async ({ window, testOutput, app, focusOnly }) => {
     return result.value;
   };
   const shot = async name => {
-    const image = await window.webContents.capturePage();
-    if (!image.isEmpty()) await fs.writeFile(path.join(output, `${name}.png`), image.toPNG());
-    return !image.isEmpty();
+    let png;
+    try {
+      const image = await window.webContents.capturePage();
+      if (!image.isEmpty()) png = image.toPNG();
+    } catch (error) {
+      if (!String(error.message).includes('UnknownVizError')) throw error;
+      const canvas = await run("document.querySelector('#game-canvas')?.toDataURL()?.split(',')[1]");
+      if (canvas) {
+        png = Buffer.from(canvas, 'base64');
+        (report.rendererCaptureFallbacks ??= []).push(name);
+      }
+    }
+    if (png) await fs.writeFile(path.join(output, `${name}.png`), png);
+    return Boolean(png);
   };
   const watchdog = setTimeout(() => app.exit(2), 110000);
   try {
@@ -318,7 +339,8 @@ async function verifyScene() {
   const { Renderer } = await import('./src/render.mjs');
   const { enterWildLands } = await import('./src/wild-lands.mjs');
   const { saveSession, restoreSession } = await import('./src/session.mjs');
-  const { NOTHING_PORTAL, NOTHING_SHORE, NOTHING_EMPRESS, NOTHING_EMPRESS_ARRIVAL, NOTHING_HOLE_ISLET_WORLD, syncNothingDesktopFrame } = await import('./src/wildbound-desktop-portal.mjs');
+  const { NOTHING_PORTAL, NOTHING_SHORE, NOTHING_EMPRESS, NOTHING_EMPRESS_ARRIVAL, NOTHING_HOLE_ISLET_WORLD,
+    nothingHoleAt, syncNothingDesktopFrame } = await import('./src/wildbound-desktop-portal.mjs');
   const { pointInsideNothingShape } = await import('./src/wildbound-desktop-traversal.mjs');
   const { EMPRESS_PEARL, MOONWALKER_SHOES } = await import('./src/wildbound-desktop-items.mjs');
   const { TWILIGHT_LIGHTHOUSE } = await import('./src/wildbound-twilight-edge.mjs');
@@ -330,7 +352,6 @@ async function verifyScene() {
   const { drawItem } = await import('./src/item-art.mjs');
   const { give, SLOTS } = await import('./src/items.mjs');
   const { allContainers, transferBatch } = await import('./src/field-systems.mjs');
-  const { playerInput } = await import('./src/inventory-input.mjs');
   const { lighthousePeople, interactLighthouse, nothingDialogueView } = await import('./src/wildbound-twilight-lighthouse.mjs');
   const { drawTwilightIslandPeople } = await import('./src/wildbound-twilight-lighthouse-art.mjs');
   const check = (condition, label) => { if (!condition) throw Error(label); };
@@ -393,15 +414,38 @@ async function verifyScene() {
     'The full-size Empress must remain inside the opaque native islet throughout idle motion: '+JSON.stringify(empressFrames));
   const geometry = await desktop.nothingDesktop.geometry();
   check(geometry.displays.length && geometry.supported, 'The Windows compositor must report a display and shape support');
-  Object.assign(player, { x: NOTHING_PORTAL.x - 93, y: NOTHING_PORTAL.y + 11, jumpHeight: 7, jumpVelocity: -26 });
-  game.update(time, { [player.device]: playerInput(game.players, player, {}) });
-  check(player.nothingDesktop, 'Descending into the real lake in a normal simulation tick must enter the desktop: ' + JSON.stringify({
+  const jumpX = NOTHING_PORTAL.x - 93;
+  let bankY = NOTHING_SHORE.y;
+  while (bankY > NOTHING_PORTAL.y && !nothingHoleAt(jumpX, bankY - 1)) bankY--;
+  Object.assign(player, {x:jumpX, y:bankY+2, faceX:0, faceY:-1});
+  await draw();
+  for (let i = 0; i < 75 && !player.nothingDesktop; i++) {
+    game.update(time, { [player.device]: { jump: i < 20, y: -1 } });
+  }
+  check(player.nothingDesktop && player.nothingDesktop.mode !== 'below',
+    'A normal jump from the bank must land on the native desktop: ' + JSON.stringify({
     x: player.x, y: player.y, z: player.jumpHeight, v: player.jumpVelocity, phase: game.phase, activeRoom: game.trainTest.design.activeRoom,
     preparing: game.trainTest.preparing, camera: renderer.camera, bounds: renderer.canvas.getBoundingClientRect().toJSON(), geometry,
   }));
   const [desktopX, desktopY] = [player.nothingDesktop.x, player.nothingDesktop.y];
   game.update(time, { [player.device]: { x: 1, y: 0 } });
   check(player.nothingDesktop.x > desktopX && player.nothingDesktop.y === desktopY, 'The active desktop explorer should move on the monitor');
+  const display = geometry.displays.find(r => desktopX >= r.x && desktopX < r.x+r.width && desktopY >= r.y && desktopY < r.y+r.height);
+  const frame = geometry.frame;
+  const routes = [
+    {x:1,y:0,space:display.x+display.width-frame.x-frame.width,distance:frame.x+frame.width-desktopX},
+    {x:-1,y:0,space:frame.x-display.x,distance:desktopX-frame.x},
+    {x:0,y:1,space:display.y+display.height-frame.y-frame.height,distance:frame.y+frame.height-desktopY},
+    {x:0,y:-1,space:frame.y-display.y,distance:desktopY-frame.y},
+  ].filter(route => route.space > 8).sort((a,b) => a.distance-b.distance);
+  check(routes.length, 'The windowed replay needs an exposed strip of desktop');
+  const route = routes[0];
+  for (let i = 0; i < Math.ceil((route.distance+16)/(162*time)); i++) {
+    game.update(time, { [player.device]: {x:route.x,y:route.y} });
+  }
+  const outside = player.nothingDesktop;
+  check(outside && (outside.x < frame.x || outside.x >= frame.x+frame.width ||
+    outside.y < frame.y || outside.y >= frame.y+frame.height), 'Desktop movement must cross the actual game window boundary');
   const checkpoint = JSON.parse(JSON.stringify(saveSession(game)));
   const parked = checkpoint.state.players[0];
   check(!Object.hasOwn(parked, 'nothingDesktop') && parked.x === NOTHING_SHORE.x && parked.y === NOTHING_SHORE.y,
@@ -435,6 +479,7 @@ async function verifyScene() {
   const dialog = document.querySelector('#info-dialog');
   const rosterStyle = roster.style.cssText;
   const dialogStyle = dialog.style.cssText;
+  const panOrigin = player.x;
   tools.updateHud();
   window.nothingVerify = { draw, overlayProbePoints: async () => {
     syncNothingDesktopFrame(game, renderer, false, drawItem);
@@ -447,12 +492,29 @@ async function verifyScene() {
       x: rect.left + (viewport.w / 2 + (NOTHING_PORTAL.x + dx - camera.x) * camera.zoom) * rect.width / viewport.w,
       y: rect.top + (viewport.h / 2 + (NOTHING_PORTAL.y + 11 - camera.y) * camera.zoom) * rect.height / viewport.h,
     }));
-  }, placeOverlay: (kind, point) => {
+  }, panLake: async offset => {
+    player.x = panOrigin + offset;
+    renderer.cameraOverride = { ...NOTHING_PORTAL, x: NOTHING_PORTAL.x + offset, zoom: 1.35 };
+    Object.assign(renderer.camera, renderer.cameraOverride);
+    renderer.draw(game, 1 / 30);
+    syncNothingDesktopFrame(game, renderer, true, drawItem);
+    await pause();
+    return {...renderer.camera};
+  }, portalHudLayers: points => points.map(({ x, y }) => {
+    const covers = element => {
+      const rect = element?.getBoundingClientRect();
+      return rect && x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom &&
+        getComputedStyle(element).visibility === 'visible';
+    };
+    if (dialog.open && covers(dialog)) return 'popup';
+    if (covers(roster.querySelector('.roster-card'))) return 'roster';
+    return 'world';
+  }), placeOverlay: (kind, point, keepCamera = false) => {
     roster.style.cssText = rosterStyle;
     if (dialog.open) dialog.close();
     dialog.style.cssText = dialogStyle;
     if (!kind) {
-      renderer.cameraOverride = null;
+      if (!keepCamera) renderer.cameraOverride = null;
       return;
     }
     if (kind === 'popup') {
@@ -553,6 +615,6 @@ async function verifyScene() {
     renderer.animator.draw(canvas.getContext('2d'), { ...player, x: 60, y: 80, id: -461, faceX: 0, faceY: 1 }, game.time, 48);
     return canvas.toDataURL('image/png');
   } };
-  return { desktop: geometry.supported, monitors: geometry.displays.length, witnesses: witnesses.length, empressFrames, checkpointAtShore: true,
+  return { desktop: geometry.supported, monitors: geometry.displays.length, witnesses: witnesses.length, empressFrames, jumpedFromBank:true, movedOutsideWindow:true, checkpointAtShore: true,
     promptlessDrop: true, exactRecoveryAfterReload: true, pearlReturns: true };
 }

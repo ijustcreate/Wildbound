@@ -236,7 +236,7 @@ function paintTower(c,tower){
 const towerLights=tower=>towerWindows(tower).map(([x,y,h])=>[x,y+7,3,h-9]);
 
 const fits=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
-function paintFixture(c,p){
+export function paintCampusFixture(c,p){
  const {x,y,kind}=p;
  if(kind==='lantern'){drawCastleLantern(c,x,y,true);return;}
  if(kind==='shrub'){
@@ -269,7 +269,7 @@ function campusArt(design){
  const fixtures=hogwartsCampusFixtures(design);
  if(!layouts.has(fixtures)){
   const pieces=[...castlePieces,...fixtures.map(prop=>({
-   depth:castleY+prop.y,paint:c=>paintFixture(c,prop),lights:[],
+   depth:castleY+prop.y,paint:c=>paintCampusFixture(c,prop),lights:[],
    bounds:{left:prop.x-27,top:prop.y-46,right:prop.x+27,bottom:prop.y+19},
   }))].sort((a,b)=>a.depth-b.depth);
   layouts.set(fixtures,{pieces,fixtures});

@@ -14,19 +14,20 @@ export const TREE_TYPES=[...standardTreeTypes,'maple'];
 const tallCrownTop=162;
 export const palmBase=p=>({x:p.x,y:Number.isFinite(p.rootY)?p.rootY:p.y+p.size*.19});
 export function drawPalmTrunk(c,p){drawPalmWood(c,p,drawTreeRoots);}
-export const treeType=p=>TREE_TYPES.includes(p.treeType)?p.treeType:p.kind==='snow_tree'?'pine':standardTreeTypes[Math.floor(hash(p.x,p.y)*standardTreeTypes.length)];
+export const treeType=p=>TREE_TYPES.includes(p.treeType)?p.treeType:p.kind==='snow_tree'?'pine':standardTreeTypes[Math.floor(hash(p.artSourceX??p.x,p.artSourceY??p.y)*standardTreeTypes.length)];
 export const treeBase=p=>({x:p.x,y:Number.isFinite(p.rootY)?p.rootY:p.y+p.size*.35});
 export function treeSeason(p,g={}){return p.season|| (forestSettings.season==='auto'?(g.generatedEnvironment==='ice'||p.kind==='snow_tree'?'winter':p.autumnAccent||p.treeType==='maple'?'autumn':'summer'):forestSettings.season);}
 export const leafHabit=p=>p.leafHabit||(p.treeType==='maple'?'deciduous':forestSettings[treeType(p)]);
 const structureCache=new WeakMap(),formCache=new WeakMap();
 export function treeStructure(p){
+ const x=p.artSourceX??p.x,y=p.artSourceY??p.y;
  const cached=structureCache.get(p),{trunkHeight,canopyWidth,branchSpread}=forestSettings;
- if(cached&&cached.inputSeed===p.seed&&(p.seed!=null||cached.x===p.x&&cached.y===p.y)&&
+ if(cached&&cached.inputSeed===p.seed&&(p.seed!=null||cached.x===x&&cached.y===y)&&
     cached.trunkHeight===trunkHeight&&cached.canopyWidth===canopyWidth&&cached.spread===branchSpread)return cached.structure;
- const seed=p.seed??hash(p.x,p.y)*1000;
+ const seed=p.seed??hash(p.artSourceX??p.x,p.artSourceY??p.y)*1000;
  const structure={height:(.88+hash(seed,2)*.24)*trunkHeight,width:(.85+hash(seed,3)*.3)*canopyWidth,
   lean:(hash(seed,4)-.5)*.16,branchSpread:(.8+hash(seed,5)*.4)*branchSpread,seed};
- structureCache.set(p,{inputSeed:p.seed,x:p.x,y:p.y,trunkHeight,canopyWidth,spread:branchSpread,structure});
+ structureCache.set(p,{inputSeed:p.seed,x,y,trunkHeight,canopyWidth,spread:branchSpread,structure});
  return structure;
 }
 export const isTwoTierForestTree=p=>p.kind==='tree'&&p.procedural&&p.treeVariant==='two-tier'&&treeType(p)==='oak';
@@ -80,7 +81,7 @@ export function treeFallPose(p){
  return {cutY:TREE_CUT_Y,angle:(p.fallDirection||1)*Math.PI/2*(.08*progress+.92*progress**2.2),alpha:Math.max(0,Math.min(1,(1.5-(p.falling||0))/.25))};
 }
 export function drawTreeRoots(c,p){
- const colors=treeStumpPalette(p),seed=p.seed??hash(p.x,p.y)*1000;
+ const colors=treeStumpPalette(p),seed=p.seed??hash(p.artSourceX??p.x,p.artSourceY??p.y)*1000;
  // Tapered, branching roots end individually; there is no rectangular ground pad.
  for(let i=0;i<5;i++){
   const sign=i%2?-1:1,end=sign*(7+hash(seed,i)*8),ey=1+hash(i,seed)*4;
@@ -174,7 +175,7 @@ export function drawTreeFoliage(c,p,time,g={},tier){
  const type=treeType(p),season=treeSeason(p,g),habit=leafHabit(p);
  if(season==='winter'&&habit==='deciduous')return;
  if(typeof document==='undefined'&&typeof OffscreenCanvas==='undefined'){paintTreeFoliage(c,p,time,g,null,tier);return;}
- const shape=treeStructure(p),key=[type,p.treeVariant,season,habit,p.x,p.y,shape.seed,shape.branchSpread,p.realmPalette,p.hangingMoss].join(':');
+ const shape=treeStructure(p),key=[type,p.treeVariant,season,habit,p.artSourceX??p.x,p.artSourceY??p.y,shape.seed,shape.branchSpread,p.realmPalette,p.hangingMoss].join(':');
  let layers=foliageCache.get(key);
  if(!layers){
   const {crowns}=forestTreeForm(p,shape),style=treeFoliageStyle(p,type,season,habit,shape);
@@ -190,14 +191,14 @@ export function drawTreeFoliage(c,p,time,g={},tier){
  }
  const strength=vegetationWindStrength(g)*forestSettings.wind;
  c.save();c.imageSmoothingEnabled=false;
- layers.forEach((layer,i)=>{if(!inTreeTier(i,tier))return;const motion=leafClusterMotion(p.x,p.y,time,i,strength),phase=((Math.floor(time*6*forestSettings.leafFlutter)+i+Math.floor(shape.seed||0))%4+4)%4;c.drawImage(leafTextureFrame(layer,phase),layer.x+Math.round(motion.x*forestSettings.canopySway),layer.y+Math.round(motion.y*forestSettings.canopySway));});
+ layers.forEach((layer,i)=>{if(!inTreeTier(i,tier))return;const motion=leafClusterMotion(p.artSourceX??p.x,p.artSourceY??p.y,time,i,strength),phase=((Math.floor(time*6*forestSettings.leafFlutter)+i+Math.floor(shape.seed||0))%4+4)%4;c.drawImage(leafTextureFrame(layer,phase),layer.x+Math.round(motion.x*forestSettings.canopySway),layer.y+Math.round(motion.y*forestSettings.canopySway));});
  c.restore();
 }
 function treeFoliageStyle(p,type,season,habit,shape){
  const autumn=season==='autumn'&&habit==='deciduous',shadow=p.realmPalette==='shadow';
  const palette=shadow?'shadow':type==='pine'&&season==='winter'?'snowPine':autumn?'autumn':type;
  const colors=canopyColors[palette]??canopyColors.oak;
- return {type,season,shadow,colors,tall:isTwoTierForestTree(p),seed:hash(shape.seed,hash(p.x,p.y)),hangingMoss:p.hangingMoss};
+ return {type,season,shadow,colors,tall:isTwoTierForestTree(p),seed:hash(shape.seed,hash(p.artSourceX??p.x,p.artSourceY??p.y)),hangingMoss:p.hangingMoss};
 }
 function paintHangingMoss(c,x,y,rx,ry,seed){
  const lean=hash(seed,12)>.5?1:-1;

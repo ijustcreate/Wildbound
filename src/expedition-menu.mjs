@@ -28,7 +28,8 @@ export function buildExpeditionMenu({panel, member, player, game, select, mode, 
   const continuingDraft = !!member.expeditionDraft;
   const draft = member.expeditionDraft ||= {
     wild: !!game.houseWorldsEnabled,
-    wilds: false,
+    wilds: !!game.wildsChoice,
+    finalGame: game.wildsChoice==='final',
     boundless: mode.value === 'boundless',
     map: committedMap,
   };
@@ -103,6 +104,10 @@ export function buildExpeditionMenu({panel, member, player, game, select, mode, 
     return control;
   });
   const [wild, classic, wilds] = modeOptions;
+  const finalMode = button('expedition-boundless', 'Final Game mode test', () => {
+    draft.finalGame=!draft.finalGame;update();
+  },body);
+  copy(finalMode,'Final Game mode test','Begin together at the house. Let the board open the Wilds.');
   const toggle = button('expedition-boundless map-mode-toggle', 'Boundless World', () => { draft.boundless = !draft.boundless; update(); }, body);
   toggle.setAttribute('role', 'switch');
   copy(toggle, 'Boundless World', 'Explore without world boundaries.');
@@ -169,6 +174,9 @@ export function buildExpeditionMenu({panel, member, player, game, select, mode, 
   const currentMode = () => draft.wild ? wild : draft.wilds ? wilds : classic;
   function update() {
     const chosen = currentMode();
+    finalMode.hidden=!draft.wilds;
+    finalMode.setAttribute('aria-pressed',String(!!draft.finalGame));
+    done.textContent='✓ OK';
     panel.classList.toggle('is-wildbound', draft.wild);
     panel.classList.toggle('is-wilds', draft.wilds);
     panel.classList.toggle('is-classic', chosen === classic);

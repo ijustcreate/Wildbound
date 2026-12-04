@@ -29,15 +29,24 @@ function tint(hex, target, amount) {
   const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   return '#' + rgb.map((v, i) => Math.round(v + (target[i] - v) * amount).toString(16).padStart(2, '0')).join('');
 }
+export function drawStoragePortalSpell(ctx,time,color){
+  const preset=effects['storage-portal'];
+  const effect={...preset,pxOptions:{...preset.pxOptions,palette:portalPalette(color),depthFloor:true}};
+  if(effect.pixelfx)drawPixelFx(ctx,effect,time,4);
+  else drawParticleEffect(ctx,effect,0,0,time,4);
+}
 export function drawPortal(ctx, d, time, label = 'PRIVATE STORAGE') {
   const storage=!d.forestTravel&&(d.owner!=null||d.lobby||label==='RETURN'||label==='PRIVATE STORAGE');
   if(storage&&typeof document!=='undefined'&&ctx.drawImage){
     const collapse=Number.isFinite(d.closing)?Math.max(.35,Math.min(1,d.closing/1.5)):1;
     const t=Number.isFinite(time)?time:0,color=/^#[0-9a-f]{6}$/i.test(d.color||'')?d.color:'#79d7ba';
-    const effect={...effects['storage-portal'],pxOptions:{...effects['storage-portal'].pxOptions,palette:portalPalette(color),depthFloor:true}};
-    ctx.save();ctx.translate(Math.round(d.x),Math.round(d.y));ctx.save();ctx.scale(.76*collapse,.76);
+    ctx.save();ctx.translate(Math.round(d.x),Math.round(d.y));ctx.save();// Match the visible rift height across the lobby and room cameras.
+    const projection=ctx.canvas?.clientWidth&&ctx.getTransform?.();
+    const pixelsPerUnit=projection&&Math.hypot(projection.a,projection.b)*ctx.canvas.clientWidth/ctx.canvas.width;
+    const size=(d.lobby||label==='RETURN')&&pixelsPerUnit?1.16/pixelsPerUnit:.76;
+    ctx.scale(size*collapse,size);
     drawPortalFloor(ctx,t,color,false);
-    if(effect.pixelfx)drawPixelFx(ctx,effect,t,4);else drawParticleEffect(ctx,effect,0,0,t,4);
+    drawStoragePortalSpell(ctx,t,color);
     drawPortalFloor(ctx,t,color,true);ctx.restore();
     ctx.font='6px monospace';ctx.textAlign='center';ctx.fillStyle=Number.isFinite(d.closing)?'#ffe2a1':portalPalette(color)[6];
     ctx.fillText(Number.isFinite(d.closing)?Math.ceil(Math.max(0,d.closing))+'s TO COLLAPSE':label,0,-65);ctx.restore();return;

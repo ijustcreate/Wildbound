@@ -19,7 +19,7 @@ const citizen = (id, name, title, point, text, color, appearance, extra) => ({
 });
 
 const keeper = citizen('twilight-keeper', 'Lighthouse Keeper', 'Caretaker of the northern light', { x: x - 17, y: y + 6 },
-  'I built the light to talk to the ghost ships. I swear I have seen them offshore. The beam used to reach the void, but a ship never pulled in to my little dock. There is a loose drive belt downstairs, if you know your way around a generator.',
+  'I built the light to talk to the ghost ships. I swear I have seen them offshore. The beam used to reach the void, and the Ferryman of the Veil still ties his lantern skiff to my little dock on the twilight side. There is a loose drive belt downstairs, if you know your way around a generator.',
   '#c0a37a', { shirt: '#526d68', pants: '#343344', hair: 'crop', hairColor: '#a0a2a0' });
 const elf = citizen('void-elf', 'Void Elf', 'Twilight shoe merchant', { x: x + 91, y: y + 43 },
   'These shoes let you swim below the outer waterfall. Dive there until your breath runs out to cross into Twilight. Do it again to come home, or take the shoes off in Twilight and let the void send you back where you stand. Use them on dry ground to moonwalk eight steps.',
@@ -46,15 +46,26 @@ const nearby = (actor, point, within = 30) => distance(actor, point) <= within;
 const eligible = p => p.hp > 0 && !p.nothingDesktop && !p.room && !p.trainRide && !p.pirateRide && !p.broomMount && !p.wingHover && !p.swimming && !(p.jumpHeight > 3);
 
 export function twilightLighthouseSurface(wx, wy) {
-  const ellipse = ((wx - x) / 149) ** 2 + ((wy - y - 24) / 105) ** 2;
+  if (wx >= x + 72 && wx < x + 200 && wy >= y - 90 && wy <= y - 66) return 'grass';
+  const ellipse = ((wx - x + 27) / (149*1.26)) ** 2 + ((wy - y + 36 - 24*1.7) / (105*1.7)) ** 2;
   if (ellipse < 1) return 'grass';
   if (ellipse < 1.34) return 'shallow';
   // Timber dock is walkable even where it extends over the blue water.
-  if (wx >= x + 81 && wx < x + 154 && wy >= y - 89 && wy <= y - 66) return 'grass';
+
   return null;
 }
 
 export const isLighthouseRoom = design => ROOM.includes(design?.activeRoom);
+
+// The exterior plinth encloses the same round floor as the three interior rooms.
+export function blockedLighthouseExterior(wx,wy,radius,from){
+  const rx=116+radius,ry=75+radius;
+  const distance=(px,py)=>((px-x)/rx)**2+((py-y+42)/ry)**2;
+  const next=distance(wx,wy);
+  if(next>=1)return false;
+  // Actors restored inside the enlarged footprint can walk out.
+  return !from||next<distance(from.x,from.y)||distance(from.x,from.y)>=1;
+}
 
 export function blockedLighthouseInterior(wx, wy, radius) {
   return ((wx - x) / (107 - radius)) ** 2 + ((wy - y) / (76 - radius)) ** 2 > 1;

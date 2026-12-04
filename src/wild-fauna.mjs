@@ -78,6 +78,15 @@ export function tickWildFauna(g,e,dt,targets=[]){
  if(trap&&trap.variant!=='slow'){triggerEnemyTrap(g,e,trap,2);e.pendingSting=false;return true;}
  if(e.state==='recover'){e.timer-=dt;if(e.timer<=0)e.state='graze';return true;}
  if(PEACEFUL_FAUNA_KINDS.includes(e.kind)){
+  if(e.releasePeck>0){
+   e.releasePeck=Math.max(0,e.releasePeck-dt);
+   if(!injured&&e.releasePeck>0){e.animationAction='peck';e.poseTime=1-e.releasePeck/.45;return true;}
+   delete e.animationAction;delete e.poseTime;
+  }
+  if(e.thrownFlutter&&!(e.jumpHeight>0)){
+   e.thrownFlutter=false;g.onSound?.('featherFlutter',e);
+   e.scamperUntil=(g.time||0)+.27;
+  }
   if(e.calmPlacement&&injured)e.calmPlacement=false;
   const armed=e.calmPlacement?null:nearbyGhost(g,e,200)||g.players.filter(p=>p.hp>0&&!p.room&&holdsThreateningWeapon(p)&&distance(e,p)<240).sort((a,b)=>distance(e,a)-distance(e,b))[0];
   if(e.kind==='river_otter'&&tickOtterForage(e,dt,{threatened:!!armed||injured||e.fleeTime>0}))return true;

@@ -1,3 +1,4 @@
+import {railwayStations,stationPoint} from './railway-station.mjs';
 import {waterAt} from './environment.mjs';
 import {isUndergroundRoom} from './underground-audio.mjs';
 import {weatherIntensity} from './wet-weather.mjs';
@@ -18,6 +19,13 @@ export function worldAmbienceEmitters(game,listeners){
   const street=diagonStreetListeners(listeners);
   for(const emitter of DIAGON_AMBIENCE)addNear(found,street,emitter);
   return [...found.values()];
+ }
+ const railway=game.trainTest?.design;
+ if(railway?.station&&railway.nodes?.length&&!floor){
+  for(const world of railwayStations(railway)){
+   const station=world.station,point=stationPoint(world,station.platformLanding||station);
+   addNear(found,listeners,{key:'station-steam:'+point.x+':'+point.y,kind:'steam',x:point.x,y:point.y,radius:390,gain:.045});
+  }
  }
  if(game.trainTest?.design?.wildLands&&!floor){
   const surface=listeners.filter(p=>p.hp>0&&!p.room&&!p.wildLandsRoom&&!p.nothingDesktop);
@@ -57,6 +65,9 @@ export function worldAmbienceEmitters(game,listeners){
   addNear(found,listeners,{key:'fire:'+fire.x+':'+fire.y,kind:'fire',x,y,radius:260});
  }
  for(const p of game.scenery||[]){
+  if(p.kind==='wild_campsite'&&(p.fireUntil||0)>(game.time||0)){
+   addNear(found,listeners,{key:p.id,kind:'fire',x:p.x,y:p.y,radius:230});continue;
+  }
   if(!['campfire','fireplace','torch','old_well','fountain'].includes(p.kind)||p.depleted)continue;
   const kind=['old_well','fountain'].includes(p.kind)?'water':'fire';
   addNear(found,listeners,{key:p.id||p.kind+':'+Math.round(p.x)+':'+Math.round(p.y),kind,x:p.x,y:p.y,radius:kind==='water'?300:230});

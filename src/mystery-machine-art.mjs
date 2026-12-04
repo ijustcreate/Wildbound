@@ -1,7 +1,8 @@
 import {carProject} from './car-projection.mjs';
-import {carOccupantActor} from './car-interior.mjs';
+import {carOccupantActor,carOccupantScale} from './car-interior.mjs';
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 import {drawPlayer,playerMotion} from './player-motion.mjs';
+import {drawMysteryDog} from './mystery-inc-art.mjs';
 
 const palette={
   outline:'#193543',tire:'#292e38',tread:'#53616b',blueShadow:'#2f748e',blue:'#429eb6',blueLight:'#68bfd2',blueShine:'#a1dce1',
@@ -28,6 +29,15 @@ const faceClip=(c,points)=>{
   for(const point of points.slice(1))c.lineTo(point.x,point.y);
   c.closePath();c.clip();
 };
+
+export function mysteryMachineScoobyPassenger(v,g,seat){
+  if(seat!=='front'||v.seats?.front!=null)return null;
+  const driverId=v.seats?.driver??v.occupiedBy;
+  const driver=(g.players||[]).find(p=>p.id===driverId&&p.hp>0);
+  const pet=driver?.scoobyPet;
+  return driver?.npcQuests?.scoobyPet?.active===true&&pet?.kind==='scooby_doo'&&
+    pet.owner===driver.id&&pet.ownerProfileId===driver.profileId?pet:null;
+}
 
 const petals=[[-7,-1],[-9,1],[-9,4],[-6,5],[-3,4],[-2,7],[0,9],[3,8],[4,5],
   [3,2],[7,3],[9,2],[9,-1],[7,-3],[4,-3],[5,-6],[4,-8],[1,-9],[-1,-7],[-2,-4],[-5,-6],[-7,-5]];
@@ -82,14 +92,24 @@ function paintWindow(c,g,v,at,u0,u1,seat,{lo=31,hi=49,rake=0,rim=2,mirror=1}={})
     c.save();
     faceClip(c,inside.map(point=>inner(...point)));
     c.translate(Math.round(anchor.x),Math.round(anchor.y));
-    c.scale(.61,.61);
+    const scale=carOccupantScale(rider);c.scale(scale,scale);
     drawPlayer(c,carOccupantActor(rider,v,seat),g.time||0,playerMotion);
     c.restore();
   }else{
-    const center=(u0+u1)*.5;
-    plate(c,at,[[center-6,lo+2],[center+5,lo+2],[center+6,lo+10],[center+4,lo+12],
-      [center-3,lo+12],[center-5,lo+9]],'#53605a');
-    edges(c,at,[center-3,lo+11],[center+4,lo+11],'#687365');
+    const pet=mysteryMachineScoobyPassenger(v,g,seat);
+    if(pet){
+      const anchor=inner((u0+u1)*.5,lo-4);
+      c.save();
+      faceClip(c,inside.map(point=>inner(...point)));
+      drawMysteryDog(c,{...pet,x:anchor.x,y:anchor.y,faceX:Math.sin(v.heading||0),faceY:-Math.cos(v.heading||0),
+        moving:false,animationAction:'sit',playerFrame:undefined,poseTime:undefined,jumpHeight:0,groundHeight:0,swimming:false},g.time||0,50,{ownerDistance:0});
+      c.restore();
+    }else{
+      const center=(u0+u1)*.5;
+      plate(c,at,[[center-6,lo+2],[center+5,lo+2],[center+6,lo+10],[center+4,lo+12],
+        [center-3,lo+12],[center-5,lo+9]],'#53605a');
+      edges(c,at,[center-3,lo+11],[center+4,lo+11],'#687365');
+    }
   }
   plate(c,inner,inside,palette.glassTint);
   edges(c,inner,[u0+4,hi-1],[u1-4,hi-1],palette.glassLight);

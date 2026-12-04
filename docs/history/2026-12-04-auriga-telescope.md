@@ -1,0 +1,9 @@
+# Auriga telescope responsiveness
+
+The player reported a frozen Stockton telescope with Auriga and the historical figures visible in 1.2.295. The last live snapshot contained no renderer exception. A separate muted Electron fixture reproduced slow figure painting during movement. It did not reproduce a permanent hang.
+
+The old figure compositor transformed and painted the sheet once per mesh triangle, read back the full scratch canvas per figure, and scanned the entire lens for each silhouette. The new compositor decodes each sheet once, samples only visible triangle bounds, reuses pixel buffers, and writes the assembled image once on each atlas cache miss. It retains star registration, the spherical mesh, nearest-neighbor sampling, the horizon cutoff, and focused-figure silhouette priority. The single-figure gallery uses the same rasterizer.
+
+At 720 pixels, with figures on, 18 successive camera positions, Stockton and a fixed sky time, northeast median eyepiece CPU time was 107.8 ms before and 19.6 ms after. For the computed Auriga center the medians were 80.2 and 12.7 ms. These are draw timings in isolated muted Electron runs. Source checks covered actual Escape and close-button dismissal, reopening, simulated controller Back with figures held, all 88 figures, and 19 Observatory tests. No physical controller or recovery of the original frozen process was verified.
+
+Verified normal-profile desktop build 1.2.296 from modified source at 17c883788fcd0096ef7fe855dfd7513015d6ddb3. The packaged atlas module matched the checkout by SHA-256. The executable passed the muted boot check. Packaged telescope checks passed Escape, reopen, the close button, simulated Back while holding figures, and all 88 illustrations. The numbered desktop shortcut targets Play Wildbound.cmd with -BuildDirectory "dist\1.2.296\Wildbound-win32-x64".

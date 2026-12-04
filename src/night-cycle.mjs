@@ -2,6 +2,7 @@ import {eventHasStartingAreas} from './starting-area.mjs';
 import { ITEMS } from './items.mjs';
 import {houseLightSources} from './house-lights.mjs';
 import {cemeteryEvent} from './graveyard-events.mjs';
+import {rainwheelLights} from './rainwheel-site.mjs';
 import {UPPER_TORCHES} from './temple-upper-art.mjs';
 import {worldLightField} from './world-lighting.mjs';
 import {pointLightVisibility} from './realtime-shadows.mjs';
@@ -94,6 +95,7 @@ export function lightSources(g,room=null) {
   sources.push(...houseLightSources(g));
   sources.push(...winterLightSources(g));
   if(g.trainTest?.design.wildLands&&!g.trainTest.design.activeRoom){
+    sources.push(...rainwheelLights(g.trainTest.design));
     const {x,y}=WILD_SLIME_HOLLOW.checkpoint;
     sources.push({x,y,height:33,radius:96,intensity:.53,color:'#ffd27c',owner:'prop:mossbell-hollow:checkpoint'});
     if((g.players||[]).some(p=>Math.hypot(p.x-MOONVEIL_CIRCLE.x,p.y-MOONVEIL_CIRCLE.y)<950))

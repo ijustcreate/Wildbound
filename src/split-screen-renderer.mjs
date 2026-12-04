@@ -33,7 +33,7 @@ export function drawMultiplayerFrame(root,game,dt,Renderer){
  const differentMaps=partitioned&&new Set(players.map(p=>maps.get(p.id))).size>1;
  // Coordinates on different maps have no bearing on the pane divider.
  const saved=cameraSettings();
- const s={...saved,dynamicSplit:saved.dynamicSplit&&!differentMaps,reducedMotion:saved.reducedMotion||!!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches};
+ const s={...saved,gameplayScale:true,dynamicSplit:saved.dynamicSplit&&!differentMaps,reducedMotion:saved.reducedMotion||!!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches};
  root.frameSerial=(root.frameSerial||0)+1;
  root.multiplayerPolicy ||= new MultiplayerCamera();root.splitMotion ||= new SplitScreenMotion();
  root.splitMotion.tick(game.players,dt,s.reducedMotion);
@@ -65,6 +65,7 @@ export function drawMultiplayerFrame(root,game,dt,Renderer){
  ctx.fillStyle='#10271f';ctx.fillRect(0,0,w,h);
  const drawOptions = root.dynamicShadows && !game.trainTest ? {sharedWorldShadows:{}} : undefined;
  const trainRenderFrame=game.trainTest?{staff:new Map()}:null;
+ const nothingScreen=game.trainTest?.design.wildLands?{canvas:root.canvas,w,h}:null;
  for(const cell of cells){
   let child=root.splitRenderers.get(cell.key),created=false;
   if(!child){const canvas=document.createElement('canvas');canvas.getContext('2d',{alpha:false});child=new Renderer(canvas,root.assets);child.splitChild=true;child.skipRoomWindows=true;child.portalEpoch=game.portalTransition?.serial||0;child.portalActors=new Map(game.players.map(p=>[p.id,{x:p.x,y:p.y,room:p.room||null}]));root.splitRenderers.set(cell.key,child);created=true;}
@@ -75,11 +76,12 @@ export function drawMultiplayerFrame(root,game,dt,Renderer){
   if(created||cut||merge>=1){child.camera={...target};}else if(child.cell){child.camera.x+=(cell.x+cell.w/2-child.cell.x-child.cell.w/2)/child.camera.zoom;child.camera.y+=(cell.y+cell.h/2-child.cell.y-child.cell.h/2)/child.camera.zoom;}
   child.trainRenderFrame=trainRenderFrame;
   child.trainMotionFrame=trainMotion;
-  child.frameSerial=root.frameSerial;child.cell={x:cell.x,y:cell.y,w:cell.w,h:cell.h};child.sharedGrass=true;child.dynamicCell=s.dynamicSplit;child.cameraOwnerIds=ownerIds;child.grassField=root.grassField;child.railwayGrass=root.railwayGrass;child.setDynamicShadows(root.dynamicShadows);child.decorationCache=root.decorationCache;child.actorPoseCache=root.actorPoseCache;child.groundChunks=root.groundChunks;child.cacheWorld=root.cacheWorld;child.cameraViewId=cell.key;child.showLootDetails=root.showLootDetails;child.cameraOverride=target;child.cameraFollowSpeed=merge>0||reveal<1?9:s.followSpeed;child.cameraZoomFloor=s.minZoom;
+  child.nothingScreen=nothingScreen;
+  child.frameSerial=root.frameSerial;child.cell={x:cell.x,y:cell.y,w:cell.w,h:cell.h,poly:cell.poly};child.sharedGrass=true;child.dynamicCell=s.dynamicSplit;child.cameraOwnerIds=ownerIds;child.grassField=root.grassField;child.railwayGrass=root.railwayGrass;child.setDynamicShadows(root.dynamicShadows);child.decorationCache=root.decorationCache;child.actorPoseCache=root.actorPoseCache;child.groundChunks=root.groundChunks;child.cacheWorld=root.cacheWorld;child.cameraViewId=cell.key;child.showLootDetails=root.showLootDetails;child.cameraOverride=target;child.cameraFollowSpeed=merge>0||reveal<1?9:s.followSpeed;child.cameraZoomFloor=s.minZoom;
   const radius=(cell.safe||Math.min(cell.w,cell.h))/.99;child.hudAnchor=s.dynamicSplit?{x:cell.centroid.x-cell.x+radius*.16,y:cell.centroid.y-cell.y+radius*.2}:null;
   // Direct clipped rendering avoids a GPU synchronization/copy for every pane.
   // Cel shading and Twilight refraction sample an isolated pane.
-  const density=direct?rootDensity:child.renderDensity===1?(target.zoom>1.05?2:1):(target.zoom<.8?1:2);child.renderDensity=density;
+  const density=direct?rootDensity:root.pixelScale<2?1:child.renderDensity===1?(target.zoom>1.05?2:1):(target.zoom<.8?1:2);child.renderDensity=density;
   if(!direct){const cw=Math.ceil(w*density/64)*64,ch=Math.ceil(h*density/64)*64;if(child.canvas.width!==cw||child.canvas.height!==ch){child.canvas.width=cw;child.canvas.height=ch;}}
   child.ctx=direct?ctx:child.canvas.getContext('2d');child.resize=()=>{child.ctx.setTransform(density,0,0,density,direct?cell.x*density:0,direct?cell.y*density:0);child.ctx.imageSmoothingEnabled=false;child.viewport={w:cell.w,h:cell.h};return child.viewport;};
   child.ctx.save();

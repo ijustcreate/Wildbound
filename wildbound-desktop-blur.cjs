@@ -3,12 +3,10 @@ const fsp=require('node:fs/promises');
 const path=require('node:path');
 
 const cellSize=10;
-const page='data:text/html;charset=utf-8,'+encodeURIComponent(
-  '<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:transparent;overflow:hidden}canvas{position:absolute;inset:0;width:100%;height:100%;filter:blur(6px);opacity:.96}</style><canvas></canvas>',
-);
 
 function wallpaperColors(wallpaper,displays,bounds){
-  const width=Math.ceil(bounds.width/cellSize),height=Math.ceil(bounds.height/cellSize);
+  const step=Math.max(cellSize,bounds.width/384,bounds.height/256);
+  const width=Math.ceil(bounds.width/step),height=Math.ceil(bounds.height/step);
   const pixels=Buffer.alloc(width*height*4);
   const images=displays.map(({bounds})=>{
     const scale=Math.max(bounds.width/wallpaper.width,bounds.height/wallpaper.height);
@@ -32,7 +30,7 @@ function wallpaperColors(wallpaper,displays,bounds){
       painted=true;
     }
   }
-  return painted?{width,height,data:pixels.toString('base64')}:null;
+  return painted?{bounds,width,height,data:pixels.toString('base64')}:null;
 }
 
 async function readWallpaper(){
@@ -43,85 +41,22 @@ async function readWallpaper(){
   return {...sample.getSize(),bytes:sample.toBitmap()};
 }
 
-// Cache the local wallpaper in content coordinates. The native region crops
-// it as the camera pans, so shifting the aperture cannot expose stale pixels.
-function createNothingBlur({BrowserWindow,screen,gameWindow,loadWallpaper=readWallpaper,onShown}){
-  let overlay,state,wallpaper,pending=false,ready=false,disabled=false;
-  let paintedKey,hasColors=false;
-  const hide=()=>{
-    if(overlay&&!overlay.isDestroyed())overlay.hide();
-  };
-  const active=()=>state&&gameWindow.isFocused()&&gameWindow.isVisible()&&!gameWindow.isMinimized();
-  const show=()=>{
-    if(!active()||!hasColors||paintedKey!==state.boundsKey||overlay.isVisible())return;
-    overlay.showInactive();
-    overlay.moveTop();
-    onShown?.();
-  };
-  async function refresh(){
-    if(!active()||!ready||pending||disabled||paintedKey===state.boundsKey)return;
-    pending=true;
-    const requested=state;
-    const sample=wallpaper??=Promise.resolve().then(loadWallpaper).catch(()=>null);
-    try {
-      const image=await sample;
-      if(!active()||!overlay||overlay.isDestroyed()||sample!==wallpaper||state.boundsKey!==requested.boundsKey)return;
-      const colors=image?wallpaperColors(image,screen.getAllDisplays(),requested.bounds):null;
-      if(colors){
-        const {width,height,data}=colors;
-        await overlay.webContents.executeJavaScript(`(() => {
-          const c=document.querySelector('canvas');c.width=${width};c.height=${height};
-          const bytes=Uint8ClampedArray.from(atob('${data}'),v=>v.charCodeAt(0));
-          c.getContext('2d').putImageData(new ImageData(bytes,${width},${height}),0,0);
-        })()`);
-      }
-      if(sample!==wallpaper||state?.boundsKey!==requested.boundsKey)return;
-      paintedKey=requested.boundsKey;
-      hasColors=!!colors;
-      show();
-    } catch {
-      hide();
-    } finally {
-      pending=false;
-      if(active()&&(sample!==wallpaper||state.boundsKey!==requested.boundsKey))refresh();
+// Keep the local wallpaper pinned in content coordinates. The renderer clips
+// this image in the same frame that it paints the lake and its stone rim.
+function createNothingBackdrop({screen,gameWindow,loadWallpaper=readWallpaper}){
+  let wallpaper,cached;
+  return function backdrop(){
+    if(gameWindow.isDestroyed())return null;
+    const bounds=gameWindow.getContentBounds();
+    if(!(bounds.width>0&&bounds.height>0))return null;
+    const displays=screen.getAllDisplays();
+    const key=JSON.stringify([bounds,displays.map(({bounds})=>bounds)]);
+    if(cached?.key!==key){
+      wallpaper??=Promise.resolve().then(loadWallpaper).catch(()=>null);
+      cached={key,data:wallpaper.then(image=>image?wallpaperColors(image,displays,bounds):null)};
     }
-  }
-  function sync(){
-    if(!active()||disabled){hide();return;}
-    const {bounds,openings}=state;
-    if(!overlay){
-      overlay=new BrowserWindow({...bounds,frame:false,show:false,transparent:true,backgroundColor:'#00000000',
-        focusable:false,skipTaskbar:true,hasShadow:false,resizable:false,fullscreenable:false,
-        webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false}});
-      overlay.setIgnoreMouseEvents(true);
-      overlay.setAlwaysOnTop(true,'floating');
-      overlay.webContents.setAudioMuted(true);
-      overlay.webContents.setWindowOpenHandler(()=>({action:'deny'}));
-      overlay.webContents.on('will-navigate',event=>event.preventDefault());
-      overlay.loadURL(page).then(()=>{ready=true;refresh();}).catch(()=>{disabled=true;hide();});
-    }
-    const currentBounds=overlay.getBounds();
-    if(Object.keys(bounds).some(key=>currentBounds[key]!==bounds[key])){
-      hide();
-      overlay.setBounds(bounds);
-    }
-    overlay.setShape(openings);
-    show();
-    refresh();
-  }
-  return {
-    update(bounds,openings){
-      state=openings.length?{bounds,openings,boundsKey:JSON.stringify(bounds)}:null;
-      sync();
-    },
-    clear(){state=null;wallpaper=undefined;paintedKey=undefined;hasColors=false;hide();},
-    sync,
-    dispose(){
-      state=null;hide();
-      if(overlay&&!overlay.isDestroyed())overlay.destroy();
-      overlay=null;
-    },
+    return cached.data;
   };
 }
 
-module.exports={createNothingBlur};
+module.exports={createNothingBackdrop};

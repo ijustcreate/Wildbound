@@ -1,3 +1,5 @@
+import {mitigatedHit} from './combat-fairness.mjs';
+import {applyZombieBite,resolveHardcoreDeath} from './hardcore-characters.mjs';
 import {drawItem} from './item-art.mjs';
 import {drawMinimapPlayer} from './minimap-player.mjs';
 import {blueCryptLayout} from './mausoleum-layout.mjs';
@@ -200,17 +202,19 @@ export function hitCryptEnemy(g, s, e, amount, p, damageType = 'physical') {
 // g.hurt intentionally rejects room occupants. Match its armor/difficulty and
 // invulnerability rules here, with room coordinates for feedback and guards.
 function hurtInCrypt(g, d, p, amount, source) {
-  if (p.room !== d.id || p.hp <= 0 || p.invuln > 0 || p.invincible) return false;
+  if (p.fate==='ghost'||p.room !== d.id || p.hp <= 0 || p.invuln > 0 || p.invincible) return false;
   const dir = {x: source.x - p.roomX, y: source.y - p.roomY};
   const guarded = p.blocking && itemKind(p.equipment?.hand2) === 'shield' &&
     dir.x * (p.faceX || 0) + dir.y * (p.faceY ?? 1) > 0;
   if (guarded) amount /= 3;
   amount *= p.field?.boon === 'guardian' ? .85 : 1;
   amount *= p.field?.curse ? 1.15 : 1;
-  amount = g.difficulty === 'gentle' ? 1 : Math.max(1, amount - stat(p, 'armor'));
-  amount *= g.difficulty === 'adventure' ? .65 : 1;
+  const difficulty=p.hardcore?'wild':g.difficulty;
+  amount=mitigatedHit(amount,stat(p,'armor'),difficulty);
+  if(source.kind==='zombie')applyZombieBite(p,difficulty);
   const before = p.hp;
   p.hp = Math.max(0, p.hp - amount); p.invuln = .75; p.hit = .2;
+  resolveHardcoreDeath(g,p);
   if (!p.hp && p.field?.skills?.second_wind && !p.secondWindUsed) {
     p.hp = Math.min(p.maxHp, 35); p.secondWindUsed = true; p.invuln = 2;
     g.message?.(p.name + ' found a second wind!');

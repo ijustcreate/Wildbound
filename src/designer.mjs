@@ -6,6 +6,8 @@ import {NpcQuestEditor} from './npc-quest-editor.mjs';
 import {MYSTERY_EVENTS} from './mysteries.mjs';
 import {RealmEditor} from './realm-editor.mjs';
 import {BoardEditor} from './board-editor.mjs';
+import {mountWildBoardEditor} from './wild-board-editor.mjs';
+import {mountPropBench,mountStyleBible} from './studio-prop-bench.mjs';
 import {ComboEditor} from './combo-editor.mjs';
 import {CombatWorkshopEditor} from './combat-workshop-editor.mjs';
 import {forestSettings,saveForestSettings,TREE_TYPES,drawForestTree} from './forest.mjs';
@@ -245,7 +247,7 @@ export class Designer {
     const header=this.dialog.querySelector(':scope > header'),nav=this.dialog.querySelector(':scope > nav'),body=element('main');body.className='studio-body';body.id='studio-panel';body.setAttribute('role','tabpanel');body.setAttribute('aria-label',this.tab);
     for(const child of [...this.dialog.children])if(child!==header&&child!==nav)body.append(child);this.dialog.append(body);
     nav.setAttribute('role','tablist');nav.setAttribute('aria-label','Editor jobs');
-    const labels=['Players','Creature','Rules','Items','Events','NPC & quests','House Builder','Particles','Combos','Combat','Forest','Environments','Worlds','Board','Camera'];
+    const labels=['Players','Creature','Rules','Items','Events','Wilds board','Pixel props','Style bible','NPC & quests','House Builder','Particles','Combos','Combat','Forest','Environments','Worlds','Board','Camera'];
     [...nav.children].forEach((b,i)=>{const active=labels[i]===this.tab;b.setAttribute('role','tab');b.setAttribute('aria-selected',String(active));b.setAttribute('aria-controls','studio-panel');b.tabIndex=active?0:-1;b.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const next=e.key==='Home'?0:e.key==='End'?labels.length-1:(i+(e.key==='ArrowLeft'?-1:1)+labels.length)%labels.length;this.tab=labels[next];this.render();this.dialog.querySelector('[aria-selected="true"]')?.focus();};});
   }
   render() {
@@ -276,6 +278,9 @@ export class Designer {
       "Rules",
       "Items",
       "Events",
+      "Wilds board",
+      "Pixel props",
+      "Style bible",
       "NPC & quests",
       "House Builder",
       "Particles",
@@ -308,6 +313,8 @@ export class Designer {
     if(this.tab==='Camera'){this.cameraEditor ||= new CameraEditor();const root=element('section');this.dialog.append(root);this.cameraEditor.mount(root);this.shell();return;}
     if(this.tab==='Environments'){this.realmEditor ||= new RealmEditor(this.assets);const root=element('section');this.dialog.append(root);this.realmEditor.mount(root);this.shell();return;}
     if(this.tab==='Board'){this.boardEditor ||= new BoardEditor(this.events);const root=element('section');this.dialog.append(root);this.boardEditor.mount(root);this.shell();return;}
+    const custom={'Wilds board':mountWildBoardEditor,'Pixel props':mountPropBench,'Style bible':mountStyleBible}[this.tab];
+    if(custom){const root=element('section');root.className='studio-authoring';this.dialog.append(root);custom(root,this);this.shell();return;}
     if(this.tab==='Forest'){this.forestEditor ||= new ForestEditor();const root=element('section');this.dialog.append(root);this.forestEditor.mount(root);this.shell();return;}
     if(this.tab==='Worlds'){
       this.worldEditor ||= new WorldEditor({openQuests:()=>{this.tab='NPC & quests';this.render();}});

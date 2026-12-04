@@ -130,6 +130,7 @@ export function drawRefinedRifle(c, id, { hand, butt, muzzle }) {
 }
 
 const WANDS = {
+  rasputin_telequary: {wood:'#342b2b',edge:'#786345',band:'#c8a952',border:'#243a2a',shade:'#29743a',face:'#68d546',shine:'#c4ff79',span:3.5,height:4.6},
   alley_ashwood_wand: {
     wood: '#493a36', edge: '#82736d', band: '#b1bbb1', border: '#354c3c',
     shade: '#72966b', face: '#a9d18b', shine: '#e1f1b0', span: 2.1, height: 3.1,

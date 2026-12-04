@@ -1,3 +1,5 @@
+import {wildLandsGround,wildLandsSurfaceAt} from './wild-lands-world.mjs';
+import {stationHardscapeHeightAt} from './railway-station.mjs';
 import {railwayTravelSurface} from './railway-water.mjs';
 import {overlookNorth} from './overlook-maze-layout.mjs';
 import {vegetationBlocked} from './house-surfaces.mjs';
@@ -6,6 +8,7 @@ import {vegetationWindStrength} from './vegetation-motion.mjs';
 import {drawBushFire} from './bush-fire.mjs';
 import {drawJungleFern} from './fern-art.mjs';
 import {drawForestAsset} from './forest-props.mjs';
+import {drawCampsite} from './wild-campsite.mjs';
 import {drawRockGrass} from './forest-grounding-art.mjs';
 import {drawSnowMelt,snowGroundAt} from './snow-surface.mjs';
 import {drawSnowPrint} from './snow-print-art.mjs';
@@ -29,12 +32,17 @@ import {tickFlamingTrees} from './crypt-gear.mjs';
 import {flies} from './navigation.mjs';
 import {drawGrassProp,tickTallGrass} from './tall-grass.mjs';
 import {drawMossbellCheckpoint} from './wild-slime-hollow-site.mjs';
+import {voidPyramidQuicksandAt} from './twilight-pyramid-layout.mjs';
 export const propBase = (p) => ['tree','snow_tree'].includes(p.kind)||p.kind==='leafless_tree'&&!p.graveyard?treeBase(p):p.kind==='palm'?palmBase(p):Number.isFinite(p.rootY)?{x:p.x,y:p.rootY}:ICE_PROPS.includes(p.kind)?iceBase(p):({
   x: p.x,
   y: p.y + p.size * (p.kind === "tree" ? 0.35 : 0.19),
 });
 export function waterAt(g, x, y) {
-  if(g.trainTest)return railwayTravelSurface(g.trainTest.design,x,y);
+  if(g.trainTest){
+    const {design,activeTwilightReality}=g.trainTest;
+    if(activeTwilightReality&&design.wildLands&&!design.activeRoom&&voidPyramidQuicksandAt(x,y))return 'quicksand';
+    return railwayTravelSurface(design,x,y);
+  }
   if (g.phase === "won"&&!houseKeepsWorld(g)) return "grass";
   const tx = Math.floor(x / 32),
     ty = Math.floor(y / 32);
@@ -180,7 +188,10 @@ export function tickTracks(g) {
       continue;
     const feetOffset=a.kind?14:0;
     const snow=snowOnly&&snowGroundAt(g,a.x,a.y+feetOffset);
-    if(snowOnly&&!snow||!snowOnly&&['water','shallow','floodbridge'].includes(waterAt(g,a.x,a.y+feetOffset))){delete a.trackImpulse;a.trackPosition={x:a.x,y:a.y};continue;}
+    const d=g.trainTest?.design,fy=a.y+feetOffset;
+    const sand=wildSnow&&!snow&&['beach','desert'].includes(wildLandsGround(d,a.x,fy))&&
+      wildLandsSurfaceAt(d,a.x,fy)==='grass'&&!stationHardscapeHeightAt(d,a.x,fy);
+    if(snowOnly&&!snow&&!sand||!snowOnly&&['water','shallow','floodbridge'].includes(waterAt(g,a.x,a.y+feetOffset))){delete a.trackImpulse;a.trackPosition={x:a.x,y:a.y};continue;}
     if(wildSnow&&(a.trainRide||a.pirateRide||a.vehicleId||a.trainGround>0)){delete a.trackImpulse;a.trackPosition={x:a.x,y:a.y};continue;}
     if(a.trackPosition&&!!a.trackPosition.wildSnow!==wildSnow)a.trackPosition=null;
     const position=wildSnow?{x:a.x,y:a.y,wildSnow}:{x:a.x,y:a.y};
@@ -190,7 +201,7 @@ export function tickTracks(g) {
       const angle=Math.atan2(a.faceY||0,a.faceX||1);
       for(const side of [-1,1])addTrack({
         x:point.x+Math.sin(angle)*side*3,y:point.y-Math.cos(angle)*side*3,angle,time:g.time,
-        water:!snow&&isShallow(waterAt(g,point.x,point.y)),scale:1.45,impact:point.kind,...(snow?{snow:true}:{}),
+        water:!snow&&isShallow(waterAt(g,point.x,point.y)),scale:1.45,impact:point.kind,...(snow?{snow:true}:sand?{sand:true}:{}),
       });
       a.trackPosition=position;
     }
@@ -210,7 +221,7 @@ export function tickTracks(g) {
         angle,
         time: g.time,
         water,
-        ...(snow?{snow:true}:{}),
+        ...(snow?{snow:true}:sand?{sand:true}:{}),
         animal: !!a.kind,
         purple: a.kind === 'necromancer' || !!a.summonFootprint,
       });
@@ -227,7 +238,7 @@ export function drawTracks(c, g, visible=()=>true) {
   // An active Banshee Queen owns the ground-trail layer while she is alive.
   const banshee=(g.enemies||[]).some(e=>e.kind==='banshee_queen'&&e.hp>0&&!e.room);
   for (const f of (wildSnow?g.trainTest:g).footprints || []) {
-    if(!visible(f)||banshee&&!f.snow)continue;
+    if(!visible(f)||banshee&&!f.snow&&!f.sand)continue;
     const t = g.time - f.time;
     if(f.snow){
       if(t<0||t>=18||!snowPrintGroundAt(g,f))continue;
@@ -237,7 +248,7 @@ export function drawTracks(c, g, visible=()=>true) {
       c.restore();
       continue;
     }
-    if(['water','shallow','floodbridge'].includes(waterAt(g,f.x,f.y)))continue;
+    if(!f.sand&&['water','shallow','floodbridge'].includes(waterAt(g,f.x,f.y)))continue;
     c.save();
     c.translate(f.x, f.y);
     if (f.water) {
@@ -260,7 +271,8 @@ export function drawTracks(c, g, visible=()=>true) {
       c.globalAlpha = Math.max(0, 1 - t / 18) * 0.36;
       c.rotate(f.angle);
       if(f.scale)c.scale(f.scale,f.scale);
-      c.fillStyle = f.purple ? "#bf68e8" : "#15281f";
+      c.fillStyle = f.sand ? "#765735" : f.purple ? "#bf68e8" : "#15281f";
+      if(f.sand){c.fillStyle="#f4ddb1";c.fillRect(-2,0,f.animal?3:5,2);c.fillStyle="#745536";}
       c.fillRect(-2, -1, f.animal ? 3 : 5, 2);
       if (f.animal) {
         c.fillRect(2, -2, 1, 1);
@@ -292,6 +304,7 @@ export function drawTreeHarvestProgress(c,p,time){
 }
 
 export function drawProp(c, p, time,game={},renderOptions={}) {
+  if(p.kind==='wild_campsite'){drawCampsite(c,p,game?.time??time,game);return true;}
   if(p.kind==='mossbell_checkpoint'){drawMossbellCheckpoint(c,p,time);return true;}
   // Boundless entrances and player-built floors can replace terrain after the
   // decoration was generated. Reuse the live grass mask instead of painting

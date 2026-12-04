@@ -1,4 +1,31 @@
+const resolutionKey='wildbound-reduced-world-resolution';
+export function worldPixelScale(){
+  try{return globalThis.localStorage?.getItem(resolutionKey)==='on'?1.5:2;}catch{return 2;}
+}
+export function setReducedWorldResolution(enabled){
+  try{globalThis.localStorage?.setItem(resolutionKey,enabled?'on':'off');}catch{}
+  return enabled?1.5:2;
+}
 export const PLAYER_RENDER_SIZE = 43;
+export const WALK_ZOOM = 1;
+export function playCameraZoom(players, fit=Infinity, pitch=false){
+  const riding=players.some(p=>p.trainRide?.seat || p.trainRide?.driving || (p.vehicleId && p.vehicleSeat==='driver'));
+  const onPitch=pitch||players.some(p=>p.wildLandsRoom==='quidditch-pitch');
+  const preferred=onPitch ? .78 : riding ? .85 : WALK_ZOOM;
+  return players.length>1 ? Math.min(preferred,fit) : preferred;
+}
+
+// Keep the camera's world position continuous for input and movement. Round
+// only its final raster origin, including the offset of a split-screen pane.
+export function applyWorldCamera(ctx,camera,w,h){
+  ctx.translate(w/2,h/2);
+  ctx.scale(camera.zoom,camera.zoom);
+  ctx.translate(-camera.x,-camera.y);
+  const matrix=ctx.getTransform?.();
+  if(matrix&&matrix.b===0&&matrix.c===0){
+    ctx.setTransform(matrix.a,0,0,matrix.d,Math.round(matrix.e),Math.round(matrix.f));
+  }
+}
 export const creatureRenderSize=kind=>['skeleton','archer','skeleton_unarmed','frost_skeleton_mage','skeleton_wizard'].includes(kind)?PLAYER_RENDER_SIZE:kind==='elephant'?82:kind==='baby_spider'?27:
   ['golem','crocodile','lion','tiger','white_lion','rhino','dragon','zebra','carnivorous_flower'].includes(kind)?61:
   ['bat','wasp','bee','tsetse'].includes(kind)?34:47;

@@ -8,7 +8,7 @@ export function houseLivingTarget(g,p){
  if(p.room||p.ui||p.vehicleId||p.hp<=0)return null;
  const seat=activeHouseSeat(g,p);if(seat)return seat;
  const target=(g.house?.furniture||[]).filter(f=>!f.destroyed&&distanceTo(p,f)<44&&
-  (f.kind==='bed'||houseApplianceUsable(f)||f.kind==='wrapped_gift'&&!f.opened||f.kind==='chair'&&houseChairApproachable(g,p,f)))
+  (f.kind==='piano'||f.kind==='bed'||houseApplianceUsable(f)||f.kind==='wrapped_gift'&&!f.opened||f.kind==='chair'&&houseChairApproachable(g,p,f)))
   .sort((a,b)=>distanceTo(p,a)-distanceTo(p,b))[0];
  if(!target)return null;
  // A closer doorway keeps priority over adjacent bedroom or kitchen furniture.
@@ -17,6 +17,7 @@ export function houseLivingTarget(g,p){
 }
 export function interactHouseLiving(g,p){
  const f=houseLivingTarget(g,p);if(!f)return false;
+ if(f.kind==='piano'){g.onSound?.('pianoArpeggio',p);return true;}
  if(f.kind==='chair')return interactHouseSeat(g,p,f);
  if(f.kind==='wrapped_gift')return unwrapChristmasGift(g,p,f);
  if(f.kind==='bed'){
@@ -52,6 +53,7 @@ export function drawHouseAppliances(c,g,showPrompt=true){
   let label;
   if(target.kind==='chair')label=houseSeatPrompt(g,p,target);
   else if(target.kind==='wrapped_gift')label='Unwrap gift';
+  else if(target.kind==='piano')label='Play piano';
   else if(target.kind==='bed')label='Sleep';
   else label=(target.kind==='sink'?'Tap':'Stove')+(target.applianceOn?' off':' on');
   c.save();c.font='8px sans-serif';c.textAlign='center';c.fillStyle='#f0dfb7';

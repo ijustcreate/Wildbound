@@ -58,12 +58,17 @@ export function tickEnemyFlinch(g,e,dt){
 export function enemyOpeningDamage(g,e,amount){
   return !e.combatRole&&g&&e.enemyMind?.openUntil>g.time?Math.round(amount*1.15):amount;
 }
+export function hasSolidBody(actor){
+  if(actor.wildSlimeMove?.phase==='slam'||actor.kind==='ghost'||actor.spiritGhost||actor.intangible||actor.smokeMonsterRole||actor.ignoreBodySeparation||actor.graveEmergence)return false;
+  // Temple guardians and raised skeleton pets also live in the summons collection.
+  return !actor.ghost||actor.wildTiger||actor.pet;
+}
 export function crowdSteering(g,e,dx,dy,radius=8){
-  if(!hostileEnemy(e)||!g.enemies?.includes(e))return {x:dx,y:dy};
+  if(!hasSolidBody(e)||!hostileEnemy(e)||!g.enemies?.includes(e))return {x:dx,y:dy};
   const step=Math.hypot(dx,dy);if(!step)return {x:dx,y:dy};
   let sx=0,sy=0,count=0;
   for(const other of g.enemies){
-    if(other===e||!hostileEnemy(other)||Math.abs((other.groundHeight||0)-(e.groundHeight||0))>12)continue;
+    if(other===e||!hasSolidBody(other)||!hostileEnemy(other)||Math.abs((other.groundHeight||0)-(e.groundHeight||0))>12)continue;
     const x=e.x-other.x,y=e.y-other.y,d=Math.hypot(x,y),spacing=radius+10;
     if(d>=spacing)continue;
     if(d>.01){const w=(spacing-d)/spacing;sx+=x/d*w;sy+=y/d*w;}

@@ -5,6 +5,7 @@ import {applyTreeFall} from './tree-fall.mjs';
 import {graveyardHash} from './graveyard-world.mjs';
 import {drawPumpkinCrop} from './pumpkin-art.mjs';
 import {forestNoise} from './forest-landscape.mjs';
+import {wildCemeteryClearingAt,wildCemeteryGraves,wildCemeteryPathDistance} from './wild-cemetery-site.mjs';
 
 // All scenery, textures and creatures are native integer Canvas pixels.
 const pixel=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));};
@@ -13,9 +14,9 @@ const line=(c,x1,y1,x2,y2,color,width=2)=> {
   for(let n=0;n<=steps;n++)pixel(c,x1+(x2-x1)*n/steps,y1+(y2-y1)*n/steps,width,width,color);
 };
 const visibleRect=(r,b)=>r.x+r.w>=b.sx*32 && r.x<=b.ex*32 && r.y+r.h>=b.sy*32 && r.y<=b.ey*32;
-const palettes={grass:['#172630','#1b2b35','#20313b','#253842'],mud:['#202a32','#27323a','#303b42','#39444a'],
-  path:['#3d4d59','#42525e','#475763','#4c5c68']};
-const wildSoil=['#182730','#1d2c34','#213039','#25353c','#29393e','#2d3d41','#324245'];
+const palettes={grass:['#202c2a','#26332d','#2d3a31','#344232'],mud:['#282c29','#30332e','#39382f','#444033'],
+  path:['#3e4848','#46504e','#4c5752','#556056']};
+const wildSoil=['#2c382d','#333f30','#394630','#404d35','#47543a','#505c41','#596448'];
 function wildSoilTone(x,y){
   const broad=forestNoise(x/110,y/100,91),detail=forestNoise(x/29,y/24,416);
   const grain=graveyardHash(51,x,y);
@@ -23,6 +24,7 @@ function wildSoilTone(x,y){
 }
 function drawWildSoil(c,x,y,origin){
   const wx=x+origin.x,wy=y+origin.y;
+  const pathZone=wildCemeteryClearingAt(wx+16,wy+16,500);
   for(let row=0;row<32;row+=4){
     let start=0,color=wildSoilTone(wx+2,wy+row+2);
     for(let column=4;column<=32;column+=4){
@@ -33,12 +35,35 @@ function drawWildSoil(c,x,y,origin){
       start=column;
     }
   }
+  if(pathZone){
+    for(let row=4;row<32;row+=8)for(let column=4;column<32;column+=8){
+      const distance=wildCemeteryPathDistance(wx+column,wy+row);
+      if(distance>48)continue;
+      const fleck=graveyardHash(816,wx+column,wy+row);
+      pixel(c,x+column-4,y+row-4,8,8,distance<35?(fleck>.68?'#626252':'#505444'):fleck>.54?'#586047':'#48543b');
+      if(distance<30&&fleck>.78)pixel(c,x+column-2,y+row-1,4,2,'#7a7c62');
+    }
+  }
   const tx=wx/32,ty=wy/32;
   for(let n=0;n<9;n++){
     const px=x+Math.floor(graveyardHash(437,tx*17+n,ty*23)*29);
     const py=y+Math.floor(graveyardHash(437,ty*13+n,tx)*30);
-    pixel(c,px,py,2+n%3,1,n===0?'#635a50':n%3?'#3b4a4d':'#26383d');
+    pixel(c,px,py,2+n%3,1,n===0?'#82785e':n%3?'#58664a':'#33483b');
   }
+}
+function drawWildMound(c,plot,seed){
+ const {x,y,w,h}=plot;
+ for(let row=0;row<h;row+=4)for(let column=0;column<w;column+=4){
+  const dx=(column+2-w/2)/(w*.49),dy=(row+2-h/2)/(h*.49),noise=(graveyardHash(seed,plot.stoneX+column,plot.stoneY+row)-.5)*.2;
+  if(dx*dx+dy*dy>1+noise)continue;
+  const edge=dx*dx+dy*dy>.70,color=edge?(noise>.04?'#526143':'#424e39'):row<h*.45?'#514d3d':'#454537';
+  pixel(c,x+column,y+row,4,4,color);
+  if(edge&&graveyardHash(seed+31,plot.stoneX+row,plot.stoneY+column)>.74)pixel(c,x+column+1,y+row,3,2,'#65734a');
+ }
+ if(plot.broken){
+  pixel(c,x+13,y+29,18,11,'#252b26');pixel(c,x+10,y+37,25,5,'#34362e');
+  for(let n=0;n<6;n++)pixel(c,x+7+n*5,y+18+(n%3)*6,4,3,n%2?'#67705a':'#7b7d64');
+ }
 }
 function drawPlot(c,plot,seed) {
   const {x,y,w,h}=plot;
@@ -88,12 +113,16 @@ export function drawGraveyardGround(c,g,bounds,plotScale=1,wildOrigin=null) {
     for(let n=0;n<12;n++) {
       const r=graveyardHash(seed,tx*17+n,ty*23),px=x+Math.floor(r*28),py=y+Math.floor(graveyardHash(seed,ty*13+n,tx)*29);
       if(kind==='path') {
-        pixel(c,px,py,3+n%4,1,n%3?'#64747c':'#344652');
-        if(n%4===0)pixel(c,px+1,py-1,2,1,'#829094');
+        // Broken flagstone seams and moss make the route feel old without
+        // obscuring its broad, navigable shape.
+        pixel(c,px,py,3+n%4,1,n%3?'#66736a':'#343d39');
+        if(n%4===0)pixel(c,px+1,py-1,2,1,'#8a927e');
+        if(n%5===0)pixel(c,px+2,py+2,3,2,'#455b3f');
       } else {
-        pixel(c,px,py,3+n%3,2,n%3?colors[n%4]:'#354952');
-        if(n%4===0){pixel(c,px+1,py-3,1,4,'#475a60');pixel(c,px-1,py-1,4,1,'#334b53');}
-        if(n===3)pixel(c,px,py,3,1,'#9d8060');
+        pixel(c,px,py,3+n%3,2,n%3?colors[n%4]:'#3a483c');
+        if(n%4===0){pixel(c,px+1,py-3,1,4,'#526348');pixel(c,px-1,py-1,4,1,'#354837');}
+        if(n===3)pixel(c,px,py,3,1,'#8d8060');
+        if(n%6===2){pixel(c,px,py-2,2,3,'#536b45');pixel(c,px+2,py-3,3,2,'#687a4c');}
       }
     }
     if(graveyardHash(seed,tx,ty)>.84) {
@@ -103,8 +132,16 @@ export function drawGraveyardGround(c,g,bounds,plotScale=1,wildOrigin=null) {
   // Plots are floor art, not tall sprites or blockers. The marker is at their head.
   for(const plot of g.graveyard.plots || []) {
     if(!visibleRect(plot,b)||g.mapMode!=='boundless'&&Number.isFinite(g.bloom)&&g.bloom<3&&Math.hypot(plot.stoneX-800,plot.stoneY-800)>g.bloom*430||g.phase==='won')continue;
+    if(wildOrigin&&wildCemeteryClearingAt(wildOrigin.x+(plot.stoneX??plot.x+plot.w/2),wildOrigin.y+plot.stoneY))continue;
     const brush=plotScale===1?c:smallCemeteryBrush(c,plotScale,plot.stoneX??plot.x+plot.w/2,plot.y);
-    drawPlot(brush,plot,seed);
+    if(wildOrigin)drawWildMound(brush,plot,seed);else drawPlot(brush,plot,seed);
+  }
+  if(wildOrigin)for(const grave of wildCemeteryGraves()){
+    const stoneX=grave.x-wildOrigin.x,stoneY=grave.y-wildOrigin.y,
+      plot={x:stoneX-28,y:stoneY-60,w:56,h:72,stoneX,stoneY,variant:grave.variant,moss:grave.moss};
+    if(!visibleRect(plot,b))continue;
+    const brush=plotScale===1?c:smallCemeteryBrush(c,plotScale,stoneX,plot.y);
+    drawWildMound(brush,plot,seed+17);
   }
   c.restore();return true;
 }
@@ -270,22 +307,22 @@ export function drawGraveyardProp(c,p,time=0,g) {
   const brush=p.wildCemeteryScale?smallCemeteryBrush(c,p.wildCemeteryScale):c;
   if(rubble)stoneRubble(brush,p);
   else if(p.kind==='gravestone')stone(brush,p,time);
-  else if(p.kind==='cemetery_fence'||p.kind==='grave_fence')fence(c,p);
+  else if(p.kind==='cemetery_fence'||p.kind==='grave_fence')fence(brush,p);
   else if(p.kind==='cemetery_gate'||p.kind==='grave_gate')gate(c,time,p);
   else if(p.kind==='pumpkin_crop')drawPumpkinCrop(c,{...p,x:0,y:0});
   else if(p.kind==='mausoleum')mausoleum(brush,p,time);
   else if(p.kind==='leafless_tree')leaflessTree(c,p);
   else if(p.kind==='grave_forest_tree')leaflessTree(c,p,true);
   else {candle(brush,-5,0,time,p.x);if(p.variant)candle(brush,4,-2,time,p.y);pixel(brush,-10,2,19,3,'#4e5d43');}
-  if(p.kind==='pumpkin_crop'&&!p.picked&&(g?.players||[]).some(a=>!a.room&&!a.ui&&a.hp>0&&Math.hypot(a.x-p.x,a.y+14-p.rootY)<48)){
-    c.fillStyle='#f4dfa7';c.font='bold 7px sans-serif';c.textAlign='center';c.fillText('INTERACT · PICK PUMPKIN',0,-34);
+  if(p.kind==='pumpkin_crop'&&!p.picked&&(g?.players||[]).some(a=>!a.room&&!a.ui&&a.hp>0&&Math.hypot(a.x-p.x,a.y+14-(p.rootY??p.y))<60)){
+    c.fillStyle='#f4dfa7';c.font='bold 7px sans-serif';c.textAlign='center';c.fillText('INTERACT · GATHER',0,-34);
   }
   c.restore();return true;
 }
 
 export function drawGraveyardCritter(c,a,time=0) {
-  if(!['grave_moth','crypt_beetle','graveyard_cat'].includes(a?.kind))return false;
-  if(a.kind==='graveyard_cat'){c.save();c.translate(Math.round(a.x),Math.round(a.y));drawHoneyCat(c,a,time);c.restore();return true;}
+  if(!['grave_moth','crypt_beetle','graveyard_cat','runebound_cat'].includes(a?.kind))return false;
+  if(a.kind==='graveyard_cat'||a.kind==='runebound_cat'){c.save();c.translate(Math.round(a.x),Math.round(a.y));drawHoneyCat(c,a,time);c.restore();return true;}
   c.save();c.translate(Math.round(a.x),Math.round(a.y));
   const phase=time+(a.phase || 0),stride=Math.sin(phase*12)>0?1:-1;
   if(a.kind==='grave_moth') {
@@ -339,38 +376,60 @@ export function drawGraveEmergence(c,e,time=0,size=64,drawActorCallback) {
   if(!s||!o||!Number.isFinite(s.elapsed)||!Number.isFinite(s.duration)||s.duration<=0||!Number.isFinite(o.x)||!Number.isFinite(o.y))return false;
   const progress=Math.max(0,Math.min(1,s.elapsed/s.duration));
   const height=Number.isFinite(size)?Math.max(24,Math.min(160,size)):64,groundY=o.groundY ?? o.y+14;
+  const bodyProgress=Math.max(0,Math.min(1,progress/.78));
+  const ease=1-Math.pow(1-bodyProgress,2.3);
+  const tremor=Math.round(Math.sin(time*17)*(1-progress)*2);
   c.save();
-  pixel(c,o.x-22,groundY-3,44,8,'#252c27');pixel(c,o.x-17,groundY-4,34,4,'#302a27');
+  // A mound breaks apart into a deeper, jagged opening as the creature pushes
+  // through. The pixel clods are deterministic in space and only animate up.
+  pixel(c,o.x-25,groundY-2,50,6,'#28342d');pixel(c,o.x-21,groundY-5-tremor,42,5,'#45513e');
+  pixel(c,o.x-15,groundY-7-tremor,30,4,'#596246');pixel(c,o.x-9,groundY-8-tremor,18,2,'#776d4e');
+  const split=Math.round(7+ease*11);
+  pixel(c,o.x-split-2,groundY-7,split,3,'#202b27');pixel(c,o.x+3,groundY-7,split,3,'#202b27');
+  line(c,o.x-19,groundY-3,o.x-13,groundY-11,'#182623',1);
+  line(c,o.x+17,groundY-3,o.x+11,groundY-10,'#182623',1);
   // The world-space clip is the ground surface, hiding the lower buried body.
   c.save();c.beginPath();c.rect(o.x-height,groundY-height-14,height*2,height+14);c.clip();
-  const lift=(1-progress)*height;
+  if(e.kind==='ghost'){
+    for(let n=0;n<5;n++){
+      const drift=Math.sin(time*2+n*1.7)*8;
+      pixel(c,o.x-20+drift+n*7,groundY-24-n*11,3,5,'#76b9ad55');
+      pixel(c,o.x-18+drift+n*7,groundY-27-n*11,2,3,'#b6dfc877');
+    }
+  }
+  const lift=(1-ease)*height;
   if(progress>0) {
-    if(typeof drawActorCallback==='function')drawActorCallback(c,{...e,x:o.x,y:o.y+lift},time,size);
+    if(typeof drawActorCallback==='function')drawActorCallback(c,{...e,x:Math.round(o.x),y:Math.round(o.y+lift),animationAction:e.kind==='ghost'?'float':'walk'},time,size);
     else {
       c.save();c.translate(Math.round(o.x),Math.round(groundY+lift));
-      const skeleton=e.kind==='skeleton',bone=skeleton?'#c7c8ad':'#7e9177',shade=skeleton?'#778c7a':'#4f6657';
+      const skeleton=e.kind==='skeleton',ghost=e.kind==='ghost',bone=skeleton?'#c7c8ad':ghost?'#b6d8c9':'#7e9177',shade=skeleton?'#778c7a':ghost?'#668f86':'#4f6657';
       // Crawling arms become visible first, then shoulders, torso and hips rise.
       pixel(c,-7,-height+4,14,13,shade);pixel(c,-6,-height+3,12,10,bone);
       pixel(c,-4,-height+7,3,3,'#243731');pixel(c,2,-height+7,3,3,'#243731');
+      if(ghost){pixel(c,-4,-height+8,2,2,'#a9f2df');pixel(c,3,-height+8,2,2,'#a9f2df');}
       pixel(c,-2,-height+12,5,2,skeleton?'#596d61':'#393c39');
       pixel(c,-8,-height+19,16,22,skeleton?'#9caa91':'#5d6263');
       if(skeleton)for(let n=0;n<4;n++)pixel(c,-7,-height+21+n*4,14,2,bone);
-      const reach=4+Math.round((1-progress)*9),crawl=Math.round(Math.sin(time*9)*2);
+      const reach=4+Math.round((1-ease)*12),crawl=Math.round(Math.sin(time*12)*3);
       for(const side of [-1,1]) {
         line(c,side*8,-height+21,side*(14+reach),-height+29+crawl,bone,4);
         line(c,side*(14+reach),-height+29+crawl,side*21,-height+18,bone,3);
         pixel(c,side*21-2,-height+20,5,4,bone);
       }
       pixel(c,-6,-height+41,5,20,shade);pixel(c,2,-height+41,5,20,shade);
+      if(ghost){pixel(c,-9,-height+52,4,4,'#86b8aa');pixel(c,6,-height+56,4,4,'#86b8aa');pixel(c,-3,-height+60,7,2,'#b6d8c988');}
       c.restore();
     }
   }
   c.restore();
-  // Foreground dirt overlaps wrists/hips at the clip edge, plus bounded square dust.
+  // Foreground dirt overlaps wrists/hips at the clip edge, plus outward clods.
   for(let n=0;n<12;n++) {
-    const phase=(time*2+n*.173)%1,x=o.x-23+n*4;
+    const phase=(time*2+n*.173)%1,x=o.x-25+n*4;
     pixel(c,x,groundY-1+(n%3),5,2,n%2?'#73634b':'#4a4235');
-    if(progress>0&&progress<1)pixel(c,x+Math.sin(n)*3,groundY-2-phase*(7+n%5),2,2,n%2?'#a08a62':'#6c5943');
+    if(progress>0&&progress<1){
+      const side=n%2?-1:1,flight=phase*(7+n%7);
+      pixel(c,x+side*flight,groundY-2-flight,2+n%2,2,n%2?'#a08a62':'#6c5943');
+    }
   }
   c.restore();return true;
 }

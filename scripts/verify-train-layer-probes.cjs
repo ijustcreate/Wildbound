@@ -5,7 +5,7 @@ app.whenReady().then(async()=>{const win=new BrowserWindow({show:false,width:128
  await win.loadFile(path.join(process.env.WILDBOUND_VERIFY_APP||root,'index.html'));await win.webContents.executeJavaScript('wildboundBoot.ready');
  if(process.env.WILDBOUND_VERIFY_NO_COAL_GPU)await win.webContents.executeJavaScript(`(()=>{const create=document.createElement.bind(document);document.createElement=(name,...args)=>{const node=create(name,...args);if(name==='canvas'){const context=node.getContext.bind(node);node.getContext=(kind,...options)=>kind==='webgl'?null:context(kind,...options);}return node;};})()`);
  const result=await win.webContents.executeJavaScript(`(async()=>{try{
- const {drawTrainCar,trainPartSprite,trainViewIndex}=await import('./src/train-art.mjs'),{drawTrainRiderLayer}=await import('./src/train-rider-layer.mjs');
+ const {drawTrainCar,trainPartSprite,trainViewIndex}=await import('./src/train-art.mjs'),{drawTrainRiderLayer,drawExteriorPassenger}=await import('./src/train-rider-layer.mjs');
  const {defaultTrainDesign}=await import('./src/train-design.mjs');
  const checks=[],images={},ok=(v,m)=>{if(!v)throw Error(m);checks.push(m);};
  function probe(kind,angle,local,height=0,{objects,doors={},painted=false,roof=0,seatCushionId}={}){
@@ -32,6 +32,34 @@ app.whenReady().then(async()=>{const win=new BrowserWindow({show:false,width:128
  for(const a of [.13,.71,1.83,3.41,5.8])probe('caboose',a,{x:0,y:-25},0,{objects:[table]});
  const door={id:'probe-door',kind:'door',x:0,y:0,w:22,h:5,open:false},closed=probe('compartments',0,{x:0,y:-16},0,{objects:[door]}),open=probe('compartments',0,{x:0,y:-16},0,{objects:[door],doors:{'compartments:probe-door':true}});
  ok(closed.occluded>open.occluded,'open doorway restores body pixels hidden by closed leaf');
+ // Compare the optimized exterior to the same pose painted unconditionally
+ // under the real shell as it travels out of the coach through a side doorway.
+ {
+  const design=defaultTrainDesign(),car={...design.cars.find(c=>c.kind==='compartments'),index:2,x:200,y:192,z:0,a:0};
+  const renderer={trainLayerMetrics:{}},make=()=>{const c=document.createElement('canvas');c.width=400;c.height=240;return c.getContext('2d');};
+  const actual=make(),reference=make(),empty=make(),riderPane=make();
+  let seen=false,hidden=false,visibleInside=false;
+  for(let y=-35;y<=65;y+=5){
+   const actor={id:'doorway-passenger',x:car.x+car.length/2-24,y:car.y+y-20,faceX:0,faceY:1,moving:true};
+   const paint=pen=>{pen.fillStyle='#ff22ee';pen.fillRect(actor.x-4,actor.y-22,8,22);};
+   const opts={design,roofAlpha:1,doors:{},time:1,occlusionFrame:{parts:new Map()}};
+   for(const pen of [reference,actual,empty,riderPane])pen.clearRect(0,0,400,240);
+   for(const pen of [reference,actual])drawTrainCar(pen,design,car,opts,roof=>{
+    pen.save();pen.translate(-car.x,-car.y);
+    if(pen===reference)paint(pen);else drawExteriorPassenger(pen,renderer,actor,52,1,roof,car,paint);
+    pen.restore();
+   });
+   drawTrainCar(empty,design,car,opts);
+   const cutaway={...opts,roofAlpha:0,riders:[{x:actor.x-car.x,y}]};
+   drawTrainCar(riderPane,design,car,cutaway);
+   drawTrainRiderLayer(riderPane,{},actor,[{car,rider:{x:actor.x-car.x,y},options:cutaway}],paint);
+   const pixels=c=>c.getImageData(0,0,400,240).data,a=pixels(actual),b=pixels(reference),background=pixels(empty);
+   ok(a.every((v,i)=>v===b[i]),'Doorway exterior agrees with unconditional painting at y='+y);
+   const changes=a.some((v,i)=>v!==background[i]);seen||=changes;hidden||=!changes;
+   visibleInside||=pixels(riderPane).some((v,i,p)=>i%4===0&&v===255&&p[i+2]===238);
+  }
+  ok(seen&&hidden&&visibleInside&&renderer.trainLayerMetrics.roofCulled>0,'Doorway crossing includes visible and fully covered poses across both panes');
+ }
  const bench={id:'probe-bench',kind:'seat',x:0,y:0,w:22,h:38,facing:0};
  for(let view=0;view<8;view++){
   const angle=view*Math.PI/4,local={x:0,y:0};

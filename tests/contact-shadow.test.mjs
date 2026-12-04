@@ -20,3 +20,22 @@ test('a projected railway surface receives contact without subtracting its eleva
  assert.equal(air.y,rest.y);
  assert.ok(air.alpha<rest.alpha&&air.rx>rest.rx);
 });
+
+test('solid summons keep contact and spectral forms receive their own ground color', async () => {
+ const {groundLight}=await import('../src/ground-contact-art.mjs');
+ assert.equal(groundLight({kind:'skeleton',ghost:true,pet:true}),undefined);
+ assert.equal(groundLight({kind:'werewolf',ghost:true,wildTiger:true}),undefined);
+ const forms=[{kind:'ghost'},{kind:'wolf',patronus:true},{kind:'fire_elemental'},{kind:'water_elemental'}];
+ const colors=forms.map(groundLight);
+ assert.ok(colors.every(color=>/^#[0-9a-f]{6}$/i.test(color)));
+ assert.equal(new Set(colors).size,4);
+});
+
+test('free loot hovers with a bounded amplitude and embedded arrows stay fixed', async () => {
+ const {lootHover}=await import('../src/ground-contact-art.mjs');
+ const drop={id:'room-item',x:120,y:200}, heights=[];
+ for(let i=0;i<60;i++)heights.push(lootHover(drop,i/20));
+ assert.ok(Math.min(...heights)>=.39 && Math.max(...heights)<=2.61);
+ assert.ok(Math.max(...heights)-Math.min(...heights)>2);
+ assert.equal(lootHover({...drop,embedded:true},1.2),0);
+});

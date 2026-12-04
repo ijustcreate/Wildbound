@@ -77,6 +77,29 @@ app.whenReady().then(async () => {
         assert(dialog.contains(document.activeElement) && document.activeElement.getClientRects().length, 'Opening focuses a rendered settings control');
       };
 
+      ctx.screen='play';
+      const invertAim=$('invert-aim-y');
+      invertAim.click();pads[1].axes[3]=.8;
+      assert(ctx.inputFrame()['pad:1'].aimY<0,'Same-window preference immediately inverts aim');
+      const peer=document.createElement('iframe'),key='wildbound-camp-input';
+      peer.hidden=true;document.body.append(peer);
+      const changed=new Promise((resolve,reject)=>{
+        const timeout=setTimeout(()=>{window.removeEventListener('storage',onStorage);reject(Error('Peer preference change timed out'));},3000);
+        function onStorage(event){
+          if(event.key!==key)return;
+          clearTimeout(timeout);window.removeEventListener('storage',onStorage);resolve();
+        }
+        window.addEventListener('storage',onStorage);
+      });
+      peer.contentWindow.localStorage.setItem(key,JSON.stringify({...JSON.parse(localStorage.getItem(key)),invertY:false}));
+      await changed;peer.remove();
+      assert(!invertAim.checked&&ctx.inputFrame()['pad:1'].aimY>0,'Peer preference change updates the control and active pad');
+      let reads=0;const getItem=Storage.prototype.getItem;
+      Storage.prototype.getItem=function(name){if(name===key)reads++;return getItem.call(this,name);};
+      try{for(let i=0;i<60;i++)ctx.inputFrame();}finally{Storage.prototype.getItem=getItem;}
+      assert(reads===0,'Sixty two-pad input frames perform zero synchronous controller-preference reads');
+      pads[1].axes[3]=0;
+
       // show('home') normally redirects to the playable lobby; use its existing
       // debug setter to exercise the retained main/home input branch as well.
       ctx.screen = 'home'; document.body.dataset.screen = 'home';
@@ -133,15 +156,14 @@ app.whenReady().then(async () => {
       ctx.game.openInventory(q); const otherUI = q.ui;
       const count = ctx.game.players.length, panelBefore = ctx.playableLobby.state.members.get(p.id).panel;
       set(0, 9, 0, 5, 13); step();
-      assert(ctx.paused && $('pause-dialog').open && !dialog.open, 'Selected lobby right menu opens Pause without activating board or dash');
+      assert(ctx.paused && $('pause-dialog').open && dialog.dataset.pauseMenu==='true','Selected lobby Start opens the Camp pause menu');
       assert(!p.ready && q.ui === otherUI && ctx.game.players.length === count, 'Lobby Pause preserves board selection and another inventory');
       for(let n=0;n<12;n++)step();
       assert(ctx.paused && $('pause-dialog').open, 'Holding right menu does not resume lobby');
-      release(); $('pause-settings').focus(); press(0,0); verifyOpen(0,'xbox');
+      release(); verifyOpen(0,'xbox');
       press(1,9,1,5,13); assert(dialog.open && q.ui===otherUI,'Second controller cannot disturb lobby pause settings');
       press(0,5); assert(selectedTab()==='sound','Pause settings owner can change tabs');
-      press(0,9); assert(!dialog.open && $('pause-dialog').open && ctx.paused,'Settings closes back to lobby Pause');
-      release(); press(0,9); assert(!ctx.paused && !$('pause-dialog').open,'Fresh right menu resumes lobby');
+      press(0,9); assert(!dialog.open && !ctx.paused && !$('pause-dialog').open,'Fresh Start resumes the lobby from Camp');
       assert(ctx.playableLobby.state.members.get(p.id).panel===panelBefore && q.ui===otherUI,'Resume preserves both lobby panels');
       q.ui=null;p.ready=q.ready=true;ctx.playableLobby.close(p);ctx.playableLobby.close(q);ctx.playableLobby.state.countdown=.025;
       set(0,9);step();for(let n=0;n<12;n++)step();
@@ -152,21 +174,20 @@ app.whenReady().then(async () => {
       ctx.game.addPlayer('pad:0', 'Xbox QA'); ctx.game.addPlayer('pad:1', 'Switch QA');
       ctx.game.start(); ctx.show('play'); ctx.paused = false; release();
       set(0, 9); step();
-      assert(ctx.paused && $('pause-dialog').open && !dialog.open, 'Expedition Start still opens Pause');
+      assert(ctx.paused && $('pause-dialog').open && dialog.dataset.pauseMenu==='true', 'Expedition Start opens Camp');
       for (let frame = 0; frame < 12; frame++) step();
       assert(ctx.paused && $('pause-dialog').open, 'Held expedition Start does not resume');
       release(); press(0, 9);
       assert(!ctx.paused && !$('pause-dialog').open, 'Fresh expedition Start still resumes');
-      press(0, 9); $('pause-settings').focus(); press(0, 0);
+      press(0, 9);
       verifyOpen(0, 'xbox');
       press(1, 9, 1);
       assert(ctx.paused && dialog.open, 'Another controller cannot close expedition settings or resume through it');
       set(0, 9); step();
-      assert(!dialog.open && $('pause-dialog').open && ctx.paused, 'Owner Start closes expedition settings back to Pause');
-      for (let frame = 0; frame < 12; frame++) step();
-      assert(ctx.paused && $('pause-dialog').open, 'Holding settings-close Start cannot also resume the expedition');
-      release(); press(0, 9);
-      assert(!ctx.paused && !$('pause-dialog').open, 'A separate released Start resumes after closing expedition settings');
+      assert(!dialog.open && !$('pause-dialog').open && !ctx.paused,'Owner Start resumes the expedition from Camp');
+      for(let frame=0;frame<12;frame++)step();
+      assert(!ctx.paused && !dialog.open,'Holding Start after closing Camp cannot reopen it');
+      release();
 
       // Desktop claim callbacks are synthetic and never touch real shared claim files.
       ctx.game.phase = 'lobby'; ctx.newLobby(); ctx.game.addPlayer('keyboard','Claim observer'); release();
@@ -204,7 +225,7 @@ app.whenReady().then(async () => {
       assert(ctx.game.players.length === 2 && ctx.game.players.some(p=>p.device==='pad:1'), 'Desktop claim still retains an ordinary face-button join');
       release();
       delete window.desktop; delete document.hasFocus;
-      press(1, 9); if($('pause-dialog').open){$('pause-settings').focus();press(1,1);} verifyOpen(1, 'switch');
+      press(1, 9); verifyOpen(1, 'switch');
       press(1, 5); press(1, 5);
       dialog.querySelector('[data-settings-tab="sound"]').click();
       const volume=$('music-volume');volume.focus();const oldVolume=Number(volume.value);

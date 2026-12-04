@@ -1,3 +1,4 @@
+import {playCameraZoom} from './render-settings.mjs';
 // Camera policy is independent of simulation: rendering never moves a player.
 export const CAMERA_DEFAULTS=Object.freeze({enabled:true,minZoom:.65,maxZoom:1.65,padding:64,mergeRatio:.78,mergeDelay:.7,followSpeed:5,twoLayout:'auto',threeLayout:'wide',divider:3,dynamicSplit:true,seamResponse:12,seamPulse:.65,splitDuration:.62,mergeFade:.42,reducedMotion:false});
 export const CAMERA_KEY='wildbound-multiplayer-camera-v1';
@@ -30,7 +31,8 @@ export function cameraRects(count,w,h,s=CAMERA_DEFAULTS){
 export function cameraFit(players,w,h,s=CAMERA_DEFAULTS){
  const xs=players.map(p=>p.x),ys=players.map(p=>p.y-(p.jumpHeight||0)*.5),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
  const needed=Math.min(w/(maxX-minX+s.padding*2),h/(maxY-minY+s.padding*2));
- return {x:(minX+maxX)/2,y:(minY+maxY)/2,zoom:clamp(needed,s.minZoom,s.maxZoom),needed};
+ const zoom=s.gameplayScale?playCameraZoom(players,Math.max(s.minZoom,needed)):clamp(needed,s.minZoom,s.maxZoom);
+ return {x:(minX+maxX)/2,y:(minY+maxY)/2,zoom,needed};
 }
 const belowDeck=p=>p.pirateRide?.level==='hold';
 const aboardTrain=p=>!!p.trainRide;

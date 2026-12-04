@@ -4,9 +4,10 @@ import {dropNothingDesktopItem} from './wildbound-desktop-portal.mjs';
 import {EMPRESS_PEARL} from './wildbound-desktop-items.mjs';
 import {initializeField} from './field-systems.mjs';
 
-export const canDropInventoryItem=(game,p)=>(!p.room||canDropRoomLoot(game,p))&&
+export const canDropInventoryItem=(game,p)=>p.fate!=='ghost'&&(!p.room||canDropRoomLoot(game,p))&&
   (['play','won','lobby'].includes(game.phase)||game.tvWorld?.players.has(p.id));
 export function dropInventoryItem(game,p,type,qty=1,metadata={}){
+  if(p.fate==='ghost')return false;
   if(p.nothingDesktop){
     if(type===EMPRESS_PEARL||!Number.isSafeInteger(qty)||qty<1)return false;
     const recovery=initializeField(p).overflow;

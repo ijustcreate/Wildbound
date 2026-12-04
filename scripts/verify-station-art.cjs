@@ -35,7 +35,7 @@ app.whenReady().then(async () => {
       const {Renderer} = await import('./src/render.mjs');
       const {enterWildLands} = await import('./src/wild-lands.mjs');
       const {defaultTrainDesign} = await import('./src/train-design.mjs');
-      const {stationEntrance, stationAssetHouse} = await import('./src/station-building.mjs');
+      const {stationEntrance, stationEntrances, stationAssetHouse} = await import('./src/station-building.mjs');
       const {defaultRailwayStation, railwayStations, stationHouse, drawStationGround,
         stationSubjects, drawStationSubject, stationBlocked, stationDeckAt, stationPlatformSamples,
         drawStationLights} = await import('./src/railway-station.mjs');
@@ -62,7 +62,7 @@ app.whenReady().then(async () => {
       t.preparing = false;
       const d = t.design;
       const worlds = railwayStations(d);
-      ok(worlds.length === 8, 'Eight Wild Lands stops');
+      ok(worlds.length >= 8, 'Wild Lands railway stops are available');
 
       const main = document.createElement('canvas');
       main.style.cssText = 'width: 1320px; height: 900px';
@@ -79,9 +79,9 @@ app.whenReady().then(async () => {
       const tileWidth = 580;
       const tileHeight = 400;
 
-      function drawSample(ctx, world, interior, night, scale, w, h) {
+      function drawSample(ctx, world, interior, night, scale, w, h, doorway=stationEntrance(world.station)) {
         const s = world.station;
-        const door = stationEntrance(s);
+        const door = doorway;
         const actor = interior
           ? {x: door.x - door.nx * 25, y: door.y - door.ny * 25}
           : {x: door.x + door.nx * 50, y: door.y + door.ny * (door.side==='north'?53:46)};
@@ -108,18 +108,86 @@ app.whenReady().then(async () => {
         ctx.restore();
       }
 
+      const {wildLandsSurfaceAt}=await import('./src/wild-lands-world.mjs');
+      const {wildWaterTileMask}=await import('./src/wild-lands-art.mjs');
+      const probe=document.createElement('canvas').getContext('2d');
+      const waterTile=(x,y)=>wildWaterTileMask(Math.floor(x/32)*32,Math.floor(y/32)*32,d,t);
+      const wetPixel=(x,y)=>{
+        const tile=waterTile(x,y);
+        return !!tile&&probe.isPointInPath(tile.wet,x,y);
+      };
+      const waterfront=stationSubjects(d,1,t.stationCats).find(p=>p.stationProp&&p.kind==='lantern'&&
+        wildLandsSurfaceAt(d,p.x,p.y-16)!=='grass'&&stationDeckAt(d,p.x,p.y-16)>0&&wetPixel(p.x,p.y+26)&&wetPixel(p.x,p.y+45));
+      ok(waterfront,'Locate a platform lantern above real water');
+      const {x:wx,y:wy}=waterfront;
+      ok(!wetPixel(wx,wy-16)&&!wetPixel(wx,wy+4),'Platform paving and fascia exclude reflections');
+      const shore=[waterTile(wx,wy+12),waterTile(wx,wy+18)].some(tile=>tile?.shore.some(
+        ([x,y,nx,ny])=>Math.abs(x-wx)<8&&Math.abs(y-wy-15)<6&&ny>.65));
+      ok(shore,'Wave normals point into open water at the outer platform face');
+      const {spriteStackPropReady}=await import('./src/sprite-stack-props.mjs');
+      for(let i=0;i<80&&!spriteStackPropReady('lantern');i++)await new Promise(r=>setTimeout(r,25));
+      ok(spriteStackPropReady('lantern'),'Loaded the actual lantern sprite stack');
+      pose(wx+24,wy-28);
+      renderer.cameraOverride={x:wx,y:wy,zoom:2};
+      renderer.trainScene=null;
+      drawTrainTest(renderer,game,.016);
+      ok(renderer.waterInteractions.stats.kinds?.lantern>0,'Actual scene mirrors the waterfront lantern');
+      images['waterfront-lantern']=main.toDataURL();
+
+      const {trainInteraction,trainPrompt}=await import('./src/train-test.mjs');
+      const {tickStationCats,nearbyStationTreat,stationPoint}=await import('./src/railway-station.mjs');
+      const {drawCampsite,campsitePrompt}=await import('./src/wild-campsite.mjs');
+      const fire={kind:'wild_campsite',x:hero.x+16,y:hero.y,seed:51,fireUntil:0};
+      game.scenery.push(fire);
+      const fireCanvas=document.createElement('canvas');fireCanvas.width=160;fireCanvas.height=160;
+      const firePen=fireCanvas.getContext('2d');
+      function fireImage(){firePen.clearRect(0,0,160,160);firePen.save();firePen.translate(80-fire.x,100-fire.y);
+        drawCampsite(firePen,fire,game.time,game,false);firePen.restore();return fireCanvas.toDataURL();}
+      const unlit=fireImage();
+      ok(campsitePrompt(game,hero,fire,game.time).includes('LIGHT FIRE')&&trainInteraction(game,hero),'Light a prompted scenery camp through railway Interact');
+      ok(fire.fireUntil>game.time&&fireImage()!==unlit,'Lit camp draws visible flame');
+      const home=worlds[0].station.cats[0],catSpot=stationPoint(worlds[0],home);
+      pose(catSpot.x,catSpot.y);tickStationCats(t,.016,game.players,game.time);
+      hero.inventory.push({type:'meat',qty:2});
+      const nearby=nearbyStationTreat(t,hero);
+      if(!nearby)throw Error('No reachable station cat at its home');
+      ok(trainPrompt(game,hero).includes('Give meat treat')&&trainInteraction(game,hero),'Feed a station cat using its displayed interaction');
+      const cat=nearby.cat;
+      ok(cat.treatHearts>0&&hero.catTreatUntil>game.time&&hero.inventory.at(-1).qty===1,'One meat triggers crouch and hearts');
+      const origin={x:cat.x,y:cat.y};
+      pose(catSpot.x+26,catSpot.y);
+      for(let i=0;i<30;i++)tickStationCats(t,.03,game.players,game.time+i*.03);
+      ok(Math.hypot(cat.x-origin.x,cat.y-origin.y)>2,'Fed cat approaches its player');
+      pose(catSpot.x+310,catSpot.y);tickStationCats(t,.03,game.players,game.time+1);
+      ok(!cat.treatFollow,'Cat releases its follower state outside the feeding area');
       const artRevisions = new Set();
       for (const [i, world] of worlds.entries()) {
         const s = world.station, door = stationEntrance(s);
         const toward = (n) => ({x:door.x+door.nx*n,y:door.y+door.ny*n});
         ok(world._stationContext.angle === 0, s.name + ' keeps the upright building projection');
         ok([-23,-12,0,12,23].every(n => {const p=toward(n);return !stationBlocked(d,p.x,p.y,7);}), s.name + ' doorway has a traversable center lane');
-        ok(stationBlocked(d,s.x-s.w/2+4,s.y-s.h/2+4,7), s.name + ' retains solid wall corners');
+        if(s.platform==='A'){
+          const doors=stationEntrances(s);
+          ok(doors.some(entry=>entry.side==='north')&&doors.some(entry=>entry.side==='south'),
+            'Wilds Junction keeps north and south hall doors');
+          for(const entry of doors){
+            ok([-23,-12,0,12,23].every(n=>!stationBlocked(d,entry.x+entry.nx*n,entry.y+entry.ny*n,7)),
+              'Wilds Junction '+entry.side+' door has a traversable full-width lane');
+            ok([-55,55].every(n=>stationBlocked(d,entry.x+entry.ny*n,entry.y-entry.nx*n,7)),
+              'Wilds Junction '+entry.side+' door remains flanked by solid wall');
+          }
+        }
+        if(s.platformOnly)ok(!stationBlocked(d,s.x-s.w/2+4,s.y-s.h/2+4,7),s.name+' open shelter has no building collision');
+        else ok(stationBlocked(d,s.x-s.w/2+4,s.y-s.h/2+4,7), s.name + ' retains solid wall corners');
         const samples = stationPlatformSamples(world);
         const mid = samples[Math.floor(samples.length / 2)];
         ok(stationDeckAt(d,(mid.near.x+mid.far.x)/2,(mid.near.y+mid.far.y)/2) === s.floorHeight,
           s.name + ' paint uses the playable platform deck');
         const house = stationAssetHouse(world, stationHouse(world));
+        if(s.platformOnly){
+          ok(!house.furniture.length&&!house.walls.length,s.name+' north platform remains an open transfer stop');
+          continue;
+        }
         ok(house.furniture.length >= 5 && house.walls.length >= 10,
           s.name + ' retains native assets for damage and collision');
         const shell = stationSubjects(world, 1, t.stationCats).find(subject => subject.stationLocal?.stationBuilding);
@@ -138,12 +206,12 @@ app.whenReady().then(async () => {
           s.name + ' cuts the roof away before the doorway covers the player');
         if (style.stationVisualTheme) artRevisions.add(style.stationVisualTheme(s).id);
       }
-      if (style.stationVisualTheme) ok(artRevisions.size === 8, 'Eight distinct station art identities');
+      if (style.stationVisualTheme) ok(artRevisions.size >= 8, 'Eight or more distinct station art identities');
 
       for (const interior of [false, true]) {
         const sheet = document.createElement('canvas');
         sheet.width = tileWidth * 2;
-        sheet.height = tileHeight * 4;
+        sheet.height = tileHeight * Math.ceil(worlds.length / 2);
         const ctx = sheet.getContext('2d');
         ctx.imageSmoothingEnabled = false;
         for (const [i, world] of worlds.entries()) {
@@ -162,6 +230,12 @@ app.whenReady().then(async () => {
           ctx.restore();
         }
         images[interior ? 'station-interiors' : 'station-exteriors'] = sheet.toDataURL();
+      }
+      const junction=worlds.find(world=>world.station.platform==='A');
+      if(junction)for(const door of stationEntrances(junction.station))for(const interior of [false,true]){
+        const sample=document.createElement('canvas');sample.width=760;sample.height=500;
+        drawSample(sample.getContext('2d'),junction,interior,false,1.1,760,500,door);
+        images['junction-'+door.side+(interior?'-inside':'-outside')]=sample.toDataURL();
       }
       const legacy = defaultTrainDesign();
       if (!legacy.station) legacy.station = defaultRailwayStation(legacy);

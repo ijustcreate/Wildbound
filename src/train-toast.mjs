@@ -44,6 +44,9 @@ export function drawTrainToast(renderer, w, h, message, pane = { x:0, y:0, w, h 
   const ctx = renderer.ctx;
   const words = message.trim().split(/\s+/);
   const maps = renderer.playHudBounds?.filter(rect => rect.kind === 'map') || [];
+  const invitations = (renderer.flooPanelBounds || []).map(box => ({
+    x:box.x*w, y:box.y*h, width:box.width*w, height:box.height*h
+  }));
   ctx.save();
   ctx.font = '600 9px system-ui';
   const widths = [...new Set([maxWidth, Math.min(maxWidth, 164), Math.min(maxWidth, 112)])];
@@ -62,11 +65,16 @@ export function drawTrainToast(renderer, w, h, message, pane = { x:0, y:0, w, h 
       const topSpan = horizontalSpan(pane, y), bottomSpan = horizontalSpan(pane, bottom);
       const left = Math.max(topSpan[0], bottomSpan[0]), right = Math.min(topSpan[1], bottomSpan[1]);
       if (right - left < size.width + 14) continue;
-      const x = Math.round((left + right - size.width) / 2);
-      const rect = { ...size, x, y };
-      if (maps.some(map => overlapsMap(rect, map))) continue;
-      placed = rect;
-      break;
+      const positions = [(left + right - size.width) / 2];
+      for (const box of invitations) positions.push(box.x-size.width-6, box.x+box.width+6);
+      for (const position of positions) {
+        const rect = { ...size, x:Math.round(position), y };
+        if (rect.x < left+5 || rect.x+size.width > right-5) continue;
+        if (maps.some(map => overlapsMap(rect,map)) || invitations.some(box => overlapsMap(rect,box))) continue;
+        placed = rect;
+        break;
+      }
+      if (placed) break;
     }
   }
   if (placed) {

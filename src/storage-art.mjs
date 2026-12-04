@@ -21,8 +21,16 @@ function paintBackdrop(c){
    rect(c,x,48,15,2,'#818577');rect(c,x,51,11,1,'#a29d81');
  }
  rect(c,285,95,17,64,'#272c27');for(const y of [98,125,152])rect(c,284,y,18,3,'#858572');rect(c,289,109,5,15,'#b6a46b');rect(c,296,115,4,9,'#55736b');
- rect(c,27,99,3,57,'#796846');rect(c,23,148,11,12,'#bbb29a');rect(c,31,153,16,17,'#5c756b');rect(c,32,149,14,2,'#a6aaa0');rect(c,32,149,2,9,'#a6aaa0');rect(c,44,149,2,9,'#a6aaa0');
- rect(c,116,161,10,15,'#363d35');rect(c,117,162,8,2,'#7b9180');rect(c,117,157,8,1,'#b0b09b');rect(c,117,157,1,8,'#b0b09b');rect(c,124,157,1,8,'#b0b09b');rect(c,122,143,2,21,'#8d7954');rect(c,119,145,8,3,'#b6ac8d');
+ // Lean the ash handle against the west wall. Leave gaps between the cotton loops.
+ const prop=(x,y,rows,palette)=>rows.forEach((row,j)=>[...row].forEach((ink,i)=>{if(palette[ink])rect(c,x+i,y+j,1,1,palette[ink]);}));
+ for(let y=0;y<40;y++){const x=24+Math.floor(y/6);rect(c,x,92+y,3,1,'#493d31');rect(c,x+1,92+y,1,1,'#be9962');}
+ prop(24,131,['......bbb....','.....cbbb....','....hcchcc...','...hcchccdc..','..hcchdcchdc.','.hchddchcdcdc','..hc.dch.dc.d','..d...d...d..'],
+   {b:'#717e79',h:'#ded8bd',c:'#aaa990',d:'#656e61'});
+ prop(22,140,['....wwwww....','...w.....w...','..w.......w..','.w.........w.','ehhhhhhhhhhhb','biiiiiiiiiiib','bhhhhhhhhhhhb','.clllllllldd.','.chllllllldd.','.chllllllldd.','..chllllldd..','..ccllllldd..','...ccccccc...'],
+   {w:'#abae9c',e:'#8d9d8e',h:'#c1c7af',b:'#475c54',i:'#384841',c:'#788e80',l:'#647d70',d:'#4c635b'});
+ // Stow the folded stool against the east shelving.
+ for(let y=0;y<13;y++){const step=Math.floor(y/5);rect(c,284-step,164+y,2,1,'#b29b70');rect(c,290+step,164+y,2,1,'#76694d');}
+ rect(c,281,162,14,2,'#cebb89');rect(c,282,164,12,2,'#746449');rect(c,283,171,10,2,'#9a8862');
 }
 export function drawStorageBackdrop(c,design=undefined){
  if(drawDesignedRoom(c,'storage',design))return;
@@ -31,7 +39,12 @@ export function drawStorageBackdrop(c,design=undefined){
 }
 // Localised tube dips, not high-contrast full-screen flashes. The reflected
 // light changes only a few percent; ordinary room illumination stays steady.
-export function storageLightLevel(time,seed=0){const t=(Math.max(0,time)+seed*.71)%8.7;return .96+Math.sin(time*1.8+seed)*.025-(t<.07?.48:t>.19&&t<.25?.29:0);}
+export function storageLightLevel(time,seed=0){
+ // Adjacent 30-second slots jitter by up to 7.5 seconds each.
+ const slot=Math.floor((time+7.5)/30),strike=30*slot+7.5*Math.sin(slot*19.73+seed*1.37);
+ const age=time-strike,dip=slot>0&&(age>=0&&age<.08||age>.15&&age<.21);
+ return .96+.018*Math.sin(time*1.8+seed)-(dip?.44:0);
+}
 export function drawStorageLight(c,time,seed=0){
  const level=storageLightLevel(time,seed);rect(c,121,25,78,11,'#242e2b');rect(c,123,26,74,9,'#393d35');rect(c,125,27,70,6,'#777f71');
  c.save();c.globalAlpha*=level;rect(c,128,28,64,3,'#e3e6c3');rect(c,130,28,60,1,'#f0f1d6');c.restore();

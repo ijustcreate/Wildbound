@@ -22,6 +22,69 @@ function matteKey(actor,occluders,left,top){
  const d=occluders[0].options.design;
  return JSON.stringify([d.trackRevision,d.paint,parts]);
 }
+// Store one fully opaque interval per scanline in the live roof raster. Choosing
+// the longest interval is conservative even if artwork has disconnected spans.
+const roofRows=new WeakMap();
+function coveredByRoof(image,left,top,right,bottom){
+ const w=image.canvas.width,h=image.canvas.height;
+ left=Math.floor(left)-1;right=Math.ceil(right)+1;top=Math.floor(top)-1;bottom=Math.ceil(bottom)+1;
+ if(left<0||right>w||top<0||bottom>h)return false;
+ let rows=roofRows.get(image);
+ if(!rows){
+  rows=new Int32Array(h*2);
+  const pixels=image.canvas.getContext('2d').getImageData(0,0,w,h).data;
+  for(let y=0;y<h;y++){
+   let start=0;
+   for(let x=0;x<=w;x++){
+    if(x<w&&pixels[(y*w+x)*4+3]===255)continue;
+    if(x-start>rows[y*2+1]-rows[y*2]){rows[y*2]=start;rows[y*2+1]=x;}
+    start=x+1;
+   }
+  }
+  roofRows.set(image,rows);
+ }
+ for(let y=top;y<bottom;y++)if(left<rows[y*2]||right>rows[y*2+1])return false;
+ return true;
+}
+function actorPixelBounds(c,size){
+ const pixels=c.getImageData(0,0,size,size).data;
+ let left=size,right=0,top=size,bottom=0;
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++)if(pixels[(y*size+x)*4+3]){
+  left=Math.min(left,x);right=Math.max(right,x+1);top=Math.min(top,y);bottom=y+1;
+ }
+ return {left,right,top,bottom};
+}
+const exteriorPoses=new WeakMap();
+export function drawExteriorPassenger(ctx,renderer,actor,size,time,roof,car,paint){
+ // Behind glass seated silhouettes share two idle poses per second. Measure its
+ // actual pixels once per pose so a hat or a tail at a doorway survives culling.
+ let poses=exteriorPoses.get(renderer);
+ if(!poses){poses=new Map();exteriorPoses.set(renderer,poses);}
+ const frame=actor.moving||actor.trainPuppy?Math.floor(time*8)%8:Math.floor(time*2)%2;
+ const facing=Math.round(Math.atan2(actor.faceY,actor.faceX)*4/Math.PI);
+ const key=JSON.stringify([actor.id,frame,size,facing,actor.animationAction,actor.behavior,actor.appearance,actor.equipment]);
+ let pose=poses.get(key);
+ if(!pose||time<pose.sampledAt||time-pose.sampledAt>2){
+  const span=actor.trainPuppy||actor.trainStudent?120:192,above=span===120?84:128;
+  const canvas=makeSurface(span),pen=canvas.getContext('2d',{willReadFrequently:true});
+  pen.clearRect(0,0,span,span);pen.save();pen.translate(span/2-actor.x,above-actor.y);
+  paint(pen);pen.restore();
+  pose={canvas,above,sampledAt:time,bounds:actorPixelBounds(pen,span)};
+  if(!poses.has(key)&&poses.size>=64)poses.delete(poses.keys().next().value);
+  poses.set(key,pose);
+ }
+ const {bounds,canvas,above}=pose,x=actor.x-canvas.width/2,y=actor.y-above;
+ if(!bounds.right)return;
+ if(roof){
+  const rx=x-car.x+roof.half,ry=y-car.y+car.z+roof.top;
+  if(coveredByRoof(roof,rx+bounds.left,ry+bounds.top,rx+bounds.right,ry+bounds.bottom)){
+   const metrics=renderer.trainLayerMetrics;if(metrics)metrics.roofCulled=(metrics.roofCulled||0)+1;
+   return;
+  }
+ }
+ ctx.drawImage(canvas,bounds.left,bounds.top,bounds.right-bounds.left,bounds.bottom-bounds.top,
+  x+bounds.left,y+bounds.top,bounds.right-bounds.left,bounds.bottom-bounds.top);
+}
 function makeSurface(size){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=size;
  return canvas;
@@ -104,8 +167,18 @@ export function drawTrainRiderLayer(ctx,renderer,actor,occluders,paint){
  let layer=layers.get(size);
  if(!layer){const canvas=makeSurface(size),mask=makeSurface(size);layer={canvas,ctx:canvas.getContext('2d'),mask,maskCtx:mask.getContext('2d')};layers.set(size,layer);}
  const c=layer.ctx,m=layer.maskCtx,elevation=actor.jumpHeight||actor.groundHeight||0,left=Math.floor(actor.x)-size/2,top=Math.floor(actor.y-elevation)-above;
+ const own=actor.trainRide&&!actor.trainRide.gangway&&!elevation&&occluders.find(({car,options})=>
+  car.index===actor.trainRide.car&&(!car.service||car.service===actor.trainRide.service)&&options.occlusionFrame?.closedRoof);
+ const roof=own&&own.options.occlusionFrame.closedRoof;
+ const rx=roof?left-own.car.x+roof.half:0,ry=roof?top-own.car.y+own.car.z+roof.top:0;
+ const culled=()=>{if(metrics)metrics.roofCulled=(metrics.roofCulled||0)+1;};
+ if(roof&&coveredByRoof(roof,rx,ry,rx+size,ry+size)){culled();return;}
  c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.globalCompositeOperation='source-over';c.clearRect(0,0,size,size);c.imageSmoothingEnabled=false;
  c.save();c.translate(-left,-top);paint(c);c.restore();
+ if(roof){
+  c.globalCompositeOperation='destination-out';c.drawImage(roof.canvas,-rx,-ry);
+  c.globalCompositeOperation='source-over';
+ }
  const painted=metrics?performance.now():0,key=matteKey(actor,occluders,left,top);
  const cached=key?riderMatte(maskCache(renderer,occluders[0].options.design),size+':'+key,size,
   (tint,mask)=>paintRiderOcclusion(tint,mask,occluders,left,top,'source-over')):null;

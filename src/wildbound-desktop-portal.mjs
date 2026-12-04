@@ -1,16 +1,17 @@
 import { enableExpeditionLayers, expeditionLayersActive, expeditionPlayers, expeditionReality, expeditionRoom, withExpeditionPlayer } from './expedition-player-layers.mjs';
 import { spellTransition } from './portal-transition.mjs';
 import { EMPRESS_PEARL, MOONWALKER_SHOES } from './wildbound-desktop-items.mjs';
-import { clipNothingShapeToPane, desktopContainsPoint, nearestDesktopPoint, nothingDesktopItemAt, pointInsideNothingShape } from './wildbound-desktop-traversal.mjs';
+import { clipNothingShapeToPane, nearestDesktopPoint, nothingDesktopItemAt, pointInsideNothingShape } from './wildbound-desktop-traversal.mjs';
 import { tickDesktopExcursion } from './wildbound-desktop-combat.mjs';
 import { desktopGhostFrame } from './wildbound-desktop-ghosts.mjs';
-import { DESKTOP_WINDOW_STEP } from './wildbound-desktop-platforms.mjs';
 import { addDesktopWorldRift, desktopBreachAt, desktopBreachFrame, desktopBreachHole, desktopEdgePoint,
   desktopWorldRiftAt, strikeDesktopBreach } from './wildbound-desktop-rifts.mjs';
 import { PLAYER_RENDER_SIZE } from './render-settings.mjs';
 import { moonwalkUnavailable, startMoonwalk } from './wildbound-desktop-moonwalk.mjs';
 import { collectPlayHudBounds, playHudCovers } from './play-hud-bounds.mjs';
 import { NOTHING_CUTOUT_WORLD,NOTHING_EMPRESS_ARRIVAL,NOTHING_SHORE,nothingHoleAt } from './wildbound-nothing-layout.mjs';
+
+import { belowEntry, belowWalkablePane, tickBelowNothing } from './wildbound-nothing-below.mjs';
 export * from './wildbound-nothing-layout.mjs';
 
 const NOW = () => globalThis.performance.now() / 1000;
@@ -18,6 +19,8 @@ let nativePlatform = null;
 let geometry = null;
 let initialized = false;
 let previousShape = '';
+let previousLake = '';
+let lakeMovedAt = 0;
 let activeGame = null;
 let lastPublish = 0;
 const gameFrames = new WeakMap();
@@ -47,7 +50,7 @@ function resetMovement(p) {
   delete p.pirateRide;
 }
 
-function holdDesktopPlayer(game, player, entry) {
+function enterNothing(game, player, entry) {
   game.effects?.push({ particle: 'jump-splash', x: player.x, y: player.y, life: .35, duration: .35, seed: player.id || 0 });
   resetMovement(player);
   Object.assign(player, entry.home);
@@ -107,7 +110,7 @@ function updateDesktopDrag({ playerId, phase, x, y } = {}) {
   if (!activeGame) return;
   const player = expeditionPlayers(activeGame).find(player => String(player.id) === String(playerId));
   const state = player?.nothingDesktop;
-  if (!state) return;
+  if (!state || state.mode === 'below') return;
   const drag = state.drag;
   if (phase === 'cancel' || phase === 'drop') delete state.drag;
   if (phase === 'cancel') return;
@@ -175,7 +178,7 @@ export function beginNothingRiftDrop(game,player,previous) {
   const [localX,localY]=view.project(rift.x,rift.y);
   const point=nearestDesktopPoint(geometry.displays,localX+geometry.content.x,localY+geometry.content.y);
   if(!point)return false;
-  holdDesktopPlayer(game,player,{...point,home:{x:rift.returnX,y:rift.returnY}});
+  enterNothing(game,player,{...point,home:{x:rift.returnX,y:rift.returnY}});
   return true;
 }
 
@@ -205,27 +208,25 @@ export function beginNothingDrop(game, player, previous) {
       player.trainRide || player.vehicleId || player.pirateRide || player.hp <= 0 ||
       !nothingHoleAt(player.x, player.y) || !(player.jumpHeight > 0 || previous.jumpHeight > 0) ||
       player.jumpHeight > 8 || !(player.jumpVelocity <= 0)) return false;
-  const frame = gameFrames.get(game);
-  const view = frame?.views;
-  const local = view?.find(item => item.players.includes(player.id)) || view?.[0];
-  if (geometry?.supported && local && geometry.displays.length && desktopPlayer(player)) {
-    const [x, y] = local.project(player.x, player.y);
-    if (!playHudCovers(frame.protectedRects, x, y) && local.cutouts.some(shape => pointInsideNothingShape(shape, x, y)) &&
-        desktopContainsPoint(geometry.displays, x + geometry.content.x, y + geometry.content.y)) {
-      holdDesktopPlayer(game, player, { x: x + geometry.content.x, y: y + geometry.content.y, home: NOTHING_SHORE });
+  // The world contour decides the landing. A HUD card or camera movement
+  // between this simulation tick and the last draw must not cancel a fall.
+  if (geometry?.supported && geometry.displays.length && desktopPlayer(player)) {
+    const view = gameFrames.get(game)?.surfaceViews.find(view => view.players.includes(player.id));
+    if (view) {
+      const [x, y] = view.project(player.x, player.y);
+      const point = nearestDesktopPoint(geometry.displays, x + geometry.content.x, y + geometry.content.y);
+      enterNothing(game, player, { ...point, home: NOTHING_SHORE });
       return true;
     }
   }
-  Object.assign(player, nothingHoleAt(previous.x, previous.y) ? NOTHING_SHORE : previous);
-  resetMovement(player);
-  game.effects?.push({ particle: 'jump-splash', x: player.x, y: player.y, life: .55, duration: .55, seed: player.id || 0 });
+  enterNothing(game, player, belowEntry(game, player));
   return true;
 }
 
 export function tickNothingDesktopPlayer(game, player, input, previous, dt) {
   const state = player.nothingDesktop;
   if (!state) return false;
-  if (player.hp<=0||!(geometry?.supported && geometry.displays.length)) {
+  if (player.hp <= 0 || (state.mode !== 'below' && !(geometry?.supported && geometry.displays.length))) {
     returnFromNothing(game, player, false);
     return true;
   }
@@ -235,6 +236,10 @@ export function tickNothingDesktopPlayer(game, player, input, previous, dt) {
     return true;
   }
   if (player.ui){state.charge=0;return true;}
+  if (state.mode === 'below') {
+    tickBelowNothing(state, input, dt);
+    return true;
+  }
   const frame=runtimeFrame(game),nativeFrame=geometry.frame;
   tickDesktopExcursion(game,player,state,input,previous,dt,geometry,nativeFrame?{
     strike:point=>{
@@ -258,6 +263,12 @@ export function tickNothingDesktopPlayer(game, player, input, previous, dt) {
 export function dropNothingDesktopItem(game, player, type, metadata = {}) {
   const state = player.nothingDesktop;
   if (!state || type === EMPRESS_PEARL) return false;
+  if (state.mode === 'below') {
+    state.items = state.items.filter(item => nothingDesktopItemAt(item, game.time)).slice(-27);
+    state.items.push({ x: state.x + (state.faceX || 0) * 8, y: state.y + (state.faceY ?? 1) * 5,
+      type, dye: metadata.dye, arrivedAt: game.time });
+    return true;
+  }
   const point = nearestDesktopPoint(geometry?.displays || [], state.x + (state.faceX || 0) * 14, state.y + (state.faceY || 1) * 8);
   if (!point) return false;
   const frame = gameFrames.get(game);
@@ -310,13 +321,12 @@ function actorFrame(player, time, content, views, game, animator) {
     const zoom = view.camera.zoom;
     return Math.abs(state.x - content.x - x) < 23 * zoom * view.sx && state.y - content.y < y + 4 * zoom * view.sy && state.y - content.y > y - 54 * zoom * view.sy;
   });
-  const fullSize=Math.max(48,Math.min(152,PLAYER_RENDER_SIZE*(view?.camera.zoom||1)*(view?.sy||1)));
-  const level=state.platformId?Math.max(1,state.groundHeight/DESKTOP_WINDOW_STEP):state.launchPlatformId?1:0;
-  const scale=level?fullSize:48,stampSize=scale>48?Math.max(120,Math.ceil(scale*1.55)):120;
+  const scale=PLAYER_RENDER_SIZE*(view?.camera.zoom||1)*(view?.sy||2);
+  const stampSize=Math.max(120,Math.ceil(scale*1.55));
   const anchorX=stampSize/2,anchorY=Math.round(stampSize*2/3);
   const visual = {
     id: 'nothing-' + player.id, x: anchorX, y: anchorY, sprite: player.sprite || 'player', skin: player.skin,
-    appearance: player.appearance, equipment: player.equipment, color: player.color, hp: player.hp,
+    appearance: player.appearance, equipment: player.equipment, field:player.field, color: player.color, hp: player.hp,
     faceX: state.faceX ?? player.faceX, faceY: state.faceY ?? player.faceY, moving: !dragging && !!state.moving,
     step: state.step, moveSpeed: !dragging && state.moving ? 162 : 0, movementGait: !dragging && state.moving ? 'run' : 'idle',
     jumpHeight:dragging?0:state.jumpHeight||0,jumpVelocity:dragging?0:state.jumpVelocity||0,jumpAge:state.jumpAge||0,landTime:state.landTime||0,
@@ -324,7 +334,7 @@ function actorFrame(player, time, content, views, game, animator) {
     animationAction:dragging?'idle':state.attack>0?null:state.jumpHeight>0?'jump':state.moving?'run':'idle',
   };
   const key = [dragging,visual.faceX,visual.faceY,Math.floor(visual.step*4),visual.moving,visual.attackClip,
-    Math.floor(visual.attack*28),Math.floor(visual.jumpAge*24),Math.floor(time*7),Math.round(scale)].join('/');
+    Math.floor(visual.attack*28),Math.floor(visual.jumpAge*24),Math.floor(time*7),Math.round(scale),visual.field?.shrinkingCandyRemaining>0].join('/');
   const cached = stampCache.get(player);
   const stamp = cached?.key === key ? cached.stamp : paintStamp(ctx => animator.draw(ctx,visual,time,scale),stampSize);
   stampCache.set(player, { key, stamp });
@@ -337,23 +347,32 @@ export function syncNothingDesktopFrame(game, renderer, visible, drawItem) {
   if (!initialized) {
     initialized = true;
     nativePlatform = globalThis.desktop?.nothingDesktop || null;
-    nativePlatform?.onGeometry(next => { geometry = next; previousShape = ''; });
+    nativePlatform?.onGeometry(next => { geometry = next; previousShape = ''; previousLake = ''; });
     nativePlatform?.onDrag?.(updateDesktopDrag);
     nativePlatform?.geometry().then(next => { geometry = next; }).catch(() => {});
+  }
+  const active = visible && renderer?.viewport && game?.trainTest?.design.wildLands && game.phase === 'play';
+  const below = active ? expeditionPlayers(game).filter(player => player.nothingDesktop?.mode === 'below') : [];
+  if (!geometry?.supported && !below.length) return;
+  const canvas = active ? renderer.canvas.getBoundingClientRect() : null;
+  const views = canvas ? paneProjections(game, renderer, canvas) : [];
+  for (const view of views) {
+    const owners = below.filter(player => view.players.includes(player.id));
+    if (!owners.length) continue;
+    const area = belowWalkablePane(view);
+    for (const player of owners) player.nothingDesktop.walkablePane = area;
   }
   if (!geometry?.supported) return;
   if (game !== activeGame) {
     activeGame = game;
     previousShape = '';
+    previousLake = '';
     nativePlatform.shape([]);
     nativePlatform.overlay({ actors: [], items: [], shots:[],impacts:[] });
   }
-  const active = visible && renderer?.viewport && game?.trainTest?.design.wildLands && game.phase === 'play';
-  const canvas = active ? renderer.canvas.getBoundingClientRect() : null;
-  const views = canvas ? paneProjections(game, renderer, canvas) : [];
   const frame = game ? runtimeFrame(game) : null;
   const time = NOW();
-  const alive = active ? expeditionPlayers(game).filter(player => player.nothingDesktop && !expeditionReality(game, player)) : [];
+  const alive = active ? expeditionPlayers(game).filter(player => player.nothingDesktop && player.nothingDesktop.mode !== 'below' && !expeditionReality(game, player)) : [];
   if (frame) {
     frame.views=views.filter(view=>view.visible);frame.surfaceViews=views;
     frame.breaches=frame.breaches.filter(breach=>{
@@ -365,20 +384,31 @@ export function syncNothingDesktopFrame(game, renderer, visible, drawItem) {
         time-breach.openedAt<8;
     });
   }
-  const holes = active ? frame.views.flatMap(view => view.cutouts) : [];
+  const lakeHoles = active ? frame.views.flatMap(view => view.cutouts) : [];
+
+  const breachHoles = [];
   if(active&&views.length&&geometry.frame)for(const breach of frame.breaches)if(breach.open){
     const hole=desktopBreachHole(breach,geometry.frame,geometry.content);
-    if(!renderer.splitViews?.length)holes.push(hole);
+    if(!renderer.splitViews?.length)breachHoles.push(hole);
     else for(const view of views){
       const fragment=clipNothingShapeToPane(hole,view.paneOutline);
-      if(fragment.length>=3)holes.push(fragment);
+      if(fragment.length>=3)breachHoles.push(fragment);
     }
   }
+  const holes = [...lakeHoles, ...breachHoles];
   const protectedRects = holes.length || alive.length ? collectPlayHudBounds(renderer, canvas) : [];
   if (frame) frame.protectedRects = protectedRects;
-  const key = JSON.stringify([holes.map(hole => hole.map(point => point.map(Math.round))), holes.length ? protectedRects : []]);
+  // Windows presents its region independently of the game canvas. During a pan
+  // only the canvas should paint the lake, so its edge travels with the stones.
+  const lakeKey = JSON.stringify(lakeHoles.map(hole => hole.map(point => point.map(Math.round))));
+  if (lakeKey !== previousLake) {
+    previousLake = lakeKey;
+    lakeMovedAt = time;
+  }
+  const nativeHoles = time - lakeMovedAt >= .15 ? holes : breachHoles;
+  const key = JSON.stringify([nativeHoles.map(hole => hole.map(point => point.map(Math.round))), nativeHoles.length ? protectedRects : []]);
   if (key !== previousShape) {
-    nativePlatform.shape(holes, protectedRects);
+    nativePlatform.shape(nativeHoles, protectedRects);
     previousShape = key;
   }
   if (time - lastPublish < 1 / 32) return;
@@ -394,3 +424,4 @@ export function syncNothingDesktopFrame(game, renderer, visible, drawItem) {
     breaches:geometry.frame?frame.breaches.map(breach=>desktopBreachFrame(breach,geometry.frame)):[],
     shots:alive.flatMap(player=>player.nothingDesktop.shots||[]),impacts:alive.flatMap(player=>player.nothingDesktop.impacts||[]),holes,protectedRects });
 }
+

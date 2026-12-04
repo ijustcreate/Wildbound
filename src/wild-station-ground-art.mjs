@@ -2,7 +2,7 @@ import {drawJungleFern} from './fern-art.mjs';
 import {forestHash} from './forest-landscape.mjs';
 import {drawForestAsset} from './forest-props.mjs';
 import {drawIceProp} from './ice-world.mjs';
-import {railwayStations,stationPoint} from './railway-station.mjs';
+import {railwayStations,stationPoint,stationPlatformSamples,stationHardscapeHeightAt,stationInView} from './railway-station.mjs';
 import {stationForecourtGeometry} from './station-hardscape.mjs';
 import {nearestTrainTrack} from './train-track.mjs';
 import {inWildLandmark} from './wild-landmark-buildings.mjs';
@@ -86,6 +86,41 @@ export function drawWildStationVerge(c,t,bounds){
   if(verge){
    c.imageSmoothingEnabled=false;
    c.drawImage(verge.canvas,verge.x,verge.y,verge.width,verge.height);
+  }
+ }
+}
+
+const platformTufts=new WeakMap();
+export function drawPlatformGrass(c,t,bounds){
+ const d=t.design;
+ if(!d.wildLands||d.activeRoom)return;
+ for(const world of railwayStations(d)){
+  if(!stationInView(world,bounds))continue;
+  const samples=stationPlatformSamples(world);
+  let tufts=platformTufts.get(samples);
+  if(!tufts){
+   tufts=[];
+   for(let i=1;i<samples.length;i++){
+    const a=samples[i-1],b=samples[i];
+    const dx=b.far.x-b.near.x,dy=b.far.y-b.near.y,len=Math.hypot(dx,dy)||1;
+    for(let j=0;j<3;j++){
+     const seed=forestHash(i*3+j,world.station.x),f=(j+seed)/3;
+     if(seed<.36)continue;
+     const x=a.far.x+(b.far.x-a.far.x)*f+dx/len*4,y=a.far.y+(b.far.y-a.far.y)*f+dy/len*4+5;
+     const soilX=x+dx/len*6,soilY=y+dy/len*6;
+     if(stationHardscapeHeightAt(d,soilX,soilY)||wildLandsSurfaceAt(d,soilX,soilY)!=='grass'||
+        wildLandsPathAt(soilX,soilY)||!['forest','jungle','house','swamp','grass'].includes(wildLandsGround(d,soilX,soilY)))continue;
+     tufts.push({x,y,seed});
+    }
+   }
+   platformTufts.set(samples,tufts);
+  }
+  for(const {x,y,seed} of tufts){
+   if(x<bounds.left-10||x>bounds.right+10||y<bounds.top-12||y>bounds.bottom+12)continue;
+   const h=3+Math.round(seed*5);
+   paint(c,x-3,y-2,7,3,'#536640');paint(c,x-2,y-h,2,h,'#607947');
+   paint(c,x-3,y-h-1,1,3,'#819658');paint(c,x+2,y-h+2,2,h-1,'#71894d');
+   paint(c,x+4,y-h+1,1,3,'#94a364');
   }
  }
 }

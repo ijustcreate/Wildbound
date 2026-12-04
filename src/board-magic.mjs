@@ -1,4 +1,5 @@
-import {drawGameplayFx} from './gameplay-fx.mjs';
+import {drawStoragePortalSpell} from './portal-art.mjs';
+import {eventDuration} from './board-sequence.mjs';
 const masks=new Map();
 // Inner edge of the stone well in the 1516 x 1038 board artwork.
 // Keep a small inset so glow rectangles cannot paint over its rim.
@@ -30,27 +31,100 @@ function textMask(title,warning,size,color){
   for(let y=0;y<210;y+=3)for(let x=0;x<300;x+=3)if(pixels[(y*300+x)*4+3]>90)points.push({x:(x-150)/6.5,y:(y-105)/6.5});
   const result={points,canvas};if(masks.size>=12)masks.delete(masks.keys().next().value);masks.set(key,result);return result;
 }
-export function drawBoardMagic(c,time,settings,{title='',warning='',age=0}={}){
+// Compress both transitions for short reveals and reserve the middle for reading.
+export function boardLetterPhase(age,duration,gatherTime){
+  const gather=Math.min(gatherTime+.3,duration*.25),release=Math.min(1.15,duration*.22);
+  return Math.min(smooth(age/gather),smooth((duration-age)/release));
+}
+const dissolveTiles=new Map();
+function dissolveTile(level){
+  if(dissolveTiles.has(level))return dissolveTiles.get(level);
+  const tile=document.createElement('canvas');tile.width=tile.height=48;
+  const pen=tile.getContext('2d'),ink=pen.createImageData(48,48);
+  for(let y=0;y<48;y++)for(let x=0;x<48;x++){
+    const grain=Math.sin(x*127.1+y*311.7)*43758.5453;
+    const wave=Math.sin(x*Math.PI/12+2*Math.sin(y*Math.PI/24));
+    const threshold=.5+.23*wave+.52*(grain-Math.floor(grain)-.5);
+    ink.data[(y*48+x)*4+3]=255*smooth((level/32-threshold)*6+.5);
+  }
+  pen.putImageData(ink,0,0);
+  const url='url('+tile.toDataURL()+')';dissolveTiles.set(level,url);return url;
+}
+export function styleBoardLetters(node,phase,time,reduced){
+  const amount=reduced?1:phase;
+  node.style.opacity=String(smooth(amount*4));
+  node.style.maskImage=amount>0&&amount<1?dissolveTile(Math.round(amount*32)):'none';
+  const lift=reduced?0:Math.sin(time*2)*2*amount;
+  node.style.transform=`translateY(${(1-amount)*10+lift}px) scale(${.4+.6*amount})`;
+}
+// Each spark travels from the luminous rim to a point on an actual stone face.
+function drawWallSparks(c,time,settings){
+  c.save();c.globalCompositeOperation='lighter';
+  for(let i=0;i<8;i++){
+    const clock=time*(.83+i*.023)+i*.618,cycle=Math.floor(clock),beat=clock-cycle;
+    const [ax,ay]=BOARD_WELL_CLIP[i],[bx,by]=BOARD_WELL_CLIP[(i+1)%8];
+    const along=.16+.68*(.5+.5*Math.sin(2.4*i+cycle*4.1));
+    const x=ax+(bx-ax)*along,y=ay+(by-ay)*along;
+    const dx=x-1.4,dy=y+2.2;
+    if(beat<.68){
+      const t=beat/.68,travel=.64+.36*t*t;
+      const bend=Math.sin(t*Math.PI)*.09;
+      const px=1.4+dx*travel-dy*bend,py=-2.2+dy*travel+dx*bend;
+      c.globalAlpha=Math.sin(t*Math.PI*.5)*.85;c.strokeStyle=settings.energy;c.lineWidth=.22;
+      c.beginPath();c.moveTo(px-dx*.06,py-dy*.06);c.lineTo(px,py);c.stroke();
+      c.fillStyle=settings.letters;c.fillRect(px-.12,py-.12,.24,.24);
+    }else{
+      const t=(beat-.68)/.32,spread=.26*t,fade=1-t;
+      c.strokeStyle=settings.energy;c.globalAlpha=fade*.8;c.lineWidth=.32;
+      c.beginPath();c.moveTo(x-(bx-ax)*spread,y-(by-ay)*spread);
+      c.lineTo(x+(bx-ax)*spread,y+(by-ay)*spread);c.stroke();
+      c.fillStyle=settings.letters;c.globalAlpha=fade;
+      for(let j=-1;j<=1;j++){
+        const px=x+(bx-ax)*j*.14*t-dx*.09*t;
+        const py=y+(by-ay)*j*.14*t-dy*.09*t;
+        c.fillRect(px-.17,py-.17,.34,.34);
+      }
+    }
+  }
+  c.restore();
+}
+export function drawBoardMagic(c,time,settings,{active=true,title='',warning='',age=0,duration=eventDuration(),externalLetters=false}={}){
   const reduced=settings.reducedMotion||globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const mask=title?textMask(title,warning,settings.textSize,settings.letters):null;
+  const motion=reduced?0:time*settings.swirlSpeed;
+  const mask=active&&title?textMask(title,warning,settings.textSize,settings.letters):null;
+  const phase=title?(reduced?1:boardLetterPhase(age,duration,settings.gatherTime)):0;
   const points=mask?.points||[],count=settings.particles;
   c.save();c.beginPath();
   for(const [i,[x,y]]of BOARD_WELL_CLIP.entries())i?c.lineTo(x,y):c.moveTo(x,y);
   c.closePath();c.clip();
-  const well=c.createRadialGradient(-3,-4,1,0,0,27);well.addColorStop(0,'#0c5946');well.addColorStop(1,'#032a24');c.fillStyle=well;c.fillRect(-30,-30,60,60);
-  // A readable spiral anchors the free particles; no random allocations per frame.
-  c.strokeStyle=settings.energy;c.globalAlpha=title.length ? .18 : .52;c.lineWidth=.7;
-  c.beginPath();for(let n=0;n<100;n++){const t=n/99,r=1+t*17,a=t*Math.PI*4-(reduced?0:time*settings.swirlSpeed*.25);const x=Math.cos(a)*r,y=Math.sin(a)*r*.78;n?c.lineTo(x,y):c.moveTo(x,y);}c.stroke();
-  const settle=reduced?1:smooth((age-settings.gatherTime*.7)/.55);
-  for(let i=0;i<count;i++){
-    const goal=points.length?points[Math.floor(i*points.length/count)]:null;
-    const p=magicParticle(i,count,reduced?0:time,reduced?100:age,goal,settings),size=settings.particleSize;
-    c.globalAlpha=(goal?.alpha??.85)*(goal?1-settle*.7:.65);c.fillStyle=goal&&p.progress>.6?settings.letters:settings.energy;
-    if(settings.glow>0){c.globalAlpha*=.13*settings.glow;c.fillRect(p.x-size*3,p.y-size*3,size*6,size*6);c.globalAlpha=(goal?1-settle*.7:.65);}
-    c.fillRect(p.x-size/2,p.y-size/2,size,size);
+  const well=c.createRadialGradient(0,0,.3,0,0,25);
+  well.addColorStop(0,'#021c21');well.addColorStop(.33,'#105044');well.addColorStop(.8,'#073e39');well.addColorStop(1,'#032523');
+  c.fillStyle=well;c.fillRect(-30,-30,60,60);
+  if(!active){c.restore();return;}
+  if(c.drawImage&&typeof document!=='undefined'){
+    c.save();
+    c.translate(1.4,-2.2);
+    c.scale(.50,.66);
+    c.rotate(Math.PI/2);
+    // The storage spell is rooted at its feet, 34 source pixels below its eye.
+    c.translate(0,34*1.2);
+    c.globalAlpha=Math.min(1,(.96-.08*phase)*(.85+.15*settings.glow));
+    drawStoragePortalSpell(c,motion,settings.energy);
+    c.restore();
   }
-  if(title&&age<1.5){c.save();c.globalAlpha=.4;c.scale(.55,.3);drawGameplayFx(c,'board',0,0,reduced?.5:age,42);c.restore();}
-  // Resolve to crisp glyphs after assembly so particle density never harms reading.
-  if(mask&&settle>0){c.globalAlpha=settle;c.drawImage(mask.canvas,-150/6.5,-105/6.5,300/6.5,210/6.5);}
+  if(!reduced)drawWallSparks(c,motion,settings);
+  const bob=Math.sin((reduced?0:time)*2)*.36*phase;
+  for(let i=0;points.length&&phase>0&&phase<1&&i<count;i++){
+    const goal=points[Math.floor(i*points.length/count)];
+    const p=magicParticle(i,count,reduced?0:time,phase*(settings.gatherTime+.3),goal,settings);
+    const y=p.y+bob*p.progress,size=settings.particleSize;
+    c.fillStyle=goal&&p.progress>.55?settings.letters:settings.energy;
+    const alpha=p.alpha*(goal?1-.84*phase:1);
+    if(settings.glow&&i%5===0){c.globalAlpha=alpha*.16*settings.glow;c.fillRect(p.x-size*2,y-size*2,size*4,size*4);}
+    c.globalAlpha=alpha;c.fillRect(p.x-size/2,y-size/2,size,size);
+  }
+  if(!externalLetters&&mask?.canvas&&phase>.55){
+    c.globalAlpha=smooth((phase-.55)/.45);c.drawImage(mask.canvas,-150/6.5,-105/6.5+bob,300/6.5,210/6.5);
+  }
   c.restore();
 }

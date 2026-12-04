@@ -24,10 +24,16 @@ const plans = Object.entries(HOGWARTS_CASTLE_PLANS);
 const decoration = new Map(plans.map(([id,plan]) => [id,hogwartsDecoration(plan,contains)]));
 const roomLabels = new Map(plans.map(([id,plan]) => [id,[...plan.voids,...plan.rooms.toReversed()]]));
 const themedProps = new Map();
-const editedClubDecorations=new WeakMap(),editedClubMasks=new WeakMap();
+const editedDecorations=new WeakMap(), editedThemed=new WeakMap(), editedMasks=new WeakMap();
+const furnitureKinds=new Set(['desk','prep','bench','shelves','readingChair','bookCart','globe','orrery','vitrine','crates',
+  'barrels','dining','plant','harpsichord','bedsideChest','linenTrolley','privacyScreen','coldChest','signalChest','alchemyBench','copper','knight']);
+function setRoomRecords(cache,design,room,records){
+  if(!cache.has(design))cache.set(design,new Map());
+  cache.get(design).set(room,records);
+}
 const movableClubKinds=new Set(['duelling-club-brazier','duelling-club-bench']);
 const clubFixture=prop=>prop.kind?.startsWith('duelling-club-');
-const roomDecoration=(id,design)=>id===club.room&&editedClubDecorations.get(design)||decoration.get(id);
+const roomDecoration=(id,design)=>editedDecorations.get(design)?.get(id)||decoration.get(id);
 
 export function hogwartsClubFixtures(design){
  return roomDecoration(club.room,design).filter(clubFixture);
@@ -55,7 +61,7 @@ export function moveHogwartsClubFixture(design,id,world){
   if(inside.some(([px,py])=>!contains(original.shape,px,py)||!open(mask,px*CASTLE_SCALE,py*CASTLE_SCALE)))return false;
   if(from.some(prop=>prop.id!==id&&prop.blocks&&x<prop.x+prop.w+1&&x+w+1>prop.x&&y<prop.y+prop.h+1&&y+h+1>prop.y))return false;
  }
- editedClubDecorations.set(design,from.map(prop=>prop.id===id?native?original:{...original,x,y}:prop));
+ setRoomRecords(editedDecorations,design,club.room,from.map(prop=>prop.id===id?native?original:{...original,x,y}:prop));
  return true;
 }
 
@@ -123,7 +129,7 @@ function structureMask(id,plan) {
 
 function walkMask(id,plan,design) {
   const room=roomDecoration(id,design),edited=room!==decoration.get(id);
-  const cache=edited?editedClubMasks:masks, key=edited?room:id;
+  const cache=edited?editedMasks:masks, key=edited?room:id;
   let mask=cache.get(key);
   if(mask) return mask;
   mask=structureMask(id,plan).slice();
@@ -249,12 +255,39 @@ function placeThemedRoom(id,plan,set) {
   return placed.sort((a,b)=>a.asset.index-b.asset.index);
 }
 
-export function hogwartsThemedProps(id) {
+export function hogwartsThemedProps(id,design) {
+  const edited=editedThemed.get(design)?.get(id);
+  if(edited)return edited;
   if(!themedProps.has(id)) {
     const plan=HOGWARTS_CASTLE_PLANS[id];
     themedProps.set(id,Object.freeze(plan?HOGWARTS_THEMED_ROOMS.filter(set=>set.floor===id).flatMap(set=>placeThemedRoom(id,plan,set)):[]));
   }
   return themedProps.get(id);
+}
+
+const fixtureKey=prop=>prop.editorKey||`${prop.kind}:${prop.x}:${prop.y}`;
+export function castleEditorFixtures(room,design){
+  return (roomDecoration(room,design)||[]).filter(prop=>prop.dynamic&&!prop.id&&furnitureKinds.has(prop.kind));
+}
+export {fixtureKey as castleFixtureKey};
+
+export function moveCastleProp(design,key,world,themed){
+  const room=design.activeRoom,plan=HOGWARTS_CASTLE_PLANS[room];
+  if(!plan)return false;
+  const records=themed?hogwartsThemedProps(room,design):roomDecoration(room,design);
+  const prop=records.find(item=>themed?item.id===key:fixtureKey(item)===key);
+  if(!prop)return false;
+  const at=hogwartsLocalPoint(world),x=at.x/CASTLE_SCALE,y=at.y/CASTLE_SCALE;
+  const dx=x-prop.x,dy=y-prop.y;
+  const shape=themed?plan.rooms.find(item=>item.name===prop.room)?.shape:prop.shape;
+  if(!shape||!contains(shape,x+prop.w/2,y+prop.h/2))return false;
+  const moved={...prop,x,y};
+  if(themed){
+    moved.center={x:prop.center.x+dx,y:prop.center.y+dy};
+    if(prop.anchor)moved.anchor={x:prop.anchor.x+dx*CASTLE_SCALE,y:prop.anchor.y+dy*CASTLE_SCALE};
+  }else moved.editorKey=key;
+  setRoomRecords(themed?editedThemed:editedDecorations,design,room,records.map(item=>item===prop?moved:item));
+  return true;
 }
 
 export function drawHogwartsCastleGround(c,id,bounds) {
@@ -289,7 +322,7 @@ export function hogwartsCastleSubjects(id,time,flooGreen,bounds,propActive,desig
     paintHogwartsSubject(c,prop,time,flooGreen,prop.id&&propActive?.(prop.id));
     c.restore();
   }}));
-  for(const prop of hogwartsThemedProps(id).filter(inView)) {
+  for(const prop of hogwartsThemedProps(id,design).filter(inView)) {
     const depth=(prop.y+prop.h+(prop.altitude?5:0))*CASTLE_SCALE;
     props.push({depth,paint:c=>{
       c.save();c.scale(CASTLE_SCALE,CASTLE_SCALE);

@@ -3,6 +3,7 @@ import { pointInsideNothingShape } from './wildbound-desktop-traversal.mjs';
 import { drawTwilightWaterfall, drawTwilightWaterfallMist, twilightWaterfallDrop } from './wildbound-twilight-waterfall-art.mjs';
 import { drawTwilightVeil } from './wildbound-twilight-veil-art.mjs';
 import { drawTwilightMinimapRim } from './twilight-minimap-style.mjs';
+import { isAstralSteed } from './broom-mount.mjs';
 
 const coastControl = [[480, -1900], [390, -4580], [690, -6300], [1750, -7150], [3580, -7620], [5320, -7450],
   [6840, -6940], [7470, -7440], [8440, -7890], [9600, -7840], [10590, -8200], [12200, -8300], [14200, -8450],
@@ -196,7 +197,7 @@ export function tickTwilightCrossing(game, p, previous, dt) {
   if (falling.has(p)) return true;
   const edge = twilightEdgeSample(p.x, p.y);
   if (edge.signed >= 0) { swimming.delete(p); return false; }
-  const flying = !!(p.wingHover || p.broomMount);
+  const flying = p.wingHover || p.broomMount && (!isAstralSteed(p) || p.jumpHeight > 0);
   if (flying) {
     swimming.delete(p);
     if (edge.signed > -TWILIGHT_WING_BEACON_DISTANCE) return false;
@@ -274,6 +275,14 @@ export function drawTwilightBoundary(ctx, bounds, time, game, overview = false, 
   const nearest = twilightEdgeSample(middleX, middleY);
   if (nearest.signed > radius + 75) return;
   ctx.save();
+  const ferry=game?.trainTest?.voidSkiff;
+  if(!overview&&ferry?.claimed&&ferry.twilight===!!game.trainTest.activeTwilightReality&&!ferry.fading){
+    const a=ferry.heading-Math.PI/2;
+    ctx.beginPath();
+    ctx.rect(bounds.left-2,bounds.top-2,bounds.right-bounds.left+4,bounds.bottom-bounds.top+4);
+    ctx.ellipse(ferry.x+Math.cos(a)*62,ferry.y+Math.sin(a)*62,133,49,a,0,Math.PI*2);
+    ctx.clip('evenodd');
+  }
   ctx.save();
   ctx.beginPath();
   ctx.rect(bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top);

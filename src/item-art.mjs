@@ -35,6 +35,8 @@ import {MYSTERY_MACHINE_KEY,drawMysteryMachineKey} from './mystery-machine-items
 import {paintZonkoConsumableIcon} from './zonko-item-art.mjs';
 import scoobySnack from '../assets/pixel-recipes/scooby-snack.pixel.json' with {type:'json'};
 import scoobyWhistle from '../assets/pixel-recipes/scooby-whistle.pixel.json' with {type:'json'};
+import voidMoonshard from '../assets/pixel-recipes/void-moonshard.pixel.json' with {type:'json'};
+import voidCrystal from '../assets/pixel-recipes/void-crystal.pixel.json' with {type:'json'};
 import {compilePixelRecipe} from './pixel-recipe.mjs';
 import {HAND_GEAR_ICON_SIZE,hasHandGearIcon,paintHandGearIcon} from './hand-gear-icon-art.mjs';
 // Small, exact-pixel item silhouettes shared by ground loot and inventory.
@@ -58,15 +60,22 @@ export const ITEM_ART_TYPES = [
   "charm",
 ];
 const cache = new Map();
-const scoobyIcons = {
+const recipeIcons = {
   scooby_snack: compilePixelRecipe(scoobySnack).sprite,
   scooby_whistle: compilePixelRecipe(scoobyWhistle).sprite,
+  void_moonshard: compilePixelRecipe(voidMoonshard).sprite,
+  void_crystal: compilePixelRecipe(voidCrystal).sprite,
 };
 export function clearItemArtCache() { cache.clear(); }
 for (const id of Object.keys(ITEMS))
   if (!ITEM_ART_TYPES.includes(id)) ITEM_ART_TYPES.push(id);
 export function paintItem(c, type) {
   const custom=ITEMS[type]?.artPixels;if(Array.isArray(custom)&&custom.length===576){custom.forEach((color,i)=>{if(typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color)){c.fillStyle=color;c.fillRect(i%24,Math.floor(i/24),1,1);}});return;}
+  if(type==='fallen_star_chunk'){
+    const rows=['     a    ','    ab    ','    ab  a ','   abb aa ',' aabbbba  ','  bbcbba  ','   bccbb  ','  abccca  ','   acca   '];
+    for(const [y,row] of rows.entries())for(const [x,p] of [...row].entries())if(p!==' '){c.fillStyle={a:'#ffefb4',b:'#e9ad69',c:'#976075'}[p];c.fillRect(2+x*2,2+y*2,2,2);}
+    return;
+  }
   if(type==='greyhaven_starwatch_hat')return drawMerlinHatIcon(c);
   if(type==='greyhaven_merlin_robe')return drawMerlinRobeIcon(c);
   if(type==='greyhaven_rowan_wand')return drawMerlinWand(c,{x:5,y:19},{x:19,y:4});
@@ -81,12 +90,22 @@ export function paintItem(c, type) {
     return;
   }
   if(hasHandGearIcon(type))return paintHandGearIcon(c,type,24);
-  if(Object.hasOwn(scoobyIcons,type)){
-    const {palette,pixels,width}=scoobyIcons[type];
+  if(Object.hasOwn(recipeIcons,type)){
+    const {palette,pixels,width,x=0,y=0}=recipeIcons[type];
+    if(type==='void_crystal'){
+      // Stack translucent native-pixel discs so the gem glows against each slot's own background.
+      for(const [radius,color] of [[11,'#9560fa2e'],[9,'#bb79ff56'],[7,'#e4adff8a']]){
+        c.fillStyle=color;
+        for(let row=-radius;row<radius;row++){
+          const halfWidth=Math.round(Math.sqrt(radius*radius-(row+.5)**2));
+          c.fillRect(12-halfWidth,12+row,halfWidth*2,1);
+        }
+      }
+    }
     pixels.forEach((color,index)=>{
       if(!color)return;
       c.fillStyle=palette[color];
-      c.fillRect(index%width,Math.floor(index/width),1,1);
+      c.fillRect(x+index%width,y+Math.floor(index/width),1,1);
     });
     return;
   }
@@ -246,6 +265,13 @@ function paintItemBase(c, type) {
   if(paintDeathEaterMaskIcon(c,type))return;
   if(paintDiagonCritterIcon(c,type))return;
   if(type==='golden_train_ticket'){drawGoldenTicketIcon(c);return;}
+  if(ITEMS[type]?.quidditchCup){
+    const ink=ITEMS[type].artColor||'#d8b354';
+    c.fillStyle='#463326';c.fillRect(7,3,10,2);c.fillRect(5,5,3,6);c.fillRect(16,5,3,6);c.fillRect(8,11,8,2);
+    c.fillStyle=ink;c.fillRect(8,5,8,6);c.fillRect(6,6,2,4);c.fillRect(16,6,2,4);
+    c.fillStyle='#fff0b6';c.fillRect(9,5,5,2);c.fillStyle='#9a6f36';c.fillRect(11,12,2,7);
+    c.fillStyle='#493429';c.fillRect(7,19,10,2);c.fillStyle=ink;c.fillRect(8,17,8,2);c.fillRect(5,21,14,2);return;
+  }
   if(paintSchoolUniformIcon(c,type))return;
   if(ITEMS[type]?.scarf){const [base,trim]=ITEMS[type].scarf;c.fillStyle='#302b31';c.fillRect(5,3,14,6);c.fillRect(6,7,5,15);c.fillRect(14,7,5,12);c.fillStyle=base;c.fillRect(6,4,12,4);c.fillRect(7,8,3,13);c.fillRect(15,8,3,10);c.fillStyle=trim;for(const y of [5,11,17]){c.fillRect(7,y,3,2);if(y<17)c.fillRect(15,y,3,2);}return;}
   if(type==='chocolate_frog'){drawChocolateFrogIcon(c);return;}
@@ -419,6 +445,7 @@ function paintItemBase(c, type) {
   }
   if(type==='moon_prism'){for(let y=3;y<22;y++){const w=Math.max(1,7-Math.abs(y-12)*.7)|0;r(12-w,y,w*2+1,1,y<12?'#a8a0ee':'#625baf');}r(11,5,2,12,'#e0dbff');return;}
   if(type==='starheart'){r(10,2,4,20,'#5cb9a0');r(2,10,20,4,'#5cb9a0');r(6,6,12,12,'#5cb9a0');r(8,8,8,8,'#a2f3d4');r(10,6,3,10,'#efffea');r(6,10,11,3,'#efffea');return;}
+  if(type==='rainwheel_eye'){r(10,2,5,3,'#d9ac63');r(6,6,13,12,'#775b40');r(4,8,17,8,'#aa854f');r(7,7,11,9,'#55a996');r(7,10,11,4,'#eac781');r(10,9,5,5,'#245d62');r(12,10,1,3,'#b5efce');r(8,18,2,4,'#d9ac63');r(14,18,2,4,'#d9ac63');return;}
   if(type==='ritual_dagger'){r(11,2,3,12,'#91efcf');r(9,5,2,7,'#3e9b89');r(8,13,9,3,'#ddb457');r(11,16,3,5,'#78563f');r(10,20,5,2,'#eabf5c');return;}
   if(ITEMS[type]?.energyBlade){const blade=ITEMS[type].bladeColor;r(10,16,4,6,'#80603b');r(7,18,10,3,'#d7b264');r(11,1,3,17,blade);r(12,1,1,17,'#f4ffff');if(type==='energy_blade_red'){r(5,18,2,2,blade);r(17,18,2,2,blade);}else if(type==='energy_blade_blue'){r(7,16,2,2,blade);r(15,16,2,2,blade);r(10,15,6,2,blade);}else{r(6,19,2,2,blade);r(16,19,2,2,blade);r(9,15,8,2,blade);}for(const [x,y] of [[7,5],[17,9],[8,13]])r(x,y,2,2,blade);return;}
   if(type==='necromancer_dagger'){r(11,1,3,11,'#b36de0');r(9,4,2,9,'#6e3f9d');r(8,12,9,3,'#8fd3bd');r(11,15,3,7,'#352541');r(9,20,7,2,'#cf8cff');r(6,7,3,2,'#cf8cff');return;}

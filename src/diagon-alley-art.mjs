@@ -1,3 +1,4 @@
+import {renderedEnemyActors} from './editor-render-visibility.mjs';
 import {assembleOllivanders,drawOllivandersSubject} from './diagon-wand-shop.mjs';
 import {inTwilightReality} from './twilight-reality.mjs';
 import {PLAYER_RENDER_SIZE} from './render-settings.mjs';
@@ -120,7 +121,7 @@ export function drawDiagonAlley(renderer,g,w,h,party=g.players.filter(p=>!p.room
  queueAlleyWayfinding(c,visible,objects);
  queueNocturneConnectorWall(c,visible,objects);
  queueNocturneWallNotices(c,visible,objects,g.time*1000);
- queueNocturneWallCat(c,g.time,visible,objects);
+ queueNocturneWallCat(c,g.time,visible,objects,g);
  queueDiagonEntryPlaza(c,visible,objects);
  for(const frontage of alleyFrontages){
   if(!visible(frontage.x,frontage.y,frontage.halfWidth+23,frontage.halfDepth+80))continue;
@@ -142,7 +143,7 @@ export function drawDiagonAlley(renderer,g,w,h,party=g.players.filter(p=>!p.room
   if(visible(candle.x,candle.y,24,52))objects.push({depth:candle.y+4,paint:()=>drawNocturneWallCandles(c,candle,g.time)});
  const actors=staffed?[...party,...alleyResidentsFor(g)]:party;
  for(const p of actors)if(visible(p.x,p.y,80,100))objects.push({depth:p.y,player:gardenBenchActor(g,p)});
- if(staffed)for(const e of g.enemies||[])if(e.borginReflection&&(e.hp>0||(e.deathTimer||0)<1.7)&&visible(e.x,e.y,64,85)){
+ if(staffed)for(const e of renderedEnemyActors(g))if(e.borginReflection&&(e.hp>0||(e.deathTimer||0)<1.7)&&visible(e.x,e.y,64,85)){
   objects.push({depth:e.y,player:e,size:PLAYER_RENDER_SIZE});
  }
  for(const a of activePatronuses(g))if(visible(a.x,a.y,80,100))objects.push({depth:a.y,player:a,size:43});

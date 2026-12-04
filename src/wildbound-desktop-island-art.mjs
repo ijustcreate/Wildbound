@@ -1,10 +1,14 @@
 import { NOTHING_CUTOUT_WORLD, NOTHING_EMPRESS, NOTHING_EMPRESS_ARRIVAL, NOTHING_HOLE_ISLET_WORLD, NOTHING_HOLE_OUTER_WORLD,
-  NOTHING_ISLET_WORLD, NOTHING_OUTER_WORLD, NOTHING_PORTAL } from './wildbound-nothing-layout.mjs';
+  NOTHING_ISLET_WORLD, NOTHING_OUTER_WORLD, NOTHING_PORTAL, nothingHoleAt } from './wildbound-nothing-layout.mjs';
 import {pixelPolygon} from './pixel-shapes.mjs';
 import {drawForestAsset} from './forest-props.mjs';
 import {drawJungleFern} from './fern-art.mjs';
 import {forestHash,forestNoise} from './forest-landscape.mjs';
-import {pointInsideNothingShape} from './wildbound-desktop-traversal.mjs';
+import {nothingDesktopItemAt, pointInsideNothingShape} from './wildbound-desktop-traversal.mjs';
+import {drawNothingBackdrop} from './wildbound-nothing-backdrop.mjs';
+import { BELOW_FALL_SECONDS } from './wildbound-nothing-below.mjs';
+import { PLAYER_RENDER_SIZE } from './render-settings.mjs';
+import { drawItem } from './item-art.mjs';
 
 const palette = { root: '#243632', lip: '#6f6c7d', violet: '#594e67', dark: '#38324d', deep: '#181925', glint: '#bd9dc8' };
 const outline=[ '#24273a', '#302c43', '#403952', '#6a5e77', '#84798c' ];
@@ -100,6 +104,46 @@ function drawNothingMeadow(ctx,time){
    drawJungleFern(ctx,{x:0,y:0,seed:49+i*7,fernX:Math.sin(time+i*.4)*.65},time,.75);
    ctx.restore();
   }else drawForestAsset(ctx,{x,y,rootY:y,size,forestAsset:kind},time);
+ }
+}
+
+// The Nothing was once ringed by a low stone circle. Leave broad gaps so the
+// meadow still reads as open ground, and keep the old stones outside the void.
+const nothingRuinBlocks=[
+ {a:-2.88,n:2,s:1.08},{a:-2.32,n:3,s:.92},{a:-1.63,n:2,s:1.02},
+ {a:-.95,n:3,s:1.1},{a:-.28,n:2,s:.9},{a:.53,n:3,s:1.04},
+ {a:1.28,n:2,s:.96},{a:2.05,n:3,s:1.08},{a:2.74,n:2,s:.95},
+];
+
+function drawNothingRuins(ctx){
+ const {x,y}=NOTHING_PORTAL;
+ for(const [index,ruin] of nothingRuinBlocks.entries()){
+  const cx=x+Math.cos(ruin.a)*190,cy=y+Math.sin(ruin.a)*119;
+  const tangent=ruin.a+Math.PI/2;
+  for(let block=0;block<ruin.n;block++){
+   const slide=(block-(ruin.n-1)/2)*13*ruin.s;
+   const bx=Math.round(cx+Math.cos(tangent)*slide),by=Math.round(cy+Math.sin(tangent)*slide);
+   const width=Math.round((12+variation(index,block+21)*7)*ruin.s);
+   const height=Math.round((6+variation(index+42,block+3)*4)*ruin.s);
+   const skew=Math.round((variation(index+17,block+5)-.5)*5);
+   const stone='#342f43',side='#262638',top=variation(index+7,block+61)>.5?'#756b7d':'#665d76';
+   pixels(ctx,[[bx-width/2,by-height/2],[bx+width/2,by-height/2+skew],
+    [bx+width/2+2,by+height/2+1],[bx-width/2+2,by+height/2+2]],side);
+   pixels(ctx,[[bx-width/2-1,by-height/2-2],[bx-width/2+2,by-height/2-4],
+    [bx+width/2-1,by-height/2-3+skew],[bx+width/2+2,by-height/2+skew],
+    [bx+width/2-2,by+height/2-1],[bx-width/2+1,by+height/2]],stone);
+   fill(ctx,bx-width/2+2,by-height/2-3,Math.max(2,width-6),1,top);
+   if(block===Math.floor(ruin.n/2)){
+    // A shallow, weathered glyph catches just enough twilight to read at play size.
+    fill(ctx,bx-1,by-height/2,1,3,'#9a83aa');
+    fill(ctx,bx-1,by-height/2+2,4,1,'#8c789e');
+    fill(ctx,bx+2,by-height/2+2,1,2,'#796b8e');
+   }
+   if(variation(index+88,block+13)>.58){
+    const chipX=bx+Math.round((variation(index+29,block+7)-.5)*width);
+    fill(ctx,chipX,by-height/2+1,2,1,'#aaa0a6');
+   }
+  }
  }
 }
 
@@ -211,6 +255,75 @@ function drawPearlMarker(ctx,time){
   ctx.restore();
 }
 
+function makeRimEmitters(contour, normalSign, seed){
+  const emitters=[];
+  for(const [index,[x,y]] of contour.entries()){
+    const [nextX,nextY]=contour[(index+1)%contour.length];
+    const dx=nextX-x,dy=nextY-y,length=Math.hypot(dx,dy);
+    const tx=dx/length,ty=dy/length,nx=-ty*normalSign,ny=tx*normalSign;
+    const count=Math.ceil(length/10);
+    for(let n=0;n<count;n++){
+      const id=seed+index*13+n;
+      const fraction=(n+.22+variation(id,31)*.56)/count;
+      const lipX=x+dx*fraction,lipY=y+dy*fraction;
+      // Part of the far islet rim meets the outer bank. Only exposed stone sheds pixels.
+      if(!nothingHoleAt(lipX+nx*2,lipY+ny*2)||nothingHoleAt(lipX-nx,lipY-ny))continue;
+      emitters.push({
+        x:lipX,y:lipY,tx,ty,nx,ny,
+        phase:variation(id,64),rate:.44+variation(id,53)*.27,
+        reach:13+variation(id,2)*13,fall:10+variation(id,19)*10,
+        curl:(variation(id,81)-.5)*7,large:variation(id,13)>.56
+      });
+    }
+  }
+  return emitters;
+}
+
+const rimEmitters=[
+  ...makeRimEmitters(NOTHING_HOLE_OUTER_WORLD,1,117),
+  ...makeRimEmitters(NOTHING_HOLE_ISLET_WORLD,-1,607)
+];
+
+function drawNothingRimChips(ctx,time,attached){
+  for(const {x,y,tx,ty,nx,ny,phase,rate,reach,fall,curl,large} of rimEmitters){
+    const cycle=time*rate+phase;
+    const age=cycle-Math.floor(cycle);
+    if(attached){
+      // A short, pixel-stepped ledge sheds its tip as the next chip pulls away.
+      if(age>.74||age<.1){
+        ctx.globalAlpha=Math.min(1,age>.74?(age-.74)*7:(.1-age)*10);
+        fill(ctx,x+nx*.5-1,y+ny*.5,large?4:3,1,'#2c2539');
+        fill(ctx,x+nx*1.6,y+ny*1.6,large?2:1,1,'#554663');
+      }
+      if(age>.38)continue;
+      // The fresh chip leaves a short, stepped nick in the stone at the lip.
+      ctx.globalAlpha=Math.min(1,age*18,(.38-age)*8);
+      fill(ctx,x-nx*1.5,y-ny*1.5,large?3:2,1,'#211a30');
+      fill(ctx,x-nx-1,y-ny,2,1,'#3f304e');
+      fill(ctx,x-nx*2+tx,y-ny*2+ty,1,1,'#776289');
+      continue;
+    }
+
+    // A quick pull into the gap eases out while the chips accelerate down the screen.
+    const inward=reach*age*(2-age);
+    const down=fall*age*age;
+    const sideways=curl*age;
+    const px=x+nx*inward+tx*sideways,py=y+ny*inward+ty*sideways+down;
+    const size=large&&age<.59?3:age<.77?2:1;
+    ctx.globalAlpha=Math.min(1,age*14,(1-age)*2.8);
+    fill(ctx,px,py,size,Math.min(size,2),'#554663');
+    fill(ctx,px,py,Math.max(1,size-1),1,large?'#a58bb1':'#806b8d');
+    if(size===3)fill(ctx,px+1,py+2,2,1,'#68536f');
+
+    const dustAge=age-.14;
+    if(dustAge<=0)continue;
+    const dustInward=reach*dustAge*(2-dustAge);
+    ctx.globalAlpha*=.73;
+    fill(ctx,x+nx*dustInward-tx*2,y+ny*dustInward-ty*2+fall*dustAge*dustAge,1,1,'#a58bb1');
+    if(large)fill(ctx,px+tx*3,py+ty*3+2,1,2,'#776289');
+  }
+}
+
 const rasterOrigin={x:NOTHING_PORTAL.x-169,y:NOTHING_PORTAL.y-99};
 function cacheRim(paint){
   const canvas=typeof OffscreenCanvas==='function'?new OffscreenCanvas(338,198):document.createElement('canvas');
@@ -222,35 +335,82 @@ function cacheRim(paint){
 }
 
 let outerRim,isletRim;
-export function drawNothingIsland(ctx, bounds, time) {
+export function drawNothingIsland(ctx, bounds, time, renderer) {
   const { x, y } = NOTHING_PORTAL;
   if (x + 262 < bounds.left || x - 262 > bounds.right || y + 190 < bounds.top || y - 190 > bounds.bottom) return;
   outerRim??=cacheRim(paintOuterRim);isletRim??=cacheRim(paintIsletRim);
   ctx.save();
   ctx.imageSmoothingEnabled=false;
   drawNothingMeadow(ctx,time);
+  drawNothingRuins(ctx);
   ctx.drawImage(outerRim,rasterOrigin.x,rasterOrigin.y);
   ctx.save();
   path(ctx, NOTHING_CUTOUT_WORLD);
   ctx.clip('evenodd');
-  for (let i = 0; i < 54; i++) {
+  // Keep drawNothingBackdrop available for an optional future blur mode.
+  for (let i = 0; i < 27; i++) {
     const px = Math.round(x - 140 + (i * 213 % 280));
     const py = Math.round(y - 82 + (i * 41 % 153));
     ctx.globalAlpha = .15 + .2 * (1 + Math.sin(time * .8 + i)) / 2;
     ctx.fillStyle = i % 6 ? '#827595' : '#cfc0d9';
     ctx.fillRect(px, py, i % 6 ? 1 : 2, 1);
   }
+  drawNothingRimChips(ctx,time,false);
   ctx.restore();
   ctx.drawImage(isletRim,rasterOrigin.x,rasterOrigin.y);
+  ctx.save();
+  drawNothingRimChips(ctx,time,true);
+  ctx.restore();
   drawPearlMarker(ctx,time);
-  for (let i = 0; i < 21; i++) {
-    const start = NOTHING_OUTER_WORLD[(i * 7) % NOTHING_OUTER_WORLD.length];
-    const a = (time * .42 + i * .379) % 1;
-    const px = Math.round(start[0] + (x - start[0]) * a * .23);
-    const py = Math.round(start[1] + (y - start[1]) * a * .17 + a * 9);
-    ctx.globalAlpha = .22 * Math.sin(a * Math.PI);
-    ctx.fillStyle = i % 4 ? palette.glint : '#d7e7e1';
-    ctx.fillRect(px, py, i % 4 ? 1 : 2, i % 7 ? 2 : 3);
-  }
   ctx.restore();
 }
+
+let belowSprite;
+export function drawBelowNothingPlayers(ctx, game, renderer) {
+  for (const player of game.players) {
+    const state = player.nothingDesktop;
+    if (state?.mode !== 'below') continue;
+    if (!belowSprite) {
+      belowSprite = document.createElement('canvas');
+      belowSprite.width = belowSprite.height = 80;
+    }
+    const pen = belowSprite.getContext('2d');
+    pen.clearRect(0, 0, 80, 80);
+    const fall = state.fallTime / BELOW_FALL_SECONDS;
+    const pose = { ...player, id: 'below-' + player.id, x: 40, y: 59, faceX: state.faceX, faceY: state.faceY,
+      moving: state.moving, step: state.step, moveSpeed: state.moving ? 84 : 0, movementGait: state.moving ? 'walk' : 'idle',
+      animationAction: fall < 1 ? 'jump_fall' : state.moving ? 'walk' : 'idle' };
+    renderer.animator.draw(pen, pose, game.time, PLAYER_RENDER_SIZE);
+    const left = Math.round(state.x) - 40, top = Math.round(state.y) - 59;
+    ctx.save();
+    path(ctx, NOTHING_CUTOUT_WORLD);
+    ctx.clip('evenodd');
+    ctx.globalAlpha *= .84;
+    for (const item of state.items) {
+      const visible = nothingDesktopItemAt(item, game.time);
+      if (!visible) continue;
+      ctx.save();
+      ctx.globalAlpha *= 1 - visible.dissolving;
+      drawItem(ctx, item.type, item.x, item.y - 3, 10, item.dye);
+      ctx.restore();
+    }
+    ctx.drawImage(belowSprite, left, top);
+    ctx.restore();
+
+    // Outside the opening only the explorer's faint silhouette shows through
+    // the ground. Trees, residents, and other surface objects paint above it.
+    pen.save();
+    pen.globalCompositeOperation = 'source-in';
+    pen.fillStyle = '#acbac9';
+    pen.fillRect(0, 0, 80, 80);
+    pen.restore();
+    ctx.save();
+    path(ctx, NOTHING_CUTOUT_WORLD);
+    ctx.rect(left, top, 80, 80);
+    ctx.clip('evenodd');
+    ctx.globalAlpha *= .31;
+    ctx.drawImage(belowSprite, left, top);
+    ctx.restore();
+  }
+}
+

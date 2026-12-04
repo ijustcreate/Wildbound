@@ -44,6 +44,7 @@ export function wildHomesteadPrompt(g,p){
  if(houseChestFor(g,p))return 'OPEN CHEST';
  const living=houseLivingTarget(g,p);
  if(living?.kind==='chair')return houseSeatPrompt(g,p,living);
+ if(living?.kind==='piano')return 'PLAY PIANO';
  if(living?.kind==='bed')return 'REST';
  if(living?.kind==='wrapped_gift')return 'UNWRAP GIFT';
  if(living)return (living.kind==='sink'?'TAP ':'STOVE ')+(living.applianceOn?'OFF':'ON');
@@ -56,7 +57,7 @@ export function wildHomesteadPrompt(g,p){
 }
 
 export function tickWildHomestead(g,dt,inputs){
- if(!available(g))return;
+ if(!available(g)){if(g.trainTest?.design.wildLands)tickHomesteadBoard(g,dt,inputs);return;}
  const dismissedPlayerId=tickHomesteadBoard(g,dt,inputs);
  tickHouseLiving(g,dt,inputs);
  for(const vehicle of g.house?.vehicles||[])tickVehicleEffects(g,vehicle,dt);

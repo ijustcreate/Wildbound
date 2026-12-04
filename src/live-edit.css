@@ -81,3 +81,18 @@
 .live-edit-options {display:flex;justify-content:space-between;align-items:center;gap:8px;}
 .live-edit-options label {display:flex;align-items:center;gap:5px;white-space:nowrap;}
 #live-edit-inspector .live-edit-options input {width:14px;height:14px;accent-color:#dfc78f;}
+.placement-workbench {display:grid;gap:4px}
+.placement-workbench details,.live-edit-fields details {border-block-start:1px solid #476353;padding-block:3px}
+.placement-workbench summary,.live-edit-fields summary {cursor:pointer;color:#e5d2a6}
+.placement-workbench label {display:inline-flex;align-items:center;gap:5px;margin:3px 6px 3px 0}
+.placement-workbench details>button,.placement-workbench details>output {margin:3px!important}
+.placement-workbench output {white-space:pre-line;display:inline-block}
+.prop-tiles {display:grid;grid-template-columns:repeat(3,1fr);max-height:190px;overflow:auto;gap:2px}
+.prop-tiles button {display:grid;justify-items:center}
+.prop-tiles canvas {width:100%;height:44px;object-fit:contain;image-rendering:pixelated}
+#live-edit-inspector.compact-editor {width:238px;gap:4px;padding:7px}
+#live-edit-inspector.compact-editor .live-edit-fields {padding:4px 0}
+#live-edit-inspector [hidden] {display:none}
+#live-edit-inspector footer {grid-template-columns:minmax(0,1.4fr) minmax(0,1.4fr) minmax(48px,.8fr)}
+#live-edit-inspector footer button {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.placement-workbench small {display:block}

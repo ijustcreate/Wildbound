@@ -1,3 +1,5 @@
+import {stationHardscapeHeightAt,stationWaterBlocker} from './railway-station.mjs';
+import {railwaySurface} from './railway-water.mjs';
 import {waterAt,drawProp,propBase} from './environment.mjs';
 import {actorRenderSize} from './render-settings.mjs';
 import {drawFurniture,drawHouseCar} from './house-render.mjs';
@@ -20,7 +22,7 @@ const RIPPLE_LIMIT=8,RIPPLE_SECONDS=.92,STEP_DISTANCE=30,ICE_SHELF_CACHE_LIMIT=7
 
 const wet=(g,x,y)=>{
  const d=g.trainTest?.design;
- if(d?.wildLands&&!d.activeRoom)return wildLandsSurfaceAt(d,x,y)!=='grass';
+ if(d?.wildLands&&!d.activeRoom)return wildLandsSurfaceAt(d,x,y)!=='grass'&&!stationHardscapeHeightAt(d,x,y);
  return ['water','shallow','floodbridge'].includes(waterAt(g,x,y));
 };
 const surfaceKey=(x,y,step)=>Math.floor(y/step)*32768+Math.floor(x/step);
@@ -43,6 +45,23 @@ function iceShelfInterior(t,x,y,cache){
  cache.set(key,interior);
  return interior;
 }
+const stationRiverMasks=new WeakMap();
+function stationRiverMask(d,x,y,blocked){
+ const lake=d.station?.lake,key=[d.river.x,d.river.width,lake?.x,lake?.y,lake?.rx,lake?.ry].join(',');
+ const prev=stationRiverMasks.get(blocked);
+ if(prev?.key===key)return prev.path;
+ let path=null;
+ for(let row=0;row<32;row+=2){
+  let start=-1;
+  for(let col=0;col<=32;col+=2){
+   const px=x+col+1,py=y+row+1;
+   const water=col<32&&!blocked(px,py)&&railwaySurface(d,px,py)!=='grass';
+   if(water&&start<0)start=col;
+   if(!water&&start>=0){path??=new Path2D();path.rect(x+start,y+row,col-start,2);start=-1;}
+  }
+ }
+ stationRiverMasks.set(blocked,{key,path});return path;
+}
 function reflectionMasks(g,left,top,ww,hh,iceShelves){
  const path=new Path2D(),iceCells=new Set(),t=g.trainTest,pools=g.house?.pools||[];
  const wilds=t?.design.wildLands&&!t.design.activeRoom;
@@ -51,9 +70,13 @@ function reflectionMasks(g,left,top,ww,hh,iceShelves){
  for(let y=Math.floor(top/step)*step;y<top+hh;y+=step)for(let x=Math.floor(left/step)*step;x<left+ww;x+=step){
   const centerX=x+step/2,centerY=y+step/2;
   const material=wilds?null:waterAt(g,centerX,centerY);
+  const blocked=t&&!wilds&&!t.design.activeRoom?stationWaterBlocker(t.design,x,y):null;
   if(wilds){
    const tile=wildWaterTileMask(x,y,t.design,t);
    if(tile){path.addPath(tile.wet);hasWater=true;}
+  }else if(blocked){
+   const tile=stationRiverMask(t.design,x,y,blocked);
+   if(tile){path.addPath(tile);hasWater=true;}
   }else if(['water','shallow','floodbridge'].includes(material)&&
    !pools.some(p=>x+step>p.x&&x<p.x+p.w&&y+step>p.y&&y<p.y+p.h)){
    path.rect(x,y,step,step);hasWater=true;
@@ -239,15 +262,6 @@ export class WaterInteractionRenderer{
    const nearSurface=(a,half,depth,direction)=>[2,depth*.2,depth*.48,depth*.8].some(d=>[0,-.55,.55,-.9,.9].some(side=>sampledSurface(a.x+side*half,a.y+d*direction)));
    let donors=0;
    const kinds={};
-   if(water&&paintWaterDonors){
-    // Large moving structures use the same low-resolution source and shoreline clip.
-    pc.save();pc.clip(this.mask);
-    const painted=paintWaterDonors(pc,{left,top,right:left+ww,bottom:top+hh});
-    pc.restore();
-    for(const [kind,count] of Object.entries(painted)){
-     if(count){kinds[kind]=count;donors++;}
-    }
-   }
    const mirror=(a,half,depth,kind,draw)=>{
     if(!visible(a,half,depth))return;
     const direction=nearSurface(a,half,depth,1)?1:kind!=='actor'&&nearSurface(a,half,depth,-1)?-1:0;
@@ -258,6 +272,15 @@ export class WaterInteractionRenderer{
     pc.translate(0,a.y*(1-scale));pc.scale(1,scale);draw(pc);pc.restore();
     donors++;kinds[kind]=(kinds[kind]||0)+1;
    };
+   if(water&&paintWaterDonors){
+    // Large moving structures use the same low-resolution source and shoreline clip.
+    pc.save();pc.clip(this.mask);
+    const painted=paintWaterDonors(pc,{left,top,right:left+ww,bottom:top+hh},mirror);
+    pc.restore();
+    for(const [kind,count] of Object.entries(painted)){
+     if(count){kinds[kind]=count;donors++;}
+    }
+   }
    // The native art and the player share the same ripple texture and water mask.
    if(!g.trainTest&&(g.generatedEnvironment||g.environment)==='forest'){
     for(const p of forestDecor(g).banks){
@@ -275,7 +298,7 @@ export class WaterInteractionRenderer{
      if(!drawProp(context,p,g.time,g,{dynamicShadows:true,spriteLibrary:library}))renderer.assets.draw(context,p.kind,p.x,p.y,p.size);
     }));
    }
-   for(const f of g.house?.furniture||[])if(donors<32&&!f.destroyed)mirror({x:f.x+f.w/2,y:f.y+f.h},f.w/2+8,40,f.kind,pen=>drawFurniture(pen,f,g));
+   for(const f of g.house?.furniture||[])if(donors<32&&!f.destroyed&&!f.stationDecor)mirror({x:f.x+f.w/2,y:f.y+f.h},f.w/2+8,40,f.kind,pen=>drawFurniture(pen,f,g));
    for(const b of g.house?.walls||[])if(donors<32&&!b.destroyed&&b.kind!=='fence')mirror({x:b.x+b.w/2,y:b.y+b.h},b.w/2+8,30,'wall',pen=>drawHouseWall(pen,b));
    for(const v of g.house?.vehicles||[])if(donors<32)mirror(v,75,60,'vehicle',pen=>drawHouseCar(pen,v,g));
    const actors=[...(g.players||[]),...(g.enemies||[])].filter(a=>

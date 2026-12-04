@@ -3,11 +3,16 @@ import assert from "node:assert/strict";
 import { Game } from "../src/core.mjs";
 import { give, count } from "../src/items.mjs";
 const setup = () => {
-  const g = new Game(),
+  // This forest seed has room for the storage portal beside the spawn.
+  const g = new Game(() => 0.5),
     p = g.addPlayer("keyboard");
   g.start();
   g.portal(p);
-  { const entryDoor = g.portals.find((d) => d.owner === p.id); p.x = entryDoor.x; p.y = entryDoor.y; g.enterRoom(p, entryDoor); }
+  const entryDoor = g.portals.find((d) => d.owner === p.id);
+  assert.ok(entryDoor, "Storage transfer fixture needs an open portal");
+  p.x = entryDoor.x;
+  p.y = entryDoor.y;
+  g.enterRoom(p, entryDoor);
   g.openInventory(p, 0);
   return { g, p };
 };

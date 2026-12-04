@@ -91,7 +91,8 @@ test('landed melee applies a bounded burn to the struck enemy alone, hazards own
   for (let n = 0; n < 4; n++) tickHazards(g, 0.5);
   assert.equal(e.hp, 256); assert.equal(e.burning, 0); assert.equal(neighbor.hp, 300);
   tickHazards(g, 20); assert.equal(e.hp, 256); assert.deepEqual(g.firePatches, []);
-  assert.ok(ITEMS.crypt_flame_sword.damage + 4 * e.burnDamage <= ITEMS.sun_blade.damage);
+  // Expiry clears the burn metadata. Compare the damage actually dealt.
+  assert.ok(300 - e.hp <= ITEMS.sun_blade.damage);
 });
 
 test('misses, unequipped swords, inactive attacks, blockers, allies and players cannot ignite', () => {

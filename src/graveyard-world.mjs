@@ -44,7 +44,7 @@ export function graveyardTrailDistance(graveyard,x,y) {
 export function graveyardWorld(seed=0) {
   seed=Number.isFinite(seed)?seed:0;
   const terrain=Array(2500).fill('grass'),scenery=[];
-  const graveyard={version:1,featuresVersion:3,seed,bounds:{...GRAVEYARD_BOUNDS},safeArea:{...GRAVEYARD_SAFE_AREA},
+  const graveyard={version:1,featuresVersion:4,seed,bounds:{...GRAVEYARD_BOUNDS},safeArea:{...GRAVEYARD_SAFE_AREA},
     board:{x:800,y:800},gate:{...GRAVEYARD_GATE,open:true},plots:[],mausoleums:[],
     trail:[{x:800,y:880},{x:800,y:1264},{x:972,y:1344},{x:1024,y:1440},{x:904,y:1520},{x:904,y:1600}],
     trailWidth:96,breakEnemyKinds:[...GRAVE_BREAK_ENEMY_KINDS],breakCount:0};
@@ -87,16 +87,19 @@ export function graveyardWorld(seed=0) {
     graveyard.mausoleums.push({id:p.id,x,y,w:140,h:64});
   }
   for(const y of [448,568,688,936,1056])for(const x of [448,552,656,944,1048,1152]) {
-    const n=graveyardHash(seed,x,y),plot={id:'grave-plot:'+graveyard.plots.length,x:x-22,y:y+2,w:44,h:68,
-      stoneX:x,stoneY:y,variant:Math.floor(n*4),moss:graveyardHash(seed,y,x),broken:false};
+    const n=graveyardHash(seed,x,y),stoneX=x+Math.round((graveyardHash(seed,y+29,x)-.5)*18),stoneY=y+Math.round((graveyardHash(seed,x+71,y)-.5)*14),
+      plot={id:'grave-plot:'+graveyard.plots.length,x:stoneX-22,y:stoneY+2,w:44,h:68,
+      stoneX,stoneY,variant:Math.floor(n*4),moss:graveyardHash(seed,y,x),broken:false};
     graveyard.plots.push(plot);
-    const stone=prop('gravestone',x,y,44,{plotId:plot.id,variant:plot.variant,tilt:Math.floor(n*5)-2,
+    const stone=prop('gravestone',stoneX,stoneY,44,{plotId:plot.id,variant:plot.variant,tilt:Math.floor(n*5)-2,
       hp:48,maxHp:48,maxHarvest:48,harvest:0,moss:plot.moss,
-      graveyardFootprint:{x:x-16,y:y-8,w:32,h:12}});
+      graveyardFootprint:{x:stoneX-16,y:stoneY-8,w:32,h:12}});
     plot.stoneId=stone.id;
-    if(n>.55)prop('grave_candles',x+27,y+22,18,{variant:Math.floor(n*3)});
+    if(n>.55)prop('grave_candles',stoneX+27,stoneY+22,18,{variant:Math.floor(n*3)});
   }
-  for(const [x,y,size] of [[400,808,126],[1200,820,138],[405,1142,118],[1200,1146,136],[616,396,100],[976,398,112]])
+  // The old yew anchors the upper-left landmark, framing the cemetery route
+  // like the new concept while keeping its narrow trunk footprint walkable.
+  for(const [x,y,size] of [[400,808,126],[1200,820,138],[405,1142,118],[1200,1146,136],[616,396,100],[976,398,112],[400,492,188]])
     prop('leafless_tree',x,y,size,{variant:Math.floor(graveyardHash(seed,x,y)*3),
       graveyardFootprint:{x:x-10,y:y-7,w:20,h:14}});
   // Two walkable pumpkin beds, below the final grave row and off the main path.
@@ -146,7 +149,7 @@ export function graveyardBlocked(g,x,y,radius=8,flying=false,elevation=0,actor=n
 // Add only the new props/apertures to older expeditions, preserving opened crypts,
 // broken graves, collected items, and all existing scenery IDs.
 export function upgradeCemeteryFeatures(g){
-  if(!active(g)||(g.graveyard.featuresVersion||0)>=3||g.phase==='won')return false;
+  if(!active(g)||(g.graveyard.featuresVersion||0)>=4||g.phase==='won')return false;
   const previous=g.graveyard.featuresVersion||0;
   const fresh=graveyardWorld(g.graveyard.seed??g.seed);
   if(previous<2){
@@ -160,7 +163,11 @@ export function upgradeCemeteryFeatures(g){
     const record=(g.graveyard.mausoleums||[]).find(m=>m.id===p.id||m.x===p.x&&m.y===p.y);
     if(record){record.w=width+12;record.h=depth;}
   }
-  g.graveyard.featuresVersion=3;return true;
+  if(previous<4&&!g.scenery.some(p=>p.kind==='leafless_tree'&&p.x===400&&p.y===492)){
+    const yew=fresh.scenery.find(p=>p.kind==='leafless_tree'&&p.x===400&&p.y===492);
+    if(yew)g.scenery.push({...yew,id:'cemetery-extra:landmark-yew'});
+  }
+  g.graveyard.featuresVersion=4;return true;
 }
 
 function emerge(g,stone,plot,roll,disturber) {
@@ -179,6 +186,7 @@ function emerge(g,stone,plot,roll,disturber) {
   e.state='emerging';e.moving=false;
   (g.enemies ||= []).push(e);
   plot.emergedKind=kind;
+  g.message?.(`The broken grave stirs. A ${kind} claws its way free!`);
 }
 
 export function nearestGravestone(scenery,p,range,footOffset=14) {

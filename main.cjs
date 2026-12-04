@@ -166,6 +166,7 @@ app.whenReady().then(async () => {
     isolated: preview,
   });
   ipcMain.handle('project-rigs-load', () => rigStore.load());
+  ipcMain.handle('studio-carve-views',(_event,input)=>require('./studio-pixel-tools.cjs').carveStudioViews(input));
   ipcMain.handle('project-rigs-save', (_e, data) => rigStore.save(data));
   ipcMain.handle("session-load", (_e,mode) => store.read(checkpointPath(mode), "session"));
   ipcMain.handle("session-save", (_e,data,mode) =>

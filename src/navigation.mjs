@@ -14,10 +14,20 @@ const swims=e=>e.holidayReindeer||e.heroFollower===true||['snake','anaconda','oa
 export function clearShot(g,a,b,r=2){const d=Math.hypot(b.x-a.x,b.y-a.y),n=Math.max(1,Math.ceil(d/4));for(let i=1;i<n;i++)if(g.projectileBlocked(a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n,r,false,a))return false;return true;}
 export function advanceShot(g,b,dt,r=2){const dx=b.vx*dt,dy=b.vy*dt,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/4));for(let i=0;i<n;i++){const x=b.x+dx/n,y=b.y+dy/n;if(g.projectileBlocked(x,y,r,true,b)){b.life=0;return false;}b.x=x;b.y=y;}return true;}
 const caches=new WeakMap(),routes=new WeakMap();
+const refreshBudgets=new WeakMap();
+// Existing safe routes may serve one more tick when a crowd retargets together.
+function allowRoutineRefresh(game){
+ const time=game.time||0;
+ let budget=refreshBudgets.get(game);
+ if(!budget||budget.time!==time){budget={time,count:0};refreshBudgets.set(game,budget);}
+ if(budget.count>=3)return false;
+ budget.count++;return true;
+}
 function gridFor(g,e){
  const endless=g.mapMode==='boundless',spacing=e.kind==='scooby_doo'?16:32;
  const width=endless?64:1600/spacing,height=width,ox=endless?Math.floor(e.x/256)*256/spacing-24:0,oy=endless?Math.floor(e.y/256)*256/spacing-24:0;
- const signature=(g.house?.doors||[]).map(d=>d.open?'1':'0').join('')+':'+(g.house?.walls||[]).map(w=>w.broken?'1':'0').join('')+':'+(g.house?.destructionRevision||0)+':'+Math.floor((g.time||0)/2)+':'+(g.boundlessSceneryRevision||0);
+ const geometry=(g.house?.doors||[]).map(d=>d.open?'1':'0').join('')+':'+(g.house?.walls||[]).map(w=>w.broken?'1':'0').join('')+':'+(g.house?.destructionRevision||0)+':'+(g.boundlessSceneryRevision||0);
+ const signature=geometry+':'+Math.floor((g.time||0)/2);
  let cache=caches.get(g);if(!cache||cache.house!==g.house||cache.signature!==signature){cache={house:g.house,signature,grids:new Map()};caches.set(g,cache);}
  const radius=actorRadius(e),door=usesDoors(e),flying=flies(e),swimming=swims(e),jump=!!creatures[e.kind]?.behaviors.jump,offset=collisionOffset(g,e);
  const key=[radius,door,flying,swimming,jump,offset,ox,oy,width,spacing].join(':');
@@ -37,7 +47,7 @@ function gridFor(g,e){
   if(cache.grids.size>=16)cache.grids.delete(cache.grids.keys().next().value);
   cache.grids.set(key,walkable);
  }
- return {walkable,signature,width,height,ox,oy,spacing};
+ return {walkable,signature,geometry,width,height,ox,oy,spacing};
 }
 export function findPath(g,e,target){
  const {walkable,width,height,ox,oy,spacing}=gridFor(g,e);
@@ -106,8 +116,16 @@ export function navigateEnemy(g,e,target,dt){
    const moved=g.moveActor(e,steer.x,steer.y,flies(e));
    if(!scooby||moved>0||step===0)return moved>0;
  }
- const {signature,spacing}=gridFor(g,e),goal=Math.floor(target.x/spacing)+':'+Math.floor(target.y/spacing);
- let route=routes.get(e);if(!route||route.goal!==goal||route.signature!==signature||(g.time||0)>route.expires){route={goal,signature,expires:(g.time||0)+.9,path:findPath(g,e,target)};routes.set(e,route);}
+ const {signature,geometry,spacing}=gridFor(g,e),goal=Math.floor(target.x/spacing)+':'+Math.floor(target.y/spacing);
+ const now=g.time||0;
+ let route=routes.get(e);
+ if(!route||route.geometry!==geometry||route.goal!==goal||route.signature!==signature||now>route.expires){
+   if(route)route.waitSince??=now;
+   if(!route||route.geometry!==geometry||!route.path.length||now-route.waitSince>=.15||allowRoutineRefresh(g)){
+     route={geometry,goal,signature,expires:now+.9,path:findPath(g,e,target)};
+     routes.set(e,route);
+   }
+ }
  while(route.path.length&&Math.hypot(e.x-route.path[0].x,e.y-route.path[0].y)<(scooby?.5:8))route.path.shift();
  let next=route.path[0];
  if(!next&&g.house&&!usesDoors(e)&&Math.hypot(target.x-e.x,target.y-e.y)>70){

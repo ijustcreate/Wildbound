@@ -49,6 +49,13 @@ app.whenReady().then(async()=>{
   await js('reset()');await js(`document.querySelector('.lobby-landing').dispatchEvent(new WheelEvent('wheel',{bubbles:true,deltaY:10,cancelable:true}))`);
   assert(await js(`c.game.players.length===0`),'Mouse wheel does not dismiss title artwork');
   await js('reset();c.profiles.create("Saved explorer")');
+  await js(`c.game.addPlayer('keyboard');c.playableLobby.sync()`);
+  assert(await js(`document.querySelector('.lobby-explorer-cycle')?.textContent.includes('Saved explorer')&&!document.querySelector('[data-cycle="character"]')`),'Single saved explorer has no cycling controls');
+  await js(`c.profiles.create('Second explorer');c.profiles.create('Third explorer');c.playableLobby.refreshChoosers()`);
+  for(const [direction,name] of [['Previous','Third'],['Next','Saved'],['Next','Second']]){
+   await js(`document.querySelector('[aria-label="${direction} explorer"]').click()`);
+   assert(await js(`document.querySelector('.lobby-explorer-cycle>span').textContent.startsWith('${name} explorer')`),direction+' control selects '+name+' explorer');
+  }
   for(const gesture of ['face','start','back','trigger','left-stick','right-stick']){
    const data=await js(`(()=>{reset();const p={id:'Xbox Wireless Controller',index:0,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};pads=[p];tick();
     const kind=${JSON.stringify(gesture)};if(kind==='left-stick')p.axes[0]=.8;else if(kind==='right-stick')p.axes[3]=-.8;else if(kind==='trigger')p.buttons[6].value=.7;else p.buttons[{face:0,start:9,back:8}[kind]].pressed=true;

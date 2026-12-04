@@ -26,6 +26,12 @@ export function drawGameplayFx(c,id,x,y,time,seed=0,context,overrides){
 }
 const lootBeamHeights={rare:19,unique:23,legendary:27};
 
+export function playCollectFeedback(g,item,collector,owner=collector){
+ const rare=Object.hasOwn(lootBeamHeights,ITEMS[item.type]?.rarity);
+ g.onSound?.(rare?'rareFind':'loot',owner);
+ if(rare)emitGameplayFx(g,'salvage',item,{room:collector.room,targetId:collector.id,collectGlint:true,life:.32,fromX:item.x,fromY:item.y});
+}
+
 export function drawLootDropGlow(c,rarity,x,y,time,id){
  const height=lootBeamHeights[rarity];
  if(!Number.isFinite(height))return;
@@ -61,6 +67,14 @@ export function drawGameplayTransient(c,g,fx){
  const target=fx.targetId!=null?[...(g.players||[]),...(g.enemies||[]),...(g.ghosts||[])].find(a=>a.id===fx.targetId):null;
  if(target&&(target.room||null)!==(fx.room||null))return;
  const x=target?(fx.room?(target.roomX??target.x):target.x):fx.x,y=target?(fx.room?(target.roomY??target.y):target.y)-(target.jumpHeight||0)-(target.groundHeight||0):fx.y;
+ if(fx.collectGlint){
+  if(!target)return;
+  const t=Math.min(1,Math.max(0,1-fx.life/fx.duration)),u=1-(1-t)**2;
+  const px=Math.round(fx.fromX+(x+(target.faceX||0)*7-fx.fromX)*u);
+  const py=Math.round(fx.fromY+(y-17-fx.fromY)*u-12*Math.sin(t*Math.PI));
+  c.save();c.globalAlpha*=Math.min(1,(1-t)*8);c.fillStyle='#e6a447';
+  c.fillRect(px-3,py,7,1);c.fillRect(px,py-3,1,7);c.fillStyle='#fff4c0';c.fillRect(px-1,py-1,3,3);c.restore();return;
+ }
  c.save();c.globalAlpha*=fx.opacity??1;
  const slot=effects[fx.particle],overrides={loop:false,life:fx.duration,...(fx.angle!=null?{pxAngle:fx.angle*180/Math.PI}:{}),...(fx.scale?{pxScale:fx.scale}:{}),...(fx.pxOptions?{pxOptions:fx.pxOptions}:{})};
  if(fx.gameplayFx==='life-steal')overrides.pxOptions={...slot.pxOptions,target:[(fx.fromX-x)/slot.pxScale,(fx.fromY-y)/slot.pxScale]};
@@ -96,6 +110,8 @@ export function drawActorGameplayFx(c,g,a,size,layer='front'){
  drawReturnedHeartGlow(c,a,g.time,x,y,size,layer);
  for(const id of actorGameplayStatuses(a,g.time))drawGameplayFx(c,id,x,y,g.time,Number(a.id)||0,context);
  if(layer==='front')drawManaWardSparkles(c,a,g.time,x,y);
+ if(layer==='front'&&a.moving&&['hand1','hand2'].some(slot=>ITEMS[a.equipment?.[slot]]?.quidditchCup))
+  drawGameplayFx(c,'scooby-snack-sparkle',x,y-16,g.time,Number(a.id)||0);
  drawActorLevelUp(c,g,a,x,y,layer);
  if(layer!=='front'||a.hp<=0||!(a.charge>0))return;
  const effect=effects[GAMEPLAY_FX.charge.slot];

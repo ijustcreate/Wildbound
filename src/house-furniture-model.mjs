@@ -9,7 +9,7 @@ const steel = ['#263839','#4b6467','#8aa49e','#cddcbd'];
 const clay = ['#55392c','#895a44','#bd805b','#dfa97d'];
 const foliage = ['#293e31','#486340','#6b8853','#9eab6a'];
 const books = [rose,blue,green,brass,linen];
-export const houseFurnitureKinds = new Set(['chair','table','bench','desk','sofa','bed','bookcase','dresser',
+export const houseFurnitureKinds = new Set(['chair','table','bench','desk','sofa','bed','bookcase','piano','dresser',
   'counter','sink','stove','chest','rug','plant','lamp','ceiling_light','mailbox','garage_button','wrapped_gift']);
 
 export function houseSinkGeometry(w,d){
@@ -144,6 +144,24 @@ export function houseFurnitureModel(kind,w,d,opened){
       box(4,fold,w-8,d-fold-6,12,4,blue);
       box(4,fold+1,w-8,4,15,2,linen);
       for(let x=10;x<w-8;x+=8)for(let y=fold+9;y<d-11;y+=8)pixel(15,x,y,3,1,blue[3]);
+      break;
+    }
+    // Upright walnut case, brass lid hinge and front-facing ivory keyboard.
+    case 'piano': {
+      const walnut=['#282026','#493138','#67474a','#97705c'];
+      const depth=Math.round(d*.65);
+      legs(5);
+      box(1,1,w-2,depth,4,26,walnut);
+      box(0,0,w,depth+2,30,3,walnut);
+      pixel(33,3,3,w-6,1,brass[2]);
+      box(0,depth,w,d-depth,16,4,walnut);
+      const count=Math.max(7,Math.floor((w-8)/3)),stride=(w-8)/count;
+      for(let i=0;i<count;i++){
+        const key=4+i*stride;
+        pixel(20,key,depth+1,stride-.6,d-depth-3,linen[3]);
+        if(![2,6].includes(i%7))pixel(21,key+stride-1,depth,2,(d-depth)*.55,frame[0]);
+      }
+      for(const x of [w/2-5,w/2,w/2+5])box(x,d-7,3,6,1,2,brass);
       break;
     }
     case 'bookcase':

@@ -30,6 +30,13 @@ app.whenReady().then(async () => {
     try {
       await run(`(${playtest})(${baseline})`);
       await run('flooQa.invite()');
+      if (!baseline) {
+        await run('flooQa.checkMapClearance()');
+        win.setContentSize(640,480);
+        await run('flooQa.waitForPaint().then(() => flooQa.checkMapClearance())');
+        win.setContentSize(1280,826);
+        await run('flooQa.waitForPaint().then(() => flooQa.checkMapClearance())');
+      }
       await shot('01-invitations');
       await run('flooQa.answer()');
       if (!baseline) await shot('02-pets-emerging');
@@ -141,9 +148,36 @@ async function playtest(baseline) {
   });
   const renderer = new Renderer(document.querySelector('#game-canvas'),tools.assets);
   tools.renderer=renderer;
+  const syncMapOffset=baseline?null:(await import('./src/play-map-layout.mjs')).syncPlayMapOffset;
   const draw = (frames=1) => {
-    for (let frame=0; frame<frames; frame++) renderer.draw(game,.05);
+    for (let frame=0; frame<frames; frame++) {
+      renderer.playHudMap=null;
+      renderer.draw(game,.05);
+      syncMapOffset?.(document.getElementById('play'),renderer);
+    }
     tools.heroUI.draw(game,renderer);
+  };
+  flooQa.checkMapClearance=()=>{
+    // The panels consume this frame's viewport. The next world draw uses their new bounds.
+    draw();
+    draw();
+    const canvas=renderer.canvas.getBoundingClientRect();
+    const map=renderer.playHudMap;
+    const rail=document.querySelector('.game-top-right').getBoundingClientRect();
+    const mapLeft=canvas.left+map.left*canvas.width/renderer.viewport.w;
+    check(rail.width>0 && rail.left>=0 && mapLeft-rail.right>=6,
+      `Board controls clear the map at ${innerWidth}×${innerHeight} (${Math.round(mapLeft-rail.right)} CSS px).`);
+    const toast=renderer.playHudBounds.find(box=>box.kind==='train-toast');
+    check(!!toast,'The waiting instruction is drawn.');
+    const sx=canvas.width/renderer.viewport.w,sy=canvas.height/renderer.viewport.h;
+    const x=canvas.left+toast.x*sx,y=canvas.top+toast.y*sy;
+    const right=x+toast.width*sx,bottom=y+toast.height*sy;
+    const panels=[...document.querySelectorAll('.hero-panel:has(.floo-invite-dialogue)')];
+    check(panels.length>0 && x>=0 && y>=0 && right<=innerWidth && bottom<=innerHeight &&
+      panels.every(element=>{
+        const box=element.getBoundingClientRect();
+        return right<=box.left || x>=box.right || bottom<=box.top || y>=box.bottom;
+      }),`The whole waiting instruction clears ${panels.length} invitation(s) at ${innerWidth}×${innerHeight}.`);
   };
   const panel = p => tools.heroUI.panels.get(p.id);
   const source = hogwartsHearths().find(hearth=>hearth.id==='hogwarts-main-entry');
@@ -183,6 +217,12 @@ async function playtest(baseline) {
     const destinationButton = [...panel(traveller).querySelectorAll('.npc-dialogue-choice')]
       .find(button => button.querySelector('strong')?.textContent === hearth.name);
     check(destinationButton && !destinationButton.disabled, `${traveller.name} can choose ${hearth.name}.`);
+    if(!baseline){
+      const parts=[...panel(traveller).querySelectorAll('.npc-dialogue-choice-key,.npc-dialogue-choice-detail')];
+      check(parts.some(el=>el.classList.contains('npc-dialogue-choice-detail')) &&
+        parts.every(el=>getComputedStyle(el).color===getComputedStyle(el.closest('button')).color),
+        'Dialogue keys and destination details inherit their button ink.');
+    }
     destinationButton.click();
     draw(3);
   }
@@ -351,6 +391,7 @@ async function playtest(baseline) {
     check(hasInvitation(yes)&&hasInvitation(no),'The traveller cannot answer either recipient’s prompt.');
     respondWithPad(no,1,'No');
     check(hasInvitation(yes) && distance(no,initial[2])<.1,'Declining leaves Cal in place and leaves Bea’s choice pending.');
+    if(!baseline)flooQa.checkMapClearance();
     if(!baseline)firstTrip=startPetTrace('firstTrip',travelling,destination);
     respondWithPad(yes,0,'Yes');
     if(baseline)return;

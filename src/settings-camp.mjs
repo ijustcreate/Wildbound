@@ -11,6 +11,7 @@ export function shapeCampStick(x=0,y=0,settings=readCampInputSettings()){
 }
 export function mountCampSettings(dialog,{mapping,defaults,onMapping,promptsChanged}){
   const $=id=>dialog.querySelector('#'+id);
+  const paintRange=control=>control.style.setProperty('--range-fill',((Number(control.value)-Number(control.min))/(Number(control.max)-Number(control.min))*100)+'%');
   const step=(control,direction)=>{
     if(control.tagName==='SELECT'){
       control.selectedIndex=(control.selectedIndex+direction+control.options.length)%control.options.length;
@@ -33,12 +34,28 @@ export function mountCampSettings(dialog,{mapping,defaults,onMapping,promptsChan
       arrow.setAttribute('aria-label',(direction<0?'Decrease ':'Increase ')+(control.getAttribute('aria-label')||control.labels?.[0]?.textContent||control.id));
       arrow.onclick=()=>step(control,direction);direction<0?wrapper.prepend(arrow):wrapper.append(arrow);
     }
-    if(range){const paint=()=>control.style.setProperty('--range-fill',((Number(control.value)-Number(control.min))/(Number(control.max)-Number(control.min))*100)+'%');control.addEventListener('input',paint);paint();}
+    if(range){control.addEventListener('input',()=>paintRange(control));paintRange(control);}
   }
   const settings=readCampInputSettings();
-  for(const [id,key] of [['stick-response','response'],['aim-deadzone','deadzone'],['invert-aim-x','invertX'],['invert-aim-y','invertY'],['controller-vibration','vibration']]){
+  const inputControls=[['stick-response','response'],['aim-deadzone','deadzone'],['invert-aim-x','invertX'],['invert-aim-y','invertY'],['controller-vibration','vibration']];
+  const syncControls=()=>{
+   for(const [id,key] of inputControls){
+    const control=$(id);
+    if(control.type==='checkbox')control.checked=settings[key];
+    else{
+     control.value=settings[key];
+     paintRange(control);
+    }
+   }
+  };
+  syncControls();
+  window.addEventListener('storage',event=>{
+   if(event.storageArea!==localStorage||(event.key!==INPUT_KEY&&event.key!==null))return;
+   Object.assign(settings,readCampInputSettings());
+   syncControls();
+  });
+  for(const [id,key] of inputControls){
     const control=$(id),check=control.type==='checkbox';
-    if(check)control.checked=settings[key];else{control.value=settings[key];control.dispatchEvent(new Event('input'));}
     control.addEventListener(check?'change':'input',()=>{settings[key]=check?control.checked:Number(control.value);localStorage.setItem(INPUT_KEY,JSON.stringify(settings));});
   }
   $('controller-prompts').value=localStorage.getItem('wildbound-controller-family')||'auto';
@@ -61,5 +78,5 @@ export function mountCampSettings(dialog,{mapping,defaults,onMapping,promptsChan
     const tabs=[...dialog.querySelectorAll('[data-settings-tab]')],index=tabs.indexOf(event.target);
     if(index<0)return;event.preventDefault();const next=tabs[(index+(event.key==='ArrowRight'?1:tabs.length-1))%tabs.length];next.click();next.focus();
   });
-  return {step};
+  return {step,inputSettings:settings};
 }
