@@ -1,5 +1,6 @@
 .landing-touch { display: none; }
 @media (pointer: coarse) {
+  :where(html, body, body *) { touch-action: pan-x pan-y; }
   .lobby-landing:has(.landing-touch) .landing-join { display: none; }
   .landing-touch { display: grid; }
 }
@@ -127,7 +128,7 @@ body.touch-input-enabled #roster button.roster-portrait-wrap {
   min-height: 44px;
   pointer-events: auto;
   cursor: pointer;
-  touch-action: manipulation;
+  touch-action: pan-x pan-y;
 }
 body.touch-input-enabled :is(#play, #lobby.playable-lobby .lobby-world) > #roster .roster-card:has(button.roster-portrait-wrap) {
   --portrait-column: 44px;
