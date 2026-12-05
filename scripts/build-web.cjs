@@ -19,9 +19,20 @@ const webIndex = path.join(output, 'index.html');
 const feedbackOrigin = 'https://wildbound-playtest-feedback.felix13.chatgpt.site';
 const html = fs.readFileSync(webIndex, 'utf8')
   .replace('<head>', `<head>\n    <script src="src/web-storage.js"></script>\n    <meta name="wildbound-playtest-feedback" content="${feedbackOrigin}/api/feedback" data-version="${version}">`)
+  .replace('</head>', `  <link rel="manifest" href="wildbound.webmanifest">\n    <link rel="apple-touch-icon" href="assets/wildbound-icon.png">\n    <meta name="apple-mobile-web-app-capable" content="yes">\n    <meta name="apple-mobile-web-app-title" content="Wildbound">\n  </head>`)
   .replace("connect-src 'self';", `connect-src 'self' ${feedbackOrigin};`)
   .replace(/(<title>[^<]*)(<\/title>)/, (_, title, close) => title + ' \u00b7 v' + version + close);
 fs.writeFileSync(webIndex, html);
+fs.writeFileSync(path.join(output, 'wildbound.webmanifest'), JSON.stringify({
+  name: 'Wildbound',
+  short_name: 'Wildbound',
+  start_url: './',
+  scope: './',
+  display: 'standalone',
+  theme_color: '#142820',
+  background_color: '#142820',
+  icons: [{src: 'assets/wildbound-icon.png', sizes: '1254x1254', type: 'image/png'}],
+}, null, 2) + '\n');
 for (const folder of ['src', 'assets', 'worlds', 'vendor/claude-pxl']) fs.cpSync(path.join(root, folder), path.join(output, folder), {recursive: true});
 fs.mkdirSync(path.join(output, 'authored'));
 if (fs.existsSync(path.join(root, 'authored', 'rigs.json'))) fs.copyFileSync(path.join(root, 'authored', 'rigs.json'), path.join(output, 'authored', 'rigs.json'));

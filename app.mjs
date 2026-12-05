@@ -34,6 +34,7 @@ import { GameAudio } from './src/audio.mjs';
 import { creatureCue } from './src/sound-bank.mjs';
 import { openCharacterGallery } from "./src/character-gallery.mjs";
 import { controlLabels, KEYS, PAD_NAMES, DEFAULT_MAPPING, KEYBOARD_ACTION_CODES, normalizeMapping, serializeMapping, renderPlayerMappings, controllerFamily, controllerMenuButtons, controllerButtonNames, CONTROLLER_NAMES, vehiclePadInput, lobbyPadInput, isDpadButton, trainCabButtons, trainCabThrottleY } from "./src/controls.mjs";
+import { mountTouchControls } from "./src/touch-controls.mjs";
 import {observatoryPartnerCanMove,placeObservatoryOverlay} from './src/observatory-ui.mjs';
 import {minimapTravelPoint,syncPlayMapOffset} from './src/play-map-layout.mjs';
 import {inTwilightReality} from './src/twilight-reality.mjs';
@@ -548,6 +549,7 @@ function show(next) {
   (next === 'lobby' ? $('lobby') : $('play')).append(heroRoot);
   (next==='lobby'?(playableLobby?.area||$('lobby')):$('play')).append($('roster'));
   document.body.dataset.screen = next;
+  touchControls?.reset();
   if(next!=='play')document.body.classList.remove('twilight-reality-ui');
   keys.clear();
   mouse.down = false;
@@ -753,6 +755,18 @@ $("room-join").onclick = async () => {
   }
 };
 function renderLobby() { playableLobby?.sync();renderRoster(); }
+function joinLobbyDevice(device, pad) {
+  if (screen !== 'lobby' || document.querySelector('dialog[open]')) return null;
+  const player = game.addPlayer(device);
+  if (!player) return null;
+  if (pad) {
+    player.controllerFamily = controllerFamily(pad);
+    player.controllerName = CONTROLLER_NAMES[player.controllerFamily];
+  }
+  renderLobby();
+  sound('join');
+  return player;
+}
 function nameNewCharacter(p, done = () => {}) {
   const wasPaused = paused;
   if (screen === "play") paused = true;
@@ -1792,9 +1806,13 @@ $("fullscreen-button").onclick = async () => {
   let enabled;
   if (window.desktop) enabled=await window.desktop.fullscreen();
   else if (document.fullscreenElement){await document.exitFullscreen();enabled=false;}
-  else {await document.documentElement.requestFullscreen();enabled=true;}
+  else if(document.fullscreenEnabled){await document.documentElement.requestFullscreen();enabled=true;}
   $('fullscreen-button').setAttribute('aria-checked',String(!!enabled));
 };
+if (!window.desktop && !document.fullscreenEnabled) {
+  $('fullscreen-button').hidden = true;
+  $('pause-fullscreen').hidden = true;
+}
 for (const [action, value] of Object.entries(mapping)) {
   const label = document.createElement("label");
   label.textContent = action==='controlCycle'?'Control creature':action[0].toUpperCase() + action.slice(1);
@@ -1820,6 +1838,12 @@ const campSettings=mountCampSettings($('settings-dialog'),{mapping,defaults:DEFA
   onMapping:()=>{localStorage.setItem('wildbound-mapping',serializeMapping(mapping));for(const input of document.querySelectorAll('[data-mapping]'))input.value=mapping[input.dataset.mapping];renderPlayerMappings($('player-mappings'),game,mapping);},
   promptsChanged:()=>renderPlayerMappings($('player-mappings'),game,mapping)});
 mountWebFeedback(() => screen);
+const touchControls = mountTouchControls({
+  option: $('touch-input-option'),
+  join: () => joinLobbyDevice('keyboard'),
+  pause: () => pause(undefined, 'keyboard'),
+  settings: () => { openSettings('keyboard'); selectSettingsTab('controls'); focusSettingsPanel(); },
+});
 window.addEventListener("keydown", (e) => {
   const modal = [...document.querySelectorAll('dialog[open]')].at(-1);
   if(minimapCheatUnlocked&&screen==='play'&&!paused&&!modal&&!liveEditor.active&&rooms.role!=='client'&&
@@ -1961,12 +1985,14 @@ window.addEventListener("blur", () => {
   mouse.shackInteract = false;
 });
 $("game-canvas").addEventListener("pointermove", (e) => {
+  if (e.pointerType === 'touch' && touchControls?.enabled()) return;
   if(liveEditor.active)return;
   mouse.x = e.clientX;
   mouse.y = e.clientY;
   mouse.active = true;
 });
 $("game-canvas").addEventListener("pointerdown", (e) => {
+  if (e.pointerType === 'touch' && touchControls?.enabled() && !liveEditor.active) return;
   if(liveEditor.pointerDown(e)){e.preventDefault();return;}
   if(e.button===0&&minimapTravelHeld&&e.ctrlKey&&e.shiftKey&&!e.altKey&&!e.metaKey&&screen==='play'&&!paused&&!liveEditor.active&&
      rooms.role!=='client'&&!document.querySelector('dialog[open]')){
@@ -2234,7 +2260,7 @@ function inputFrame() {
         !game.players.some((p) => p.device === device)) {
       const connected = new Set(pads.map((p) => "pad:" + p.index));
       const missing = game.players.find((p) => p.device.startsWith("pad:") && !connected.has(p.device)&&!p.ui);
-      const solo = !modal && game.players.length === 1 && !game.players[0].ui && game.players[0].device === "keyboard" &&
+      const solo = !touchControls?.enabled() && !modal && game.players.length === 1 && !game.players[0].ui && game.players[0].device === "keyboard" &&
         !!pad.buttons[9]?.pressed ? game.players[0] : null;
       const reclaim = (!modal || $("pause-dialog").open) && (missing || solo);
       if (reclaim) {
@@ -2498,6 +2524,21 @@ function inputFrame() {
     drop: keys.has("Delete") && !keys.has("ShiftLeft") && !keys.has("ShiftRight"),
     dropOne: keys.has("Delete") && (keys.has("ShiftLeft") || keys.has("ShiftRight")),
   };
+  const lobbyPanel = screen === 'lobby' && playableLobby?.state.members.get(p?.id)?.panel;
+  const touchAvailable = !paused && !liveEditor.active && !document.querySelector('dialog[open]');
+  const touch = touchControls?.read({
+    screen,
+    playing: touchAvailable && !!p && !p.ui && !lobbyPanel && (screen === 'lobby' || screen === 'play'),
+    canJoin: touchAvailable && screen === 'lobby' && !p && game.players.length > 0,
+  }, now);
+  if (touch) {
+    for (const [key, value] of Object.entries(touch)) {
+      if (value === true) inputs.keyboard[key] = true;
+    }
+    const {x, y, aimX, aimY} = touch;
+    if (x || y) Object.assign(inputs.keyboard, {x, y, walkX: x, walkY: y});
+    if (aimX || aimY) Object.assign(inputs.keyboard, {aimX, aimY});
+  }
   if(document.querySelector('#observatory-dialog[open]')){
     const modal=[...document.querySelectorAll('dialog[open]')].at(-1);
     const keyboard=inputs.keyboard;
@@ -2708,7 +2749,7 @@ try {
   playableLobby = new PlayableLobby({root:$('lobby'),game:()=>game,profiles,start:startGame,sound,onTrainEnter:enterTrainScreen,startWilds:startWildsExpedition,onExplorerSelected:continueFreshWildsAfterSelection});
   playableLobby.inviteRoom=(nonce,mode)=>{if(rooms.role==='host'&&mode)rooms.send({type:'board-invite',nonce,mode});};
   playableLobby.showLootDetails=()=>lootDetailsVisible;
-  lobbyLanding=new LobbyLanding({area:playableLobby.area,available:()=>screen==='lobby'&&game.players.length===0,join:(device,pad)=>{const player=game.addPlayer(device);if(!player)return null;if(pad){player.controllerFamily=controllerFamily(pad);player.controllerName=CONTROLLER_NAMES[player.controllerFamily];}renderLobby();playableLobby.sync();sound('join');return player;}});
+  lobbyLanding=new LobbyLanding({area:playableLobby.area,touch:touchControls,available:()=>screen==='lobby'&&game.players.length===0,join:joinLobbyDevice});
   ready = true;
   if(window.desktop?.testMode)window.wildboundWorldsTest={
     inspect:()=>({ready,screen,world:game.localWorld?.id,errors:[...diagnosticErrors]}),

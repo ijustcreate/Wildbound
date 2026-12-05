@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'"
@@ -43,6 +43,7 @@
     <link rel="stylesheet" href="src/live-edit.css" />
     <link rel="stylesheet" href="src/web-feedback.css" />
     <link rel="stylesheet" href="src/twilight-reality.css" />
+    <link rel="stylesheet" href="src/touch-controls.css" />
   </head>
   <body>
     <div id="loading">
@@ -537,6 +538,10 @@
           <label class="check-row"><input id="pvp-toggle" type="checkbox"> PvP · players can damage each other</label>
         </section>
         <section id="settings-controls" class="settings-panel" role="tabpanel" data-settings-panel="controls" hidden>
+          <div id="touch-input-option" hidden>
+            <label class="field-label" for="touch-input-mode">ON-SCREEN CONTROLS</label>
+            <select id="touch-input-mode"><option value="auto">Automatic (touch screens)</option><option value="on">On</option><option value="off">Off</option></select>
+          </div>
           <div class="panel-title">CONTROLS</div>
           <label class="field-label" for="controller-layout">CONTROLLER LAYOUT</label>
           <select id="controller-layout"><option value="default">Default</option><option value="alternate">Alternate</option><option value="custom">Custom</option></select>
