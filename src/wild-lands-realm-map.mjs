@@ -3,7 +3,7 @@ import {drawMinimapTransitionIcon} from './minimap-transition-icon.mjs';
 import {placePlayMap,registerPlayMap} from './play-map-layout.mjs';
 import {nativeWildWorld} from './wild-native-biomes.mjs';
 import {WILD_LANDS_EXIT} from './wild-lands-world.mjs';
-import {drawFinalWildClock,drawWildClock,FINAL_CLOCK_SPACE} from './wild-clock.mjs';
+import {drawWildHudClock,FINAL_CLOCK_SPACE} from './wild-clock.mjs';
 import {drawTwilightMinimapFrame,twilightMapColors} from './twilight-minimap-style.mjs';
 
 const regionSize=1600,tileSize=32,tilesPerRegion=regionSize/tileSize;
@@ -87,7 +87,6 @@ export function drawWildLandsRealmMap(renderer,g,w,h){
  for(const marker of party.reverse())drawMinimapPlayer(ctx,marker.x,marker.y,marker.p,renderer.splitChild?.8:1);
  ctx.restore();
  if(twilight)drawTwilightMinimapFrame(ctx,x-3,y-16,mw+6,mh+19,t.time);
- if(finalClock)drawFinalWildClock(renderer,g,x+mw+3,y+mh+FINAL_CLOCK_SPACE,mw+6);
- else if(showClock)drawWildClock(ctx,g,x+mw+3,y-18,mw+6);
+ if(showClock)drawWildHudClock(renderer,g,x+mw+3,finalClock?y+mh+FINAL_CLOCK_SPACE:y-18,mw+6,!!finalClock);
  return true;
 }

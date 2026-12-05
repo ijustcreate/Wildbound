@@ -4,6 +4,13 @@ const thumbActions = {interact: 'Interact', attack: 'Attack', jump: 'Jump', dodg
 const actionButtons = actions => Object.entries(actions).map(([action, label]) =>
   `<button type="button" data-touch-action="${action}">${label}</button>`).join('');
 
+export function portraitTouchCanvas(canvas) {
+  const doc = canvas?.ownerDocument;
+  const view = doc?.defaultView;
+  return canvas?.id === 'game-canvas' && !!view && !view.desktop &&
+    doc.body.classList.contains('touch-input-enabled') && view.innerHeight >= view.innerWidth;
+}
+
 export function mountTouchControls({option, join, pause, settings}) {
   if (window.desktop) return null;
   const coarse = matchMedia('(pointer: coarse)');

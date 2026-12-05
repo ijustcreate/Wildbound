@@ -145,6 +145,10 @@ function houseSignature(house){
 }
 
 let stockVillaSignature,publishedVillaSignature;
+export function isStockGardenVilla(house){
+ stockVillaSignature??=houseSignature(stockGardenVilla());
+ return houseSignature(house)===stockVillaSignature;
+}
 export function isPublishedGardenVilla(house){
  if(!browserUsesPublishedVilla())return false;
  publishedVillaSignature??=houseSignature(defaultHouse());
@@ -174,8 +178,7 @@ export function houseLibrary(){
   for(const d of data.designs)upgradeHouseFeatures(d.house);
   const currentDefault=data.designs.find(d=>d.id==='default');
   if(currentDefault&&browserUsesPublishedVilla()){
-   stockVillaSignature??=houseSignature(stockGardenVilla());
-   if(houseSignature(currentDefault.house)===stockVillaSignature){
+   if(isStockGardenVilla(currentDefault.house)){
     currentDefault.house=defaultHouse();defaultHouseUpgradePending=true;
     globalThis.localStorage.setItem(HOUSE_KEY,JSON.stringify(data));
    }

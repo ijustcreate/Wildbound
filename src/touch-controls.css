@@ -231,3 +231,9 @@ body.touch-input-playing #game-canvas { touch-action: none; }
 }
 #web-update p { margin: 0; }
 #web-update button { min-height: 44px; touch-action: pan-x pan-y; }
+
+@media (orientation: portrait) {
+  body.touch-input-enabled[data-screen="play"] #play :is(.field-open, #game-controls-help) {
+    display: none;
+  }
+}

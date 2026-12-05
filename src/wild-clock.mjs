@@ -1,5 +1,6 @@
 import {DAY_LENGTH, timeOfDay} from './night-cycle.mjs';
 import {recordPlayHud} from './play-hud-bounds.mjs';
+import {portraitTouchCanvas} from './touch-controls.mjs';
 
 const MINUTES_PER_DAY = 24 * 60;
 const SUNRISE_MINUTE = 6 * 60;
@@ -71,10 +72,26 @@ export function drawWildClock(ctx, g, right, bottom, mapWidth, compact = false) 
   return { x:left, y:top, width, height };
 }
 
-export function drawFinalWildClock(renderer, g, right, bottom, width) {
-  const clock = drawWildClock(renderer.ctx, g, right, bottom, width, true);
+function portraitClockDock(renderer) {
+  if (renderer.splitChild || !portraitTouchCanvas(renderer.canvas)) return null;
+  const doc = renderer.canvas.ownerDocument;
+  const badge = doc.getElementById('pvp-safe-indicator')?.getBoundingClientRect();
+  const view = renderer.canvas.getBoundingClientRect();
+  if (!badge?.width || !view.width || !view.height) return null;
+  const viewport = renderer.viewport;
+  return {
+    right: (badge.right - view.left) * viewport.w / view.width,
+    bottom: (badge.bottom + 6 - view.top) * viewport.h / view.height + FINAL_CLOCK_HEIGHT,
+  };
+}
+
+export function drawWildHudClock(renderer, g, right, bottom, width, compact = false) {
+  const dock = portraitClockDock(renderer);
+  const clock = dock
+    ? drawWildClock(renderer.ctx, g, dock.right, dock.bottom, 50, true)
+    : drawWildClock(renderer.ctx, g, right, bottom, width, compact);
   recordPlayHud(renderer, clock.x, clock.y, clock.width, clock.height, 'clock');
-  if (!renderer.hudAnchor && !renderer.splitChild) {
+  if (compact && !dock && !renderer.hudAnchor && !renderer.splitChild) {
     const map = renderer.playHudMap;
     renderer.playHudMap = {
       left: Math.min(clock.x, map?.left ?? clock.x),

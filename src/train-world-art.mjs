@@ -137,7 +137,7 @@ import {drawForestTreePreview,forestTreeForm,treeStructure} from './forest-tree-
 import {forestSettings} from './forest-settings.mjs';
 import {isOccluded} from './world.mjs';
 import {daylight,lightSources} from './night-cycle.mjs';
-import {drawFinalWildClock,drawWildClock,FINAL_CLOCK_SPACE} from './wild-clock.mjs';
+import {drawWildHudClock,FINAL_CLOCK_SPACE} from './wild-clock.mjs';
 import {placePlayMap,registerPlayMap} from './play-map-layout.mjs';
 import {drawTwilightMinimapFrame} from './twilight-minimap-style.mjs';
 import {recordPlayHud} from './play-hud-bounds.mjs';
@@ -588,11 +588,7 @@ export function drawTrainTestMap(renderer,g,w,h){
  if(inHogwarts(g)){drawHogwartsMap(renderer,g,w,h);return;}
  if(drawScoobyCaseMap(renderer,g,w,h))return;
  if(inDiagon(g)){
-  if(finalClock)drawFinalWildClock(renderer,g,w-6,h-6,106);
-  else if(showClock){
-   const clock=drawWildClock(ctx,g,w-6,h-6,106);
-   recordPlayHud(renderer,clock.x,clock.y,clock.width,clock.height,'map');
-  }
+  if(showClock)drawWildHudClock(renderer,g,w-6,h-6,106,!!finalClock);
   return;
  }
  if(drawWildLandsRealmMap(renderer,g,w,h))return;
@@ -649,11 +645,7 @@ export function drawTrainTestMap(renderer,g,w,h){
  ctx.restore();
  if(organicMap&&!explored)drawTwilightMapBorder(ctx,mapX,mapY,t.time,voidMap);
  else if(twilight&&!explored)drawTwilightMinimapFrame(ctx,mx-3,my-3,mw+6,mh+6,t.time);
- if(finalClock)drawFinalWildClock(renderer,g,mx+mw+3,my+mh+FINAL_CLOCK_SPACE,mw+6);
- else if(showClock){
-  const clock=drawWildClock(ctx,g,mx+mw+3,my-6,mw+6);
-  recordPlayHud(renderer,clock.x,clock.y,clock.width,clock.height,'map');
- }
+ if(showClock)drawWildHudClock(renderer,g,mx+mw+3,finalClock?my+mh+FINAL_CLOCK_SPACE:my-6,mw+6,!!finalClock);
 }
 
 const insideTwilightMap=(x,y)=>pointInsideNothingShape(TWILIGHT_EDGE,x,y);
