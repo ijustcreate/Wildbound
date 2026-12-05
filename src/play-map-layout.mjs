@@ -3,7 +3,7 @@ import {recordPlayHud,touchHudClearance} from './play-hud-bounds.mjs';
 
 const edge = 6;
 
-export function touchMapDock(renderer, height) {
+export function touchMapDock(renderer, width, height) {
   const canvas = renderer.canvas;
   const doc = canvas?.ownerDocument;
   if (renderer.splitChild || !doc?.body?.classList.contains('touch-input-playing')) return null;
@@ -12,16 +12,18 @@ export function touchMapDock(renderer, height) {
   const actions = controls?.querySelector('.touch-actions:not([hidden])');
   if (!pause || !actions) return null;
   const view = canvas.getBoundingClientRect();
-  if (!view.height) return null;
+  if (!view.width || !view.height) return null;
   const ratio = height / view.height;
   const top = Math.ceil((pause.getBoundingClientRect().bottom + 34 - view.top) * ratio) + 4;
   const bottom = Math.floor((actions.getBoundingClientRect().top - 22 - view.top) * ratio);
   const size = Math.min(65, bottom - top);
-  return size >= 30 ? {top, size} : null;
+  const badgeRight = doc.getElementById('pvp-safe-indicator')?.getBoundingClientRect().right;
+  const right = badgeRight > view.left ? Math.floor((badgeRight - view.left) * width / view.width) : width - edge;
+  return size >= 30 ? {top, right, size} : null;
 }
 
 export function placePlayMap(renderer, width, height, mapWidth, mapHeight, {border=3, above=border, below=border, dock=null}={}) {
-  const x = renderer.hudAnchor?.x ?? width - mapWidth - edge - border;
+  const x = renderer.hudAnchor?.x ?? (dock?.right ?? width - edge) - mapWidth - border;
   const touchClearance = touchHudClearance(renderer, height);
   const y = renderer.hudAnchor?.y ?? dock?.top ?? Math.max(edge + above, height - touchClearance - mapHeight - edge - below);
   recordPlayHud(renderer, x - border, y - above, mapWidth + border * 2, mapHeight + above + below,'map');

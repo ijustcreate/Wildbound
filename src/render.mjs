@@ -1863,7 +1863,7 @@ export class Renderer {
   }
   minimap(ctx, game, w, h) {
     ctx.save();
-    const dock = touchMapDock(this,h);
+    const dock = touchMapDock(this,w,h);
     const s = dock?.size ?? (this.splitChild ? Math.min(38,h*.22,w*.18) : 65);
     const {x,y}=placePlayMap(this,w,h,s,s,{border:4,below:game.mapMode==='boundless'?9:4,dock});
     const markerScale = this.splitChild ? .8 : 1;
