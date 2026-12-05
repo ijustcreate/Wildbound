@@ -48,7 +48,7 @@ body.touch-input-enabled {
   --touch-shortcut: 44px;
   --touch-step: calc(var(--touch-button) + var(--touch-gap));
 }
-.touch-controls [hidden], .touch-controls[hidden], .landing-touch [hidden] { display: none; }
+.touch-controls :is([hidden], [data-touch-action][hidden]), .touch-controls[hidden], .landing-touch [hidden] { display: none; }
 .touch-pad, .touch-actions, .touch-join { position: absolute; bottom: var(--touch-bottom); }
 .touch-controls button, .touch-pad {
   pointer-events: auto;

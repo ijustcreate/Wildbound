@@ -4,7 +4,6 @@ import {placePlayMap,registerPlayMap} from './play-map-layout.mjs';
 import {nativeWildWorld} from './wild-native-biomes.mjs';
 import {WILD_LANDS_EXIT} from './wild-lands-world.mjs';
 import {drawFinalWildClock,drawWildClock,FINAL_CLOCK_SPACE} from './wild-clock.mjs';
-import {touchHudClearance} from './play-hud-bounds.mjs';
 import {drawTwilightMinimapFrame,twilightMapColors} from './twilight-minimap-style.mjs';
 
 const regionSize=1600,tileSize=32,tilesPerRegion=regionSize/tileSize;
@@ -69,8 +68,7 @@ export function drawWildLandsRealmMap(renderer,g,w,h){
  const palette=twilight?twilightPalette:normal;
  const showClock=g.phase==='play',finalClock=showClock&&t.finalGame;
  const mw=Math.min(renderer.splitChild?74:116,Math.round(w*.26)),mh=mw*height/width;
- const touchSpace=finalClock?touchHudClearance(renderer,h):0;
- const {x,y}=placePlayMap(renderer,w,h-touchSpace,mw,mh,{above:17,below:finalClock?FINAL_CLOCK_SPACE:23});
+ const {x,y}=placePlayMap(renderer,w,h,mw,mh,{above:17,below:finalClock?FINAL_CLOCK_SPACE:23});
  const ctx=renderer.ctx,{bitmap,regions}=realmBitmap(t,room,palette,twilight);
  const scale=mw/width,mapX=wx=>x+(wx-left)*scale,mapY=wy=>y+(wy-top)*scale;
  registerPlayMap(renderer,{x,y,w:mw,h:mh},{left,top,width,height},

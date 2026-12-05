@@ -140,7 +140,7 @@ import {daylight,lightSources} from './night-cycle.mjs';
 import {drawFinalWildClock,drawWildClock,FINAL_CLOCK_SPACE} from './wild-clock.mjs';
 import {placePlayMap,registerPlayMap} from './play-map-layout.mjs';
 import {drawTwilightMinimapFrame} from './twilight-minimap-style.mjs';
-import {recordPlayHud,touchHudClearance} from './play-hud-bounds.mjs';
+import {recordPlayHud} from './play-hud-bounds.mjs';
 import {drawNightEquipment} from './night-equipment.mjs';
 import {drawHappySparkles} from './hot-chocolate.mjs';
 import {drawRailwayWater} from './railway-shoreline.mjs';
@@ -605,8 +605,7 @@ export function drawTrainTestMap(renderer,g,w,h){
  const discovered=({x,y})=>!explored||finalGroundExplored(t,x,y);
  const area=hollow?HOLLOW_BOUNDS:organicMap?TWILIGHT_MAP_BOUNDS:{left:0,top:d.wildLands?WILD_NORTH_TOP:0,right:d.width,bottom:d.height};
  const width=area.right-area.left,height=area.bottom-area.top,mw=Math.min(renderer.splitChild?55:100,w*.2),mh=mw*height/width;
- const touchSpace=finalClock?touchHudClearance(renderer,h):0;
- const {x:mx,y:my}=placePlayMap(renderer,w,h-touchSpace,mw,mh,{below:finalClock?FINAL_CLOCK_SPACE:3});
+ const {x:mx,y:my}=placePlayMap(renderer,w,h,mw,mh,{below:finalClock?FINAL_CLOCK_SPACE:3});
  const mapX=x=>mx+(x-area.left)*mw/width,mapY=y=>my+(y-area.top)*mh/height;
  registerPlayMap(renderer,{x:mx,y:my,w:mw,h:mh},{left:area.left,top:area.top,width,height},
   {room:d.activeRoom||null,contains:organicMap?insideTwilightMap:undefined});
