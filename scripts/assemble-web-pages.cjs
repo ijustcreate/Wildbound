@@ -20,10 +20,22 @@ const chooser = fs.readFileSync(path.join(root, 'docs/web-index.html'), 'utf8');
 fs.writeFileSync(path.join(pages, 'index.html'), chooser.replaceAll('{{version}}', metadata.version));
 const target = `../releases/${metadata.version}/`;
 const redirect = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="0;url=${target}"><title>Play Wildbound ${metadata.version}</title><a href="${target}">Play Wildbound ${metadata.version}</a></html>`;
-for (const alias of ['latest', 'alpha']) {
-  const directory = path.join(pages, alias);
-  fs.mkdirSync(directory, {recursive: true});
-  fs.writeFileSync(path.join(directory, 'index.html'), redirect);
-}
+const latest = path.join(pages, 'latest');
+fs.mkdirSync(latest, {recursive: true});
+fs.writeFileSync(path.join(latest, 'index.html'), redirect);
+
+// Alpha stays inside one install scope while asset URLs point to the immutable snapshot.
+const alpha = path.join(pages, 'alpha');
+fs.mkdirSync(alpha, {recursive: true});
+const alphaHtml = fs.readFileSync(path.join(build, 'index.html'), 'utf8')
+  .replace('<head>', '<head>\n    <base href="' + target + '">')
+  .replace("base-uri 'none'", "base-uri 'self'")
+  .replace('data-alpha-url="../../alpha/"', 'data-alpha-url="./"')
+  .replace('rel="manifest" href="wildbound.webmanifest"', 'rel="manifest" href="../../alpha/wildbound.webmanifest"');
+const alphaManifest = JSON.parse(fs.readFileSync(path.join(build, 'wildbound.webmanifest')));
+alphaManifest.icons = alphaManifest.icons.map(icon => ({...icon, src: target + icon.src}));
+fs.writeFileSync(path.join(alpha, 'index.html'), alphaHtml);
+fs.writeFileSync(path.join(alpha, 'wildbound.webmanifest'), JSON.stringify(alphaManifest, null, 2) + '\n');
+fs.copyFileSync(path.join(build, 'web-build.json'), path.join(alpha, 'web-build.json'));
 fs.writeFileSync(path.join(pages, '.nojekyll'), '');
 console.log(JSON.stringify({pages, original, release, metadata}, null, 2));

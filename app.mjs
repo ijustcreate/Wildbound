@@ -36,6 +36,7 @@ import { creatureCue } from './src/sound-bank.mjs';
 import { openCharacterGallery } from "./src/character-gallery.mjs";
 import { controlLabels, KEYS, PAD_NAMES, DEFAULT_MAPPING, KEYBOARD_ACTION_CODES, normalizeMapping, serializeMapping, renderPlayerMappings, controllerFamily, controllerMenuButtons, controllerButtonNames, CONTROLLER_NAMES, vehiclePadInput, lobbyPadInput, isDpadButton, trainCabButtons, trainCabThrottleY } from "./src/controls.mjs";
 import { mountTouchControls } from "./src/touch-controls.mjs";
+import { mountWebUpdate } from "./src/web-update.mjs";
 import {observatoryPartnerCanMove,placeObservatoryOverlay} from './src/observatory-ui.mjs';
 import {minimapTravelPoint,syncPlayMapOffset} from './src/play-map-layout.mjs';
 import {inTwilightReality} from './src/twilight-reality.mjs';
@@ -1863,6 +1864,7 @@ const campSettings=mountCampSettings($('settings-dialog'),{mapping,defaults:DEFA
   onMapping:()=>{localStorage.setItem('wildbound-mapping',serializeMapping(mapping));for(const input of document.querySelectorAll('[data-mapping]'))input.value=mapping[input.dataset.mapping];renderPlayerMappings($('player-mappings'),game,mapping);},
   promptsChanged:()=>renderPlayerMappings($('player-mappings'),game,mapping)});
 mountWebFeedback(() => screen);
+mountWebUpdate({ panel: $("web-update"), save: () => flushProgress() });
 const touchControls = mountTouchControls({
   option: $('touch-input-option'),
   join: () => joinLobbyDevice('keyboard'),

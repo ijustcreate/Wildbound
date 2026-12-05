@@ -222,3 +222,12 @@ body.touch-input-playing #game-canvas { touch-action: none; }
     --touch-gap: 6px;
   }
 }
+
+#web-update:not([hidden]) {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin-top: 10px;
+}
+#web-update p { margin: 0; }
+#web-update button { min-height: 44px; touch-action: pan-x pan-y; }
