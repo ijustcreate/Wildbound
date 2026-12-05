@@ -258,7 +258,9 @@ export const eldritchMotionLoading = creatureMotionLoader({
     applyDonor('evil_hand', CLINGING_REMAINS_WOW_MOTION, true);
   },
 });
-if (!globalThis.window?.wildboundBoot) await Promise.all(eldritchMotionLoading.all());
+if (typeof WILDBOUND_WEB_BUNDLE === 'undefined' && !globalThis.window?.wildboundBoot) {
+  await Promise.all(eldritchMotionLoading.all());
+}
 const poseFrame = (actor, time, model, action) => actor.playerFrame ?? actor.poseFrame ?? (actor.step != null && actor.moving ? actor.step * 0.65 : time * (model.clips[action]?.fps || 10));
 
 function paintLink(c, a, b, width, color) {

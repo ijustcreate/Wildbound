@@ -26,8 +26,18 @@ async function bundleWeb(root, output, html) {
         name: 'wildbound-module-urls',
         setup(build) {
           build.onLoad({filter: /\.mjs$/}, async ({path: filename}) => {
-            const contents = await fs.readFile(filename, 'utf8');
-            if (!contents.includes('import.meta.url')) return;
+            let contents = await fs.readFile(filename, 'utf8');
+            const eagerRigImport = contents.includes('WILDBOUND_WEB_BUNDLE');
+            if (eagerRigImport) {
+              // Drop the Node-only top-level await before bundling the cyclic game graph.
+              const result = await esbuild.transform(contents, {
+                format: 'esm',
+                minifySyntax: true,
+                define: {WILDBOUND_WEB_BUNDLE: 'true'},
+              });
+              contents = result.code;
+            }
+            if (!eagerRigImport && !contents.includes('import.meta.url')) return;
             const moduleUrl = path.relative(path.join(root, path.dirname(entry)), filename).split(path.sep).join('/');
             return {
               contents: contents.replaceAll('import.meta.url', `new URL(${JSON.stringify('./' + moduleUrl)}, import.meta.url).href`),

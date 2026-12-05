@@ -726,7 +726,9 @@ export const wildlifeMotionLoading = creatureMotionLoader({
   },
 });
 // Direct library imports (scripts and tests) keep their synchronous rig API.
-if (!globalThis.window?.wildboundBoot) await Promise.all(wildlifeMotionLoading.all());
+if (typeof WILDBOUND_WEB_BUNDLE === 'undefined' && !globalThis.window?.wildboundBoot) {
+  await Promise.all(wildlifeMotionLoading.all());
+}
 function validateModel(kind,m){const baseline=models[kind];if(!baseline||m?.type!==kind||!m.joints||!m.palette||!m.shape||!m.clips)return false;for(const [name,j]of Object.entries(baseline.joints))if(!m.joints[name]||!Array.isArray(m.joints[name].position)||m.joints[name].position.length!==3||m.joints[name].position.some(v=>!Number.isFinite(v)))return false;return Object.values(m.visibility||{}).every(v=>Array.isArray(v)&&v.length===8&&v.every(x=>typeof x==='boolean'));}
 function defaultFor(kind){return()=>clone(models[kind]);}
 function replaceFor(kind){return model=>{
