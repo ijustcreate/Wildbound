@@ -101,7 +101,7 @@ import {drawSinking} from './quicksand.mjs';
 import {QuicksandSurface} from './quicksand-surface.mjs';
 import {drawSunriseLight} from './sunrise-light.mjs';
 import {drawNightLight, drawNightStatus, enemyVisibility,enemySightOpacity} from './night-cycle.mjs';
-import {placePlayMap,registerPlayMap} from './play-map-layout.mjs';
+import {placePlayMap,registerPlayMap,touchMapDock} from './play-map-layout.mjs';
 import {drawMysteryWorld,drawMysteryTracker} from './mysteries.mjs';
 import {drawHouseLights} from './house-lights.mjs';
 import {drawHouseCar,drawVehicleEffects,drawVehicleHood,drawVehicleWheels} from './house-render.mjs';
@@ -1863,8 +1863,9 @@ export class Renderer {
   }
   minimap(ctx, game, w, h) {
     ctx.save();
-    const s = this.splitChild?Math.min(38,h*.22,w*.18):65;
-    const {x,y}=placePlayMap(this,w,h,s,s,{border:4,below:game.mapMode==='boundless'?9:4});
+    const dock = touchMapDock(this,h);
+    const s = dock?.size ?? (this.splitChild ? Math.min(38,h*.22,w*.18) : 65);
+    const {x,y}=placePlayMap(this,w,h,s,s,{border:4,below:game.mapMode==='boundless'?9:4,dock});
     const markerScale = this.splitChild ? .8 : 1;
     ctx.fillStyle = "#10271ecc";
     ctx.fillRect(x - 4, y - 4, s + 8, s + 8);

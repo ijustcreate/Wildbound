@@ -232,12 +232,13 @@ export function drawNightStatus(c, g, w, h, map) {
   const next = phase === 'day' ? 240 : phase === 'dusk' ? 300 : phase === 'night' ? 450 : DAY_LENGTH;
   c.save(); c.font = '8px monospace'; c.textAlign = 'right';
   const text = g.generatedEnvironment==='caverns'?'UNDERGROUND':g.generatedEnvironment==='shadow'?'THE ENCHANTED SHADOW FOREST':`${phase.toUpperCase()} · ${Math.ceil(next - t)}s`;
-  const right = map?.touch ? map.left - 4 : map?.right ?? w - 6;
-  const bottom = map?.touch ? map.bottom - 17 : map ? map.top - 5 : h - 7;
-  const labelWidth = Math.max(86, Math.round(c.measureText(text).width + 16));
-  const width = map?.touch ? Math.min(labelWidth, Math.max(18, right - 4)) : labelWidth;
-  c.fillStyle = '#11281fe8'; c.fillRect(right - width, bottom - 17, width, 17);
-  c.fillStyle = phase === 'night' ? '#c8d8ff' : '#ebd494'; c.fillText(text, right - 8, bottom - 5, map?.touch ? width - 16 : undefined);
+  const right = map?.right ?? w - 6;
+  const bottom = map ? map.top - (map.docked ? 3 : 5) : h - 7;
+  const width = map?.docked ? right - map.left : Math.max(86, Math.round(c.measureText(text).width + 16));
+  const lineHeight = map?.docked ? 11 : 17;
+  c.fillStyle = '#11281fe8'; c.fillRect(right - width, bottom - lineHeight, width, lineHeight);
+  c.fillStyle = phase === 'night' ? '#c8d8ff' : '#ebd494';
+  c.fillText(text, right - (map?.docked ? 4 : 8), bottom - (map?.docked ? 2 : 5), map?.docked ? width - 8 : undefined);
   const hunter = g.enemies?.find(e=>e.kind==='hunter' && e.night?.objective?.status==='active');
   if(hunter) {
     const remaining=Math.ceil(120-hunter.night.objective.elapsed);
