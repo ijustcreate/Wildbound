@@ -1,17 +1,17 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <base href="../releases/1.2.340/">
+    <base href="../releases/1.2.343/">
     <script src="src/web-storage.js"></script>
-    <meta name="wildbound-playtest-feedback" content="https://wildbound-playtest-feedback.felix13.chatgpt.site/api/feedback" data-version="1.2.340">
-    <meta name="wildbound-web-build" content="1.2.340" data-alpha-url="./">
+    <meta name="wildbound-playtest-feedback" content="https://wildbound-playtest-feedback.felix13.chatgpt.site/api/feedback" data-version="1.2.343">
+    <meta name="wildbound-web-build" content="1.2.343" data-alpha-url="./">
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://wildbound-playtest-feedback.felix13.chatgpt.site; object-src 'none'; base-uri 'self'"
     />
-    <title>Wildbound — The Living Board · v1.2.340</title>
+    <title>Wildbound — The Living Board · v1.2.343</title>
     <link rel="stylesheet" href="src/wildbound.css">
     
     
@@ -502,6 +502,7 @@
           <details id="camp-session-actions" class="camp-session-actions" hidden><summary>Expedition actions</summary></details>
           <button class="small-button" type="button" data-web-feedback-open hidden>Send feedback</button>
           <button id="fullscreen-button" class="camp-fullscreen" role="switch" aria-checked="false"><span class="switch-art" aria-hidden="true"></span>Toggle fullscreen</button>
+          <button id="desktop-icon-open" class="small-button" type="button" aria-haspopup="dialog" hidden>Desktop shortcut icon</button>
           <div class="settings-display-columns">
             <section class="settings-option-card">
               <label class="check-row"><input id="cel-shading-toggle" type="checkbox" aria-describedby="cel-shading-help" /> Cel-shaded smoothing</label>
@@ -576,6 +577,14 @@
         </section>
       </div>
       <button id="close-settings" class="primary compact full">✓ &nbsp; DONE</button>
+      <dialog id="desktop-icon-picker" aria-labelledby="desktop-icon-heading">
+        <h2 id="desktop-icon-heading">Desktop shortcut icon</h2>
+        <div class="desktop-icon-grid" role="group" aria-label="Shortcut icons"></div>
+        <footer>
+          <p class="desktop-icon-status" role="status"></p>
+          <button type="button" class="small-button" autofocus>Done</button>
+        </footer>
+      </dialog>
     </dialog>
     <dialog id="web-feedback-dialog" aria-labelledby="web-feedback-title">
       <form>

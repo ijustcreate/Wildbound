@@ -8,7 +8,7 @@
   "background_color": "#142820",
   "icons": [
     {
-      "src": "../releases/1.2.340/assets/web-icons/golden-spiral-home.png",
+      "src": "../releases/1.2.343/assets/web-icons/golden-spiral-home.png",
       "sizes": "180x180",
       "type": "image/png"
     }
