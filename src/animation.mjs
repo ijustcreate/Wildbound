@@ -1,3 +1,4 @@
+import {portraitTouchCanvas} from './touch-controls.mjs';
 import {drawHappySparkles} from './brinebell-fiddle.mjs';
 import {drawMysteryDog} from './mystery-inc-art.mjs';
 import {enemyCombatAnimation} from './enemy-combat-animation.mjs';
@@ -177,6 +178,7 @@ export class Animator {
     actor=renderFallbackSkeleton(actor);
     actor=enemyCombatAnimation(actor,rigSubject(actor.sprite||actor.kind)?.data);
     const rig=rigSubject(actor.sprite||actor.kind);
+    if (rig?.draw === drawPlayer && portraitTouchCanvas(ctx.canvas)) actor = {...actor, portraitArmClarity:true};
     const headwear=rig?.draw===drawPlayer?headwearDrawSubject(this.liveHeadwearGame,actor):null;
     if(typeof actor.id==='string')actor={...actor,id:visualActorId(actor.id)};
     if((actor.sprite==='player'||actor.sprite?.startsWith('explorer')||!actor.kind)&&playerMotion.locomotionRevision>=1){
@@ -385,6 +387,7 @@ export class Animator {
           actor.greyhavenCostume,
           actor.easterCostume,
           isDefaultExplorer(actor),
+          !!actor.portraitArmClarity,
           actor.field?.cosmetics,
           (actor.inventory || [])
             .filter((i) => ITEMS[i?.type]?.relic)

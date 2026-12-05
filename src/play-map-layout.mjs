@@ -3,12 +3,32 @@ import {recordPlayHud,touchHudClearance} from './play-hud-bounds.mjs';
 
 const edge = 6;
 
-export function placePlayMap(renderer, width, height, mapWidth, mapHeight, {border=3, above=border, below=border}={}) {
-  const x = renderer.hudAnchor?.x ?? width - mapWidth - edge - border;
-  const y = renderer.hudAnchor?.y ?? Math.max(edge + above, height - touchHudClearance(renderer, height) - mapHeight - edge - below);
+export function touchMapDock(renderer, width, height) {
+  const canvas = renderer.canvas;
+  const doc = canvas?.ownerDocument;
+  if (renderer.splitChild || !doc?.body?.classList.contains('touch-input-playing')) return null;
+  const controls = doc.querySelector('.touch-controls:not([hidden])');
+  const pause = controls?.querySelector('.touch-pause:not([hidden])');
+  const actions = controls?.querySelector('.touch-actions:not([hidden])');
+  if (!pause || !actions) return null;
+  const view = canvas.getBoundingClientRect();
+  if (!view.width || !view.height) return null;
+  const ratio = height / view.height;
+  const top = Math.ceil((pause.getBoundingClientRect().bottom + 34 - view.top) * ratio) + 4;
+  const bottom = Math.floor((actions.getBoundingClientRect().top - 22 - view.top) * ratio);
+  const size = Math.min(65, bottom - top);
+  const badgeRight = doc.getElementById('pvp-safe-indicator')?.getBoundingClientRect().right;
+  const right = badgeRight > view.left ? Math.floor((badgeRight - view.left) * width / view.width) : width - edge;
+  return size >= 30 ? {top, right, size} : null;
+}
+
+export function placePlayMap(renderer, width, height, mapWidth, mapHeight, {border=3, above=border, below=border, dock=null}={}) {
+  const x = renderer.hudAnchor?.x ?? (dock?.right ?? width - edge) - mapWidth - border;
+  const touchClearance = touchHudClearance(renderer, height);
+  const y = renderer.hudAnchor?.y ?? dock?.top ?? Math.max(edge + above, height - touchClearance - mapHeight - edge - below);
   recordPlayHud(renderer, x - border, y - above, mapWidth + border * 2, mapHeight + above + below,'map');
   if (!renderer.hudAnchor && !renderer.splitChild) {
-    renderer.playHudMap = {left:x-border, right:x+mapWidth+border, top:y-above};
+    renderer.playHudMap = {left:x-border, right:x+mapWidth+border, top:y-above, bottom:y+mapHeight+below, docked:!!dock};
   }
   return {x, y};
 }
@@ -38,5 +58,11 @@ export function syncPlayMapOffset(play, renderer) {
   if (inset !== renderer.playHudMapOffset) {
     play.style.setProperty('--play-map-right-space', `${inset}px`);
     renderer.playHudMapOffset = inset;
+  }
+  const docked = renderer.playHudMap?.docked;
+  const dockBottom = docked ? Math.ceil(renderer.playHudMap.bottom * renderer.canvas.clientHeight / renderer.viewport.h) : 0;
+  if (dockBottom !== renderer.playHudMapDockBottom) {
+    play.style.setProperty('--touch-docked-map-bottom', dockBottom + 'px');
+    renderer.playHudMapDockBottom = dockBottom;
   }
 }

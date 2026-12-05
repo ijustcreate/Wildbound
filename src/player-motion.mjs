@@ -1085,6 +1085,19 @@ export function drawPlayer(
   const sharedBase=commonHumanoid&&!authoredHumanoidParts;
   const baseArt=sharedBase||approvedExplorer;
   const defaultCoat=baseArt&&!gear.chest;
+  const armAction=actor.portraitArmClarity?playerAction(actor):null;
+  if (defaultCoat && !authoredHumanoidParts && !boneArms && !gear.hand1 && !gear.hand2 &&
+      (armAction==='idle'||armAction==='walk'||armAction==='run')) {
+    // Separate the sleeve silhouettes from the coat at phone scale. The rig,
+    // depth order, and original arm swing still come from the animation.
+    const across = Math.cos((visualDirection ?? d) * Math.PI / 4);
+    for (const side of ['L', 'R']) {
+      const outward = side === 'L' ? -across : across;
+      p['shoulder'+side].x += outward * .3;
+      p['elbow'+side].x += outward * 1.4;
+      p['hand'+side].x += outward * 1.8;
+    }
+  }
   const sharedHead=sharedBase&&!naturalLook?.face?.startsWith('brinebell_')&&canFitHumanoidHead(actor,model,gear,headDirection);
   const indexedCrop=sharedHead&&naturalLook?.hair==='crop'&&!Object.keys(naturalLook.hairDesign||{}).length;
   const sharedBaseEyes=sharedHead&&(headDirection===0||headDirection===1||headDirection===7);

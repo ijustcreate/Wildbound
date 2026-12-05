@@ -42,6 +42,24 @@ test('the Homestead and Overlook flanks stay grassy as Frostmere snow reaches th
  assert.equal(wildLandsSurface(design,pool.x+pool.w/2,pool.y+pool.h/2),'water');
 });
 
+test('both stock Villas move the board onto a walkable rug left of the carpeted room',()=>{
+ const previous=globalThis.document;
+ try{
+  for(const browser of [false,true]){
+   if(browser)globalThis.document={};
+   else delete globalThis.document;
+   const source=defaultHouse();
+   const home=wildHomestead({wildLands:true,wildHomesteadSource:source});
+   const rug=home.furniture.find(f=>f.id==='homestead:board-rug');
+   assert.ok(rug&&home.board.x<WILD_HOMESTEAD.x);
+   assert.ok(rug.x<home.board.x&&rug.y<home.board.y&&rug.x+rug.w>home.board.x+home.board.w);
+   assert.ok(rug.y+rug.h>=home.board.y+home.board.h+24,'the rug extends out into the approach');
+   assert.ok(home.floors.some(f=>rug.x>=f.x&&rug.y>=f.y&&rug.x+rug.w<=f.x+f.w&&rug.y+rug.h<=f.y+f.h));
+   assert.ok(!source.furniture.some(f=>f.id===rug.id),'the authored house stays intact');
+  }
+ }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}
+});
+
 test('Wilds loads the active main-game house and leaves its saved library and draft intact',()=>{
  const old=globalThis.localStorage,design=defaultHouse();
  design.name='A saved custom house';
