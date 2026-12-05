@@ -1,0 +1,16 @@
+{
+  "name": "Wildbound",
+  "short_name": "Wildbound",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#142820",
+  "background_color": "#142820",
+  "icons": [
+    {
+      "src": "assets/web-icons/golden-spiral-home.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}
