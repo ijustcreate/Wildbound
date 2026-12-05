@@ -109,36 +109,41 @@ export function mountainHeight(d,x,y){
  return mountainTrail(x,y)?.height||0;
 }
 
-export function mountainDescentLaunch(d,p,mx,my){
+export function mountainDescentLaunch(d,p,mx,my,walkingReach=0){
  if(d.activeRoom||!d.wildLands||!inMountainBounds(p.x,p.y))return null;
  const height=mountainHeight(d,p.x,p.y);
  const intent=Math.hypot(mx,my);
  if(height<=20||intent<.24)return null;
  const ocean=MOUNTAIN_OCEAN_DESCENT;
- if(mx/intent>.72&&inside(MOUNTAIN_SUMMIT,p.x,p.y)&&Math.hypot(p.x-ocean.launch[0],p.y-ocean.launch[1])<=78)return ocean;
- const marked=MOUNTAIN_DESCENTS.find(link=>{
+ if(!walkingReach&&mx/intent>.72&&inside(MOUNTAIN_SUMMIT,p.x,p.y)&&Math.hypot(p.x-ocean.launch[0],p.y-ocean.launch[1])<=78)return ocean;
+ const marked=!walkingReach&&MOUNTAIN_DESCENTS.find(link=>{
   const [x,y]=link.launch,[lx,ly]=link.landing,vx=lx-x,vy=ly-y;
   return Math.hypot(p.x-x,p.y-y)<39&&height>mountainHeight(d,lx,ly)+20&&(mx*vx+my*vy)/(Math.hypot(vx,vy)*intent)>.56;
  });
  if(marked)return marked;
 
- // An ordinary jump along the trail stays ordinary. Cross a cliff only when
- // there is a lower surface with room to land directly ahead of the player.
+ // Keep jumps on the trail free, and commit to a fall as the player reaches its edge.
+ const reach=walkingReach||58;
  let crossedLedge=false;
  const dx=mx/intent,dy=my/intent;
- for(let distance=10;distance<=220;distance+=5){
+ for(let distance=Math.min(5,reach);distance<=2600;distance+=crossedLedge?12:Math.min(5,reach)){
   const x=p.x+dx*distance,y=p.y+dy*distance;
-  if(!mountainLand(x,y))return null;
+  if(!mountainLand(x,y)){
+   if(!crossedLedge||walkingReach&&distance<=reach)return null;
+   return {id:'nearby-trail-drop',landing:[x+dx*58,y+dy*58],duration:fallDuration(distance+58,height),water:true,walked:!!walkingReach};
+  }
   const below=mountainHeight(d,x,y),blocked=mountainTerrainBlocked(d,x,y,12);
   if(below>height+18)return null;
   if(crossedLedge&&!blocked&&below<height-20){
-   return {id:'nearby-trail-drop',landing:[x,y],duration:Math.max(.48,distance/190)};
+   return {id:'nearby-trail-drop',landing:[x,y],duration:fallDuration(distance,height-below),walked:!!walkingReach};
   }
   crossedLedge||=blocked||below<height-18;
-  if(!crossedLedge&&distance>=35)return null;
+  if(!crossedLedge&&distance+Math.min(5,reach)>reach)return null;
  }
  return null;
 }
+
+const fallDuration=(distance,drop)=>Math.min(3.3,Math.max(.48,Math.sqrt(drop/480)+distance/255));
 
 function descentLink(motion){
  if(motion.id===MOUNTAIN_OCEAN_DESCENT.id)return MOUNTAIN_OCEAN_DESCENT;
@@ -155,7 +160,9 @@ export function mountainDescentCorridor(d,p,x,y){
 
 export function beginMountainDescent(d,p,link){
  p.mountainDescent={id:link.id,x:p.x,y:p.y,z:mountainHeight(d,p.x,p.y),elapsed:0};
- if(link.id==='nearby-trail-drop')Object.assign(p.mountainDescent,{landing:link.landing,duration:link.duration});
+ if(link.id==='nearby-trail-drop')Object.assign(p.mountainDescent,{
+  landing:link.landing,duration:link.duration,water:!!link.water,walked:!!link.walked,
+ });
 }
 
 export function advanceMountainDescent(g,p,dt){
@@ -172,9 +179,9 @@ export function advanceMountainDescent(g,p,dt){
  p.moving=false;
  g.moveActor(p,dx,dy);
  const base=mountainHeight(d,p.x,p.y),landing=mountainHeight(d,x,y);
- const rise=link.water?110:39,fall=landing-motion.z;
- const absolute=link.water?motion.z+rise*t+(fall-rise)*t*t:motion.z+fall*t+Math.sin(t*Math.PI)*rise;
- const velocity=(link.water?rise+2*(fall-rise)*t:fall+Math.cos(t*Math.PI)*rise*Math.PI)/duration;
+ const rise=link.walked?0:link.id===MOUNTAIN_OCEAN_DESCENT.id?110:39,fall=landing-motion.z;
+ const absolute=motion.z+rise*t+(fall-rise)*t*t;
+ const velocity=(rise+2*(fall-rise)*t)/duration;
  const landed=t>=1&&Math.hypot(x-p.x,y-p.y)<=5;
  Object.assign(p,{jumpHeight:landed?0:Math.max(.01,absolute-base),jumpAge:motion.elapsed,
   jumpVelocity:landed?0:velocity,trainGround:base});

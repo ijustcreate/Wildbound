@@ -80,6 +80,23 @@ test('continuous soaking restores mana once and the ten-minute ward expires thro
  assert.equal(saves,2);
 });
 
+test('jumping into the Mage Garden pond plays one water landing splash',()=>{
+ const {g,p}=visitGarden(),sounds=[];
+ g.onSound=(sound,actor)=>{if(sound==='splash')sounds.push(actor);};
+ const splashes=()=>g.effects.filter(effect=>effect.particle==='jump-splash');
+ Object.assign(p,{x:GARDEN_POOL.x,y:GARDEN_POOL.y+80});
+ tick(g,{jump:true});tick(g,{},20);
+ assert.equal(splashes().length,0,'a dry landing produces no splash');
+ assert.deepEqual(sounds,[]);
+ jumpIntoPond(g,p);
+ assert.equal(splashes().length,1);
+ assert.equal(splashes()[0].x,p.x);
+ assert.equal(splashes()[0].y,p.y);
+ tick(g,{},5);
+ assert.equal(splashes().length,1,'staying in the pond does not repeat the landing');
+ assert.deepEqual(sounds,[p]);
+});
+
 test('leaving the real Wild Lands preview keeps the ward and its remaining duration',()=>{
  const {g,p}=visitGarden({persistent:false});jumpIntoPond(g,p);
  tick(g,{},105);

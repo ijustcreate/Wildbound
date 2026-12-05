@@ -1,4 +1,4 @@
-import {pixelPolygon} from './pixel-shapes.mjs';
+import {humanoidPolygon} from './pixel-shapes.mjs';
 import {skinPalette} from './human-head.mjs';
 import {mixGearColor} from './gear-art.mjs';
 
@@ -42,7 +42,7 @@ const coatHalfWidth=[5.7,4.9,3.7,4.9,5.7,4.9,3.7,4.9];
 
 const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
 const xy=({x,y})=>[x,y];
-const poly=(c,points,color)=>pixelPolygon(c,points.map(([x,y])=>({x,y})),color);
+const poly=(c,points,color)=>humanoidPolygon(c,points.map(([x,y])=>({x,y})),color);
 
 // Pose-local coordinates keep the art on the same joints through the whole gait.
 function axis(a,b){
@@ -92,6 +92,7 @@ export function drawDefaultExplorerTorso(c,p,d,skin,materials=explorerMaterials,
     poly(c,[at(-1.7,center-2.15),at(-1.7,center+2.15),at(.6,center+1.4),at(2.4,center),at(.1,center-1.5)],coat.deep);
     poly(c,[at(-1.1,center-1.75),at(-1.1,center+1.75),at(1.65,center)],gold);
     band(c,frame,2,end-.65,.65,.55,coat.deep,center);
+    band(c,frame,2.25,end-1.15,.28,.26,coat.light,center-.72);
   }
 
   // A wide, warm belt separates the teal jacket from the dark trousers.
@@ -101,6 +102,7 @@ export function drawDefaultExplorerTorso(c,p,d,skin,materials=explorerMaterials,
     const buckle=side?(d===2?-1.6:1.6):shift;
     band(c,frame,end-1.2,end+.95,1.05,1.05,leather.body,buckle);
     band(c,frame,end-1.1,end+.1,.65,.65,brass,buckle);
+    band(c,frame,end-.65,end-.05,.31,.31,leather.shadow,buckle);
   }
 }
 
@@ -127,8 +129,10 @@ export function drawDefaultExplorerArm(c,p,side,skin,part,materials=explorerMate
     band(c,lower,-.72,cuff+.48,1.95,1.75,ink);
     band(c,lower,-.7,cuff,1.45,1.16,near?sleeves.body:sleeves.shadow);
     band(c,lower,cuff-.7,cuff+.48,1.55,1.47,near?gold:leather.light);
+    band(c,lower,cuff-.68,cuff-.21,1.33,1.27,near?brass:leather.body);
     band(c,lower,cuff+.45,lower.length+1.15,1.52,1.25,ink);
     band(c,lower,cuff+.5,lower.length+.6,1.08,.93,near?tones.base:tones.shadow);
+    band(c,lower,lower.length-.2,lower.length+.55,.48,.37,near?tones.light:tones.base,-.42);
   }
 }
 
@@ -157,4 +161,5 @@ export function drawDefaultExplorerBoot(c,foot,toe,near,materials=explorerMateri
   poly(c,[[heelLeft+.45,y-3.2],[heelRight-.45,y-3.2],[heelRight,y-1.45],[frontRight,y-.25],[frontRight-.2,y+1.95],[frontLeft+.2,y+1.95],[frontLeft,y-.25],[heelLeft,y-1.45]],ink);
   poly(c,[[heelLeft+.65,y-2.7],[heelRight-.65,y-2.7],[heelRight-.5,y-.9],[frontRight-.55,y+.12],[frontRight-.55,y+1],[frontLeft+.55,y+1],[frontLeft+.55,y+.12],[heelLeft+.5,y-1]],near?leather.body:leather.shadow);
   poly(c,[mix(heel,front,.5),[frontRight-.65,y-.4],[frontRight-.55,y+.62],[frontLeft+.73,y+.62],[frontLeft+.65,y-.16]],near?leather.light:leather.body);
+  poly(c,[[frontLeft+.35,y+1.05],[frontRight-.35,y+1.05],[frontRight-.55,y+1.55],[frontLeft+.55,y+1.55]],leather.shadow);
 }

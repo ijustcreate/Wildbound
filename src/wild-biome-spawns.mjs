@@ -1,3 +1,5 @@
+import {wakeReedSharks,reedSharkTargets} from './reed-shark-encounters.mjs';
+import {reedShark} from './reed-shark-data.mjs';
 import {creatures} from './definitions.mjs';
 import {actorRadius} from './navigation.mjs';
 import {streamRegion} from './railway-stream.mjs';
@@ -5,6 +7,7 @@ import {nearestTrainTrack} from './train-track.mjs';
 import {WILD_LANDS_EXIT,WILD_LANDS_GATES,WILD_LANDS_STOPS,wildHash,wildLandsGround,wildLandsSurfaceAt} from './wild-lands-world.mjs';
 import {WILD_LANDS_SITES} from './wild-lands-content.mjs';
 import {coastalSiteSurface} from './wild-coastal-sites.mjs';
+import {brinebellClearing} from './brinebell-layout.mjs';
 import {WILD_HOMESTEAD,WILDS_OVERLOOK,inOverlookGround} from './overlook-maze-layout.mjs';
 import {PIRATE_SHIP_BERTH} from './pirate-ship.mjs';
 import {wildLandsPathAt} from './wild-lands-geography.mjs';
@@ -14,6 +17,7 @@ import {tideglassIntersects,tideglassSafePoint} from './tideglass-layout.mjs';
 import {stopCrabPincer} from './crab-pincer.mjs';
 import {wildHomesteadAt,wildHomesteadBackyardAt} from './wild-homestead-layout.mjs';
 import {inBayouGoblinHut} from './bayou-goblin-hut-layout.mjs';
+import {reedwatchSafePoint,reedwatchArenaAt,reedwatchSpawnAlternates} from './reedwatch-layout.mjs';
 import {MERLOCK_CAMP_AGGRO,MERLOCK_CAMP_WAKE,merlockCampGround,merlockCampOf,strollMerlockCamp} from './wild-merlock-camps.mjs';
 import {effectiveMerlockCamps} from './live-edit-spawns.mjs';
 import {interruptShoreGoblin} from './shore-goblin-state.mjs';
@@ -39,12 +43,14 @@ export const WILD_BIOME_GROUPS=Object.freeze(Object.fromEntries(Object.entries(b
 ])));
 
 const CELL=512,WAKE_NEAR=490,WAKE_FAR=940,SLEEP_DISTANCE=1660;
-const CHASE_RADIUS=365,MAX_LIVE=24,MAX_LOCAL=12,REGROW_TIME=480;
+// Streaming makes a habitat available well before a resident notices an explorer.
+const NOTICE_RADIUS=128, PURSUIT_RADIUS=208, CHASE_RADIUS=365;
+const MAX_LIVE=24,MAX_LOCAL=12,REGROW_TIME=480;
 const BOARD_ENCOUNTER='homestead-board-encounter';
 const roomKey=d=>d.activeRoom||'surface';
 const enabled=d=>d?.wildLands&&(!d.activeRoom||d.activeRoom==='caverns'||d.activeRoom==='shadow');
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-const onFoot=p=>p.hp>0&&!p.room&&!p.trainRide&&!p.pirateRide&&!p.broomMount&&!p.wingHover&&!p.swimming&&
+const onFoot=p=>p.hp>0&&!p.redwoodTier&&!p.brinebellBoat&&!p.room&&!p.trainRide&&!p.pirateRide&&!p.broomMount&&!p.wingHover&&!p.swimming&&
  !p.disconnected&&!p.lobbyDisconnected&&!p.unavailable&&!p.spectator;
 const collisionNeighbors=[[42,0],[-42,0],[0,42],[0,-42]];
 const runtimes=new WeakMap();
@@ -57,7 +63,7 @@ export function wildBiomeSafe(t,x,y,spawnKey){
   (d.wildStops||WILD_LANDS_STOPS).some(s=>Math.abs(x-s.x)<625&&Math.abs(y-(s.y-100))<420)||
   WILD_LANDS_GATES.some(s=>distance(s,point)<285)||
   WILD_LANDS_SITES.some(s=>!s.room&&distance(s,point)<(s.id==='hearth'?450:170))||
-  hogwartsEstateAt(x,y,300)||mossbellSafePoint(x,y)||moonveilSafePoint(x,y)||Boolean(coastalSiteSurface(x,y))||inOverlookGround(WILDS_OVERLOOK,x,y,100)||inBayouGoblinHut(x,y,235)||distance(PIRATE_SHIP_BERTH,point)<520||
+  brinebellClearing(x,y)||reedwatchSafePoint(x,y)||hogwartsEstateAt(x,y,300)||mossbellSafePoint(x,y)||moonveilSafePoint(x,y)||Boolean(coastalSiteSurface(x,y))||inOverlookGround(WILDS_OVERLOOK,x,y,100)||inBayouGoblinHut(x,y,235)||distance(PIRATE_SHIP_BERTH,point)<520||
   wildLandsGround(d,x,y)==='mountain'||tideglassIntersects(x-1,y-1,x+1,y+1)&&tideglassSafePoint(x,y);
 }
 
@@ -102,13 +108,13 @@ function fixedPlacement(g,t,plan,member,point,live){
  return collisionNeighbors.some(([dx,dy])=>!g.blocked(x+dx,y+dy,r));
 }
 
-function spawn(g,plan,member,point,record){
+function spawn(g,plan,member,point,record,healthScale=1){
  const {kind,key}=member,{x,y}=point,stats=creatures[kind]?.stats;
  if(!stats)return null;
  const enemy={
   id:g.nextId++,kind,skin:kind,group:kind==='slime'?key:plan.key,x,y,homeX:x,homeY:y,
   wildSpawnKey:key,wildSpawnBiome:plan.biome,wildSpawnRoom:roomKey(g.trainTest.design),
-  hp:stats.hp,maxHp:stats.hp,damage:stats.damage,speed:stats.speed,
+  hp:Math.round(stats.hp*healthScale),maxHp:Math.round(stats.hp*healthScale),damage:stats.damage,speed:stats.speed,
   state:'hunt',faceX:0,faceY:1,step:0,attack:0,cooldown:1.05,flash:0,dx:0,dy:0,timer:1,tacticTime:1.6,
   orbit:1,temperament:'patient',
  };
@@ -129,6 +135,7 @@ function spawn(g,plan,member,point,record){
   enemy.wildWolfPackSize=member.packSize;
   if(member.alpha){enemy.alpha=true;enemy.wildAlphaWolf=true;enemy.name='Alpha Wolf';}
  }
+ if(healthScale!==1)enemy.hp=enemy.maxHp=Math.round(stats.hp*healthScale);
  if(Number.isFinite(record?.hp))enemy.hp=Math.min(enemy.hp,Math.max(1,record.hp));
  g.enemies.push(enemy);
  return enemy;
@@ -287,6 +294,7 @@ export function tickWildBiomeSpawns(g){
   }
  }
  const active=new Set(live.map(e=>e.wildSpawnKey)),area=new Map(),room=roomKey(d);
+ wakeReedSharks(g,t,anchors,live,active,spawn,MAX_LIVE);
  if(!d.activeRoom)wakeMerlockCamps(g,t,anchors,live,active);
  if(live.length>=MAX_LIVE)return;
  for(const p of anchors){
@@ -309,7 +317,8 @@ export function tickWildBiomeSpawns(g){
   if(!member.newArrival&&!record?.home)return false;
   const invalid=runtime.invalid.get(member.key)||new Set();
   runtime.invalid.set(member.key,invalid);
-  const positions=record?.home?[record.home]:member.positions;
+  const sourcePositions=record?.home?[record.home]:member.positions;
+  const positions=d.activeRoom?sourcePositions:sourcePositions.flatMap(reedwatchSpawnAlternates);
   for(const [index,point] of positions.entries()){
    if(!record?.home&&invalid.has(index)||!anchors.some(p=>distance(p,point)<WAKE_FAR)||
       g.players.some(p=>p.hp>0&&distance(p,point)<WAKE_NEAR))continue;
@@ -341,17 +350,28 @@ export function tickWildBiomeSpawns(g){
 }
 
 export function wildBiomeTargets(g,enemy,targets){
- if(!enemy.wildSpawnKey)return targets;
+ if(reedShark(enemy.kind))return reedSharkTargets(g,enemy,targets.filter(onFoot));
+ if(enemy.reedwatchFighter)return targets.filter(p=>onFoot(p)&&reedwatchArenaAt(p.x,p.y,16));
+ const tier=enemy.redwoodTier||0;
+ if(tier||targets.some(p=>p.redwoodTier>0))targets=targets.filter(p=>(p.redwoodTier||0)===tier);
+ if(!enemy.wildSpawnKey&&!enemy.wildMountain)return targets;
  const t=g.trainTest,camp=merlockCampOf(enemy);
  const retaliation=enemy.wildRetaliation;
  if(retaliation){
   const attacker=targets.find(p=>p.id===retaliation.owner&&onFoot(p)&&distance(p,enemy)<CHASE_RADIUS);
-  if(attacker&&retaliation.until>g.time&&!wildBiomeSafe(t,attacker.x,attacker.y,enemy.wildSpawnKey))return [attacker];
+  if(attacker&&retaliation.until>g.time&&(enemy.wildMountain||!wildBiomeSafe(t,attacker.x,attacker.y,enemy.wildSpawnKey)))return [attacker];
   delete enemy.wildRetaliation;
  }
- const x=camp?.x??enemy.homeX,y=camp?.y??enemy.homeY,radius=camp?MERLOCK_CAMP_AGGRO:CHASE_RADIUS;
- return targets.filter(p=>onFoot(p)&&Math.hypot(p.x-x,p.y-y)<radius&&
-  !wildBiomeSafe(t,p.x,p.y,enemy.wildSpawnKey));
+ const x=camp?.x??enemy.homeX,y=camp?.y??enemy.homeY,territory=camp?MERLOCK_CAMP_AGGRO:CHASE_RADIUS;
+ const previous=enemy.wildAwareOf;
+ const visible=targets.filter(p=>{
+  if(!onFoot(p)||Math.hypot(p.x-x,p.y-y)>=territory)return false;
+  const radius=previous?.includes(p.id)?PURSUIT_RADIUS:NOTICE_RADIUS;
+  return (p.x-enemy.x)**2+(p.y-enemy.y)**2<radius*radius&&(enemy.wildMountain||!wildBiomeSafe(t,p.x,p.y,enemy.wildSpawnKey));
+ });
+ if(visible.length)enemy.wildAwareOf=visible.map(p=>p.id);
+ else if(previous)delete enemy.wildAwareOf;
+ return visible;
 }
 
 export function tickWildBiomeLeash(g,e,dt,targets){

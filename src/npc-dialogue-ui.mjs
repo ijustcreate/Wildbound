@@ -1,4 +1,5 @@
 import {npcDialogueView, npcDialogueAction} from './npc-quests.mjs';
+import {drawReedwatchActor} from './reedwatch-art.mjs';
 import {drawMysteryDog} from './mystery-inc-art.mjs';
 import {drawFlooHearth} from './floo-art.mjs';
 import {drawLagoonMermaid} from './lagoon-mermaid-art.mjs';
@@ -142,6 +143,14 @@ export function drawNpcDialoguePortraits(panel, g, p, animator) {
       drawFlooHearth(c,p.ui.flooInvite&&cameraSettings().reducedMotion?0:time,true);c.restore();continue;
     }
     if (!source) continue;
+    if(!player&&p.ui.reedwatch){
+      c.save();
+      c.translate(canvas.width/2,canvas.height-18);
+      c.scale(3.5,3.5);
+      drawReedwatchActor(c,{...source,x:0,y:0},time,{faceX:.65,faceY:1});
+      c.restore();
+      continue;
+    }
     if(!player&&p.ui.hogwartsCrystal){
       c.save();c.imageSmoothingEnabled=false;c.translate(canvas.width/2,180);c.scale(4,4);
       drawDivinationCrystalPortrait(c,time,cameraSettings());c.restore();continue;

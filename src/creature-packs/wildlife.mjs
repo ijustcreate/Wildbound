@@ -279,11 +279,12 @@ function makeRig(kind,spec){
 
 function paintWildlife(c,actor,time,model,suppliedPose){
   const kind=model.type,s=specs[kind];if(!s)return null;
+  if(kind==='sheep'&&actor.woolGrowth!=null)actor={...actor,woolGrowth:Math.round(Math.max(0,Math.min(1,actor.woolGrowth))*24)/24};
   if(kind==='jumping_spider')return drawSpider(c,{...actor,kind:'spider'},time,model,suppliedPose);
   if(kind==='fox_kit')return drawNightRig(c,{...actor,kind:'fox',sprite:'fox'},time,{...model,type:'fox'},suppliedPose);
   const action=actor.animationAction||actor.state,clip=model.clips[action]||model.clips[actor.moving?'run':'idle']||model.clips.idle;
   const frame=Number.isFinite(actor.playerFrame)?actor.playerFrame:Number.isFinite(actor.poseTime)?actor.poseTime*(clip.length-1):actor.moving?(actor.step||0)/14*clip.length:time*clip.fps;
-  const pose=suppliedPose||poseAt(model,model.clips[action]?action:actor.moving?'run':'idle',frame),d=facingIndex(actor.faceX,actor.faceY),p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)])),pal=model.palette,shape=model.shape,layers=[];
+  const pose=suppliedPose||poseAt(model,model.clips[action]?action:actor.moving?'run':'idle',frame),d=facingIndex(actor.faceX,actor.faceY),p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)])),pal=kind==='sheep'&&actor.blackWool?{...model.palette,body:'#55545a',shade:'#35373b',light:'#85818a',wool:'#65616a'}:model.palette,shape=model.shape,layers=[];
   const volume=(id,bone,rx,ry,rz,colors=pal,markings)=>layers.push({id,bone,bones:[bone],depth:p[bone]?.depth||0,fn:()=>pixelVolume(c,pose[bone],rx,ry,rz,d,colors,markings)});
   const line=(id,bones,points,color,width)=>layers.push({id,bone:bones[0],bones,depth:points[0].depth,fn:()=>pixelLine(c,points[0],points[1],color,width)});
   if(kind==='golden_retriever'){
@@ -519,9 +520,9 @@ function paintWildlife(c,actor,time,model,suppliedPose){
     }
   }else{
     for(const side of ['L','R'])for(const pair of [['shoulder','elbow'],['elbow','frontPaw'],['hip','knee'],['knee','rearPaw']]){const a=pair[0]+side,b=pair[1]+side;if(p[a]&&p[b])line(a,[a,b],[p[a],p[b]],pal.outline,shape.legWidth+1);}
-    if(p.pelvis)volume(kind==='sheep'?'woolly oval body':'body','pelvis',shape.bodyWidth,shape.bodyLength,shape.bodyHeight);
+    if(p.pelvis){const trim=kind==='sheep'?.68+.32*(actor.woolGrowth??shape.woolGrowth??1):1;volume(kind==='sheep'?'woolly oval body':'body','pelvis',shape.bodyWidth*trim,shape.bodyLength*trim,shape.bodyHeight*trim);}
     if(kind==='golden_retriever'&&p.neck)volume('connected golden neck ruff','neck',5.5,5,6.2,{...pal,body:pal.mane,light:'#f4d88b',shade:pal.body,outline:pal.body});
-    if(p.chest)volume('chest','chest',shape.bodyWidth*.72,6,shape.bodyHeight*.76,{...pal,body:pal.light,light:pal.light});
+    if(p.chest)volume('chest','chest',shape.bodyWidth*(kind==='sheep'?.43+.29*(actor.woolGrowth??shape.woolGrowth??1):.72),6,shape.bodyHeight*(kind==='sheep'?.45+.31*(actor.woolGrowth??shape.woolGrowth??1):.76),{...pal,body:pal.light,light:pal.light});
     if(kind==='squirrel'&&p.chest){
       volume('warm cream chest bib','chest',shape.bodyWidth*.56,3.4,shape.bodyHeight*.65,{...pal,body:pal.belly,light:'#f3e7ce',shade:pal.muzzle,outline:pal.body});
       if(p.head&&[0,1,2,6,7].includes(d))layers.push({id:'cream squirrel cheeks',bone:'head',bones:['head'],depth:p.head.depth+.06,fn:()=>{
@@ -613,11 +614,13 @@ function paintWildlife(c,actor,time,model,suppliedPose){
       for(const side of ['L','R'])if(p['horn'+side])line('brow horn '+side,['head','horn'+side],[p.head,p['horn'+side]],pal.horn,2);
     }
     if(kind==='sheep'){
+      const growth=Math.max(0,Math.min(1,actor.woolGrowth??shape.woolGrowth??1));
+      const coat=growth<.05?{...pal,wool:'#c9b5a3',light:'#ead4bc',body:'#b4a18f'}:pal;
       // One continuous fleece mass carries the silhouette; a few edge scallops
       // describe wool without dotting the full body.
-      volume('full rounded fleece mantle','pelvis',shape.bodyWidth*1.24,shape.bodyLength*1.02,shape.bodyHeight*1.12,{...pal,body:pal.wool,light:pal.light,shade:pal.body,outline:pal.outline});
-      volume('connected fleece shoulders','chest',shape.bodyWidth*1.04,6.6,shape.bodyHeight*.94,{...pal,body:pal.wool,light:pal.light,shade:pal.body,outline:pal.outline});
-      for(let i=0;i<5;i++){
+      volume('full rounded fleece mantle','pelvis',shape.bodyWidth*(.68+.96*growth),shape.bodyLength*(.83+.19*growth),shape.bodyHeight*(.56+1.04*growth),{...coat,body:coat.wool,light:coat.light,shade:coat.body,outline:pal.outline});
+      volume('connected fleece shoulders','chest',shape.bodyWidth*(.55+.85*growth),5+1.6*growth,shape.bodyHeight*(.52+.78*growth),{...coat,body:coat.wool,light:coat.light,shade:coat.body,outline:pal.outline});
+      for(let i=0;i<Math.round(growth*5);i++){
         const t=(i-2)/2,center=projectPoint([pose.pelvis[0]+t*shape.bodyWidth*.8,pose.pelvis[1]+2,pose.pelvis[2]+shape.bodyHeight*.55],d);
         layers.push({id:'fleece scallop '+i,bone:'pelvis',bones:['pelvis'],depth:center.depth+.15,fn:()=>{
           c.fillStyle=pal.shade;c.fillRect(Math.round(center.x)-2,Math.round(center.y),5,3);
@@ -723,7 +726,9 @@ export const wildlifeMotionLoading = creatureMotionLoader({
   },
 });
 // Direct library imports (scripts and tests) keep their synchronous rig API.
-if (!globalThis.window?.wildboundBoot) await Promise.all(wildlifeMotionLoading.all());
+if (typeof WILDBOUND_WEB_BUNDLE === 'undefined' && !globalThis.window?.wildboundBoot) {
+  await Promise.all(wildlifeMotionLoading.all());
+}
 function validateModel(kind,m){const baseline=models[kind];if(!baseline||m?.type!==kind||!m.joints||!m.palette||!m.shape||!m.clips)return false;for(const [name,j]of Object.entries(baseline.joints))if(!m.joints[name]||!Array.isArray(m.joints[name].position)||m.joints[name].position.length!==3||m.joints[name].position.some(v=>!Number.isFinite(v)))return false;return Object.values(m.visibility||{}).every(v=>Array.isArray(v)&&v.length===8&&v.every(x=>typeof x==='boolean'));}
 function defaultFor(kind){return()=>clone(models[kind]);}
 function replaceFor(kind){return model=>{

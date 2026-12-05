@@ -3,6 +3,10 @@ contextBridge.exposeInMainWorld("desktop", {
   version: process.argv.find(arg => arg.startsWith('--wildbound-version='))?.slice('--wildbound-version='.length),
   preview: process.argv.includes('--preview'),
   testMode: process.argv.includes("--wildbound-test"),
+  shortcutIcons: process.argv.includes('--wildbound-shortcut-icons') ? {
+    list: () => ipcRenderer.invoke('shortcut-icons-list'),
+    apply: id => ipcRenderer.invoke('shortcut-icons-apply', id),
+  } : undefined,
   reportDiagnostics: (data) => ipcRenderer.send('live-diagnostics', data),
   loadProjectRigs: () => ipcRenderer.invoke('project-rigs-load'),
   saveProjectRigs: (data) => ipcRenderer.invoke('project-rigs-save', data),
@@ -32,6 +36,10 @@ contextBridge.exposeInMainWorld("desktop", {
   worldPackAssets:id=>ipcRenderer.invoke('world-pack-assets',id),
   importWorldPack:()=>ipcRenderer.invoke('world-packs-import'),
   fullscreen: () => ipcRenderer.invoke("fullscreen"),
+  onNativeGamepads: callback => {
+    ipcRenderer.on('native-gamepads', (_event, pads) => callback(pads));
+    ipcRenderer.send('native-gamepads-ready');
+  },
   claimController: (key) => ipcRenderer.invoke("controller-claim", key),
   releaseController: (key) => ipcRenderer.invoke("controller-release", key),
   nothingDesktop: {

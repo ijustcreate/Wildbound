@@ -1090,7 +1090,14 @@ dialog h2 {
   background: #162921;
   pointer-events: auto;
 }
-#hero-overlays .split-player-pane > .hero-panel {
+.split-player-pane.split-inventory-dock {
+  background: transparent;
+  pointer-events: none;
+}
+.split-inventory-dock .hero-panel.inventory-workbench:not(.inventory-tight) .inventory-window .item-grid {
+  grid-template-rows: repeat(4, minmax(0, 1fr)) !important;
+}
+#hero-overlays .split-player-pane:not(.split-inventory-dock) > .hero-panel {
   border-radius: 0 !important;
   box-shadow: none !important;
   outline: none !important;

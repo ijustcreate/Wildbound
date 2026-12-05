@@ -39,13 +39,15 @@ export function snapshot(g, {combatPresentation = false} = {}) {
     const { players, readyAt, ...placement } = state.pocketConsole;
     state.pocketConsole = placement;
   }
-  if (state.players?.some(actor => actor.levelUp || actor.nothingMoonwalk)) {
+  if (state.players?.some(actor => actor.levelUp || actor.nothingMoonwalk || actor.resurrectionLightAt != null)) {
     state.players = state.players.map(actor => {
       const transientWalk = actor.nothingMoonwalk && !combatPresentation;
       const transientLevel = actor.levelUp && !(combatPresentation && activeLevelUp(actor, g.time));
-      if (!transientWalk && !transientLevel) return actor;
+      const transientResurrection = actor.resurrectionLightAt != null && (!combatPresentation || g.time-actor.resurrectionLightAt >= 1.8);
+      if (!transientWalk && !transientLevel && !transientResurrection) return actor;
       const player = { ...actor };
       if (transientLevel) delete player.levelUp;
+      if (transientResurrection) delete player.resurrectionLightAt;
       if (transientWalk) {
         Object.assign(player, { x: actor.nothingMoonwalk.x, y: actor.nothingMoonwalk.y, moving: false, walking: false, movementGait: 'idle' });
         delete player.nothingMoonwalk;
@@ -102,6 +104,7 @@ export function cleanInput(input) {
         "quidditchBall",
         "trap",
         "interact",
+        "resurrect",
         "potion",
         "block",
         "inventory",

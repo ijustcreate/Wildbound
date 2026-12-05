@@ -1,5 +1,21 @@
 import {SLOTS} from './items.mjs';
 
+// Shop and dialogue panels use physical directions independently of remapped
+// gameplay actions. Stick movement belongs to the same menu while it is open.
+export function npcPanelPadInput(pad){
+ const pressed=index=>!!pad.buttons[index]?.pressed;
+ const [x=0,y=0]=pad.axes;
+ const vertical=pressed(12)||pressed(13)||!pressed(14)&&!pressed(15)&&Math.abs(y)>=Math.abs(x);
+ const dpad=pressed(12)||pressed(13)||pressed(14)||pressed(15);
+ return {
+  next:pressed(15)||!dpad&&!vertical&&x>.5,prev:pressed(14)||!dpad&&!vertical&&x<-.5,
+  up:pressed(12)||!dpad&&vertical&&y<-.5,down:pressed(13)||!dpad&&vertical&&y>.5,
+  panel:pressed(4)||pressed(5),use:pressed(0),close:pressed(1),interact:pressed(3),
+  offhand:pressed(3)&&!pressed(6),sockets:pressed(3)&&pressed(6),
+  store:pressed(2)&&!pressed(6),dropOne:pressed(2)&&pressed(6),pick:pressed(10),salvage:pressed(7),
+ };
+}
+
 // Panel ownership is captured when opened, not inherited from global DOM focus.
 export function playerInput(players,p,inputs){
  if(players.find(q=>q.device===p.device)!==p)return {};

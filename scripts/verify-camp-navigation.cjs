@@ -15,7 +15,7 @@ app.whenReady().then(async()=>{
    const step=()=>ctx.inputFrame(),release=()=>{pads.forEach(p=>{p.axes.fill(0);p.buttons.forEach(b=>{b.pressed=false;b.value=0})});step()},press=(i,b)=>{release();pads[i].buttons[b]={pressed:true,value:1};step()};
    const d=document.querySelector('#settings-dialog'),id=()=>document.activeElement.id;
    for(const screen of ['lobby','play'])for(const index of [0,1]){
-    const confirm=index===1?1:0,back=index===1?0:1;
+    const confirm=0,back=1;
     g.phase=screen;g.openingBoard=false;ctx.show(screen);release();press(index,9);release();
     assert(d.open&&d.dataset.ownerDevice==='pad:'+index,'Controller owns Start menu '+screen+' '+index);
     press(index,12);assert(document.activeElement.dataset.settingsTab==='display','Up reaches active tab '+screen+' '+index);

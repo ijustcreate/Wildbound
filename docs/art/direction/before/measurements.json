@@ -1,0 +1,38 @@
+{
+  "forest": {
+    "camera": {
+      "x": 620,
+      "y": 550,
+      "zoom": 1
+    },
+    "width": 962,
+    "height": 642,
+    "medianMs": 15.900000005960464,
+    "p95Ms": 19.900000005960464,
+    "frames": 45
+  },
+  "great-hall": {
+    "camera": {
+      "x": 16678,
+      "y": 5532,
+      "zoom": 1
+    },
+    "width": 962,
+    "height": 642,
+    "medianMs": 4.299999982118607,
+    "p95Ms": 24.099999994039536,
+    "frames": 45
+  },
+  "halloween-town": {
+    "camera": {
+      "x": 7875,
+      "y": 5090,
+      "zoom": 1
+    },
+    "width": 962,
+    "height": 642,
+    "medianMs": 18.5,
+    "p95Ms": 21.19999998807907,
+    "frames": 45
+  }
+}

@@ -73,4 +73,4 @@ function reserveBuildVersion(root, sourceVersion) {
   }
 }
 
-module.exports = { reserveBuildVersion };
+module.exports = { parseVersion, compareVersions, reserveBuildVersion };

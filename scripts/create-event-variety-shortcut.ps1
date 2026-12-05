@@ -10,7 +10,7 @@ $shell = New-Object -ComObject WScript.Shell
 $shortcut = $shell.CreateShortcut($shortcutPath)
 $shortcut.TargetPath = $launcher
 $shortcut.WorkingDirectory = $root
-$shortcut.IconLocation = "$(Join-Path $root 'assets\wildbound-icon.ico'),0"
+$shortcut.IconLocation = "$(Join-Path $root 'assets\desktop-icons\golden-spiral.ico'),0"
 $shortcut.Description = 'Wildbound Varied Events test build: saved encounter coverage and held-Jump wing hover; normal saves'
 $shortcut.Save()
 $verified = $shell.CreateShortcut($shortcutPath)

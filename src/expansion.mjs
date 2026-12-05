@@ -84,6 +84,9 @@ export function structureBlocked(g,x,y,r=8,canOpenDoors=false,footOffset=14,elev
  if(candidates?.walls?.some(w=>!(clearsFence&&w.kind==='fence')&&!(w.kind==='window'&&w.broken&&!w.sectionDamage&&(projectile||elevation>=10))&&sectionBlocked(w,x,y,r)))return true;
  if(!canOpenDoors&&candidates?.doors?.some(d=>!(clearsFence&&d.kind==='gate')&&!d.open&&sectionBlocked(d,x,y,r)))return true;
  return !!candidates?.furniture?.some(f=>{
+  // Brinebell registers props for damage and editing. Its walkable decor
+  // and open Floo arch must not gain a second, solid rectangle here.
+  if(f.brinebellPart&&f.solid===false)return false;
   if(f.wallMounted||f.kind==='rug'||f.kind==='wall_clock'||!sectionBlocked(f,x,y,r))return false;
   if(f.kind==='plant')return indoorPlantBlocked(g.house,f,x,y,r);
   const height=furnitureHeight(f);

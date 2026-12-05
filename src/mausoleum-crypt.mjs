@@ -1,3 +1,4 @@
+import {drawResurrectionPrompt} from './resurrection-presentation.mjs';
 import {mitigatedHit} from './combat-fairness.mjs';
 import {applyZombieBite,resolveHardcoreDeath} from './hardcore-characters.mjs';
 import {drawItem} from './item-art.mjs';
@@ -556,7 +557,7 @@ export function drawMausoleumRoom(c, g, p, d, camera, animator = null,view=UNDER
       const draw=()=>animator.draw(c,{...actor,room:d.id,...(boss?{kind:'skeleton',sprite:'skeleton',equipment:{hand1:'crypt_flame_sword',hand2:'coffin_lid_shield'}}:{}),sprite:boss?'skeleton':actor.cryptEnemy?actor.kind:'player'},time,size);
       if(actor.corpseCleanup)drawCorpseCleanup(c,actor,actor,size,draw);
       else draw();
-      if(!actor.cryptEnemy)drawActorLevelUp(c,g,actor,actor.x,actor.y-(actor.jumpHeight||0));
+      if(!actor.cryptEnemy){drawActorLevelUp(c,g,actor,actor.x,actor.y-(actor.jumpHeight||0));drawResurrectionPrompt(c,g,actor,actor.x,actor.y);}
     }
   }
   const runtime=s.worldRuntime||{};

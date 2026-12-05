@@ -242,17 +242,17 @@ async function playtest(){
  check(saved.position.board[chessIndex('e4')]==='P','The pawn stayed on e4 after reopen.');
  const pad=(index)=>({index:0,axes:[0,0],buttons:Array.from({length:17},(_,i)=>({pressed:i===index}))});
  const press=index=>{
-  dialog.stepWildboundChessController(pad(index),[],{confirm:1,back:0});
-  dialog.stepWildboundChessController(pad(-1),[],{confirm:1,back:0});
+  dialog.stepWildboundChessController(pad(index),[],{confirm:0,back:1});
+  dialog.stepWildboundChessController(pad(-1),[],{confirm:0,back:1});
  };
  press(5);press(5);press(5);
  check(document.activeElement===button(dialog,'New game'),'Virtual Switch shoulders reach the New game control.');
- press(1);
+ press(0);
  await chessPopupCapture('07c-chess-rivals');
  press(15);press(15);
  check(document.activeElement.dataset.level==='2','Virtual Switch D-pad moves between AI rivals.');
- press(1);
- press(1);press(12);press(12);press(1);
+ press(0);
+ press(0);press(12);press(12);press(0);
  check(hero.field.wildboundChess.level===2&&hero.field.wildboundChess.moves.length===1,'Virtual Switch confirm and D-pad moved e2 to e4 at the hardest tier.');
  const position=new WildboundChess(hero.field.wildboundChess).position;
  check(chooseChessMove(position,2)?.from>=0,'Hardest rival has a legal response.');
@@ -261,7 +261,7 @@ async function playtest(){
  check(window.holidayChessQa.insideViewport,'The chess popup stays inside the viewport after compact resize.');
  check(window.holidayChessQa.portraitVisible&&dialog.querySelector('.wb-chess-rival-details strong').textContent==='Morrow',
   'The switched Grandmaster portrait remains visible after compact resize.');
- press(0);await new Promise(resolve=>nextFrame(resolve));
+ press(1);await new Promise(resolve=>nextFrame(resolve));
  check(!dialog.open,'Virtual Switch back closed chess.');
  const threatGame=new WildboundChess();
  for(const [from,to] of [['e2','e4'],['d7','d5']])threatGame.move({from:chessIndex(from),to:chessIndex(to)});
@@ -283,10 +283,10 @@ async function playtest(){
  await chessPopupCapture('07e-chess-threats');
  press(4);
  check(document.activeElement===threatToggle,'Virtual Switch shoulder navigation reaches Show threats.');
- press(1);
+ press(0);
  check(threatToggle.getAttribute('aria-pressed')==='false'&&tilePixel()!=='171,76,81','Virtual Switch confirm turns off the threat marker.');
- press(1);
- press(0);await new Promise(resolve=>nextFrame(resolve));
+ press(0);
+ press(1);await new Promise(resolve=>nextFrame(resolve));
  use('canopy_chess_set');
  dialog=document.querySelector('#wildbound-chess');
  check(button(dialog,'Show threats').getAttribute('aria-pressed')==='true','Show threats stays enabled when the saved board reopens.');

@@ -14,7 +14,7 @@ export function drawHouseFloor(c,h){
  if(!h?.floors?.length)return;
  const key=floorKey(h);let cached=floors.get(h);
  if(!cached||cached.key!==key){
-  const x=Math.max(0,Math.floor(Math.min(...h.floors.map(r=>r.x)))),y=Math.max(0,Math.floor(Math.min(...h.floors.map(r=>r.y))));
+  const x=Math.floor(Math.min(...h.floors.map(r=>r.x))),y=Math.floor(Math.min(...h.floors.map(r=>r.y)));
   const w=Math.min(1600,Math.ceil(Math.max(...h.floors.map(r=>r.x+r.w))-x)),height=Math.min(1600,Math.ceil(Math.max(...h.floors.map(r=>r.y+r.h))-y));
   if(typeof document==='undefined'){paintFloor(c,h,x,y,w,height);return;}
   const canvas=document.createElement('canvas');canvas.width=w;canvas.height=height;const cc=canvas.getContext('2d');cc.translate(-x,-y);paintFloor(cc,h,x,y,w,height);

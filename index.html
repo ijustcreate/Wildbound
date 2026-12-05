@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'"
@@ -43,6 +43,7 @@
     <link rel="stylesheet" href="src/live-edit.css" />
     <link rel="stylesheet" href="src/web-feedback.css" />
     <link rel="stylesheet" href="src/twilight-reality.css" />
+    <link rel="stylesheet" href="src/touch-controls.css" />
   </head>
   <body>
     <div id="loading">
@@ -493,6 +494,7 @@
           <details id="camp-session-actions" class="camp-session-actions" hidden><summary>Expedition actions</summary></details>
           <button class="small-button" type="button" data-web-feedback-open hidden>Send feedback</button>
           <button id="fullscreen-button" class="camp-fullscreen" role="switch" aria-checked="false"><span class="switch-art" aria-hidden="true"></span>Toggle fullscreen</button>
+          <button id="desktop-icon-open" class="small-button" type="button" aria-haspopup="dialog" hidden>Desktop shortcut icon</button>
           <div class="settings-display-columns">
             <section class="settings-option-card">
               <label class="check-row"><input id="cel-shading-toggle" type="checkbox" aria-describedby="cel-shading-help" /> Cel-shaded smoothing</label>
@@ -537,6 +539,10 @@
           <label class="check-row"><input id="pvp-toggle" type="checkbox"> PvP · players can damage each other</label>
         </section>
         <section id="settings-controls" class="settings-panel" role="tabpanel" data-settings-panel="controls" hidden>
+          <div id="touch-input-option" hidden>
+            <label class="field-label" for="touch-input-mode">ON-SCREEN CONTROLS</label>
+            <select id="touch-input-mode"><option value="auto">Automatic (touch screens)</option><option value="on">On</option><option value="off">Off</option></select>
+          </div>
           <div class="panel-title">CONTROLS</div>
           <label class="field-label" for="controller-layout">CONTROLLER LAYOUT</label>
           <select id="controller-layout"><option value="default">Default</option><option value="alternate">Alternate</option><option value="custom">Custom</option></select>
@@ -558,6 +564,14 @@
         </section>
       </div>
       <button id="close-settings" class="primary compact full">✓ &nbsp; DONE</button>
+      <dialog id="desktop-icon-picker" aria-labelledby="desktop-icon-heading">
+        <h2 id="desktop-icon-heading">Desktop shortcut icon</h2>
+        <div class="desktop-icon-grid" role="group" aria-label="Shortcut icons"></div>
+        <footer>
+          <p class="desktop-icon-status" role="status"></p>
+          <button type="button" class="small-button" autofocus>Done</button>
+        </footer>
+      </dialog>
     </dialog>
     <dialog id="web-feedback-dialog" aria-labelledby="web-feedback-title">
       <form>

@@ -32,8 +32,8 @@ export const houseSurfaceLift=f=>surfaceHeights[f.kind]||8;
 
 export function houseFurnitureProjection(f){
   const turn=houseFurnitureTurn(f), sideways=turn%2;
-  const w=Math.max(8,Math.min(192,Math.round(sideways?f.h:f.w)));
-  const d=Math.max(8,Math.min(192,Math.round(sideways?f.w:f.h)));
+  const w=Math.max(8,Math.min(1024,Math.round(sideways?f.h:f.w)));
+  const d=Math.max(8,Math.min(1024,Math.round(sideways?f.w:f.h)));
   return {turn,w,d,scaleX:f.w/(sideways?d:w),scaleY:f.h/(sideways?w:d)};
 }
 

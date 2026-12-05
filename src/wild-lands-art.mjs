@@ -28,6 +28,8 @@ import {drawCastleMapMark} from './wild-castle-exterior.mjs';
 import {WILD_SLIME_HOLLOW} from './wild-slime-hollow-site.mjs';
 import {MOONVEIL_CIRCLE} from './wild-runic-sanctuary-site.mjs';
 import {coastalSiteIntersects} from './wild-coastal-sites.mjs';
+import {brinebellSurface,brinebellRoadAt,brinebellClearing} from './brinebell-layout.mjs';
+import {inReedwatch} from './reedwatch-layout.mjs';
 import {drawMermaidLagoonMap,mermaidLagoonGroundTone,mermaidLagoonWaterTone} from './wild-mermaid-lagoon.mjs';
 import {drawSkullRockMap,skullRockGround} from './wild-skull-rock.mjs';
 import {wildLandsTop} from './wild-north-geography.mjs';
@@ -101,14 +103,15 @@ export function nativeWaterRuns(d,x,y){
  const mountain=x+32>MOUNTAIN_BOUNDS.left&&x<MOUNTAIN_BOUNDS.right&&y+32>MOUNTAIN_BOUNDS.top&&y<MOUNTAIN_BOUNDS.bottom;
  const tideglass=!d.activeRoom&&tideglassIntersects(x,y,x+32,y+32)?tideglassEdge(x+16,y+16):-Infinity;
  const castle=!d.activeRoom&&castleMoatIntersects(x-4,y-4,x+36,y+36);
- const coastal=!d.activeRoom&&coastalSiteIntersects(x-4,y-4,x+36,y+36);
+ const coastal=!d.activeRoom&&(coastalSiteIntersects(x-4,y-4,x+36,y+36)||brinebellClearing(x+16,y+16)||brinebellSurface(x+16,y+16));
  const woodland=d.activeRoom?undefined:eastWoodlandUniformTile(x,y);
- if(!mountain&&!castle&&!coastal){
+ const reedwatch=!d.activeRoom&&inReedwatch(x+16,y+16,24);
+ if(!mountain&&!castle&&!coastal&&!reedwatch){
   if(woodland==='grass'||woodland===undefined&&tideglass>42)return {x,y,wet:[],shallow:[],shore:[]};
   if(!paved&&woodland==='water')return {x,y,wet:[[x,y,32,32]],shallow:[],shore:[]};
  }
  const greywake=x+32>GREYWAKE_SHORE_BOUNDS.left&&x<GREYWAKE_SHORE_BOUNDS.right&&y+32>GREYWAKE_SHORE_BOUNDS.top&&y<GREYWAKE_SHORE_BOUNDS.bottom;
- if(!paved&&!d.activeRoom&&!mountain&&!greywake&&!coastal&&tideglass<-132&&!d.wildStops?.some(s=>Math.abs(x+16-s.x)<612&&y+32>s.y-390&&y<s.y+100)){
+ if(!paved&&!d.activeRoom&&!mountain&&!greywake&&!coastal&&!reedwatch&&tideglass<-132&&!d.wildStops?.some(s=>Math.abs(x+16-s.x)<612&&y+32>s.y-390&&y<s.y+100)){
   const uniform=sketchUniformSurfaceTile(x,y);
   if(uniform)return {x,y,wet:uniform==='grass'?[]:[[x,y,32,32]],shallow:uniform==='shallow'?[[x,y,32,32]]:[],shore:[]};
  }
@@ -198,6 +201,7 @@ function coastalSiteTone(d,x,y,surface){
 }
 function floorColor(d,x,y,detail=false,map=false,dry=false){
  const water=dry?'grass':wildLandsSurface(d,x,y);
+ if(!d.activeRoom&&water==='grass'&&brinebellRoadAt(x,y))return '#b1a07b';
  const coastal=coastalSiteTone(d,x,y,water);if(coastal)return coastal;
  if(water==='water'&&!d.activeRoom&&castleSurface(x,y)==='water')return castleMoatTone(x,y);
  if(water==='grass'&&!d.activeRoom){
@@ -504,7 +508,7 @@ function drawMossbellMapMark(c){
 }
 export function drawWildLandsLandmarks(c,t,bounds,g=null,twilight=!!g&&inTwilightReality(g)){
  const d=t.design;if(!d.activeRoom){if(!g)drawWildLandsCrossings(c,d,bounds);drawCemeteryFence(c,bounds);}if(d.activeRoom){
-  drawPortal(c,{...WILD_LANDS_EXIT,color:d.activeRoom==='shadow'?'#aa55ff':'#66c6d7'},t.time,'');drawExplorationSites(c,t,bounds,!!g&&(t.viewZoom||1)>=.3&&!t.wildLandsOverview);return;
+  if(!g)drawWildLandsGatePortals(c,t,bounds,twilight);drawExplorationSites(c,t,bounds,!!g&&(t.viewZoom||1)>=.3&&!t.wildLandsOverview);return;
  }
  if(g&&(t.viewZoom||1)>=.26){
   drawJungleApproachGround(c,bounds);
@@ -512,6 +516,14 @@ export function drawWildLandsLandmarks(c,t,bounds,g=null,twilight=!!g&&inTwiligh
  }
  if((t.viewZoom||1)<.3&&railwayStream(t)){const image=streamImage(t,'landmarks','landmarks:'+(t.destructionRevision||0),{size:1200,height:720,span:d.width,x:0,y:0,damaged:t.damagedBuildings||[]},40);if(image)c.drawImage(image,0,0,d.width,d.height);}else drawWildBuildingGround(c,d,bounds,g);
  drawExplorationSites(c,t,bounds,!!g&&(t.viewZoom||1)>=.3&&!t.wildLandsOverview);
+ if(!g)drawWildLandsGatePortals(c,t,bounds,twilight);
+}
+export function drawWildLandsGatePortals(c,t,bounds,twilight){
+ const d=t.design;
+ if(d.activeRoom){
+  drawPortal(c,{...WILD_LANDS_EXIT,color:d.activeRoom==='shadow'?'#aa55ff':'#66c6d7'},t.time,'');
+  return;
+ }
  for(const gate of WILD_LANDS_GATES){if(gate.id===HOLLOW_ROOM||twilight&&gate.id==='shadow'||gate.x<bounds.left-200||gate.x>bounds.right+200||gate.y<bounds.top-200||gate.y>bounds.bottom+200)continue;
   c.save();c.translate(gate.x,gate.y);c.scale(1.55,1.55);drawPortal(c,{x:0,y:0,color:gate.id==='shadow'?'#aa55ff':'#66c6d7',closing:null},t.time,'');c.restore();
   c.save();c.font='14px system-ui';c.fillStyle='#ead9b0';c.textAlign='center';c.fillText(gate.name,gate.x,gate.y+30);c.restore();

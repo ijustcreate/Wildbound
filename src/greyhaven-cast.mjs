@@ -17,6 +17,7 @@ import {castleInteriorBlocked, castleStory, toCastleWorld} from './wild-castle.m
 const mim = {id: 'greyhaven-mim', name: 'Madam Mim', title: 'Greyhaven’s rival spellwright',
   story: 3, x: 480, y: 288, faceX: 0, faceY: 1};
 
+import {takeStableHorse} from './greyhaven-free-riding.mjs';
 export const GREYHAVEN_CAST = [mim, ...greyhavenStableProfiles, ...greyhavenOutlawProfiles].map(profile =>
   greyhavenCastLook({kind: 'player', sprite: 'explorer-teal', hp: 1, maxHp: 1, ...profile}, profile.id));
 
@@ -139,6 +140,8 @@ export function greyhavenCastDialogueAction(g, p, action) {
       if (npc.id === mim.id) startGreyhavenMim(g, p);
       else if (greyhavenStableProfiles.some(profile => profile.id === npc.id)) startGreyhavenStable(g, p, npc.id);
       else startGreyhavenOutlaw(g, p, npc.id);
+    } else if (action.startsWith('ride-')) {
+      takeStableHorse(g,p,action);
     } else if (action === 'lesson') {
       ui.node = 'lesson';
       ui.index = 0;

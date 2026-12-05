@@ -549,6 +549,8 @@ export class PlacementWorkbench {
       b.onpointerenter = () => (this.turnPreview = t.id);
       b.onpointerleave = () => (this.turnPreview = null);
       panel.append(b);
+      if ('bellFacing' in t.fields)
+        options(panel,'Bell facing',['South','Southwest','West','Northwest','North','Northeast','East','Southeast'].map((d,i)=>[i,d]),t.fields.bellFacing,v=>this.edit(t,{bellFacing:Number(v)},'turn harbor bell'));
       if (t.kind === 'chair')
         options(
           panel,

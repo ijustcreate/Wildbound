@@ -16,7 +16,6 @@ presets.set(reference.id,reference);
 const bezelArt=new URL('../assets/astronomy/telescope-bezel.png',import.meta.url).href;
 const hour=60*60*1000;
 const wide=84, narrow=14;
-const physicalBack=1;
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
 const wrap=v=>((v%360)+360)%360;
 const cardinals=['N','NE','E','SE','S','SW','W','NW'];
@@ -270,14 +269,14 @@ function controller(state,pad,previous,menuButtons) {
  const {dialog,canvas}=state;
  state.atlasButton=!!pad.buttons[3]?.pressed;
  const newly=index=>!!pad.buttons[index]?.pressed&&!previous[index];
- if(newly(physicalBack)){goBack(state);return;}
+ if(newly(menuButtons.back)){goBack(state);return;}
  const now=performance.now(),dt=clamp((now-(state.lastController??now-16))/1000,.008,.05);
  state.lastController=now;
  const axis=index=>{
   const value=pad.axes[index]||0;
   return Math.abs(value)<.17?0:Math.sign(value)*(Math.abs(value)-.17)/.83;
  };
- const accept=[0,menuButtons.confirm].find(index=>index!==physicalBack&&newly(index));
+ const accept=newly(menuButtons.confirm);
  if(dialog.dataset.mode==='location'){
   const dx=axis(0),dy=axis(1);
   const direction=pad.buttons[12]?.pressed?'ArrowUp':pad.buttons[13]?.pressed?'ArrowDown':
@@ -289,7 +288,7 @@ function controller(state,pad,previous,menuButtons) {
    state.pickerRepeat={direction,next:now+(first?330:105)};
    locationFocus(state,direction);
   }
-  if(accept!==undefined){
+  if(accept){
    const current=document.activeElement;
    if(current?.matches('input'))openControllerKeyboard(current,{title:current.getAttribute('aria-label')||'Coordinates'});
    else current?.click?.();
@@ -297,7 +296,7 @@ function controller(state,pad,previous,menuButtons) {
   return;
  }
  if(!state.guide.hidden){
-  if(accept!==undefined)closeGuide(state);
+  if(accept)closeGuide(state);
   return;
  }
  if(newly(2)){state.settingsButton.click();return;}
@@ -310,7 +309,7 @@ function controller(state,pad,previous,menuButtons) {
   const index=Math.max(0,controls.indexOf(document.activeElement));
   controls[(index+dir+controls.length)%controls.length]?.focus({preventScroll:false});
  }
- if(accept!==undefined){
+ if(accept){
   const current=document.activeElement;
   if(current===canvas)openGuide(state);
   else if(current?.matches('input'))openControllerKeyboard(current,{title:current.getAttribute('aria-label')||'Preview time'});
@@ -380,7 +379,7 @@ function updateHelp(state) {
  if(state.settingsKey)state.settingsKey.textContent=names?.[2]||'G';
  if(state.settingsButton)state.settingsButton.title=(names?.[2]||'G')+' · Sky settings';
  if(state.atlasControl)state.atlasControl.textContent=`Hold ${names?.[3]||'I'} · Figures`;
- const back=family==='switch'?'A (right)':names?.[physicalBack];
+ const back=names?.[1];
  if(state.dialog.dataset.mode==='location'){
   state.help.textContent=names?`D-pad or stick browse · ${names[0]} choose · ${back} back`:'Arrows browse · Enter chooses · Esc goes back';
  }else state.help.textContent=names?`${names[0]} inspect · ${names[2]} settings · Left stick look · ${names[6]} / ${names[7]} zoom · Hold ${names[3]} for figures · ${back} close`:

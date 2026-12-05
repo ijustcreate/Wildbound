@@ -45,7 +45,7 @@ export function damageEnemy(target,amount,type='physical',context){
       ?readCounterOpening(game,target,source):null;
     amount+=(frost?.bonus||0)+(opening?Math.min(22,Math.round(raw*(opening.bonusMultiplier-1))):0);
     const dealt=Math.min(Math.max(0,target.hp),amount);if(!dealt)return 0;
-    if((target.returningToWildSpawn||target.wildRetaliation)&&source&&game?.players?.some(p=>p.id===source.id)){
+    if((target.wildMountain||target.wildSpawnKey||target.returningToWildSpawn||target.wildRetaliation)&&source&&game?.players?.some(p=>p.id===source.id)){
       delete target.returningToWildSpawn;
       target.wildRetaliation={owner:source.id,until:game.time+8};
     }

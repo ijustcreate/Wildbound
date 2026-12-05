@@ -4,6 +4,9 @@ import {castleInteriorBlocked, castleStory, toCastleWorld} from './wild-castle.m
 import {greyhavenCastLook} from './greyhaven-cast-art.mjs';
 import {drawGreyhavenHorse, drawGreyhavenStable, drawStableChore, drawStormLantern, drawRaceFlag, drawRaceHurdle} from './greyhaven-stable-art.mjs';
 
+import {stableRidingChoices,parkedHorseSubjects,drawFreeRide} from './greyhaven-free-riding.mjs';
+import {startJump,releaseJump,tickJump} from './jumping.mjs';
+
 const ECTOR = 'greyhaven-ector';
 const KAY = 'greyhaven-kay';
 export const greyhavenStableProfiles = [
@@ -47,8 +50,8 @@ const recordFor = p => p.npcQuests?.greyhavenStables || {};
 const saveRecord = p => ((p.npcQuests ??= {}).greyhavenStables ??= {});
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const surface = g => g.trainTest?.design?.wildLands && !g.trainTest.design.activeRoom;
-const visitor = p => p.hp > 0 && !p.room && !p.trainRide && !p.pirateRide && !p.vehicleId &&
-  !p.broomMount && !p.wingHover && !p.swimming && !p.controlledFollowerId && !(p.jumpHeight > 4);
+const visitor = p => !p.stableHorseId && p.hp > 0 && !p.room && !p.trainRide && !p.pirateRide && !p.vehicleId &&
+  !p.broomMount && !p.wingHover && !p.swimming && !p.controlledFollowerId;
 const runtimes = new WeakMap();
 
 function runtime(g, create = false) {
@@ -84,7 +87,7 @@ export function greyhavenStableDialogue(g, p, id) {
     if (runtime(g)?.race) return {text: 'Someone is already out on the course. The gate will be clear when they come round.', choices: []};
     const personal = record.bestRace ? ` Your best winning time is ${record.bestRace.toFixed(1)} seconds.` : '';
     return {text: `One lap round the flags. Steer to each gold flag in order, and use Attack to ask your horse for a burst of speed. I know every shortcut in this field.${personal}`,
-      choices: [{action: 'start', label: 'Saddle up and race Kay'}]};
+      choices: [{action: 'start', label: 'Saddle up and race Kay'},...stableRidingChoices(g,p)]};
   }
   if (id !== ECTOR) return null;
   const afterDark = timeOfDay(g) === 'night';
@@ -148,6 +151,7 @@ function actionFor(g, p) {
         (!story || !castleInteriorBlocked(story, (p.x + point.x) / 2, (p.y + point.y) / 2, 0))) return {type: 'chore', chore, prompt: chore.prompt};
   }
   if (story || distance(p, gate) > 26) return null;
+  if(record.bestRace&&stableRidingChoices(g,p).some(c=>!c.disabled))return {type:'saddle',prompt:'CHOOSE A HORSE FOR A RIDE'};
   if (!record.stableUnlocked) return {type: 'locked', prompt: 'CHECK THE LOCKED STABLE GATE'};
   return stables?.gateOpen ? null : {type: 'gate', prompt: 'UNLOCK THE STABLE GATE'};
 }
@@ -182,6 +186,10 @@ function finishChore(g, p, chore) {
 export function interactGreyhavenStable(g, p) {
   const action = actionFor(g, p);
   if (!action) return false;
+  if(action.type==='saddle'){
+    p.ui={shop:'npc-dialogue',greyhavenCast:KAY,npcId:KAY,ownerDevice:p.device,node:'greeting',index:1};
+    p.consumeInput=true;p.interactUsed=true;
+  }
   if (action.type === 'chore') finishChore(g, p, action.chore);
   if (action.type === 'gate') {
     runtime(g, true).gateOpen = true;
@@ -268,7 +276,7 @@ function advanceKay(g, race, dt) {
 function rideAt(g, p, x, y) {
   const d = g.trainTest.design;
   if (x < 17720 || x > 18249 || y < 2274 || y > 2543 || railwaySurface(d, x, y) !== 'grass' ||
-      g.blocked?.(x, y, 9, false, false, false, 0, 0, false, p)) return false;
+      g.blocked?.(x, y, 9, false, false, false, 0, p.jumpHeight||0, false, p)) return false;
   Object.assign(p, {x, y});
   return true;
 }
@@ -292,7 +300,10 @@ export function tickGreyhavenStablePlayer(g, p, input, old, dt) {
   const magnitude = Math.hypot(mx, my), norm = Math.max(1, magnitude);
   if (race.boost > 0) race.boost -= dt;
   if (race.retryBoost > 0) race.retryBoost -= dt;
-  if (input.attack && !old.attack && race.retryBoost <= 0) {
+  if(input.jump&&!old.jump)startJump(p);
+  if(!input.jump)releaseJump(p);
+  p.jumpHeld=!!input.jump;tickJump(p,dt,g);
+  if ((input.horseSpur && !old.horseSpur || input.attack && !old.attack) && race.retryBoost <= 0) {
     race.boost = 1.18;
     race.retryBoost = 2.4;
   }
@@ -312,7 +323,7 @@ export function tickGreyhavenStablePlayer(g, p, input, old, dt) {
     race.next++;
     if (race.next === course.length) {
       race.won = race.kay.next !== course.length;
-      finishRace(g, race, race.won ? `You beat Kay in ${race.elapsed.toFixed(1)} seconds. “My horse hates shortcuts,” he mutters.` : 'Kay finished first. Ask him at the stable to race again.');
+      finishRace(g, race, race.won ? `You beat Kay in ${race.elapsed.toFixed(1)} seconds. “My horse hates shortcuts,” he mutters. The stable is yours to ride from now on.` : 'Kay finished first. Ask him at the stable to race again.');
       return true;
     }
   }
@@ -350,8 +361,9 @@ export function greyhavenStableActorHidden(g, id) {
 
 export function drawGreyhavenRider(c, g, p, animator) {
   const race = runtime(g)?.race;
+  if(drawFreeRide(c,g,p,animator))return true;
   if (race?.owner !== p) return false;
-  drawGreyhavenHorse(c, p, g.time, 'pinto', p, animator);
+  drawGreyhavenHorse(c, p.jumpHeight?{...p,animationAction:'jump',poseTime:Math.min(.99,p.jumpAge/.66)}:p, g.time, 'pinto', p, animator);
   return true;
 }
 
@@ -366,6 +378,7 @@ export function greyhavenStableSubjects(g, story, animator, actorFor) {
     return near ? subject(chore, c => drawStableChore(c, chore, t)) : null;
   }).filter(Boolean);
   if (story) return subjects;
+  subjects.push(...parkedHorseSubjects(g));
   const stable = {x: gate.x, y: 2193};
   subjects.push(subject(stable, c => drawGreyhavenStable(c, !!state?.gateOpen, false, t)));
   subjects.push(subject(gate, c => drawGreyhavenStable(c, !!state?.gateOpen, true, t)));
@@ -373,7 +386,7 @@ export function greyhavenStableSubjects(g, story, animator, actorFor) {
     const full = g.players.some(p => recordFor(p).dayStep > (chore.kind === 'trough' ? 1 : 2));
     subjects.push(subject(chore, c => drawStableChore(c, chore, t, jobs.has(chore), full)));
   }
-  if (!state?.race) subjects.push(subject(mount, c => drawGreyhavenHorse(c, mount, t, 'pinto')));
+  if (!state?.race&&!Object.values(g.trainTest.greyhavenHorses||{}).some(h=>h.coat==='pinto')) subjects.push(subject(mount, c => drawGreyhavenHorse(c, mount, t, 'pinto')));
   if (jobs.has(nightChores[4])) subjects.push(subject(ponyStart, c => drawGreyhavenHorse(c, {...ponyStart, faceX: -.5, faceY: 1}, t, 'pony')));
   for (const p of g.players || []) {
     const record = recordFor(p);

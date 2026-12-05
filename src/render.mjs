@@ -1,3 +1,5 @@
+import {drawResurrectionPrompt} from './resurrection-presentation.mjs';
+import {cameraParty} from './camera-party.mjs';
 import {groundLight,paintActorContact,lootHover} from './ground-contact-art.mjs';
 import {drawDepartedHeroes} from './hardcore-characters.mjs';
 import {drawSlimeTrail} from './slime-motion.mjs';
@@ -617,7 +619,7 @@ export class Renderer {
       ctx = this.ctx;
     this.age += dt;
     const cryptParty=sharedRoomGroups(game);
-    if(cryptParty.length===1&&cryptParty[0].portal.mausoleum&&game.players.every(p=>p.room===cryptParty[0].id)){this.drawRoomWindows(ctx,game,w,h);applyCelShading(ctx);return;}
+    if(cryptParty.length===1&&cryptParty[0].portal.mausoleum&&cameraParty(game.players).every(p=>p.room===cryptParty[0].id)){this.drawRoomWindows(ctx,game,w,h);applyCelShading(ctx);return;}
     const viewDecor=nearbyScenery(game.scenery||[],this.camera.x,this.camera.y,Math.hypot(w/this.camera.zoom/2,h/this.camera.zoom/2)+220);
     this.decor =
       (game.mapMode==='boundless'||game.bloom >= 3)
@@ -1217,15 +1219,12 @@ export class Renderer {
         ctx.font = "5px monospace";
         ctx.fillStyle = a.color;
         ctx.font='7px sans-serif';
-        if(!a.hidePlayerMarker&&(game.players.length>1||a.hp<=0))ctx.fillText(
-          a.hp <= 0 ? "HOLD INTERACT TO REVIVE" : a.name.toUpperCase(),
+        if(!a.hidePlayerMarker&&a.hp>0&&game.players.length>1)ctx.fillText(
+          a.name.toUpperCase(),
           a.x,
-          a.hp<=0?a.y+24:a.y-48-(a.jumpHeight||0),
+          a.y-48-(a.jumpHeight||0),
         );
-        if (a.hp <= 0) {
-          ctx.fillStyle = "#d1e2a4";
-          ctx.fillRect(a.x - 15, a.y - 30, (30 * a.revive) / 1.6, 3);
-        }
+        drawResurrectionPrompt(ctx,game,a,a.x,a.y);
       }
       ctx.restore();
     }
@@ -1282,7 +1281,9 @@ export class Renderer {
     }
     // A visible exterior roof is not an unexplored room floor: draw it above the interior sight mask.
     ctx.save();ctx.translate(w/2,h/2);ctx.scale(this.camera.zoom,this.camera.zoom);ctx.translate(-this.camera.x,-this.camera.y);
-    drawHouseRoof(ctx,game,(a,margin)=>this.visible(a,w,h,margin),false);ctx.restore();
+    drawHouseRoof(ctx,game,(a,margin)=>this.visible(a,w,h,margin),false);
+    if(game.house?.floors?.length&&game.liveEditView?.weather!==false)drawRain(ctx,game,this.camera,w,h,true);
+    ctx.restore();
     drawNightLight(ctx, game, this.camera, w, h,null,{occluded:dynamicShadows});
     drawPortalFlash(ctx,game,w,h,this.cameraOwnerIds);
     ctx.save();ctx.translate(w/2,h/2);ctx.scale(this.camera.zoom,this.camera.zoom);ctx.translate(-this.camera.x,-this.camera.y);drawHouseRoofLights(ctx,game,(a,margin)=>this.visible(a,w,h,margin));ctx.restore();
@@ -1369,7 +1370,7 @@ export class Renderer {
   }
   drawRoomWindows(ctx,game,w,h){
     if(this.skipRoomWindows)return;
-    const groups=sharedRoomGroups(game),full=groups.length===1&&groups[0].portal.mausoleum&&game.players.every(p=>p.room===groups[0].id);
+    const groups=sharedRoomGroups(game),full=groups.length===1&&groups[0].portal.mausoleum&&cameraParty(game.players).every(p=>p.room===groups[0].id);
     const windows=roomWindowLayout(groups,w,h,{full});this.roomWindows=windows;
     for(const box of windows){
       const {portal,players,x,y,width,height}=box,p=players[0],header=18,footer=15,innerW=Math.max(1,width-8),innerH=Math.max(1,height-header-footer-8);

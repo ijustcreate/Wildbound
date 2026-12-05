@@ -4,9 +4,9 @@ import {Game} from '../src/core.mjs';
 import {saveSession,restoreSession} from '../src/session.mjs';
 import {trainRouteStations} from '../src/train-autostop.mjs';
 import {railwayBridgeState} from '../src/train-bridges.mjs';
-import {advanceRailwayTicket,finishRailwayTicket,observeRailwayTicketView,railwayTicketStatus,requestRailwayTicket} from '../src/train-ticket-service.mjs';
+import {advanceRailwayTicket,finishRailwayTicket,observeRailwayTicketView,railwayTicketStatus,requestRailwayTicket,useChristmasTrainTicket} from '../src/train-ticket-service.mjs';
 import {repairTrain} from '../src/train-test.mjs';
-import {trainCars} from '../src/train-track.mjs';
+import {sampleTrainRoute,trainCars} from '../src/train-track.mjs';
 import {enterWildLands} from '../src/wild-lands.mjs';
 
 const fare=5,dt=.05;
@@ -99,4 +99,26 @@ test('relative train location is derived from the active loop and a reset refund
  const state=railwayBridgeState(t.design);
  for(let i=0;i<Math.ceil(t.route.length/48);i++)state.broken.add(t.route.id+':'+i);
  assert.equal(requestRailwayTicket(g,buyer,first.id,fare).reason,'track');assert.equal(buyer.coins,20);
+});
+
+test('Christmas ticket calls an empty train to a non-station track point in five seconds',()=>{
+ const {g,buyer,friend,t}=fixture(),track=sampleTrainRoute(t.route,t.route.length*.33);
+ const ticket='christmas_train_ticket';
+ buyer.inventory=[{type:ticket,qty:1}];
+ Object.assign(buyer,{x:track.x-Math.sin(track.a)*45,y:track.y+Math.cos(track.a)*45});
+ friend.trainRide={car:2,service:'A',x:0,y:0};
+ const before=t.distance;
+ assert.ok(useChristmasTrainTicket(g,buyer));
+ assert.equal(t.distance,before);
+ assert.equal(buyer.inventory[0]?.type,ticket);
+ delete friend.trainRide;
+ assert.ok(useChristmasTrainTicket(g,buyer));
+ assert.ok(!buyer.inventory.some(item=>item?.type===ticket));
+ assert.equal(t.railwayTicket?.duration,5);
+ for(let i=0;i<99;i++){assert.ok(advanceRailwayTicket(g,dt));finishRailwayTicket(g);}
+ assert.ok(t.railwayTicket);
+ assert.ok(advanceRailwayTicket(g,dt));finishRailwayTicket(g);
+ assert.equal(t.railwayTicket,undefined);
+ assert.equal(t.speed,0);
+ assert.ok(Math.hypot(trainCars(t)[1].x-track.x,trainCars(t)[1].y-track.y)<.01);
 });

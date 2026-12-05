@@ -1,4 +1,4 @@
-import {controllerButtonNames} from './controls.mjs';
+import {controllerButtonNames,controllerMenuButtons} from './controls.mjs';
 import {expeditionPlayers,expeditionReality,expeditionRoom} from './expedition-player-layers.mjs';
 import {pixelLine, pixelPolygon} from './pixel-shapes.mjs';
 import {CHESS_RIVALS, WildboundChess, chessIndex, chessMoveHints, chessSquare, chessThreatenedSquares, chooseChessMove, legalChessMoves} from './wildbound-chess.mjs';
@@ -749,7 +749,7 @@ export function openWildboundChess(world, hero) {
     dialog.remove();
   }, {once:true});
   dialog.updateControllerFamily = (family = 'generic', mapping) => {
-    const confirm = mapping?.confirm ?? (family === 'switch' ? 1 : 0);
+    const confirm = mapping?.confirm ?? controllerMenuButtons().confirm;
     const key = `${state.controller}:${family}:${confirm}`;
     if (state.controllerHelpKey === key) return;
     state.controllerHelpKey = key;

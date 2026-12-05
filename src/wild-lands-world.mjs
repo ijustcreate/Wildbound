@@ -10,6 +10,8 @@ import {greywakeShoreAt} from './wild-mountain-shore.mjs';
 import {eastWoodlandTerrain,sketchBiome,sketchGround,sketchSurface,sketchSurfaceAt} from './wild-lands-geography.mjs';
 import {WILDS_OVERLOOK,inOverlookGround} from './overlook-maze-layout.mjs';
 import {clearPirateRide} from './pirate-ship.mjs';
+import {brinebellSurface,brinebellBlocked} from './brinebell-layout.mjs';
+import {reedwatchSurface} from './reedwatch-layout.mjs';
 import {QUIDDITCH_ROOM} from './quidditch-layout.mjs';
 import {inQuidditch,leaveQuidditchPitch} from './quidditch-scene.mjs';
 import {wildHomesteadAt,wildHomesteadPoolAt} from './wild-homestead-layout.mjs';
@@ -20,7 +22,7 @@ import {castleStory} from './wild-castle.mjs';
 import {HOGWARTS_TUNNEL_ROOM,hogwartsLocalPoint,hogwartsMap} from './hogwarts-layout.mjs';
 import {hogwartsTunnelSurface} from './hogwarts-tunnel.mjs';
 import {scoobyCase,scoobyCaseBlocked} from './scooby-case-layout.mjs';
-import {switchPartitionedExpeditionLayer} from './expedition-player-layers.mjs';
+import {enableExpeditionLayers,expeditionRoom,switchPartitionedExpeditionLayer,withExpeditionTravellers} from './expedition-player-layers.mjs';
 import {coastalSiteBlocked,coastalSiteGround,coastalSiteSurface} from './wild-coastal-sites.mjs';
 import {isLighthouseRoom,twilightLighthouseSurface} from './wildbound-twilight-lighthouse.mjs';
 import {REDWOOD_LAKE,REDWOOD_SITE} from './redwood-layout.mjs';
@@ -38,7 +40,8 @@ export const WILD_LANDS_STOPS=[
  {id:'graveyard',name:'Cemetery',x:3300,y:7800},
  {id:'west',name:'West Beach',x:1900,y:4400}
 ];
-export const WILD_LANDS_GATES=[{id:'caverns',name:'Caverns',x:3900,y:6600},{id:'shadow',name:'Shadow Realm',x:14600,y:8500},HOLLOW_GATE];
+const SHADOW_GATE={id:'shadow',name:'Shadow Realm',x:14600,y:8500};
+export const WILD_LANDS_GATES=[{id:'caverns',name:'Caverns',x:3900,y:6600},SHADOW_GATE,HOLLOW_GATE];
 export const WILD_LANDS_REDWOOD_DESTINATIONS=[REDWOOD_SITE,{...REDWOOD_LAKE,approach:{x:15131,y:5378}}];
 export const WILD_LANDS_EXIT={x:8000,y:5600};
 export const wildHash=(x,y)=>{let n=Math.imul(x|0,374761393)^Math.imul(y|0,668265263);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;};
@@ -57,6 +60,8 @@ function resolveWildLandsSurface(d,x,y,sketch){
  if(castleStory(d.activeRoom)||hogwartsMap(d.activeRoom))return 'grass';
  if(d.activeRoom===HOLLOW_ROOM){const surface=hollowSurface(x,y);return surface==='void'?'water':surface;}
  if(d.activeRoom)return x>6500&&x<9500&&y>3900&&y<5900?'grass':'water';
+ const brinebell=brinebellSurface(x,y);if(brinebell)return brinebell;
+ const reedwatch=reedwatchSurface(x,y);if(reedwatch)return reedwatch;
  const castle=castleSurface(x,y);if(castle)return castle;
  const outcrop=twilightLighthouseSurface(x,y);if(outcrop)return outcrop;
  if(wildHomesteadPoolAt(d,x,y))return 'water';
@@ -107,17 +112,24 @@ export function wildLandsTravel(g,id){
  }
  spellTransition(g);return {ok:true,message:'Arrived at '+stop.name+(stop.id==='jungle'?' · an enchanted brick wall waits beside the station.':'.')};
 }
+const shadowWalker=p=>p.hp>0&&!p.room&&!p.trainRide&&!p.pirateRide&&!p.vehicleId&&!p.broomMount&&!p.wingHover&&!p.swimming;
+export function nearbyShadowGate(g,p){
+ if(!g.trainTest?.design.wildLands||!shadowWalker(p)||inTwilightReality(g,p))return null;
+ const room=expeditionRoom(g,p),gate=room==='shadow'?WILD_LANDS_EXIT:!room?SHADOW_GATE:null;
+ return gate&&Math.hypot(p.x-gate.x,p.y-gate.y)<=(gate===SHADOW_GATE?150:130)?gate:null;
+}
 function nearbyWildGate(g,p){
+ const shadow=nearbyShadowGate(g,p);if(shadow)return shadow;
  const t=g.trainTest,d=t?.design;
  if(!d?.wildLands||p.trainRide||p.pirateRide||inDiagon(g)||castleStory(d.activeRoom)||hogwartsMap(d.activeRoom))return null;
  if(d.activeRoom){
+  if(d.activeRoom==='shadow')return null;
   const exit=d.activeRoom===HOLLOW_ROOM?HOLLOW_EXIT:WILD_LANDS_EXIT;
   if(d.activeRoom===HOLLOW_ROOM&&g.players.some(q=>q.pirateRide))return null;
   return t.wildLandsReturn&&Math.hypot(p.x-exit.x,p.y-exit.y)<=(exit===HOLLOW_EXIT?84:130)?exit:null;
  }
  if(g.players.some(q=>q.trainRide||q.pirateRide))return null;
- const twilight=inTwilightReality(g,p);
- const gate=WILD_LANDS_GATES.find(s=>(!twilight||s.id!=='shadow')&&Math.hypot(s.x-p.x,s.y-p.y)<(s===HOLLOW_GATE?105:150));
+ const gate=WILD_LANDS_GATES.find(s=>s!==SHADOW_GATE&&Math.hypot(s.x-p.x,s.y-p.y)<(s===HOLLOW_GATE?105:150));
  if(gate||p.swimming||p.underBridge)return gate??null;
  const shrine=nearbyNativeBayouShrine(t,p.x,p.y);
  return shrine&&{id:'caverns',name:'Bayou Caverns',entrance:shrine.id,x:p.x,y:p.y};
@@ -153,7 +165,29 @@ export function switchWildLandsLayer(g,room){
  else if(room==='caverns'||room==='shadow'||castleStory(room)||hogwartsMap(room))crossBiomeRoom(g,t,room,true);
  t.design.activeRoom=room||undefined;
 }
+export function interactShadowGate(g,p){
+ const gate=nearbyShadowGate(g,p);
+ if(!gate)return false;
+ const leaving=gate===WILD_LANDS_EXIT;
+ const travelers=[p,...g.players.filter(q=>q!==p&&nearbyShadowGate(g,q)===gate&&!q.ui)];
+ enableExpeditionLayers(g);
+ withExpeditionTravellers(g,travelers,()=>switchPartitionedExpeditionLayer(g,leaving?null:'shadow'));
+ const arrival=leaving?{x:SHADOW_GATE.x,y:SHADOW_GATE.y+180}:{x:8000,y:5450};
+ for(const [i,q] of travelers.entries()){
+  Object.assign(q,{x:arrival.x+i*35,y:arrival.y,swimming:false,underBridge:false,trainDeck:false,trainGround:0,trainVisualLift:0,
+   jumpHeight:0,jumpVelocity:0,groundHeight:0,moving:false,dashTime:0,dashRecovery:0,slideX:0,slideY:0,attack:0,charge:0});
+ }
+ spellTransition(g,travelers);
+ if(!leaving){
+  const owned=travelers.some(q=>Object.values(q.equipment||{}).includes('rasputin_telequary')||(q.inventory||[]).some(item=>item?.type==='rasputin_telequary'&&item.qty>0));
+  if(!owned&&!(g.loot||[]).some(item=>item.type==='rasputin_telequary'))g.dropLoot?.(8000,5450,'rasputin_telequary',1,'The Shadow Realm altar');
+ }
+ g.persist?.();
+ return true;
+}
+
 export function wildLandsInteract(g,p){
+ if(interactShadowGate(g,p))return true;
  const gate=nearbyWildGate(g,p);
  if(!gate)return false;
  const t=g.trainTest;
@@ -174,15 +208,13 @@ export function wildLandsInteract(g,p){
  const hollow=gate===HOLLOW_GATE,arrival=hollow?HOLLOW_ARRIVAL:{x:8000,y:5450};
  switchWildLandsLayer(g,gate.id);spellTransition(g);
  for(const [i,q]of g.players.entries())Object.assign(q,{x:arrival.x+i*(hollow?19:35),y:arrival.y,swimming:false,underBridge:false,trainGround:0,jumpHeight:0});
- if(gate.id==='shadow'){
-  const owned=g.players.some(q=>Object.values(q.equipment||{}).includes('rasputin_telequary')||(q.inventory||[]).some(item=>item?.type==='rasputin_telequary'&&item.qty>0));
-  if(!owned&&!(g.loot||[]).some(item=>item.type==='rasputin_telequary'))g.dropLoot?.(8000,5450,'rasputin_telequary',1,'The Shadow Realm altar');
- }
+
  g.persist?.();
  return true;
 }
 
 export function wildLandsBlocked(d,x,y,t=null,radius=0){
+ if(!d.activeRoom&&brinebellBlocked(d,x,y,radius))return true;
  if(d.activeRoom===TWILIGHT_PYRAMID_ROOM)return voidPyramidChamberBlocked(x,y,radius);
  if(scoobyCase(d.activeRoom))return scoobyCaseBlocked(d.activeRoom,x,y,radius);
  if(holidayRoom(d.activeRoom))return holidayWorldBlocked(d.activeRoom,x,y,radius);

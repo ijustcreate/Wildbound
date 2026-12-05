@@ -1,3 +1,4 @@
+import {getGamepads} from './gamepads.mjs';
 import {tooltipPlacement} from './inventory-tooltip-layout.mjs';
 import {inTwilightReality} from './twilight-reality.mjs';
 import {drawActorGameplayFx} from './gameplay-fx.mjs';
@@ -21,7 +22,7 @@ import {salvageYield,salvageReason,salvageProgress} from './salvage.mjs';
 import {inventoryToolbar} from './inventory-toolbar.mjs';
 import {guardInventoryKeys,inventoryPetCareAvailable} from './inventory-input.mjs';
 import {companionMenuIcon,openPetCare} from './hunter-pet-ui.mjs';
-import {planPlayerPanels,openPlayArea,centeredPopupBox,fitPanePanel} from './player-panel-layout.mjs';
+import {planPlayerPanels,openPlayArea,centeredPopupBox,fitPanePanel,panelWidth} from './player-panel-layout.mjs';
 import {Animator} from './animation.mjs';
 import {drawOldWellRoom,wellForPlayer,WELL_TITLE} from './old-well.mjs';
 import {fitUndergroundCanvas} from './underground-view.mjs';
@@ -89,7 +90,7 @@ function drawQuidditchBoardPortrait(canvas,game,player,animator){
 function liveControllerFamily(player) {
   if (player?.device?.startsWith('pad:')) {
     const index = Number(player.device.slice(4));
-    const pad = Array.from(globalThis.navigator?.getGamepads?.() || []).find(item => item?.index === index);
+    const pad = Array.from(getGamepads() || []).find(item => item?.index === index);
     if (pad) return controllerFamily(pad);
   }
   return player?.controllerFamily || 'generic';
@@ -337,7 +338,11 @@ export class HeroUI {
       panel.classList.toggle('robot-intro-session',p.ui?.shop==='robot-intro');
       panel.classList.toggle('vending-refresh',p.ui?.shop==='vending');
       panel.classList.toggle('quidditch-board-session',!!p.ui?.quidditchBoard);
-      panel.replaceChildren();
+      // Selection changes rebuild the inventory contents. Keep the close
+      // control attached so a touch in progress still reaches the same button.
+      const existingClose=panel.closeButton;
+      for(const child of Array.from(panel.childNodes))if(child!==existingClose)child.remove();
+      const addHeader=(...nodes)=>existingClose?existingClose.before(...nodes):panel.append(...nodes);
       panel.style.borderColor = p.color;
       const head = el(
         "header",
@@ -355,10 +360,10 @@ export class HeroUI {
       const fill=el('span','','inventory-xp-fill');fill.style.width=Math.min(100,Math.max(0,(p.xp||0)/needed*100))+'%';
       xp.append(fill,el('span',`${p.xp||0} / ${needed} XP`, 'inventory-xp-label'));
       progressRow.append(el('span',(p.coins||0)+' GOLD','coin-balance'),xp);
-      if(panel.classList.contains('private-storage-room')){head.textContent=p.name+' · STORAGE';panel.append(head);}
-      else if(['robot','robot-intro','vending'].includes(p.ui?.shop)){head.textContent=p.ui.shop==='vending'?'BETWEEN-MART':'SCRAP-9';panel.append(head);if(p.ui.shop!=='robot-intro')panel.append(el('span',(p.coins||0)+' GOLD','shop-wallet'));}
-      else if(p.ui?.quidditchBoard)panel.append(head);
-      else if(p.ui?.shop!=='merchant')panel.append(head,progressRow);
+      if(panel.classList.contains('private-storage-room')){head.textContent=p.name+' · STORAGE';addHeader(head);}
+      else if(['robot','robot-intro','vending'].includes(p.ui?.shop)){head.textContent=p.ui.shop==='vending'?'BETWEEN-MART':'SCRAP-9';addHeader(head);if(p.ui.shop!=='robot-intro')addHeader(el('span',(p.coins||0)+' GOLD','shop-wallet'));}
+      else if(p.ui?.quidditchBoard) addHeader(head);
+      else if(p.ui?.shop!=='merchant')addHeader(head,progressRow);
       const button = (text, action, fn) => {
         const b = el("button", text);
         b.dataset.action = action;
@@ -376,17 +381,16 @@ export class HeroUI {
         pets.append(companionMenuIcon(),el('span','Pets','pet-launch-label'));
         head.replaceChildren(title,pets);
       }
-      panel.append(
-        button(
-          p.ui ? "\u00d7" : wellForPlayer(game,p)?(wellForPlayer(game,p).mausoleum?'Climb stairs':'Climb rope'):p.room === "temple-upper" ? "Return downstairs" : p.room ? "Return through portal" : "Close",
-          "close",
-          () => {
-            if (p.ui?.socket)game.inventoryAction(p,'close');
-            else if (p.ui) p.ui = null;
-            else if (p.room) game.leaveRoom(p);
-          },
-        ),
-      );
+      const close=existingClose||button('','close');
+      close.textContent=p.ui ? "\u00d7" : wellForPlayer(game,p)?(wellForPlayer(game,p).mausoleum?'Climb stairs':'Climb rope'):p.room === "temple-upper" ? "Return downstairs" : p.room ? "Return through portal" : "Close";
+      close.disabled=false;
+      close.removeAttribute('title');
+      close.onclick=()=>{
+        if (p.ui?.socket)game.inventoryAction(p,'close');
+        else if (p.ui) p.ui = null;
+        else if (p.room) game.leaveRoom(p);
+      };
+      if(!existingClose){panel.closeButton=close;panel.append(close);}
       const d = game.portals.find((d) => d.id === p.room);
       if(d?.oldWell&&!p.ui){const close=panel.querySelector('[data-action="close"]');close.disabled=p.wellExitArmed===false||Math.hypot(p.roomX-d.well.exit.x,p.roomY-d.well.exit.y)>=36;close.title=d.mausoleum?'Use the stairs in the crypt entrance hall.':'Return at the rope and circle of daylight.';}
       if (d?.closing !== null && d?.closing !== undefined)
@@ -489,10 +493,11 @@ export class HeroUI {
     const split = this.placeSplitPanes(game, renderer, open, bounds, layoutChanged);
     const docked = split ? open.filter(p => !split.has(p.id)) : open;
     const layout = planPlayerPanels(game.players, docked, bounds.width, bounds.height);
-    const layoutKey = [bounds.width, bounds.height, ...docked.map(p => p.id), ...game.players.map(p => p.id + ':' + p.room)].join('|');
+    const touch = !window.desktop && document.body.classList.contains('touch-input-enabled');
+    const layoutKey = [bounds.width, bounds.height, touch, ...docked.map(p => p.id), ...game.players.map(p => p.id + ':' + p.room)].join('|');
     layoutChanged ||= layoutKey !== this.layoutKey;
     if (layoutChanged) {
-      for (const p of docked) this.place(this.panels.get(p.id), p, game, bounds, layout);
+      for (const p of docked) this.place(this.panels.get(p.id), p, game, bounds, layout, null, touch);
       this.layoutKey = layoutKey;
     }
     if(renderer) {
@@ -1034,7 +1039,7 @@ export class HeroUI {
     const scene=panel.querySelector('.inventory-scene');
     if(scene){
       this.inventorySceneArt??=new Image();
-      if(!this.inventorySceneArt.src)this.inventorySceneArt.src=new URL('../assets/inventory-environments-blocky.png',import.meta.url).href;
+      if(!this.inventorySceneArt.src)this.inventorySceneArt.src=new URL('../assets/inventory-environments.png',import.meta.url).href;
       this.inventoryBeachArt??=new Image();
       if(!this.inventoryBeachArt.src)this.inventoryBeachArt.src=new URL('../assets/beach-background-v1.png',import.meta.url).href;
       const frame=scene.parentElement,width=Math.max(1,Math.ceil(frame.clientWidth)),height=Math.max(1,Math.ceil(frame.clientHeight));
@@ -1118,7 +1123,16 @@ export class HeroUI {
         if (!contentChanged && key === pane.layoutKey) continue;
         pane.layoutKey = key;
         Object.assign(pane.style, {left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px`, clipPath: `polygon(${points})`});
-        const box = fitPanePanel(polygon, width, height);
+        let box = fitPanePanel(polygon, width, height);
+        const owner = owners[0];
+        const inventoryDock = !!window.desktop && owners.length === 1 &&
+          this.panels.get(owner.id).classList.contains('inventory-workbench') &&
+          box.width >= 2 * box.height && box.width > panelWidth(owner) + 16;
+        pane.classList.toggle('split-inventory-dock', inventoryDock);
+        if (inventoryDock) {
+          box = {x: box.x + 8, y: box.y + 8, width: panelWidth(owner),
+            height: Math.max(1, Math.min(800, box.height - 16))};
+        }
         const columns = Math.min(box.width >= 760 ? 2 : 1, owners.length);
         const rows = Math.ceil(owners.length / columns);
         const menuWidth = box.width / columns, menuHeight = box.height / rows;
@@ -1148,7 +1162,7 @@ export class HeroUI {
       active?.focus({preventScroll: true});
     }
   }
-  place(panel, p, game, bounds, layout, splitBox = null) {
+  place(panel, p, game, bounds, layout, splitBox = null, touch = false) {
     let box = splitBox ?? layout.get(p.id);
     if (!box) return;
     // Storage is a focused task, not a side rail. Give chest transfers and the
@@ -1175,6 +1189,16 @@ export class HeroUI {
       }
     }
     if(panel.classList.contains('private-storage-room'))box=storagePanelBox(game,p,bounds,box);
+    const touchPanel=touch&&layout?.size===1&&p.device==='keyboard'&&!!p.ui;
+    panel.classList.toggle('touch-hero-panel',touchPanel);
+    if(touchPanel){
+      const landscape=bounds.width>bounds.height;
+      const wide=landscape&&panel.matches('.inventory-workbench,.chest-redesign,.storage-shop');
+      if(!panel.classList.contains('npc-dialogue-session')){
+        const maxWidth=wide?(panel.classList.contains('inventory-workbench')?800:700):box.width;
+        box={...centeredPopupBox(bounds.width,bounds.height,maxWidth,box.height+16,8),side:'center'};
+      }
+    }
     const {x, y, width, height, side} = box;
     panel.dataset.anchor = side;
     panel.classList.toggle('party-panel', layout?.size > 1 || !!splitBox);

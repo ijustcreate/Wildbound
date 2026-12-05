@@ -1,3 +1,4 @@
+import {getGamepads} from './gamepads.mjs';
 export const PAD_NAMES = [
   "A",
   "B",
@@ -63,9 +64,9 @@ export function controllerFamily(pad) {
   const override=globalThis.localStorage?.getItem('wildbound-controller-family:'+id)||globalThis.localStorage?.getItem('wildbound-controller-family');
   return ['switch','xbox','playstation','generic'].includes(override)?override:physicalControllerFamily(pad);
 }
-export function controllerMenuButtons(padOrPhysicalFamily) {
-  const family = typeof padOrPhysicalFamily === 'string' ? padOrPhysicalFamily : physicalControllerFamily(padOrPhysicalFamily);
-  return family === 'switch' ? {confirm:1,back:0} : {confirm:0,back:1};
+// Menu navigation uses the same physical face positions for every controller.
+export function controllerMenuButtons() {
+  return {confirm:0,back:1};
 }
 export const CONTROLLER_NAMES = { switch:'Nintendo Switch', xbox:'Xbox / Xbox 360', playstation:'PlayStation', generic:'Game controller' };
 const FACE_NAMES = {
@@ -109,7 +110,7 @@ export function normalizeMapping({mappingVersion, ...saved} = {}) {
   }
   return result;
 }
-export function renderPlayerMappings(root, game, mapping, pads = Array.from(navigator.getGamepads?.() || []).filter(Boolean)) {
+export function renderPlayerMappings(root, game, mapping, pads = Array.from(getGamepads() || []).filter(Boolean)) {
   // One shared settings surface can display a different physical layout per player.
   const glyphModule=import('./controller-glyphs.mjs');
   root.replaceChildren();
@@ -120,7 +121,7 @@ export function renderPlayerMappings(root, game, mapping, pads = Array.from(navi
     const card=document.createElement('section');card.className='controller-card';
     const title=document.createElement('h4');title.textContent=row.name;card.append(title);
     const desc=document.createElement('p');desc.textContent=row.device==='keyboard'?'Keyboard / mouse':row.pad?
-      `Controller ${row.pad.index+1} · ${CONTROLLER_NAMES[physicalControllerFamily(row.pad)]} · ${row.pad.id} · ${row.pad.mapping==='standard'?'standard layout':'device-specific button layout'}`:
+      `Controller ${pads.indexOf(row.pad)+1} · ${CONTROLLER_NAMES[physicalControllerFamily(row.pad)]} · ${row.pad.id} · ${row.pad.mapping==='standard'?'standard layout':'device-specific button layout'}`:
       row.device.startsWith('pad:')?'Controller disconnected':row.device;card.append(desc);
     const list=document.createElement('dl');
       const bindings=row.device==='keyboard'?{Move:'WASD / arrows',Aim:'Mouse',...KEYS}:{Move:'Left stick',Aim:'Right stick','Loot labels':controllerButtonNames(row.pad||'generic')[15],'Summon skill':'Keyboard R · Tame / Raise Skeleton',...Object.fromEntries(Object.entries(mapping).map(([k,v])=>[k==='controlCycle'?'Control creature':k,`${labelsForController(mapping, row.pad || 'generic')[k]} · ${v}`]))};

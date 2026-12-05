@@ -1,3 +1,4 @@
+import {tickPartyResurrections} from './resurrection.mjs';
 import {atSleepTent,requestCampSleep} from './camp-sleep.mjs';
 import {actionInputLabel} from './action-prompts.mjs';
 import {nearbyAlleyTreat,feedAlleyCat} from './diagon-garden-cats.mjs';
@@ -21,7 +22,7 @@ import {privateStoragePortal,tickPortalClosures,tickRailwayStoragePlayer} from '
 import {collectNearbyWorldLoot} from './inventory-world.mjs';
 import {railwayLootAnchor,tickRailwayLoot} from './railway-loot.mjs';
 import {transferDiagonCritters} from './diagon-critters.mjs';
-import {clearPirateRide,interactPirateShip,pirateShipBlocked,pirateShipPrompt,stepOntoPiratePlank,tickPirateShip,tickPirateShipPlayer} from './pirate-ship.mjs';
+import {clearPirateRide,interactPirateShip,jumpOntoPirateDeck,pirateShipBlocked,pirateShipPrompt,pirateShoreJumpImpulse,stepOntoPiratePlank,tickPirateShip,tickPirateShipPlayer} from './pirate-ship.mjs';
 import {interactMystery,mysteryPrompt} from './mystery-inc.mjs';
 import {tickBorginHeartPond} from './borgin-heart-pond.mjs';
 import {validBorginDialogue} from './borgin-heart-dialogue.mjs';
@@ -39,6 +40,7 @@ export {harvestNativeGravestone} from './wild-native-biomes.mjs';
 import {tickSceneryFalls,tickTracks} from './environment.mjs';
 import {structureBlocked,toggleDoor} from './expansion.mjs';
 import {interactWildHomestead,wildHomesteadPrompt,tickWildHomestead,tickWildHomesteadVehicle} from './wild-homestead.mjs';
+import {checkHomesteadStocking,homesteadStockingPrompt} from './homestead-stockings.mjs';
 import {activeHouseSeat,tickHouseSeat} from './house-chair-seating.mjs';
 import {homesteadBoardHolds} from './homestead-board.mjs';
 import {boardTableBlocked} from './board-table.mjs';
@@ -64,14 +66,14 @@ import {tickFollowerAttack} from './follower-attacks.mjs';
 import {tickField} from './field-systems.mjs';
 import {tickCharmStatuses,charmInputs,isCharmed,tickCharmedPlayer} from './succubus-charm.mjs';
 import {playerInput} from './inventory-input.mjs';
-import {tickSwimBreath} from './swimming.mjs';
+import {splashOnWaterLanding,tickSwimBreath} from './swimming.mjs';
 import {tickQuicksand,tickQuicksandLoot} from './quicksand.mjs';
 import {tickNightEquipment} from './night-equipment.mjs';
 import {tickNightCycle} from './night-cycle.mjs';
 import {swordStep} from './sword-feel.mjs';
 import {hasAimWeapon,updateAimFacing,updateBowAimBlend} from './ranged-aim.mjs';
 import {itemKind} from './items.mjs';
-import {wildLandsInteract,wildLandsBlocked,wildLandsGatePrompt,switchWildLandsLayer} from './wild-lands-world.mjs';
+import {wildLandsInteract,interactShadowGate,nearbyShadowGate,wildLandsBlocked,wildLandsGatePrompt,switchWildLandsLayer} from './wild-lands-world.mjs';
 import {holidayPrompt,interactHoliday,tickHolidayRoom} from './holiday-world.mjs';
 import {holidayRoom,holidayWorldBlocked} from './holiday-layout.mjs';
 import {aquariumInteraction,enterAquariumWater,northernRailPrompt,tickNorthernRail,tickNorthernSwimmer,tryStrikeNorthernSquid} from './northern-rail.mjs';
@@ -98,8 +100,14 @@ import {tickHogwartsDirections} from './hogwarts-portrait-directions.mjs';
 import {scoobyCase,scoobyCaseBlocked} from './scooby-case-layout.mjs';
 import {interactScoobyTunnel,scoobyTunnelPrompt,tickScoobyTunnel} from './scooby-tunnel-cases.mjs';
 import {greyhavenCastPrompt,interactGreyhavenCast,tickGreyhavenCast} from './greyhaven-cast.mjs';
+import {brinebellPrompt,interactBrinebell,tickBrinebell} from './brinebell.mjs';
+import {reedwatchPrompt,interactReedwatch,tickReedwatch} from './reedwatch.mjs';
+import {reedwatchBlocked} from './reedwatch-layout.mjs';
+import {tickBrinebellBoatPlayer} from './brinebell-boats.mjs';
 import {greyhavenMimBlocked} from './greyhaven-mim.mjs';
 import {greyhavenDuelDeckAt,tickGreyhavenOutlawPlayer} from './greyhaven-outlaws.mjs';
+import {recoverEmbeddedHogwartsWalker} from './hogwarts-layout.mjs';
+import {tickFreeRide,freeRidePrompt,mountParkedHorse,horseSheltered} from './greyhaven-free-riding.mjs';
 import {greyhavenStableBlocked,tickGreyhavenStablePlayer} from './greyhaven-stables.mjs';
 import {castleExteriorBlocked} from './wild-castle-site.mjs';
 import {castleLandscapeBlocked} from './wild-castle-landscape.mjs';
@@ -127,7 +135,7 @@ import {inQuidditch,interactQuidditchScene,quidditchScenePrompt,tickQuidditchSce
 import {quidditchFieldBlocked} from './quidditch-layout.mjs';
 import {tickDiagonFootprints} from './diagon-footprints.mjs';
 import {tickGardenBench} from './diagon-garden-benches.mjs';
-import {tickGardenPond,transferGardenManaWards} from './diagon-garden-ward.mjs';
+import {inGardenPond,tickGardenPond,transferGardenManaWards} from './diagon-garden-ward.mjs';
 import {nearbyTrainTicketBooth,openTrainTicketDialogue,tickTrainTicketDialogue} from './train-ticket-dialogue.mjs';
 import {diagonArenaBlocked,inDiagonArena} from './diagon-arena-layout.mjs';
 import {interactDiagonArena,tickDiagonArena} from './diagon-arena.mjs';
@@ -393,6 +401,8 @@ function nearCompartmentDoor(aisle,c,r,door){
 }
 import {nearBartok,nearShrineLedger} from './shadow-reliquary-art.mjs';
 export function trainInteraction(g,p,cs=null){
+ if(mountParkedHorse(g,p))return true;
+ if(p.stableHorseId)return false;
  if(requestCampSleep(g,p)||feedAlleyCat(g,p)||feedStationCat(g,p)||interactCampsite(g,p))return true;
  if(interactSurfaceTemple(g,p))return true;
  if(!p.ui&&nearShrineLedger(g,p)){
@@ -430,7 +440,9 @@ export function trainInteraction(g,p,cs=null){
  if(!r&&(interactRedwoodQuest(g,p)||interactRedwoodClimb(g,p)||interactRedwoodLake(g,p)))return true;
  if(redwoodCanopyActive(t,p))return false;
  if(!r&&interactCastle(g,p,switchWildLandsLayer))return true;
- if(!r&&interactFlooHearth(g,p))return true;
+ if(!r&&(checkHomesteadStocking(g,p)||interactFlooHearth(g,p)))return true;
+ if(!r&&interactBrinebell(g,p))return true;
+ if(!r&&interactReedwatch(g,p))return true;
  if(!r&&interactGreyhavenCast(g,p))return true;
  if(castleStory(t.design.activeRoom))return interactCastleResident(g,p);
  if(!r&&openTrainTicketDialogue(g,p))return true;
@@ -460,6 +472,8 @@ export function trainInteraction(g,p,cs=null){
 }
 function closerTrainCocoa(g,p,cs){const t=g.trainTest,r=p.trainRide,c=r&&cs[r.car];if(!c||c.kind!=='compartments')return null;const cup=trainInterior(t.design,c).filter(o=>o.kind==='table').slice(0,2).find(o=>!t.cocoaTaken.has(c.id+':'+o.id)&&Math.hypot(o.x-r.x,o.y-r.y)<30);if(!cup)return null;const npc=nearbyTrainStudent(g,p,cs)||nearbyTrainTailor(g,p,cs);return !npc||Math.hypot(cup.x-r.x,cup.y-r.y)<Math.hypot(npc.local.x-r.x,npc.local.y-r.y)?cup:null;}
 export function trainPrompt(g,p){
+ const horsePrompt=freeRidePrompt(g,p);
+ if(horsePrompt)return actionInputLabel(g,p,'interact')+' · '+horsePrompt;
  if(atSleepTent(g,p))return actionInputLabel(g,p,'interact')+' · Sleep until morning';
  if(nearbyAlleyTreat(g,p)||nearbyStationTreat(g.trainTest,p))return actionInputLabel(g,p,'interact')+' · Give meat treat';
  const temple=surfaceTemplePrompt(g,p);
@@ -491,6 +505,7 @@ function worldTrainPrompt(g,p){
  if(p.nothingDesktop)return '';
  if(inQuidditch(g))return quidditchScenePrompt(g,p);
  const t=g.trainTest,r=p.trainRide,names=controllerButtonNames(p.controllerFamily||'generic'),key=p.device==='keyboard'?'E':names[3],jump=p.device==='keyboard'?'J':names[0];
+ if(nearbyShadowGate(g,p))return key+' · '+wildLandsGatePrompt(g,p);
  const pyramid=twilightPyramidPrompt(g,p);
  if(pyramid||expeditionRoom(g,p)===TWILIGHT_PYRAMID_ROOM)
   return /^(ENTER|LEAVE) /.test(pyramid)?key+' · '+pyramid:pyramid;
@@ -512,6 +527,8 @@ function worldTrainPrompt(g,p){
  if(redwood)return key+' · '+redwood;
  if(redwoodCanopyActive(t,p))return '';
  const castle=castlePrompt(g,p);if(castle)return key+' · '+castle;
+ const brinebell=!r&&brinebellPrompt(g,p);if(brinebell)return key+' · '+brinebell;
+ const reedwatch=!r&&reedwatchPrompt(g,p);if(reedwatch)return key+' · '+reedwatch;
  const greyhaven=!r&&greyhavenCastPrompt(g,p);
  if(greyhaven)return greyhaven.interact===false?greyhaven.text:key+' · '+(greyhaven.text||greyhaven);
  if(castleStory(t.design.activeRoom)){
@@ -521,6 +538,7 @@ function worldTrainPrompt(g,p){
  const cs=trainCars(t);
  const ship=pirateShipPrompt(g,p);if(p.pirateRide||ship)return ship?key+' · '+ship:'';
  if(!r){
+  const stocking=homesteadStockingPrompt(g,p);if(stocking)return key+' · '+stocking;
   const floo=alleyFlooPrompt(g,p);if(floo)return key+' · '+floo;
   const booth=nearbyTrainTicketBooth(g,p);if(booth)return key+' · TICKET OFFICE · '+booth.stationName.toUpperCase()+(booth.platform?' · PLATFORM '+booth.platform:'');
   const hogsmeade=hogsmeadePrompt(g,p);if(hogsmeade)return key+' · '+hogsmeade;
@@ -616,8 +634,7 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
    if(!p.mountainDescent){
     updateTrainWater(t,p);
     if(p.swimming){
-     g.effects.push({particle:'jump-splash',x:p.x,y:p.y,life:1,duration:1,seed:p.id||0});
-     g.onSound?.('splash',p);
+     splashOnWaterLanding(g,p);
      tickSwimBreath(g,p,input,dt);
     }
    }
@@ -633,7 +650,7 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
    if(p.ui.trainStudentGift&&(!p.trainRide||t.derailed))p.ui=null;
    else{
     if(Number.isInteger(p.ui.museumExhibit)&&use&&!input.close)input.use=true;
-    if((p.ui.nothingIslandNpc||p.ui.trainTicketStation||p.ui.trainConductor||p.ui.trainStudentGift||p.ui.alleyResident||p.ui.nocturneSpiderMerchant||p.ui.nocturneDarkWizard||p.ui.borginHeart||p.ui.gringotts||p.ui.bellglassDivination||p.ui.lupin||p.ui.pirateCrew||p.ui.bayouGoblin||p.ui.hogsmeadeNpc||p.ui.flooHearth||p.ui.flooInvite||p.ui.mysteryVisitor||p.ui.scoobyMystery||p.ui.castleResident||p.ui.greyhavenCast||p.ui.lagoonMermaid||p.ui.hogwartsResident||p.ui.hogwartsPortrait||p.ui.hogwartsCrystal||p.ui.hogwartsDuelMenu)&&use&&!input.close)input.use=true;
+    if((p.ui.brinebell||p.ui.reedwatch||p.ui.nothingIslandNpc||p.ui.trainTicketStation||p.ui.trainConductor||p.ui.trainStudentGift||p.ui.alleyResident||p.ui.nocturneSpiderMerchant||p.ui.nocturneDarkWizard||p.ui.borginHeart||p.ui.gringotts||p.ui.bellglassDivination||p.ui.lupin||p.ui.pirateCrew||p.ui.bayouGoblin||p.ui.hogsmeadeNpc||p.ui.flooHearth||p.ui.flooInvite||p.ui.mysteryVisitor||p.ui.scoobyMystery||p.ui.castleResident||p.ui.greyhavenCast||p.ui.lagoonMermaid||p.ui.hogwartsResident||p.ui.hogwartsPortrait||p.ui.hogwartsCrystal||p.ui.hogwartsDuelMenu)&&use&&!input.close)input.use=true;
     for(const action of ['close','next','prev','down','up','panel','use','offhand','sockets','store','drop','dropOne','pick','split']){
      if(!p.ui)break;
      if(input[action]&&!old[action])g.inventoryAction?.(p,action);
@@ -641,6 +658,8 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
    }
    return;
   }
+  if(tickFreeRide(g,p,input,old,dt))return;
+  if(tickBrinebellBoatPlayer(g,p,input,old,dt))return;
   if(tickNothingDesktopPlayer(g,p,input,old,dt)||tickMoonwalk(g,p,dt))return;
   if(tickNorthernSwimmer(g,p,cs,dt))return;
   if(p.room&&g.portals.some(d=>d.id===p.room&&d.temple)){
@@ -650,9 +669,10 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
   if(tickRailwayStoragePlayer(g,p,input,old,dt))return;
   let r=p.trainRide,c=r?cs[r.car]:null;const locomotionStep=p.step||0,motionStart=r?{car:r.car,x:r.x,y:r.y,gangway:!!r.gangway}:{x:p.x,y:p.y};let mx=clamp(input.x||0,-1,1),my=clamp(input.y||0,-1,1);const norm=Math.max(1,Math.hypot(mx,my));
   if(tickGardenBench(g,p,input,use,jump)||tickDivinationSeat(g,p,input,use,jump)||tickHouseSeat(g,p,input,use,jump))return;
-  if(p.hp<=0){g.tickDownedPlayer?.(p,dt,inputs);p.moving=false;return;}
+  if(p.hp<=0){p.moving=false;return;}
   if(isCharmed(p)){tickCharmedPlayer(g,p,dt);return;}
   if(p.stun>0||p.frozen>0||p.sleeping>0){p.moving=false;return;}
+  if(use&&!(p.jumpHeight>0)&&interactShadowGate(g,p))return true;
   if(use&&twilightPyramidCanEnter(g,p)&&interactTwilightPyramid(g,p))return true;
   tickRedwoodGuide(t,p,dt);
   if(tickCastleSeat(g,p,input,old))return;
@@ -686,7 +706,7 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
   }
   const jumpBeforeMovement=p.jumpHeight||0;
   const astralSteed=isAstralSteed(p);
-  if(!p.pirateRide){
+  if(!p.pirateRide||p.pirateRide.level==='deck'){
    if(jump&&(!p.broomMount||astralSteed)){
     const underDeck=p.underBridge||p.swimming&&railwayTravelSurface(d,p.x,p.y)!=='grass'&&
      (bridgeSupportAt(t,p.x,p.y)||stationDeckAt(d,p.x,p.y)>0||castleBridgeSupport(t,p.x,p.y)>0||
@@ -696,13 +716,15 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
     else if(!underDeck){
      const springboard=springboardForTakeoff(d,p);
      if(startJump(p)){
+      const shoreImpulse=!p.pirateRide&&pirateShoreJumpImpulse(g,p);
+      if(shoreImpulse>p.jumpVelocity)p.jumpVelocity=p.jumpLaunchVelocity=shoreImpulse;
       if(astralSteed)p.broomMount.longJump=false;
       else if(springboard)launchHomesteadDive(g,p,springboard,mx,my);
      }
     }
    }
    if(!input.jump)releaseJump(p);p.jumpHeld=!!input.jump;
-   if(!tickBroomFlight(g,p,dt,broomTrainHover(p,cs,input.jump))&&(astralSteed||!tickWingFlight(g,p,input,dt,0)))tickJump(p,dt,g);
+   if(p.pirateRide||!tickBroomFlight(g,p,dt,broomTrainHover(p,cs,input.jump))&&(astralSteed||!tickWingFlight(g,p,input,dt,0)))tickJump(p,dt,g);
   }
   if(moveScale>0&&!p.dashTime&&!p.dashRecovery){const stride=jumpMotion(p,mx,my,moveScale,dt);if(stride){mx=stride.dx/(moveScale*dt);my=stride.dy/(moveScale*dt);}}
   if(step&&moveScale){mx+=(p.swordFacing?.x||0)*step/(moveScale*dt);my+=(p.swordFacing?.y||0)*step/(moveScale*dt);}
@@ -727,18 +749,30 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
   }else{
    const previous={x:p.x,y:p.y,jumpHeight:jumpBeforeMovement};
    const motion=guideTrainApproach(g,t,p,cs,nativeWildIceMotion(g,p,mx,my,moveScale,dt),dt);
-   g.moveActor(p,motion.dx,motion.dy);
+   const stride=Math.hypot(motion.dx,motion.dy);
+   const fall=stride>0&&!p.room&&!p.vehicleId&&!p.swimming&&!p.broomMount&&!p.wingHover&&
+    mountainDescentLaunch(d,p,motion.dx/stride,motion.dy/stride,stride);
+   if(fall){
+    beginMountainDescent(d,p,fall);advanceMountainDescent(g,p,dt);p.trainVisualLift=p.trainGround;
+    return;
+   }
+   const moved=g.moveActor(p,motion.dx,motion.dy);
+   if(stride>.05&&!moved&&d.activeRoom)recoverEmbeddedHogwartsWalker(g,p);
    if(beginNothingRiftDrop(g,p,previous)||beginNothingDrop(g,p,previous)||tickTwilightCrossing(g,p,previous,dt))return;
    const wasOnSpringboard=!!p.divingBoardSupport;
    syncHomesteadSpringboard(d,p,previous);
    if(wasOnSpringboard&&!p.divingBoardSupport&&!p.jumpHeight&&p.groundHeight>0)tickJump(p,0,g);
-   updateTrainWater(t,p,previous);
-   if(p.swimming&&isAstralSteed(p))dismountBroom(g,p);
-   finishHomesteadDive(g,p,previous);
-   const boarded=tryBoardTrain(g,p,cs,previous);
+   const shipBoarded=jumpOntoPirateDeck(g,p)||stepOntoPiratePlank(g,p,previous);
+   if(!shipBoarded){
+    updateTrainWater(t,p,previous);
+    if(jumpBeforeMovement>0&&p.landTime>0&&inDiagon(g)&&inGardenPond(p))splashOnWaterLanding(g,p);
+    if(p.swimming&&isAstralSteed(p))dismountBroom(g,p);
+    finishHomesteadDive(g,p,previous);
+   }
+   const boarded=shipBoarded||tryBoardTrain(g,p,cs,previous);
    if(!boarded)separateCarExterior(p,cs);
    p.moving=Math.hypot(mx,my)>.1;p.moveSpeed=p.moving?145:0;if(p.moving&&!p.swordFacing&&!input.aimX&&!input.aimY){p.faceX=mx/(Math.hypot(mx,my)||1);p.faceY=my/(Math.hypot(mx,my)||1);}
-   if(!boarded&&!stepOntoPiratePlank(g,p,previous)){
+   if(!boarded){
     if(use&&!picked&&(!(p.jumpHeight>0)||twilightPyramidCanEnter(g,p))){
      const room=d.activeRoom;
      if(!trainInteraction(g,p,cs))collectNearbyWorldLoot(g,p);
@@ -829,14 +863,14 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
  if(movingStairsMap(d.activeRoom))tickMovingStairs(g,dt,hunterPets(g));
  if(castleStory(d.activeRoom))tickCastleResidents(g,dt);
  if(inHogwarts(g)){tickHogwartsCast(g,dt);tickHogwartsCritters(g,dt);tickMuseum(g,dt);tickHogwartsGreenhouse(g);}
- tickGreyhavenCast(g,dt);tickSurfaceTemple(g);
+ tickBrinebell(g,dt);tickReedwatch(g);tickGreyhavenCast(g,dt);tickSurfaceTemple(g);
  tickLupin(g);tickWildLandsContent(g);
  if(tickAlley(g,dt)&&expeditionLayersActive(g))return true;
  tickPirateShip(g,dt);tickTickTockCrocodile(g);if(!t.finalGame||t.finalGame.opened){tickMountainEncounters(g);tickWildBiomeSpawns(g);}
  tickWildCoastalCritters(g,dt);
  tickShackBoggart(g);
  if(g.portals.length)tickPortalClosures(g,dt,g.portals.filter(d=>d.railwayScene&&privateStoragePortal(d)));
- tickCharmStatuses(g,dt);inputs=charmInputs(g,inputs);tickField(g,dt,inputs);g.tickWorldLoot?.(dt);tickGhosts(g,dt);tickVillagers(g,dt);
+ tickCharmStatuses(g,dt);inputs=tickPartyResurrections(g,dt,charmInputs(g,inputs));tickField(g,dt,inputs);g.tickWorldLoot?.(dt);tickGhosts(g,dt);tickVillagers(g,dt);
  if(t.activeTwilightReality&&!d.activeRoom)tickQuicksandLoot(g,dt);
  const dismissedBoardPlayer=tickWildHomestead(g,dt,inputs);
  mark('globals');
@@ -987,6 +1021,7 @@ export function updateTrainWater(t,p,previous=p){
 }
 
 export function trainWorldBlocked(g,x,y,radius=7,flying=false,ignoreWater=false,height=0,projectile=false,from=null){
+ if(from&&isAstralSteed(from)&&g.trainTest.design.wildLands&&!g.trainTest.design.activeRoom&&horseSheltered(g,x,y))return true;
  if(g.trainTest.finalGame&&from&&g.players.includes(from)&&wardBlocks(g.trainTest,x,y,radius))return true;
  if(inDiagonArena(g))return diagonArenaBlocked(x,y,radius);
  if(inQuidditch(g))return quidditchFieldBlocked(x,y,radius,height,g.trainTest.quidditch);
@@ -1025,6 +1060,7 @@ export function trainWorldBlocked(g,x,y,radius=7,flying=false,ignoreWater=false,
  if(d.wildLands&&!d.activeRoom&&height<120&&hogwartsExteriorBlocked(x,y,radius,d))return true;
  if(hogsmeadeBlocked(g,x,y,radius,height))return true;
  if(bayouGoblinHutBlocked(d,x,y,radius,height,from,projectile,flying))return true;
+ if(reedwatchBlocked(t,x,y,radius,height))return true;
  if(!flying&&boardTableBlocked(g,x,y,radius,height,from))return true;
  if(from?.pirateRide)return pirateShipBlocked(g,x,y,radius,from,height);
  if(d.wildLands&&d.activeRoom===HOLLOW_ROOM&&mountainTerrainBlocked(d,x,y,radius))return true;
@@ -1052,7 +1088,14 @@ export function moveTrainRider(g,p,dx,dy){
 function trainPlayerInput(g,p,inputs,old){
  const input={...playerInput(g.players,p,inputs)};
  if(p.broomMount&&!p.ui){
-  if(input.loot&&!old.loot)dismountBroom(g,p);
+  if(isAstralSteed(p)){
+   const spur=input.horseSpur??input.attack;
+   if(spur&&!(old.horseSpur??old.attack)&&p.broomMount.time>=(p.broomMount.spurReady||0)){
+    p.broomMount.spurredUntil=p.broomMount.time+1.3;p.broomMount.spurReady=p.broomMount.time+1.65;
+   }
+   input.dodge=false;
+  }
+  if(input.loot&&!old.loot&&!input.horseSpur)dismountBroom(g,p);
   for(const key of ['attack','block','holdPosition','trap','controlCycle'])input[key]=false;
   if(!twilightPyramidCanEnter(g,p))input.interact=false;
  }

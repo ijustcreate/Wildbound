@@ -126,9 +126,9 @@ app.whenReady().then(async () => {
       press(0, 9, 1, 5);
       assert(dialog.open && dialog.dataset.ownerDevice === 'pad:1', 'Switch opener retains ownership against Xbox input');
       const switchSoundTab = dialog.querySelector('[data-settings-tab="sound"]');
-      switchSoundTab.focus(); press(1, 1);
-      assert(dialog.open && selectedTab()==='sound','Switch right-face A confirms in Settings as it does in the lobby');
-      press(1, 0);
+      switchSoundTab.focus(); press(1, 0);
+      assert(dialog.open && selectedTab()==='sound','Switch bottom-face B confirms in Settings as it does in the lobby');
+      press(1, 1);
       assert(!dialog.open, 'Switch opener can close settings with its back button');
       $('settings-button').click();
       assert(dialog.dataset.ownerDevice === 'keyboard', 'Mouse/keyboard opening has explicit keyboard ownership');

@@ -112,33 +112,142 @@ async function verify(){
  for(let i=0;i<4;i++)rail.update(.05,{});
  check(t.departureBeatByService[t.railService||'main']===beat,'Coupler recoil stays a single beat during acceleration');
  await audio.ctx.close();
- const {buildExpeditionMenu}=await import('./src/expedition-menu.mjs');
  const {enterWildLands}=await import('./src/wild-lands.mjs');
  const {wildHomesteadBoardTable}=await import('./src/wild-homestead-layout.mjs');
  const {homesteadBoardView}=await import('./src/homestead-board.mjs');
  window.Worker=undefined; // Drive terrain synchronously in this offscreen simulation.
- const party=new Game(()=>.1,{deferWorld:true}),roller=party.addPlayer('pad:0','Fern'),friend=party.addPlayer('keyboard','Alder');
- party.persist=()=>{};party.onSound=()=>{};
- const {PlayableLobby}=await import('./src/playable-lobby.mjs');
+ const {LOBBY_OBJECTS,PlayableLobby}=await import('./src/playable-lobby.mjs');
  const {Profiles}=await import('./src/profiles.mjs');
  window.requestAnimationFrame=()=>0;await new Promise(resolve=>setTimeout(resolve,40));
- party.phase='lobby';roller.profileId='qa-fern';friend.profileId='qa-alder';document.getElementById('lobby').classList.remove('hidden');
- const lobby=new PlayableLobby({root:document.getElementById('lobby'),game:()=>party,profiles:new Profiles(),start(){},sound(){}});lobby.reset();lobby.sync();
- for(const p of party.players)Object.assign(lobby.state.members.get(p.id),{spawned:true,panel:null});
+ const freshParty=()=>{
+   const party=new Game(()=>.1,{deferWorld:true});
+   const roller=party.addPlayer('pad:0','Fern'),friend=party.addPlayer('keyboard','Alder');
+   party.persist=()=>{};party.onSound=()=>{};
+   party.phase='lobby';party.houseWorldsEnabled=true;
+   roller.profileId='qa-fern';friend.profileId='qa-alder';
+   return {party,roller,friend};
+ };
+ let {party,roller,friend}=freshParty();
+ document.getElementById('lobby').classList.remove('hidden');
+ const launches=[];
+ const lobby=new PlayableLobby({root:document.getElementById('lobby'),game:()=>party,profiles:new Profiles(),
+   start(){launches.push(party.houseWorldsEnabled?'wild':'classic');},sound(){},
+   async startWilds(_player,_close,{finalGame}){
+     launches.push(finalGame?'final':'wilds');
+     if(finalGame)enterWildLands(party,{persistent:true,homeStart:true,finalGame});
+   },
+ });
+ const resetLobby=()=>{
+   lobby.reset();lobby.sync();
+   for(const p of party.players)Object.assign(lobby.state.members.get(p.id),{spawned:true,panel:null});
+ };
+ resetLobby();
+ const boardObject=LOBBY_OBJECTS.find(object=>object.id==='board');
+ const interactWithBoard=()=>{
+   Object.assign(lobby.state.members.get(roller.id),{x:boardObject.x,y:boardObject.y});
+   lobby.update(.016,{});
+   lobby.update(.016,{[roller.device]:{lobbyInteract:true}});
+ };
+ const confirmParty=()=>{
+   lobby.toggleBoardPlayerReady(roller);
+   lobby.update(.016,{});
+   const pending=launches.length;
+   check(lobby.boardReadyMenuOpen&&lobby.state.countdown===null,'One ready vote leaves the party in the lobby');
+   lobby.toggleBoardPlayerReady(friend);
+   for(let frame=0;frame<80&&launches.length===pending;frame++)lobby.update(.05,{});
+ };
  lobby.open(roller,'environment');
- const selector=lobby.nodes.get(roller.id);
- selector.querySelector('.expedition-wilds').click();selector.querySelector('[aria-label="Final Game mode test"]').click();
+ let selector=lobby.nodes.get(roller.id);
+ const modes=[...selector.querySelectorAll('.expedition-modes .expedition-mode')];
+ const [final]=modes;
+ const crest=final?.querySelector('canvas.expedition-crest');
+ const pawnPixel=crest?.getContext('2d').getImageData(15,7,1,1).data;
+ check(modes.map(button=>button.querySelector('strong').textContent).join(', ')==='Final Game, Wildbound, Classic, The Wilds'&&modes.slice(1).every(button=>button.getBoundingClientRect().top>final.getBoundingClientRect().top)&&pawnPixel?.[3]===255,'Final Game opens at the top of the mode list with its own painted crest');
+ check(modes.filter(button=>button.getAttribute('aria-pressed')==='true').length===1&&final.getAttribute('aria-pressed')==='true'&&final.classList.contains('lobby-focus'),'The first opening selects and focuses Final Game');
+ check(party.wildsChoice===undefined&&party.houseWorldsEnabled&&!lobby.boardReadyMenuOpen,'Opening the picker leaves the draft uncommitted');
  selector.querySelector('.expedition-accept').click();
- check(party.wildsChoice==='final'&&!party.trainTest,'Expedition OK saves Final Game mode test without starting');
- lobby.openBoardReadyMenu(roller);
- check(lobby.boardReadyNode.textContent.includes('Final Game mode test'),'Shared board shows the selected mode');
- lobby.toggleBoardPlayerReady(roller);
- check(!lobby.state.tick(4,party.players)&&!party.trainTest,'One OK cannot start a two-player expedition');
- lobby.toggleBoardPlayerReady(friend);
- check(lobby.state.tick(4,party.players),'Both OKs allow the board countdown to finish');
- enterWildLands(party,{persistent:true,homeStart:true,finalGame:party.wildsChoice==='final'});
+ check(party.wildsChoice==='final'&&party.phase==='lobby'&&!party.trainTest&&!lobby.boardReadyMenuOpen,'Expedition OK saves Final Game and leaves the party in the lobby');
+ for(const [kind,label] of [['wild','Wildbound worlds'],['classic','Forest']]){
+   lobby.open(roller,'environment');
+   selector=lobby.nodes.get(roller.id);
+   selector.querySelector('.expedition-'+kind).click();
+   if(kind==='classic')selector.querySelector('[data-map="forest"]').click();
+   selector.querySelector('.expedition-accept').click();
+   interactWithBoard();
+   check(lobby.boardReadyNode?.querySelector('.board-ready-level')?.textContent.includes(label),'Lobby board respects saved '+kind);
+   confirmParty();
+   check(launches.at(-1)===kind,'Lobby board dispatches saved '+kind+' after the countdown');
+   resetLobby();
+ }
+ for(const [id,current,kind,confirm,back,direction] of [['Xbox Wireless Controller','classic','wilds',0,1,13],['Nintendo Switch Pro Controller','wilds','final',1,0,12]]){
+   lobby.open(roller,'environment');
+   selector=lobby.nodes.get(roller.id);
+   check(selector.querySelector('.expedition-'+current).getAttribute('aria-pressed')==='true','Reopening preserves the committed '+current+' mode');
+   const pulse=index=>lobby.controller({id,index:0,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},(_,i)=>({pressed:i===index,value:Number(i===index)}))},Array(17).fill(false));
+   const target=selector.querySelector('.expedition-'+kind);
+   for(let step=0;step<3&&!target.classList.contains('lobby-focus');step++)pulse(direction);
+   pulse(confirm);
+   check(target.getAttribute('aria-pressed')==='true'&&lobby.nodes.has(roller.id),id+' A selects a mode in the open picker');
+   pulse(back);
+   check(party.wildsChoice===kind&&!lobby.nodes.has(roller.id)&&!party.trainTest&&!lobby.boardReadyMenuOpen,id+' B saves and closes the picker without starting');
+   if(kind==='wilds'){
+     interactWithBoard();
+     check(lobby.boardReadyNode?.querySelector('.board-ready-level')?.textContent.includes('The Wilds'),'Lobby board displays the explicitly saved Wilds mode');
+     confirmParty();
+     check(launches.at(-1)==='wilds','Lobby board dispatches saved Wilds after the countdown');
+     resetLobby();
+   }
+ }
+ ({party,roller,friend}=freshParty());
+ resetLobby();
+ let invitedMode;
+ lobby.inviteRoom=(_nonce,choice)=>{invitedMode=choice;};
+ interactWithBoard();
+ check(party.wildsChoice===undefined&&lobby.boardReadyNode?.textContent.includes('Final Game')&&invitedMode==='final','A fresh party goes straight to Final Game on the board and on the room invitation');
+ confirmParty();
+ check(launches.at(-1)==='final'&&party.trainTest,'Both ready votes allow the board countdown to start the default Final Game');
  const train=party.trainTest;
  check(train.finalGame&&!train.finalGame.opened&&party.players.length===2,'Both explorers start inside the shared ward');
+ const {drawTrainTestMap}=await import('./src/train-world-art.mjs');
+ const {DAY_LENGTH}=await import('./src/night-cycle.mjs');
+ const mapCanvas=document.createElement('canvas'),mapPen=mapCanvas.getContext('2d');
+ function finalMapFrame(width,height,elapsed,players=[]){
+  mapCanvas.width=width*2;mapCanvas.height=height*2;
+  mapPen.scale(2,2);
+  const renderer={ctx:mapPen};
+  drawTrainTestMap(renderer,{...party,players,sky:{elapsed}},width,height);
+  const [map]=renderer.minimapTravelTargets;
+  const clock=renderer.playHudBounds.find(rect=>rect.kind==='clock');
+  return {map,clock};
+ }
+ function mapAlpha(map,x,y){
+  const px=map.x+(x-map.world.left)*map.w/map.world.width;
+  const py=map.y+(y-map.world.top)*map.h/map.world.height;
+  return mapPen.getImageData(Math.floor(px*2),Math.floor(py*2),1,1).data[3];
+ }
+ const startingPoint={x:roller.x,y:roller.y};
+ const cells=train.finalGame.cells;
+ train.finalGame.cells={};
+ const blank=finalMapFrame(500,360,0,party.players);
+ const blankPixels=mapPen.getImageData(0,0,mapCanvas.width,blank.clock.y*2).data;
+ check(!blankPixels.some((channel,index)=>index%4===3&&channel),'An empty discovery record draws no map, rim or party markers');
+ train.finalGame.cells=cells;
+ const day=finalMapFrame(500,360,0);
+ const buttonSize=parseFloat(getComputedStyle(document.getElementById('play')).getPropertyValue('--hud-icon-size'));
+ const buttonInset=parseFloat(getComputedStyle(document.getElementById('play')).getPropertyValue('--hud-edge'));
+ check(day.clock.y>day.map.y+day.map.h&&day.clock.height*2===buttonSize&&
+  mapCanvas.height-(day.clock.y+day.clock.height)*2===buttonInset,'The clock sits beneath the minimap at the bottom button height and inset');
+ check(mapAlpha(day.map,startingPoint.x,startingPoint.y)>0,'The starting Homestead terrain is visible');
+ function iconPixels(clock){
+  return Array.from(mapPen.getImageData((clock.x+6)*2,(clock.y+3)*2,14,14).data);
+ }
+ const dayIcon=iconPixels(day.clock);
+ const night=finalMapFrame(500,360,DAY_LENGTH*.75);
+ const nightIcon=iconPixels(night.clock);
+ check(dayIcon.some((channel,index)=>channel!==nightIcon[index]),'The clock changes from a sun to a crescent at night');
+ const narrow=finalMapFrame(220,160,DAY_LENGTH*.75,party.players);
+ check(narrow.clock.x>=0&&narrow.clock.x+narrow.clock.width<=220&&
+  narrow.clock.y>narrow.map.y+narrow.map.h,'The clock and minimap stay in bounds in a narrow viewport');
  const table=wildHomesteadBoardTable(train.design);
  Object.assign(roller,{x:table.x+32,y:table.y+56});
  function run(frames,input={}){for(let i=0;i<frames;i++)party.update(.05,input);}
@@ -149,6 +258,12 @@ async function verify(){
  run(2);throwDice(2,3);run(125);
  const session=train.homesteadBoard;
  check(train.finalGame.opened&&Math.hypot(roller.x-friend.x,roller.y-friend.y)>900,'First board transport opens the ward for both players'+(train.finalGame.opened?'':' (roll '+JSON.stringify(session?.roll)+', portal '+JSON.stringify(session?.portal)+', event '+JSON.stringify(session?.event)+', preparing '+train.preparing+', phase '+party.phase+')'));
+ const explored=finalMapFrame(500,360,0);
+ check(mapAlpha(explored.map,startingPoint.x,startingPoint.y)>0&&mapAlpha(explored.map,roller.x,roller.y)>0,
+  'Disconnected discoveries stay visible at their original minimap scale');
+ const between={x:(roller.x+friend.x)/2,y:(roller.y+friend.y)/2};
+ check(mapAlpha(explored.map,between.x,between.y)===0,'Undiscovered terrain between the explorers is fully transparent');
+ const finalMap=mapCanvas.toDataURL();
  check(party.enemies.filter(e=>e.fromWildboundBoard).length>=4,'Howling pack emerges at the landing and house');
  train.time=session.follow.until;run(2);
  Object.assign(roller,{x:table.x+32,y:table.y+56});session.pawns[0].progress=session.pawns[0].boardProgress=47;
@@ -173,7 +288,7 @@ async function verify(){
    painter.draw(pen2,{...roller,x,y,hp:100,hardcore:i>0,fate,sprite:'player',faceX:i===3?1:0,faceY:1,moving:true,step:6},1+i*.4,86);
  }
  check(art.toDataURL().length>2400,'Hardcore pedestal, ghost and Forsaken movement render in Electron');
- return {checks,board,finale,forms:art.toDataURL()};
+ return {checks,board,finale,finalMap,forms:art.toDataURL()};
 }
 const watchdog=setTimeout(()=>{console.error('Game-feel verification timed out');app.exit(1);},180000);
 app.once('will-quit',()=>clearTimeout(watchdog));
@@ -189,6 +304,7 @@ app.whenReady().then(async()=>{
  fs.writeFileSync(path.join(out,'hardcore-forms.png'),Buffer.from(result.forms.split(',')[1],'base64'));
  fs.writeFileSync(path.join(out,'finale.png'),Buffer.from(result.finale.split(',')[1],'base64'));
  fs.writeFileSync(path.join(out,'board.png'),Buffer.from(result.board.split(',')[1],'base64'));
+ fs.writeFileSync(path.join(out,'final-map.png'),Buffer.from(result.finalMap.split(',')[1],'base64'));
  fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({base,checks:result.checks,errors},null,2));
  console.log(result.checks.length+' checks passed. '+out);app.exit(0);
 }).catch(err=>{console.error(err);app.exit(1);});

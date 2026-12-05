@@ -60,7 +60,7 @@ app.whenReady().then(async()=>{
    const dry=(x,y)=>{const q=pirateShipPoint(ship,x,y);return waterAt(g,q.x,q.y)==='grass';};
    place(plank.x,plank.farY+27);step({});
    ok(dry(plank.x,plank.farY+6),'lowered gangplank ends on the island beach');
-   ok(trainPrompt(g,p)==='E · BOARD PIRATE SHIP','standard keyboard cue at the lowered plank');
+   ok(!trainPrompt(g,p).includes('BOARD PIRATE SHIP'),'lowered gangplank requires no boarding prompt');
    shot('01-portal-island-ship',{x:ship.x,y:ship.y-26},.58);
    shot('01b-boarding',p,.95);
    walk(plank.x,plank.nearY-14);
@@ -107,9 +107,9 @@ app.whenReady().then(async()=>{
    t.design.activeRoom=PIRATE_CAVE_BERTH.id;t.previous.clear();ship=pirateShip(g);
    ok(ship.id===PIRATE_CAVE_BERTH.id&&ship.shots.length===0,'cave wreck has independent effects and reload state');
    place(plank.x,plank.farY+24);step({});
-   ok(dry(plank.x,plank.farY+5)&&trainPrompt(g,p)==='E · BOARD PIRATE SHIP','cave shore connects to its lowered gangplank');
+   ok(dry(plank.x,plank.farY+5)&&!trainPrompt(g,p).includes('BOARD PIRATE SHIP'),'cave shore connects to its lowered gangplank');
    shot('06-cave-wreck',{x:ship.x,y:ship.y-26},.58);
-   interact();ok(p.pirateRide?.level==='plank','native keyboard also boards from the cave approach');
+   walk(plank.x,plank.farY-12);ok(p.pirateRide?.level==='plank','walking boards from the cave approach');
    walk(plank.x,78);walk(hatch.x,55);interact();
    ok(p.pirateRide?.level==='hold'&&p.pirateRide.shipId===ship.id,'cave wreck below-deck areas are accessible');
    shot('07-cave-hold',ship,1.15);

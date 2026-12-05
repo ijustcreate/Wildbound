@@ -1,3 +1,4 @@
+import {getGamepads} from './gamepads.mjs';
 import { PAD_NAMES, renderPlayerMappings, controllerButtonNames, controllerMenuButtons } from "./controls.mjs";
 import { ITEMS, SLOTS, give, take, equip, itemStats } from "./items.mjs";
 import { drawItem } from "./item-art.mjs";
@@ -206,7 +207,7 @@ export class FieldKit {
       node("span", "FIELD KIT", "eyebrow"),
       node("h2", p.name),
     );
-    const pad = Array.from(globalThis.navigator?.getGamepads?.() || []).find(pad => pad && p.device === 'pad:' + pad.index);
+    const pad = Array.from(getGamepads() || []).find(pad => pad && p.device === 'pad:' + pad.index);
     const {confirm, back} = controllerMenuButtons(pad || p.controllerFamily || 'generic');
     const close = node("button", `Close · ${keyboard ? 'Esc' : names[back]}`);
     close.dataset.focus = "close";
@@ -1034,9 +1035,9 @@ export class FieldKit {
           : "",
         g.players.some(
           (q) =>
-            !q.room &&
+            q.hp>0 && !q.room &&
             g.players.some(
-              (r) => !r.room && Math.hypot(q.x - r.x, q.y - r.y) > 650,
+              (r) => r.hp>0 && !r.room && Math.hypot(q.x - r.x, q.y - r.y) > 650,
             ),
         )
           ? "Party spread out · regroup in Field Kit"

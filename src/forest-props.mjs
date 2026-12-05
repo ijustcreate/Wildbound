@@ -54,7 +54,7 @@ export function paintForestAsset(c,id,variant=0,style={}){
    xs.sort((a,b)=>a-b);for(let i=0;i+1<xs.length;i+=2)c.fillRect(Math.round(xs[i]),y,Math.max(1,Math.round(xs[i+1])-Math.round(xs[i])),1);
   }
  };
- const blob=(x,y,rx,ry,color)=>{for(let row=-ry;row<ry;row+=2){const w=Math.floor(Math.sqrt(Math.max(0,1-row*row/(ry*ry)))*rx/2)*2;r(x-w,y+row,w*2,2,color);}};
+ const blob=(x,y,rx,ry,color)=>{for(let row=Math.ceil(-ry);row<ry;row++){const w=rx*Math.sqrt(Math.max(0,1-((row+.5)/ry)**2));r(x-w,y+row,w*2,1,color);}};
  const root=(x,y)=>{r(x-2,y-3,3,5,'#365b35');r(x+2,y-5,2,6,'#5f7f43');};
  const rock=(x,y,s,light=true)=>{
   const outline=[[x-15*s,y],[x-19*s,y-17*s],[x-16*s,y-35*s],[x-4*s,y-45*s],[x+10*s,y-42*s],[x+18*s,y-30*s],[x+17*s,y-10*s],[x+10*s,y+1]];
@@ -63,6 +63,14 @@ export function paintForestAsset(c,id,variant=0,style={}){
   poly([[x-12*s,y-22*s],[x+1*s,y-18*s],[x+2*s,y-5*s],[x-10*s,y-7*s]],light?'#c5b99a':'#8c9469');
   // Two fractures explain the whole stone, rather than tracing every facet.
   poly([[x-2*s,y-40*s],[x+1*s,y-29*s],[x-4*s,y-20*s],[x-2*s,y-31*s]],'#7b7b65');
+  // Weathering follows each face's bedding and breaks at the fracture.
+  for(const [u,v,len] of [[-11,-31,7],[1,-36,4],[-13,-25,6],[5,-25,4],[-9,-13,6],[3,-8,5],[10,-17,3]]){
+   const xx=x+(u+variant%2)*s,yy=y+v*s;
+   r(xx,yy,len*s,1,light?'#c5b99a':'#8c9469');
+   r(xx+len*s-1,yy-1,2*s,1,light?'#e3d7b3':'#a9ac7c');
+  }
+  poly([[x-13*s,y-7*s],[x-8*s,y-9*s],[x-3*s,y-7*s],[x-1*s,y-5*s],[x-9*s,y-5*s]],'#777c60');
+  r(x-12*s,y-8*s,3*s,1,'#a9ac7c');
   root(x-14*s,y);root(x+12*s,y+1);
  };
  if(a.family==='stone')rock(0,0,1);
@@ -89,6 +97,9 @@ export function paintForestAsset(c,id,variant=0,style={}){
     blob(x-1*s,y-18*s,8*s,5*s,'#8a5b3b');r(x-5*s,y-21*s,6*s,2*s,'#a9794a');r(x-8*s,y-12*s,4*s,2*s,'#e1d6ac');continue;
    }
    blob(x,y-14*s,10*s,6*s,red?'#7e3b2d':'#5c4030');blob(x-1*s,y-16*s,8*s,5*s,red?'#bd5139':'#8a5b3b');
+   poly([[x-8*s,y-12*s],[x-5*s,y-14*s],[x+5*s,y-14*s],[x+8*s,y-12*s],[x+2*s,y-11*s]],red?'#a9794a':'#c5b99a');
+   for(const dx of [-5,-2,2,5])r(x+dx*s,y-13*s,1,2*s,'#8c8865');
+   r(x-1*s,y-9*s,1,5*s,'#e3d7b3');
    if(red){r(x-5*s,y-19*s,3*s,2*s,'#e1d6ac');r(x+3*s,y-16*s,3*s,2*s,'#e1d6ac');}else r(x-5*s,y-20*s,6*s,2*s,'#a9794a');
   }
   if(!style.shadow&&style.mushroomGrass!==false)for(const [x,y,s]of points)drawMushroomGrass(c,x,y,s);
@@ -102,8 +113,11 @@ export function paintForestAsset(c,id,variant=0,style={}){
  }else if(a.family==='flower'){
   for(const [x,y,bend]of [[-7,0,style.daisyLeft||0],[5,-3,style.daisyRight||0]]){
    root(x,y);r(x,y-6,2,6,'#45693a');r(x+bend,y-10,2,5,'#45693a');
-   for(const [dx,dy]of [[-3,0],[3,0],[0,-3],[0,3]])r(x+bend+dx,y-12+dy,4,3,'#e0d9b0');
-   r(x+bend,y-12,3,3,'#b4a454');
+   for(const [dx,dy]of [[-3,0],[3,0],[0,-3],[0,3],[-2,-2],[2,2]]){
+    blob(x+bend+dx,y-12+dy,2,1.6,'#e0d9b0');
+   }
+   r(x+bend-1,y-13,2,2,'#b4a454');
+   poly([[x,y-3],[x-5,y-7],[x-6,y-10],[x-2,y-8],[x+1,y-5]],'#719050');
   }
  }
  if(a.family==='tuft'&&style.shadow){
@@ -112,7 +126,11 @@ export function paintForestAsset(c,id,variant=0,style={}){
    const x=dx,y=-h;poly([[x-2,y+6],[x-4,y],[x-1,y-5],[x+4,y-6],[x+7,y-2],[x+5,y+2],[x+2,y+2],[x+4,y-1],[x+2,y-2],[x,y],[x+1,y+5]],'#5e8545');
   }
  }else if(a.family==='cattail'||a.family==='tuft'){
-  for(let i=0;i<5;i++){const x=(i-2)*6,h=12+hash(i,variant)*17;for(let n=0;n<h;n+=3)r(x*n/h,-n,3,4,i%2?'#5e8545':'#3f683b');}
+  for(let i=0;i<9;i++){
+   const tip=(i-4)*3.7,h=11+hash(i,variant)*18,base=(i%3-1)*2;
+   poly([[base,0],[base+tip*.18-2,-h*.48],[tip-1,-h*.87],[tip,-h],[tip+2,-h*.72],[base+tip*.45+2,-h*.38],[base+2,1]],i%2?'#5e8545':'#3f683b');
+   poly([[base,-2],[tip*.38,-h*.62],[tip,-h],[tip*.68,-h*.66]],'#719050');
+  }
   if(a.family==='cattail')for(const x of [-7,7]){r(x,-30,2,27,'#62844b');r(x-1,-31,4,10,'#72503a');r(x,-33,2,5,'#a1784b');}
  }
  c.restore();
@@ -138,13 +156,12 @@ export function drawForestAsset(c,p,time=0,g={},forceProcedural=false){
  let sprite=sprites.get(key);if(!sprite){
   if(typeof document==='undefined')return false;
   sprite=document.createElement('canvas');sprite.width=sprite.height=64;paintForestAsset(sprite.getContext('2d'),id,variant,{shadow,windPose,daisyLeft,daisyRight,mushroomGrass:false});
-  if(a.scale!==1){const base=sprite;sprite=document.createElement('canvas');sprite.width=sprite.height=64;const pen=sprite.getContext('2d');pen.imageSmoothingEnabled=false;pen.drawImage(base,32-Math.round(32*a.scale),55-Math.round(55*a.scale),Math.round(64*a.scale),Math.round(64*a.scale));}
   if(sprites.size>=160)sprites.delete(sprites.keys().next().value);sprites.set(key,sprite);
  }
  c.save();c.imageSmoothingEnabled=false;c.translate(Math.round(p.x),Math.round(root));
  const shear=(sways?breeze*.025-rustle*.04+(p.plantBend||0):0)-brush*(shrub?.095:.12);
  if(shear)c.transform(1,0,shear,1,0,0);
- c.scale(scale,scale);c.drawImage(sprite,-32,-55);c.restore();
+ c.scale(scale*a.scale,scale*a.scale);c.drawImage(sprite,-32,-55);c.restore();
  if(mushroom&&!shadow){
   const frameScale=scale*a.scale,bend=mushroomGrassBend(p,g,root);
   for(const [x,y,s]of MUSHROOM_POINTS[a.count])drawMushroomGrass(c,p.x+x*frameScale,root+y*frameScale,frameScale*s,bend);

@@ -1269,7 +1269,7 @@ card.append(edit);
       this.surface = document.createElement("canvas");
       this.surface.width = this.surface.height = 96;
     }
-    const partDensity=['murk_wolf','dreadmane_lion','oathless_captain'].includes(this.subject)?2:1;
+    const partDensity=this.subject?.startsWith('brinebell_')?4:['murk_wolf','dreadmane_lion','oathless_captain'].includes(this.subject)?2:1;
     if(this.surface.width!==96*partDensity)this.surface.width=this.surface.height=96*partDensity;
     const sc = this.surface.getContext("2d"),
       pose = this.pose(),

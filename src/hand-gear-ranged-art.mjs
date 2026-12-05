@@ -1,4 +1,5 @@
 import { gearPalette, gearPixels } from './gear-art.mjs';
+import { humanoidPolygon, pixelLine } from './pixel-shapes.mjs';
 
 // Paint against the existing pose anchors. All shapes are rasterized on the
 // player sprite's pixel grid so angled grips keep their crisp silhouettes.
@@ -17,6 +18,7 @@ function oriented(a, b) {
 }
 
 function polygon(c, color, points) {
+  if(c.__humanoidDetail)return humanoidPolygon(c,points,color);
   const top = Math.ceil(Math.min(...points.map(p => p.y)) - .5);
   const bottom = Math.ceil(Math.max(...points.map(p => p.y)) - .5);
   c.fillStyle = color;
@@ -36,6 +38,7 @@ function polygon(c, color, points) {
 }
 
 function line(c, a, b, color) {
+  if(c.__humanoidDetail)return pixelLine(c,a,b,color,.75);
   let x = Math.round(a.x), y = Math.round(a.y);
   const x1 = Math.round(b.x), y1 = Math.round(b.y);
   const dx = Math.abs(x1 - x), dy = -Math.abs(y1 - y);

@@ -72,6 +72,12 @@ export function upgradeHouseFeatures(h){
  if(h.name==='The Garden Villa'){
   const shelf=h.furniture?.find(f=>f.kind==='bookcase'&&[1040,1072].includes(f.x)&&f.y===736&&f.w===32&&f.h===128);
   if(shelf){shelf.kind='piano';shelf.artTurn=1;}
+  const piano=h.furniture?.find(f=>f.kind==='piano'&&f.x===1040&&f.y===736&&f.w===32&&f.h===128);
+  if(piano)piano.x=1072;
+  const chest=h.furniture?.find(f=>f.chestId==='house-engine-part'&&f.x===352&&f.y===1184);
+  if(chest)chest.x=248;
+  const tree=h.trees?.find(t=>t.x===400&&t.y===1248);
+  if(tree)tree.x=232;
  }
  ensureHouseChristmas(h);
  if(!h.clockVersion){
@@ -145,6 +151,10 @@ function houseSignature(house){
 }
 
 let stockVillaSignature,publishedVillaSignature;
+export function isStockGardenVilla(house){
+ stockVillaSignature??=houseSignature(stockGardenVilla());
+ return houseSignature(house)===stockVillaSignature;
+}
 export function isPublishedGardenVilla(house){
  if(!browserUsesPublishedVilla())return false;
  publishedVillaSignature??=houseSignature(defaultHouse());
@@ -174,8 +184,7 @@ export function houseLibrary(){
   for(const d of data.designs)upgradeHouseFeatures(d.house);
   const currentDefault=data.designs.find(d=>d.id==='default');
   if(currentDefault&&browserUsesPublishedVilla()){
-   stockVillaSignature??=houseSignature(stockGardenVilla());
-   if(houseSignature(currentDefault.house)===stockVillaSignature){
+   if(isStockGardenVilla(currentDefault.house)){
     currentDefault.house=defaultHouse();defaultHouseUpgradePending=true;
     globalThis.localStorage.setItem(HOUSE_KEY,JSON.stringify(data));
    }

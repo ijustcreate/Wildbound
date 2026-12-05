@@ -46,7 +46,7 @@ test('the lobby fireplace checks the entire party and destination before spendin
 
 test('each linked lobby fireplace starts a fresh Wilds checkpoint for all six players and charges only the initiator',()=>{
  const rooms={homestead:null,'nocturne-curios':'diagon','three-broomsticks':null,'castle-greyhaven':'castle-greyhaven-1',
-  'hogwarts-main-entry':'hogwarts-floor-1','hogwarts-reading-room':'hogwarts-floor-2','hogwarts-observatory':'hogwarts-floor-3'};
+  'hogwarts-main-entry':'hogwarts-floor-1','hogwarts-reading-room':'hogwarts-floor-2','hogwarts-observatory':'hogwarts-floor-3','brinebell-sedge-salve':null};
  for(const id of Object.keys(rooms)){
   const {g,players}=freshLobby(6),initiator=players[3];
   for(const player of players){give(player.inventory,'starter_wand');give(player.inventory,'floo_powder',2);}

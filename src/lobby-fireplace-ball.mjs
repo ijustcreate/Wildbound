@@ -30,7 +30,7 @@ export class LobbyFireplaceBall {
   }
 
   resetBall(){
-    Object.assign(this,LOBBY_BALL_SPAWN,{vx:0,vy:0,roll:0,goalTime:0,scorer:null,lastKicker:null,lastTouch:null,
+    Object.assign(this,LOBBY_BALL_SPAWN,{vx:0,vy:0,roll:0,goalTime:0,scorer:null,lastKicker:null,lastTouch:null,respawnAge:null,
       hits:0,score:0,flash:0,combatText:[],state:'idle'});
   }
 
@@ -84,9 +84,13 @@ export class LobbyFireplaceBall {
 
   step(dt,blocked=outsideFloor){
     if(dt<=0)return null;
+    if(this.respawnAge!==null){
+      this.respawnAge+=dt;
+      if(this.respawnAge>=.9)this.respawnAge=null;
+    }
     if(this.goalTime>0){
       this.goalTime-=dt;
-      if(this.goalTime<=0)this.resetBall();
+      if(this.goalTime<=0){this.resetBall();this.respawnAge=0;}
       return null;
     }
     if(!this.vx&&!this.vy)return null;

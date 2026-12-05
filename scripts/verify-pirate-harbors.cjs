@@ -132,7 +132,7 @@ app.whenReady().then(async()=>{
    const {drawTrainTest}=await import('./src/train-world-art.mjs');
    const {enterWildLands}=await import('./src/wild-lands.mjs');
    const {trainInteraction,trainPrompt,trainWorldBlocked}=await import('./src/train-test.mjs');
-   const {PIRATE_SHIP_LAYOUT,pirateShip,pirateShipPoint,syncPirateShipPlayer,movePirateShipPlayer,tickPirateShipPlayer}=await import('./src/pirate-ship.mjs');
+   const {PIRATE_SHIP_LAYOUT,pirateShip,pirateShipPoint,syncPirateShipPlayer,movePirateShipPlayer,stepOntoPiratePlank,tickPirateShipPlayer}=await import('./src/pirate-ship.mjs');
    const {HOLLOW_ROOM,HOLLOW_GATE,HOLLOW_EXIT,HOLLOW_ARRIVAL,HOLLOW_NAV,MOUNTAIN_ASCENT,MOUNTAIN_CAVE_TRAIL,MOUNTAIN_DESCENTS,MOUNTAIN_SUMMIT,EAST_WILDS_WIDTH,mountainHeight}=await import('./src/wild-mountain-layout.mjs');
    const {wildLandsSurface}=await import('./src/wild-lands-world.mjs');
    const {stopRailwayStream}=await import('./src/railway-stream.mjs');
@@ -163,9 +163,10 @@ app.whenReady().then(async()=>{
     const plan=PIRATE_SHIP_LAYOUT.plank,edge=pirateShipPoint(ship,plan.x,plan.farY+15);
     place(edge.x,edge.y);
     check(label+' gangplank approaches from dry unblocked ground',wildLandsSurface(d,edge.x,edge.y)==='grass'&&!trainWorldBlocked(game,edge.x,edge.y,7,false,false,0,false,player));
-    check(label+' displays its boarding prompt',trainPrompt(game,player).includes('BOARD'));
-    trainInteraction(game,player);
-    check(label+' boards through the regular interact action',player.pirateRide?.level==='plank');
+    check(label+' requires no boarding prompt',!trainPrompt(game,player).includes('BOARD PIRATE SHIP'));
+    const foot=pirateShipPoint(ship,plan.x,plan.farY);
+    game.moveActor(player,foot.x-player.x,foot.y-player.y);
+    check(label+' boards by walking over the gangplank',stepOntoPiratePlank(game,player,edge)&&player.pirateRide?.level==='plank');
     const walk=pirateShipPoint(ship,plan.x,plan.nearY-33);
     movePirateShipPlayer(game,player,walk.x-player.x,walk.y-player.y);
     check(label+' gangplank joins the main deck',player.pirateRide?.level==='deck'&&player.pirateVisualLift>20);

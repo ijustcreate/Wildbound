@@ -1,3 +1,4 @@
+import {cameraParty} from './camera-party.mjs';
 import {celShadingEnabled} from './cel-shading.mjs';
 import {MultiplayerCamera,cameraSettings,cameraFit} from './multiplayer-camera.mjs';
 import {SplitScreenMotion,drawSplitSeams,smooth,pointInCell} from './split-screen-motion.mjs';
@@ -26,7 +27,8 @@ const withPlayerScene=(game,player,paint)=>withExpeditionLayer(game,expeditionRo
 
 export function drawMultiplayerFrame(root,game,dt,Renderer){
  const trainMotion=root.trainMotionFrame?.train===game.trainTest?root.trainMotionFrame:null;
- const players=game.players.filter(p=>!p.room).map(p=>presentTrainActor(trainMotion,p));
+ const cameraPlayers=cameraParty(game.players);
+ const players=cameraPlayers.filter(p=>!p.room).map(p=>presentTrainActor(trainMotion,p));
  const partitioned=expeditionLayersActive(game);
  const roomFor=p=>expeditionSceneFor(game,p);
  const maps=new Map(game.players.map(p=>[p.id,roomFor(p)]));
@@ -36,14 +38,14 @@ export function drawMultiplayerFrame(root,game,dt,Renderer){
  const s={...saved,gameplayScale:true,dynamicSplit:saved.dynamicSplit&&!differentMaps,reducedMotion:saved.reducedMotion||!!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches};
  root.frameSerial=(root.frameSerial||0)+1;
  root.multiplayerPolicy ||= new MultiplayerCamera();root.splitMotion ||= new SplitScreenMotion();
- root.splitMotion.tick(game.players,dt,s.reducedMotion);
+ root.splitMotion.tick(cameraPlayers,dt,s.reducedMotion);
  const epoch=game.portalTransition?.serial||0;
- const changedMaps=game.players.filter(p=>root.expeditionCameraRooms?.has(p.id)&&root.expeditionCameraRooms.get(p.id)!==maps.get(p.id));
+ const changedMaps=cameraPlayers.filter(p=>root.expeditionCameraRooms?.has(p.id)&&root.expeditionCameraRooms.get(p.id)!==maps.get(p.id));
  for(const p of changedMaps)root.splitMotion.cuts.add(p.id);
- if(root.motionEpoch!==undefined&&epoch!==root.motionEpoch){for(const p of game.players)if(game.portalTransition?.ids==null||game.portalTransition.ids.includes(p.id))root.splitMotion.cuts.add(p.id);}
+ if(root.motionEpoch!==undefined&&epoch!==root.motionEpoch){for(const p of cameraPlayers)if(game.portalTransition?.ids==null||game.portalTransition.ids.includes(p.id))root.splitMotion.cuts.add(p.id);}
  if(root.splitMotion.cuts.size)root.splitMotion.holdUntil=root.splitMotion.time+.2;
  root.motionEpoch=epoch;root.expeditionCameraRooms=maps;
- const rooms=game.players.map(p=>`${p.id}:${p.room||'world'}`).join('|'),roomChanged=changedMaps.length>0||root.cameraRooms!==undefined&&root.cameraRooms!==rooms;root.cameraRooms=rooms;
+ const rooms=cameraPlayers.map(p=>`${p.id}:${p.room||'world'}`).join('|'),roomChanged=changedMaps.length>0||root.cameraRooms!==undefined&&root.cameraRooms!==rooms;root.cameraRooms=rooms;
  if(!differentMaps&&(!s.enabled||players.length<2||game.trainTest?.wildLandsOverview)||game.phase!=='play'||game.openingBoard||game.worldTravel||game.realm){
   if(root.splitViews?.length&&game.phase==='play'){root.fadingSeams={lines:root.splitSeams||[],alpha:root.seamAlpha||0,at:root.splitMotion.time};const previous=root.splitViews.find(v=>v.players.some(p=>players.some(q=>q.id===p.id)));if(roomChanged&&previous&&players.length===1){root.camera={x:players[0].x,y:players[0].y,zoom:previous.camera.zoom};root.portalActors=null;}}
   root.splitViews=null;root.cameraOverride=null;root.cameraOwnerIds=players.map(p=>p.id);root.multiplayerPolicy=new MultiplayerCamera();root.clearSplitRenderers();root.splitBirth=null;root.topologyFrame=null;

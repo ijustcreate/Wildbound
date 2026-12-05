@@ -1,3 +1,4 @@
+import {drawFittedHarborHead,harborHeadReady} from './brinebell-cast-art.mjs';
 import {addCarSeats} from './car-clips.mjs';
 import {applyTvCrouch} from './tv-crouch.mjs';
 import {addChickenClips,isDefaultChickenClip} from './chicken-clips.mjs';
@@ -34,7 +35,7 @@ import {drawLobbyController} from './lobby-controller-art.mjs';
 import {reaperHood,reaperRibs,reaperGlove,reaperSleeve,reaperSkirt,drawScythe} from './reaper-art.mjs';
 import {drawScoobyDivingHelmet,drawScoobyKnightHelmet} from './scooby-case-costume-art.mjs';
 import {drawTorchFlame} from './torch-flame.mjs';
-import {detailedLimb,humanoidArtAvailable,materialIndex,withDetailedHeadScale,detailedChain,detailedArm,detailedNeck,detailedPelvis} from './humanoid-hd.mjs';
+import {detailedLimb,humanoidArtAvailable,materialIndex,withDetailedHeadScale,detailedChain,detailedArm,detailedNeck,detailedPelvis,drawDetailedWearable} from './humanoid-hd.mjs';
 import {drawWhip} from './whip-visual.mjs';
 import {humanoidClips} from './humanoid-clips.mjs';
 import { applyIK } from './ik.mjs';
@@ -51,6 +52,7 @@ import { WITCH_HAT_BOUNDS } from './witch-hat-art.mjs';
 import {MERLIN_HAT_BOUNDS} from './merlin-hat-art.mjs';
 import {drawMerlinBeard,drawMerlinRobe,drawMerlinWand,merlinBeardFrame} from './merlin-outfit-art.mjs';
 import {drawGreyhavenBodice,drawGreyhavenCarry,drawGreyhavenHem,drawGreyhavenRobinCap} from './greyhaven-cast-art.mjs';
+import {drawHarborRearHair,drawBrinebellClothing,drawBrinebellTool,drawBrinebellHeadgear} from './brinebell-costumes.mjs';
 import {drawEasterApron,drawEasterBodice,drawEasterHandProp,drawEasterRibbon} from './easter-costume-art.mjs';
 import {drawHalloweenBodice,drawHalloweenCarriedProp,drawHalloweenHeadwear,drawHalloweenHem,poseHalloweenResident} from './halloween-resident-art.mjs';
 import {drawHolidayVisitorCoat,drawHolidayVisitorHead,drawHolidayVisitorProp,poseHolidayVisitor} from './holiday-visitor-art.mjs';
@@ -74,6 +76,7 @@ import { drawRefinedBow, drawRefinedRifle, drawRefinedShield, drawRefinedStaff, 
 import {paintDarkLordWand} from './dark-lord-wand-art.mjs';
 import {drawRedwoodStaff} from './redwood-items.mjs';
 import { paintLayers } from "./render-order.mjs";
+import { HUMANOID_PIXEL } from './pixel-shapes.mjs';
 import { jointAngle, validAngles } from "./joint-angles.mjs";
 import { ITEMS, count, itemKind, stat } from "./items.mjs";
 import { drawItem, paintItem } from "./item-art.mjs";
@@ -81,6 +84,7 @@ import { shade, drawHair, DEFAULT_APPEARANCE, EXPLORER_PRESET } from "./appearan
 import { quiverType } from './quiver.mjs';
 // One player definition, pose evaluator and pixel renderer for both game and studio.
 // Coordinates are model-space pixels: x across shoulders, y forward, z height.
+import {fitPlayerHeight} from './player-height.mjs';
 export const DIRECTIONS = ["S", "SW", "W", "NW", "N", "NE", "E", "SE"];
 export const JOINTS = {
   pelvis: ["", 0, 0, 15],
@@ -294,6 +298,11 @@ export function defaultPlayerMotion() {
     },
   };
   Object.assign(model.clips,humanoidClips(model.clips));
+  model.clips.play_violin={fps:12,length:12,loop:true,keys:[0,3,6,9].map((frame,i)=>{
+    const stroke=[-1,0,1,0][i];
+    return {frame,joints:{head:[-.7,0,0],elbowL:[-2,2,5],handL:[3,5,10],
+      elbowR:[3+stroke*2,2,4+stroke],handR:[-2+stroke*3,6,7+stroke*2]}};
+  })};
   addBroomRide(addSantaLaugh(addReaperClips(model)));
   model.animationLayers=defaultAnimationLayers(model);
   model.clips.sleep = {
@@ -689,6 +698,9 @@ export function playerLayers(actor,time,model=playerMotion){
  });
 }
 export function playerPose(actor,time,model=playerMotion){
+ return fitPlayerHeight(basePlayerPose(actor,time,model),actor.appearance);
+}
+function basePlayerPose(actor,time,model){
  let pose=poseAt(model,playerAction(actor),playerFrame(actor,time,model));
  if(model.locomotionRevision>=1&&actor.locomotionTransition){
   const t=actor.locomotionTransition,from=poseAt(model,t.action,t.frame),weight=t.weight*t.weight*(3-2*t.weight);
@@ -776,7 +788,7 @@ export function playerPose(actor,time,model=playerMotion){
   }
   if(itemKind(actor.equipment?.hand1)==='bow'&&!actor.animationAction&&Number.isFinite(actor.bowAimBlend)&&['idle','walk','run','draw','ranged'].includes(action)){
     const blend=actor.bowAimBlend,aimed=['draw','ranged'].includes(action);
-    const other=playerPose({...actor,bowAimBlend:undefined,animationAction:aimed?(actor.moving?(actor.walking?'walk':'run'):'idle'):'draw',charge:aimed?0:.65,bowAiming:!aimed,attack:0},time,model);
+    const other=basePlayerPose({...actor,bowAimBlend:undefined,animationAction:aimed?(actor.moving?(actor.walking?'walk':'run'):'idle'):'draw',charge:aimed?0:.65,bowAiming:!aimed,attack:0},time,model);
     const resting=aimed?other:pose,raised=aimed?pose:other;
     for(const key of Object.keys(pose))if(resting[key]&&raised[key])pose[key]=resting[key].map((v,i)=>v+(raised[key][i]-v)*blend);
   }
@@ -806,10 +818,19 @@ export function playerJointAngle(actor,time,model,d,joint){
  }
  return angle;
 }
-// Raster primitives only write whole pixels; no filtered rotations or antialiased seams.
+// Use the finer face grid for humanoids and the original grid for other rigs.
 export function ellipse(c, x, y, rx, ry, color) {
   c.fillStyle = color;
   if (rx <= 0 || ry <= 0) return;
+  if(c.__humanoidDetail){
+    const step=HUMANOID_PIXEL;
+    for(let row=Math.ceil((y-ry)/step-.5);row<=Math.floor((y+ry)/step-.5);row++){
+      const dy=((row+.5)*step-y)/ry,extent=rx*Math.sqrt(Math.max(0,1-dy*dy));
+      const left=Math.ceil((x-extent)/step-.5),right=Math.floor((x+extent)/step-.5);
+      if(right>=left)c.fillRect(left*step,row*step,(right-left+1)*step,step);
+    }
+    return;
+  }
   for (let py = Math.ceil(y - ry); py <= Math.floor(y + ry); py++) {
     const dy = (py - y) / ry;
     const extent = rx * Math.sqrt(Math.max(0, 1 - dy * dy));
@@ -1064,7 +1085,7 @@ export function drawPlayer(
   const sharedBase=commonHumanoid&&!authoredHumanoidParts;
   const baseArt=sharedBase||approvedExplorer;
   const defaultCoat=baseArt&&!gear.chest;
-  const sharedHead=sharedBase&&canFitHumanoidHead(actor,model,gear,headDirection);
+  const sharedHead=sharedBase&&!naturalLook?.face?.startsWith('brinebell_')&&canFitHumanoidHead(actor,model,gear,headDirection);
   const indexedCrop=sharedHead&&naturalLook?.hair==='crop'&&!Object.keys(naturalLook.hairDesign||{}).length;
   const sharedBaseEyes=sharedHead&&(headDirection===0||headDirection===1||headDirection===7);
   const headArtFit=sharedHead?defaultExplorerHeadFit(headDirection):undefined;
@@ -1101,7 +1122,7 @@ export function drawPlayer(
   const legDepthBySide=Object.fromEntries(['L','R'].map(side=>[side,
     (p['hip'+side].depth+p['knee'+side].depth+p['foot'+side].depth)/3,
   ]));
-  if(humanHead&&!indexedCrop&&look?.hair&&look.hair!=='none'&&!model.wearables?.['hair:'+look.hair]?.[d]?.pixels?.some(Boolean)){
+  if(!actor.brinebellPortrait&&humanHead&&!indexedCrop&&look?.hair&&look.hair!=='none'&&!model.wearables?.['hair:'+look.hair]?.[d]?.pixels?.some(Boolean)){
     const hairAngle=sculpted?Math.atan2(p.head.x-p.chest.x,p.chest.y-p.head.y):0;
     add(Math.min(p.head.depth,p.chest.depth)-12,()=>withPixelRotation(c,p.head,hairAngle,()=>withDetailedHeadScale(c,p.head,true,()=>drawNativeHair(c,p.head,look,headDirection,playerFrame(actor,time,model),playerAction(actor),'rear',sharedHead?1.18:1),model.joints.head.editor?.baseScale,headArtFit)),'Hair / nape and accessory',['head']);
     // Nape pixels belong over the back of the torso but beneath the skull.
@@ -1136,12 +1157,12 @@ export function drawPlayer(
       c.scale(visual.scale || 1, visual.scale || 1);
       try {
         if (visual.pixels?.some(Boolean)) {
-          visual.pixels.forEach((color, i) => {
-            if (color) {
-              c.fillStyle = color;
-              c.fillRect((i % 16) - 8, Math.floor(i / 16) - 8, 1, 1);
-            }
+          const paintPixels=(pen,x,y)=>visual.pixels.forEach((color,i)=>{
+            if(!color)return;
+            pen.fillStyle=color;
+            pen.fillRect(x+i%16,y+Math.floor(i/16),1,1);
           });
+          if(slot==='hair'||!drawDetailedWearable(c,visual.pixels,16,Math.ceil(visual.pixels.length/16),-8,-8,pen=>paintPixels(pen,0,0)))paintPixels(c,-8,-8);
         } else {
           c.translate(-anchor.x, -anchor.y);
           paint();
@@ -1338,6 +1359,7 @@ export function drawPlayer(
         }),!!model.wearables?.[gear.feet]?.[d]?.pixels?.some(Boolean));
       },
       "Leg " + side,
+      ["pelvis","hip"+side,"knee"+side,"foot"+side,"toe"+side],
     );
     const upperBias=back?-.35:.15;
     const forearmBias=back?-.45:.75;
@@ -1508,7 +1530,11 @@ export function drawPlayer(
           }
           if (weapon === "sword" || weapon === "dagger") {
             const style=ITEMS[weaponId]?.style;
-            if(style==='whip'){
+            if(weaponId==='brinebell_shears'){
+              for(const dx of [-3,2]){pixel(hand.x+dx,hand.y-1,3,4,'#657b79');pixel(hand.x+dx+1,hand.y,1,2,'#c3c8ab');}
+              limb(c,{x:hand.x,y:hand.y-1},{x:hand.x-4,y:hand.y-10},1,'#b7c6b9');
+              limb(c,{x:hand.x+2,y:hand.y-1},{x:hand.x+6,y:hand.y-10},1,'#e0e4ca');
+            }else if(style==='whip'){
               const action=equipmentPose.action,t=equipmentPose.frame/(model.clips[action]?.length-1||1);
               drawWhip(c,hand,action==='whip'?'swipe_big':action,t,side,d,projectPoint,weaponColor,weaponId);
             } else {
@@ -1887,6 +1913,12 @@ export function drawPlayer(
       'Robe skirt',['pelvis','hipL','hipR','footL','footR']);
     queue.at(-1).attachmentOrder={anchors:['Leg L','Leg R','Body and pelvis'],behind:false};
   }
+  if(actor.brinebellCostume){
+    if(actor.brinebellPortrait)add(Math.min(p.head.depth,p.chest.depth)-12,()=>drawHarborRearHair(c,p,d,actor.brinebellCostume,time,actor.moving),'Harbor nape',['head','neck','chest']);
+    add(p.pelvis.depth+.35,()=>drawBrinebellClothing(c,p,d,actor.brinebellCostume,time,actor),'Brinebell clothing',['pelvis','chest','hipL','hipR','kneeL','kneeR']);
+    queue.at(-1).attachmentOrder={anchors:['Leg L','Leg R','Body and pelvis'],behind:false};
+    add(p.handR.depth+.65,()=>drawBrinebellTool(c,p,d,actor.brinebellCostume,time,actor),'Brinebell trade tool',['handR','handL','elbowR','elbowL']);
+  }
   if(actor.greyhavenCostume){
     const costume=actor.greyhavenCostume;
     if(['mim','ector','kay','marian'].includes(costume)){
@@ -1937,7 +1969,7 @@ export function drawPlayer(
   if(humanHead){add(
     p.head.depth + 0.14,
     () => {
-      if(carolMuppet)return;
+      if(carolMuppet||actor.brinebellPortrait&&!gear.head&&harborHeadReady(actor.brinebellCostume))return;
       const d=headDirection;
       const hasCustomHead=model.wearables?.[gear.head]?.[d]||model.wearables?.['hair:'+look?.hair]?.[d];
       const headAngle=sculpted&&!hasCustomHead?Math.atan2(p.head.x-p.chest.x,p.chest.y-p.head.y):0;
@@ -1962,6 +1994,7 @@ export function drawPlayer(
     p.head.depth + 0.15,
     () => {
       const d=headDirection;
+      if(actor.brinebellPortrait&&!gear.head&&drawFittedHarborHead(c,actor.brinebellCostume,p.head,d))return;
       if(caseHelmet){
         const angle=Math.atan2(p.head.x-p.chest.x,p.chest.y-p.head.y);
         withPixelRotation(c,p.head,angle,()=>caseHelmet(c,p.head,d));
@@ -2092,6 +2125,7 @@ export function drawPlayer(
         },d);
       if(model.type==='skeleton_wizard')drawSkeletonWizardHat(c,h,d);
       if(actor.nativeDeckhand&&(!gear.head||boneHead))drawDeckhandHeadwear(c,h,d,actor.pirateWreckHat);
+      if(actor.brinebellCostume&&!gear.head)drawBrinebellHeadgear(c,h,d,actor.brinebellCostume);
       if(actor.greyhavenCostume==='robin'&&!gear.head)drawGreyhavenRobinCap(c,h,d);
       if(actor.easterCostume&&!gear.head)drawEasterRibbon(c,h,d,actor.easterCostume);
       if(actor.halloweenCostume&&!gear.head)drawHalloweenHeadwear(c,h,d,actor.halloweenCostume);

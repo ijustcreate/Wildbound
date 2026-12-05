@@ -1,5 +1,7 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, screen } = require("electron");
 const { installWildboundDesktopNothing } = require('./wildbound-desktop-nothing.cjs');
+const { desktopRelease } = require('./desktop-release.cjs');
+const { desktopShortcutIcons, registerShortcutIconHandlers } = require('./desktop-shortcut-icons.cjs');
 const path = require("node:path");
 const fs = require("node:fs");
 const { createHash, randomUUID } = require("node:crypto");
@@ -99,6 +101,11 @@ app.whenReady().then(async () => {
     ownedControllerClaims.delete(file);
     return true;
   });
+  const version = app.getVersion();
+  const release = desktopRelease(version);
+  const shortcutIcons = process.platform === 'win32' && app.isPackaged && !preview && !testMode
+    ? desktopShortcutIcons({ version, exe: app.getPath('exe'), appPath: app.getAppPath(), desktop: app.getPath('desktop'), shell })
+    : null;
   window = new BrowserWindow({
     width: 1440,
     height: 940,
@@ -107,12 +114,13 @@ app.whenReady().then(async () => {
     show: false,
     backgroundColor: "#101e1b",
     title: preview
-      ? `Wildbound · Night Hunt Preview · v${app.getVersion()}`
-      : `Wildbound Worlds · v${app.getVersion()}`,
-    icon: path.join(__dirname, 'assets', 'wildbound-icon.ico'),
+      ? `Wildbound · Night Hunt Preview · v${version}`
+      : release.name || `Wildbound Worlds · v${version}`,
+    icon: path.join(__dirname, 'assets', release.icon),
     autoHideMenuBar: true,
     webPreferences: {
-      additionalArguments: [`--wildbound-version=${app.getVersion()}`, ...(preview ? ["--preview"] : []), ...(testMode ? ["--wildbound-test"] : [])],
+      additionalArguments: [`--wildbound-version=${version}`, ...(preview ? ["--preview"] : []),
+        ...(testMode ? ["--wildbound-test"] : []), ...(shortcutIcons ? ['--wildbound-shortcut-icons'] : [])],
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
       nodeIntegration: false,
@@ -132,9 +140,11 @@ app.whenReady().then(async () => {
   window.once("ready-to-show", () => {
     if (!testMode) window.show();
   });
-  window.on('page-title-updated', event => { if(preview)event.preventDefault(); });
+  window.on('page-title-updated', event => { if(preview || release.name)event.preventDefault(); });
   if (testMode)
     window.webContents.setAudioMuted(true);
+  if (process.platform === "win32" && !testMode) require("./windows-gamepads.cjs").installWindowsGamepads(window);
+  if (shortcutIcons) registerShortcutIconHandlers(ipcMain, window.webContents, shortcutIcons);
   installWildboundDesktopNothing({ gameWindow: window, BrowserWindow, screen, ipcMain });
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event, url) => {

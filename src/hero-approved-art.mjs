@@ -1,3 +1,5 @@
+import {drawHarborHair} from './brinebell-hairstyles.mjs';
+import {drawFaceStudy,drawHairStudy} from './humanoid-face-study.mjs';
 // Approved compact hero faces and hair, fitted to the existing editable rig.
 import {facialHairStyle} from './hair-design.mjs';
 import {hairDrawing,NATIVE_HAIR_REVISION} from './hero-hair-native.mjs';
@@ -19,6 +21,7 @@ function pen(c,h,key){
 }
 
 export function drawNativeHead(c,p,d,skin,look,visible,front,parts='all'){
+ if(drawFaceStudy(c,p,d,skin,look,visible,front,parts))return true;
  const handles=['eyeL','eyeR','earL','earR','nose','mouth'].map(n=>[visible(n),Math.round((p[n].x-p.head.x)*2),Math.round((p[n].y-p.head.y)*2)]);
  const r=pen(c,p.head,JSON.stringify(['head',NATIVE_HAIR_REVISION,PLAYER_HEAD_PIXELS.width,PLAYER_HEAD_PIXELS.height,d,skin,look.face,look.facialHair,look.facialHairColor,look.eyeColor,look.curseEyeColor,look.hairColor,look.hair,look.eyesClosed,look.laughing,front,parts,handles])),profile=d===2||d===6,back=d>=3&&d<=5,turn=d<4?-1:1;
  if(r.cached)return r.flush();
@@ -81,6 +84,8 @@ export function drawNativeHead(c,p,d,skin,look,visible,front,parts='all'){
 }
 
 export function drawNativeHair(c,h,look,d,frame=0,action='idle',pass='front'){
+ if(drawHarborHair(c,h,look,d,pass))return true;
+ if(drawHairStudy(c,h,look,d,frame,action,pass))return true;
  if(!look?.hair||look.hair==='none')return true;
  const drawing=hairDrawing(look.hair,d,frame,action);if(!drawing)return false;
  const sway=['idle','sleep','death'].includes(action)?0:Math.round(Math.sin(frame*.7)*2)/2;
@@ -101,6 +106,8 @@ export function drawNativeHair(c,h,look,d,frame=0,action='idle',pass='front'){
   r(x,y,.5,.5,colors[edge?0:crownLight||flow?3:groove||x>2||y>3?1:2]);
  }
  for(const detail of drawing.details)if(pass==='rear'?!back&&!detail.front:back||detail.front){
+  if(detail.type==='coil'){r(detail.x-1.5,detail.y-2,2,.5,colors[3]);r(detail.x+.5,detail.y-1.5,.5,2,colors[1]);r(detail.x-1,detail.y+.5,2,.5,colors[3]);}
+  if(detail.type==='ringlet')for(let i=0;i<3;i++)r(detail.x-.5,detail.y+1+i*3,1.5,.5,colors[3]);
   if(detail.type==='tie')r(detail.x-1,detail.y,2,.5,'#bc935c');
   if(detail.type==='braid')for(let n=0;n<3;n++)r(detail.x+(n%2?.0:-.5),detail.y+n*2,1,.5,colors[3]);
  }

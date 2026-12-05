@@ -7,6 +7,7 @@ import {drawCampfire,drawCampfireLabel} from './campfire-art.mjs';
 import {emporiumOwlOffer,owlAdoptionReason,purchaseEmporiumOwl} from './owl-companions.mjs';
 import {drawWaterActor} from './actor-water-art.mjs';
 import {drawPintoHorse} from './pinto-horse-art.mjs';
+import {atAlleyCounter} from './diagon-alley.mjs';
 export function merchantSites(g){
  const queue=[[25,25]],seen=new Set(['25:25']),sites=[];
  for(let i=0;i<queue.length;i++){const [tx,ty]=queue[i],x=tx*32+16,y=ty*32+16;
@@ -52,7 +53,8 @@ export function merchantPurchaseReason(p,item,price,g){
 }
 export function merchantAction(g,p,action){
  const u=p.ui;if(u?.shop!=='merchant')return false;const m=merchantFor(g,p);
- if(!m||action==='close'||p.room||Math.hypot(p.x-m.x,p.y-m.y)>100){p.ui=null;return true;}
+ const inReach=m&&(u.alleyShop?atAlleyCounter(g,p,u.alleyShop):Math.hypot(p.x-m.x,p.y-m.y)<=100);
+ if(!inReach||action==='close'||p.room){p.ui=null;return true;}
  const rows=merchantRows(g,p),at=Math.max(0,rows.findIndex(row=>row.index===u.index));
  if(action.startsWith('panel:')||action==='tab'||action==='panel'||action==='panelNext'||action==='panelPrev'){
   const tabs=m.trainTailor?['stock']:['stock','pack','buyback'];u.panel=action.startsWith('panel:')?action.slice(6):tabs[(tabs.indexOf(u.panel)+(action==='panelPrev'?2:1))%3];

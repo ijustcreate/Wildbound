@@ -1,6 +1,7 @@
 import { ITEMS, itemKind } from './items.mjs';
 import {bansheeShoulder,bansheeGearIcon} from './banshee-gear-art.mjs';
 import {detailedProcedural,materialIndex} from './humanoid-hd.mjs';
+import {drawArenaCostumeTrim} from './diagon-arena-wardrobe.mjs';
 
 // Shared material ramps for world sprites, fitted equipment and inventory art.
 export function mixGearColor(color, target, amount) {
@@ -81,6 +82,7 @@ export function fittedGear(c, id, anchor, direction, side, dye) {
       if(i===3)r(-half+1,y,Math.max(1,outer-2),1,p.dark);
     });
     r(-2,2,5,2,p.ink);r(-1,2,3,1,p.leather);r(-1,3,3,1,p.trim);
+    if(c.__humanoidDetail)r(-1,2,2,.5,p.light);
     if(!rear){r(thumb<0?-2:1,0,2,2,p.dark);r(thumb<0?-2:2,0,1,1,p.light);}
     if(def.style==='wraps'){r(-1,-2,3,1,p.light);r(-1,0,3,1,p.light);}
     if(def.style==='gauntlets'||def.style==='sun'){r(-1,-2,3,1,p.light);r(-1,0,3,1,p.shine);}
@@ -100,6 +102,7 @@ export function fittedGear(c, id, anchor, direction, side, dye) {
       if(row===height+1)r(cx-half+1,y,half*2-1,1,p.leather);
     }
     r(toeOffset-2,2,5,1,p.ink);
+    if(c.__humanoidDetail)r(toeOffset-1.5,2,3.5,.5,p.dark);
     r(-1,-height+2,1,height-4,p.light);
     if(!rear)r(-1,-height+1,3,1,p.light);
     if(!rear)r(-1,-1,2,1,p.trim);
@@ -254,6 +257,7 @@ export function paintGearIcon(c,id) {
     if(style==='plate') {r(3,5,5,4,p.light);r(16,5,5,4,p.base);for(const y of [10,14])r(8,y,8,1,p.light);}
     if(style==='safari')for(const x of [7,13]) {r(x,10,4,5,p.dark);r(x,10,4,1,p.light);r(x+1,12,1,1,p.trim);}
     if(style==='shirt') {r(7,5,3,3,p.shine);r(14,5,3,3,p.shine);}
+    if(def.arenaCut)drawArenaCostumeTrim(c,{x:12,y:8},0,def.arenaCut,p);
   } else if(kind==='pants') {
     r(5,4,14,5,p.base);r(5,9,5,12,p.base);r(14,9,5,12,p.dark);
     r(6,10,1,10,p.light);r(14,10,2,10,p.base);r(5,4,14,2,p.leather);r(11,4,3,2,p.trim);

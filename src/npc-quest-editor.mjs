@@ -1,3 +1,5 @@
+import {brinebellConfig,replaceBrinebellConfig,validateBrinebellConfig} from './brinebell-data.mjs';
+import {mountBrinebellEditor} from './brinebell-editor.mjs';
 import { getNpcQuestConfig, replaceNpcQuestConfig, validateNpcQuestConfig, NPC_QUEST_EQUIPMENT } from './npc-quest-data.mjs';
 import { appearanceControls } from './appearance.mjs';
 
@@ -9,7 +11,7 @@ const el = (tag, text) => {
 
 export class NpcQuestEditor {
   constructor(items = null) { this.items = items; this.reload(); }
-  reload() { this.draft = structuredClone(getNpcQuestConfig()); this.advanced = null; }
+  reload() { this.draft = structuredClone(getNpcQuestConfig()); this.advanced = null; this.brinebell=brinebellConfig(); }
   gearFits(slot, item) {
     return !!item && (item.slot === slot || (slot === 'hand2' && item.slot === 'hand1' && !item.twoHanded));
   }
@@ -22,6 +24,8 @@ export class NpcQuestEditor {
       if (!Object.hasOwn(this.items, stage.reward)) throw Error(`Unknown NPC stage reward: ${stage.reward}`);
   }
   validate() {
+    if(!validateBrinebellConfig(this.brinebell))throw Error('Invalid Brinebell town definitions');
+    if(this.items&&Object.values(this.brinebell.errands).some(q=>q.reward!=='gold'&&!this.items[q.reward]||q.item&&!this.items[q.item]))throw Error('Unknown Brinebell quest item');
     if (this.advanced !== null && this.advanced !== JSON.stringify(this.draft, null, 2))
       throw Error('Apply the advanced NPC JSON before saving definitions.');
     if (!validateNpcQuestConfig(this.draft))
@@ -29,7 +33,7 @@ export class NpcQuestEditor {
     this.validateItems(this.draft);
     return true;
   }
-  apply() { this.validate(); return replaceNpcQuestConfig(this.draft); }
+  apply() { this.validate(); replaceBrinebellConfig(this.brinebell); return replaceNpcQuestConfig(this.draft); }
   importConfig(config) {
     const next = Object.hasOwn(config || {}, 'npcQuests') ? config.npcQuests : config;
     if (!validateNpcQuestConfig(next)) throw Error('Invalid NPC quest JSON; the current draft was kept.');
@@ -62,6 +66,7 @@ export class NpcQuestEditor {
       row.append(input); parent.append(row); return input;
     };
     const section = title => { const s = el('section'); s.className = 'event-builder-section'; s.append(el('h3', title)); root.append(s); return s; };
+    mountBrinebellEditor(root,this.brinebell,changed,this.items);
     const cfg = this.draft, identity = section('Identity & story');
     for (const key of ['name', 'title', 'backstory', 'greeting']) field(identity, key, cfg, key, null, ['backstory', 'greeting'].includes(key));
     const appearance = section('Appearance'), appearanceRoot = el('div'); appearance.append(appearanceRoot);

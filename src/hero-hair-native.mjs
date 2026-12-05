@@ -1,6 +1,6 @@
 // Half-unit silhouette drawings: S, SW, W, NW, N. Only symmetric cuts mirror.
 // Locks and tails are separate head-bound pieces, never baked character frames.
-export const NATIVE_HAIR_REVISION=7;
+export const NATIVE_HAIR_REVISION=8;
 const v=(...views)=>views;
 export const HAIR_CONTOURS={
  crop:v(
@@ -100,6 +100,17 @@ const partRight={
  6:[[-4.5,-3],[-4,-5],[-1,-6.5],[2,-6],[4.5,-4.5],[5,-2],[4,-1],[2,-2],[-1,-2],[-1,1],[-3,2],[-4.5,0]],
  7:[[-5,-3],[-4,-5],[-1,-6.5],[2,-6],[4,-4.5],[5,-2],[4,-1],[1,-2.5],[-1,-1.5],[-2,1],[-4,0]]
 };
+// Shape the six harbor cuts on the same eight-view skull used by the Studio.
+const harborCuts={
+ orchard_braid:['ponytail',1.04,.45,0], fiddler_curls:['curls',1.10,.85,.45],
+ salt_ringlets:['waves',1.12,.85,3], pilot_coil:['ponytail',1.08,.8,.45],
+ netmaker_plait:['waves',.98,.2,-2.5], marsh_sweep:['shag',1.06,.65,1.25],
+};
+for(const [cut,[base,width,lift,length]] of Object.entries(harborCuts)){
+ HAIR_CONTOURS[cut]=HAIR_CONTOURS[base].map(contour=>contour.map(([x,y])=>[
+  x*width+(cut==='marsh_sweep'?Math.max(0,1+y/7)*1.2:0),y+(y<0?-lift:length*y/8),
+ ]));
+}
 const translate=(p,x,y)=>p.map(([a,b])=>[a+x,b+y]);
 const tail=[[-1,-1],[1,-1],[2,1],[2,5],[1,8],[-1,10],[-2,8],[-1,4],[-2,1]];
 const braid=[[-1,-1],[1,-1],[1.5,2],[1,4],[1.5,6],[.5,9],[1,11],[0,12],[-1,10],[-.5,7],[-1.5,5],[-1,2]];
@@ -119,6 +130,25 @@ export function hairDrawing(style,d,frame=0,action='idle'){
   details.push({type:'tie',x,y:y+.5,front:near});
   if(shape===braid)details.push({type:'braid',x,y:y+3,front:near});
  };
+ if(style==='orchard_braid')addTail(anchorBack[d],braid);
+ if(style==='netmaker_plait'){
+  const [x,y]=anchorBack[d];
+  addTail([x,y],braid.map(([u,v])=>[u*1.7,v*1.2]));
+  for(let i=0;i<4;i++)details.push({type:'braid',x:x+(i%2-.5)*.6,y:y+i*2.75,front:false});
+ }
+ if(style==='pilot_coil'){
+  const [x,y]=anchorBack[d],bun=[[-3,-3],[-1,-4],[2,-4],[4,-2],[4,1],[2,3],[-1,3],[-3,1]];
+  const offset=back?0:Math.sign(x||1)*1.6;
+  (back?front:rear).push(translate(bun,x+offset,y-1));
+  details.push({type:'coil',x:x+offset,y:y-1,front:back});
+ }
+ if(style==='salt_ringlets'){
+  const lock=[[-1,-3],[1,-3],[2,-1],[1,1],[2,3],[1,5],[2,7],[1,10],[-1,11],[-2,9],[-1,7],[-2,5],[-1,3],[-2,1]];
+  for(const [x,y] of [anchorLeft[d],anchorRight[d]]){
+   rear.push(translate(lock,x,y+sway*.3));
+   details.push({type:'ringlet',x,y,front:back});
+  }
+ }
  if(style==='ponytail')addTail(anchorBack[d],tail);
  if(style==='braids'){
   addTail(anchorBack[d],braid);

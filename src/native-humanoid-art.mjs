@@ -1,7 +1,7 @@
 import {drawOrientedPixelVolume} from './murk-wolf-pixels.mjs';
 import {projectPoint} from './player-motion.mjs';
 import {gearPalette} from './gear-art.mjs';
-import {pixelPolygon} from './pixel-shapes.mjs';
+import {HUMANOID_PIXEL,pixelPolygon} from './pixel-shapes.mjs';
 import {ellipse} from './player-motion.mjs';
 
 const sub=(a,b)=>a.map((v,i)=>v-b[i]);
@@ -19,19 +19,20 @@ function material(color,join=false){
 function volume(c,origin,axes,radii,d,palette){
   // Each local piece is cached on its own orientation, palette and geometry;
   // translation never invalidates it. Bound the cache during long play sessions.
-  if(typeof document==='undefined'||!c.drawImage)return drawOrientedPixelVolume(c,origin,axes,radii,d,palette);
+  const step=c.__humanoidDetail?HUMANOID_PIXEL:1;
+  if(typeof document==='undefined'||!c.drawImage)return drawOrientedPixelVolume(c,origin,axes,radii,d,palette,step);
   const rounded=axes.map(v=>v.map(n=>Math.round(n*32)/32));
-  const key=JSON.stringify([rounded,radii.map(n=>Math.round(n*8)/8),d,palette]);
+  const key=JSON.stringify([rounded,radii.map(n=>Math.round(n*8)/8),d,palette,step]);
   let image=cache.get(key);
   if(!image){
-    image=document.createElement('canvas');image.width=image.height=96;
-    const pen=image.getContext('2d');pen.translate(48,48);
-    drawOrientedPixelVolume(pen,[0,0,0],rounded,radii,d,palette);
+    image=document.createElement('canvas');image.width=image.height=48/step;
+    const pen=image.getContext('2d');pen.scale(1/step,1/step);pen.translate(24,24);
+    drawOrientedPixelVolume(pen,[0,0,0],rounded,radii,d,palette,step);
     if(cache.size>=384)cache.delete(cache.keys().next().value);
     cache.set(key,image);
   }
   const p=projectPoint(origin,d);c.save();c.imageSmoothingEnabled=false;
-  c.drawImage(image,Math.round(p.x)-48,Math.round(p.y)-48);c.restore();
+  c.drawImage(image,Math.round(p.x/step)*step-24,Math.round(p.y/step)*step-24,48,48);c.restore();
 }
 function segment(c,a,b,width,d,color,right,join=true,soft=false){
   const p=projectPoint(a,d),q=projectPoint(b,d),mat=material(color,join);

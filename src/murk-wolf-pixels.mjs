@@ -26,8 +26,8 @@ function local(origin, basis, offset) {
 }
 
 // The native pixel-volume technique used by the older animal rigs, oriented
-// along the transferred bones. Four flat shades and whole-pixel spans only.
-function volume(c, origin, basis, radii, d, palette) {
+// along the transferred bones. Four flat shades with no color interpolation.
+function volume(c, origin, basis, radii, d, palette, step=1) {
   const center = projectPoint(origin, d),
     angle = (d * Math.PI) / 4,
     co = Math.cos(angle),
@@ -42,18 +42,18 @@ function volume(c, origin, basis, radii, d, palette) {
     1;
   const a = basis.map((v, i) => dot(ray, v) / radii[i]),
     A = dot(a, a),
-    ox = Math.round(center.x),
-    oy = Math.round(center.y);
-  for (let y = -ry; y <= ry; y++) {
+    ox = Math.round(center.x/step)*step,
+    oy = Math.round(center.y/step)*step;
+  for (let y = -ry; y <= ry; y+=step) {
     let start = -rx,
       previous = null;
     const flush = (x) => {
       if (previous) {
         c.fillStyle = previous;
-        c.fillRect(ox + start, oy + y, x - start, 1);
+        c.fillRect(ox + start, oy + y, x - start, step);
       }
     };
-    for (let x = -rx; x <= rx + 1; x++) {
+    for (let x = -rx; x <= rx + step; x+=step) {
       let color = null;
       if (x <= rx) {
         const base = [x * co, -x * si, -y],

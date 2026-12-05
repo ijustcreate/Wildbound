@@ -132,7 +132,11 @@ export class GameAudio {
   this.cache=new Map();this.last=new Map();this.variants=new Map();this.actorLast=new WeakMap();this.voices=new Set();this.voiceInfo=new WeakMap();this.pending=new Set();this.previous=new WeakMap();this.playerState=new WeakMap();this.listeners=[];this.engineLoops=new Map();this.worldLoops=new Map();this.worldScanAt=0;this.enabled=true;this.unlocked=false;this.epoch=0;
  }
  unlock(){
-  if(!this.ctx){this.ctx=new AudioContext();this.master=this.ctx.createGain();this.compressor=this.ctx.createDynamicsCompressor();this.master.connect(this.compressor);this.compressor.connect(this.ctx.destination);this.buses={};for(const b of ['sfx','ui','ambience']){this.buses[b]=this.ctx.createGain();this.buses[b].connect(this.master);}this.apply();}
+  if(!this.ctx){
+   const AudioContextType=globalThis.AudioContext||globalThis.webkitAudioContext;
+   if(!AudioContextType)return;
+   this.ctx=new AudioContextType();this.master=this.ctx.createGain();this.compressor=this.ctx.createDynamicsCompressor();this.master.connect(this.compressor);this.compressor.connect(this.ctx.destination);this.buses={};for(const b of ['sfx','ui','ambience']){this.buses[b]=this.ctx.createGain();this.buses[b].connect(this.master);}this.apply();
+  }
   this.unlocked=true;this.ctx.resume().catch(()=>{});
  }
  cancelPending(){this.epoch++;this.pending.clear();}
@@ -360,7 +364,7 @@ export class GameAudio {
   // Re-reserve after decode, including active voices created by other completed loads.
   if(!this.reserve(token))return;this.pending.delete(token);
   const s=this.ctx.createBufferSource(),g=this.ctx.createGain(),p=this.ctx.createStereoPanner();
-  s.buffer=buffer;s.playbackRate.value=(cue.rate||1)*(cue.bus==='ui'?1:.97+Math.random()*.06);p.pan.value=pos.pan;
+  s.buffer=buffer;s.playbackRate.value=(cue.rate||1)*(cue.fixedPitch||cue.bus==='ui'?1:.97+Math.random()*.06);p.pan.value=pos.pan;
   const duration=Math.min(buffer.duration/s.playbackRate.value,cue.maxDuration||2.5),t=this.ctx.currentTime,volume=(cue.gain??.25)*pos.attenuation*(cue.key?.endsWith(':spawn')&&now<this.duckUntil?.2:1);
   const attack=Math.min(.008,duration/4),release=Math.min(.07,duration/3);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(volume,t+attack);g.gain.setValueAtTime(volume,t+duration-release);g.gain.linearRampToValueAtTime(0,t+duration);

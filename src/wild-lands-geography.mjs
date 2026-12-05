@@ -1,4 +1,5 @@
 import {MOSSBELL_TRAIL} from './wild-slime-hollow-site.mjs';
+import {brinebellRoadAt} from './brinebell-layout.mjs';
 import {MOONVEIL_TRAIL} from './wild-runic-sanctuary-site.mjs';
 import {TIDEGLASS_PATHS} from './tideglass-layout.mjs';
 import {WILD_NORTH_TOP,northernBeachMargin,northernCoastMargin,northernRoad,northernSurface} from './wild-north-geography.mjs';
@@ -259,7 +260,7 @@ export function sketchUniformSurfaceTile(x,y){
  if(river>175+margin&&((!inWildPolygon(x,y,regions.swamp)&&edgeDistance(x,y,regions.swamp)>margin)||Math.sin(x/380)*Math.sin(y/420)<.629-margin*(1/380+1/420)))return 'grass';return null;
 }
 export function wildLandsPathAt(x,y){
- if(y<0)return northernRoad(x,y)&&northernCoastMargin(x,y)>=0;
+ if(y<0)return brinebellRoadAt(x,y)||northernRoad(x,y)&&northernCoastMargin(x,y)>=0;
  const i=sketchTile(x,y);
  return i>=0&&(!!pathCache[i]||mossbellPathAt(x,y)||moonveilPathAt(x,y)||
   tideglassTrailDistance(x,y)<38&&eastWoodlandTerrain(x,y)==='forest');

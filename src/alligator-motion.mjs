@@ -5,21 +5,52 @@ import {
   poseAt,
   projectPoint,
   facingIndex,
-  ellipse,
-  limb,
   validateMotion,
 } from "./player-motion.mjs";
+
+const ink='#202e29', belly='#91754a', deepBelly='#55482f';
+const blend=(a,b,t)=>a.map((n,i)=>n+(b[i]-n)*t);
+
+function skinStrip(c,ribs,d,palette){
+ const face=(points,color)=>pixelPolygon(c,points.map(v=>projectPoint(v,d)),color);
+ const shape=(side,top)=>ribs.map(({v,w,z})=>[v[0]+side*w,v[1],v[2]+(top?z:0)]);
+ const left=shape(-1,false),right=shape(1,false);
+ const near=(d===0||d>4)?right:left,far=near===right?left:right;
+ const rim=near.map((v,i)=>[v[0],v[1],v[2]-.8]);
+ const crown=ribs.map(({v,w,z})=>[v[0]-w*.28,v[1],v[2]+z]);
+ face([...far,...rim.slice().reverse()],ink);
+ face([...crown,...near.slice().reverse()],palette.shade);
+ face([...far,...crown.slice().reverse()],palette.body);
+ face([...crown,...crown.map((v,i)=>[v[0]-ribs[i].w*.4,v[1],v[2]-.4]).reverse()],palette.light);
+}
+
+function roundedLeg(c,pose,names,side,width,d,pal){
+ const points=names.map(name=>pose[name]);
+ const tone={...pal,outline:ink};
+ for(let i=0;i<points.length-1;i++){
+  for(const t of [0,.45,.8]){
+   const v=blend(points[i],points[i+1],t),r=width*(i===0?1.05:.77);
+   pixelVolume(c,v,r,r*.86,r*.52,d,tone);
+  }
+ }
+ const foot=points.at(-1),sign=side==='L'?-1:1;
+ pixelVolume(c,foot,width*.91,width*.74,1.15,d,tone);
+ for(const shift of [-1.3,0,1.3]){
+  const p=projectPoint([foot[0]+sign*(width*.66+shift*.22),foot[1]+shift+1.3,foot[2]+.1],d);
+  c.fillStyle=belly;c.fillRect(Math.round(p.x),Math.round(p.y),1,1);
+ }
+}
 export function defaultAlligatorMotion() {
   const m = defaultLionMotion();
   delete m.clips.sit;
   m.type = "crocodile";
   m.name = "Alligator";
   m.palette = {
-    body: "#658353",
-    shade: "#364f3c",
-    light: "#a8b576",
-    mouth: "#e7dbc0",
-    eyes: "#e6bb60",
+    body: "#646b3e",
+    shade: "#3d503b",
+    light: "#929951",
+    mouth: "#e1d1a3",
+    eyes: "#e4ac52",
   };
   m.shape = { bodyWidth: 13, headWidth: 5, legWidth: 4, tailWidth: 9 };
   for (const [name, j] of Object.entries(m.joints)) {
@@ -93,78 +124,66 @@ export function drawAlligator(
       const names = chain.map((n) => n + side),
         x = names[0],
         z = names.at(-1);
-      add((p[x].depth + p[z].depth) / 2, () => {
-        for (let i = 1; i < names.length; i++)
-          limb(
-            c,
-            p[names[i - 1]],
-            p[names[i]],
-            s.legWidth,
-            i === 1 ? pal.shade : pal.body,
-          );
-        ellipse(c, p[z].x, p[z].y, 3, 1.5, pal.light);
-      }, (chain[0] === "shoulder" ? "Front leg " : "Rear leg ") + side, x, names);
+      add((p[x].depth + p[z].depth) / 2, () => roundedLeg(c,pose,names,side,s.legWidth*.87,d,pal),
+        (chain[0] === "shoulder" ? "Front leg " : "Rear leg ") + side, x, names);
     }
   for (const [x, y, w] of [
     ["tailBase", "tailMid", s.tailWidth],
     ["tailMid", "tailTip", s.tailWidth * 0.5],
   ])
     add((p[x].depth + p[y].depth) / 2, () => {
-      for (let i = 0; i < 12; i++) {
-        const t = i / 11;
-        ellipse(
-          c,
-          p[x].x + (p[y].x - p[x].x) * t,
-          p[x].y + (p[y].y - p[x].y) * t,
-          Math.max(0.5, (w * (1 - t * 0.7)) / 2),
-          Math.max(0.5, (w * (1 - t * 0.7)) / 2),
-          pal.body,
-        );
-      }
+      const tip=y==='tailTip',ribs=[0,.25,.5,.75,1].map(t=>({
+        v:blend(pose[x],pose[y],t),w:Math.max(.55,w*.57*(1-t*(tip?.9:.5))),z:Math.max(.6,w*.38*(1-t*.65)),
+      }));
+      skinStrip(c,ribs,d,pal);
+      for(const {v,w,z} of ribs.slice(1,-1))pixelVolume(c,[v[0],v[1],v[2]+z-.15],w*.48,1.5,Math.max(.55,w*.28),d,pal);
     }, y === "tailTip" ? "Tail tip" : "Tail base", x, [x, y]);
   add((p.pelvis.depth + p.chest.depth) / 2, () => {
-    limb(c, p.pelvis, p.chest, s.bodyWidth, pal.body);
-    const skin={...pal,outline:pal.shade};
-    pixelVolume(c,pose.pelvis,s.bodyWidth*.53,11,4.5,d,skin);pixelVolume(c,pose.chest,s.bodyWidth*.52,10,5,d,skin);
-    for (let i = 0; i < 5; i++) {
-      const t = i / 4;
-      ellipse(
-        c,
-        p.pelvis.x + (p.chest.x - p.pelvis.x) * t,
-        p.pelvis.y + (p.chest.y - p.pelvis.y) * t - 2,
-        2,
-        1,
-        pal.light,
-      );
-    }
-    for(let i=0;i<7;i++)for(const side of [-1,0,1]){
-      const t=i/6,v=pose.pelvis.map((n,k)=>n+(pose.chest[k]-n)*t);v[0]+=side*s.bodyWidth*.27;v[2]+=5;
-      const at=projectPoint(v,d);pixelPolygon(c,[{x:at.x-2,y:at.y+1},{x:at.x,y:at.y-2},{x:at.x+2,y:at.y+1}],i%2?pal.light:pal.shade);
+    const width=s.bodyWidth,skin={...pal,outline:ink};
+    const rump=blend(pose.tailBase,pose.pelvis,.52),neck=blend(pose.chest,pose.head,.58);
+    const ribs=[{v:rump,w:width*.38,z:2},{v:pose.pelvis,w:width*.63,z:4},
+      {v:blend(pose.pelvis,pose.chest,.48),w:width*.69,z:4.7},
+      {v:pose.chest,w:width*.59,z:4.1},{v:neck,w:width*.4,z:2.3}];
+    pixelVolume(c,blend(pose.pelvis,pose.chest,.48),width*.66,12,3.8,d,{...skin,body:belly,shade:deepBelly});
+    skinStrip(c,ribs,d,skin);
+    for(const side of [-1,1])for(let i=0;i<6;i++){
+      const v=blend(rump,neck,(i+.28+(side===1?.24:0))/6);
+      v[0]+=side*width*.24;v[2]+=4.1;
+      pixelVolume(c,v,2.4,1.85,1.1,d,pal);
     }
   }, "Body", "chest", ["pelvis", "chest"]);
   add(p.head.depth, () => {
-    limb(c, p.chest, p.head, s.bodyWidth * 0.7, pal.shade);
-    if (visible("face")) limb(c, p.head, p.face, s.headWidth * 2, pal.body);
+    const skin={...pal,outline:ink},w=s.headWidth;
+    pixelVolume(c,blend(pose.chest,pose.head,.8),w*1.21,6,3.7,d,skin);
     if (visible("muzzle")) {
-      limb(c, p.face, p.muzzle, s.headWidth * 1.7, pal.body);
-      limb(
-        c,
-        { x: p.face.x, y: p.face.y + 2 },
-        { x: p.muzzle.x, y: p.muzzle.y + 2 },
-        1,
-        pal.mouth,
-      );
       const open=['bite','lunge','windup'].includes(action)?(action==='windup'?2:3+Math.sin(Math.min(1,frame/7)*Math.PI)*3):0;
-      const jawA={x:p.face.x,y:p.face.y+2},jawB={x:p.nose.x,y:p.nose.y+2};
-      pixelLine(c,jawA,jawB,pal.shade,s.headWidth*1.7);
-      if(open>0)pixelLine(c,{x:jawA.x,y:jawA.y+open},{x:jawB.x,y:jawB.y+open},pal.body,s.headWidth*1.6);
-      pixelVolume(c,pose.face,s.headWidth*1.2,7,3,d,{...pal,outline:pal.shade});pixelVolume(c,pose.muzzle,s.headWidth,6,2,d,{...pal,outline:pal.shade});
-      for(let i=1;i<=5;i++){const t=i/6,x=jawA.x+(jawB.x-jawA.x)*t,y=jawA.y+(jawB.y-jawA.y)*t;for(const side of [-1,1]){const xx=x+side*(s.headWidth*.5);pixelPolygon(c,[{x:xx-1,y},{x:xx+1,y},{x:xx,y:y+Math.max(1,open*.6)}],pal.mouth);}}
-      pixelLine(c,{x:jawA.x-2,y:jawA.y},{x:jawB.x-2,y:jawB.y},pal.shade);
+      const ribs=[{v:pose.head,w:w*1.12,z:3.7},{v:pose.face,w:w*.96,z:2.8},
+        {v:pose.muzzle,w:w*.87,z:2.2},{v:pose.nose,w:w*.68,z:1.7}];
+      const lower=ribs.map(({v,w,z},i)=>({v:[v[0],v[1],v[2]-2-open*i/3],w:w*.97,z:z*.31}));
+      skinStrip(c,lower,d,{body:belly,shade:deepBelly,light:'#ac9060'});
+      skinStrip(c,ribs,d,skin);
+      const side=d>0&&d<4?-1:1;
+      for(const sign of d===0?[-1,1]:d===4?[]:[side])for(const fraction of [.29,.55,.82]){
+        const v=blend(pose.face,pose.nose,fraction);v[0]+=sign*w*(.98-fraction*.21);v[2]-=.4;
+        const spot=projectPoint(v,d);
+        pixelLine(c,spot,{x:spot.x,y:spot.y+1.8},pal.mouth,1);
+      }
+      if(visible('nose')&&d!==4)for(const sign of [-1,1]){
+        const spot=projectPoint([pose.nose[0]+sign*w*.34,pose.nose[1]-.8,pose.nose[2]+1.4],d);
+        c.fillStyle=ink;c.fillRect(Math.round(spot.x),Math.round(spot.y),1,1);
+      }
     }
-    if (visible("nose")) ellipse(c, p.nose.x, p.nose.y, 2, 1, pal.shade);
     for (const n of ["eyeL", "eyeR"])
-      if (visible(n)){ellipse(c,p[n].x,p[n].y,2,1.5,pal.eyes);c.fillStyle=pal.shade;c.fillRect(Math.round(p[n].x),Math.round(p[n].y)-1,1,2);pixelLine(c,{x:p[n].x-2,y:p[n].y-2},{x:p[n].x+2,y:p[n].y-1},pal.light);}
+      if (visible(n)){
+        const eye=pose[n],sign=n==='eyeL'?-1:1;
+        const brow=[eye[0]+sign*1.1,eye[1],eye[2]];
+        pixelVolume(c,brow,2.7,3.3,2,d,skin);
+        const spot=projectPoint([brow[0]+sign*.95,brow[1]+1.35,brow[2]+.2],d);
+        const x=Math.round(spot.x),y=Math.round(spot.y);
+        c.fillStyle=ink;c.fillRect(x-1,y-1,4,3);
+        c.fillStyle=pal.eyes;c.fillRect(x,y,2,1);
+        c.fillStyle=pal.light;c.fillRect(x-1,y-2,3,1);
+      }
   }, "Head", "head", ["head", "neck"]);
   paintLayers(q, m, d, c, p);
   return p;

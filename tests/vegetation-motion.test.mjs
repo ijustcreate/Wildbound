@@ -17,6 +17,19 @@ test('grass wake persists behind a grounded walker, fades, and never mutates act
  wake.update([p],2);assert.ok(energy()>0&&energy()<fresh,'the path recovers gradually after departure');
  wake.update([p],4.6);assert.equal(energy(),0);
 });
+test('Reed Shark tracks push each bank outward and close behind the school',()=>{
+ const wake=new GrassWake(),shark={id:1,kind:'reed_shark_mako',reedSharkField:'clearing',x:100,y:100,hp:40,moving:true,faceX:1};
+ wake.update([shark],0);
+ shark.x=140;wake.update([shark],.3);
+ shark.moving=false;
+ const bendAt=y=>wake.raster(0,0,512)[(Math.floor(y/4)*128+Math.floor(124/4))*4+3]-128;
+ const left=bendAt(92),right=bendAt(108);
+ assert.ok(left<0&&right>0,'both banks lean away from the line of travel');
+ wake.update([shark],1.4);
+ assert.ok(bendAt(108)>0&&bendAt(108)<right,'the split softens after the shark passes');
+ wake.update([shark],2.8);
+ assert.equal(bendAt(108),0,'the bank returns to rest');
+});
 test('wake storage is bounded, teleports do not draw connecting scars, and airborne actors leave no trail',()=>{
  const wake=new GrassWake(),p={id:1,x:0,y:0,hp:10,moving:true};
  for(let i=0;i<1000;i++){p.x=i*5;wake.update([p],i*.001);}assert.ok(wake.points.length<=256);

@@ -58,3 +58,4 @@ body[data-screen="lobby"] #hero-overlays{inset:0}
     & .roster-info{grid-column:1/-1}
     & .roster-name b{font-size:10px}
   }
+  }

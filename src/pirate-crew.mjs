@@ -6,6 +6,7 @@ import {clearShot} from './navigation.mjs';
 import {samePirateCombatFloor} from './pirate-combat-floor.mjs';
 import {pirateWreckActors,recordWreckDefeat,tickPirateWreckCrew} from './pirate-wreck-crew.mjs';
 import {openTwilightMumble} from './twilight-npc.mjs';
+import {activeTickTockClock} from './tick-tock-clock.mjs';
 
 const activeDutyRoutes=new WeakMap();
 const byKey=new Map(PIRATE_CREW.map(spec=>[spec.key,spec]));
@@ -99,12 +100,50 @@ export function pirateCrewSpeech(g){
  return {actorId:first?speech.first:speech.second,text:speech.lines[first?0:1]};
 }
 
+function reactToPocketClock(g,ship,state,dt){
+ const hook=state.actors.find(a=>a.pirateRole==='hook'&&a.hp>0&&!state.defeated.includes('hook'));
+ const smee=state.actors.find(a=>a.pirateRole==='smee'&&a.hp>0&&!state.defeated.includes('smee'));
+ const prankster=hook&&g.players.find(p=>p.hp>0&&p.pirateRide?.shipId===ship.id&&
+  ['plank','deck','hold','nest'].includes(p.pirateRide.level)&&activeTickTockClock(p));
+ if(!prankster){
+  if(hook)delete hook.pirateClockFlee;
+  if(smee?.pirateClockTarget!=null){
+   delete smee.pirateClockTarget;
+   if(!state.challenge){
+    smee.pirateHostile=false;smee.faction='neutral';smee.aggro=false;smee.attack=0;
+    delete smee.pirateWindup;
+    g.enemies=g.enemies.filter(a=>a!==smee);
+   }
+  }
+  delete state.clockPrankster;
+  return;
+ }
+ if(state.clockPrankster!==prankster.id){
+  state.clockPrankster=prankster.id;
+  state.speech={first:hook.id,second:smee?.id??hook.id,
+   lines:['Oh, not the crocodile!',smee?'Shame on you for frightening the Captain!':'Oh, not the crocodile!'],
+   switchAt:g.time+1.6,until:g.time+(smee?4:2.1)};
+  if(smee){
+   smee.pirateHostile=true;smee.faction='enemy';smee.aggro=true;smee.cooldown=1.4;
+   delete smee.pirateWindup;
+  }
+ }
+ if(smee)smee.pirateClockTarget=prankster.id;
+ hook.pirateClockFlee=true;hook.attack=0;delete hook.pirateWindup;
+ const player=pirateShipLocal(ship,prankster),ride=hook.pirateRide;
+ const refuges=[{x:-313,y:-65},{x:-309,y:62},{x:-210,y:-74},{x:-203,y:66}];
+ const refuge=refuges.reduce((best,spot)=>distance(spot,player)>distance(best,player)?spot:best);
+ toward(g,ship,hook,refuge,hook.speed*1.7,dt);
+ hook.walking=false;hook.movementGait=hook.moving?'run':'idle';
+}
+
 export function tickPirateCrew(g,ship,dt){
  if(!atSea(ship)){tickPirateWreckCrew(g,ship);return;}
  if(!Array.isArray(g.enemies))return;
  let state=crewFor(g);
  const nearby=g.players.some(p=>p.hp>0&&!p.room&&distance(p,ship)<720);
  if(!state){if(!nearby)return;state=createCrew(g,ship);}
+ reactToPocketClock(g,ship,state,dt);
  // Older expeditions can have a defeated captain without this reward.
  if(nearby&&!state.hookSnackDropped&&state.defeated.includes('hook')){
   const hook=state.actors.find(actor=>actor.pirateRole==='hook');
@@ -121,7 +160,7 @@ export function tickPirateCrew(g,ship,dt){
   if(actor.pirateHostile&&!g.enemies.includes(actor))g.enemies.push(actor);
   if(!nearby&&!actor.pirateHostile)continue;
   syncPirateShipPlayer(g,actor);
-  if(nearby&&!actor.pirateHostile){
+  if(nearby&&!actor.pirateHostile&&!actor.pirateClockFlee){
    const speaking=state.speech?.until>g.time&&[state.speech.first,state.speech.second].includes(actor.id);
    if(speaking){actor.moving=false;actor.moveSpeed=0;actor.movementGait='idle';}
    else followDuty(g,ship,actor,byKey.get(actor.pirateRole),dt);
@@ -180,7 +219,7 @@ function drawBlades(g,p){
   if(actor.pirateRole==='lazy'||actor.hp<=0)continue;
   actor.pirateHostile=true;actor.faction='enemy';actor.cooldown=.55+(actor.id%3)*.27;
   actor.aggro=true;
-  g.enemies.push(actor);
+  if(!g.enemies.includes(actor))g.enemies.push(actor);
  }
  for(const hero of g.players)if(hero.ui?.pirateCrew&&hero.ui.pirateCrew!=='lazy'){hero.ui=null;hero.consumeInput=true;}
  g.message?.('Captain Hook draws his rapier. “Pan’s friend is my enemy!”');
@@ -213,7 +252,7 @@ function pursuePoint(ship,actor,player){
 }
 
 export function tickPirateFighter(g,e,dt){
- if(e.hp<=0)return;
+ if(e.hp<=0||e.pirateClockFlee)return;
  const ship=pirateShip(g);
  if(ship?.id!==e.pirateRide?.shipId)return;
  e.moving=false;e.moveSpeed=0;
@@ -222,7 +261,16 @@ export function tickPirateFighter(g,e,dt){
  e.cooldown=Math.max(0,(e.cooldown||0)-dt);
  for(const key of ['stun','frozen','sleeping'])e[key]=Math.max(0,(e[key]||0)-dt);
  if(e.stun>0||e.frozen>0||e.sleeping>0){delete e.pirateWindup;return;}
- const targets=g.players.filter(p=>p.hp>0&&!p.room&&samePirateCombatFloor(e,p));
+ const prankster=g.players.find(p=>p.id===e.pirateClockTarget&&p.hp>0&&p.pirateRide?.shipId===ship.id);
+ if(prankster&&['hold','deck','plank'].includes(prankster.pirateRide.level)&&!samePirateCombatFloor(e,prankster)){
+  const hatch=PIRATE_SHIP_LAYOUT.hatch,landing={x:hatch.x,y:hatch.y+18};
+  if(distance(e.pirateRide,landing)<3){
+   e.pirateRide.level=prankster.pirateRide.level==='hold'?'hold':'deck';
+   syncPirateShipPlayer(g,e);
+  }else toward(g,ship,e,landing,e.speed,dt);
+  return;
+ }
+ const targets=g.players.filter(p=>p.hp>0&&!p.room&&samePirateCombatFloor(e,p)&&(!prankster||p===prankster));
  const windup=e.pirateWindup;
  if(windup){
   if(g.time<windup.at)return;

@@ -23,7 +23,7 @@ app.whenReady().then(async()=>{
    // face-button layout. Confirm each requested map, then confirm the staged
    // expedition so the native environment selector receives that map.
    for(const index of [0,1]){
-    const confirm=index===1?1:0;
+    const confirm=0;
     g.houseWorldsEnabled=false;ctx.$('map-mode').value='bounded';
     for(const target of ['ice','temple','beach','graveyard']){
      release();const owner=g.players[index],state=l.state.members.get(owner.id);state.panel=null;l.open(owner,'environment');

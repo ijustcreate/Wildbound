@@ -11,7 +11,7 @@ import {forestHash,forestNoise,routeDistance,clearingDistance,forestPavingAt} fr
 import {boundlessRegionPlan,regionRouteDistance} from './boundless-generation.mjs';
 import {castleIslandGrassAt,castleIslandShoreRegion,wildLandsTop} from './wild-north-geography.mjs';
 import {stationVegetationBlocked} from './wild-station-grounds.mjs';
-import {wildWheatFieldAt} from './wild-wheat-fields.mjs';
+import {wildTallCropFieldAt} from './wild-wheat-fields.mjs';
 import {wildTrailCover} from './wild-terrain-transitions.mjs';
 export const MEADOW_CHUNK=256;
 export function meadowTerrain(g,x,y){
@@ -30,7 +30,7 @@ export function meadowAllowed(g,x,y,margin=0,bayouBlades=false,cultivated=false)
   const t=g.trainTest,d=t.design,biome=d.wildLands&&wildLandsGround(d,x,y),bayou=bayouBlades&&biome==='swamp';
   const campus=d.wildLands&&!d.activeRoom&&y<0&&castleIslandShoreRegion(x,y);
   const meadow=campus?castleIslandGrassAt(x,y,margin):bayou||['forest','jungle','house'].includes(biome);
-  if(d.wildLands&&(d.activeRoom||!cultivated&&wildWheatFieldAt(x,y)||!meadow||
+  if(d.wildLands&&(d.activeRoom||!cultivated&&wildTallCropFieldAt(x,y)||!meadow||
    inWildLandmark(d,x,y,margin+12)||(y<0?wildLandsPathAt(x,y):wildTrailCover(x,y)>.35)||stationVegetationBlocked(d,x,y,margin+6)||
    WILD_LANDS_SITES.some(s=>!s.room&&(s===MOONVEIL_CIRCLE?Math.hypot(s.x-x,s.y-y)<142:
     s.item&&Math.abs(s.x-x)<(s.kind==='boardwalk'?220:12)+margin&&Math.abs(s.y-y)<(s.kind==='boardwalk'?160:9)+margin))))return false;

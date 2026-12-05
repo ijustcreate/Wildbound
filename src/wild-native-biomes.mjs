@@ -1,4 +1,6 @@
 import {tentBlocked} from './wild-campsite.mjs';
+import {brinebellClearing} from './brinebell-layout.mjs';
+import {reedwatchClearsScenery} from './reedwatch-layout.mjs';
 import {railwayStream,streamRegion} from './railway-stream.mjs';
 import {inWildLandmark} from './wild-landmark-buildings.mjs';
 import {generateWorld,footprintHit} from './world.mjs';
@@ -18,7 +20,7 @@ import {isRailwayTree,railwayTreeClear} from './railway-tree-clearance.mjs';
 import {PIRATE_SHIP_BERTH,PIRATE_SHIP_LAYOUT,pirateShipLocal} from './pirate-ship.mjs';
 import {wildHomestead,wildHomesteadYardAt} from './wild-homestead-layout.mjs';
 import {tideglassGround} from './tideglass-layout.mjs';
-import {wildWheatFieldAt,wildWheatProps} from './wild-wheat-fields.mjs';
+import {wildTallCropFieldAt,wildWheatProps} from './wild-wheat-fields.mjs';
 import {WILD_SLIME_HOLLOW,mossbellScenery,mossbellClearsScenery,mossbellCheckpointBlocked} from './wild-slime-hollow-site.mjs';
 import {hollowClearing} from './fossil-hollow-art.mjs';
 import {moonveilClearsScenery} from './wild-runic-sanctuary-site.mjs';
@@ -203,12 +205,12 @@ function piratePlankApproach(x,y){
 }
 function clearingKind(surface,prop){
   const propY=prop.rootY??prop.y;
-  if(surface&&(nothingLakeClearsProp(prop.x,propY)||northDesertBiome(prop.x,propY)==='desert'||hogwartsExteriorClearsScenery(prop.x,propY,prop.kind.includes('tree')?60:22)||northernRoad(prop.x,propY,prop.kind.includes('tree')?72:16)||
+  if(surface&&(brinebellClearing(prop.x,propY)||reedwatchClearsScenery(prop)||nothingLakeClearsProp(prop.x,propY)||northDesertBiome(prop.x,propY)==='desert'||hogwartsExteriorClearsScenery(prop.x,propY,prop.kind.includes('tree')?60:22)||northernRoad(prop.x,propY,prop.kind.includes('tree')?72:16)||
    coastalSiteGround(prop.x,propY)||mossbellClearsScenery(prop)||hollowClearing(prop.x,propY)||moonveilClearsScenery(prop)||redwoodClearsScenery(prop)||mossbellPathAt(prop.x,propY)||moonveilPathAt(prop.x,propY))){
    return 1;
   }
   const tree=prop.kind.includes('tree');
-  if(surface&&prop.kind!=='forest_ruin'&&wildWheatFieldAt(prop.x,prop.rootY??prop.y,tree?36:12,tree?28:10)){
+  if(surface&&prop.kind!=='forest_ruin'&&wildTallCropFieldAt(prop.x,prop.rootY??prop.y,tree?36:12,tree?28:10)){
    // The cultivated ground stays open. Keep the source props available for
    // existing local placement overrides, including those loaded after a visit.
    return 2;
@@ -287,7 +289,10 @@ function warmNativeRegion(t){
 export function nativeWildProps(t,bounds){collisionLayer(t);warmNativeRegion(t);if(t.design.activeRoom===HOLLOW_ROOM)return t.visibleForest=[];const farView=(t.viewZoom||1)<.3,farKey=farView?[t.design.activeRoom||'surface',!!t.activeTwilightReality,(t.viewZoom||1)<.12?256:128,t.terrainStream?.generation||0,...['left','top','right','bottom'].map(k=>Math.floor(bounds[k]/128))].join(':'):null;if(farKey&&t.nativeFarView?.key===farKey){t.visibleForest=t.nativeFarView.props;return t.visibleForest;}
  const site=t.design.wildLands&&!t.design.activeRoom?cemeterySiteProps(t):[];
  const result=[...wildPortalRuins(t.design,t.activeTwilightReality),...wildSurfaceRelics(t.design),...site].filter(o=>{const pad=o.id===graveSite.id+':old-yew'?280:160;return o.x>bounds.left-pad&&o.x<bounds.right+pad&&o.y>bounds.top-pad&&o.y<bounds.bottom+pad;}),far=(t.viewZoom||1)<.3;t.nativeCollision??=new Map();t.nativePopulated??=new Set();
- if(!far)result.push(...wildWheatProps(t.design,bounds));
+ if(!far)for(const crop of wildWheatProps(t.design,bounds)){
+  if(crop.cropRoom==='caverns'&&crop.cropBorder&&nativeWildTile(t,crop.x,crop.rootY)!=='cave_floor')continue;
+  result.push(crop);
+ }
  if(site.length&&!t.nativePopulated.has(graveSite.id)){
   indexNativeProps(t,site);t.nativePopulated.add(graveSite.id);
  }

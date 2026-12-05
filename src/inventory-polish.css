@@ -8,7 +8,7 @@
 .hero-panel.inventory-redesign:not(.loot-popup)>header{font:700 20px/1.25 Georgia,serif!important;letter-spacing:.02em;margin-bottom:3px;}
 .hero-panel.inventory-redesign:not(.loot-popup)>header::before{display:none;}
 .hero-panel.inventory-redesign:not(.loot-popup) .equipment-window{background:#c4b48c!important;border:1px solid #8d7951;border-radius:2px;padding:8px;gap:12px;}
-.hero-panel.inventory-redesign:not(.loot-popup) .inventory-character{background:#223b2d url('../assets/inventory-environments-blocky.png') 0 0/300% 200%;border:1px solid #8b7f58;}
+.hero-panel.inventory-redesign:not(.loot-popup) .inventory-character{background:#223b2d url('../assets/inventory-environments.png') 0 0/300% 200%;border:1px solid #8b7f58;}
 .hero-panel.inventory-redesign:not(.loot-popup) .equipment-preview{background:linear-gradient(#101c1855,#08181188)!important;}
 .hero-panel.inventory-redesign[data-environment="forest"] .inventory-character{background-position:50% 0;}
 .hero-panel.inventory-redesign[data-environment="desert"] .inventory-character{background-position:100% 0;}

@@ -1,7 +1,9 @@
 import {withHeadwearFit} from './live-edit-headwear.mjs';
+import {drawDetailedWearable} from './humanoid-hd.mjs';
 
 const layers = new WeakMap();
 const captures = new WeakMap(), editing = new WeakSet();
+export const capturingLayers=model=>editing.has(model);
 export function captureLayers(model) { editing.add(model); }
 export function releaseLayers(model) { editing.delete(model); }
 export function capturedLayers(model,direction) { return captures.get(model)?.[direction] || []; }
@@ -62,7 +64,15 @@ export function paintLayers(queue, model, direction, context, joints, posedDepth
     const paint=()=>{
       if(sprite && context && anchor) {
         withHeadwearFit(context,anchor,part.headwearFit,()=>{
-          sprite.pixels.forEach((index,i)=>{const color=sprite.palette[index];if(!index || color==='transparent')return;context.fillStyle=color;context.fillRect(Math.round(anchor.x)+sprite.x+i%sprite.width,Math.round(anchor.y)+sprite.y+Math.floor(i/sprite.width),1,1);});
+          const x=Math.round(anchor.x)+sprite.x,y=Math.round(anchor.y)+sprite.y;
+          const paintPixels=(pen,left,top)=>sprite.pixels.forEach((index,i)=>{
+            const color=sprite.palette[index];
+            if(!index||color==='transparent')return;
+            pen.fillStyle=color;
+            pen.fillRect(left+i%sprite.width,top+Math.floor(i/sprite.width),1,1);
+          });
+          const itemSprite=part.sprite||itemSprites?.[part.id];
+          if(!itemSprite||!drawDetailedWearable(context,sprite,sprite.width,sprite.height,x,y,pen=>paintPixels(pen,0,0)))paintPixels(context,x,y);
         });
       } else (part.fn || part.draw)();
     };

@@ -1,4 +1,5 @@
 import {HOLLOW_ROOM} from './wild-mountain-layout.mjs';
+import {BRINEBELL,BRINEBELL_DOCKS} from './brinebell-layout.mjs';
 import {give,ITEMS} from './items.mjs';
 import {emitGameplayFx} from './gameplay-fx.mjs';
 import {WILD_SLIME_HOLLOW} from './wild-slime-hollow-site.mjs';
@@ -8,6 +9,7 @@ import {NOTHING_PORTAL,NOTHING_SHORE} from './wildbound-nothing-layout.mjs';
 import {TWILIGHT_LIGHTHOUSE} from './wildbound-twilight-edge.mjs';
 import {NORTH_PYRAMID} from './wildbound-north-desert.mjs';
 import {FOSSIL_HOLLOW} from './fossil-hollow-art.mjs';
+import {REEDWATCH_CAMP} from './reedwatch-layout.mjs';
 
 export const VEIL_GLAIVE_CHEST=Object.freeze({
  id:'veil-glaive-chest',name:'Veilkeeper’s Chest',x:8816,y:5370,kind:'glaive-chest',room:'shadow',item:'glaive',qty:1,reach:70
@@ -18,7 +20,7 @@ export const WILD_LANDS_SITES=[
  {id:'fern-glade',name:'Fern Glade',x:6500,y:3650,kind:'camp',item:'fruit',qty:4},
  {id:'frost-cache',name:'Frozen Explorer Cache',x:8100,y:5200,kind:'stones',item:'potion',qty:2},
  {id:'cemetery-cache',name:'Forgotten Burial Ground',x:3700,y:6350,kind:'graves',item:'arrow',qty:12},
- {id:'bayou-camp',name:'Reedwatch Camp',x:13200,y:2400,kind:'boardwalk',item:'fruit',qty:4},
+ REEDWATCH_CAMP,
  {id:'east-lookout',name:'Eastwood Lookout',x:13700,y:5100,kind:'camp',item:'arrow',qty:12},
  WILD_SLIME_HOLLOW,
  MOONVEIL_CIRCLE,
@@ -34,6 +36,7 @@ export const WILD_LANDS_SITES=[
  {id:'buried-pyramid',name:'Buried Pyramid',kind:'landmark',...NORTH_PYRAMID,approach:{x:NORTH_PYRAMID.x,y:NORTH_PYRAMID.y+57}},
  {id:FOSSIL_HOLLOW.id,name:FOSSIL_HOLLOW.name,kind:'landmark',x:FOSSIL_HOLLOW.x,y:FOSSIL_HOLLOW.y},
  {id:'hollow-cache',name:'Smuggler’s Cache',x:8570,y:5500,kind:'wreck-cache',room:HOLLOW_ROOM,item:'stamina_potion',qty:3},
+ BRINEBELL,...BRINEBELL_DOCKS.slice(1).map(d=>({id:d.id,name:d.name,x:d.x,y:d.y,kind:'landmark'})),
 ];
 function state(t){return t.wildExploration??={discovered:new Set(),opened:new Set(),nextCheck:0};}
 export const wildSiteVisible=(d,site)=>(d.activeRoom||null)===(site.room||null);

@@ -1,4 +1,5 @@
 export const BACKPACK_SLOTS=32;
+import {BRINEBELL_ITEMS} from './brinebell-data.mjs';
 import {BONE_CARVER_ITEMS} from './bone-carver-items.mjs';
 import {SKILLS,skillScrollId} from './field-skills.mjs';
 import {CHRISTMAS_ITEMS,SANTA_EQUIPMENT} from './christmas-items.mjs';
@@ -39,6 +40,7 @@ export const SLOTS = [
   "hand2",
 ];
 export const ITEMS = {
+  ...BRINEBELL_ITEMS,
   phoenix_down_potion:{name:'Phoenix Down Potion',devOnly:true,stack:1,rarity:'unique',supplyOnly:true,questReward:true,color:'#ffa35e',description:'Revives a departed explorer. Available through developer tools.'},
   fallen_star_chunk:{name:'Fallen Star Chunk',stack:1,rarity:'unique',color:'#ffdb8d',questReward:true,supplyOnly:true,sellPrice:0,description:'A warm sliver of the star that fell on the north beach of Hogwarts.'},
   void_moonshard:{name:'Cinder Shard',stack:1,rarity:'unique',color:'#80dedb',artColor:'#75cfd0',questReward:true,supplyOnly:true,sellPrice:0,description:'A bright shard left when the Cinder Wraith fell inside the giant fossil. Return it to the living Moonveil Familiar in the Void.'},
@@ -75,6 +77,9 @@ export const ITEMS = {
     description:'A brass key cut for the owner’s lockbox. The rear minecart takes you to it.'},
   [WRONG_TURN_KEY]:WRONG_TURN_KEY_ITEM,
   car_engine_part:{name:'Replacement engine part',stack:1,rarity:'common',color:'#84939a',description:'An optional engine spare. Vehicles are ready to drive without repairs.'},
+  hook_shriveled_hand:{name:'Hook’s Shriveled Hand',stack:1,rarity:'rare',color:'#af8d61',description:'A withered keepsake recovered from Tick-Tock.'},
+  tick_tock_clock:{name:'Tick-Tock Clock',stack:1,rarity:'rare',color:'#d6ac55',description:'Wind this alarm clock for one minute of ticking and a bell at the end.'},
+  christmas_train_ticket:{name:'Christmas Train Ticket',stack:1,rarity:'rare',color:'#daac67',description:'Use near a railway to call an empty train in five seconds.'},
   pumpkin:{name:'Pumpkin',stack:12,color:'#ed962f',material:true,sellPrice:1,description:'Picked from a cemetery pumpkin patch. Equip a knife in either hand to reveal Carve in your backpack.'},
   jack_o_lantern:{name:'Jack-o’-lantern',base:'hat',slot:'head',stack:1,armor:2,sockets:0,supplyOnly:true,color:'#ed962f',artColor:'#ed962f',style:'pumpkin',description:'A carved pumpkin helmet with flickering fiery eyes. Armor +2. Drop it to decorate the ground.'},
   unknown_mushroom:{name:'Strange mushroom',stack:999,rarity:'unique',color:'#c58bfa',sellPrice:0,description:'A mysterious mushroom found inside a question block in the TV world. Purple quality. Its purpose is unknown; no use yet.'},
@@ -142,6 +147,11 @@ export const ITEMS = {
   relic_dust:{name:'Relic Dust',stack:999,color:'#c6b38d',material:true,sellPrice:1,description:'Salvaged from unwanted gear. Sell later; stacks to 999.'},
   magic_essence:{name:'Magic Essence',stack:999,color:'#77d9ec',material:true,sellPrice:2,description:'Salvaged from magical or uncommon gear. Stacks to 999.'},
   legendary_essence:{name:'Legendary Essence',stack:999,color:'#f4bd62',material:true,sellPrice:10,description:'Salvaged from legendary gear. Stacks to 999.'},
+  reedwatch_ward_lantern:{
+    name:'Reedwatch ward lantern',base:'lantern',slot:'hand1',eitherHand:true,stack:1,supplyOnly:true,
+    color:'#98dca0',lightSource:{radius:120,intensity:.85,color:'#a4e99d'},
+    description:'A green hand lantern from the flooded shrine.',
+  },
   lantern: {
     reach:42,
       name: "Trail lantern", slot: "hand1", eitherHand: true, damage: 3,

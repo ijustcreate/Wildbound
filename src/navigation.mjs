@@ -1,3 +1,4 @@
+import {reedShark} from './reed-shark-data.mjs';
 import {crowdSteering,enemyPursuitGoal} from './enemy-systems.mjs';
 import {rigSubject} from './rig-subjects.mjs';
 import {WILD_FAUNA_KINDS} from './wild-fauna-data.mjs';
@@ -7,12 +8,18 @@ import {furnitureHeight} from './house-design.mjs';
 import {nearbyEnemyTrap,triggerEnemyTrap} from './enemy-traps.mjs';
 import {TICK_TOCK_BODY} from './tick-tock-crocodile.mjs';
 export const collisionOffset=(g,e)=>!e.kind||e.villagerId||e.kind==='scooby_doo'||rigSubject(e.kind)?0:e.kind==='slime'||e.kind==='shore_goblin'||e.kind==='anaconda'||e.kind==='dreadmane_lion'||e.kind==='oathless_captain'||e.kind==='grim_reaper'||e.kind==='succubus'||e.kind==='imp'||e.kind==='zombie'||e.kind==='ghost'||WILD_FAUNA_KINDS.includes(e.kind)?0:(g.house||g.generatedEnvironment==='ice')?(!e.kind||rigSubject(e.kind)?0:14):14;
-export const actorRadius=e=>e.tickTockCrocodile?TICK_TOCK_BODY:e.villagerId?10:e.kind==='dreadmane_lion'?14:e.kind==='anaconda'?16:e.kind==='dragon'?42:e.kind==='elephant'?38:e.kind==='rhino'?34:['golem','gorilla'].includes(e.kind)?26:e.kind==='zebra'?16:e.kind==='baby_spider'?6:8;
+export const actorRadius=e=>reedShark(e.kind)?.radius??standardRadius(e);
+const standardRadius=e=>e.tickTockCrocodile?TICK_TOCK_BODY:e.villagerId?10:e.kind==='dreadmane_lion'?14:e.kind==='anaconda'?16:e.kind==='dragon'?42:e.kind==='elephant'?38:e.kind==='rhino'?34:['golem','gorilla'].includes(e.kind)?26:e.kind==='zebra'?16:e.kind==='baby_spider'?6:8;
 export const usesDoors=e=>e.heroFollower===true||['shore_goblin','grim_reaper','oathless_captain','hunter','banshee_queen','succubus','imp','zombie','ghost','monkey','skeleton','skeleton_unarmed','skeleton_boss','archer','skeleton_wizard'].includes(e.kind);
 export const flies=e=>e.flying===true||['pelican','bat','wasp','bee','tsetse','dragon','raven','crow','bird','dragonfly','fairy','grave_moth','butterfly'].includes(e.kind)||e.succubusFlightHeight>0||e.impFlightHeight>0;
 const swims=e=>e.holidayReindeer||e.heroFollower===true||['snake','anaconda','oathless_captain','scooby_doo'].includes(e.kind)||e.villagerId==='april';
 export function clearShot(g,a,b,r=2){const d=Math.hypot(b.x-a.x,b.y-a.y),n=Math.max(1,Math.ceil(d/4));for(let i=1;i<n;i++)if(g.projectileBlocked(a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n,r,false,a))return false;return true;}
 export function advanceShot(g,b,dt,r=2){const dx=b.vx*dt,dy=b.vy*dt,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/4));for(let i=0;i<n;i++){const x=b.x+dx/n,y=b.y+dy/n;if(g.projectileBlocked(x,y,r,true,b)){b.life=0;return false;}b.x=x;b.y=y;}return true;}
+export function segmentOpen(from,to,blocked,spacing=6){
+ const samples=Math.max(1,Math.ceil(Math.hypot(to.x-from.x,to.y-from.y)/spacing));
+ for(let i=1;i<=samples;i++)if(blocked(from.x+(to.x-from.x)*i/samples,from.y+(to.y-from.y)*i/samples))return false;
+ return true;
+}
 const caches=new WeakMap(),routes=new WeakMap();
 const refreshBudgets=new WeakMap();
 // Existing safe routes may serve one more tick when a crowd retargets together.
@@ -108,13 +115,13 @@ export function navigateEnemy(g,e,target,dt){
  if(trap){if(triggerEnemyTrap(g,e,trap))e.navigationTrapRecovery=true;return false;}
  // Grid centers can miss a narrow walkable strip or stop before the actual
  // follow point. Use the real actor footprint along a clear direct approach.
- const separation=Math.hypot(target.x-e.x,target.y-e.y),samples=Math.max(1,Math.ceil(separation/(scooby?3:6)));
- if(separation>0&&!g.blocked(target.x,target.y,actorRadius(e),flies(e),swims(e),false,collisionOffset(g,e),e.jumpHeight||0,false,e)&&
-    Array.from({length:samples},(_,i)=>(i+1)/samples).every(t=>!g.blocked(e.x+(target.x-e.x)*t,e.y+(target.y-e.y)*t,actorRadius(e),flies(e),swims(e),false,collisionOffset(g,e),e.jumpHeight||0,false,e))){
+ const separation=Math.hypot(target.x-e.x,target.y-e.y);
+ const blocked=(x,y)=>g.blocked(x,y,actorRadius(e),flies(e),swims(e),false,collisionOffset(g,e),e.jumpHeight||0,false,e);
+ if(separation>0&&!blocked(target.x,target.y)&&segmentOpen(e,target,blocked,scooby?3:6)){
    e.faceX=(target.x-e.x)/separation;e.faceY=(target.y-e.y)/separation;e.state='hunt';
    const step=Math.min(separation,e.speed*dt),steer=crowdSteering(g,e,e.faceX*step,e.faceY*step,actorRadius(e));
    const moved=g.moveActor(e,steer.x,steer.y,flies(e));
-   if(!scooby||moved>0||step===0)return moved>0;
+   if(!(scooby||e.heroFollower)||moved>0||step===0)return moved>0;
  }
  const {signature,geometry,spacing}=gridFor(g,e),goal=Math.floor(target.x/spacing)+':'+Math.floor(target.y/spacing);
  const now=g.time||0;

@@ -1,3 +1,4 @@
+import {getGamepads} from './gamepads.mjs';
 import { expeditionPlayers } from './expedition-player-layers.mjs';
 import { WildboundChess } from './wildbound-chess.mjs';
 
@@ -6,7 +7,7 @@ const sessions = new WeakMap();
 
 function availablePlayers(world) {
   const players = expeditionPlayers(world);
-  const pads = globalThis.navigator?.getGamepads?.();
+  const pads = getGamepads();
   return players.filter(player => {
     if (player.id == null || player.hp <= 0 || player.spectator || player.disconnected || player.lobbyDisconnected) return false;
     if (players.some(other => other !== player && other.device === player.device)) return false;

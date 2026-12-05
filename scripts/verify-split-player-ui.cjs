@@ -17,7 +17,7 @@ const {app, BrowserWindow} = require('electron');
 app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'wildbound-split-player-ui-')));
 app.commandLine.appendSwitch('mute-audio');
 
-async function verifySplitPlayerUI(diagonal, capture) {
+async function verifySplitPlayerUI(diagonal, capture, stacked) {
   await wildboundBoot.ready;
   if (wildboundBoot.error) throw Error(wildboundBoot.error);
   const nativeFrame = window.splitTestNativeFrame ??= window.requestAnimationFrame.bind(window);
@@ -35,6 +35,7 @@ async function verifySplitPlayerUI(diagonal, capture) {
 
   const game = new Game(() => .5);
   const first = game.addPlayer('keyboard', 'Alder');
+  if (stacked) window.desktop = {};
   const second = game.addPlayer('pad:1', 'Birch');
   second.controllerFamily = 'playstation';
   game.start();
@@ -44,7 +45,7 @@ async function verifySplitPlayerUI(diagonal, capture) {
     spriteLibrary: api.assets.library,
   });
   Object.assign(first, {x: 250, y: 250});
-  const secondStart = {x: 1350, y: diagonal ? 1050 : 250};
+  const secondStart = stacked ? {x: first.x, y: 1400} : {x: 1350, y: diagonal ? 1050 : 250};
   Object.assign(second, secondStart);
   api.game = game;
   game.persist = () => {};
@@ -110,6 +111,34 @@ async function verifySplitPlayerUI(diagonal, capture) {
   frame();
   frame();
   check(cameraLayout() === initialLayout, 'Opening the first menu preserves camera bounds and zoom');
+  if (stacked) {
+    const panel = api.heroUI.panels.get(first.id);
+    const pane = panel.parentElement;
+    const rect = panel.getBoundingClientRect();
+    const paneRect = pane.getBoundingClientRect();
+    check(pane.classList.contains('split-inventory-dock') && rect.width <= 520 &&
+      rect.height <= paneRect.height && rect.width < paneRect.width / 2,
+      'A wide horizontal desktop split uses a bounded inventory panel',
+      () => ({width: rect.width, height: rect.height, paneWidth: paneRect.width, paneHeight: paneRect.height}));
+    const uncovered = document.elementFromPoint(paneRect.right - 80, rect.top + rect.height / 2);
+    check(!overlay.contains(uncovered) && paneStaysClear(second),
+      'A desktop inventory leaves the rest of both camera views visible');
+    check(!panel.classList.contains('touch-hero-panel'), 'Electron keeps the desktop inventory layout');
+    const slots = [...panel.querySelectorAll('.inventory-window .item-grid > button')];
+    check(slots.length === 32, 'All 32 backpack slots are present in the compact inventory');
+    first.ui.index = 31;
+    frame();
+    const lastSlot = panel.querySelector('.inventory-window .item-grid > button:last-child');
+    const grid = lastSlot.parentElement;
+    const slotRect = lastSlot.getBoundingClientRect();
+    const gridRect = grid.getBoundingClientRect();
+    check(lastSlot.classList.contains('selected') && slotRect.bottom <= gridRect.bottom + 1,
+      'The last backpack slot is selected inside the visible grid');
+    closeMenu(first);
+    check(cameraLayout() === initialLayout, 'The horizontal split cameras remain stable');
+    delete window.desktop;
+    return checks;
+  }
   check(menuCoversPane(first) && paneStaysClear(second),
     'First menu covers only its own pane', () => [describePaneHits(first), describePaneHits(second)]);
 
@@ -185,7 +214,7 @@ app.whenReady().then(async () => {
   let failure, audioMuted = true;
   try {
     const base = process.env.WILDBOUND_VERIFY_APP || root;
-    for (const [width, height] of [[1280, 800], [640, 640]]) {
+    for (const [width, height] of [[1280, 800], [640, 640], [1906, 1050]]) {
       const win = new BrowserWindow({
         show: false, width, height, useContentSize: true,
         webPreferences: {backgroundThrottling: false},
@@ -204,7 +233,7 @@ app.whenReady().then(async () => {
       })()`);
       if (capture) win.showInactive();
       const result = await win.webContents.executeJavaScript(
-        `(${verifySplitPlayerUI})(${width === 640}, ${capture}).then(checks => ({checks}), error => ({error: error.stack}))`,
+        `(${verifySplitPlayerUI})(${width === 640}, ${capture}, ${width === 1906}).then(checks => ({checks}), error => ({error: error.stack}))`,
       );
       if (result.error) throw Error(width + 'x' + height + ': ' + result.error);
       checks.push(...result.checks.map(label => width + 'x' + height + ' ' + label));

@@ -36,7 +36,7 @@ app.whenReady().then(async()=>{
     assert(member.choice===initialChoice,'Previous restores the same visible portrait '+index);
     for(let step=0;step<12&&l.nodes.get(p.id).querySelector('.lobby-focus')?.textContent!=='Choose';step++)press(index,13);
     assert(l.nodes.get(p.id).querySelector('.lobby-focus')?.textContent==='Choose','D-pad reaches the picker confirmation '+index);
-    press(index,index===1?1:0);tick();ctx.renderRoster();
+    press(index,0);tick();ctx.renderRoster();
     assert(p.profileId===hero.id,'Actual Choose confirms explorer '+index);
     const selected=[...document.querySelectorAll('#roster .roster-card')].find(c=>c.hero===p);
     assert(selected&&selected.closest('.lobby-world')&&selected.getBoundingClientRect().width>0,'Visible nameplate after choosing explorer '+index);
