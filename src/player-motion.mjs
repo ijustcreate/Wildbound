@@ -1076,7 +1076,7 @@ export function drawPlayer(
   const baseArt=sharedBase||approvedExplorer;
   const defaultCoat=baseArt&&!gear.chest;
   const armAction=actor.portraitArmClarity?playerAction(actor):null;
-  if (defaultCoat && !authoredHumanoidParts && !boneArms && !actor.equipment?.hand1 && !actor.equipment?.hand2 &&
+  if (defaultCoat && !authoredHumanoidParts && !boneArms && !gear.hand1 && !gear.hand2 &&
       (armAction==='idle'||armAction==='walk'||armAction==='run')) {
     // Separate the sleeve silhouettes from the coat at phone scale. The rig,
     // depth order, and original arm swing still come from the animation.
