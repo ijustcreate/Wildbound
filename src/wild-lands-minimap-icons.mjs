@@ -74,19 +74,20 @@ function drawGlyph(ctx, { x, y, kind, scale, color }, twilight) {
   ctx.drawImage(stamp, x - w / 2, y - h / 2, w, h);
 }
 
-export function drawWildLandsMinimapIcons(ctx, { width, mapX, mapY, transitions, stations, stationColor, twilight, rainwheel }) {
+export function drawWildLandsMinimapIcons(ctx, { width, mapX, mapY, transitions, stations, stationColor, twilight, rainwheel, discovered = () => true }) {
   const scale = Math.max(.68, Math.min(1, width / 85));
   const stationScale = .62 * scale;
   const project = p => ({ x:mapX(p.x), y:mapY(p.y) });
-  const points = landmarks.filter(mark => !twilight || mark.kind !== 'nothing')
+  const points = landmarks.filter(({point, kind}) => (!twilight || kind !== 'nothing') && discovered(point))
     .map(({ point, kind }) => ({ ...project(point), kind, scale:.9 * scale }));
-  if(rainwheel&&!twilight)points.push({...project(rainwheel),kind:'rainwheel',scale:.9*scale});
+  if(rainwheel&&!twilight&&discovered(rainwheel))points.push({...project(rainwheel),kind:'rainwheel',scale:.9*scale});
   const occupied = [...points.map(p => ({ ...p, radius:3.15 * scale })),
     ...transitions.map(({ point, kind }) => ({ ...project(point), radius:kind === 'door' ? 2.7 : 3.4 }))];
   const junctions = new Set();
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   for (const stop of stations) {
+    if (!discovered(stop)) continue;
     if (stop.junction && junctions.has(stop.name)) continue;
     if (stop.junction) junctions.add(stop.name);
     const { x, y } = project(stop);

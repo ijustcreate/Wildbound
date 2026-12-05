@@ -7,7 +7,8 @@ export const firstHunt={id:'final-first-hunt',name:'Three Knocks at the Treeline
  steps:['Survive the pack at Fern Glade','Find your way back to the house'],verse:'One howl for the hand that cast the bone. Two for the ones you left at home.'};
 export function revealFinalGround(state,x,y){
  const cx=Math.floor(x/CELL),cy=Math.floor(y/CELL);
- for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
+ for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){
+  if(Math.abs(i)+Math.abs(j)>2)continue;
   if(!state.opened&&((cx+i+1)*CELL<yard.left||(cx+i)*CELL>yard.right||(cy+j+1)*CELL<yard.top||(cy+j)*CELL>yard.bottom))continue;
   const key=(cx+i)+','+(cy+j);
   if(!state.cells[key]){

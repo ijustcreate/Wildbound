@@ -3,7 +3,8 @@ import {drawMinimapTransitionIcon} from './minimap-transition-icon.mjs';
 import {placePlayMap,registerPlayMap} from './play-map-layout.mjs';
 import {nativeWildWorld} from './wild-native-biomes.mjs';
 import {WILD_LANDS_EXIT} from './wild-lands-world.mjs';
-import {drawWildClock} from './wild-clock.mjs';
+import {drawFinalWildClock,drawWildClock,FINAL_CLOCK_SPACE} from './wild-clock.mjs';
+import {touchHudClearance} from './play-hud-bounds.mjs';
 import {drawTwilightMinimapFrame,twilightMapColors} from './twilight-minimap-style.mjs';
 
 const regionSize=1600,tileSize=32,tilesPerRegion=regionSize/tileSize;
@@ -66,8 +67,10 @@ export function drawWildLandsRealmMap(renderer,g,w,h){
  const t=g.trainTest,room=t.design.activeRoom,normal=palettes[room],twilight=t.activeTwilightReality===true;
  if(!normal)return false;
  const palette=twilight?twilightPalette:normal;
+ const showClock=g.phase==='play',finalClock=showClock&&t.finalGame;
  const mw=Math.min(renderer.splitChild?74:116,Math.round(w*.26)),mh=mw*height/width;
- const {x,y}=placePlayMap(renderer,w,h,mw,mh,{above:17,below:23});
+ const touchSpace=finalClock?touchHudClearance(renderer,h):0;
+ const {x,y}=placePlayMap(renderer,w,h-touchSpace,mw,mh,{above:17,below:finalClock?FINAL_CLOCK_SPACE:23});
  const ctx=renderer.ctx,{bitmap,regions}=realmBitmap(t,room,palette,twilight);
  const scale=mw/width,mapX=wx=>x+(wx-left)*scale,mapY=wy=>y+(wy-top)*scale;
  registerPlayMap(renderer,{x,y,w:mw,h:mh},{left,top,width,height},
@@ -86,6 +89,7 @@ export function drawWildLandsRealmMap(renderer,g,w,h){
  for(const marker of party.reverse())drawMinimapPlayer(ctx,marker.x,marker.y,marker.p,renderer.splitChild?.8:1);
  ctx.restore();
  if(twilight)drawTwilightMinimapFrame(ctx,x-3,y-16,mw+6,mh+19,t.time);
- if(g.phase==='play')drawWildClock(ctx,g,x+mw+3,y-18,mw+6);
+ if(finalClock)drawFinalWildClock(renderer,g,x+mw+3,y+mh+FINAL_CLOCK_SPACE,mw+6);
+ else if(showClock)drawWildClock(ctx,g,x+mw+3,y-18,mw+6);
  return true;
 }

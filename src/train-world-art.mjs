@@ -137,10 +137,10 @@ import {drawForestTreePreview,forestTreeForm,treeStructure} from './forest-tree-
 import {forestSettings} from './forest-settings.mjs';
 import {isOccluded} from './world.mjs';
 import {daylight,lightSources} from './night-cycle.mjs';
-import {drawWildClock} from './wild-clock.mjs';
+import {drawFinalWildClock,drawWildClock,FINAL_CLOCK_SPACE} from './wild-clock.mjs';
 import {placePlayMap,registerPlayMap} from './play-map-layout.mjs';
 import {drawTwilightMinimapFrame} from './twilight-minimap-style.mjs';
-import {recordPlayHud} from './play-hud-bounds.mjs';
+import {recordPlayHud,touchHudClearance} from './play-hud-bounds.mjs';
 import {drawNightEquipment} from './night-equipment.mjs';
 import {drawHappySparkles} from './hot-chocolate.mjs';
 import {drawRailwayWater} from './railway-shoreline.mjs';
@@ -583,11 +583,13 @@ export function drawTrainTestMap(renderer,g,w,h){
  const t=g.trainTest;if(!t?.design||t.wildLandsOverview)return;
  if(inBankLockboxes(g))return;
  const d=t.design,ctx=renderer.ctx,showClock=d.wildLands&&g.phase==='play',twilight=inTwilightReality(g);
+ const finalClock=showClock&&t.finalGame;
  if(d.activeRoom===TWILIGHT_PYRAMID_ROOM){drawVoidPyramidRoomMap(renderer,g,w,h);return;}
  if(inHogwarts(g)){drawHogwartsMap(renderer,g,w,h);return;}
  if(drawScoobyCaseMap(renderer,g,w,h))return;
  if(inDiagon(g)){
-  if(showClock){
+  if(finalClock)drawFinalWildClock(renderer,g,w-6,h-6,106);
+  else if(showClock){
    const clock=drawWildClock(ctx,g,w-6,h-6,106);
    recordPlayHud(renderer,clock.x,clock.y,clock.width,clock.height,'map');
   }
@@ -600,16 +602,18 @@ export function drawTrainTestMap(renderer,g,w,h){
  const organicMap=d.wildLands&&!d.activeRoom,voidMap=organicMap&&twilight;
  const terrainTop=wildLandsTop(d);
  const explored=organicMap&&t.finalGame;
+ const discovered=({x,y})=>!explored||finalGroundExplored(t,x,y);
  const area=hollow?HOLLOW_BOUNDS:organicMap?TWILIGHT_MAP_BOUNDS:{left:0,top:d.wildLands?WILD_NORTH_TOP:0,right:d.width,bottom:d.height};
  const width=area.right-area.left,height=area.bottom-area.top,mw=Math.min(renderer.splitChild?55:100,w*.2),mh=mw*height/width;
- const {x:mx,y:my}=placePlayMap(renderer,w,h,mw,mh);
+ const touchSpace=finalClock?touchHudClearance(renderer,h):0;
+ const {x:mx,y:my}=placePlayMap(renderer,w,h-touchSpace,mw,mh,{below:finalClock?FINAL_CLOCK_SPACE:3});
  const mapX=x=>mx+(x-area.left)*mw/width,mapY=y=>my+(y-area.top)*mh/height;
  registerPlayMap(renderer,{x:mx,y:my,w:mw,h:mh},{left:area.left,top:area.top,width,height},
   {room:d.activeRoom||null,contains:organicMap?insideTwilightMap:undefined});
  ctx.save();
  if(organicMap){traceTwilightMapBorder(ctx,mapX,mapY);ctx.clip();}
- ctx.fillStyle=explored?'#141921':voidMap?'#18142f':twilight?'#231b38e8':'#1a302be8';ctx.fillRect(mx-3,my-3,mw+6,mh+6);
  if(explored){ctx.save();clipExplored(ctx,explored,mapX,mapY);}
+ ctx.fillStyle=voidMap?'#18142f':twilight?'#231b38e8':'#1a302be8';ctx.fillRect(mx-3,my-3,mw+6,mh+6);
  if(hollow)drawHollowMap(ctx,mx,my,mw,mh,twilight);
  else{
   ctx.save();ctx.translate(mx,my);ctx.scale(mw/width,mh/height);ctx.translate(-area.left,-area.top);
@@ -627,25 +631,27 @@ export function drawTrainTestMap(renderer,g,w,h){
   for(const c of cars){ctx.fillStyle=voidMap?(c.service==='B'?'#ccdaff':'#f1d5ff'):routeInk[c.service]||'#e8ba76';ctx.fillRect(c.x-55,c.y-55,110,110);}ctx.restore();
  }
  if(organicMap){
-  const transitions=WILD_LANDS_GATES.filter(gate=>!twilight||gate.id!=='shadow')
+  const transitions=WILD_LANDS_GATES.filter(gate=>(!twilight||gate.id!=='shadow')&&discovered(gate))
    .map(point=>({point,kind:point.id===HOLLOW_ROOM?'door':'portal'}));
-  if(!twilight)transitions.push({point:HOLIDAY_HUB,kind:'door'});
-  else transitions.push({point:NORTH_PYRAMID,kind:'door'});
+  const extraDoor=twilight?NORTH_PYRAMID:HOLIDAY_HUB;
+  if(discovered(extraDoor))transitions.push({point:extraDoor,kind:'door'});
   drawWildLandsMinimapIcons(ctx,{width:mw,mapX,mapY,transitions,stations:d.wildStops||[],twilight:voidMap,
-   rainwheel:templeFoot(rainwheelSite(d).focus.wheel),stationColor:stop=>railColor(stop.routeId||stop.stationRouteId)});
+   rainwheel:templeFoot(rainwheelSite(d).focus.wheel),stationColor:stop=>railColor(stop.routeId||stop.stationRouteId),discovered});
   for(const {point,kind} of transitions)drawMinimapTransitionIcon(ctx,mapX(point.x),mapY(point.y),kind,.75,voidMap);
  }else if(hollow)drawMinimapTransitionIcon(ctx,mapX(HOLLOW_EXIT.x),mapY(HOLLOW_EXIT.y),'door',1,twilight);
- if(d.wildLands&&!d.activeRoom&&!twilight)beachMapMark(ctx,t,party,mapX,mapY);
- if(ship)drawShipMapMarker(ctx,mapX(ship.x),mapY(ship.y),.7);
+ if(organicMap&&!twilight&&discovered(STAR_BEACH))beachMapMark(ctx,t,party,mapX,mapY);
+ if(ship&&discovered(ship))drawShipMapMarker(ctx,mapX(ship.x),mapY(ship.y),.7);
  if(explored)ctx.restore();
  for(let i=party.length-1;i>=0;i--){
   const p=party[i];
+  if(!discovered(p))continue;
   drawMinimapPlayer(ctx,mapX(p.x),mapY(p.y),p,renderer.splitChild ? .8 : 1);
  }
  ctx.restore();
  if(organicMap&&!explored)drawTwilightMapBorder(ctx,mapX,mapY,t.time,voidMap);
- else if(twilight)drawTwilightMinimapFrame(ctx,mx-3,my-3,mw+6,mh+6,t.time);
- if(showClock){
+ else if(twilight&&!explored)drawTwilightMinimapFrame(ctx,mx-3,my-3,mw+6,mh+6,t.time);
+ if(finalClock)drawFinalWildClock(renderer,g,mx+mw+3,my+mh+FINAL_CLOCK_SPACE,mw+6);
+ else if(showClock){
   const clock=drawWildClock(ctx,g,mx+mw+3,my-6,mw+6);
   recordPlayHud(renderer,clock.x,clock.y,clock.width,clock.height,'map');
  }
