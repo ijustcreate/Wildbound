@@ -1,3 +1,4 @@
+import {brinebellHearth} from './brinebell-layout.mjs';
 import {take} from './items.mjs';
 import {wildHomesteadHearth} from './wild-homestead-layout.mjs';
 import {HOGSMEADE_BUILDINGS,HOGSMEADE_PROPS} from './hogsmeade-layout.mjs';
@@ -16,14 +17,14 @@ const cancel={label:'Stay here',action:'close'};
 let castleHearths;
 export function flooHearths(design,shop){
  castleHearths??=hogwartsHearths();
- return [wildHomesteadHearth(design),shop,THREE_BROOMSTICKS_HEARTH,GREYHAVEN_HEARTH,...castleHearths];
+ return [wildHomesteadHearth(design),shop,THREE_BROOMSTICKS_HEARTH,GREYHAVEN_HEARTH,...castleHearths,brinebellHearth(design)];
 }
 const network=(g,shop)=>flooHearths(g.trainTest.design,shop);
 const hearthName=hearth=>hearth.name||names[hearth.id];
 
 function reachableHearth(g,p,shop,nearby=false){
  const train=g.trainTest;
- if(!shop||!train?.design.wildLands||p.hp<=0||p.trainRide||p.pirateRide||p.room||p.vehicleId||p.broomMount||
+ if(!shop||!train?.design.wildLands||p.hp<=0||p.trainRide||p.pirateRide||p.room||p.vehicleId||p.stableHorseId||p.broomMount||
    p.swimming||p.controlledFollowerId||p.bedRest||p.jumpHeight>2)return;
  const room=train.design.activeRoom||null;
  return network(g,shop).find(hearth=>{
@@ -36,12 +37,14 @@ export function hearthBlocks(hearth,x,y,radius){
  if(!hearth)return false;
  const dx=Math.abs(x-hearth.x),dy=y-hearth.y;
  if(dx>=24+radius||dy<=-36-radius||dy>=1+radius)return false;
+ // The Homestead has a raised stone firebox. The other Floo portals can be entered.
+ if(hearth.id==='homestead')return dy<-15+radius||dx>17-radius;
  // Solid rear wall and jambs leave the opening clear for a standing explorer.
  return dy<-22+radius||dx>17-radius;
 }
 
 function hasPowder(p){return p.inventory?.some(item=>item?.type==='floo_powder'&&item.qty>0);}
-const canJoin=p=>p.hp>0&&!p.trainRide&&!p.pirateRide&&!p.room&&!p.vehicleId&&!p.broomMount&&!p.wingHover&&
+const canJoin=p=>p.hp>0&&!p.trainRide&&!p.pirateRide&&!p.room&&!p.vehicleId&&!p.stableHorseId&&!p.broomMount&&!p.wingHover&&
  !p.controlledFollowerId&&!p.ui?.carry&&!p.swimming&&!p.bedRest&&!(p.jumpHeight>2);
 const needsWand=(dest,p)=>dest.id===THREE_BROOMSTICKS_HEARTH.id&&!carriesInnWand(p);
 export {hearthName as flooHearthName,hasPowder as hasFlooPowder,needsWand as flooNeedsWand};

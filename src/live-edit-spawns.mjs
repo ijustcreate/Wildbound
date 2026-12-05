@@ -1,3 +1,4 @@
+import {brinebellState,brinebellSheep} from './brinebell.mjs';
 import {MERLOCK_CAMPS,merlockCampGround} from './wild-merlock-camps.mjs';
 import {wildLandsGround,wildLandsSurfaceAt} from './wild-lands-world.mjs';
 import {wildLandsPathAt} from './wild-lands-geography.mjs';
@@ -52,7 +53,7 @@ export function effectiveMerlockCamps(game){
 export function spawnTargets(game,point){
  const train=wildSurface(game);
  if(!train||train.wildLandsOverview||point&&(!Number.isFinite(point.x)||!Number.isFinite(point.y)))return [];
- const nearby=[];
+ const nearby=brinebellSheep(game).filter(s=>!point||Math.hypot(s.x-point.x,s.y-point.y)<58).map(s=>({id:s.id,label:s.blackWool?'Brinebell black sheep':'Brinebell sheep',x:s.spawnX??s.x,y:s.spawnY??s.y,category:'spawns'}));
  for(const camp of effectiveMerlockCamps(game)){
   if(!point||Math.hypot(point.x-camp.x,point.y-camp.y)<=Math.max(110,camp.radius??defaultRadius)){
    nearby.push(describe(byId(camp.key),camp));
@@ -65,6 +66,7 @@ export function spawnTargets(game,point){
 }
 
 export function getSpawn(game,id){
+ if(id.startsWith('brinebell-'))return spawnTargets(game).find(s=>s.id===id)||null;
  const train=wildSurface(game),target=byId(id);
  if(!train||!target)return null;
  const camp=effectiveMerlockCamps(game).find(entry=>entry.key===target.camp.key);
@@ -78,6 +80,12 @@ function validPost(design,{x,y}){
 }
 
 export function applySpawn(game,id,position){
+ if(id.startsWith('brinebell-')){
+  const s=brinebellSheep(game).find(s=>s.id===id);
+  if(!s||!position||!Number.isFinite(position.x+position.y))return false;
+  Object.assign(s,{x:position.x,y:position.y,spawnX:position.x,spawnY:position.y});return true;
+ }
+
  const train=wildSurface(game),target=byId(id);
  if(!train||!target)return false;
  const edits=new Map(editedCamps.get(train)?.edits);

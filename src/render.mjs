@@ -1282,7 +1282,9 @@ export class Renderer {
     }
     // A visible exterior roof is not an unexplored room floor: draw it above the interior sight mask.
     ctx.save();ctx.translate(w/2,h/2);ctx.scale(this.camera.zoom,this.camera.zoom);ctx.translate(-this.camera.x,-this.camera.y);
-    drawHouseRoof(ctx,game,(a,margin)=>this.visible(a,w,h,margin),false);ctx.restore();
+    drawHouseRoof(ctx,game,(a,margin)=>this.visible(a,w,h,margin),false);
+    if(game.house?.floors?.length&&game.liveEditView?.weather!==false)drawRain(ctx,game,this.camera,w,h,true);
+    ctx.restore();
     drawNightLight(ctx, game, this.camera, w, h,null,{occluded:dynamicShadows});
     drawPortalFlash(ctx,game,w,h,this.cameraOwnerIds);
     ctx.save();ctx.translate(w/2,h/2);ctx.scale(this.camera.zoom,this.camera.zoom);ctx.translate(-this.camera.x,-this.camera.y);drawHouseRoofLights(ctx,game,(a,margin)=>this.visible(a,w,h,margin));ctx.restore();

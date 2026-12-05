@@ -2,6 +2,7 @@ import {withHeadwearFit} from './live-edit-headwear.mjs';
 
 const layers = new WeakMap();
 const captures = new WeakMap(), editing = new WeakSet();
+export const capturingLayers=model=>editing.has(model);
 export function captureLayers(model) { editing.add(model); }
 export function releaseLayers(model) { editing.delete(model); }
 export function capturedLayers(model,direction) { return captures.get(model)?.[direction] || []; }

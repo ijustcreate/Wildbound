@@ -241,3 +241,36 @@ export function drawLevelUp(ctx, actor, time, {x, y, labelOffset = 0, layer = 'b
   }
   ctx.restore();
 }
+
+const PURPLE = [[54,25,104],[86,39,143],[121,55,179],[151,79,218],[182,118,246],[220,180,255],[250,234,255]];
+const resurrectionGround=createLevelUpPixelLight(drawGroundLight,{x:-64,y:-26,width:128,height:62},PURPLE);
+const resurrectionColumn=createLevelUpPixelLight((ctx,age)=>{
+  drawAscendingLight(ctx,age);
+  drawMotes(ctx,age);
+},{x:-48,y:-112,width:96,height:156},PURPLE);
+
+export function startResurrectionLight(game, actor) {
+  actor.resurrectionLightAt = game.time;
+}
+
+export function drawResurrectionLight(ctx, actor, time, x, y, layer) {
+  const age = time - actor.resurrectionLightAt;
+  if (!(age >= 0 && age < CELEBRATION_TIME)) return;
+  ctx.save();
+  ctx.translate(Math.round(x),Math.round(y));
+  ctx.globalAlpha *= clamp((CELEBRATION_TIME-age)/.42);
+  if (layer !== 'front') {
+    resurrectionGround(ctx,age);
+    if (age < .42) {
+      const progress = age/.42;
+      ctx.globalAlpha *= 1-progress;
+      ctx.strokeStyle = '#d9b2ff';
+      ctx.lineWidth = 2.5*(1-progress)+1;
+      ctx.beginPath();
+      ctx.ellipse(0,4,8+67*progress,4+29*progress,0,0,TAU);
+      ctx.stroke();
+    }
+  }
+  if (layer !== 'back') resurrectionColumn(ctx,age);
+  ctx.restore();
+}

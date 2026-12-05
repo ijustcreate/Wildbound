@@ -6,7 +6,7 @@ const amber=['#553320','#a94c20','#ed9a3e','#f9d68d'];
 const emerald=['#175959','#238463','#64dc81','#dcffd0'];
 const pixel=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);};
 
-export function drawFlooHearth(c,time=0,green=false){
+export function drawFlooHearth(c,time=0,green=false,mantel=false){
  const r=(...args)=>pixel(c,...args);
  r(-25,0,50,5,'#20232674');r(-23,-42,46,43,'#302b2b');
  for(let row=0;row<7;row++){
@@ -20,7 +20,11 @@ export function drawFlooHearth(c,time=0,green=false){
  }
  r(-17,-29,34,30,'#42312d');r(-15,-25,30,26,'#2a2729');r(-12,-30,24,5,'#2a2729');
  r(-22,-31,7,29,'#a98f78');r(15,-31,7,29,'#63534e');
- r(-23,-39,46,6,'#51433f');r(-24,-44,48,5,'#af937a');r(-25,-45,50,2,'#c2a58a');
+ if(mantel){
+  r(-24,-39,48,5,'#51433f');
+  r(-28,-48,56,9,'#403431');r(-27,-47,54,4,'#927662');
+  r(-25,-47,50,2,'#c7ab8b');r(-26,-43,52,3,'#ab8c70');
+ }else{r(-23,-39,46,6,'#51433f');r(-24,-44,48,5,'#af937a');r(-25,-45,50,2,'#c2a58a');}
  r(-19,-31,38,2,'#ba9d7f');r(-11,-30,22,1,'#89705f');r(-21,-1,42,4,'#7a675e');
  r(-14,-3,28,2,'#995f3a');r(-10,-4,20,2,'#332a27');r(-10,-5,6,1,'#e18b51');r(1,-5,8,1,'#c96940');
  drawFlooFlame(c,time,green);

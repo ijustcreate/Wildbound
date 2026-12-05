@@ -13,6 +13,7 @@ import {HOGWARTS_DUELLING_CLUB} from './hogwarts-duelling-club-layout.mjs';
 import {sanitizeDesktopRips} from './wildbound-desktop-rifts.mjs';
 
 const TRAIN_PROGRESS=[
+ 'brinebell','liveBrinebellRoutes','greyhavenHorses',
  'distance','speed','throttle','engine','time','driver','doors','roof','derailed','emergencyBrake','homeStart','finalGame',
  'autoStationStop','requestedStop','lastArrivalKey','lastStationStop','passengerRest','conductor','railwayTicket','conductorDestination','conductorWhistles',
  'conductorSpeech','studentConversations','studentSpeech','studentFrogs','alleyActors','alleyMerchants',

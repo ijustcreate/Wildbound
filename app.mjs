@@ -2411,6 +2411,7 @@ function inputFrame() {
       y: inCab?trainCabThrottleY(pad,dead(pad.axes[1])):dead(pad.axes[1]),
       aimX: continuousAim.x,
       aimY: continuousAim.y,
+      horseSpur: !joinedNow && !!pad.buttons[2]?.pressed,
       quidditchBall: !!pad.buttons[2]?.pressed,
       broomDescend: directionPressed(13),
       attack: pressed("attack"),

@@ -1,4 +1,5 @@
 import {tentBlocked} from './wild-campsite.mjs';
+import {brinebellClearing} from './brinebell-layout.mjs';
 import {railwayStream,streamRegion} from './railway-stream.mjs';
 import {inWildLandmark} from './wild-landmark-buildings.mjs';
 import {generateWorld,footprintHit} from './world.mjs';
@@ -203,7 +204,7 @@ function piratePlankApproach(x,y){
 }
 function clearingKind(surface,prop){
   const propY=prop.rootY??prop.y;
-  if(surface&&(nothingLakeClearsProp(prop.x,propY)||northDesertBiome(prop.x,propY)==='desert'||hogwartsExteriorClearsScenery(prop.x,propY,prop.kind.includes('tree')?60:22)||northernRoad(prop.x,propY,prop.kind.includes('tree')?72:16)||
+  if(surface&&(brinebellClearing(prop.x,propY)||nothingLakeClearsProp(prop.x,propY)||northDesertBiome(prop.x,propY)==='desert'||hogwartsExteriorClearsScenery(prop.x,propY,prop.kind.includes('tree')?60:22)||northernRoad(prop.x,propY,prop.kind.includes('tree')?72:16)||
    coastalSiteGround(prop.x,propY)||mossbellClearsScenery(prop)||hollowClearing(prop.x,propY)||moonveilClearsScenery(prop)||redwoodClearsScenery(prop)||mossbellPathAt(prop.x,propY)||moonveilPathAt(prop.x,propY))){
    return 1;
   }

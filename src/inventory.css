@@ -76,7 +76,7 @@
 .hero-panel.inventory-redesign .socket-summary,
 .hero-panel.inventory-redesign .set-checklist,
 .hero-panel.inventory-redesign > small { display: none; }
-.hero-panel.inventory-redesign .equipment-window { background-image: url('../assets/inventory-environments-blocky.png'); background-size: 300% 200%; background-position: 0 0; }
+.hero-panel.inventory-redesign .equipment-window { background-image: url('../assets/inventory-environments.png'); background-size: 300% 200%; background-position: 0 0; }
 .hero-panel[data-environment="forest"] .equipment-window { background-position: 50% 0; }
 .hero-panel[data-environment="desert"] .equipment-window { background-position: 100% 0; }
 .hero-panel[data-environment="ice"] .equipment-window { background-position: 0 100%; }

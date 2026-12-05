@@ -1,4 +1,5 @@
 export const BACKPACK_SLOTS=32;
+import {BRINEBELL_ITEMS} from './brinebell-data.mjs';
 import {BONE_CARVER_ITEMS} from './bone-carver-items.mjs';
 import {SKILLS,skillScrollId} from './field-skills.mjs';
 import {CHRISTMAS_ITEMS,SANTA_EQUIPMENT} from './christmas-items.mjs';
@@ -39,6 +40,7 @@ export const SLOTS = [
   "hand2",
 ];
 export const ITEMS = {
+  ...BRINEBELL_ITEMS,
   phoenix_down_potion:{name:'Phoenix Down Potion',devOnly:true,stack:1,rarity:'unique',supplyOnly:true,questReward:true,color:'#ffa35e',description:'Revives a departed explorer. Available through developer tools.'},
   fallen_star_chunk:{name:'Fallen Star Chunk',stack:1,rarity:'unique',color:'#ffdb8d',questReward:true,supplyOnly:true,sellPrice:0,description:'A warm sliver of the star that fell on the north beach of Hogwarts.'},
   void_moonshard:{name:'Cinder Shard',stack:1,rarity:'unique',color:'#80dedb',artColor:'#75cfd0',questReward:true,supplyOnly:true,sellPrice:0,description:'A bright shard left when the Cinder Wraith fell inside the giant fossil. Return it to the living Moonveil Familiar in the Void.'},

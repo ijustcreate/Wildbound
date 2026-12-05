@@ -1,3 +1,4 @@
+import {fiddleExperience} from './brinebell-fiddle.mjs';
 import {requestCampSleep} from './camp-sleep.mjs';
 import {claimSkiff,tickSkiffEncounter,useCharonDeed} from './void-skiff.mjs';
 import {spellTransition} from './portal-transition.mjs';
@@ -495,7 +496,7 @@ export const adventureMethods = {
     for (const hero of this.players) {
       const previousLevel = hero.level;
       trainingPoints(hero);
-      hero.xp = Math.round((hero.xp+ticketExperience(hero,orb.amount))*1e6)/1e6;
+      hero.xp = Math.round((hero.xp+ticketExperience(hero,fiddleExperience(this,hero,orb.amount)))*1e6)/1e6;
       while (hero.xp >= hero.level * 50) {
         hero.xp -= hero.level * 50;
         hero.level++;
@@ -515,7 +516,7 @@ export const adventureMethods = {
       this.effects.push({
         x: p.x,
         y: p.y - 25,
-        text: "+" + Number(ticketExperience(p,orb.amount).toFixed(1)) + " XP",
+        text: "+" + Number(ticketExperience(p,fiddleExperience(this,p,orb.amount)).toFixed(1)) + " XP",
         xpCollector:p.id,
         color: "#a3eafa",
         life: 0.8,

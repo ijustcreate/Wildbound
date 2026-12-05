@@ -1,10 +1,9 @@
+import {drawWorldRain} from './rain-contacts.mjs';
 import { nearbyScenery } from "./performance.mjs";
-import {rainActive,sheltered,weatherIntensity} from './wet-weather.mjs';
+import {rainActive,weatherIntensity} from './wet-weather.mjs';
 import { sightRadius,daylight } from './night-cycle.mjs';
 import {houseLightSources} from './house-lights.mjs';
-import { terrainHash } from "./world.mjs";
 import { rules } from "./definitions.mjs";
-import { waterAt, isShallow } from "./environment.mjs";
 import {overlookNorth} from './overlook-maze-layout.mjs';
 let fogCanvas, memoryCanvas, memoryKey, memorySet;
 export function drawFog(ctx, g, camera, w, h) {
@@ -82,68 +81,13 @@ export function drawFog(ctx, g, camera, w, h) {
   ctx.drawImage(fogCanvas, 0, 0, outputW, outputH);
   ctx.restore();
 }
-export function drawRain(c, g, camera, w, h) {
-  if (!rainActive(g)) return;
-  const intensity=weatherIntensity(g);
-  const left = camera.x - w / camera.zoom / 2 - 100,
-    top = camera.y - h / camera.zoom / 2 - 30;
-  const right = left + w / camera.zoom + 200,
-    bottom = top + h / camera.zoom + 160;
-  const wind = 8 + Math.sin(g.time * 0.6) * 5 + intensity*7;
-  for (let ty = Math.floor(top / 28); ty < bottom / 28; ty++)
-    for (let tx = Math.floor(left / 28); tx < right / 28; tx++) {
-      const seed = terrainHash(tx, ty),
-        speed = 1.2 + seed * 1.7,
-        cycle = g.time * speed + seed * 23,
-        phase = cycle % 1;
-      const x = tx * 28 + terrainHash(tx + Math.floor(cycle), ty) * 28,
-        y = ty * 28 + seed * 28;
-      if(sheltered(g,{x,y}))continue;
-      if(seed>intensity)continue;
-      let hitY = y,
-        canopy = false;
-      for (const p of nearbyScenery(g.scenery, x, y, 0)) {
-        if (
-          p.kind === "tree" &&
-          !p.falling &&
-          Math.abs(x - p.x) < p.size * 0.32 &&
-          Math.abs(y - (p.y - p.size * 0.23)) < p.size * 0.2
-        ) {
-          hitY = p.y - p.size * 0.37;
-          canopy = true;
-          break;
-        }
-      }
-      if (phase < 0.76) {
-        const z = (1 - phase / 0.76) * (65 + seed * 45);
-        c.strokeStyle = seed > 0.7 ? "#b1d1cf80" : "#7aa9b15c";
-        c.lineWidth = seed > 0.85 ? 1.3 : 0.7;
-        c.beginPath();
-        c.moveTo(x + (wind * z) / 70, hitY - z);
-        c.lineTo(x + (wind * z) / 70 - 2, hitY - z + 5 + seed * 7);
-        c.stroke();
-      } else {
-        const t = (phase - 0.76) / 0.24;
-        c.globalAlpha = (1 - t) * 0.6;
-        c.strokeStyle = canopy ? "#a9ca97" : "#b6d6cb";
-        c.lineWidth = 0.7;
-        c.beginPath();
-        c.ellipse(
-          x,
-          hitY,
-          1 + t * (isShallow(waterAt(g, x, y)) ? 8 : 4),
-          0.5 + t * 1.8,
-          0,
-          0,
-          Math.PI * 2,
-        );
-        c.stroke();
-        if (canopy || seed > 0.6) {
-          c.fillStyle = "#bddbcc";
-          c.fillRect(x - 2 - t * 4, hitY - Math.sin(t * Math.PI) * 4, 1, 1);
-          c.fillRect(x + 2 + t * 3, hitY - Math.sin(t * Math.PI) * 3, 1, 1);
-        }
-        c.globalAlpha = 1;
-      }
-    }
+export function drawRain(c,g,camera,w,h,roofOnly=false){
+ if(!rainActive(g))return;
+ const canopyAt=(x,y)=>{
+  for(const p of nearbyScenery(g.scenery,x,y,0)){
+   if(p.kind==='tree'&&!p.falling&&Math.abs(x-p.x)<p.size*.32&&Math.abs(y-(p.y-p.size*.23))<p.size*.2)return p.y-p.size*.37;
+  }
+  return null;
+ };
+ drawWorldRain(c,g,camera,w,h,weatherIntensity(g),{roofOnly,skipRoof:!roofOnly,canopyAt});
 }

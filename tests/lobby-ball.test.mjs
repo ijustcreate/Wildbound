@@ -70,6 +70,9 @@ test('ordinary kick still scores without damage and puts the ball back in play a
  game.updateTargets(.02);
  assert.ok(!game.enemies.includes(ball));
  ball.step(1);
+ assert.equal(ball.respawnAge,0);
+ ball.step(.2);assert.equal(ball.respawnAge,.2);
+ ball.step(.8);assert.equal(ball.respawnAge,null);
  game.updateTargets(.02);
  assert.equal(ball.lit,true);
  assert.equal(ball.y,LOBBY_BALL_SPAWN.y);

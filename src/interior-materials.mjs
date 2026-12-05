@@ -30,6 +30,9 @@ function wood(c,r,m,vertical){
       }else{
         block(c,x+2,y+1,a-4,1,m[4]+'69');
         const line=x+4+value%21;
+        block(c,x+3+value%7,y+3,9+value%16,1,m[5]+'3a');
+        block(c,x+21+value%6,y+6,6+value%9,1,m[4]+'51');
+        if(value%5<2){block(c,x+2,y+3,1,1,m[0]+'95');block(c,x+a-3,y+b-3,1,1,m[0]+'95');}
         block(c,line,y+5,7+value%8,1,m[5]+'85');
         if(value%6===0){
           block(c,line+2,y+4,4,1,m[5]);

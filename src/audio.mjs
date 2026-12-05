@@ -360,7 +360,7 @@ export class GameAudio {
   // Re-reserve after decode, including active voices created by other completed loads.
   if(!this.reserve(token))return;this.pending.delete(token);
   const s=this.ctx.createBufferSource(),g=this.ctx.createGain(),p=this.ctx.createStereoPanner();
-  s.buffer=buffer;s.playbackRate.value=(cue.rate||1)*(cue.bus==='ui'?1:.97+Math.random()*.06);p.pan.value=pos.pan;
+  s.buffer=buffer;s.playbackRate.value=(cue.rate||1)*(cue.fixedPitch||cue.bus==='ui'?1:.97+Math.random()*.06);p.pan.value=pos.pan;
   const duration=Math.min(buffer.duration/s.playbackRate.value,cue.maxDuration||2.5),t=this.ctx.currentTime,volume=(cue.gain??.25)*pos.attenuation*(cue.key?.endsWith(':spawn')&&now<this.duckUntil?.2:1);
   const attack=Math.min(.008,duration/4),release=Math.min(.07,duration/3);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(volume,t+attack);g.gain.setValueAtTime(volume,t+duration-release);g.gain.linearRampToValueAtTime(0,t+duration);

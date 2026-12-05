@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {expeditionActorsFor} from '../src/expedition-player-layers.mjs';
 import {Game} from '../src/core.mjs';
 import {creatures} from '../src/definitions.mjs';
 import {enterWildLands} from '../src/wild-lands.mjs';
@@ -205,12 +206,26 @@ test('Caverns and Shadow Realm have their own packs and preserve surface actors 
   const monsters=active(g);
   assert.ok(monsters.length>0);
   assert.ok(monsters.every(e=>e.wildSpawnRoom===room&&e.wildSpawnBiome===room));
-  assert.ok(t.wildBiomeRoomActors.surface.enemies.includes(surface));
+  assert.ok((expeditionActorsFor(g,null)??t.wildBiomeRoomActors.surface).enemies.includes(surface));
   const indoors={id:g.nextId++,x:8040,y:5380,type:'potion',qty:1};
   g.loot.push(indoors);
   Object.assign(p,WILD_LANDS_EXIT);assert.ok(wildLandsInteract(g,p));
   assert.ok(g.loot.includes(outdoors)&&!g.loot.includes(indoors));
-  assert.ok(t.wildBiomeRoomActors[room].loot.includes(indoors));
+  assert.ok((expeditionActorsFor(g,room)??t.wildBiomeRoomActors[room]).loot.includes(indoors));
   assert.ok(g.enemies.includes(surface));
  }
+});
+
+test('wild residents notice each explorer locally and forget them after a broken chase',()=>{
+ const {g,p}=fixture();wakeAt(g,p,6000,4800);
+ const resident=active(g).find(e=>!e.merlockCamp);assert.ok(resident);
+ const visitor=(id,dx)=>({...p,id,x:resident.homeX+dx,y:resident.homeY});
+ const eligible=(...targets)=>wildBiomeTargets(g,resident,targets).map(p=>p.id);
+ assert.deepEqual(eligible(visitor(1,200)),[]);
+ assert.deepEqual(eligible(visitor(1,110),visitor(2,160)),[1]);
+ assert.deepEqual(eligible(visitor(1,175),visitor(2,160)),[1]);
+ assert.deepEqual(eligible(visitor(1,235)),[]);
+ assert.deepEqual(eligible(visitor(1,175)),[]);
+ resident.wildRetaliation={owner:2,until:g.time+8};
+ assert.deepEqual(eligible(visitor(2,245)),[2]);
 });

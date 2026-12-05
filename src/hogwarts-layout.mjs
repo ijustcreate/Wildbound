@@ -31,6 +31,24 @@ export function hogwartsBlocked(room,x,y,radius,time=0,design){
   hogwartsCastleBlocked(room,point.x,point.y,radius,design);
 }
 
+// A hearth landing must fit the explorer and lead to an open step on the same floor.
+export function hogwartsExitClear(room,x,y,time,design){
+ return [[0,1],[-1,0],[1,0],[0,-1]].some(([dx,dy])=>
+  [0,8,16,24].every(step=>!hogwartsBlocked(room,x+dx*step,y+dy*step,9,time,design)));
+}
+export function recoverEmbeddedHogwartsWalker(g,p){
+ const d=g.trainTest.design,room=d.activeRoom,time=g.trainTest.time;
+ if(!hogwartsMap(room)||p.room||p.controlledFollowerId||p.jumpHeight||p.broomMount||
+    !hogwartsBlocked(room,p.x,p.y,8,time,d))return false;
+ for(let radius=4;radius<=40;radius+=4)for(let i=0;i<12;i++){
+  const a=i*Math.PI/6,x=p.x+Math.cos(a)*radius,y=p.y+Math.sin(a)*radius;
+  if(hogwartsExitClear(room,x,y,time,d)&&!g.players.some(q=>q!==p&&q.hp>0&&Math.hypot(q.x-x,q.y-y)<16)){
+   p.x=x;p.y=y;return true;
+  }
+ }
+ return false;
+}
+
 export function hogwartsHearths(){
  return Object.values(HOGWARTS_FLOORS).flatMap(floor=>floor.hearths.map(hearth=>({
   ...hearth,...hogwartsWorldPoint(hearth),room:floor.id,

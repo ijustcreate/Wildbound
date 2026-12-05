@@ -35,6 +35,7 @@ import {castleResidentDialogue,castleResidentDialogueAction} from './wild-castle
 import {hogwartsResidentDialogue,hogwartsResidentDialogueAction} from './hogwarts-cast.mjs';
 import {hogwartsPortraitDialogue,hogwartsPortraitDialogueAction} from './hogwarts-portraits.mjs';
 import {greyhavenCastDialogue,greyhavenCastDialogueAction} from './greyhaven-cast.mjs';
+import {brinebellDialogue,brinebellDialogueAction} from './brinebell.mjs';
 import {lagoonMermaidDialogue,lagoonMermaidDialogueAction} from './lagoon-mermaids.mjs';
 import {flooDialogueAction,flooDialogueView,flooInviteDialogueAction,flooInviteDialogueView} from './floo-travel.mjs';
 import {currentExpeditionRoom,expeditionLayersActive,expeditionRoom,withExpeditionPlayer} from './expedition-player-layers.mjs';
@@ -164,6 +165,7 @@ function ordinaryDialogueView(g,p){
   if(p.ui?.hogwartsResident)return hogwartsResidentDialogue(g,p);
   if(p.ui?.hogwartsPortrait)return hogwartsPortraitDialogue(g,p);
   if(p.ui?.hogwartsCrystal)return divinationCrystalDialogue(p);
+  if(p.ui?.brinebell)return brinebellDialogue(g,p);
   if(p.ui?.greyhavenCast)return greyhavenCastDialogue(g,p);
   if(p.ui?.lagoonMermaid)return lagoonMermaidDialogue(g,p);
   if(p.ui?.pirateCrew)return pirateCrewDialogue(g,p);
@@ -254,6 +256,7 @@ export function npcDialogueAction(g,p,action){
   if(u.hogwartsResident)return hogwartsResidentDialogueAction(g,p,action);
   if(u.hogwartsPortrait)return hogwartsPortraitDialogueAction(g,p,action);
   if(u.hogwartsCrystal)return divinationCrystalAction(g,p,action);
+  if(u.brinebell)return brinebellDialogueAction(g,p,action);
   if(u.greyhavenCast)return greyhavenCastDialogueAction(g,p,action);
   if(u.lagoonMermaid)return lagoonMermaidDialogueAction(g,p,action);
   if(u.pirateCrew)return pirateCrewDialogueAction(g,p,action);

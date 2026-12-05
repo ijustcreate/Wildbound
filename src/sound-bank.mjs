@@ -15,6 +15,8 @@ const castleFoley=(sources,gain,distance,options={})=>({
  cooldown:180,maxDuration:.65,...options,
 });
 export const CUES={
+ brinebellToll:{files:['assets/sfx/ambience/brinebell-toll.wav'],gain:.49,distance:650,fixedPitch:true,group:'harbor-bell',polyphony:3,priority:58,maxDuration:3.4},
+ brinebellFiddle:{key:'brinebell-fiddle',files:['assets/sfx/ambience/brinebell-fiddle.wav'],bus:'ambience',group:'instrument',gain:.57,distance:235,maxDuration:10,fixedPitch:true,polyphony:1,priority:52},
  pianoArpeggio:{files:['assets/sfx/piano-arpeggio.wav'],gain:.37,group:'instrument',priority:52,polyphony:2,cooldown:380,distance:450},
  wildboundCall:{files:['assets/sfx/wildbound-call.wav'],gain:.55,group:'board-call',priority:85,polyphony:1,cooldown:1200,spatial:false},
  dieContact:{...impact('impactWood_light',.14),rate:1.65,maxDuration:.13},
@@ -59,6 +61,7 @@ export const CUES={
  alleyKettle:streetFoley('metalPot1,metalPot2,metalPot3',.11,{rate:1.05,distance:220}),
  alleyStep:streetFoley('footstep00,footstep01,footstep03,footstep04',.085,{distance:140,maxDuration:.34}),
  hogwartsPage:castleFoley(files('rpg','bookFlip1,bookFlip2,bookFlip3'),.132,155),
+ lobbyBallReturn:castleFoley(files('ui','glass_002'),.12,150,{rate:1.52,fixedPitch:true,maxDuration:.62}),
  hogwartsChime:castleFoley(files('ui','glass_001,glass_002,glass_003'),.13,170,{rate:.84,maxDuration:.8}),
  hogwartsSpark:castleFoley(oga('spell_fire_01'),.12,175,{rate:.9}),
  hogwartsKettle:castleFoley(files('rpg','metalPot1,metalPot2,metalPot3'),.15,210,{rate:.93}),

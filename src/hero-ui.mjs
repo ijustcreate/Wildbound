@@ -1034,7 +1034,7 @@ export class HeroUI {
     const scene=panel.querySelector('.inventory-scene');
     if(scene){
       this.inventorySceneArt??=new Image();
-      if(!this.inventorySceneArt.src)this.inventorySceneArt.src=new URL('../assets/inventory-environments-blocky.png',import.meta.url).href;
+      if(!this.inventorySceneArt.src)this.inventorySceneArt.src=new URL('../assets/inventory-environments.png',import.meta.url).href;
       this.inventoryBeachArt??=new Image();
       if(!this.inventoryBeachArt.src)this.inventoryBeachArt.src=new URL('../assets/beach-background-v1.png',import.meta.url).href;
       const frame=scene.parentElement,width=Math.max(1,Math.ceil(frame.clientWidth)),height=Math.max(1,Math.ceil(frame.clientHeight));

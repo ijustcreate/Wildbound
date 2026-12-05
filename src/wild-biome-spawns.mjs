@@ -5,6 +5,7 @@ import {nearestTrainTrack} from './train-track.mjs';
 import {WILD_LANDS_EXIT,WILD_LANDS_GATES,WILD_LANDS_STOPS,wildHash,wildLandsGround,wildLandsSurfaceAt} from './wild-lands-world.mjs';
 import {WILD_LANDS_SITES} from './wild-lands-content.mjs';
 import {coastalSiteSurface} from './wild-coastal-sites.mjs';
+import {brinebellClearing} from './brinebell-layout.mjs';
 import {WILD_HOMESTEAD,WILDS_OVERLOOK,inOverlookGround} from './overlook-maze-layout.mjs';
 import {PIRATE_SHIP_BERTH} from './pirate-ship.mjs';
 import {wildLandsPathAt} from './wild-lands-geography.mjs';
@@ -39,12 +40,14 @@ export const WILD_BIOME_GROUPS=Object.freeze(Object.fromEntries(Object.entries(b
 ])));
 
 const CELL=512,WAKE_NEAR=490,WAKE_FAR=940,SLEEP_DISTANCE=1660;
-const CHASE_RADIUS=365,MAX_LIVE=24,MAX_LOCAL=12,REGROW_TIME=480;
+// Streaming makes a habitat available well before a resident notices an explorer.
+const NOTICE_RADIUS=128, PURSUIT_RADIUS=208, CHASE_RADIUS=365;
+const MAX_LIVE=24,MAX_LOCAL=12,REGROW_TIME=480;
 const BOARD_ENCOUNTER='homestead-board-encounter';
 const roomKey=d=>d.activeRoom||'surface';
 const enabled=d=>d?.wildLands&&(!d.activeRoom||d.activeRoom==='caverns'||d.activeRoom==='shadow');
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-const onFoot=p=>p.hp>0&&!p.room&&!p.trainRide&&!p.pirateRide&&!p.broomMount&&!p.wingHover&&!p.swimming&&
+const onFoot=p=>p.hp>0&&!p.redwoodTier&&!p.brinebellBoat&&!p.room&&!p.trainRide&&!p.pirateRide&&!p.broomMount&&!p.wingHover&&!p.swimming&&
  !p.disconnected&&!p.lobbyDisconnected&&!p.unavailable&&!p.spectator;
 const collisionNeighbors=[[42,0],[-42,0],[0,42],[0,-42]];
 const runtimes=new WeakMap();
@@ -57,7 +60,7 @@ export function wildBiomeSafe(t,x,y,spawnKey){
   (d.wildStops||WILD_LANDS_STOPS).some(s=>Math.abs(x-s.x)<625&&Math.abs(y-(s.y-100))<420)||
   WILD_LANDS_GATES.some(s=>distance(s,point)<285)||
   WILD_LANDS_SITES.some(s=>!s.room&&distance(s,point)<(s.id==='hearth'?450:170))||
-  hogwartsEstateAt(x,y,300)||mossbellSafePoint(x,y)||moonveilSafePoint(x,y)||Boolean(coastalSiteSurface(x,y))||inOverlookGround(WILDS_OVERLOOK,x,y,100)||inBayouGoblinHut(x,y,235)||distance(PIRATE_SHIP_BERTH,point)<520||
+  brinebellClearing(x,y)||hogwartsEstateAt(x,y,300)||mossbellSafePoint(x,y)||moonveilSafePoint(x,y)||Boolean(coastalSiteSurface(x,y))||inOverlookGround(WILDS_OVERLOOK,x,y,100)||inBayouGoblinHut(x,y,235)||distance(PIRATE_SHIP_BERTH,point)<520||
   wildLandsGround(d,x,y)==='mountain'||tideglassIntersects(x-1,y-1,x+1,y+1)&&tideglassSafePoint(x,y);
 }
 
@@ -341,17 +344,26 @@ export function tickWildBiomeSpawns(g){
 }
 
 export function wildBiomeTargets(g,enemy,targets){
- if(!enemy.wildSpawnKey)return targets;
+ const tier=enemy.redwoodTier||0;
+ if(tier||targets.some(p=>p.redwoodTier>0))targets=targets.filter(p=>(p.redwoodTier||0)===tier);
+ if(!enemy.wildSpawnKey&&!enemy.wildMountain)return targets;
  const t=g.trainTest,camp=merlockCampOf(enemy);
  const retaliation=enemy.wildRetaliation;
  if(retaliation){
   const attacker=targets.find(p=>p.id===retaliation.owner&&onFoot(p)&&distance(p,enemy)<CHASE_RADIUS);
-  if(attacker&&retaliation.until>g.time&&!wildBiomeSafe(t,attacker.x,attacker.y,enemy.wildSpawnKey))return [attacker];
+  if(attacker&&retaliation.until>g.time&&(enemy.wildMountain||!wildBiomeSafe(t,attacker.x,attacker.y,enemy.wildSpawnKey)))return [attacker];
   delete enemy.wildRetaliation;
  }
- const x=camp?.x??enemy.homeX,y=camp?.y??enemy.homeY,radius=camp?MERLOCK_CAMP_AGGRO:CHASE_RADIUS;
- return targets.filter(p=>onFoot(p)&&Math.hypot(p.x-x,p.y-y)<radius&&
-  !wildBiomeSafe(t,p.x,p.y,enemy.wildSpawnKey));
+ const x=camp?.x??enemy.homeX,y=camp?.y??enemy.homeY,territory=camp?MERLOCK_CAMP_AGGRO:CHASE_RADIUS;
+ const previous=enemy.wildAwareOf;
+ const visible=targets.filter(p=>{
+  if(!onFoot(p)||Math.hypot(p.x-x,p.y-y)>=territory)return false;
+  const radius=previous?.includes(p.id)?PURSUIT_RADIUS:NOTICE_RADIUS;
+  return (p.x-enemy.x)**2+(p.y-enemy.y)**2<radius*radius&&(enemy.wildMountain||!wildBiomeSafe(t,p.x,p.y,enemy.wildSpawnKey));
+ });
+ if(visible.length)enemy.wildAwareOf=visible.map(p=>p.id);
+ else if(previous)delete enemy.wildAwareOf;
+ return visible;
 }
 
 export function tickWildBiomeLeash(g,e,dt,targets){

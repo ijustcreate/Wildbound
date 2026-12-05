@@ -98,8 +98,12 @@ import {tickHogwartsDirections} from './hogwarts-portrait-directions.mjs';
 import {scoobyCase,scoobyCaseBlocked} from './scooby-case-layout.mjs';
 import {interactScoobyTunnel,scoobyTunnelPrompt,tickScoobyTunnel} from './scooby-tunnel-cases.mjs';
 import {greyhavenCastPrompt,interactGreyhavenCast,tickGreyhavenCast} from './greyhaven-cast.mjs';
+import {brinebellPrompt,interactBrinebell,tickBrinebell} from './brinebell.mjs';
+import {tickBrinebellBoatPlayer} from './brinebell-boats.mjs';
 import {greyhavenMimBlocked} from './greyhaven-mim.mjs';
 import {greyhavenDuelDeckAt,tickGreyhavenOutlawPlayer} from './greyhaven-outlaws.mjs';
+import {recoverEmbeddedHogwartsWalker} from './hogwarts-layout.mjs';
+import {tickFreeRide,freeRidePrompt,mountParkedHorse,horseSheltered} from './greyhaven-free-riding.mjs';
 import {greyhavenStableBlocked,tickGreyhavenStablePlayer} from './greyhaven-stables.mjs';
 import {castleExteriorBlocked} from './wild-castle-site.mjs';
 import {castleLandscapeBlocked} from './wild-castle-landscape.mjs';
@@ -393,6 +397,8 @@ function nearCompartmentDoor(aisle,c,r,door){
 }
 import {nearBartok,nearShrineLedger} from './shadow-reliquary-art.mjs';
 export function trainInteraction(g,p,cs=null){
+ if(mountParkedHorse(g,p))return true;
+ if(p.stableHorseId)return false;
  if(requestCampSleep(g,p)||feedAlleyCat(g,p)||feedStationCat(g,p)||interactCampsite(g,p))return true;
  if(interactSurfaceTemple(g,p))return true;
  if(!p.ui&&nearShrineLedger(g,p)){
@@ -431,6 +437,7 @@ export function trainInteraction(g,p,cs=null){
  if(redwoodCanopyActive(t,p))return false;
  if(!r&&interactCastle(g,p,switchWildLandsLayer))return true;
  if(!r&&interactFlooHearth(g,p))return true;
+ if(!r&&interactBrinebell(g,p))return true;
  if(!r&&interactGreyhavenCast(g,p))return true;
  if(castleStory(t.design.activeRoom))return interactCastleResident(g,p);
  if(!r&&openTrainTicketDialogue(g,p))return true;
@@ -460,6 +467,8 @@ export function trainInteraction(g,p,cs=null){
 }
 function closerTrainCocoa(g,p,cs){const t=g.trainTest,r=p.trainRide,c=r&&cs[r.car];if(!c||c.kind!=='compartments')return null;const cup=trainInterior(t.design,c).filter(o=>o.kind==='table').slice(0,2).find(o=>!t.cocoaTaken.has(c.id+':'+o.id)&&Math.hypot(o.x-r.x,o.y-r.y)<30);if(!cup)return null;const npc=nearbyTrainStudent(g,p,cs)||nearbyTrainTailor(g,p,cs);return !npc||Math.hypot(cup.x-r.x,cup.y-r.y)<Math.hypot(npc.local.x-r.x,npc.local.y-r.y)?cup:null;}
 export function trainPrompt(g,p){
+ const horsePrompt=freeRidePrompt(g,p);
+ if(horsePrompt)return actionInputLabel(g,p,'interact')+' · '+horsePrompt;
  if(atSleepTent(g,p))return actionInputLabel(g,p,'interact')+' · Sleep until morning';
  if(nearbyAlleyTreat(g,p)||nearbyStationTreat(g.trainTest,p))return actionInputLabel(g,p,'interact')+' · Give meat treat';
  const temple=surfaceTemplePrompt(g,p);
@@ -512,6 +521,7 @@ function worldTrainPrompt(g,p){
  if(redwood)return key+' · '+redwood;
  if(redwoodCanopyActive(t,p))return '';
  const castle=castlePrompt(g,p);if(castle)return key+' · '+castle;
+ const brinebell=!r&&brinebellPrompt(g,p);if(brinebell)return key+' · '+brinebell;
  const greyhaven=!r&&greyhavenCastPrompt(g,p);
  if(greyhaven)return greyhaven.interact===false?greyhaven.text:key+' · '+(greyhaven.text||greyhaven);
  if(castleStory(t.design.activeRoom)){
@@ -633,7 +643,7 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
    if(p.ui.trainStudentGift&&(!p.trainRide||t.derailed))p.ui=null;
    else{
     if(Number.isInteger(p.ui.museumExhibit)&&use&&!input.close)input.use=true;
-    if((p.ui.nothingIslandNpc||p.ui.trainTicketStation||p.ui.trainConductor||p.ui.trainStudentGift||p.ui.alleyResident||p.ui.nocturneSpiderMerchant||p.ui.nocturneDarkWizard||p.ui.borginHeart||p.ui.gringotts||p.ui.bellglassDivination||p.ui.lupin||p.ui.pirateCrew||p.ui.bayouGoblin||p.ui.hogsmeadeNpc||p.ui.flooHearth||p.ui.flooInvite||p.ui.mysteryVisitor||p.ui.scoobyMystery||p.ui.castleResident||p.ui.greyhavenCast||p.ui.lagoonMermaid||p.ui.hogwartsResident||p.ui.hogwartsPortrait||p.ui.hogwartsCrystal||p.ui.hogwartsDuelMenu)&&use&&!input.close)input.use=true;
+    if((p.ui.brinebell||p.ui.nothingIslandNpc||p.ui.trainTicketStation||p.ui.trainConductor||p.ui.trainStudentGift||p.ui.alleyResident||p.ui.nocturneSpiderMerchant||p.ui.nocturneDarkWizard||p.ui.borginHeart||p.ui.gringotts||p.ui.bellglassDivination||p.ui.lupin||p.ui.pirateCrew||p.ui.bayouGoblin||p.ui.hogsmeadeNpc||p.ui.flooHearth||p.ui.flooInvite||p.ui.mysteryVisitor||p.ui.scoobyMystery||p.ui.castleResident||p.ui.greyhavenCast||p.ui.lagoonMermaid||p.ui.hogwartsResident||p.ui.hogwartsPortrait||p.ui.hogwartsCrystal||p.ui.hogwartsDuelMenu)&&use&&!input.close)input.use=true;
     for(const action of ['close','next','prev','down','up','panel','use','offhand','sockets','store','drop','dropOne','pick','split']){
      if(!p.ui)break;
      if(input[action]&&!old[action])g.inventoryAction?.(p,action);
@@ -641,6 +651,8 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
    }
    return;
   }
+  if(tickFreeRide(g,p,input,old,dt))return;
+  if(tickBrinebellBoatPlayer(g,p,input,old,dt))return;
   if(tickNothingDesktopPlayer(g,p,input,old,dt)||tickMoonwalk(g,p,dt))return;
   if(tickNorthernSwimmer(g,p,cs,dt))return;
   if(p.room&&g.portals.some(d=>d.id===p.room&&d.temple)){
@@ -727,7 +739,9 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
   }else{
    const previous={x:p.x,y:p.y,jumpHeight:jumpBeforeMovement};
    const motion=guideTrainApproach(g,t,p,cs,nativeWildIceMotion(g,p,mx,my,moveScale,dt),dt);
-   g.moveActor(p,motion.dx,motion.dy);
+   const stride=Math.hypot(motion.dx,motion.dy);
+   const moved=g.moveActor(p,motion.dx,motion.dy);
+   if(stride>.05&&!moved&&d.activeRoom)recoverEmbeddedHogwartsWalker(g,p);
    if(beginNothingRiftDrop(g,p,previous)||beginNothingDrop(g,p,previous)||tickTwilightCrossing(g,p,previous,dt))return;
    const wasOnSpringboard=!!p.divingBoardSupport;
    syncHomesteadSpringboard(d,p,previous);
@@ -829,7 +843,7 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
  if(movingStairsMap(d.activeRoom))tickMovingStairs(g,dt,hunterPets(g));
  if(castleStory(d.activeRoom))tickCastleResidents(g,dt);
  if(inHogwarts(g)){tickHogwartsCast(g,dt);tickHogwartsCritters(g,dt);tickMuseum(g,dt);tickHogwartsGreenhouse(g);}
- tickGreyhavenCast(g,dt);tickSurfaceTemple(g);
+ tickBrinebell(g,dt);tickGreyhavenCast(g,dt);tickSurfaceTemple(g);
  tickLupin(g);tickWildLandsContent(g);
  if(tickAlley(g,dt)&&expeditionLayersActive(g))return true;
  tickPirateShip(g,dt);tickTickTockCrocodile(g);if(!t.finalGame||t.finalGame.opened){tickMountainEncounters(g);tickWildBiomeSpawns(g);}
@@ -987,6 +1001,7 @@ export function updateTrainWater(t,p,previous=p){
 }
 
 export function trainWorldBlocked(g,x,y,radius=7,flying=false,ignoreWater=false,height=0,projectile=false,from=null){
+ if(from&&isAstralSteed(from)&&g.trainTest.design.wildLands&&!g.trainTest.design.activeRoom&&horseSheltered(g,x,y))return true;
  if(g.trainTest.finalGame&&from&&g.players.includes(from)&&wardBlocks(g.trainTest,x,y,radius))return true;
  if(inDiagonArena(g))return diagonArenaBlocked(x,y,radius);
  if(inQuidditch(g))return quidditchFieldBlocked(x,y,radius,height,g.trainTest.quidditch);
@@ -1052,7 +1067,14 @@ export function moveTrainRider(g,p,dx,dy){
 function trainPlayerInput(g,p,inputs,old){
  const input={...playerInput(g.players,p,inputs)};
  if(p.broomMount&&!p.ui){
-  if(input.loot&&!old.loot)dismountBroom(g,p);
+  if(isAstralSteed(p)){
+   const spur=input.horseSpur??input.attack;
+   if(spur&&!(old.horseSpur??old.attack)&&p.broomMount.time>=(p.broomMount.spurReady||0)){
+    p.broomMount.spurredUntil=p.broomMount.time+1.3;p.broomMount.spurReady=p.broomMount.time+1.65;
+   }
+   input.dodge=false;
+  }
+  if(input.loot&&!old.loot&&!input.horseSpur)dismountBroom(g,p);
   for(const key of ['attack','block','holdPosition','trap','controlCycle'])input[key]=false;
   if(!twilightPyramidCanEnter(g,p))input.interact=false;
  }

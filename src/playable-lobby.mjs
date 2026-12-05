@@ -47,7 +47,8 @@ import {freshCharacter} from './items.mjs';
 import {drawItem} from './item-art.mjs';
 import {blankExplorerPreview} from './blank-explorer.mjs';
 import {EXPLORER_PRESET} from './appearance.mjs';
-import {LOBBY_FIREPLACE_GOAL,LobbyFireplaceBall} from './lobby-fireplace-ball.mjs';
+import {drawResurrectionLight} from './level-up.mjs';
+import {LOBBY_FIREPLACE_GOAL,LOBBY_BALL_SPAWN,LobbyFireplaceBall} from './lobby-fireplace-ball.mjs';
 import {LOBBY_HOP_FURNITURE,LobbyFurnitureStreaks,lobbyHopSeatAt} from './lobby-furniture-streak.mjs';
 import {hasLobbyFlooPowder,lobbyFlooDestinations} from './lobby-floo.mjs';
 
@@ -738,7 +739,9 @@ export class PlayableLobby {
     tip.style.top=Math.max(8,r.bottom+box.height+8<innerHeight?r.bottom+6:r.top-box.height-6)+'px';
   }
   highlight(p){
-    const s=this.state.members.get(p.id),panel=this.nodes.get(p.id),buttons=[...panel?.querySelectorAll('button')||[]];
+    const s=this.state.members.get(p.id),panel=this.nodes.get(p.id);
+    if(panel?.highlightCreation){panel.highlightCreation();return;}
+    const buttons=[...panel?.querySelectorAll('button')||[]];
     s.focus=Math.max(0,Math.min(s.focus,buttons.length-1));buttons.forEach((b,i)=>b.classList.toggle('lobby-focus',i===s.focus));
     // Reveal the owner's current choice without scrolling or moving another
     // player's panel. Native scrollbar chrome is hidden throughout the UI.
@@ -935,7 +938,9 @@ export class PlayableLobby {
     }
     this.practice.stepPractice(dt,players,this.state.members,practiceInputs,blocked);
     if(!blocked){
-      const scorer=this.state.fireplaceBall.step(dt,(x,y,radius)=>this.practice.blocked(x,y,radius));
+      const ball=this.state.fireplaceBall,wasScored=ball.goalTime>0;
+      const scorer=ball.step(dt,(x,y,radius)=>this.practice.blocked(x,y,radius));
+      if(wasScored&&ball.goalTime===0)this.sound?.('lobbyBallReturn',LOBBY_BALL_SPAWN);
       if(scorer!==null)this.sound?.('win',LOBBY_FIREPLACE_GOAL);
       for(const event of this.state.furnitureStreaks.update(this.practice.players,this.practice.house?.furniture||[])){
         if(event.kind!=='end')continue;
@@ -1093,9 +1098,15 @@ export class PlayableLobby {
     const scene=[
       ...LOBBY_SCENE_PROPS.map(o=>({depth:lobbyPropDepth(o),object:o})),
       ...actorEntries,
+      ...(this.state.fireplaceBall.respawnAge===null?[]:['back','front'].map((layer,i)=>({depth:LOBBY_BALL_SPAWN.y+3+2*i,ballLight:layer}))),
       {depth:this.state.fireplaceBall.y+4,ball:this.state.fireplaceBall},
     ].sort((a,b)=>a.depth-b.depth);
     for(const entry of scene){
+      if(entry.ballLight){
+        c.save();c.translate(LOBBY_BALL_SPAWN.x,LOBBY_BALL_SPAWN.y);c.scale(.32,.32);
+        drawResurrectionLight(c,{resurrectionLightAt:0},this.state.fireplaceBall.respawnAge*2,0,0,entry.ballLight);
+        c.restore();continue;
+      }
       if(entry.ball){drawLobbyPlayBall(c,entry.ball);continue;}
       if(entry.actor){
         const actor=entry.actor,slot=this.television.players.get(actor.id)?.slot;

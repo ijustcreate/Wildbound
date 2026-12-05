@@ -1,3 +1,4 @@
+import {heightReach} from './player-height.mjs';
 import {catchChocolateFrog} from './chocolate-frogs.mjs';
 import {brakeRainwright} from './rainwheel-temple.mjs';
 import {ITEMS,itemKind,stat,take} from './items.mjs';
@@ -38,7 +39,7 @@ export function templeCombatInput(g,p,input,dt){
       const list=g.templeBolts||=[];list.push(bolt);if(list.length>64)list.shift();
     }else for(const e of targets(g,p.room)){
       const dx=e.roomX-p.roomX,dy=e.roomY-p.roomY,d=Math.hypot(dx,dy);
-      if(d<Math.min(68,Math.max(38,(weapon?.reach||54)*.75))&&(d<12||(dx*aim.x+dy*aim.y)/d>.1))hit(g,p,e,damage,p.equipment?.[slot]);
+      if(d<Math.min(68,Math.max(38,(weapon?.reach||54)*.75))+heightReach(p.appearance)&&(d<12||(dx*aim.x+dy*aim.y)/d>.1))hit(g,p,e,damage,p.equipment?.[slot]);
     }
     const kind=itemKind(p.equipment?.[slot]);
     p.attackClip=kind==='scythe'?((p.templeCombo=(p.templeCombo||0)+1)%2?'scythe_sweep':'scythe_reap'):weapon?.magic?'cast':weapon?.ranged||['bow','rifle'].includes(kind)?'ranged':weapon?'swipe_one':'punch';

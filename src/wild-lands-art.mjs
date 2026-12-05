@@ -28,6 +28,7 @@ import {drawCastleMapMark} from './wild-castle-exterior.mjs';
 import {WILD_SLIME_HOLLOW} from './wild-slime-hollow-site.mjs';
 import {MOONVEIL_CIRCLE} from './wild-runic-sanctuary-site.mjs';
 import {coastalSiteIntersects} from './wild-coastal-sites.mjs';
+import {brinebellSurface,brinebellRoadAt,brinebellClearing} from './brinebell-layout.mjs';
 import {drawMermaidLagoonMap,mermaidLagoonGroundTone,mermaidLagoonWaterTone} from './wild-mermaid-lagoon.mjs';
 import {drawSkullRockMap,skullRockGround} from './wild-skull-rock.mjs';
 import {wildLandsTop} from './wild-north-geography.mjs';
@@ -101,7 +102,7 @@ export function nativeWaterRuns(d,x,y){
  const mountain=x+32>MOUNTAIN_BOUNDS.left&&x<MOUNTAIN_BOUNDS.right&&y+32>MOUNTAIN_BOUNDS.top&&y<MOUNTAIN_BOUNDS.bottom;
  const tideglass=!d.activeRoom&&tideglassIntersects(x,y,x+32,y+32)?tideglassEdge(x+16,y+16):-Infinity;
  const castle=!d.activeRoom&&castleMoatIntersects(x-4,y-4,x+36,y+36);
- const coastal=!d.activeRoom&&coastalSiteIntersects(x-4,y-4,x+36,y+36);
+ const coastal=!d.activeRoom&&(coastalSiteIntersects(x-4,y-4,x+36,y+36)||brinebellClearing(x+16,y+16)||brinebellSurface(x+16,y+16));
  const woodland=d.activeRoom?undefined:eastWoodlandUniformTile(x,y);
  if(!mountain&&!castle&&!coastal){
   if(woodland==='grass'||woodland===undefined&&tideglass>42)return {x,y,wet:[],shallow:[],shore:[]};
@@ -198,6 +199,7 @@ function coastalSiteTone(d,x,y,surface){
 }
 function floorColor(d,x,y,detail=false,map=false,dry=false){
  const water=dry?'grass':wildLandsSurface(d,x,y);
+ if(!d.activeRoom&&water==='grass'&&brinebellRoadAt(x,y))return '#b1a07b';
  const coastal=coastalSiteTone(d,x,y,water);if(coastal)return coastal;
  if(water==='water'&&!d.activeRoom&&castleSurface(x,y)==='water')return castleMoatTone(x,y);
  if(water==='grass'&&!d.activeRoom){

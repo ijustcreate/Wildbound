@@ -19,6 +19,12 @@ export const HAIR_RECIPES={
  afro:{fringe:'curled',length:3,volume:2},braids:{fringe:'open',length:1,tail:'braid',volume:0},
  locs:{fringe:'locks',length:7,volume:.5},topknot:{fringe:'open',length:0,tail:'bun',volume:0},
  twinbraids:{fringe:'short',length:1,tail:'twins',volume:0},sideponytail:{fringe:'swept',length:1,tail:'side',volume:0},
+ orchard_braid:{fringe:'swept',length:2,tail:'braid',volume:.25},
+ fiddler_curls:{fringe:'curled',length:4,volume:.75},
+ salt_ringlets:{fringe:'curled',length:11,volume:1.25},
+ pilot_coil:{fringe:'swept',length:1,tail:'bun',volume:.5},
+ netmaker_plait:{fringe:'swept',length:2,tail:'braid',volume:.75},
+ marsh_sweep:{fringe:'locks',length:5,volume:.25},
  shag:{fringe:'locks',length:4,volume:.5},spikes:{fringe:'short',length:1,crest:true,volume:.5},
 };
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));

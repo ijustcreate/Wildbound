@@ -9,7 +9,7 @@ const carriedCupBonus=(p,key)=>{
  const types=[...(p?.inventory||[]).map(item=>item?.type),p?.equipment?.hand1,p?.equipment?.hand2];
  return types.reduce((sum,type)=>sum+(ITEMS[type]?.quidditchCup?Number(ITEMS[type][key])||0:0),0);
 };
-export const broomFlightSpeed=p=>isAstralSteed(p)?(isAstralSteedFlying(p)?256:155):
+export const broomFlightSpeed=p=>isAstralSteed(p)?(p.broomMount.spurredUntil>p.broomMount.time?246:isAstralSteedFlying(p)?155:92):
  (ITEMS[p.broomMount?.item?.type]?.broomSpeed||210)*(1+carriedCupBonus(p,'broomSpeedBonus'))*broomSpeedPotionMultiplier(p);
 export const broomDashCooldownMultiplier=p=>ITEMS[p.broomMount?.item?.type]?.broomDashCooldownMultiplier??1;
 export const broomDashCooldownReduction=p=>p.broomMount?carriedCupBonus(p,'broomDashCooldownReduction'):0;
@@ -17,7 +17,7 @@ export function summonAstralSteed(g,p,itemType){
  if(isAstralSteed(p))return dismountBroom(g,p);
  const outdoors=g.trainTest?.design.wildLands&&!g.trainTest.design.activeRoom&&!p.wildLandsRoom;
  if(!outdoors||p.hp<=0||p.room||p.nothingDesktop||p.trainRide||p.pirateRide||p.broomMount||p.swimming||p.underBridge||
-    p.vehicleId||p.controlledFollowerId||p.redwoodTier>0||g.openingBoard){
+    p.vehicleId||p.stableHorseId||p.controlledFollowerId||p.redwoodTier>0||g.openingBoard){
   const notice='Use the Astral Bridle on foot in the open Wild Lands.';
   if(p.ui)p.ui.notice=notice;
   else g.message?.(notice);
@@ -29,7 +29,7 @@ export function summonAstralSteed(g,p,itemType){
  p.broomMount={kind:'astral-steed',item:{type:itemType,qty:1},time:0};
  Object.assign(p,{ui:null,attack:0,charge:0,dashTime:0,dashRecovery:0,bowAiming:false,swimming:false,diveDepth:0,
   wingHover:false});
- g.message?.('Astral Steed summoned. Hold Jump for a flying leap. Use Loot to dismount.');
+ g.message?.('Astral Steed summoned. Hold Jump to fly. Release to land. Tap the left face button or F to gallop.');
  g.onSound?.('mount',p);
  return true;
 }
@@ -41,7 +41,7 @@ function dismissAstralSteed(g,p){
  g.onSound?.('dismount',p);
  return true;
 }
-export function useBroom(g,p,index){const item=p.inventory?.[index];if(!ITEMS[item?.type]?.mount&&item?.type!=='mounted_broom')return false;if(p.broomMount){dismountBroom(g,p);return true;}if(item.type==='mounted_broom'){p.inventory[index]={type:ITEMS[item.broomType]?.mount?item.broomType:'flying_broom',qty:1};return true;}if(p.hp<=0||p.room||g.interiorWorld||p.trainRide||p.pirateRide||p.vehicleId||p.controlledFollowerId||g.openingBoard||!['play','won'].includes(g.phase)){p.ui.notice='Use the broom outdoors during an expedition.';return true;}if(item.qty!==1){p.ui.notice='Split out one broom before riding.';return true;}p.broomMount={item:structuredClone(item),time:0};p.inventory[index]={type:'mounted_broom',qty:1,...(item.type!=='flying_broom'?{broomType:item.type}:{})};p.ui=null;p.attack=p.charge=p.dashTime=p.dashRecovery=0;p.bowAiming=p.swimming=false;p.diveDepth=0;p.jumpHeight=Math.max(1,p.jumpHeight||0);p.jumpVelocity=0;g.message?.('Broom mounted. Move to fly; B / loot button to dismount.');g.onSound?.('mount',p);g.persist?.();return true;}
+export function useBroom(g,p,index){const item=p.inventory?.[index];if(!ITEMS[item?.type]?.mount&&item?.type!=='mounted_broom')return false;if(p.broomMount){dismountBroom(g,p);return true;}if(item.type==='mounted_broom'){p.inventory[index]={type:ITEMS[item.broomType]?.mount?item.broomType:'flying_broom',qty:1};return true;}if(p.hp<=0||p.room||g.interiorWorld||p.trainRide||p.pirateRide||p.vehicleId||p.stableHorseId||p.controlledFollowerId||g.openingBoard||!['play','won'].includes(g.phase)){p.ui.notice='Use the broom outdoors during an expedition.';return true;}if(item.qty!==1){p.ui.notice='Split out one broom before riding.';return true;}p.broomMount={item:structuredClone(item),time:0};p.inventory[index]={type:'mounted_broom',qty:1,...(item.type!=='flying_broom'?{broomType:item.type}:{})};p.ui=null;p.attack=p.charge=p.dashTime=p.dashRecovery=0;p.bowAiming=p.swimming=false;p.diveDepth=0;p.jumpHeight=Math.max(1,p.jumpHeight||0);p.jumpVelocity=0;g.message?.('Broom mounted. Move to fly; B / loot button to dismount.');g.onSound?.('mount',p);g.persist?.();return true;}
 export function dismountBroom(g,p){if(!p.broomMount)return false;if(isAstralSteed(p))return dismissAstralSteed(g,p);const index=p.inventory.findIndex(i=>i?.type==='mounted_broom');if(index<0){g.message?.('Make space to return your broom before dismounting.');g.onSound?.('menuError',p);return false;}p.inventory[index]=structuredClone(p.broomMount.item);delete p.broomMount;delete p.broomPet;p.dashTime=p.dashRecovery=0;p.dashGhosts=[];p.jumpVelocity=-20;p.wingHover=false;p.broomReleaseLatch=true;g.message?.('Broom returned to your inventory.');g.onSound?.('dismount',p);g.persist?.();return true;}
 export function tickBroomFlight(g,p,dt,hoverHeight=BROOM_HOVER_HEIGHT){
  if(!p.broomMount)return false;
@@ -60,7 +60,12 @@ export function tickBroomFlight(g,p,dt,hoverHeight=BROOM_HOVER_HEIGHT){
    p.jumpVelocity=Math.max(p.jumpVelocity,ASTRAL_STEED_FLAP_IMPULSE);
    g.onSound?.('flight',p);
   }
-  // The wingbeat adds lift once. Ordinary jump physics handles the descent and contact.
+  // Keep the launch arc, then sustain the wingbeat until the rider releases Jump.
+  if(mount.longJump&&p.jumpHeld&&p.jumpVelocity<=0){
+   const target=(p.jumpSupportHeight||0)+64,step=90*dt;
+   p.jumpHeight+=Math.max(-step,Math.min(step,target-p.jumpHeight));p.jumpAge+=dt;p.jumpVelocity=0;
+   return true;
+  }
   return false;
  }
  mount.time+=dt;p.jumpHeight+=(hoverHeight-(p.jumpHeight||0))*(1-Math.exp(-dt*7));p.groundHeight=0;p.jumpVelocity=0;p.jumpAge=1;p.landTime=0;p.swimming=false;p.diveDepth=0;p.wingHover=false;return true;

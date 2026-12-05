@@ -9,6 +9,9 @@ const PHASES = {
   dawn: {label: 'Dawn', color: '#f9c7ba'},
 };
 
+export function wildClockHour(g){
+  return (SUNRISE_MINUTE/60+((g.sky?.elapsed||0)%DAY_LENGTH+DAY_LENGTH)%DAY_LENGTH*24/DAY_LENGTH)%24;
+}
 export function wildClockReading(g) {
   const elapsed = g.sky?.elapsed || 0;
   const cycleTime = ((elapsed % DAY_LENGTH) + DAY_LENGTH) % DAY_LENGTH;

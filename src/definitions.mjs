@@ -1,3 +1,5 @@
+import {BRINEBELL_RIGS} from './brinebell-rigs.mjs';
+import {brinebellConfig,replaceBrinebellConfig,validateBrinebellConfig} from './brinebell-data.mjs';
 import {CROSSFIRE_EVENT} from './combat-tactics-state.mjs';
 import {COMBO_ENCOUNTERS, hasEncounterLayout} from './encounter-layout-data.mjs';
 import {BIOME_MIXED_EVENTS} from './biome-encounters.mjs';
@@ -694,6 +696,8 @@ export function applyDefinitions(d, events, items, { spriteOverrides = true } = 
     for(const name of ['sit','pickup'])if(!villager.clips[name])villager.clips[name]=structuredClone(defaults.clips[name]);
     d = { ...d, villager };
   }
+  if(d.brinebell&&!validateBrinebellConfig(d.brinebell))throw Error('Invalid Brinebell definitions');
+  if(d.brinebellRigs&&Object.entries(d.brinebellRigs).some(([id,m])=>!BRINEBELL_RIGS[id]||!m.joints?.head||!m.clips?.idle))throw Error('Invalid Brinebell rigs');
   if (Object.hasOwn(d, 'npcQuests') && !validateNpcQuestConfig(d.npcQuests))
     throw Error('Invalid NPC quest configuration');
   if(d.imp&&!validateImpMotion(d.imp))throw Error('Invalid imp animation');
@@ -789,12 +793,15 @@ export function applyDefinitions(d, events, items, { spriteOverrides = true } = 
   if (d.slime) replaceSlimeMotion(d.slime);
   if (d.bat) replaceBatMotion(d.bat);
   if (d.rhino) replaceRhinoMotion(d.rhino);
+  if(d.brinebell)replaceBrinebellConfig(d.brinebell);
+  for(const [id,model] of Object.entries(d.brinebellRigs||{}))BRINEBELL_RIGS[id].replace(model);
   for(const [kind,model] of Object.entries(d.arenaRigs||{}))replaceArenaRig(kind,model);
   for (const [kind, model] of Object.entries(d.creatureMotions || {}))
     replaceCreatureMotion(kind, model);
   for (const [kind, model] of Object.entries(d.nightMotions || {}))
     replaceNightMotion(kind, model);
   const savedSpriteModels = {
+    ...Object.fromEntries(Object.entries(BRINEBELL_RIGS).map(([k,s])=>[k,s.data])),
     ...Object.fromEntries(Object.entries(ARENA_SUBJECTS).map(([k,s])=>[k,s.data])),
     imp:impMotion,
     zombie:zombieMotion,
@@ -923,6 +930,8 @@ export function definitionPack(events, items) {
   return {
     version: 1,
     wildBoard:structuredClone({sites:boardSites,cards:wildBoardCards,portal:wildBoardPortal}),
+    brinebell:brinebellConfig(),
+    brinebellRigs:structuredClone(Object.fromEntries(Object.entries(BRINEBELL_RIGS).map(([id,s])=>[id,s.data]))),
     arenaRigs: arenaRigPack(),
     npcQuests: structuredClone(npcQuestConfig),
     creatures,

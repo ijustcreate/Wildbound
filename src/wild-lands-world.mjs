@@ -10,6 +10,7 @@ import {greywakeShoreAt} from './wild-mountain-shore.mjs';
 import {eastWoodlandTerrain,sketchBiome,sketchGround,sketchSurface,sketchSurfaceAt} from './wild-lands-geography.mjs';
 import {WILDS_OVERLOOK,inOverlookGround} from './overlook-maze-layout.mjs';
 import {clearPirateRide} from './pirate-ship.mjs';
+import {brinebellSurface,brinebellBlocked} from './brinebell-layout.mjs';
 import {QUIDDITCH_ROOM} from './quidditch-layout.mjs';
 import {inQuidditch,leaveQuidditchPitch} from './quidditch-scene.mjs';
 import {wildHomesteadAt,wildHomesteadPoolAt} from './wild-homestead-layout.mjs';
@@ -57,6 +58,7 @@ function resolveWildLandsSurface(d,x,y,sketch){
  if(castleStory(d.activeRoom)||hogwartsMap(d.activeRoom))return 'grass';
  if(d.activeRoom===HOLLOW_ROOM){const surface=hollowSurface(x,y);return surface==='void'?'water':surface;}
  if(d.activeRoom)return x>6500&&x<9500&&y>3900&&y<5900?'grass':'water';
+ const brinebell=brinebellSurface(x,y);if(brinebell)return brinebell;
  const castle=castleSurface(x,y);if(castle)return castle;
  const outcrop=twilightLighthouseSurface(x,y);if(outcrop)return outcrop;
  if(wildHomesteadPoolAt(d,x,y))return 'water';
@@ -183,6 +185,7 @@ export function wildLandsInteract(g,p){
 }
 
 export function wildLandsBlocked(d,x,y,t=null,radius=0){
+ if(!d.activeRoom&&brinebellBlocked(d,x,y,radius))return true;
  if(d.activeRoom===TWILIGHT_PYRAMID_ROOM)return voidPyramidChamberBlocked(x,y,radius);
  if(scoobyCase(d.activeRoom))return scoobyCaseBlocked(d.activeRoom,x,y,radius);
  if(holidayRoom(d.activeRoom))return holidayWorldBlocked(d.activeRoom,x,y,radius);

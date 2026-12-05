@@ -49,7 +49,8 @@ async function playtest(){
  const {wildLandsSurface,wildLandsTravel}=await import('./src/wild-lands-world.mjs');
  const {trainPrompt}=await import('./src/train-test.mjs');
  const {ITEMS}=await import('./src/items.mjs');
- const {redwoodBearActor,redwoodSkyBirds}=await import('./src/redwood-fauna-art.mjs');
+ const {wildBiomeTargets}=await import('./src/wild-biome-spawns.mjs');
+ const {drawRedwoodSkyBird,redwoodBearActor,redwoodSkyBirds}=await import('./src/redwood-fauna-art.mjs');
  const {REDWOOD_BOULDERS,REDWOOD_ELDER,REDWOOD_GUIDE,REDWOOD_HOLLOWS,REDWOOD_LAKE,REDWOOD_RELIC,REDWOOD_SHARDS,REDWOOD_SITE}=await import('./src/redwood-layout.mjs');
  const {redwoodGuideActor}=await import('./src/redwood-traversal.mjs');
  const tools=wildboundPolishTest,checks=[];
@@ -115,6 +116,13 @@ async function playtest(){
    game.time=7.8;
    const [raptor,magical]=redwoodSkyBirds(game.time);
    check(raptor.height>288&&magical.height>366,'Raptor and magical bird use separate flights at canopy height');
+   const trail=document.createElement('canvas').getContext('2d');
+   for(let face=0;face<8;face++){
+    const angle=face*Math.PI/4,dots=[];
+    trail.fillRect=(x,y)=>{if(['#a6d8b9','#f9e7a3'].includes(trail.fillStyle))dots.push(x*Math.sin(angle)-y*Math.cos(angle));};
+    drawRedwoodSkyBird(trail,{...magical,angle,x:0,y:0,height:0},game.time);
+    check(dots.length===7&&Math.max(...dots)<0,'All bird motes trail the tail in facing '+face);
+   }
    renderer.cameraOverride={x:raptor.x,y:raptor.y-raptor.height*.44,zoom:.73};
    renderer.trainScene=null;
    try{drawTrainTest(renderer,game,1/30);}
@@ -124,6 +132,9 @@ async function playtest(){
    for(const point of route(0).slice(1))walk(point);
    check(trainPrompt(game,player).includes('CLIMB UP'),'Hollow interaction prompt');
    use();check(player.redwoodTier===1,'Interaction reaches first canopy tier');
+   const visitor={...player,id:99,redwoodTier:0};
+   const targets=wildBiomeTargets(game,{x:player.x,y:player.y},[player,visitor]);
+   check(targets.length===1&&targets[0]===visitor,'The bear can track a ground visitor while the explorer climbs');
    const waypoints=route(1);
    for(const point of waypoints.slice(1,-2))walk(point);
    draw();

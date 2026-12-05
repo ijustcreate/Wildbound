@@ -1,3 +1,5 @@
+import {heightReach} from './player-height.mjs';
+import {fiddleHappy} from './brinebell-fiddle.mjs';
 import {tickCampSleep} from './camp-sleep.mjs';
 import {sceneryCamps,tentBlocked} from './wild-campsite.mjs';
 import {BIOME_MIXED_EVENTS,encounterBiome,encounterContext,planBiomeEncounter,biomeEncounterSpot,mixedPressureAllows} from './biome-encounters.mjs';
@@ -165,6 +167,7 @@ import {hitHogsmeadeDoor} from './hogsmeade.mjs';
 import {lupinTargetForEnemy,lupinWolf,nearbyLupin,settleLupinDefeat,tickLupinWerewolf} from './remus-lupin.mjs';
 import {isPatronusWand,summonPatronus,tickPatronuses} from './patronus.mjs';
 import {finishShackBoggart,shackBoggartTargets} from './hogsmeade-boggart.mjs';
+import {ringBell} from './brinebell-bell.mjs';
 import {vehicleMotion,syncHouseVehicle,resolveVehicleImpact,tickVehicleEffects,houseVehicleForPlayer,vehicleDriver,vehicleColliderBlocked,hitVehicleTree} from './house-vehicles.mjs';
 import {spawnSurfaceEcology,tickSurfaceEcology,catchGraveyardCritter,startleGraveyardCats} from './graveyard-ecology.mjs';
 import {resetHouseWorlds,prepareHouseWorldTravel,tickHouseWorldTravel} from './house-worlds.mjs';
@@ -1187,6 +1190,7 @@ export class Game {
     const hedgeHit=!isCharmed(p)&&blade&&damageOverlookMelee(this,p,damage,spin?96:melee.range,spin);
     const structureHit=hedgeHit||!isCharmed(p)&&(damageSupplyChestMelee(this,p,damage,spin?96:melee.range,spin)||structureWeapon&&damageStructureMelee(this,p,damage,spin?96:melee.range,spin));
     stickHit=grassHit||!isCharmed(p)&&(hitHogsmeadeDoor(this,p,damage,melee.range)||harvestNocturneGravestone(this,p,damage,melee.range)||harvestNativeGravestone(this,p,damage,melee.range)||harvestGravestone(this,p,damage,melee.range)||harvest(this, p, damage, melee.range, s=>{applyTorchHit(this,p,s);onFlamingHarvest(this,p,s);energyContact?.(s);}));
+    if(!isCharmed(p)&&ringBell(this,p,(spin?96:melee.range)+12,true,spin))stickHit=true;
     if(structureHit||toyHit||playHit){stickHit=true;this.persist();}
     if(hitNightEnemyVines(this,p,damage,melee.range))stickHit=true;
     if(cutLivingVines(this,p,melee.range)){stickHit=true;this.persist();}
@@ -1208,7 +1212,7 @@ export class Game {
         dy = e.y - p.y,
         d = Math.hypot(dx, dy);
       if (
-        e.hp > 0 && (p.swordDash ? swept&&visible(swept) : meleeCanHit(p,e,spin?{...melee,range:96,arc:360}:melee,visible))
+        e.hp > 0 && (p.swordDash ? swept&&visible(swept) : meleeCanHit(p,e,spin?{...melee,range:96+heightReach(p.appearance),arc:360}:melee,visible))
       ) {
         if(p.swordDash)p.swordDash.hits.add(e);
         stickHit=true;
@@ -2513,6 +2517,7 @@ export class Game {
     tickCharmStatuses(this,0); // Owner death/friendship breaks the spell this frame.
   }
   update(dt, inputs = {}) {
+    for(const p of this.players)if(p.npcQuests?.brinebell?.happyUntil||p.fiddleHappy)p.fiddleHappy=fiddleHappy(this,p);
     inputs=tickCharacterFates(this,Math.max(0,Math.min(dt,.05)),inputs);
     if(tickCampSleep(this,dt,inputs))return;
     if(this.combatHitstop>0&&['play','won'].includes(this.phase)){

@@ -19,6 +19,9 @@ export function revealFinalGround(state,x,y){
 export function wardBlocks(t,x,y,r=0){
  return t.finalGame&&!t.finalGame.opened&&(x-r<yard.left||x+r>yard.right||y-r<yard.top||y+r>yard.bottom);
 }
+export function finalGroundExplored(t,x,y){
+ return !wardBlocks(t,x,y)&&!!t.finalGame.cells[Math.floor(x/CELL)+','+Math.floor(y/CELL)];
+}
 export function updateFinalExploration(g){
  const t=g.trainTest,s=t.finalGame;if(!s||t.design.activeRoom)return;
  for(const p of g.players){
@@ -69,11 +72,25 @@ function wardOpening(path,inset,time){
  for(let y=bottom-40;y>=top+40;y-=step)stepTo(left+inset+wave(y,0),y);
  path.closePath();
 }
-export function drawHouseMist(c,t,bounds){
+// Treat the far lip as a standing curtain. Put it in the same depth queue as
+// the fence and actors. The other three sides still obscure the foreground.
+export function northernMistDepth(t,bounds){
+ if(!t.finalGame||t.finalGame.opened||t.design.activeRoom)return null;
+ return bounds.top<yard.top+52&&bounds.bottom>yard.top-128&&bounds.left<yard.right&&bounds.right>yard.left?yard.top:null;
+}
+export function drawHouseMist(c,t,bounds,pass='all'){
  if(!t.finalGame||t.finalGame.opened||t.design.activeRoom)return;
  const {left,top,right,bottom}=bounds;
  if(left>yard.left+48&&right<yard.right-48&&top>yard.top+48&&bottom<yard.bottom-48)return;
  c.save();
+ if(pass!=='all'){
+  c.beginPath();
+  if(pass==='foreground')c.rect(left,top,right-left,bottom-top);
+  const x=Math.max(left,yard.left+32),y=Math.max(top,yard.top-128);
+  const w=Math.min(right,yard.right-32)-x,h=Math.min(bottom,yard.top+52)-y;
+  if(w>0&&h>0)c.rect(x,y,w,h);
+  c.clip('evenodd');
+ }
  if(right<yard.left-64||left>yard.right+64||bottom<yard.top-64||top>yard.bottom+64){
   c.fillStyle='#121522';c.fillRect(left,top,right-left,bottom-top);c.restore();return;
  }

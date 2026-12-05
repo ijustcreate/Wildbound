@@ -48,3 +48,14 @@ export function drawRedwoodDepthObject(c,key,box,gap,paint){
  }
  c.save();drawRedwoodDepthImage(c,tile,left,top,w,h,gap);c.restore();
 }
+
+// Composite the changing pose once before defocusing it. Filtering every pixel-art
+// brush stroke individually both fringes the silhouette and multiplies draw cost.
+let movingTile;
+export function drawRedwoodMovingSubject(c,actor,gap,paint){
+ if(!gap||typeof OffscreenCanvas!=='function'){paint(c);return;}
+ movingTile??=new OffscreenCanvas(208,224);
+ const pen=movingTile.getContext('2d'),x=Math.floor(actor.x)-104,y=Math.floor(actor.y)-172;
+ pen.resetTransform();pen.clearRect(0,0,208,224);pen.save();pen.translate(-x,-y);paint(pen);pen.restore();
+ c.save();c.filter='blur('+(1+gap*.55)+'px)';c.drawImage(movingTile,x,y);c.restore();
+}

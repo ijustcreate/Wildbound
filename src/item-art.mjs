@@ -436,6 +436,25 @@ function paintItemBase(c, type) {
     c.fillRect(x, y, w, h);
   };
   if(type==='azure_bead'){r(10,2,4,4,'#b8a578');r(6,7,12,12,'#256981');r(4,10,16,6,'#256981');r(8,8,8,9,'#68d9ed');r(8,8,3,3,'#ddfaff');r(10,19,4,2,'#184c65');return;}
+  if(type==='brinebell_deed'){
+    r(5,3,14,17,'#665239');r(6,4,12,15,'#e7d8a5');r(8,7,8,1,'#877456');r(8,10,6,1,'#877456');
+    r(13,14,4,8,'#924e42');r(12,13,6,5,'#ae6047');r(14,14,2,2,'#e0a46a');return;
+  }
+  if(type==='brinebell_wool'||type==='brinebell_black_wool'){
+    const dark=type==='brinebell_black_wool',shadow=dark?'#3c3844':'#ab9e8c',base=dark?'#67606e':'#e8dfc4';
+    r(4,10,16,8,shadow);r(6,7,12,12,shadow);r(8,5,6,15,shadow);
+    for(const [x,y] of [[4,11],[7,7],[11,6],[14,9],[16,12],[9,13]]){r(x,y,5,5,base);r(x+1,y-1,3,2,dark?'#88808c':'#fff4d6');}return;
+  }
+  if(type==='brinebell_timber'||type==='brinebell_canvas'){
+    const cloth=type==='brinebell_canvas';for(let i=0;i<4;i++){r(3+i*2,15-i*3,12,4,cloth?'#bdb5a3':'#866441');r(3+i*2,15-i*3,11,2,cloth?'#f0e5c6':'#bf9663');}return;
+  }
+  if(type==='brinebell_fittings'){for(const x of [4,13]){r(x,7,3,11,'#886b44');r(x,14,7,4,'#ba9859');r(x+4,5,3,12,'#e0c07a');r(x+1,4,5,3,'#a78456');}return;}
+  if(type==='brinebell_biscuit'){r(5,6,13,13,'#bb884e');r(3,9,17,7,'#c99756');r(7,5,10,3,'#eac082');for(const [x,y] of [[7,10],[12,8],[15,14],[9,15]])r(x,y,2,2,'#875d39');return;}
+  if(type==='brinebell_shears'){
+    r(5,14,5,6,'#53676a');r(14,14,5,6,'#53676a');r(6,15,3,3,'#a2ada2');r(15,15,3,3,'#a2ada2');
+    r(9,10,6,5,'#9bafaa');r(11,9,2,4,'#e5ddbb');
+    for(let i=0;i<8;i++){r(10-i,10-i,2,2,'#a6b8ae');r(13+i,10-i,2,2,'#d9dfc6');}return;
+  }
   if(type==='tideglass_lens'){
     r(9,2,6,2,'#5c5247');r(6,4,12,2,'#7c6654');r(4,6,16,12,'#795e4a');
     r(3,9,18,6,'#544a43');r(6,6,12,12,'#cc9c70');r(6,8,12,8,'#33666c');

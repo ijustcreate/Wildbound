@@ -1,3 +1,4 @@
+import {PLAYER_HEIGHTS} from './player-height.mjs';
 import {drawNativeHair,FACIAL_HAIR_STYLES,facialHairStyle} from './hair-design.mjs';
 export {FACIAL_HAIR_STYLES} from './hair-design.mjs';
 export const HAIR_STYLES = {
@@ -20,10 +21,17 @@ export const HAIR_STYLES = {
   sideponytail: "Side ponytail",
   shag: "Shag",
   spikes: "Spikes",
+  orchard_braid: "Orchard braid",
+  fiddler_curls: "Fiddler’s curls",
+  salt_ringlets: "Long saltwater ringlets",
+  pilot_coil: "Pilot’s coiled bun",
+  netmaker_plait: "Netmaker’s thick plait",
+  marsh_sweep: "Windswept marsh cut",
 };
-export const FACE_STYLES={classic:'Classic',freckles:'Freckles',scar:'Scar',glasses:'Glasses',elf:'Elf ears',beard:'Full beard',stubble:'Stubble',goatee:'Goatee',warpaint:'War paint'};
-export const hairCoversEar=style=>['bob','long','curls','waves','afro','locs','shag'].includes(style);
+export const FACE_STYLES={classic:'Classic',freckles:'Freckles',scar:'Scar',glasses:'Glasses',elf:'Elf ears',beard:'Full beard',stubble:'Stubble',goatee:'Goatee',warpaint:'War paint',brinebell_soft:'Brinebell soft cheeks',brinebell_broad:'Brinebell broad jaw',brinebell_high:'Brinebell high cheekbones'};
+export const hairCoversEar=style=>['bob','long','curls','waves','afro','locs','shag','fiddler_curls','salt_ringlets','marsh_sweep'].includes(style);
 export const DEFAULT_APPEARANCE = {
+  heightLevel: "3",
   skin: "#d9ab76",
   shirt: "#66744e",
   pants: "#79634a",
@@ -101,6 +109,7 @@ export function appearanceControls(root, value, changed, options = {}) {
         if (presets[name]) Object.assign(value, presets[name]);
       },
     );
+    addSelect("Height",PLAYER_HEIGHTS,String(value.heightLevel||3),v=>value.heightLevel=v);
     addSelect("Skin tone", skinTones, value.skin, (v) => (value.skin = v));
     addSelect(
       "Hair style",
@@ -206,12 +215,14 @@ export function appearanceControls(root, value, changed, options = {}) {
     shoes: "Starting shoes",
     hairColor: "Hair color",
     hair: "Hair style",
+    heightLevel: "Height",
   })) {
     const label = document.createElement("label");
     label.textContent = title;
     const input = document.createElement("select");
     input.name = key;
-    if (key === "hair")
+    if (key === "heightLevel")for(const [id,name] of PLAYER_HEIGHTS)input.append(new Option(name,id));
+    else if (key === "hair")
       for (const [id, name] of Object.entries(HAIR_STYLES))
         input.append(new Option(name, id));
     else
@@ -225,7 +236,7 @@ export function appearanceControls(root, value, changed, options = {}) {
         o.style.background = color;
         input.append(o);
       }
-    input.value = value[key];
+    input.value = value[key]??(key==="heightLevel"?"3":"");
     input.oninput = () => {
       value[key] = input.value;
       changed();

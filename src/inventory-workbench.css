@@ -43,7 +43,7 @@
 .hero-panel.inventory-redesign.inventory-workbench>.storage-layout {grid-area:storage;gap:9px;grid-template-rows:minmax(0,1fr) minmax(0,1.15fr)!important;flex:none;height:100%;}
 .hero-panel.inventory-redesign.inventory-workbench .equipment-window {background:#c6b58a!important;background-image:none!important;border:1px solid #ac9363;border-radius:3px;padding:7px;gap:10px;grid-template-columns:minmax(0,.82fr) minmax(0,1fr);}
 .hero-panel.inventory-workbench .inventory-preview-column {display:grid;grid-column:1;grid-row:1;grid-template-rows:minmax(0,1fr);min-width:0;min-height:0;}
-.hero-panel.inventory-workbench .inventory-character {grid-column:1;grid-row:1;border:1px solid #798168;border-radius:3px;background:#20382c url('../assets/inventory-environments-blocky.png') 0 0/300% 200%;}
+.hero-panel.inventory-workbench .inventory-character {grid-column:1;grid-row:1;border:1px solid #798168;border-radius:3px;background:#20382c url('../assets/inventory-environments.png') 0 0/300% 200%;}
 .hero-panel.inventory-workbench .inventory-preview-column .quiver-slot {display:flex;align-items:center;gap:4px;margin:0;padding:3px 4px;min-width:0;min-height:0;}
 .hero-panel.inventory-workbench .inventory-preview-column .quiver-slot>canvas {width:18px;height:18px;flex:none;}
 .hero-panel.inventory-workbench .inventory-preview-column .quiver-slot label {display:flex;align-items:center;gap:4px;flex:1;min-width:0;font:9px system-ui;}

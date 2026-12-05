@@ -1,3 +1,4 @@
+import {drawWorldRain} from './rain-contacts.mjs';
 import {wildHash,wildLandsGround} from './wild-lands-world.mjs';
 import {easeWildWeather,wildCloudCover,wildWeatherAt} from './wild-weather.mjs';
 
@@ -14,31 +15,6 @@ function weatherViewer(g,renderer,camera){
   if(distance<best){best=distance;nearest=p;}
  }
  return nearest;
-}
-
-function rain(c,camera,w,h,t,strength){
- const cell=36,left=camera.x*.67-w/2,top=camera.y*.67-h/2;
- const cx=Math.floor(left/cell),cy=Math.floor(top/cell);
- const columns=Math.ceil(w/cell)+2,rows=Math.ceil(h/cell)+2;
- const wind=.75+Math.sin(t*.38)*.18;
- c.fillStyle='#adc9d2';
- for(let j=-1;j<rows;j++)for(let i=-1;i<columns;i++){
-  const col=cx+i,row=cy+j,seed=wildHash(col,row+939);
-  if(seed>strength*.83)continue;
-  const rand=wildHash(col+143,row),phase=(t*(1.07+rand*1.34)+rand*34)%1;
-  const drift=(phase-.5)*44;
-  const x=Math.round(col*cell-left+rand*cell+drift*wind),y=Math.round(row*cell-top+phase*65-22);
-  if(x<-9||x>w+9||y<-15||y>h+10)continue;
-  if(phase>.90){
-   c.globalAlpha=(1-phase)*2.5*strength;
-   const spread=2+Math.round((phase-.9)*49);
-   c.fillRect(x-spread,y,2,1);c.fillRect(x+spread-2,y,2,1);
-   continue;
-  }
-  const segment=2+Math.round(rand*2+strength);
-  c.globalAlpha=(.23+rand*.35)*(.48+strength*.52);
-  for(let k=0;k<3;k++)c.fillRect(x+k,y+k*segment,rand>.83?2:1,segment);
- }
 }
 
 function snow(c,camera,w,h,t,strength){
@@ -132,7 +108,10 @@ export function drawWildWeather(c,g,renderer,camera,w,h,dt){
  if(value.rain>=.015){
   c.globalAlpha=value.rain*.14;
   c.fillStyle='#2e4d60';c.fillRect(0,0,w,h);
-  rain(c,camera,w,h,g.time||0,value.rain);
+  c.save();
+  c.translate(w/2,h/2);c.scale(camera.zoom,camera.zoom);c.translate(-camera.x,-camera.y);
+  drawWorldRain(c,g,camera,w,h,value.rain);
+  c.restore();
   lightning(c,g,viewer,w,h,value.rain);
  }
  if(value.snow>=.015)snow(c,camera,w,h,g.time||0,value.snow);

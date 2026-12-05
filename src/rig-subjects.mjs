@@ -1,4 +1,5 @@
 import {honeyCatMotion,defaultHoneyCat,replaceHoneyCat,drawHoneyCat} from './honey-cat.mjs';
+import {BRINEBELL_RIGS} from './brinebell-rigs.mjs';
 import {redwoodBearMotion,defaultRedwoodBearMotion,replaceRedwoodBearMotion,drawRedwoodBearRig} from './redwood-bear-motion.mjs';
 import {fireflyMotion,defaultFireflyMotion,replaceFireflyMotion,drawFireflyRig} from './firefly-motion.mjs';
 import {shoreGoblinMotion,defaultShoreGoblinMotion,replaceShoreGoblinMotion,drawShoreGoblin} from './shore-goblin-motion.mjs';
@@ -325,6 +326,7 @@ export const RIG_SUBJECTS = {
   ),
 };
 RIG_SUBJECTS.tiger={...RIG_SUBJECTS.lion,name:"Tiger / lion rig",data:tigerMotion,defaults:()=>defaultLionMotion(),replace:replaceTigerMotion,sprite:"tiger",draw:(c,a,t,m,p)=>drawLion(c,{...a,skin:"tiger"},t,m||tigerMotion,p)};
+Object.assign(RIG_SUBJECTS,BRINEBELL_RIGS);
 RIG_SUBJECTS.tsetse={...RIG_SUBJECTS.bat,name:"Tsetse fly / winged rig",sprite:"bat"};
 function defaultBartokMotion(){
  const model=defaultBatMotion();model.name='Bartok / pink-eared bat companion';

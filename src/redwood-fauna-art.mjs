@@ -187,8 +187,8 @@ export function drawRedwoodSkyBird(c,bird,time){
  paint(colors[3],[[1,-17],[4,-19],[6,-18],[4,-15],[2,-15]]);
  paint(magical?'#eee4a6':'#ab664a',[[-4,7],[4,7],[5,11],[-4,11]]);
  if(magical)for(let i=0;i<7;i++){
-  const phase=(time*1.7+i/7)%1,ax=x+Math.sin(angle)*phase*39+i%3-1;
-  const ay=y-height-Math.cos(angle)*phase*39+Math.sin(time*5+i)*3;
+  const phase=(time*1.7+i/7)%1,ax=x-Math.sin(angle)*(8+phase*39)+i%3-1;
+  const ay=y-height+Math.cos(angle)*(8+phase*39)+Math.sin(time*5+i)*3;
   c.save();c.globalAlpha*=1-phase;
   rect(c,i%2?'#a6d8b9':'#f9e7a3',ax,ay,2,2);c.restore();
  }

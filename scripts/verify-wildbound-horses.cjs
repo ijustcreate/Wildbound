@@ -38,7 +38,7 @@ async function verify(){
  const {trainInteraction,trainPrompt,tryBoardTrain}=await import('./src/train-test.mjs');
  const {trainCars,trainWorld}=await import('./src/train-track.mjs');
  const {trainSideDoorSpans}=await import('./src/train-design.mjs');
- const {greyhavenCastDialogueAction}=await import('./src/greyhaven-cast.mjs');
+ const {greyhavenCastDialogue,greyhavenCastDialogueAction}=await import('./src/greyhaven-cast.mjs');
  const {inventoryToolbar}=await import('./src/inventory-toolbar.mjs');
  const {drawGreyhavenHorse}=await import('./src/greyhaven-stable-art.mjs');
  const {directionVector}=await import('./src/player-motion.mjs');
@@ -78,15 +78,40 @@ async function verify(){
   'Started the real Greyhaven horse race through Kay.');
  step(65);
  const start=pose();
- step(10,{x:.72,y:.1,jump:true,attack:true});
+ step(6,{x:.85,y:.1,jump:true,attack:true});
  positions.pinto=pose();
- check(distance(start,p)>55&&p.jumpHeight===0&&!p.broomMount,'The stable horse gallops on the ground with Jump held.');
+ check(distance(start,p)>45&&p.jumpHeight>0&&!p.broomMount,'The race horse jumps and gallops toward the next flag.');
  draw('02-grounded-stable-gallop');
  step(1,{interact:true});
  check(!p.broomMount&&!/ATTACK TO GALLOP/.test(trainPrompt(g,p)),'Interact dismounts from the stable horse.');
  step(1);
 
+ place(17994,2258);trainInteraction(g,p);
+ check(!greyhavenCastDialogue(g,p).choices.some(c=>c.action==='ride-pinto'),'Free riding is locked before a win.');
+ p.npcQuests.greyhavenStables.bestRace=6.2;
+ check(greyhavenCastDialogueAction(g,p,'ride-pinto')&&p.stableHorseId,'An existing winning record unlocks stable checkout.');
+ step(1);const begin=pose();step(8,{y:1});const walk=pose();
+ check(walk.speed>85&&walk.speed<100&&distance(walk,begin)>30,'The pinto walks at full stick displacement.');
+ draw('07-free-ride-walk');
+ step(1,{x:1,horseSpur:true});step(4,{x:1});check(p.moveSpeed>230,'A tap on the left face button starts a gallop.');
+ step(5,{x:1,jump:true});check(p.jumpHeight>4,'Jump raises the horse and its rider.');
+ draw('08-pinto-jump');step(40);
+ step(1,{interact:true});const parked=Object.values(t.greyhavenHorses)[0],stop={...parked};
+ check(!p.stableHorseId&&distance(parked,p)<=32,'Dismount leaves the horse beside its rider.');
+ step(12,{x:-1});check(distance(stop,parked)<.001&&!/Mount Stable Pinto/.test(trainPrompt(g,p)),'The horse waits while its rider walks away.');
+ draw('09-parked-pinto',parked.x,parked.y-12);
+ const parkedCopy=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
+ check(distance(parkedCopy.trainTest.greyhavenHorses[parked.id],stop)<.001,'The parked position survives reopening the expedition.');
+ place(parked.x-14,parked.y);check(trainInteraction(g,p)&&p.stableHorseId===parked.id,'Interact remounts the parked horse away from the yard.');
+ step(1);step(1,{interact:true});step(1);
  check(give(p.inventory,ASTRAL_BRIDLE)&&count()===1,'Prepared one reusable Astral Bridle in an isolated backpack.');
+ place(17994,2258);trainInteraction(g,p);
+ check(greyhavenCastDialogueAction(g,p,'ride-astral')&&p.stableHorseId,'The bridle unlocks the winged horse in the yard.');
+ step(40,{jump:true,y:1});const hover=p.jumpHeight;
+ check(p.horseFlight&&hover>=40,'Holding Jump flaps the stable steed’s wings and sustains flight.');
+ draw('10-winged-flight');step(30,{jump:true});check(Math.abs(p.jumpHeight-hover)<2,'The wingbeats hold altitude.');
+ step(30);check(!p.horseFlight&&p.jumpHeight===0,'Releasing Jump lands the winged horse.');
+ step(1,{interact:true});step(1);
  switchWildLandsLayer(g,'castle-greyhaven-1');
  const indoor=bridle();
  g.inventoryAction(p,indoor.action);
@@ -137,15 +162,16 @@ async function verify(){
  }
  positions.jump={launch,shortPeak,longPeak,apex:longPeakPose,landing:pose()};
  check(longPeak>=shortPeak*2&&longPeak>55&&p.x>launch.x+100&&capturedWingJump,'Holding Jump gives a higher, longer wing-assisted jump.');
- check(p.jumpHeight===0&&!p.swimming&&isAstralSteed(p),'The rider automatically lands on the same steed even while holding Jump.');
+ check(p.jumpHeight>=42&&isAstralSteed(p),'The summoned horse sustains flight while Jump stays held.');
+ step(40);check(!p.jumpHeight&&!p.swimming&&isAstralSteed(p),'The summoned steed lands after release.');
  const landing=pose();
  let autoJump=false;
  for(let frame=0;frame<14;frame++){
-  step(1,{x:-.6,jump:true});
+  step(1,{x:-.6});
   autoJump||=p.jumpHeight>0;
  }
  positions.walkAfterLanding=pose();
- check(!autoJump&&p.x<landing.x-15&&p.walking&&isAstralSteed(p),'Ground travel resumes at landing and a held button cannot trigger another jump.');
+ check(!autoJump&&p.x<landing.x-15&&p.walking&&isAstralSteed(p),'Ground travel resumes after releasing Jump and landing.');
  draw('05-astral-walking-after-landing',p.x,p.y-35,1.8);
  step(1);
  step(1,{jump:true});
