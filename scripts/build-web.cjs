@@ -19,6 +19,7 @@ const webIndex = path.join(output, 'index.html');
 const homeIcon = {src:'assets/web-icons/golden-spiral-home.png', sizes:'180x180', type:'image/png'};
 const feedbackOrigin = 'https://wildbound-playtest-feedback.felix13.chatgpt.site';
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8')
+  .replace('initial-scale=1, viewport-fit=cover', 'initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover')
   .replace('<head>', `<head>\n    <script src="src/web-storage.js"></script>\n    <meta name="wildbound-playtest-feedback" content="${feedbackOrigin}/api/feedback" data-version="${version}">`)
   .replace('</head>', `  <link rel="manifest" href="wildbound.webmanifest">\n    <link rel="apple-touch-icon" sizes="${homeIcon.sizes}" href="${homeIcon.src}">\n    <meta name="apple-mobile-web-app-capable" content="yes">\n    <meta name="apple-mobile-web-app-title" content="Wildbound">\n  </head>`)
   .replace("connect-src 'self';", `connect-src 'self' ${feedbackOrigin};`)

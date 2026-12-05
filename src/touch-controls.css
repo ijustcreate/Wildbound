@@ -29,7 +29,7 @@
   font: 650 12px system-ui;
   padding: 0 10px;
 }
-.landing-touch button, .touch-controls { touch-action: manipulation; }
+.landing-touch button, .touch-controls { touch-action: pan-x pan-y; }
 .touch-controls {
   position: fixed;
   inset: 0;
@@ -207,5 +207,7 @@ body.touch-input-playing #lobby.playable-lobby .lobby-world:has(#roster > .roste
 body.touch-input-enabled[data-screen="play"] #play { height: 100dvh; }
 body.touch-input-playing #game-canvas { touch-action: none; }
 @media (pointer: coarse) {
-  .lobby-player-panel.creation-menu .creation-name input { font-size: 16px; }
+  body.touch-input-enabled :is(input:not([type]), input[type="text"], input[type="search"], input[type="number"], textarea, select) {
+    font-size: max(16px, 1em);
+  }
 }

@@ -7,6 +7,13 @@ const actionButtons = actions => Object.entries(actions).map(([action, label]) =
 export function mountTouchControls({option, join, pause, settings}) {
   if (window.desktop) return null;
   const coarse = matchMedia('(pointer: coarse)');
+  const preventZoom = event => {
+    if (coarse.matches) event.preventDefault();
+  };
+  // Safari sends these for pinch gestures in Safari tabs and Home Screen web apps.
+  window.addEventListener('gesturestart', preventZoom, {passive: false});
+  window.addEventListener('gesturechange', preventZoom, {passive: false});
+
   const select = option.querySelector('select');
   select.value = localStorage.getItem(preference) || 'auto';
   if (!select.value) select.value = 'auto';
