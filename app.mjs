@@ -1,3 +1,4 @@
+import {getGamepads} from './src/gamepads.mjs';
 import {drawCampSleep} from './src/camp-sleep.mjs';
 import {createSaveCoordinator,saveStatusText} from './src/save-coordinator.mjs';
 import {spawnParticleEffect} from './src/particles.mjs';
@@ -1171,7 +1172,7 @@ function updateHud() {
   renderRoster();
 }
 function disconnected() {
-  const pads = navigator.getGamepads?.() || [];
+  const pads = getGamepads() || [];
   if(!audio.unlocked&&Array.from(pads).some(p=>p?.buttons.some(b=>b.pressed)))startMusic();
   return game.players.filter(
     (p) => p.device.startsWith("pad:") && !pads[Number(p.device.split(":")[1])],
@@ -1404,7 +1405,7 @@ function pause(reason,device) {
     "hidden",
     !disconnected().length || game.players.some((p) => p.device === "keyboard"),
   );
-  const pad=Array.from(navigator.getGamepads?.()||[]).find(candidate=>candidate&&device==='pad:'+candidate.index);
+  const pad=Array.from(getGamepads()||[]).find(candidate=>candidate&&device==='pad:'+candidate.index);
   const buttonLabels=pad?controllerButtonNames(controllerFamily(pad)):null;
   document.querySelector('.pause-control-help').textContent=pad?`${buttonLabels[controllerMenuButtons(pad).confirm]} confirm · ${buttonLabels[controllerMenuButtons(pad).back]} back · D-pad select`:'Enter confirm · Esc back';
   dialog.dataset.campMenu='true';
@@ -1713,7 +1714,7 @@ function openSettings(device = controllerDialogDevice || 'keyboard', fromPause =
   }
   $('close-settings').textContent='✓  DONE';
   dialog.dataset.ownerDevice = device;
-  const pad = Array.from(navigator.getGamepads?.() || []).find(pad => pad && device === 'pad:' + pad.index);
+  const pad = Array.from(getGamepads() || []).find(pad => pad && device === 'pad:' + pad.index);
   dialog.dataset.controllerFamily = pad ? controllerFamily(pad) : 'keyboard';
   if(!dialog.open)dialog.showModal();
   selectSettingsTab('display');
@@ -2184,7 +2185,7 @@ function dialogController(pad, previous) {
 function inputFrame() {
   if(!pauseCheatActive())pauseCheat.reset();
   const inputs = {},
-    pads = Array.from(navigator.getGamepads?.() || []).filter(Boolean);
+    pads = Array.from(getGamepads() || []).filter(Boolean);
   // Offscreen smoke tests supply synthetic pads, not real shared controllers.
   const now = performance.now(), claimSupported = !!window.desktop?.claimController && !window.desktop?.testMode;
   const seenControllerClaims = new Set();
@@ -2579,7 +2580,7 @@ function frame(now) {
         focusedPanelOwner:document.activeElement?.closest('[data-owner-device]')?.dataset.ownerDevice,
         countdown:playableLobby?.state.countdown,
         players:game.players.map(p=>{const s=screen==='lobby'?playableLobby?.state.members.get(p.id):p;return {id:p.id,name:p.name,device:p.device,profileSelected:screen==='lobby'?!!s?.spawned:!!p.profileId,x:s?.x,y:s?.y,ready:p.ready,disconnected:p.lobbyDisconnected,panel:s?.panel,input:inputs[p.device]};}),
-        controllers:Array.from(navigator.getGamepads?.()||[]).filter(Boolean).map(p=>({index:p.index,id:p.id,claimed:controllerClaims.has(p.index),axes:p.axes,buttons:p.buttons.map((b,i)=>b.pressed?i:-1).filter(i=>i>=0)})),
+        controllers:Array.from(getGamepads()||[]).filter(Boolean).map(p=>({index:p.index,id:p.id,claimed:controllerClaims.has(p.index),axes:p.axes,buttons:p.buttons.map((b,i)=>b.pressed?i:-1).filter(i=>i>=0)})),
         settings:{map:$('environment').value,difficulty:$('difficulty').value,dice:Number($('dice-count').value)},errors:diagnosticErrors});
     }
     const blocked = wasBlocked || paused || !!document.querySelector('dialog[open]');
@@ -2594,7 +2595,7 @@ function frame(now) {
     }
     if(blocked) for(const p of game.players){p.charge=0;p.previousInput={};p.interactTime=0;p.interactUsed=false;}
     if (screen === 'lobby' && playableLobby) {
-      const connected = new Set(Array.from(navigator.getGamepads?.()||[]).filter(Boolean).map(p=>'pad:'+p.index));
+      const connected = new Set(Array.from(getGamepads()||[]).filter(Boolean).map(p=>'pad:'+p.index));
       for(const p of game.players) {p.lobbyDisconnected=p.device.startsWith('pad:')&&!connected.has(p.device);if(p.lobbyDisconnected)p.ready=false;}
       const countdown = playableLobby.state.countdown;
       playableLobby.update(dt,inputs,blocked);
@@ -2707,7 +2708,7 @@ function frame(now) {
   }
   syncNothingDesktopFrame(game,renderer,ready&&screen==='play'&&!paused&&!liveEditor.active&&!adventureMotionRequest&&rooms.role!=='client',drawItem);
   if (ready && screen === "lobby") {rooms.tick(game, dt, {});if(rooms.role!=='client')tickMeltingIce(game,dt,'lobby');}
-  if(!audio.unlocked&&Array.from(navigator.getGamepads?.()||[]).some(p=>p?.buttons.some(b=>b.pressed)))startMusic();
+  if(!audio.unlocked&&Array.from(getGamepads()||[]).some(p=>p?.buttons.some(b=>b.pressed)))startMusic();
   syncPlayPvpBadge($('pvp-safe-indicator'),game.pvp,screen==='play');
   routeMusic(elapsed); audio.update(game,screen==="play"&&!paused,(screen==="play"||screen==="lobby")&&!paused);updateTrainAudio(audio,game,screen==="play"&&!paused);
   if(metrics.enabled&&cpuStart)metrics.record('cpu',performance.now()-cpuStart);

@@ -1,3 +1,4 @@
+import {getGamepads} from './gamepads.mjs';
 import { openControllerKeyboard } from './controller-keyboard.mjs';
 
 export function mountWebFeedback(getScreen) {
@@ -20,7 +21,7 @@ export function mountWebFeedback(getScreen) {
       screen = getScreen();
       dialog.dataset.ownerDevice = button.closest('dialog')?.dataset.ownerDevice || '';
       keyboard.hidden = !dialog.dataset.ownerDevice.startsWith('pad:') &&
-        !Array.from(navigator.getGamepads?.() || []).some(Boolean);
+        !Array.from(getGamepads() || []).some(Boolean);
       dialog.showModal();
       if (keyboard.hidden) message.focus();
       else category.focus();

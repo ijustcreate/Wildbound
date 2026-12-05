@@ -1,3 +1,4 @@
+import {getGamepads} from './gamepads.mjs';
 export const PAD_NAMES = [
   "A",
   "B",
@@ -109,7 +110,7 @@ export function normalizeMapping({mappingVersion, ...saved} = {}) {
   }
   return result;
 }
-export function renderPlayerMappings(root, game, mapping, pads = Array.from(navigator.getGamepads?.() || []).filter(Boolean)) {
+export function renderPlayerMappings(root, game, mapping, pads = Array.from(getGamepads() || []).filter(Boolean)) {
   // One shared settings surface can display a different physical layout per player.
   const glyphModule=import('./controller-glyphs.mjs');
   root.replaceChildren();

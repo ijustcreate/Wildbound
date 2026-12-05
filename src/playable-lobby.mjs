@@ -1,3 +1,4 @@
+import {getGamepads} from './gamepads.mjs';
 import {drawZombie} from './zombie-motion.mjs';
 import {difficultyUnlocked,drawHardcorePedestal,drawFateAura} from './hardcore-characters.mjs';
 import {buildExpeditionMenu} from './expedition-menu.mjs';
@@ -486,7 +487,7 @@ export class PlayableLobby {
     const roster=document.createElement('div');roster.className='board-ready-roster';roster.setAttribute('aria-live','polite');panel.append(roster);
     const actions=document.createElement('div');actions.className='board-ready-actions';
     const keyboard=game.players.find(p=>p.device==='keyboard'),pad=game.players.find(p=>p.device?.startsWith('pad:'));
-    const device=pad&&navigator.getGamepads?.()?.[Number(pad.device.slice(4))];
+    const device=pad&&getGamepads()?.[Number(pad.device.slice(4))];
     const family=device?controllerFamily(device):pad?.controllerFamily==='switch'?'switch':'xbox';
     const menuButtons=controllerMenuButtons(device||family);
     const menuGlyph=action=>controllerGlyph(document.createElement('canvas'),family,'button',{action,index:menuButtons[action]});
