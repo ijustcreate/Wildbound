@@ -28,6 +28,7 @@ app.whenReady().then(async()=>{
    const town=new Game(()=>.5),hero=town.addPlayer('keyboard','NPC tester');
    Object.assign(town,{mapMode:'boundless',phase:'play',openingBoard:false,house:null,scenery:[],enemies:[],portals:[]});
    Object.assign(hero,{x:2510,y:2500,faceX:1,faceY:0});
+   hero.aprilFriend={active:true};
    const npc={id:99998,villagerId:'april',kind:'oathless_captain',ownerKey:String(hero.profileId||hero.id),hp:100,maxHp:100,speed:100,x:2500,y:2500};
    town.villageFollowers=[npc];
    // The first outward step is clear, but a wall farther along that ray blocks retreat.

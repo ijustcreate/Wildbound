@@ -242,6 +242,7 @@ body.touch-input-playing #game-canvas { touch-action: none; }
 .touch-utilities button[data-touch-action] { top: 0; width: 44px; height: 44px; }
 .touch-utilities [data-touch-action="pause"] { right: calc((44px + var(--touch-gap)) * 2); }
 .touch-utilities [data-touch-action="inventory"] { right: 0; }
+.touch-utilities [data-touch-action="potion"] { right: calc(44px + var(--touch-gap)); }
 body[data-screen="play"] .touch-utilities { top: calc(var(--touch-top) + 40px); }
 body.touch-input-enabled #roster button.roster-portrait-wrap {
   padding: 0;
