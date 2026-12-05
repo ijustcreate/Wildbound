@@ -430,7 +430,6 @@ body.touch-input-enabled #settings-dialog #close-settings {
   body.touch-input-playing[data-screen="play"] #roster { top: max(61px, calc(env(safe-area-inset-top) + 56px)); }
   body.touch-input-playing #lobby.playable-lobby .lobby-world > #roster { top: max(83px, calc(env(safe-area-inset-top) + 78px)); }
 }
-body.touch-input-playing[data-screen="play"] :is(.game-top-right, .field-open, #game-controls-help) {
 body.touch-input-playing #game-controls-help[open] > #game-hint {
   max-height: max(100px, calc(100dvh - 224px));
 }
