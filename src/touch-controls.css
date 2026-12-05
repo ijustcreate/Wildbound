@@ -46,6 +46,7 @@ body.touch-input-enabled {
   --touch-gap: clamp(6px, 1.8dvh, 10px);
   --touch-stick: clamp(94px, 28vmin, 124px);
   --touch-shortcut: 44px;
+  --touch-shortcut-step: calc(var(--touch-shortcut) + var(--touch-gap));
   --touch-step: calc(var(--touch-button) + var(--touch-gap));
 }
 .touch-controls :is([hidden], [data-touch-action][hidden]), .touch-controls[hidden], .landing-touch [hidden] { display: none; }
@@ -110,7 +111,7 @@ body.touch-input-enabled {
 .touch-actions [data-touch-action="dodge"] { right: calc(var(--touch-attack) + var(--touch-gap) + var(--touch-step)); bottom: calc(var(--touch-step) / 2); }
 .touch-controls .touch-pause {
   top: var(--touch-top);
-  right: calc(var(--touch-right) + var(--touch-shortcut) + var(--touch-gap));
+  right: calc(var(--touch-right) + 2 * var(--touch-shortcut-step));
   width: var(--touch-shortcut);
   height: var(--touch-shortcut);
 }
@@ -144,7 +145,22 @@ body.touch-input-playing[data-screen="play"] .game-top-right {
 body.touch-input-playing #play #board-button {
   position: fixed;
   top: var(--touch-top);
+  right: calc(var(--touch-right) + var(--touch-shortcut-step));
+}
+body.touch-input-playing[data-screen="play"] #pvp-safe-indicator {
+  top: var(--touch-top);
   right: var(--touch-right);
+  width: var(--touch-shortcut);
+  height: var(--touch-shortcut);
+}
+body.touch-input-playing[data-screen="play"] .live-edit-toggle {
+  top: calc(var(--touch-top) + var(--touch-shortcut-step));
+  right: var(--touch-right);
+}
+body.touch-input-playing #play #game-toast {
+  top: max(60px, 18dvh);
+  bottom: auto;
+  width: min(44dvw, 480px);
 }
 body.touch-input-playing[data-screen="play"] #play :is(.field-open, #game-controls-help) {
   bottom: var(--touch-rail-bottom);
@@ -162,6 +178,17 @@ body.touch-input-playing #game-controls-help[open] > #game-hint {
   body.touch-input-playing #play {
     --touch-rail-left: var(--touch-left);
     --touch-rail-bottom: calc(var(--touch-bottom) + var(--touch-stick) + var(--hud-icon-gap));
+  }
+  body.touch-input-playing #play:has(> #roster > .roster-card) > .field-status {
+    top: calc(var(--game-roster-bottom) + 6px);
+    max-width: calc(100dvw - 2 * var(--touch-right) - 70px);
+  }
+  body.touch-input-playing #play > .game-top {
+    top: max(68px, calc(var(--game-roster-bottom) + 56px));
+  }
+  body.touch-input-playing #play #game-toast {
+    top: max(27dvh, calc(var(--game-roster-bottom) + 105px));
+    width: min(400px, calc(100dvw - var(--touch-left) - var(--touch-right)));
   }
 }
 body.touch-input-playing #play:has(#roster > .roster-card:nth-child(2)) {
