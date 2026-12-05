@@ -1,0 +1,121 @@
+import {pixelLine} from './pixel-shapes.mjs';
+import {deckPosition,drawSchooner,drawSchoonerWake} from './brinebell-schooner.mjs';
+import {drawBush} from './forest.mjs';
+import {drawBeachGull} from './beach-art.mjs';
+import {drawFiddleNotes} from './brinebell-fiddle.mjs';
+import {drawHouseWall,drawHouseFloor} from './house-architecture-art.mjs';
+import {BRINEBELL_FIELD,BRINEBELL_DOCKS,OWNED_PIER,BRINEBELL_ROADS,brinebellBuildings,townScale,surveyPoint} from './brinebell-layout.mjs';
+import {BRINEBELL_REFERENCE as frame} from './brinebell-reference-plan.mjs';
+import {chimneySmoke,yardPlanting,harborGardenSubjects} from './brinebell-gardens.mjs';
+import {drawHarborBuilding} from './brinebell-buildings-art.mjs';
+import {drawHarborGround,drawHarborTree,harborWoodland} from './brinebell-ground-art.mjs';
+import {drawBrinebellFixture} from './brinebell-fixture-art.mjs';
+import {timeOfDay} from './night-cycle.mjs';
+import {brinebellActors,brinebellSheep} from './brinebell.mjs';
+import {brinebellBoats} from './brinebell-boats.mjs';
+const visible=(b,x,y,r)=>x+r>b.left&&x-r<b.right&&y+r>b.top&&y-r<b.bottom;
+const occupied=(h,g)=>g.players.some(p=>!p.room&&h.floors.some(f=>p.x>f.x&&p.x<f.x+f.w&&p.y>f.y&&p.y<f.y+f.h));
+const overlaps=(b,r)=>r.x+r.w>b.left&&r.x<b.right&&r.y+r.h>b.top&&r.y<b.bottom;
+function paintDock(c,d){
+ const vertical=d.x===d.pierX,length=Math.hypot(d.pierX-d.x,d.pierY-d.y),steps=Math.ceil(length/11);
+ for(let i=0;i<=steps;i++){
+  const x=d.x+(d.pierX-d.x)*i/steps,y=d.y+(d.pierY-d.y)*i/steps;
+  c.fillStyle=i%3?'#9c7a50':'#af8c5d';c.fillRect(x-(vertical?24:5),y-(vertical?5:24),vertical?48:10,vertical?10:48);
+  if(i%8===0){c.fillStyle='#674c34';c.fillRect(x-(vertical?29:3),y-(vertical?3:29),7,9);c.fillStyle='#d3b27a';c.fillRect(x-(vertical?29:3),y-(vertical?3:29),7,3);}
+ }
+}
+export function drawBrinebellGround(c,g,bounds){
+ if(!g.trainTest?.design.wildLands||g.trainTest.design.activeRoom||g.trainTest.activeTwilightReality)return;
+ for(const d of BRINEBELL_DOCKS.slice(1))if(visible(bounds,d.x,d.y,600))paintDock(c,d);
+ if(!visible(bounds,frame.x+frame.w/2,frame.y+frame.h/2,frame.w/2+750))return;
+ drawHarborGround(c,bounds);
+ for(const h of brinebellBuildings(g.trainTest.design)){
+  const inside=occupied(h,g);
+  if(overlaps(bounds,h.base)){
+   yardPlanting(c,h);
+   if(h.key==='forge'){
+    const {x,y}=h;
+    for(let row=0;row<13;row++){
+     const half=Math.round(15-row*.7+Math.sin(row*2.1));
+     c.fillStyle=row<4?'#f5b65f66':row<8?'#e9a75541':'#f0a14f22';
+     c.fillRect(Math.round(x)-half,Math.round(y)+row,half*2,1);
+    }
+   }
+  }
+  if(inside&&h.floors.some(f=>overlaps(bounds,f))){
+   drawHouseFloor(c,h);
+  }
+  for(const f of h.furniture)if(f.ground&&(!f.brinebellHouse||inside)&&overlaps(bounds,f))drawBrinebellFixture(c,f);
+ }
+}
+const fences=f=>{
+ const side=(x,y,w,h)=>({x,y,w,h,kind:'fence'});
+ return [side(f.x,f.y,f.w,6),side(f.x,f.y,6,f.h),side(f.x+f.w-6,f.y,6,f.h),
+  side(f.x,f.y+f.h,f.w/2-35,6),side(f.x+f.w/2+35,f.y+f.h,f.w/2-35,6)];
+};
+export function brinebellSubjects(g,bounds,animator,owners){
+ if(!g.trainTest?.design.wildLands||g.trainTest.design.activeRoom||g.trainTest.activeTwilightReality)return [];
+ const result=harborWoodland(bounds).map(tree=>({depth:tree.rootY,brinebellPaint:c=>drawHarborTree(c,tree,g)}));
+ result.push(...harborGardenSubjects(bounds,g.time||0));
+ const night=timeOfDay(g)==='night';
+ const clock=g.time||0;
+ for(const [i,[u,v]] of [[210,520],[431,533],[720,456],[291,491]].entries()){
+  const q=surveyPoint(u,v),phase=clock*.21+i*1.8,x=q.x+Math.sin(phase)*62,y=q.y+Math.cos(phase)*17;
+  if(!night&&visible(bounds,x,y,35))result.push({depth:y+32,brinebellPaint:c=>drawBeachGull(c,{x,y:y-15},clock,i)});
+ }
+ for(const [i,[u,v]] of [[154,115],[198,107],[712,119],[332,274],[683,418]].entries()){
+  const q=surveyPoint(u,v);
+  if(!visible(bounds,q.x,q.y,80))continue;
+  result.push({depth:q.y+15,brinebellPaint:c=>{
+   for(let j=0;j<5;j++){const age=(clock*(night?.16:.19)+j*.231+i*.17)%1;
+    const x=Math.round(q.x+Math.sin(age*4+i+j)*20+j*6),y=Math.round(q.y-age*32+Math.cos(clock+j)*3);
+    c.save();c.globalAlpha*=Math.sin(age*Math.PI)*.93;c.fillStyle=night?'#f4d78a':i===2?'#d3b2cf':'#f4deb2';c.fillRect(x,y,2,2);c.restore();}
+  }});
+ }
+ for(const h of brinebellBuildings(g.trainTest.design)){
+  const f=h.floors[0],bottom=Math.max(...h.floors.map(f=>f.y+f.h));
+  if(visible(bounds,f.x+f.w/2,(f.y+bottom)/2,Math.max(f.w,bottom-f.y)/2+85)&&!occupied(h,g))
+   result.push({depth:bottom,brinebellPaint:c=>{drawHarborBuilding(c,h,night);chimneySmoke(c,h,g.time||0);}});
+  for(const tree of h.trees)if(!tree.depleted&&visible(bounds,tree.x,tree.y,190)){
+   result.push({depth:tree.rootY,brinebellPaint:c=>tree.kind==='bush'?drawBush(c,tree,g.time):drawHarborTree(c,tree,g,tree.id.startsWith('apple-'))});
+  }
+ }
+ for(const fence of fences(BRINEBELL_FIELD))if(visible(bounds,fence.x,fence.y,550))
+  result.push({depth:fence.y+fence.h,brinebellPaint:c=>drawHouseWall(c,fence)});
+ const boats=brinebellBoats(g),actors=brinebellActors(g);
+ const ferryUnderway=boats.some(b=>b.ferry&&b.route);
+ for(const a of [...actors,...brinebellSheep(g)])if(!(ferryUnderway&&a.id==='brinebell_tam')&&visible(bounds,a.x,a.y,90)){
+  const scale=a.kind==='sheep'?38:48*(a.brinebellSpec?.scale||1);
+  result.push({depth:a.y,brinebellPaint(c){c.fillStyle='#25352b50';c.fillRect(a.x-9,a.y-1,18,3);animator.draw(c,a,g.time,scale);if(a.animationAction==='play_violin')drawFiddleNotes(c,a,g.time);}});
+ }
+ const focus=g.players.find(p=>owners?.includes(p.id))||g.players[0];
+ const vessels=[...boats];
+ if(focus&&focus.npcQuests?.brinebell?.ship!=='owned'){
+  const stage=focus.npcQuests?.brinebell?.repairStage||0;
+  const cradle=stage<4?surveyPoint(262,480):{x:OWNED_PIER.seaX,y:OWNED_PIER.seaY};
+  vessels.push({...cradle,heading:-.12,stage});
+ }
+ for(const boat of vessels)if(visible(bounds,boat.x,boat.y,340)){
+  result.push({depth:boat.y-90,brinebellPaint:c=>drawSchoonerWake(c,boat)});
+  result.push({depth:boat.y-2,brinebellPaint:c=>{
+   const crew=[],seat=(actor,along,across,size)=>{if(actor)crew.push({along,across,draw:q=>animator.draw(c,{...actor,...q,kind:actor.kind||'player',moving:false,swimming:false,jumpHeight:0,groundHeight:0,trainVisualLift:0},g.time,size)});};
+   if(boat.ferry&&boat.route)seat(actors.find(a=>a.id==='brinebell_tam'),-43,0,46);
+   if(boat.id)g.players.filter(p=>p.brinebellBoat===boat.id).forEach((p,i)=>seat(p,boat.ferry?5-Math.floor(i/2)*13:-36,boat.ferry?(i%2?1:-1)*11:0,43));
+   const berth=boat.dock&&!boat.route&&[OWNED_PIER,...BRINEBELL_DOCKS].find(d=>d.id===boat.dock);
+   if(berth){
+    const end={x:berth.pierX??berth.x,y:(berth.pierY??berth.y)-3};
+    const stern=deckPosition(boat,-50,-7),bow=deckPosition(boat,44,-6);
+    const cleat=Math.hypot(stern.x-end.x,stern.y-end.y)<Math.hypot(bow.x-end.x,bow.y-end.y)?stern:bow;
+    cleat.y-=12;const slack={x:(cleat.x+end.x)/2,y:(cleat.y+end.y)/2+5};
+    pixelLine(c,cleat,slack,'#896f48',2);pixelLine(c,slack,end,'#c5a575',2);
+   }
+   drawSchooner(c,boat,g.time,boat.stage??5,crew);
+  }});
+ }
+ return result;
+}
+export function drawBrinebellMap(c){
+ drawHarborGround(c,{left:frame.x,top:frame.y,right:frame.x+frame.w,bottom:frame.y+frame.h});
+ for(const h of brinebellBuildings(mapDesign))drawHarborBuilding(c,h);
+}
+const mapDesign={wildLands:true};

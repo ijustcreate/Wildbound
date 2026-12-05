@@ -1,0 +1,191 @@
+import {brinebellHearth} from './brinebell-layout.mjs';
+import {take} from './items.mjs';
+import {wildHomesteadHearth} from './wild-homestead-layout.mjs';
+import {HOGSMEADE_BUILDINGS,HOGSMEADE_PROPS} from './hogsmeade-layout.mjs';
+import {carriesInnWand} from './hogsmeade.mjs';
+import {GREYHAVEN_HEARTH} from './wild-castle.mjs';
+import {hogwartsHearths} from './hogwarts-layout.mjs';
+import {enableExpeditionLayers,expeditionPlayers,expeditionReality,expeditionRoom,withExpeditionTravellers} from './expedition-player-layers.mjs';
+export {HOMESTEAD_HEARTH} from './wild-homestead-layout.mjs';
+
+const inn=HOGSMEADE_BUILDINGS.find(site=>site.id==='three-broomsticks');
+const fireplace=HOGSMEADE_PROPS.find(prop=>prop.id==='stone-hearth');
+export const THREE_BROOMSTICKS_HEARTH=Object.freeze({id:inn.id,room:null,x:inn.x+fireplace.x,y:inn.y+fireplace.y});
+const names={'three-broomsticks':'The Three Broomsticks','homestead':'Wilds Homestead','nocturne-curios':'Nocturne Alley'};
+const cancel={label:'Stay here',action:'close'};
+
+let castleHearths;
+export function flooHearths(design,shop){
+ castleHearths??=hogwartsHearths();
+ return [wildHomesteadHearth(design),shop,THREE_BROOMSTICKS_HEARTH,GREYHAVEN_HEARTH,...castleHearths,brinebellHearth(design)];
+}
+const network=(g,shop)=>flooHearths(g.trainTest.design,shop);
+const hearthName=hearth=>hearth.name||names[hearth.id];
+
+function reachableHearth(g,p,shop,nearby=false){
+ const train=g.trainTest;
+ if(!shop||!train?.design.wildLands||p.hp<=0||p.trainRide||p.pirateRide||p.room||p.vehicleId||p.stableHorseId||p.broomMount||
+   p.swimming||p.controlledFollowerId||p.bedRest||p.jumpHeight>2)return;
+ const room=train.design.activeRoom||null;
+ return network(g,shop).find(hearth=>{
+  const {x,y}=hearth.approach||hearth;
+  return hearth.room===room&&Math.abs(p.x-x)<=(nearby?32:11)&&p.y>=y-13&&p.y<=y+(nearby?38:1);
+ });
+}
+
+export function hearthBlocks(hearth,x,y,radius){
+ if(!hearth)return false;
+ const dx=Math.abs(x-hearth.x),dy=y-hearth.y;
+ if(dx>=24+radius||dy<=-36-radius||dy>=1+radius)return false;
+ // The Homestead has a raised stone firebox. The other Floo portals can be entered.
+ if(hearth.id==='homestead')return dy<-15+radius||dx>17-radius;
+ // Solid rear wall and jambs leave the opening clear for a standing explorer.
+ return dy<-22+radius||dx>17-radius;
+}
+
+function hasPowder(p){return p.inventory?.some(item=>item?.type==='floo_powder'&&item.qty>0);}
+const canJoin=p=>p.hp>0&&!p.trainRide&&!p.pirateRide&&!p.room&&!p.vehicleId&&!p.stableHorseId&&!p.broomMount&&!p.wingHover&&
+ !p.controlledFollowerId&&!p.ui?.carry&&!p.swimming&&!p.bedRest&&!(p.jumpHeight>2);
+const needsWand=(dest,p)=>dest.id===THREE_BROOMSTICKS_HEARTH.id&&!carriesInnWand(p);
+export {hearthName as flooHearthName,hasPowder as hasFlooPowder,needsWand as flooNeedsWand};
+
+export function flooPrompt(g,p,shop){
+ const hearth=reachableHearth(g,p,shop);
+ if(!hearth)return null;
+ if(!hasPowder(p)||g.trainTest.flooTransfer)return '';
+ return 'USE FLOO POWDER';
+}
+
+export function startFlooTravel(g,p,shop,fromPack=false){
+ if(p.ui&&!fromPack)return false;
+ const from=reachableHearth(g,p,shop,fromPack);
+ if(!from||!hasPowder(p)){
+  if(fromPack&&p.ui)p.ui.notice='Use Floo Powder beside a linked fireplace.';
+  return fromPack;
+ }
+ const t=g.trainTest;
+ if(t.flooTransfer){
+  if(fromPack&&p.ui)p.ui.notice='The fireplace is already carrying a traveller.';
+  return true;
+ }
+ p.ui={shop:'npc-dialogue',npcId:'floo-network',flooHearth:from.id,flooFromPack:fromPack,ownerDevice:p.device,node:'destinations',index:0};
+ p.consumeInput=true;p.interactUsed=true;p.charge=0;p.moving=false;
+ g.onSound?.('ui',p);
+ return true;
+}
+
+export function flooDialogueView(g,p,shop){
+ const ui=p.ui,from=reachableHearth(g,p,shop,ui?.flooFromPack);
+ const hearth=from?.id===ui?.flooHearth&&ui?.ownerDevice===p.device?from:null;
+ const title=hearth&&hearthName(hearth);
+ const choices=hearth?network(g,shop).filter(dest=>dest.id!==hearth.id).map(dest=>({
+  label:hearthName(dest),action:'floo:'+dest.id,disabled:needsWand(dest,p),
+  detail:needsWand(dest,p)?'Carry a wand to visit the inn.':expeditionPlayers(g).length>1?'Other explorers can choose whether to join.':'',
+ })): [];
+ return {hearth,npc:{name:'Floo Powder',title},text:hearth?'Which fireplace do you want to go to? Each journey uses one pinch.':
+  'Step back beside a linked fireplace to choose a destination.',choices:[...choices,cancel]};
+}
+
+export function flooDialogueAction(g,p,shop,action){
+ const ui=p.ui,{hearth,choices}=flooDialogueView(g,p,shop);
+ if(action==='use')action=choices[ui.index]?.action;
+ if(action?.startsWith('choice:'))action=choices[Number(action.slice(7))]?.action;
+ if(!hearth||action==='close'){p.ui=null;p.consumeInput=true;return true;}
+ if(['next','down','prev','up'].includes(action)){
+  const step=action==='next'||action==='down'?1:-1;
+  ui.index=(ui.index+choices.length+step)%choices.length;
+  return true;
+ }
+ if(!choices.some(choice=>choice.action===action&&!choice.disabled))return true;
+ const t=g.trainTest,to=network(g,shop).find(dest=>'floo:'+dest.id===action);
+ if(!to||t.flooTransfer||!hasPowder(p))return true;
+ const twilight=expeditionReality(g,p);
+ const invites=expeditionPlayers(g).filter(other=>other!==p&&other.hp>0&&expeditionReality(g,other)===twilight)
+  .map(other=>({id:other.id,answer:null,shown:false}));
+ t.flooInviteSerial=(t.flooInviteSerial||0)+1;
+ t.flooTransfer={id:t.flooInviteSerial,player:p.id,from:hearth,to,nearby:ui.flooFromPack,twilight,
+  at:t.time+.28,deadline:t.time+15,invites,travelerName:p.name||'An explorer',destinationName:hearthName(to)};
+ p.ui=null;p.consumeInput=true;
+ offerFlooInvites(g,t.flooTransfer);
+ if(invites.length){t.notice='Waiting for Floo replies. Stay by the fireplace.';t.noticeUntil=t.flooTransfer.deadline;}
+ g.onSound?.('magic',p);
+ return true;
+}
+
+const inviteChoices=[{label:'Yes',action:'floo-join'},{label:'No',action:'floo-decline'}];
+
+function offerFlooInvites(g,transfer){
+ for(const invite of transfer.invites){
+  if(invite.answer!==null)continue;
+  const player=expeditionPlayers(g).find(p=>p.id===invite.id);
+  if(!player||player.hp<=0||expeditionReality(g,player)!==transfer.twilight||invite.shown&&player.ui?.flooInvite?.id!==transfer.id){
+   invite.answer=false;
+   continue;
+  }
+  if(invite.shown||player.ui)continue;
+  player.ui={shop:'npc-dialogue',ownerDevice:player.device,npcId:`floo-invite:${transfer.id}`,index:1,
+   flooInvite:{id:transfer.id,travelerName:transfer.travelerName,destinationName:transfer.destinationName}};
+  player.consumeInput=true;player.charge=0;player.moving=false;
+  invite.shown=true;
+ }
+}
+
+export function flooInviteDialogueView(g,p){
+ const {travelerName,destinationName}=p.ui.flooInvite;
+ const dest=g.trainTest?.flooTransfer?.to;
+ const reason=!canJoin(p)?'Join from a clear spot on foot.':dest&&needsWand(dest,p)?'Carry a wand to visit the inn.':'';
+ return {title:'Travel by Floo Powder',text:`${travelerName} is traveling to ${destinationName} via Floo Powder. Would you like to join them?`,
+  choices:reason?[{...inviteChoices[0],disabled:true,detail:reason},inviteChoices[1]]:inviteChoices};
+}
+
+export function flooInviteDialogueAction(g,p,action){
+ const u=p.ui,transfer=g.trainTest?.flooTransfer;
+ const invite=transfer?.id===u?.flooInvite?.id&&transfer?.invites.find(entry=>entry.id===p.id);
+ if(!invite||u.ownerDevice!==p.device||g.trainTest.time>=transfer.deadline){p.ui=null;return true;}
+ if(['next','prev','down','up'].includes(action)){u.index=1-u.index;return true;}
+ if(action==='use')action=inviteChoices[u.index]?.action;
+ if(action?.startsWith('choice:'))action=inviteChoices[Number(action.slice(7))]?.action;
+ if(action==='floo-join'&&(!canJoin(p)||needsWand(transfer.to,p)))return true;
+ if(['close','floo-join','floo-decline'].includes(action)){
+  invite.answer=action==='floo-join'&&canJoin(p);
+  p.ui=null;p.consumeInput=true;
+ }
+ return true;
+}
+
+function clearFlooTransfer(g,transfer){
+ for(const p of expeditionPlayers(g))if(p.ui?.flooInvite?.id===transfer.id)p.ui=null;
+ delete g.trainTest.flooTransfer;
+ g.trainTest.noticeUntil=0;
+}
+
+export function tickFlooTravel(g,shop,plan,complete){
+ const t=g.trainTest,transfer=t?.flooTransfer;
+ if(!transfer)return false;
+ const party=expeditionPlayers(g),player=party.find(p=>p.id===transfer.player);
+ if(!player||expeditionRoom(g,player)!==transfer.from.room||expeditionReality(g,player)!==transfer.twilight){clearFlooTransfer(g,transfer);return false;}
+ if((t.design.activeRoom||null)!==transfer.from.room||expeditionReality(g)!==transfer.twilight)return false;
+ if(reachableHearth(g,player,shop,transfer.nearby)?.id!==transfer.from.id||player.ui||
+   !hasPowder(player)||needsWand(transfer.to,player)){clearFlooTransfer(g,transfer);return false;}
+ offerFlooInvites(g,transfer);
+ if(t.time<transfer.at||t.time<transfer.deadline&&transfer.invites.some(invite=>invite.answer===null))return false;
+ const joined=transfer.invites.filter(invite=>invite.answer===true).map(invite=>party.find(p=>p.id===invite.id))
+  .filter(p=>p&&expeditionReality(g,p)===transfer.twilight&&canJoin(p)&&!p.ui&&!needsWand(transfer.to,p));
+ const travellers=[player,...joined];
+ clearFlooTransfer(g,transfer);
+ const landing=plan(transfer.to,travellers);
+ if(!landing){
+  g.message?.('The destination hearth has no clear landing. Your Floo Powder is still in your backpack.');
+  return false;
+ }
+ if(!take(player.inventory,'floo_powder',1))return false;
+ if(transfer.from.room!==transfer.to.room&&travellers.length<party.length)enableExpeditionLayers(g);
+ t.flooGlow={id:transfer.to.id,until:t.time+.85};
+ withExpeditionTravellers(g,travellers,()=>complete(transfer.to,player,travellers,landing));
+ return true;
+}
+
+export function flooFireGreen(g,id){
+ const t=g?.trainTest;
+ return !!t&&(t.flooTransfer?.from.id===id||t.flooGlow?.id===id&&t.flooGlow.until>t.time);
+}
