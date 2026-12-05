@@ -8,7 +8,7 @@ export function recordPlayHud(renderer, x, y, width, height, kind) {
 export function touchHudClearance(renderer, height) {
   const canvas = renderer.canvas;
   const doc = canvas?.ownerDocument;
-  if (!canvas?.clientHeight || !doc.body.classList.contains('touch-input-playing')) return 0;
+  if (!canvas?.clientHeight || !doc?.body?.classList.contains('touch-input-playing')) return 0;
   const actions = doc.querySelector('.touch-controls:not([hidden]) .touch-actions:not([hidden])');
   if (!actions) return 0;
   const view = canvas.getBoundingClientRect();

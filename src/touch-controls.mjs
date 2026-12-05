@@ -1,6 +1,6 @@
 const preference = 'wildbound-touch-controls';
 const thumbActions = {interact: 'Interact', attack: 'Attack', jump: 'Jump', dodge: 'Dash', block: 'Guard'};
-const utilityActions = {pause: 'Pause', potion: 'Potion', inventory: 'Pack'};
+
 const actionButtons = actions => Object.entries(actions).map(([action, label]) =>
   `<button type="button" data-touch-action="${action}">${label}</button>`).join('');
 
@@ -20,14 +20,14 @@ export function mountTouchControls({option, join, pause, settings}) {
     <button class="touch-join" type="button">Join by touch</button>
     <div class="touch-pad" aria-label="Movement joystick"><span></span></div>
     <div class="touch-actions" role="group" aria-label="Adventure actions">${actionButtons(thumbActions)}</div>
-    <div class="touch-utilities" role="group" aria-label="Utility actions">${actionButtons(utilityActions)}</div>`;
+    <button class="touch-pause" type="button" data-touch-action="pause">Pause</button>`;
   document.body.append(overlay);
   const joinButton = overlay.querySelector('.touch-join');
   const pad = overlay.querySelector('.touch-pad');
   const thumb = pad.firstElementChild;
   const actions = overlay.querySelector('.touch-actions');
-  const utilities = overlay.querySelector('.touch-utilities');
-  const buttons = overlay.querySelectorAll('[data-touch-action]:not([data-touch-action="pause"])');
+  const pauseButton = overlay.querySelector('.touch-pause');
+  const buttons = actions.querySelectorAll('[data-touch-action]');
   const pressed = new Map();
   const pulses = new Map();
   let stick = null;
@@ -49,7 +49,7 @@ export function mountTouchControls({option, join, pause, settings}) {
   window.addEventListener('blur', reset);
   document.addEventListener('visibilitychange', reset);
   joinButton.onclick = join;
-  utilities.querySelector('[data-touch-action="pause"]').onclick = pause;
+  pauseButton.onclick = pause;
   overlay.addEventListener('contextmenu', event => event.preventDefault());
 
   const drag = (event, origin, radius) => {
@@ -117,7 +117,7 @@ export function mountTouchControls({option, join, pause, settings}) {
         context = next;
         overlay.hidden = !next;
         joinButton.hidden = next !== 'join';
-        pad.hidden = actions.hidden = utilities.hidden = next === 'join';
+        pad.hidden = actions.hidden = pauseButton.hidden = next === 'join';
       }
       document.body.classList.toggle('touch-input-enabled', enabled());
       document.body.classList.toggle('touch-input-playing', next === 'play' || next === 'lobby');
@@ -128,7 +128,6 @@ export function mountTouchControls({option, join, pause, settings}) {
         x, y, walkX: x, walkY: y, aimX: aim?.x ?? 0, aimY: aim?.y ?? 0,
         interact: held('interact'), lobbyInteract: held('interact'), resurrect: held('interact'),
         attack: held('attack'), jump: held('jump'), dodge: held('dodge'), block: held('block'),
-        potion: held('potion'), inventory: held('inventory'),
         tvLeft: x < -.3, tvRight: x > .3, tvUp: y < -.3, tvDown: y > .3,
         tvA: held('jump'), tvX: held('attack'),
       };

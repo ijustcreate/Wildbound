@@ -1,11 +1,11 @@
 import {pointInCell} from './split-screen-motion.mjs';
-import {recordPlayHud} from './play-hud-bounds.mjs';
+import {recordPlayHud,touchHudClearance} from './play-hud-bounds.mjs';
 
 const edge = 6;
 
 export function placePlayMap(renderer, width, height, mapWidth, mapHeight, {border=3, above=border, below=border}={}) {
   const x = renderer.hudAnchor?.x ?? width - mapWidth - edge - border;
-  const y = renderer.hudAnchor?.y ?? Math.max(edge + above, height - mapHeight - edge - below);
+  const y = renderer.hudAnchor?.y ?? Math.max(edge + above, height - touchHudClearance(renderer, height) - mapHeight - edge - below);
   recordPlayHud(renderer, x - border, y - above, mapWidth + border * 2, mapHeight + above + below,'map');
   if (!renderer.hudAnchor && !renderer.splitChild) {
     renderer.playHudMap = {left:x-border, right:x+mapWidth+border, top:y-above};

@@ -35,6 +35,8 @@
   inset: 0;
   z-index: 20;
   pointer-events: none;
+}
+body.touch-input-enabled {
   --touch-left: max(12px, env(safe-area-inset-left));
   --touch-right: max(12px, env(safe-area-inset-right));
   --touch-bottom: max(12px, calc(env(safe-area-inset-bottom) + 6px));
@@ -42,6 +44,8 @@
   --touch-button: clamp(44px, 11dvh, 52px);
   --touch-attack: clamp(64px, 17dvh, 76px);
   --touch-gap: clamp(6px, 1.8dvh, 10px);
+  --touch-stick: clamp(94px, 28vmin, 124px);
+  --touch-shortcut: 44px;
   --touch-step: calc(var(--touch-button) + var(--touch-gap));
 }
 .touch-controls [hidden], .touch-controls[hidden], .landing-touch [hidden] { display: none; }
@@ -55,7 +59,7 @@
 }
 .touch-pad {
   left: var(--touch-left);
-  width: clamp(94px, 28vmin, 124px);
+  width: var(--touch-stick);
   aspect-ratio: 1;
   display: grid;
   place-items: center;
@@ -100,29 +104,71 @@
   background: #754729de;
   font-size: 12px !important;
 }
-.touch-actions [data-touch-action="jump"] { right: 0; bottom: calc(var(--touch-attack) + var(--touch-gap)); }
+.touch-actions [data-touch-action="block"] { right: 0; bottom: calc(var(--touch-attack) + var(--touch-gap)); }
 .touch-actions [data-touch-action="interact"] { right: calc(var(--touch-attack) + var(--touch-gap)); bottom: var(--touch-step); }
-.touch-actions [data-touch-action="block"] { right: calc(var(--touch-attack) + var(--touch-gap)); bottom: 0; }
+.touch-actions [data-touch-action="jump"] { right: calc(var(--touch-attack) + var(--touch-gap)); bottom: 0; }
 .touch-actions [data-touch-action="dodge"] { right: calc(var(--touch-attack) + var(--touch-gap) + var(--touch-step)); bottom: calc(var(--touch-step) / 2); }
-.touch-utilities {
-  position: absolute;
+.touch-controls .touch-pause {
   top: var(--touch-top);
-  left: var(--touch-left);
-  display: flex;
-  gap: var(--touch-gap);
+  right: calc(var(--touch-right) + var(--touch-shortcut) + var(--touch-gap));
+  width: var(--touch-shortcut);
+  height: var(--touch-shortcut);
 }
-.touch-utilities button[data-touch-action] { position: static; width: 44px; height: 44px; }
+body[data-screen="lobby"] .touch-controls .touch-pause {
+  right: calc(var(--touch-right) + 72px);
+}
 .touch-controls [data-touch-action][data-held], .touch-controls [data-touch-action]:active { background: #4a6448; }
 .touch-controls [data-touch-action="attack"][data-held] { background: #a7653a; }
 .touch-join { left: var(--touch-left); }
-body.touch-input-playing[data-screen="play"] #play {
-  --game-roster-top: max(64px, calc(env(safe-area-inset-top) + 58px));
+body.touch-input-enabled #roster button.roster-portrait-wrap {
+  padding: 0;
+  min-width: 44px;
+  min-height: 44px;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
 }
-body.touch-input-playing[data-screen="lobby"] #lobby.playable-lobby .lobby-world > #roster {
-  top: max(64px, calc(env(safe-area-inset-top) + 58px));
+body.touch-input-enabled :is(#play, #lobby.playable-lobby .lobby-world) > #roster .roster-card:has(button.roster-portrait-wrap) {
+  --portrait-column: 44px;
+  grid-template-columns: 44px minmax(0, 1fr);
 }
-body.touch-input-playing[data-screen="play"] :is(.game-top-right, .field-open) {
-  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 152px);
+body.touch-input-playing #play {
+  --hud-icon-size: var(--touch-shortcut);
+  --touch-rail-left: calc(var(--touch-left) + var(--touch-stick) + var(--hud-icon-gap));
+  --touch-rail-bottom: var(--touch-bottom);
+  --game-roster-top: var(--touch-top);
+}
+body.touch-input-playing[data-screen="play"] .game-top-right {
+  bottom: calc(var(--touch-bottom) + var(--touch-attack) + var(--touch-step));
+}
+body.touch-input-playing #play #board-button {
+  position: fixed;
+  top: var(--touch-top);
+  right: var(--touch-right);
+}
+body.touch-input-playing[data-screen="play"] #play :is(.field-open, #game-controls-help) {
+  bottom: var(--touch-rail-bottom);
+}
+body.touch-input-playing[data-screen="play"] #play .field-open {
+  left: var(--touch-rail-left);
+}
+body.touch-input-playing #play #game-controls-help {
+  left: calc(var(--touch-rail-left) + var(--hud-icon-size) + var(--hud-icon-gap));
+}
+body.touch-input-playing #game-controls-help[open] > #game-hint {
+  width: min(540px, calc(100dvw - var(--touch-rail-left) - var(--touch-right)));
+}
+@media (max-width: 520px) {
+  body.touch-input-playing #play {
+    --touch-rail-left: var(--touch-left);
+    --touch-rail-bottom: calc(var(--touch-bottom) + var(--touch-stick) + var(--hud-icon-gap));
+  }
+}
+body.touch-input-playing #play:has(#roster > .roster-card:nth-child(2)) {
+  --game-roster-top: calc(var(--touch-top) + var(--touch-shortcut) + var(--touch-gap));
+}
+body.touch-input-playing #lobby.playable-lobby .lobby-world:has(#roster > .roster-card:nth-child(2)) > #roster {
+  top: calc(var(--touch-top) + var(--touch-shortcut) + var(--touch-gap));
 }
 body.touch-input-enabled[data-screen="play"] #play { height: 100dvh; }
 body.touch-input-playing #game-canvas { touch-action: none; }

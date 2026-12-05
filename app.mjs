@@ -1001,24 +1001,48 @@ function renderRoster() {
       track.append(bar,label);
       mana.append(track);
     }
-    const portrait=document.createElement('canvas');portrait.width=96;portrait.height=112;portrait.className='roster-portrait';portrait.setAttribute('aria-label',p.name+' portrait');
+    const existing=[...$('roster').children].find(card=>card.hero===p);
+    const touchPortrait=p.device==='keyboard'&&touchControls?.enabled()&&(screen==='play'||screen==='lobby');
+    const portraitTag=touchPortrait?'button':'div';
+    const oldPortrait=existing?.querySelector('.roster-portrait-wrap');
+    const portraitWrap=oldPortrait?.localName===portraitTag?oldPortrait:document.createElement(portraitTag);
+    portraitWrap.className='roster-portrait-wrap';
+    let portrait=portraitWrap.querySelector('canvas');
+    if(!portrait){
+      portrait=document.createElement('canvas');
+      portrait.width=96;portrait.height=112;portrait.className='roster-portrait';
+      const glow=document.createElement('span');glow.className='roster-portrait-glow';glow.setAttribute('aria-hidden','true');
+      portraitWrap.append(glow,portrait);
+    }
+    portrait.setAttribute('aria-label',p.name+' portrait');
     rosterPortraits.draw(portrait,game,p);
     const minions=document.createElement('div');minions.className='roster-minions';
     for(const minion of (game.ghosts||[]).filter(a=>a.owner===p.id&&a.hp>0&&!a.pet).slice(0,3)){
       const dot=document.createElement('span');dot.className='minion-dot';dot.style.setProperty('--cooldown',Math.max(0,1-minion.cooldown)*360+'deg');dot.title=minion.cooldown>0?'Ghost attack ready in '+minion.cooldown.toFixed(1)+'s':'Ghost attack ready';dot.setAttribute('aria-label',dot.title);minions.append(dot);
     }
-    const portraitWrap=document.createElement('div');portraitWrap.className='roster-portrait-wrap';
-    const portraitGlow=document.createElement('span');portraitGlow.className='roster-portrait-glow';portraitGlow.setAttribute('aria-hidden','true');
-    portraitWrap.append(portraitGlow,portrait);
+    if(touchPortrait){
+      portraitWrap.type='button';
+      portraitWrap.setAttribute('aria-label','Open '+p.name+'’s inventory');
+      portraitWrap.onclick=()=>{
+        if(paused||p.ui||p.lobbyDisconnected||liveEditor.active||document.querySelector('dialog[open]'))return;
+        if(screen==='lobby'){
+          const member=playableLobby?.state.members.get(p.id);
+          if(!member?.spawned||member.panel||playableLobby.boardReadyMenuOpen)return;
+        }
+        game.openInventory(p);
+        touchControls.reset();
+      };
+    }
     const companion=petCard(p);if(companion)minions.append(companion);
-    el.append(portraitWrap,name, health, info, mana,minions);
-    const existing = [...$("roster").children].find((card) => card.hero === p);
     if (existing) {
       existing.className = el.className;
       existing.style.cssText = el.style.cssText;
-      existing.replaceChildren(portraitWrap,name, health, info, mana,minions);
+      if(oldPortrait!==portraitWrap)oldPortrait?.replaceWith(portraitWrap);
+      for(const child of [...existing.children])if(child!==portraitWrap)child.remove();
+      existing.append(name,health,info,mana,minions);
       return existing;
     }
+    el.append(portraitWrap,name,health,info,mana,minions);
     el.hero = p;
     return el;
   });
