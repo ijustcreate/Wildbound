@@ -5,6 +5,8 @@
 }
 .touch-input-enabled .lobby-landing:has(.landing-touch) .landing-join { display: none; }
 .touch-input-enabled .landing-touch { display: grid; }
+.touch-input-enabled .lobby-landing { grid-template-columns: minmax(0, 1fr); }
+.touch-input-enabled .landing-scene { min-width: 0; max-width: 100dvw; }
 .landing-touch {
   grid-template-columns: auto auto;
   gap: 6px 8px;
@@ -36,6 +38,11 @@
   --touch-left: max(12px, env(safe-area-inset-left));
   --touch-right: max(12px, env(safe-area-inset-right));
   --touch-bottom: max(12px, calc(env(safe-area-inset-bottom) + 6px));
+  --touch-top: max(12px, calc(env(safe-area-inset-top) + 6px));
+  --touch-button: clamp(44px, 11dvh, 52px);
+  --touch-attack: clamp(64px, 17dvh, 76px);
+  --touch-gap: clamp(6px, 1.8dvh, 10px);
+  --touch-step: calc(var(--touch-button) + var(--touch-gap));
 }
 .touch-controls [hidden], .touch-controls[hidden], .landing-touch [hidden] { display: none; }
 .touch-pad, .touch-actions, .touch-join { position: absolute; bottom: var(--touch-bottom); }
@@ -48,33 +55,72 @@
 }
 .touch-pad {
   left: var(--touch-left);
-  width: clamp(92px, 27vmin, 126px);
+  width: clamp(94px, 28vmin, 124px);
   aspect-ratio: 1;
   display: grid;
   place-items: center;
   box-sizing: border-box;
   border-radius: 50%;
-  border: 2px solid #c1a473;
-  background: #112a22b8;
+  border: 1px solid #d7bf887a;
+  background: #162e27ad;
 }
 .touch-pad span {
   width: 42%;
   aspect-ratio: 1;
   border-radius: 50%;
-  border: 1px solid #d4ba88;
-  background: #64846bdf;
+  border: 1px solid #e8d49fb8;
+  background: #9faf86cc;
   pointer-events: none;
 }
 .touch-actions {
   right: var(--touch-right);
-  display: grid;
-  grid-template-columns: repeat(3, minmax(46px, auto));
-  gap: 5px;
+  width: calc(var(--touch-attack) + 2 * var(--touch-step));
+  height: calc(var(--touch-attack) + var(--touch-step));
 }
-.touch-actions button[data-held], .touch-controls button:active { background: #566f4a; }
-.touch-actions [data-touch-action="attack"] { background: #73462cec; }
-.touch-actions [data-touch-action="attack"][data-held] { background: #a46338; }
+.touch-controls [data-touch-action] {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--touch-button);
+  height: var(--touch-button);
+  padding: 0;
+  border: 1px solid #d7bf889c;
+  border-radius: 50%;
+  background: #1e392fcb;
+  font: 700 10px/1 system-ui !important;
+  text-shadow: 0 1px 2px #101c14;
+}
+.touch-controls [data-touch-action="attack"] {
+  right: 0;
+  bottom: 0;
+  width: var(--touch-attack);
+  height: var(--touch-attack);
+  border-color: #e5bf7dd9;
+  background: #754729de;
+  font-size: 12px !important;
+}
+.touch-actions [data-touch-action="jump"] { right: 0; bottom: calc(var(--touch-attack) + var(--touch-gap)); }
+.touch-actions [data-touch-action="interact"] { right: calc(var(--touch-attack) + var(--touch-gap)); bottom: var(--touch-step); }
+.touch-actions [data-touch-action="block"] { right: calc(var(--touch-attack) + var(--touch-gap)); bottom: 0; }
+.touch-actions [data-touch-action="dodge"] { right: calc(var(--touch-attack) + var(--touch-gap) + var(--touch-step)); bottom: calc(var(--touch-step) / 2); }
+.touch-utilities {
+  position: absolute;
+  top: var(--touch-top);
+  left: var(--touch-left);
+  display: flex;
+  gap: var(--touch-gap);
+}
+.touch-utilities button[data-touch-action] { position: static; width: 44px; height: 44px; }
+.touch-controls [data-touch-action][data-held], .touch-controls [data-touch-action]:active { background: #4a6448; }
+.touch-controls [data-touch-action="attack"][data-held] { background: #a7653a; }
 .touch-join { left: var(--touch-left); }
+body.touch-input-playing[data-screen="play"] #play {
+  --game-roster-top: max(64px, calc(env(safe-area-inset-top) + 58px));
+}
+body.touch-input-playing[data-screen="lobby"] #lobby.playable-lobby .lobby-world > #roster {
+  top: max(64px, calc(env(safe-area-inset-top) + 58px));
+}
 body.touch-input-playing[data-screen="play"] :is(.game-top-right, .field-open) {
   bottom: calc(max(12px, env(safe-area-inset-bottom)) + 152px);
 }
