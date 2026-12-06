@@ -71,7 +71,7 @@ import {castleApproachReveal,castleLandscapeSubjects,drawCastleLandscapeGround} 
 import {castleBridgeProgress,castleBridgeSupport,castlePrompt,castleStory} from './wild-castle.mjs';
 import {greyhavenCastSubjects} from './greyhaven-cast.mjs';
 import {drawBrinebellGround,brinebellSubjects} from './brinebell-art.mjs';
-import {drawReedwatchGround,drawReedwatchActor,drawVentressTells,reedwatchSubjects} from './reedwatch-art.mjs';
+import {drawReedwatchGround,drawReedwatchActor,reedwatchSubjects} from './reedwatch-art.mjs';
 import {greyhavenDuelDeckAt,greyhavenOutlawActor} from './greyhaven-outlaws.mjs';
 import {drawGreyhavenRider} from './greyhaven-stables.mjs';
 import {drawGreyhavenHorse} from './greyhaven-stable-art.mjs';
@@ -891,7 +891,7 @@ function drawTrainScene(renderer,g,dt){
  if(!t.wildLandsOverview)drawReindeerFrost(ctx,t,bounds);
  const showTideglass=d.wildLands&&!d.activeRoom&&!t.wildLandsOverview&&detailZoom>=.35;
  if(showTideglass)drawTideglassGround(ctx,t,bounds);
- if(d.wildLands&&!d.activeRoom&&!t.wildLandsOverview){drawBrinebellGround(ctx,g,bounds);drawReedwatchGround(ctx,g,bounds);drawVentressTells(ctx,g);}
+ if(d.wildLands&&!d.activeRoom&&!t.wildLandsOverview){drawBrinebellGround(ctx,g,bounds);drawReedwatchGround(ctx,g,bounds);}
  const showCastle=d.wildLands&&!d.activeRoom&&!t.wildLandsOverview,bridgeProgress=showCastle?castleBridgeProgress(t):0;
  if(showCastle){
   drawCastleGround(ctx,bounds,g.time,bridgeProgress,dark);

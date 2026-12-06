@@ -18,6 +18,9 @@ test('Stock explorer art recognizes new and legacy playable defaults', () => {
   }
   const preview={appearance:EXPLORER_PRESET,stockExplorerPreview:true};
   assert.equal(isDefaultExplorer(preview),true);
+  for(const build of ['slender','standard','broad']){
+    assert.equal(isDefaultExplorer({...preview,appearance:{...EXPLORER_PRESET,build}}),true);
+  }
   assert.equal(isDefaultExplorer({...preview,appearance:{...EXPLORER_PRESET,hair:'long'}}),false);
 });
 test('Native explorers and player-backed NPCs draw the original body pose with the current directional head fit', () => {

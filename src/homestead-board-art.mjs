@@ -1,4 +1,4 @@
-import {drawPortalFloor,drawPortalDepartureLabel} from './portal-floor.mjs';
+import {drawPortalFloor} from './portal-floor.mjs';
 import {drawSpriteStackProp} from './sprite-stack-props.mjs';
 import {drawItem} from './item-art.mjs';
 import {boardHazard,boardQuestPoint} from './wild-board-encounters.mjs';
@@ -64,7 +64,6 @@ export function drawHomesteadBoardPortal(c,portal,time){
   if(portal.ring){c.fillStyle='#fff4ce';c.font='bold 8px system-ui';c.textAlign='center';c.fillText(Math.ceil(portal.remaining)+'s',0,-14);}
  }
  c.restore();
- if(Number.isFinite(u)&&!portal.burst)drawPortalDepartureLabel(c,x,y);
 }
 
 const silhouettes=new WeakMap();
