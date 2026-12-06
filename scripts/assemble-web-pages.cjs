@@ -37,5 +37,9 @@ alphaManifest.icons = alphaManifest.icons.map(icon => ({...icon, src: target + i
 fs.writeFileSync(path.join(alpha, 'index.html'), alphaHtml);
 fs.writeFileSync(path.join(alpha, 'wildbound.webmanifest'), JSON.stringify(alphaManifest, null, 2) + '\n');
 fs.copyFileSync(path.join(build, 'web-build.json'), path.join(alpha, 'web-build.json'));
+const feedback = path.join(pages, 'feedback');
+fs.mkdirSync(feedback,{recursive:true});
+const feedbackPage=fs.readFileSync(path.join(root,'docs/web-feedback.html'),'utf8');
+fs.writeFileSync(path.join(feedback,'index.html'),feedbackPage.replaceAll('{{version}}',metadata.version));
 fs.writeFileSync(path.join(pages, '.nojekyll'), '');
 console.log(JSON.stringify({pages, original, release, metadata}, null, 2));
