@@ -1,4 +1,4 @@
-import {activeHouse,faceHouseTableChairs,isPublishedGardenVilla,isStockGardenVilla} from './house-design.mjs';
+import {activeHouse,faceHouseTableChairs,hasGardenVillaFloorplan,isPublishedGardenVilla} from './house-design.mjs';
 import {houseFloorZones} from './house-surfaces.mjs';
 import {WILD_HOMESTEAD} from './overlook-maze-layout.mjs';
 import {BOARD_TABLE} from './board-table-geometry.mjs';
@@ -54,6 +54,7 @@ function chooseBoard(house,villa){
  for(const f of house.floors)for(let y=f.y+48;y+h+48<f.y+f.h;y+=16)for(let x=f.x+24;x+w+24<f.x+f.w;x+=16){
   if(!clear(x-8,y-8,w+16,h+16)||!clear(x+16,y+h,w-32,41))continue;
   if(villa){
+   if(x>=WILD_HOMESTEAD.x)continue;
    const rug=boardRug({x,y,w});
    if(!contains(f,rug.x,rug.y)||!contains(f,rug.x+rug.w-1,rug.y+rug.h-1)||!clear(rug.x,rug.y,rug.w,rug.h))continue;
   }
@@ -100,10 +101,11 @@ export function wildHomestead(design){
    const rug=house.furniture.find(f=>f.id==='homestead:rug:920:720');
    if(rug){rug.x=8326;rug.y=6974;}
   }
-  const villa=isPublishedGardenVilla(source)||isStockGardenVilla(source);
+  const villa=hasGardenVillaFloorplan(source);
   house.hearth=chooseHearth(house);
-  house.board=chooseBoard(house,villa);
-  if(villa&&house.board)house.furniture.push(boardRug(house.board));
+  const villaBoard=villa?chooseBoard(house,true):null;
+  house.board=villaBoard||chooseBoard(house,false);
+  if(villaBoard)house.furniture.push(boardRug(villaBoard));
   houses.set(design,house);
  }
  return house;

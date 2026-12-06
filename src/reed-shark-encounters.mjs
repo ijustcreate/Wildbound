@@ -2,6 +2,7 @@ import { REED_SHARK_HABITATS, reedShark, reedSharkHabitat } from './reed-shark-d
 import { clearShot } from './navigation.mjs';
 import { nearbyEnemyTrap, triggerEnemyTrap } from './enemy-traps.mjs';
 import { wildLandsSurfaceAt } from './wild-lands-world.mjs';
+import { waterAt } from './environment.mjs';
 
 const formation = [[0,0],[-32,-25],[-32,25],[-61,-8],[-65,34],[-63,-36]];
 const wakeDistance = 720, respawnSeconds = 480;
@@ -80,33 +81,95 @@ function patrolPoint(g,e,field){
  return {x:field.x+sin*field.w*.26+cos*fore+sin*side,
   y:field.y+cos*field.h*.17+(-sin*fore+cos*side)*.76};
 }
+
+function clearPounce(e){
+ delete e.reedPounce;
+ delete e.poseTime;
+ e.jumpHeight=0;
+}
+
+function beginPounce(e,target,info,distance){
+ const dx=target.x-e.x,dy=target.y-e.y;
+ const travel=Math.min(info.radius+48,Math.max(5,distance-11));
+ const faceX=distance?dx/distance:e.faceX||0;
+ const faceY=distance?dy/distance:e.faceY??1;
+ const windup=info.style==='white'?.64:.48;
+ const recovery=info.style==='white'?.9:.65;
+ e.reedPounce={x:e.x+faceX*travel,y:e.y+faceY*travel,travel,radius:info.radius+18,windup,recovery,
+  duration:.42,elapsed:0,height:Math.round(info.size*.47)};
+ Object.assign(e,{state:'windup',timer:windup,faceX,faceY,poseTime:0});
+}
+
+function tickPounce(g,e,targets,dt){
+ const leap=e.reedPounce;
+ if(e.state==='windup'){
+  e.timer-=dt;
+  e.poseTime=Math.min(1,1-e.timer/leap.windup);
+  if(e.timer>0)return;
+  e.state='charge';
+  e.poseTime=0;
+  return;
+ }
+ const elapsed=Math.min(leap.duration,leap.elapsed+dt);
+ const step=(elapsed-leap.elapsed)*leap.travel/leap.duration;
+ const progress=elapsed/leap.duration;
+ e.jumpHeight=Math.sin(Math.PI*progress)*leap.height;
+ e.poseTime=progress;
+ leap.elapsed=elapsed;
+ const moved=g.moveActor(e,e.faceX*step,e.faceY*step);
+ e.moving=moved>0;
+ if(progress<1&&moved>0)return;
+ e.jumpHeight=0;
+ e.moving=false;
+ e.state='recover';
+ e.timer=leap.recovery;
+ e.cooldown=1.6;
+ e.poseTime=0;
+ for(const target of targets){
+  if(gap(leap,target)<=leap.radius&&gap(e,target)<=leap.radius&&
+     (target.jumpHeight||0)<16&&clearShot(g,e,target)){
+   g.hurt(target,e.damage,e);
+   break;
+  }
+ }
+}
+
 export function tickReedShark(g,e,targets,dt){
  const info=reedShark(e.kind);
- if(!info||e.hp<=0)return;
+ if(!info)return;
+ if(e.hp<=0||e.reedPounce&&!['windup','charge','recover'].includes(e.state))clearPounce(e);
+ if(e.hp<=0)return;
  e.moving=false;
  e.walking=false;
+ e.swimming=!e.jumpHeight&&waterAt(g,e.x,e.y)==='water';
  for(const key of ['flash','attack','frozen','stun','sleeping','rooted','cooldown'])e[key]=Math.max(0,(e[key]||0)-dt);
  const field=reedSharkHabitat(e.reedSharkField);
  if(e.frozen||e.stun||e.sleeping){
-  if(e.state==='windup'){e.state='recover';e.timer=.42;delete e.reedBiteTarget;}
+  if(e.state==='windup'||e.state==='charge'){
+   clearPounce(e);e.state='recover';e.timer=.42;delete e.reedBiteTarget;
+  }
   return;
  }
  if(e.state==='snared'||e.state==='recover'){
   e.timer-=dt;
-  if(e.attack>0)e.poseTime=.65+(1-e.attack/.28)*.35;else delete e.poseTime;
-  if(e.timer<=0){e.state='idle';delete e.reedBiteTarget;}
+  if(e.reedPounce)e.poseTime=Math.min(1,1-e.timer/e.reedPounce.recovery);
+  else if(e.attack>0)e.poseTime=.65+(1-e.attack/.28)*.35;
+  else delete e.poseTime;
+  if(e.timer<=0){e.state='idle';clearPounce(e);delete e.reedBiteTarget;}
   return;
  }
  const trap=nearbyEnemyTrap(g,e);
- if(trap){triggerEnemyTrap(g,e,trap);delete e.reedBiteTarget;return;}
+ if(trap){triggerEnemyTrap(g,e,trap);clearPounce(e);delete e.reedBiteTarget;return;}
  const slow=g.traps?.some(t=>t.variant==='slow'&&t.life>0&&gap(t,e)<30);
  if(slow)e.rooted=.45;
+ if(e.reedPounce&&e.state==='charge'){tickPounce(g,e,targets,dt);return;}
  const target=targets.reduce((best,p)=>!best||gap(e,p)<gap(e,best)?p:best,null);
  const reach=info.radius+24;
  if(field&&(e.reedSharkReturning||distanceBeyondField(field,e)>=leashBeyondField||e.reedSharkTarget!=null&&!target)){
   e.reedSharkReturning=true;
   e.state='returning';e.attack=0;e.walking=true;
-  delete e.reedBiteTarget;delete e.poseTime;delete e.reedSharkTarget;delete e.wildRetaliation;
+  clearPounce(e);
+  delete e.reedBiteTarget;delete e.reedSharkTarget;delete e.wildRetaliation;
   const home={x:e.homeX??field.x,y:e.homeY??field.y};
   if(gap(e,home)>12){move(g,e,home,e.speed*(e.rooted?.24:.82),dt,true);return;}
   delete e.reedSharkReturning;
@@ -114,6 +177,10 @@ export function tickReedShark(g,e,targets,dt){
   return;
  }
  if(target)e.reedSharkTarget=target.id;
+ if(e.reedPounce&&e.state==='windup'){
+  if(e.rooted){clearPounce(e);e.state='recover';e.timer=.42;return;}
+  tickPounce(g,e,targets,dt);return;
+ }
  if(e.state==='windup'){
   e.timer-=dt;
   if(e.timer>0){e.poseTime=(1-e.timer/(e.reedBiteWindup||.48))*.48;return;}
@@ -126,8 +193,13 @@ export function tickReedShark(g,e,targets,dt){
   return;
  }
  delete e.poseTime;
- if(target&&gap(e,target)<=reach&&e.cooldown<=0&&clearShot(g,e,target)){
-  const dx=target.x-e.x,dy=target.y-e.y,d=Math.hypot(dx,dy)||1;
+ const distance=target?gap(e,target):Infinity;
+ if(distance<=reach+22&&!e.swimming&&!e.rooted&&e.cooldown<=0&&clearShot(g,e,target)){
+  beginPounce(e,target,info,distance);
+  return;
+ }
+ if(distance<=reach&&e.cooldown<=0&&clearShot(g,e,target)){
+  const dx=target.x-e.x,dy=target.y-e.y,d=distance||1;
   Object.assign(e,{faceX:dx/d,faceY:dy/d,state:'windup',reedBiteTarget:target.id,
    reedBiteWindup:info.style==='white'?.72:.48});
   e.timer=e.reedBiteWindup;e.poseTime=0;
@@ -140,13 +212,6 @@ export function tickReedShark(g,e,targets,dt){
   e.state='patrol';e.walking=true;
   move(g,e,patrolPoint(g,e,field),e.speed*(e.rooted?.19:.61),dt);
  }else e.state='idle';
-}
-
-export function reedSharkCover(g,e){
- if(!e.reedSharkField||e.hp<=0||e.state==='windup'||e.attack>0||e.state==='snared'||e.flash>0)return false;
- const field=reedSharkHabitat(e.reedSharkField);
- if(!field||Math.abs(e.x-field.x)>=field.w*.51||Math.abs(e.y-field.y)>=field.h*.51)return false;
- return (g.scenery||[]).some(p=>p.cropField===field.id&&!p.cropBorder&&!p.cut&&!p.charred&&Math.abs(p.x-e.x)<43&&Math.abs(p.rootY-e.y)<25);
 }
 
 export function reedSharkScale(e){

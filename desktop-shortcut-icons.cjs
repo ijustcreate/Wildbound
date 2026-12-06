@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const { desktopRelease, defaultIcon } = require('./desktop-release.cjs');
+const { desktopRelease, defaultIcon, iconPreferenceFile } = require('./desktop-release.cjs');
 
 const icons = Object.entries({
   'leaf-w': 'Leaf W', 'infinity-crest': 'Infinity Crest', 'vine-infinity': 'Vine Infinity',
@@ -19,7 +19,7 @@ function samePath(left, right) {
   return !!left && !!right && path.resolve(left).toLowerCase() === path.resolve(right).toLowerCase();
 }
 
-function desktopShortcutIcons({ version, exe, appPath, desktop, shell }) {
+function desktopShortcutIcons({ version, exe, appPath, desktop, shell, appData=null }) {
   const release = desktopRelease(version);
   const buildFolder = path.dirname(exe);
   const root = path.resolve(buildFolder, '../../..');
@@ -59,6 +59,8 @@ function desktopShortcutIcons({ version, exe, appPath, desktop, shell }) {
       if (!shell.writeShortcutLink(shortcut, link ? 'update' : 'create', details)) {
         throw Error('Windows could not save the desktop shortcut.');
       }
+      const preference=iconPreferenceFile(appData);
+      if(preference)fs.writeFileSync(preference,id+'\n');
       return id;
     },
   };

@@ -24,6 +24,7 @@ import {interruptShoreGoblin} from './shore-goblin-state.mjs';
 import {mossbellSafePoint} from './wild-slime-hollow-site.mjs';
 import {moonveilSafePoint} from './wild-runic-sanctuary-site.mjs';
 import {hogwartsEstateAt,wildLandsTop} from './wild-north-geography.mjs';
+import {initializeAnaconda} from './anaconda-body.mjs';
 
 const biomeGroups={
  forest:[['wolf','wolf'],['boar'],['vine','snake'],['beetle','spider']],
@@ -39,7 +40,7 @@ const biomeGroups={
 };
 const slimeHabitats={forest:'forest',jungle:'forest',ice:'ice',graveyard:'graveyard',beach:'beach',swamp:'graveyard',tideglass:'beach',caverns:'temple'};
 export const WILD_BIOME_GROUPS=Object.freeze(Object.fromEntries(Object.entries(biomeGroups).map(([biome,groups])=>[
- biome,slimeHabitats[biome]?[...groups,['slime']]:groups,
+ biome,[...groups,...(slimeHabitats[biome]?[['slime']]:[]),...(biome==='swamp'?[['anaconda']]:[])],
 ])));
 
 const CELL=512,WAKE_NEAR=490,WAKE_FAR=940,SLEEP_DISTANCE=1660;
@@ -47,6 +48,8 @@ const CELL=512,WAKE_NEAR=490,WAKE_FAR=940,SLEEP_DISTANCE=1660;
 const NOTICE_RADIUS=128, PURSUIT_RADIUS=208, CHASE_RADIUS=365;
 const MAX_LIVE=24,MAX_LOCAL=12,REGROW_TIME=480;
 const BOARD_ENCOUNTER='homestead-board-encounter';
+const SWAMP_ANACONDA='swamp-anaconda';
+const ANACONDA_INTERVAL=20*60;
 const roomKey=d=>d.activeRoom||'surface';
 const enabled=d=>d?.wildLands&&(!d.activeRoom||d.activeRoom==='caverns'||d.activeRoom==='shadow');
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -137,8 +140,34 @@ function spawn(g,plan,member,point,record,healthScale=1){
  }
  if(healthScale!==1)enemy.hp=enemy.maxHp=Math.round(stats.hp*healthScale);
  if(Number.isFinite(record?.hp))enemy.hp=Math.min(enemy.hp,Math.max(1,record.hp));
+ if(kind==='anaconda')initializeAnaconda(enemy,g);
  g.enemies.push(enemy);
  return enemy;
+}
+
+function wakeSwampAnaconda(g,t,anchors,live,active){
+ const d=t.design,saved=t.wildBiomeSpawns??={},record=saved[SWAMP_ANACONDA];
+ if(d.activeRoom||t.activeTwilightReality||g.enemies.some(e=>e.kind==='anaconda'&&e.hp>0)||live.length>=MAX_LIVE)return;
+ const last=Math.max(record?.spawnedAt??-Infinity,record?.defeatedAt??-Infinity);
+ if(!record?.home&&t.time-last<ANACONDA_INTERVAL)return;
+ const plan={key:SWAMP_ANACONDA,biome:'swamp'},member={kind:'anaconda',key:SWAMP_ANACONDA};
+ const positions=record?.home?[record.home]:anchors
+  .filter(p=>wildLandsGround(d,p.x,p.y)==='swamp')
+  .flatMap(anchor=>[540,700].flatMap(radius=>Array.from({length:12},(_,index)=>{
+   const angle=(index+wildHash(Math.round(anchor.x),Math.round(anchor.y)))*Math.PI/6;
+   return {x:Math.round(anchor.x+Math.cos(angle)*radius),y:Math.round(anchor.y+Math.sin(angle)*radius)};
+  })));
+ for(const point of positions){
+  if(!anchors.some(p=>distance(p,point)<WAKE_FAR)||g.players.some(p=>p.hp>0&&distance(p,point)<WAKE_NEAR)||
+     live.filter(e=>distance(e,point)<WAKE_FAR).length>=MAX_LOCAL)continue;
+  if(!fixedPlacement(g,t,plan,member,point,live))continue;
+  const enemy=spawn(g,plan,member,point,record);
+  if(!enemy)return;
+  saved[SWAMP_ANACONDA]={spawnedAt:record?.home?(record.spawnedAt??t.time):t.time};
+  active.add(SWAMP_ANACONDA);
+  live.push(enemy);
+  return;
+ }
 }
 
 function wakeMerlockCamps(g,t,anchors,live,active){
@@ -221,7 +250,9 @@ export function retireLegacyBackyardSpawns(g){
 export function recordWildBiomeDefeat(g,enemy){
  const t=g.trainTest;
  if(!t||!enemy.wildSpawnKey)return;
- (t.wildBiomeSpawns??={})[enemy.wildSpawnKey]={defeatedAt:t.time};
+ const saved=t.wildBiomeSpawns??={};
+ const spawnedAt=enemy.wildSpawnKey===SWAMP_ANACONDA?saved[SWAMP_ANACONDA]?.spawnedAt:undefined;
+ saved[enemy.wildSpawnKey]={defeatedAt:t.time,...(spawnedAt==null?{}:{spawnedAt})};
  if(enemy.wildSpawnKey===BOARD_ENCOUNTER&&t.homesteadBoard)delete t.homesteadBoard.encounter;
 }
 
@@ -233,7 +264,9 @@ function hibernate(g,t,anchors){
   if(e.wildSpawnRoom!==roomKey(t.design)||!anchors.some(p=>distance(p,e)<SLEEP_DISTANCE)){
    (far??=new Set()).add(e);
    const progress=t.wildBiomeSpawns??={};
+   const spawnedAt=e.wildSpawnKey===SWAMP_ANACONDA?progress[SWAMP_ANACONDA]?.spawnedAt:undefined;
    progress[e.wildSpawnKey]={home:{x:e.homeX,y:e.homeY},...(e.hp<e.maxHp?{hp:e.hp}:{}),
+    ...(spawnedAt==null?{}:{spawnedAt}),
     ...(e.wildWolfPackSize?{wolfPackSize:e.wildWolfPackSize}:{}),...(e.wildSpawnLayout?{layout:e.wildSpawnLayout}:{})};
   }else live.push(e);
  }
@@ -294,6 +327,7 @@ export function tickWildBiomeSpawns(g){
   }
  }
  const active=new Set(live.map(e=>e.wildSpawnKey)),area=new Map(),room=roomKey(d);
+ wakeSwampAnaconda(g,t,anchors,live,active);
  wakeReedSharks(g,t,anchors,live,active,spawn,MAX_LIVE);
  if(!d.activeRoom)wakeMerlockCamps(g,t,anchors,live,active);
  if(live.length>=MAX_LIVE)return;

@@ -20,7 +20,6 @@ import {stopRailwayStream} from './src/railway-stream.mjs';
 import {captureTrainRenderStep,prepareTrainRenderFrame} from './src/train-render-motion.mjs';
 import {celShadingEnabled,setCelShading} from './src/cel-shading.mjs';
 import {worldGridSettings,setWorldGridSettings} from './src/world-grid.mjs';
-import {worldPixelScale,setReducedWorldResolution} from './src/render-settings.mjs';
 import {dynamicShadowsEnabled,setDynamicShadowsEnabled} from './src/shadow-settings.mjs';
 import {hudIcon} from './src/hud-icons.mjs';
 import {playControlIcon,syncPlayPvpBadge} from './src/play-chrome-icons.mjs';
@@ -127,6 +126,10 @@ const heroRoot = document.createElement("div");
 heroRoot.id = "hero-overlays";
 document.getElementById("play").append(heroRoot);
 const heroUI = new HeroUI(heroRoot);
+heroUI.onLobbyStorage=p=>{
+  const member=playableLobby?.state.members.get(p.id);
+  if(member)member.storagePortalRequested=true;
+};
 const $ = (id) => document.getElementById(id);
 const assets = new Assets();
 const lobbyAnimator = new Animator(assets);
@@ -179,13 +182,11 @@ function pressPauseCheat(device='keyboard'){
   if(pauseCheat.press(pauseCheatActive())){
     const owner=game.players.find(p=>p.device===device);
     if(owner)$('pause-dialog').dataset.debugOwnerId=String(owner.id);
-    gameDebug ||= createGameDebug({getGame:()=>game,events:EVENTS,items:ITEMS,give,metrics,onTrainEnter:enterTrainScreen,onTrainReturn:leaveTrainScreen,onPerformanceChange:enabled=>performanceOverlay.panel.hidden=!enabled});
     $('pause-dev').click();
   }
 }
 function feedDebugCode(token,device='keyboard'){
   if(trackDebugCode(token)){
-    gameDebug ||= createGameDebug({getGame:()=>game,events:EVENTS,items:ITEMS,give,metrics,onTrainEnter:enterTrainScreen,onTrainReturn:leaveTrainScreen,onPerformanceChange:enabled=>performanceOverlay.panel.hidden=!enabled});
     pause(undefined,device);
     $('pause-dev').click();
   }
@@ -427,9 +428,6 @@ function refreshSaveStatus() {
   const text=rooms.role==='client'?'The host saves this expedition.':preview?'Preview gear and loot are temporary. Shop purchases carry back when you leave. Start The Wilds from the lobby for a fresh expedition.':saveStatusText(state,{profileError:profiles.error,profileSaving:profiles.saving});
   if(node.textContent!==text)node.textContent=text;
   node.dataset.failed=String(!!(state?.error||profiles.error||game.saveError));
-  const button=$('progress-save-now');
-  if(button)button.hidden=preview;
-  if(button&&!preview)button.textContent=node.dataset.failed==='true'?'Retry saving':state.saving||profiles.saving?'Saving…':'Save now';
 }
 let worldsWasPaused=false;
 function activateLocalGame(next){
@@ -477,11 +475,10 @@ const worldsUI=mountWorldsUI({getGame:()=>game,
 });
 $('worlds-button').onclick=()=>worldsUI.open();
 $('world-status-button').onclick=()=>worldsUI.open();
-for(const [id,parent,label]of [['pause-worlds','pause-dialog','WORLDS · SAVE & EXPLORE'],['home-worlds',null,'EXPLORE LOCAL WORLDS']]){
-  const button=document.createElement('button');button.id=id;button.textContent=label;button.className=parent==='pause-dialog'?'small-button full':'text-button';
-  button.onclick=()=>worldsUI.open();
-  if(parent)$(parent).append(button);else $('local-button').after(button);
-}
+const homeWorlds=document.createElement('button');
+homeWorlds.id='home-worlds';homeWorlds.textContent='EXPLORE LOCAL WORLDS';homeWorlds.className='text-button';
+homeWorlds.onclick=()=>worldsUI.open();
+$('local-button').after(homeWorlds);
 const metrics = new FrameMetrics(),
   fixedClock = new FixedClock();
 let previousTrainRenderStep=null;
@@ -570,7 +567,7 @@ function newLobby({ keepParty = false, progressFlushed = false } = {}) {
     const target=game;
     return flushProgress({leaveRailwayPreview:true}).then(()=>{if(game===target)newLobby({keepParty,progressFlushed:true});}).catch(error=>pause('Could not save progress. '+error.message));
   }
-  if(game.localWorld){const target=game;return persistLocalGame(target).then(()=>{if(game!==target)return;delete target.localWorld;newLobby({keepParty});}).catch(()=>worldsUI.open());}
+  if(game.localWorld&&!progressFlushed){const target=game;return persistLocalGame(target).then(()=>{if(game===target)newLobby({keepParty,progressFlushed:true});}).catch(()=>worldsUI.open());}
   $('world-status-button').hidden=true;
   const returning = keepParty ? game.players.map(p=>({
     device:p.device,
@@ -579,7 +576,7 @@ function newLobby({ keepParty = false, progressFlushed = false } = {}) {
     controllerFamily:p.controllerFamily,
     controllerName:p.controllerName,
   })) : [];
-  if (game.phase !== "lobby" && game.phase !== "lost") profiles.capture(game);
+  if (!progressFlushed && game.phase !== "lobby" && game.phase !== "lost") profiles.capture(game);
   if(game.trainTest)stopRailwayStream(game.trainTest);
   boardPinned = false;
   boardDismissedRoll = null;
@@ -675,7 +672,7 @@ function onRoomEvent(data) {
       let dialog=document.getElementById('room-board-invite');
       if(!dialog){dialog=document.createElement('dialog');dialog.id='room-board-invite';document.body.append(dialog);}
       dialog.replaceChildren();
-      const heading=document.createElement('h2');heading.textContent=data.mode==='final'?'Final Game':'The Wilds';dialog.append(heading);
+      const heading=document.createElement('h2');heading.textContent=data.mode==='final'?'Wildbound':'The Wilds';dialog.append(heading);
       const copy=document.createElement('p');copy.textContent='Start this expedition with the party?';dialog.append(copy);
       for(const [label,ready] of [['OK',true],['Wait',false]]){
         const button=document.createElement('button');button.textContent=label;button.onclick=()=>{rooms.send({type:'board-vote',nonce:data.nonce,ready});dialog.close();};dialog.append(button);
@@ -1402,11 +1399,8 @@ function pause(reason,device) {
   mouse.down = false;
   const ended = game.phase === "won";
   const inLobby=screen==='lobby';
-  $('pause-continue-expedition').hidden=!inLobby;
-  $('pause-continue-wilds').hidden=!inLobby;
   $('recover-ground').hidden=inLobby;
   $('pause-dialog').dataset.context=inLobby?'lobby':'expedition';
-  document.querySelector('.pause-actions').append($('pause-worlds'));
   $('pause-dialog').dataset.ended=String(ended);
   $("pause-eyebrow").textContent =
     game.phase === "won"
@@ -1428,7 +1422,7 @@ function pause(reason,device) {
   $('pause-drop-out').textContent=pauseOwner?'Drop '+pauseOwner.name+' from game':'Drop out of game';
   $('pause-drop-out').dataset.playerId=pauseOwner?String(pauseOwner.id):'';
   $("restart-button").textContent = inLobby ? "New party" : "New expedition";
-  $("quit-button").textContent = railwayPreview() ? "Leave railway preview" : "Save and return to landing";
+  $("quit-button").hidden = inLobby || rooms.role==='client';
   refreshSaveStatus();
   $("reassign-button").classList.toggle(
     "hidden",
@@ -1440,7 +1434,7 @@ function pause(reason,device) {
   dialog.dataset.campMenu='true';
   if(!dialog.open)dialog.showModal();
   if(!campPauseOpen())openSettings(device||'keyboard',true);
-  if(reason){selectSettingsTab('display');$('camp-session-actions').open=true;}
+  if(reason){$('camp-session-actions').open=true;selectSettingsTab('gameplay',true);}
 }
 function transitionTrainScreen(next){
   for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();
@@ -1501,7 +1495,6 @@ async function startWildsExpedition(player,done=()=>{},{flooDestinationId,finalG
  }finally{startWildsExpedition.pending=false;}
 }
 function enterTrainScreen(){if(!game.trainTest)return;audio.unlock();game.trainTest.returnScreen??=screen;transitionTrainScreen('play');}
-function leaveTrainScreen(previousScreen){transitionTrainScreen(previousScreen==='lobby'?'lobby':'play');}
 function resume() {
   if (disconnected().length) {
     $("pause-text").textContent =
@@ -1560,7 +1553,7 @@ function refreshPauseOptions(){
  $('pause-mute').textContent=soundEnabled?'Mute all audio':'Unmute audio';
 }
 $('pause-fullscreen').onclick=()=>$('fullscreen-button').click();
-$('pause-pvp').onclick=()=>{$('pvp-toggle').checked=!game.pvp;$('pvp-toggle').dispatchEvent(new Event('change'));refreshPauseOptions();};
+$('pause-pvp').onclick=()=>{game.pvp=!game.pvp;localStorage.setItem('wildbound-pvp',game.pvp?'on':'off');game.persist();refreshPauseOptions();};
 $('pause-difficulty').onclick=()=>{const modes=(profiles.data.playtime?.adventure||0)>=3600?['gentle','adventure','wild']:['gentle','adventure'];game.difficulty=modes[(modes.indexOf(game.difficulty)+1)%modes.length];$('difficulty').value=game.difficulty;game.persist();refreshPauseOptions();};
 $('pause-mute').onclick=()=>{$('sound-toggle').checked=!soundEnabled;$('sound-toggle').dispatchEvent(new Event('change'));refreshPauseOptions();};
 for(const sign of ['down','up']){
@@ -1569,7 +1562,7 @@ for(const sign of ['down','up']){
 }
 $('pause-settings').onclick=()=>openSettings(controllerDialogDevice||'keyboard',true);
 $('pause-drop-out').onclick=()=>dropOutPlayer(Number($('pause-drop-out').dataset.playerId));
-$('pause-dev').onclick=()=>{gameDebug ||= createGameDebug({getGame:()=>game,events:EVENTS,items:ITEMS,give,metrics,onTrainEnter:enterTrainScreen,onTrainReturn:leaveTrainScreen,onPerformanceChange:enabled=>performanceOverlay.panel.hidden=!enabled});const host=$('settings-dialog').open?$('settings-dialog'):$('pause-dialog');host.dataset.debugOwnerId=$('pause-dialog').dataset.debugOwnerId||'';gameDebug.open(host);if(rooms.role!=='client')minimapCheatUnlocked=true;};
+$('pause-dev').onclick=()=>{gameDebug ||= createGameDebug({getGame:()=>game,events:EVENTS,items:ITEMS,metrics,onTrainEnter:enterTrainScreen,onPerformanceChange:enabled=>performanceOverlay.panel.hidden=!enabled});gameDebug.open(pauseMenuHost(),$('pause-dialog').dataset.debugOwnerId);if(rooms.role!=='client')minimapCheatUnlocked=true;};
 $("board-button").onclick = () => (boardPinned = !boardPinned);
 $('board-button').append(playControlIcon('board'));
 $('game-controls-help').querySelector('summary').append(playControlIcon('journal'));
@@ -1630,35 +1623,27 @@ $('defeat-continue').onclick=()=>{
   $('defeat-dialog').close();paused=false;keys.clear();
 };
 let leavingGame=false;
-$("quit-button").textContent='Save and return to landing';
 $("quit-button").onclick = async () => {
-  if(leavingGame)return;
+  if(leavingGame||rooms.role==='client')return;
   leavingGame=true;
   const button=$('quit-button');button.disabled=true;
-  const preview=railwayPreview(),returnScreen=game.trainTest?.returnScreen;
+  const target=game;
   try {
     await flushProgress({leaveRailwayPreview:true});
-    if(preview){leaveTrainScreen(returnScreen);return;}
+    if(game!==target)return;
     $("settings-dialog").close();delete $("settings-dialog").dataset.pauseMenu;
-    $("pause-dialog").close();paused=false;keys.clear();mouse.down=false;newLobby({progressFlushed:true});
+    $("pause-dialog").close();delete $("pause-dialog").dataset.campMenu;
+    pauseCheat.reset();
+    await newLobby({keepParty:true,progressFlushed:true});
   } catch(error) {
-    refreshSaveStatus();
-    const node=$('progress-save-status');node.textContent='Could not save: '+error.message+'. Your game is still open. Retry saving or return to play.';node.dataset.failed='true';
-    $('progress-save-now').focus();
+    const node=$('progress-save-status');node.textContent='Could not save: '+error.message+'. Choose Save and return to lobby to retry, or return to play.';node.dataset.failed='true';
+    button.disabled=false;
+    focusDialogControl(pauseMenuHost(),button);
   } finally {leavingGame=false;button.disabled=false;}
 };
 const savePanel=document.createElement('div');savePanel.className='progress-save-panel';
 const saveStatus=document.createElement('p');saveStatus.id='progress-save-status';saveStatus.setAttribute('role','status');saveStatus.setAttribute('aria-live','polite');
-const saveNow=document.createElement('button');saveNow.id='progress-save-now';saveNow.type='button';saveNow.textContent='Save now / Retry';
-saveNow.onclick=async()=>{saveNow.disabled=true;try{await flushProgress();}catch{}finally{saveNow.disabled=false;refreshSaveStatus();}};
-const pauseBackups=document.createElement('button');pauseBackups.type='button';pauseBackups.textContent='Save backups';
-pauseBackups.onclick=()=>fieldKit.openBackups(controllerDialogDevice||'keyboard');
-savePanel.append(saveStatus,saveNow,pauseBackups);document.querySelector('.pause-actions').prepend(savePanel);
-const continueFromPause=document.createElement('button');continueFromPause.id='pause-continue-expedition';continueFromPause.type='button';continueFromPause.textContent='Continue saved expedition';continueFromPause.hidden=true;
-continueFromPause.onclick=async()=>{continueFromPause.disabled=true;try{await continueExpedition.onclick();}finally{continueFromPause.disabled=false;}};
-const continueWildsFromPause=document.createElement('button');continueWildsFromPause.id='pause-continue-wilds';continueWildsFromPause.type='button';continueWildsFromPause.textContent='Start The Wilds';continueWildsFromPause.hidden=true;
-continueWildsFromPause.onclick=()=>launchFreshWildsFromLobby(continueWildsFromPause);
-document.querySelector('.pause-actions').append(continueFromPause,continueWildsFromPause);
+savePanel.append(saveStatus);document.querySelector('.pause-actions').prepend(savePanel);
 const recoveryButton=document.createElement('button');recoveryButton.id='recover-ground';recoveryButton.type='button';recoveryButton.textContent='Help · Move to safe ground';
 document.querySelector('.pause-actions').append(recoveryButton);
 const recoveryDialog=document.createElement('dialog');recoveryDialog.id='recovery-dialog';recoveryDialog.setAttribute('aria-labelledby','recovery-title');
@@ -1689,7 +1674,8 @@ $("reassign-button").onclick = () => {
   }
   pause("Keyboard assigned. Press Back to the Jungle to continue.");
 };
-const settingsTabNames = ['display', 'sound', 'controls'];
+const settingsTabs = [...$('settings-dialog').querySelectorAll('[data-settings-tab]')];
+const settingsTabNames = settingsTabs.map(button => button.dataset.settingsTab);
 let settingsTab = 'display';
 function focusSettingsPanel(){
   const panel=document.querySelector(`[data-settings-panel="${settingsTab}"]`);
@@ -1703,7 +1689,7 @@ function selectSettingsTab(name, focus = false) {
   musicPicker.close();
   document.querySelector('.settings-panels').scrollTop=0;
   settingsTab = settingsTabNames.includes(name) ? name : 'display';
-  document.querySelectorAll('[data-settings-tab]').forEach(button => {
+  settingsTabs.forEach(button => {
     const selected = button.dataset.settingsTab === settingsTab;
     button.setAttribute('aria-selected', String(selected));
     button.tabIndex = selected ? 0 : -1;
@@ -1715,9 +1701,14 @@ function selectSettingsTab(name, focus = false) {
   });
   if(focus)focusSettingsPanel();
 }
-document.querySelectorAll('[data-settings-tab]').forEach(button => {
+settingsTabs.forEach(button => {
   button.onclick = () => selectSettingsTab(button.dataset.settingsTab, true);
 });
+function updateCampBumperHints(family) {
+  const hint=$('settings-tab-hint'), names=controllerButtonNames(family);
+  hint.querySelector('[data-previous-tab]').textContent=names[4];
+  hint.querySelector('[data-next-tab]').textContent=names[5];
+}
 let controllerDialogDevice = null;
 function openSettings(device = controllerDialogDevice || 'keyboard', fromPause = false) {
   const dialog = $("settings-dialog");
@@ -1729,7 +1720,7 @@ function openSettings(device = controllerDialogDevice || 'keyboard', fromPause =
   actions.hidden=!fromPause;
   if(fromPause){
     dialog.dataset.pauseMenu="true";
-    actions.open=false;
+    actions.open=true;
     actions.querySelector('summary').textContent=screen==='lobby'?'Lobby actions':'Expedition actions';
     if(!actions.querySelector('#pause-text')){
       const secondary=document.querySelector('.pause-secondary');
@@ -1738,7 +1729,6 @@ function openSettings(device = controllerDialogDevice || 'keyboard', fromPause =
       choices.append($('pause-pvp'),$('pause-difficulty'));
       actions.append($('pause-text'),secondary,choices,$('pause-last-encounter'),document.querySelector('.pause-control-help'));
     }
-    $('pause-worlds').parentNode.append($('pause-worlds'));
   }else{
     delete dialog.dataset.pauseMenu;
   }
@@ -1746,14 +1736,10 @@ function openSettings(device = controllerDialogDevice || 'keyboard', fromPause =
   dialog.dataset.ownerDevice = device;
   const pad = Array.from(getGamepads() || []).find(pad => pad && device === 'pad:' + pad.index);
   dialog.dataset.controllerFamily = pad ? controllerFamily(pad) : 'keyboard';
+  updateCampBumperHints(dialog.dataset.controllerFamily);
   if(!dialog.open)dialog.showModal();
-  selectSettingsTab('display');
+  selectSettingsTab(fromPause?'gameplay':'display');
   renderPlayerMappings($("player-mappings"), game, mapping);
-  const hero = game.players[0];
-  if (hero) {
-    hero.appearance ||= structuredClone(DEFAULT_APPEARANCE);
-    appearanceControls($("appearance-settings"), hero.appearance, () => game.persist(), { compact: true });
-  }
   focusSettingsPanel();
 }
 function closeSettings() {
@@ -1762,7 +1748,7 @@ function closeSettings() {
   if(dialog.dataset.pauseMenu&&paused){
     if(disconnected().length){
       resume();
-      selectSettingsTab('display');
+      selectSettingsTab('gameplay');
       $('camp-session-actions').open=true;
       focusDialogControl(dialog,$('reassign-button'));
     }else resume();
@@ -1784,7 +1770,7 @@ for (const type of ['keydown', 'cancel']) $("settings-dialog").addEventListener(
 $("settings-dialog").addEventListener('cancel',event=>{
   event.preventDefault();
   const debug=$('settings-dialog').querySelector('.game-debug-console');
-  if(debug){debug.remove();$('pause-dev').focus();}
+  if(debug)gameDebug.close();
   else if(musicPicker.picker.open){musicPicker.close();musicPicker.picker.querySelector("summary").focus();}
   else closeSettings();
 });
@@ -1800,8 +1786,6 @@ $("board-size").value = localStorage.getItem("wildbound-board-size") || "compact
 $("board-size").onchange = e => { localStorage.setItem("wildbound-board-size", e.target.value); document.body.dataset.boardSize = e.target.value; };
 $("event-duration").value = localStorage.getItem("wildbound-event-duration") || "5";
 $("event-duration").onchange = e => { localStorage.setItem("wildbound-event-duration", e.target.value); game.eventDuration = Number(e.target.value); };
-$("pvp-toggle").checked=game.pvp;
-$("pvp-toggle").onchange=e=>{game.pvp=e.target.checked;localStorage.setItem("wildbound-pvp",game.pvp?"on":"off");game.persist();};
 $("cel-shading-toggle").checked = celShadingEnabled();
 $("cel-shading-toggle").onchange = e => setCelShading(e.target.checked);
 const initialGrid=worldGridSettings();
@@ -1809,8 +1793,6 @@ $('world-grid-toggle').checked=initialGrid.enabled;$('world-grid-style').value=i
 $('world-grid-toggle').onchange=e=>setWorldGridSettings({enabled:e.target.checked});
 $('world-grid-style').onchange=e=>setWorldGridSettings({style:e.target.value});
 $('world-grid-opacity').addEventListener('input',e=>setWorldGridSettings({opacity:Number(e.target.value)}));
-$("reduced-world-resolution").checked=worldPixelScale()<2;
-$("reduced-world-resolution").onchange=e=>{const scale=setReducedWorldResolution(e.target.checked);if(renderer)renderer.pixelScale=scale;};
 $("dynamic-shadows-toggle").checked=dynamicShadowsEnabled();
 $("dynamic-shadows-toggle").onchange=e=>{const enabled=setDynamicShadowsEnabled(e.target.checked);renderer?.setDynamicShadows(enabled);};
 $("sound-toggle").checked = soundEnabled;
@@ -1876,6 +1858,21 @@ const touchControls = mountTouchControls({
   pause: () => pause(undefined, 'keyboard'),
   settings: () => { openSettings('keyboard'); selectSettingsTab('controls'); focusSettingsPanel(); },
 });
+const webLandscape=window.desktop?null:matchMedia('(orientation: landscape)');
+if(webLandscape){
+  const map=$('web-map-dialog'),rotate=$('web-rotate');
+  document.body.classList.add('portrait-web-game');
+  $('web-map-button').onclick=()=>{if(!webLandscape.matches&&!document.querySelector('dialog[open]'))map.showModal();};
+  const syncOrientation=()=>{
+    rotate.hidden=!webLandscape.matches;
+    document.body.classList.toggle('web-landscape-blocked',webLandscape.matches);
+    if(webLandscape.matches&&map.open)map.close();
+    keys.clear();
+    touchControls?.reset();
+  };
+  webLandscape.addEventListener('change',syncOrientation);
+  syncOrientation();
+}
 window.addEventListener("keydown", (e) => {
   const modal = [...document.querySelectorAll('dialog[open]')].at(-1);
   if(minimapCheatUnlocked&&screen==='play'&&!paused&&!modal&&!liveEditor.active&&rooms.role!=='client'&&
@@ -2074,6 +2071,10 @@ function dialogController(pad, previous) {
   if(dialog.dataset.ownerDevice && dialog.dataset.ownerDevice!=='pad:'+pad.index)return;
   const menuButtons=controllerMenuButtons(pad);
   dialog.updateControllerFamily?.(controllerFamily(pad),menuButtons);
+  if(dialog.id==='settings-dialog'){
+    const family=controllerFamily(pad);
+    if(dialog.dataset.controllerFamily!==family){dialog.dataset.controllerFamily=family;updateCampBumperHints(family);}
+  }
   if(dialog.stepObservatoryController){dialog.stepObservatoryController(pad,previous,menuButtons);return;}
   if(dialog.stepWildboundChessController){dialog.stepWildboundChessController(pad,previous,menuButtons);return;}
   if(dialog.stepPocketArcadeController){dialog.stepPocketArcadeController(pad,previous,menuButtons);return;}
@@ -2108,7 +2109,7 @@ function dialogController(pad, previous) {
     fieldKit.cycleTab(pad.buttons[5]?.pressed ? 1 : -1);
     return;
   }
-  if (dialog.id === "settings-dialog" &&
+  if (dialog.id === "settings-dialog" && !dialog.querySelector('.game-debug-console') &&
     ((pad.buttons[4]?.pressed && !previous[4]) ||
       (pad.buttons[5]?.pressed && !previous[5]))) {
     const index = settingsTabNames.indexOf(settingsTab);
@@ -2139,7 +2140,7 @@ function dialogController(pad, previous) {
     else if(now>=repeat.next){left=dx<0&&!dy;right=dx>0&&!dy;up=dy<0;down=dy>0;repeat.next=now+120;}
   }
   if(dialog.id==='settings-dialog'&&!dialog.querySelector('.game-debug-console')){
-    const current=controls[active],tabs=[...dialog.querySelectorAll('[data-settings-tab]')];
+    const current=controls[active],tabs=settingsTabs;
     if(current?.dataset.settingsTab){
       if(left||right){const next=tabs[(tabs.indexOf(current)+(right?1:tabs.length-1))%tabs.length];selectSettingsTab(next.dataset.settingsTab);focusDialogControl(dialog,next);return;}
       if(down||accept){selectSettingsTab(current.dataset.settingsTab,true);return;}
@@ -2201,7 +2202,7 @@ function dialogController(pad, previous) {
   if (back) {
     if(dialog.id==='defeat-dialog'){if(!$('defeat-confirm').hidden)setDefeatConfirmation(false);return;}
     if(dialog.id==='recovery-dialog'){dialog.close();recoveryButton.focus();return;}
-    if(dialog.querySelector('.game-debug-console')){dialog.querySelector('.game-debug-console').remove();dialog.querySelector('button')?.focus();return;}
+    if(dialog.querySelector('.game-debug-console')){gameDebug.close();return;}
     if (dialog.id === "pause-dialog") {
       resume();
     } else if (dialog.id === "settings-dialog") {
@@ -2621,6 +2622,7 @@ function frame(now) {
   const dt = Math.min(elapsed, 0.05);
   if(document.visibilityState!=='hidden') metrics.record("frame", elapsed * 1000);
   last = now;
+  if(webLandscape?.matches){requestAnimationFrame(frame);return;}
   if (ready) {
     if(paused)refreshSaveStatus();
     lobbyLanding?.sync();

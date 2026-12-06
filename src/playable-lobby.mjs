@@ -24,7 +24,6 @@ import {playerInput} from './inventory-input.mjs';
 import {drawMagicBurst} from './magic-bolt-effects.mjs';
 import {take} from './items.mjs';
 import {drawHunterPet} from './hunter-pet-render.mjs';
-import {petCard} from './hunter-pet-ui.mjs';
 import {LobbyPractice} from './lobby-practice.mjs';
 import {lobbyPracticeInput} from './lobby-input-release.mjs';
 import { drawPlayer } from './player-motion.mjs';
@@ -77,9 +76,9 @@ const LOOK_PRESETS = [
   { skin:'#d9ab76', shirt:'#9a638c', pants:'#49372d', shoes:'#272c35', hair:'mohawk', hairColor:'#d9d4ba' },
 ];
 const DIFFICULTY_DETAILS={
-  gentle:'Easy. Enemy hits deal 1 HP. A zombie bite drains 6 more over 30 seconds.',
-  adventure:'Normal. Standard weapon damage and recovery. Enemy hits use 65% of damage remaining after armor. Zombie bites drain 15 HP over 3 seconds.',
-  wild:'Hard. Enemies deal full damage. Zombie bites drain 30 HP over 30 seconds.',
+  gentle:['Enemy hits deal 1 HP','Zombie bite · 6 HP / 30s'],
+  adventure:['Standard weapons and recovery','65% enemy damage after armor','Zombie bite · 15 HP / 3s'],
+  wild:['Full enemy damage','Zombie bite · 30 HP / 30s'],
 };
 const MAP_DETAILS={
   swamp:'Old-growth bayou islands, winding rivers, boardwalks, and fireflies.',
@@ -325,7 +324,7 @@ export class PlayableLobby {
     this.panels.classList.toggle('expedition-grid',expeditionGrid);
     const layout=planPlayerPanels(players,open,bounds.width,bounds.height,{
       width:p=>this.state.members.get(p.id)?.panel==='environment'?440:this.state.members.get(p.id)?.panel==='board'?300:['choose','confirm-delete'].includes(this.state.members.get(p.id)?.panel)?chooserSize(p).width:this.state.members.get(p.id)?.panel==='create'?540:280,
-      height:p=>this.state.members.get(p.id)?.panel==='dice-count'?280:this.state.members.get(p.id)?.panel==='environment'?780:this.state.members.get(p.id)?.panel==='board'?310:this.state.members.get(p.id)?.panel==='create'?560:['choose','confirm-delete'].includes(this.state.members.get(p.id)?.panel)?chooserSize(p).height:390,
+      height:p=>this.state.members.get(p.id)?.panel==='dice-count'?280:this.state.members.get(p.id)?.panel==='difficulty'?430:this.state.members.get(p.id)?.panel==='environment'?780:this.state.members.get(p.id)?.panel==='board'?310:this.state.members.get(p.id)?.panel==='create'?560:['choose','confirm-delete'].includes(this.state.members.get(p.id)?.panel)?chooserSize(p).height:390,
     });
     if(expeditionGrid){
       const columns=bounds.width>=720?2:1,rows=Math.ceil(open.length/columns),gap=10,rosterHeight=78;
@@ -474,9 +473,9 @@ export class PlayableLobby {
       copy.append(eyebrow,name,description);card.append(icon,copy);settings.append(card);
     };
     const difficulty=difficultySelect?.value||game.difficulty||'adventure';
-    addSetting('difficulty','DIFFICULTY',difficultySelect?.selectedOptions?.[0]?.text||'Adventure',DIFFICULTY_DETAILS[difficulty]||DIFFICULTY_DETAILS.adventure,c=>this.drawDifficulty(c,difficulty,0,0,56));
+    addSetting('difficulty','DIFFICULTY',difficultySelect?.selectedOptions?.[0]?.text||'Adventure',(DIFFICULTY_DETAILS[difficulty]||DIFFICULTY_DETAILS.adventure).slice(-2).join(' · '),c=>this.drawDifficulty(c,difficulty,0,0,56));
     const choice=lobbyWildsChoice(game),wildbound=!!game.houseWorldsEnabled;
-    const level=choice?(choice==='final'?'Final Game':'The Wilds'):wildbound?'Wildbound worlds':levelSelect?.selectedOptions?.[0]?.text||'Forest';
+    const level=choice?(choice==='final'?'Wildbound':'The Wilds'):wildbound?'Wildbound worlds':levelSelect?.selectedOptions?.[0]?.text||'Forest';
     const levelKey=choice?'forest':wildbound?'house':levelSelect?.value||'forest';
     addSetting('level','LEVEL',level,choice?(choice==='final'?'Play Wildbound Together. The first portal opens the garden mist.':'Start together at the Homestead and explore on foot or by rail.'):wildbound?'Travel from home to nine worlds.':MAP_DETAILS[levelKey]||'Explore this destination.',c=>this.drawMapIcon(c,levelKey,0,0,56));
     const badges=document.createElement('div');badges.className='board-ready-badges';
@@ -653,9 +652,8 @@ export class PlayableLobby {
           game.houseWorldsEnabled=false;this.close(p);this.refreshMapMenus();this.sync();return;
         }
         const env=document.getElementById('environment'),mode=document.getElementById('map-mode');
-        const wildbound=adventureMode==='wild';
-        const environment=wildbound?'house':draft.map,mapMode=draft.boundless?'boundless':'bounded';
-        const modeChanged=game.houseWorldsEnabled!==wildbound;
+        const environment=draft.map,mapMode=draft.boundless?'boundless':'bounded';
+        const modeChanged=game.houseWorldsEnabled;
         const environmentChanged=env.value!==environment, mapModeChanged=mode.value!==mapMode;
         const hadLegacyDaily=!!game.dailyExpedition;
         if(hadLegacyDaily){
@@ -663,10 +661,10 @@ export class PlayableLobby {
           delete game.dailyExpedition;
           game.generatedEnvironment=null;
         }
-        game.houseWorldsEnabled=wildbound;
+        game.houseWorldsEnabled=false;
         game.environment=env.value=environment;
         game.mapMode=mode.value=mapMode;
-        localStorage.setItem('wildbound-mode',wildbound?'on':'off');
+        localStorage.setItem('wildbound-mode','off');
         if(environmentChanged)env.dispatchEvent(new Event('change'));
         if(mapModeChanged)mode.dispatchEvent(new Event('change'));
         if((modeChanged||hadLegacyDaily)&&!environmentChanged&&!mapModeChanged)this.state.invalidate(game.players);
@@ -704,12 +702,23 @@ export class PlayableLobby {
       });if(s.panel==='difficulty'){
         b.classList.add('difficulty-choice');
         b.disabled=!difficultyUnlocked(this.profiles,option.value);
-        b.setAttribute('aria-label',`${option.text}. ${DIFFICULTY_DETAILS[option.value]}`);
+        b.setAttribute('aria-pressed',String(select.value===option.value));
         const icon=document.createElement('canvas');icon.width=40;icon.height=40;icon.className='difficulty-choice-icon';this.drawDifficulty(icon.getContext('2d'),option.value,0,0,40);
+        icon.setAttribute('aria-hidden','true');
         const copy=document.createElement('span');copy.className='difficulty-choice-copy';
         const name=document.createElement('strong');name.textContent=(select.value===option.value?'✓ ':'')+option.text;
-        const detail=document.createElement('small');detail.textContent=DIFFICULTY_DETAILS[option.value]+(b.disabled?' Play Adventure for one hour to unlock.':'');
-        copy.append(name,detail);b.append(icon,copy);
+        const details=DIFFICULTY_DETAILS[option.value];
+        const points=document.createElement('span');points.className='difficulty-points';
+        for(const detail of details){
+          const line=document.createElement('span');line.textContent=detail;points.append(line);
+        }
+        copy.append(name,points);
+        const unlock=b.disabled?'Unlocks after 1 hour of Adventure.':'';
+        if(unlock){
+          const hint=document.createElement('span');hint.className='difficulty-unlock';hint.textContent=unlock;copy.append(hint);
+        }
+        b.setAttribute('aria-label',[option.text,...details,unlock].filter(Boolean).join('. '));
+        b.append(icon,copy);
       }else if(s.panel==='environment'){
         b.classList.add('map-choice');
         b.classList.toggle('map-choice-all',option.value==='random');
@@ -982,12 +991,6 @@ export class PlayableLobby {
       this.tvWildbound.onLoot=()=>this.getGame().persist();
       this.panels?.replaceChildren();
       this.showTvGuide(party);
-    }
-    this.petHudClock=(this.petHudClock||0)+dt;
-    if(this.petHudClock>.25&&this.area&&typeof document!=='undefined'){
-      this.petHudClock=0;let hud=this.area.querySelector('.lobby-pets');
-      if(!hud){hud=document.createElement('div');hud.className='lobby-pets';this.area.append(hud);}
-      if(!hud.contains(document.activeElement)){hud.replaceChildren();for(const a of this.practice.players){const card=petCard(a);if(card){const owner=document.createElement('small');owner.textContent=a.name+"’s companion";card.prepend(owner);hud.append(card);}}}
     }
     if(!this.tvWildbound&&!blocked&&this.state.tick(dt,players)){
       const mode=lobbyWildsChoice(this.getGame());

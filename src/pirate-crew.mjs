@@ -1,5 +1,6 @@
 import {sampledUnitRoute} from './unit-route-spline.mjs';
 import {HOOK_LOOT,HOOK_SNACK,PARROT_CAGE,PARROT_CAGE_CHANCE,PIRATE_CREW} from './pirate-crew-data.mjs';
+import {rollEnemySetGear} from './enemy-gear-rewards.mjs';
 import {PIRATE_CAVE_BERTH,PIRATE_SHIP_BERTH,PIRATE_SHIP_LAYOUT,movePirateShipPlayer,pirateShip,pirateShipLocal,syncPirateShipPlayer} from './pirate-ship.mjs';
 import {railwayLootAnchor} from './railway-loot.mjs';
 import {clearShot} from './navigation.mjs';
@@ -318,7 +319,9 @@ export function settlePirateDefeat(g,e){
  if(e.pirateWreckHat){recordWreckDefeat(g,e);return true;}
  if(!state||state.defeated.includes(e.pirateRole)||!atSea(pirateShip(g)))return true;
  state.defeated.push(e.pirateRole);
- const items=e.pirateRole==='hook'?HOOK_LOOT:g.random()<PARROT_CAGE_CHANCE?[PARROT_CAGE]:[];
+ const items=e.pirateRole==='hook'
+  ?[...rollEnemySetGear(g.players,HOOK_LOOT.filter(type=>type!==HOOK_SNACK),g.random),...(state.hookSnackDropped?[]:[HOOK_SNACK])]
+  :g.random()<PARROT_CAGE_CHANCE?[PARROT_CAGE]:[];
  if(items.length)dropCrewLoot(g,state,e,items);
  if(e.pirateRole==='hook')g.message?.(captainWin);
  g.persist?.();

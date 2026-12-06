@@ -29,9 +29,9 @@ test("Earned low-level victory rewards scale with trial credit and guarantee a r
   g.expeditionTrials.entries=Array.from({length:4},()=>({role:'elite',complete:true}));
  g.completeVictory();
   assert.deepEqual(g.loot, []);
-  assert.equal(g.victoryRewards.length, 5);
+  assert.equal(g.victoryRewards.length, 3);
   assert.equal(g.victoryRewards.filter((i) => ITEMS[i.type].rarity === "rare").length, 1);
-  assert.equal(g.victoryRewards.filter((i) => ITEMS[i.type].rarity === "legendary").length, 0);
+  assert.equal(g.victoryRewards.filter((i) => ITEMS[i.type].rarity === "legendary").length, 1);
   assert.ok(g.victoryRewards.every((i) => i.qty === 1));
   const rewards = structuredClone(g.victoryRewards);
   g.completeVictory();

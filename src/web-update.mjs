@@ -1,6 +1,8 @@
-const releaseVersion = /^\d{1,5}\.\d{1,5}\.\d{1,5}$/;
+const releaseVersion = /^(?:alphav0\.[1-9]\d{0,4}|\d{1,5}\.\d{1,5}\.\d{1,5})$/;
 
 function newerVersion(candidate, current) {
+  const rank=value=>value.startsWith('alphav0.')?Number(value.slice(8)):0;
+  if(rank(candidate)||rank(current))return rank(candidate)>rank(current);
   const next = candidate.split('.').map(Number);
   const previous = current.split('.').map(Number);
   const change = next.findIndex((part, index) => part !== previous[index]);

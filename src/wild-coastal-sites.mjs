@@ -19,6 +19,6 @@ export function coastalSiteIntersects(left,top,right,bottom){
  return mermaidLagoonIntersects(left,top,right,bottom)||skullRockIntersects(left,top,right,bottom);
 }
 
-export function coastalSiteBlocked(x,y,radius){
- return mermaidLagoonBlocked(x,y,radius)||skullRockBlocked(x,y,radius);
+export function coastalSiteBlocked(x,y,radius,overSmallRock=false){
+ return mermaidLagoonBlocked(x,y,radius,overSmallRock)||skullRockBlocked(x,y,radius,overSmallRock);
 }

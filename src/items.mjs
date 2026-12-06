@@ -172,7 +172,7 @@ export const ITEMS = {
   },
   rifle: {
     name: "Safari rifle", slot: "hand1", twoHanded: true, damage: 36,
-    stack: 1, color: "#96714e", ranged: true,
+    stack: 1, color: "#96714e", ranged: true, rarity:"rare",bossOnly:true,
     shot: { range: 720, cooldown: 1.2, aimTime: 0.6, radius: 2, speed: 900 },
     ammo: "cartridge",
     description: "Both hands · hold aim for 0.6 seconds, release to consume one cartridge; reload takes 1.2 seconds.",
@@ -1069,7 +1069,7 @@ for (const [slot, id] of Object.entries(SAFARI_HUNTER_SET)) {
       chest: "Safari pocket vest", gloves: "Safari leather gloves",
       pants: "Safari cargo trousers", feet: "Safari field boots" }[slot],
     base, slot, stack: 1, armor: slot === "chest" ? 3 : 1,
-    set: "safari_hunter", style: "safari", rarity: "common",
+    set: "safari_hunter", style: "safari", rarity: "rare", bossOnly:true,
     color: {head:'#a3652d',shoulders:'#ad642a',chest:'#b56b30',cape:'#262629',gloves:'#71462b',pants:'#945b2d',feet:'#29282b'}[slot],
     artColor: {head:'#a3652d',shoulders:'#ad642a',chest:'#b56b30',cape:'#262629',gloves:'#71462b',pants:'#945b2d',feet:'#29282b'}[slot],
     description: "Safari hunter set · individually equippable field gear.",
@@ -1152,7 +1152,7 @@ for(const [id,name,base,slot,flags,description]of [
  ['ghost_gloves','Ghost gloves','gloves','gloves',{spectralHands:true},'Pale spectral gloves form luminous, tapered ghost hands.'],
  ['ghost_mist','Ghost mist wraps','pants','pants',{spectralLegs:true},'Your legs dissolve into drifting wisps. A visual effect; your footing and collision stay the same.'],
  ['ghost_cape','Spectral cape','cape','cape',{},'A ragged pale cape that trails like haunted mist.'],
-])ITEMS[id]={name,base,slot,style:id==='ghost_cape'?'spectral':'ghost',color:'#b8d9c4',artColor:'#b8d9c4',rarity:'rare',stack:1,armor:1,...flags,description};
+])ITEMS[id]={name,base,slot,style:id==='ghost_cape'?'spectral':'ghost',color:'#b8d9c4',artColor:'#b8d9c4',rarity:'rare',stack:1,armor:1,...flags,bossOnly:true,description};
 ITEMS.imp_horns={name:'Imp bone horns',base:'hat',slot:'head',color:'#d6bd87',artColor:'#d6bd87',style:'succubus_horns',coversHair:false,hornsPalette:{ink:'#382325',base:'#b39164',light:'#e9d3a1',trim:'#8c493b'},stack:1,rarity:'unique',npcOnly:true};
 ITEMS.imp_wings={name:'Imp ember wings',base:'shoulder_armor',slot:'shoulders',color:'#c54e3a',artColor:'#c54e3a',style:'bat_wings',humanoidWings:true,wingShape:'upright',wingPalette:{ink:'#401c29',base:'#b63d38',dark:'#702939',light:'#ef8251',bone:'#dba475'},stack:1,rarity:'unique',npcOnly:true};
 export const SUCCUBUS_EQUIPMENT=Object.freeze({head:'succubus_horns',hand1:'succubus_whip',shoulders:'succubus_wings',chest:'succubus_cuirass',gloves:'succubus_bracers',pants:'succubus_legguards',feet:'succubus_boots'});
@@ -1190,6 +1190,8 @@ ITEMS.bogglass_charm={name:'Bogglass Charm',base:'charm',slot:'neck',stack:1,rar
 ITEMS.wayfinder_quiver={name:'Wayfinder Quiver',base:'quiver',slot:'back',stack:1,rarity:'rare',bowDrawSpeed:.1,arrowSpeed:.2,style:'dunewind',color:'#b98b53',artColor:'#ae7946',description:'A narrow desert quiver for long shots. Arrows travel 20% faster; bows draw 10% faster.'};
 export const ARCANIST_SET=Object.freeze(['arcanist_circlet','arcanist_robe','arcanist_gloves']);
 Object.assign(ITEMS,CHRISTMAS_ITEMS,SKELETON_ARMOR_ITEMS,DEATH_EATER_MASKS,PIRATE_CAPTAIN_GEAR,REDWOOD_ITEMS,HOLIDAY_ITEMS,NOTHING_ITEMS,MUSEUM_RELIC_ITEMS,MYSTERY_MACHINE_ITEMS,REEDWATCH_GEAR);
+for(const item of Object.values(ITEMS))if(item.reaperGear||item.warlockGear)item.bossOnly=true;
+for(const id of ['pirate_captain_hat','pirate_captain_coat','pirate_hand_hook','fancy_rapier','necromancer_dagger','necromancer_wand','krampus_whip'])ITEMS[id].bossOnly=true;
 for(const [color,base,trim] of [['yellow','#c69e3c','#423c35'],['green','#347256','#b9c4b1'],['red','#943e39','#d1a65d'],['blue','#3e618f','#b59b6e']])ITEMS['hogwarts_scarf_'+color]={name:'Hogwarts scarf · '+color,base:'scarf',slot:'back',scarf:[base,trim],stack:1,supplyOnly:true,rarity:'uncommon',color:base,artColor:base,description:'A '+color+' house scarf worn in the back slot. Two cloth tails sway and flap as you move.'};
 export const GEAR_SETS={
  hogwarts:{name:'Hogwarts Uniform',groups:[['hogwarts_student_robes'],['hogwarts_trousers'],['hogwarts_shoes'],['hogwarts_cuffs']],three:{maxMana:10},full:{manaRegen:1},threeText:'+10 maximum mana',fullText:'Regenerate 1 mana/sec'},
@@ -1201,6 +1203,8 @@ export const GEAR_SETS={
  ranger:{name:'Ranger',groups:RANGER_SET.map(id=>[id]),three:{arrowVolley:2},full:{},skills:['tame_pet'],threeText:'Fire three arrows in a spread for one arrow',fullText:'Tame a lion, wolf, bat, panther, or tiger with R / RB. Your companion stays when gear is removed.'},
  moon:{name:'Moonbound',groups:[['moon_circlet','moon_helm'],['moon_shoulders'],['moon_steps'],['moon_blade','moon_bow','moon_shield']],three:{maxMana:30},full:{manaRegen:4,manaDiscount:.25,castHeal:3},threeText:'+30 maximum mana',fullText:'Lunar grace: 25% cheaper spells, +4 mana/sec, heal 3 on each cast'},
  safari_hunter:{name:'Safari hunter',groups:Object.values(SAFARI_HUNTER_SET).map(id=>[id]),three:{maxHp:25},full:{hpRegen:1,speedBonus:.12},threeText:'+25 maximum health',fullText:'Trail vitality: regenerate 1 health/sec and move 12% faster'},
+ ghost:{name:'Restless Ghost',groups:GHOST_DROPS.map(id=>[id]),two:{speedBonus:.04},full:{manaRegen:.6},twoText:'+4% movement speed',fullText:'Regenerate 0.6 mana/sec'},
+ hook:{name:'Captain Hook',groups:[['pirate_captain_hat'],['pirate_captain_coat'],['pirate_hand_hook'],['fancy_rapier']],two:{maxHp:10},full:{damageBonus:4},twoText:'+10 maximum health',fullText:'+4 attack damage'},
  sun:{name:'Sunforged',groups:[['sun_crown'],['sun_shoulders'],['sun_plate'],['sun_grips'],['sun_blade','sun_bow','sun_wand','sun_shield']],three:{maxHp:30},full:{damageBonus:8,hpRegen:2},threeText:'+30 maximum health',fullText:'Solar might: +8 attack damage and regenerate 2 health/sec'},
  necromancer:{name:'Necromancer',groups:[['necromancer_dagger'],['necromancer_wand']],skills:['necromancer_pet'],full:{},fullText:'Complete set: your kills raise one skeleton companion. While it lives, no additional skeletons summon. If it dies, your next kill raises another.'},
  arcanist:{name:'Arcanist',groups:ARCANIST_SET.map(id=>[id]),two:{manaDiscount:.08},full:{manaRegen:1},twoText:'Spells cost 8% less mana',fullText:'Arcane circulation: regenerate 1 mana/sec'},
@@ -1270,7 +1274,9 @@ export function itemStats(id) {
   const i = ITEMS[id];
   if (!i) return "";
   return [
+    i.slot&&i.rarity ? i.rarity[0].toUpperCase()+i.rarity.slice(1) : '',
     i.damage !== undefined ? `Damage ${i.damage}` : "",
+    i.damageBonus ? `Attack damage +${i.damageBonus}` : '',
     i.reach ? `Melee reach ${i.reach}` : "",
     i.lightSource ? `Light radius ${i.lightSource.radius}` : "",
     i.fire ? "Ignites enemies and trees · melts ice" : "",
@@ -1290,6 +1296,8 @@ export function itemStats(id) {
     i.maxHp ? `Health +${i.maxHp}` : '',
     i.maxMana ? `Mana +${i.maxMana}` : '',
     i.manaRegen ? `Mana regen +${i.manaRegen}/sec` : '',
+    i.hpRegen ? `Health regen +${i.hpRegen}/sec` : '',
+    i.speedBonus ? `Move speed +${Math.round(i.speedBonus*100)}%` : '',
     socketCount(id) ? `${socketCount(id)} trinket socket${socketCount(id)>1?'s':''}` : '',
     i.punch ? `Fists +${i.punch}` : "",
     i.magnet ? `Loot reach +${i.magnet}` : "",

@@ -16,7 +16,9 @@ function Read-WildboundDesktopBuild {
   }
 
   $version = $null
-  if ([string]$manifest.version -notmatch '^\d+\.\d+\.\d+$' -or
+  if ([string]$manifest.version -match '^alphav0\.([1-9]\d{0,4})$') {
+    $version = [version]::new(65536, 0, [int]$Matches[1])
+  } elseif ([string]$manifest.version -notmatch '^\d+\.\d+\.\d+$' -or
       -not [version]::TryParse([string]$manifest.version, [ref]$version)) {
     return
   }
@@ -51,7 +53,7 @@ function Get-WildboundDesktopBuild {
 
   $sourceVersion = [string](Get-Content -Raw -LiteralPath (Join-Path $Root 'package.json') | ConvertFrom-Json).version
   $selected = Get-ChildItem -LiteralPath $dist -Directory -ErrorAction SilentlyContinue |
-    Where-Object { $_.Name -match '^\d+\.\d+\.\d+$' -or $_.Name -like "$sourceVersion-*" -or
+    Where-Object { $_.Name -match '^(?:\d+\.\d+\.\d+|alphav0\.[1-9]\d{0,4})$' -or $_.Name -like "$sourceVersion-*" -or
       ($Preview -and $_.Name -like 'night-hunt-*') } |
     ForEach-Object { Read-WildboundDesktopBuild -Directory (Join-Path $_.FullName 'Wildbound-win32-x64') } |
     Where-Object { $_.SourceVersion -eq $sourceVersion -and [string]$_.Manifest.sourceCommit -eq $commit -and

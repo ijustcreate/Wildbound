@@ -28,7 +28,7 @@ export function mountCampSettings(dialog,{mapping,defaults,onMapping,promptsChan
     }
     control.focus();
   };
-  for(const control of dialog.querySelectorAll('.settings-panel:not(#settings-explorer) select,.settings-panel input[type=range]')){
+  for(const control of dialog.querySelectorAll('.settings-panel select,.settings-panel input[type=range]')){
     if(control.id==='music-track'||control.closest('#player-mappings'))continue;
     const range=control.type==='range',wrapper=document.createElement('div');wrapper.className=range?'camp-range':'camp-select';
     control.before(wrapper);wrapper.append(control);

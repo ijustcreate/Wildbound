@@ -76,12 +76,12 @@ export function skullRockShoreDepth(wx,wy) {
  return margin<=0 && margin>-shoreDepth ? -margin/shoreDepth : null;
 }
 
-export function skullRockBlocked(wx,wy,radius=8) {
+export function skullRockBlocked(wx,wy,radius=8,overSmallRock=false) {
  const dx=wx-x,dy=wy-y;
  if (dx < -312-radius || dx > 302+radius || dy < -248-radius || dy > 218+radius) return false;
  if (inside(dx,dy,grotto) && edgeDistance(dx,dy,grotto)>=radius) return false;
  if (inside(dx,dy,rock) || edgeDistance(dx,dy,rock)<radius) return true;
- return outcrops.some(stone=>((dx-stone.x)/(stone.w*.44+radius))**2+((dy-stone.y)/(stone.w*.23+radius))**2<1);
+ return !overSmallRock&&outcrops.some(stone=>((dx-stone.x)/(stone.w*.44+radius))**2+((dy-stone.y)/(stone.w*.23+radius))**2<1);
 }
 
 const extent={left:-356,top:-371,right:328,bottom:258};

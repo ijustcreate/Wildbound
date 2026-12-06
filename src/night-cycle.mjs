@@ -255,7 +255,7 @@ export function rewardNightHunts(g) {
     if(result.rewarded)continue;
     result.rewarded=true;
     for(const p of g.players)p.coins=(p.coins||0)+20;
-    g.message(result.status==='killed'?'Hunter defeated. His equipment is yours to collect.':'The hunter withdraws. You survived the two-minute hunt.');
+    g.message(result.status==='killed'?'Hunter defeated. His equipment is yours to collect.':'The Hunter: “Good sport.” You survived the two-minute hunt.');
     g.onSound('win');g.persist();
   }
 }

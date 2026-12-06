@@ -17,7 +17,7 @@ const captainRig=e=>e?.kind==='oathless_captain'||e?.villagerId==='april';
 const scoobyBiteContact = .52, groundStrikeRecovery = .24;
 
 function targetsFor(game,follower,owner){
- return (game.enemies||[]).filter(e=>e!==follower&&e.hp>0&&!e.defeated&&!e.practiceTarget&&
+ return (game.enemies||[]).filter(e=>e!==follower&&e.hp>0&&!e.defeated&&!e.practiceTarget&&!e.smokeMonsterRole&&
   e.faction!=='ally'&&(e.faction!=='neutral'||PEACEFUL_FAUNA_KINDS.includes(e.kind))&&owner?.id!==e.id&&
   (follower.kind!=='scooby_doo'||samePirateCombatFloor(owner||follower,e)));
 }

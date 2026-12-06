@@ -37,7 +37,7 @@ function tickFriendly(g,e,dt,cfg){
  const beh=cfg?.behaviors||{};
  let target=null,nearest=Infinity;
  if(!e.holidayReindeer&&(!owner||distance(e,owner)<280))for(const q of g.enemies){
-  if(q===e||q.hp<=0||q.defeated||q.practiceTarget||['ally','neutral'].includes(q.faction)||['ally','neutral'].includes(creatures[q.kind]?.faction))continue;
+  if(q===e||q.hp<=0||q.defeated||q.practiceTarget||q.smokeMonsterRole||['ally','neutral'].includes(q.faction)||['ally','neutral'].includes(creatures[q.kind]?.faction))continue;
   if(owner&&distance(owner,q)>220)continue;
   const d=distance(e,q);if(d<nearest){nearest=d;target=q;}
  }

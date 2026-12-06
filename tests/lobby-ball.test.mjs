@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {LobbyFireplaceBall,LOBBY_BALL_SPAWN} from '../src/lobby-fireplace-ball.mjs';
+import {LobbyFireplaceBall,LOBBY_BALL_SPAWN,LOBBY_FIREPLACE_GOAL} from '../src/lobby-fireplace-ball.mjs';
 import {LobbyPractice} from '../src/lobby-practice.mjs';
 import {damageEnemy} from '../src/enemy-damage.mjs';
 
@@ -77,4 +77,19 @@ test('ordinary kick still scores without damage and puts the ball back in play a
  assert.equal(ball.lit,true);
  assert.equal(ball.y,LOBBY_BALL_SPAWN.y);
  assert.ok(game.enemies.includes(ball));
+});
+
+test('fireplace collision follows both stone jambs and leaves the recessed opening clear',()=>{
+ const {game,ball,player}=fixture();
+ const {x,y,halfWidth}=LOBBY_FIREPLACE_GOAL;
+ for(const side of [-1,1]){
+  const jambX=x+side*(halfWidth+6);
+  assert.equal(game.blocked(jambX,y,4),true);
+  assert.equal(game.blocked(jambX,y+8,4),false);
+  Object.assign(player,{x:jambX,y:y+28});
+  game.moveActor(player,0,-40);
+  assert.ok(player.y>y,'The player stops at the front of the masonry');
+ }
+ assert.equal(game.blocked(x,y,ball.hitRadius),false,'The ball can reach the goal line');
+ assert.equal(game.blocked(x,y-8,ball.hitRadius),true,'The back of the fireplace stays solid');
 });

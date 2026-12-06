@@ -3,8 +3,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { reserveBuildVersion } = require('./build-version.cjs');
-const { desktopRelease } = require('../desktop-release.cjs');
+const { alphaNumber, reserveBuildVersion } = require('./build-version.cjs');
+const { desktopRelease, selectedBuildIcon } = require('../desktop-release.cjs');
 const root = path.resolve(__dirname, '..');
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 
@@ -15,12 +15,12 @@ async function buildDesktop() {
   const sourceDirty = Boolean(git('status', '--porcelain'));
   const preview = process.argv.includes('--preview');
   const version = reserveBuildVersion(root, sourceVersion);
-  const release = desktopRelease(version);
+  const release = desktopRelease(version,selectedBuildIcon(root));
   const packages = await packager({
     tmpdir: fs.mkdtempSync(path.join(os.tmpdir(), 'wildbound-worlds-package-')),
     dir: root,
     out: path.join(root, 'dist', version),
-    appVersion: version,
+    appVersion: `0.${alphaNumber(version)}.0`,
     name: 'Wildbound',
     icon: path.join(root, 'assets', release.icon),
     ...(release.name && { win32metadata: { ProductName: release.name, FileDescription: release.name } }),
@@ -72,6 +72,9 @@ async function buildDesktop() {
     ...(release.name && { releaseName: release.name, shortcutName: release.shortcutName }),
   };
   for (const packageDir of packages) {
+    const runtimePackage=path.join(packageDir,'resources','app','package.json');
+    const runtimeMetadata=JSON.parse(fs.readFileSync(runtimePackage,'utf8'));
+    fs.writeFileSync(runtimePackage,JSON.stringify({...runtimeMetadata,version},null,2)+'\n');
     const manifest = path.join(packageDir, 'wildbound-build.json');
     fs.writeFileSync(manifest + '.tmp', JSON.stringify(build, null, 2) + '\n');
     fs.renameSync(manifest + '.tmp', manifest);

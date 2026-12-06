@@ -1,8 +1,8 @@
 export const REED_SHARKS = Object.freeze({
- reed_shark_mako: { name:'Mako Reed Shark', hp:58, speed:73, damage:10, size:43, radius:10, style:'mako' },
- reed_shark_leopard: { name:'Leopard Reed Shark', hp:48, speed:59, damage:9, size:42, radius:10, style:'leopard' },
- reed_shark_white: { name:'Great White Reed Shark', hp:178, speed:63, damage:21, size:63, radius:17, style:'white' },
- reed_shark_streamer: { name:'Streamer Reed Shark', hp:52, speed:65, damage:10, size:36, radius:9, style:'streamer' },
+ reed_shark_mako: { name:'Mako Reed Shark', hp:58, speed:73, damage:10, size:32, radius:10, style:'mako' },
+ reed_shark_leopard: { name:'Leopard Reed Shark', hp:48, speed:59, damage:9, size:30, radius:10, style:'leopard' },
+ reed_shark_white: { name:'Great White Reed Shark', hp:178, speed:63, damage:21, size:46, radius:17, style:'white' },
+ reed_shark_streamer: { name:'Streamer Reed Shark', hp:52, speed:65, damage:10, size:24, radius:9, style:'streamer' },
 });
 
 export const reedShark = kind => Object.hasOwn(REED_SHARKS,kind) ? REED_SHARKS[kind] : null;

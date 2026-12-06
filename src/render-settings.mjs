@@ -1,11 +1,3 @@
-const resolutionKey='wildbound-reduced-world-resolution';
-export function worldPixelScale(){
-  try{return globalThis.localStorage?.getItem(resolutionKey)==='on'?1.5:2;}catch{return 2;}
-}
-export function setReducedWorldResolution(enabled){
-  try{globalThis.localStorage?.setItem(resolutionKey,enabled?'on':'off');}catch{}
-  return enabled?1.5:2;
-}
 export const PLAYER_RENDER_SIZE = 43;
 export const WALK_ZOOM = 1;
 export function playCameraZoom(players, fit=Infinity, pitch=false){

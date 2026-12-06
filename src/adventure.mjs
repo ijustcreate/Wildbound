@@ -110,7 +110,7 @@ import {chargedProjectileRange,arrowFlightGravity,arrowBeyondWorld,chargedSpellD
 import {finishMagicBolt} from './magic-bolt-effects.mjs';
 import {hunterPets} from './hunter-pets.mjs';
 import {SCOOBY_SNACK,SCOOBY_WHISTLE,offerScoobySnack,useScoobyWhistle} from './scooby-pet.mjs';
-import {SKILLS,SCROLL_BOSSES,skillAvailable,skillScrollId} from './field-skills.mjs';
+import {SKILLS,SCROLL_BOSSES,skillAvailable,skillRank,skillScrollId} from './field-skills.mjs';
 import {hasAimWeapon, updateAimFacing,updateBowAimBlend} from './ranged-aim.mjs';
 import {damageEnemy} from './enemy-damage.mjs';
 import {isPatronusWand,patronusOnWandHit} from './patronus.mjs';
@@ -157,6 +157,8 @@ import { lootSpot } from "./item-art.mjs";
 import { rules, creatures } from "./definitions.mjs";
 import { generateWorld } from "./world.mjs";
 import {rollProgressionGear} from './loot-progression.mjs';
+import {enemyThreat,rollEnemySetGear} from './enemy-gear-rewards.mjs';
+import {SAFARI_HUNTER_SET,WARLOCK_EQUIPMENT} from './items.mjs';
 import {
   ITEMS,
   moveInventoryItem,
@@ -1465,7 +1467,7 @@ export const adventureMethods = {
 
 
         if (!this.openingBoard&&i.attack&&!p.swimming&&!p.doodadAttackConsumed&&!p.ui){
-          p.charge = Math.min(1.2, (p.charge || 0) + dt*(1+(itemKind(p.equipment?.hand1)==='bow'?stat(p,'bowDrawSpeed'):0)));
+          p.charge = Math.min(1.2, (p.charge || 0) + dt*(1+(itemKind(p.equipment?.hand1)==='bow'?stat(p,'bowDrawSpeed')+.12*skillRank(p,'steady_hand'):0)));
           const controlled=controlledFollower(this,p);
           const feline=FELINE_CONTROL_KINDS.has(controlled?.kind);
           p.pounceAimActive=!!(feline&&p.bowAiming);
@@ -1915,33 +1917,32 @@ export const adventureMethods = {
     const drop = (...args) => {
       if (this.random() < 0.1) this.dropLoot(...args);
     };
-    const cfg = creatures[e.kind], difficulty = cfg?.stats?.hp || e.maxHp || 20;
-    if (e.kind === 'necromancer') {
-      const worn=[...new Set(Object.values(e.equipment||{}))].filter(type=>type&&type!=='occupied'&&ITEMS[type]?.warlockGear);
-      for(const [i,type] of worn.entries())this.dropLoot(e.x+(i%3-1)*20,e.y+Math.floor(i/3)*20,type,1,'Warlock equipment',true);
-    }
-    if (e.kind === 'necromancer') {
-      const settings = {...(cfg.necromancerLoot || {}), ...(e.necromancerLoot || {})};
-      const pieces = Array.isArray(settings.pieces) ? settings.pieces.filter(type => ITEMS[type]) : [];
-      const ownedBy = type => this.players.some(p => Object.values(p.equipment || {}).includes(type) || (p.inventory || []).some(i => i?.type === type && i.qty > 0));
-      for (const player of this.players) {
-        const missing = pieces.filter(type => !Object.values(player.equipment || {}).includes(type) && !(player.inventory || []).some(i => i?.type === type && i.qty > 0));
-        if (!missing.length) continue;
-        const type = missing[Math.floor(this.random() * missing.length)];
-        const chance = ownedBy(type) ? Number(settings.sharedPieceChance ?? .25) : Number(settings.chance ?? 1);
-        if (this.random() < Math.max(0, Math.min(1, chance))) this.dropLoot(e.x + (this.random()-.5)*32, e.y + (this.random()-.5)*32, type, 1, 'Necromancer set piece', true);
-      }
+    const scavenger=Math.max(0,...this.players.map(player=>skillRank(player,'scavenger')));
+    const material=(...args)=>{if(this.random()<.1*(1+.25*scavenger))this.dropLoot(...args);};
+    const cfg=creatures[e.kind],{threat:difficulty,boss:bossReward}=enemyThreat(e,cfg?.stats);
+    let gearPool=cfg?.gearRewardPool;
+    if(e.kind==='necromancer'){
+      const pieces=e.necromancerLoot?.pieces??cfg.necromancerLoot?.pieces??[];
+      gearPool={items:[...Object.values(WARLOCK_EQUIPMENT),...pieces],source:'Necromancer gear'};
     }
     if(e.kind==='hunter') {
-      const worn=[...new Set(Object.values(e.equipment||{}))].filter(type=>ITEMS[type]?.slot);
-      for(const [i,type] of worn.entries())this.dropLoot(e.x+(i%3-1)*22,e.y+Math.floor(i/3)*22,type,1,'Hunter equipment',true);
+      gearPool={items:[...Object.values(SAFARI_HUNTER_SET),'rifle'],source:'Hunter equipment'};
       this.dropLoot(e.x,e.y+60,'cartridge',12,'Hunter ammunition',true);
+    }
+    if(e.kind==='skeleton_boss')gearPool={items:['moon_blade','moon_shield','moon_circlet'],source:'Bone king equipment'};
+    if(e.kind==='krampus')gearPool={items:['krampus_whip'],source:'Krampus drop'};
+    const lootDrops=cfg?.lootDrops||[];
+    const guaranteedGear=lootDrops.filter(entry=>ITEMS[entry.item]?.slot&&Number(entry.chance??100)>=100&&this.lootConditionMet(entry.condition));
+    if(guaranteedGear.length>1&&!gearPool)gearPool={items:guaranteedGear.map(entry=>entry.item),source:guaranteedGear[0].source};
+    if(gearPool){
+      const gear=rollEnemySetGear(this.players,gearPool.items,this.random,gearPool.chance);
+      for(const [i,type] of gear.entries())
+        this.dropLoot(e.x+(i%3-1)*22,e.y+Math.floor(i/3)*22,type,1,gearPool.source||'Enemy equipment',true);
     }
     const xpValue = e.kind === "skeleton" ? 10 : Math.max(4, Math.min(80, Math.round(difficulty / 5)));
     this.dropXP(e.x, e.y, xpValue);
-    const bossReward=!!(e.boss||e.kind==='skeleton_boss');
     const gearChance=bossReward ? .1 : difficulty>=180 ? .08 : difficulty>=95 ? .055 : .04;
-    if (this.random() < gearChance) {
+    if (!gearPool && this.random() < gearChance) {
       const biome=e.wildSpawnBiome==='jungle'?'temple':e.wildSpawnBiome||this.generatedEnvironment;
       const type=rollProgressionGear(this.random,{biome,party:this.players,threat:difficulty,boss:bossReward});
       if(type)this.dropLoot(e.x+24,e.y,type,1,bossReward?'Boss equipment':'Enemy equipment',bossReward);
@@ -1950,35 +1951,27 @@ export const adventureMethods = {
       drop(e.x - 18, e.y + 12, rollRelic(this.random), 1, "Relic");
     const config = creatures[e.kind];
     if(this.random()<.1){const n=this.random();drop(e.x+12,e.y+12,n<.65?'azure_bead':n<.92?'moon_prism':'starheart',1,'Mana trinket');}
-    const lootDrops = config?.lootDrops || [];
     for (const entry of lootDrops) {
       if (!entry?.item || !this.lootConditionMet(entry.condition)) continue;
+      if(gearPool&&(gearPool.items.includes(entry.item)||guaranteedGear.includes(entry)))continue;
       if (this.random() >= Math.max(0, Math.min(100, Number(entry.chance ?? 100))) / 100) continue;
       this.dropLoot(e.x, e.y, entry.item, Math.max(1, Number(entry.qty) || 1), entry.source || "Enemy drop", !!entry.manualPickup);
     }
-    const gearPool=config?.gearRewardPool;
-    if(gearPool?.items?.length&&this.random()<Math.max(0,Math.min(1,Number(gearPool.chance??1)))){
-      const missing=gearPool.items.filter(type=>ITEMS[type]?.slot&&!this.players.some(player=>
-        Object.values(player.equipment||{}).includes(type)||(player.inventory||[]).some(item=>item?.type===type&&item.qty>0)));
-      if(missing.length){const type=missing[Math.min(missing.length-1,Math.floor(this.random()*missing.length))];
-        this.dropLoot(e.x+18,e.y+18,type,1,gearPool.source||'Regional equipment cache',true);}
-    }
     if (
-      !lootDrops.length && (config?.dropType || e.frostMage) &&
+      !gearPool && !lootDrops.length && (config?.dropType || e.frostMage) &&
       ITEMS[config.dropType]?.rarity !== "legendary" &&
       this.random() < (config.stats.dropChance ?? 1)
     )
       drop(e.x, e.y, e.frostMage ? "ice_wand" : config.dropType, 1, "Enemy drop");
     if (e.kind === "skeleton") drop(e.x, e.y, "sword", 1, "Skeleton drop");
-    if (e.kind === "krampus") this.dropLoot(e.x, e.y, "krampus_whip", 1, "Krampus drop", true);
     if (["skeleton", "skeleton_unarmed", "skeleton_boss", "skeleton_wizard", "frost_skeleton_mage"].includes(e.kind))
-      drop(e.x - 12, e.y + 8, "bone_shard", e.kind === "skeleton_boss" ? 3 : 1, "Skeleton remains");
+      material(e.x - 12, e.y + 8, "bone_shard", e.kind === "skeleton_boss" ? 3 : 1, "Skeleton remains");
     if (e.kind === "golem")
       this.dropLoot(e.x, e.y, "golem_core", 1, "Golem core", true);
     if (["spider", "baby_spider"].includes(e.kind))
-      drop(e.x, e.y + 8, "web_silk", 1, "Spider silk");
+      material(e.x, e.y + 8, "web_silk", 1, "Spider silk");
     if (["lion", "tiger", "panther", "white_lion", "snow_leopard", "wolf", "boar"].includes(e.kind))
-      drop(e.x, e.y + 8, "beast_fang", 1, "Beast remains");
+      material(e.x, e.y + 8, "beast_fang", 1, "Beast remains");
     if (e.lanternBearer)
       this.dropLoot(e.x, e.y - 18, "lantern", 1, "Skeleton lantern", true);
     if (e.kind === "archer") {
@@ -1988,9 +1981,6 @@ export const adventureMethods = {
       const remaining=enemyQuiver(e);
       if(remaining>0)arrowDrop(this,{x:e.x,y:e.y,type:'arrow'},remaining,'Enemy quiver');e.arrowsLeft=0;delete e.iceArrowsLeft;
     }
-    if (e.kind === "skeleton_boss")
-      for (const type of ["moon_blade", "moon_shield", "moon_circlet"])
-        drop(e.x, e.y, type, 1, "Bone king equipment");
     if (this.random() < 0.35 || e.kind === "golem")
       drop(e.x - 15, e.y, "potion", 1, "Enemy drop");
     if (this.random() < 0.3)

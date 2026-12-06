@@ -104,7 +104,7 @@ app.whenReady().then(async () => {
   const version = app.getVersion();
   const release = desktopRelease(version);
   const shortcutIcons = process.platform === 'win32' && app.isPackaged && !preview && !testMode
-    ? desktopShortcutIcons({ version, exe: app.getPath('exe'), appPath: app.getAppPath(), desktop: app.getPath('desktop'), shell })
+    ? desktopShortcutIcons({ version, exe: app.getPath('exe'), appPath: app.getAppPath(), desktop: app.getPath('desktop'), appData:app.getPath('appData'), shell })
     : null;
   window = new BrowserWindow({
     width: 1440,

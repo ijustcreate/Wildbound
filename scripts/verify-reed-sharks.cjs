@@ -27,11 +27,11 @@ app.whenReady().then(async()=>{
 async function verify(){
  await wildboundBoot.ready;
  const sources=['core','wild-lands','wild-lands-world','railway-stream','render','rig-subjects','reed-shark-data','wild-biome-spawns','reed-shark-motion',
-  'reed-shark-encounters','definitions','player-motion','project-rigs','player-studio','render-order','enemy-damage'];
+  'reed-shark-encounters','definitions','player-motion','project-rigs','player-studio','render-order','enemy-damage','designer','enemy-telegraphs','wild-homestead-layout'];
  const [
-  {Game},{enterWildLands},{switchWildLandsLayer,wildLandsSurfaceAt},{stopRailwayStream},{Renderer},{rigSubject},
-  {REED_SHARK_HABITATS,reedShark},{tickWildBiomeSpawns,recordWildBiomeDefeat},{validateReedSharkMotion,drawReedSharkFinTip},
-  {reedSharkCover,reedSharkScale},{definitionPack,applyDefinitions},{poseAt},{rigPack},{RigStudio},{captureLayers,capturedLayers,releaseLayers},{damageEnemy},
+  {Game,EVENTS},{enterWildLands},{switchWildLandsLayer,wildLandsSurfaceAt},{stopRailwayStream},{Renderer},{rigSubject},
+  {REED_SHARK_HABITATS,reedShark},{tickWildBiomeSpawns,recordWildBiomeDefeat},{validateReedSharkMotion},
+  {reedSharkScale},{definitionPack,applyDefinitions},{poseAt},{rigPack},{RigStudio},{captureLayers,capturedLayers,releaseLayers},{damageEnemy},{Designer},{enemyTelegraph},{wildHomestead},
  ]=await Promise.all(sources.map(name=>import('./src/'+name+'.mjs')));
  const images={},report=[],assets=wildboundPolishTest.assets;
  const check=(ok,label)=>{if(!ok)throw Error(label);report.push(label);};
@@ -59,16 +59,34 @@ async function verify(){
   ctx.drawImage(canvas,(canvas.width-w)/2,(canvas.height-h)/2,w,h,0,0,w,h);
   return output.toDataURL();
  }
+ const baseSizes=Object.fromEntries(REED_SHARK_HABITATS.map(({kind})=>[kind,reedSharkScale({kind})]));
+ const greatest=baseSizes.reed_shark_white,smallest=baseSizes.reed_shark_streamer;
+ const otherSizes=Object.entries(baseSizes).filter(([kind])=>kind!=='reed_shark_white').map(([,size])=>size);
+ check(greatest>Math.max(...otherSizes)*1.15,'The Great White is larger than every other variant, including matriarchs');
+ check(smallest*1.15<Math.min(...otherSizes.filter(size=>size!==smallest)),'Even a Streamer matriarch is smaller than the other varieties');
  const summary=[],studio=new RigStudio(()=>{});
  const figure=document.createElement('canvas');figure.width=960;figure.height=580;
  const pen=figure.getContext('2d');pen.fillStyle='#3f4747';pen.fillRect(0,0,960,580);
- const poseBoard=document.createElement('canvas');poseBoard.width=866;poseBoard.height=520;
- const posePen=poseBoard.getContext('2d');posePen.fillStyle='#3f4747';posePen.fillRect(0,0,866,520);
- const actions=[['idle',0],['walk',0],['walk',4],['walk',8],['run',5],['bite',6],['death',10]];
+ const poseBoard=document.createElement('canvas');poseBoard.width=1320;poseBoard.height=520;
+ const posePen=poseBoard.getContext('2d');posePen.fillStyle='#3f4747';posePen.fillRect(0,0,poseBoard.width,poseBoard.height);
+ const actions=[['idle',0],['walk',4],['run',5],['swim',3],['swim',8],['jump',7],['windup',8],['pounce',4],['recover',2],['hurt',4],['death',10]];
  posePen.font='15px sans-serif';posePen.fillStyle='#efe3bf';
  for(const [i,[action,frame]] of actions.entries())posePen.fillText(action+' '+frame,20+i*120,24);
  const motions=definitionPack();
  const definitions=rigPack();
+ const panel=new Designer(assets,EVENTS,{},()=>{});
+ panel.kind=REED_SHARK_HABITATS[0].kind;
+ panel.tab='Creature';
+ panel.open();
+ const picker=Array.from(panel.dialog.querySelectorAll('label')).find(label=>label.textContent.trimStart().startsWith('Preview action'))?.querySelector('select');
+ check(['run','swim','jump','pounce','hurt'].every(action=>Array.from(picker?.options||[]).some(option=>option.value===action)),
+  'Creature Preview action exposes the Reed Shark animation set');
+ picker.value='idle';picker.onchange();panel.animate(.21);
+ const idlePreview=panel.canvas.toDataURL();
+ picker.value='pounce';picker.onchange();
+ panel.animate(.21);
+ check(panel.action==='pounce'&&panel.canvas.toDataURL()!==idlePreview,'Creature preview plays Pounce');
+ panel.dialog.close();panel.dialog.remove();
  for(const [index,field] of REED_SHARK_HABITATS.entries()){
   if(field.room) switchWildLandsLayer(g,field.room);
   else if(t.design.activeRoom)switchWildLandsLayer(g,null);
@@ -78,6 +96,8 @@ async function verify(){
   const rig=rigSubject(field.kind);
   await studio.setSubject(field.kind);
   check(studio.subject===field.kind&&studio.clip==='walk',field.name+' can be selected in Rig Studio');
+  check(['run','swim','swim_idle','jump','windup','pounce','recover','hurt'].every(action=>studio.model.clips[action]),
+   field.name+' exposes the new editable clips in Rig Studio');
   captureLayers(rig.data);
   rig.draw(pen,{kind:field.kind,hp:100,faceX:-1,faceY:0},0);
   releaseLayers(rig.data);
@@ -99,10 +119,6 @@ async function verify(){
    finPen.setTransform(1,0,0,1,90,120);rig.draw(finPen,actor,0,noFin);
    check(headTop+8<=firstLine(rgba()),field.name+' visibly raises its '+facing+' fin above the body');
    finPen.resetTransform();finPen.clearRect(0,0,180,160);
-   drawReedSharkFinTip(finPen,actor,0,reedSharkScale(actor)/48,9);
-   const tipPixels=rgba().filter((v,i)=>i%4===3&&v>0).length;
-   check(tipPixels>=12,field.name+' '+facing+' fin tip remains visible in crop cover');
-   finPen.clearRect(0,0,180,160);
   }
   check(!!rig&&validateReedSharkMotion(field.kind,rig.data)&&definitions[field.kind],field.name+' has an editable saved rig');
   check(Object.keys(rig.data.joints).filter(k=>/^frontPaw|^rearPaw/.test(k)).length===3&&
@@ -130,8 +146,33 @@ async function verify(){
   draw(field,t.time);
   const cropProps=g.scenery.filter(prop=>prop.cropField===field.id);
   check(t.shaderGrass&&renderer.railwayGrass.gl.getError()===0&&cropProps.length>25,field.name+' rendered its crop through WebGL');
-  check(school.some(a=>reedSharkCover(g,a)),field.name+' conceals live patrolling sharks');
   images[field.id]=crop(field);
+  const tracked=school.reduce((closest,actor)=>Math.hypot(actor.x-field.x,actor.y-field.y)<
+   Math.hypot(closest.x-field.x,closest.y-field.y)?actor:closest);
+  const savedPose={x:tracked.x,y:tracked.y,state:tracked.state,attack:tracked.attack};
+  const drawActor=renderer.animator.draw;
+  let calls=[];
+  renderer.animator.draw=function(ctx,actor,time,size){
+   if(actor.id===tracked.id)calls.push(size);
+   return drawActor.call(this,ctx,actor,time,size);
+  };
+  try{
+   const views=[
+    {name:'patrolling inside',x:tracked.x,y:tracked.y,state:'patrol',attack:0},
+    {name:'biting inside',x:tracked.x,y:tracked.y,state:'windup',attack:0},
+    {name:'pursuing outside',x:field.x+field.w/2+55,y:field.y,state:'hunt',attack:0},
+   ];
+   for(const {name,...pose} of views){
+    Object.assign(tracked,pose);
+    calls=[];
+    draw(tracked,t.time);
+    check(calls.length>0&&calls.every(size=>size===reedSharkScale(tracked)),
+     field.name+' draws the full rig at the same size when '+name);
+   }
+  }finally{
+   renderer.animator.draw=drawActor;
+   Object.assign(tracked,savedPose);
+  }
   if(field.crop==='reedgrass'||field.crop==='cavegrass'){
    const height=(band)=>cropProps.filter(prop=>prop.cropBorder===band).map(prop=>prop.size);
    const short=height('short'),medium=height('medium'),tall=height(undefined);
@@ -175,11 +216,29 @@ async function verify(){
   summary.push({field:field.name,crop:field.crop,room:field.room,count,leaders:leaders.length,crops:cropProps.length});
   const victim=school[0];
   const hp=p.hp;p.invuln=0;
-  Object.assign(p,{x:victim.x+reedShark(victim.kind).radius+9,y:victim.y,jumpHeight:0});
+  Object.assign(p,{x:victim.x+reedShark(victim.kind).radius+21,y:victim.y,jumpHeight:0});
   Object.assign(victim,{cooldown:0,state:'idle'});
   for(const other of school.slice(1))other.frozen=3;
-  for(let n=0;n<28;n++){g.time+=.034;t.time+=.034;g.tickCombatActors(.034);}
-  check(p.hp<hp,field.name+' landed its telegraphed bite');
+  let tell=false,airborne=false,landed=false,apex=0;
+  const launchX=victim.x;
+  for(let n=0;n<43;n++){
+   g.time+=.034;t.time+=.034;g.tickCombatActors(.034);
+   if(victim.state==='windup'){
+    const zone=enemyTelegraph(victim);
+    tell ||= zone?.shape==='circle'&&zone.x>launchX;
+   }
+   if(victim.state==='charge'&&victim.jumpHeight>apex){
+    apex=victim.jumpHeight;
+    airborne=true;
+    if(field.crop==='reedgrass'){
+     draw({x:victim.x,y:victim.y},t.time);
+     images['mako-pounce']=crop(field,590,330);
+    }
+   }
+   if(airborne&&victim.state==='recover'&&victim.jumpHeight===0&&victim.x>launchX+5)landed=true;
+  }
+  check(tell&&airborne&&landed&&p.hp<hp,field.name+' telegraphs, leaps forward, lands a hit, and recovers '+
+   JSON.stringify({tell,airborne,landed,apex,damage:hp-p.hp,state:victim.state,travel:victim.x-launchX}));
   p.hp=hp;
   if(field.crop==='reedgrass'){
    const lane=[
@@ -193,7 +252,7 @@ async function verify(){
    const tick=(count=1)=>{for(let n=0;n<count;n++){g.time+=1/30;t.time+=1/30;g.tickCombatActors(1/30);}};
    for(const other of school.slice(1))other.frozen=30;
    Object.assign(victim,along(lane.edge-35),{state:'patrol',attack:0,cooldown:0,reedSharkTarget:null,
-    reedSharkReturning:false,reedSharkRearmAt:0,enemyFlinchUntil:0,poseTime:null});
+    reedSharkReturning:false,reedSharkRearmAt:0,enemyFlinchUntil:0,poseTime:null,reedPounce:null,jumpHeight:0});
    Object.assign(p,along(lane.edge+40),{invuln:0,jumpHeight:0});
    tick();
    check(victim.reedSharkTarget==null,'An unprovoked Mako stays in the field when the player is outside its notice verge');
@@ -205,7 +264,7 @@ async function verify(){
     tick();
    }
    for(let i=0;i<125&&p.hp===hp;i++)tick();
-   check(progress(victim)>lane.edge+34&&p.hp<hp,'The Mako runs out of the grass and bites the fleeing player');
+   check(progress(victim)>lane.edge+34&&p.hp<hp,'The Mako runs out of the grass and pounces on the fleeing player');
    draw({x:(victim.x+p.x)/2,y:(victim.y+p.y)/2},t.time);
    images['mako-outside-chase']=crop(field,650,370);
    p.hp=hp;p.invuln=20;
@@ -228,6 +287,32 @@ async function verify(){
   check(g.enemies.filter(a=>a.wildSpawnKey===victim.wildSpawnKey&&a.hp>0).length===0&&t.wildBiomeSpawns[victim.wildSpawnKey].defeatedAt===before,
    field.name+' respects the defeated member’s regrowth timer');
  }
+ switchWildLandsLayer(g,null);
+ t.preparing=false;t.streamDisabled=true;
+ g.enemies=[];
+ Object.assign(p,{x:12800,y:2600,swimming:false,trainRide:null,room:null});
+ for(let i=0;i<18;i++){t.time+=.36;tickWildBiomeSpawns(g);}
+ const snakes=g.enemies.filter(actor=>actor.kind==='anaconda'&&actor.hp>0);
+ check(snakes.length===1&&snakes[0].wildSpawnBiome==='swamp','Wild Lands wakes one Anaconda in the Bayou');
+ draw(snakes[0],t.time);
+ images['bayou-anaconda']=crop(snakes[0]);
+ const home=wildHomestead(t.design),pool=home.pools[0];
+ check(home.board&&home.furniture.some(asset=>asset.id==='homestead:board-rug'&&asset.x<home.board.x&&
+  asset.y<home.board.y&&asset.x+asset.w>home.board.x+home.board.w),'The game renders the Homestead board on its woven rug');
+ const boardCenter={x:home.board.x+home.board.w/2,y:home.board.y+home.board.h/2};
+ Object.assign(p,{x:boardCenter.x,y:home.board.y+home.board.h+26});
+ draw(boardCenter,t.time);
+ images['homestead-board-rug']=crop(boardCenter,490,370);
+ g.enemies=[];
+ Object.assign(p,{x:pool.x-45,y:pool.y+32});
+ const pet=(id,kind,x)=>({id,kind,x,y:pool.y+2,hp:100,faceX:0,faceY:1});
+ p.hunterPet={...pet(901,'wolf',pool.x+36),hunterPet:true};
+ g.villageFollowers=[pet(902,'oathless_captain',pool.x+86)];
+ g.ghosts=[{...pet(903,'skeleton',pool.x+132),pet:true,ghost:true}];
+ draw({x:pool.x+pool.w/2,y:pool.y+25},t.time+.4);
+ check(renderer.waterInteractions.stats.kinds?.companion===3,
+  'The Homestead pool reflects the hunter pet, recruited companion, and skeleton pet');
+ images['homestead-pet-reflections']=crop(pool,590,345);
  applyDefinitions(structuredClone(motions),[],{});
  images['rig-facings']=figure.toDataURL();
  images['rig-actions']=poseBoard.toDataURL();

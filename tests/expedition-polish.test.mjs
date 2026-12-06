@@ -26,7 +26,7 @@ test('delayed kills resolve their original trial once, not the newest roll',()=>
 test('real spawning, save restoration and victory use clear credit; skipping awards no XP or gear',()=>{
  const g=make(),p=g.players[0];g.spawnEvent(0);assert.ok(g.expeditionTrials.entries.length);const before=p.xp;
  for(let i=0;i<20;i++)g.players[0].progress=i+28;
- g.completeVictory();assert.equal(p.xp,before);assert.equal(g.expeditionDebrief.cleared,0);assert.deepEqual(g.victoryRewards.map(i=>i.type),['trial_letter','arrow','fruit']);
+ g.completeVictory();assert.equal(p.xp,before);assert.equal(g.expeditionDebrief.cleared,0);assert.deepEqual(g.victoryRewards.map(i=>ITEMS[i.type].rarity),['common','rare','legendary']);
  const h=make();h.spawnEvent(0);for(const e of h.enemies.filter(e=>e.trialId)){e.hp=0;defeatTrialMember(h,e);}
  const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(h))));assert.deepEqual(trialSummary(restored),trialSummary(h));
  const old=JSON.parse(JSON.stringify(saveSession(h)));delete old.state.expeditionTrials;old.state.cleared=3;assert.equal(trialSummary(restoreSession(old)).score,3);

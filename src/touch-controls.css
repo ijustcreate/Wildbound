@@ -392,7 +392,7 @@ body.touch-input-enabled #settings-dialog :is(.settings-heading, .settings-tabs,
   min-height: 0;
 }
 body.touch-input-enabled #settings-dialog .settings-heading h2 { font-size: 24px; }
-body.touch-input-enabled #settings-dialog :is(.settings-mark, .settings-hint, .settings-tabs .settings-tab-icon) { display: none; }
+body.touch-input-enabled #settings-dialog :is(.settings-mark, .settings-hint) { display: none; }
 body.touch-input-enabled #settings-dialog .settings-tabs { gap: 6px; }
 body.touch-input-enabled #settings-dialog .settings-tabs button {
   flex: 1;
@@ -403,7 +403,6 @@ body.touch-input-enabled #settings-dialog .settings-tabs button {
   box-shadow: none;
   font: 700 14px/1.2 system-ui;
 }
-body.touch-input-enabled #settings-dialog .settings-tabs button .tab-name { display: inline; }
 body.touch-input-enabled #settings-dialog .settings-panels { padding: 4px 8px; touch-action: pan-y; }
 body.touch-input-enabled #settings-dialog .settings-panel { gap: 4px; }
 body.touch-input-enabled #settings-dialog :is(.panel-title, .camp-group-title, .field-label, .subtle, .check-row, .camp-inline-range, .camp-fullscreen) {
@@ -458,3 +457,27 @@ body.touch-input-enabled #board-panel:not(.board-sequence) #board-closeup {
   object-fit: contain;
 }
 body.touch-input-enabled[data-screen="play"] #play { height: 100dvh; }
+.inventory-storage-launch { min-height: 44px !important; }
+#web-map-button, #web-rotate[hidden] { display: none; }
+body.portrait-web-game #web-map-button {
+  display: block; position: fixed; right: max(12px,env(safe-area-inset-right)); top: max(52px,env(safe-area-inset-top));
+  min-width: 44px; min-height: 44px; z-index: 21;
+  color: #fff0cb; background: #1b3b31ee; border: 1px solid #c1a473; border-radius: 8px;
+  font: 650 12px system-ui; padding: 0 8px;
+}
+body.portrait-web-game.touch-input-playing #web-map-button {
+  top: calc(var(--touch-top) + 40px); right: calc(var(--touch-right) + 3 * (44px + var(--touch-gap)));
+}
+body.portrait-web-game:has(.hero-panel.inventory-workbench) #web-map-button { display: none; }
+#web-map-dialog { width: min(340px,calc(100dvw - 24px)); max-height: 92dvh; padding: 12px; color: #f4e3bb; background: #142b24; border: 2px solid #a79163; }
+#web-map-dialog::backdrop { background: #0a1615bf; }
+#web-map-dialog > div { display: flex; align-items: center; justify-content: space-between; }
+#web-map-dialog h2 { margin: 0; font: 700 20px Georgia,serif; }
+#web-map-dialog button { min-height: 44px; }
+#web-map-canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+body.web-landscape-blocked > :not(#web-rotate) { visibility: hidden !important; }
+#web-rotate:not([hidden]) {
+  position: fixed; inset: 0; z-index: 1000; display: grid; place-content: center; text-align: center; padding: 24px;
+  color: #fff0cb; background: #142b24; font: 16px system-ui;
+}
+#web-rotate strong { font: 700 28px Georgia,serif; }

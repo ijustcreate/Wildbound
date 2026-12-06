@@ -1,6 +1,5 @@
 const MODE_LABELS = [
-  ['final', 'Final Game', 'Begin together at the Homestead', 'Start together at the Homestead and let the board open the Wilds.'],
-  ['wild', 'Wildbound', 'A connected, evolving world', 'Start at Home and open portals to linked worlds.'],
+  ['final', 'Wildbound', 'Begin together at the Homestead', 'Start together at the Homestead and let the board open the Wilds.'],
   ['classic', 'Classic', 'A single destination', 'Start at the board in one destination.'],
   ['wilds', 'The Wilds', 'Explore on foot or by rail', 'Start a fresh expedition in the Homestead and explore on foot or by train.'],
 ];
@@ -63,7 +62,7 @@ export function buildExpeditionMenu({panel, member, player, game, select, mode, 
   const committedMap = options.find(option => option.value === select.value)?.value || 'forest';
   const continuingDraft = !!member.expeditionDraft;
   const draft = member.expeditionDraft ||= {
-    adventureMode: lobbyWildsChoice(game) ?? (game.houseWorldsEnabled ? 'wild' : 'classic'),
+    adventureMode: lobbyWildsChoice(game) ?? (game.houseWorldsEnabled ? 'final' : 'classic'),
     boundless: mode.value === 'boundless',
     map: committedMap,
   };
@@ -115,7 +114,7 @@ export function buildExpeditionMenu({panel, member, player, game, select, mode, 
   modeGroup.setAttribute('role', 'group');
   modeGroup.setAttribute('aria-label', 'Adventure mode');
   const modeOptions = new Map(MODE_LABELS.map(([kind, label, description, accessibleDetails]) => {
-    const control = button(`expedition-mode expedition-${kind}${kind === 'wild' ? ' wildbound-mode-choice' : ''}`, `${label}. ${accessibleDetails}`, () => {
+    const control = button(`expedition-mode expedition-${kind}`, `${label}. ${accessibleDetails}`, () => {
       draft.adventureMode = kind;
       update();
     }, modeGroup);
@@ -127,11 +126,7 @@ export function buildExpeditionMenu({panel, member, player, game, select, mode, 
       const art = node('canvas', 'expedition-crest', '', control);
       art.setAttribute('aria-hidden', 'true');
       if (kind === 'wilds') paintRailwayCrest(art);
-      else if (kind === 'final') paintFinalGameCrest(art);
-      else {
-        art.width = art.height = 64;
-        drawIcon(art.getContext('2d'), 'forest', 0, 0, 64);
-      }
+      else paintFinalGameCrest(art);
     }
     copy(control, label, description);
     node('span', 'expedition-check', '✓', control).setAttribute('aria-hidden', 'true');
@@ -209,7 +204,7 @@ export function buildExpeditionMenu({panel, member, player, game, select, mode, 
     toggle.hidden = starting.hidden = !classic;
     toggle.setAttribute('aria-checked', String(draft.boundless));
     toggleState.textContent = draft.boundless ? 'On' : 'Off';
-    panel.dataset.mapPreview = classic ? draft.map : draft.adventureMode === 'wild' ? 'house' : 'forest';
+    panel.dataset.mapPreview = classic ? draft.map : 'forest';
     list.querySelectorAll('button').forEach(control => control.setAttribute('aria-pressed', String(draft.map === control.dataset.map)));
     showPreview(selectedOption());
     if (!focusable().includes(controls()[member.focus])) member.focus = controls().indexOf(chosen);

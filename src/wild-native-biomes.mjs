@@ -367,10 +367,28 @@ export function nearbyNativeBayouShrine(t,x,y){
  return shrine;
 }
 
-export function nativeWildBlocked(t,x,y,r=8,from=null){if(!streamRegion(t,x,y,100))return true;collisionLayer(t);if(wildPortalRuins(t.design,t.activeTwilightReality).some(o=>!o.overhead&&footprintHit(o,null,x,y,r))||wildSurfaceRelics(t.design).some(o=>footprintHit(o,null,x,y,r)))return true;
+export function nativeWildBlocked(t,x,y,r=8,from=null,overSmallRock=false){if(!streamRegion(t,x,y,100))return true;collisionLayer(t);if(wildPortalRuins(t.design,t.activeTwilightReality).some(o=>!o.overhead&&footprintHit(o,null,x,y,r))||wildSurfaceRelics(t.design).some(o=>footprintHit(o,null,x,y,r)))return true;
  if(t.design.wildLands&&!t.design.activeRoom&&mossbellCheckpointBlocked(x,y,r))return true;
  if(!t.design.activeRoom&&(wildHomesteadYardAt(t.design,x,y,180)||t.liveEditOutlyingTrees)&&wildHomestead(t.design).trees.some(o=>!o.depleted&&!o.falling&&footprintHit(o,t.spriteLibrary?.[o.kind],x,y,r,from)&&railwayTreeClear(t,o)))return true;
- const area=Math.floor(x/1600)+':'+Math.floor(y/1600),clearPyramid=clearVoidPyramid(t);t.nativeCollisionAreas??=new Set();if(!t.nativeCollisionAreas.has(area)){const visible=t.visibleForest;nativeWildProps(t,{left:x-200,top:y-200,right:x+200,bottom:y+200});t.visibleForest=visible;t.nativeCollisionAreas.add(area);}for(let cy=Math.floor((y-100)/256);cy<=Math.floor((y+100)/256);cy++)for(let cx=Math.floor((x-160)/256);cx<=Math.floor((x+160)/256);cx++)for(const p of t.nativeCollision.get(cx+':'+cy)||[]){if(p.kind==='wild_campsite'){if(tentBlocked(p,x,y,r,from))return true;continue;}if(p.depleted||p.falling||clearPyramid&&onVoidPyramid(p))continue;if(p.graveyardFootprint){const b=p.graveyardFootprint;if(Math.hypot(x-Math.max(b.x,Math.min(x,b.x+b.w)),y-Math.max(b.y,Math.min(y,b.y+b.h)))<r)return true;}else if(footprintHit(p,t.spriteLibrary?.[p.kind],x,y,r,from))return true;}return false;
+ const area=Math.floor(x/1600)+':'+Math.floor(y/1600),clearPyramid=clearVoidPyramid(t);
+ t.nativeCollisionAreas??=new Set();
+ if(!t.nativeCollisionAreas.has(area)){
+  const visible=t.visibleForest;
+  nativeWildProps(t,{left:x-200,top:y-200,right:x+200,bottom:y+200});
+  t.visibleForest=visible;t.nativeCollisionAreas.add(area);
+ }
+ for(let cy=Math.floor((y-100)/256);cy<=Math.floor((y+100)/256);cy++)
+  for(let cx=Math.floor((x-160)/256);cx<=Math.floor((x+160)/256);cx++)
+   for(const p of t.nativeCollision.get(cx+':'+cy)||[]){
+    if(p.kind==='wild_campsite'){if(tentBlocked(p,x,y,r,from))return true;continue;}
+    if(p.depleted||p.falling||clearPyramid&&onVoidPyramid(p))continue;
+    if(overSmallRock&&['rock','ice_rock'].includes(p.kind)&&p.size<=105&&!p.beachCliff)continue;
+    if(p.graveyardFootprint){
+     const b=p.graveyardFootprint;
+     if(Math.hypot(x-Math.max(b.x,Math.min(x,b.x+b.w)),y-Math.max(b.y,Math.min(y,b.y+b.h)))<r)return true;
+    }else if(footprintHit(p,t.spriteLibrary?.[p.kind],x,y,r,from))return true;
+   }
+ return false;
 }
 
 export function harvestNativeGravestone(g,p,damage,range){

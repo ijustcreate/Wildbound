@@ -135,8 +135,9 @@ import {drawHogwartsGround,drawHogwartsLights,hogwartsExteriorSubjects} from './
 import {drawLiveTerrain} from './live-edit-terrain.mjs';
 import {isTallCrop} from './wheat-grass.mjs';
 import {reedShark} from './reed-shark-data.mjs';
-import {reedSharkCover,reedSharkScale} from './reed-shark-encounters.mjs';
-import {drawReedSharkFinTip} from './reed-shark-motion.mjs';
+import {reedSharkScale} from './reed-shark-encounters.mjs';
+import {drawEnemyTelegraph} from './enemy-telegraphs.mjs';
+import {drawNightEnemyEffects} from './night-enemies.mjs';
 import {drawWildWheatSoil,wildTallCropFieldAt} from './wild-wheat-fields.mjs';
 import {GrassFieldRenderer} from './grass-field.mjs';
 import {drawForestSunlight} from './forest-sunlight.mjs';
@@ -146,7 +147,7 @@ import {forestSettings} from './forest-settings.mjs';
 import {isOccluded} from './world.mjs';
 import {daylight,lightSources} from './night-cycle.mjs';
 import {drawWildHudClock,FINAL_CLOCK_SPACE} from './wild-clock.mjs';
-import {drawPlayMapLabel,MAP_LABEL_SPACE,placePlayMap,registerPlayMap} from './play-map-layout.mjs';
+import {drawPortraitWebMap,drawPlayMapLabel,MAP_LABEL_SPACE,placePlayMap,registerPlayMap} from './play-map-layout.mjs';
 import {drawTwilightMinimapFrame} from './twilight-minimap-style.mjs';
 import {recordPlayHud} from './play-hud-bounds.mjs';
 import {drawNightEquipment} from './night-equipment.mjs';
@@ -588,6 +589,10 @@ function railCharacterLighting(renderer,g,party,cars,props,visible){
  return outdoorLightingFrame(g,{view:renderer,sources,scenery:props,actors,active:renderer.dynamicShadows,sun});
 }
 export function drawTrainTestMap(renderer,g,w,h){
+ if(drawPortraitWebMap(renderer,(view,width,height)=>drawTrainTestMap(view,g,width,height))){
+  if(g.trainTest?.design.wildLands&&g.phase==='play')drawWildHudClock(renderer,g,w-6,h-6,106,!!g.trainTest.finalGame);
+  return;
+ }
  const t=g.trainTest;if(!t?.design||t.wildLandsOverview)return;
  if(inBankLockboxes(g))return;
  const d=t.design,ctx=renderer.ctx,showClock=d.wildLands&&g.phase==='play',twilight=inTwilightReality(g);
@@ -608,7 +613,8 @@ export function drawTrainTestMap(renderer,g,w,h){
  const explored=organicMap&&t.finalGame;
  const discovered=({x,y})=>!explored||finalGroundExplored(t,x,y);
  const area=hollow?HOLLOW_BOUNDS:organicMap?TWILIGHT_MAP_BOUNDS:{left:0,top:d.wildLands?WILD_NORTH_TOP:0,right:d.width,bottom:d.height};
- const width=area.right-area.left,height=area.bottom-area.top,mw=Math.min(renderer.splitChild?55:100,w*.2),mh=mw*height/width;
+ const width=area.right-area.left,height=area.bottom-area.top;
+ const mw=renderer.webPopupMap?Math.min(w-24,(h-60)*width/height):Math.min(renderer.splitChild?55:100,w*.2),mh=mw*height/width;
  const {x:mx,y:my}=placePlayMap(renderer,w,h,mw,mh,{below:finalClock?FINAL_CLOCK_SPACE+MAP_LABEL_SPACE:3});
  const mapX=x=>mx+(x-area.left)*mw/width,mapY=y=>my+(y-area.top)*mh/height;
  registerPlayMap(renderer,{x:mx,y:my,w:mw,h:mh},{left:area.left,top:area.top,width,height},
@@ -794,7 +800,7 @@ function drawTrainScene(renderer,g,dt){
  if(arena){t.preparing=false;drawDiagonArena(renderer,g,w,h,bounds);return;}
  if(pitch){t.preparing=false;drawQuidditchScene(renderer,g,w,h,bounds);return;}
  if(story){t.preparing=false;g.scenery=[];drawCastleScene(renderer,g,w,h,story,party,trainPrompt,followingHeroes);return;}
- if(hogwarts){t.preparing=false;g.scenery=[];drawHogwartsScene(renderer,g,w,h,bounds,party,trainPrompt,followingHeroes);drawHogwartsMap(renderer,g,w,h);return;}
+ if(hogwarts){t.preparing=false;g.scenery=[];drawHogwartsScene(renderer,g,w,h,bounds,party,trainPrompt,followingHeroes);drawTrainTestMap(renderer,g,w,h);return;}
  if(mystery){
   t.preparing=false;g.scenery=[];drawScoobyCaseScene(renderer,g,w,h,bounds,party,scoobyCaseActors(g),trainPrompt);
   drawScoobyCaseStatus(ctx,g,w,h);return;
@@ -933,7 +939,7 @@ function drawTrainScene(renderer,g,dt){
  }
  if(editView?.shadows!==false&&playerLighting)renderer.worldLights.drawGround(ctx,playerLighting);
  renderer.drawWorldLoot(g,w,h);
- const wheatGrounded=new Set(),reedFinTips=[];
+ const wheatGrounded=new Set();
  if(drawWheatLayers){
   for(const p of worldParty)if(!p.trainRide&&!p.swimming&&!p.vehicleId&&wildTallCropFieldAt(p.x,p.y,0,0,d.activeRoom||null)){
    if(editView?.shadows!==false)drawRailPlayerContact(ctx,d,p,p.trainStudent?TRAIN_STUDENT_RENDER_SIZE:PLAYER_RENDER_SIZE);
@@ -1240,7 +1246,6 @@ if(d.activeRoom==='shadow'){
  if(o.enemy){
   const enemy=o.enemy;
   const shark=reedShark(enemy.kind);
-  if(shark&&reedSharkCover(g,enemy)){reedFinTips.push(enemy);continue;}
   const options={elevated:o.lift>0,footOffset:!enemy.kind||enemy.kind==='scooby_doo'||rigSubject(enemy.sprite||enemy.kind)?1:14};
   const gap=canopyFocus-(enemy.redwoodTier||0),soften=gap>0&&!o.lift&&inRedwood(REDWOOD_SITE,enemy.x,enemy.y,65);
   drawMountainForegroundActor(ctx,mountainForeground,enemy,o.lift,layer=>drawRedwoodMovingSubject(layer,enemy,soften?gap:0,pen=>{
@@ -1344,11 +1349,11 @@ if(d.activeRoom==='shadow'){
   drawPortalDepartureLabel(ctx,0,0,w-16);ctx.restore();
  }
  renderer.animator.lighting=priorLighting;
- for(const enemy of reedFinTips){
-  const depth=enemy.kind==='reed_shark_streamer'?11:enemy.kind==='reed_shark_white'?8:9;
-  drawReedSharkFinTip(ctx,enemy,g.time,reedSharkScale(enemy)/48,depth);
- }
  if(drawWheatLayers)renderer.railwayGrass.draw(ctx,g,camera,w,h,'wheat',renderer.canvas);
+ if(editView?.enemies!==false)drawNightEnemyEffects(ctx,g);
+ if(editView?.enemies!==false)for(const enemy of g.enemies){
+  if(enemy.reedPounce&&enemy.state==='windup'&&visible(enemy,150))drawEnemyTelegraph(ctx,enemy);
+ }
  mark('subjects');if(showRailway)drawTrainBridgeWater(ctx,t,visible);drawNightEquipment(ctx,g);renderer.drawCombatProjectiles(g,w,h,shot=>!shot.pirateRide||showShip&&visibleShipLevel(shot,shipView));drawImpBombs(ctx,g);renderer.drawCombatEffects(g);drawDestruction(ctx,g,p=>visible(p,100),{airOnly:true});
  if(d.wildLands&&!d.activeRoom&&!starting&&!t.wildLandsOverview)drawTwilightForeground(ctx,bounds,t.time);
  if(d.wildLands&&!d.activeRoom&&!starting&&detailZoom>=.6)drawFallingLeaves(ctx,g,p=>visible(p,30),forest);

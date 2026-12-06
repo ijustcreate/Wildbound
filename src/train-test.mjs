@@ -43,6 +43,10 @@ import {interactWildHomestead,wildHomesteadPrompt,tickWildHomestead,tickWildHome
 import {checkHomesteadStocking,homesteadStockingPrompt} from './homestead-stockings.mjs';
 import {activeHouseSeat,tickHouseSeat} from './house-chair-seating.mjs';
 import {homesteadBoardFollowPrompt,homesteadBoardHolds,tryFollowHomesteadBoard} from './homestead-board.mjs';
+import {wildHomestead,wildHomesteadAt} from './wild-homestead-layout.mjs';
+import {clearsSmallRock} from './terrain-support.mjs';
+import {tickCinderWraithPursuit} from './cinder-wraith-pursuit.mjs';
+import {tickNightEnemyHazards} from './night-enemies.mjs';
 import {boardTableBlocked} from './board-table.mjs';
 import {tickTickTockCrocodile} from './tick-tock-crocodile.mjs';
 import {tickHollowStalactites} from './hollow-stalactites.mjs';
@@ -69,7 +73,7 @@ import {playerInput} from './inventory-input.mjs';
 import {splashOnWaterLanding,tickSwimBreath} from './swimming.mjs';
 import {tickQuicksand,tickQuicksandLoot} from './quicksand.mjs';
 import {tickNightEquipment} from './night-equipment.mjs';
-import {tickNightCycle} from './night-cycle.mjs';
+import {rewardNightHunts,tickNightCycle} from './night-cycle.mjs';
 import {swordStep} from './sword-feel.mjs';
 import {hasAimWeapon,updateAimFacing,updateBowAimBlend} from './ranged-aim.mjs';
 import {itemKind} from './items.mjs';
@@ -590,7 +594,10 @@ export function tickTrainTest(g,dt,inputs){
  tickSkiffOwnership(g,Math.min(dt,.05));
  if(!expeditionLayersActive(g)){
   try{return tickTrainTestLayer(g,dt,inputs);}
-  finally{focusExpeditionLayer(g);}
+  finally{
+   focusExpeditionLayer(g);
+   tickCinderWraithPursuit(g,Math.min(dt,.05),new Set(g.players.map(p=>expeditionSceneFor(g,p))));
+  }
  }
  if(!['play','won'].includes(g.phase)||g.trainTest.preparing)return tickTrainTestLayer(g,dt,inputs);
  const elapsed=Math.max(0,Math.min(dt,.05));
@@ -612,6 +619,7 @@ export function tickTrainTest(g,dt,inputs){
    for(const player of players)if(player.hp<=0)tickTwilightConsumption(g,player,0);
   },scene.twilight);
  }finally{focusExpeditionLayer(g);}
+ tickCinderWraithPursuit(g,elapsed,new Set(scenes.keys()));
  if(['play','won'].includes(g.phase)&&!g.players.some(p=>p.hp>0))g.phase='lost';
  return true;
 }
@@ -933,7 +941,8 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
  // Actors may sample a pursuit line many times while the cars stay fixed for this tick.
  combatCollisionCars.set(t,{distance:t.distance,route:t.route,allCars:groups&&Object.values(groups).flat()});
  try{
-  g.tickProjectiles?.(dt);g.tickCombatActors?.(dt);tickImpHazards(g,dt);
+  g.tickProjectiles?.(dt);g.tickCombatActors?.(dt);tickNightEnemyHazards(g,dt);rewardNightHunts(g);tickImpHazards(g,dt);
+  if(g.enemies.some(enemy=>enemy.escaped))g.enemies=g.enemies.filter(enemy=>!enemy.escaped);
   if(d.activeRoom==='hogwarts-b1'&&t.hogwartsDuellingClub?.match)tickElementalFireballs(g,dt,true);
  }finally{combatCollisionCars.delete(t);}
  tickActorBurns(g,dt);
@@ -1080,11 +1089,13 @@ export function trainWorldBlocked(g,x,y,radius=7,flying=false,ignoreWater=false,
  if(projectile)for(const c of collisionCars(t)){const q=trainLocal(c,{x,y});if(Math.abs(q.x)>c.length/2+radius||Math.abs(q.y)>c.width/2+radius)continue;if(Math.abs(q.y)>c.width/2-5-radius&&!trainSideDoorway(c,q.x)||Math.abs(q.x)>c.length/2-5-radius&&Math.abs(q.y)>12)return true;if(c.kind==='engine'&&q.x>-c.length*.07&&Math.abs(q.y)<c.width/2-16)return true;for(const item of trainInterior(d,c)){const o=item.kind==='door'?trainDoorGeometry(item,t.doors[c.id+':'+item.id]??item.open):item;if(!['wall','door','console','firebox','table'].includes(o.kind))continue;if(Math.abs(q.x-o.x)<o.w/2+radius&&Math.abs(q.y-o.y)<o.h/2+radius)return true;}}
  const descent=from?.mountainDescent&&mountainDescentCorridor(d,from,x,y);
  if(d.wildLands&&from&&!projectile&&!descent&&Math.abs(mountainHeight(d,from.x,from.y)-mountainHeight(d,x,y))>18)return true;
- if(flying)return d.wildLands&&!d.activeRoom&&!descent&&(mountainTerrainBlocked(d,x,y,radius)||coastalSiteBlocked(x,y,radius));
+ if(flying)return d.wildLands&&!d.activeRoom&&!descent&&(mountainTerrainBlocked(d,x,y,radius)||coastalSiteBlocked(x,y,radius,true));
  if(!ignoreWater&&railwayTravelSurface(d,x,y)==='water'&&!castleBridgeSupport(t,x,y)&&!duelDeck&&!reindeerFrostAt(t,x,y))return true;
- if(d.wildLands&&!descent&&wildLandsBlocked(d,x,y,t,radius))return true;
+ const overSmallRock=!projectile&&clearsSmallRock(from,height);
+ if(d.wildLands&&!descent&&wildLandsBlocked(d,x,y,t,radius,overSmallRock))return true;
  const authored=d.wildLands&&(d.activeRoom===HOLLOW_ROOM||!d.activeRoom&&(mountainLand(x,y)||mountainTrail(x,y)));
- return !!(stationBlocked(d,x,y,radius,height)||structureBlocked(g,x,y,radius,false,0,height,projectile,from,flying)||!authored&&!descent&&railwayForestBlocked(t,x,y,projectile?null:from));
+ const house=wildHomesteadAt(d,x,y,radius+8)?wildHomestead(d):g.house;
+ return !!(stationBlocked(d,x,y,radius,height)||structureBlocked(g,x,y,radius,false,0,height,projectile,from,flying,house)||!authored&&!descent&&railwayForestBlocked(t,x,y,projectile?null:from,overSmallRock));
 }
 
 export function moveTrainRider(g,p,dx,dy){

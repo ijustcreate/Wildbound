@@ -40,8 +40,14 @@ test('survival is 120 simulation seconds; pause and JSON snapshot preserve progr
   assert.equal(e.night.objective.elapsed,60);
   const restored=JSON.parse(JSON.stringify(snapshot(g)));Object.assign(g,restored);g.explored=new Set(restored.explored);g.paused=false;
   tickNightEnemies(g,59.9);assert.equal(g.nightEnemies.objectives.length,0);
-  tickNightEnemies(g,.1);assert.equal(g.nightEnemies.objectives[0].status,'survived');assert.equal(g.enemies[0].escaped,true);
-  tickNightEnemies(g,1);assert.equal(g.nightEnemies.objectives.length,1);
+  const messages=[];g.message=text=>messages.push(text);
+  tickNightEnemies(g,.1);assert.equal(g.nightEnemies.objectives[0].status,'survived');
+  const hunter=g.enemies[0],start=hunter.x;
+  assert.ok(hunter.hp>0&&!hunter.escaped);
+  assert.match(messages.at(-1),/Good sport/);
+  tickNightEnemies(g,1);assert.ok(hunter.hp>0&&hunter.x<start&&hunter.moving);
+  tickNightEnemies(g,3.1);assert.ok(hunter.escaped&&hunter.hp>0);
+  assert.equal(g.nightEnemies.objectives.length,1);
 });
 test('hunter death wins once and clears owned bullets and traps',()=>{
   const {g,e}=setup();g.nightEnemies.traps.push({ownerId:e.id});g.nightEnemies.shots.push({ownerId:e.id});e.hp=0;

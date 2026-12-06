@@ -147,6 +147,20 @@ function fence(c, b, groundShadow) {
  }
 }
 
+export const isVerticalHouseFence=asset=>asset.kind==='fence'&&asset.h>asset.w;
+
+export function houseFenceBands(fence){
+ const bands=[];
+ for(let top=fence.y-28;top<fence.y+fence.h+9;top+=12)
+  bands.push({top,bottom:top+12,depth:Math.min(fence.y+fence.h,Math.max(fence.y,top+21))});
+ return bands;
+}
+
+export function drawHouseFenceBand(c,fence,band,options){
+ c.save();c.beginPath();c.rect(fence.x-14,band.top,fence.w+28,band.bottom-band.top);c.clip();
+ drawHouseWall(c,fence,options);c.restore();
+}
+
 export function drawHouseWall(c,b,{groundShadow=true}={}){
  const {x,y,w,h}=b,horizontal=w>h;c.save();
  if(b.kind==='fence'){

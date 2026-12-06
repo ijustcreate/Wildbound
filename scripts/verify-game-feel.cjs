@@ -162,23 +162,24 @@ async function verify(){
  const [final]=modes;
  const crest=final?.querySelector('canvas.expedition-crest');
  const pawnPixel=crest?.getContext('2d').getImageData(15,7,1,1).data;
- check(modes.map(button=>button.querySelector('strong').textContent).join(', ')==='Final Game, Wildbound, Classic, The Wilds'&&modes.slice(1).every(button=>button.getBoundingClientRect().top>final.getBoundingClientRect().top)&&pawnPixel?.[3]===255,'Final Game opens at the top of the mode list with its own painted crest');
- check(modes.filter(button=>button.getAttribute('aria-pressed')==='true').length===1&&final.getAttribute('aria-pressed')==='true'&&final.classList.contains('lobby-focus'),'The first opening selects and focuses Final Game');
+ check(modes.map(button=>button.querySelector('strong').textContent).join(', ')==='Wildbound, Classic, The Wilds'&&modes.slice(1).every(button=>button.getBoundingClientRect().top>final.getBoundingClientRect().top)&&pawnPixel?.[3]===255,'Wildbound opens at the top of the three-mode list with the Homestead board crest');
+ check(modes.filter(button=>button.getAttribute('aria-pressed')==='true').length===1&&final.getAttribute('aria-pressed')==='true'&&final.classList.contains('lobby-focus'),'The first opening selects and focuses Wildbound');
  check(party.wildsChoice===undefined&&party.houseWorldsEnabled&&!lobby.boardReadyMenuOpen,'Opening the picker leaves the draft uncommitted');
  selector.querySelector('.expedition-accept').click();
- check(party.wildsChoice==='final'&&party.phase==='lobby'&&!party.trainTest&&!lobby.boardReadyMenuOpen,'Expedition OK saves Final Game and leaves the party in the lobby');
- for(const [kind,label] of [['wild','Wildbound worlds'],['classic','Forest']]){
-   lobby.open(roller,'environment');
-   selector=lobby.nodes.get(roller.id);
-   selector.querySelector('.expedition-'+kind).click();
-   if(kind==='classic')selector.querySelector('[data-map="forest"]').click();
-   selector.querySelector('.expedition-accept').click();
-   interactWithBoard();
-   check(lobby.boardReadyNode?.querySelector('.board-ready-level')?.textContent.includes(label),'Lobby board respects saved '+kind);
-   confirmParty();
-   check(launches.at(-1)===kind,'Lobby board dispatches saved '+kind+' after the countdown');
-   resetLobby();
- }
+ check(party.wildsChoice==='final'&&party.phase==='lobby'&&!party.trainTest&&!lobby.boardReadyMenuOpen,'Expedition OK saves Wildbound and leaves the party in the lobby');
+ party.wildsChoice=null;
+ party.houseWorldsEnabled=true;
+ lobby.open(roller,'environment');
+ selector=lobby.nodes.get(roller.id);
+ check(selector.querySelector('.expedition-final').getAttribute('aria-pressed')==='true','The old connected-world choice opens with Wildbound selected');
+ selector.querySelector('.expedition-classic').click();
+ selector.querySelector('[data-map="forest"]').click();
+ selector.querySelector('.expedition-accept').click();
+ interactWithBoard();
+ check(lobby.boardReadyNode?.querySelector('.board-ready-level strong')?.textContent==='Forest','Lobby board respects the Classic destination');
+ confirmParty();
+ check(launches.at(-1)==='classic','Lobby board dispatches Classic after the countdown');
+ resetLobby();
  for(const [id,current,kind,confirm,back,direction] of [['Xbox Wireless Controller','classic','wilds',0,1,13],['Nintendo Switch Pro Controller','wilds','final',1,0,12]]){
    lobby.open(roller,'environment');
    selector=lobby.nodes.get(roller.id);
@@ -203,9 +204,9 @@ async function verify(){
  let invitedMode;
  lobby.inviteRoom=(_nonce,choice)=>{invitedMode=choice;};
  interactWithBoard();
- check(party.wildsChoice===undefined&&lobby.boardReadyNode?.textContent.includes('Final Game')&&invitedMode==='final','A fresh party goes straight to Final Game on the board and on the room invitation');
+ check(party.wildsChoice===undefined&&lobby.boardReadyNode?.querySelector('.board-ready-level strong')?.textContent==='Wildbound'&&invitedMode==='final','The board and room invitation default to the Homestead adventure');
  confirmParty();
- check(launches.at(-1)==='final'&&party.trainTest,'Both ready votes allow the board countdown to start the default Final Game');
+ check(launches.at(-1)==='final'&&party.trainTest,'Both ready votes allow the board countdown to start Wildbound');
  const train=party.trainTest;
  check(train.finalGame&&!train.finalGame.opened&&party.players.length===2,'Both explorers start inside the shared ward');
  const {drawTrainTestMap}=await import('./src/train-world-art.mjs');

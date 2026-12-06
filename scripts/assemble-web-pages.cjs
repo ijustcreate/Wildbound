@@ -4,7 +4,7 @@ const [pagesArg, buildArg] = process.argv.slice(2);
 if (!pagesArg || !buildArg) throw Error('Usage: node scripts/assemble-web-pages.cjs <gh-pages checkout> <web build>');
 const pages = path.resolve(pagesArg), build = path.resolve(buildArg);
 const metadata = JSON.parse(fs.readFileSync(path.join(build, 'web-build.json')));
-if (!/^\d+\.\d+\.\d+$/.test(metadata.version)) throw Error('Expected a numeric web release version.');
+if (!require('./build-version.cjs').alphaNumber(metadata.version)) throw Error('Expected a numbered alpha web release.');
 const original = path.join(pages, 'original');
 if (!fs.existsSync(original)) {
   fs.mkdirSync(original);

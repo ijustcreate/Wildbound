@@ -1,6 +1,9 @@
 import {LOBBY_FLOOR} from './lobby-geometry.mjs';
 
-export const LOBBY_FIREPLACE_GOAL=Object.freeze({x:262,y:113,halfWidth:24});
+export const LOBBY_FIREPLACE_GOAL=Object.freeze({x:262,y:113,halfWidth:20});
+export const LOBBY_FIREPLACE_BODY_HALF_WIDTH=35;
+export const LOBBY_FIREPLACE_FRONT=2;
+export const LOBBY_FIREPLACE_RECESS=10;
 export const LOBBY_BALL_SPAWN=Object.freeze({x:LOBBY_FIREPLACE_GOAL.x,y:270});
 export const LOBBY_BALL_RADIUS=8;
 

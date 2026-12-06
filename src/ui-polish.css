@@ -111,7 +111,6 @@ body:has(#settings-dialog[open]) #settings-button{visibility:hidden}
 }
 .lobby-player-panel .lobby-level{display:inline-block;margin-left:8px;font:12px system-ui,sans-serif;letter-spacing:.06em;color:#405448}
 .lobby-player-panel.creation-menu{width:min(540px,calc(100vw - 20px))}
-.game-debug-console .debug-tools {align-items:end;gap:10px;}
 :is(.hero-panel:not(.npc-dialogue-session),#pause-dialog,#settings-dialog,#info-dialog,#victory-results,#field-kit-dialog) :is(.hero-panel-close,.close-icon,.dialog-close) {background-size:contain!important;aspect-ratio:1;flex:none;}
 .hero-panel canvas {image-rendering:pixelated;}
 /* A minimum icon area prevents labels from consuming the whole gear cell. */

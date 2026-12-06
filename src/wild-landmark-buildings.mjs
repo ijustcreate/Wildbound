@@ -2,7 +2,7 @@ import {rainwheelSite} from './rainwheel-site.mjs';
 import {brinebellBuildings} from './brinebell-layout.mjs';
 import {drawBrinebellFixture} from './brinebell-fixture-art.mjs';
 import {drawSurfaceTempleGround,drawTempleFitting,fittingHeight} from './rainwheel-terrain-art.mjs';
-import {drawHouseFloor,drawHouseWall,drawHouseDoor} from './house-architecture-art.mjs';
+import {drawHouseFloor,drawHouseWall,drawHouseDoor,drawHouseFenceBand,houseFenceBands,isVerticalHouseFence} from './house-architecture-art.mjs';
 import {houseDoorProgress} from './house-door-motion.mjs';
 import {drawHouseInteriorWalls} from './house-interior-art.mjs';
 
@@ -102,10 +102,16 @@ function buildingInView(h,bounds,revision){
 export function wildBuildingSubjects(d,bounds=null,revision=0){
  const subjects=[];
  for(const h of wildLandmarkBuildings(d)){
-  if(!bounds||buildingInView(h,bounds,revision))for(const asset of [...h.walls,...h.doors,...h.furniture.filter(f=>h.temple?f.rainPart!=='stair':f.kind!=='rug'&&!f.ground)])subjects.push({wildBuildingAsset:asset,templeHeight:h.temple?fittingHeight(h,asset):0,
+  if(!bounds||buildingInView(h,bounds,revision))for(const asset of [...h.walls,...h.doors,...h.furniture.filter(f=>h.temple?f.rainPart!=='stair':f.kind!=='rug'&&!f.ground)]){
+   if(isVerticalHouseFence(asset)){
+    for(const band of houseFenceBands(asset))subjects.push({wildBuildingAsset:asset,fenceBand:band,depth:band.depth,x:asset.x+asset.w/2,y:band.depth});
+    continue;
+   }
+   subjects.push({wildBuildingAsset:asset,templeHeight:h.temple?fittingHeight(h,asset):0,
    ...(!h.temple&&h.walls.includes(asset)?{wallHouse:h}:{}),
    ...(asset.kind==='wall_clock'?{clockHouse:h}:{}),
    depth:asset.y+asset.h-(asset.brinebellPart==='witchHearth'?16:0),x:asset.x+asset.w/2,y:asset.y+asset.h});
+  }
   for(const vehicle of h.vehicles)subjects.push({wildBuildingAsset:vehicle,wildBuildingVehicle:true,x:vehicle.x,y:vehicle.y,depth:vehicle.y});
   if(h.hearth){const {x,y}=h.hearth;subjects.push({wildBuildingAsset:{kind:'floo-hearth'},x,y,depth:y-16});}
  }
@@ -135,6 +141,7 @@ export function drawWildBuildingSubject(c,g,o){
   c.restore();return;
  }
  if(b.destroyed)return;
+ if(o.fenceBand){drawHouseFenceBand(c,b,o.fenceBand,{groundShadow:false});return;}
  if(o.wallHouse)drawHouseInteriorWalls(c,o.wallHouse,g.players,undefined,{wall:b});
  if(b.kind==='wall_clock'){drawFurniture(c,b,{house:o.clockHouse,players:g.players});return;}
  // Moving artwork can extend beyond the authored collision rectangle.
