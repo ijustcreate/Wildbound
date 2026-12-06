@@ -281,7 +281,8 @@ export class Animator {
     const density=rigDensity(size);
     if (subject) {
       const torch=subject.draw===drawPlayer&&hasHeldTorch(actor);
-      const tallHat = wornHeadwear(actor) === 'greyhaven_starwatch_hat';
+      const hat=wornHeadwear(actor);
+      const tallHat=hat==='greyhaven_starwatch_hat'||ITEMS[hat]?.tallHeadwear;
       if((nameKey==='player'||nameKey?.startsWith('explorer'))&&actor.trainRide?.seat&&actor.animationAction==='train_sit'&&
          !actor.rigOverride&&!actor.itemArtItems&&!actor.moving&&actor.hp>0&&!(actor.flash>0)&&!(actor.hit>0)&&
          !(actor.attack>0)&&!(actor.charge>0)&&!actor.bowAiming&&!actor.swordPolish&&!actor.carryingItem&&

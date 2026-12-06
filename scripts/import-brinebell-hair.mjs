@@ -57,7 +57,30 @@ for(const [index,[group,row,tint,collar,tails]] of fits.entries()){
   }
  }
 }
-// Remove isolated glints from tools and embroidery outside a lock of hair.
+// Crop collar pixels left in the ringlet cutouts. The profile and diagonal
+// locks have their own masks, so the neckline can be cleaned per view.
+for(const [d,limit,left,right] of [[0,60,0,95],[1,58,60,95],[2,61,59,95],[6,61,0,39],[7,58,0,42]]){
+ for(let y=limit;y<96;y++)for(let x=0;x<96;x++){
+  if(d!==0&&x>=left&&x<=right&&!(d===7&&y>=64&&x>=32))continue;
+  output.data.fill(0,((192+y)*output.width+d*96+x)*4,((192+y)*output.width+d*96+x)*4+4);
+ }
+}
+
+// Match the half-pixel grid used by the player's body. Keep the scarf's
+// original colors and remove isolated pixels from the painted cutout edge.
+for(let y=0;y<output.height;y+=2)for(let x=0;x<output.width;x+=2){
+ const cell=[y*output.width+x,y*output.width+x+1,(y+1)*output.width+x,(y+1)*output.width+x+1].map(i=>i*4);
+ const solid=cell.filter(i=>output.data[i+3]);
+ const fabric=solid.filter(i=>output.data[i+3]===254);
+ const selected=fabric.length>=2?fabric:solid.filter(i=>output.data[i+3]===255);
+ const rgba=solid.length>=3&&selected.length?[
+  ...[0,1,2].map(k=>Math.round(selected.reduce((sum,i)=>sum+output.data[i+k],0)/selected.length)),
+  fabric.length>=2?254:255,
+ ]:[0,0,0,0];
+ for(const i of cell)output.data.set(rgba,i);
+}
+
+// Remove disconnected scraps without cutting the tips off attached locks.
 for(let row=0;row<6;row++)for(let d=0;d<8;d++){
  const visit=new Uint8Array(96*96),offset=n=>4*((row*96+Math.floor(n/96))*output.width+d*96+n%96);
  for(let i=0;i<visit.length;i++){
@@ -70,7 +93,7 @@ for(let row=0;row<6;row++)for(let d=0;d<8;d++){
     component.push(next);visit[next]=1;
    }
   }
-  if(component.length<36)for(const n of component)output.data[offset(n)+3]=0;
+  if(component.length<64)for(const n of component)output.data.fill(0,offset(n),offset(n)+4);
  }
 }
 fs.writeFileSync(new URL('hair-masks.png',root),PNG.sync.write(output));

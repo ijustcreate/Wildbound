@@ -1,4 +1,4 @@
-import {drawPortalFloor} from './portal-floor.mjs';
+import {drawPortalFloor,drawPortalDepartureLabel} from './portal-floor.mjs';
 import {drawSpriteStackProp} from './sprite-stack-props.mjs';
 import {drawItem} from './item-art.mjs';
 import {boardHazard,boardQuestPoint} from './wild-board-encounters.mjs';
@@ -33,7 +33,7 @@ export function drawBoardDirection(renderer,table,w,h){
  c.restore();
  recordPlayHud(renderer,x-30,y-13,60,26,'board-direction');
 }
-export function drawHomesteadBoardPortal(c,portal,time){
+export function drawHomesteadBoardPortal(c,portal,time,showLabel=true){
  const {table,x,u}=portal,y=table.y+table.h/2-table.surfaceHeight;
  const color=portal.color||portal.ring?.color||'#7feec6',beat=portal.remaining<3?8:3;
  c.save();c.translate(x,y);
@@ -64,6 +64,7 @@ export function drawHomesteadBoardPortal(c,portal,time){
   if(portal.ring){c.fillStyle='#fff4ce';c.font='bold 8px system-ui';c.textAlign='center';c.fillText(Math.ceil(portal.remaining)+'s',0,-14);}
  }
  c.restore();
+ if(showLabel&&portal.playerId!=null)drawPortalDepartureLabel(c,x,y);
 }
 
 const silhouettes=new WeakMap();

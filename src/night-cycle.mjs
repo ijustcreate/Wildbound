@@ -114,6 +114,7 @@ export function lightAt(g, point) {
   return light;
 }
 export function eventAvailable(g, event) {
+  if(event.retired)return false;
   return (g.generatedEnvironment!=='graveyard'||cemeteryEvent(event))
     && (!event.environment || event.environment === g.generatedEnvironment)
     && (!event.environments || event.environments.includes(g.generatedEnvironment))

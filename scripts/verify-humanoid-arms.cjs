@@ -3,6 +3,7 @@ const root=path.resolve(__dirname,'..'),base=process.env.WILDBOUND_VERIFY_APP||r
 fs.mkdirSync(out,{recursive:true});app.disableHardwareAcceleration();app.setPath('userData',fs.mkdtempSync(path.join(out,'humanoid-arms-profile-')));
 app.whenReady().then(async()=>{
  const win=new BrowserWindow({show:false,width:1280,height:900,webPreferences:{offscreen:true}}),errors=[];
+ win.webContents.setAudioMuted(true);
  win.webContents.on('console-message',event=>{if(event.level==='error')errors.push(event.message);});
  try{
   if(base!==root)for(const file of ['src/humanoid-hd.mjs','src/player-motion.mjs','src/render-order.mjs','src/keeper-gear-art.mjs','authored/rigs.json']){
@@ -41,7 +42,13 @@ app.whenReady().then(async()=>{
    const loadouts=[{}, {chest:'hunter_coat',gloves:'cloth_wraps',hand1:'iron_sword'}, {chest:'sun_plate',shoulders:'moon_shoulders',gloves:'iron_gauntlets',hand2:'moon_shield'}, {hand1:'bow',back:'starter_quiver'}, {cape:'ranger_cape',hand1:'starter_wand'}, {shoulders:'succubus_wings',head:'keeper_crown'}];
    for(const gear of loadouts)for(const build of ['standard','broad','slender'])for(const action of ['idle','run','draw','block','slash','death'])for(let d=0;d<8;d++){
     const a=actor(action,d,2,gear,build);a.appearance.hair='long';const pixels=render(a);assert(pixels.some((v,i)=>i%4===3&&v),'Blank equipped pose');
-    const order=renderLayers(model,d);for(const [side,slot]of [['R','hand1'],['L','hand2']])if(action!=='death'&&gear[slot]&&gear[slot]!=='bow')assert(order.indexOf('Held item '+side)===order.indexOf('Forearm '+side)+1,'Item lost its grip '+JSON.stringify({gear,build,action,d,side,order}));
+    const order=renderLayers(model,d);
+    for(const [side,slot]of [['R','hand1'],['L','hand2']])if(action!=='death'&&gear[slot]&&gear[slot]!=='bow'){
+     const forearm=order.indexOf('Forearm '+side),item=order.indexOf('Held item '+side);
+     const intervening=order.slice(forearm+1,item);
+     assert(forearm>=0&&item>forearm&&intervening.every(id=>slot==='hand2'&&id.startsWith('Leg ')),
+      'Item lost its grip '+JSON.stringify({gear,build,action,d,side,order}));
+    }
    }
    for(const action of Object.keys(model.clips))for(let d=0;d<8;d++)for(const frame of [0,(model.clips[action].length-1)/2,model.clips[action].length-1])render(actor(action,d,frame));
    for(let d=0;d<8;d++){

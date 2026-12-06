@@ -20,3 +20,13 @@ export function drawPortalFloor(c,time,color,front){
   c.globalAlpha=alpha*p.alpha;c.fillStyle=p.z>5?pal[6]:pal[5];c.fillRect(Math.round(p.x),Math.round(p.y),p.z>5?1:2,1);
  }c.restore();
 }
+export function drawPortalDepartureLabel(c,x,y,maxWidth=172){
+  const width=Math.min(172,maxWidth);
+  c.save();
+  c.fillStyle='#101e22f5';c.strokeStyle='#b4edd5';c.lineWidth=1;
+  c.beginPath();c.roundRect(x-width/2,y-12,width,24,4);c.fill();c.stroke();
+  c.fillStyle='#fff3cc';c.font='bold 12px system-ui';
+  c.textAlign='center';c.textBaseline='middle';
+  c.fillText('You’re being portaled away',x,y,width-12);
+  c.restore();
+}

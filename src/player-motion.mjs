@@ -26,6 +26,7 @@ import {BONE_PALETTE} from './skeleton-equipment.mjs';
 import {upgradeNativeHumanoid} from './native-humanoid-base.mjs';
 import {NATIVE_STRIDE} from './native-locomotion.mjs';
 import {drawNativeArm,drawNativeLeg,drawNativeTorso,drawNativePelvis} from './native-humanoid-art.mjs';
+import {drawReedwatchSkirt} from './reedwatch-gear-art.mjs';
 import {drawDefaultExplorerArm,drawDefaultExplorerBoot,drawDefaultExplorerLeg,drawDefaultExplorerPelvis,drawDefaultExplorerTorso,humanoidBaseMaterials} from './default-explorer-art.mjs';
 import {defaultExplorerHeadFit,drawDefaultExplorerEyes,drawDefaultExplorerHair,drawDefaultExplorerSkull} from './default-explorer-head.mjs';
 import {drawNativeHair,coveredHairOpening} from './hair-design.mjs';
@@ -700,7 +701,8 @@ export function playerLayers(actor,time,model=playerMotion){
 export function playerPose(actor,time,model=playerMotion){
  const pose=basePlayerPose(actor,time,model);
  const action=playerAction(actor);
- if(usesSharedHumanoidBase(model)&&['idle','walk','run'].includes(action)&&
+ const explorer=actor.device!=null||actor.profileId||actor.stockExplorerPreview||actor.kind==null;
+ if(explorer&&!actor.greyhavenStaffDuel&&usesSharedHumanoidBase(model)&&['idle','walk','run'].includes(action)&&
     !playerLayers(actor,time,model).length&&!actor.lobbyController&&!actor.tavernPatron&&
     !actor.tradeGesture&&!actor.shoulderBroom&&!actor.greyhavenCostume&&
     !actor.easterCostume&&itemKind(actor.equipment?.hand1)!=='bow'){
@@ -1397,7 +1399,12 @@ export function drawPlayer(
     );
     const upperBias=back?-.35:.15;
     const forearmBias=back?-.45:.75;
-    const captainSleeve=gear.chest==='pirate_captain_coat',captainHook=side==='L'&&gear.hand2==='pirate_hand_hook';
+    const captainHook=side==='L'&&gear.hand2==='pirate_hand_hook';
+    const reedwatchSleeve=ITEMS[gear.chest]?.reedwatchBodice&&ITEMS[gear.chest]?.style!=='plate';
+    const longSleeve=gear.chest==='pirate_captain_coat'||reedwatchSleeve;
+    const cuffColor=reedwatchSleeve?gearPalette(gear.chest,cosmetics.dye).dark:undefined;
+    const spectralArm=!!ITEMS[gear.chest]?.spectralRobe;
+    const armColor=spectralArm?SPECTRAL_CLOTH.base:gear.chest?ITEMS[gear.chest]?.artColor||'#6c8580':pal.arms;
     const fittedArms=native&&splitArm&&!nativeSkeleton;
     const forearmDepth=fittedArms
       ? p.chest.depth+(elbow.depth+hand.depth)/2-torsoDepthAt((positions['elbow'+side][2]+positions['hand'+side][2])/2)
@@ -1405,20 +1412,20 @@ export function drawPlayer(
     if(splitArm)add(shoulder.depth+(fittedArms?0:upperBias),()=>{
       if(model.type==='zombie'&&actor.missingArm===side){ellipse(c,shoulder.x,shoulder.y,2.5,2.5,pal.headShade);pixel(shoulder.x-1,shoulder.y-1,2,2,pal.head);return;}
       if(defaultCoat)drawDefaultExplorerArm(c,p,side,pal.head,'upper',baseMaterials);
-      else if(native)drawNativeArm(c,positions,side,visualDirection??d,gear.chest?ITEMS[gear.chest]?.artColor||'#6c8580':pal.arms,pal.head,'upper',captainSleeve);
-      else detailedArm(c,shoulder,elbow,hand,gear.chest?ITEMS[gear.chest]?.artColor||'#6c8580':pal.arms,pal.head,gear.chest,'upper');
+      else if(native)drawNativeArm(c,positions,side,visualDirection??d,armColor,pal.head,'upper',longSleeve);
+      else detailedArm(c,shoulder,elbow,hand,armColor,pal.head,gear.chest,'upper');
       paintShoulder();
     },upperId,['shoulder'+side,'elbow'+side]);
     add(
       forearmDepth,
       () => {
         if(model.type==='zombie'&&actor.missingArm===side){if(!splitArm){ellipse(c,shoulder.x,shoulder.y,2.5,2.5,pal.headShade);pixel(shoulder.x-1,shoulder.y-1,2,2,pal.head);}return;}
-        const spectralArm=!!ITEMS[gear.chest]?.spectralRobe,armColor=spectralArm?SPECTRAL_CLOTH.base:gear.chest?ITEMS[gear.chest]?.artColor||'#6c8580':pal.arms,handColor=spectralArm?SPECTRAL_CLOTH.dark:pal.headShade;
+        const handColor=spectralArm?SPECTRAL_CLOTH.dark:pal.headShade;
         const armPart=splitArm?'lower':'all';
         let hdArm;
         if(boneArms||nativeSkeleton&&!gear.chest)hdArm=drawSkeletonLimb(c,p,side,boneArms?BONE_PALETTE:pal);
         else if(defaultCoat&&!captainHook){drawDefaultExplorerArm(c,p,side,pal.head,armPart,baseMaterials);hdArm=true;}
-        else if(native)hdArm=drawNativeArm(c,positions,side,visualDirection??d,armColor,pal.head,armPart,captainSleeve,captainHook);
+        else if(native)hdArm=drawNativeArm(c,positions,side,visualDirection??d,armColor,pal.head,armPart,longSleeve,captainHook,cuffColor);
         else if(human)hdArm=detailedArm(c,shoulder,elbow,hand,armColor,pal.head,gear.chest,armPart);
         if(hdArm&&gear.chest==='hogwarts_student_robes'){const cuff={x:elbow.x+(hand.x-elbow.x)*.78,y:elbow.y+(hand.y-elbow.y)*.78};limb(c,elbow,cuff,5,'#272730');limb(c,elbow,cuff,3.5,'#383641');}
         if(!hdArm){
@@ -1583,7 +1590,9 @@ export function drawPlayer(
               y: hand.y - (style==='long_axe'?22:weapon === "sword" ? 14 : 8) + (attack ? Math.cos(d*Math.PI/4)*5 : 0),
             };
             if(native&&['idle','walk','run'].includes(equipmentPose.action)&&!model.wearables?.[weaponId]?.[d]){
-              const v=projectPoint([side==='R'?3:-3,weapon==='sword'?13:7,weaponId==='fancy_rapier'?11:weapon==='sword'?6:3],visualDirection??d);
+              const sign=side==='R'?1:-1;
+              const rest=style==='dueling_blade'?[sign*9,6,-9]:[sign*3,weapon==='sword'?13:7,weaponId==='fancy_rapier'?11:weapon==='sword'?6:3];
+              const v=projectPoint(rest,visualDirection??d);
               tip={x:hand.x+v.x,y:hand.y+v.y};
             }
             if(style==='long_axe'&&attack){
@@ -2006,6 +2015,10 @@ export function drawPlayer(
     }
   }
   if(gear.pants==='bone_carver_skirt'){add(p.pelvis.depth+.2,()=>wear('pants',p.pelvis,()=>drawCarverDress(c,p,d)),'Bone Carver dress',['pelvis','chest','footL','footR']);queue.at(-1).attachmentOrder={anchors:['Body and pelvis','Leg L','Leg R'],behind:false};}
+  if(ITEMS[gear.pants]?.reedwatchSkirt){
+    add(p.pelvis.depth+.2,()=>wear('pants',p.pelvis,()=>drawReedwatchSkirt(c,p,d,ITEMS[gear.pants].reedwatchSkirt,gearPalette(gear.pants,cosmetics.dye))),'Reedwatch skirt',['pelvis','hipL','hipR','kneeL','kneeR','footL','footR']);
+    queue.at(-1).attachmentOrder={anchors:['Body and pelvis','Leg L','Leg R'],behind:false};
+  }
   if(humanHead){add(
     p.head.depth + 0.14,
     () => {

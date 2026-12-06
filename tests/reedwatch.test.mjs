@@ -6,10 +6,11 @@ import {wildLandsSurface,wildLandsTravel} from '../src/wild-lands-world.mjs';
 import {trainInteraction,trainPrompt,trainWorldBlocked} from '../src/train-test.mjs';
 import {npcDialogueAction,npcDialogueView} from '../src/npc-quests.mjs';
 import {saveSession,restoreSession} from '../src/session.mjs';
-import {count} from '../src/items.mjs';
+import {count,equip,fitsSlot,give,ITEMS} from '../src/items.mjs';
 import {damageEnemy} from '../src/enemy-damage.mjs';
 import {REEDWATCH_CAST,REEDWATCH_GATE,REEDWATCH_WARDS} from '../src/reedwatch-layout.mjs';
-import {REEDWATCH_REWARD,tickReedwatch} from '../src/reedwatch.mjs';
+import {REEDWATCH_REWARD,tickReedwatch,tickVentress} from '../src/reedwatch.mjs';
+import {REEDWATCH_GEAR,REEDWATCH_OUTFITS} from '../src/reedwatch-gear.mjs';
 
 const actor=id=>REEDWATCH_CAST.find(p=>p.id===id);
 function expedition(){
@@ -90,4 +91,66 @@ test('Ward progress, the Trooper and per-player lantern claims survive a shared 
  g=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
  assert.equal(g.trainTest.reedwatch.complete,true);
  assert.ok(g.players.every(player=>player.npcQuests.reedwatch.claimed));
+});
+
+test('Ventress telegraphs different attacks, misses a sidestep, and leaves an opening after the crosscut',()=>{
+ const g=expedition(),p=g.players[0],hits=[];
+ talk(g,p,'ventress','spar');
+ tickReedwatch(g);
+ const boss=g.enemies.find(e=>e.reedwatchFighter==='ventress');
+ assert.ok(boss.hp>100);
+ g.hurt=(player,amount)=>hits.push([player.id,amount]);
+ const tick=(time=.04)=>tickVentress(g,boss,[p],time);
+ const finish=()=>{
+  for(let i=0;i<60&&boss.ventressMove;i++)tick();
+  assert.equal(boss.ventressMove,null);
+  assert.ok(boss.ventressRecovery>0);
+ };
+ place(p,{x:boss.x+36,y:boss.y});
+ g.tickCombatActors(.04);
+ assert.equal(boss.ventressMove?.style,'sweep');
+ assert.equal(hits.length,0);
+ finish();
+ assert.equal(hits.length,1);
+ tick(1);
+ place(p,{x:boss.x+66,y:boss.y});
+ tick();
+ assert.equal(boss.ventressMove.style,'lunge');
+ const start=boss.x;
+ place(p,{x:p.x,y:p.y+25});
+ finish();
+ assert.ok(boss.x>start+45);
+ assert.equal(hits.length,1);
+ tick(1);
+ boss.hp=boss.maxHp/2;
+ place(p,{x:boss.x,y:boss.y-42});
+ tick();
+ assert.equal(boss.ventressMove.style,'crosscut');
+ finish();
+ assert.ok(hits[1][1]>hits[0][1]);
+ assert.ok(boss.ventressRecovery>.4);
+});
+
+test('The Reedwatch cast uses the same registered gear players claim and equip',()=>{
+ const g=expedition(),p=g.players[0],id='reedwatch_duel_coat';
+ for(const outfit of Object.values(REEDWATCH_OUTFITS))for(const [slot,item] of Object.entries(outfit))
+  assert.ok(fitsSlot(item,slot),item+' fits '+slot);
+ for(const item of Object.keys(REEDWATCH_GEAR))assert.equal(ITEMS[item].npcOnly,undefined);
+ g.trainTest.reedwatch={wards:0,sparred:true};
+ talk(g,p,'ventress','gear:'+id);
+ assert.equal(count(p,id),1);
+ assert.ok(equip(p,p.inventory.findIndex(item=>item?.type===id)));
+ assert.equal(p.equipment.chest,REEDWATCH_OUTFITS.ventress.chest);
+ const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
+ const player=restored.players[0];
+ assert.equal(player.equipment.chest,id);
+ place(player,actor('ventress'));
+ assert.ok(trainInteraction(restored,player));
+ assert.equal(npcDialogueView(restored,player).choices.some(c=>c.action==='gear:'+id),false);
+ const blades=['reedwatch_duel_blade','reedwatch_duel_offhand'];
+ for(const blade of blades){
+  assert.ok(give(player.inventory,blade));
+  assert.ok(equip(player,player.inventory.findIndex(item=>item?.type===blade)));
+ }
+ assert.deepEqual([player.equipment.hand1,player.equipment.hand2],blades);
 });

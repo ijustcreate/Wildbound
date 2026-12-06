@@ -46,7 +46,7 @@ function segment(c,a,b,width,d,color,right,join=true,soft=false){
   const offset=width*.22;
   pixelPolygon(c,[{x:p.x-nx*offset-.5,y:p.y-ny*offset},{x:q.x-nx*offset-.5,y:q.y-ny*offset},{x:q.x-nx*offset+.3,y:q.y-ny*offset},{x:p.x-nx*offset+.3,y:p.y-ny*offset}],mat.light);
 }
-export function drawNativeArm(c,points,side,d,shirt,skin,part='all',longSleeve=false,hook=false){
+export function drawNativeArm(c,points,side,d,shirt,skin,part='all',longSleeve=false,hook=false,cuffColor='#cb9e63'){
   const shoulder=points['shoulder'+side],elbow=points['elbow'+side],hand=points['hand'+side];
   const right=unit(sub(points.shoulderR,points.shoulderL));
   const [s,e,h]=[shoulder,elbow,hand].map(point=>projectPoint(point,d));
@@ -67,7 +67,7 @@ export function drawNativeArm(c,points,side,d,shirt,skin,part='all',longSleeve=f
     if(longSleeve){
       band(c,lower,0,lower.length*.86,1.72,1.72,sleeve.outline);
       band(c,lower,0,lower.length*.78,1.24,1.23,sleeve.body);
-      band(c,lower,lower.length*.7,lower.length*.84,1.44,1.42,'#cb9e63');
+      band(c,lower,lower.length*.7,lower.length*.84,1.44,1.42,cuffColor);
       band(c,lower,lower.length*.86,lower.length+.18,1.07,.91,tones.body);
     }
     if(hook)return true;

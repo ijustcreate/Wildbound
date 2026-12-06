@@ -2,6 +2,10 @@ import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 import {drawBayouLandmark,drawBayouPlant} from './bayou-detail.mjs';
 import {drawProp} from './environment.mjs';
 import {reedwatchResidents} from './reedwatch.mjs';
+import {drawPlayer,playerMotion} from './player-motion.mjs';
+import {loadHumanoidArt} from './humanoid-hd.mjs';
+import {DEFAULT_APPEARANCE} from './appearance.mjs';
+import {REEDWATCH_OUTFITS} from './reedwatch-gear.mjs';
 import {REEDWATCH_BOUNDS,REEDWATCH_BANKS,REEDWATCH_LANDING,REEDWATCH_CAMP_SHELTER,REEDWATCH_BLIND,
  REEDWATCH_MILL,REEDWATCH_SHRINE,REEDWATCH_ALTAR,REEDWATCH_RETURN,REEDWATCH_GATE,REEDWATCH_PLANKS,
  REEDWATCH_WARDS,REEDWATCH_TREES,reedwatchActive,reedwatchSurface} from './reedwatch-layout.mjs';
@@ -10,9 +14,20 @@ const timber=['#473829','#654a34','#846040','#a17a4e','#c3a275'];
 const stone=['#303d35','#48574a','#627260','#788470','#989981'];
 const ink='#28352c';
 const rose=['#402c2c','#68373a','#904a48','#ac5b51'];
-const rows=['talia','archer','spirit','ventress','daka','talzin','trooper','merrin','aktropaw','klothow','lakesis'];
 const grounds=new WeakMap();
-let cast;
+const castLooks={
+ talia:{skin:'#b57c62',hair:'topknot',hairColor:'#e5d0ba'},
+ archer:{skin:'#b58368',hair:'none',build:'slender'},
+ spirit:{skin:'#83bba2',hair:'none',build:'slender'},
+ ventress:{skin:'#e4c9b9',hair:'none',face:'warpaint',build:'slender',heightLevel:'4'},
+ daka:{skin:'#b98066',hair:'waves',hairColor:'#d7baa3',heightLevel:'2'},
+ talzin:{skin:'#cab69c',hair:'none',face:'warpaint',build:'broad'},
+ merrin:{skin:'#d8bdad',hair:'sidepart',hairColor:'#e7d2bf',build:'slender'},
+ aktropaw:{skin:'#bd967e',hair:'none',build:'broad'},
+ klothow:{skin:'#c19c83',hair:'none',build:'slender',heightLevel:'4'},
+ lakesis:{skin:'#caaa91',hair:'none',heightLevel:'2'},
+ trooper:{skin:'#a87d6a',hair:'none',build:'broad',heightLevel:'4'},
+};
 
 const box=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);};
 const polygon=(c,v,color)=>pixelPolygon(c,v.map(([x,y])=>({x,y})),color);
@@ -219,31 +234,60 @@ function gate(c,open){
  }else box(c,x-1,y-13,20,4,timber[3]);
 }
 
-function getCast(){
- if(!cast&&typeof Image!=='undefined'){cast=new Image();cast.src=new URL('../assets/reedwatch/cast.png',import.meta.url).href;}
- return cast;
-}
-export const readyReedwatchCast=()=>getCast().decode();
+export const readyReedwatchCast=loadHumanoidArt;
 
-export function drawReedwatchActor(c,a,time,face=a){
- const atlas=getCast(),index=rows.indexOf(a.reedwatchFighter||a.id);
- if(index<0||!atlas?.naturalWidth)return false;
- const x=face.faceX??0,y=face.faceY??1;
- const direction=Math.round(Math.atan2(Math.abs(x),y)*4/Math.PI);
- const shade=a.id==='spirit',hop=shade?Math.round(Math.sin(time*2.4)*3+4):a.moving?Math.round(Math.abs(Math.sin((a.step||time)*6))*2):0;
+export function drawVentressTells(c,g){
+ for(const actor of g.enemies){
+  const move=actor.ventressMove;
+  if(actor.reedwatchFighter!=='ventress'||actor.hp<=0||!move)continue;
+  const active=move.age>=move.tell;
+  c.save();c.translate(move.x,move.y);c.rotate(move.aim);
+  c.fillStyle=active?'#f9737464':'#d54d6140';
+  c.strokeStyle=active?'#fff0bd':'#fbb6ae';c.lineWidth=active?3:2;
+  if(!active)c.setLineDash([5,4]);
+  c.beginPath();
+  if(move.style==='lunge')c.rect(0,-move.width,move.reach,move.width*2);
+  else {
+   if(move.halfAngle<Math.PI)c.moveTo(0,0);
+   c.arc(0,0,move.reach,-move.halfAngle,move.halfAngle);
+   c.closePath();
+  }
+  c.fill();c.stroke();c.restore();
+ }
+}
+
+export function drawReedwatchActor(c,a,time,face=a,animator){
+ const id=a.reedwatchFighter||a.id,equipment=REEDWATCH_OUTFITS[id];
+ if(!equipment)return false;
+ const shade=id==='spirit',hop=shade?Math.round(Math.sin(time*2.4)*2+3):0;
  const foot=a.y-(a.groundHeight||0)-(a.jumpHeight||0);
  if(!shade)box(c,a.x-9,foot,18,3,'#26362c67');
+ const move=a.ventressMove;
+ const strike=move?{sweep:'swipe_one',lunge:'swipe_two',crosscut:'swipe_big'}[move.style]:null;
+ const action=a.hp<=0?'death':strike||(
+  a.shoreAction?'slash':a.ventressRecovery>0||a.shoreRecovery>0?'block':a.moving?'run':'idle');
+ const clip=playerMotion.clips[action];
+ const progress=move?(move.age<move.tell ? .36*move.age/move.tell :
+  Math.min(1,.36+.64*(move.age-move.tell)/move.active)):a.shoreAction?a.poseTime:null;
+ const frame=Number.isFinite(progress)?progress*(clip.length-1):undefined;
  c.save();
  c.imageSmoothingEnabled=false;
- c.translate(Math.round(a.x),Math.round(foot-hop));
- if(x>0)c.scale(-1,1);
  if(shade)c.globalAlpha*=.81;
- c.drawImage(atlas,direction*64,index*56,64,56,-32,-53,64,56);
+ const actor={id:a.reedwatchFighter?a.id:'reedwatch:'+id,sprite:'player',kind:'player',
+  x:a.x,y:foot-hop,faceX:face.faceX??0,faceY:face.faceY??1,equipment,step:a.step,moving:a.moving,
+  appearance:{...DEFAULT_APPEARANCE,shirt:'#743744',pants:'#49343d',shoes:'#402f38',...castLooks[id]},
+  animationAction:action==='idle'?undefined:action,playerFrame:frame,hp:a.hp??100,deathTime:a.deathTime,
+  energyBladeActive:true};
+ if(animator)animator.draw(c,actor,time,48);
+ else{
+  c.translate(Math.round(actor.x),Math.round(actor.y));
+  drawPlayer(c,actor,time);
+ }
  c.restore();
  return true;
 }
 
-export function reedwatchSubjects(g,bounds){
+export function reedwatchSubjects(g,bounds,animator){
  if(!reedwatchActive(g.trainTest)||!intersects(bounds,REEDWATCH_BOUNDS,140))return [];
  const out=[],t=g.trainTest,q=t.reedwatch;
  const add=(p,depth,draw,pad=145)=>{if(seen(bounds,p,pad))out.push({depth,reedwatchPaint:draw});};
@@ -263,7 +307,7 @@ export function reedwatchSubjects(g,bounds){
   if(a.id==='ventress'&&q?.sparring)continue;
   add(a,a.y,c=>{
    const speaker=g.players.find(p=>p.ui?.reedwatch===a.id);
-   drawReedwatchActor(c,a,g.time,speaker?{faceX:speaker.x-a.x,faceY:speaker.y-a.y}:a);
+   drawReedwatchActor(c,a,g.time,speaker?{faceX:speaker.x-a.x,faceY:speaker.y-a.y}:a,animator);
   },64);
  }
  return out;

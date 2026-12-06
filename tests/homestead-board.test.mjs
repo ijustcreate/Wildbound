@@ -8,6 +8,7 @@ import {wildHomesteadAt,wildHomesteadBoardTable} from '../src/wild-homestead-lay
 import {dismissHomesteadBoardResult,fallenBoardRoller,homesteadBoardSuction,homesteadBoardView} from '../src/homestead-board.mjs';
 import {wildLandsSurfaceAt} from '../src/wild-lands-world.mjs';
 import {boardTableSupport} from '../src/board-table.mjs';
+import {drawWildBoardCard,wildBoardCards} from '../src/wild-board-cards.mjs';
 
 function setup(finalGame=false){
  const g=new Game(()=>.1,{deferWorld:true}),p=g.addPlayer('keyboard','Rowan'),q=g.addPlayer('pad:0','Rook');
@@ -26,6 +27,14 @@ function roll(g,device,d1,d2){
 }
 function step(g,n,inputs={}){for(let i=0;i<n;i++)g.update(.05,inputs);}
 const position=({x,y})=>({x,y});
+
+test('Home rolls skip the retired rest card and still offer the merchant',()=>{
+ const game={trainTest:{},random:()=>0},state={cardHistory:['wild-17']};
+ const home=wildBoardCards.filter(card=>card.site==='home');
+ const cards=home.map(()=>drawWildBoardCard(game,state,false));
+ assert.ok(cards.every(card=>card.id!=='wild-17'));
+ assert.ok(cards.some(card=>card.mechanic==='trade'));
+});
 
 test('a five reveals a destination card, survives a mid-suction save and permits an optional tabletop jump',()=>{
  const {g,p,q,b,approach}=setup();

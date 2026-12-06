@@ -1,10 +1,13 @@
-import {give} from './items.mjs';
+import {give,ITEMS} from './items.mjs';
+import {clearShot,navigateEnemy} from './navigation.mjs';
+import {REEDWATCH_GEAR,REEDWATCH_OUTFITS} from './reedwatch-gear.mjs';
 import {REEDWATCH_CAST,REEDWATCH_TROOPER,REEDWATCH_WARDS,inReedwatch,reedwatchActive,reedwatchArenaAt} from './reedwatch-layout.mjs';
 
 const quest=g=>g.trainTest.reedwatch??={wards:0};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-const available=p=>p.hp>0&&!p.room&&!p.swimming&&!p.underBridge&&!p.trainRide&&!p.vehicleId&&
- !p.pirateRide&&!p.broomMount&&!p.wingHover&&!p.unavailable&&!p.disconnected&&(p.jumpHeight||0)<8;
+const availableOnFoot=p=>p.hp>0&&!p.room&&!p.swimming&&!p.underBridge&&!p.trainRide&&!p.vehicleId&&
+ !p.pirateRide&&!p.broomMount&&!p.wingHover&&!p.unavailable&&!p.disconnected;
+const available=p=>availableOnFoot(p)&&(p.jumpHeight||0)<8;
 const leave={label:'Leave',action:'close'};
 const title='The Lanterns Went Under';
 export const REEDWATCH_REWARD='reedwatch_ward_lantern';
@@ -13,7 +16,7 @@ const lines={
  talia:'The mill bell rang last night. We took the bell down years ago. Light the first ward on the boardwalk and tell the lookout I sent you.',
  archer:'There is a jammed ward lantern past the old mill. Say the word and I will cut it loose.',
  spirit:'I kept the flame while they raised the gate. I can still hear it ringing under the water.',
- ventress:'If you want to know what the guard does after a lunge, I can show you.',
+ ventress:'Watch my feet. Dodge sideways when I lunge, and step clear when I draw both blades back.',
  daka:'The dead remember light. Once the spirit shows you where she stood, my ember can burn in the last ward.',
  talzin:'Bring me the ward stone when the armored dead falls. Its return will quiet the shrine.',
  merrin:'Someone is walking under the mill. Light the second ward and I can show you her trail.',
@@ -94,7 +97,7 @@ export function reedwatchDialogue(g,p){
    break;
   case 'ventress':
    if(!q.sparred&&q.wards<3&&!q.sparring&&reedwatchArenaAt(p.x,p.y,12))choice={label:'Practice against Ventress',action:'spar'};
-   if(q.sparred)text='Remember the opening after the lunge. Use it at the gate.';
+   if(q.sparred)text='You found the opening after my strikes. Use it at the gate.';
    break;
   case 'talzin':
    if(q.defeated&&!q.complete)choice={label:'Return the ward stone',action:'complete'};
@@ -104,7 +107,13 @@ export function reedwatchDialogue(g,p){
    }
    break;
  }
- return {npc,text:ui.notice||text,choices:choice?[choice,leave]:[leave]};
+ const wardrobeUnlocked=q.complete||npc.id==='ventress'&&q.sparred||npc.id==='spirit'&&q.trail;
+ const extra=npc.id==='talzin'?['trooper','spirit']:[];
+ const claimed=p.npcQuests?.reedwatch?.gear||{};
+ const gear=wardrobeUnlocked&&[npc.id,...extra].flatMap(id=>Object.values(REEDWATCH_OUTFITS[id]))
+  .find(id=>REEDWATCH_GEAR[id]&&!claimed[id]);
+ const gift=gear?{label:'Take '+ITEMS[gear].name,action:'gear:'+gear}:null;
+ return {npc,text:ui.notice||text,choices:[choice,gift,leave].filter(Boolean)};
 }
 
 export function reedwatchDialogueAction(g,p,action){
@@ -119,6 +128,14 @@ export function reedwatchDialogueAction(g,p,action){
  if(!choices.some(c=>c.action===action))return true;
  const q=quest(g);
  delete ui.notice;ui.index=0;
+ if(action.startsWith('gear:')){
+  const id=action.slice(5);
+  if(!give(p.inventory,id)){ui.notice='Make room in your pack and come back.';return true;}
+  const progress=((p.npcQuests??={}).reedwatch??={});
+  (progress.gear??={})[id]=true;
+  update(g,'You received '+ITEMS[id].name+'.','loot',p);
+  return true;
+ }
  switch(action){
   case 'start':q.started=true;update(g,title+' · Light the first ward.','loot',p);break;
   case 'archer':q.archerReady=true;update(g,'The Archer freed the second lantern.','bow',p);break;
@@ -161,7 +178,73 @@ export function tickReedwatch(g){
  if(q.wards===3&&!q.defeated&&!g.enemies.some(a=>a.reedwatchFighter==='trooper'))
   guard(g,'trooper',REEDWATCH_TROOPER,95+(participants.length-1)*22,12);
  else if(q.sparring&&!q.sparred&&!g.enemies.some(a=>a.reedwatchFighter==='ventress'))
-  guard(g,'ventress',REEDWATCH_TROOPER,52,5);
+  guard(g,'ventress',REEDWATCH_TROOPER,132+(participants.length-1)*32,13);
+}
+
+const duelMoves={
+ sweep:{tell:.39,active:.14,recover:.54,reach:48,halfAngle:1.12,damage:1},
+ lunge:{tell:.56,active:.28,recover:.66,reach:94,width:10,damage:1.28},
+ crosscut:{tell:.72,active:.16,recover:.8,reach:66,halfAngle:Math.PI,damage:1.45},
+};
+const openingPattern=['sweep','lunge','sweep'];
+const lastStandPattern=['lunge','sweep','crosscut','sweep'];
+
+export function tickVentress(g,e,targets,dt){
+ e.moving=false;
+ const party=targets.filter(p=>availableOnFoot(p)&&reedwatchArenaAt(p.x,p.y,16));
+ const target=party.reduce((best,p)=>!best||distance(e,p)<distance(e,best)?p:best,null);
+ if(!target||e.frozen>0||e.stun>0||e.state==='snared'){
+  e.ventressMove=null;
+  e.ventressRecovery=.45;
+  e.stun=Math.max(0,(e.stun||0)-dt);
+  if(e.state==='snared'){e.timer-=dt;if(e.timer<=0)e.hp=0;}
+  else if(!target)Object.assign(e,{x:e.homeX,y:e.homeY});
+  return;
+ }
+ if(e.ventressRecovery>0){
+  e.ventressRecovery=Math.max(0,e.ventressRecovery-dt);
+  return;
+ }
+ const fierce=e.hp<=e.maxHp*.5;
+ let strike=e.ventressMove;
+ if(!strike){
+  const pattern=fierce?lastStandPattern:openingPattern;
+  const style=pattern[(e.ventressTurn||0)%pattern.length],move=duelMoves[style];
+  const range=distance(e,target);
+  if(range>move.reach-6||!clearShot(g,e,target)){
+   e.moving=navigateEnemy(g,e,target,dt);
+   return;
+  }
+  const aim=Math.atan2(target.y-e.y,target.x-e.x),fx=Math.cos(aim),fy=Math.sin(aim);
+  Object.assign(e,{faceX:fx,faceY:fy,state:'windup'});
+  e.ventressMove={style,x:e.x,y:e.y,fx,fy,aim,age:0,hits:[],...move,
+   ...(fierce?{tell:move.tell*.88,recover:move.recover*.79}:{})};
+  e.ventressTurn=(e.ventressTurn||0)+1;
+  return;
+ }
+ const previous=strike.age;
+ strike.age+=dt;
+ if(strike.age<strike.tell)return;
+ if(previous<strike.tell){e.state='attack';g.onSound?.('swing',e);}
+ const progress=Math.min(1,(strike.age-strike.tell)/strike.active);
+ if(strike.style==='lunge'){
+  const x=strike.x+strike.fx*strike.reach*progress,y=strike.y+strike.fy*strike.reach*progress;
+  if(!strike.stopped&&reedwatchArenaAt(x,y)&&!g.blocked(x,y,10,false,false,false,0)&&clearShot(g,e,{x,y})){
+   Object.assign(e,{x,y,moving:true});
+  }else strike.stopped=true;
+ }
+ for(const p of party){
+  if(strike.hits.includes(p.id)||(p.jumpHeight||0)>18)continue;
+  const dx=p.x-strike.x,dy=p.y-strike.y,forward=dx*strike.fx+dy*strike.fy;
+  const range=Math.hypot(dx,dy),cross=Math.abs(dx*strike.fy-dy*strike.fx);
+  const pass=(e.x-strike.x)*strike.fx+(e.y-strike.y)*strike.fy;
+  const hit=strike.style==='lunge'?forward>=-4&&forward<=pass+9&&cross<=strike.width:
+   range<=strike.reach&&(range<1||forward/range>=Math.cos(strike.halfAngle));
+  if(hit&&clearShot(g,e,p)){strike.hits.push(p.id);g.hurt(p,e.damage*strike.damage,e);}
+ }
+ if(progress>=1){
+  e.ventressMove=null;e.ventressRecovery=strike.recover;e.state='recover';e.moving=false;
+ }
 }
 
 export function recordReedwatchDefeat(g,actor){

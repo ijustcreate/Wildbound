@@ -60,6 +60,7 @@ import {eventHasStartingAreas,requiredSpawnSpot,unitStartingArea} from './starti
 import {selectEvent,rememberEvent,eventUnitStats} from './event-director.mjs';
 import {canRollSmokeMonster,SMOKE_MONSTER_EVENT,smokeMonsterBoardSite} from './smoke-monster-event.mjs';
 import {beginTrial,defeatTrialMember,BREATHER_EVENT,tickTrials,regionalObjective} from './expedition-trials.mjs';
+import {tickVentress} from './reedwatch.mjs';
 import {applyZombieBite,resolveHardcoreDeath,tickCharacterFates} from './hardcore-characters.mjs';
 import {mitigatedHit,spawnProtected} from './combat-fairness.mjs';
 import {polishDefaultEventCopy} from './event-flavor.mjs';
@@ -1443,7 +1444,7 @@ export class Game {
       if(index===null)return;
     }
     const encounterZone=encounterBiome(this);
-    if(!EVENTS[index]||!test&&!force&&!eventHasStartingAreas(this,EVENTS[index]))return false;
+    if(!EVENTS[index]||EVENTS[index].retired||!test&&!force&&!eventHasStartingAreas(this,EVENTS[index]))return false;
     let smokeSite;
     if(EVENTS[index].kind===SMOKE_MONSTER_EVENT.kind){
       if(!test&&!force&&(this.trainTest||
@@ -1485,11 +1486,6 @@ export class Game {
     this.event.chainRuntime = 0;
     this.runEventActions("start");
     if(this.event.type==='realm_expedition'){const started=startRealmEvent(this,this.event,{test,force});if(started)this.onSound(encounterCue(this.event));return started;}
-    if(this.event.type==='breather'){
-      this.dropLoot(800,930,'arrow',4,this.event.name,true);
-      this.dropLoot(824,930,'fruit',2,this.event.name,true);
-      this.message(this.event.name+' — '+this.event.tip);this.onSound(encounterCue(this.event));return true;
-    }
     if(this.event.type==='old_well'){const spawned=spawnOldWell(this,null,{test:test||force});if(spawned){if(!test)beginTrial(this,this.event);this.onSound(encounterCue(this.event));}return !!spawned;}
     if(this.event.type==='villager_camp'){const spawned=spawnVillagerCamp(this);if(spawned)this.onSound(encounterCue(this.event));return !!spawned;}
     if(this.event.type==='bone_carver')return !!spawnBoneCarver(this);
@@ -1830,6 +1826,7 @@ export class Game {
       const eligible=e.duellingClubMatch?targets.filter(p=>hogwartsDuelTargetRule(this,e,p)===true):e.borginReflection?borginReflectionTargets(this,targets,BORGIN_MIRROR_STORE):
         e.shackBoggart?shackBoggartTargets(targets):lupinTarget?[...targets,lupinTarget]:targets;
       let alive = wildBiomeTargets(this,e,eligible.filter(p=>enemyCanSeeTarget(e,p)&&(e.kind==='succubus'||!isCharmed(p))));
+      if(e.reedwatchFighter==='ventress'){if(e.hp>0&&e.faction!=='ally')tickVentress(this,e,alive,dt);continue;}
       if(e.wildSlimeRole){
         alive=wildSlimeTargets(this,alive);
         if(e.wildSlimeRole==='boss'){tickWildSlimeBoss(this,e,dt,alive);continue;}

@@ -2,6 +2,7 @@ import { ITEMS, itemKind } from './items.mjs';
 import {bansheeShoulder,bansheeGearIcon} from './banshee-gear-art.mjs';
 import {detailedProcedural,materialIndex} from './humanoid-hd.mjs';
 import {drawArenaCostumeTrim} from './diagon-arena-wardrobe.mjs';
+import {drawReedwatchMantle} from './reedwatch-gear-art.mjs';
 
 // Shared material ramps for world sprites, fitted equipment and inventory art.
 export function mixGearColor(color, target, amount) {
@@ -111,6 +112,7 @@ export function fittedGear(c, id, anchor, direction, side, dye) {
     if(def.style==='flame') {r(1,-3,1,3,'#f2b66c');r(0,-2,1,2,p.shine);}
     if(def.style==='moon') r(0,-3,1,2,p.shine);
   } else if(kind==='shoulder_armor') {
+    if(id==='reedwatch_talzin_mantle'){drawReedwatchMantle(c,anchor,direction,side,p);return;}
     if(id==='alan_leaf_mantle'){
       for(const [x,len] of [[-2,3],[0,5],[2,3]]){
         r(x,-2,3,2,'#1f3928');r(x,-1,2,2,x===0?'#729853':'#3f713e');

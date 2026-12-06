@@ -43,10 +43,11 @@ test('Actual attack input hold/release spawns once and never repeats while held'
  assert.equal(g.eventTestBoard.nextEvent,1);g.update(.05,{});assert.equal(g.eventTestBoard.nextEvent,2);
 });
 
-test('The complete event list spawns in order, including biome, water, disabled, well and crypt cards',()=>{
+test('The test board spawns events in order, skipping retired cards without shifting event IDs',()=>{
  for(const env of ['forest','graveyard']){
   const {g,p}=field(env);spawnEventTestBoard(g,p.id);const before=turnState(g);
   for(let i=0;i<EVENTS.length;i++){
+   if(EVENTS[i].retired){assert.equal(g.spawnEvent(i,{test:true}),false);continue;}
    g.enemies=[];p.attack=0;
    assert.equal(g.attack(p),true,env+' hit '+(i+1));assert.equal(g.eventTestBoard.nextEvent,i+1,env+' cursor '+EVENTS[i].name);
    assert.equal(g.event.name,EVENTS[i].name);

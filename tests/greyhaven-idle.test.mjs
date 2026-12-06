@@ -34,10 +34,6 @@ function close(a, b, label) {
   assert.ok(Math.abs(a - b) < 1e-6, `${label}: ${a} differs from ${b}`);
 }
 
-function samePose(actual, expected, label) {
-  for (const [joint, point] of Object.entries(actual)) close(lengthBetween(point, expected[joint]), 0, `${label}, ${joint}`);
-}
-
 function visiblePixels(actor) {
   const pixels = [];
   const context = new Proxy({
@@ -79,14 +75,23 @@ test('All six Greyhaven idle arm silhouettes preserve joint lengths, head, torso
   }
 });
 
-test('Stock idle, active clips, seats, and the playable staff duel use their original pose paths', () => {
+test('Stock idle fits both arm segments while active clips, seats, and staff duels keep their pose paths', () => {
   const {g, p} = visit(johnProfile);
   const actualDuelist = greyhavenOutlawActor(g, p);
   assert.equal(actualDuelist.greyhavenStaffDuel, true);
   for (let direction = 0; direction < 8; direction++) {
     const stock = {kind: 'player', sprite: 'explorer-teal', hp: 100, appearance: EXPLORER_PRESET,
       stockExplorerPreview: true, ...facing(direction), animationAction: 'idle', playerFrame: idleFrames[1]};
-    samePose(samplePose(stock), poseAt(model, 'idle', stock.playerFrame), `stock facing ${direction}`);
+    const idle = poseAt(model, 'idle', stock.playerFrame);
+    const fitted = samplePose(stock);
+    for (const [joint, point] of Object.entries(fitted)) {
+      if (!/^(elbow|hand)[LR]$/.test(joint)) close(lengthBetween(point, idle[joint]), 0, `stock facing ${direction}, ${joint}`);
+    }
+    for (const side of sides) {
+      const shoulder = 'shoulder' + side, elbow = 'elbow' + side, hand = 'hand' + side;
+      close(lengthBetween(fitted[shoulder], fitted[elbow]), 1.075 * lengthBetween(idle[shoulder], idle[elbow]), `stock upper arm ${side}`);
+      close(lengthBetween(fitted[elbow], fitted[hand]), 1.16 * lengthBetween(idle[elbow], idle[hand]), `stock forearm ${side}`);
+    }
     const examples = [
       {...character('mim', direction), animationAction: 'cast', playerFrame: 3},
       {...character('kay', direction), animationAction: 'broom_ride', playerFrame: 3},

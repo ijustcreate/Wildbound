@@ -102,6 +102,18 @@ async function survey(){
   ward(p,0);
   talk(p,'archer','archer');ward(p,1);
   talk(p,'merrin','trail');talk(p,'daka','ember');
+  talk(p,'ventress','spar');quest.tickReedwatch(g);
+  const ventress=g.enemies.find(a=>a.reedwatchFighter==='ventress');
+  expect(ventress?.hp>=132,'Ventress starts a dedicated duel');
+  place(p,ventress.x+37,ventress.y);
+  g.tickCombatActors(.05);
+  expect(ventress.ventressMove?.style==='sweep','Ventress winds up a sweep in live combat');
+  shot('07-ventress-sweep',13648,2418,1.85);
+  for(let i=0;i<34&&ventress.ventressMove?.style!=='lunge';i++)g.tickCombatActors(.05);
+  expect(ventress.ventressMove?.style==='lunge','Ventress switches to a linear lunge');
+  shot('08-ventress-lunge',13648,2418,1.85);
+  combat.damageEnemy(ventress,1000,'physical',{g,p,secondary:true});g.tickCombatActors(.05);
+  expect(t.reedwatch.sparred&&!t.reedwatch.sparring,'Sparring ends when Ventress yields');
   const other=g.addPlayer('pad-1','Second Scout');
   place(other,13618,2443);
   ward(p,2);quest.tickReedwatch(g);quest.tickReedwatch(g);

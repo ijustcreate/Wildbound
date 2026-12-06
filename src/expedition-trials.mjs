@@ -92,4 +92,5 @@ export function regionalObjective(g){
   const kind=choices[Math.min(choices.length-1,Math.floor(g.random()*choices.length))];
   g.lastObjectiveKind=kind;return kind;
 }
-export const BREATHER_EVENT={name:'The board takes a breath',kind:'breather',type:'breather',count:0,weight:5,verse:'The timber sighs; the leaves lie still.\nTake breath, then choose your journey’s will.',tip:'Regroup and gather the small supplies. You may roll again whenever you choose.'};
+// Keep the retired slot so numeric IDs in authored packs still point to the same encounters.
+export const BREATHER_EVENT={name:'The board takes a breath',kind:'breather',type:'breather',count:0,weight:0,retired:true};

@@ -23,6 +23,7 @@ import {boardActorDepth,boardTableDepth} from './board-table.mjs';
 import {wildHomesteadBoardTable} from './wild-homestead-layout.mjs';
 import {fallenBoardRoller,homesteadBoardSuction,homesteadBoardView} from './homestead-board.mjs';
 import {drawBoardDirection,drawBoardObjective,drawHomesteadBoardPortal,drawHomesteadSuctionActor} from './homestead-board-art.mjs';
+import {drawPortalDepartureLabel} from './portal-floor.mjs';
 import {drawTickTockCrocodile} from './tick-tock-crocodile-art.mjs';
 import {WILD_SLIME_BOSS_SCALE,wildSlimeInArena} from './wild-slime-boss-combat.mjs';
 import {drawMoonveilGround,moonveilSubjects} from './wild-runic-sanctuary-art.mjs';
@@ -71,7 +72,7 @@ import {castleApproachReveal,castleLandscapeSubjects,drawCastleLandscapeGround} 
 import {castleBridgeProgress,castleBridgeSupport,castlePrompt,castleStory} from './wild-castle.mjs';
 import {greyhavenCastSubjects} from './greyhaven-cast.mjs';
 import {drawBrinebellGround,brinebellSubjects} from './brinebell-art.mjs';
-import {drawReedwatchGround,drawReedwatchActor,reedwatchSubjects} from './reedwatch-art.mjs';
+import {drawReedwatchGround,drawReedwatchActor,drawVentressTells,reedwatchSubjects} from './reedwatch-art.mjs';
 import {greyhavenDuelDeckAt,greyhavenOutlawActor} from './greyhaven-outlaws.mjs';
 import {drawGreyhavenRider} from './greyhaven-stables.mjs';
 import {drawGreyhavenHorse} from './greyhaven-stable-art.mjs';
@@ -891,7 +892,7 @@ function drawTrainScene(renderer,g,dt){
  if(!t.wildLandsOverview)drawReindeerFrost(ctx,t,bounds);
  const showTideglass=d.wildLands&&!d.activeRoom&&!t.wildLandsOverview&&detailZoom>=.35;
  if(showTideglass)drawTideglassGround(ctx,t,bounds);
- if(d.wildLands&&!d.activeRoom&&!t.wildLandsOverview){drawBrinebellGround(ctx,g,bounds);drawReedwatchGround(ctx,g,bounds);}
+ if(d.wildLands&&!d.activeRoom&&!t.wildLandsOverview){drawBrinebellGround(ctx,g,bounds);drawReedwatchGround(ctx,g,bounds);drawVentressTells(ctx,g);}
  const showCastle=d.wildLands&&!d.activeRoom&&!t.wildLandsOverview,bridgeProgress=showCastle?castleBridgeProgress(t):0;
  if(showCastle){
   drawCastleGround(ctx,bounds,g.time,bridgeProgress,dark);
@@ -1146,7 +1147,7 @@ function drawTrainScene(renderer,g,dt){
   if(skullRockIntersects(bounds.left,bounds.top,bounds.right,bounds.bottom))eastern.push({skullRock:true,depth:SKULL_ROCK.y-100});
   eastern.push(...redwoodSceneSubjects(g,worldParty,renderer.cameraOwnerIds,bounds,1-dark,camera.zoom,renderer,dt));
  }
- if(showCoastalSites)eastern.push(...brinebellSubjects(g,bounds,renderer.animator,renderer.cameraOwnerIds),...reedwatchSubjects(g,bounds));
+ if(showCoastalSites)eastern.push(...brinebellSubjects(g,bounds,renderer.animator,renderer.cameraOwnerIds),...reedwatchSubjects(g,bounds,renderer.animator));
  eastern.push(...moonveilSubjects(t,visible));
  const mistDepth=northernMistDepth(t,bounds);
  if(mistDepth!==null)eastern.push({northMist:true,depth:mistDepth});
@@ -1215,7 +1216,7 @@ if(d.activeRoom==='shadow'){
   continue;
  }
  if(o.boardQuest){drawBoardObjective(ctx,o.boardQuest,g.time,o.labelOffset);continue;}
- if(o.homeBoard){const view=homesteadBoardView(g);renderer.boardBase(ctx,{...view,openingBoard:true},o.homeBoard);renderer.boardTop(ctx,view,o.homeBoard);if(boardPortal)drawHomesteadBoardPortal(ctx,boardPortal,g.time);continue;}
+ if(o.homeBoard){const view=homesteadBoardView(g);renderer.boardBase(ctx,{...view,openingBoard:true},o.homeBoard);renderer.boardTop(ctx,view,o.homeBoard);if(boardPortal)drawHomesteadBoardPortal(ctx,boardPortal,g.time,false);continue;}
  if(o.tideglass){const {paint,actor}=o.tideglass;if(actor){if(editView?.shadows!==false)drawRailPlayerContact(ctx,d,actor,PLAYER_RENDER_SIZE);paintWaterActor(ctx,actor,PLAYER_RENDER_SIZE);}else paint(ctx);continue;}
  if(o.riverCattail){drawRiverCattails(ctx,o.riverCattail,g.time,shoreWind);continue;}
  if(o.hogsmeade){const {npc,paint}=o.hogsmeade;if(npc){const size=npc.id==='hagrid'?57:(npc.renderSize??48);if(editView?.shadows!==false)drawRailPlayerContact(ctx,d,npc,size);paintWaterActor(ctx,npc,size);}else paint(ctx);continue;}
@@ -1249,7 +1250,7 @@ if(d.activeRoom==='shadow'){
    if(enemy.hunterPet&&(enemy.owlVariant||enemy.kind==='scooby_doo'&&enemy.swimming))
     drawHunterPet(pen,enemy,g.players.find(p=>p.id===enemy.owner)||{},g.time);
    else if(enemy.reedwatchFighter){
-    if(!drawReedwatchActor(pen,enemy,g.time))paintWaterActor(pen,enemy,size,options);
+    if(!drawReedwatchActor(pen,enemy,g.time,enemy,renderer.animator))paintWaterActor(pen,enemy,size,options);
    }
    else if(enemy.rainwright)drawRainwright(pen,enemy,g.time,enemy.x,enemy.y);
    else if(enemy.tickTockCrocodile)drawTickTockCrocodile(pen,renderer.animator,enemy,g.time,43);
@@ -1335,6 +1336,12 @@ if(d.activeRoom==='shadow'){
    ctx.restore();
   }:paintLoot;
   drawTrainCar(ctx,d,car,options,paintInterior);ctx.restore();paintedCars.add(car);
+ }
+ const boardTraveler=boardPortal&&worldParty.find(player=>homesteadBoardSuction(g,player.id));
+ if(boardTraveler&&visible(boardPortal,100)){
+  ctx.save();ctx.translate(boardPortal.x,boardPortal.y-boardPortal.table.surfaceHeight);
+  ctx.scale(1/camera.zoom,1/camera.zoom);
+  drawPortalDepartureLabel(ctx,0,0,w-16);ctx.restore();
  }
  renderer.animator.lighting=priorLighting;
  for(const enemy of reedFinTips){
