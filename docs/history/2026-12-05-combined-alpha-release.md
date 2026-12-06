@@ -8,3 +8,5 @@ Both builds package clean runtime commit `f62bde880fa5c16e109776e51703a8dd32d6d8
 - Browser build 1.2.348 is at the [permanent Alpha address](https://ijustcreate.github.io/Wildbound/alpha/) and the [numbered release address](https://ijustcreate.github.io/Wildbound/releases/1.2.348/). The [project presentation](https://wildbound-worlds-pitch.felix13.chatgpt.site/) links to both.
 
 Electron passed 75 split-screen and board-travel checks on source and on the packaged runtime. The packaged layering review captured eight sheets and checked 96 layer orders. The exact executable passed muted lobby boot in an isolated test profile on retry with software rendering. The staged numbered and permanent Alpha addresses booted in fresh iPhone-sized WebKit with no page errors. The permanent Alpha retained its Home Screen start URL, install scope, and icon. Physical phone and controller testing remain open.
+
+The 45 focused Node tests passed. The broader run reproduced an existing enemy-roster catalog failure for the Mako Reed Shark. The same assertion fails on the previous published source commit `82bcef83`.
