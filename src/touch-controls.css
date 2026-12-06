@@ -112,7 +112,11 @@ body.touch-input-enabled {
   background: #754729de;
   font-size: 12px !important;
 }
-.touch-actions [data-touch-action="block"] { right: 0; bottom: calc(var(--touch-attack) + var(--touch-gap)); }
+.touch-actions [data-touch-action="block"] {
+  right: 0;
+  bottom: calc(var(--touch-attack) + var(--touch-gap));
+  transition-property: background;
+}
 .touch-actions [data-touch-action="interact"] { right: calc(var(--touch-attack) + var(--touch-gap)); bottom: var(--touch-step); }
 .touch-actions [data-touch-action="jump"] { right: calc(var(--touch-attack) + var(--touch-gap)); bottom: 0; }
 .touch-actions [data-touch-action="dodge"] { right: calc(var(--touch-attack) + var(--touch-gap) + var(--touch-step)); bottom: calc(var(--touch-step) / 2); }
@@ -127,6 +131,8 @@ body[data-screen="lobby"] .touch-controls .touch-pause {
 }
 .touch-controls [data-touch-action][data-held], .touch-controls [data-touch-action]:active { background: #4a6448; }
 .touch-controls [data-touch-action="attack"][data-held] { background: #a7653a; }
+.touch-controls [data-touch-action="block"][data-held] { z-index: 1; opacity: .85; }
+.touch-controls [data-touch-action="attack"][data-guard-target] { outline: 2px solid #f2d697; }
 .touch-join { left: var(--touch-left); }
 body.touch-input-enabled #roster button.roster-portrait-wrap {
   padding: 0;

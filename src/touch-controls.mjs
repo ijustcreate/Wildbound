@@ -35,15 +35,26 @@ export function mountTouchControls({option, join, pause, settings}) {
   const actions = overlay.querySelector('.touch-actions');
   const utilities = overlay.querySelector('.touch-utilities');
   const buttons = overlay.querySelectorAll('[data-touch-action]:not([data-touch-action="pause"])');
+  const guardButton = actions.querySelector('[data-touch-action="block"]');
+  const attackButton = actions.querySelector('[data-touch-action="attack"]');
   const pressed = new Map();
   const pulses = new Map();
   let stick = null;
   let aim = null;
+  let guardOrigin = null;
+  let guardAttack = false;
   let context = '';
 
   const enabled = () => select.value === 'on' || (select.value === 'auto' && coarse.matches);
+  const resetGuardDrag = () => {
+    guardOrigin = null;
+    guardButton.style.transform = '';
+    attackButton.removeAttribute('data-guard-target');
+  };
   const reset = () => {
     stick = aim = null;
+    guardAttack = false;
+    resetGuardDrag();
     pressed.clear();
     pulses.clear();
     thumb.style.transform = '';
@@ -65,6 +76,16 @@ export function mountTouchControls({option, join, pause, settings}) {
     const length = Math.hypot(x, y);
     if (length < .12) return {x: 0, y: 0};
     return {x: x / Math.max(1, length), y: y / Math.max(1, length)};
+  };
+  const overAttack = event => {
+    const {left, top, width, height} = attackButton.getBoundingClientRect();
+    return Math.hypot((event.clientX - left) * 2 / width - 1, (event.clientY - top) * 2 / height - 1) <= 1;
+  };
+  const moveGuard = event => {
+    const x = event.clientX - guardOrigin.left - guardOrigin.width / 2;
+    const y = event.clientY - guardOrigin.top - guardOrigin.height / 2;
+    guardButton.style.transform = `translate(${x}px, ${y}px)`;
+    attackButton.toggleAttribute('data-guard-target', overAttack(event));
   };
   const moveStick = event => {
     if (event.pointerId !== stick?.id) return;
@@ -95,19 +116,29 @@ export function mountTouchControls({option, join, pause, settings}) {
       button.setAttribute('data-held', '');
       pressed.set(action, {id: event.pointerId, since: performance.now()});
       if (action === 'attack') aim = {origin: button.getBoundingClientRect(), x: 0, y: 0};
+      if (action === 'block') {
+        guardOrigin = button.getBoundingClientRect();
+        moveGuard(event);
+      }
     };
     button.onpointermove = event => {
-      if (action === 'attack' && aim && event.pointerId === pressed.get(action)?.id) {
+      if (event.pointerId !== pressed.get(action)?.id) return;
+      if (action === 'attack' && aim) {
         Object.assign(aim, drag(event, aim.origin, 42));
       }
+      if (action === 'block' && guardOrigin) moveGuard(event);
     };
     button.onpointerup = button.onpointercancel = button.onlostpointercapture = event => {
       const press = pressed.get(action);
       if (event.pointerId !== press?.id) return;
-      if (event.type === 'pointerup') pulses.set(action, press.since + 100);
+      if (event.type === 'pointerup') {
+        if (action === 'block' && overAttack(event)) guardAttack = true;
+        else pulses.set(action, press.since + 100);
+      }
       pressed.delete(action);
       button.removeAttribute('data-held');
       if (action === 'attack') aim = null;
+      if (action === 'block') resetGuardDrag();
     };
     button.onclick = event => {
       if (event.detail === 0) pulses.set(action, performance.now() + 100);
@@ -130,11 +161,15 @@ export function mountTouchControls({option, join, pause, settings}) {
       document.body.classList.toggle('touch-input-playing', next === 'play' || next === 'lobby');
       if (!playing || !next) return null;
       const held = action => pressed.has(action) || (pulses.get(action) ?? 0) > now;
+      // Combat sees the release edge after one frame of Guard + Attack together.
+      const triggeredGuardAttack = guardAttack;
+      guardAttack = false;
       const x = stick?.x ?? 0, y = stick?.y ?? 0;
       return {
         x, y, walkX: x, walkY: y, aimX: aim?.x ?? 0, aimY: aim?.y ?? 0,
         interact: held('interact'), lobbyInteract: held('interact'), resurrect: held('interact'),
-        attack: held('attack'), jump: held('jump'), dodge: held('dodge'), block: held('block'),
+        attack: held('attack') || triggeredGuardAttack, jump: held('jump'), dodge: held('dodge'),
+        block: held('block') || triggeredGuardAttack,
         potion: held('potion'), inventory: held('inventory'),
         tvLeft: x < -.3, tvRight: x > .3, tvUp: y < -.3, tvDown: y > .3,
         tvA: held('jump'), tvX: held('attack'),
