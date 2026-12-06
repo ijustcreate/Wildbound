@@ -1,8 +1,8 @@
 {
-  "version": "1.2.348",
+  "version": "1.2.352",
   "sourceVersion": "1.2.118",
-  "sourceCommit": "f62bde880fa5c16e109776e51703a8dd32d6d8fd",
+  "sourceCommit": "d22ed83b743d97993aed08a378cafda0496507c8",
   "sourceDirty": false,
-  "builtAt": "2026-12-06T04:06:26.156Z",
-  "path": "releases/1.2.348/"
+  "builtAt": "2026-12-06T04:28:00.260Z",
+  "path": "releases/1.2.352/"
 }

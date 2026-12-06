@@ -1,0 +1,171 @@
+import {FAWKES} from './diagon-visiting-adventurers.mjs';
+import {DUMBLEDORE_OFFICE} from './hogwarts-castle-plans.mjs';
+import {POTIONS_CLASSROOM} from './hogwarts-potions-classroom.mjs';
+
+const B2 = 'hogwarts-b2', B1 = 'hogwarts-b1', F1 = 'hogwarts-floor-1', F2 = 'hogwarts-floor-2', F3 = 'hogwarts-floor-3';
+
+function shift(floor, room, x, y, activity, greeting, question, answer, demonstration) {
+  return {floor, room, x, y, activity, greeting, question, answer, demonstration};
+}
+
+export const HOGWARTS_CAST = [
+  {id: 'harry_potter', title: 'Student · Defence practice', startAt: 34, changeAt: 180, shifts: [
+    shift(F1, 'Training Chamber', 452, 790, 'cast',
+      'I’ve been practising with a paper target. Now it ducks whenever I raise my wand.',
+      'How do you aim at a moving target?', 'Watch where it is going. If you keep looking at where it was, your spell will always be late.', 'Watch a practice cast'),
+    shift(F2, 'West Balcony', 646, 636, 'watch',
+      'From this rail you can tell exactly when the entry hall is about to fill up.',
+      'Where are you off to next?', 'Down to the training chamber when it quiets down. The stair by Academic Hall is quicker than going around the balcony.'),
+  ]},
+  {id: 'hermione_granger', title: 'Student · Spell research', startAt: 18, changeAt: 212, shifts: [
+    shift(F1, 'Library', 746, 265, 'read',
+      'There are two footnotes numbered seven in this edition. One leads to a very good book and the other leads to a biscuit recipe.',
+      'How do I find the Library Stacks?', 'Use the stair inside the library. The lower shelves are arranged by subject and the upper ones by author, which is why the signs look contradictory.', 'Watch her check the reference'),
+    shift(F2, 'Study Carrels', 979, 506, 'write',
+      'I am comparing notes with someone who insists that “probably” counts as a measurement.',
+      'Any advice for studying here?', 'Pick the desk away from the statue. It makes a scraping sound just when you get to the difficult part of a sentence.'),
+  ]},
+  {id: 'ron_weasley', title: 'Student · Chess and castle shortcuts', startAt: 44, changeAt: 195, shifts: [
+    shift(F1, 'Main Entry', 792, 640, 'look',
+      'That noticeboard has a meeting about punctuality. They started it late.',
+      'Where are you meeting your friends?', 'The reading room. I brought a chess problem, so I can truthfully say I have some homework.'),
+    shift(F2, 'Reading Room', 882, 528, 'write',
+      'I put the knight here to keep it out of trouble. Now it wants to know why everyone else gets to move.',
+      'How do you get a chess piece to listen?', 'Tell it what the job is. A knight will put up with almost anything if you call it an ambush.', 'Watch the knight move'),
+  ]},
+  {id: 'neville_longbottom', title: 'Student · Herbology', startAt: 24, changeAt: 169, shifts: [
+    shift(F1, 'Courtyard', 580, 354, 'tend',
+      'These seedlings do better on the far side of the fountain. I moved one this morning and it finally stood up.',
+      'Do they need more water?', 'Only when the surface turns pale. That rain-gauge float tells me how much the pots already got.', 'Watch him tend a seedling'),
+    shift(F2, 'Classroom C', 468, 810, 'cast',
+      'Professor Flitwick lets me start with a dry leaf. The feather would not stay on the desk long enough.',
+      'What charm are you trying?', 'Levitation. I used to rush the very last motion. It helps to stop for a breath before you raise your wand.'),
+  ]},
+  {id: 'luna_lovegood', title: 'Student · Celestial observations', startAt: 38, changeAt: 210, shifts: [
+    shift(F2, 'Art Studio', 546, 625, 'write',
+      'Paint the shadow first if you want to draw something that moves. It is generally the part that waits for you.',
+      'What are you painting?', 'The upper windows just as the light leaves them. Different parts of the castle seem to keep different evenings.'),
+    shift(F3, 'Astronomy Tower', 567, 473, 'watch',
+      'I came up for the stars. The moon was in such a good mood that I stayed for that as well.',
+      'What should I look for?', 'The smallest ring on the orrery comes around a little sooner than the others. See if you can spot it twice in a row.', 'Watch her point out the orbit'),
+  ]},
+  {id: 'ginny_weasley', title: 'Student · Flying and target drills', startAt: 47, changeAt: 205, shifts: [
+    shift(F1, 'Training Chamber', 410, 813, 'cast',
+      'If the target comes back at you, move your feet first. There is time to think up a clever spell afterwards.',
+      'Can I practise here?', 'Try the target controls first. They will reset the dummy without making you fetch it from the other end of the chamber.', 'Watch a target drill'),
+    shift(F2, 'Music Room', 916, 627, 'listen',
+      'The metronome here is better for timing a turn than counting in your head. It does not speed up when you get excited.',
+      'Does it help with flying?', 'Set a slow pulse for the approach. Turn on a beat and check whether you are already climbing on the next one.'),
+  ]},
+  {id: 'draco_malfoy', title: 'Student · Potions revision', startAt: 50, changeAt: 218, shifts: [
+    shift(B2, POTIONS_CLASSROOM.name, POTIONS_CLASSROOM.student.x, POTIONS_CLASSROOM.student.y, 'tend',
+      'You can borrow the spare stirrer when mine is clean. I would rather not find dragon scale in the handle again.',
+      'What does the lesson cover?', 'Clear reductions. The bubbles should travel up the glass without breaking at the edges. That is the part everyone thinks they can skip.'),
+    shift(F2, 'East Balcony', 856, 625, 'watch',
+      'This railing is the only place I can read a timetable without someone looking over my shoulder.',
+      'Why stay on this side?', 'It is right by the music room, and the music gives you enough warning if a crowd is about to come through.'),
+  ]},
+  {id: 'minerva_mcgonagall', title: 'Professor · Transfiguration', startAt: 52, changeAt: 258, shifts: [
+    shift(F2, 'Classroom A', 287, 785, 'cast',
+      'Keep a careful hand on your practice box. The last desk turned its lid into a very determined set of wings.',
+      'What is the first exercise?', 'Change the surface before attempting a hinge. Wood grain to stone is plenty of work for a first attempt.', 'Watch a Transfiguration demonstration'),
+    shift(F2, 'Research Room', 346, 469, 'write',
+      'Office hours. If you have a question about the practical, tell me which part of the exercise you actually tried.',
+      'How should I prepare for class?', 'Bring your own notes and a plain matchbox. Leave any box that chatters in the corridor.'),
+  ]},
+  {id: 'filius_flitwick', name: 'Professor Filius Flitwick', title: 'Professor · Charms', startAt: 59, changeAt: 248, size: 43,
+    look: {hair: 'sidepart', hairColor: '#d2c2ab', facialHair: 'moustache', skin: '#c79978', shirt: '#695b86', pants: '#474355'},
+    gear: {chest: 'alley_moonstitch_robe', hand1: 'alley_ashwood_wand'}, shifts: [
+      shift(F2, 'Classroom C', 459, 777, 'cast',
+        'Welcome. The floating feather is a visual aid. If it starts following you, lower your wand and let it settle.',
+        'How much effort should a charm take?', 'A small movement will do it if the finish is clean. Bigger movements only make more places for the charm to go wrong.', 'Watch a feather rise'),
+      shift(F3, 'East Tower', 869, 477, 'write',
+        'I test the younger students’ practice charms here. The stone walls keep the choir downstairs from hearing the louder ones.',
+        'Why do you use chimes?', 'They let me hear when a charm is holding one steady note. A wavering bell means the wand is still moving.'),
+    ]},
+  {id: 'pomona_sprout', name: 'Professor Pomona Sprout', title: 'Professor · Herbology', startAt: 19, changeAt: 242,
+    look: {hair: 'waves', hairColor: '#6c5347', skin: '#b98664', shirt: '#7d6d50', pants: '#50473a', build: 'broad'},
+    gear: {head: 'witch_hat_russet', gloves: 'alley_copperweave_gloves', cape: 'moss_cape', feet: 'hogwarts_shoes'}, shifts: [
+      shift(F1, 'Courtyard', 508, 365, 'tend',
+        'Step around the pots, please. The roots are learning to reach towards the sun and we are trying to convince them that shoes are not soil.',
+        'May I use the potting bench?', 'Use the little scoop near the end. Leave a thumb of space below the rim so the water has somewhere to go.', 'Watch her repot a cutting'),
+      shift(F1, 'Herbarium and Greenhouse', 314, 929, 'read',
+        'This is where I record what survived the weather. The surprising ones get a second line in the ledger.',
+        'How do you mark an unfamiliar seed?', 'Put its bed number on the tag, then draw the first pair of leaves. A name can wait until you are sure.'),
+    ]},
+  {id: 'severus_snape', title: 'Professor · Potions', startAt: 0, changeAt: 408, shifts: [
+    shift(B2, POTIONS_CLASSROOM.name, POTIONS_CLASSROOM.teacher.x, POTIONS_CLASSROOM.teacher.y, 'tend',
+      'Put your satchel beneath the bench. The cauldron is perfectly capable of ruining your notes without your help.',
+      'What should I check before I start?', 'Check the balance. Then weigh two Frostberries if you are making the Forest tonic. The lower bench is free when you are ready.', 'Watch him test a phial'),
+    shift(B2, 'Apothecary and Herb Processing', 307, 891, 'write',
+      'I set aside the roots that were cut too thickly. They are perfectly good examples of what to avoid.',
+      'Why shelve the ingredients separately?', 'A label can be misread. A jar with the wrong stopper should be apparent before any mistake reaches the cauldron.'),
+  ]},
+  {id: 'remus_lupin', title: 'Professor · Defence Against the Dark Arts', startAt: 40, changeAt: 260, shifts: [
+    shift(F1, 'Training Chamber', 475, 749, 'cast',
+      'We are learning to stop a spell without a second spell today. The first thing you can do is leave the space it is aimed at.',
+      'Which drill should I try?', 'Start with the slow target. Give yourself room to step sideways and only raise your wand when your feet are planted.', 'Watch a shield drill'),
+    shift(F1, 'Attendance Offices', 805, 586, 'write',
+      'I keep a few notes on each practice. I am interested in what a student does on the second attempt.',
+      'What if I miss the drill?', 'Ask me again when the chamber is quiet. You will get as much time with the target as anyone who came to the first lesson.'),
+  ]},
+  {id: 'albus_dumbledore', title: 'Headmaster', startAt: 32, changeAt: 225, shifts: [
+    shift(F1, 'Main Entry', 742, 637, 'watch',
+      'The castle has many doors. The difficult part is remembering that you may use the ordinary ones.',
+      'How do the fireplaces work?', 'The entry hearth and the one upstairs in the reading room share the Floo network. Have the powder ready and choose your destination before you step in.'),
+    shift(F3, DUMBLEDORE_OFFICE, 387, 490, 'read',
+      'The afternoon light reaches this chair first. I moved the desk twice before I thought of moving the chair.',
+      'Do you come here often?', 'Most evenings. If I leave the school reports open on the desk, the stars make a very good excuse for reading them tomorrow.', 'Watch him consult the telescope chart'),
+  ]},
+  {...FAWKES,shifts:[
+    shift(F3, DUMBLEDORE_OFFICE, 376, 475, 'listen', FAWKES.greeting, FAWKES.question, FAWKES.story),
+  ]},
+  {id: 'rubeus_hagrid', title: 'Keeper of Keys and Grounds', startAt: 12, changeAt: 221, size: 67, shifts: [
+    shift(F1, 'Training Yard', 697, 998, 'look',
+      'Found a little spider doing useful work under the bench. Told the grounds crew to leave that end alone.',
+      'Are there animals in the castle?', 'There are cats near warm stones, rats where the kitchen scraps come out, and a few spiders in the quiet basement corners. Mind where you put your feet.'),
+    shift(B2, 'Lower Animal Care', 423, 898, 'tend',
+      'This latch looks stiff because I set it that way. Some of our residents have learned the easy ones.',
+      'Can I help with the animals?', 'Speak before you reach into a pen. Anything scared enough to bite is usually wishing you would give it a bit more notice.', 'Watch him check the feeder'),
+  ]},
+  {id: 'madam_pince', name: 'Madam Irma Pince', title: 'Librarian', startAt: 23, changeAt: 272,
+    look: {hair: 'topknot', hairColor: '#5e5959', skin: '#be9a84', shirt: '#595066', pants: '#49434e', face: 'classic'},
+    gear: {chest: 'alley_moonstitch_robe'}, shifts: [
+      shift(F1, 'Library', 798, 242, 'read',
+        'If a shelf whispers, please leave its books where they are. I have spent the morning persuading them to keep the noise down.',
+        'Where should I put a finished book?', 'On the little returns cart, spine facing the handle. A book put on the wrong shelf can make itself exceedingly difficult to find.'),
+      shift(B1, 'Library Stacks', 705, 279, 'write',
+        'I move the most fragile books downstairs before the evening crowd arrives. An old binding can hear rough hands coming.',
+        'May I look at the old volumes?', 'You may read them at the stand. Use the bone folder to keep the page flat and leave your quill upstairs.', 'Watch her check the catalogue'),
+    ]},
+  {id: 'argus_filch', name: 'Argus Filch', title: 'Caretaker', startAt: 28, changeAt: 214,
+    look: {hair: 'recede', hairColor: '#62564a', facialHair: 'stubble', skin: '#bb9579', shirt: '#71624f', pants: '#443b35'},
+    gear: {hand1: 'lantern'}, shifts: [
+      shift(F2, 'Upper Gallery', 632, 522, 'look',
+        'I have just polished the rail. If you lean over it with a sticky hand, I will know which hand.',
+        'Are any doors off limits?', 'Use the laid stairways and leave the balcony rail where it is. My cat has a better head for heights than you do.'),
+      shift(B1, 'Repair Workshop', 329, 898, 'tend',
+        'I have a tray full of hinge pins and exactly one door nobody can remember taking apart.',
+        'What are you repairing?', 'A clock cupboard. It shakes its latch every quarter hour, which is no excuse for letting the screws get loose.', 'Watch him check the hinge'),
+    ]},
+  {id: 'aurora_sinistra', name: 'Professor Aurora Sinistra', title: 'Professor · Astronomy', startAt: 274, changeAt: 440,
+    look: {hair: 'braid', hairColor: '#302b3d', skin: '#a16c50', shirt: '#3b4e72', pants: '#424054', eyeColor: '#7e6e78'},
+    gear: {head: 'greyhaven_starwatch_hat', chest: 'alley_moonstitch_robe'}, shifts: [
+      shift(F3, 'Astronomy Tower', 542, 442, 'watch',
+        'The telescope follows the sky over your observing site. Shall we find a pattern that is up right now?',
+        'How do I aim the telescope?', 'Azimuth is your compass bearing, clockwise from north. Altitude is how far you look up from the horizon.', 'Watch her align the scope'),
+      shift(F3, 'Astronomy Tower', 555, 457, 'write',
+        'I’m updating the charts while I wait for the next observer. A different place on Earth can have quite a different sky.',
+        'What should I record?', 'Note where you were, the date and minute, and the bearing and altitude. That will let someone else find the same view.'),
+    ]},
+];
+
+export const HOGWARTS_CAST_EXCHANGES = [
+  {a: 'harry_potter', b: 'ginny_weasley', lines: ['You set the target a little faster this time.', 'I did. You were ready before it moved on the last run.']},
+  {a: 'pomona_sprout', b: 'neville_longbottom', lines: ['Which tray did you move after the rain?', 'The middle one. Its leaves were leaning out over the fountain.']},
+  {a: 'filius_flitwick', b: 'neville_longbottom', lines: ['That leaf stayed level. Did you notice where your hand was?', 'A little lower than last time. I think I can do it again.']},
+  {a: 'severus_snape', b: 'draco_malfoy', lines: ['Your label belongs on the clean side of the phial.', 'I have fresh labels here, Professor. I will mark both batches.']},
+  {a: 'aurora_sinistra', b: 'luna_lovegood', lines: ['Which ring are you tracking this evening?', 'The narrow one. It has almost caught up with the brass mark.']},
+  {a: 'remus_lupin', b: 'harry_potter', lines: ['Where did your left foot land on that turn?', 'On the edge of the rug. I am going to start a little farther back.']},
+  {a: 'ron_weasley', b: 'albus_dumbledore', lines: ['Have you ever got a bishop to sit out a whole game?', 'Only after promising it another game in the morning.']},
+];
