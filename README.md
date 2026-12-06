@@ -2,13 +2,13 @@
 
 A pixel adventure for one to four local players. Gather your party, roll the living board, explore connected worlds and create your own characters, creatures and places.
 
-**[Play Wildbound Alpha](https://ijustcreate.github.io/Wildbound/alpha/)** · [Numbered Alpha 1.2.352](https://ijustcreate.github.io/Wildbound/releases/1.2.352/) · [Project presentation](https://wildbound-worlds-pitch.felix13.chatgpt.site/) · [Browse web editions](https://ijustcreate.github.io/Wildbound/) · [Play the preserved original](https://ijustcreate.github.io/Wildbound/original/)
+**[Play Wildbound Alpha](https://ijustcreate.github.io/Wildbound/alpha/)** · [Numbered Alpha alphav0.2](https://ijustcreate.github.io/Wildbound/releases/alphav0.2/) · [Project presentation](https://wildbound-worlds-pitch.felix13.chatgpt.site/) · [Browse web editions](https://ijustcreate.github.io/Wildbound/) · [Play the preserved original](https://ijustcreate.github.io/Wildbound/original/) · [Share a bug or idea](https://ijustcreate.github.io/Wildbound/alpha/?feedback=bug)
 
 ## Getting started and local co-op
 
 Open **Choose your explorer** from the title screen. Press **Enter** on the keyboard or **A** on a controller to join, then select or create an explorer. Walk around the lobby to practice movement and combat, change the map and dice settings, pick a difficulty and ready up at the board together.
 
-The party shares a camera when nearby and can split into separate views while exploring. Each player has their own inventory, equipment and action bindings. Open **Camp → Controls** to review or change bindings, or **Controls & journal** in play for a quick reference. Use a keyboard, compatible gamepad, or the on-screen controls on a touch device. Co-op is local.
+The party shares a camera when nearby and can split into separate views while exploring. Each player has their own inventory, equipment and action bindings. Open **Camp → Controls** to review or change bindings, or **Controls & journal** in play for a quick reference. The current web edition plays in portrait with touch, keyboard, or a compatible gamepad. Use Map for the map popup and Open storage beside Pets in the touch inventory. Co-op is local.
 
 ## Board adventures and game modes
 
@@ -16,7 +16,7 @@ Roll the dice to move the party's pieces and trigger encounters in the world aro
 
 | Mode | How it plays |
 | --- | --- |
-| **Wildbound** | Start at Home and open portals to linked worlds. |
+| **Wildbound** | Start at the Homestead board, then open routes across the world and beyond. |
 | **Classic** | Start at the board in one destination. Play on a bounded map or choose a streamed Boundless map where available. |
 | **The Wilds** | Start by the railway, then explore The Wild Lands on foot or by train. Save at Camp to resume later. |
 | **Worlds** | Create a named, persistent local world from a seed and a world pack. Explore and return to it between sessions. |
