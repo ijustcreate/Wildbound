@@ -34,6 +34,10 @@ function close(a, b, label) {
   assert.ok(Math.abs(a - b) < 1e-6, `${label}: ${a} differs from ${b}`);
 }
 
+function samePose(actual, expected, label) {
+  for (const [joint, point] of Object.entries(actual)) close(lengthBetween(point, expected[joint]), 0, `${label}, ${joint}`);
+}
+
 function visiblePixels(actor) {
   const pixels = [];
   const context = new Proxy({
