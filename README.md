@@ -2,13 +2,13 @@
 
 A pixel adventure for one to four local players. Gather your party, roll the living board, explore connected worlds and create your own characters, creatures and places.
 
-**[Play Wildbound in your browser](https://ijustcreate.github.io/Wildbound/latest/)** · [Browse web editions](https://ijustcreate.github.io/Wildbound/) · [Play the preserved original](https://ijustcreate.github.io/Wildbound/original/)
+**[Play Wildbound Alpha](https://ijustcreate.github.io/Wildbound/alpha/)** · [Project presentation](https://wildbound-worlds-pitch.felix13.chatgpt.site/) · [Browse web editions](https://ijustcreate.github.io/Wildbound/) · [Play the preserved original](https://ijustcreate.github.io/Wildbound/original/)
 
 ## Getting started and local co-op
 
 Open **Choose your explorer** from the title screen. Press **Enter** on the keyboard or **A** on a controller to join, then select or create an explorer. Walk around the lobby to practice movement and combat, change the map and dice settings, pick a difficulty and ready up at the board together.
 
-The party shares a camera when nearby and can split into separate views while exploring. Each player has their own inventory, equipment and action bindings. Open **Camp → Controls** to review or change bindings, or **Controls & journal** in play for a quick reference. Use a desktop browser with a keyboard or compatible gamepad. This edition supports local play. Mobile controls and online multiplayer are outside its current scope.
+The party shares a camera when nearby and can split into separate views while exploring. Each player has their own inventory, equipment and action bindings. Open **Camp → Controls** to review or change bindings, or **Controls & journal** in play for a quick reference. Use a keyboard, compatible gamepad, or the on-screen controls on a touch device. Co-op is local.
 
 ## Board adventures and game modes
 

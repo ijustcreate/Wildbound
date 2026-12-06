@@ -2,6 +2,20 @@ import {pointInCell} from './split-screen-motion.mjs';
 import {recordPlayHud,touchHudClearance} from './play-hud-bounds.mjs';
 
 const edge = 6;
+export const MAP_LABEL_SPACE = 16;
+
+export function drawPlayMapLabel(ctx,x,y,width){
+  ctx.save();
+  ctx.font='600 10px system-ui';
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  ctx.strokeStyle='#10231f';
+  ctx.lineWidth=3;
+  ctx.fillStyle='#f3e5c1';
+  ctx.strokeText('Map',x+width/2,y+8);
+  ctx.fillText('Map',x+width/2,y+8);
+  ctx.restore();
+}
 
 export function touchMapDock(renderer, width, height) {
   const canvas = renderer.canvas;

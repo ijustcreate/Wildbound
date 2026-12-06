@@ -698,7 +698,21 @@ export function playerLayers(actor,time,model=playerMotion){
  });
 }
 export function playerPose(actor,time,model=playerMotion){
- return fitPlayerHeight(basePlayerPose(actor,time,model),actor.appearance);
+ const pose=basePlayerPose(actor,time,model);
+ const action=playerAction(actor);
+ if(usesSharedHumanoidBase(model)&&['idle','walk','run'].includes(action)&&
+    !playerLayers(actor,time,model).length&&!actor.lobbyController&&!actor.tavernPatron&&
+    !actor.tradeGesture&&!actor.shoulderBroom&&!actor.greyhavenCostume&&
+    !actor.easterCostume&&itemKind(actor.equipment?.hand1)!=='bow'){
+  for(const side of ['L','R']){
+   const shoulder=pose['shoulder'+side],elbow=pose['elbow'+side],hand=pose['hand'+side];
+   // Keep the shoulder seated and extend both segments along their own axis.
+   const upper=elbow.map((v,i)=>(v-shoulder[i])*.075);
+   pose['elbow'+side]=elbow.map((v,i)=>v+upper[i]);
+   pose['hand'+side]=hand.map((v,i)=>v+upper[i]+(v-elbow[i])*.16);
+  }
+ }
+ return fitPlayerHeight(pose,actor.appearance);
 }
 function basePlayerPose(actor,time,model){
  let pose=poseAt(model,playerAction(actor),playerFrame(actor,time,model));
@@ -994,7 +1008,7 @@ export function isDefaultExplorer(actor){
   const look=actor.appearance;
   if(!look)return true;
   return stockExplorerLooks.some(base=>base.every(([key,value])=>look[key]===value))&&
-    (!look.build||look.build==='standard')&&(!look.face||look.face==='classic')&&
+    (!look.face||look.face==='classic')&&
     (!look.facialHair||look.facialHair==='none')&&!look.hairDesign&&!look.shirtStripe&&!look.eyeColor;
 }
 
@@ -1132,6 +1146,13 @@ export function drawPlayer(
   const queue = [];
   let torchLayerOrder;
   const add = (depth, fn, id, bones) => queue.push({ depth, fn, id, bones });
+  // Compare a moving forearm to the torso at the same rig height. The pelvis
+  // can sit ahead of the chest when the character leans into a run or guard.
+  const torsoDepthAt=z=>{
+    const rise=positions.chest[2]-positions.pelvis[2];
+    const t=rise>0?Math.max(0,Math.min(1,(z-positions.pelvis[2])/rise)):1;
+    return p.pelvis.depth+(p.chest.depth-p.pelvis.depth)*t;
+  };
   const legDepthBySide=Object.fromEntries(['L','R'].map(side=>[side,
     (p['hip'+side].depth+p['knee'+side].depth+p['foot'+side].depth)/3,
   ]));
@@ -1377,7 +1398,11 @@ export function drawPlayer(
     const upperBias=back?-.35:.15;
     const forearmBias=back?-.45:.75;
     const captainSleeve=gear.chest==='pirate_captain_coat',captainHook=side==='L'&&gear.hand2==='pirate_hand_hook';
-    if(splitArm)add(shoulder.depth+upperBias,()=>{
+    const fittedArms=native&&splitArm&&!nativeSkeleton;
+    const forearmDepth=fittedArms
+      ? p.chest.depth+(elbow.depth+hand.depth)/2-torsoDepthAt((positions['elbow'+side][2]+positions['hand'+side][2])/2)
+      : (splitArm?(elbow.depth+hand.depth)/2:(shoulder.depth+elbow.depth+hand.depth)/3)+forearmBias;
+    if(splitArm)add(shoulder.depth+(fittedArms?0:upperBias),()=>{
       if(model.type==='zombie'&&actor.missingArm===side){ellipse(c,shoulder.x,shoulder.y,2.5,2.5,pal.headShade);pixel(shoulder.x-1,shoulder.y-1,2,2,pal.head);return;}
       if(defaultCoat)drawDefaultExplorerArm(c,p,side,pal.head,'upper',baseMaterials);
       else if(native)drawNativeArm(c,positions,side,visualDirection??d,gear.chest?ITEMS[gear.chest]?.artColor||'#6c8580':pal.arms,pal.head,'upper',captainSleeve);
@@ -1385,7 +1410,7 @@ export function drawPlayer(
       paintShoulder();
     },upperId,['shoulder'+side,'elbow'+side]);
     add(
-      (splitArm?(elbow.depth+hand.depth)/2:(shoulder.depth+elbow.depth+hand.depth)/3)+forearmBias,
+      forearmDepth,
       () => {
         if(model.type==='zombie'&&actor.missingArm===side){if(!splitArm){ellipse(c,shoulder.x,shoulder.y,2.5,2.5,pal.headShade);pixel(shoulder.x-1,shoulder.y-1,2,2,pal.head);}return;}
         const spectralArm=!!ITEMS[gear.chest]?.spectralRobe,armColor=spectralArm?SPECTRAL_CLOTH.base:gear.chest?ITEMS[gear.chest]?.artColor||'#6c8580':pal.arms,handColor=spectralArm?SPECTRAL_CLOTH.dark:pal.headShade;
@@ -1459,7 +1484,7 @@ export function drawPlayer(
       lowerId,
       splitArm?['elbow'+side,'hand'+side]:undefined,
     );
-    if(splitArm&&(d===0||(d===1||d===7)&&shoulder.depth>p.chest.depth))
+    if(splitArm&&!fittedArms&&(d===0||(d===1||d===7)&&shoulder.depth>p.chest.depth))
       queue.at(-1).attachmentOrder={anchors:['Body and pelvis'],behind:false};
     if(shoulderBroom&&side===broomSide){
       const point=(forward,height)=>shoulderBroomPoint(hand,side,projectPoint,visualDirection??d,forward,height);
@@ -1738,7 +1763,9 @@ export function drawPlayer(
       // Keep the shield attached to its forearm, then layer it against each
       // leg using the same projected depth as the leg draw call. Farther legs
       // stay behind the shield; nearer legs still draw over it.
-      const legsBehindShield=['L','R'].filter(legSide=>legDepthBySide[legSide]<=hand.depth+.6).map(legSide=>'Leg '+legSide);
+      const shieldDepth=fittedArms?Math.min(hand.depth+.6,forearmDepth+.6):hand.depth+.6;
+      const legsBehindShield=['L','R'].filter(legSide=>legDepthBySide[legSide]<=shieldDepth&&
+        (!fittedArms||forearmDepth>=p.chest.depth||legDepthBySide[legSide]<p.chest.depth)).map(legSide=>'Leg '+legSide);
       queue.at(-1).attachmentOrder={anchors:[lowerId,...legsBehindShield],behind:false};
     }else if(heldId==='greyhaven_rowan_wand'&&fullRobe&&!back){
       queue.at(-1).attachmentOrder={anchors:[lowerId,'Robe skirt'],behind:false};
@@ -1761,7 +1788,7 @@ export function drawPlayer(
         else if(native){
           const hood=gear.head&&['hood','warlock','ghost','reaper','banshee'].includes(headwearStyle(gear.head,ITEMS[gear.head]||{}));
           const cowl=hood&&back&&!model.wearables?.[gear.head]?.[d]?gearPalette(gear.head,cosmetics.dye).dark:null;
-          if(defaultCoat&&!cowl)drawDefaultExplorerTorso(c,p,d,pal.head,baseMaterials,buildWidth,look?.shirtStripe);
+          if(defaultCoat&&!cowl)drawDefaultExplorerTorso(c,p,d,pal.head,baseMaterials,look?.shirtStripe,visualDirection??d);
           else drawNativeTorso(c,positions,visualDirection??d,color,cowl||pal.head,actor.appearance?.shirtStripe);
         }
         else if(sculpted){

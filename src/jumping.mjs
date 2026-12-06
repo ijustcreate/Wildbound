@@ -24,7 +24,7 @@ export function supportHeight(g,a,offset=0){
  if(g?.trainTest){
   const rail=trainSupportHeight(g,a);
   if(a.trainRide||!wildHomesteadAt(g.trainTest.design,a.x,a.y))return rail;
-  return Math.max(rail,houseFurnitureSupport(g,a.x,a.y+offset,true));
+  return Math.max(rail,boardTableSupport(g,a.x,a.y),houseFurnitureSupport(g,a.x,a.y+offset,true));
  }
  return Math.max(playgroundSupport(g,a,offset),boardTableSupport(g,a.x,a.y),terrainSupport(g,a,offset),houseFurnitureSupport(g,a.x,a.y+offset));
 }

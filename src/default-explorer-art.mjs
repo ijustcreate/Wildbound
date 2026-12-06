@@ -38,8 +38,6 @@ export function humanoidBaseMaterials({body,arms,legs}={},shoes){
   return materials;
 }
 
-const coatHalfWidth=[5.7,4.9,3.7,4.9,5.7,4.9,3.7,4.9];
-
 const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
 const xy=({x,y})=>[x,y];
 const poly=(c,points,color)=>humanoidPolygon(c,points.map(([x,y])=>({x,y})),color);
@@ -48,7 +46,31 @@ const poly=(c,points,color)=>humanoidPolygon(c,points.map(([x,y])=>({x,y})),colo
 function axis(a,b){
   const dx=b.x-a.x,dy=b.y-a.y,raw=Math.hypot(dx,dy),length=Math.max(1,raw);
   const ux=raw?dx/raw:0,uy=raw?dy/raw:1;
-  return {length,point:(along,cross)=>[a.x+along*ux+cross*uy,a.y+along*uy-cross*ux]};
+  return {length,ux,uy,point:(along,cross)=>[a.x+along*ux+cross*uy,a.y+along*uy-cross*ux]};
+}
+
+export function humanoidChestFrame(p,d){
+  const frame=axis(p.chest,p.pelvis),{ux,uy}=frame;
+  const left=p.shoulderL,right=p.shoulderR;
+  const across=((right.x-left.x)*uy-(right.y-left.y)*ux)/2;
+  const profile=Math.sin(d*Math.PI/4);
+  const width=Math.hypot(across,4.15*profile);
+  return {...frame,width:Math.max(3.8,width+.35)};
+}
+
+// Both sleeve pieces end on the same line through the elbow. This preserves
+// the outside contour when a bent arm needs two different depth layers.
+export function humanoidArmFrames(shoulder,elbow,hand){
+  const upper=axis(shoulder,elbow),lower=axis(elbow,hand);
+  const dot=upper.ux*lower.ux+upper.uy*lower.uy;
+  const miter=Math.max(1.35,1+dot);
+  const mx=dot<-.45?upper.uy:(upper.uy+lower.uy)/miter;
+  const my=dot<-.45?-upper.ux:-(upper.ux+lower.ux)/miter;
+  const atElbow=cross=>[elbow.x+cross*mx,elbow.y+cross*my];
+  return {
+    upper:{...upper,point:(along,cross)=>along===upper.length?atElbow(cross):upper.point(along,cross)},
+    lower:{...lower,point:(along,cross)=>along===0?atElbow(cross):lower.point(along,cross)},
+  };
 }
 
 function band(c,frame,from,to,halfStart,halfEnd,color,offset=0){
@@ -56,18 +78,18 @@ function band(c,frame,from,to,halfStart,halfEnd,color,offset=0){
   const p=frame.point;
   poly(c,[p(from,offset-halfStart),p(from,offset+halfStart),p(to,offset+halfEnd),p(to,offset-halfEnd)],color);
 }
+export {band as humanoidBand};
 
 function nearer(points,joint,side){
   const other=side==='L'?'R':'L';
   return points[joint+side].depth>=points[joint+other].depth-.6;
 }
 
-export function drawDefaultExplorerTorso(c,p,d,skin,materials=explorerMaterials,widthScale=1,stripe){
+export function drawDefaultExplorerTorso(c,p,d,skin,materials=explorerMaterials,stripe,visualDirection=d){
   const {coat}=materials;
   const side=d===2||d===6,back=d>=3&&d<=5;
-  const width=coatHalfWidth[d]*widthScale;
+  const frame=humanoidChestFrame(p,visualDirection),{width,point:at}=frame;
   const waist=width*.72;
-  const frame=axis(p.chest,p.pelvis),at=frame.point;
   const end=Math.max(5,frame.length),shift=side?0:d===1||d===3?-.7:d===5||d===7?.7:0;
   const skinTones=skinPalette(skin);
   band(c,axis(p.chest,p.head),-.3,3.7,2.5,1.9,skinTones.shadow);
@@ -117,17 +139,17 @@ export function drawDefaultExplorerPelvis(c,p,d,materials=explorerMaterials,widt
 export function drawDefaultExplorerArm(c,p,side,skin,part,materials=explorerMaterials){
   const {sleeves}=materials;
   const shoulder=p['shoulder'+side],elbow=p['elbow'+side],hand=p['hand'+side];
-  const upper=axis(shoulder,elbow),lower=axis(elbow,hand);
+  const {upper,lower}=humanoidArmFrames(shoulder,elbow,hand);
   const near=nearer(p,'shoulder',side),tones=skinPalette(skin);
   const cuff=lower.length*.69;
   if(part!=='lower'){
-    band(c,upper,-.9,upper.length+1,2.3,2.05,ink);
-    band(c,upper,-.65,upper.length+.6,1.7,1.45,near?sleeves.body:sleeves.shadow);
+    band(c,upper,-1.25,upper.length,2.4,1.95,ink);
+    band(c,upper,-.9,upper.length,1.85,1.45,near?sleeves.body:sleeves.shadow);
     band(c,upper,-.55,upper.length*.55,.9,.65,near?sleeves.light:sleeves.body,-.48);
   }
   if(part!=='upper'){
-    band(c,lower,-.72,cuff+.48,1.95,1.75,ink);
-    band(c,lower,-.7,cuff,1.45,1.16,near?sleeves.body:sleeves.shadow);
+    band(c,lower,0,cuff+.48,1.95,1.75,ink);
+    band(c,lower,0,cuff,1.45,1.16,near?sleeves.body:sleeves.shadow);
     band(c,lower,cuff-.7,cuff+.48,1.55,1.47,near?gold:leather.light);
     band(c,lower,cuff-.68,cuff-.21,1.33,1.27,near?brass:leather.body);
     band(c,lower,cuff+.45,lower.length+1.15,1.52,1.25,ink);

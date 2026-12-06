@@ -22,7 +22,7 @@ import {salvageYield,salvageReason,salvageProgress} from './salvage.mjs';
 import {inventoryToolbar} from './inventory-toolbar.mjs';
 import {guardInventoryKeys,inventoryPetCareAvailable} from './inventory-input.mjs';
 import {companionMenuIcon,openPetCare} from './hunter-pet-ui.mjs';
-import {planPlayerPanels,openPlayArea,centeredPopupBox,fitPanePanel,panelWidth} from './player-panel-layout.mjs';
+import {planPlayerPanels,openPlayArea,centeredPopupBox,fitPanePanel} from './player-panel-layout.mjs';
 import {Animator} from './animation.mjs';
 import {drawOldWellRoom,wellForPlayer,WELL_TITLE} from './old-well.mjs';
 import {fitUndergroundCanvas} from './underground-view.mjs';
@@ -497,7 +497,7 @@ export class HeroUI {
     const layoutKey = [bounds.width, bounds.height, touch, ...docked.map(p => p.id), ...game.players.map(p => p.id + ':' + p.room)].join('|');
     layoutChanged ||= layoutKey !== this.layoutKey;
     if (layoutChanged) {
-      for (const p of docked) this.place(this.panels.get(p.id), p, game, bounds, layout, null, touch);
+      for (const p of docked) this.place(this.panels.get(p.id), p, game, bounds, layout, touch);
       this.layoutKey = layoutKey;
     }
     if(renderer) {
@@ -514,16 +514,18 @@ export class HeroUI {
       }
     }
     for(const panel of this.panels.values()){
+      if(layoutChanged||panel.splitLayoutChanged)panel.querySelector('.inventory-popover')?.reposition?.();
       if(panel.hero?.ui&&(panel.hero.ui.carry||(panel.hero.ui.socket||panel.hero.ui.bag||panel.hero.ui.split)&&!panel.tooltipAnchor?.closest('.inventory-popover'))){
         panel.tooltipExpanded=false;if(this.tooltipAltOwner===panel.hero.id)this.tooltipAlt=false;const tip=panel.querySelector('.item-tooltip');if(tip)tip.hidden=true;
       }
       const selected=panel.querySelector('.storage-sheet.active .selected,.robot-item-slot.selected,.npc-dialogue-choice.selected,.merchant-row.selected,.vending-slots .selected,.vending-tray .selected,.vending-collect-all.selected');
-      if(layoutChanged&&selected&&panel.classList.contains('starter-chest-session')){
+      if((layoutChanged||panel.splitLayoutChanged)&&selected&&panel.classList.contains('starter-chest-session')){
         const scroll=panel.querySelector('.storage-containers');
         if(scroll.scrollHeight>scroll.clientHeight){
           const viewport=scroll.getBoundingClientRect(),slot=selected.getBoundingClientRect();
-          if(slot.bottom>viewport.bottom)scroll.scrollTop+=slot.bottom-viewport.bottom+2;
-          else if(slot.top<viewport.top)scroll.scrollTop+=slot.top-viewport.top-2;
+          const scale=panel.menuScale||1;
+          if(slot.bottom>viewport.bottom)scroll.scrollTop+=(slot.bottom-viewport.bottom)/scale+2;
+          else if(slot.top<viewport.top)scroll.scrollTop+=(slot.top-viewport.top)/scale-2;
         }
       }
       if(panel.revealSelection&&(!panel.classList.contains('inventory-redesign')||panel.classList.contains('npc-dialogue-session')))selected?.scrollIntoView({block:'nearest',inline:'nearest',container:'nearest'});
@@ -971,10 +973,14 @@ export class HeroUI {
       panel.querySelector('.item-tooltip')?.remove();
       panel.append(popup);
       popup.setAttribute('role', 'dialog');
-      const anchor = panel.querySelector(`[data-mode="${mode}"][data-index="${index}"]`);
-      const r = anchor?.getBoundingClientRect(), pr = panel.getBoundingClientRect();
-      popup.style.left = Math.max(6, Math.min(panel.clientWidth - popup.offsetWidth - 6, (r?.left || pr.left) - pr.left)) + 'px';
-      popup.style.top = Math.max(6, Math.min(panel.clientHeight - popup.offsetHeight - 6, (r?.top || pr.top) - pr.top - popup.offsetHeight - 6)) + 'px';
+      popup.reposition=()=>{
+        const anchor = panel.querySelector(`[data-mode="${mode}"][data-index="${index}"]`);
+        const r = anchor?.getBoundingClientRect(), pr = panel.getBoundingClientRect();
+        const scale = panel.menuScale || 1;
+        popup.style.left = Math.max(6, Math.min(panel.clientWidth - popup.offsetWidth - 6, ((r?.left ?? pr.left) - pr.left) / scale)) + 'px';
+        popup.style.top = Math.max(6, Math.min(panel.clientHeight - popup.offsetHeight - 6, ((r?.top ?? pr.top) - pr.top) / scale - popup.offsetHeight - 6)) + 'px';
+      };
+      popup.reposition();
       popup.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') { delete u.split; delete u.bag; panel.uiSignature = null; } };
     };
     if (u.split) {
@@ -1119,28 +1125,32 @@ export class HeroUI {
         const width = view.w * sx, height = view.h * sy;
         const polygon = view.poly.map(p => ({x: (p.x - view.x) * sx, y: (p.y - view.y) * sy}));
         const points = polygon.map(p => `${p.x.toFixed(2)}px ${p.y.toFixed(2)}px`).join(', ');
-        const key = [...[x, y, width, height].map(n => n.toFixed(2)), points, ...owners.map(p => p.id)].join('|');
+        const key = [...[x, y, width, height, bounds.width, bounds.height].map(n => n.toFixed(2)), points, ...owners.map(p => p.id)].join('|');
         if (!contentChanged && key === pane.layoutKey) continue;
         pane.layoutKey = key;
         Object.assign(pane.style, {left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px`, clipPath: `polygon(${points})`});
-        let box = fitPanePanel(polygon, width, height);
-        const owner = owners[0];
-        const inventoryDock = !!window.desktop && owners.length === 1 &&
-          this.panels.get(owner.id).classList.contains('inventory-workbench') &&
-          box.width >= 2 * box.height && box.width > panelWidth(owner) + 16;
-        pane.classList.toggle('split-inventory-dock', inventoryDock);
-        if (inventoryDock) {
-          box = {x: box.x + 8, y: box.y + 8, width: panelWidth(owner),
-            height: Math.max(1, Math.min(800, box.height - 16))};
-        }
-        const columns = Math.min(box.width >= 760 ? 2 : 1, owners.length);
-        const rows = Math.ceil(owners.length / columns);
-        const menuWidth = box.width / columns, menuHeight = box.height / rows;
-        owners.forEach((p, i) => {
-          const splitBox = {x: box.x + i % columns * menuWidth, y: box.y + Math.floor(i / columns) * menuHeight,
-            width: menuWidth, height: menuHeight, side: 'center'};
+        const menus = owners.map(p => {
           const panel = this.panels.get(p.id);
-          this.place(panel, p, game, bounds, null, splitBox);
+          const layout = planPlayerPanels(game.players, [p], bounds.width, bounds.height);
+          return {p, panel, box: this.panelBox(panel, p, game, bounds, layout)};
+        });
+        let box = fitPanePanel(polygon, width, height, menus.length === 1 ? menus[0].box : null);
+        const columns = Math.min(box.width >= 760 ? 2 : 1, menus.length);
+        const rows = Math.ceil(menus.length / columns);
+        if (menus.length > 1) {
+          box = fitPanePanel(polygon, width, height, {
+            width: Math.max(...menus.map(menu => menu.box.width)) * columns,
+            height: Math.max(...menus.map(menu => menu.box.height)) * rows,
+          });
+        }
+        const menuWidth = box.width / columns, menuHeight = box.height / rows;
+        menus.forEach(({p, panel, box: native}, i) => {
+          const gap = Math.min(8, menuWidth / 4, menuHeight / 4);
+          const scale = Math.min(1, (menuWidth - 2 * gap) / native.width, (menuHeight - 2 * gap) / native.height);
+          const x = box.x + i % columns * menuWidth + (menuWidth - native.width * scale) / 2;
+          const spareHeight = menuHeight - native.height * scale;
+          const y = box.y + Math.floor(i / columns) * menuHeight + (native.side === 'bottom' ? spareHeight - gap : spareHeight / 2);
+          this.applyPanelBox(panel, p, game, {...native, x, y, side: 'center'}, false, false, scale);
           panel.splitLayoutChanged = true;
         });
       }
@@ -1162,9 +1172,8 @@ export class HeroUI {
       active?.focus({preventScroll: true});
     }
   }
-  place(panel, p, game, bounds, layout, splitBox = null, touch = false) {
-    let box = splitBox ?? layout.get(p.id);
-    if (!box) return;
+  panelBox(panel, p, game, bounds, layout) {
+    let box = layout.get(p.id);
     // Storage is a focused task, not a side rail. Give chest transfers and the
     // private storeroom map a stable centered dialog footprint, even in lobby.
     if(layout?.size===1&&panel.classList.contains('victory-loot-session'))
@@ -1178,7 +1187,7 @@ export class HeroUI {
     }
     else if(layout?.size===1&&panel.classList.contains('chest-redesign'))
       box={...centeredPopupBox(bounds.width,bounds.height,520,620,18),side:'center'};
-    if(!splitBox&&panel.classList.contains('npc-dialogue-session')){
+    if(panel.classList.contains('npc-dialogue-session')){
       if(layout.size===1){
         const width=Math.min(680,bounds.width-24);
         const height=Math.min(224,Math.max(150,bounds.height*.42),bounds.height-24);
@@ -1189,8 +1198,11 @@ export class HeroUI {
       }
     }
     if(panel.classList.contains('private-storage-room'))box=storagePanelBox(game,p,bounds,box);
+    return box;
+  }
+  place(panel, p, game, bounds, layout, touch = false) {
+    let box = this.panelBox(panel, p, game, bounds, layout);
     const touchPanel=touch&&layout?.size===1&&p.device==='keyboard'&&!!p.ui;
-    panel.classList.toggle('touch-hero-panel',touchPanel);
     if(touchPanel){
       const landscape=bounds.width>bounds.height;
       const wide=landscape&&panel.matches('.inventory-workbench,.chest-redesign,.storage-shop');
@@ -1199,9 +1211,13 @@ export class HeroUI {
         box={...centeredPopupBox(bounds.width,bounds.height,maxWidth,box.height+16,8),side:'center'};
       }
     }
+    this.applyPanelBox(panel, p, game, box, layout.size > 1, touchPanel);
+  }
+  applyPanelBox(panel, p, game, box, partyPanel, touchPanel, scale = 1) {
     const {x, y, width, height, side} = box;
     panel.dataset.anchor = side;
-    panel.classList.toggle('party-panel', layout?.size > 1 || !!splitBox);
+    panel.classList.toggle('party-panel', partyPanel);
+    panel.classList.toggle('touch-hero-panel', touchPanel);
     panel.classList.toggle('inventory-compact', height <= 580);
     panel.classList.toggle('inventory-tight', height <= 460);
     panel.classList.toggle('inventory-narrow', width <= 380);
@@ -1229,10 +1245,13 @@ export class HeroUI {
     panel.style.maxHeight = height + 'px';
     panel.style.left = x + 'px';
     panel.style.top = y + 'px';
+    panel.menuScale = scale;
+    panel.style.transformOrigin = scale < 1 ? 'top left' : '';
+    panel.style.transform = scale < 1 ? `scale(${scale})` : '';
     if (p.ui?.shop === 'vending') {
       const machine = panel.querySelector('.vending-machine');
       if (machine) {
-        const chrome = panel.scrollHeight - machine.getBoundingClientRect().height;
+        const chrome = panel.scrollHeight - machine.offsetHeight;
         machine.style.width = Math.min(360, width - 32, Math.max(100, height - 55 - chrome) * 360 / 520) + 'px';
       }
     }

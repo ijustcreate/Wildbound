@@ -10,7 +10,7 @@ import {drawImpBombs} from './imps.mjs';
 import {STAR_BEACH,beachMapMark,beachCrater,beachSubjects} from './fallen-star-beach.mjs';
 import {drawDepartedHeroes} from './hardcore-characters.mjs';
 import {drawHouseMist,northernMistDepth,clipExplored,finalGroundExplored} from './final-expedition.mjs';
-import {drawMinimapPlayer} from './minimap-player.mjs';
+import {drawMinimapPlayer,drawMinimapTurnPulse} from './minimap-player.mjs';
 import {drawMinimapTransitionIcon} from './minimap-transition-icon.mjs';
 import {drawWildLandsMinimapIcons} from './wild-lands-minimap-icons.mjs';
 import {drawWildLandsRealmMap} from './wild-lands-realm-map.mjs';
@@ -21,8 +21,8 @@ import {visibleTrainArrivalNotice,visibleTrainNotice} from './train-arrival-noti
 import {drawTrainToast} from './train-toast.mjs';
 import {boardActorDepth,boardTableDepth} from './board-table.mjs';
 import {wildHomesteadBoardTable} from './wild-homestead-layout.mjs';
-import {homesteadBoardSuction,homesteadBoardView} from './homestead-board.mjs';
-import {drawBoardObjective,drawHomesteadBoardPortal,drawHomesteadSuctionActor} from './homestead-board-art.mjs';
+import {fallenBoardRoller,homesteadBoardSuction,homesteadBoardView} from './homestead-board.mjs';
+import {drawBoardDirection,drawBoardObjective,drawHomesteadBoardPortal,drawHomesteadSuctionActor} from './homestead-board-art.mjs';
 import {drawTickTockCrocodile} from './tick-tock-crocodile-art.mjs';
 import {WILD_SLIME_BOSS_SCALE,wildSlimeInArena} from './wild-slime-boss-combat.mjs';
 import {drawMoonveilGround,moonveilSubjects} from './wild-runic-sanctuary-art.mjs';
@@ -71,7 +71,7 @@ import {castleApproachReveal,castleLandscapeSubjects,drawCastleLandscapeGround} 
 import {castleBridgeProgress,castleBridgeSupport,castlePrompt,castleStory} from './wild-castle.mjs';
 import {greyhavenCastSubjects} from './greyhaven-cast.mjs';
 import {drawBrinebellGround,brinebellSubjects} from './brinebell-art.mjs';
-import {drawReedwatchGround,drawReedwatchActor,reedwatchSubjects} from './reedwatch-art.mjs';
+import {drawReedwatchGround,drawReedwatchActor,drawVentressTells,reedwatchSubjects} from './reedwatch-art.mjs';
 import {greyhavenDuelDeckAt,greyhavenOutlawActor} from './greyhaven-outlaws.mjs';
 import {drawGreyhavenRider} from './greyhaven-stables.mjs';
 import {drawGreyhavenHorse} from './greyhaven-stable-art.mjs';
@@ -145,7 +145,7 @@ import {forestSettings} from './forest-settings.mjs';
 import {isOccluded} from './world.mjs';
 import {daylight,lightSources} from './night-cycle.mjs';
 import {drawWildHudClock,FINAL_CLOCK_SPACE} from './wild-clock.mjs';
-import {placePlayMap,registerPlayMap} from './play-map-layout.mjs';
+import {drawPlayMapLabel,MAP_LABEL_SPACE,placePlayMap,registerPlayMap} from './play-map-layout.mjs';
 import {drawTwilightMinimapFrame} from './twilight-minimap-style.mjs';
 import {recordPlayHud} from './play-hud-bounds.mjs';
 import {drawNightEquipment} from './night-equipment.mjs';
@@ -608,12 +608,25 @@ export function drawTrainTestMap(renderer,g,w,h){
  const discovered=({x,y})=>!explored||finalGroundExplored(t,x,y);
  const area=hollow?HOLLOW_BOUNDS:organicMap?TWILIGHT_MAP_BOUNDS:{left:0,top:d.wildLands?WILD_NORTH_TOP:0,right:d.width,bottom:d.height};
  const width=area.right-area.left,height=area.bottom-area.top,mw=Math.min(renderer.splitChild?55:100,w*.2),mh=mw*height/width;
- const {x:mx,y:my}=placePlayMap(renderer,w,h,mw,mh,{below:finalClock?FINAL_CLOCK_SPACE:3});
+ const {x:mx,y:my}=placePlayMap(renderer,w,h,mw,mh,{below:finalClock?FINAL_CLOCK_SPACE+MAP_LABEL_SPACE:3});
  const mapX=x=>mx+(x-area.left)*mw/width,mapY=y=>my+(y-area.top)*mh/height;
  registerPlayMap(renderer,{x:mx,y:my,w:mw,h:mh},{left:area.left,top:area.top,width,height},
   {room:d.activeRoom||null,contains:organicMap?insideTwilightMap:undefined});
  ctx.save();
  if(organicMap){traceTwilightMapBorder(ctx,mapX,mapY);ctx.clip();}
+ if(explored?.opened){
+  const home=wildHomesteadBoardTable(d);
+  const arrival=explored.boardArrival||t.homesteadBoard?.quests?.find(q=>q.card.id==='final-first-hunt');
+  if(home&&arrival){
+   ctx.strokeStyle=voidMap?'#29233b':'#263431';
+   ctx.lineWidth=Math.max(4,mw*620/width);
+   ctx.lineCap='round';
+   ctx.beginPath();
+   ctx.moveTo(mapX(home.x+home.w/2),mapY(home.y+home.h/2));
+   ctx.lineTo(mapX(arrival.x),mapY(arrival.y));
+   ctx.stroke();
+  }
+ }
  if(explored){ctx.save();clipExplored(ctx,explored,mapX,mapY);}
  ctx.fillStyle=voidMap?'#18142f':twilight?'#231b38e8':'#1a302be8';ctx.fillRect(mx-3,my-3,mw+6,mh+6);
  if(hollow)drawHollowMap(ctx,mx,my,mw,mh,twilight);
@@ -644,15 +657,18 @@ export function drawTrainTestMap(renderer,g,w,h){
  if(organicMap&&!twilight&&discovered(STAR_BEACH))beachMapMark(ctx,t,party,mapX,mapY);
  if(ship&&discovered(ship))drawShipMapMarker(ctx,mapX(ship.x),mapY(ship.y),.7);
  if(explored)ctx.restore();
+ const fallen=fallenBoardRoller(g);
  for(let i=party.length-1;i>=0;i--){
   const p=party[i];
-  if(!discovered(p))continue;
+  if(!discovered(p)&&p!==fallen)continue;
   drawMinimapPlayer(ctx,mapX(p.x),mapY(p.y),p,renderer.splitChild ? .8 : 1);
  }
+ if(fallen&&party.includes(fallen))drawMinimapTurnPulse(ctx,mapX(fallen.x),mapY(fallen.y),fallen,t.time);
  ctx.restore();
  if(organicMap&&!explored)drawTwilightMapBorder(ctx,mapX,mapY,t.time,voidMap);
  else if(twilight&&!explored)drawTwilightMinimapFrame(ctx,mx-3,my-3,mw+6,mh+6,t.time);
- if(showClock)drawWildHudClock(renderer,g,mx+mw+3,finalClock?my+mh+FINAL_CLOCK_SPACE:my-6,mw+6,!!finalClock);
+ if(finalClock)drawPlayMapLabel(ctx,mx,my+mh,mw);
+ if(showClock)drawWildHudClock(renderer,g,mx+mw+3,finalClock?my+mh+MAP_LABEL_SPACE+FINAL_CLOCK_SPACE:my-6,mw+6,!!finalClock);
 }
 
 const insideTwilightMap=(x,y)=>pointInsideNothingShape(TWILIGHT_EDGE,x,y);
@@ -875,7 +891,7 @@ function drawTrainScene(renderer,g,dt){
  if(!t.wildLandsOverview)drawReindeerFrost(ctx,t,bounds);
  const showTideglass=d.wildLands&&!d.activeRoom&&!t.wildLandsOverview&&detailZoom>=.35;
  if(showTideglass)drawTideglassGround(ctx,t,bounds);
- if(d.wildLands&&!d.activeRoom&&!t.wildLandsOverview){drawBrinebellGround(ctx,g,bounds);drawReedwatchGround(ctx,g,bounds);}
+ if(d.wildLands&&!d.activeRoom&&!t.wildLandsOverview){drawBrinebellGround(ctx,g,bounds);drawReedwatchGround(ctx,g,bounds);drawVentressTells(ctx,g);}
  const showCastle=d.wildLands&&!d.activeRoom&&!t.wildLandsOverview,bridgeProgress=showCastle?castleBridgeProgress(t):0;
  if(showCastle){
   drawCastleGround(ctx,bounds,g.time,bridgeProgress,dark);
@@ -1269,7 +1285,8 @@ if(d.activeRoom==='shadow'){
   if(p.sink>0)drawSinking(ctx,p,paintMount);else paintMount(p);
   continue;
  }
- if(boardPortal?.playerId===p.id){drawHomesteadSuctionActor(ctx,renderer,p,boardPortal,g.time,studentSize);continue;}
+ const boardPull=boardPortal&&homesteadBoardSuction(g,p.id);
+ if(boardPull){drawHomesteadSuctionActor(ctx,renderer,p,boardPull,g.time,studentSize);continue;}
  if(p.boardArrivalAt!=null&&t.time>=p.boardArrivalAt&&t.time-p.boardArrivalAt<.55){
   const u=1-(t.time-p.boardArrivalAt)/.55;
   drawHomesteadSuctionActor(ctx,renderer,p,{u,x:p.x,y:p.y,actorX:p.x,actorY:p.y,table:{surfaceHeight:0}},g.time,studentSize);continue;
@@ -1447,6 +1464,9 @@ if(d.activeRoom==='shadow'){
  drawCastlePrompts(ctx,renderer,w,h,castleSpeakers);
  // A compact map makes the large dev world navigable without adding a normal destination.
  if(!renderer.splitChild&&!starting)drawTrainTestMap(renderer,g,w,h);
+ const boardTarget=homeBoard||((caverns||d.activeRoom==='shadow')&&{...WILD_LANDS_EXIT,w:0,h:0,surfaceHeight:0});
+ if(t.finalGame?.opened&&boardTarget&&!t.wildLandsOverview&&!editView?.expand)
+  drawBoardDirection(renderer,boardTarget,w,h);
  if(!renderer.splitChild){
   const message=visibleTrainNotice(g)||visibleTrainArrivalNotice(g,renderer.cameraOwnerIds);
   drawTrainToast(renderer,w,h,message);

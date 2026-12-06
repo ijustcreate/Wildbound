@@ -1,6 +1,7 @@
-import {drawMinimapPlayer} from './minimap-player.mjs';
+import {drawMinimapPlayer,drawMinimapTurnPulse} from './minimap-player.mjs';
+import {fallenBoardRoller} from './homestead-board.mjs';
 import {drawMinimapTransitionIcon} from './minimap-transition-icon.mjs';
-import {placePlayMap,registerPlayMap} from './play-map-layout.mjs';
+import {drawPlayMapLabel,MAP_LABEL_SPACE,placePlayMap,registerPlayMap} from './play-map-layout.mjs';
 import {nativeWildWorld} from './wild-native-biomes.mjs';
 import {WILD_LANDS_EXIT} from './wild-lands-world.mjs';
 import {drawWildHudClock,FINAL_CLOCK_SPACE} from './wild-clock.mjs';
@@ -68,7 +69,7 @@ export function drawWildLandsRealmMap(renderer,g,w,h){
  const palette=twilight?twilightPalette:normal;
  const showClock=g.phase==='play',finalClock=showClock&&t.finalGame;
  const mw=Math.min(renderer.splitChild?74:116,Math.round(w*.26)),mh=mw*height/width;
- const {x,y}=placePlayMap(renderer,w,h,mw,mh,{above:17,below:finalClock?FINAL_CLOCK_SPACE:23});
+ const {x,y}=placePlayMap(renderer,w,h,mw,mh,{above:17,below:finalClock?FINAL_CLOCK_SPACE+MAP_LABEL_SPACE:23});
  const ctx=renderer.ctx,{bitmap,regions}=realmBitmap(t,room,palette,twilight);
  const scale=mw/width,mapX=wx=>x+(wx-left)*scale,mapY=wy=>y+(wy-top)*scale;
  registerPlayMap(renderer,{x,y,w:mw,h:mh},{left,top,width,height},
@@ -85,8 +86,11 @@ export function drawWildLandsRealmMap(renderer,g,w,h){
  if(offset){ctx.fillStyle=palette.lip;ctx.fillRect(exitX-offset,Math.round(exitY),offset+1,1);}
  drawMinimapTransitionIcon(ctx,exitX-offset,exitY,'portal',1,twilight);
  for(const marker of party.reverse())drawMinimapPlayer(ctx,marker.x,marker.y,marker.p,renderer.splitChild?.8:1);
+ const fallen=fallenBoardRoller(g),marker=party.find(marker=>marker.p===fallen);
+ if(marker)drawMinimapTurnPulse(ctx,marker.x,marker.y,fallen,t.time);
  ctx.restore();
  if(twilight)drawTwilightMinimapFrame(ctx,x-3,y-16,mw+6,mh+19,t.time);
- if(showClock)drawWildHudClock(renderer,g,x+mw+3,finalClock?y+mh+FINAL_CLOCK_SPACE:y-18,mw+6,!!finalClock);
+ if(finalClock)drawPlayMapLabel(ctx,x,y+mh,mw);
+ if(showClock)drawWildHudClock(renderer,g,x+mw+3,finalClock?y+mh+MAP_LABEL_SPACE+FINAL_CLOCK_SPACE:y-18,mw+6,!!finalClock);
  return true;
 }

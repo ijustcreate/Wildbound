@@ -1,7 +1,38 @@
-import {drawPortalFloor} from './portal-floor.mjs';
+import {drawPortalFloor,drawPortalDepartureLabel} from './portal-floor.mjs';
 import {drawSpriteStackProp} from './sprite-stack-props.mjs';
 import {drawItem} from './item-art.mjs';
 import {boardHazard,boardQuestPoint} from './wild-board-encounters.mjs';
+import {pointInCell} from './split-screen-motion.mjs';
+import {recordPlayHud} from './play-hud-bounds.mjs';
+
+export function drawBoardDirection(renderer,table,w,h){
+ const {ctx:c,camera,cell}=renderer;
+ const target={x:w/2+(table.x+table.w/2-camera.x)*camera.zoom,
+  y:h/2+(table.y+table.h/2-table.surfaceHeight-camera.y)*camera.zoom};
+ const polygon=cell?.poly.map(p=>({x:p.x-cell.x,y:p.y-cell.y}))||
+  [{x:0,y:0},{x:w,y:0},{x:w,y:h},{x:0,y:h}];
+ if(pointInCell(target.x,target.y,polygon))return;
+ const origin=polygon.reduce((sum,p)=>({x:sum.x+p.x/polygon.length,y:sum.y+p.y/polygon.length}),{x:0,y:0});
+ const dx=target.x-origin.x,dy=target.y-origin.y;
+ const fits=(x,y)=>[-33,33].every(px=>[-16,16].every(py=>pointInCell(x+px,y+py,polygon)));
+ if(!fits(origin.x,origin.y))return;
+ let inside=0,outside=1;
+ for(let i=0;i<14;i++){
+  const f=(inside+outside)/2;
+  if(fits(origin.x+dx*f,origin.y+dy*f))inside=f;
+  else outside=f;
+ }
+ const x=origin.x+dx*inside,y=origin.y+dy*inside;
+ c.save();c.translate(x,y);
+ c.fillStyle='#18251eeb';c.strokeStyle='#c6a76a';c.lineWidth=1;
+ c.beginPath();c.roundRect(-29,-12,58,24,4);c.fill();c.stroke();
+ c.fillStyle='#ffedbd';c.font='600 11px system-ui';c.textAlign='center';c.textBaseline='middle';
+ c.fillText('Board',7,0);
+ c.translate(-17,0);c.rotate(Math.atan2(dy,dx));
+ c.beginPath();c.moveTo(6,0);c.lineTo(-4,-4);c.lineTo(-2,0);c.lineTo(-4,4);c.closePath();c.fill();
+ c.restore();
+ recordPlayHud(renderer,x-30,y-13,60,26,'board-direction');
+}
 export function drawHomesteadBoardPortal(c,portal,time){
  const {table,x,u}=portal,y=table.y+table.h/2-table.surfaceHeight;
  const color=portal.color||portal.ring?.color||'#7feec6',beat=portal.remaining<3?8:3;
@@ -33,6 +64,7 @@ export function drawHomesteadBoardPortal(c,portal,time){
   if(portal.ring){c.fillStyle='#fff4ce';c.font='bold 8px system-ui';c.textAlign='center';c.fillText(Math.ceil(portal.remaining)+'s',0,-14);}
  }
  c.restore();
+ if(Number.isFinite(u)&&!portal.burst)drawPortalDepartureLabel(c,x,y);
 }
 
 const silhouettes=new WeakMap();

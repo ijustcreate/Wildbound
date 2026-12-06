@@ -42,7 +42,7 @@ import {structureBlocked,toggleDoor} from './expansion.mjs';
 import {interactWildHomestead,wildHomesteadPrompt,tickWildHomestead,tickWildHomesteadVehicle} from './wild-homestead.mjs';
 import {checkHomesteadStocking,homesteadStockingPrompt} from './homestead-stockings.mjs';
 import {activeHouseSeat,tickHouseSeat} from './house-chair-seating.mjs';
-import {homesteadBoardHolds} from './homestead-board.mjs';
+import {homesteadBoardFollowPrompt,homesteadBoardHolds,tryFollowHomesteadBoard} from './homestead-board.mjs';
 import {boardTableBlocked} from './board-table.mjs';
 import {tickTickTockCrocodile} from './tick-tock-crocodile.mjs';
 import {tickHollowStalactites} from './hollow-stalactites.mjs';
@@ -472,6 +472,8 @@ export function trainInteraction(g,p,cs=null){
 }
 function closerTrainCocoa(g,p,cs){const t=g.trainTest,r=p.trainRide,c=r&&cs[r.car];if(!c||c.kind!=='compartments')return null;const cup=trainInterior(t.design,c).filter(o=>o.kind==='table').slice(0,2).find(o=>!t.cocoaTaken.has(c.id+':'+o.id)&&Math.hypot(o.x-r.x,o.y-r.y)<30);if(!cup)return null;const npc=nearbyTrainStudent(g,p,cs)||nearbyTrainTailor(g,p,cs);return !npc||Math.hypot(cup.x-r.x,cup.y-r.y)<Math.hypot(npc.local.x-r.x,npc.local.y-r.y)?cup:null;}
 export function trainPrompt(g,p){
+ const follow=homesteadBoardFollowPrompt(g,p);
+ if(follow)return follow;
  const horsePrompt=freeRidePrompt(g,p);
  if(horsePrompt)return actionInputLabel(g,p,'interact')+' · '+horsePrompt;
  if(atSleepTent(g,p))return actionInputLabel(g,p,'interact')+' · Sleep until morning';
@@ -629,7 +631,10 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
   if(p.sink>0||p.quicksandUnder||t.activeTwilightReality&&!d.activeRoom&&voidPyramidQuicksandAt(p.x,p.y))tickQuicksand(g,p,input,dt);
   if(tickTwilightFall(g,p,dt))return;
   if(tickHogwartsBalconyDrop(g,p))return;
-  if(homesteadBoardHolds(g,p)||p.id===dismissedBoardPlayer){p.moving=false;p.walking=false;p.charge=0;return;}
+  if(homesteadBoardHolds(g,p)||p.id===dismissedBoardPlayer||p.boardArrivalAt===t.time||
+     tryFollowHomesteadBoard(g,p,{pressed:input.portal&&!old.portal,jumped:jump})){
+   p.moving=false;p.walking=false;p.charge=0;return;
+  }
   if(p.mountainDescent&&advanceMountainDescent(g,p,dt)){
    if(!p.mountainDescent){
     updateTrainWater(t,p);
@@ -757,6 +762,7 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
     return;
    }
    const moved=g.moveActor(p,motion.dx,motion.dy);
+   if(tryFollowHomesteadBoard(g,p)){p.moving=false;p.walking=false;p.charge=0;return;}
    if(stride>.05&&!moved&&d.activeRoom)recoverEmbeddedHogwartsWalker(g,p);
    if(beginNothingRiftDrop(g,p,previous)||beginNothingDrop(g,p,previous)||tickTwilightCrossing(g,p,previous,dt))return;
    const wasOnSpringboard=!!p.divingBoardSupport;

@@ -1087,42 +1087,8 @@ dialog h2 {
 .split-player-pane {
   position: absolute;
   z-index: 2;
-  background: #162921;
-  pointer-events: auto;
-}
-.split-player-pane.split-inventory-dock {
-  background: transparent;
   pointer-events: none;
-}
-.split-inventory-dock .hero-panel.inventory-workbench:not(.inventory-tight) .inventory-window .item-grid {
-  grid-template-rows: repeat(4, minmax(0, 1fr)) !important;
-}
-#hero-overlays .split-player-pane:not(.split-inventory-dock) > .hero-panel {
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  outline: none !important;
-}
-.split-player-pane .hero-panel.inventory-workbench.inventory-tight .equipment-window .paper-doll button[data-slot] {
-  grid-template-columns: minmax(0, 1fr) !important;
-  grid-template-rows: minmax(0, 1fr) !important;
-  padding: 1px !important;
-}
-.split-player-pane .hero-panel.inventory-workbench.inventory-tight .equipment-window .paper-doll button[data-slot]:not(.empty-slot) {
-  grid-template-columns: 12px minmax(0, 1fr) !important;
-}
-.split-player-pane .hero-panel.inventory-workbench.inventory-tight .paper-doll canvas.item-icon {
-  width: 12px !important;
-  height: 12px !important;
-  min-width: 0;
-  min-height: 0;
-}
-.split-player-pane .hero-panel.inventory-workbench.inventory-tight .paper-doll .empty-equipment-icon {
-  display: none;
-}
-.split-player-pane .hero-panel.inventory-workbench.inventory-tight .paper-doll button[data-slot] .equipment-slot-label {
-  font: 600 8px/10px system-ui;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow: clip;
 }
 .hero-panel {
   position: absolute;

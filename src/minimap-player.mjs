@@ -28,3 +28,15 @@ export function drawMinimapPlayer(ctx, x, y, player, scale = 1) {
   ctx.stroke();
   ctx.restore();
 }
+
+export function drawMinimapTurnPulse(ctx,x,y,player,time){
+  const phase=(time%1.15)/1.15;
+  ctx.save();
+  ctx.globalAlpha=1-phase*.8;
+  ctx.strokeStyle=player.color||'#ffe6a1';
+  ctx.lineWidth=2;
+  ctx.beginPath();
+  ctx.arc(x,y,5+phase*7,0,Math.PI*2);
+  ctx.stroke();
+  ctx.restore();
+}
