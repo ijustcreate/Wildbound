@@ -1,0 +1,104 @@
+import {drawCampfire} from './campfire-art.mjs';
+import {ITEMS,itemKind} from './items.mjs';
+import {actionInputLabel} from './action-prompts.mjs';
+import {pixelPolygon,pixelLine} from './pixel-shapes.mjs';
+
+const tents=[[-54,-44,.92],[0,-76,1],[53,-52,.95]];
+const campLists=new WeakMap();
+export function sceneryCamps(scenery){
+ if(!scenery)return [];
+ let sites=campLists.get(scenery);
+ if(!sites||sites.length!==scenery.length){
+  sites={length:scenery.length,items:scenery.filter(p=>p.kind==='wild_campsite')};
+  campLists.set(scenery,sites);
+ }
+ return sites.items;
+}
+export function tentBlocked(site,x,y,r=0,from=null){
+ if(Math.abs(x-site.x)>100+r||Math.abs(y-site.y+58)>52+r)return false;
+ return tents.some(([dx,dy,k])=>{
+  const distance=(px,py)=>Math.hypot((px-site.x-dx-2*k)/(25*k+r),(py-site.y-dy-4*k)/(12*k+r));
+  const next=distance(x,y);
+  return next<1&&(!from||next<distance(from.x,from.y)+1e-7);
+ });
+}
+export function nearTent(site,p){
+ return tents.some(([dx,dy,k])=>Math.hypot(p.x-site.x-dx+7*k,p.y-site.y-dy-14*k)<25);
+}
+export function campsiteProps(seed,terrain,plan){
+ const hash=(x,y)=>{const v=Math.sin(x*127.1+y*311.7+seed*74.7)*43758.5453;return v-Math.floor(v);};
+ const candidates=[];
+ for(let y=200;y<1400;y+=32)for(let x=200;x<1400;x+=32){
+  const i=Math.floor(y/32)*50+Math.floor(x/32);
+  if(terrain[i]!=='grass'||plan.routeField?.[Math.floor(y/16)*100+Math.floor(x/16)]<30)continue;
+  if(plan.landmarks?.some(p=>Math.hypot(x-p.x,y-p.y)<140))continue;
+  candidates.push({x:x+(hash(x,y)-.5)*16,y:y+(hash(y,x)-.5)*16,score:hash(x+17,y+29)});
+ }
+ candidates.sort((a,b)=>a.score-b.score);
+ const p=candidates[0];if(!p)return[];
+ return [{id:'wildbound:little-camp',kind:'wild_campsite',x:p.x,y:p.y,size:94,seed:seed*19+31,fireUntil:0}];
+}
+
+function canPoke(player){
+ return ['hand1','hand2'].some(slot=>{
+  const type=player.equipment?.[slot];
+  return type&&(['sword','dagger','axe','scythe','staff','torch','spear','glaive','hammer','mace'].includes(itemKind(type))||
+   ITEMS[type]?.damage>0&&!['bow','gun','crossbow','rifle'].includes(itemKind(type)));
+ });
+}
+export function campsitePrompt(game,player,site,time){
+ if(!site||player.ui||nearTent(site,player)||player.hp<=0||player.room||player.trainRide||Math.hypot(site.x-player.x,site.y-player.y)>48)return '';
+ const burning=site.fireUntil>time;
+ if(burning&&!canPoke(player))return '';
+ return actionInputLabel(game,player,'interact')+' · '+(burning?'POKE FIRE':'LIGHT FIRE');
+}
+export function nearbyCampsite(game,player){
+ return findPlayerCamp(game,player,site=>campsitePrompt(game,player,site,game.time));
+}
+export function findPlayerCamp(game,player,accept){
+ const t=game.trainTest;
+ if(t?.nativeCollision&&t.nativeCollisionRoom===(t.design.activeRoom||'surface')){
+  for(let cy=Math.floor((player.y-110)/256);cy<=Math.floor((player.y+110)/256);cy++){
+   for(let cx=Math.floor((player.x-100)/256);cx<=Math.floor((player.x+100)/256);cx++){
+    const site=t.nativeCollision.get(cx+':'+cy)?.find(p=>p.kind==='wild_campsite'&&accept(p));
+    if(site)return site;
+   }
+  }
+ }
+ return sceneryCamps(game.scenery).find(accept);
+}
+export function interactCampsite(game,player,site=null,time=game.time){
+ site??=nearbyCampsite(game,player);
+ if(!campsitePrompt(game,player,site,time))return false;
+ const lit=site.fireUntil>time;
+ site.fireUntil=time+120;
+ game.message?.(lit?'You turn the coals. The flame climbs again.':'The kindling catches.');
+ game.persist?.();return true;
+}
+const poly=(c,color,points)=>pixelPolygon(c,points.map(([x,y])=>({x,y})),color);
+const line=(c,color,x,y,u,v,w=1)=>pixelLine(c,{x,y},{x:u,y:v},color,w);
+function tent(c,x,y,scale){
+ c.save();c.translate(x,y);c.scale(scale,scale);
+ poly(c,'#26393066',[[-26,11],[-4,19],[34,9],[24,0]]);
+ poly(c,'#574b43',[[-25,11],[-9,-22],[15,-27],[30,5],[5,17]]);
+ poly(c,'#b49c77',[[-24,10],[-9,-21],[5,14]]);
+ poly(c,'#493b37',[[-17,11],[-9,-11],[-1,14]]);
+ poly(c,'#ead7aa',[[-9,-21],[14,-25],[28,4],[6,13]]);
+ poly(c,'#c5ab85',[[4,-23],[8,-24],[19,7],[15,9]]);
+ line(c,'#f7e6bc',-9,-22,15,-27);line(c,'#887353',15,-26,34,8);line(c,'#55493a',34,7,34,11,2);
+ line(c,'#806d51',-10,-20,-29,13);line(c,'#55493a',-29,11,-29,15,2);c.restore();
+}
+export function drawCampsite(c,p,time,game={},showPrompt=true){
+ c.save();c.translate(p.x,p.y);
+ for(const [x,y,k] of tents)tent(c,x,y,k);
+ for(const [x,y,dx,dy] of [[-43,21,28,17],[15,40,38,-9]]){
+  line(c,'#3e3734',x,y+2,x+dx,y+dy+2,7);line(c,'#755743',x,y,x+dx,y+dy,6);
+  line(c,'#af8b61',x,y-2,x+dx,y+dy-2,2);c.fillStyle='#b6996e';c.fillRect(x-2,y-2,4,5);
+ }
+ const left=Math.max(0,(p.fireUntil||0)-time);
+ const scale=left===0?0:left>=30?1:(.16+.84*left/30)*(left<10?.77+.23*Math.sin(time*25+p.seed):1);
+ drawCampfire(c,0,0,time,p.seed,scale);
+ const player=showPrompt&&game.players?.find(a=>!a.room&&!a.trainRide&&a.hp>0&&(nearTent(p,a)||campsitePrompt(game,a,p,time)));
+ if(player){c.font='bold 9px monospace';c.textAlign='center';c.fillStyle='#192a25';c.fillRect(-47,-33,94,13);c.fillStyle='#f0d79b';c.fillText(nearTent(p,player)?actionInputLabel(game,player,'interact')+' · SLEEP':campsitePrompt(game,player,p,time),0,-23);}
+ c.restore();
+}
