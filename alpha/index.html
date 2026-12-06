@@ -1,17 +1,17 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <base href="../releases/1.2.352/">
+    <base href="../releases/alphav0.2/">
     <script src="src/web-storage.js"></script>
-    <meta name="wildbound-playtest-feedback" content="https://wildbound-playtest-feedback.felix13.chatgpt.site/api/feedback" data-version="1.2.352">
-    <meta name="wildbound-web-build" content="1.2.352" data-alpha-url="./">
+    <meta name="wildbound-playtest-feedback" content="https://wildbound-playtest-feedback.felix13.chatgpt.site/api/feedback" data-version="alphav0.2">
+    <meta name="wildbound-web-build" content="alphav0.2" data-alpha-url="./">
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://wildbound-playtest-feedback.felix13.chatgpt.site; object-src 'none'; base-uri 'self'"
     />
-    <title>Wildbound — The Living Board · v1.2.352</title>
+    <title>Wildbound — The Living Board · alphav0.2</title>
     <link rel="stylesheet" href="src/wildbound.css">
     
     
@@ -49,7 +49,7 @@
     
     
     <link rel="manifest" href="../../alpha/wildbound.webmanifest">
-    <link rel="apple-touch-icon" sizes="180x180" href="assets/web-icons/golden-spiral-home.png">
+    <link rel="apple-touch-icon" sizes="1254x1254" href="assets/wildbound-icon.png">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Wildbound">
   </head>
@@ -142,6 +142,7 @@
     </main>
     <main id="play" class="screen">
       <canvas id="game-canvas"></canvas>
+      <button id="web-map-button" type="button" aria-haspopup="dialog" aria-controls="web-map-dialog">Map</button>
       <p id="creature-motion-loading" role="status" hidden>Preparing creature animations…</p>
       <div class="game-top">
         <div class="game-title">
@@ -367,6 +368,14 @@
         </aside>
       </div>
     </dialog>
+    <aside id="web-rotate" aria-label="Portrait display required" hidden>
+      <strong>Wildbound Worlds</strong>
+      <p>Rotate your device or resize your browser to portrait to play.</p>
+    </aside>
+    <dialog id="web-map-dialog" aria-labelledby="web-map-title">
+      <div><h2 id="web-map-title">Map</h2><form method="dialog"><button type="submit" autofocus>Close</button></form></div>
+      <canvas id="web-map-canvas" width="300" height="310" aria-label="Current area map"></canvas>
+    </dialog>
     <dialog id="info-dialog">
       <div class="eyebrow">A FEW RULES. A LOT OF JUNGLE.</div>
       <h2>Don't leave anyone behind.</h2>
@@ -430,7 +439,7 @@
         <button id="reassign-button" class="small-button full hidden">Use keyboard for disconnected player</button>
         <button id="pause-drop-out" class="small-button full" hidden>Drop out of game</button>
         <button id="restart-button" class="small-button full">New expedition</button>
-        <button id="quit-button" class="text-button full">Landing screen</button>
+        <button id="quit-button" class="text-button full">Save and return to lobby</button>
       </div>
       <details id="pause-last-encounter" class="pause-tools" hidden>
         <summary>Last encounter</summary>
@@ -483,51 +492,56 @@
         <button id="next-game-lobby" class="text-button">RETURN TO LOBBY</button>
       </div>
     </dialog>
-    <dialog id="settings-dialog">
+    <dialog id="settings-dialog" aria-labelledby="camp-settings-title">
       <header class="settings-heading">
         <span class="settings-mark settings-tab-icon settings-icon-gear" aria-hidden="true"></span>
         <div>
-          <h2>Camp Settings</h2>
+          <h2 id="camp-settings-title">Camp Settings</h2>
+          <span class="settings-hint" id="settings-tab-hint"><kbd data-previous-tab>LB</kbd> <kbd data-next-tab>RB</kbd> Switch tabs</span>
         </div>
-        <span class="settings-hint">LB / RB to browse</span>
       </header>
       <nav class="settings-tabs" role="tablist" aria-label="Camp settings sections">
-        <button type="button" role="tab" aria-label="Display" aria-selected="true" aria-controls="settings-display" data-settings-tab="display"><span class="settings-tab-icon settings-icon-display" aria-hidden="true"></span><span class="tab-name">Display</span></button>
-        <button type="button" role="tab" aria-label="Sound" aria-selected="false" aria-controls="settings-sound" data-settings-tab="sound"><span class="settings-tab-icon settings-icon-sound" aria-hidden="true"></span><span class="tab-name">Sound</span></button>
-        <button type="button" role="tab" aria-label="Controls" aria-selected="false" aria-controls="settings-controls" data-settings-tab="controls"><span class="settings-tab-icon settings-icon-controls" aria-hidden="true"></span><span class="tab-name">Controls</span></button>
+        <button type="button" role="tab" id="camp-tab-gameplay" aria-selected="false" aria-controls="settings-gameplay" data-settings-tab="gameplay" tabindex="-1">Gameplay</button>
+        <button type="button" role="tab" id="camp-tab-display" aria-selected="true" aria-controls="settings-display" data-settings-tab="display">Display</button>
+        <button type="button" role="tab" id="camp-tab-sound" aria-selected="false" aria-controls="settings-sound" data-settings-tab="sound" tabindex="-1">Sound</button>
+        <button type="button" role="tab" id="camp-tab-controls" aria-selected="false" aria-controls="settings-controls" data-settings-tab="controls" tabindex="-1">Controls</button>
       </nav>
       <div class="settings-panels">
-        <section id="settings-display" class="settings-panel" role="tabpanel" data-settings-panel="display">
-          <div class="panel-title">DISPLAY</div>
+        <section id="settings-gameplay" class="settings-panel" role="tabpanel" aria-labelledby="camp-tab-gameplay" data-settings-panel="gameplay" hidden>
+          <div class="panel-title">GAMEPLAY</div>
           <details id="camp-session-actions" class="camp-session-actions" hidden><summary>Expedition actions</summary></details>
+          <label class="field-label" for="event-duration">EVENT MESSAGES</label>
+          <select id="event-duration"><option value="1">Instant · 1 second</option><option value="3">Quick · 3 seconds</option><option value="5" selected>Short · 5 seconds</option><option value="7">Brief · 7 seconds</option><option value="12">Comfortable · 12 seconds</option><option value="20">Extended · 20 seconds</option></select>
           <button class="small-button" type="button" data-web-feedback-open hidden>Send feedback</button>
+        </section>
+        <section id="settings-display" class="settings-panel" role="tabpanel" aria-labelledby="camp-tab-display" data-settings-panel="display">
+          <div class="panel-title">DISPLAY</div>
           <button id="fullscreen-button" class="camp-fullscreen" role="switch" aria-checked="false"><span class="switch-art" aria-hidden="true"></span>Toggle fullscreen</button>
           <button id="desktop-icon-open" class="small-button" type="button" aria-haspopup="dialog" hidden>Desktop shortcut icon</button>
           <div class="settings-display-columns">
             <section class="settings-option-card">
               <label class="check-row"><input id="cel-shading-toggle" type="checkbox" aria-describedby="cel-shading-help" /> Cel-shaded smoothing</label>
               <p id="cel-shading-help" class="subtle">Cutout shapes and smooth shared edges.</p>
-              <label class="check-row"><input id="reduced-world-resolution" type="checkbox" /> Render game canvas at 75% resolution</label>
               <label class="check-row"><input id="dynamic-shadows-toggle" type="checkbox" aria-describedby="dynamic-shadows-help" /> Dynamic world shadows</label>
               <p id="dynamic-shadows-help" class="subtle">Real-time shadows for simple blobs.</p>
-              <h3 class="camp-group-title">WORLD GRID</h3>
-              <label class="check-row"><input id="world-grid-toggle" type="checkbox" /> Show grid layer</label>
-              <label class="field-label" for="world-grid-style">LINE STYLE</label>
-              <select id="world-grid-style"><option value="solid">Solid</option><option value="dotted">Dotted</option></select>
-              <label class="field-label" for="world-grid-opacity">GRID OPACITY</label>
-              <input id="world-grid-opacity" type="range" min="0" max="1" step="0.05" value="0.18" aria-label="Grid opacity" />
             </section>
             <section class="settings-option-card">
               <label class="field-label" for="ui-scale">INTERFACE SIZE</label>
               <select id="ui-scale"><option value="1">Standard</option><option value="1.15">Large</option><option value="1.3">Couch</option></select>
               <label class="field-label" for="board-size">BOARD VIEW</label>
               <select id="board-size"><option value="compact">Compact</option><option value="expanded">Expanded</option></select>
-              <label class="field-label" for="event-duration">EVENT MESSAGES</label>
-              <select id="event-duration"><option value="1">Instant · 1 second</option><option value="3">Quick · 3 seconds</option><option value="5" selected>Short · 5 seconds</option><option value="7">Brief · 7 seconds</option><option value="12">Comfortable · 12 seconds</option><option value="20">Extended · 20 seconds</option></select>
             </section>
+            <details class="camp-world-grid" id="camp-world-grid">
+              <summary>World Grid</summary>
+              <label class="check-row"><input id="world-grid-toggle" type="checkbox" /> Show grid layer</label>
+              <label class="field-label" for="world-grid-style">LINE STYLE</label>
+              <select id="world-grid-style"><option value="solid">Solid</option><option value="dotted">Dotted</option></select>
+              <label class="field-label" for="world-grid-opacity">GRID OPACITY</label>
+              <input id="world-grid-opacity" type="range" min="0" max="1" step="0.05" value="0.18" aria-label="Grid opacity" />
+            </details>
           </div>
         </section>
-        <section id="settings-sound" class="settings-panel" role="tabpanel" data-settings-panel="sound" hidden>
+        <section id="settings-sound" class="settings-panel" role="tabpanel" aria-labelledby="camp-tab-sound" data-settings-panel="sound" hidden>
             <div class="settings-card settings-audio-card">
               <div class="panel-title">SOUND</div>
               <label class="check-row"><input id="sound-toggle" type="checkbox" checked /> Jungle sound effects</label>
@@ -541,12 +555,7 @@
               <button id="audio-test" type="button" class="small-button">TEST SOUND</button>
             </div>
         </section>
-        <section id="settings-explorer" class="settings-panel" role="tabpanel" data-settings-panel="explorer" hidden>
-          <div class="panel-title">CHARACTER APPEARANCE</div>
-          <div id="appearance-settings"></div>
-          <label class="check-row"><input id="pvp-toggle" type="checkbox"> PvP · players can damage each other</label>
-        </section>
-        <section id="settings-controls" class="settings-panel" role="tabpanel" data-settings-panel="controls" hidden>
+        <section id="settings-controls" class="settings-panel" role="tabpanel" aria-labelledby="camp-tab-controls" data-settings-panel="controls" hidden>
           <div id="touch-input-option" hidden>
             <label class="field-label" for="touch-input-mode">ON-SCREEN CONTROLS</label>
             <select id="touch-input-mode"><option value="auto">Automatic (touch screens)</option><option value="on">On</option><option value="off">Off</option></select>

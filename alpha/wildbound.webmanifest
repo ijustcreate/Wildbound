@@ -4,12 +4,13 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "orientation": "portrait",
   "theme_color": "#142820",
   "background_color": "#142820",
   "icons": [
     {
-      "src": "../releases/1.2.352/assets/web-icons/golden-spiral-home.png",
-      "sizes": "180x180",
+      "src": "../releases/alphav0.2/assets/wildbound-icon.png",
+      "sizes": "1254x1254",
       "type": "image/png"
     }
   ]
