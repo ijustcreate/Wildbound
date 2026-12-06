@@ -2,7 +2,7 @@
 
 A pixel adventure for one to four local players. Gather your party, roll the living board, explore connected worlds and create your own characters, creatures and places.
 
-**[Play Wildbound Alpha](https://ijustcreate.github.io/Wildbound/alpha/)** · [Numbered Alpha 1.2.348](https://ijustcreate.github.io/Wildbound/releases/1.2.348/) · [Project presentation](https://wildbound-worlds-pitch.felix13.chatgpt.site/) · [Browse web editions](https://ijustcreate.github.io/Wildbound/) · [Play the preserved original](https://ijustcreate.github.io/Wildbound/original/)
+**[Play Wildbound Alpha](https://ijustcreate.github.io/Wildbound/alpha/)** · [Numbered Alpha 1.2.352](https://ijustcreate.github.io/Wildbound/releases/1.2.352/) · [Project presentation](https://wildbound-worlds-pitch.felix13.chatgpt.site/) · [Browse web editions](https://ijustcreate.github.io/Wildbound/) · [Play the preserved original](https://ijustcreate.github.io/Wildbound/original/)
 
 ## Getting started and local co-op
 
