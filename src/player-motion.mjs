@@ -773,7 +773,22 @@ export function playerLayers(actor,time,model=playerMotion){
 }
 export function playerPose(actor,time,model=playerMotion){
  model=playerModelFor(actor,model);
- return fitPlayerHeight(basePlayerPose(actor,time,model),actor.appearance);
+ const pose=basePlayerPose(actor,time,model);
+ const action=playerAction(actor);
+ const explorer=actor.device!=null||actor.profileId||actor.stockExplorerPreview||actor.kind==null;
+ if(!model.explorerTurnaround&&explorer&&!actor.greyhavenStaffDuel&&usesSharedHumanoidBase(model)&&['idle','walk','run'].includes(action)&&
+    !playerLayers(actor,time,model).length&&!actor.lobbyController&&!actor.tavernPatron&&
+    !actor.tradeGesture&&!actor.shoulderBroom&&!actor.greyhavenCostume&&
+    !actor.easterCostume&&itemKind(actor.equipment?.hand1)!=='bow'){
+  for(const side of ['L','R']){
+   const shoulder=pose['shoulder'+side],elbow=pose['elbow'+side],hand=pose['hand'+side];
+   // Keep the shoulder seated and extend both segments along their own axis.
+   const upper=elbow.map((v,i)=>(v-shoulder[i])*.075);
+   pose['elbow'+side]=elbow.map((v,i)=>v+upper[i]);
+   pose['hand'+side]=hand.map((v,i)=>v+upper[i]+(v-elbow[i])*.16);
+  }
+ }
+ return fitPlayerHeight(pose,actor.appearance);
 }
 function basePlayerPose(actor,time,model){
  let pose=poseAt(model,playerAction(actor),playerFrame(actor,time,model));
