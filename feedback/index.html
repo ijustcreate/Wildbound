@@ -4,9 +4,9 @@
  <meta charset="utf-8">
  <meta name="viewport" content="width=device-width, initial-scale=1">
  <meta name="theme-color" content="#142820">
- <meta name="wildbound-playtest-feedback" content="https://wildbound-playtest-feedback.felix13.chatgpt.site/api/feedback" data-version="alphav0.3">
+ <meta name="wildbound-playtest-feedback" content="https://wildbound-playtest-feedback.felix13.chatgpt.site/api/feedback" data-version="alphav0.5">
  <title>Share Wildbound feedback</title>
- <link rel="icon" href="../releases/alphav0.3/assets/wildbound-icon.png">
+ <link rel="icon" href="../releases/alphav0.5/assets/wildbound-icon.png">
  <style>
   *{box-sizing:border-box}body{margin:0;background:#101d19;color:#f0e2be;font:16px/1.5 system-ui}main{max-width:35rem;margin:5vh auto;padding:1.25rem}a{color:#eed690}dialog{width:min(35rem,calc(100% - 2rem));max-height:calc(100% - 2rem);padding:1.25rem;background:#1a3028;border:1px solid #a28d58;border-radius:.5rem;color:inherit}dialog::backdrop{background:#101d19df}h1{font:700 clamp(1.75rem,6vw,2.5rem)/1.1 Georgia,serif;margin:.2rem 0 1rem}label{display:block;margin-bottom:1rem;font-weight:650}select,textarea,button{font:inherit}select,textarea{display:block;width:100%;margin-top:.3rem;padding:.65rem;border:1px solid #788b6c;border-radius:.25rem;background:#11241e;color:#fff4d7}textarea{min-height:9rem;resize:vertical}.actions{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}button{min-height:44px;padding:.45rem .8rem;border:1px solid #a28d58;border-radius:.4rem;background:#e4c889;color:#172720;font-weight:650}button[disabled]{opacity:.7}button[hidden]{display:none}[data-feedback-status]{min-height:1.5em;margin:.6rem 0 0}
  </style>
@@ -39,7 +39,7 @@
   </form>
  </dialog>
  <script type="module">
-  import {mountWebFeedback} from '../releases/alphav0.3/src/web-feedback.mjs';
+  import {mountWebFeedback} from '../releases/alphav0.5/src/web-feedback.mjs';
   mountWebFeedback(()=> 'share-site');
   document.querySelector('[data-web-feedback-open]').click();
  </script>
