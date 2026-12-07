@@ -17,12 +17,12 @@ function context() {
     fillStyle: '', pixels: new Map(), calls: 0,
     fillRect(x, y, w, h) {
       assert.ok([x, y, w, h].every(Number.isFinite));
-      assert.ok([x, y, w, h].every(Number.isInteger), 'raster stays on the pixel grid');
+      assert.ok([w, h].every(n=>Number.isInteger(n*2)), 'raster uses half-pixel cells');
       assert.ok(Math.abs(x) < 128 && Math.abs(y) < 128, 'default art fits the render surface');
       this.calls++;
       for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) this.pixels.set(xx + ',' + yy, this.fillStyle);
     },
-    translate() {}, clearRect() {}, save() {}, restore() {}, drawImage() {},
+    translate() {}, rotate() {}, scale() {}, clearRect() {}, save() {}, restore() {}, drawImage() {},
   };
 }
 const sprite = { width: 1, height: 1, x: 0, y: 0, palette: ['transparent', '#ff00ff'], pixels: [1] };

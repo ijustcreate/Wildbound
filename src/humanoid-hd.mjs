@@ -214,6 +214,7 @@ export function drawDetailedHead(c,points,d,skin,look,visible,foreground,parts='
   if(back||parts==='ears')return true;
   const face=look?.face,cheeks=profile?[turn*3]:[-3.4,2.5];
   if(face==='freckles')for(const x of cheeks)for(const [dx,dy]of [[0,0],[.8,.25],[.4,.8]])rect(x+dx,1+dy,.28,.28,shade(-55));
+  if(face==='rosy_cheeks')for(const x of cheeks)rect(x,1.5,1.5,.75,'#cf7f60');
   if(face==='scar')for(let i=0;i<7;i++){rect((profile?turn*2.5:2.8)+i*.12,-.5+i*.45,.28,.52,shade(-30));rect((profile?turn*2.5:2.8)+i*.12+.27,-.5+i*.45,.16,.45,shade(23));}
   if(face==='warpaint')for(const x of cheeks){rect(x-.3,1.1,1.7,.42,'#3b617b');rect(x,1.9,1.3,.32,'#75939c');}
   drawFacialHair(c,h,look,d);

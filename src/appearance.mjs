@@ -28,7 +28,7 @@ export const HAIR_STYLES = {
   netmaker_plait: "Netmaker’s thick plait",
   marsh_sweep: "Windswept marsh cut",
 };
-export const FACE_STYLES={classic:'Classic',freckles:'Freckles',scar:'Scar',glasses:'Glasses',elf:'Elf ears',beard:'Full beard',stubble:'Stubble',goatee:'Goatee',warpaint:'War paint',brinebell_soft:'Brinebell soft cheeks',brinebell_broad:'Brinebell broad jaw',brinebell_high:'Brinebell high cheekbones'};
+export const FACE_STYLES={classic:'Classic',freckles:'Freckles',scar:'Scar',glasses:'Glasses',elf:'Elf ears',beard:'Full beard',stubble:'Stubble',goatee:'Goatee',warpaint:'War paint',rosy_cheeks:'Rosy cheeks',brinebell_soft:'Brinebell soft cheeks',brinebell_broad:'Brinebell broad jaw',brinebell_high:'Brinebell high cheekbones'};
 export const hairCoversEar=style=>['bob','long','curls','waves','afro','locs','shag','fiddler_curls','salt_ringlets','marsh_sweep'].includes(style);
 export const DEFAULT_APPEARANCE = {
   heightLevel: "3",
@@ -40,6 +40,21 @@ export const DEFAULT_APPEARANCE = {
   hairColor: "#593923",
 };
 export const EXPLORER_PRESET = Object.freeze({ ...DEFAULT_APPEARANCE, shirt: '#39745b', pants: '#665b87' });
+export const EXPLORER_LOOKS = Object.freeze({
+  Explorer: Object.freeze({ ...EXPLORER_PRESET, face: 'classic', facialHair: 'none' }),
+  Sunward: Object.freeze({
+    skin: '#865437', shirt: '#d3b562', pants: '#49372d', shoes: '#272c35',
+    hair: 'curls', hairColor: '#272c35', heightLevel: '5', face: 'freckles', facialHair: 'none',
+  }),
+  River: Object.freeze({
+    skin: '#f2d6b3', shirt: '#46799e', pants: '#272c35', shoes: '#593923',
+    hair: 'ponytail', hairColor: '#a94955', heightLevel: '2', face: 'rosy_cheeks', facialHair: 'none',
+  }),
+  Flint: Object.freeze({
+    skin: '#b97850', shirt: '#9a638c', pants: '#49372d', shoes: '#272c35',
+    hair: 'mohawk', hairColor: '#d9d4ba', heightLevel: '3', face: 'goatee', facialHair: 'goatee',
+  }),
+});
 export function shade(color) {
   return (
     "#" +
@@ -59,17 +74,6 @@ export function appearanceControls(root, value, changed, options = {}) {
   root.innerHTML = "";
   root.classList.toggle("compact-appearance", !!options.compact);
   if (options.compact) {
-    const presets = {
-      Explorer: EXPLORER_PRESET,
-      Sunward: {
-        skin: "#865437", shirt: "#d3b562", pants: "#49372d",
-        shoes: "#272c35", hair: "curls", hairColor: "#272c35",
-      },
-      River: {
-        skin: "#f2d6b3", shirt: "#46799e", pants: "#272c35",
-        shoes: "#593923", hair: "ponytail", hairColor: "#a94955",
-      },
-    };
     const skinTones = [
       ["#f2d6b3", "Light"],
       ["#d9ab76", "Warm"],
@@ -103,10 +107,13 @@ export function appearanceControls(root, value, changed, options = {}) {
     };
     addSelect(
       "Look",
-      [["", "Choose a look"], ...Object.keys(presets).map((name) => [name, name])],
+      [["", "Choose a look"], ...Object.keys(EXPLORER_LOOKS).map((name) => [name, name])],
       "",
       (name) => {
-        if (presets[name]) Object.assign(value, presets[name]);
+        if (Object.hasOwn(EXPLORER_LOOKS,name)){
+          Object.assign(value,EXPLORER_LOOKS[name]);
+          appearanceControls(root,value,changed,options);
+        }
       },
     );
     addSelect("Height",PLAYER_HEIGHTS,String(value.heightLevel||3),v=>value.heightLevel=v);
@@ -154,39 +161,13 @@ export function appearanceControls(root, value, changed, options = {}) {
   appearanceLocks.set(value, locks);
   const toolbar = document.createElement("div");
   toolbar.className = "appearance-toolbar";
-  const presets = {
-    Explorer: {
-      skin: "#d9ab76",
-      shirt: "#39745b",
-      pants: "#665b87",
-      shoes: "#49372d",
-      hair: "crop",
-      hairColor: "#593923",
-    },
-    Sunward: {
-      skin: "#865437",
-      shirt: "#d3b562",
-      pants: "#49372d",
-      shoes: "#272c35",
-      hair: "curls",
-      hairColor: "#272c35",
-    },
-    River: {
-      skin: "#f2d6b3",
-      shirt: "#46799e",
-      pants: "#272c35",
-      shoes: "#593923",
-      hair: "ponytail",
-      hairColor: "#a94955",
-    },
-  };
   const preset = document.createElement("select");
   preset.setAttribute("aria-label", "Appearance preset");
   preset.append(new Option("Choose a look", ""));
-  Object.keys(presets).forEach((k) => preset.append(new Option(k, k)));
+  Object.keys(EXPLORER_LOOKS).forEach((k) => preset.append(new Option(k, k)));
   preset.onchange = () => {
-    if (preset.value) {
-      for (const [k, v] of Object.entries(presets[preset.value]))
+    if (Object.hasOwn(EXPLORER_LOOKS,preset.value)) {
+      for (const [k, v] of Object.entries(EXPLORER_LOOKS[preset.value]))
         if (!locks.has(k)) value[k] = v;
       changed();
       appearanceControls(root, value, changed);

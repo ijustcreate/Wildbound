@@ -84,6 +84,10 @@ import {defaultLagoonMermaidMotion,lagoonMermaidMotion,replaceLagoonMermaidMotio
 import {drawLagoonMermaidRig} from './lagoon-mermaid-art.mjs';
 import {defaultPintoHorseMotion,pintoHorseMotion,replacePintoHorseMotion} from './pinto-horse-rig.mjs';
 import {drawPintoHorse} from './pinto-horse-art.mjs';
+import {createExplorerTurnaround} from './explorer-turnaround-rig.mjs';
+
+const defaultExplorerTurnaround=()=>createExplorerTurnaround(defaultNativePlayerMotion());
+let explorerTurnaround;
 export const RIG_SUBJECTS = {
   redwood_bear: {
     name: 'Redwood bear / quadruped',
@@ -225,6 +229,18 @@ export const RIG_SUBJECTS = {
     palette: ["head", "body", "arms", "legs"],
     tracks: ["handL", "handR", "footL", "footR"],
     clip: "run",
+  },
+  explorer_turnaround: {
+    name: 'Explorer / turnaround study',
+    get data(){return explorerTurnaround??=defaultExplorerTurnaround();},
+    defaults: defaultExplorerTurnaround,
+    replace(model){explorerTurnaround={...model,explorerTurnaround:true};},
+    draw: drawPlayer,
+    sprite: 'explorer-teal',
+    selected: 'head',
+    palette: ['head','body','arms','legs'],
+    tracks: ['shoulderL','elbowL','handL','hipL','kneeL','footL'],
+    clip: 'idle',
   },
   lion: {
     name: "Lion / quadruped",

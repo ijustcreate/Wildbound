@@ -1,5 +1,5 @@
 import {controlledUnit} from './controlled-unit.mjs';
-import {drawPlayer,isDefaultExplorer,playerMotionRevision} from './player-motion.mjs';
+import {drawPlayer,isDefaultExplorer,playerModelFor,playerMotionRevision} from './player-motion.mjs';
 import {drawAnacondaSegment} from './anaconda-art.mjs';
 import {rigSubject} from './rig-subjects.mjs';
 
@@ -19,7 +19,12 @@ export class RosterPortraits {
       const image=document.createElement('canvas');image.width=96;image.height=112;
       const c=image.getContext('2d');c.imageSmoothingEnabled=false;
       const actor={...subject,...loadout,x:192,y:240,faceX:0,faceY:1,bowVisualAngle:undefined,bowAimBlend:0,bowAiming:false,animationAction:'idle',state:'idle',moving:false,step:0,playerFrame:0,poseTime:0,animationProgress:0,attack:0,spin:0,charge:0,hit:0,flash:0,jumpHeight:0,groundHeight:0,roostHeight:0,impFlightHeight:0,succubusFlightHeight:0};
-      if(!unit){c.translate(48,180);c.scale(5,5);drawPlayer(c,actor,0);}
+      if(!unit){
+        const model=playerModelFor(actor);
+        c.translate(48,model.explorerTurnaround?212:180);
+        c.scale(5,5);
+        drawPlayer(c,actor,0,model);
+      }
       else{
         const scratch=this.scratch||=Object.assign(document.createElement('canvas'),{width:384,height:384}),pen=scratch.getContext('2d');
         pen.clearRect(0,0,384,384);pen.imageSmoothingEnabled=false;

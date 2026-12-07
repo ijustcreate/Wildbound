@@ -28,8 +28,8 @@ test('Creator portrait background is clean and stripe-free',()=>{
 });
 test('Additional face details are distinct without mutating appearance',()=>{
  const points={head:{x:0,y:0},earL:{x:-4,y:0},earR:{x:4,y:0},eyeL:{x:-2,y:-1},eyeR:{x:2,y:-1},nose:{x:0,y:1},mouth:{x:0,y:3}};
- const legacyFaces=['classic','freckles','scar','glasses','elf','beard','stubble','goatee','warpaint'];
- assert.ok(legacyFaces.every(face=>FACE_STYLES[face]));
- const signatures=legacyFaces.map(face=>{const c=raster(),look={...DEFAULT_APPEARANCE,face};const before=JSON.stringify(look);drawHumanHead(c,points,0,look.skin,look,()=>true);drawHumanHead(c,points,0,look.skin,look,()=>true,true);drawFaceAccessories(c,points,0,look);assert.equal(JSON.stringify(look),before);return JSON.stringify([...c.pixels]);});
- assert.equal(new Set(signatures).size,legacyFaces.length);
+ const faces=['classic','freckles','scar','glasses','elf','beard','stubble','goatee','warpaint','rosy_cheeks'];
+ assert.ok(faces.every(face=>FACE_STYLES[face]));
+ const signatures=faces.map(face=>{const c=raster(),look={...DEFAULT_APPEARANCE,face};const before=JSON.stringify(look);drawHumanHead(c,points,0,look.skin,look,()=>true);drawHumanHead(c,points,0,look.skin,look,()=>true,true);drawFaceAccessories(c,points,0,look);assert.equal(JSON.stringify(look),before);return JSON.stringify([...c.pixels]);});
+ assert.equal(new Set(signatures).size,faces.length);
 });

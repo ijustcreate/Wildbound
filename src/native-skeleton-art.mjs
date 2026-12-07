@@ -1,5 +1,6 @@
 import {limb,ellipse} from './player-motion.mjs';
 import {drawWreckPirateHat} from './pirate-wreck-hat.mjs';
+import {drawTurnaroundSkull} from './explorer-turnaround-art.mjs';
 
 // Bones follow the same animated attachment points as the living humanoid.
 // Paired forearm/shin bones and open rib gaps distinguish this from a grey body.
@@ -66,11 +67,11 @@ function paintSkeletonSkull(c,p,d,pal,visible){
  const h=p.head,profile=d===2||d===6,back=d>=3&&d<=5;
  const rect=(x,y,w,height,color)=>{c.fillStyle=color;c.fillRect(Math.round(h.x+x),Math.round(h.y+y),w,height);};
  const width=profile?6.3:7.6,ink='#302b29',cream='#f5ebd1',shadow='#aaa38e';
- ellipse(c,h.x,h.y-1,width+.7,7.5,ink);
- ellipse(c,h.x,h.y-1.2,width,6.8,shadow);
- ellipse(c,h.x-.8,h.y-1.8,width-1,6,cream);
- ellipse(c,h.x-2,h.y-3,width-3,3.6,'#fff7e0');
- if(back){rect(-3,3,6,2,shadow);return;}
+ c.save();c.translate(h.x,h.y-1);
+ c.scale(width/5.5,1.35);
+ drawTurnaroundSkull(c,{x:0,y:0},d,cream);
+ c.restore();
+ if(back)return;
  // Cheek pads and three little teeth finish a fitted skeletal jaw.
  rect(-4,3,8,3,ink);rect(-3,3,6,3,cream);rect(-2,6,4,1,shadow);
  for(const name of ['eyeL','eyeR'])if(visible(name)){

@@ -3,6 +3,7 @@ import {poseAt,projectPoint,facingIndex,validateMotion,ellipse} from './player-m
 import {validateSprite} from './pixels.mjs';
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 import {paintLayers} from './render-order.mjs';
+import {paintExplorerPart} from './explorer-pixel-parts.mjs';
 export const SHORE_COLORS=Object.freeze([
  {body:'#438f86',shade:'#286459',light:'#79b79c',fin:'#d9653d',finLight:'#ef9955'},
  {body:'#77934c',shade:'#465f38',light:'#b0bb70',fin:'#c9953d',finLight:'#f0c66c'},
@@ -62,7 +63,10 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
    if(s==='R')arm.push([p.handR,p.gripR,1.3,1.6,pal.body]);
    skin(arm);
    if(s==='R')return;
-   const h=p['hand'+s];ellipse(c,h.x,h.y,2.2,2.6,pal.fin);for(const k of [-1,0,1])pixelLine(c,{x:h.x+k*1.4,y:h.y+1},{x:h.x+k*2,y:h.y+3.5-Math.abs(k)},pal.fin,1.5);
+   const h=p['hand'+s],elbow=p['elbow'+s],span=Math.hypot(h.x-elbow.x,h.y-elbow.y)||1;
+   const tip={x:h.x+(h.x-elbow.x)*2.6/span,y:h.y+(h.y-elbow.y)*2.6/span};
+   paintExplorerPart(c,'palm',{k:pal.outline,s:pal.shade,b:pal.fin,l:pal.finLight},h,tip,4.7,d>=5);
+   for(const k of [-1,0,1])pixelLine(c,{x:h.x+k*1.4,y:h.y+1},{x:h.x+k*2,y:h.y+3.5-Math.abs(k)},pal.fin,1.5);
   },(p['hand'+s].depth+p['shoulder'+s].depth)/2);
  }
  add('chest','Shore neck',['chest','head'],()=>{

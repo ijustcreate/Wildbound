@@ -17,11 +17,17 @@ function material(color,join=false){
   const p=gearPalette(null,color);
   return {body:p.base,shade:p.dark,light:p.light,outline:join?p.dark:p.ink};
 }
-function volume(c,origin,axes,radii,d,palette){
+function volume(c,origin,axes,radii,d,palette,project){
   // Each local piece is cached on its own orientation, palette and geometry;
   // translation never invalidates it. Bound the cache during long play sessions.
   const step=c.__humanoidDetail?HUMANOID_PIXEL:1;
-  if(typeof document==='undefined'||!c.drawImage)return drawOrientedPixelVolume(c,origin,axes,radii,d,palette,step);
+  if(typeof document==='undefined'||!c.drawImage){
+    const offset=project(origin,d).y-projectPoint(origin,d).y;
+    if(!offset||!c.translate)return drawOrientedPixelVolume(c,origin,axes,radii,d,palette,step);
+    c.save();c.translate(0,offset);
+    try{return drawOrientedPixelVolume(c,origin,axes,radii,d,palette,step);}
+    finally{c.restore();}
+  }
   const rounded=axes.map(v=>v.map(n=>Math.round(n*32)/32));
   const key=JSON.stringify([rounded,radii.map(n=>Math.round(n*8)/8),d,palette,step]);
   let image=cache.get(key);
@@ -32,12 +38,11 @@ function volume(c,origin,axes,radii,d,palette){
     if(cache.size>=384)cache.delete(cache.keys().next().value);
     cache.set(key,image);
   }
-  const p=projectPoint(origin,d);c.save();c.imageSmoothingEnabled=false;
+  const p=project(origin,d);c.save();c.imageSmoothingEnabled=false;
   c.drawImage(image,Math.round(p.x/step)*step-24,Math.round(p.y/step)*step-24,48,48);c.restore();
 }
-function segment(c,a,b,width,d,color,right,join=true,soft=false){
-  const p=projectPoint(a,d),q=projectPoint(b,d),mat=material(color,join);
-  if(soft)mat.outline=mat.body;
+function segment(c,a,b,width,d,color,project){
+  const p=project(a,d),q=project(b,d),mat=material(color,true);
   const length=Math.hypot(q.x-p.x,q.y-p.y)||1,nx=-(q.y-p.y)/length,ny=(q.x-p.x)/length;
   const shape=(radius,taper=1)=>[{x:p.x+nx*radius,y:p.y+ny*radius},{x:q.x+nx*radius*taper,y:q.y+ny*radius*taper},{x:q.x-nx*radius*taper,y:q.y-ny*radius*taper},{x:p.x-nx*radius,y:p.y-ny*radius}];
   pixelPolygon(c,shape(width/2+.4,.8),mat.outline);
@@ -46,10 +51,10 @@ function segment(c,a,b,width,d,color,right,join=true,soft=false){
   const offset=width*.22;
   pixelPolygon(c,[{x:p.x-nx*offset-.5,y:p.y-ny*offset},{x:q.x-nx*offset-.5,y:q.y-ny*offset},{x:q.x-nx*offset+.3,y:q.y-ny*offset},{x:p.x-nx*offset+.3,y:p.y-ny*offset}],mat.light);
 }
-export function drawNativeArm(c,points,side,d,shirt,skin,part='all',longSleeve=false,hook=false,cuffColor='#cb9e63'){
+export function drawNativeArm(c,points,side,d,shirt,skin,part='all',longSleeve=false,hook=false,cuffColor='#cb9e63',project=projectPoint){
   const shoulder=points['shoulder'+side],elbow=points['elbow'+side],hand=points['hand'+side];
   const right=unit(sub(points.shoulderR,points.shoulderL));
-  const [s,e,h]=[shoulder,elbow,hand].map(point=>projectPoint(point,d));
+  const [s,e,h]=[shoulder,elbow,hand].map(point=>project(point,d));
   const {upper,lower}=humanoidArmFrames(s,e,h);
   const tones=material(skin),sleeve=material(shirt);
   const joint=longSleeve?sleeve:tones;
@@ -71,25 +76,23 @@ export function drawNativeArm(c,points,side,d,shirt,skin,part='all',longSleeve=f
       band(c,lower,lower.length*.86,lower.length+.18,1.07,.91,tones.body);
     }
     if(hook)return true;
-    volume(c,hand,basis(sub(hand,elbow),right),[1.65,1.25,1.8],d,material(skin));
-    const thumb=projectPoint(hand.map((v,i)=>v+right[i]*(side==='L'?1:-1)*1.1),d),p=material(skin);
+    volume(c,hand,basis(sub(hand,elbow),right),[1.65,1.25,1.8],d,material(skin),project);
+    const thumb=project(hand.map((v,i)=>v+right[i]*(side==='L'?1:-1)*1.1),d),p=material(skin);
     c.fillStyle=p.light;c.fillRect(Math.round(thumb.x),Math.round(thumb.y),1,1);
   }
   return true;
 }
-export function drawNativeLeg(c,points,side,d,color){
+export function drawNativeLeg(c,points,side,d,color,project=projectPoint){
   const hip=points['hip'+side],knee=points['knee'+side],foot=points['foot'+side];
-  const right=unit(sub(points.hipR,points.hipL));
-  segment(c,hip,knee,4.8,d,color,right);
-  segment(c,knee,foot,3.9,d,color,right);
+  segment(c,hip,knee,4.8,d,color,project);
+  segment(c,knee,foot,3.9,d,color,project);
   return true;
 }
-export function drawNativeTorso(c,points,d,color,skin,stripe){
+export function drawNativeTorso(c,points,d,color,skin,stripe,project=projectPoint){
   const view=(Math.round(d)%8+8)%8;
-  const right=unit(sub(points.shoulderR,points.shoulderL));
   // Let the collar support the jaw instead of exposing a narrow skin post.
-  segment(c,points.chest,mix(points.chest,points.head,.64),3.8,d,skin,right);
-  const projected=Object.fromEntries(['chest','pelvis','shoulderL','shoulderR'].map(key=>[key,projectPoint(points[key],d)]));
+  segment(c,points.chest,mix(points.chest,points.head,.64),3.8,d,skin,project);
+  const projected=Object.fromEntries(['chest','pelvis','shoulderL','shoulderR'].map(key=>[key,project(points[key],d)]));
   const frame=humanoidChestFrame(projected,d),{width:half,point:at}=frame;
   const mat=material(color),end=Math.max(4,frame.length),waist=half*.74;
   const poly=(pairs,fill)=>pixelPolygon(c,pairs.map(([along,cross])=>{const [x,y]=at(along,cross);return {x,y};}),fill);
@@ -112,11 +115,11 @@ export function drawNativeTorso(c,points,d,color,skin,stripe){
   }
   return true;
 }
-export function drawNativePelvis(c,points,d,color,plain=false){
+export function drawNativePelvis(c,points,d,color,plain=false,project=projectPoint){
   const right=unit(sub(points.hipR,points.hipL)),axes=basis(sub(points.chest,points.pelvis),right);
   const center=mix(points.hipL,points.hipR);center[2]+=.7;
-  volume(c,center,axes,[Math.hypot(...sub(points.hipR,points.hipL))/2+1.6,2.4,2.4],d,material(color));
-  const waist=points.pelvis.map((v,i)=>v+axes[1][i]*2.5),p=projectPoint(waist,d);
+  volume(c,center,axes,[Math.hypot(...sub(points.hipR,points.hipL))/2+1.6,2.4,2.4],d,material(color),project);
+  const waist=points.pelvis.map((v,i)=>v+axes[1][i]*2.5),p=project(waist,d);
   if(!plain&&(d<3||d>5)){c.fillStyle='#624735';c.fillRect(Math.round(p.x)-3,Math.round(p.y)-1,7,1);c.fillStyle='#bda16c';c.fillRect(Math.round(p.x)-1,Math.round(p.y)-1,2,1);}
   return true;
 }
