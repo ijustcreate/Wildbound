@@ -1,5 +1,5 @@
 import {getGamepads} from './gamepads.mjs';
-import {drawPlayer,playerMotion,playerRenderPose,projectPoint,directionVector} from './player-motion.mjs';
+import {drawPlayer,playerModelFor,playerMotion,playerRenderPose,playerProjector,directionVector} from './player-motion.mjs';
 import {controllerButtonNames,controllerFamily,controllerMenuButtons} from './controls.mjs';
 import {HUMANOID_DETAIL_SCALE} from './humanoid-hd.mjs';
 
@@ -47,24 +47,13 @@ function creationForestPlate(){
  if(!forestPlate&&typeof Image!=='undefined'){forestPlate=new Image();forestPlate.src=new URL('../assets/ui/creation/forest-preview-v1.png',import.meta.url).href;}
  return forestPlate;
 }
-function openPreviewArms(pose){
- const cosine=Math.cos(.36),sine=Math.sin(.36);
- for(const [side,sign] of [['L',-1],['R',1]]){
-  const [sx,,sz]=pose['shoulder'+side];
-  for(const joint of ['elbow','hand']){
-   const key=joint+side,[x,y,z]=pose[key],dx=x-sx,dz=z-sz;
-   pose[key]=[sx+dx*cosine-dz*sine*sign,y,sz+dx*sine*sign+dz*cosine];
-  }
- }
-}
 export function drawCreationPreview(c,appearance,{width=240,height=160,mode='full',direction=0,time=0,model=playerMotion,scene=false}={}){
  const [faceX,faceY]=directionVector(direction),actor={appearance,stockExplorerPreview:true,equipment:{},faceX,faceY,animationAction:'idle',hp:100};
+ model=playerModelFor(actor,model);
  const pose=playerRenderPose(actor,time,model);
- // A slight outward turn separates sleeves and hands from the coat in a small full-body preview.
- if(mode==='full')openPreviewArms(pose);
- const head=projectPoint(pose.head,direction);
+ const head=playerProjector(model)(pose.head,direction);
  if(model.nativeHumanoidRevision===1)head.y++;
- const close=mode!=='full',span=mode==='face'?20:mode==='hair'?30:scene?44:48;
+ const close=mode!=='full',span=mode==='face'?(model.explorerTurnaround?23:20):mode==='hair'?32:scene?45:48;
  const scale=Math.max(1,Math.min(close?16:7,Math.floor((scene&&!close?height*.86:height-10)/span),Math.floor(width/(mode==='face'?24:30))));
  const center=close?head.y+(mode==='hair'?-1:0):-22;
  c.clearRect(0,0,width,height);c.save();c.imageSmoothingEnabled=false;

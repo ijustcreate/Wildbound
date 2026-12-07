@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {defaultNativePlayerMotion,upgradePlayerToNative,validatePlayerMotion,poseAt,playerPose} from '../src/player-motion.mjs';
 import {completeHumanoidActions} from '../src/native-humanoid-base.mjs';
+import {createExplorerTurnaround} from '../src/explorer-turnaround-rig.mjs';
+import {BRINEBELL_RIGS} from '../src/brinebell-rigs.mjs';
 import captain from '../src/oathless-captain-data.mjs';
 
 test('native player retains a valid editable action library and fixed segment lengths',()=>{
@@ -13,9 +15,7 @@ test('native player retains a valid editable action library and fixed segment le
   for(const side of ['L','R'])for(const [a,b] of [['shoulder','elbow'],['elbow','hand'],['hip','knee'],['knee','foot']]){
    const len=(x,y)=>Math.hypot(...x.map((v,i)=>v-y[i]));
    const rest=len(m.joints[a+side].position,m.joints[b+side].position);
-   const locomotion=['idle','walk','run'].includes(action);
-   const fit=locomotion&&a==='shoulder'?1.075:locomotion&&a==='elbow'?1.16:1;
-   assert.ok(Math.abs(len(p[a+side],p[b+side])-rest*fit)<.01,action+' '+a+side);
+   assert.ok(Math.abs(len(p[a+side],p[b+side])-rest)<.01,action+' '+a+side);
   }
  }
 });
@@ -29,11 +29,76 @@ test('migration is idempotent and retains custom source keys and wearable overri
  assert.deepEqual(m.wearables.test,before.wearables.test);
  assert.deepEqual(upgradePlayerToNative(m),m);
 });
+
+test('stock idle hangs the hands below the belt and supports nearly straight legs',()=>{
+ const source=JSON.parse(readFileSync(new URL('../authored/rigs.json',import.meta.url))).player;
+ const model=upgradePlayerToNative(source);
+ for(const {frame} of model.clips.idle.keys){
+  const pose=poseAt(model,'idle',frame);
+  for(const side of ['L','R']){
+   const [hip,knee,foot]=['hip','knee','foot'].map(n=>pose[n+side]);
+   assert.ok(pose['hand'+side][2]<pose.pelvis[2]-.5);
+   assert.ok(knee[1]-(hip[1]+foot[1])/2<1.25);
+   assert.ok(foot.every((v,i)=>Math.abs(v-model.joints['foot'+side].position[i])<1e-6));
+  }
+ }
+ const custom=structuredClone(model);
+ custom.clips.idle.keys[0].joints.handR[2]+=.25;
+ assert.deepEqual(upgradePlayerToNative(custom).clips.idle,custom.clips.idle);
+});
 test('Captain gains every missing player action without replacing donor keys',()=>{
  const target=structuredClone(captain),idle=structuredClone(target.clips.idle),player=defaultNativePlayerMotion();
  completeHumanoidActions(target,player);
  assert.deepEqual(target.clips.idle,idle);
  for(const name of Object.keys(player.clips)){
   assert.ok(target.clips[name],name);assert.ok(Object.values(poseAt(target,name,1)).flat().every(Number.isFinite));
+ }
+});
+
+test('turnaround study uses editable proportions and preserves the live player rig',()=>{
+ const base=defaultNativePlayerMotion(),original=structuredClone(base);
+ const study=createExplorerTurnaround(base);
+ assert.ok(validatePlayerMotion(study));
+ for(const id of ['shoulderR','elbowR','handR','hipR','kneeR','footR']){
+  const rest=study.joints[id].position;
+  const standing=poseAt(study,'idle',0)[id];
+  assert.ok(standing.every((n,i)=>Math.abs(n-rest[i])<1e-5),id);
+ }
+ assert.ok(Math.abs(study.joints.hipR.position[0]-study.joints.kneeR.position[0])<.2);
+ assert.equal(study.joints.shoulderR.position[0],4.05*1.15);
+ assert.equal(study.joints.hipL.position[0],-2.28*1.15);
+ assert.ok(study.joints.footR.position[2]>base.joints.footR.position[2]);
+ for(const action of ['walk','run']){
+  assert.ok(study.clips[action].stride<base.clips[action].stride,action);
+  const wristTravel=[];
+  for(let frame=0;frame<=study.clips[action].length;frame+=.5){
+   const pose=poseAt(study,action,frame);
+   assert.ok(Math.min(pose.footL[2],pose.footR[2])>=study.joints.footL.position[2]-.1,action+' '+frame);
+   if(action==='walk'){
+    assert.ok(pose.pelvis[2]>=study.joints.pelvis.position[2]-.4,'pelvis remains near standing height');
+    for(const side of ['L','R'])assert.ok(pose['hip'+side][2]>=study.joints['hip'+side].position[2]-.75,'walk hip '+side);
+   }
+   for(const side of ['L','R']){
+    const hand=pose['hand'+side],shoulder=pose['shoulder'+side];
+    assert.ok(hand[2]-pose.pelvis[2]<(action==='walk'?1:2.25),action+' '+frame+' hand '+side);
+    wristTravel.push(hand[1]-shoulder[1]);
+   }
+  }
+  assert.ok(Math.min(...wristTravel)<-1&&Math.max(...wristTravel)>1,action+' keeps a forward and back swing');
+ }
+ for(const [action,clip] of Object.entries(base.clips)){
+  assert.equal(study.clips[action].length,clip.length,action);
+  assert.equal(study.clips[action].fps,clip.fps,action);
+ }
+ assert.deepEqual(base,original);
+});
+
+test('Brinebell humanoids inherit the upright walk and keep their named trade motions',()=>{
+ const cast=Object.values(BRINEBELL_RIGS).filter(({data})=>!data.type);
+ assert.equal(cast.length,15);
+ for(const {data} of cast){
+  assert.equal(data.explorerTurnaround,true,data.name);
+  assert.ok(poseAt(data,'walk',2).pelvis[2]>=data.joints.pelvis.position[2]-.4,data.name);
+  assert.ok(Object.keys(data.clips).length>Object.keys(defaultNativePlayerMotion().clips).length,data.name);
  }
 });

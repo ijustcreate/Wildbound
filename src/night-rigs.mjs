@@ -15,6 +15,8 @@ import {ravenPelicanDefaults,upgradeRavenPelican} from './pelican-raven.mjs';
 import {drawPelicanPixels} from './pelican-pixels.mjs';
 import {requestedCreatureDefaults,upgradeRequestedCreature} from './requested-creature-transfer.mjs';
 import {drawFoxPixels} from './fox-pixels.mjs';
+import {humanoidBaseMaterials} from './default-explorer-art.mjs';
+import {drawTurnaroundArm,drawTurnaroundLeg,drawTurnaroundSkull,drawTurnaroundTorso} from './explorer-turnaround-art.mjs';
 
 export const HUNTER_EQUIPMENT = Object.freeze({ ...SAFARI_HUNTER_SET, hand1: 'rifle', hand2: null });
 
@@ -383,9 +385,14 @@ export function drawNightRig(c, actor, time, model = nightMotions[actor.sprite] 
     }
   } else {
     const biped = kind === 'hunter' || kind === 'pelican';
+    const hunterCloth=kind==='hunter'?humanoidBaseMaterials({body:pal.body,arms:pal.body,legs:pal.shade}):null;
     for (const side of ['L', 'R']) for (const chain of biped ? [['hip', 'knee', 'foot'], ...(kind === 'hunter' ? [['shoulder', 'elbow', 'hand']] : [])] : [['shoulder', 'elbow', 'frontPaw'], ['hip', 'knee', 'rearPaw']]) {
       const [a, b, end] = chain.map(n => n + side);
       add(end, [end, b, a], () => {
+        if(hunterCloth){
+          if(end.startsWith('hand'))return drawTurnaroundArm(c,p,side,pal.face,'all',hunterCloth);
+          return drawTurnaroundLeg(c,p,side,hunterCloth);
+        }
         outlined(a, b, s.limbWidth, kind === 'zebra' ? pal.body : pal.shade);
         outlined(b, end, s.limbWidth, kind === 'pelican' ? pal.face : pal.body);
         if (kind === 'zebra') { bands(a, b, s.limbWidth / 2, 2); bands(b, end, s.limbWidth / 2, 2); }
@@ -394,6 +401,11 @@ export function drawNightRig(c, actor, time, model = nightMotions[actor.sprite] 
     }
     if (p.tailBase) for (const [a, b] of [['pelvis', 'tailBase'], ['tailBase', 'tailMid'], ['tailMid', 'tailTip']]) add('Tail ' + b, [b, a], () => outlined(a, b, s.tailWidth, pal.shade));
     add('Body', ['chest', 'pelvis'], () => {
+      if(hunterCloth){
+        drawTurnaroundTorso(c,p,d,pal.face,hunterCloth);
+        wearableDetails(c,p,gear,actor.appearance,d,time,actor.field?.cosmetics);
+        return;
+      }
       outlined('pelvis', 'chest', s.bodyWidth * (biped ? 1.5 : 2), pal.body);
       line('pelvis', 'chest', s.bodyWidth * .55, pal.light);
       if (kind === 'zebra') bands('pelvis', 'chest', s.bodyWidth - 1, 5, 1.5);
@@ -401,7 +413,6 @@ export function drawNightRig(c, actor, time, model = nightMotions[actor.sprite] 
         const t = i / 7, x = p.pelvis.x + (p.chest.x - p.pelvis.x) * t, y = p.pelvis.y + (p.chest.y - p.pelvis.y) * t;
         ellipse(c, x + (i % 2 ? 4 : -4), y, 1.5, 1.5, pal.shade);
       }
-      if (kind === 'hunter') wearableDetails(c, p, gear, actor.appearance, d, time, actor.field?.cosmetics);
     }, (p.chest.depth + p.pelvis.depth) / 2);
     add('Neck', ['neck', 'chest'], () => {outlined('chest', 'neck', kind === 'pelican' ? 5 : s.headRadius, pal.body);if(kind==='zebra')outlined('neck','head',s.headRadius,pal.body);});
     if (kind === 'pelican') {
@@ -413,7 +424,11 @@ export function drawNightRig(c, actor, time, model = nightMotions[actor.sprite] 
       add('Beak', ['beak', 'head', 'pouch'], () => { outlined('head', 'pouch', 8, pal.face); outlined('head', 'beak', 3, pal.detail); }, p.head.depth + .2);
     }
     for (const n of ['earL', 'earR']) if (p[n]) add(n, [n, 'head'], () => { ball(n, kind === 'elephant' ? 9 : 3, kind === 'elephant' ? 12 : 5, pal.shade); ball(n, kind === 'elephant' ? 7 : 1.5, kind === 'elephant' ? 9 : 3, pal.face); });
-    add('Head', ['head', 'neck'], () => { ball('head', s.headRadius + 1, s.headRadius, pal.outline); ball('head', s.headRadius, s.headRadius - 1, kind === 'hunter' ? pal.face : pal.body); });
+    add('Head', ['head', 'neck'], () => {
+      if(hunterCloth)return drawTurnaroundSkull(c,p.head,d,pal.face);
+      ball('head', s.headRadius + 1, s.headRadius, pal.outline);
+      ball('head', s.headRadius, s.headRadius - 1, pal.body);
+    });
     if (p.jaw) add('Jaw', ['jaw', 'head'], () => { outlined('head', 'jaw', s.headRadius, pal.face); if (['night_stalker', 'carrion_pack'].includes(kind)) { dot('jaw', -3, 1, 1, 3, pal.detail); dot('jaw', 2, 1, 1, 3, pal.detail); } });
     if (kind === 'elephant') {
       for (const n of ['tuskL', 'tuskR']) add(n, [n, 'head'], () => outlined('head', n, 2, pal.detail));

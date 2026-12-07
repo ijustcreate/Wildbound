@@ -1,4 +1,5 @@
 import {SLOTS,BACKPACK_SLOTS} from './items.mjs';
+import {FACE_STYLES,HAIR_STYLES} from './appearance.mjs';
 // Loaded only for smoke tests or an explicit tools preview.
 export function installDebugTools(ctx) {
   window.verifyVendingUI=async(family='xbox')=>{
@@ -66,7 +67,7 @@ export function installDebugTools(ctx) {
       b.querySelector('[aria-label="Next hair style"]').click();if(c.toDataURL()===before)throw Error('Hair preview did not update');
       press(1,5);if(!b.querySelector('.creation-inline-controls:not([hidden])')||c.toDataURL()===before)throw Error('Preview rotation closed inline picker');
       a.querySelector('button').focus();const qBefore=JSON.stringify(lobby.state.members.get(heroes[0].id).creationLook);press(1,13);if(JSON.stringify(lobby.state.members.get(heroes[0].id).creationLook)!==qBefore)throw Error('Other controller changed look');
-      press(1,1);row(b,'Face details').click();if(!b.querySelector('.creation-inline-controls:not([hidden]) .creation-carousel-count')?.textContent.endsWith('1 / 12'))throw Error('Face carousel missing');
+      press(1,1);row(b,'Face details').click();if(!b.querySelector('.creation-inline-controls:not([hidden]) .creation-carousel-count')?.textContent.endsWith(`1 / ${Object.keys(FACE_STYLES).length}`))throw Error('Face carousel missing');
       b.querySelector('[aria-label="Next face details"]').click();if(lobby.state.members.get(heroes[1].id).creationLook.face!=='freckles')throw Error('Face selection not applied');
       b.querySelector('[aria-label="Next face details"]').click();b.querySelector('[aria-label="Next face details"]').click();
       if(lobby.state.members.get(heroes[1].id).creationLook.face!=='glasses')throw Error('Glasses selection not applied');press(1,1);
@@ -81,7 +82,7 @@ export function installDebugTools(ctx) {
       dialog.querySelector('[aria-label="Hair style"]').focus();step();if(dialog.querySelector('canvas').dataset.previewMode!=='hair')throw Error('Drop-in hair close-up missing');
       dialog.querySelector('[aria-label="Face details"]').focus();step();if(dialog.querySelector('canvas').dataset.previewMode!=='face'||!dialog.textContent.includes('B: choose'))throw Error('Drop-in face close-up/family missing');dialog.querySelector('.name-cancel').click();
       row(b,'Hair style').click();window.creatorVerification={g,lobby,heroes,a,b,press};
-      return {checks:'Actual inputFrame: Xbox/Switch prompts, 25 hair and 12 face carousel options including glasses, live close-ups/rotation, independent look control, keyboard cursor and owner-only typing/delete/Plus commit; drop-in creator close-ups'};
+      return {checks:`Actual inputFrame: Xbox/Switch prompts, ${Object.keys(HAIR_STYLES).length} hair and ${Object.keys(FACE_STYLES).length} face carousel options including glasses, live close-ups/rotation, independent look control, keyboard cursor and owner-only typing/delete/Plus commit; drop-in creator close-ups`};
     }finally{if(original)Object.defineProperty(navigator,'getGamepads',original);else delete navigator.getGamepads;ctx.previousPads.clear();ctx.keys.clear();}
   };
   window.verifyStarterChestControls=async()=>{

@@ -3,11 +3,17 @@ import {BRINEBELL_CAST} from './brinebell-data.mjs';
 import {defaultNativePlayerMotion,drawPlayer,poseAt,playerPose,playerFrame} from './player-motion.mjs';
 import {CREATURE_PACK} from './creature-packs/wildlife.mjs';
 import {BRINEBELL_SHEEP_MOTION} from './brinebell-sheep-motion-data.mjs';
+import {createExplorerTurnaround} from './explorer-turnaround-rig.mjs';
 
 export function brinebellRigSubjects(){
   const subjects={};
+  const compact=createExplorerTurnaround(defaultNativePlayerMotion());
   for(const npc of BRINEBELL_CAST){
-    const defaults=()=>{const m=defaultNativePlayerMotion();m.name=npc.name;return fitTradeClips(m,npc.key);};
+    const defaults=()=>{
+      const m=structuredClone(compact);
+      m.name=npc.name;
+      return fitTradeClips(m,npc.key);
+    };
     const data=defaults();
     subjects[npc.id]={name:'Brinebell · '+npc.name,data,defaults,replace:m=>{
       if(!m.joints?.head||!m.clips?.idle)throw Error('Invalid Brinebell humanoid rig');

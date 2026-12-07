@@ -106,6 +106,11 @@ export function drawHumanHead(c, points, direction, skin, look, visible, foregro
     if (!profile) r(cheek+2,2,1,1,p.blush);
     if (!turn) r(3,1,1,1,p.blush);
   }
+  if (look?.face === 'rosy_cheeks') {
+    const rosy=mixGearColor(skin,'#cf7f60',.72);
+    r(cheek,2,profile?1:2,1,rosy);
+    if (!turn) r(2,2,2,1,rosy);
+  }
   if (look?.face === 'scar') {
     r(cheek,0,1,3,p.blush); r(cheek-1,1,1,1,p.light);
   }

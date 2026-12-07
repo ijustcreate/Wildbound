@@ -77,11 +77,18 @@ export function drawNativeHead(c,p,d,skin,look,visible,front,parts='all'){
  if(visible('mouth')){const q=p.mouth;if(look.laughing){r(q.x-p.head.x-1,2,profile?1:2,1.5,ink);r(q.x-p.head.x-.5,3,1,.5,'#b47b74');}else r(q.x-p.head.x-.5,Math.min(2.5,q.y-p.head.y),profile?.5:1,.5,'#925c55');}
  const cheek=profile?[turn*2.5]:[-2.5,2.5];
  if(look.face==='freckles')for(const x of cheek){r(x-.5,1,.5,.5,shadow);r(x+.5,1.5,.5,.5,shadow);}
+ if(look.face==='rosy_cheeks')for(const x of cheek)r(x-.5,1.5,1.5,.75,mix(skin,'#cf7f60',.72));
 
  if(look.face==='warpaint')for(const x of cheek)r(x-.5,1.5,1.5,.5,'#436880');
 
  return r.flush();
 }
+
+const curlLight=[
+ [[-4.5,-5.5,2,1.5],[-1.5,-6,2.5,1.5],[2,-5.5,2,1.5],[-2.5,-4,2,1.5]],
+ [[-4.5,-5,2,1.5],[-1.75,-6,2.5,1.5],[1.5,-5.5,2,1.5],[-2,-4,1.5,1.5]],
+ [[-4,-5.5,2,1.5],[-1,-6,2,1.5],[2,-5.5,2,1.5],[-1.75,-4,2,1.5]],
+];
 
 export function drawNativeHair(c,h,look,d,frame=0,action='idle',pass='front'){
  if(drawHarborHair(c,h,look,d,pass))return true;
@@ -89,10 +96,14 @@ export function drawNativeHair(c,h,look,d,frame=0,action='idle',pass='front'){
  if(!look?.hair||look.hair==='none')return true;
  const drawing=hairDrawing(look.hair,d,frame,action);if(!drawing)return false;
  const sway=['idle','sleep','death'].includes(action)?0:Math.round(Math.sin(frame*.7)*2)/2;
- const r=pen(c,h,JSON.stringify(['hair',NATIVE_HAIR_REVISION,look.hair,look.hairColor,d,pass,sway])),base=look.hairColor||'#593923';
+ const finish=look.explorerHairFinish;
+ const r=pen(c,h,JSON.stringify(['hair',NATIVE_HAIR_REVISION,look.hair,look.hairColor,d,pass,sway,finish])),base=look.hairColor||'#593923';
  if(r.cached)return r.flush();
  const colors=[mix(base,'#211e29',.48),mix(base,'#382b2d',.24),base,mix(base,'#edb981',.3)];
  const back=d>=3&&d<=5;
+ const curls=finish&&look.hair==='curls';
+ const curlPatches=curls?curlLight[d===0?0:back?2:1]:null;
+ if(curls)colors[3]=mix(base,'#c2b3a6',.28);
  const shapes=pass==='rear'?(back?[]:drawing.rear):[...(back?drawing.rear:[]),...drawing.front,...drawing.crown];
  const contains=(points,x,y)=>{let hit=false;for(let i=0,j=points.length-1;i<points.length;j=i++){const a=points[i],b=points[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])hit=!hit;}return hit;};
  const inside=(x,y)=>shapes.some(points=>contains(points,x,y));
@@ -100,7 +111,9 @@ export function drawNativeHair(c,h,look,d,frame=0,action='idle',pass='front'){
   if(!inside(x+.25,y+.25))continue;
   const edge=[[-.5,0],[.5,0],[0,-.5],[0,.5]].some(([dx,dy])=>!inside(x+.25+dx,y+.25+dy));
   // One swept highlight mass and one temple shadow, no strand stripes.
-  const crownLight=y>-5.8&&y<-3.5&&x>-3.5+(y+5)*.12&&x<1.8+(y+5)*.72;
+  const crownLight=curlPatches
+    ?curlPatches.some(([left,top,w,h])=>x>=left&&x<left+w&&y>=top&&y<top+h)
+    :y>-5.8&&y<-3.5&&x>-3.5+(y+5)*.12&&x<1.8+(y+5)*.72;
   const flow=['bob','long','waves','locs'].includes(look.hair)&&y>-.5&&y<(look.hair==='bob'?3:7)&&x>(back?-3.5:-5)&&x<(back?-1.5:-4);
   const groove=look.hair==='locs'&&back&&y>0&&y<7&&[-2,1,3.5].some(a=>Math.abs(x-a)<.3);
   r(x,y,.5,.5,colors[edge?0:crownLight||flow?3:groove||x>2||y>3?1:2]);
