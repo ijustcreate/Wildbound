@@ -21,13 +21,13 @@ test('build version advances past old packages and reservations', t => {
   const root = checkout(t);
   const preview = path.join(root, 'dist', 'night-hunt-old', 'Wildbound-win32-x64');
   fs.mkdirSync(preview, { recursive: true });
-  fs.writeFileSync(path.join(preview, 'wildbound-build.json'), '{"version":"1.2.99","preview":true}');
-  fs.mkdirSync(path.join(root, 'dist', '1.2.105'));
-  assert.equal(reserveBuildVersion(root, '1.2.90'), '1.2.106');
-  assert.equal(reserveBuildVersion(root, '1.2.107'), '1.2.107');
-  assert.equal(reserveBuildVersion(root, '1.2.107'), '1.2.108');
-  fs.mkdirSync(path.join(root, 'dist', 'web-1.2.110'));
-  assert.equal(reserveBuildVersion(root, '1.2.90'), '1.2.111');
+  fs.writeFileSync(path.join(preview, 'wildbound-build.json'), '{"version":"alphav0.99","preview":true}');
+  fs.mkdirSync(path.join(root, 'dist', 'alphav0.105'));
+  assert.equal(reserveBuildVersion(root, '1.2.90'), 'alphav0.106');
+  assert.equal(reserveBuildVersion(root, '1.2.107'), 'alphav0.107');
+  assert.equal(reserveBuildVersion(root, '1.2.107'), 'alphav0.108');
+  fs.mkdirSync(path.join(root, 'dist', 'web-alphav0.110'));
+  assert.equal(reserveBuildVersion(root, '1.2.90'), 'alphav0.111');
 });
 
 test('concurrent packages in linked worktrees each reserve a different consecutive version', async t => {
@@ -40,5 +40,5 @@ test('concurrent packages in linked worktrees each reserve a different consecuti
   const run = promisify(execFile);
   const builds = await Promise.all([root, linked, root, linked].map(directory =>
     run(process.execPath, ['-e', script, allocator, directory])));
-  assert.deepEqual(builds.map(build => build.stdout.trim()).sort(), ['1.2.114', '1.2.115', '1.2.116', '1.2.117']);
+  assert.deepEqual(builds.map(build => build.stdout.trim()).sort(), ['alphav0.1', 'alphav0.2', 'alphav0.3', 'alphav0.4']);
 });
