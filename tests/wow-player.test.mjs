@@ -61,3 +61,21 @@ test('slash keeps the knee between hip and ankle through the full lunge',()=>{
   }
  }
 });
+
+test('running hips stay below the chest while the feet keep the donor contact path',async()=>{
+ const {default:donor}=await import('../src/oathless-captain-data.mjs');
+ const {rebindWoWPose}=await import('../src/wow-explorer-rebind.mjs');
+ const art=createExplorerTurnaround(defaultNativePlayerMotion());
+ const rig=createWoWExplorerRebind(art);
+ for(const key of donor.clips.run.keys){
+  const source=Object.fromEntries(Object.entries(donor.joints).map(([id,j])=>[id,j.position.map((v,i)=>v+(key.joints[id]?.[i]||0))]));
+  const original=rebindWoWPose(source,art);
+  const pose=playerPose({animationAction:'run',playerFrame:key.frame},0,rig);
+  assert.ok(Math.abs(pose.pelvis[1]-pose.chest[1])<.5);
+  for(const side of ['L','R']){
+   const foot='foot'+side,hip='hip'+side;
+   assert.ok(Math.abs(pose[hip][1]-original[hip][1]-1.2)<1e-6);
+   assert.ok(pose[foot].every((v,i)=>Math.abs(v-original[foot][i])<1e-6));
+  }
+ }
+});

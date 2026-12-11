@@ -68,6 +68,13 @@ export function createWoWExplorerRebind(art){
    const source=Object.fromEntries(Object.entries(donor.joints).map(([id,j])=>[id,add(j.position,key.joints[id]||[0,0,0])]));
    const p=rebindWoWPose(source,art);
    if(action==='slash')fitExplorerSlash(p);
+   if(action==='run'){
+    // Bring the belt and both hip sockets under the forward-leaning rib
+    // cage. Taper to zero at the ankles so planted feet never slide.
+    for(const id of ['pelvis','hipL','hipR'])p[id][1]+=1.2;
+    for(const id of ['spine','kneeL','kneeR'])p[id][1]+=.6;
+    p.chest[1]+=.3;
+   }
    return {frame:key.frame,joints:Object.fromEntries(Object.keys(rest).map(id=>[id,sub(p[id],rest[id])]))};
   });
   const bootRoll=keys.map(key=>Object.fromEntries(['L','R'].map(side=>{
