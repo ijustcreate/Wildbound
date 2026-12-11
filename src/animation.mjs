@@ -37,6 +37,7 @@ import { NIGHT_KINDS, STAMPEDE_KINDS, nightMotions, nightMotionRevisions, nightA
 import { ITEMS } from "./items.mjs";
 import {
   playerMotion,
+  playerModelFor,
   withPlayerPoseCache,
   playerMotionRevision,
   playerFrame,
@@ -369,7 +370,7 @@ export class Animator {
           this.playerFrames.clear();
           this.playerRevision = playerMotionRevision;
         }
-        const clip = playerMotion.clips.idle,
+        const idleModel=playerModelFor(actor),clip = idleModel.clips.idle,
           frame =
             Math.floor(
               (((playerFrame(actor, time) % clip.length) + clip.length) %
@@ -378,7 +379,7 @@ export class Animator {
             ) / 2;
         if(ITEMS[wornHeadwear(actor)]?.style==='witch')actor={...actor,witchHatMotion:playerWitchHatMotion(actor,time)};
         const key = JSON.stringify([
-          humanoidArtStatus().revision,
+          idleModel.gameplayScale,humanoidArtStatus().revision,
           facingIndex(actor.faceX, actor.faceY),
           playerHeadwearFacing(actor),
           frame,

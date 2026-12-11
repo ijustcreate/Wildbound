@@ -52,13 +52,15 @@ function extend(a,b,before=0,after=0){
   return [{x:a.x-x*before,y:a.y-y*before},{x:b.x+x*after,y:b.y+y*after}];
 }
 
-export function drawTurnaroundTorso(c,p,d,skin,{coat,torsoDepthScale=1},visualDirection=d){
+export function drawTurnaroundTorso(c,p,d,skin,{coat,torsoDepthScale=1,profileChest=1},visualDirection=d){
   const rear=d>=3&&d<=5,profile=d===2||d===6;
   const yaw=Math.sin(visualDirection*Math.PI/4),frame=axis(p.chest,p.pelvis);
   const shoulderDX=p.shoulderR.x-p.shoulderL.x,shoulderDY=p.shoulderR.y-p.shoulderL.y;
   const shoulderWidth=shoulderDX*frame.uy-shoulderDY*frame.ux;
   const contourWidth=Math.hypot(shoulderWidth,6.4*EXPLORER_BODY_WIDTH*yaw*torsoDepthScale)+.76*EXPLORER_BODY_WIDTH;
-  const width=contourWidth*(profile?13/12:18/16);
+  // In a twisting profile, the projected shoulder span already includes depth.
+  const span=profile&&profileChest!==1?Math.min(contourWidth,11.2):contourWidth;
+  const width=span*(profile?13/12*profileChest:18/16)*(torsoDepthScale>1?1.09:1);
   const tones=explorerSkin(skin),neck=axis(p.chest,p.head);
   band(c,neck,-.28,Math.max(2,neck.length-3.9),1.5*EXPLORER_BODY_WIDTH,1.4*EXPLORER_BODY_WIDTH,tones.ink);
   band(c,neck,.3,Math.max(2,neck.length-4.05),1.12*EXPLORER_BODY_WIDTH,1.04*EXPLORER_BODY_WIDTH,rear?tones.shadow:tones.base);
@@ -67,11 +69,30 @@ export function drawTurnaroundTorso(c,p,d,skin,{coat,torsoDepthScale=1},visualDi
     s:mixGearColor(coat.shadow,coat.body,.43),b:coat.body,
     l:mixGearColor(coat.body,coat.light,.43),t:'#b18a61',d:'#513a32',
   };
-  paintExplorerPart(c,profile?'jacketProfile':rear?'jacketBack':'jacketFront',palette,
-    ...extend(p.chest,p.pelvis,1.02,.19),width,profile&&d===6);
+  if(profileChest!==1){
+    for(const side of ['L','R']){
+      const seam=axis(p.chest,p['shoulder'+side]);
+      band(c,seam,0,seam.length+.3,1.28,1.45,palette.b);
+    }
+  }
+  const jacketSide=profileChest!==1?'fittedJacketProfile':'jacketProfile';
+  paintExplorerPart(c,profile?jacketSide:rear?'jacketBack':'jacketFront',palette,
+    ...extend(p.chest,p.pelvis,1.02,torsoDepthScale>1?1.65:.19),width,profile&&d===6);
 }
 
-export function drawTurnaroundPelvis(c,p,d,{cloth}){
+export function drawTurnaroundPelvis(c,p,d,{cloth,hipPanel}){
+  if(hipPanel){
+    const profile=d===2||d===6,turn=d%2===1;
+    const layout=profile?'trouserSide':turn?'trouserTurn':d===4?'trouserBack':'trouserFront';
+    const back=Math.sin(d*Math.PI/4);
+    const x=(p.hipL.x+p.hipR.x)*.5+back*(profile?.55:.42);
+    const y=(p.hipL.y+p.hipR.y)*.5;
+    const width=profile?8.5:turn?9.2:Math.max(9,Math.abs(p.hipL.x-p.hipR.x)+4.9);
+    const ramp=clothRamp(cloth);
+    ramp.l=mixGearColor(ramp.b,ramp.l,.28);
+    paintExplorerPart(c,layout,ramp,{x,y:p.pelvis.y-.35},{x,y:y+(profile||turn?4.05:3.55)},width,d>4);
+    return;
+  }
   const width=Math.hypot(Math.abs(p.hipL.x-p.hipR.x)+2.76*EXPLORER_BODY_WIDTH*Math.abs(Math.cos(d*Math.PI/4)),
     4.64*EXPLORER_BODY_WIDTH*Math.sin(d*Math.PI/4))+.48*EXPLORER_BODY_WIDTH;
   const [,base]=extend(p.chest,p.pelvis,0,2.32);
@@ -85,23 +106,24 @@ export function drawTurnaroundArm(c,p,side,skin,part,{sleeves,armWidthScale=1}){
   const inward=(p.chest.x-shoulder.x)*(elbow.y-shoulder.y)-(p.chest.y-shoulder.y)*(elbow.x-shoulder.x);
   if(part!=='lower')paintExplorerPart(c,'sleeve',palette,...extend(shoulder,elbow,.72,.43),2.98*width,inward<0);
   if(part!=='upper'){
-    paintExplorerPart(c,'cuff',palette,...extend(elbow,hand,.38,.18),2.8*width,inward<0);
+    paintExplorerPart(c,'cuff',palette,...extend(elbow,hand,armWidthScale>1?.78:.38,armWidthScale>1?.62:.18),2.8*width,inward<0);
     const t=explorerSkin(skin),palm={
       k:mixGearColor(t.ink,t.shadow,.23),s:t.shadow,
       b:near?mixGearColor(t.base,t.light,.18):mixGearColor(t.shadow,t.base,.64),l:near?t.light:t.base,
     };
     const [,tip]=extend(elbow,hand,0,2.52);
-    paintExplorerPart(c,'palm',palm,hand,tip,2.86*width,inward<0);
+    const wrist=armWidthScale>1?extend(hand,tip,.48,0)[0]:hand;
+    paintExplorerPart(c,'palm',palm,wrist,tip,2.86*width,inward<0);
   }
 }
 
-export function drawTurnaroundLeg(c,p,side,{cloth}){
+export function drawTurnaroundLeg(c,p,side,{cloth,legWidth=1}){
   const hip=p['hip'+side],knee=p['knee'+side],foot=p['foot'+side];
-  const near=closer(p,'hip',side),width=EXPLORER_BODY_WIDTH;
+  const near=closer(p,'hip',side),width=EXPLORER_BODY_WIDTH*legWidth;
   const palette={...clothRamp(cloth,near),l:near?mixGearColor(cloth.body,cloth.light,.55):cloth.body};
-  const inner={x:hip.x+(p.pelvis.x-hip.x)*.15,y:hip.y};
-  paintExplorerPart(c,'thigh',palette,...extend(inner,knee,.51,.4),4.2*width);
-  paintExplorerPart(c,'calf',palette,...extend(knee,foot,.42,.07),3.56*width);
+  const inner=legWidth!==1?hip:{x:hip.x+(p.pelvis.x-hip.x)*.15,y:hip.y};
+  paintExplorerPart(c,'thigh',palette,...extend(inner,knee,legWidth!==1?1.18:.51,legWidth!==1?.86:.4),4.2*width);
+  paintExplorerPart(c,'calf',palette,...extend(knee,foot,legWidth!==1?.92:.42,.07),3.56*width);
 }
 
 export function drawTurnaroundBoot(c,foot,toe,near,{leather,bootAnchorOffset=0}){

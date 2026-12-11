@@ -14,7 +14,9 @@ app.whenReady().then(async()=>{
  await win.loadFile(path.join(appRoot,'index.html'));
  await win.webContents.executeJavaScript('window.wildboundBoot.ready');
  const result=await win.webContents.executeJavaScript(`(async()=>{
-  const {drawPlayer,playerMotion,directionVector,poseAt}=await import('./src/player-motion.mjs');
+  const {drawPlayer,playerModelFor,directionVector,poseAt}=await import('./src/player-motion.mjs');
+  const playerMotion=playerModelFor({device:0});
+  if(!playerMotion.gameplayScale)throw Error('Gameplay rig missing');
   const {ITEMS}=await import('./src/items.mjs');
   const {detailedItemCanvas}=await import('./src/item-art.mjs');
   const {DEFAULT_APPEARANCE}=await import('./src/appearance.mjs');
@@ -22,7 +24,7 @@ app.whenReady().then(async()=>{
   const facings=['S','SW','W','NW','N','NE','E','SE'];
   const group=def=>def.slot||(def.mount?'mount':'inventory');
   const slots=[...new Set(Object.values(ITEMS).map(group))];
-  const sheets=[],report=[],actions=['idle','run','slash','ranged','cast','jump_air','death'];
+  const sheets=[],report=[],actions=['idle','walk','run','slash','ranged','cast','jump_air','death'];
   const scratch=document.createElement('canvas');scratch.width=scratch.height=192;
   const sc=scratch.getContext('2d',{willReadFrequently:true});
   const actor=(id,d,action,frame)=>{
@@ -92,6 +94,18 @@ app.whenReady().then(async()=>{
    drawPlayer(c,actor(null,d,'idle',0),.2,playerMotion);c.restore();
   });
   sheets.push({slot:'explorer',png:body.toDataURL('image/png').split(',')[1]});
+  const outfits=[
+   {head:'greyhaven_starwatch_hat',chest:'greyhaven_merlin_robe',feet:'hogwarts_shoes',hand1:'greyhaven_rowan_wand'},
+   {chest:'arena_red_jacket',pants:'ranger_pants',feet:'ranger_boots',gloves:'iron_gauntlets',shoulders:'shoulder_armor',neck:'charm',hand1:'greyhaven_practice_sword',hand2:'shield',cape:'short_cape'},
+   {head:'alley_inkcap',pants:'linen_pants',back:'ranger_quiver',gloves:'cloth_wraps',feet:'boots',neck:'mosquito_charm'},
+  ];
+  body.height=outfits.length*2*162;
+  c.fillStyle='#24433c';c.fillRect(0,0,body.width,body.height);
+  for(const [i,equipment] of outfits.entries())for(const [j,action] of ['walk','run'].entries())facings.forEach((_,d)=>{
+   c.save();c.translate(69+d*140,137+(i*2+j)*162);c.scale(2.7,2.7);
+   drawPlayer(c,{...actor(null,d,action,d*playerMotion.clips[action].length/8),equipment},.2);c.restore();
+  });
+  sheets.push({slot:'outfits',png:body.toDataURL('image/png').split(',')[1]});
   return {sheets,report,facings,revision:playerMotion.nativeHumanoidRevision};
  })()`);
  for(const sheet of result.sheets)fs.writeFileSync(path.join(out,sheet.slot+'.png'),Buffer.from(sheet.png,'base64'));
