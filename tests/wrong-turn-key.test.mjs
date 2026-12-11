@@ -11,6 +11,7 @@ import {WRONG_TURN_KEY,WRONG_TURN_KEY_OFFER} from '../src/wrong-turn-key.mjs';
 import {saveSession,restoreSession} from '../src/session.mjs';
 import {tickWrongTurnDoors} from '../src/wrong-turn-doors.mjs';
 import {WRONG_TURN_DESTINATIONS} from '../src/wrong-turn-travel.mjs';
+import {npcPanelPadInput} from '../src/inventory-input.mjs';
 
 const rowY=LOCKSMITH_SHOP.y+LOCKSMITH_DOOR_ROW.y;
 const doorCenter=door=>({x:LOCKSMITH_SHOP.x+LOCKSMITH_DOOR_ROW.x+door.offset,y:rowY});
@@ -47,6 +48,22 @@ test('an old locksmith inventory learns the new offer and stocks repeat single-k
  buyKey(g,p);buyKey(g,p);
  assert.equal(count(p),2);assert.equal(p.coins,200-2*WRONG_TURN_KEY_OFFER[1]);
  assert.ok(merchantRows(g,p).some(r=>r.item.type==='car_key'));
+});
+
+test('locksmith accepts controller selections everywhere the trade can open',()=>{
+ const {g,p}=setup();
+ p.device='pad:0';
+ Object.assign(p,{x:LOCKSMITH_SHOP.x-59,y:LOCKSMITH_SHOP.y+46});
+ const {x,y}=p;
+ assert.ok(interactAlley(g,p));
+ const pad={buttons:Array.from({length:16},()=>({pressed:false})),axes:[0,0]};
+ const step=()=>g.update(.05,{'pad:0':npcPanelPadInput(pad)});
+ pad.buttons[13].pressed=true;step();step();
+ assert.equal(p.ui?.index,1,'a held direction advances once');
+ pad.buttons[13].pressed=false;step();
+ pad.axes[1]=1;step();
+ assert.equal(p.ui?.index,2,'the left stick navigates the next row');
+ assert.deepEqual({x:p.x,y:p.y},{x,y});
 });
 
 for(const door of LOCKSMITH_DOORS)test(door.name+' unlocks once and warps only when you walk through',()=>{

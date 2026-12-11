@@ -1087,35 +1087,8 @@ dialog h2 {
 .split-player-pane {
   position: absolute;
   z-index: 2;
-  background: #162921;
-  pointer-events: auto;
-}
-#hero-overlays .split-player-pane > .hero-panel {
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  outline: none !important;
-}
-.split-player-pane .hero-panel.inventory-workbench.inventory-tight .equipment-window .paper-doll button[data-slot] {
-  grid-template-columns: minmax(0, 1fr) !important;
-  grid-template-rows: minmax(0, 1fr) !important;
-  padding: 1px !important;
-}
-.split-player-pane .hero-panel.inventory-workbench.inventory-tight .equipment-window .paper-doll button[data-slot]:not(.empty-slot) {
-  grid-template-columns: 12px minmax(0, 1fr) !important;
-}
-.split-player-pane .hero-panel.inventory-workbench.inventory-tight .paper-doll canvas.item-icon {
-  width: 12px !important;
-  height: 12px !important;
-  min-width: 0;
-  min-height: 0;
-}
-.split-player-pane .hero-panel.inventory-workbench.inventory-tight .paper-doll .empty-equipment-icon {
-  display: none;
-}
-.split-player-pane .hero-panel.inventory-workbench.inventory-tight .paper-doll button[data-slot] .equipment-slot-label {
-  font: 600 8px/10px system-ui;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  pointer-events: none;
+  overflow: clip;
 }
 .hero-panel {
   position: absolute;
@@ -2356,8 +2329,6 @@ dialog h2 {
 .hunter-pet-card strong,.hunter-pet-card small {display:block;font-size:11px;line-height:1.4;}
 .hunter-pet-card progress {display:block;width:90px;height:7px;accent-color:var(--pet-color,#79c79c);}
 .roster-minions:has(.hunter-pet-card) {display:block;grid-column:1/-1;}
-.lobby-pets {position:absolute;left:12px;right:12px;top:8px;display:flex;flex-wrap:wrap;gap:12px;pointer-events:none;}
-.lobby-pets .hunter-pet-card {background:#102822ed;color:#f3e7c8;padding:5px 9px;border-radius:5px;}
 
 #defeat-dialog{width:min(520px,calc(100vw - 32px));max-height:calc(100dvh - 32px);box-sizing:border-box;padding:clamp(22px,5vw,40px);border:3px solid #9b7540;border-radius:5px;background:radial-gradient(ellipse at 50% 0,#f4e8c5,#e3d1a2 68%,#d4bd87);color:#263d30;box-shadow:inset 0 0 0 2px #fff1c355,0 22px 76px #000b;text-align:center;}
 #defeat-dialog::backdrop{background:#071713b8;backdrop-filter:blur(5px);}

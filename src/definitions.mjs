@@ -1,3 +1,5 @@
+import {BRINEBELL_RIGS} from './brinebell-rigs.mjs';
+import {brinebellConfig,replaceBrinebellConfig,validateBrinebellConfig} from './brinebell-data.mjs';
 import {CROSSFIRE_EVENT} from './combat-tactics-state.mjs';
 import {COMBO_ENCOUNTERS, hasEncounterLayout} from './encounter-layout-data.mjs';
 import {BIOME_MIXED_EVENTS} from './biome-encounters.mjs';
@@ -14,6 +16,8 @@ import {reaperMotion,validateReaperMotion,replaceReaperMotion} from './reaper-mo
 import {safariHunterMotion,validateSafariHunterMotion,replaceSafariHunterMotion} from './safari-hunter-motion.mjs';
 import {alanMotion,validateAlanMotion,replaceAlanMotion} from './alan-motion.mjs';
 import {oathlessCaptainMotion,validateOathlessCaptainMotion,replaceOathlessCaptainMotion} from './oathless-captain-motion.mjs';
+import {REED_SHARKS} from './reed-shark-data.mjs';
+import {reedSharkMotions,validateReedSharkMotion,replaceReedSharkMotion} from './reed-shark-motion.mjs';
 import {dreadmaneLionMotion,validateDreadmaneLionMotion,replaceDreadmaneLionMotion} from './dreadmane-lion-motion.mjs';
 import {slimeMotion,validateSlimeMotion,replaceSlimeMotion} from './slime-motion.mjs';
 import {wolfMotion, validateWolfMotion, replaceWolfMotion} from './wolf-motion.mjs';
@@ -334,6 +338,12 @@ Object.assign(creatures.shore_goblin.behaviors,{requiredStartArea:true,jump:fals
 creatures.dreadmane_lion={...creatureDefaults('lion'),name:'Dreadmane Lion',aiKind:'dreadmane_lion'};
 Object.assign(creatures.dreadmane_lion.stats,{hp:220,speed:76,damage:18,attackRange:72,detection:600,recovery:1,dashCooldown:5,dashSpeed:265,roarRange:125,roarCooldown:8});
 Object.assign(creatures.dreadmane_lion.behaviors,{jump:false,melee:true,dash:true,hunt:true});
+for(const [kind,info] of Object.entries(REED_SHARKS)){
+ creatures[kind]=creatureDefaults(kind);
+ creatures[kind].name=info.name;
+ Object.assign(creatures[kind].stats,{hp:info.hp,speed:info.speed,damage:info.damage,attackRange:info.radius+24,detection:126});
+ Object.assign(creatures[kind].rig,{tailLength:0});
+}
 creatures.slime={...creatureDefaults('slime'),name:'Location slime',aiKind:'slime'};
 Object.assign(creatures.slime.stats,{hp:46,speed:43,damage:8,attackRange:54,detection:420,windup:.72,recovery:1.05});
 Object.assign(creatures.slime.behaviors,{jump:false,melee:true,dash:false,hunt:true});
@@ -694,6 +704,8 @@ export function applyDefinitions(d, events, items, { spriteOverrides = true } = 
     for(const name of ['sit','pickup'])if(!villager.clips[name])villager.clips[name]=structuredClone(defaults.clips[name]);
     d = { ...d, villager };
   }
+  if(d.brinebell&&!validateBrinebellConfig(d.brinebell))throw Error('Invalid Brinebell definitions');
+  if(d.brinebellRigs&&Object.entries(d.brinebellRigs).some(([id,m])=>!BRINEBELL_RIGS[id]||!m.joints?.head||!m.clips?.idle))throw Error('Invalid Brinebell rigs');
   if (Object.hasOwn(d, 'npcQuests') && !validateNpcQuestConfig(d.npcQuests))
     throw Error('Invalid NPC quest configuration');
   if(d.imp&&!validateImpMotion(d.imp))throw Error('Invalid imp animation');
@@ -728,6 +740,7 @@ export function applyDefinitions(d, events, items, { spriteOverrides = true } = 
   if (d.gloamwhisker_rat && !validateGloamwhiskerMotion(d.gloamwhisker_rat)) throw Error('Invalid Gloamwhisker rat animation');
   if (d.oathless_captain && !validateOathlessCaptainMotion(d.oathless_captain)) throw Error('Invalid Oathless Captain animation');
   if (d.shore_goblin && !validateShoreGoblinMotion(d.shore_goblin)) throw Error('Invalid shore goblin animation');
+  for(const kind of Object.keys(REED_SHARKS))if(d[kind]&&!validateReedSharkMotion(kind,d[kind]))throw Error('Invalid Reed Shark animation');
   if (d.dreadmane_lion && !validateDreadmaneLionMotion(d.dreadmane_lion)) throw Error('Invalid Dreadmane Lion animation');
   if (d.slime && !validateSlimeMotion(d.slime)) throw Error('Invalid slime animation');
   if (d.murk_wolf && !validateMurkWolfMotion(d.murk_wolf)) throw Error('Invalid Murk Wolf animation');
@@ -785,16 +798,20 @@ export function applyDefinitions(d, events, items, { spriteOverrides = true } = 
   if(d.safari_hunter)replaceSafariHunterMotion(d.safari_hunter);
   if(d.alan)replaceAlanMotion(d.alan);
   if (d.shore_goblin) replaceShoreGoblinMotion(d.shore_goblin);
+  for(const kind of Object.keys(REED_SHARKS))if(d[kind])replaceReedSharkMotion(kind,d[kind]);
   if (d.dreadmane_lion) replaceDreadmaneLionMotion(d.dreadmane_lion);
   if (d.slime) replaceSlimeMotion(d.slime);
   if (d.bat) replaceBatMotion(d.bat);
   if (d.rhino) replaceRhinoMotion(d.rhino);
+  if(d.brinebell)replaceBrinebellConfig(d.brinebell);
+  for(const [id,model] of Object.entries(d.brinebellRigs||{}))BRINEBELL_RIGS[id].replace(model);
   for(const [kind,model] of Object.entries(d.arenaRigs||{}))replaceArenaRig(kind,model);
   for (const [kind, model] of Object.entries(d.creatureMotions || {}))
     replaceCreatureMotion(kind, model);
   for (const [kind, model] of Object.entries(d.nightMotions || {}))
     replaceNightMotion(kind, model);
   const savedSpriteModels = {
+    ...Object.fromEntries(Object.entries(BRINEBELL_RIGS).map(([k,s])=>[k,s.data])),
     ...Object.fromEntries(Object.entries(ARENA_SUBJECTS).map(([k,s])=>[k,s.data])),
     imp:impMotion,
     zombie:zombieMotion,
@@ -818,6 +835,7 @@ export function applyDefinitions(d, events, items, { spriteOverrides = true } = 
     safari_hunter: safariHunterMotion,
     alan: alanMotion,
     shore_goblin: shoreGoblinMotion,
+    ...reedSharkMotions,
     dreadmane_lion: dreadmaneLionMotion,
     slime: slimeMotion,
     bat: batMotion,
@@ -923,6 +941,8 @@ export function definitionPack(events, items) {
   return {
     version: 1,
     wildBoard:structuredClone({sites:boardSites,cards:wildBoardCards,portal:wildBoardPortal}),
+    brinebell:brinebellConfig(),
+    brinebellRigs:structuredClone(Object.fromEntries(Object.entries(BRINEBELL_RIGS).map(([id,s])=>[id,s.data]))),
     arenaRigs: arenaRigPack(),
     npcQuests: structuredClone(npcQuestConfig),
     creatures,
@@ -952,6 +972,7 @@ export function definitionPack(events, items) {
     safari_hunter: safariHunterMotion,
     alan: alanMotion,
     shore_goblin: shoreGoblinMotion,
+    ...reedSharkMotions,
     dreadmane_lion: dreadmaneLionMotion,
     slime: slimeMotion,
     bat: batMotion,

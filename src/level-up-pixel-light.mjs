@@ -16,7 +16,7 @@ const COVERAGE = [0, 55, 117, 187, 255];
 // The ordered pattern stays fixed to the actor as the light expands.
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
-function shadeLight({data, width, height}) {
+function shadeLight({data, width, height}, palette) {
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const index = (y * width + x) * 4;
@@ -29,7 +29,7 @@ function shadeLight({data, width, height}) {
 
       const light = (data[index + 1] * 3 + data[index + 2]) / 4;
       const shade = Math.max(0, Math.min(6, Math.floor((light - 105) * (6 / 145) + 1 - dither)));
-      const [r, g, b] = GOLD[shade];
+      const [r, g, b] = palette[shade];
       data[index] = r;
       data[index + 1] = g;
       data[index + 2] = b;
@@ -39,7 +39,7 @@ function shadeLight({data, width, height}) {
 
 // Rasterize each short animation once. Split views and co-op reuse the same
 // two small atlases, with no canvas readback after a frame has been shaded.
-export function createLevelUpPixelLight(paint, bounds) {
+export function createLevelUpPixelLight(paint, bounds, palette = GOLD) {
   const {x, y, width, height} = bounds;
   const frameWidth = width / PIXEL_SIZE;
   const frameHeight = height / PIXEL_SIZE;
@@ -70,7 +70,7 @@ export function createLevelUpPixelLight(paint, bounds) {
       paint(framePen, frame / FRAMES_PER_SECOND);
       framePen.restore();
       const pixels = framePen.getImageData(0, 0, frameWidth, frameHeight);
-      shadeLight(pixels);
+      shadeLight(pixels,palette);
       atlasPen.putImageData(pixels, sx, sy);
       ready[frame] = 1;
     }

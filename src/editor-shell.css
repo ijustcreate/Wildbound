@@ -14,6 +14,7 @@
 .combat-workshop-preview p{margin:10px 0 0}
 @media(max-width:760px){.combat-workshop-editor{grid-template-columns:minmax(0,1fr)}.combat-workshop-settings{grid-row:2}.combat-workshop-preview{position:static}}
 .designer-dialog,.designer-dialog.player-designer{box-sizing:border-box;width:min(1380px,96vw);height:94vh;max-height:94vh;padding:0;overflow:hidden;background:#111e24;color:#dbe5dc;border:1px solid #496459;border-radius:10px;box-shadow:0 24px 80px #0009;font:13px/1.45 system-ui,sans-serif;color-scheme:dark;}
+.designer-dialog:fullscreen,.designer-dialog.player-designer:fullscreen{width:100vw;height:100vh;max-width:none;max-height:none;border:0;border-radius:0;}
 .designer-dialog[open]{display:flex;flex-direction:column;}
 .designer-dialog>header{flex:none;margin:0;padding:14px 20px;border-bottom:1px solid #31473e;background:#16272b;gap:12px;}
 .designer-dialog>header h2,.designer-dialog.player-designer>header h2{margin:0;font:600 18px/1.4 system-ui,sans-serif;letter-spacing:.2px;color:#edf1de;}

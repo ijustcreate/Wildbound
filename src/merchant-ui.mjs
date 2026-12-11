@@ -40,7 +40,8 @@ export function merchantPanel(panel,g,p,button,animator,controls){
  body.append(list,detail);box.append(body,actions);
  const notice=el('p',u.notice||'Select an item, then confirm your trade.','merchant-status'+(u.notice?'':' is-idle'));notice.setAttribute('role','status');box.append(notice);
  const verb=emporiumOwlOffer(p,selected?.item)?'Adopt':u.panel==='pack'?'Sell':u.panel==='buyback'?'Buy back':'Buy';
- box.append(el('footer',`${controls.select}: select · ${controls.tabs}: tabs · ${controls.accept}: ${verb} · ${controls.close}: close`,'merchant-controls'));
+ const select=p.device==='keyboard'?controls.select:'D-pad / left stick';
+ box.append(el('footer',`${select}: select${m.trainTailor?'':` · ${controls.tabs}: tabs`} · ${controls.accept}: ${verb} · ${controls.close}: close`,'merchant-controls'));
  panel.append(box);
  if(u.tradeSerial&&panel.merchantTradeSerial!==u.tradeSerial)box.querySelector('.merchant-confirm')?.animate([{transform:'scale(.96)'},{transform:'scale(1)'}],{duration:160});
  panel.merchantTradeSerial=u.tradeSerial;

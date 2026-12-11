@@ -1,6 +1,7 @@
+import {getGamepads} from './gamepads.mjs';
 import {drawZombie} from './zombie-motion.mjs';
 import {difficultyUnlocked,drawHardcorePedestal,drawFateAura} from './hardcore-characters.mjs';
-import {buildExpeditionMenu} from './expedition-menu.mjs';
+import {buildExpeditionMenu,lobbyWildsChoice} from './expedition-menu.mjs';
 import {drawDeathSteps} from './death-steps.mjs';
 import {drawTracks} from './environment.mjs';
 import {drawRealmSprite,REALM_COLORS} from './realm-art.mjs';
@@ -23,7 +24,6 @@ import {playerInput} from './inventory-input.mjs';
 import {drawMagicBurst} from './magic-bolt-effects.mjs';
 import {take} from './items.mjs';
 import {drawHunterPet} from './hunter-pet-render.mjs';
-import {petCard} from './hunter-pet-ui.mjs';
 import {LobbyPractice} from './lobby-practice.mjs';
 import {lobbyPracticeInput} from './lobby-input-release.mjs';
 import { drawPlayer } from './player-motion.mjs';
@@ -47,7 +47,8 @@ import {freshCharacter} from './items.mjs';
 import {drawItem} from './item-art.mjs';
 import {blankExplorerPreview} from './blank-explorer.mjs';
 import {EXPLORER_PRESET} from './appearance.mjs';
-import {LOBBY_FIREPLACE_GOAL,LobbyFireplaceBall} from './lobby-fireplace-ball.mjs';
+import {drawResurrectionLight} from './level-up.mjs';
+import {LOBBY_FIREPLACE_GOAL,LOBBY_BALL_SPAWN,LobbyFireplaceBall} from './lobby-fireplace-ball.mjs';
 import {LOBBY_HOP_FURNITURE,LobbyFurnitureStreaks,lobbyHopSeatAt} from './lobby-furniture-streak.mjs';
 import {hasLobbyFlooPowder,lobbyFlooDestinations} from './lobby-floo.mjs';
 
@@ -75,9 +76,9 @@ const LOOK_PRESETS = [
   { skin:'#d9ab76', shirt:'#9a638c', pants:'#49372d', shoes:'#272c35', hair:'mohawk', hairColor:'#d9d4ba' },
 ];
 const DIFFICULTY_DETAILS={
-  gentle:'Easy. Enemy hits deal 1 HP. A zombie bite drains 6 more over 30 seconds.',
-  adventure:'Normal. Standard weapon damage and recovery. Enemy hits use 65% of damage remaining after armor. Zombie bites drain 15 HP over 3 seconds.',
-  wild:'Hard. Enemies deal full damage. Zombie bites drain 30 HP over 30 seconds.',
+  gentle:['Enemy hits deal 1 HP','Zombie bite · 6 HP / 30s'],
+  adventure:['Standard weapons and recovery','65% enemy damage after armor','Zombie bite · 15 HP / 3s'],
+  wild:['Full enemy damage','Zombie bite · 30 HP / 30s'],
 };
 const MAP_DETAILS={
   swamp:'Old-growth bayou islands, winding rivers, boardwalks, and fireflies.',
@@ -323,7 +324,7 @@ export class PlayableLobby {
     this.panels.classList.toggle('expedition-grid',expeditionGrid);
     const layout=planPlayerPanels(players,open,bounds.width,bounds.height,{
       width:p=>this.state.members.get(p.id)?.panel==='environment'?440:this.state.members.get(p.id)?.panel==='board'?300:['choose','confirm-delete'].includes(this.state.members.get(p.id)?.panel)?chooserSize(p).width:this.state.members.get(p.id)?.panel==='create'?540:280,
-      height:p=>this.state.members.get(p.id)?.panel==='dice-count'?280:this.state.members.get(p.id)?.panel==='environment'?780:this.state.members.get(p.id)?.panel==='board'?310:this.state.members.get(p.id)?.panel==='create'?560:['choose','confirm-delete'].includes(this.state.members.get(p.id)?.panel)?chooserSize(p).height:390,
+      height:p=>this.state.members.get(p.id)?.panel==='dice-count'?280:this.state.members.get(p.id)?.panel==='difficulty'?430:this.state.members.get(p.id)?.panel==='environment'?780:this.state.members.get(p.id)?.panel==='board'?310:this.state.members.get(p.id)?.panel==='create'?560:['choose','confirm-delete'].includes(this.state.members.get(p.id)?.panel)?chooserSize(p).height:390,
     });
     if(expeditionGrid){
       const columns=bounds.width>=720?2:1,rows=Math.ceil(open.length/columns),gap=10,rosterHeight=78;
@@ -435,7 +436,7 @@ export class PlayableLobby {
     else if(player)player.ready=false;
     this.state.countdown=null;this.boardReadyMenuOpen=true;
     if(!this.boardReadyNode){
-      this.renderBoardReadyMenu();this.ballotNonce=crypto.randomUUID();this.inviteRoom?.(this.ballotNonce,this.getGame().wildsChoice);
+      this.renderBoardReadyMenu();this.ballotNonce=crypto.randomUUID();this.inviteRoom?.(this.ballotNonce,lobbyWildsChoice(this.getGame()));
     }
     this.syncBoardReadyMenu();
   }
@@ -472,21 +473,22 @@ export class PlayableLobby {
       copy.append(eyebrow,name,description);card.append(icon,copy);settings.append(card);
     };
     const difficulty=difficultySelect?.value||game.difficulty||'adventure';
-    addSetting('difficulty','DIFFICULTY',difficultySelect?.selectedOptions?.[0]?.text||'Adventure',DIFFICULTY_DETAILS[difficulty]||DIFFICULTY_DETAILS.adventure,c=>this.drawDifficulty(c,difficulty,0,0,56));
-    const wildbound=!!game.houseWorldsEnabled,level=game.wildsChoice?(game.wildsChoice==='final'?'Final Game mode test':'The Wilds'):wildbound?'Wildbound worlds':levelSelect?.selectedOptions?.[0]?.text||'Forest';
-    const levelKey=game.wildsChoice?'forest':wildbound?'house':levelSelect?.value||'forest';
-    addSetting('level','LEVEL',level,game.wildsChoice?(game.wildsChoice==='final'?'Play Wildbound Together. The first portal opens the garden mist.':'Start together at the Homestead and explore on foot or by rail.'):wildbound?'Travel from home to nine worlds.':MAP_DETAILS[levelKey]||'Explore this destination.',c=>this.drawMapIcon(c,levelKey,0,0,56));
+    addSetting('difficulty','DIFFICULTY',difficultySelect?.selectedOptions?.[0]?.text||'Adventure',(DIFFICULTY_DETAILS[difficulty]||DIFFICULTY_DETAILS.adventure).slice(-2).join(' · '),c=>this.drawDifficulty(c,difficulty,0,0,56));
+    const choice=lobbyWildsChoice(game),wildbound=!!game.houseWorldsEnabled;
+    const level=choice?(choice==='final'?'Wildbound':'The Wilds'):wildbound?'Wildbound worlds':levelSelect?.selectedOptions?.[0]?.text||'Forest';
+    const levelKey=choice?'forest':wildbound?'house':levelSelect?.value||'forest';
+    addSetting('level','LEVEL',level,choice?(choice==='final'?'Play Wildbound Together. The first portal opens the garden mist.':'Start together at the Homestead and explore on foot or by rail.'):wildbound?'Travel from home to nine worlds.':MAP_DETAILS[levelKey]||'Explore this destination.',c=>this.drawMapIcon(c,levelKey,0,0,56));
     const badges=document.createElement('div');badges.className='board-ready-badges';
     for(const [label,value,cls] of [
-      ['MAP MODE',game.wildsChoice?'Shared Wilds':modeSelect?.value==='boundless'?'Boundless':'Bounded','map-mode'],
+      ['MAP MODE',choice?'Shared Wilds':modeSelect?.value==='boundless'?'Boundless':'Bounded','map-mode'],
       ['DICE',diceSelect?.selectedOptions?.[0]?.text||'Two dice','dice-count'],
     ]){const badge=document.createElement('span');badge.className='board-ready-badge '+cls;badge.append(document.createElement('small'),document.createElement('strong'));badge.firstChild.textContent=label;badge.lastChild.textContent=value;badges.append(badge);}
     panel.append(settings,badges);
     const roster=document.createElement('div');roster.className='board-ready-roster';roster.setAttribute('aria-live','polite');panel.append(roster);
     const actions=document.createElement('div');actions.className='board-ready-actions';
     const keyboard=game.players.find(p=>p.device==='keyboard'),pad=game.players.find(p=>p.device?.startsWith('pad:'));
-    const device=pad&&navigator.getGamepads?.()?.[Number(pad.device.slice(4))];
-    const family=device?controllerFamily(device):pad?.controllerFamily==='switch'?'switch':'xbox';
+    const device=pad&&getGamepads()?.[Number(pad.device.slice(4))];
+    const family=device?controllerFamily(device):pad?.controllerFamily||'xbox';
     const menuButtons=controllerMenuButtons(device||family);
     const menuGlyph=action=>controllerGlyph(document.createElement('canvas'),family,'button',{action,index:menuButtons[action]});
     const menuNames=controllerButtonNames(family);
@@ -522,12 +524,15 @@ export class PlayableLobby {
       const row=document.createElement('div');row.className='board-ready-player';row.classList.toggle('is-ready',!!p.ready);row.style.setProperty('--player-color',p.color||'#8fcdb3');
       const marker=document.createElement('i');marker.setAttribute('aria-hidden','true');
       const copy=document.createElement('span'),name=document.createElement('strong'),device=document.createElement('small');
-      name.textContent=p.name||'Player '+(i+1);device.textContent=p.device==='keyboard'?'Keyboard':`Player ${i+1} controller`;
+      name.textContent=p.name||'Player '+(i+1);
+      const names=controllerButtonNames(p.controllerFamily||'generic'),{confirm,back}=controllerMenuButtons();
+      device.textContent=p.device==='keyboard'?'Enter ready · Esc back':`${names[confirm]} ready · ${names[back]} back`;
       copy.append(name,device);const status=document.createElement('b');status.textContent=p.ready?'READY':'WAITING';row.append(marker,copy,status);roster.append(row);
     }
     const keyboard=game.players.find(p=>p.device==='keyboard'),pad=game.players.find(p=>p.device?.startsWith('pad:')),ready=panel.querySelector('.board-ready-confirm');
     ready.setAttribute('aria-label',`${[keyboard?'Enter':'',pad||!keyboard?ready.dataset.controllerKey:''].filter(Boolean).join(' or ')} · ${keyboard?.ready?'Cancel ready':'Confirm ready'}`);
-    ready.querySelector('.board-ready-action-label').textContent=keyboard?.ready?'Cancel ready':game.wildsChoice==='final'?'OK · Play Wildbound Together':game.wildsChoice?'OK · Explore The Wilds':'Confirm ready';
+    const choice=lobbyWildsChoice(game);
+    ready.querySelector('.board-ready-action-label').textContent=keyboard?.ready?'Cancel ready':choice==='final'?'OK · Play Wildbound Together':choice?'OK · Explore The Wilds':'Confirm ready';
     ready.disabled=!game.players.some(p=>p.profileId&&!p.lobbyDisconnected);
     const back=panel.querySelector('.board-ready-back');
     back.setAttribute('aria-label',`${[keyboard?'Escape':'',pad||!keyboard?back.dataset.controllerKey:''].filter(Boolean).join(' or ')} · Back to lobby`);
@@ -548,6 +553,7 @@ export class PlayableLobby {
     const s=this.state.members.get(p.id),previousPanel=this.nodes.get(p.id);
     const panel=document.createElement('section');panel.className='lobby-player-panel';panel.classList.toggle('board-menu',s.panel==='board');panel.classList.toggle('character-select',s.panel==='choose');panel.classList.toggle('delete-confirmation',s.panel==='confirm-delete');panel.dataset.ownerDevice=p.device;panel.style.setProperty('--player-color',p.color);panel.setAttribute('aria-label',p.name+' lobby controls');
     panel.classList.toggle('map-menu',s.panel==='environment');
+    panel.classList.toggle('dice-menu',s.panel==='dice-count');
     const tag=document.createElement('small');tag.textContent='PLAYER '+(this.getGame().players.indexOf(p)+1);panel.append(tag);
     const heading=document.createElement('h2');panel.append(heading);
     const button=(label,fn,parent=panel)=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>{fn();this.sync();};parent.append(b);return b;};
@@ -639,15 +645,16 @@ export class PlayableLobby {
     }else if(s.panel==='environment'){
       buildExpeditionMenu({panel,member:s,player:p,game:this.getGame(),select:document.getElementById('environment'),mode:document.getElementById('map-mode'),details:MAP_DETAILS,drawIcon:(...args)=>this.drawMapIcon(...args),highlight:()=>{if(panel.isConnected)this.highlight(p);},close:()=>this.close(p),accept:draft=>{
         const game=this.getGame();
-        const choice=draft.wilds?(draft.finalGame?'final':'wilds'):null;
+        const {adventureMode}=draft;
+        const choice=adventureMode==='final'||adventureMode==='wilds'?adventureMode:null;
         if(game.wildsChoice!==choice)this.state.invalidate(game.players);
         game.wildsChoice=choice;
         if(choice){
           game.houseWorldsEnabled=false;this.close(p);this.refreshMapMenus();this.sync();return;
         }
         const env=document.getElementById('environment'),mode=document.getElementById('map-mode');
-        const environment=draft.wild?'house':draft.map,mapMode=draft.boundless?'boundless':'bounded';
-        const modeChanged=game.houseWorldsEnabled!==draft.wild;
+        const environment=draft.map,mapMode=draft.boundless?'boundless':'bounded';
+        const modeChanged=game.houseWorldsEnabled;
         const environmentChanged=env.value!==environment, mapModeChanged=mode.value!==mapMode;
         const hadLegacyDaily=!!game.dailyExpedition;
         if(hadLegacyDaily){
@@ -655,10 +662,10 @@ export class PlayableLobby {
           delete game.dailyExpedition;
           game.generatedEnvironment=null;
         }
-        game.houseWorldsEnabled=draft.wild;
+        game.houseWorldsEnabled=false;
         game.environment=env.value=environment;
         game.mapMode=mode.value=mapMode;
-        localStorage.setItem('wildbound-mode',draft.wild?'on':'off');
+        localStorage.setItem('wildbound-mode','off');
         if(environmentChanged)env.dispatchEvent(new Event('change'));
         if(mapModeChanged)mode.dispatchEvent(new Event('change'));
         if((modeChanged||hadLegacyDaily)&&!environmentChanged&&!mapModeChanged)this.state.invalidate(game.players);
@@ -696,12 +703,23 @@ export class PlayableLobby {
       });if(s.panel==='difficulty'){
         b.classList.add('difficulty-choice');
         b.disabled=!difficultyUnlocked(this.profiles,option.value);
-        b.setAttribute('aria-label',`${option.text}. ${DIFFICULTY_DETAILS[option.value]}`);
+        b.setAttribute('aria-pressed',String(select.value===option.value));
         const icon=document.createElement('canvas');icon.width=40;icon.height=40;icon.className='difficulty-choice-icon';this.drawDifficulty(icon.getContext('2d'),option.value,0,0,40);
+        icon.setAttribute('aria-hidden','true');
         const copy=document.createElement('span');copy.className='difficulty-choice-copy';
         const name=document.createElement('strong');name.textContent=(select.value===option.value?'✓ ':'')+option.text;
-        const detail=document.createElement('small');detail.textContent=DIFFICULTY_DETAILS[option.value]+(b.disabled?' Play Adventure for one hour to unlock.':'');
-        copy.append(name,detail);b.append(icon,copy);
+        const details=DIFFICULTY_DETAILS[option.value];
+        const points=document.createElement('span');points.className='difficulty-points';
+        for(const detail of details){
+          const line=document.createElement('span');line.textContent=detail;points.append(line);
+        }
+        copy.append(name,points);
+        const unlock=b.disabled?'Unlocks after 1 hour of Adventure.':'';
+        if(unlock){
+          const hint=document.createElement('span');hint.className='difficulty-unlock';hint.textContent=unlock;copy.append(hint);
+        }
+        b.setAttribute('aria-label',[option.text,...details,unlock].filter(Boolean).join('. '));
+        b.append(icon,copy);
       }else if(s.panel==='environment'){
         b.classList.add('map-choice');
         b.classList.toggle('map-choice-all',option.value==='random');
@@ -718,6 +736,17 @@ export class PlayableLobby {
         b.addEventListener('pointerenter',()=>this.mapTooltip(panel,b));
         b.addEventListener('pointerleave',()=>this.mapTooltip(panel,null));
         b.addEventListener('focus',()=>this.mapTooltip(panel,b));
+      }else if(s.panel==='dice-count'){
+        b.classList.add('dice-choice');b.dataset.dice=option.value;
+        b.setAttribute('aria-pressed',String(select.value===option.value));
+        b.setAttribute('aria-label',option.text);
+        const art=document.createElement('canvas');art.width=90;art.height=66;art.setAttribute('aria-hidden','true');
+        drawLobbyDiceTray(art.getContext('2d'),{x:45,y:35},option.value);
+        const copy=document.createElement('span');copy.className='dice-choice-copy';
+        const title=document.createElement('strong');title.textContent=option.value==='1'?'One die':'Two dice';
+        const hint=document.createElement('span');hint.textContent=option.value==='1'?'Longer game':'Faster game';
+        const mark=document.createElement('span');mark.className='dice-selected';mark.textContent=select.value===option.value?'✓':'';mark.setAttribute('aria-hidden','true');
+        copy.append(title,hint);b.append(art,copy,mark);
       }else b.textContent=(select.value===option.value?'✓ ':'')+option.text;}
       button('Close',()=>this.close(p)).classList.toggle('map-menu-close',s.panel==='environment');
     }
@@ -738,7 +767,9 @@ export class PlayableLobby {
     tip.style.top=Math.max(8,r.bottom+box.height+8<innerHeight?r.bottom+6:r.top-box.height-6)+'px';
   }
   highlight(p){
-    const s=this.state.members.get(p.id),panel=this.nodes.get(p.id),buttons=[...panel?.querySelectorAll('button')||[]];
+    const s=this.state.members.get(p.id),panel=this.nodes.get(p.id);
+    if(panel?.highlightCreation){panel.highlightCreation();return;}
+    const buttons=[...panel?.querySelectorAll('button')||[]];
     s.focus=Math.max(0,Math.min(s.focus,buttons.length-1));buttons.forEach((b,i)=>b.classList.toggle('lobby-focus',i===s.focus));
     // Reveal the owner's current choice without scrolling or moving another
     // player's panel. Native scrollbar chrome is hidden throughout the UI.
@@ -810,10 +841,10 @@ export class PlayableLobby {
   controller(pad,previous){
     const p=this.getGame().players.find(p=>p.device==='pad:'+pad.index);if(!p)return;
     const s=this.state.members.get(p.id);if(!s)return;
-    // Standard Gamepad button indices follow physical positions. On a
-    // Nintendo pad, index 1 is the right-side A button and index 0 is the
-    // bottom B button; the other families use index 0 for Confirm.
-    const {confirm:confirmButton,back:backButton}=controllerMenuButtons(pad);
+    const family=controllerFamily(pad);
+    // The Expedition picker uses the labeled A and B buttons on Nintendo pads.
+    const {confirm:confirmButton,back:backButton}=!this.boardReadyMenuOpen&&s.panel==='environment'&&family==='switch'
+      ?{confirm:1,back:0}:controllerMenuButtons(pad);
     if(this.boardReadyMenuOpen){
       if(pad.buttons[confirmButton]?.pressed&&!previous[confirmButton])this.toggleBoardPlayerReady(p);
       else if(pad.buttons[backButton]?.pressed&&!previous[backButton])this.closeBoardReadyMenu();
@@ -821,7 +852,7 @@ export class PlayableLobby {
     }
     const confirm=pad.buttons[confirmButton]?.pressed&&!previous[confirmButton];
     if(!s.panel&&!s.spawned&&(confirm||(pad.buttons[3]?.pressed&&!previous[3]))){this.openCharacterStation(p);return;}
-    this.nodes.get(p.id)?.updateControllerFamily?.(controllerFamily(pad),{confirm:confirmButton,back:backButton});
+    this.nodes.get(p.id)?.updateControllerFamily?.(family,{confirm:confirmButton,back:backButton});
     if(s.panel)s.held.lobbyInteract=!!pad.buttons[3]?.pressed;
     const x=Math.abs(pad.axes[0]||0)>.6?Math.sign(pad.axes[0]):0,y=Math.abs(pad.axes[1]||0)>.6?Math.sign(pad.axes[1]):0;
     const repeat=s.panel==='create'&&performance.now()>(s.nextCreationMove||0);
@@ -883,7 +914,7 @@ export class PlayableLobby {
     for(const p of players){
       const s=this.state.members.get(p.id),input=playerInput(players,p,inputs);
       const hadUI=!!p.ui;
-      if(this.television?.players.has(p.id)&&(Math.hypot(input.walkX||0,input.walkY||0)>.15||s.panel||blocked||!s.spawned||p.lobbyDisconnected||Math.hypot(s.x-785,s.y-165)>103||p.ui))this.television.leave(p.id,s);
+      if(this.television?.players.has(p.id)&&((!input.touchArcade&&Math.hypot(input.walkX||0,input.walkY||0)>.15)||s.panel||blocked||!s.spawned||p.lobbyDisconnected||Math.hypot(s.x-785,s.y-165)>103||p.ui))this.television.leave(p.id,s);
       if(!blocked&&s.spawned&&!s.panel&&!p.lobbyDisconnected){
         const game=this.getGame(),edge=key=>input[key]&&!s.held[key];
         if(p.ui)s.inventoryRelease=true;
@@ -935,7 +966,9 @@ export class PlayableLobby {
     }
     this.practice.stepPractice(dt,players,this.state.members,practiceInputs,blocked);
     if(!blocked){
-      const scorer=this.state.fireplaceBall.step(dt,(x,y,radius)=>this.practice.blocked(x,y,radius));
+      const ball=this.state.fireplaceBall,wasScored=ball.goalTime>0;
+      const scorer=ball.step(dt,(x,y,radius)=>this.practice.blocked(x,y,radius));
+      if(wasScored&&ball.goalTime===0)this.sound?.('lobbyBallReturn',LOBBY_BALL_SPAWN);
       if(scorer!==null)this.sound?.('win',LOBBY_FIREPLACE_GOAL);
       for(const event of this.state.furnitureStreaks.update(this.practice.players,this.practice.house?.furniture||[])){
         if(event.kind!=='end')continue;
@@ -971,14 +1004,8 @@ export class PlayableLobby {
       this.panels?.replaceChildren();
       this.showTvGuide(party);
     }
-    this.petHudClock=(this.petHudClock||0)+dt;
-    if(this.petHudClock>.25&&this.area&&typeof document!=='undefined'){
-      this.petHudClock=0;let hud=this.area.querySelector('.lobby-pets');
-      if(!hud){hud=document.createElement('div');hud.className='lobby-pets';this.area.append(hud);}
-      if(!hud.contains(document.activeElement)){hud.replaceChildren();for(const a of this.practice.players){const card=petCard(a);if(card){const owner=document.createElement('small');owner.textContent=a.name+"’s companion";card.prepend(owner);hud.append(card);}}}
-    }
     if(!this.tvWildbound&&!blocked&&this.state.tick(dt,players)){
-      const mode=this.getGame().wildsChoice;
+      const mode=lobbyWildsChoice(this.getGame());
       if(mode)this.startWilds(players[0],()=>{},{finalGame:mode==='final'}).then(result=>{
         if(result?.ok===false){this.state.started=false;this.state.invalidate(players);this.getGame().message?.(result.reason);}
       });
@@ -1093,9 +1120,15 @@ export class PlayableLobby {
     const scene=[
       ...LOBBY_SCENE_PROPS.map(o=>({depth:lobbyPropDepth(o),object:o})),
       ...actorEntries,
+      ...(this.state.fireplaceBall.respawnAge===null?[]:['back','front'].map((layer,i)=>({depth:LOBBY_BALL_SPAWN.y+3+2*i,ballLight:layer}))),
       {depth:this.state.fireplaceBall.y+4,ball:this.state.fireplaceBall},
     ].sort((a,b)=>a.depth-b.depth);
     for(const entry of scene){
+      if(entry.ballLight){
+        c.save();c.translate(LOBBY_BALL_SPAWN.x,LOBBY_BALL_SPAWN.y);c.scale(.32,.32);
+        drawResurrectionLight(c,{resurrectionLightAt:0},this.state.fireplaceBall.respawnAge*2,0,0,entry.ballLight);
+        c.restore();continue;
+      }
       if(entry.ball){drawLobbyPlayBall(c,entry.ball);continue;}
       if(entry.actor){
         const actor=entry.actor,slot=this.television.players.get(actor.id)?.slot;

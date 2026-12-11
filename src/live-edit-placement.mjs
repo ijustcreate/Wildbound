@@ -1,3 +1,6 @@
+import {drawHarborPlant} from './brinebell-flora.mjs';
+import {brinebellBoats,moveMooredBoat} from './brinebell-boats.mjs';
+import {brinebellState} from './brinebell.mjs';
 import {paintHogwartsSubject} from './hogwarts-castle-art.mjs';
 import {paintHogwartsThemedProp} from './hogwarts-themed-prop-art.mjs';
 import {paintCampusFixture} from './wild-north-art.mjs';
@@ -20,7 +23,7 @@ import {HOGWARTS_FLOORS,castleEditorFixtures,castleFixtureKey,hogwartsThemedProp
 
 const nativePrefix='native:';
 const clubPrefix='hogwarts-club:';
-const templateGroups=['floors','floorZones','walls','doors','furniture','paths','pools','trees','vehicles','rooms'];
+const templateGroups=['floors','floorZones','walls','doors','furniture','paths','pools','trees','vehicles','rooms','apertures'];
 const fixedScenery=/mausoleum|shrine|ruin|portal|bridge|gravestone|ladder|hatch|campfire|rail/;
 const labelFor=value=>String(value||'Object').replaceAll('_',' ').replace(/^[a-z]/,letter=>letter.toUpperCase());
 const knownBounds=shape=>!!shape&&Number.isFinite(shape.x+shape.y+shape.w+shape.h)&&shape.w>0&&shape.h>0;
@@ -67,6 +70,12 @@ function measured(key,x,y,pad,paint,fallback){
 }
 
 function sceneryBounds(prop,game,measure){
+ if(prop.harborPlant){
+  const z=prop.size/54,fall={x:prop.x-49*z,y:prop.rootY-46*z,w:98*z,h:60*z};
+  if(!measure)return fall;
+  return measured(['brinebell planting',prop.kind,prop.seed,prop.size].join('/'),prop.x,prop.rootY,Math.max(64,80*z),
+   c=>drawHarborPlant(c,{...prop,x:0,y:0,rootY:0},{time:0,players:[]}),fall);
+ }
  const fallback=propBounds(prop);
  if(!measure)return fallback;
  const sprite=game.spriteLibrary?.[prop.kind],sourceX=prop.artSourceX??prop.x,sourceY=prop.artSourceY??prop.y;
@@ -80,6 +89,7 @@ function sceneryBounds(prop,game,measure){
 }
 
 function furnitureBounds(f,house){
+ if(f.atlasKey||f.brinebellPart)return {x:f.x,y:f.y-f.artLift,w:f.w,h:f.h+f.artLift};
  if(f.rainPart){
   const z=fittingHeight(house,f);
   if(f.rainPart==='stair')return {x:f.x,y:f.y-f.high,w:f.w,h:f.h+f.high-f.low};
@@ -209,6 +219,15 @@ function placementEntries(g,{category,point,id}={}){
  };
  const t=g.trainTest,d=t?.design;
  if(!d?.wildLands)return results;
+ if(!d.activeRoom&&(!category||category==='props')){
+  brinebellState(g);
+  for(const boat of brinebellBoats(g)){
+   const key='brinebell-boat:'+boat.id;if(id&&id!==key)continue;
+   const bounds={x:boat.x-70,y:boat.y-60,w:140,h:110};
+   if(point&&Math.hypot(point.x-boat.x,point.y-boat.y)>110)continue;
+   add(entry(key,'props',boat.name,boat,bounds,to=>moveMooredBoat(g,boat,to)));
+  }
+ }
  campusTargets(d,category,id,point,add);
  if(castlePropsAvailable(d)){
   clubTargets(d,category,id,add);
@@ -217,7 +236,7 @@ function placementEntries(g,{category,point,id}={}){
  }
  const houses=!id||/^(building|furniture|house-tree):/.test(id)?wildLandmarkBuildings(d):[];
  for(const house of houses){
-  const buildingId=house.temple&&house.floors?.length?`building:${house.id}`:null;
+  const buildingId=(house.temple||house.brinebell)&&house.floors?.length?`building:${house.id}`:null;
   if(category==='buildings'||!category){
    // The Homestead, station and shop footprints have separate gameplay anchors.
    // The Jungle Temple uses the same layout objects for paint and collision.
@@ -232,16 +251,17 @@ function placementEntries(g,{category,point,id}={}){
    if(id&&id!==key)continue;
    if(point&&(Math.abs(point.x-item.x)>item.w+260||Math.abs(point.y-item.y)>item.h+320))continue;
    const bounds=furnitureBounds(item,house);
-   const candidate=entry(key,'props',labelFor(item.rainPart?'temple_'+item.rainPart:item.kind),item,bounds,
+   const candidate=entry(key,'props',labelFor(item.brinebellPart?item.brinebellPart.replace(/([a-z])([A-Z])/g,'$1 $2'):item.rainPart?'temple_'+item.rainPart:item.kind),item,bounds,
     to=>moveAsset(item,to),buildingId);
-   if(!house.temple&&houseFurnitureKinds.has(item.kind)){
+   if(!house.temple&&(houseFurnitureKinds.has(item.kind)||item.brinebellPart)){
     const fields={w:item.w,h:item.h,artTurn:houseFurnitureTurn(item)};
-    if(['chest','wrapped_gift'].includes(item.kind))fields.opened=!!item.opened;
+    if(item.brinebellPart==='bell')fields.bellFacing=item.bellFacing??(fields.artTurn*2);
+     if(['chest','wrapped_gift'].includes(item.kind))fields.opened=!!item.opened;
     if(['lamp','ceiling_light'].includes(item.kind)){fields.lightMode=item.lightMode||'auto';fields.lightRadius=item.lightRadius||200;}
     Object.assign(candidate.descriptor,{fields,kind:item.kind,houseId:house.id,footprint:{x:item.x,y:item.y,w:item.w,h:item.h}});
     candidate.asset=item;
    }
-   candidate.descriptor.groundLayer=item.rainPart?item.rainPart==='stair':item.kind==='rug';
+   candidate.descriptor.groundLayer=item.rainPart?item.rainPart==='stair':item.kind==='rug'||!!item.ground;
    add(candidate);
   }
   if(category==='trees'||!category)for(const [i,item] of (house.trees||[]).entries()){
@@ -330,6 +350,7 @@ export function applyPlacement(game,id,point){
  if(['w','h'].some(k=>point[k]!=null&&(!Number.isFinite(point[k])||point[k]<4||point[k]>1024)))return false;
  if(point.lightRadius!=null&&(!Number.isFinite(point.lightRadius)||point.lightRadius<40||point.lightRadius>400))return false;
  if(point.lightMode!=null&&!['auto','on','off'].includes(point.lightMode))return false;
+ if(point.bellFacing!=null&&(!Number.isInteger(point.bellFacing)||point.bellFacing<0||point.bellFacing>7))return false;
  if(point.artTurn!=null&&(!Number.isInteger(point.artTurn)||point.artTurn<0||point.artTurn>3))return false;
  if(!target&&home&&houseFurnitureKinds.has(point.kind)&&point.w&&point.h){
   home.furniture.push({id:id.slice('furniture:homestead:'.length),...(point.kind==='chest'?{chestId:id,loot:[]}:{}),...(point.kind==='ceiling_light'?{wallMounted:true}:{}),kind:point.kind,x:point.x,y:point.y,w:point.w,h:point.h});

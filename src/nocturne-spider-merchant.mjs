@@ -1,3 +1,4 @@
+import {summonedSlotOccupied} from './pet-limits.mjs';
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
 import {take} from './items.mjs';
 import {petRecord,restoreHunterPet} from './hunter-pets.mjs';
@@ -50,7 +51,7 @@ function notice(u,text){u.notice=text;u.revision=(u.revision||0)+1;}
 function adopt(g,p,choice){
  const t=g.trainTest,u=p.ui;
  const receipt=t.alleyPurchases?.[p.id],original=t.returnPlayers?.find(q=>q.id===p.id);
- if(p.hunterPet||receipt?.spiderAdoption||original?.hunterPet){notice(u,'You already have a companion.');return;}
+ if(summonedSlotOccupied(g,p)||receipt?.spiderAdoption||original?.hunterPet){notice(u,'You already have a companion.');return;}
  if(essence(p)<choice.price){notice(u,`Bring ${choice.price} Dark Essence to adopt ${choice.name}.`);return;}
  const available=essence(original)+(receipt?.delta?.dark_essence||0);
  if(!t.persistent&&available<choice.price){notice(u,'Bring Dark Essence from your expedition to adopt a lasting companion.');return;}

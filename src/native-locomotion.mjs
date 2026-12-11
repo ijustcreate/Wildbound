@@ -5,7 +5,7 @@ const add=(a,b)=>a.map((v,i)=>v+b[i]);
 export const NATIVE_STRIDE={walk:28,run:56};
 const canonical=value=>JSON.stringify(value,(_key,item)=>item&&typeof item==='object'&&!Array.isArray(item)?Object.fromEntries(Object.entries(item).sort(([a],[b])=>a.localeCompare(b))):item);
 
-function clipFingerprint(clip){
+export function clipFingerprint(clip){
  if(!clip)return '';
  let hash=2166136261;
  for(const char of canonical(clip))hash=Math.imul(hash^char.charCodeAt(0),16777619);
@@ -33,9 +33,15 @@ export function refineNativeLocomotion(model,shipping,importGait){
   const replaceStock=generated||lastWalk||sharedRun;
   if(replaceStock||Number.isFinite(current?.stride))clips[action]=importGait(target,action,replaceStock?undefined:current);
  }
- if(clips.walk===target.clips.walk&&clips.run===target.clips.run)return target;
- return {...target,locomotionRevision:2,clips};
+ if(clips.walk!==target.clips.walk||clips.run!==target.clips.run)target={...target,locomotionRevision:2,clips};
+ return fitExplorerIdle(target,shipping);
 }
+function fitExplorerIdle(model,stock){
+ const idle=model.clips.idle;
+ if(!model.locomotionSource?.idle||!same(idle,locomotionClip(stock,'idle',2)))return model;
+ return {...model,clips:{...model.clips,idle:locomotionClip(stock,'idle',2,{relaxedIdle:true})}};
+}
+
 function authorLocomotion(model,shipping,revision){
  const target=copy(model),source={};
  for(const action of ['idle','walk','run']){
@@ -47,7 +53,22 @@ function authorLocomotion(model,shipping,revision){
  target.locomotionRevision=revision;target.locomotionSource=source;return target;
 }
 
-function locomotionClip(model,action,revision,{polishWalk=false}={}){
+function relaxStandingLimb(model,pose,side,sign){
+ const size=(a,b)=>Math.hypot(...model.joints[a].position.map((v,i)=>v-model.joints[b].position[i]));
+ const extend=(start,vector,length)=>add(start,vector.map(v=>v*length/Math.hypot(...vector)));
+ const shoulder='shoulder'+side,elbow='elbow'+side,hand='hand'+side;
+ pose[shoulder]=add(pose[shoulder],[sign*.75,0,-.6]);
+ pose[elbow]=extend(pose[shoulder],[sign*.38,.04,-1],size(shoulder,elbow));
+ pose[hand]=extend(pose[elbow],[sign*.24,.12,-1],size(elbow,hand));
+
+ const hip='hip'+side,knee='knee'+side,foot='foot'+side;
+ const reach=size(hip,knee)+size(knee,foot);
+ const span=Math.hypot(...pose[hip].map((v,i)=>v-pose[foot][i]));
+ // Keep the ankle contact and leave a small amount of knee flex.
+ pose[hip][2]+=Math.max(0,(reach-span-.035)*.97);
+}
+
+function locomotionClip(model,action,revision,{polishWalk=false,relaxedIdle=false}={}){
  const count=24,run=action==='run',moving=action!=='idle';
  const stance=revision===1?(run?.38:.6):(run?.30:.52);
  const stride=(revision===1?{walk:24,run:44}:NATIVE_STRIDE)[action]||0;
@@ -91,6 +112,7 @@ function locomotionClip(model,action,revision,{polishWalk=false}={}){
      moving?-Math.sin((phase+(side==='R'?.5:0))*Math.PI*2)*(run?3.2:2):.3;
     pose['elbow'+side]=add(shoulder,[sign*1.1,swingArm*.45,-4.1]);
     pose['hand'+side]=add(shoulder,[sign*1.6,swingArm,-7.8+(moving?.8:0)]);
+    if(relaxedIdle)relaxStandingLimb(model,pose,side,sign);
    }
    // Resolve the walking-plane pole before authoring the sole compensation.
    for(let i=0;i<(revision===1||polishWalk?4:1);i++)applyIK(model,pose);

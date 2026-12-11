@@ -1,3 +1,5 @@
+import {drawHarborHair} from './brinebell-hairstyles.mjs';
+import {drawFaceStudy,drawHairStudy} from './humanoid-face-study.mjs';
 // Approved compact hero faces and hair, fitted to the existing editable rig.
 import {facialHairStyle} from './hair-design.mjs';
 import {hairDrawing,NATIVE_HAIR_REVISION} from './hero-hair-native.mjs';
@@ -19,6 +21,7 @@ function pen(c,h,key){
 }
 
 export function drawNativeHead(c,p,d,skin,look,visible,front,parts='all'){
+ if(drawFaceStudy(c,p,d,skin,look,visible,front,parts))return true;
  const handles=['eyeL','eyeR','earL','earR','nose','mouth'].map(n=>[visible(n),Math.round((p[n].x-p.head.x)*2),Math.round((p[n].y-p.head.y)*2)]);
  const r=pen(c,p.head,JSON.stringify(['head',NATIVE_HAIR_REVISION,PLAYER_HEAD_PIXELS.width,PLAYER_HEAD_PIXELS.height,d,skin,look.face,look.facialHair,look.facialHairColor,look.eyeColor,look.curseEyeColor,look.hairColor,look.hair,look.eyesClosed,look.laughing,front,parts,handles])),profile=d===2||d===6,back=d>=3&&d<=5,turn=d<4?-1:1;
  if(r.cached)return r.flush();
@@ -74,20 +77,33 @@ export function drawNativeHead(c,p,d,skin,look,visible,front,parts='all'){
  if(visible('mouth')){const q=p.mouth;if(look.laughing){r(q.x-p.head.x-1,2,profile?1:2,1.5,ink);r(q.x-p.head.x-.5,3,1,.5,'#b47b74');}else r(q.x-p.head.x-.5,Math.min(2.5,q.y-p.head.y),profile?.5:1,.5,'#925c55');}
  const cheek=profile?[turn*2.5]:[-2.5,2.5];
  if(look.face==='freckles')for(const x of cheek){r(x-.5,1,.5,.5,shadow);r(x+.5,1.5,.5,.5,shadow);}
+ if(look.face==='rosy_cheeks')for(const x of cheek)r(x-.5,1.5,1.5,.75,mix(skin,'#cf7f60',.72));
 
  if(look.face==='warpaint')for(const x of cheek)r(x-.5,1.5,1.5,.5,'#436880');
 
  return r.flush();
 }
 
+const curlLight=[
+ [[-4.5,-5.5,2,1.5],[-1.5,-6,2.5,1.5],[2,-5.5,2,1.5],[-2.5,-4,2,1.5]],
+ [[-4.5,-5,2,1.5],[-1.75,-6,2.5,1.5],[1.5,-5.5,2,1.5],[-2,-4,1.5,1.5]],
+ [[-4,-5.5,2,1.5],[-1,-6,2,1.5],[2,-5.5,2,1.5],[-1.75,-4,2,1.5]],
+];
+
 export function drawNativeHair(c,h,look,d,frame=0,action='idle',pass='front'){
+ const compact=look.explorerHairFinish===true;
+ if(!compact&&drawHarborHair(c,h,look,d,pass))return true;
+ if(!compact&&drawHairStudy(c,h,look,d,frame,action,pass))return true;
  if(!look?.hair||look.hair==='none')return true;
- const drawing=hairDrawing(look.hair,d,frame,action);if(!drawing)return false;
+ const drawing=hairDrawing(look.hair,d,frame,action,compact);if(!drawing)return false;
  const sway=['idle','sleep','death'].includes(action)?0:Math.round(Math.sin(frame*.7)*2)/2;
- const r=pen(c,h,JSON.stringify(['hair',NATIVE_HAIR_REVISION,look.hair,look.hairColor,d,pass,sway])),base=look.hairColor||'#593923';
+ const r=pen(c,h,JSON.stringify(['hair',NATIVE_HAIR_REVISION,look.hair,look.hairColor,d,pass,sway,compact])),base=look.hairColor||'#593923';
  if(r.cached)return r.flush();
- const colors=[mix(base,'#211e29',.48),mix(base,'#382b2d',.24),base,mix(base,'#edb981',.3)];
+ const colors=compact&&base.toLowerCase()==='#593923'?['#38251f','#43291f','#603b29','#805139']:
+  [mix(base,'#211e29',.48),mix(base,'#382b2d',.24),base,mix(base,'#edb981',.3)];
  const back=d>=3&&d<=5;
+ const curls=compact&&['curls','afro','fiddler_curls','salt_ringlets'].includes(look.hair);
+ const curlPatches=curls?curlLight[d===0?0:back?2:1]:null;
  const shapes=pass==='rear'?(back?[]:drawing.rear):[...(back?drawing.rear:[]),...drawing.front,...drawing.crown];
  const contains=(points,x,y)=>{let hit=false;for(let i=0,j=points.length-1;i<points.length;j=i++){const a=points[i],b=points[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])hit=!hit;}return hit;};
  const inside=(x,y)=>shapes.some(points=>contains(points,x,y));
@@ -95,16 +111,22 @@ export function drawNativeHair(c,h,look,d,frame=0,action='idle',pass='front'){
   if(!inside(x+.25,y+.25))continue;
   const edge=[[-.5,0],[.5,0],[0,-.5],[0,.5]].some(([dx,dy])=>!inside(x+.25+dx,y+.25+dy));
   // One swept highlight mass and one temple shadow, no strand stripes.
-  const crownLight=y>-5.8&&y<-3.5&&x>-3.5+(y+5)*.12&&x<1.8+(y+5)*.72;
+  const crownY=y+(compact?.85:0);
+  const highlightX=compact&&d>4?-x:x;
+  const crownLight=curlPatches
+    ?curlPatches.some(([left,top,w,h])=>highlightX>=left&&highlightX<left+w&&crownY>=top&&crownY<top+h)
+    :crownY>-5.8&&crownY<-3.5&&highlightX>-3.5+(crownY+5)*.12&&highlightX<1.8+(crownY+5)*.72;
   const flow=['bob','long','waves','locs'].includes(look.hair)&&y>-.5&&y<(look.hair==='bob'?3:7)&&x>(back?-3.5:-5)&&x<(back?-1.5:-4);
   const groove=look.hair==='locs'&&back&&y>0&&y<7&&[-2,1,3.5].some(a=>Math.abs(x-a)<.3);
   r(x,y,.5,.5,colors[edge?0:crownLight||flow?3:groove||x>2||y>3?1:2]);
  }
  for(const detail of drawing.details)if(pass==='rear'?!back&&!detail.front:back||detail.front){
+  if(detail.type==='coil'){r(detail.x-1.5,detail.y-2,2,.5,colors[3]);r(detail.x+.5,detail.y-1.5,.5,2,colors[1]);r(detail.x-1,detail.y+.5,2,.5,colors[3]);}
+  if(detail.type==='ringlet')for(let i=0;i<3;i++)r(detail.x-.5,detail.y+1+i*3,1.5,.5,colors[3]);
   if(detail.type==='tie')r(detail.x-1,detail.y,2,.5,'#bc935c');
   if(detail.type==='braid')for(let n=0;n<3;n++)r(detail.x+(n%2?.0:-.5),detail.y+n*2,1,.5,colors[3]);
  }
- if(look.hair==='topknot'&&pass==='front')r(-1,-6.5,2,.5,'#bc935c');
+ if(look.hair==='topknot'&&pass==='front'&&!compact)r(-1,-6.5,2,.5,'#bc935c');
  return r.flush();
 }
 

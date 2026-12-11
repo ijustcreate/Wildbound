@@ -1,3 +1,4 @@
+import {openWorldChest} from './world-chest.mjs';
 import {emitGameplayFx} from './gameplay-fx.mjs';
 import {dropIceRecipe} from './ice-crafting.mjs';
 import {drawStarterChest} from './starter-chest.mjs';
@@ -47,20 +48,18 @@ export function seedSupplyChests(g, force=false) {
 }
 export function openSupplyChest(g,p){
  if(p.room||p.hp<=0)return false;
- const chest=(g.supplyChests||[]).filter(c=>!c.opened&&Math.hypot(c.x-p.x,c.y-p.y)<60).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0];
+ const chest=(g.supplyChests||[]).filter(c=>!c.broken&&Math.hypot(c.x-p.x,c.y-p.y)<60).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0];
  if(!chest)return false;
  const top=supplyChestShape(chest);
  if((p.groundHeight||0)>=top.height-1&&p.x>=top.x&&p.x<=top.x+top.w&&p.y>=top.y&&p.y<=top.y+top.h){
   const dx=Math.abs(p.faceX||0)>=Math.abs(p.faceY||0)?Math.sign(p.faceX||1):0,dy=dx?0:Math.sign(p.faceY||1);
   p.x+=dx*26;p.y+=dy*26;p.groundHeight=0;p.jumpHeight=0;p.jumpVelocity=0;
  }
+ if(!chest.loot)chest.loot=chest.opened?[]:[{type:'empty_jar',qty:1},{type:'potion',qty:chest.potions||1},...(chest.reward?[{type:chest.reward,qty:1}]:[])];
  chest.opened=true;
  emitGameplayFx(g,'chest',chest);
- g.dropLoot(chest.x+20,chest.y+26,'empty_jar',1,chest.name,true);
- dropIceRecipe(g,p,chest.x,chest.y+25);
- g.dropLoot(chest.x-12,chest.y+20,'potion',chest.potions,chest.name,true);
- if(chest.reward)g.dropLoot(chest.x+15,chest.y+20,chest.reward,1,chest.name,true);
- g.onSound('chestOpen',chest);g.message(chest.name+' opened. Collect the supplies with Interact.');g.persist();return true;
+ openWorldChest(g,p,{kind:'supply',index:g.supplyChests.indexOf(chest)},chest.name||'Supply chest');
+ g.onSound('chestOpen',chest);g.persist();return true;
 }
 export function drawSupplyChest(c,g,a){
  if(a.broken){c.save();for(const p of a.debris||[]){c.fillStyle=p.color;c.fillRect(p.x,p.y,p.w,p.h);}c.restore();return;}
@@ -75,7 +74,7 @@ export function drawSupplyChest(c,g,a){
    c.fillStyle='#b69259';c.fillRect(-44,lid+2,88,4);c.fillStyle='#ddc087';c.fillRect(-34,lid,68,4);c.fillRect(-12,lid-2,36,3);
   }c.restore();
  }
- if(!a.opened&&g.players.some(p=>!p.room&&p.hp>0&&Math.hypot(p.x-a.x,p.y-a.y)<70)){
+ if(!a.broken&&g.players.some(p=>!p.room&&p.hp>0&&Math.hypot(p.x-a.x,p.y-a.y)<70)){
   const text=(a.name||'Supplies')+' · '+(g.controlLabels?.interact||'E / Y');c.font='9px sans-serif';c.textAlign='center';const w=c.measureText(text).width;c.fillStyle='#102c25ed';c.fillRect(-w/2-5,-31,w+10,15);c.fillStyle='#fff0c9';c.fillText(text,0,-20);
  }c.restore();drawChestCritter(c,a,g.time||0);
 }

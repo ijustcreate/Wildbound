@@ -104,16 +104,24 @@ test('routing has a bounded media pool and stale play promises cannot revive rel
 });
 test('preview, ducking, zero volume and resume preserve the mix and do not restart tracks',async()=>{
  const f=mediaFactory(),m=new AdaptiveMusic(f.create);m.setPair(levelMusicPair('house'));m.resume();await settle();fade(m,{});
- fade(m,{preview:true,duck:.4});assert.ok(f.made[0].volume<.025);
+ m.update({enabled:true,volume:.4,preview:true},0);
+ assert.ok(f.made.every(a=>a.volume===0),'Preview immediately silences every soundtrack voice');
+ fade(m,{preview:true,duck:.4});assert.ok(f.made.every(a=>a.volume===0));
  m.update({enabled:true,volume:0});assert.ok(f.made.every(a=>a.paused&&a.volume===0));
  fade(m,{});await settle();assert.ok(f.made[0].volume>.39);assert.equal(f.made[0].currentTime,17);
 });
 const param=()=>({value:0,setTargetAtTime(){},setValueAtTime(){},linearRampToValueAtTime(){}});
 const node=()=>({gain:param(),pan:param(),connect(){},disconnect(){}});
 function fakeAudio(){
- const a=new GameAudio();a.unlocked=true;a.ctx={currentTime:1,createBufferSource(){return {...node(),playbackRate:param(),start(){this.started=true;},stop(t){if(t==null)this.stopped=true;}};},createGain:node,createStereoPanner:node};
+ const a=new GameAudio();a.unlocked=true;a.ctx={currentTime:1,createBufferSource(){return {...node(),playbackRate:param(),start(){this.started=true;},stop(t){if(t==null)this.stopped=true;}};},createGain:node,createStereoPanner:node,suspend(){this.suspended=true;return Promise.resolve();},resume(){this.suspended=false;return Promise.resolve();}};
  a.buses={sfx:node(),ui:node(),ambience:node()};a.listeners=[{x:100,y:100,hp:100}];a.buffer=async()=>({duration:1});return a;
 }
+test('hidden pages stop every Wildbound audio path and can resume on return',async()=>{
+ const a=fakeAudio();await a.play('grass',{x:100,y:100});assert.equal(a.voices.size,1);
+ a.suspend();assert.equal(a.pageActive,false);assert.equal(a.voices.size,0);assert.equal(a.ctx.suspended,true);
+ a.update(world(),true);assert.equal(a.voices.size,0);
+ a.resume();assert.equal(a.pageActive,true);assert.equal(a.ctx.suspended,false);
+});
 test('all effects and creature cues use available CC0 recordings with distinct mix priorities',()=>{
  for(const file of SOUND_FILES)assert.ok(existsSync(new URL(file,root)),file);
  assert.ok(CUES.hurt.priority>CUES.attack.priority);assert.ok(CUES.attack.priority>CUES.grass.priority);

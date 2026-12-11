@@ -143,15 +143,18 @@ test("Traps capture creatures and remove them after a delay", () => {
   assert.equal(g.enemies.length, 0);
   assert.equal(g.cleared, 1);
 });
-test("Reviving needs a nearby living player holding interact", () => {
+test("Reviving needs a nearby living player holding the resurrection button for three seconds", () => {
   const g = game();
   g.players[0].hp = 0;
   g.players[1].x = g.players[0].x + 20;
   g.players[1].y = g.players[0].y;
   tick(g, 1);
   assert.equal(g.players[0].hp, 0);
-  tick(g, 1.8, { "pad:0": { interact: true } });
-  assert.equal(g.players[0].hp, 55);
+  const hold = { "pad:0": { interact: true, resurrect: true } };
+  tick(g, 1.8, hold);
+  assert.equal(g.players[0].hp, 0);
+  tick(g, 1.25, hold);
+  assert.equal(g.players[0].hp, g.players[0].maxHp);
 });
 test("All players down ends expedition", () => {
   const g = game();

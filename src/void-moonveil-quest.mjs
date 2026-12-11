@@ -1,5 +1,6 @@
+import {summonedSlotOccupied} from './pet-limits.mjs';
 import {FOSSIL_HOLLOW,NOSE,CAMP,hollowArtSubjects,drawHollowArt,insideRibs} from './fossil-hollow-art.mjs';
-import {drawCampsite,campsitePrompt,interactCampsite} from './wild-campsite.mjs';
+import {drawCampsite,campsiteSubjects,campsitePrompt,interactCampsite} from './wild-campsite.mjs';
 import {expeditionReality as inTwilightReality,expeditionRoom} from './expedition-player-layers.mjs';
 import {ITEMS,give,take} from './items.mjs';
 import {actionInputLabel} from './action-prompts.mjs';
@@ -50,12 +51,12 @@ export function fossilHollowSubjects(g,b,view,viewers,dt){
  const living=!!t.activeTwilightReality;
  const target=living?g.players.filter(p=>surface(g,p)&&inTwilightReality(g,p)).sort((a,b)=>distance(a,NOSE)-distance(b,NOSE))[0]:null;
  const parts=hollowArtSubjects(living,state(t),t.time,target,view,viewers,dt);
- if(!living)parts.push({depth:CAMP.y-14,part:'camp',fossilHollow:true});
+ if(!living)parts.push(...campsiteSubjects(camp(t)).map(subject=>({...subject,part:'camp',fossilHollow:true})));
  return [...hollowBorder,...parts];
 }
 export function drawFossilHollow(c,g,time,subject){
  const t=g.trainTest;
- if(subject.part==='camp'){drawCampsite(c,camp(t),time,g,false);return;}
+ if(subject.part==='camp'){drawCampsite(c,camp(t),time,g,false,subject.campPart,subject.index);return;}
  drawHollowArt(c,subject,time);
 }
 export function voidMoonveilPrompt(g,p){
@@ -150,6 +151,7 @@ export function voidMoonveilKill(g,actor){
 }
 export function useVoidCrystal(g,p){
  if(p.hunterPet){if(p.hunterPet.voidFamiliar){p.hunterPet=null;g.message?.('The young Moonveil Cat returns to its crystal.');g.persist?.();return true;}return false;}
+ if(summonedSlotOccupied(g,p))return false;
  const pet={id:g.nextId++,kind:'graveyard_cat',runeboundCat:true,voidFamiliar:true,name:'Moonveil Kit',owner:p.id,ownerProfileId:p.profileId,
   x:p.x-24,y:p.y+24,hp:90,maxHp:90,speed:128,damage:14,state:'idle',faction:'ally',hunterPet:true,moving:false,step:0,faceX:p.faceX||0,faceY:p.faceY||1,cooldown:0,equipment:{},inventory:[]};
  p.hunterPet=pet;g.message?.(`The ${ITEMS.void_crystal.name} opens. Your Moonveil Kit follows you.`);g.onSound?.('magic',p);g.persist?.();return true;

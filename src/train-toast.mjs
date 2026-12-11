@@ -1,4 +1,4 @@
-import { recordPlayHud } from './play-hud-bounds.mjs';
+import { recordPlayHud, portraitTouchHudBottom } from './play-hud-bounds.mjs';
 
 const lineHeight = 11;
 const paddingX = 9;
@@ -58,9 +58,14 @@ export function drawTrainToast(renderer, w, h, message, pane = { x:0, y:0, w, h 
   const paneBottom = pane.y + pane.h;
   const bottomInset = paneBottom >= h - 2 ? 29 : 12;
   let placed;
-  for (let bottom = Math.floor(paneBottom - bottomInset); bottom > pane.y + 20 && !placed; bottom -= 8) {
+  const portraitTop = pane.x === 0 && pane.y === 0 && pane.w === w && pane.h === h
+    ? portraitTouchHudBottom(renderer, h) : null;
+  const start = portraitTop === null ? Math.floor(paneBottom - bottomInset) : portraitTop;
+  for (let cursor = start; !placed && (portraitTop === null ? cursor > pane.y + 20 : cursor < paneBottom - bottomInset); cursor += portraitTop === null ? -8 : 8) {
     for (const size of sizes) {
-      const y = bottom - size.height;
+      const y = portraitTop === null ? cursor - size.height : cursor;
+      const bottom = y + size.height;
+      if (bottom > paneBottom - bottomInset) continue;
       if (y < pane.y + 7) continue;
       const topSpan = horizontalSpan(pane, y), bottomSpan = horizontalSpan(pane, bottom);
       const left = Math.max(topSpan[0], bottomSpan[0]), right = Math.min(topSpan[1], bottomSpan[1]);

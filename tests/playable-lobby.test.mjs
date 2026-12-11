@@ -16,7 +16,7 @@ test('Switch Pro controllers use Nintendo face-button labels',()=>{
   assert.deepEqual([controllerButtonNames(pad)[0],controllerButtonNames(pad)[1]],['B','A']);
 });
 
-test('Expedition menu Confirm and Back follow physical Xbox and Nintendo face buttons',()=>{
+test('Expedition menu uses the labeled A and B buttons on Xbox and Nintendo',()=>{
   for(const [id,confirm,back] of [
     ['Xbox Wireless Controller',0,1],
     ['Nintendo Co., Ltd. Pro Controller (057e/2009)',1,0],
@@ -30,7 +30,7 @@ test('Expedition menu Confirm and Back follow physical Xbox and Nintendo face bu
     assert.equal(actions.at(-1).accept,true,`${controllerFamily(pad)} A confirms the selected map`);
     assert.equal(actions.at(-1).back,false);
     pad.buttons[confirm].pressed=false;pad.buttons[back].pressed=true;lobby.controller(pad,[]);
-    assert.equal(actions.at(-1).back,true,`${controllerFamily(pad)} B backs out of the map menu`);
+    assert.equal(actions.at(-1).back,true,`${controllerFamily(pad)} B invokes save and close`);
     assert.equal(actions.at(-1).accept,false);
   }
 });

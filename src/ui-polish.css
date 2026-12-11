@@ -111,7 +111,6 @@ body:has(#settings-dialog[open]) #settings-button{visibility:hidden}
 }
 .lobby-player-panel .lobby-level{display:inline-block;margin-left:8px;font:12px system-ui,sans-serif;letter-spacing:.06em;color:#405448}
 .lobby-player-panel.creation-menu{width:min(540px,calc(100vw - 20px))}
-.game-debug-console .debug-tools {align-items:end;gap:10px;}
 :is(.hero-panel:not(.npc-dialogue-session),#pause-dialog,#settings-dialog,#info-dialog,#victory-results,#field-kit-dialog) :is(.hero-panel-close,.close-icon,.dialog-close) {background-size:contain!important;aspect-ratio:1;flex:none;}
 .hero-panel canvas {image-rendering:pixelated;}
 /* A minimum icon area prevents labels from consuming the whole gear cell. */
@@ -405,3 +404,36 @@ html,body,body * {scrollbar-width:none!important;scrollbar-gutter:auto!important
 .map-choice-tooltip[popover] strong,.map-choice-tooltip[popover] span{display:block}.map-choice-tooltip[popover] strong{margin-bottom:4px;color:#ffe4a6;font-weight:700;}
 @media(max-height:550px){.lobby-player-panel.map-menu .map-choices .map-choice-icon{width:40px!important;height:40px!important;flex-basis:40px;}.lobby-player-panel.map-menu .map-choices{grid-auto-rows:minmax(42px,1fr);}.lobby-player-panel.map-menu{gap:4px;}}
 
+
+/* Shared chest order and touch-sized grids, including reward containers. */
+.hero-panel.inventory-redesign.chest-redesign>.storage-containers {
+ display:flex!important;flex-direction:column!important;gap:6px!important;overflow:auto!important;
+}
+.hero-panel.chest-redesign .storage-container {flex:none!important;height:auto!important;padding:4px!important;gap:4px!important;overflow:visible!important;}
+.hero-panel.chest-redesign .storage-slots {
+ flex:none!important;justify-content:center;gap:3px!important;
+ grid-template-columns:repeat(8,var(--starter-cell,36px))!important;
+ grid-template-rows:repeat(3,var(--starter-cell,36px))!important;
+}
+.hero-panel.chest-redesign .storage-slots[data-container=pack] {grid-template-rows:repeat(4,var(--starter-cell,36px))!important;}
+.hero-panel :is(.storage-slots,.item-grid) button[data-mode] {touch-action:none;}
+.inventory-drag-ghost {position:fixed;width:48px;height:48px;transform:translate(-50%,-60%);pointer-events:none;z-index:100000;image-rendering:pixelated;filter:drop-shadow(0 3px 4px #0009);}
+.hero-panel :is(.storage-slots,.item-grid) button.drop-target {outline:2px solid #ffe8a4!important;outline-offset:-2px;}
+/* Rarity lives behind the artwork, with no underlining strip. */
+.hero-panel :is(.storage-slots,.item-grid,.paper-doll) button[data-rarity] {
+ isolation:isolate;border-bottom-width:1px!important;border-bottom-color:#6f7d58!important;
+}
+.hero-panel :is(.storage-slots,.item-grid,.paper-doll) button[data-rarity]:not(.empty-slot)::after {
+ content:''!important;position:absolute!important;inset:8%!important;width:auto!important;height:auto!important;
+ border:0!important;border-radius:50%;background:radial-gradient(ellipse,var(--rarity,#b7b4a7) 0%,transparent 70%)!important;
+ opacity:.2;pointer-events:none;z-index:-1;
+}
+.hero-panel :is(.storage-slots,.item-grid,.paper-doll) button[data-rarity].selected:not(.empty-slot)::after {animation:inventory-rarity-pulse 1.8s ease-in-out infinite;}
+@keyframes inventory-rarity-pulse {0%,100%{opacity:.2;transform:scale(.94)}50%{opacity:.34;transform:scale(1.04)}}
+@media(prefers-reduced-motion:reduce){.hero-panel button[data-rarity].selected::after {animation:none!important;opacity:.28!important;}}
+
+/* Reserve a full header row for the close control, including touch hit area. */
+#hero-overlays .hero-panel.chest-redesign,
+#hero-overlays .hero-panel.chest-redesign.starter-chest-session {grid-template-rows:44px minmax(0,1fr) auto!important;}
+#hero-overlays .hero-panel.chest-redesign>header {box-sizing:border-box;height:44px!important;min-height:44px!important;max-height:44px!important;padding-right:48px!important;}
+#hero-overlays .hero-panel.chest-redesign>[data-action=close] {top:8px!important;right:8px!important;width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;max-height:44px!important;margin:0!important;padding:0!important;background-size:28px 28px!important;}

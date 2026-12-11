@@ -11,6 +11,7 @@ import {controllerButtonNames} from './controls.mjs';
 import {actionInputLabel} from './action-prompts.mjs';
 import {PitchCrowd} from './quidditch-spectators.mjs';
 import {drawManaWardSparkles} from './diagon-garden-ward-art.mjs';
+import {recordPlayHud,touchHudClearance} from './play-hud-bounds.mjs';
 
 const BALL_ACTIONS=new Set(['THROW QUAFFLE','STEAL QUAFFLE','STEAL SNITCH','CATCH SNITCH','CATCH QUAFFLE','SWAT BLUDGER']);
 const ballButton=p=>p.device==='keyboard'?'X':controllerButtonNames(p.controllerFamily||'generic')[2];
@@ -87,7 +88,10 @@ export function drawQuidditchScene(renderer,g,w,h,bounds){
  for(const item of world.sort((a,b)=>a.depth-b.depth))item.paint();
  c.restore();
  drawTwilightWorld(renderer,g,w,h);
- drawQuidditchScoreboard(c,match,w,h);
+ const footer=h-7-touchHudClearance(renderer,h);
+ const score=drawQuidditchScoreboard(c,match,w,footer,0);
+ if(score)recordPlayHud(renderer,score.x,score.y,score.width,score.height,'quidditch-score');
+ const promptBottom=score?.y??footer;
  const local=g.players.filter(p=>!renderer.cameraOwnerIds?.length||renderer.cameraOwnerIds.includes(p.id));
  const actions=local.filter(p=>p.hp>0&&!p.ui&&!p.room).map(player=>({
   player,action:quidditchScenePrompt(g,player),check:match?quidditchCheckPrompt(match,player,g.players):'',
@@ -102,7 +106,7 @@ export function drawQuidditchScene(renderer,g,w,h,bounds){
   c.save();c.textAlign='center';c.font='600 13px system-ui';
   c.strokeStyle='#142823';c.lineWidth=4;c.fillStyle='#e9e0bd';
   for(const [index,prompt] of prompts.entries()){
-   const y=h-34-(prompts.length-1-index)*17;
+   const y=promptBottom-28-(prompts.length-1-index)*17;
    c.strokeText(prompt,w/2,y);c.fillText(prompt,w/2,y);
   }
   c.restore();
@@ -113,7 +117,7 @@ export function drawQuidditchScene(renderer,g,w,h,bounds){
   const dash=actionInputLabel(g,viewer,'dodge');
   const help=keyboard?'X play ball · J rise · K descend · '+dash+' dash · C dismount':buttons[2]+' play ball · '+actionInputLabel(g,viewer,'jump')+' rise · D-pad ↓ descend · '+dash+' dash · '+actionInputLabel(g,viewer,'loot')+' dismount';
   c.save();c.textAlign='center';c.font='11px system-ui';c.strokeStyle='#162722';c.lineWidth=3;
-  c.strokeText(help,w/2,h-16);c.fillStyle='#e5ddbd';c.fillText(help,w/2,h-16);c.restore();
+  c.strokeText(help,w/2,promptBottom-10);c.fillStyle='#e5ddbd';c.fillText(help,w/2,promptBottom-10);c.restore();
  }
  drawPortalFlash(c,g,w,h,renderer.cameraOwnerIds);
 }

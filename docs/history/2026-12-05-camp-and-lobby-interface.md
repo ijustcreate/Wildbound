@@ -1,0 +1,11 @@
+# Camp and lobby interface
+
+The Expedition picker now offers Wildbound (the Homestead adventure), Classic and The Wilds. The shared Ready to begin panel uses the Camp wood frame and illustrated Expedition controls. The difficulty totem uses short bullets with space for its locked-mode message. The player card has a double border and keeps the companion's health beneath the explorer. The redundant lobby companion strip was removed.
+
+Camp Settings has Gameplay, Display, Sound and Controls. Pausing opens Gameplay and shows the active controller family's bumper labels. Display groups the World Grid controls under a collapsible heading and uses standard render resolution. Gameplay omits the requested save, resume, Wilds and Worlds shortcuts. Save and return to lobby flushes progress before reopening the lobby with the same local character and controller selections. The developer console groups tools by function and omits its railway preview, Wild Lands preview and debug-world return actions.
+
+The lobby fireplace has a stone mantel cap and separate collision for its jambs and back. The opening remains clear for a centered kick. Existing Floo entry and goal feedback share the same placement.
+
+Source on `Wildbound_worlds` at `bbfb9f783e6b0df790e82644dd0acf1288bdbfc5` with local modifications. The focused unit suite passed 44 checks. Muted Electron passed 207 checks, including Xbox and Switch navigation, compact tab clearance, lobby return with both selected players, and the four-player ready check. Controller input was simulated. The broader game-feel check reached the Homestead and stopped at its empty discovery-map assertion. Native-sized captures are in `test-output/camp-navigation`.
+
+Desktop build `1.2.355` is at `dist/1.2.355/Wildbound-win32-x64/Wildbound.exe`. The `Wildbound (alpha_v0.1) [1.2.355]` shortcut targets this checkout's `Play Wildbound.cmd` with `-BuildDirectory "dist\1.2.355\Wildbound-win32-x64"` and opens the normal save profile. The launcher returned the same build. All 207 checks also passed against the packaged resources, and 16 runtime file hashes matched source. The packaged executable booted to the lobby with audio muted. The first boot attempt with forced software rendering timed out. The standard rendering retry passed.

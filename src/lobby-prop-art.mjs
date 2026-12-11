@@ -3,6 +3,7 @@
 import {LOBBY_BELL_SECOND_STRIKE} from './lobby-bell-sound.mjs';
 import {drawFlooFlame} from './floo-art.mjs';
 import {drawLobbyActorShadow, drawLobbyCastShadow, drawLobbyFootShadows} from './lobby-lighting.mjs';
+import {LOBBY_FIREPLACE_BODY_HALF_WIDTH,LOBBY_FIREPLACE_FRONT} from './lobby-fireplace-ball.mjs';
 
 export const LOBBY_PROP_ART_BOUNDS = Object.freeze({
   environment: Object.freeze({ x: -47, y: -35, w: 94, h: 65 }),
@@ -110,8 +111,9 @@ export function drawLobbyDeskBell(c, o, ringAge) {
 
 export function drawLobbyFireplace(c, goal, goalTime, lit = false, time = 0) {
   at(c, goal, () => {
+    const body = LOBBY_FIREPLACE_BODY_HALF_WIDTH;
     rect(c, '#29292288', -38, -1, 80, 8);
-    rect(c, P.ink, -35, -48, 70, 49);
+    rect(c, P.ink, -body, -48, body * 2, 48 + LOBBY_FIREPLACE_FRONT);
     rect(c, '#625146', -33, -46, 66, 45);
     for (const y of [-39, -29, -19, -9]) {
       rect(c, '#493c36', -32, y, 64, 1);
@@ -119,7 +121,7 @@ export function drawLobbyFireplace(c, goal, goalTime, lit = false, time = 0) {
       rect(c, '#493c36', y % 3 === 0 ? -24 : 25, y + 1, 1, 8);
     }
     rect(c, '#392f2b', -24, -34, 48, 32);
-    rect(c, '#252721', -20, -31, 40, 29);
+    rect(c, '#252721', -goal.halfWidth, -31, goal.halfWidth * 2, 29);
     if (lit) {
       rect(c, '#50372b', -18, -17, 36, 15);
       rect(c, '#7f4b30', -13, -6, 26, 2);
@@ -127,9 +129,13 @@ export function drawLobbyFireplace(c, goal, goalTime, lit = false, time = 0) {
     }
     rect(c, '#68564a', -26, -32, 4, 29);
     rect(c, '#4e4038', 22, -32, 4, 29);
-    rect(c, P.ink, -38, -51, 76, 7);
-    rect(c, '#ae8c70', -37, -51, 74, 2);
-    rect(c, '#746055', -37, -49, 74, 3);
+    rect(c, '#292922', -40, -59, 80, 14);
+    rect(c, '#867363', -37, -58, 74, 8);
+    rect(c, '#a28b75', -36, -57, 72, 2);
+    rect(c, '#6e5b50', -14, -55, 2, 5);
+    rect(c, '#6e5b50', 20, -55, 2, 5);
+    rect(c, '#af9179', -39, -51, 78, 2);
+    rect(c, '#746055', -39, -49, 78, 3);
     rect(c, '#544239', -37, -4, 74, 6);
     rect(c, '#a58367', -35, -4, 70, 2);
     const metal = goalTime > 0 ? '#efbd60' : lit ? '#9a754f' : '#776858';

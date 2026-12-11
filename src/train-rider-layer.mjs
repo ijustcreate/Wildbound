@@ -89,6 +89,9 @@ function makeSurface(size){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=size;
  return canvas;
 }
+// Combine these small actor crops in memory before submitting the finished
+// sprite to the scene. Nested accelerated canvases can stall on each copy.
+function layerContext(canvas){return canvas.getContext('2d',{willReadFrequently:true});}
 function maskCache(renderer,design){
  let cache=masks.get(renderer);
  if(!cache||cache.design!==design){cache={design,images:new Map(),probes:new Map(),bytes:0};masks.set(renderer,cache);}
@@ -103,7 +106,7 @@ function riderMatte(cache,key,size,maker){
   return null;
  }
  const tint=makeSurface(size),mask=makeSurface(size),bytes=size*size*8;
- maker(tint.getContext('2d'),mask.getContext('2d'));
+ maker(layerContext(tint),layerContext(mask));
  while(cache.images.size&&cache.bytes+bytes>MASK_BUDGET){const id=cache.images.keys().next().value;cache.bytes-=cache.images.get(id).bytes;cache.images.delete(id);}
  const image={tint,mask,bytes};cache.images.set(key,image);cache.bytes+=bytes;
  return image;
@@ -165,7 +168,7 @@ export function drawTrainRiderLayer(ctx,renderer,actor,occluders,paint){
  let layers=surfaces.get(renderer);
  if(!layers){layers=new Map();surfaces.set(renderer,layers);}
  let layer=layers.get(size);
- if(!layer){const canvas=makeSurface(size),mask=makeSurface(size);layer={canvas,ctx:canvas.getContext('2d'),mask,maskCtx:mask.getContext('2d')};layers.set(size,layer);}
+ if(!layer){const canvas=makeSurface(size),mask=makeSurface(size);layer={canvas,ctx:layerContext(canvas),mask,maskCtx:layerContext(mask)};layers.set(size,layer);}
  const c=layer.ctx,m=layer.maskCtx,elevation=actor.jumpHeight||actor.groundHeight||0,left=Math.floor(actor.x)-size/2,top=Math.floor(actor.y-elevation)-above;
  const own=actor.trainRide&&!actor.trainRide.gangway&&!elevation&&occluders.find(({car,options})=>
   car.index===actor.trainRide.car&&(!car.service||car.service===actor.trainRide.service)&&options.occlusionFrame?.closedRoof);

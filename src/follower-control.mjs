@@ -3,15 +3,15 @@ import {ensureSkeletonEquipment} from './skeleton-equipment.mjs';
 import {CONTROLLED_WATER_FIELDS} from './controlled-water.mjs';
 import {updateAnacondaBody} from './anaconda-body.mjs';
 import {creatureEgg} from './stationary-creatures.mjs';
-import {actorRadius,navigateEnemy} from './navigation.mjs';
+import {actorRadius,navigateEnemy,segmentOpen} from './navigation.mjs';
 import {activeScoobyPet} from './scooby-pet.mjs';
 
 const heroFollowActors=new WeakMap();
 const FOLLOW_SPEED=145;
 const FOLLOW_DISTANCE=56;
-const ESCAPE_TURNS=[0,Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2,Math.PI];
+const ESCAPE_TURNS=[0,Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2,3*Math.PI/4,-3*Math.PI/4,Math.PI];
 
-function separationDirection(game,actor,follower,dx,dy,distance,spacing){
+function followTarget(game,actor,follower,dx,dy,distance,spacing,separating){
   let x=dx/(distance||1),y=dy/(distance||1);
   if(distance<=.01){
     // Make room on the creature's shoulder when both actors occupy one point.
@@ -19,13 +19,18 @@ function separationDirection(game,actor,follower,dx,dy,distance,spacing){
     x=length?(-.6*faceX+.8*faceY)/length:1;
     y=(-.6*faceY-.8*faceX)/(length||1);
   }
-  const radius=actorRadius(actor);
+  const target={x:follower.x+x*spacing,y:follower.y+y*spacing};
+  const blocked=(px,py)=>game.blocked?.(px,py,actorRadius(actor),false,true,false,0,0,false,actor);
+  if(!separating&&!blocked(target.x,target.y))return target;
+  let detour;
   for(const angle of ESCAPE_TURNS){
     const cos=Math.cos(angle),sin=Math.sin(angle),tx=x*cos-y*sin,ty=x*sin+y*cos;
-    if(!game.blocked?.(actor.x+tx*radius,actor.y+ty*radius,radius,false,true)&&
-       !game.blocked?.(follower.x+tx*spacing,follower.y+ty*spacing,radius,false,true))return {x:tx,y:ty};
+    const point={x:follower.x+tx*spacing,y:follower.y+ty*spacing};
+    if(blocked(point.x,point.y))continue;
+    detour??=point;
+    if(segmentOpen(actor,point,blocked))return point;
   }
-  return {x,y};
+  return detour||target;
 }
 
 export function followControlledUnit(game,player,follower,dt){
@@ -40,19 +45,19 @@ export function followControlledUnit(game,player,follower,dt){
   const dx=pet.x-follower.x,dy=pet.y-follower.y,distance=Math.hypot(dx,dy);
   const clearance=Math.max(32,actorRadius(follower)+actorRadius(actor)+8);
   const spacing=Math.max(FOLLOW_DISTANCE,clearance+16);
-  if(actor.leader!==follower){actor.leader=follower;actor.following=false;actor.separation=null;}
+  if(actor.leader!==follower){actor.leader=follower;actor.following=false;actor.separating=false;}
+  actor.leaderClearance=clearance;
   if(distance>spacing+24)actor.following=true;
   if(distance<=spacing+.01)actor.following=false;
-  if(distance>=spacing-1)actor.separation=null;
-  if(distance<clearance)actor.separation ||= separationDirection(game,actor,follower,dx,dy,distance,spacing);
-  if(actor.following||actor.separation){
-    const direction=actor.separation||{x:dx/distance,y:dy/distance};
-    const target={x:follower.x+direction.x*spacing,y:follower.y+direction.y*spacing};
+  if(distance>=spacing-1)actor.separating=false;
+  if(distance<clearance)actor.separating=true;
+  if(actor.following||actor.separating){
+    const target=followTarget(game,actor,follower,dx,dy,distance,spacing,actor.separating);
     if(game.moveActor&&game.blocked)navigateEnemy(game,actor,target,elapsed);
     else{
       const x=target.x-pet.x,y=target.y-pet.y,d=Math.hypot(x,y);
       const travel=Math.min(d,FOLLOW_SPEED*elapsed)/(d||1);
-      if(!game.blocked?.(actor.x+x*travel,actor.y+y*travel,actorRadius(actor))){actor.x+=x*travel;actor.y+=y*travel;}
+      if(!game.blocked?.(actor.x+x*travel,actor.y+y*travel,actorRadius(actor),false,true,false,0)){actor.x+=x*travel;actor.y+=y*travel;}
     }
     const movedX=actor.x-pet.x,movedY=actor.y-pet.y,travel=Math.hypot(movedX,movedY);
     if(travel>.01){pet.x=actor.x;pet.y=actor.y;pet.faceX=movedX/travel;pet.faceY=movedY/travel;pet.moving=true;pet.walking=true;pet.step=(pet.step||0)+travel*.13;pet.locomotionSpeed=travel/elapsed;}

@@ -6,6 +6,7 @@ const materials={
  ice:['#adc1c6','#c2d6dc','#d9e9eb'],
  graveyard:['#354b43','#43584c','#53654e'],
  swamp:['#414e37','#506344','#5c7050'],
+ beach:['#b3a47a','#c5b78b','#d3c698'],
 };
 const roads=['#827357','#8c7c5f','#96856a','#a19170'];
 const RGB=new Map();
@@ -40,16 +41,19 @@ export function paintWildTerrainTransition(c,x,y,originX,originY,scale,kindAt){
   const v=clamp(Math.floor((noise*.75+grain*.25)*3),0,2);
   let color,opacity;
   if(border){
+   // World-space noise keeps adjacent tiles and streamed chunks continuous.
    const dx=clamp((px+18+(noise-.5)*13)/32,0,1.999),dy=clamp((py+18+(noise-.5)*13)/32,0,1.999);
    const ix=Math.floor(dx),iy=Math.floor(dy),u=dx-ix,t=dy-iy,k=iy*3+ix;
    const area=[kinds[k],kinds[k+1],kinds[k+3],kinds[k+4]],weights=[(1-u)*(1-t),u*(1-t),(1-u)*t,u*t];
-   let red=0,green=0,blue=0,underlay=0;
+   let red=0,green=0,blue=0;const coverage={};
    for(let i=0;i<4;i++){
     const [r,g,b]=RGB.get(materials[area[i]][v]),w=weights[i];
     red+=r*w;green+=g*w;blue+=b*w;
-    if(area[i]===kinds[4])underlay+=w;
+    coverage[area[i]]=(coverage[area[i]]||0)+w;
    }
-   opacity=clamp((1-underlay)*2.65,0,1);
+   // Use the dominant material, not this tile's identity: both sides of a
+   // seam then agree, while the native texture survives away from the edge.
+   opacity=clamp((1-Math.max(...Object.values(coverage)))*4,0,1);
    color=`rgb(${Math.round(red)} ${Math.round(green)} ${Math.round(blue)})`;
   }
   const left=(x+px-originX)/scale,top=(y+py-originY)/scale,pixel=4/scale;

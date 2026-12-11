@@ -48,7 +48,7 @@ export function tickReaper(g,e,players,dt,stats={},beh={}){
   drain.lastHp=e.hp;
   if(drain.age>=REAPER_DRAIN_SECONDS){
    if(t.critter)drainCritter(g,t,Infinity,true);
-   else{damageEnemy(t.a,t.a.hp,'spectral');t.a.hp=0;t.a.hit=.2;if(g.players?.includes(t.a))g.message?.(t.a.name+' was reaped! Stand nearby and hold Interact to revive.');}
+   else{damageEnemy(t.a,t.a.hp,'spectral');t.a.hp=0;t.a.hit=.2;if(g.players?.includes(t.a))g.message?.(t.a.name+' was reaped!');}
    e.hp=e.maxHp;finish(e);g.onSound?.('heal',e);
   }
   return;

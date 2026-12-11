@@ -28,11 +28,13 @@ export function canHitEventTestBoard(game,p){
 
 export function hitEventTestBoard(game,p,events){
  if(!canHitEventTestBoard(game,p)||game.roll||p.attack>0)return false;
- const b=game.eventTestBoard,index=b.nextEvent;
+ const b=game.eventTestBoard;
+ let index=b.nextEvent;
+ while(events[index]?.retired)index++;
  p.attack=p.attackDuration=.34;p.attackClip='punch';p.charge=0;delete p.queuedAttack;
  if(index>=events.length){game.message('Event test complete — respawn the test board in the dev menu to start again.');return true;}
  // Update before spawning: portal events may save from inside spawnEvent.
- b.nextEvent++;b.lastEventName=events[index].name;
+ b.nextEvent=index+1;b.lastEventName=events[index].name;
  if(game.spawnEvent(index,{test:true})===false){
   b.nextEvent=index;game.message('Event test '+(index+1)+' needs a clear spawn site. Clear space and hit again to retry.');
  }else game.message('Event test '+(index+1)+' / '+events.length+' · '+events[index].name);

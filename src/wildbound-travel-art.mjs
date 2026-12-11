@@ -3,6 +3,7 @@ import {beginParticleFrame} from './particles.mjs';
 import {sealSurfaceSize} from './seal-vortex.mjs';
 import {WORLD_TRAVEL_SECONDS,WORLD_TRAVEL_EVENTS,preparedHouseWorldView} from './house-worlds.mjs';
 import {PLAYER_RENDER_SIZE} from './render-settings.mjs';
+import {drawPortalDepartureLabel} from './portal-floor.mjs';
 const smooth=t=>t*t*(3-2*t);
 export function warmWorldTravelArt(r,g){
  const pending=g.houseWorldsEnabled&&g.roll?.resolved&&g.houseWorlds?.pending;
@@ -69,6 +70,7 @@ function drawTravelFrame(c,cache,travel,w,h,g){
   c.save();c.translate(x,y);c.globalAlpha=1-Math.max(0,(amount-.86)/.14);c.rotate(amount*.65);c.scale(scale,scale);c.drawImage(p.image,-48,-85);drawGameplayFx(c,'travel',0,0,travel.elapsed,i,{actor:p.actor,time:g.time,size:PLAYER_RENDER_SIZE},{pixelfx:depart?'arcane/blink-out':'arcane/blink-in',loop:false});c.restore();
  }
  for(let n=2;n>=0;n--){c.strokeStyle=['#fff2c3','#96ebcf','#44948d'][n];c.lineWidth=2;c.beginPath();c.ellipse(cx,cy,14+n*7+Math.sin(travel.elapsed*8)*2,6+n*3,travel.elapsed*.8,0,Math.PI*2);c.stroke();}
+ if(depart)drawPortalDepartureLabel(c,cx,cy,Math.max(30,w-20));
  const title=travel.passage?'The Veil Between Worlds':WORLD_TRAVEL_EVENTS[travel.to].name,boxW=Math.min(w-20,390),boxY=h-64;
  c.fillStyle='#102c27ed';c.fillRect((w-boxW)/2,boxY,boxW,51);c.strokeStyle='#bda66d';c.strokeRect((w-boxW)/2+.5,boxY+.5,boxW-1,50);
  c.textAlign='center';c.fillStyle='#f7e1af';c.font='bold 16px Georgia';c.fillText(title,w/2,boxY+21,boxW-16);

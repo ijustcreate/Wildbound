@@ -1,3 +1,4 @@
+import {withPlayerPoseCache} from './player-motion.mjs';
 import {renderedEnemyActors} from './editor-render-visibility.mjs';
 import {assembleOllivanders,drawOllivandersSubject} from './diagon-wand-shop.mjs';
 import {inTwilightReality} from './twilight-reality.mjs';
@@ -143,6 +144,10 @@ export function drawDiagonAlley(renderer,g,w,h,party=g.players.filter(p=>!p.room
   if(visible(candle.x,candle.y,24,52))objects.push({depth:candle.y+4,paint:()=>drawNocturneWallCandles(c,candle,g.time)});
  const actors=staffed?[...party,...alleyResidentsFor(g)]:party;
  for(const p of actors)if(visible(p.x,p.y,80,100))objects.push({depth:p.y,player:gardenBenchActor(g,p)});
+ for(const a of renderedEnemyActors(g))if(a.allyOwner!=null&&a.hp>0&&!a.room&&!a.controlledBy&&visible(a.x,a.y,80,100))
+  objects.push({depth:a.y,player:a,size:43});
+ for(const a of g.ghosts||[])if((a.pet||a.ritualKill)&&a.owner!=null&&a.hp>0&&!a.room&&!a.controlledBy&&visible(a.x,a.y,80,100))
+  objects.push({depth:a.y,player:a,size:38,spectral:true});
  if(staffed)for(const e of renderedEnemyActors(g))if(e.borginReflection&&(e.hp>0||(e.deathTimer||0)<1.7)&&visible(e.x,e.y,64,85)){
   objects.push({depth:e.y,player:e,size:PLAYER_RENDER_SIZE});
  }
@@ -154,6 +159,7 @@ export function drawDiagonAlley(renderer,g,w,h,party=g.players.filter(p=>!p.room
  const priorLight=renderer.animator.lighting;
  renderer.animator.lighting=lighting;
  try{
+ withPlayerPoseCache(()=>{
  for(const a of objects.sort((a,b)=>a.depth-b.depth)){
   if(a.companion){drawExpeditionCompanion(c,a.companion,g.time,PLAYER_RENDER_SIZE);continue;}
   if(a.paint)a.paint();
@@ -164,7 +170,11 @@ export function drawDiagonAlley(renderer,g,w,h,party=g.players.filter(p=>!p.room
   }
   if(a.player){
    const size=a.size||PLAYER_RENDER_SIZE;
-   const paint=(p,scale=size)=>renderer.animator.draw(c,p,g.time,scale);
+   const paint=(p,scale=size)=>{
+    if(!a.spectral)return renderer.animator.draw(c,p,g.time,scale);
+    c.save();c.globalAlpha*=.78;c.filter='sepia(.6) hue-rotate(155deg) saturate(1.7)';
+    try{return renderer.animator.draw(c,p,g.time,scale);}finally{c.restore();}
+   };
    if(inGardenPond(a.player))drawSwimmer(c,a.player,g.time,paint);
    else {
     const conversation=a.player.residentId==='hermione'?g.players.find(p=>p.ui?.alleyResident===a.player.id)?.ui:undefined;
@@ -173,6 +183,7 @@ export function drawDiagonAlley(renderer,g,w,h,party=g.players.filter(p=>!p.room
    drawActorGameplayFx(c,g,a.player,size,'front');
   }
  }
+ });
  }finally{renderer.animator.lighting=priorLight;}
  renderer.drawCombatEffects(g);
  drawAlleyReflectedLight(c,renderer,lighting,visible);

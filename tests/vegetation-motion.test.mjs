@@ -17,6 +17,17 @@ test('grass wake persists behind a grounded walker, fades, and never mutates act
  wake.update([p],2);assert.ok(energy()>0&&energy()<fresh,'the path recovers gradually after departure');
  wake.update([p],4.6);assert.equal(energy(),0);
 });
+test('Reed Sharks leave the same grass wake as other enemies',()=>{
+ const normalWake=new GrassWake(),sharkWake=new GrassWake();
+ const wolf={id:1,kind:'wolf',x:100,y:100,hp:40,moving:true,faceX:1};
+ const shark={...wolf,kind:'reed_shark_mako',reedSharkField:'clearing'};
+ for(const [time,x,moving] of [[0,100,true],[.3,140,true],[1.4,140,false],[4.6,140,false]]){
+  Object.assign(wolf,{x,moving});Object.assign(shark,{x,moving});
+  normalWake.update([wolf],time);sharkWake.update([shark],time);
+  assert.deepEqual(sharkWake.points,normalWake.points);
+  assert.deepEqual(sharkWake.raster(0,0,512),normalWake.raster(0,0,512));
+ }
+});
 test('wake storage is bounded, teleports do not draw connecting scars, and airborne actors leave no trail',()=>{
  const wake=new GrassWake(),p={id:1,x:0,y:0,hp:10,moving:true};
  for(let i=0;i<1000;i++){p.x=i*5;wake.update([p],i*.001);}assert.ok(wake.points.length<=256);

@@ -1,3 +1,5 @@
+import { mountDesktopIconPicker } from './desktop-icon-picker.mjs';
+
 const INPUT_KEY='wildbound-camp-input';
 export function readCampInputSettings(storage=globalThis.localStorage){
   let raw={};try{raw=JSON.parse(storage?.getItem(INPUT_KEY)||'{}')||{};}catch{}
@@ -10,6 +12,7 @@ export function shapeCampStick(x=0,y=0,settings=readCampInputSettings()){
   return {x:x/length*magnitude*(settings.invertX?-1:1),y:y/length*magnitude*(settings.invertY?-1:1)};
 }
 export function mountCampSettings(dialog,{mapping,defaults,onMapping,promptsChanged}){
+  mountDesktopIconPicker(dialog, globalThis.desktop?.shortcutIcons);
   const $=id=>dialog.querySelector('#'+id);
   const paintRange=control=>control.style.setProperty('--range-fill',((Number(control.value)-Number(control.min))/(Number(control.max)-Number(control.min))*100)+'%');
   const step=(control,direction)=>{
@@ -25,7 +28,7 @@ export function mountCampSettings(dialog,{mapping,defaults,onMapping,promptsChan
     }
     control.focus();
   };
-  for(const control of dialog.querySelectorAll('.settings-panel:not(#settings-explorer) select,.settings-panel input[type=range]')){
+  for(const control of dialog.querySelectorAll('.settings-panel select,.settings-panel input[type=range]')){
     if(control.id==='music-track'||control.closest('#player-mappings'))continue;
     const range=control.type==='range',wrapper=document.createElement('div');wrapper.className=range?'camp-range':'camp-select';
     control.before(wrapper);wrapper.append(control);

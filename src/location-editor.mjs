@@ -8,7 +8,7 @@ export async function locationTemplate(id){
  const def=EDITABLE_LOCATIONS.find(l=>l.id===id);if(!def)throw Error('Unknown location');
  if(id==='temple'){const [{templeLayout},{generateWorld},{Game},{seedWildFauna}]=await Promise.all([import('./temple.mjs'),import('./world.mjs'),import('./core.mjs'),import('./wild-fauna.mjs')]);const world=generateWorld(42,'temple',{authored:false}),preview=new Game(()=>.5,{deferWorld:true});Object.assign(preview,world,{seed:42,generatedEnvironment:'temple',environment:'temple',enemies:[],phase:'play',openingBoard:false});seedWildFauna(preview,true);return{version:1,id,name:def.name,type:'house',house:{version:1,name:def.name,...templeLayout({authored:false}),trees:[],scenery:world.scenery,spawnPoints:preview.enemies.map(p=>({...clone(p),size:47})),vehicles:[]}};}
  if(id==='old-well'||id==='mausoleum'){
-  const mod=await import(id==='old-well'?'./old-well.mjs':'./mausoleum-crypt.mjs'),s=id==='old-well'?mod.generateWellTunnels(42,{authored:false}):mod.generateMausoleumCrypt(42,{authored:false});
+  const mod=id==='old-well'?await import('./old-well.mjs'):await import('./mausoleum-crypt.mjs'),s=id==='old-well'?mod.generateWellTunnels(42,{authored:false}):mod.generateMausoleumCrypt(42,{authored:false});
   const markers=[];for(const role of['exit','arrival','chest','coffin'])if(s[role])markers.push({id:role,role,x:s[role].x,y:s[role].y,data:clone(s[role])});
   for(const [i,p]of(s.candles||[]).entries())markers.push({id:'light-'+i,role:'light',x:p.x,y:p.y});
   for(const [i,e]of s.enemies.entries())markers.push({id:'enemy-'+i,role:'enemy',kind:e.kind,x:e.x,y:e.y,hp:e.maxHp,actor:clone(e)});

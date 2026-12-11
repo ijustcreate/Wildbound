@@ -1,4 +1,6 @@
 import {rainwheelSite} from './rainwheel-site.mjs';
+import {brinebellBuildings} from './brinebell-layout.mjs';
+import {drawBrinebellFixture} from './brinebell-fixture-art.mjs';
 import {drawSurfaceTempleGround,drawTempleFitting,fittingHeight} from './rainwheel-terrain-art.mjs';
 import {drawHouseFloor,drawHouseWall,drawHouseDoor} from './house-architecture-art.mjs';
 import {houseDoorProgress} from './house-door-motion.mjs';
@@ -15,6 +17,7 @@ import {drawBreakable,drawStructureDebris,WALL_SECTION_SIZE} from './structure-d
 import {WILD_HOMESTEAD,WILDS_OVERLOOK,inOverlookGround} from './overlook-maze-layout.mjs';
 import {flooFireGreen} from './floo-travel.mjs';
 import {drawFlooHearth} from './floo-art.mjs';
+import {drawHomesteadStockings} from './homestead-stockings-art.mjs';
 import {wildHomestead,wildHomesteadAt} from './wild-homestead-layout.mjs';
 import {wildHomesteadDivingBoard} from './wild-homestead-pool-board.mjs';
 import {drawDivingBoard,drawDivingBoardShadow} from './wild-homestead-pool-art.mjs';
@@ -23,7 +26,7 @@ import {inBayouGoblinHut} from './bayou-goblin-hut-layout.mjs';
 const cache=new WeakMap();
 export function wildLandmarkBuildings(d){
  if(!d.wildLands||d.activeRoom)return [];let result=cache.get(d);if(result)return result;
- result=[wildHomestead(d),rainwheelSite(d)].filter(Boolean);cache.set(d,result);return result;
+ result=[wildHomestead(d),rainwheelSite(d),...brinebellBuildings(d)].filter(Boolean);cache.set(d,result);return result;
 }
 export function inWildLandmark(d,x,y,padding=0){return d.wildLands&&!d.activeRoom&&
  (inOverlookGround(WILDS_OVERLOOK,x,y,padding)||wildHomesteadAt(d,x,y,padding)||inHogsmeade(x,y,padding)||inBayouGoblinHut(x,y,padding)||
@@ -65,7 +68,7 @@ export function drawWildBuildingGround(c,d,bounds=null,g=null){
   if(![...h.floors,...h.paths,...h.pools].some(f=>visible({x:f.x+f.w/2,y:f.y+f.h/2},Math.max(f.w,f.h)/2+40)))continue;
   if(h.temple)drawSurfaceTempleGround(c,h,g?.time||0);
   else{
-   drawHomesteadPaths(c,h);drawHouseFloor(c,h);
+   if(!h.brinebell)drawHomesteadPaths(c,h);drawHouseFloor(c,h);
    for(const pool of h.pools)if(visible({x:pool.x+pool.w/2,y:pool.y+pool.h/2},Math.max(pool.w,pool.h)/2+18))drawHousePool(c,g||{},pool);
    const board=wildHomesteadDivingBoard(d);
    if(board&&visible({x:(board.baseX+board.tipX)/2,y:board.y},60))drawDivingBoardShadow(c,board,g?.trainTest);
@@ -99,10 +102,10 @@ function buildingInView(h,bounds,revision){
 export function wildBuildingSubjects(d,bounds=null,revision=0){
  const subjects=[];
  for(const h of wildLandmarkBuildings(d)){
-  if(!bounds||buildingInView(h,bounds,revision))for(const asset of [...h.walls,...h.doors,...h.furniture.filter(f=>h.temple?f.rainPart!=='stair':f.kind!=='rug')])subjects.push({wildBuildingAsset:asset,templeHeight:h.temple?fittingHeight(h,asset):0,
+  if(!bounds||buildingInView(h,bounds,revision))for(const asset of [...h.walls,...h.doors,...h.furniture.filter(f=>h.temple?f.rainPart!=='stair':f.kind!=='rug'&&!f.ground)])subjects.push({wildBuildingAsset:asset,templeHeight:h.temple?fittingHeight(h,asset):0,
    ...(!h.temple&&h.walls.includes(asset)?{wallHouse:h}:{}),
    ...(asset.kind==='wall_clock'?{clockHouse:h}:{}),
-   depth:asset.y+asset.h,x:asset.x+asset.w/2,y:asset.y+asset.h});
+   depth:asset.y+asset.h-(asset.brinebellPart==='witchHearth'?16:0),x:asset.x+asset.w/2,y:asset.y+asset.h});
   for(const vehicle of h.vehicles)subjects.push({wildBuildingAsset:vehicle,wildBuildingVehicle:true,x:vehicle.x,y:vehicle.y,depth:vehicle.y});
   if(h.hearth){const {x,y}=h.hearth;subjects.push({wildBuildingAsset:{kind:'floo-hearth'},x,y,depth:y-16});}
  }
@@ -112,6 +115,14 @@ export function wildBuildingSubjects(d,bounds=null,revision=0){
 }
 export function drawWildBuildingSubject(c,g,o){
  const b=o.wildBuildingAsset;
+ if(b.brinebellHouse){
+  const house=brinebellBuildings(g.trainTest.design).find(h=>h.id===b.brinebellHouse);
+  if(!g.players.some(p=>!p.room&&house.floors.some(f=>p.x>f.x&&p.x<f.x+f.w&&p.y>f.y&&p.y<f.y+f.h)))return;
+ }
+ if(b.brinebellPart==='witchHearth'&&!b.destroyed){
+  c.save();c.translate(b.x+b.w/2,b.y+b.h);drawFlooHearth(c,g.time,flooFireGreen(g,'brinebell-sedge-salve'),true);c.restore();return;
+ }
+ if(b.brinebellPart){drawBrinebellFixture(c,b,g);return;}
  if(b.rainPart){drawTempleFitting(c,g,b,o.templeHeight);return;}
  if(b.kind==='pool-springboard'){drawDivingBoard(c,b,g.trainTest);return;}
  if(o.wildBuildingVehicle){
@@ -119,7 +130,8 @@ export function drawWildBuildingSubject(c,g,o){
  }
  if(b.kind==='floo-hearth'){
   c.save();c.translate(o.x,o.y);
-  drawFlooHearth(c,g.time,flooFireGreen(g,'homestead'));
+  drawFlooHearth(c,g.time,flooFireGreen(g,'homestead'),true);
+  drawHomesteadStockings(c);
   c.restore();return;
  }
  if(b.destroyed)return;

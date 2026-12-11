@@ -1,3 +1,4 @@
+import {openWorldChest} from './world-chest.mjs';
 import {give, ITEMS} from './items.mjs';
 import {emitGameplayFx} from './gameplay-fx.mjs';
 import {OVERLOOK_AXE, OVERLOOK_BUCKET, VILLA_OVERLOOK, WILDS_OVERLOOK, overlookNorth} from './overlook-maze-layout.mjs';
@@ -135,15 +136,12 @@ export function interactOverlookChest(game, player) {
     if(game.trainTest)Object.assign(game.trainTest,{notice:text,noticeUntil:game.trainTest.time+3});
     else game.message?.(text);
   };
-  if (maze.state.opened) {message('The Cursed Axe has already been claimed.');return true;}
-  if (!give(player.inventory, OVERLOOK_AXE, 1)) {
-    message('Make room in your backpack for the Cursed Axe.');
-    return true;
-  }
+  maze.state.loot??=maze.state.opened?[]:[{type:OVERLOOK_AXE,qty:1}];
+  openWorldChest(game,player,{kind:'maze'},'Overlook chest');
   maze.state.opened = true;
   game.onSound?.('chestOpen', maze.chest);
   emitGameplayFx(game, 'chest', maze.chest);
-  message('You found the Cursed Axe.');
+  message('Overlook chest opened.');
   game.persist?.();
   return true;
 }

@@ -5,9 +5,10 @@ import {saveSession,restoreSession} from '../src/session.mjs';
 import {enterWildLands} from '../src/wild-lands.mjs';
 import {trainPrompt} from '../src/train-test.mjs';
 import {wildHomesteadAt,wildHomesteadBoardTable} from '../src/wild-homestead-layout.mjs';
-import {dismissHomesteadBoardResult,homesteadBoardSuction,homesteadBoardView} from '../src/homestead-board.mjs';
+import {dismissHomesteadBoardResult,fallenBoardRoller,homesteadBoardSuction,homesteadBoardView} from '../src/homestead-board.mjs';
 import {wildLandsSurfaceAt} from '../src/wild-lands-world.mjs';
 import {boardTableSupport} from '../src/board-table.mjs';
+import {drawWildBoardCard,wildBoardCards} from '../src/wild-board-cards.mjs';
 
 function setup(finalGame=false){
  const g=new Game(()=>.1,{deferWorld:true}),p=g.addPlayer('keyboard','Rowan'),q=g.addPlayer('pad:0','Rook');
@@ -26,6 +27,14 @@ function roll(g,device,d1,d2){
 }
 function step(g,n,inputs={}){for(let i=0;i<n;i++)g.update(.05,inputs);}
 const position=({x,y})=>({x,y});
+
+test('Home rolls skip the retired rest card and still offer the merchant',()=>{
+ const game={trainTest:{},random:()=>0},state={cardHistory:['wild-17']};
+ const home=wildBoardCards.filter(card=>card.site==='home');
+ const cards=home.map(()=>drawWildBoardCard(game,state,false));
+ assert.ok(cards.every(card=>card.id!=='wild-17'));
+ assert.ok(cards.some(card=>card.mechanic==='trade'));
+});
 
 test('a five reveals a destination card, survives a mid-suction save and permits an optional tabletop jump',()=>{
  const {g,p,q,b,approach}=setup();
@@ -52,6 +61,8 @@ test('a five reveals a destination card, survives a mid-suction save and permits
  assert.deepEqual(quest.travelers,[hero.id]);
  Object.assign(friend,{x:b.x+b.w/2,y:b.y+b.h/2,groundHeight:b.surfaceHeight});
  step(live,1,{[friend.device]:{jump:true}});
+ assert.equal(homesteadBoardSuction(live,friend.id)?.playerId,friend.id);
+ step(live,17);
  assert.deepEqual(quest.travelers,[hero.id,friend.id]);
  assert.ok(Math.hypot(hero.x-friend.x,hero.y-friend.y)<180);
  live.trainTest.time=board.follow.until;
@@ -157,5 +168,40 @@ test('Final Game mode test opens the shared ward on arrival and reveals two sepa
  assert.ok(g.enemies.filter(e=>e.fromWildboundBoard).length>=4);
  const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
  assert.equal(restored.trainTest.finalGame.opened,true);
+ assert.deepEqual(restored.trainTest.finalGame.boardArrival,ward.boardArrival);
  assert.deepEqual(restored.trainTest.finalGame.cells,ward.cells);
+});
+
+test('Final Game uses a separate Follow button within board reach',()=>{
+ const {g,p,q,b}=setup(true);
+ roll(g,p.device,2,3);step(g,117);
+ const s=g.trainTest.homesteadBoard,quest=s.quests.find(quest=>quest.group===s.follow.group);
+ Object.assign(q,{x:b.x+b.w/2,y:b.y+b.h+100});
+ step(g,1,{[q.device]:{portal:true}});
+ assert.equal(homesteadBoardSuction(g,q.id),null);
+ Object.assign(q,{x:b.x+b.w/2,y:b.y+b.h+24});
+ assert.match(trainPrompt(g,q),/^D-up · Follow portal/i);
+ step(g,1,{[q.device]:{interact:true}});
+ assert.equal(homesteadBoardSuction(g,q.id),null);
+ step(g,1,{[q.device]:{portal:true}});
+ assert.equal(homesteadBoardSuction(g,q.id).playerId,q.id);
+ step(g,17);
+ assert.deepEqual(quest.travelers,[p.id,q.id]);
+});
+
+test('Final Game preserves a fallen roller’s turn until revival',()=>{
+ const {g,p,q,approach}=setup(true);
+ roll(g,p.device,1,2);step(g,100);
+ const s=g.trainTest.homesteadBoard;
+ Object.assign(s,{locked:true,turn:1,turnOrder:[p.id,q.id]});
+ q.hp=0;
+ assert.equal(fallenBoardRoller(g),q);
+ assert.match(trainPrompt(g,p),/Rook’s turn.*resurrection/);
+ step(g,1,{[p.device]:{interact:true}});
+ assert.equal(s.roll,null);
+ assert.equal(s.turn,1);
+ q.hp=30;Object.assign(q,approach);step(g,2);
+ assert.equal(fallenBoardRoller(g),null);
+ roll(g,q.device,1,2);
+ assert.equal(s.roll.playerId,q.id);
 });

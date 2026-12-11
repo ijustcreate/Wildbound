@@ -9,7 +9,7 @@ import {wildLandsDesign} from '../src/wild-lands.mjs';
 import {buildTrainRoute} from '../src/train-track.mjs';
 import {wildLandsGround,wildLandsSurfaceAt} from '../src/wild-lands-world.mjs';
 import {wildLandsPathAt} from '../src/wild-lands-geography.mjs';
-import {WHEAT_HEAD,WHEAT_STEM} from '../src/wheat-grass.mjs';
+import {forEachWheatStalk,WHEAT_HEAD,WHEAT_STEM} from '../src/wheat-grass.mjs';
 import {WILD_WHEAT_FIELDS,wildWheatFieldAt,wildWheatProps} from '../src/wild-wheat-fields.mjs';
 
 test('shadow grass is dense and tall while leaving the clearing and void uncovered',()=>{
@@ -83,6 +83,19 @@ test('wheat stalks and ears share their roots and cut state across streamed chun
  }
 });
 
+test('reed and cave grass use slender blades and a lower tall canopy',()=>{
+ const stalks=(grassVariant,cropBorder)=>{
+  const result=[];
+  forEachWheatStalk({x:100,y:100,tuftSeed:54,grassVariant,cropBorder},(_x,_y,height,_lean,width)=>result.push({height,width}));
+  return result;
+ };
+ const wheat=stalks('wheat');
+ for(const variant of ['reedgrass','cavegrass']){
+  const tall=stalks(variant),border=stalks(variant,'medium');
+  assert.equal(tall.length,wheat.length);
+  assert.ok(tall.every((blade,i)=>blade.width<wheat[i].width&&blade.height<border[i].height));
+ }
+});
 test('cultivated beds exclude meadow blades while remaining walkable and growing wheat',()=>{
  const design=wildLandsDesign(),g={seed:42,trainTest:{design,route:buildTrainRoute(design)}};
  for(const {x,y,w,h} of WILD_WHEAT_FIELDS){

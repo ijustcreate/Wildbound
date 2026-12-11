@@ -1,0 +1,21 @@
+# Player motion comparison and exaggeration study
+
+The user reported shuffling walk/run motion and requested a multi-angle comparison with the imported WoW human donor, plus a squash/stretch direction.
+
+Comparison: https://wildbound-motion-lab-dec11.felix13.chatgpt.site (owner-private Sites deployment). Site project `appgprj_6b1c3f08ab8481918c0792cf3d23f209`; published Site source `cff0c994740d78c6665ff69e985cbe8e1ea5b1fb`. Site source is independently managed under ignored `test-output/motion-lab-site`; it is not a Wildbound game package.
+
+`scripts/capture-player-motion-lab.cjs` uses a muted, isolated Electron profile and the current booted renderer, selecting `playerModelFor` and checking that it resolves to the compact Explorer. It captures six actions (walk, run, idle, takeoff, land, slash), 48 samples and eight angles, plus a separate in-memory study. It saves pixel sheets and joint samples with source hashes, donor provenance, and appearance in `test-output/motion-lab-site/dist`. No shared rigs or personal saves were written.
+
+The source panel visualizes the original `oathless-captain-data.mjs` skeletal keys: human female model 1000764, skeleton 2137789, NPC 49877/display 36758. It is not the textured WoW mesh. The donor has no IK constraints; sampling preserves the imported motion. Both panels use the Explorer's shallow .2-depth projection. Donor positions are uniformly scaled by rest head height. The imported keys already remove horizontal root displacement.
+
+The compact retarget reduces run contact-path reach by .86 and foot lift by .72 after leg-length adjustment; arm forward motion is also reduced. Measured left-ankle run peak-to-peak forward travel is 34.9% of current rest head height versus 61.0% for the donor; vertical movement is 11.7% versus 24.6%. Body-proportion differences contribute to these differences. These stationary captures do not establish foot slip at actual gameplay speeds.
+
+The separate study increases run foot reach 14%, lift 55%, and arm forward swing 40%, then resolves native IK. Torso height varies ±5.5%, with reciprocal square-root width adjustment. The walk study uses 10%, 35%, 25%, and ±2.5% respectively. It is a review sample, not a saved clip or production implementation; timing, clothing and gameplay-speed contact still need review before integration. Other actions keep their current pose. The site offers phase sync/native timing, frame stepping, 0.25×/0.5× playback, joints, skeleton-only display, and eight simultaneous views.
+
+`scripts/verify-player-motion-lab.cjs` serves the static site locally and checks controls in muted isolated Electron. Six control/layout checks passed with no console errors: pause/frame step, all six clips, all eight views, study switch, scrubbing, and 390px layout without horizontal overflow. Desktop and eight-angle screenshots were visually inspected. Receipts: `test-output/motion-lab-qa.json`, `motion-lab-desktop.png`, `motion-lab-angles.png`, `motion-lab-mobile.png`. A startup timestamp clamp fixed an initial negative-frame failure; sequential image decoding avoided a concurrent decode failure.
+
+Game source identity: `bbfb9f783e6b0df790e82644dd0acf1288bdbfc5` with extensive pre-existing local modifications. No game runtime files, launcher, shortcut, packaged build, or normal/preview player profile were changed by this task. No Wildbound source commit or push was made. Sites reported successful private deployment; the hosted page was opened for the user. A new numbered game build is not part of this comparison deliverable.
+
+## Three-panel follow-up
+
+The comparison now always displays Current / WoW source / Exaggerated Explorer together, including all eight overview cards. Current pixels and joints remain bound to original captures; the third panel uses the separate study. All panels share camera, playback, and scrubbing. Non-walk/run actions explicitly say that no separate study exists. Narrow layouts scroll the panel strip horizontally. Six muted Electron checks passed with zero errors, including distinct synchronized current/study canvases, side-by-side alignment, all clips/views, frame stepping, scrubbing, and 390px layout. Desktop screenshot visually reviewed. Published Site source: `7df049dbc9f3acd601674b5d234cb774ae01cb80`. Game and captures unchanged.

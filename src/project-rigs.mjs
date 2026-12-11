@@ -1,3 +1,4 @@
+import {REED_SHARKS} from './reed-shark-data.mjs';
 import { definitionPack, applyDefinitions } from './definitions.mjs';
 import { registerCryptGearArt } from './crypt-gear.mjs';
 import {completeHumanoidActions} from './native-humanoid-base.mjs';
@@ -6,7 +7,7 @@ import {playerMotion,replacePlayerMotion,upgradePlayerToNative,defaultNativePlay
 import {oathlessCaptainMotion} from './oathless-captain-motion.mjs';
 import {villagerMotion} from './villager-motion.mjs';
 
-const RIG_KEYS = ['arenaRigs','player', 'warlock', 'grim_reaper', 'safari_hunter', 'alan', 'banshee', 'succubus', 'imp', 'zombie', 'ghost', 'alligator', 'skeletonMotions', 'lion', 'tiger', 'wolf', 'murk_wolf', 'dreadmane_lion', 'slime', 'shore_goblin', 'oathless_captain', 'villager', 'lagoon_mermaid', 'alley_goblin', 'gloamwhisker_rat', 'bat', 'rhino', 'creatureMotions', 'beastMotions', 'nightMotions','graveyard_cat','marsh_firefly'];
+const RIG_KEYS = [...Object.keys(REED_SHARKS),'brinebellRigs','arenaRigs','player', 'warlock', 'grim_reaper', 'safari_hunter', 'alan', 'banshee', 'succubus', 'imp', 'zombie', 'ghost', 'alligator', 'skeletonMotions', 'lion', 'tiger', 'wolf', 'murk_wolf', 'dreadmane_lion', 'slime', 'shore_goblin', 'oathless_captain', 'villager', 'lagoon_mermaid', 'alley_goblin', 'gloamwhisker_rat', 'bat', 'rhino', 'creatureMotions', 'beastMotions', 'nightMotions','graveyard_cat','marsh_firefly'];
 export function rigPack(events, items) {
   const definitions = definitionPack(events, items);
   return structuredClone(Object.fromEntries([['version', 1], ...RIG_KEYS.map(key => [key, definitions[key]])]));
@@ -30,7 +31,7 @@ export async function loadProjectRigs(events, items) {
     // Shared project data wins over this computer's old local sprite overrides.
     for (const [key, current] of Object.entries(definitionPack(events, items))) {
       if (!RIG_KEYS.includes(key) || !data[key]) continue;
-      const pairs = (key.endsWith('Motions')||key==='arenaRigs') ? Object.entries(current).map(([kind, model]) => [model, data[key][kind]]) : [[current, data[key]]];
+      const pairs = (key.endsWith('Motions')||key==='arenaRigs'||key==='brinebellRigs') ? Object.entries(current).map(([kind, model]) => [model, data[key][kind]]) : [[current, data[key]]];
       for (const [model, saved] of pairs) if (saved) {
         for (const field of ['boneSprites', 'renderOrder', 'jointAngles', 'wearables']) {
           if (!Object.hasOwn(saved, field)) delete model[field];

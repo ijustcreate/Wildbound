@@ -11,6 +11,7 @@ import {drawResolvedHeadwear,headwearStyle} from './resolved-headwear.mjs';
 import {drawDeathEaterMask} from './death-eater-masks.mjs';
 import {drawArenaCostumeTrim} from './diagon-arena-wardrobe.mjs';
 import {drawPirateCaptainHat,drawPirateCoatTrim,drawWillyEyepatch} from './pirate-captain-gear.mjs';
+import {drawReedwatchBodice} from './reedwatch-gear-art.mjs';
 // Procedural pixel assets follow joint anchors and preserve eight-facing silhouettes.
 export function wearableDetails(c, p, gear, look, d, time, cosmetics = {}) {
   if(ITEMS[gear.chest]?.blankExplorer)return;
@@ -31,7 +32,9 @@ export function wearableDetails(c, p, gear, look, d, time, cosmetics = {}) {
     // The torso raster already supplies the clean outer contour and broad
     // light/shadow planes. Add only one identifying construction detail per
     // garment family instead of outlining every row of cloth.
-    if(gear.chest==='pirate_captain_coat'){
+    if(ITEMS[gear.chest].reedwatchBodice){
+      drawReedwatchBodice(c,p,d,ITEMS[gear.chest].reedwatchBodice,material);
+    }else if(gear.chest==='pirate_captain_coat'){
       drawPirateCoatTrim(c,p,d,material);
     }else if(ITEMS[gear.chest]?.arenaCut){
       drawArenaCostumeTrim(c,chest,d,ITEMS[gear.chest].arenaCut,material);

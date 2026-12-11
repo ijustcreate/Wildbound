@@ -1,6 +1,6 @@
 import {carProject} from './car-projection.mjs';
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
-import {drawPlayer,playerPose,playerMotion,projectPoint} from './player-motion.mjs';
+import {drawPlayer,playerModelFor,playerPose,projectPoint} from './player-motion.mjs';
 import {carOccupantActor,carOccupantScale} from './car-interior.mjs';
 import {drawHunterPet} from './hunter-pet-render.mjs';
 import {playerHunterPets} from './hunter-pets.mjs';
@@ -54,11 +54,11 @@ function helm(c,g,v,at,rider,captain){
  if(rider){
   const actor={...carOccupantActor(rider,v),animationAction:'idle'};
   const scale=carOccupantScale(rider);
-  const pose=playerPose(actor,g.time,playerMotion);
+  const model=playerModelFor(actor),pose=playerPose(actor,g.time,model);
   for(const [side,angle,sign] of [['L',Math.PI,-1],['R',0,1]]){
    const hand=grip(angle).map(n=>n/scale);pose['hand'+side]=hand;pose['elbow'+side]=[sign*6,3,(hand[2]+16)/2];
   }
-  c.save();c.scale(scale,scale);drawPlayer(c,actor,g.time,playerMotion,pose);c.restore();
+  c.save();c.scale(scale,scale);drawPlayer(c,actor,g.time,model,pose);c.restore();
  }else if(captain)drawFerryman(c,0,0,g.time,captain);
  if(Math.cos(v.heading)<=0)paintWheel();
  c.restore();

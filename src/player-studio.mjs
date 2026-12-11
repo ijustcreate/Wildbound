@@ -38,7 +38,7 @@ import { loadCreatureMotion } from './creature-packs/index.mjs';
 const copy = (v) => structuredClone(v);
 export class RigStudio {
   constructor(save) {
-    this.save = save;
+    this.save = () => this.model.explorerTurnaround?'Export the study rig to keep these edits.':save();
     this.subject = "player";
     this.states = new Map();
     this.clip = "run";
@@ -781,7 +781,7 @@ card.append(edit);
       villagerId: this.subject==='villager'?(this.villagerVariant||'april'):undefined,
       sprite: this.definition.sprite,
       kind: this.definition.sprite,
-      stockExplorerPreview: this.subject==='player',
+      stockExplorerPreview: this.subject==='player'||this.model.explorerTurnaround,
       faceX,
       faceY,
       animationAction: this.mode === "setup" ? "idle" : this.clip,
@@ -802,6 +802,7 @@ card.append(edit);
   refresh() {
     refreshLayerEditor(this);
     if (!this.root?.isConnected) return;
+    this.$('[data-do="save"]').hidden=!!this.model.explorerTurnaround;
     this.root.dataset.mode=this.mode;
     if(this.$('.ps-mode-label'))this.$('.ps-mode-label').textContent=this.mode==='setup'?'BASE RIG · Shared proportions':'ANIMATE · '+this.clip;
     this.root.querySelectorAll('[data-animation]').forEach(b=>b.classList.toggle('active',b.dataset.animation===this.clip));
@@ -1269,7 +1270,7 @@ card.append(edit);
       this.surface = document.createElement("canvas");
       this.surface.width = this.surface.height = 96;
     }
-    const partDensity=['murk_wolf','dreadmane_lion','oathless_captain'].includes(this.subject)?2:1;
+    const partDensity=this.subject?.startsWith('brinebell_')?4:['murk_wolf','dreadmane_lion','oathless_captain','explorer_turnaround'].includes(this.subject)?2:1;
     if(this.surface.width!==96*partDensity)this.surface.width=this.surface.height=96*partDensity;
     const sc = this.surface.getContext("2d"),
       pose = this.pose(),

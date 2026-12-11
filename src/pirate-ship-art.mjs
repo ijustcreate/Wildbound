@@ -606,10 +606,15 @@ export function drawPirateShipGround(ctx,ship,{level='shore',time=ship.time||0}=
  if(level==='nest')raster(ctx,ship,'rig',level+phase,p=>rig(p,phase,level,wreck),rigBounds);
 }
 
+export function drawPirateShipRail(ctx,ship,{level='shore'}={}){
+ if(level==='hold')return;
+ const wreck=isWreck(ship);
+ raster(ctx,ship,'near-rail','',p=>{railSections(p,true);if(wreck)wreckNearRail(p);});
+}
+
 export function drawPirateShipForeground(ctx,ship,{level='shore',time=ship.time||0}={}){
  if(level==='hold')return;
  const wreck=isWreck(ship),phase=wavePhase(time);
- raster(ctx,ship,'near-rail','',p=>{railSections(p,true);if(wreck)wreckNearRail(p);});
  if(level==='nest')raster(ctx,ship,'nest-rail','',nearBasketRails,rigBounds);
  else raster(ctx,ship,'rig',level+phase,p=>rig(p,phase,level,wreck),rigBounds);
  const p=picture(ctx,ship);

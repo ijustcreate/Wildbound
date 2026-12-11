@@ -1,3 +1,4 @@
+import {heightReach} from './player-height.mjs';
 import { ITEMS, itemKind } from './items.mjs';
 import {anacondaMeleeSections} from './anaconda-body.mjs';
 
@@ -7,7 +8,7 @@ export function meleeProfile(actor) {
   const base = weaponId ? itemKind(weaponId) : 'unarmed';
   const def = weaponId ? ITEMS[weaponId] : null;
   const range = Number(def?.reach ?? ITEMS[base]?.reach) || (weaponId ? 76 : 49);
-  return { weaponId, kind: base, range: range * (Number(actor.attackReach) || 1), arc: Number(actor.attackArc) || 90, whip: def?.style === 'whip' };
+  return { weaponId, kind: base, range: (range+heightReach(actor.appearance)) * (Number(actor.attackReach) || 1), arc: Number(actor.attackArc) || 90, whip: def?.style === 'whip' };
 }
 
 // Combat bodies are wider than the small foot colliders used for navigation.

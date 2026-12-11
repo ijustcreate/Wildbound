@@ -1,4 +1,5 @@
 import {count,take} from './items.mjs';
+import {summonedSlotOccupied} from './pet-limits.mjs';
 import {EMPORIUM_OWLS,PIRATE_PARROT_CAGE} from './owl-emporium.mjs';
 import {activateHunterCompanion,companionReserve,newEmporiumHunterPet,ownsCompanionVariant,recordPreviewCompanions,switchHunterCompanion} from './hunter-pets.mjs';
 
@@ -9,6 +10,7 @@ export function emporiumOwlOffer(p,item){
 export function owlAdoptionReason(g,p,owl,price){
  if(p.hp<=0)return 'Recover before adopting a companion.';
  if(p.controlledFollowerId)return 'Return to your explorer before adopting a companion.';
+ if(!p.hunterPet&&summonedSlotOccupied(g,p))return 'Return your active pet before adopting a companion.';
  if(ownsCompanionVariant(p,owl.variant))return `You already have a ${owl.name}.`;
  if((p.coins||0)<price)return `You need ${price-(p.coins||0)} more gold.`;
  const t=g?.trainTest,original=t?.returnPlayers?.find(hero=>hero.id===p.id),receipt=t?.alleyPurchases?.[p.id];
@@ -51,6 +53,7 @@ function callPirateParrot(g,p){
   tell('Return to your explorer before calling your parrot.');
   return true;
  }
+ if(!p.hunterPet&&summonedSlotOccupied(g,p)){tell('Return your active pet before calling your parrot.');return true;}
  if(p.hunterPet?.owlVariant==='parrot'){
   tell(`${p.hunterPet.name} is already with you.`);
   return true;

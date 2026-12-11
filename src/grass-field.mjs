@@ -7,7 +7,7 @@ import {GrassWake,vegetationWindGLSL,vegetationWindStrength} from './vegetation-
 import {grassRootBurned,drawGrassBurnMarks} from './tall-grass.mjs';
 import {wildLandsGround} from './wild-lands-world.mjs';
 import {wildLandsTop} from './wild-north-geography.mjs';
-import {forEachWheatStalk,WHEAT_STEM,WHEAT_HEAD} from './wheat-grass.mjs';
+import {forEachWheatStalk,isTallCrop,WHEAT_STEM,WHEAT_HEAD,LAVENDER_STEM,LAVENDER_HEAD,REED_GRASS,CAVE_GRASS} from './wheat-grass.mjs';
 
 const vertex=`#version 300 es
 precision highp float;
@@ -22,14 +22,18 @@ uniform vec4 actors[8],vehicles[8];
 uniform sampler2D patchStates;
 uniform sampler2D wakeField;
 out vec3 color;
+out float opacity;
 float hash21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float valueNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash21(i),hash21(i+vec2(1.,0.)),f.x),mix(hash21(i+vec2(0.,1.)),hash21(i+vec2(1.,1.)),f.x),f.y);}
 ${vegetationWindGLSL}
 void main(){
  vec2 root=blade.xy;float t=segment.y,height=blade.z;
- bool wheat=variation.w>=${WHEAT_STEM}.0,ear=variation.w==${WHEAT_HEAD}.0;
+ bool wheat=variation.w>=${WHEAT_STEM}.0;
+ bool lavender=variation.w==${LAVENDER_STEM}.0||variation.w==${LAVENDER_HEAD}.0;
+ bool ear=variation.w==${WHEAT_HEAD}.0||variation.w==${LAVENDER_HEAD}.0;
+ bool leaves=variation.w>=${REED_GRASS}.0,cave=variation.w==${CAVE_GRASS}.0;
  bool foreground=passMode>.5&&passMode<2.5;
- color=vec3(0.);gl_Position=vec4(2.,2.,0.,1.);
+ color=vec3(0.);opacity=1.;gl_Position=vec4(2.,2.,0.,1.);
  vec2 rootScreen=(root-camera)*zoom;
  if(any(greaterThan(abs(rootScreen),view*.5+vec2(height*zoom+12.))))return;
  if((foreground&&variation.w<.5)||(passMode>1.5&&passMode<3.5&&!wheat)||(passMode>3.5&&wheat))return;
@@ -44,7 +48,10 @@ void main(){
  float pressure=0.,push=0.,inFront=0.,contact=0.;
  for(int i=0;i<actorCount;i++){
   vec2 delta=root-actors[i].xy;float radius=actors[i].w,d2=dot(delta,delta);
-  if(wheat&&actors[i].z>0.&&abs(delta.x)<45.&&delta.y>=1.&&delta.y<55.)inFront=1.;
+  if(wheat&&actors[i].z>0.){
+   float overlap=(1.-smoothstep(26.,45.,abs(delta.x)))*smoothstep(0.,7.,delta.y)*(1.-smoothstep(37.,55.,delta.y));
+   inFront=max(inFront,overlap);
+  }
   if(d2>radius*radius)continue;
   float d=sqrt(d2),weight=1.-smoothstep(wheat?10.:3.,radius,d);
   pressure=max(pressure,weight);push+=delta.x/max(4.,d)*weight;
@@ -59,24 +66,27 @@ void main(){
  float wave=vegetationWind(root,time,windStrength);
  float curve=variation.x+wave*height*(wheat?.33:.28)+clamp(push,-1.2,1.2)*height*(wheat?.72:1.2);
  float width=blade.w*(1.-t*.93);
- if(wheat){
+ if(wheat&&!leaves){
   if(ear){
    float rim=t<.01?.30:t<.5?1.:t<.99?.76:.24;
    width=blade.w*rim;
-   t=.73+t*.27;
+   t=lavender?.60+t*.40:.73+t*.27;
   }else{
    width=clamp(blade.w*.4,1.05,1.75);
-   if(!cut)t*=.75;
+   if(!cut)t*=lavender?.62:.75;
   }
  }
  vec2 p=root+vec2(curve*t*t+segment.x*width,-height*t*(1.-pressure*(wheat?.63:.55)));
  p=floor(p*0.5)*2.;
  vec2 screen=(p-camera)*zoom;
  gl_Position=vec4(screen.x/(view.x*.5),-screen.y/(view.y*.5),0.,1.);
- if(foreground&&inFront<.5)gl_Position=vec4(2.,2.,0.,1.);
+ if(foreground&&inFront<.02)gl_Position=vec4(2.,2.,0.,1.);
+ if(foreground&&wheat)opacity=inFront;
  if(wheat){
   vec3 straw=mix(vec3(.44,.32,.17),vec3(.81,.63,.32),t);
   vec3 grain=mix(vec3(.68,.47,.23),vec3(.99,.88,.59),smoothstep(.73,.95,t));
+  if(lavender){straw=mix(vec3(.24,.33,.21),vec3(.43,.55,.31),t);grain=mix(vec3(.40,.29,.54),vec3(.74,.59,.83),smoothstep(.60,.98,t));}
+  if(leaves)straw=cave?mix(vec3(.22,.27,.27),vec3(.58,.65,.51),t):mix(vec3(.31,.37,.20),vec3(.64,.69,.36),t);
   grain*=segment.x<0.?1.06:.89;
   color=(ear?grain:straw)*variation.y*(1.-contact*(1.-t*.65));
   if(dot(patchProperties.gba,vec3(1.))>0.)color=mix(color,patchProperties.gba,.26);
@@ -94,8 +104,8 @@ void main(){
 }`;
 const fragment=`#version 300 es
 precision highp float;
-in vec3 color;out vec4 pixel;
-void main(){pixel=vec4(color,1.);}`;
+in vec3 color;in float opacity;out vec4 pixel;
+void main(){pixel=vec4(color*opacity,opacity);}`;
 
 export function grassFieldInstances(g,bounds={sx:0,sy:0,ex:1600,ey:1600},patches=(g.scenery||[]).filter(p=>p.kind==='tall_grass'),slot=p=>patches.indexOf(p)+1){
  const rows=[],{sx,sy,ex,ey}=bounds,shadow=g.generatedEnvironment==='shadow',spacing=shadow?10:12;
@@ -118,12 +128,13 @@ export function grassFieldInstances(g,bounds={sx:0,sy:0,ex:1600,ey:1600},patches
  }
  for(const p of patches){
   const scale=p.size/80,root=p.rootY??p.y+p.size*.4,index=slot(p);
-  if(p.grassVariant==='wheat'){
+  if(isTallCrop(p)){
+   const lavender=p.grassVariant==='lavender',cave=p.grassVariant==='cavegrass',reed=p.grassVariant==='reedgrass';
    forEachWheatStalk(p,(x,y,h,lean,width,tone)=>{
     const px=p.x+x*scale,py=root+y*scale;
-    if(px<sx||px>=ex||py<sy||py>=ey||!meadowAllowed(g,px,py,0,false,true)||grassRootBurned(p,px,py))return;
-    add(px,py,h*scale,width*scale,lean*scale,tone,WHEAT_STEM,index);
-    add(px,py,h*scale,width*scale,lean*scale,tone,WHEAT_HEAD,index);
+    if(px<sx||px>=ex||py<sy||py>=ey||!cave&&!meadowAllowed(g,px,py,0,false,true)||grassRootBurned(p,px,py))return;
+    add(px,py,h*scale,width*scale,lean*scale,tone,cave?CAVE_GRASS:reed?REED_GRASS:lavender?LAVENDER_STEM:WHEAT_STEM,index);
+    if(!cave&&!reed)add(px,py,h*scale,width*scale,lean*scale,tone,lavender?LAVENDER_HEAD:WHEAT_HEAD,index);
    });
    continue;
   }
@@ -178,8 +189,9 @@ export class GrassFieldRenderer{
   const env=g.generatedEnvironment||g.environment,plan=env==='shadow'?g.realmState:env==='house'?g.house:g.forestLandscape;
   const wheatFront=pass==='wheat',wheatBack=pass==='wheat-back',wheatOnly=wheatFront||wheatBack;
   const foreground=pass===true||wheatFront;
-  const wildSurface=!!g.trainTest?.design.wildLands&&!g.trainTest.design.activeRoom;
-  if(!['forest','house','shadow'].includes(env)||!plan||g.phase==='won'&&env!=='house'||!this.init()||this.failed){this.active=false;return false;}
+  const design=g.trainTest?.design,caveCrop=design?.wildLands&&design.activeRoom==='caverns';
+  const wildSurface=!!design?.wildLands&&(!design.activeRoom||caveCrop);
+  if(!caveCrop&&!['forest','house','shadow'].includes(env)||!plan||g.phase==='won'&&env!=='house'||!this.init()||this.failed){this.active=false;return false;}
   const gl=this.gl,u=this.uniforms;
   if(this.game!==g||this.seed!==g.seed||this.plan!==plan){
    for(const b of this.chunks?.values()||[])gl.deleteBuffer(b.buffer);
@@ -191,7 +203,7 @@ export class GrassFieldRenderer{
   if(!pass){
    const halfX=w/(2*camera.zoom)+90,halfY=h/(2*camera.zoom)+110;
    const nearby=nearbyScenery(g.scenery||[],camera.x,camera.y,Math.hypot(halfX+260,halfY+230));
-   const patches=nearby.filter(p=>p.kind==='tall_grass'&&Math.abs(p.x-camera.x)<halfX+260&&Math.abs((p.rootY??p.y)-camera.y)<halfY+230);
+   const patches=nearby.filter(p=>p.kind==='tall_grass'&&(!caveCrop||p.grassVariant==='cavegrass')&&Math.abs(p.x-camera.x)<halfX+260&&Math.abs((p.rootY??p.y)-camera.y)<halfY+230);
    if(this.nextSlot+patches.length>=32768){for(const b of this.chunks.values())gl.deleteBuffer(b.buffer);this.chunks.clear();this.patchSlots.clear();this.nextSlot=0;this.gpuBytes=0;}
    this.visiblePatches=patches;
    const slot=p=>{let i=this.patchSlots.get(p.id??p);if(i===undefined){i=this.nextSlot++;this.patchSlots.set(p.id??p,i);}return i+1;};
@@ -211,7 +223,8 @@ export class GrassFieldRenderer{
      const stream=g.trainTest&&railwayStream(g.trainTest),geometryOnly=!!g.trainTest?.design.wildLands;
      // Cultivated fields occupy only a few known chunks. Keep their geometry
      // resident in this renderer while nearby meadow work arrives from the worker.
-     const wheatChunk=local.some(p=>p.grassVariant==='wheat');
+     const wheatChunk=local.some(isTallCrop);
+     if(caveCrop&&!wheatChunk)continue;
      if(stream&&!wheatChunk){
       const base=stream.baseGrass.get(`${g.trainTest.design.activeRoom||'surface'}:${x}:${y}:${g.seed||42}`);
       if(geometryOnly&&!local.length&&base)prepared={data:base};
@@ -234,7 +247,7 @@ export class GrassFieldRenderer{
     this.chunks.delete(key);this.chunks.set(key,entry);this.visibleBatches.push(entry);this.instances+=entry.count;
     c.save();c.imageSmoothingEnabled=false;
     if(g.mapMode!=='boundless'&&g.bloom<3){c.beginPath();c.arc(800,800,g.bloom*430,0,Math.PI*2);c.clip();}
-    if(entry.ground&&(!g.trainTest?.design.wildLands||g.trainTest.streamDisabled))c.drawImage(entry.ground,x,y,256,256);c.restore();
+    if(!caveCrop&&entry.ground&&(!g.trainTest?.design.wildLands||g.trainTest.streamDisabled))c.drawImage(entry.ground,x,y,256,256);c.restore();
    }
    while((this.gpuBytes>16*1024*1024||this.chunks.size>256)&&this.chunks.size>this.visibleBatches.length){
     const key=this.chunks.keys().next().value,entry=this.chunks.get(key);
@@ -245,7 +258,7 @@ export class GrassFieldRenderer{
   const realmAnimals=env==='shadow'?[g.realmState,...(g.boundlessLoadedChunks||[]).map(r=>r.realmState)].filter(Boolean).flatMap(s=>(s.animals||[]).filter(a=>a.kind==='shadow_stag').map(a=>({...a,hp:1,realmGrassActor:true}))):[];
   const allActors=[...(g.players||[]),...(g.enemies||[]),...realmAnimals];
   const activeActors=allActors.filter(a=>!a.room&&a.hp>0&&!a.swimming&&!a.trainRide&&!a.pirateRide&&!a.vehicleId&&!(a.jumpHeight>8));
-  const wheatNear=a=>!a.ghost&&!a.spiritGhost&&(this.visiblePatches||[]).some(p=>p.grassVariant==='wheat'&&!p.cut&&!p.charred&&Math.abs(p.x-a.x)<88&&Math.abs((p.rootY??p.y)-a.y)<69);
+  const wheatNear=a=>!a.ghost&&!a.spiritGhost&&(this.visiblePatches||[]).some(p=>isTallCrop(p)&&!p.cut&&!p.charred&&Math.abs(p.x-a.x)<88&&Math.abs((p.rootY??p.y)-a.y)<69);
   if(foreground&&(env!=='shadow'||wheatOnly)&&!(wheatFront?activeActors.some(wheatNear):(this.visiblePatches||[]).some(p=>!p.cut&&!p.charred&&activeActors.some(a=>Math.abs(p.x-a.x)<65&&Math.abs((p.rootY??p.y)-a.y)<50)))){this.active=true;return true;}
   const {pixelStep,width,height}=grassRasterLayout(w,h,camera.zoom);
   const rasterCamera={x:Math.round(camera.x/32)*32,y:Math.round(camera.y/32)*32,zoom:camera.zoom};
@@ -264,9 +277,6 @@ export class GrassFieldRenderer{
   const slotName=pass||'meadow';this.rasterViews??=new WeakMap();let view=this.rasterViews.get(viewKey);if(!view){view={};this.rasterViews.set(viewKey,view);}let raster=view[slotName];
   const composite=()=>{
    c.save();c.imageSmoothingEnabled=false;
-   if(wheatFront){
-    c.beginPath();for(const a of active.filter(wheatNear))c.rect(a.x-22,a.y-56,44,60);c.clip();
-   }
    if(!wheatOnly)c.globalAlpha*=g.trainTest?.floorLod?.detailAlpha??1;
    c.drawImage(raster.canvas,rasterCamera.x-width*pixelStep/2,rasterCamera.y-height*pixelStep/2,width*pixelStep,height*pixelStep);c.restore();
   };

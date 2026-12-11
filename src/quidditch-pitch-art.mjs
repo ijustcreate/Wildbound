@@ -263,14 +263,26 @@ function leagueText(c,text,x,y,color,scale=1){
 
 function scoreboardFixture(c,match){
  const {x,y}=QUIDDITCH_SCOREBOARD;
- for(const dx of [-66,66]){b(c,x+dx-5,y-102,10,112,outline);b(c,x+dx-3,y-100,3,104,sun);b(c,x+dx-7,y+5,14,7,'#9c8f73');}
- p(c,deep,[[x-88,y-94],[x-72,y-111],[x+72,y-111],[x+88,y-94],[x+88,y-26],[x+78,y-18],[x-78,y-18],[x-88,y-26]]);
- p(c,oak,[[x-84,y-93],[x-70,y-107],[x+69,y-107],[x+84,y-93],[x+84,y-27],[x+76,y-22],[x-76,y-22],[x-84,y-27]]);
- b(c,x-72,y-96,144,65,'#233d3d');b(c,x-71,y-95,141,1,'#d5b477');b(c,x-1,y-93,2,58,'#837154');
- b(c,x-57,y-110,114,2,ivory);
- for(const [name,{color,side}] of teamEntries){
-  leagueText(c,name.toUpperCase(),x+side*36,y-88,color);leagueText(c,String(match?.scores?.[name]??0),x+side*36,y-70,'#fff0c9',3);
+ c.save();
+ c.translate(x,y);
+ groundEllipse(c,12,4,90,12,'#122b277d');
+ for(const leg of [-64,64]){
+  b(c,leg-9,-4,18,10,deep);b(c,leg-7,-5,14,3,'#c3b08b');
+  b(c,leg-5,-75,10,73,outline);b(c,leg-4,-75,3,72,sun);
+  b(c,leg-5,-16,10,4,'#ac8a54');b(c,leg-5,-10,10,2,'#4b3c33');
  }
+ p(c,deep,[[-90,-80],[-76,-91],[-22,-91],[-11,-101],[11,-101],[22,-91],[76,-91],[90,-80],[90,-31],[80,-23],[-80,-23],[-90,-31]]);
+ p(c,oak,[[-86,-79],[-74,-88],[-20,-88],[-9,-98],[9,-98],[20,-88],[74,-88],[86,-79],[86,-34],[78,-27],[-78,-27],[-86,-34]]);
+ b(c,-78,-83,156,2,'#e1bd80');b(c,-78,-29,156,2,'#ad8958');
+ p(c,'#dcbf83',[[0,-96],[5,-91],[0,-86],[-5,-91]]);
+ b(c,-77,-79,154,46,'#172c2e');b(c,-1,-78,2,44,'#9b7950');
+ for(const [name,{color,dark,side}] of teamEntries){
+  const center=side*39;
+  b(c,center-34,-75,68,12,dark);b(c,center-34,-63,68,1,color);
+  leagueText(c,name.toUpperCase(),center,-73,'#fff0c9');
+  leagueText(c,String(match?.scores?.[name]??0),center,-57,'#fff0c9',2.5);
+ }
+ c.restore();
 }
 
 function goalRing(c,hoop,front,time){
@@ -392,7 +404,7 @@ export function queueQuidditchPitch(c,match,time,visible,objects,crowd=null,view
   const start=side<0?cx-width/2:cx+103,end=side<0?cx-103:cx+width/2;
   if(visible((start+end)/2,y,(end-start)/2+7,24))objects.push({depth:y,paint:()=>fence(c,start,y,end)});
  }
- add(QUIDDITCH_SCOREBOARD.x,QUIDDITCH_SCOREBOARD.y,91,118,()=>scoreboardFixture(c,match));
+ add(QUIDDITCH_SCOREBOARD.x,QUIDDITCH_SCOREBOARD.y,105,104,()=>scoreboardFixture(c,match));
  for(const hoop of QUIDDITCH_HOOPS){
   const {x,y,z,radius}=hoop;
   add(x,y,54,z+radius+22,()=>goalBack(c,hoop,time),y-5);
@@ -467,26 +479,31 @@ export function drawQuidditchBall(c,kind,ball,time){
  drawPixelRecipe(c,sprites[kind],time*1000,x,y);
 }
 
-export function drawQuidditchScoreboard(c,match,width,height){
- const w=Math.min(224,width-18),x=Math.round((width-w)/2),y=8;
- if(w<96||height<75)return;
- const phase=match?.phase||'waiting',purple=QUIDDITCH_TEAMS.violet.color,gold=QUIDDITCH_TEAMS.gold.color;
- const split=x+w/2;
- p(c,'#172528ec',[[x,y+5],[x+5,y],[x+w-5,y],[x+w,y+5],[x+w,y+34],[x+w-5,y+39],[x+5,y+39],[x,y+34]]);
- b(c,x+5,y+1,w-10,2,'#c4aa76');b(c,x+5,y+36,w-10,1,'#897356');
- b(c,split-1,y+8,2,24,'#616568');
- for(const [team,{side,color}] of teamEntries){
-  const at=split+side*w/4;
-  leagueText(c,team.toUpperCase(),at,y+6,color);
-  leagueText(c,String(match?.scores?.[team]??0),at,y+17,'#fff0cb',2);
- }
+export function drawQuidditchScoreboard(c,match,width,height,bottom=7){
+ const w=Math.min(174,width-16);
+ if(w<112)return null;
  let banner='',ink='#e3d7bb';
- if(phase==='finished'){
+ if(match?.phase==='finished'){
   banner=match.winner==='tie'?'MATCH DRAWN':match.winner?`${match.winner.toUpperCase()} WINS`:'MATCH ENDED';
-  ink=match.winner==='gold'?gold:match.winner==='violet'?purple:ink;
+  ink=QUIDDITCH_TEAMS[match.winner]?.color??ink;
  }else if(match?.snitch?.holderId!=null)banner='RETURN THE SNITCH';
- if(banner){
-  b(c,x+8,y+39,w-16,14,'#172528ec');b(c,x+10,y+52,w-20,1,'#897356');
-  leagueText(c,banner,split,y+42,ink);
+ const cardHeight=banner?37:25;
+ const x=Math.round((width-w)/2),y=Math.floor(height-bottom-cardHeight);
+ if(y<8)return null;
+ const row=y+(banner?12:0),split=x+w/2;
+ p(c,'#162522f5',[[x,y+4],[x+4,y],[x+w-4,y],[x+w,y+4],[x+w,y+cardHeight-4],
+  [x+w-4,y+cardHeight],[x+4,y+cardHeight],[x,y+cardHeight-4]]);
+ b(c,x+4,y+1,w-8,1,'#bea775');b(c,x+4,y+cardHeight-2,w-8,1,'#8f7650');
+ b(c,split-1,row+4,2,17,'#907955');
+ for(const [team,{side,color,dark}] of teamEntries){
+  const left=side<0?x+4:split+3,span=w/2-7;
+  b(c,left,row+4,span,17,dark);
+  b(c,left,row+20,span,1,color);
+  leagueText(c,team.toUpperCase(),left+span*.37,row+8,'#fff0c9');
+  leagueText(c,String(match?.scores?.[team]??0),left+span*.79,row+8,'#fff0c9');
  }
+ if(banner){
+  leagueText(c,banner,split,y+4,ink);
+ }
+ return {x,y,width:w,height:cardHeight};
 }

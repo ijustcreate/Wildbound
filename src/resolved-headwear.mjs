@@ -114,6 +114,22 @@ function buildView(d,style,p,id){
    [...curve([-6,1],[-8,-11],[0,-11]),...curve([0,-11],[6,-11],[7,-4]),[5,-2],[6,2],[2,6],[-3,5]],
    [...curve([-6,0],[-8,-11],[0,-11]),...curve([0,-11],[8,-11],[6,0]),[5,3],[0,7],[-5,3]]
   ];poly(cowls[view]);
+  const shift=[0,1.5,2.5,1.3,0][view];
+  if(id==='reedwatch_klothow_hood'){
+   poly([[-5,-8],[shift-2,-16],[shift+1,-19],[shift+2,-14],[5,-8]]);
+   mark([[-4,-8],[shift-1,-15],[shift+1,-17],[shift+1,-13],[2,-8]],p.light);
+  }
+  if(id==='reedwatch_aktropaw_hood'||id==='reedwatch_talzin_hood'){
+   for(const x of side?[-2,2]:[-4,4]){
+    const outward=x<0?-1:1;
+    poly([[x-2,-8],[x+outward*2,-14],[x+2,-10],[x+2,-8]]);
+    mark([[x-outward,-8],[x+outward*1.6,-12.5],[x+outward*.8,-8]],p.light);
+   }
+  }
+  if(id==='reedwatch_lakesis_hood'){
+   poly([[-9,-5],[-7,-9],[-3,-11],[4,-11],[7,-8],[9,-5],[7,-3],[-7,-3]]);
+   mark([[-7,-6],[-5,-9],[2,-10],[5,-8],[0,-7]],p.light);
+  }
   if(['warlock','reaper','banshee'].includes(style))poly([[-5,-8],[-2,-12],[1,-10],[5,-8]]);
   if(!back){
    const opening=hoodOpening(view);
@@ -134,6 +150,15 @@ function buildView(d,style,p,id){
    const points=[ [[-5,-7],[-1,-9],[4,-7]], [[-5,-8],[-1,-8],[4,-6]], [[-4,-9],[0,-7],[3,-5]], [[-3,-9],[1,-7],[4,-5]], [[-4,-7],[0,-8],[4,-7]] ][view];
    for(const [x,y]of points){poly([[x-1,y+2],[x-1,y-2],[x,y-4],[x+2,y+1]]);mark([[x,y+1],[x,y-2],[x+1,y]],p.light);}
   }
+ }else if(id==='reedwatch_daka_crown'){
+  const width=side?4:6;
+  poly([[-width,-5],[-width,-8],[-width+1,-11],[0,-10],[width-1,-11],[width,-8],[width,-5]]);
+  for(const x of side?[-2,0,2]:[-5,-3,0,3,5]){
+   const tip=x*.65+(side?1:0),top=Math.abs(x)<1?-16:Math.abs(x)<4?-14:-12;
+   poly([[x-1.5,-8],[tip,top],[x+1.5,-8]]);
+   mark([[x-.75,-8],[tip,top+1],[x+.75,-8]],p.light);
+  }
+  rect(-width+1,-7,2*width-2,1,p.dark);if(!back)rect(-1,-8,2,2,p.shine);
  }else if(metal){
   // Domed forehead and swept near-side guard, not a rectangular bucket.
   poly([...curve([-6,-3],[-7,-10],[0,-10]),...curve([0,-10],[6,-10],[6,-3])]);
@@ -149,6 +174,12 @@ function buildView(d,style,p,id){
     // A real split/nasal guard under the visor, rather than a pale blank slab.
     mark([[side?-4:diag?-3:-1,-1],[side?-2:diag?-1:1,-1],[side?-2:diag?-1:1,3],[side?-4:diag?-3:-1,3]],p.dark);
     rect(side?-3:diag?-2:0,-1,1,4,p.light);
+    if(id==='reedwatch_trooper_helmet'){
+     mark(side?[[-6,-3],[-1,-3],[-2,-.5],[-5,1]]:
+      [[-5,-4],[5,-4],[4,-1.5],[2,-.75],[-2,-.75],[-5,-2]],'#2b2630');
+     mark(side?[[-5,1],[-2,1],[-3,3],[-5,2]]:[[-3,1],[3,1],[2,3],[-2,3]],'#554452');
+     rect(side?-5:2,-5,1,3,'#9d4751');
+    }
    }
   }
   if(style==='horned'){

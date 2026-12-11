@@ -1,0 +1,77 @@
+{
+  "forest": {
+    "camera": {
+      "x": 620,
+      "y": 550,
+      "zoom": 1
+    },
+    "width": 962,
+    "height": 642,
+    "medianMs": 14.400000005960464,
+    "p95Ms": 24.19999998807907,
+    "frames": 45,
+    "playZoom": {
+      "walking": 1,
+      "driver": 0.85,
+      "afterDismount": 1,
+      "close": 1,
+      "apart": 0.839,
+      "split": [
+        1,
+        1
+      ],
+      "joined": 1
+    },
+    "pixelGridChecks": 144,
+    "waterPoseOffset": {
+      "player": {
+        "grass": 0,
+        "shallow": 5.42,
+        "water": 15.05
+      },
+      "villager": {
+        "grass": 0,
+        "shallow": 5.42,
+        "water": 15.05
+      },
+      "monster": {
+        "grass": 0,
+        "shallow": 5.42,
+        "water": 15.05
+      }
+    }
+  },
+  "great-hall": {
+    "camera": {
+      "x": 16678,
+      "y": 5532,
+      "zoom": 1
+    },
+    "width": 962,
+    "height": 642,
+    "medianMs": 1.5999999940395355,
+    "p95Ms": 16.599999994039536,
+    "frames": 45,
+    "playZoom": {
+      "walking": 1,
+      "pitch": 0.78,
+      "trainSeat": 0.85,
+      "trainAisle": 1
+    }
+  },
+  "halloween-town": {
+    "camera": {
+      "x": 7875,
+      "y": 5090,
+      "zoom": 1
+    },
+    "width": 962,
+    "height": 642,
+    "medianMs": 6.9000000059604645,
+    "p95Ms": 10.199999988079071,
+    "frames": 45,
+    "playZoom": {
+      "walking": 1
+    }
+  }
+}

@@ -1,0 +1,9 @@
+# Terrain transitions and touch Board marker
+
+The phone references show square snow/grass borders and a Board arrow under the action buttons. The shared Wild Lands ground transition now samples the same native biome as the visible tiles. Its opacity follows the dominant neighboring material instead of changing with each tile's identity, and sand joins the existing grass, snow, cemetery and swamp palette set. The meadow carpet feathers at exclusions with a cached 12-unit apron, including trail and railway verges. These are visual changes; terrain collision and authored geography are preserved.
+
+The Board direction marker is 20% smaller with touch controls. Its edge placement reserves the actual action-panel height and the portrait top HUD. The existing split-cell clipping is retained.
+
+Verification: 12 terrain/meadow regression tests passed. The muted, isolated Electron terrain survey passed 23 checks with zero renderer errors, including worker map/water parity. Native scene captures are in `test-output/wilds-terrain/source/`. The portrait HUD verifier checks five marker directions at 390×844, 320×568 and 844×390, including marker size and top/bottom clearance. Its page captures still show the creature-preparation overlay, so these establish measured marker geometry rather than a completed phone gameplay screenshot. No physical iPhone test or frame-rate measurement was performed; this is a shared-renderer pass, not an exhaustive screenshot of every world coordinate.
+
+Source-only work on `Wildbound_worlds`, HEAD `bbfb9f783e6b0df790e82644dd0acf1288bdbfc5`, with extensive pre-existing uncommitted work preserved. No commit, package, shortcut change, or web publication was requested or performed. Existing desktop and phone releases do not yet contain these changes. Test sessions used isolated temporary profiles and muted audio; player saves and sound settings were not changed.

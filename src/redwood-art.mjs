@@ -17,7 +17,7 @@ import {
 import {redwoodLadyVisible,redwoodRelicVisible,redwoodShardFound} from './redwood-quest.mjs';
 import {redwoodGuideActor,redwoodTier} from './redwood-traversal.mjs';
 import {drawRedwoodTree,drawRedwoodTreeCollar,redwoodTreeReveal} from './redwood-tree-art.mjs';
-import {drawRedwoodDepthObject} from './redwood-depth-art.mjs';
+import {drawRedwoodDepthObject,drawRedwoodMovingSubject} from './redwood-depth-art.mjs';
 import {drawRedwoodCrossing,drawRedwoodHouse,drawRedwoodLanding,redwoodBridgeRails} from './redwood-village-art.mjs';
 import {drawRedwoodMillYard,drawRedwoodWindmill} from './redwood-windmill-art.mjs';
 import {drawRedwoodLandingWayfinding,drawRedwoodSpanWayfinding} from './redwood-wayfinding-art.mjs';
@@ -41,7 +41,7 @@ const treeViews=new WeakMap();
 const minOpacity={wood:.17,rear:.36,front:.14};
 const localViewers=(party,owners)=>party.filter(p=>!p.room&&p.hp>0&&!p.spectator&&!p.disconnected&&!p.lobbyDisconnected&&
  (!owners?.length||owners.includes(p.id)));
-const focusTier=(g,party,owners)=>{
+export const redwoodFocusTier=(g,party,owners)=>{
  const viewers=localViewers(party,owners);
  return viewers.length?Math.min(...viewers.map(p=>redwoodTier(g.trainTest,p))):tierViewer(g,party,owners);
 };
@@ -90,7 +90,7 @@ function drawReeds(c,x,y,i,time){
 export function drawRedwoodGround(c,g,bounds,party,owners,daylight){
  if(!intersects(REDWOOD_SITE.bounds,bounds,78)&&!intersects(REDWOOD_LAKE_BOUNDS,bounds,38))return;
  const time=g.time,tier=tierViewer(g,party,owners);
- if(intersects(REDWOOD_SITE.bounds,bounds,54))drawRedwoodForestFloor(c,bounds,focusTier(g,party,owners));
+ if(intersects(REDWOOD_SITE.bounds,bounds,54))drawRedwoodForestFloor(c,bounds,redwoodFocusTier(g,party,owners));
  c.save();
  c.globalAlpha*=tier?.67:1;
  if(visible(bounds,REDWOOD_MILL.x,REDWOOD_MILL.y,130))drawRedwoodMillYard(c,REDWOOD_MILL,time);
@@ -347,7 +347,7 @@ function fadeTreeLayer(treeStates,tree,part,reveal,dt){
 export function redwoodSceneSubjects(g,party,owners,bounds,daylight,zoom,view=g,dt=1/60){
  if(zoom<.17||!intersects(REDWOOD_SITE.bounds,bounds,440)&&!intersects(REDWOOD_LAKE_BOUNDS,bounds,110))return [];
  const time=g.time,t=g.trainTest,viewTier=tierViewer(g,party,owners),viewer=party.find(p=>owners?.includes(p.id))||party[0];
- const sharpTier=focusTier(g,party,owners),twilight=t.activeTwilightReality===true;
+ const sharpTier=redwoodFocusTier(g,party,owners),twilight=t.activeTwilightReality===true;
  const actors=localViewers(party,owners).filter(p=>!p.trainRide&&!p.pirateRide&&!p.vehicleId&&!p.swimming)
   .map(p=>({x:p.x,foot:p.y-treeLift(t,p),depth:p.y}));
  const fades=viewFades(view,g,owners,time);
@@ -372,13 +372,13 @@ export function redwoodSceneSubjects(g,party,owners,bounds,daylight,zoom,view=g,
  }
  for(const rock of REDWOOD_BOULDERS)if(visible(bounds,rock.x,rock.y,125))add(groundDetailDepth(viewTier,rock,rock.height,rock.rx*.8),c=>
   drawRedwoodDepthObject(c,rock,{left:rock.x-rock.rx*1.5-12,right:rock.x+rock.rx*1.5+12,top:rock.y-rock.height-30,bottom:rock.y+rock.ry+28},sharpTier,pen=>drawBoulder(pen,rock)));
- for(const wall of REDWOOD_WALLS)if(visible(bounds,wall.a.x,wall.a.y,130))add(Math.max(wall.a.y,wall.b.y)+7,c=>drawWall(c,wall));
+ for(const wall of REDWOOD_WALLS)if(visible(bounds,wall.a.x,wall.a.y,130))add(Math.max(wall.a.y,wall.b.y)+7,c=>drawRedwoodDepthObject(c,wall,{left:Math.min(wall.a.x,wall.b.x)-20,top:Math.min(wall.a.y,wall.b.y)-55,right:Math.max(wall.a.x,wall.b.x)+20,bottom:Math.max(wall.a.y,wall.b.y)+18},sharpTier,pen=>drawWall(pen,wall)));
  if(visible(bounds,REDWOOD_MILL.x,REDWOOD_MILL.y,220))add(REDWOOD_MILL.y+20,c=>drawRedwoodWindmill(c,REDWOOD_MILL,time));
- if(visible(bounds,REDWOOD_LOG.x,REDWOOD_LOG.y,128))add(REDWOOD_LOG.y+13,c=>drawFallenLog(c));
+ if(visible(bounds,REDWOOD_LOG.x,REDWOOD_LOG.y,128))add(REDWOOD_LOG.y+13,c=>drawRedwoodDepthObject(c,REDWOOD_LOG,{left:REDWOOD_LOG.x-72,top:REDWOOD_LOG.y-48,right:REDWOOD_LOG.x+72,bottom:REDWOOD_LOG.y+20},sharpTier,pen=>drawFallenLog(pen)));
  for(const p of redwoodUnderstory)if(visible(bounds,p.x,p.y,54)){
   const flora=twilight?spectralFlora.get(p):null;
   add(groundDetailDepth(viewTier,p,p.size*.74,p.size*.24),c=>{
-   if(!flora){drawUnderstory(c,p,g,viewTier);return;}
+   if(!flora){drawRedwoodDepthObject(c,p,{left:p.x-p.size,top:p.y-p.size*1.5,right:p.x+p.size,bottom:p.y+p.size*.5},sharpTier,pen=>drawUnderstory(pen,p,g,0));return;}
    drawRedwoodDepthObject(c,flora,{left:p.x-36,top:p.y-52,right:p.x+36,bottom:p.y+13},sharpTier,
     pen=>drawTwilightGroundPlant(pen,flora));
    if(p.seed%3===0&&zoom>=.35)drawTwilightPlantWisps(c,flora,time,sharpTier);
@@ -386,7 +386,7 @@ export function redwoodSceneSubjects(g,party,owners,bounds,daylight,zoom,view=g,
  }
  if(viewer&&viewTier<2){
   const bear=redwoodBearActor(time,viewer);
-  if(visible(bounds,bear.x,bear.y,55))add(bear.y,c=>drawRedwoodBear(c,bear,time));
+  if(visible(bounds,bear.x,bear.y,55))add(bear.y,c=>drawRedwoodMovingSubject(c,bear,sharpTier,pen=>drawRedwoodBear(pen,bear,time)));
  }
  for(const span of REDWOOD_SPANS){
   const x=(span.a.x+span.b.x)/2,y=(span.a.y+span.b.y)/2;
@@ -402,10 +402,12 @@ export function redwoodSceneSubjects(g,party,owners,bounds,daylight,zoom,view=g,
    drawRedwoodLanding(c,deck,sharpTier-deck.tier);drawRedwoodLandingWayfinding(c,deck,sharpTier,time);
   });
  }
- for(const {upper,b} of REDWOOD_HOLLOWS){
-  const tree=REDWOOD_TREES.find(tree=>Math.abs(tree.x-b.x)<6&&Math.abs(tree.y-b.y)<45);
-  const y=Math.max(tree?.y??b.y,b.y-18)-REDWOOD_HEIGHTS[upper];
-  if(visible(bounds,b.x,y,60))add(b.y-(upper===4?44:23),c=>drawHollow(c,b.x,y,.73));
+ for(const {lower,upper,a,b} of REDWOOD_HOLLOWS){
+  const up=viewTier===lower,down=viewTier===upper;
+  if(!up&&!down)continue;
+  const mouth=up?a:b,y=mouth.y-REDWOOD_HEIGHTS[viewTier]-5;
+  // Paint on the near face of the trunk above its landing, behind an arriving walker.
+  if(visible(bounds,mouth.x,y,65))add(mouth.y-1,c=>drawHollow(c,mouth.x,y,up?.86:.72));
  }
  for(const home of REDWOOD_HOMES){
   if(visible(bounds,home.x,home.y-REDWOOD_HEIGHTS[home.tier],120))add(home.y+(home.kind==='cottage'?14:3),c=>drawRedwoodHouse(c,home,daylight,time,sharpTier-home.tier));

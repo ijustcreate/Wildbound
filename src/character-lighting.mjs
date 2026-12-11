@@ -10,12 +10,18 @@ export function characterLightingAt(frame,actor,{lift=(actor.jumpHeight||0)+(act
  if(!frame)return null;
  if((frame.room||null)!==(actor.room||null))return null;
  const surfaceLift=actor.characterSurfaceLift||0,y=actor.y+surfaceLift;
- const lights=frame.sources.map(source=>{
-  const sourceHeight=source.height??36,pointHeight=surfaceLift+lift+bodyHeight;
-  const distance=Math.hypot(actor.x-source.x,y-source.y,pointHeight-sourceHeight),radius=Math.max(1,source.radius||1);
-  const strength=Math.max(0,1-distance/radius)**2*(source.intensity??1)*(source.flicker??1)*pointLightVisibility(frame.field,source,{x:actor.x,y,z:pointHeight},`actor:${actor.id}`);
-  return {...source,strength,dx:source.x-actor.x,dy:source.y-y+pointHeight-sourceHeight};
- }).filter(source=>source.strength>.015).sort((a,b)=>b.strength-a.strength).slice(0,4);
+ const pointHeight=surfaceLift+lift+bodyHeight,point={x:actor.x,y,z:pointHeight};
+ const lights=[];
+ for(const source of frame.sources){
+  const sourceHeight=source.height??36,radius=Math.max(1,source.radius||1);
+  const distance=Math.hypot(actor.x-source.x,y-source.y,pointHeight-sourceHeight);
+  const unoccluded=Math.max(0,1-distance/radius)**2*(source.intensity??1)*(source.flicker??1);
+  if(unoccluded<=.015)continue;
+  const strength=unoccluded*pointLightVisibility(frame.field,source,point,`actor:${actor.id}`);
+  if(strength>.015)lights.push({...source,strength,dx:source.x-actor.x,dy:source.y-y+pointHeight-sourceHeight});
+ }
+ lights.sort((a,b)=>b.strength-a.strength);
+ if(lights.length>4)lights.length=4;
  return {sun:frame.sun||0,ambient:Math.max(0,Math.min(1,frame.ambient)),bodyHeight,lights};
 }
 // Alpha-clipped palette tint: keeps silhouettes and pixel edges intact, affects

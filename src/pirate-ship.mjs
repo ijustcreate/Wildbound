@@ -18,11 +18,12 @@ export const PIRATE_SHIP_LAYOUT=Object.freeze({
 
 const layout=PIRATE_SHIP_LAYOUT;
 const PLAYER_RADIUS=7,RELOAD_TIME=2.4;
+export const PIRATE_RAIL_HEIGHT=15;
 const deckFixtures=[[-282,0,14,17],[-264,-54,15,15],[-265,57,15,15],[218,-39,15,15],[227,40,15,15]];
 const holdFixtures=[[-259,-68,17,13],[-238,-69,17,13],[117,-69,17,13],[119,71,17,13]];
 const clamp=(value,lo,hi)=>Math.max(lo,Math.min(hi,value));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-const canBoard=p=>p.hp>0&&!p.room&&!p.trainRide&&!p.vehicleId&&!p.broomMount&&!p.swimming&&!p.wingHover&&(p.jumpHeight||0)<2;
+const canBoard=p=>p.hp>0&&!p.room&&!p.trainRide&&!p.vehicleId&&!p.broomMount&&!p.swimming&&!p.wingHover;
 const touchesFixture=(fixtures,x,y,r)=>fixtures.some(([fx,fy,w,h])=>Math.abs(x-fx)<w/2+r&&Math.abs(y-fy)<h/2+r);
 
 export function pirateShip(g){
@@ -69,7 +70,12 @@ function insideHold(x,y,radius){
   (Math.abs(x-partitionX)>5+radius||Math.abs(y)<=passageHalf-radius);
 }
 
-function surfaceBlocked(ride,x,y,radius=PLAYER_RADIUS){
+function deckFixturesBlock(x,y,radius){
+ return layout.nests.some(n=>distance(n,{x,y})<7+radius)||
+  touchesFixture(deckFixtures,x,y,radius)||layout.cannons.some(c=>Math.abs(x-c.x)<13+radius&&Math.abs(y-c.y)<12+radius);
+}
+
+function surfaceBlocked(ride,x,y,radius=PLAYER_RADIUS,jumpHeight=0){
  if(ride.level==='hold')return !insideHold(x,y,radius)||touchesFixture(holdFixtures,x,y,radius)||
   ride.shipId===PIRATE_CAVE_BERTH.id&&wreckTreasureBlocked(x,y,radius);
  if(ride.level==='nest'){
@@ -78,16 +84,38 @@ function surfaceBlocked(ride,x,y,radius=PLAYER_RADIUS){
  }
  if(ride.level==='rope')return true;
  if(insidePlank(x,y,radius))return false;
- return !insideHull(x,y,radius)||layout.nests.some(n=>distance(n,{x,y})<7+radius)||
-  touchesFixture(deckFixtures,x,y,radius)||layout.cannons.some(c=>Math.abs(x-c.x)<13+radius&&Math.abs(y-c.y)<12+radius);
+ return (jumpHeight<PIRATE_RAIL_HEIGHT&&!insideHull(x,y,radius))||deckFixturesBlock(x,y,radius);
 }
 
 export function pirateShipBlocked(g,x,y,radius,from,height=0){
  const ship=pirateShip(g);
  if(!ship||Math.abs(x-ship.x)>430||Math.abs(y-ship.y)>410)return false;
  const local=pirateShipLocal(ship,{x,y});
- if(from?.pirateRide)return surfaceBlocked(from.pirateRide,local.x,local.y,radius);
- return height<61&&insideHull(local.x,local.y,-radius);
+ if(from?.pirateRide)return surfaceBlocked(from.pirateRide,local.x,local.y,radius,from.jumpHeight);
+ if(!insideHull(local.x,local.y,-radius))return false;
+ if(!from||!g.players?.includes(from))return height<61;
+ return !canBoard(from)||height<layout.deckZ+ship.z+PIRATE_RAIL_HEIGHT||deckFixturesBlock(local.x,local.y,radius);
+}
+
+export function pirateShoreJumpImpulse(g,p){
+ const ship=pirateShip(g);
+ if(!ship||!canBoard(p)||Math.abs(p.x-ship.x)>430||Math.abs(p.y-ship.y)>410)return 0;
+ const {x,y}=pirateShipLocal(ship,p);
+ return insideHull(x,y,-65)&&!insideHull(x,y)?330:0;
+}
+
+export function jumpOntoPirateDeck(g,p){
+ if(!p.jumpHeight||!canBoard(p))return false;
+ const ship=pirateShip(g);
+ if(!ship||Math.abs(p.x-ship.x)>430||Math.abs(p.y-ship.y)>410)return false;
+ const lift=layout.deckZ+ship.z,point=pirateShipLocal(ship,p);
+ if(p.jumpHeight+(p.trainGround||0)<lift+PIRATE_RAIL_HEIGHT||
+  surfaceBlocked({level:'deck'},point.x,point.y)||!insideHull(point.x,point.y))return false;
+ p.jumpHeight+=(p.trainGround||0)-lift;
+ p.trainDeck=false;p.trainGround=0;p.trainVisualLift=0;p.underBridge=false;
+ p.pirateRide={shipId:ship.id,level:'deck',...point};
+ syncPirateShipPlayer(g,p);
+ return true;
 }
 
 function resetRiderPose(p){
@@ -125,25 +153,26 @@ export function clearPirateRide(p){
  delete p.pirateRide;delete p.pirateVisualLift;
 }
 
-function boardable(p,ship,reach){
- if(!ship||!canBoard(p))return null;
+function boardable(p,ship){
+ if(!ship||!canBoard(p)||(p.jumpHeight||0)>=2)return null;
  const {plank}=layout;
  if(Math.abs(p.x-ship.x)>480||Math.abs(p.y-ship.y)>480)return null;
  const q=pirateShipLocal(ship,p);
- return Math.abs(q.x-plank.x)<=reach&&q.y>=plank.farY-8&&q.y<=plank.farY+reach?q:null;
+ return Math.abs(q.x-plank.x)<=plank.width/2&&q.y>=plank.nearY&&q.y<=plank.farY+3?q:null;
 }
 
 function board(g,p,ship,q){
  const {plank}=layout;
  resetRiderPose(p);
- p.pirateRide={shipId:ship.id,level:'plank',x:clamp(q.x,plank.x-8,plank.x+8),y:plank.farY-5};
+ const half=plank.width/2-PLAYER_RADIUS;
+ p.pirateRide={shipId:ship.id,level:'plank',x:clamp(q.x,plank.x-half,plank.x+half),y:Math.min(q.y,plank.farY)};
  syncPirateShipPlayer(g,p);
 }
 
 export function stepOntoPiratePlank(g,p,previous){
  if(p.pirateRide)return true;
- const ship=pirateShip(g),q=boardable(p,ship,layout.plank.width/2-PLAYER_RADIUS);
- if(!q||q.y>layout.plank.farY+3||pirateShipLocal(ship,previous).y<=q.y)return false;
+ const ship=pirateShip(g),q=boardable(p,ship);
+ if(!q||pirateShipLocal(ship,previous).y<=q.y)return false;
  board(g,p,ship,q);
  return true;
 }
@@ -163,7 +192,7 @@ function nearAction(ship,ride){
 export function pirateShipPrompt(g,p){
  const ship=pirateShip(g),r=p.pirateRide;
  if(!ship||p.hp<=0||p.ui)return '';
- if(!r)return boardable(p,ship,32)?'BOARD PIRATE SHIP':'';
+ if(!r)return '';
  if(r.level==='plank')return '';
  const treasure=wreckTreasurePrompt(g,p);
  if(treasure)return treasure;
@@ -176,13 +205,7 @@ export function pirateShipPrompt(g,p){
 
 export function interactPirateShip(g,p){
  const ship=pirateShip(g),r=p.pirateRide;
- if(!ship||p.hp<=0||p.ui)return false;
- if(!r){
-  const point=boardable(p,ship,32);
-  if(!point)return false;
-  board(g,p,ship,point);
-  return true;
- }
+ if(!ship||!r||p.hp<=0||p.ui)return false;
  if(inspectWreckTreasure(g,p))return true;
  const action=nearAction(ship,r);
  if(!['deck','hold','cannon','up','reverse'].includes(action?.kind)&&interactPirateCrew(g,p))return true;
@@ -210,11 +233,18 @@ export function interactPirateShip(g,p){
 
 function walkRider(g,p,ship,dx,dy){
  const r=p.pirateRide,{plank}=layout;
+ const jumpHeight=r.level==='deck'?(p.jumpHeight||0):0;
  const steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/3));
  for(let i=0;i<steps;i++){
-  if(!surfaceBlocked(r,r.x+dx/steps,r.y))r.x+=dx/steps;
-  if(!surfaceBlocked(r,r.x,r.y+dy/steps))r.y+=dy/steps;
+  if(!surfaceBlocked(r,r.x+dx/steps,r.y,PLAYER_RADIUS,jumpHeight))r.x+=dx/steps;
+  if(!surfaceBlocked(r,r.x,r.y+dy/steps,PLAYER_RADIUS,jumpHeight))r.y+=dy/steps;
   if(r.level==='hold'||r.level==='nest')continue;
+  if(jumpHeight>=PIRATE_RAIL_HEIGHT&&!insideHull(r.x,r.y)&&!insidePlank(r.x,r.y,PLAYER_RADIUS)){
+   Object.assign(p,pirateShipPoint(ship,r.x,r.y));
+   p.jumpHeight+=layout.deckZ+ship.z;
+   clearPirateRide(p);
+   return;
+  }
   if(r.level==='deck'&&insidePlank(r.x,r.y,PLAYER_RADIUS)&&r.y>plank.nearY+3)r.level='plank';
   if(r.level==='plank'&&r.y<plank.nearY+2)r.level='deck';
   if(r.level==='plank'&&r.y>=plank.farY+5){

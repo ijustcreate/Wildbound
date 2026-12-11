@@ -2,8 +2,69 @@ import {drawCampfire} from './campfire-art.mjs';
 import {ITEMS,itemKind} from './items.mjs';
 import {actionInputLabel} from './action-prompts.mjs';
 import {pixelPolygon,pixelLine} from './pixel-shapes.mjs';
+import {TRAIN_SEATED_PELVIS_HEIGHT} from './train-clips.mjs';
+import {PLAYER_RENDER_SIZE} from './render-settings.mjs';
 
 const tents=[[-54,-44,.92],[0,-76,1],[53,-52,.95]];
+const logs=[[-43,21,28,17],[15,40,38,-9]];
+const firePokes=new WeakMap();
+const logSeats=new WeakMap();
+function canSit(p){return p.hp>0&&!p.room&&!p.trainRide&&!p.pirateRide&&!p.vehicleId&&!p.broomMount&&!p.swimming&&!p.wingHover&&!p.controlledFollowerId&&!(p.jumpHeight>0)&&!(p.dashTime>0)&&!(p.stun>0)&&!(p.frozen>0)&&!(p.sleeping>0);}
+export function activeCampLog(g,p){
+ const seat=logSeats.get(p);
+ if(seat&&seat.game===g&&seat.reality===!!p.twilightReality&&canSit(p)&&!g.trainTest?.design.activeRoom&&Math.hypot(p.x-seat.x,p.y-seat.y)<2)return seat;
+ logSeats.delete(p);return null;
+}
+function nearbyLog(g,p,site){
+ if(p.ui||!canSit(p)||g.trainTest?.design.activeRoom)return null;
+ let best=null,gap=18;
+ logs.forEach(([x,y,dx,dy],index)=>{
+  const point={x:site.x+x+dx/2,y:site.y+y+dy/2},distance=Math.hypot(p.x-point.x,p.y-point.y);
+  if(distance<gap&&!(g.players||[]).some(q=>q!==p&&activeCampLog(g,q)?.site===site&&activeCampLog(g,q)?.index===index)){
+   best={game:g,site,index,...point};gap=distance;
+  }
+ });return best;
+}
+export function campLogPrompt(g,p){
+ if(p.ui)return '';
+ if(activeCampLog(g,p))return 'STAND';
+ return findLog(g,p)?'SIT ON LOG':'';
+}
+function findLog(g,p){
+ let choice;
+ findPlayerCamp(g,p,site=>!!(choice=nearbyLog(g,p,site)));
+ if(!choice&&g.trainTest?.fossilCamp&&!p.twilightReality)choice=nearbyLog(g,p,g.trainTest.fossilCamp);
+ return choice;
+}
+export function interactCampLog(g,p){
+ if(activeCampLog(g,p)){logSeats.delete(p);return true;}
+ const seat=findLog(g,p);if(!seat)return false;
+ logSeats.set(p,{...seat,reality:!!p.twilightReality,x:p.x,y:p.y,seatX:seat.x,seatY:seat.y});
+ const dx=seat.site.x-seat.x,dy=seat.site.y-seat.y,n=Math.hypot(dx,dy)||1;
+ Object.assign(p,{faceX:dx/n,faceY:dy/n,moving:false,walking:false,charge:0,attack:0,blocking:false,bowAiming:false,moveSpeed:0});
+ delete p.playerFrame;delete p.poseTime;
+ return true;
+}
+export function tickCampLog(g,p,input,use,jump){
+ if(!activeCampLog(g,p))return false;
+ if(use||jump){logSeats.delete(p);if(jump)p.jumpHeld=true;return true;}
+ if(Math.hypot(input.x||0,input.y||0)>.2||input.attack||input.dodge){logSeats.delete(p);return false;}
+ return true;
+}
+export function campLogActor(g,p){
+ const seat=activeCampLog(g,p);if(!seat)return p;
+ return {...p,x:seat.seatX,y:seat.seatY-3+TRAIN_SEATED_PELVIS_HEIGHT*PLAYER_RENDER_SIZE/48,animationAction:'train_sit',moving:false,step:0};
+}
+export function campLogDepth(g,p){const seat=activeCampLog(g,p);return seat?seat.seatY+5:null;}
+export function campsiteSubjects(site){
+ return [...tents.map(([x,y,k],index)=>({campsite:site,campPart:'tent',index,depth:site.y+y+14*k})),
+  ...logs.map(([x,y,dx,dy],index)=>({campsite:site,campPart:'log',index,depth:site.y+y+dy/2+4})),
+  {campsite:site,campPart:'fire',depth:site.y+7}];
+}
+export function campsiteFlare(site,time){
+ const age=time-(firePokes.get(site)??-Infinity);
+ return age>=0&&age<1.4?{age,strength:(1-age/1.4)*(.8+.2*Math.sin(age*35))}:{age:0,strength:0};
+}
 const campLists=new WeakMap();
 export function sceneryCamps(scenery){
  if(!scenery)return [];
@@ -47,7 +108,9 @@ function canPoke(player){
  });
 }
 export function campsitePrompt(game,player,site,time){
- if(!site||player.ui||nearTent(site,player)||player.hp<=0||player.room||player.trainRide||Math.hypot(site.x-player.x,site.y-player.y)>48)return '';
+ if(!site||player.ui||nearTent(site,player)||player.hp<=0||player.room||player.trainRide)return '';
+ if(activeCampLog(game,player)||nearbyLog(game,player,site))return actionInputLabel(game,player,'interact')+' · '+(activeCampLog(game,player)?'STAND':'SIT ON LOG');
+ if(Math.hypot(site.x-player.x,site.y-player.y)>48)return '';
  const burning=site.fireUntil>time;
  if(burning&&!canPoke(player))return '';
  return actionInputLabel(game,player,'interact')+' · '+(burning?'POKE FIRE':'LIGHT FIRE');
@@ -68,10 +131,14 @@ export function findPlayerCamp(game,player,accept){
  return sceneryCamps(game.scenery).find(accept);
 }
 export function interactCampsite(game,player,site=null,time=game.time){
+ if(interactCampLog(game,player))return true;
  site??=nearbyCampsite(game,player);
  if(!campsitePrompt(game,player,site,time))return false;
  const lit=site.fireUntil>time;
  site.fireUntil=time+120;
+ firePokes.set(site,time);
+ const dx=site.x-player.x,dy=site.y-player.y,n=Math.hypot(dx,dy)||1;
+ Object.assign(player,{faceX:dx/n,faceY:dy/n,interactAnimation:.35});
  game.message?.(lit?'You turn the coals. The flame climbs again.':'The kindling catches.');
  game.persist?.();return true;
 }
@@ -88,17 +155,28 @@ function tent(c,x,y,scale){
  line(c,'#f7e6bc',-9,-22,15,-27);line(c,'#887353',15,-26,34,8);line(c,'#55493a',34,7,34,11,2);
  line(c,'#806d51',-10,-20,-29,13);line(c,'#55493a',-29,11,-29,15,2);c.restore();
 }
-export function drawCampsite(c,p,time,game={},showPrompt=true){
+export function drawCampsite(c,p,time,game={},showPrompt=true,part=null,index=0){
  c.save();c.translate(p.x,p.y);
- for(const [x,y,k] of tents)tent(c,x,y,k);
- for(const [x,y,dx,dy] of [[-43,21,28,17],[15,40,38,-9]]){
+ for(const [x,y,k] of part?(part==='tent'?[tents[index]]:[]):tents)tent(c,x,y,k);
+ for(const [x,y,dx,dy] of part?(part==='log'?[logs[index]]:[]):logs){
   line(c,'#3e3734',x,y+2,x+dx,y+dy+2,7);line(c,'#755743',x,y,x+dx,y+dy,6);
   line(c,'#af8b61',x,y-2,x+dx,y+dy-2,2);c.fillStyle='#b6996e';c.fillRect(x-2,y-2,4,5);
  }
  const left=Math.max(0,(p.fireUntil||0)-time);
  const scale=left===0?0:left>=30?1:(.16+.84*left/30)*(left<10?.77+.23*Math.sin(time*25+p.seed):1);
- drawCampfire(c,0,0,time,p.seed,scale);
- const player=showPrompt&&game.players?.find(a=>!a.room&&!a.trainRide&&a.hp>0&&(nearTent(p,a)||campsitePrompt(game,a,p,time)));
+ if(!part||part==='fire'){
+ const flare=campsiteFlare(p,time);
+ drawCampfire(c,0,0,time,p.seed,scale*(1+.35*flare.strength));
+ if(flare.strength>0){
+  c.save();c.globalAlpha*=Math.min(1,(1.4-flare.age)*2);
+  for(let i=0;i<7;i++){
+   c.fillStyle=i%2?'#ffc65b':'#fff0a3';
+   c.fillRect(Math.round((i-3)*(2+flare.age*4)+Math.sin(flare.age*8+i)*2),Math.round(-8-flare.age*(24+i*4)),i%3?1:2,2);
+  }
+  c.restore();
+ }
+ }
+ const player=(!part||part==='fire')&&showPrompt&&game.players?.find(a=>!a.room&&!a.trainRide&&a.hp>0&&(nearTent(p,a)||campsitePrompt(game,a,p,time)));
  if(player){c.font='bold 9px monospace';c.textAlign='center';c.fillStyle='#192a25';c.fillRect(-47,-33,94,13);c.fillStyle='#f0d79b';c.fillText(nearTent(p,player)?actionInputLabel(game,player,'interact')+' · SLEEP':campsitePrompt(game,player,p,time),0,-23);}
  c.restore();
 }

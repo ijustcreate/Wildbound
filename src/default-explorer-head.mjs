@@ -193,8 +193,8 @@ const skullViews = [
   [[-4.4,-5.6],[4.4,-5.6],[6.2,-4.2],[6.9,-2],[6.8,.5],[5.8,2.6],[3.8,4],[-3.8,4],[-5.8,2.6],[-6.8,.5],[-6.9,-2],[-6.2,-4.2]],
 ];
 
-// Use each drawing's lower contour so the smaller head stays seated on the collar.
-const headFits = skullViews.map(view => ({scale: 0.85 * 0.9, anchorY: Math.max(...view.map(([, y]) => y))}));
+// Enlarge the crown and cheeks around the jaw, keeping the neckline seated.
+const headFits = skullViews.map(view => ({scale: .83, anchorY: Math.max(...view.map(([, y]) => y))}));
 export const defaultExplorerHeadFit = direction => headFits[direction <= 4 ? direction : 8 - direction];
 
 // Main color blocks span two or three half-width cells. This keeps the pupil

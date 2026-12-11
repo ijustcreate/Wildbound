@@ -41,6 +41,8 @@ export function inventoryToolbar(game,p,pad){
     option('drop',gear?'Drop gear':item?.qty>1?'Drop stack':'Drop',keyboard?'Del':pad[2],'drop',dropReason),
   ];
   if(holidayUse)options[0]=option('use',holidayUse,keyboard?'Enter':pad[0],'use');
+  if(pack&&!u.shop&&type==='tick_tock_clock')options[0]=option('use','Wind',keyboard?'Enter':pad[0],'use');
+  if(pack&&!u.shop&&type==='christmas_train_ticket')options[0]=option('use','Call train',keyboard?'Enter':pad[0],'use');
   if(pack&&!u.shop&&type===SCOOBY_SNACK&&ownsScooby(p))options[0]=option('use','Give a Scooby Snack to Scooby',keyboard?'Enter':pad[0],'use');
   if(pack&&!u.shop&&type===HOVER_BRIEFCASE)options[0]=option('use',hasHoverFuel(p)?'⏻ Power on':'Power on',keyboard?'Enter':pad[0],'use',
     hasHoverFuel(p)?'':'Carry blue Magic Essence to power the case.');

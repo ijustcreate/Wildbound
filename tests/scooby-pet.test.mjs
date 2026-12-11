@@ -194,7 +194,7 @@ test('RB-controlled Scooby bites once in his facing direction and credits his ow
   assert.equal(foe.hp,health);
 });
 
-test('the whistle recalls one Scooby without replacing a hunter pet and survives profile reload',() => {
+test('the whistle honors the shared active slot and preserves Scooby across profile reload',() => {
   const {p,g} = fixture();
   recruitScooby(g,p);
   const original=p.scoobyPet;
@@ -204,8 +204,12 @@ test('the whistle recalls one Scooby without replacing a hunter pet and survives
   assert.equal(p.npcQuests.scoobyPet.active,false);
 
   useScoobyWhistle(g,p);
+  assert.deepEqual(hunterPets(g),[hunter]);
+  assert.equal(p.npcQuests.scoobyPet.active,false);
+  delete p.hunterPet;
+  useScoobyWhistle(g,p);
   assert.notEqual(p.scoobyPet.id,original.id);
-  assert.equal(hunterPets(g).length,2);
+  assert.equal(hunterPets(g).length,1);
   const reloaded=JSON.parse(JSON.stringify(p));
   delete reloaded.scoobyPet;
   g.players=[reloaded];
@@ -317,7 +321,7 @@ test('Scooby follows an explorer into deep Wild Lands water and back to the stat
   assert.ok(Math.hypot(p.x-recalled.x,p.y-recalled.y)<60);
 });
 
-test('Scooby, a ranger wolf, a ritual tiger, and a station owl settle in separate clear positions',() => {
+test('a ranger wolf, ritual tiger, and station owl have clear spots while Scooby is resting',() => {
   const g = new Game(() => .5,{deferWorld:true});
   const p = g.addPlayer('keyboard');
   g.phase = 'won';
@@ -337,7 +341,9 @@ test('Scooby, a ranger wolf, a ritual tiger, and a station owl settle in separat
   assert.equal(g.blocked(542,500,8,false,false,false,0),true,'owl’s forward perch is obstructed');
   assert.equal(g.blocked(owl.x,owl.y,7,false,false,false,0),false);
   const pets = [...hunterPets(g),owl];
-  assert.equal(pets.length,4);
+  assert.equal(pets.length,3);
+  assert.equal(ownsScooby(p),true);
+  assert.ok(!pets.includes(p.scoobyPet));
   for (const [i,pet] of pets.entries()) {
     assert.equal(pet.moving,false);
     assert.ok(Math.hypot(p.x-pet.x,p.y-pet.y)<90);

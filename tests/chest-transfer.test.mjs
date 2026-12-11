@@ -46,13 +46,13 @@ test("Chest transfers move stacks both ways through A/Enter and shoulder/Tab act
   assert.equal(p.ui.panel, "pack");
   assert.equal(p.ui.index, 0);
 });
-test('Stacked chest navigation crosses directly between backpack and chest grids',()=>{
-  const {g,p}=setup();p.ui.loot=true;p.ui.panel='pack';p.ui.storageColumns=6;p.ui.index=31;
-  g.inventoryAction(p,'down');assert.equal(p.ui.panel,'chest');assert.equal(p.ui.index,1);
-  g.inventoryAction(p,'up');assert.equal(p.ui.panel,'pack');assert.equal(p.ui.index,31);
-  p.ui.panel='chest';p.ui.index=0;g.inventoryAction(p,'up');assert.equal(p.ui.panel,'pack');assert.equal(p.ui.index,30);
-  g.inventoryAction(p,'down');assert.equal(p.ui.panel,'chest');assert.equal(p.ui.index,0);
+test('Stacked chest navigation goes down to the backpack and up to the chest',()=>{
+ const {g,p}=setup();p.ui.loot=true;p.ui.panel='chest';p.ui.storageColumns=8;p.ui.index=23;
+ g.inventoryAction(p,'down');assert.equal(p.ui.panel,'pack');assert.equal(p.ui.index,7);
+ g.inventoryAction(p,'up');assert.equal(p.ui.panel,'chest');assert.equal(p.ui.index,23);
+ g.inventoryAction(p,'panel:pack');g.inventoryAction(p,'select:31');g.inventoryAction(p,'down');assert.equal(p.ui.panel,'pack');assert.equal(p.ui.index,31);
 });
+
 test("X/R transfers in either direction and closing chest keeps inventory and room open", () => {
   const { g, p } = setup();
   const room = p.room;

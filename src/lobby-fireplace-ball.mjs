@@ -1,6 +1,9 @@
 import {LOBBY_FLOOR} from './lobby-geometry.mjs';
 
-export const LOBBY_FIREPLACE_GOAL=Object.freeze({x:262,y:113,halfWidth:24});
+export const LOBBY_FIREPLACE_GOAL=Object.freeze({x:262,y:113,halfWidth:20});
+export const LOBBY_FIREPLACE_BODY_HALF_WIDTH=35;
+export const LOBBY_FIREPLACE_FRONT=2;
+export const LOBBY_FIREPLACE_RECESS=10;
 export const LOBBY_BALL_SPAWN=Object.freeze({x:LOBBY_FIREPLACE_GOAL.x,y:270});
 export const LOBBY_BALL_RADIUS=8;
 
@@ -30,7 +33,7 @@ export class LobbyFireplaceBall {
   }
 
   resetBall(){
-    Object.assign(this,LOBBY_BALL_SPAWN,{vx:0,vy:0,roll:0,goalTime:0,scorer:null,lastKicker:null,lastTouch:null,
+    Object.assign(this,LOBBY_BALL_SPAWN,{vx:0,vy:0,roll:0,goalTime:0,scorer:null,lastKicker:null,lastTouch:null,respawnAge:null,
       hits:0,score:0,flash:0,combatText:[],state:'idle'});
   }
 
@@ -84,9 +87,13 @@ export class LobbyFireplaceBall {
 
   step(dt,blocked=outsideFloor){
     if(dt<=0)return null;
+    if(this.respawnAge!==null){
+      this.respawnAge+=dt;
+      if(this.respawnAge>=.9)this.respawnAge=null;
+    }
     if(this.goalTime>0){
       this.goalTime-=dt;
-      if(this.goalTime<=0)this.resetBall();
+      if(this.goalTime<=0){this.resetBall();this.respawnAge=0;}
       return null;
     }
     if(!this.vx&&!this.vy)return null;

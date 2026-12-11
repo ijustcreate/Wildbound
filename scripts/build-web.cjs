@@ -3,6 +3,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const {checkSyntax} = require('./check-syntax.cjs');
 const { reserveBuildVersion } = require('./build-version.cjs');
+const { bundleWeb } = require('./bundle-web.cjs');
 const root = path.resolve(__dirname, '..');
 // Publish only game files. Never include desktop saves, credentials, or tooling.
 checkSyntax(root);
@@ -14,26 +15,43 @@ const version = reserveBuildVersion(root, sourceVersion);
 const output = path.join(root, 'dist', 'web-' + version);
 fs.mkdirSync(path.dirname(output), { recursive: true });
 fs.mkdirSync(output);
-for (const file of ['index.html', 'app.mjs']) fs.copyFileSync(path.join(root, file), path.join(output, file));
 const webIndex = path.join(output, 'index.html');
+const homeIcon = {src:'assets/web-icons/golden-spiral-home.png', sizes:'180x180', type:'image/png'};
 const feedbackOrigin = 'https://wildbound-playtest-feedback.felix13.chatgpt.site';
-const html = fs.readFileSync(webIndex, 'utf8')
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8')
   .replace('<head>', `<head>\n    <script src="src/web-storage.js"></script>\n    <meta name="wildbound-playtest-feedback" content="${feedbackOrigin}/api/feedback" data-version="${version}">`)
+  .replace('</head>', `  <link rel="manifest" href="wildbound.webmanifest">\n    <link rel="apple-touch-icon" sizes="${homeIcon.sizes}" href="${homeIcon.src}">\n    <meta name="apple-mobile-web-app-capable" content="yes">\n    <meta name="apple-mobile-web-app-title" content="Wildbound">\n  </head>`)
   .replace("connect-src 'self';", `connect-src 'self' ${feedbackOrigin};`)
   .replace(/(<title>[^<]*)(<\/title>)/, (_, title, close) => title + ' \u00b7 v' + version + close);
-fs.writeFileSync(webIndex, html);
+fs.writeFileSync(path.join(output, 'wildbound.webmanifest'), JSON.stringify({
+  name: 'Wildbound',
+  short_name: 'Wildbound',
+  start_url: './',
+  scope: './',
+  display: 'standalone',
+  orientation: 'any',
+  theme_color: '#142820',
+  background_color: '#142820',
+  icons: [homeIcon],
+}, null, 2) + '\n');
 for (const folder of ['src', 'assets', 'worlds', 'vendor/claude-pxl']) fs.cpSync(path.join(root, folder), path.join(output, folder), {recursive: true});
 fs.mkdirSync(path.join(output, 'authored'));
 if (fs.existsSync(path.join(root, 'authored', 'rigs.json'))) fs.copyFileSync(path.join(root, 'authored', 'rigs.json'), path.join(output, 'authored', 'rigs.json'));
 fs.writeFileSync(path.join(output, '.nojekyll'), '');
-if (git('rev-parse', 'HEAD') !== sourceCommit) throw Error('The checkout commit changed during packaging. Rebuild from the intended revision.');
-const manifest = {
-  version,
-  sourceVersion,
-  sourceCommit,
-  sourceDirty: sourceDirty || Boolean(git('status', '--porcelain')),
-  builtAt: new Date().toISOString(),
-  path: process.argv.includes('--versioned') ? `releases/${version}/` : null,
-};
-fs.writeFileSync(path.join(output, 'web-build.json'), JSON.stringify(manifest, null, 2) + '\n');
-console.log(output);
+bundleWeb(root, output, html).then(bundledHtml => {
+  if (git('rev-parse', 'HEAD') !== sourceCommit) throw Error('The checkout commit changed during packaging. Rebuild from the intended revision.');
+  fs.writeFileSync(webIndex, bundledHtml);
+  const manifest = {
+    version,
+    sourceVersion,
+    sourceCommit,
+    sourceDirty: sourceDirty || Boolean(git('status', '--porcelain')),
+    builtAt: new Date().toISOString(),
+    path: process.argv.includes('--versioned') ? `releases/${version}/` : null,
+  };
+  fs.writeFileSync(path.join(output, 'web-build.json'), JSON.stringify(manifest, null, 2) + '\n');
+  console.log(output);
+}).catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

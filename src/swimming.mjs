@@ -6,6 +6,11 @@ import {extinguishBurn} from './burn-status.mjs';
 import {twilightSwimRenderOffset,twilightVoidSwimmer} from './wildbound-twilight-edge.mjs';
 import {crossTwilightReality} from './twilight-reality.mjs';
 export const BREATH_SECONDS=20;
+export function splashOnWaterLanding(g,p){
+ g.effects||=[];
+ g.effects.push({particle:'jump-splash',x:p.x,y:p.y,life:1,duration:1,seed:p.id||0});
+ g.onSound?.('splash',p);
+}
 export function waterBelowBridge(g,x,y){if(!bridgeAt(g,x,y))return waterAt(g,x,y);if((g.generatedEnvironment||g.environment)==='beach'){const shore=beachShore(x,g.seed||0);return y<shore-62?'water':y<shore+18?'shallow':'sand';}for(let ring=1;ring<=4;ring++){const kinds=[[ring*32,0],[-ring*32,0],[0,ring*32],[0,-ring*32]].map(([dx,dy])=>waterAt(g,x+dx,y+dy)).filter(kind=>!['bridge','floodbridge','wood'].includes(kind));if(!kinds.length)continue;if(kinds.includes('shallow'))return 'shallow';const wet=kinds.filter(k=>'water'===k).length;if(wet===kinds.length)return 'water';if(wet)return 'shallow';return kinds[0];}return 'shallow';}
 export function inDeepWater(g,p){if(g.trainTest)return !p.trainRide&&!!p.swimming;return !p.room&&!reindeerFrostAt(g,p.x,p.y)&&(bridgeAt(g,p.x,p.y)?!!(p.underBridge||p.swimming)&&waterBelowBridge(g,p.x,p.y)==='water':waterAt(g,p.x,p.y)==='water');}
 export function updateSwimSurface(g,p){
@@ -24,7 +29,7 @@ export function tickSwimming(g,p,input,dt){
  const airborne=(p.jumpHeight||0)>0||(p.groundHeight||0)>0;
  const jumpWater=!airborne&&p.landTime>0&&!!p.wasWaterAirborne&&!reindeerFrostAt(g,p.x,p.y)&&['water','shallow'].includes(waterAt(g,p.x,p.y));
  p.wasWaterAirborne=airborne;
- if(jumpWater){g.effects||=[];g.effects.push({particle:'jump-splash',x:p.x,y:p.y,life:1,duration:1,seed:p.id||0});g.onSound?.('splash',p);}
+ if(jumpWater)splashOnWaterLanding(g,p);
  if(!jumpWater&&((p.swimming&&!wasSwimming)||(wasSwimming&&!p.swimming&&below==='shallow'&&!airborne))){
   g.effects||=[];g.effects.push({particle:'splash',x:p.x,y:p.y,life:.8,duration:.8,seed:p.id||0});
   g.onSound?.('splash',p);

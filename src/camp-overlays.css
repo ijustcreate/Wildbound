@@ -22,7 +22,6 @@
 #pause-dialog[data-context="lobby"] #pause-last-encounter{display:none;}
 #pause-dialog #pause-last-encounter strong{color:#f4e6c3;}
 #pause-dialog #pause-last-encounter p{margin:4px 0 0;}
-#pause-dialog #pause-worlds{grid-column:1/-1;}
 #pause-dialog .text-button{background:transparent!important;}
 #pause-dialog #pause-text{color:#c3cdbb!important;}
 #pause-dialog #quit-button{color:#eee2bd!important;}

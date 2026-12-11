@@ -23,7 +23,7 @@ app.whenReady().then(async()=>{
     l.openBoardReadyMenu(g.players[0]);l.syncBoardReadyMenu();document.querySelector('.lobby-landing').hidden=true;
     const panel=l.boardReadyNode,icons=[...panel.querySelectorAll('.controller-glyph')];
     if(icons.length!==('${name}'==='keyboard'?0:4))throw Error('Incorrect icon count');
-    if(!panel.querySelector('.board-ready-confirm').getAttribute('aria-label').includes('${name}'==='keyboard'||'${name}'==='mixed'?'Enter':'A button'))throw Error('Missing accessible confirm label');
+    if(!panel.querySelector('.board-ready-confirm').getAttribute('aria-label').includes('${name}'==='keyboard'||'${name}'==='mixed'?'Enter':'${name}'==='switch'?'B ·':'A ·'))throw Error('Missing accessible confirm label');
     for(const icon of icons){const pixels=icon.getContext('2d').getImageData(0,0,64,64).data;if(!pixels.some(v=>v))throw Error('Empty button badge');}
    })()`);
    await new Promise(r=>setTimeout(r,150));

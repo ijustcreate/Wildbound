@@ -1,3 +1,4 @@
+import {openWorldChest} from './world-chest.mjs';
 import {applyTreeFall} from './tree-fall.mjs';
 import {drawBiomeSprite} from './biome-sprites.mjs';
 import {dropIceRecipe} from './ice-crafting.mjs';
@@ -61,11 +62,11 @@ export function iceMotion(g,p,mx,my,speed,dt){
 }
 export function interactIce(g,p){
  if(g.generatedEnvironment!=='ice')return false;
- const prop=g.scenery.filter(s=>!s.used&&['frost_shrub','winter_cache'].includes(s.kind)).map(s=>({s,b:iceBase(s)})).filter(({b})=>Math.hypot(p.x-b.x,p.y+14-b.y)<48).sort((a,b)=>Math.hypot(p.x-a.b.x,p.y-a.b.y)-Math.hypot(p.x-b.b.x,p.y-b.b.y))[0]?.s;
- if(!prop)return false;prop.used=true;
+ const prop=g.scenery.filter(s=>(!s.used||s.kind==='winter_cache')&&['frost_shrub','winter_cache'].includes(s.kind)).map(s=>({s,b:iceBase(s)})).filter(({b})=>Math.hypot(p.x-b.x,p.y+14-b.y)<48).sort((a,b)=>Math.hypot(p.x-a.b.x,p.y-a.b.y)-Math.hypot(p.x-b.b.x,p.y-b.b.y))[0]?.s;
+ if(!prop)return false;const wasUsed=prop.used;prop.used=true;
  const cache=prop.kind==='winter_cache';
  if(cache)dropIceRecipe(g,p,p.x,p.y+20);
- if(cache){const potions=1+Math.floor(g.random()*2);g.dropLoot(p.x,p.y+18,'potion',potions,'Winter supplies');if(g.random()<.1)g.dropLoot(p.x+14,p.y+4,'santa_hat',1,'Winter supplies');}
+ if(cache){prop.loot??=wasUsed?[]:[{type:'potion',qty:1+Math.floor(g.random()*2)},...(g.random()<.1?[{type:'santa_hat',qty:1}]:[])];openWorldChest(g,p,{kind:'winter',index:g.scenery.indexOf(prop)},'Winter cache');}
  else g.dropLoot(p.x,p.y+18,'frost_berry',3,'Frost berries');
  g.message(cache?'Winter cache opened — supplies found.':'Frost berries gathered — three frost berries.');g.onSound('loot');g.persist();return true;
 }

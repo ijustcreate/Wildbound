@@ -1,14 +1,21 @@
+import {tickPartyResurrections} from './resurrection.mjs';
+import {cameraParty} from './camera-party.mjs';
+import {heightReach} from './player-height.mjs';
+import {fiddleHappy} from './brinebell-fiddle.mjs';
 import {tickCampSleep} from './camp-sleep.mjs';
 import {sceneryCamps,tentBlocked} from './wild-campsite.mjs';
 import {BIOME_MIXED_EVENTS,encounterBiome,encounterContext,planBiomeEncounter,biomeEncounterSpot,mixedPressureAllows} from './biome-encounters.mjs';
 import {maintainEnemyGroupCombat,requestEnemyGroupTurn} from './enemy-group-combat.mjs';
 import {tickSpeciesCombat} from './enemy-species-combat.mjs';
+import {reedShark} from './reed-shark-data.mjs';
+import {tickReedShark} from './reed-shark-encounters.mjs';
 import {tickWildBiomeLeash,wildBiomeTargets} from './wild-biome-spawns.mjs';
 import {tickWildSlimeBoss,wildSlimeTargets} from './wild-slime-boss-combat.mjs';
 import {voidMoonveilKill} from './void-moonveil-quest.mjs';
 import {settleRuneboundCatDeath,tickRuneboundCat} from './wild-runic-sanctuary.mjs';
 import {settleSmokeMonsterDefeat,spawnSmokeMonster,tickSmokeMonster} from './smoke-monster.mjs';
 import {moveTickTock} from './tick-tock-crocodile.mjs';
+import {tickPocketClocks} from './tick-tock-clock.mjs';
 import {chargeContactRadius,chargeRecoveryTime,openChargeCounter} from './counterattack.mjs';
 import {launchMeleeTarget, tickWeaponKnockback} from './weapon-knockback.mjs';
 import {advanceCombatImpacts} from './combat-impact.mjs';
@@ -53,6 +60,7 @@ import {eventHasStartingAreas,requiredSpawnSpot,unitStartingArea} from './starti
 import {selectEvent,rememberEvent,eventUnitStats} from './event-director.mjs';
 import {canRollSmokeMonster,SMOKE_MONSTER_EVENT,smokeMonsterBoardSite} from './smoke-monster-event.mjs';
 import {beginTrial,defeatTrialMember,BREATHER_EVENT,tickTrials,regionalObjective} from './expedition-trials.mjs';
+import {tickVentress} from './reedwatch.mjs';
 import {applyZombieBite,resolveHardcoreDeath,tickCharacterFates} from './hardcore-characters.mjs';
 import {mitigatedHit,spawnProtected} from './combat-fairness.mjs';
 import {polishDefaultEventCopy} from './event-flavor.mjs';
@@ -76,6 +84,7 @@ import {tamePet,tickHunterPets,hunterPets,hurtPet,petPvPEvent} from './hunter-pe
 import {tickWildBatRoost} from './bat-roost.mjs';
 import {tickPanther} from './panther-ai.mjs';
 import {tickFriendlyCreature} from './friendly-creatures.mjs';
+import {tickPetRoster} from './pet-roster.mjs';
 import {cycleFollowerControl, controlledFollower, syncControlledFollower,FELINE_CONTROL_KINDS} from './follower-control.mjs';
 import {startFollowerAttack,tickFollowerAttack} from './follower-attacks.mjs';
 import {alanRollResolved,tickAlan} from './alan-ally.mjs';
@@ -165,6 +174,7 @@ import {hitHogsmeadeDoor} from './hogsmeade.mjs';
 import {lupinTargetForEnemy,lupinWolf,nearbyLupin,settleLupinDefeat,tickLupinWerewolf} from './remus-lupin.mjs';
 import {isPatronusWand,summonPatronus,tickPatronuses} from './patronus.mjs';
 import {finishShackBoggart,shackBoggartTargets} from './hogsmeade-boggart.mjs';
+import {ringBell} from './brinebell-bell.mjs';
 import {vehicleMotion,syncHouseVehicle,resolveVehicleImpact,tickVehicleEffects,houseVehicleForPlayer,vehicleDriver,vehicleColliderBlocked,hitVehicleTree} from './house-vehicles.mjs';
 import {spawnSurfaceEcology,tickSurfaceEcology,catchGraveyardCritter,startleGraveyardCats} from './graveyard-ecology.mjs';
 import {resetHouseWorlds,prepareHouseWorldTravel,tickHouseWorldTravel} from './house-worlds.mjs';
@@ -662,7 +672,7 @@ export function cameraTarget(players, w, h, reveal = null, mapMode='bounded', no
 export function expeditionCameraTarget(game, w, h) {
   if (game.phase === "play" && game.openingBoard)
     return openingCamera(w,h);
-  const worldPlayers = game.players.filter((p) => !p.room&&(!game.realm||game.realmViewerId==null||p.id===game.realmViewerId));
+  const worldPlayers = cameraParty(game.players).filter((p) => !p.room&&(!game.realm||game.realmViewerId==null||p.id===game.realmViewerId));
   // Keep the world centered on players who are still playing while another
   // player has an inventory or storage panel open. This keeps multiplayer
   // action visible instead of letting a UI panel pull the camera away.
@@ -817,14 +827,17 @@ export class Game {
       steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 3));
     const north = overlookNorth(this);
     const bodies=contactCandidates(this,actor,dx,dy);
+    const leader=actor.heroFollower&&actor.leader;
+    const stepClear=(x,y)=>bodyStepClear(bodies,actor,x,y)&&(!leader||
+      Math.hypot(x-leader.x,y-leader.y)>=Math.min(actor.leaderClearance,Math.hypot(actor.x-leader.x,actor.y-leader.y))-.0001);
     for (let i = 0; i < steps; i++) {
       const x = this.mapMode==='boundless'?actor.x+dx/steps:clamp(actor.x + dx / steps, 24, WORLD - 24);
       const hostile = this.mapMode==='boundless' && this.enemies.includes(actor) && !['ally','neutral'].includes(actor.faction);
       const outsideSanctuary = (x - CENTER) ** 2 + (actor.y - CENTER) ** 2 >= BOUNDLESS_SAFE_RADIUS ** 2;
-      if (bodyStepClear(bodies,actor,x,actor.y) && (!hostile||outsideSanctuary) && !(actor.vehicleId?vehicleColliderBlocked(this,actor,x,actor.y):this.blocked(x, actor.y, actorRadius(collider), flying,crossesWater,false,collisionOffset(this,collider),(actor.groundHeight||0)+(actor.jumpHeight||0),false,actor))) actor.x = x;
+      if (stepClear(x,actor.y) && (!hostile||outsideSanctuary) && !(actor.vehicleId?vehicleColliderBlocked(this,actor,x,actor.y):this.blocked(x, actor.y, actorRadius(collider), flying,crossesWater,false,collisionOffset(this,collider),(actor.groundHeight||0)+(actor.jumpHeight||0),false,actor))) actor.x = x;
       const y = this.mapMode==='boundless'?actor.y+dy/steps:clamp(actor.y + dy / steps, north + 24, WORLD - 24);
       const outsideSanctuaryY = (actor.x - CENTER) ** 2 + (y - CENTER) ** 2 >= BOUNDLESS_SAFE_RADIUS ** 2;
-      if (bodyStepClear(bodies,actor,actor.x,y) && (!hostile||outsideSanctuaryY) && !(actor.vehicleId?vehicleColliderBlocked(this,actor,actor.x,y):this.blocked(actor.x, y, actorRadius(collider), flying,crossesWater,false,collisionOffset(this,collider),(actor.groundHeight||0)+(actor.jumpHeight||0),false,actor))) actor.y = y;
+      if (stepClear(actor.x,y) && (!hostile||outsideSanctuaryY) && !(actor.vehicleId?vehicleColliderBlocked(this,actor,actor.x,y):this.blocked(actor.x, y, actorRadius(collider), flying,crossesWater,false,collisionOffset(this,collider),(actor.groundHeight||0)+(actor.jumpHeight||0),false,actor))) actor.y = y;
     }
     const moved = Math.hypot(actor.x - oldX, actor.y - oldY);
     if (!this.players.includes(actor)) {
@@ -1049,7 +1062,7 @@ export class Game {
     if(p.hp===0)clearCharm(p);
     if (p.hp === 0)
       this.message(
-        p.name + " is down! Stand nearby and hold Interact to revive.",
+        p.name + " is down!",
       );
     if(charge && healthLost > 0){
       if(source?.kind==='boar'&&p.hp>0&&this.players.includes(p)){
@@ -1187,6 +1200,7 @@ export class Game {
     const hedgeHit=!isCharmed(p)&&blade&&damageOverlookMelee(this,p,damage,spin?96:melee.range,spin);
     const structureHit=hedgeHit||!isCharmed(p)&&(damageSupplyChestMelee(this,p,damage,spin?96:melee.range,spin)||structureWeapon&&damageStructureMelee(this,p,damage,spin?96:melee.range,spin));
     stickHit=grassHit||!isCharmed(p)&&(hitHogsmeadeDoor(this,p,damage,melee.range)||harvestNocturneGravestone(this,p,damage,melee.range)||harvestNativeGravestone(this,p,damage,melee.range)||harvestGravestone(this,p,damage,melee.range)||harvest(this, p, damage, melee.range, s=>{applyTorchHit(this,p,s);onFlamingHarvest(this,p,s);energyContact?.(s);}));
+    if(!isCharmed(p)&&ringBell(this,p,(spin?96:melee.range)+12,true,spin))stickHit=true;
     if(structureHit||toyHit||playHit){stickHit=true;this.persist();}
     if(hitNightEnemyVines(this,p,damage,melee.range))stickHit=true;
     if(cutLivingVines(this,p,melee.range)){stickHit=true;this.persist();}
@@ -1208,7 +1222,7 @@ export class Game {
         dy = e.y - p.y,
         d = Math.hypot(dx, dy);
       if (
-        e.hp > 0 && (p.swordDash ? swept&&visible(swept) : meleeCanHit(p,e,spin?{...melee,range:96,arc:360}:melee,visible))
+        e.hp > 0 && (p.swordDash ? swept&&visible(swept) : meleeCanHit(p,e,spin?{...melee,range:96+heightReach(p.appearance),arc:360}:melee,visible))
       ) {
         if(p.swordDash)p.swordDash.hits.add(e);
         stickHit=true;
@@ -1431,7 +1445,7 @@ export class Game {
       if(index===null)return;
     }
     const encounterZone=encounterBiome(this);
-    if(!EVENTS[index]||!test&&!force&&!eventHasStartingAreas(this,EVENTS[index]))return false;
+    if(!EVENTS[index]||EVENTS[index].retired||!test&&!force&&!eventHasStartingAreas(this,EVENTS[index]))return false;
     let smokeSite;
     if(EVENTS[index].kind===SMOKE_MONSTER_EVENT.kind){
       if(!test&&!force&&(this.trainTest||
@@ -1473,11 +1487,6 @@ export class Game {
     this.event.chainRuntime = 0;
     this.runEventActions("start");
     if(this.event.type==='realm_expedition'){const started=startRealmEvent(this,this.event,{test,force});if(started)this.onSound(encounterCue(this.event));return started;}
-    if(this.event.type==='breather'){
-      this.dropLoot(800,930,'arrow',4,this.event.name,true);
-      this.dropLoot(824,930,'fruit',2,this.event.name,true);
-      this.message(this.event.name+' — '+this.event.tip);this.onSound(encounterCue(this.event));return true;
-    }
     if(this.event.type==='old_well'){const spawned=spawnOldWell(this,null,{test:test||force});if(spawned){if(!test)beginTrial(this,this.event);this.onSound(encounterCue(this.event));}return !!spawned;}
     if(this.event.type==='villager_camp'){const spawned=spawnVillagerCamp(this);if(spawned)this.onSound(encounterCue(this.event));return !!spawned;}
     if(this.event.type==='bone_carver')return !!spawnBoneCarver(this);
@@ -1717,27 +1726,6 @@ export class Game {
   trainEncounterSpot(origin,angle){
     if(!origin)return null;for(let i=0;i<48;i++){const a=angle+i*.41,r=220+(i%5)*35,x=origin.x+Math.cos(a)*r,y=origin.y+Math.sin(a)*r;if(!this.blocked(x,y,20))return {x,y};}return null;
   }
-  tickDownedPlayer(p,dt,inputs){
-    if(resolveHardcoreDeath(this,p)||p.fate==='ghost')return;
-        let helper = this.players.find(
-          (q) =>
-            q.hp > 0 &&
-            distance(p, q) < 65 &&
-            (inputs[q.device] || {}).interact,
-        );
-        if(helper)helper.reviveAnimation=.15;
-        p.revive = helper ? p.revive + dt : Math.max(0, p.revive - dt);
-        if (helper?.field?.skills?.quick_revive || p.revive >= 1.6) {
-          if (helper) record(helper, "rescues");
-          p.hp = 55;
-          emitGameplayFx(this,'revive',p,{targetId:p.id});
-          p.getUpTime=.4;
-          p.revive = 0;
-          p.invuln = 2;
-          this.onSound("heal");
-          this.message(p.name + " is back on their feet.");
-        }
-  }
   tickPlayerCombatTimers(p,dt){
       tickChickenCarry(this,p,dt);
       tickSwordPolish(this,p,dt);
@@ -1791,7 +1779,7 @@ export class Game {
         p.dashAnimationDuration = rules.dashDuration;
         p.dashX = len > 0.1 ? mx / (Math.hypot(mx, my) || 1) : p.faceX;
         p.dashY = len > 0.1 ? my / (Math.hypot(mx, my) || 1) : p.faceY;
-        p.invuln = 0.32;
+        p.invuln = Math.max(p.invuln || 0, 0.32);
         this.onSound("dashWhoosh",p);
       }
       p.dashHeld = !!input.dodge;
@@ -1839,11 +1827,13 @@ export class Game {
       const eligible=e.duellingClubMatch?targets.filter(p=>hogwartsDuelTargetRule(this,e,p)===true):e.borginReflection?borginReflectionTargets(this,targets,BORGIN_MIRROR_STORE):
         e.shackBoggart?shackBoggartTargets(targets):lupinTarget?[...targets,lupinTarget]:targets;
       let alive = wildBiomeTargets(this,e,eligible.filter(p=>enemyCanSeeTarget(e,p)&&(e.kind==='succubus'||!isCharmed(p))));
+      if(e.reedwatchFighter==='ventress'){if(e.hp>0&&e.faction!=='ally')tickVentress(this,e,alive,dt);continue;}
       if(e.wildSlimeRole){
         alive=wildSlimeTargets(this,alive);
         if(e.wildSlimeRole==='boss'){tickWildSlimeBoss(this,e,dt,alive);continue;}
         if(e.wildSlimeReadyAt>this.time){e.moving=false;continue;}
       }
+      if(reedShark(e.kind)&&e.faction!=='ally'){tickReedShark(this,e,alive,dt);continue;}
       if(tickWildBiomeLeash(this,e,dt,alive))continue;
       if(tickMountainPursuit(this,e,dt,alive))continue;
       if(!e.nocturneBossRole&&(tickTacticalEnemy(this,e,dt,alive)||tickSpeciesCombat(this,e,dt,alive)))continue;
@@ -2513,6 +2503,8 @@ export class Game {
     tickCharmStatuses(this,0); // Owner death/friendship breaks the spell this frame.
   }
   update(dt, inputs = {}) {
+    tickPocketClocks(this);
+    for(const p of this.players)if(p.npcQuests?.brinebell?.happyUntil||p.fiddleHappy)p.fiddleHappy=fiddleHappy(this,p);
     inputs=tickCharacterFates(this,Math.max(0,Math.min(dt,.05)),inputs);
     if(tickCampSleep(this,dt,inputs))return;
     if(this.combatHitstop>0&&['play','won'].includes(this.phase)){
@@ -2540,7 +2532,7 @@ export class Game {
     this.rollCooldown=Math.max(0,(this.rollCooldown||0)-dt);
     if(tickBoardSequence(this,dt,inputs))return;
     tickCharmStatuses(this,dt);
-    inputs=charmInputs(this,inputs);
+    inputs=tickPartyResurrections(this,dt,charmInputs(this,inputs));
     tickNightCycle(this, dt);
     ensureTemple(this);
     tickHouseLiving(this,dt,inputs);
@@ -2548,6 +2540,7 @@ export class Game {
     tickNpcQuests(this,dt);tickVillagers(this,dt);tickChristmas(this,dt);
     if(this.roll)return;
     tickPlayground(this,dt,inputs);
+    tickPetRoster(this);
     tickGhosts(this,dt);
     tickPatronuses(this,dt);
     tickHunterPets(this,dt,inputs);
@@ -2618,7 +2611,7 @@ export class Game {
         p.slideX = p.slideY = 0;
         continue;
       }
-      if (p.hp <= 0) {this.tickDownedPlayer(p,dt,inputs);continue;}
+      if (p.hp <= 0) continue;
       if(tickMoonwalk(this,p,dt))continue;
       let mx = input.x || 0,
         my = input.y || 0;

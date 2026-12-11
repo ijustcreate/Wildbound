@@ -4,6 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { reserveBuildVersion } = require('./build-version.cjs');
+const { desktopRelease } = require('../desktop-release.cjs');
 const root = path.resolve(__dirname, '..');
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 
@@ -14,13 +15,15 @@ async function buildDesktop() {
   const sourceDirty = Boolean(git('status', '--porcelain'));
   const preview = process.argv.includes('--preview');
   const version = reserveBuildVersion(root, sourceVersion);
+  const release = desktopRelease(version);
   const packages = await packager({
     tmpdir: fs.mkdtempSync(path.join(os.tmpdir(), 'wildbound-worlds-package-')),
     dir: root,
     out: path.join(root, 'dist', version),
     appVersion: version,
     name: 'Wildbound',
-    icon: path.join(root, 'assets', 'wildbound-icon.ico'),
+    icon: path.join(root, 'assets', release.icon),
+    ...(release.name && { win32metadata: { ProductName: release.name, FileDescription: release.name } }),
     platform: 'win32',
     arch: 'x64',
     // The renderer imports app.mjs through Electron's file:// module loader.
@@ -65,6 +68,8 @@ async function buildDesktop() {
     sourceDirty: sourceDirty || Boolean(git('status', '--porcelain')),
     builtAt: new Date().toISOString(),
     preview,
+    shortcutIcon: release.icon,
+    ...(release.name && { releaseName: release.name, shortcutName: release.shortcutName }),
   };
   for (const packageDir of packages) {
     const manifest = path.join(packageDir, 'wildbound-build.json');

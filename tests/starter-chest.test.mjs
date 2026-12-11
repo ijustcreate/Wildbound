@@ -36,8 +36,8 @@ test('starter chest navigation reaches all 32 inventory slots and crosses into t
   g.openInventory(p,'starter');g.inventoryAction(p,'panel:pack');
   g.inventoryAction(p,'down');assert.equal(p.ui.index,8);
   g.inventoryAction(p,'select:23');g.inventoryAction(p,'down');assert.equal(p.ui.index,31);
-  g.inventoryAction(p,'down');assert.equal(p.ui.panel,'chest');assert.equal(p.ui.index,7);
-  g.inventoryAction(p,'up');assert.equal(p.ui.panel,'pack');assert.equal(p.ui.index,31);
+  g.inventoryAction(p,'select:7');g.inventoryAction(p,'up');assert.equal(p.ui.panel,'chest');assert.equal(p.ui.index,23);
+  g.inventoryAction(p,'down');assert.equal(p.ui.panel,'pack');assert.equal(p.ui.index,7);
 });
 test('each player owns finite starter stock, with no free refill on close, reopen or session restore',()=>{
   const {g,p,q}=setup();g.openInventory(p,'starter');g.openInventory(q,'starter');g.inventoryAction(p,'lootAll');

@@ -20,9 +20,9 @@ Design target for the Electron edition. Source inspiration: Thomas Brush, [The T
 
 Verification targets include silent Electron, frozen-board time, split views, successful versus rejected interactions, and soft versus strong variations. Listening, gamepad feel, and couch readability require a human pass.
 
-## Final Game mode test
+## Final Game
 
-Open **The Wilds** on the expedition board, select **Final Game mode test**, then choose **OK**. The expedition choice and the party vote are separate. The shared board displays the destination and difficulty. Each explorer confirms before the countdown.
+Select **Final Game** in the Expedition menu, then choose **OK** or press controller **B** to save the choice. Interact with the lobby game board to open the party vote. The board displays the selected mode and difficulty. Each explorer confirms before the countdown.
 
 | Moment | Two treatments considered | Implemented direction |
 |---|---|---|

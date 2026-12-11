@@ -1,3 +1,6 @@
+import {worldChestFor} from './world-chest.mjs';
+import {fiddleExperience} from './brinebell-fiddle.mjs';
+import {recordReedwatchDefeat} from './reedwatch.mjs';
 import {requestCampSleep} from './camp-sleep.mjs';
 import {claimSkiff,tickSkiffEncounter,useCharonDeed} from './void-skiff.mjs';
 import {spellTransition} from './portal-transition.mjs';
@@ -115,6 +118,7 @@ import {isPatronusWand,patronusOnWandHit} from './patronus.mjs';
 import {applyCombatFrost, freezeFromIceSpell} from './frost-shatter.mjs';
 import {triggerCombatImpact} from './combat-impact.mjs';
 import {befriendCreature} from './friendly-creatures.mjs';
+import {canCharmPet} from './pet-limits.mjs';
 import {sightRadius, emitNoise} from './night-cycle.mjs';
 import {cutLivingVines,releaseCritter} from './living-ecosystem.mjs';
 import {summonEmporiumOwl} from './station-owls.mjs';
@@ -126,6 +130,9 @@ import {clearShot,findPath} from './navigation.mjs';
 import {controlledFollower,FELINE_CONTROL_KINDS} from './follower-control.mjs';
 import {resolveEnvironment,toggleDoor} from './expansion.mjs';
 import {interactHouseVehicle,openHouseChest,tryInstallVehiclePart,toggleGarageDoor,houseVehicleForPlayer,houseVehicleEntry,vehicleDriver} from './house-vehicles.mjs';
+import {HOOK_SHRIVELED_HAND,TICK_TOCK_CLOCK,windTickTockClock} from './tick-tock-clock.mjs';
+import {CHRISTMAS_TRAIN_TICKET} from './homestead-stockings.mjs';
+import {useChristmasTrainTicket} from './train-ticket-service.mjs';
 import {interactHouseSurface} from './house-surfaces.mjs';
 import {
   initializeField,
@@ -137,7 +144,7 @@ import {
 import { clearSlot } from "./items.mjs";
 import {dropHolidayWolfLoot,useHolidayItem} from './holiday-world.mjs';
 import {refreshVitals} from './items.mjs';
-import {interactCampsite} from './wild-campsite.mjs';
+import {interactCampsite,tickCampLog} from './wild-campsite.mjs';
 import {useVoidCrystal} from './void-moonveil-quest.mjs';
 import {socketAction} from './socket-workshop.mjs';
 import {tickSalvage} from './salvage.mjs';
@@ -495,7 +502,7 @@ export const adventureMethods = {
     for (const hero of this.players) {
       const previousLevel = hero.level;
       trainingPoints(hero);
-      hero.xp = Math.round((hero.xp+ticketExperience(hero,orb.amount))*1e6)/1e6;
+      hero.xp = Math.round((hero.xp+ticketExperience(hero,fiddleExperience(this,hero,orb.amount)))*1e6)/1e6;
       while (hero.xp >= hero.level * 50) {
         hero.xp -= hero.level * 50;
         hero.level++;
@@ -515,7 +522,7 @@ export const adventureMethods = {
       this.effects.push({
         x: p.x,
         y: p.y - 25,
-        text: "+" + Number(ticketExperience(p,orb.amount).toFixed(1)) + " XP",
+        text: "+" + Number(ticketExperience(p,fiddleExperience(this,p,orb.amount)).toFixed(1)) + " XP",
         xpCollector:p.id,
         color: "#a3eafa",
         life: 0.8,
@@ -753,6 +760,7 @@ export const adventureMethods = {
   },
   storageFor(p) {
     if(p.fate==='ghost')return null;
+    if(p.ui?.storage==='world-chest')return worldChestFor(this,p.ui.worldChest)?.loot||null;
     if(p.ui?.storage===BANK_LOCKBOX_STORAGE)return bankStorageFor(this,p);
     if(p.ui?.storage==='old-well')return wellForPlayer(this,p)?.well.chest.items||null;
     if(p.ui?.storage==='starter')return starterChestFor(this,p);
@@ -837,14 +845,13 @@ export const adventureMethods = {
       }
       if(action==='closeStorage'){p.ui=null;return;}
       const reusable=Number.isInteger(u.storage)||u.storage==='shared'||u.storage==='starter'||u.storage===BANK_LOCKBOX_STORAGE;
-      if(reusable&&(action==='panel'||['panel:pack','panel:chest'].includes(action))){u.panel=action==='panel'?(u.panel==='chest'?'pack':'chest'):action.slice(6);const source=u.panel==='pack'?p.inventory:this.storageFor(p);u.index=Math.max(0,source?.findIndex(Boolean)??0);u.notice='';return;}
-      if(!reusable)u.panel='chest';
+      if(action==='panel'||['panel:pack','panel:chest'].includes(action)){u.panel=action==='panel'?(u.panel==='chest'?'pack':'chest'):action.slice(6);const source=u.panel==='pack'?p.inventory:this.storageFor(p);u.index=Math.max(0,source?.findIndex(Boolean)??0);u.notice='';return;}
       const list=(u.panel==='pack'?p.inventory:this.storageFor(p))||[],occupied=list.map((item,index)=>item?index:-1).filter(index=>index>=0);
       if(['up','prev','down','next'].includes(action)){
-        if(reusable){const limit=u.panel==='pack'?BACKPACK_SLOTS:Math.max(24,Math.ceil(list.length/24)*24),columns=u.storage==='starter'?8:u.storageColumns===6?6:4;
-          const crossesDown=action==='down'&&u.panel==='pack'&&u.index>=limit-columns;
-          const crossesUp=action==='up'&&u.panel==='chest'&&u.index<columns;
-          if(crossesDown||crossesUp){u.panel=crossesDown?'chest':'pack';const target=u.panel==='pack'?p.inventory:this.storageFor(p);u.index=crossesDown?u.index%columns:Math.min(BACKPACK_SLOTS-1,Math.floor((BACKPACK_SLOTS-1)/columns)*columns+(u.index%columns));u.notice='';}
+        if(this.storageFor(p)){const limit=u.panel==='pack'?BACKPACK_SLOTS:Math.max(24,Math.ceil(list.length/24)*24),columns=u.storageColumns||8;
+          const crossesDown=action==='down'&&u.panel==='chest'&&u.index>=limit-columns;
+          const crossesUp=action==='up'&&u.panel==='pack'&&u.index<columns;
+          if(crossesDown||crossesUp){u.panel=crossesDown?'pack':'chest';const target=u.panel==='pack'?p.inventory:this.storageFor(p);u.index=crossesDown?u.index%columns:Math.max(0,Math.ceil(Math.max(24,target.length)/columns)-1)*columns+(u.index%columns);u.notice='';}
           else {const step=action==='down'?columns:action==='up'?-columns:action==='next'?1:-1;u.index=u.storage!=='starter'&&!list.some(Boolean)?0:['up','down'].includes(action)?Math.max(0,Math.min(limit-1,u.index+step)):(u.index+step+limit)%limit;}}
         else if(['victory','tv-victory'].includes(u.storage)){const limit=Math.max(24,Math.ceil(list.length/24)*24),step=action==='down'?6:action==='up'?-6:action==='next'?1:-1;u.index=list.some(Boolean)?(u.index+step+limit)%limit:0;}
         else {const at=occupied.indexOf(u.index),step=['up','prev'].includes(action)?-1:1;u.index=occupied[(at<0?(step>0?0:occupied.length-1):(at+step+occupied.length)%occupied.length)]??0;}
@@ -1124,6 +1131,12 @@ export const adventureMethods = {
     if(!storage&&!u.shop&&u.panel==='pack'&&this.trainTest?.design.wildLands&&p.broomMount&&p.inventory[u.index]?.type===EMPRESS_PEARL&&
       ['use','equip','empress-pearl'].includes(action)&&!dismountBroom(this,p))return;
     if(!storage&&!u.shop&&u.panel==='pack'&&nothingUseItem(this,p,action,p.inventory[u.index]?.type,false))return;
+    if(action==='use'&&!storage&&!u.shop&&u.panel==='pack'&&p.inventory[u.index]?.type===TICK_TOCK_CLOCK){
+      windTickTockClock(this,p);return;
+    }
+    if(action==='use'&&!storage&&!u.shop&&u.panel==='pack'&&p.inventory[u.index]?.type===CHRISTMAS_TRAIN_TICKET){
+      useChristmasTrainTicket(this,p);return;
+    }
     if (action === "use" || action === "equip") {
       const selectedList = u.panel === 'chest' ? storage : p.inventory;
       const item = p.inventory[u.index];
@@ -1286,7 +1299,7 @@ export const adventureMethods = {
         if(oldWellRoomStep(this,p,i,dt)||templeRoomStep(this,p,i,dt)){p.previousInput={...i};continue;}
         tickStorageRoom(this,p,i,dt,edge('interact'));
       } else if (!p.consumeInput) {
-        if(tickHouseSeat(this,p,i,edge('interact'),edge('jump'))){
+        if(tickCampLog(this,p,i,edge('interact'),edge('jump'))||tickHouseSeat(this,p,i,edge('interact'),edge('jump'))){
           p.consumeInput=true;p.interactTime=0;p.interactUsed=!!i.interact;p.previousInput={...i};continue;
         }
         const car=houseVehicleForPlayer(this,p);
@@ -1548,7 +1561,10 @@ export const adventureMethods = {
             target.killedBy=bolt.owner;target.ritualKill=false;
           }
           finishMagicBolt(this,bolt,true,dealt);
-          if (!this.players.includes(target) && bolt.friendship&&befriendCreature(target,bolt.owner))this.message(`${target.kind} has joined your side.`);
+          if(!bolt.hostile&&bolt.friendship&&!this.players.includes(target)&&target.hp>0&&target.allyOwner==null){
+            const caster=this.players.find(p=>p.id===bolt.owner);
+            if(canCharmPet(this,caster,bolt.debugFriendship)&&befriendCreature(target,bolt.owner,bolt.debugFriendship?'debug':'regular'))this.message(`${target.kind} has joined your side.`);
+          }
           target.flash = 0.2;
           target.aggro = target.faction!=='ally';
           if (bolt.fire) ignite(target, 2, bolt.burnDamage || 3);
@@ -1789,6 +1805,7 @@ export const adventureMethods = {
       fire: def.spellType === "fire",
       ice: def.spellType === "ice",
       friendship: !!def.friendship,
+      debugFriendship: p.equipment[slot]==='friendship_wand',
       patronusWand: isPatronusWand(p.equipment[slot]),
       burnDamage: def.spellType === "fire" ? 3 : 0,
     });
@@ -1876,6 +1893,7 @@ export const adventureMethods = {
     );
   },
   enemyLoot(e) {
+    if(recordReedwatchDefeat(this,e))return;
     if(e.skiffCaptain&&this.trainTest?.voidSkiff){const v=this.trainTest.voidSkiff;v.captainDefeated=true;tickSkiffEncounter(this,v);this.persist?.();return;}
 
     if(dropHolidayWolfLoot(this,e))return;
@@ -1883,7 +1901,12 @@ export const adventureMethods = {
     if(dropNocturneBossLoot(this,e))return;
     if(dropNocturneDarkWizardLoot(this,e))return;
     recordWildBiomeDefeat(this,e);
-    if(e.tickTockCrocodile&&this.trainTest)this.trainTest.tickTockDefeated=true;
+    if(e.tickTockCrocodile&&this.trainTest&&!this.trainTest.tickTockDefeated){
+      this.trainTest.tickTockDefeated=true;
+      this.dropLoot(e.x-12,e.y,HOOK_SHRIVELED_HAND,1,'Tick-Tock',true);
+      this.dropLoot(e.x+12,e.y,TICK_TOCK_CLOCK,1,'Tick-Tock',true);
+      this.persist?.();
+    }
     dropRavenLoot(this,e);
     dropHiveHoney(this,e);
     if(SCROLL_BOSSES.has(e.kind)||e.frostMage||e.boss){

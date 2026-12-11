@@ -3,7 +3,7 @@ import {forestHash,forestNoise,routeDistance,clearingDistance} from './forest-la
 import {nearbyScenery} from './performance.mjs';
 import {spawnParticleEffect} from './particles.mjs';
 import {vegetationWind,vegetationWindStrength} from './vegetation-motion.mjs';
-import {paintWheatPatch} from './wheat-grass.mjs';
+import {paintWheatPatch,isTallCrop} from './wheat-grass.mjs';
 export function grassRootBurned(p,x,y){return (p.grassBurnMarks||[]).some(m=>Math.hypot(x-m.x,y-m.y)<m.radius);}
 export function drawGrassBurnMarks(c,p){
  for(const m of p.grassBurnMarks||[])for(let i=0;i<12;i++){
@@ -19,6 +19,9 @@ const palettes={
  temple:['#264b36','#39734a','#5b9454','#9daf5a'],
  autumn:['#4b4930','#72633b','#a17a42','#c29a52'],
  wheat:['#947039','#bd914a','#e1b970','#f6dda0'],
+ lavender:['#415634','#608549','#776193','#b99ac9'],
+ reedgrass:['#43542e','#627746','#809853','#aeb574'],
+ cavegrass:['#303a3b','#47594e','#657d67','#a0a786'],
 };
 const hexRgb=value=>{
  const match=/^#?([\da-f]{6})$/i.exec(String(value||''));
@@ -30,7 +33,7 @@ const shade=(base,mult)=>rgbHex(base.map(v=>v*mult));
 
 export function grassPalette(prop={},environment='forest'){
  const key=environment==='house'&&prop.grassPalette==='house'?'forest':prop.grassPalette;
- const palette=prop.grassVariant==='wheat'?palettes.wheat:palettes[key]||palettes[environment]||palettes.forest;
+ const palette=isTallCrop(prop)?palettes[prop.grassVariant]:palettes[key]||palettes[environment]||palettes.forest;
  const override=hexRgb(prop.grassTint),amount=override?.[0]===undefined?0:.26;
  const light=Math.max(.55,Math.min(1.35,Number(prop.grassShade)||1));
  return palette.map((color,i)=>{
@@ -83,13 +86,14 @@ export function createHouseShortGrass(seed,terrain,house){
 
 function playerBend(p,game){
  let x=0,y=0,pressure=0;
+ const range=104;
  for(const a of game?.players||[]){
   if(a.hp<=0||a.room||a.swimming||a.jumpHeight>8)continue;
   const dx=p.x-a.x,dy=(p.rootY??p.y+p.size*.4)-(a.y+1),d=Math.hypot(dx,dy);
-  if(d>104)continue;
-  pressure=Math.max(pressure,(1-Math.max(0,d-18)/86)**2);
+  if(d>range)continue;
+  pressure=Math.max(pressure,(1-Math.max(0,d-18)/(range-18))**2);
   if(d<1)continue;
-  const amount=(1-d/104)**2*(a.moving?1.25:.75);
+  const amount=(1-d/range)**2*(a.moving?1.25:.75);
   x+=dx/d*amount;y+=dy/d*amount;
  }
  return{x:Math.max(-1,Math.min(1,x)),y:Math.max(-1,Math.min(1,y)),pressure};
@@ -149,7 +153,7 @@ export function drawGrassProp(c,p,time,environment,game){
  }
  if(p.cut){drawGrassTuft(c,{...p,cut:false,rootY:p.rootY??p.y+p.size*.4,size:p.size*.45},time,true,grassPalette(p,environment),game);return true;}
  drawGrassBurnMarks(c,p);
- const wheat=p.grassVariant==='wheat',paint=wheat?paintWheatPatch:paintGrassPatch;
+ const wheat=isTallCrop(p),paint=wheat?paintWheatPatch:paintGrassPatch;
  if(typeof document==='undefined'){
   c.save();c.translate(p.x,p.rootY??p.y+p.size*.4);c.scale(p.size/80,p.size/80);
   paint(c,p,grassPalette(p,environment),grassRootBurned);c.restore();return true;

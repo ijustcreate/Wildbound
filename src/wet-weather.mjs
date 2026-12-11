@@ -24,15 +24,12 @@ export function inRainPuddle(g,x,y){
 }
 export function tickWetWeather(g,dt){
  const s=wetWeatherState(g),raining=rainActive(g);s.timer-=dt;
- // A few fixed roof leaks, not an indoor rain sheet.
  if(raining&&s.timer<=0){s.timer=.35;
   for(let n=0;n<8;n++){
    const i=Math.floor((g.time||0)*20)+n,x=64+terrainHash(i+(g.seed||0),31)*1472,y=64+terrainHash(i,74)*1472;
    if(!sheltered(g,{x,y})&&!['water','shallow'].includes(waterAt(g,x,y))&&!g.blocked?.(x,y,2,false,true,false,0))addPuddle(s,x,y);
   }
-  if(g.generatedEnvironment==='temple')for(const [x,y]of [[610,610],[990,720],[660,1000]]){
-   addPuddle(s,x,y);s.drops.push({x,y:y-40,z:40,vy:75,life:.7,room:null});
-  }
+
  }
  for(const puddle of s.puddles)puddle.life=raining?60:puddle.life-dt;
  s.puddles=s.puddles.filter(p=>p.life>0);

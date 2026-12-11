@@ -78,6 +78,34 @@ app.whenReady().then(async()=>{
  try{
   await store.write(editFile,{version:1,scenes:{characters:{headwear:{[legacyHatKey]:legacyHat}}}},'liveEdits');
   await boot();
+  if(process.argv.includes('--brinebell')){
+   stage='Brinebell hearthroom and verge editing';
+   await waitFor('liveEditQA.ready()');await clickControl('.live-edit-toggle');
+   const target=await page("liveEditQA.harborTarget('birchBroom')");
+   await page("liveEditQA.choose('props')");
+   const grip=await waitFor(`liveEditQA.harborGrip(${JSON.stringify(target)},'props')`);
+   await gesture(grip,{x:grip.x+18,y:grip.y+6});
+   const moved=await page(`liveEditQA.placement(${JSON.stringify(target.id)})`);
+   check(moved.x>target.x,'Dragging the raised broom by its handle moves the furnishing');
+   await page("liveEditQA.press('Undo')");
+   check((await page(`liveEditQA.placement(${JSON.stringify(target.id)})`)).x===target.x,'Undo puts the broom back against its wall');
+   await page("liveEditQA.press('Redo');liveEditQA.press('Save')");
+   await waitFor("liveEditQA.panel.querySelector('[role=status]').textContent==='Edits saved.'");
+   const saved=(await store.read(editFile,'liveEdits')).scenes['wilds:outdoors'].placement[target.id];
+   const home=await page(`liveEditQA.placement(${JSON.stringify(saved.relativeTo)})`);
+   check(Math.abs(home.x+saved.x-moved.x)<.01&&Math.abs(home.y+saved.y-moved.y)<.01,'Desktop Edit saves the moved broom relative to its house');
+   await capture('brinebell-broom');
+   await page("liveEditQA.choose('trees')");
+   const plant=await page("liveEditQA.harborTarget('tide_lavender')");
+   await gesture(await waitFor(`liveEditQA.harborGrip(${JSON.stringify(plant)},'trees')`));
+   check(await page("liveEditQA.panel.querySelector('h3')?.textContent==='Tide lavender'"),'Clicking a flowering stalk selects the planted clump');
+   await capture('brinebell-lavender');
+   await boot();await waitFor('liveEditQA.ready()');
+   await waitFor(`liveEditQA.placement(${JSON.stringify(target.id)})?.x===${moved.x}`);
+   check(!errors.length&&win.webContents.isAudioMuted(),'Fresh muted Electron restores the moved house prop without renderer errors');
+   fs.writeFileSync(path.join(out,'brinebell-report.json'),JSON.stringify({checks,errors,muted:true},null,2));
+   console.log(JSON.stringify({checks,errors}));app.exit(0);return;
+  }
   if(process.argv.includes('--hogwarts')){
    stage='moving the Astronomy Tower telescope';
    const id='castle:hogwarts-floor-3:hogwarts-floor-3-astronomy-tower-brass-meridian-telescope';
@@ -166,7 +194,7 @@ app.whenReady().then(async()=>{
   await page("liveEditQA.press('Undo')");
 
   const audit=await page('liveEditQA.auditCatalog()');
-  check(audit.kinds===19&&audit.poses===76,'All 19 modeled furniture kinds pass painted bounds, picking, movement, reversal and override replay in four facings');
+  check(audit.expected>=20&&audit.kinds===audit.expected&&audit.poses===4*audit.expected,`All ${audit.kinds} modeled furniture kinds pass painted bounds, picking, movement, reversal and override replay in four facings`);
   await page("liveEditQA.press('Duplicate selection')");
   check(await page("liveEditQA.fieldValue('World X')==="+(movedFurniture.x+16)),'Duplicating selects the new furnishing at the expected offset');
   await page("liveEditQA.press('Undo')");
@@ -408,6 +436,25 @@ async function prepareLiveEditGame(){
  const {tickPirateCrew}=await import('./src/pirate-crew.mjs');
  const {routeTargets,unitRoute,routeWorld}=await import('./src/live-edit-routes.mjs');
  const controls={
+  async harborTarget(kind){
+   const {brinebellBuildings}=await import('./src/brinebell-layout.mjs');
+   for(const home of brinebellBuildings(game.trainTest.design)){
+    const f=home.furniture.find(f=>f.brinebellPart===kind),tree=home.trees?.find(t=>t.kind===kind),item=f||tree;
+    if(!item)continue;
+    const id=(f?'furniture:':'house-tree:')+home.id+':'+item.id,b=getPlacement(game,id).bounds;
+    Object.assign(hero,{x:b.x+b.w/2-20,y:b.y+b.h/2+16});renderer.trainScene=null;
+    return {id,x:item.x};
+   }
+   throw Error('Missing harbor fixture '+kind);
+  },
+  harborGrip(target,category){
+   const item=getPlacement(game,target.id),b=item.bounds;
+   for(const fy of [.2,.35,.45,.55])for(const fx of [.5,.4,.6,.3,.7]){
+    const x=b.x+fx*b.w,y=b.y+fy*b.h,p=client(x,y);
+    if(hit(p)&&placementTargets(game,{x,y},category)[0]?.id===target.id)return p;
+   }
+   return null;
+  },
   async enterTower(){
    const {switchWildLandsLayer}=await import('./src/wild-lands-world.mjs');
    switchWildLandsLayer(game,'hogwarts-floor-3');
@@ -454,7 +501,7 @@ async function prepareLiveEditGame(){
   },
   auditCatalog(){
    const c=document.createElement('canvas');c.width=c.height=256;
-   const pen=c.getContext('2d',{willReadFrequently:true}),home=location(),stats={poses:0,kinds:0};
+   const pen=c.getContext('2d',{willReadFrequently:true}),home=location(),stats={poses:0,kinds:0,expected:houseFurnitureKinds.size};
    for(const kind of houseFurnitureKinds){
     const base=home.furniture.find(f=>f.kind===kind)||{w:40,h:36};
     const id='furniture:homestead:editor-audit-'+kind;

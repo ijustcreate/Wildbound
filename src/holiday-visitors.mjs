@@ -1,4 +1,4 @@
-import {holidayWorldPoint} from './holiday-size.mjs';
+import {holidaySceneScale,holidayWorldPoint} from './holiday-size.mjs';
 import {CHRISTMAS_CAROL_PATH} from './christmas-town-layout.mjs';
 
 const christmas='holiday-christmas',halloween='holiday-halloween';
@@ -47,7 +47,7 @@ export const HALLOWEEN_VISITORS=[
  visitor('finkelstein','Dr. Finkelstein','Inventor',7865,4910,'doctor','I’ve built a machine that predicts the weather. The small umbrella is for when it guesses correctly.',
   'What’s in the notebook?','A wheel with brakes, a brake with wheels, and three pages marked “Do not combine.”',[[7882,4944],[7841,4946]]),
  visitor('lock','Lock','Lantern runner',7769,5046,'lock','I’m in charge of the lantern because I’m the only one who can be trusted with a light. Shock said a light object.',
-  'Where are you headed?','Wherever she points, as long as Barrel didn’t just come back eating something.',[[7772,5016],[7754,4991]]),
+  'Where are you headed?','Wherever she points, as long as Barrel didn’t just come back eating something.',[[7772,5016],[7754,4991],[7766,5018]]),
  visitor('shock','Shock','Route planner',7788,5077,'shock','My map shows three ways into the wood. It shows four ways out, because I’m optimistic about Barrel.',
   'What’s the safest route?','Follow the path. If Lock says it’s shorter through the bushes, let him confirm that separately.',[[7801,5059],[7818,5087]]),
  visitor('barrel','Barrel','Treat inspector',7753,5109,'barrel','I saved you the best candy. Then I thought about how much pressure that put on you, so I helped.',
@@ -60,7 +60,14 @@ export function tickHolidayVisitors(g,room,dt,blocked){
  const visitors=room===christmas?CHRISTMAS_VISITORS:room===halloween?HALLOWEEN_VISITORS:null;
  if(!visitors)return;
  const all=g.trainTest.holidayVisitors??={};
- const state=all[room]??={walkers:{},carol:{index:0,wait:0}};
+ const scale=holidaySceneScale(room);
+ const state=all[room]??={walkers:{},carol:{index:0,wait:0},sceneScale:scale};
+ if(state.sceneScale!==scale){
+  for(const actor of [...Object.values(state.walkers),state.carol.lead].filter(Boolean)){
+   Object.assign(actor,holidayWorldPoint(room,{x:actor.x,y:actor.y},state.sceneScale??2.24));
+  }
+  state.sceneScale=scale;
+ }
  for(const npc of visitors){
   if(!npc.stops)continue;
   const actor=state.walkers[npc.id]??={...holidayWorldPoint(room,npc),index:0,wait:6,faceY:1,step:0};

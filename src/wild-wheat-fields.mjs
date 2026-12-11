@@ -1,4 +1,5 @@
 import {forestHash} from './forest-landscape.mjs';
+import {REED_SHARK_HABITATS} from './reed-shark-data.mjs';
 
 // Three cultivated clearings on the dry ground east of the Homestead.
 export const WILD_WHEAT_FIELDS=[
@@ -12,8 +13,12 @@ function fieldEdge(field,x,y,padX=0,padY=padX){
  return dx<1&&dy<1?dx**4+dy**4:1;
 }
 
+const fields=[...WILD_WHEAT_FIELDS,...REED_SHARK_HABITATS];
 export function wildWheatFieldAt(x,y,padX=0,padY=padX){
- return WILD_WHEAT_FIELDS.some(field=>fieldEdge(field,x,y,padX,padY)<1);
+ return fields.some(field=>(field.crop??'wheat')==='wheat'&&fieldEdge(field,x,y,padX,padY)<1);
+}
+export function wildTallCropFieldAt(x,y,padX=0,padY=padX,room=null){
+ return fields.some(field=>(field.room||null)===room&&fieldEdge(field,x,y,padX,padY)<1);
 }
 
 const cropByDesign=new WeakMap();
@@ -46,7 +51,8 @@ function wheatSoilTile(field){
 }
 
 export function drawWildWheatSoil(ctx,bounds){
- for(const field of WILD_WHEAT_FIELDS){
+ for(const field of fields){
+  if(field.room||field.crop==='reedgrass')continue;
   const left=field.x-field.w/2,top=field.y-field.h/2;
   if(left>bounds.right||left+field.w<bounds.left||top>bounds.bottom||top+field.h<bounds.top)continue;
   let tile=soilTiles.get(field);
@@ -56,32 +62,49 @@ export function drawWildWheatSoil(ctx,bounds){
 }
 
 function plantField(field){
- const tufts=[],rows=Math.round(field.h/rowSpacing);
+ const tufts=[],rows=Math.round(field.h/rowSpacing),crop=field.crop||'wheat';
  for(let row=0;row<rows;row++){
   const dy=(row-(rows-1)/2)*rowSpacing;
   const width=field.w*(1-(2*dy/field.h)**4)**.25;
   const columns=Math.round(width/tuftSpacing);
   for(let col=0;col<columns;col++){
    const n=row*16+col;
-   const size=76+Math.round(forestHash(n,field.y)*10);
+   const size=(crop==='reedgrass'?98:crop==='cavegrass'?139:crop==='lavender'?77:76)+Math.round(forestHash(n,field.y)*10);
    const x=field.x+(col-(columns-1)/2)*tuftSpacing+(row%2?5:-5)+Math.round((forestHash(field.x,n)-.5)*10);
    const rootY=field.y+dy+Math.round((forestHash(n,field.x)-.5)*8);
    tufts.push({
-    id:`wild-wheat:${field.id}:${row}:${col}`,kind:'tall_grass',grassVariant:'wheat',
-    x,y:rootY-size*.4,rootY,size,procedural:true,_biome:'house',
+    id:`wild-wheat:${field.id}:${row}:${col}`,kind:'tall_grass',grassVariant:crop,cropField:field.id,cropRoom:field.room||null,
+    x,y:rootY-size*.4,rootY,size,procedural:true,_biome:field.room||'house',
     grassShade:.9+forestHash(rootY,x)*.19,tuftSeed:Math.floor(forestHash(x,rootY)*0x7fffffff),
    });
   }
  }
+ if(crop==='reedgrass'||crop==='cavegrass')plantGrassBorder(field,tufts);
  return tufts;
 }
 
+function plantGrassBorder(field,tufts){
+ const horizontal=field.w/2+54,vertical=field.h/2+43;
+ for(let row=0;row<=Math.ceil(vertical*2/15);row++)for(let col=0;col<=Math.ceil(horizontal*2/25);col++){
+  const n=row*37+col;
+  const x=field.x-horizontal+col*25+(row%2)*11+Math.round((forestHash(n,field.x)-.5)*10);
+  const rootY=field.y-vertical+row*15+Math.round((forestHash(n,field.y)-.5)*8);
+  if(fieldEdge(field,x,rootY)<.88||fieldEdge(field,x,rootY,54,43)>=1)continue;
+  const middle=fieldEdge(field,x,rootY,29,23)<1;
+  const size=(middle?54:29)+Math.round(forestHash(n,x)*(middle?15:11));
+  tufts.push({id:`wild-grass-border:${field.id}:${row}:${col}`,kind:'tall_grass',grassVariant:field.crop,
+   cropField:field.id,cropBorder:middle?'medium':'short',cropRoom:field.room||null,
+   x,y:rootY-size*.4,rootY,size,procedural:true,_biome:field.room||'house',
+   grassShade:.9+forestHash(rootY,x)*.19,tuftSeed:Math.floor(forestHash(x,rootY)*0x7fffffff)});
+ }
+}
+
 export function wildWheatProps(design,bounds){
- if(!design.wildLands||design.activeRoom)return [];
+ if(!design.wildLands||design.activeRoom&&design.activeRoom!=='caverns')return [];
  let props=cropByDesign.get(design);
- if(!props){props=WILD_WHEAT_FIELDS.flatMap(plantField);cropByDesign.set(design,props);}
+ if(!props){props=fields.flatMap(plantField);cropByDesign.set(design,props);}
  // Supply whole fringe chunks to the grass worker as the camera approaches.
  // Bringing in only the visible roots would invalidate their buffers on pan.
  const lookahead=384;
- return props.filter(p=>p.x>bounds.left-lookahead&&p.x<bounds.right+lookahead&&p.rootY>bounds.top-lookahead&&p.rootY<bounds.bottom+lookahead);
+ return props.filter(p=>p.cropRoom===(design.activeRoom||null)&&p.x>bounds.left-lookahead&&p.x<bounds.right+lookahead&&p.rootY>bounds.top-lookahead&&p.rootY<bounds.bottom+lookahead);
 }

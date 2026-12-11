@@ -132,7 +132,11 @@ export class GameAudio {
   this.cache=new Map();this.last=new Map();this.variants=new Map();this.actorLast=new WeakMap();this.voices=new Set();this.voiceInfo=new WeakMap();this.pending=new Set();this.previous=new WeakMap();this.playerState=new WeakMap();this.listeners=[];this.engineLoops=new Map();this.worldLoops=new Map();this.worldScanAt=0;this.enabled=true;this.unlocked=false;this.epoch=0;
  }
  unlock(){
-  if(!this.ctx){this.ctx=new AudioContext();this.master=this.ctx.createGain();this.compressor=this.ctx.createDynamicsCompressor();this.master.connect(this.compressor);this.compressor.connect(this.ctx.destination);this.buses={};for(const b of ['sfx','ui','ambience']){this.buses[b]=this.ctx.createGain();this.buses[b].connect(this.master);}this.apply();}
+  if(!this.ctx){
+   const AudioContextType=globalThis.AudioContext||globalThis.webkitAudioContext;
+   if(!AudioContextType)return;
+   this.ctx=new AudioContextType();this.master=this.ctx.createGain();this.compressor=this.ctx.createDynamicsCompressor();this.master.connect(this.compressor);this.compressor.connect(this.ctx.destination);this.buses={};for(const b of ['sfx','ui','ambience']){this.buses[b]=this.ctx.createGain();this.buses[b].connect(this.master);}this.apply();
+  }
   this.unlocked=true;this.ctx.resume().catch(()=>{});
  }
  cancelPending(){this.epoch++;this.pending.clear();}
@@ -143,6 +147,17 @@ export class GameAudio {
   this.compressor.threshold.value=this.settings.night?-28:-14;this.compressor.knee.value=18;this.compressor.ratio.value=this.settings.night?8:4;
   if(!this.enabled||!this.settings.master){this.cancelPending();for(const s of this.voices)this.stopVoice(s);this.ambient(null);}
  }
+ suspend(){
+  this.pageActive=false;this.cancelPending();
+  for(const s of this.voices)this.stopVoice(s);
+  this.ambient(null);
+  if(this.weatherAmbient){try{this.weatherAmbient.s.stop();}catch{}this.weatherAmbient=null;}
+  this.weatherSerial=(this.weatherSerial||0)+1;this.weatherLoading=null;
+  for(const [v,l] of this.engineLoops){try{l.low.stop();l.high.stop();}catch{}for(const node of [l.low,l.high,l.filter,l.gain,l.pan])node.disconnect?.();this.engineLoops.delete(v);}
+  for(const [key,l] of this.worldLoops){try{l.source.stop();}catch{}this.worldLoops.delete(key);}
+  this.ctx?.suspend?.().catch?.(()=>{});
+ }
+ resume(){this.pageActive=true;this.ctx?.resume?.().catch?.(()=>{});}
  set(k,v){if(!(k in this.settings))return;this.settings[k]=k==='night'?!!v:clamp(v);try{localStorage.setItem('wildbound-mixer',JSON.stringify(this.settings));}catch{}this.apply();}
  async buffer(file){
   if(!this.ctx||!SOUND_FILES.has(file))return null;
@@ -360,7 +375,7 @@ export class GameAudio {
   // Re-reserve after decode, including active voices created by other completed loads.
   if(!this.reserve(token))return;this.pending.delete(token);
   const s=this.ctx.createBufferSource(),g=this.ctx.createGain(),p=this.ctx.createStereoPanner();
-  s.buffer=buffer;s.playbackRate.value=(cue.rate||1)*(cue.bus==='ui'?1:.97+Math.random()*.06);p.pan.value=pos.pan;
+  s.buffer=buffer;s.playbackRate.value=(cue.rate||1)*(cue.fixedPitch||cue.bus==='ui'?1:.97+Math.random()*.06);p.pan.value=pos.pan;
   const duration=Math.min(buffer.duration/s.playbackRate.value,cue.maxDuration||2.5),t=this.ctx.currentTime,volume=(cue.gain??.25)*pos.attenuation*(cue.key?.endsWith(':spawn')&&now<this.duckUntil?.2:1);
   const attack=Math.min(.008,duration/4),release=Math.min(.07,duration/3);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(volume,t+attack);g.gain.setValueAtTime(volume,t+duration-release);g.gain.linearRampToValueAtTime(0,t+duration);
@@ -386,7 +401,7 @@ export class GameAudio {
   const s=this.ctx.createBufferSource(),g=this.ctx.createGain(),filter=cue.lowpass?this.ctx.createBiquadFilter():null;s.buffer=b;s.loop=true;s.playbackRate.value=cue.rate||1;s.connect(filter||g);if(filter){filter.type='lowpass';filter.frequency.value=cue.lowpass;filter.connect(g);}g.connect(this.buses.ambience);g.gain.value=0;g.gain.setTargetAtTime(cue.gain,this.ctx.currentTime,.6);s.onended=()=>{if(this.ambientRetired?.s===s)this.ambientRetired=null;s.disconnect();filter?.disconnect();g.disconnect();};s.start();this.ambientSource={s,g};
  }
  update(game,active,storageActive=active){
-  if(!this.unlocked)return;
+  if(!this.unlocked||this.pageActive===false)return;
   if(this.game!==game||this.seed!==game.seed){
    this.lastPortal=null;this.previewedPassage=null;this.cancelPending();this.previous=new WeakMap();this.playerState=new WeakMap();this.playerLevels=new Map();this.actorLast=new WeakMap();this.last.clear();this.worldScanAt=0;this.worldEmitters=[];this.game=game;this.seed=game.seed;
    this.alleyCueAt?.clear();this.hogwartsCueAt?.clear();

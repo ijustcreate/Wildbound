@@ -24,9 +24,8 @@ export function centeredPopupBox(width, height, maxWidth, maxHeight, margin = 16
   };
 }
 
-// Keep controls on the usable rectangle of a convex camera pane. The full
-// polygon can still be covered by the menu background along a diagonal seam.
-export function fitPanePanel(polygon, width, height) {
+// Keep the whole menu inside a convex pane, including along diagonal seams.
+export function fitPanePanel(polygon, width, height, preferred) {
   const levels = new Set(polygon.map(p => p.y));
   for (let step = 0; step <= 16; step++) levels.add(height * step / 16);
   const sections = [...levels].sort((a, b) => a - b).map(y => {
@@ -41,6 +40,7 @@ export function fitPanePanel(polygon, width, height) {
     return {y, left, right};
   });
   let best = {x: width / 2, y: height / 2, width: 0, height: 0};
+  let bestScore = 0;
   for (let i = 0; i < sections.length; i++) {
     const top = sections[i];
     for (let j = i + 1; j < sections.length; j++) {
@@ -48,7 +48,12 @@ export function fitPanePanel(polygon, width, height) {
       const left = Math.max(top.left, bottom.left), right = Math.min(top.right, bottom.right);
       const w = right - left, h = bottom.y - top.y;
       // Convexity keeps the rectangle inside the cell between its two edges.
-      if (w > 0 && w * h > best.width * best.height) best = {x: left, y: top.y, width: w, height: h};
+      if (w <= 0) continue;
+      const score = preferred ? Math.min(w / preferred.width, h / preferred.height) : w * h;
+      if (score > bestScore || (score === bestScore && w * h > best.width * best.height)) {
+        bestScore = score;
+        best = {x: left, y: top.y, width: w, height: h};
+      }
     }
   }
   return best;

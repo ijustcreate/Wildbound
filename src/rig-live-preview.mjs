@@ -1,3 +1,4 @@
+import {getGamepads} from './gamepads.mjs';
 import {LobbyPractice} from './lobby-practice.mjs';
 import {drawLobbyBackdrop} from './lobby-backdrop.mjs';
 import {drawFlyingArrow} from './embedded-arrow.mjs';
@@ -39,7 +40,7 @@ export class RigLivePreview {
     root.closest('dialog')?.addEventListener('close',()=>this.setKeyboard(false),{signal});
   }
   active(){return this.root.isConnected&&this.root.getClientRects().length>0&&!!this.root.closest('dialog[open]')&&!this.root.closest('dialog').querySelector('dialog[open]');}
-  pads(){return Array.from(navigator.getGamepads?.()||[]).filter(Boolean);}
+  pads(){return Array.from(getGamepads()||[]).filter(Boolean);}
   pad(){const pads=this.pads();return this.selectedPad==='auto'?pads[0]:pads.find(p=>String(p.index)===this.selectedPad);}
   ownsPad(index){return this.controller&&this.active()&&this.pad()?.index===index;}
   setKeyboard(value){this.keyboard=value;this.keys.clear();this.button.textContent=value?'Keys ON':'Keys';this.button.title=value?'Release keyboard control (Escape)':'Take keyboard control';this.button.setAttribute('aria-pressed',String(value));if(value)this.canvas.focus();}

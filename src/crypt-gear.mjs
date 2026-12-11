@@ -1,3 +1,4 @@
+import {heightReach} from './player-height.mjs';
 import {setTreeFallDirection} from './tree-fall.mjs';
 import { ITEMS, itemKind } from './items.mjs';
 import { ignite } from './hazards.mjs';
@@ -35,7 +36,7 @@ export function flamingMeleeHit(g, p, target, slot = 'hand1') {
       g.players?.includes(target) || !charmCanTarget(g, p, target)) return false;
   const enemy = g.enemies?.includes(target) || (target.wildTiger && g.ghosts?.includes(target));
   if (!enemy || ![p.x, p.y, target.x, target.y].every(Number.isFinite)) return false;
-  const melee = meleeProfile(p), profile = p.meleeSweep ? { ...melee, range: 96, arc: 360 } : melee;
+  const melee = meleeProfile(p), profile = p.meleeSweep ? { ...melee, range: 96+heightReach(p.appearance), arc: 360 } : melee;
   const visible = point => !g.projectileBlocked || (
     !g.projectileBlocked(point.x, point.y, 0.5) && clearShot(g, p, point, 0.5) &&
     (target.kind === 'anaconda' || clearShot(g, target, point, 0.5))

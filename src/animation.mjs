@@ -1,3 +1,4 @@
+import {drawHappySparkles} from './brinebell-fiddle.mjs';
 import {drawMysteryDog} from './mystery-inc-art.mjs';
 import {enemyCombatAnimation} from './enemy-combat-animation.mjs';
 import {drawTacticalTell} from './combat-tactics-state.mjs';
@@ -109,6 +110,29 @@ function drawTorchLayer(ctx,torches,actor,time,size,behind){
 // Poses are independent of frame rate. Rasterize articulated parts at 64px,
 // then scale with nearest-neighbour sampling to retain actual pixel edges.
 import {drawFateAura} from './hardcore-characters.mjs';
+// A 48-unit actor is authored at its native pose scale. Larger bosses use a
+// denser paint surface while keeping the very same world bounds and ground pivot.
+const rigDensity=size=>Math.min(4,Math.max(1,Math.ceil(size/48)));
+function rigFrameSurface(halfSpan,density){
+  const surface=document.createElement('canvas');
+  surface.width=surface.height=halfSpan*2*density;
+  const pen=surface.getContext('2d');
+  pen.imageSmoothingEnabled=false;
+  if(density>1)pen.scale(density,density);
+  pen.translate(halfSpan,halfSpan);
+  return surface;
+}
+function rememberRigFrame(cache,key,surface,pixelBudget){
+  let pixels=surface.width*surface.height;
+  for(const image of cache.values())pixels+=image.width*image.height;
+  while(cache.size&&pixels>pixelBudget){
+    const [first,image]=cache.entries().next().value;
+    pixels-=image.width*image.height;
+    cache.delete(first);
+  }
+  cache.set(key,surface);
+}
+
 export class Animator {
   constructor(assets) {
     this.assets = assets;
@@ -141,6 +165,7 @@ export class Animator {
       if(actor.zombieBite||actor.fate==='zombie')drawFateAura(ctx,actor,time,size);
       return;
     }
+    if(actor.fiddleHappy)drawHappySparkles(ctx,actor,time);
     if(actor.catTreatUntil>time){
       const left=actor.catTreatUntil-time;
       actor={...actor,tvCrouch:Math.max(0,Math.min(1,left*4,(1.35-left)*5))};
@@ -251,9 +276,11 @@ export class Animator {
     // Players have exactly one animation path. Old sheets and creature modes
     // cannot override the shared player definition loaded by Animation Studio.
     const subject=rigSubject(nameKey);
+    const density=rigDensity(size);
     if (subject) {
       const torch=subject.draw===drawPlayer&&hasHeldTorch(actor);
-      const tallHat = wornHeadwear(actor) === 'greyhaven_starwatch_hat';
+      const hat=wornHeadwear(actor);
+      const tallHat=hat==='greyhaven_starwatch_hat'||ITEMS[hat]?.tallHeadwear;
       if((nameKey==='player'||nameKey?.startsWith('explorer'))&&actor.trainRide?.seat&&actor.animationAction==='train_sit'&&
          !actor.rigOverride&&!actor.itemArtItems&&!actor.moving&&actor.hp>0&&!(actor.flash>0)&&!(actor.hit>0)&&
          !(actor.attack>0)&&!(actor.charge>0)&&!actor.bowAiming&&!actor.swordPolish&&!actor.carryingItem&&
@@ -287,16 +314,16 @@ export class Animator {
         this.spiderFrames??=new Map();
         const model=beastMotions[nameKey],action=spiderAction(actor),clip=model.clips[action]||model.clips.idle,raw=spiderFrame(actor,time,model);
         const frame=Math.floor((clip.loop?(raw%clip.length+clip.length)%clip.length:Math.max(0,Math.min(clip.length-1,raw)))*2)/2;
-        const key=[nameKey,beastMotionRevisions[nameKey],facingIndex(actor.faceX,actor.faceY),action,frame,actor.kind==='baby_spider'].join(':');let surface=this.spiderFrames.get(key);
-        if(!surface){surface=document.createElement('canvas');surface.width=surface.height=128;const pen=surface.getContext('2d');pen.translate(64,64);rigSubject(nameKey).draw(pen,{...actor,playerFrame:frame},time,model);if(this.spiderFrames.size>=128)this.spiderFrames.delete(this.spiderFrames.keys().next().value);this.spiderFrames.set(key,surface);}
+        const key=[density,nameKey,beastMotionRevisions[nameKey],facingIndex(actor.faceX,actor.faceY),action,frame,actor.kind==='baby_spider'].join(':');let surface=this.spiderFrames.get(key);
+        if(!surface){surface=rigFrameSurface(64,density);const pen=surface.getContext('2d');rigSubject(nameKey).draw(pen,{...actor,playerFrame:frame},time,model);rememberRigFrame(this.spiderFrames,key,surface,128*128*128);}
         ctx.imageSmoothingEnabled=false;ctx.drawImage(surface,Math.round(actor.x-size*4/3),Math.round(actor.y-size*4/3),size*8/3,size*8/3);return;
       }
       if(nameKey==='beetle'&&(!explicitPose||actor.enemyCombatFrame)&&!actor.rigOverride){
         if(this.beetleRevision!==beastMotionRevisions.beetle){this.beetleFrames.clear();this.beetleRevision=beastMotionRevisions.beetle;}
         const model=beastMotions.beetle,action=beetleAction(actor),clip=model.clips[action]||model.clips.idle,raw=beetleFrame(actor,time,model);
         const frame=Math.floor((clip.loop?(raw%clip.length+clip.length)%clip.length:Math.max(0,Math.min(clip.length-1,raw)))*2)/2;
-        const key=[facingIndex(actor.faceX,actor.faceY),action,frame].join(':');let surface=this.beetleFrames.get(key);
-        if(!surface){surface=document.createElement('canvas');surface.width=surface.height=96;const c=surface.getContext('2d');c.translate(48,48);rigSubject(nameKey).draw(c,{...actor,playerFrame:frame},time,model);if(this.beetleFrames.size>=128)this.beetleFrames.delete(this.beetleFrames.keys().next().value);this.beetleFrames.set(key,surface);}
+        const key=[density,facingIndex(actor.faceX,actor.faceY),action,frame].join(':');let surface=this.beetleFrames.get(key);
+        if(!surface){surface=rigFrameSurface(48,density);const c=surface.getContext('2d');rigSubject(nameKey).draw(c,{...actor,playerFrame:frame},time,model);rememberRigFrame(this.beetleFrames,key,surface,128*96*96);}
         ctx.imageSmoothingEnabled=false;ctx.drawImage(surface,Math.round(actor.x-size),Math.round(actor.y-size),size*2,size*2);return;
       }
       if (STAMPEDE_KINDS.includes(nameKey) && actor.state === 'stampede' && !actor.aggro &&
@@ -309,14 +336,13 @@ export class Animator {
         }
         const model = nightMotions[nameKey], action = nightAction(nameKey, actor, model), clip = model.clips[action];
         const raw = nightFrame(nameKey, actor, time, model), sample = Math.floor(((raw % clip.length + clip.length) % clip.length) * 2) / 2;
-        const key = [nameKey, facingIndex(actor.faceX, actor.faceY), action, sample].join(':');
+        const key = [density, nameKey, facingIndex(actor.faceX, actor.faceY), action, sample].join(':');
         let surface = this.nightStampedeFrames.get(key);
         if (!surface) {
-          surface = document.createElement('canvas'); surface.width = surface.height = 256;
-          const cc = surface.getContext('2d'); cc.translate(128, 128);
+          surface = rigFrameSurface(128,density);
+          const cc = surface.getContext('2d');
           rigSubject(nameKey).draw(cc, { ...actor, playerFrame: sample }, time, model);
-          if (this.nightStampedeFrames.size >= 192) this.nightStampedeFrames.delete(this.nightStampedeFrames.keys().next().value);
-          this.nightStampedeFrames.set(key, surface);
+          rememberRigFrame(this.nightStampedeFrames,key,surface,192*256*256);
         }
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(surface, Math.round(actor.x - size * 8 / 3), Math.round(actor.y - size * 8 / 3), size * 16 / 3, size * 16 / 3);
@@ -418,21 +444,17 @@ export class Animator {
             ) / 2;
         const key = [
           nameKey,
-          actor.skin || "",
+          actor.skin || "", density,
           facingIndex(actor.faceX, actor.faceY),
           action,
           frame,
         ].join(":");
         let surface = this.catFrames.get(key);
         if (!surface) {
-          surface = document.createElement("canvas");
-          surface.width = surface.height = 256;
+          surface = rigFrameSurface(128,density);
           const cc = surface.getContext("2d");
-          cc.translate(128, 128);
           rigSubject(nameKey).draw(cc, { ...actor, playerFrame: frame }, time, motion);
-          if (this.catFrames.size >= 96)
-            this.catFrames.delete(this.catFrames.keys().next().value);
-          this.catFrames.set(key, surface);
+          rememberRigFrame(this.catFrames,key,surface,96*256*256);
         }
         ctx.drawImage(
           surface,
@@ -466,18 +488,14 @@ export class Animator {
           ? ((raw % clip.length) + clip.length) % clip.length
           : Math.max(0, Math.min(clip.length - 1, raw));
         const sample = Math.floor(frame * 4) / 4;
-        const key = facingIndex(actor.faceX, actor.faceY) + ":" + sample;
+        const key = density + ":" + facingIndex(actor.faceX, actor.faceY) + ":" + sample;
         let surface = this.stampedeFrames.get(key);
         if (!surface) {
-          surface = document.createElement("canvas");
-          surface.width = surface.height = 256;
+          surface = rigFrameSurface(128,density);
           const c = surface.getContext("2d");
-          c.translate(128, 128);
           rigSubject(nameKey).draw(c, { ...actor, playerFrame: sample }, time);
-          if (this.stampedeFrames.size >= 64)
-            this.stampedeFrames.delete(this.stampedeFrames.keys().next().value);
-        } else this.stampedeFrames.delete(key);
-        this.stampedeFrames.set(key, surface);
+          rememberRigFrame(this.stampedeFrames,key,surface,64*256*256);
+        } else {this.stampedeFrames.delete(key);this.stampedeFrames.set(key,surface);}
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(
           surface,
@@ -500,11 +518,20 @@ export class Animator {
         surface=this.tallHumanoidSurface;
       }
       const halfSpan=surface.width/(detailed?8:2),drawSize=size*halfSpan/24;
+      if(!detailed&&density>1){
+        this.largeRigSurfaces??=new Map();
+        if(!this.largeRigSurfaces.has(density)){
+          const larger=document.createElement('canvas');
+          larger.width=larger.height=halfSpan*2*density;
+          this.largeRigSurfaces.set(density,larger);
+        }
+        surface=this.largeRigSurfaces.get(density);
+      }
       const x=Math.round(actor.x-drawSize/2),y=Math.round(actor.y-drawSize/2),pixel=drawSize/surface.width;
       const c = surface.getContext("2d");
       c.clearRect(0, 0, surface.width, surface.height);
       c.save();
-      if(detailed)c.scale(4,4);
+      if(detailed||density>1)c.scale(detailed?4:density,detailed?4:density);
       c.translate(halfSpan,halfSpan);
       // Keep the wick's pose and the item's layer. The scene canvas lets the
       // plume extend past the sprite while the head or body can cover it.

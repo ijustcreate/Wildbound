@@ -1,4 +1,4 @@
-import {playerMotion,playerMotionRevision,playerPose,projectPoint,facingIndex,drawPlayer} from './player-motion.mjs';
+import {playerModelFor,playerMotionRevision,playerPose,playerProjector,facingIndex,drawPlayer} from './player-motion.mjs';
 import {solveTwoBone} from './ik.mjs';
 import {LOBBY_PLAYER_SIZE} from './render-settings.mjs';
 export const TARGET_REPORT_SECONDS=60;
@@ -18,10 +18,15 @@ export function canUseLobbyTV(state,actor=state,controllers=[{x:721,y:225},{x:84
 }
 export function lobbyObjectInReach(o,state,controllers){return o.id==='television'?canUseLobbyTV(state,state,controllers):Math.hypot(state.x-o.x,state.y-o.y)<(o.reach??100);}
 export function lobbyObjectNearby(o,players,members,controllers){return players.some(p=>{const s=members.get(p.id);return s?.spawned&&!p.room&&!p.lobbyDisconnected&&lobbyObjectInReach(o,s,controllers);});}
-let seatModel,seatRevision=-1,surface;
-export function lobbySeatedModel(){
-  if(seatRevision===playerMotionRevision&&seatModel)return seatModel;
-  seatRevision=playerMotionRevision;seatModel=structuredClone(playerMotion);
+let seatModels=new WeakMap(),seatRevision=-1,surface;
+export function lobbySeatedModel(actor={}){
+  if(seatRevision!==playerMotionRevision){
+    seatModels=new WeakMap();
+    seatRevision=playerMotionRevision;
+  }
+  const base=playerModelFor(actor);
+  if(seatModels.has(base))return seatModels.get(base);
+  const seatModel=structuredClone(base);
   const rest=seatModel.joints,pose=Object.fromEntries(Object.entries(rest).map(([n,j])=>[n,[...j.position]]));
   const drop=rest.pelvis.position[2]-7;
   for(const n of Object.keys(pose))if(!/^(knee|foot)/.test(n))pose[n][2]-=drop;
@@ -34,18 +39,19 @@ export function lobbySeatedModel(){
     pose['elbow'+side]=arm.mid;pose['hand'+side]=arm.end;
   }
   seatModel.clips.lobby_sit={length:1,fps:1,loop:true,keys:[{frame:0,joints:Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,v.map((x,i)=>x-rest[n].position[i])]))}]};
+  seatModels.set(base,seatModel);
   return seatModel;
 }
 export function seatedLobbyActor(actor,slot){return {...actor,animationAction:'lobby_sit',playerFrame:0,moving:false,attack:0,charge:0,bowAiming:false,bowVisualAngle:undefined,bowAimBlend:undefined,jumpHeight:0,groundHeight:0,equipment:{...actor.equipment,hand1:null,hand2:null},lobbyController:{slot}};}
 export function lobbyControllerGrip(actor,slot){
-  const a=seatedLobbyActor(actor,slot),model=lobbySeatedModel(),pose=playerPose(a,0,model),d=facingIndex(a.faceX,a.faceY);
+  const a=seatedLobbyActor(actor,slot),model=lobbySeatedModel(a),pose=playerPose(a,0,model),d=facingIndex(a.faceX,a.faceY);
   const build=a.appearance?.build==='broad'?1.12:a.appearance?.build&&a.appearance.build!=='standard'?.9:1;
-  const hand=pose.handL.map((v,i)=>(v+pose.handR[i])/2),p=projectPoint([hand[0]*build,hand[1],hand[2]],d),scale=LOBBY_PLAYER_SIZE/48;
+  const hand=pose.handL.map((v,i)=>(v+pose.handR[i])/2),p=playerProjector(model)([hand[0]*build,hand[1],hand[2]],d),scale=LOBBY_PLAYER_SIZE/48;
   return {x:a.x+p.x*scale,y:a.y+(p.y+2)*scale};
 }
 export function drawSeatedLobbyPlayer(c,actor,slot){
   surface||=Object.assign(document.createElement('canvas'),{width:512,height:512});
   const pen=surface.getContext('2d');pen.clearRect(0,0,512,512);pen.save();pen.scale(4,4);pen.translate(64,64);
-  drawPlayer(pen,seatedLobbyActor(actor,slot),0,lobbySeatedModel());pen.restore();
+  drawPlayer(pen,seatedLobbyActor(actor,slot),0,lobbySeatedModel(actor));pen.restore();
   c.imageSmoothingEnabled=false;c.drawImage(surface,Math.round(actor.x-LOBBY_PLAYER_SIZE*4/3),Math.round(actor.y-LOBBY_PLAYER_SIZE*4/3),LOBBY_PLAYER_SIZE*8/3,LOBBY_PLAYER_SIZE*8/3);
 }

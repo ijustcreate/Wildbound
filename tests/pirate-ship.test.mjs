@@ -3,7 +3,7 @@ import test from 'node:test';
 import {footstepMaterial} from '../src/audio.mjs';
 import {MultiplayerCamera} from '../src/multiplayer-camera.mjs';
 import {
- PIRATE_CAVE_BERTH,PIRATE_SHIP_BERTH,PIRATE_SHIP_LAYOUT,interactPirateShip,movePirateShipPlayer,
+ PIRATE_CAVE_BERTH,PIRATE_SHIP_BERTH,PIRATE_SHIP_LAYOUT,interactPirateShip,jumpOntoPirateDeck,movePirateShipPlayer,
  piratePlankHeight,pirateShip,pirateShipBlocked,pirateShipPoint,pirateShipPrompt,stepOntoPiratePlank,
  syncPirateShipPlayer,tickPirateShip,tickPirateShipPlayer,
 } from '../src/pirate-ship.mjs';
@@ -29,13 +29,14 @@ test('dry approach boards the connected plank at both moorings and hull cannot b
   assert.equal(ship.id,room||PIRATE_SHIP_BERTH.id);
   const previous=pirateShipPoint(ship,p.x,p.farY+8);
   put(p.x,p.farY+2);
-  assert.equal(pirateShipPrompt(g,player),'BOARD PIRATE SHIP');
+  assert.equal(pirateShipPrompt(g,player),'');
+  assert.equal(interactPirateShip(g,player),false);
   player.swimming=true;
   assert.equal(stepOntoPiratePlank(g,player,previous),false);
   player.swimming=false;
   assert.equal(stepOntoPiratePlank(g,player,previous),true);
   assert.equal(player.pirateRide.level,'plank');
-  assert.ok(player.pirateVisualLift>0&&player.pirateVisualLift<3);
+  assert.equal(player.pirateVisualLift,0);
   assert.equal(footstepMaterial(g,player),'wood');
   assert.equal(piratePlankHeight(ship,p.farY),0);
   walk(0,-105);
@@ -50,9 +51,30 @@ test('dry approach boards the connected plank at both moorings and hull cannot b
  }
 });
 
+test('the hull blocks walking and both ships transfer a rail-clearing jump between surfaces',()=>{
+ for(const room of [undefined,PIRATE_CAVE_BERTH.id]){
+  const {g,player,ship,put,walk}=fixture(room);
+  put(-175,111);
+  assert.equal(jumpOntoPirateDeck(g,player),false);
+  assert.ok(pirateShipBlocked(g,player.x,player.y,7,player,16));
+  player.jumpHeight=47;
+  assert.equal(pirateShipBlocked(g,player.x,player.y,7,player,47),false);
+  assert.ok(jumpOntoPirateDeck(g,player));
+  assert.equal(player.pirateRide.level,'deck');
+  assert.equal(player.jumpHeight,47-layout.deckZ);
+  player.jumpHeight=0;
+  assert.ok(walk(0,26)<10);
+  player.jumpHeight=20;
+  walk(0,26);
+  assert.equal(player.pirateRide,undefined);
+  assert.equal(player.jumpHeight,20+layout.deckZ);
+ }
+});
+
 test('main deck leads to the connected hold rooms, all three vertical perches and the reloadable guns',()=>{
  const {g,player,ship,put,walk,advance}=fixture(),p=layout.plank,hatch=layout.hatch;
- put(p.x,p.farY+18);assert.ok(interactPirateShip(g,player));
+ put(p.x,p.farY+2);
+ assert.ok(stepOntoPiratePlank(g,player,pirateShipPoint(ship,p.x,p.farY+12)));
  walk(0,-145);walk(47,0);
  assert.equal(pirateShipPrompt(g,player),'GO BELOW DECK');
  interactPirateShip(g,player);

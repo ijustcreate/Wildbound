@@ -1,4 +1,6 @@
 export const BACKPACK_SLOTS=32;
+import {REEDWATCH_GEAR} from './reedwatch-gear.mjs';
+import {BRINEBELL_ITEMS} from './brinebell-data.mjs';
 import {BONE_CARVER_ITEMS} from './bone-carver-items.mjs';
 import {SKILLS,skillScrollId} from './field-skills.mjs';
 import {CHRISTMAS_ITEMS,SANTA_EQUIPMENT} from './christmas-items.mjs';
@@ -39,6 +41,7 @@ export const SLOTS = [
   "hand2",
 ];
 export const ITEMS = {
+  ...BRINEBELL_ITEMS,
   phoenix_down_potion:{name:'Phoenix Down Potion',devOnly:true,stack:1,rarity:'unique',supplyOnly:true,questReward:true,color:'#ffa35e',description:'Revives a departed explorer. Available through developer tools.'},
   fallen_star_chunk:{name:'Fallen Star Chunk',stack:1,rarity:'unique',color:'#ffdb8d',questReward:true,supplyOnly:true,sellPrice:0,description:'A warm sliver of the star that fell on the north beach of Hogwarts.'},
   void_moonshard:{name:'Cinder Shard',stack:1,rarity:'unique',color:'#80dedb',artColor:'#75cfd0',questReward:true,supplyOnly:true,sellPrice:0,description:'A bright shard left when the Cinder Wraith fell inside the giant fossil. Return it to the living Moonveil Familiar in the Void.'},
@@ -75,6 +78,9 @@ export const ITEMS = {
     description:'A brass key cut for the owner’s lockbox. The rear minecart takes you to it.'},
   [WRONG_TURN_KEY]:WRONG_TURN_KEY_ITEM,
   car_engine_part:{name:'Replacement engine part',stack:1,rarity:'common',color:'#84939a',description:'An optional engine spare. Vehicles are ready to drive without repairs.'},
+  hook_shriveled_hand:{name:'Hook’s Shriveled Hand',stack:1,rarity:'rare',color:'#af8d61',description:'A withered keepsake recovered from Tick-Tock.'},
+  tick_tock_clock:{name:'Tick-Tock Clock',stack:1,rarity:'rare',color:'#d6ac55',description:'Wind this alarm clock for one minute of ticking and a bell at the end.'},
+  christmas_train_ticket:{name:'Christmas Train Ticket',stack:1,rarity:'rare',color:'#daac67',description:'Use near a railway to call an empty train in five seconds.'},
   pumpkin:{name:'Pumpkin',stack:12,color:'#ed962f',material:true,sellPrice:1,description:'Picked from a cemetery pumpkin patch. Equip a knife in either hand to reveal Carve in your backpack.'},
   jack_o_lantern:{name:'Jack-o’-lantern',base:'hat',slot:'head',stack:1,armor:2,sockets:0,supplyOnly:true,color:'#ed962f',artColor:'#ed962f',style:'pumpkin',description:'A carved pumpkin helmet with flickering fiery eyes. Armor +2. Drop it to decorate the ground.'},
   unknown_mushroom:{name:'Strange mushroom',stack:999,rarity:'unique',color:'#c58bfa',sellPrice:0,description:'A mysterious mushroom found inside a question block in the TV world. Purple quality. Its purpose is unknown; no use yet.'},
@@ -142,6 +148,11 @@ export const ITEMS = {
   relic_dust:{name:'Relic Dust',stack:999,color:'#c6b38d',material:true,sellPrice:1,description:'Salvaged from unwanted gear. Sell later; stacks to 999.'},
   magic_essence:{name:'Magic Essence',stack:999,color:'#77d9ec',material:true,sellPrice:2,description:'Salvaged from magical or uncommon gear. Stacks to 999.'},
   legendary_essence:{name:'Legendary Essence',stack:999,color:'#f4bd62',material:true,sellPrice:10,description:'Salvaged from legendary gear. Stacks to 999.'},
+  reedwatch_ward_lantern:{
+    name:'Reedwatch ward lantern',base:'lantern',slot:'hand1',eitherHand:true,stack:1,supplyOnly:true,
+    color:'#98dca0',lightSource:{radius:120,intensity:.85,color:'#a4e99d'},
+    description:'A green hand lantern from the flooded shrine.',
+  },
   lantern: {
     reach:42,
       name: "Trail lantern", slot: "hand1", eitherHand: true, damage: 3,
@@ -171,7 +182,7 @@ export const ITEMS = {
     description: "One cartridge per rifle shot.",
   },
   rainwheel_eye:{name:'Rainwheel Eye',base:'charm',slot:'neck',stack:1,rarity:'unique',supplyOnly:true,maxMana:12,manaRegen:1,artColor:'#64d8bb',color:'#d8b56f',description:'The bronze eye from the Rainwright’s mask. Wear it for +12 maximum mana and +1 mana per second.'},
-  ritual_dagger:{name:'Ritual Dagger',base:'dagger',slot:'hand1',damage:28,stack:1,rarity:'legendary',color:'#efb94e',artColor:'#73e5cc',description:'While equipped, a friendly ghost tiger follows you and fights enemies you attack or that attack you. Unequipping dismisses it. Dagger kills also summon temporary spirits. Strike the Rainwright during a marked surge to jam the rainwheel.'},
+  ritual_dagger:{name:'Ritual Dagger',base:'dagger',slot:'hand1',damage:28,stack:1,rarity:'legendary',color:'#efb94e',artColor:'#73e5cc',description:'While equipped, a ghost tiger can fill your shared charm or ritual companion slot. A dagger kill can raise a temporary spirit if that slot is free. Unequipping dismisses the tiger. Strike the Rainwright during a marked surge to jam the rainwheel.'},
   barricade: {
     name: "Trail barricade",
     stack: 5,
@@ -568,7 +579,7 @@ export const ITEMS = {
     rarity: "unique",
     description: "Set piece · its edge carries a whisper from beyond the veil.",
   },
-  friendship_wand: { name: "Friendship wand", slot: "hand1", magic: true, friendship: true, damage: 1, manaCost: 0, rarity: "gm", gmOnly: true, color: "#ff8fc8", artColor: "#ffb4df", description: "GM item · hearts turn a struck enemy into your ally until it dies." },
+  friendship_wand: { name: "Friendship wand", slot: "hand1", magic: true, friendship: true, damage: 1, manaCost: 0, rarity: "gm", gmOnly: true, color: "#ff8fc8", artColor: "#ffb4df", description: "GM item · charm up to six living enemies as companions." },
   sword_of_a_thousand_truths: { name: "Sword of a Thousand Truths", slot: "hand1", damage: 1000, rarity: "gm", gmOnly: true, color: "#ff8fc8", artColor: "#fff0ff", truthSword: true, description: "GM item · enormous, glowing, and leaves a truth trail on every swing." },
   fire_wand: {
     base: "wand",
@@ -1178,7 +1189,7 @@ ITEMS.groveheart_focus={name:'Groveheart Focus',base:'wand',slot:'hand1',stack:1
 ITEMS.bogglass_charm={name:'Bogglass Charm',base:'charm',slot:'neck',stack:1,rarity:'rare',maxMana:10,manaRegen:.4,poisonResist:.25,style:'bogglass',color:'#4c9589',artColor:'#4d9c8d',description:'A green glass drop set in a reed-wrapped frame. +10 maximum mana, +0.4 mana/sec, and 25% poison resistance.'};
 ITEMS.wayfinder_quiver={name:'Wayfinder Quiver',base:'quiver',slot:'back',stack:1,rarity:'rare',bowDrawSpeed:.1,arrowSpeed:.2,style:'dunewind',color:'#b98b53',artColor:'#ae7946',description:'A narrow desert quiver for long shots. Arrows travel 20% faster; bows draw 10% faster.'};
 export const ARCANIST_SET=Object.freeze(['arcanist_circlet','arcanist_robe','arcanist_gloves']);
-Object.assign(ITEMS,CHRISTMAS_ITEMS,SKELETON_ARMOR_ITEMS,DEATH_EATER_MASKS,PIRATE_CAPTAIN_GEAR,REDWOOD_ITEMS,HOLIDAY_ITEMS,NOTHING_ITEMS,MUSEUM_RELIC_ITEMS,MYSTERY_MACHINE_ITEMS);
+Object.assign(ITEMS,CHRISTMAS_ITEMS,SKELETON_ARMOR_ITEMS,DEATH_EATER_MASKS,PIRATE_CAPTAIN_GEAR,REDWOOD_ITEMS,HOLIDAY_ITEMS,NOTHING_ITEMS,MUSEUM_RELIC_ITEMS,MYSTERY_MACHINE_ITEMS,REEDWATCH_GEAR);
 for(const [color,base,trim] of [['yellow','#c69e3c','#423c35'],['green','#347256','#b9c4b1'],['red','#943e39','#d1a65d'],['blue','#3e618f','#b59b6e']])ITEMS['hogwarts_scarf_'+color]={name:'Hogwarts scarf · '+color,base:'scarf',slot:'back',scarf:[base,trim],stack:1,supplyOnly:true,rarity:'uncommon',color:base,artColor:base,description:'A '+color+' house scarf worn in the back slot. Two cloth tails sway and flap as you move.'};
 export const GEAR_SETS={
  hogwarts:{name:'Hogwarts Uniform',groups:[['hogwarts_student_robes'],['hogwarts_trousers'],['hogwarts_shoes'],['hogwarts_cuffs']],three:{maxMana:10},full:{manaRegen:1},threeText:'+10 maximum mana',fullText:'Regenerate 1 mana/sec'},

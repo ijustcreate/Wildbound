@@ -3,6 +3,7 @@
 import {ITEMS, itemKind} from './items.mjs';
 import {drawFacialHair} from './hair-design.mjs';
 import {drawNativeHead,nativeHeroArtStatus} from './hero-approved-art.mjs';
+import {HUMANOID_PIXEL} from './pixel-shapes.mjs';
 
 export const HUMANOID_DETAIL_SCALE = 4;
 export const HAIR_ATLAS_ROWS = {
@@ -213,6 +214,7 @@ export function drawDetailedHead(c,points,d,skin,look,visible,foreground,parts='
   if(back||parts==='ears')return true;
   const face=look?.face,cheeks=profile?[turn*3]:[-3.4,2.5];
   if(face==='freckles')for(const x of cheeks)for(const [dx,dy]of [[0,0],[.8,.25],[.4,.8]])rect(x+dx,1+dy,.28,.28,shade(-55));
+  if(face==='rosy_cheeks')for(const x of cheeks)rect(x,1.5,1.5,.75,'#cf7f60');
   if(face==='scar')for(let i=0;i<7;i++){rect((profile?turn*2.5:2.8)+i*.12,-.5+i*.45,.28,.52,shade(-30));rect((profile?turn*2.5:2.8)+i*.12+.27,-.5+i*.45,.16,.45,shade(23));}
   if(face==='warpaint')for(const x of cheeks){rect(x-.3,1.1,1.7,.42,'#3b617b');rect(x,1.9,1.3,.32,'#75939c');}
   drawFacialHair(c,h,look,d);
@@ -259,10 +261,42 @@ function materialSample(index){
   let mean=0;for(let i=0;i<data.data.length;i+=4)mean+=data.data[i];mean/=source.width*source.height;
   const value={data:data.data,width:data.width,height:data.height,mean};samples.set(index,value);return value;
 }
-// Keep the native item pixels. Enlargement must not invent fabric grain or bevels.
-export function detailRaster(source,material=0,scale=4){
-  const out=canvas(source.width*scale,source.height*scale),c=out.getContext('2d',{willReadFrequently:true});c.imageSmoothingEnabled=false;c.drawImage(source,0,0,out.width,out.height);
+// Subdivide connected corners into half pixels using the existing palette.
+// Straight edges and isolated marks retain their original silhouette and color.
+export function detailRaster(source){
+  const {width,height}=source;
+  const pixels=source.getContext('2d').getImageData(0,0,width,height);
+  const input=new Uint32Array(pixels.data.buffer);
+  const out=canvas(width*2,height*2),c=out.getContext('2d');
+  const image=c.createImageData(out.width,out.height),output=new Uint32Array(image.data.buffer);
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const i=y*width+x,center=input[i];
+    const up=y?input[i-width]:0,down=y+1<height?input[i+width]:0;
+    const left=x?input[i-1]:0,right=x+1<width?input[i+1]:0;
+    const corner=up!==down&&left!==right,at=y*2*out.width+x*2;
+    output[at]=corner&&left===up?left:center;
+    output[at+1]=corner&&up===right?right:center;
+    output[at+out.width]=corner&&left===down?left:center;
+    output[at+out.width+1]=corner&&down===right?right:center;
+  }
+  c.putImageData(image,0,0);
   return out;
+}
+const wornRasters=new WeakMap();
+export function drawDetailedWearable(c,key,width,height,x,y,paint){
+  if(!c.__humanoidDetail)return false;
+  let image=wornRasters.get(key);
+  if(!image){
+    const base=canvas(width,height);
+    paint(base.getContext('2d'));
+    image=detailRaster(base);
+    wornRasters.set(key,image);
+  }
+  c.save();
+  c.imageSmoothingEnabled=false;
+  c.drawImage(image,x,y,width,height);
+  c.restore();
+  return true;
 }
 function chunkyBody(source){
   const small=canvas(Math.ceil(source.width/2),Math.ceil(source.height/2)),pen=small.getContext('2d');pen.imageSmoothingEnabled=false;
@@ -272,7 +306,7 @@ function chunkyBody(source){
 export function detailedProcedural(c,anchor,paint,material=0){
   if(!humanoidArtAvailable(c)||c.__legacyHumanoid)return false;
   const commands=[],ax=Math.round(anchor.x),ay=Math.round(anchor.y);
-  const recorder={fillStyle:'#302b2b',fillRect(x,y,w,h){if(w>0&&h>0)commands.push([x-ax,y-ay,w,h,this.fillStyle]);}};
+  const recorder={__humanoidDetail:true,fillStyle:'#302b2b',fillRect(x,y,w,h){if(w>0&&h>0)commands.push([x-ax,y-ay,w,h,this.fillStyle]);}};
   paint(recorder);if(!commands.length)return true;
   const key=material+':'+JSON.stringify(commands);let entry=details.get(key);
   if(!entry){
@@ -280,8 +314,15 @@ export function detailedProcedural(c,anchor,paint,material=0){
     const w=Math.ceil(Math.max(...commands.map(q=>q[0]+q[2])))-x+1,h=Math.ceil(Math.max(...commands.map(q=>q[1]+q[3])))-y+1;
     // Bounds are authored-rig dependent; unusual custom geometry stays native.
     if(w>96||h>96)return false;
-    const base=canvas(w,h),pen=base.getContext('2d');for(const [xx,yy,ww,hh,color] of commands){pen.fillStyle=color;pen.fillRect(xx-x,yy-y,ww,hh);}
-    entry=keep(details,key,{image:detailRaster(base,material),x,y,w,h},256);
+    const nativeDetail=commands.some(rect=>rect.slice(0,4).some(n=>!Number.isInteger(n)));
+    const scale=nativeDetail?1/HUMANOID_PIXEL:1,base=canvas(w*scale,h*scale),pen=base.getContext('2d');
+    const snap=n=>Math.round(n*scale);
+    for(const [xx,yy,ww,hh,color] of commands){
+      const left=snap(xx-x),top=snap(yy-y);
+      pen.fillStyle=color;
+      pen.fillRect(left,top,snap(xx-x+ww)-left,snap(yy-y+hh)-top);
+    }
+    entry=keep(details,key,{image:nativeDetail?base:detailRaster(base),x,y,w,h},256);
   }
   c.save();c.imageSmoothingEnabled=false;c.drawImage(entry.image,ax+entry.x,ay+entry.y,entry.w,entry.h);c.restore();return true;
 }
@@ -289,23 +330,24 @@ export function detailedProcedural(c,anchor,paint,material=0){
 // A denser capsule raster rounds the silhouette itself, rather than enlarging
 // the old circles. Quantized length and bounded caches also work while animating.
 export function detailedLimb(c,a,b,width,color){
-  if(!c.__humanoidDetail||!humanoidArtAvailable(c)||width<2.3)return false;
-  const length=Math.hypot(b.x-a.x,b.y-a.y),len=Math.round(length*4)/4;
+  if(!c.__humanoidDetail||!humanoidArtAvailable(c)||width<HUMANOID_PIXEL||!/^#[0-9a-f]{6}$/i.test(color))return false;
+  const scale=1/HUMANOID_PIXEL,length=Math.hypot(b.x-a.x,b.y-a.y),len=Math.round(length*scale)/scale;
   if(len>96)return false;
   const material=c.__humanoidMaterials?.get(color)??0,key='limb:'+len+':'+width+':'+color+':'+material;
   let entry=details.get(key);
   if(!entry){
-    const w=Math.ceil((width+1)*4),h=Math.ceil((len+width+1)*4),out=canvas(w,h),pen=out.getContext('2d'),image=pen.createImageData(w,h),base=rgb(color),m=materialSample(material),radius=width/2;
+    const pad=Math.ceil((width+1)*scale/2),w=2*pad,h=Math.ceil(len*scale)+2*pad;
+    const out=canvas(w,h),pen=out.getContext('2d'),image=pen.createImageData(w,h),base=rgb(color),radius=width/2;
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-      const xx=(x+.5)/4-(width+1)/2,yy=(y+.5)/4-radius-.5,dy=yy<0?yy:yy>len?yy-len:0;
+      const xx=(x+.5-pad)/scale,yy=(y+.5-pad)/scale,dy=yy<0?yy:yy>len?yy-len:0;
       if(xx*xx+dy*dy>radius*radius)continue;
       const i=(y*w+x)*4,light=base.reduce((a,b)=>a+b)/3;
-      const shade=light<43?0:xx<-radius*.3?12:xx>radius*.4?-18:0;
+      const shade=width<2.3||light<43?0:xx<-radius*.3?12:xx>radius*.4?-18:0;
       for(let n=0;n<3;n++)image.data[i+n]=clamp(base[n]+shade);image.data[i+3]=255;
     }
-    pen.putImageData(image,0,0);entry=keep(details,key,{image:chunkyBody(out)},256);
+    pen.putImageData(image,0,0);entry=keep(details,key,{image:out,offset:pad/scale},256);
   }
-  c.save();c.imageSmoothingEnabled=false;c.translate(a.x,a.y);c.rotate(-Math.atan2(b.x-a.x,b.y-a.y));c.drawImage(entry.image,-(width+1)/2,-width/2-.5,entry.image.width/4,entry.image.height/4);c.restore();return true;
+  c.save();c.imageSmoothingEnabled=false;c.translate(a.x,a.y);c.rotate(-Math.atan2(b.x-a.x,b.y-a.y));c.drawImage(entry.image,-entry.offset,-entry.offset,entry.image.width/scale,entry.image.height/scale);c.restore();return true;
 }
 
 export function detailedTorso(c,p,d,color,skin,back,plain=false){

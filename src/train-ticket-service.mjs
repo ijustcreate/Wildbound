@@ -1,9 +1,12 @@
 import {cancelConductorDestination,finishUnattendedStop,trainRouteStations} from './train-autostop.mjs';
 import {railSpanBroken,railwayBridgeState} from './train-bridges.mjs';
-import {trainCars} from './train-track.mjs';
-import {onCurrentRailService} from './railway-dual-service.mjs';
+import {nearestTrainTrack,trainCars} from './train-track.mjs';
+import {onCurrentRailService,RAILWAY_SERVICES,railStateFor,withRailService} from './railway-dual-service.mjs';
+import {give,take} from './items.mjs';
+import {CHRISTMAS_TRAIN_TICKET} from './homestead-stockings.mjs';
 
 export const TRAIN_TICKET_ARRIVAL_SECONDS=10;
+export const CHRISTMAS_PICKUP_SECONDS=5;
 const duration=TRAIN_TICKET_ARRIVAL_SECONDS,views=new WeakMap();
 const wrap=(n,length)=>((n%length)+length)%length;
 const visibleIn=(q,view,r)=>q.x+r>view.left&&q.x-r<view.right&&q.y+r>view.top&&q.y-r<view.bottom;
@@ -40,12 +43,12 @@ export function railwayTicketStatus(g,stationId){
   direction:ahead===0?'here':ahead<=behind?'ahead':'behind',compass:ahead===0?null:compass[wrap(Math.round(angle/(Math.PI/4)),8)],
   atPlatform,atRequestedPlatform:atPlatform&&platform.id===stationId,platformId:atPlatform?platform.id:null,
   pending:pending?{stationId:pending.stationId,payerId:pending.payerId,name:stops.find(s=>s.id===pending.stationId)?.name||pending.stationId}:null,
-  etaSeconds:pending?Math.max(0,duration-pending.elapsed):null};
+  etaSeconds:pending?Math.max(0,(pending.duration??duration)-pending.elapsed):null};
 }
 
 // Integrate the minimum braking and maximum reachable velocity envelopes.
 // Every blend accelerates and brakes smoothly and ends at the exact marker.
-function ticketRun(distance,v0,design,cap=design.maxSpeed){
+function ticketRun(distance,v0,design,duration,cap=design.maxSpeed){
  const a=design.acceleration,b=design.brakePower;
  if(v0>b*duration||v0>cap)return null;
  const points=[0,duration,v0/b,(cap-v0)/a,duration-cap/b,(b*duration-v0)/(a+b)]
@@ -81,17 +84,18 @@ function hasBrokenTrack(t,start,end,offset){
  return false;
 }
 
-function approach(p,t,station){
+function approach(p,t,station,duration=TRAIN_TICKET_ARRIVAL_SECONDS){
  const {length}=t.route,offset=t.routeSegments?.at(-1)?.offset||0;
  const nearDistance=wrap(station.s-t.distance-offset,length);
- const ordinary=ticketRun(nearDistance,t.speed,t.design);
+ const ordinary=ticketRun(nearDistance,t.speed,t.design,duration);
  if(ordinary&&!hasBrokenTrack(t,t.distance,t.distance+nearDistance,offset))return {from:t.distance,to:t.distance+nearDistance,parts:ordinary,offset};
- const safeView=buyerView(t,p),stagingLimit=Math.min(1550,t.design.maxSpeed*6),v0=Math.min(t.design.maxSpeed,t.design.brakePower*duration*.72);
+ const safeView=buyerView(t,p),stagingLimit=Math.min(1550,t.design.maxSpeed*duration*.6),v0=Math.min(t.design.maxSpeed,t.design.brakePower*duration*.72);
  let wideViewFallback;
  // Stage on the same route, before the requested platform. Keep the whole
  // unoccupied consist behind the buyer's view before running the approach.
- for(let distance=stagingLimit;distance>=400;distance-=35){
-  const parts=ticketRun(distance,v0,t.design);
+ const wayside=duration!==TRAIN_TICKET_ARRIVAL_SECONDS;
+ for(let distance=stagingLimit;distance>=(wayside?70:400);distance-=wayside?20:35){
+  const parts=ticketRun(distance,v0,t.design,duration)||(wayside&&ticketRun(distance,0,t.design,duration));
   if(!parts)continue;
   let to=t.distance+nearDistance;
   if(to-distance<t.distance)to+=length;
@@ -132,13 +136,54 @@ export function requestRailwayTicket(g,p,stationId,price){
  return {ok:true,station:status.station,etaSeconds:duration,message:t.notice};
 }
 
+export function useChristmasTrainTicket(g,p){
+ const t=g.trainTest;
+ const inform=message=>{
+  if(p.ui)p.ui.notice=message;
+  g.message?.(message);
+  return true;
+ };
+ if(!t?.route||t.design.activeRoom||p.hp<=0||p.room||p.trainRide||p.pirateRide||p.swimming||p.vehicleId||
+  p.broomMount||p.wingHover||p.jumpHeight>2)return inform('Stand beside an outdoor railway to use the ticket.');
+ const services=t.railServiceState?RAILWAY_SERVICES:['A'];
+ const [nearest]=services.map(id=>({id,track:nearestTrainTrack(railStateFor(t,id).route,p.x,p.y)}))
+  .sort((a,b)=>a.track.distance-b.track.distance);
+ if(!(nearest.track.distance<=110))return inform('Stand closer to the railway to use the ticket.');
+ return withRailService(t,nearest.id,()=>{
+  if(t.railwayTicket)return inform('A train call is already on the line.');
+  if(occupied(g))return inform('The train has another player aboard.');
+  if(t.derailed)return inform('The train is derailed.');
+  const [engine,coach]=t.design.cars,offset=coach?(engine.length+coach.length)/2+20:0;
+  const stop={id:'christmas-pickup',name:'the Christmas pickup',s:(nearest.track.s+offset)%t.route.length};
+  const plan=approach(p,t,stop,CHRISTMAS_PICKUP_SECONDS);
+  if(!plan)return inform('The approach track is blocked.');
+  if(!take(p.inventory,CHRISTMAS_TRAIN_TICKET))return false;
+  cancelConductorDestination(t);
+  t.railwayTicket={...plan,stop,stationId:stop.id,payerId:p.id,price:0,item:CHRISTMAS_TRAIN_TICKET,
+   routeId:t.route.id,elapsed:0,duration:CHRISTMAS_PICKUP_SECONDS};
+  if(plan.staged){
+   t.distance=plan.from;t.speed=plan.parts[0].speed;
+   t.routeSegments=[{at:-Infinity,route:t.route,offset:plan.offset}];
+  }
+  t.engine=true;t.throttle=Math.max(t.throttle,.5);
+  delete t.emergencyBrake;delete t.autoStationStop;delete t.requestedStop;delete t.serviceDepartAt;
+  t.notice='Christmas train arriving in 5 seconds.';t.noticeUntil=t.time+5;
+  if(p.ui){p.ui=null;p.consumeInput=true;}
+  g.persist?.();
+  return inform(t.notice);
+ });
+}
+
 export function cancelRailwayTicket(g,reason){
  const t=g.trainTest,call=t?.railwayTicket;
  if(!call)return false;
  delete t.railwayTicket;
  const p=g.players.find(player=>player.id===call.payerId);
- if(p)p.coins=(p.coins||0)+call.price;
- t.notice=reason+(p&&call.price?' Your ticket was refunded.':'');t.noticeUntil=t.time+6;
+ if(p){
+  p.coins=(p.coins||0)+call.price;
+  if(call.item&&!give(p.inventory,call.item))g.dropLoot?.(p.x,p.y,call.item,1,'Returned railway ticket',true);
+ }
+ t.notice=reason+(p&&(call.price||call.item)?' Your ticket was refunded.':'');t.noticeUntil=t.time+6;
  g.message?.(t.notice);g.persist?.();
  return true;
 }
@@ -150,8 +195,9 @@ export function advanceRailwayTicket(g,dt){
   cancelRailwayTicket(g,occupied(g)?'A passenger boarded before the express stop.':'The express approach is unavailable.');
   return false;
  }
- call.elapsed=Math.min(duration,call.elapsed+dt);
- if(duration-call.elapsed<1e-8)call.elapsed=duration;
+ const runTime=call.duration??duration;
+ call.elapsed=Math.min(runTime,call.elapsed+dt);
+ if(runTime-call.elapsed<1e-8)call.elapsed=runTime;
  const {speed,traveled}=ticketPosition(call.parts,call.elapsed);
  t.distance=call.from+traveled;t.speed=speed;
  return true;
@@ -164,8 +210,8 @@ export function finishRailwayTicket(g){
   cancelRailwayTicket(g,occupied(g)?'A passenger boarded before the express stop.':'The express approach is unavailable.');
   return;
  }
- if(call.elapsed<duration)return;
- const stop=trainRouteStations(t).find(s=>s.id===call.stationId);
+ if(call.elapsed<(call.duration??duration))return;
+ const stop=call.stop||trainRouteStations(t).find(s=>s.id===call.stationId);
  if(!stop){cancelRailwayTicket(g,'The express platform is unavailable.');return;}
  t.distance=call.to;t.autoStationStop={...stop,route:t.route,distance:call.to,requested:true};
  finishUnattendedStop(g);delete t.railwayTicket;g.persist?.();

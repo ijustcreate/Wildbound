@@ -16,7 +16,7 @@ test('The selected button artwork does not change the physical menu convention',
     const xbox=pad();
     assert.equal(controllerFamily(xbox),'switch');
     assert.deepEqual(controllerMenuButtons(xbox),{confirm:0,back:1});
-    assert.deepEqual(controllerMenuButtons(pad(1,'Nintendo Switch Pro Controller')),{confirm:1,back:0});
+    assert.deepEqual(controllerMenuButtons(pad(1,'Nintendo Switch Pro Controller')),{confirm:0,back:1});
   }finally{
     if(storage)Object.defineProperty(globalThis,'localStorage',storage);
     else delete globalThis.localStorage;

@@ -1,10 +1,28 @@
+import {humanoidPolygon,pixelLine} from './pixel-shapes.mjs';
+
 export const BROOM_SEAT_DROP=2,BROOM_PITCH=.08,BROOM_GRIP_FORWARD=9;
 export {drawWitchHat} from './witch-hat-art.mjs';
 const ink='#252e29',wood='#936335',light='#c29453',straw='#bd8a3f';
 const pixel=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)));};
-function line(c,a,b,width,color){const steps=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)));for(let n=0;n<=steps;n++)pixel(c,a.x+(b.x-a.x)*n/steps-width/2,a.y+(b.y-a.y)*n/steps-width/2,width,width,color);}
+function line(c,a,b,width,color){
+ if(c.__humanoidDetail)return pixelLine(c,a,b,color,width);
+ const steps=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)));
+ for(let n=0;n<=steps;n++)pixel(c,a.x+(b.x-a.x)*n/steps-width/2,a.y+(b.y-a.y)*n/steps-width/2,width,width,color);
+}
 export function broomPoint(d,forward,z=0){const a=d*Math.PI/4;return {x:-Math.sin(a)*forward,y:Math.cos(a)*forward*.52-z-forward*BROOM_PITCH};}
-function polygon(c,points,color){const left=Math.floor(Math.min(...points.map(p=>p.x))),right=Math.ceil(Math.max(...points.map(p=>p.x))),top=Math.floor(Math.min(...points.map(p=>p.y))),bottom=Math.ceil(Math.max(...points.map(p=>p.y)));for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){let inside=false;for(let i=0,j=points.length-1;i<points.length;j=i++){const a=points[i],b=points[j];if((a.y>y)!==(b.y>y)&&x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)inside=!inside;}if(inside)pixel(c,x,y,1,1,color);}}
+function polygon(c,points,color){
+ if(c.__humanoidDetail)return humanoidPolygon(c,points,color);
+ const left=Math.floor(Math.min(...points.map(p=>p.x))),right=Math.ceil(Math.max(...points.map(p=>p.x)));
+ const top=Math.floor(Math.min(...points.map(p=>p.y))),bottom=Math.ceil(Math.max(...points.map(p=>p.y)));
+ for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
+  let inside=false;
+  for(let i=0,j=points.length-1;i<points.length;j=i++){
+   const a=points[i],b=points[j];
+   if((a.y>y)!==(b.y>y)&&x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)inside=!inside;
+  }
+  if(inside)pixel(c,x,y,1,1,color);
+ }
+}
 export function drawBroom(c,p,d,type='flying_broom'){if(type==='firebolt')return drawFirebolt(c,p,d);if(type==='nimbus_2000')return drawNimbus(c,p,d);const z=p.pelvis.y+BROOM_SEAT_DROP,point=n=>{const q=broomPoint(d,n);return{x:p.pelvis.x+q.x,y:z+q.y};},front=point(22),rear=point(-23),brush=point(-34);line(c,rear,front,4,ink);line(c,rear,front,2,wood);line(c,{x:rear.x,y:rear.y-1},{x:front.x,y:front.y-1},1,light);const side={x:Math.cos(d*Math.PI/4),y:Math.sin(d*Math.PI/4)*.52};const rim=(p,w,sign)=>({x:p.x+side.x*w*sign,y:p.y+side.y*w*sign});polygon(c,[rim(rear,3,-1),rim(brush,7,-1),rim(brush,7,1),rim(rear,3,1)],ink);polygon(c,[rim(rear,2,-1),rim(brush,6,-1),rim(brush,6,1),rim(rear,2,1)],straw);polygon(c,[rear,rim(brush,5,-1),brush],'#d6a353');for(const n of [-3,2])line(c,rear,rim(brush,Math.abs(n),Math.sign(n)),1,'#967036');line(c,{x:rear.x-side.x*3,y:rear.y-side.y*3},{x:rear.x+side.x*3,y:rear.y+side.y*3},3,'#5d4731');}
 export function drawNimbus(c,p,d){
  const root={x:p.pelvis.x,y:p.pelvis.y+BROOM_SEAT_DROP},point=(n,z=0)=>{const q=broomPoint(d,n,z);return {x:root.x+q.x,y:root.y+q.y};},side={x:Math.cos(d*Math.PI/4),y:Math.sin(d*Math.PI/4)*.52},edge=(q,w)=>({x:q.x+side.x*w,y:q.y+side.y*w});

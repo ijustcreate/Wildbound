@@ -29,7 +29,6 @@ export const wildBoardCards=[
   {"id":"wild-14","name":"Twenty Thunders Down the Drive","classic":"Twenty thunders","site":"home","actors":["rhino","rhino"],"mode":"trail","steps":["Open the pasture gate","Guide the last calf through"],"verse":"A teacup skips across its tray. Open the gate and clear the way.","prop":"gate","hazard":"stampede"},
   {"id":"wild-15","name":"The Spring Lamb Is a Wolf","classic":"The wolf pack","site":"home","actors":["wolf","wolf"],"mode":"challenge","steps":["Reveal the wolf by lantern light","Defend the pen"],"verse":"One lamb walks softly through the fold. Its shadow has a muzzle bold.","prop":"sheep","mechanic":"impostor"},
   {"id":"wild-16","name":"The Scarecrow's Last Harvest","classic":"The last harvest","site":"home","actors":["squashling","grim_reaper"],"mode":"defeat","steps":["Stop the harvest"],"verse":"Who rolls the pumpkins down the lane? The last rides home upon a cane.","prop":"pumpkin","mechanic":"harvest"},
-  {"id":"wild-17","name":"The Board Takes a Breath","classic":"The board takes a breath","site":"home","actors":[],"mode":"rest","steps":["Gather supplies","Ring the supper bell"],"verse":"The wood is warm, the dice lie still. Rest by the fire until your fill.","prop":"bell","mechanic":"rest"},
   {"id":"wild-18","name":"The Merchant Under the Hedge","classic":"A bargain with the bushes","site":"home","actors":[],"mode":"rest","steps":["Visit the merchant's hedge"],"verse":"A striped awning parts the hedge. A merchant clears a tiny ledge.","prop":"shop","mechanic":"trade"},
   {"id":"wild-19","name":"Eyes in the Bayou","classic":"Eyes in the water","site":"bayou","actors":["crocodile"],"mode":"trail","steps":["Reach the far-bank lantern"],"verse":"Two eyes float where lilies grew. The third ripple's coming straight for you.","prop":"lantern","hazard":"ripples"},
   {"id":"wild-20","name":"The Lamps That Walk","classic":"Lanterns in the reeds","site":"bayou","actors":[],"mode":"trail","steps":["Find the reflected light","Follow the second reflection","Light the real lantern"],"verse":"Three lamps bow low to kiss the fen. Just one comes up with light again.","prop":"lantern","mechanic":"reflection"},
@@ -59,7 +58,7 @@ export const wildBoardCards=[
   {id:'jade-tiger',name:'Stripes across the Stair',classic:'Stripes in the sanctum',site:'jungle',actors:['tiger'],mode:'trail',steps:['Find the tiger tracks','Reach the ruined stair'],verse:'The stripes cross first. The forest follows.'},
 ];
 export function drawWildBoardCard(g,s,travel){
- const eligible=wildBoardCards.filter(c=>(c.site!=='home')===travel&&!(c.mode==='mireheart'&&g.trainTest.wildSlimeHollow?.cleared));
+ const eligible=wildBoardCards.filter(c=>c.id!=='wild-17'&&(c.site!=='home')===travel&&!(c.mode==='mireheart'&&g.trainTest.wildSlimeHollow?.cleared));
  const used=s.cardHistory??=[];
  let deck=eligible.filter(c=>!used.includes(c.id));
  if(!deck.length){const ids=new Set(eligible.map(c=>c.id));s.cardHistory=used.filter(id=>!ids.has(id));deck=eligible;}

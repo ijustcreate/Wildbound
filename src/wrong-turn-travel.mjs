@@ -16,6 +16,8 @@ import {WILD_LANDS_GATES,switchWildLandsLayer} from './wild-lands-world.mjs';
 import {HOLLOW_ARRIVAL,HOLLOW_ROOM,mountainHeight} from './wild-mountain-layout.mjs';
 import {wildHomestead,wildHomesteadHearth} from './wild-homestead-layout.mjs';
 
+import {hogwartsMap,hogwartsExitClear} from './hogwarts-layout.mjs';
+
 const supportedRooms=[null,'diagon','shadow','caverns',HOLLOW_ROOM];
 
 export const WRONG_TURN_DESTINATIONS=Object.freeze([
@@ -81,7 +83,10 @@ function groundLandings(view,anchor,travellers,reserved=[],firstPoint,limit,{acc
 export function planWildGroundArrivals(g,room,anchor,travellers,limit,{occupied=[],...options}={}){
  const view=landingWorld(g,room);
  const reserved=expeditionPlayers(g).filter(p=>expeditionRoom(g,p)===room&&expeditionReality(g,p)===expeditionReality(g)&&!travellers.includes(p));
- return groundLandings(view,anchor,travellers,[...reserved,...occupied],null,limit,options)?.map(({position})=>position)||null;
+ const landingOptions=hogwartsMap(room)&&travellers.some(actor=>g.players.includes(actor))
+  ?{...options,accept:point=>(!options.accept||options.accept(point))&&hogwartsExitClear(room,point.x,point.y,view.trainTest.time,view.trainTest.design)}
+  :options;
+ return groundLandings(view,anchor,travellers,[...reserved,...occupied],null,limit,landingOptions)?.map(({position})=>position)||null;
 }
 
 function coachCanReceive(t){

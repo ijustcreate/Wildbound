@@ -9,6 +9,7 @@ app.whenReady().then(async()=>{
   await w.loadFile(path.join(base,'index.html'),{query:{tools:'1'}});await run('window.wildboundBoot.ready');console.log(await run('window.verifyCharacterCreator()'));
   fs.mkdirSync(path.join(root,'test-output'),{recursive:true});
   await new Promise(r=>setTimeout(r,250));
+  await run(`(()=>{const a=window.creatorVerification.a,primary=a.querySelector('.creation-primary'),back=a.querySelector('.creation-back');if(primary.parentElement.children.length!==1||primary.parentElement.contains(back))throw Error('Back competes with Create & join');primary.focus();for(const direction of [{x:1},{y:1},{x:-1},{y:-1}]){a.creationNavigate(direction);if(back.classList.contains('lobby-focus'))throw Error('Back entered controller navigation');}a.creationNavigate({back:true});if(window.creatorVerification.lobby.state.members.get(window.creatorVerification.heroes[0].id).panel!=='choose')throw Error('Controller Back did not return to picker');})()`);
   fs.writeFileSync(path.join(root,'test-output/creator-hair-ui.png'),(await w.webContents.capturePage()).toPNG());
   for(const [width,height] of [[1280,850],[780,600],[600,430]]){
    w.setContentSize(width,height);await new Promise(r=>setTimeout(r,300));

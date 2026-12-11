@@ -15,10 +15,12 @@
   "devDependencies": {
     "@electron/packager": "^20.3.0",
     "electron": "^41.0.2",
+    "esbuild": "0.28.2",
     "pngjs": "^7.0.0",
     "prettier": "^3.9.9"
   },
   "dependencies": {
+    "@kmamal/sdl": "0.11.13",
     "ws": "^8.21.3"
   }
 }

@@ -34,16 +34,20 @@ test('Supply chest art is half-size and names its chest above the prop',()=>{
  assert.ok(calls.some(([method,x,y])=>method==='scale'&&x===.25&&y===.25));
  assert.ok(calls.some(([method,text,x,y])=>method==='fillText'&&text==='Woodland supplies · E'&&y<0));
 });
-test('Supply chests open once, persist their rewards, and release collectable potions',()=>{
+test('Supply chests show persistent loot without granting it, including after a partial withdrawal',()=>{
  const g=new Game(()=>.01);g.environment='ice';const p=g.addPlayer('keyboard');g.start();
  const c=g.supplyChests[0];Object.assign(p,{x:c.x,y:c.y});p.inventory=[];
- assert.equal(openSupplyChest(g,p),true);assert.equal(openSupplyChest(g,p),false);
- assert.equal(g.loot.length,3);assert.ok(g.loot.some(l=>l.type==='empty_jar'));assert.equal(g.loot.some(l=>l.type==='ice_arrow_recipe'),false);assert.ok(g.loot.some(l=>l.type==='snowflake_pendant'));
- const potion=g.loot.find(l=>l.type==='potion');g.collect(p,potion);assert.equal(count(p,'potion'),1);
+ const floor=g.loot.length;
+ assert.equal(openSupplyChest(g,p),true);assert.equal(g.loot.length,floor);assert.deepEqual(p.inventory,[]);
+ assert.equal(g.storageFor(p),c.loot);assert.equal(c.loot.length,3);
+ p.ui.index=c.loot.findIndex(i=>i?.type==='potion');g.inventoryAction(p,'use');assert.equal(count(p,'potion'),1);
+ const remaining=structuredClone(c.loot);g.inventoryAction(p,'close');assert.equal(openSupplyChest(g,p),true);assert.deepEqual(c.loot,remaining);
  const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
- seedSupplyChests(restored);assert.equal(restored.supplyChests[0].opened,true);
- const previous=restored.supplyChests;restored.newExpedition();assert.notEqual(restored.supplyChests,previous);assert.ok(restored.supplyChests.every(c=>!c.opened));
+ seedSupplyChests(restored);assert.equal(restored.supplyChests[0].opened,true);assert.deepEqual(restored.supplyChests[0].loot,remaining);
+ const r=restored.players[0];r.inventory=Array.from({length:32},()=>({type:'hat',qty:1}));openSupplyChest(restored,r);restored.inventoryAction(r,'lootAll');assert.deepEqual(restored.supplyChests[0].loot,remaining);
+ r.inventory=[];restored.inventoryAction(r,'lootAll');assert.equal(restored.supplyChests[0].loot.some(Boolean),false);openSupplyChest(restored,r);assert.equal(restored.storageFor(r).some(Boolean),false);
 });
+
 test('Themed rewards are rare, environment-specific and excluded from ordinary gear rolls',()=>{
  for(const random of [.119,.12,.99]){
   const g=new Game(()=>random);g.addPlayer('keyboard');g.start();

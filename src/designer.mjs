@@ -60,13 +60,33 @@ export class Designer {
     });
     this.dialog = element("dialog");
     this.dialog.className = "designer-dialog";
-    this.dialog.addEventListener("close",()=>this.cameraEditor?.stop());
+    this.dialog.addEventListener("close", async ()=>{
+      this.cameraEditor?.stop();
+      if (document.fullscreenElement === this.dialog) {
+        try { await document.exitFullscreen(); } catch {}
+      }
+    });
+    this.dialog.addEventListener("fullscreenchange",()=>this.syncFullscreenButton());
     document.body.append(this.dialog);
     this.render();
   }
   open() {
     this.render();
     this.dialog.showModal();
+  }
+  async toggleFullscreen() {
+    try {
+      if (document.fullscreenElement === this.dialog) await document.exitFullscreen();
+      else if (this.dialog.requestFullscreen) await this.dialog.requestFullscreen({navigationUI:"hide"});
+      else if (window.desktop?.fullscreen) await window.desktop.fullscreen();
+    } catch (error) { console.warn("Studio fullscreen unavailable", error); }
+  }
+  syncFullscreenButton() {
+    const button = this.dialog.querySelector("[data-studio-fullscreen]");
+    if (!button) return;
+    const active = document.fullscreenElement === this.dialog;
+    button.textContent = active ? "Exit fullscreen" : "Fullscreen";
+    button.setAttribute("aria-pressed", String(active));
   }
   button(parent, label, fn) {
     const b = element("button", label);
@@ -269,6 +289,9 @@ export class Designer {
     this.dialog.replaceChildren();
     const header = element("header");
     header.append(element("h2", "Wildbound Studio"));
+    const fullscreen = this.button(header, "Fullscreen", () => this.toggleFullscreen());
+    fullscreen.dataset.studioFullscreen = "true";
+    fullscreen.setAttribute("aria-pressed", "false");
     this.button(header, "Close", () => this.dialog.close());
     this.dialog.append(header);
     const nav = element("nav");
@@ -304,6 +327,7 @@ export class Designer {
       );
     this.dialog.append(nav);
     this.dialog.classList.toggle("player-designer", this.tab === "Players");
+    this.syncFullscreenButton();
     if (this.tab === "Players") {
       const root = element("section");
       this.dialog.append(root);

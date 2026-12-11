@@ -1,7 +1,25 @@
 const cache=new Map();let pixels=0;
 const MAX_PIXELS=4*1024*1024;
 const inside=(f,p)=>!p.room&&p.hp>0&&p.x>=f.x&&p.x<f.x+f.w&&p.y>=f.y&&p.y<f.y+f.h;
-export function houseRoofSections(g){return !g.house||g.house.temple?[]:(g.house.floors||[]).map(f=>({floor:f,visible:!(g.players||[]).some(p=>inside(f,p))}));}
+function garageExitOccupied(house,floor){
+ const bottom=floor.y+floor.h;
+ return house.doors?.some(door=>{
+  if(door.kind!=='garage'||!door.open||Math.abs(door.y+door.h-bottom)>16||
+   door.x<floor.x||door.x+door.w>floor.x+floor.w)return false;
+  return house.vehicles?.some(v=>{
+   if(v.sink>=1)return false;
+   const angle=v.heading||0,s=Math.abs(Math.sin(angle)),c=Math.abs(Math.cos(angle));
+   const halfWidth=(c*(v.w||96)+s*(v.h||144))/2,halfLength=(s*(v.w||96)+c*(v.h||144))/2;
+   return v.x+halfWidth>door.x&&v.x-halfWidth<door.x+door.w&&
+    v.y+halfLength>=door.y&&v.y-halfLength-24<bottom;
+  });
+ });
+}
+export function houseRoofSections(g){
+ return !g.house||g.house.temple?[]:(g.house.floors||[]).map(f=>({
+  floor:f,visible:!(g.players||[]).some(p=>inside(f,p))&&!garageExitOccupied(g.house,f),
+ }));
+}
 function poly(c,points,color){c.fillStyle=color;c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill();}
 export function houseRoofGeometry(f){
  const x=f.x-12,y=f.y-12,w=f.w+24,h=f.h+24,eave=24,rise=Math.min(80,Math.min(w,h)*.24),hip=Math.min(w,h)*.22,cx=x+w/2;

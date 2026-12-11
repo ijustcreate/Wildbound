@@ -1,6 +1,6 @@
 // Half-unit silhouette drawings: S, SW, W, NW, N. Only symmetric cuts mirror.
 // Locks and tails are separate head-bound pieces, never baked character frames.
-export const NATIVE_HAIR_REVISION=7;
+export const NATIVE_HAIR_REVISION=9;
 const v=(...views)=>views;
 export const HAIR_CONTOURS={
  crop:v(
@@ -100,13 +100,62 @@ const partRight={
  6:[[-4.5,-3],[-4,-5],[-1,-6.5],[2,-6],[4.5,-4.5],[5,-2],[4,-1],[2,-2],[-1,-2],[-1,1],[-3,2],[-4.5,0]],
  7:[[-5,-3],[-4,-5],[-1,-6.5],[2,-6],[4,-4.5],[5,-2],[4,-1],[1,-2.5],[-1,-1.5],[-2,1],[-4,0]]
 };
+// Shape the six harbor cuts on the same eight-view skull used by the Studio.
+const harborCuts={
+ orchard_braid:['ponytail',1.04,.45,0], fiddler_curls:['curls',1.10,.85,.45],
+ salt_ringlets:['waves',1.12,.85,3], pilot_coil:['ponytail',1.08,.8,.45],
+ netmaker_plait:['waves',.98,.2,-2.5], marsh_sweep:['shag',1.06,.65,1.25],
+};
+for(const [cut,[base,width,lift,length]] of Object.entries(harborCuts)){
+ HAIR_CONTOURS[cut]=HAIR_CONTOURS[base].map(contour=>contour.map(([x,y])=>[
+  x*width+(cut==='marsh_sweep'?Math.max(0,1+y/7)*1.2:0),y+(y<0?-lift:length*y/8),
+ ]));
+}
 const translate=(p,x,y)=>p.map(([a,b])=>[a+x,b+y]);
 const tail=[[-1,-1],[1,-1],[2,1],[2,5],[1,8],[-1,10],[-2,8],[-1,4],[-2,1]];
 const braid=[[-1,-1],[1,-1],[1.5,2],[1,4],[1.5,6],[.5,9],[1,11],[0,12],[-1,10],[-.5,7],[-1.5,5],[-1,2]];
 const anchorBack=[[0,-1],[3,-1],[4,-1],[2,0],[0,0],[-2,0],[-4,-1],[-3,-1]];
 const anchorRight=[[5,-1],[4,0],[1,.5],[-2,0],[-4,-1],[-3.5,-2.5],[-1,-3],[2,-3]];
 const anchorLeft=[[-5,-1],[-2,-3],[1,-3],[3.5,-2.5],[4,-1],[2,0],[-1,.5],[-4,0]];
-export function hairDrawing(style,d,frame=0,action='idle'){
+// Compact character crown, fringe and nape sit on separate anchors, so lifting
+// the crown keeps a bob at the jaw and keeps long locks over the shoulders.
+// Each row gives temple width, crown lift, fringe lift and nape length scale.
+const explorerHairFit={
+ crop:[1.1,1,.35,.88],bob:[1.025,1.45,.55,.89],long:[1.04,1.05,.48,.97],
+ ponytail:[1.12,1.6,.55,.94],mohawk:[1.08,.34,.32,.80],curls:[1.015,.9,.36,.86],
+ sidepart:[1.10,.85,.34,.88],undercut:[1.10,.66,.44,.80],pixie:[1.10,.95,.58,.83],
+ waves:[1.025,1.17,.46,.94],afro:[1.01,.7,.35,.93],braids:[1.09,1.30,.70,.95],
+ locs:[1.06,1.33,.50,.96],topknot:[1.055,1.14,.75,.83],twinbraids:[1.09,1.22,.65,.92],
+ sideponytail:[1.08,1.32,.52,.9],shag:[1.055,1.25,.41,.95],spikes:[1.04,.68,.5,.88],
+ orchard_braid:[1.06,1.02,.5,.96],fiddler_curls:[.965,.7,.48,.91],salt_ringlets:[.95,.79,.64,.93],
+ pilot_coil:[1.06,.9,.64,.88],netmaker_plait:[1.04,1,.67,.92],marsh_sweep:[1.01,.87,.52,.93],
+};
+const coverBack=new Set(['bob','long','waves','afro','locs','shag','salt_ringlets','netmaker_plait','marsh_sweep']);
+
+function fitExplorerDrawing(style,d,drawing){
+ const [width,lift,fringe,fall]=explorerHairFit[style];
+ const back=d>=3&&d<=5,profile=d===2||d===6;
+ const away=d>4?-1:d>0&&d<4?1:0;
+ const widthAt=y=>width+(profile?.04:0)*Math.max(0,1-Math.abs(y+2.7)/4);
+ const cap=([x,y])=>{
+  const top=Math.max(0,Math.min(1,(-y-2)/4));
+  const hairline=Math.max(0,1-Math.abs(y+2)/2.3);
+  const nape=y>0?(coverBack.has(style)?y*fall:y*(back?.9:fall)):y;
+  return [x*widthAt(y)+away*top*.24,nape-lift*top-(back?0:fringe*hairline)];
+ };
+ const ends=([x,y])=>[x*width,y*fall-.68];
+ return {
+  crown:drawing.crown.map(points=>points.map(cap)),
+  rear:drawing.rear.map(points=>points.map(ends)),
+  front:drawing.front.map(points=>points.map(ends)),
+  details:drawing.details.map(detail=>{
+   const [x,y]=(style==='topknot'?cap:ends)([detail.x,detail.y]);
+   return {...detail,x,y};
+  }),
+ };
+}
+
+export function hairDrawing(style,d,frame=0,action='idle',compact=false){
  if(style==='none')return {crown:[],rear:[],front:[],details:[]};
  const views=HAIR_CONTOURS[style];if(!views)return null;
  const mirror=d>4&&style!=='undercut'&&style!=='sidepart',index=mirror?8-d:d;
@@ -119,6 +168,25 @@ export function hairDrawing(style,d,frame=0,action='idle'){
   details.push({type:'tie',x,y:y+.5,front:near});
   if(shape===braid)details.push({type:'braid',x,y:y+3,front:near});
  };
+ if(style==='orchard_braid')addTail(anchorBack[d],braid);
+ if(style==='netmaker_plait'){
+  const [x,y]=anchorBack[d];
+  addTail([x,y],braid.map(([u,v])=>[u*1.7,v*1.2]));
+  for(let i=0;i<4;i++)details.push({type:'braid',x:x+(i%2-.5)*.6,y:y+i*2.75,front:false});
+ }
+ if(style==='pilot_coil'){
+  const [x,y]=anchorBack[d],bun=[[-3,-3],[-1,-4],[2,-4],[4,-2],[4,1],[2,3],[-1,3],[-3,1]];
+  const offset=back?0:Math.sign(x||1)*1.6;
+  (back?front:rear).push(translate(bun,x+offset,y-1));
+  details.push({type:'coil',x:x+offset,y:y-1,front:back});
+ }
+ if(style==='salt_ringlets'){
+  const lock=[[-1,-3],[1,-3],[2,-1],[1,1],[2,3],[1,5],[2,7],[1,10],[-1,11],[-2,9],[-1,7],[-2,5],[-1,3],[-2,1]];
+  for(const [x,y] of [anchorLeft[d],anchorRight[d]]){
+   rear.push(translate(lock,x,y+sway*.3));
+   details.push({type:'ringlet',x,y,front:back});
+  }
+ }
  if(style==='ponytail')addTail(anchorBack[d],tail);
  if(style==='braids'){
   addTail(anchorBack[d],braid);
@@ -138,5 +206,6 @@ export function hairDrawing(style,d,frame=0,action='idle'){
   // The rear curtain sits behind shoulders; the main contour contains face-side locks.
   rear.push([[-4,-2],[4,-2],[5.5,6+sway],[4,10+sway],[-4,10-sway],[-5.5,6-sway]]);
  }
- return {crown:Array.isArray(crown[0]?.[0])?crown:[crown],rear,front,details};
+ const drawing={crown:Array.isArray(crown[0]?.[0])?crown:[crown],rear,front,details};
+ return compact?fitExplorerDrawing(style,d,drawing):drawing;
 }

@@ -32,16 +32,18 @@ const endOfBounds = bounds => ({x:bounds.x+(bounds.w ?? bounds.width),y:bounds.y
 const originalGround = 'original';
 
 export class LiveEditor {
-  constructor({root, canvas, getContext, toggleProfiler, clearMouse}) {
+  constructor({root, canvas, getContext, toggleProfiler, clearMouse, authoring = true}) {
     this.getContext = getContext;
     this.toggleProfiler = toggleProfiler;
     this.canvas = canvas;
     this.clearMouse = clearMouse;
+    this.authoring = authoring;
     this.state = new LiveEditState();
     this.category = 'props';
     this.active = false;
     this.workbench=new PlacementWorkbench(this);
-    this.build(root);
+    // Browser players still load and apply their existing scene edits.
+    this.build(authoring ? root : document.createDocumentFragment());
     this.load = this.state.load().catch(error => { this.loadError = error; }).finally(() => { this.loaded = true; });
   }
 
@@ -100,7 +102,7 @@ export class LiveEditor {
 
   setActive(active) {
     const {available} = this.getContext();
-    if (active && (!available || !this.loaded)) return;
+    if (active && (!this.authoring || !available || !this.loaded)) return;
     if (!active) {
       this.finishGesture();
       this.clearHatPreview();

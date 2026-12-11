@@ -11,7 +11,7 @@ import {forestHash,forestNoise,routeDistance,clearingDistance,forestPavingAt} fr
 import {boundlessRegionPlan,regionRouteDistance} from './boundless-generation.mjs';
 import {castleIslandGrassAt,castleIslandShoreRegion,wildLandsTop} from './wild-north-geography.mjs';
 import {stationVegetationBlocked} from './wild-station-grounds.mjs';
-import {wildWheatFieldAt} from './wild-wheat-fields.mjs';
+import {wildTallCropFieldAt} from './wild-wheat-fields.mjs';
 import {wildTrailCover} from './wild-terrain-transitions.mjs';
 export const MEADOW_CHUNK=256;
 export function meadowTerrain(g,x,y){
@@ -30,7 +30,7 @@ export function meadowAllowed(g,x,y,margin=0,bayouBlades=false,cultivated=false)
   const t=g.trainTest,d=t.design,biome=d.wildLands&&wildLandsGround(d,x,y),bayou=bayouBlades&&biome==='swamp';
   const campus=d.wildLands&&!d.activeRoom&&y<0&&castleIslandShoreRegion(x,y);
   const meadow=campus?castleIslandGrassAt(x,y,margin):bayou||['forest','jungle','house'].includes(biome);
-  if(d.wildLands&&(d.activeRoom||!cultivated&&wildWheatFieldAt(x,y)||!meadow||
+  if(d.wildLands&&(d.activeRoom||!cultivated&&wildTallCropFieldAt(x,y)||!meadow||
    inWildLandmark(d,x,y,margin+12)||(y<0?wildLandsPathAt(x,y):wildTrailCover(x,y)>.35)||stationVegetationBlocked(d,x,y,margin+6)||
    WILD_LANDS_SITES.some(s=>!s.room&&(s===MOONVEIL_CIRCLE?Math.hypot(s.x-x,s.y-y)<142:
     s.item&&Math.abs(s.x-x)<(s.kind==='boardwalk'?220:12)+margin&&Math.abs(s.y-y)<(s.kind==='boardwalk'?160:9)+margin))))return false;
@@ -89,14 +89,26 @@ export function meadowTerrainKey(g,x,y){
 export function paintPixelMeadow(g,x,y){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
  const c=canvas.getContext('2d'),colors=g.generatedEnvironment==='shadow'?['#383044','#41384f','#4b4059','#554861']:['#45672f','#537535','#62813c','#718f46'];
+ // Cache the apron once; edge feathering must not multiply terrain queries
+ // for every pixel of a streamed meadow chunk.
+ const mask=g.trainTest?.design.wildLands?new Uint8Array(70*70):null;
+ if(mask)for(let row=0;row<70;row++)for(let col=0;col<70;col++)mask[row*70+col]=meadowAllowed(g,x+(col-3)*4+2,y+(row-3)*4+2)?1:0;
  for(let dy=0;dy<256;dy+=4)for(let dx=0;dx<256;dx+=4){
   const wx=x+dx,wy=y+dy;
-  if(!meadowAllowed(g,wx+2,wy+2))continue;
+  const indexInMask=(dy/4+3)*70+dx/4+3;
+  if(!(mask?mask[indexInMask]:meadowAllowed(g,wx+2,wy+2)))continue;
+  // Feather the painted carpet before paths, snow and other exclusions.
+  // Sampling in world coordinates also preserves seams between chunks.
+  if(mask){
+   const edge=(mask[indexInMask-3]+mask[indexInMask+3]+mask[indexInMask-210]+mask[indexInMask+210])/4;
+   c.globalAlpha=edge*edge;
+  }
   const n=forestNoise(wx/130,wy/130,g.seed)*.82+forestNoise(wx/23,wy/23,g.seed+91)*.18;
   const index=Math.min(3,Math.floor(n*4));c.fillStyle=colors[index];c.fillRect(dx/2,dy/2,2,2);
   // Grouped edge teeth share the patch color, rather than peppering every cell.
-  if(forestHash(wx,g.seed+wy)>.88&&meadowAllowed(g,wx+2,wy-2))c.fillRect(dx/2,dy/2-1,2,1);
+  if(forestHash(wx,g.seed+wy)>.88&&(mask?mask[indexInMask-70]:meadowAllowed(g,wx+2,wy-2)))c.fillRect(dx/2,dy/2-1,2,1);
  }
+ c.globalAlpha=1;
  return canvas;
 }
 

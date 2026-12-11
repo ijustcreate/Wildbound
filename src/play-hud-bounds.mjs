@@ -5,6 +5,31 @@ export function recordPlayHud(renderer, x, y, width, height, kind) {
   (renderer.playHudBounds ??= []).push({ x, y, width, height, kind });
 }
 
+// Canvas notices sit below the actual top chrome on portrait touch screens.
+export function portraitTouchHudBottom(renderer, height) {
+  const canvas = renderer.canvas, doc = canvas?.ownerDocument;
+  if (!canvas?.clientHeight || !doc?.body?.classList.contains('touch-input-playing')) return null;
+  const view = canvas.getBoundingClientRect();
+  if (view.width >= view.height) return null;
+  let bottom = view.top;
+  for (const element of doc.querySelectorAll('#play > #roster, #play > .game-top, #play > .field-status, #play > #event-card, .touch-utilities [data-touch-action]')) {
+    if (element.hidden || element.checkVisibility?.({checkVisibilityCSS:true}) === false) continue;
+    const rect = element.getBoundingClientRect();
+    if (rect.width && rect.height) bottom = Math.max(bottom, rect.bottom);
+  }
+  return Math.ceil((bottom - view.top + 10) * height / view.height);
+}
+
+export function touchHudClearance(renderer, height) {
+  const canvas = renderer.canvas;
+  const doc = canvas?.ownerDocument;
+  if (!canvas?.clientHeight || !doc?.body?.classList.contains('touch-input-playing')) return 0;
+  const actions = doc.querySelector('.touch-controls:not([hidden]) .touch-actions:not([hidden])');
+  if (!actions) return 0;
+  const view = canvas.getBoundingClientRect();
+  return Math.max(0, Math.ceil((view.bottom - actions.getBoundingClientRect().top) * height / view.height));
+}
+
 export function collectPlayHudBounds(renderer, canvas = renderer.canvas.getBoundingClientRect()) {
   const widthLimit = globalThis.innerWidth ?? canvas.left + canvas.width;
   const heightLimit = globalThis.innerHeight ?? canvas.top + canvas.height;

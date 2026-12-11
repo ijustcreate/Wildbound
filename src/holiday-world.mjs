@@ -78,14 +78,14 @@ export function tickHolidayRoom(g,dt){
  const scale=holidaySceneScale(room.id);
  for(const p of g.players){
   if(p.wildLandsRoom!==room.id||p.holidaySceneScale===scale)continue;
-  if(p.holidaySceneScale==null&&scale!==1)Object.assign(p,holidayWorldPoint(room.id,{x:p.x,y:p.y}));
+  Object.assign(p,holidayWorldPoint(room.id,{x:p.x,y:p.y},p.holidaySceneScale));
   p.holidaySceneScale=scale;
  }
  for(const actor of g.enemies){
   if(actor.holidayTown!==room.id||actor.holidaySceneScale===scale)continue;
-  if(actor.holidaySceneScale==null&&scale!==1){
-   const home=holidayWorldPoint(room.id,{x:actor.homeX??actor.x,y:actor.homeY??actor.y});
-   Object.assign(actor,holidayWorldPoint(room.id,{x:actor.x,y:actor.y}),{homeX:home.x,homeY:home.y});
+  {
+   const home=holidayWorldPoint(room.id,{x:actor.homeX??actor.x,y:actor.homeY??actor.y},actor.holidaySceneScale);
+   Object.assign(actor,holidayWorldPoint(room.id,{x:actor.x,y:actor.y},actor.holidaySceneScale),{homeX:home.x,homeY:home.y});
   }
   actor.holidaySceneScale=scale;
  }

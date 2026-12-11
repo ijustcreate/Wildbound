@@ -1,3 +1,4 @@
+import {charmSlotOccupied,summonedSlotOccupied} from './pet-limits.mjs';
 import {paintRoomContact} from './ground-contact-art.mjs';
 import {ARCHIVE,CROWN,archiveAction,descendCrown,finishRainwright,tickRainwright,useSummitValve} from './rainwheel-temple.mjs';
 import {drawRainwright,drawRainwrightSurge,drawTempleClues} from './rainwheel-art.mjs';
@@ -70,8 +71,8 @@ export function templeRoomStep(g,p,i,dt){
  return true;
 }
 export function summonGhost(g,e){
- const owner=g.players.find(p=>p.id===e.killedBy);if(!owner||!e.ritualKill||e.ghost)return;
- g.ghosts??=[];const owned=g.ghosts.filter(a=>a.owner===owner.id&&!a.pet);if(owned.length>=3)g.ghosts=g.ghosts.filter(a=>a!==owned[0]);
+ const owner=g.players.find(p=>p.id===e.killedBy);if(!owner||!e.ritualKill||e.ghost||charmSlotOccupied(g,owner))return;
+ g.ghosts??=[];
  g.ghosts.push({...e,id:g.nextId++,owner:owner.id,faction:'ally',ghost:true,hp:1,life:30,cooldown:0,damage:Math.min(30,Math.max(8,e.damage||10)),speed:100,state:'hunt',attack:0,defeated:false,deathTimer:0,frozen:0,burning:0,rooted:0,stun:0,sink:0,timer:0,step:0,moving:false,jumpHeight:0,jumpVelocity:0,animationAction:null});g.onSound('magic',e);
 }
 export function summonTempleTigers(g,p){
@@ -84,7 +85,7 @@ export function summonTempleTigers(g,p){
 export function summonNecromancerPet(g,owner){
  if(!owner||owner.hp<=0||owner.room)return false;
  g.ghosts??=[];
- if(g.ghosts.some(a=>a.pet&&a.owner===owner.id&&a.hp>0)){g.message('Your skeleton is already beside you.');return false;}
+ if(summonedSlotOccupied(g,owner)){g.message('Your active pet slot is already occupied.');return false;}
  const faceX=owner.faceX||1,faceY=owner.faceY||0;
  const pet={id:g.nextId++,kind:'skeleton',owner:owner.id,pet:true,faction:'ally',ghost:true,hp:120,maxHp:120,life:Infinity,cooldown:0,damage:20,speed:78,state:'hunt',attack:0,x:owner.x-faceX*38,y:owner.y-faceY*38,faceX,faceY,equipment:{hand1:'sword'},moving:false,step:0};
  g.ghosts.push(pet);owner.necromancerCooldown=18;g.message('Raise Skeleton: your sword-wielding companion answers the call.');g.onSound('magic',pet);return true;
@@ -92,7 +93,7 @@ export function summonNecromancerPet(g,owner){
 export function summonNecromancerOnKill(g,enemy){
  if(enemy.hp>0||enemy.practiceTarget||enemy.ghost||enemy.faction==='ally')return false;
  const owner=g.players.find(p=>p.id===enemy.killedBy);
- if(!owner||!hasSetSkill(owner,'necromancer_pet')||(g.ghosts||[]).some(a=>a.pet&&a.owner===owner.id&&a.hp>0))return false;
+ if(!owner||!hasSetSkill(owner,'necromancer_pet')||summonedSlotOccupied(g,owner))return false;
  return summonNecromancerPet(g,owner);
 }
 export function tickGhosts(g,dt){

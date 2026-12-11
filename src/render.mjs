@@ -1,3 +1,5 @@
+import {drawResurrectionPrompt} from './resurrection-presentation.mjs';
+import {cameraParty} from './camera-party.mjs';
 import {groundLight,paintActorContact,lootHover} from './ground-contact-art.mjs';
 import {drawDepartedHeroes} from './hardcore-characters.mjs';
 import {drawSlimeTrail} from './slime-motion.mjs';
@@ -165,7 +167,6 @@ import { actorContact } from './contact-shadow.mjs';
 import {drawRealtimeWorldShadows,runtimeSun} from './realtime-shadows.mjs';
 import {emptyShadowMaps} from './realtime-shadows.mjs';
 import {daylight} from './night-cycle.mjs';
-import {worldPixelScale} from './render-settings.mjs';
 import {dynamicShadowsEnabled} from './shadow-settings.mjs';
 import {corpseCleanupProgress,corpseOpacity,drawCorpse,drawCorpseCleanup} from './corpse-pose.mjs';
 import {drawEmbeddedArrow,drawFlyingArrow,arrowVisualAngle,drawArrowTrail} from './embedded-arrow.mjs';
@@ -180,6 +181,7 @@ import {houseKeepsWorld,recalledEnemy} from './house-victory.mjs';
 import {drawGraveyardGround,drawGraveEmergence} from './graveyard-art.mjs';
 import {controlledUnit,controlledUnitPresentation,followingHeroPresentation} from './controlled-unit.mjs';
 import {drawCampfire,drawCampfireLabel} from './campfire-art.mjs';
+import {campsiteSubjects,drawCampsite,campLogActor,campLogDepth} from './wild-campsite.mjs';
 import {drawGraveyardEcology} from './graveyard-ecology.mjs';
 import {drawCryptWeaponFlames} from './crypt-gear.mjs';
 const hash = (x, y) => {
@@ -188,6 +190,7 @@ const hash = (x, y) => {
 };
 const sortedProceduralScenery = new Set(["palm"]);
 const sceneryNeedsDepthSort = (d, library = {}) =>
+  d.kind === 'wild_campsite' ||
   d.realm ||
   d.graveyard&&['leafless_tree','grave_forest_tree','gravestone','mausoleum','cemetery_fence','cemetery_gate','pumpkin_crop'].includes(d.kind) ||
   d.coastal&&['tree','palm','rock','beach_arch'].includes(d.kind) ||
@@ -298,7 +301,7 @@ export class Renderer {
     this.decor = [];
     this.showLootDetails = false;
     this.dynamicShadows = dynamicShadowsEnabled();
-    this.pixelScale = worldPixelScale();
+    this.pixelScale = 2;
     this.viewport = { w: 1, h: 1 };
     this.uiPlayArea = {x: .5, y: .5, width: 1};
   }
@@ -617,7 +620,7 @@ export class Renderer {
       ctx = this.ctx;
     this.age += dt;
     const cryptParty=sharedRoomGroups(game);
-    if(cryptParty.length===1&&cryptParty[0].portal.mausoleum&&game.players.every(p=>p.room===cryptParty[0].id)){this.drawRoomWindows(ctx,game,w,h);applyCelShading(ctx);return;}
+    if(cryptParty.length===1&&cryptParty[0].portal.mausoleum&&cameraParty(game.players).every(p=>p.room===cryptParty[0].id)){this.drawRoomWindows(ctx,game,w,h);applyCelShading(ctx);return;}
     const viewDecor=nearbyScenery(game.scenery||[],this.camera.x,this.camera.y,Math.hypot(w/this.camera.zoom/2,h/this.camera.zoom/2)+220);
     this.decor =
       (game.mapMode==='boundless'||game.bloom >= 3)
@@ -797,8 +800,8 @@ export class Renderer {
     for (const p of game.players) if (!sealCapture) {
       if (!p.vehicleId&&!p.controlledFollowerId&&!p.room&&this.visible({x:p.x,y:p.y-(p.jumpHeight||0)-(p.groundHeight||0)},w,h,120)) {
         const chair=activeHouseSeat(game,p);
-        actors.push({...p,isPlayer:true,houseSeat:chair,hidePlayerMarker:!!p.bedRest,
-          drawDepth:chair?houseSeatDepth(chair):terrainActorDepth(game,p,boardActorDepth(game,p))});
+        actors.push({...campLogActor(game,p),isPlayer:true,houseSeat:chair,hidePlayerMarker:!!p.bedRest,
+          drawDepth:campLogDepth(game,p)??(chair?houseSeatDepth(chair):terrainActorDepth(game,p,boardActorDepth(game,p)))});
       }
       else{
         const hero=followingHeroPresentation(p);
@@ -841,7 +844,8 @@ export class Renderer {
         this.visible(d, w, h, isTwoTierForestTree(d)?Math.max(100,twoTierForestTreeHeight(d)):100) &&
         sceneryNeedsDepthSort(d, this.assets.library)
       )
-        actors.push({
+        if(d.kind==='wild_campsite')actors.push(...campsiteSubjects(d).map(s=>({...s,drawDepth:s.depth})));
+        else actors.push({
           ...d,
           sourceProp: d,
           isScenery: true,
@@ -860,6 +864,7 @@ export class Renderer {
     for(const a of realmGroundActors(game))if(this.visible(a,w,h,100))actors.push(a);
     actors.sort((a, b) => a.drawDepth - b.drawDepth);
     for (const a of actors) {
+      if(a.campsite){drawCampsite(ctx,a.campsite,game.time,game,true,a.campPart,a.index);continue;}
       if(a.pocketStation){drawPocketConsole(ctx,a.pocketStation);continue;}
       if(a.overlookSubject){drawOverlookSubject(ctx,a.overlookSubject);continue;}
       if(a.smokeMonster){
@@ -1217,15 +1222,12 @@ export class Renderer {
         ctx.font = "5px monospace";
         ctx.fillStyle = a.color;
         ctx.font='7px sans-serif';
-        if(!a.hidePlayerMarker&&(game.players.length>1||a.hp<=0))ctx.fillText(
-          a.hp <= 0 ? "HOLD INTERACT TO REVIVE" : a.name.toUpperCase(),
+        if(!a.hidePlayerMarker&&a.hp>0&&game.players.length>1)ctx.fillText(
+          a.name.toUpperCase(),
           a.x,
-          a.hp<=0?a.y+24:a.y-48-(a.jumpHeight||0),
+          a.y-48-(a.jumpHeight||0),
         );
-        if (a.hp <= 0) {
-          ctx.fillStyle = "#d1e2a4";
-          ctx.fillRect(a.x - 15, a.y - 30, (30 * a.revive) / 1.6, 3);
-        }
+        drawResurrectionPrompt(ctx,game,a,a.x,a.y);
       }
       ctx.restore();
     }
@@ -1282,7 +1284,9 @@ export class Renderer {
     }
     // A visible exterior roof is not an unexplored room floor: draw it above the interior sight mask.
     ctx.save();ctx.translate(w/2,h/2);ctx.scale(this.camera.zoom,this.camera.zoom);ctx.translate(-this.camera.x,-this.camera.y);
-    drawHouseRoof(ctx,game,(a,margin)=>this.visible(a,w,h,margin),false);ctx.restore();
+    drawHouseRoof(ctx,game,(a,margin)=>this.visible(a,w,h,margin),false);
+    if(game.house?.floors?.length&&game.liveEditView?.weather!==false)drawRain(ctx,game,this.camera,w,h,true);
+    ctx.restore();
     drawNightLight(ctx, game, this.camera, w, h,null,{occluded:dynamicShadows});
     drawPortalFlash(ctx,game,w,h,this.cameraOwnerIds);
     ctx.save();ctx.translate(w/2,h/2);ctx.scale(this.camera.zoom,this.camera.zoom);ctx.translate(-this.camera.x,-this.camera.y);drawHouseRoofLights(ctx,game,(a,margin)=>this.visible(a,w,h,margin));ctx.restore();
@@ -1369,7 +1373,7 @@ export class Renderer {
   }
   drawRoomWindows(ctx,game,w,h){
     if(this.skipRoomWindows)return;
-    const groups=sharedRoomGroups(game),full=groups.length===1&&groups[0].portal.mausoleum&&game.players.every(p=>p.room===groups[0].id);
+    const groups=sharedRoomGroups(game),full=groups.length===1&&groups[0].portal.mausoleum&&cameraParty(game.players).every(p=>p.room===groups[0].id);
     const windows=roomWindowLayout(groups,w,h,{full});this.roomWindows=windows;
     for(const box of windows){
       const {portal,players,x,y,width,height}=box,p=players[0],header=18,footer=15,innerW=Math.max(1,width-8),innerH=Math.max(1,height-header-footer-8);

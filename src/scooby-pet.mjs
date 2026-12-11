@@ -1,6 +1,7 @@
 import {count,give,take} from './items.mjs';
 import {waterAt} from './environment.mjs';
 import {waterBelowBridge} from './swimming.mjs';
+import {scoobyUsesPetSlot,summonedSlotOccupied} from './pet-limits.mjs';
 
 export const SCOOBY_SNACK = 'scooby_snack';
 export const SCOOBY_WHISTLE = 'scooby_whistle';
@@ -9,11 +10,12 @@ const SNACK_DURATION=60,SNACK_LIMIT=3;
 
 const bond = p => p.npcQuests?.scoobyPet;
 export const ownsScooby = p => !!bond(p);
-export const scoobyIsSummoned = p => bond(p)?.active === true;
-export function activeScoobyPet(p) {
+export const scoobyIsSummoned = scoobyUsesPetSlot;
+function ownedScoobyActor(p) {
   const pet = p.scoobyPet;
-  return scoobyIsSummoned(p) && pet && pet.owner === p.id && pet.ownerProfileId === p.profileId ? pet : null;
+  return pet && pet.owner === p.id && pet.ownerProfileId === p.profileId ? pet : null;
 }
+export const activeScoobyPet = p => scoobyIsSummoned(p) ? ownedScoobyActor(p) : null;
 
 function tell(g,p,message) {
   if (p.ui) p.ui.notice = message;
@@ -147,7 +149,7 @@ export function ensureScoobyPet(g,p) {
 }
 
 export function dismissScooby(p) {
-  const pet = activeScoobyPet(p);
+  const pet = ownedScoobyActor(p);
   if (pet?.hp > 0) bond(p).hp = pet.hp;
   else if (ownsScooby(p)) delete bond(p).hp;
   if (ownsScooby(p)) bond(p).active = false;
@@ -156,6 +158,7 @@ export function dismissScooby(p) {
 
 export function recruitScooby(g,p) {
   if (ownsScooby(p)) return false;
+  if(summonedSlotOccupied(g,p)){tell(g,p,'Return your active pet before calling Scooby.');return false;}
   const inventory = structuredClone(p.inventory);
   if (!take(inventory,snack)) return false;
   if (!inventory.some(item => item?.type === SCOOBY_WHISTLE) && !give(inventory,SCOOBY_WHISTLE)) {
@@ -182,10 +185,11 @@ export function useScoobyWhistle(g,p) {
     tell(g,p,'Offer Scooby a Scooby Snack first.');
     return;
   }
-  if (scoobyIsSummoned(p)) {
+  if (bond(p).active) {
     dismissScooby(p);
     tell(g,p,'Scooby heads off to rest.');
   } else {
+    if(summonedSlotOccupied(g,p)){tell(g,p,'Return your active pet before calling Scooby.');return;}
     const point = spawnPoint(g,p);
     if (!point) {
       tell(g,p,'Find clear ground to call Scooby.');

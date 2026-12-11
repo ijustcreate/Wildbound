@@ -18,44 +18,55 @@ function railway(){
  return {game,train,owner,pet,car:trainCars(train)[2]};
 }
 
+function scoobyOwner(game,owner){
+ const explorer=game.addPlayer('pad:0','Scooby’s explorer');
+ Object.assign(explorer,{x:owner.x,y:owner.y,npcQuests:{scoobyPet:{active:true}}});
+ return explorer;
+}
+
 function frames(game,until,check=()=>{},max=280){
  for(let i=0;i<max&&!until();i++){tickTrainTest(game,.025,{});check();}
  assert.ok(until(),'Railway action did not complete');
 }
 
-for(const side of [-1,1])test(`ranger and Scooby board using the ${side<0?'north':'south'} side doorway`,()=>{
- const {game,train,owner,pet,car}=railway();
- const [span]=trainSideDoorSpans(car),door=(span.min+span.max)/2,edge=car.width/2;
- Object.assign(owner,trainWorld(car,door,side*(edge+48)));
- owner.npcQuests={scoobyPet:{active:true}};
- const scooby=ensureScoobyPet(game,owner);
- assert.ok(scooby);
- for(const [i,animal] of [pet,scooby].entries())Object.assign(animal,trainWorld(car,door+35+i*14,side*(edge+37+i*3)));
- Object.assign(owner,trainWorld(car,door,side*(edge-1)),{jumpHeight:22+car.z});
- assert.equal(tryBoardTrain(game,owner),true);
- owner.trainRide.y=side*(edge-14);
- const jumping=new Set();
- frames(game,()=>[pet,scooby].every(animal=>animal.trainRide?.car===car.index),()=>{
-  for(const animal of [pet,scooby])if(animal.trainPetHop){
-   jumping.add(animal);
-   assert.equal(Math.sign(animal.trainPetHop.from),side);
-   assert.equal(animal.trainPetHop.exit,false);
+for(const side of [-1,1])for(const kind of ['ranger','Scooby']){
+ test(`${kind} boards using the ${side<0?'north':'south'} side doorway`,()=>{
+  const {game,train,owner,pet,car}=railway();
+  const [span]=trainSideDoorSpans(car),door=(span.min+span.max)/2,edge=car.width/2;
+  Object.assign(owner,trainWorld(car,door,side*(edge+48)));
+  let animal=pet;
+  if(kind==='Scooby'){
+   delete owner.hunterPet;
+   owner.npcQuests={scoobyPet:{active:true}};
+   animal=ensureScoobyPet(game,owner);
   }
- });
- assert.equal(jumping.size,2);
- for(const animal of [pet,scooby]){
+  assert.ok(animal);
+  Object.assign(animal,trainWorld(car,door+35,side*(edge+37)));
+  Object.assign(owner,trainWorld(car,door,side*(edge-1)),{jumpHeight:22+car.z});
+  assert.equal(tryBoardTrain(game,owner),true);
+  owner.trainRide.y=side*(edge-14);
+  let jumped=false;
+  frames(game,()=>animal.trainRide?.car===car.index,()=>{
+   if(animal.trainPetHop){
+    jumped=true;
+    assert.equal(Math.sign(animal.trainPetHop.from),side);
+    assert.equal(animal.trainPetHop.exit,false);
+   }
+  });
+  assert.ok(jumped);
   assert.equal(trainInteriorBlocked(train,car,animal.trainRide.x,animal.trainRide.y),false);
   assert.ok(Math.abs(trainLocal(car,animal).y)<edge);
- }
-});
+ });
+}
 
 test('train companions queue through gangways and both find dry side exits around seats',()=>{
  const {game,train,owner,pet,car}=railway();
- owner.npcQuests={scoobyPet:{active:true}};
- const scooby=ensureScoobyPet(game,owner);
+ const partner=scoobyOwner(game,owner);
+ const scooby=ensureScoobyPet(game,partner);
  assert.ok(scooby);
  const target=trainCars(train)[3];
  owner.trainRide={car:target.index,x:0,y:0};
+ partner.trainRide={...owner.trainRide};
  const companions=[pet,scooby];
  for(const [i,animal] of companions.entries()){
   const x=i*34;
@@ -77,8 +88,10 @@ test('train companions queue through gangways and both find dry side exits aroun
  });
  assert.equal(crossed,true);
  const [span]=trainSideDoorSpans(target),door=(span.min+span.max)/2;
- owner.trainRide={car:target.index,x:door,y:target.width/2+2};
- leaveTrainCar(game,owner,target,owner.trainRide);
+ for(const explorer of [owner,partner]){
+  explorer.trainRide={car:target.index,x:door,y:target.width/2+2};
+  leaveTrainCar(game,explorer,target,explorer.trainRide);
+ }
  const jumped=new Set();
  frames(game,()=>jumped.size===2&&companions.every(animal=>!animal.trainRide&&!animal.trainPetHop),()=>{
   for(const animal of companions)if(animal.trainPetHop?.exit)jumped.add(animal);
@@ -114,8 +127,9 @@ test('Scooby, a wolf, and a ritual tiger settle on separate carriage floor spots
  train.design.interiors[car.id]=[];
  owner.trainRide={car:car.index,x:0,y:0};
  owner.equipment={hand1:'ritual_dagger'};
- owner.npcQuests={scoobyPet:{active:true}};
- const scooby=ensureScoobyPet(game,owner);
+ const partner=scoobyOwner(game,owner);
+ const scooby=ensureScoobyPet(game,partner);
+ partner.trainRide={...owner.trainRide};
  const tiger=owner.ritualPet=Object.assign(restoreHunterPet({kind:'tiger'}),{ritualPet:true});
  const companions=[wolf,tiger,scooby];
  for(const pet of companions){

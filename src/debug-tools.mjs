@@ -1,4 +1,5 @@
 import {SLOTS,BACKPACK_SLOTS} from './items.mjs';
+import {FACE_STYLES,HAIR_STYLES} from './appearance.mjs';
 // Loaded only for smoke tests or an explicit tools preview.
 export function installDebugTools(ctx) {
   window.verifyVendingUI=async(family='xbox')=>{
@@ -45,10 +46,10 @@ export function installDebugTools(ctx) {
       const step=()=>{lobby.update(.02,ctx.inputFrame());};
       const press=(pad,button)=>{pads[pad].buttons[button]={pressed:true,value:1};step();pads[pad].buttons[button]={pressed:false,value:0};step();};
       step();const [a,b]=heroes.map(p=>lobby.nodes.get(p.id));
-      if(!a.textContent.includes('A: choose')||!b.textContent.includes('A: choose'))throw Error('Creator confirm labels do not match the current Xbox and Switch bindings');
+      if(!a.textContent.includes('A: choose')||!b.textContent.includes('B: choose'))throw Error('Creator confirm labels do not match the current Xbox and Switch bindings');
       const previewStage=a.querySelector('.creation-preview-stage'),options=a.querySelector('.creation-appearance-column'),rotateButton=a.querySelector('[aria-label="Rotate character view"]');
       const optionRows=[...options.querySelectorAll('.creation-color-row,.creation-select-row')];
-      if(optionRows.length!==7||options.querySelectorAll('.creation-choice-sample').length!==2||a.querySelector('[aria-label="Randomize appearance"]'))throw Error('Creator must show seven appearance rows with two live samples');
+      if(optionRows.length!==8||options.querySelectorAll('.creation-choice-sample').length!==3||a.querySelector('[aria-label="Randomize appearance"]'))throw Error('Creator must show eight appearance rows with three live samples');
       const stageRect=previewStage.getBoundingClientRect(),optionsRect=options.getBoundingClientRect(),rowHeights=optionRows.map(row=>row.getBoundingClientRect().height);
       if(stageRect.width<200||Math.abs(stageRect.top-optionsRect.top)>2||Math.abs(stageRect.height-optionsRect.height)>2||Math.max(...rowHeights)-Math.min(...rowHeights)>2)throw Error('Appearance rows must share the available height beside the preview');
       const fullPreview=a.querySelector('.creation-preview-stage canvas'),frontView=fullPreview.toDataURL(),directions=new Set();
@@ -61,27 +62,27 @@ export function installDebugTools(ctx) {
       creatorState.focus=skinIndex;a.creationNavigate({x:-1});if(focusButtons[creatorState.focus]!==rotateButton)throw Error('Creator left navigation did not follow the preview column');
       const row=(panel,label)=>[...panel.querySelectorAll('.creation-select-row')].find(q=>q.textContent.startsWith(label));
       row(b,'Hair style').click();
-      if(!b.querySelector('.creation-inline-controls:not([hidden]) .creation-carousel-count')?.textContent.endsWith('2 / 19'))throw Error('Hair carousel missing');
+      if(!b.querySelector('.creation-inline-controls:not([hidden]) .creation-carousel-count')?.textContent.endsWith('2 / 25'))throw Error('Hair carousel missing');
       const c=b.querySelector('.creation-preview-stage canvas'),before=c.toDataURL();if(c.dataset.previewMode!=='hair'||b.querySelector('.creation-popup'))throw Error('Hair must zoom the existing stage without an overlay');
       b.querySelector('[aria-label="Next hair style"]').click();if(c.toDataURL()===before)throw Error('Hair preview did not update');
       press(1,5);if(!b.querySelector('.creation-inline-controls:not([hidden])')||c.toDataURL()===before)throw Error('Preview rotation closed inline picker');
       a.querySelector('button').focus();const qBefore=JSON.stringify(lobby.state.members.get(heroes[0].id).creationLook);press(1,13);if(JSON.stringify(lobby.state.members.get(heroes[0].id).creationLook)!==qBefore)throw Error('Other controller changed look');
-      press(1,0);row(b,'Face details').click();if(!b.querySelector('.creation-inline-controls:not([hidden]) .creation-carousel-count')?.textContent.endsWith('1 / 9'))throw Error('Face carousel missing');
+      press(1,1);row(b,'Face details').click();if(!b.querySelector('.creation-inline-controls:not([hidden]) .creation-carousel-count')?.textContent.endsWith(`1 / ${Object.keys(FACE_STYLES).length}`))throw Error('Face carousel missing');
       b.querySelector('[aria-label="Next face details"]').click();if(lobby.state.members.get(heroes[1].id).creationLook.face!=='freckles')throw Error('Face selection not applied');
       b.querySelector('[aria-label="Next face details"]').click();b.querySelector('[aria-label="Next face details"]').click();
-      if(lobby.state.members.get(heroes[1].id).creationLook.face!=='glasses')throw Error('Glasses selection not applied');press(1,0);
+      if(lobby.state.members.get(heroes[1].id).creationLook.face!=='glasses')throw Error('Glasses selection not applied');press(1,1);
       b.querySelector('.creation-name button').click();let kb=document.querySelector('#controller-keyboard');
       if(kb.dataset.ownerDevice!=='pad:1'||!kb.textContent.includes('Y: delete')||!kb.textContent.includes('+: done'))throw Error('Keyboard labels/owner wrong');
       const nameBefore=kb.querySelector('output').textContent;press(0,0);if(kb.querySelector('output').textContent!==nameBefore)throw Error('Wrong owner typed');
       press(1,15);const selected=kb.querySelector('.keyboard-selected');if(!selected||selected.textContent!=='2')throw Error('Keyboard selection lost '+JSON.stringify({selected:selected?.textContent,active:document.activeElement?.outerHTML,owner:kb.dataset.ownerDevice,dialogs:[...document.querySelectorAll('dialog[open]')].map(q=>q.id)}));
       const computed=getComputedStyle(selected);if(computed.backgroundColor!=='rgb(249, 217, 108)')throw Error('Cursor is not high contrast '+JSON.stringify({background:computed.backgroundColor,image:computed.backgroundImage,classes:selected.className,connected:selected.isConnected,parent:selected.parentElement.outerHTML.slice(0,150),matches:selected.matches('#controller-keyboard .controller-keyboard-grid button.keyboard-selected'),rule:[...document.styleSheets].at(-1).cssRules[0].cssText,media:[...document.styleSheets].at(-1).media.mediaText}));
-      press(1,1);if(!kb.querySelector('output').textContent.includes('2'))throw Error('Selected letter not typed');press(1,2);if(kb.querySelector('output').textContent!==nameBefore)throw Error('Nintendo delete not routed');press(1,9);if(document.querySelector('#controller-keyboard'))throw Error('Plus failed to commit name');
+      press(1,0);if(!kb.querySelector('output').textContent.includes('2'))throw Error('Selected letter not typed');press(1,2);if(kb.querySelector('output').textContent!==nameBefore)throw Error('Nintendo delete not routed');press(1,9);if(document.querySelector('#controller-keyboard'))throw Error('Plus failed to commit name');
       // The second creation path also uses close-ups and family labels.
       ctx.nameNewCharacter(heroes[1]);const dialog=document.querySelector('#character-name-dialog');dialog.querySelector('details').open=true;
       dialog.querySelector('[aria-label="Hair style"]').focus();step();if(dialog.querySelector('canvas').dataset.previewMode!=='hair')throw Error('Drop-in hair close-up missing');
-      dialog.querySelector('[aria-label="Face details"]').focus();step();if(dialog.querySelector('canvas').dataset.previewMode!=='face'||!dialog.textContent.includes('A: choose'))throw Error('Drop-in face close-up/family missing');dialog.querySelector('.name-cancel').click();
+      dialog.querySelector('[aria-label="Face details"]').focus();step();if(dialog.querySelector('canvas').dataset.previewMode!=='face'||!dialog.textContent.includes('B: choose'))throw Error('Drop-in face close-up/family missing');dialog.querySelector('.name-cancel').click();
       row(b,'Hair style').click();window.creatorVerification={g,lobby,heroes,a,b,press};
-      return {checks:'Actual inputFrame: Xbox/Switch prompts, 19 hair and 9 face carousel options including glasses, live close-ups/rotation, independent look control, keyboard cursor and owner-only typing/delete/Plus commit; drop-in creator close-ups'};
+      return {checks:`Actual inputFrame: Xbox/Switch prompts, ${Object.keys(HAIR_STYLES).length} hair and ${Object.keys(FACE_STYLES).length} face carousel options including glasses, live close-ups/rotation, independent look control, keyboard cursor and owner-only typing/delete/Plus commit; drop-in creator close-ups`};
     }finally{if(original)Object.defineProperty(navigator,'getGamepads',original);else delete navigator.getGamepads;ctx.previousPads.clear();ctx.keys.clear();}
   };
   window.verifyStarterChestControls=async()=>{

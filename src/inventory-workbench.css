@@ -43,7 +43,7 @@
 .hero-panel.inventory-redesign.inventory-workbench>.storage-layout {grid-area:storage;gap:9px;grid-template-rows:minmax(0,1fr) minmax(0,1.15fr)!important;flex:none;height:100%;}
 .hero-panel.inventory-redesign.inventory-workbench .equipment-window {background:#c6b58a!important;background-image:none!important;border:1px solid #ac9363;border-radius:3px;padding:7px;gap:10px;grid-template-columns:minmax(0,.82fr) minmax(0,1fr);}
 .hero-panel.inventory-workbench .inventory-preview-column {display:grid;grid-column:1;grid-row:1;grid-template-rows:minmax(0,1fr);min-width:0;min-height:0;}
-.hero-panel.inventory-workbench .inventory-character {grid-column:1;grid-row:1;border:1px solid #798168;border-radius:3px;background:#20382c url('../assets/inventory-environments-blocky.png') 0 0/300% 200%;}
+.hero-panel.inventory-workbench .inventory-character {grid-column:1;grid-row:1;border:1px solid #798168;border-radius:3px;background:#20382c url('../assets/inventory-environments.png') 0 0/300% 200%;}
 .hero-panel.inventory-workbench .inventory-preview-column .quiver-slot {display:flex;align-items:center;gap:4px;margin:0;padding:3px 4px;min-width:0;min-height:0;}
 .hero-panel.inventory-workbench .inventory-preview-column .quiver-slot>canvas {width:18px;height:18px;flex:none;}
 .hero-panel.inventory-workbench .inventory-preview-column .quiver-slot label {display:flex;align-items:center;gap:4px;flex:1;min-width:0;font:9px system-ui;}
@@ -86,7 +86,7 @@
 .hero-panel.inventory-workbench .inventory-window>header {background:#b9a67b;border:0;border-bottom:1px solid #967d50;color:#302d22;font:bold 16px/1.2 Georgia,serif;padding:5px 7px;}
 .hero-panel.inventory-workbench .pack-capacity {color:#55482e;font:12px system-ui;}
 .hero-panel.inventory-workbench :is(.item-grid,.paper-doll) button:not(.empty-slot):not([data-rarity="common"])::after,
-.hero-panel.loot-popup .storage-slots button:not(.empty-slot):not([data-rarity="common"])::after {content:'';position:absolute;left:5px;right:5px;bottom:0;height:2px;background:var(--rarity,#d2d8d2);opacity:.8;}
+.hero-panel.loot-popup .storage-slots button:not(.empty-slot):not([data-rarity="common"])::after {content:'';position:absolute;left:5px;right:5px;bottom:0;height:2px;background:var(--rarity,#d2d8d2);opacity:.2;}
 .hero-panel.inventory-redesign.inventory-workbench :is(.paper-doll,.item-grid) button:is(.selected,:focus-visible),
 .hero-panel.loot-popup .storage-slots button:is(.selected,:focus-visible) {border-color:#f1cd75!important;outline:2px solid #f1cd75;outline-offset:-2px;background:linear-gradient(145deg,#425941,#243b2b)!important;}
 .hero-panel.inventory-redesign.inventory-workbench :is(.paper-doll,.item-grid) button.empty-slot,

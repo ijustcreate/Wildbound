@@ -55,7 +55,7 @@ test('expedition control uses the selected unit sprite and keeps the following h
  Object.assign(hero,{hunterPet:wolf,scoobyPet:scooby});
  assert.equal(controlledUnit(g,hero),null,'an uninitialized pet has no control ID');
  wolf.id=2;
- for(const follower of [fox,wolf,scooby]){
+ for(const follower of [fox,wolf]){
   assert.equal(cycleFollowerControl(g,hero),follower);
   const viewed=expeditionPlayerPresentation(g,hero),background=followingHeroPresentation(hero);
   assert.equal(viewed.id,hero.id,'the controlled camera stays assigned to the hero');
@@ -68,6 +68,10 @@ test('expedition control uses the selected unit sprite and keeps the following h
  assert.equal(cycleFollowerControl(g,hero),null);
  assert.equal(expeditionPlayerPresentation(g,hero),hero);
  assert.equal(followingHeroPresentation(hero),null);
+ delete hero.hunterPet;g.enemies=[];
+ assert.equal(cycleFollowerControl(g,hero),scooby);
+ assert.equal(expeditionPlayerPresentation(g,hero).sprite,'scooby_doo');
+ assert.equal(cycleFollowerControl(g,hero),null);
 });
 
 test('creature bags stay separate and persistent through switching, session reload and profile capture',()=>{

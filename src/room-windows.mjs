@@ -1,3 +1,4 @@
+import {cameraParty} from './camera-party.mjs';
 // One view per actual room instance, not one view per controller. Personal
 // inventory remains independent; the live surface world always stays behind.
 export function isSharedWorldRoom(game,player){
@@ -5,7 +6,7 @@ export function isSharedWorldRoom(game,player){
 }
 export function sharedRoomGroups(game){
  const groups=new Map();
- for(const p of game.players||[]){if(!isSharedWorldRoom(game,p))continue;
+ for(const p of cameraParty(game.players||[])){if(!isSharedWorldRoom(game,p))continue;
   let group=groups.get(p.room);if(!group){group={id:p.room,portal:game.portals.find(d=>d.id===p.room),players:[]};groups.set(p.room,group);}group.players.push(p);
  }
  return [...groups.values()];
@@ -18,10 +19,11 @@ export function roomWindowLayout(groups,width,height,{full=false}={}){
 }
 import {playCameraZoom,WALK_ZOOM} from './render-settings.mjs';
 export function sharedRoomCamera(players,width,height,preferredZoom=WALK_ZOOM){
- const xs=players.map(p=>p.roomX),ys=players.map(p=>p.roomY);
+ const focus=cameraParty(players);
+ const xs=focus.map(p=>p.roomX),ys=focus.map(p=>p.roomY);
  const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
  const fit=Math.max(.1,Math.min(width/(maxX-minX+100),height/(maxY-minY+110)));
- return {focus:{roomX:(minX+maxX)/2,roomY:(minY+maxY)/2},zoom:Math.min(preferredZoom,playCameraZoom(players,fit))};
+ return {focus:{roomX:(minX+maxX)/2,roomY:(minY+maxY)/2},zoom:Math.min(preferredZoom,playCameraZoom(focus,fit))};
 }
 
 export function fixedRoomCamera(focus,width,height,zoom,bounds){

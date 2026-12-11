@@ -15,6 +15,8 @@ const castleFoley=(sources,gain,distance,options={})=>({
  cooldown:180,maxDuration:.65,...options,
 });
 export const CUES={
+ brinebellToll:{files:['assets/sfx/ambience/brinebell-toll.wav'],gain:.49,distance:650,fixedPitch:true,group:'harbor-bell',polyphony:3,priority:58,maxDuration:3.4},
+ brinebellFiddle:{key:'brinebell-fiddle',files:['assets/sfx/ambience/brinebell-fiddle.wav'],bus:'ambience',group:'instrument',gain:.57,distance:235,maxDuration:10,fixedPitch:true,polyphony:1,priority:52},
  pianoArpeggio:{files:['assets/sfx/piano-arpeggio.wav'],gain:.37,group:'instrument',priority:52,polyphony:2,cooldown:380,distance:450},
  wildboundCall:{files:['assets/sfx/wildbound-call.wav'],gain:.55,group:'board-call',priority:85,polyphony:1,cooldown:1200,spatial:false},
  dieContact:{...impact('impactWood_light',.14),rate:1.65,maxDuration:.13},
@@ -39,6 +41,9 @@ export const CUES={
  pirateCannon:{...impact('impactMining',.46),rate:.58,lowpass:1600,distance:1450,cooldown:180,maxDuration:1.1},
  crocodileTick:{files:files('ui','tick_001'),gain:.2,rate:.86,group:'ship-clock',priority:24,polyphony:1,cooldown:420,distance:580,maxDuration:.2},
  crocodileTock:{files:files('ui','tick_004'),gain:.19,rate:.68,group:'ship-clock',priority:24,polyphony:1,cooldown:420,distance:580,maxDuration:.22},
+ pocketClockTick:{files:files('ui','tick_001'),gain:.23,rate:.9,group:'pocket-clock',priority:32,polyphony:2,distance:280,maxDuration:.18},
+ pocketClockTock:{files:files('ui','tick_004'),gain:.22,rate:.72,group:'pocket-clock',priority:32,polyphony:2,distance:280,maxDuration:.2},
+ tickTockAlarm:{synthesis:'lobby-bell',gain:.34,rate:1.35,group:'pocket-clock',priority:56,polyphony:2,distance:380,maxDuration:.67},
  stalkerBreath:{files:['assets/sfx/creatures/snarl.ogg'],gain:.09,rate:.55,maxDuration:1.1},
  focus:ui('select_001,select_002'),click:ui('click_001,click_002'),back:ui('back_001'),error:ui('error_003'),join:ui('confirmation_001'),ready:ui('confirmation_002'),save:ui('confirmation_003'),
  attack:rpg('knifeSlice,knifeSlice2'),bow:rpg('cloth1,cloth2'),magic:ui('glass_001,glass_002'),hit:impact('impactPunch_medium'),shield:impact('impactMetal_medium'),hurt:impact('impactPunch_heavy'),
@@ -59,6 +64,7 @@ export const CUES={
  alleyKettle:streetFoley('metalPot1,metalPot2,metalPot3',.11,{rate:1.05,distance:220}),
  alleyStep:streetFoley('footstep00,footstep01,footstep03,footstep04',.085,{distance:140,maxDuration:.34}),
  hogwartsPage:castleFoley(files('rpg','bookFlip1,bookFlip2,bookFlip3'),.132,155),
+ lobbyBallReturn:castleFoley(files('ui','glass_002'),.12,150,{rate:1.52,fixedPitch:true,maxDuration:.62}),
  hogwartsChime:castleFoley(files('ui','glass_001,glass_002,glass_003'),.13,170,{rate:.84,maxDuration:.8}),
  hogwartsSpark:castleFoley(oga('spell_fire_01'),.12,175,{rate:.9}),
  hogwartsKettle:castleFoley(files('rpg','metalPot1,metalPot2,metalPot3'),.15,210,{rate:.93}),

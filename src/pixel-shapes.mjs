@@ -1,12 +1,76 @@
 import {projectPoint} from './actor-projection.mjs';
-export function pixelLine(c,a,b,color,width=1){c.fillStyle=color;const w=Math.max(1,Math.round(width)),n=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y));for(let i=0;i<=n;i++)c.fillRect(Math.round(a.x+(b.x-a.x)*i/Math.max(1,n)-w/2),Math.round(a.y+(b.y-a.y)*i/Math.max(1,n)-w/2),w,w);}
+export function pixelLine(c,a,b,color,width=1){
+ const length=Math.hypot(b.x-a.x,b.y-a.y);
+ if(c.__humanoidDetail&&length){
+  const ux=(b.x-a.x)/length,uy=(b.y-a.y)/length,half=width/2;
+  const point=(p,along,across)=>({x:p.x+ux*along-uy*across,y:p.y+uy*along+ux*across});
+  return humanoidPolygon(c,[point(a,-half,-half),point(b,half,-half),point(b,half,half),point(a,-half,half)],color);
+ }
+ c.fillStyle=color;const w=Math.max(1,Math.round(width)),n=Math.ceil(length);
+ for(let i=0;i<=n;i++)c.fillRect(Math.round(a.x+(b.x-a.x)*i/Math.max(1,n)-w/2),Math.round(a.y+(b.y-a.y)*i/Math.max(1,n)-w/2),w,w);
+}
 export function pixelPolygon(c,points,color){
- if(points.length<3)return;c.fillStyle=color;
+ if(points.length<3)return;
+ if(c.__humanoidDetail)return humanoidPolygon(c,points,color);
+ c.fillStyle=color;
  const min=Math.ceil(Math.min(...points.map(p=>p.y))),max=Math.floor(Math.max(...points.map(p=>p.y)));
  for(let y=min;y<=max;y++){
   const hits=[];for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length];if((a.y<=y+.5&&b.y>y+.5)||(b.y<=y+.5&&a.y>y+.5))hits.push(a.x+(y+.5-a.y)*(b.x-a.x)/(b.y-a.y));}
   hits.sort((a,b)=>a-b);for(let i=0;i+1<hits.length;i+=2){const x=Math.ceil(hits[i]),right=Math.floor(hits[i+1]);if(right>=x)c.fillRect(x,y,right-x+1,1);}
  }
+}
+export const HUMANOID_PIXEL = .5;
+
+export function humanoidPolygon(c, points, color) {
+ if(points.length<3)return;
+ const step=HUMANOID_PIXEL;
+ let low=Infinity,high=-Infinity;
+ const edges=[];
+ for(let i=0;i<points.length;i++){
+  const a=points[i],b=points[(i+1)%points.length];
+  low=Math.min(low,a.y);high=Math.max(high,a.y);
+  if(a.y!==b.y)edges.push([a.x,a.y,b.x-a.x,b.y-a.y,b.y]);
+ }
+ const min=Math.ceil(low/step-.5),max=Math.ceil(high/step-.5),hits=[];
+ let runLeft=0,runRight=0,runStart=0,runEnd=0,canMerge;
+ const flush=()=>{
+  if(runEnd>runStart)c.fillRect(runLeft*step,runStart*step,(runRight-runLeft)*step,(runEnd-runStart)*step);
+  runEnd=runStart;
+ };
+ c.fillStyle=color;
+ for(let row=min;row<max;row++){
+  const y=(row+.5)*step;
+  hits.length=0;
+  for(const [x,from,dx,dy,to] of edges)
+   if((from>y)!==(to>y))hits.push(x+(y-from)*dx/dy);
+  if(hits.length===2){
+   const left=Math.ceil(Math.min(hits[0],hits[1])/step-.5);
+   const right=Math.ceil(Math.max(hits[0],hits[1])/step-.5);
+   if(right>left){
+    if(runEnd===row&&runEnd>runStart&&left===runLeft&&right===runRight){
+     // Merge only where a half-pixel cell maps to whole, axis-aligned device pixels.
+     // Fitted or rotated gear still paints each original row independently.
+     if(canMerge===undefined){
+      const m=c.getTransform?.();
+      canMerge=!!m&&!m.b&&!m.c&&!c.shadowBlur&&!c.shadowOffsetX&&!c.shadowOffsetY&&
+        (!c.filter||c.filter==='none')&&[m.a*step,m.d*step,m.e,m.f].every(Number.isInteger);
+     }
+     if(canMerge){runEnd++;continue;}
+    }
+    flush();runLeft=left;runRight=right;runStart=row;runEnd=row+1;
+    continue;
+   }
+  }
+  flush();
+  if(hits.length>2){
+   hits.sort((a,b)=>a-b);
+   for(let i=0;i+1<hits.length;i+=2){
+    const left=Math.ceil(hits[i]/step-.5),right=Math.ceil(hits[i+1]/step-.5);
+    if(right>left)c.fillRect(left*step,row*step,(right-left)*step,step);
+   }
+  }
+ }
+ flush();
 }
 const volumes=new Map();export const PIXEL_VOLUME_CACHE_LIMIT=256;
 export function pixelVolume(c,center,rx,ry,rz,d,pal,markings){

@@ -1,4 +1,4 @@
-import {sketchBeachMargin,sketchGround,sketchUniformSurfaceTile,wildLandsPathAt} from './wild-lands-geography.mjs';
+import {sketchBeachMargin,sketchUniformSurfaceTile,wildLandsPathAt} from './wild-lands-geography.mjs';
 import {castleIslandSandEdge,castleIslandShoreRegion} from './wild-north-geography.mjs';
 import {wildHash,wildLandsGround,wildLandsSurface,wildLandsSurfaceAt} from './wild-lands-world.mjs';
 import {forestGroundTone} from './forest-art.mjs';
@@ -36,16 +36,24 @@ export function drawWildSandTile(c,d,x,y,originX,originY,scale){
  const cx=x+16,cy=y+16,ground=wildLandsGround(d,cx,cy);
  if(d.activeRoom||ground==='house'||ground==='mountain'||wildLandsPathAt(cx,cy))return;
  if(y<0&&drawCastleBeachEdge(c,x,y,originX,originY,scale))return;
- // In the tile interior the cheap map grid can reject areas far from sand.
- const beachNearby=ground==='beach'||sketchGround(cx-32,cy)==='beach'||sketchGround(cx+32,cy)==='beach'||
-  sketchGround(cx,cy-32)==='beach'||sketchGround(cx,cy+32)==='beach';
- if(!beachNearby)return;
+ // The map biome is intentionally tile-based, but the visible coast is not.
+ // Do not let that coarse classification drop the first sand pixels from an
+ // otherwise valid shoreline tile; doing so creates square bites at seams.
  const margin=sketchBeachMargin(cx,cy);
- if(margin<-34)return;
+ if(!Number.isFinite(margin)||margin<-92)return;
  const uniform=sketchUniformSurfaceTile(x,y);
  if(uniform&&uniform!=='grass'&&wildLandsSurface(d,cx,cy)!=='grass')return;
- const fine=uniform!=='grass',step=fine?2:4;
- const sandy=(px,py)=>(margin>=34||sandEdge(px,py)>0)&&(!fine||wildLandsSurfaceAt(d,px,py)==='grass');
+ // Use the fine raster for the whole transition apron. The previous 4px
+ // samples were visually acceptable in the beach interior but made the
+ // grass/sand boundary read as a staircase when adjacent tiles disagreed.
+ const fine=uniform!=='grass'||Math.abs(margin)<82,step=fine?2:4;
+ const sandy=(px,py)=>{
+  const edge=sandEdge(px,py),grain=wildHash(Math.floor(px/2),Math.floor(py/2));
+  // A sparse fringe on the grass side breaks the hard tile silhouette while
+  // retaining an indexed-pixel edge instead of a blurred blend.
+  const fringe=edge>-14&&(edge<=0?grain>.34+Math.abs(edge)/42:true);
+  return (edge>0||fringe)&&(!fine||wildLandsSurfaceAt(d,px,py)==='grass');
+ };
  const rect=(wx,wy,w,h,color)=>{c.fillStyle=color;c.fillRect((wx-originX)/scale,(wy-originY)/scale,w/scale,h/scale);};
  for(let yy=y;yy<y+32;yy+=step)for(let xx=x;xx<x+32;xx+=step){
   const px=xx+step/2,py=yy+step/2;

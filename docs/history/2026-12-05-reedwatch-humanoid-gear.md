@@ -1,0 +1,13 @@
+# Reedwatch humanoids and board departures
+
+The explorer’s shoulder-to-elbow fit adds 7.5% and its elbow-to-hand fit adds 16% during free locomotion. Held equipment uses those same hand positions. The chest silhouette follows the projected shoulder span, the sleeve pieces share an elbow contour, and each forearm’s depth is compared with the torso at its current height. All body builds now keep the stock palette when only the build changes. The six Harbor hair masks use the half-pixel grid and have cleaner collar and outer edges.
+
+The eleven Reedwatch characters use the native animated humanoid renderer in the world and in dialogue. Their loadouts include 27 new items, with fitted hoods, layered skirts, long sleeves, the thorn mantle, the Trooper plates, and two dueling blades. Residents offer their gear after the shrine quest. Ventress’s pieces unlock after her spar, and the Spirit also offers its pieces on the trail. Talzin offers the Trooper and Spirit pieces after the quest. Claim flags are per explorer.
+
+Ventress has separate sweep, lunge, and late-fight crosscut timings, and each windup marks its danger area. Her lunge locks its direction during the tell. Recovery leaves an opening after each attack. The original classic breather slot remains reserved for authored numeric IDs. Classic rolls, the event test board, and Homestead draws skip the retired rest event. The departure notice appears over the center of the board during suction.
+
+The before-and-after images are in `test-output/character-layering`. The reference executable was 1.2.339. The portal photos use the same mid-suction fixture in the actual scene renderer. The authored rig file retained SHA-256 `7b91723f4e632033f2389d7846588bb54716820d28fea7dac66214acf67fa689`.
+
+Desktop build **1.2.351** uses modified source based on `bbfb9f783e6b0df790e82644dd0acf1288bdbfc5`. The shortcut **Wildbound (alpha_v0.1) [1.2.351]** targets `Play Wildbound.cmd -BuildDirectory "dist\1.2.351\Wildbound-win32-x64"`. The executable is `dist/1.2.351/Wildbound-win32-x64/Wildbound.exe` and the launcher selects the normal profile.
+
+The package passed the muted boot and Reedwatch walkthrough, 2,514 arm poses, 480 build and height samples, and the centered departure notice check. The renderer leaves the notice off while the follow ring is idle. Twenty-three package files matched the checkout by SHA-256. The focused Node checks passed after the gear-bounds check was updated for the new tall hoods. The full suite was stopped before completion. Both 1.2.339 and the updated source reproduced the compact creator overflow and the inventory-sizing script’s missing-slots assertion.

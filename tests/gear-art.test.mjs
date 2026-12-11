@@ -65,7 +65,8 @@ test('Held items depth-sort independently of arms and relics are not worn in all
 
 test('Every fitted gear piece follows its joint in eight directions without changing item definitions',()=>{
   const before=JSON.stringify(ITEMS);
-  const extendedHeadwear={bone_carver_crown:{x:18,y:22},alley_inkcap:{x:12,y:19},horned_helm:{x:11,y:14},halo:{x:10,y:13},pirate_captain_hat:{x:14,y:14},bunny_costume:{x:10,y:22}};
+  const extendedHeadwear={bone_carver_crown:{x:18,y:22},alley_inkcap:{x:12,y:19},horned_helm:{x:11,y:14},halo:{x:10,y:13},pirate_captain_hat:{x:14,y:14},bunny_costume:{x:10,y:22},
+    reedwatch_daka_crown:{x:8,y:16},reedwatch_aktropaw_hood:{x:9,y:14},reedwatch_talzin_hood:{x:9,y:14},reedwatch_klothow_hood:{x:9,y:19}};
   for(const [id,def] of Object.entries(ITEMS)) {
     const kind=itemKind(id);
     const headwear=kind==='hat'||def.style==='witch';

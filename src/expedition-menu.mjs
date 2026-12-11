@@ -1,8 +1,13 @@
 const MODE_LABELS = [
-  ['wild', 'Wildbound', 'A connected, evolving world', 'Start at Home and open portals to linked worlds.'],
+  ['final', 'Wildbound', 'Begin together at the Homestead', 'Start together at the Homestead and let the board open the Wilds.'],
   ['classic', 'Classic', 'A single destination', 'Start at the board in one destination.'],
   ['wilds', 'The Wilds', 'Explore on foot or by rail', 'Start a fresh expedition in the Homestead and explore on foot or by train.'],
 ];
+
+export function lobbyWildsChoice(game) {
+  // Null is a saved Classic or Wildbound choice. Only an unset choice defaults.
+  return game.wildsChoice === undefined ? 'final' : game.wildsChoice;
+}
 
 function paintRailwayCrest(canvas) {
   const context = canvas.getContext('2d');
@@ -22,14 +27,42 @@ function paintRailwayCrest(canvas) {
   rectangle('#262e35', 20, 21, 6, 6);
 }
 
+function paintFinalGameCrest(canvas) {
+  const context = canvas.getContext('2d');
+  canvas.width = canvas.height = 32;
+  // The Homestead board is lit from the upper left, with a gold pawn at its center.
+  for (const [color, x, y, width, height] of [
+    ['#182b25', 3, 16, 26, 13],
+    ['#51301c', 4, 14, 24, 12],
+    ['#9c5c30', 4, 13, 24, 10],
+    ['#df9e4e', 5, 12, 22, 10],
+    ['#345548', 8, 14, 16, 6],
+    ['#7cb19b', 8, 14, 16, 1],
+    ['#426e58', 8, 18, 16, 2],
+    ['#f1bf69', 5, 22, 22, 1],
+    ['#704022', 7, 25, 3, 3],
+    ['#704022', 22, 25, 3, 3],
+    ['#203b32', 11, 18, 11, 2],
+    ['#905526', 11, 16, 10, 2],
+    ['#d48f36', 12, 14, 8, 2],
+    ['#f1bd50', 14, 8, 4, 7],
+    ['#f1bd50', 13, 7, 6, 4],
+    ['#fff0aa', 14, 6, 4, 2],
+    ['#fff0aa', 14, 8, 1, 2],
+    ['#d6aa58', 23, 7, 3, 1],
+    ['#d6aa58', 24, 6, 1, 3],
+  ]) {
+    context.fillStyle = color;
+    context.fillRect(x, y, width, height);
+  }
+}
+
 export function buildExpeditionMenu({panel, member, player, game, select, mode, drawIcon, accept, close, highlight, details}) {
   const options = [...select.options].filter(option => option.value !== 'house').sort((a,b) => a.value === 'random' ? 1 : b.value === 'random' ? -1 : 0);
   const committedMap = options.find(option => option.value === select.value)?.value || 'forest';
   const continuingDraft = !!member.expeditionDraft;
   const draft = member.expeditionDraft ||= {
-    wild: !!game.houseWorldsEnabled,
-    wilds: !!game.wildsChoice,
-    finalGame: game.wildsChoice==='final',
+    adventureMode: lobbyWildsChoice(game) ?? (game.houseWorldsEnabled ? 'final' : 'classic'),
     boundless: mode.value === 'boundless',
     map: committedMap,
   };
@@ -80,10 +113,9 @@ export function buildExpeditionMenu({panel, member, player, game, select, mode, 
   const modeGroup = node('div', 'expedition-modes', '', body);
   modeGroup.setAttribute('role', 'group');
   modeGroup.setAttribute('aria-label', 'Adventure mode');
-  const modeOptions = MODE_LABELS.map(([kind, label, description, accessibleDetails]) => {
-    const control = button(`expedition-mode expedition-${kind}${kind === 'wild' ? ' wildbound-mode-choice' : ''}`, `${label}. ${accessibleDetails}`, () => {
-      draft.wild = kind === 'wild';
-      draft.wilds = kind === 'wilds';
+  const modeOptions = new Map(MODE_LABELS.map(([kind, label, description, accessibleDetails]) => {
+    const control = button(`expedition-mode expedition-${kind}`, `${label}. ${accessibleDetails}`, () => {
+      draft.adventureMode = kind;
       update();
     }, modeGroup);
     if (kind === 'classic') {
@@ -94,20 +126,12 @@ export function buildExpeditionMenu({panel, member, player, game, select, mode, 
       const art = node('canvas', 'expedition-crest', '', control);
       art.setAttribute('aria-hidden', 'true');
       if (kind === 'wilds') paintRailwayCrest(art);
-      else {
-        art.width = art.height = 64;
-        drawIcon(art.getContext('2d'), 'forest', 0, 0, 64);
-      }
+      else paintFinalGameCrest(art);
     }
     copy(control, label, description);
     node('span', 'expedition-check', '✓', control).setAttribute('aria-hidden', 'true');
-    return control;
-  });
-  const [wild, classic, wilds] = modeOptions;
-  const finalMode = button('expedition-boundless', 'Final Game mode test', () => {
-    draft.finalGame=!draft.finalGame;update();
-  },body);
-  copy(finalMode,'Final Game mode test','Begin together at the house. Let the board open the Wilds.');
+    return [kind, control];
+  }));
   const toggle = button('expedition-boundless map-mode-toggle', 'Boundless World', () => { draft.boundless = !draft.boundless; update(); }, body);
   toggle.setAttribute('role', 'switch');
   copy(toggle, 'Boundless World', 'Explore without world boundaries.');
@@ -156,35 +180,31 @@ export function buildExpeditionMenu({panel, member, player, game, select, mode, 
   const footer = node('footer', 'expedition-footer');
   const status = node('p', 'expedition-status', '', footer);
   status.setAttribute('role', 'status');
-  const done = button('expedition-accept', 'Accept expedition choices', async () => {
+  const done = button('expedition-accept', 'Save expedition choices', async () => {
     done.disabled = true;
     status.textContent = '';
     try {
-      const result = await accept({...draft, boundless: !draft.wild && !draft.wilds && draft.boundless});
-      if (result?.ok === false) status.textContent = result.reason || 'Unable to begin this expedition.';
+      const result = await accept({...draft, boundless: draft.adventureMode === 'classic' && draft.boundless});
+      if (result?.ok === false) status.textContent = result.reason || 'Unable to save expedition choices.';
     } catch (error) {
       status.textContent = error.message;
     } finally {
       if (panel.isConnected) done.disabled = false;
     }
   }, footer);
-  done.textContent = '✓ Accept';
+  done.textContent = '✓ OK';
   const controls = () => [...panel.querySelectorAll('button')];
   const focusable = () => controls().filter(control => !control.disabled && !control.closest('[hidden]'));
-  const currentMode = () => draft.wild ? wild : draft.wilds ? wilds : classic;
+  const currentMode = () => modeOptions.get(draft.adventureMode);
   function update() {
     const chosen = currentMode();
-    finalMode.hidden=!draft.wilds;
-    finalMode.setAttribute('aria-pressed',String(!!draft.finalGame));
-    done.textContent='✓ OK';
-    panel.classList.toggle('is-wildbound', draft.wild);
-    panel.classList.toggle('is-wilds', draft.wilds);
-    panel.classList.toggle('is-classic', chosen === classic);
+    const classic = draft.adventureMode === 'classic';
+    panel.classList.toggle('is-classic', classic);
     modeOptions.forEach(control => control.setAttribute('aria-pressed', String(control === chosen)));
-    toggle.hidden = starting.hidden = chosen !== classic;
+    toggle.hidden = starting.hidden = !classic;
     toggle.setAttribute('aria-checked', String(draft.boundless));
     toggleState.textContent = draft.boundless ? 'On' : 'Off';
-    panel.dataset.mapPreview = draft.wild ? 'house' : draft.wilds ? 'forest' : draft.map;
+    panel.dataset.mapPreview = classic ? draft.map : 'forest';
     list.querySelectorAll('button').forEach(control => control.setAttribute('aria-pressed', String(draft.map === control.dataset.map)));
     showPreview(selectedOption());
     if (!focusable().includes(controls()[member.focus])) member.focus = controls().indexOf(chosen);
@@ -192,7 +212,7 @@ export function buildExpeditionMenu({panel, member, player, game, select, mode, 
   }
   panel.expeditionButtons = focusable;
   panel.expeditionNavigate = ({x = 0, y = 0, accept = false, back = false}) => {
-    if (back) { close(); return; }
+    if (back) { done.click(); return; }
     const visible = focusable(), all = controls();
     let current = visible.includes(all[member.focus]) ? all[member.focus] : currentMode();
     if (x || y) {

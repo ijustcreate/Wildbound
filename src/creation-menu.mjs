@@ -1,3 +1,4 @@
+import {PLAYER_HEIGHTS} from './player-height.mjs';
 import { HAIR_STYLES, FACE_STYLES } from './appearance.mjs';
 import { drawCreationPreview, creationFamily, creationButtonLabels, creationHelp, creationMenuButtons } from './creation-preview.mjs';
 import { openControllerKeyboard } from './controller-keyboard.mjs';
@@ -49,7 +50,7 @@ export function buildCreationMenu({panel,state:s,profiles,presets,player,onCreat
   const refreshers=[];
   const refresh=()=>{preview();refreshers.forEach(fn=>fn());};
   let popup=null,opener=null,popupFocus=0,wheel=null,carousel=null,colorEdit=null;
-  const buttons=()=>[...(popup||body).querySelectorAll('button')].filter(b=>!b.closest('[hidden]'));
+  const buttons=()=>[...(popup||body).querySelectorAll('button:not(.creation-back):not(:disabled)')].filter(b=>!b.closest('[hidden]'));
   const highlight=()=>{const list=buttons();let index=popup?popupFocus:s.focus;index=Math.max(0,Math.min(index,list.length-1));if(popup)popupFocus=index;else s.focus=index;panel.querySelectorAll('button').forEach(b=>b.classList.remove('lobby-focus'));list[index]?.classList.add('lobby-focus');list[index]?.scrollIntoView({block:'nearest'});};
   const close=({commit=false}={})=>{if(colorEdit&&!commit)look[colorEdit.key]=colorEdit.original;colorEdit=null;popup?.remove();popup=null;wheel=null;body.inert=false;refresh();const index=buttons().indexOf(opener);if(index>=0)s.focus=index;highlight();opener?.focus({preventScroll:true});};
   const finishStyle=(restoreFocus=true)=>{if(!carousel)return;const {trigger,controls}=carousel;controls.hidden=true;trigger.hidden=false;trigger.setAttribute('aria-expanded','false');variantCaption.hidden=true;carousel=null;previewMode='full';refresh();if(restoreFocus){s.focus=buttons().indexOf(trigger);highlight();trigger.focus({preventScroll:true});}};
@@ -112,7 +113,7 @@ export function buildCreationMenu({panel,state:s,profiles,presets,player,onCreat
   const rightHint=document.createElement('kbd');rightHint.setAttribute('aria-hidden','true');right.prepend(rightHint);
   const select=(key,label,options,fallback)=>{
     const group=document.createElement('div');group.className='creation-inline-style';optionsColumn.append(group);
-    const b=add('',()=>{if(carousel?.trigger===b){finishStyle();return;}finishStyle(false);controls.hidden=false;b.hidden=true;b.setAttribute('aria-expanded','true');previewMode=key==='face'?'face':'hair';carousel={trigger:b,controls,step};updateChoice();refresh();s.focus=buttons().indexOf(previous);highlight();previous.focus({preventScroll:true});},group);
+    const b=add('',()=>{if(carousel?.trigger===b){finishStyle();return;}finishStyle(false);controls.hidden=false;b.hidden=true;b.setAttribute('aria-expanded','true');previewMode=key==='heightLevel'?'full':key==='face'?'face':'hair';carousel={trigger:b,controls,step};updateChoice();refresh();s.focus=buttons().indexOf(previous);highlight();previous.focus({preventScroll:true});},group);
     b.setAttribute('aria-expanded','false');
     const copy=document.createElement('span');copy.className='creation-choice-copy';
     const labelText=document.createElement('span');labelText.textContent=label;
@@ -140,10 +141,11 @@ export function buildCreationMenu({panel,state:s,profiles,presets,player,onCreat
       const name=(options.find(([id])=>id===(look[key]||fallback))||options[0])[1];
       value.textContent=name;
       b.setAttribute('aria-label',`${label}, ${name}`);
-      drawCreationPreview(sample.getContext('2d'),look,{width:sample.width,height:sample.height,mode:key==='face'?'face':'hair'});
+      drawCreationPreview(sample.getContext('2d'),look,{width:sample.width,height:sample.height,mode:key==='heightLevel'?'full':key==='face'?'face':'hair'});
     });
     b.className='creation-select-row';
   };
+  select('heightLevel','Height',PLAYER_HEIGHTS,'3');
   select('hair','Hair style',Object.entries(HAIR_STYLES),'crop');
   select('face','Face details',Object.entries(FACE_STYLES),'classic');
   const error=document.createElement('p');error.className='lobby-error';error.setAttribute('role','alert');body.append(error);
@@ -152,8 +154,9 @@ export function buildCreationMenu({panel,state:s,profiles,presets,player,onCreat
   hardcore.disabled=(profiles.data?.playtime?.wild||0)<3600;hardcore.title='Unlocked after one hour on Hard';
   hardcore.setAttribute('aria-pressed',String(!!s.creationHardcore));
   add('Create & join',()=>{const problem=characterNameError(input.value,profiles.data.heroes);if(problem){error.textContent=problem;return;}onCreate(input.value,look,!!s.creationHardcore&&!hardcore.disabled);s.creationHardcore=false;},footer).className='creation-primary';
-  add('Back',onBack,footer).className='creation-back';
-  const hint=document.createElement('small');hint.dataset.creationHelp='menu';body.append(hint);
+  const guidance=document.createElement('div');guidance.className='creation-guidance';body.append(guidance);
+  add('← Back',onBack,guidance).className='creation-back';
+  const hint=document.createElement('small');hint.dataset.creationHelp='menu';guidance.append(hint);
   function updateLabels(){
     const family=panel.dataset.controllerFamily,n=creationButtonLabels(family,menuButtons);
     [leftHint.textContent,rightHint.textContent]=family==='keyboard'?['','']:n.rotate.split(' / ');
@@ -162,6 +165,7 @@ export function buildCreationMenu({panel,state:s,profiles,presets,player,onCreat
     });
   }
   const rotatePreview=delta=>{previewDirection=(previewDirection+delta+8)%8;refresh();};
+  panel.highlightCreation=highlight;
   panel.updateControllerFamily=(family,buttons)=>{panel.dataset.controllerFamily=family;menuButtons=buttons||menuButtons;updateLabels();};
   panel.creationNavigate=({x=0,y=0,accept=false,back=false,adjust=false,rotate=0})=>{
     if(rotate){rotatePreview(rotate);return;}

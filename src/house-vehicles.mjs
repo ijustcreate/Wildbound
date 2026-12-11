@@ -1,3 +1,4 @@
+import {openWorldChest} from './world-chest.mjs';
 import {groundVehicleSurface,vehicleWaterTarget,startVehicleSplash,tickVehicleWaterParticles} from './vehicle-water.mjs';
 import {waterAt,isShallow,propBase} from './environment.mjs';
 import {setTreeFallDirection} from './tree-fall.mjs';
@@ -18,8 +19,13 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const seatPoint=(v,seat)=>{const s=VEHICLE_SEATS.find(q=>q.id===seat)||VEHICLE_SEATS[0],a=v.heading||0,c=Math.cos(a),d=Math.sin(a);return {x:v.x+c*s.x-d*s.y,y:v.y+d*s.x+c*s.y};};
 const occupiedSeats=v=>v.seats||(v.seats={});
 const hoodPoint=v=>({x:v.x+Math.sin(v.heading||0)*(v.h||128)*.62,y:v.y-Math.cos(v.heading||0)*(v.h||128)*.62});
-export function houseChestFor(g,p){return (g.house?.furniture||[]).find(f=>f.kind==='chest'&&!f.opened&&distance(p,{x:f.x+f.w/2,y:f.y+f.h/2})<62)||null;}
-export function openHouseChest(g,p){const chest=houseChestFor(g,p);if(!chest)return false;chest.opened=true;for(const item of chest.loot||[])g.dropLoot(chest.x+chest.w/2,chest.y+chest.h+14,item.type,item.qty||1,chest.chestId,true);g.onSound?.('loot',chest);g.message(chest.chestId==='house-engine-part'?'Garage chest opened. You found spare supplies.':'Bedroom chest opened. You found a car key.');g.persist?.();return true;}
+export function houseChestFor(g,p){return (g.house?.furniture||[]).find(f=>f.kind==='chest'&&!f.destroyed&&!f.broken&&distance(p,{x:f.x+f.w/2,y:f.y+f.h/2})<62)||null;}
+export function openHouseChest(g,p){const chest=houseChestFor(g,p);if(!chest)return false;
+ // Old opened chests already dropped their authored loot; do not duplicate it.
+ if(!chest.containerOpened){if(chest.opened)chest.loot=[];chest.containerOpened=true;}
+ chest.loot??=[];chest.opened=true;
+ openWorldChest(g,p,{kind:'house',index:g.house.furniture.indexOf(chest)},'House chest');
+ g.onSound?.('loot',chest);g.persist?.();return true;}
 export function vehicleForPoint(g,p){return (g.house?.vehicles||[]).find(v=>distance(p,v)<Math.max(72,(v.w||80)*.8)||distance(p,hoodPoint(v))<70)||null;}
 // Door selection is shared by entry and its visible prompt. A point at the
 // car centre retains legacy entry for restored saves and scripted spawns.

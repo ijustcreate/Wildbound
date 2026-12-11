@@ -1,6 +1,7 @@
 import captain from './oathless-captain-data.mjs';
 import {retargetHumanoidClip} from './native-humanoid-base.mjs';
 import {ellipse,facingIndex,limb,poseAt,projectPoint,validateMotion} from './player-motion.mjs';
+import {paintExplorerPart} from './explorer-pixel-parts.mjs';
 import {validateSprite} from './pixels.mjs';
 import {paintLayers} from './render-order.mjs';
 import {drawGoblinArm,drawGoblinHand,drawGoblinHead,drawGoblinTorso,goblinOutfit} from './alley-goblin-art.mjs';
@@ -63,10 +64,10 @@ export function drawAlleyGoblin(c,actor,time,model=alleyGoblinMotion,suppliedPos
   const shoulder='shoulder'+side,elbow='elbow'+side,hand='hand'+side;
   const edge=p[hip].depth+.18;
   layer('Leg '+side,hip,[hip,knee,foot],()=>{
-   limb(c,p[hip],p[knee],5,cloth.ink);limb(c,p[knee],p[foot],4,cloth.ink);
-   limb(c,p[hip],p[knee],3.5,trousers);
    const stocking=helper&&side==='L';
-   limb(c,p[knee],p[foot],2.6,stocking?cloth.accent:helper?cloth.boots:trousers);
+   const palette={k:cloth.ink,s:cloth.shade,b:trousers,l:trousers};
+   paintExplorerPart(c,'thigh',palette,p[hip],p[knee],4.7);
+   paintExplorerPart(c,'calf',{...palette,b:stocking?cloth.accent:helper?cloth.boots:trousers},p[knee],p[foot],3.8);
    if(stocking){
     const band={x:p.kneeL.x+(p.footL.x-p.kneeL.x)*.55,y:p.kneeL.y+(p.footL.y-p.kneeL.y)*.55};
     ellipse(c,band.x,band.y,1.6,.65,cloth.linen);

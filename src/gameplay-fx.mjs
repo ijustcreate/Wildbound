@@ -5,7 +5,7 @@ import {magicBoltColor,magicChargePalette} from './magic-bolt-render.mjs';
 import {wandTipWorld} from './player-motion.mjs';
 import {drawManaWardSparkles} from './diagon-garden-ward-art.mjs';
 import {drawReturnedHeartGlow} from './returned-heart-glow.mjs';
-import {activeLevelUp,drawLevelUp} from './level-up.mjs';
+import {activeLevelUp,drawLevelUp,drawResurrectionLight} from './level-up.mjs';
 export {GAMEPLAY_FX};
 const limits=new WeakMap();
 export function emitGameplayFx(g,id,point,options={}){
@@ -87,6 +87,7 @@ export function actorGameplayStatuses(a,time){
  return [['burning',a.burning>0],['poison',a.poison>0],['frozen',a.frozen>0||a.bansheeIce>0],['stunned',a.stun>0],['sleep',a.sleeping>0],['charm',a.succubusCharm?.remaining>0],['slow',a.slowUntil>time]].filter(([,on])=>on).map(([id])=>id);
 }
 export function drawActorLevelUp(c,g,a,x,y,layer='both'){
+ drawResurrectionLight(c,a,g.time,x,y,layer);
  if(!activeLevelUp(a,g.time))return;
  if(layer==='back'){
   drawLevelUp(c,a,g.time,{x,y,layer});

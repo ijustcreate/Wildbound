@@ -9,7 +9,8 @@ import {
 } from "./player-motion.mjs";
 import { drawOrientedPixelVolume as volume } from "./murk-wolf-pixels.mjs";
 import { paintLayers } from "./render-order.mjs";
-import {drawNativeHair,drawFacialHair} from './hair-design.mjs';
+import {drawFacialHair} from './hair-design.mjs';
+import {drawFittedExplorerHair,drawTurnaroundSkull,drawTurnaroundEars,explorerEyeBounds} from './explorer-turnaround-art.mjs';
 import { validateSprite } from "./pixels.mjs";
 import { jointAngle } from "./joint-angles.mjs";
 import { VILLAGERS, villagerById } from "./villager-data.mjs";
@@ -323,6 +324,8 @@ export function drawVillager(c, a, t, m = villagerMotion, suppliedPose = null) {
       sub(pose.chest, pose.pelvis),
     );
   const hairLook={hair:spec.id==='april'?'long':({quiff:'sidepart',tuft:'spikes',sidebun:'topknot',beanie:'bob'}[spec.hair]||spec.hair||'crop'),hairColor:spec.hairColor,...a.appearance};
+  const fitHead=!Object.entries(m.boneSprites||{}).some(([id,views])=>
+    /face|head|eye|ear|nose|mouth/i.test(id)&&views[d]?.pixels?.some(Boolean));
   const part = (bone, id, bones, paint, depth = p[bone].depth) => {
     if (m.visibility?.[bone]?.[d] !== false)
       q.push({
@@ -477,12 +480,12 @@ export function drawVillager(c, a, t, m = villagerMotion, suppliedPose = null) {
     "Villager rear hair",
     ["hair"],
     () => {
-      return drawNativeHair(c,p.head,hairLook,d,frame,action,'rear',1.12);
+      return drawFittedExplorerHair(c,p.head,hairLook,d,frame,action,'rear');
     },
     projectPoint(local(pose.head, head, [0, -3, -2]), d).depth + 1,
   );
   part("head", "Villager face", ["head"], () =>
-    block(
+    fitHead?drawTurnaroundSkull(c,p.head,d,spec.skin,hairLook.face):block(
       pose.head,
       head,
       [m.shape.headWidth + (spec.id === "april" ? 0.8 : 0), m.shape.headDepth, m.shape.headHeight],
@@ -494,7 +497,7 @@ export function drawVillager(c, a, t, m = villagerMotion, suppliedPose = null) {
       "ear" + s,
       "Villager ear " + s,
       ["ear" + s],
-      () => block(pose["ear" + s], head, [1, 1.1, 1.4], skin),
+      () => fitHead?drawTurnaroundEars(c,p,d,spec.skin,id=>id==='ear'+s,hairLook.face):block(pose["ear" + s], head, [1, 1.1, 1.4], skin),
       p["ear" + s].depth + 0.2,
     );
   part(
@@ -502,7 +505,7 @@ export function drawVillager(c, a, t, m = villagerMotion, suppliedPose = null) {
     "Villager crown",
     ["hair"],
     () => {
-      return drawNativeHair(c,p.head,hairLook,d,frame,action,'front',1.12);
+      return drawFittedExplorerHair(c,p.head,hairLook,d,frame,action,'front');
     },
     p.head.depth + 5,
   );
@@ -515,6 +518,14 @@ export function drawVillager(c, a, t, m = villagerMotion, suppliedPose = null) {
         const e = p["eye" + s],
           x = Math.round(e.x) + (d === 2 ? 1 : d === 6 ? -1 : 0),
           y = Math.round(e.y);
+        if(fitHead){
+          const bounds=explorerEyeBounds(p,d,hairLook,'eye'+s),left=Math.round(bounds.x*2)/2,top=Math.round(bounds.y*2)/2;
+          c.fillStyle='#281818';c.fillRect(left,top,bounds.w,2.25);
+          c.fillStyle=spec.eyes;c.fillRect(left+.25,top+1,bounds.w-.5,.75);
+          c.fillStyle='#fff5e5';c.fillRect(left+.25,top+.5,.5,.5);
+          if(spec.glasses){c.strokeStyle='#284b59';c.lineWidth=.5;c.strokeRect(left-.5,top-.5,bounds.w+1,3.25);}
+          return;
+        }
         if (spec.id === "april") {
           // Separate tall eyes, blue irises and a single white glint.
           c.fillStyle = hair.shade;
@@ -552,6 +563,7 @@ export function drawVillager(c, a, t, m = villagerMotion, suppliedPose = null) {
     "Villager nose",
     ["nose"],
     () => {
+      if(fitHead)return;
       c.fillStyle=skin.light;c.fillRect(Math.round(p.nose.x)-1,Math.round(p.nose.y)-1,1,2);
       c.fillStyle = skin.shade;
       c.fillRect(Math.round(p.nose.x), Math.round(p.nose.y)+1,2,1);

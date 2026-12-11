@@ -26,7 +26,7 @@ export function applyIK(model,pose,disabled=[],{walkingPlane=true}={}){
   // Authored middle-joint keys provide the pole. End-joint keys are targets.
   // Sculpted humanoid legs bend through the walking plane. Lateral knee keys
   // were making the work poses bow outward when viewed from the side.
-  const pole=walkingPlane&&model.artGeneration===3&&mid.startsWith('knee')
+  const pole=walkingPlane&&!model.explorerTurnaround&&model.artGeneration===3&&mid.startsWith('knee')
    ? [(pose[root][0]+pose[end][0])/2,pose[mid][1],pose[mid][2]]
    : pose[mid];
   const result=solveTwoBone(pose[root],pole,pose[end],pose[end],lengths,chain.bend);

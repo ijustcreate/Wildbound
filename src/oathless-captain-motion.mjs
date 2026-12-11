@@ -10,7 +10,8 @@ import {
 import { drawOrientedPixelVolume as volume } from "./murk-wolf-pixels.mjs";
 import { pixelPolygon } from "./pixel-shapes.mjs";
 import { paintLayers } from "./render-order.mjs";
-import {drawNativeHair,drawFacialHair} from './hair-design.mjs';
+import {drawFacialHair} from './hair-design.mjs';
+import {drawFittedExplorerHair,drawTurnaroundSkull,drawTurnaroundEars,explorerEyeBounds} from './explorer-turnaround-art.mjs';
 import {directionalHelmet} from './wearable-art.mjs';
 import { validateSprite } from "./pixels.mjs";
 import { jointAngle } from "./joint-angles.mjs";
@@ -152,6 +153,9 @@ export function drawOathlessCaptain(
       sub(pose.chest, pose.pelvis),
     ),
     head = basis(sub(pose.earR, pose.earL), sub(pose.headUp, pose.head));
+  const look={hair:'sidepart',hairColor:pal.hair,skin:pal.skin,...a.appearance};
+  const authoredFace=Object.entries(m.boneSprites||{}).some(([id,views])=>
+    /face|head|eye|ear|nose|mouth/i.test(id)&&views[d]?.pixels?.some(Boolean));
   const part = (bone, id, bones, paint, depth = p[bone].depth) => {
     if (m.visibility?.[bone]?.[d] !== false)
       q.push({
@@ -351,7 +355,7 @@ export function drawOathlessCaptain(
     "Captain hair rear",
     ["hair"],
     () => {
-      return drawNativeHair(c,p.head,{hair:'sidepart',hairColor:pal.hair,...a.appearance},d,frame,action,'rear');
+      return drawFittedExplorerHair(c,p.head,look,d,frame,action,'rear');
     },
     projectPoint(local(pose.head, head, [0, -3, -1.8]), d).depth + 1.3,
   );
@@ -360,14 +364,14 @@ export function drawOathlessCaptain(
     "Captain face",
     ["head"],
     () =>
-      volume(
+      authoredFace?volume(
         c,
         pose.head,
         head,
         [m.shape.headWidth, m.shape.headDepth, m.shape.headHeight],
         d,
         skin,
-      ),
+      ):drawTurnaroundSkull(c,p.head,d,look.skin,look.face),
     p.head.depth,
   );
   for (const s of ["L", "R"])
@@ -376,7 +380,8 @@ export function drawOathlessCaptain(
       "Captain ear " + s,
       ["ear" + s],
       () => {
-        volume(c, pose["ear" + s], head, [1.1, 1.2, 1.6], d, skin);
+        if(authoredFace)volume(c, pose["ear" + s], head, [1.1, 1.2, 1.6], d, skin);
+        else drawTurnaroundEars(c,p,d,look.skin,id=>id==='ear'+s,look.face);
       },
       p["ear" + s].depth + 0.2,
     );
@@ -386,7 +391,7 @@ export function drawOathlessCaptain(
     ["hair"],
     () =>
       wear("hair:captain", p.hair, () => {
-        return drawNativeHair(c,p.head,{hair:'sidepart',hairColor:pal.hair,...a.appearance},d,frame,action,'front');
+        return drawFittedExplorerHair(c,p.head,look,d,frame,action,'front');
       }),
     p.head.depth + 5,
   );
@@ -400,6 +405,14 @@ export function drawOathlessCaptain(
         if (d === 2) h.x += 1;
         if (d === 6) h.x -= 1;
         const closed = ["death", "sleep"].includes(action);
+        if(!authoredFace){
+          const {x,y,w}=explorerEyeBounds({...p,['eye'+s]:h},d,look,'eye'+s);
+          const left=Math.round(x*2)/2,top=Math.round(y*2)/2;
+          c.fillStyle='#281818';
+          c.fillRect(left,top,w,closed?.5:2.25);
+          if(!closed){c.fillStyle=pal.white;c.fillRect(left+.25,top+.5,.5,.5);}
+          return;
+        }
         c.fillStyle = pal.outline;
         c.fillRect(Math.round(h.x) - 1, Math.round(h.y) - 1, 3, closed ? 1 : 3);
         if (!closed) {

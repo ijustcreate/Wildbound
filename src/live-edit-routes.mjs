@@ -1,4 +1,5 @@
 import { alleyResidentsFor } from './diagon-residents.mjs';
+import {brinebellActors,brinebellSheep} from './brinebell.mjs';
 import { castleEditorRoutes, castleEditorNodes } from './wild-castle-residents.mjs';
 import { CASTLE_INTERIOR_ORIGIN, castleInteriorBlocked, castleStory } from './wild-castle.mjs';
 import { PIRATE_CREW } from './pirate-crew-data.mjs';
@@ -24,7 +25,7 @@ export function routeTargets(game) {
       }));
   if (castleStory(game.trainTest?.design?.activeRoom)) return castleEditorRoutes(game);
   if (game.trainTest?.design?.activeRoom) return [];
-  return (game.trainTest?.pirateCrew?.actors || [])
+  return [...brinebellActors(game),...brinebellSheep(game)].map(a=>({id:a.id,label:a.name||'Brinebell sheep',x:a.x,y:a.y,actor:a})).concat((game.trainTest?.pirateCrew?.actors || [])
     .filter((a) => a.hp > 0 && a.pirateRide && crew.has(a.pirateRole))
     .map((a) => ({
       id: a.pirateRole,
@@ -32,9 +33,10 @@ export function routeTargets(game) {
       x: a.x,
       y: a.y - (a.pirateVisualLift || 0),
       level: a.pirateRide.level,
-    }));
+    })));
 }
 export function unitRoute(game, id) {
+  if(id.startsWith('brinebell')){const unit=routeTargets(game).find(a=>a.id===id);return game.trainTest?.liveBrinebellRoutes?.[id]||{nodes:unit?[{x:unit.x,y:unit.y,world:true}]:[]};}
   if (id.startsWith('alley-resident:')) {
     const unit = routeTargets(game).find((a) => a.id === id),
       base = unit?.actor.path?.length ? unit.actor.path : unit ? [unit] : [];
@@ -48,7 +50,7 @@ export function routeOverride(game, id) {
   return game.trainTest?.[routeStore(id)]?.[id] ?? null;
 }
 function routeStore(id) {
-  return id.startsWith('castle:')
+  return id.startsWith('brinebell') ? 'liveBrinebellRoutes' : id.startsWith('castle:')
     ? 'liveCastleRoutes'
     : id.startsWith('alley-resident:')
       ? 'liveAlleyRoutes'
@@ -61,14 +63,14 @@ export function applyUnitRoute(game, id, value) {
     if (records) delete records[id];
     return true;
   }
-  if (id.startsWith('alley-resident:')) {
+  if (id.startsWith('alley-resident:')||id.startsWith('brinebell')) {
     if (
       !value.nodes?.length ||
       value.nodes.length > 256 ||
       !value.nodes.every((n) => n.world === true && Number.isFinite(n.x) && Number.isFinite(n.y))
     )
       return false;
-    (game.trainTest.liveAlleyRoutes ??= {})[id] = structuredClone(value);
+    (game.trainTest[routeStore(id)] ??= {})[id] = structuredClone(value);
     return true;
   }
   if (id.startsWith('castle:')) {

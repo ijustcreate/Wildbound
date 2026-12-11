@@ -211,6 +211,20 @@ test('explorers can take an unmarked downhill jump onto a clear lower trail with
  }
 });
 
+test('stepping across an unmarked downhill rim starts a fall without a jump impulse',()=>{
+ const {g,p,d}=wilds();
+ const origin={x:16020,y:7280};
+ const height=mountainHeight(d,origin.x,origin.y);
+ Object.assign(p,{...origin,trainGround:height,invuln:999});
+ for(let i=0;i<5&&!p.mountainDescent;i++)step(g,{x:-1,y:1});
+ assert.equal(p.mountainDescent?.walked,true);
+ assert.ok(p.jumpVelocity<0);
+ const [x,y]=p.mountainDescent.landing;
+ for(let i=0;i<45&&p.mountainDescent;i++)step(g);
+ assert.deepEqual([p.x,p.y,p.jumpHeight],[x,y,0]);
+ assert.ok(p.trainGround<height-20);
+});
+
 test('the east summit jump resumes through checkpoints and lands directly in deep ocean swimming',()=>{
  const {g,p,d}=wilds(),{id,launch,landing}=MOUNTAIN_OCEAN_DESCENT;
  assert.equal(wildLandsSurface(d,...landing),'water');

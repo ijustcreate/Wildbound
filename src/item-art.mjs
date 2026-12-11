@@ -15,7 +15,7 @@ import { ITEMS, itemKind } from "./items.mjs";
 import { gearPalette, mixGearColor, paintGearIcon } from './gear-art.mjs';
 import { drawHeadwearIcon } from './headwear-art.mjs';
 import {paintSuccubusItem} from './succubus-attachments.mjs';
-import {detailRaster,materialIndex,humanoidArtStatus} from './humanoid-hd.mjs';
+import {detailRaster} from './humanoid-hd.mjs';
 import {paintKeeperItem} from './keeper-gear-art.mjs';
 import {paintPumpkinItem} from './pumpkin-art.mjs';
 import {paintCursedAxeIcon} from './cursed-axe-art.mjs';
@@ -149,6 +149,24 @@ export function paintItem(c, type) {
 
   if(type===WRONG_TURN_KEY)return drawWrongTurnKeyIcon(c);
   if(type===MYSTERY_MACHINE_KEY)return drawMysteryMachineKey(c);
+  if(type==='tick_tock_clock'||type==='hook_shriveled_hand'||type==='christmas_train_ticket'){
+    const r=(color,x,y,w,h)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
+    const dark='#372e26',gold='#b88d4e',shine='#f3d497';
+    if(type==='tick_tock_clock'){
+      r(dark,5,6,14,14);r(gold,6,8,12,11);r(shine,8,9,8,8);r(shine,9,8,6,10);
+      r(dark,11,11,1,4);r(dark,11,14,4,1);r(dark,4,5,6,4);r(dark,14,5,6,4);
+      r(gold,5,5,4,2);r(gold,15,5,4,2);r(dark,6,19,3,3);r(dark,15,19,3,3);
+    }else if(type==='hook_shriveled_hand'){
+      r(dark,9,7,9,15);r(dark,5,10,4,7);r(dark,9,4,3,8);r(dark,12,3,3,8);r(dark,15,5,3,6);
+      r('#a48b63',10,9,7,9);r('#89704d',7,12,3,3);r('#ae9568',10,5,1,6);
+      r('#ae9568',13,4,1,7);r('#ae9568',16,6,1,5);r('#7d6548',11,17,5,4);r('#c4ac7b',11,11,2,3);
+    }else{
+      r(dark,2,6,20,12);r('#ae4b3f',3,7,18,10);r(shine,4,8,16,8);r(dark,2,10,2,4);r(dark,20,10,2,4);
+      r('#496955',7,12,8,3);r('#496955',9,10,4,3);r(dark,8,14,2,2);r(dark,13,14,2,2);
+      r('#ae4b3f',17,9,1,5);
+    }
+    return;
+  }
   if(type==='car_key'){
     const r=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
     r(4,4,9,9,'#59452c');r(5,5,7,7,'#e6c66f');r(7,7,3,3,'#59452c');
@@ -390,7 +408,7 @@ function paintItemBase(c, type) {
     r(8,6,8,12,'#413652');r(7,8,10,8,'#413652');r(8,8,8,8,'#769783');r(9,7,6,3,'#cce6ac');r(9,10,6,5,'#aed092');
     r(10,10,4,1,'#f5f3c8');r(11,12,2,2,'#f5f3c8');r(8,16,8,1,'#577962');return;
   }
-  if(ITEMS[type]?.supplyOnly){
+  if(['fern_pendant','snowflake_pendant','sunstone_pendant','hearth_pendant','jade_pendant'].includes(type)){
     const r=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);},color=ITEMS[type].artColor;
     r(6,2,2,8,'#c7a46a');r(16,2,2,8,'#c7a46a');r(8,9,8,2,'#c7a46a');
     r(8,12,8,8,'#283e37');r(9,13,6,6,color);
@@ -436,6 +454,45 @@ function paintItemBase(c, type) {
     c.fillRect(x, y, w, h);
   };
   if(type==='azure_bead'){r(10,2,4,4,'#b8a578');r(6,7,12,12,'#256981');r(4,10,16,6,'#256981');r(8,8,8,9,'#68d9ed');r(8,8,3,3,'#ddfaff');r(10,19,4,2,'#184c65');return;}
+  if(type==='brinebell_deed'){
+    r(5,3,14,17,'#665239');r(6,4,12,15,'#e7d8a5');r(8,7,8,1,'#877456');r(8,10,6,1,'#877456');
+    r(13,14,4,8,'#924e42');r(12,13,6,5,'#ae6047');r(14,14,2,2,'#e0a46a');return;
+  }
+  if(type==='brinebell_wool'||type==='brinebell_black_wool'){
+    const dark=type==='brinebell_black_wool',shadow=dark?'#3c3844':'#ab9e8c',base=dark?'#67606e':'#e8dfc4';
+    r(4,10,16,8,shadow);r(6,7,12,12,shadow);r(8,5,6,15,shadow);
+    for(const [x,y] of [[4,11],[7,7],[11,6],[14,9],[16,12],[9,13]]){r(x,y,5,5,base);r(x+1,y-1,3,2,dark?'#88808c':'#fff4d6');}return;
+  }
+  if(type==='brinebell_timber'||type==='brinebell_canvas'){
+    const cloth=type==='brinebell_canvas';for(let i=0;i<4;i++){r(3+i*2,15-i*3,12,4,cloth?'#bdb5a3':'#866441');r(3+i*2,15-i*3,11,2,cloth?'#f0e5c6':'#bf9663');}return;
+  }
+  if(type==='brinebell_fittings'){for(const x of [4,13]){r(x,7,3,11,'#886b44');r(x,14,7,4,'#ba9859');r(x+4,5,3,12,'#e0c07a');r(x+1,4,5,3,'#a78456');}return;}
+  if(type==='brinebell_biscuit'){r(5,6,13,13,'#bb884e');r(3,9,17,7,'#c99756');r(7,5,10,3,'#eac082');for(const [x,y] of [[7,10],[12,8],[15,14],[9,15]])r(x,y,2,2,'#875d39');return;}
+  if(type==='phoenix_down_potion'){
+    r(9,2,6,3,'#755043');r(10,2,4,1,'#c79866');r(9,5,6,4,'#59404a');
+    r(7,8,10,2,'#59404a');r(5,10,14,9,'#59404a');r(7,19,10,3,'#59404a');
+    r(7,11,10,7,'#ba5544');r(8,18,8,2,'#df8851');r(7,11,2,6,'#ffca86');
+    r(11,15,2,4,'#ffcd79');r(12,12,2,4,'#fff1b5');r(14,10,2,4,'#ffcb73');
+    r(11,6,2,2,'#d89a64');return;
+  }
+  if(type==='caught_marsh_firefly'){
+    r(7,3,10,3,'#8f7044');r(8,3,8,1,'#d4b078');r(5,6,14,2,'#43665c');
+    r(4,8,16,12,'#43665c');r(6,20,12,2,'#43665c');r(6,8,12,12,'#7d9c77');
+    r(6,9,2,9,'#c6d1aa');r(8,13,9,5,'#aac876');r(10,11,5,7,'#c7de80');
+    r(10,12,4,2,'#526047');r(11,11,2,2,'#59463b');r(11,14,3,3,'#f5f6a5');
+    r(12,14,1,2,'#fff7ce');return;
+  }
+  if(type==='bellglass_magic_mushroom'){
+    r(10,10,5,11,'#564258');r(11,11,2,8,'#ccb398');r(9,20,7,1,'#79647c');
+    r(7,5,10,8,'#50385e');r(5,8,14,5,'#50385e');r(4,13,16,2,'#50385e');
+    r(8,6,8,5,'#9980b5');r(6,9,12,4,'#785b9a');r(7,13,10,1,'#b599c6');
+    r(8,8,2,2,'#d9cae2');r(13,7,2,2,'#c9b6d7');r(15,10,2,2,'#a8cba6');return;
+  }
+  if(type==='brinebell_shears'){
+    r(5,14,5,6,'#53676a');r(14,14,5,6,'#53676a');r(6,15,3,3,'#a2ada2');r(15,15,3,3,'#a2ada2');
+    r(9,10,6,5,'#9bafaa');r(11,9,2,4,'#e5ddbb');
+    for(let i=0;i<8;i++){r(10-i,10-i,2,2,'#a6b8ae');r(13+i,10-i,2,2,'#d9dfc6');}return;
+  }
   if(type==='tideglass_lens'){
     r(9,2,6,2,'#5c5247');r(6,4,12,2,'#7c6654');r(4,6,16,12,'#795e4a');
     r(3,9,18,6,'#544a43');r(6,6,12,12,'#cc9c70');r(6,8,12,8,'#33666c');
@@ -452,7 +509,17 @@ function paintItemBase(c, type) {
   if(type==='friendship_wand'){r(11,3,3,17,'#ff8fc8');r(7,2,11,4,'#ffb4df');r(5,4,4,4,'#ffb4df');r(15,4,4,4,'#ffb4df');r(10,7,5,5,'#fff0ff');return;}
   if(type==='sword_of_a_thousand_truths'){r(10,1,5,15,'#fff0ff');r(7,5,11,4,'#ff8fc8');r(10,15,5,7,'#8e5ad4');r(7,20,11,3,'#ffb4df');return;}
   if(type==='krampus_whip'){line(8,20,11,15,'#8b583c',2);line(10,17,13,4,'#d35b54',3);line(11,17,14,8,'#f28b78',1);line(13,7,19,10,'#d35b54',2);line(18,10,21,6,'#f28b78',1);r(6,19,6,2,'#e0b457');return;}
-  if(type==='staff'){r(11,1,3,19,'#9d7cc8');r(8,2,9,4,'#d8adff');r(7,4,11,7,'#6a467a');r(10,8,5,5,'#f0c9ff');return;}
+  if(type==='staff'||type==='greyhaven_rowan_staff'){
+    const rowan=type==='greyhaven_rowan_staff';
+    for(let y=7;y<23;y++){
+      const x=8+Math.floor((23-y)/5);
+      r(x,y,4,1,'#453137');r(x+1,y,2,1,rowan?'#a77a51':'#9d7cc8');
+    }
+    r(9,5,6,3,rowan?'#b99761':'#836698');
+    r(9,2,7,3,'#4b385e');r(8,3,9,3,'#4b385e');r(10,2,5,4,'#ae8bdc');
+    r(10,2,3,2,'#e4c9f5');r(12,4,3,2,'#7e64ad');
+    return;
+  }
   if(type==='mana_rune'){r(10,3,5,18,'#78d6e8');r(6,8,13,5,'#b7f7ff');r(8,5,9,12,'#347d9c');r(10,8,4,6,'#e2ffff');return;}
   if(type==='void_sigil'){r(5,6,14,13,'#422466');r(8,3,8,18,'#9f82e8');r(3,10,18,4,'#cbb0ff');r(10,9,4,5,'#1e1237');return;}
   if(type==='astral_heart'){r(6,5,5,5,'#e48cff');r(13,5,5,5,'#e48cff');r(5,9,14,9,'#ffb5ff');r(9,17,6,4,'#c74ee9');r(10,8,4,5,'#fff0ff');return;}
@@ -525,6 +592,11 @@ function paintItemBase(c, type) {
       r(7,3,10,3,'#a78a56');r(5,7,14,15,'#4b827d');r(7,7,10,14,'#9bcbc180');r(7,8,2,11,'#d0efdf');r(5,21,14,2,'#b1d8c8');if(type!=='empty_jar'){r(10,13,type==='caught_frog'?5:3,5,type==='caught_fairy'?'#c7a1dd':type==='caught_dragonfly'?'#85c6cd':'#759c51');r(10,12,1,1,'#f3eebb');r(14,12,1,1,'#f3eebb');}break;
     case 'critter_cage': case 'caught_bird': case 'caught_white_mouse': case 'caught_scavenger':
       r(3,7,19,15,'#493e2e');if(type!=='critter_cage')r(8,12,type==='caught_bird'?6:8,7,type==='caught_white_mouse'?'#e5e7dc':type==='caught_bird'?'#bca477':'#9b886f');for(let i=4;i<23;i+=4)r(i,7,1,15,'#bea775');r(3,6,19,2,'#bea775');r(3,21,19,2,'#bea775');r(10,3,5,3,'#bea775');break;
+    case 'reedwatch_ward_lantern':
+      r(8,2,9,2,dark); r(7,4,2,5,gold); r(16,4,2,5,gold);
+      r(5,8,15,3,dark); r(6,11,13,9,'#55644a'); r(8,11,9,8,'#9ad68e');
+      r(11,13,3,5,'#ddf6b1'); r(5,20,15,3,dark); r(11,9,2,3,gold);
+      break;
     case "lantern":
       r(8,2,9,2,dark); r(7,4,2,5,gold); r(16,4,2,5,gold);
       r(5,8,15,3,dark); r(6,11,13,9,gold); r(8,11,9,8,"#fff0ab");
@@ -991,40 +1063,23 @@ export function drawItem(c, type, x, y, size = 24, dye = null) {
   );
   c.restore();
 }
-// Retain authored silhouettes but add subpixel bevels at twice their native
-// resolution. Cached once per item/dye, never rebuilt for each inventory frame.
+// Keep the original icon composition and resolve its contours on a finer grid.
 export function detailedItemCanvas(type,dye=null){
- const status=humanoidArtStatus(),key='detail:'+status.revision+':'+type+':'+(dye||'');if(cache.has(key))return cache.get(key);
+ const key='detail:'+type+':'+(dye||'');if(cache.has(key))return cache.get(key);
  const custom=ITEMS[type]?.artPixels;
+ let base;
  if(hasHandGearIcon(type)&&!(Array.isArray(custom)&&custom.length===576)){
-  const native=document.createElement('canvas');
-  native.width=native.height=HAND_GEAR_ICON_SIZE;
-  const ctx=native.getContext('2d');
+  base=document.createElement('canvas');
+  base.width=base.height=HAND_GEAR_ICON_SIZE;
+  const ctx=base.getContext('2d');
   paintHandGearIcon(ctx,type);
   applyItemDye(ctx,dye,HAND_GEAR_ICON_SIZE);
-  let out=native;
-  if(status.ready&&ITEMS[type]?.slot){
-   out=document.createElement('canvas');out.width=out.height=HAND_GEAR_ICON_SIZE*2;
-   const scaled=out.getContext('2d');scaled.imageSmoothingEnabled=false;
-   scaled.drawImage(native,0,0,out.width,out.height);
-  }
-  if(cache.size>=512)cache.delete(cache.keys().next().value);
-  cache.set(key,out);return out;
+ }else{
+  base=itemCanvas(type,dye);
  }
- if(status.ready&&ITEMS[type]?.slot){
-  const out=detailRaster(itemCanvas(type,dye),materialIndex(type),4);
-  if(cache.size>=512)cache.delete(cache.keys().next().value);cache.set(key,out);return out;
- }
- const base=itemCanvas(type,dye),out=document.createElement('canvas');out.width=out.height=48;
- const ctx=out.getContext('2d');ctx.imageSmoothingEnabled=false;ctx.drawImage(base,0,0,48,48);
- if(ctx.getImageData&&ctx.putImageData){
-  const image=ctx.getImageData(0,0,48,48),source=new Uint8ClampedArray(image.data),at=(x,y)=>x>=0&&y>=0&&x<48&&y<48?source[(y*48+x)*4+3]:0;
-  for(let y=0;y<48;y++)for(let x=0;x<48;x++){
-   const i=(y*48+x)*4;if(!source[i+3])continue;
-   const light=!at(x,y-1)||!at(x-1,y),shadow=!at(x,y+1)||!at(x+1,y);
-   if(light||shadow)for(let n=0;n<3;n++)image.data[i+n]=Math.max(0,Math.min(255,source[i+n]+(light?18:-24)));
-  }ctx.putImageData(image,0,0);
- }cache.set(key,out);return out;
+ const out=detailRaster(base);
+ if(cache.size>=512)cache.delete(cache.keys().next().value);
+ cache.set(key,out);return out;
 }
 export function drawItemPart(
   c,
@@ -1045,8 +1100,8 @@ export function drawItemPart(
   c.save();
   c.imageSmoothingEnabled = false;
   c.drawImage(
-    itemCanvas(type, dye),
-    ...crop,
+    detailedItemCanvas(type, dye),
+    ...crop.map(n=>n*2),
     Math.round(x - width / 2),
     Math.round(y - height / 2),
     width,

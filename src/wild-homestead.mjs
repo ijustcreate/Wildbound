@@ -15,7 +15,7 @@ const nearby=(p,b,radius=60)=>Math.hypot(p.x-b.x-b.w/2,p.y-b.y-b.h/2)<radius;
 const onFoot=p=>!p.trainRide&&!p.pirateRide&&!p.vehicleId&&!p.broomMount&&!p.wingHover&&!p.room&&!p.swimming&&p.hp>0&&!(p.jumpHeight>2);
 
 function canUseHome(g,p){
- return onFoot(p)&&wildHomesteadAt(g.trainTest?.design,p.x,p.y,74);
+ return onFoot(p)&&(wildHomesteadAt(g.trainTest?.design,p.x,p.y,74)||Boolean(houseChestFor(g,p)));
 }
 
 export function interactWildHomestead(g,p){

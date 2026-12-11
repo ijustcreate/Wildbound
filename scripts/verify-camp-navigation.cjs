@@ -12,31 +12,49 @@ app.whenReady().then(async()=>{
    g.players=[];const pads=['Xbox Wireless Controller','Nintendo Switch Pro Controller'].map((id,index)=>({id,index,mapping:'standard',connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))}));
    Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>pads});ctx.previousPads.clear();
    for(const pad of pads){const p=g.addPlayer('pad:'+pad.index),h=ctx.profiles.create('Menu '+pad.index);ctx.profiles.assign(p,h);}
+   ctx.show('lobby');ctx.playableLobby.keepSelectedPlayers();
+   document.querySelector('.lobby-landing').hidden=true;
    const step=()=>ctx.inputFrame(),release=()=>{pads.forEach(p=>{p.axes.fill(0);p.buttons.forEach(b=>{b.pressed=false;b.value=0})});step()},press=(i,b)=>{release();pads[i].buttons[b]={pressed:true,value:1};step()};
    const d=document.querySelector('#settings-dialog'),id=()=>document.activeElement.id;
+   const selected=()=>d.querySelector('[aria-selected=true]').dataset.settingsTab;
+   const grid=d.querySelector('#camp-world-grid'),gridHeading=grid.querySelector('summary');
+   const actions=d.querySelector('#camp-session-actions');
+   assert([...d.querySelectorAll('[role=tab]')].map(tab=>tab.textContent).join(', ')==='Gameplay, Display, Sound, Controls','Four named Camp tabs');
+   assert(!d.querySelector('#reduced-world-resolution')&&!document.querySelector('#progress-save-now,#pause-worlds,#pause-continue-expedition,#pause-continue-wilds'),'Removed controls are absent');
    for(const screen of ['lobby','play'])for(const index of [0,1]){
-    const confirm=index===1?1:0,back=index===1?0:1;
+    const confirm=0,back=1;
     g.phase=screen;g.openingBoard=false;ctx.show(screen);release();press(index,9);release();
     assert(d.open&&d.dataset.ownerDevice==='pad:'+index,'Controller owns Start menu '+screen+' '+index);
+    assert(selected()==='gameplay'&&document.activeElement===actions.querySelector('summary'),'Pause starts on Gameplay actions '+screen+' '+index);
+    assert(actions.open,'Gameplay session actions are visible on opening '+screen+' '+index);
+    assert(d.querySelector('[data-previous-tab]').textContent===(index?'L':'LB')&&d.querySelector('[data-next-tab]').textContent===(index?'R':'RB'),'Bumper prompt uses the opening pad family '+screen+' '+index);
+    press(index,4);assert(selected()==='controls','Left bumper wraps from Gameplay to Controls '+screen+' '+index);
+    press(index,5);assert(selected()==='gameplay','Right bumper wraps back to Gameplay '+screen+' '+index);
+    press(index,confirm);
+    press(index,13);assert(id()==='event-duration','Gameplay contains event timing '+screen+' '+index);
+    press(index,5);assert(selected()==='display'&&id()==='fullscreen-button','Display opens on its first control '+screen+' '+index);
     press(index,12);assert(document.activeElement.dataset.settingsTab==='display','Up reaches active tab '+screen+' '+index);
     press(index,15);assert(document.activeElement.dataset.settingsTab==='sound'&&document.querySelector('#settings-sound').hidden===false,'D-pad right switches tab '+screen+' '+index);
     press(index,13);assert(id()==='sound-toggle','Down enters selected tab '+screen+' '+index);
     press(index,12);press(index,15);assert(document.activeElement.dataset.settingsTab==='controls','D-pad reaches Controls tab '+screen+' '+index);
-    press(index,15);assert(document.activeElement.dataset.settingsTab==='display','D-pad wraps to Display '+screen+' '+index);
-    press(index,13);assert(document.activeElement.matches('#camp-session-actions>summary'),'Down returns to panel actions '+screen+' '+index);
-    press(index,13);assert(id()==='fullscreen-button','Down leaves Lobby/Expedition actions '+screen+' '+index);
+    press(index,15);assert(document.activeElement.dataset.settingsTab==='gameplay','D-pad wraps to Gameplay '+screen+' '+index);
+    press(index,15);press(index,13);assert(id()==='fullscreen-button','Down enters Display options '+screen+' '+index);
     press(index,13);assert(id()==='cel-shading-toggle','Smoothing reachable '+screen+' '+index);
     assert(document.activeElement.classList.contains('menu-focus'),'Visible controller focus '+screen+' '+index);
     press(index,14);assert(!document.activeElement.checked,'Left disables toggle '+screen+' '+index);
     press(index,15);assert(document.activeElement.checked,'Right enables toggle '+screen+' '+index);
     press(index,13);assert(id()==='dynamic-shadows-toggle','Shadows reachable '+screen+' '+index);
+    for(const expected of ['ui-scale','board-size']){press(index,13);assert(id()===expected,'Reach '+expected+' '+screen+' '+index);}
+    grid.open=false;
+    press(index,13);assert(document.activeElement===gridHeading,'World Grid heading reachable '+screen+' '+index);
+    press(index,13);assert(id()==='close-settings','Collapsed World Grid settings skipped '+screen+' '+index);
+    press(index,12);press(index,confirm);assert(grid.open,'Confirm expands World Grid '+screen+' '+index);
     press(index,13);assert(id()==='world-grid-toggle','Grid toggle reachable '+screen+' '+index);
     press(index,13);assert(id()==='world-grid-style','Grid style reachable '+screen+' '+index);
     const style=document.activeElement.value;press(index,15);assert(document.activeElement.value!==style,'Select changes '+screen+' '+index);
     press(index,13);assert(id()==='world-grid-opacity','Opacity reachable '+screen+' '+index);
     const opacity=Number(document.activeElement.value);press(index,14);assert(Number(document.activeElement.value)<opacity,'Range adjusts '+screen+' '+index);
-    for(const expected of ['ui-scale','board-size','event-duration','close-settings']){press(index,13);assert(id()===expected,'Reach '+expected+' '+screen+' '+index);}
-    assert(document.querySelector('.settings-panels').scrollTop>0,'Lower options scroll into view '+screen+' '+index);
+    press(index,13);assert(id()==='close-settings','Done reachable from World Grid '+screen+' '+index);
     press(index,5);assert(d.querySelector('[data-settings-tab=sound]').getAttribute('aria-selected')==='true','RB reaches Sound '+screen+' '+index);
     assert(id()==='sound-toggle','Sound starts on real setting '+screen+' '+index);press(index,13);assert(id()==='music-volume','Music volume reachable '+screen+' '+index);
     press(index,5);assert(d.querySelector('[data-settings-tab=controls]').getAttribute('aria-selected')==='true','RB reaches Controls '+screen+' '+index);
@@ -45,21 +63,113 @@ app.whenReady().then(async()=>{
     press(index,confirm);assert(!d.open&&!ctx.paused,'Done works '+screen+' '+index);release();
     document.querySelector('#pause-button').click();assert(d.open&&d.dataset.ownerDevice==='keyboard','Mouse-opened menu starts with keyboard owner '+screen+' '+index);
     press(index,13);assert(d.dataset.ownerDevice==='keyboard'&&document.activeElement.matches('#camp-session-actions>summary'),'Pad input keeps mouse-opened menu with keyboard owner '+screen+' '+index);
-    document.querySelector('#close-settings').click();release();press(index,9);release();press(index,13);
+    document.querySelector('#close-settings').click();release();press(index,9);release();press(index,5);
     assert(d.dataset.ownerDevice==='pad:'+index&&id()==='fullscreen-button','Pad reopens and navigates its own menu '+screen+' '+index);
     press(index===0?1:0,13);assert(d.dataset.ownerDevice==='pad:'+index&&id()==='fullscreen-button','Other pad cannot steal owner '+screen+' '+index);
     press(index,13);assert(id()==='cel-shading-toggle','Navigate after mouse takeover '+screen+' '+index);
     release();pads[index].axes[1]=1;step();assert(id()==='dynamic-shadows-toggle','Stick moves down '+screen+' '+index);
     const before=document.activeElement.checked;pads[index].buttons[confirm]={pressed:true,value:1};step();assert(document.activeElement.checked!==before,'Confirm works while stick remains held '+screen+' '+index);
-    pads[index].buttons[confirm]={pressed:false,value:0};step();await new Promise(r=>setTimeout(r,360));step();assert(id()==='world-grid-toggle','Held stick repeats without neutral '+screen+' '+index);
+    pads[index].buttons[confirm]={pressed:false,value:0};step();await new Promise(r=>setTimeout(r,360));step();assert(id()==='ui-scale','Held stick repeats without neutral '+screen+' '+index);
     release();press(index,9);pads[index].buttons[9].pressed=false;pads[index].axes[2]=.5;step();press(index,9);release();assert(d.open,'Right-stick drift does not lock reopening '+screen+' '+index);press(index,back);release();assert(!d.open,'Back closes '+screen+' '+index);
    }
    window.campNavQA={ctx,g,pads,checks,assert,press,release};
   })()`);
   for(const [name,width,height]of [['portrait',850,950],['compact',600,430]]){
-   w.setContentSize(width,height);await new Promise(r=>setTimeout(r,120));await w.webContents.executeJavaScript(`(()=>{const q=campNavQA;q.press(0,9);q.release();q.press(0,13);q.press(0,13);})()`);await w.webContents.executeJavaScript('new Promise(r=>qaRaf(()=>qaRaf(r)))');
+   w.setContentSize(width,height);await new Promise(r=>setTimeout(r,120));await w.webContents.executeJavaScript(`(()=>{
+    const q=campNavQA;q.press(0,9);q.release();
+    const d=document.querySelector('#settings-dialog'),heading=d.querySelector('.settings-heading').getBoundingClientRect(),tabs=d.querySelector('.settings-tabs').getBoundingClientRect(),panel=d.querySelector('.settings-panels').getBoundingClientRect();
+    q.assert(heading.bottom<tabs.top&&tabs.bottom<panel.top&&[...d.querySelectorAll('[role=tab]')].every(tab=>tab.scrollWidth<=tab.clientWidth+1),'Tab labels and header have clearance at ${width}x${height}');
+   })()`);await w.webContents.executeJavaScript('new Promise(r=>qaRaf(()=>qaRaf(r)))');
    fs.writeFileSync(path.join(out,name+'.png'),(await w.webContents.capturePage()).toPNG());await w.webContents.executeJavaScript('campNavQA.press(0,1);campNavQA.release()');
   }
+  const run=code=>w.webContents.executeJavaScript(code);
+  const capture=async name=>{
+   await run('new Promise(r=>qaRaf(()=>qaRaf(r)))');
+   await w.webContents.capturePage();
+   fs.writeFileSync(path.join(out,name+'.png'),(await w.webContents.capturePage()).toPNG());
+  };
+  w.setContentSize(1120,850);
+  await run(`(()=>{
+   const {ctx,g,assert,press,release}=campNavQA;
+   press(0,9);release();
+   const d=document.querySelector('#settings-dialog'),actions=d.querySelector('#camp-session-actions');
+   actions.open=true;
+   assert(![...actions.querySelectorAll('button')].some(button=>button.textContent==='Save backups'),'Save backups removed from Gameplay');
+   document.querySelector('#pause-dev').click();
+   const dev=d.querySelector('.game-debug-console');
+   assert(dev?.querySelectorAll('.debug-group').length===5&&document.activeElement===dev.querySelector('.debug-close'),'Developer Console groups tools and focuses Close');
+   assert(!dev.querySelector('[data-debug=train-test],[data-debug=wild-lands],[data-debug=train-return]'),'Removed dev actions are absent');
+   assert(dev.querySelector('[data-debug=performance]')&&dev.querySelector('[data-debug=wild-travel]')&&dev.querySelector('[data-debug=train-repair]'),'Remaining tools are available');
+   dev.querySelector('[data-debug=wild-overview]').click();
+   assert(dev.querySelector('.debug-status').dataset.error==='true','Tool feedback stays visible in the footer');
+   assert(g===ctx.game,'Console feedback keeps the current game');
+  })()`);
+  await capture('developer-console');
+  await run(`(async()=>{
+   const {ctx,g,assert,press,release}=campNavQA;
+   press(0,1);release();
+   assert(!document.querySelector('.game-debug-console')&&ctx.paused,'Controller Back closes the console and leaves Camp open');
+   const selected=g.players.map(player=>[player.device,player.profileId,player.name]);
+   const quit=document.querySelector('#quit-button');
+   assert(quit.textContent==='Save and return to lobby'&&quit.getClientRects().length,'Save and return to lobby is available during play');
+   await quit.onclick();
+   const lobby=ctx.playableLobby,party=ctx.game.players;
+   assert(ctx.screen==='lobby'&&ctx.game!==g&&!ctx.paused,'Return saves and opens a fresh lobby');
+   assert(JSON.stringify(party.map(player=>[player.device,player.profileId,player.name]))===JSON.stringify(selected)&&party.every(player=>lobby.state.members.get(player.id)?.spawned),'Both explorers and their controllers remain selected');
+   assert(!!localStorage.getItem('wildbound-session'),'Return wrote an expedition checkpoint');
+   const player=party[0];
+   const {restoreHunterPet}=await import('./src/hunter-pets.mjs');
+   const {LOBBY_FIREPLACE_GOAL:hearth}=await import('./src/lobby-fireplace-ball.mjs');
+   player.hunterPet=restoreHunterPet({kind:'tiger',name:'Zizi'});
+   Object.assign(lobby.state.members.get(player.id),{x:hearth.x,y:hearth.y+50});
+   lobby.update(.3,{});ctx.renderLobby();lobby.draw();
+   assert(document.querySelectorAll('.roster-card .hunter-pet-card').length===1&&!document.querySelector('.lobby-pets'),'One companion card stays attached to its player HUD');
+  })()`);
+  await capture('lobby-fireplace-and-hud');
+  await run(`(()=>{
+   const {ctx,assert}=campNavQA,lobby=ctx.playableLobby,player=ctx.game.players[0];
+   lobby.open(player,'difficulty');
+   const panel=lobby.nodes.get(player.id),choices=[...panel.querySelectorAll('.difficulty-choice')];
+   assert(choices.length===3&&choices.every(row=>{
+    const bounds=row.getBoundingClientRect(),copy=row.querySelector('.difficulty-choice-copy').getBoundingClientRect();
+    return row.querySelectorAll('.difficulty-points>span').length>=2&&copy.top>=bounds.top&&copy.bottom<=bounds.bottom;
+   }),'All difficulty bullets fit inside their cards');
+  })()`);
+  await capture('difficulty');
+  await run(`(()=>{
+   const {ctx,assert}=campNavQA,lobby=ctx.playableLobby,player=ctx.game.players[0];
+   lobby.close(player);lobby.open(player,'environment');
+   const panel=lobby.nodes.get(player.id);
+   assert([...panel.querySelectorAll('.expedition-mode strong')].map(label=>label.textContent).join(', ')==='Wildbound, Classic, The Wilds','Expedition displays the three requested choices');
+   assert(panel.querySelector('.expedition-final').getAttribute('aria-pressed')==='true','Wildbound is selected by default');
+  })()`);
+  await capture('expedition');
+  await run(`(()=>{
+   const {ctx,assert}=campNavQA,lobby=ctx.playableLobby,panel=lobby.nodes.get(ctx.game.players[0].id);
+   panel.querySelector('.expedition-classic').click();
+   lobby.positionPanels();
+   const modes=panel.querySelector('.expedition-modes').getBoundingClientRect(),boundless=panel.querySelector('.expedition-boundless').getBoundingClientRect(),gallery=panel.querySelector('.expedition-starting').getBoundingClientRect(),done=panel.querySelector('.expedition-accept').getBoundingClientRect();
+   assert(panel.classList.contains('is-classic')&&modes.bottom<boundless.top&&gallery.bottom<done.top,'Classic options and its map gallery fit beneath the three modes');
+  })()`);
+  await capture('expedition-classic');
+  await run(`(()=>{
+   const {ctx,assert}=campNavQA,lobby=ctx.playableLobby,player=ctx.game.players[0];
+   lobby.close(player);lobby.openBoardReadyMenu(player);
+   const menu=lobby.boardReadyNode;
+   assert(menu.querySelector('.board-ready-level strong').textContent==='Wildbound'&&menu.querySelectorAll('.board-ready-player').length===2,'Shared ready check shows Wildbound and both explorers');
+   assert(getComputedStyle(menu).borderImageSource.includes('settings-sign-v2.png')&&getComputedStyle(menu.querySelector('.board-ready-confirm')).backgroundImage.includes('accept-v1.png'),'Ready check uses the illustrated frame and confirm control');
+  })()`);
+  await capture('board-ready');
+  w.setContentSize(600,430);
+  await run(`(()=>{
+   const {ctx,assert}=campNavQA,lobby=ctx.playableLobby,menu=lobby.boardReadyNode;
+   for(let i=2;i<4;i++){const p=ctx.game.addPlayer('pad:'+i,'Explorer '+i),h=ctx.profiles.create(p.name);ctx.profiles.assign(p,h);}
+   lobby.keepSelectedPlayers();lobby.syncBoardReadyMenu();
+   menu.querySelector('.board-ready-back').scrollIntoView({block:'nearest'});
+   const frame=menu.getBoundingClientRect(),back=menu.querySelector('.board-ready-back').getBoundingClientRect();
+   assert(menu.querySelectorAll('.board-ready-player').length===4&&frame.bottom<=innerHeight&&back.bottom<=frame.bottom,'Four-player ready check keeps the back action reachable in a compact window');
+  })()`);
+  await capture('board-ready-compact');
   const checks=await w.webContents.executeJavaScript('campNavQA.checks');if(errors.length)throw Error(errors.join('\n'));fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({checks,rendererErrors:errors},null,2));console.log(JSON.stringify({checks:checks.length,rendererErrors:errors}));app.exit(0);
  }catch(e){console.error(e,errors);console.error(await w.webContents.executeJavaScript('JSON.stringify({active:document.activeElement.outerHTML.slice(0,500),owner:document.querySelector("#settings-dialog").dataset.ownerDevice})'));app.exit(1)}
 });

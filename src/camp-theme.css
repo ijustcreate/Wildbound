@@ -3,7 +3,7 @@
 :root{--camp-ink:#17130d;--camp-paper:#f4ddb0;--camp-edge:#80603b;--camp-gold:#ffb338;--camp-well:#2b241b;}
 body #pause-dialog,
 #hero-overlays .hero-panel,
-#lobby .lobby-player-panel,
+#lobby .lobby-player-panel:not(.dice-menu),
 body :is(#board-panel,#field-kit-dialog,#worlds-dialog,#info-dialog,#victory-results,#defeat-dialog){
   border-image:none!important;border:4px solid #251b12!important;outline:1px solid #ae7b3d;outline-offset:-6px;border-radius:8px!important;
   background:linear-gradient(120deg,#3b2918bb,#62412355),url('../assets/settings-wood.png') center/cover!important;
@@ -21,7 +21,7 @@ body #pause-dialog .pause-control-help{color:#e5d3af!important;}
 body #pause-dialog button,
 body #pause-dialog .pause-quick-options summary,
 #hero-overlays .hero-panel button,
-#lobby .lobby-player-panel button,
+#lobby .lobby-player-panel:not(.dice-menu) button,
 body :is(#field-kit-dialog,#worlds-dialog,#info-dialog,#victory-results,#defeat-dialog) button{
   border-image:none!important;border:2px solid #241c12!important;border-radius:5px!important;
   background:linear-gradient(110deg,#f7e3b5,#d9b478)!important;color:#2a2318!important;
@@ -33,13 +33,13 @@ body #pause-dialog #quit-button{color:#fff0cf!important;background:#30261b!impor
 body #pause-dialog button:is(.menu-focus,:focus-visible),
 body #pause-dialog summary:is(.menu-focus,:focus-visible),
 #hero-overlays .hero-panel button:is(.selected,:focus-visible),
-#lobby .lobby-player-panel button:is(.lobby-focus,:focus-visible),
+#lobby .lobby-player-panel:not(.dice-menu) button:is(.lobby-focus,:focus-visible),
 body :is(#field-kit-dialog,#worlds-dialog,#info-dialog,#victory-results,#defeat-dialog) button:is(.selected,.menu-focus,:focus-visible){
   outline:2px solid #ffdb72!important;outline-offset:1px;
   box-shadow:inset 0 0 0 1px #fff1c1,0 0 0 3px #ec8a18,0 0 10px #ffb32c88!important;
 }
 #hero-overlays .hero-panel :is(header,h2,h3,p,small,label,.storage-capacity,.coin-balance,.inventory-help,.storage-help,.equipment-slot-label),
-#lobby .lobby-player-panel :is(h2,h3,p,small,label),
+#lobby .lobby-player-panel:not(.dice-menu) :is(h2,h3,p,small,label),
 body :is(#field-kit-dialog,#worlds-dialog,#info-dialog,#victory-results,#defeat-dialog) :is(h2,h3,header,p,small,label){color:#fff0cf!important;}
 #hero-overlays .hero-panel :is(.equipment-window,.backpack-window,.storage-container,.field-card,.storage-section){
   background:linear-gradient(130deg,#30281e,#211c16)!important;border:1px solid #81613b!important;border-radius:5px;

@@ -14,7 +14,7 @@ import {captureFlooCompanions,releaseFlooCompanions} from './floo-companions.mjs
 import {wildHomesteadHearth} from './wild-homestead-layout.mjs';
 import {visitQuidditchPitch} from './quidditch-scene.mjs';
 import {QUIDDITCH_SHOP_PORTKEY_LOCAL} from './quidditch-layout.mjs';
-import {nearQuidditchKitMerchant,openQuidditchKitShop,quidditchKitMerchantActor} from './quidditch-team-shop.mjs';
+import {QUIDDITCH_TEAM_SHOP,nearQuidditchKitMerchant,openQuidditchKitShop,quidditchKitMerchantActor} from './quidditch-team-shop.mjs';
 import {FLOURISH_SPELLBOOK_STOCK,FIREBOLT_STOCK,MALKINS_WITCH_HAT_STOCK,FORTESCUE_ICE_CREAM_STOCK,syncWizardingShopStock} from './wizarding-shop-goods.mjs';
 import {isFortescueIceCream} from './fortescue-ice-cream.mjs';
 import {NOCTURNE_SPIDER_MERCHANT,nocturneSpiderPrompt,openNocturneSpiderMerchant,transferNocturneSpiderPurchase} from './nocturne-spider-merchant.mjs';
@@ -259,9 +259,14 @@ export function interactAlley(g,p){if(p.hp<=0||p.trainRide)return false;const t=
  t.alleyReturn={x:gate.x,y:gate.y+65};travel(g,'diagon',{x:8000,y:5560});return true;
 }
 export function nearbyAlleyShop(g,p){
- return inDiagon(g)&&!p.trainRide&&!inTwilightReality(g,p)?ALLEY_SHOPS.find(s=>s.id==='ollivanders'
-   ? ollivandersInCounterReach(s,p)
-   : shopServiceReach(s,p)):null;
+ return inDiagon(g)&&!p.trainRide&&!inTwilightReality(g,p)?ALLEY_SHOPS.find(s=>alleyCounterReach(s,p)):null;
+}
+const alleyCounterReach=(shop,p)=>shop.id==='ollivanders'?ollivandersInCounterReach(shop,p):shopServiceReach(shop,p);
+export function atAlleyCounter(g,p,id){
+ if(!inDiagon(g)||p.trainRide||inTwilightReality(g,p))return false;
+ if(id===QUIDDITCH_TEAM_SHOP)return nearQuidditchKitMerchant(portkeyShop,p);
+ const shop=ALLEY_SHOPS.find(s=>s.id===id);
+ return !!shop&&alleyCounterReach(shop,p);
 }
 const keeperLooks={
  flourish:{hair:'sidepart',hairColor:'#634c39',skin:'#d4af87',pants:'#4d4c3c'},

@@ -11,6 +11,8 @@ import {waterAt} from './environment.mjs';
 import {activeScoobyPet,dismissScooby,ensureScoobyPet,scoobyArrivalPoint,scoobyFollowPoint,scoobyIsSummoned,scoobyOrderTarget,scoobySnackDamage,tickScoobySnackSparkles} from './scooby-pet.mjs';
 import {samePirateCombatFloor} from './pirate-combat-floor.mjs';
 import {updateSwimSurface} from './swimming.mjs';
+import {hasCharmedFollower,summonedSlotOccupied} from './pet-limits.mjs';
+import {recallCompanion,tickPetRoster} from './pet-roster.mjs';
 
 export const TAMABLE_KINDS=['lion','wolf','bat','panther','tiger'];
 export const ADOPTABLE_SPIDER_KINDS=['spider','tarantula','jumping_spider'];
@@ -88,7 +90,7 @@ export function transferPreviewCompanions(original,preview,receipt){
 
 export function switchHunterCompanion(g,p,index){
  const reserve=companionReserve(p),pet=Number.isInteger(index)?restoreHunterPet(reserve[index]):null;
- if(!pet||p.controlledFollowerId)return false;
+ if(!pet||p.controlledFollowerId||(!p.hunterPet&&summonedSlotOccupied(g,p)))return false;
  reserve.splice(index,1);
  activateHunterCompanion(p,pet);
  recordPreviewCompanions(g,p);
@@ -118,7 +120,7 @@ export function nearestTamable(g,p){
 export function tamePet(g,p,target=nearestTamable(g,p)){
  if(!hasSetSkill(p,'tame_pet')){g.message('Equip all five Ranger pieces to use Tame.');return false;}
  if(p.hp<=0)return false;
- if(p.hunterPet){g.message('This hero already has a companion.');return false;}
+ if(summonedSlotOccupied(g,p)){g.message('This hero already has an active pet.');return false;}
  if(target?.ritualTiger&&target.wildTiger&&g.ghosts?.includes(target)){
   const d=p.room&&target.room===p.room?Math.hypot(target.roomX-p.roomX,target.roomY-p.roomY):!p.room&&!target.room?distance(p,target):Infinity;
   if(d>90){g.message('Get closer to the ghost tiger to tame it.');return false;}
@@ -200,6 +202,7 @@ function scoobyCombatStep(g,pet,distanceToTarget,dt){
  }
 }
 export function tickHunterPets(g,dt,inputs={},followTrain,updateWater=updateSwimSurface){
+ tickPetRoster(g);
  tickRitualPets(g,dt,followTrain);
  for(const p of g.players)for(const pet of [p.hunterPet,ensureScoobyPet(g,p)]){
   if(!pet)continue;
@@ -242,7 +245,7 @@ export function tickHunterPets(g,dt,inputs={},followTrain,updateWater=updateSwim
   if(p.room){if(pet.spiritGhost&&p.room==='temple-upper'){const tx=p.roomX-(p.faceX||0)*25,ty=p.roomY-(p.faceY||1)*10,dx=tx-(pet.roomX??tx),dy=ty-(pet.roomY??ty),d=Math.hypot(dx,dy)||1;pet.room=p.room;pet.moving=d>4;if(pet.moving){pet.roomX+=(dx/d)*Math.min(d,pet.speed*dt);pet.roomY+=(dy/d)*Math.min(d,pet.speed*dt);}}pet.moving=pet.spiritGhost?pet.moving:false;pet.pvpTarget=null;continue;}
   const moved=pet.ownerX===undefined?0:Math.hypot(p.x-pet.ownerX,p.y-pet.ownerY);
   pet.ownerIdle=moved>.1||p.attack>0||p.charge>0?0:(pet.ownerIdle||0)+dt;pet.ownerX=p.x;pet.ownerY=p.y;
-  if(distance(p,pet)>320){placeNearOwner(g,p,pet);pet.pvpTarget=null;}
+  recallCompanion(g,p,pet);
   const swimStart=scooby&&g.trainTest?{x:pet.x,y:pet.y}:null;
   const rival=g.players.find(q=>q.id===pet.pvpTarget);
   if(!g.pvp||!rival||rival.hp<=0||rival.room||distance(p,rival)>220||p.hp<=0)pet.pvpTarget=null;
@@ -274,8 +277,8 @@ export function tickHunterPets(g,dt,inputs={},followTrain,updateWater=updateSwim
   }else{
    if((g.time||0)-(pet.lastFight??-10)>5)pet.hp=Math.min(pet.maxHp,pet.hp+pet.maxHp*.01*dt);
    const idle=pet.ownerIdle>=30,face=Math.hypot(p.faceX||0,p.faceY||0)||1,fx=(p.faceX||0)/face,fy=(p.faceY??1)/face;
-   const paired=!!p.hunterPet&&scoobyIsSummoned(p),side=scooby&&paired?-20:20,behind=idle?24:42;
-   const trail=pet.kind==='bat'&&!paired?{x:p.x-fx*18+12,y:p.y-fy*18}:{x:p.x-fx*behind+fy*side,y:p.y-fy*behind-fx*side};
+   const behind=idle?24:42;
+   const trail=pet.kind==='bat'?{x:p.x-fx*18+12,y:p.y-fy*18}:{x:p.x-fx*behind+fy*20,y:p.y-fy*behind-fx*20};
    const spot=scooby?scoobyFollowPoint(g,p,pet,trail):trail;
    if(pet.kind==='bat'&&idle){
     pet.roostScan=(pet.roostScan||0)-dt;
@@ -310,6 +313,7 @@ export function tickRitualPets(g,dt,followTrain){
  for(const p of g.players){
   const equipment=p.controlMainLoadout?.equipment||p.equipment;
   if(![equipment?.hand1,equipment?.hand2].includes('ritual_dagger')||p.hp<=0){delete p.ritualPet;continue;}
+  if(!p.ritualPet&&hasCharmedFollower(g,p))continue;
   const pet=p.ritualPet??=Object.assign(restoreHunterPet({kind:'tiger',name:'Ghost Tiger',collar:p.color}),{id:g.nextId++,owner:p.id,spiritGhost:true,ritualPet:true,...(p.trainRide?{}:{x:p.x,y:p.y})});
   if(p.vehicleId&&p.vehicleId===g.trainTest?.voidSkiff?.id){Object.assign(pet,{skiffAboard:true,x:p.x,y:p.y});continue;}
   delete pet.skiffAboard;
@@ -326,7 +330,7 @@ export function tickRitualPets(g,dt,followTrain){
    if(foe&&pet.cooldown<=0){damageEnemy(foe,pet.damage,'spectral');pet.attack=.34;pet.cooldown=.85;}
    pet.state='hunt';pet.animationAction=pet.attack>0?'bite':null;continue;
   }
-  if(distance(p,pet)>240)placeNearOwner(g,p,pet);
+  recallCompanion(g,p,pet,{range:240});
   const target=g.enemies.filter(e=>e.hp>0&&!e.defeated&&e.faction!=='ally'&&e.faction!=='neutral'&&distance(p,e)<200&&(e.killedBy===p.id||e.id===p.ritualAttackerId)).sort((a,b)=>distance(pet,a)-distance(pet,b))[0];
   const grouped=p.hunterPet||scoobyIsSummoned(p),fx=p.faceX??0,fy=p.faceY??1,facing=Math.hypot(fx,fy)||1;
   const trail=grouped?{x:p.x-fx*80/facing,y:p.y-fy*80/facing}:{x:p.x-(p.faceX||0)*40,y:p.y-(p.faceY||1)*40};

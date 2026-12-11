@@ -3,7 +3,6 @@
 /* Fixed action rail; help expands on request. Notifications have their own lane. */
 body[data-screen="lobby"] .lobby-world>#roster{top:4px;left:12px;right:12px;z-index:2}
 body[data-screen="lobby"] .lobby-panels{z-index:3}
-body[data-screen="lobby"] .lobby-pets{top:auto;bottom:12px}
 #play{--hud-edge:12px;--hud-icon-size:34px;--hud-icon-gap:6px;}
 body[data-screen="play"] .game-top-right{position:fixed;right:calc(max(var(--play-map-right-space,0px),4px) + 8px);bottom:var(--hud-edge);gap:var(--hud-icon-gap);min-height:var(--hud-icon-size);z-index:14}
 body[data-screen="play"] .game-top-right :is(button,#threat-label){box-sizing:border-box;min-height:var(--hud-icon-size);display:flex;align-items:center;padding:6px 8px}
