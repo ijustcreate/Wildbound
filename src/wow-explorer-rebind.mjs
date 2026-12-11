@@ -1,3 +1,4 @@
+import {solveTwoBone} from './ik.mjs';
 import donor from './oathless-captain-data.mjs';
 
 // A separate review rig: source animation directions, contacts and timing,
@@ -38,6 +39,20 @@ export function rebindWoWPose(source,art){
  return points;
 }
 
+// A deep donor lunge folds the short sprite into the rear shin. Keep the
+// ankle contacts, but take some compression out of the hips and solve both
+// knees toward the toes. Preserve the timing and the reach of the swing.
+function fitExplorerSlash(p){
+ const lift=Math.max(0,18-p.pelvis[2])*.68;
+ for(const [id,v] of Object.entries(p))if(!/^(knee|foot|toe)/.test(id))v[2]+=lift;
+ for(const side of ['L','R']){
+  const hip=p['hip'+side],knee=p['knee'+side],foot=p['foot'+side];
+  const pole=add(hip,[side==='L'?-.24:.24,1,0]);
+  const lengths=[Math.hypot(...sub(sub(hip,[0,0,lift]),knee)),Math.hypot(...sub(knee,foot))];
+  p['knee'+side]=solveTwoBone(hip,pole,foot,foot,lengths).mid;
+ }
+}
+
 export function createWoWExplorerRebind(art){
  const model=structuredClone(art),restSource=Object.fromEntries(Object.entries(donor.joints).map(([id,j])=>[id,j.position]));
  const rest=rebindWoWPose(restSource,art);
@@ -52,6 +67,7 @@ export function createWoWExplorerRebind(art){
   const keys=sourceClip.keys.map(key=>{
    const source=Object.fromEntries(Object.entries(donor.joints).map(([id,j])=>[id,add(j.position,key.joints[id]||[0,0,0])]));
    const p=rebindWoWPose(source,art);
+   if(action==='slash')fitExplorerSlash(p);
    return {frame:key.frame,joints:Object.fromEntries(Object.keys(rest).map(id=>[id,sub(p[id],rest[id])]))};
   });
   const bootRoll=keys.map(key=>Object.fromEntries(['L','R'].map(side=>{
@@ -61,6 +77,6 @@ export function createWoWExplorerRebind(art){
   })));
   model.clips[action]={length:sourceClip.length,fps:sourceClip.fps,loop:sourceClip.loop,keys,bootRoll};
  }
- model.wowRebound.provenance={model:1000764,skeleton:2137789,sourceSha256:donor.provenance.sourceSha256,method:'Parent-relative donor vectors; wider hip sockets with rigid leg offsets and original root motion; no IK, gait rewrite, arm lowering, stride shortening, or added squash/stretch.'};
+ model.wowRebound.provenance={model:1000764,skeleton:2137789,sourceSha256:donor.provenance.sourceSha256,method:'Parent-relative donor vectors; wider hip sockets with rigid leg offsets and original root motion; two-bone slash stance; no gait rewrite, arm lowering, stride shortening, or added squash/stretch.'};
  return model;
 }

@@ -88,12 +88,12 @@ export function drawNativeLeg(c,points,side,d,color,project=projectPoint){
   segment(c,knee,foot,3.9,d,color,project);
   return true;
 }
-export function drawNativeTorso(c,points,d,color,skin,stripe,project=projectPoint){
+export function drawNativeTorso(c,points,d,color,skin,stripe,project=projectPoint,minHalfWidth=0){
   const view=(Math.round(d)%8+8)%8;
   // Let the collar support the jaw instead of exposing a narrow skin post.
   segment(c,points.chest,mix(points.chest,points.head,.64),3.8,d,skin,project);
   const projected=Object.fromEntries(['chest','pelvis','shoulderL','shoulderR'].map(key=>[key,project(points[key],d)]));
-  const frame=humanoidChestFrame(projected,d),{width:half,point:at}=frame;
+  const frame=humanoidChestFrame(projected,d),half=Math.max(minHalfWidth,frame.width),at=frame.point;
   const mat=material(color),end=Math.max(4,frame.length),waist=half*.74;
   const poly=(pairs,fill)=>pixelPolygon(c,pairs.map(([along,cross])=>{const [x,y]=at(along,cross);return {x,y};}),fill);
   poly([[-1.65,-half+.9],[-1.65,half-.9],[.2,half],[2.5,half-.25],[end+1,waist],[end+1,-waist],[2.5,-half+.25],[.2,-half]],mat.shade);

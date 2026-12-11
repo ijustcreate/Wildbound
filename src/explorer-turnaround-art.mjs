@@ -52,14 +52,15 @@ function extend(a,b,before=0,after=0){
   return [{x:a.x-x*before,y:a.y-y*before},{x:b.x+x*after,y:b.y+y*after}];
 }
 
-export function drawTurnaroundTorso(c,p,d,skin,{coat,torsoDepthScale=1,profileChest=1},visualDirection=d){
+export function drawTurnaroundTorso(c,p,d,skin,{coat,torsoDepthScale=1,profileChest=1,minChestSpan=0},visualDirection=d){
   const rear=d>=3&&d<=5,profile=d===2||d===6;
   const yaw=Math.sin(visualDirection*Math.PI/4),frame=axis(p.chest,p.pelvis);
   const shoulderDX=p.shoulderR.x-p.shoulderL.x,shoulderDY=p.shoulderR.y-p.shoulderL.y;
   const shoulderWidth=shoulderDX*frame.uy-shoulderDY*frame.ux;
   const contourWidth=Math.hypot(shoulderWidth,6.4*EXPLORER_BODY_WIDTH*yaw*torsoDepthScale)+.76*EXPLORER_BODY_WIDTH;
   // In a twisting profile, the projected shoulder span already includes depth.
-  const span=profile&&profileChest!==1?Math.min(contourWidth,11.2):contourWidth;
+  // When the shoulders turn edge-on the rib cage still has depth.
+  const span=profileChest===1?contourWidth:profile?Math.min(contourWidth,11.2):Math.max(minChestSpan,contourWidth);
   const width=span*(profile?13/12*profileChest:18/16)*(torsoDepthScale>1?1.09:1);
   const tones=explorerSkin(skin),neck=axis(p.chest,p.head);
   band(c,neck,-.28,Math.max(2,neck.length-3.9),1.5*EXPLORER_BODY_WIDTH,1.4*EXPLORER_BODY_WIDTH,tones.ink);

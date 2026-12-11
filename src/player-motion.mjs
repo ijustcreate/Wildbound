@@ -974,7 +974,8 @@ export function playerGaitBootRoll(actor,time,model,direction,joint){
   const a=roll[i]?.[joint]??0,b=roll[(i+1)%roll.length]?.[joint]??0;
   return a+(b-a)*(f-i);
  };
- const next=sample(current,playerFrame(actor,time,model,action));
+ let next=sample(current,playerFrame(actor,time,model,action));
+ if(model.wowRebound&&action==='slash')next=Math.max(-20,Math.min(20,next));
  const from=transition?sample(previous,transition.frame):next;
  const w=transition?.weight??1,t=w*w*(3-2*w);
  return (from+(next-from)*t)*Math.sin(direction*Math.PI/4);
@@ -1312,7 +1313,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     });
   let baseMaterials=turnaround&&!actor.appearance?humanoidBaseMaterials(pal):
     baseArt&&!approvedExplorer?humanoidBaseMaterials(pal,look?.shoes):turnaround?humanoidBaseMaterials():undefined;
-  if(model.wowRebound&&baseMaterials)baseMaterials={...baseMaterials,armWidthScale:model.wowRebound.armArt,torsoDepthScale:model.wowRebound.torsoDepth,bootAnchorOffset:-2.04,legWidth:model.wowRebound.legWidth,profileChest:model.wowRebound.profileChest,hipPanel:true};
+  if(model.wowRebound&&baseMaterials)baseMaterials={...baseMaterials,armWidthScale:model.wowRebound.armArt,torsoDepthScale:model.wowRebound.torsoDepth,bootAnchorOffset:-2.04,legWidth:model.wowRebound.legWidth,profileChest:model.wowRebound.profileChest,minChestSpan:playerAction(actor)==='slash'?8.3:0,hipPanel:true};
   const paintArm=turnaround?drawTurnaroundArm:drawDefaultExplorerArm;
   const paintBoot=turnaround?drawTurnaroundBoot:drawDefaultExplorerBoot;
   const paintLeg=turnaround?drawTurnaroundLeg:drawDefaultExplorerLeg;
@@ -1337,7 +1338,8 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     positions={...positions,chest};
     p.chest=project(chest,visualDirection??d);
   }
-  const headTilt=()=>Math.atan2(p.head.x-neckBase.x,neckBase.y-p.head.y)*
+  const clearFace=model.wowRebound&&['slash','land'].includes(playerAction(actor));
+  const headTilt=()=>(clearFace ? .45 : 1)*Math.atan2(p.head.x-neckBase.x,neckBase.y-p.head.y)*
     (model.wowRebound?.profileChest&&(headDirection===2||headDirection===6)?.12:1);
   const paintHair=(head,direction,pass)=>{
     const frame=playerFrame(actor,time,model),action=playerAction(actor);
@@ -2001,7 +2003,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
           const hood=gear.head&&['hood','warlock','ghost','reaper','banshee'].includes(headwearStyle(gear.head,ITEMS[gear.head]||{}));
           const cowl=hood&&back&&!model.wearables?.[gear.head]?.[d]?gearPalette(gear.head,cosmetics.dye).dark:null;
           if(defaultCoat&&!cowl)drawDefaultExplorerTorso(c,p,d,pal.head,baseMaterials,look?.shirtStripe,visualDirection??d);
-          else drawNativeTorso(c,positions,visualDirection??d,color,cowl||pal.head,actor.appearance?.shirtStripe,project);
+          else drawNativeTorso(c,positions,visualDirection??d,color,cowl||pal.head,actor.appearance?.shirtStripe,project,baseMaterials?.minChestSpan?5:0);
         }
         else if(sculpted){
           const covered=gear.head&&back&&!model.wearables?.[gear.head]?.[d]&&['hood','warlock','ghost','reaper','banshee'].includes(headwearStyle(gear.head,ITEMS[gear.head]||{}));
@@ -2245,7 +2247,11 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
   );
   // Older saved orders predate the separate skull layer. The base must remain
   // beneath the hair/expression layer when those orders are extended on load.
-  queue.at(-1).attachmentOrder={anchors:['Body and pelvis'],behind:false};
+  // Paint the entire skull above the near sleeve in compressed poses.
+  // Forearms and carried objects retain their own depth ordering.
+  queue.at(-1).attachmentOrder={anchors:clearFace
+    ? ['Body and pelvis','Upper arm L','Upper arm R','Arm L','Arm R']
+    : ['Body and pelvis'],behind:false};
   }
   add(
     p.head.depth + 0.15,

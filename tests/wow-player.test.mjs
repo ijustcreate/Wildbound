@@ -48,3 +48,16 @@ test('idle stays seated at the collar for every height and both transition direc
   }
  }
 });
+
+test('slash keeps the knee between hip and ankle through the full lunge',()=>{
+ replacePlayerMotion(defaultNativePlayerMotion());
+ const actor={device:0,animationAction:'slash'};
+ for(let playerFrame=0;playerFrame<playerModelFor(actor).clips.slash.length;playerFrame+=.25){
+  const pose=playerPose({...actor,playerFrame},0);
+  for(const side of ['L','R']){
+   const [hip,knee,foot]=['hip','knee','foot'].map(k=>pose[k+side]);
+   assert.ok(hip[2]-knee[2]>3&&knee[2]-foot[2]>3);
+   assert.ok(knee[1]>(hip[1]+foot[1])/2);
+  }
+ }
+});
