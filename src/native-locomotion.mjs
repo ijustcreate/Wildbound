@@ -5,7 +5,7 @@ const add=(a,b)=>a.map((v,i)=>v+b[i]);
 export const NATIVE_STRIDE={walk:28,run:56};
 const canonical=value=>JSON.stringify(value,(_key,item)=>item&&typeof item==='object'&&!Array.isArray(item)?Object.fromEntries(Object.entries(item).sort(([a],[b])=>a.localeCompare(b))):item);
 
-function clipFingerprint(clip){
+export function clipFingerprint(clip){
  if(!clip)return '';
  let hash=2166136261;
  for(const char of canonical(clip))hash=Math.imul(hash^char.charCodeAt(0),16777619);

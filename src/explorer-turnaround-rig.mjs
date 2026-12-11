@@ -92,8 +92,10 @@ export function createExplorerTurnaround(base,{stockClips=base.clips,preserveArt
     const gait=action==='walk'||action==='run';
     const stockGait=gait&&sameClip(clip,stockClips[action]);
     const uprightWalk=stockGait&&action==='walk';
-    const stepRatio=strideRatio*(uprightWalk?.90:1);
+    const compactRun=stockGait&&action==='run';
+    const stepRatio=strideRatio*(uprightWalk?.90:compactRun?.86:1);
     const transfer=retargetHumanoidClip(base,rig,clip);
+    if(stockGait)transfer.bootRoll=[];
     if(gait&&Number.isFinite(clip.stride))transfer.stride=clip.stride*stepRatio;
     transfer.keys=transfer.keys.map((key,i)=>{
       const old=clip.keys[i];
@@ -112,25 +114,44 @@ export function createExplorerTurnaround(base,{stockClips=base.clips,preserveArt
         let lowerBody=0;
         for(const id of ankleIds){
           const delta=old.joints[id]||[0,0,0],side=id.at(-1);
-          const foot=pose[id]=add(rig.joints[id].position,delta.map((v,axis)=>v*(axis===2?strideRatio:stepRatio)));
+          const liftRatio=compactRun?.72:1;
+          const foot=pose[id]=add(rig.joints[id].position,delta.map((v,axis)=>v*(axis===2?strideRatio*liftRatio:stepRatio)));
           const [dx,dy,dz]=sub(pose['hip'+side],foot);
           const maxRise=Math.sqrt(Math.max(0,chainSize(rig,side)**2-dx*dx-dy*dy));
           lowerBody=Math.max(lowerBody,dz-maxRise+.02);
         }
         for(const id of Object.keys(pose))if(!ankleIds.includes(id))pose[id][2]-=lowerBody;
+        if(stockGait)for(const id of ankleIds){
+          const side=id.at(-1),hip=pose['hip'+side],ankle=pose[id];
+          // Aim the knee forward from the hip-to-ankle line. The imported
+          // lateral knee offsets make the trousers wobble in the turn.
+          const pole=hip.map((v,axis)=>(v+ankle[axis])/2);
+          pole[1]+=1;
+          pose['knee'+side]=pole;
+        }
       }
       if(stockGait)lowerGaitArms(rig,pose,action);
       applyIK(rig,pose,clip.ikDisabled||[]);
-      const angles=structuredClone(old.angles);
+      const angles=structuredClone(old.angles),roll={};
       if(gait){
         for(let d=0;d<8;d++)for(const id of ankleIds){
           const view=angles?.[d];
           if(!Number.isFinite(view?.[id]))continue;
           const knee='knee'+id.at(-1);
           const original=(name)=>add(base.joints[name].position,old.joints[name]||[0,0,0]);
-          view[id]=wrapAngle(view[id]+shinPitch(original(id),original(knee),d,.5)-shinPitch(pose[id],pose[knee],d,.2));
+          let pitch=view[id]+shinPitch(original(id),original(knee),d,.5);
+          if(stockGait){
+            // Keep the planted sole flat and allow a small toe roll in swing.
+            // The donor folds the toe nearly vertical on the compact boot.
+            const clearance=Math.min(1,Math.max(0,(pose[id][2]-rig.joints[id].position[2])/.7));
+            const maxRoll=compactRun?25:18;
+            pitch=Math.max(-maxRoll,Math.min(maxRoll,wrapAngle(pitch)))*clearance;
+            if(d===2)roll[id]=pitch;
+          }
+          view[id]=wrapAngle(pitch-shinPitch(pose[id],pose[knee],d,.2));
         }
       }
+      if(stockGait)transfer.bootRoll[key.frame]=roll;
       return {...old,...(angles?{angles}:{}),joints:Object.fromEntries(Object.entries(pose).map(([id,pos])=>[id,sub(pos,rig.joints[id].position)]))};
     });
     rig.clips[action]=transfer;

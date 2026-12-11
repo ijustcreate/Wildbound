@@ -216,28 +216,8 @@ export function drawTurnaroundEars(c,p,d,skin,visible,face){
     (pen,points,isVisible)=>paintTurnaroundEars(pen,points,d,skin,isVisible,face));
 }
 
-// Narrow caps stretch to the new temples. High cuts and long napes keep
-// their characteristic volume, while the hair and face share one pivot.
-const hairFits={
-  crop:[1.03,1.04,0],bob:[1.02,1.07,-.17],long:[1.02,1.03,-.2],
-  ponytail:[1.17,1.06,-.25],mohawk:[1.04,.99,-.1],curls:[.98,1.03,0],
-  sidepart:[1.11,1.07,-.15],undercut:[1.12,1.04,-.16],pixie:[1.11,1.03,-.25],
-  waves:[1.01,1.03,-.1],afro:[.99,.97,0],braids:[1.11,1.04,-.25],
-  locs:[1.04,1.04,-.12],topknot:[1.10,1.02,-.22],twinbraids:[1.1,1.04,-.22],
-  sideponytail:[1.1,1.04,-.22],shag:[1.05,1.05,-.1],spikes:[1.04,1.02,-.14],
-  orchard_braid:[1.08,1.02,-.25],fiddler_curls:[.99,1.02,-.1],salt_ringlets:[1.01,.97,-.08],
-  pilot_coil:[1.09,1.02,-.19],netmaker_plait:[1.07,1.04,-.21],marsh_sweep:[1.03,1.03,-.13],
-};
 export function drawFittedExplorerHair(c,h,look,d,frame,action,pass){
-  if(!look.hair||look.hair==='none')return;
-  if(!c.translate||!c.scale)return drawNativeHair(c,h,look,d,frame,action,pass);
-  const [width,height,lift]=hairFits[look.hair]||hairFits.crop;
-  c.save();
-  c.translate(h.x,h.y+lift);
-  c.scale(width,height);
-  c.translate(-h.x,-h.y);
-  try{drawNativeHair(c,h,look.hair==='curls'?{...look,explorerHairFinish:true}:look,d,frame,action,pass);}
-  finally{c.restore();}
+  return drawNativeHair(c,h,{...look,explorerHairFinish:true},d,frame,action,pass);
 }
 function paintTurnaroundCrop(c,h,d,color){
   const tones=hairPalette(color);

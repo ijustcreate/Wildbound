@@ -3,7 +3,7 @@ import {breaststrokeNativePlayer,widenHumanoidStance} from './humanoid-chat-upda
 import {buildCombatPass} from './combat-animation.mjs';
 import {applyIK} from './ik.mjs';
 import {refineNativeSword} from './sword-feel.mjs';
-import {refineNativeLocomotion} from './native-locomotion.mjs';
+import {clipFingerprint,refineNativeLocomotion} from './native-locomotion.mjs';
 import {refineNativeJumpPolish,isSharedBaseJump} from './native-jump-polish.mjs';
 import {wrapAngle} from './joint-angles.mjs';
 
@@ -136,7 +136,11 @@ function upgradeNativeHumanoidBase(model,shipping) {
   // Exact generation-4 shipping keys before the walking-plane IK correction.
   // Recognize that known version, rather than treating its old knee poles as custom art.
   combatShippingLegacy??=buildCombatPass(shipping,(m,p)=>applyIK(m,p,[],{walkingPlane:false}));
-  const shippingClip=(name,clip)=>same(clip,shipping.clips[name])||same(clip,combatShipping.clips[name])||same(clip,combatShippingLegacy.clips[name]);
+  // The shared generation-4 gaits were exported with Node's IK results.
+  // Browser trig can differ in the last digit when recreating those keys.
+  const archivedGait={walk:'2623553c',run:'713d796f'};
+  const shippingClip=(name,clip)=>(archivedGait[name]&&clipFingerprint(clip)===archivedGait[name])||
+    same(clip,shipping.clips[name])||same(clip,combatShipping.clips[name])||same(clip,combatShippingLegacy.clips[name]);
   const points={};
   const visit=n=>{
     if(points[n])return points[n];

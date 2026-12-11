@@ -910,6 +910,29 @@ export function playerJointAngle(actor,time,model,d,joint){
  }
  return angle;
 }
+
+// Stock compact gaits author the sole roll in ground space. Applying a
+// frame's shin-relative correction to a blended or turning leg can turn
+// the boot past vertical even when the knee is bending forward.
+export function playerGaitBootRoll(actor,time,model,direction,joint){
+ if(!model.explorerTurnaround||actor.angleRestOnly)return null;
+ const action=playerAction(actor),transition=actor.locomotionTransition;
+ const current=model.clips[action]?.bootRoll,previous=model.clips[transition?.action]?.bootRoll;
+ if(!current&&!previous||!current&&action!=='idle'||transition&&!previous&&transition.action!=='idle')return null;
+ const d=facingBucket(direction);
+ if(Object.hasOwn(model.jointAngles?.[d]||{},joint))return null;
+ if(playerLayers(actor,time,model).some(layer=>layer.joints.includes(joint)||layer.joints.includes('knee'+joint.at(-1))))return null;
+ const sample=(roll,frame)=>{
+  if(!roll?.length)return 0;
+  const f=((frame%roll.length)+roll.length)%roll.length,i=Math.floor(f);
+  const a=roll[i]?.[joint]??0,b=roll[(i+1)%roll.length]?.[joint]??0;
+  return a+(b-a)*(f-i);
+ };
+ const next=sample(current,playerFrame(actor,time,model,action));
+ const from=transition?sample(previous,transition.frame):next;
+ const w=transition?.weight??1,t=w*w*(3-2*w);
+ return (from+(next-from)*t)*Math.sin(direction*Math.PI/4);
+}
 // Use the finer face grid for humanoids and the original grid for other rigs.
 export function ellipse(c, x, y, rx, ry, color) {
   c.fillStyle = color;
@@ -1143,8 +1166,8 @@ export function drawPlayer(
   if(actor.glaiveInFlight)for(const slot of ['hand1','hand2'])if(gear[slot]==='glaive')gear[slot]=null;
   const propAction=model.artGeneration===3?playerAction(actor):null;
   if(['chicken_hold','chicken_throw','mine','woodcut','carry','pickup','found_unique','swim','sleep','death','get_up'].includes(propAction)){gear.hand1=null;gear.hand2=null;}
-  const rotateJoint = (joint,anchor,paint) => {
-    const angle=playerJointAngle(actor,time,model,d,joint);
+  const rotateJoint = (joint,anchor,paint,absoluteAngle) => {
+    const angle=absoluteAngle??playerJointAngle(actor,time,model,d,joint);
     if(!angle)return paint();
     c.save();c.translate(anchor.x,anchor.y);c.rotate(angle*Math.PI/180);c.translate(-anchor.x,-anchor.y);
     try {paint();} finally {c.restore();}
@@ -1451,7 +1474,9 @@ export function drawPlayer(
           ],
           d,
         );
-        const bootKnee=turnaround&&!gear.feet&&playerAction(actor)==='idle'?{x:foot.x,y:knee.y}:knee;
+        const bootRoll=playerGaitBootRoll(actor,time,model,visualDirection??d,'foot'+side);
+        const bootKnee=bootRoll!==null?{x:foot.x,y:foot.y-1}:
+          turnaround&&!gear.feet&&playerAction(actor)==='idle'?{x:foot.x,y:knee.y}:knee;
         withBootPose(c,foot,bootKnee,()=>rotateJoint('foot'+side,foot,()=>{
         if(baseArt&&!gear.feet){
           paintBoot(c,foot,toe,legDepthBySide[side]>=legDepthBySide[side==='L'?'R':'L']-.6,baseMaterials);
@@ -1483,7 +1508,7 @@ export function drawPlayer(
             if(gear.feet==='skeleton_feet'){limb(c,foot,toe,2,BONE_PALETTE.headShade);pixel(toe.x-1,toe.y-1,3,1,BONE_PALETTE.head);}
             else fittedGear(c,gear.feet,foot,d,side,cosmetics.dye);
           });
-        }),!!model.wearables?.[gear.feet]?.[d]?.pixels?.some(Boolean));
+        },bootRoll),!!model.wearables?.[gear.feet]?.[d]?.pixels?.some(Boolean));
       },
       "Leg " + side,
       ["pelvis","hip"+side,"knee"+side,"foot"+side,"toe"+side],

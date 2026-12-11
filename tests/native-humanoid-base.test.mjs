@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {defaultNativePlayerMotion,upgradePlayerToNative,validatePlayerMotion,poseAt,playerPose} from '../src/player-motion.mjs';
+import {defaultNativePlayerMotion,upgradePlayerToNative,validatePlayerMotion,poseAt,playerPose,playerGaitBootRoll} from '../src/player-motion.mjs';
 import {completeHumanoidActions} from '../src/native-humanoid-base.mjs';
 import {createExplorerTurnaround} from '../src/explorer-turnaround-rig.mjs';
 import {BRINEBELL_RIGS} from '../src/brinebell-rigs.mjs';
@@ -103,4 +103,27 @@ test('Brinebell humanoids inherit the upright walk and keep their named trade mo
   assert.ok(poseAt(data,'walk',2).pelvis[2]>=data.joints.pelvis.position[2]-.4,data.name);
   assert.ok(Object.keys(data.clips).length>Object.keys(defaultNativePlayerMotion().clips).length,data.name);
  }
+});
+
+test('stock gaits and transitions keep knees forward and boots within anatomical roll',()=>{
+ const study=createExplorerTurnaround(defaultNativePlayerMotion());
+ const sample=(action,frame,transition)=>{
+  const actor={hp:100,moving:action!=='idle',walking:action==='walk',playerFrame:frame,equipment:{},locomotionTransition:transition};
+  const pose=playerPose(actor,0,study);
+  for(const side of ['L','R']){
+   const [hip,knee,ankle]=['hip','knee','foot'].map(name=>pose[name+side]);
+   const ratio=(knee[2]-hip[2])/(ankle[2]-hip[2]);
+   assert.ok(knee[1]>hip[1]+ratio*(ankle[1]-hip[1]),'knee stays forward at '+action+' '+frame);
+   if(!transition)assert.ok(Math.abs(knee[0]-hip[0]-ratio*(ankle[0]-hip[0]))<.12,'knee stays in the walking plane at '+frame);
+   const planted=!transition&&ankle[2]-study.joints['foot'+side].position[2]<.03;
+   for(let direction=0;direction<8;direction+=.5){
+    const boot=playerGaitBootRoll(actor,0,study,direction,'foot'+side);
+    assert.ok(Number.isFinite(boot)&&Math.abs(boot)<=(planted?4:25),`boot roll ${boot} at ${action} ${frame}, view ${direction}`);
+   }
+  }
+ };
+ for(const action of ['walk','run'])for(let frame=0;frame<=study.clips[action].length;frame+=.125)sample(action,frame);
+ for(const [from,to] of [['idle','walk'],['walk','idle'],['run','walk'],['walk','run'],['idle','run'],['run','idle']])
+  for(const weight of [.2,.5,.8])for(let frame=0;frame<study.clips[to].length;frame++)
+   for(let previous=0;previous<study.clips[from].length;previous+=3)sample(to,frame,{action:from,frame:previous,weight});
 });
