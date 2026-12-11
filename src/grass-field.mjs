@@ -46,6 +46,7 @@ void main(){
  bool cut=patchProperties.r>.25;
  if(cut){if(foreground||ear)return;height=4.+hash21(root)*3.;}
  float pressure=0.,push=0.,inFront=0.,contact=0.;
+ vec2 trailLean=vec2(0.);
  for(int i=0;i<actorCount;i++){
   vec2 delta=root-actors[i].xy;float radius=actors[i].w,d2=dot(delta,delta);
   if(wheat&&actors[i].z>0.){
@@ -54,14 +55,15 @@ void main(){
   }
   if(d2>radius*radius)continue;
   float d=sqrt(d2),weight=1.-smoothstep(wheat?10.:3.,radius,d);
-  pressure=max(pressure,weight);push+=delta.x/max(4.,d)*weight;
+  pressure=max(pressure,weight);push+=delta.x/max(4.,d)*weight*(wheat&&actors[i].z>1.5?.42:1.);
   if(wheat)contact=max(contact,(1.-smoothstep(5.,21.,d))*.15);
   if(!wheat&&actors[i].z>0.&&abs(delta.x)<12.&&delta.y>=0.&&delta.y<12.)inFront=1.;
  }
  vec2 wakeUV=(root-wakeOrigin)/wakeSpan;
  if(all(greaterThanEqual(wakeUV,vec2(0.)))&&all(lessThan(wakeUV,vec2(1.)))){
-  vec2 wake=texture(wakeField,wakeUV).rg;
+  vec4 wake=texture(wakeField,wakeUV);
   pressure=max(pressure,wake.r);push+= (wake.g*2.-1.)*wake.r;
+  if(wheat)trailLean=(wake.ba-vec2(128./255.))*2.;
  }
  float wave=vegetationWind(root,time,windStrength);
  float curve=variation.x+wave*height*(wheat?.33:.28)+clamp(push,-1.2,1.2)*height*(wheat?.72:1.2);
@@ -76,7 +78,7 @@ void main(){
    if(!cut)t*=lavender?.62:.75;
   }
  }
- vec2 p=root+vec2(curve*t*t+segment.x*width,-height*t*(1.-pressure*(wheat?.63:.55)));
+ vec2 p=root+vec2(curve*t*t+segment.x*width,-height*t*(1.-pressure*(wheat?.63:.55)))+trailLean*height*t*t*vec2(.73,.53);
  p=floor(p*0.5)*2.;
  vec2 screen=(p-camera)*zoom;
  gl_Position=vec4(screen.x/(view.x*.5),-screen.y/(view.y*.5),0.,1.);
@@ -289,7 +291,7 @@ export class GrassFieldRenderer{
   gl.uniform1f(u.shadowRealm,env==='shadow'?1:0);
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.wakeTexture);gl.uniform1i(u.wakeField,1);
   const actors=this.actorUniforms??=new Float32Array(32);
-  for(const [i,a]of active.entries())actors.set([a.x,a.y+(wheatOnly?0:a.realmGrassActor?0:a.kind?14:1),wheatOnly&&(a.ghost||a.spiritGhost)?0:1,a.kind?26:36],i*4);
+  for(const [i,a]of active.entries())actors.set([a.x,a.y+(wheatOnly?0:a.realmGrassActor?0:a.kind?14:1),wheatOnly&&(a.ghost||a.spiritGhost)?0:a.reedSharkField?2:1,a.reedSharkField?23:a.kind?26:36],i*4);
   gl.uniform1i(u.actorCount,active.length);
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.stateTexture);gl.uniform1i(u.patchStates,0);gl.uniform4fv(u.actors,actors);
   if(foreground){

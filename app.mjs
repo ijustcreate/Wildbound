@@ -37,6 +37,7 @@ import { creatureCue } from './src/sound-bank.mjs';
 import { openCharacterGallery } from "./src/character-gallery.mjs";
 import { controlLabels, KEYS, PAD_NAMES, DEFAULT_MAPPING, KEYBOARD_ACTION_CODES, normalizeMapping, serializeMapping, renderPlayerMappings, controllerFamily, controllerMenuButtons, controllerButtonNames, CONTROLLER_NAMES, vehiclePadInput, lobbyPadInput, isDpadButton, trainCabButtons, trainCabThrottleY } from "./src/controls.mjs";
 import { mountTouchControls } from "./src/touch-controls.mjs";
+import { mountWebUpdate } from "./src/web-update.mjs";
 import {observatoryPartnerCanMove,placeObservatoryOverlay} from './src/observatory-ui.mjs';
 import {minimapTravelPoint,syncPlayMapOffset} from './src/play-map-layout.mjs';
 import {inTwilightReality} from './src/twilight-reality.mjs';
@@ -125,6 +126,10 @@ const heroRoot = document.createElement("div");
 heroRoot.id = "hero-overlays";
 document.getElementById("play").append(heroRoot);
 const heroUI = new HeroUI(heroRoot);
+heroUI.onLobbyStorage=p=>{
+  const member=playableLobby?.state.members.get(p.id);
+  if(member)member.storagePortalRequested=true;
+};
 const $ = (id) => document.getElementById(id);
 const assets = new Assets();
 const lobbyAnimator = new Animator(assets);
@@ -1855,12 +1860,29 @@ const campSettings=mountCampSettings($('settings-dialog'),{mapping,defaults:DEFA
   onMapping:()=>{localStorage.setItem('wildbound-mapping',serializeMapping(mapping));for(const input of document.querySelectorAll('[data-mapping]'))input.value=mapping[input.dataset.mapping];renderPlayerMappings($('player-mappings'),game,mapping);},
   promptsChanged:()=>renderPlayerMappings($('player-mappings'),game,mapping)});
 mountWebFeedback(() => screen);
+mountWebUpdate({ panel: $("web-update"), save: () => flushProgress() });
 const touchControls = mountTouchControls({
   option: $('touch-input-option'),
   join: () => joinLobbyDevice('keyboard'),
   pause: () => pause(undefined, 'keyboard'),
   settings: () => { openSettings('keyboard'); selectSettingsTab('controls'); focusSettingsPanel(); },
 });
+const webLandscape=window.desktop?null:matchMedia('(orientation: landscape)');
+if(webLandscape){
+  const map=$('web-map-dialog'),rotate=$('web-rotate');
+  document.body.classList.toggle('portrait-web-game',!webLandscape.matches);
+  $('web-map-button').onclick=()=>{if(!webLandscape.matches&&!document.querySelector('dialog[open]'))map.showModal();};
+  const syncOrientation=()=>{
+    rotate.hidden=true;
+    document.body.classList.toggle('portrait-web-game',!webLandscape.matches);
+    document.body.classList.remove('web-landscape-blocked');
+    if(webLandscape.matches&&map.open)map.close();
+    keys.clear();
+    touchControls?.reset();
+  };
+  webLandscape.addEventListener('change',syncOrientation);
+  syncOrientation();
+}
 window.addEventListener("keydown", (e) => {
   const modal = [...document.querySelectorAll('dialog[open]')].at(-1);
   if(minimapCheatUnlocked&&screen==='play'&&!paused&&!modal&&!liveEditor.active&&rooms.role!=='client'&&
@@ -2612,6 +2634,7 @@ function frame(now) {
   const dt = Math.min(elapsed, 0.05);
   if(document.visibilityState!=='hidden') metrics.record("frame", elapsed * 1000);
   last = now;
+
   if (ready) {
     // Studio owns this frame while it is open. Keep its local preview alive,
     // but suspend the normal game/lobby/render path underneath it.

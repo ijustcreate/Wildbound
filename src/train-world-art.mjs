@@ -137,6 +137,8 @@ import {drawLiveTerrain} from './live-edit-terrain.mjs';
 import {isTallCrop} from './wheat-grass.mjs';
 import {reedShark} from './reed-shark-data.mjs';
 import {reedSharkScale} from './reed-shark-encounters.mjs';
+import {drawEnemyTelegraph} from './enemy-telegraphs.mjs';
+import {drawNightEnemyEffects} from './night-enemies.mjs';
 import {drawWildWheatSoil,wildTallCropFieldAt} from './wild-wheat-fields.mjs';
 import {GrassFieldRenderer} from './grass-field.mjs';
 import {drawForestSunlight} from './forest-sunlight.mjs';
@@ -145,8 +147,8 @@ import {drawForestTreePreview,forestTreeForm,treeStructure} from './forest-tree-
 import {forestSettings} from './forest-settings.mjs';
 import {isOccluded} from './world.mjs';
 import {daylight,lightSources} from './night-cycle.mjs';
-import {drawFinalWildClock,drawWildClock,FINAL_CLOCK_SPACE} from './wild-clock.mjs';
-import {drawPlayMapLabel,MAP_LABEL_SPACE,placePlayMap,registerPlayMap} from './play-map-layout.mjs';
+import {drawWildHudClock,FINAL_CLOCK_SPACE} from './wild-clock.mjs';
+import {drawPortraitWebMap,drawPlayMapLabel,MAP_LABEL_SPACE,placePlayMap,registerPlayMap} from './play-map-layout.mjs';
 import {drawTwilightMinimapFrame} from './twilight-minimap-style.mjs';
 import {recordPlayHud} from './play-hud-bounds.mjs';
 import {drawNightEquipment} from './night-equipment.mjs';
@@ -588,6 +590,10 @@ function railCharacterLighting(renderer,g,party,cars,props,visible){
  return outdoorLightingFrame(g,{view:renderer,sources,scenery:props,actors,active:renderer.dynamicShadows,sun});
 }
 export function drawTrainTestMap(renderer,g,w,h){
+ if(drawPortraitWebMap(renderer,(view,width,height)=>drawTrainTestMap(view,g,width,height))){
+  if(g.trainTest?.design.wildLands&&g.phase==='play')drawWildHudClock(renderer,g,w-6,h-6,106,!!g.trainTest.finalGame);
+  return;
+ }
  const t=g.trainTest;if(!t?.design||t.wildLandsOverview)return;
  if(inBankLockboxes(g))return;
  const d=t.design,ctx=renderer.ctx,showClock=d.wildLands&&g.phase==='play',twilight=inTwilightReality(g);
@@ -596,11 +602,7 @@ export function drawTrainTestMap(renderer,g,w,h){
  if(inHogwarts(g)){drawHogwartsMap(renderer,g,w,h);return;}
  if(drawScoobyCaseMap(renderer,g,w,h))return;
  if(inDiagon(g)){
-  if(finalClock)drawFinalWildClock(renderer,g,w-6,h-6,106);
-  else if(showClock){
-   const clock=drawWildClock(ctx,g,w-6,h-6,106);
-   recordPlayHud(renderer,clock.x,clock.y,clock.width,clock.height,'map');
-  }
+  if(showClock)drawWildHudClock(renderer,g,w-6,h-6,106,!!finalClock);
   return;
  }
  if(drawWildLandsRealmMap(renderer,g,w,h))return;
@@ -612,7 +614,8 @@ export function drawTrainTestMap(renderer,g,w,h){
  const explored=organicMap&&t.finalGame;
  const discovered=({x,y})=>!explored||finalGroundExplored(t,x,y);
  const area=hollow?HOLLOW_BOUNDS:organicMap?TWILIGHT_MAP_BOUNDS:{left:0,top:d.wildLands?WILD_NORTH_TOP:0,right:d.width,bottom:d.height};
- const width=area.right-area.left,height=area.bottom-area.top,mw=Math.min(renderer.splitChild?55:100,w*.2),mh=mw*height/width;
+ const width=area.right-area.left,height=area.bottom-area.top;
+ const mw=renderer.webPopupMap?Math.min(w-24,(h-60)*width/height):Math.min(renderer.splitChild?55:100,w*.2),mh=mw*height/width;
  const {x:mx,y:my}=placePlayMap(renderer,w,h,mw,mh,{below:finalClock?FINAL_CLOCK_SPACE+MAP_LABEL_SPACE:3});
  const mapX=x=>mx+(x-area.left)*mw/width,mapY=y=>my+(y-area.top)*mh/height;
  registerPlayMap(renderer,{x:mx,y:my,w:mw,h:mh},{left:area.left,top:area.top,width,height},
@@ -672,14 +675,8 @@ export function drawTrainTestMap(renderer,g,w,h){
  ctx.restore();
  if(organicMap&&!explored)drawTwilightMapBorder(ctx,mapX,mapY,t.time,voidMap);
  else if(twilight&&!explored)drawTwilightMinimapFrame(ctx,mx-3,my-3,mw+6,mh+6,t.time);
- if(finalClock){
-  drawPlayMapLabel(ctx,mx,my+mh,mw);
-  drawFinalWildClock(renderer,g,mx+mw+3,my+mh+MAP_LABEL_SPACE+FINAL_CLOCK_SPACE,mw+6);
- }
- else if(showClock){
-  const clock=drawWildClock(ctx,g,mx+mw+3,my-6,mw+6);
-  recordPlayHud(renderer,clock.x,clock.y,clock.width,clock.height,'map');
- }
+ if(finalClock)drawPlayMapLabel(ctx,mx,my+mh,mw);
+ if(showClock)drawWildHudClock(renderer,g,mx+mw+3,finalClock?my+mh+MAP_LABEL_SPACE+FINAL_CLOCK_SPACE:my-6,mw+6,!!finalClock);
 }
 
 const insideTwilightMap=(x,y)=>pointInsideNothingShape(TWILIGHT_EDGE,x,y);
@@ -804,7 +801,7 @@ function drawTrainScene(renderer,g,dt){
  if(arena){t.preparing=false;drawDiagonArena(renderer,g,w,h,bounds);return;}
  if(pitch){t.preparing=false;drawQuidditchScene(renderer,g,w,h,bounds);return;}
  if(story){t.preparing=false;g.scenery=[];drawCastleScene(renderer,g,w,h,story,party,trainPrompt,followingHeroes);return;}
- if(hogwarts){t.preparing=false;g.scenery=[];drawHogwartsScene(renderer,g,w,h,bounds,party,trainPrompt,followingHeroes);drawHogwartsMap(renderer,g,w,h);return;}
+ if(hogwarts){t.preparing=false;g.scenery=[];drawHogwartsScene(renderer,g,w,h,bounds,party,trainPrompt,followingHeroes);drawTrainTestMap(renderer,g,w,h);return;}
  if(mystery){
   t.preparing=false;g.scenery=[];drawScoobyCaseScene(renderer,g,w,h,bounds,party,scoobyCaseActors(g),trainPrompt);
   drawScoobyCaseStatus(ctx,g,w,h);return;
@@ -1356,6 +1353,10 @@ if(d.activeRoom==='shadow'){
  }
  renderer.animator.lighting=priorLighting;
  if(drawWheatLayers)renderer.railwayGrass.draw(ctx,g,camera,w,h,'wheat',renderer.canvas);
+ if(editView?.enemies!==false)drawNightEnemyEffects(ctx,g);
+ if(editView?.enemies!==false)for(const enemy of g.enemies){
+  if(enemy.reedPounce&&enemy.state==='windup'&&visible(enemy,150))drawEnemyTelegraph(ctx,enemy);
+ }
  mark('subjects');if(showRailway)drawTrainBridgeWater(ctx,t,visible);drawNightEquipment(ctx,g);renderer.drawCombatProjectiles(g,w,h,shot=>!shot.pirateRide||showShip&&visibleShipLevel(shot,shipView));drawImpBombs(ctx,g);renderer.drawCombatEffects(g);drawDestruction(ctx,g,p=>visible(p,100),{airOnly:true});
  if(d.wildLands&&!d.activeRoom&&!starting&&!t.wildLandsOverview)drawTwilightForeground(ctx,bounds,t.time);
  if(d.wildLands&&!d.activeRoom&&!starting&&detailZoom>=.6)drawFallingLeaves(ctx,g,p=>visible(p,30),forest);

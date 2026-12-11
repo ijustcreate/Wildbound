@@ -14,18 +14,34 @@ export function mountWebFeedback(getScreen) {
   const submit = form.querySelector('[type=submit]');
   let opener, screen, lastReport;
 
-  for (const button of document.querySelectorAll('[data-web-feedback-open]')) {
-    button.hidden = false;
-    button.addEventListener('click', () => {
+  function open(button) {
+    if(dialog.open)return;
       opener = button;
       screen = getScreen();
-      dialog.dataset.ownerDevice = button.closest('dialog')?.dataset.ownerDevice || '';
+      dialog.dataset.ownerDevice = button?.closest('dialog')?.dataset.ownerDevice || '';
       keyboard.hidden = !dialog.dataset.ownerDevice.startsWith('pad:') &&
         !Array.from(getGamepads() || []).some(Boolean);
       dialog.showModal();
       if (keyboard.hidden) message.focus();
       else category.focus();
-    });
+  }
+  for (const button of document.querySelectorAll('[data-web-feedback-open]')) {
+    button.hidden = false;
+    button.addEventListener('click',()=>open(button));
+  }
+  const requested=new URLSearchParams(location.search).get('feedback');
+  if(requested&&Array.from(category.options).some(option=>option.value===requested)){
+    const portrait=matchMedia('(orientation: portrait)');
+    const openRequested=()=>{
+      if(!portrait.matches)return;
+      portrait.removeEventListener('change',openRequested);
+      const url=new URL(location.href);
+      url.searchParams.delete('feedback');history.replaceState(history.state,'',url);
+      category.value=requested;
+      open(document.querySelector('[data-web-feedback-open]'));
+    };
+    portrait.addEventListener('change',openRequested);
+    openRequested();
   }
   dialog.querySelector('[data-feedback-close]').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => opener?.focus());

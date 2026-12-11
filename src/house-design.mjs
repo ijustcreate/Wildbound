@@ -62,7 +62,7 @@ export function faceHouseTableChairs(house){
 }
 let defaultHouseUpgradePending=false;
 const legacyDefaultFingerprint=h=>{const json=JSON.stringify(h);let hash=2166136261;for(let i=0;i<json.length;i++){hash^=json.charCodeAt(i);hash=Math.imul(hash,16777619);}return json.length===4068&&(hash>>>0)===0xf0817f23;};
-export const LOW_FURNITURE={bed:12,table:16,desk:16,sofa:10,chair:8,bench:8,counter:16};
+export const LOW_FURNITURE={bed:16,table:16,desk:16,sofa:10,chair:8,bench:8,counter:16};
 export function furnitureHeight(f){return f.jumpable!==false&&LOW_FURNITURE[f.kind]?Math.max(6,Math.min(f.lobbySurface?100:18,Number(f.surfaceHeight)||LOW_FURNITURE[f.kind])):0;}
 export function upgradeHouseFeatures(h){
  // These two shipped garden layouts put the post on the south rail bed.
@@ -74,6 +74,14 @@ export function upgradeHouseFeatures(h){
   if(shelf){shelf.kind='piano';shelf.artTurn=1;}
   const piano=h.furniture?.find(f=>f.kind==='piano'&&f.x===1040&&f.y===736&&f.w===32&&f.h===128);
   if(piano)piano.x=1072;
+  for(const piece of h.furniture||[]){
+   if(piece.kind==='piano'&&piece.x===1072&&piece.y===736&&piece.w===32&&piece.h===128)
+    Object.assign(piece,{w:25,h:86});
+   if(piece.kind==='sofa'&&[496,512].includes(piece.x)&&piece.y===736&&piece.w===48&&piece.h===128)
+    Object.assign(piece,{w:35,h:94});
+   if(piece.kind==='bed'&&piece.y===512&&piece.x===912&&piece.surfaceHeight===12)piece.surfaceHeight=16;
+   if(piece.kind==='bed'&&piece.y===496&&piece.x===928&&piece.surfaceHeight===12)piece.surfaceHeight=16;
+  }
   const chest=h.furniture?.find(f=>f.chestId==='house-engine-part'&&f.x===352&&f.y===1184);
   if(chest)chest.x=248;
   const tree=h.trees?.find(t=>t.x===400&&t.y===1248);
@@ -159,6 +167,19 @@ export function isPublishedGardenVilla(house){
  if(!browserUsesPublishedVilla())return false;
  publishedVillaSignature??=houseSignature(defaultHouse());
  return houseSignature(house)===publishedVillaSignature;
+}
+
+function villaFloorplan(house){
+ const structure=['floors','walls','doors','pools'];
+ return JSON.stringify(structure.map(key=>(house[key]||[]).map(
+  ({x,y,w,h,kind,material})=>JSON.stringify([x,y,w,h,kind??null,material??null]),
+ ).sort()));
+}
+let villaFloorplans;
+export function hasGardenVillaFloorplan(house){
+ if(house?.name!=='The Garden Villa')return false;
+ villaFloorplans??=new Set([villaFloorplan(stockGardenVilla()),villaFloorplan(publishedGardenVilla)]);
+ return villaFloorplans.has(villaFloorplan(house));
 }
 
 export function validateHouse(h){

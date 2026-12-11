@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <meta name="theme-color" content="#142820">
+ <meta name="wildbound-playtest-feedback" content="https://wildbound-playtest-feedback.felix13.chatgpt.site/api/feedback" data-version="{{version}}">
+ <title>Share Wildbound feedback</title>
+ <link rel="icon" href="../releases/{{version}}/assets/wildbound-icon.png">
+ <style>
+  *{box-sizing:border-box}body{margin:0;background:#101d19;color:#f0e2be;font:16px/1.5 system-ui}main{max-width:35rem;margin:5vh auto;padding:1.25rem}a{color:#eed690}dialog{width:min(35rem,calc(100% - 2rem));max-height:calc(100% - 2rem);padding:1.25rem;background:#1a3028;border:1px solid #a28d58;border-radius:.5rem;color:inherit}dialog::backdrop{background:#101d19df}h1{font:700 clamp(1.75rem,6vw,2.5rem)/1.1 Georgia,serif;margin:.2rem 0 1rem}label{display:block;margin-bottom:1rem;font-weight:650}select,textarea,button{font:inherit}select,textarea{display:block;width:100%;margin-top:.3rem;padding:.65rem;border:1px solid #788b6c;border-radius:.25rem;background:#11241e;color:#fff4d7}textarea{min-height:9rem;resize:vertical}.actions{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}button{min-height:44px;padding:.45rem .8rem;border:1px solid #a28d58;border-radius:.4rem;background:#e4c889;color:#172720;font-weight:650}button[disabled]{opacity:.7}button[hidden]{display:none}[data-feedback-status]{min-height:1.5em;margin:.6rem 0 0}
+ </style>
+</head>
+<body>
+ <main>
+  <h1>Wildbound Worlds</h1>
+  <button type="button" data-web-feedback-open>Share a bug or idea</button>
+  <p><a href="../alpha/">Back to Wildbound Alpha</a></p>
+ </main>
+ <dialog id="web-feedback-dialog" aria-labelledby="feedback-title">
+  <h1 id="feedback-title">Share a bug or idea</h1>
+  <p>For a bug, tell us what you did and what happened. For an idea, tell us what you’d like to see.</p>
+  <form>
+   <label>Feedback type
+    <select name="category">
+     <option value="bug">Report a bug</option>
+     <option value="feedback">Share an idea or feedback</option>
+    </select>
+   </label>
+   <label>Message
+    <textarea name="message" maxlength="2400" required></textarea>
+   </label>
+   <div class="actions">
+    <button type="submit">Send feedback</button>
+    <button type="button" data-feedback-keyboard hidden>Open controller keyboard</button>
+    <button type="button" data-feedback-close>Close</button>
+   </div>
+   <p data-feedback-status role="status"></p>
+  </form>
+ </dialog>
+ <script type="module">
+  import {mountWebFeedback} from '../releases/{{version}}/src/web-feedback.mjs';
+  mountWebFeedback(()=> 'share-site');
+  document.querySelector('[data-web-feedback-open]').click();
+ </script>
+</body>
+</html>

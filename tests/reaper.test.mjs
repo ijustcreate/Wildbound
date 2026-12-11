@@ -55,17 +55,18 @@ test('Reaper can spawn in every zone and cemetery selection weight is quadrupled
 test('scythes equip in both hands, use own attacks and have real reach',()=>{
  const p={inventory:[],equipment:{}};give(p.inventory,'reaper_scythe');equip(p,0);assert.equal(p.equipment.hand2,'occupied');assert.equal(loadoutKind(p),'scythe');assert.equal(nextCombo(p,'scythe',0).clip,'scythe_sweep');assert.equal(nextCombo(p,'scythe',.5).clip,'scythe_reap');assert.ok(ITEMS.reaper_scythe.reach>=70);
 });
-test('defeating the Grim Reaper drops every set piece for manual pickup even on an unlucky roll',()=>{
- const g=new Game(()=>.999),p=g.addPlayer('keyboard');g.start();g.openingBoard=false;
+test('defeating the Grim Reaper drops one set piece per explorer even on an unlucky roll',()=>{
+ const g=new Game(()=>.999),p=g.addPlayer('keyboard');g.addPlayer('pad:0');g.start();g.openingBoard=false;
  const eventIndex=EVENTS.findIndex(event=>event.kind==='grim_reaper');g.spawnEvent(eventIndex);
  const reaper=g.enemies.find(enemy=>enemy.kind==='grim_reaper');assert.ok(reaper);
  g.enemies=[reaper];g.loot=[];Object.assign(reaper,{x:p.x+32,y:p.y,hp:0});
  g.update(.016,new Map());
  const drops=g.loot.filter(loot=>loot.source==='Grim Reaper gear');
- assert.deepEqual(drops.map(loot=>loot.type).sort(),[...REAPER_SET].sort());
+ assert.equal(drops.length,2);
+ assert.ok(drops.every(loot=>REAPER_SET.includes(loot.type)));
  assert.ok(drops.every(loot=>loot.qty===1&&loot.manualPickup));
  g.update(.016,new Map());
- assert.equal(g.loot.filter(loot=>loot.source==='Grim Reaper gear').length,REAPER_SET.length);
+ assert.equal(g.loot.filter(loot=>loot.source==='Grim Reaper gear').length,2);
 });
 test('new rig is editable and persisted; existing event indices survive old packs',()=>{
  const m=defaultReaperMotion();assert.ok(validateReaperMotion(m));assert.ok(rigPack(EVENTS,ITEMS).grim_reaper);assert.equal(EVENTS[71].kind,'oathless_captain');

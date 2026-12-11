@@ -17,6 +17,7 @@ import {championPower} from './arena-drink-state.mjs';
 import {angerNorthernSquid} from './northern-rail.mjs';
 export const DAMAGE_COLORS={physical:'#fff2cf',magic:'#c6a3ff',fire:'#ff9b57',ice:'#7ee5ff',poison:'#ade96e',spectral:'#7ebaff'};
 export function damageEnemy(target,amount,type='physical',context){
+  if(target.kind==='hunter'&&target.night?.phase==='departing')return 0;
   if(target.northernSquid&&amount>0)return angerNorthernSquid(context?.g,target,context?.p||context?.g?.players.find(p=>p.id===context?.shot?.owner));
   if(target.holidayReindeer||target.holidayTurkeyResident)return 0;
   if(!Number.isFinite(amount)||amount<=0)return;

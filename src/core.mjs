@@ -110,7 +110,7 @@ import {seedWildFauna,tickWildFauna} from './wild-fauna.mjs';
 import {throwHeldChicken,tickChickenCarry} from './chicken-carry.mjs';
 import {WILD_FAUNA_KINDS} from './wild-fauna-data.mjs';
 import {initializeAnaconda,updateAnacondaBody,anacondaBlocks} from './anaconda-body.mjs';
-import {stumpShape,rockSurface,raisedSurfaceBlocked,supplyChestBlocked} from './terrain-support.mjs';
+import {clearsSmallRock,stumpShape,rockSurface,raisedSurfaceBlocked,supplyChestBlocked} from './terrain-support.mjs';
 import {victoryChestBlocked} from './victory-chest.mjs';
 import {catchCritter} from './living-ecosystem.mjs';
 import {catchMarshFirefly} from './swamp-fireflies.mjs';
@@ -727,13 +727,13 @@ export class Game {
     ensureNightCycle(this);
   }
   blocked(x, y, radius = 8, flying = false, ignoreWater = false, canOpenDoors = false, footOffset = 14, elevation = 0, projectile = false, from = null) {
+    if(!flying&&!projectile&&!['ally','neutral'].includes(creatures.anaconda?.faction)&&anacondaBlocks(this,x,y,radius,elevation,from))return true;
     if(this.trainTest)return trainWorldBlocked(this,x,y,radius,flying,ignoreWater,elevation,projectile,from);
     if(!flying&&elevation<32&&sceneryCamps(this.scenery).some(c=>tentBlocked(c,x,y,radius,from)))return true;
     if(!flying&&(this.playground?.props||[]).some(o=>{const s=playShape(o);return s&&o.kind!=='log'&&elevation<s.height&&raisedSurfaceBlocked(s,x,y+(from&&!from.kind?0:footOffset),radius,from,from&&!from.kind?0:footOffset);}))return true;
     if(!flying&&oldWellBlocked(this,x,y,radius,from))return true;
     if(!flying&&victoryChestBlocked(this,x,y,radius,elevation,from))return true;
     if(!flying&&!projectile&&supplyChestBlocked(this,x,y,radius,elevation,from))return true;
-    if(!flying&&!projectile&&!['ally','neutral'].includes(creatures.anaconda?.faction)&&anacondaBlocks(this,x,y,radius,elevation,from))return true;
     if(structureBlocked(this,x,y,radius,canOpenDoors,footOffset,elevation,projectile,from,flying))return true;
     if(livingEcosystemBlocked(this,x,y,radius,flying,footOffset))return true;
     if(graveyardBlocked(this,x,y+footOffset,radius,flying,elevation,from))return true;
@@ -770,6 +770,7 @@ export class Game {
     return (
       !flying &&
       nearbyScenery(this.scenery, x, y + footOffset, radius).some((prop) => {
+        if(prop.kind==='rock'&&!prop.beachCliff&&(prop.size||64)<=105&&clearsSmallRock(from,elevation))return false;
         // Tyres can roll over cut roots; standing trunks and rocks remain solid.
         if(from?.vehicleId&&(vehicleRollsOver(prop)))return false;
         const stump=stumpShape(prop)||rockSurface(prop);
@@ -811,7 +812,7 @@ export class Game {
       dy *= 0.45;
     }
     const ground = actor.kind==='scooby_doo'&&actor.underBridge&&actor.swimming?'water':waterAt(this, actor.x, actor.y + collisionOffset(this,collider));
-    const canSwim=this.players.includes(actor)||actor.heroFollower===true||['snake','anaconda','oathless_captain','river_otter','scooby_doo'].includes(actor.kind)||actor.villagerId==='april';
+    const canSwim=this.players.includes(actor)||actor.heroFollower===true||!!reedShark(actor.kind)||['snake','anaconda','oathless_captain','river_otter','scooby_doo'].includes(actor.kind)||actor.villagerId==='april';
     const crossesWater=canSwim||actor.holidayReindeer;
     const frosted=reindeerFrostAt(this.trainTest||this,actor.x,actor.y);
     if(canSwim&&groundedForTerrain&&ground==='water'&&!frosted){dx*=.58;dy*=.58;}

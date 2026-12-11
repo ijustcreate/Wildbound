@@ -63,10 +63,38 @@ export function drawLootDropGlow(c,rarity,x,y,time,id){
  c.fillRect(px+1,py-8-Math.floor(wave*(height-8)),1,2);
  c.restore();
 }
+function drawLandingDust(c,x,y,age,weight,seed){
+ const reach=6+4*weight;
+ const fade=Math.min(1,age*12)*(1-age)**1.45;
+ const base=c.globalAlpha;
+ for(let i=0;i<5;i++){
+  const angle=i*Math.PI*2/5+seed*.73;
+  const spread=3+(1-(1-age)**2)*reach;
+  const height=Math.sin(age*Math.PI)*(2+i%3+weight*2);
+  const px=Math.round(x+Math.cos(angle)*spread);
+  const py=Math.round(y+Math.sin(angle)*spread*.55-height);
+  const width=2+(i+Math.floor(weight*2))%3;
+  c.globalAlpha=base*fade*.66;
+  c.fillStyle='#8e765f';
+  c.fillRect(px-1,py,width+1,2);
+  c.fillStyle='#bca58a';
+  c.fillRect(px,py-1,width,2);
+  if(i%2===0){
+   c.fillStyle='#d0bca0';
+   c.fillRect(px+1,py-2,width-1,1);
+  }
+ }
+}
 export function drawGameplayTransient(c,g,fx){
  const target=fx.targetId!=null?[...(g.players||[]),...(g.enemies||[]),...(g.ghosts||[])].find(a=>a.id===fx.targetId):null;
  if(target&&(target.room||null)!==(fx.room||null))return;
  const x=target?(fx.room?(target.roomX??target.x):target.x):fx.x,y=target?(fx.room?(target.roomY??target.y):target.y)-(target.jumpHeight||0)-(target.groundHeight||0):fx.y;
+ if(Number.isFinite(fx.landingDust)){
+  c.save();
+  drawLandingDust(c,x,y,Math.max(0,Math.min(1,1-fx.life/fx.duration)),fx.landingDust,Number(fx.seed)||0);
+  c.restore();
+  return;
+ }
  if(fx.collectGlint){
   if(!target)return;
   const t=Math.min(1,Math.max(0,1-fx.life/fx.duration)),u=1-(1-t)**2;

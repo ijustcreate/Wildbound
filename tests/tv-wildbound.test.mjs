@@ -51,7 +51,7 @@ test('board accepts either facing and held attacks do not reroll',()=>{
 test('Finishing the 2D world creates one level-scaled party treasure chest without changing expedition rewards',()=>{
   const {game,heroes:[p,q],mode,tick}=playableTv();p.level=q.level=12;mode.progress=TV_WILDBOUND_GOAL;
   const actor=mode.players.get(p.id);Object.assign(actor,{x:TV_WILDBOUND_WIDTH-96,y:437,vy:0});
-  tick({'pad:0':{tvRight:true}});assert.equal(mode.won,true);assert.equal(mode.victoryRewards.length,7);
+  tick({'pad:0':{tvRight:true}});assert.equal(mode.won,true);assert.equal(mode.victoryRewards.length,3);
   assert.ok(mode.victoryRewards.some(item=>ITEMS[item.type].rarity==='legendary'));
   const rewards=structuredClone(mode.victoryRewards),pool=mode.victoryRewards;mode.finish();for(let i=0;i<100;i++)tick();
   assert.equal(mode.victoryRewards,pool);assert.deepEqual(pool,rewards);assert.equal(game.victoryRewards,undefined);

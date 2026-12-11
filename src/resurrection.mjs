@@ -9,6 +9,7 @@ import {expeditionSceneFor} from './expedition-player-layers.mjs';
 import {railServiceOfRide} from './railway-dual-service.mjs';
 import {stationaryCreature} from './stationary-creatures.mjs';
 import {startResurrectionLight} from './level-up.mjs';
+import {skillRank} from './field-skills.mjs';
 
 export const RESURRECTION_SECONDS = 3;
 export const RESURRECTION_RADIUS = 75;
@@ -38,7 +39,7 @@ export function resurrectionTarget(game, helper) {
   if (game.players.length < 2 || !helper || helper.hp <= 0 || helper.spectator || helper.disconnected ||
       helper.ui || helper.stun > 0 || helper.frozen > 0 || helper.sleeping > 0 || helper.cryptPitFall ||
       helper.broomMount || helper.wingHover || helper.jumpHeight > 16 || isCharmed(helper)) return null;
-  let best = null, reach = helper.field?.skills?.quick_revive ? 85 : 65;
+  let best = null, reach = 65+20*skillRank(helper,'quick_revive');
   for (const body of game.players) {
     if (!eligibleBody(body) || !sameFloor(game,helper,body)) continue;
     const distance = gap(helper,body);

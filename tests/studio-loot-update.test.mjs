@@ -23,11 +23,11 @@ test('Victory chest preserves its earned reward set',()=>{
  g.loot=Array.from({length:60},(_,i)=>({type:i%2?'potion':'sword',qty:i+1,x:50,y:50}));
  g.expeditionTrials.entries=Array.from({length:4},()=>({role:'elite',complete:true}));
  g.completeVictory();
- assert.equal(g.victoryRewards.length,5);
+ assert.equal(g.victoryRewards.length,3);
  assert.equal(g.loot.length,0);
- g.completeVictory();assert.equal(g.victoryRewards.length,5);
+ g.completeVictory();assert.equal(g.victoryRewards.length,3);
  g.openInventory(p,'victory');g.inventoryAction(p,'panel:chest');g.inventoryAction(p,'select:3');assert.equal(p.ui.index,3);
- g.newExpedition();assert.equal(g.loot.length,0);assert.equal(g.victoryRewards.length,5);assert.ok(g.victoryChest);
+ g.newExpedition();assert.equal(g.loot.length,0);assert.equal(g.victoryRewards.length,3);assert.ok(g.victoryChest);
 });test('Graph frame changes preserve keys and outgoing easing affects the game pose',()=>{
  const m=defaultPlayerMotion(),c=m.clips.idle;
  c.keys=[{frame:0,joints:{head:[0,0,0]},interpolation:{head:'hold'}},{frame:4,joints:{head:[8,0,0]}}];

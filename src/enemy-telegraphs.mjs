@@ -2,6 +2,10 @@
 // distance ticks or decorative ground particles.
 export function enemyTelegraph(e){
  if(e.hp<=0||e.room||e.trainRide||e.combatRole)return null;
+ if(e.reedPounce&&e.state==='windup'){
+  const {x,y,radius}=e.reedPounce;
+  return {shape:'circle',x,y,range:radius};
+ }
  const s=e.speciesCombat;
  if(e.kind==='dragon'&&e.fireAction&&e.fireActionTimer>0)return {shape:'cone',x:e.x,y:e.y,angle:Math.atan2(e.faceY,e.faceX)+(e.fireAction==='tail'?Math.PI:0),range:e.fireAction==='tail'?86:(e.flameRange||190),arc:e.fireAction==='tail'?Math.acos(-.8):Math.acos(.72)};
  if(s?.phase==='windup'&&s.style!=='ranged')return {shape:s.style==='rush'?'lane':'cone',x:e.x,y:e.y,angle:Math.atan2(s.dy,s.dx),range:s.reach||60,width:s.width||26,arc:s.arc,start:s.style==='rush'?-(s.width||26)/2:0};

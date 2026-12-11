@@ -11,7 +11,7 @@ function Get-VerifiedEventBuild {
     $manifest = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
   } catch { return }
   if ($manifest.variant -ne 'Varied Events Test' -or $manifest.eventDirectorVersion -ne 2 -or
-      $manifest.preview -or [string]$manifest.version -notmatch '^\d+\.\d+\.\d+$' -or
+      $manifest.preview -or [string]$manifest.version -notmatch '^(?:\d+\.\d+\.\d+|alphav0\.[1-9]\d{0,4})$' -or
       ($Version -and [string]$manifest.version -ne $Version)) { return }
   [pscustomobject]@{ Directory = $Directory; Exe = $exe; Manifest = $manifest }
 }
@@ -20,8 +20,8 @@ try {
   $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
   $dist = Join-Path $root 'dist'
   $selected = Get-ChildItem -LiteralPath $dist -Directory -ErrorAction SilentlyContinue |
-    Where-Object { $_.Name -match '^\d+\.\d+\.\d+$' } |
-    Sort-Object { [version]$_.Name } -Descending |
+    Where-Object { $_.Name -match '^(?:\d+\.\d+\.\d+|alphav0\.[1-9]\d{0,4})$' } |
+    Sort-Object { if($_.Name -match '^alphav0\.([1-9]\d{0,4})$'){[version]::new(65536,0,[int]$Matches[1])}else{[version]$_.Name} } -Descending |
     ForEach-Object { Get-VerifiedEventBuild -Directory (Join-Path $_.FullName 'Wildbound-win32-x64') -Version $_.Name } |
     Select-Object -First 1
   if (-not $selected) {

@@ -15,8 +15,10 @@ import {bridgeAt} from './terrain-support.mjs';
 import {snowAt} from './ice-world.mjs';
 import {beginWebGLProgram,readyWebGLProgram} from './webgl-program.mjs';
 import {twilightSwimRenderOffset} from './wildbound-twilight-edge.mjs';
-import {hunterPets} from './hunter-pets.mjs';
+import {playerHunterPets} from './hunter-pets.mjs';
 import {drawHunterPet} from './hunter-pet-render.mjs';
+import {wildHomestead} from './wild-homestead-layout.mjs';
+import {controlledUnitPresentation} from './controlled-unit.mjs';
 
 const RIPPLE_LIMIT=8,RIPPLE_SECONDS=.92,STEP_DISTANCE=30,ICE_SHELF_CACHE_LIMIT=768;
 
@@ -63,8 +65,9 @@ function stationRiverMask(d,x,y,blocked){
  stationRiverMasks.set(blocked,{key,path});return path;
 }
 function reflectionMasks(g,left,top,ww,hh,iceShelves){
- const path=new Path2D(),iceCells=new Set(),t=g.trainTest,pools=g.house?.pools||[];
+ const path=new Path2D(),iceCells=new Set(),t=g.trainTest;
  const wilds=t?.design.wildLands&&!t.design.activeRoom;
+ const pools=wilds?wildHomestead(t.design)?.pools||[]:g.house?.pools||[];
  const step=(g.generatedEnvironment||g.environment)==='swamp'&&!t?8:32;
  let hasWater=false,ice=null;
  for(let y=Math.floor(top/step)*step;y<top+hh;y+=step)for(let x=Math.floor(left/step)*step;x<left+ww;x+=step){
@@ -301,18 +304,27 @@ export class WaterInteractionRenderer{
    for(const f of g.house?.furniture||[])if(donors<32&&!f.destroyed&&!f.stationDecor)mirror({x:f.x+f.w/2,y:f.y+f.h},f.w/2+8,40,f.kind,pen=>drawFurniture(pen,f,g));
    for(const b of g.house?.walls||[])if(donors<32&&!b.destroyed&&b.kind!=='fence')mirror({x:b.x+b.w/2,y:b.y+b.h},b.w/2+8,30,'wall',pen=>drawHouseWall(pen,b));
    for(const v of g.house?.vehicles||[])if(donors<32)mirror(v,75,60,'vehicle',pen=>drawHouseCar(pen,v,g));
+   const owners=(g.players||[]).filter(player=>!player.room);
+   const hunterCompanions=new Map(owners.flatMap(owner=>playerHunterPets(owner).map(pet=>[pet,owner])));
+   const sharedCompanions=new Set([...(g.followers||[]),...(g.villageFollowers||[]),...(g.ghosts||[]).filter(actor=>actor.pet),
+    ...(g.enemies||[]).filter(actor=>actor.heroFollower)]);
    const actors=[...(g.players||[]),...(g.enemies||[])].filter(a=>
-    !a.hunterPet&&!a.room&&a.hp>0&&visible(a,60,68)&&!twilightSwimRenderOffset(a));
+    !hunterCompanions.has(a)&&!sharedCompanions.has(a)&&!a.hunterPet&&!a.room&&a.hp>0&&visible(a,60,68)&&!twilightSwimRenderOffset(a));
    for(const a of actors.slice(0,16))mirror(a,52,66,'actor',pen=>{const actor={...a,isPlayer:(g.players||[]).includes(a)},shown=a.swimming?{...actor,y:a.y+20,groundHeight:0,equipment:{...a.equipment,hand1:null,hand2:null,cape:null}}:actor;renderer.animator.draw(pen,shown,g.time,actorRenderSize(actor));});
-   for(const pet of hunterPets(g)){
-    if(pet.hp<=0||pet.room||pet.trainRide||pet.trainDeck||pet.pirateRide||twilightSwimRenderOffset(pet))continue;
-    const owner=g.players.find(p=>p.id===pet.owner);
-    if(!owner)continue;
+   for(const pet of new Set([...hunterCompanions.keys(),...sharedCompanions])){
+    if(!Number.isFinite(pet.x)||!Number.isFinite(pet.y)||pet.hp<=0||pet.room||pet.trainRide||
+       pet.trainDeck||pet.pirateRide||twilightSwimRenderOffset(pet))continue;
+    const owner=hunterCompanions.get(pet);
     const lift=pet.owlVariant?pet.owlHeight||0:(pet.roostHeight||0)+(pet.jumpHeight||0)+(pet.groundHeight||0);
     mirror(pet,48,Math.max(52,32+lift),'companion',pen=>{
      if(pet.spiritGhost){pen.globalAlpha*=.78;pen.filter='sepia(.6) hue-rotate(155deg) saturate(1.7)';}
-     if(pet.ritualPet)renderer.animator.draw(pen,pet,g.time,43);
-     else drawHunterPet(pen,pet,owner,g.time,pet.kind==='bat'?34:43,{reflection:true});
+     if(owner&&!pet.ritualPet&&!pet.controlledBy)drawHunterPet(pen,pet,owner,g.time,pet.kind==='bat'?34:43,{reflection:true});
+     else {
+      const controller=owners.find(player=>player.id===pet.controlledBy||
+       pet.id!=null&&player.controlledFollowerId===pet.id);
+      const actor=controller?controlledUnitPresentation(controller,pet):pet;
+      renderer.animator.draw(pen,actor,g.time,actorRenderSize(actor));
+     }
     });
    }
    let swimmers=0,impacts={landings:0,steps:0};

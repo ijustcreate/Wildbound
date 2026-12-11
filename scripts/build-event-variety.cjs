@@ -3,7 +3,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
-const { reserveBuildVersion } = require('./build-version.cjs');
+const { alphaNumber, reserveBuildVersion } = require('./build-version.cjs');
+const {selectedBuildIcon}=require('../desktop-release.cjs');
 
 const root = path.resolve(__dirname, '..');
 const dist = path.join(root, 'dist');
@@ -57,9 +58,9 @@ async function build() {
     const out = path.join(dist, version);
     if (fs.existsSync(out)) throw Error(`Refusing to overwrite ${out}`);
     [packageDir] = await require('@electron/packager').packager({
-      dir: root, out, name: 'Wildbound', appVersion: version,
+      dir: root, out, name: 'Wildbound', appVersion: `0.${alphaNumber(version)}.0`,
       platform: 'win32', arch: 'x64', overwrite: false,
-      asar: true, prune: true, icon: path.join(root, 'assets', 'wildbound-icon.ico'),
+      asar: true, prune: true, icon: path.join(root, 'assets', selectedBuildIcon(root)),
       electronVersion: '41.10.7', electronZipDir: path.resolve(zipDir),
       ignore: [/^\/Progress pictures/, /^\/design/, /^\/scripts/, /^\/\.tools/, /^\/test-output/,
         /^\/art\/player\/detail-native-v[234]/, /^\/tests/, /^\/dist/, /^\/\.git/, /^\/Concept Art Pixel/],
@@ -74,7 +75,7 @@ async function build() {
   const asar = require('@electron/asar');
   const archive = path.join(packageDir, 'resources', 'app.asar');
   const runtimeVersion = JSON.parse(asar.extractFile(archive, 'package.json')).version;
-  if (!/^\d+\.\d+\.\d+$/.test(runtimeVersion) || (version && runtimeVersion !== version)) {
+  if (!/^\d+\.\d+\.\d+$/.test(runtimeVersion) || (version && runtimeVersion !== `0.${alphaNumber(version)}.0`)) {
     throw Error(`Unexpected packaged app version: ${runtimeVersion}`);
   }
   for (const [file, sourceHash] of Object.entries(sourceFiles)) {
@@ -84,7 +85,7 @@ async function build() {
 
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
   const manifest = {
-    version: runtimeVersion,
+    version: version || runtimeVersion,
     sourceVersion: recovery ? runtimeVersion : sourceVersion,
     variant: 'Varied Events Test',
     sourceCommit: git('rev-parse', 'HEAD'),

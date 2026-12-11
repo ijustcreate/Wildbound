@@ -1,30 +1,13 @@
 import {raisedSurfaceBlocked,VICTORY_CHEST} from './terrain-support.mjs';
 export {VICTORY_CHEST} from './terrain-support.mjs';
 import {ITEMS,rollGear} from './items.mjs';
-import {lootStageForParty,rollProgressionGear} from './loot-progression.mjs';
-export function victoryRewards(players,random=Math.random,earned=null){
- if(earned){
-  const score=Math.max(0,earned.score||0),party=players.slice(0,6);
-  if(score<2)return [{type:'trial_letter',qty:1},{type:'arrow',qty:4},{type:'fruit',qty:2}];
-  const count=Math.min(3+party.length*2,Math.max(party.length,Math.floor(score/2)+party.length));
-  const seen=new Set(),rewards=[];
-  for(let i=0;i<count;i++){
-   const tier=score>=16&&i===0?'legendary':score>=6&&i<party.length?'rare':'common';
-   const hero=party[i%Math.max(1,party.length)],weapon=ITEMS[hero?.equipment?.hand1]?.base;
-   const type=rollProgressionGear(random,{party,biome:'general',minRarity:tier,exclude:[...seen],preferredBase:i<party.length?weapon:null})||rollGear(random,tier)||'potion';
-   seen.add(type);rewards.push({type,qty:1});
-  }
-  if(earned.skipped>earned.cleared)rewards.push({type:'trial_letter',qty:1});
-  return rewards;
- }
- const party=players.slice(0,6),count=3+party.length*2,top=lootStageForParty(party),rank={common:0,uncommon:1,rare:2,unique:3,legendary:4},rarity=['common','uncommon','rare','unique','legendary'];
- const seen=new Set(),rewards=[];
- for(let i=0;i<count;i++){
-  const tier=rarity[Math.max(0,rank[top]-(i%3===0?0:i%3===1?1:2))];
-  const type=rollProgressionGear(random,{party,biome:'general',minRarity:tier,exclude:[...seen]})||rollGear(random,tier)||Object.keys(ITEMS).find(id=>ITEMS[id].slot&&!ITEMS[id].devOnly&&ITEMS[id].rarity==='common');
-  if(type){seen.add(type);rewards.push({type,qty:1});}
- }
- return rewards;
+import {rollProgressionGear} from './loot-progression.mjs';
+export function victoryRewards(party,random=Math.random){
+ return ['common','rare','legendary'].map((tier,index)=>{
+  const weapon=ITEMS[party[index%party.length]?.equipment?.hand1]?.base;
+  const gear=rollProgressionGear(random,{party,minRarity:tier,preferredBase:weapon});
+  return {type:ITEMS[gear]?.rarity===tier?gear:rollGear(random,tier),qty:1};
+ });
 }
 
 export function victoryChestBlocked(g,x,y,radius,elevation,from){return !!g.victoryChest&&elevation<20&&raisedSurfaceBlocked(VICTORY_CHEST,x,y,radius,from,0);}

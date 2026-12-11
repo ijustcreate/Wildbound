@@ -11,6 +11,7 @@ import {restoreWildLands,snapshotWildLands} from '../src/wild-lands-session.mjs'
 import {HOMESTEAD_HEARTH,wildHomestead} from '../src/wild-homestead-layout.mjs';
 import {wildLandsGround,wildLandsSurface} from '../src/wild-lands-world.mjs';
 import {nativeWildBiome,nativeWildIceMotion,nativeWildTile} from '../src/wild-native-biomes.mjs';
+import {supportHeight} from '../src/jumping.mjs';
 
 function start(){
  const game=new Game(()=>.5);game.addPlayer('keyboard','Homestead visitor');
@@ -42,6 +43,24 @@ test('the Homestead and Overlook flanks stay grassy as Frostmere snow reaches th
  assert.equal(wildLandsSurface(design,pool.x+pool.w/2,pool.y+pool.h/2),'water');
 });
 
+test('both stock Villas move the board onto a walkable rug left of the carpeted room',()=>{
+ const previous=globalThis.document;
+ try{
+  for(const browser of [false,true]){
+   if(browser)globalThis.document={};
+   else delete globalThis.document;
+   const source=defaultHouse();
+   const home=wildHomestead({wildLands:true,wildHomesteadSource:source});
+   const rug=home.furniture.find(f=>f.id==='homestead:board-rug');
+   assert.ok(rug&&home.board.x<WILD_HOMESTEAD.x);
+   assert.ok(rug.x<home.board.x&&rug.y<home.board.y&&rug.x+rug.w>home.board.x+home.board.w);
+   assert.ok(rug.y+rug.h>=home.board.y+home.board.h+24,'the rug extends out into the approach');
+   assert.ok(home.floors.some(f=>rug.x>=f.x&&rug.y>=f.y&&rug.x+rug.w<=f.x+f.w&&rug.y+rug.h<=f.y+f.h));
+   assert.ok(!source.furniture.some(f=>f.id===rug.id),'the authored house stays intact');
+  }
+ }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}
+});
+
 test('Wilds loads the active main-game house and leaves its saved library and draft intact',()=>{
  const old=globalThis.localStorage,design=defaultHouse();
  design.name='A saved custom house';
@@ -65,6 +84,37 @@ test('Wilds loads the active main-game house and leaves its saved library and dr
   assert.equal(values.get(HOUSE_KEY),library);
   assert.equal(values.get(HOUSE_STATE_KEY),draft);
  }finally{if(old===undefined)delete globalThis.localStorage;else globalThis.localStorage=old;}
+});
+
+test('saved Villa progress keeps the board and woven rug on the left',()=>{
+ const variant=defaultHouse(),original=wildHomestead({wildLands:true,wildHomesteadSource:variant});
+ variant.furniture=variant.furniture.map(asset=>asset.kind==='wrapped_gift'?{...asset,opened:true}:asset);
+ variant.designVersion=4;
+ const restored=wildHomestead({wildLands:true,wildHomesteadSource:JSON.parse(JSON.stringify(variant))});
+ assert.deepEqual(restored.board,original.board);
+ assert.ok(restored.board.x<WILD_HOMESTEAD.x);
+ assert.deepEqual(restored.furniture.find(asset=>asset.id==='homestead:board-rug'),
+  original.furniture.find(asset=>asset.id==='homestead:board-rug'));
+});
+
+test('Homestead furniture blocks player movement even when the station furniture cache is empty',()=>{
+ const {game,player,home}=start();
+ game.house={...game.house,furniture:[]};
+ for(const kind of ['table','bed','sofa','piano','dresser','sink','counter']){
+  const piece=home.furniture.find(f=>f.kind===kind);
+  const x=piece.x+piece.w/2,y=piece.y+piece.h/2;
+  assert.ok(game.blocked(x,y,7,false,true,false,0,0,false,player),kind+' footprint');
+  if(['bed','table'].includes(kind))assert.equal(supportHeight(game,{x,y}),16);
+ }
+ const bed=home.furniture.find(f=>f.kind==='bed');
+ Object.assign(player,{x:bed.x+bed.w/2,y:bed.y+bed.h+26});
+ const startY=player.y;
+ game.moveActor(player,0,-50);
+ assert.ok(player.y<startY&&player.y>=bed.y+bed.h,'walking stops at the bed');
+ const rug=home.furniture.find(f=>f.id==='homestead:board-rug');
+ assert.ok(!game.blocked(rug.x+rug.w/2,rug.y+rug.h-9,4,false,true,false,0,0,false,player),'rug stays walkable');
+ assert.deepEqual(home.furniture.filter(f=>['piano','sofa'].includes(f.kind)).map(f=>[f.kind,f.w,f.h]).sort(),
+  [['piano',25,86],['sofa',35,94]]);
 });
 
 test('Wilds uses the main house appliances, bed, chests, garage car, and checkpoint state',()=>{

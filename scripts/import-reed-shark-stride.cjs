@@ -7,12 +7,12 @@ if (!file) throw Error('Pass the public Warp Stalker M2 file (Wowhead TBC displa
 const model = loadM2(file);
 const sourceHash = createHash('sha256').update(readFileSync(file)).digest('hex');
 const clips = {};
-for (const [name,id] of Object.entries({idle:0,walk:4,run:5,bite:16,death:1})) {
+for (const [name,id] of Object.entries({idle:0,walk:4,run:5,swim_idle:41,swim:42,bite:16,hurt:9,death:1})) {
  const index=model.sequences.findIndex(clip=>clip.id===id);
  if(index<0)throw Error('Missing source sequence '+id);
  const {duration}=model.sequences[index];
  const count=12;
- const loop=!['death','bite'].includes(name);
+ const loop=['idle','walk','run','swim_idle','swim'].includes(name);
  const samples=Array.from({length:count},(_,i)=>model.sample(index,duration*i/(loop?count:count-1)).positions);
  // Record root-relative timing and stride envelopes only. Native joint geometry and the single hind chain are authored separately.
  const signals=samples.map(p=>[p[1][2],p[24][0]-p[1][0],p[24][2]-p[1][2],

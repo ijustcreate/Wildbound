@@ -213,13 +213,13 @@ export function wildLandsInteract(g,p){
  return true;
 }
 
-export function wildLandsBlocked(d,x,y,t=null,radius=0){
+export function wildLandsBlocked(d,x,y,t=null,radius=0,overSmallRock=false){
  if(!d.activeRoom&&brinebellBlocked(d,x,y,radius))return true;
  if(d.activeRoom===TWILIGHT_PYRAMID_ROOM)return voidPyramidChamberBlocked(x,y,radius);
  if(scoobyCase(d.activeRoom))return scoobyCaseBlocked(d.activeRoom,x,y,radius);
  if(holidayRoom(d.activeRoom))return holidayWorldBlocked(d.activeRoom,x,y,radius);
  if(!d.activeRoom&&holidayHubBlocked(x,y,radius))return true;
- if(!d.activeRoom&&coastalSiteBlocked(x,y,radius))return true;
+ if(!d.activeRoom&&coastalSiteBlocked(x,y,radius,overSmallRock))return true;
  if(!d.activeRoom&&x>15520&&x<17200&&TIDEGLASS_BLOCKERS.some(s=>((x-s.x)/(s.rx+radius))**2+((y-s.y)/(s.ry+radius))**2<1))return true;
  if(d.activeRoom===HOLLOW_ROOM||!d.activeRoom)return mountainTerrainBlocked(d,x,y,radius);
  return x<6530||x>9470||y<3930||y>5870||!!(t&&nativeWildTile(t,x,y)?.endsWith('_void'));

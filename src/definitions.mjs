@@ -325,7 +325,7 @@ for(const kind of ['lion','wolf','bat','panther','tiger'])creatures[kind].tamabl
 creatures.grim_reaper={...creatureDefaults('skeleton'),name:'Grim Reaper',aiKind:'grim_reaper'};
 Object.assign(creatures.grim_reaper.stats,{hp:220,speed:54,damage:22,attackRange:88,detection:600,drainRange:240});
 Object.assign(creatures.grim_reaper.behaviors,{jump:false,melee:true,hunt:true,drain:true});
-creatures.grim_reaper.lootDrops=['reaper_scythe','reaper_hood','reaper_chest','reaper_gloves','reaper_skirt','deaths_shroud'].map(item=>({item,qty:1,chance:100,manualPickup:true,source:'Grim Reaper gear'}));
+creatures.grim_reaper.gearRewardPool={items:['reaper_scythe','reaper_hood','reaper_chest','reaper_gloves','reaper_skirt','deaths_shroud'],source:'Grim Reaper gear'};
 creatures.oathless_captain={...creatureDefaults('skeleton'),name:'Oathless Captain',aiKind:'oathless_captain'};
 creatures.alan={...creatureDefaults('skeleton'),name:'Alan',aiKind:'alan',faction:'ally'};
 Object.assign(creatures.alan.stats,{hp:180,speed:86,damage:18,attackRange:62});
@@ -357,7 +357,7 @@ Object.assign(creatures.anaconda.rig,{tailThickness:12,tailLength:390,tailSegmen
 creatures.banshee_queen=creatureDefaults('banshee_queen');
 Object.assign(creatures.banshee_queen.stats,{hp:340,speed:44,damage:24,windup:.8,rangedRange:420,rangedCooldown:2.4,dashCooldown:8,frostCooldown:12});
 Object.assign(creatures.banshee_queen.behaviors,{ranged:true,melee:false,loot:true,dash:true,frostShot:true});
-creatures.banshee_queen.lootDrops=BANSHEE_SET.map(item=>({item,qty:1,chance:100}));
+creatures.banshee_queen.gearRewardPool={items:BANSHEE_SET,source:'Banshee Queen gear'};
 for (const [kind, stats] of [
   ['beholder', {hp:520,speed:34,damage:34,detection:420,rangedRange:230,rangedCooldown:2.8,rayWindup:.78}],
   ['lesser_beholder', {hp:145,speed:42,damage:16,detection:340,rangedRange:210,rangedCooldown:3.2,rayWindup:.85}],
@@ -373,7 +373,7 @@ creatures.lesser_beholder.gearRewardPool={items:['mender_focus','bogglass_charm'
 creatures.succubus=creatureDefaults('succubus');
 Object.assign(creatures.succubus.stats,{hp:180,speed:56,damage:18,detection:520,attackRange:112,windup:.75,recovery:1.6});
 Object.assign(creatures.succubus.behaviors,{ranged:true,melee:true,loot:true,dash:false,jump:false});
-creatures.succubus.lootDrops=SUCCUBUS_DROPS.map(item=>({item,qty:1,chance:100}));
+creatures.succubus.gearRewardPool={items:SUCCUBUS_DROPS,source:'Succubus gear'};
 creatures.imp=creatureDefaults('imp');
 Object.assign(creatures.imp.stats,{hp:60,speed:70,damage:14,detection:500,windup:.9,rangedRange:330,rangedCooldown:3});
 Object.assign(creatures.imp.behaviors,{ranged:true,melee:false,loot:true,dash:false,jump:false});
@@ -381,7 +381,7 @@ creatures.zombie=creatureDefaults('zombie');
 creatures.ghost={...creatureDefaults('zombie'),name:'Restless ghost',aiKind:'ghost'};
 Object.assign(creatures.ghost.stats,{hp:76,speed:54,damage:12,detection:380,attackRange:56,windup:.6,recovery:1.2});
 Object.assign(creatures.ghost.behaviors,{ranged:false,melee:true,loot:true,dash:false,jump:false,hunt:true});
-creatures.ghost.lootDrops=GHOST_DROPS.map(item=>({item,qty:1,chance:12,manualPickup:true,source:'Spectral ghost gear'}));
+creatures.ghost.gearRewardPool={items:GHOST_DROPS,chance:.47,source:'Spectral ghost gear'};
 Object.assign(creatures.zombie.stats,{hp:80,speed:32,damage:14,detection:360,attackRange:54,windup:.65,recovery:1.25});
 Object.assign(creatures.zombie.behaviors,{ranged:false,melee:true,loot:true,dash:false,jump:false});
 for(const [kind,settings]of Object.entries(WILD_FAUNA_DEFAULTS)){

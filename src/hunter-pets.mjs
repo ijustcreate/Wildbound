@@ -249,7 +249,7 @@ export function tickHunterPets(g,dt,inputs={},followTrain,updateWater=updateSwim
   const swimStart=scooby&&g.trainTest?{x:pet.x,y:pet.y}:null;
   const rival=g.players.find(q=>q.id===pet.pvpTarget);
   if(!g.pvp||!rival||rival.hp<=0||rival.room||distance(p,rival)>220||p.hp<=0)pet.pvpTarget=null;
-  const hostile=g.enemies.filter(e=>e.hp>0&&(!scooby||!e.defeated&&samePirateCombatFloor(p,e)&&samePirateCombatFloor(pet,e))&&!e.practiceTarget&&e.faction!=='ally'&&e.faction!=='neutral'&&creatures[e.kind]?.faction!=='neutral'&&distance(p,e)<180);
+  const hostile=g.enemies.filter(e=>e.hp>0&&!e.smokeMonsterRole&&(!scooby||!e.defeated&&samePirateCombatFloor(p,e)&&samePirateCombatFloor(pet,e))&&!e.practiceTarget&&e.faction!=='ally'&&e.faction!=='neutral'&&creatures[e.kind]?.faction!=='neutral'&&distance(p,e)<180);
   const target=p.hp>0?(pet.pvpTarget?rival:hostile.sort((a,b)=>distance(pet,a)-distance(pet,b))[0]):null;
   pet.animationAction=null;pet.roostHeight=0;pet.moving=false;
   const order=scooby&&scoobyOrderTarget(g,p,pet,()=>!p.swimming&&!pet.swimming&&clearShot(g,pet,p));
@@ -331,7 +331,7 @@ export function tickRitualPets(g,dt,followTrain){
    pet.state='hunt';pet.animationAction=pet.attack>0?'bite':null;continue;
   }
   recallCompanion(g,p,pet,{range:240});
-  const target=g.enemies.filter(e=>e.hp>0&&!e.defeated&&e.faction!=='ally'&&e.faction!=='neutral'&&distance(p,e)<200&&(e.killedBy===p.id||e.id===p.ritualAttackerId)).sort((a,b)=>distance(pet,a)-distance(pet,b))[0];
+  const target=g.enemies.filter(e=>e.hp>0&&!e.smokeMonsterRole&&!e.defeated&&e.faction!=='ally'&&e.faction!=='neutral'&&distance(p,e)<200&&(e.killedBy===p.id||e.id===p.ritualAttackerId)).sort((a,b)=>distance(pet,a)-distance(pet,b))[0];
   const grouped=p.hunterPet||scoobyIsSummoned(p),fx=p.faceX??0,fy=p.faceY??1,facing=Math.hypot(fx,fy)||1;
   const trail=grouped?{x:p.x-fx*80/facing,y:p.y-fy*80/facing}:{x:p.x-(p.faceX||0)*40,y:p.y-(p.faceY||1)*40};
   const goal=target||trail,d=distance(pet,goal)||1;
