@@ -9,8 +9,8 @@
   "background_color": "#142820",
   "icons": [
     {
-      "src": "../releases/alphav0.20/assets/wildbound-icon.png",
-      "sizes": "1254x1254",
+      "src": "../releases/alphav0.24/assets/desktop-icons/golden-spiral.png",
+      "sizes": "64x64",
       "type": "image/png"
     }
   ]
