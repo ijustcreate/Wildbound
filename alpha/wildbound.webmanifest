@@ -4,12 +4,12 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "theme_color": "#142820",
   "background_color": "#142820",
   "icons": [
     {
-      "src": "../releases/alphav0.6/assets/wildbound-icon.png",
+      "src": "../releases/alphav0.11/assets/wildbound-icon.png",
       "sizes": "1254x1254",
       "type": "image/png"
     }
