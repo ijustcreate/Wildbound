@@ -147,10 +147,12 @@ export class LocomotionHistory{
   if(!locomotion)transition=null;
   if(valid&&old.action!==action&&locomotion&&['idle','walk','run'].includes(old.action))transition={action:old.action,frame:old.frame,started:time};
   if(transition&&time-transition.started>=.11)transition=null;
-  const presentation={locomotionVisualDirection:direction,locomotionHeadDirection:head,
+  const resting=action==='idle'&&!actor.moving&&!actor.swordChargeAim&&!(actor.charge>0)&&!(actor.attack>0)&&!actor.blocking&&!actor.bowAiming&&!actor.tvCrouch&&!(actor.hit>0)&&!actor.swordPolish&&!actor.tradeGesture&&!actor.shoulderBroom;
+  const idleSince=resting&&valid&&old.idleSince!=null&&old.target===target&&Math.hypot(actor.x-old.x,actor.y-old.y)<.01?old.idleSince:resting?time:null;
+  const presentation={idleSeconds:resting?time-idleSince:null,locomotionVisualDirection:direction,locomotionHeadDirection:head,
    locomotionTurning:Math.abs(((target-direction+12)%8)-4)>.025,
    locomotionTransition:transition?{...transition,weight:Math.min(1,(time-transition.started)/.11)}:null};
   if(this.samples.size>=256&&!this.samples.has(key))this.samples.delete(this.samples.keys().next().value);
-  this.samples.set(key,{x:actor.x,y:actor.y,time,action,frame,direction,head,transition,presentation});return presentation;
+  this.samples.set(key,{x:actor.x,y:actor.y,time,action,frame,direction,head,target,idleSince,transition,presentation});return presentation;
  }
 }

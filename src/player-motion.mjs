@@ -1,3 +1,4 @@
+import {poseExplorerIdle} from './explorer-idle.mjs';
 import {drawFittedHarborHead,harborHeadReady} from './brinebell-cast-art.mjs';
 import {addCarSeats} from './car-clips.mjs';
 import {applyTvCrouch} from './tv-crouch.mjs';
@@ -819,6 +820,7 @@ export function playerPose(actor,time,model=playerMotion){
    pose['hand'+side]=hand.map((v,i)=>v+upper[i]+(v-elbow[i])*.16);
   }
  }
+ if(model.gameplayScale&&action==='idle'&&actor.explorerIdle)poseExplorerIdle(pose,actor.explorerIdle);
  const fitted=fitPlayerHeight(pose,actor.appearance);
  if(model.gameplayScale&&(action==='idle'||actor.locomotionTransition?.action==='idle')){
    // The donor straightens up on stopping. Height presets stretch the

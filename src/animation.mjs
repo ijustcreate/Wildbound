@@ -1,3 +1,4 @@
+import {explorerIdleBeat} from './explorer-idle.mjs';
 import {portraitTouchCanvas} from './touch-controls.mjs';
 import {drawHappySparkles} from './brinebell-fiddle.mjs';
 import {drawMysteryDog} from './mystery-inc-art.mjs';
@@ -185,6 +186,10 @@ export class Animator {
     if((actor.sprite==='player'||actor.sprite?.startsWith('explorer')||!actor.kind)&&playerMotion.locomotionRevision>=1){
       this.locomotionHistory??=new LocomotionHistory();
       actor={...actor,...this.locomotionHistory.sample(actor,time,playerAction(actor),playerFrame(actor,time))};
+    }
+    if(actor.idleSeconds!=null&&playerModelFor(actor).gameplayScale&&headwear?.previewView==null&&!actor.tradeGesture&&!actor.shoulderBroom){
+      const explorerIdle=explorerIdleBeat(actor.idleSeconds);
+      actor={...actor,explorerIdle,locomotionHeadDirection:actor.locomotionHeadDirection+explorerIdle.turn*1.2};
     }
     if(headwear?.previewView!=null){
       const [faceX,faceY]=directionVector(headwear.previewView);
@@ -379,7 +384,7 @@ export class Animator {
             ) / 2;
         if(ITEMS[wornHeadwear(actor)]?.style==='witch')actor={...actor,witchHatMotion:playerWitchHatMotion(actor,time)};
         const key = JSON.stringify([
-          idleModel.gameplayScale,humanoidArtStatus().revision,
+          idleModel.gameplayScale,actor.explorerIdle?.tick,actor.explorerIdle?.gesture,humanoidArtStatus().revision,
           facingIndex(actor.faceX, actor.faceY),
           playerHeadwearFacing(actor),
           frame,
