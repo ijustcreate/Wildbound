@@ -1,0 +1,22 @@
+# Combined Wildbound release — December 11, 2026
+
+The release combines completed terrain transitions, campsite depth/log seating/fire feedback, consistent chest and inventory layouts, touch dragging and rarity glows, the dice tray, held-arrow attachment, portrait HUD notices, arcade touch controls, audio-preview isolation, and the dedicated mobile landing artwork with orientation support. Published Alpha gameplay, update handling, build numbering and Home Screen support were reconciled into the working source. The original working changes were preserved in commit `1abff934`; release integration was performed in an isolated existing checkout.
+
+## Build identity and launch
+
+Both artifacts were built from clean source `1aa0ae98fe1a39f127da676c6d0ee32d833717b8`.
+
+- Desktop: `dist/release-preflight-20261204/dist/alphav0.10/Wildbound-win32-x64/Wildbound.exe`.
+- Shortcut: the current user's Desktop `Wildbound (alphav0.10).lnk` targets `dist/release-preflight-20261204/Play Wildbound.cmd`, with `-BuildDirectory "dist\alphav0.10\Wildbound-win32-x64"`. Normal save profile; no `--preview` argument. The release checkout remains pinned to the build source so the launcher identity remains valid.
+- Standalone web: `dist/release-preflight-20261204/dist/web-alphav0.11`.
+- Intended public routes: `https://ijustcreate.github.io/Wildbound/alpha/` and `https://ijustcreate.github.io/Wildbound/releases/alphav0.11/`.
+
+## Verification
+
+1,620 runtime syntax checks passed. The actual packaged EXE booted with no renderer errors in a muted isolated test profile. All 2,623 runtime and asset files (283,042,335 bytes) matched the package. Shortcut creation and `Play Wildbound.cmd --check` passed. Electron verified desktop landing/keyboard entry, chest layouts/touch drag/rarity glows, campsite layering/seating/fire feedback, and arcade D-pad entry/exit. Standalone and staged Alpha passed iPhone WebKit checks across five layout states, settings, touch entry, and portrait-landscape-portrait resizing.
+
+Windows WebKit rotation checks explicitly dispatch resize, as documented in the mobile landing handoff. Physical iPhone, Home Screen rotation and hardware controllers remain untested. Neither normal nor preview saves were changed. Artifacts, profiles, screenshots and local shortcuts are excluded from Git.
+
+The broad regression suite is still running at this handoff checkpoint. A transient merge overlapped some test imports; all 131 affected/focused checks passed after rerunning against the clean source. Older boss-drop and build-allocation assertions were updated to the published behavior. Further failures include the retired breather event's missing flavor fields and pet balcony sequence (both reproduced in the pre-integration source), plus older landing-effect and head-size assertions and an item-silhouette check; final results and disposition will be recorded after the run. Do not describe the full suite as passing.
+
+Publication and live verification are pending at this checkpoint. Existing historical Pages releases are preserved.
