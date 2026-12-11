@@ -25,7 +25,7 @@ import {drawSantaCoat} from './christmas-art.mjs';
 import {BONE_PALETTE} from './skeleton-equipment.mjs';
 import {createWoWExplorerRebind} from './wow-explorer-rebind.mjs';
 import {retargetHumanoidClip,upgradeNativeHumanoid} from './native-humanoid-base.mjs';
-import {NATIVE_STRIDE} from './native-locomotion.mjs';
+import {clipFingerprint,NATIVE_STRIDE} from './native-locomotion.mjs';
 import {drawNativeArm,drawNativeLeg,drawNativeTorso,drawNativePelvis} from './native-humanoid-art.mjs';
 import {drawReedwatchSkirt} from './reedwatch-gear-art.mjs';
 import {drawDefaultExplorerArm,drawDefaultExplorerBoot,drawDefaultExplorerLeg,drawDefaultExplorerPelvis,drawDefaultExplorerTorso,humanoidBaseMaterials} from './default-explorer-art.mjs';
@@ -462,6 +462,9 @@ export function validateMotion(m, template) {
   return true;
 }
 export let playerMotionRevision = 0;
+// These legacy clips survive the shared authored/rigs.json migration.
+// Restrict replacement to known shipping data so local edits survive.
+const sharedExplorerClips={jump_takeoff:'157c4f52',land:'46d2e2c6',slash:'bb47bd6c'};
 // Match the reviewed Motion Lab height at the foot origin.
 function gameplayExplorer(base,art,stock){
   const rig=createWoWExplorerRebind(art);
@@ -469,7 +472,8 @@ function gameplayExplorer(base,art,stock){
   rig.renderOrder=art.renderOrder;
   rig.jointAngles=art.jointAngles;
   for(const [action,clip] of Object.entries(base.clips)){
-    if(rig.clips[action]&&JSON.stringify(clip.keys)===JSON.stringify(stock.clips[action]?.keys)){
+    if(rig.clips[action]&&(clipFingerprint(clip)===sharedExplorerClips[action]||
+       clipFingerprint(clip)===clipFingerprint(stock.clips[action]))){
       if(action==='walk'||action==='run')rig.clips[action].stride=NATIVE_STRIDE[action];
       continue;
     }

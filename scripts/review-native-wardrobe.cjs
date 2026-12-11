@@ -17,6 +17,10 @@ app.whenReady().then(async()=>{
   const {drawPlayer,playerModelFor,directionVector,poseAt}=await import('./src/player-motion.mjs');
   const playerMotion=playerModelFor({device:0});
   if(!playerMotion.gameplayScale)throw Error('Gameplay rig missing');
+  const {WOW_EXPLORER_ACTIONS}=await import('./src/wow-explorer-rebind.mjs');
+  for(const key of Object.keys(WOW_EXPLORER_ACTIONS)){
+   if(!playerMotion.clips[key]?.bootRoll)throw Error('Missing reviewed clip '+key);
+  }
   const {ITEMS}=await import('./src/items.mjs');
   const {detailedItemCanvas}=await import('./src/item-art.mjs');
   const {DEFAULT_APPEARANCE}=await import('./src/appearance.mjs');
