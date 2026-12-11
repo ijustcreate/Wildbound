@@ -2,13 +2,13 @@
 
 A pixel adventure for one to four local players. Gather your party, roll the living board, explore connected worlds and create your own characters, creatures and places.
 
-**[Play Wildbound in your browser](https://ijustcreate.github.io/Wildbound/latest/)** · [Browse web editions](https://ijustcreate.github.io/Wildbound/) · [Play the preserved original](https://ijustcreate.github.io/Wildbound/original/)
+**[Play Wildbound Alpha](https://ijustcreate.github.io/Wildbound/alpha/)** · [Project presentation](https://wildbound-worlds-pitch.felix13.chatgpt.site/) · [Browse web editions](https://ijustcreate.github.io/Wildbound/) · [Play the preserved original](https://ijustcreate.github.io/Wildbound/original/)
 
 ## Getting started and local co-op
 
 Open **Choose your explorer** from the title screen. Press **Enter** on the keyboard or **A** on a controller to join, then select or create an explorer. Walk around the lobby to practice movement and combat, change the map and dice settings, pick a difficulty and ready up at the board together.
 
-The party shares a camera when nearby and can split into separate views while exploring. Each player has their own inventory, equipment and action bindings. Open **Camp → Controls** to review or change bindings, or **Controls & journal** in play for a quick reference. Use a desktop browser with a keyboard or compatible gamepad. This edition supports local play. Mobile controls and online multiplayer are outside its current scope.
+The party shares a camera when nearby and can split into separate views while exploring. Each player has their own inventory, equipment and action bindings. Open **Camp → Controls** to review or change bindings. The web build plays in portrait and supports touch, keyboard and compatible gamepads. Tap **Map** to open the map and use **Open storage** beside **Pets** in the touch inventory to cast the storage portal. Co-op is local.
 
 ## Board adventures and game modes
 
@@ -16,7 +16,7 @@ Roll the dice to move the party's pieces and trigger encounters in the world aro
 
 | Mode | How it plays |
 | --- | --- |
-| **Wildbound** | Start at Home and open portals to linked worlds. |
+| **Wildbound** | Start at the Homestead board, then open routes across the world and beyond. |
 | **Classic** | Start at the board in one destination. Play on a bounded map or choose a streamed Boundless map where available. |
 | **The Wilds** | Start by the railway, then explore The Wild Lands on foot or by train. Save at Camp to resume later. |
 | **Worlds** | Create a named, persistent local world from a seed and a world pack. Explore and return to it between sessions. |
@@ -36,7 +36,7 @@ Look for the Overlook hedge maze behind the villa or the Wilds farmhouse. Explor
 
 - **Combat and magic.** Fight with swords, shields, bows, boomerangs, wands and traps. Read attack tells, dodge or block, interrupt dangerous casts and work with teammates on elemental and terrain-based combinations. Discover techniques in the Field Kit as you perform them.
 - **Wildlife and companions.** Encounter skittish wildlife, territorial creatures, coordinated enemy packs and bosses. Catch eligible creatures, raise companions and bring followers along on expeditions.
-- **Equipment and supplies.** Collect loot, craft and use consumables, equip weapons and armor, socket gear and uncover rare drops and boss sets. Keep supplies in your inventory or use personal and shared storage.
+- **Equipment and supplies.** Collect loot, craft consumables, and socket gear. Named sets come from their enemies. Victory chests hold one Common, one Rare and one Legendary reward. Keep supplies in your inventory or use personal and shared storage.
 - **Explorers and progress.** Customize an explorer's appearance, develop their abilities, and resume saved expeditions with their gear and discoveries.
 
 ## Pixel art, sound and settings

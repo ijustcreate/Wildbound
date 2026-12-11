@@ -103,7 +103,7 @@ import {drawSinking} from './quicksand.mjs';
 import {QuicksandSurface} from './quicksand-surface.mjs';
 import {drawSunriseLight} from './sunrise-light.mjs';
 import {drawNightLight, drawNightStatus, enemyVisibility,enemySightOpacity} from './night-cycle.mjs';
-import {placePlayMap,registerPlayMap} from './play-map-layout.mjs';
+import {drawPortraitWebMap,placePlayMap,registerPlayMap,touchMapDock} from './play-map-layout.mjs';
 import {drawMysteryWorld,drawMysteryTracker} from './mysteries.mjs';
 import {drawHouseLights} from './house-lights.mjs';
 import {drawHouseCar,drawVehicleEffects,drawVehicleHood,drawVehicleWheels} from './house-render.mjs';
@@ -116,6 +116,7 @@ import {drawNightEquipment} from './night-equipment.mjs';
 import {NIGHT_KINDS} from './night-rigs.mjs';
 import {drawTemple} from './temple.mjs';
 import {drawDestruction,airborneDestruction,drawDestructionFragment} from './structure-destruction.mjs';
+import {drawHouseFenceBand,houseFenceBands,isVerticalHouseFence} from './house-architecture-art.mjs';
 import {drawIceHints,iceSolid,iceBase,clipSnow,snowRim,drawSnowGround,snowAt,snowShadowFactor,drawWinterTile} from './ice-world.mjs';
 import {rainwheelHeight} from './rainwheel-site.mjs';
 import { drawFieldWorld } from "./field-art.mjs";
@@ -862,9 +863,16 @@ export class Renderer {
     if(!sealCapture&&game.villageCampState?.fire){const fire=game.villageCampState.fire;actors.push({isVillagerCampfire:true,x:fire.x,y:fire.y,drawDepth:fire.y});}
     if(!sealCapture)for(const v of visibleVillagers(game))if(this.visible(v,w,h,90)){const shown=controlledPresentation(v);actors.push({...shown,isVillager:true,drawDepth:v.y});}
     for(const a of realmGroundActors(game))if(this.visible(a,w,h,100))actors.push(a);
+    for(const fence of game.house?.temple?[]:game.house?.walls||[]){
+      if(!isVerticalHouseFence(fence)||fence.destroyed)continue;
+      const x=fence.x+fence.w/2;
+      for(const band of houseFenceBands(fence))if(this.visible({x,y:band.depth},w,h,36))
+        actors.push({fence,band,drawDepth:band.depth});
+    }
     actors.sort((a, b) => a.drawDepth - b.drawDepth);
     for (const a of actors) {
       if(a.campsite){drawCampsite(ctx,a.campsite,game.time,game,true,a.campPart,a.index);continue;}
+      if(a.fence){drawHouseFenceBand(ctx,a.fence,a.band);continue;}
       if(a.pocketStation){drawPocketConsole(ctx,a.pocketStation);continue;}
       if(a.overlookSubject){drawOverlookSubject(ctx,a.overlookSubject);continue;}
       if(a.smokeMonster){
@@ -1364,7 +1372,7 @@ export class Renderer {
       ctx.fillText(p.name + " · REVIVE", x, y + 14);
     }
     if(!this.splitChild){
-      this.minimap(ctx, game, w, h);
+      if(!drawPortraitWebMap(this,(view,width,height)=>view.minimap(view.ctx,game,width,height)))this.minimap(ctx, game, w, h);
       drawNightStatus(ctx,game,w,h,this.playHudMap);
     }
     finishSharedCamera(this,game,w,h);
@@ -1865,8 +1873,9 @@ export class Renderer {
   }
   minimap(ctx, game, w, h) {
     ctx.save();
-    const s = this.splitChild?Math.min(38,h*.22,w*.18):65;
-    const {x,y}=placePlayMap(this,w,h,s,s,{border:4,below:game.mapMode==='boundless'?9:4});
+    const dock = touchMapDock(this,w,h);
+    const s = this.webPopupMap?Math.min(w,h)-32:dock?.size ?? (this.splitChild ? Math.min(38,h*.22,w*.18) : 65);
+    const {x,y}=placePlayMap(this,w,h,s,s,{border:4,below:game.mapMode==='boundless'?9:4,dock});
     const markerScale = this.splitChild ? .8 : 1;
     ctx.fillStyle = "#10271ecc";
     ctx.fillRect(x - 4, y - 4, s + 8, s + 8);

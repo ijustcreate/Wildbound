@@ -234,10 +234,12 @@ export function drawNightStatus(c, g, w, h, map) {
   c.save(); c.font = '8px monospace'; c.textAlign = 'right';
   const text = g.generatedEnvironment==='caverns'?'UNDERGROUND':g.generatedEnvironment==='shadow'?'THE ENCHANTED SHADOW FOREST':`${phase.toUpperCase()} · ${Math.ceil(next - t)}s`;
   const right = map?.right ?? w - 6;
-  const bottom = map ? map.top - 5 : h - 7;
-  const width = Math.max(86, Math.round(c.measureText(text).width + 16));
-  c.fillStyle = '#11281fe8'; c.fillRect(right - width, bottom - 17, width, 17);
-  c.fillStyle = phase === 'night' ? '#c8d8ff' : '#ebd494'; c.fillText(text, right - 8, bottom - 5);
+  const bottom = map ? map.top - (map.docked ? 3 : 5) : h - 7;
+  const width = map?.docked ? right - map.left : Math.max(86, Math.round(c.measureText(text).width + 16));
+  const lineHeight = map?.docked ? 11 : 17;
+  c.fillStyle = '#11281fe8'; c.fillRect(right - width, bottom - lineHeight, width, lineHeight);
+  c.fillStyle = phase === 'night' ? '#c8d8ff' : '#ebd494';
+  c.fillText(text, right - (map?.docked ? 4 : 8), bottom - (map?.docked ? 2 : 5), map?.docked ? width - 8 : undefined);
   const hunter = g.enemies?.find(e=>e.kind==='hunter' && e.night?.objective?.status==='active');
   if(hunter) {
     const remaining=Math.ceil(120-hunter.night.objective.elapsed);
@@ -253,7 +255,7 @@ export function rewardNightHunts(g) {
     if(result.rewarded)continue;
     result.rewarded=true;
     for(const p of g.players)p.coins=(p.coins||0)+20;
-    g.message(result.status==='killed'?'Hunter defeated. His equipment is yours to collect.':'The hunter withdraws. You survived the two-minute hunt.');
+    g.message(result.status==='killed'?'Hunter defeated. His equipment is yours to collect.':'The Hunter: “Good sport.” You survived the two-minute hunt.');
     g.onSound('win');g.persist();
   }
 }

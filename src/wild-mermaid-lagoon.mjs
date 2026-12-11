@@ -137,9 +137,9 @@ const palms=[
  {x:17474,rootY:5598,size:95,seed:22},{x:17684,rootY:5527,size:109,seed:26},
 ];
 const hardRock=[...pillars,...rocks];
-export function mermaidLagoonBlocked(x,y,radius=0){
+export function mermaidLagoonBlocked(x,y,radius=0,overSmallRock=false){
  if(!mermaidLagoonIntersects(x-radius,y-radius,x+radius,y+radius))return false;
- for(const {x:cx,y:cy,w,base} of hardRock){
+ for(const {x:cx,y:cy,w,base} of overSmallRock?pillars:hardRock){
   if(((x-cx)/(w*.42+radius))**2+((y-cy)/(base*.68+radius))**2<1)return true;
  }
  return palms.some(p=>Math.hypot(x-p.x,y-p.rootY)<p.size*.068+radius);

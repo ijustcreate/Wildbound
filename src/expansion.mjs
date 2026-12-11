@@ -6,7 +6,7 @@ export {drawTreeWeb} from './spider-tree-web-art.mjs';
 import {nearbyScenery} from './performance.mjs';
 import {drawFurniture,drawWindow} from './house-render.mjs';
 import {surfaceAction,visibleSurfaceItems} from './house-surfaces.mjs';
-import {drawHouseFloor,drawHouseWall,drawHouseDoor} from './house-architecture-art.mjs';
+import {drawHouseFloor,drawHouseWall,drawHouseDoor,isVerticalHouseFence} from './house-architecture-art.mjs';
 import {houseDoorProgress,setHouseDoorOpen} from './house-door-motion.mjs';
 import {drawHouseInteriorWalls} from './house-interior-art.mjs';
 import {boardTableBlocked} from './board-table.mjs';
@@ -41,8 +41,8 @@ export function withStructureCollisionQueries(game, update) {
   }
 }
 
-function structureCandidates(game, x, y, radius) {
-  const house = game.house, scope = structureQueryScopes.get(game);
+function structureCandidates(game, x, y, radius, house) {
+  const scope = structureQueryScopes.get(game);
   if (!house || !scope || !(radius <= structureQueryPadding)) return house;
   const {walls, doors, furniture, destructionRevision} = house;
   if (scope.house !== house || scope.walls !== walls || scope.doors !== doors ||
@@ -74,13 +74,13 @@ function structureCandidates(game, x, y, radius) {
   return candidates;
 }
 
-export function structureBlocked(g,x,y,r=8,canOpenDoors=false,footOffset=14,elevation=0,projectile=false,from=null,flying=false){
+export function structureBlocked(g,x,y,r=8,canOpenDoors=false,footOffset=14,elevation=0,projectile=false,from=null,flying=false,house=g.house){
  r=from?.vehicleId?Math.max(r,34):r;
  if(!projectile&&boardTableBlocked(g,x,y,r,elevation,from))return true;
  y+=footOffset;
  if(overlookBlocked(g,x,y,r,elevation,projectile))return true;
  const clearsFence=!projectile&&(flying||from?.wingHover&&elevation>=32);
- const candidates=structureCandidates(g,x,y,r);
+ const candidates=structureCandidates(g,x,y,r,house);
  if(candidates?.walls?.some(w=>!(clearsFence&&w.kind==='fence')&&!(w.kind==='window'&&w.broken&&!w.sectionDamage&&(projectile||elevation>=10))&&sectionBlocked(w,x,y,r)))return true;
  if(!canOpenDoors&&candidates?.doors?.some(d=>!(clearsFence&&d.kind==='gate')&&!d.open&&sectionBlocked(d,x,y,r)))return true;
  return !!candidates?.furniture?.some(f=>{
@@ -88,7 +88,7 @@ export function structureBlocked(g,x,y,r=8,canOpenDoors=false,footOffset=14,elev
   // and open Floo arch must not gain a second, solid rectangle here.
   if(f.brinebellPart&&f.solid===false)return false;
   if(f.wallMounted||f.kind==='rug'||f.kind==='wall_clock'||!sectionBlocked(f,x,y,r))return false;
-  if(f.kind==='plant')return indoorPlantBlocked(g.house,f,x,y,r);
+  if(f.kind==='plant')return indoorPlantBlocked(house,f,x,y,r);
   const height=furnitureHeight(f);
   if(height>0&&f.kind==='sofa'&&!f.lobbySurface)return houseSofaSurfaces(f).some(part=>
    elevation<part.height&&raisedSurfaceBlocked(part,x,y,r,projectile?null:from,footOffset));
@@ -244,7 +244,7 @@ export function drawExpansion(c,g,visible=()=>true,{floorOnly=false,structuresOn
     if(walls.includes(f)){
       if(!visible({x:f.x+f.w/2,y:f.y+f.h/2},Math.max(f.w,f.h)+64))continue;
       if(g.generatedEnvironment==='house')drawHouseInteriorWalls(c,g.house,g.players,visible,{wall:f});
-      if(f.kind==='fence'){drawHouseWall(c,f);drawStructureDebris(c,g,f,{brokenCells:true});}
+      if(f.kind==='fence'){if(!isVerticalHouseFence(f))drawHouseWall(c,f);drawStructureDebris(c,g,f,{brokenCells:true});}
       else paint(f,f.kind==='window'?drawWindow:drawHouseWall,f.kind==='window'?'window':'wall');
       continue;
     }

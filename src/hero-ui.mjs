@@ -22,6 +22,7 @@ import {drawSocketWorkshop} from './socket-workshop.mjs';
 import {salvageYield,salvageReason,salvageProgress} from './salvage.mjs';
 import {inventoryToolbar} from './inventory-toolbar.mjs';
 import {guardInventoryKeys,inventoryPetCareAvailable} from './inventory-input.mjs';
+import {storagePortalsInScene} from './storage-portals.mjs';
 import {companionMenuIcon,openPetCare} from './hunter-pet-ui.mjs';
 import {planPlayerPanels,openPlayArea,centeredPopupBox,fitPanePanel} from './player-panel-layout.mjs';
 import {Animator} from './animation.mjs';
@@ -254,6 +255,9 @@ export class HeroUI {
         ? document.activeElement.dataset.action
         : null;
       const portal = game.portals.find((door) => door.id === p.room);
+      const touchStorage=!!p.ui&&!p.room&&p.device==='keyboard'&&document.body.classList.contains('touch-input-enabled');
+      const lobbyStorage=document.body.dataset.screen==='lobby';
+      const ownStorage=touchStorage&&(lobbyStorage?game.portals.filter(door=>door.lobby):storagePortalsInScene(game)).some(door=>door.owner===p.id&&door.closing==null);
       panel.classList.toggle('private-storage-room',!!(p.room&&!p.ui&&portal&&!portal.oldWell&&!portal.temple));
       const owner = game.players.find((q) => q.id === portal?.owner);
       const controlled=controlledUnit(game,p);
@@ -273,6 +277,7 @@ export class HeroUI {
         p.ui?.panel,
         p.ui?.index,
         !!p.ui?.petCareSelected,
+        touchStorage,ownStorage,
         p.ui?.storage,p.ui?.chestTitle,JSON.stringify(p.ui?.worldChest||null),
         p.ui&&game.storageFor(p)?JSON.stringify([p.inventory,game.storageFor(p),canAccess(game,p,true),canAccess(game,p,false)]):'',
         p.ui?.shop,
@@ -383,6 +388,17 @@ export class HeroUI {
         pets.classList.toggle('selected',!!p.ui.petCareSelected);
         pets.append(companionMenuIcon(),el('span','Pets','pet-launch-label'));
         head.replaceChildren(title,pets);
+        if(touchStorage){
+          const action=ownStorage?'Close':'Open';
+          const storage=button(action+' storage','storage-portal',()=>{
+            p.ui=null;
+            if(lobbyStorage)this.onLobbyStorage?.(p);
+            else game.portal(p);
+          });
+          storage.type='button';storage.className='inventory-pet-launch inventory-storage-launch';
+          storage.setAttribute('aria-label',action+' storage portal');
+          head.append(storage);
+        }
       }
       const close=existingClose||button('','close');
       close.textContent=p.ui ? "\u00d7" : wellForPlayer(game,p)?(wellForPlayer(game,p).mausoleum?'Climb stairs':'Climb rope'):p.room === "temple-upper" ? "Return downstairs" : p.room ? "Return through portal" : "Close";

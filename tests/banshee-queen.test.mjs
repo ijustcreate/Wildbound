@@ -96,12 +96,12 @@ test('one-piece arrows do not gain bonuses by equipping a second piece after rel
  const {g,p}=field();wear(p,['banshee_bow']);p.inventory=[{type:'arrow',qty:2}];g.fireArrow(p,1);const a=g.arrows[0];wear(p,['banshee_bow','banshee_hood']);
  assert.equal(a.bansheeFreezeChance,0);g.random=()=>0;assert.equal(bansheeArrowImpact(g,a,queen(g)),false);
 });
-test('five Queen drops and experience are rewarded once, including reload; allies give no rewards',()=>{
+test('one Queen set drop per player and experience are rewarded once, including reload; allies give no rewards',()=>{
  const {g,p}=field(),e=queen(g);p.x=100;p.y=100;e.hp=0;g.update(.05,{});
- for(const type of BANSHEE_SET)assert.equal(g.loot.filter(l=>l.type===type).reduce((n,l)=>n+l.qty,0),1);
+ assert.equal(g.loot.filter(l=>BANSHEE_SET.includes(l.type)).reduce((n,l)=>n+l.qty,0),1);
  const rewards=JSON.stringify(g.loot),cleared=g.cleared;g.update(.05,{});assert.equal(JSON.stringify(g.loot),rewards);assert.equal(g.cleared,cleared);
- const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));restored.update(.05,{});assert.equal(restored.loot.filter(l=>BANSHEE_SET.includes(l.type)).length,5);assert.equal(restored.cleared,cleared);
- const ally=queen(restored);befriendCreature(ally,p.id);ally.hp=0;restored.update(.05,{});assert.equal(restored.cleared,cleared);assert.equal(restored.loot.filter(l=>BANSHEE_SET.includes(l.type)).length,5);
+ const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));restored.update(.05,{});assert.equal(restored.loot.filter(l=>BANSHEE_SET.includes(l.type)).length,1);assert.equal(restored.cleared,cleared);
+ const ally=queen(restored);befriendCreature(ally,p.id);ally.hp=0;restored.update(.05,{});assert.equal(restored.cleared,cleared);assert.equal(restored.loot.filter(l=>BANSHEE_SET.includes(l.type)).length,1);
 });
 test('save/reload retains the Queen draw, ammunition, costume, player set and projectile proc state',()=>{
  const {g,p}=field(),e=queen(g);wear(p);p.inventory=[{type:'arrow',qty:2}];tick(g,e,p,.05);g.fireArrow(p,.5);g.arrows[0].bansheeFreezeRolled=true;

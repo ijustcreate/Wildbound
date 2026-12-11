@@ -6,7 +6,7 @@ import {creatures} from '../src/definitions.mjs';
 import {enterWildLands} from '../src/wild-lands.mjs';
 import {WILD_LANDS_GATES,WILD_LANDS_EXIT,wildLandsInteract,wildLandsSurfaceAt} from '../src/wild-lands-world.mjs';
 import {nearestTrainTrack} from '../src/train-track.mjs';
-import {WILD_BIOME_GROUPS,tickWildBiomeSpawns,wildBiomeSafe,wildBiomeTargets} from '../src/wild-biome-spawns.mjs';
+import {WILD_BIOME_GROUPS,recordWildBiomeDefeat,tickWildBiomeSpawns,wildBiomeSafe,wildBiomeTargets} from '../src/wild-biome-spawns.mjs';
 import {saveSession,restoreSession} from '../src/session.mjs';
 import {wildHomesteadBackyardAt} from '../src/wild-homestead-layout.mjs';
 
@@ -168,6 +168,40 @@ test('Bayou ambient elementals are occasional and recorded individuals still wak
  assert.equal(restored?.kind,'water_elemental');
  assert.equal(restored.hp,43);
  assert.deepEqual({x:restored.homeX,y:restored.homeY},home);
+});
+
+test('the Bayou has one wild Anaconda and preserves its twenty-minute replacement limit across a save',()=>{
+ const {g,p,t}=fixture();
+ const bayou={x:12800,y:2600},snakes=game=>active(game).filter(e=>e.kind==='anaconda');
+ wakeAt(g,p,6000,4800);
+ assert.equal(snakes(g).length,0);
+ wakeAt(g,p,bayou.x,bayou.y);
+ const [snake]=snakes(g);
+ assert.equal(snakes(g).length,1);
+ assert.equal(snake.wildSpawnBiome,'swamp');
+ assert.equal(snake.anacondaBody.segments.length,40);
+ snake.hp-=15;
+ const spawnTime=t.wildBiomeSpawns[snake.wildSpawnKey].spawnedAt;
+ wakeAt(g,p,6000,4800);
+ wakeAt(g,p,bayou.x,bayou.y);
+ const [returned]=snakes(g);
+ assert.equal(snakes(g).length,1);
+ assert.deepEqual([returned.homeX,returned.homeY,returned.hp],[snake.homeX,snake.homeY,snake.hp]);
+ assert.equal(t.wildBiomeSpawns[returned.wildSpawnKey].spawnedAt,spawnTime);
+ t.time+=1200;
+ wakeAt(g,p,bayou.x,bayou.y);
+ assert.equal(snakes(g).length,1);
+ returned.hp=0;
+ recordWildBiomeDefeat(g,returned);
+ const defeatedAt=t.time;
+ const loaded=restoreSession(serialize(g));
+ loaded.trainTest.time=defeatedAt+1180;
+ wakeAt(loaded,loaded.players[0],bayou.x,bayou.y);
+ assert.equal(snakes(loaded).length,0);
+ loaded.enemies=[];
+ loaded.trainTest.time=defeatedAt+1200;
+ wakeAt(loaded,loaded.players[0],bayou.x,bayou.y);
+ assert.equal(snakes(loaded).length,1);
 });
 
 test('hibernation preserves a wounded pack member and checkpointed defeats do not immediately respawn',()=>{

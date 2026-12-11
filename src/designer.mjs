@@ -14,6 +14,7 @@ import {forestSettings,saveForestSettings,TREE_TYPES,drawForestTree} from './for
 import {ParticleEditor} from './particle-editor.mjs';
 import {HouseBuilder} from './house-builder.mjs';
 import { rigSubject } from "./rig-subjects.mjs";
+import { reedShark } from './reed-shark-data.mjs';
 import {
   creatures,
   rules,
@@ -402,9 +403,16 @@ export class Designer {
       this.field(preview, "Facing", this, "facing", {
         options: ["down", "up", "left", "right"],
       });
-      this.field(preview, "Preview action", this, "action", {
-        options: ["idle", "walk", "attack", "hurt"],
-      });
+      const shark=reedShark(this.kind);
+      const actions=shark?['idle','walk','run','swim_idle','swim','jump','windup','pounce','recover','bite','hurt','death']:
+        ['idle','walk','attack','hurt'];
+      if(!actions.includes(this.action))this.action='walk';
+      if(shark){
+        const action=this.field(preview,"Preview action",this,"action",{
+          options:actions,optionLabels:{swim_idle:'Swim idle',windup:'Pounce windup',recover:'Pounce recovery'},
+        });
+        action.onchange=()=>{this.action=action.value;this.time=0;};
+      }else this.field(preview, "Preview action", this, "action", {options:actions});
       this.button(
         preview,
         "Play / pause",
@@ -443,8 +451,9 @@ export class Designer {
         const coreTitle = element("div"); coreTitle.className = "section-heading";
         const canMove = ["hunt", "dash", "circle", "jump"].some((key) => def.behaviors[key]);
         const canAttack = ["melee", "ranged", "fireball", "flameBreath", "banana", "poisonSpit", "tailSwipe"].some((key) => def.behaviors[key]);
-        const baseFields = ["speed", "damage"].filter((key) => key === "speed" ? canMove : canAttack);
-        coreTitle.append(element("div", "BASE ATTRIBUTES"), element("span", "Shown when required")); core.append(coreTitle);
+        const baseFields = ["hp",...(canMove?["speed"]:[]),...(canAttack?["damage"]:[])];
+        const rating=enemyThreat({kind:this.kind},def.stats);
+        coreTitle.append(element("div", "BASE ATTRIBUTES"), element("span", rating.rank+" · Threat "+rating.threat)); core.append(coreTitle);
         const coreGrid = element("div"); coreGrid.className = "field-grid three-up";
         if (!baseFields.length) { const empty = element("span", "No base attributes needed. Configure a capability below."); empty.className = "empty-modules"; coreGrid.append(empty); }
         for (const k of baseFields) this.field(coreGrid, k, def.stats, k, { min: 0, max: 1500 });
@@ -1050,23 +1059,30 @@ export class Designer {
       t = this.playing
         ? this.time
         : this.poseTime * (rig.clips?.[this.action]?.duration || 1);
+    const clip=reedShark(this.kind)&&rigSubject(this.kind)?.data.clips[this.action];
+    const playerFrame=clip?this.playing?
+      (this.time*clip.fps)%clip.length:this.poseTime*(clip.length-1):undefined;
+    const pounceHeight=clip&&this.action==='pounce'?
+      Math.sin(Math.PI*Math.min(1,playerFrame/(clip.length-1)))*19:0;
     this.animator.draw(
       c,
       {
         kind: this.kind,
         x: 120,
-        y: 118,
-        moving: this.action === "walk",
+        y: clip?146:118,
+        moving: ["walk","run","swim"].includes(this.action),
+        jumpHeight: pounceHeight,
         step: t * rig.rate,
         faceX: face[0],
         faceY: face[1],
         attack: this.action === "attack" ? 0.34 - (t % 0.34) : 0,
         animationAction: this.action,
+        playerFrame,
         rigOverride: rig,
         poseTime: this.playing ? undefined : this.poseTime,
       },
       t,
-      this.kind === "dragon" ? 80 : 110,
+      clip?84:this.kind === "dragon" ? 80 : 110,
     );
     if (this.sourceCanvas?.isConnected) {
       const x = this.sourceCanvas.getContext("2d"),
@@ -1090,3 +1106,4 @@ export class Designer {
     }
   }
 }
+import {enemyThreat} from './enemy-gear-rewards.mjs';

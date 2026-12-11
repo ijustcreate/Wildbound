@@ -132,8 +132,36 @@ function completeHunter(g,e,status) {
   const result={enemyId:e.id,status,elapsed:n.objective.elapsed};state(g).objectives.push(result);
   state(g).shots=state(g).shots.filter(s=>s.ownerId!==e.id);
   state(g).traps=state(g).traps.filter(t=>t.ownerId!==e.id);
-  if(status==='survived'){e.escaped=true;defeatTrialMember(g,e);}
+  if(status==='survived'){
+    n.phase='departing';n.fire=0;n.aim=null;n.departureTime=0;
+    Object.assign(e,{attack:0,state:'idle',faction:'neutral',aggro:false});
+    g.message?.('The Hunter: “Good sport.”');
+    defeatTrialMember(g,e);
+  }
   g.onHunterObjective?.({...result});
+}
+function departHunter(g,e,dt){
+  const n=e.night;
+  n.departureTime=(n.departureTime||0)+dt;
+  if(n.departureTime>=4){e.escaped=true;return;}
+  if(n.departureTime<.75)return;
+  const players=(g.players||[]).filter(p=>p.hp>0&&sameRoom(e,p));
+  const target=players.reduce((best,p)=>!best||distance(p,e)<distance(best,e)?p:best,null);
+  if(!n.departureDirection){
+    const x=e.x-(target?.x??e.x-1),y=e.y-(target?.y??e.y),length=Math.hypot(x,y)||1;
+    n.departureDirection={x:x/length||(!y?1:0),y:y/length};
+  }
+  const {x,y}=n.departureDirection;
+  for(const angle of [0,Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2]){
+    const dx=x*Math.cos(angle)-y*Math.sin(angle),dy=x*Math.sin(angle)+y*Math.cos(angle);
+    const beforeX=e.x,beforeY=e.y;
+    g.moveActor(e,dx*144*dt,dy*144*dt);
+    if(e.x!==beforeX||e.y!==beforeY){
+      Object.assign(e,{faceX:dx,faceY:dy,moving:true,state:'flee',movementGait:'run'});
+      break;
+    }
+  }
+  if(n.departureTime>=1.75&&players.every(p=>distance(e,p)>520))e.escaped=true;
 }
 function hunter(g,e,p,dt) {
   equipHunter(e);
@@ -173,6 +201,7 @@ function stepNightEnemy(g,e,target,dt,werewolfStrike) {
   if(!active(g,dt))return true;
   if(e.state==='stampede'&&!e.aggro)return true; // Hazard system owns peaceful runners.
   const n=brain(e);e.moving=false;
+  if(e.kind==='hunter'&&n.objective?.status==='survived')return true;
   if(e.kind==='squashling'){if(e.pumpkinAwaken>0){e.pumpkinAwaken=Math.max(0,e.pumpkinAwaken-dt);e.animationAction='awaken';e.animationProgress=1-e.pumpkinAwaken/.85;return true;}e.animationAction=null;delete e.animationProgress;}
   if(e.state==='snared') {e.timer-=dt;if(e.timer<=0)e.hp=0;if(e.hp<=0&&e.kind==='hunter'){n.objective??={elapsed:0,status:'active'};completeHunter(g,e,'killed');}return true;}
   const trap=(g.traps||[]).find(t=>t.life>0&&sameRoom(e,t)&&distance(e,t)<30&&visible(g,e,t));
@@ -321,6 +350,7 @@ function stepNightEnemy(g,e,target,dt,werewolfStrike) {
 export function tickNightEnemy(g,e,target,dt,werewolfStrike) {
   if(tickProvokedFauna(g,e,target,dt))return true;
   const handled=stepNightEnemy(g,e,target,dt,werewolfStrike);
+  if(e.kind==='hunter'&&e.night?.phase==='departing')return handled;
   if(!handled||!active(g,dt)||e.state==='snared'||(e.state==='stampede'&&!e.aggro)||e.hp<=0||!e.night)return handled;
   const n=e.night;
   if(e.kind==='night_stalker'&&e.moving){n.footTimer=(n.footTimer||0)-dt;if(n.footTimer<=0){g.onSound?.(g.house?'wood':'grass',e);n.footTimer=.42;}}
@@ -342,6 +372,7 @@ export function tickNightEnemyHazards(g,dt) {
     if(e.kind==='hunter'){
       const n=brain(e);n.objective??={elapsed:0,status:'active'};
       if(e.hp<=0)completeHunter(g,e,'killed');
+      else if(n.objective.status==='survived')departHunter(g,e,dt);
       else if(n.objective.status==='active'&&(g.players||[]).some(p=>p.hp>0&&!p.room)){
         n.objective.elapsed=Math.min(120,n.objective.elapsed+dt);
         if(n.objective.elapsed>=120)completeHunter(g,e,'survived');
@@ -409,6 +440,12 @@ export function drawNightEnemyEffects(ctx,g) {
   ctx.save();
   for(const e of g.enemies||[]){
     if(e.hp<=0||e.room)continue;const n=e.night;if(!n)continue;
+    if(e.kind==='hunter'&&n.phase==='departing'&&n.departureTime<1.6){
+      const text='Good sport.',y=e.y-51;
+      ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.lineWidth=3;
+      ctx.strokeStyle='#181c19';ctx.strokeText(text,e.x,y);
+      ctx.fillStyle='#ffe3a8';ctx.fillText(text,e.x,y);
+    }
     if(n.phase==='windup'&&n.aim&&['werewolf','scorpion_boss'].includes(e.kind)){
       ctx.strokeStyle=e.kind==='scorpion_boss'&&n.strike==='sting'?'#c2d475':'#e9ad7e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(e.x,e.y);ctx.lineTo(n.aim.x,n.aim.y);ctx.stroke();
       ctx.beginPath();ctx.arc(n.aim.x,n.aim.y,e.kind==='scorpion_boss'?34:22,0,Math.PI*2);ctx.stroke();

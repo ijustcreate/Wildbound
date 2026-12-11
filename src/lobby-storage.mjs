@@ -32,7 +32,9 @@ export function tickLobbyStorage(game,practice,state,inputs,dt){
         if(distance>34&&!door.entryReady.includes(p.id))door.entryReady.push(p.id);
         if(distance<=26&&door.entryReady.includes(p.id)){context.enterRoom(p,door);break;}
       }
-      if(edge('portal')&&!p.ui&&(p.room||!s.inventoryRelease)){
+      const requested=s.storagePortalRequested;
+      delete s.storagePortalRequested;
+      if((requested||edge('portal')&&(p.room||!s.inventoryRelease))&&!p.ui){
         if(!p.room){p.faceX=s.faceX;p.faceY=s.faceY;}
         context.portal(p);
         for(const door of context.portals)door.lobby=true;

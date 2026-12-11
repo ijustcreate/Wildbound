@@ -86,10 +86,12 @@ export function createHouseShortGrass(seed,terrain,house){
 
 function playerBend(p,game){
  let x=0,y=0,pressure=0;
- const range=104;
- for(const a of game?.players||[]){
+ const players=game?.players||[];
+ const actors=isTallCrop(p)?[...players,...(game?.enemies||[]).filter(e=>e.reedSharkField)]:players;
+ for(const a of actors){
   if(a.hp<=0||a.room||a.swimming||a.jumpHeight>8)continue;
   const dx=p.x-a.x,dy=(p.rootY??p.y+p.size*.4)-(a.y+1),d=Math.hypot(dx,dy);
+  const range=a.reedSharkField?81:104;
   if(d>range)continue;
   pressure=Math.max(pressure,(1-Math.max(0,d-18)/(range-18))**2);
   if(d<1)continue;

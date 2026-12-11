@@ -6,13 +6,13 @@ import {terrainSupport} from './terrain-support.mjs';
 import {playgroundSupport} from './playground-geometry.mjs';
 import {trainSupportHeight} from './train-surfaces.mjs';
 import {houseSofaSupport} from './house-furniture-collision.mjs';
-import {wildHomesteadAt} from './wild-homestead-layout.mjs';
+import {wildHomestead,wildHomesteadAt} from './wild-homestead-layout.mjs';
 export const CHICKEN_GLIDE_FALL_SPEED=32;
 export const chickenGliding=a=>!!a.heldChickenId&&a.hp>0&&a.jumpHeight>0&&a.jumpVelocity<=0&&!a.swimming&&!a.wingHover&&!a.broomMount&&!a.vehicleId&&!a.room;
-function houseFurnitureSupport(g,x,y,homestead=false){
+function houseFurnitureSupport(house,x,y){
  let support=0;
- for(const f of g?.house?.furniture||[]){
-  if((homestead&&f.kind!=='sofa'&&f.kind!=='chair')||!contains(f,x,y)||!sectionBlocked(f,x,y,.1))continue;
+ for(const f of house?.furniture||[]){
+  if(f.wallMounted||f.solid===false||!contains(f,x,y)||!sectionBlocked(f,x,y,.1))continue;
   const height=furnitureHeight(f);
   const top=height&&f.kind==='sofa'&&!f.lobbySurface?houseSofaSupport(f,x,y):height;
   support=Math.max(support,top);
@@ -24,9 +24,9 @@ export function supportHeight(g,a,offset=0){
  if(g?.trainTest){
   const rail=trainSupportHeight(g,a);
   if(a.trainRide||!wildHomesteadAt(g.trainTest.design,a.x,a.y))return rail;
-  return Math.max(rail,boardTableSupport(g,a.x,a.y),houseFurnitureSupport(g,a.x,a.y+offset,true));
+  return Math.max(rail,boardTableSupport(g,a.x,a.y),houseFurnitureSupport(wildHomestead(g.trainTest.design),a.x,a.y+offset));
  }
- return Math.max(playgroundSupport(g,a,offset),boardTableSupport(g,a.x,a.y),terrainSupport(g,a,offset),houseFurnitureSupport(g,a.x,a.y+offset));
+ return Math.max(playgroundSupport(g,a,offset),boardTableSupport(g,a.x,a.y),terrainSupport(g,a,offset),houseFurnitureSupport(g?.house,a.x,a.y+offset));
 }
 export function startJump(a){
  // Jumping is gated by contact with the ground/support, never by a timer.
@@ -81,7 +81,9 @@ export function tickJump(a,dt,g=null,offset=0){
   a.landingWeight=Math.max(0,Math.min(1,(impactSpeed-150)/220));
   if(g&&!a.kind&&!a.room&&!a.trainRide&&!a.vehicleId&&!a.broomMount){
    const weight=a.landingWeight;
-   emitGameplayFx(g,a.swimming?'splash':'debris',{x:a.x,y:a.y-(landed?support:0)},{scale:.08+.24*weight,life:.14+.17*weight});
+   const point={x:a.x,y:a.y-(landed?support:0),id:a.id};
+   if(a.swimming)emitGameplayFx(g,'splash',point,{scale:.08+.24*weight,life:.14+.17*weight});
+   else emitGameplayFx(g,'debris',point,{landingDust:weight,life:.18+.1*weight});
   }
   a.groundHeight=landed?support:0;a.jumpHeight=0;a.jumpVelocity=0;a.jumpHoldTime=0;a.jumpCut=false;a.landTime=.22;a.jumpLandingVX=a.jumpAirVX;a.jumpLandingVY=a.jumpAirVY;if(!a.kind&&!a.groundHeight)a.trackImpulse={x:a.x,y:a.y,kind:'landing'};}
 }

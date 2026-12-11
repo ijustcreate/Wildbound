@@ -25,44 +25,101 @@ function makeClip(name,{duration,loop,values}){
  const length=values.length,fps=(loop?length:length-1)/(duration/1000);
  const keys=values.map(([rise,reach,nod,leftStride,leftLift,rightStride,rightLift,backStride,backLift],frame)=>{
   const travel=name==='walk'||name==='run', bite=name==='bite', death=name==='death';
+  const swim=name==='swim', afloat=swim||name==='swim_idle', hurt=name==='hurt';
   const sink=death?frame/(length-1)*16:0, bob=(rise/100-.5)*(travel?4:1.5)-sink;
-  const pitch=(nod/100-.5)*(bite?10:2.6), thrust=(reach/100-.5)*(bite?10:1.7);
+  const pitch=(nod/100-.5)*(bite?10:afloat?4:2.6), thrust=(reach/100-.5)*(bite?10:hurt?6:1.7);
+  const sway=afloat?Math.sin(frame/length*Math.PI*2)*(swim?2.5:1):0;
   const stride=name==='run'?13:8;
   const swing=(x,z,reverse=false)=>travel?[(x/100-.5)*(reverse?stride*.76:stride),Math.max(0,z/100-.22)*(name==='run'?9:6)]:[0,0];
   const joints={};
-  for(const name of ['pelvis','chest','fin','finTip','hip','shoulderL','shoulderR'])joints[name]=[0,0,bob];
-  for(const name of ['head','snout','eyeL','eyeR','jaw'])joints[name]=[0,thrust,bob+pitch];
+  for(const name of ['pelvis','chest','fin','finTip','hip','shoulderL','shoulderR'])joints[name]=[sway,0,bob];
+  for(const name of ['head','snout','eyeL','eyeR','jaw'])joints[name]=[sway*.72,thrust,bob+pitch];
   if(bite)joints.jaw[2]-=Math.max(0,(1-Math.abs(frame/6-1))*6);
-  joints.ribbon=[Math.sin(frame/length*Math.PI*2)*2,0,bob+(rise/100-.5)*3];
+  joints.ribbon=[Math.sin(frame/length*Math.PI*2)*(afloat?5:2),0,bob+(rise/100-.5)*3];
   for(const [suffix,x,z] of [['L',leftStride,leftLift],['R',rightStride,rightLift],['',backStride,backLift]]){
    const [y,lift]=swing(x,z,!suffix);
    const foot=suffix?'frontPaw'+suffix:'rearPaw',mid=suffix?'elbow'+suffix:'knee';
-   joints[foot]=[death?(suffix==='L'?-4:4)*frame/length:0,y,lift];
-   joints[mid]=[0,y*.36,bob*.45+lift*.36];
+   const stroke=afloat?(x/100-.5)*(swim?14:4):y;
+   const paddle=afloat?4+z/100*(swim?7:2):lift;
+   joints[foot]=[death?(suffix==='L'?-4:4)*frame/length:sway*.4,stroke,paddle];
+   joints[mid]=[sway*.65,stroke*.36,bob*.45+paddle*.36];
   }
   return {frame,joints};
  });
  return {length,fps,loop,keys};
 }
-const clips = Object.fromEntries(Object.entries(warpStalkerStride).map(([key,clip])=>[key,makeClip(key,clip)]));
+function leapKey(frame, { body=0, pitch=0, reach=0, lift=0, front=0, tuck=0, jaw=0 }={}) {
+ const joints={};
+ for(const joint of ['pelvis','chest','hip','fin','finTip','ribbon','shoulderL','shoulderR'])joints[joint]=[0,reach*.3,body+lift];
+ for(const joint of ['head','snout','eyeL','eyeR'])joints[joint]=[0,reach,body+pitch+lift];
+ joints.jaw=[0,reach,body+pitch+lift-jaw];
+ for(const side of ['L','R']){
+  joints['elbow'+side]=[0,front*.5,body*.4+tuck*.45+lift];
+  joints['frontPaw'+side]=[0,front,tuck+lift];
+ }
+ joints.knee=[0,-front*.35,body*.4+tuck*.4+lift];
+ joints.rearPaw=[0,-front*.75,tuck*.8+lift];
+ return {frame,joints};
+}
+
+const crouch={body:-6,pitch:-3,reach:-4,front:-2};
+const launch={body:1,pitch:4,reach:6,front:9,tuck:5,jaw:3};
+const strike={body:1,pitch:-2,reach:8,front:12,tuck:8,jaw:8};
+const land={body:-4,pitch:-3,reach:3,front:4,jaw:3};
+const leapClips={
+ windup:{length:9,fps:16,loop:false,keys:[leapKey(0),leapKey(4,{pitch:2,reach:-2,jaw:2}),leapKey(8,crouch)]},
+ pounce:{length:9,fps:20,loop:false,keys:[leapKey(0,crouch),leapKey(2,launch),leapKey(4,strike),leapKey(6,{...strike,tuck:4,pitch:-5}),leapKey(8,land)]},
+ recover:{length:11,fps:16,loop:false,keys:[leapKey(0,land),leapKey(4,{body:-3,reach:1,front:2}),leapKey(10)]},
+ jump:{length:13,fps:20,loop:false,keys:[leapKey(0),leapKey(2,crouch),leapKey(5,{...launch,jaw:0,lift:10}),leapKey(7,{body:2,tuck:7,lift:15}),leapKey(10,{pitch:-4,tuck:3,lift:7}),leapKey(11,land),leapKey(12)]},
+};
+const clips = {...Object.fromEntries(Object.entries(warpStalkerStride).map(([key,clip])=>[key,makeClip(key,clip)])),...leapClips};
 export const reedSharkMotions = Object.fromEntries(Object.entries(REED_SHARKS).map(([kind,info])=>[kind,{
  version:1,joints:structuredClone(resting),shape:{...shape},palette:{...palettes[info.style]},clips:structuredClone(clips),
 }]));
 const templates = structuredClone(reedSharkMotions);
 export const defaultReedSharkMotion = kind => structuredClone(templates[kind]);
-export const validateReedSharkMotion = (kind,model) => !!templates[kind]&&validateMotion(model,templates[kind]);
+const addedClips=['swim_idle','swim','hurt',...Object.keys(leapClips)];
+function withReedSharkClips(model){
+ if(!model?.clips)return model;
+ const missing=addedClips.filter(action=>!Object.hasOwn(model.clips,action));
+ if(!missing.length)return model;
+ return {...model,clips:{...model.clips,...Object.fromEntries(missing.map(action=>[action,clips[action]]))}};
+}
+export const validateReedSharkMotion = (kind,model) => !!templates[kind]&&validateMotion(withReedSharkClips(model),templates[kind]);
 export function replaceReedSharkMotion(kind,model){
  if(!validateReedSharkMotion(kind,model))throw Error('Invalid Reed Shark rig: '+kind);
+ const next=structuredClone(withReedSharkClips(model));
  const live=reedSharkMotions[kind];
  for(const key of Object.keys(live))delete live[key];
- Object.assign(live,structuredClone(model));
+ Object.assign(live,next);
+}
+
+export function reedSharkAction(actor){
+ if(actor.hp<=0)return 'death';
+ if(actor.animationAction)return actor.animationAction==='attack'?'pounce':actor.animationAction;
+ if(actor.reedPounce){
+  if(actor.state==='windup')return 'windup';
+  if(actor.state==='charge')return 'pounce';
+  if(actor.state==='recover')return 'recover';
+ }
+ if(actor.state==='windup'||actor.attack>0)return 'bite';
+ if(actor.jumpHeight>0)return 'jump';
+ if(actor.flash>0)return 'hurt';
+ if(actor.swimming)return actor.moving?'swim':'swim_idle';
+ return actor.moving?(actor.walking?'walk':'run'):'idle';
 }
 
 function sample(actor,time,model,supplied){
- const action=actor.hp<=0?'death':actor.animationAction||(actor.state==='windup'||actor.attack>0?'bite':actor.moving?(actor.walking?'walk':'run'):'idle');
+ const action=reedSharkAction(actor);
  const clip=model.clips[action]||model.clips.idle;
  const offset=(actor.id||0)*.17;
- const frame=actor.playerFrame??(actor.hp<=0?(actor.deathTime||0)*clip.fps:Number.isFinite(actor.poseTime)?actor.poseTime*(clip.length-1):(time+offset)*clip.fps);
+ let frame=actor.playerFrame;
+ if(frame==null){
+  if(actor.hp<=0)frame=(actor.deathTime||0)*clip.fps;
+  else if(Number.isFinite(actor.poseTime))frame=actor.poseTime*(clip.length-1);
+  else if(action==='hurt')frame=(1-Math.min(1,actor.flash/.2))*(clip.length-1);
+  else frame=(time+offset)*clip.fps;
+ }
  return supplied||poseAt(model,action,frame);
 }
 const point=(center,x=0,y=0,z=0)=>[center[0]+x,center[1]+y,center[2]+z];

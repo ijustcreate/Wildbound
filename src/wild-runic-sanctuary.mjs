@@ -13,10 +13,8 @@ export function restoreMoonveilSanctuary(g){
  const t=g.trainTest;
  if(t.moonveilSanctuary?.launch===launch)return;
  // Keep the party's in-flight ritual and the position of its pursuer on reload.
- if(t.voidMoonveilQuest?.stage==='waiting_wraith'&&t.moonveilSanctuary?.death){
+ if(t.moonveilSanctuary?.death){
   t.moonveilSanctuary.launch=launch;
-  const surface=t.activeTwilightReality||t.design.activeRoom?t.expeditionRoomActors?.surface:g;
-  if(!surface?.enemies?.some(e=>e.smokeMonsterRole==='core'&&e.smokeMonsterSource==='sanctuary'&&e.hp>0))t.moonveilSanctuary.summoned=false;
   return;
  }
  delete t.moonveilSanctuary;
@@ -35,6 +33,9 @@ export function tickMoonveilSanctuary(g){
  if(!inSurface(t)||t.activeTwilightReality)return;
  const quest=t.voidMoonveilQuest;
  if(quest?.rearm&&g.players.some(p=>playerOnGround(p)&&Math.hypot(p.x-circle.x,p.y-circle.y)<WATCH_RANGE)){
+  const active=[g,...Object.values(t.expeditionRoomActors||{})].some(layer=>layer.enemies?.some(actor=>
+   actor.smokeMonsterSource==='sanctuary'&&actor.smokeMonsterRole==='core'&&actor.hp>0));
+  if(active){quest.stage='waiting_wraith';quest.rearm=false;return;}
   if(t.moonveilSanctuary?.death){
    g.enemies=g.enemies.filter(actor=>!isSanctuaryActor(actor));
    delete t.moonveilSanctuary;
@@ -46,11 +47,8 @@ export function tickMoonveilSanctuary(g){
   if(!state.summoned&&t.time-state.death.at>=SUMMON_DELAY){
    const monster=spawnSmokeMonster(g,state.death,{source:'sanctuary'});
    if(monster){
-    if(quest?.stage==='waiting_wraith'){
-     monster.ritualTrail=true;
-     monster.ritualGuide=state.death.guide;
-     for(const node of g.enemies)if(node.smokeMonsterCoreId===monster.id)node.ritualTrail=true;
-    }
+    monster.ritualTrail=true;
+    monster.ritualGuide=state.death.guide;
     state.summoned=true;
     g.message('A Cinder Wraith is taking shape.');
     g.onSound?.('magic',state.death);

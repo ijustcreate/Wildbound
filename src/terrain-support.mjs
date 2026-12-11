@@ -1,6 +1,9 @@
 import {realmFootprint,realmTerrainAt} from './realm-world.mjs';
 import {nearbyScenery} from './performance.mjs';
 import {playgroundDepth} from './playground-geometry.mjs';
+import {isAstralSteed,isAstralSteedFlying} from './broom-mount.mjs';
+export const clearsSmallRock=(actor,elevation=actor?.jumpHeight||0)=>elevation>=18&&
+ !!(actor?.wingHover||isAstralSteedFlying(actor||{})||actor?.broomMount&&!isAstralSteed(actor));
 export const VICTORY_CHEST={x:776,y:905,w:48,h:22,height:20};
 export const supplyChestShape=chest=>({x:chest.x-14,y:chest.y-7,w:28,h:14,height:14});
 export function supplyChestBlocked(g,x,y,radius,elevation,from){

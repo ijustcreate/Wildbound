@@ -134,6 +134,7 @@
     </main>
     <main id="play" class="screen">
       <canvas id="game-canvas"></canvas>
+      <button id="web-map-button" type="button" aria-haspopup="dialog" aria-controls="web-map-dialog">Map</button>
       <p id="creature-motion-loading" role="status" hidden>Preparing creature animations…</p>
       <div class="game-top">
         <div class="game-title">
@@ -359,6 +360,14 @@
         </aside>
       </div>
     </dialog>
+    <aside id="web-rotate" aria-label="Portrait display required" hidden>
+      <strong>Wildbound Worlds</strong>
+      <p>Rotate your device or resize your browser to portrait to play.</p>
+    </aside>
+    <dialog id="web-map-dialog" aria-labelledby="web-map-title">
+      <div><h2 id="web-map-title">Map</h2><form method="dialog"><button type="submit" autofocus>Close</button></form></div>
+      <canvas id="web-map-canvas" width="300" height="310" aria-label="Current area map"></canvas>
+    </dialog>
     <dialog id="info-dialog">
       <div class="eyebrow">A FEW RULES. A LOT OF JUNGLE.</div>
       <h2>Don't leave anyone behind.</h2>
@@ -542,6 +551,11 @@
           <div id="touch-input-option" hidden>
             <label class="field-label" for="touch-input-mode">ON-SCREEN CONTROLS</label>
             <select id="touch-input-mode"><option value="auto">Automatic (touch screens)</option><option value="on">On</option><option value="off">Off</option></select>
+            <div id="web-update" hidden>
+              <p class="subtle" data-web-update-version></p>
+              <button class="small-button" type="button" data-web-update-check>Check for web update</button>
+              <p class="subtle" data-web-update-status role="status" hidden></p>
+            </div>
           </div>
           <div class="panel-title">CONTROLS</div>
           <label class="field-label" for="controller-layout">CONTROLLER LAYOUT</label>

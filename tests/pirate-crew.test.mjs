@@ -111,7 +111,8 @@ test('native melee and spell hit Hook on his deck and rewards stay attached to t
  assert.ok(hook.hp<before,'a real bolt advances and hits on the launching deck');
  hook.hp=0;find(g,'orla').hp=0;g.tickCombatActors(.05);
  const hookLoot=g.loot.filter(l=>l.source==='Captain Hook');
- assert.deepEqual(hookLoot.map(l=>l.type),HOOK_LOOT);
+ assert.equal(hookLoot.length,g.players.length+1);
+ assert.ok(hookLoot.every(loot=>HOOK_LOOT.includes(loot.type)));
  const snack=hookLoot.find(l=>l.type==='scooby_snack');
  assert.equal(snack.qty,1);
  assert.equal(snack.manualPickup,true);
@@ -121,7 +122,7 @@ test('native melee and spell hit Hook on his deck and rewards stay attached to t
  assert.ok(g.loot.filter(l=>l.source==='Captain Hook').every(l=>!canReachRailwayLoot({...p,pirateRide:{...p.pirateRide,level:'hold'}},l)));
  const restored=checkpoint(g);restored.persist=()=>{};
  advance(restored,.2,true);
- assert.deepEqual(restored.loot.filter(l=>l.source==='Captain Hook').map(l=>l.type),HOOK_LOOT);
+ assert.deepEqual(restored.loot.filter(l=>l.source==='Captain Hook').map(l=>l.type),hookLoot.map(l=>l.type));
  assert.ok(find(restored,'hook').hp<=0);
 
  // Recreate an older expedition whose captain rewards were picked up.

@@ -4,6 +4,7 @@ const { execFileSync } = require('node:child_process');
 const {checkSyntax} = require('./check-syntax.cjs');
 const { reserveBuildVersion } = require('./build-version.cjs');
 const { bundleWeb } = require('./bundle-web.cjs');
+const {selectedBuildIcon}=require('../desktop-release.cjs');
 const root = path.resolve(__dirname, '..');
 // Publish only game files. Never include desktop saves, credentials, or tooling.
 checkSyntax(root);
@@ -16,13 +17,21 @@ const output = path.join(root, 'dist', 'web-' + version);
 fs.mkdirSync(path.dirname(output), { recursive: true });
 fs.mkdirSync(output);
 const webIndex = path.join(output, 'index.html');
-const homeIcon = {src:'assets/web-icons/golden-spiral-home.png', sizes:'180x180', type:'image/png'};
+const iconSource='assets/'+selectedBuildIcon(root).replace(/\.ico$/,'.png');
+const png=fs.readFileSync(path.join(root,iconSource));
+const homeIcon = {src:iconSource, sizes:`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, type:'image/png'};
 const feedbackOrigin = 'https://wildbound-playtest-feedback.felix13.chatgpt.site';
+const versioned = process.argv.includes('--versioned');
+const updateMeta = versioned
+  ? '\n    <meta name="wildbound-web-build" content="' + version + '" data-alpha-url="../../alpha/">'
+  : '';
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8')
-  .replace('<head>', `<head>\n    <script src="src/web-storage.js"></script>\n    <meta name="wildbound-playtest-feedback" content="${feedbackOrigin}/api/feedback" data-version="${version}">`)
+  .replace('initial-scale=1, viewport-fit=cover', 'initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover')
+  .replace('assets/wildbound-icon.png',homeIcon.src)
+  .replace('<head>', `<head>\n    <script src="src/web-storage.js"></script>\n    <meta name="wildbound-playtest-feedback" content="${feedbackOrigin}/api/feedback" data-version="${version}">${updateMeta}`)
   .replace('</head>', `  <link rel="manifest" href="wildbound.webmanifest">\n    <link rel="apple-touch-icon" sizes="${homeIcon.sizes}" href="${homeIcon.src}">\n    <meta name="apple-mobile-web-app-capable" content="yes">\n    <meta name="apple-mobile-web-app-title" content="Wildbound">\n  </head>`)
   .replace("connect-src 'self';", `connect-src 'self' ${feedbackOrigin};`)
-  .replace(/(<title>[^<]*)(<\/title>)/, (_, title, close) => title + ' \u00b7 v' + version + close);
+  .replace(/(<title>[^<]*)(<\/title>)/, (_, title, close) => title + ' \u00b7 ' + version + close);
 fs.writeFileSync(path.join(output, 'wildbound.webmanifest'), JSON.stringify({
   name: 'Wildbound',
   short_name: 'Wildbound',
@@ -47,7 +56,7 @@ bundleWeb(root, output, html).then(bundledHtml => {
     sourceCommit,
     sourceDirty: sourceDirty || Boolean(git('status', '--porcelain')),
     builtAt: new Date().toISOString(),
-    path: process.argv.includes('--versioned') ? `releases/${version}/` : null,
+    path: versioned ? `releases/${version}/` : null,
   };
   fs.writeFileSync(path.join(output, 'web-build.json'), JSON.stringify(manifest, null, 2) + '\n');
   console.log(output);
