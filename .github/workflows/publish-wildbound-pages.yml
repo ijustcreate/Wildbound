@@ -15,8 +15,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Share identical archived music and ambience in the Pages artifact
-        run: node .github/share-audio.cjs --stage
+      - name: Stage archived bundles and identical media once
+        run: node .github/stage-archive.cjs --stage
       - uses: actions/upload-pages-artifact@v5
         with:
           path: .
