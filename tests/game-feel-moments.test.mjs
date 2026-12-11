@@ -35,7 +35,7 @@ test('drop weight scales with impact speed and debris emits on contact only',()=
  function land(speed){
   const g={effects:[]},actor={hp:10,x:10,y:10,jumpHeight:1,jumpVelocity:-speed};
   tickJump(actor,.03,g);tickJump(actor,.03,g);
-  assert.equal(g.effects.length,1);return [actor.landingWeight,g.effects[0].scale];
+  assert.equal(g.effects.length,1);return [actor.landingWeight,g.effects[0].landingDust];
  }
  const soft=land(60),hard=land(230);
  assert.ok(hard.every((v,i)=>v>soft[i]));

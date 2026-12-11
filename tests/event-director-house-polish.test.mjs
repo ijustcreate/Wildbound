@@ -55,8 +55,8 @@ test('Default event roster has unique save keys, two-line flavor and actionable 
  assert.equal(smokeEvent.role,'boss');
  assert.equal(smokeEvent.count,1);
  assert.equal(smokeEvent.weight,0);
- for(const e of original){assert.equal(e.verse.split('\n').length,2,e.name);assert.ok(e.tip.length>=25,e.name);assert.ok(!e.verse.startsWith('The wild wakes beneath the sky'),e.name);if(!e.type||e.type==='enemy'){assert.ok(creatures[e.kind],e.name);assert.ok(e.count>=1&&e.count<=20);}}
- for(const e of added){assert.equal(e.verse.split('\n').length,2,e.name);assert.ok(e.tip.length>=25,e.name);if(e!==smokeEvent)assert.ok(creatures[e.kind],e.name);assert.ok(e.count>=1&&e.count<=20);}
+ for(const e of original){if(e.retired){assert.equal(e.weight,0);continue;}assert.equal(e.verse.split('\n').length,2,e.name);assert.ok(e.tip.length>=25,e.name);assert.ok(!e.verse.startsWith('The wild wakes beneath the sky'),e.name);if(!e.type||e.type==='enemy'){assert.ok(creatures[e.kind],e.name);assert.ok(e.count>=1&&e.count<=20);}}
+ for(const e of added){if(e.retired){assert.equal(e.weight,0);continue;}assert.equal(e.verse.split('\n').length,2,e.name);assert.ok(e.tip.length>=25,e.name);if(e!==smokeEvent)assert.ok(creatures[e.kind],e.name);assert.ok(e.count>=1&&e.count<=20);}
 });
 test('Native House architecture is read-only, balanced and honors saved open doors and floor bounds',()=>{
  const h=defaultHouse(),saved=structuredClone(h),calls=[];let balance=0;

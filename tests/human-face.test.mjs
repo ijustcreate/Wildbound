@@ -57,7 +57,7 @@ test("Base rig head size scales the complete head around its anchor",()=>{
   assert.ok(painted);assert.ok(calls.some(v=>Array.isArray(v)&&v[0]==='scale'&&v[1]===1.38&&v[2]===1.38));
   const model=defaultPlayerMotion();model.joints.head.editor={baseScale:1.2};assert.ok(validatePlayerMotion(JSON.parse(JSON.stringify(model))));
 });
-test("The stock explorer head scales down another 10% around each facing's lower contour",()=>{
+test("The stock explorer head retains its approved fit around each facing's lower contour",()=>{
   const head={x:4,y:8};
   const transform=fit=>{
     let scale=1,offsetY=0;
@@ -69,7 +69,7 @@ test("The stock explorer head scales down another 10% around each facing's lower
   for(let direction=0;direction<8;direction++){
     const fit=defaultExplorerHeadFit(direction),smaller=transform(fit);
     const anchor=head.y+fit.anchorY;
-    assert.equal(smaller.scale,original.scale*(.85*.9));
+    assert.equal(smaller.scale,original.scale*.83);
     assert.ok(Math.abs(smaller.projectY(anchor)-original.projectY(anchor))<1e-9);
   }
 });

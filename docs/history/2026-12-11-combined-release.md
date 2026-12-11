@@ -20,3 +20,9 @@ Windows WebKit rotation checks explicitly dispatch resize, as documented in the 
 The broad regression suite is still running at this handoff checkpoint. A transient merge overlapped some test imports; all 131 affected/focused checks passed after rerunning against the clean source. Older boss-drop and build-allocation assertions were updated to the published behavior. Further failures include the retired breather event's missing flavor fields and pet balcony sequence (both reproduced in the pre-integration source), plus older landing-effect and head-size assertions and an item-silhouette check; final results and disposition will be recorded after the run. Do not describe the full suite as passing.
 
 Publication and live verification are pending at this checkpoint. Existing historical Pages releases are preserved.
+
+## Publication checkpoint
+
+Source was pushed to `Wildbound_worlds` as `bd0bdf22`. Pages commit `3eb549c6b109e470e598e513baf84b83b4e7e133` was pushed to `gh-pages`; workflow run `48862581159` is still building/deploying. The live URL must be checked after completion.
+
+Three source-only test updates now match the existing runtime: retired zero-weight breather records are exempt from active encounter flavor requirements, landing feedback is asserted through `landingDust`, and the approved head scale is 0.83. The event suite passed 11 checks; the focused output also confirms landing feedback and head-fit checks pass. These edits do not change either packaged artifact. Additional broad-suite failures remain under investigation and are not represented as passing.
