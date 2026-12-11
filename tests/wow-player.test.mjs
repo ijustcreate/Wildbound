@@ -27,3 +27,24 @@ test('gameplay uses reviewed keys, preserves other actions, and keeps hand ancho
  replacePlayerMotion(base);
  assert.equal(playerModelFor(actor).clips.run.bootRoll,undefined);
 });
+
+test('idle stays seated at the collar for every height and both transition directions',()=>{
+ replacePlayerMotion(defaultNativePlayerMotion());
+ const rig=playerModelFor({device:0});
+ const gap=p=>p.head[2]-(p.shoulderL[2]+p.shoulderR[2])/2;
+ for(let heightLevel=1;heightLevel<=5;heightLevel++){
+  const actor={device:0,appearance:{heightLevel},animationAction:'idle'};
+  for(let playerFrame=0;playerFrame<rig.clips.idle.length;playerFrame++){
+   const pose=playerPose({...actor,playerFrame},0);
+   assert.ok(gap(pose)<=6.65001);
+  }
+  for(const action of ['walk','run']){
+   const sample=(to,from,weight)=>playerPose({...actor,animationAction:to,playerFrame:2,locomotionTransition:{action:from,frame:2,weight}},0);
+   for(const weight of [0,.25,.5,.75,1]){
+    const a=sample('idle',action,weight),b=sample(action,'idle',1-weight);
+    assert.ok(Math.abs(gap(a)-gap(b))<1e-6);
+    assert.ok(gap(a)<8.2);
+   }
+  }
+ }
+});

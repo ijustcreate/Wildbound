@@ -819,7 +819,22 @@ export function playerPose(actor,time,model=playerMotion){
    pose['hand'+side]=hand.map((v,i)=>v+upper[i]+(v-elbow[i])*.16);
   }
  }
- return fitPlayerHeight(pose,actor.appearance);
+ const fitted=fitPlayerHeight(pose,actor.appearance);
+ if(model.gameplayScale&&(action==='idle'||actor.locomotionTransition?.action==='idle')){
+   // The donor straightens up on stopping. Height presets stretch the
+   // skeleton but leave the skull at a fixed size. Seat it at the collar
+   // after blending, with the same correction on both sides of a turn.
+   const collar=(fitted.shoulderL[2]+fitted.shoulderR[2])/2;
+   const excess=Math.max(0,fitted.head[2]-collar-6.65);
+   const transition=actor.locomotionTransition;
+   const t=transition?Math.max(0,Math.min(1,transition.weight)):1;
+   const blend=t*t*(3-2*t);
+   const drop=excess*(action==='idle'?blend:1-blend);
+   if(drop)for(const id of ['head','headFront','headUp','eyeL','eyeR','earL','earR','nose','mouth','hair']){
+     if(fitted[id])fitted[id][2]-=drop;
+   }
+ }
+ return fitted;
 }
 function basePlayerPose(actor,time,model){
  let pose=poseAt(model,playerAction(actor),playerFrame(actor,time,model));
@@ -1077,7 +1092,7 @@ export function playerHeadwearPickingBounds(actor,time,size,model,itemId) {
     const [x,y,z]=pose[joint];
     return playerProjector(model)([x*width,y,z],direction);
   };
-  const head=project('head',headFacing);
+  const head=project('head',model.gameplayScale?facing:headFacing);
   if(!model.robot&&(!model.skeleton||actor.skeletonCostume)&&(model.nativeHumanoidRevision===1||actor.skeletonCostume))head.y++;
   const body=[head,...['chest','pelvis','footL','footR'].map(joint=>project(joint))];
   const box=(points,spreadX=0,extraTop=0,extraBottom=extraTop)=>{
@@ -1183,6 +1198,15 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
   const p = Object.fromEntries(
     Object.entries(positions).map(([n, v]) => [n, project(v, /^(head|eye|ear|nose|mouth)/.test(n)?projectedHeadFacing:visualDirection??d)]),
   );
+  // The head turns faster than the body. Rotate features about the skull
+  // instead of swinging the entire skull around the actor's foot origin.
+  if(model.gameplayScale&&projectedHeadFacing!==(visualDirection??d)){
+    const pivot=project(positions.head,visualDirection??d);
+    for(const id of ['eyeL','eyeR','earL','earR','nose','mouth','headFront','headUp','hair']){
+      if(p[id])for(const axis of ['x','y','depth'])p[id][axis]+=pivot[axis]-p.head[axis];
+    }
+    p.head=pivot;
+  }
   if(sculptedBody&&!model.explorerTurnaround){
     // Separate projected hip, knee and ankle contours so both legs stay
     // legible in a flat sprite turn, including compressed side views.
