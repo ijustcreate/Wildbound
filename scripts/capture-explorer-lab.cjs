@@ -30,7 +30,7 @@ app.whenReady().then(async()=>{
   const {explorerIdleBeat}=await import('./src/explorer-idle.mjs');
   const {RIG_SUBJECTS}=await import('./src/rig-subjects.mjs');
   const size=160,count=48,origin=[80,130],clips={},images={};
-  const beats={chest_lift:[0,3.2],weight_shift:[3.2,4],forward_bob:[7.2,2.8],look_around:[30,3.2],toe_scuff:[50,3.2],stretch:[70,3.2]};
+  const beats={chest_lift:[0,3.2],weight_shift:[3.2,4],forward_bob:[7.2,2.8],look_around:[30,3.2,'look'],toe_scuff:[50,3.2,'scuff'],stretch:[70,3.2,'stretch']};
   const canvas=document.createElement('canvas');canvas.width=count*size;canvas.height=8*size;
   const c=canvas.getContext('2d',{willReadFrequently:true});
   for(const name of [...Object.keys(WOW_EXPLORER_ACTIONS),...Object.keys(beats),'dash','wing_hover','broom_ride','punch','swipe_one','swipe_two','swipe_big','uppercut']){
@@ -42,7 +42,7 @@ app.whenReady().then(async()=>{
     if(name==='dash')views[d]=[];
     for(let f=0;f<count;f++){
      const phase=f/(beat||clip.loop?count:count-1),time=(beat?.[0]||0)+phase*duration;
-     const explorerIdle=beat?explorerIdleBeat(time):null;
+     const explorerIdle=beat?explorerIdleBeat(time,beat[2],phase*duration):null;
      const actor={device:0,hp:100,faceX,faceY,profileId:'lab',appearance:DEFAULT_APPEARANCE,equipment:{},animationAction:action,
       playerFrame:time*clip.fps,explorerIdle,locomotionVisualDirection:d,locomotionHeadDirection:d+(explorerIdle?.turn||0)*1.2};
      if(action==='dash')actor.dashTime=.1;

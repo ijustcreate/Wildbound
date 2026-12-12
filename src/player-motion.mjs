@@ -1,4 +1,4 @@
-import {poseExplorerIdle} from './explorer-idle.mjs';
+import {poseExplorerIdle,drawScuffDust} from './explorer-idle.mjs';
 import {drawFittedHarborHead,harborHeadReady} from './brinebell-cast-art.mjs';
 import {addCarSeats} from './car-clips.mjs';
 import {applyTvCrouch} from './tv-crouch.mjs';
@@ -1342,7 +1342,9 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     p.chest=project(chest,visualDirection??d);
   }
   const clearFace=attacking||model.wowRebound&&['land','wing_hover','dash','broom_ride'].includes(playerAction(actor));
-  const headTilt=()=>(clearFace ? .45 : 1)*Math.atan2(p.head.x-neckBase.x,neckBase.y-p.head.y)*
+  const scuff=model.gameplayScale&&playerAction(actor)==='idle'?actor.explorerIdle?.scuff:null;
+  const nod=scuff?.gaze||0;
+  const headTilt=()=>-.42*nod*Math.sin(headDirection*Math.PI/4)+(clearFace ? .45 : 1)*Math.atan2(p.head.x-neckBase.x,neckBase.y-p.head.y)*
     (model.wowRebound?.profileChest&&(headDirection===2||headDirection===6)?.12:1);
   const paintHair=(head,direction,pass)=>{
     const frame=playerFrame(actor,time,model),action=playerAction(actor);
@@ -2281,6 +2283,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
           const offset=project(local,d),point=facePoints[id];
           point.x=p.head.x+offset.x*.9+(point.x-p.head.x)*.1;
           point.y=p.head.y+offset.y*.9+(point.y-p.head.y)*.1;
+          if(id.startsWith('eye')||id==='nose')point.y+=nod*.9*Math.max(0,Math.cos(d*Math.PI/4));
         }
       }
       const faceLook=sculpted||sharedHead?{...look,referenceCrop,eyesClosed:['sleep','death'].includes(playerAction(actor)),laughing:playerAction(actor)==='santa_laugh'}:look;
@@ -2612,6 +2615,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
   try{paintLayers(drawQueue, model, d, c, p,itemKind(gear.hand1)==='bow',legacyItemSprites,sharedHead,
     actor.collectHeldTorch?order=>{torchLayerOrder=order;}:undefined);}
   finally{c.__humanoidDetail=previousDetail;c.__humanoidMaterials=previousMaterials;}
+  if(scuff)drawScuffDust(c,scuff,positions.footR,project,visualDirection??d);
   if(blankExplorer)drawHeroTorso(c,p,d,ITEMS[gear.chest]?.artColor||'#858f90',pal.head,back,true);
   if (!human) wearableDetails(c, p, {}, look, d, time, cosmetics);
   if(salvaging){

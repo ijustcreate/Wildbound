@@ -188,7 +188,7 @@ export class Animator {
       actor={...actor,...this.locomotionHistory.sample(actor,time,playerAction(actor),playerFrame(actor,time))};
     }
     if(actor.idleSeconds!=null&&playerModelFor(actor).gameplayScale&&headwear?.previewView==null&&!actor.tradeGesture&&!actor.shoulderBroom){
-      const explorerIdle=explorerIdleBeat(actor.idleSeconds);
+      const explorerIdle=explorerIdleBeat(actor.idleSeconds,actor.lookAge==null?null:'look',actor.lookAge);
       actor={...actor,explorerIdle,locomotionHeadDirection:actor.locomotionHeadDirection+explorerIdle.turn*1.2};
     }
     if(headwear?.previewView!=null){
@@ -384,7 +384,7 @@ export class Animator {
             ) / 2;
         if(ITEMS[wornHeadwear(actor)]?.style==='witch')actor={...actor,witchHatMotion:playerWitchHatMotion(actor,time)};
         const key = JSON.stringify([
-          idleModel.gameplayScale,actor.explorerIdle?.tick,actor.explorerIdle?.gesture,humanoidArtStatus().revision,
+          idleModel.gameplayScale,actor.explorerIdle?.tick,actor.explorerIdle?.gesture,actor.explorerIdle?.u,humanoidArtStatus().revision,
           facingIndex(actor.faceX, actor.faceY),
           playerHeadwearFacing(actor),
           frame,

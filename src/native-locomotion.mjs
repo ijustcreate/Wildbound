@@ -133,7 +133,7 @@ function locomotionClip(model,action,revision,{polishWalk=false,relaxedIdle=fals
 
 // Render history is bounded, never saved and never changes collision/input.
 export class LocomotionHistory{
- constructor(){this.samples=new Map();}
+ constructor(random=Math.random){this.samples=new Map();this.random=random;}
  sample(actor,time,action,frame){
   if(actor.id==null||actor.animationAction||actor.poseTime!==undefined||actor.rigOverride||actor.playerFrame!==undefined)return {};
   const key=actor.id,old=this.samples.get(key),dt=old?time-old.time:0;
@@ -149,10 +149,20 @@ export class LocomotionHistory{
   if(transition&&time-transition.started>=.11)transition=null;
   const resting=action==='idle'&&!actor.moving&&!actor.swordChargeAim&&!(actor.charge>0)&&!(actor.attack>0)&&!actor.blocking&&!actor.bowAiming&&!actor.tvCrouch&&!(actor.hit>0)&&!actor.swordPolish&&!actor.tradeGesture&&!actor.shoulderBroom;
   const idleSince=resting&&valid&&old.idleSince!=null&&old.target===target&&Math.hypot(actor.x-old.x,actor.y-old.y)<.01?old.idleSince:resting?time:null;
-  const presentation={idleSeconds:resting?time-idleSince:null,locomotionVisualDirection:direction,locomotionHeadDirection:head,
+  // Roll once per uninterrupted 30 seconds, independent of render rate.
+  const idleSeconds=resting?time-idleSince:null;
+  const continuing=resting&&valid&&idleSince===old.idleSince;
+  let nextLook=continuing?old.nextLook:30;
+  let lookStart=continuing?old.lookStart:null;
+  if(idleSeconds>nextLook){
+   nextLook=idleSeconds+30;
+   lookStart=this.random()<.5?idleSeconds:null;
+  }
+  const lookAge=lookStart==null?null:idleSeconds-lookStart;
+  const presentation={idleSeconds,lookAge:lookAge!=null&&lookAge+1e-7<3.2?lookAge:null,locomotionVisualDirection:direction,locomotionHeadDirection:head,
    locomotionTurning:Math.abs(((target-direction+12)%8)-4)>.025,
    locomotionTransition:transition?{...transition,weight:Math.min(1,(time-transition.started)/.11)}:null};
   if(this.samples.size>=256&&!this.samples.has(key))this.samples.delete(this.samples.keys().next().value);
-  this.samples.set(key,{x:actor.x,y:actor.y,time,action,frame,direction,head,target,idleSince,transition,presentation});return presentation;
+  this.samples.set(key,{x:actor.x,y:actor.y,time,action,frame,direction,head,target,idleSince,nextLook,lookStart,transition,presentation});return presentation;
  }
 }
