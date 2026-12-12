@@ -822,18 +822,18 @@ export function playerPose(actor,time,model=playerMotion){
  }
  if(model.gameplayScale&&action==='idle'&&actor.explorerIdle)poseExplorerIdle(pose,actor.explorerIdle);
  const fitted=fitPlayerHeight(pose,actor.appearance);
- if(model.gameplayScale&&(action==='idle'||actor.locomotionTransition?.action==='idle')){
-   // The donor straightens up on stopping. Height presets stretch the
-   // skeleton but leave the skull at a fixed size. Seat it at the collar
-   // after blending, with the same correction on both sides of a turn.
-   const collar=(fitted.shoulderL[2]+fitted.shoulderR[2])/2;
-   const excess=Math.max(0,fitted.head[2]-collar-6.65);
-   const transition=actor.locomotionTransition;
-   const t=transition?Math.max(0,Math.min(1,transition.weight)):1;
-   const blend=t*t*(3-2*t);
-   const drop=excess*(action==='idle'?blend:1-blend);
-   if(drop)for(const id of ['head','headFront','headUp','eyeL','eyeR','earL','earR','nose','mouth','hair']){
-     if(fitted[id])fitted[id][2]-=drop;
+ if(model.gameplayScale){
+   // Converted clips can place the shoulder line near the old rib joint.
+   // Keep the rigid skull within the same reach in any orientation, even
+   // when flying, leaning into a dash, lying down or blending actions.
+   const offset=fitted.head.map((v,i)=>v-(fitted.shoulderL[i]+fitted.shoulderR[i])*.5);
+   const distance=Math.hypot(...offset);
+   if(distance>6.65){
+     const correction=offset.map(v=>v*(6.65/distance-1));
+     for(const id of ['head','headFront','headUp','eyeL','eyeR','earL','earR','nose','mouth','hair']){
+       if(fitted[id])for(let i=0;i<3;i++)fitted[id][i]+=correction[i];
+     }
+     if(fitted.neck)for(let i=0;i<3;i++)fitted.neck[i]+=correction[i]*.6;
    }
  }
  return fitted;
@@ -1313,9 +1313,10 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
       legs: look.pants,
       legShade: shade(look.pants),
     });
+  const attacking=model.wowRebound&&['slash','swipe_one','swipe_two','swipe_big','sword_combo','punch','punch_left','punch_right','uppercut'].includes(playerAction(actor));
   let baseMaterials=turnaround&&!actor.appearance?humanoidBaseMaterials(pal):
     baseArt&&!approvedExplorer?humanoidBaseMaterials(pal,look?.shoes):turnaround?humanoidBaseMaterials():undefined;
-  if(model.wowRebound&&baseMaterials)baseMaterials={...baseMaterials,armWidthScale:model.wowRebound.armArt,torsoDepthScale:model.wowRebound.torsoDepth,bootAnchorOffset:-2.04,legWidth:model.wowRebound.legWidth,profileChest:model.wowRebound.profileChest,minChestSpan:playerAction(actor)==='slash'?8.3:0,hipPanel:true};
+  if(model.wowRebound&&baseMaterials)baseMaterials={...baseMaterials,armWidthScale:model.wowRebound.armArt,torsoDepthScale:model.wowRebound.torsoDepth,bootAnchorOffset:-2.04,legWidth:model.wowRebound.legWidth,profileChest:model.wowRebound.profileChest,minChestSpan:attacking?9.6:0,hipPanel:true};
   const paintArm=turnaround?drawTurnaroundArm:drawDefaultExplorerArm;
   const paintBoot=turnaround?drawTurnaroundBoot:drawDefaultExplorerBoot;
   const paintLeg=turnaround?drawTurnaroundLeg:drawDefaultExplorerLeg;
@@ -1340,7 +1341,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     positions={...positions,chest};
     p.chest=project(chest,visualDirection??d);
   }
-  const clearFace=model.wowRebound&&['slash','land'].includes(playerAction(actor));
+  const clearFace=attacking||model.wowRebound&&['land','wing_hover','dash','broom_ride'].includes(playerAction(actor));
   const headTilt=()=>(clearFace ? .45 : 1)*Math.atan2(p.head.x-neckBase.x,neckBase.y-p.head.y)*
     (model.wowRebound?.profileChest&&(headDirection===2||headDirection===6)?.12:1);
   const paintHair=(head,direction,pass)=>{
