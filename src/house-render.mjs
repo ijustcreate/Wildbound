@@ -1,3 +1,4 @@
+import {drawHouseWall} from './house-architecture-art.mjs';
 import {drawChristmasTree} from './holiday-decor.mjs';
 import {drawMountedClock,drawPostClock,houseClockMount} from './wall-clock.mjs';
 import {drawTempleFixture} from './temple-fixtures.mjs';
@@ -10,7 +11,8 @@ export function drawWindow(c,w){
  const {x,y,w:width,h}=w,horizontal=width>=h;
  const r=(color,x,y,w,h)=>{if(w>0&&h>0){c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));}};
  if(horizontal){
-  const sill=y+h, high=y-Math.min(24,Math.max(8,width*.31));
+  drawHouseWall(c,w);
+  const sill=y+h-13, high=Math.min(sill-24,y-Math.min(24,Math.max(8,width*.31)));
   r('#473b32',x-2,high-2,width+4,sill-high+3);
   r('#927451',x,high,width,sill-high);
   r('#2d464b',x+4,high+4,width-8,sill-high-8);
@@ -51,6 +53,19 @@ function paintFurniture(c,f){
 }
 
 export function drawFurniture(c,f,g={}){
+ if(f.fluorescent||f.kind==='shovel_mount'){
+  if(f.destroyed||f.opened)return;
+  const box=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(f.x+x,f.y+y,w,h);};
+  if(f.fluorescent){
+   box(0,-21,64,11,'#373d3e');box(1,-20,62,8,'#829193');
+   for(const y of [-19,-15])box(4,y,56,2,f.lightMode==='off'?'#b9c2b9':'#efffff');
+  }else{
+   box(2,-14,16,4,'#493729');box(8,-20,4,23,'#382b25');box(9,-19,2,21,'#d69756');
+   box(5,-24,10,7,'#273138');box(7,-22,6,3,'#b79b74');
+   box(4,0,12,8,'#28343a');box(6,8,8,2,'#28343a');box(5,1,10,6,'#83979d');box(6,1,3,5,'#c3d3cb');box(7,7,6,2,'#76858b');
+  }
+  return;
+ }
  if(f.kind==='christmas_tree'){drawChristmasTree(c,f);return;}
  if(f.kind==='wall_clock'){
   if(f.destroyed)return;

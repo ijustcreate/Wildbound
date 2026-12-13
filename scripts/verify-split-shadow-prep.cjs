@@ -62,9 +62,11 @@ async function run() {
   const after = await sample('after', root);
   const changedMask = (first, second) => first.masks.some((mask, index) => mask.pixels !== second.masks[index]?.pixels);
   assert.ok(changedMask(after.initial, after.movedProp), 'Moving a static prop changes shadow pixels on the next frame');
-  assert.ok(changedMask(after.movedProp, after.liftedActor), 'Lifting an actor changes shadow pixels on the next frame');
+  assert.ok(!changedMask(after.movedProp, after.liftedActor), 'The player must not cast a second shadow in the scenery mask');
+  assert.notDeepEqual(after.movedProp.silhouettes,after.liftedActor.silhouettes,'Jumping changes silhouette placement');
   const summary = {};
   for (const [name, frame] of Object.entries(after)) {
+    assert.equal(frame.silhouettes.length,2,'One silhouette per visible player across the two views');
     assert.equal(frame.views.length, 2, `${name} should have two simultaneous split views`);
     assert.ok(frame.masks.length >= 2, `${name} should draw dynamic shadow masks`);
     assert.ok(new Set(frame.masks.map(mask => mask.transform.join(','))).size >= 2, `${name} should draw both camera transforms`);
@@ -146,7 +148,13 @@ async function renderFrames() {
 
   const ctx = renderer.ctx;
   const nativeDrawImage = ctx.drawImage;
-  let masks = null;
+  let masks = null, silhouettes;
+  const animator = Object.getPrototypeOf(renderer.animator);
+  const drawShadow = animator.drawPlayerShadow;
+  animator.drawPlayerShadow = function(ctx, actor, time, size, contact, ...rest) {
+    if (masks) silhouettes.push([actor.id,contact.separation]);
+    return drawShadow.call(this,ctx,actor,time,size,contact,...rest);
+  };
   ctx.drawImage = function (source, ...destination) {
     if (masks && destination.length === 4 && destination[2] === 1600 && new Error().stack.includes('drawRealtimeWorldShadows')) {
       const {a, b, c, d, e, f} = this.getTransform();
@@ -160,11 +168,11 @@ async function renderFrames() {
     return nativeDrawImage.call(this, source, ...destination);
   };
   function capture() {
-    masks = [];
+    masks = []; silhouettes = [];
     renderer.draw(game, 0);
     const frame = {
       views: renderer.splitViews.map(view => ({key: view.key, camera: view.camera})),
-      masks,
+      masks, silhouettes,
       image: canvas.toDataURL(),
     };
     masks = null;
@@ -179,6 +187,7 @@ async function renderFrames() {
     const liftedActor = capture();
     return {initial, movedProp, liftedActor};
   } finally {
+    animator.drawPlayerShadow = drawShadow;
     ctx.drawImage = nativeDrawImage;
   }
 }

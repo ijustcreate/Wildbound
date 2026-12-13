@@ -81,5 +81,8 @@ test('Tarantula encounter spawns distinct enemies, owns webs and hatches tarantu
  assert.ok(isSpider(adults[0]));const web=g.webs[0];assert.ok(webSlow(g,{kind:'human',...web}));assert.equal(webSlow(g,{kind:'tarantula',...web}),false);
  maintainSpiderWebs(g,.1);assert.ok(g.webs.length);
  const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));const egg=restored.enemies.find(e=>e.kind==='spider_egg');
- assert.equal(egg.hatchSprite,'tarantula');tickSpider(restored,egg,21,[]);assert.equal(egg.kind,'baby_spider');assert.equal(egg.sprite,'tarantula');assert.equal(egg.hp,38);
+ assert.equal(egg.hatchSprite,'tarantula');const visitor=restored.players[0],nest={x:egg.nestX??egg.x,y:egg.nestY??egg.y};
+ Object.assign(visitor,{x:nest.x+300,y:nest.y});
+ const remaining=egg.hatchIn;tickSpider(restored,egg,21,[]);assert.equal(egg.hatchIn,remaining);
+ Object.assign(visitor,nest);tickSpider(restored,egg,21,[visitor]);assert.equal(egg.kind,'baby_spider');assert.equal(egg.sprite,'tarantula');assert.equal(egg.hp,38);
 });

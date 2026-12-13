@@ -1,3 +1,4 @@
+import {drawPurpleBloom} from './purple-bloom.mjs';
 import {projectPoint} from './player-motion.mjs';
 import {paintLayers} from './render-order.mjs';
 import {pixelLine,pixelPolygon,pixelVolume} from './pixel-shapes.mjs';
@@ -14,8 +15,9 @@ export function upgradeFlowerMotion(saved,legacy){
  if(copy.name===legacy.name)copy.name=fresh.name;copy.artGeneration=2;return copy;
 }
 export function drawCarnivorous(c,actor,model,pose,d){
+ if(actor.plantVariant==='orchid'||model.shape.flowerVariety>=1.5)return drawPurpleBloom(c,model,pose,d);
  const p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)])),pal=model.palette,s=model.shape;
- const orchid=actor.plantVariant==='orchid'||s.flowerVariety>=1.5,queue=[],visible=n=>model.visibility?.[n]?.[d]!==false;
+ const queue=[],visible=n=>model.visibility?.[n]?.[d]!==false;
  const add=(id,bones,fn,depth=p[bones[0]].depth)=>{if(visible(bones[0]))queue.push({id,bone:bones[0],bones,fn,depth});};
  const v=(x,y,z)=>projectPoint([x,y,z],d),head=pose.head,open=Math.max(.12,Math.min(1,(pose.jawTop[2]-pose.jawBottom[2]-5)/18));
  const wilt=Math.max(.22,Math.min(1,head[2]/31)),radius=s.headRadius*1.65*wilt;
@@ -28,25 +30,23 @@ export function drawCarnivorous(c,actor,model,pose,d){
  });
  for(const n of ['leafL','leafR'])add('Stem '+n,[n,'stem1'],()=>{const q=p[n],a=p.stem1;pixelPolygon(c,[a,{x:q.x-4,y:q.y+2},{x:q.x+(n==='leafL'?-5:5),y:q.y-3},{x:q.x+2,y:q.y-6}],pal.body);pixelLine(c,a,q,pal.light);});
  add('Head',['head'],()=>pixelVolume(c,[head[0],head[1]+2,head[2]],5,3,4,d,{body:pal.face,shade:pal.shade,light:pal.detail,outline:pal.outline}));
- const front=d<3||d>5,count=orchid?5:4;
+ const front=d<3||d>5,count=4;
  for(let i=0;i<count;i++){
   const a=Math.PI/2+i*Math.PI*2/count,u=[Math.cos(a),Math.sin(a)],name=i===0?'jawTop':i===2?'jawBottom':i===1?'eyeL':'eyeR';
   const at=(r,w,depth=0)=>v(head[0]+u[0]*r-u[1]*w,head[1]+7+depth+(1-open)*r*.6,head[2]+u[1]*r+u[0]*w);
-  const len=radius*(.65+open*.35),width=(orchid?5:7.5)*wilt;
+  const len=radius*(.65+open*.35),width=7.5*wilt;
   add(i===0?'jawTop':i===2?'jawBottom':'Petal '+i,i===0||i===2?[name,'head']:['head',name],()=>{
    const outer=[at(1,0),at(len*.35,-width),at(len*.8,-width*.6),at(len*1.15,0,-3),at(len*.8,width*.6),at(len*.35,width)];
-   pixelPolygon(c,outer,pal.outline);pixelPolygon(c,[at(2,0),at(len*.36,-width*.85),at(len*.8,-width*.48),at(len*1.08,0,-3),at(len*.8,width*.48),at(len*.36,width*.85)],orchid?'#a73988':pal.body);
+   pixelPolygon(c,outer,pal.outline);pixelPolygon(c,[at(2,0),at(len*.36,-width*.85),at(len*.8,-width*.48),at(len*1.08,0,-3),at(len*.8,width*.48),at(len*.36,width*.85)],pal.body);
    if(front){
-    pixelPolygon(c,[at(2,0,1),at(len*.36,-width*.6,1),at(len*.78,-width*.35,1),at(len,0,-1),at(len*.78,width*.35,1),at(len*.36,width*.6,1)],orchid?'#d451ac':pal.detail);
-    pixelPolygon(c,[at(1,0,2),at(len*.4,-width*.48,2),at(len*.57,0,2),at(len*.4,width*.48,2)],orchid?'#e987c6':pal.face);
-    for(const sign of [-1,1])pixelLine(c,at(3,0,3),at(len*.87,sign*width*.25,2),orchid?'#ef8cca':'#f5d979');
+    pixelPolygon(c,[at(2,0,1),at(len*.36,-width*.6,1),at(len*.78,-width*.35,1),at(len,0,-1),at(len*.78,width*.35,1),at(len*.36,width*.6,1)],pal.detail);
+    pixelPolygon(c,[at(1,0,2),at(len*.4,-width*.48,2),at(len*.57,0,2),at(len*.4,width*.48,2)],pal.face);
+    for(const sign of [-1,1])pixelLine(c,at(3,0,3),at(len*.87,sign*width*.25,2),'#f5d979');
    }else pixelLine(c,at(1,0),at(len,0,-2),pal.light);
    for(const sign of [-1,1])for(const t of [.4,.65,.85]){
-    const q=at(len*t,sign*width*(t>.8?.5:.82));pixelPolygon(c,[q,{x:q.x+sign*2,y:q.y-3},{x:q.x+sign*3,y:q.y+1}],orchid?'#7c2a68':pal.body);
+    const q=at(len*t,sign*width*(t>.8?.5:.82));pixelPolygon(c,[q,{x:q.x+sign*2,y:q.y-3},{x:q.x+sign*3,y:q.y+1}],pal.body);
    }
   },at(len*.6,0).depth);
  }
- if(orchid&&front)add('Orchid stamens',['jawTop','head'],()=>{for(const offset of [-2,2]){const a=atHead(head,0,8,0,d),b=atHead(head,offset,13,14*wilt,d);pixelLine(c,a,b,'#c59d8b',2);pixelLine(c,{x:a.x-1,y:a.y},{x:b.x-1,y:b.y},'#eed1b1');}},p.head.depth+20);
  paintLayers(queue,model,d,c,p);return p;
 }
-function atHead(head,x,y,z,d){return projectPoint([head[0]+x,head[1]+y,head[2]+z],d);}

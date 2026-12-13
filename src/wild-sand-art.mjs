@@ -1,4 +1,4 @@
-import {sketchBeachMargin,sketchUniformSurfaceTile,wildLandsPathAt} from './wild-lands-geography.mjs';
+import {cemeteryShoreMargin,sketchBeachMargin,sketchUniformSurfaceTile,wildLandsPathAt} from './wild-lands-geography.mjs';
 import {castleIslandSandEdge,castleIslandShoreRegion} from './wild-north-geography.mjs';
 import {wildHash,wildLandsGround,wildLandsSurface,wildLandsSurfaceAt} from './wild-lands-world.mjs';
 import {forestGroundTone} from './forest-art.mjs';
@@ -46,6 +46,7 @@ export function drawWildSandTile(c,d,x,y,originX,originY,scale){
  // Use the fine raster for the whole transition apron. The previous 4px
  // samples were visually acceptable in the beach interior but made the
  // grass/sand boundary read as a staircase when adjacent tiles disagreed.
+ const cemetery=cemeteryShoreMargin(cx,cy)>-95;
  const fine=uniform!=='grass'||Math.abs(margin)<82,step=fine?2:4;
  const sandy=(px,py)=>{
   const edge=sandEdge(px,py),grain=wildHash(Math.floor(px/2),Math.floor(py/2));
@@ -57,10 +58,38 @@ export function drawWildSandTile(c,d,x,y,originX,originY,scale){
  const rect=(wx,wy,w,h,color)=>{c.fillStyle=color;c.fillRect((wx-originX)/scale,(wy-originY)/scale,w/scale,h/scale);};
  for(let yy=y;yy<y+32;yy+=step)for(let xx=x;xx<x+32;xx+=step){
   const px=xx+step/2,py=yy+step/2;
+  if(Math.abs(margin)<75&&wildLandsSurfaceAt(d,px,py)==='grass'){
+   const edge=sandEdge(px,py),grain=wildHash(xx,yy);
+   if(cemetery&&edge<24){
+    // A continuous strip of dry turf gives way to the darker churchyard.
+    // Keep the texture locked to world pixels across streamed chunks.
+    const patch=wildHash(Math.floor(xx/6),Math.floor(yy/4));
+    const line=edge+4*(grain-.5)+7*(patch-.5);
+    const tone=line>13?wildSandTone(px,py):line>7?'#bfab76':line>2?'#a99e63':
+     line>-4?'#85864e':line>-10?'#6c7745':line>-17?'#54663e':
+     line>-26?'#495939':patch>.74?'#414f35':'#3c4c34';
+    if(line>-26||ground==='beach')rect(xx,yy,step,step,tone);
+    if(line>-14&&line<7&&grain<.065){
+     rect(xx,yy,2,2,'#52613a');
+     if(yy>y)rect(xx,yy-2,2,2,'#99a05b');
+    }
+    continue;
+   }
+   if(Math.abs(edge)<22){
+    const line=edge+(grain-.5)*10;
+    const tone=line>6?wildSandTone(px,py):line>1?'#bfaa76':line>-3?'#a69a5f':
+     line>-7?'#85904e':forestGroundTone(grassPlan,px,py);
+    rect(xx,yy,step,step,tone);
+    if(line>-8&&line<4&&grain<.11)rect(xx,yy-2,2,4,'#65783f');
+    continue;
+   }
+   if(edge<=-22&&ground==='beach'){rect(xx,yy,step,step,forestGroundTone(grassPlan,px,py));continue;}
+  }
   if(sandy(px,py))rect(xx,yy,step,step,wildSandTone(px,py));
  }
  for(let i=0;i<5;i++){
   const xx=x+2+Math.floor(wildHash(x+i*31,y)*12)*2,yy=y+2+Math.floor(wildHash(x,y+i*17)*13)*2;
+  if(cemetery&&sandEdge(xx,yy)<8)continue;
   if(!sandy(xx+1,yy+1)||!sandy(xx+3,yy+1))continue;
   const bright=castleIslandShoreRegion(cx,cy)?'#f0e5c7':'#e9d5ac';
   const dark=castleIslandShoreRegion(cx,cy)?'#ad9972':'#a58c62';

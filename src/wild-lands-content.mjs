@@ -1,3 +1,4 @@
+import {siteChest,openWorldChest} from './world-chest.mjs';
 import {HOLLOW_ROOM} from './wild-mountain-layout.mjs';
 import {BRINEBELL,BRINEBELL_DOCKS} from './brinebell-layout.mjs';
 import {give,ITEMS} from './items.mjs';
@@ -40,7 +41,7 @@ export const WILD_LANDS_SITES=[
 ];
 function state(t){return t.wildExploration??={discovered:new Set(),opened:new Set(),nextCheck:0};}
 export const wildSiteVisible=(d,site)=>(d.activeRoom||null)===(site.room||null);
-export function nearbyWildSite(g,p){const t=g.trainTest;if(!t?.design.wildLands||p.trainRide||t.design.activeRoom==='diagon')return null;return WILD_LANDS_SITES.find(s=>s.item&&wildSiteVisible(t.design,s)&&(s!==VEIL_GLAIVE_CHEST||p.hp>0&&!p.room&&!p.swimming&&!p.broomMount)&&Math.hypot(p.x-s.x,p.y-s.y)<(s.reach??125))||null;}
+export function nearbyWildSite(g,p){const t=g.trainTest;if(!t?.design.wildLands||p.trainRide||t.design.activeRoom==='diagon')return null;return WILD_LANDS_SITES.find(s=>s.item&&!t.wildExploration?.opened.has('broken:'+s.id)&&wildSiteVisible(t.design,s)&&(s!==VEIL_GLAIVE_CHEST||p.hp>0&&!p.room&&!p.swimming&&!p.broomMount)&&Math.hypot(p.x-s.x,p.y-s.y)<(s.reach??125))||null;}
 export function tickWildLandsContent(g){
  const t=g.trainTest;if(!t?.design.wildLands||t.wildLandsOverview)return;const data=state(t);if(t.time<data.nextCheck)return;data.nextCheck=t.time+.25;
  for(const s of WILD_LANDS_SITES){if(t.activeTwilightReality&&s.id==='the-nothing'||!wildSiteVisible(t.design,s)||data.discovered.has(s.id)||!g.players.some(p=>p.hp>0&&!p.trainRide&&Math.hypot(p.x-s.x,p.y-s.y)<420))continue;
@@ -49,7 +50,7 @@ export function tickWildLandsContent(g){
 }
 export function interactWildLandsSite(g,p){
  const s=nearbyWildSite(g,p);if(!s)return false;const t=g.trainTest,data=state(t);
- if(data.opened.has(s.id)){t.notice=s.name+' · supplies already collected';t.noticeUntil=t.time+3;return true;}
+ if(s===VEIL_GLAIVE_CHEST&&data.opened.has(s.id)){t.notice=s.name+' · supplies already collected';t.noticeUntil=t.time+3;return true;}
  if(s===VEIL_GLAIVE_CHEST){
   if(!ITEMS[s.item])return false;
   if(!give(p.inventory,s.item,s.qty)){
@@ -60,7 +61,11 @@ export function interactWildLandsSite(g,p){
   t.notice='You found the Glaive.';t.noticeUntil=t.time+4;
   g.onSound?.('chestOpen',s);g.persist?.();return true;
  }
- data.opened.add(s.id);data.discovered.add(s.id);g.dropLoot(s.x,s.y+55,s.item,s.qty,s.name+' supplies',false);
- if(s.kind==='camp'||s.kind==='garden')for(const q of g.players)if(Math.hypot(q.x-s.x,q.y-s.y)<250)q.hp=Math.min(q.maxHp||100,q.hp+25);
- t.notice=s.name+' · supplies recovered'+(['camp','garden'].includes(s.kind)?' and a moment of rest':'');t.noticeUntil=t.time+4;g.onSound?.('loot',p);return true;
+ const first=!data.opened.has(s.id);
+ siteChest(data,s);
+ if(!openWorldChest(g,p,{kind:'site',index:s.id},s.name))return false;
+ data.opened.add(s.id);data.discovered.add(s.id);
+ if(first&&(s.kind==='camp'||s.kind==='garden'))for(const q of g.players)
+  if(Math.hypot(q.x-s.x,q.y-s.y)<250)q.hp=Math.min(q.maxHp||100,q.hp+25);
+ g.onSound?.('chestOpen',s);g.persist?.();return true;
 }

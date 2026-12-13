@@ -1,3 +1,7 @@
+import {fitHerdRig} from './herd-motion.mjs';
+import {creatureRenderSize} from './render-settings.mjs';
+import {drawZebraPixels} from './herd-pixels.mjs';
+import {drawPurpleBloom} from './purple-bloom.mjs';
 import {drawWerewolfPixels} from './werewolf-pixels.mjs';
 import {ensureWerewolfTail} from './werewolf-tail-rig.mjs';
 import {drawScorpionBossPixels} from './scorpion-boss-pixels.mjs';
@@ -204,7 +208,11 @@ export function legacyNightMotion(kind) {
 }
 const requestedDefaults=(kind,model)=>{const requested=requestedCreatureDefaults(model);return kind==='werewolf'?ensureWerewolfTail(requested):requested;};
 const upgradeRequested=(kind,model)=>{const upgraded=upgradeRequestedCreature(model,legacyNightMotion(kind));return kind==='werewolf'?ensureWerewolfTail(upgraded):upgraded;};
-export function defaultNightMotion(kind){const model=legacyNightMotion(kind);return ['zebra','fox','squashling','chicken','scorpion_boss','werewolf'].includes(kind)?requestedDefaults(kind,model):kind==='carnivorous_flower'?flowerDefaults(model):kind==='pelican'?ravenPelicanDefaults(model):kind==='elephant'?applyWowCreatureMotion(model,'elephant'):model;}
+function originalNightMotion(kind){const model=legacyNightMotion(kind);return ['zebra','fox','squashling','chicken','scorpion_boss','werewolf'].includes(kind)?requestedDefaults(kind,model):kind==='carnivorous_flower'?flowerDefaults(model):kind==='pelican'?ravenPelicanDefaults(model):kind==='elephant'?applyWowCreatureMotion(model,'elephant'):model;}
+export function defaultNightMotion(kind){
+ const model=originalNightMotion(kind);
+ return kind==='elephant'||kind==='zebra'?fitHerdRig(model):model;
+}
 export const nightMotions = Object.fromEntries(NIGHT_KINDS.map(k => [k, defaultNightMotion(k)]));
 export const nightMotionRevisions = Object.fromEntries(NIGHT_KINDS.map(k => [k, 0]));
 export function validateNightMotion(kind, model) {
@@ -217,7 +225,8 @@ export function validateNightMotion(kind, model) {
 }
 export function replaceNightMotion(kind, model) {
   if (!validateNightMotion(kind, model)) throw Error('Invalid ' + kind + ' animation. Nothing imported.');
-  const copy = ['zebra','fox','squashling','chicken','scorpion_boss','werewolf'].includes(kind)?upgradeRequested(kind,model):kind==='carnivorous_flower'?upgradeFlowerMotion(model,legacyNightMotion(kind)):kind==='pelican'?upgradeRavenPelican(model,legacyNightMotion(kind)):kind==='elephant'?upgradeWowCreatureMotion(model,legacyNightMotion(kind),defaultNightMotion(kind)):structuredClone(model), target = nightMotions[kind];
+  const copy = ['zebra','fox','squashling','chicken','scorpion_boss','werewolf'].includes(kind)?upgradeRequested(kind,model):kind==='carnivorous_flower'?upgradeFlowerMotion(model,legacyNightMotion(kind)):kind==='pelican'?upgradeRavenPelican(model,legacyNightMotion(kind)):kind==='elephant'?upgradeWowCreatureMotion(model,legacyNightMotion(kind),originalNightMotion(kind)):structuredClone(model), target = nightMotions[kind];
+  if(kind==='elephant'||kind==='zebra')fitHerdRig(copy,originalNightMotion(kind));
   for (const key of Object.keys(target)) delete target[key];
   Object.assign(target, copy); nightMotionRevisions[kind]++;
 }
@@ -272,6 +281,10 @@ export function nightFrame(kind, actor, time, model = nightMotions[kind]) {
   // countdowns, finish the collapse once, then hold until corpse removal.
   if (['death', 'wilt'].includes(action) && Number.isFinite(actor.deathTimer))
     return Math.min(clip.length - 1, Math.max(0, actor.deathTimer) * clip.fps);
+  if(actor.state==='stampede'&&clip.stride&&Number.isFinite(actor.step)){
+    const distance=actor.step/.13;
+    return distance*clip.length*48/(clip.stride*creatureRenderSize(kind))+(actor.id||0)*.73;
+  }
   const phase = actor.night?.phase;
   const duration = actor.night?.duration || actor.motionDuration || {
     grab: .8, holding: 3, barbs: .75, emerge: .85, exposed: 1, pounce: .38,
@@ -290,7 +303,9 @@ export function nightFrame(kind, actor, time, model = nightMotions[kind]) {
 export function drawNightRig(c, actor, time, model = nightMotions[actor.sprite] || nightMotions[actor.kind], suppliedPose = null) {
   const kind = model.type, d = facingIndex(actor.faceX, actor.faceY), pal = model.palette, s = model.shape;
   const pose = suppliedPose || poseAt(model, nightAction(kind, actor, model), nightFrame(kind, actor, time, model));
+  if(kind==='poison_pod')return drawPurpleBloom(c,model,pose,d);
   if(kind==='carnivorous_flower')return drawCarnivorous(c,actor,model,pose,d);
+  if(kind==='zebra')return drawZebraPixels(c,model,pose,d);
   if(kind==='elephant')return drawElephantPixels(c,model,pose,d);
   if(kind==='pelican'&&model.pelicanRavenRevision===1)return drawPelicanPixels(c,model,pose,d);
   if(kind==='werewolf')return drawWerewolfPixels(c,model,pose,d,actor.jaguarSkin);
@@ -326,14 +341,6 @@ export function drawNightRig(c, actor, time, model = nightMotions[actor.sprite] 
   const outlined = (a, b, w, color) => { line(a, b, w + 2, pal.outline); line(a, b, w, color); };
   const dot = (n, dx, dy, w, h, color) => { c.fillStyle = color; c.fillRect(Math.round(p[n].x + dx), Math.round(p[n].y + dy), w, h); };
   // Transverse marks follow the projected limb/torso axis in every facing.
-  const bands = (a, b, radius, count, width = 1) => {
-    const dx = p[b].x - p[a].x, dy = p[b].y - p[a].y, length = Math.hypot(dx, dy) || 1;
-    const nx = -dy / length, ny = dx / length;
-    for (let i = 1; i <= count; i++) {
-      const t = i / (count + 1), x = p[a].x + dx * t, y = p[a].y + dy * t;
-      limb(c, { x: x - nx * radius, y: y - ny * radius }, { x: x + nx * radius, y: y + ny * radius }, width, pal.shade);
-    }
-  };
   const fern = (a, b) => {
     const dx = p[b].x - p[a].x, dy = p[b].y - p[a].y, length = Math.hypot(dx, dy) || 1;
     for (let i = 1; i <= 4; i++) for (const side of [-1, 1]) {
@@ -343,38 +350,26 @@ export function drawNightRig(c, actor, time, model = nightMotions[actor.sprite] 
       limb(c, { x, y }, tip, 1, pal.light);
     }
   };
-  if (plantKinds.includes(kind)) {
+  if (kind === 'mimic_vine') {
     add('Root', ['pelvis'], () => { ball('pelvis', 12, 4, pal.shade); ball('pelvis', 8, 2, pal.light); }, -100);
     for (const [a, b] of [['pelvis', 'stem1'], ['stem1', 'stem2'], ['stem2', 'neck'], ['neck', 'head'], ['stem1', 'leafL'], ['stem1', 'leafR']])
       add('Stem ' + b, [b, a], () => {
         outlined(a, b, b.startsWith('leaf') ? 5 : s.limbWidth, pal.body);
-        if (kind === 'mimic_vine') fern(a, b);
+        fern(a, b);
       });
-    if (kind === 'mimic_vine') for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 7; i++) {
       const n = 'tendril' + i, parent = i ? 'tendril' + (i - 1) : 'stem2';
       add('Tendril ' + i, [n, parent], () => { outlined(parent, n, s.limbWidth, pal.body); fern(parent, n); });
     }
     add('Head', ['head'], () => {
-      if (kind === 'mimic_vine') {
-        ball('head', Math.max(2, s.headRadius * .3), 3, pal.shade);
-        ball('head', Math.max(1, s.headRadius * .2), 2, pal.face);
-        fern('neck', 'head');
-        return;
-      }
-      if (kind === 'carnivorous_flower') for (let i = 0; i < 10; i++) {
-        const x = p.head.x + Math.cos(i * Math.PI / 5) * 11, y = p.head.y + Math.sin(i * Math.PI / 5) * 10;
-        ellipse(c, x, y, 5, 4, pal.light);
-        ellipse(c, x - 1, y - 1, 2, 2, pal.detail);
-      }
-      ball('head', s.headRadius, s.headRadius * .8, pal.outline);
-      ball('head', s.headRadius - 1, s.headRadius * .7, pal.face);
+      ball('head', Math.max(2, s.headRadius * .3), 3, pal.shade);
+      ball('head', Math.max(1, s.headRadius * .2), 2, pal.face);
+      fern('neck', 'head');
     });
     for (const n of ['jawTop', 'jawBottom']) add(n, [n, 'head'], () => {
-      if (kind === 'mimic_vine') { outlined('head', n, 2, pal.body); fern('head', n); return; }
-      ball(n, s.headRadius, 3, pal.face);
-      for (let x = -6; x <= 6; x += 4) dot(n, x, n === 'jawTop' ? 1 : -3, 2, 3, pal.detail);
+      outlined('head', n, 2, pal.body);
+      fern('head', n);
     }, p.head.depth + .1);
-    if (kind === 'poison_pod') for (const n of ['sacL', 'sacR']) add(n, [n, 'head'], () => { ball(n, 6, 8, pal.outline); ball(n, 5, 7, pal.face); for (let i = -3; i <= 3; i += 3) dot(n, i, i, 2, 2, pal.detail); });
   } else if (kind === 'burrower') {
     add('Burrow mound', ['pelvis'], () => { ellipse(c, p.pelvis.x, p.pelvis.depth * .5, 14, 5, pal.shade); ellipse(c, p.pelvis.x, p.pelvis.depth * .5, 9, 3, pal.outline); }, -100);
     for (let i = 5; i >= 0; i--) { const n = 'segment' + i; if (pose[n][2] > 0) add('Armor ' + i, [n], () => { ball(n, 8 - i * .7, 5, pal.outline); ball(n, 7 - i * .7, 4, pal.body); dot(n, -3, -3, 5, 1, pal.light); }); }
@@ -393,9 +388,8 @@ export function drawNightRig(c, actor, time, model = nightMotions[actor.sprite] 
           if(end.startsWith('hand'))return drawTurnaroundArm(c,p,side,pal.face,'all',hunterCloth);
           return drawTurnaroundLeg(c,p,side,hunterCloth);
         }
-        outlined(a, b, s.limbWidth, kind === 'zebra' ? pal.body : pal.shade);
+        outlined(a, b, s.limbWidth, pal.shade);
         outlined(b, end, s.limbWidth, kind === 'pelican' ? pal.face : pal.body);
-        if (kind === 'zebra') { bands(a, b, s.limbWidth / 2, 2); bands(b, end, s.limbWidth / 2, 2); }
         ball(end, kind === 'elephant' ? 4 : 3, 2, kind === 'hunter' && end.startsWith('hand') ? pal.face : pal.shade);
       }, (p[a].depth + p[end].depth) / 2);
     }
@@ -408,13 +402,12 @@ export function drawNightRig(c, actor, time, model = nightMotions[actor.sprite] 
       }
       outlined('pelvis', 'chest', s.bodyWidth * (biped ? 1.5 : 2), pal.body);
       line('pelvis', 'chest', s.bodyWidth * .55, pal.light);
-      if (kind === 'zebra') bands('pelvis', 'chest', s.bodyWidth - 1, 5, 1.5);
       if (kind === 'carrion_pack') for (let i = 0; i < 7; i++) {
         const t = i / 7, x = p.pelvis.x + (p.chest.x - p.pelvis.x) * t, y = p.pelvis.y + (p.chest.y - p.pelvis.y) * t;
         ellipse(c, x + (i % 2 ? 4 : -4), y, 1.5, 1.5, pal.shade);
       }
     }, (p.chest.depth + p.pelvis.depth) / 2);
-    add('Neck', ['neck', 'chest'], () => {outlined('chest', 'neck', kind === 'pelican' ? 5 : s.headRadius, pal.body);if(kind==='zebra')outlined('neck','head',s.headRadius,pal.body);});
+    add('Neck', ['neck', 'chest'], () => {outlined('chest', 'neck', kind === 'pelican' ? 5 : s.headRadius, pal.body);});
     if (kind === 'pelican') {
       for (const side of ['L', 'R']) add('Wing ' + side, ['wingTip' + side, 'shoulder' + side], () => {
         const a = p['shoulder' + side], b = p['wingTip' + side];
@@ -434,7 +427,6 @@ export function drawNightRig(c, actor, time, model = nightMotions[actor.sprite] 
       for (const n of ['tuskL', 'tuskR']) add(n, [n, 'head'], () => outlined('head', n, 2, pal.detail));
       for (const [a, b, w] of [['head', 'trunkBase', 7], ['trunkBase', 'trunkMid', 5], ['trunkMid', 'trunkTip', 3]]) add(b, [b, a], () => outlined(a, b, w, pal.body));
     }
-    if (kind === 'zebra') add('Mane', ['neck', 'head'], () => { line('chest', 'neck', 3, pal.shade); dot('head', -3, -3, 6, 2, pal.shade); });
     if (kind === 'hunter') {
       if (gear.head) add('Safari hat', ['hat', 'head'], () => {
         const h = { x: p.hat.x, y: p.hat.y + 6 };

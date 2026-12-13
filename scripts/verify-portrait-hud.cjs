@@ -18,6 +18,40 @@ app.whenReady().then(async()=>{
  await win.loadFile(path.join(root,'index.html'),{query:{tools:'1'}});await win.webContents.executeJavaScript('wildboundBoot.ready');
  await win.webContents.executeJavaScript(`(()=>{const c=hudQA,g=c.game;const s=document.querySelector('#touch-input-mode');s.value='on';s.dispatchEvent(new Event('change'));g.players=[];g.addPlayer('keyboard','Thistle');g.phase='lobby';c.show('lobby');document.querySelector('.lobby-landing').hidden=true;c.playableLobby.reset();c.playableLobby.sync();for(const m of c.playableLobby.state.members.values())Object.assign(m,{spawned:true,panel:null});c.inputFrame();})()`);
  const report=[];
+ const preview=await win.webContents.executeJavaScript(`(async()=>{
+  const {drawBoardDirection}=await import('./src/homestead-board-art.mjs');
+  const toggle=document.querySelector('#settings-gameplay #board-marker-toggle');
+  if(!toggle.checked)throw Error('Marker must default on');
+  const canvas=document.createElement('canvas'),sheet=document.createElement('canvas');
+  canvas.width=canvas.height=160;sheet.width=8*50;sheet.height=50;
+  const ctx=canvas.getContext('2d'),r={ctx,camera:{x:0,y:0,zoom:1}};
+  function draw(x,y){
+   ctx.fillStyle='#415937';ctx.fillRect(0,0,160,160);
+   r.playHudBounds=[];
+   drawBoardDirection(r,{x,y,w:0,h:0,surfaceHeight:0},160,160);
+   return r.playHudBounds[0];
+  }
+  if(draw(0,0))throw Error('Visible board has marker');
+  toggle.click();
+  if(draw(500,0)||(await import('./src/board-marker-setting.mjs?off')).boardMarkerEnabled)throw Error('Marker off failed');
+  toggle.click();
+  if(!(await import('./src/board-marker-setting.mjs?on')).boardMarkerEnabled)throw Error('Marker on failed');
+  for(let i=0;i<8;i++){
+   const a=i*Math.PI/4,dx=Math.cos(a),dy=Math.sin(a),b=draw(dx*500,dy*500);
+   const data=ctx.getImageData(b.x,b.y,50,50).data;
+   let gold=0;
+   for(let j=0;j<data.length;j+=4){
+    if(data[j]<230||data[j+1]<170||data[j+2]>110)continue;
+    const x=j/4%50-24.5,y=Math.floor(j/200)-24.5;
+    if(x*dx+y*dy<9)throw Error('Arrow off course '+i);
+    gold++;
+   }
+   if(gold<15)throw Error('Missing arrow '+i);
+   sheet.getContext('2d').drawImage(canvas,b.x,b.y,50,50,i*50,0,50,50);
+  }
+  return sheet.toDataURL().split(',')[1];
+ })()`);
+ fs.writeFileSync(path.join(out,'marker.png'),Buffer.from(preview,'base64'));
  for(const [w,h] of [[390,844],[320,568],[844,390]]){
  win.setContentSize(w,h);await new Promise(r=>setTimeout(r,500));
  report.push(await win.webContents.executeJavaScript(`(()=>{const r=document.querySelector('#roster .roster-card').getBoundingClientRect();if(${h}>${w}&&r.top>20)throw Error('Lobby card too low '+r.top);return {phase:'lobby',w:${w},h:${h},top:r.top};})()`));

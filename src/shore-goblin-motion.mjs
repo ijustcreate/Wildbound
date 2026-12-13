@@ -17,12 +17,32 @@ export const validateShoreGoblinMotion=m=>validateMotion(m,source)&&(!m.visibili
 export function replaceShoreGoblinMotion(m){if(!validateShoreGoblinMotion(m))throw Error('Invalid shore goblin rig');const copy=structuredClone(m);for(const k of Object.keys(shoreGoblinMotion))delete shoreGoblinMotion[k];Object.assign(shoreGoblinMotion,copy);shoreGoblinRevision++;}
 export function shoreGoblinAction(a){return a.hp<=0?'death':a.animationAction||(a.flash>0?'hurt':a.moving?'run':'idle');}
 
+// Paddle from the shoulders, carrying the weapon with its gripping hand.
+// Combat clips keep both hands free to perform their normal tells.
+export function shoreSwimPose(m,a,time){
+ const phase=time*(a.moving?6.4:3.1)+(a.merlockPost??a.shoreColor??0)*1.7;
+ const pose=poseAt(m,'idle',time*m.clips.idle.fps);
+ const reach=a.moving?1:.42;
+ for(const [name,point] of Object.entries(pose)){
+  const side=name.endsWith('L')?-1:1;
+  const stroke=phase+(side<0?Math.PI:0);
+  const arm=/^(hand|grip|weaponTip)/.test(name)?1:name.startsWith('elbow')?.54:0;
+  const kick=/^(ankle|foot)/.test(name)?1:name.startsWith('knee')?.5:0;
+  const [x,y,z]=point;
+  pose[name]=[x+side*arm*(2-Math.cos(stroke)*2),
+   y+arm*(3+7*reach*Math.sin(stroke))-kick*10,
+   z+arm*(2+4*reach*Math.cos(stroke))+kick*(6+3*Math.sin(stroke))];
+ }
+ return pose;
+}
+
 // One anatomical construction is projected into all eight facings. Native
 // joints, named layers and painted overrides remain the editing contract.
 export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
  const d=facingIndex(a.faceX,a.faceY),action=shoreGoblinAction(a),clip=m.clips[action]||m.clips.idle;
  const frame=Number.isFinite(a.playerFrame)?a.playerFrame:a.hp<=0?Math.min(clip.length-1,(a.deathTimer??a.deathTime??0)*clip.fps):Number.isFinite(a.poseTime)?a.poseTime*(clip.length-1):t*clip.fps;
- const pose=suppliedPose||poseAt(m,action,frame),p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)]));
+ const paddle=a.swimming&&a.hp>0&&['idle','run','walk','guard','spell_prepare'].includes(action);
+ const pose=suppliedPose||(paddle?shoreSwimPose(m,a,t):poseAt(m,action,frame)),p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)]));
  const pal={...m.palette,...(a.shoreColor===undefined?{}:SHORE_COLORS[((a.shoreColor%3)+3)%3])},q=[],role=a.shoreRole||'spear';
  const add=(bone,id,bones,fn,depth=p[bone].depth,attachmentOrder)=>{if(m.visibility?.[bone]?.[d]!==false)q.push({bone,id,bones,depth,fn,attachmentOrder});};
  const normalize=v=>{const n=Math.hypot(...v)||1;return v.map(x=>x/n);},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],subtract=(a,b)=>a.map((v,i)=>v-b[i]);

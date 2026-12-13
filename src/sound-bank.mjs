@@ -17,7 +17,7 @@ const castleFoley=(sources,gain,distance,options={})=>({
 export const CUES={
  brinebellToll:{files:['assets/sfx/ambience/brinebell-toll.wav'],gain:.49,distance:650,fixedPitch:true,group:'harbor-bell',polyphony:3,priority:58,maxDuration:3.4},
  brinebellFiddle:{key:'brinebell-fiddle',files:['assets/sfx/ambience/brinebell-fiddle.wav'],bus:'ambience',group:'instrument',gain:.57,distance:235,maxDuration:10,fixedPitch:true,polyphony:1,priority:52},
- pianoArpeggio:{files:['assets/sfx/piano-arpeggio.wav'],gain:.37,group:'instrument',priority:52,polyphony:2,cooldown:380,distance:450},
+ pianoArpeggio:{files:['assets/sfx/piano-arpeggio.wav'],gain:.62,group:'instrument',priority:52,polyphony:2,cooldown:380,distance:450},
  wildboundCall:{files:['assets/sfx/wildbound-call.wav'],gain:.55,group:'board-call',priority:85,polyphony:1,cooldown:1200,spatial:false},
  dieContact:{...impact('impactWood_light',.14),rate:1.65,maxDuration:.13},
  arenaLandingSoft:{...impact('footstep_concrete',.14),rate:.98},
@@ -83,6 +83,7 @@ export const CUES={
  graveyard_ambient:{files:['assets/sfx/ambience/horror-wind-whisper-38.wav'],bus:'ambience',gain:.055,maxDuration:6},
  shadow_ambient:{files:['assets/sfx/ambience/night-ambience-01.wav'],bus:'ambience',gain:.07},
  jump:rpg('cloth1,cloth2',.13),land:impact('impactSoft_medium',.21),splash:{...recordedSteps('water',.26),rate:.84,group:'movement',priority:40,cooldown:200,distance:420,maxDuration:.55},
+ dig:{synthesis:'dig',gain:.38,group:'movement',priority:48,polyphony:3,cooldown:130,distance:300,maxDuration:.4},
  poolBoardBoing:{synthesis:'pool-springboard',gain:.25,group:'movement',priority:44,polyphony:3,cooldown:195,distance:390,maxDuration:.42},
  poolDiveSplash:{...recordedSteps('water',.39),rate:.68,group:'movement',priority:47,cooldown:200,distance:500,maxDuration:.72},
  repair:impact('impactMetal_light',.13),repairDone:ui('confirmation_003'),engineStart:impact('impactMetal_heavy',.22),engineRun:impact('impactMetal_light',.08),carHit:impact('impactMetal_heavy',.28),death:impact('impactSoft_heavy',.3),

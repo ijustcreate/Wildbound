@@ -46,7 +46,7 @@ export function drawSocketWorkshop(panel,g,p,button,el){
   const b=button('','socket-'+i,()=>g.inventoryAction(p,'socketSelect:'+i));
   b.classList.toggle('selected',i===s.index);b.setAttribute('aria-pressed',String(i===s.index));
   const label=el('span',null,'socket-choice-name');label.append(el('strong',ITEMS[c.type].name),el('small',c.kind==='insert'?'Insert from backpack':'Remove to backpack'));
-  b.append(icon(c.type),label,el('span',c.type==='dark_essence'?'Consumes to heal':`${c.kind==='insert'?'+':'-'}${ITEMS[c.type].maxMana} mana`,'socket-delta'));list.append(b);
+  b.append(icon(c.type),label,el('span',c.type==='dark_essence'?'Consumes to heal':`${c.kind==='insert'?'+':'-'}${ITEMS[c.type].maxMana} mana${ITEMS[c.type].manaRegen?" · "+ITEMS[c.type].manaRegen+" mana/s":""}`,'socket-delta'));list.append(b);
  });
  if(!choices.length)list.append(el('p','No available trinkets','socket-empty-state'));root.append(list);
  const preview=el('div',null,'socket-preview');preview.setAttribute('aria-live','polite');

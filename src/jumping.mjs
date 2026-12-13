@@ -1,4 +1,5 @@
 import {emitGameplayFx} from './gameplay-fx.mjs';
+import {CONTACT_TIME,landingStrength} from './landing.mjs';
 import {furnitureHeight,contains} from './house-design.mjs';
 import {sectionBlocked} from './structure-destruction.mjs';
 import {boardTableSupport} from './board-table.mjs';
@@ -51,7 +52,10 @@ export function tickJump(a,dt,g=null,offset=0){
  const support=supportHeight(g,a,offset);
  a.jumpSupportHeight=support;
  if(!(a.jumpHeight>0)){
-  if(a.groundHeight>support){a.jumpHeight=a.groundHeight;a.groundHeight=0;a.jumpVelocity=0;a.jumpAge=.1;}
+  if(a.groundHeight>support){
+   a.jumpHeight=a.jumpPeakHeight=a.groundHeight;a.groundHeight=0;a.jumpVelocity=0;a.jumpAge=.1;
+   a.jumpMoveInitialized=false;a.jumpFallAge=0;a.landTime=0;
+  }
   else return;
  }
  const previous=a.jumpHeight,gravity=a.jumpGravity||360;
@@ -72,6 +76,8 @@ export function tickJump(a,dt,g=null,offset=0){
   a.jumpHeight=Math.max(0,a.jumpHeight+(a.jumpVelocity+nextVelocity)*.5*step);a.jumpVelocity=nextVelocity;
   a.jumpPeakHeight=Math.max(a.jumpPeakHeight||0,a.jumpHeight);
   if(!rising)a.jumpFallAge=(a.jumpFallAge||0)+step;
+  // Don't accumulate extra impact speed for the rest of the frame after contact.
+  if(a.jumpVelocity<=0&&previous>=support&&a.jumpHeight<=support)break;
  }
  const landed=a.jumpVelocity<=0&&previous>=support&&a.jumpHeight<=support;
  if(landed||!a.jumpHeight){
@@ -85,7 +91,12 @@ export function tickJump(a,dt,g=null,offset=0){
    if(a.swimming)emitGameplayFx(g,'splash',point,{scale:.08+.24*weight,life:.14+.17*weight});
    else emitGameplayFx(g,'debris',point,{landingDust:weight,life:.18+.1*weight});
   }
-  a.groundHeight=landed?support:0;a.jumpHeight=0;a.jumpVelocity=0;a.jumpHoldTime=0;a.jumpCut=false;a.landTime=.22;a.jumpLandingVX=a.jumpAirVX;a.jumpLandingVY=a.jumpAirVY;if(!a.kind&&!a.groundHeight)a.trackImpulse={x:a.x,y:a.y,kind:'landing'};}
+  a.groundHeight=landed?support:0;a.jumpHeight=0;a.jumpVelocity=0;a.jumpHoldTime=0;a.jumpCut=false;
+  a.landTime=CONTACT_TIME;
+  const carry=a.jumpMoveInitialized&&landingStrength(a)>0;
+  a.jumpLandingVX=carry?a.jumpAirVX:undefined;a.jumpLandingVY=carry?a.jumpAirVY:undefined;
+  if(!a.kind&&!a.groundHeight)a.trackImpulse={x:a.x,y:a.y,kind:'landing'};
+ }
 }
 
 // A small, hold-independent range boost preserves the arc and gentle steering.

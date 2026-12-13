@@ -7,7 +7,7 @@ const withinPool=(pool,p)=>p.x>=pool.x&&p.x<pool.x+pool.w&&p.y>=pool.y&&p.y<pool
 
 export function homesteadSpringboardAt(design,x,y){
  const board=wildHomesteadDivingBoard(design);
- return board&&x>=board.baseX&&x<=board.tipX&&Math.abs(y-board.y)<=board.halfWidth?board:null;
+ return board&&x>=board.baseX-2&&x<=board.tipX+4&&Math.abs(y-board.y)<=board.halfWidth+5?board:null;
 }
 
 export function homesteadSpringboardSupport(design,p){
@@ -22,7 +22,7 @@ export function syncHomesteadSpringboard(design,p,previous){
  if(p.room||p.swimming||p.vehicleId||p.trainRide||p.pirateRide||p.wingHover||p.broomMount)return;
  const board=homesteadSpringboardAt(design,p.x,p.y);
  if(!board)return;
- const fromBank=previous.x<=board.pool.x&&Math.abs(previous.y-board.y)<=board.halfWidth+3;
+ const fromBank=previous.x<=board.pool.x&&Math.abs(previous.y-board.y)<=board.halfWidth+5;
  if(p.jumpHeight>=board.height||(!p.jumpHeight&&fromBank)){
   p.divingBoardSupport=board.id;
   if(!p.jumpHeight)p.groundHeight=board.height;

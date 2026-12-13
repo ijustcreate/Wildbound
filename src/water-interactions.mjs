@@ -1,3 +1,4 @@
+import {drawSnowyOwl} from './snowy-owl-art.mjs';
 import {stationHardscapeHeightAt,stationWaterBlocker} from './railway-station.mjs';
 import {railwaySurface} from './railway-water.mjs';
 import {waterAt,drawProp,propBase} from './environment.mjs';
@@ -305,6 +306,10 @@ export class WaterInteractionRenderer{
    for(const b of g.house?.walls||[])if(donors<32&&!b.destroyed&&b.kind!=='fence')mirror({x:b.x+b.w/2,y:b.y+b.h},b.w/2+8,30,'wall',pen=>drawHouseWall(pen,b));
    for(const v of g.house?.vehicles||[])if(donors<32)mirror(v,75,60,'vehicle',pen=>drawHouseCar(pen,v,g));
    const owners=(g.players||[]).filter(player=>!player.room);
+   for(const owl of g.stationOwls||[]){
+    if(owl.hidden||owl.controlledBy||!owners.some(p=>p.id===owl.owner))continue;
+    mirror(owl,42,46+(owl.owlHeight||0),'companion',pen=>drawSnowyOwl(pen,owl,g.time,38,{reflection:true}));
+   }
    const hunterCompanions=new Map(owners.flatMap(owner=>playerHunterPets(owner).map(pet=>[pet,owner])));
    const sharedCompanions=new Set([...(g.followers||[]),...(g.villageFollowers||[]),...(g.ghosts||[]).filter(actor=>actor.pet),
     ...(g.enemies||[]).filter(actor=>actor.heroFollower)]);

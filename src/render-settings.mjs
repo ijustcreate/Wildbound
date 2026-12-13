@@ -18,8 +18,8 @@ export function applyWorldCamera(ctx,camera,w,h){
     ctx.setTransform(matrix.a,0,0,matrix.d,Math.round(matrix.e),Math.round(matrix.f));
   }
 }
-export const creatureRenderSize=kind=>['skeleton','archer','skeleton_unarmed','frost_skeleton_mage','skeleton_wizard'].includes(kind)?PLAYER_RENDER_SIZE:kind==='elephant'?82:kind==='baby_spider'?27:
-  ['golem','crocodile','lion','tiger','white_lion','rhino','dragon','zebra','carnivorous_flower'].includes(kind)?61:
+export const creatureRenderSize=kind=>['skeleton','archer','skeleton_unarmed','frost_skeleton_mage','skeleton_wizard'].includes(kind)?PLAYER_RENDER_SIZE:kind==='elephant'?64:kind==='zebra'?44:kind==='baby_spider'?27:
+  ['golem','crocodile','lion','tiger','white_lion','rhino','dragon','carnivorous_flower'].includes(kind)?61:
   ['bat','wasp','bee','tsetse'].includes(kind)?34:47;
 export const LOBBY_WORLD_SCALE = 2;
 export const LOBBY_PLAYER_SIZE = PLAYER_RENDER_SIZE * LOBBY_WORLD_SCALE;

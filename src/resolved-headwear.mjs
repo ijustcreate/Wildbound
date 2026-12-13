@@ -1,6 +1,7 @@
 import {drawWitchHat} from './witch-hat-art.mjs';
 import {drawCarverCrown} from './bone-carver-art.mjs';
 import {drawHeadwearArtwork} from './headwear-art.mjs';
+import {paintHeadwear} from './headwear-raster.mjs';
 import {hoodOpening} from './headwear-geometry.mjs';
 export {hoodOpening} from './headwear-geometry.mjs';
 // Skull-local pixel drawings. Union construction shapes before shading and
@@ -30,7 +31,10 @@ export function drawResolvedHeadwear(c,h,d,style,p,id='',time=0){
  const key=JSON.stringify([HEADWEAR_ART_REVISION,d,style,p,id]);let pixels=cache.get(key);
  if(!pixels){pixels=buildView(d,style,p,id);if(cache.size>=256)cache.delete(cache.keys().next().value);cache.set(key,pixels);}
  const ax=Math.round(h.x),ay=Math.round(h.y);
- for(const [x,y,color]of pixels){c.fillStyle=color;c.fillRect(ax+x,ay+y,1,1);}return true;
+ return paintHeadwear(c,ax,ay,key,(pen,left,top)=>{
+   for(const [x,y,color]of pixels){pen.fillStyle=color;pen.fillRect(left+x,top+y,1,1);}
+   return true;
+ });
 }
 function buildView(d,style,p,id){
  const view=Math.min(d,8-d),flip=d>4?-1:1,back=view>=3,side=view===2,diag=view===1||view===3;

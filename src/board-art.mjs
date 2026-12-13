@@ -70,7 +70,7 @@ export function drawBoardScene(c,game,time,options,trail,point){
     return {p,i,x:q.x+(crowded?(slot%3-1)*1.1:0),y:q.y+(crowded?(Math.floor(slot/3)-(Math.ceil(occupants.length/3)-1)/2)*1.4:0),hop:q.hop,d:pawnFacing(next.x-prev.x,next.y-prev.y)};}).sort((a,b)=>a.y-b.y);
   const reduced=settings.reducedMotion||globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const landingPawn=resolved&&pawns.find(a=>a.p.id===game.roll.playerId);
-  if(landingPawn&&age<1.5){
+  if(landingPawn&&!options.externalLetters&&age<1.5){
     const t=reduced?1:Math.min(1,age/.58),ease=t*t*(3-2*t);
     c.save();c.globalAlpha*=Math.min(1,(1.5-age)*3);
     c.translate(landingPawn.x*(1-ease),landingPawn.y*(1-ease)-9-Math.sin(t*Math.PI)*9);

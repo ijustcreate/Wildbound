@@ -1,3 +1,11 @@
+import {hasKettle} from './house-appliance-state.mjs';
+import {houseFurnitureTurn} from './furniture-art.mjs';
+import {houseStoveBurners} from './house-furniture-model.mjs';
+export function kettlePosition(f){
+ const {x,y}=houseStoveBurners(1,1)[0];
+ const [u,v]=[[x,y],[1-y,x],[1-x,1-y],[y,1-x]][houseFurnitureTurn(f)];
+ return {kind:'kettle',u,v};
+}
 export const SURFACE_PROPS=['recipe_book','cutting_board','fruit_bowl','kettle','mug','plate','candle','vase','bread_board'];
 export const SURFACE_FURNITURE=['table','desk','counter','dresser','bookcase','stove'];
 const contains=(r,x,y,pad=0)=>x>=r.x-pad&&x<r.x+r.w+pad&&y>=r.y-pad&&y<r.y+r.h+pad;
@@ -8,10 +16,15 @@ export function houseFloorZones(h){
  return [{x:496,y:496,w:240,h:176,material:'checker'},{x:864,y:496,w:240,h:176,material:'carpet'},{x:864,y:688,w:240,h:256,material:'carpet'}];
 }
 export function furnishSurface(f){
+ if(f.kind==='stove'){
+  const props=(f.surfaceItems||[]).filter(item=>item.kind!=='kettle');
+  if(hasKettle(f))props.push(kettlePosition(f));
+  return props;
+ }
  if(f.surfaceItems)return f.surfaceItems;
- if(f.kind==='stove')return [{kind:'kettle',u:.55,v:.42}];
  if(f.kind==='counter')return [{kind:'cutting_board',u:.5,v:.55},{kind:'fruit_bowl',u:.78,v:.5}];
  if(f.kind==='table')return f.w>=72?[{kind:'recipe_book',u:.3,v:.48},{kind:'fruit_bowl',u:.76,v:.48}]:[{kind:'fruit_bowl',u:.28,v:.45},{kind:'mug',u:.73,v:.55}];
+ if(f.kind==='desk'&&houseFurnitureTurn(f)===1)return [{kind:'recipe_book',u:.5,v:.4},{kind:'candle',u:.6,v:.8}];
  if(f.kind==='desk')return [{kind:'recipe_book',u:.4,v:.5},{kind:'candle',u:.8,v:.4}];
  return [];
 }

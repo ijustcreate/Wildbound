@@ -3,11 +3,30 @@ import {paintInteriorMaterial} from './interior-materials.mjs';
 import {WALL_SECTION_SIZE} from './structure-destruction.mjs';
 const floors=new WeakMap();
 function floorKey(h){return JSON.stringify([h.floors,houseFloorZones(h)]);}
+function garageWear(c,r){
+ c.save();c.translate(r.x,r.y);
+ const mark=(x,y,w,h,alpha)=>{c.globalAlpha=alpha;c.fillStyle='#312e29';c.fillRect(Math.round(x),y,w,h);};
+ for(const offset of [-31,31])for(let i=0;i<62;i++){
+  const y=46+3*i,x=124+offset+Math.sin(i*.07)*4;
+  const fade=.095+.05*Math.sin(i*.38+offset);
+  mark(x,y,8,3,fade);mark(x+1,y,2,2,fade);mark(x+5,y+1,2,2,fade);
+  if(i>18)mark(x+Math.round((62-i)**2*.01),y,6,2,fade*.55);
+ }
+ for(const [x,y,r] of [[65,74,10],[140,155,12],[192,192,7],[176,51,4]]){
+  for(let i=-r;i<=r;i++){
+   const w=Math.round(Math.sqrt(r*r-i*i)*1.35+Math.sin(i*3.5)*2);
+   mark(x-w,y+i,2*w+1,1,.19);if(w>6)mark(x-w+2,y+i,w,1,.11);
+  }
+  mark(x+16,y-7,3,3,.22);mark(x+21,y-9,2,1,.3);
+ }
+ c.restore();
+}
 function paintFloor(c,h){
  for(const r of h.floors||[])paintInteriorMaterial(c,r,r.material||'wood');
  c.save();c.beginPath();for(const r of h.floors||[])c.rect(r.x,r.y,r.w,r.h);c.clip();
  for(const r of houseFloorZones(h))paintInteriorMaterial(c,r,r.material);
  c.restore();
+ for(const r of h.floors||[])if(r.garageBay)garageWear(c,r);
  for(const r of h.floors||[]){c.strokeStyle='#66523c';c.lineWidth=3;c.strokeRect(r.x+2,r.y+2,r.w-4,r.h-4);}
 }
 export function drawHouseFloor(c,h){
@@ -232,6 +251,20 @@ function woodLeaf(c, x, y, angle, spans, width, height, gate, cracks) {
  });
  for (const [start, end] of spans) {
   if (!gate) plane(c, x, y, angle, start, end, -3, height + 1, wood.rail);
+  if(!gate&&Math.sin(angle)>.7){
+   // Give the swinging leaf a solid latch edge from sill to top rail.
+   const u=Math.round(x+Math.cos(angle)*end),v=Math.round(y+Math.sin(angle)*end);
+   fill(c,wood.outline,u-1,v-height-1,5,height+1);
+   fill(c,wood.shade,u,v-height,3,height-1);
+   fill(c,wood.rail,u+2,v-height,1,height-2);
+   fill(c,wood.light,u,v-height,3,1);
+   if(end===width){
+    const latch=v-Math.round(height*.46);
+    fill(c,'#503b28',u-3,latch-2,5,6);
+    fill(c,'#d4a859',u-4,latch,5,3);
+    fill(c,'#ffe0a0',u-4,latch,3,1);
+   }
+  }
   if (Math.abs(Math.cos(angle)) < .25) {
    plane(c, x, y, angle, start, end, -3, 8, wood.shade);
    plane(c, x, y, angle, start, end, -4, height - 4, wood.rail);
@@ -276,7 +309,7 @@ export function drawHouseDoor(c,d,{progress=Number(!!d.open)}={}){
   const pivots=double?[[inset,length/2-1],[length-inset,length/2+1]]:[[inset,length-inset]];
   for(const [start,end]of pivots){
    const reverse=end<start,width=Math.abs(end-start),[originX,originY]=endPoint(start);
-   const yaw=angle+(reverse?Math.PI:0)+(reverse?-1:1)*progress*(gate?1.42:1.5);
+   const yaw=angle+(reverse?Math.PI:0)+(reverse?-1:1)*progress*(gate?1.42:horizontal?1.26:1.5);
    const visible=spans.flatMap(([a,b])=>{
     const low=Math.max(a,Math.min(start,end)),high=Math.min(b,Math.max(start,end));
     return high>low?[reverse?[start-high,start-low]:[low-start,high-start]]:[];

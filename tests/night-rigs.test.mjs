@@ -12,12 +12,14 @@ import { saveRigSpriteOverride } from '../src/rig-sprite-storage.mjs';
 import { ITEMS } from '../src/items.mjs';
 import { Animator } from '../src/animation.mjs';
 
-function context() {
+function context(kind) {
   return {
     fillStyle: '', pixels: new Map(), calls: 0,
     fillRect(x, y, w, h) {
       assert.ok([x, y, w, h].every(Number.isFinite));
-      assert.ok([x, y, w, h].every(n=>Number.isInteger(n*2)), 'raster stays on the half-pixel grid');
+      // The human head tile is painted at 4x around a continuously moving pivot.
+      if(kind==='hunter')assert.ok([w,h].every(n=>Number.isInteger(n*4)), 'quarter-pixel hunter spans');
+      else assert.ok([x,y,w,h].every(n=>Number.isInteger(n*2)), 'half-pixel creature grid');
       assert.ok(Math.abs(x) < 128 && Math.abs(y) < 128, 'default art fits the render surface');
       this.calls++;
       for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) this.pixels.set(xx + ',' + yy, this.fillStyle);
@@ -38,18 +40,18 @@ for (const kind of NIGHT_KINDS) test(kind + ': independent editable rig, every c
   assert.equal(poseAt(model, subject.clip, 2)[subject.selected][0], before[0] + 2);
   assert.ok(validateNightMotion(kind, JSON.parse(JSON.stringify(model))));
   for (const action of Object.keys(model.clips)) for (let d = 0; d < 8; d++) {
-    const [faceX, faceY] = directionVector(d), c = context();
+    const [faceX, faceY] = directionVector(d), c = context(kind);
     subject.draw(c, { kind, faceX, faceY, animationAction: action, playerFrame: 3 }, 0, model);
     assert.ok(c.pixels.size > 20, action + ' facing ' + d);
   }
   captureLayers(model);
-  subject.draw(context(), { kind, faceY: 1 }, 0, model);
+  subject.draw(context(kind), { kind, faceY: 1 }, 0, model);
   assert.ok(boneSprites(model, 0, subject.selected).length > 0, 'selected joint exposes paintable sprite layers');
   releaseLayers(model);
   const layer = renderLayers(model, 0)[0];
   model.boneSprites = { [layer]: { 0: sprite } };
   model.renderOrder = { 0: [...renderLayers(model, 0).filter(id => id !== layer), layer] };
-  const c = context(); subject.draw(c, { kind, faceY: 1 }, 0, model);
+  const c = context(kind); subject.draw(c, { kind, faceY: 1 }, 0, model);
   assert.ok([...c.pixels.values()].includes('#ff00ff'), 'painted sprite is rendered');
   model.joints[subject.selected].position[0] = Infinity;
   assert.equal(validateNightMotion(kind, model), false);
@@ -94,11 +96,11 @@ test('Gameplay phases override stale state; state aliases and explicit timeline 
 test('Hunter uses real safari equipment, and removed gear removes the corresponding art', () => {
   for (const [slot, id] of Object.entries(HUNTER_EQUIPMENT)) if (id) assert.equal(ITEMS[id].slot, slot);
   const model = defaultNightMotion('hunter'), subject = RIG_SUBJECTS.hunter;
-  subject.draw(context(), { kind: 'hunter' }, 0, model);
+  subject.draw(context('hunter'), { kind: 'hunter' }, 0, model);
   assert.ok(renderLayers(model, 0).includes('Safari hat'));
   assert.ok(renderLayers(model, 0).includes('Rifle'));
-  const equipped = context(); subject.draw(equipped, { equipment: HUNTER_EQUIPMENT }, 0, model);
-  const naked = context(); subject.draw(naked, { equipment: {} }, 0, model);
+  const equipped = context("hunter"); subject.draw(equipped, { equipment: HUNTER_EQUIPMENT }, 0, model);
+  const naked = context("hunter"); subject.draw(naked, { equipment: {} }, 0, model);
   assert.ok(!renderLayers(model, 0).includes('Safari hat'));
   assert.ok(!renderLayers(model, 0).includes('Rifle'));
   assert.notDeepEqual(equipped.pixels, naked.pixels);

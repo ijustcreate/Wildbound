@@ -163,6 +163,20 @@ app.whenReady().then(async () => {
       const artRevisions = new Set();
       for (const [i, world] of worlds.entries()) {
         const s = world.station, door = stationEntrance(s);
+        if(s.visualId==='graveyard')ok(!s.props.some(p=>p.kind==='owl_crate'),'Cemetery has no owl cage or interaction');
+        for(const prop of s.props.filter(p=>['trunks','brazier'].includes(p.kind))){
+          ok([-26,26].every(dx=>[-12,4].every(dy=>stationDeckAt(world,prop.x+dx,prop.y+dy)>0)),
+            s.name+' '+prop.kind+' stands on paving');
+          if(prop.kind==='brazier')ok(s.props.every(p=>p.kind!=='trunks'||Math.hypot(p.x-prop.x,p.y-prop.y)>=100),
+            s.name+' keeps luggage away from flames');
+        }
+        if(s.cats.length){
+          const sim={design:world,time:0};
+          ok(s.cats.every(cat=>!stationBlocked(world,cat.x,cat.y,5)),s.name+' cats start clear of furniture');
+          const observer={x:s.x,y:s.y,hp:10};
+          for(let frame=0;frame<240;frame++)tickStationCats(sim,.05,[observer],frame*.05);
+          ok(s.cats.every(cat=>sim.stationCats.get(cat.id).step>2),s.name+' cats wander without treats');
+        }
         const toward = (n) => ({x:door.x+door.nx*n,y:door.y+door.ny*n});
         ok(world._stationContext.angle === 0, s.name + ' keeps the upright building projection');
         ok([-23,-12,0,12,23].every(n => {const p=toward(n);return !stationBlocked(d,p.x,p.y,7);}), s.name + ' doorway has a traversable center lane');

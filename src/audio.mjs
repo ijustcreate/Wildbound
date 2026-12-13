@@ -110,6 +110,17 @@ export function landingCue(game,p){
  const material=footstepMaterial(game,p);
  return {...CUES[material],key:'land:'+material,group:'movement',priority:40,cooldown:220,gain:(material==='water'?.24:.2)*(.65+.7*(p.landingWeight??.5)),rate:.99-.32*(p.landingWeight??.5),maxDuration:.55};
 }
+export function digSound(ctx){
+ const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.4),ctx.sampleRate),out=buffer.getChannelData(0);
+ let soil=0;
+ for(let i=0;i<out.length;i++){
+  const t=i/ctx.sampleRate;
+  soil=.82*soil+.18*(Math.random()*2-1);
+  const scrape=Math.max(0,t-.08);
+  out[i]=.58*Math.sin(6.28*t*(140-90*t))*Math.exp(-30*t)+soil*(Math.exp(-20*t)+16*scrape*Math.exp(-13*scrape))*(1-t/.4);
+ }
+ return buffer;
+}
 function feedbackTone(ctx,id){
  const reward=id==='rare-find',duration=reward?.38:1.35;
  const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*duration),ctx.sampleRate);
@@ -360,6 +371,7 @@ export class GameAudio {
     if(cue.synthesis==='hogwarts-purr')buffer=hogwartsPurrBuffer(this.ctx);
     else if(cue.synthesis==='holiday-carol')buffer=synthesizeHolidayCarol(this.ctx);
     else if(cue.synthesis==='lobby-bell')buffer=synthesizeLobbyBell(this.ctx);
+    else if(cue.synthesis==='dig')buffer=digSound(this.ctx);
     else if(cue.synthesis==='pool-springboard')buffer=synthesizePoolBoard(this.ctx);
     else if(['rare-find','cast-rise'].includes(cue.synthesis))buffer=feedbackTone(this.ctx,cue.synthesis);
     else buffer=synthesizeEnergyBlade(this.ctx,cue.synthesis);

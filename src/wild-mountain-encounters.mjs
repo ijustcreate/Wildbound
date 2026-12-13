@@ -1,3 +1,4 @@
+import {tickWildRoam,stopWildRoam} from './wild-roaming.mjs';
 import {actorRadius} from './navigation.mjs';
 import {creatures} from './definitions.mjs';
 import {HOLLOW_ROOM,HOLLOW_NAV,MOUNTAIN_ASCENT,MOUNTAIN_CAVE_TRAIL,mountainHeight,mountainLineOpen,mountainTerrainBlocked} from './wild-mountain-layout.mjs';
@@ -64,6 +65,10 @@ export function tickMountainPursuit(g,e,dt,targets){
  if(!d?.wildLands)return false;
  const target=targets.filter(p=>!p.trainRide&&!p.pirateRide&&!p.swimming&&distance(e,p)<740)
   .sort((a,b)=>distance(e,a)-distance(e,b))[0];
+ if(!target&&(Math.hypot(e.x-e.homeX,e.y-e.homeY)<12||e.state==='idle'&&Math.hypot(e.x-e.homeX,e.y-e.homeY)<125)){
+  tickWildRoam(g,e,dt,creatures[e.kind],(t,x,y)=>!mountainLineOpen(d,e,{x,y},actorRadius(e)));return true;
+ }
+ stopWildRoam(e);
  if(target&&Math.abs(mountainHeight(d,e.x,e.y)-mountainHeight(d,target.x,target.y))<58&&mountainLineOpen(d,e,target,actorRadius(e)))return false;
  // On separated shelves, follow the connected footpath. The native creature
  // combat controller regains control as soon as both feet share a clear lane.

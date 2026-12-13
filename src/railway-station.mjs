@@ -71,7 +71,8 @@ function stationCutaway(d,player){
 function baseStationBlocked(d,x,y,r=7){const s=d.station;if(!s)return false;const left=s.x-s.w/2,right=s.x+s.w/2,top=s.y-s.h/2,bottom=s.y+s.h/2;const boxes=[{x:left,y:top,w:s.w,h:9},{x:left,y:top,w:9,h:s.h},{x:right-9,y:top,w:9,h:s.h},{x:left,y:bottom-9,w:s.w/2-38,h:9},{x:s.x+38,y:bottom-9,w:s.w/2-38,h:9},{x:s.x+75,y:s.y-15,w:80,h:24}];return [...boxes,...stationHouse(d).furniture.filter(f=>f.kind!=='rug')].some(b=>x>b.x-r&&x<b.x+b.w+r&&y>b.y-r&&y<b.y+b.h+r);}
 const catRandom=a=>{a.randomState=(Math.imul(a.randomState,1664525)+1013904223)>>>0;return a.randomState/4294967296;};
 function catBlocked(d,x,y){const water=stationPoint(d,{x,y});return nearestTrainTrack(stationRoute(d),water.x,water.y).distance<d.gauge/2+29||stationBlocked(d,x,y,5)||(railwaySurface(d,water.x,water.y)!=='grass'&&!stationDeckAt(d,x,y))||d.station.props.some(p=>['trunks','parcels','flower_tub','brazier','luggage_cart'].includes(p.kind)&&Math.abs(x-p.x)<22&&y>p.y-14&&y<p.y+8);}
-function catWaypoints(d){const s=d.station,platform=platformSamples(d).filter((_,i)=>i%5===0).map(q=>stationPoint(d,{x:(q.near.x+q.far.x)/2,y:(q.near.y+q.far.y)/2},true));return [...platform,{x:s.x,y:s.y-25},{x:s.x,y:s.y+35},{x:s.x-60,y:s.y+50},{x:s.x+70,y:s.y+55},{x:s.x+s.w/2-26,y:s.y+48},{x:s.x,y:s.y+s.h/2+25},{x:s.x-70,y:s.platformY-12},{x:s.platformX+100,y:s.platformY+12},{x:s.platformX-250,y:s.platformY+12},{x:s.platformX+370,y:s.platformY+12}].filter(p=>!catBlocked(d,p.x,p.y));}
+function catWaypoints(d){const s=d.station,platform=platformSamples(d).filter((_,i)=>i%5===0).map(q=>stationPoint(d,{x:(q.near.x+q.far.x)/2,y:(q.near.y+q.far.y)/2},true));const doors=stationEntrances(s).flatMap(e=>[-32,26].map(k=>({x:e.x+k*e.nx,y:e.y+k*e.ny})));
+ return [...platform,...doors,{x:s.x-40,y:s.y-31},{x:s.x+40,y:s.y+32},{x:s.x,y:s.y-25},{x:s.x,y:s.y+35},{x:s.x-60,y:s.y+50},{x:s.x+70,y:s.y+55},{x:s.x+s.w/2-26,y:s.y+48},{x:s.x,y:s.y+s.h/2+25},{x:s.x-70,y:s.platformY-12},{x:s.platformX+100,y:s.platformY+12},{x:s.platformX-250,y:s.platformY+12},{x:s.platformX+370,y:s.platformY+12}].filter(p=>!catBlocked(d,p.x,p.y));}
 function catClear(d,a,b){const length=Math.hypot(b.x-a.x,b.y-a.y),n=Math.max(1,Math.ceil(length/6));for(let i=1;i<=n;i++)if(catBlocked(d,a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n))return false;return true;}
 export function stationCatPath(design,id,actor,choice){
  const d=railwayStations(design).find(world=>world.station.cats.some(cat=>cat.id===id));
@@ -87,7 +88,12 @@ function createCatSearch(d,actor,getChoice){
  return spots.length?catRoute(d,{x:actor.x,y:actor.y},spots[Math.floor(getChoice()*spots.length)],waypoints):null;
 }
 function* catRoute(d,a,target,spots){
- const points=[a,...spots,target],goal=points.length-1,queue=[0],parent=new Map([[0,-1]]);
+ const points=[a,...spots],goal=points.indexOf(target),queue=[0],parent=new Map([[0,-1]]);
+ const routeTo=end=>{
+  const path=[];
+  for(let next=end;next>0;next=parent.get(next))path.unshift({...points[next]});
+  return path;
+ };
  for(let i=0;i<queue.length;i++){
   const at=queue[i];
   for(let j=1;j<points.length;j++){
@@ -95,17 +101,15 @@ function* catRoute(d,a,target,spots){
    const clear=catClear(d,points[at],points[j]);
    if(clear){
     parent.set(j,at);
-    if(j===goal){
-     const path=[];
-     for(let next=goal;next>0;next=parent.get(next))path.unshift({...points[next]});
-     return path;
-    }
+    if(j===goal)return routeTo(j);
     queue.push(j);
    }
    yield;
   }
  }
- return [];
+ // An inaccessible platform should not keep a cat sitting in the waiting room.
+ const fallback=queue.find(i=>Math.hypot(points[i].x-a.x,points[i].y-a.y)>35);
+ return fallback===undefined?[]:routeTo(fallback);
 }
 const localCatSearch=new WeakMap();
 function applyCatPath(actor,path){
@@ -236,13 +240,12 @@ function baseDrawStationSubject(c,d,o,time,renderer,players){const s=d.station;
  if(o.stationCat){renderer.animator.draw(c,{...o,stationCatId:o.id,kind:'graveyard_cat',hp:20,idle:o.idle||'idle',moving:!!o.moving,step:o.step||0},time,34);return;}
  const x=o.x,y=o.y;
  if(o.kind==='clock'){drawPostClock(c,x,y);return;}
- const a=Math.sin(time*2+o.x),shadow=(w=28)=>rect(c,x-w/2+5,y+3,w,8,'#263a2d44');shadow();
+ const a=Math.sin(time*2+o.x),shadow=(w=28)=>rect(c,x-w/2+5,y+3,w,8,'#263a2d44');if(!['parcels','flower_tub','luggage_cart'].includes(o.kind))shadow();
  if(drawStationCargo(c,o.kind,x,y,time,o.kind==='lantern'?lanternFor(d,o):undefined))return;
  if(o.kind==='pennants'){rect(c,x-34,y-58,68,3,'#8d7654');for(let i=0;i<5;i++){c.fillStyle=i%2?'#a44b4d':'#c5a45d';c.beginPath();c.moveTo(x-28+i*13,y-56);c.lineTo(x-17+i*13,y-56);c.lineTo(x-22+i*13+a*3,y-39);c.fill();}}
  if(o.kind==='weathercock'){rect(c,x-2,y-60,4,60,'#5e6a54');rect(c,x-15-a*6,y-64,30+a*12,5,'#c2a15c');rect(c,x+8+a*5,y-72,10,13,'#d9ba70');}
  if(o.kind==='newspaper'){rect(c,x-18,y-8+a*2,36,12,'#e5d9b3');for(let i=0;i<3;i++)rect(c,x-14,y-5+i*3+a*2,24-i*5,1,'#737c69');}
  if(o.kind==='luggage_cart'){rect(c,x-25,y-8,50,5,'#38443b');rect(c,x+23,y-31+a,4,28,'#997c4f');for(const dx of[-18,18]){rect(c,x+dx-5,y-3,10,10,'#283a35');rect(c,x+dx-2,y,4,4,'#b3b69a');}rect(c,x-18,y-27+a,25,18,'#865440');rect(c,x-12,y-24+a,4,14,'#c3a067');}
- if(o.kind==='brazier'){rect(c,x-14,y-16,28,16,'#34453b');for(let i=0;i<5;i++)rect(c,x-10+i*5,y-22-Math.sin(time*9+i)*7,5,10,'#ffc573');for(let i=0;i<4;i++){const f=(time*.7+i*.23)%1;rect(c,x+Math.sin(i+time)*10,y-24-f*34,2,2,'#ffe5a0');}}
  if(o.kind==='fireflies')for(let i=0;i<7;i++){c.globalAlpha=.35+Math.sin(time*2+i)*.3;rect(c,x+Math.sin(time*.7+i*2)*24,y-12+Math.cos(time*.9+i)*17,2,2,'#e6f4a1');c.globalAlpha=1;}
  if(o.kind==='steam_vent'){rect(c,x-11,y-6,22,8,'#5d6d61');for(let i=0;i<5;i++){const f=(time*.6+i*.17)%1;c.globalAlpha=(1-f)*.35;c.fillStyle='#d3e0d2';c.beginPath();c.ellipse(x+Math.sin(time+i)*5,y-8-f*35,4+f*8,3+f*7,0,0,Math.PI*2);c.fill();}c.globalAlpha=1;}
  drawStationCargo(c,o.kind,x,y,time);
@@ -269,29 +272,27 @@ export function drawStationLights(c,d,time,night,layer='both'){
 }
 
 const stationSets=new WeakMap();
-function seatStationPlanters(world,entry,landing){
+function seatStationCargo(world,entry,landing){
  const s=world.station,dx=landing.x-entry.x,dy=landing.y-entry.y,len2=dx*dx+dy*dy||1;
- const soil=(x,y)=>{
-  const q=stationPoint(world,{x,y});
-  return railwaySurface(world,q.x,q.y)==='grass'||stationHardscapeHeightAt(world,q.x,q.y)>0;
- };
- // The foot includes the whole tub base, with the foliage free to overhang the edge.
- const supported=({x,y},margin=0)=>[[-16-margin,-5-margin],[16+margin,-5-margin],[-13-margin,1+margin],[13+margin,1+margin],[0,-2]].every(([u,v])=>soil(x+u,y+v));
- const open=(p,spot)=>{
-  if(Math.abs(spot.x-s.x)<s.w/2+17&&Math.abs(spot.y-s.y)<s.h/2+7)return false;
-  const u=clamp(((spot.x-entry.x)*dx+(spot.y-entry.y)*dy)/len2,0,1);
-  if(Math.hypot(spot.x-entry.x-u*dx,spot.y-entry.y-u*dy)<59)return false;
-  if(s.props.some(other=>other!==p&&Math.hypot(spot.x-other.x,spot.y-other.y)<52))return false;
-  return supported(spot,7);
- };
+ const samples=platformSamples(world);
  for(const prop of s.props){
-  if(prop.kind!=='flower_tub'||supported(prop))continue;
-  let placed=false;
-  for(let radius=16;radius<=192&&!placed;radius+=8)for(let segment=0;segment<16;++segment){
-   const angle=segment*Math.PI/8,x=Math.round(prop.x+Math.cos(angle)*radius),y=Math.round(prop.y+Math.sin(angle)*radius);
-   if(!open(prop,{x,y}))continue;
-   Object.assign(prop,{x,y});placed=true;break;
+  if(!['flower_tub','parcels','luggage_cart','trunks','brazier'].includes(prop.kind))continue;
+  // Leave the platform centre and the route from the doors clear.
+  const side=prop.kind==='luggage_cart'||prop.kind==='trunks'?1:prop.kind==='parcels'||prop.kind==='brazier'?-1:Math.sign(prop.x-s.x)||1;
+  const preferred={flower_tub:104,brazier:120,trunks:265}[prop.kind]??196;
+  const candidates=[];
+  for(const {near,far} of samples){
+   const x=Math.round(near.x*.37+far.x*.63),y=Math.round(near.y*.37+far.y*.63);
+   const u=clamp(((x-entry.x)*dx+(y-entry.y)*dy)/len2,0,1);
+   const distance=Math.hypot(x-entry.x-u*dx,y-entry.y-u*dy);
+   if(distance<82||Math.abs(x-s.x)<s.w/2+30&&Math.abs(y-s.y)<s.h/2+20)continue;
+   if(s.props.some(b=>b!==prop&&Math.hypot(b.x-x,b.y-y)<(b.kind==='brazier'||prop.kind==='brazier'?100:65)))continue;
+   const across=(x-entry.x)*entry.ny-(y-entry.y)*entry.nx;
+   candidates.push({x,y,score:Math.abs(distance-preferred)+(across*side<0?90:0)});
   }
+  candidates.sort((a,b)=>a.score-b.score);
+  const spot=candidates.find(({x,y})=>[-26,0,26].every(u=>[-12,4].every(v=>stationHardscapeHeightAt(world,x+u,y+v)>0)));
+  if(spot)Object.assign(prop,{x:spot.x,y:spot.y});
  }
 }
 export function railwayStations(d){
@@ -307,8 +308,8 @@ export function railwayStations(d){
  const station={name:stop.name,visualId:stop.id,layoutVariant:index,x,y,doorSide,
   ...(stop.junction&&stop.platform==='A'?{doorSides:[doorSide,doorSide==='north'?'south':'north']}:{ }),w:platformOnly?255:420,h:platformOnly?56:170,
   platformX:stop.x,platformY:stop.y+(platformOnly?82:-82),platformLength:1080,platformWidth,floorHeight:10,
-  lake:{x:stop.x,y:stop.y-500,rx:100,ry:80},props:platformOnly?[]:stationArrangement(stop.id,x,y,index),
-  cats:platformOnly?[]:[{id:stop.id+'-cat-1',x:x-65,y:y+40},{id:stop.id+'-cat-2',x:x+105,y:y+25}],
+  lake:{x:stop.x,y:stop.y-500,rx:100,ry:80},props:platformOnly?[]:stationArrangement(stop.id,x,y,index).filter(p=>stop.id!=='graveyard'||p.kind!=='owl_crate'),
+  cats:platformOnly?[]:[{id:stop.id+'-cat-1',x:x-37,y:y+20},{id:stop.id+'-cat-2',x:x+37,y:y-12}],
   ...(stop.junction?{routeId,platform:stop.platform,platformOnly,assetId:stop.platform==='A'?'Jungle Ruins':'Wilds Junction north platform'}:{}),
  };
  const world={...d,_stationContext:{x:stop.x,y:stop.y,angle:0,upright:true,routeId},station},entry=stationEntrance(station);
@@ -319,7 +320,7 @@ export function railwayStations(d){
    const q=stationPoint(world,p),t=Math.max(0,Math.min(1,((q.x-entry.x)*dx+(q.y-entry.y)*dy)/(len*len))),aisle=Math.hypot(q.x-entry.x-dx*t,q.y-entry.y-dy*t)<48;
    if(nearestTrainTrack(stationRoute(world),q.x,q.y).distance>d.gauge/2+65&&!aisle)break;
    if(aisle){p.x-=dy/len*24;p.y+=dx/len*24;}else p.y-=18;
- }}seatStationPlanters(world,entry,land);return world;});
+ }}seatStationCargo(world,entry,land);return world;});
  const primary=worlds.find(world=>world.station.platform==='A'),secondary=worlds.find(world=>world.station.platform==='B');
  if(primary&&secondary){
   const layout=junctionTransferLayout(primary.station,secondary.station,platformSamples(primary),platformSamples(secondary));
@@ -523,7 +524,13 @@ export function syncStationAssets(g){
  if(t.stationAssetRoom===room&&t.stationAssetWorlds?.length===worlds.length&&worlds.every((w,i)=>t.stationAssetWorlds[i]===w))return;
  t.stationAssetWorlds=worlds;t.stationAssetRoom=room;
  const landmarks=wildLandmarkBuildings(t.design),home=landmarks.find(h=>h.id==='homestead');
- const houses=[...worlds.map(w=>stationAssetHouse(w,stationHouse(w))),...landmarks];
+ const stations=worlds.map(w=>stationAssetHouse(w,stationHouse(w)));
+ t.stationSeats=stations.flatMap(h=>h.furniture.filter(f=>['chair','bench','sofa'].includes(f.kind)));
+ for(const {station} of worlds){
+  const shelter=station.transferShelter;
+  if(shelter)t.stationSeats.push({kind:'bench',shelter:true,x:shelter.x-24,y:shelter.y-8,w:49,h:11});
+ }
+ const houses=[...stations,...landmarks];
  g.house={name:home?.name||'Railway stations',floors:home?.floors||[],paths:home?.paths||[],pools:home?.pools||[],
   rooms:home?.rooms||[],vehicles:home?.vehicles||[],walls:houses.flatMap(h=>h.walls),
   doors:houses.flatMap(h=>h.doors),furniture:houses.flatMap(h=>h.furniture)};

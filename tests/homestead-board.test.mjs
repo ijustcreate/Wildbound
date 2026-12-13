@@ -9,6 +9,7 @@ import {dismissHomesteadBoardResult,fallenBoardRoller,homesteadBoardSuction,home
 import {wildLandsSurfaceAt} from '../src/wild-lands-world.mjs';
 import {boardTableSupport} from '../src/board-table.mjs';
 import {drawWildBoardCard,wildBoardCards} from '../src/wild-board-cards.mjs';
+import {onCourt,X,Y,courtBlocked} from '../src/maple-court.mjs';
 
 function setup(finalGame=false){
  const g=new Game(()=>.1,{deferWorld:true}),p=g.addPlayer('keyboard','Rowan'),q=g.addPlayer('pad:0','Rook');
@@ -20,6 +21,10 @@ function setup(finalGame=false){
  return {g,p,q,b,approach};
 }
 function roll(g,device,d1,d2){
+ if(onCourt(g.trainTest)){
+  g.update(.05,{[device]:{interact:true}});g.update(.05,{});
+  for(const p of g.players)if(p.device!==device)g.update(.05,{[p.device]:{interact:true}});
+ }
  const seed=[(d1-.5)/6,(d2-.5)/6,.2,.15,.1,.16,.1,.1];
  g.random=()=>seed.shift()??.1;
  g.update(.05,{[device]:{interact:true}});
@@ -27,6 +32,49 @@ function roll(g,device,d1,d2){
 }
 function step(g,n,inputs={}){for(let i=0;i<n;i++)g.update(.05,inputs);}
 const position=({x,y})=>({x,y});
+
+test('Solo rules require a fresh confirmation and the same house survives the change',()=>{
+ const {g,p}=setup(true);
+ g.players.splice(1);
+ const before=position(p),house=g.house;
+ step(g,4,{keyboard:{interact:true}});
+ assert.ok(g.trainTest.boardInvitation);
+ assert.ok(onCourt(g.trainTest));
+ step(g,1);
+ step(g,1,{keyboard:{interact:true}});
+ assert.equal(g.trainTest.homesteadBoard.roll.playerId,p.id);
+ assert.equal(g.house,house);
+ assert.deepEqual(position(p),before);
+ assert.equal(g.trainTest.finalGame.opened,false);
+ assert.ok(!onCourt(g.trainTest));
+});
+
+test('Maple Court has a walkable bridge, survives saving and requires everyone indoors on the first roll',()=>{
+ const {g,p,q}=setup(true);
+ assert.ok(onCourt(g.trainTest));
+ assert.equal(courtBlocked(X(156),Y(286),8),true);
+ assert.equal(courtBlocked(X(68),Y(26),8),true);
+ Object.assign(q,{x:X(145),y:Y(297)});
+ step(g,75,{[q.device]:{x:1,y:0}});
+ assert.ok(q.x>X(164),JSON.stringify(position(q)));
+ assert.equal(q.swimming,false);
+ const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
+ assert.ok(onCourt(restored.trainTest));
+ assert.deepEqual(position(restored.players[1]),position(q));
+ step(g,1,{[p.device]:{interact:true}});
+ assert.ok(onCourt(g.trainTest)&&!g.trainTest.boardInvitation);
+ assert.match(g.trainTest.notice,/Rook/);
+ Object.assign(q,{x:p.x+24,y:p.y});
+ step(g,1);
+ step(g,3,{[p.device]:{interact:true}});
+ assert.equal(g.trainTest.boardInvitation.ready.size,0);
+ step(g,1);step(g,1,{[p.device]:{interact:true}});
+ assert.equal(g.trainTest.boardInvitation.ready.size,1);
+ step(g,1,{[q.device]:{jump:true}});
+ assert.ok(!g.trainTest.boardInvitation&&onCourt(g.trainTest));
+ step(g,1);roll(g,p.device,1,2);
+ assert.ok(!onCourt(g.trainTest));
+});
 
 test('Home rolls skip the retired rest card and still offer the merchant',()=>{
  const game={trainTest:{},random:()=>0},state={cardHistory:['wild-17']};
@@ -47,7 +95,7 @@ test('a five reveals a destination card, survives a mid-suction save and permits
  assert.equal(s.pawns[0].progress,14);
  assert.equal(s.event.cardId,s.portal.card.id);
  assert.ok(homesteadBoardView(g,true).event.verse);
- step(g,30);
+ step(g,Math.ceil((s.portal.startsAt-g.trainTest.time+.15)/.05));
  assert.equal(homesteadBoardView(g,true),null);
  assert.equal(homesteadBoardSuction(g).playerId,p.id);
  const live=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));

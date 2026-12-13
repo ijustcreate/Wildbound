@@ -1,3 +1,4 @@
+import {drawTreeFire} from './tree-fire-art.mjs';
 import {drawOverlookHedge, drawOverlookHedgeGround} from './overlook-hedge-art.mjs';
 import {nearOverlookChest,overlookPartArt} from './overlook-maze.mjs';
 import {drawStarterChest} from './starter-chest.mjs';
@@ -192,6 +193,8 @@ export function drawOverlookSubject(c, subject) {
       c.translate(Math.round(f.dx*bend),Math.round(f.dy*bend));
     }
     drawOverlookHedge(c,subject.hedge);
+    const h=subject.hedge;
+    if(h.torchBurn)for(const dy of [4,27,46])drawTreeFire(c,h,{x:h.x+h.w/2,y:h.y+h.h-dy},2-h.torchBurn);
     c.restore();
     return;
   }

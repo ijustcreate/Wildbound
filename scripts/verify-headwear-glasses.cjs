@@ -5,7 +5,7 @@ app.whenReady().then(async()=>{
  const w=new BrowserWindow({show:false});w.webContents.setAudioMuted(true);await w.loadFile(path.join(base,'index.html'));await w.webContents.executeJavaScript('window.wildboundBoot.ready');
  const result=await w.webContents.executeJavaScript(`(async()=>{
   const {appearanceControls,DEFAULT_APPEARANCE}=await import('./src/appearance.mjs');
-  const {drawPlayer,playerMotion,directionVector}=await import('./src/player-motion.mjs');
+  const {drawPlayer,playerMotion,playerModelFor,directionVector}=await import('./src/player-motion.mjs');
   const {ITEMS}=await import('./src/items.mjs');
   const {captureLayers,releaseLayers,capturedLayers}=await import('./src/render-order.mjs');
   const look={...DEFAULT_APPEARANCE},root=document.createElement('div');let changes=0;
@@ -21,10 +21,13 @@ app.whenReady().then(async()=>{
   }
   const pen=document.createElement('canvas').getContext('2d');pen.canvas.width=pen.canvas.height=256;pen.translate(100,140);
   for(const id of Object.keys(ITEMS).filter(id=>ITEMS[id].slot==='head'))for(let d=0;d<8;d++){
-   const [faceX,faceY]=directionVector(d);captureLayers(playerMotion);drawPlayer(pen,{hp:100,faceX,faceY,appearance:look,equipment:{head:id}},0,playerMotion);releaseLayers(playerMotion);
-   const head=capturedLayers(playerMotion,d).find(l=>l.id==='Head and headwear');if(!head?.sprite.pixels.some(Boolean))throw Error('Missing editable head '+id+' '+d);captures++;
+   const [faceX,faceY]=directionVector(d),actor={hp:100,faceX,faceY,appearance:look,equipment:{head:id}};
+   const model=playerModelFor(actor,playerMotion);
+   captureLayers(model);
+   try{drawPlayer(pen,actor,0,model);}finally{releaseLayers(model);}
+   const head=capturedLayers(model,d).find(l=>l.id==='Head and headwear');if(!head?.sprite.pixels.some(Boolean))throw Error('Missing editable head '+id+' '+d);captures++;
   }
-  return {png:canvas.toDataURL().split(',')[1],report:{faceOption:look.face,headgear:23,directions:8,editableCaptures:captures}};
+  return {png:canvas.toDataURL().split(',')[1],report:{faceOption:look.face,headgear:captures/8,directions:8,editableCaptures:captures}};
  })()`);
  fs.writeFileSync(path.join(out,'glasses-over-headwear.png'),Buffer.from(result.png,'base64'));fs.writeFileSync(path.join(out,'glasses-report.json'),JSON.stringify(result.report,null,2));console.log(JSON.stringify(result.report));app.exit(0);
 }).catch(e=>{console.error(e);app.exit(1);});

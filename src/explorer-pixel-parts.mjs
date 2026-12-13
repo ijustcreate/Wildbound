@@ -202,6 +202,14 @@ const layouts={
     'ksbbbbsk',
     '.sbbbbs.',
   ],
+  bootSole:[
+    '.kkkkkk.',
+    'kssssssk',
+    'kbblbbbk',
+    'kssssssk',
+    '.kbbbbk.',
+    '.kkkkkk.',
+  ],
   boot:[
     '.kkkkkk.',
     '.ksbbbk.',

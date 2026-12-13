@@ -59,7 +59,8 @@ export function showCombatImpact(game, source, target, options = {}) {
   const room = target.room || null;
   const angle = options.angle ?? Math.atan2(target.y-(source?.y??target.y), target.x-(source?.x??target.x));
   const point = {id:target.id, x:room ? target.roomX??target.x : target.x, y:(room ? target.roomY??target.y : target.y)-lift};
-  emitGameplayFx(game, impact.particle, point, {room, angle, life:impact.life, scale:impact.scale});
+  const spark=options.cut&&['cut','heavy','boss'].includes(impact.kind);
+  emitGameplayFx(game,spark?'hit':impact.particle,point,{room,angle,life:spark?.13:impact.life,scale:spark?.32:impact.scale});
   return impact;
 }
 

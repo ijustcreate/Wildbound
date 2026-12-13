@@ -66,9 +66,9 @@ export function enterWildLands(g,{persistent=false,homeStart=false,design,finalG
   if(homeStart)startAtHomestead(g);
   t.notice=homeStart?'Welcome to the Homestead. The Wild Lands are yours to explore.':persistent?'Welcome to The Wild Lands. Jump aboard the train or explore on foot.':'Welcome to The Wild Lands. Jump aboard the train, explore on foot, or use Dev → Wild Lands destinations.';
   if(finalGame){
-   t.finalGame={opened:false,cells:{},last:{}};
+   t.finalGame={opened:false,cells:{},last:{},neighborhood:homeStart};
    updateFinalExploration(g);
-   t.notice='The mist stops at the garden gate. Something in the house wants to play.';
+   t.notice='Maple Court · Explore the neighborhood or gather inside to read the board rules.';
   }
   t.noticeUntil=12;
  }

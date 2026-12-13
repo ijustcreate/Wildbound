@@ -124,8 +124,11 @@ function drawDesktopActor(actor, image, x, y, layer) {
   }
   actorContext.clearRect(0,0,width,height);
   if (image) actorContext.drawImage(image, 0, 0);
-  const left=x-(actor.anchorX??60),top=y-(actor.anchorY??80);
+  const left=-(actor.anchorX??60),top=-(actor.anchorY??80);
   ctx.save();
+  ctx.translate(x,y);
+  const scale=actor.sizeFactor??1;
+  ctx.scale(scale,scale);
   if (layer === 'below') {
     ctx.globalAlpha = .4;
     drawOutline(ctx,left,top);

@@ -45,14 +45,19 @@ const expedition = game => !!game.trainTest?.design.wildLands;
 const nearby = (actor, point, within = 30) => distance(actor, point) <= within;
 const eligible = p => p.hp > 0 && !p.nothingDesktop && !p.room && !p.trainRide && !p.pirateRide && !p.broomMount && !p.wingHover && !p.swimming && !(p.jumpHeight > 3);
 
-export function twilightLighthouseSurface(wx, wy) {
-  if (wx >= x + 72 && wx < x + 200 && wy >= y - 90 && wy <= y - 66) return 'grass';
-  const ellipse = ((wx - x + 27) / (149*1.26)) ** 2 + ((wy - y + 36 - 24*1.7) / (105*1.7)) ** 2;
-  if (ellipse < 1) return 'grass';
-  if (ellipse < 1.34) return 'shallow';
-  // Timber dock is walkable even where it extends over the blue water.
+export const LIGHTHOUSE_DOCK = {left: 92, right: 268, top: -90, bottom: -46};
+export function lighthouseShoreRadius(dx,dy) {
+  const u=(dx+27)/188, v=(dy-5)/178;
+  const a=Math.atan2(v,u);
+  return Math.sqrt(u*u+v*v) / (1+.033*Math.sin(5*a)+.024*Math.cos(9*a)+.012*Math.sin(17*a));
+}
 
-  return null;
+export function twilightLighthouseSurface(wx, wy) {
+  const dx=wx-x, dy=wy-y, dock=LIGHTHOUSE_DOCK;
+  if (dx < -270 || dx > dock.right || Math.abs(dy)>230) return null;
+  if (dx>=dock.left && dx<dock.right && dy>=dock.top && dy<=dock.bottom) return 'grass';
+  const radius=lighthouseShoreRadius(dx,dy);
+  return radius<1 ? 'grass' : radius<1.16 ? 'shallow' : null;
 }
 
 export const isLighthouseRoom = design => ROOM.includes(design?.activeRoom);
@@ -79,11 +84,10 @@ export function lighthousePeople(game) {
     const phase = (game.time || 0) * .51 + i * 2.3;
     const x = person.x + Math.sin(phase) * 19;
     const y = person.y + Math.cos(phase) * 7;
-    const faceX = NOTHING_PORTAL.x - x, faceY = NOTHING_PORTAL.y - y;
+    const faceX = 19 * Math.cos(phase), faceY = -7 * Math.sin(phase);
     const length = Math.hypot(faceX, faceY);
-    const moving = Math.abs(Math.cos(phase)) > .38;
-    return { ...person, x, y, faceX: faceX / length, faceY: faceY / length, moving, walking: moving,
-      moveSpeed: moving ? 12 : 0, movementGait: moving ? 'walk' : 'idle', animationAction: moving ? 'walk' : 'idle' };
+    return { ...person, x, y, faceX: faceX / length, faceY: faceY / length, moving: true, walking: true,
+      moveSpeed: length * .51, movementGait: 'walk', animationAction: 'walk' };
   })];
   return [];
 }

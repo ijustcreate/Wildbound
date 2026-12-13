@@ -33,6 +33,7 @@ async function buildDesktop() {
     prune: false,
     afterCopy: [({ buildPath }) => require('./copy-runtime-dependencies.cjs')(root, buildPath)],
     ignore: [
+      /^\/feedback\/node_modules/,
       /^\/\.migration-backups(?:\/|$)/,
       /^\/node_modules/,
       /^\/Progress pictures/,

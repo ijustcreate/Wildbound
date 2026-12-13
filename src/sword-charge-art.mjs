@@ -141,12 +141,7 @@ export function drawSwordCombatEffect(c, fx) {
   c.save(); c.translate(pixel(fx.x), pixel(fx.y)); c.rotate(Number(fx.angle) || 0);
   c.globalAlpha *= fade; c.lineJoin = 'miter'; c.lineCap = 'butt';
   if (kind === 'release') {
-    const reach = 10 + t * 25, width = 4 + power * 4;
-    polygon(c, [[-9 - t * 7, -width], [reach, -2], [reach + 8, 0], [reach, 2], [-9 - t * 7, width], [0, 0]]);
-    c.fillStyle = SWORD_CHARGE_THEME.steel; c.globalAlpha *= .45; c.fill(); c.globalAlpha /= .45;
-    line(c, [[-5, -width - 3], [8 + t * 12, -width + 1]], palette.core);
-    line(c, [[-5, width + 3], [8 + t * 12, width - 1]], palette.core);
-    if (t < .45) star(c, 3, -6, 3, palette.edge);
+    if(t<.55)star(c,3+Math.round(t*5),-6,2,palette.edge);
   } else if (kind === 'trail') {
     const length = Math.max(5, Math.min(27, Number(fx.length) || 12 + power * 10));
     // A wake is displaced air and grit, not a row of directional UI arrows.

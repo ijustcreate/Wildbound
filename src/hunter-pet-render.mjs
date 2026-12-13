@@ -5,7 +5,7 @@ import {ADOPTABLE_SPIDER_KINDS} from './hunter-pets.mjs';
 import {drawMysteryDog,MYSTERY_DOG_SCALE} from './mystery-inc-art.mjs';
 export const spiderPetRenderScale=kind=>ADOPTABLE_SPIDER_KINDS.includes(kind)?.7:1;
 
-export function drawHunterPet(c,pet,owner,time,size=43,{portrait=false,reflection=false}={}){
+export function drawHunterPet(c,pet,owner,time,size=43,{portrait=false,reflection=false,dynamicShadow=false}={}){
  if(!pet||!Number.isFinite(pet.x))return;
  const scooby=pet.kind==='scooby_doo';
  const swimming=scooby&&pet.swimming&&!portrait&&!pet.trainRide&&!(pet.jumpHeight>0);
@@ -16,7 +16,7 @@ export function drawHunterPet(c,pet,owner,time,size=43,{portrait=false,reflectio
  c.save();
  if(!portrait&&!reflection&&!swimming){c.strokeStyle=owner.color||'#79c79c';c.lineWidth=1.5;c.beginPath();c.ellipse(pet.x,pet.y+2,markerSize*.34,markerSize*.14,0,0,Math.PI*2);c.stroke();}
  const height=pet.owlVariant?(pet.owlHeight||0):(pet.roostHeight||0)+(pet.jumpHeight||0)+(pet.groundHeight||0);
- if(pet.owlVariant)drawSnowyOwl(c,pet,time,size,{reflection});
+ if(pet.owlVariant)drawSnowyOwl(c,pet,time,size,{reflection:reflection||dynamicShadow});
  else if(scooby){
   c.translate(pet.x,pet.y-height);
   if(pet.hp<=0)c.globalAlpha=.6;

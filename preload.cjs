@@ -1,5 +1,6 @@
 const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("desktop", {
+  openFeedback:(report,screen)=>ipcRenderer.invoke("wb-feedback-open",report,screen),
   version: process.argv.find(arg => arg.startsWith('--wildbound-version='))?.slice('--wildbound-version='.length),
   preview: process.argv.includes('--preview'),
   testMode: process.argv.includes("--wildbound-test"),

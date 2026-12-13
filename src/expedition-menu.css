@@ -32,8 +32,9 @@
   transition: opacity .3s ease;
 }
 #lobby .expedition-menu :is(.rolled, .rolled-footer) { height: 150%; opacity: 0; }
-#lobby .expedition-menu .rolled { clip-path: inset(0 0 47%); }
-#lobby .expedition-menu .rolled-footer { top: auto; clip-path: inset(86% 0 0); }
+/* Join the two straight side rails before either corner notch. */
+#lobby .expedition-menu .rolled { clip-path: inset(0 0 49%); }
+#lobby .expedition-menu .rolled-footer { top: auto; clip-path: inset(84% 0 0); }
 #lobby .expedition-menu:not(.is-classic) :is(.rolled, .rolled-footer) { opacity: 1; }
 #lobby .expedition-menu:not(.is-classic) .unrolled { opacity: 0; }
 
@@ -49,7 +50,7 @@
   text-shadow: 0 1px #ffe7af;
   letter-spacing: -.045em;
 }
-#lobby .expedition-menu .expedition-owner {
+#lobby .lobby-player-panel.expedition-menu p.expedition-owner {
   position: absolute;
   top: 22.1%;
   right: var(--paper-inset);
@@ -103,8 +104,8 @@
 }
 #lobby .expedition-menu button.expedition-close {
   position: absolute;
-  top: 8.2%;
-  left: 82%;
+  top: 4.4%;
+  left: 85%;
   width: 9%;
   height: 5%;
   color: #9c301d !important;
@@ -333,14 +334,22 @@
 /* Short modes keep the top parchment and the original carved footer. */
 #lobby .expedition-menu:not(.is-classic) {
   --expedition-title: clamp(14px, min(5.8cqw, 5.1cqh), 29px);
-  --expedition-option: clamp(10px, min(4.4cqw, 3.9cqh), 22px);
-  --expedition-detail: clamp(8px, min(3cqw, 2.625cqh), 14px);
+  --expedition-option: clamp(10px, min(4.2cqw, 3.5cqh), 22px);
+  --expedition-detail: clamp(8px, min(3cqw, 2.5cqh), 14px);
 }
 #lobby .expedition-menu:not(.is-classic) .expedition-heading { top: 25.8%; }
-#lobby .expedition-menu:not(.is-classic) .expedition-owner { top: 33.2%; }
+#lobby .expedition-menu:not(.is-classic) p.expedition-owner { top: 33.2%; }
 #lobby .expedition-menu:not(.is-classic) .expedition-adventure-label { top: 32.1%; height: 4.95%; }
-#lobby .expedition-menu:not(.is-classic) .expedition-modes { top: 39%; height: 38.5%; }
-#lobby .expedition-menu:not(.is-classic) button.expedition-close { top: 12.3%; height: 7.5%; }
+/* The rolled parchment curls at 67%. Leave room for the focus ring. */
+#lobby .expedition-menu:not(.is-classic) .expedition-modes {
+  top: 38.7%;
+  height: 26.8%;
+  gap: 4%;
+}
+#lobby .expedition-menu:not(.is-classic) button.expedition-mode {
+  padding-block: .2cqh;
+}
+#lobby .expedition-menu:not(.is-classic) button.expedition-close { top: 6.6%; height: 7.5%; }
 #lobby .expedition-menu:not(.is-classic) button.expedition-accept {
   top: 83%;
   height: 12%;

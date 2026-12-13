@@ -20,8 +20,16 @@ import {greyhavenCastSubjects} from './greyhaven-cast.mjs';
 import {drawSnowyOwl} from './snowy-owl-art.mjs';
 import {TRAIN_SEATED_PELVIS_HEIGHT} from './train-clips.mjs';
 
-function drawCastleResident(c, renderer, actor, time) {
+import {drawCoffin,drawPip} from './dracula-art.mjs';
+export function drawCastleResident(c, renderer, actor, time) {
  const {x,y}=actor;
+ const pip=actor.inventory?.some(item=>item?.type==='pip_the_bat'&&item.qty>0);
+ if(actor.sleeping){
+  const coffin=castleInteriorPlan(actor.story).furniture.find(f=>f.kind==='coffin');
+  if(coffin)drawCoffin(c,coffin,time,true,pip);
+  return;
+ }
+ if(pip)drawPip(c,x+Math.cos(time*2)*25,y-70+Math.sin(time*4)*5,time);
  if(actor.owlVariant)drawSnowyOwl(c,actor,time,28);
  else{
   c.fillStyle='#1717184d';c.fillRect(Math.round(x-9),Math.round(y-1),19,4);
@@ -148,7 +156,7 @@ export function drawCastleScene(renderer,g,w,h,story,party,promptFor,followingHe
  const companions=expeditionCompanionSubjects(g).map(companion=>({companion,depth:companion.depth-origin.y}));
  const subjects=[
   ...castleInteriorSubjects(story,g.time,raised,flooFireGreen(g,GREYHAVEN_HEARTH.id)),
-  ...castleResidents(g,story).map(resident=>({resident,depth:resident.y})),
+  ...castleResidents(g,story).map(resident=>({resident,depth:resident.sleeping?resident.y+25:resident.y})),
   ...greyhavenCastSubjects(g,story,renderer.animator),
   ...actors.map(actor=>({actor,depth:actor.y-origin.y})),
   ...companions,

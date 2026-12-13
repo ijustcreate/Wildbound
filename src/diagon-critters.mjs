@@ -1,3 +1,5 @@
+import {treasureSites} from './treasure-sites.mjs';
+import {onCourt} from './maple-court.mjs';
 import {BACKPACK_SLOTS,ITEMS,clearSlot,give,migrateLegacySupplies,take} from './items.mjs';
 import {critterContainer} from './critter-containers.mjs';
 import {DIAGON_CRITTER_SPECIES as SPECIES} from './diagon-critter-species.mjs';
@@ -15,7 +17,9 @@ const WILD_CRITTERS=[
 ].map(crit=>['gloamwhisker','cobble-signpost','cobble-threadneedle','cobble-nightglass'].includes(crit.id)?
  {...crit,stops:crit.stops.map(([x,y])=>[x>=8970?nocturneLaneX(x):x,y])}:crit);
 const RESPAWN_SECONDS=360,RELEASE_LIMIT=12;
-const active=g=>g.trainTest?.design?.activeRoom==='diagon';
+const outdoors=g=>g.trainTest?.design?.wildLands&&!g.trainTest.design.activeRoom;
+const yard=g=>outdoors(g)&&g.house?.name==='The Garden Villa';
+const active=g=>g.trainTest?.design?.activeRoom==='diagon'||outdoors(g);
 const playable=(g,p)=>active(g)&&['play','won'].includes(g.phase)&&!g.paused&&p.hp>0&&!p.room&&!p.trainRide&&!p.vehicleId;
 const equipNet=p=>[p.equipment?.hand1,p.equipment?.hand2].includes('critter_net');
 const stateFor=g=>g.trainTest.diagonCritterState??={caughtUntil:{},released:[],serial:0};
@@ -33,7 +37,8 @@ function makeCritter(def,phase,blocked){
 function population(g,blocked){
  const t=g.trainTest,s=stateFor(g);
  let field=runtime.get(t);
- if(!field){field={animals:new Map(),refreshAt:0};runtime.set(t,field);}
+ const zone=outdoors(g)?onCourt(t)?"court":"wild":"diagon";
+ if(!field||field.zone!==zone){field={zone,animals:new Map(),refreshAt:0};runtime.set(t,field);}
  if(t.time<field.refreshAt)return field;
  field.refreshAt=t.time+1;
  const populate=(def,phase)=>{
@@ -41,7 +46,11 @@ function population(g,blocked){
   const animal=makeCritter(def,phase,blocked);
   if(animal)field.animals.set(def.id,animal);
  };
- WILD_CRITTERS.forEach((def,i)=>{
+ const locals=outdoors(g)?treasureSites(g).filter(site=>!t.digging?.found?.[site.id]).map(site=>({
+  id:site.id==='garden-oaks'?'villa-monarch':'monarch-'+site.id,siteId:site.id,kind:'monarch_butterfly',
+  stops:[[-17,-10],[12,-16],[22,8],[-14,15],[0,0]].map(([x,y])=>[site.x+x,site.y+y])
+ })):WILD_CRITTERS;
+ locals.forEach((def,i)=>{
   if((s.caughtUntil[def.id]||0)>t.time)return;
   delete s.caughtUntil[def.id];
   const burrow=s.wallHides?.[def.id];
@@ -52,7 +61,7 @@ function population(g,blocked){
    if(field.animals.has(def.id))delete s.wallHides[def.id];
   }else populate(def,i*.93+1);
  });
- for(const r of s.released)if(Object.hasOwn(SPECIES,r.kind)){
+ for(const r of s.released)if(Object.hasOwn(SPECIES,r.kind)&&!!outdoors(g)===(r.kind==="monarch_butterfly")){
   const stops=[[r.x,r.y],[r.x+22,r.y-12],[r.x+24,r.y+17],[r.x-16,r.y+12]];
   populate({...r,stops,released:true},r.x+r.y);
  }
@@ -65,7 +74,7 @@ export function visitDiagonCritters(g,visit){
 }
 
 function advance(a,g,dt,blocked){
- const air=a.kind==='moonvein_butterfly',rat=a.kind==='gloamwhisker_rat';
+ const air=a.kind.endsWith('_butterfly'),rat=a.kind==='gloamwhisker_rat';
  const nearby=g.players.filter(p=>p.hp>0&&!p.room&&Math.abs(p.x-a.x)<820&&Math.abs(p.y-a.y)<620);
  if(!nearby.length)return;
  const startled=rat&&nearby.some(p=>Math.hypot(p.x-a.x,p.y-a.y)<55);
@@ -110,13 +119,26 @@ export function tickDiagonCritters(g,dt,blocked=(x,y,r)=>terrain(g,x,y,r),hunt){
   field.animals.delete(rat.id);
   g.persist?.();
  });
- for(const a of field.animals.values())if(a.id!==fleeing)advance(a,g,dt,blocked);
+ for(const a of field.animals.values()){
+  if(a.siteId&&g.trainTest.digging?.found?.[a.siteId]){
+   // Take off from the current wing position, banking as the climb accelerates.
+   a.departure??={x:a.x,y:a.y,lift:a.altitude,dir:a.faceX<0?-1:1,time:0};
+   const start=a.departure,u=Math.min(1,(start.time+=dt)/2);
+   a.moving=true;
+   a.x=start.x+start.dir*(112*u*u+16*Math.sin(9*u));
+   a.y=start.y-36*u;
+   a.altitude=start.lift+94*u+86*u*u+5*Math.sin(22*u);
+   a.opacity=Math.min(1,(1-u)*4);
+   if(u>=1)field.animals.delete(a.id);
+  }else if(a.id!==fleeing)advance(a,g,dt,blocked);
+ }
 }
 
 function netTarget(g,p,field){
  if(!playable(g,p)||p.ui||!equipNet(p))return null;
  let best=null,max=54;
  for(const a of field?.animals.values()||[]){
+  if(a.departure)continue;
   const dx=a.x-p.x,dy=a.y-p.y,d=Math.hypot(dx,dy);
   if(d>=max||dx*(p.faceX||0)+dy*(p.faceY||0)<-8||Math.abs((a.altitude||0)-(p.jumpHeight||0))>31)continue;
   if(terrain(g,p.x+dx*.36,p.y+dy*.36,2)||terrain(g,p.x+dx*.71,p.y+dy*.71,2))continue;
@@ -177,7 +199,9 @@ export function releaseDiagonCritter(g,p,index){
  const item=p.inventory?.[index],kind=item?.type?.startsWith('caught_')&&item.type.slice(7);
  if(!kind||!Object.hasOwn(SPECIES,kind))return false;
  const announce=message=>{if(p.ui)p.ui.notice=message;g.message?.(message);return true;};
- if(!playable(g,p))return announce('Bring this critter to its outdoor habitat in Diagon Alley.');
+ if(kind==='monarch_butterfly'){
+  if(!playable(g,p)||!yard(g))return announce('Bring the monarch back to the Villa garden.');
+ }else if(!playable(g,p)||outdoors(g))return announce('Bring this critter to its outdoor habitat in Diagon Alley.');
  const t=g.trainTest,s=stateFor(g),container=critterContainer(item.type,item);
  const receipts=t.diagonCritterReceipts?.[p.id],receiptIndex=receipts?.findIndex(r=>r.type===item.type&&r.container===container)??-1;
  if(!t.persistent&&receiptIndex<0)return announce('Open your saved Wild Lands expedition to release this critter.');
@@ -186,7 +210,7 @@ export function releaseDiagonCritter(g,p,index){
  for(const radius of [22,35,48]){
   for(let i=0;i<8&&!spot;i++){
    const angle=i*Math.PI/4,x=p.x+Math.round(Math.cos(angle)*radius),y=p.y+Math.round(Math.sin(angle)*radius);
-   if(habitat(kind,x,y)&&!terrain(g,x,y,4)&&!terrain(g,(p.x+x)/2,(p.y+y)/2,3))spot={x,y};
+   if((kind==="monarch_butterfly"?y<g.house.floors[0].y&&Math.abs(x-g.house.floors[0].x-320)<480&&y>g.house.floors[0].y-320:habitat(kind,x,y))&&!terrain(g,x,y,4)&&!terrain(g,(p.x+x)/2,(p.y+y)/2,3))spot={x,y};
   }
   if(spot)break;
  }

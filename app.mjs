@@ -9,6 +9,7 @@ import {routeLootController} from './src/loot-controller.mjs';
 import {npcPanelPadInput} from './src/inventory-input.mjs';
 import {seatOpeningParty} from './src/opening-board.mjs';
 import {mountCampSettings,shapeCampStick} from './src/settings-camp.mjs';
+import {mountFeedback} from './src/desktop-feedback.mjs';
 import {mountWebFeedback} from './src/web-feedback.mjs';
 import {renderVictoryReport,scrollVictoryReport} from './src/victory-ui.mjs';
 import {continueAfterDefeat} from './src/defeat-flow.mjs';
@@ -20,6 +21,7 @@ import {stopRailwayStream} from './src/railway-stream.mjs';
 import {captureTrainRenderStep,prepareTrainRenderFrame} from './src/train-render-motion.mjs';
 import {celShadingEnabled,setCelShading} from './src/cel-shading.mjs';
 import {worldGridSettings,setWorldGridSettings} from './src/world-grid.mjs';
+import {boardMarkerEnabled,setBoardMarkerEnabled} from './src/board-marker-setting.mjs';
 import {dynamicShadowsEnabled,setDynamicShadowsEnabled} from './src/shadow-settings.mjs';
 import {hudIcon} from './src/hud-icons.mjs';
 import {playControlIcon,syncPlayPvpBadge} from './src/play-chrome-icons.mjs';
@@ -67,11 +69,13 @@ import {canSee} from './src/adventure.mjs';
 import { Assets } from "./src/assets.mjs";
 import { Renderer, drawMenu,drawDie } from "./src/render.mjs";
 import {warmSealVortex} from './src/seal-vortex.mjs';
+const houseTravelNames={swamp:'Bayou Marsh',caverns:'Hollowdeep Caverns',shadow:'Shadow Realm',forest:'Forest',ice:'Ice',desert:'Desert',temple:'Jungle Temple',beach:'Beach',graveyard:'Cemetery',house:'Home'};
 import {boardLetterPhase,styleBoardLetters} from "./src/board-magic.mjs";
 import {eventDuration as boardRevealDuration} from "./src/board-sequence.mjs";
 import {boardSettings as boardMagicSettings} from "./src/board-settings.mjs";
 import {boardEmblem,drawBoardEmblem} from "./src/board-emblem.mjs";
 import { drawBoard } from "./src/board.mjs";
+import {drawBoardInvitation} from './src/board-invitation.mjs';
 import { dismissHomesteadBoardResult, homesteadBoardView } from "./src/homestead-board.mjs";
 import { Animator } from "./src/animation.mjs";
 import { ITEM_ART_TYPES, drawItem } from "./src/item-art.mjs";
@@ -1108,7 +1112,7 @@ function updateHud() {
       const player=game.players.find(p=>p.id===id);
       const confirm=player?.device==='keyboard'?'Enter':controllerButtonNames(player?.controllerFamily||'generic')[0];
       $('turn-label').textContent=player?`${player.name}’s turn`:'Homestead Wildbound';
-      $('turn-caption').textContent=closeup?.roll.resolved?`${confirm} to continue`:'';
+      $('turn-caption').textContent=closeup?.roll.resolved&&!closeup.portal?`${confirm} to continue`:'';
       $('turn-dot').style.background=player?.color||'#d5ad64';
       $('turn-dot').style.color=player?.color||'#d5ad64';
     }else{
@@ -1793,6 +1797,8 @@ $("ui-scale").value = localStorage.getItem("wildbound-ui-scale") || "1";
 $("ui-scale").onchange = e => { localStorage.setItem("wildbound-ui-scale", e.target.value); document.documentElement.style.setProperty("--ui-scale", e.target.value); };
 $("board-size").value = localStorage.getItem("wildbound-board-size") || "compact";
 $("board-size").onchange = e => { localStorage.setItem("wildbound-board-size", e.target.value); document.body.dataset.boardSize = e.target.value; };
+$("board-marker-toggle").checked = boardMarkerEnabled;
+$("board-marker-toggle").onchange = e => setBoardMarkerEnabled(e.target.checked);
 $("event-duration").value = localStorage.getItem("wildbound-event-duration") || "5";
 $("event-duration").onchange = e => { localStorage.setItem("wildbound-event-duration", e.target.value); game.eventDuration = Number(e.target.value); };
 $("cel-shading-toggle").checked = celShadingEnabled();
@@ -1860,6 +1866,7 @@ const campSettings=mountCampSettings($('settings-dialog'),{mapping,defaults:DEFA
   onMapping:()=>{localStorage.setItem('wildbound-mapping',serializeMapping(mapping));for(const input of document.querySelectorAll('[data-mapping]'))input.value=mapping[input.dataset.mapping];renderPlayerMappings($('player-mappings'),game,mapping);},
   promptsChanged:()=>renderPlayerMappings($('player-mappings'),game,mapping)});
 mountWebFeedback(() => screen);
+mountFeedback(()=>screen);
 mountWebUpdate({ panel: $("web-update"), save: () => flushProgress() });
 const touchControls = mountTouchControls({
   option: $('touch-input-option'),
@@ -2731,14 +2738,15 @@ function frame(now) {
         ),
       );
       fieldKit.tick(now / 1000);
+      if(game.trainTest?.boardInvitation)drawBoardInvitation(renderer,game);
       const homeBoard=homesteadBoardView(game,true),roll=homeBoard?.roll||game.roll;
       const pinnedHome=boardPinned&&!roll&&homesteadBoardView(game);
       const boardGame=homeBoard||pinnedHome||game;
-      const boardVisible = boardPinned || !!roll;
+      const boardVisible = !game.trainTest?.boardInvitation&&(boardPinned || !!roll);
       if(roll){boardPinned=false;$('event-card').classList.add('hidden');}
       $("board-panel").classList.toggle("hidden", !boardVisible);
       $("board-panel").classList.toggle('board-sequence',!!roll);
-      $('close-board').disabled=!!roll&&!(homeBoard?.roll.resolved&&rooms.role!=='client');
+      $('close-board').disabled=!!roll&&!(homeBoard?.roll.resolved&&!homeBoard.portal&&rooms.role!=='client');
       if (boardVisible) {
         const boardCanvas=$('board-closeup'),boardWidth=Math.max(560,Math.round(boardCanvas.getBoundingClientRect().width*Math.min(2,window.devicePixelRatio||1))),boardHeight=Math.round(boardWidth*380/560);
         if(boardCanvas.width!==boardWidth||boardCanvas.height!==boardHeight){boardCanvas.width=boardWidth;boardCanvas.height=boardHeight;}
@@ -2750,32 +2758,29 @@ function frame(now) {
         const reveal=roll?.resolved?Math.min(1,Math.max(0,(roll.elapsed-roll.landingAt)/.45)):0;
         const boardScale=1.9+5.9*(reveal*reveal*(3-2*reveal));
         c.scale(boardScale, boardScale);
-        const card=homeBoard?.roll?.resolved&&homeBoard.event?.cardId?homeBoard.event:null;
+        const travel=roll?.resolved&&boardGame.event?.kind==='world_travel'?boardGame.event:null;
+        const card=travel||(homeBoard?.roll?.resolved&&homeBoard.event?.cardId?homeBoard.event:null);
         const placard=$('wild-board-reveal');placard.hidden=!card;
-        const portal=card&&homeBoard.portal;
+        const portal=card&&homeBoard?.portal;
+        const destination=portal?.name||travel&&houseTravelNames[travel.destination];
         const duration=portal?portal.timing.revealSeconds:boardRevealDuration(game.eventDuration);
         const letterAge=portal?duration-(portal.startsAt-game.trainTest.time):roll?.elapsed-roll?.landingAt;
         if(card){
           const phase=boardLetterPhase(letterAge,duration,boardMagicSettings.gatherTime);
-          styleBoardLetters(placard,phase,letterAge,boardMagicSettings.reducedMotion||matchMedia('(prefers-reduced-motion: reduce)').matches);
-          const icon=placard.querySelector('canvas'),type=boardEmblem(card);
+          styleBoardLetters(placard,phase,boardMagicSettings.reducedMotion||matchMedia('(prefers-reduced-motion: reduce)').matches);
+          const icon=placard.querySelector('canvas'),type=destination?"portal":boardEmblem(card);
           if(icon.dataset.emblem!==type){
             icon.dataset.emblem=type;
-            const pen=icon.getContext('2d');pen.clearRect(0,0,20,20);drawBoardEmblem(pen,type,8,8,4);
+            const pen=icon.getContext('2d');pen.clearRect(0,0,36,36);drawBoardEmblem(pen,type,14.4,14.4,7.2);
           }
-          placard.children[0].textContent=card.name;placard.children[1].textContent=card.verse;placard.children[2].textContent=[card.destination,card.tip].filter(Boolean).join(" · ");}
+          placard.querySelector('em').textContent=destination?'Teleporting to':card.emblem==='danger'?'Danger':'Objective';
+          placard.querySelector('strong').textContent=destination||card.tip;
+          placard.querySelector('span').textContent=travel?'Whole party':portal?card.tip:'';
+        }
         drawBoard(c, boardGame, portal?roll.landingAt+letterAge:roll?.elapsed??game.time, { closeup: true,drawDie,revealDuration:duration,...(card?{previewTitle:card.name,previewWarning:card.verse,previewAge:letterAge,externalLetters:true}:{}) });
         c.restore();
         $("board-caption").textContent = roll
-          ? roll.resolved
-            ? card ? "Trail "+roll.targetProgress+" — "+roll.total+" rolled" : [boardGame.event?.name, boardGame.event?.tip].filter(Boolean).join(" — ")
-            : roll.elapsed < 1.6
-              ? "The dice are rolling…"
-              : "Moving space " +
-                Math.min(48, Math.ceil(boardGame.players.find(p=>p.id===roll.playerId)?.boardProgress||0)) +
-                " · " +
-                roll.total +
-                " rolled"
+          ? roll.resolved&&!card ? [boardGame.event?.name,boardGame.event?.tip].filter(Boolean).join(" — ") : ""
           : pinnedHome ? "Interact at the Homestead table to roll." : "Figures walk every space. The jungle keeps moving.";
       }
       hudAge += dt;

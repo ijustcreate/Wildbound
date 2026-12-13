@@ -1,3 +1,4 @@
+import {avoidRivals} from './monster-factions.mjs';
 import {wildLandsGround,wildLandsSurfaceAt} from './wild-lands-world.mjs';
 import {wildLandsPathAt} from './wild-lands-geography.mjs';
 
@@ -63,17 +64,17 @@ export function merlockCampGround(design,camp){
 }
 
 export function strollMerlockCamp(g,enemy,dt){
- // Brief staggered loops move only one or two guards at a time, within their own station.
- const time=g.trainTest.time+enemy.merlockPost*2.13;
- const phase=time%8;
- if(phase>2.7){enemy.moving=false;enemy.animationAction='idle';return;}
- const x=enemy.homeX+Math.sin(phase*1.1)*11;
- const y=enemy.homeY-Math.sin(phase*.96)*8;
- const dx=x-enemy.x,dy=y-enemy.y,distance=Math.hypot(dx,dy);
- if(distance<1){enemy.moving=false;enemy.animationAction='idle';return;}
- const step=Math.min(distance,enemy.speed*.29*dt)/distance;
- enemy.faceX=dx/distance;enemy.faceY=dy/distance;
- const moved=g.moveActor(enemy,dx*step,dy*step);
- enemy.step+=moved*.12;enemy.moving=moved>0;
- enemy.animationAction=enemy.moving?'walk':'idle';
+ // Pick one destination per leg. Never chase a moving point or turn at rest.
+ const time=g.trainTest.time+(enemy.merlockPost||0)*2.13,leg=Math.floor(time/5);
+ const away=leg%2===0;
+ const dx=enemy.homeX+(away?12:0)-enemy.x,dy=enemy.homeY-(away?8:0)-enemy.y;
+ const distance=Math.hypot(dx,dy);
+ enemy.moving=false;enemy.animationAction='idle';enemy.poseTime=null;
+ if(time%5>1.8||distance<1.5||enemy.restLeg===leg)return;
+ const step=Math.min(distance,enemy.speed*.26*dt)/distance;
+ const motion=avoidRivals(g,enemy,dx*step,dy*step);
+ const moved=g.moveActor(enemy,motion.x,motion.y);
+ if(!moved){enemy.restLeg=leg;return;}
+ enemy.faceX=motion.x/(distance*step);enemy.faceY=motion.y/(distance*step);
+ enemy.moving=true;enemy.animationAction='walk';
 }

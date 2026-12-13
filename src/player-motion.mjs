@@ -1,4 +1,5 @@
 import {poseExplorerIdle,drawScuffDust} from './explorer-idle.mjs';
+import {CONTACT_TIME,landingDuration,landingStrength} from './landing.mjs';
 import {drawFittedHarborHead,harborHeadReady} from './brinebell-cast-art.mjs';
 import {addCarSeats} from './car-clips.mjs';
 import {applyTvCrouch} from './tv-crouch.mjs';
@@ -8,12 +9,14 @@ import {drawCarverVest,drawCarverMantle,drawCarverDress} from './bone-carver-art
 import {addBroomRide} from './broom-clips.mjs';
 import {drawBroom,drawShoulderBroom} from './broom-art.mjs';
 import {poseShoulderBroom,shoulderBroomFor,shoulderBroomPoint} from './broom-shoulder-pose.mjs';
-import {drawCursedAxe} from './cursed-axe-art.mjs';
+import {drawCursedAxe,cursedAxeRest} from './cursed-axe-art.mjs';
 import {drawFancyRapier,drawPirateHook,drawWillyEyepatch} from './pirate-captain-gear.mjs';
 import {drawHeldGlaive} from './glaive-art.mjs';
 import {drawPatronService,poseTavernPatron} from './three-broomsticks-patrons.mjs';
 import {drawConductorCap,drawConductorDetails,drawConductorMoustache} from './train-conductor-art.mjs';
 import {drawTrainPassengerCoat,drawTrainPassengerHat,drawTrainPassengerMustache} from './train-northern-passenger-art.mjs';
+import {pieces as atelierPieces} from './atelier-sets.mjs';
+import {atelierBody,atelierThigh,atelierSleeve} from './atelier-art.mjs';
 import {withHeadwearFit,fittedHeadwearPoint} from './live-edit-headwear.mjs';
 import {drawStudentScarf,drawHarryFace,drawHogwartsHem} from './train-students-art.mjs';
 import {drawScarfTails} from './school-scarves.mjs';
@@ -50,6 +53,8 @@ import {fitCombatLoadout,combatWeaponVector,combatPhase,castWandVector,SWING_ACT
 import {drawParticleEffect} from './particles.mjs';
 import {SALVAGE_SECONDS} from './salvage.mjs';
 import {defaultAnimationLayers,validAnimationLayers,blendJointMask} from './animation-layers.mjs';
+import {drawCapeYoke,drawNightcourtPoints,drawHighCollar,drawCountVest,drawCountFace,orderCountLayers} from './dracula-art.mjs';
+import {paintExplorerPart} from './explorer-pixel-parts.mjs';
 import { capeRows } from './cape-motion.mjs';
 import {drawTurkeyTail} from './holiday-wearables.mjs';
 import { witchHatMotion } from './witch-hat-motion.mjs';
@@ -62,7 +67,7 @@ import {drawEasterApron,drawEasterBodice,drawEasterHandProp,drawEasterRibbon} fr
 import {drawHalloweenBodice,drawHalloweenCarriedProp,drawHalloweenHeadwear,drawHalloweenHem,poseHalloweenResident} from './halloween-resident-art.mjs';
 import {drawHolidayVisitorCoat,drawHolidayVisitorHead,drawHolidayVisitorProp,poseHolidayVisitor} from './holiday-visitor-art.mjs';
 import {drawDiagonMuppetCoat,drawDiagonMuppetDetails,drawDiagonMuppetHandProp,drawDiagonMuppetHead} from './diagon-carol-muppet-art.mjs';
-import {greyhavenIdleBow,greyhavenIdleWeight,poseGreyhavenIdleArms} from './greyhaven-idle.mjs';
+import {greyhavenIdleBow,greyhavenIdleWeight,poseGreyhavenIdleArms,fitIdleArms} from './greyhaven-idle.mjs';
 import {drawGhostRobe,drawGhostMist,drawGhostClaws,drawGhostGloves,drawGhostEyes,SPECTRAL_CLOTH} from './ghost-art.mjs';
 import {widenBansheeCape} from './banshee-gear-art.mjs';
 import {keeperGearDetails,keeperHeadgear,keeperStaff,keeperBlade,keeperBand} from './keeper-gear-art.mjs';
@@ -537,6 +542,7 @@ function posedWandTip(actor,time,model,d,side,visual){
       return {x:tip.x+(lowered.x-tip.x)*weight,y:tip.y+(lowered.y-tip.y)*weight};
     }
   }
+  if(!visual&&explorerCarry(actor,action.action))return projectPoint([side==='R'?5:-5,3,10],d);
   if(model.combatRevision!==4||visual||action.action!=='cast')return wandLocalTip(visual,d,side);
   const t=action.frame/(model.clips.cast.length-1);
   return projectPoint(castWandVector(t,side),d);
@@ -717,7 +723,7 @@ export function playerAction(actor) {
   if((actor.salvageHold?.elapsed>0&&!actor.salvageHold.latched)||actor.salvageFinish>0)return 'salvage';
   if(actor.jumpHeight>0)return actor.wingHover?'wing_hover':actor.jumpAge<.1?'jump_takeoff':actor.jumpVelocity>0?'jump_air':'jump_fall';
   if(actor.swimming)return actor.moving?'swim':'idle';
-  if(actor.landTime>0)return 'land';
+  if(actor.landTime>0&&CONTACT_TIME-actor.landTime<landingDuration(actor))return 'land';
   if(actor.getUpTime>0)return 'get_up';
   if(actor.reviveAnimation>0)return 'revive';
   if(actor.interactAnimation>0)return 'interact';
@@ -771,9 +777,10 @@ export function playerFrame(actor, time, model = playerMotion, action = playerAc
   if(action==='death')return Math.min(1,(actor.deathTime??.5)/.5)*(clip.length-1);
   if(action==='get_up')return (1-(actor.getUpTime||0)/.4)*(clip.length-1);
   if(action==='land'){
-    const progress=1-(actor.landTime||0)/.22;
-    // Enter further into the recovery for a light tap; use the deepest key for a drop.
-    const compression=.55+.45*(actor.landingWeight??1);
+    const duration=landingDuration(actor);
+    const progress=duration?Math.min(1,Math.max(0,(CONTACT_TIME-(actor.landTime||0))/duration)):1;
+    // A soft stop uses just the shallow recovery at the end of the clip.
+    const compression=.48+.52*landingStrength(actor);
     return (1-(1-progress)*compression)*(clip.length-1);
   }
   if(actor.bowAiming && action==='cast')return (clip.length-1)*.5;
@@ -838,7 +845,37 @@ export function playerPose(actor,time,model=playerMotion){
  }
  return fitted;
 }
+// Carry props outside the torso silhouette. Keep the authored motion for actions.
+function explorerCarry(actor,action){
+  return action==='idle'&&itemKind(actor.equipment?.hand1)!=='bow'&&(actor.device!=null||actor.profileId||actor.stockExplorerPreview)
+    &&!actor.rigOverride&&!actor.layerPreview&&!actor.blocking&&!actor.bowAiming&&!actor.tradeGesture
+    &&!actor.shoulderBroom&&!actor.field?.cosmetics?.stow&&!actor.greyhavenCostume&&!actor.lobbyController
+    &&!(actor.attack>0||actor.charge>0);
+}
+function poseEquippedIdle(pose,actor,model){
+  const arms={},gear=actor.equipment;
+  for(const side of ['L','R']){
+    const id=gear[side==='R'?'hand1':'hand2'];
+    if(!id||model.wearables?.[id]?.[facingIndex(actor.faceX,actor.faceY)])continue;
+    const kind=itemKind(id);
+    const hand=kind==='shield'?[4.1,4.1,-6.1]:kind==='lantern'?[4.2,2.8,-6.6]:
+      ['staff','scythe','torch','critter_net'].includes(kind)?[4.7,3.1,-6.8]:[3.4,3.8,-6.9];
+    arms[side]={hand,elbow:[1.9,-.75,-4.1]};
+  }
+  fitIdleArms(pose,model,arms,actor.locomotionTransition?.weight??1);
+}
 function basePlayerPose(actor,time,model){
+ if(actor.id==='greyhaven-dracula'&&actor.animationAction==='interact'&&Number.isFinite(actor.animationProgress)){
+  // Keep breathing through the book gesture. The stock full-body interaction
+  // crosses the ankles and its first frame doesn't match the standing pose.
+  const idle=poseAt(model,'idle',time*model.clips.idle.fps);
+  const weight=Math.sin(Math.PI*actor.animationProgress)**2;
+  if(weight>1e-5)fitIdleArms(idle,model,{
+    L:{hand:[-.8,5.2,-4.4],elbow:[1.6,.1,-4]},
+    R:{hand:[-1.6,5.6,-3.4],elbow:[1.2,.3,-4]},
+  },weight);
+  return idle;
+ }
  let pose=poseAt(model,playerAction(actor),playerFrame(actor,time,model));
  if(model.locomotionRevision>=1&&actor.locomotionTransition){
   const t=actor.locomotionTransition,from=poseAt(model,t.action,t.frame),weight=t.weight*t.weight*(3-2*t.weight);
@@ -899,6 +936,7 @@ function basePlayerPose(actor,time,model){
     if(wrist){wrist[1]-=3*recoil;wrist[2]+=2*recoil;applyIK(model,pose);}
   }
   const greyhavenRest=greyhavenIdleWeight(actor,action);
+  if((actor.equipment?.hand1||actor.equipment?.hand2)&&explorerCarry(actor,action))poseEquippedIdle(pose,actor,model);
   if(greyhavenRest>0)poseGreyhavenIdleArms(pose,model,actor.greyhavenCostume,greyhavenRest);
   if(actor.easterCostume&&action==='idle'){
     const [x,y,z]=pose.chest;
@@ -1240,6 +1278,25 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
   };
   const cosmetics = actor.field?.cosmetics || {};
   applyHumanoidCosmetics(gear,cosmetics);
+  // In the relaxed diagonal stance the far wrist and ankle project into
+  // the trunk. Keep the offsets local to the render pose, away from grips.
+  if(model.gameplayScale&&(d===1||d===7)&&propAction==='idle'&&!actor.moving){
+    const sign=d===7?1:-1,far=d===7?'R':'L';
+    const spread=(joint,amount)=>{
+      const delta=screenDelta(sign*amount,0,visualDirection??d);
+      const next=positions[joint].map((value,i)=>value+delta[i]);
+      positions={...positions,[joint]:next};
+      p[joint]=project(next,visualDirection??d);
+    };
+    if(atelierPieces[gear.chest]&&!gear.hand1&&!gear.hand2&&!shoulderBroom){
+      spread('elbow'+far,2.25);
+      spread('hand'+far,2.6);
+    }
+    if(atelierPieces[gear.pants]){
+      spread('knee'+far,1.9);
+      spread('foot'+far,2.8);
+    }
+  }
   const blankExplorer=!!ITEMS[gear.chest]?.blankExplorer;
   if(blankExplorer){
     for(const slot of ['head','neck','cape','back','shoulders','gloves','pants','feet'])gear[slot]=null;
@@ -1285,6 +1342,8 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
   const indexedCrop=(bareHead||exposedCrop)&&sharedHead&&naturalLook?.hair==='crop'&&!Object.keys(naturalLook.hairDesign||{}).length;
   const referenceCrop=turnaroundHead&&indexedCrop&&naturalLook?.face!=='elf'&&!naturalLook?.face?.startsWith('brinebell_')&&
     !model.wearables?.['hair:crop']?.[headDirection]?.pixels?.some(Boolean);
+  const baldHead=turnaroundHead&&naturalLook?.hair==='none'&&naturalLook.face!=='elf'&&
+    !naturalLook.face?.startsWith('brinebell_')&&!model.wearables?.['hair:none']?.[headDirection];
   const sharedBaseEyes=sharedHead&&(turnaroundHead||headDirection===0||headDirection===1||headDirection===7);
   const headArtFit=turnaroundHead?{scale:1.23*.9/1.15,anchorY:4.35}:sharedHead?defaultExplorerHeadFit(headDirection):undefined;
   const nativeSkeleton=model.skeleton&&!actor.skeletonCostume&&model.nativeSkeletonRevision>=1;
@@ -1295,6 +1354,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
   }
   const equipmentPose=playerEquipmentAction(actor,time,model);
   const greyhavenRest=greyhavenIdleWeight(actor,equipmentPose.action);
+  const carry=explorerCarry(actor,equipmentPose.action);
   const curseEyeColor = ITEMS[gear.hand1]?.curseEyeColor || ITEMS[gear.hand2]?.curseEyeColor;
   const look = naturalLook && curseEyeColor ? {...naturalLook, eyeColor:curseEyeColor, curseEyeColor} : naturalLook;
   const ink = blankExplorer ? BLANK_EXPLORER_COLORS.outline : human ? "#302b2b" : pal.outline;
@@ -1346,14 +1406,34 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
   const nod=scuff?.gaze||0;
   const headTilt=()=>-.42*nod*Math.sin(headDirection*Math.PI/4)+(clearFace ? .45 : 1)*Math.atan2(p.head.x-neckBase.x,neckBase.y-p.head.y)*
     (model.wowRebound?.profileChest&&(headDirection===2||headDirection===6)?.12:1);
+  const highCollar=ITEMS[gear.cape]?.style==='nightcourt'&&!model.wearables?.[gear.cape]?.[d];
+  const collarTransform=highCollar&&c.clip&&c.setTransform&&c.getTransform?.();
+  // Clip hair in shoulder space even when the head is scaled or tilted.
+  const insideCollar=paint=>{
+    if(!collarTransform)return paint();
+    const headTransform=c.getTransform();
+    const x=(p.shoulderL.x+p.shoulderR.x)/2,y=(p.shoulderL.y+p.shoulderR.y)/2;
+    c.save();
+    try{
+      c.setTransform(collarTransform);
+      c.beginPath();
+      c.moveTo(x-64,y-96);c.lineTo(x+64,y-96);
+      c.lineTo(x+11,y-7);c.lineTo(x+4,y-(back?4:1));
+      c.lineTo(x-4,y-(back?4:1));c.lineTo(x-11,y-7);
+      c.closePath();c.clip();
+      c.setTransform(headTransform);
+      paint();
+    }finally{c.restore();}
+  };
   const paintHair=(head,direction,pass)=>{
     const frame=playerFrame(actor,time,model),action=playerAction(actor);
     if(turnaroundHead)drawFittedExplorerHair(c,head,look,direction,frame,action,pass);
     else drawNativeHair(c,head,look,direction,frame,action,pass,sharedHead?1.18:1);
   };
-  if(!actor.brinebellPortrait&&humanHead&&!indexedCrop&&look?.hair&&look.hair!=='none'&&!model.wearables?.['hair:'+look.hair]?.[d]?.pixels?.some(Boolean)){
+  const fittedHood=atelierPieces[gear.head]&&!model.wearables?.[gear.head]?.[headDirection];
+  if(!fittedHood&&!actor.brinebellPortrait&&humanHead&&!indexedCrop&&look?.hair&&look.hair!=='none'&&!model.wearables?.['hair:'+look.hair]?.[d]?.pixels?.some(Boolean)){
     const hairAngle=sculpted?headTilt():0;
-    add(Math.min(p.head.depth,p.chest.depth)-12,()=>withPixelRotation(c,p.head,hairAngle,()=>withDetailedHeadScale(c,p.head,true,()=>paintHair(p.head,headDirection,'rear'),model.joints.head.editor?.baseScale,headArtFit)),'Hair / nape and accessory',['head']);
+    add(Math.min(p.head.depth,p.chest.depth)-12,()=>insideCollar(()=>withPixelRotation(c,p.head,hairAngle,()=>withDetailedHeadScale(c,p.head,true,()=>paintHair(p.head,headDirection,'rear'),model.joints.head.editor?.baseScale,headArtFit))),'Hair / nape and accessory',['head']);
     // Nape pixels belong over the back of the torso but beneath the skull.
     queue.at(-1).attachmentOrder={anchors:['Body and pelvis'],behind:!(d>=3&&d<=5)};
   }
@@ -1446,12 +1526,14 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     // A back attachment must not become a foreground overlay in saved rig orders.
     queue.at(-1).attachmentOrder={anchors:['Body and pelvis','Cape'],behind:q.behind};
   }
-  if (gear.cape) {
+  // Short lining belongs to the coat. A separate cape always takes priority.
+  const coatLining=!gear.cape&&atelierPieces[gear.chest]&&!model.wearables?.[gear.chest]?.[d]?.pixels?.some(Boolean);
+  if (gear.cape||coatLining) {
     const top = positions.shoulderL.map((v,i)=>(v+positions.shoulderR[i])/2),
       bottom = positions.pelvis;
     const left = projectPoint([top[0] - 4, top[1] - 3, top[2]], d),
       right = projectPoint([top[0] + 4, top[1] - 3, top[2]], d);
-    const capeStyle=ITEMS[gear.cape]?.style;
+    const capeStyle=coatLining?'lined':ITEMS[gear.cape]?.style;
     const bansheeCape=ITEMS[gear.cape]?.bansheeGear;
     const clothRows=capeRows(
       top,
@@ -1462,33 +1544,61 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
       {left:positions.shoulderL,right:positions.shoulderR},
       // The generic tattered cape is deliberately long; the Banshee cape is
       // fitted armor and should stop above the boots in every pose.
-      {direction:visualDirection??d,...(bansheeCape?{length:.86}:gear.cape==='alan_leaf_cape'?{length:.54}:gear.cape==='alley_lantern_mantle'?{length:.68}:{})},
+      {direction:visualDirection??d,...(coatLining?{length:.8}:capeStyle==='nightcourt'?{length:.94}:bansheeCape?{length:.86}:gear.cape==='alan_leaf_cape'?{length:.54}:gear.cape==='alley_lantern_mantle'?{length:.68}:{})},
     );
     const rows=(bansheeCape?widenBansheeCape(clothRows):clothRows).map(row=>({...row,left:projectPoint(row.left,d),right:projectPoint(row.right,d),segments:row.segments.map(s=>({...s,left:projectPoint(s.left,d),right:projectPoint(s.right,d)}))}));
-    const a=rows.at(-1).left,b=rows.at(-1).right;
+    const hem=rows.at(-1).segments;
     add(
       gear.cape==='bone_carver_mantle'?p.pelvis.depth+4:p.chest.depth + (back ? 2 : -2),
       () => {
         wear("cape", p.chest, () => {
           if(gear.cape==='bone_carver_mantle'){drawCarverMantle(c,p,d);return;}
           if(gear.cape==='turkey_costume'){drawTurkeyTail(c,[bottom[0],bottom[1]-4,bottom[2]+3],d,.85);return;}
-          const cloth=gearPalette(gear.cape,cosmetics.dye);
-          const safariLining=gear.cape==='safari_cape'&&!back?(ITEMS[gear.cape]?.lining||'#8d252d'):null;
+          const cloth=gearPalette(gear.cape||gear.chest,cosmetics.dye);
+          if(coatLining)Object.assign(cloth,{base:cloth.dark,ink:'#19152a',trim:'#d39048',light:cloth.base,
+            dark:['#33204e','#123a43','#222a50'][atelierPieces[gear.chest].index]});
+          const safariLining=capeStyle==='nightcourt'&&!back?'#841d37':gear.cape==='safari_cape'&&!back?(ITEMS[gear.cape]?.lining||'#8d252d'):null;
           if(gear.cape==='alan_leaf_cape')Object.assign(cloth,{base:'#3e6838',dark:'#264b30',light:'#80a458',ink:'#203b29',trim:'#6f9048'});
           if(gear.cape==='deaths_shroud')Object.assign(cloth,{base:'#30323b',dark:'#202127',light:'#484a52',ink:'#101114',trim:'#202127'});
           if(capeStyle==='spectral')Object.assign(cloth,SPECTRAL_CLOTH);
           for (let n = 0; n < rows.length; n++) {
             const row=rows[n];
             for(const [segmentIndex,segment] of row.segments.entries()){
-              const foldBand=n>6&&n<18&&Math.abs(row.fold)<.16&&segmentIndex===0;
-              limb(c,segment.left,segment.right,2,segment.hem?cloth.trim:n<3?cloth.light:foldBand?cloth.dark:cloth.base);
-              if(safariLining&&n>1){const innerLeft={x:segment.left.x+(segment.right.x-segment.left.x)*.12,y:segment.left.y+(segment.right.y-segment.left.y)*.12},innerRight={x:segment.left.x+(segment.right.x-segment.left.x)*.88,y:segment.left.y+(segment.right.y-segment.left.y)*.88};limb(c,innerLeft,innerRight,1.5,safariLining);}
+              limb(c,segment.left,segment.right,2,segment.hem?cloth.trim:n<3&&!back?cloth.light:cloth.base);
+              if(safariLining&&n>1){
+                const at=u=>({x:segment.left.x+(segment.right.x-segment.left.x)*u,y:segment.left.y+(segment.right.y-segment.left.y)*u});
+                const inset=.12*row.segments.length;
+                limb(c,at(segmentIndex===0?inset:0),at(segmentIndex===row.segments.length-1?1-inset:1),1.5,safariLining);
+              }
             }
           }
           for(let n=1;n<rows.length;n++)for(const edge of ['left','right'])limb(c,rows[n-1][edge],rows[n][edge],1,cloth.ink);
           if(capeStyle!=='tattered'&&capeStyle!=='wilderness'&&capeStyle!=='spectral'){
-            limb(c, a, b, 2, cloth.ink);
-            limb(c,{x:a.x,y:a.y-1},{x:b.x,y:b.y-1},1,cloth.trim);
+            for(const {left:a,right:b} of hem)limb(c,a,b,2,cloth.ink);
+            if(capeStyle==='nightcourt')drawNightcourtPoints(c,hem);
+            for(const {left:a,right:b} of hem)limb(c,{x:a.x,y:a.y-1},{x:b.x,y:b.y-1},1,cloth.trim);
+          }
+          if(coatLining&&back){
+            const index=atelierPieces[gear.chest].index;
+            const emblem=[
+              ['...x...','...x...','..xxx..','xxxoxxx','..xxx..','...x...','...x...','...x...'],
+              ['.....xx','...xxox','..xxoxx','.xxoxx.','.xoxx..','.ox....','x......'],
+              ['..xx...','.xx....','xx.....','xx...o.','xx.....','.xx...x','..xxxx.']
+            ][index];
+            emblem.forEach((row,i)=>{
+              const {left,right}=rows[9+i];
+              for(let j=0;j<row.length;j++)if(row[j]!=='.'){
+                const t=.5+(j-3)*.075;
+                pixel(left.x+(right.x-left.x)*t,left.y+(right.y-left.y)*t,1,1,
+                  row[j]==='o'?'#fff3a9':['#ffc651','#68c967','#9bc7e6'][index]);
+              }
+            });
+          }
+          if(capeStyle==='nightcourt'){
+            for(const t of [.18,.52,.81]){
+              const at=row=>({x:row.left.x+(row.right.x-row.left.x)*t,y:row.left.y+(row.right.y-row.left.y)*t});
+              limb(c,at(rows[5]),at(rows[21]),1,back?cloth.dark:'#58152d');
+            }
           }
           for(let n=4;n<Math.min(19,rows.length);n++){
             if((capeStyle==='tattered'||capeStyle==='wilderness'||capeStyle==='spectral')&&n>15)continue;
@@ -1499,7 +1609,8 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
       },
       "Cape",
     );
-    if(gear.cape==='alan_leaf_cape')queue.at(-1).attachmentOrder={anchors:['Body and pelvis'],behind:!back};
+    if(gear.cape==='alan_leaf_cape'||capeStyle==='nightcourt')queue.at(-1).attachmentOrder={
+      anchors:capeStyle==='nightcourt'?['Body and pelvis','Arm L','Arm R','Upper arm L','Upper arm R','Forearm L','Forearm R','Leg L','Leg R']:['Body and pelvis'],behind:!back};
   }
   for (const side of ["L", "R"]) {
     const hip = p["hip" + side],
@@ -1517,6 +1628,9 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     const lowerId=splitArm?'Forearm '+side:armId;
     const paintShoulder=()=>{
       if(gear.shoulders)wear('shoulders',shoulder,()=>fittedGear(c,gear.shoulders,shoulder,d,side,cosmetics.dye));
+      else if(atelierPieces[gear.chest]&&!model.wearables?.[gear.chest]?.[d]){
+        atelierSleeve(c,gear.chest,shoulder,elbow,d,side,cosmetics.dye);
+      }
     };
     add(
       legDepthBySide[side],
@@ -1546,6 +1660,9 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
             pixel(knee.x-1,knee.y+1,2,1,fabric.base);
           }
         });
+        if(!fullRobe&&atelierPieces[gear.pants]&&!model.wearables?.[gear.pants]?.[d]?.pixels?.some(Boolean)){
+          atelierThigh(c,gear.pants,hip,knee,d,side,cosmetics.dye);
+        }
         const toe = project(
           [
             positions["foot" + side][0],
@@ -1557,10 +1674,24 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
         const bootRoll=playerGaitBootRoll(actor,time,model,visualDirection??d,'foot'+side);
         const bootKnee=bootRoll!==null?{x:foot.x,y:foot.y-1}:
           turnaround&&!gear.feet&&playerAction(actor)==='idle'?{x:foot.x,y:knee.y}:knee;
+        const sole=()=>{
+          if(!model.explorerTurnaround||!c.scale||d===2||d===6||boneLegs||model.wearables?.[gear.feet]?.[d]||
+            (gear.feet&&itemKind(gear.feet)!=='boots')||!['walk','run','jump_takeoff','jump_air','jump_fall'].includes(propAction))return;
+          // A lifted heel exposes the underside from behind. From the front
+          // the raised toe must lead the shin. A planted foot keeps its art.
+          const ankle=positions['foot'+side],shin=positions['knee'+side];
+          const lift=ankle[2]-model.joints['foot'+side].position[2];
+          const pitch=(ankle[1]-shin[1])*(back?-1:1);
+          if(lift<.7||pitch<1.2)return;
+          const amount=Math.min(1,lift/3,pitch/4)*(d%2?.7:1);
+          const x=foot.x+(toe.x-foot.x)*.45,y=foot.y+(gear.feet?2.7:3.1+(baseMaterials?.bootAnchorOffset||0));
+          paintExplorerPart(c,'bootSole',{k:'#251d20',s:'#43302b',b:'#76523b',l:'#aa7950'},
+            {x,y:y-1-amount*2},{x,y},gear.feet?5:3.7);
+        };
         withBootPose(c,foot,bootKnee,()=>rotateJoint('foot'+side,foot,()=>{
         if(baseArt&&!gear.feet){
           paintBoot(c,foot,toe,legDepthBySide[side]>=legDepthBySide[side==='L'?'R':'L']-.6,baseMaterials);
-          return;
+          sole();return;
         }
         if (!gear.feet) {
         if (human) limb(c, foot, toe, 5.5, ink);
@@ -1588,6 +1719,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
             if(gear.feet==='skeleton_feet'){limb(c,foot,toe,2,BONE_PALETTE.headShade);pixel(toe.x-1,toe.y-1,3,1,BONE_PALETTE.head);}
             else fittedGear(c,gear.feet,foot,d,side,cosmetics.dye);
           });
+        sole();
         },bootRoll),!!model.wearables?.[gear.feet]?.[d]?.pixels?.some(Boolean));
       },
       "Leg " + side,
@@ -1597,7 +1729,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     const forearmBias=back?-.45:.75;
     const captainHook=side==='L'&&gear.hand2==='pirate_hand_hook';
     const reedwatchSleeve=ITEMS[gear.chest]?.reedwatchBodice&&ITEMS[gear.chest]?.style!=='plate';
-    const longSleeve=gear.chest==='pirate_captain_coat'||reedwatchSleeve;
+    const longSleeve=gear.chest==='pirate_captain_coat'||reedwatchSleeve||gear.chest==='moonsteel_plate';
     const cuffColor=reedwatchSleeve?gearPalette(gear.chest,cosmetics.dye).dark:undefined;
     const spectralArm=!!ITEMS[gear.chest]?.spectralRobe;
     const armColor=spectralArm?SPECTRAL_CLOTH.base:gear.chest?ITEMS[gear.chest]?.artColor||'#6c8580':pal.arms;
@@ -1701,6 +1833,17 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
         const weaponId = gear[side === "R" ? "hand1" : "hand2"],
           weapon = itemKind(weaponId),
           weaponColor = ITEMS[weaponId]?.artColor;
+        if(weaponId==='shovel'){
+          const phase=actor.attack>0?1-actor.attack/.68:0;
+          const plunge=Math.sin(Math.PI*Math.min(1,phase*.92))**4;
+          const delta=projectPoint([2,6+6*plunge,11-22*plunge],d);
+          const tip={x:hand.x+delta.x,y:hand.y+delta.y};
+          limb(c,hand,tip,3,'#382e24');limb(c,hand,tip,1,'#c98f54');
+          c.save();c.translate(tip.x,tip.y);c.rotate(Math.atan2(-delta.x,delta.y));
+          c.fillStyle='#263139';c.fillRect(-4,-1,8,6);c.fillRect(-2,5,4,1);
+          c.fillStyle='#829699';c.fillRect(-3,0,6,4);c.fillStyle='#ccddd8';c.fillRect(-3,0,2,4);c.restore();
+          pixel(hand.x-1,hand.y-1,3,2,pal.head);return;
+        }
         if(weaponId==='diagon_ice_cream'||ITEMS[weaponId]?.iceCream){
           drawItem(c,weaponId,hand.x,hand.y-5,17);
           pixel(hand.x-1,hand.y-1,3,2,gear.gloves?gearPalette(gear.gloves,cosmetics.dye).base:pal.head);
@@ -1716,15 +1859,20 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
           if(captainHook)drawPirateHook(c,hand,elbow,d);
           if(weaponId==='glaive'){drawHeldGlaive(c,hand,d);return;}
           if (weapon === "lantern" || weapon === "torch") {
-            drawItem(c, weaponId, hand.x, hand.y + (weapon === "lantern" ? 5 : -7), 15);
+            const swing=weapon==='torch'&&SWING_ACTIONS.includes(equipmentPose.action);
+            const t=equipmentPose.frame/(model.clips[equipmentPose.action]?.length-1||1);
+            const v=swing?projectPoint(combatWeaponVector(equipmentPose.action,t,'sword',side),d):{x:0,y:-11};
+            const tip={x:hand.x+v.x,y:hand.y+v.y};
+            if(swing){limb(c,hand,tip,3,'#452e20');limb(c,hand,tip,1,'#c08c53');pixel(tip.x-2,tip.y-2,5,5,'#9d4c27');}
+            else drawItem(c, weaponId, hand.x, hand.y + (weapon === "lantern" ? 5 : -7), 15);
             if(weapon === "torch"){
               const seed=side==="L"?2:4;
               if(actor.collectHeldTorch){
                 const itemLayer=torchLayerOrder.indexOf('Held item '+side);
                 const coverLayer=Math.max(torchLayerOrder.indexOf('Body and pelvis'),
                   torchLayerOrder.indexOf('Head shape'),torchLayerOrder.indexOf('Head and headwear'));
-                actor.collectHeldTorch(hand.x,hand.y-11,seed,itemLayer<coverLayer);
-              }else drawTorchFlame(c,hand.x,hand.y-11,time,seed);
+                actor.collectHeldTorch(tip.x,tip.y,seed,itemLayer<coverLayer);
+              }else drawTorchFlame(c,tip.x,tip.y,time,seed);
             }
           }
           if(weapon==='critter_net'){
@@ -1752,7 +1900,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
           }
           if (weapon === "rifle") {
             const length = Math.hypot(actor.faceX, actor.faceY) || 1;
-            const aim = { x: (actor.faceX ?? 0) / length, y: (actor.faceY ?? 1) / length };
+            const aim = carry&&d===0?{x:.48,y:-1.3}:{ x: (actor.faceX ?? 0) / length, y: (actor.faceY ?? 1) / length };
             const hunterAimed=actor.sprite==='safari_hunter'&&['hunter_kneel_aim','hunter_shoot'].includes(equipmentPose.action);
             const aimed=sculpted&&(['draw','ranged'].includes(equipmentPose.action)||hunterAimed);
             const safariReady=actor.sprite==='safari_hunter'&&['hunter_rifle_idle','hunter_rifle_walk'].includes(equipmentPose.action);
@@ -1777,7 +1925,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
               limb(c,{x:hand.x+2,y:hand.y-1},{x:hand.x+6,y:hand.y-10},1,'#e0e4ca');
             }else if(style==='whip'){
               const action=equipmentPose.action,t=equipmentPose.frame/(model.clips[action]?.length-1||1);
-              drawWhip(c,hand,action==='whip'?'swipe_big':action,t,side,d,projectPoint,weaponColor,weaponId);
+              drawWhip(c,hand,action,t,side,d,projectPoint,weaponColor,weaponId,time);
             } else {
             const attack =
               actor.attack > 0 || ['slash','long_axe_swing'].includes(actor.animationAction);
@@ -1787,7 +1935,8 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
             };
             if(native&&['idle','walk','run'].includes(equipmentPose.action)&&!model.wearables?.[weaponId]?.[d]){
               const sign=side==='R'?1:-1;
-              const rest=style==='dueling_blade'?[sign*9,6,-9]:[sign*3,weapon==='sword'?13:7,weaponId==='fancy_rapier'?11:weapon==='sword'?6:3];
+              const rest=style==='dueling_blade'?[sign*9,6,-9]:carry?
+                (weapon==='dagger'?[sign*5,3,8]:[sign*7,5,15]):[sign*3,weapon==='sword'?13:7,weaponId==='fancy_rapier'?11:weapon==='sword'?6:3];
               const v=projectPoint(rest,visualDirection??d);
               tip={x:hand.x+v.x,y:hand.y+v.y};
             }
@@ -1841,8 +1990,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
               drawFancyRapier(c,hand,tip);
             }else if(weaponId==='cursed_axe'){
               if(!attack&&['idle','walk','run'].includes(equipmentPose.action)){
-                const v=projectPoint([side==='R'?10:-10,5,13],visualDirection??d);
-                tip={x:hand.x+v.x,y:hand.y+v.y};
+                tip=cursedAxeRest(hand,d,side);
               }
               drawCursedAxe(c,hand,tip,d);
             }else if(weaponId==='stick'){
@@ -1897,13 +2045,13 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
           }
           if(weapon==='scythe'){
             const action=equipmentPose.action,shaft=['scythe_sweep','scythe_reap'].includes(action)?positions.handL.map((v,i)=>v-positions.handR[i]):null;
-            drawScythe(c,hand,visualDirection??d,action,equipmentPose.frame/(model.clips[action]?.length-1||1),projectPoint,weaponId==='reaper_scythe'&&stat(actor,'reaperDamage')>0,shaft);
+            drawScythe(c,hand,visualDirection??d,action,equipmentPose.frame/(model.clips[action]?.length-1||1),projectPoint,weaponId==='reaper_scythe'&&stat(actor,'reaperDamage')>0,shaft,carry);
           }
           if(weapon==='staff'){
             const material=gearPalette(weaponId),action=equipmentPose.action,t=equipmentPose.frame/(model.clips[action]?.length-1||1);
             const phase=Math.max(0,Math.min(1,t));
             const staffPitch=action==='cast'?-.6+Math.sin(phase*Math.PI)*.95:SWING_ACTIONS.includes(action)?Math.sin(phase*Math.PI)*1.1:.09;
-            const angle=staffPitch*(d<4?-1:1),dx=Math.sin(angle),dy=-Math.cos(angle);
+            const angle=carry?(side==='R'?1:-1)*.18*Math.cos(d*Math.PI/4):staffPitch*(d<4?-1:1),dx=Math.sin(angle),dy=-Math.cos(angle);
             const wizardOffset=model.type==='skeleton_wizard'?{x:d===2?-12:12,y:0}:{x:0,y:0};
             const tip={x:hand.x+dx*23+wizardOffset.x,y:hand.y+dy*23+wizardOffset.y},butt={x:hand.x-dx*7,y:hand.y-dy*7};
             if(weaponId==='redwood_starfall_staff')drawRedwoodStaff(c,butt,tip);
@@ -1945,6 +2093,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
           if (weapon === "shield") {
             if (!drawRefinedShield(c,weaponId,{hand,direction:d,blocking:actor.blocking,dye:cosmetics.dye}))
               fittedShield(c,weaponId,hand,d,actor.blocking,cosmetics.dye);
+            if(carry&&d===0)return;
             // Let the fingers sit over the small grip rather than disappear
             // behind the shield face; keep the authored hand pivot unchanged.
             ellipse(c,hand.x,hand.y,1.45,1.6,ink);
@@ -1964,7 +2113,9 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     // its own forearm in profile poses, hiding a shield or wand in the sleeve.
     const heldId=gear[side === 'R' ? 'hand1' : 'hand2'];
     const heldKind=itemKind(heldId);
-    if(heldKind==='shield'){
+    if(carry&&d===0&&heldId&&!model.wearables?.[heldId]?.[d]){
+      queue.at(-1).attachmentOrder={anchors:[lowerId,'Body and pelvis','Leg R','Leg L'],behind:false};
+    }else if(heldKind==='shield'){
       // Keep the shield attached to its forearm, then layer it against each
       // leg using the same projected depth as the leg draw call. Farther legs
       // stay behind the shield; nearer legs still draw over it.
@@ -1990,7 +2141,8 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
           : pal.body,
         shade = gear.chest ? gearPalette(gear.chest,cosmetics.dye).dark : pal.bodyShade;
       wear("chest", p.chest, () => {
-        if(boneChest)drawSkeletonTorso(c,p,d,BONE_PALETTE,actor.mirrorHeartVisible?time:undefined);
+        if(gear.chest==='dracula_waistcoat')drawCountVest(c,p,d);
+        else if(boneChest)drawSkeletonTorso(c,p,d,BONE_PALETTE,actor.mirrorHeartVisible?time:undefined);
         else if(gear.chest==='bone_carver_coat')drawCarverVest(c,p,d);
         else if(gear.chest==='santa_coat')drawSantaCoat(c,p,d);
         else if(ITEMS[gear.chest]?.spectralRobe)drawGhostRobe(c,p,d);
@@ -2110,7 +2262,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
           keeperGearDetails(c,gear.pants,p,d,cosmetics.dye);
         });
       }
-      if(!fullRobe)wearableDetails(c, p, {pants:gear.pants}, null, d, time, cosmetics);
+      if(!fullRobe&&!atelierPieces[gear.pants])wearableDetails(c, p, {pants:gear.pants}, null, d, time, cosmetics);
       if (human&&!fullRobe&&!boneLegs&&!c.__humanoidDetail&&!blankExplorer&&!defaultCoat) {
         pixel(p.pelvis.x-4,p.pelvis.y-1,8,2,"#493628");
         if (!back) { pixel(p.pelvis.x-1,p.pelvis.y-1,2,2,"#d6ad60"); }
@@ -2159,6 +2311,16 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     },
     "Body and pelvis",
   );
+  if(highCollar){
+    add(p.chest.depth+.2,()=>drawHighCollar(c,p,d),'Raised collar',['shoulderL','shoulderR']);
+    queue.at(-1).attachmentOrder=back
+      ? {anchors:['Head and headwear','Hair / nape and accessory'],behind:false}
+      : {anchors:['Head shape'],behind:true};
+  }
+  if(gear.cape&&!model.wearables?.[gear.cape]?.[d]&&!['turkey_costume','bone_carver_mantle','nightcourt_cloak'].includes(gear.cape)){
+    add(p.chest.depth+.3,()=>drawCapeYoke(c,p,d,gearPalette(gear.cape,cosmetics.dye)),'Cape yoke',['shoulderL','shoulderR']);
+    queue.at(-1).attachmentOrder={anchors:['Body and pelvis','Cape','Upper arm L','Upper arm R','Arm L','Arm R'],behind:false};
+  }
   if(ITEMS[gear.pants]?.spectralLegs){
     add(p.pelvis.depth+.4,()=>wear('pants',p.pelvis,()=>drawGhostMist(c,p,time,actor)),'Spectral mist',['pelvis','hipL','hipR','footL','footR']);
     queue.at(-1).attachmentOrder={anchors:['Body and pelvis'],behind:false};
@@ -2225,6 +2387,11 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     }
   }
   if(gear.pants==='bone_carver_skirt'){add(p.pelvis.depth+.2,()=>wear('pants',p.pelvis,()=>drawCarverDress(c,p,d)),'Bone Carver dress',['pelvis','chest','footL','footR']);queue.at(-1).attachmentOrder={anchors:['Body and pelvis','Leg L','Leg R'],behind:false};}
+  if(!fullRobe&&atelierPieces[gear.pants]){
+    add(p.pelvis.depth+.2,()=>wear('pants',p.pelvis,()=>atelierBody(c,gear.pants,p,d,cosmetics.dye)),
+      'Fitted waistband',['pelvis','hipL','hipR']);
+    queue.at(-1).attachmentOrder={anchors:['Body and pelvis','Leg L','Leg R'],behind:false};
+  }
   if(ITEMS[gear.pants]?.reedwatchSkirt){
     add(p.pelvis.depth+.2,()=>wear('pants',p.pelvis,()=>drawReedwatchSkirt(c,p,d,ITEMS[gear.pants].reedwatchSkirt,gearPalette(gear.pants,cosmetics.dye))),'Reedwatch skirt',['pelvis','hipL','hipR','kneeL','kneeR','footL','footR']);
     queue.at(-1).attachmentOrder={anchors:['Body and pelvis','Leg L','Leg R'],behind:false};
@@ -2240,7 +2407,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
       const faceLook=sculpted?{...look,eyesClosed:['sleep','death'].includes(playerAction(actor)),laughing:playerAction(actor)==='santa_laugh'}:look;
       withPixelRotation(c,p.head,headAngle,()=>withDetailedHeadScale(c,p.head,!hasCustomHead,()=>{
         if(model.type==='zombie'){drawZombieSkull(c,facePoints,d,actor);return;}
-        if(turnaroundHead){drawTurnaroundSkull(c,p.head,d,pal.head,look?.face,referenceCrop);return;}
+        if(turnaroundHead){drawTurnaroundSkull(c,p.head,d,pal.head,look?.face,referenceCrop,baldHead);return;}
         if(sharedHead){drawDefaultExplorerSkull(c,p.head,d,pal.head);return;}
         if(!hasCustomHead&&coveredHairOpening(ITEMS[gear.head],d).length)
           withHeadwearFit(c,p.head,actor.liveHeadwearFit,()=>drawHoodLining(c,p.head,d,gearPalette(gear.head,cosmetics.dye).dark));
@@ -2349,7 +2516,8 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
       // Ear pixels sit behind the front hair mass so the temple naturally
       // overlaps them; eyes and expression remain on top of the fringe.
       if(humanHead&&!turnaroundHead)drawHumanHead(c,facePoints,d,pal.head,faceLook,visible,true,pal.outline,'ears');
-      if(humanHead)wear("hair", h, () => {
+      if(humanHead)insideCollar(()=>wear("hair", h, () => {
+        if(fittedHood)return;
         if(turnaroundHead&&indexedCrop){drawTurnaroundCrop(c,h,d,look.hairColor);return;}
         if(indexedCrop){drawDefaultExplorerHair(c,h,d,look.hairColor);return;}
         if (
@@ -2378,16 +2546,17 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
           else drawNativeHair(c, h, look, d, playerFrame(actor,time,model), playerAction(actor),'front');
           c.restore();
         } else paintHair(h,d,'front');
-      },d);
-      if(turnaroundHead&&!referenceCrop)drawTurnaroundEars(c,facePoints,d,pal.head,visible,faceLook.face);
+      },d));
+      if(turnaroundHead&&!referenceCrop&&!fittedHood)drawTurnaroundEars(c,facePoints,d,pal.head,visible,faceLook.face,baldHead);
       if(humanHead&&model.type!=='zombie'){
-        if(turnaroundHead)drawTurnaroundFace(c,facePoints,d,faceLook,visible);
+        if(turnaroundHead)drawTurnaroundFace(c,facePoints,d,faceLook,visible,baldHead);
         else{
           const faceVisible=sharedBaseEyes?name=>name!=='eyeL'&&name!=='eyeR'&&visible(name):visible;
           drawHumanHead(c,facePoints,d,pal.head,faceLook,faceVisible,true,pal.outline,'face');
           if(sharedBaseEyes)drawDefaultExplorerEyes(c,facePoints,d,faceLook,visible);
         }
       }
+      if(actor.id==='greyhaven-dracula')drawCountFace(c,facePoints,d);
       if(humanHead)drawHarryFace(c,facePoints,d,faceLook);
       if(actor.trainPassengerStyle)drawTrainPassengerMustache(c,facePoints,d,actor.trainPassengerStyle);
       if(humanHead&&faceLook?.facialHair==='wizardbeard')drawMerlinBeard(c,facePoints.head,d,merlinBeardFrame(actor,time),
@@ -2589,6 +2758,8 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
   if(actor.broomMount&&actor.broomPet&&broomPassengerPainter){add(p.pelvis.depth-.1,()=>broomPassengerPainter(c,actor,p,d,time),'Broom critter passenger',['pelvis']);queue.at(-1).attachmentOrder={anchors:[0,1,7].includes(d)?['Flying broom']:['Flying broom','Body and pelvis','Leg L','Leg R'],behind:false};}
   // Queue-only collection is used to uncover the original body beneath edited
   // equipment. It does not paint, change joints, or mutate authored rig data.
+  if(actor.id==='greyhaven-dracula'&&!actor.rigOverride&&gear.cape==='nightcourt_cloak'&&
+    !model.wearables?.[gear.cape]?.[d]&&!model.renderOrder?.[d]?.length)orderCountLayers(queue,d);
   if(actor._collectItemBody){actor._collectItemBody(queue,p);return p;}
   const itemEntries=Object.entries(gear).map(([slot,id])=>({slot,id,layers:(actor.itemArtItems?.[id]||ITEMS[id])?.wornArt?.[slot==='head'?headDirection:d]||{}}));
   const isolated=itemEntries.filter(e=>Object.values(e.layers).some(s=>s?.itemOnly));

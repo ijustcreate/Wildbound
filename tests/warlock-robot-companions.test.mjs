@@ -23,7 +23,7 @@ test('warlock supports walk, cast, hurt and death without changing its gameplay 
   assert.equal(warlockVisualActor({...actor,summonPulse:.4}).animationAction,'cast');assert.equal(warlockVisualActor({...actor,healEffect:.6}).animationAction,'cast');
   assert.equal(warlockVisualActor({...actor,flash:.1,summonPulse:.4}).animationAction,'hurt');assert.equal(warlockVisualActor({...actor,hp:0,flash:.1}).animationAction,'death');
   const rasters=new Set();for(let d=0;d<8;d++)for(const animationAction of ['idle','walk','cast','hurt','death']){
-    let pixels=0;const colors=new Set(),c={save(){},restore(){},fillRect(x,y,w,h){assert.ok([x,y,w,h].every(Number.isFinite));pixels+=w*h;colors.add(this.fillStyle);}};
+    let pixels=0;const colors=new Set(),c={save(){},restore(){},translate(x,y){assert.ok(Number.isFinite(x+y))},scale(x,y){assert.ok(Number.isFinite(x*y)&&x*y!==0)},fillRect(x,y,w,h){assert.ok([x,y,w,h].every(Number.isFinite));pixels+=w*h;colors.add(this.fillStyle);}};
     const pose=drawWarlock(c,{...actor,faceX:Math.sin(d*Math.PI/4),faceY:Math.cos(d*Math.PI/4),animationAction,playerFrame:3},.6);
     assert.ok(pose.handR&&pose.footR&&pose.head);assert.ok(pixels>100&&pixels<10000);rasters.add([...colors].join(','));
   }assert.ok(rasters.size>1);
@@ -40,9 +40,9 @@ test('robot backpack navigation reaches every slot, including the partial final 
   p.inventory[31]={type:'potion',qty:3};g.inventoryAction(p,'robotSelect:sell:31');
   g.inventoryAction(p,'robotSell');assert.equal(p.coins,15);assert.ok(p.inventory[31]==null);
 });
-test('compact victory loot navigation matches its six-column slot grid',()=>{
+test('compact victory loot navigation matches its eight-column slot grid',()=>{
   const {g,p}=setup();g.victoryRewards=Array.from({length:12},()=>({type:'hat',qty:1}));g.openInventory(p,'victory');p.ui.loot=true;p.ui.panel='chest';
-  g.inventoryAction(p,'down');assert.equal(p.ui.index,6);g.inventoryAction(p,'up');assert.equal(p.ui.index,0);g.inventoryAction(p,'prev');assert.equal(p.ui.index,23);const before=structuredClone(g.victoryRewards);g.inventoryAction(p,'use');assert.deepEqual(g.victoryRewards,before);
+  g.inventoryAction(p,'down');assert.equal(p.ui.index,8);g.inventoryAction(p,'up');assert.equal(p.ui.index,0);g.inventoryAction(p,'prev');assert.equal(p.ui.index,23);const before=structuredClone(g.victoryRewards);g.inventoryAction(p,'use');assert.deepEqual(g.victoryRewards,before);
 });
 test('robot buyback is atomic, retains sockets and bags, and never duplicates a purchase',()=>{
   const {g,p}=setup();p.coins=100;p.inventory=Array.from({length:32},()=>({type:'hat',qty:1}));const item={type:'necromancer_wand',qty:1,sockets:['azure_bead']},owner={robotStock:[structuredClone(item)]},snapshot=JSON.stringify([p.inventory,owner.robotStock,p.coins]);

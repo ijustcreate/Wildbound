@@ -1,3 +1,4 @@
+import {drawWaterline} from './swim-render.mjs';
 import {beachVisualWaterDepth} from './beach-art.mjs';
 import {waterAt} from './environment.mjs';
 import {bankCut,riverCorners} from './river-edges.mjs';
@@ -56,6 +57,10 @@ export function drawWaterActor(c,g,actor,size,draw,options){
   if(!depth){draw(actor);return false;}
   const footY=actor.y+(options?.footOffset??0);
   const scale=Math.max(24,Math.min(128,size||48))*shrinkingScale(actor);
+  if(actor.kind==='shore_goblin'&&actor.swimming){
+    drawWaterline(c,actor,g.time,draw,{shift:scale*.45*depth,radius:13,bob:actor.moving?1.6:.8});
+    return true;
+  }
   const extent=Math.max(180,(size||48)*3);
   c.save();
   c.beginPath();

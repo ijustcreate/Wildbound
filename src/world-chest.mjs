@@ -2,6 +2,7 @@
 export function worldChestFor(game, descriptor) {
   if (!descriptor) return null;
   const {kind,index}=descriptor;
+  if(kind==='site')return game.trainTest?.wildExploration?.chests?.[index];
   if(kind==='supply')return game.supplyChests?.[index];
   if(kind==='house')return game.house?.furniture?.[index];
   if(kind==='winter')return game.scenery?.[index];
@@ -14,4 +15,18 @@ export function openWorldChest(game,player,descriptor,name) {
   game.openInventory(player,'world-chest');
   Object.assign(player.ui,{worldChest:descriptor,chestTitle:name,loot:true,panel:'chest',index:Math.max(0,chest.loot?.findIndex(Boolean)??0)});
   return true;
+}
+
+export function mailboxLoot(box){
+ return box.loot??=(box.santaLetterDropped?[]:[{type:'santa_letter',qty:1}]);
+}
+export function supplyLoot(box){
+ return box.loot??=(box.opened?[]:[{type:'empty_jar',qty:1},{type:'potion',qty:box.potions||1},
+  ...(box.reward?[{type:box.reward,qty:1}]:[])]);
+}
+
+export function siteChest(state,site){
+ const boxes=state.chests??={};
+ // Old saves only recorded whether the original reward had already dropped.
+ return boxes[site.id]??={x:site.x,y:site.y,name:site.name,loot:state.opened.has(site.id)?[]:[{type:site.item,qty:site.qty||1}]};
 }

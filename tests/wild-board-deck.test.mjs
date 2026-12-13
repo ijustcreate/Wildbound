@@ -11,17 +11,31 @@ test('every Wilds card stages on its own map and each deck draws without repeati
  g.onSound=g.persist=()=>{};enterWildLands(g,{persistent:true,homeStart:true});
  const home={x:p.x,y:p.y},board=g.trainTest.homesteadBoard={};
  for(const travel of [false,true]){
-  const cards=wildBoardCards.filter(c=>(c.site!=='home')===travel);
+  const cards=wildBoardCards.filter(c=>c.hazard!=='stampede'&&(c.site!=='home')===travel);
   const seen=new Set();for(const _ of cards)seen.add(drawWildBoardCard(g,board,travel).id);
   assert.equal(seen.size,cards.length);
  }
  for(const card of wildBoardCards){
+  if(card.site==='home'&&card.hazard==='stampede'){
+   assert.equal(beginBoardEncounter(g,board,card,home,p.id,home),null);
+   assert.ok(!g.enemies.some(e=>e.stampeding));
+   continue;
+  }
   const site=boardSites[card.site];
   inBoardRoom(g,site.room,()=>{
    const point=boardLanding(g,card.site==='home'?home:site);
    assert.ok(point,'Clear arrival for '+card.name);
    const quest=beginBoardEncounter(g,board,card,point,p.id,home);
    assert.ok(quest.steps.every(s=>Number.isFinite(s.x)&&Number.isFinite(s.y)),card.name);
+   for(const points of [quest.choices,quest.harvest]){
+    if(!points)continue;
+    for(const [i,a] of points.entries()){
+     assert.ok(!g.blocked(a.x,a.y,9),card.name);
+     for(const b of points.slice(i+1))assert.ok(Math.hypot(a.x-b.x,a.y-b.y)>70,card.name);
+    }
+   }
+   if(card.prop==='eye')assert.ok(quest.steps[0].x<quest.steps[2].x&&quest.steps[2].x<quest.steps[1].x);
+   if(card.prop==='crate')assert.deepEqual(quest.steps.filter((_,i)=>i%2).map(p=>[p.x,p.y]),Array(3).fill([quest.steps[1].x,quest.steps[1].y]));
    tickBoardEncounters(g,board,.05,{});
    assert.equal(quest.done,false,card.name+' must have an objective');
    const original=g.players;g.players=[p];
@@ -55,4 +69,34 @@ test('the Shadow Realm return moves one traveler home while a companion remains 
  });
  assert.equal(p.wildLandsRoom,null);assert.equal(q.wildLandsRoom,null);
  assert.deepEqual({x:q.x,y:q.y},home);assert.ok(Math.hypot(p.x-home.x,p.y-home.y)<330);
+});
+
+test('the ward gates Twenty Thunders and only the struck runner pursues the attacker',()=>{
+ const g=new Game(()=>.31,{deferWorld:true}),p=g.addPlayer('keyboard','Explorer'),other=g.addPlayer('pad:0','Partner');
+ g.onSound=g.persist=()=>{};
+ enterWildLands(g,{persistent:true,homeStart:true,finalGame:true});
+ const t=g.trainTest,home={x:p.x,y:p.y},board={};
+ t.preparing=false;
+ const draw=()=>drawWildBoardCard(g,{cardHistory:wildBoardCards.filter(c=>c.id!=='wild-14').map(c=>c.id)},false);
+ const card=draw();
+ assert.equal(card.id,'wild-14');
+ beginBoardEncounter(g,board,card,home,p.id,home);
+ const herd=g.enemies.filter(e=>e.stampeding),lead=herd[0];
+ assert.equal(herd.length,20);
+ for(let i=0;i<58;i++)g.update(.05,{});
+ assert.ok(herd.every(e=>!e.aggro));
+ Object.assign(p,{x:lead.x-46,y:lead.y,faceX:1,faceY:0,equipment:{hand1:'sword'},attack:0});
+ Object.assign(other,{x:lead.x,y:lead.y-16});
+ g.attack(p);
+ for(let i=0;i<10;i++)g.update(.02,{});
+ assert.ok(lead.hp<lead.maxHp);
+ assert.equal(lead.faunaCombat?.targetId,p.id);
+ assert.ok(herd.slice(1).every(e=>!e.aggro));
+ t.finalGame.opened=true;
+ g.update(.05,{});
+ assert.ok(g.enemies.includes(lead));
+ assert.ok(herd.slice(1).every(e=>!g.enemies.includes(e)));
+ assert.notEqual(draw().id,card.id);
+ beginBoardEncounter(g,board,card,home,p.id,home);
+ assert.equal(g.enemies.filter(e=>e.stampeding).length,1);
 });

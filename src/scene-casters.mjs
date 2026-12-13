@@ -52,9 +52,10 @@ export function prepareWorldShadowFrame(game, {shareRegions = false} = {}) {
  for (const chest of game.supplyChests || []) {
   if (!chest.opened) casters.push({...chest, kind:'supply_chest', shadowShape:'box', shadowHeight:30, radiusX:20, radiusY:14});
  }
- for (const group of [game.players, game.followers, game.enemies, game.questNpcs, game.villagers, game.ghosts]) {
+ // Players and elephants project their animated silhouettes at draw time.
+ for (const group of [game.followers, game.enemies, game.questNpcs, game.villagers, game.ghosts]) {
   for (const actor of group || []) {
-   if (!actor || groundLight(actor) || actor.room || actor.hp === 0 || actor.swimming) continue;
+   if (!actor || actor.kind==='elephant' || groundLight(actor) || actor.room || actor.hp === 0 || actor.swimming) continue;
    const kind = String(actor.kind || 'actor').toLowerCase();
    const shape = actor.shadowShape || (kind === 'golem' ? 'golem'
     : /bat|crow|raven|wasp|bee|tsetse/.test(kind) ? 'bird'

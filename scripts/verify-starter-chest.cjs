@@ -51,27 +51,36 @@ app.whenReady().then(async()=>{
     const pack=panel.querySelector('.storage-slots[data-container=pack]');
     const chest=panel.querySelector('.storage-slots[data-container=chest]');
     const title=[...panel.querySelectorAll('.storage-container-heading')].map(heading=>heading.firstChild.textContent);
-    if(title.join()!=='Your inventory,Starter chest'||panel.querySelector('.storage-switch-hint,.starter-stock-help,.chest-menu-title'))throw Error('Unexpected starter headings or help');
+    if(title.join()!=='Starter chest,Your inventory'||panel.querySelector('.storage-switch-hint,.starter-stock-help,.chest-menu-title'))throw Error('Unexpected starter headings or help');
     if(pack.children.length!==32||chest.children.length!==24||!pack.querySelector('[data-index="31"]'))throw Error('Lost active inventory or chest slots');
     const rect=panel.getBoundingClientRect();
     for(const cell of panel.querySelectorAll('.storage-slots button')){
      const box=cell.getBoundingClientRect();
      if(Math.abs(box.width-box.height)>1||box.width<20||box.left<rect.left||box.right>rect.right)throw Error('Clipped or stretched starter slot '+cell.dataset.action+' '+JSON.stringify(box.toJSON()));
     }
-    if(pack.getBoundingClientRect().bottom>=chest.getBoundingClientRect().top)throw Error('Inventory and chest are out of order');
+    const surface=panel.querySelector('.storage-containers');
+    if(surface.scrollHeight>surface.clientHeight+1||surface.scrollTop>0)throw Error('Starter scroll '+JSON.stringify([surface.scrollHeight,surface.clientHeight,pack.offsetHeight,rect.height]));
+    if(chest.getBoundingClientRect().bottom>=pack.getBoundingClientRect().top)throw Error('Inventory and chest are out of order');
     for(const button of panel.querySelectorAll('.storage-popup-actions button,[data-action=close]')){
      const b=button.getBoundingClientRect();if(b.top<rect.top||b.bottom>rect.bottom)throw Error('Clipped starter action '+button.dataset.action);
     }
     g.inventoryAction(hero,'panel:pack');g.inventoryAction(hero,'select:23');g.inventoryAction(hero,'down');
     if(hero.ui.index!==31||hero.ui.panel!=='pack')throw Error('Last inventory row is unreachable');
-    g.inventoryAction(hero,'down');
-    if(hero.ui.index!==7||hero.ui.panel!=='chest')throw Error('Down does not enter the matching chest column');
+    g.inventoryAction(hero,'panel:chest');g.inventoryAction(hero,'select:23');g.inventoryAction(hero,'down');
+    if(hero.ui.index!==7||hero.ui.panel!=='pack')throw Error('Down does not enter the matching inventory column');
     g.inventoryAction(hero,'up');
-    if(hero.ui.index!==31||hero.ui.panel!=='pack')throw Error('Up does not return to the matching inventory column');
+    if(hero.ui.index!==23||hero.ui.panel!=='chest')throw Error('Up does not return to the matching chest column');
     return {viewport:[innerWidth,innerHeight],panel:[rect.width,rect.height],slots:[pack.children.length,chest.children.length],cell:pack.firstElementChild.clientWidth};
    })()`));
   }
   await capture('03-compact');
+  await run(`window.starterVerification.p.ui.notice='Your inventory is full.'`);
+  await settle();
+  await run(`(()=>{
+   const surface=document.querySelector('.starter-chest-session .storage-containers');
+   if(surface.scrollHeight>surface.clientHeight+1)throw Error('Notice clipped the inventory');
+   window.starterVerification.p.ui.notice='';
+  })()`);
   const overflow=await run(`(()=>{
    const {p}=window.starterVerification;
    p.starterChest.push(...Array.from({length:28},()=>({type:'moon_blade',qty:1})));return p.starterChest.length;
@@ -86,6 +95,8 @@ app.whenReady().then(async()=>{
    const panel=document.querySelector('.hero-panel.starter-chest-session');
    const {p,q}=window.starterVerification;
    const [first]=panel.querySelector('.storage-slots[data-container=chest]').children;
+   const surface=panel.querySelector('.storage-containers');
+   if(surface.scrollHeight>surface.clientHeight+1)throw Error('Chest pagination clipped the inventory');
    if(first.dataset.index!=='24'||p.ui.panel!=='chest'||q.ui)throw Error('Overflow page or ownership failed');
    if(panel.querySelector('.storage-slots[data-container=pack]').children.length!==32)throw Error('Chest pages moved the inventory grid');
    return {overflowPageStartsAt:Number(first.dataset.index),owner:p.id,other:q.id};

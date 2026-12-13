@@ -32,14 +32,14 @@ app.whenReady().then(async()=>{
  const errors=[];
  win.webContents.on('console-message',event=>{if(event.level==='error')errors.push(event.message);});
  win.webContents.on('console-message',async event=>{
-  const match=/^wilds-board-capture (card|card-forming|card-returning|portal|studio)$/.exec(event.message);
+  const match=/^wilds-board-capture (travel|card|card-forming|card-returning|portal|studio)$/.exec(event.message);
   if(!match)return;
   try{const shot=await win.webContents.capturePage();fs.writeFileSync(path.join(output,match[1]+'.png'),shot.toPNG());}
   finally{await win.webContents.executeJavaScript('window.boardCaptureComplete?.()');}
  });
  try{
   await win.loadFile(path.join(base,'index.html'),{query:{tools:'1'}});
-  const result=await win.webContents.executeJavaScript(`(${verify})(${baseline},${process.argv.includes("--board-only")},${process.argv.includes("--final")})`);
+  const result=await win.webContents.executeJavaScript(`(${verify})(${baseline},${process.argv.includes("--board-only")},${process.argv.includes("--final")||process.argv.includes("--stampede")},${process.argv.includes("--stampede")},${process.argv.includes("--court")})`);
   const report={base,baseline,checks:result.checks,measurements:result.measurements,errors,muted:win.webContents.isAudioMuted()};
   for(const [name,data]of Object.entries(result.images))fs.writeFileSync(path.join(output,`${name}.png`),Buffer.from(data.split(',')[1],'base64'));
   fs.writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2));
@@ -49,7 +49,7 @@ app.whenReady().then(async()=>{
  finally{clearTimeout(deadline);}
 });
 
-async function verify(baseline,boardOnly,finalMode){
+async function verify(baseline,boardOnly,finalMode,stampede,courtOnly){
  await wildboundBoot.ready;
  const checks=[],images={},measurements={};
  const expect=(value,statement)=>{if(!value)throw Error(statement);checks.push(statement);};
@@ -117,18 +117,81 @@ async function verify(baseline,boardOnly,finalMode){
   return painted;
  };
 
+ if(courtOnly){
+  const {X,Y,onCourt,court}=await import('./src/maple-court.mjs');
+  const {paintCourtMap}=await import('./src/maple-court-art.mjs');
+  expect(onCourt(t),'Maple Court opens before the first roll');
+  const canvas=document.createElement('canvas');canvas.width=735;canvas.height=Math.round(735*(court.bottom-court.top)/(court.right-court.left));
+  paintCourtMap(canvas.getContext('2d'),g,0,0,canvas.width,canvas.height);
+  images['maple-court']=canvas.toDataURL();
+  const mapVisible=(x,y)=>canvas.getContext('2d').getImageData(
+   (x-court.left)*canvas.width/(court.right-court.left),(y-court.top)*canvas.height/(court.bottom-court.top),1,1).data[3]>0;
+  const floor=g.house.floors[0];
+  expect(mapVisible(floor.x+60,floor.y+60)&&!Object.keys(t.finalGame.courtCells||{}).length,'Only home starts revealed');
+  expect(!mapVisible(X(68),Y(46))&&!mapVisible(X(156),Y(297)),'Neighbor and bridge start hidden');
+  const pos=[first,second].map(({x,y})=>({x,y}));
+  for(const [name,x,y] of [['neighbor',68,46],['woods',84,184],['lot',97,258],['drive',195,129],['street',141,64],['park',100,117],['swings',59,106],['poles',88,54],['bridge',156,297]]){
+   for(const [i,p] of [first,second].entries())Object.assign(p,{x:X(x)+i*28,y:Y(y)});
+   tick(3);frame();frame();
+   expect(Math.abs(first.y-Y(y))<40&&!first.swimming,name+' stays on neighborhood ground');
+   images['court-'+name]=document.getElementById('game-canvas').toDataURL();
+   if(name==='neighbor'){
+    const {snapshotWildLands,restoreWildLands}=await import('./src/wild-lands-session.mjs');
+    const restored=restoreWildLands(JSON.parse(JSON.stringify(snapshotWildLands(t))));
+    const pen=canvas.getContext('2d');pen.clearRect(0,0,canvas.width,canvas.height);
+    paintCourtMap(pen,{house:g.house,players:[],trainTest:restored},0,0,canvas.width,canvas.height);
+    images['maple-court-explored']=canvas.toDataURL();
+    expect(mapVisible(X(68),Y(46))&&!mapVisible(X(156),Y(297)),'Restored neighborhood shows visited ground only');
+    expect(!Object.keys(restored.finalGame.cells).length,'Court leaves Wild Lands undiscovered');
+    const elapsed=g.sky.elapsed;g.sky.elapsed=340;frame();frame();
+    images['court-night']=document.getElementById('game-canvas').toDataURL();
+    g.sky.elapsed=elapsed;
+   }
+  }
+  const {homes,courtBlocked}=await import('./src/maple-court.mjs');
+  for(const [x,y,w,h] of homes){
+   expect(courtBlocked(X(x),Y(y+h/2)-4,8)&&!courtBlocked(X(x),Y(y+h/2)+20,8),'Clear approach at '+x+','+y);
+  }
+  Object.assign(first,pos[0]);pressKey('KeyE');
+  expect(!t.boardInvitation&&!t.homesteadBoard?.roll&&t.finalGame.neighborhood,'An outdoor companion prevents the start');
+  Object.assign(second,pos[1]);frame();
+  pressKey('KeyE');pressKey('KeyJ');
+  expect(!t.boardInvitation&&t.finalGame.neighborhood,'A player can decline and remain on Maple Court');
+ }
  frame();
  expect(trainPrompt(g,first).includes('PLAY WILDBOUND'),'The physical Homestead table offers its native interaction');
  g.eventDuration=1;
  dice(1,2);
  pressKey('KeyE');
+ if(finalMode){
+  expect(t.boardInvitation&&!t.homesteadBoard?.roll,'The first interaction opens the rules');
+  images['read-the-rules']=document.getElementById('game-canvas').toDataURL();
+  pressKey('KeyE');
+  expect(t.boardInvitation?.ready.size===1&&t.finalGame.neighborhood,'One player cannot start alone');
+  dice(1,2);pressPad(3);
+ }
  const board=t.homesteadBoard;
- expect(board?.roll?.total===3&&visible(),'Keyboard E rolls at the physical table and opens the real board panel');
+ expect(board?.roll?.total===3&&visible(),'The physical table rolls and opens the real board panel');
  if(finalMode){
   until(()=>board.roll?.resolved);
   expect(board.event.cardId==='piano-lion'&&!t.finalGame.opened,'First roll brings the piano lion while the ward holds');
  }
  until(()=>!board.roll);
+ if(courtOnly){
+  expect(!t.finalGame.neighborhood,'The first roll transitions to the house encounter');
+  const solo=new Game(()=>.5,{deferWorld:true}),player=solo.addPlayer('keyboard','Solo');
+  solo.spriteLibrary=assets.library;solo.persist=solo.onSound=()=>{};
+  tools.game=solo;
+  expect(enterWildLands(solo,{persistent:true,homeStart:true,finalGame:true}).ok,'Solo opens Maple Court');
+  solo.trainTest.preparing=false;
+  const soloTable=wildHomesteadBoardTable(solo.trainTest.design);
+  Object.assign(player,{x:soloTable.x+32,y:soloTable.y+56});
+  frame();pressKey('KeyE');
+  expect(solo.trainTest.boardInvitation?.players.length===1,'Solo sees the rules before rolling');
+  pressKey('KeyE');
+  expect(!solo.trainTest.finalGame.neighborhood&&solo.trainTest.homesteadBoard?.roll,'Solo confirms and rolls');
+  return {checks,images,measurements};
+ }
  expect(!visible(),'The introductory result closes after its normal reveal');
  if(finalMode){
   const lion=g.enemies.find(e=>e.kind==='lion'&&e.pianoPerch);
@@ -150,24 +213,57 @@ async function verify(baseline,boardOnly,finalMode){
  const pawn=board.pawns.find(p=>p.id===first.id);
  Object.assign(pawn,{progress:26,boardProgress:26});
  Object.assign(board,{locked:true,turnOrder:[first.id,second.id],turn:0,rollCooldown:0,repeatTurnPlayerId:null});
+ if(stampede){
+  const {wildBoardCards}=await import('./src/wild-board-cards.mjs');
+  const {homesteadWard}=await import('./src/final-expedition.mjs');
+  const {sectionBlocked}=await import('./src/structure-destruction.mjs');
+  const piano=g.house.furniture.find(f=>f.kind==='piano'),lane=piano.y+piano.h/2;
+  board.cardHistory=wildBoardCards.filter(c=>c.id!=='wild-14').map(c=>c.id);
+  dice(1,2);pressKey('KeyE');
+  until(()=>!board.roll);
+  const herd=g.enemies.filter(e=>e.stampeding);
+  expect(herd.length===20&&herd.every(e=>e.x>homesteadWard.right&&!e.aggro),'Twenty peaceful runners enter behind the piano from beyond the mist');
+  expect(!board.quests.some(q=>q.card.hazard==='stampede'),'No escort objectives');
+  tick(58);frame();images.stampede=tools.renderer.canvas.toDataURL();
+  expect(piano.destroyed&&herd.every(e=>!e.aggro),'The herd breaks the piano without targeting nearby players');
+  tick(420);frame();images.aftermath=tools.renderer.canvas.toDataURL();
+  const walls=g.house.walls.filter(w=>w.kind==='wall'&&w.y<=lane&&w.y+w.h>=lane&&w.x>homesteadWard.left&&w.x<homesteadWard.right);
+  expect(walls.some(w=>w.x<table.x)&&walls.some(w=>w.x>table.x)&&walls.every(w=>!sectionBlocked(w,w.x+w.w/2,lane,8)),'Passable breaches on both sides of the house');
+  expect(herd.every(e=>e.x<homesteadWard.left&&!g.enemies.includes(e)),'All twenty leave through the opposite mist');
+  return {checks,measurements,images};
+ }
  g.eventDuration=20;
  dice(4,5);
  pressKey('KeyE');
  expect(board.roll?.total===9&&!board.roll.resolved&&close.disabled,'The 4+5 roll starts at trail 26 without allowing a premature Close');
+ tick(36);frame();
+ expect(baseline||!caption.textContent,'Pawn movement has no space counter');
  until(()=>board.roll?.resolved);
- expect(visible()&&pawn.progress===35&&/trail 35.*9 rolled/i.test(caption.textContent),'The real board reproduces TRAIL 35 — 9 rolled');
+ expect(visible()&&pawn.progress===35&&(baseline||!caption.textContent&&getComputedStyle(caption).display==='none'),'Pawn lands on 35 without a roll footer');
  saveImage('trail-35');
  if(!baseline&&!finalMode){
   const placard=document.querySelector('#wild-board-reveal');
-  expect(!placard.hidden&&placard.querySelector('strong').textContent===board.event.name,'Card lettering is displayed at native UI resolution');
+  expect(!placard.hidden&&placard.querySelector('strong').textContent===board.event.tip,'Card lettering is displayed at native UI resolution');
   tick(15);frame();await capture('card-forming');
-  expect(placard.style.maskImage.includes('url('),'Forming letters have a grain dissolve mask');
+  expect(Number(placard.style.opacity)>0&&Number(placard.style.opacity)<1,'Objective fades in');
   tick(30);frame();await capture('card');
-  expect(placard.style.maskImage==='none'&&placard.style.opacity==='1','Hovering letters resolve to fully readable type');
+  expect(placard.style.opacity==='1','Hovering letters resolve to fully readable type');
   board.roll.elapsed=board.roll.landingAt+g.eventDuration-.55;
   frame();await capture('card-returning');
-  expect(placard.style.maskImage.includes('url('),'Letters dissolve again before the roll closes');
+  expect(Number(placard.style.opacity)>0&&Number(placard.style.opacity)<1,'Objective fades out');
  }
+ const {drawBoardObjective}=await import('./src/homestead-board-art.mjs');
+ const deck=(await import('./src/wild-board-cards.mjs')).wildBoardCards;
+ const sheet=document.createElement('canvas');sheet.width=448;sheet.height=Math.ceil(deck.length/7)*56+4;
+ const pen=sheet.getContext('2d');pen.fillStyle='#526d47';pen.fillRect(0,0,sheet.width,sheet.height);
+ deck.forEach((card,i)=>{
+  const x=32+i%7*64,y=46+Math.floor(i/7)*56;
+  drawBoardObjective(pen,{card:{...card,mechanic:null,hazard:null},index:0,time:0,steps:[{x,y,label:card.prop||'?'}]},0);
+ });
+ images.objectives=sheet.toDataURL();
+ const enlarged=document.createElement('canvas');enlarged.width=sheet.width*2;enlarged.height=sheet.height*2;
+ const zoom=enlarged.getContext('2d');zoom.imageSmoothingEnabled=false;
+ zoom.drawImage(sheet,0,0,enlarged.width,enlarged.height);images['objectives-2x']=enlarged.toDataURL();
  const settledAt=board.roll.elapsed;
 
  if(baseline){
@@ -228,8 +324,22 @@ async function verify(baseline,boardOnly,finalMode){
  dice(2,3);
  pressPad(3);
  expect(board.roll?.total===5&&board.roll.playerId===second.id,'Xbox Y can start a subsequent five-point portal roll');
+ until(()=>board.portal&&t.time>=board.portal.startsAt-.75);
+ frame();
+ const reveal=document.querySelector('#wild-board-reveal');
+ expect(!cue.textContent&&close.disabled,'Automatic travel has no continue prompt');
+ expect(reveal.querySelector('em').textContent==='Teleporting to'&&reveal.querySelector('strong').textContent===board.portal.name,'Travel names the actual portal destination');
+ await capture('travel');
  until(()=>board.portal&&t.time>=board.portal.startsAt);
- tick(6);frame();images['suction-world']=document.getElementById('game-canvas').toDataURL();await capture('portal');
+ const strip=document.createElement('canvas'),scene=document.getElementById('game-canvas');
+ strip.width=1000;strip.height=210;
+ for(let i=0;i<5;i++){
+  if(i)tick(i===4?4:3);
+  frame();
+  strip.getContext('2d').drawImage(scene,scene.width/2-130,scene.height/2-245,200,210,i*200,0,200,210);
+  if(i===2){images['suction-world']=scene.toDataURL();await capture('portal');}
+ }
+ images['board-pull']=strip.toDataURL();
  if(boardOnly)return {checks,measurements,images};
  expect(!visible()&&other.progress===8,'The five-point reveal settles before opening the portal');
  until(()=>!board.roll&&!board.portal);
@@ -297,7 +407,7 @@ async function verify(baseline,boardOnly,finalMode){
  studio.tab='Wilds board';studio.open();
  const panelFor=()=>studio.dialog.querySelector('.studio-authoring');
  const switchTab=name=>[...studio.dialog.querySelectorAll('nav button')].find(b=>b.textContent===name).click();
- expect(panelFor().querySelector('[aria-label="Event card"]').options.length===44,'Studio presents the 42 requested cards and both additional named encounters');
+ expect(panelFor().querySelector('[aria-label="Event card"]').options.length===wildBoardCards.length,'Studio presents every active card in the deck');
  panelFor().querySelector('[data-add]').click();
  const title=panelFor().querySelector('[data-fields] textarea');
  title.value='Studio arrival test';title.dispatchEvent(new Event('input'));

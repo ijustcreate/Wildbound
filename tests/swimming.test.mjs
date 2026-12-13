@@ -17,7 +17,7 @@ const fixture=()=>({g:{terrain:Array(2500).fill('water'),effects:[]},p:{id:1,x:3
 test('Players walk into and out of pools but walls and non-swimming enemies stay blocked',()=>{
  const g=new Game();g.environment='house';g.addPlayer('keyboard');g.start();g.scenery=[];g.terrain.fill('grass');
  g.house={pools:[{x:300,y:300,w:200,h:200}],walls:[],doors:[],furniture:[]};const p=g.players[0];Object.assign(p,{x:275,y:350});
- g.moveActor(p,60,0);assert.ok(p.x>300);tickSwimming(g,p,{},.1);assert.ok(p.swimming);assert.equal(g.attack(p,1),false);
+ g.moveActor(p,60,0);assert.ok(p.x>300);tickSwimming(g,p,{},.1);assert.ok(p.swimming);p.diveDepth=.8;assert.equal(g.attack(p,1),false);
  g.moveActor(p,-100,0);assert.ok(p.x<300);tickSwimming(g,p,{},.1);assert.ok(!p.swimming);
  const enemy={kind:'skeleton',x:275,y:350};g.moveActor(enemy,60,0);assert.ok(enemy.x<300);
  g.house.walls=[{x:300,y:300,w:16,h:200}];Object.assign(p,{x:275,y:350});g.moveActor(p,60,0);assert.ok(p.x<300);

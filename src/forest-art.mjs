@@ -15,7 +15,7 @@ function polygon(c, points, color) {
 }
 const groundCache = new WeakMap();
 export const hasForestLandscape = g => !!g.forestLandscape && (g.generatedEnvironment || g.environment || 'forest') === 'forest';
-const grassColors = ['#365744', '#426344', '#557346', '#668348', '#7e944e', '#94a358'];
+export const grassColors = ['#365744', '#426344', '#557346', '#668348', '#7e944e', '#94a358'];
 
 export function forestGroundTone(plan,x,y){
       const large = noise(x / 235, y / 235, plan.seed);
@@ -133,12 +133,12 @@ export function drawCanopyShadow(c, p, time = 0, cast = true) {
   const artBase = p.y + size * (shrub ? .19 : .35);
   const base = p.kind === 'frost_shrub' ? artBase : p.rootY ?? artBase;
   // The low, cool root contact belongs beneath the prop on either shadow setting.
-  const contactScale = s * (shrub ? 1.12 : p.fallen ? .71 : 1);
+  const contactScale = s * (shrub ? .78 : p.fallen ? .71 : 1);
   shadowOutline(c,rootContact,p.x,base,contactScale,contactScale,'#18332f4c',1);
   rect(c, p.x-7*contactScale, base-contactScale, 15*contactScale, 3*contactScale, '#142a2875');
   if (!cast || p.fallen || p.falling || Number.isFinite(p.bushBurnAt)) return;
   if (shrub) {
-    shadowOutline(c,broadShadow,p.x-14*s,base-3*s,s*.72,s*.36,'#18372f55');
+    shadowOutline(c,broadShadow,p.x-6*s,base-2*s,s*.43,s*.23,'#18372f55');
     return;
   }
   const crown = p.treeType === 'pine' || p.kind === 'snow_tree' ? narrowShadow : broadShadow;

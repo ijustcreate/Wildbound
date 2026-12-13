@@ -1,5 +1,6 @@
 import {activeHouse,faceHouseTableChairs,hasGardenVillaFloorplan,isPublishedGardenVilla} from './house-design.mjs';
 import {houseFloorZones} from './house-surfaces.mjs';
+import {fitGardenVilla} from './house-scale.mjs';
 import {WILD_HOMESTEAD} from './overlook-maze-layout.mjs';
 import {BOARD_TABLE} from './board-table-geometry.mjs';
 
@@ -11,7 +12,7 @@ export const HOMESTEAD_HEARTH=Object.freeze({
 const houses=new WeakMap();
 const layouts=new WeakMap();
 const collections=['walls','doors','furniture','vehicles','trees'];
-const applianceState=['opened','open','lightMode','applianceOn','waterLevel','surfaceItems','falling','fallen','depleted','harvest','logCount','chunks','chipped'];
+const applianceState=['containerOpened','loot','santaLetterDropped','breakLootDropped','destroyed','sectionDamage','destructionRevision','opened','open','lightMode','applianceOn','waterLevel','surfaceItems','falling','fallen','depleted','harvest','logCount','chunks','chipped'];
 const vehicleState=['x','y','heading','damage','hoodOpen','enginePartInstalled','submerging','sink','occupiable','seats','occupiedBy'];
 const contains=(r,x,y,pad=0)=>x>=r.x-pad&&x<r.x+r.w+pad&&y>=r.y-pad&&y<r.y+r.h+pad;
 
@@ -42,7 +43,7 @@ function chooseHearth(house){
 }
 
 function boardRug(board){
- return {id:'homestead:board-rug',kind:'rug',x:board.x-20,y:board.y-50,w:board.w+40,h:112};
+ return {id:'homestead:board-rug',kind:'rug',rugPattern:1,x:board.x-20,y:board.y-50,w:board.w+40,h:112};
 }
 
 function chooseBoard(house,villa){
@@ -86,6 +87,7 @@ export function wildHomestead(design){
    trees:source.trees.map(b=>({...move(b,'tree'),procedural:true})),vehicles:(source.vehicles||[]).map(b=>move(b)),
    rooms:source.rooms.map(b=>move(b)),
   };
+  fitGardenVilla(house,dx,dy);
   faceHouseTableChairs(house);
   // The original bay is only clear on the door axis. Keep the save identity
   // derived from the authored position while placing this legacy parked car.

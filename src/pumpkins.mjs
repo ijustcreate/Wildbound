@@ -14,12 +14,14 @@ export function carvePumpkin(g,p,index){
   g.uiRevision=(g.uiRevision||0)+1;g.onSound?.('harvest',p);g.persist?.();return true;
 }
 export function pickPumpkin(g,p){
-  if(g.generatedEnvironment!=='graveyard'||g.phase!=='play'||p.room||p.ui||p.hp<=0)return false;
+  const wild=g.trainTest?.design.wildLands&&!g.trainTest.design.activeRoom;
+  if((!wild&&g.generatedEnvironment!=='graveyard')||g.phase!=='play'||p.room||p.ui||p.hp<=0)return false;
   const crop=(g.scenery||[]).filter(s=>s.kind==='pumpkin_crop'&&!s.picked&&!s.depleted&&Math.hypot(p.x-s.x,p.y+14-(s.rootY??s.y))<60)
     .sort((a,b)=>Math.hypot(p.x-a.x,p.y-a.y)-Math.hypot(p.x-b.x,p.y-b.y))[0];
   if(!crop)return false;
   const inventory=structuredClone(p.inventory||[]);
   if(!give(inventory,'pumpkin',1)){g.message?.('Backpack full. The pumpkin stays in its patch.');return true;}
+  if(wild)(g.trainTest.pickedPumpkins??={})[crop.id]=true;
   if(awakenCemeteryPumpkin(g,crop,p)){
     g.uiRevision=(g.uiRevision||0)+1;g.message?.('The pumpkin splits. A tangled squashling claws its way out!');g.persist?.();return true;
   }

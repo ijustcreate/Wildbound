@@ -50,15 +50,39 @@ function drawWildSoil(c,x,y,origin){
     const py=y+Math.floor(graveyardHash(437,ty*13+n,tx)*30);
     pixel(c,px,py,2+n%3,1,n===0?'#82785e':n%3?'#58664a':'#33483b');
   }
+  // Bake clusters into the streamed soil. Keep each tuft inside its tile.
+  const lush=forestNoise(wx/84,wy/75,927);
+  for(let i=0;i<2+Math.floor(lush*5);i++){
+    const u=graveyardHash(942+i,wx,wy),v=graveyardHash(211+i,wy,wx);
+    const px=4+Math.floor(u*24),py=9+Math.floor(v*21);
+    if(pathZone&&wildCemeteryPathDistance(wx+px,wy+py)<39)continue;
+    const tall=graveyardHash(54+i,wx,wy)<lush*.63,h=tall?8:4;
+    const blade=v>.52?'#78804f':'#587247';
+    pixel(c,x+px-4,y+py-1,8,2,'#304334');
+    pixel(c,x+px-2,y+py-h+2,4,h-2,'#405839');
+    pixel(c,x+px-3,y+py-h+1,2,h-2,blade);
+    pixel(c,x+px,y+py-h,1,h-1,v>.52?'#95955d':'#809358');
+    pixel(c,x+px+2,y+py-h+2,2,h-2,blade);
+  }
 }
 function drawWildMound(c,plot,seed){
  const {x,y,w,h}=plot;
- for(let row=0;row<h;row+=4)for(let column=0;column<w;column+=4){
-  const dx=(column+2-w/2)/(w*.49),dy=(row+2-h/2)/(h*.49),noise=(graveyardHash(seed,plot.stoneX+column,plot.stoneY+row)-.5)*.2;
-  if(dx*dx+dy*dy>1+noise)continue;
-  const edge=dx*dx+dy*dy>.70,color=edge?(noise>.04?'#526143':'#424e39'):row<h*.45?'#514d3d':'#454537';
-  pixel(c,x+column,y+row,4,4,color);
-  if(edge&&graveyardHash(seed+31,plot.stoneX+row,plot.stoneY+column)>.74)pixel(c,x+column+1,y+row,3,2,'#65734a');
+ const rand=n=>graveyardHash(seed+n,plot.stoneX,plot.stoneY);
+ // Raised turf lip, exposed earth and the darker near face of the mound.
+ for(let row=0;row<h;row+=3){
+  const t=(row+1.5)/h,span=Math.round((w/2-2)*Math.pow(Math.sin(Math.PI*t),.32));
+  const left=x+w/2-span+Math.floor(rand(row)*3)-1,width=span*2;
+  pixel(c,left,y+row,width,Math.min(3,h-row),t>.8?'#28382c':'#536239');
+  if(width<13||t>.94)continue;
+  pixel(c,left+2,y+row,width-5,3,'#43392e');
+  pixel(c,left+3,y+row,width-10,3,t>.78?'#584134':t<.23?'#80634a':'#705339');
+  if(t<.76)pixel(c,left+4,y+row,Math.floor(width*.24),3,'#88694a');
+  if(rand(row+100)>.56)pixel(c,left+1,y+row,5,2,'#849055');
+ }
+ for(let i=0;i<13;i++){
+  const px=x+Math.floor(w*(.28+rand(200+i)*.4)),py=y+Math.floor(h*(.16+rand(300+i)*.62));
+  pixel(c,px,py,3+i%4,3,'#503c30');
+  pixel(c,px,py-1,2+i%3,2,i%3?'#997452':'#aba17b');
  }
  if(plot.broken){
   pixel(c,x+13,y+29,18,11,'#252b26');pixel(c,x+10,y+37,25,5,'#34362e');
@@ -138,7 +162,7 @@ export function drawGraveyardGround(c,g,bounds,plotScale=1,wildOrigin=null) {
   }
   if(wildOrigin)for(const grave of wildCemeteryGraves()){
     const stoneX=grave.x-wildOrigin.x,stoneY=grave.y-wildOrigin.y,
-      plot={x:stoneX-28,y:stoneY-60,w:56,h:72,stoneX,stoneY,variant:grave.variant,moss:grave.moss};
+      plot={x:stoneX-22,y:stoneY+2,w:44,h:68,stoneX,stoneY,variant:grave.variant,moss:grave.moss};
     if(!visibleRect(plot,b))continue;
     const brush=plotScale===1?c:smallCemeteryBrush(c,plotScale,stoneX,plot.y);
     drawWildMound(brush,plot,seed+17);
@@ -251,9 +275,21 @@ function mausoleum(c,p,time) {
     pixel(c,-w/2+4,y,w-8,1,'#596c60');
     for(let x=-w/2+9+(y%2)*10;x<w/2-5;x+=25)pixel(c,x,y,1,13,'#697b6b');
   }
-  for(let n=0;n<7;n++)pixel(c,-w/2-5+n*6,-h+22-n*4,w+10-n*12,5,n%2?'#67786b':'#9ca68e');
-  pixel(c,-w/2-5,-h+22,w+10,5,'#b0b49c');pixel(c,-8,-h-12,16,4,'#728477');
-  pixel(c,-2,-h-23,4,17,'#a1ad96');pixel(c,-7,-h-18,14,3,'#a1ad96');
+  // Receding slate courses, ridge cap and projecting stone cornice.
+  for(let row=0;row<7;row++){
+    const half=w/2-16+row*4,top=-h-27+row*7;
+    pixel(c,-half,top,half*2,8,'#263737');
+    pixel(c,-half+2,top,half*2-4,6,row%2?'#455959':'#506362');
+    for(let x=-half+6+row%2*9;x<half-4;x+=18){
+      pixel(c,x,top,2,6,'#304345');pixel(c,x+2,top,1,5,'#71847a');
+    }
+    pixel(c,-half,top,5,7,'#98a18a');pixel(c,half-6,top,5,7,'#61726a');
+  }
+  pixel(c,-w/2+13,-h-32,w-26,7,'#5c736a');pixel(c,-w/2+13,-h-32,w-26,2,'#b7baa1');
+  pixel(c,-w/2-9,-h+21,w+18,9,'#344740');pixel(c,-w/2-9,-h+21,w+18,4,'#b0b49c');
+  pixel(c,-9,-h-28,18,5,'#364a44');
+  pixel(c,-3,-h-47,6,20,'#a1ad96');pixel(c,-9,-h-42,18,4,'#a1ad96');
+  pixel(c,-3,-h-47,2,19,'#d1cfab');
   for(const x of [-w/2+9,w/2-21]) {
     pixel(c,x,-h+28,12,h-35,'#b4b79e');pixel(c,x+3,-h+32,3,h-42,'#d0c9aa');
     pixel(c,x-2,-h+26,16,6,'#a2ad97');pixel(c,x-2,-12,16,7,'#687b69');

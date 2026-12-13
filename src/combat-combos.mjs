@@ -19,6 +19,7 @@ export function loadoutKind(actor){
  const kinds=hands.map(id=>{
   if(id==='occupied')return '';
   const kind=ITEMS[id]?.magic?'wand':itemKind(id);
+  if(kind==='torch')return 'sword';
   return ['wand','shield','dagger','sword'].includes(kind)?kind:'';
  }).filter(Boolean);
  const w=kinds.filter(k=>k==='wand').length,m=kinds.filter(k=>k==='dagger'||k==='sword');

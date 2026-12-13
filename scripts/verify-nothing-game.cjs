@@ -81,11 +81,29 @@ async function verifyHudOverPortal(window, run) {
   const setShape = window.setShape;
   window.setShape = function (rectangles) {
     setShape.call(this, rectangles);
-    nativeCutout = rectangles.length > 0;
+    nativeCutout ||= rectangles.length > 0;
   };
   try {
     const points = await run('window.nothingVerify.overlayProbePoints()');
     await pollLake();
+    const original = window.getBounds();
+    const positions = [], crops = [];
+    const hasWallpaper = await run('desktop.nothingDesktop.backdrop().then(sample => !!sample)');
+
+    try {
+      for (const dx of [0, 16, 32, 48, 64]) {
+        window.setPosition(original.x + dx, original.y);
+        await run('window.nothingVerify.draw()');
+        positions.push((await run('desktop.nothingDesktop.geometry()')).content.x);
+        if (hasWallpaper) crops.push(await run('window.nothingVerify.crop()'));
+        if (nativeCutout) throw Error('Moving the window changed its input region');
+      }
+      if (hasWallpaper && crops.some((x,i) => x === null || Math.abs(x - crops[0] + positions[i] - positions[0]) > 1))
+        throw Error('Wallpaper lost screen alignment: ' + JSON.stringify({positions,crops}));
+      if (new Set(positions).size < 3) throw Error('Window move replay did not move');
+    } finally {
+      window.setBounds(original);
+    }
     const panCameras = [];
     for (const offset of [24, 48, -24, 0]) {
       const camera = await run(`window.nothingVerify.panLake(${offset})`);
@@ -95,17 +113,17 @@ async function verifyHudOverPortal(window, run) {
     if (new Set(panCameras).size !== panCameras.length) throw Error('The replay must reach four distinct camera positions');
     await pollLake();
     async function pollLake() {
-      for (let i = 0; i < 12 && !nativeCutout; i++) {
+      for (let i = 0; i < 4; i++) {
         await new Promise(resolve => setTimeout(resolve, 50));
         await run('window.nothingVerify.draw()');
       }
-      if (!nativeCutout) throw Error('The live desktop opening did not return when the camera stopped');
+      if (nativeCutout) throw Error('The lake changed the game window region');
     }
     const checkHud = async kind => {
       await run('window.nothingVerify.draw()');
       const layers = await run(`window.nothingVerify.portalHudLayers(${JSON.stringify(points)})`);
-      if (!nativeCutout || layers[0] !== kind || layers[1] !== 'world') {
-        throw Error('The lake must remain a native desktop opening while the adjacent HUD stays in the game surface: ' +
+      if (nativeCutout || layers[0] !== kind || layers[1] !== 'world') {
+        throw Error('The lake must stay inside the canvas while the adjacent HUD stays in the game surface: ' +
           JSON.stringify({ expected: kind, layers, nativeCutout }));
       }
     };
@@ -116,7 +134,7 @@ async function verifyHudOverPortal(window, run) {
     await checkHud('popup');
     await run('window.nothingVerify.placeOverlay(null, null, true)');
     await checkHud('world');
-    return { playerCard: true, popup: true, adjacentOpening: true, restored: true, composited: true, nativeDesktopOpening: true, panCameras };
+    return { playerCard: true, popup: true, adjacentOpening: true, restored: true, composited: true, nativeDesktopOpening: false, positions, crops, panCameras };
   } finally {
     window.setShape = setShape;
     await run('window.nothingVerify.placeOverlay(null)');
@@ -237,9 +255,23 @@ async function verifyProjectedLayers(app, stamp, output) {
     if (!(outside.visible > outline.visible && outline.visible > 0 && outside.peak > aperture.peak && aperture.peak > outline.peak && opaqueTree.visible === 0)) {
       throw Error('Desktop compositing did not produce separate exterior, silhouette, aperture and opaque-tree pixels: ' + JSON.stringify(samples));
     }
+    const { desktopExplorerScale } = await import('../src/wildbound-desktop-platforms.mjs');
+    const factors = [0,7,14,42].map(jumpHeight => desktopExplorerScale({jumpHeight}));
+    overlay.webContents.send('wildbound-nothing:paint', {
+      bounds: {x:0,y:0}, content: {x:700,y:0,width:100,height:226}, holes: [], items: [],
+      actors: points.map((x,i) => ({x,y:135,landingAge:2,stamp,sizeFactor:factors[i]})),
+    });
+    let sizes;
+    for (let i=0; i<30; i++) {
+      await new Promise(resolve => setTimeout(resolve,35));
+      sizes=(await read()).map(sample=>sample.visible);
+      if(sizes[3])break;
+    }
+    if (!(sizes[0]<sizes[1] && sizes[1]<sizes[2] && Math.abs(sizes[2]-sizes[3])<sizes[2]*.1))
+      throw Error('Unexpected desktop size progression '+JSON.stringify(sizes));
     await overlay.webContents.executeJavaScript(`(${({points}) => {
       document.body.style.background = '#273239';
-      const labels = ['On the desktop', 'Under the game', 'In the opening', 'Behind a tree'];
+      const labels = ['Desktop', 'Rising', 'Window', 'Flying'];
       labels.forEach((label, index) => {
         const caption = document.createElement('span');
         caption.textContent = label;
@@ -249,7 +281,7 @@ async function verifyProjectedLayers(app, stamp, output) {
     }})(${JSON.stringify({points})})`);
     const image = await overlay.webContents.capturePage();
     if (!image.isEmpty()) await fs.writeFile(path.join(output, '06-desktop-projection.png'), image.toPNG());
-    return { outside, outline, aperture, opaqueTree, capture: !image.isEmpty() };
+    return { outside, outline, aperture, opaqueTree, sizes, capture: !image.isEmpty() };
   } finally { if (!overlay.isDestroyed()) overlay.destroy(); }
 }
 
@@ -292,14 +324,35 @@ module.exports = async ({ window, testOutput, app, focusOnly }) => {
     }
     report.world = await run(`(${verifyScene})()`);
     report.wide = await shot('01-portal-1500');
+    if (process.argv.includes('--profile-lake')) {
+      await run('window.nothingVerify.overlayProbePoints()');
+      const profiler = window.webContents.debugger;
+      profiler.attach();
+      await profiler.sendCommand('Profiler.enable');
+      await profiler.sendCommand('Profiler.start');
+      report.timing = await run('window.nothingVerify.sample()');
+      const {profile} = await profiler.sendCommand('Profiler.stop');
+      profiler.detach();
+      report.hot = profile.nodes.sort((a,b)=>b.hitCount-a.hitCount).slice(0,12).map(n=>[n.callFrame.functionName,n.hitCount]);
+      await shot('lake-profile');
+      return;
+    }
     report.hudOverPortal = await verifyHudOverPortal(window, run);
     window.setSize(1000, 720);
+    await new Promise(resolve => setTimeout(resolve, 250));
+    await run('window.nothingVerify.draw();');
     await run('window.nothingVerify.draw();');
     report.compact = await shot('02-portal-1000');
+    report.island = await run('window.nothingVerify.island()');
+    await shot('02b-lighthouse-shore');
+    await run('window.nothingVerify.clearCamera()');
     report.lighthouse = await run('window.nothingVerify.lighthouse();');
     report.mechanicalRoom = await shot('03-lighthouse-machinery');
     report.beacon = await run('window.nothingVerify.testBeacon();');
     report.lanternRoom = await shot('04-lighthouse-beacon');
+    await run('window.nothingVerify.galleryView()');
+    await shot('04b-lighthouse-day');
+    await run('window.nothingVerify.clearCamera()');
     report.desert = await run('window.nothingVerify.desert();');
     report.buriedPyramid = await shot('05-buried-pyramid');
     report.desertCameras = {};
@@ -481,7 +534,36 @@ async function verifyScene() {
   const dialogStyle = dialog.style.cssText;
   const panOrigin = player.x;
   tools.updateHud();
-  window.nothingVerify = { draw, overlayProbePoints: async () => {
+  window.nothingVerify = { draw,
+    async crop() {
+      const {drawNothingBackdrop} = await import('./src/wildbound-nothing-backdrop.mjs');
+      const {width,height} = renderer.canvas.getBoundingClientRect();
+      let left = null;
+      drawNothingBackdrop({save(){},restore(){},drawImage(image,x){left=x;}},
+        {left:0,right:width,top:0,bottom:height},renderer);
+      return left;
+    },
+    async sample() {
+      const frames = [], render = [], sync = [];
+      let last = performance.now();
+      for(let i=0;i<120;i++){
+        await new Promise(resolve => raf(resolve));
+        const start = performance.now();
+        frames.push(start-last);
+        last=start;
+        game.trainTest.time += 1/60;
+        renderer.draw(game, 1/60);
+        const drawn = performance.now();
+        syncNothingDesktopFrame(game, renderer, true, drawItem);
+        render.push(drawn-start);
+        sync.push(performance.now()-drawn);
+      }
+      function stats(values){
+        values.sort((a,b)=>a-b);
+        return [values[60],values[113],values[119]].map(x=>+x.toFixed(2));
+      }
+      return {frames:stats(frames),render:stats(render),sync:stats(sync),size:[innerWidth,innerHeight]};
+    }, overlayProbePoints: async () => {
     syncNothingDesktopFrame(game, renderer, false, drawItem);
     renderer.cameraOverride = { ...NOTHING_PORTAL, zoom: 1.35 };
     Object.assign(renderer.camera, renderer.cameraOverride);
@@ -527,6 +609,18 @@ async function verifyScene() {
     const rect = card.getBoundingClientRect();
     roster.style.transform = `translate(${point.x - rect.left - rect.width / 2}px,${point.y - rect.top - rect.height / 2}px)`;
     return card.getBoundingClientRect().toJSON();
+  }, clearCamera: () => { renderer.cameraOverride=null; }, island: async () => {
+    const {x,y}=TWILIGHT_LIGHTHOUSE;
+    Object.assign(player,{x:x+52,y:y+68});
+    renderer.cameraOverride={x:x+12,y:y-30,zoom:1};
+    Object.assign(renderer.camera,renderer.cameraOverride);
+    await draw();
+    await draw();
+    check(wildLandsSurface(game.trainTest.design,x+256,y-52)==='grass','Expanded dock is walkable');
+    check(wildLandsSurface(game.trainTest.design,x+256,y-39)!=='grass','Water begins beside the dock');
+    check((game.trainTest.visibleForest||[]).some(p=>p.beachCliff&&p.x===x-136),'Sea stack clears the lighthouse door');
+    return (game.trainTest.visibleForest||[]).filter(p=>Math.abs(p.x-x)<260&&Math.abs(p.y-y)<200)
+      .map(({id,kind,x,y,rootY,size})=>({id,kind,x,y,rootY,size}));
   }, lighthouse: async () => {
     const elf = lighthousePeople(game).find(actor => actor.id === 'void-elf');
     Object.assign(player, { x: elf.x, y: elf.y, coins: 100 });
@@ -565,6 +659,12 @@ async function verifyScene() {
     check(game.trainTest.twilightLighthouse.lit, 'The roof beacon lighting follows saved generator progress');
     await draw();
     return { powered: true, lit: true, levels: 3 };
+  }, galleryView: async () => {
+    game.sky.elapsed=43;
+    Object.assign(player,{x:TWILIGHT_LIGHTHOUSE.x+65,y:TWILIGHT_LIGHTHOUSE.y+28});
+    renderer.cameraOverride={...TWILIGHT_LIGHTHOUSE,y:TWILIGHT_LIGHTHOUSE.y+35,zoom:.84};
+    Object.assign(renderer.camera,renderer.cameraOverride);
+    await draw();
   }, desert: async () => {
     check(wildLandsTravel(game, 'buried-pyramid').ok, 'The buried pyramid is reachable on the Wild Lands surface');
     check(wildLandsGround(game.trainTest.design, player.x, player.y) === 'desert', 'The pyramid approach carries the desert classification');

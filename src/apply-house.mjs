@@ -1,13 +1,14 @@
 import {generateWorld} from './world.mjs';
 import {collisionOffset,actorRadius} from './navigation.mjs';
-import {activeHouse,faceHouseTableChairs} from './house-design.mjs';
+import {faceHouseTableChairs} from './house-design.mjs';
+import {makeHouse} from './expansion.mjs';
 import {overlookNorth} from './overlook-maze-layout.mjs';
-const authoredRect=({surpriseType,applianceOn,waterLevel,broken,sectionDamage,destructionRevision,destructionGroup,destroyed,opened,loot,chestId,debris,breakDamage,breakLootDropped,speed,heading,seats,occupiedBy,occupants,hoodOpen,enginePartInstalled,engineOn,engineStart,engineSoundTimer,engineWarning,keyWarning,sink,damage,effects,...r})=>r;
+const authoredRect=({containerOpened,santaLetterDropped,surpriseType,applianceOn,waterLevel,broken,sectionDamage,destructionRevision,destructionGroup,destroyed,opened,loot,chestId,debris,breakDamage,breakLootDropped,speed,heading,seats,occupiedBy,occupants,hoodOpen,enginePartInstalled,engineOn,engineStart,engineSoundTimer,engineWarning,keyWarning,sink,damage,effects,...r})=>r;
 const layoutKey=h=>{if(!h)return JSON.stringify(h);const {destructionRevision,overlookMaze,...design}=h;return JSON.stringify({...design,walls:h.walls.map(authoredRect),doors:h.doors.map(d=>({...authoredRect(d),open:false})),furniture:(h.furniture||[]).map(authoredRect),vehicles:(h.vehicles||[]).map(authoredRect)});};
 export function applyChangedHouse(game){
  if(game.generatedEnvironment!=='house')return false;
  if(game.house)faceHouseTableChairs(game.house);
- if(layoutKey(game.house)===layoutKey(activeHouse()))return false;
+ if(layoutKey(game.house)===layoutKey(makeHouse()))return false;
  return applyActiveHouse(game);
 }
 

@@ -1,5 +1,6 @@
 export const BACKPACK_SLOTS=32;
 import {REEDWATCH_GEAR} from './reedwatch-gear.mjs';
+import {moonsteelItems} from './atelier-sets.mjs';
 import {BRINEBELL_ITEMS} from './brinebell-data.mjs';
 import {BONE_CARVER_ITEMS} from './bone-carver-items.mjs';
 import {SKILLS,skillScrollId} from './field-skills.mjs';
@@ -386,6 +387,9 @@ export const ITEMS = {
     color: "#ddd5ae",
     description: "Consumed when fired; recover from ground or enemy loot.",
   },
+  shovel:{name:'Garden shovel',slot:'hand1',twoHanded:true,utility:true,stack:1,supplyOnly:true,color:'#b5c7c2',description:'Equip and press Attack on grass, earth or sand to dig in front of you.'},
+  sapphire:{name:'Sapphire',base:'trinket',trinket:true,maxMana:25,manaRegen:2,sellPrice:60,stack:1,supplyOnly:true,rarity:'rare',color:'#589cfc',description:'Socket into gear for +25 mana and +2 mana per second.'},
+  cup_of_tea: {name:'Cup of tea',stack:1,supplyOnly:true,color:'#dbb77c',description:'Freshly brewed in the Villa kitchen.'},
   fruit: {
     name: "Sweet fruit",
     stack: 20,
@@ -1190,6 +1194,7 @@ ITEMS.bogglass_charm={name:'Bogglass Charm',base:'charm',slot:'neck',stack:1,rar
 ITEMS.wayfinder_quiver={name:'Wayfinder Quiver',base:'quiver',slot:'back',stack:1,rarity:'rare',bowDrawSpeed:.1,arrowSpeed:.2,style:'dunewind',color:'#b98b53',artColor:'#ae7946',description:'A narrow desert quiver for long shots. Arrows travel 20% faster; bows draw 10% faster.'};
 export const ARCANIST_SET=Object.freeze(['arcanist_circlet','arcanist_robe','arcanist_gloves']);
 Object.assign(ITEMS,CHRISTMAS_ITEMS,SKELETON_ARMOR_ITEMS,DEATH_EATER_MASKS,PIRATE_CAPTAIN_GEAR,REDWOOD_ITEMS,HOLIDAY_ITEMS,NOTHING_ITEMS,MUSEUM_RELIC_ITEMS,MYSTERY_MACHINE_ITEMS,REEDWATCH_GEAR);
+Object.assign(ITEMS,moonsteelItems);
 for(const item of Object.values(ITEMS))if(item.reaperGear||item.warlockGear)item.bossOnly=true;
 for(const id of ['pirate_captain_hat','pirate_captain_coat','pirate_hand_hook','fancy_rapier','necromancer_dagger','necromancer_wand','krampus_whip'])ITEMS[id].bossOnly=true;
 for(const [color,base,trim] of [['yellow','#c69e3c','#423c35'],['green','#347256','#b9c4b1'],['red','#943e39','#d1a65d'],['blue','#3e618f','#b59b6e']])ITEMS['hogwarts_scarf_'+color]={name:'Hogwarts scarf · '+color,base:'scarf',slot:'back',scarf:[base,trim],stack:1,supplyOnly:true,rarity:'uncommon',color:base,artColor:base,description:'A '+color+' house scarf worn in the back slot. Two cloth tails sway and flap as you move.'};

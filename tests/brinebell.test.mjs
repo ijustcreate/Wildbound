@@ -126,3 +126,110 @@ test('the full reel refreshes nearby listeners individually and retains small XP
  assert.equal(near.npcQuests.brinebell.happyUntil,200);
  g.sky.elapsed=200;assert.equal(fiddleExperience(g,near,1),1);
 });
+import {BRINEBELL_FIELD,BRINEBELL_GATE,brinebellSite} from '../src/brinebell-layout.mjs';
+import {strikeTallGrass} from '../src/tall-grass.mjs';
+
+test('the previous flock moves once while custom spawns and the orchard stay put',()=>{
+ const g=game(),state=brinebellState(g),old=surveyPoint(-74,-60);
+ const sheep=state.sheep[0],fixed=state.sheep[1],orchard=state.sheep.at(-1);
+ const orchardX=orchard.x;
+ Object.assign(sheep,{x:old.x+51,y:old.y+48,shornAt:22});
+ Object.assign(fixed,{spawnX:42,x:42});
+ state.version=2;
+ brinebellState(g);brinebellState(g);
+ assert.equal(sheep.x,BRINEBELL_FIELD.x+51);
+ assert.equal(sheep.y,BRINEBELL_FIELD.y+48);
+ assert.equal(sheep.shornAt,22);
+ assert.equal(orchard.x,orchardX);
+ assert.equal(fixed.x,42);
+ assert.equal(state.actors.find(a=>a.id==='brinebell_pip').x,BRINEBELL_GATE.x);
+});
+
+test('flight clears only the fence and walking can still use the gates',()=>{
+ const f=BRINEBELL_FIELD,d={wildLands:true},h=brinebellSite('croft');
+ for(const [x,y] of [[f.x,f.y+55],[f.x+f.w,f.y+55],[f.x+330,f.y],[f.x+50,f.y+f.h]]){
+  assert.ok(brinebellBlocked(d,x,y,8));
+  assert.ok(!brinebellBlocked(d,x,y,8,true));
+ }
+ assert.ok(brinebellBlocked(d,h.base.x,h.base.y+34,8,true));
+ assert.ok(!brinebellBlocked(d,h.x,f.y,8));
+ assert.ok(!brinebellBlocked(d,BRINEBELL_GATE.x,BRINEBELL_GATE.y,8));
+});
+
+test('both arms of the tidal channel have a single wet span per section',()=>{
+ for(const v of [45,65,90,110,165,195,225,250,280,300]){
+  let spans=0,wet=false;
+  for(let u=812;u<945;u++){
+   const p=surveyPoint(u,v),next=brinebellSurface(p.x,p.y)!=='grass';
+   if(next&&!wet)spans++;
+   wet=next;
+  }
+  assert.equal(spans,1,'section '+v);
+ }
+});
+
+test('wildflowers use blade reach and leave other plants untouched',()=>{
+ const g=game(),plants=brinebellBuildings(g.trainTest.design).flatMap(h=>h.trees);
+ for(const kind of ['tide_lavender','shell_poppy','amber_bellflower']){
+  const s=plants.find(o=>o.kind===kind),p={x:s.x,y:s.rootY+8,faceX:0,faceY:-1};
+  assert.equal(strikeTallGrass(g,p,35),false);
+  assert.equal(strikeTallGrass(g,p,35,{blade:true}),true);
+  assert.ok(g.trainTest.cutHarborPlants[s.id]);
+ }
+ assert.equal(Object.keys(g.trainTest.cutHarborPlants).length,3);
+});
+
+import {creaturePackVisualActor} from '../src/creature-pack-animation-routing.mjs';
+import {BRINEBELL_RIGS} from '../src/brinebell-rigs.mjs';
+test('flock walk plants feet, clears the ground and loops on all coats',()=>{
+ const g=game(),ewe=brinebellState(g).sheep[0];
+ ewe.moving=true;
+ assert.equal(creaturePackVisualActor(brinebellSheep(g)[0]).animationAction,'walk');
+ ewe.moving=false;
+ assert.equal(creaturePackVisualActor(brinebellSheep(g)[0]).animationAction,'freeze');
+ for(const key of ['brinebell_sheep','brinebell_shorn_sheep','brinebell_black_sheep']){
+  const model=BRINEBELL_RIGS[key].data,frames=model.clips.walk.length;
+  const sample=i=>poseAt(model,'walk',i);
+  assert.deepEqual(sample(0),sample(frames));
+  for(const side of ['L','R'])for(const leg of ['frontPaw','rearPaw']){
+   const hoof=leg+side;
+   let planted=0,lift=0;
+   for(let i=0;i<frames;i+=.5){
+    const a=sample(i)[hoof],b=sample(i+.5)[hoof];
+    assert.ok(a[2]>=1&&Math.hypot(...b.map((v,k)=>v-a[k]))<2);
+    if(a[2]===1&&b[2]===1&&Math.abs((b[1]-a[1])*38/48+6/frames)<.01)planted++;
+    lift=Math.max(lift,a[2]-1);
+   }
+   assert.ok(planted>=frames&&lift>2.5,hoof);
+  }
+ }
+});
+
+test('Rowan joins an older town once without moving existing villagers or changing saved routes',()=>{
+ const g=game(),t=g.trainTest,state=brinebellState(g);
+ state.actors=state.actors.filter(n=>!n.id.startsWith('brinebell_rowan'));
+ state.version=3;
+ state.actors[0].x+=32;
+ const before=structuredClone(state.actors);
+ t.liveBrinebellRoutes={brinebell_fenna:{nodes:[{x:123,y:456}]}};
+ brinebellState(g);brinebellState(g);
+ assert.deepEqual(state.actors.slice(0,15),before);
+ assert.equal(state.actors.length,17);
+ const n=state.actors.at(-2),spec=BRINEBELL_CAST.find(a=>a.key==='rowan');
+ assert.equal(n.id,spec.id);
+ assert.equal(t.liveBrinebellRoutes.brinebell_fenna.nodes[0].x,123);
+ for(const p of [spec.home,spec.work])assert.equal(brinebellBlocked(t.design,p.x,p.y,8),false);
+ const config=brinebellConfig();config.cast.pop();
+ assert.equal(validateBrinebellConfig(config),false);
+ config.version=2;assert.equal(validateBrinebellConfig(config),true);
+ config.cast.pop();config.version=1;assert.equal(validateBrinebellConfig(config),true);
+ state.version=4;state.actors.pop();
+ const native=brinebellState(g).actors.at(-1);
+ assert.equal(native.id,'brinebell_rowan_native');
+ for(const hour of [6,13,19,23]){
+  g.sky.elapsed=(hour+18)%24*20;
+  const a=brinebellSchedule(g,n),b=brinebellSchedule(g,native);
+  assert.equal(b.y,a.y);assert.equal(b.x-a.x,35);
+  for(const p of [a,b])assert.equal(brinebellBlocked(t.design,p.x,p.y,8),false);
+ }
+});

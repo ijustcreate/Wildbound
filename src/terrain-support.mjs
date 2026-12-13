@@ -7,7 +7,7 @@ export const clearsSmallRock=(actor,elevation=actor?.jumpHeight||0)=>elevation>=
 export const VICTORY_CHEST={x:776,y:905,w:48,h:22,height:20};
 export const supplyChestShape=chest=>({x:chest.x-14,y:chest.y-7,w:28,h:14,height:14});
 export function supplyChestBlocked(g,x,y,radius,elevation,from){
- return (g?.supplyChests||[]).some(chest=>raisedSurfaceBlocked(supplyChestShape(chest),x,y,radius,from,0)&&elevation<supplyChestShape(chest).height);
+ return (g?.supplyChests||[]).some(chest=>!chest.broken&&raisedSurfaceBlocked(supplyChestShape(chest),x,y,radius,from,0)&&elevation<supplyChestShape(chest).height);
 }
 // A falling actor's feet can leave a top before its collision circle clears
 // the side. Let it move out (or slide along), but never deeper into that side.
@@ -49,7 +49,7 @@ export function terrainSupport(g,a,offset=0){
   const feet=a.y+(a.kind?offset:0);
   const chest=VICTORY_CHEST;
   if(g?.victoryChest&&a.x>=chest.x&&a.x<=chest.x+chest.w&&feet>=chest.y&&feet<=chest.y+chest.h)height=Math.max(height,chest.height);
-  for(const prop of g?.supplyChests||[]){const s=supplyChestShape(prop);if(a.x>=s.x&&a.x<=s.x+s.w&&feet>=s.y&&feet<=s.y+s.h)height=Math.max(height,s.height);}
+  for(const prop of g?.supplyChests||[]){if(prop.broken)continue;const s=supplyChestShape(prop);if(a.x>=s.x&&a.x<=s.x+s.w&&feet>=s.y&&feet<=s.y+s.h)height=Math.max(height,s.height);}
   for(const p of g?.mapMode==='boundless'?nearbyScenery(g.scenery||[],a.x,feet,32):g?.scenery||[]){const s=stumpShape(p)||rockSurface(p);if(s&&a.x>=s.x&&a.x<=s.x+s.w&&feet>=s.y&&feet<=s.y+s.h)height=Math.max(height,s.height);}
   return height;
 }
@@ -58,6 +58,6 @@ export function terrainActorDepth(g,a,depth=a.y){
   for(const p of g.mapMode==='boundless'?nearbyScenery(g.scenery||[],a.x,a.y,32):g.scenery||[]){const s=stumpShape(p)||rockSurface(p);if(s&&(a.jumpHeight||a.groundHeight||0)>=s.height&&a.x>=s.x&&a.x<=s.x+s.w&&a.y>=s.y-14&&a.y<=s.y+s.h)depth=Math.max(depth,s.y+s.h+.1);}
   const chest=VICTORY_CHEST;
   if(g.victoryChest&&(a.jumpHeight||a.groundHeight||0)>=chest.height&&a.x>=chest.x&&a.x<=chest.x+chest.w&&a.y>=chest.y&&a.y<=chest.y+chest.h)depth=Math.max(depth,chest.y+chest.h+.1);
-  for(const prop of g.supplyChests||[]){const s=supplyChestShape(prop);if((a.jumpHeight||a.groundHeight||0)>=s.height&&a.x>=s.x&&a.x<=s.x+s.w&&a.y>=s.y&&a.y<=s.y+s.h)depth=Math.max(depth,s.y+s.h+.1);}
+  for(const prop of g.supplyChests||[]){if(prop.broken)continue;const s=supplyChestShape(prop);if((a.jumpHeight||a.groundHeight||0)>=s.height&&a.x>=s.x&&a.x<=s.x+s.w&&a.y>=s.y&&a.y<=s.y+s.h)depth=Math.max(depth,s.y+s.h+.1);}
   return depth;
 }

@@ -1,3 +1,4 @@
+import {sofaSeatCount,HOUSE_SOFA_CUSHION_HEIGHT} from './house-furniture-model.mjs';
 import {houseFurnitureTurn} from './furniture-art.mjs';
 import {sectionBlocked} from './structure-destruction.mjs';
 import {isCharmed} from './succubus-charm.mjs';
@@ -12,19 +13,33 @@ function onFoot(g,p){
   !p.groundHeight&&!p.jumpHeight&&!(p.dashTime>0)&&!(p.stun>0)&&!(p.frozen>0)&&!(p.sleeping>0)&&!isCharmed(p);
 }
 
-const intact=chair=>sectionBlocked(chair,chair.x+chair.w/2,chair.y+chair.h/2,.1);
+// Players stay at their approach point, including in render copies.
+function cushion(chair,p){
+ const x=chair.x+chair.w/2,y=chair.y+chair.h/2;
+ if(chair.kind!=='sofa'&&chair.kind!=='bench')return {x,y,index:0};
+ const [fx,fy]=facing[houseFurnitureTurn(chair)];
+ const length=fx?chair.h:chair.w,count=sofaSeatCount(length),span=(length-18)/count;
+ const along=fx?p.y-chair.y:p.x-chair.x;
+ const index=Math.min(count-1,Math.max(0,Math.floor((along-9)/span)));
+ const offset=9+(index+.5)*span;
+ return {x:fx?x+fx*3:chair.x+offset,y:fy?y+fy*3:chair.y+offset,index};
+}
+function intact(chair,p){
+ const {x,y}=cushion(chair,p);
+ return sectionBlocked(chair,x,y,.1);
+}
 
 export function activeHouseSeat(g,p){
  const record=seats.get(p);
  if(!record)return null;
- if(record.house===g.house&&onFoot(g,p)&&intact(record.chair)&&g.house.furniture.includes(record.chair)&&
+ if(record.house===g.house&&onFoot(g,p)&&intact(record.chair,p)&&(g.house.furniture.includes(record.chair)||g.trainTest?.stationSeats?.includes(record.chair))&&
     Math.hypot(p.x-record.x,p.y-record.y)<2)return record.chair;
  seats.delete(p);
  return null;
 }
 
 export function houseChairApproachable(g,p,chair){
- if(chair.lobbySurface||chair.wallMounted||!intact(chair)||p.ui||!onFoot(g,p))return false;
+ if(chair.lobbySurface||chair.wallMounted||!intact(chair,p)||p.ui||!onFoot(g,p))return false;
  const dx=Math.max(chair.x,Math.min(chair.x+chair.w,p.x))-p.x;
  const dy=Math.max(chair.y,Math.min(chair.y+chair.h,p.y))-p.y;
  const gap=Math.hypot(dx,dy);
@@ -39,12 +54,12 @@ export function houseChairApproachable(g,p,chair){
 }
 
 function occupied(g,p,chair){
- return (g.players||[]).some(other=>other!==p&&activeHouseSeat(g,other)===chair);
+ return (g.players||[]).some(other=>other!==p&&activeHouseSeat(g,other)===chair&&cushion(chair,other).index===cushion(chair,p).index);
 }
 
 export function houseSeatPrompt(g,p,chair){
  if(activeHouseSeat(g,p)===chair)return 'STAND UP';
- return occupied(g,p,chair)?'SEAT OCCUPIED':'SIT ON CHAIR';
+ return occupied(g,p,chair)?'SEAT OCCUPIED':chair.kind==='sofa'?'SIT ON COUCH':chair.kind==='bench'?'SIT ON BENCH':'SIT ON CHAIR';
 }
 
 export function interactHouseSeat(g,p,chair){
@@ -69,11 +84,25 @@ export function tickHouseSeat(g,p,input,use,jump){
 
 export function houseSeatPose(p,chair,size){
  const [faceX,faceY]=facing[houseFurnitureTurn(chair)];
- const cushionHeight=11;
- return {...p,x:chair.x+chair.w/2,y:chair.y+chair.h/2-cushionHeight+TRAIN_SEATED_PELVIS_HEIGHT*size/48,
+ const {x,y}=cushion(chair,p),cushionHeight=chair.kind==='sofa'?HOUSE_SOFA_CUSHION_HEIGHT:11;
+ return {...p,x,y:y-cushionHeight+TRAIN_SEATED_PELVIS_HEIGHT*size/48,
   faceX,faceY,animationAction:'train_sit',moving:false,step:0};
 }
 
 export function houseSeatDepth(chair){
  return chair.y+chair.h+(houseFurnitureTurn(chair)===2?-.1:.1);
+}
+
+export function nearbyStationSeat(g,p){
+ const chairs=g.trainTest?.stationSeats;
+ if(!chairs?.length||p.ui||!onFoot(g,p))return null;
+ const current=activeHouseSeat(g,p);
+ if(current)return chairs.includes(current)?current:null;
+ let best=null,nearest=Infinity;
+ for(const chair of chairs){
+  if(p.x<chair.x-30||p.x>chair.x+chair.w+30||p.y<chair.y-30||p.y>chair.y+chair.h+30)continue;
+  const seat=cushion(chair,p),distance=Math.hypot(p.x-seat.x,p.y-seat.y);
+  if(distance<nearest&&houseChairApproachable(g,p,chair)){best=chair;nearest=distance;}
+ }
+ return best;
 }

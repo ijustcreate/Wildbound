@@ -1,3 +1,4 @@
+import {baldSkull,baldEars,baldFeatures} from './explorer-bald-head.mjs';
 import {humanoidPolygon} from './pixel-shapes.mjs';
 import {skinPalette} from './human-head.mjs';
 import {drawFacialHair,drawNativeHair,facialHairStyle,hairPalette} from './hair-design.mjs';
@@ -11,7 +12,7 @@ const cut=(c,points,color)=>humanoidPolygon(c,points.map(([x,y])=>({x,y})),color
 const closer=(p,id,side)=>p[id+side].depth>=p[id+(side==='L'?'R':'L')].depth-.25;
 const explorerSkin=skin=>skinPalette(skin?.toLowerCase()==='#d9ab76'?'#d1a173':skin);
 const headTiles=new Map();
-function paintHeadTile(c,h,key,paint){
+function paintHeadTile(c,h,key,paint,snap=false){
   if(!c.drawImage||typeof document==='undefined')return paint(c,h);
   let tile=headTiles.get(key);
   if(!tile){
@@ -27,10 +28,21 @@ function paintHeadTile(c,h,key,paint){
   // Separately transformed scanlines leave thin gaps between otherwise flat colors.
   c.save();
   c.imageSmoothingEnabled=false;
+  if(snap&&c.getTransform&&c.setTransform){
+    const m=c.getTransform();
+    const x=m.a*h.x+m.c*h.y+m.e,y=m.b*h.x+m.d*h.y+m.f;
+    // Subpixel walk tilts otherwise move individual details between
+    // adjacent texels. Keep the pivot moving and retain larger rotations.
+    const level=Math.abs(m.b)<.08*Math.abs(m.a)&&Math.abs(m.c)<.08*Math.abs(m.d);
+    const a=level?Math.sign(m.a)*Math.hypot(m.a,m.b):m.a;
+    const scaleY=level?Math.sign(m.d)*Math.hypot(m.c,m.d):m.d;
+    const b=level?0:m.b,skew=level?0:m.c;
+    c.setTransform(a,b,skew,scaleY,Math.round(x)-a*h.x-skew*h.y,Math.round(y)-b*h.x-scaleY*h.y);
+  }
   c.drawImage(tile,h.x-9,h.y-10,18,18);
   c.restore();
 }
-function paintFacialTile(c,p,key,parts,visible,paint){
+function paintFacialTile(c,p,key,parts,visible,paint,snap=false){
   if(!c.drawImage||typeof document==='undefined')return paint(c,p,visible);
   const local=parts.map(id=>[
     Math.round((p[id].x-p.head.x)*2)/2,
@@ -41,7 +53,7 @@ function paintFacialTile(c,p,key,parts,visible,paint){
     const points={head:h};
     parts.forEach((id,i)=>{points[id]={x:h.x+local[i][0],y:h.y+local[i][1]};});
     paint(pen,points,id=>local[parts.indexOf(id)]?.[2]);
-  });
+  },snap);
 }
 
 // Extend a part by a small amount at its attachment so the neighboring
@@ -136,73 +148,118 @@ export function drawTurnaroundBoot(c,foot,toe,near,{leather,bootAnchorOffset=0})
   paintExplorerPart(c,side?'bootProfile':'boot',ramp,top,bottom,extent,side&&reach>0);
 }
 
-// Shared crown and jaw rows for S, SW, W, NW and N. The widths turn
-// around one cheek line. Only the visible nose projects beyond that line.
+// Half-unit scanlines, from crown to chin. The near jaw turns toward
+// the chin while the back of the skull rounds into the nape.
 const skullSpans=[
   [[-4,4],[-7,7],[-9,9],[-10,10],[-11,11],[-11,11],[-11,11],[-11,11],[-11,11],[-11,11],
-   [-11,11],[-11,11],[-11,11],[-11,11],[-11,11],[-10,10],[-10,10],[-9,9],[-8,8],[-6,6]],
-  [[-5,5],[-7,8],[-9,9],[-10,10],[-11,11],[-11,11],[-11,11],[-11,11],[-11,11],[-11,11],
-   [-11,11],[-11,11],[-11,11],[-11,11],[-11,10],[-10,9],[-10,8],[-9,7],[-8,5],[-6,3]],
-  [[-4,6],[-7,8],[-9,10],[-9,11],[-10,11],[-10,12],[-10,12],[-10,12],[-10,12],[-10,12],
-   [-10,12],[-11,12],[-12,11],[-12,10],[-11,9],[-11,8],[-10,6],[-9,5],[-8,3],[-5,2]],
-  [[-4,6],[-7,8],[-9,10],[-10,11],[-11,11],[-11,12],[-11,12],[-11,12],[-11,12],[-11,12],
-   [-11,12],[-11,12],[-11,11],[-11,11],[-11,10],[-10,10],[-10,9],[-9,7],[-8,6],[-5,4]],
-  [[-4,4],[-7,7],[-9,9],[-10,10],[-11,11],[-11,11],[-11,11],[-11,11],[-11,11],[-11,11],
-   [-11,11],[-11,11],[-11,11],[-11,11],[-11,11],[-10,10],[-9,9],[-8,8],[-7,7],[-5,5]],
+   [-11,11],[-11,11],[-11,11],[-11,11],[-11,11],[-10,10],[-9,9],[-8,8],[-7,7],[-5,5],[-4,4]],
+  [[-3,4],[-6,7],[-8,9],[-10,10],[-10,11],[-11,11],[-11,12],[-11,12],[-11,12],[-11,12],
+   [-11,12],[-11,12],[-11,12],[-11,12],[-11,11],[-11,10],[-11,9],[-10,8],[-9,6],[-7,4],[-4,2]],
+  [[-4,5],[-6,8],[-8,10],[-9,11],[-10,11],[-10,12],[-10,12],[-10,12],[-10,12],[-10,12],
+   [-10,12],[-10,12],[-10,12],[-11,12],[-11,12],[-11,11],[-11,10],[-10,9],[-9,7],[-8,5],[-6,3]],
+  [[-4,5],[-7,8],[-9,10],[-10,11],[-11,11],[-11,12],[-11,12],[-11,12],[-11,12],[-11,12],
+   [-11,12],[-11,12],[-11,12],[-11,12],[-11,11],[-11,10],[-10,9],[-10,7],[-9,4],[-7,0]],
+  [[-4,4],[-6,6],[-8,8],[-9,9],[-10,10],[-11,11],[-11,11],[-11,11],[-11,11],[-11,11],
+   [-11,11],[-11,11],[-11,11],[-11,11],[-11,11],[-10,10],[-9,9],[-8,8],[-6,6],[-4,4],[-2,2]],
 ];
-// The open edge continues directly into the cheek.
 const templeEar=[
+  '.kkk.',
+  'bbbbk',
+  'bsbbk',
+  'bbsbk',
+  'bbbbk',
   'bbbk.',
-  'bbbbk',
-  'bsbbk',
-  'bsbbk',
-  'bbbbk',
-  '.bbk.',
+  '.kk..',
+];
+const turnEar=[
+  '..kkk..',
+  '.kbbbk.',
+  'bbbbbbk',
+  'bssbbbk',
+  'bbbbbbk',
+  'bbbbbbk',
+  '.bbbbk.',
+  '..sss..',
+];
+const napeEar=[
+  '.kk.',
+  'kbbk',
+  'kbsb',
+  'kbsb',
+  'kbsb',
+  'kbbb',
+  '.kbk',
+  '..k.',
 ];
 const sideEar=[
-  '..bbb..',
-  '.bbbbbk',
-  '.bsbbbk',
-  'bssbbbk',
-  'bssbbbk',
-  'bbbbbk.',
-  '.bbbb..',
+  '..kkk..',
+  '.kbbbk.',
+  'kbbbbbk',
+  'kbbssbb',
+  'kbsbbbb',
+  'kbbbbbb',
+  '.kbbbb.',
+  '..kkk..',
 ];
 const rearEar=[
-  'bbk.',
-  'bbbk',
-  'bbbk',
-  '.bbk',
+  '.kk.',
+  'sbbk',
+  'sbbk',
+  'sbbk',
+  'sbbk',
+  'sbbk',
+  '.kk.',
 ];
 function paintHeadRows(c,rows,palette,x,y,left,top,mirrored){
+  // The head tile has four pixels per rig unit. Align the whole stamp
+  // once so adjacent runs share opaque edges even at fractional ear fits.
+  const originX=Math.round((x+(mirrored?-left:left))*4)/4;
+  const originY=Math.round((y+top)*4)/4;
   for(const [row,colors] of rows.entries())for(const area of colors.matchAll(/([a-z])\1*/g)){
     const color=palette[area[1]];
     if(!color)continue;
-    const run=area[0].length,start=left+area.index*.5;
+    const run=area[0].length,start=area.index*.5;
     c.fillStyle=color;
-    c.fillRect(x+(mirrored?-start-run*.5:start),y+top+row*.5,run*.5,.5);
+    c.fillRect(originX+(mirrored?-start-run*.5:start),originY+row*.5,run*.5,.5);
   }
 }
 function paintTurnaroundSkull(c,h,d,skin,face){
   const view=d<=4?d:8-d,mirrored=d>4,t=explorerSkin(skin);
   const jaw=face==='brinebell_broad'?1.11:face==='brinebell_high'?.91:face==='brinebell_soft'?.96:1;
   const rows=skullSpans[view];
-  for(const [i,[a,b]] of rows.entries()){
-    const y=-5.5+i*.5,fit=1+(jaw-1)*Math.max(0,y/4.2);
-    const left=Math.round((mirrored?-b:a)*fit)*.5,right=Math.round((mirrored?-a:b)*fit)*.5;
+  if(view>=3){
+    // A short neck sits behind the jaw and meets the jacket collar.
     c.fillStyle=t.ink;
-    c.fillRect(h.x+left,h.y+y,right-left,.5);
-    if(i&&i<rows.length-1){
-      c.fillStyle=t.base;
-      c.fillRect(h.x+left+.5,h.y+y,right-left-1,.5);
-    }
+    c.fillRect(h.x-2,h.y+2.5,4,2.75);
+    c.fillStyle=mixGearColor(t.base,t.shadow,.65);
+    c.fillRect(h.x-1.5,h.y+3,3,2);
+  }
+  // Interpolate the contour on the same quarter-unit grid as the head
+  // tile, keeping the outline continuous around the crown and chin.
+  const spans=[];
+  for(let i=0;i<rows.length*2-1;i++){
+    const row=rows[i>>1],next=rows[(i+1)>>1];
+    const y=-5.5+i*.25,fit=1+(jaw-1)*Math.max(0,y/4.2);
+    const a=Math.round((row[0]+next[0])*fit),b=Math.round((row[1]+next[1])*fit);
+    spans.push(mirrored?[-b,-a]:[a,b]);
+  }
+  for(const [i,[left,right]] of spans.entries()){
+    const y=h.y-5.5+i*.25;
+    c.fillStyle=t.ink;
+    c.fillRect(h.x+left*.25,y,(right-left)*.25,.25);
+    if(i<2||i>=spans.length-2)continue;
+    const start=Math.max(left+2,spans[i-2][0],spans[i+2][0]);
+    const end=Math.min(right-2,spans[i-2][1],spans[i+2][1]);
+    c.fillStyle=t.base;
+    c.fillRect(h.x+start*.25,y,(end-start)*.25,.25);
   }
 }
 function paintCropTrace(c,h,d,palette){
   const reflected=d>=6,view=reflected?8-d:d;
   paintHeadRows(c,EXPLORER_CROP_TRACE[view],palette,h.x,h.y,-7.5,-7.5,reflected);
 }
-export function drawTurnaroundSkull(c,h,d,skin,face,referenceCrop=false){
+export function drawTurnaroundSkull(c,h,d,skin,face,referenceCrop=false,bald=false){
+  if(bald)return paintHeadTile(c,h,JSON.stringify(['bald-skull',d,skin]),(pen,origin)=>baldSkull(pen,origin,d,explorerSkin(skin)),true);
   paintHeadTile(c,h,JSON.stringify(['skull',d,skin,face,referenceCrop]),(pen,origin)=>{
     if(referenceCrop){
       const t=explorerSkin(skin);
@@ -217,24 +274,27 @@ function paintTurnaroundEars(c,p,d,skin,visible,face){
     if(!visible(id))continue;
     const ear=p[id],sign=(side==='L'?-1:1)*(d>=3&&d<=5?-1:1);
     const fromCenter=ear.x-p.head.x,back=d>=3&&d<=5,front=d===0;
-    const inset=back?.4:front?.65:0;
-    const x=ear.x+[0,.48,1.87,-.14,0,.14,-1.87,-.48][d]-Math.sign(fromCenter)*inset;
-    const y=ear.y+(back?1.14:.46);
+    const inset=d===4?-.48:front?-.18:0;
+    const x=ear.x+[0,.28,1.7,.42,0,-.42,-1.7,-.28][d]-Math.sign(fromCenter)*inset;
+    const profile=d===2||d===6;
+    const y=ear.y+(back?-.08:front?.42:profile?.4:-.55);
     const at=(dx,dy)=>[x+dx*sign,y+dy];
     if(face==='elf'){
       cut(c,[at(-.73,-.6),at(.59,-.7),at(2.38,-1.58),at(1.78,.31),at(.83,1.04),at(-.52,1.02)],tones.ink);
       cut(c,[at(-.51,-.29),at(.48,-.32),at(1.83,-1.13),at(1.45,.16),at(.72,.71),at(-.3,.67)],tones.base);
       continue;
     }
-    const palette={k:mixGearColor(tones.ink,tones.base,.25),b:tones.base,s:mixGearColor(tones.base,'#9d5b43',.39)};
-    const profile=d===2||d===6;
-    const rows=profile?sideEar:back?rearEar:templeEar;
-    paintHeadRows(c,rows,palette,x,y,profile?-1.76:-.95,profile?-1.43:-1.24,profile?d===6:sign<0);
+    const palette={k:mixGearColor(tones.ink,tones.base,.12),b:tones.base,s:mixGearColor(tones.base,'#89482e',.58)};
+    const rows=profile?sideEar:d===4?rearEar:back?napeEar:front?templeEar:turnEar;
+    const left=back&&d!==4?-1:front||d===4?-.95:-1.75;
+    paintHeadRows(c,rows,palette,x,y,left,profile?-1.43:-1.48,profile?d===2:sign<0);
 
   }
 }
 const earIds=['earL','earR'];
-export function drawTurnaroundEars(c,p,d,skin,visible,face){
+export function drawTurnaroundEars(c,p,d,skin,visible,face,bald=false){
+  if(bald)return paintFacialTile(c,p,['bald-ears',d,skin],earIds,visible,
+    (pen,points,isVisible)=>baldEars(pen,points,d,explorerSkin(skin),isVisible),true);
   paintFacialTile(c,p,['ears',d,skin,face],earIds,visible,
     (pen,points,isVisible)=>paintTurnaroundEars(pen,points,d,skin,isVisible,face));
 }
@@ -258,47 +318,91 @@ export function explorerEyeBounds(p,d,look,id){
   const far=id===(d<4?'eyeL':'eyeR'),eye=p[id];
   const high=look.face==='brinebell_high',broad=look.face==='brinebell_broad';
   const traced=look.referenceCrop&&!front,mirror=d<4?1:-1;
-  let w=profile||(!front&&far)?1.25:1.5;
+  const diagonal=!front&&!profile&&!traced;
+  let w=diagonal?(far?1:1.25):profile||(!front&&far)?1.25:1.5;
   if(traced&&far&&!profile)w=1;
-  const x=eye.x-w/2+(traced?(profile?.65:far?.55:1.5)*mirror:0);
-  const y=eye.y-(front?.47:profile?.38:far?.4:1.42)-(high?.35:0)+(traced?(profile?1.75:far?.5:1):0);
+  // Pull the profile eye away from the silhouette and foreshorten the far eye.
+  const offset=traced?(profile?.65:far?.55:1.5):diagonal?(far?.34:-.25):profile?.38:0;
+  const x=eye.x-w/2+offset*mirror;
+  const y=eye.y-(diagonal?(far?.64:1.14):front?.47:profile?.38:far?.4:1.42)-(high?.35:0)+(traced?(profile?1.75:far?.5:1):0);
   return {x,y,w:broad?w+.25:w};
 }
 
-function paintTurnaroundFace(c,p,d,look,visible){
-  if(d>=3&&d<=5)return;
+function paintTurnaroundFace(c,p,d,look,visible,bald){
   const front=d===0,profile=d===2||d===6;
   const stamp=(x,y,w,h,color)=>{
     c.fillStyle=color;
     c.fillRect(Math.round(x*4)/4,Math.round(y*4)/4,Math.round(w*4)/4,Math.round(h*4)/4);
   };
   const tones=explorerSkin(look.skin);
+  if(bald){
+    baldFeatures(c,p,d,tones,visible,look,mixGearColor(look.hairColor||'#593923',tones.base,.23));
+    if(d===3||d===5)return;
+  }else{
+    paintStandardFeatures(c,p,d,look,visible,tones,stamp,front,profile);
+  }
+  const turn=d===0?0:d<4?-1:1;
+  paintFaceDetails(c,p,d,look,tones,stamp,front,profile,turn);
+}
+
+function paintStandardFeatures(c,p,d,look,visible,tones,stamp,front,profile){
+  if(d===3||d===5){
+    // Only the outermost edge of the brow and nose clears the cheek.
+    const edge=p.head.x+(d===3?-5.5:5.5);
+    stamp(edge-(d===3?.5:.25),p.head.y-1.25,.75,.5,tones.brow);
+    if(visible('nose')){
+      stamp(edge-(d===3?.75:.25),p.head.y+.25,1,1.25,tones.ink);
+      stamp(edge-(d===3?.5:.25),p.head.y+.5,.75,.75,tones.base);
+    }
+    return;
+  }
   for(const side of ['L','R']){
     const id='eye'+side;
     if(!visible(id))continue;
     const {x,y,w}=explorerEyeBounds(p,d,look,id);
     const lash='#281818',brow=mixGearColor(look.hairColor||'#593923',tones.base,.23);
-    stamp(x+.25,y-.65,w-.5,.25,brow);
+    stamp(x,y-1.15,w,.5,brow);
     if(look.eyesClosed){stamp(x,y+.5,w,.5,lash);continue;}
-    stamp(x,y,w,2,lash);
-    stamp(x+.25,y+2,w-.5,.25,lash);
+    const far=!front&&!profile&&id===(d===1?'eyeL':'eyeR');
+    stamp(x,y,w,far&&!look.referenceCrop?1.65:2,lash);
+    if(look.referenceCrop)stamp(x+.25,y+2,w-.5,.25,lash);
     if(look.eyeColor)stamp(x+.25,y+.75,w-.5,1,look.eyeColor);
-    stamp(x+.25,y+.5,.5,.5,'#f2eee4');
+    stamp(x+(profile?.5:.25),y+.5,.5,.5,'#f2eee4');
   }
   const turn=d===0?0:d<4?-1:1;
+  if(visible('nose')){
+    const x=p.nose.x+(front||profile?0:look.referenceCrop?-turn*.95:turn*.22);
+    const y=p.nose.y-(profile?1.35:front?1.3:.92);
+    const shade=mixGearColor(tones.base,'#874a35',.48);
+    const light=mixGearColor(tones.base,'#ffdfad',.45);
+    if(profile){
+      const left=turn<0?x-1.25:x-.5;
+      stamp(left,y-.5,1.75,2,tones.ink);
+      stamp(left+(turn<0?.5:0),y,1.25,1,tones.base);
+      stamp(left+.5,y+1,.75,.25,shade);
+    }else{
+      stamp(x-.5,y-.5,1,1,light);
+      stamp(x-.5,y+.5,1,.25,shade);
+      stamp(x+(turn<0?-.75:.5),y,.25,.5,shade);
+    }
+  }
   if(visible('mouth')){
     const x=p.mouth.x-(look.referenceCrop&&!front&&!profile?turn*.85:0);
     const y=Math.min(p.mouth.y-.25,p.head.y+3);
     const smile=mixGearColor(tones.base,'#563023',.46);
-    if(profile)stamp(x-.25,y,.5,.25,smile);
+    if(profile)stamp(x-.5-turn*.25,y,1,.5,smile);
     else{
       // The concept's raised end pixels sit just outside the flat center.
-      const halfBar=front?.75:.625;
+      const halfBar=front?.75:.5;
       stamp(x-halfBar,y,halfBar*2,.5,smile);
-      stamp(x-halfBar-.5,y-.25,.5,.25,smile);
-      stamp(x+halfBar,y-.25,.5,.25,smile);
+      stamp(x-halfBar-.5,y-(front?.5:.25),.5,.5,smile);
+      stamp(x+halfBar,y-(front?.5:.25),.5,.5,smile);
     }
   }
+}
+
+function paintFaceDetails(c,p,d,look,tones,stamp,front,profile,turn){
+  if(d===3||d===5)return;
   const cheeks=front?[-3.5,2.65]:profile?[turn*3-.35]:[turn*3-.4,-turn*2.8-.4];
   const {x:headX,y:headY}=p.head;
   const marks=look.face;
@@ -328,9 +432,9 @@ function paintTurnaroundFace(c,p,d,look,visible){
   }
   drawFacialHair(c,p.head,look,d);
 }
-const faceIds=['eyeL','eyeR','mouth'];
-export function drawTurnaroundFace(c,p,d,look,visible){
-  if(d>=3&&d<=5)return;
-  const key=['face',d,look.skin,look.face,look.hairColor,look.eyeColor,look.eyesClosed,look.facialHair,look.facialHairColor,look.referenceCrop];
-  paintFacialTile(c,p,key,faceIds,visible,(pen,points,isVisible)=>paintTurnaroundFace(pen,points,d,look,isVisible));
+const faceIds=['eyeL','eyeR','nose','mouth'];
+export function drawTurnaroundFace(c,p,d,look,visible,bald=false){
+  if(d===4||look.referenceCrop&&(d===3||d===5))return;
+  const key=['face',bald,d,look.skin,look.face,look.hairColor,look.eyeColor,look.eyesClosed,look.facialHair,look.facialHairColor,look.referenceCrop];
+  paintFacialTile(c,p,key,faceIds,visible,(pen,points,isVisible)=>paintTurnaroundFace(pen,points,d,look,isVisible,bald),bald);
 }

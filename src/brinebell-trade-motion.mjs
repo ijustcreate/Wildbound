@@ -1,5 +1,7 @@
 // All coordinates are grip targets on the same skeleton used by the explorer.
 const actions={
+ rowan_native:['watch_tide',[-7,0,14],[7,0,14]],
+ rowan:['watch_tide',[-7,0,14],[7,0,14]],
  fenna:['carry_basket',[-4,4,20],[4,4,20]],siv:['carry_basket',[-4,4,20],[4,4,20]],
  pell:['balance_tray',[-5,5,20],[5,5,20]],iri:['sort_lavender',[-3,5,21],[3,5,23]],
  orra:['walk_with_cane',[-5,0,17],[6,4,18]],jory:['cradle_violin',[-3,5,25],[5,3,20]],

@@ -1,3 +1,4 @@
+import {brinebellBuildings,brinebellClearing} from './brinebell-layout.mjs';
 import {vegetationBlocked} from './house-surfaces.mjs';
 import {forestHash,forestNoise,routeDistance,clearingDistance} from './forest-landscape.mjs';
 import {nearbyScenery} from './performance.mjs';
@@ -228,13 +229,22 @@ export function igniteTallGrassAt(g,x,y,{trail=false}={}){
 
 export function strikeTallGrass(g,p,range,{blade=false,fire=false,onContact}={}){
  const faceX=p.faceX??0,faceY=p.faceY??1,length=Math.hypot(faceX,faceY)||1,fx=faceX/length,fy=faceY/length;
- const target=nearbyScenery(g.scenery||[],p.x+fx*range*.5,p.y+fy*range*.5,range).filter(s=>s.kind==='tall_grass'&&!s.cut).map(s=>({s,y:s.rootY??s.y+s.size*.4}))
+ const candidates=nearbyScenery(g.scenery||[],p.x+fx*range*.5,p.y+fy*range*.5,range).filter(s=>s.kind==='tall_grass'&&!s.cut);
+ const t=g.trainTest,d=t?.design;
+ if(blade&&d?.wildLands&&!d.activeRoom&&!t.activeTwilightReality&&(d.liveEditPlacements||brinebellClearing(p.x,p.y))){
+  for(const house of brinebellBuildings(d))for(const s of house.trees){
+   if(s.harborPlant&&!s.depleted&&!t.cutHarborPlants?.[s.id]&&Math.abs(s.x-p.x)<range+14&&
+      ['tall_grass','tide_lavender','amber_bellflower','shell_poppy'].includes(s.kind))candidates.push(s);
+  }
+ }
+ const target=candidates.map(s=>({s,y:s.rootY??s.y+s.size*.4}))
   .filter(({s,y})=>{const dx=s.x-p.x,dy=y-(p.y+14),d=Math.hypot(dx,dy);return d<range+14&&d>0&&(dx*fx+dy*fy)/(d)>=Math.cos(Math.PI/4);})
   .sort((a,b)=>Math.hypot(a.s.x-p.x,a.y-p.y)-Math.hypot(b.s.x-p.x,b.y-p.y))[0]?.s;
  if(!target)return false;
- if(fire){burnTallGrass(target);onContact?.(target);return true;}
+ if(fire&&!target.harborPlant){burnTallGrass(target);onContact?.(target);return true;}
  if(!blade)return false;
- target.cut=true;target.grassCutAt=g.time;
+ if(target.harborPlant)(t.cutHarborPlants??={})[target.id]=true;
+ else {target.cut=true;target.grassCutAt=g.time;}
  g.environmentParticles||=[];
  for(let i=0;i<4;i++)g.environmentParticles.push({x:target.x+(forestHash(target.x+i,target.y)-.5)*14,y:(target.rootY??target.y)+forestHash(target.y,i)*5,life:.28,kind:'tall_grass'});
  return true;

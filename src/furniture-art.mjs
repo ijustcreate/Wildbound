@@ -68,10 +68,10 @@ function furnitureLayersInsideSections(layers,f,{turn,scaleX,scaleY}){
 
 function furnitureModel(f,{w,d}){
   const opened=(f.kind==='chest'||f.kind==='wrapped_gift')&&!!f.opened;
-  const key=[f.kind,w,d,opened].join('/');
+  const key=[f.kind,w,d,opened,f.rugPattern].join('/');
   if(!models.has(key)){
     if(models.size>=96)models.delete(models.keys().next().value);
-    models.set(key,houseFurnitureModel(f.kind,w,d,opened));
+    models.set(key,houseFurnitureModel(f.kind,w,d,opened,f.rugPattern));
   }
   return models.get(key);
 }
@@ -98,7 +98,16 @@ export function drawRefinedFurniture(c,f){
 }
 
 export function drawFurnitureContact(c,f){
-  if(f.destroyed||['rug','plant','ceiling_light'].includes(f.kind))return;
+  if(f.destroyed||['rug','ceiling_light'].includes(f.kind))return;
+  if(f.kind==='plant'){
+    const r=Math.min(f.w,f.h)*.34;
+    c.save();c.translate(f.x+f.w/2,f.y+f.h/2);
+    c.fillStyle='#14252a55';c.beginPath();
+    for(const [x,y,w,h] of [[0,1,.86,.56],[.68,.32,.72,.35],[1.25,.48,.46,.34],[1.58,.15,.36,.23],[1.76,.55,.53,.3],[1.37,.88,.42,.22]]){
+      c.moveTo((x+w)*r,y*r);c.ellipse(x*r,y*r,w*r,h*r,0,0,Math.PI*2);
+    }
+    c.fill();c.restore();return;
+  }
   c.save();
   if(f.intactFurnitureSections){
     c.beginPath();

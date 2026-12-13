@@ -1,4 +1,4 @@
-import {openWorldChest} from './world-chest.mjs';
+import {supplyLoot,openWorldChest} from './world-chest.mjs';
 import {emitGameplayFx} from './gameplay-fx.mjs';
 import {dropIceRecipe} from './ice-crafting.mjs';
 import {drawStarterChest} from './starter-chest.mjs';
@@ -55,7 +55,7 @@ export function openSupplyChest(g,p){
   const dx=Math.abs(p.faceX||0)>=Math.abs(p.faceY||0)?Math.sign(p.faceX||1):0,dy=dx?0:Math.sign(p.faceY||1);
   p.x+=dx*26;p.y+=dy*26;p.groundHeight=0;p.jumpHeight=0;p.jumpVelocity=0;
  }
- if(!chest.loot)chest.loot=chest.opened?[]:[{type:'empty_jar',qty:1},{type:'potion',qty:chest.potions||1},...(chest.reward?[{type:chest.reward,qty:1}]:[])];
+ supplyLoot(chest);
  chest.opened=true;
  emitGameplayFx(g,'chest',chest);
  openWorldChest(g,p,{kind:'supply',index:g.supplyChests.indexOf(chest)},chest.name||'Supply chest');

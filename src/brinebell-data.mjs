@@ -1,5 +1,5 @@
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
-import {brinebellSite,BRINEBELL_GATE,BRINEBELL_DOCKS} from './brinebell-layout.mjs';
+import {surveyPoint,brinebellSite,BRINEBELL_GATE,BRINEBELL_DOCKS} from './brinebell-layout.mjs';
 
 // Palette and clothing follow the three approved Brinebell concept lineups.
 const people=[
@@ -18,14 +18,22 @@ const people=[
  ['tam','Tam Arlo','Ferryman','ferry','#bf8b66','shag','#a05a30','#4d667d','#5c554a','oar'],
  ['pip','Pip Rill','Shepherd','croft','#d3a37b','waves','#74442a','#c1b38f','#7d7956','crook'],
  ['siv','Siv Vale','Marsh forager','marsh','#b18a62','marsh_sweep','#352f2b','#637447','#62523c','reeds'],
+ ['rowan','Rowan Tide','Harbor chartmaker','inn','#f6c8bf','shag','#8fa19a','#998268','#312933',null],
+ ['rowan_native','Rowan Tide (Wildbound)','Harbor chartmaker','inn','#f6c8bf','shag','#8fa19a','#998268','#312933',null],
 ];
 export const BRINEBELL_CAST=people.map(([key,name,title,site,skin,hair,hairColor,shirt,pants,prop])=>{
   const home=brinebellSite(site);
-  return {id:'brinebell_'+key,key,name,title,site,prop,home:{x:home.x,y:home.y-55},work:key==='pip'?{x:BRINEBELL_GATE.x,y:BRINEBELL_GATE.y+18}:key==='tam'?{x:BRINEBELL_DOCKS[0].x+30,y:BRINEBELL_DOCKS[0].y-14}:{x:home.x+25,y:home.y+36},
+  const chartmaker=key==='rowan'||key==='rowan_native',offset=key==='rowan'?0:35;
+  const work=chartmaker?surveyPoint(key==='rowan'?514:526,276):
+    key==='pip'?{x:BRINEBELL_GATE.x,y:BRINEBELL_GATE.y+18}:
+    key==='tam'?{x:BRINEBELL_DOCKS[0].x+30,y:BRINEBELL_DOCKS[0].y-14}:{x:home.x+25,y:home.y+36};
+  return {id:'brinebell_'+key,key,name,title,site,prop,
+    home:chartmaker?{x:home.x+10+offset,y:home.y-75}:{x:home.x,y:home.y-55},
+    work,
     appearance:{...DEFAULT_APPEARANCE,skin,hair,hairColor,shirt,pants,shoes:'#4a3a2c',
       build:['pell','dessa','bram','veska'].includes(key)?'broad':'slim',face:['bram','tam','tavin'].includes(key)?'brinebell_broad':['orra','iri','nella','ena'].includes(key)?'brinebell_high':'brinebell_soft',
       facialHair:['tam','bram','tavin'].includes(key)?'fullbeard':'none',facialHairColor:hairColor},
-    scale:key==='bram'?1.12:key==='pip'?.93:1,
+    scale:key==='bram'?1.12:key==='rowan'?.89:key==='pip'?.93:1,
   };
 });
 export const BRINEBELL_ITEMS={
@@ -53,12 +61,14 @@ export const BRINEBELL_ERRANDS={
 };
 
 export const BRINEBELL_SETTINGS={woolDays:3,followSeconds:180};
-export function brinebellConfig(){return structuredClone({version:1,cast:BRINEBELL_CAST,errands:BRINEBELL_ERRANDS,settings:BRINEBELL_SETTINGS});}
+export function brinebellConfig(){return structuredClone({version:3,cast:BRINEBELL_CAST,errands:BRINEBELL_ERRANDS,settings:BRINEBELL_SETTINGS});}
 export function validateBrinebellConfig(c){
-  return c?.version===1&&c.cast?.length===15&&c.cast.every(n=>BRINEBELL_CAST.some(a=>a.id===n.id)&&
+  const count=c?.version===1?15:c?.version===2?16:c?.version===3?BRINEBELL_CAST.length:0;
+  return count>0&&c.cast?.length===count&&
+    c.cast.every(n=>BRINEBELL_CAST.some((a,i)=>i<count&&a.id===n.id)&&
     typeof n.name==='string'&&n.name.length>0&&n.name.length<80&&Number.isFinite(n.work?.x+n.work?.y+n.home?.x+n.home?.y)&&
     ['skin','hairColor','shirt','pants','shoes'].every(k=>/^#[0-9a-f]{6}$/i.test(n.appearance?.[k])))&&
-    new Set(c.cast.map(n=>n.id)).size===15&&c.settings?.woolDays>=1&&c.settings.woolDays<=30&&
+    new Set(c.cast.map(n=>n.id)).size===c.cast.length&&c.settings?.woolDays>=1&&c.settings.woolDays<=30&&
     c.settings.followSeconds>=30&&c.settings.followSeconds<=900&&c.errands&&
     Object.keys(c.errands).length===Object.keys(BRINEBELL_ERRANDS).length&&Object.entries(c.errands).every(([key,q])=>
       Object.hasOwn(BRINEBELL_ERRANDS,key)&&typeof q.name==='string'&&typeof q.text==='string'&&typeof q.reward==='string'&&

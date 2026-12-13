@@ -427,9 +427,9 @@ app.whenReady().then(async () => {
     assert.ok(restored.type === 0 || restored.opening, 'closed portal must restore the ordinary window');
     const readBackdrop = () => window.webContents.executeJavaScript('desktop.nothingDesktop.backdrop()');
     const backdrop = await readBackdrop();
-    assert.deepEqual(backdrop.bounds, window.getContentBounds());
+    assert.ok(backdrop.bounds.width >= screen.getPrimaryDisplay().bounds.width);
     assert.ok(backdrop.width > 0 && backdrop.height > 0);
-    const texels = Buffer.from(backdrop.data, 'base64');
+    const texels = Buffer.from(backdrop.data);
     assert.equal(texels.length, backdrop.width * backdrop.height * 4);
     assert.deepEqual([...texels.subarray(0, 4)], [132, 91, 45, 255], 'Wallpaper data is sampled as RGBA');
     assert.deepEqual(await readBackdrop(), backdrop, 'Matching content bounds reuse the backdrop');
@@ -437,13 +437,12 @@ app.whenReady().then(async () => {
     window.setBounds({ ...oldFrame, x: oldFrame.x + 11, width: oldFrame.width - 60 });
     await poll();
     const movedBackdrop = await readBackdrop();
-    assert.deepEqual(movedBackdrop.bounds, window.getContentBounds());
-    assert.notDeepEqual(movedBackdrop.bounds, backdrop.bounds, 'Changed bounds invalidate the cached projection');
+    assert.deepEqual(movedBackdrop, backdrop, 'Moving reuses the same display texture');
     assert.equal(wallpaperLoads, 1, 'Repositioning samples the same local wallpaper');
     assert.equal(BrowserWindow.getAllWindows().length, 1, 'The wallpaper does not add a separate backdrop window');
     const composedScreen = await verifyVisibleOpening(window, setAperture);
     process.stdout.write(JSON.stringify({ failed: 0, mute: window.webContents.isAudioMuted(), displays: geometry.displays.length, composedScreen,
-      shaped, tall, donut, protectedHud, restored, backdrop: { rgba: true, cached: true, projectionUpdated: true, separateWindow: false } }) + '\n', () => app.exit(0));
+      shaped, tall, donut, protectedHud, restored, backdrop: { rgba: true, cached: true, textureReused: true, separateWindow: false } }) + '\n', () => app.exit(0));
   } catch (error) {
     console.error(error.stack);
     app.exit(1);

@@ -1,3 +1,4 @@
+import {startDig,tickDig} from './digging.mjs';
 import {tickPartyResurrections} from './resurrection.mjs';
 import {cameraParty} from './camera-party.mjs';
 import {heightReach} from './player-height.mjs';
@@ -9,7 +10,7 @@ import {maintainEnemyGroupCombat,requestEnemyGroupTurn} from './enemy-group-comb
 import {tickSpeciesCombat} from './enemy-species-combat.mjs';
 import {reedShark} from './reed-shark-data.mjs';
 import {tickReedShark} from './reed-shark-encounters.mjs';
-import {tickWildBiomeLeash,wildBiomeTargets} from './wild-biome-spawns.mjs';
+import {tickWildBiomeLeash,tickWildSkirmish,wildBiomeTargets} from './wild-biome-spawns.mjs';
 import {tickWildSlimeBoss,wildSlimeTargets} from './wild-slime-boss-combat.mjs';
 import {voidMoonveilKill} from './void-moonveil-quest.mjs';
 import {settleRuneboundCatDeath,tickRuneboundCat} from './wild-runic-sanctuary.mjs';
@@ -44,7 +45,7 @@ import {BONE_CARVER_EVENT,spawnBoneCarver} from './bone-carver.mjs';
 import {broomDashCooldownMultiplier,broomDashCooldownReduction,broomFlightSpeed,isAstralSteed,tickBroomFlight} from './broom-mount.mjs';
 import {vehicleRollsOver} from './vehicle-ground.mjs';
 import {DRAGON_EVENTS,dragonBreath} from './dragon-events.mjs';
-import {swordLoadout,swordTiming,swordStep,swordChargeReach,swordChargeWidth,swordDashContact,tickSwordDash} from './sword-feel.mjs';
+import {swordLoadout,swordTiming,swordChargeReach,swordChargeWidth,swordDashContact,tickSwordDash} from './sword-feel.mjs';
 import {REALMS,realmVoidBlocked,realmSafeSpawn,realmEventContext} from './realm-world.mjs';
 import {REALM_EVENTS,startRealmEvent,seedRealmLife} from './realm-life.mjs';
 import {SHORE_GOBLIN_EVENT,tickShoreGoblin} from './shore-goblin-ai.mjs';
@@ -812,7 +813,7 @@ export class Game {
       dy *= 0.45;
     }
     const ground = actor.kind==='scooby_doo'&&actor.underBridge&&actor.swimming?'water':waterAt(this, actor.x, actor.y + collisionOffset(this,collider));
-    const canSwim=this.players.includes(actor)||actor.heroFollower===true||!!reedShark(actor.kind)||['snake','anaconda','oathless_captain','river_otter','scooby_doo'].includes(actor.kind)||actor.villagerId==='april';
+    const canSwim=this.players.includes(actor)||actor.heroFollower===true||!!reedShark(actor.kind)||['snake','anaconda','shore_goblin','oathless_captain','river_otter','scooby_doo'].includes(actor.kind)||actor.villagerId==='april';
     const crossesWater=canSwim||actor.holidayReindeer;
     const frosted=reindeerFrostAt(this.trainTest||this,actor.x,actor.y);
     if(canSwim&&groundedForTerrain&&ground==='water'&&!frosted){dx*=.58;dy*=.58;}
@@ -850,7 +851,7 @@ export class Game {
     else actor.sink = Math.max(0, (actor.sink || 0) - 0.2);
     }
     actor.moving = moved > 0.01;
-    if(['snake','anaconda','oathless_captain','river_otter'].includes(actor.kind)||actor.villagerId==='april')actor.swimming=waterAt(this,actor.x,actor.y)==='water';
+    if(['snake','anaconda','shore_goblin','oathless_captain','river_otter'].includes(actor.kind)||actor.villagerId==='april')actor.swimming=waterAt(this,actor.x,actor.y)==='water';
     actor.step = (actor.step || 0) + moved * 0.13;
     if(actor.kind==='slime'&&groundedForTerrain&&moved>.01){
       const spacing=7,prior=(actor.oozeTrailDistance||0)%spacing;
@@ -1094,8 +1095,9 @@ export class Game {
     // Controlled companions always use their own attack logic. The displaced
     // hero's equipment and position must not leak into damage, harvest, or FX.
     if(follower&&startFollowerAttack(this,p,follower,charge))return true;
+    if(!isCharmed(p)&&p.equipment?.hand1==='shovel')return startDig(this,p);
     if(!isCharmed(p)&&(catchMarshFirefly(this,p)||catchGraveyardCritter(this,p)||catchCritter(this,p)))return true;
-    if(inDeepWater(this,p)&&!(p.jumpHeight>0)){p.charge=0;return false;}
+    if(inDeepWater(this,p)&&(!p.swimming||p.diveDepth>.12)&&!(p.jumpHeight>0)){p.charge=0;return false;}
     activateEnergyBlade(this,p);
     if(!isCharmed(p))startleGraveyardCats(this,p);
     const glaiveSlot=equippedGlaiveSlot(p);
@@ -1154,7 +1156,7 @@ export class Game {
         p.swordDash={originX:p.x,originY:p.y,x:p.faceX,y:p.faceY,length:swordPreview.length,power:p.swordReleasePower,travelled:0,hits:new Set(),hand1:p.equipment.hand1,hand2:p.equipment.hand2};
       }
       p.swordStrike={charge,combo:{...combo},hand1:p.equipment.hand1,hand2:p.equipment.hand2};
-      p.swordFacing={x:p.faceX,y:p.faceY};p.swordHitPause=0;p.swordPrevious=0;
+      p.swordFacing={x:p.faceX,y:p.faceY};p.swordHitPause=0;
       return true;
     }
     return this.resolveMelee(p,charge,combo);
@@ -1198,7 +1200,7 @@ export class Game {
     const playHit=!isCharmed(p)&&hitPlayground(this,p,spin?96:melee.range,spin);
     const toyHit=!isCharmed(p)&&hitToyTrain(this,p,spin?96:melee.range);
     const structureWeapon=!isCharmed(p)&&[p.equipment.hand1,p.equipment.hand2].some(id=>itemKind(id)==='sword');
-    const hedgeHit=!isCharmed(p)&&blade&&damageOverlookMelee(this,p,damage,spin?96:melee.range,spin);
+    const hedgeHit=!isCharmed(p)&&(blade||flame)&&damageOverlookMelee(this,p,damage,spin?96:melee.range,spin,flame);
     const structureHit=hedgeHit||!isCharmed(p)&&(damageSupplyChestMelee(this,p,damage,spin?96:melee.range,spin)||structureWeapon&&damageStructureMelee(this,p,damage,spin?96:melee.range,spin));
     stickHit=grassHit||!isCharmed(p)&&(hitHogsmeadeDoor(this,p,damage,melee.range)||harvestNocturneGravestone(this,p,damage,melee.range)||harvestNativeGravestone(this,p,damage,melee.range)||harvestGravestone(this,p,damage,melee.range)||harvest(this, p, damage, melee.range, s=>{applyTorchHit(this,p,s);onFlamingHarvest(this,p,s);energyContact?.(s);}));
     if(!isCharmed(p)&&ringBell(this,p,(spin?96:melee.range)+12,true,spin))stickHit=true;
@@ -1404,9 +1406,6 @@ export class Game {
     p.rolls++;
     alanRollResolved(this);
 
-    this.message(
-      p.name + " rolled " + r.total + " · trail " + p.progress + "/" + FINISH,
-    );
     if(p.progress>=FINISH){
       r.centerLanding=true;
       this.message(p.name+' reached the center. Hold E / Xbox Y / Switch X beside the board to call WILDBOUND!');
@@ -1741,10 +1740,10 @@ export class Game {
       p.parry=Math.max(0,(p.parry||0)-dt);
       p.guardWardTime=Math.max(0,(p.guardWardTime||0)-dt);
       const swordPause=Math.min(dt,p.swordHitPause||0);p.swordHitPause=Math.max(0,(p.swordHitPause||0)-dt);
-      p.swordPrevious=1-(p.attack||0)/(p.attackDuration||.34);
       p.attack = Math.max(0, p.attack - (dt-swordPause));
+      if(p.digTarget)tickDig(this,p);
       if(!p.attack&&!p.swordStrike)delete p.swordFacing;
-      if(p.swordStrike&&p.attack===0&&!p.swordDash){const strike=p.swordStrike;delete p.swordStrike;if(p.hp>0&&!p.room&&!p.ui&&!p.consumeInput&&!p.stun&&!p.frozen&&!p.sleeping&&!p.dashTime&&!p.swimming&&strike.hand1===p.equipment.hand1&&strike.hand2===p.equipment.hand2)this.resolveMelee(p,strike.charge,strike.combo);}
+      if(p.swordStrike&&p.attack===0&&!p.swordDash){const strike=p.swordStrike;delete p.swordStrike;if(p.hp>0&&!p.room&&!p.ui&&!p.consumeInput&&!p.stun&&!p.frozen&&!p.sleeping&&!p.dashTime&&!(p.swimming&&p.diveDepth>.12)&&strike.hand1===p.equipment.hand1&&strike.hand2===p.equipment.hand2)this.resolveMelee(p,strike.charge,strike.combo);}
       if(p.queuedAttack&&p.attack===0&&!(swordLoadout(p)&&p.dashTime>0)){const queued=p.queuedAttack;delete p.queuedAttack;if(queued.until>=this.time&&!p.room&&!p.ui&&p.hp>0)this.attack(p,queued.charge);}
       p.spin = Math.max(0, (p.spin || 0) - dt);
       p.stun = Math.max(0, (p.stun || 0) - dt);
@@ -1762,7 +1761,7 @@ export class Game {
   tickMeleeContact(p){
       if(p.swordDash){tickSwordDash(this,p);return;}
       if(p.swordStrike){
-        if(p.hp<=0||p.room||p.ui||p.stun>0||p.frozen>0||p.dashTime>0||p.swimming||p.swordStrike.hand1!==p.equipment.hand1||p.swordStrike.hand2!==p.equipment.hand2){delete p.swordStrike;delete p.swordFacing;}
+        if(p.hp<=0||p.room||p.ui||p.stun>0||p.frozen>0||p.dashTime>0||p.swimming&&p.diveDepth>.12||p.swordStrike.hand1!==p.equipment.hand1||p.swordStrike.hand2!==p.equipment.hand2){delete p.swordStrike;delete p.swordFacing;}
         else if(1-p.attack/(p.attackDuration||.34)>=swordTiming(p.attackClip).contact){const strike=p.swordStrike;delete p.swordStrike;this.resolveMelee(p,strike.charge,strike.combo);}
       }
   }
@@ -1824,6 +1823,7 @@ export class Game {
       if(e.pirateRole){tickPirateFighter(this,e,dt);continue;}
       if(e.graveEmergence)continue;
       if(e.hp>0&&tickRaven(this,e,dt))continue;
+      if(e.kind==='spider_egg'&&e.wildSpawnKey){tickSpider(this,e,dt);continue;}
       const lupinTarget=lupinTargetForEnemy(lupin,e);
       const eligible=e.duellingClubMatch?targets.filter(p=>hogwartsDuelTargetRule(this,e,p)===true):e.borginReflection?borginReflectionTargets(this,targets,BORGIN_MIRROR_STORE):
         e.shackBoggart?shackBoggartTargets(targets):lupinTarget?[...targets,lupinTarget]:targets;
@@ -1835,6 +1835,7 @@ export class Game {
         if(e.wildSlimeReadyAt>this.time){e.moving=false;continue;}
       }
       if(reedShark(e.kind)&&e.faction!=='ally'){tickReedShark(this,e,alive,dt);continue;}
+      if(e.wildSpawnKey&&tickWildSkirmish(this,e,dt,alive,damageEnemy))continue;
       if(tickWildBiomeLeash(this,e,dt,alive))continue;
       if(tickMountainPursuit(this,e,dt,alive))continue;
       if(!e.nocturneBossRole&&(tickTacticalEnemy(this,e,dt,alive)||tickSpeciesCombat(this,e,dt,alive)))continue;
@@ -2493,7 +2494,7 @@ export class Game {
         life: 1,
       });
       if (this.random() < (e.kind === "panther" ? 0.1 : 0.05))
-        this.pickups.push({ x: e.x, y: e.y, used: false, life: 45 });
+        this.dropLoot(e.x,e.y,"fruit",1,"Sweet fruit",true);
       if (e.kind === "panther")
         for (const p of this.players.filter(p=>p.hp>0&&!p.room)) p.hp = Math.min(p.maxHp||100, p.hp + 25);
     }
@@ -2642,9 +2643,9 @@ export class Game {
       else if ((p.playLogId&&!(p.jumpHeight>0))||p.bowAiming||p.holdingPosition||p.swordChargeAim||p.swordDash) {p.moving=false;p.walking=false;}
       else if (!this.openingBoard) {
         const oldX=p.x,oldY=p.y,motion=p.vehicleId?vehicleMotion(this,p,input,dt):((!controlled||controlledCat)&&!p.dashTime&&!p.dashRecovery?jumpMotion(p,mx,my,speed*(controlledCat?1.15:1),dt):null)||iceMotion(this,p,mx,my,speed,dt);
-        const swordProgress=1-(p.attack||0)/(p.attackDuration||.34),swordDistance=p.swordFacing&&!p.dashTime&&!p.dashRecovery&&!p.swimming&&!(p.jumpHeight>0)?swordStep(p.attackClip,p.swordPrevious,swordProgress):0;
+        const swordProgress=1-(p.attack||0)/(p.attackDuration||.34);
         const control=p.swordFacing&&p.attack>0?(swordPause>0?0:swordProgress<.48?.48:.85):1;
-        this.moveActor(p,motion.dx*control+(p.swordFacing?.x||0)*swordDistance,motion.dy*control+(p.swordFacing?.y||0)*swordDistance);
+        this.moveActor(p,motion.dx*control,motion.dy*control);
         if(p.vehicleId){syncHouseVehicle(this,p);hitVehicleTree(this,p,oldX,oldY);resolveVehicleImpact(this,p,oldX,oldY);}
         if(Math.abs(p.x-oldX)<.01)p.slideX=0;if(Math.abs(p.y-oldY)<.01)p.slideY=0;
         if(p.dashTime>0){

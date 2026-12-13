@@ -52,6 +52,7 @@ test('controller attack does not open a door; Interact does',()=>{
 test('spider event creates exactly two adults, three timed eggs and webbed nearby trees',()=>{
  const g=game('forest');g.spawnEvent(EVENTS.findIndex(e=>e.kind==='spider'));
  assert.equal(g.enemies.filter(e=>e.kind==='spider').length,2);const eggs=g.enemies.filter(e=>e.kind==='spider_egg');assert.equal(eggs.length,3);assert.equal(g.webs.length,1);
+ Object.assign(g.players[0],{x:g.webs[0].x,y:g.webs[0].y});
  for(const e of eggs){tickSpider(g,e,19.99);assert.equal(e.kind,'spider_egg');tickSpider(g,e,.02);assert.equal(e.kind,'baby_spider');}
  g.scenery=[{kind:'tree',x:900,y:900}];spiderNest(g,{x:900,y:900},123);assert.equal(g.scenery[0].webbed,true);
 });
@@ -69,7 +70,7 @@ test('a player controlling a spider is not web-slowed as the hidden hero body',(
  owner.controlledFollowerId=null;assert.equal(webSlow(g,owner),true);
 });
 test('house doors, webs and unhatched egg timers persist in saved expeditions',()=>{
- const g=game('house');g.house.doors[0].open=true;g.spawnEvent(EVENTS.findIndex(e=>e.kind==='spider'));const egg=g.enemies.find(e=>e.kind==='spider_egg');tickSpider(g,egg,7);
+ const g=game('house');g.house.doors[0].open=true;g.spawnEvent(EVENTS.findIndex(e=>e.kind==='spider'));const egg=g.enemies.find(e=>e.kind==='spider_egg');Object.assign(g.players[0],{x:egg.x,y:egg.y});tickSpider(g,egg,7);
  const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));assert.equal(restored.house.doors[0].open,true);assert.equal(restored.enemies.find(e=>e.id===egg.id).hatchIn,13);assert.equal(restored.webs.length,1);
 });
 

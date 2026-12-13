@@ -111,7 +111,7 @@ export function nativeWaterRuns(d,x,y){
   if(!paved&&woodland==='water')return {x,y,wet:[[x,y,32,32]],shallow:[],shore:[]};
  }
  const greywake=x+32>GREYWAKE_SHORE_BOUNDS.left&&x<GREYWAKE_SHORE_BOUNDS.right&&y+32>GREYWAKE_SHORE_BOUNDS.top&&y<GREYWAKE_SHORE_BOUNDS.bottom;
- if(!paved&&!d.activeRoom&&!mountain&&!greywake&&!coastal&&!reedwatch&&tideglass<-132&&!d.wildStops?.some(s=>Math.abs(x+16-s.x)<612&&y+32>s.y-390&&y<s.y+100)){
+ if(!paved&&!d.activeRoom&&!mountain&&!greywake&&!coastal&&!reedwatch&&tideglass<-132&&!d.wildStops?.some(s=>Math.abs(x+16-s.x)<660&&y+32>s.y-438&&y<s.y+148)){
   const uniform=sketchUniformSurfaceTile(x,y);
   if(uniform)return {x,y,wet:uniform==='grass'?[]:[[x,y,32,32]],shallow:uniform==='shallow'?[[x,y,32,32]]:[],shore:[]};
  }
@@ -168,7 +168,7 @@ export function wildWaterTileMask(x,y,d,t,requestedChunks){
  if(tile.wet.length){
   const [wx,wy,width,height]=tile.wet[0];
   mask={wet:new Path2D(),shallow:new Path2D(),hasWet:true,hasShallow:!!tile.shallow.length,
-   shore:tile.shore,sampleX:wx+width/2,sampleY:wy+height/2};
+   shallowRuns:tile.shallow,shore:tile.shore,sampleX:wx+width/2,sampleY:wy+height/2};
   for(const run of tile.wet)mask.wet.rect(...run);
   for(const run of tile.shallow)mask.shallow.rect(...run);
   if(!d.activeRoom&&wildLandsCoastDistance(x+16,y+16)<32)mask.waterRuns=tile;
@@ -407,8 +407,18 @@ export function drawWildLandsFloor(c,t,bounds,overview=false,g=null){
     if(mask.shore.length)freshBanks.push(mask.shore);
     continue;
    }
-   if(mask.brackish===undefined)mask.brackish=brackishWaterBands(x,y);
-   mask.brackish?.forEach((band,index)=>(brackish[index]??=new Path2D()).addPath(band));
+   if(mask.brackish===undefined)mask.brackish=brackishWaterBands(x,y,mask);
+   if(mask.brackish){
+    const {bands,wetBanks,oceanShore,freshShore}=mask.brackish;
+    bands.forEach((band,index)=>(brackish[index]??=new Path2D()).addPath(band));
+    if(oceanShore.length)coastalBanks.push(oceanShore);
+    if(freshShore.length)freshBanks.push(freshShore);
+    if(mask.hasShallow){
+     (coastalShallows??=new Path2D()).addPath(wetBanks);
+     (mask.shelf??=wildCoastShelf(x,y)).forEach((band,index)=>(shelf[index]??=new Path2D()).addPath(band));
+    }
+    continue;
+   }
    const mouth=splitRiverMouth(mask);
    if(mouth){
     (ocean??=new Path2D()).addPath(mouth.ocean);
@@ -453,9 +463,76 @@ export function drawWildLandsCrossings(c,d,bounds){
 export function drawWildLandsCrossing(c,b){
  paintWildFootbridge(c,b);
 }
+function cemeteryPier(c,x,y){
+ const block=(u,v,w,h,color)=>rect(c,x+u,y+v,w,h,color);
+ block(-15,-3,31,6,'#19272b66');
+ block(-11,-61,22,60,'#243037');
+ for(let i=0;i<5;i++){
+  const v=-59+i*11;
+  block(-9,v,18,10,i%2?'#626b63':'#58645e');
+  block(-9,v,2,10,'#92937a');block(4,v,5,10,'#404d4b');
+  block(-7,v,10,1,'#7c8573');
+ }
+ for(const v of [-65,-8]){
+  block(-14,v,28,8,'#263336');block(-13,v,25,5,'#55615b');
+  block(-13,v,24,2,'#98977d');block(7,v,5,5,'#414f4c');
+ }
+ // Bronze diamond plaque and a hooded amber lamp.
+ block(-5,-46,10,14,'#313d3b');
+ for(let i=-4;i<=4;i++)block(-4+Math.abs(i),-39+i,9-2*Math.abs(i),1,'#b89a58');
+ block(-1,-41,3,5,'#544431');
+ block(-7,-82,14,17,'#202b30');block(-5,-80,10,12,'#c57c3e');
+ block(-4,-79,7,9,'#ffcd68');block(-3,-78,3,6,'#fff2af');
+ block(0,-81,2,14,'#59462f');block(-9,-83,18,3,'#202c30');
+ block(-6,-86,12,3,'#404f4b');block(-3,-89,6,3,'#657568');
+ block(-1,-92,2,3,'#c1a96c');
+}
 function drawCemeteryFence(c,bounds){
  const points=REGION_SHAPES.graveyard.map(([x,y])=>({x:x*16000,y:y*9600}));
- for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length],length=Math.hypot(a.x-b.x,a.y-b.y);for(let z=0;z<length;z+=55){if(Math.abs(z-length/2)<150)continue;const x=a.x+(b.x-a.x)*z/length,y=a.y+(b.y-a.y)*z/length;if(!visiblePoint(bounds,{x,y},120))continue;rect(c,x-3,y-50,6,50,'#273c3a');rect(c,x-5,y-53,10,5,'#697b67');c.strokeStyle='#526957';c.lineWidth=3;c.beginPath();c.moveTo(x,y-38);c.lineTo(x+(b.x-a.x)*Math.min(55,length-z)/length,y+(b.y-a.y)*Math.min(55,length-z)/length-38);c.stroke();}}
+ const piers=[];
+ for(let i=0;i<points.length;i++){
+  const a=points[i],b=points[(i+1)%points.length],length=Math.hypot(a.x-b.x,a.y-b.y);
+  const at=z=>({x:Math.round(a.x+(b.x-a.x)*z/length),y:Math.round(a.y+(b.y-a.y)*z/length)});
+  const gap=z=>Math.abs(z-length/2)<150;
+  for(let z=0;z<length;z+=55){
+   if(gap(z))continue;
+   const p=at(z),end=Math.min(z+55,length),q=at(end);
+   if(!visiblePoint(bounds,p,140))continue;
+   if(z>0&&gap(z-55))piers.push(p);
+   if(end<length&&gap(end))piers.push(q);
+   const span=Math.max(Math.abs(q.x-p.x),Math.abs(q.y-p.y));
+   // Stair-step both rails along the same slope, even on steep returns.
+   for(let j=0;j<span;j+=2){
+    const {x,y}=at(z+(end-z)*j/span);
+    for(const h of [12,36]){
+     rect(c,x-1,y-h,3,4,'#1e2a30');rect(c,x-1,y-h,3,1,'#68766a');
+    }
+   }
+   const count=Math.max(2,Math.round(Math.abs(q.x-p.x)/11));
+   for(let j=0;j<count;j++){
+    const {x,y}=at(z+(end-z)*j/count),h=j?44:52;
+    rect(c,x-4,y-2,10,3,'#18262855');
+    rect(c,x-(j?1:3),y-h,j?3:6,h,'#1d292f');
+    rect(c,x-(j?1:2),y-h,1,h-3,'#50615b');
+    if(!j){
+     rect(c,x-5,y-6,10,6,'#303f40');rect(c,x-5,y-6,10,2,'#677362');
+     rect(c,x-5,y-48,10,4,'#273337');rect(c,x-4,y-48,8,2,'#99845a');
+    }
+    rect(c,x-3,y-h,7,3,'#253337');rect(c,x-2,y-h-3,5,4,'#364748');
+    rect(c,x-1,y-h-6,3,5,'#435551');rect(c,x-1,y-h-5,1,5,'#89917b');
+   }
+  }
+ }
+ for(const p of piers)cemeteryPier(c,p.x,p.y);
+}
+function brokenCache(c,t,site){
+ if(!t.wildExploration?.opened.has('broken:'+site.id))return false;
+ c.save();
+ for(let i=0;i<12;i++){
+  c.fillStyle=['#503728','#a77d4d','#cfad6d'][i%3];
+  c.fillRect(site.x-14+i*17%29,site.y-6+i*7%13,3+i%5,2);
+ }
+ c.restore();return true;
 }
 const frozenExplorerCache=WILD_LANDS_SITES.find(s=>s.id==='frost-cache');
 export function frozenExplorerCacheSubject(t,visible){
@@ -464,6 +541,7 @@ export function frozenExplorerCacheSubject(t,visible){
 }
 export function drawFrozenExplorerCache(c,t){
  const {x,y,name,id}=frozenExplorerCache;
+ if(brokenCache(c,t,frozenExplorerCache))return;
  drawIceChest(c,x,y,t.wildExploration?.opened.has(id),.9);
  if((t.viewZoom||1)>.25){c.fillStyle='#ded5b2';c.font='11px system-ui';c.textAlign='center';c.fillText(name,x,y-100);c.textAlign='left';}
 }
@@ -473,6 +551,7 @@ export function veilGlaiveChestSubject(t,visible){
 }
 export function drawVeilGlaiveChest(c,t){
  const {x,y,id}=VEIL_GLAIVE_CHEST;
+ if(brokenCache(c,t,VEIL_GLAIVE_CHEST))return;
  drawVeilkeeperChest(c,x,y,t.wildExploration?.opened.has(id));
 }
 function drawExplorationSites(c,t,bounds,depthSortedCache=false){
@@ -491,6 +570,7 @@ function drawExplorationSites(c,t,bounds,depthSortedCache=false){
   if(site.kind==='camp'){rect(c,x-110,y-85,80,55,'#4d6041');for(let i=0;i<4;i++)rect(c,x-105+i*18,y-90-i%2*8,20,12,'#a49970');rect(c,x+100,y-15,100,18,'#6f553b');rect(c,x+112,y-12,85,3,'#ad8b59');}
   if(site===frozenExplorerCache){if(!depthSortedCache)drawFrozenExplorerCache(c,t);continue;}
   if(site===VEIL_GLAIVE_CHEST){if(!depthSortedCache)drawVeilGlaiveChest(c,t);continue;}
+  if(brokenCache(c,t,site))continue;
   const opened=t.wildExploration?.opened.has(site.id);c.save();c.translate(x,y-(site.id==='jade-court'?rainwheelHeight(t.design,x,y):0));c.scale(.35,.35);drawStarterChest(c,{x:0,y:0},opened?1:0);c.restore();
   if(site.id!=='jade-court'&&(t.viewZoom||1)>.25){c.fillStyle='#ded5b2';c.font='11px system-ui';c.textAlign='center';c.fillText(site.name,x,y-100);c.textAlign='left';}
  }

@@ -1,4 +1,4 @@
-export const wildBoardPortal={followSeconds:20,revealSeconds:1.4,suctionSeconds:.76,travelTotals:[5,8],sound:'portal'};
+export const wildBoardPortal={followSeconds:20,revealSeconds:2.4,suctionSeconds:.76,travelTotals:[5,8],sound:'portal'};
 export const boardSites={
  home:{name:'Homestead',color:'#82e6b4',closing:'sparks'},
  bayou:{name:'Reedwatch Camp',x:13200,y:2400,color:'#83df84',closing:'frogs'},
@@ -26,7 +26,7 @@ export const wildBoardCards=[
   {"id":"wild-11","name":"A Mouth in the Flower Bed","classic":"A hungry bloom","site":"home","actors":["carnivorous_flower"],"mode":"defeat","steps":["Recover the stolen die"],"verse":"A flower leaned across the sill. One die is in its belly still.","prop":"flower"},
   {"id":"wild-12","name":"The Porch Owes Bananas","classic":"A debt of bananas","site":"home","actors":["monkey","monkey"],"mode":"trail","steps":["Find the first throw","Follow the dice cup","Catch the cup"],"verse":"The dice cup rattles overhead. Watch which branch has bowed and fled.","prop":"banana","mechanic":"toss"},
   {"id":"wild-13","name":"A Thousand Guests for Supper","classic":"A thousand little wings","site":"home","actors":["bee","bee","bee"],"mode":"carry","steps":["Lift the hive","Set the hive in the hollow tree"],"verse":"Carry the hive beneath the eaves. The buzzing stops among the leaves.","prop":"hive","mechanic":"hive"},
-  {"id":"wild-14","name":"Twenty Thunders Down the Drive","classic":"Twenty thunders","site":"home","actors":["rhino","rhino"],"mode":"trail","steps":["Open the pasture gate","Guide the last calf through"],"verse":"A teacup skips across its tray. Open the gate and clear the way.","prop":"gate","hazard":"stampede"},
+  {"id":"wild-14","name":"Twenty Thunders Down the Drive","classic":"Twenty thunders","site":"home","actors":[],"mode":"survive","steps":["Stand clear of the piano. Only animals you hit will fight back."],"verse":"The piano rattles, the rafters shake. Twenty thunders leave splinters in their wake.","hazard":"stampede"},
   {"id":"wild-15","name":"The Spring Lamb Is a Wolf","classic":"The wolf pack","site":"home","actors":["wolf","wolf"],"mode":"challenge","steps":["Reveal the wolf by lantern light","Defend the pen"],"verse":"One lamb walks softly through the fold. Its shadow has a muzzle bold.","prop":"sheep","mechanic":"impostor"},
   {"id":"wild-16","name":"The Scarecrow's Last Harvest","classic":"The last harvest","site":"home","actors":["squashling","grim_reaper"],"mode":"defeat","steps":["Stop the harvest"],"verse":"Who rolls the pumpkins down the lane? The last rides home upon a cane.","prop":"pumpkin","mechanic":"harvest"},
   {"id":"wild-18","name":"The Merchant Under the Hedge","classic":"A bargain with the bushes","site":"home","actors":[],"mode":"rest","steps":["Visit the merchant's hedge"],"verse":"A striped awning parts the hedge. A merchant clears a tiny ledge.","prop":"shop","mechanic":"trade"},
@@ -54,11 +54,14 @@ export const wildBoardCards=[
   {"id":"wild-40","name":"The Crystal Sentries Change Guard","classic":"The crystal sentries","site":"caverns","actors":["crystal_golem","crystal_golem"],"mode":"trail","steps":["Cross the guard post","Reach the cracked wall"],"verse":"Two stone guards change beneath the hill. The crack between them widens still.","prop":"stone","mechanic":"patrol"},
   {"id":"wild-41","name":"The Ivory King's Footprints","classic":"The ivory king","site":"desert","actors":["white_lion"],"mode":"trail","steps":["Find the first paw print","Follow the track","Refill the flask"],"verse":"Wind licks the last print from the dune. A shaded spring lies just past noon.","prop":"tracks","mechanic":"tracks"},
   {"id":"wild-42","name":"The Old Well Has Two Ends","classic":"The old well","site":"well","actors":[],"mode":"trail","steps":["Find the traveler","Turn the far crank","Raise the traveler"],"verse":"A voice below, a crank of brass. The rope runs through like hourglass sand.","prop":"winch","mechanic":"winch"},
-  {id:'mireheart',name:'The Hollow Rings Once',classic:'The green that moved',site:'mossbell',actors:[],mode:'mireheart',steps:['Defeat Mireheart in Mossbell Hollow'],verse:'One bell rings and the green earth rolls.'},
-  {id:'jade-tiger',name:'Stripes across the Stair',classic:'Stripes in the sanctum',site:'jungle',actors:['tiger'],mode:'trail',steps:['Find the tiger tracks','Reach the ruined stair'],verse:'The stripes cross first. The forest follows.'},
+  {id:'mireheart',prop:'mireheart',name:'The Hollow Rings Once',classic:'The green that moved',site:'mossbell',actors:[],mode:'mireheart',steps:['Defeat Mireheart in Mossbell Hollow'],verse:'One bell rings and the green earth rolls.'},
+  {id:'jade-tiger',prop:'tracks',name:'Stripes across the Stair',classic:'Stripes in the sanctum',site:'jungle',actors:['tiger'],mode:'trail',steps:['Find the tiger tracks','Reach the ruined stair'],verse:'The stripes cross first. The forest follows.'},
 ];
+export function canStampede(t){
+ return !!t.finalGame&&!t.finalGame.opened&&!t.design?.activeRoom;
+}
 export function drawWildBoardCard(g,s,travel){
- const eligible=wildBoardCards.filter(c=>c.id!=='wild-17'&&(c.site!=='home')===travel&&!(c.mode==='mireheart'&&g.trainTest.wildSlimeHollow?.cleared));
+ const eligible=wildBoardCards.filter(c=>c.id!=='wild-17'&&(travel||c.hazard!=='stampede'||canStampede(g.trainTest))&&(c.site!=='home')===travel&&!(c.mode==='mireheart'&&g.trainTest.wildSlimeHollow?.cleared));
  const used=s.cardHistory??=[];
  let deck=eligible.filter(c=>!used.includes(c.id));
  if(!deck.length){const ids=new Set(eligible.map(c=>c.id));s.cardHistory=used.filter(id=>!ids.has(id));deck=eligible;}

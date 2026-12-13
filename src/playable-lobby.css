@@ -98,7 +98,11 @@ body[data-screen="lobby"] #hero-overlays{position:fixed;inset:104px 24px 28px}
 .lobby-player-panel.character-select>button:disabled{opacity:.45;cursor:not-allowed}
 .lobby-character-stage{position:relative;flex:1 1 auto;min-height:145px;max-height:225px;overflow:hidden;border:2px solid #97774a;border-radius:48% 48% 12px 12px/22% 22% 12px 12px;background:radial-gradient(ellipse at 50% 64%,#233a32 0,#0c1e1b 74%);box-shadow:inset 0 0 0 3px #1b251e,inset 0 0 0 5px #a1895c,0 4px 10px #0008}
 .lobby-character-stage::before{content:'';position:absolute;inset:7px 8px 10px;border:1px solid #9e896152;border-radius:48% 48% 9px 9px/22% 22% 9px 9px;pointer-events:none}
-.lobby-character-stage::after{content:'';position:absolute;left:50%;bottom:8px;width:108px;height:17px;transform:translateX(-50%);background:linear-gradient(#90958e 0 28%,#4f5651 30% 58%,#343c39 60%);border:1px solid #b0b5a1;border-radius:50% 50% 5px 5px/35% 35% 5px 5px;box-shadow:0 4px 4px #0009;pointer-events:none}
+.lobby-player-panel .lobby-character-stage button[data-turn]{position:absolute;z-index:2;top:53%;transform:translateY(-50%);width:36px;padding:3px 0 5px;border-radius:18px;background:#172e28;color:#f2d28c;box-shadow:inset 0 0 0 2px #0e1c18,0 2px 3px #0006;font:24px/24px system-ui}
+.lobby-character-stage [data-turn="-1"]{left:7%}
+.lobby-character-stage [data-turn="1"]{right:7%}
+.lobby-character-stage [data-turn]::after{content:attr(data-key);display:block;font:bold 11px/13px system-ui}
+.lobby-player-panel .lobby-character-stage button[data-turn]:is(:hover,.lobby-focus){background:#36594b;color:#fff2c9}
 #lobby.playable-lobby .party-help.tv-guide{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;padding:8px;color:#eae4c6;font-size:13px}
 .tv-guide>strong{font:700 15px Georgia,serif;color:#f3de9e}
 .tv-guide-steps,.tv-guide-steps>span{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -113,7 +117,6 @@ body[data-screen="lobby"] #hero-overlays{position:fixed;inset:104px 24px 28px}
 .lobby-player-panel.character-select.empty-chooser{padding:12px 14px;gap:6px}
 .lobby-player-panel.empty-chooser>h2{font-size:23px;margin:0 0 1px}
 .lobby-player-panel.empty-chooser .lobby-character-stage{min-height:102px;max-height:164px}
-.lobby-player-panel.empty-chooser .lobby-character-stage::after{width:84px;height:12px;bottom:8px}
 .lobby-player-panel.empty-chooser>:is(.choice-new,.choice-close){min-height:35px;margin-top:0}
 .lobby-player-panel.empty-chooser>.lobby-error:empty{display:none}
 @media(prefers-reduced-motion:reduce){.lobby-player-panel{transition-duration:.01ms}}

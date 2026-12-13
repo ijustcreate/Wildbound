@@ -71,6 +71,7 @@ async function survey() {
  const shot=(name,x,y,zoom)=>{t.noticeUntil=0;renderer.trainScene=null;renderer.cameraZoomFloor=.02;renderer.cameraOverride={x,y,zoom};renderer.draw(g,.05,{sealCapture:true});images[name]=canvas.toDataURL();};
  try {
   await Promise.all(['village','harbor','outskirts'].map((await load('brinebell-cast-art')).readyBrinebellCast));
+  await (await load('brinebell-chartmaker')).readyChartmaker();
   const S=layout.surveyPoint;
   const at=(u,v)=>{const q=S(u,v);place(q.x,q.y);};
   const view=(name,u,v,zoom)=>{const q=S(u,v);shot(name,q.x,q.y,zoom);};
@@ -99,7 +100,60 @@ async function survey() {
   place(hearth.x,hearth.y-6);view('33-floo-night',648,91,1.24);g.sky.elapsed=day;
   at(485,294);
   view('20-pocket-gardens',360,245,.85);
-  at(-2,25);view('03-sheep-field',-6,-35,.77);
+  const field=layout.BRINEBELL_FIELD;
+  const {buildTrainRoute,nearestTrainTrack}=await load('train-track');
+  const croft=layout.brinebellSite('croft');
+  samples.railGap=Math.min(...d.routes.map(({id})=>{
+   const track=buildTrainRoute(d,id);
+   let gap=Infinity;
+   for(const box of [field,croft.base])for(let i=0;i<=20;i++)for(const j of [0,1]){
+    gap=Math.min(gap,nearestTrainTrack(track,box.x+box.w*i/20,box.y+box.h*j).distance,
+     nearestTrainTrack(track,box.x+box.w*j,box.y+box.h*i/20).distance);
+   }
+   return gap;
+  }));
+  expect(samples.railGap>80,'Croft and pasture clear every rail route');
+  for(const [mode,lift] of [['walk',0],['wingHover',42],['broomMount',38]]){
+   place(field.x-40,field.y+field.h/2);
+   p.wingHover=mode==='wingHover';p.broomMount=mode==='broomMount'?{}:null;p.jumpHeight=lift;
+   g.moveActor(p,80,0);
+   expect(lift?p.x>field.x+35:p.x<field.x,mode+' at the west pasture fence');
+  }
+  p.broomMount=null;
+  place(layout.BRINEBELL_GATE.x,layout.BRINEBELL_GATE.y+18);
+  shot('03-sheep-field',field.x+70,field.y+40,.57);
+  let lavender;
+  {
+   const houses=layout.brinebellBuildings(d),scope=houses.find(h=>h.key==='beacon').furniture.find(f=>f.brinebellPart==='starScope');
+   place(scope.x+scope.w/2,scope.y+scope.h+26);
+   expect(town.brinebellPrompt(g,p).includes('TELESCOPE')&&town.interactBrinebell(g,p),'Beacon telescope opens');
+   const viewer=document.querySelector('#observatory-dialog[open]');
+   expect(viewer?.querySelector('canvas'),'Shared observatory eyepiece');
+   viewer.close();await new Promise(resolve=>setTimeout(resolve,60));
+   at(840,500);view('beacon-shore',840,500,.86);
+   at(915,318);view('east-bank',915,318,.88);
+   at(910,45);view('north-stream',910,45,.83);
+   lavender=houses.flatMap(h=>h.trees).find(s=>s.kind==='tide_lavender'&&!layout.brinebellBlocked(d,s.x,s.y,12));
+   place(lavender.x-20,lavender.rootY);g.moveActor(p,20,0);
+   expect(Math.abs(p.x-lavender.x)<1,'Walk into lavender');
+   shot('lavender-part',p.x,p.y,1.4);
+   place(lavender.x,lavender.rootY+16);
+   const hand=p.equipment.hand1;
+   Object.assign(p,{faceX:0,faceY:-1});p.equipment.hand1='sword';g.resolveMelee(p,0,{damage:1});p.equipment.hand1=hand;
+   expect(t.cutHarborPlants?.[lavender.id],'Melee cuts lavender');
+   shot('lavender-cut',p.x,p.y,1.4);
+   const ewe=town.brinebellState(g).sheep[0];
+   const moving=ewe.moving;ewe.moving=true;
+   const walker={...town.brinebellSheep(g)[0]};ewe.moving=moving;
+   expect((await load('creature-pack-animation-routing')).creaturePackVisualActor(walker).animationAction==='walk','Grazing flock selects walk instead of run');
+   const sheet=document.createElement('canvas');sheet.width=13*48;sheet.height=8*2*44;
+   const pen=sheet.getContext('2d');pen.fillStyle='#627e48';pen.fillRect(0,0,sheet.width,sheet.height);
+   for(let dir=0;dir<8;dir++)for(let i=0;i<26;i++){
+    const a=dir*Math.PI/4;
+    renderer.animator.draw(pen,{...walker,x:24+i%13*48,y:32+(dir*2+Math.floor(i/13))*44,faceX:-Math.sin(a),faceY:Math.cos(a),step:i*14/26,woolGrowth:dir%2},0,38);
+   }
+   images['flock-walk']=sheet.toDataURL();
+  }
   at(443,480);view('04-working-harbor',410,496,.63);
   at(130,262);view('09-town-hall-interior',124,240,1.4);
   at(450,170);view('10-orchard-lane',238,105,.74);
@@ -134,15 +188,15 @@ async function survey() {
   hc.fillStyle='#23382d';hc.fillRect(0,0,950,238);hc.font='16px Georgia';hc.fillStyle='#f2e2b7';
   for(let i=1;i<=5;i++){hc.save();hc.translate((i-1)*190,0);drawCreationPreview(hc,{...p.appearance,heightLevel:String(i)},{width:190,height:199,direction:7,time:0});hc.restore();hc.fillText(['1 · Short','2 · Slightly short','3 · Standard','4 · Slightly tall','5 · Tall'][i-1],(i-1)*190+31,222);}
   images['13-height-range']=heights.toDataURL();
-  const board=document.createElement('canvas');board.width=1200;board.height=930;const c=board.getContext('2d');
+  const board=document.createElement('canvas');board.width=1200;board.height=1140;const c=board.getContext('2d');
   c.fillStyle='#e7dcc0';c.fillRect(0,0,1200,930);c.textAlign='center';c.fillStyle='#354d40';c.font='bold 22px Georgia';c.fillText('Brinebell · native Wildbound character rigs',600,34);
   town.brinebellActors(g).forEach((a,i)=>{
    const x=120+i%5*240,y=190+Math.floor(i/5)*210;
    renderer.animator.draw(c,{...a,x,y,faceX:1,faceY:1,moving:false,animationAction:'idle'},g.time,150);
    c.fillStyle='#354d40';c.font='16px Georgia';c.fillText(a.name,x,y+32);c.font='12px sans-serif';c.fillText(a.title,x,y+52);
   });
-  [0,.35,.7,1].forEach((w,i)=>{renderer.animator.draw(c,{kind:'sheep',sprite:'brinebell_sheep',x:170+i*220,y:820,faceX:1,faceY:1,woolGrowth:w,animationAction:'freeze'},0,120);c.fillStyle='#354d40';c.font='15px sans-serif';c.fillText(Math.round(w*100)+'% fleece',170+i*220,860);});
-  renderer.animator.draw(c,{kind:'sheep',sprite:'brinebell_black_sheep',x:1050,y:820,faceX:1,faceY:1,animationAction:'freeze'},0,120);
+  [0,.35,.7,1].forEach((w,i)=>{renderer.animator.draw(c,{kind:'sheep',sprite:'brinebell_sheep',x:170+i*220,y:1030,faceX:1,faceY:1,woolGrowth:w,animationAction:'freeze'},0,120);c.fillStyle='#354d40';c.font='15px sans-serif';c.fillText(Math.round(w*100)+'% fleece',170+i*220,1070);});
+  renderer.animator.draw(c,{kind:'sheep',sprite:'brinebell_black_sheep',x:1050,y:1030,faceX:1,faceY:1,animationAction:'freeze'},0,120);
   images['00-native-character-concepts']=board.toDataURL();
   const study=document.createElement('canvas');study.width=850;study.height=280;const pen=study.getContext('2d');
   pen.fillStyle='#e7dcc0';pen.fillRect(0,0,850,280);pen.fillStyle='#354d40';pen.font='18px Georgia';pen.fillText('Fenna Rusk · face and braid study',22,32);
@@ -151,14 +205,14 @@ async function survey() {
   }
   images['11-fenna-study']=study.toDataURL();
   const cast=town.brinebellActors(g),{directionVector}=await load('player-motion');
-  for(let group=0;group<3;group++){
-   const turns=document.createElement('canvas');turns.width=1080;turns.height=810;
+  for(let group=0;group<Math.ceil(cast.length/5);group++){
+   const turns=document.createElement('canvas');turns.width=1080;turns.height=Math.min(5,cast.length-group*5)*157+25;
    const tc=turns.getContext('2d');tc.fillStyle='#e8dec8';tc.fillRect(0,0,turns.width,turns.height);
-   for(let row=0;row<5;row++){
+   for(let row=0;row<5&&group*5+row<cast.length;row++){
     const actor=cast[group*5+row],signatures=new Set();
     tc.fillStyle='#344b3c';tc.font='17px Georgia';tc.fillText(actor.name,12,85+row*157);
     for(let facing=0;facing<8;facing++){
-     const [faceX,faceY]=directionVector(facing),x=220+facing*113,y=145+row*157;
+     const [faceX,faceY]=directionVector(facing),x=220+facing*113,y=153+row*157;
      renderer.animator.draw(tc,{...actor,faceX,faceY,x,y,animationAction:'idle',playerFrame:0},0,155);
      const pix=tc.getImageData(x-54,y-139,108,139).data;
      let hash=2166136261,n=0;for(let i=0;i<pix.length;i+=4)if(pix[i]!==232){hash=Math.imul(hash^pix[i],16777619);n++;}
@@ -171,7 +225,7 @@ async function survey() {
   }
   {
   const {tradeAction}=await load('brinebell-trade-motion');
-  const study=document.createElement('canvas');study.width=1280;study.height=780;
+  const study=document.createElement('canvas');study.width=1280;study.height=1040;
   const pen=study.getContext('2d');pen.fillStyle='#e5dfca';pen.fillRect(0,0,1280,780);
   for(const [i,actor] of cast.entries()){
    const key=actor.brinebellSpec.key,rig=RIG_SUBJECTS[actor.id],job=key==='jory'?'play_violin':key==='tam'?'scull_oar':tradeAction(key);
@@ -206,8 +260,8 @@ async function survey() {
   studio.clip='play_violin';studio.frame=6;studio.bones=false;studio.refresh();studio.animate(0);
   expect(studio.subject==='brinebell_jory'&&studio.model.clips.play_violin&&studio.surface.width===384,'Animation Studio opens Jory’s violin clip at four-times working density');
   images['17-animation-studio']=studio.$('.ps-canvas').toDataURL();studioUI.dialog.close();
-  expect(town.brinebellActors(g).length===15,'All fifteen villagers are native actors');
-  expect(Object.keys(RIG_SUBJECTS).filter(id=>id.startsWith('brinebell')).length===18,'Studio exposes fifteen villagers and three sheep forms');
+  expect(town.brinebellActors(g).length===17,'All seventeen villagers are native actors');
+  expect(Object.keys(RIG_SUBJECTS).filter(id=>id.startsWith('brinebell')).length===20,'Studio exposes seventeen villagers and three sheep forms');
   expect(town.brinebellState(g).sheep.filter(s=>s.blackWool).length===1,'The flock contains exactly one black sheep');
   const talk=key=>{
    const npc=town.brinebellActors(g).find(a=>a.id==='brinebell_'+key);
@@ -219,6 +273,34 @@ async function survey() {
    expect(i>=0,'Dialogue offers '+action);
    g.inventoryAction(p,'choice:'+i);
   };
+  const rowan=cast.find(a=>a.id==='brinebell_rowan');
+  const native=cast.find(a=>a.id==='brinebell_rowan_native');
+  expect(native.y===rowan.y&&native.x-rowan.x>30&&native.x-rowan.x<40,'Both Rowans stand side by side in Bell Square');
+  place(native.x+64,native.y+19);
+  shot('rowan-square',rowan.x+17,rowan.y-12,1.85);
+  const pair=document.createElement('canvas');pair.width=520;pair.height=254;
+  const pairPen=pair.getContext('2d');pairPen.fillStyle='#e8dec8';pairPen.fillRect(0,0,520,254);
+  for(const [i,npc] of [rowan,native].entries()){
+   renderer.animator.draw(pairPen,{...npc,x:130+i*260,y:205,faceX:0,faceY:1,animationAction:'idle',playerFrame:0},0,200*npc.brinebellSpec.scale);
+   pairPen.fillStyle='#344b3c';pairPen.font='17px Georgia';pairPen.textAlign='center';pairPen.fillText(i?'Wildbound':'Original',130+i*260,237);
+  }
+  images['rowan-pair']=pair.toDataURL();
+  for(const variant of [rowan,native]){
+  const walk=document.createElement('canvas'),frames=RIG_SUBJECTS[rowan.id].data.clips.walk.length;
+  walk.width=frames*52;walk.height=8*76;
+  const wc=walk.getContext('2d');wc.fillStyle='#7eb965';wc.fillRect(0,0,walk.width,walk.height);
+  for(let i=0;i<8;i++)for(let f=0;f<frames;f++){
+   const [faceX,faceY]=directionVector(i);
+   renderer.animator.draw(wc,{...variant,x:26+f*52,y:66+i*76,faceX,faceY,walking:true,moving:true,animationAction:'walk',playerFrame:f},0,65);
+  }
+  images[variant.id+'-walk']=walk.toDataURL();
+  }
+  talk('rowan_native');choose('household-story');
+  expect(town.brinebellDialogue(g,p).text.includes('window'),'Wildbound Rowan has separate dialogue');
+  town.brinebellDialogueAction(g,p,'close');
+  talk('rowan');choose('household-story');
+  expect(town.brinebellDialogue(g,p).text.includes('Copper Gull'),'Rowan shares an inn story');
+  town.brinebellDialogueAction(g,p,'close');
   const jory=town.brinebellActors(g).find(a=>a.id==='brinebell_jory');
   talk('jory');let sound=null;g.onSound=event=>{sound=event;};
   choose('fiddle');const songStart=g.sky.elapsed;town.tickBrinebell(g,.02);
@@ -301,6 +383,9 @@ async function survey() {
   shot('07-owned-skiff-sailing',boat.x,boat.y,.65);
   const checkpoint=JSON.parse(JSON.stringify(saveSession(g))),restored=restoreSession(checkpoint);
   expect(restored.players[0].brinebellBoat===boat.id&&restored.trainTest.brinebell.boats.some(b=>b.id===boat.id),'Saving aboard preserves boat ownership and position');
+  expect(town.brinebellActors(restored).filter(a=>a.id===rowan.id).length===1,'The chartmaker survives an expedition checkpoint');
+  expect(town.brinebellActors(restored).filter(a=>a.id===native.id).length===1,'Native Rowan survives a checkpoint');
+  expect(restored.trainTest.cutHarborPlants?.[lavender.id],'Cut lavender survives a checkpoint');
   expect(restored.trainTest.brinebell.sheep[0].shornAt===sheep.shornAt,'Fleece growth survives the expedition checkpoint');
   expect(restored.players[0].npcQuests.brinebell.lost==='done','Quest completion survives saving');
   boats.interactBrinebellBoat(g,p);

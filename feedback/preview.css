@@ -1,0 +1,6 @@
+#root {height:100dvh;background:radial-gradient(ellipse at 15% 0%,#1d2145,transparent 70%),#090b1a}
+.bugs-page{max-width:1600px;margin:auto}
+.bugs-toolbar>div{flex-wrap:wrap}
+.bugs-message{padding-right:60px}
+@media(max-width:1000px),(max-height:650px){html,body,#root{height:auto;overflow:auto}.bugs-page{height:auto;overflow:visible}.bugs-toolbar{flex-wrap:wrap}.bugs-controls{flex-wrap:wrap}.bugs-layout{overflow:visible}.bug-list,.bug-detail{overflow:visible}}
+@media(max-width:700px){.bug-report-panel{left:8px!important;top:8px!important}.bugs-page{padding:12px}.bugs-page>*{min-width:0}.bugs-layout{grid-template-columns:minmax(0,1fr)!important}.bug-filter-pills{flex-wrap:wrap}}

@@ -22,7 +22,7 @@ export function templeLightSources(g){return templeTorchSpots(g).filter(t=>templ
  return {x:t.x+(wall&&!horizontal?wall.w/2+2:0),y:t.y+(wall&&horizontal?wall.h/2+2:0),height:18,radius:190,intensity:.9,color:'#ffc76f'};
 });}
 export function houseLightSources(g){return [
- ...(g.house?.furniture||[]).filter(f=>isHouseLight(f)&&houseLightOn(g,f)).map(f=>({x:f.x+f.w/2,y:f.y+f.h/2,height:f.lightHeight||(f.kind==='ceiling_light'?70:32),radius:Math.max(40,Math.min(400,Number(f.lightRadius)||200)),intensity:.95,color:f.kind==='ceiling_light'?'#ffe2ad':'#ffd19b',houseFixture:true})),
+ ...(g.house?.furniture||[]).filter(f=>isHouseLight(f)&&houseLightOn(g,f)).map(f=>({x:f.x+f.w/2,y:f.y+f.h/2,height:f.lightHeight||(f.kind==='ceiling_light'?70:32),radius:Math.max(40,Math.min(400,Number(f.lightRadius)||200)),intensity:.95,color:f.fluorescent?'#d8f3ff':f.kind==='ceiling_light'?'#ffe2ad':'#ffd19b',houseFixture:true})),
  ...(g.house?.furniture||[]).filter(f=>!f.destroyed).flatMap(f=>visibleSurfaceItems(g,f).filter(p=>p.kind==='candle'&&p.lit).map(p=>({x:f.x+f.w*(p.u??.5),y:f.y+f.h*(p.v??.5),height:25,radius:105,intensity:.65,color:'#ffbf78',houseFixture:true}))),
  ...(g.house?.furniture||[]).filter(f=>f.kind==='stove'&&f.applianceOn&&houseApplianceUsable(f)).map(f=>({x:f.x+f.w/2,y:f.y+f.h*.25,height:18,radius:85,intensity:.5,color:'#ffb66b',houseFixture:true})),
  ...templeLightSources(g),
@@ -38,7 +38,11 @@ export function toggleTempleLight(g,p){
 export function toggleWorldLight(g,p){return toggleHouseLight(g,p)||toggleTempleLight(g,p);}
 export function drawHouseLampLight(c,g,f){
  if(!isHouseLight(f)||f.destroyed)return;
- const x=f.x+f.w/2,y=f.y+f.h/2,on=houseLightOn(g,f);c.save();c.fillStyle=on?'#ffe8a6':'#6a6956';c.fillRect(x-5,y-12,10,8);if(g.players.some(p=>!p.room&&Math.hypot(p.x-x,p.y-y)<65)){c.font='9px sans-serif';c.textAlign='center';c.fillStyle='#ebdfaf';c.fillText('Interact · light '+(on?'off':'on'),x,y-22);}c.restore();}
+ if(f.fluorescent){
+  if(houseLightOn(g,f)){c.fillStyle='#d6fbff40';c.fillRect(f.x+2,f.y-23,f.w-4,13);}
+  return;
+ }
+ const x=f.x+f.w/2,y=f.y+f.h/2,on=houseLightOn(g,f);c.save();if(on){c.fillStyle='#fff3bd88';c.beginPath();c.ellipse(x,y-20,Math.min(f.w*.19,5),2,0,0,Math.PI*2);c.fill();}if(g.players.some(p=>!p.bedRest&&!p.room&&Math.hypot(p.x-x,p.y-y)<65)){c.font='9px sans-serif';c.textAlign='center';c.fillStyle='#ebdfaf';c.fillText('Interact · light '+(on?'off':'on'),x,y-22);}c.restore();}
 export function drawHouseLights(c,g){
  for(const t of templeTorchSpots(g)){const on=templeLightOn(g,t);c.save();c.fillStyle='#5a4634';c.fillRect(t.x-2,t.y-7,4,8);c.fillStyle=on?'#ffd174':'#6a6956';c.fillRect(t.x-3,t.y-10,6,4);if(on)drawTorchFlame(c,t.x,t.y-11,g.time||0,t.id);const p=(g.players||[]).find(p=>!p.room&&Math.hypot(p.x-t.x,p.y-t.y)<65);if(p){c.font='9px sans-serif';c.textAlign='center';c.fillStyle='#ebdfaf';c.fillText('Interact · torch '+(on?'off':'on'),t.x,t.y-24);}c.restore();}
 }

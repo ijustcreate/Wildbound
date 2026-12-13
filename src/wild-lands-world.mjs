@@ -65,7 +65,16 @@ function resolveWildLandsSurface(d,x,y,sketch){
  const castle=castleSurface(x,y);if(castle)return castle;
  const outcrop=twilightLighthouseSurface(x,y);if(outcrop)return outcrop;
  if(wildHomesteadPoolAt(d,x,y))return 'water';
- if(d.wildStops?.some(s=>Math.abs(x-s.x)<580&&y>s.y-390&&y<s.y+100))return 'grass';
+ // The station clearing cuts through the river's natural shallows.
+ // Continue the shelf around the newly exposed bank, including its corners.
+ for(const stop of d.wildStops||[]){
+  const dx=Math.abs(x-stop.x)-580,dy=Math.max(stop.y-390-y,y-stop.y-100);
+  if(dx<0&&dy<0)return 'grass';
+  if(stop.id==='house'&&dx<48&&dy<48&&Math.hypot(Math.max(0,dx),Math.max(0,dy))<48){
+   const surface=sketch(x,y);
+   return surface==='water'?'shallow':surface;
+  }
+ }
  const mountain=mountainSurface(x,y);
  if(mountain==='grass')return mountain;
  const coastal=coastalSiteSurface(x,y);
@@ -213,8 +222,8 @@ export function wildLandsInteract(g,p){
  return true;
 }
 
-export function wildLandsBlocked(d,x,y,t=null,radius=0,overSmallRock=false){
- if(!d.activeRoom&&brinebellBlocked(d,x,y,radius))return true;
+export function wildLandsBlocked(d,x,y,t=null,radius=0,overSmallRock=false,overFence=false){
+ if(!d.activeRoom&&brinebellBlocked(d,x,y,radius,overFence))return true;
  if(d.activeRoom===TWILIGHT_PYRAMID_ROOM)return voidPyramidChamberBlocked(x,y,radius);
  if(scoobyCase(d.activeRoom))return scoobyCaseBlocked(d.activeRoom,x,y,radius);
  if(holidayRoom(d.activeRoom))return holidayWorldBlocked(d.activeRoom,x,y,radius);

@@ -5,7 +5,8 @@ import {compilePixelRecipe} from './pixel-recipe.mjs';
 import {drawPixelRecipe} from './pixel-recipe-canvas.mjs';
 import {visitDiagonCritters} from './diagon-critters.mjs';
 
-const sources={moonvein_butterfly:butterfly,gloamwhisker_rat:rat,cobble_jumper:spider};
+const monarch={...butterfly,palette:{...butterfly.palette,o:'#241f25',g:'#8b411f',h:'#ed7725',l:'#ffac42',v:'#35261e',i:'#fff4d7'}};
+const sources={monarch_butterfly:monarch,moonvein_butterfly:butterfly,gloamwhisker_rat:rat,cobble_jumper:spider};
 const compiled=new Map();
 const paint=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
 function recipe(kind){
@@ -14,9 +15,10 @@ function recipe(kind){
 }
 
 export function drawCritter(c,a,time){
- const {x,y}=a,air=a.kind==='moonvein_butterfly',lift=a.altitude||0;
+ const {x,y}=a,air=a.kind.endsWith('_butterfly'),lift=a.altitude||0;
  c.save();c.translate(Math.round(x),Math.round(y));
- paint(c,air?-4:-7,0,air?9:15,2,air?'#253b3c40':'#1e293b77');
+ if(a.departure)c.globalAlpha*=a.opacity;
+ if(!a.departure)paint(c,air?-4:-7,0,air?9:15,2,air?'#253b3c40':'#1e293b77');
  c.translate(0,-Math.round(lift));
  if(!air&&a.faceX<0)c.scale(-1,1);
  const clock=a.moving?(time+a.phase)*1000:air?137:0;

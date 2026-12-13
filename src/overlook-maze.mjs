@@ -40,7 +40,7 @@ export function overlookPartArt(maze, part) {
   for (const [direction, ids] of part.neighbors.entries()) {
     if (ids.some(id => !overlookPartBroken(maze, maze.parts[id]))) mask |= 1 << direction;
   }
-  return {...part, entryEnd:part.entryEnd||part.southEntryEnd, mask, damage, broken: damage >= 1};
+  return {...part, entryEnd:part.entryEnd||part.southEntryEnd, mask, damage, torchBurn:maze.state.burning?.[part.id], broken: damage >= 1};
 }
 
 const clamp = (value, a, b) => Math.max(a, Math.min(b, value));
@@ -74,7 +74,23 @@ function cutHedge(game, maze, part, amount, source) {
   return true;
 }
 
-export function damageOverlookMelee(game, player, damage, range, spin = false) {
+function igniteHedge(maze,part){
+ (maze.state.burning??={})[part.id]??=1.8;
+ return true;
+}
+export function tickHedgeFire(game,dt){
+ const state=(game.trainTest||game.house)?.overlookMaze;
+ if(!state?.burning)return;
+ const maze=overlookMazeFor(game);if(!maze)return;
+ for(const key of Object.keys(state.burning)){
+  const part=maze.parts[key];
+  if(!part||overlookPartBroken(maze,part)){delete state.burning[key];continue;}
+  if((state.burning[key]-=dt)>0)continue;
+  delete state.burning[key];cutHedge(game,maze,part,HEDGE_HEALTH,part);game.persist?.();
+ }
+ if(!Object.keys(state.burning).length)delete state.burning;
+}
+export function damageOverlookMelee(game, player, damage, range, spin = false, fire=false) {
   const maze = overlookMazeFor(game);
   if (!maze || !(damage > 0) || player.room || player.trainRide) return false;
   let best;
@@ -89,7 +105,7 @@ export function damageOverlookMelee(game, player, damage, range, spin = false) {
     for (let d = 5; d < distance - 1; d += 5) if (game.projectileBlocked?.(player.x + dx * d / distance, player.y + dy * d / distance, .5)) { clear = false; break; }
     if (clear) best = {part, distance, edge};
   }
-  return !!best && cutHedge(game, maze, best.part, Math.max(14, damage),player);
+  return !!best && (fire?igniteHedge(maze,best.part):cutHedge(game, maze, best.part, Math.max(14, damage),player));
 }
 
 export function damageOverlookProjectile(game, bolt, radius) {
@@ -98,7 +114,7 @@ export function damageOverlookProjectile(game, bolt, radius) {
   for (const part of nearbyOverlookParts(maze, bolt.x, bolt.y, radius)) {
     if (overlookPartBroken(maze, part)) continue;
     const q = pointOnPart(part, bolt.x, bolt.y);
-    if (Math.hypot(bolt.x - q.x, bolt.y - q.y) <= radius) return cutHedge(game, maze, part, bolt.damage,bolt);
+    if (Math.hypot(bolt.x - q.x, bolt.y - q.y) <= radius) return bolt.fire?igniteHedge(maze,part):cutHedge(game, maze, part, bolt.damage,bolt);
   }
   return false;
 }

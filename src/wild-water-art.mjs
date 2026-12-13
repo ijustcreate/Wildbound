@@ -1,3 +1,4 @@
+import {brinebellAt,harborDepth} from './brinebell-layout.mjs';
 import {drawWaterSurface} from './water-surface.mjs';
 import {EAST_WOODLAND_LAKE_BOUNDS,eastWoodlandLakeDepth,wildLandsCoastDistance,wildLandsOpenOcean,wildLandsRiverDistance} from './wild-lands-geography.mjs';
 import {tideglassEdge,tideglassLagoonAt} from './tideglass-layout.mjs';
@@ -8,7 +9,7 @@ import {skullRockShoreDepth} from './wild-skull-rock.mjs';
 
 const shelfColors=['#f2d7a0e8','#e4d4a4b8','#c1d7ac93','#96c6ac69','#82bbaa42','#75b5aa22'];
 const oceanTint='#6ba9a375';
-const cellSize=8;
+const cellSize=4;
 const causticPatterns=new WeakMap();
 const waterBottoms=new WeakMap();
 const freshwaterBankPaths=new WeakMap();
@@ -16,35 +17,48 @@ let causticTexture;
 
 export function wildOceanAt(x,y){
  // The rendered edge has up to nine pixels of coastal scalloping.
- return wildLandsOpenOcean(x,y)&&!tideglassLagoonAt(x,y,10);
+ return brinebellAt(x,y)||wildLandsOpenOcean(x,y)&&!tideglassLagoonAt(x,y,10);
 }
 
 const soften=u=>{const t=Math.max(0,Math.min(1,u));return t*t*(3-2*t);};
-export function brackishWaterStrength(x,y){
- const river=wildLandsRiverDistance(x,y);
- if(river>=216||tideglassLagoonAt(x,y,12))return 0;
- const coast=wildLandsCoastDistance(x,y);
- const grain=3*Math.sin(x*.081+y*.026)+4*Math.sin(x*.033-y*.044);
- return soften((128-coast+grain)/123)*soften((216-river)/97);
+// Signed distance lets the same surface texture flow from inland green
+// through the mouth and into the blue sea. Narrow the plume at the banks.
+export function estuarySalinity(x,y,river=wildLandsRiverDistance(x,y)){
+ const sea=wildOceanAt(x,y),distance=wildLandsCoastDistance(x,y);
+ const grain=5*Math.sin(x*.081+y*.026)+8*Math.sin(x*.033-y*.044);
+ const channel=soften((222-river)/65);
+ const mix=soften((110+(sea?distance:-distance)+grain)/262);
+ return (sea?1:0)*(1-channel)+channel*mix;
 }
+const estuaryTints=Array.from({length:33},(_,i)=>{
+ const t=i/32;
+ return 'rgba('+Math.round(110-3*t)+','+Math.round(128+41*t)+','+Math.round(95+68*t)+','+(206-89*t)/255+')';
+});
+export function brackishWaterBands(x,y,mask){
+ if(wildLandsRiverDistance(x+16,y+16)>249||wildLandsCoastDistance(x+16,y+16)>202||tideglassLagoonAt(x+16,y+16,48))return null;
+ const bands=[],wetBanks=new Path2D();
+ for(let row=y;row<y+32;row+=2)for(let col=x;col<x+32;col+=2){
+  const river=wildLandsRiverDistance(col+1,row+1);
+  const amount=Math.round(estuarySalinity(col+1,row+1,river)*32);
+  (bands[amount]??=new Path2D()).rect(col,row,2,2);
+  if(!mask.shallowRuns.some(([u,v,w,h])=>col>=u&&row>=v&&col<u+w&&row<v+h))continue;
+  if(wildOceanAt(col+1,row+1)&&river>164+Math.min(51,wildLandsCoastDistance(col,row)*.48)+5*Math.sin(row*.12)+3*Math.cos(col*.17))wetBanks.rect(col,row,2,2);
 
-export function brackishWaterBands(x,y){
- if(wildLandsRiverDistance(x+16,y+16)>241||wildLandsCoastDistance(x+16,y+16)>159)return null;
- const bands=[];
- for(let row=0;row<32;row+=4)for(let col=0;col<32;col+=4){
-  const amount=Math.round(brackishWaterStrength(x+col+2,y+row+2)*14);
-  if(amount)(bands[amount]??=new Path2D()).rect(x+col,y+row,4,4);
  }
- return bands.length?bands:null;
+ return {bands,wetBanks,oceanShore:mask.shore.filter(([x,y])=>wildOceanAt(x,y)),
+  freshShore:mask.shore.filter(([x,y])=>!wildOceanAt(x,y))};
 }
 
 function coastalDepth(x,y){
+ const harbor=harborDepth(x,y);
+ if(harbor!==null)return harbor;
  const skull=skullRockShoreDepth(x,y);
  if(skull!==null)return skull;
  const greywake=greywakeShoreDepth(x,y);
  if(greywake!==null)return greywake;
  const eastern=-tideglassEdge(x,y);
- const coast=wildLandsCoastDistance(x,y)/110;
+ const river=wildLandsRiverDistance(x,y);
+ const coast=Math.hypot(wildLandsCoastDistance(x,y),Math.max(0,219-river)*2.03)/110;
  return eastern>=-24?Math.min(coast,eastern/90):coast;
 }
 
@@ -141,23 +155,67 @@ function fillStrips(c,paths,colors){
  });
 }
 
+// Cache neighbourhoods across tile boundaries. Smoothing the position and
+// normal together keeps the wash attached on diagonal and curved beaches.
+const oceanContours=new WeakMap();
+function oceanContour(c,tiles){
+ const saved=oceanContours.get(c);
+ if(saved&&tiles.length===saved.tiles.length&&tiles.every((v,i)=>v===saved.tiles[i]))return saved.points;
+ const samples=tiles.flat(),at=new Map(samples.map(p=>[p[0]+p[1]*65536,p]));
+ const points=samples.map(([x,y,nx,ny])=>{
+  let sx=0,sy=0,dx=0,dy=0,total=0;
+  for(let i=-6;i<=6;i+=2)for(let j=-6;j<=6;j+=2){
+   const neighbour=at.get(x+i+(y+j)*65536);
+   if(!neighbour||neighbour[2]*nx+neighbour[3]*ny<.45)continue;
+   const w=1/(8+i*i+j*j);
+   sx+=w*neighbour[0];sy+=w*neighbour[1];dx+=w*neighbour[2];dy+=w*neighbour[3];total+=w;
+  }
+  const length=Math.hypot(dx,dy)||1;
+  return {x:sx/total,y:sy/total,nx:dx/length,ny:dy/length,grain:wildHash(x,y)};
+ });
+ for(let i=0;i<samples.length;i++)at.set(samples[i][0]+samples[i][1]*65536,points[i]);
+ for(const [k,p] of points.entries()){
+  const [x,y]=samples[k];let best=-Infinity;
+  for(let i=-4;i<=4;i+=2)for(let j=-4;j<=4;j+=2){
+   const q=at.get(x+i+(y+j)*65536),along=j*p.nx-i*p.ny;
+   if(!q||along<1||p.nx*q.nx+p.ny*q.ny<.55)continue;
+   const score=along/Math.hypot(i,j)-along*.13;
+   if(score>best){p.next=q;best=score;}
+  }
+ }
+ oceanContours.set(c,{tiles,points});return points;
+}
 function drawOceanWash(c,tiles,time){
- const damp=new Path2D(),wash=new Path2D(),backwash=new Path2D(),foam=new Path2D(),lace=new Path2D();
- for(const shore of tiles)for(const [x,y,nx,ny] of shore){
+ const points=oceanContour(c,tiles);
+ const damp=new Path2D(),wash=new Path2D(),backwash=new Path2D(),foam=new Path2D(),lace=new Path2D(),haze=new Path2D();
+ for(const p of points){
+  const {x,y}=p;
   const phase=time*.91+Math.sin(x*.013+y*.008)*.30+Math.cos(y*.018-x*.009)*.24;
   const swell=(1+Math.sin(phase))*.5;
-   const curl=Math.sin(x*.023+y*.017-time*.7)*3.1+
-    Math.sin(x*.063+y*.075+time*.9)*2.1+Math.sin(x*.151-y*.133-time*.54)*.8;
+  const curl=Math.sin(x*.023+y*.017-time*.7)*3.1+Math.sin(x*.063+y*.075+time*.9)*2.1+Math.sin(x*.151-y*.133-time*.54)*.8;
   const front=15-24*swell*swell*(3-2*swell)+curl;
-  const grain=wildHash(x,y),cluster=Math.sin(x*.107+y*.088+time*1.2)+.44*Math.sin(y*.263-x*.219);
-  shoreStrip(damp,x,y,nx,ny,-15+curl,-4+curl);
-  shoreStrip(wash,x,y,nx,ny,Math.min(0,front),Math.max(0,front)+3);
-  if(cluster>-.55||grain>.69)shoreStrip(foam,x,y,nx,ny,front,front+2.2+swell*2.3+Math.max(0,cluster));
-  if(cluster>.25||grain>.91)shoreStrip(lace,x,y,nx,ny,front+5+grain*3,front+7+grain*3,1.04);
-  const outer=34-swell*13+curl*1.5;
-  if(cluster>-.04&&grain>.15)shoreStrip(backwash,x,y,nx,ny,outer,outer+1.5,1.45);
+  const cluster=Math.sin(x*.107+y*.088+time*1.2)+.44*Math.sin(y*.263-x*.219);
+  p.front=front;p.damp=-14+curl;p.outer=34-swell*13+curl*1.5;
+  p.crest=front+2+swell*1.8+cluster*.72;
  }
- fillStrips(c,[damp,wash,backwash,foam,lace],['#95785046','#e4d9ae70','#c5e2cf87','#fff6d9e6','#fbf5d2b3']);
+ function band(path,p,q,a,b,d,e){
+  // Overlap the shared ends by half a pixel. Keep subpixel coverage on the sloping edges.
+  path.moveTo(p.x+p.nx*a+p.ny*.5,p.y+p.ny*a-p.nx*.5);
+  path.lineTo(p.x+p.nx*b+p.ny*.5,p.y+p.ny*b-p.nx*.5);
+  path.lineTo(q.x+q.nx*e-q.ny*.5,q.y+q.ny*e+q.nx*.5);
+  path.lineTo(q.x+q.nx*d-q.ny*.5,q.y+q.ny*d+q.nx*.5);
+  path.closePath();
+ }
+ for(const p of points){
+  const q=p.next||p;
+  band(damp,p,q,p.damp,p.damp+12,q.damp,q.damp+12);
+  band(wash,p,q,p.damp+8,p.crest,q.damp+8,q.crest);
+  band(haze,p,q,p.front-2,p.crest+3,q.front-2,q.crest+3);
+  band(foam,p,q,p.front,p.crest,q.front,q.crest);
+  band(backwash,p,q,p.outer,p.outer+1.4,q.outer,q.outer+1.4);
+  if(p.grain>.52)shoreStrip(lace,p.x,p.y,p.nx,p.ny,p.crest+1,p.crest+2+p.grain*2,1);
+ }
+ fillStrips(c,[damp,wash,backwash,haze,foam,lace],['#95785032','#e4d9ae66','#c5e2cf55','#fff1ce47','#fff6d9d6','#fbf5d29a']);
 }
 
 // Trace the two-pixel shore grid along its tangent. Both the material bands
@@ -317,6 +375,9 @@ export function drawWildWater(c,g,area,{wet,ocean,inland,lake,lagoon,coastalShal
  c.clip(wet);
  drawWaterSurface(c,g,left,top,width,height,{shallow:false,shoreRipples:false});
  c.restore();
+ if(brackish.length){
+  c.save();c.clip(wet);fillStrips(c,brackish,estuaryTints);c.restore();
+ }
  if(ocean){
   c.fillStyle=oceanTint;
   c.fill(ocean);
@@ -346,13 +407,7 @@ export function drawWildWater(c,g,area,{wet,ocean,inland,lake,lagoon,coastalShal
   drawCoastalCaustics(c,area,time);
   c.restore();
  }
- if(brackish.length){
-  c.save();c.clip(wet);
-  const alpha=c.globalAlpha;
-  c.fillStyle='#527e78';
-  brackish.forEach((band,index)=>{c.globalAlpha=alpha*index/14*.88;c.fill(band);});
-  c.restore();
- }
+
  if(!freshBanks.length&&!coastalBanks.length)return;
  return ()=>{
   if(freshBanks.length)drawFreshwaterBanks(c,freshBanks,time);

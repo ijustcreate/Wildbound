@@ -33,13 +33,14 @@ test('Melee applies actual damage to the same immortal targets used by projectil
  Object.assign(p,{x:target.x,y:target.y-45,faceX:0,faceY:1});p.equipment.hand1='sword';
  const hp=target.hp;g.attack(p,0);for(let i=0;i<6;i++)g.update(.02,{});assert.ok(target.score>0);assert.equal(target.hp,hp);assert.equal(target.combatText[0].type,'physical');
 });
-test('Ghosts reset corpse state, cap at three, follow with animation, and attack nearby enemies',()=>{
+test('Ghosts reset corpse state, respect the single charm slot per owner, follow with animation, and attack nearby enemies',()=>{
  const g=world(),p=g.addPlayer('keyboard');Object.assign(p,{x:300,y:300});
  for(let n=0;n<4;n++)summonGhost(g,{kind:'lion',x:190+n*4,y:300,hp:0,defeated:true,deathTimer:5,killedBy:p.id,ritualKill:true,damage:10});
- assert.equal(g.ghosts.length,3);assert.ok(g.ghosts.every(a=>!a.defeated&&a.deathTimer===0));
+ assert.equal(g.ghosts.length,1);assert.equal(g.ghosts[0].life,30);assert.ok(g.ghosts.every(a=>!a.defeated&&a.deathTimer===0));
  tickGhosts(g,.1);assert.ok(g.ghosts.some(a=>a.step>0&&a.animationAction==='walk'));
  const a=g.ghosts[0],enemy={x:a.x+20,y:a.y,hp:100};g.enemies=[enemy];tickGhosts(g,.1);
  assert.ok(enemy.hp<100);assert.ok(a.cooldown>0);assert.equal(a.animationAction,'attack');
+ tickGhosts(g,30);assert.equal(g.ghosts.length,0);
 });
 test('Stumps block grounded movement, support landing, and allow walking off',()=>{
  const g=world();g.scenery=[{kind:'tree',fallen:true,depleted:true,x:300,y:280,rootY:300,size:64}];

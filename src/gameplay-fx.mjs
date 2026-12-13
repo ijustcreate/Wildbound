@@ -89,6 +89,21 @@ export function drawGameplayTransient(c,g,fx){
  const target=fx.targetId!=null?[...(g.players||[]),...(g.enemies||[]),...(g.ghosts||[])].find(a=>a.id===fx.targetId):null;
  if(target&&(target.room||null)!==(fx.room||null))return;
  const x=target?(fx.room?(target.roomX??target.x):target.x):fx.x,y=target?(fx.room?(target.roomY??target.y):target.y)-(target.jumpHeight||0)-(target.groundHeight||0):fx.y;
+ if(fx.gameplayFx==='chest'&&effects[fx.particle]?.pixelfx===GAMEPLAY_FX.chest.module){
+  // Only glints above the open lid. The stock pickup animation includes another chest and a ground burst.
+  const age=fx.duration-fx.life;
+  c.save();
+  for(let i=0;i<18;i++){
+   const t=(age-(i%6)*.065)/.8;
+   if(t<0||t>=1)continue;
+   const px=Math.round(x+(i*17%31)-15+Math.sin(i+t*4)*2),py=Math.round(y-12-t*(16+i%5*4));
+   const r=Math.round(Math.sin(t*Math.PI)*(i%3?1:2));
+   c.globalAlpha=Math.sin(t*Math.PI);c.fillStyle='#ffc854';
+   c.fillRect(px-r,py,1+2*r,1);c.fillRect(px,py-r,1,1+2*r);
+   c.fillStyle='#fff6bc';c.fillRect(px,py,1,1);
+  }
+  c.restore();return;
+ }
  if(Number.isFinite(fx.landingDust)){
   c.save();
   drawLandingDust(c,x,y,Math.max(0,Math.min(1,1-fx.life/fx.duration)),fx.landingDust,Number(fx.seed)||0);
@@ -112,7 +127,7 @@ export function drawGameplayTransient(c,g,fx){
 }
 export function actorGameplayStatuses(a,time){
  if(a.hp<=0)return [];
- return [['burning',a.burning>0],['poison',a.poison>0],['frozen',a.frozen>0||a.bansheeIce>0],['stunned',a.stun>0],['sleep',a.sleeping>0],['charm',a.succubusCharm?.remaining>0],['slow',a.slowUntil>time]].filter(([,on])=>on).map(([id])=>id);
+ return [['burning',a.burning>0],['poison',a.poison>0],['frozen',a.frozen>0||a.bansheeIce>0],['stunned',a.stun>0],['sleep',a.sleeping>0&&!a.bedRest],['charm',a.succubusCharm?.remaining>0],['slow',a.slowUntil>time]].filter(([,on])=>on).map(([id])=>id);
 }
 export function drawActorLevelUp(c,g,a,x,y,layer='both'){
  drawResurrectionLight(c,a,g.time,x,y,layer);

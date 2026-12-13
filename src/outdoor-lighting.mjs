@@ -6,6 +6,7 @@ import {treeType} from './forest-tree-art.mjs';
 import {addPixelShadowPolygon} from './pixel-shadow.mjs';
 
 import {drawTreeCaster} from './tree-cast-shadow.mjs';
+import {drawCemeteryShadow} from './cemetery-shadow.mjs';
 
 const RADIANS = Math.PI / 180;
 const pixel = value => Math.round(value / 2) * 2;
@@ -30,7 +31,7 @@ export function outdoorLightingFrame(game,{view,sources,scenery,actors,active=tr
  let scene=lightScenes.get(view);
  if(!scene){scene={scenery:[]};lightScenes.set(view,scene);}
  if(scene.scenery.length!==scenery.length||scenery.some((p,i)=>p!==scene.scenery[i]))scene.scenery=scenery;
- scene.time=game.time;scene.players=actors;
+ scene.time=game.time;scene.players=actors;scene.playerIds=new Set(game.players?.map(p=>p.id));
  return {time:game.time,ambient:daylight(game),sun,room:null,sources,
   field:active?worldLightField(scene,sources):null};
 }
@@ -92,18 +93,22 @@ export function drawOutdoorSunShadows(c,game,props,actors,{strength=daylight(gam
  c.save();
  if(!mask)c.beginPath();
  for(const prop of props){
+  if(prop.graveyard&&drawCemeteryShadow(raster,prop,dx,dy,step,bounds,treesOnly))continue;
   if(drawTreeCaster(raster,prop,game,dx,dy,step,bounds)||treesOnly)continue;
   const geometry=propLightGeometry(prop);
   const crown=prop.lightGeometry?null:prop.kind==='tree'||prop.kind==='snow_tree'?
    (treeType(prop)==='pine'?coniferCrown:broadCrown):prop.kind==='bush'||prop.kind==='frost_shrub'?shrubCrown:null;
   for(const v of geometry.volumes){
    if(v.maxZ<=3)continue;
-   if(crown&&(geometry.bush||v.minZ>0))addCrownSilhouette(raster,v,crown,dx,dy,step,bounds);
+   if(crown===shrubCrown&&!prop.lightHeight&&!prop.height){
+    // The low leaf clump occupies only the center of its padded sprite.
+    addCrownSilhouette(raster,{...v,rx:v.rx*.68,ry:v.ry*.65,maxZ:v.maxZ*.45},crown,dx,dy,step,bounds);
+   }else if(crown&&(geometry.bush||v.minZ>0))addCrownSilhouette(raster,v,crown,dx,dy,step,bounds);
    else addSilhouette(raster,v,dx,dy,step,bounds);
   }
  }
  for(const actor of actors){
-  if(groundLight(actor)||actor.hp<=0||actor.room||actor.carriedBy||actor.swimming||actor.underBridge||actor.trainRide||actor.trainDeck||actor.pirateRide||actor.vehicleId||underCover(actor))continue;
+  if(game.players?.some(p=>p.id===actor.id)||groundLight(actor)||actor.hp<=0||actor.room||actor.carriedBy||actor.swimming||actor.underBridge||actor.trainRide||actor.trainDeck||actor.pirateRide||actor.vehicleId||underCover(actor))continue;
   const lift=actor.jumpHeight||0,pet=actor.kind&&actor.kind!=='player';
   const radius=actor.radius??(pet?7:6);
   const body={x:actor.x,y:actor.y,rx:radius*.84,ry:radius*.53,minZ:lift+2,maxZ:lift+(actor.height??(pet?19:30))};

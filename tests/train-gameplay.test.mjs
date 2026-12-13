@@ -19,7 +19,7 @@ test('Homestead Station paving supports characters above the underlying water',(
  g.enemies=[];g.openingBoard=false;t.preparing=false;
  const world=railwayStations(d).find(w=>w.station.visualId==='house'),entry=stationEntrance(world.station);
  Object.assign(p,{x:8312,y:7910,swimming:true,underBridge:true,diveDepth:.8});
- assert.equal(railwaySurface(d,p.x,p.y),'water');
+ assert.equal(railwaySurface(d,p.x,p.y),'shallow');
  assert.equal(stationHardscapeHeightAt(d,p.x,p.y),world.station.floorHeight);
  assert.equal(waterAt(g,p.x,p.y),'grass');
  updateTrainWater(t,p);
@@ -38,9 +38,14 @@ test('Homestead Station paving supports characters above the underlying water',(
   }
   assert.ok(Math.hypot(p.x-x,p.y-y)<=6,`walk to ${x},${y} stopped at ${p.x},${p.y}`);
  };
- walk(world.station.platformLanding.x,7910);
+ // Walk around the blocked platform sections, then approach from the door side.
+ const landing=world.station.platformLanding;
+ const aisle=landing.y-16;
+ assert.ok(stationBlocked(d,8200,7910),'the old straight-line route is obstructed');
+ walk(p.x,aisle);
+ walk(landing.x,aisle);
  walk(world.station.platformLanding.x,world.station.platformLanding.y-1);
- walk(entry.x,entry.y+34);
+ walk(entry.x+entry.nx*20,entry.y+entry.ny*20);
  Object.assign(p,{x:7690,y:8120,swimming:false,underBridge:false});
  assert.equal(stationHardscapeHeightAt(d,p.x,p.y),0);
  assert.equal(waterAt(g,p.x,p.y),'water');
@@ -92,7 +97,10 @@ test('Mainland and northern Wild Lands stations share supported platforms and fu
    continue;
   }
   assert.ok(stationBlocked(d,wall.x,wall.y),s.name);assert.ok(!stationBlocked(d,door.x,door.y),s.name);
-  assert.ok(s.props.length>=8,s.name+' has a complete themed arrangement');
+  if(s.visualId==='graveyard'){
+   // The cemetery deliberately omits the owl cage.
+   assert.deepEqual(s.props.map(p=>p.kind).sort(),['brazier','clock','lantern','lantern','newspaper','parcels','trunks']);
+  }else assert.ok(s.props.length>=8,s.name+' has a complete themed arrangement');
   assert.ok(s.props.some(p=>p.kind==='clock'));assert.ok(s.props.some(p=>p.kind==='trunks'));
   assert.equal(new Set(s.props.map(p=>p.id)).size,s.props.length);
  }

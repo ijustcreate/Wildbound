@@ -143,7 +143,7 @@ export function drawDiagonAlley(renderer,g,w,h,party=g.players.filter(p=>!p.room
  for(const candle of NOCTURNE_WALL_CANDLES)
   if(visible(candle.x,candle.y,24,52))objects.push({depth:candle.y+4,paint:()=>drawNocturneWallCandles(c,candle,g.time)});
  const actors=staffed?[...party,...alleyResidentsFor(g)]:party;
- for(const p of actors)if(visible(p.x,p.y,80,100))objects.push({depth:p.y,player:gardenBenchActor(g,p)});
+ for(const p of actors)if(visible(p.x,p.y,80,100))objects.push({depth:p.y,partyMember:party.includes(p),player:gardenBenchActor(g,p)});
  for(const a of renderedEnemyActors(g))if(a.allyOwner!=null&&a.hp>0&&!a.room&&!a.controlledBy&&visible(a.x,a.y,80,100))
   objects.push({depth:a.y,player:a,size:43});
  for(const a of g.ghosts||[])if((a.pet||a.ritualKill)&&a.owner!=null&&a.hp>0&&!a.room&&!a.controlledBy&&visible(a.x,a.y,80,100))
@@ -177,6 +177,7 @@ export function drawDiagonAlley(renderer,g,w,h,party=g.players.filter(p=>!p.room
    };
    if(inGardenPond(a.player))drawSwimmer(c,a.player,g.time,paint);
    else {
+    if(a.partyMember&&g.liveEditView?.shadows!==false)renderer.animator.drawPlayerShadow(c,a.player,g.time,size);
     const conversation=a.player.residentId==='hermione'?g.players.find(p=>p.ui?.alleyResident===a.player.id)?.ui:undefined;
     paintDiagonVisitorForm(c,a.player,g.time,size,paint,false,conversation,g.time,renderer.animator);
    }

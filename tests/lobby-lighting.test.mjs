@@ -39,11 +39,11 @@ test('each lobby jump chair clips airborne and standing shadows to its raised cu
    const c=context(),clipPaths=[],shadowOrigins=[];
    c.rect=(...rect)=>clipPaths.push(rect);
    c.clip=()=>{};
-   c.translate=(...point)=>shadowOrigins.push(point);
-   drawLobbyHopFurniture(c,chair,[{...actor,...pose}],0,86);
+   const animator={drawPlayerShadow(ctx,pose,time,size,contact){shadowOrigins.push([pose.x,contact.y,contact.separation]);}};
+   drawLobbyHopFurniture(c,chair,[{...actor,...pose}],0,86,animator);
    assert.deepEqual(clipPaths,[[x,y-surfaceHeight,w,h]],chair.id);
-   assert.deepEqual(shadowOrigins,[[actor.x+2,actor.y-surfaceHeight-2]],chair.id);
-   assert.equal(c.calls.ellipses,pose.jumpHeight?0:2,chair.id);
+   assert.deepEqual(shadowOrigins,[[actor.x,actor.y-surfaceHeight+1,pose.jumpHeight?30:0]],chair.id);
+   assert.equal(c.calls.ellipses,0,chair.id);
   }
  }
 });

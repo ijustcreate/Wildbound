@@ -20,7 +20,8 @@ const bootSmoke = process.argv.includes('--boot-smoke-test')||worldsSmoke;
 const qaRemediationSmoke = process.argv.includes('--qa-remediation-smoke-test');
 const nothingFocusSmoke = process.argv.includes('--nothing-focus-smoke-test');
 const nothingSmoke = nothingFocusSmoke || process.argv.includes('--nothing-smoke-test');
-const testMode = bootSmoke || shadowPipelineSmoke || qaRemediationSmoke || nothingSmoke || process.argv.includes('--smoke-test');
+const feedbackSmoke=process.argv.includes("--feedback-smoke-test");
+const testMode = feedbackSmoke || bootSmoke || shadowPipelineSmoke || qaRemediationSmoke || nothingSmoke || process.argv.includes('--smoke-test');
 const preview = process.argv.includes('--preview');
 if (preview) app.setPath('userData', path.join(app.getPath('appData'), 'Wildbound Night Hunt Preview'));
 let releaseControllerClaims = () => {};
@@ -240,8 +241,10 @@ app.whenReady().then(async () => {
     if (!Object.hasOwn(recoveryFiles, kind)) throw Error("Choose which checkpoint to recover.");
     return store.restore(recoveryFiles[kind], kind);
   });
+  require('./feedback/desktop.cjs')(window,version,testMode?path.join(app.getPath('userData'),'feedback'):undefined);
   await window.loadFile("index.html");
-  if(nothingSmoke)
+  if(feedbackSmoke)await require("./scripts/verify-desktop-feedback.cjs")({window,app});
+  else if(nothingSmoke)
     await require('./scripts/verify-nothing-game.cjs')({window,testOutput,app,focusOnly:nothingFocusSmoke});
   else if(qaRemediationSmoke)
     await require('./scripts/verify-qa-remediation.cjs')({window,testOutput,app});

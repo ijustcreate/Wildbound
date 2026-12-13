@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'">
+<title>Wildbound · Item review</title>
+<link rel="stylesheet" href="/item-review/site.css">
+<header><div class="bar">
+  <svg width="36" height="38" viewBox="0 0 36 38" fill="#efcb83" aria-hidden="true"><path d="M18 1 22 9H20L26 17H23L30 26H20V33H16V26H6L13 17H10L16 9H14Z"/><path d="M0 19H3V25H6V29H11V32H15V35H10V33H6V30H3V27H0ZM36 19H33V25H30V29H25V32H21V35H26V33H30V30H33V27H36Z"/></svg>
+  <strong>Wildbound</strong><span class="divider">Item review</span>
+  <div class="progress"><span id="count">Loading items…</span><progress value="0"></progress></div>
+  <button id="export" disabled><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 1v12m-5-5 5 5 5-5M2 13v5h16v-5"/></svg>Export<span> reviews</span></button>
+</div></header>
+<main>
+<section id="catalog">
+  <div class="row"><h1>Item library</h1><span id="total"></span></div>
+  <label class="search"><svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg><input type="search" id="search" placeholder="Search items…" aria-label="Search items"></label>
+  <div class="filters"><select id="type" aria-label="Item type"><option value="">All types</option></select>
+  <select id="status" aria-label="Review status"><option value="">All reviews</option><option value="todo">Unreviewed</option><option value="done">Reviewed</option><option value="low">1–2 stars</option><option value="notes">With notes</option></select></div>
+  <div id="list"></div>
+</section>
+<section id="detail">
+  <div class="row title"><div id="thumb"></div><div class="grow"><small id="meta"></small><h2 id="name">Loading preview…</h2></div>
+  <button id="prev" aria-label="Previous item" title="Previous item">‹</button><button id="next" aria-label="Next item" title="Next item">›</button></div>
+  <div id="stage">
+    <div id="modes"><button id="model">Character</button><button id="set" hidden>Full set</button><button id="icon">Icon</button></div>
+    <canvas id="hero" width="384" height="320"></canvas>
+    <div id="turn"><button id="left" aria-label="Rotate left">↶</button><span id="angle"></span><button id="right" aria-label="Rotate right">↷</button></div>
+    <div id="notice">Inventory only</div>
+  </div>
+  <div class="row rating"><b>Your rating</b><div id="stars" role="group" aria-label="Rate this item"></div><button id="clear">Clear</button></div>
+  <label for="note">Feedback</label><textarea id="note" placeholder="How does it look? What would you change?"></textarea>
+  <div class="row bottom"><span id="saved" role="status">Saves on this device</span><button id="advance">Next unreviewed &nbsp; →</button></div>
+</section>
+</main>
+<script type="module" src="/item-review/site.mjs"></script>
+</html>

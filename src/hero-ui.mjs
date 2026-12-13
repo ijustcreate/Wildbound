@@ -1067,13 +1067,22 @@ export class HeroUI {
       if(!this.inventorySceneArt.src)this.inventorySceneArt.src=new URL('../assets/inventory-environments.png',import.meta.url).href;
       this.inventoryBeachArt??=new Image();
       if(!this.inventoryBeachArt.src)this.inventoryBeachArt.src=new URL('../assets/beach-background-v1.png',import.meta.url).href;
-      const frame=scene.parentElement,width=Math.max(1,Math.ceil(frame.clientWidth)),height=Math.max(1,Math.ceil(frame.clientHeight));
+      // Sample one backdrop pixel per character pixel, then let CSS enlarge both layers.
+      const frame=scene.parentElement;
+      const pitch=Math.max(1,4.1*Math.min(frame.clientWidth/canvas.width,frame.clientHeight/canvas.height));
+      const width=Math.max(1,Math.round(frame.clientWidth/pitch)),height=Math.max(1,Math.round(frame.clientHeight/pitch));
       if(scene.width!==width||scene.height!==height){scene.width=width;scene.height=height;}
       const ctx=scene.getContext('2d'),env=panel.dataset.environment,beach=env==='beach',art=beach?this.inventoryBeachArt:this.inventorySceneArt;
-      ctx.imageSmoothingEnabled=false;ctx.fillStyle='#20382c';ctx.fillRect(0,0,width,height);
-      if(art.complete&&art.naturalWidth){
-        const tile=({lobby:0,forest:1,desert:2,ice:3,temple:4,house:5})[env]??0,sw=art.naturalWidth/(beach?1:3),sh=art.naturalHeight/(beach?1:2),scale=Math.max(width/sw,height/sh),cw=width/scale,ch=height/scale;
-        ctx.drawImage(art,(beach?0:tile%3*sw)+(sw-cw)/2,(beach?0:Math.floor(tile/3)*sh)+(sh-ch)/2,cw,ch,0,0,width,height);
+      const key=env+'-'+width+'-'+height;
+      if(scene.dataset.sceneKey!==key){
+        ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.fillStyle='#20382c';ctx.fillRect(0,0,width,height);
+        if(art.complete&&art.naturalWidth){
+          const tile=({lobby:0,forest:1,desert:2,ice:3,temple:4,house:5})[env]??0,sw=art.naturalWidth/(beach?1:3),sh=art.naturalHeight/(beach?1:2),scale=Math.max(width/sw,height/sh),cw=width/scale,ch=height/scale;
+          ctx.drawImage(art,(beach?0:tile%3*sw)+(sw-cw)/2,(beach?0:Math.floor(tile/3)*sh)+(sh-ch)/2,cw,ch,0,0,width,height);
+          ctx.fillStyle='rgba(24,22,29,.36)';
+          ctx.fillRect(0,0,width,height);
+          scene.dataset.sceneKey=key;
+        }
       }
     }
     const c = canvas.getContext("2d");
@@ -1198,9 +1207,9 @@ export class HeroUI {
     if(layout?.size===1&&panel.classList.contains('victory-loot-session'))
       box={...centeredPopupBox(bounds.width,bounds.height,440,520,18),side:'center'};
     else if(panel.classList.contains('starter-chest-session')){
-      if(layout?.size===1)box={...centeredPopupBox(bounds.width,bounds.height,382,480,18),side:'center'};
+      if(layout?.size===1)box={...centeredPopupBox(bounds.width,bounds.height,382,520,18),side:'center'};
       else{
-        const width=Math.min(382,box.width),height=Math.min(480,box.height);
+        const width=Math.min(382,box.width),height=Math.min(520,box.height);
         box={...box,width,height,x:box.x+(box.width-width)/2,y:box.y+(box.height-height)/2};
       }
     }
@@ -1233,6 +1242,14 @@ export class HeroUI {
     this.applyPanelBox(panel, p, game, box, layout.size > 1, touchPanel);
   }
   applyPanelBox(panel, p, game, box, partyPanel, touchPanel, scale = 1) {
+    // Keep the entire bag and portrait together in shallow desktop panes.
+    if(panel.classList.contains('inventory-workbench') && !touchPanel && box.height < 560){
+      const fit=box.height/560;
+      const width=Math.min(600,box.width/fit);
+      const spare=(box.width-width*fit)*scale;
+      box={...box,height:560,width,x:box.x+(box.side==='right'?spare:box.side==='center'?spare/2:0)};
+      scale*=fit;
+    }
     const {x, y, width, height, side} = box;
     panel.dataset.anchor = side;
     panel.classList.toggle('party-panel', partyPanel);
@@ -1250,7 +1267,8 @@ export class HeroUI {
       const starter=panel.classList.contains('starter-chest-session');
       const columns=8;
       p.ui.storageColumns=columns;panel.style.setProperty('--chest-columns',columns);panel.style.setProperty('--chest-rows',24/columns);
-      {
+      // Starter slots size against the actual grid area left by the footer.
+      if(!starter){
         const overflow=game.storageFor(p)?.length>24?25:0;
         const notice=p.ui.notice?16:0;
         const size=Math.max(32,Math.floor(Math.min((width-58)/8,(height-185-overflow-notice)/7)));

@@ -7,14 +7,14 @@ import {drawTracks} from './environment.mjs';
 import {drawRealmSprite,REALM_COLORS} from './realm-art.mjs';
 import { buildCreationMenu } from './creation-menu.mjs';
 import {drawLobbyBackdrop} from './lobby-backdrop.mjs';
-import {drawLobbyCeilingWash,drawLobbyCastShadow,drawLobbyActorShadow,drawLobbyFootShadows} from './lobby-lighting.mjs';
+import {drawLobbyCeilingWash,drawLobbyCastShadow,drawLobbyActorShadow} from './lobby-lighting.mjs';
 import {LOBBY_DESK_BELL,LOBBY_FLOOR} from './lobby-geometry.mjs';
 import {LOBBY_OUTSIDE,LOBBY_ROOM_ART_BOUNDS} from './lobby-room-art.mjs';
 import { Animator } from './animation.mjs';
 import {characterLightingFrame} from './character-lighting.mjs';
 import {resizeGameSurface,LOBBY_PLAYER_SIZE,LOBBY_WORLD_SCALE,playCameraZoom} from './render-settings.mjs';
 import {drawLobbyBoard} from './lobby-board.mjs';
-import {drawLobbyMapTable,drawLobbyDifficultyTotem,drawLobbyDiceTray,drawLobbyExplorerStation,drawLobbyTargetLever,drawLobbyDeskBell,drawLobbyFireplace,drawLobbyHopFurniture,drawLobbyHopFurnitureShadow,drawLobbyPlayBall} from './lobby-prop-art.mjs';
+import {drawLobbyMapTable,drawLobbyDifficultyTotem,drawLobbyDiceTray,drawLobbyExplorerStation,drawLobbyTarget,drawLobbyTargetLever,drawLobbyDeskBell,drawLobbyFireplace,drawLobbyHopFurniture,drawLobbyHopFurnitureShadow,drawLobbyPlayBall} from './lobby-prop-art.mjs';
 import {applyCelShading} from './cel-shading.mjs';
 import {drawBansheeSteps} from './banshee-steps.mjs';
 import {drawEmbeddedArrow,groupLodgedArrows,drawFlyingArrow,arrowVisualAngle,drawArrowTrail} from './embedded-arrow.mjs';
@@ -45,12 +45,35 @@ import {drawPortal} from './portal-art.mjs';
 import {drawStarterChest,restockStarterChests} from './starter-chest.mjs';
 import {freshCharacter} from './items.mjs';
 import {drawItem} from './item-art.mjs';
+import {explorerIdleBeat} from './explorer-idle.mjs';
 import {blankExplorerPreview} from './blank-explorer.mjs';
 import {EXPLORER_PRESET} from './appearance.mjs';
 import {drawResurrectionLight} from './level-up.mjs';
 import {LOBBY_FIREPLACE_GOAL,LOBBY_BALL_SPAWN,LobbyFireplaceBall} from './lobby-fireplace-ball.mjs';
 import {LOBBY_HOP_FURNITURE,LobbyFurnitureStreaks,lobbyHopSeatAt} from './lobby-furniture-streak.mjs';
 import {hasLobbyFlooPowder,lobbyFlooDestinations} from './lobby-floo.mjs';
+
+// All layers share the boot pivot, including when the chooser scales down.
+function drawExplorerStand(c){
+  c.save();c.scale(2,2);
+  const disk=(y,radii,color)=>{
+    c.fillStyle=color;
+    radii.forEach((r,i)=>c.fillRect(-r,y-i,r*2,i*2+1));
+  };
+  const rim=[29,28,26,23,19,13];
+  disk(4,rim,'#091713');
+  disk(3,rim,'#795033');
+  disk(2,rim,'#392b21');
+  disk(1,rim,'#956336');
+  disk(0,rim,'#e4bf76');
+  disk(0,[27,26,23,18,11],'#34473c');
+  disk(0,[25,24,21,15],'#70816a');
+  disk(0,[23,21,17,10],'#526754');
+  disk(0,[13,11,7],'#283c32');
+  c.fillStyle='#ffe3a0';c.fillRect(-2,6,4,2);c.fillRect(-1,5,2,4);
+  c.fillStyle='#42887a';c.fillRect(-1,6,2,2);
+  c.restore();
+}
 
 export const LOBBY_OBJECTS = [
   {id:'environment',name:'Map table',x:625,y:548},
@@ -76,9 +99,9 @@ const LOOK_PRESETS = [
   { skin:'#d9ab76', shirt:'#9a638c', pants:'#49372d', shoes:'#272c35', hair:'mohawk', hairColor:'#d9d4ba' },
 ];
 const DIFFICULTY_DETAILS={
-  gentle:['Enemy hits deal 1 HP','Zombie bite · 6 HP / 30s'],
-  adventure:['Standard weapons and recovery','65% enemy damage after armor','Zombie bite · 15 HP / 3s'],
-  wild:['Full enemy damage','Zombie bite · 30 HP / 30s'],
+  gentle:['You lose just 1 HP per hit','Zombie bite −6 HP over 30s'],
+  adventure:['Hits deal 35% less than on Hard','Zombie bite −15 HP over 3s'],
+  wild:['Enemies hit at full strength','Zombie bite −30 HP over 30s'],
 };
 const MAP_DETAILS={
   swamp:'Old-growth bayou islands, winding rivers, boardwalks, and fireflies.',
@@ -473,7 +496,7 @@ export class PlayableLobby {
       copy.append(eyebrow,name,description);card.append(icon,copy);settings.append(card);
     };
     const difficulty=difficultySelect?.value||game.difficulty||'adventure';
-    addSetting('difficulty','DIFFICULTY',difficultySelect?.selectedOptions?.[0]?.text||'Adventure',(DIFFICULTY_DETAILS[difficulty]||DIFFICULTY_DETAILS.adventure).slice(-2).join(' · '),c=>this.drawDifficulty(c,difficulty,0,0,56));
+    addSetting('difficulty','DIFFICULTY',difficultySelect?.selectedOptions?.[0]?.text||'Adventure',(DIFFICULTY_DETAILS[difficulty]||DIFFICULTY_DETAILS.adventure).join(' · '),c=>this.drawDifficulty(c,difficulty,0,0,56));
     const choice=lobbyWildsChoice(game),wildbound=!!game.houseWorldsEnabled;
     const level=choice?(choice==='final'?'Wildbound':'The Wilds'):wildbound?'Wildbound worlds':levelSelect?.selectedOptions?.[0]?.text||'Forest';
     const levelKey=choice?'forest':wildbound?'house':levelSelect?.value||'forest';
@@ -565,7 +588,22 @@ export class PlayableLobby {
       panel.classList.toggle('empty-chooser',!h);
       const stage=document.createElement('div');stage.className='lobby-character-stage';
       const preview=document.createElement('canvas');preview.width=260;preview.height=208;stage.append(preview);panel.append(stage);
-      panel._idlePreview={canvas:preview,hero:h||blankExplorerPreview()};this.paintIdlePreview(panel,this.practice.time);
+      panel._idlePreview={canvas:preview,hero:h||blankExplorerPreview(),direction:s.previewDirection||0};
+      this.paintIdlePreview(panel);
+      const turns=[-1,1].map(rotate=>{
+        const control=button(rotate<0?'↶':'↷',()=>this.navigate(p,{rotate}),stage);
+        control.dataset.turn=String(rotate);
+        control.setAttribute('aria-label','Rotate explorer '+(rotate<0?'left':'right'));
+        return control;
+      });
+      panel.updateControllerFamily=family=>{
+        const names=controllerButtonNames(family||'generic');
+        turns.forEach((b,i)=>{
+          const key=p.device==='keyboard'?(i?'E':'Q'):names[4+i];
+          if(b.dataset.key!==key)b.dataset.key=key;
+        });
+      };
+      panel.updateControllerFamily(p.controllerFamily);
       if(h){
         const row=document.createElement('div');row.className='lobby-explorer-cycle';panel.append(row);
         const arrow=(label,direction)=>{
@@ -787,6 +825,11 @@ export class PlayableLobby {
   navigate(p,{x=0,y=0,accept=false,back=false,adjust=false,rotate=0},device=p.device){
     const s=this.state.members.get(p.id),panel=this.nodes.get(p.id);if(!panel)return;
     if(device!==p.device||panel.dataset.ownerDevice!==device)return;
+    if(rotate&&panel._idlePreview){
+      s.previewDirection=(panel._idlePreview.direction+rotate+8)%8;
+      panel._idlePreview.direction=s.previewDirection;
+      this.paintIdlePreview(panel);return;
+    }
     if(panel.expeditionNavigate){panel.expeditionNavigate({x,y,accept,back});return;}
     if(panel.creationNavigate){panel.creationNavigate({x,y,accept,back,adjust,rotate});return;}
     if(back){
@@ -830,6 +873,9 @@ export class PlayableLobby {
     if(s.panel){
       if(owner==='keyboard'&&e.target.matches('input')&&!['Escape','Enter'].includes(e.key))return true;
       if(e.key==='Tab'&&s.panel==='create')return true;
+      if(s.panel==='choose'&&(e.code==='KeyQ'||e.code==='KeyE')){
+        e.preventDefault();if(!e.repeat)this.navigate(p,{rotate:e.code==='KeyQ'?-1:1});return true;
+      }
       const action={x:e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0,y:e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0,accept:e.key==='Enter',back:e.key==='Escape',adjust:e.code==='Space'};
       e.preventDefault();
       if(action.x||action.y||action.accept||action.back||action.adjust){if(!e.repeat||s.panel==='create')this.navigate(p,action);}return true;
@@ -855,6 +901,10 @@ export class PlayableLobby {
     this.nodes.get(p.id)?.updateControllerFamily?.(family,{confirm:confirmButton,back:backButton});
     if(s.panel)s.held.lobbyInteract=!!pad.buttons[3]?.pressed;
     const x=Math.abs(pad.axes[0]||0)>.6?Math.sign(pad.axes[0]):0,y=Math.abs(pad.axes[1]||0)>.6?Math.sign(pad.axes[1]):0;
+    if(s.panel==='choose'){
+      const rotate=pad.buttons[4]?.pressed&&!previous[4]?-1:pad.buttons[5]?.pressed&&!previous[5]?1:0;
+      if(rotate)this.navigate(p,{rotate});
+    }
     const repeat=s.panel==='create'&&performance.now()>(s.nextCreationMove||0);
     const dx=pad.buttons[14]?.pressed?-1:pad.buttons[15]?.pressed?1:x,dy=pad.buttons[12]?.pressed?-1:pad.buttons[13]?.pressed?1:y;
     if(s.panel==='create'){
@@ -1067,16 +1117,20 @@ export class PlayableLobby {
   drawBackdrop(c){
     drawLobbyBackdrop(c,{warm:true,pack:false});
   }
-  paintIdlePreview(panel,time){
+  paintIdlePreview(panel,time=performance.now()/1000){
     const view=panel._idlePreview;if(!view)return;
     const {canvas,hero}=view,c=canvas.getContext('2d');c.clearRect(0,0,canvas.width,canvas.height);c.imageSmoothingEnabled=false;
-    drawLobbyCastShadow(c,130,175,48,13);if(hero.hardcore)drawHardcorePedestal(c,130,174,96);c.save();c.translate(130,174);c.scale(3.5,3.5);
+    const angle=view.direction*Math.PI/4;
+    c.save();c.translate(130,178);
+    if(hero.hardcore)drawHardcorePedestal(c,0,0,104);
+    else drawExplorerStand(c);
+    c.scale(3.5,3.5);
     if(hero.fate==='ghost')c.globalAlpha=.52;
     if(hero.fate==='zombie')drawFateAura(c,{...hero,x:0,y:0},time,48);
-    (hero.fate==='zombie'?drawZombie:drawPlayer)(c,{...hero,stockExplorerPreview:true,faceX:0,faceY:1,bowVisualAngle:undefined,animationAction:'idle',moving:false,playerFrame:undefined},time);c.restore();
+    (hero.fate==='zombie'?drawZombie:drawPlayer)(c,{...hero,stockExplorerPreview:true,faceX:Math.sin(angle),faceY:Math.cos(angle),bowVisualAngle:undefined,animationAction:'idle',moving:false,playerFrame:undefined,poseTime:undefined,charge:0,explorerIdle:explorerIdleBeat(time)},time);c.restore();
   }
   draw(){
-    for(const panel of this.nodes.values())this.paintIdlePreview(panel,this.practice.time);
+    for(const panel of this.nodes.values())this.paintIdlePreview(panel);
     this.animator.lighting=characterLightingFrame(this.practice);
     this.root?.classList.toggle('lobby-exploring',this.getGame().players.some(p=>this.state.members.get(p.id)?.spawned));
     const c=this.canvas.getContext('2d'),{w,h,scale}=resizeGameSurface(this.canvas,c);
@@ -1096,7 +1150,6 @@ export class PlayableLobby {
       const travel=(t.x-t.homeX)*Math.cos(t.angle)+(t.y-t.homeY)*Math.sin(t.angle);
       c.fillStyle='#3b3832';c.fillRect(-65,-22,130,5);c.fillStyle='#96958b';c.fillRect(-61,-21,122,1);
       c.fillStyle='#74604a';c.fillRect(travel-3,-18,6,19);
-      for(const [radius,color] of [[23,'#8d744a'],[20,'#dbca99'],[16,'#e5e1ca'],[12,'#36464c'],[9,'#598ea6'],[6,'#bf5948'],[3,'#e8bf52']]){c.fillStyle=t.flash>0&&radius===23?'#fff5b2':color;c.beginPath();c.arc(travel,0,radius,0,Math.PI*2);c.fill();}
       c.restore();const alpha=targetReportAlpha(t);if(alpha)this.label(t.hits+' hits · '+Math.round(t.score)+' damage',t.x+(t.angle<-1?54:0),t.y+(t.angle===Math.PI?-55:t.angle<-1?14:30),12,'#f4efdc',500,alpha);
     }
     this.drawPracticeGround(c);
@@ -1112,18 +1165,19 @@ export class PlayableLobby {
         if(!chairShadows.has(shadowSeat))chairShadows.set(shadowSeat,[]);
         chairShadows.get(shadowSeat).push(actor);
       }else{
-        drawLobbyActorShadow(c,actor);
-        if(!actor.groundHeight)drawLobbyFootShadows(c,actor,this.practice.time,LOBBY_PLAYER_SIZE);
+        drawLobbyActorShadow(c,actor,this.animator,this.practice.time,LOBBY_PLAYER_SIZE);
       }
       return {actor,shadowSeat,depth:lobbyActorDepth(actor,furniture,LOBBY_SCENE_PROPS)};
     });
     const scene=[
       ...LOBBY_SCENE_PROPS.map(o=>({depth:lobbyPropDepth(o),object:o})),
       ...actorEntries,
+      ...this.practice.targets.map(target=>({depth:target.y,target})),
       ...(this.state.fireplaceBall.respawnAge===null?[]:['back','front'].map((layer,i)=>({depth:LOBBY_BALL_SPAWN.y+3+2*i,ballLight:layer}))),
       {depth:this.state.fireplaceBall.y+4,ball:this.state.fireplaceBall},
     ].sort((a,b)=>a.depth-b.depth);
     for(const entry of scene){
+      if(entry.target){drawLobbyTarget(c,entry.target);continue;}
       if(entry.ballLight){
         c.save();c.translate(LOBBY_BALL_SPAWN.x,LOBBY_BALL_SPAWN.y);c.scale(.32,.32);
         drawResurrectionLight(c,{resurrectionLightAt:0},this.state.fireplaceBall.respawnAge*2,0,0,entry.ballLight);
@@ -1132,19 +1186,18 @@ export class PlayableLobby {
       if(entry.ball){drawLobbyPlayBall(c,entry.ball);continue;}
       if(entry.actor){
         const actor=entry.actor,slot=this.television.players.get(actor.id)?.slot;
-        if(!entry.shadowSeat&&actor.groundHeight)drawLobbyFootShadows(c,actor,this.practice.time,LOBBY_PLAYER_SIZE);
         if(slot!==undefined)drawSeatedLobbyPlayer(c,actor,slot);
         else {paintSwordCharge(c,actor,this.practice.time);this.animator.draw(c,{...actor,kind:'player'},this.practice.time,LOBBY_PLAYER_SIZE);drawBowAim(c,actor,LOBBY_PLAYER_SIZE/48,this.practice.time,this.practice);}
         continue;
       }
       const o=entry.object;
-      if(o.furniture){drawLobbyHopFurniture(c,o.furniture,chairShadows.get(o.id)||[],this.practice.time,LOBBY_PLAYER_SIZE);continue;}
+      if(o.furniture){drawLobbyHopFurniture(c,o.furniture,chairShadows.get(o.id)||[],this.practice.time,LOBBY_PLAYER_SIZE,this.animator);continue;}
       if(o.id==='fireplace'){
         const hearth=this.state.fireplaceBall;
         drawLobbyFireplace(c,LOBBY_FIREPLACE_GOAL,hearth.goalTime,hearth.lit,this.practice.time);
         continue;
       }
-      if(['board','starter-chest'].includes(o.id))drawLobbyCastShadow(c,o.x,o.y+12,112,22);
+      if(o.id==='starter-chest')drawLobbyCastShadow(c,o.x,o.y+12,112,22);
       if(o.id==='environment'){
         drawLobbyMapTable(c,o,this.mapPreviewEnvironment());
       }else if(o.id==='difficulty'){

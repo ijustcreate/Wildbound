@@ -24,6 +24,49 @@ function shade(hex,k){
  return value;
 }
 const pixel=n=>Math.round(n);
+// Native part caches are drawn at 1:1 with an integer translation. Merge
+// equal scanlines there only. The camera and custom art keep their original
+// subpixel sampling, which would otherwise change the edges.
+const partPens=new WeakSet();
+function partFace(c,points,color){
+ if(!partPens.has(c))return pixelPolygon(c,points.map(([x,y])=>({x,y})),color);
+ let top=Infinity,bottom=-Infinity;
+ for(const [,y] of points){top=Math.min(top,y);bottom=Math.max(bottom,y);}
+ c.fillStyle=color;
+ const hits=[];
+ let left=0,right=-1,start=top;
+ for(let y=top;y<bottom;y++){
+  hits.length=0;
+  let a=points.at(-1);
+  for(const b of points){
+   if((a[1]>y)!==(b[1]>y))hits.push(a[0]+(y+.5-a[1])*(b[0]-a[0])/(b[1]-a[1]));
+   a=b;
+  }
+  if(hits.length===2){
+   const l=Math.ceil(Math.min(hits[0],hits[1])),r=Math.floor(Math.max(hits[0],hits[1]));
+   if(left===l&&right===r)continue;
+   if(right>=left)c.fillRect(left,start,right-left+1,y-start);
+   left=l;right=r;start=y;
+  }else{
+   if(right>=left)c.fillRect(left,start,right-left+1,y-start);
+   right=left-1;
+   hits.sort((a,b)=>a-b);
+   for(let i=0;i+1<hits.length;i+=2){
+    const l=Math.ceil(hits[i]),r=Math.floor(hits[i+1]);
+    if(r>=l)c.fillRect(l,y,r-l+1,1);
+   }
+  }
+ }
+ if(right>=left)c.fillRect(left,start,right-left+1,bottom-start);
+}
+function partEdge(c,a,b,color,width){
+ if(partPens.has(c)&&c.globalAlpha===1&&(a[0]===b[0]||a[1]===b[1])&&/^#[0-9a-f]{6}$/i.test(color)){
+  const w=Math.max(1,Math.round(width));
+  c.fillStyle=color;
+  c.fillRect(Math.round(Math.min(a[0],b[0])-w/2),Math.round(Math.min(a[1],b[1])-w/2),
+   Math.abs(a[0]-b[0])+w,Math.abs(a[1]-b[1])+w);
+ }else pixelLine(c,{x:a[0],y:a[1]},{x:b[0],y:b[1]},color,width);
+}
 function painter(ctx,car,{riders=[],world=null,occlusionOnly=false,exteriorFront=false,signatureOnly=false,visibilityBits=null,riderClip=null,maskFaces=null,actorMask=false,opaqueFaces=null,opaqueLines=null,wallVisibility=null,primitiveSink=null,occlusionCapture=false}={}){
  let wallDrawing=false;const a=car.a,ca=Math.cos(a),sa=Math.sin(a),project=([x,y,z=0])=>[pixel(ca*x-sa*y),pixel(sa*x+ca*y-z)];
  const opaque=color=>actorMask&&opaqueFaces&&ctx.globalAlpha*(typeof color==='string'&&/^#[a-f0-9]{8}$/i.test(color)?parseInt(color.slice(7,9),16)/255:1)>=.999;
@@ -33,7 +76,7 @@ function painter(ctx,car,{riders=[],world=null,occlusionOnly=false,exteriorFront
  function line(vertices,color,width=2,seatCushionId=null){
   if(signatureOnly||occlusionOnly&&!wallDrawing)return;
   if(primitiveSink){primitiveSink({kind:'line',points:vertices,color,width,alpha:ctx.globalAlpha,seatCushionId});return;}
-  if(!riderClip&&!maskFaces&&!actorMask){const points=vertices.map(project);for(let i=1;i<points.length;i++)pixelLine(ctx,{x:points[i-1][0],y:points[i-1][1]},{x:points[i][0],y:points[i][1]},color,width);return;}
+  if(!riderClip&&!maskFaces&&!actorMask){const points=vertices.map(project);for(let i=1;i<points.length;i++)partEdge(ctx,points[i-1],points[i],color,width);return;}
   const segments=riderClip?clipTrainLine(vertices,a,riderClip):vertices.slice(1).map((p,i)=>[vertices[i],p]);
   for(const segment of segments){
    const points=segment.map(project),[[x0,y0],[x1,y1]]=points,len=Math.hypot(x1-x0,y1-y0)||1,nx=-(y1-y0)/len*width/2,ny=(x1-x0)/len*width/2,quad=[[x0+nx,y0+ny],[x1+nx,y1+ny],[x1-nx,y1-ny],[x0-nx,y0-ny]];
@@ -45,8 +88,8 @@ function painter(ctx,car,{riders=[],world=null,occlusionOnly=false,exteriorFront
   if(signatureOnly||occlusionOnly&&!wallDrawing)return;
   if(primitiveSink){primitiveSink({kind:'poly',points:vertices,color,alpha:ctx.globalAlpha,seatCushionId});if(outline)line([...vertices,vertices[0]],outline===true?'#20242c':outline,1.5,seatCushionId);return;}
   const clipped=riderClip?clipTrainFace(vertices,a,riderClip):vertices;if(clipped.length<3)return;const points=clipped.map(project);
-  if(maskFaces)maskFaces.push(points);else if(opaque(color))record(points);else {if(actorMask)ctx.globalCompositeOperation='source-atop';pixelPolygon(ctx,points.map(([x,y])=>({x,y})),color);}
-  if(outline){const ink=outline===true?'#20242c':outline;if(riderClip||actorMask||maskFaces)line([...vertices,vertices[0]],ink,1.5);else{for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length];pixelLine(ctx,{x:a[0],y:a[1]},{x:b[0],y:b[1]},ink,1);}}}
+  if(maskFaces)maskFaces.push(points);else if(opaque(color))record(points);else {if(actorMask)ctx.globalCompositeOperation='source-atop';partFace(ctx,points,color);}
+  if(outline){const ink=outline===true?'#20242c':outline;if(riderClip||actorMask||maskFaces)line([...vertices,vertices[0]],ink,1.5);else{for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length];partEdge(ctx,a,b,ink,1);}}}
  }
  const outsideBox=(x,y,z,w,h,depth)=>{if(!riderClip)return false;const cx=ca*x-sa*y,cy=sa*x+ca*y,hx=Math.abs(ca)*w/2+Math.abs(sa)*h/2,hy=Math.abs(sa)*w/2+Math.abs(ca)*h/2;if(cy+hy<sa*riderClip.x+ca*riderClip.y-1e-6)return true;if(actorMask&&maskTransform&&maskTransform.a===1&&maskTransform.d===1&&!maskTransform.b&&!maskTransform.c){const sx=cx+maskTransform.e,sy=cy+maskTransform.f;return sx+hx<-2||sx-hx>ctx.canvas.width+2||sy+hy-z<-2||sy-hy-z-depth>ctx.canvas.height+2;}return false;};
  const box=(x,y,z,w,h,depth,color,outline=false,seatCushionId=null)=>{if(signatureOnly||occlusionOnly&&!wallDrawing||seatCushionId&&seatCushionId===riderClip?.seatCushionId||outsideBox(x,y,z,w,h,depth))return;const x0=x-w/2,x1=x+w/2,y0=y-h/2,y1=y+h/2,z1=z+depth,faces=[{v:[[x0,y0,z],[x1,y0,z],[x1,y0,z1],[x0,y0,z1]],n:-ca},{v:[[x0,y1,z],[x1,y1,z],[x1,y1,z1],[x0,y1,z1]],n:ca},{v:[[x0,y0,z],[x0,y1,z],[x0,y1,z1],[x0,y0,z1]],n:-sa},{v:[[x1,y0,z],[x1,y1,z],[x1,y1,z1],[x1,y0,z1]],n:sa}];for(const f of faces.filter(f=>f.n>0).sort((a,b)=>a.n-b.n))poly(f.v,shade(color,.68+f.n*.12),outline,seatCushionId);poly([[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],color,outline,seatCushionId);};
@@ -240,7 +283,7 @@ function livePart(ctx,d,car,part,options,lookup=false){
  const cups=furniture&&!options.occlusionOnly?[...(options.cocoaTaken||[])].filter(k=>k.startsWith(car.id+':')).join(','):'';
  const key=[d.trackRevision||0,car.id,part,angle,car.length,car.width,phase,furniture&&!options.occlusionOnly&&car.kind==='engine'&&options.engine?1:0,options.occlusionOnly?1:0,options.exteriorFront?1:0,walls,doors,cups,part==='wheels'?options.wheelPass:'',part==='body'&&!options.occlusionOnly&&car.kind==='tender'&&options.speed>0?1:0,trainLiveryKey(d,car)].join('|');
  let cache=livePartCaches.get(d);if(!cache){cache={images:new Map(),pixels:0};livePartCaches.set(d,cache);}let image=cache.images.get(key);
- if(!image){const ca=Math.abs(Math.cos(posed.a)),sa=Math.abs(Math.sin(posed.a)),half=Math.ceil((ca*(car.length+35)+sa*(car.width+20))/2)+12,ground=Math.ceil((sa*(car.length+35)+ca*(car.width+20))/2)+12,top=ground+(part==='wheels'?20:116),canvas=document.createElement('canvas');canvas.width=half*2;canvas.height=top+ground+20;const pen=canvas.getContext('2d',part==='roof'?{willReadFrequently:true}:undefined);pen.translate(half,top);drawTrainPart(pen,d,posed,part,part==='wheels'?{...options,staticArt:true}:options);image={canvas,half,top,pixels:canvas.width*canvas.height};cache.images.set(key,image);cache.pixels+=image.pixels;while(cache.pixels>12*1024*1024&&cache.images.size>1){const first=cache.images.keys().next().value;cache.pixels-=cache.images.get(first).pixels;cache.images.delete(first);}}
+ if(!image){const ca=Math.abs(Math.cos(posed.a)),sa=Math.abs(Math.sin(posed.a)),half=Math.ceil((ca*(car.length+35)+sa*(car.width+20))/2)+12,ground=Math.ceil((sa*(car.length+35)+ca*(car.width+20))/2)+12,top=ground+(part==='wheels'?20:116),canvas=document.createElement('canvas');canvas.width=half*2;canvas.height=top+ground+20;const pen=canvas.getContext('2d',part==='roof'?{willReadFrequently:true}:undefined);partPens.add(pen);pen.translate(half,top);drawTrainPart(pen,d,posed,part,part==='wheels'?{...options,staticArt:true}:options);image={canvas,half,top,pixels:canvas.width*canvas.height};cache.images.set(key,image);cache.pixels+=image.pixels;while(cache.pixels>12*1024*1024&&cache.images.size>1){const first=cache.images.keys().next().value;cache.pixels-=cache.images.get(first).pixels;cache.images.delete(first);}}
  else{cache.images.delete(key);cache.images.set(key,image);}if(lookup)return image;ctx.imageSmoothingEnabled=false;ctx.drawImage(image.canvas,-image.half,-image.top);
  if(part==='wheels'&&!options.staticArt)drawTrainPart(ctx,d,posed,part,{...options,wheelMotionOnly:true});
  return image;

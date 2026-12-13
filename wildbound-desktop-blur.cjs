@@ -2,10 +2,10 @@ const {app,nativeImage}=require('electron');
 const fsp=require('node:fs/promises');
 const path=require('node:path');
 
-const cellSize=10;
+const cellSize=2;
 
 function wallpaperColors(wallpaper,displays,bounds){
-  const step=Math.max(cellSize,bounds.width/384,bounds.height/256);
+  const step=Math.max(cellSize,bounds.width/1024,bounds.height/768);
   const width=Math.ceil(bounds.width/step),height=Math.ceil(bounds.height/step);
   const pixels=Buffer.alloc(width*height*4);
   const images=displays.map(({bounds})=>{
@@ -30,26 +30,27 @@ function wallpaperColors(wallpaper,displays,bounds){
       painted=true;
     }
   }
-  return painted?{bounds,width,height,data:pixels.toString('base64')}:null;
+  return painted?{bounds,width,height,data:pixels.buffer.slice(pixels.byteOffset,pixels.byteOffset+pixels.byteLength)}:null;
 }
 
 async function readWallpaper(){
   const file=path.join(app.getPath('appData'),'Microsoft','Windows','Themes','TranscodedWallpaper');
   const wallpaper=nativeImage.createFromBuffer(await fsp.readFile(file));
   if(wallpaper.isEmpty())return null;
-  const sample=wallpaper.resize({width:320,quality:'good'});
+  const sample=wallpaper.resize({width:960,quality:'good'});
   return {...sample.getSize(),bytes:sample.toBitmap()};
 }
 
-// Keep the local wallpaper pinned in content coordinates. The renderer clips
-// this image in the same frame that it paints the lake and its stone rim.
+// Cache the whole desktop so each move only offsets the renderer crop.
 function createNothingBackdrop({screen,gameWindow,loadWallpaper=readWallpaper}){
   let wallpaper,cached;
   return function backdrop(){
     if(gameWindow.isDestroyed())return null;
-    const bounds=gameWindow.getContentBounds();
-    if(!(bounds.width>0&&bounds.height>0))return null;
     const displays=screen.getAllDisplays();
+    const areas=displays.map(d=>d.bounds);
+    const x=Math.min(...areas.map(b=>b.x)),y=Math.min(...areas.map(b=>b.y));
+    const bounds={x,y,width:Math.max(...areas.map(b=>b.x+b.width))-x,
+      height:Math.max(...areas.map(b=>b.y+b.height))-y};
     const key=JSON.stringify([bounds,displays.map(({bounds})=>bounds)]);
     if(cached?.key!==key){
       wallpaper??=Promise.resolve().then(loadWallpaper).catch(()=>null);

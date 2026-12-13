@@ -30,8 +30,20 @@ export function visitMagicTrail(bolt,visit){
  return count;
 }
 function pixel(c,x,y,size=2){const s=Math.max(1,Math.round(size));c.fillRect(Math.round(x/s)*s,Math.round(y/s)*s,s,s);}
-// All shape edges are whole square pixels. No bloom texture, gradients,
-// antialiased ellipses or additive blending can wash away the spell colour.
+// Nested pixel steps form a shallow pool at floor level, below the raised dart.
+const groundSteps=[[19,3],[16,6],[12,8],[13,4],[9,6],[7,3],[4,2]];
+function drawWandGroundLight(ctx,bolt,color,alpha){
+ if(bolt.excaliburLight||!(bolt.glow||bolt.magic||bolt.nocturneBossRole))return;
+ const x=Math.round(bolt.x),y=Math.round(bolt.y);
+ const strength=Number.isFinite(bolt.glow)?bolt.glow:.055;
+ ctx.globalCompositeOperation='screen';
+ ctx.fillStyle=color;
+ ctx.globalAlpha=alpha*(.035+strength*.19);
+ for(const [w,h] of groundSteps)ctx.fillRect(x-w,y-h,w*2,h*2);
+ ctx.globalCompositeOperation='source-over';
+ ctx.globalAlpha=alpha;
+}
+// Keep the dart and trail opaque in colour, with whole square pixels.
 export function drawMagicBolt(ctx,bolt){
  const size=clamp(bolt.size||6,2,18),color=bolt.color||'#90baff',age=Math.max(0,bolt.age??1);
  const alpha=Math.min(1,Math.max(0,bolt.remaining??40)/40,Math.max(0,bolt.life??1)/.15);
@@ -39,6 +51,7 @@ export function drawMagicBolt(ctx,bolt){
  const pal=palette(color),vx=bolt.vx||0,vy=bolt.vy||0,speed=Math.hypot(vx,vy)||1,dx=vx/speed,dy=vy/speed,x=bolt.x,y=bolt.y-16,unit=size>=12?3:2;
  ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha*=alpha;ctx.globalCompositeOperation='source-over';
  const base=ctx.globalAlpha;
+ drawWandGroundLight(ctx,bolt,color,base);
  visitMagicTrail(bolt,(px,py,f,random,extra)=>{
   ctx.globalAlpha=base*(1-f)**1.3*(extra?.7:.92);
   if(bolt.friendship&&!extra&&(random&7)===0){drawFriendshipHeart(ctx,px,py-f*5,Math.max(5,9-f*4));return;}

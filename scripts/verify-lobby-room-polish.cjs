@@ -10,6 +10,21 @@ app.whenReady().then(async()=>{
   await run(`(()=>{const v=window.previewCharacterSelect();window.roomQA=v;v.lobby.profiles.assign(v.first,v.hero);const s=v.lobby.state.members.get(v.first.id);Object.assign(s,{spawned:true,panel:null,x:370,y:370});v.lobby.close(v.first);v.lobby.sync();v.lobby.update(.02,{});v.tick=v.lobby.update.bind(v.lobby);v.lobby.update=()=>{};v.lobby.draw();})()`);
   const far=await run(`(()=>{const {lobby}=window.roomQA;lobby.draw();return lobby.labels.map(l=>l.text);})()`);if(far.length)throw Error('Distant labels remain '+JSON.stringify(far));
   await shot('lobby-polish-room.png');
+  const range=await run(`(()=>{
+    const {lobby,first}=window.roomQA,s=lobby.state.members.get(first.id),a=lobby.practice.players[0];
+    const t=lobby.practice.targets.find(t=>t.angle===Math.PI);
+    const render=(x,y)=>{
+      Object.assign(s,{x,y});Object.assign(a,{x,y});lobby.draw();
+      const canvas=lobby.canvas,ctx=canvas.getContext('2d'),v=lobby.view,k=ctx.getTransform().a*v.zoom;
+      const cx=canvas.width/2+(t.x-v.x)*k,cy=canvas.height/2+(t.y-18-v.y)*k;
+      return ctx.getImageData(cx-6,cy-5,12,10).data.join();
+    };
+    const clear=render(s.x,s.y),front=render(t.x,t.y+1),behind=render(t.x,t.y-4);
+    if(clear!==behind||front===behind)throw Error('Incorrect lower target occlusion');
+    const capture=lobby.canvas.toDataURL();
+    render(370,370);return capture;
+  })()`);
+  fs.writeFileSync(path.join(out,'lobby-target-depth.png'),Buffer.from(range.split(',')[1],'base64'));
   const tv=await run(`(()=>{const {lobby,first}=window.roomQA;lobby.open(first,'television');window.roomQA.tick(.02,{});lobby.draw();const pad=lobby.television.controllers[0];return {owner:pad.owner,id:first.id,seated:lobby.television.players.has(first.id),stateX:lobby.state.members.get(first.id).x,actorX:lobby.practice.players[0].x,labels:lobby.labels.map(l=>l.text),above:lobby.labels.filter(l=>l.text==='Arcade TV').every(l=>l.y<95)};})()`);if(!tv.seated||tv.owner!==tv.id||!tv.above)throw Error('TV join failed '+JSON.stringify(tv));
   await shot('lobby-polish-playing.png');const png=await run('window.roomQA.lobby.canvas.toDataURL()');fs.writeFileSync(path.join(out,'lobby-playing-canvas.png'),Buffer.from(png.split(',')[1],'base64'));
   const leave=await run(`(()=>{const {lobby,first,tick}=window.roomQA;tick(.05,{keyboard:{walkX:1,x:1}});return {left:!lobby.television.players.has(first.id),dropped:lobby.television.controllers[0].owner===null};})()`);if(!leave.left||!leave.dropped)throw Error('Movement did not leave controller');

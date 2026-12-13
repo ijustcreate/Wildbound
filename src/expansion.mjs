@@ -1,3 +1,6 @@
+import {backyardBall} from './backyard-ball.mjs';
+import {drawLobbyPlayBall} from './lobby-prop-art.mjs';
+import {drawRoofFragments} from './house-roof-damage.mjs';
 import {drawHouseLampLight} from './house-lights.mjs';
 import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
 import {drawHouseAppliances} from './house-living.mjs';
@@ -13,6 +16,7 @@ import {boardTableBlocked} from './board-table.mjs';
 import {raisedSurfaceBlocked} from './terrain-support.mjs';
 import {drawWaterSurface} from './water-surface.mjs';
 import {activeHouse, contains, furnitureHeight} from './house-design.mjs';
+import {fitGardenVilla} from './house-scale.mjs';
 import {houseSofaSurfaces,indoorPlantBlocked} from './house-furniture-collision.mjs';
 import {navigateEnemy} from './navigation.mjs';
 import {triggerEnemyTrap} from './enemy-traps.mjs';
@@ -23,7 +27,7 @@ import {overlookBlocked} from './overlook-maze.mjs';
 export const ENVIRONMENTS=['forest','desert','ice','house','temple','beach','graveyard','swamp','caverns','shadow'];
 export const resolveEnvironment=(choice,seed)=>choice==='random'?ENVIRONMENTS[Math.abs(seed)%ENVIRONMENTS.length]:choice;
 export const insideHouse=(x,y,h=null)=>h?.floors?h.floors.some(r=>contains(r,x,y)):x>480&&x<1120&&y>480&&y<1120;
-export const makeHouse=()=>activeHouse();
+export const makeHouse=()=>fitGardenVilla(activeHouse());
 const structureQueryScopes = new WeakMap();
 const structureQuerySize = 128;
 const structureQueryPadding = 48;
@@ -174,6 +178,8 @@ export function spiderNest(g,anchor,group){
 const lineClear=(g,a,b)=>{const n=Math.ceil(Math.hypot(a.x-b.x,a.y-b.y)/12);for(let i=1;i<n;i++)if(structureBlocked(g,a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n,2))return false;return true;};
 export function tickSpider(g,e,dt,visiblePlayers=g.players){
   if(e.kind==='spider_egg'){
+    if(e.hp<=0||!g.players.some(p=>p.hp>0&&!p.room&&!p.disconnected&&!p.lobbyDisconnected&&!p.spectator&&!p.unavailable&&
+      Math.hypot(p.x-(e.nestX??e.x),p.y-(e.nestY??e.y))<240))return true;
     e.eggPhase=(e.eggPhase||0)+dt;
     e.hatchIn-=dt;
     if(e.hatchIn<=0){const tar=e.hatchSprite==='tarantula';Object.assign(e,{kind:'baby_spider',sprite:tar?'tarantula':'spider',hp:tar?38:28,maxHp:tar?38:28,speed:tar?72:95,damage:tar?7:5,state:'hunt',timer:0,cooldown:.8,step:0});g.message('Spider eggs are hatching!');}
@@ -199,7 +205,7 @@ export function tickSpider(g,e,dt,visiblePlayers=g.players){
         e.webEggCooldown = Math.max(0, (e.webEggCooldown ?? 45) - dt);
         const sameGroupEgg = g.enemies.some(q => q.hp > 0 && q.kind === 'spider_egg' && q.group === e.group);
         const lead = g.enemies.filter(q => q.hp > 0 && adultSpider(q) && q.group === e.group).sort((a,b)=>a.id-b.id)[0];
-        if (lead === e && e.webEggCooldown <= 0 && !sameGroupEgg) layWebEgg(g,e,web);
+        if (lead === e && !web.wildNest && e.webEggCooldown <= 0 && !sameGroupEgg) layWebEgg(g,e,web);
       }
       // Pursuit and returning home are exclusive. Applying both movements in
       // one tick pinned adults to the inner edge of their web.
@@ -232,6 +238,7 @@ export function drawExpansion(c,g,visible=()=>true,{floorOnly=false,structuresOn
   if(!g.house)return;
   if(g.generatedEnvironment==='house'){
     drawHouseFloor(c,g.house);
+    drawRoofFragments(c,g,false,visible);
 
   }else if(g.house.temple)drawHouseInteriorWalls(c,g.house,g.players,visible,{always:true});
   for(const p of g.house.pools||[])drawHousePool(c,g,p);
@@ -250,10 +257,11 @@ export function drawExpansion(c,g,visible=()=>true,{floorOnly=false,structuresOn
     }
     if(!visible({x:f.x+f.w/2,y:f.y+f.h/2},Math.max(f.w,f.h)+64))continue;
     if(f.kind==='wall_clock'){drawFurniture(c,f,g);continue;}
-    const variant=[f.opened,f.artTurn,f.facing,f.chairFacing,f.faceX,f.faceY,visibleSurfaceItems(g,f)];
+    const variant=[f.rugPattern,f.opened,f.artTurn,f.facing,f.chairFacing,f.faceX,f.faceY,visibleSurfaceItems(g,f)];
     paint(f,(pen,shape)=>drawFurniture(pen,shape,g),'furniture:'+JSON.stringify(variant));
     drawHouseLampLight(c,g,f);
   }
+  const ball=backyardBall(g.house);if(ball)drawLobbyPlayBall(c,ball);
   drawHouseAppliances(c,g);
   const nearby=(g.players||[]).filter(p=>p.hp>0&&!p.room&&!p.vehicleId&&!p.ui).map(p=>surfaceAction(g,p)).filter(Boolean).sort((a,b)=>a.d-b.d)[0];
   if(nearby){const {f,prop}=nearby,label='Interact · '+({kettle:'Cook broth',recipe_book:'Read recipe',candle:prop.lit?'Extinguish candle':'Light candle'}[prop.kind]||'Inspect '+prop.kind.replaceAll('_',' '));

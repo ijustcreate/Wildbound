@@ -1,3 +1,4 @@
+import {atelierBody,atelierHead} from './atelier-art.mjs';
 import {drawWitchHat} from './witch-hat-art.mjs';
 import {drawMerlinHat} from './merlin-hat-art.mjs';
 import { ITEMS } from "./items.mjs";
@@ -14,6 +15,7 @@ import {drawPirateCaptainHat,drawPirateCoatTrim,drawWillyEyepatch} from './pirat
 import {drawReedwatchBodice} from './reedwatch-gear-art.mjs';
 // Procedural pixel assets follow joint anchors and preserve eight-facing silhouettes.
 export function wearableDetails(c, p, gear, look, d, time, cosmetics = {}) {
+  if(atelierBody(c,gear.chest||gear.pants,p,d,cosmetics.dye))return;
   if(ITEMS[gear.chest]?.blankExplorer)return;
   if(detailedProcedural(c,p.chest,pen=>wearableDetails(pen,p,gear,look,d,time,cosmetics),materialIndex(gear.chest||gear.pants)))return;
   const back = d >= 3 && d <= 5,
@@ -105,6 +107,7 @@ export function wearableDetails(c, p, gear, look, d, time, cosmetics = {}) {
   }
 }
 export function directionalHelmet(c, id, h, d, cosmetics = {}, time = 0, witchMotion) {
+  if(atelierHead(c,id,h,d,cosmetics.dye))return true;
   const def=ITEMS[id];
   if(!def) return false;
   if(id==='greyhaven_starwatch_hat')return drawMerlinHat(c,h,d,witchMotion);

@@ -53,7 +53,7 @@ test('Queen is the shared humanoid rig, with a pure visual costume adapter and a
 });
 test('all eight views have native pixel idle, walk, draw, ranged, hurt and death; icons are distinct',()=>{
  const rasters=new Set();for(let d=0;d<8;d++)for(const action of ['idle','walk','draw','ranged','hurt','death']){
-  let pixels=0;const c={save(){},restore(){},fillRect(x,y,w,h){assert.ok([x,y,w,h].every(Number.isFinite));pixels+=w*h;}};
+  let pixels=0;const c={save(){},restore(){},translate(x,y){assert.ok(Number.isFinite(x+y))},scale(x,y){assert.ok(Number.isFinite(x*y)&&x*y!==0)},fillRect(x,y,w,h){assert.ok([x,y,w,h].every(Number.isFinite));pixels+=w*h;}};
   const pose=drawBanshee(c,{hp:340,faceX:Math.sin(d*Math.PI/4),faceY:Math.cos(d*Math.PI/4),animationAction:action,playerFrame:3},1);
   assert.ok(pose.head&&pose.handL&&pose.footR);assert.ok(pixels>100&&pixels<16000);
  }

@@ -1,3 +1,4 @@
+import {avoidRivals} from './monster-factions.mjs';
 import {ENEMY_COMBAT_CATALOG,combatPhase} from './enemy-combat-catalog.mjs';
 // Shared, serializable combat decisions. No renderer/navigation dependencies.
 export const hostileEnemy=e=>e&&e.hp>0&&!e.practiceTarget&&!e.wildlife&&!e.pet&&!e.hunterPet&&!e.ownerKey&&!e.allyOwner&&!e.controlledBy&&!['ally','neutral'].includes(e.faction);
@@ -77,7 +78,7 @@ export function crowdSteering(g,e,dx,dy,radius=8){
   }
   // Deflect, never accelerate. Native actor collision checks still own movement.
   const x=dx/step+sx*.85,y=dy/step+sy*.85,length=Math.hypot(x,y)||1;
-  return {x:x/length*step,y:y/length*step};
+  return avoidRivals(g,e,x/length*step,y/length*step);
 }
 export function allyInAttackLane(g,e,dx,dy,length,width=18){
   const mag=Math.hypot(dx,dy)||1;dx/=mag;dy/=mag;

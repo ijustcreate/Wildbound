@@ -219,6 +219,7 @@ export function creatureDefaults(kind) {
     startArea: kind === "crocodile" ? "deep_water" : "any",
     rig,
     behaviors: {
+      roam: true,
       health: true,
       requiredStartArea: kind === "crocodile",
       loot: false,

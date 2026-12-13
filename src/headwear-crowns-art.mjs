@@ -1,4 +1,5 @@
 import { drawCarverEyeParticles } from './bone-carver-art.mjs';
+import {paintHeadwear} from './headwear-raster.mjs';
 import { pixelLine, pixelPolygon } from './pixel-shapes.mjs';
 
 const CROOKED_WOOD = { bark: '#a08a86', cyan: '#7ed7d4', amber: '#d8a14e', thread: '#183d41' };
@@ -68,7 +69,14 @@ function pixelArt(draw,d,icon=false) {
     poly(points,role);
     pen.fillRect=previous;
   };
-  draw({poly,dot:shapeDot,path,light},look,icon);
+  // Fit the band to the temples before outlining. Keep single-cell
+  // highlights and the full-size inventory artwork.
+  if(draw===arthurCrown && !icon){
+    const point=([x,y])=>[x*.72,(y+3)*.81-3.5];
+    const fit=fn=>(points,...args)=>fn(points.map(point),...args);
+    draw({poly:fit(poly),path:fit(path),light:fit(light),
+      dot:(x,y,role)=>shapeDot(...point([x,y]),role)},look,icon);
+  }else draw({poly,dot:shapeDot,path,light},look,icon);
   const result=new Map();
   for(const [n]of cells){
     const y=Math.floor((n+32)/64);
@@ -374,7 +382,10 @@ function paint(c,runs,x,y,p,accents){
 export function drawCrownHeadwear(c,h,d,id,p=defaultMetal,time=0) {
   if(!Object.hasOwn(artworks,id))return false;
   const {views,accents}=artworks[id];
-  paint(c,views[d],Math.round(h.x),Math.round(h.y),p,accents);
+  paintHeadwear(c,Math.round(h.x),Math.round(h.y),JSON.stringify(['crown',id,d,p]),(pen,x,y)=>{
+    paint(pen,views[d],x,y,p,accents);
+    return true;
+  });
   if(id==='bone_carver_crown'&&(d<3||d>5)){
     const profile=d===2||d===6, sign=d<4?-1:1;
     drawCarverEyeParticles(c,{x:h.x+(profile?sign*3:d===0?0:sign),y:h.y},d,time);

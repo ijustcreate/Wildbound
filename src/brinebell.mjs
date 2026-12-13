@@ -7,7 +7,8 @@ import {give,take,count,ITEMS} from './items.mjs';
 import {DAY_LENGTH} from './night-cycle.mjs';
 import {createResidentNavigation} from './resident-navigation.mjs';
 import {BRINEBELL_CAST,BRINEBELL_ERRANDS,BRINEBELL_SETTINGS} from './brinebell-data.mjs';
-import {BRINEBELL_FIELD,BRINEBELL_GATE,BRINEBELL_APPLES,surveyPoint,BRINEBELL_LOST,BRINEBELL_DOCKS,brinebellAt,brinebellBlocked} from './brinebell-layout.mjs';
+import {openObservatory} from './observatory-ui.mjs';
+import {brinebellBuildings,BRINEBELL_FIELD,BRINEBELL_GATE,BRINEBELL_APPLES,surveyPoint,BRINEBELL_LOST,BRINEBELL_DOCKS,brinebellAt,brinebellBlocked} from './brinebell-layout.mjs';
 import {brinebellBoatChoices,startBrinebellVoyage,brinebellBoatPrompt,interactBrinebellBoat,tickBrinebellBoats} from './brinebell-boats.mjs';
 
 export const FLEECE_DAYS=3;
@@ -17,9 +18,11 @@ const identity=p=>String(p.characterId??p.id);
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const notice=(g,text)=>{const t=g.trainTest;t.notice=text;t.noticeUntil=t.time+5;};
 const records=p=>((p.npcQuests??={}).brinebell??={met:[],errands:{}});
+const resident=n=>({id:n.id,x:n.work.x,y:n.work.y,step:0,faceX:0,faceY:1});
 export function brinebellState(g){
   const t=g.trainTest;if(!t?.design.wildLands)return null;
-  const state=t.brinebell??={version:1,actors:BRINEBELL_CAST.map(n=>({id:n.id,x:n.work.x,y:n.work.y,step:0,faceX:0,faceY:1})),
+  const existing=t.brinebell;
+  const state=t.brinebell??={version:1,actors:BRINEBELL_CAST.map(resident),
     sheep:Array.from({length:9},(_,i)=>({id:'brinebell-sheep-'+i,x:BRINEBELL_FIELD.x+(i%4+.5)*BRINEBELL_FIELD.w/4,y:BRINEBELL_FIELD.y+(Math.floor(i/4)+.5)*BRINEBELL_FIELD.h/3,blackWool:i===7,step:0})),
     lost:{id:'brinebell-lost-sheep',...BRINEBELL_LOST,step:0},harvest:{},boats:[],returned:false};
   if(state.version===1){
@@ -28,6 +31,25 @@ export function brinebellState(g){
       if(!state.sheep.some(s=>s.id===id))state.sheep.push({id,...position,spawnX:position.x,spawnY:position.y,step:0});
     }
     state.version=2;
+  }
+  if(state.version===2){
+    // Keep authored spawns and routes in world coordinates when loading an older flock.
+    if(existing){
+      const old=surveyPoint(-74,-60);
+      for(const s of state.sheep){
+        if(s.spawnX!=null||t.liveBrinebellRoutes?.[s.id]?.nodes?.length)continue;
+        s.x+=BRINEBELL_FIELD.x-old.x;
+        s.y+=BRINEBELL_FIELD.y-old.y;
+      }
+      if(state.returned)state.lost=state.sheep.find(s=>s.id===state.lost.id)??state.lost;
+      const pip=state.actors.find(a=>a.id==='brinebell_pip');
+      if(pip&&!t.liveBrinebellRoutes?.[pip.id]?.nodes?.length)Object.assign(pip,BRINEBELL_CAST.find(n=>n.id===pip.id).work);
+    }
+    state.version=3;
+  }
+  if(state.version===3||state.version===4){
+    for(const n of BRINEBELL_CAST)if(!state.actors.some(a=>a.id===n.id))state.actors.push(resident(n));
+    state.version=5;
   }
   return state;
 }
@@ -45,7 +67,7 @@ export function sheepWool(g,s){
 export function brinebellSheep(g){
   const state=brinebellState(g);if(!state)return [];
   return [...state.sheep,...(!state.returned?[state.lost]:[])].map(s=>Object.assign(s,{kind:'sheep',sprite:s.blackWool?'brinebell_black_sheep':'brinebell_sheep',hp:1,
-    woolGrowth:sheepWool(g,s),animationAction:s.eatingUntil>g.trainTest.time?'graze':s.moving?'walk':'freeze',faceX:s.faceX??0,faceY:s.faceY??1}));
+    woolGrowth:sheepWool(g,s),walking:!!s.moving,animationAction:s.eatingUntil>g.trainTest.time?'graze':s.moving?'walk':'freeze',faceX:s.faceX??0,faceY:s.faceY??1}));
 }
 const navigation=createResidentNavigation({width:4200,height:3400,spacing:24,hasStory:s=>s===1,transferGoals:()=>[],alternativeReach:32});
 const walkers=new WeakMap(),collisions=new WeakMap();
@@ -65,6 +87,10 @@ export function brinebellSchedule(g,npc){
   if(spec.key==='ena'&&(hour>=18||hour<7))return {...spec.work,activity:'tending the beacon'};
   if(spec.key==='pip')return {...spec.work,activity:hour<18?'watching the flock':'counting sheep'};
   if(spec.key==='tam')return {...spec.work,activity:'waiting for passengers'};
+  if(spec.key==='rowan'||spec.key==='rowan_native'){
+    if(hour<18)return {...spec.work,activity:'charting the tide'};
+    return {...surveyPoint(spec.key==='rowan'?317:329,311),activity:'at the Copper Gull'};
+  }
   if(hour>=18&&hour<22&& !['ena','tavin'].includes(spec.key))return {...surveyPoint(317+BRINEBELL_CAST.indexOf(spec)%5*17,287+Math.floor(BRINEBELL_CAST.indexOf(spec)/5)*8),activity:'at the Copper Gull'};
   if(hour>=11&&hour<13)return {...surveyPoint(460+BRINEBELL_CAST.indexOf(spec)%4*16,287+Math.floor(BRINEBELL_CAST.indexOf(spec)/4)*6),activity:'at Bell Square market'};
   return {...spec.work,activity:'working'};
@@ -73,7 +99,7 @@ function moveSheep(g,s,target,dt,speed){
   const gap=distance(s,target);s.moving=false;if(gap<12)return;
   const step=Math.min(gap,speed*dt),dx=(target.x-s.x)/gap,dy=(target.y-s.y)/gap;
   const x=s.x+dx*step,y=s.y+dy*step;
-  if(!g.blocked?.(x,y,7,false,s)){s.x=x;s.y=y;s.faceX=dx;s.faceY=dy;s.step=(s.step||0)+step*.13;s.moving=true;}
+  if(!g.blocked?.(x,y,7,false,s)){s.x=x;s.y=y;s.faceX=dx;s.faceY=dy;s.step=(s.step||0)+step*14/12;s.moving=true;}
 }
 function tickVillage(g,state,dt,nearby){
   for(const a of brinebellActors(g)){
@@ -110,6 +136,7 @@ export function tickBrinebell(g,dt){
   const nearby=g.players.some(p=>brinebellAt(p.x,p.y,1500));
   if(nearby||g.trainTest.liveBrinebellRoutes)tickVillage(g,state,dt,nearby);
   const lost=state.lost;
+  if(!state.returned)lost.moving=false;
   if(!state.returned&&lost.following){
     const p=g.players.find(p=>identity(p)===lost.following&&p.hp>0&&!p.disconnected);
     if(!p||g.trainTest.time>=lost.followUntil){delete lost.following;notice(g,'The apple’s spell has worn off. Offer another apple to lead the sheep again.');}
@@ -127,9 +154,16 @@ const onFoot=(g,p)=>active(g)&&p.hp>0&&!p.ui&&!p.room&&!p.trainRide&&!p.pirateRi
 const nearbyNpc=(g,p)=>brinebellActors(g).filter(a=>distance(a,p)<57).sort((a,b)=>distance(a,p)-distance(b,p))[0];
 const nearbySheep=(g,p)=>brinebellSheep(g).filter(a=>distance(a,p)<48).sort((a,b)=>distance(a,p)-distance(b,p))[0];
 export const canShear=p=>[p.equipment?.hand1,p.equipment?.hand2].some(id=>id==='brinebell_shears'||id==='dagger'||ITEMS[id]?.base==='dagger');
+function nearBeaconScope(g,p){
+  const house=brinebellBuildings(g.trainTest.design).find(h=>h.key==='beacon');
+  const f=house?.furniture.find(o=>o.brinebellPart==='starScope'&&!o.destroyed);
+  return f&&p.x>house.base.x&&p.x<house.base.x+house.base.w&&p.y>house.base.y&&p.y<house.base.y+house.base.h&&
+    Math.hypot(p.x-f.x-f.w/2,p.y-f.y-f.h/2)<56;
+}
 export function brinebellPrompt(g,p){
   if(p.brinebellBoat)return p.brinebellBoat==='brinebell-ferry'?'ABOARD THE REEDWAKE':'SAILING · move to steer · interact beside a pier to moor';
   if(!onFoot(g,p))return '';
+  if(nearBeaconScope(g,p))return 'USE TELESCOPE';
   if(canRingBell(g,p))return 'RING THE HARBOR BELL';
   const npc=nearbyNpc(g,p);if(npc)return 'TALK TO '+npc.name.toUpperCase();
   const sheep=nearbySheep(g,p);
@@ -143,6 +177,7 @@ export function brinebellPrompt(g,p){
 export function interactBrinebell(g,p){
   if(p.brinebellBoat)return interactBrinebellBoat(g,p);
   if(!onFoot(g,p))return false;
+  if(nearBeaconScope(g,p))return openObservatory(g,p);
   if(ringBell(g,p))return true;
   const npc=nearbyNpc(g,p);
   if(npc){
@@ -194,6 +229,8 @@ export function brinebellDialogue(g,p){
   if(!npc||distance(npc,p)>95||!active(g))return {choices:[goodbye]};
   const key=npc.brinebellSpec.key,choices=[],errand=BRINEBELL_ERRANDS[key];
   let text={
+    rowan_native:'I mark the deep water in blue. Those little crosses are rocks I found the hard way. Ask the boatwright how much a new keel costs.',
+    rowan:'See the little hook of sand by the beacon? It was on the other side of the channel last spring. I’ve worn a hole in my chart rubbing it out.',
     fenna:'The apples are sweetest after a sea breeze. Pip always forgets his lunch when he’s counting sheep… If you see him, would you take him one? Don’t tell him I asked.',
     pip:q.lost==='done'?'You brought our wanderer home! Fenna sent an apple too? I ought to thank her at the market.':
       'One of my sheep slipped out northwest, near the woodland. Ask Fenna for an apple, offer it to the lost sheep, and lead it back within three minutes. My flock is ready for a trim.',
@@ -230,6 +267,8 @@ export function brinebellDialogue(g,p){
     if(status==='done')text='Thank you for helping. '+({nella:'The sails are holding well.',bram:'Your fittings will stand a proper sea.',dessa:'Ada has good timber to work with.'}[key]||'It’s good to see a familiar face.');
   }
   if(npc.activity==='sleeping')text={
+    rowan_native:'The ink’s still wet. Give me till first light and I’ll have the new soundings for you.',
+    rowan:'Mind the ink. I left the chart out to dry. If you need a bearing, find me east of the bell in the morning.',
     fenna:'Mind the loose board. I left the biggest apple on the sill for Pip.',
     pell:'The starter will rise without my watching it. Come back when you smell the first batch.',
     iri:'The lavender over the lintel is for sleep. Take a sprig if the sea keeps you awake.',

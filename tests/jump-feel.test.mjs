@@ -3,6 +3,42 @@ import assert from 'node:assert/strict';
 import {startJump,releaseJump,tickJump,jumpMotion} from '../src/jumping.mjs';
 import {defaultNativePlayerMotion,playerAction,playerFrame,playerPose} from '../src/player-motion.mjs';
 
+test('table drops and tap jumps keep stride, immediate steering and a single dust puff',()=>{
+ for(const hz of [30,60,120])for(const table of [true,false]){
+  const dt=1/hz,g={effects:[]},a={hp:100,x:0,y:0,jumpImpulse:230,jumpGravity:1200,moving:true,
+   jumpHeld:true,jumpPeakHeight:80,jumpMoveInitialized:true,jumpAirVX:-150,jumpAirVY:0};
+  if(table)a.groundHeight=16;
+  else startJump(a);
+  for(let i=0;i<hz;i++){
+   if(!table&&i===hz/30)releaseJump(a);
+   tickJump(a,dt,g);
+   if(!a.jumpHeight)break;
+   if(!i&&table)assert.equal(a.jumpPeakHeight,16);
+   assert.ok(jumpMotion(a,1,0,133,dt).dx>0);
+  }
+  assert.equal(playerAction(a),'run');
+  a.walking=true;
+  assert.equal(playerAction(a),'walk');
+  assert.equal(jumpMotion(a,-1,0,133,dt),null,'normal ground movement handles reversal');
+  tickJump(a,dt,g);
+  assert.equal(g.effects.length,1);
+  assert.equal(g.effects[0].landingDust,a.landingWeight);
+  assert.equal(a.trackImpulse.kind,'landing');
+ }
+});
+
+test('a soft stop recovers before contact effects expire, a high fall keeps its crouch',()=>{
+ for(const height of [16,80]){
+  const a={hp:100,groundHeight:height,jumpGravity:1200};
+  do tickJump(a,1/60);while(a.jumpHeight);
+  assert.equal(playerAction(a),'land');
+  tickJump(a,.08);
+  assert.ok(a.landTime>0);
+  assert.equal(playerAction(a),height===16?'idle':'land');
+  assert.ok(startJump(a));
+ }
+});
+
 test('jump poses use jump progress, independent of when in the game a jump starts',()=>{
  const m=defaultNativePlayerMotion();assert.equal(m.nativeJumpRevision,1);
  const a={hp:100,jumpImpulse:230,jumpGravity:1200,jumpHeld:true};startJump(a);

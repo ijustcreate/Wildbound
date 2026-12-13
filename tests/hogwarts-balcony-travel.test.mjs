@@ -49,15 +49,16 @@ test('the second explorer can launch from the rail itself and keeps a separate f
  });
 });
 
-test('a pet follows through both phases, saves clear ground below, and lands after its owner',()=>{
+for(const companion of ['wolf','scooby'])test(companion+' and the owl vault, save clear ground and land after their owner',()=>{
  const {game,jumper}=gallery();
- jumper.hunterPet=Object.assign(restoreHunterPet({kind:'wolf'}),hogwartsWorldPoint({x:1328,y:1290}));
- (jumper.npcQuests??={}).scoobyPet={active:true};
+ if(companion==='wolf')jumper.hunterPet=Object.assign(restoreHunterPet({kind:'wolf'}),hogwartsWorldPoint({x:1328,y:1290}));
+ jumper.npcQuests??={};
+ if(companion==='scooby')jumper.npcQuests.scoobyPet={active:true};
  jumper.npcQuests.snowy_owl={active:true};
  const scooby=ensureScoobyPet(game,jumper);
  game.update(.025,{});
  const snowyOwl=stationOwlFor(game,jumper);
- const pets=[jumper.hunterPet,scooby,snowyOwl],events=new Map(pets.map(pet=>[pet,{}]));
+ const pets=[jumper.hunterPet??scooby,snowyOwl],events=new Map(pets.map(pet=>[pet,{}]));
  const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
  game.update(.025,{'pad:1':{jump:true,x:1}});
  let ownerLanded,checkedCheckpoint=false;
@@ -83,7 +84,8 @@ test('a pet follows through both phases, saves clear ground below, and lands aft
    const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(game))));
    withExpeditionLayer(restored,lower,()=>{
     const restoredOwner=restored.players.find(player=>player.id===jumper.id);
-    assert.equal(restored.blocked(restoredOwner.hunterPet.x,restoredOwner.hunterPet.y,8),false);
+    const savedPet=companion==='wolf'?restoredOwner.hunterPet:restoredOwner.scoobyPet;
+    assert.equal(restored.blocked(savedPet.x,savedPet.y,8),false);
    });
    checkedCheckpoint=true;
   }

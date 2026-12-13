@@ -1,3 +1,5 @@
+import {siteChest,worldChestFor,mailboxLoot,supplyLoot} from './world-chest.mjs';
+import {WILD_LANDS_SITES,wildSiteVisible} from './wild-lands-content.mjs';
 import {damageRailwayBridge} from './train-bridges.mjs';
 import {nearbyScenery} from './performance.mjs';
 import {setTreeFallDirection} from './tree-fall.mjs';
@@ -15,15 +17,29 @@ const RASTER_PIXEL_LIMIT=4*1024*1024;let rasterPixels=0;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const cols=b=>Math.ceil(b.w/WALL_SECTION_SIZE);
 const rows=b=>Math.ceil(b.h/WALL_SECTION_SIZE);
-const at=(b,n)=>({x:b.x+(n%cols(b))*WALL_SECTION_SIZE,y:b.y+Math.floor(n/cols(b))*WALL_SECTION_SIZE,
+export const wallBreakTimes=new WeakMap();
+export const sectionRect=(b,n)=>({x:b.x+(n%cols(b))*WALL_SECTION_SIZE,y:b.y+Math.floor(n/cols(b))*WALL_SECTION_SIZE,
   w:Math.min(WALL_SECTION_SIZE,b.w-(n%cols(b))*WALL_SECTION_SIZE),h:Math.min(WALL_SECTION_SIZE,b.h-Math.floor(n/cols(b))*WALL_SECTION_SIZE)});
+const at=sectionRect;
 const rectDistance=(r,x,y)=>Math.hypot(x-clamp(x,r.x,r.x+r.w),y-clamp(y,r.y,r.y+r.h));
 const material=(g,b)=>b.kind==='window'?'glass':b.kind==='fence'||b.destructionGroup==='doors'||b.destructionGroup==='furniture'?'wood':g.house?.temple?'stone':'plaster';
 const toughness=(g,b)=>({glass:1,wood:100,plaster:200,stone:200})[material(g,b)];
 const crackThreshold=(g,b)=>b.kind==='window'?Infinity:['fence','gate'].includes(b.kind)||['furniture','doors'].includes(b.destructionGroup)?40:60;
 const debrisPalette=b=>b.kind==='window'?['#95c8ca','#c9e4d8','#759da2']:b.kind==='bed'?['#527b60','#7d9b69','#895f3c','#6b4a31']:b.kind==='plant'?['#3f8752','#78a354','#895f3c','#65462f']:b.kind==='bookcase'?['#d6b874','#8e5143','#617d71','#895f3c']:b.kind==='chest'?['#895d38','#bc8b53','#d6b36d','#68472e']:['#895f3c','#6b4a31','#a77d4d'];
 function addDebris(b,r,n){b.debris||=[];const palette=debrisPalette(b);for(let i=0;i<5;i++){const seed=(Math.imul((n+1)*71+i*113,1103515245)+Math.round((b.x+b.y)*31))>>>0,a=(seed%628)/100,radius=4+(seed>>>8)%15;b.debris.push({x:r.x+r.w/2+Math.cos(a)*radius,y:r.y+r.h/2+Math.sin(a)*radius*.6,color:palette[(seed>>>16)%palette.length],w:1+seed%3,h:1+(seed>>>4)%2});}if(b.debris.length>80)b.debris.splice(0,b.debris.length-80);}
-function dropContents(g,b,x,y){if(b.breakLootDropped)return;b.breakLootDropped=true;b.opened=true;for(const item of b.loot||[]){let qty=0;for(let i=0;i<(item.qty||1);i++)if(g.random()<.6)qty++;if(qty)g.dropLoot(x,y,item.type,qty,b.chestId||'Broken chest',true);}b.loot=[];g.onSound?.('woodBreak',{x,y});}
+function dropContents(g,b,x,y){
+ if(b.breakLootDropped)return;
+ b.breakLootDropped=true;
+ for(const player of g.players||[])if(player.ui?.worldChest&&worldChestFor(g,player.ui.worldChest)===b)player.ui=null;
+ const contents=b.opened&&!b.containerOpened&&b.kind==='chest'?[]:b.loot||[];
+ b.opened=true;b.loot=[];
+ for(const [i,item] of contents.entries()){
+  if(!item?.type)continue;
+  const {type,qty=1,...metadata}=item;
+  g.dropLoot?.(x+(i%3-1)*9,y+Math.floor(i/3)*7,type,qty,b.name||b.chestId||'Broken chest',true,metadata);
+ }
+ g.onSound?.('woodBreak',b);
+}
 function state(g){let s=visuals.get(g);if(!s||s.house!==g.house){s={house:g.house,particles:[],soundAt:-Infinity,shatterAt:-Infinity,saveAt:-Infinity};visuals.set(g,s);}return s;}
 function index(g){
   const h=g.house;if(!h)return null;
@@ -85,12 +101,16 @@ function damageCell(g,b,n,damage,dx=0,dy=0){
   const max=toughness(g,b),value=Math.min(max,(old?.damage||0)+Math.max(0,damage));if(value===(old?.damage||0))return false;
   const broken=value>=max;b.sectionDamage[n]={damage:value,broken};b.destructionRevision=(b.destructionRevision||0)+1;
   state(g).dirty=true;
-  if(broken){g.house.destructionRevision=(g.house.destructionRevision||0)+1;
+  if(broken){
+    if(b.kind==='wall')wallBreakTimes.set(b.sectionDamage[n],g.time||0);
+    g.house.destructionRevision=(g.house.destructionRevision||0)+1;
     if(Object.values(b.sectionDamage).filter(s=>s.broken).length===cols(b)*rows(b))b.destroyed=true;
     if(b.kind!=='sofa')addDebris(b,at(b,n),n);
     if(b.kind==='chest'&&b.destroyed)dropContents(g,b,b.x+b.w/2,b.y+b.h+12);
     if(b.kind==='window')b.broken=true;
-    if(b.kind==='mailbox'&&!b.santaLetterDropped){b.santaLetterDropped=true;g.dropLoot?.(b.x+b.w/2,b.y+b.h+10,'santa_letter',1,'Undelivered mailbox letter',true);}
+    if(b.kind==='mailbox'&&!b.santaLetterDropped){
+     mailboxLoot(b);b.santaLetterDropped=true;dropContents(g,b,b.x+b.w/2,b.y+b.h+10);
+    }
   }
   burst(g,at(b,n),b,dx,dy,broken);return true;
 }
@@ -109,15 +129,49 @@ export function damageStructureMelee(g,p,damage,range,spin=false){
   }
   return !!best&&damageCell(g,best.b,best.n,best.b.kind==='window'?toughness(g,best.b):20,p.faceX||0,p.faceY||0);
 }
+function nearbyChests(g,x,y,reach){
+ const near=c=>!c.broken&&Math.abs(c.x-x)<=reach&&Math.abs(c.y-y)<=reach;
+ const t=g.trainTest;
+ if(!t?.design?.wildLands)return (g.supplyChests||[]).filter(near);
+ return WILD_LANDS_SITES.filter(s=>s.item&&near(s)&&wildSiteVisible(t.design,s)&&!t.wildExploration?.opened.has('broken:'+s.id));
+}
+function smashChest(g,chest,damage){
+ const t=g.trainTest;
+ if(t?.design?.wildLands){
+  const state=t.wildExploration??={opened:new Set(),discovered:new Set(),nextCheck:0};
+  const box=siteChest(state,chest);
+  state.opened.add(chest.id);state.opened.add('broken:'+chest.id);state.discovered.add(chest.id);
+  dropContents(g,box,chest.x,chest.y+16);
+ }else{
+  chest.breakDamage=Math.min(45,(chest.breakDamage||0)+damage);
+  if(chest.breakDamage<45){g.onSound?.('hit',chest);return true;}
+  supplyLoot(chest);chest.broken=true;
+  dropContents(g,chest,chest.x,chest.y+18);
+  addDebris(chest,{x:chest.x-14,y:chest.y-7,w:28,h:14},0);
+ }
+ g.onSound?.('wallBreak',chest);g.persist?.();return true;
+}
 export function damageSupplyChestMelee(g,p,damage,range,spin=false){
- if(!(damage>0))return false;const chest=(g.supplyChests||[]).filter(c=>!c.opened&&!c.broken&&Math.hypot(c.x-p.x,c.y-p.y)<range+22).filter(c=>{const dx=c.x-p.x,dy=c.y-p.y,d=Math.hypot(dx,dy);return spin||d<1||(dx*(p.faceX||0)+dy*(p.faceY||0))/d>.35;}).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0];if(!chest)return false;
- chest.breakDamage=(chest.breakDamage||0)+damage;g.onSound?.('hit',chest);if(chest.breakDamage<45)return true;chest.broken=true;chest.opened=true;for(const [type,qty]of [['empty_jar',1],['potion',chest.potions||1],...(chest.reward?[[chest.reward,1]]:[])]){let count=0;for(let i=0;i<qty;i++)if(g.random()<.6)count++;if(count)g.dropLoot(chest.x+((g.random()-.5)*20),chest.y+20,type,count,chest.name,true);}chest.debris=Array.from({length:9},(_,i)=>{const palette=['#895d38','#bc8b53','#d6b36d','#68472e'],seed=(Math.imul(i+1,1103515245)+Math.round(chest.x*23+chest.y))>>>0;return {x:chest.x-12+seed%25,y:chest.y+14+(seed>>>8)%9,color:palette[(seed>>>16)%palette.length],w:2+seed%4,h:1+(seed>>>5)%3};});g.onSound?.('wallBreak',chest);g.persist?.();return true;
+ if(!(damage>0)||p.room)return false;
+ const distance=c=>Math.hypot(c.x-p.x,c.y-p.y);
+ const chest=nearbyChests(g,p.x,p.y,range+22).filter(c=>{
+  const d=distance(c);
+  return d<range+22&&(spin||d<1||((c.x-p.x)*(p.faceX||0)+(c.y-p.y)*(p.faceY||0))/d>.35);
+ }).sort((a,b)=>distance(a)-distance(b))[0];
+ return !!chest&&smashChest(g,chest,damage);
 }
 // A bumper damages only the exposed cells it actually spans. Kinetic damage
 // scales with speed; sample each lane once so wide cars open a usable gap.
 export function damageStructureVehicle(g,bumper,speed,halfWidth){
  if(speed<14)return false;
  const damage=8+speed*.45+speed*speed*.006,hit=new Map(),side={x:-bumper.faceY,y:bumper.faceX};
+ let crushed=false;
+ for(const chest of nearbyChests(g,bumper.x,bumper.y,halfWidth+24)){
+  const x=chest.x-bumper.x,y=chest.y-bumper.y;
+  if(Math.abs(x*bumper.faceX+y*bumper.faceY)<=24&&Math.abs(x*side.x+y*side.y)<=halfWidth+12)
+   crushed=smashChest(g,chest,Infinity);
+ }
+ if(crushed)return true;
  if(damageOverlookVehicle(g,bumper,damage,halfWidth))return true;
  if(!g.house)return false;
  for(let offset=-halfWidth;offset<=halfWidth;offset+=Math.max(8,halfWidth/3)){
@@ -135,6 +189,8 @@ export function damageStructureVehicle(g,bumper,speed,halfWidth){
 export function damageStructureProjectile(g,bolt){
   if(!(bolt.structureCharge>=.5)||bolt.healing||bolt.friendship)return false;
   const radius=(bolt.size||6)/2;
+  const chest=nearbyChests(g,bolt.x,bolt.y,radius+14).find(c=>Math.abs(c.y-bolt.y)<radius+9);
+  if(chest&&bolt.damage>0)return smashChest(g,chest,bolt.damage);
   if(damageOverlookProjectile(g,bolt,radius))return true;
   for(const b of query(g,bolt.x,bolt.y,radius))for(const {n} of cells(b,bolt.x,bolt.y,radius))
     if(!b.sectionDamage?.[n]?.broken)return damageCell(g,b,n,bolt.damage,bolt.vx/260,bolt.vy/260);

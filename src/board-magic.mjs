@@ -36,26 +36,9 @@ export function boardLetterPhase(age,duration,gatherTime){
   const gather=Math.min(gatherTime+.3,duration*.25),release=Math.min(1.15,duration*.22);
   return Math.min(smooth(age/gather),smooth((duration-age)/release));
 }
-const dissolveTiles=new Map();
-function dissolveTile(level){
-  if(dissolveTiles.has(level))return dissolveTiles.get(level);
-  const tile=document.createElement('canvas');tile.width=tile.height=48;
-  const pen=tile.getContext('2d'),ink=pen.createImageData(48,48);
-  for(let y=0;y<48;y++)for(let x=0;x<48;x++){
-    const grain=Math.sin(x*127.1+y*311.7)*43758.5453;
-    const wave=Math.sin(x*Math.PI/12+2*Math.sin(y*Math.PI/24));
-    const threshold=.5+.23*wave+.52*(grain-Math.floor(grain)-.5);
-    ink.data[(y*48+x)*4+3]=255*smooth((level/32-threshold)*6+.5);
-  }
-  pen.putImageData(ink,0,0);
-  const url='url('+tile.toDataURL()+')';dissolveTiles.set(level,url);return url;
-}
-export function styleBoardLetters(node,phase,time,reduced){
-  const amount=reduced?1:phase;
-  node.style.opacity=String(smooth(amount*4));
-  node.style.maskImage=amount>0&&amount<1?dissolveTile(Math.round(amount*32)):'none';
-  const lift=reduced?0:Math.sin(time*2)*2*amount;
-  node.style.transform=`translateY(${(1-amount)*10+lift}px) scale(${.4+.6*amount})`;
+export function styleBoardLetters(node,phase,reduced){
+  node.style.opacity=String(reduced?1:phase);
+  node.style.transform=reduced?'none':'translateY('+((1-phase)*6)+'px)';
 }
 // Each spark travels from the luminous rim to a point on an actual stone face.
 function drawWallSparks(c,time,settings){
@@ -91,7 +74,7 @@ function drawWallSparks(c,time,settings){
 export function drawBoardMagic(c,time,settings,{active=true,title='',warning='',age=0,duration=eventDuration(),externalLetters=false}={}){
   const reduced=settings.reducedMotion||globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const motion=reduced?0:time*settings.swirlSpeed;
-  const mask=active&&title?textMask(title,warning,settings.textSize,settings.letters):null;
+  const mask=!externalLetters&&active&&title?textMask(title,warning,settings.textSize,settings.letters):null;
   const phase=title?(reduced?1:boardLetterPhase(age,duration,settings.gatherTime)):0;
   const points=mask?.points||[],count=settings.particles;
   c.save();c.beginPath();
@@ -104,7 +87,7 @@ export function drawBoardMagic(c,time,settings,{active=true,title='',warning='',
   if(c.drawImage&&typeof document!=='undefined'){
     c.save();
     c.translate(1.4,-2.2);
-    c.scale(.50,.66);
+    c.scale(.74,.98);
     c.rotate(Math.PI/2);
     // The storage spell is rooted at its feet, 34 source pixels below its eye.
     c.translate(0,34*1.2);

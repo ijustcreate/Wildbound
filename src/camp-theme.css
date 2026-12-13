@@ -21,7 +21,7 @@ body #pause-dialog .pause-control-help{color:#e5d3af!important;}
 body #pause-dialog button,
 body #pause-dialog .pause-quick-options summary,
 #hero-overlays .hero-panel button,
-#lobby .lobby-player-panel:not(.dice-menu) button,
+#lobby .lobby-player-panel:not(.dice-menu) button:not([data-turn]),
 body :is(#field-kit-dialog,#worlds-dialog,#info-dialog,#victory-results,#defeat-dialog) button{
   border-image:none!important;border:2px solid #241c12!important;border-radius:5px!important;
   background:linear-gradient(110deg,#f7e3b5,#d9b478)!important;color:#2a2318!important;

@@ -1,4 +1,6 @@
 const species={
+ monarch_butterfly:{name:'Monarch butterfly',habitat:'villa',container:'empty_jar',color:'#ec8733',speed:25,
+  description:'Orange wings with black veins and a fine border of white spots.'},
  moonvein_butterfly:{name:'Moonvein butterfly',habitat:'garden',container:'empty_jar',color:'#96d2cf',speed:31,
   description:'A twilight butterfly with pale veins running through its turquoise wings.'},
  gloamwhisker_rat:{name:'Gloamwhisker rat',habitat:'nocturne',container:'critter_cage',color:'#a796aa',speed:82,

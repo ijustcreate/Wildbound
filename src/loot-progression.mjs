@@ -17,7 +17,7 @@ const ZONE_FAVORITES=Object.freeze({
  graveyard:['ghost_hood','ghost_robe','ghost_gloves','ghost_mist','ghost_cape','bone_dagger','iron_coif','iron_sword'],
  caverns:['storm_wand','iron_gauntlets','iron_coif','iron_sword','iron_shield','scale_pants','arcanist_circlet','arcanist_robe','arcanist_gloves','waykeeper_shield'],
  desert:['sunstone_pendant','jungle_mask','scale_pants','thorn_dagger','sun_blade','sun_boomerang','wayfinder_quiver','waykeeper_shield'],
- ice:['snowflake_pendant','ice_wand','moon_helm','moon_shoulders','moon_blade','moon_bow','moon_shield','moon_steps'],
+ ice:['snowflake_pendant','ice_wand','moon_helm','moon_shoulders','moon_blade','moon_bow','moon_shield','moon_steps','moonsteel_plate','moonsteel_gauntlets','moonsteel_greaves'],
  shadow:['night_cape','violet_wand','umbral_bow','moon_blade','moon_helm','moon_shield','arcanist_circlet','arcanist_robe','arcanist_gloves','groveheart_focus','bastion_shield'],
  temple:['jade_pendant','sun_wand','sun_crown','sun_plate','sun_blade','sun_bow','sun_shield','dawn_cape','groveheart_focus','bastion_shield'],
  house:['hearth_pendant','linen_cap','linen_shirt','linen_pants','sandals'],

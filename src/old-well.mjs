@@ -669,8 +669,11 @@ export function drawOldWellRoom(c, g, p, animator = null, view=WELL_VIEW) {
     else rect(c, b.x - 2, b.y - 2, b.magic ? 4 : 5, 2, b.magic ? '#b9eadd' : '#e7c47d');
   }
   for (const q of g.players.filter(q => q.room === d.id)) {
-    if(animator)paintRoomContact(c,q,PLAYER_RENDER_SIZE,q.roomX,q.roomY);
-    if (animator) animator.draw(c, {...q, x: q.roomX, y: q.roomY, moving: q.roomMoving, step: q.roomStep}, g.time, PLAYER_RENDER_SIZE);
+    if(animator){
+      const pose={...q,x:q.roomX,y:q.roomY,moving:q.roomMoving,step:q.roomStep};
+      if(g.liveEditView?.shadows!==false)animator.drawPlayerShadow(c,pose,g.time,PLAYER_RENDER_SIZE);
+      animator.draw(c,pose,g.time,PLAYER_RENDER_SIZE);
+    }
     else {rect(c, q.roomX - 4, q.roomY - 14, 8, 12, q.color || '#87b8f2'); rect(c, q.roomX - 3, q.roomY - 19, 6, 6, '#e2bc88');}
     if (q.attack > 0) rect(c, q.roomX + (q.faceX || 1) * 12, q.roomY - 8 + (q.faceY || 0) * 10, 8, 2, '#edd7b0');
     for(const pet of [q.hunterPet,q.ritualPet].filter(pet=>pet?.room===d.id))

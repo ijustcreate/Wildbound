@@ -44,6 +44,7 @@ import {carvePumpkin,pickPumpkin} from './pumpkins.mjs';
 import {useChristmasItem,interactToyTrain,hitToyTrain} from './christmas.mjs';
 import {ensureSkeletonEquipment} from './skeleton-equipment.mjs';
 import {damageStructureProjectile} from './structure-destruction.mjs';
+import {damageOverlookProjectile} from './overlook-maze.mjs';
 import {igniteBushAt} from './bush-fire.mjs';
 import {interactOverlookChest} from './overlook-maze.mjs';
 import {overlookNorth} from './overlook-maze-layout.mjs';
@@ -520,7 +521,6 @@ export const adventureMethods = {
     if(activeLevelUp(p,this.time)){
       this.effects=this.effects.filter(effect=>effect.xpCollector!==p.id);
     }else{
-      emitGameplayFx(this,'xp',{x:p.x,y:p.y-18},{xpCollector:p.id});
       this.effects.push({
         x: p.x,
         y: p.y - 25,
@@ -855,7 +855,7 @@ export const adventureMethods = {
           const crossesUp=action==='up'&&u.panel==='pack'&&u.index<columns;
           if(crossesDown||crossesUp){u.panel=crossesDown?'pack':'chest';const target=u.panel==='pack'?p.inventory:this.storageFor(p);u.index=crossesDown?u.index%columns:Math.max(0,Math.ceil(Math.max(24,target.length)/columns)-1)*columns+(u.index%columns);u.notice='';}
           else {const step=action==='down'?columns:action==='up'?-columns:action==='next'?1:-1;u.index=u.storage!=='starter'&&!list.some(Boolean)?0:['up','down'].includes(action)?Math.max(0,Math.min(limit-1,u.index+step)):(u.index+step+limit)%limit;}}
-        else if(['victory','tv-victory'].includes(u.storage)){const limit=Math.max(24,Math.ceil(list.length/24)*24),step=action==='down'?6:action==='up'?-6:action==='next'?1:-1;u.index=list.some(Boolean)?(u.index+step+limit)%limit:0;}
+        else if(['victory','tv-victory'].includes(u.storage)){const limit=Math.max(24,Math.ceil(list.length/24)*24),columns=u.storageColumns||8,step=action==='down'?columns:action==='up'?-columns:action==='next'?1:-1;u.index=list.some(Boolean)?(u.index+step+limit)%limit:0;}
         else {const at=occupied.indexOf(u.index),step=['up','prev'].includes(action)?-1:1;u.index=occupied[(at<0?(step>0?0:occupied.length-1):(at+step+occupied.length)%occupied.length)]??0;}
         return;
       }
@@ -1340,7 +1340,7 @@ export const adventureMethods = {
           p.sealHold = (p.sealHold || 0) + dt;
           if (p.sealHold >= rules.sealHold) this.beginSeal(p);
         } else p.sealHold = 0;
-        if(p.swimming){p.charge=0;delete p.queuedAttack;}
+        if(p.swimming&&p.diveDepth>.12){p.charge=0;delete p.queuedAttack;}
         if(this.openingBoard&&edge('attack')){this.attack(p);p.charge=0;}
         if(!sealPriority&&!this.openingBoard&&!p.ui&&!p.interactUsed&&edge('interact')&&(requestCampSleep(this,p)||interactCampsite(this,p)||interactOverlookChest(this,p))){
           p.interactUsed=true;p.charge=0;p.doodadAttackConsumed=!!i.attack;
@@ -1461,6 +1461,15 @@ export const adventureMethods = {
     if(this.time>=(this.arrowCompactAt||0)){compactArrowDrops(this);this.arrowCompactAt=this.time+1;}
   },
   tickWeaponInput(p,i,old,dt){
+        // A short release strikes. Holding the same button commits to the dive.
+        if(p.swimming){
+          p.charge=0;p.swordChargeAim=false;
+          if(!i.attack){
+            if(old.attack&&!p.divedOnHold&&!(p.diveDepth>.12)&&!p.ui&&!p.consumeInput&&!p.doodadAttackConsumed&&!this.openingBoard)this.attack(p,0);
+            delete p.divedOnHold;
+          }
+          return;
+        }
         if(p.heldChickenId||p.chickenThrowTime>0){if(i.attack&&!old.attack)throwHeldChicken(this,p);p.charge=0;p.pounceAimActive=false;p.pounceAim=null;return;}
         const swordReady=swordLoadout(p)&&!controlledFollower(this,p)&&!p.ui&&!p.room&&p.hp>0&&!p.stun&&!p.frozen&&!p.sleeping&&!p.consumeInput&&!p.swimming&&!p.heldChickenId;
         p.swordChargeAim=!!(swordReady&&!p.attack&&i.attack&&(i.block||i.holdPosition)&&!this.openingBoard);
@@ -1541,9 +1550,11 @@ export const adventureMethods = {
         bolt.y += (bolt.vy / speed) * distance;
         if(bolt.fire)heatGround(this,bolt.x,bolt.y,{trail:true});
         bolt.remaining -= distance;
+        if(bolt.fire&&(damageOverlookProjectile(this,bolt,(bolt.size||6)/2)||igniteBushAt(this,bolt.x,bolt.y,(bolt.size||6)/2))){
+          this.persist();bolt.life=0;finishMagicBolt(this,bolt,true);break;
+        }
         if(damageStructureProjectile(this,bolt)){this.persist();bolt.life=0;finishMagicBolt(this,bolt,true);break;}
         if(this.projectileBlocked(bolt.x,bolt.y,(bolt.size||6)/2,true,bolt)){bolt.life=0;finishMagicBolt(this,bolt,true);break;}
-        if(bolt.fire&&igniteBushAt(this,bolt.x,bolt.y,(bolt.size||6)/2)){bolt.life=0;finishMagicBolt(this,bolt,true);break;}
         const target = targets.find(
           (e) => e.kind==='anaconda'?anacondaProjectileHit(this,e,bolt,(bolt.size||6)/2):e.hp > 0 &&
             (e.smokeMonsterRole?smokeMonsterProjectileHit(e,bolt,16,(bolt.size||6)/2):dist(e,bolt)<

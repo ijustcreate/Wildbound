@@ -1,0 +1,459 @@
+[
+ {
+  "id": "wild",
+  "name": "Wild Lands",
+  "x": -1152,
+  "y": -9728,
+  "w": 21504,
+  "h": 20480
+ },
+ {
+  "id": "court",
+  "name": "Maple Court",
+  "x": 6226,
+  "y": 6240,
+  "w": 3430,
+  "h": 5346
+ },
+ {
+  "id": "void",
+  "name": "The Void",
+  "twilight": true,
+  "x": -1152,
+  "y": -9728,
+  "w": 21504,
+  "h": 20480
+ },
+ {
+  "id": "caverns",
+  "room": "caverns",
+  "name": "Caverns",
+  "x": 6500,
+  "y": 3500,
+  "w": 3000,
+  "h": 2800
+ },
+ {
+  "id": "shadow",
+  "room": "shadow",
+  "name": "Shadow Realm",
+  "x": 6500,
+  "y": 3500,
+  "w": 3000,
+  "h": 2800
+ },
+ {
+  "id": "smugglers-hollow",
+  "room": "smugglers-hollow",
+  "name": "Smugglers’ Hollow",
+  "x": 7100,
+  "y": 4250,
+  "w": 2100,
+  "h": 1600
+ },
+ {
+  "id": "holiday-halloween",
+  "room": "holiday-halloween",
+  "name": "Halloween Town",
+  "x": 7120,
+  "y": 4030,
+  "w": 1560,
+  "h": 1560
+ },
+ {
+  "id": "holiday-christmas",
+  "room": "holiday-christmas",
+  "name": "Christmas Town",
+  "x": 7120,
+  "y": 4030,
+  "w": 1560,
+  "h": 1560
+ },
+ {
+  "id": "holiday-thanksgiving",
+  "room": "holiday-thanksgiving",
+  "name": "Thanksgiving Town",
+  "x": 7120,
+  "y": 4030,
+  "w": 1560,
+  "h": 1560
+ },
+ {
+  "id": "holiday-easter",
+  "room": "holiday-easter",
+  "name": "Easter Town",
+  "x": 7120,
+  "y": 4030,
+  "w": 1560,
+  "h": 1560
+ },
+ {
+  "id": "castle-greyhaven-1",
+  "room": "castle-greyhaven-1",
+  "name": "Great Hall",
+  "x": 15940,
+  "y": 5100,
+  "w": 1080,
+  "h": 928
+ },
+ {
+  "id": "castle-greyhaven-2",
+  "room": "castle-greyhaven-2",
+  "name": "Gallery",
+  "x": 15940,
+  "y": 5100,
+  "w": 1080,
+  "h": 928
+ },
+ {
+  "id": "castle-greyhaven-3",
+  "room": "castle-greyhaven-3",
+  "name": "High Solar",
+  "x": 15940,
+  "y": 5100,
+  "w": 1080,
+  "h": 928
+ },
+ {
+  "id": "hogwarts-b2",
+  "room": "hogwarts-b2",
+  "name": "Lower Level B2",
+  "x": 10440,
+  "y": 10900,
+  "w": 2628,
+  "h": 2668
+ },
+ {
+  "id": "hogwarts-b1",
+  "room": "hogwarts-b1",
+  "name": "Basement B1",
+  "x": 10440,
+  "y": 10900,
+  "w": 2628,
+  "h": 2668
+ },
+ {
+  "id": "hogwarts-floor-1",
+  "room": "hogwarts-floor-1",
+  "name": "Floor 1",
+  "x": 10440,
+  "y": 10900,
+  "w": 2628,
+  "h": 2668
+ },
+ {
+  "id": "hogwarts-floor-2",
+  "room": "hogwarts-floor-2",
+  "name": "Floor 2",
+  "x": 10440,
+  "y": 10900,
+  "w": 2628,
+  "h": 2668
+ },
+ {
+  "id": "hogwarts-floor-3",
+  "room": "hogwarts-floor-3",
+  "name": "Floor 3 | Towers",
+  "x": 10440,
+  "y": 10900,
+  "w": 2628,
+  "h": 2668
+ },
+ {
+  "id": "hogwarts-tunnel",
+  "room": "hogwarts-tunnel",
+  "name": "Underground Tunnel",
+  "x": 10440,
+  "y": 10900,
+  "w": 3144,
+  "h": 1240
+ },
+ {
+  "id": "hogwarts-moving-gallery",
+  "room": "hogwarts-moving-gallery",
+  "name": "Moving Staircase Gallery",
+  "x": 10440,
+  "y": 10900,
+  "w": 1176,
+  "h": 880
+ },
+ {
+  "id": "hogwarts-bellkeepers-loft",
+  "room": "hogwarts-bellkeepers-loft",
+  "name": "Bellkeeper’s Loft",
+  "x": 10440,
+  "y": 10900,
+  "w": 660,
+  "h": 710
+ },
+ {
+  "id": "hogwarts-divination",
+  "room": "hogwarts-divination",
+  "name": "Divination Tower",
+  "x": 10440,
+  "y": 10900,
+  "w": 680,
+  "h": 640
+ },
+ {
+  "id": "hogwarts-greenhouse-seed",
+  "room": "hogwarts-greenhouse-seed",
+  "name": "Seed House",
+  "x": 10440,
+  "y": 10900,
+  "w": 540,
+  "h": 470
+ },
+ {
+  "id": "hogwarts-greenhouse-herbs",
+  "room": "hogwarts-greenhouse-herbs",
+  "name": "Potion Herbs",
+  "x": 10440,
+  "y": 10900,
+  "w": 540,
+  "h": 470
+ },
+ {
+  "id": "hogwarts-greenhouse-ferns",
+  "room": "hogwarts-greenhouse-ferns",
+  "name": "Tropical Ferns",
+  "x": 10440,
+  "y": 10900,
+  "w": 540,
+  "h": 470
+ },
+ {
+  "id": "hogwarts-greenhouse-flowers",
+  "room": "hogwarts-greenhouse-flowers",
+  "name": "Moonflower House",
+  "x": 10440,
+  "y": 10900,
+  "w": 540,
+  "h": 470
+ },
+ {
+  "id": "hogwarts-greenhouse-water",
+  "room": "hogwarts-greenhouse-water",
+  "name": "Aquatic Plants",
+  "x": 10440,
+  "y": 10900,
+  "w": 540,
+  "h": 470
+ },
+ {
+  "id": "hogwarts-greenhouse-restricted",
+  "room": "hogwarts-greenhouse-restricted",
+  "name": "Restricted Greenhouse",
+  "x": 10440,
+  "y": 10900,
+  "w": 540,
+  "h": 470
+ },
+ {
+  "id": "scooby-case-1",
+  "room": "scooby-case-1",
+  "name": "Midnight at the Museum",
+  "x": 24440,
+  "y": 10700,
+  "w": 1000,
+  "h": 740
+ },
+ {
+  "id": "scooby-case-2",
+  "room": "scooby-case-2",
+  "name": "The Lanterns of Fog Harbor",
+  "x": 25940,
+  "y": 10700,
+  "w": 1000,
+  "h": 740
+ },
+ {
+  "id": "scooby-case-3",
+  "room": "scooby-case-3",
+  "name": "The Phantom of Gullwatch Keep",
+  "x": 27440,
+  "y": 10700,
+  "w": 1000,
+  "h": 740
+ },
+ {
+  "id": "diagon",
+  "room": "diagon",
+  "name": "Diagon Alley",
+  "x": 6600,
+  "y": 3300,
+  "w": 3300,
+  "h": 2600
+ },
+ {
+  "id": "diagon-arena",
+  "room": "diagon-arena",
+  "name": "Duelling Arena",
+  "x": 7350,
+  "y": 4270,
+  "w": 1094,
+  "h": 910
+ },
+ {
+  "id": "quidditch-pitch",
+  "room": "quidditch-pitch",
+  "name": "Quidditch Pitch",
+  "x": 6900,
+  "y": 4250,
+  "w": 2200,
+  "h": 1700
+ },
+ {
+  "id": "gringotts-lockboxes",
+  "room": "gringotts-lockboxes",
+  "name": "Gringotts Lockboxes",
+  "x": 7450,
+  "y": 3800,
+  "w": 1000,
+  "h": 700
+ },
+ {
+  "id": "twilight-pyramid",
+  "room": "twilight-pyramid",
+  "name": "Void Pyramid Chamber",
+  "x": 7710,
+  "y": 4830,
+  "w": 580,
+  "h": 490
+ },
+ {
+  "id": "twilight-lighthouse-machine",
+  "room": "twilight-lighthouse-machine",
+  "name": "Machine Room",
+  "x": 9330,
+  "y": -7950,
+  "w": 400,
+  "h": 400
+ },
+ {
+  "id": "twilight-lighthouse-keeper",
+  "room": "twilight-lighthouse-keeper",
+  "name": "Keeper’s Quarters",
+  "x": 9330,
+  "y": -7950,
+  "w": 400,
+  "h": 400
+ },
+ {
+  "id": "twilight-lighthouse-lantern",
+  "room": "twilight-lighthouse-lantern",
+  "name": "Lantern Gallery",
+  "x": 9330,
+  "y": -7950,
+  "w": 400,
+  "h": 400
+ },
+ {
+  "id": "classic-forest",
+  "env": "forest",
+  "name": "Forest expedition",
+  "x": 0,
+  "y": 0,
+  "w": 1600,
+  "h": 1600
+ },
+ {
+  "id": "classic-desert",
+  "env": "desert",
+  "name": "Desert expedition",
+  "x": 0,
+  "y": 0,
+  "w": 1600,
+  "h": 1600
+ },
+ {
+  "id": "classic-ice",
+  "env": "ice",
+  "name": "Ice expedition",
+  "x": 0,
+  "y": 0,
+  "w": 1600,
+  "h": 1600
+ },
+ {
+  "id": "classic-house",
+  "env": "house",
+  "name": "House expedition",
+  "x": 0,
+  "y": 0,
+  "w": 1600,
+  "h": 1600
+ },
+ {
+  "id": "classic-temple",
+  "env": "temple",
+  "name": "Temple expedition",
+  "x": 0,
+  "y": 0,
+  "w": 1600,
+  "h": 1600
+ },
+ {
+  "id": "classic-beach",
+  "env": "beach",
+  "name": "Beach expedition",
+  "x": 0,
+  "y": 0,
+  "w": 1600,
+  "h": 1600
+ },
+ {
+  "id": "classic-graveyard",
+  "env": "graveyard",
+  "name": "Graveyard expedition",
+  "x": 0,
+  "y": 0,
+  "w": 1600,
+  "h": 1600
+ },
+ {
+  "id": "classic-swamp",
+  "env": "swamp",
+  "name": "Swamp expedition",
+  "x": 0,
+  "y": 0,
+  "w": 1600,
+  "h": 1600
+ },
+ {
+  "id": "classic-caverns",
+  "env": "caverns",
+  "name": "Caverns expedition",
+  "x": 0,
+  "y": 0,
+  "w": 1600,
+  "h": 1600
+ },
+ {
+  "id": "classic-shadow",
+  "env": "shadow",
+  "name": "Shadow expedition",
+  "x": 0,
+  "y": 0,
+  "w": 1600,
+  "h": 1600
+ },
+ {
+  "id": "well",
+  "name": "Old Well tunnels",
+  "dungeon": true,
+  "x": 0,
+  "y": 0,
+  "w": 640,
+  "h": 448
+ },
+ {
+  "id": "crypt",
+  "name": "Mausoleum crypt",
+  "dungeon": true,
+  "x": 0,
+  "y": 0,
+  "w": 1152,
+  "h": 768
+ }
+]

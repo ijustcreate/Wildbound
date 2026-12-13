@@ -126,10 +126,20 @@ function makeFrondAtlas(fronds){
  return {canvas,offsets};
 }
 
+export const palmFruitCount=p=>Math.min(3,p.coconuts??Math.floor(hash(palmStructure(p).seed,17)*4));
+function paintCoconuts(c,p,form){
+ const cx=form.lean,cy=-form.height;
+ rect(c,cx-4,cy-2,8,5,'#476839');rect(c,cx-2,cy-4,4,8,'#476839');
+ for(let i=0;i<palmFruitCount(p);i++){
+  rect(c,cx-5+i*4,cy+2+i%2*3,5,5,'#503d2b');
+  rect(c,cx-4+i*4,cy+2+i%2*3,2,2,'#b28a50');
+ }
+}
 export function drawPalmFronds(c,p,time){
  const form=palmStructure(p),phase=time*1.4+form.seed,wind=forestSettings.wind*.045;
  const atlas=form.frondAtlas??=makeFrondAtlas(form.fronds);
  for(const frond of form.fronds){
+  if(frond.index===5)paintCoconuts(c,p,form);
   c.save();c.translate(frond.attachment.x,frond.attachment.y);
   // The frond moves around its own collar socket. The texture never needs repainting.
   const tilt=Math.sin(phase+frond.index*.7)*wind;
@@ -138,10 +148,5 @@ export function drawPalmFronds(c,p,time){
   else paintFrond(c,frond);
   c.restore();
  }
- const cx=form.lean,cy=-form.height;
- rect(c,cx-4,cy-2,8,5,'#476839');rect(c,cx-2,cy-4,4,8,'#476839');
- for(let i=0;i<Math.min(3,p.coconuts??Math.floor(hash(form.seed,17)*4));i++){
-  rect(c,cx-5+i*4,cy+2+i%2*3,5,5,'#503d2b');
-  rect(c,cx-4+i*4,cy+2+i%2*3,2,2,'#b28a50');
- }
+
 }

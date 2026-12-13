@@ -7,6 +7,9 @@ import {castleInteriorPlan} from './wild-castle-interior.mjs';
 import {castleInteriorBlocked, castleStory, CASTLE_INTERIOR_ORIGIN} from './wild-castle.mjs';
 import {walkCastleResident,routeCastleResident} from './wild-castle-resident-route.mjs';
 
+const crypt={story:2,x:696,y:437,faceX:1,faceY:0,place:'Dracula’s chamber',activity:'sleep',
+  greeting:'A muffled voice answers your knock. “Is it sunset already?”',
+  question:'Who is hanging from the lid?',answer:'Pip. He insists that one of us has been sleeping the wrong way up. We have agreed to disagree.'};
 const cast = [
   {
     id: 'greyhaven-merlin', name: 'Merlin', title: 'Astronomer of Greyhaven', speed: 56,
@@ -59,6 +62,24 @@ const cast = [
         question: 'Where does Merlin go after supper?', answer: 'Up to the orb chamber. Take a tower stair to the High Solar and look on the west side. The owl usually gets there first.'},
     ],
   },
+  {
+    id:'greyhaven-dracula',name:'Count Dracula',title:'Keeper of the night watch',speed:68,
+    appearance:{...DEFAULT_APPEARANCE,skin:'#ebd6c9',hair:'waves',hairColor:'#231d2c',eyeColor:'#9d223a',
+      shirt:'#392337',pants:'#2b2331',shoes:'#1d1622'},
+    equipment:{chest:'dracula_waistcoat',cape:'nightcourt_cloak'},
+    inventory:[{type:'pip_the_bat',qty:1}],
+    routine:[crypt,crypt,crypt,
+      {story:1,x:687,y:485,faceX:1,faceY:0,place:'Banquet room',activity:'interact',
+        greeting:'You’re just in time for supper. Do sit down. Mind the pear on that chair.',
+        question:'Is the pear for Pip?',answer:'It was. He prefers the one on my plate. Here, take my spare waistcoat before he stains that too.',item:'dracula_waistcoat'},
+      {story:2,x:723,y:295,faceX:0,faceY:-1,place:'East gallery',activity:'book',
+        greeting:'I read to Pip here every evening. He likes the parts where the hero gets lost in a cave.',
+        question:'How does he follow the story?',answer:'He squeaks when I skip a page. Watch. I’ve scarcely touched the book.',demo:'Watch Dracula turn the pages'},
+      {story:3,x:480,y:232,faceX:0,faceY:1,place:'High Solar',activity:'interact',
+        greeting:'Look down at the moat. You’ll see two moons, one bat and, curiously, no count.',
+        question:'How do you keep warm up here?',answer:'A high collar keeps the wind off your neck. I had a second cloak made for the night watch. It’s yours.',item:'nightcourt_cloak'},
+    ],
+  },
 ];
 
 export {cast as GREYHAVEN_RESIDENT_PROFILES};
@@ -82,14 +103,19 @@ function routineIndex(g) {
   return time < 300 ? 3 : 4;
 }
 
+function residentIndex(g,profile){
+  const index=routineIndex(g);
+  return profile.id==='greyhaven-dracula'&&index===4&&g.sky.elapsed%DAY_LENGTH>=375?5:index;
+}
 function getCast(g) {
   const runtime = g.trainTest;
   if (!runtime?.design.wildLands || !castleStory(runtime.design.activeRoom)) return null;
   if (!runtimes.has(runtime)) {
-    const index = routineIndex(g);
     const residents = cast.map(profile => {
+      const index=residentIndex(g,profile);
       const {x, y, story, faceX, faceY} = profile.routine[index];
-      return {...profile, x, y, story, faceX, faceY, index, hp: 1, maxHp: 1,
+      return {...profile,inventory:structuredClone(profile.inventory||[]),sleeping:profile.routine[index]===crypt,
+        x, y, story, faceX, faceY, index, hp: 1, maxHp: 1,
         kind: 'player', sprite: 'explorer-teal', radius: 7};
     });
     const merlin = residents[0];
@@ -115,6 +141,15 @@ function canTalk(g, p, actor, reach) {
   if(p.fate)return false;
   if (!actor || !castleVisitor(p) || actor.story !== castleStory(g.trainTest.design.activeRoom)) return false;
   const {x, y} = local(p);
+  if(actor.sleeping){
+    const bed=castleInteriorPlan(actor.story).furniture.find(f=>f.kind==='coffin');
+    if(bed){
+      const dx=Math.max(bed.x,Math.min(x,bed.x+bed.w))-x;
+      const dy=Math.max(bed.y,Math.min(y,bed.y+bed.h))-y;
+      const distance=Math.hypot(dx,dy);
+      return distance<=reach&&clearSight(actor.story,x,y,dx,dy,distance,bed);
+    }
+  }
   const dx = actor.x - x, dy = actor.y - y, distance = Math.hypot(dx, dy);
   return distance <= reach && clearSight(actor.story, x, y, dx, dy, distance);
 }
@@ -177,9 +212,10 @@ function tickOwl(g, owl, merlin, dt) {
 }
 
 export function castleEditorRoutes(g){
- const story=castleStory(g.trainTest?.design?.activeRoom),index=routineIndex(g);
+ const story=castleStory(g.trainTest?.design?.activeRoom);
  if(!story)return [];
  return (getCast(g)?.residents||[]).filter(actor=>actor.story===story).map(actor=>{
+  const index=residentIndex(g,actor);
   const id=['castle',actor.id,story,index].join(':');
   return {id,label:actor.name,x:actor.x+CASTLE_INTERIOR_ORIGIN.x,y:actor.y+CASTLE_INTERIOR_ORIGIN.y,
    actor,destination:actor.routine[index],story};
@@ -201,11 +237,20 @@ export function castleEditorNodes(g,id){
 export function tickCastleResidents(g, dt) {
   const group = getCast(g);
   if (!group) return;
-  const index = routineIndex(g);
   for (const actor of group.residents) {
+    const index=residentIndex(g,actor);
+    const asleep=actor.routine[index]===crypt;
+    if(!asleep&&actor.sleeping){
+      actor.sleeping=false;
+      actor.animationAction=undefined;
+    }
     if(actor.story===g.trainTest.design.activeRoom&&fleeUndead(g,actor,dt))continue;
     if(g.sky?.campMorning&&actor.campMorning!==g.sky.campMorning){
       Object.assign(actor,actor.routine[index],{index,moving:false,editNode:0,campMorning:g.sky.campMorning});
+    }
+    if(asleep&&actor.story===crypt.story&&Math.hypot(actor.x-crypt.x,actor.y-crypt.y)<2){
+      Object.assign(actor,{index,sleeping:true,moving:false,animationAction:'sleep'});
+      continue;
     }
     const talker = g.players.find(p => p.ui?.castleResident === actor.id && canTalk(g, p, actor, 80));
     if (talker) {
@@ -224,7 +269,7 @@ export function tickCastleResidents(g, dt) {
     if (walkCastleResident(actor, target, dt, blocked)) {
       if(override&&actor.editNode<nodes.length-1){actor.editNode++;continue;}
       if(override&&place.story!==actor.story){actor.editNode=nodes.length;if(target!==place)continue;}
-      Object.assign(actor, {index, faceX: place.faceX, faceY: place.faceY});
+      Object.assign(actor, {index,sleeping:asleep, faceX: place.faceX, faceY: place.faceY});
       tickActivity(actor, place, g.time);
     } else {
       actor.animationAction = actor.animationProgress = undefined;
@@ -242,6 +287,7 @@ export function castleResidents(g, story) {
 
 export function castleResidentPrompt(g, p) {
   const actor = nearby(g, p);
+  if(actor?.sleeping)return 'KNOCK ON THE COFFIN';
   return actor ? 'TALK TO ' + actor.name.toUpperCase() : '';
 }
 
@@ -274,7 +320,9 @@ export function castleResidentDialogue(g, p) {
     }
     return {npc: actor, title, text: place.answer, choices: [...choices, close]};
   }
-  const text = place?.greeting || (actor.id === cast[0].id
+  const text = place?.greeting || (actor.id==='greyhaven-dracula'
+    ? 'Walk with us. Pip knows every passage between my chamber in the southeast gallery and the High Solar.'
+    : actor.id === cast[0].id
     ? 'I’m on my way to the next room. You can walk with me a little.'
     : 'Oh, hello! I’d better get where I’m going before someone sends for me.');
   const choices = place ? [{label: place.question, action: 'lesson'}] : [];

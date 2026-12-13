@@ -7,13 +7,16 @@ import {give,take,count} from './items.mjs';
 import {spawnSmokeMonster} from './smoke-monster.mjs';
 import {spawnBoneCarver} from './bone-carver.mjs';
 import {wildHomestead} from './wild-homestead-layout.mjs';
-import {drawWildBoardCard} from './wild-board-cards.mjs';
+import {homesteadWard} from './final-expedition.mjs';
+import {HAZARD_EVENTS,startHazard} from './hazards.mjs';
+import {canStampede,drawWildBoardCard} from './wild-board-cards.mjs';
 
 const near=(a,b,r)=>Math.hypot(a.x-b.x,a.y-b.y)<=r;
-export function boardLanding(g,origin,minRadius=0){
+export function boardLanding(g,origin,minRadius=0,accept=null){
  for(const radius of [minRadius,minRadius+36,minRadius+80,minRadius+144,minRadius+216,minRadius+320]){
   for(let i=0;i<(radius?16:1);i++){
    const a=i*Math.PI/8,x=Math.round(origin.x+Math.cos(a)*radius),y=Math.round(origin.y+Math.sin(a)*radius);
+   if(accept&&!accept({x,y}))continue;
    if([[0,0],[13,0],[-13,0],[0,13],[0,-13]].every(([dx,dy])=>wildLandsSurfaceAt(g.trainTest.design,x+dx,y+dy)==='grass'&&!g.blocked(x+dx,y+dy,9)))return {x,y};
   }
  }
@@ -25,8 +28,8 @@ function summon(g,quest){
   const origin=pool?{x:pool.x+pool.w/2,y:pool.y+pool.h+20}:quest;
   let point=boardLanding(g,{x:origin.x+Math.cos(angle)*(pool?25:135),y:origin.y+Math.sin(angle)*(pool?25:135)});
   const piano=quest.card.id==='piano-lion'&&wildHomestead(g.trainTest.design)?.furniture.find(f=>f.kind==='piano'&&!f.destroyed);
-  const landing=piano&&boardLanding(g,{x:piano.x-32,y:piano.y+piano.h/2});
-  if(landing)point={x:piano.x+piano.w*.65,y:piano.y+piano.h/2};
+  const landing=piano&&boardLanding(g,{x:piano.x-54,y:piano.y+piano.h/2});
+  if(landing)point=landing;
   if(kind==='crocodile')for(const radius of [100,155,210,270]){
    let water;
    for(let k=0;k<16&&!water;k++){
@@ -38,10 +41,7 @@ function summon(g,quest){
   if(!point)continue;
   if(kind==='bone_carver'){spawnBoneCarver(g);continue;}
   const actor=kind==='smoke_monster'?spawnSmokeMonster(g,point):spawnBoardCardActor(g,kind,point,quest.group,i);
-  if(actor&&landing){
-   actor.pianoPerch={...point,landing,depth:piano.y+piano.h+1,age:-(quest.card.perchDelay||0)};
-   actor.stun=1.55-actor.pianoPerch.age;actor.faceX=-1;actor.faceY=0;
-  }
+  if(actor&&landing)Object.assign(actor,{stun:0,faceX:-1,faceY:0});
   if(actor){actor.group=quest.group;actor.boardCardMember=i;
    if(quest.card.mechanic==='carriers')actor.boardKeepsake=true;
    if(kind==='dreadmane_lion'||kind==='scorpion_boss')actor.boss=true;
@@ -54,25 +54,88 @@ export function inBoardRoom(g,room,callback){
  enableExpeditionLayers(g);
  return withExpeditionLayer(g,room||null,callback);
 }
+// Keep the route relative to the actual arrival, even when a site was obstructed.
+function objectiveLayout(g,s,card,origin){
+ const house=card.site==='home'&&wildHomestead(g.trainTest.design);
+ const room=g.trainTest.design.activeRoom||null;
+ const used=[origin];
+ for(const q of s.quests||[])if(!q.done&&q.room===room)used.push(...(availablePieces(q)||[boardQuestPoint(q)]),...(q.choices||[]));
+ const at=(dx,dy,base=origin)=>({x:base.x+dx,y:base.y+dy});
+ function place(target){
+  const spot=boardLanding(g,target,0,p=>used.every(other=>!near(p,other,72)))
+   ||boardLanding(g,target)||boardLanding(g,origin)||origin;
+  used.push(spot);return spot;
+ }
+ function nearest(items){
+  return items.filter(b=>!b.destroyed).map(b=>at((b.w||0)/2,b.h||0,b))
+   .sort((a,b)=>Math.hypot(a.x-origin.x,a.y-origin.y)-Math.hypot(b.x-origin.x,b.y-origin.y))[0];
+ }
+ const pool=house&&house.pools[0];
+ const door=house&&nearest(house.doors.filter(d=>d.kind!=='garage'));
+ const tree=house&&nearest(house.trees);
+ const choiceOrigin=card.mechanic==='trade'&&tree?at(0,-64,tree):origin;
+ const choices=['reflection','straps','tolls','shadow','impostor','melody','trade'].includes(card.mechanic)
+  ?[-92,0,92].map((x,i)=>place(at(x,i===1?132:108,choiceOrigin))):null;
+ const harvest=card.mechanic==='harvest'?[-82,0,82].map(x=>({...place(at(x,108)),claimed:false})):null;
+ const steps=[];
+ for(const [i,label] of card.steps.entries()){
+  let target;
+  if(card.offsets?.[i])target=at(...card.offsets[i]);
+  else if(pool&&card.formation==='pond')target=at(pool.w/2,pool.h+40,pool);
+  else if(door&&card.prop==='lantern')target=at(0,196-i*82,door);
+  else if(tree&&card.mechanic==='hive'&&i===1)target=at(0,36,tree);
+  else if(card.prop==='eye')target=at([-116,116,0][i],-88);
+  else if(card.prop==='crate')target=i%2?at(0,-96):at((i/2-1)*105,116);
+  else if(card.prop==='rope')target=at(i?140:-100,80);
+  else if(card.prop==='ward')target=at(i%2?65:-65,-85-i*64);
+  else target=at((i-(card.steps.length-1)/2)*112,i%2?-158:-90);
+  const point=choices&&(i===0||card.mechanic==='melody')?choices[card.pattern?.[i]??1]
+   :harvest?harvest[1]:card.prop==='crate'&&i>1&&i%2?steps[1]:place(target);
+  steps.push({x:point.x,y:point.y,label});
+ }
+ return {steps,choices,harvest};
+}
 export function beginBoardEncounter(g,s,card,origin,playerId,home){
- const group=g.nextId++,steps=card.steps.map((label,i)=>{
-  const angle=i*2.4-.8;
-  const offset=card.offsets?.[i]||[Math.cos(angle)*105,Math.sin(angle)*105];
-  return {label,...(boardLanding(g,{x:origin.x+offset[0],y:origin.y+offset[1]})||origin)};
- });
+ if(card.site==='home'&&card.hazard==='stampede'){
+  const t=g.trainTest;
+  if(!canStampede(t))return null;
+  const piano=wildHomestead(t.design)?.furniture.find(f=>f.kind==='piano');
+  const {left,right}=homesteadWard;
+  const direction=piano&&piano.x+piano.w/2<(left+right)/2?1:-1;
+  const lane=piano?piano.y+piano.h/2:home.y;
+  startHazard(g,HAZARD_EVENTS.find(e=>e.type==='stampede'),{
+   direction,lane,start:direction>0?left-64:right+64,exit:direction>0?right+64:left-64,
+  });
+  return null;
+ }
+ const group=g.nextId++,{steps,choices,harvest}=objectiveLayout(g,s,card,origin);
  const quest={room:g.trainTest.design.activeRoom||null,group,card,steps,index:0,...origin,home,travelers:[playerId],time:0,done:false};
- if(['reflection','straps','tolls','shadow','impostor','melody','trade'].includes(card.mechanic)){
-  quest.choices=Array.from({length:3},(_,i)=>boardLanding(g,{x:origin.x+(i-1)*75,y:origin.y+105})||steps[0]);
+ if(choices){
+  quest.choices=choices;
   quest.answer=Math.floor(g.random()*3);
  }
- if(card.mechanic==='harvest')quest.harvest=[0,1,2].map(i=>({x:origin.x-95+i*35,y:origin.y+100,claimed:false}));
+ if(harvest)quest.harvest=harvest;
  (s.quests??=[]).push(quest);
  if(card.mode!=='challenge')summon(g,quest);
  return quest;
 }
+// Preserve the completed prefix of older, sequential saves on first interaction.
+function independentCount(q){
+ if(q.done)return 0;
+ if(q.card.mechanic==='mirrors')return q.index<2?2:0;
+ return q.card.mechanic==='carriers'||['wild-7','wild-24'].includes(q.card.id)?q.steps.length:0;
+}
+export function availablePieces(q){
+ const n=independentCount(q);
+ if(!n)return null;
+ return q.steps.slice(0,n).filter((pt,i)=>q.claimedPieces?!q.claimedPieces.includes(i):i>=q.index);
+}
 export function boardQuestPoint(q){
+ const pieces=availablePieces(q);
+ if(pieces?.length)return pieces[0];
  if(q.done)return q;
  const goal=q.steps[q.index]||q;
+ if(q.harvest)return {...goal,...(q.harvest.find(f=>!f.claimed)||q)};
  if(q.choices&&q.index===0||q.card.mechanic==='melody'&&!q.done)return {...goal,...q.choices[q.card.pattern?.[q.index]??q.answer]};
  if(q.dropped)return {...q.dropped,label:'Pick up '+q.card.prop};
  if(q.card.mechanic==='toss')return {...goal,x:goal.x+Math.sin(q.time*1.8)*22,y:goal.y-Math.abs(Math.sin(q.time*2.5))*12};
@@ -119,14 +182,13 @@ export function moveBoardTraveler(g,p,spot){
 }
 export function tickBoardEncounters(g,s,dt,inputs){
  if(!s.quests)return;
- for(const actor of g.enemies){
-  const perch=actor.pianoPerch;if(!perch)continue;
-  perch.age+=dt;
-  const u=Math.min(1,Math.max(0,(perch.age-1.1)/.4));
-  actor.x=perch.x+(perch.landing.x-perch.x)*u;
-  actor.y=perch.y+(perch.landing.y-perch.y)*u;
-  if(u===1)delete actor.pianoPerch;
+ // Retire saved gate objectives without launching a surprise herd on load.
+ if(!g.trainTest.design.activeRoom&&s.quests.some(q=>q.card.id==='wild-14'&&q.card.mode==='trail')){
+  const retired=new Set(s.quests.filter(q=>q.card.id==='wild-14'&&q.card.mode==='trail').map(q=>q.group));
+  g.enemies=g.enemies.filter(e=>!retired.has(e.group));
+  s.quests=s.quests.filter(q=>!retired.has(q.group));
  }
+
  for(const q of s.quests){
   if((q.room||null)!==(g.trainTest.design.activeRoom||null))continue;
   const travel=q.card.site!=='home',mode=q.card.mode;
@@ -202,6 +264,25 @@ export function tickBoardEncounters(g,s,dt,inputs){
   }
   if(mode==='mireheart'){if(g.trainTest.wildSlimeHollow?.cleared)complete(g,q);continue;}
   if(q.card.hazard==='lightning')continue;
+  const pieces=availablePieces(q);
+  if(pieces){
+   for(const p of active){
+    const pressed=!!inputs[p.device]?.interact,held=(q.held??={})[p.id];
+    q.held[p.id]=pressed;
+    if(!pressed||held||p.ui)continue;
+    const index=pieces.findIndex(pt=>near(p,pt,40));if(index<0)continue;
+    const [pt]=pieces.splice(index,1),i=q.steps.indexOf(pt);
+    q.claimedPieces??=Array.from({length:q.index},(_,k)=>k);
+    q.claimedPieces.push(i);
+    const thief=actors.find(e=>e.boardCardMember===i);
+    if(thief)thief.boardKeepsake=false;
+    q.index++;g.onSound?.('magic',pt);
+    if(q.index===q.steps.length){complete(g,q);break;}
+    g.message?.(q.card.name+' · '+q.index+'/'+q.steps.length);
+    g.persist?.();
+   }
+   continue;
+  }
   const point=boardQuestPoint(q),choices=q.choices&&(q.index===0||q.card.mechanic==='melody');
   for(const p of g.players){
    if(p.hp<=0||p.room||travel&&!q.travelers.includes(p.id))continue;
@@ -215,7 +296,6 @@ export function tickBoardEncounters(g,s,dt,inputs){
      g.onSound?.('hit',p);if(q.card.mechanic==='melody'){q.index=0;summon(g,q);}continue;
     }
    }else if(!near(p,point,40))continue;
-   if(q.card.mechanic==='carriers'){const thief=actors.find(e=>e.boardCardMember===q.index);if(thief)thief.boardKeepsake=false;}
    if(q.card.mechanic==='tribute'&&!q.index&&p.coins>=3&&input.use){p.coins-=3;complete(g,q);break;}
    if(!objectiveAction(g,q,p))continue;
    q.index++;g.onSound?.('magic',p);

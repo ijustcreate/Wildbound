@@ -35,7 +35,7 @@ export function tickShoreGoblin(g,e,targets,dt,stats={}){
  const reach=e.shoreRole==='spear'?86:52;
  // Screen the approach to the healer; do not chase a distant player away from it.
  e.shoreProtecting=!!healer;e.shoreGuardTarget=healer?.id??null;
- if(healer&&dist(target,healer)>190){const d=dist(target,healer)||1,side=e.shoreRole==='spear'?1:-1;const goal={x:healer.x+(target.x-healer.x)/d*65-(target.y-healer.y)/d*side*25,y:healer.y+(target.y-healer.y)/d*65+(target.x-healer.x)/d*side*25};if(dist(e,goal)>12)e.moving=move(g,e,goal,dt);else face(e,target);}
+ if(healer&&!target.swimming&&dist(target,healer)>190){const d=dist(target,healer)||1,side=e.shoreRole==='spear'?1:-1;const goal={x:healer.x+(target.x-healer.x)/d*65-(target.y-healer.y)/d*side*25,y:healer.y+(target.y-healer.y)/d*65+(target.x-healer.x)/d*side*25};if(dist(e,goal)>12)e.moving=move(g,e,goal,dt);else face(e,target);}
  else if(dist(e,target)<=reach&&clearShot(g,e,target)&&requestEnemyGroupTurn(g,e,target)){begin(e,e.shoreRole==='spear'?'spear':'attack',target);return;}
  else e.moving=move(g,e,target,dt);
  e.animationAction=e.moving?'run':'guard';e.poseTime=null;

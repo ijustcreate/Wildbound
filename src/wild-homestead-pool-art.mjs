@@ -12,11 +12,16 @@ export function drawDivingBoardShadow(c,b,t){
  c.fillRect(baseX-3,y-7,22,16);c.fillRect(baseX+1,y+9,12,2);
  c.save();
  c.beginPath();c.rect(pool.x+1,pool.y+1,pool.w-2,pool.h-2);c.clip();
- for(let x=pool.x;x<tipX+6;x+=3){
-  const end=(x-pool.x)/(tipX+6-pool.x),slope=(x-baseX)/(tipX-baseX);
-  const py=y+Math.round(7+end*7-bend*slope*.55+Math.sin(x*.28+(t?.time||0)*4)*1.5);
-  c.fillStyle=end<.78?'#24495149':'#2449512d';c.fillRect(x,py,3,Math.round(9-end*3));
-  c.fillStyle='#a8cebf32';c.fillRect(x+1,py+9,2,2);
+ // Mirror the underside and tip about the water plane, with short ripple breaks.
+ const top=y+b.height-b.halfWidth;
+ for(let x=pool.x;x<tipX;x+=2){
+  const u=(x-baseX)/(tipX-baseX),time=t?.time||0;
+  const py=top+Math.round(Math.sin(x*.18+time*3)-bend*u*u);
+  const w=Math.min(2,tipX-x);
+  c.fillStyle='#16384863';c.fillRect(x,py-3,w,b.halfWidth*2+3);
+  c.fillStyle='#77afa33a';c.fillRect(x,py,w,b.halfWidth*2-3);
+  if(u>.84&&u<.92){c.fillStyle='#d6c59648';c.fillRect(x,py+2,w,9);}
+  if(Math.sin(x*.39+time*3)>.2){c.fillStyle='#bde6ce38';c.fillRect(x,py+12,w,1);}
  }
  c.restore();
 }

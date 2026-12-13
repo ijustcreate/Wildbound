@@ -4,7 +4,7 @@ import {prepareWorldShadowFrame} from '../src/scene-casters.mjs';
 
 test('split views reuse overlapping shadow regions and keep caster order at region edges', () => {
  const player = (id, x, y) => ({id, x, y, hp:10});
- const game = {generatedEnvironment:'forest', scenery:[], players:[
+ const game = {generatedEnvironment:'forest', scenery:[], players:[player("hero",800,800)], followers:[
   player('left', -220, 800), player('outside-left', -220.01, 800),
   player('overlap', 1819.99, 800), player('right', 1820, 800),
   player('top', 800, -220), player('bottom', 800, 1820),
@@ -24,7 +24,7 @@ test('the next split frame sees in-place scenery edits, movement, and removed ca
  const tree = {kind:'tree', x:120, y:140, size:80, treeType:'oak'};
  const player = {id:'player', x:180, y:200, hp:10};
  const chest = {id:'chest', x:240, y:250};
- const game = {generatedEnvironment:'forest', scenery:[tree], players:[player], supplyChests:[chest]};
+ const game = {generatedEnvironment:'forest', scenery:[tree], players:[], followers:[player], supplyChests:[chest]};
  const first = prepareWorldShadowFrame(game, {shareRegions:true});
  assert.ok(first.region(0, 0).casters.some(c=>c.shadowShape==='forest_canopy' && c.x===120));
  assert.ok(first.region(0, 0).casters.some(c=>c.id==='chest'));

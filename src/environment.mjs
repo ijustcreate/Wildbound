@@ -1,3 +1,4 @@
+import {palmFruitCount,palmStructure} from './forest-palm-art.mjs';
 import {wildLandsGround,wildLandsSurfaceAt} from './wild-lands-world.mjs';
 import {stationHardscapeHeightAt} from './railway-station.mjs';
 import {railwayTravelSurface} from './railway-water.mjs';
@@ -116,6 +117,12 @@ export function harvest(g, p, damage, range, onHit) {
     g.loot.at(-1).manualPickup = true;
   };
   if (realmTree(s)||realmAsset(s.kind)?.type==='log'||["tree","leafless_tree","grave_forest_tree","palm","snow_tree","frozen_log"].includes(s.kind)) {
+    if(s.kind==='palm'&&palmFruitCount(s)>0){
+      const count=palmFruitCount(s),form=palmStructure(s);
+      s.coconuts=0;
+      const fruit=g.dropLoot(b.x+Math.sign(p.x-b.x||1)*18,b.y+7,'coconut',count,'Palm tree',true);
+      if(fruit)fruit.palmFall={x:b.x+form.lean*s.size/64,y:b.y-(form.height-5)*s.size/64,start:g.time};
+    }
     drop("stick", 1);
     s.maxHarvest ||= Math.round(s.size * 0.85);
     if (s.harvest >= s.maxHarvest) {
@@ -123,7 +130,7 @@ export function harvest(g, p, damage, range, onHit) {
       setTreeFallDirection(s,b.x-p.x,b.y-p.y);
       s.logCount = Math.max(2, Math.round(s.size / 32));
       g.onSound?.('treeBreak',s);
-      if (s.kind === "palm") s.coconuts ??= Math.floor(terrainHash(s.x, s.y) * 4);
+      if (s.kind === "palm") s.coconuts ??= 0;
     }
   } else {
     s.maxHarvest = 36;

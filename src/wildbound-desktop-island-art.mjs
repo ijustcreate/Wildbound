@@ -107,46 +107,6 @@ function drawNothingMeadow(ctx,time){
  }
 }
 
-// The Nothing was once ringed by a low stone circle. Leave broad gaps so the
-// meadow still reads as open ground, and keep the old stones outside the void.
-const nothingRuinBlocks=[
- {a:-2.88,n:2,s:1.08},{a:-2.32,n:3,s:.92},{a:-1.63,n:2,s:1.02},
- {a:-.95,n:3,s:1.1},{a:-.28,n:2,s:.9},{a:.53,n:3,s:1.04},
- {a:1.28,n:2,s:.96},{a:2.05,n:3,s:1.08},{a:2.74,n:2,s:.95},
-];
-
-function drawNothingRuins(ctx){
- const {x,y}=NOTHING_PORTAL;
- for(const [index,ruin] of nothingRuinBlocks.entries()){
-  const cx=x+Math.cos(ruin.a)*190,cy=y+Math.sin(ruin.a)*119;
-  const tangent=ruin.a+Math.PI/2;
-  for(let block=0;block<ruin.n;block++){
-   const slide=(block-(ruin.n-1)/2)*13*ruin.s;
-   const bx=Math.round(cx+Math.cos(tangent)*slide),by=Math.round(cy+Math.sin(tangent)*slide);
-   const width=Math.round((12+variation(index,block+21)*7)*ruin.s);
-   const height=Math.round((6+variation(index+42,block+3)*4)*ruin.s);
-   const skew=Math.round((variation(index+17,block+5)-.5)*5);
-   const stone='#342f43',side='#262638',top=variation(index+7,block+61)>.5?'#756b7d':'#665d76';
-   pixels(ctx,[[bx-width/2,by-height/2],[bx+width/2,by-height/2+skew],
-    [bx+width/2+2,by+height/2+1],[bx-width/2+2,by+height/2+2]],side);
-   pixels(ctx,[[bx-width/2-1,by-height/2-2],[bx-width/2+2,by-height/2-4],
-    [bx+width/2-1,by-height/2-3+skew],[bx+width/2+2,by-height/2+skew],
-    [bx+width/2-2,by+height/2-1],[bx-width/2+1,by+height/2]],stone);
-   fill(ctx,bx-width/2+2,by-height/2-3,Math.max(2,width-6),1,top);
-   if(block===Math.floor(ruin.n/2)){
-    // A shallow, weathered glyph catches just enough twilight to read at play size.
-    fill(ctx,bx-1,by-height/2,1,3,'#9a83aa');
-    fill(ctx,bx-1,by-height/2+2,4,1,'#8c789e');
-    fill(ctx,bx+2,by-height/2+2,1,2,'#796b8e');
-   }
-   if(variation(index+88,block+13)>.58){
-    const chipX=bx+Math.round((variation(index+29,block+7)-.5)*width);
-    fill(ctx,chipX,by-height/2+1,2,1,'#aaa0a6');
-   }
-  }
- }
-}
-
 function paintFractures(ctx,shape,center,outward,seed){
  for(const [i,[x,y]] of shape.entries()){
   const [nextX,nextY]=shape[(i+1)%shape.length],dx=nextX-x,dy=nextY-y,length=Math.hypot(dx,dy);
@@ -196,7 +156,7 @@ function paintOuterRim(ctx){
 
 function paintIsletRim(ctx){
   pixels(ctx,NOTHING_HOLE_ISLET_WORLD,outline[2]);
-  paintFractures(ctx,NOTHING_HOLE_ISLET_WORLD,NOTHING_EMPRESS,false,29);
+  pixels(ctx,NOTHING_HOLE_ISLET_WORLD.map(([x,y])=>[x,y+2]),'#3f3b4d');
   pixels(ctx,NOTHING_ISLET_WORLD.map(([x,y])=>[x,y+5]),'#3f3b4d');
   pixels(ctx,NOTHING_ISLET_WORLD,'#486053');
   pixels(ctx,NOTHING_ISLET_WORLD.map(([px,py])=>[NOTHING_EMPRESS.x+(px-NOTHING_EMPRESS.x)*.86,
@@ -271,7 +231,7 @@ function makeRimEmitters(contour, normalSign, seed){
       emitters.push({
         x:lipX,y:lipY,tx,ty,nx,ny,
         phase:variation(id,64),rate:.44+variation(id,53)*.27,
-        reach:13+variation(id,2)*13,fall:10+variation(id,19)*10,
+        reach:8+variation(id,2)*10,fall:24+variation(id,19)*20,
         curl:(variation(id,81)-.5)*7,large:variation(id,13)>.56
       });
     }
@@ -311,8 +271,9 @@ function drawNothingRimChips(ctx,time,attached){
     const px=x+nx*inward+tx*sideways,py=y+ny*inward+ty*sideways+down;
     const size=large&&age<.59?3:age<.77?2:1;
     ctx.globalAlpha=Math.min(1,age*14,(1-age)*2.8);
-    fill(ctx,px,py,size,Math.min(size,2),'#554663');
-    fill(ctx,px,py,Math.max(1,size-1),1,large?'#a58bb1':'#806b8d');
+    fill(ctx,px-1,py-1,size+2,size+1,'#251f36');
+    fill(ctx,px,py,size,size,'#68536f');
+    fill(ctx,px,py,Math.max(1,size-1),1,large?'#d3bad6':'#ad95bc');
     if(size===3)fill(ctx,px+1,py+2,2,1,'#68536f');
 
     const dustAge=age-.14;
@@ -342,12 +303,11 @@ export function drawNothingIsland(ctx, bounds, time, renderer) {
   ctx.save();
   ctx.imageSmoothingEnabled=false;
   drawNothingMeadow(ctx,time);
-  drawNothingRuins(ctx);
   ctx.drawImage(outerRim,rasterOrigin.x,rasterOrigin.y);
   ctx.save();
   path(ctx, NOTHING_CUTOUT_WORLD);
   ctx.clip('evenodd');
-  // Keep drawNothingBackdrop available for an optional future blur mode.
+  drawNothingBackdrop(ctx, bounds, renderer);
   for (let i = 0; i < 27; i++) {
     const px = Math.round(x - 140 + (i * 213 % 280));
     const py = Math.round(y - 82 + (i * 41 % 153));

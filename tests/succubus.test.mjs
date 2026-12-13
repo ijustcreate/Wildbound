@@ -117,8 +117,12 @@ test('Charm, gear, windup and kisses save/reload without resetting the five-seco
  const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));assert.equal(restored.players[0].succubusCharm.remaining,3.75);assert.deepEqual(restored.enemies[0].equipment,e.equipment);assert.equal(restored.enemies[0].succubusWindup,e.succubusWindup);assert.equal(restored.succubusKisses[0].owner,e.id);assert.deepEqual(playerCombatTargets(restored,restored.players[0]).map(a=>a.id),[q.id]);
  restored.enemies[0].hp=0;tickCharmStatuses(restored,0);assert.equal(restored.players[0].succubusCharm,undefined);
 });
-test('Each succubus drops horns, wings and whip exactly once through the ordinary defeat path',()=>{
- const {g}=field(),e=demon(g);e.hp=0;g.update(.05,{});assert.equal(e.defeated,true);for(const type of SUCCUBUS_DROPS)assert.equal(g.loot.filter(l=>l.type===type).length,1);const cleared=g.cleared;g.update(.05,{});assert.equal(g.cleared,cleared);for(const type of SUCCUBUS_DROPS)assert.equal(g.loot.filter(l=>l.type===type).length,1);
+test('Each succubus rolls one set item per player exactly once through the ordinary defeat path',()=>{
+ const {g}=field(),e=demon(g);e.hp=0;g.update(.05,{});assert.equal(e.defeated,true);
+ const gear=()=>g.loot.filter(l=>SUCCUBUS_DROPS.includes(l.type));
+ assert.equal(gear().length,g.players.length);
+ const before=gear().map(l=>l.type),cleared=g.cleared;
+ g.update(.05,{});assert.equal(g.cleared,cleared);assert.deepEqual(gear().map(l=>l.type),before);
 });
 test('Hearts and warning effects are stateless and only present during charm/windup',()=>{
  const {g,p}=field(),e=demon(g);const c=canvas();drawSuccubusEffects(c,g);assert.equal(c.pixels.length,0);applyCharm(g,p,e);const before=JSON.stringify(saveSession(g));drawSuccubusEffects(c,g);assert.ok(c.pixels.length>40);assert.equal(JSON.stringify(saveSession(g)),before);clearCharm(p);const empty=canvas();drawSuccubusEffects(empty,g);assert.equal(empty.pixels.length,0);

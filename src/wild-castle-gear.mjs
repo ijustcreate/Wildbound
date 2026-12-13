@@ -1,4 +1,17 @@
 export const GREYHAVEN_GEAR = {
+  nightcourt_cloak:{
+    name:'Nightcourt cloak',base:'cape',slot:'cape',style:'nightcourt',stack:1,rarity:'rare',supplyOnly:true,
+    armor:3,color:'#50334d',artColor:'#50334d',trimColor:'#b33249',
+    description:'Count Dracula’s high-collared mantle. Scarlet satin shows between the folds.',
+  },
+  dracula_waistcoat:{
+    name:'Count’s waistcoat',base:'armor',slot:'chest',stack:1,rarity:'rare',supplyOnly:true,
+    armor:3,color:'#791e36',artColor:'#791e36',description:'A wine velvet waistcoat with a silk cravat and tiny gold buttons.',
+  },
+  pip_the_bat:{
+    name:'Pip the bat',stack:1,rarity:'unique',npcOnly:true,supplyOnly:true,color:'#79516a',
+    description:'Dracula’s fruit bat. Sleeps upside down and has strong opinions about pears.',
+  },
   greyhaven_starwatch_hat: {
     name: 'Starwatch hat', base: 'hat', slot: 'head', style: 'witch',
     stack: 1, rarity: 'uncommon', supplyOnly: true, armor: 2,

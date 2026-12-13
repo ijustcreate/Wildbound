@@ -8,9 +8,8 @@ import {anacondaMeleeSections} from './anaconda-body.mjs';
 const clamp=t=>Math.max(0,Math.min(1,t));
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export const swordLoadout=p=>['hand1','hand2'].some(k=>p.equipment?.[k]!=='stick'&&itemKind(p.equipment?.[k])==='sword'&&!ITEMS[p.equipment[k]]?.ranged&&!ITEMS[p.equipment[k]]?.utility&&ITEMS[p.equipment[k]]?.style!=='whip')&&!['hand1','hand2'].some(k=>ITEMS[p.equipment?.[k]]?.magic);
-export function swordTiming(clip){return clip==='swipe_big'?{contact:.38,stepStart:.23,stepEnd:.48,distance:10}:{contact:.30,stepStart:.16,stepEnd:.40,distance:7};}
+export function swordTiming(clip){return clip==='swipe_big'?{contact:.38}:{contact:.30};}
 const ease=t=>{t=clamp(t);return t*t*(3-2*t);};
-export function swordStep(clip,from,to){const t=swordTiming(clip);return t.distance*(ease((to-t.stepStart)/(t.stepEnd-t.stepStart))-ease((from-t.stepStart)/(t.stepEnd-t.stepStart)));}
 // Editable native keys. Never replace an authored combat clip or rest geometry.
 export function refineNativeSword(model,shipping){
  if(model.nativeSwordRevision===1||model.nativeHumanoidRevision!==1||!same(model.joints,shipping.joints))return model;
@@ -53,11 +52,12 @@ export function refineNativeSword(model,shipping){
 // Pixel crescent follows the same model-space blade vector as the fitted sword.
 // Caller supplies projected tip/hand history, keeping all eight views coherent.
 export function paintSwordRibbon(c,points,heavy=false,power){
- if(power!=null){drawSwordChargeRibbon(c,points,power);return;}
+ points=points.slice(-3);
+ if(power!=null){drawSwordChargeRibbon(c,points,power*.35);return;}
  if(points.length<2)return;
- const edge=points.map(p=>p.tip),inner=points.map(p=>({x:p.hand.x+(p.tip.x-p.hand.x)*.64,y:p.hand.y+(p.tip.y-p.hand.y)*.64}));
- c.fillStyle=heavy?'#ffd86b':'#ffe792';c.beginPath();edge.forEach((p,i)=>i?c.lineTo(Math.round(p.x),Math.round(p.y)):c.moveTo(Math.round(p.x),Math.round(p.y)));inner.reverse().forEach(p=>c.lineTo(Math.round(p.x),Math.round(p.y)));c.closePath();c.fill();
- c.strokeStyle='#fff9d6';c.lineWidth=1.5;c.beginPath();edge.forEach((p,i)=>i?c.lineTo(Math.round(p.x),Math.round(p.y)):c.moveTo(Math.round(p.x),Math.round(p.y)));c.stroke();
+ const edge=points.map(p=>p.tip),inner=points.map(p=>({x:p.hand.x+(p.tip.x-p.hand.x)*.88,y:p.hand.y+(p.tip.y-p.hand.y)*.88}));
+ c.save();c.globalAlpha*=.58;c.fillStyle=heavy?'#ffd86b':'#ffe792';c.beginPath();edge.forEach((p,i)=>i?c.lineTo(Math.round(p.x),Math.round(p.y)):c.moveTo(Math.round(p.x),Math.round(p.y)));inner.reverse().forEach(p=>c.lineTo(Math.round(p.x),Math.round(p.y)));c.closePath();c.fill();
+ c.strokeStyle='#fff9d6';c.lineWidth=1.5;c.beginPath();edge.forEach((p,i)=>i?c.lineTo(Math.round(p.x),Math.round(p.y)):c.moveTo(Math.round(p.x),Math.round(p.y)));c.stroke();c.restore();
 }
 
 export function paintSwordImpact(c,fx){

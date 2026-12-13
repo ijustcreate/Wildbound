@@ -9,6 +9,28 @@ test('wand colour is preserved and basic glow is lower than premium glow',()=>{
  for(const type of ['starter_wand','wand','fire_wand','ice_wand','necromancer_wand','friendship_wand']){p.equipment.hand1=type;assert.equal(g.fireSpell(p),true);const b=g.spells.at(-1);assert.equal(b.color,ITEMS[type].artColor||ITEMS[type].color);assert.equal(b.glow,magicBoltGlow(ITEMS[type]));}
  assert.ok(magicBoltGlow(ITEMS.wand)<magicBoltGlow(ITEMS.necromancer_wand));assert.ok(magicBoltGlow(ITEMS.friendship_wand)<.05);
 });
+test('wand light follows the floor in the bolt colour and fades with range',()=>{
+ const g=new Game(()=>.5),p=g.addPlayer('keyboard');p.mana=999;
+ function light(bolt){
+  const calls=[],c={globalAlpha:1,save(){},restore(){},fillRect(x,y,w,h){
+   if(this.globalCompositeOperation==='screen')calls.push([x+w/2,y+h/2,this.fillStyle,this.globalAlpha]);
+  }};
+  drawMagicBolt(c,bolt);
+  return calls;
+ }
+ for(const type of ['starter_wand','fire_wand','ice_wand','dark_lord_wand','mender_focus']){
+  p.equipment.hand1=type;assert.ok(g.fireSpell(p));
+  const b={...g.spells.at(-1),x:105.3,y:78.9,remaining:80};
+  const pool=light(b);
+  assert.ok(pool.length>0);
+  for(const [x,y,color,a] of pool){
+   assert.deepEqual([x,y,color],[105,79,b.color]);assert.ok(a>0&&a<.1);
+  }
+  assert.equal(light({...b,remaining:20})[0][3],pool[0][3]/2);
+  assert.deepEqual(light({...b,life:0}),[]);
+  assert.deepEqual(light({...b,excaliburLight:true}),[]);
+ }
+});
 test('the charge palette takes its body colour from the actual spell of either wand hand',()=>{
  const g=new Game(()=>.5),p=g.addPlayer('keyboard');p.mana=999;
  for(const [slot,type] of [['hand1','fire_wand'],['hand2','ice_wand'],['hand1','mender_focus'],['hand2','friendship_wand']]){

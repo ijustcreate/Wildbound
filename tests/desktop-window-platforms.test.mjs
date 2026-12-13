@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {tickDesktopExcursion} from '../src/wildbound-desktop-combat.mjs';
-import {desktopWindowPlatforms} from '../src/wildbound-desktop-platforms.mjs';
+import {desktopExplorerScale,desktopWindowPlatforms} from '../src/wildbound-desktop-platforms.mjs';
 import {addDesktopWorldRift,desktopBreachAt,desktopBreachHole,desktopWorldRiftAt,
   sanitizeDesktopRips,strikeDesktopBreach} from '../src/wildbound-desktop-rifts.mjs';
 
@@ -21,7 +21,7 @@ function fixture(start = {x:173,y:220}) {
       previous=input;
     }
   };
-  return {game,state,tick};
+  return {game,state,tick,player};
 }
 
 test('windows block ground travel, can be jumped onto, carry riders, and drop away on close',()=>{
@@ -43,11 +43,11 @@ test('windows block ground travel, can be jumped onto, carry riders, and drop aw
   assert.equal(state.jumpHeight,0);
 });
 
-test('window stack order projects physical stages with the desktop as ground',()=>{
+test('overlapping windows keep front-to-back order at one jump above ground',()=>{
   const upper={...stage,id:'on-top',x:320},alone={...stage,id:'separate',x:600};
   const windows=desktopWindowPlatforms({...geometry,windows:[alone,upper,stage]});
   assert.deepEqual(windows.map(window=>[window.id,window.heightZ]),[
-    ['separate',14],['on-top',28],['first-window',14],
+    ['separate',14],['on-top',14],['first-window',14],
   ]);
 });
 
@@ -91,4 +91,51 @@ test('jumping from desktop ground cannot open or enter Wildbound through its ord
   tick(40,{x:1,jump:true},geometry,gate);
   assert.equal(strikes,0);
   assert.equal(entries,0);
+});
+
+test('one jump onto stacked windows reaches a seam even when they extend behind the game',()=>{
+  const field={...geometry,windows:['top','middle','base'].map(id=>({...stage,id,width:520}))};
+  const {state,tick}=fixture();
+  tick(45,{x:1},field);
+  tick(28,{x:1,jump:true},field);
+  tick(40,{x:1},field);
+  assert.equal(state.platformId,'top');
+  assert.equal(state.groundHeight,14);
+  const strikes=[];
+  const gate={strike:point=>strikes.push(point)};
+  tick(2,{attack:true},field,gate);
+  tick(1,{},field,gate);
+  assert.equal(strikes[0]?.side,'left');
+});
+
+test('desktop scale follows actual lift through takeoff, landing and a fall',()=>{
+  const {state,tick}=fixture();
+  assert.equal(desktopExplorerScale(state),.5);
+  tick(45,{x:1});
+  tick(3,{jump:true,x:1});
+  assert.ok(desktopExplorerScale(state)>.5 && desktopExplorerScale(state)<1);
+  tick(25,{jump:true,x:1});
+  tick(35);
+  assert.equal(desktopExplorerScale(state),1);
+  tick(40,{}, {...geometry,windows:[]});
+  assert.equal(desktopExplorerScale(state),.5);
+});
+
+test('holding Jump with flight wings rises smoothly and releasing lands on a window',()=>{
+  const {state,tick,player,game}=fixture();
+  game.phase='play';
+  player.equipment.shoulders='succubus_wings';
+  tick(4,{jump:true,x:1});
+  const rising=desktopExplorerScale(state);
+  assert.ok(rising>.5 && rising<1);
+  tick(34,{jump:true,x:1});
+  assert.ok(state.wingHover && state.jumpHeight>14);
+  assert.equal(desktopExplorerScale(state),1);
+  tick(40,{jump:true});
+  assert.equal(state.platformId,null);
+  assert.equal(state.jumpHeight,42);
+  tick(45);
+  assert.equal(state.wingHover,false);
+  assert.equal(state.platformId,stage.id);
+  assert.equal(desktopExplorerScale(state),1);
 });

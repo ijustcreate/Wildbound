@@ -1,3 +1,6 @@
+import {backyardBall} from './backyard-ball.mjs';
+import {drawLobbyPlayBall} from './lobby-prop-art.mjs';
+import {drawRoofFragments} from './house-roof-damage.mjs';
 import {rainwheelSite} from './rainwheel-site.mjs';
 import {brinebellBuildings} from './brinebell-layout.mjs';
 import {drawBrinebellFixture} from './brinebell-fixture-art.mjs';
@@ -74,8 +77,9 @@ export function drawWildBuildingGround(c,d,bounds=null,g=null){
    if(board&&visible({x:(board.baseX+board.tipX)/2,y:board.y},60))drawDivingBoardShadow(c,board,g?.trainTest);
   }
   for(const rug of h.furniture||[])if(!h.temple&&rug.kind==='rug'&&!rug.destroyed&&assetVisible(rug)){
-   drawBreakable(c,g||{},rug,(pen,asset)=>drawFurniture(pen,asset,g||{}),'wild-floor-rug');
+   drawBreakable(c,g||{},rug,(pen,asset)=>drawFurniture(pen,asset,g||{}),'wild-floor-rug:'+(rug.rugPattern||0));
   }
+  if(h.id==='homestead')drawRoofFragments(c,{house:h,time:g?.time},false,visible);
   for(const wall of h.walls)if(!h.temple&&assetVisible(wall,8))drawWallGroundShadow(c,wall);
   for(const asset of [...h.walls,...h.doors,...h.furniture])if((asset.debris?.length||asset.sectionDamage)&&assetVisible(asset,24)){
    drawStructureDebris(c,{house:h},asset,{brokenCells:true});
@@ -113,6 +117,8 @@ export function wildBuildingSubjects(d,bounds=null,revision=0){
    depth:asset.y+asset.h-(asset.brinebellPart==='witchHearth'?16:0),x:asset.x+asset.w/2,y:asset.y+asset.h});
   }
   for(const vehicle of h.vehicles)subjects.push({wildBuildingAsset:vehicle,wildBuildingVehicle:true,x:vehicle.x,y:vehicle.y,depth:vehicle.y});
+  const ball=backyardBall(h);
+  if(ball)subjects.push({wildBuildingAsset:ball,x:ball.x,y:ball.y,depth:ball.y+4});
   if(h.hearth){const {x,y}=h.hearth;subjects.push({wildBuildingAsset:{kind:'floo-hearth'},x,y,depth:y-16});}
  }
  const board=wildHomesteadDivingBoard(d);
@@ -121,6 +127,7 @@ export function wildBuildingSubjects(d,bounds=null,revision=0){
 }
 export function drawWildBuildingSubject(c,g,o){
  const b=o.wildBuildingAsset;
+ if(b.kind==='practice_ball'){drawLobbyPlayBall(c,b);return;}
  if(b.brinebellHouse){
   const house=brinebellBuildings(g.trainTest.design).find(h=>h.id===b.brinebellHouse);
   if(!g.players.some(p=>!p.room&&house.floors.some(f=>p.x>f.x&&p.x<f.x+f.w&&p.y>f.y&&p.y<f.y+f.h)))return;
@@ -167,7 +174,10 @@ export function drawWildHomesteadDetails(c,g,visible,lightPass=false){
  if(occupied){
   for(const light of houseLightSources(view)){
    if(!visible(light,light.radius))continue;
-   c.save();c.globalCompositeOperation='screen';c.fillStyle='#e6a76317';c.beginPath();c.ellipse(light.x,light.y,light.radius*.61,light.radius*.38,0,0,Math.PI*2);c.fill();c.restore();
+   c.save();c.globalCompositeOperation='screen';c.translate(light.x,light.y);c.scale(1,.64);
+   const glow=c.createRadialGradient(0,0,1,0,0,light.radius*.67);
+   glow.addColorStop(0,light.color+'34');glow.addColorStop(1,light.color+'00');
+   c.fillStyle=glow;c.fillRect(-light.radius,-light.radius,2*light.radius,2*light.radius);c.restore();
   }
 
  }

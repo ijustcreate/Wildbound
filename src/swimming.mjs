@@ -39,10 +39,14 @@ export function tickSwimming(g,p,input,dt){
 export function tickSwimBreath(g,p,input,dt){
  p.breath=Number.isFinite(p.breath)?p.breath:BREATH_SECONDS;
  if(p.swimming){
-  p.groundHeight=0;p.charge=0;p.attack=0;delete p.queuedAttack;
+  p.groundHeight=0;p.charge=0;
   const dive=!!input.attack&&!p.ui&&!p.consumeInput;
   p.diveDepth=Math.max(0,Math.min(1,(p.diveDepth||0)+(dive?.6:-.85)*dt));
- }else p.diveDepth=0;
+  if(p.diveDepth>.12){
+   p.attack=0;delete p.queuedAttack;delete p.swordStrike;delete p.swordFacing;
+   p.divedOnHold=true;
+  }
+ }else{p.diveDepth=0;delete p.divedOnHold;}
  const underwater=(p.swimming&&p.diveDepth>.12)||!!p.quicksandUnder;
  if(underwater){
   const before=p.breath;p.breath=Math.max(0,p.breath-dt);p.breathVisible=1;

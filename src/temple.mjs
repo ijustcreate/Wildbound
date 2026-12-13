@@ -187,7 +187,9 @@ export function drawTempleRoom(c,g,p,animator){
  if(!summit&&g.players.some(q=>q.room===p.room&&!q.ui&&Math.hypot(q.roomX-chest.x,q.roomY-chest.y)<68)){c.fillStyle='#ffe6a3';c.font='bold 8px sans-serif';c.fillText('INTERACT · RITUAL CHEST',chest.x,chest.y-28);}
  c.fillStyle='#f2d78e';c.font='9px sans-serif';c.fillText('↓ Return downstairs',160,236);
  const actors=[...(g.enemies||[]).filter(a=>a.holidayReindeer&&a.hp>0&&a.room===p.room).map(a=>({...a,x:a.roomX,y:a.roomY})),...(g.ghosts||[]).filter(a=>a.room===p.room).map(a=>({...a,x:a.roomX,y:a.roomY,spectral:!a.jaguarSkin&&!a.rainwright})),...g.players.filter(q=>q.room===p.room).map(q=>({...storageVisualActor(q),roomRenderSize:PLAYER_RENDER_SIZE,bowAiming:!!q.bowAiming,blocking:!!q.blocking}))];
- for(const a of actors.sort((a,b)=>a.y-b.y)){paintRoomContact(c,a,a.spectral?36:a.roomRenderSize??40);if(a.rainwright){drawRainwright(c,a,g.time);continue;}c.save();if(a.spectral){c.globalAlpha=.78;c.filter='sepia(.6) hue-rotate(155deg) saturate(1.7)';}animator.draw(c,a,g.time,a.spectral?36:a.roomRenderSize??40);c.restore();if(a.scaredTime>0)drawFearFace(c,a.x,a.y-30);}
+ for(const a of actors.sort((a,b)=>a.y-b.y)){
+  if(a.roomRenderSize){if(g.liveEditView?.shadows!==false)animator.drawPlayerShadow(c,a,g.time,a.roomRenderSize);}
+  else paintRoomContact(c,a,a.spectral?36:a.roomRenderSize??40);if(a.rainwright){drawRainwright(c,a,g.time);continue;}c.save();if(a.spectral){c.globalAlpha=.78;c.filter='sepia(.6) hue-rotate(155deg) saturate(1.7)';}animator.draw(c,a,g.time,a.spectral?36:a.roomRenderSize??40);c.restore();if(a.scaredTime>0)drawFearFace(c,a.x,a.y-30);}
  drawTempleBolts(c,g,p.room);
  for(const q of g.players.filter(q=>q.room===p.room))for(const companion of [q.hunterPet,q.ritualPet].filter(a=>a?.spiritGhost)){paintRoomContact(c,companion,36,companion.roomX??q.roomX+25,companion.roomY??q.roomY+15);c.save();c.globalAlpha=.8;c.filter='sepia(.6) hue-rotate(155deg) saturate(1.7)';animator.draw(c,{...companion,room:p.room,x:companion.roomX??q.roomX+25,y:companion.roomY??q.roomY+15},g.time,36);c.restore();}
  drawNightLight(c,g,{x:160,y:120,zoom:1},320,240,p.room);

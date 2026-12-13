@@ -32,6 +32,9 @@ app.whenReady().then(async()=>{
     press(index,5);assert(selected()==='gameplay','Right bumper wraps back to Gameplay '+screen+' '+index);
     press(index,confirm);
     press(index,13);assert(id()==='event-duration','Gameplay contains event timing '+screen+' '+index);
+    press(index,13);assert(id()==='board-marker-toggle','Board marker reachable '+screen+' '+index);
+    press(index,14);assert(!document.activeElement.checked,'Disable board marker '+screen+' '+index);
+    press(index,15);assert(document.activeElement.checked,'Enable board marker '+screen+' '+index);
     press(index,5);assert(selected()==='display'&&id()==='fullscreen-button','Display opens on its first control '+screen+' '+index);
     press(index,12);assert(document.activeElement.dataset.settingsTab==='display','Up reaches active tab '+screen+' '+index);
     press(index,15);assert(document.activeElement.dataset.settingsTab==='sound'&&document.querySelector('#settings-sound').hidden===false,'D-pad right switches tab '+screen+' '+index);

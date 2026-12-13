@@ -2,17 +2,28 @@ import {nearbyScenery} from './performance.mjs';
 
 const BURN_SECONDS=1.45,SMOKE_SECONDS=2.8;
 
+export const fireproofTree=p=>!!p.redwood||[p.kind,p.treeType,p.treeVariant,p.forestAsset,p.species].some(k=>typeof k==='string'&&/redwood/i.test(k));
+
 export function igniteBushAt(g,x,y,radius=0){
  let nearest=null,best=Infinity;
- for(const prop of nearbyScenery(g.scenery||[],x,y,40+radius)){
-  if((prop.kind!=='bush'&&!prop.forestAsset?.startsWith('forest_round_shrub_'))||prop.depleted||prop.destroyed||Number.isFinite(prop.bushBurnAt))continue;
+ for(const prop of nearbyScenery(g.scenery||[],x,y,100+radius)){
+  if(prop.depleted||prop.destroyed||prop.fallen||prop.falling||fireproofTree(prop))continue;
+  if(['tree','snow_tree','palm','leafless_tree'].includes(prop.kind)){
+   const size=prop.size||80,root=prop.rootY??prop.y+size*.35;
+   const distance=Math.hypot((x-prop.x)/(size*.15+radius),(y-root+4)/(size*.13+radius));
+   if(distance<=1&&distance<best){nearest=prop;best=distance;}
+   continue;
+  }
+  if((prop.kind!=='bush'&&prop.kind!=='frost_shrub'&&!prop.forestAsset?.startsWith('forest_round_shrub_'))||prop.depleted||prop.destroyed||Number.isFinite(prop.bushBurnAt))continue;
   const size=prop.size||40,root=prop.rootY??prop.y+size*.19;
   const dx=(x-prop.x)/(size*.33+radius),dy=(y-root+size*.12)/(size*.26+radius);
   const distance=dx*dx+dy*dy;
   if(distance<=1&&distance<best){nearest=prop;best=distance;}
  }
  if(!nearest)return false;
- nearest.bushBurnAt=g.time||0;
+ if(['tree','snow_tree','palm','leafless_tree'].includes(nearest.kind)){
+  nearest.torchBurn=Math.max(nearest.torchBurn||0,3);
+ }else nearest.bushBurnAt=g.time||0;
  g.persist?.();
  return true;
 }

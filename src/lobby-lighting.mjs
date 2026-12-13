@@ -1,4 +1,5 @@
 import {playerPose,projectPoint,facingIndex} from './player-motion.mjs';
+import {LOBBY_FLOOR} from './lobby-geometry.mjs';
 
 export function lobbyFootContacts(actor,time,size=86){
   if((actor.jumpHeight||0)>.5||actor.wingHover)return [];
@@ -9,21 +10,34 @@ export function lobbyFootContacts(actor,time,size=86){
     return {x:actor.x+foot.x*scale,y:actor.y-(actor.groundHeight||0)+(foot.y+1)*scale};
   });
 }
-export function drawLobbyActorShadow(c,actor,surfaceHeight=0){
-  const clearance=Math.max(0,(actor.jumpHeight||0)+(actor.groundHeight||0)-surfaceHeight);
-  c.save();c.globalAlpha*=Math.max(.35,1-clearance/150);
-  drawLobbyCastShadow(c,actor.x,actor.y-surfaceHeight-5,26,8);
-  c.restore();
+export function drawLobbyActorShadow(c,actor,animator,time,size,surfaceHeight=0){
+  const separation=Math.max(0,(actor.jumpHeight||0)+(actor.groundHeight||0)-surfaceHeight);
+  const contact={y:actor.y-surfaceHeight+1,separation};
+  if(!surfaceHeight){
+    contact.projectShadow=projectLobbyShadow;
+    contact.nearSide=actor.x+size*1.6+separation>=LOBBY_FLOOR.right;
+  }
+  animator.drawPlayerShadow(c,{...actor,kind:'player'},time,size,contact);
 }
 
-export function drawLobbyFootShadows(c,actor,time,size=86){
-  const contacts=lobbyFootContacts(actor,time,size);
-  if(!contacts.length)return;
+// The lobby light casts toward the lower right. Fold the portion beyond
+// the east seam onto the narrow visible stone face, using the same pose mask.
+function projectLobbyShadow(c,paint){
+  const {left,right,top,bottom}=LOBBY_FLOOR;
   c.save();
-  c.fillStyle='rgba(9,16,18,.36)';
-  for(const foot of contacts){
-    c.beginPath();c.ellipse(foot.x,foot.y,5,2,0,0,Math.PI*2);c.fill();
-  }
+  c.beginPath();c.rect(left,top,right-left,bottom-top);c.clip();
+  paint();
+  c.restore();
+  if(!this.nearSide)return;
+  const faceWidth=12; // 14px cutaway minus the outer stone border.
+  const run=.73*Math.cos(35*Math.PI/180);
+  const rise=(1+.73*Math.sin(35*Math.PI/180))/run;
+  c.save();
+  c.beginPath();c.rect(right,top,faceWidth,bottom-top);c.clip();
+  c.translate(right,0);
+  c.transform(faceWidth/(36*run),-rise,0,1,0,0);
+  c.translate(-right,0);
+  paint();
   c.restore();
 }
 

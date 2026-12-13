@@ -97,7 +97,7 @@ test('turnaround study uses editable proportions and preserves the live player r
 
 test('Brinebell humanoids inherit the upright walk and keep their named trade motions',()=>{
  const cast=Object.values(BRINEBELL_RIGS).filter(({data})=>!data.type);
- assert.equal(cast.length,15);
+ assert.equal(cast.length,17);
  for(const {data} of cast){
   assert.equal(data.explorerTurnaround,true,data.name);
   assert.ok(poseAt(data,'walk',2).pelvis[2]>=data.joints.pelvis.position[2]-.4,data.name);

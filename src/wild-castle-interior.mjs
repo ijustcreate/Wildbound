@@ -86,7 +86,7 @@ const gallery={
   ...[203,226,249].flatMap(x=>[chair(x,228,0,1,22),chair(x,301,0,-1,21)]),
   rect(163,374,77,36,'greenBed'),rect(163,461,77,36,'greenBed'),rect(263,373,35,20,'bedsideChest'),rect(270,489,25,23,'bedsideChest'),
   rect(705,226,44,44,'roundTable'),rect(765,192,28,19,'sideboard'),rect(787,247,16,68,'shelves'),
-  rect(710,412,77,49,'redBed'),rect(776,489,24,23,'bedsideChest'),rect(653,364,58,17,'shelves')],
+  rect(710,412,77,49,'coffin'),rect(776,489,24,23,'bedsideChest'),rect(653,364,58,17,'shelves')],
 };
 
 const solar={

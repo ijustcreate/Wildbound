@@ -1,3 +1,4 @@
+import {lighthousePeople} from '../src/wildbound-twilight-lighthouse.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import native from '../wildbound-desktop-nothing.cjs';
@@ -212,5 +213,18 @@ test('the rendered Twilight Veil follows the corresponding return distance aroun
         assert.ok(Math.abs(sample.signed + distance) < .1, `Contour segment ${index} at ${t}`);
       }
     }
+  }
+});
+
+test('all three witnesses face their actual motion around the whole path',()=>{
+  const witnesses=time=>lighthousePeople({time,players:[],trainTest:{design:{wildLands:true}}})
+    .filter(actor=>actor.id.startsWith('nothing-witness-'));
+  for(let i=0;i<128;i++){
+    const t=i*.1, current=witnesses(t), next=witnesses(t+.001);
+    assert.equal(current.length,3);
+    current.forEach((actor,index)=>{
+      const dx=next[index].x-actor.x,dy=next[index].y-actor.y;
+      assert.ok(actor.moving && (actor.faceX*dx+actor.faceY*dy)>.999*Math.hypot(dx,dy));
+    });
   }
 });

@@ -1,3 +1,5 @@
+import {tickDiagonCritters} from './diagon-critters.mjs';
+import {teaReady} from './house-appliance-state.mjs';
 import {houseLivingTarget,interactHouseLiving,tickHouseLiving} from './house-living.mjs';
 import {activeHouseSeat,houseSeatPrompt} from './house-chair-seating.mjs';
 import {houseLightOn,isHouseLight,toggleWorldLight} from './house-lights.mjs';
@@ -7,7 +9,7 @@ import {
  openHouseChest,resolveVehicleImpact,syncHouseVehicle,tickVehicleEffects,toggleGarageDoor,
  vehicleDriver,vehicleMotion,
 } from './house-vehicles.mjs';
-import {wildHomesteadAt} from './wild-homestead-layout.mjs';
+import {wildHomesteadAt,wildHomesteadBackyardAt} from './wild-homestead-layout.mjs';
 import {homesteadBoardPrompt,interactHomesteadBoard,tickHomesteadBoard} from './homestead-board.mjs';
 
 const available=g=>g.trainTest?.design.wildLands&&!g.trainTest.design.activeRoom;
@@ -15,7 +17,7 @@ const nearby=(p,b,radius=60)=>Math.hypot(p.x-b.x-b.w/2,p.y-b.y-b.h/2)<radius;
 const onFoot=p=>!p.trainRide&&!p.pirateRide&&!p.vehicleId&&!p.broomMount&&!p.wingHover&&!p.room&&!p.swimming&&p.hp>0&&!(p.jumpHeight>2);
 
 function canUseHome(g,p){
- return onFoot(p)&&(wildHomesteadAt(g.trainTest?.design,p.x,p.y,74)||Boolean(houseChestFor(g,p)));
+ return onFoot(p)&&(wildHomesteadAt(g.trainTest?.design,p.x,p.y,74)||wildHomesteadBackyardAt(g.trainTest?.design,p.x,p.y,16)||Boolean(houseChestFor(g,p)));
 }
 
 export function interactWildHomestead(g,p){
@@ -23,6 +25,7 @@ export function interactWildHomestead(g,p){
  if(p.vehicleId)return interactHouseVehicle(g,p);
  if(!onFoot(p))return false;
  const nearHome=canUseHome(g,p);
+ if(nearHome&&houseLivingTarget(g,p)?.kind==='shovel_mount')return interactHouseLiving(g,p);
  if(nearHome&&toggleGarageDoor(g,p))return true;
  if(houseVehicleEntry(g,p))return interactHouseVehicle(g,p);
  if(!nearHome)return false;
@@ -37,16 +40,19 @@ export function wildHomesteadPrompt(g,p){
  if(!onFoot(p))return '';
  const nearHome=canUseHome(g,p);
  const furniture=g.house?.furniture||[],doors=g.house?.doors||[];
+ if(nearHome&&houseLivingTarget(g,p)?.kind==='shovel_mount')return 'TAKE SHOVEL';
  if(nearHome&&furniture.some(f=>f.kind==='garage_button'&&nearby(p,f,58)))return 'GARAGE DOOR';
  if(houseVehicleEntry(g,p))return 'ENTER CAR';
  if(!nearHome)return '';
  const board=homesteadBoardPrompt(g,p);if(board)return board;
- if(houseChestFor(g,p))return 'OPEN CHEST';
+ const box=houseChestFor(g,p);if(box)return box.kind==='mailbox'?'OPEN MAILBOX':'OPEN CHEST';
  const living=houseLivingTarget(g,p);
- if(living?.kind==='chair')return houseSeatPrompt(g,p,living);
+ if(living?.kind==='chair'||living?.kind==='sofa')return houseSeatPrompt(g,p,living);
+ if(living?.kind==='practice_ball')return 'KICK BALL';
  if(living?.kind==='piano')return 'PLAY PIANO';
  if(living?.kind==='bed')return 'REST';
  if(living?.kind==='wrapped_gift')return 'UNWRAP GIFT';
+ if(living&&teaReady(living))return 'POUR TEA';
  if(living)return (living.kind==='sink'?'TAP ':'STOVE ')+(living.applianceOn?'OFF':'ON');
  const lamp=furniture.find(f=>isHouseLight(f)&&nearby(p,f,65));
  const door=doors.find(d=>!d.destroyed&&nearby(p,d,64));
@@ -60,6 +66,7 @@ export function tickWildHomestead(g,dt,inputs){
  if(!available(g)){if(g.trainTest?.design.wildLands)tickHomesteadBoard(g,dt,inputs);return;}
  const dismissedPlayerId=tickHomesteadBoard(g,dt,inputs);
  tickHouseLiving(g,dt,inputs);
+ tickDiagonCritters(g,dt);
  for(const vehicle of g.house?.vehicles||[])tickVehicleEffects(g,vehicle,dt);
  return dismissedPlayerId;
 }

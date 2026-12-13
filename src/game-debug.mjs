@@ -1,3 +1,4 @@
+import {feedbackControls} from './desktop-feedback.mjs';
 import {readTrainDesign,saveTrainDesign} from './train-design.mjs';
 import {WILD_LANDS_SITES} from './wild-lands-content.mjs';
 import {WILD_LANDS_STOPS,WILD_LANDS_GATES,WILD_LANDS_REDWOOD_DESTINATIONS,wildLandsTravel} from './wild-lands-world.mjs';
@@ -49,6 +50,7 @@ export function createGameDebug({getGame,events,items,metrics,onPerformanceChang
     return section;
    };
    const diagnostics=group('Diagnostics');
+   feedbackControls(diagnostics);
    if(metrics){
     const perf=el('button');perf.dataset.debug='performance';
     const sync=()=>{perf.textContent='On-screen FPS + diagnostics: '+(metrics.enabled?'ON':'OFF');perf.setAttribute('aria-pressed',String(metrics.enabled));};

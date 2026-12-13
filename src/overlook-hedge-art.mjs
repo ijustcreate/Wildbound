@@ -173,7 +173,7 @@ function paintHedge(c, w, d, mask, variant, damage, snow) {
     if (variant % 3 !== 1) rect(c, foot, bottom - length + 1, 1, length - 1, BARK);
   }
   if(snow===3&&!south){
-    const l=faceL+1,r=faceR-1,span=r-l;
+    const l=west?-1:faceL+1,r=east?w+1:faceR-1,span=r-l;
     const first=l+Math.max(2,Math.round(span*.27)),last=r-Math.max(2,Math.round(span*.24));
     const drift=Math.min(bottom-3,front+13+variant%4);
     polygon(c,[[l,front-3],[r,front-3],[r,drift-4],[last+1,drift-4],
@@ -185,7 +185,17 @@ function paintHedge(c, w, d, mask, variant, damage, snow) {
       rect(c,last-2,drift-6,3,1,SNOW_LIT);
     }
   }
-  if(snow)paintPackedSnow(c,topLeft,rear,topRight,Math.max(rear+3,front-2),variant,snow);
+  // Connected caps share a continuous strip across the stamp boundary.
+  if(north)rect(c,faceL,-1,faceR-faceL,3,CROWN);
+  if(snow>=2){
+    const l=west?-1:faceL+1,r=east?w+1:faceR-1;
+    const y=north?-1:rear+1,end=south?d+1:front-2;
+    rect(c,l,y,r-l,end-y,SNOW_SHADE);
+    rect(c,l+(west?0:1),y,r-l-(west?0:1)-(east?0:1),end-y-(south?0:2),SNOW);
+    if(!north)rect(c,l,y,r-l,1,SNOW_LIT);
+    leaf(c,Math.floor(w*.38),y+3,variant,SNOW_LIT,SNOW);
+    if(!south&&snow===3)rect(c,l,front-4,r-l,8,SNOW);
+  }else if(snow)paintPackedSnow(c,topLeft,rear,topRight,Math.max(rear+3,front-2),variant,snow);
   if (damage > 0) {
     const leftCut = variant % 2 === 0, width = Math.max(2, Math.floor(w / 4));
     const x = leftCut ? faceL + 1 : faceR - width;

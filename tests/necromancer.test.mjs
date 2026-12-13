@@ -44,14 +44,15 @@ test('summons and old copied spell states cannot create another generation', () 
   assert.equal(g.enemies.length, count);
 });
 
-test('necromancer drops at most one missing set piece per player', () => {
+test('necromancer drops one distinct gear piece per player, preferring missing pieces', () => {
   const g = new Game(() => .01), a = g.addPlayer('keyboard', 'A'), b = g.addPlayer('pad:1', 'B');
   g.start(); g.openingBoard = false;
   a.equipment.hand1 = 'necromancer_dagger';
   g.enemyLoot({kind:'necromancer',x:800,y:700,id:99});
-  const drops = g.loot.filter(l => l.source === 'Necromancer set piece');
+  const drops = g.loot.filter(l => l.source === 'Necromancer gear');
   assert.equal(drops.length, 2);
-  assert.ok(['necromancer_dagger','necromancer_wand'].includes(drops[0].type));
+  assert.equal(drops[0].type,'necromancer_wand');
+  assert.equal(drops[1].type,'necromancer_dagger');
 });
 
 test('GM items are marked restricted and mana regeneration trinkets are available', () => {

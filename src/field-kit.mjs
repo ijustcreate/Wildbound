@@ -1,3 +1,4 @@
+import {boardMarkerEnabled,setBoardMarkerEnabled} from './board-marker-setting.mjs';
 import {getGamepads} from './gamepads.mjs';
 import { PAD_NAMES, renderPlayerMappings, controllerButtonNames, controllerMenuButtons } from "./controls.mjs";
 import { ITEMS, SLOTS, give, take, equip, itemStats } from "./items.mjs";
@@ -894,6 +895,12 @@ export class FieldKit {
         localStorage.setItem("wildbound-event-duration", v);
         g.eventDuration = +v;
       },
+    );
+    this.select(
+      "Show direction to board",
+      [["on", "On"], ["off", "Off"]],
+      boardMarkerEnabled ? "on" : "off",
+      v => setBoardMarkerEnabled(v === "on"),
     );
     this.select(
       "Performance overlay",

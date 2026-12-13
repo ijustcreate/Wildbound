@@ -26,6 +26,7 @@ export function houseStoveBurners(w,d){
   return [.26,.69].flatMap(v=>[.27,.72].map(u=>({x:w*u,y:d*v,z:20,radius})));
 }
 
+export const sofaSeatCount=w=>w===90?3:Math.max(2,Math.round(w/39));
 export const HOUSE_SOFA_CUSHION_HEIGHT = 12;
 export function houseSofaBackAndArms(w,d){
   return [
@@ -36,7 +37,8 @@ export function houseSofaBackAndArms(w,d){
 
 export const housePlantPotRadius=(w,d)=>Math.min(w,d)*.34;
 
-export function houseFurnitureModel(kind,w,d,opened){
+export const rugPatterns=['Amber diamonds','Pine stars','Tide medallion','Woven checks','Rose lattice'];
+export function houseFurnitureModel(kind,w,d,opened,rugPattern=0){
   const layers = [];
   function pixel(z,x,y,width,depth,color){
     if(width>0&&depth>0)(layers[z]??=[]).push([x-w/2,y-d/2,width,depth,color]);
@@ -122,7 +124,7 @@ export function houseFurnitureModel(kind,w,d,opened){
       legs(4,5);
       box(1,2,w-2,d-3,3,6,frame);
       for(const part of houseSofaBackAndArms(w,d))box(part.x,part.y,part.w,part.d,8,part.z-7,green);
-      const count=Math.max(2,Math.round(w/39)), span=(w-18)/count;
+      const count=sofaSeatCount(w), span=(w-18)/count;
       for(let i=0;i<count;i++){
         const x=9+i*span;
         box(x,d*.31,span-1,d*.58,9,HOUSE_SOFA_CUSHION_HEIGHT-8,green);
@@ -135,22 +137,27 @@ export function houseFurnitureModel(kind,w,d,opened){
       legs(5,6);
       box(0,1,w,d-2,4,5,frame);
       box(3,5,w-6,d-9,8,4,linen);
-      box(0,0,w,6,5,24,wood);
-      box(2,1,w-4,4,15,9,frame);
+      box(0,0,w,6,5,20,wood);
+      box(2,1,w-4,4,12,8,frame);
       box(0,d-5,w,5,4,11,wood);
-      const count=w>=38?2:1, span=(w-12)/count;
-      for(let i=0;i<count;i++)box(6+span*i,8,span-2,Math.min(22,d*.24),12,4,linen);
+      const count=w>=64?2:1, span=(w-12)/count;
+      for(let i=0;i<count;i++)box(7+span*i,8,span-2,Math.min(22,d*.24),12,4,linen);
       const fold=Math.floor(d*.37);
       box(4,fold,w-8,d-fold-6,12,4,blue);
       box(4,fold+1,w-8,4,15,2,linen);
-      for(let x=10;x<w-8;x+=8)for(let y=fold+9;y<d-11;y+=8)pixel(15,x,y,3,1,blue[3]);
+      for(let x=10;x<w-8;x+=8)for(let y=fold+9;y<d-11;y+=8)pixel(16,x,y,3,1,blue[3]);
       break;
     }
     // Upright walnut case, brass lid hinge and front-facing ivory keyboard.
     case 'piano': {
       const walnut=['#282026','#493138','#67474a','#97705c'];
       const depth=Math.round(d*.65);
-      legs(5);
+      for(const x of [2,w-6]){
+        box(x,2,4,4,0,5,walnut);
+        box(x,d-5,4,4,0,17,walnut);
+        box(x-1,d-6,6,5,0,3,frame);
+        box(x-1,depth-1,6,d-depth,13,4,walnut);
+      }
       box(1,1,w-2,depth,4,26,walnut);
       box(0,0,w,depth+2,30,3,walnut);
       pixel(33,3,3,w-6,1,brass[2]);
@@ -171,7 +178,7 @@ export function houseFurnitureModel(kind,w,d,opened){
       for(const z of [4,13,22]){
         box(2,3,w-4,d-4,z,2,wood);
         for(let x=5;x<w-7;x+=5){
-          const ramp=books[(x+z)%books.length], tall=4+(x+z)%3;
+          const ramp=books[(x/5+z)%books.length], tall=4+(x+z)%3;
           box(x,d-8-(x%2),4,5,z+2,tall,ramp);
           pixel(z+tall,x+1,d-4-(x%2),2,1,ramp[3]);
         }
@@ -223,16 +230,46 @@ export function houseFurnitureModel(kind,w,d,opened){
       apron(w*.5-3,9,6,6,brass[3]);
       apron(w*.5-1,10,2,2,frame[0]);
       break;
-    case 'rug':
-      box(1,1,w-2,d-2,0,2,rose);
-      for(const y of [4,d-5])pixel(1,4,y,w-8,1,brass[3]);
-      for(const x of [4,w-5])pixel(1,x,4,1,d-8,brass[3]);
-      for(let x=8;x<w-8;x+=3)for(const y of [0,d-2])pixel(1,x,y,1,2,linen[2]);
-      for(let x=15;x<w-12;x+=16)for(let y=13;y<d-10;y+=14){
-        for(let i=-3;i<=3;i++)pixel(1,x-3+Math.abs(i),y+i,7-2*Math.abs(i),1,brass[2]);
-        pixel(1,x-1,y,3,1,blue[1]);
+    case 'rug': {
+      const yarn=[rose,green,blue,frame,rose][rugPattern]||rose;
+      const ink=(x,y,width,height,color)=>pixel(1,x,y,width,height,color);
+      ink(1,1,w-2,d-2,yarn[0]);ink(2,2,w-4,d-4,yarn[2]);
+      for(const y of [4,d-5])ink(4,y,w-8,1,brass[3]);
+      for(const x of [4,w-5])ink(x,4,1,d-8,brass[3]);
+      for(let x=7;x<w/2;x+=3)for(const y of [0,d-2]){
+        ink(x,y,1,2,linen[2]);ink(w-1-x,y,1,2,linen[2]);
+      }
+      // Mirror the woven quarter, including the center pixels of odd-sized rugs.
+      const period=rugPattern===1?20:16;
+      const nx=Math.max(1,Math.floor((w-10)/period)),ny=Math.max(1,Math.floor((d-10)/period));
+      for(let y=6;y<d/2;y++){
+        let start=6,last;
+        for(let x=6;x<=Math.ceil(w/2);x++){
+          const u=Math.abs(((x+.5-5)*nx/(w-10))%1-.5);
+          const v=Math.abs(((y+.5-5)*ny/(d-10))%1-.5);
+          let color;
+          if(rugPattern===1){
+            if(u+v<.28||Math.max(u,v)<.19)color=linen[2];
+            if(u+v<.12)color=brass[1];
+          }else if(rugPattern===2){
+            const r=(w/2-x-.5)/(w/2-5)+(d/2-y-.5)/(d/2-5);
+            if(r<.85)color=r>.78||r<.22?brass[3]:r>.68||r<.39?yarn[1]:linen[2];
+            else if(r>1.35&&u+v<.21)color=linen[2];
+          }else if(rugPattern===3){
+            if((u<.22)!==(v<.22))color=brass[2];
+            if(u<.1&&v<.1)color=linen[2];
+          }else if(rugPattern===4){
+            if(Math.abs(u+v-.5)<.055)color=brass[3];
+            if(u+v<.17)color=yarn[1];
+          }else if(u+v<.25)color=v<.06&&u<.12?blue[1]:brass[2];
+          if(x>=w/2)color=undefined;
+          if(color===last)continue;
+          if(last)for(const a of [start,w-x])for(const b of [y,d-1-y])ink(a,b,x-start,1,last);
+          start=x;last=color;
+        }
       }
       break;
+    }
     case 'plant': {
       const x=w/2,y=d/2,r=housePlantPotRadius(w,d);
       for(let z=0;z<11;z++)oval(x,y,r*(.72+z*.027),r*(.62+z*.024),z,1,clay);
@@ -254,7 +291,7 @@ export function houseFurnitureModel(kind,w,d,opened){
       oval(x,y,r*.46,r*.32,26,1,brass);
       break;
     }
-    case 'mailbox':
+    case 'mailbox': {
       box(w*.39,d*.46,w*.22,d*.19,0,17,wood);
       box(2,3,w-4,d-6,16,9,blue);
       box(3,3,w-6,d-6,25,3,blue);
@@ -263,6 +300,8 @@ export function houseFurnitureModel(kind,w,d,opened){
       apron(w*.40,21,w*.21,1,steel[3]);
       box(w-3,d*.51,2,3,20,12,rose);
       box(w-3,d*.30,2,d*.24,29,3,rose);
+      if(w<=16)layers.splice(3,8);
+    }
       break;
     case 'garage_button':
       box(1,1,w-2,d-2,0,5,steel);

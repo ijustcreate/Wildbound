@@ -47,8 +47,9 @@ export function tickDesktopGhosts(game, player, state, geometry, dt) {
   if (!geometry?.displays?.length || !(dt > 0) || player.hp <= 0) return;
   const ghosts = state.desktopGhosts ??= [];
   const loot = state.desktopGhostLoot ??= [];
-  state.desktopGhostSpawn = (state.desktopGhostSpawn ?? .8) - dt;
-  if (state.desktopGhostSpawn <= 0 && ghosts.filter(ghost => ghost.hp > 0).length < GHOST_CAP) {
+  const grounded = !state.platformId && !state.groundHeight && !state.jumpHeight && !state.drag;
+  if (grounded) state.desktopGhostSpawn = (state.desktopGhostSpawn ?? .8) - dt;
+  if (grounded && state.desktopGhostSpawn <= 0 && ghosts.filter(ghost => ghost.hp > 0).length < GHOST_CAP) {
     const seed = (state.desktopGhostSerial || 0) + 1;
     const where = spawnPoint(state, geometry, seed);
     state.desktopGhostSpawn = where ? 5 + seed % 3 : .6;
@@ -63,8 +64,13 @@ export function tickDesktopGhosts(game, player, state, geometry, dt) {
     ghost.age += dt;
     if (ghost.hp <= 0) { ghost.dying += dt; continue; }
     if (ghost.age < DESKTOP_GHOST_MATERIALIZE) continue;
-    ghost.cooldown -= dt;
+
     ghost.hit = Math.max(0, ghost.hit - dt);
+    if (!grounded) {
+      ghost.lunge = 0;
+      continue;
+    }
+    ghost.cooldown -= dt;
     ghost.lunge = Math.max(0, ghost.lunge - dt);
     const dx = state.x - ghost.x, dy = playerBodyY - ghost.y, distance = Math.hypot(dx, dy);
     if (Math.abs(dx) > 1) ghost.faceX = Math.sign(dx);

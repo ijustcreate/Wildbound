@@ -2,12 +2,18 @@ import {drawClothHeadwear,drawClothHeadwearIcon} from './headwear-cloth-art.mjs'
 import {drawCrownHeadwear,drawCrownHeadwearIcon} from './headwear-crowns-art.mjs';
 import {drawMaskHeadwear,drawMaskHeadwearIcon} from './headwear-masks-art.mjs';
 import {drawBunnyCostume} from './holiday-wearables.mjs';
+import {paintHeadwear} from './headwear-raster.mjs';
 
 export function drawHeadwearArtwork(c,h,d,id,p,time=0){
  if(id==='bunny_costume'){drawBunnyCostume(c,h,d,time);return true;}
- return drawClothHeadwear(c,h,d,id,p,time)||drawCrownHeadwear(c,h,d,id,p,time)||drawMaskHeadwear(c,h,d,id,p,time);
+ // The crown draws animated particles independently of its solid artwork.
+ if(drawCrownHeadwear(c,h,d,id,p,time))return true;
+ const ember=id==='jack_o_lantern'&&Math.sin(time*11)>0;
+ return paintHeadwear(c,Math.round(h.x),Math.round(h.y),JSON.stringify(['worn',id,d,p,ember]),(pen,x,y)=>
+   drawClothHeadwear(pen,{x,y},d,id,p,time)||drawMaskHeadwear(pen,{x,y},d,id,p,time));
 }
 
 export function drawHeadwearIcon(c,id,p){
- return drawClothHeadwearIcon(c,id,p)||drawCrownHeadwearIcon(c,id,p)||drawMaskHeadwearIcon(c,id,p);
+ return paintHeadwear(c,0,0,JSON.stringify(['icon',id,p]),pen=>
+   drawClothHeadwearIcon(pen,id,p)||drawCrownHeadwearIcon(pen,id,p)||drawMaskHeadwearIcon(pen,id,p));
 }

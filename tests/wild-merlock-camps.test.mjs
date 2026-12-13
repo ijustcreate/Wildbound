@@ -25,7 +25,9 @@ test('beach camps use dry land and the shared spawn, leash, and checkpoint syste
  assert.ok(patrol.every(e=>e.group===camp.key&&e.kind==='shore_goblin'&&e.name==='Merlock'));
  const enemy=patrol[0];
  const near={...p,x:camp.x,y:camp.y-58},far={...p,x:camp.x,y:camp.y-MERLOCK_CAMP_AGGRO-35};
- assert.deepEqual(wildBiomeTargets(g,enemy,[near,far,{...near,swimming:true}]),[near]);
+ const swimmer={...near,id:99,swimming:true};
+ assert.deepEqual(wildBiomeTargets(g,enemy,[near,far,swimmer,{...swimmer,diveDepth:1}]),[near,swimmer]);
+ delete enemy.wildAwareOf;
  Object.assign(enemy,{x:camp.x,y:camp.y+MERLOCK_CAMP_AGGRO+25});
  assert.ok(tickWildBiomeLeash(g,enemy,.05,[near]));
  assert.equal(enemy.returningToWildSpawn,true);

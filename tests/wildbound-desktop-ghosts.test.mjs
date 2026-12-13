@@ -83,3 +83,23 @@ test('Desktop ghost art keeps a distinct silhouette through materialization and 
   const loot = draw({ age: 1, seed: 3 }, 'desktop', drawDesktopGhostLoot);
   assert.ok(loot.length > 24 && loot.includes('#7edcde'));
 });
+
+test('ghosts only spawn, pursue and bite on the desktop floor',()=>{
+  for (const raised of [{groundHeight:14,platformId:'window'}, {groundHeight:14}, {jumpHeight:8}]) {
+    const {state,player,tick}=makeRun();
+    Object.assign(state,raised);
+    tick(100);
+    assert.equal(state.desktopGhosts.length,0);
+    const ghost={x:state.x+45,y:state.y-12,age:2,hp:23,hit:0,cooldown:0,lunge:.2};
+    state.desktopGhosts.push(ghost);
+    tick(20);
+    assert.equal(ghost.x,state.x+45);
+    assert.equal(ghost.lunge,0);
+    ghost.x=state.x;
+    tick(2);
+    assert.equal(player.hp,100);
+    Object.assign(state,{platformId:null,groundHeight:0,jumpHeight:0});
+    tick(1);
+    assert.equal(player.hp,94);
+  }
+});

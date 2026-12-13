@@ -6,13 +6,18 @@ import {noise,workshop,raster,leaf,timber} from './brinebell-pixel-workshop.mjs'
 
 // Four seeded clumps per species share a handful of wind poses. Roots never slide.
 const art=new Map();
-function clump(pen,kind,seed,wind){
+function clump(pen,kind,seed,wind,players){
  const b=workshop(pen),spike=kind==='tide_lavender',bell=kind==='amber_bellflower';
  b.oval(50,47,32,10,'#283d3660');
  let i=0;
  forEachWheatStalk({tuftSeed:95+seed},(dx,dy,h,lean)=>{
   const n=noise(i++,seed),x=50+dx*.9,y=46+dy*.74;
-  const a=lean+wind*(.5+n*.44),tx=x+a,ty=y-h*(spike?.55:bell?.44:.28);
+  let bend=0;
+  for(const p of players||[]){
+   const dx=x-50-p.x,dy=y-46-p.y,force=Math.max(0,1-Math.hypot(dx,dy*1.35)/25);
+   if(force>Math.abs(bend))bend=(dx<0?-1:1)*force;
+  }
+  const a=lean+wind*(.5+n*.44)+bend*21,tx=x+a,ty=y-h*(spike?.55:bell?.44:.28)*(1-.55*Math.abs(bend));
   const greens=spike?['#33564c','#57806c','#9ab989']:['#334f40','#638340','#b3bc60'];
   for(const sign of [-1,1]){
    const u=x+a*.65+sign*(4+n*5),v=y-h*.2-n*4;
@@ -50,12 +55,17 @@ function flower(c,x,y,kind,seed,g,small=false,players=g?.players,wx=x,wy=y){
  const s=small?.42:1;c.drawImage(art.get(key),Math.round(x-50*s),Math.round(y-46*s),Math.round(100*s),Math.round(64*s));c.restore();
 }
 export function drawHarborPlant(c,p,g){
+ if(g.trainTest?.cutHarborPlants?.[p.id])return drawGrassProp(c,{...p,kind:'tall_grass',cut:true},g.time,'forest',g);
  if(p.kind==='short_grass'||p.kind==='tall_grass')drawGrassProp(c,p,g.time,'forest',g);
  else if(p.kind.startsWith('forest_'))drawForestAsset(c,p,g.time,g);
  else {
   c.save();c.translate(p.x,p.rootY);const z=p.size/54;c.scale(z,z);
-  const players=(g.players||[]).filter(a=>Math.abs(a.x-p.x)<25*z&&Math.abs(a.y-p.rootY)<13*z).map(a=>({x:(a.x-p.x)/z,y:(a.y-p.rootY)/z}));
-  flower(c,0,0,p.kind,p.seed,g,false,players,p.x,p.rootY);c.restore();
+  const players=(g.players||[]).filter(a=>Math.abs(a.x-p.x)<60*z&&Math.abs(a.y-p.rootY)<32*z).map(a=>({x:(a.x-p.x)/z,y:(a.y-p.rootY)/z}));
+  if(players.length){
+   c.translate(-50,-46);
+   clump(c,p.kind,p.seed&3,Math.round(vegetationWind(p.x,p.rootY,g.time||0,vegetationWindStrength(g))*3),players);
+  }else flower(c,0,0,p.kind,p.seed,g,false,players,p.x,p.rootY);
+  c.restore();
  }
 }
 export function drawHerbPlot(c,f,g){

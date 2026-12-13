@@ -29,6 +29,17 @@ test('Cape shoulders stay pinned while running hem trails, curls and changes wit
  assert.ok(run.at(-1).left[1]<idle.at(-1).left[1]);
  assert.ok(run.flatMap(r=>[...r.left,...r.right]).every(Number.isFinite));
 });
+test('Bound cape hems curve continuously between lifted corners during movement',()=>{
+ for(const style of ['','short','nightcourt','safari'])for(const moving of [false,true]){
+  const rows=capeRows([0,0,23],[0,0,15],{moving},.3,style);
+  const {segments,left,right}=rows.at(-1);
+  assert.deepEqual(segments[0].left,left);
+  assert.deepEqual(segments.at(-1).right,right);
+  for(let i=1;i<segments.length;i++)assert.deepEqual(segments[i-1].right,segments[i].left);
+  const center=segments[segments.length/2].left;
+  assert.ok((left[2]+right[2])/2-center[2]>1.5);
+ }
+});
 test('Falling cape hem lags behind while shoulders stay pinned',()=>{
  const top=[0,0,23],bottom=[0,0,15],actor={jumpHeight:24};
  const rising=capeRows(top,bottom,{...actor,jumpVelocity:90},0);

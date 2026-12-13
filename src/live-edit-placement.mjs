@@ -1,3 +1,4 @@
+import {rugPatterns} from './house-furniture-model.mjs';
 import {drawHarborPlant} from './brinebell-flora.mjs';
 import {brinebellBoats,moveMooredBoat} from './brinebell-boats.mjs';
 import {brinebellState} from './brinebell.mjs';
@@ -255,6 +256,7 @@ function placementEntries(g,{category,point,id}={}){
     to=>moveAsset(item,to),buildingId);
    if(!house.temple&&(houseFurnitureKinds.has(item.kind)||item.brinebellPart)){
     const fields={w:item.w,h:item.h,artTurn:houseFurnitureTurn(item)};
+    if(item.kind==='rug')fields.rugPattern=item.rugPattern??0;
     if(item.brinebellPart==='bell')fields.bellFacing=item.bellFacing??(fields.artTurn*2);
      if(['chest','wrapped_gift'].includes(item.kind))fields.opened=!!item.opened;
     if(['lamp','ceiling_light'].includes(item.kind)){fields.lightMode=item.lightMode||'auto';fields.lightRadius=item.lightRadius||200;}
@@ -350,6 +352,7 @@ export function applyPlacement(game,id,point){
  if(['w','h'].some(k=>point[k]!=null&&(!Number.isFinite(point[k])||point[k]<4||point[k]>1024)))return false;
  if(point.lightRadius!=null&&(!Number.isFinite(point.lightRadius)||point.lightRadius<40||point.lightRadius>400))return false;
  if(point.lightMode!=null&&!['auto','on','off'].includes(point.lightMode))return false;
+ if(point.rugPattern!=null&&(!Number.isInteger(point.rugPattern)||!rugPatterns[point.rugPattern]))return false;
  if(point.bellFacing!=null&&(!Number.isInteger(point.bellFacing)||point.bellFacing<0||point.bellFacing>7))return false;
  if(point.artTurn!=null&&(!Number.isInteger(point.artTurn)||point.artTurn<0||point.artTurn>3))return false;
  if(!target&&home&&houseFurnitureKinds.has(point.kind)&&point.w&&point.h){

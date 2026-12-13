@@ -1,3 +1,5 @@
+import { StudioProjects } from './studio-projects.mjs';
+import {wildRoutines,routineByKind} from './wild-roaming.mjs';
 import {CameraEditor} from './camera-editor.mjs';
 import {ForestEditor} from './forest-editor.mjs';
 import {START_AREAS,START_AREA_LABELS,eventStartingAreas} from './starting-area.mjs';
@@ -62,6 +64,7 @@ export class Designer {
     this.dialog = element("dialog");
     this.dialog.className = "designer-dialog";
     this.dialog.addEventListener("close", async ()=>{
+      this.projects?.leave();
       this.cameraEditor?.stop();
       if (document.fullscreenElement === this.dialog) {
         try { await document.exitFullscreen(); } catch {}
@@ -146,6 +149,7 @@ export class Designer {
     return [
       { key: "health", title: "Health", eyebrow: "Vitals", description: "Makes this unit damageable and keeps it in the world until defeated.", icon: "♡", fields: [["Hit points", "hp", 1, 1500]] },
       { key: "loot", title: "Loot", eyebrow: "Rewards", description: "Adds a loot table with multiple drops and conditional rewards.", icon: "◇", fields: [] },
+      { key: "roam", title: "Wild roaming", eyebrow: "Locomotion", description: "Move and rest near the spawn point until alerted.", icon: "↝", fields: [] },
       { key: "hunt", title: "Hunt", eyebrow: "Navigation", description: "Tracks nearby targets and keeps the unit engaged.", icon: "◎", fields: [["Detection radius", "detection", 0, 1500]] },
       { key:"requiredStartArea",title:"Required starting area",eyebrow:"Spawning",description:"Only starts on matching terrain. Events containing this unit require that area on the map.",icon:"◇",fields:[] },
       { key: "jump", title: "Jump", eyebrow: "Locomotion", description: "Adds a vertical leap to the unit's movement kit.", icon: "↟", fields: [["Jump impulse", "jumpImpulse", 0, 600]] },
@@ -268,10 +272,11 @@ export class Designer {
     const header=this.dialog.querySelector(':scope > header'),nav=this.dialog.querySelector(':scope > nav'),body=element('main');body.className='studio-body';body.id='studio-panel';body.setAttribute('role','tabpanel');body.setAttribute('aria-label',this.tab);
     for(const child of [...this.dialog.children])if(child!==header&&child!==nav)body.append(child);this.dialog.append(body);
     nav.setAttribute('role','tablist');nav.setAttribute('aria-label','Editor jobs');
-    const labels=['Players','Creature','Rules','Items','Events','Wilds board','Pixel props','Style bible','NPC & quests','House Builder','Particles','Combos','Combat','Forest','Environments','Worlds','Board','Camera'];
+    const labels=[...nav.children].map(b=>b.dataset.tab);
     [...nav.children].forEach((b,i)=>{const active=labels[i]===this.tab;b.setAttribute('role','tab');b.setAttribute('aria-selected',String(active));b.setAttribute('aria-controls','studio-panel');b.tabIndex=active?0:-1;b.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const next=e.key==='Home'?0:e.key==='End'?labels.length-1:(i+(e.key==='ArrowLeft'?-1:1)+labels.length)%labels.length;this.tab=labels[next];this.render();this.dialog.querySelector('[aria-selected="true"]')?.focus();};});
   }
   render() {
+    this.projects?.leave();
     this.cameraEditor?.stop();
     this.particleEditor?.stop();
     this.boardEditor?.stop();
@@ -297,6 +302,7 @@ export class Designer {
     this.dialog.append(header);
     const nav = element("nav");
     for (const tab of [
+      "Projects",
       "Players",
       "Creature",
       "Rules",
@@ -325,10 +331,17 @@ export class Designer {
           this.tab = tab;
           this.render();
         },
-      );
+      ).dataset.tab=tab;
     this.dialog.append(nav);
     this.dialog.classList.toggle("player-designer", this.tab === "Players");
     this.syncFullscreenButton();
+    if(this.tab==='Projects'){
+      const root=element('section');
+      this.dialog.append(root);
+      this.projects??=new StudioProjects();
+      this.projects.mount(root);
+      this.shell();return;
+    }
     if (this.tab === "Players") {
       const root = element("section");
       this.dialog.append(root);
@@ -445,6 +458,13 @@ export class Designer {
         const identityGrid = element("div"); identityGrid.className = "field-grid two-up";
         this.field(identityGrid, "Faction", def, "faction", { options: ["enemy", "ally", "neutral"] });
         this.field(identityGrid, "Behavior family", def, "aiKind", { options: ["lion", "panther", "crocodile", "boar", "snake", "bat", "wasp", "vine", "golem", "monkey", "skeleton", "archer", "rhino"] });
+        if(def.behaviors.roam&&routineByKind[this.kind]){
+          const settings=def.wildRoam??={routine:routineByKind[this.kind],range:1,pace:1,rest:1};
+          this.field(identityGrid,"Wild routine",settings,"routine",{options:Object.keys(wildRoutines)});
+          this.field(identityGrid,"Roam range ×",settings,"range",{min:.2,max:1.6});
+          this.field(identityGrid,"Roam pace ×",settings,"pace",{min:.25,max:2});
+          this.field(identityGrid,"Rest time ×",settings,"rest",{min:.3,max:4});
+        }
         identity.append(identityGrid); editor.append(identity);
 
         const core = element("section"); core.className = "editor-section";
@@ -1036,6 +1056,7 @@ export class Designer {
     this.dialog.append(footer, this.status);this.shell();
   }
   animate(dt) {
+    if(this.dialog.open&&this.tab==='Projects'){this.projects?.tick(dt);return;}
     if(this.dialog.open&&this.tab==='Items'){this.itemPreview?.animate(dt);return;}
     if (this.dialog.open && this.tab === "Players") {
       this.playerStudio.animate(dt);

@@ -12,7 +12,7 @@ export const actorRadius=e=>reedShark(e.kind)?.radius??standardRadius(e);
 const standardRadius=e=>e.tickTockCrocodile?TICK_TOCK_BODY:e.villagerId?10:e.kind==='dreadmane_lion'?14:e.kind==='anaconda'?16:e.kind==='dragon'?42:e.kind==='elephant'?38:e.kind==='rhino'?34:['golem','gorilla'].includes(e.kind)?26:e.kind==='zebra'?16:e.kind==='baby_spider'?6:8;
 export const usesDoors=e=>e.heroFollower===true||['shore_goblin','grim_reaper','oathless_captain','hunter','banshee_queen','succubus','imp','zombie','ghost','monkey','skeleton','skeleton_unarmed','skeleton_boss','archer','skeleton_wizard'].includes(e.kind);
 export const flies=e=>e.flying===true||['pelican','bat','wasp','bee','tsetse','dragon','raven','crow','bird','dragonfly','fairy','grave_moth','butterfly'].includes(e.kind)||e.succubusFlightHeight>0||e.impFlightHeight>0;
-export const swims=e=>e.holidayReindeer||e.heroFollower===true||['snake','anaconda','oathless_captain','scooby_doo'].includes(e.kind)||e.villagerId==='april';
+export const swims=e=>e.holidayReindeer||e.heroFollower===true||['snake','anaconda','shore_goblin','oathless_captain','scooby_doo'].includes(e.kind)||e.villagerId==='april';
 export function clearShot(g,a,b,r=2){const d=Math.hypot(b.x-a.x,b.y-a.y),n=Math.max(1,Math.ceil(d/4));for(let i=1;i<n;i++)if(g.projectileBlocked(a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n,r,false,a))return false;return true;}
 export function advanceShot(g,b,dt,r=2){const dx=b.vx*dt,dy=b.vy*dt,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/4));for(let i=0;i<n;i++){const x=b.x+dx/n,y=b.y+dy/n;if(g.projectileBlocked(x,y,r,true,b)){b.life=0;return false;}b.x=x;b.y=y;}return true;}
 export function segmentOpen(from,to,blocked,spacing=6){
@@ -31,7 +31,8 @@ function allowRoutineRefresh(game){
  budget.count++;return true;
 }
 function gridFor(g,e){
- const endless=g.mapMode==='boundless',spacing=e.kind==='scooby_doo'?16:32;
+ // A 32-unit grid can miss both sides of a 36-unit Villa doorway after actor clearance.
+ const endless=g.mapMode==='boundless',spacing=e.kind==='scooby_doo'||g.generatedEnvironment==='house'&&g.house?.name==='The Garden Villa'?16:32;
  const width=endless?64:1600/spacing,height=width,ox=endless?Math.floor(e.x/256)*256/spacing-24:0,oy=endless?Math.floor(e.y/256)*256/spacing-24:0;
  const geometry=(g.house?.doors||[]).map(d=>d.open?'1':'0').join('')+':'+(g.house?.walls||[]).map(w=>w.broken?'1':'0').join('')+':'+(g.house?.destructionRevision||0)+':'+(g.boundlessSceneryRevision||0);
  const signature=geometry+':'+Math.floor((g.time||0)/2);
@@ -133,7 +134,10 @@ export function navigateEnemy(g,e,target,dt){
      routes.set(e,route);
    }
  }
- while(route.path.length&&Math.hypot(e.x-route.path[0].x,e.y-route.path[0].y)<(scooby?.5:8))route.path.shift();
+ // A Villa grid center may be exactly one radius from a wall. Finish
+ // the approach before turning or the next move clips the corner.
+ const waypointTolerance=scooby ? .5 : spacing===16 ? .001 : 8;
+ while(route.path.length&&Math.hypot(e.x-route.path[0].x,e.y-route.path[0].y)<waypointTolerance)route.path.shift();
  let next=route.path[0];
  if(!next&&g.house&&!usesDoors(e)&&Math.hypot(target.x-e.x,target.y-e.y)>70){
    const floors=g.house.floors||[{x:480,y:480,w:640,h:640}],left=Math.min(...floors.map(f=>f.x))-64,right=Math.max(...floors.map(f=>f.x+f.w))+64,top=Math.min(...floors.map(f=>f.y))-64,bottom=Math.max(...floors.map(f=>f.y+f.h))+64;

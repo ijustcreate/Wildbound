@@ -89,7 +89,14 @@ export function nativeWildWorld(t,x,y,biome=nativeWildBiome(t.design,x,y)){
  });
  const site=biome==='graveyard'&&t.design.wildLands&&!t.design.activeRoom;
  const scenery=site?world.scenery.filter(o=>!wildCemeteryClearingAt(o.x+cx*1600,(o.rootY??o.y+o.size*(o.kind==='snow_tree'||o.kind==='tree'?.35:.19))+cy*1600)):world.scenery;
- record={world,cx,cy,biome,props:scenery.map(o=>fitNativeCemeteryProp({...o,id:'wild-native:'+key+':'+o.id,x:o.x+cx*1600,y:o.y+cy*1600,rootY:(o.rootY??o.y+o.size*(o.kind==='snow_tree'||o.kind==='tree'?.35:.19))+cy*1600,_biome:biome,nativeSource:env,...(o.graveyardFootprint?{graveyardFootprint:{...o.graveyardFootprint,x:o.graveyardFootprint.x+cx*1600,y:o.graveyardFootprint.y+cy*1600}}:{})}))};t.wildNativeWorlds.set(key,record);return record;
+ record={world,cx,cy,biome,props:scenery.map(o=>fitNativeCemeteryProp({...o,id:'wild-native:'+key+':'+o.id,x:o.x+cx*1600,y:o.y+cy*1600,rootY:(o.rootY??o.y+o.size*(o.kind==='snow_tree'||o.kind==='tree'?.35:.19))+cy*1600,_biome:biome,nativeSource:env,...(o.graveyardFootprint?{graveyardFootprint:{...o.graveyardFootprint,x:o.graveyardFootprint.x+cx*1600,y:o.graveyardFootprint.y+cy*1600}}:{})}))};
+ // Shift the lighthouse sea stack before building spatial and collision indexes.
+ // Preserve its art seed, resource ID and any later Live Edit placement.
+ if(key==='surface:beach:beach:5:-5'){
+  const rock=record.props.find(p=>p.id.endsWith(':coast:13')&&p.beachCliff);
+  if(rock){rock.artSourceX=rock.x;rock.x-=66;}
+ }
+ t.wildNativeWorlds.set(key,record);return record;
 }
 export function nativeWildTile(t,x,y){const r=nativeWildWorld(t,x,y);if(!r)return 'snow';const tx=Math.max(0,Math.min(49,Math.floor(x/32)-r.cx*50)),ty=Math.max(0,Math.min(49,Math.floor(y/32)-r.cy*50));return r.world.terrain[ty*50+tx];}
 function nativeCaveFloorOpen(t,r,tx,ty){
@@ -191,6 +198,7 @@ function indexNativeProps(t,props){
  for(const p of props)indexNativeProp(t,p,nativeBucket(p));
 }
 function indexNativeProp(t,p,bucket){
+  if(p.kind==='pumpkin_crop'&&t.pickedPumpkins?.[p.id])p.picked=true;
   if(p.kind==='gravestone'){
    const damage=t.nativeGravestoneDamage?.[p.id];
    if(Number.isFinite(damage)&&damage>0){p.hp=Math.max(0,p.maxHp-damage);p.harvest=p.maxHp-p.hp;p.depleted=p.hp===0;}
@@ -383,6 +391,7 @@ export function nativeWildBlocked(t,x,y,r=8,from=null,overSmallRock=false){if(!s
     if(p.kind==='wild_campsite'){if(tentBlocked(p,x,y,r,from))return true;continue;}
     if(p.depleted||p.falling||clearPyramid&&onVoidPyramid(p))continue;
     if(overSmallRock&&['rock','ice_rock'].includes(p.kind)&&p.size<=105&&!p.beachCliff)continue;
+    if((from?.wingHover||from?.broomMount)&&from.jumpHeight>=32&&['cemetery_fence','cemetery_gate','grave_fence','grave_gate'].includes(p.kind))continue;
     if(p.graveyardFootprint){
      const b=p.graveyardFootprint;
      if(Math.hypot(x-Math.max(b.x,Math.min(x,b.x+b.w)),y-Math.max(b.y,Math.min(y,b.y+b.h)))<r)return true;

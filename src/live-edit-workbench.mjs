@@ -1,3 +1,4 @@
+import {rugPatterns} from './house-furniture-model.mjs';
 import { sampledUnitRoute } from './unit-route-spline.mjs';
 import {
   applyPlacement,
@@ -549,6 +550,8 @@ export class PlacementWorkbench {
       b.onpointerenter = () => (this.turnPreview = t.id);
       b.onpointerleave = () => (this.turnPreview = null);
       panel.append(b);
+      if ('rugPattern' in t.fields)
+        options(panel,'Rug pattern',rugPatterns.map((name,i)=>[i,name]),t.fields.rugPattern,v=>this.edit(t,{rugPattern:Number(v)},'change rug pattern'));
       if ('bellFacing' in t.fields)
         options(panel,'Bell facing',['South','Southwest','West','Northwest','North','Northeast','East','Southeast'].map((d,i)=>[i,d]),t.fields.bellFacing,v=>this.edit(t,{bellFacing:Number(v)},'turn harbor bell'));
       if (t.kind === 'chair')

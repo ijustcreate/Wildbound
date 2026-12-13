@@ -1,6 +1,6 @@
 import {houseFurnitureProjection} from './furniture-art.mjs';
 import {houseSinkGeometry,houseStoveBurners} from './house-furniture-model.mjs';
-import {houseApplianceUsable} from './house-appliance-state.mjs';
+import {hasKettle,houseApplianceUsable} from './house-appliance-state.mjs';
 
 function project({w,d,turn},x,y,z){
  const u=x-w/2,v=y-d/2;
@@ -12,13 +12,15 @@ function project({w,d,turn},x,y,z){
  }
 }
 
-function drawStoveFlames(c,geometry,time){
+function drawStoveFlames(c,geometry,time,kettle){
  const burners=houseStoveBurners(geometry.w,geometry.d);
  for(const [i,burner] of burners.entries()){
   const [x,y]=project(geometry,burner.x,burner.y,burner.z).map(Math.round);
+  const under=kettle&&i===0?3:0;
   const radius=Math.max(1,Math.floor(burner.radius*.8)),phase=Math.floor(time*18)+i*3;
-  c.fillStyle='#4a839a';c.fillRect(x-radius,y-1,radius*2+1,2);
-  c.fillStyle='#77bfd0';c.fillRect(x-radius+1,y,radius*2-1,1);
+  c.fillStyle='#4a839a';c.fillRect(x-radius,y+under-1,radius*2+1,2);
+  c.fillStyle='#77bfd0';c.fillRect(x-radius+1,y+under,radius*2-1,1);
+  if(under)continue;
   const side=Math.max(1,radius-1);
   for(const [j,dx] of [-side,0,side].entries()){
    const rise=2+(phase+j*2)%3+Number(dx===0);
@@ -75,7 +77,18 @@ export function drawHouseApplianceEffect(c,f,time){
  c.save();
  c.translate(f.x+f.w/2,f.y+f.h/2);
  c.scale(geometry.scaleX,geometry.scaleY);
- if(f.kind==='stove')drawStoveFlames(c,geometry,time);
+ if(f.kind==='stove'){
+  drawStoveFlames(c,geometry,time,hasKettle(f));
+  if(hasKettle(f)){
+   const burner=houseStoveBurners(geometry.w,geometry.d)[0];
+   const [x,y]=project(geometry,burner.x+9, burner.y, burner.z+9);
+   for(let i=0;i<2;i++){
+    const phase=(time*1.2+i*.5)%1;
+    c.fillStyle=phase<.5?'#fff6dbad':'#fff6db65';
+    c.fillRect(Math.round(x+Math.sin(phase*6)),Math.round(y-phase*7),1,2);
+   }
+  }
+ }
  else drawSink(c,geometry,time,f.applianceOn,Math.max(0,Math.min(1,f.waterLevel||0)));
  c.restore();
 }

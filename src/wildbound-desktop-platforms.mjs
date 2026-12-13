@@ -1,6 +1,12 @@
 import { nearestDesktopPoint } from './wildbound-desktop-traversal.mjs';
 
 export const DESKTOP_WINDOW_STEP = 14;
+// Keep the feet anchored while the explorer grows from desktop to window height.
+export function desktopExplorerScale(state) {
+  const lift = state.jumpHeight || state.groundHeight || 0;
+  return .5 + .5 * Math.min(1, Math.max(0, lift / DESKTOP_WINDOW_STEP));
+}
+
 const layouts = new WeakMap();
 
 export function desktopRectContains(rect, x, y, padding = 0) {
@@ -8,20 +14,13 @@ export function desktopRectContains(rect, x, y, padding = 0) {
     y >= rect.y-padding && y < rect.y+rect.height+padding;
 }
 
-function overlaps(a, b) {
-  return Math.min(a.x+a.width,b.x+b.width)-Math.max(a.x,b.x) >= 8 &&
-    Math.min(a.y+a.height,b.y+b.height)-Math.max(a.y,b.y) >= 8;
-}
-
+// Front-to-back order decides which window carries the rider. All windows
+// share a single ledge height, even over a maximized background window.
 export function desktopWindowPlatforms(geometry) {
   if (layouts.has(geometry)) return layouts.get(geometry);
-  const ordered = [];
-  for (const rect of [...(geometry.windows || [])].reverse()) {
-    if (!rect.id || !(rect.width > 0 && rect.height > 0)) continue;
-    const below = ordered.reduce((height, other) => overlaps(rect,other) ? Math.max(height,other.heightZ) : height,0);
-    ordered.push({...rect,heightZ:Math.min(3*DESKTOP_WINDOW_STEP,below+DESKTOP_WINDOW_STEP)});
-  }
-  const platforms = ordered.reverse();
+  const platforms = (geometry.windows || [])
+    .filter(rect => rect.id && rect.width > 0 && rect.height > 0)
+    .map(rect => ({...rect, heightZ: DESKTOP_WINDOW_STEP}));
   layouts.set(geometry, platforms);
   return platforms;
 }
@@ -84,9 +83,7 @@ export function desktopFrameBoundary(frame, a, b) {
 export function desktopPlatformNearEdge(window, frame, contact) {
   if (!window||!frame||!contact) return false;
   if (contact.side==='left' || contact.side==='right') {
-    const edge=contact.side==='left'?window.x+window.width:window.x;
-    return Math.abs(edge-contact.x)<=30&&contact.y>=window.y-30&&contact.y<=window.y+window.height+12;
+    return contact.x>=window.x-30&&contact.x<=window.x+window.width+30&&contact.y>=window.y-30&&contact.y<=window.y+window.height+12;
   }
-  const edge=contact.side==='top'?window.y+window.height:window.y;
-  return Math.abs(edge-contact.y)<=30&&contact.x>=window.x-12&&contact.x<=window.x+window.width+12;
+  return contact.y>=window.y-30&&contact.y<=window.y+window.height+30&&contact.x>=window.x-12&&contact.x<=window.x+window.width+12;
 }

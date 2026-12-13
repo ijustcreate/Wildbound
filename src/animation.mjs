@@ -32,7 +32,7 @@ import {drawBee,drawBeeHive} from './bee-art.mjs';
 import {drawTsetse} from './tsetse-art.mjs';
 import {drawRaven} from './raven-art.mjs';
 import {drawSnowyOwl,OWL_RENDER_SCALE} from './snowy-owl-art.mjs';
-import {spiderPetRenderScale} from './hunter-pet-render.mjs';
+import {drawHunterPet,spiderPetRenderScale} from './hunter-pet-render.mjs';
 import {drawSpiderEgg} from './spider-egg-art.mjs';
 import { NIGHT_KINDS, STAMPEDE_KINDS, nightMotions, nightMotionRevisions, nightAction, nightFrame } from './night-rigs.mjs';
 import { ITEMS } from "./items.mjs";
@@ -157,18 +157,57 @@ export class Animator {
     this.nightStampedeFrames = new Map();
     this.nightStampedeRevisions = { ...nightMotionRevisions };
   }
-  draw(ctx, actor, time, size = 48) {
+  // Project the unlit rig alpha once, before scene effects and UI are added.
+  drawPlayerShadow(ctx,actor,time,size=48,contact={},azimuth=215){
+    if(actor.carriedBy||actor.swimming||actor.underBridge)return;
+    const mask=this.playerShadowMask??=document.createElement('canvas');
+    const half=Math.ceil(size*1.6);
+    if(mask.width!==half*2||mask.height!==half*2)mask.width=mask.height=half*2;
+    const pen=mask.getContext('2d');
+    pen.clearRect(0,0,mask.width,mask.height);
+    pen.save();
+    pen.translate(half-actor.x,half-actor.y+(actor.jumpHeight||0)+(actor.groundHeight||0));
+    if(actor.stationOwl)drawSnowyOwl(pen,{...actor,owlHeight:0},time,size,{reflection:true});
+    else if(actor.hunterPet&&!actor.ritualPet)drawHunterPet(pen,{...actor,owlHeight:0,jumpHeight:0,groundHeight:0,roostHeight:0},{color:actor.collar||'#ccc'},time,size,{reflection:true});
+    else this.draw(pen,actor,time,size,true);
+    pen.restore();
+    pen.save();
+    pen.globalCompositeOperation='source-in';
+    pen.fillStyle='#162331';
+    pen.fillRect(0,0,mask.width,mask.height);
+    pen.restore();
+    const angle=azimuth*Math.PI/180;
+    const lift=actor.owlHeight||actor.roostHeight||contact.separation||actor.jumpHeight||0;
+    if(contact.projectShadow){
+      contact.projectShadow(ctx,()=>this.paintPlayerShadow(ctx,mask,half,actor,contact,angle,lift));
+      return;
+    }
+    this.paintPlayerShadow(ctx,mask,half,actor,contact,angle,lift);
+  }
+  paintPlayerShadow(ctx,mask,half,actor,contact,angle,lift){
+    ctx.save();
+    ctx.translate(contact.x??actor.x,contact.y??actor.y-(actor.groundHeight||0)+1);
+    // Project height along the light vector while keeping the shoe line horizontal.
+    const vertical=.73*Math.sin(angle);
+    ctx.transform(.97,0,.73*Math.cos(angle),Math.abs(vertical)<.12?(vertical<0?-.12:.12):vertical,0,lift?0:actor.moving?-2.3:-1);
+    ctx.globalAlpha*=contact.alpha??Math.max(.16,.38-lift*.003);
+    ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(mask,-half,-half-lift);
+    ctx.restore();
+  }
+  draw(ctx, actor, time, size = 48, shadow=false) {
     if(!actor.fatePainted&&(actor.fate||actor.zombieBite)){
       ctx.save();
       if(actor.fate==='ghost'){ctx.globalAlpha*=.46;ctx.filter='grayscale(.85)';}
       if(actor.zombieBite)ctx.filter='sepia(.45) hue-rotate(43deg)';
       const pose={...actor,fatePainted:true};
       if(actor.fate==='zombie'){pose.sprite='zombie';pose.appearance={...actor.appearance,skin:'#7c975d'};}
-      this.draw(ctx,pose,time,size);ctx.restore();
+      this.draw(ctx,pose,time,size,shadow);ctx.restore();
+      if(shadow)return;
       if(actor.zombieBite||actor.fate==='zombie')drawFateAura(ctx,actor,time,size);
       return;
     }
-    if(actor.fiddleHappy)drawHappySparkles(ctx,actor,time);
+    if(!shadow&&actor.fiddleHappy)drawHappySparkles(ctx,actor,time);
     if(actor.catTreatUntil>time){
       const left=actor.catTreatUntil-time;
       actor={...actor,tvCrouch:Math.max(0,Math.min(1,left*4,(1.35-left)*5))};
@@ -216,6 +255,7 @@ export class Animator {
     if(actor.kind==='succubus'&&actor.hp>0&&actor.succubusFlightHeight>0)actor={...actor,y:actor.y-actor.succubusFlightHeight};
     if(actor.kind==='bat'&&actor.roostHeight>0)actor={...actor,y:actor.y-actor.roostHeight};
     if(actor.jumpHeight>0||actor.groundHeight>0)actor={...actor,y:actor.y-(actor.jumpHeight||0)-(actor.groundHeight||0)};
+    if(shadow)return withPlayerPoseCache(()=>this.drawActor(ctx,actor,time,size,null,()=>{}));
     const character=rig?.data?.joints?.handL;
     const lighting=character&&this.lighting&&characterLightingAt(this.lighting,groundActor,{lift:groundActor.y-actor.y,bodyHeight:22*size/48});
     const paint=()=>withPlayerPoseCache(()=>{

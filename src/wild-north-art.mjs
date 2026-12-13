@@ -107,34 +107,70 @@ function hipEdge(c,a,b,color){
  }
 }
 
+function chimney(c,x,y){
+ polygon(c,[[x-13,y],[x+12,y+3],[x+42,y+18],[x+17,y+19]],'#1c354886');
+ rect(c,x-13,y-31,26,34,'#384650');
+ rect(c,x-11,y-30,15,31,'#978d78');rect(c,x+4,y-30,7,31,'#655f58');
+ for(let i=0;i<4;i++){
+  rect(c,x-11,y-5-i*7,22,2,'#555657');
+  rect(c,x-8+i%2*6,y-10-i*7,2,5,'#756d60');
+ }
+ for(const dx of [-8,3]){
+  rect(c,x+dx,y-42,7,11,'#574a44');rect(c,x+dx-1,y-43,9,3,'#b07657');
+  rect(c,x+dx,y-40,2,7,'#bb926c');
+ }
+ rect(c,x-15,y-33,30,5,'#53534f');rect(c,x-15,y-35,30,3,'#c7b99b');
+}
+
+function dormer(c,x,y){
+ polygon(c,[[x-21,y],[x+17,y+3],[x+47,y-10],[x+18,y-37]],'#20364695');
+ rect(c,x-19,y-26,38,29,'#303f49');
+ rect(c,x-16,y-26,32,24,'#918f80');
+ polygon(c,[[x-17,y-25],[x,y-48],[x+17,y-25]],'#b5ad94');
+ for(const dx of [-8,3]){
+  rect(c,x+dx,y-22,6,18,'#293b45');rect(c,x+dx+1,y-25,4,4,'#293b45');
+  rect(c,x+dx+1,y-20,2,12,'#c19c67');rect(c,x+dx,y-14,6,2,'#536265');
+ }
+ rect(c,x-19,y-4,38,3,'#cfbf9f');
+ polygon(c,[[x,y-53],[x+15,y-62],[x+35,y-35],[x+22,y-25]],'#314959');
+ for(const side of [-1,1]){
+  hipEdge(c,[x,y-54],[x+side*22,y-25],'#192f3b');
+  hipEdge(c,[x,y-58],[x+side*22,y-29],side<0?'#a1b4ac':'#637f86');
+ }
+ rect(c,x-1,y-65,3,10,'#bd9456');rect(c,x-2,y-66,5,4,'#e1be75');
+}
+
 function paintRoof(c,{kind,x,y,w,d,h}){
  const top=y-h,front=y+d-h,right=x+w;
  const colors=slate[kind]||slate[kind==='entrance'?'hall':'gallery'];
  const side=Math.min(32,w*.21,d*.29),ridgeY=top+d*(kind==='library'?.37:.42);
  const a=[x+5,top+3],b=[right-5,top+3],e=[x-7,front+1],f=[right+7,front+1];
  const u=[x+side,ridgeY],v=[right-side,ridgeY];
- roofPlane(c,[a,b,v,u],colors[1],kind==='library'?31:23);
+ roofPlane(c,[a,b,v,u],colors[2],kind==='library'?31:23);
  roofPlane(c,[a,u,e],colors[0],23);
  roofPlane(c,[v,b,f],colors[2],23);
  roofPlane(c,[u,v,f,e],colors[1],kind==='library'?29:22);
  hipEdge(c,a,u,'#819799aa');hipEdge(c,u,e,'#8da09d89');
  hipEdge(c,b,v,'#2b404b');hipEdge(c,v,f,'#354953');
- rect(c,u[0]-3,ridgeY-2,v[0]-u[0]+6,6,'#3a505b');
- rect(c,u[0]-1,ridgeY-2,v[0]-u[0]+2,2,'#9dadab');
  rect(c,x-6,front,right-x+12,6,'#263843');
  rect(c,x-6,front+1,right-x+12,2,'#7d8a87');
- if(kind!=='library'&&kind!=='hall')return;
- const dormers=kind==='library'?[.24,.50,.76]:[.24,.73];
- for(const ratio of dormers){
-  const px=x+w*ratio,py=ridgeY+d*.24,span=kind==='library'?15:11;
-  polygon(c,[[px-span-4,py+15],[px+span+4,py+18],[px+span*1.75,py+5],[px+8,py-7]],'#263d487b');
-  polygon(c,[[px-span,py+7],[px,py-span-10],[px+span,py+7],[px+span*.78,py+18],[px-span*.74,py+18]],'#3a4b55');
-  polygon(c,[[px-span,py+7],[px,py-span-10],[px+1,py+6]],'#81979b');
-  polygon(c,[[px+1,py+6],[px,py-span-10],[px+span,py+7]],'#516b79');
-  rect(c,px-span*.66,py+7,span*1.32,11,'#a39a84');
-  rect(c,px-4,py+9,8,8,'#34454a');
-  rect(c,px-5,py+17,10,2,'#c1b498');
+ // Raised standing seams divide broad slopes into bays.
+ const bays=Math.max(1,Math.round((w-2*side)/106)),pitch=(w-2*side)/bays;
+ for(let i=0;i<=bays;i++){
+  const px=x+side+pitch*i;
+  rect(c,px-2,top+4,5,d-5,'#24394785');
+  rect(c,px-2,top+4,2,d-5,'#81999a99');
+  if(i<bays&&d>=150) dormer(c,px+pitch/2,front-16);
+  if(i<bays&&d>380) dormer(c,px+pitch/2,ridgeY-36);
  }
+ rect(c,u[0]-3,ridgeY-5,v[0]-u[0]+6,10,'#263d46');
+ rect(c,u[0]-3,ridgeY-5,v[0]-u[0]+6,6,'#758d8c');
+ for(let px=u[0];px<v[0]-13;px+=18)rect(c,px,ridgeY-5,15,2,'#b3b89f');
+ if(w>185&&d>120){
+  chimney(c,u[0]+6,ridgeY+3);
+  if(w>300)chimney(c,v[0]-6,ridgeY+3);
+ }
+ if(d>380)for(const offset of [.22,.78])chimney(c,x+w*offset,top+65);
 }
 
 function wingWindows({kind,x,y,w,d,h}){
@@ -206,8 +242,8 @@ const clockTower=({kind})=>kind==='clock';
 function towerWindows(tower){
  const {x,y,r,h}=tower,crown=y+r-h;
  const windows=[];
- if(!clockTower(tower))windows.push([x-2,crown+19,23]);
- if(h>=103)windows.push([x-2,crown+56,22]);
+ if(!clockTower(tower))windows.push([x-2,crown+27,20]);
+ if(h>=103)windows.push([x-2,crown+Math.round(h*.53)+10,20]);
  return windows;
 }
 function paintTower(c,tower){
@@ -215,9 +251,10 @@ function paintTower(c,tower){
  ellipse(c,x,base-9,r+3,11,'#525f51');
  drawCastleTowerShaft(c,x,base-10,r,h-7);
  for(const band of [12,Math.floor(h*.47)]){
+  c.save();c.beginPath();c.rect(x-r-2,base-band-2,r*2+4,12);c.clip();
   ellipse(c,x,base-band,r+1,8,'#66746b');
   ellipse(c,x,base-band-2,r+1,7,'#a7ab92');
-  rect(c,x-r+7,base-band+1,r*1.4,1,'#c4bda4');
+  rect(c,x-r+7,base-band+1,r*1.4,1,'#c4bda4');c.restore();
  }
  for(const [px,py,height] of towerWindows(tower))lancet(c,px,py,13,height);
  if(clockTower(tower)){
@@ -259,10 +296,10 @@ export function paintCampusFixture(c,p){
 const castlePieces=[
  ...HOGWARTS_WINGS.map(wing=>({depth:castleY+wing.y+wing.d,
   bounds:{left:wing.x-10,top:wing.y-wing.h-8,right:wing.x+wing.w+11,bottom:wing.y+wing.d+5},
-  canFade:wing.kind!=='glasshouse',paint:c=>paintWing(c,wing),lights:wingLights(wing)})),
+  footprint:wing,canFade:true,paint:c=>paintWing(c,wing),lights:wingLights(wing)})),
  ...HOGWARTS_TOWERS.map(tower=>({depth:castleY+tower.y+tower.r,
-  bounds:{left:tower.x-tower.r-7,top:tower.y+tower.r-tower.h-capHeight(tower.r)-10,right:tower.x+tower.r+7,bottom:tower.y+tower.r+4},
-  canFade:true,paint:c=>paintTower(c,tower),lights:towerLights(tower)})),
+  bounds:{native:true,left:tower.x-tower.r-7,top:tower.y+tower.r-tower.h-capHeight(tower.r)-10,right:tower.x+tower.r+7,bottom:tower.y+tower.r+4},
+  footprint:tower,canFade:true,paint:c=>paintTower(c,tower),lights:towerLights(tower)})),
 ];
 const layouts=new WeakMap();
 function campusArt(design){
@@ -279,9 +316,10 @@ function campusArt(design){
 
 function bake(bounds,paint){
  const canvas=document.createElement('canvas'),w=bounds.right-bounds.left,h=bounds.bottom-bounds.top;
- canvas.width=Math.ceil(w/2);canvas.height=Math.ceil(h/2);
+ const scale=bounds.native?1:.5;
+ canvas.width=Math.ceil(w*scale);canvas.height=Math.ceil(h*scale);
  const c=canvas.getContext('2d');
- c.scale(.5,.5);c.translate(-bounds.left,-bounds.top);paint(c);
+ c.scale(scale,scale);c.translate(-bounds.left,-bounds.top);paint(c);
  return canvas;
 }
 const localCanvas=(c,canvas,bounds)=>c.drawImage(canvas,bounds.left,bounds.top,bounds.right-bounds.left,bounds.bottom-bounds.top);
@@ -306,18 +344,6 @@ function stoneWalk(c,shape,x,y,w,h,size=14){
  }
 }
 
-function flowerClusters(c,x,y,rx,ry,seed){
- ellipse(c,x,y,rx,ry,'#4f6742');
- ellipse(c,x-3,y-2,rx*.83,ry*.75,'#637a48');
- for(let i=0;i<52;i++){
-  const dx=(grain(seed,i+3)*2-1)*rx,dy=(grain(i+19,seed)*2-1)*ry;
-  if((dx/rx)**2+(dy/ry)**2>.92)continue;
-  const px=x+dx,py=y+dy,roll=grain(seed+i,911);
-  rect(c,px-1,py-3,roll>.5?3:2,4,roll>.5?'#7f8b58':'#497143');
-  if(roll>.76){rect(c,px-2,py-4,3,2,seed%2?'#ba8a91':'#c9b774');}
- }
-}
-
 function contactShadows(c){
  for(const {x,y,w,d,kind} of HOGWARTS_WINGS){
   const base=y+d,depth=kind==='glasshouse'?9:15;
@@ -330,13 +356,7 @@ function contactShadows(c){
  }
 }
 
-function campusWalk(c,{points,width}){
- const path=new Path2D();path.moveTo(...points[0]);
- for(const point of points.slice(1))path.lineTo(...point);
- c.save();c.lineCap='round';c.lineJoin='round';
- c.lineWidth=width+7;c.strokeStyle='#707861';c.stroke(path);
- c.lineWidth=width+3;c.strokeStyle='#9b9375';c.stroke(path);
- c.lineWidth=width-2;c.strokeStyle='#ab9b7c';c.stroke(path);
+function walkGravel(c,{points,width}){
  for(let i=1;i<points.length;i++){
   const [ax,ay]=points[i-1],[bx,by]=points[i],dx=bx-ax,dy=by-ay,dist=Math.hypot(dx,dy);
   for(let along=6;along<dist;along+=7){
@@ -347,11 +367,26 @@ function campusWalk(c,{points,width}){
    }
   }
  }
- c.restore();
 }
 
 function paintGround(c){
- for(const path of HOGWARTS_CAMPUS_WALKS)campusWalk(c,path);
+ const walks=HOGWARTS_CAMPUS_WALKS.map(({points,width})=>{
+  const path=new Path2D();path.moveTo(...points[0]);
+  for(const point of points.slice(1))path.lineTo(...point);
+  return {path,width,points};
+ });
+ // Paint the complete network one material at a time so no end cap
+ // or edge can appear inside another path.
+ c.save();c.lineCap='round';c.lineJoin='round';
+ for(const [pad,color] of [[7,'#707861'],[3,'#9b9375'],[-2,'#ab9b7c']]){
+  c.strokeStyle=color;
+  for(const {path,width} of walks){c.lineWidth=width+pad;c.stroke(path);}
+ }
+ const road=c.createLinearGradient(0,334,0,450);
+ road.addColorStop(0,'#ab9b7c');road.addColorStop(1,'#ab9b7c00');
+ c.strokeStyle=road;c.lineWidth=94;c.beginPath();c.moveTo(42,262);c.lineTo(150,450);c.stroke();
+ for(const walk of walks)walkGravel(c,walk);
+ c.restore();
  stoneWalk(c,terrace,-131,-18,263,99,18);
  for(const court of HOGWARTS_COURTYARDS){
   const [[left,top],,[right,bottom]]=court,w=right-left,h=bottom-top;
@@ -367,17 +402,23 @@ function paintGround(c){
   rect(c,l,dy,r-l,1,'#cfbca0');rect(c,l,dy+5,r-l,1,'#625e50');
  }
 }
-export function drawHogwartsGround(c,bounds,design){
+export function drawHogwartsGround(c,bounds,design,renderer){
  const view=toLocal(bounds);
  if(!fits(groundBounds,view))return;
  ground??=bake(groundBounds,paintGround);
  drawBaked(c,ground,groundBounds);
+ // Read the previous frame's per-camera fade before any actors are drawn.
+ for(const [piece,opacity] of renderer?.hogwartsRoofFade||[]){
+  if(piece.footprint&&fits(piece.bounds,view))fadedFoundation(c,piece.footprint,(1-opacity)/.75);
+ }
  const art=campusArt(design);
  c.save();c.translate(castleX,castleY);
- for(const [i,p] of art.fixtures.entries()){
+ for(const p of art.fixtures){
   const {x,y,r}=p;
   if(x<view.left-30||x>view.right+30||y<view.top-24||y>view.bottom+24)continue;
-  if(p.kind==='shrub')flowerClusters(c,x,y+8,21,10,i+3);
+  if(p.kind==='shrub'){
+   ellipse(c,x+1,y+1,14*p.scale,5*p.scale,'#263f3366');continue;
+  }
   ellipse(c,x+3,y+2,r*1.4,r*.5+3,'#263f3370');
  }
  c.restore();
@@ -398,6 +439,31 @@ function coveredByCastlePiece(piece,{x,foot,depth}){
   if(sx>=0&&sx<canvas.width&&sy>=0&&sy<canvas.height&&piece.opaque[sy*canvas.width+sx]&&++hits>=2)return true;
  }
  return false;
+}
+
+// Keep the footprint at ground level while the elevated roof clears the view.
+// Interior lines are architectural hints only and do not add collision.
+function fadedFoundation(c,{x,y,w,d,r},amount){
+ c.save();c.translate(castleX,castleY);c.globalAlpha*=amount;
+ if(r){
+  ellipse(c,x,y,r,r,'#142327be');
+  ellipse(c,x,y,r-5,r-5,'#3c48468a');
+ }else{
+  rect(c,x,y,w,d,'#13232ac4');
+  rect(c,x+6,y+6,w-12,d-12,'#4550506e');
+  const wall=(x,y,w,h)=>{
+   rect(c,x+2,y+4,w,h,'#11202966');
+   rect(c,x,y,w,h,'#b5b49a52');
+  };
+  wall(x,y,w,4);wall(x,y,4,d);wall(x+w-4,y,4,d);
+  wall(x,y+d-5,w/2-16,5);wall(x+w/2+16,y+d-5,w/2-16,5);
+  const bays=Math.max(1,Math.round(d/120));
+  for(let i=1;i<bays;i++){
+   const py=y+d*i/bays;
+   wall(x+4,py,w*.4-4,4);wall(x+w*.6,py,w*.4-4,4);
+  }
+ }
+ c.restore();
 }
 
 export function hogwartsExteriorSubjects(bounds,design,view,viewers=[],dt=0){

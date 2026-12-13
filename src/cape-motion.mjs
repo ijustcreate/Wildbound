@@ -25,15 +25,39 @@ export function capeRows(top,bottom,actor,time,style='',shoulders,options={}){
   const trail=free*free*(drive*6*motion+airborne*3+wave*(.4+drive*.6)*motion)*length+fallLag*1.5*length;
   const z=top[2]+(Math.max(3,bottom[2]-11)-top[2])*t*length+free*(drive*6*motion+airborne*5+Math.sin(phase+.8)*(1+drive*2)*motion)*length+fallLag*6*length-free*free*ascent*7*length;
   const x=top[0]+(bottom[0]-top[0])*t+sway+drag[0]*trail*.6,y=top[1]-3+(bottom[1]-top[1]-1)*t+drag[1]*trail;
-  const width=style==='pointed'?Math.max(.15,4*(1-t)):style==='safari'?5+5*t:4+2*t;
+  const width=style==='nightcourt'?5+5.5*free:style==='pointed'?Math.max(.15,4*(1-t)):style==='safari'?5+5*t:4+3.5*free;
   const left=[x-width,y,z+free*Math.sin(phase+.5)*(.4+drive)],right=[x+width,y,z-free*Math.sin(phase+.5)*(.4+drive)];
   if(shoulders)for(const [edge,pin,sign] of [[left,shoulders.left,-1],[right,shoulders.right,1]]){
     const rest=[top[0]+sign*4,top[1]-3,top[2]];
     const anchor=[pin[0],pin[1]-3,pin[2]];
     for(let k=0;k<3;k++)edge[k]+=(anchor[k]-rest[k])*(1-t);
   }
-  const point=u=>left.map((v,k)=>v+(right[k]-v)*u);
-  const segments=hems?hems.flatMap((h,j)=>t<=h?[{left:point(j/hems.length),right:point((j+1)/hems.length),hem:t+1/24>h}]:[]):[{left,right,hem:i===24}];
-  return {left,right,segments,fold:wave};
+  // Give the folds some depth when the shoulder line turns edge-on.
+  const profile=Math.abs(Math.sin((options.direction??0)*Math.PI/4));
+  const pleat=profile*free*(style==='nightcourt'?6:3);
+  if(pleat){
+    const rear=Math.sin(options.direction*Math.PI/4)>0?right:left;
+    rear[1]-=pleat;
+  }
+  // Lift the corners gradually so each fold and the binding follow the
+  // same arc. Keep the lowest point at the old boot clearance.
+  const rise=style==='lined'||style==='pointed'?0:Math.max(0,(t-.62)/.38)*length*(style==='nightcourt'?3.2:4.6);
+  const point=u=>{
+    const p=left.map((v,k)=>v+(right[k]-v)*u);
+    p[2]+=rise*(2*u-1)**2;
+    return p;
+  };
+  const count=hems?.length||(rise?6:1);
+  const segments=[];
+  let start=left;
+  if(rise)start=point(0);
+  const edge=start;
+  for(let j=0;j<count;j++){
+    const end=count===1?right:point((j+1)/count);
+    const h=hems?.[j]??1;
+    if(t<=h)segments.push({left:start,right:end,hem:t+1/24>h});
+    start=end;
+  }
+  return {left:edge,right:start,segments,fold:wave};
  });
 }

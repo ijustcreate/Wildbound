@@ -30,7 +30,10 @@ export function paintWildTerrainTransition(c,x,y,originX,originY,scale,kindAt){
  for(let row=-1;row<=1;row++)for(let col=-1;col<=1;col++){
   kinds.push(groundKind(kindAt(x+16+col*32,y+16+row*32)));
  }
- const border=kinds.every(kind=>materials[kind])&&new Set(kinds).size>1;
+ // The coast already has a continuous two-unit contour. A second coarse
+ // gradient here used to lay squares of translucent grass over the sand.
+ const coast=kinds.includes('beach')&&kinds.some(k=>k==='grass'||k==='swamp'||k==='graveyard');
+ const border=!coast&&kinds.every(kind=>materials[kind])&&new Set(kinds).size>1;
  const path=wildLandsTrailDistance(x+16,y+16)<98||
   mossbellPathAt(x+16,y+16)||moonveilPathAt(x+16,y+16)||tideglassTrailAt(x+16,y+16);
  if(!border&&!path)return;

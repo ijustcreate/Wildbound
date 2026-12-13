@@ -2,6 +2,8 @@
 // night greeting. Re-read the player's record so returning visits change.
 export function householdStory(key,q){
  return {
+  rowan_native:'My window at the Copper Gull looks out over the bell. I can tell which way the wind’s blowing by the swing of the rope.',
+  rowan:'I rent a room at the Copper Gull. Jory knocks twice on the ceiling with the end of his bow when the tide turns. Saves me buying a clock.',
   fenna:q.crush==='done'?'Pip left a red scarf on my chest. I told him I liked the wool. I hope he heard what I meant.':'Those are pears on the drying frame. Apples go in the press, except the red ones with no bruises. I put those by for Pip.',
   pell:'See the little iron weight on my scales? One ship’s biscuit. I chalk up the tally till the crew brings in a catch.',
   iri:'Siv cuts tide lavender at the new moon. A whole basket through the copper still makes one blue bottle. Even Tam drinks a drop on a rough crossing.',

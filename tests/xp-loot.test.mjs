@@ -6,7 +6,7 @@ import { activeLevelUp } from "../src/level-up.mjs";
 import { snapshot } from "../src/rooms.mjs";
 import { trainingPoints } from "../src/training-points.mjs";
 
-test("Enemy item rolls are one tenth of former rates", () => {
+test("Skeleton swords use the 10% roll and veteran equipment uses the 5.5% tier", () => {
   let seed = 42;
   const random = () =>
     (seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296;
@@ -17,9 +17,9 @@ test("Enemy item rolls are one tenth of former rates", () => {
     (counts[source] = (counts[source] || 0) + 1);
   for (let n = 0; n < 10000; n++)
     g.enemyLoot({ kind: "skeleton", id: n, x: 400, y: 400 });
-  // Formerly every skeleton dropped a sword; gear had a 40% chance.
+  // In-game definitions give skeletons 85 HP and 20 damage (109 threat).
   assert.ok(counts["Skeleton drop"] > 900 && counts["Skeleton drop"] < 1100);
-  assert.ok(counts["Enemy equipment"] > 320 && counts["Enemy equipment"] < 480);
+  assert.ok(counts["Enemy equipment"] > 460 && counts["Enemy equipment"] < 640);
 });
 
 test("XP remains in collectible orbs, survives saving, ignores full bags and is awarded once", () => {
@@ -40,6 +40,7 @@ test("XP remains in collectible orbs, survives saving, ignores full bags and is 
   assert.equal(loaded.collectXP(p, orb), false);
   p.hp = 100;
   assert.equal(loaded.collectXP(p, orb), true);
+  assert.ok(!loaded.effects.some(f=>f.gameplayFx==='xp'),'Ordinary pickups have no particle burst');
   for(const other of [...loaded.xpOrbs]){p.x=other.x;p.y=other.y;loaded.collectXP(p,other);}
   assert.equal(loaded.xpOrbs.length, 0);
   assert.equal(p.inventory.length, 32);

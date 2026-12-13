@@ -1,3 +1,4 @@
+import {atelierLimb} from './atelier-art.mjs';
 import { ITEMS, itemKind } from './items.mjs';
 import {bansheeShoulder,bansheeGearIcon} from './banshee-gear-art.mjs';
 import {detailedProcedural,materialIndex} from './humanoid-hd.mjs';
@@ -62,6 +63,13 @@ export function withBootPose(c, ankle, knee, paint, customSprite=false) {
 
 // Deliberately authored at character resolution: never resize inventory pairs.
 export function fittedGear(c, id, anchor, direction, side, dye) {
+  if(atelierLimb(c,id,anchor,direction,side,dye)){
+    if(ITEMS[id].slot==='feet'){
+      const cuff=ITEMS[id].style==='tall'?-6:-4;
+      gearPixels(c,anchor)(-1,cuff,2,1,gearPalette(id,dye).light);
+    }
+    return;
+  }
   if(detailedProcedural(c,anchor,pen=>fittedGear(pen,id,anchor,direction,side,dye),materialIndex(id,'leather')))return;
   const def=ITEMS[id], kind=itemKind(id), p=gearPalette(id,dye);
   if(def?.humanoidWings){

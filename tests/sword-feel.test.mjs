@@ -4,21 +4,23 @@ import fs from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Game} from '../src/core.mjs';
-import {swordStep} from '../src/sword-feel.mjs';
 import {defaultNativePlayerMotion,upgradePlayerToNative} from '../src/player-motion.mjs';
 import {scenePropCasters} from '../src/scene-casters.mjs';
 const setup=()=>{const g=new Game(()=>.5);const p=g.addPlayer('keyboard');g.start();g.openingBoard=false;g.scenery=[];g.terrain.fill('grass');g.weather=null;g.event=null;Object.assign(p,{x:600,y:600,faceX:1,faceY:0,equipment:{hand1:'sword'}});const e={id:901,kind:'lion',x:640,y:600,hp:1000,maxHp:1000,speed:0,damage:0,frozen:100,state:'hunt',cooldown:99,faceX:-1,faceY:0};g.enemies=[e];return {g,p,e};};
 const tick=(g,n)=>{for(let i=0;i<n;i++)g.update(.02,{});};
-test('sword contact waits for the active cut, hits once, steps forward and holds locally',()=>{
+test('sword contact waits for the active cut, hits once, stays planted and holds locally',()=>{
  const {g,p,e}=setup();g.attack(p);assert.equal(e.hp,1000);tick(g,3);assert.equal(e.hp,1000);tick(g,2);assert.ok(e.hp<1000);const hp=e.hp;
- assert.ok(p.x>600&&p.x<=607.01);assert.ok(p.swordHitPause>0);assert.ok(g.effects.some(f=>f.swordImpact));tick(g,15);assert.equal(e.hp,hp);
+ assert.equal(p.x,600);assert.ok(p.swordHitPause>0);assert.ok(g.effects.some(f=>f.swordImpact));tick(g,15);assert.equal(e.hp,hp);
 });
 test('misses have no impact feedback and menus, dash and changed equipment cancel pending strikes',()=>{
  const miss=setup();miss.e.x=1000;miss.g.attack(miss.p);tick(miss.g,12);assert.ok(!miss.g.effects.some(f=>f.swordImpact));
  for(const cancel of [p=>p.ui={panel:'gear'},p=>p.dashTime=.2,p=>p.equipment.hand1='bow']){const {g,p,e}=setup();g.attack(p);cancel(p);tick(g,12);assert.equal(e.hp,1000);assert.equal(p.swordStrike,undefined);}
 });
-test('sword step integrates to its bounded reach and does not overshoot on skipped frames',()=>{
- for(const clip of ['swipe_one','swipe_big']){let total=0;for(let i=0;i<60;i++)total+=swordStep(clip,i/60,(i+1)/60);assert.equal(Math.round(total),clip==='swipe_big'?10:7);assert.equal(swordStep(clip,1,2),0);}
+test('sword and torch combos swing without dragging the player forward',()=>{
+ for(const hand1 of ['sword','torch']){
+  const {g,p}=setup();g.enemies=[];p.equipment.hand1=hand1;
+  for(let i=0;i<3;i++){g.attack(p);assert.match(p.attackClip,/swipe|slash/);tick(g,29);assert.deepEqual([p.x,p.y],[600,600]);}
+ }
 });
 test('native sword keys stay editable and authored replacements are preserved',()=>{
  const m=defaultNativePlayerMotion();assert.equal(m.nativeSwordRevision,1);const old=structuredClone(m);old.clips.slash=structuredClone(m.nativeSwordSource.slash);delete old.nativeSwordRevision;delete old.nativeSwordSource;

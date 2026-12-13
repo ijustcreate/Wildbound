@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Game,EVENTS} from '../src/core.mjs';
-import {ensureTemple,TEMPLE_STAIRS,templeRoomStep,tickGhosts,tickGorilla} from '../src/temple.mjs';
+import {tickRitualPets} from '../src/hunter-pets.mjs';
+import {ensureTemple,TEMPLE_STAIRS,templeRoomStep,tickGorilla} from '../src/temple.mjs';
 import {saveSession,restoreSession} from '../src/session.mjs';
 const setup=()=>{const g=new Game(()=>.4);g.environment='temple';const p=g.addPlayer('keyboard');g.start();g.openingBoard=false;ensureTemple(g);return {g,p};};
 test('Temple stairs return safely and share one persistent legendary chest',()=>{
@@ -15,10 +16,14 @@ test('Gorilla and monkeys spawn only in the jungle temple',()=>{
  for(const kind of ['gorilla','monkey']){const index=EVENTS.findIndex(e=>e.kind===kind);const g=new Game();g.addPlayer('keyboard');g.start();g.spawnEvent(index);assert.equal(g.enemies.length,0);}
  const {g}=setup();g.spawnEvent(EVENTS.findIndex(e=>e.kind==='gorilla'));assert.deepEqual(g.enemies.map(e=>e.kind),['gorilla','monkey','monkey','monkey']);assert.ok(g.enemies[0].maxHp>g.enemies[1].maxHp);
 });
-test('Ritual dagger kills summon a temporary ally that hurts enemies, not players',()=>{
+test('Ritual dagger keeps one equipped ally after a kill, attacks foes and dismisses on unequip',()=>{
  const {g,p}=setup();p.x=800;p.y=950;p.faceX=1;p.faceY=0;p.equipment.hand1='ritual_dagger';
- g.enemies=[{id:900,kind:'monkey',x:830,y:950,hp:1,damage:10,speed:20,state:'hunt',cooldown:1}];g.attack(p);g.update(.05,{});assert.equal(g.ghosts.length,1);assert.equal(g.ghosts[0].life,30);
- const ghost=g.ghosts[0];g.enemies=[{id:901,kind:'monkey',x:ghost.x+20,y:ghost.y,hp:100}];const hp=p.hp;tickGhosts(g,.05);assert.ok(g.enemies[0].hp<100);assert.equal(p.hp,hp);tickGhosts(g,30);assert.equal(g.ghosts.length,0);
+ g.enemies=[{id:900,kind:'monkey',x:830,y:950,hp:1,damage:10,speed:20,state:'hunt',cooldown:1}];g.attack(p);g.update(.05,{});assert.ok(g.enemies[0].defeated);
+ const ghost=p.ritualPet;assert.ok(ghost.spiritGhost);assert.equal(ghost.owner,p.id);
+ assert.equal(g.ghosts.length,0,'the equipped ally already occupies the charm slot');
+ g.enemies=[{id:901,kind:'monkey',x:ghost.x+20,y:ghost.y,hp:100,killedBy:p.id}];
+ const hp=p.hp;tickRitualPets(g,.05);assert.ok(g.enemies[0].hp<100);assert.equal(p.hp,hp);
+ p.equipment.hand1=null;tickRitualPets(g,.05);assert.equal(p.ritualPet,undefined);
 });
 test('Melee PvP is opt-in and obeys walls',()=>{
  const {g,p}=setup(),q=g.addPlayer('pad:0');Object.assign(p,{x:800,y:950,faceX:1,faceY:0,attack:0});Object.assign(q,{x:830,y:950,invuln:0});g.attack(p);assert.equal(q.hp,100);g.pvp=true;p.attack=0;g.attack(p);assert.ok(q.hp<100);

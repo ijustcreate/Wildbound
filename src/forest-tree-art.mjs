@@ -96,10 +96,17 @@ function paintTaper(c,x,y,width,endX,endY,endWidth,colors,lit){
  const steps=Math.max(1,Math.ceil(Math.hypot(endX-x,endY-y)));
  for(let i=0;i<=steps;i++){
   const t=i/steps,w=Math.max(1,Math.round(width+(endWidth-width)*t));
-  const left=x+(endX-x)*t-w/2,top=y+(endY-y)*t-w*.32;
-  rect(c,left,top,w,w,colors.shadow);
-  if(w>=3)rect(c,left+1,top,w-2,w-1,colors.bark);
-  if(lit&&w>=5)rect(c,left+1,top,1,w-2,colors.highlight);
+  // Round each cross section and continue the grain around the elbow.
+  const left=Math.round(x+(endX-x)*t-w/2+Math.sin(t*Math.PI)*Math.sign(endX-x)*.7);
+  const top=Math.round(y+(endY-y)*t-w*.32);
+  if(w<4){rect(c,left,top,w,w,colors.shadow);continue;}
+  const cut=Math.max(1,Math.floor(w*.22));
+  rect(c,left+cut,top,w-2*cut,w,colors.shadow);
+  rect(c,left,top+cut,w,w-2*cut,colors.shadow);
+  rect(c,left+1,top+cut,w-2,w-2*cut,colors.bark);
+  rect(c,left+cut,top+1,w-2*cut,w-2,colors.bark);
+  if(lit&&w>=5&&Math.sin(top*.42+left*.18)>-.5)rect(c,left+1,top+cut,1,2,colors.highlight);
+  if(w>=7)rect(c,left+w-3,top+cut,1,2,colors.rings);
  }
 }
 
@@ -111,7 +118,12 @@ function paintStem(c,trunk,start,end,colors,birch){
  for(let y=bottom,i=0;y>top;y-=birch?5:9,i++){
   const [x,w]=treeStemAt(trunk,y);
   if(w<4)continue;
-  rect(c,x+(birch&&i%2===0?-w*.40:0),y,Math.max(1,w*(birch?.43:.19)),birch?1:2,colors.rings);
+  if(birch)rect(c,x+(i%2===0?-w*.40:0),y,Math.max(1,w*.43),1,colors.rings);
+  else{
+   const offset=Math.round(Math.sin(y*.24)*w*.17);
+   line(c,x+offset,y,x+offset+(i%2?1:-1),y-3,1,colors.rings);
+   rect(c,x+offset-1,y-2,1,2,colors.root);
+  }
  }
 }
 
@@ -126,6 +138,29 @@ function paintBranches(c,branches,colors,tier){
    line(c,b.elbowX,b.elbowY,b.elbowX+side*rise*.48,b.elbowY-rise,1,colors.root);
   }
  }
+}
+
+// Project the canopy onto the stem after the cached tree is composited.
+// Work in the wood's own grid so moving patches stop at the bark outline.
+export function drawLeafShade(c,p,time,elapsed=0){
+ if(!['tree','snow_tree'].includes(p.kind)||p.depleted||p.fallen||p.falling||p.burning||p.torchBurn||p.size<38)return;
+ const sun=206+elapsed*.75,light=Math.max(0,Math.sin((elapsed+30)*Math.PI/300));
+ if(light<.04||treeSeason(p)==='winter'&&treeType(p)!=='pine')return;
+ const shape=treeStructure(p),{trunk,crowns}=forestTreeForm(p,shape),base=treeBase(p),scale=p.size/64;
+ const drift=Math.sin(time*1.45+shape.seed)*1.2,angle=Math.cos(sun*Math.PI/180);
+ const cover=crowns?.length?Math.min(1,crowns.length*.24):.72;
+ c.save();c.translate(Math.round(base.x),Math.round(base.y));c.scale(scale,scale);
+ c.transform(shape.width,0,shape.lean,shape.height,0,0);
+ c.fillStyle='#101c28';const alpha=c.globalAlpha*cover*light;
+ for(let y=-23;y<=-5;y+=2){
+  const [x,w]=treeStemAt(trunk,y);
+  for(let u=Math.ceil(x-w*.43);u<x+w*.43;u+=2){
+   const leaf=Math.sin(u*.87+y*.52+drift+angle*5)+Math.cos(y*.87+shape.seed+drift*.51);
+   c.globalAlpha=alpha*(.21+.08*leaf)*Math.min(1,-y/12);
+   c.fillRect(u,y,Math.min(2,Math.ceil(x+w*.43-u)),2);
+  }
+ }
+ c.restore();
 }
 
 export function drawTreeTrunk(c,p,{trunk}=forestTreeForm(p)){

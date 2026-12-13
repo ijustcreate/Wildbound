@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="src/field.css" />
     <link rel="stylesheet" href="src/couch-menu.css" />
     <link rel="stylesheet" href="src/editor-shell.css" />
+    <link rel="stylesheet" href="src/studio-projects.css" />
     <link rel="stylesheet" href="src/studio-tools.css" />
     <link rel="stylesheet" href="src/playable-lobby.css" />
     <link rel="stylesheet" href="src/inventory.css" />
@@ -171,7 +172,7 @@
           <button id="close-board" aria-label="Close board view">×</button>
         </div>
         <canvas id="board-closeup" width="560" height="380"></canvas>
-        <section id="wild-board-reveal" hidden><strong></strong><em></em><span></span><canvas width="20" height="20" aria-hidden="true"></canvas></section>
+        <section id="wild-board-reveal" hidden><em></em><strong></strong><span></span><canvas width="36" height="36" aria-hidden="true"></canvas></section>
         <p id="board-caption">
           Figures walk every space. The jungle keeps moving.
         </p>
@@ -504,6 +505,7 @@
           <details id="camp-session-actions" class="camp-session-actions" hidden><summary>Expedition actions</summary></details>
           <label class="field-label" for="event-duration">EVENT MESSAGES</label>
           <select id="event-duration"><option value="1">Instant · 1 second</option><option value="3">Quick · 3 seconds</option><option value="5" selected>Short · 5 seconds</option><option value="7">Brief · 7 seconds</option><option value="12">Comfortable · 12 seconds</option><option value="20">Extended · 20 seconds</option></select>
+          <label class="check-row"><input id="board-marker-toggle" type="checkbox" checked /> Show direction to board</label>
           <button class="small-button" type="button" data-web-feedback-open hidden>Send feedback</button>
         </section>
         <section id="settings-display" class="settings-panel" role="tabpanel" aria-labelledby="camp-tab-display" data-settings-panel="display">

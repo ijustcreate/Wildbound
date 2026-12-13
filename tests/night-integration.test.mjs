@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, EVENTS } from '../src/core.mjs';
 import { saveSession, restoreSession } from '../src/session.mjs';
-import { ITEMS } from '../src/items.mjs';
+import { ITEMS, SAFARI_HUNTER_SET } from '../src/items.mjs';
 import { craft } from '../src/field-systems.mjs';
 import {lightTorchFire} from '../src/night-equipment.mjs';
 import {tickHazards} from '../src/hazards.mjs';
@@ -23,7 +23,8 @@ test('Hunter save and reload preserves timer, kill reward is once, and equipment
   assert.equal(hunter.night.objective.elapsed,73);
   hunter.hp=0;const coins=p.coins;g.update(.05,{});g.update(.05,{});
   assert.equal(p.coins,coins+20);
-  assert.ok(g.loot.some(l=>l.type==='rifle'));assert.ok(g.loot.some(l=>l.type==='safari_hat'));
+  const gear=g.loot.filter(l=>l.source==='Hunter equipment');
+  assert.equal(gear.length,1);assert.ok([...Object.values(SAFARI_HUNTER_SET),'rifle'].includes(gear[0].type));
   assert.ok(g.loot.some(l=>l.type==='cartridge'));
 });
 test('Hunter timeout wins without a death or equipment reward and does not spawn more enemies',()=>{
@@ -31,6 +32,8 @@ test('Hunter timeout wins without a death or equipment reward and does not spawn
   const hunter=g.enemies[0];hunter.night.objective.elapsed=119.98;
   g.update(.05,{});g.update(.05,{});
   assert.equal(g.nightEnemies.objectives[0].status,'survived');
+  assert.equal(hunter.night.phase,'departing');assert.equal(hunter.faction,'neutral');assert.ok(hunter.hp>0);
+  for(let i=0;i<85;i++)g.update(.05,{});
   assert.equal(g.enemies.filter(e=>!e.wildlife).length,0);assert.equal(g.loot.length,0);assert.equal(p.coins,20);
 });
 test('Night supplies can be crafted and equipped with the existing inventory system',()=>{

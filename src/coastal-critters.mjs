@@ -55,9 +55,9 @@ export function drawCoastalCritter(c,a,time){
   const phase=time*(a.moving?15:3)+(a.phase||0),stride=Math.sin(phase)>0?1:-1;
   if(a.kind==='fish'){
     if(a.faceX<0)c.scale(-1,1);
-    c.globalAlpha=.82;const colors=[['#368baf','#8bd7e6'],['#ce8559','#f8ca86'],['#5c95ac','#a0e1d6']],colorset=colors[a.variant||0];
-    r(-9,2,17,2,'#072c4244');r(-6,-3,11,6,'#1b526c');r(-5,-2,9,4,colorset[0]);r(-3,-2,6,2,colorset[1]);
-    r(-10,-3+stride,3,6,colorset[0]);r(-7,-1,2,2,colorset[1]);r(-1,-5,3,2,'#e0d292');r(-2,3,3,2,'#e0d292');
+    c.globalAlpha=.82;const colors=[['#367faf','#8bccec'],['#978e89','#cfc4ae'],['#548fb5','#99dae5']],colorset=colors[a.variant||0];
+    r(-6,-3,11,6,'#1b526c');r(-5,-2,9,4,colorset[0]);r(-3,-2,6,2,colorset[1]);
+    r(-10,-3+stride,3,6,colorset[0]);r(-7,-1,2,2,colorset[1]);r(-1,-5,3,2,'#c1d6ca');r(-2,3,3,2,'#c1d6ca');
     r(3,-1,2,2,'#173444');r(3,-1,1,1,'#fff3c2');r(-1,-1,1,3,'#31748c');
   }else{
     r(-7,2,14,3,'#203d3a44');const colors=['#d77748','#ce9663','#c55948'],color=colors[a.variant||0];

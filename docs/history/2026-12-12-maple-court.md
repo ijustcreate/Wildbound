@@ -1,0 +1,7 @@
+# Maple Court and the first roll
+
+Wildbound_worlds, modified source at 39f32ce2. The prior Wildbound start used the mist ward immediately. Fresh homeStart + finalGame expeditions now use the Maple Court layout until all players are inside the house and confirm at the board. Existing saves without the neighborhood flag retain their previous progression. The same Homestead, board and explorers stay in place when the neighborhood gives way to the mist. Pending votes are transient.
+
+The first interaction checks the party and opens the shared rules. Interact confirms, Jump cancels. Bindings come from actionInputLabel. The street, paths, creek, pole spans and cables use world coordinates. The house and prop atlas is assets/maple-court.png. The concept is docs/design/maple-court-concept.png. The earlier prop list is a design backlog. Neighbor interiors, a rideable bicycle and scheduled residents are outside this layout pass.
+
+26 focused tests passed across homestead-board, wild-board-deck, villa-interactions and floo-travel. Muted isolated Electron source verification via node scripts/verify-wilds-board.cjs --final --court passed 18 checks including solo, keyboard and simulated Xbox input, rejecting an outdoor companion, cancelling and the opening lion. Screenshots in test-output/final-expedition/source. Renderer error list empty. Electron logged a GPU command buffer warning at exit. Full suite, physical controllers and packaged play unverified. No package, shortcut, commit or profile changes.

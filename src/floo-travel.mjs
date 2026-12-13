@@ -23,6 +23,7 @@ const network=(g,shop)=>flooHearths(g.trainTest.design,shop);
 const hearthName=hearth=>hearth.name||names[hearth.id];
 
 function reachableHearth(g,p,shop,nearby=false){
+ if(g.trainTest?.finalGame?.neighborhood)return;
  const train=g.trainTest;
  if(!shop||!train?.design.wildLands||p.hp<=0||p.trainRide||p.pirateRide||p.room||p.vehicleId||p.stableHorseId||p.broomMount||
    p.swimming||p.controlledFollowerId||p.bedRest||p.jumpHeight>2)return;

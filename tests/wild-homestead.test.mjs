@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Game} from '../src/core.mjs';
 import {defaultHouse,HOUSE_KEY,HOUSE_STATE_KEY} from '../src/house-design.mjs';
+import publishedVilla from '../src/published-garden-villa.mjs';
 import {insideHouse} from '../src/expansion.mjs';
 import {waterAt} from '../src/environment.mjs';
 import {WILD_HOMESTEAD,WILDS_OVERLOOK} from '../src/overlook-maze-layout.mjs';
@@ -12,6 +13,28 @@ import {HOMESTEAD_HEARTH,wildHomestead} from '../src/wild-homestead-layout.mjs';
 import {wildLandsGround,wildLandsSurface} from '../src/wild-lands-world.mjs';
 import {nativeWildBiome,nativeWildIceMotion,nativeWildTile} from '../src/wild-native-biomes.mjs';
 import {supportHeight} from '../src/jumping.mjs';
+
+test('Villa gameplay sizes preserve authored coordinates in save IDs and close the wall gaps',()=>{
+ for(const source of [defaultHouse(),structuredClone(publishedVilla)]){
+  const original=structuredClone(source);
+  const home=wildHomestead({wildLands:true,wildHomesteadSource:source});
+  const bed=home.furniture.find(f=>f.kind==='bed'),old=source.furniture.find(f=>f.kind==='bed');
+  assert.deepEqual([bed.w,bed.h,bed.id],[51,56,`homestead:bed:${old.x}:${old.y}`]);
+  for(const [i,d] of home.doors.entries()){
+   const raw=source.doors[i];
+   assert.equal(d.id,`homestead:${raw.kind}:${raw.x}:${raw.y}`);
+   if(d.kind==='garage'){assert.equal(d.w,raw.w);continue;}
+   assert.equal(Math.max(d.w,d.h),d.kind==='gate'?52:36);
+   const horizontal=d.w>d.h;
+   for(let n=-1;n<=Math.max(d.w,d.h);n++){
+    const x=d.x+(horizontal?n:8),y=d.y+(horizontal?8:n);
+    const solid=home.walls.some(w=>x>=w.x&&x<w.x+w.w&&y>=w.y&&y<w.y+w.h);
+    assert.equal(solid,n===-1||n===Math.max(d.w,d.h),d.id+' at '+n);
+   }
+  }
+  assert.deepEqual(source,original);
+ }
+});
 
 function start(){
  const game=new Game(()=>.5);game.addPlayer('keyboard','Homestead visitor');
@@ -114,7 +137,7 @@ test('Homestead furniture blocks player movement even when the station furniture
  const rug=home.furniture.find(f=>f.id==='homestead:board-rug');
  assert.ok(!game.blocked(rug.x+rug.w/2,rug.y+rug.h-9,4,false,true,false,0,0,false,player),'rug stays walkable');
  assert.deepEqual(home.furniture.filter(f=>['piano','sofa'].includes(f.kind)).map(f=>[f.kind,f.w,f.h]).sort(),
-  [['piano',25,86],['sofa',35,94]]);
+  [['piano',24,60],['sofa',28,90]]);
 });
 
 test('Wilds uses the main house appliances, bed, chests, garage car, and checkpoint state',()=>{
@@ -134,6 +157,9 @@ test('Wilds uses the main house appliances, bed, chests, garage car, and checkpo
  const chest=home.furniture.find(f=>f.chestId==='house-car-key');
  Object.assign(player,{x:chest.x+chest.w/2,y:chest.y+chest.h+14});
  assert.ok(trainInteraction(game,player));assert.ok(chest.opened);
+ assert.equal(player.ui.panel,'chest');
+ game.inventoryAction(player,'close');
+ assert.equal(player.ui,null,'close the chest before driving');
  const car=home.vehicles[0];
  Object.assign(player,{x:car.x,y:car.y});
  assert.ok(trainInteraction(game,player));assert.equal(player.vehicleId,car.id);

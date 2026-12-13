@@ -32,7 +32,7 @@ export function tickProvokedFauna(g,e,target,dt){
  if(!kinds.has(e.kind))return false;
  if(!Number.isFinite(dt)||dt<=0||g.paused||!['play','won'].includes(g.phase??'play')||e.hp<=0)return true;
  if(!e.aggro)return true;
- const s=e.faunaCombat??={phase:'approach',timer:0,cooldown:0,hits:[],targetId:target?.id};e.moving=false;
+ const s=e.faunaCombat??={phase:'approach',timer:0,cooldown:0,hits:[],targetId:e.stampedeExit!=null?(e.killedBy??target?.id):target?.id};e.moving=false;
  if(e.state==='snared'){e.timer-=dt;if(e.timer<=0)e.hp=0;return true;}
  if(e.frozen>0||e.stun>0){e.stun=Math.max(0,(e.stun||0)-dt);s.phase='recover';s.timer=.7;e.attack=0;return true;}
  const trap=(g.traps||[]).find(t=>t.life>0&&distance(e,t)<30);

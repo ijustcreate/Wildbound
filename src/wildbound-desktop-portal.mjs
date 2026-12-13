@@ -1,3 +1,5 @@
+import {desktopExplorerScale} from './wildbound-desktop-platforms.mjs';
+import {prepareNothingBackdrop} from './wildbound-nothing-backdrop.mjs';
 import { enableExpeditionLayers, expeditionLayersActive, expeditionPlayers, expeditionReality, expeditionRoom, withExpeditionPlayer } from './expedition-player-layers.mjs';
 import { spellTransition } from './portal-transition.mjs';
 import { EMPRESS_PEARL, MOONWALKER_SHOES } from './wildbound-desktop-items.mjs';
@@ -9,7 +11,7 @@ import { addDesktopWorldRift, desktopBreachAt, desktopBreachFrame, desktopBreach
 import { PLAYER_RENDER_SIZE } from './render-settings.mjs';
 import { moonwalkUnavailable, startMoonwalk } from './wildbound-desktop-moonwalk.mjs';
 import { collectPlayHudBounds, playHudCovers } from './play-hud-bounds.mjs';
-import { NOTHING_CUTOUT_WORLD,NOTHING_EMPRESS_ARRIVAL,NOTHING_SHORE,nothingHoleAt } from './wildbound-nothing-layout.mjs';
+import { NOTHING_PORTAL, NOTHING_CUTOUT_WORLD,NOTHING_EMPRESS_ARRIVAL,NOTHING_SHORE,nothingHoleAt } from './wildbound-nothing-layout.mjs';
 
 import { belowEntry, belowWalkablePane, tickBelowNothing } from './wildbound-nothing-below.mjs';
 export * from './wildbound-nothing-layout.mjs';
@@ -18,9 +20,6 @@ const NOW = () => globalThis.performance.now() / 1000;
 let nativePlatform = null;
 let geometry = null;
 let initialized = false;
-let previousShape = '';
-let previousLake = '';
-let lakeMovedAt = 0;
 let activeGame = null;
 let lastPublish = 0;
 const gameFrames = new WeakMap();
@@ -322,6 +321,7 @@ function actorFrame(player, time, content, views, game, animator) {
     return Math.abs(state.x - content.x - x) < 23 * zoom * view.sx && state.y - content.y < y + 4 * zoom * view.sy && state.y - content.y > y - 54 * zoom * view.sy;
   });
   const scale=PLAYER_RENDER_SIZE*(view?.camera.zoom||1)*(view?.sy||2);
+  const sizeFactor = desktopExplorerScale(state);
   const stampSize=Math.max(120,Math.ceil(scale*1.55));
   const anchorX=stampSize/2,anchorY=Math.round(stampSize*2/3);
   const visual = {
@@ -329,16 +329,17 @@ function actorFrame(player, time, content, views, game, animator) {
     appearance: player.appearance, equipment: player.equipment, field:player.field, color: player.color, hp: player.hp,
     faceX: state.faceX ?? player.faceX, faceY: state.faceY ?? player.faceY, moving: !dragging && !!state.moving,
     step: state.step, moveSpeed: !dragging && state.moving ? 162 : 0, movementGait: !dragging && state.moving ? 'run' : 'idle',
+    wingHover: !dragging && !!state.wingHover,
     jumpHeight:dragging?0:state.jumpHeight||0,jumpVelocity:dragging?0:state.jumpVelocity||0,jumpAge:state.jumpAge||0,landTime:state.landTime||0,
     attack:dragging?0:state.attack||0,attackDuration:state.attackDuration||0,attackClip:state.attackClip,charge:state.charge||0,
     animationAction:dragging?'idle':state.attack>0?null:state.jumpHeight>0?'jump':state.moving?'run':'idle',
   };
-  const key = [dragging,visual.faceX,visual.faceY,Math.floor(visual.step*4),visual.moving,visual.attackClip,
+  const key = [dragging,visual.wingHover,visual.faceX,visual.faceY,Math.floor(visual.step*4),visual.moving,visual.attackClip,
     Math.floor(visual.attack*28),Math.floor(visual.jumpAge*24),Math.floor(time*7),Math.round(scale),visual.field?.shrinkingCandyRemaining>0].join('/');
   const cached = stampCache.get(player);
   const stamp = cached?.key === key ? cached.stamp : paintStamp(ctx => animator.draw(ctx,visual,time,scale),stampSize);
   stampCache.set(player, { key, stamp });
-  return {playerId:player.id,controller:controllerPlayer(player),dragging,gripSize:scale,
+  return {playerId:player.id,controller:controllerPlayer(player),dragging,sizeFactor,gripSize:scale*sizeFactor,
     x:state.drag?.x??state.x,y:state.drag?.y??state.y,lift:dragging?0:state.jumpHeight||state.groundHeight||0,
     platformId:dragging?null:state.platformId||state.launchPlatformId,landingAge:time-state.landedAt,stamp,occluded,anchorX,anchorY};
 }
@@ -347,7 +348,7 @@ export function syncNothingDesktopFrame(game, renderer, visible, drawItem) {
   if (!initialized) {
     initialized = true;
     nativePlatform = globalThis.desktop?.nothingDesktop || null;
-    nativePlatform?.onGeometry(next => { geometry = next; previousShape = ''; previousLake = ''; });
+    nativePlatform?.onGeometry(next => { geometry = next; });
     nativePlatform?.onDrag?.(updateDesktopDrag);
     nativePlatform?.geometry().then(next => { geometry = next; }).catch(() => {});
   }
@@ -365,9 +366,6 @@ export function syncNothingDesktopFrame(game, renderer, visible, drawItem) {
   if (!geometry?.supported) return;
   if (game !== activeGame) {
     activeGame = game;
-    previousShape = '';
-    previousLake = '';
-    nativePlatform.shape([]);
     nativePlatform.overlay({ actors: [], items: [], shots:[],impacts:[] });
   }
   const frame = game ? runtimeFrame(game) : null;
@@ -396,21 +394,15 @@ export function syncNothingDesktopFrame(game, renderer, visible, drawItem) {
     }
   }
   const holes = [...lakeHoles, ...breachHoles];
-  const protectedRects = holes.length || alive.length ? collectPlayHudBounds(renderer, canvas) : [];
+  // Warm the wallpaper on approach, before the rim enters the camera.
+  if (active && (lakeHoles.length || views.some(({camera}) =>
+    Math.abs(camera.x - NOTHING_PORTAL.x) < 900 && Math.abs(camera.y - NOTHING_PORTAL.y) < 700))) {
+    prepareNothingBackdrop(nativePlatform, geometry.content, geometry.displays);
+  }
+  const protectedRects = breachHoles.length || alive.length ? collectPlayHudBounds(renderer, canvas) : [];
   if (frame) frame.protectedRects = protectedRects;
-  // Windows presents its region independently of the game canvas. During a pan
-  // only the canvas should paint the lake, so its edge travels with the stones.
-  const lakeKey = JSON.stringify(lakeHoles.map(hole => hole.map(point => point.map(Math.round))));
-  if (lakeKey !== previousLake) {
-    previousLake = lakeKey;
-    lakeMovedAt = time;
-  }
-  const nativeHoles = time - lakeMovedAt >= .15 ? holes : breachHoles;
-  const key = JSON.stringify([nativeHoles.map(hole => hole.map(point => point.map(Math.round))), nativeHoles.length ? protectedRects : []]);
-  if (key !== previousShape) {
-    nativePlatform.shape(nativeHoles, protectedRects);
-    previousShape = key;
-  }
+  // The overlay paints frame seams and the canvas paints the lake. Neither
+  // needs a physical opening in the game's input or title-bar region.
   if (time - lastPublish < 1 / 32) return;
   lastPublish = time;
   if (frame?.items.length) frame.items = frame.items.filter(item => nothingDesktopItemAt(item, time));

@@ -89,9 +89,9 @@ function makeSurface(size){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=size;
  return canvas;
 }
-// Combine these small actor crops in memory before submitting the finished
-// sprite to the scene. Nested accelerated canvases can stall on each copy.
-function layerContext(canvas){return canvas.getContext('2d',{willReadFrequently:true});}
+// Keep compositing on the same accelerated path as the scene. Only the
+// exterior pose and roof bounds need pixel readback.
+function layerContext(canvas){return canvas.getContext('2d');}
 function maskCache(renderer,design){
  let cache=masks.get(renderer);
  if(!cache||cache.design!==design){cache={design,images:new Map(),probes:new Map(),bytes:0};masks.set(renderer,cache);}
@@ -111,14 +111,14 @@ function riderMatte(cache,key,size,maker){
  const image={tint,mask,bytes};cache.images.set(key,image);cache.bytes+=bytes;
  return image;
 }
-function paintRiderOcclusion(c,m,occluders,left,top,composite){
+function paintRiderOcclusion(c,m,occluders,left,top,composite,crop){
  const groups=[];
  let maskPath,opaqueFaces,opaqueLines;
  c.save();c.translate(-left,-top);
  for(const {car,rider,options}of occluders){
   c.save();c.translate(car.x,car.y-car.z);
-  const transform=c.getTransform(),query={depth:0,left:-transform.e-1,right:c.canvas.width-transform.e+1,
-   top:-transform.f-1,bottom:c.canvas.height-transform.f+1};
+  const transform=c.getTransform(),query={depth:0,left:(crop?.left??0)-transform.e-1,right:(crop?.right??c.canvas.width)-transform.e+1,
+   top:(crop?.top??0)-transform.f-1,bottom:(crop?.bottom??c.canvas.height)-transform.f+1};
   let carMask=false;
   for(const part of TRAIN_PARTS){
    const alpha=part==='roof'?(options.roofAlpha<.025?0:options.roofAlpha??1):1;
@@ -187,7 +187,10 @@ export function drawTrainRiderLayer(ctx,renderer,actor,occluders,paint){
   (tint,mask)=>paintRiderOcclusion(tint,mask,occluders,left,top,'source-over')):null;
  let faces;
  if(cached){c.globalCompositeOperation='source-atop';c.drawImage(cached.tint,0,0);}
- else faces=paintRiderOcclusion(c,m,occluders,left,top,'source-atop');
+ else {
+  const crop=actor.trainStudent?{left:24,right:96,top:19,bottom:110}:null;
+  faces=paintRiderOcclusion(c,m,occluders,left,top,'source-atop',crop);
+ }
  if(cached||faces!==null){
   c.globalAlpha=1;c.globalCompositeOperation='destination-out';c.drawImage(cached?.mask||layer.mask,0,0);
  }

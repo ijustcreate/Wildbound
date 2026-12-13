@@ -28,7 +28,10 @@ export function greyhavenIdleWeight(actor, action) {
 const distance = (a, b) => Math.hypot(...a.map((value, index) => value - b[index]));
 
 export function poseGreyhavenIdleArms(pose, model, costume, weight) {
-  const arms = idleArms[costume];
+  fitIdleArms(pose,model,idleArms[costume],weight);
+}
+
+export function fitIdleArms(pose,model,arms,weight){
   for (const [side, target] of Object.entries(arms)) {
     const shoulderName = 'shoulder' + side, elbowName = 'elbow' + side, handName = 'hand' + side;
     const chain = Object.values(model.ik || {}).find(ik => ik?.end === handName && ik.root === shoulderName && ik.mid === elbowName);

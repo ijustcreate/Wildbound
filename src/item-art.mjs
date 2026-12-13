@@ -15,6 +15,8 @@ import { ITEMS, itemKind } from "./items.mjs";
 import { gearPalette, mixGearColor, paintGearIcon } from './gear-art.mjs';
 import { drawHeadwearIcon } from './headwear-art.mjs';
 import {paintSuccubusItem} from './succubus-attachments.mjs';
+import {atelierIcon} from './atelier-art.mjs';
+import {pieces as atelierPieces} from './atelier-sets.mjs';
 import {detailRaster} from './humanoid-hd.mjs';
 import {paintKeeperItem} from './keeper-gear-art.mjs';
 import {paintPumpkinItem} from './pumpkin-art.mjs';
@@ -44,7 +46,8 @@ export const ITEM_ART_TYPES = [
   "trap",
   "potion",
   "arrow",
-    "fruit",
+  "cup_of_tea",
+  "fruit",
   "coconut",
   "apple",
   "meat",
@@ -69,13 +72,16 @@ const recipeIcons = {
 export function clearItemArtCache() { cache.clear(); }
 for (const id of Object.keys(ITEMS))
   if (!ITEM_ART_TYPES.includes(id)) ITEM_ART_TYPES.push(id);
+import {drawCountIcon} from './dracula-art.mjs';
 export function paintItem(c, type) {
   const custom=ITEMS[type]?.artPixels;if(Array.isArray(custom)&&custom.length===576){custom.forEach((color,i)=>{if(typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color)){c.fillStyle=color;c.fillRect(i%24,Math.floor(i/24),1,1);}});return;}
+  if(atelierIcon(c,type,24))return;
   if(type==='fallen_star_chunk'){
     const rows=['     a    ','    ab    ','    ab  a ','   abb aa ',' aabbbba  ','  bbcbba  ','   bccbb  ','  abccca  ','   acca   '];
     for(const [y,row] of rows.entries())for(const [x,p] of [...row].entries())if(p!==' '){c.fillStyle={a:'#ffefb4',b:'#e9ad69',c:'#976075'}[p];c.fillRect(2+x*2,2+y*2,2,2);}
     return;
   }
+  if(['nightcourt_cloak','dracula_waistcoat','pip_the_bat'].includes(type))return drawCountIcon(c,type);
   if(type==='greyhaven_starwatch_hat')return drawMerlinHatIcon(c);
   if(type==='greyhaven_merlin_robe')return drawMerlinRobeIcon(c);
   if(type==='greyhaven_rowan_wand')return drawMerlinWand(c,{x:5,y:19},{x:19,y:4});
@@ -508,7 +514,6 @@ function paintItemBase(c, type) {
   if(type==='necromancer_dagger'){r(11,1,3,11,'#b36de0');r(9,4,2,9,'#6e3f9d');r(8,12,9,3,'#8fd3bd');r(11,15,3,7,'#352541');r(9,20,7,2,'#cf8cff');r(6,7,3,2,'#cf8cff');return;}
   if(type==='friendship_wand'){r(11,3,3,17,'#ff8fc8');r(7,2,11,4,'#ffb4df');r(5,4,4,4,'#ffb4df');r(15,4,4,4,'#ffb4df');r(10,7,5,5,'#fff0ff');return;}
   if(type==='sword_of_a_thousand_truths'){r(10,1,5,15,'#fff0ff');r(7,5,11,4,'#ff8fc8');r(10,15,5,7,'#8e5ad4');r(7,20,11,3,'#ffb4df');return;}
-  if(type==='krampus_whip'){line(8,20,11,15,'#8b583c',2);line(10,17,13,4,'#d35b54',3);line(11,17,14,8,'#f28b78',1);line(13,7,19,10,'#d35b54',2);line(18,10,21,6,'#f28b78',1);r(6,19,6,2,'#e0b457');return;}
   if(type==='staff'||type==='greyhaven_rowan_staff'){
     const rowan=type==='greyhaven_rowan_staff';
     for(let y=7;y<23;y++){
@@ -552,7 +557,7 @@ function paintItemBase(c, type) {
     green = "#82aa63";
   const def = ITEMS[type],
     originalType = type;
-  type = originalType==='stick'?'stick':itemKind(type);
+  type = ['stick','sapphire','reedwatch_ward_lantern','broom_speed_potion'].includes(originalType)?originalType:itemKind(type);
   if(def?.warlockGear){
     const cloth=def.artColor,bone='#d0c2a2',ink='#292332',mint='#81ceb1';
     if(type==='hat'){r(9,2,6,3,ink);r(6,5,12,4,cloth);r(4,9,16,12,ink);r(5,9,3,11,cloth);r(16,9,3,11,cloth);r(8,8,8,2,bone);r(8,11,8,6,'#443344');r(9,12,2,1,mint);r(13,12,2,1,mint);}
@@ -712,6 +717,13 @@ function paintItemBase(c, type) {
       line(2, 15, 7, 20, "#ecdfbc", 2);
       line(2, 19, 4, 21, "#9cbd92", 2);
       break;
+    case 'broom_speed_potion':
+      // Mint glass, a slanted gold stopper and two speed streaks.
+      r(12,2,7,4,dark);r(13,2,5,2,gold);r(12,5,5,4,'#cfefe1');
+      r(9,7,9,15,dark);r(6,10,14,10,dark);r(8,9,10,10,'#307677');
+      r(10,10,7,10,'#83d2bc');r(9,11,2,4,'#efffe3');r(12,17,4,2,'#c9f5cf');
+      r(2,10,4,1,'#ace6d6');r(1,14,6,1,'#ecce76');r(3,18,3,1,'#83d2bc');
+      break;
     case "stamina_potion":
     case "potion":
       r(9, 2, 7, 3, dark);
@@ -840,15 +852,37 @@ function paintItemBase(c, type) {
       }
       r(10, 11, 6, 3, gold);
       break;
-    case "fruit":
-      r(5, 9, 14, 10, dark);
-      r(7, 7, 10, 15, "#c78846");
-      r(5, 10, 14, 8, "#e1aa54");
-      r(7, 9, 4, 3, "#f8d983");
-      r(11, 4, 2, 5, "#735131");
-      r(13, 3, 6, 3, green);
-      r(14, 3, 3, 1, "#bbd088");
+    case "cup_of_tea":
+      r(15,10,7,7,dark);r(16,11,5,5,"#e6d9b5");r(17,12,3,3,dark);
+      r(3,8,15,10,dark);r(5,18,11,2,dark);r(4,9,13,7,"#fff1ce");
+      r(5,15,11,3,"#cfbc99");r(5,9,11,2,"#975635");r(5,12,11,2,"#568884");
+      r(7,4,2,3,"#dfebdc");r(9,2,2,2,"#dfebdc");r(13,3,1,4,"#dfebdc");
       break;
+    case "shovel":
+      {
+      // The equipment icon raster accepts integer spans only. Sample the
+      // original rotated rectangles at pixel centers inside the 24px icon.
+      const cos=Math.cos(.72),sin=Math.sin(.72);
+      const r=(x,y,w,h,color)=>{
+        c.fillStyle=color;
+        for(let j=0;j<24;j++)for(let i=0;i<24;i++){
+          const u=(i-11.5)*cos+(j-11.5)*sin,v=(j-11.5)*cos-(i-11.5)*sin;
+          if(u>=x&&u<x+w&&v>=y&&v<y+h)c.fillRect(i,j,1,1);
+        }
+      };
+      r(-2,-10,4,16,dark);r(-1,-9,2,15,"#c68d52");r(-4,-13,8,6,dark);r(-2,-11,4,2,"#967047");
+      r(-5,4,10,7,dark);r(-3,11,6,2,dark);r(-4,5,8,5,"#8da8ac");r(-3,6,3,4,"#d5e0d3");r(-2,10,4,2,"#70848b");
+      break;
+      }
+    case "sapphire":
+      r(3,8,18,7,dark);r(6,5,12,13,dark);r(9,3,6,17,dark);
+      r(4,9,16,5,"#285abe");r(7,6,10,11,"#2775dc");r(10,4,4,15,"#264da2");
+      r(7,7,8,7,"#4fb6fa");r(10,5,4,4,"#9ae6ff");r(6,9,3,3,"#e0fbff");r(12,11,5,4,"#2452b9");r(10,15,4,2,"#64c6ff");break;
+    case "fruit":
+      r(10,4,2,6,dark);r(12,3,7,4,dark);r(12,5,5,3,"#618142");r(14,4,4,1,"#b6cd69");
+      r(4,10,16,6,dark);r(6,8,12,11,dark);r(9,18,6,3,dark);
+      r(5,11,14,4,"#b94e34");r(7,9,10,9,"#d96839");r(10,17,4,3,"#9d4235");
+      r(6,11,7,4,"#f6994b");r(8,10,3,2,"#ffe298");r(14,14,3,3,"#ad4236");break;
     case "apple":
       r(5,9,14,11,'#563529');r(7,7,10,15,'#8f3834');r(6,9,12,10,'#bc4e3c');r(8,9,4,3,'#e38a59');r(11,4,2,5,'#6c4c30');r(13,4,6,3,'#80914b');
       break;
@@ -1068,6 +1102,15 @@ export function detailedItemCanvas(type,dye=null){
  const key='detail:'+type+':'+(dye||'');if(cache.has(key))return cache.get(key);
  const custom=ITEMS[type]?.artPixels;
  let base;
+ if(atelierPieces[type]&&!(Array.isArray(custom)&&custom.length===576)){
+  base=document.createElement('canvas');
+  base.width=base.height=48;
+  const ctx=base.getContext('2d');
+  atelierIcon(ctx,type,48);
+  applyItemDye(ctx,dye,48);
+  cache.set(key,base);
+  return base;
+ }
  if(hasHandGearIcon(type)&&!(Array.isArray(custom)&&custom.length===576)){
   base=document.createElement('canvas');
   base.width=base.height=HAND_GEAR_ICON_SIZE;

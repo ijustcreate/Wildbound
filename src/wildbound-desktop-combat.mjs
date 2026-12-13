@@ -1,3 +1,4 @@
+import {tickWingFlight} from './wing-flight.mjs';
 import {ITEMS,itemKind,stat} from './items.mjs';
 import {loadoutKind,nextCombo} from './combat-combos.mjs';
 import {meleeProfile} from './melee-geometry.mjs';
@@ -126,7 +127,13 @@ export function tickDesktopExcursion(game,p,state,input,previous,dt,geometry,gat
  }
  if(!input.jump)releaseJump(state);
  state.jumpHeld=!!input.jump;
- if(!state.groundHeight||state.jumpHeight)tickJump(state,dt);
+ // Desktop coordinates have no railway or terrain support. Release Jump to
+ // descend onto the foremost window underfoot using the normal landing pass.
+ state.equipment=p.equipment;
+ if(tickWingFlight(game,state,input,dt,0,0)){
+  if(state.platformId)state.launchPlatformId=state.platformId;
+  state.platformId=null;
+ }else if(!state.groundHeight||state.jumpHeight)tickJump(state,dt);
  const x=input.x||0,y=input.y||0,magnitude=Math.hypot(x,y),normal=Math.max(1,magnitude);
  const stalled=input.block&&!state.jumpHeight;
  const mx=stalled?0:x/normal,my=stalled?0:y/normal;

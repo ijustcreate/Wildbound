@@ -120,12 +120,14 @@ export function eastWoodlandUniformTile(x,y){
 export const wildLandsOpenOcean=(x,y)=>northDesertLandMargin(x,y)<0&&(y<0?northernCoastMargin(x,y)<0:!inWildPolygon(x,y,coast)&&!inWildPolygon(x,y,island)&&!eastWoodlandTerrain(x,y));
 export const wildLandsCoastDistance=(x,y)=>Math.min(Math.abs(northDesertLandMargin(x,y,132)),y<0?Math.abs(northernCoastMargin(x,y)):Math.min(edgeDistance(x,y,coast),edgeDistance(x,y,island),Math.abs(paintedMargin(eastWoodland,x,y,180))));
 
+export const cemeteryShoreMargin=(x,y)=>paintedMargin(cemeteryShore,x,y);
+
 export function wildLandsPaintedBiome(x,y){
  if(y<0)return northernBeachMargin(x,y)>0?'beach':'forest';
  const east=eastWoodlandTerrain(x,y);
  if(east==='forest'||east==='beach')return east;
  if(paintedMargin(overlookSnow,x,y)>0)return 'ice';
- if(paintedMargin(cemeteryShore,x,y)>0)return 'graveyard';
+ if(cemeteryShoreMargin(x,y)>0)return 'graveyard';
  return forestMargin(x,y)>0?'forest':null;
 }
 
@@ -135,7 +137,7 @@ function beachMargin(x,y,shore){
  const west=Math.min(2200-x+edgeVariation(x,y),y-3200+34*Math.sin(x*.019));
  const south=y-8400+edgeVariation(x,y);
  const sand=Math.max(380-shore+edgeVariation(x,y)*.5,west,south);
- const clearing=Math.max(forestMargin(x,y),paintedMargin(cemeteryShore,x,y));
+ const clearing=Math.max(forestMargin(x,y),cemeteryShoreMargin(x,y));
  return Math.min(sand,Math.max(136-shore,-clearing));
 }
 function smooth(points){const result=[],p=scale(points);for(let i=0;i<p.length-1;i++){const a=p[Math.max(0,i-1)],b=p[i],c=p[i+1],d=p[Math.min(p.length-1,i+2)];for(let step=0;step<12;step++){const t=step/12,t2=t*t,t3=t2*t;result.push([0,1].map(k=>.5*((2*b[k])+(-a[k]+c[k])*t+(2*a[k]-5*b[k]+4*c[k]-d[k])*t2+(-a[k]+3*b[k]-3*c[k]+d[k])*t3)));}}result.push(p.at(-1));return result;}
@@ -202,7 +204,7 @@ export function sketchTile(x,y){
  const east=eastWoodlandTerrain(x,y);
  let biome=sketchBiome(x,y),terrain=0;
  if(east){if(east==='water')terrain=1;else if(east==='shallow')terrain=2;}
- else if(!main&&!offshore)terrain=Math.min(shore,Math.abs(desert),Math.abs(paintedMargin(eastWoodland,x,y,180)))<110?2:1;
+ else if(!main&&!offshore)terrain=Math.min(mouthDepth(x,y,shore),Math.abs(desert),Math.abs(paintedMargin(eastWoodland,x,y,180)))<110?2:1;
  else{
   if(offshore||beachMargin(x,y,shore)>0)biome='beach';
   const river=riverDistance(x,y);if(river<120)terrain=1;else if(river<175)terrain=2;
@@ -219,6 +221,11 @@ export function sketchBeachMargin(x,y){
  if(inWildPolygon(x,y,island))return 380;
  return beachMargin(x,y,edgeDistance(x,y,coast));
 }
+// Keep the navigable channel continuous through the ocean shelf.
+function mouthDepth(x,y,shore){
+ if(shore>155)return shore;
+ return Math.hypot(shore,Math.max(0,175-riverDistance(x,y))*2);
+}
 const SHELF_VARIATION=15;
 function shelfVariation(x,y){
  return 7*Math.sin(x*.047+y*.061)+5*Math.sin(x*.109-y*.079)+3*Math.sin(x*.191+y*.156);
@@ -232,7 +239,7 @@ export function sketchSurfaceAt(x,y){
  const east=eastWoodlandTerrain(x,y);
  if(east)return east==='water'||east==='shallow'?east:'grass';
  const main=inWildPolygon(x,y,coast),offshore=inWildPolygon(x,y,island),shore=main?edgeDistance(x,y,coast):offshore?edgeDistance(x,y,island):Math.min(edgeDistance(x,y,coast),edgeDistance(x,y,island));
- if(!main&&!offshore)return Math.min(shore,Math.abs(desert),Math.abs(paintedMargin(eastWoodland,x,y,180)))<110+shelfVariation(x,y)?'shallow':'water';
+ if(!main&&!offshore)return Math.min(mouthDepth(x,y,shore),Math.abs(desert),Math.abs(paintedMargin(eastWoodland,x,y,180)))<110+shelfVariation(x,y)?'shallow':'water';
  const river=riverDistance(x,y);
  if(river<120+shelfVariation(x,y))return 'water';
  if(river<175)return 'shallow';
@@ -254,7 +261,7 @@ export function sketchUniformSurfaceTile(x,y){
  // Leave a two-pixel apron for the crest geometry at wet/dry tile seams.
  const east=eastWoodlandUniformTile(x,y);if(east!==undefined)return east;
  x+=16;y+=16;const margin=26,shelfMargin=margin+SHELF_VARIATION,main=inWildPolygon(x,y,coast),offshore=inWildPolygon(x,y,island),shore=main?edgeDistance(x,y,coast):offshore?edgeDistance(x,y,island):Math.min(edgeDistance(x,y,coast),edgeDistance(x,y,island));
- if(!main&&!offshore){const nearCoast=Math.min(shore,Math.abs(desert));return nearCoast>110+shelfMargin?'water':nearCoast<110-shelfMargin&&nearCoast>margin?'shallow':null;}
+ if(!main&&!offshore){if(shore<160&&riverDistance(x,y)<205)return null;const nearCoast=Math.min(shore,Math.abs(desert));return nearCoast>110+shelfMargin?'water':nearCoast<110-shelfMargin&&nearCoast>margin?'shallow':null;}
  if(shore<margin)return null;const river=riverDistance(x,y);
  if(river<120-shelfMargin)return 'water';if(river>120+shelfMargin&&river<175-margin)return 'shallow';
  if(river>175+margin&&((!inWildPolygon(x,y,regions.swamp)&&edgeDistance(x,y,regions.swamp)>margin)||Math.sin(x/380)*Math.sin(y/420)<.629-margin*(1/380+1/420)))return 'grass';return null;

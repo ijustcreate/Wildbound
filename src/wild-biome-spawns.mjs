@@ -1,7 +1,9 @@
+import {tickWildRoam,stopWildRoam} from './wild-roaming.mjs';
 import {wakeReedSharks,reedSharkTargets} from './reed-shark-encounters.mjs';
 import {reedShark} from './reed-shark-data.mjs';
 import {creatures} from './definitions.mjs';
-import {actorRadius} from './navigation.mjs';
+import {actorRadius,clearShot} from './navigation.mjs';
+import {monsterFaction,rival} from './monster-factions.mjs';
 import {streamRegion} from './railway-stream.mjs';
 import {nearestTrainTrack} from './train-track.mjs';
 import {WILD_LANDS_EXIT,WILD_LANDS_GATES,WILD_LANDS_STOPS,wildHash,wildLandsGround,wildLandsSurfaceAt} from './wild-lands-world.mjs';
@@ -27,11 +29,11 @@ import {hogwartsEstateAt,wildLandsTop} from './wild-north-geography.mjs';
 import {initializeAnaconda} from './anaconda-body.mjs';
 
 const biomeGroups={
- forest:[['wolf','wolf'],['boar'],['vine','snake'],['beetle','spider']],
- jungle:[['tiger'],['monkey','snake'],['carnivorous_flower','spider'],['tarantula']],
+ forest:[['wolf','wolf'],['boar'],['vine','snake'],['spider']],
+ jungle:[['tiger'],['monkey','snake'],['carnivorous_flower'],['spider'],['tarantula']],
  ice:[['frost_skeleton_mage','skeleton_unarmed'],['water_elemental'],['white_lion'],['wolf','wolf']],
  graveyard:[['skeleton','skeleton_unarmed'],['zombie','zombie'],['ghost'],['skeleton_wizard','skeleton_unarmed']],
- house:[['beetle'],['vine'],['imp'],['spider','spider']],
+ house:[['beetle'],['vine'],['imp'],['spider']],
  beach:[['crab','crab'],['shore_goblin','shore_goblin'],['skeleton_deckhand'],['water_elemental']],
  swamp:[['crocodile'],['spore','snake'],['zombie','water_elemental'],['tarantula']],
  tideglass:[['water_elemental'],['shore_goblin','shore_goblin'],['arcane_eye'],['crab','crab']],
@@ -40,7 +42,7 @@ const biomeGroups={
 };
 const slimeHabitats={forest:'forest',jungle:'forest',ice:'ice',graveyard:'graveyard',beach:'beach',swamp:'graveyard',tideglass:'beach',caverns:'temple'};
 export const WILD_BIOME_GROUPS=Object.freeze(Object.fromEntries(Object.entries(biomeGroups).map(([biome,groups])=>[
- biome,[...groups,...(slimeHabitats[biome]?[['slime']]:[]),...(biome==='swamp'?[['anaconda']]:[])],
+ biome,[...groups.map(group=>group[0]==='spider'?['spider','baby_spider','baby_spider','baby_spider','spider_egg']:group),...(slimeHabitats[biome]?[['slime']]:[]),...(biome==='swamp'?[['anaconda']]:[])],
 ])));
 
 const CELL=512,WAKE_NEAR=490,WAKE_FAR=940,SLEEP_DISTANCE=1660;
@@ -53,8 +55,10 @@ const ANACONDA_INTERVAL=20*60;
 const roomKey=d=>d.activeRoom||'surface';
 const enabled=d=>d?.wildLands&&(!d.activeRoom||d.activeRoom==='caverns'||d.activeRoom==='shadow');
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-const onFoot=p=>p.hp>0&&!p.redwoodTier&&!p.brinebellBoat&&!p.room&&!p.trainRide&&!p.pirateRide&&!p.broomMount&&!p.wingHover&&!p.swimming&&
+const activeExplorer=p=>p.hp>0&&!p.redwoodTier&&!p.brinebellBoat&&!p.room&&!p.trainRide&&!p.pirateRide&&!p.broomMount&&!p.wingHover&&
  !p.disconnected&&!p.lobbyDisconnected&&!p.unavailable&&!p.spectator;
+const onFoot=p=>activeExplorer(p)&&!p.swimming;
+const shoreTarget=p=>activeExplorer(p)&&!p.vehicleId&&!(p.diveDepth>.12);
 const collisionNeighbors=[[42,0],[-42,0],[0,42],[0,-42]];
 const runtimes=new WeakMap();
 
@@ -80,6 +84,15 @@ function groupPlan(d,cx,cy,key){
    const offset=index*17+i+2;
    return {x:Math.floor(cx*CELL+48+roll(offset)*416),y:Math.floor(cy*CELL+48+roll(offset+113)*416)};
  });
+ if(kinds[0]==='spider'){
+  const brood=['spider','baby_spider','baby_spider','baby_spider','spider_egg'];
+  if(roll(209)<.5)brood.push('spider_egg');
+  const pack=brood.map((kind,i)=>{
+   const angle=roll(217)*Math.PI*2+(i-1)*Math.PI*2/5;
+   return {kind,key:key+':nest:'+i,offset:{x:i?Math.round(74*Math.cos(angle)):0,y:i?Math.round(74*Math.sin(angle)):0}};
+  });
+  return {key,biome,pack,nest:true,dens:positionsFor(0),members:[]};
+ }
  const wolves=kinds[0]==='wolf'?Array.from({length:2+Math.floor(roll(209)*4)},(_,index)=>({
   kind:'wolf',key:`${key}:${index}`,
  })):null;
@@ -97,7 +110,7 @@ function groupPlan(d,cx,cy,key){
  });
  const slime=slimeHabitats[biome]&&{kind:'slime',key:`${key}:slime`,positions:positionsFor(11),newArrival:roll(195)<.47,
   slimeBiome:slimeHabitats[biome],slimeVariant:Math.floor(roll(199)*3)};
- return {key,biome,members,slime,wolves,dens:wolves?positionsFor(0):null};
+ return {key,biome,members,slime,pack:wolves,dens:wolves?positionsFor(0):null};
 }
 
 function fixedPlacement(g,t,plan,member,point,live){
@@ -134,6 +147,10 @@ function spawn(g,plan,member,point,record,healthScale=1){
  if(kind==='slime'){enemy.slimeBiome=member.slimeBiome;enemy.slimeVariant=member.slimeVariant;}
  g.configureCreature(enemy,false);
  if(enemy.faction!=='enemy')return null;
+ if(plan.nest){
+  if(kind==='spider_egg'&&!record?.hatched)Object.assign(enemy,{hatchSprite:'spider',hp:24,maxHp:24,speed:0,damage:0,hatchIn:record?.hatchIn??20,eggPhase:enemy.id*.71,state:'idle'});
+  else if(kind!=='spider')Object.assign(enemy,{kind:'baby_spider',sprite:'spider',hp:28,maxHp:28,speed:95,damage:5});
+ }
  if(member.packSize){
   enemy.wildWolfPackSize=member.packSize;
   if(member.alpha){enemy.alpha=true;enemy.wildAlphaWolf=true;enemy.name='Alpha Wolf';}
@@ -267,6 +284,7 @@ function hibernate(g,t,anchors){
    const spawnedAt=e.wildSpawnKey===SWAMP_ANACONDA?progress[SWAMP_ANACONDA]?.spawnedAt:undefined;
    progress[e.wildSpawnKey]={home:{x:e.homeX,y:e.homeY},...(e.hp<e.maxHp?{hp:e.hp}:{}),
     ...(spawnedAt==null?{}:{spawnedAt}),
+    ...(e.kind==='spider_egg'?{hatchIn:e.hatchIn}:e.kind==='baby_spider'?{hatched:true}:{}),
     ...(e.wildWolfPackSize?{wolfPackSize:e.wildWolfPackSize}:{}),...(e.wildSpawnLayout?{layout:e.wildSpawnLayout}:{})};
   }else live.push(e);
  }
@@ -274,35 +292,48 @@ function hibernate(g,t,anchors){
  return live;
 }
 
-function placeWolfPack(g,t,plan,live,active,anchors,probe){
- const saved=t.wildBiomeSpawns||{},present=live.filter(e=>e.kind==='wolf'&&e.group===plan.key);
- const due=plan.wolves.filter(w=>!active.has(w.key)&&!(saved[w.key]?.defeatedAt!=null&&t.time-saved[w.key].defeatedAt<REGROW_TIME));
+function placePack(g,t,plan,live,active,anchors,probe){
+ const saved=t.wildBiomeSpawns||{},present=live.filter(e=>e.group===plan.key);
+ const due=plan.pack.filter(w=>!active.has(w.key)&&!(saved[w.key]?.defeatedAt!=null&&t.time-saved[w.key].defeatedAt<REGROW_TIME));
  if(!due.length||live.length+due.length>MAX_LIVE)return 0;
- const savedMember=plan.wolves.find(w=>saved[w.key]?.home||present.some(e=>e.wildSpawnKey===w.key));
+ const savedMember=plan.pack.find(w=>saved[w.key]?.home||present.some(e=>e.wildSpawnKey===w.key));
  const home=savedMember&&(present.find(e=>e.wildSpawnKey===savedMember.key)||saved[savedMember.key].home);
- // A surviving or hibernated wolf fixes the pack's den across reloads. In an
- // older save this also gathers the old independently scattered packmates.
+ // Keep the den anchored across hibernation and reloads.
  let dens=plan.dens;
  if(home){
   const anchored={x:(home.homeX??home.x)-savedMember.offset.x,y:(home.homeY??home.y)-savedMember.offset.y};
-  dens=present.length||saved[savedMember.key]?.wolfPackSize?[anchored]:[anchored,...plan.dens];
+  dens=plan.nest||present.length||saved[savedMember.key]?.wolfPackSize?[anchored]:[anchored,...plan.dens];
  }
  for(const den of dens){
-  const points=due.map(wolf=>({x:den.x+wolf.offset.x,y:den.y+wolf.offset.y}));
+  const points=due.map(member=>({x:den.x+member.offset.x,y:den.y+member.offset.y}));
   if(points.some(point=>!anchors.some(p=>distance(p,point)<WAKE_FAR)||g.players.some(p=>p.hp>0&&distance(p,point)<WAKE_NEAR)))continue;
   if(points.some(point=>live.filter(e=>distance(e,point)<WAKE_FAR).length+points.length>MAX_LOCAL))continue;
-  if(!due.every((wolf,index)=>probe()&&fixedPlacement(g,t,plan,wolf,points[index],live)))continue;
-  for(const e of present)e.wildWolfPackSize=plan.wolves.length;
+  if(!due.every((member,index)=>probe()&&fixedPlacement(g,t,plan,member,points[index],live)))continue;
+  if(!plan.nest)for(const e of present)e.wildWolfPackSize=plan.pack.length;
   let placed=0;
-  for(const [index,wolf] of due.entries()){
-   const record=saved[wolf.key],enemy=spawn(g,plan,wolf,points[index],record);
+  for(const [index,member] of due.entries()){
+   const record=saved[member.key],enemy=spawn(g,plan,member,points[index],record);
+   if(plan.nest&&enemy)Object.assign(enemy,{nestX:den.x,nestY:den.y});
    if(!enemy)continue;
-   if(record?.defeatedAt!=null)delete saved[wolf.key];
-   active.add(wolf.key);live.push(enemy);placed++;
+   if(record?.defeatedAt!=null)delete saved[member.key];
+   active.add(member.key);live.push(enemy);placed++;
   }
   return placed;
  }
  return 0;
+}
+
+// The web belongs to the streamed brood. Reconstruct it from any survivor
+// after a room change or reload, and remove it when the brood sleeps.
+export function syncWildWebs(g){
+ const nests=new Map();
+ for(const e of g.enemies){
+  if(e.hp>0&&e.nestX!=null&&!nests.has(e.group))nests.set(e.group,e);
+ }
+ if(!nests.size&&!g.webs?.some(w=>w.wildNest))return;
+ const webs=(g.webs||[]).filter(w=>!w.wildNest);
+ for(const [group,e] of nests)webs.push({x:e.nestX,y:e.nestY,radius:145,group,wildNest:true});
+ g.webs=webs;
 }
 
 export function tickWildBiomeSpawns(g){
@@ -374,8 +405,8 @@ export function tickWildBiomeSpawns(g){
   return false;
  };
  for(const plan of plans){
-  if(plan.wolves){
-   placed+=placeWolfPack(g,t,plan,live,active,anchors,()=>++tries<=18);
+  if(plan.pack){
+   placed+=placePack(g,t,plan,live,active,anchors,()=>++tries<=18);
    if(placed>=3||tries>=18||live.length>=MAX_LIVE)return;
   }
   for(const member of plan.members)if(placeMember(plan,member))return;
@@ -390,36 +421,112 @@ export function wildBiomeTargets(g,enemy,targets){
  if(tier||targets.some(p=>p.redwoodTier>0))targets=targets.filter(p=>(p.redwoodTier||0)===tier);
  if(!enemy.wildSpawnKey&&!enemy.wildMountain)return targets;
  const t=g.trainTest,camp=merlockCampOf(enemy);
+ const shore=enemy.kind==='shore_goblin',eligible=shore?shoreTarget:onFoot;
  const retaliation=enemy.wildRetaliation;
  if(retaliation){
-  const attacker=targets.find(p=>p.id===retaliation.owner&&onFoot(p)&&distance(p,enemy)<CHASE_RADIUS);
+  const attacker=targets.find(p=>p.id===retaliation.owner&&eligible(p)&&distance(p,enemy)<CHASE_RADIUS);
   if(attacker&&retaliation.until>g.time&&(enemy.wildMountain||!wildBiomeSafe(t,attacker.x,attacker.y,enemy.wildSpawnKey)))return [attacker];
   delete enemy.wildRetaliation;
  }
  const x=camp?.x??enemy.homeX,y=camp?.y??enemy.homeY,territory=camp?MERLOCK_CAMP_AGGRO:CHASE_RADIUS;
  const previous=enemy.wildAwareOf;
  const visible=targets.filter(p=>{
-  if(!onFoot(p)||Math.hypot(p.x-x,p.y-y)>=territory)return false;
+  const pursuing=shore&&previous?.includes(p.id);
+  if(!eligible(p)||Math.hypot(p.x-x,p.y-y)>=(pursuing?CHASE_RADIUS:territory))return false;
   const radius=previous?.includes(p.id)?PURSUIT_RADIUS:NOTICE_RADIUS;
   return (p.x-enemy.x)**2+(p.y-enemy.y)**2<radius*radius&&(enemy.wildMountain||!wildBiomeSafe(t,p.x,p.y,enemy.wildSpawnKey));
  });
- if(visible.length)enemy.wildAwareOf=visible.map(p=>p.id);
+ // A pet or follower crossing the path should not screen an eligible player.
+ const players=visible.length>1&&monsterFaction(enemy)?visible.filter(p=>g.players.includes(p)):null;
+ const preferred=players?.length?players:visible;
+ if(preferred.length)enemy.wildAwareOf=preferred.map(p=>p.id);
  else if(previous)delete enemy.wildAwareOf;
- return visible;
+ return preferred;
+}
+
+// Store only transient duels here. Never put an enemy in a player target list
+// or serialize references between actors in a streamed region.
+const duels=new WeakMap();
+function nearbyRival(g,e,previous){
+ const side=monsterFaction(e);
+ if(!side||e.stun>0||e.frozen>0||e.sleeping>0||e.state==='snared'||e.shoreAction||
+    e.returningToWildSpawn||e.tactics||e.speciesCombat||e.attack>0)return;
+ if(!g.players.some(p=>p.hp>0&&!p.room&&!p.disconnected&&!p.lobbyDisconnected&&!p.unavailable&&!p.spectator&&
+    (p.redwoodTier||0)===(e.redwoodTier||0)&&distance(p,e)<530))return;
+ let best,limit=68;
+ for(const other of g.enemies){
+  if(Math.abs(other.x-e.x)>92||Math.abs(other.y-e.y)>92||!rival(e,other,side))continue;
+  const d=distance(e,other);
+  if(d>=(other===previous?92:limit)||!clearShot(g,e,other))continue;
+  if(other===previous)return other;
+  best=other;limit=d;
+ }
+ return best;
+}
+
+export function tickWildSkirmish(g,e,dt,targets,damageEnemy){
+ let duel=duels.get(e);
+ const opponent=!targets.length&&nearbyRival(g,e,duel?.target);
+ if(duel&&duel.target!==opponent){
+  duels.delete(e);duel=null;
+  delete e.animationAction;delete e.poseTime;e.moving=false;
+  if(e.state==='idle')e.state='hunt';
+ }
+ if(!opponent)return false;
+ if(!duel){
+  stopWildRoam(e);
+  duel={target:opponent,cooldown:0,windup:0};
+  duels.set(e,duel);
+ }
+ e.flash=Math.max(0,(e.flash||0)-dt);
+ e.rooted=Math.max(0,(e.rooted||0)-dt);
+ e.shoreRecovery=Math.max(0,(e.shoreRecovery||0)-dt);
+ e.moving=false;e.state='idle';
+ const d=distance(e,opponent)||1;
+ e.faceX=(opponent.x-e.x)/d;e.faceY=(opponent.y-e.y)/d;
+ const stats=creatures[e.kind]?.stats,spear=e.shoreRole==='spear';
+ const reach=spear?68:Math.min(52,stats?.attackRange||40);
+ const duration=stats?.windup||.42;
+ duel.cooldown=Math.max(0,duel.cooldown-dt);
+ if(duel.cooldown>0){
+  e.animationAction='idle';delete e.poseTime;
+ }else if(d>reach){
+  duel.windup=0;delete e.poseTime;
+  const step=e.rooted?0:Math.min(d-reach+1,e.speed*dt);
+  e.moving=step>0&&g.moveActor(e,e.faceX*step,e.faceY*step)>0;
+  e.animationAction=e.moving?'walk':'idle';
+ }else{
+  duel.windup+=dt;
+  e.animationAction=spear?'spear':'attack';
+  e.poseTime=Math.min(1,duel.windup/duration);
+  if(duel.windup>=duration){
+   duel.windup=0;duel.cooldown=stats?.recovery||.95;
+   damageEnemy(opponent,e.damage,'physical',{g,secondary:true});
+   g.onSound?.('swing',e);
+  }
+ }
+ return true;
 }
 
 export function tickWildBiomeLeash(g,e,dt,targets){
  if(!e.wildSpawnKey||e.hp<=0||e.stun>0||e.frozen>0||e.sleeping>0||e.state==='snared')return false;
  const x=e.homeX-e.x,y=e.homeY-e.y,distance=Math.hypot(x,y);
  const camp=merlockCampOf(e);
- const inRange=camp?Math.hypot(e.x-camp.x,e.y-camp.y)<MERLOCK_CAMP_AGGRO:distance<CHASE_RADIUS;
+ const inRange=camp?Math.hypot(e.x-camp.x,e.y-camp.y)<(e.wildAwareOf?.length?CHASE_RADIUS:MERLOCK_CAMP_AGGRO):distance<CHASE_RADIUS;
+ if(targets.length)stopWildRoam(e);
  if(targets.length&&(inRange||e.wildRetaliation)&&!e.returningToWildSpawn)return false;
  if(camp&&!targets.length&&distance<21&&!e.attack&&!e.shoreAction){
   delete e.returningToWildSpawn;
-  strollMerlockCamp(g,e,dt);return true;
+  if(creatures[e.kind]?.behaviors.roam===false){e.moving=false;e.animationAction='idle';}
+  else strollMerlockCamp(g,e,dt);
+  return true;
  }
  if(e.kind==='crab'&&e.wildlifeBehaviorPhase)stopCrabPincer(e);
- if(!targets.length&&distance<21&&!e.returningToWildSpawn&&!e.moving&&!e.attack)return true;
+ if(!camp&&!targets.length&&!e.returningToWildSpawn&&!e.attack&&!e.shoreAction&&
+    (distance<21||e.state==='idle'&&distance<150)&&!e.speciesCombat&&!e.tactics){
+  tickWildRoam(g,e,dt,creatures[e.kind],wildBiomeSafe);return true;
+ }
+ stopWildRoam(e);
  if(!e.returningToWildSpawn){
   e.returningToWildSpawn=true;e.attack=0;
   if(camp&&e.shoreAction)interruptShoreGoblin(e);

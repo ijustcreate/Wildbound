@@ -50,24 +50,42 @@ export function reaperSkirt(c,p,d){
  }
  line(c,{x:a.x-4,y:a.y},{x:a.x+4,y:a.y},2,ink);rect(c,a.x-1,a.y-1,2,2,shade);
 }
-export function drawScythe(c,h,d,action,t,project,glow=false,gripAxis=null){
+export function drawScythe(c,h,d,action,t,project,glow=false,gripAxis=null,carry=false){
  const active=action==='scythe_sweep'||action==='scythe_reap',reverse=action==='scythe_reap';
  const phase=t<.3?-.9:t<.65?-.9+(t-.3)/.35*2.2:1.3-(t-.65)/.35*1.3;
  const angle=active?phase*(reverse?-1:1):.12;
  const length=gripAxis?Math.hypot(...gripAxis):0,axis=length>1e-5?gripAxis.map(v=>v/length):null;
  const flat=axis?Math.hypot(axis[0],axis[1]):0,blade=flat>.05?[axis[1]/flat,-axis[0]/flat,0]:[1,0,0];
- const point=(x,z)=>{const v=project(axis?axis.map((v,i)=>v*z+blade[i]*x):[x*Math.cos(angle)+z*Math.sin(angle),0,z*Math.cos(angle)-x*Math.sin(angle)],d);return {x:h.x+v.x,y:h.y+v.y};};
+ const point=(x,z)=>{
+  if(carry){
+   const facing=Math.round(d+8)%8,sign=[1,1,-1,-1,-1,-1,1,1][facing];
+   const width=facing%2?.48:.64;
+   return {x:h.x+sign*(z*.23-x*width),y:h.y-z*.94-x*.12};
+  }
+  const v=project(axis?axis.map((v,i)=>v*z+blade[i]*x):[x*Math.cos(angle)+z*Math.sin(angle),0,z*Math.cos(angle)-x*Math.sin(angle)],d);return {x:h.x+v.x,y:h.y+v.y};};
  line(c,point(0,-9),point(0,24),3,ink);line(c,point(0,-9),point(0,24),1,'#88633e');
  const arc=[[0,24],[-5,24],[-11,23],[-17,20],[-22,16],[-25,11]];
- for(let i=1;i<arc.length;i++){const a=point(...arc[i-1]),b=point(...arc[i]);if(glow)line(c,a,b,i<4?6:3,'#92efcf55');line(c,a,b,i<4?4:2,ink);line(c,a,b,i<4?3:1,glow?'#aff1d9':'#8d9a9e');line(c,{x:a.x,y:a.y+1},{x:b.x,y:b.y+1},.75,glow?'#f1ffe5':'#e1e4db');}
+ // Paint each continuous color band across the whole arc before the
+ // next pass. Segment outlines must never overpaint neighboring highlights.
+ const curve=arc.map(coords=>point(...coords));
+ const band=(color,wide,narrow,offset=0)=>{
+  for(let i=1;i<curve.length;i++){
+   const a=curve[i-1],b=curve[i];
+   line(c,{x:a.x,y:a.y+offset},{x:b.x,y:b.y+offset},i<4?wide:narrow,color);
+  }
+ };
+ if(glow)band('#92efcf55',6,3);
+ band(ink,4,2);
+ band(glow?'#aff1d9':'#8d9a9e',3,1.3);
+ band(glow?'#f1ffe5':'#e1e4db',.85,.6,.7);
  line(c,point(-1,20),point(1,20),2,shade);
 }
 export function paintReaperItem(c,id){
  const target=c;
  c={fillStyle:'',fillRect(x,y,w,h){const left=Math.max(0,Math.round(x)),top=Math.max(0,Math.round(y)),right=Math.min(24,Math.max(left+1,Math.round(x+w))),bottom=Math.min(24,Math.max(top+1,Math.round(y+h)));if(right>left&&bottom>top){target.fillStyle=this.fillStyle;target.fillRect(left,top,right-left,bottom-top);}}};
  if(id==='scythe'||id==='reaper_scythe'){
-  const pixels={fillStyle:'',fillRect(x,y,w,h){const left=Math.round(16+x*.65),top=Math.round(17+y*.65);c.fillStyle=this.fillStyle;c.fillRect(left,top,Math.max(1,Math.round(16+(x+w)*.65)-left),Math.max(1,Math.round(17+(y+h)*.65)-top));}};
-  drawScythe(pixels,{x:0,y:0},0,'idle',0,([x,y,z])=>({x,y:y*.5-z}));
+  const pixels={fillStyle:'',fillRect(x,y,w,h){const left=Math.round(16+x*.65),top=Math.round(16+y*.65);c.fillStyle=this.fillStyle;c.fillRect(left,top,Math.max(1,Math.round(16+(x+w)*.65)-left),Math.max(1,Math.round(16+(y+h)*.65)-top));}};
+  drawScythe(pixels,{x:0,y:0},0,'idle',0,([x,y,z])=>({x:x*.92,y:y*.5-z*.87}),id==='reaper_scythe');
   if(id==='reaper_scythe')rect(c,15,15,2,2,bone);
   return true;
  }

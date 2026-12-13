@@ -41,13 +41,21 @@ function paintFace(c,w,height,kind,temple,sunken) {
   }
   drawInteriorFace(c,{x:0,y:0,w,height,material:temple?'masonry':'plaster',palette:temple?stone:undefined,trim:t});
   if(!temple){
-    const base=-Math.round(height*.4);
+    // Align the cornice with the door cap and carry the rail through each panel.
+    c.fillStyle='#5a4030';c.fillRect(0,-height,w,5);
+    c.fillStyle='#bc9365';c.fillRect(0,-height+1,w,2);
+    c.fillStyle='#e0bb82';c.fillRect(0,-height+1,w,1);
+    c.fillStyle='#967658';c.fillRect(0,-height+5,w,1);
+    const base=-Math.round(height*.42);
     c.fillStyle='#745848';c.fillRect(0,base,w,-base);
-    c.fillStyle='#b7936b';c.fillRect(0,base,w,2);
+    c.fillStyle='#5b4234';c.fillRect(0,base-1,w,3);
+    c.fillStyle='#c29e70';c.fillRect(0,base,w,1);
     for(let x=5;x<w-10;x+=24){
       const width=Math.min(19,w-x-3);
       c.fillStyle='#533f38';c.fillRect(x,base+3,width,-base-5);
       c.fillStyle='#977654';c.fillRect(x+1,base+4,width-2,Math.max(1,-base-7));
+      c.fillStyle='#b38f63';c.fillRect(x+2,base+5,width-4,1);
+      c.fillStyle='#694936';c.fillRect(x+1,base+6,1,Math.max(1,-base-9));
     }
   }
   for(let x=4;x<w-5;x+=72){
@@ -133,7 +141,7 @@ export function drawHouseInteriorWalls(c,house,players=[],visible=()=>true,{alwa
       const length=end-start;
       if(north){
         if(b.kind==='window'&&b.broken&&!b.sectionDamage)continue;
-        face(c,b.x+start,b.y+3,length,edges[0]?22:32,b.kind,temple,!!b.broken);
+        face(c,b.x+start,b.y+3,length,temple?(edges[0]?22:32):35,b.kind,temple,!!b.broken);
       }else if(horizontal){
         drawInteriorCutawayEdge(c,{x:b.x+start,y:b.y,w:length,h:b.h},{trim:temple?templeTrim:trim,height:5});
       }else{

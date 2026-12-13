@@ -28,7 +28,8 @@ test('a clean cut, guard and wall contact use different editable effects and sco
   const wall = showCombatImpact(game,attacker,target,{kind:'wallSlam'});
   assert.ok(wall.pause>guard.pause&&guard.pause>0);
   assert.equal(game.combatHitstop,wall.pause);
-  assert.deepEqual(game.effects.map(effect=>effect.gameplayFx),['cut-impact','block','wall-impact']);
+  assert.deepEqual(game.effects.map(effect=>effect.gameplayFx),['hit','block','wall-impact']);
+  assert.equal(game.effects[0].scale,.32);assert.equal(game.effects[0].life,.13);
   assert.equal(showCombatImpact(game,attacker,target,{kind:'wallSlam'}),null);
   const close={x:220,y:200,zoom:1};
   const distant={x:1500,y:200,zoom:1};

@@ -6,6 +6,7 @@ export function ensureChestCritter(chest,environment){
 }
 export function tickChestCritters(g,dt){
   for(const chest of g.supplyChests||[]){
+    if(chest.broken)continue;
     ensureChestCritter(chest,g.generatedEnvironment);const a=chest.critter;if(!a||a.phase==='gone')continue;
     const nearby=g.players.filter(p=>!p.room&&p.hp>0&&Math.hypot(p.x-chest.x,p.y-chest.y)<90).sort((p,q)=>Math.hypot(p.x-chest.x,p.y-chest.y)-Math.hypot(q.x-chest.x,q.y-chest.y))[0];
     if(a.phase==='perched'&&(chest.opened||nearby)){

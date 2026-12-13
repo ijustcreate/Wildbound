@@ -1,3 +1,5 @@
+import {tickHedgeFire} from './overlook-maze.mjs';
+import {fireproofTree} from './bush-fire.mjs';
 import {emitGameplayFx} from './gameplay-fx.mjs';
 import {shrinkingScale} from './shrinking-candy.mjs';
 import {setTreeFallDirection} from './tree-fall.mjs';
@@ -79,7 +81,7 @@ export function applyTorchHit(g, p, target) {
   if (!id || !target || p.hp <= 0 || target.depleted) return false;
   const cfg = ITEMS[id].fire;
   if (g.scenery?.includes(target)) {
-    if (trees.has(target.kind) && !target.falling) {
+    if (trees.has(target.kind) && !fireproofTree(target) && !target.falling) {
       target.torchBurn = Math.max(target.torchBurn || 0, cfg.duration);setTreeFallDirection(target,p.faceX,p.faceY);
       target.torchSource = p.id;
       return true;
@@ -110,6 +112,7 @@ export function lightTorchFire(g,p) {
 }
 
 export function tickNightEquipment(g, dt) {
+  tickHedgeFire(g,dt);
   if (!Number.isFinite(dt) || dt < 0) throw new RangeError("dt must be finite nonnegative seconds");
   if (dt === 0 || !["play", "won"].includes(g.phase)) return;
   const players = g.players || [], enemies = g.enemies || [];
@@ -122,7 +125,7 @@ export function tickNightEquipment(g, dt) {
     }
   }
   for (const s of g.scenery || []) {
-    if(trees.has(s.kind)&&!s.depleted&&!s.falling) {
+    if(trees.has(s.kind)&&!fireproofTree(s)&&!s.depleted&&!s.falling) {
       const base=propBase(s);
       if(g.firePatches?.some(f=>f.life>0&&Math.hypot(f.x+16-base.x,f.y+16-base.y)<32))s.torchBurn=Math.max(s.torchBurn||0,2);
     }

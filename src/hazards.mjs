@@ -86,7 +86,7 @@ export function firePatch(g, x, y, life = 2.6, damage = 3) {
   } else patch.life = Math.max(patch.life, life);
   return patch;
 }
-export function startHazard(g, event) {
+export function startHazard(g, event, crossing=null) {
   if(event.type==='merchant'){spawnMerchant(g);return true;}
   if (['monsoon','sandstorm','thunderstorm','blizzard'].includes(event.type)) {
     g.weather = {
@@ -122,15 +122,16 @@ export function startHazard(g, event) {
     return true;
   }
   if (event.type === "stampede") {
-    const dir = g.random() < 0.5 ? 1 : -1,
-      lane = [8, 24, 40][Math.floor(g.random() * 3)] * 32 + 16;
+    const dir = crossing?.direction ?? (g.random() < 0.5 ? 1 : -1),
+      lane = crossing?.lane ?? ([8, 24, 40][Math.floor(g.random() * 3)] * 32 + 16);
     for (let n = 0; n < (event.count || 20); n++)
       g.enemies.push({
         ...event,
         id: g.nextId++,
         kind: (event.squad || ['rhino'])[n % (event.squad?.length || 1)],
         stampeding: true,
-        x: dir > 0 ? -30 - n * 48 : 1630 + n * 48,
+        x: (crossing?.start ?? (dir > 0 ? -30 : 1630)) - dir * n * 48,
+        ...(crossing && {stampedeExit:crossing.exit,fromWildboundBoard:true}),
         y: lane + ((n % 3) - 1) * 18,
         lane: lane + ((n % 3) - 1) * 18,
         runDirection: dir,
@@ -199,6 +200,23 @@ export function tickElementalFireballs(g,dt,duelOnly=false) {
     }
   }
   g.fireballs = (g.fireballs || []).filter((b) => b.life > 0);
+}
+
+// Expedition scenes advance player statuses without running Classic hazards.
+export function tickPlayerPoison(g, dt) {
+  for (const p of g.players) {
+    if (!(p.poison > 0)) continue;
+    const elapsed = Math.min(dt, p.poison);
+    p.poison -= elapsed;
+    p.poisonTick = (p.poisonTick ?? 1) - elapsed;
+    if (p.poisonTick <= 1e-9 && p.hp > 0) {
+      g.hurt(p, p.poisonDamage || 2);
+      p.poisonTick += 1;
+    }
+    if (p.poison < 1e-9 || p.hp <= 0) {
+      p.poison = p.poisonTick = p.poisonDamage = 0;
+    }
+  }
 }
 
 export function tickHazards(g, dt) {
@@ -317,15 +335,7 @@ export function tickHazards(g, dt) {
       }
   }
   g.poisonShots = (g.poisonShots || []).filter((b) => b.life > 0);
-  for (const p of g.players)
-    if (p.poison > 0) {
-      p.poison = Math.max(0, p.poison - dt);
-      p.poisonTick = (p.poisonTick || 0) - dt;
-      if (p.poisonTick <= 0) {
-        g.hurt(p, p.poisonDamage || 2);
-        p.poisonTick = 1;
-      }
-    }
+  tickPlayerPoison(g, dt);
   for (const b of g.bananas) {
     if(!advanceShot(g,b,dt,3))continue;
     b.z += b.vz * dt;
@@ -345,14 +355,21 @@ export function tickHazards(g, dt) {
     if (b.z <= 0) b.life = 0;
   }
   g.bananas = g.bananas.filter((b) => b.life > 0);
+  tickStampede(g,dt);
+  g.enemies = g.enemies.filter((e) => !e.escaped);
+}
+export function tickStampede(g,dt) {
   for (const e of g.enemies)
     if ((e.stampeding || e.kind === "rhino") && !e.aggro && e.hp > 0) {
+      const local=e.stampedeExit!=null;
+      if(g.trainTest&&!local)continue;
+      if(local&&g.trainTest?.finalGame?.opened){e.escaped=true;continue;}
       const from={x:e.x,y:e.y};
       const crossingSpeed=e.kind==='elephant'?Math.min(96,e.speed):e.speed;
       e.x += e.runDirection * crossingSpeed * dt;
       e.y =
         e.lane -
-        (e.lane > 700 && e.lane < 850
+        (!local && e.lane > 700 && e.lane < 850
           ? Math.max(0, Math.sin(((e.x - 500) / 600) * Math.PI)) * 145
           : 0);
       e.step += crossingSpeed * dt * 0.13;
@@ -361,9 +378,9 @@ export function tickHazards(g, dt) {
       for (const p of g.players)
         if (!p.room && Math.hypot(e.x - p.x, e.y - p.y) < 28)
           g.hurt(p, e.damage, e);
-      if (e.runDirection > 0 ? e.x > 1660 : e.x < -60) e.escaped = true;
+      const exit=e.stampedeExit??(e.runDirection>0?1660:-60);
+      if ((e.x-exit)*e.runDirection>0) e.escaped = true;
     }
-  g.enemies = g.enemies.filter((e) => !e.escaped);
 }
 export function drawWeather(ctx, g, w, h) {
   if(drawBlizzard(ctx,g,w,h))return;

@@ -1,0 +1,5 @@
+# Wild Lands monster factions
+
+Wild spawns previously recognized only player-side targets. Merlocks could walk past skeletons. Roaming and camp movement now steer around opposing undead, beasts and humanoids. Within 68 units and a clear line of sight, rivals use a short melee exchange with normal enemy damage and no player attribution. An eligible player takes priority over pets and opponents. Duels end beyond 92 units or without a nearby observer (530 units, proximity rather than camera bounds). Scripted encounters and unclassified magical creatures retain their own AI.
+
+Muted source Electron, scripts/verify-monster-factions.cjs, passed ten checks including camp combat, same-side peace, avoidance, obstruction, observer distance, player interruption, companion priority and death cleanup. Controlled encounters only. No long playthrough or packaged build. Working tree based on 39f32ce278a4057dea6d8e0bf4afa95a1cc7ac39 with existing edits including untracked src/wild-roaming.mjs, needed for handoff.

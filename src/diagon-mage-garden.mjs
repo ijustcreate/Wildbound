@@ -263,3 +263,5 @@ export function queueMageGarden(c,g,visible,world){
   }});
  }
 }
+
+export {drawBed as drawGardenBed,drawBench as drawGardenBench,drawLamp as drawGardenLamp};

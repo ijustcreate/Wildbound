@@ -2,8 +2,43 @@
 // Coordinates follow the existing lobby furniture/fixtures, with room below for captions.
 import {LOBBY_BELL_SECOND_STRIKE} from './lobby-bell-sound.mjs';
 import {drawFlooFlame} from './floo-art.mjs';
-import {drawLobbyActorShadow, drawLobbyCastShadow, drawLobbyFootShadows} from './lobby-lighting.mjs';
+import {drawLobbyActorShadow, drawLobbyCastShadow} from './lobby-lighting.mjs';
 import {LOBBY_FIREPLACE_BODY_HALF_WIDTH,LOBBY_FIREPLACE_FRONT} from './lobby-fireplace-ball.mjs';
+
+const targetRings=[[20,'#dbca99'],[16,'#e5e1ca'],[12,'#36464c'],[9,'#598ea6'],[6,'#bf5948'],[3,'#e8bf52']];
+
+export function drawLobbyTarget(c,t){
+  c.save();
+  c.translate(t.x,t.y-18);
+  const disk=(y,r,color)=>{
+    c.fillStyle=color;c.beginPath();c.arc(0,y,r,0,Math.PI*2);c.fill();
+  };
+  // The top lip stays above the face regardless of the rail's direction.
+  disk(-5,24,'#382d24');
+  disk(-5,22.5,'#edd296');
+  disk(-3,22.5,'#b38951');
+  disk(0,24,'#382d24');
+  disk(0,23,t.flash>0?'#fff5b2':'#8d744a');
+  if(t.angle===Math.PI){
+    disk(0,20,'#493427');
+    c.beginPath();c.arc(0,0,19,0,Math.PI*2);c.clip();
+    for(let i=0;i<5;i++){
+      const x=i*8-19;
+      c.fillStyle=i%2?'#98603a':'#ad7645';c.fillRect(x,-19,7,38);
+      c.fillStyle='#cc9658';c.fillRect(x,-19,1,38);
+      c.fillStyle='#805130';c.fillRect(x+4,i%2?-13:3,1,9);
+    }
+    for(const y of [-9,9]){
+      c.fillStyle='#322b25';c.fillRect(-18,y-3,36,7);
+      c.fillStyle='#515653';c.fillRect(-18,y-2,36,4);
+      c.fillStyle='#91958a';c.fillRect(-18,y-2,36,1);
+      c.fillStyle='#e2bf77';for(const x of [-13,12])c.fillRect(x,y-1,2,2);
+    }
+  }else{
+    for(const [radius,color] of targetRings)disk(0,radius,color);
+  }
+  c.restore();
+}
 
 export const LOBBY_PROP_ART_BOUNDS = Object.freeze({
   environment: Object.freeze({ x: -47, y: -35, w: 94, h: 65 }),
@@ -159,7 +194,7 @@ export function drawLobbyHopFurnitureShadow(c, f) {
   }
 }
 
-export function drawLobbyHopFurniture(c, f, actors, time, playerSize) {
+export function drawLobbyHopFurniture(c, f, actors, time, playerSize, animator) {
   const x = Math.round(f.x), y = Math.round(f.y - f.surfaceHeight);
   const front = y + f.h;
   const [shade, fabric, highlight] = HOP_FABRICS[f.id];
@@ -179,8 +214,7 @@ export function drawLobbyHopFurniture(c, f, actors, time, playerSize) {
   c.rect(x, y, f.w, f.h);
   c.clip();
   for (const actor of actors) {
-    drawLobbyActorShadow(c, actor, f.surfaceHeight);
-    drawLobbyFootShadows(c, actor, time, playerSize);
+    drawLobbyActorShadow(c,actor,animator,time,playerSize,f.surfaceHeight);
   }
   c.restore();
 }

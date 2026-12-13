@@ -70,7 +70,13 @@ export function worldLightField(game,sources,room=null){
   for(const p of nearbyProps)for(const v of propLightGeometry(p).volumes)add(v);
   for(const p of game.supplyChests||[])if(!p.opened)for(const v of propLightGeometry({...p,kind:'supply_chest',size:48,lightHeight:30}).volumes)add(v);
   for(const f of [...(game.house?.walls||[]),...(game.house?.doors||[]),...(game.house?.furniture||[])]){
-   if(f.destroyed||f.broken||f.open||['rug','plant','lamp','ceiling_light'].includes(f.kind))continue;
+   if(f.destroyed||f.broken||f.open||['rug','lamp','ceiling_light'].includes(f.kind))continue;
+   if(f.kind==='plant'&&!f.destroyed){
+    const r=Math.min(f.w,f.h)*.34;
+    add({owner:lightOwner(f),x:f.x+f.w/2,y:f.y+f.h/2,rx:r,ry:r*.8,minZ:0,maxZ:13,shape:'cylinder',opacity:.84});
+    add({owner:lightOwner(f),x:f.x+f.w/2,y:f.y+f.h/2,rx:r*1.1,ry:r,minZ:15,maxZ:30,shape:'cylinder',opacity:.62});
+    continue;
+   }
    const box={owner:lightOwner(f),x:f.x+f.w/2,y:f.y+f.h/2,rx:f.w/2,ry:f.h/2,minZ:0,maxZ:f.height||f.surfaceHeight||(/table|bed|sofa|chair/.test(f.kind)?24:64),shape:'box',opacity:f.kind==='window'?.3:1};
    if(f.sectionDamage){const columns=Math.ceil(f.w/40);for(let y=0;y<f.h;y+=40)for(let x=0;x<f.w;x+=40){const n=Math.floor(y/40)*columns+Math.floor(x/40);if(f.sectionDamage[n]?.broken)continue;const w=Math.min(40,f.w-x),h=Math.min(40,f.h-y);add({...box,x:f.x+x+w/2,y:f.y+y+h/2,rx:w/2,ry:h/2});}}
    else add(box);
@@ -78,7 +84,7 @@ export function worldLightField(game,sources,room=null){
   for(const a of actors){
    if(a.hp<=0||a.room||a.ghost||a.spiritGhost||a.swimming)continue;
    const lift=(a.jumpHeight||0)+(a.groundHeight||0);
-   add({owner:`actor:${a.id}`,x:a.x,y:a.y,rx:7,ry:5,minZ:lift,maxZ:lift+(a.height||34),shape:'cylinder',opacity:.92});
+   add({skipGround:game.playerIds?.has(a.id)??game.players?.includes(a),owner:`actor:${a.id}`,x:a.x,y:a.y,rx:7,ry:5,minZ:lift,maxZ:lift+(a.height||34),shape:'cylinder',opacity:.92});
   }
  }
  const hashKey=value=>{let hash=2166136261;for(let i=0;i<value.length;i++)hash=Math.imul(hash^value.charCodeAt(i),16777619);return hash>>>0;};
@@ -127,7 +133,7 @@ export class WorldLightRenderer{
     c.save();c.translate(cells,cells);c.scale(1/step,1/step);c.translate(-source.x,-source.y);c.globalCompositeOperation='destination-out';c.fillStyle='#000';
     const groundSource=groundLift?{...source,height}:source;
     for(const volume of casters){
-     if(source.owner!==undefined&&volume.owner===source.owner)continue;
+     if(volume.skipGround||source.owner!==undefined&&volume.owner===source.owner)continue;
      const polygon=groundShadowPolygon(groundSource,volume,radius);if(!polygon.length)continue;
      c.globalAlpha=volume.opacity??1;c.beginPath();polygon.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill();
     }

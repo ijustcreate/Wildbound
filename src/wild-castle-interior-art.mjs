@@ -680,6 +680,7 @@ function orb(c,p,time){
  foot(c,'#315481',cx,oy,11,10);foot(c,'#497db5',cx,oy-1,9,8);foot(c,'#80bbe4',cx-1,oy-2,7,6);
  foot(c,'#b3e4f4',cx-2,oy-4,4,3);fill(c,'#e0f3f3',cx-4,oy-6,3,2);
 }
+import {drawCoffin} from './dracula-art.mjs';
 export function castleFurniture(c,p,time,bridgeRaised,flooGreen=false){
  switch(p.kind){
   case 'shelves': drawGreyhavenFixture(c,p,'shelves',Number(p.x>480));break;
@@ -689,6 +690,7 @@ export function castleFurniture(c,p,time,bridgeRaised,flooGreen=false){
   case 'feast': case 'sideboard': case 'prep': case 'dining': case 'desk': table(c,p,time);break;
   case 'roundTable': roundTable(c,p,time);break;
   case 'chair': chair(c,p);break;
+  case 'coffin': drawCoffin(c,p,time);break;
   case 'greenBed': case 'redBed': drawGreyhavenFixture(c,p,'bed',Number(p.kind==='greenBed'));break;
   case 'bedsideChest': case 'copper': drawGreyhavenFixture(c,p,p.kind);break;
   case 'knight': drawGreyhavenFixture(c,p,'knight',Number(p.x>480));break;
