@@ -154,6 +154,7 @@ export function drawBoardObjective(c,q,time,labelOffset=0,piece=null,first=true)
   if(hazard.phase>.76){c.fillStyle=q.card.weather==='snow'?'#d5f7ff':'#efc87b';for(let i=0;i<12;i++)c.fillRect(hazard.x+Math.sin(i*2.4)*16,hazard.y-(i*7+time*70)%48,2,5);}
   c.restore();
  }
+ if(!q.done&&['defeat','survive'].includes(q.card.mode)&&!q.harvest){c.restore();return;}
  if(!q.done){
   const choices=q.index===0||q.card.mechanic==='melody'?q.choices:null;
   for(const [i,pt] of (choices||[]).entries()){

@@ -1,3 +1,5 @@
+import {prepareTrialTiles} from './sister-tiles.mjs';
+import {shrineEntrance} from './sister-relics.mjs';
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 import {drawBayouLandmark,drawBayouPlant} from './bayou-detail.mjs';
 import {drawProp} from './environment.mjs';
@@ -5,7 +7,7 @@ import {reedwatchResidents} from './reedwatch.mjs';
 import {drawPlayer,playerMotion} from './player-motion.mjs';
 import {loadHumanoidArt} from './humanoid-hd.mjs';
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
-import {REEDWATCH_OUTFITS} from './reedwatch-gear.mjs';
+import {REEDWATCH_COSTUMES} from './reedwatch-gear.mjs';
 import {REEDWATCH_BOUNDS,REEDWATCH_BANKS,REEDWATCH_LANDING,REEDWATCH_CAMP_SHELTER,REEDWATCH_BLIND,
  REEDWATCH_MILL,REEDWATCH_SHRINE,REEDWATCH_ALTAR,REEDWATCH_RETURN,REEDWATCH_GATE,REEDWATCH_PLANKS,
  REEDWATCH_WARDS,REEDWATCH_TREES,reedwatchActive,reedwatchSurface} from './reedwatch-layout.mjs';
@@ -128,6 +130,7 @@ export function drawReedwatchGround(c,g,bounds){
  if(!grounds.has(doc))grounds.set(doc,makeGround(doc));
  c.drawImage(grounds.get(doc),REEDWATCH_BOUNDS.x,REEDWATCH_BOUNDS.y);
  const q=g.trainTest.reedwatch;
+ if(q?.parting)prepareTrialTiles();
  glow(c,13213,2394,'#e9b75f',true);
  for(const [i,p] of REEDWATCH_WARDS.entries())glow(c,p.x,p.y,'#8eea8f',i<(q?.wards??0));
  if(q?.trail&&!q.complete)for(let i=0;i<7;i++){
@@ -257,7 +260,7 @@ export function drawVentressTells(c,g){
 }
 
 export function drawReedwatchActor(c,a,time,face=a,animator){
- const id=a.reedwatchFighter||a.id,equipment=REEDWATCH_OUTFITS[id];
+ const id=a.reedwatchFighter||a.id,equipment=REEDWATCH_COSTUMES[id];
  if(!equipment)return false;
  const shade=id==='spirit',hop=shade?Math.round(Math.sin(time*2.4)*2+3):0;
  const foot=a.y-(a.groundHeight||0)-(a.jumpHeight||0);
@@ -296,7 +299,11 @@ export function reedwatchSubjects(g,bounds,animator){
   const p={x:rect.x+rect.w/2,y:rect.y+rect.h};add(p,p.y,draw);
  }
  add(REEDWATCH_SHRINE,REEDWATCH_SHRINE.y+12,shrine);
- add(REEDWATCH_ALTAR,REEDWATCH_ALTAR.y+REEDWATCH_ALTAR.h,altar);
+ add(REEDWATCH_ALTAR,REEDWATCH_ALTAR.y+REEDWATCH_ALTAR.h,c=>{
+  if(!q?.parting)return altar(c);
+  shrineEntrance(c,13646,2351);
+  c.save();c.translate(-Math.round(36*q.parting),0);altar(c);c.restore();
+ });
  for(const p of REEDWATCH_TREES)add(p,p.y,c=>drawProp(c,
   {...p,y:p.y-25,rootY:p.y,variant:0,realm:'swamp',procedural:true},g.time,
   {environment:'swamp',generatedEnvironment:'swamp',phase:'play',scenery:[]}),150);

@@ -1,3 +1,4 @@
+import {drawMeadowPatch} from './meadow-art.mjs';
 import {drawJungleFern,fernAccentGroup} from './fern-art.mjs';
 import {vegetationWindStrength} from './vegetation-motion.mjs';
 import {forestHash as hash, forestNoise as noise, forestWind, clearingDistance, routeDistance,forestPavingAt} from './forest-landscape.mjs';
@@ -206,22 +207,7 @@ function drawRuinCap(c,left,top,p) {
       rect(c,x+col+1,y+row+1,length,1,'#b89263');
     }
   }else{
-    const [root,shade,grass,light]=grassColors.slice(1,5);
-    rect(c,x,y,w,h,shade);
-    for(let row=0;row<h;row+=4)for(let col=0;col<w;col+=5){
-      const tone=noise(col*.12,row*.17,seed),px=x+col,py=y+row;
-      rect(c,px,py,5,3,tone>.5?grass:tone<.33?root:shade);
-      if(tone>.56)rect(c,px+1,py+2,2,2,grass);
-    }
-    for(let row=5;row<h;row+=5)for(let col=3;col<w;col+=6){
-      const sprout=hash(seed+col,row),px=x+col+Math.floor(sprout*4),py=y+row,side=sprout>.5?1:-1;
-      if(sprout<.26)continue;
-      rect(c,px-2,py,5,2,root);
-      rect(c,px-1,py-2,3,2,grass);
-      rect(c,px+side*2,py-3,1,3,grass);
-      rect(c,px-side,py-3,1,2,light);
-      if(sprout>.59)rect(c,px,py-4,1,2,grass);
-    }
+    drawMeadowPatch(c,x,y,w,h,seed);
   }
   c.restore();
 }

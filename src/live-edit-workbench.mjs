@@ -1,3 +1,5 @@
+import {atlas,fitAtlas,zoomAt,overviewZoom} from './live-edit-atlas.mjs';
+import {wildLandsTop} from './wild-north-geography.mjs';
 import {rugPatterns} from './house-furniture-model.mjs';
 import { sampledUnitRoute } from './unit-route-spline.mjs';
 import {
@@ -143,7 +145,57 @@ export class PlacementWorkbench {
     this.e.canvas.style.scale =
       this.e.active && !this.view.expand && this.view.zoom !== 1 ? String(this.view.zoom) : '';
   }
-  zoom(factor) {
+  get outdoors() {
+    const t=this.game?.trainTest;
+    return !!t?.design?.wildLands&&!t.design.activeRoom&&!t.wildLandsOverview;
+  }
+  get overview() { return this.view.mapZoom!=null&&this.view.mapZoom<overviewZoom; }
+  openMapPoint(point){
+    if(point.x<atlas.x||point.x>atlas.x+atlas.w||point.y<atlas.y||point.y>atlas.y+atlas.h)return;
+    this.setCamera(point,1);
+  }
+  setCamera(point,zoom) {
+    this.fitted=false;
+    this.view.expand=true;
+    this.expandInput.checked=true;
+    this.view.focus={x:point.x,y:point.y};
+    this.view.mapZoom=zoom;
+    this.syncView();
+    this.updateNavigation();
+  }
+  updateNavigation(){
+    this.navigation.hidden=!this.outdoors;
+    this.zoomLabel.textContent=Math.round((this.view.mapZoom??this.view.zoom)*1000)/10+'%';
+    this.navigationHint.textContent=this.overview?
+      'Atlas preview · Click a location to edit. Gold marks your character.':
+      'Scroll to zoom here · Middle-drag to pan';
+  }
+  resetCamera(){
+    this.fitted=false;
+    if(this.outdoors){
+      this.view.expand=false;
+      this.expandInput.checked=false;
+    }
+    this.view.focus=null;
+    this.view.mapZoom=null;
+    this.view.zoom=1;
+    this.syncView();
+    this.updateNavigation();
+  }
+  fullMap(){
+    const fit=fitAtlas(this.e.getContext().renderer,this.e.panel);
+    this.setCamera(fit,fit.zoom);
+    this.fitted=true;
+  }
+  zoom(factor,pointer) {
+    if(this.outdoors){
+      const r=this.e.getContext().renderer;
+      const from=this.view.mapZoom??r.camera.zoom;
+      const next=Math.min(5,from*factor);
+      if(next<=fitAtlas(r,this.e.panel).zoom)return this.fullMap();
+      const center=this.view.focus??r.camera;
+      return this.setCamera(pointer?zoomAt(r,center,from,next,pointer):center,next);
+    }
     this.view.zoom = Math.max(0.25, Math.min(4, Math.round(this.view.zoom * factor * 100) / 100));
     this.syncView();
     this.zoomLabel.textContent = Math.round(this.view.zoom * 100) + '%';
@@ -159,8 +211,7 @@ export class PlacementWorkbench {
       this.zoomLabel,
       button('+', () => this.zoom(1.25)),
       button('Reset view', () => {
-        this.view.focus = null;
-        this.zoom(1 / this.view.zoom);
+        this.resetCamera();
       }),
     );
     for (const [key, label] of [
@@ -175,11 +226,17 @@ export class PlacementWorkbench {
     ]) {
       check(view, label, !!this.view[key], (v) => {
         this.view[key] = v;
-        if (key === 'expand' && !v) this.view.focus = null;
+        if (key === 'expand' && !v) this.resetCamera();
         this.syncView();
         this.e.refresh();
       });
     }
+    this.expandInput=view.querySelector('input');
+    this.navigation=node('div');
+    this.navigation.className='live-map-nav';
+    this.navigationHint=node('small');
+    this.navigation.append(button('Full map',()=>this.fullMap()),button('Return to player',()=>this.resetCamera()),this.navigationHint);
+    panel.insertBefore(this.navigation,this.e.inspector);
     check(view, 'Compact inspector', this.compact, (v) => {
       this.compact = v;
       store('compact', v);
@@ -299,6 +356,7 @@ export class PlacementWorkbench {
         this.view.expand = true;
         view.querySelector('input').checked = true;
         this.view.focus = middle(t.bounds);
+        if(this.outdoors)this.setCamera(this.view.focus,1);
         this.e.cursor = { x: innerWidth / 2, y: innerHeight / 2 };
         this.syncView();
         this.e.refresh();
@@ -323,9 +381,34 @@ export class PlacementWorkbench {
       this.compare(true);
     };
     compare.onlostpointercapture = () => this.compare(false);
-    view.append(node('small', 'Middle-drag to pan the expanded view.'));
+    const coordinates = node('input');
+    coordinates.placeholder = 'World X, Y';
+    coordinates.setAttribute('aria-label', 'World coordinates');
+    coordinates.style.width = '130px';
+    view.append(coordinates, button('Go to', () => {
+      const parts = coordinates.value.trim().split(/[,\s]+/);
+      const [x,y] = parts.map(Number);
+      const d=this.e.design;
+      if(parts.length!==2 || parts.some(v=>!v) || !Number.isFinite(x+y)) {
+        this.e.message='Enter two world coordinates, e.g. 6032, 4816.';
+      } else if(!d || x<0 || x>d.width || y<wildLandsTop(d) || y>d.height) {
+        this.e.message='Choose a point inside the current map.';
+      } else {
+        this.view.expand = true;
+        view.querySelector('input').checked = true;
+        this.view.focus = {x,y};
+        if(this.outdoors)this.setCamera(this.view.focus,1);
+        this.syncView();
+        this.e.message='';
+      }
+      this.e.refresh();
+    }),node('small', 'Middle-drag to pan the expanded view. Scroll to zoom.'));
     this.e.canvas.addEventListener('pointerdown', (ev) => {
-      if (!this.e.active || !this.view.expand || ev.button !== 1 || this.e.gesture) return;
+      if (!this.e.active || (!this.outdoors&&!this.view.expand) || ev.button !== 1 || this.e.gesture) return;
+      if(this.outdoors&&!this.view.mapZoom){
+        const {camera}=this.e.getContext().renderer;
+        this.setCamera(camera,camera.zoom);
+      }
       const r = this.e.getContext().renderer,
         screen = { x: ev.clientX, y: ev.clientY },
         p = r.screenToWorld(screen.x, screen.y),
@@ -341,6 +424,7 @@ export class PlacementWorkbench {
     });
     window.addEventListener('pointermove', (ev) => {
       if (this.pan?.id !== ev.pointerId) return;
+      this.fitted=false;
       const { origin, scale, screen } = this.pan;
       this.view.focus = {
         x: origin.x + (screen.x - ev.clientX) * scale.x,
@@ -355,7 +439,7 @@ export class PlacementWorkbench {
       (ev) => {
         if (!this.e.active) return;
         ev.preventDefault();
-        this.zoom(ev.deltaY > 0 ? 0.8 : 1.25);
+        if(!this.e.gesture&&!this.pan&&ev.deltaY)this.zoom(ev.deltaY > 0 ? 0.8 : 1.25,{x:ev.clientX,y:ev.clientY});
       },
       { passive: false },
     );
@@ -510,6 +594,7 @@ export class PlacementWorkbench {
     };
   }
   refresh(t) {
+    this.updateNavigation();
     const listKey = [this.e.scene, this.e.category, this.game?.boundlessSceneryRevision || 0].join('/');
     if (this.enabled && this.sceneBox.open && this.listKey !== listKey) {
       this.populate();

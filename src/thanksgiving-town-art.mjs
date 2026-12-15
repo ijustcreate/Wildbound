@@ -433,7 +433,7 @@ export function drawThanksgivingInterior(c,building,time=0,{furniture=true}={}){
  if(furniture)for(const item of thanksgivingInteriorSubjects(building,time))item.paint(c);
 }
 
-const grounds={x:7500,y:4670,w:800,h:650};
+import {HOLIDAY_FIELD as grounds} from './holiday-size.mjs';
 const streets=[
  [[7900,5314],[7900,5250],[7897,5189],[7901,5126],[7900,5067],[7898,5019],[7902,4974],[7900,4907]],
  [[7900,5067],[7842,5075],[7782,5087],[7737,5090],[7700,5084]],
@@ -499,12 +499,12 @@ let groundRaster;
 export function drawThanksgivingGround(c,bounds,time=0){
  rect(c,bounds.left,bounds.top,bounds.right-bounds.left,bounds.bottom-bounds.top,'#3f3832');
  if(!groundRaster){
-  groundRaster=typeof OffscreenCanvas==='function'?new OffscreenCanvas(grounds.w/2,grounds.h/2):document.createElement('canvas');
-  groundRaster.width=grounds.w/2;groundRaster.height=grounds.h/2;
+  groundRaster=typeof OffscreenCanvas==='function'?new OffscreenCanvas(grounds.width/2,grounds.height/2):document.createElement('canvas');
+  groundRaster.width=grounds.width/2;groundRaster.height=grounds.height/2;
   bakeGround(groundRaster.getContext('2d'));
  }
  c.imageSmoothingEnabled=false;
- c.drawImage(groundRaster,grounds.x,grounds.y,grounds.w,grounds.h);
+ c.drawImage(groundRaster,grounds.x,grounds.y,grounds.width,grounds.height);
  for(let i=0;i<19;i++){
   const age=(time*.23+i*.157)%1;
   const x=grounds.x+82+noise(i,41)*637+Math.sin(age*4.6+i)*10;

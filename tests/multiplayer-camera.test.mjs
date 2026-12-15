@@ -45,3 +45,34 @@ test('player view slots follow roster order even when players cross screen axes'
 test('full regroup presents one completely aligned split frame before removing the divider',()=>{const c=new MultiplayerCamera(),ps=[p(1,0),p(2,2000)];c.update(ps,640,400,0);ps[1].x=20;let aligned=false;for(let i=0;i<15;i++){const views=c.update(ps,640,400,.1);if(views.length===2&&c.mergeProgress===1)aligned=true;if(views.length===1){assert.ok(aligned);return;}}assert.fail('never regrouped');});
 
 test('fade duration is independent of a longer regroup dwell',()=>{const c=new MultiplayerCamera(),s={...S,mergeDelay:1,mergeFade:.2},ps=[p(1,0),p(2,2000)];c.update(ps,640,400,0,s);ps[1].x=20;c.update(ps,640,400,0,s);for(let i=0;i<7;i++)c.update(ps,640,400,.1,s);assert.equal(c.mergeProgress,0);c.update(ps,640,400,.2,s);assert.ok(Math.abs(c.mergeProgress-.5)<.0001);});
+
+test('returning players stay split through the wide range on either axis',()=>{
+ for(const axis of ['x','y']){
+  const c=new MultiplayerCamera(),ps=[p(1,0,0),p(2,0,0)],s={...S,gameplayScale:true};
+  const size=axis==='x'?640:400;
+  const draw=()=>c.update(ps,640,400,.1,s);
+  ps[1][axis]=Math.floor(size/S.minZoom-2*S.padding);
+  assert.equal(draw().length,1);
+  ps[1][axis]++;
+  assert.equal(draw().length,2);
+  ps[1][axis]=size-2*S.padding+10;
+  for(let i=0;i<15;i++)assert.equal(draw().length,2);
+  assert.equal(c.mergeProgress,0);
+  ps[1][axis]=Math.floor(size*S.mergeRatio-2*S.padding);
+  for(let i=0;i<12;i++)draw();
+  const views=draw();
+  assert.equal(views.length,1);
+  assert.equal(views[0].camera.zoom,1);
+ }
+});
+test('a reserved panel narrows the reunion range and small views allow adjacent players',()=>{
+ const c=new MultiplayerCamera(),ps=[p(1,0),p(2,1200)];
+ const settle=(distance,sharedWidth)=>{
+  ps[1].x=distance;
+  for(let i=0;i<15;i++)c.update(ps,640,400,.1,{...S,gameplayScale:true,sharedWidth});
+  return c.groups.length;
+ };
+ assert.equal(settle(1200,640),2);
+ assert.equal(settle(300,320),2);
+ assert.equal(settle(30,180),1);
+});

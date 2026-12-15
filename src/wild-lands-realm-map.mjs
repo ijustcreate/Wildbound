@@ -1,3 +1,6 @@
+import {COTTAGE,cottageBounds,cottageBlocked,threshold} from './keeper-cottage.mjs';
+import {VAULTS,stairs,vaultBlocked,vaultOrigin,vaultFloor} from './cemetery-vaults.mjs';
+import {DEN,DEN_BOUNDS,denTile} from './spider-den.mjs';
 import {drawMinimapPlayer,drawMinimapTurnPulse} from './minimap-player.mjs';
 import {fallenBoardRoller} from './homestead-board.mjs';
 import {drawMinimapTransitionIcon} from './minimap-transition-icon.mjs';
@@ -10,17 +13,30 @@ import {drawTwilightMinimapFrame,twilightMapColors} from './twilight-minimap-sty
 const regionSize=1600,tileSize=32,tilesPerRegion=regionSize/tileSize;
 // The same bounds as the native room collision in wildLandsBlocked.
 const roomBounds={left:6530,top:3930,right:9470,bottom:5870};
-const {left,top,right,bottom}=roomBounds,width=right-left,height=bottom-top;
-const tileX=Math.floor(left/tileSize),tileY=Math.floor(top/tileSize);
-const bitmapWidth=Math.ceil(right/tileSize)-tileX,bitmapHeight=Math.ceil(bottom/tileSize)-tileY;
+function mapGeometry({left,top,right,bottom}){
+ const width=right-left,height=bottom-top;
+ const tileX=Math.floor(left/tileSize),tileY=Math.floor(top/tileSize);
+ const bitmapWidth=Math.ceil(right/tileSize)-tileX,bitmapHeight=Math.ceil(bottom/tileSize)-tileY;
+ return {left,top,right,bottom,width,height,tileX,tileY,bitmapWidth,bitmapHeight};
+}
+const standard=mapGeometry(roomBounds),silkfall=mapGeometry(DEN_BOUNDS);
+const cottageGeometry=mapGeometry(cottageBounds);
+const vaultGeometry=mapGeometry({left:vaultOrigin.x,top:vaultOrigin.y,right:vaultOrigin.x+vaultFloor.width*vaultFloor.tile,bottom:vaultOrigin.y+vaultFloor.height*vaultFloor.tile});
 const palettes={
  caverns:{title:'Hollowdeep Caverns',back:'#18232c',void:'#202e38',rock:'#41515d',edge:'#76888c',floor:'#657c80',water:'#2c5363',shallow:'#4d7780',lip:'#a9abad'},
  shadow:{title:'The Shadow Realm',back:'#161c2a',void:'#232537',rock:'#37344e',edge:'#766584',floor:'#635670',water:'#2b5360',shallow:'#486f79',lip:'#b3a3c9'},
 };
+palettes[COTTAGE]={...palettes.caverns,title:'Keeper Cottage',floor:'#895734',edge:'#d4ad77'};
+palettes[VAULTS]={...palettes.caverns,title:'Burial Vaults',floor:'#387695',edge:'#80b8c6'};
+palettes[DEN]={...palettes.caverns,title:'Silkfall Cave'};
 const twilightPalette={...twilightMapColors,back:twilightMapColors.panel,lip:twilightMapColors.trim};
 const maps=new WeakMap();
 
 function roomRegions(t,room){
+ if(room===COTTAGE)return COTTAGE;
+ if(room===VAULTS)return VAULTS;
+ if(room===DEN)return null;
+ const {left,top,right,bottom}=standard;
  const regions=new Map();
  for(let cy=Math.floor(top/regionSize);cy<=Math.floor(bottom/regionSize);cy++){
   for(let cx=Math.floor(left/regionSize);cx<=Math.floor(right/regionSize);cx++){
@@ -31,17 +47,21 @@ function roomRegions(t,room){
 }
 
 function roomTile(regions,tx,ty){
+ if(regions===COTTAGE)return cottageBlocked((tx+.5)*tileSize,(ty+.5)*tileSize,0)?'cave_void':'cave_floor';
+ if(regions===VAULTS)return vaultBlocked((tx+.5)*tileSize,(ty+.5)*tileSize,0)?'cave_void':'cave_floor';
+ if(!regions)return denTile(tx,ty);
  const cx=Math.floor(tx/tilesPerRegion),cy=Math.floor(ty/tilesPerRegion);
  return regions.get(`${cx}:${cy}`)?.world.terrain[(ty-cy*tilesPerRegion)*tilesPerRegion+tx-cx*tilesPerRegion];
 }
 
 const roomFloor=tile=>tile&&!tile.endsWith('_void');
 
-function realmBitmap(t,room,palette,twilight){
+function realmBitmap(t,room,palette,twilight,geometry){
+ const {tileX,tileY,bitmapWidth,bitmapHeight}=geometry;
  if(!maps.has(t))maps.set(t,new Map());
  const key=twilight?`twilight:${room}`:room;
  const byRoom=maps.get(t),cached=byRoom.get(key),regions=roomRegions(t,room);
- if(cached&&[...regions].every(([key,region])=>region===cached.regions.get(key)))return cached;
+ if(cached&&(regions===COTTAGE||regions===VAULTS||!regions||[...regions].every(([key,region])=>region===cached.regions.get(key))))return cached;
  const bitmap=document.createElement('canvas');bitmap.width=bitmapWidth;bitmap.height=bitmapHeight;
  const pen=bitmap.getContext('2d'),tiles=[];
  for(let y=0;y<bitmapHeight;y++){
@@ -55,6 +75,7 @@ function realmBitmap(t,room,palette,twilight){
   let ink=tile?palette.void:palette.back;
   if(floor){
    if(tile==='water')ink=palette.water;
+   else if(tile==='bridge'&&room===DEN)ink=twilight?palette.path:'#ad9063';
    else if(tile==='shallow')ink=palette.shallow;
    else ink=north?palette.floor:palette.edge;
   }else if(tile&&adjacent)ink=palette.rock;
@@ -66,11 +87,13 @@ function realmBitmap(t,room,palette,twilight){
 export function drawWildLandsRealmMap(renderer,g,w,h){
  const t=g.trainTest,room=t.design.activeRoom,normal=palettes[room],twilight=t.activeTwilightReality===true;
  if(!normal)return false;
+ const geometry=room===COTTAGE?cottageGeometry:room===VAULTS?vaultGeometry:room===DEN?silkfall:standard;
+ const {left,top,width,height,tileX,tileY,bitmapWidth,bitmapHeight}=geometry;
  const palette=twilight?twilightPalette:normal;
  const showClock=g.phase==='play',finalClock=showClock&&t.finalGame;
- const mw=Math.min(renderer.splitChild?74:116,Math.round(w*.26)),mh=mw*height/width;
+ const mw=Math.min(renderer.splitChild?74:116,Math.round(w*.26),room===DEN?h*.42*width/height:Infinity),mh=mw*height/width;
  const {x,y}=placePlayMap(renderer,w,h,mw,mh,{above:17,below:finalClock?FINAL_CLOCK_SPACE+MAP_LABEL_SPACE:23});
- const ctx=renderer.ctx,{bitmap,regions}=realmBitmap(t,room,palette,twilight);
+ const ctx=renderer.ctx,{bitmap,regions}=realmBitmap(t,room,palette,twilight,geometry);
  const scale=mw/width,mapX=wx=>x+(wx-left)*scale,mapY=wy=>y+(wy-top)*scale;
  registerPlayMap(renderer,{x,y,w:mw,h:mh},{left,top,width,height},
   {room,contains:(wx,wy)=>!!roomFloor(roomTile(regions,Math.floor(wx/tileSize),Math.floor(wy/tileSize)))});
@@ -81,10 +104,12 @@ export function drawWildLandsRealmMap(renderer,g,w,h){
  ctx.beginPath();ctx.rect(x,y,mw,mh);ctx.clip();ctx.imageSmoothingEnabled=false;
  ctx.drawImage(bitmap,mapX(tileX*tileSize),mapY(tileY*tileSize),bitmapWidth*tileSize*scale,bitmapHeight*tileSize*scale);
  const party=g.players.filter(p=>!p.room).map(p=>({p,x:mapX(p.x),y:mapY(p.y)}));
- const exitX=mapX(WILD_LANDS_EXIT.x),exitY=mapY(WILD_LANDS_EXIT.y);
+ for(const exit of room===COTTAGE?[threshold]:room===VAULTS?stairs:[WILD_LANDS_EXIT]){
+ const exitX=mapX(exit.x),exitY=mapY(exit.y);
  const offset=party.some(p=>Math.hypot(p.x-exitX,p.y-exitY)<9)?9:0;
  if(offset){ctx.fillStyle=palette.lip;ctx.fillRect(exitX-offset,Math.round(exitY),offset+1,1);}
- drawMinimapTransitionIcon(ctx,exitX-offset,exitY,'portal',1,twilight);
+ drawMinimapTransitionIcon(ctx,exitX-offset,exitY,room===VAULTS||room===COTTAGE?'door':'portal',room===VAULTS||room===COTTAGE?.65:1,twilight);
+ }
  for(const marker of party.reverse())drawMinimapPlayer(ctx,marker.x,marker.y,marker.p,renderer.splitChild?.8:1);
  const fallen=fallenBoardRoller(g),marker=party.find(marker=>marker.p===fallen);
  if(marker)drawMinimapTurnPulse(ctx,marker.x,marker.y,fallen,t.time);

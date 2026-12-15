@@ -9,7 +9,7 @@ const steel = ['#263839','#4b6467','#8aa49e','#cddcbd'];
 const clay = ['#55392c','#895a44','#bd805b','#dfa97d'];
 const foliage = ['#293e31','#486340','#6b8853','#9eab6a'];
 const books = [rose,blue,green,brass,linen];
-export const houseFurnitureKinds = new Set(['chair','table','bench','desk','sofa','bed','bookcase','piano','dresser',
+export const houseFurnitureKinds = new Set(['toilet','shower','porch_post','chair','table','bench','desk','sofa','bed','bookcase','piano','dresser',
   'counter','sink','stove','chest','rug','plant','lamp','ceiling_light','mailbox','garage_button','wrapped_gift']);
 
 export function houseSinkGeometry(w,d){
@@ -91,6 +91,37 @@ export function houseFurnitureModel(kind,w,d,opened,rugPattern=0){
   }
 
   switch(kind){
+    case 'porch_post':
+      box(0,0,w,d,0,6,frame);
+      box(3,3,w-6,d-6,6,32,wood);
+      box(0,0,w,d,38,5,wood);
+      break;
+    case 'toilet': {
+      const china=['#52636b','#94abae','#d9e4d9','#fffcec'];
+      // Rear cistern, chrome lever and a stepped porcelain foot and seat.
+      box(2,1,w-4,9,0,25,china);
+      box(1,0,w-2,11,25,3,china);
+      box(w-7,8,5,4,21,2,brass);
+      oval(w/2,d*.58,w*.33,d*.29,0,3,china);
+      oval(w/2,d*.54,w*.25,d*.21,3,6,china);
+      oval(w/2,d*.6,w*.39,d*.32,9,4,china);
+      oval(w/2,d*.6,w*.46,d*.36,13,3,china);
+      oval(w/2,d*.6,w*.32,d*.24,16,1,steel);
+      oval(w/2,d*.6,w*.24,d*.18,17,1,blue);
+      break;
+    }
+    case 'shower':
+      box(0,0,w,d,0,4,steel);
+      box(4,4,w-8,d-8,4,1,linen);
+      for(let i=8;i<w-8;i+=12)pixel(5,i,4,1,d-8,linen[1]);
+      for(let i=8;i<d-8;i+=12)pixel(5,4,i,w-8,1,linen[1]);
+      oval(w/2,d/2,5,5,6,1,steel);
+      for(const y of [0,d-4])box(0,y,w,4,4,10,steel);
+      box(w-5,0,5,d,4,10,steel);
+      box(w-10,d/2-2,4,4,5,32,steel);
+      box(w-25,d/2-2,18,4,36,3,steel);
+      oval(w-26,d/2,7,6,33,5,steel);
+      break;
     case 'table':
     case 'bench':
     case 'desk': {

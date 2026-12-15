@@ -1,3 +1,4 @@
+import {mysteries} from './scooby-case-stories.mjs';
 import {SCOOBY_CASES,scoobyCase} from './scooby-case-layout.mjs';
 import {SCOOBY_PAW_LAYOUT,scoobyPawContains} from './scooby-paw-layout.mjs';
 import {activeScoobyPet,callScoobyToPoint,SCOOBY_SNACK,scoobyArrivalPoint} from './scooby-pet.mjs';
@@ -11,29 +12,11 @@ import {MYSTERY_MACHINE_KEY as keys} from './mystery-machine-items.mjs';
 const hub=SCOOBY_PAW_LAYOUT,sniffRequests=new WeakMap();
 const ids=Object.keys(SCOOBY_CASES),distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const floor=g=>g.trainTest?.design?.activeRoom;
-const thresholds=[
- {title:'The Midnight Knight',kind:'skeleton',hp:102,damage:10,speed:68,culprit:'The night curator',snacks:2,
-  briefing:'An exhibit is walking around after closing, and the museum’s visiting historian has vanished. See what changed before the lights went out.',
-  clues:{plate:'Someone replaced the keeper’s name on the placard. The back mentions a second exhibition copy.',grease:'Fresh grease runs along the pedestal track. The supposed apparition uses the service rail.',thread:'This stiff thread comes from a padded costume. It matches the cloth caught in the dressing room.'},
-  theory:'The knight is a costume, and the pedestal moves the exhibit behind the scenes. We can catch the operator at the rail switch.',
-  trap:'Trip the pedestal switch',reveal:'The night curator was switching the originals for copies and locked the historian in the records room. Fred found the key in the armor.'},
- {title:'The Fog Harbor Diver',kind:'skeleton_wizard',hp:138,damage:12,speed:64,culprit:'The dock superintendent',snacks:3,
-  briefing:'A glowing diver has scared the night crews off the wharf. Three shipments disappeared with nobody watching the water.',
-  clues:{manifest:'The manifest shows a small skiff taking delivery after the dock was supposed to close.',hose:'The hose was cut to a walking length. A suit used in deep water would need the rest of it.',brass:'The valve is warm and smells like the dock’s lamp fuel. It feeds the green light in the helmet.'},
-  theory:'The diver is hauling crates from the sheltered slip. Shut the winch and the gang can cut off the route down the dock.',
-  trap:'Lock the salvage winch',reveal:'The dock superintendent had been moving stolen cargo under cover of the fog. Daphne signaled the harbor patrol once the helmet came off.'},
- {title:'The Gullwatch Phantom',kind:'ghost',hp:172,damage:15,speed:78,culprit:'The keeper’s illusionist',snacks:4,
-  briefing:'A white figure moves through the keep just before the lanterns go out. A hidden chamber is said to open under the stage.',
-  clues:{wire:'A thin wire crosses the arch and runs directly to the catwalk. The figure had a route to disappear through.',lens:'The lantern lens is beveled to throw a second image across the stone wall.',mask:'The mask is marked with stage chalk. The chalk lines on the floor put the performer behind the false wall.'},
-  theory:'Mirrors make the image go through a wall. The real performer has to come out by the stage if we reverse that beam.',
-  trap:'Turn the stage mirror',reveal:'The keeper’s illusionist wanted the chamber to himself. Scooby found the real latch, and the records can finally leave the island.'},
-];
-
 const progress=p=>p?.npcQuests?.scoobyTunnel;
 const ownedProgress=p=>(p.npcQuests??={}).scoobyTunnel??={attuned:false,cases:{}};
 const entry=(p,id)=>progress(p)?.cases?.[id];
 const ensureEntry=(p,id)=>ownedProgress(p).cases[id]??={clues:[],stage:'briefing',claimed:false};
-const hasFinished=(p,id)=>entry(p,id)?.stage==='solved';
+const hasFinished=(p,id)=>entry(p,id)?.stage==='solved'||entry(p,id)?.claimed===true;
 const available=(p,index)=>index===0||hasFinished(p,ids[index-1]);
 const validScooby=p=>{
  const pet=activeScoobyPet(p);
@@ -50,7 +33,7 @@ export function scoobyPawVisualState(g){
  return {pawActive,open:ids.map((id,index)=>owners.some(p=>progress(p)?.attuned&&available(p,index)))};
 }
 
-const episode=room=>thresholds[ids.indexOf(room.id)];
+const episode=room=>mysteries[room.theme];
 const leader=(g,room)=>g.players.find(p=>p.scoobyCaseLeader===room.id)||g.players[0];
 const sceneStage=(g,room)=>entry(leader(g,room),room.id);
 const close={label:'Step away',action:'close'};
@@ -108,6 +91,12 @@ function nearestHub(p){
 function nearestCase(p,room,stage){
  const targets=[{id:'return',...room.exit},{id:'trap',...room.trap},...Object.entries(room.friends).map(([id,point])=>({id,...point}))];
  if(stage?.stage==='search')targets.push(...room.clues.filter(clue=>!stage.clues.includes(clue.id)).map(clue=>({...clue,id:'clue:'+clue.id})));
+ if(stage?.stage==='chase'&&room.theme!=='museum'){
+  const [next]=episode(room).steps[stage.cue??0];
+  for(const clue of room.clues){
+   if(room.theme==='keep'||clue.id===next)targets.push({...clue,id:'cue:'+clue.id});
+  }
+ }
  return targets.map(target=>({...target,distance:distance(p,target)})).sort((a,b)=>a.distance-b.distance).find(target=>target.distance<=42);
 }
 
@@ -124,6 +113,7 @@ export function scoobyTunnelPrompt(g,p){
  const stage=sceneStage(g,room),target=nearestCase(p,room,stage);
  if(!target)return '';
  if(target.id==='return')return 'RETURN TO THE PAW CHAMBER';
+ if(target.id.startsWith('cue:'))return room.theme==='keep'?'PLAY CUE · '+target.name.toUpperCase():episode(room).steps[stage.cue??0][1].split(' · ')[0].toUpperCase();
  if(target.id.startsWith('clue:'))return target.id===`clue:${room.clues.at(-1).id}`?
   `ASK SCOOBY TO SNIFF ${target.name.toUpperCase()}`:`EXAMINE ${target.name.toUpperCase()}`;
  if(target.id==='trap')return stage?.stage==='reveal'?'UNMASK THE COSTUME':stage?.stage==='ready'?episode(room).trap.toUpperCase():'';
@@ -186,8 +176,21 @@ export function interactScoobyTunnel(g,p){
  if(!target)return false;
  if(target.id==='return'){
   if(moveParty(g,p,hub.room,hub.returnStand.world)){
+   sniffRequests.delete(owner);
    for(const player of g.players)delete player.scoobyCaseLeader;
    g.persist?.();
+  }
+  return true;
+ }
+ if(target.id.startsWith('cue:')){
+  const steps=episode(room).steps,index=stage.cue??0;
+  if(target.id!=='cue:'+steps[index][0]){
+   say(g,p,'The curtain sticks! Try again. '+steps[index][1]);return true;
+  }
+  if(index+1===steps.length)catchCostume(g,room,stage);
+  else{
+   stage.cue=index+1;
+   say(g,p,steps[stage.cue][1]);g.persist?.();
   }
   return true;
  }
@@ -207,7 +210,7 @@ export function interactScoobyTunnel(g,p){
   addClue(g,p,room,stage,id);return true;
  }
  if(target.id==='trap'){
-  if(stage.stage==='ready'){stage.stage='chase';say(g,p,`${episode(room).title} is here. Keep Scooby close!`);g.persist?.();return true;}
+  if(stage.stage==='ready'){stage.stage='chase';stage.cue=0;say(g,p,episode(room).steps[0][1]);g.persist?.();return true;}
   if(stage.stage==='reveal'){finishCase(g,p,room);return true;}
   return false;
  }
@@ -219,19 +222,46 @@ export function scoobyMysteryDialogue(g,p){
  const room=scoobyCase(floor(g)),id=p.ui?.scoobyMystery;
  if(!room||!room.friends[id])return {choices:[close]};
  const stage=sceneStage(g,room),caseData=episode(room),npc=roomNpc(room,id),choices=[];
- let text;
- if(id==='fred'){
-  text=stage.stage==='solved'?caseData.reveal:stage.stage==='theory'?'Velma found the trick. Let’s set the trap together.':caseData.briefing;
-  if(stage.stage==='briefing')choices.push({label:'Start the investigation',action:'briefing'});
-  if(stage.stage==='theory')choices.push({label:'Plan the trap',action:'prepare'});
-  if(stage.stage==='solved'&&entry(p,room.id)?.claimed===false)choices.push({label:'Collect your case reward',action:'reward'});
+ const {stage:phase,clues}=stage,complete=clues.length===room.clues.length;
+ const missing=room.clues.findIndex(c=>!clues.includes(c.id));
+ let text=caseData.briefing,title=room.name;
+ if(phase==='solved'){
+  text=caseData.reveal;
+  if(id==='fred'&&entry(p,room.id)?.claimed===false)choices.push({label:'Collect your case reward',action:'reward'});
+  if(id==='fred'&&p===leader(g,room)&&stage.claimed&&!g.players.some(q=>entry(q,room.id)?.stage==='solved'&&!entry(q,room.id).claimed)){
+   choices.push({label:'Replay case · No repeat prizes',action:'replay'});
+  }
+ }else if(phase==='reveal')text=caseData.caught+' Go back to the trap to unmask the culprit.';
+ else if(phase==='chase'||phase==='ready')text=caseData.plan;
+ else if(id==='fred'){
+  if(phase==='briefing')choices.push({label:'Start the investigation',action:'briefing'});
+  if(phase==='search')text=complete?'Take the evidence to Velma.':caseData.briefing;
+  if(phase==='theory'){
+   text=caseData.plan;
+   choices.push({label:'Set the trap',action:'prepare'});
+  }
  }else if(id==='velma'){
-  text=stage.clues.length===3?caseData.theory:`We have ${stage.clues.length} of three clues. Look around the side rooms, then bring Scooby back here.`;
-  if(stage.stage==='search'&&stage.clues.length===3)choices.push({label:'Put the clues together',action:'deduce'});
+  if(phase==='search'){
+   const note=p.ui.note;
+   if(clues.includes(note)){
+    title=room.clues.find(c=>c.id===note).name;
+    text=caseData.clues[note];
+    choices.push({label:'Back to the case',action:'back'});
+   }else if(p.ui.node==='question'&&complete){
+    text=p.ui.feedback||caseData.question;
+    caseData.options.forEach(([label,reason],i)=>choices.push({label,action:reason?'retry:'+i:'deduce'}));
+    choices.push({label:'Review evidence',action:'back'});
+   }else{
+    text=complete?caseData.question:'I’ll keep your notes here. Ask Daphne where to look next.';
+    if(complete)choices.push({label:'Test a theory',action:'question'});
+    for(const key of clues)choices.push({label:room.clues.find(c=>c.id===key).name,action:'note:'+key});
+   }
+  }else text=phase==='theory'?caseData.theory:'Talk to Fred first. We need the facts before we start guessing.';
  }else if(id==='daphne'){
-  text=stage.stage==='ready'?`I checked the way around. When you get there, ${caseData.trap.toLowerCase()}.`:'I’ll cover this side. Look for something recently moved, repaired, or hidden in plain sight.';
- }else text='Like, let Scoob take a sniff when you find something suspicious. The portal behind me leads back whenever you need it.';
- return {npc,title:room.name,text:p.ui.notice||text,choices:[...choices,close]};
+  text=missing<0?caseData.theory:caseData.hints[missing];
+  if(phase==='search'&&complete)text='All three pieces are here. Take them to Velma.';
+ }else text=caseData.witness;
+ return {npc,title,text,choices:[...choices,close]};
 }
 
 export function scoobyMysteryAction(g,p,action){
@@ -245,11 +275,47 @@ export function scoobyMysteryAction(g,p,action){
  if(!choices.some(choice=>choice.action===action))return true;
  const stage=sceneStage(g,room);
  if(action==='close'){p.ui=null;p.consumeInput=true;return true;}
+ if(action==='question'||action==='back'||action.startsWith('note:')||action.startsWith('retry:')){
+  const retry=action.startsWith('retry:');
+  ui.node=retry?'question':action;
+  ui.note=action.startsWith('note:')?action.slice(5):null;
+  ui.feedback=retry?episode(room).options[Number(action.slice(6))][1]:null;
+  ui.index=0;g.uiRevision=(g.uiRevision||0)+1;return true;
+ }
  if(action==='briefing'){stage.stage='search';say(g,p,'Find three clues and show them to Velma.');}
- if(action==='deduce'){stage.stage='theory';say(g,p,'Talk to Fred to set a trap.');}
+ if(action==='deduce'){stage.stage='theory';say(g,p,episode(room).theory);}
  if(action==='prepare'){stage.stage='ready';say(g,p,`${episode(room).trap} to start the chase.`);}
- if(action==='reward'){claimCaseReward(g,p,room);return true;}
+ if(action==='reward'){
+  if(claimCaseReward(g,p,room))ui.index=scoobyMysteryDialogue(g,p).choices.length-1;
+  return true;
+ }
+ if(action==='replay'){
+  stage.stage='briefing';stage.clues=[];delete stage.cue;
+  sniffRequests.delete(p);
+  ui.index=0;ui.notice='';g.uiRevision=(g.uiRevision||0)+1;g.persist?.();return true;
+ }
  p.ui=null;p.consumeInput=true;g.persist?.();return true;
+}
+
+function clearChase(g,room){
+ const foe=g.enemies.find(enemy=>enemy.scoobyCaseBoss===room.id);
+ if(!foe)return;
+ g.enemies=g.enemies.filter(enemy=>enemy!==foe);
+ g.arrows=g.arrows.filter(shot=>shot.owner!==foe.id);
+}
+
+// Only the live scene plays the catch. A restored reveal starts at rest.
+const caughtAt=new WeakMap();
+export function caseCatchProgress(g,state){
+ const start=state&&caughtAt.get(state);
+ return start==null?1:Math.max(0,Math.min(1,(g.trainTest.time-start)/.85));
+}
+
+function catchCostume(g,room,stage){
+ clearChase(g,room);
+ caughtAt.set(stage,g.trainTest.time);
+ stage.stage='reveal';delete stage.cue;
+ say(g,null,episode(room).caught);g.persist?.();
 }
 
 export function tickScoobyTunnel(g){
@@ -272,9 +338,8 @@ export function tickScoobyTunnel(g){
  }
  if(stage?.stage!=='chase')return;
  const existing=g.enemies.find(enemy=>enemy.scoobyCaseBoss===room.id);
- if(existing?.hp<=0){
-  stage.stage='reveal';g.enemies=g.enemies.filter(enemy=>enemy!==existing);
-  say(g,null,'The costume is caught. Return to the trap and unmask it.');g.persist?.();return;
+ if(existing&&(existing.hp<=0||(room.theme==='museum'&&distance(existing,room.clues[0])<48))){
+  catchCostume(g,room,stage);return;
  }
  if(existing)return;
  const data=episode(room),origin=room.trap;
@@ -290,8 +355,7 @@ export function scoobyCaseKnockout(g,p){
  const stage=sceneStage(g,room);
  if(stage?.stage==='chase'){
   stage.stage='ready';
-  const foe=g.enemies.find(enemy=>enemy.scoobyCaseBoss===room.id);
-  if(foe){g.enemies=g.enemies.filter(enemy=>enemy!==foe);g.arrows=g.arrows.filter(shot=>shot.owner!==foe.id);}
+  delete stage.cue;clearChase(g,room);
  }
  p.hp=Math.max(1,Math.ceil((p.maxHp||100)*.3));
  const [arrival]=planWildGroundArrivals(g,room.id,room.arrival,[p],80)||[room.arrival];
@@ -304,10 +368,14 @@ export function drawScoobyCaseStatus(ctx,g,w,h){
  const room=scoobyCase(floor(g));
  if(!room)return;
  const stage=sceneStage(g,room);
- const text={briefing:'Find Fred',search:`Find the clues · ${stage?.clues.length??0}/3`,theory:'Talk to Fred',ready:episode(room).trap,
-  chase:episode(room).title,reveal:'Unmask the costume',solved:'Mystery solved'}[stage?.stage]??'Find Fred';
+ const data=episode(room);
+ const text={briefing:'Find Fred · west',search:stage?.clues.length===3?'Take the evidence to Velma · west':
+  `Evidence ${stage?.clues.length??0}/3 · Daphne has leads`,theory:'Plan the trap with Fred · west',
+  ready:data.trap+(room.theme==='harbor'?' · NE':' · N'),chase:data.steps[stage?.cue??0]?.[1],
+  reveal:'Return to the trap · Unmask',solved:g.players.some(p=>entry(p,room.id)?.claimed===false)?'Collect your reward from Fred':'Case closed · Exit south'}[stage?.stage]??'Find Fred';
  ctx.save();ctx.textAlign='center';ctx.font='650 10px system-ui';
  const width=Math.min(w-16,ctx.measureText(text).width+23);
- ctx.fillStyle='#182422ee';ctx.fillRect((w-width)/2,32,width,18);
- ctx.fillStyle='#ffdfa1';ctx.fillText(text,w/2,44,width-10);ctx.restore();
+ const left=w>width*2+32?(room.theme==='harbor'?w-width-12:12):(w-width)/2;
+ ctx.fillStyle='#182422ee';ctx.fillRect(left,32,width,18);
+ ctx.fillStyle='#ffdfa1';ctx.fillText(text,left+width/2,44,width-10);ctx.restore();
 }

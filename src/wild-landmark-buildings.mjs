@@ -107,6 +107,7 @@ export function wildBuildingSubjects(d,bounds=null,revision=0){
  const subjects=[];
  for(const h of wildLandmarkBuildings(d)){
   if(!bounds||buildingInView(h,bounds,revision))for(const asset of [...h.walls,...h.doors,...h.furniture.filter(f=>h.temple?f.rainPart!=='stair':f.kind!=='rug'&&!f.ground)]){
+   if(asset.kind==='floo-hearth')continue;
    if(isVerticalHouseFence(asset)){
     for(const band of houseFenceBands(asset))subjects.push({wildBuildingAsset:asset,fenceBand:band,depth:band.depth,x:asset.x+asset.w/2,y:band.depth});
     continue;
@@ -119,7 +120,7 @@ export function wildBuildingSubjects(d,bounds=null,revision=0){
   for(const vehicle of h.vehicles)subjects.push({wildBuildingAsset:vehicle,wildBuildingVehicle:true,x:vehicle.x,y:vehicle.y,depth:vehicle.y});
   const ball=backyardBall(h);
   if(ball)subjects.push({wildBuildingAsset:ball,x:ball.x,y:ball.y,depth:ball.y+4});
-  if(h.hearth){const {x,y}=h.hearth;subjects.push({wildBuildingAsset:{kind:'floo-hearth'},x,y,depth:y-16});}
+  if(h.hearth&&!h.hearth.destroyed){const {x,y}=h.hearth;subjects.push({wildBuildingAsset:{kind:'floo-hearth'},x,y,depth:y-16});}
  }
  const board=wildHomesteadDivingBoard(d);
  if(board)subjects.push({wildBuildingAsset:board,x:(board.baseX+board.tipX)/2,y:board.y,depth:board.y-board.halfWidth-1});
@@ -169,7 +170,7 @@ export function drawWildHomesteadDetails(c,g,visible,lightPass=false){
  const d=g.trainTest?.design;if(d?.activeRoom)return;
  const home=wildHomestead(d);if(!home||!visible(WILD_HOMESTEAD,930))return;
  const view={house:home,players:g.players,sky:g.sky,time:g.time};
- if(!lightPass){drawHouseAppliances(c,view,false);drawHouseRoof(c,view,visible,false);return;}
+ if(!lightPass){drawHouseAppliances(c,view,false);if(!g.liveEditView?.mapZoom)drawHouseRoof(c,view,visible,false);return;}
  const occupied=home.floors.some(f=>g.players.some(p=>!p.room&&p.hp>0&&p.x>=f.x&&p.x<=f.x+f.w&&p.y>=f.y&&p.y<=f.y+f.h));
  if(occupied){
   for(const light of houseLightSources(view)){
@@ -181,5 +182,5 @@ export function drawWildHomesteadDetails(c,g,visible,lightPass=false){
   }
 
  }
- drawHouseRoofLights(c,view,visible);
+ if(!g.liveEditView?.mapZoom)drawHouseRoofLights(c,view,visible);
 }

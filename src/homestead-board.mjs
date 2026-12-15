@@ -108,12 +108,22 @@ function trimTurn(g,s){
  }
 }
 
+const turnWarnings=new WeakMap();
+function wrongTurn(s,p){
+ const owner=s.roll?.playerId??whoseTurn(s)?.id;
+ return owner!=null?owner!==p.id:!s.locked&&s.turnOrder.includes(p.id);
+}
+function warnTurn(g,p){
+ turnWarnings.set(p,g.trainTest.time+2);
+ g.message?.("It's not your turn.");
+}
 export function homesteadBoardPrompt(g,p){
  if(!access(g,p))return '';
  const s=g.trainTest.homesteadBoard;
  if(onCourt(g.trainTest))return 'READ THE RULES · PLAY WILDBOUND';
  if(!s||!s.roll&&!s.portal&&restartable(g,s))return 'PLAY WILDBOUND';
  if(s.finale)return 'HOLD E / Y · CALL WILDBOUND';
+ if(turnWarnings.get(p)>g.trainTest.time&&wrongTurn(s,p))return "It's not your turn.";
  if(s.portal)return '';
  if(s.follow)return '';
  if(s.roll)return 'WILDBOUND · DICE ROLLING';
@@ -169,7 +179,11 @@ export function interactHomesteadBoard(g,p){
  if(onCourt(g.trainTest))return invitePlayers(g,p);
  const t=g.trainTest;
  let s=t.homesteadBoard;
- if(s?.finale||s?.roll||s?.portal||s?.follow)return true;
+ if(s?.finale||s?.portal||s?.follow)return true;
+ if(s?.roll){
+  if(wrongTurn(s,p))warnTurn(g,p);
+  return true;
+ }
  const fallen=fallenBoardRoller(g);
  if(fallen){g.message?.(waitingFor(fallen));return true;}
  if(!s||restartable(g,s))s=t.homesteadBoard={...initialize(g),encounter:s?.encounter,quests:s?.quests,cardHistory:s?.cardHistory};
@@ -181,13 +195,11 @@ export function interactHomesteadBoard(g,p){
  if(!s.pawns.some(q=>q.id===p.id))s.pawns.push(...pawns(g).filter(q=>q.id===p.id));
  if(s.locked&&!s.turnOrder.includes(p.id))s.turnOrder.push(p.id);
  trimTurn(g,s);
+ if(wrongTurn(s,p)){warnTurn(g,p);return true;}
  const view=nativeView(g,s),pawn=s.pawns.find(q=>q.id===p.id);
  if(view.hitTable(pawn)){
 
   s.event=null;view.event=null;sync(s,view);g.persist?.();
- }else if(!s.roll&&!s.portal&&s.rollCooldown<=0){
-  const owner=whoseTurn(s);
-  g.message?.(owner?`It’s ${owner.name}’s turn at the Wildbound board.`:`${p.name} has already rolled this round.`);
  }
  return true;
 }
@@ -219,8 +231,8 @@ function resolveLanding(g,s,view){
  const final=g.trainTest.finalGame;
  const travel=wildBoardPortal.travelTotals.includes(r.total);
  const openingLion=final&&!final.lionDrawn;
- const lionCard=openingLion&&{id:'piano-lion',site:'home',name:'The Lion by the Keys',mode:'defeat',actors:['lion'],
-  verse:'One low chord shakes the room. A golden mane appears beside the piano.',steps:['Face the lion in the board room.']};
+ const lionCard=openingLion&&{id:'piano-lion',site:'home',name:'The Lion on the Keys',mode:'defeat',actors:['lion'],
+  verse:'A golden mane stirs on the keys.\nBring the lion to its knees.',steps:['Defeat the lion.']};
  let card=openingLion&&!travel?lionCard:travel&&s.forecast&&boardSites[s.forecast.site]?s.forecast:drawWildBoardCard(g,s,travel);
  if(travel&&final&&!final.opened)card=structuredClone(firstHunt);
  if(openingLion){
@@ -250,6 +262,10 @@ function resolveLanding(g,s,view){
   view.event.name=lionCard.name;
   view.event.verse=lionCard.verse;
   view.event.tip='Lion at home · '+card.steps[0];
+ }
+ if(travel&&destination&&[5,8].includes(r.total)){
+  const roll=r.total===5?'a five':'an eight';
+  view.event.verse=`You rolled ${roll}. Face the trial beyond the gate.\nReturn to the board before it’s too late.`;
  }
  if(!travel){r.homeCard={card,home,playerId:p.id};return;}
  if(!destination){view.event.destination=null;view.event.tip='Travel blocked · '+site.name;return;}

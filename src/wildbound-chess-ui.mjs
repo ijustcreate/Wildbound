@@ -556,14 +556,32 @@ function controller(state, pad, previous, mapping) {
   }
 }
 
-export function openWildboundChess(world, hero) {
+export function chessTablePartner(world, dialog, device) {
+  const state = activeChess;
+  return !!state?.table && state.world === world && state.dialog === dialog && dialog.open &&
+    state.hero.device !== device && !state.offer && !state.match &&
+    world.players.some(p => p.device === device && p.hp > 0 && !p.spectator);
+}
+
+export function useChessTable(world, hero, table) {
+  const state = activeChess;
+  if (!state?.dialog.open) return openWildboundChess(world,hero,table);
+  if (state.table !== table || !chessTablePartner(world,state.dialog,hero.device)) return false;
+  const offer = requestLocalChess(world,state.hero,hero);
+  if (!offer) return false;
+  setOffer(state,offer,hero);
+  state.inviteText.textContent = `Play chess together? ${state.hero.name} plays White. ${hero.name} plays Black.`;
+  return true;
+}
+
+export function openWildboundChess(world, hero, table=null) {
   if (typeof document === 'undefined' || !hero || hero.device?.startsWith('net:') || document.querySelector('dialog[open]')) return false;
   const dialog = create('dialog', 'wildbound-chess wb-chess-popup');
   dialog.id = 'wildbound-chess';
   dialog.dataset.ownerDevice = hero.device;
   dialog.setAttribute('aria-labelledby', 'wildbound-chess-title');
   const game = new WildboundChess(hero.field?.wildboundChess);
-  const state = {dialog, game, world, hero, room:expeditionRoom(world,hero), focus: chessIndex('e2'), selected: null, hints: new Map(), request: 0,
+  const state = {dialog, game, world, hero, table, room:expeditionRoom(world,hero), focus: chessIndex('e2'), selected: null, hints: new Map(), request: 0,
     showThreats:hero.field?.wildboundChessShowThreats === true,
     angle:0, detent:0,
     branched: game.cursor < game.moves.length, controller: hero.device?.startsWith('pad:')};
@@ -696,7 +714,7 @@ export function openWildboundChess(world, hero) {
   }));
   const help = create('p','wb-chess-help');
   const arrows = {ArrowLeft: [-1,0], ArrowRight: [1,0], ArrowUp: [0,-1], ArrowDown: [0,1]};
-  const isOtherDevice = () => (state.match || state.offer) && dialog.dataset.ownerDevice !== 'keyboard' && !state.routingController;
+  const isOtherDevice = () => (table || state.match || state.offer) && dialog.dataset.ownerDevice !== 'keyboard' && !state.routingController;
   for (const input of ['keydown','click','pointerdown','cancel']) dialog.addEventListener(input,event=>{
     if(isOtherDevice()) { event.preventDefault(); event.stopImmediatePropagation(); }
   },true);
@@ -760,7 +778,7 @@ export function openWildboundChess(world, hero) {
   };
   refreshChessOwner(state);
   dialog.stepWildboundChessController = (pad, previous, mapping) => {
-    if ((state.match||state.offer)&&dialog.dataset.ownerDevice!==`pad:${pad.index}`) return;
+    if ((table||state.match||state.offer)&&dialog.dataset.ownerDevice!==`pad:${pad.index}`) return;
     state.routingController=true;
     try { controller(state,pad,previous,mapping); }
     finally { state.routingController=false; }

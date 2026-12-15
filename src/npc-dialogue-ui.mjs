@@ -97,6 +97,24 @@ export function npcDialoguePanel(panel, g, p, button) {
     if (reward) card.append(el('small', `Reward: ${reward}`, 'npc-dialogue-reward'));
     body.append(card);
   }
+  if(view?.crystals){
+    const row=el('div','');
+    row.setAttribute('role','group');row.setAttribute('aria-label','Crystal color');
+    row.style.cssText='display:flex;gap:6px;flex-wrap:wrap;margin:6px 0';
+    for(const [index,[name,color]] of Object.entries(view.crystals).entries()){
+      const active=index===u.color;
+      const swatch=button('', 'crystal-'+name,()=>{
+        if(p.ui===u&&u.forge)npcDialogueAction(g,p,'crystal:'+name);
+      });
+      swatch.type='button';swatch.title=name;swatch.setAttribute('aria-label',name);
+      swatch.setAttribute('aria-pressed',String(active));
+      swatch.style.cssText='width:26px;min-width:26px;height:26px;min-height:26px;padding:0;margin:1px;'+
+        'border-radius:50%;background:'+color+';border:2px solid '+(name==='Black'?'#bc88ff':'#312335')+
+        (active?';outline:2px solid #ffce6e;outline-offset:1px':'');
+      row.append(swatch);
+    }
+    body.append(row);
+  }
   const choices = el('nav', '', 'npc-dialogue-choices');
   choices.setAttribute('aria-label', invite?'Floo invitation response':u.flooHearth?'Floo destinations':'Conversation choices');
   const node = u.node;
@@ -114,6 +132,11 @@ export function npcDialoguePanel(panel, g, p, button) {
     b.setAttribute('aria-current', String(selected));
     b.append(el('span', selected ? '›' : `${index + 1}`, 'npc-dialogue-choice-key'),
       el('strong', choice.label));
+    if(choice.swatch){
+      const chip=el('span','');
+      chip.style.cssText='display:inline-block;width:3em;height:7px;border-radius:5px;background:'+choice.swatch+';box-shadow:0 0 0 2px '+(choice.swatch==='#090611'?'#bc88ff':'#eee');
+      b.lastChild.append(' ',chip);
+    }
     if (choice.detail) b.append(el('small', choice.detail, 'npc-dialogue-choice-detail'));
     if (choice.disabled) b.append(el('small', 'Unavailable', 'npc-dialogue-choice-detail'));
     choices.append(b);

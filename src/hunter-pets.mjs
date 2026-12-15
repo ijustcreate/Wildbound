@@ -16,7 +16,7 @@ import {recallCompanion,tickPetRoster} from './pet-roster.mjs';
 
 export const TAMABLE_KINDS=['lion','wolf','bat','panther','tiger'];
 export const ADOPTABLE_SPIDER_KINDS=['spider','tarantula','jumping_spider'];
-const petKinds=new Set([...TAMABLE_KINDS,...ADOPTABLE_SPIDER_KINDS,'great_owl','graveyard_cat']);
+const petKinds=new Set([...TAMABLE_KINDS,...ADOPTABLE_SPIDER_KINDS,'great_owl','graveyard_cat','beholder']);
 export const playerHunterPets=p=>[p.hunterPet,p.ritualPet,activeScoobyPet(p)].filter(Boolean);
 export const hunterPets=g=>g.players.filter(p=>!p.room).flatMap(playerHunterPets);
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -171,7 +171,7 @@ function placeNearOwner(g,p,pet){
   return;
  }
  for(let n=0;n<16;n++){const a=n*Math.PI/8,x=p.x+Math.cos(a)*35,y=p.y+Math.sin(a)*35;
-  if(!g.blocked(x,y,8,pet.kind==='bat'||!!pet.owlVariant,false,false,collisionOffset(g,pet))){pet.x=x;pet.y=y;return;}}
+  if(!g.blocked(x,y,8,pet.kind==='bat'||pet.kind==='beholder'||!!pet.owlVariant,false,false,collisionOffset(g,pet))){pet.x=x;pet.y=y;return;}}
  pet.x=p.x;pet.y=p.y;
 }
 function tickOwlPose(g,p,pet,dt){
@@ -209,7 +209,7 @@ export function tickHunterPets(g,dt,inputs={},followTrain,updateWater=updateSwim
   if(p.vehicleId&&p.vehicleId===g.trainTest?.voidSkiff?.id){Object.assign(pet,{skiffAboard:true,x:p.x,y:p.y});continue;}
   delete pet.skiffAboard;
   const scooby=pet.kind==='scooby_doo';
-  const flies=pet.kind==='bat'||!!pet.owlVariant;
+  const flies=pet.kind==='bat'||pet.kind==='beholder'||!!pet.owlVariant;
   pet.hunterPet=true;pet.owner=p.id;pet.id??=g.nextId++;pet.equipment??={};pet.inventory??=[];
   if(scooby)tickScoobySnackSparkles(g,pet);
   for(const timer of ['invuln','hit','cooldown','heartTime'])pet[timer]=Math.max(0,(pet[timer]||0)-dt);

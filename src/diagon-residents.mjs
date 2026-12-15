@@ -274,11 +274,12 @@ export function tickAlleyResidents(g,dt,blocked,nearStationaryWizard,iceCreamSho
   if(time-a.lastSocialAt<=16||time-friend.lastSocialAt<=16)continue;
   const [first,second]=exchange&&a.residentId>friend.residentId?[friend,a]:[a,friend];
   a.lastSocialAt=friend.lastSocialAt=time;
-  a.socialUntil=friend.socialUntil=time+3;
+  const replyAt=time+3;
+  a.socialUntil=friend.socialUntil=replyAt+3;
   first.activity=exchange?.[0]||byId.get(first.residentId).social;
   second.activity=exchange?.[1]||byId.get(second.residentId).social;
-  first.activityFrom=time;first.activityUntil=time+1.5;
-  second.activityFrom=time+1.5;second.activityUntil=time+3;
+  first.activityFrom=time;first.activityUntil=replyAt;
+  second.activityFrom=replyAt;second.activityUntil=friend.socialUntil;
   lookToward(a,friend);lookToward(friend,a);
  }
 }

@@ -1,3 +1,4 @@
+import {onCourt} from './maple-court.mjs';
 import {mailboxLoot,openWorldChest} from './world-chest.mjs';
 import {groundVehicleSurface,vehicleWaterTarget,startVehicleSplash,tickVehicleWaterParticles} from './vehicle-water.mjs';
 import {waterAt,isShallow,propBase} from './environment.mjs';
@@ -66,8 +67,10 @@ export function enterOrExitHouseVehicle(g,p){
   current.occupiedBy=occupiedSeats(current).driver||null;g.message('You got out of the car.');return true;
  }
  const entry=houseVehicleEntry(g,p);if(!entry)return false;
- const vehicle=entry.vehicle,seats=occupiedSeats(vehicle),seat=entry.seat.id;
- seats[seat]=p.id;p.vehicleId=vehicle.id;p.vehicleSeat=seat;p.x=vehicle.x;p.y=vehicle.y;p.moving=false;vehicle.occupiedBy=seats.driver||null;if(seat==='driver'){vehicle.hoodOpen=false;vehicle.engineOn=true;vehicle.engineWarning=false;vehicle.keyWarning=false;vehicle.engineStart=.35;g.onSound?.('engineStart',vehicle);}p.jumpHeight=0;p.jumpVelocity=0;p.jumpHeld=false;p.dashTime=0;p.dashRecovery=0;p.charge=0;p.bowAiming=false;p.swimming=false;delete p.queuedAttack;g.message(seat==='driver'?'You are driving. Stick left/right: steer. Bottom face: gas. Left face: reverse gas. Opposite pedal brakes before changing direction. Keyboard: W/S gas and brake/reverse; A/D steer.':'Passenger seat occupied. Aim and fire through the window.');return true;
+ const vehicle=entry.vehicle,seats=occupiedSeats(vehicle);
+ // The first explorer can take the wheel from either sidewalk.
+ const seat=vehicle.courtCar&&seats.driver==null&&vehicle.occupiedBy==null?'driver':entry.seat.id;
+ seats[seat]=p.id;p.vehicleId=vehicle.id;p.vehicleSeat=seat;p.x=vehicle.x;p.y=vehicle.y;p.moving=false;vehicle.occupiedBy=seats.driver||null;if(seat==='driver'){vehicle.hoodOpen=false;vehicle.engineOn=true;vehicle.engineWarning=false;vehicle.keyWarning=false;vehicle.engineStart=.35;g.onSound?.('engineStart',vehicle);}p.groundHeight=0;p.jumpHeight=0;p.jumpVelocity=0;p.jumpHeld=false;p.dashTime=0;p.dashRecovery=0;p.charge=0;p.bowAiming=false;p.swimming=false;delete p.queuedAttack;g.message(seat==='driver'?'You are driving. Stick left/right: steer. Bottom face: gas. Left face: reverse gas. Opposite pedal brakes before changing direction. Keyboard: W/S gas and brake/reverse; A/D steer.':'Passenger seat occupied. Aim and fire through the window.');return true;
 }
 export function toggleGarageDoor(g,p){const b=(g.house?.furniture||[]).find(f=>f.kind==='garage_button'&&distance(p,{x:f.x+f.w/2,y:f.y+f.h/2})<58);if(!b)return false;const d=(g.house?.doors||[]).find(d=>d.kind==='garage'&&!d.destroyed);if(!d)return false;setHouseDoorOpen(d,!d.open,g.time||0);g.message(d.open?'Garage door opened.':'Garage door closed.');g.onSound?.(d.open?'doorOpen':'doorClose',p);return true;}
 export function vehicleMotion(g,p,input,dt){
@@ -119,6 +122,7 @@ export function vehicleColliderBlocked(g,p,x,y){
  return [-axle,0,axle].some(offset=>g.blocked(x-Math.sin(a)*offset,y+Math.cos(a)*offset,r,false,true,false,0,0,false,p));
 }
 export function hitVehicleTree(g,p,oldX,oldY){
+ if(onCourt(g.trainTest))return false; // The court tests its own visible trunks in courtBlocked.
  const v=houseVehicleForPlayer(g,p),speed=Math.abs(v?.speed||0);if(!v||speed<14||v.effects?.hitCooldown>0)return false;
  const a=v.heading||0,c=Math.cos(a),s=Math.sin(a),collides=t=>{const b=propBase(t),dx=b.x-v.x,dy=b.y-v.y,r=Math.max(8,(t.size||64)*.1);return Math.abs(c*dx+s*dy)<(v.w||96)*.5+r+6&&Math.abs(-s*dx+c*dy)<(v.h||144)*.5+r+6;};
  const tree=(g.scenery||[]).find(t=>!t.falling&&!t.fallen&&!t.depleted&&['tree','snow_tree','palm','leafless_tree','grave_forest_tree'].includes(t.kind)&&collides(t));

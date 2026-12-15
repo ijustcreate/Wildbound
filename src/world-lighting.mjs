@@ -18,17 +18,22 @@ export function propLightGeometry(p){
 function buildPropLightGeometry(p,tallHeight){
  if(p.lightGeometry)return p.lightGeometry;
  const size=p.size||64,kind=String(p.kind||'').toLowerCase();
- const type=realmAsset(kind)?.type,tree=type==='tree'||/tree|palm|pine|cedar/.test(kind),bush=/bush|shrub|hedge/.test(kind);
+ const type=realmAsset(kind)?.type,tree=type==='tree'||/tree|palm|pine|cedar/.test(kind),bush=/bush|shrub|hedge|grave_briar/.test(kind);
  const rootY=Number.isFinite(p.rootY)?p.rootY:p.y+size*(tree&&kind!=='palm'?.35:.19),owner=lightOwner(p);
  const height=Math.max(2,p.lightHeight||p.height||tallHeight||size*(tree?1.05:bush?.65:.42));
  const rx=Math.max(3,(p.width||size)*.44),ry=Math.max(3,(p.depth||size*.4)*.5);
  const base={owner,x:p.x,y:rootY,rx,ry,minZ:0,maxZ:height,opacity:p.lightOpacity??1};
  if(p.depleted||p.destroyed||bush&&Number.isFinite(p.bushBurnAt)||p.lightBlocker===false)return {owner,x:p.x,y:rootY,height,rx,ry,tree,volumes:[]};
  let volumes=[];
- if(tree){
+ if((kind==='mausoleum'||kind==='keeper-cottage')&&p.graveyardFootprint){
+  const f=p.graveyardFootprint;
+  volumes=[{...base,x:f.x+f.w/2,y:f.y+f.h/2,rx:f.w/2,ry:f.h/2,shape:'box'}];
+ }else if(kind==='grave_candles'){
+  volumes=[];
+ }else if(tree){
   const trunk={...base,rx:Math.max(3,size*.065),ry:Math.max(3,size*.06),maxZ:p.fallen||p.falling?size*.1:height*.82,shape:'cylinder'};
   volumes=[trunk];
-  if(!p.fallen&&!p.falling&&!/leafless|dead/.test(kind)){
+  if(!p.fallen&&!p.falling&&kind!=='grave_forest_tree'&&!/leafless|dead/.test(kind)){
    const crown={...base,y:rootY-size*.035,rx:size*(kind==='palm'?.57:.47),ry:size*.3,minZ:height*(tallHeight?.27:.48),maxZ:height*(tallHeight?.65:1),shape:'ellipsoid',opacity:.96};
    volumes.push(crown);
    if(tallHeight)volumes.push({...crown,rx:size*.37,ry:size*.25,minZ:height*.59,maxZ:height});

@@ -1,3 +1,5 @@
+import {trialRoom} from './sister-layout.mjs';
+import {drawTrialGround,drawTrialMap,trialActor,trialShadow} from './sister-temple-art.mjs';
 import {renderedEnemyActors} from './editor-render-visibility.mjs';
 import {drawExpeditionCompanion,expeditionCompanionSubjects} from './expedition-companion-art.mjs';
 import {drawActorGameplayFx} from './gameplay-fx.mjs';
@@ -35,25 +37,29 @@ export function drawVoidPyramidRoomScene(renderer,g,w,h,bounds,party,followers,p
  t.preparing=false;
  t.streamCoverage={groundReady:true,groundPending:0};
  g.scenery=[];
- drawVoidPyramidChamber(c,g,bounds);
+ const temple=trialRoom(t.design.activeRoom);
+ const props=temple?drawTrialGround(c,g,bounds):[];
+ if(!temple)drawVoidPyramidChamber(c,g,bounds);
  renderer.drawWorldLoot(g,w,h);
  renderer.drawCombatGround(g,w,h);
  const actors=[...party,...followers,...renderedEnemyActors(g),...g.ghosts].filter(a=>!a.room&&!a.controlledBy);
  const companions=expeditionCompanionSubjects(g).map(subject=>({...subject,companion:true}));
- const subjects=[...actors.map(actor=>({actor,depth:actor.y})),...companions].sort((a,b)=>a.depth-b.depth);
+ const subjects=[...actors.map(actor=>({actor,depth:actor.y})),...companions,...props].sort((a,b)=>a.depth-b.depth);
  for(const subject of subjects){
+  if(subject.paint){subject.paint();continue;}
   if(subject.companion){drawExpeditionCompanion(c,subject,g.time);continue;}
   const a=subject.actor,size=a.size||PLAYER_RENDER_SIZE;
-  if(a.hp>0){
+  if(a.hp>0&&temple)trialShadow(c,a,size);
+  else if(a.hp>0){
    c.fillStyle='#100c1b90';c.beginPath();c.ellipse(Math.round(a.x),Math.round(a.y),size*.21,size*.075,0,0,Math.PI*2);c.fill();
   }
-  drawActorGameplayFx(c,g,a,size,'back');renderer.animator.draw(c,a,g.time,size);drawActorGameplayFx(c,g,a,size,'front');
+  drawActorGameplayFx(c,g,a,size,'back');if(temple)trialActor(c,g,a,renderer.animator,size);else renderer.animator.draw(c,a,g.time,size);drawActorGameplayFx(c,g,a,size,'front');
  }
  renderer.drawCombatProjectiles(g,w,h);
  renderer.drawCombatEffects(g);
  c.restore();
- drawTwilightWorld(renderer,g,w,h);
- if(!renderer.splitChild)drawVoidPyramidRoomMap(renderer,g,w,h);
+ if(!temple)drawTwilightWorld(renderer,g,w,h);
+ if(!renderer.splitChild)(temple?drawTrialMap:drawVoidPyramidRoomMap)(renderer,g,w,h);
  drawCastlePrompts(c,renderer,w,h,party.map(player=>({player,prompt:promptFor(g,player)})));
  drawRailwayRoomNotice(c,renderer,t,w,h);
  drawPortalFlash(c,g,w,h,renderer.cameraOwnerIds);

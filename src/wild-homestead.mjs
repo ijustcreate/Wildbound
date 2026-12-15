@@ -1,3 +1,6 @@
+import {tickBathroom} from './maple-court-bathroom.mjs';
+import {visitingCottage,onCourt,yardSeats} from './maple-court.mjs';
+import {syncCourtCars} from './maple-court-life.mjs';
 import {tickDiagonCritters} from './diagon-critters.mjs';
 import {teaReady} from './house-appliance-state.mjs';
 import {houseLivingTarget,interactHouseLiving,tickHouseLiving} from './house-living.mjs';
@@ -17,7 +20,7 @@ const nearby=(p,b,radius=60)=>Math.hypot(p.x-b.x-b.w/2,p.y-b.y-b.h/2)<radius;
 const onFoot=p=>!p.trainRide&&!p.pirateRide&&!p.vehicleId&&!p.broomMount&&!p.wingHover&&!p.room&&!p.swimming&&p.hp>0&&!(p.jumpHeight>2);
 
 function canUseHome(g,p){
- return onFoot(p)&&(wildHomesteadAt(g.trainTest?.design,p.x,p.y,74)||wildHomesteadBackyardAt(g.trainTest?.design,p.x,p.y,16)||Boolean(houseChestFor(g,p)));
+ return onFoot(p)&&(onCourt(g.trainTest)&&yardSeats.some(f=>nearby(p,f,56))||visitingCottage(g,p)||wildHomesteadAt(g.trainTest?.design,p.x,p.y,74)||wildHomesteadBackyardAt(g.trainTest?.design,p.x,p.y,16)||Boolean(houseChestFor(g,p)));
 }
 
 export function interactWildHomestead(g,p){
@@ -63,8 +66,10 @@ export function wildHomesteadPrompt(g,p){
 }
 
 export function tickWildHomestead(g,dt,inputs){
+ tickBathroom(g,dt);
  if(!available(g)){if(g.trainTest?.design.wildLands)tickHomesteadBoard(g,dt,inputs);return;}
  const dismissedPlayerId=tickHomesteadBoard(g,dt,inputs);
+ syncCourtCars(g);
  tickHouseLiving(g,dt,inputs);
  tickDiagonCritters(g,dt);
  for(const vehicle of g.house?.vehicles||[])tickVehicleEffects(g,vehicle,dt);

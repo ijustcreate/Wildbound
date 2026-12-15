@@ -1,3 +1,5 @@
+import {onCourt} from './maple-court.mjs';
+import {wildHomesteadPoolAt} from './wild-homestead-layout.mjs';
 import {palmFruitCount,palmStructure} from './forest-palm-art.mjs';
 import {wildLandsGround,wildLandsSurfaceAt} from './wild-lands-world.mjs';
 import {stationHardscapeHeightAt} from './railway-station.mjs';
@@ -41,6 +43,7 @@ export const propBase = (p) => ['tree','snow_tree'].includes(p.kind)||p.kind==='
 export function waterAt(g, x, y) {
   if(g.trainTest){
     const {design,activeTwilightReality}=g.trainTest;
+    if(onCourt(g.trainTest))return wildHomesteadPoolAt(design,x,y)?'water':'grass';
     if(activeTwilightReality&&design.wildLands&&!design.activeRoom&&voidPyramidQuicksandAt(x,y))return 'quicksand';
     return railwayTravelSurface(design,x,y);
   }

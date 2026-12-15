@@ -14,14 +14,22 @@ export const goblinOutfit=role=>outfits[role]||outfits.banker;
 const poly=(c,color,points)=>pixelPolygon(c,points.map(([x,y])=>({x,y})),color);
 const rect=(c,color,x,y,w,h=1)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);};
 
-function ear(c,x,y,side,skin,helper){
+function ear(c,x,y,side,skin,helper,view){
  c.save();c.translate(x,y);c.scale(side,1);
  if(helper){
-  poly(c,skin.ink,[[0,1],[3,-3],[9,-6],[15,-5],[14,-2],[11,3],[8,5],[3,5],[0,3]]);
-  poly(c,skin.base,[[1,1],[4,-2],[9,-5],[14,-4],[12,1],[8,4],[3,4]]);
-  poly(c,skin.ear,[[3,1],[7,-2],[12,-4],[11,0],[8,2],[5,3]]);
-  poly(c,skin.earShade,[[3,1],[8,-1],[11,-2],[8,1],[5,2]]);
-  rect(c,skin.light,8,-5,4,1);
+  // Project the rim around its fixed root and keep the far tip behind the cheek.
+  const span=view===2?10:view%2&&side<0?8:14;
+  const fold=(color,points)=>poly(c,color,points.map(([u,v])=>[Math.round(u*span/14),v]));
+  fold(skin.ink,[[-1,0],[3,-3],[8,-4],[14,-7],[13,-2],[11,2],[7,5],[3,6],[-1,3]]);
+  fold(skin.base,[[0,0],[4,-2],[8,-3],[13,-5],[11,0],[8,3],[4,5],[0,3]]);
+  fold(skin.light,[[1,0],[4,-2],[8,-3],[13,-5],[10,-3],[5,-1]]);
+  if(view<3){
+   fold(skin.ear,[[2,1],[5,-1],[11,-3],[9,1],[6,3],[3,4]]);
+   fold(skin.earShade,[[2,1],[5,0],[9,-1],[6,1],[4,3]]);
+   fold(skin.light,[[3,3],[6,2],[9,0],[7,3],[4,4]]);
+  }else{
+   fold(skin.shade,[[0,1],[4,3],[8,2],[11,-1],[8,3],[4,5],[0,3]]);
+  }
   c.restore();
   return;
  }
@@ -38,8 +46,9 @@ export function drawGoblinHead(c,h,d,role){
  c.save();c.translate(Math.round(h.x),Math.round(h.y));
  if(d>4)c.scale(-1,1);
  // The ears root in the temples, behind the near cheek as the head turns.
- if(front||back){ear(c,-5,-2,-1,skin,helper);ear(c,5,-2,1,skin,helper);}
- else{if(!profile)ear(c,-4,-2,-1,skin,helper);ear(c,4,-2,1,skin,helper);}
+ const root=front||back?5:4,view=Math.min(d,8-d);
+ if(!profile)ear(c,-root,-2,-1,skin,helper,view);
+ ear(c,root,-2,1,skin,helper,view);
  const left=profile?-5:-6,right=profile?5:6;
  poly(c,skin.ink,[[left,-4],[-4,-7],[0,-8],[4,-7],[right,-4],[right,2],[4,5],[1,7],[-3,6],[left,3]]);
  poly(c,skin.base,[[left+1,-4],[-3,-6],[0,-7],[4,-6],[right-1,-3],[right-1,2],[3,5],[0,6],[-3,5],[left+1,2]]);

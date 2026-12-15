@@ -263,3 +263,25 @@ test('wild residents notice each explorer locally and forget them after a broken
  resident.wildRetaliation={owner:2,until:g.time+8};
  assert.deepEqual(eligible(visitor(2,245)),[2]);
 });
+
+test('Silkfall guards occupy grass off the road, respect defeats and can notice explorers',async()=>{
+ const {DEN_GATE}=await import('../src/spider-den.mjs');
+ const {wildLandsPathAt}=await import('../src/wild-lands-geography.mjs');
+ const {g,p,t}=fixture();
+ const guards=()=>active(g).filter(e=>e.group==='silkfall-sentries');
+ const {x,y}=DEN_GATE.approach;
+ wakeAt(g,p,x,y);
+ assert.equal(guards().length,3);
+ for(const e of guards()){
+  assert.equal(e.kind,'spider');
+  assert.ok(!wildLandsPathAt(e.x,e.y));
+  assert.ok(wildBiomeSafe(t,e.x,e.y));
+  assert.ok(!wildBiomeSafe(t,e.x,e.y,e.wildSpawnKey));
+  Object.assign(p,{x:e.x,y:e.y+30});
+  assert.ok(wildBiomeTargets(g,e,[p]).includes(p));
+ }
+ const victim=guards()[0];
+ victim.hp=0;recordWildBiomeDefeat(g,victim);
+ wakeAt(g,p,x,y);
+ assert.equal(guards().length,2);
+});

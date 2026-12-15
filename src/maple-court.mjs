@@ -1,3 +1,7 @@
+import {makeLots,lotBlocked} from './maple-court-lots.mjs';
+import {carBlocks} from './car-surface.mjs';
+import {cottagePlan} from './maple-court-cottage.mjs';
+import {sectionBlocked} from './structure-sections.mjs';
 import {WILD_HOMESTEAD as home} from './overlook-maze-layout.mjs';
 
 // Reference coordinates follow the 245 x 327 street plan. Extend the north
@@ -8,34 +12,109 @@ export const court={left:X(0),top:home.y-810,right:X(245),bottom:Y(327)};
 export const onCourt=t=>!!t?.finalGame?.neighborhood&&!t.finalGame.opened&&!t.design.activeRoom;
 export const homes=[
  [68,26,52,34,1],[204,31,31,31,2],
- [215,106,23,32,3],[213,155,26,25,0],
- [97,243,28,23,1],[128,241,20,30,3],
+ [215,106,23,32,3],[214,155,26,28,0],
+ [97,243,28,23,1],[128,241,22,30,3],
  [20,255,28,32,2],[13,165,21,27,0]
 ];
-export const cars=[[181,52,8],[197,70,9],[195,126,10],[194,157,11],[138,223,8]];
-export const poles=[[42,52],[88,52],[165,52],[188,96],[189,156],[161,201],[70,223],[70,303]];
-export const trees=[[9,-44],[9,-31],[44,-49],[57,-42],[68,-47],[92,-42],[101,-30],[47,-16],[61,-12],[84,-22],[98,-9],[184,-39],[194,-29],[211,-42],[229,-32],[236,-12],[185,-9],[219,-8],[8,23],[6,44],[10,80],[11,111],[14,123],[19,135],[8,190],[22,194],[8,224],[8,288],[28,293],[36,308],[5,302],[80,269],[91,281],[103,276],[119,305],[223,76],[231,63],[216,87],[201,98],[234,170],[190,185],[9,13],[106,14],[180,16],[230,9],[235,38],[236,99],[236,147],[188,174],[171,193],[164,212],[41,103],[43,111],[52,139],[71,154],[81,147],[88,139],[82,81],[92,80],[103,84],[123,95],[137,96],[151,116],[140,136],[140,142],[99,176],[84,181],[75,177],[102,192],[124,193],[140,180],[43,248],[39,264],[42,282],[86,306],[110,319],[123,293],[155,243],[174,215],[218,229],[231,246],[206,255],[191,266],[229,270],[197,289],[220,305],[177,317],[200,320]];
-export const creek=[[250,165],[235,188],[221,199],[188,213],[178,224],[176,237],[177,250],[174,261],[161,276],[156,287],[156,301],[161,315],[171,332]];
+export const cars=[[181,52,8],[208,70,9],[195,126,10],[189,169,11],[146,223,8]];
+export const poles=[[-72,52],[42,52],[88,52],[165,52],[188,96],[186,152],[161,201],[70,223],[70,309],[70,401]];
+const treeSites=[[9,-44],[9,-31],[44,-49],[57,-42],[68,-47],[92,-42],[101,-30],[47,-16],[61,-12],[84,-22],[98,-9],[184,-39],[194,-29],[211,-42],[229,-32],[236,-12],[185,-9],[219,-8],[8,23],[6,44],[10,80],[11,111],[14,123],[19,135],[6,197],[22,194],[8,224],[8,288],[5,302],[85,273],[91,281],[103,276],[113,310],[223,76],[231,63],[216,87],[197,102],[199,189],[9,13],[106,14],[180,16],[230,9],[235,38],[236,99],[236,147],[189,185],[177,190],[162,208],[43,119],[47,124],[52,139],[71,154],[87,139],[81,136],[82,81],[88,82],[109,84],[118,95],[145,96],[155,122],[147,134],[140,142],[99,176],[84,181],[75,177],[102,192],[124,193],[140,180],[43,248],[39,264],[46,289],[87,311],[110,319],[118,287],[160,239],[174,215],[218,229],[231,246],[206,255],[200,266],[229,270],[197,289],[220,305],[192,314],[200,320]];
+export const creek=[[325,111],[250,165],[235,188],[221,199],[188,213],[178,224],[176,237],[177,250],[174,261],[161,276],[156,287],[156,301],[161,315],[171,332],[190,405]];
 export const bridge=[156,297,26,9];
-export const play=[[59,103,13,7],[132,122,15,7],[128,168,12,4],[102,103,9,3]];
+export const parkChess={x:X(96),y:Y(159),chairs:[-1,1].map(side=>({
+ id:'park-chess:'+side,x:X(96)+side*23,y:Y(159)+6,base:Y(159),side,chess:true
+}))};
+export const play=[[58,94,6,1.4],[59,103,13,3.6],[132,122,13,3.6],[128,168,6,1.4],[102,103,6,1.4]];
+export const seats=play.flatMap(([x,y,w,h])=>[-1,1].map(side=>{
+ const swing=x===59||x===132;
+ return {id:x+':'+side,side,frame:x,swing,x:X(x)+side*(swing?(w*unit/2-16)*.48:19),
+  y:Y(y)+h*unit/2+14,base:Y(y),
+  approach:{x:X(x)+side*(swing?(w*unit/2-16)*.48:19),y:Y(y)+(swing?-36:22)}};
+})).concat(parkChess.chairs);
 export function offCourt(x,y,r=0){
  return x< court.left+r||x>court.right-r||y<court.top+r||y>court.bottom-r;
 }
-export function courtBlocked(wx,wy,r=0){
+export const cottages=homes.map(([x,y,w,h,style],index)=>{
+ const cx=X(x),front=Y(y+h/2),left=X(x-w/2),right=X(x+w/2),top=Y(y-h/2);
+ return cottagePlan({left,top,right,front,index,style,turn:[0,0,1,1,2,2,3,3][index]});
+});
+export const lots=makeLots(X,Y,unit,cottages);
+export const trees=treeSites.filter(([u,v])=>!lots.some(l=>X(u)>l.left-32&&X(u)<l.right+32&&Y(v)>l.top-32&&Y(v)<l.bottom+32));
+export const yardSeats=lots.flatMap(l=>l.chairs);
+// Keep mutable sections out of the shared layouts and the editable home.
+const instances=new WeakMap();
+export function courtStructures(state){
+ if(!state)return {cottages};
+ let model=instances.get(state);
+ if(!model){
+  model={walls:[],doors:[],furniture:[]};
+  model.cottages=cottages.map(b=>{
+   const copy=group=>b[group].map((shape,i)=>{
+    const courtKey='plans-v2:'+b.index+':'+group+':'+i;
+    const asset={...shape,surfaceItems:shape.surfaceItems?.map(item=>({...item})),courtKey,...state.courtDamage?.[courtKey]};
+    model[group].push(asset);
+    return asset;
+   });
+   return {...b,doors:copy('doors'),walls:copy('walls'),furniture:copy('furniture')};
+  });
+  instances.set(state,model);
+ }
+ return model;
+}
+export const inCottage=(b,p)=>p.x>b.left&&p.x<b.right&&p.y>b.top&&p.y<b.front;
+export function doorNear({entry:e},p){
+ const dx=p.x-e.x,dy=p.y-e.y;
+ return Math.abs(dx*e.ny-dy*e.nx)<36&&Math.abs(dx*e.nx+dy*e.ny)<52;
+}
+export function doorstep({entry:e},out,side=0){
+ return {x:e.x+e.nx*out+e.ny*side,y:e.y+e.ny*out-e.nx*side};
+}
+export function makeCourtCars(){
+ return cars.map(([x,y,id],i)=>({courtCar:true,id:'court-car-'+i,x:X(x),y:Y(y),w:72,h:144,
+  heading:id%2?Math.PI/2:-Math.PI/2,sink:0,wheelRotation:0,wheelAngle:0,seats:{}}));
+}
+const parked=makeCourtCars();
+export function courtBlocked(wx,wy,r=0,vehicles=parked,from=null,state=null,height=0){
  if(offCourt(wx,wy,r))return true;
  const x=(wx-home.x)/unit+141,y=(wy-home.y-854)/unit+64,p=r/unit;
  const inside=([a,b,w,h])=>Math.abs(x-a)<w/2+p&&Math.abs(y-b)<h/2+p;
- if(Math.hypot(x-100,y-126)<6+p||homes.some(inside)||play.some(inside))return true;
- for(const [a,b] of cars){
-  const dx=x-a,dy=y-b;
-  if(Math.abs(dx)<5+p&&Math.abs(dy)<2.4+p)return true;
+ if(inside([29,299,14,10]))return true;
+ if(lots.some(l=>lotBlocked(l,wx,wy,r)))return true;
+ if(play.some(inside))return true;
+ if(Math.abs(wx-parkChess.x)<14+r&&Math.abs(wy-parkChess.y)<9+r)return true;
+ for(const b of courtStructures(state).cottages){
+  if(wx<=b.left-r||wx>=b.right+r||wy<=b.top-r||wy>=b.front+(b.porch?.h||0)+r)continue;
+  const blocked=shape=>shape.kind==='shower'?showerBlocked(shape,wx,wy,r):sectionBlocked(shape,wx,wy,Math.max(r,.001));
+  if(b.walls.some(blocked)||b.furniture.some(blocked))return true;
+ }
+ for(const v of vehicles){
+  if(carBlocks(v,wx,wy,r,height,from))return true;
  }
  for(const group of [trees,poles])for(const [a,b] of group)if((x-a)**2+(y-b)**2<(p+.65)**2)return true;
- if(Math.abs(y-bridge[1])<=bridge[3]/2-p)return false;
+ return !onCourtBridge(wx,wy,r)&&creekDistance(wx,wy)<7*unit+r;
+}
+export const onCourtBridge=(x,y,r=0)=>Math.abs(y-Y(bridge[1]))<=bridge[3]*unit/2-r&&Math.abs(x-X(bridge[0]))<=bridge[2]*unit/2+r;
+export function creekDistance(wx,wy){
+ const x=(wx-X(0))/unit,y=(wy-Y(0))/unit;
+ let best=Infinity;
  for(let i=1;i<creek.length;i++){
   const [a,b]=creek[i-1],[c,d]=creek[i],dx=c-a,dy=d-b;
   const u=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy)));
-  if((x-a-u*dx)**2+(y-b-u*dy)**2<(7+p)**2)return true;
+  best=Math.min(best,(x-a-u*dx)**2+(y-b-u*dy)**2);
  }
- return false;
+ return Math.sqrt(best)*unit;
+}
+
+export function visitingCottage(g,p){
+ if(!onCourt(g.trainTest))return;
+ return courtStructures(g.trainTest.finalGame).cottages.find(b=>inCottage(b,p)||
+  b.porch&&p.x>b.left&&p.x<b.right&&p.y>=b.front&&p.y<b.front+b.porch.h+20);
+}
+
+// West-facing bypass door slides north behind the fixed glass.
+export function showerBlocked(f,x,y,r){
+ if(f.destroyed)return false;
+ const u=x-f.x,v=y-f.y;
+ if(u<=-r||v<=-r||u>=f.w+r||v>=f.h+r)return false;
+ return u>f.w-4-r||v<4+r||v>f.h-4-r||u<4+r&&v<f.h*(1-.5*(f.slide||0))+r;
 }

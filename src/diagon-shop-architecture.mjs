@@ -241,7 +241,7 @@ export function groundShop(c,shop,side,open,props) {
 }
 
 export function drawShopShell(c,shop,side,open) {
-  cached(c,shop,open?'cutaway':'exterior',shop.frontEntrance?bankBounds:shellBounds,pen=>paintShell(pen,shop,side,SHOP_FRONTAGES[shop.id],open));
+  cached(c,shop,open?'cutaway':'exterior',shop.frontEntrance?bankBounds:shellBounds,pen=>paintShell(pen,shop,side,shop.frontage??SHOP_FRONTAGES[shop.id],open));
 }
 
 export function shopArchitectureRasterCount() {return layers.size;}

@@ -1,7 +1,7 @@
 import {paintInteriorMaterial} from './interior-materials.mjs';
 import {hogwartsLocalPoint} from './hogwarts-coordinates.mjs';
 import {ARTHUR_CROWN,ASTRAL_BRIDLE,paintMuseumRelic} from './museum-relic-items.mjs';
-import {MUSEUM_EXHIBITS} from './museum-exhibits.mjs';
+import {MUSEUM_EXHIBITS,EYE_JEWEL} from './museum-exhibits.mjs';
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 
 const gallery={x:936,y:1841,w:248,h:199};
@@ -122,7 +122,7 @@ export function drawMuseumGalleryFloor(c){
     layer.imageSmoothingEnabled=false;
     layer.translate(-gallery.x,-gallery.y);
     runner(layer);
-    for(const {x} of anchors)arch(layer,x,1903);
+    for(const {x} of anchors.slice(0,3))arch(layer,x,1903);
     for(const x of [953,1024,1096,1167])lantern(layer,x,1876);
   }
   c.drawImage(galleryFloor,gallery.x,gallery.y);
@@ -180,7 +180,13 @@ export function drawMuseumExhibit(c,exhibit){
     c.save();
     c.translate(-15,exhibit.type===ASTRAL_BRIDLE?-47:-48);
     c.scale(1.25,1.25);
-    paintMuseumRelic(c,exhibit.type);
+    if(exhibit.type===EYE_JEWEL){
+      const colors={k:'#331e49',v:'#7841a3',l:'#c481ff',w:'#fff7dd',g:'#f6bc53',t:'#45e3be'};
+      c.translate(1,1);c.scale(2,2);
+      ['...kkkkk...','..klwwlvk..','.klwlllvvk.','kllgggggvvk','kvgwtktwgvk','kvgwtktwgvk','kvvgggggvvk','.kvvllvvkk.','..kvvlvvk..','...kkvkk...','.....k.....'].forEach((row,y)=>{
+        [...row].forEach((key,x)=>{if(colors[key])fill(c,x,y,1,1,colors[key]);});
+      });
+    }else paintMuseumRelic(c,exhibit.type);
     c.restore();
   }
   if(exhibit.labeled){

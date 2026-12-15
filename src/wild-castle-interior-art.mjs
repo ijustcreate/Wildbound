@@ -32,6 +32,7 @@ function footprint(plan){
  }
  return p;
 }
+export {flagstones as drawCastleFlagstones};
 function flagstones(c,x,y,w,h,palette=stone,cellW=26,cellH=21){
  fill(c,palette[0],x,y,w,h);
  const woodGrain=palette===wood;

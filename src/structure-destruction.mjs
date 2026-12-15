@@ -10,18 +10,14 @@ import {paintSofaDebris,sofaFragmentColors} from './house-sofa-debris.mjs';
 
 // Geometry remains authored as whole assets. Only damaged cells are serialized;
 // spatial indices, raster caches and cosmetic debris never enter a save/network snapshot.
-export const WALL_SECTION_SIZE=40;
+import {WALL_SECTION_SIZE,sectionRect,clamp,cols,rows,rectDistance,cells} from './structure-sections.mjs';
+export {WALL_SECTION_SIZE,sectionRect,sectionBlocked} from './structure-sections.mjs';
+import {onCourt,courtStructures} from './maple-court.mjs';
 export const DESTRUCTION_PARTICLE_LIMIT=64;
 const CELL=128, indices=new WeakMap(), visuals=new WeakMap(), rasters=new Map();
 const RASTER_PIXEL_LIMIT=4*1024*1024;let rasterPixels=0;
-const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-const cols=b=>Math.ceil(b.w/WALL_SECTION_SIZE);
-const rows=b=>Math.ceil(b.h/WALL_SECTION_SIZE);
 export const wallBreakTimes=new WeakMap();
-export const sectionRect=(b,n)=>({x:b.x+(n%cols(b))*WALL_SECTION_SIZE,y:b.y+Math.floor(n/cols(b))*WALL_SECTION_SIZE,
-  w:Math.min(WALL_SECTION_SIZE,b.w-(n%cols(b))*WALL_SECTION_SIZE),h:Math.min(WALL_SECTION_SIZE,b.h-Math.floor(n/cols(b))*WALL_SECTION_SIZE)});
 const at=sectionRect;
-const rectDistance=(r,x,y)=>Math.hypot(x-clamp(x,r.x,r.x+r.w),y-clamp(y,r.y,r.y+r.h));
 const material=(g,b)=>b.kind==='window'?'glass':b.kind==='fence'||b.destructionGroup==='doors'||b.destructionGroup==='furniture'?'wood':g.house?.temple?'stone':'plaster';
 const toughness=(g,b)=>({glass:1,wood:100,plaster:200,stone:200})[material(g,b)];
 const crackThreshold=(g,b)=>b.kind==='window'?Infinity:['fence','gate'].includes(b.kind)||['furniture','doors'].includes(b.destructionGroup)?40:60;
@@ -41,8 +37,8 @@ function dropContents(g,b,x,y){
  g.onSound?.('woodBreak',b);
 }
 function state(g){let s=visuals.get(g);if(!s||s.house!==g.house){s={house:g.house,particles:[],soundAt:-Infinity,shatterAt:-Infinity,saveAt:-Infinity};visuals.set(g,s);}return s;}
-function index(g){
-  const h=g.house;if(!h)return null;
+function index(h){
+  if(!h)return null;
   let s=indices.get(h);
   const count=(h.walls?.length||0)+(h.doors?.length||0)+(h.furniture?.length||0);
   if(s&&s.walls===h.walls&&s.doors===h.doors&&s.furniture===h.furniture&&s.count===count)return s;
@@ -59,28 +55,20 @@ function index(g){
   indices.set(h,s);return s;
 }
 function query(g,x,y,r){
-  const s=index(g);if(!s)return [];
+  const s=index(g.house);if(!s)return [];
+  const court=onCourt(g.trainTest)?index(courtStructures(g.trainTest.finalGame)):null;
   const found=new Set();
-  for(let cy=Math.floor((y-r)/CELL);cy<=Math.floor((y+r)/CELL);cy++)for(let cx=Math.floor((x-r)/CELL);cx<=Math.floor((x+r)/CELL);cx++)
-    for(const b of s.buckets.get(cx+':'+cy)||[])if(!(b.destructionGroup==='doors'&&b.open)&&!b.destroyed&&rectDistance(b,x,y)<=r)found.add(b);
+  for(const source of court?[court,s]:[s])for(let cy=Math.floor((y-r)/CELL);cy<=Math.floor((y+r)/CELL);cy++)for(let cx=Math.floor((x-r)/CELL);cx<=Math.floor((x+r)/CELL);cx++)
+    for(const b of source.buckets.get(cx+':'+cy)||[])if(!(b.destructionGroup==='doors'&&b.open)&&!b.destroyed&&rectDistance(b,x,y)<=r)found.add(b);
+  // Open leaves swing away from the threshold and can cross index cells.
+  for(const source of court?[court,s]:[s])for(const d of source.doors||[]){
+   if(!d.open||d.destroyed||d.destructible===false||d.kind==='garage'||d.kind==='gate')continue;
+   const horizontal=d.w>=d.h,length=Math.max(d.w,d.h)-10;
+   const leaf=horizontal?{x:d.x+2,y:d.y+d.h-5,w:7+.31*length,h:length}
+    :{x:d.x+d.w/2+(d.courtKey?0:-length),y:d.y+2,w:length,h:9};
+   if(rectDistance(leaf,x,y)<=r)found.add({...leaf,leafOf:d});
+  }
   return found;
-}
-function cells(b,x,y,r){
-  const result=[],nx=cols(b),ny=rows(b);
-  for(let cy=clamp(Math.floor((y-r-b.y)/WALL_SECTION_SIZE),0,ny-1);cy<=clamp(Math.floor((y+r-b.y)/WALL_SECTION_SIZE),0,ny-1);cy++)
-    for(let cx=clamp(Math.floor((x-r-b.x)/WALL_SECTION_SIZE),0,nx-1);cx<=clamp(Math.floor((x+r-b.x)/WALL_SECTION_SIZE),0,nx-1);cx++){
-      const n=cy*nx+cx,rect=at(b,n);if(rectDistance(rect,x,y)<=r)result.push({n,rect});
-    }
-  return result;
-}
-export function sectionBlocked(b,x,y,r=8){
-  if(b.destroyed)return false;
-  const dx=x-clamp(x,b.x,b.x+b.w);
-  if(!(Math.abs(dx)<r))return false;
-  const dy=y-clamp(y,b.y,b.y+b.h);
-  if(!(Math.abs(dy)<r))return false;
-  if(!b.sectionDamage)return !dx||!dy||Math.hypot(dx,dy)<r;
-  return cells(b,x,y,r).some(({n,rect})=>!b.sectionDamage[n]?.broken&&rectDistance(rect,x,y)<r);
 }
 function burst(g,r,b,dx,dy,broken){
   const s=state(g),count=Math.min(broken?7:2,DESTRUCTION_PARTICLE_LIMIT-s.particles.length),m=material(g,b);
@@ -97,6 +85,10 @@ function burst(g,r,b,dx,dy,broken){
   if(now-(shatter?s.shatterAt:s.soundAt)>.09){g.onSound?.(shatter?'glassBreak':broken?'wallBreak':'hit',{x:r.x+r.w/2,y:r.y+r.h/2});if(shatter)s.shatterAt=now;else s.soundAt=now;}
 }
 function damageCell(g,b,n,damage,dx=0,dy=0){
+  const impact=b.leafOf?b:null;
+  b=b.leafOf||b;
+  const whole=b.kind==='floo-hearth'||b.destructionGroup==='doors'&&Math.max(b.w,b.h)<80;
+  if(whole)n=0;
   b.sectionDamage||={};const old=b.sectionDamage[n];if(old?.broken)return false;
   const max=toughness(g,b),value=Math.min(max,(old?.damage||0)+Math.max(0,damage));if(value===(old?.damage||0))return false;
   const broken=value>=max;b.sectionDamage[n]={damage:value,broken};b.destructionRevision=(b.destructionRevision||0)+1;
@@ -104,15 +96,19 @@ function damageCell(g,b,n,damage,dx=0,dy=0){
   if(broken){
     if(b.kind==='wall')wallBreakTimes.set(b.sectionDamage[n],g.time||0);
     g.house.destructionRevision=(g.house.destructionRevision||0)+1;
-    if(Object.values(b.sectionDamage).filter(s=>s.broken).length===cols(b)*rows(b))b.destroyed=true;
-    if(b.kind!=='sofa')addDebris(b,at(b,n),n);
+    if(whole||Object.values(b.sectionDamage).filter(s=>s.broken).length===cols(b)*rows(b))b.destroyed=true;
+    if(b.kind!=='sofa')addDebris(b,impact||at(b,n),n);
     if(b.kind==='chest'&&b.destroyed)dropContents(g,b,b.x+b.w/2,b.y+b.h+12);
     if(b.kind==='window')b.broken=true;
     if(b.kind==='mailbox'&&!b.santaLetterDropped){
      mailboxLoot(b);b.santaLetterDropped=true;dropContents(g,b,b.x+b.w/2,b.y+b.h+10);
     }
   }
-  burst(g,at(b,n),b,dx,dy,broken);return true;
+  if(b.courtKey){
+    const damage=g.trainTest.finalGame.courtDamage??={};
+    damage[b.courtKey]={sectionDamage:b.sectionDamage,destroyed:!!b.destroyed,destructionRevision:b.destructionRevision};
+  }
+  burst(g,impact||at(b,n),b,dx,dy,broken);return true;
 }
 // A sword strike only reaches the nearest exposed section; it cannot damage
 // another room through an intact intervening wall.

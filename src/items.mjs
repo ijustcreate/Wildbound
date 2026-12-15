@@ -82,6 +82,7 @@ export const ITEMS = {
   hook_shriveled_hand:{name:'Hook’s Shriveled Hand',stack:1,rarity:'rare',color:'#af8d61',description:'A withered keepsake recovered from Tick-Tock.'},
   tick_tock_clock:{name:'Tick-Tock Clock',stack:1,rarity:'rare',color:'#d6ac55',description:'Wind this alarm clock for one minute of ticking and a bell at the end.'},
   christmas_train_ticket:{name:'Christmas Train Ticket',stack:1,rarity:'rare',color:'#daac67',description:'Use near a railway to call an empty train in five seconds.'},
+  rose:{name:'Rose',stack:30,color:'#d83c55',material:true,sellPrice:1,description:'A fragrant red rose from the cemetery garden.'},
   pumpkin:{name:'Pumpkin',stack:12,color:'#ed962f',material:true,sellPrice:1,description:'Picked from a cemetery pumpkin patch. Equip a knife in either hand to reveal Carve in your backpack.'},
   jack_o_lantern:{name:'Jack-o’-lantern',base:'hat',slot:'head',stack:1,armor:2,sockets:0,supplyOnly:true,color:'#ed962f',artColor:'#ed962f',style:'pumpkin',description:'A carved pumpkin helmet with flickering fiery eyes. Armor +2. Drop it to decorate the ground.'},
   unknown_mushroom:{name:'Strange mushroom',stack:999,rarity:'unique',color:'#c58bfa',sellPrice:0,description:'A mysterious mushroom found inside a question block in the TV world. Purple quality. Its purpose is unknown; no use yet.'},

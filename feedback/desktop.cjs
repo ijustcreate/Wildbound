@@ -11,7 +11,7 @@ module.exports=function installFeedback(game,version,testDir){
  async function open(report,screen){
    if(panel&&!panel.isDestroyed()){
      panel.show();panel.focus()
-     if(report)await panel.webContents.executeJavaScript("if(!document.querySelector('.bug-report-panel'))document.querySelector('.bugs-toolbar button:last-child')?.click()")
+     if(report)await panel.webContents.executeJavaScript("if(!document.querySelector('.bug-report-panel'))document.querySelector('.bugs-toolbar .new-bug')?.click()")
      return
    }
    service??=await require('./server.cjs').start(testDir,0)

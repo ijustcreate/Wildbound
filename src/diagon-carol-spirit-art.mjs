@@ -377,7 +377,9 @@ export function drawDiagonCarolSpirit(c,actor,time,animator,size=43){
   if(!kind)return false;
   const direction=facingIndex(actor.faceX??0,actor.faceY??1);
   const frame=Number.isFinite(time)?time:0;
-  const scale=size/43;
+  // The hand-painted human coats and hats use the full pose coordinates.
+  // Scale the whole figure about its feet, leaving the spirits at their authored size.
+  const scale=size/43*(Object.hasOwn(HUMAN_LOOKS,kind)?34/46:1);
   c.save();
   c.translate(Math.round(actor.x),Math.round(actor.y));
   c.scale(scale,scale);

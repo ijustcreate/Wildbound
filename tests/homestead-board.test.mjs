@@ -9,7 +9,71 @@ import {dismissHomesteadBoardResult,fallenBoardRoller,homesteadBoardSuction,home
 import {wildLandsSurfaceAt} from '../src/wild-lands-world.mjs';
 import {boardTableSupport} from '../src/board-table.mjs';
 import {drawWildBoardCard,wildBoardCards} from '../src/wild-board-cards.mjs';
-import {onCourt,X,Y,courtBlocked} from '../src/maple-court.mjs';
+import {onCourt,X,Y,courtBlocked,courtStructures} from '../src/maple-court.mjs';
+import {damageStructureMelee,damageStructureProjectile,damageStructureVehicle} from '../src/structure-destruction.mjs';
+import {roofDamage} from '../src/house-roof-damage.mjs';
+import {waterAt} from '../src/environment.mjs';
+import {hitVehicleTree} from '../src/house-vehicles.mjs';
+
+test('Court lanes are dry and ignore scenery from the underlying world',()=>{
+ const {g,p}=setup(true);
+ g.update(.05,{});
+ const car=g.trainTest.finalGame.courtCars[0];
+ car.speed=105;p.vehicleId=car.id;
+ g.scenery=[{kind:'rock',x:car.x,y:car.y,size:64}];
+ assert.equal(hitVehicleTree(g,p,car.x-1,car.y),false);
+ for(const [x,y,dx,dy,n] of [[4,64,1,0,118],[23,-48,0,1,111],[5,210,1,0,92],[62,258,0,1,65],[144,297,1,0,24]]){
+  for(let i=0;i<=n;i++){
+   const u=X(x+dx*i),v=Y(y+dy*i);
+   assert.equal(waterAt(g,u,v),'grass');
+   assert.equal(g.blocked(u,v,31,false,true,false,0,0,false,p),false,'lane at '+[x+dx*i,y+dy*i]);
+  }
+ }
+});
+
+test('A car impact removes only locally unsupported roof sections on each lot',()=>{
+ const {g}=setup(true);
+ const lots=courtStructures(g.trainTest.finalGame).cottages;
+ for(const b of lots){
+  const floor={x:b.left,y:b.top,w:b.right-b.left,h:b.front-b.top};
+  assert.equal(roofDamage(b,floor).holes.length,0);
+  assert.ok(damageStructureVehicle(g,{x:b.left+60,y:b.top+2,faceX:0,faceY:1},240,32));
+  const damage=roofDamage(b,floor);
+  assert.ok(damage.holes.length>0&&damage.holes.length<damage.cols*damage.rows/2);
+  const saved=courtStructures(JSON.parse(JSON.stringify({courtDamage:g.trainTest.finalGame.courtDamage}))).cottages[b.index];
+  assert.deepEqual(roofDamage(saved,{...floor}).lost,damage.lost);
+ }
+});
+
+test('Maple Court breaches are local to each cottage and expedition',()=>{
+ const {g}=setup(true);
+ const state=g.trainTest.finalGame;
+ const {cottages}=courtStructures(state);
+ assert.equal(cottages.length,8);
+ for(const b of cottages){
+  const x=b.left+(b.turn===2?30:60),y=b.top+6;
+  const blocked=(state,xPos=x)=>courtBlocked(xPos,y,8,[],null,state);
+  const strike=()=>damageStructureMelee(g,{x,y:b.top-22,faceX:0,faceY:1},100,44);
+  assert.ok(blocked(state));
+  for(let hit=0;hit<9;hit++)assert.ok(strike());
+  assert.ok(blocked(state));
+  assert.ok(strike());
+  assert.ok(!blocked(state));
+  assert.ok(blocked(state,x+40));
+  assert.ok(blocked({}));
+  const pane=b.walls.find(w=>w.kind==='window');
+  assert.ok(damageStructureProjectile(g,{x:pane.x+pane.w/2,y:pane.y+pane.h/2,structureCharge:1,damage:1,vx:0,vy:-260}));
+  assert.ok(pane.destroyed);
+ }
+ const b=cottages[0],plant=b.furniture.find(f=>f.kind==='plant');
+ assert.ok(damageStructureVehicle(g,{x:plant.x+14,y:plant.y+14,faceX:0,faceY:1},180,8));
+ assert.ok(plant.destroyed);
+ const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
+ for(const house of courtStructures(restored.trainTest.finalGame).cottages){
+  assert.ok(!courtBlocked(house.left+(house.turn===2?30:60),house.top+6,8,[],null,restored.trainTest.finalGame));
+  assert.ok(house.walls.find(w=>w.kind==='window').destroyed);
+ }
+});
 
 function setup(finalGame=false){
  const g=new Game(()=>.1,{deferWorld:true}),p=g.addPlayer('keyboard','Rowan'),q=g.addPlayer('pad:0','Rook');
@@ -47,13 +111,16 @@ test('Solo rules require a fresh confirmation and the same house survives the ch
  assert.deepEqual(position(p),before);
  assert.equal(g.trainTest.finalGame.opened,false);
  assert.ok(!onCourt(g.trainTest));
+ step(g,1);
+ assert.ok(!g.house.vehicles.some(v=>v.id.startsWith('court-car-')));
 });
 
 test('Maple Court has a walkable bridge, survives saving and requires everyone indoors on the first roll',()=>{
  const {g,p,q}=setup(true);
  assert.ok(onCourt(g.trainTest));
  assert.equal(courtBlocked(X(156),Y(286),8),true);
- assert.equal(courtBlocked(X(68),Y(26),8),true);
+ assert.equal(courtBlocked(X(72),Y(33),8),false); // Living room
+ assert.equal(courtBlocked(X(42),Y(26),8),true); // Outer wall
  Object.assign(q,{x:X(145),y:Y(297)});
  step(g,75,{[q.device]:{x:1,y:0}});
  assert.ok(q.x>X(164),JSON.stringify(position(q)));
@@ -74,6 +141,50 @@ test('Maple Court has a walkable bridge, survives saving and requires everyone i
  assert.ok(!g.trainTest.boardInvitation&&onCourt(g.trainTest));
  step(g,1);roll(g,p.device,1,2);
  assert.ok(!onCourt(g.trainTest));
+});
+
+test('Maple Court keeps moved cars across saves and opens only the front doorway',()=>{
+ const {g,p}=setup(true);
+ step(g,1);
+ const fleet=g.trainTest.finalGame.courtCars;
+ assert.equal(fleet.length,5);
+ const car=fleet[0];
+ car.x-=110;
+ assert.equal(courtBlocked(car.x,car.y,7,fleet),true);
+ assert.equal(courtBlocked(car.x+110,car.y,7,fleet),false);
+ const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
+ step(restored,2);
+ const parked=restored.house.vehicles.filter(v=>v.id.startsWith('court-car-'));
+ assert.equal(parked.length,5);
+ assert.equal(parked[0].x,car.x);
+ const front=Y(43);
+ Object.assign(p,{x:X(65),y:front+26});
+ step(g,14,{[p.device]:{x:0,y:-1}});
+ assert.ok(p.y<front-30);
+ step(g,14,{[p.device]:{x:0,y:1}});
+ assert.ok(p.y>front);
+ Object.assign(p,{x:X(65)+72,y:front+26});
+ step(g,14,{[p.device]:{x:0,y:-1}});
+ assert.ok(p.y>front);
+});
+
+test('Northwest cottage has clear routes from the porch to the kitchen, bedroom, closet and bath',()=>{
+ const state={},b=courtStructures(state).cottages[0];
+ const blocked=(x,y)=>courtBlocked(b.left+x,b.top+y,10,[],null,state);
+ function walk(...points){
+  for(let i=1;i<points.length;i++){
+   const [x,y]=points[i-1],[u,v]=points[i],steps=Math.ceil(Math.hypot(u-x,v-y)/3);
+   for(let j=0;j<=steps;j++)assert.ok(!blocked(x+(u-x)*j/steps,y+(v-y)*j/steps),JSON.stringify(points[i]));
+  }
+ }
+ walk([322,610],[322,268],[322,168],[590,168],[590,88],[631,88]);
+ walk([322,268],[150,268],[150,286],[74,286]);
+ walk([322,168],[475,168],[475,87]);
+ walk([322,168],[137,168],[137,137]);
+ assert.ok(blocked(566,37)&&!blocked(679,70)&&blocked(658,73)&&blocked(137,74));
+ assert.ok(blocked(452,520)&&blocked(184,350)&&blocked(102,252));
+ assert.equal(b.furniture.filter(f=>f.kind==='chair'&&f.y<b.front).length,5);
+ assert.equal(b.doors.length,5);
 });
 
 test('Home rolls skip the retired rest card and still offer the merchant',()=>{
@@ -252,4 +363,34 @@ test('Final Game preserves a fallen roller’s turn until revival',()=>{
  assert.equal(fallenBoardRoller(g),null);
  roll(g,q.device,1,2);
  assert.equal(s.roll.playerId,q.id);
+});
+
+test('out-of-turn interaction warns only the attempting explorer and leaves the next roll available',()=>{
+ const {g,p,q,approach}=setup();
+ roll(g,p.device,1,2);
+ step(g,88);
+ const s=g.trainTest.homesteadBoard;
+ Object.assign(s,{locked:true,turnOrder:[q.id,p.id],turn:0,repeatTurnPlayerId:null,rollCooldown:0});
+ Object.assign(p,approach);
+ step(g,1,{keyboard:{interact:true}});
+ assert.match(trainPrompt(g,p),/It's not your turn/);
+ assert.equal(s.turn,0);
+ assert.ok(!s.roll);
+ step(g,42);
+ assert.doesNotMatch(trainPrompt(g,p),/It's not your turn/);
+ Object.assign(q,approach);
+ roll(g,q.device,1,2);
+ assert.equal(s.roll.playerId,q.id);
+});
+
+test('normal board rejects a second opening roll and honors repeat turns',()=>{
+ const g=new Game(()=>.1,{deferWorld:true}),p=g.addPlayer('keyboard','Rowan'),q=g.addPlayer('pad:0','Rook');
+ Object.assign(g,{phase:'play',turnOrder:[p.id],locked:false});
+ assert.equal(g.hitTable(p),false);
+ assert.equal(g.log[0],"It's not your turn.");
+ g.repeatTurnPlayerId=p.id;
+ g.log=[];
+ assert.equal(g.hitTable(q),false);
+ assert.equal(g.log[0],"It's not your turn.");
+ assert.equal(g.hitTable(p),true);
 });

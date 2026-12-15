@@ -1,4 +1,5 @@
 import {mixGearColor} from './gear-art.mjs';
+import {paintExplorerEye} from './explorer-eye.mjs';
 
 // Bald is drawn on a shared 9-cell / 4-unit grid. The half-open spans
 // start at the crown (row -12). The right turns reflect the left turns.
@@ -99,12 +100,30 @@ export function baldSkull(c,h,d,t){
 }
 
 // Keep the artist's rig edits relative to the projected stock anchors.
-function attached(c,p,id,flip,x,y){
+function attachment(p,id,x,y){
   // Half-unit projection jitter must not detach a feature during a step.
   const shift=delta=>Math.abs(delta)<=.5?0:Math.round(delta*2.25);
   const dx=shift(p[id].x-p.head.x-x);
   const dy=shift(p[id].y-p.head.y-y);
-  return brush(c,p.head,flip,dx,dy);
+  return [dx,dy];
+}
+function attached(c,p,id,flip,x,y){
+  return brush(c,p.head,flip,...attachment(p,id,x,y));
+}
+function baldEyes(d){
+  const flip=d>4,sign=flip?-1:1;
+  return [
+    [['eyeL',-7,-1,5,-2,0],['eyeR',2,-1,5,2,0]],
+    [[flip?'eyeR':'eyeL',-11,-2,3,-4.5*sign,-.5],[flip?'eyeL':'eyeR',-6,-2,5,-sign,0]],
+    [[flip?'eyeR':'eyeL',-11,-4,4,-4*sign,-1]]
+  ][Math.min(d,8-d)];
+}
+export function baldEyeBounds(p,d,id){
+  const eye=baldEyes(d)?.find(row=>row[0]===id);
+  if(!eye)return null;
+  const [,x,y,w,ax,ay]=eye,[dx,dy]=attachment(p,id,ax,ay);
+  const left=unit((d>4?-x-w:x)+dx);
+  return {x:p.head.x+left,y:p.head.y+unit(y+dy),w:unit((d>4?-x:x+w)+dx)-left,h:unit(y+dy+5)-unit(y+dy)};
 }
 export function baldEars(c,p,d,t,visible){
   const v=Math.min(d,8-d),flip=d>4;
@@ -144,24 +163,15 @@ export function baldFeatures(c,p,d,t,visible,look,brow){
     }
     return;
   }
-  if(!look.face||look.face==='none'||look.face==='plain'){
+  if(!look.face||look.face==='none'||look.face==='plain'||look.face==='classic'){
     for(const x of [[-8,5],[-2],[-9]][v]){
-      paintBase(x,[5,4,2][v],v===0?3:4,2,t.blush);
+      paintBase(x,[5,4,2][v],v===0?3:4,2,mixGearColor(t.base,'#ff6465',.55));
     }
   }
-  const eyes=[
-    [['eyeL',-6,-1,3,-2,0],['eyeR',3,-1,3,2,0]],
-    [[flip?'eyeR':'eyeL',-11,-2,3,-4.5*sign,-.5],[flip?'eyeL':'eyeR',-5,-2,3,sign*-1,0]],
-    [[flip?'eyeR':'eyeL',-10,-4,2,-4*sign,-1]]
-  ][v];
-  for(const [id,x,y,w,ax,ay] of eyes){
+  for(const [id,x,y,w,ax,ay] of baldEyes(d)){
     if(!visible(id))continue;
-    const paint=attached(c,p,id,flip,ax,ay),ink='#281818';
-    paint(x,y-(v===2?2:3),w,v===2?1:2,brow);
-    if(look.eyesClosed){paint(x,y+2,w,1,ink);continue;}
-    paint(x,y,w,5,ink);
-    if(look.eyeColor)paint(x+1,y+2,1,2,look.eyeColor);
-    paint(x+(w===2?0:1),y+1,1,1,'#fff9e9');
+    const paint=attached(c,p,id,flip,ax,ay);
+    paintExplorerEye(paint,x,y,w,v===0&&id==='eyeL'?1:-1,look,brow);
   }
   if(visible('nose')){
     const paint=attached(c,p,'nose',flip,[0,-3.5,-5][v]*sign,[3,2.5,2][v]);

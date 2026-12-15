@@ -2,7 +2,7 @@ import {drawForestTree} from './forest-tree-art.mjs';
 import {HALLOWEEN_PATHS} from './halloween-town-layout.mjs';
 import {pixelPolygon} from './pixel-shapes.mjs';
 
-const map={x:7420,y:4580,width:960,height:830};
+import {HOLIDAY_FIELD as map} from './holiday-size.mjs';
 const scale=2;
 const ink='#2a2736';
 const ramp={

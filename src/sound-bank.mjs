@@ -14,7 +14,14 @@ const castleFoley=(sources,gain,distance,options={})=>({
  files:sources,gain,distance,group:'castle-foley',priority:23,polyphony:4,
  cooldown:180,maxDuration:.65,...options,
 });
+const sparrow=(synthesis,gain,distance,group='sparrow-calls')=>({
+ synthesis,gain,distance,group,sparrow:true,polyphony:2,priority:18,cooldown:320
+});
 export const CUES={
+ sparrowChirp:sparrow('sparrow-0',.08,460),
+ sparrowPip:sparrow('sparrow-1',.08,460),
+ sparrowTrill:sparrow('sparrow-2',.08,460),
+ sparrowWings:sparrow('sparrow-wings',.26,360,'sparrow-wings'),
  brinebellToll:{files:['assets/sfx/ambience/brinebell-toll.wav'],gain:.49,distance:650,fixedPitch:true,group:'harbor-bell',polyphony:3,priority:58,maxDuration:3.4},
  brinebellFiddle:{key:'brinebell-fiddle',files:['assets/sfx/ambience/brinebell-fiddle.wav'],bus:'ambience',group:'instrument',gain:.57,distance:235,maxDuration:10,fixedPitch:true,polyphony:1,priority:52},
  pianoArpeggio:{files:['assets/sfx/piano-arpeggio.wav'],gain:.62,group:'instrument',priority:52,polyphony:2,cooldown:380,distance:450},

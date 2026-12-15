@@ -112,7 +112,12 @@ async function survey(){
   for(let i=0;i<34&&ventress.ventressMove?.style!=='lunge';i++)g.tickCombatActors(.05);
   expect(ventress.ventressMove?.style==='lunge','Ventress switches to a linear lunge');
   shot('08-ventress-lunge',13648,2418,1.85);
-  combat.damageEnemy(ventress,1000,'physical',{g,p,secondary:true});g.tickCombatActors(.05);
+  for(let phase=1;phase<=3;phase++){
+   combat.damageEnemy(ventress,1000,'physical',{g,p,secondary:true});
+   for(let i=0;i<24&&ventress.hp>0&&ventress.duelPhase!==phase;i++)g.tickCombatActors(.05);
+   g.tickCombatActors(.05);
+   if(phase<3)expect(ventress.duelPhase===phase,'Ventress enters phase '+(phase+1));
+  }
   expect(t.reedwatch.sparred&&!t.reedwatch.sparring,'Sparring ends when Ventress yields');
   const other=g.addPlayer('pad-1','Second Scout');
   place(other,13618,2443);
@@ -138,6 +143,71 @@ async function survey(){
   expect(g.players.every(a=>items.count(a,quest.REEDWATCH_REWARD)===1),'Each player receives one ward lantern');
   const restored=session.restoreSession(JSON.parse(JSON.stringify(session.saveSession(g))));
   expect(restored.trainTest.reedwatch.complete&&restored.players.every(a=>a.npcQuests.reedwatch.claimed),'Shared completion and personal claims reload');
-  return {checks,images};
+  const trial=await load('sister-trial'),gear=await load('reedwatch-gear');
+  g.players=[p];p.equipment={...gear.REEDWATCH_OUTFITS.ventress};
+  talk(p,'daka','open');
+  place(p,13646,2362);quest.tickReedwatch(g,.5);
+  shot('09-shrine-open',13646,2348,2);
+  expect(rail.trainInteraction(g,p)&&trial.inTrial(g,p),'The shrine door enters a personal trial');
+  const {drawTrialGround}=await load('sister-temple-art');
+  const {trialBlocked,props,sealY}=await load('sister-layout');
+  const atlas=document.createElement('canvas');atlas.width=720;atlas.height=1730;
+  const capture=atlas.getContext('2d');capture.imageSmoothingEnabled=false;capture.translate(-440,18);
+  const bounds={left:440,top:-18,right:1160,bottom:1712};
+  const recordMap=()=>{
+   const layers=drawTrialGround(capture,g,bounds);
+   for(const subject of layers.sort((a,b)=>a.depth-b.depth))subject.paint();
+  };
+  const startBake=performance.now();
+  recordMap();
+  const bakeMs=Math.round(performance.now()-startBake);
+  images['14-temple-plan']=atlas.toDataURL();
+  expect(props.every(a=>trialBlocked(t,a.x,a.y,6)),'All pillars and tombs block at their feet');
+  expect(!trialBlocked(t,p.x,p.y,7)&&trialBlocked(t,800,1400,7),'Clear entry and blocked spirit well');
+  renderer.cameraOverride=null;renderer.trainScene=null;
+  renderer.draw(g,.05,{sealCapture:true});images['15-arrival-camera']=canvas.toDataURL();
+  shot('16-threshold',800,1556,1);
+  for(const [i,cy] of [1400,860,320].entries()){
+   place(p,800,cy+150);trial.tickTrial(g);
+   for(let k=0;k<5;k++)rail.tickTrainTest(g,.05,new Map());
+   shot('10-hall-'+i,800,cy,.72);
+   if(i===0){
+    shot('11-temple',800,860,.21);
+    place(p,800,1202);shot('17-sealed',800,1164,1);
+    place(p,944,1480);shot('18-behind',944,1480,1.5);
+    place(p,944,1516);shot('19-in-front',944,1480,1.5);
+   }
+   if(i<2)expect(trialBlocked(t,800,sealY(i),7),'Seal '+(i+1)+' blocks the span');
+   if(i===2){
+    shot('20-mirror-hall',800,275,.61);
+    const shadow=g.enemies.find(e=>e.trialRole==='shadow');
+    place(p,shadow.x,shadow.y+37);
+    g.tickCombatActors(.05);
+    expect(shadow.ventressMove,'Shadow attack starts in melee range');
+    shot('22-shadow-warning',800,260,1.35);
+   }
+   if(i===2)shot('12-shadow',800,cy+35,1.24);
+   for(const e of g.enemies.filter(e=>e.hp>0))combat.damageEnemy(e,1000,'physical',{g,p,secondary:true});
+   g.tickCombatActors(.05);trial.tickTrial(g);
+   if(i<2){
+    expect(!trialBlocked(t,800,sealY(i),7),'Span '+(i+1)+' opens');
+    place(p,800,cy-185);
+    for(let n=0;n<43;n++)g.moveActor(p,0,-4);
+    expect(p.y<cy-346,'Walk across bridge '+(i+1));
+    if(i===0)shot('21-open-span',800,1116,1);
+   }
+  }
+  expect(npc.npcDialogueView(g,p).npc?.id==='daka','Daka appears after the shadow falls');
+  npc.npcDialogueAction(g,p,'use');npc.npcDialogueAction(g,p,'up');npc.npcDialogueAction(g,p,'use');
+  const picker=document.createElement('div');
+  panel.npcDialoguePanel(picker,g,p,label=>Object.assign(document.createElement('button'),{textContent:label}));
+  expect(picker.querySelectorAll('[aria-pressed]').length===11,'All eleven crystals render');
+  expect(picker.textContent.includes('Black lightsaber')&&picker.querySelector('[style*="box-shadow"]'),'Controller navigation wraps to black with visible swatch');
+  npc.npcDialogueAction(g,p,'up');npc.npcDialogueAction(g,p,'use');
+  expect(items.count(p,'sister_saber_black')===1,'Bind a black saber');
+  p.ui=null;p.equipment.hand1='sister_saber_black';p.energyBladeActive=true;
+  place(p,800,255);shot('13-daka',800,235,2.5);
+  place(p,800,1560);expect(rail.trainInteraction(g,p)&&!trial.inTrial(g,p),'Return through the front door');
+  return {checks,images,bakeMs};
  }catch(error){return {checks,images,failure:error.stack};}
 }

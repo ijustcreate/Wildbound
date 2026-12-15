@@ -45,6 +45,12 @@ export function damageEnemy(target,amount,type='physical',context){
     const opening=direct&&context.melee&&context.heavy&&type==='physical'&&!guarded
       ?readCounterOpening(game,target,source):null;
     amount+=(frost?.bonus||0)+(opening?Math.min(22,Math.round(raw*(opening.bonusMultiplier-1))):0);
+    // A heavy hit can finish one stance, never skip the next.
+    if(target.reedwatchFighter==='ventress'){
+      const floor=target.maxHp*(2-(target.duelPhase??0))/3;
+      amount=Math.min(amount,Math.max(0,target.hp-floor));
+    }
+    if(target.denQueen)amount=Math.min(amount,Math.max(0,target.hp-target.maxHp*(2-target.wave)/3));
     const dealt=Math.min(Math.max(0,target.hp),amount);if(!dealt)return 0;
     if((target.wildMountain||target.wildSpawnKey||target.returningToWildSpawn||target.wildRetaliation)&&source&&game?.players?.some(p=>p.id===source.id)){
       delete target.returningToWildSpawn;

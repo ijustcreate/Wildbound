@@ -96,3 +96,7 @@
 #live-edit-inspector footer {grid-template-columns:minmax(0,1.4fr) minmax(0,1.4fr) minmax(48px,.8fr)}
 #live-edit-inspector footer button {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .placement-workbench small {display:block}
+
+.live-map-nav:not([hidden]) {display:grid;grid-template-columns:1fr 1.35fr;gap:5px;}
+.live-map-nav small {grid-column:1/-1;}
+#live-edit-inspector .live-map-nav button:first-child {background:#315948;border-color:#8ab899;}

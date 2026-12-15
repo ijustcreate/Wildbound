@@ -12,7 +12,7 @@ import {caveBackingMask,caveEdgeMask,drawCaveWallCell} from './cave-wall-art.mjs
 import {caveFloorEdges,drawCaveFloorCell,drawCavePoolCell} from './cave-floor-art.mjs';
 import {drawCeilingHazard} from './ceiling-hazards.mjs';
 // Same indexed-pixel format as the sprite editor. No external raster dependency.
-function painter(){
+export function realmSpritePainter(){
  const s={width:64,height:64,palette:['transparent'],pixels:Array(4096).fill(0),footprint:Array(4096).fill(0),occludes:false};
  const color=c=>{let i=s.palette.indexOf(c);if(i<0){i=s.palette.length;s.palette.push(c);}return i;};
  const rect=(x,y,w,h,c)=>{const k=color(c);for(let yy=Math.max(0,Math.round(y));yy<Math.min(64,Math.round(y+h));yy++)for(let xx=Math.max(0,Math.round(x));xx<Math.min(64,Math.round(x+w));xx++)s.pixels[yy*64+xx]=k;};
@@ -24,7 +24,7 @@ export function makeRealmSprite(kind){
  const underworld=makeUnderworldSprite(kind);if(underworld)return underworld;
  if(['bayou_shrine','bayou_ruin','bayou_snag','bayou_landing'].includes(kind))return makeBayouLandmarkSprite(kind);
  if(kind==='mangrove'||kind==='old_cypress')return makeSwampTreeSprite(kind);
- const {s,rect:r,poly:p,oval:o}=painter(),type=realmAsset(kind)?.type;
+ const {s,rect:r,poly:p,oval:o}=realmSpritePainter(),type=realmAsset(kind)?.type;
  const shadow=['wither_tree','root_arch','shadow_obsidian','thorn_fan','echo_fungus','shadow_bloom','ashen_log','veil_stone'].includes(kind);
  const outline=shadow?'#211b32':'#24352f',wood=shadow?'#504254':'#75664b',light=shadow?'#8f7184':'#b0a275';
  if(type==='tree'){

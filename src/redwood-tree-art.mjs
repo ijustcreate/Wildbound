@@ -1,4 +1,4 @@
-import {paintConiferBough} from './forest-pine-art.mjs';
+import {paintConiferBough,paintPineTier} from './forest-pine-art.mjs';
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 import {REDWOOD_HEIGHTS,redwoodDeckAt} from './redwood-layout.mjs';
 import {drawRedwoodDepthImage} from './redwood-depth-art.mjs';
@@ -12,9 +12,9 @@ const line=(c,color,x,y,a,b,w)=>pixelLine(c,{x,y},{x:a,y:b},color,w);
 const rect=(c,color,x,y,w,h)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);};
 const oldBark=['#302c26','#3c3028','#4d392e','#654436','#79513a','#976244','#b28157'];
 const needles=[
- ['#25372d','#314737','#3c513c','#425842','#4d6547','#65784d','#76885a'],
- ['#23382e','#304837','#3c5548','#465e49','#526c50','#627855','#768660'],
- ['#293b2b','#344836','#40553c','#496045','#566d49','#687e51','#79885b'],
+ ['#25372d','#314737','#3c513c','#425842','#507547','#759448','#a0b761'],
+ ['#23382e','#304837','#3c5548','#465e49','#49745a','#659661','#93b96d'],
+ ['#293b2b','#344836','#40553c','#496045','#59764a','#7c9952','#adb960'],
 ];
 
 function sequoiaForm(tree){
@@ -163,7 +163,11 @@ function sequoiaNeedles(c,tree,form,front){
   const shoulderX=startX+(bendX-startX)*.61,shoulderY=rootY+(bendY-rootY)*.61;
   paintConiferBough(c,shoulderX,shoulderY+2,side*(reach*.95),(tipY-bendY)*.64+5,thick,
    palette,{shade:front?4:3});
-  if(crownHeight>.67){
+  if(crownHeight>.60){
+   // A dark pendant fan beneath a shorter sun-facing spray.
+   paintConiferBough(c,bendX,bendY+2,side*reach*.54,thick*.92,thick*.8,palette,{shade:3});
+   paintConiferBough(c,bendX,bendY-2,side*reach*.42,-thick*.74,thick*.65,
+    palette,{shade:side<0?5:4,highlights:front});
    paintConiferBough(c,shoulderX,shoulderY,side*(reach*.7),(tipY-bendY)*.44-4,thick*.9,
     palette,{shade:4,highlights:front});
   }
@@ -184,7 +188,9 @@ function sequoiaNeedles(c,tree,form,front){
  }
  if(front){
   const top=spine.at(-1);
-  paintConiferBough(c,top.x,top.y+14,Math.max(1,spine.at(-2).x-top.x)*.8,-28,10,palette,{shade:4,highlights:true});
+  const spread=Math.min(38,tree.rx*1.13);
+  paintPineTier(c,top.x,top.y+14,spread,21,palette,seed);
+  paintPineTier(c,top.x,top.y-2,spread*.65,18,palette,seed+4,{top:true});
  }
 }
 

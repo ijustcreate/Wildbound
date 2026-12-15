@@ -1,6 +1,6 @@
 // Half-unit silhouette drawings: S, SW, W, NW, N. Only symmetric cuts mirror.
 // Locks and tails are separate head-bound pieces, never baked character frames.
-export const NATIVE_HAIR_REVISION=9;
+export const NATIVE_HAIR_REVISION=10;
 const v=(...views)=>views;
 export const HAIR_CONTOURS={
  crop:v(
@@ -132,6 +132,16 @@ const explorerHairFit={
 };
 const coverBack=new Set(['bob','long','waves','afro','locs','shag','salt_ringlets','netmaker_plait','marsh_sweep']);
 
+// Close the gap between the styled crown and the projected skull. The
+// temple narrows towards the visible ear, leaving the cheek and brow open.
+const hairRoots=[
+ [[-5.5,0],[-5.75,-3],[-4,-5.5],[0,-6],[4,-5.5],[5.75,-3],[5.5,0],[4.5,-.5],[4,-2.2],[2,-2.9],[-1,-3.2],[-4,-2.3],[-4.5,-.5]],
+ [[-5.5,-2],[-5,-4],[-3,-5.5],[2,-6],[5,-4.5],[6.25,-2.5],[6,1.5],[4,2],[2.5,0],[2,-2.5],[-3,-2.5]],
+ [[-5,-2.5],[-4,-4.5],[-1,-6],[3,-5.5],[5.5,-4],[6.25,-2.5],[6,2],[4,3],[2,2],[.5,-1.5],[-1,-2.5]],
+ [[-5.5,-1],[-5.5,-3],[-4,-5],[0,-6],[4,-5.5],[6.25,-3],[6,1.5],[4.5,3],[1,3.5],[-2,2.5],[-3,0]],
+ [[-5.75,1],[-5.75,-3],[-4,-5],[0,-6],[4,-5],[5.75,-3],[5.75,1],[4,2.5],[2,3.5],[-2,3.5],[-4,2.5]],
+];
+
 function fitExplorerDrawing(style,d,drawing){
  const [width,lift,fringe,fall]=explorerHairFit[style];
  const back=d>=3&&d<=5,profile=d===2||d===6;
@@ -144,13 +154,56 @@ function fitExplorerDrawing(style,d,drawing){
   return [x*widthAt(y)+away*top*.24,nape-lift*top-(back?0:fringe*hairline)];
  };
  const ends=([x,y])=>[x*width,y*fall-.68];
+ const crown=drawing.crown.map(points=>points.map(cap));
+ if(back&&style==='bob'){
+  const hem=crown[0];
+  const index=hem.findIndex(([,y])=>y>4);
+  if(index>=0)hem.splice(index+1,0,[d===5?-2:2,4],[0,4.75],[d===5?1.5:-1.5,4.25]);
+ }
+ if(back&&style==='long'){
+  for(const point of crown[0]){
+   if(point[1]>8&&Math.abs(point[0])>1&&Math.abs(point[0])<4)point[1]-=1.25;
+  }
+ }
+ // Short overlapping tips preserve the individual cut at the hairline.
+ if(!back&&style!=='mohawk'){
+  const sweep=style==='sidepart'||style==='marsh_sweep'||style==='undercut';
+  const center=profile?-2.5:d===0?0:-1.5;
+  const tips={
+   bob:[[-3,-3],[-2,-2],[-.5,-2.5],[1,-2],[3,-2.2],[3,-4],[-3,-4]],
+   shag:[[-3,-3],[-2.5,-1.5],[-1,-2.5],[0,-1.75],[1,-3],[2,-2],[3,-4],[-3,-4]],
+   pixie:[[-3,-2],[-1.5,-1.2],[-.5,-2.4],[.5,-2],[1.5,-3],[3,-4],[-3,-4]],
+   locs:[[-3,-3],[-2,-1.75],[-1,-2.5],[0,-1.5],[1,-2.5],[2,-2],[3,-4],[-3,-4]],
+  };
+  const tip=sweep?[[-3.5,-2],[-3,-1.3],[-.5,-2.4],[1.75,-3.6],[-2,-4]]:tips[style];
+  if(tip)crown.push(tip.map(([x,y])=>[(d>4?-1:1)*(center+x*(profile?.65:1)),y-(profile?.65:0)]));
+ }
+ if(['afro','curls','fiddler_curls'].includes(style)){
+  const radius=style==='afro'?7:6;
+  for(const [u,v,r] of [[-.87,3,1.35],[-.56,1,1.45],[-.18,.45,1.2],[.29,.65,1.55],[.7,1.75,1.35],[.91,3.6,1.2]]){
+   const x=u*radius*(d>4?-1:1)*(profile&&u<0?.78:1),y=v-(style==='afro'?8.45:style==='curls'?7.7:8.25);
+   crown.push([[-1,0],[-.7,-.73],[0,-1],[.72,-.68],[1,.1],[.5,1],[-.6,.85]].map(([a,b])=>[x+a*r,y+b*r]));
+  }
+ }
+ if(style!=='mohawk'&&style!=='undercut'){
+  crown.push(hairRoots[Math.min(d,8-d)].map(([x,y])=>[d>4?-x:x,y]));
+ }
+ if(style==='long'||style==='bob'||style==='locs'||style==='salt_ringlets'){
+  // Taper the outer locks separately from the inner curtain.
+  const length={long:9.5,bob:4,locs:6,salt_ringlets:8}[style];
+  for(const side of [-1,1]){
+   if(!back&&d!==0&&side===(d<4?-1:1))continue;
+   crown.push([[4,-4],[5.5,-3.5],[6.25,-1],[6.5,1.5],[6,length-1],
+     [5.25,length+.5],[4.75,length-1.5],[4.5,1],[4,-1]].map(([x,y])=>[side*x,y]));
+  }
+ }
  return {
-  crown:drawing.crown.map(points=>points.map(cap)),
+  crown,
   rear:drawing.rear.map(points=>points.map(ends)),
   front:drawing.front.map(points=>points.map(ends)),
   details:drawing.details.map(detail=>{
    const [x,y]=(style==='topknot'?cap:ends)([detail.x,detail.y]);
-   return {...detail,x,y};
+   return {...detail,x,y,front:style==='topknot'||detail.front};
   }),
  };
 }
@@ -176,8 +229,9 @@ export function hairDrawing(style,d,frame=0,action='idle',compact=false){
  }
  if(style==='pilot_coil'){
   const [x,y]=anchorBack[d],bun=[[-3,-3],[-1,-4],[2,-4],[4,-2],[4,1],[2,3],[-1,3],[-3,1]];
-  const offset=back?0:Math.sign(x||1)*1.6;
-  (back?front:rear).push(translate(bun,x+offset,y-1));
+  const offset=back?0:Math.sign(x||1)*(compact?1.25:1.6);
+  const coil=compact?[[-3.25,-1],[-2.75,-2.5],[-1,-3.5],[1,-3.5],[2.75,-2.5],[3.25,-.5],[3,1],[1.5,2.5],[-.5,2.75],[-2.5,1.75]]:bun;
+  (back?front:rear).push(translate(coil,x+offset,y-1));
   details.push({type:'coil',x:x+offset,y:y-1,front:back});
  }
  if(style==='salt_ringlets'){
@@ -192,14 +246,17 @@ export function hairDrawing(style,d,frame=0,action='idle',compact=false){
   addTail(anchorBack[d],braid);
   // Classic braids frame the cheeks more closely than twin pigtails; keep the
   // back weave centered and let the near locks remain visible from the front.
-  const leftBraid=[anchorLeft[d][0]+1.5,anchorLeft[d][1]],rightBraid=[anchorRight[d][0]-1.5,anchorRight[d][1]];
+  const inset=compact?.5:1.5;
+  const leftBraid=[anchorLeft[d][0]+inset,anchorLeft[d][1]],rightBraid=[anchorRight[d][0]-inset,anchorRight[d][1]];
   if([0,6,7].includes(d))addTail(leftBraid,braid,true);
   if([0,1,2].includes(d))addTail(rightBraid,braid,true);
  }
  if(style==='twinbraids'){addTail(anchorLeft[d],braid,d===0||d===6||d===7);addTail(anchorRight[d],braid,d===0||d===1||d===2);}
  if(style==='sideponytail')addTail(anchorRight[d],tail,d===0||d===1||d===2);
  if(style==='topknot'){
-  const a=[0,-6.5],bun=[[-2,-1],[-2.5,-3],[-1.5,-4],[1,-4],[2.5,-3],[2,-1],[0,0]];
+  const a=[0,-6.5],bun=compact?
+   [[-1.5,-.5],[-2.5,-2],[-2,-3.25],[-.5,-4],[1,-3.75],[2.25,-2.75],[2,-1.5],[1,-.5],[0,0]]:
+   [[-2,-1],[-2.5,-3],[-1.5,-4],[1,-4],[2.5,-3],[2,-1],[0,0]];
   crown=[crown,[[-1.5,-8],[1.5,-8],[1.5,-5],[-1.5,-5]],translate(bun,...a)];details.push({type:'tie',x:0,y:-6.5});
  }
  if(['long','waves','locs'].includes(style)&&!back){

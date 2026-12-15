@@ -1,3 +1,4 @@
+import {drawInteractionPrompts} from './interaction-prompts.mjs';
 import {NORTHERN_RAIL_SUSPENSION,NORTH_RAIL_GATE,NORTH_RAIL_ROUTE} from './northern-rail-layout.mjs';
 import {nearestTrainTrack,sampleTrainRoute,trainWorld} from './train-track.mjs';
 import {trainActorDepth} from './train-visibility.mjs';
@@ -335,9 +336,7 @@ export function drawAquariumRailway(renderer,g,w,h,bounds,party,cars,prompt){
  c.restore();
  drawTwilightWorld(renderer,g,w,h);
  rect(c,12,10,216,27,'#183346dc');c.fillStyle='#cae7df';c.font='bold 13px system-ui';c.textAlign='left';c.fillText('Pearlwater Aquarium Line',22,28);
- const self=participants.find(p=>!renderer.cameraOwnerIds?.length||renderer.cameraOwnerIds.includes(p.id));
- const hint=self&&prompt(g,self);
- if(hint){c.font='bold 13px system-ui';const size=Math.min(w-24,c.measureText(hint).width+28);rect(c,(w-size)/2,h-55,size,26,'#183346e6');c.fillStyle='#d9eee0';c.textAlign='center';c.fillText(hint,w/2,h-37);}
+ drawInteractionPrompts(c,renderer,w,h,participants.map(player=>({player,prompt:prompt(g,player)})));
 }
 
 export function drawNorthernVeilFlash(c,g,w,h,owners){

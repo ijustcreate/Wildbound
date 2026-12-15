@@ -1,6 +1,6 @@
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 
-const MUPPET_RENDER_SCALE = .75;
+const MUPPET_RENDER_SCALE = .82;
 
 // Adapted from the two generated Diagon Alley Carol concept boards. The
 // directional head and costume shapes follow Wildbound's own rig joints.

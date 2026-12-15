@@ -11,7 +11,9 @@ function reachableStocking(g,p){
  const t=g.trainTest;
  if(!t?.design.wildLands||t.design.activeRoom||p.hp<=0||p.room||p.ui||p.vehicleId||p.trainRide||
   p.pirateRide||p.swimming||p.broomMount||p.wingHover||p.jumpHeight>2)return null;
- const {x,y}=wildHomesteadHearth(t.design);
+ const hearth=wildHomesteadHearth(t.design);
+ if(hearth.destroyed)return null;
+ const {x,y}=hearth;
  const stocking=HOMESTEAD_STOCKINGS.find(s=>s.name===p.name?.trim().toLowerCase());
  if(!stocking||t.homesteadStockings?.[stocking.letter])return null;
  return Math.abs(p.x-x-stocking.offset)<=14&&p.y>=y-21&&p.y<=y+34?stocking:null;

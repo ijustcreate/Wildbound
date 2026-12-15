@@ -28,7 +28,7 @@ export function drawCar(c,v,g){
   if(timeOfDay(g||{})==='night'&&!(v.sink>0)){c.save();c.globalAlpha*=.10;for(const side of[-1,1]){const x=side*w*.31;paint(c,[[x-4,-h*.515,20],[x-23,-h*1.35,0],[x+23,-h*1.35,0],[x+4,-h*.515,20]].map(p=>carProject(v,...p)),'#f5e4ad');}c.restore();}
   const seats=Object.values(v.seats||v.occupants||{driver:v.occupiedBy}),occupied=g?.players?.some(p=>seats.includes(p.id));
   // Effect timers and tracks change while parked; only shell inputs invalidate it.
-  const cacheKey=occupied?null:JSON.stringify([v.x,v.y,v.w,v.h,v.heading,v.hoodOpen,v.braking,v.sink,v.wheelAngle,v.wheelRotation,vehicleReflectionColors(v,g)]);
+  const cacheKey=occupied?null:JSON.stringify([v.courtCar?v.id:null,v.x,v.y,v.w,v.h,v.heading,v.hoodOpen,v.braking,v.sink,v.wheelAngle,v.wheelRotation,vehicleReflectionColors(v,g)]);
   drawPixelShadedCar(c,v,g,drawCarShell,{cacheKey});
   if(deck)c.restore();
  }

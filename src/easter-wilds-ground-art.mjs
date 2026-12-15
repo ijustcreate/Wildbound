@@ -1,6 +1,6 @@
 import {EASTER_PATHS,easterCreekDistance,easterCreekHalfWidth,easterCreekY} from './easter-wilds-layout.mjs';
 
-const region={x:7500,y:4670,width:800,height:650};
+import {HOLIDAY_FIELD as region} from './holiday-size.mjs';
 const pigments={
  meadow:[[69,91,65],[83,107,76],[94,120,85],[107,130,94],[124,145,103]],
  orchard:[[72,87,64],[95,109,79],[108,123,85],[125,136,96],[144,151,109]],

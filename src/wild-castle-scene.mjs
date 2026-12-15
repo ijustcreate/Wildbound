@@ -1,10 +1,9 @@
+import {drawInteractionPrompts} from './interaction-prompts.mjs';
 import {renderedEnemyActors} from './editor-render-visibility.mjs';
 import {drawActorGameplayFx} from './gameplay-fx.mjs';
 import {drawMinimapPlayer} from './minimap-player.mjs';
 import {drawCastleMapTransitions} from './castle-minimap-transitions.mjs';
-import {drawTransitionPromptIcon,minimapTransitionKind} from './minimap-transition-icon.mjs';
 import {placePlayMap,registerPlayMap} from './play-map-layout.mjs';
-import {recordPlayHud} from './play-hud-bounds.mjs';
 import {drawTrainToast} from './train-toast.mjs';
 import {drawExpeditionCompanion,expeditionCompanionSubjects} from './expedition-companion-art.mjs';
 import {drawPortalFlash} from './portal-transition.mjs';
@@ -62,7 +61,7 @@ export function drawCastleMap(c,renderer,story,party,w,h,twilight=false,time=0){
  c.fillStyle=twilight?twilightMapColors.panel:'#181b23e8';c.fillRect(x-3,y-17,mapWidth+6,mapHeight+20);
  c.fillStyle=twilight?twilightMapColors.trim:'#9e846953';c.fillRect(x-2,y-17,mapWidth+4,1);
  c.font='600 9px system-ui';c.textAlign='center';c.fillStyle=twilight?twilightMapColors.title:'#ecd4a3';
- c.fillText(story+' · '+castleStoryName(story),x+mapWidth/2,y-6);
+ c.fillText((story===4?'B1':story)+' · '+castleStoryName(story),x+mapWidth/2,y-6);
  const scale=mapWidth/width;
  c.save();c.translate(x,y);c.scale(scale,scale);
  c.fillStyle=twilight?twilightMapColors.floor:'#a09784';
@@ -89,53 +88,7 @@ export function drawCastleMap(c,renderer,story,party,w,h,twilight=false,time=0){
  if(twilight)drawTwilightMinimapFrame(c,x-3,y-17,mapWidth+6,mapHeight+20,time);
 }
 
-function castlePromptIcon(prompt){
- const kind=minimapTransitionKind({label:prompt});
- if(kind!=='door')return kind;
- return /\b(through the .*doors?|enter (?:castle|hogwarts|the moving staircase gallery|greenhouse)|step outside|leave (?:the )?greenhouse|return to the .*gallery|open the passage)\b/i.test(prompt)?kind:null;
-}
-
-export function drawCastlePrompts(ctx,renderer,w,h,speakers){
- const {camera,cameraOwnerIds}=renderer,labels=[];
- for(const {player,prompt} of speakers){
-  if(!prompt||player.ui||cameraOwnerIds?.length&&!cameraOwnerIds.includes(player.id))continue;
-  const x=Math.round(w/2+(player.x-camera.x)*camera.zoom);
-  const foot=Math.round(h/2+(player.y-camera.y)*camera.zoom);
-  const below=prompt.includes('TALK TO ')&&foot+17*camera.zoom<h-12;
-  const y=Math.round(foot+(below?17:-44)*camera.zoom);
-  if(x<0||x>w||y<18||y>h)continue;
-  labels.push({x,y,prompt,below,icon:castlePromptIcon(prompt),color:player.color||'#ffe3a7'});
- }
- if(!labels.length)return;
- ctx.save();
- ctx.font='650 12px system-ui';
- const labelWidth=label=>Math.min(w-20,ctx.measureText(label.prompt).width+(label.icon?12:0));
- for(const label of labels)label.half=labelWidth(label)/2;
- const crowded=labels.some((a,i)=>labels.slice(i+1).some(b=>Math.abs(a.x-b.x)<a.half+b.half+6&&Math.abs(a.y-b.y)<26));
- const gap=crowded?14:17,placed=[];
- ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.lineWidth=crowded?2.5:3;ctx.strokeStyle='#201e24';
- if(crowded)ctx.font='650 10px system-ui';
- for(const label of labels){
-  const half=crowded?labelWidth(label)/2:label.half;
-  const x=Math.max(half+8,Math.min(w-half-8,label.x));
-  let {y}=label;
-  const collides=()=>placed.some(p=>Math.abs(p.x-x)<p.half+half+6&&Math.abs(p.y-y)<gap);
-  const direction=label.below?1:-1;
-  while(collides())y+=gap*direction;
-  if(y<18||y>h-7){
-   y=label.y-gap*direction;
-   while(collides())y-=gap*direction;
-  }
-  if(y<18||y>h-7)continue;
-  placed.push({x,y,half});
-  ctx.fillStyle=label.color;
-  if(label.icon)drawTransitionPromptIcon(ctx,x-half+4,y-4,label.icon,.82);
-  const textX=x+(label.icon?6:0),maxWidth=w-(label.icon?32:20);
-  recordPlayHud(renderer,x-half-2,y-15,half*2+4,19);
-  ctx.strokeText(label.prompt,textX,y,maxWidth);ctx.fillText(label.prompt,textX,y,maxWidth);
- }
- ctx.restore();
-}
+export {drawInteractionPrompts as drawCastlePrompts};
 
 export function drawCastleScene(renderer,g,w,h,story,party,promptFor,followingHeroes=[]){
  const ctx=renderer.ctx,origin=CASTLE_INTERIOR_ORIGIN,raised=g.trainTest.greyhavenBridgeRaised===true;
@@ -155,7 +108,7 @@ export function drawCastleScene(renderer,g,w,h,story,party,promptFor,followingHe
  const actors=[...renderedEnemyActors(g),...(g.villageFollowers||[]),...(g.ghosts||[])].filter(a=>!a.room&&!a.controlledBy);
  const companions=expeditionCompanionSubjects(g).map(companion=>({companion,depth:companion.depth-origin.y}));
  const subjects=[
-  ...castleInteriorSubjects(story,g.time,raised,flooFireGreen(g,GREYHAVEN_HEARTH.id)),
+  ...castleInteriorSubjects(story,g.time,raised,flooFireGreen(g,GREYHAVEN_HEARTH.id),g.trainTest.vigilSlide),
   ...castleResidents(g,story).map(resident=>({resident,depth:resident.sleeping?resident.y+25:resident.y})),
   ...greyhavenCastSubjects(g,story,renderer.animator),
   ...actors.map(actor=>({actor,depth:actor.y-origin.y})),
@@ -182,7 +135,7 @@ export function drawCastleScene(renderer,g,w,h,story,party,promptFor,followingHe
  ctx.restore();
  drawTwilightWorld(renderer,g,w,h);
  drawCastleMap(ctx,renderer,story,people.map(q=>q.actor),w,h,g.trainTest.activeTwilightReality===true,g.trainTest.time);
- drawCastlePrompts(ctx,renderer,w,h,people.map(({player,actor})=>({player:actor,prompt:promptFor(g,player)})));
+ drawInteractionPrompts(ctx,renderer,w,h,people.map(({player,actor})=>({player:actor,prompt:promptFor(g,player)})));
  drawRailwayRoomNotice(ctx,renderer,g.trainTest,w,h);
  drawPortalFlash(ctx,g,w,h,renderer.cameraOwnerIds);
 }

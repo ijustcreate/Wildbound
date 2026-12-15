@@ -1,3 +1,4 @@
+import {onCourt} from './maple-court.mjs';
 import {drawGameplayFx} from './gameplay-fx.mjs';
 import {waterAt} from './environment.mjs';
 import {wildLandsBridgeDeck} from './wild-lands-geography.mjs';
@@ -5,12 +6,14 @@ import {railBridgeDeckAt} from './railway-bridge-support.mjs';
 
 export function groundVehicleDeckHeight(g,x,y){
  const railway=g?.trainTest;
- if(!railway||railway.design.activeRoom)return 0;
+ if(!railway||railway.design.activeRoom||onCourt(railway))return 0;
  return Math.max(wildLandsBridgeDeck(railway.design,x,y),railBridgeDeckAt(railway,x,y)??0);
 }
 
 // A vehicle sits on top of the deck. Swimmers still see the channel beneath it.
 export function groundVehicleSurface(g,x,y){
+ // Maple Court uses its own impassable creek over the Wild Lands water map.
+ if(onCourt(g?.trainTest))return 'grass';
  const surface=waterAt(g,x,y);
  return (surface==='water'||surface==='shallow')&&groundVehicleDeckHeight(g,x,y)>0?'bridge':surface;
 }

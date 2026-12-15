@@ -8,7 +8,7 @@ function collar(p,x,y,z,rx,ry,height,color,angle=0){
  for(let i=0;i<16;i++){const mid=(i+.5)*Math.PI/8;if(Math.sin(angle)*Math.cos(mid)/rx+Math.cos(angle)*Math.sin(mid)/ry<=0)continue;const j=(i+1)%16;p.poly([low[i],low[j],high[j],high[i]],shade(color,.7+.2*Math.sin(i*Math.PI/8)));}
  p.poly(high,color,true);
 }
-export function paintTrainTable(p,o,P){
+export function paintTrainTable(p,o,P,chess=false){
  const {x,y,w,h}=o,cut=Math.min(3,w/5,h/5);
  p.box(x,y,20,Math.min(w-2,16),4,2,'#3e3331');
  p.box(x,y,20,4,Math.min(h-2,16),2,'#3e3331');
@@ -19,6 +19,18 @@ export function paintTrainTable(p,o,P){
  p.poly(top(0,33),shade(P.wood,.72),true);p.poly(top(1,34),P.wood);
  p.line([[x-w/2+3,y-h/2+2,34],[x+w/2-3,y-h/2+2,34]],shade(P.wood,1.24),1);
  p.line([[x-w/2+3,y+h*.12,34],[x+w/2-3,y+h*.12,34]],shade(P.wood,.9),1);
+ if(!chess)return;
+ // Walnut rim and inlaid squares rotate with the desk.
+ p.box(x,y,34,20,20,1.5,'#59342a',true);
+ const tile=(u,v,s,z,color)=>p.poly([[u,v,z],[u+s,v,z],[u+s,v+s,z],[u,v+s,z]],color);
+ for(let row=0;row<8;row++)for(let col=0;col<8;col++)
+  tile(x-9+2.25*col,y-9+2.25*row,2.25,35.6,(row+col)%2?'#f4d497':'#493037');
+ // A few pieces in mid-game leave the check pattern legible.
+ for(const [dx,dy,height] of [[-7,1,3],[-5,-5,2],[7,-1,3],[5,5,2]]){
+  const light=dx<0;
+  p.box(x+dx,y+dy,35.8,2,2,height,light?'#fff1cc':'#241c2a');
+  if(height===3)p.box(x+dx,y+dy,38.8,2.6,2.6,1,light?'#fff9df':'#49384d');
+ }
 }
 export function paintTrainSeat(p,o,kind,P,details=true){
  const {x,y,w,h}=o,a=(o.facing??0)*Math.PI/2,dx=Math.round(Math.cos(a)),dy=Math.round(Math.sin(a)),bx=x-dx*w*.38,by=y-dy*h*.38,bw=dx?5:w,bh=dy?5:h;

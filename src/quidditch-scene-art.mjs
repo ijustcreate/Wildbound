@@ -1,3 +1,4 @@
+import {drawInteractionPrompts} from './interaction-prompts.mjs';
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
 import {PLAYER_RENDER_SIZE} from './render-settings.mjs';
 import {drawPortalFlash} from './portal-transition.mjs';
@@ -98,19 +99,13 @@ export function drawQuidditchScene(renderer,g,w,h,bounds){
  }));
  const catcher=actions.find(entry=>entry.action==='CATCH SNITCH');
  const floatingCatch=catcher&&drawSnitchCatchPrompt(c,renderer.camera,w,h,match.snitch,catcher.player);
- const hints=actions.find(entry=>entry.check||entry.action&&!(floatingCatch&&entry===catcher));
- if(hints){
-  const {player,action,check}=hints,prompts=[];
-  if(action&&!(floatingCatch&&hints===catcher))prompts.push(showPitchAction(g,player,action));
-  if(check)prompts.push(showPitchAction(g,player,check));
-  c.save();c.textAlign='center';c.font='600 13px system-ui';
-  c.strokeStyle='#142823';c.lineWidth=4;c.fillStyle='#e9e0bd';
-  for(const [index,prompt] of prompts.entries()){
-   const y=promptBottom-28-(prompts.length-1-index)*17;
-   c.strokeText(prompt,w/2,y);c.fillText(prompt,w/2,y);
-  }
-  c.restore();
+ const speakers=[];
+ for(const entry of actions){
+  const {player,action,check}=entry;
+  if(action&&!(floatingCatch&&entry===catcher))speakers.push({player,prompt:showPitchAction(g,player,action)});
+  if(check)speakers.push({player,prompt:showPitchAction(g,player,check)});
  }
+ drawInteractionPrompts(c,renderer,w,h,speakers);
  const viewer=local.find(p=>!p.ui&&p.broomMount);
  if(viewer&&w>=350){
   const keyboard=viewer.device==='keyboard',buttons=controllerButtonNames(viewer.controllerFamily||'generic');

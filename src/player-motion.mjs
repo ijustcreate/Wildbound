@@ -34,7 +34,7 @@ import {drawNativeArm,drawNativeLeg,drawNativeTorso,drawNativePelvis} from './na
 import {drawReedwatchSkirt} from './reedwatch-gear-art.mjs';
 import {drawDefaultExplorerArm,drawDefaultExplorerBoot,drawDefaultExplorerLeg,drawDefaultExplorerPelvis,drawDefaultExplorerTorso,humanoidBaseMaterials} from './default-explorer-art.mjs';
 import {defaultExplorerHeadFit,drawDefaultExplorerEyes,drawDefaultExplorerHair,drawDefaultExplorerSkull} from './default-explorer-head.mjs';
-import {drawFittedExplorerHair,drawTurnaroundArm,drawTurnaroundBoot,drawTurnaroundCrop,drawTurnaroundEars,drawTurnaroundFace,drawTurnaroundLeg,drawTurnaroundPelvis,drawTurnaroundSkull,drawTurnaroundTorso,explorerEyeBounds} from './explorer-turnaround-art.mjs';
+import {drawFittedExplorerHair,drawTurnaroundArm,drawTurnaroundBoot,drawTurnaroundCrop,drawTurnaroundEars,drawTurnaroundFace,drawTurnaroundLeg,drawTurnaroundPelvis,drawTurnaroundSkull,drawTurnaroundTorso,drawTurnaroundGlasses} from './explorer-turnaround-art.mjs';
 import {createExplorerTurnaround} from './explorer-turnaround-rig.mjs';
 import {drawNativeHair,coveredHairOpening} from './hair-design.mjs';
 import {drawHoodLining,headwearStyle} from './resolved-headwear.mjs';
@@ -90,7 +90,7 @@ import { HUMANOID_PIXEL } from './pixel-shapes.mjs';
 import { jointAngle, validAngles } from "./joint-angles.mjs";
 import { ITEMS, count, itemKind, stat } from "./items.mjs";
 import { drawItem, paintItem } from "./item-art.mjs";
-import { shade, drawHair, DEFAULT_APPEARANCE, EXPLORER_PRESET } from "./appearance.mjs";
+import { shade, drawHair, DEFAULT_APPEARANCE, EXPLORER_PRESET, hairCoversEar } from "./appearance.mjs";
 import { quiverType } from './quiver.mjs';
 // One player definition, pose evaluator and pixel renderer for both game and studio.
 // Coordinates are model-space pixels: x across shoulders, y forward, z height.
@@ -2516,6 +2516,9 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
       // Ear pixels sit behind the front hair mass so the temple naturally
       // overlaps them; eyes and expression remain on top of the fringe.
       if(humanHead&&!turnaroundHead)drawHumanHead(c,facePoints,d,pal.head,faceLook,visible,true,pal.outline,'ears');
+      const separateEars=turnaroundHead&&!referenceCrop&&!fittedHood;
+      const tuckedEars=separateEars&&faceLook.face!=='elf'&&hairCoversEar(faceLook.hair);
+      if(tuckedEars)drawTurnaroundEars(c,facePoints,d,pal.head,visible,faceLook.face,baldHead);
       if(humanHead)insideCollar(()=>wear("hair", h, () => {
         if(fittedHood)return;
         if(turnaroundHead&&indexedCrop){drawTurnaroundCrop(c,h,d,look.hairColor);return;}
@@ -2547,7 +2550,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
           c.restore();
         } else paintHair(h,d,'front');
       },d));
-      if(turnaroundHead&&!referenceCrop&&!fittedHood)drawTurnaroundEars(c,facePoints,d,pal.head,visible,faceLook.face,baldHead);
+      if(separateEars&&!tuckedEars)drawTurnaroundEars(c,facePoints,d,pal.head,visible,faceLook.face,baldHead);
       if(humanHead&&model.type!=='zombie'){
         if(turnaroundHead)drawTurnaroundFace(c,facePoints,d,faceLook,visible,baldHead);
         else{
@@ -2586,7 +2589,8 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
       if(actor.trainPassengerStyle&&!gear.head)drawTrainPassengerHat(c,h,d,actor.trainPassengerStyle);
       if(ITEMS[gear.head]?.spectralEyes)drawGhostEyes(c,facePoints,d,time,actor,visible,curseEyeColor);
       if(actor.divinationCostume)drawTrelawneySpectacles(c,facePoints,headDirection,visible);
-      else drawFaceAccessories(c,facePoints,d,faceLook,visible,turnaroundHead?explorerEyeBounds:undefined);
+      else if(turnaroundHead)drawTurnaroundGlasses(c,facePoints,d,faceLook,visible,baldHead);
+      else drawFaceAccessories(c,facePoints,d,faceLook,visible);
       },model.joints.head.editor?.baseScale,headArtFit));
     },
     "Head and headwear",

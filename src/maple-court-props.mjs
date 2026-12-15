@@ -1,12 +1,19 @@
+import {roofs,chimney,portico} from './maple-court-gardens.mjs';
+import {drawBathroomFront} from './maple-court-bathroom.mjs';
+import {drawRoofFragments} from './house-roof-damage.mjs';
+import {homeEffects} from './maple-court-home-art.mjs';
+import {furnitureArtSupportedAt} from './furniture-art.mjs';
+import {drawBreakable,drawStructureDebris} from './structure-destruction.mjs';
 import {drawForestAsset} from './forest-props.mjs';
 import {drawHouseWall,drawHouseDoor,drawHouseFloor} from './house-architecture-art.mjs';
-import {drawWindow,drawHouseCar} from './house-render.mjs';
+import {drawWindow,drawFurniture} from './house-render.mjs';
 import {drawHouseRoof} from './house-roof.mjs';
 import {drawGardenBed,drawGardenBench,drawGardenLamp} from './diagon-mage-garden.mjs';
 import {drawForestTree,drawLeafShade} from './forest-tree-art.mjs';
-import {X,Y,unit,trees,homes} from './maple-court.mjs';
+import {swingOffset} from './maple-court-life.mjs';
+import {X,Y,unit,trees,homes,courtStructures,inCottage,doorNear} from './maple-court.mjs';
 
-const grove=new Map(trees.map(([x,y],i)=>[trees[i],{
+export const grove=new Map(trees.map(([x,y],i)=>[trees[i],{
  kind:'tree',procedural:true,treeType:['oak','birch','maple','pine','oak'][i%5],
  x:X(x),y:Y(y),rootY:Y(y),size:88+(i*17%41),seed:901+i*73,
 }]));
@@ -22,10 +29,6 @@ export function paintTree(c,item,g){
   drawForestAsset(c,{x,y,rootY:y,size:50,kind:side===1?'forest_moss_rock_pair':p.seed%3?'forest_round_shrub_small':'forest_fly_agaric_pair'},g.time,g);
  }
 }
-export function parkedCar(c,item,g){
- const [x,y,id]=item;
- drawHouseCar(c,{x:X(x),y:Y(y),w:72,h:144,heading:id%2?Math.PI/2:-Math.PI/2,sink:0,wheelRotation:0,wheelAngle:0},g);
-}
 
 const box=(c,color,x,y,w,h)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);};
 const cottages=new Map(homes.map(([x,y,w,h,style],i)=>{
@@ -35,17 +38,74 @@ const cottages=new Map(homes.map(([x,y,w,h,style],i)=>{
  let offset=0;
  const floors=bays.map((fraction,j)=>{
   const end=j===bays.length-1?width:offset+Math.round(fraction*width);
-  const part={...floor,x:left+offset,w:end-offset};offset=end;return part;
+  const part={...floor,x:left+offset,w:end-offset,roofColors:roofs[i]};offset=end;return part;
  });
- const door={x:X(x)-24,y:front-14,w:48,h:14};
- const windows=[];
- for(const side of [-1,1]){
-  const n=Math.max(1,Math.floor((width/2-40)/90));
-  for(let k=0;k<n;k++)windows.push({x:Math.round(X(x)+side*(39+(k+.5)*(width/2-48)/n))-22,y:front-14,w:44,h:14});
- }
- return [homes[i],{floors,doors:[door],windows,style,floor}];
+ const layout=courtStructures().cottages[i];
+ const door={...layout.doors[0],open:false};
+ const windows=layout.walls.filter(w=>w.kind==='window'&&w.y===front-12);
+ const deck=layout.porch?{floors:[{...layout.porch,roofColors:roofs[i]}]}:null;
+ return [homes[i],{deck,floors,doors:[door],windows,style,floor}];
 }));
 
+function cottageFurniture(c,f,g){
+ drawFurniture(c,f,g);
+ const x=f.x+f.w/2,y=f.y+f.h/2;
+ if(!furnitureArtSupportedAt(f,x,y))return;
+ if(f.lamp)drawFurniture(c,{kind:'lamp',x:x-7,y:y-23,w:14,h:14},g);
+ if(f.flowers){
+  if(f.kind==='table')drawFurniture(c,{kind:'plant',x:x-7,y:y-23,w:14,h:14},g);
+  c.save();c.translate(x,y-(f.kind==='table'?26:14));c.scale(.58,.58);
+  drawGardenBed(c,{x:0,y:0,seed:f.x,kind:'daisy'},g);c.restore();
+ }
+}
+function queueFurniture(objects,g,f){
+ if(f.kind==='shower'||f.kind==='toilet')
+  objects.push({depth:f.y+f.h+.2,courtPaint:pen=>drawBathroomFront(pen,f,g.time)});
+ objects.push({depth:f.kind==='shower'?f.y:f.y+f.h,courtPaint:pen=>{
+  drawBreakable(pen,g,f,(ctx,shape)=>cottageFurniture(ctx,shape,g),'furniture:'+f.kind);
+  if(!f.destroyed)homeEffects(pen,f,g);
+ }});
+}
+function porchFloor(c,house){
+ drawHouseFloor(c,house.deck);
+ const {x,y,w,h}=house.deck.floors[0];
+ for(let i=0;i<3;i++){
+  box(c,'#593e2b',x+232-i*2,y+h+i*9,116+i*4,10);
+  box(c,'#c49362',x+234-i*2,y+h+i*9,112+i*4,7);
+  box(c,'#eac38b',x+234-i*2,y+h+i*9,112+i*4,2);
+ }
+ box(c,'#392a2724',x,y,w,h);
+}
+export function openCottage(c,item,g,objects){
+ const b=courtStructures(g.trainTest?.finalGame).cottages[homes.indexOf(item)];
+ const house=cottages.get(item),{floor:f,doors:[door]}=house;
+ const open=g.players.some(p=>!p.room&&(inCottage(b,p)||!p.vehicleId&&doorNear(b,p)));
+ const damaged=b.doors.some(d=>d.sectionDamage||d.destroyed)||b.walls.some(w=>w.sectionDamage||w.destroyed);
+ const roof={house:{floors:house.floors,walls:b.walls},players:[],time:g.time};
+ if(b.porch){
+  porchFloor(c,house);
+  for(const prop of b.furniture)if(prop.y>=b.front)queueFurniture(objects,g,prop);
+  const underCover=g.players.some(p=>!p.room&&p.x>b.left&&p.x<b.right&&p.y>=b.front&&p.y<b.front+b.porch.h+55);
+  if(!open&&!underCover&&!damaged&&!b.furniture.some(f=>f.y>=b.front&&f.sectionDamage))
+   objects.push({depth:b.front+b.porch.h+1,courtPaint:pen=>drawHouseRoof(pen,{house:house.deck,players:[]},undefined,false)});
+ }
+ if(!open&&!damaged)return false;
+ if(!open)objects.push({depth:b.front+.5,courtPaint:pen=>drawHouseRoof(pen,roof,undefined,false)});
+ else if(damaged)objects.push({depth:b.front+.5,courtPaint:pen=>drawRoofFragments(pen,roof,true,()=>true)});
+ {
+  house.interior??={floors:[f],floorZones:[{...b.bathroom,material:'checker'}]};
+  drawHouseFloor(c,house.interior);
+  for(const rug of b.rugs)drawFurniture(c,rug,g);
+ }
+ if(damaged)drawRoofFragments(c,roof,false,()=>true);
+ for(const w of b.walls){
+  if(w.destroyed)drawStructureDebris(c,g,w);
+  else objects.push({depth:w.y+w.h,courtPaint:pen=>drawBreakable(pen,g,w,w.kind==='window'?drawWindow:drawHouseWall,w.kind)});
+ }
+ for(const d of b.doors)if(!d.destroyed)drawHouseDoor(c,d,{progress:d.h>d.w?-1:1});
+ for(const prop of b.furniture)if(prop.y<b.front)queueFurniture(objects,g,prop);
+ return true;
+}
 export function paintCottage(c,item,g,mini){
  const house=cottages.get(item),{floor:f,doors:[door],windows,style}=house;
  const front=f.y+f.h;
@@ -53,13 +113,12 @@ export function paintCottage(c,item,g,mini){
  drawHouseFloor(c,house);
  drawHouseWall(c,{x:f.x,y:front-40,w:f.w,h:40});
  for(const window of windows)drawWindow(c,window);
- drawHouseDoor(c,door);
+ if(door.y===front-12)drawHouseDoor(c,door);
  drawHouseRoof(c,{house,players:[]},undefined,false);
- if(mini)return;
- const x=door.x+24;
- for(const side of [-1,1]){
-  drawGardenLamp(c,{x:x+side*46,y:front+14},g.time);
- }
+ const layout=courtStructures().cottages[homes.indexOf(item)];
+ chimney(c,f.x+Math.floor(f.w*(layout.index%2?.76:.24)),f.y+f.h*.23,layout.index);
+ portico(c,layout);
+ if(house.deck||mini)return;
  for(const [i,win] of windows.entries()){
   box(c,'#47352b',win.x-3,front+2,50,8);
   box(c,'#966143',win.x-1,front+3,46,5);
@@ -73,45 +132,35 @@ function beam(c,x,y,u,v,w,color,edge){
  for(let i=0;i<=n;i++)box(c,color,x+(u-x)*i/n-w/2,y+(v-y)*i/n-w/2,w,w);
  if(edge)beam(c,x-1,y-1,u-1,v-1,Math.max(1,w/3),edge);
 }
-export function playground(c,x,w,time){
+export function playground(c,x,w,g,front=false){
  if(x!==59&&x!==132){drawGardenBench(c,{x:0,y:0,w:w/2});return;}
  const span=w/2-16;
  for(const side of [-1,1]){
   const a=side*span;
-  for(const sign of [-1,1]){
+  for(const sign of [front?1:-1]){
    beam(c,a,-88,a+14*sign,sign*20,9,'#533b30','#bd8954');
    box(c,'#383c39',a+14*sign-6,sign*20,12,6);
   }
+  if(front)continue;
   beam(c,a-10,-25,a+10,-17,5,'#764b37','#e4b471');
-  const angle=Math.sin(time*2.2+side*2+x)*.12,dy=64*Math.cos(angle),dx=64*Math.sin(angle);
+  const {dx,dy}=swingOffset(g,x,side);
   const mid=a*.48;
   for(const offset of [-13,13]){
    const sx=mid+offset;
    beam(c,sx,-85,sx+dx,-85+dy,2,'#353839');
    for(let i=1;i<16;i++)box(c,'#cec5a0',sx+dx*i/16,-85+dy*i/16,1,2);
   }
-  box(c,'#26373360',mid+dx-15,5,35,6);
+
   box(c,'#413334',mid+dx-17,-87+dy,34,8);
   box(c,side===1?'#459385':'#be5741',mid+dx-16,-87+dy,32,5);
   box(c,'#edc785',mid+dx-15,-87+dy,30,1);
  }
- beam(c,-span-9,-90,span+9,-90,10,'#613a30','#d89952');
+ if(front)beam(c,-span-9,-90,span+9,-90,10,'#613a30','#d89952');
 }
 export function flowerBed(c,w,seed,g){
- const r=w/2;
- for(let i=0;i<r*2;i+=4){
-  const y=Math.round(Math.sqrt(Math.max(0,r*r-(i-r)**2))*.53);
-  box(c,'#544337',i-r,-y,4,2*y+5);
-  box(c,'#72533c',i-r,-y,4,2*y);
- }
- const n=Math.round(r*.32);
- for(let i=0;i<n;i++){
-  const a=i*2*Math.PI/n,x=r*Math.cos(a),y=r*.53*Math.sin(a);
-  box(c,'#534c43',x-10,y-5,21,12);box(c,'#94836a',x-9,y-6,18,9);
-  box(c,'#cbb896',x-8,y-6,15,3);
- }
- for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
-  if(r<50&&(j||i))continue;
-  drawGardenBed(c,{x:i*r*.49,y:j*r*.24,kind:['daisy','heather','iris','fern'][(seed+i+j+4)%4],seed:seed+i*7+j},g);
+ // Loose drifts of native flowers and ferns, with no stone border.
+ const kinds=['daisy','heather','iris','catmint'];
+ for(const [i,side] of [-1,1,0].entries()){
+  drawGardenBed(c,{x:side*w*.28,y:i===2?6:-4,kind:kinds[(seed+i)%4],seed:seed+i*7},g);
  }
 }

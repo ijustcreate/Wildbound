@@ -1,0 +1,8 @@
+# Holiday worlds, Redwood Canopy and Starfall
+
+December 15, 2026. Wildbound_worlds at 2d01cb2e with existing local changes. Source Electron only. No package, shortcut, profile or save changes.
+
+- Former rectangular collision and ground caches cut off the four seasonal landscapes. Shared radius 580 around layout point (7900, 4995) now drives movement and twilight fog. The extended native terrain includes the Easter creek. Tree roots block movement and foliage fades for players. Keep the larger ground raster separate from the playable radius.
+- Forest reference 1-0.jpg informed broken grass edges along the trail. No matching reviewed fog or Redwood pins surfaced. The native twilight boundary, seasonal trees, conifer fans and quest residents provided the in-game references. Revised the forest floor, crown silhouettes, sunlight, bridge edges, platforms and three residents.
+- The charged staff used ten impacts that could spill outside its preview. It now lays down 19 stars plus up to three target strikes at 80% of cast damage each, up from 56%. Check the balance against groups. The ground ring and foreground particles share the event positions. Tap damage and mana cost are unchanged.
+- Run node scripts/verify-holiday-rim-starfall.mjs for 360 approaches per world and charged hit coverage. Muted, isolated source Electron checks used verify-holiday-world.cjs, verify-halloween-town.cjs, verify-redwood-canopy.cjs and verify-redwood-staff-and-reindeer.cjs. The holiday test now closes the saved chess dialog with Switch Back before opening Jungle Jump. Inspected four world overviews, edge views, trails, upper village and lake combat. No hardware controller or packaged build test.

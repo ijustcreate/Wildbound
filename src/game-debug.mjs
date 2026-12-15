@@ -1,3 +1,4 @@
+import {showJournal} from './journal-reader.mjs';
 import {feedbackControls} from './desktop-feedback.mjs';
 import {readTrainDesign,saveTrainDesign} from './train-design.mjs';
 import {WILD_LANDS_SITES} from './wild-lands-content.mjs';
@@ -50,6 +51,10 @@ export function createGameDebug({getGame,events,items,metrics,onPerformanceChang
     return section;
    };
    const diagnostics=group('Diagnostics');
+   const journal=el('button','Adventure Journal · Test');
+   journal.dataset.debug='journal';
+   journal.onclick=()=>showJournal(root,getGame());
+   diagnostics.append(journal);
    feedbackControls(diagnostics);
    if(metrics){
     const perf=el('button');perf.dataset.debug='performance';
@@ -91,6 +96,8 @@ export function createGameDebug({getGame,events,items,metrics,onPerformanceChang
    status=el('p','Ready.','debug-status');status.setAttribute('role','status');
    root.append(header,body,status);
   }
+  root.querySelector('.journal-reader')?.remove();
+  root.querySelector('.debug-body').style.display='';
   target.textContent=owner?'Explorer: '+owner.name+' · board and item target':'No player selected. Reopen this menu from your explorer.';
   const perf=root.querySelector('[data-debug="performance"]');if(perf){perf.textContent='On-screen FPS + diagnostics: '+(metrics.enabled?'ON':'OFF');perf.setAttribute('aria-pressed',String(metrics.enabled));}
   status.textContent='Ready.';status.dataset.error='false';

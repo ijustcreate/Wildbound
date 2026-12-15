@@ -1,9 +1,48 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {drawTurnaroundSkull,drawTurnaroundEars,drawTurnaroundFace} from '../src/explorer-turnaround-art.mjs';
+import {drawTurnaroundSkull,drawTurnaroundEars,drawTurnaroundFace,drawTurnaroundGlasses} from '../src/explorer-turnaround-art.mjs';
 
 const p={head:{x:0,y:0},earL:{x:-5,y:.5},earR:{x:5,y:.5},nose:{x:0,y:3}};
 const look={skin:'#d9ab76',hairColor:'#593923',facialHair:'none'};
+test('compact lens rims stay outside the whites on both head grids',()=>{
+ for(const bald of [true,false])for(const d of [0,1,2,6,7]){
+  const points={...p,eyeL:{x:d===1?-4.5:d===2?-4:-2,y:d===1?-.5:d===2?-1:0},
+   eyeR:{x:d===7?4.5:d===6?4:2,y:d===7?-.5:d===6?-1:0}};
+  const glasses={...look,face:'glasses'};
+  const show=id=>id==='eyeL'&&d!==6||id==='eyeR'&&d!==2;
+  const rims=marks(c=>drawTurnaroundGlasses(c,points,d,glasses,show,bald));
+  const eyes=marks(c=>drawTurnaroundFace(c,points,d,glasses,show,bald)).filter(row=>row[4]==='#fff9e9');
+  assert.ok(eyes.length&&rims.length);
+  for(const [x,y,w,h] of eyes)for(const [a,b,r,s] of rims){
+   assert.ok(x+w<=a||x>=a+r||y+h<=b||y>=b+s,'rim crosses eye at '+d+' bald='+bald);
+  }
+ }
+});
+test('profile moustaches follow the visible lip and leave the rear clear',()=>{
+ const style={...look,face:'glasses',facialHair:'moustache'};
+ for(const d of [2,6]){
+  const sign=d===2?-1:1;
+  const hair=marks(c=>drawTurnaroundFace(c,{...p,mouth:{x:sign*4,y:2.5}},d,style,()=>false));
+  assert.ok(hair.length&&hair.every(([x,,w])=>(x+w/2)*sign>2));
+ }
+ assert.deepEqual(marks(c=>drawTurnaroundFace(c,p,4,style,()=>true)),[]);
+});
+test('classic eyes retain whites, iris color and highlights only when open',()=>{
+ const points={...p,eyeL:{x:-2,y:0},eyeR:{x:2,y:0}};
+ for(const bald of [false,true]){
+  const colors=(d,options)=>marks(c=>drawTurnaroundFace(c,points,d,
+    {...look,face:'classic',...options},id=>id.startsWith('eye'),bald)).map(row=>row[4]);
+  for(const d of [0,1,2,6,7]){
+   const open=colors(d,{}),custom=colors(d,{eyeColor:'#4086da'}),closed=colors(d,{eyesClosed:true});
+   for(const color of ['#fff9e9','#32804d','#ffffff']){
+    assert.ok(open.includes(color));
+    assert.ok(!closed.includes(color));
+   }
+   assert.ok(custom.includes('#4086da')&&!custom.includes('#32804d'));
+  }
+  for(const d of [3,4,5])assert.ok(!colors(d,{}).includes('#fff9e9'));
+ }
+});
 function marks(draw){
  const pixels=[];
  draw({fillRect(x,y,w,h){pixels.push([x,y,w,h,this.fillStyle]);}});
@@ -65,7 +104,8 @@ test('both profile mouths survive half-unit sampling, and diagonal eyes share a 
  for(const d of [1,7]){
   const far=d===1?'eyeL':'eyeR',near=d===1?'eyeR':'eyeL';
   const points={...p,[near]:{x:1,y:0},[far]:{x:4.5,y:-.5}};
-  const eye=id=>marks(c=>drawTurnaroundFace(c,points,d,look,name=>name===id)).find(row=>row[4]==='#281818');
+  // The sclera spans the full eye, while the rounded top lash is inset.
+  const eye=id=>marks(c=>drawTurnaroundFace(c,points,d,look,name=>name===id)).find(row=>row[4]==='#fff9e9');
   assert.equal(eye(far)[1],eye(near)[1]);
   assert.ok(eye(far)[2]<eye(near)[2]);
  }

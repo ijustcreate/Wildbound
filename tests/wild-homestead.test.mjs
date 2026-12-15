@@ -142,7 +142,7 @@ test('Homestead furniture blocks player movement even when the station furniture
 
 test('Wilds uses the main house appliances, bed, chests, garage car, and checkpoint state',()=>{
  const {game,player,home}=start(),step=(input={})=>game.update(.05,{keyboard:input});
- assert.deepEqual(home.hearth,HOMESTEAD_HEARTH);
+ assert.deepEqual(home.hearth,{...HOMESTEAD_HEARTH,destroyed:false});
  const sink=home.furniture.find(f=>f.kind==='sink');
  Object.assign(player,{x:sink.x+sink.w/2,y:sink.y+sink.h+14});
  assert.match(trainPrompt(game,player),/TAP ON/);

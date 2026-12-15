@@ -1,3 +1,4 @@
+import {visitingCottage,onCourt,courtStructures,yardSeats} from './maple-court.mjs';
 import {backyardBall,stepBackyardBall} from './backyard-ball.mjs';
 import {give} from './items.mjs';
 import {unwrapChristmasGift} from './holiday-decor.mjs';
@@ -10,7 +11,8 @@ export function houseLivingTarget(g,p){
  if(p.room||p.ui||p.vehicleId||p.hp<=0)return null;
  const seat=activeHouseSeat(g,p);if(seat)return seat;
  const ball=backyardBall(g.house);if(ball?.canKick(p)&&!p.bedRest&&!p.swimming)return ball;
- const target=(g.house?.furniture||[]).filter(f=>{
+ const furniture=visitingCottage(g,p)?.furniture||g.house?.furniture||[];
+ const target=(onCourt(g.trainTest)?furniture.concat(yardSeats):furniture).filter(f=>{
   if(f.destroyed||distanceTo(p,f)>=44)return false;
   if(f.kind==='shovel_mount')return !f.opened;
   if(f.kind==='piano')return !f.broken&&!Object.values(f.sectionDamage||{}).some(part=>part.broken);
@@ -52,14 +54,15 @@ export function wakeFromBed(p){
 }
 export function tickHouseLiving(g,dt,inputs={}){
  stepBackyardBall(g,dt);
- for(const f of g.house?.furniture||[]){
+ const furniture=g.house?.furniture||[];
+ for(const f of onCourt(g.trainTest)?furniture.concat(courtStructures(g.trainTest.finalGame).furniture):furniture){
   if(f.kind==='stove')tickKettle(f,dt);
   if(f.kind==='sink'&&houseApplianceUsable(f))
    f.waterLevel=Math.max(0,Math.min(1,(f.waterLevel||0)+(f.applianceOn ? .22 : -.09)*dt));
  }
  for(const p of g.players||[]){if(!p.bedRest)continue;
   if(p.bedRest.seed!==g.seed){delete p.bedRest;delete p.bedRestAge;p.sleeping=0;continue;}
-  const i=inputs[p.device]||{},bed=(g.house?.furniture||[]).find(f=>f.kind==='bed'&&!f.destroyed&&f.x===p.bedRest.x&&f.y===p.bedRest.y);
+  const i=inputs[p.device]||{},bed=(visitingCottage(g,p)?.furniture||g.house?.furniture||[]).find(f=>f.kind==='bed'&&!f.destroyed&&f.x===p.bedRest.x&&f.y===p.bedRest.y);
   const waking=Math.hypot(i.x||0,i.y||0)>.15||i.jump||i.attack||i.dodge;
   if(p.bedRest.wakeAfterRelease&&!waking)delete p.bedRest.wakeAfterRelease;
   if(!bed||p.room||p.ui||p.hp<=0||p.hit>0||waking&&!p.bedRest.wakeAfterRelease){wakeFromBed(p);continue;}
@@ -89,7 +92,7 @@ export function drawHouseAppliances(c,g,showPrompt=true){
   c.fillText('Interact · '+label,target.x+(target.w||0)/2,target.y-23);c.restore();
  }
 }
-export function drawBedSleeper(c,p,time,animator){
+export function drawBedSleeper(c,p,time,animator,size=55){
  const b=p.bedRest;if(!b)return false;
  // The rotated sleep pose puts the head four units left and fourteen above its anchor.
  const center=b.x+b.w/2,top=b.y+8+Math.min(22,b.h*.24)/2-15;
@@ -97,8 +100,8 @@ export function drawBedSleeper(c,p,time,animator){
  const edge=Math.min(fold+2,top+7)+Math.round(Math.sin((p.bedRestAge||0)*2.2)*.6);
  c.save();
  c.beginPath();c.rect(b.x,b.y-28,b.w,edge-b.y+28);c.clip();
- c.translate(center+4,top+14);c.rotate(-Math.PI/2);
- animator.draw(c,{...p,x:0,y:0,animationAction:'sleep',jumpHeight:0,groundHeight:0,faceX:0,faceY:1},time,55);
+ c.translate(center+4*size/55,top+14*size/55);c.rotate(-Math.PI/2);
+ animator.draw(c,{...p,x:0,y:0,animationAction:'sleep',jumpHeight:0,groundHeight:0,faceX:0,faceY:1},time,size);
  c.restore();
  // Tuck a stepped linen cuff into the existing quilt, leaving the footboard visible.
  c.save();

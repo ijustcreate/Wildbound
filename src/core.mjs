@@ -1,3 +1,4 @@
+import {onCourt} from './maple-court.mjs';
 import {startDig,tickDig} from './digging.mjs';
 import {tickPartyResurrections} from './resurrection.mjs';
 import {cameraParty} from './camera-party.mjs';
@@ -802,7 +803,7 @@ export class Game {
     if(stationaryCreature(collider)){actor.moving=false;actor.slideX=actor.slideY=0;return 0;}
     flying ||= flies(collider);
     const groundedForTerrain=!flying&&!actor.trainRide&&!actor.trainDeck&&(!actor.broomMount||isAstralSteed(actor))&&!actor.wingHover&&!(actor.jumpHeight>0)&&!(actor.groundHeight>0);
-    if(groundedForTerrain&&this.trainTest?.design.wildLands){
+    if(groundedForTerrain&&this.trainTest?.design.wildLands&&!onCourt(this.trainTest)){
       const slope=mountainMovementScale(this.trainTest.design,actor.x,actor.y,dx,dy);
       dx*=slope;dy*=slope;
     }
@@ -1353,19 +1354,18 @@ export class Game {
       this.onVictoryBoard?.(p);
       return true;
     }
-    if (
-      this.phase !== "play" ||
-      (this.repeatTurnPlayerId != null
+    if (this.phase !== "play" || p.hp <= 0 || p.room) return false;
+    const outOfTurn = this.roll ? this.roll.playerId !== p.id
+        : this.repeatTurnPlayerId != null
         ? p.id !== this.repeatTurnPlayerId
         : this.locked
         ? p !== this.current
-        : (this.turnOrder || []).includes(p.id)) ||
-      this.roll ||
-      (this.rollCooldown||0)>0 ||
-      p.hp <= 0 ||
-      p.room
-    )
+        : (this.turnOrder || []).includes(p.id);
+    if (outOfTurn) {
+      this.message("It's not your turn.");
       return false;
+    }
+    if (this.roll || (this.rollCooldown||0)>0) return false;
     if (p.progress >= FINISH) {
       this.message("Hold Interact at the table to call WILDBOUND!");
       return false;
@@ -1813,7 +1813,7 @@ export class Game {
         continue;
       }
       if(launched?.has(e))continue;
-      if(e.cryptBoss)continue;
+      if(e.cryptBoss||e.denSpider)continue;
       if(e.smokeMonsterRole){tickSmokeMonster(this,e,dt);continue;}
       if(e.swordHitPause>0){e.swordHitPause=Math.max(0,e.swordHitPause-dt);e.flash=Math.max(0,(e.flash||0)-dt);e.moving=false;continue;}
       if(e.practiceTarget)continue;
@@ -1828,7 +1828,7 @@ export class Game {
       const eligible=e.duellingClubMatch?targets.filter(p=>hogwartsDuelTargetRule(this,e,p)===true):e.borginReflection?borginReflectionTargets(this,targets,BORGIN_MIRROR_STORE):
         e.shackBoggart?shackBoggartTargets(targets):lupinTarget?[...targets,lupinTarget]:targets;
       let alive = wildBiomeTargets(this,e,eligible.filter(p=>enemyCanSeeTarget(e,p)&&(e.kind==='succubus'||!isCharmed(p))));
-      if(e.reedwatchFighter==='ventress'){if(e.hp>0&&e.faction!=='ally')tickVentress(this,e,alive,dt);continue;}
+      if(e.trialRole==='shadow'||e.reedwatchFighter==='ventress'){if(e.hp>0&&e.faction!=='ally')tickVentress(this,e,alive,dt);continue;}
       if(e.wildSlimeRole){
         alive=wildSlimeTargets(this,alive);
         if(e.wildSlimeRole==='boss'){tickWildSlimeBoss(this,e,dt,alive);continue;}
@@ -2452,7 +2452,7 @@ export class Game {
     }
     separateActorBodies(this,dt);
     for (const e of this.enemies.filter((e) => e.hp <= 0 && !e.defeated)) {
-      if(e.duellingClubMatch||e.scoobyCaseBoss){e.defeated=true;continue;}
+      if(e.trialRole||e.duellingClubMatch||e.scoobyCaseBoss){e.defeated=true;continue;}
       if(e.smokeMonsterRole||e.runeboundCat)voidMoonveilKill(this,e);
       if(settleSmokeMonsterDefeat(this,e))continue;
       if(settleRuneboundCatDeath(this,e))continue;

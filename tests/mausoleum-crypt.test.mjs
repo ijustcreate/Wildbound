@@ -73,6 +73,7 @@ function canvas() {
     restore() {Object.assign(this, stack.pop());},
     translate(x, y) {this.x += x; this.y += y;},
     fillRect(x, y, w, h) {calls.push({kind: 'rect', x: x + this.x, y: y + this.y, w, h, color: this.fillStyle, alpha: this.globalAlpha});},
+    measureText(text) {return {width:text.length*6};},
     fillText(text, x, y) {calls.push({kind: 'text', text, x, y});},
     strokeText() {}, beginPath() {}, rect() {}, clip() {}, scale() {}, rotate() {},
     moveTo() {}, lineTo() {}, bezierCurveTo() {}, closePath() {}, stroke() {}, fill() {},

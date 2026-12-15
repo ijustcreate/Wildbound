@@ -3,7 +3,8 @@
 export function drawFaceAccessories(c,points,d,look,visible=()=>true,eyeBounds){
  if(look?.face!=='glasses')return false;
  const ink='#292c36',glint='#b8dad8',profile=d===2||d===6,back=d>=3&&d<=5;
- const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x*2)/2,Math.round(y*2)/2,w,h);};
+ const grid=eyeBounds?4:2;
+ const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x*grid)/grid,Math.round(y*grid)/grid,w,h);};
  if(back){
   // Lenses never show through the back of a skull. Rear diagonals expose the
   // near temple arm only, even when worn over a hood or helmet.
@@ -19,16 +20,22 @@ export function drawFaceAccessories(c,points,d,look,visible=()=>true,eyeBounds){
   if(!visible(name))continue;
   const q=points[name],turn=d<4?-1:1,far=(d===1&&name==='eyeL')||(d===7&&name==='eyeR');
   const fit=eyeBounds?.(points,d,look,name);
+  if(eyeBounds&&!fit)continue;
   const x=q.x+(profile?turn*.5:0),y=q.y-((d===1&&name==='eyeR')||(d===7&&name==='eyeL')?.8:0);
   const w=fit?fit.w+1:far?2.25:profile?2.75:3.5;
-  const left=fit?fit.x-.5:x-w/2,top=fit?fit.y-.48:y-2.3,height=fit?2.75:3.5;
+  const left=fit?fit.x-.5:x-w/2,top=fit?fit.y-.5:y-2.3,height=fit?fit.h+1:3.5;
   // Open lenses retain the eyes; a tiny cool reflection, not opaque blue blocks.
-  rect(left,top,w,.5,ink);rect(left,top+height-.5,w,.5,ink);
-  rect(left,top,.5,height,ink);rect(left+w-.5,top,.5,height,ink);
-  rect(left+.5,top+.5,.5,.5,glint);lenses.push({x,left,right:left+w,y:top+1});
+  const corner=fit?.5:0;
+  rect(left+corner,top,w-2*corner,.5,ink);rect(left+corner,top+height-.5,w-2*corner,.5,ink);
+  rect(left,top+corner,.5,height-2*corner,ink);rect(left+w-.5,top+corner,.5,height-2*corner,ink);
+  rect(left+.5,top+(fit?0:.5),.5,.5,glint);lenses.push({x,left,right:left+w,y:top+(fit?1.25:1)});
  }
  lenses.sort((a,b)=>a.x-b.x);
  if(lenses.length>1){const [a,b]=lenses;rect(a.right-.5,(a.y+b.y)/2,Math.max(.5,b.left-a.right+1),.5,ink);}
- if(profile&&lenses.length){const a=lenses[0],end=points.head.x+(d===2?3:-3),start=d===2?a.right:end;rect(start,a.y,Math.max(.5,Math.abs(end-a.right)),.5,ink);}
+ if((profile||eyeBounds&&d!==0)&&lenses.length){
+  const leftward=d<4,a=leftward?lenses.at(-1):lenses[0];
+  const start=leftward?a.right:a.left,end=points.head.x+(leftward?1:-1)*(profile?1.5:3.75);
+  rect(Math.min(start,end),a.y,Math.max(.5,Math.abs(end-start)),.5,ink);
+ }
  return true;
 }

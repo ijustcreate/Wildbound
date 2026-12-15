@@ -1,3 +1,4 @@
+import {advanceRoseGrowth} from './rose-growth.mjs';
 import {findPlayerCamp,nearTent} from './wild-campsite.mjs';
 import {CAMP} from './fossil-hollow-art.mjs';
 import {expeditionPlayers,expeditionRoom,expeditionReality} from './expedition-player-layers.mjs';
@@ -38,7 +39,9 @@ export function tickCampSleep(g,dt,inputs){
   vote.age+=Math.min(dt,.1);
   if(vote.age>=.5&&!vote.woke){
    const sky=ensureNightCycle(g);
-   sky.days=Math.floor(sky.elapsed/DAY_LENGTH)+1;sky.elapsed=sky.days*DAY_LENGTH;sky.phase='day';
+   sky.days=Math.floor(sky.elapsed/DAY_LENGTH)+1;
+   advanceRoseGrowth(g.trainTest,sky.days-sky.elapsed/DAY_LENGTH);
+   sky.elapsed=sky.days*DAY_LENGTH;sky.phase='day';
    sky.campMorning=sky.days;vote.woke=true;g.persist?.();
   }
   if(vote.age>=1.25)vote.phase='release';

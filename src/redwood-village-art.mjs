@@ -193,6 +193,20 @@ function paintLanding(c,deck){
   line(c,timber.light,...a,...b);
   if(i%2===0)ironPeg(c,a[0],a[1]+4);
  }
+ // Trailing sword ferns break the hard front fascia without hiding exits.
+ for(const side of [-1,1]){
+  const x=side*rx*.57,y=ry*.69+4;
+  if(!guardKeepsOpening(deck,[x,y]))continue;
+  for(let i=-2;i<=2;i++){
+   const end=x+i*4,h=y+6+unit(seed,i+35)*10;
+   line(c,'#293d31',x,y,end,h,3);
+   line(c,'#627d43',x,y-1,end,h-1,1);
+   for(let j=1;j<5;j++){
+    const u=x+(end-x)*j/5,v=y+(h-y)*j/5;
+    rect(c,j<3?'#98a95a':'#739044',u+(j%2?-2:1),v,2,2);
+   }
+  }
+ }
  const railEdges=[[[-.86,-.45],[-.63,-.68],[-.4,-.83]],[[.37,-.82],[.62,-.68],[.85,-.44]]];
  for(const edge of railEdges){
   const points=edge.map(([x,y])=>[x*rx,y*ry]).filter(point=>guardKeepsOpening(deck,point));
@@ -311,6 +325,11 @@ function paintBridge(c,span){
   if(i%3===0){
    const grain=-w+unit(seed,i+73)*(w*1.28);
    line(c,timber.body,...at((t+u)*.5,grain),...at((t+u)*.5,grain+7+i%4));
+  }
+  // Paired ochre inlays pick out the bridge edges above the forest.
+  for(const side of [-1,1]){
+   const offset=side*(w-5);
+   line(c,i%4===0?'#f2cd80':'#ba8955',...at(t,offset),...at(u,offset),2);
   }
   if(i%2===0)for(const side of [-1,1])rect(c,timber.iron,...at((t+u)*.5,side*(w-3)),1,1);
  }

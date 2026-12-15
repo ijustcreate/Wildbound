@@ -17,11 +17,11 @@ const TRAIN_PROGRESS=[
  'distance','speed','throttle','engine','time','driver','doors','roof','derailed','emergencyBrake','homeStart','finalGame',
  'autoStationStop','requestedStop','lastArrivalKey','lastStationStop','passengerRest','conductor','railwayTicket','conductorDestination','conductorWhistles',
  'conductorSpeech','studentConversations','studentSpeech','studentFrogs','alleyActors','alleyMerchants',
- 'alleyOpened','alleyOpenedAt','alleyReturn','wildLandsReturn','hollowActors','hollowSurfaceActors','hollowEncounter','mountainEncounter','damagedBuildings','destructionRevision','overlookMaze','quidditch','quidditchReturn','alleyQuidditchResult','nocturneDarkWizards','nocturneDarkWizardDrops',
- 'wildBiomeSpawns','wildBiomeRoomActors','diagonCritterState','nativeGravestoneDamage','pickedPumpkins','nocturneCemetery','hogsmeade','wrongTurnDoors',
+ 'alleyOpened','alleyOpenedAt','alleyReturn','wildLandsReturn','hollowActors','hollowSurfaceActors','spiderDen','hollowEncounter','mountainEncounter','damagedBuildings','destructionRevision','overlookMaze','quidditch','quidditchReturn','alleyQuidditchResult','nocturneDarkWizards','nocturneDarkWizardDrops',
+ 'wildBiomeSpawns','wildBiomeRoomActors','diagonCritterState','nativeGravestoneDamage','pickedPumpkins','pickedRoses','tomorrowGraves','silkBundles','cemeteryStory','keeperHome','nocturneCemetery','hogsmeade','wrongTurnDoors',
  'pirateCrew','pirateWreckCrew','homesteadStockings',
  'arena','arenaSerial','wildCoastalCaught','alleyGroundLoot','arenaGroundLoot','pitchGroundLoot','pitchEntranceLoot','nocturneBoss','homesteadBoard','tickTockDefeated','hollowStalactites',
- 'borginMirrorFight','borginMirrorClaims','borginMirrorReturns','greyhavenBridgeRaised','wildSlimeHollow','moonveilSanctuary','voidMoonveilQuest','fossilCamp','observatoryMeteors',
+ 'borginMirrorFight','borginMirrorClaims','borginMirrorReturns','greyhavenBridgeRaised','vigilSlide','wildSlimeHollow','moonveilSanctuary','voidMoonveilQuest','fossilCamp','observatoryMeteors',
  'expeditionRoomActors','activeTwilightReality','expeditionRealityProgress','holidaySeeded','twilightLighthouse','voidSkiff','pendingRoute',
 ];
 

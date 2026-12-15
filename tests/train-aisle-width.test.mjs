@@ -20,8 +20,8 @@ function setup(){
 test('the wider native aisle is clear along its length and partition doors use the same geometry',()=>{
  const {g,p,t,cs,car}=setup();
  const aisle=nativeCompartmentAisle(t.design,car);
- assert.equal(aisle.wallY,13);
- for(let x=-130;x<=128;x+=4)for(const y of [23,31,40])
+ assert.equal(aisle.wallY,10.5);
+ for(let x=-130;x<=128;x+=4)for(const y of [20,23,31,40])
   assert.equal(trainInteriorBlocked(t,car,x,y),false,`aisle at ${x}, ${y}`);
  const door=trainInterior(t.design,car).find(o=>o.id==='door-3');
  p.trainRide={car:car.index,x:door.x,y:31};
@@ -32,7 +32,7 @@ test('the wider native aisle is clear along its length and partition doors use t
  assert.ok(trainInteraction(g,p,cs));
  assert.equal(t.doors[car.id+':'+door.id],true);
  walkAcross(-19);
- assert.ok(p.trainRide.y<door.y&&p.trainRide.y>2,'the player crosses to the room side through the actual opening');
+ assert.ok(p.trainRide.y<door.y&&!trainInteriorBlocked(t,car,door.x,p.trainRide.y),'the player crosses to the room side through the actual opening');
  const firstDoor=trainInterior(t.design,car).find(o=>o.id==='door-0');
  Object.assign(p.trainRide,{x:firstDoor.x,y:23});
  assert.equal(nearbyTrainStudent(g,p,cs),null,'the widened corridor cannot trigger a conversation through a partition');
@@ -42,7 +42,10 @@ test('native furniture identities and authored compartment overrides stay unchan
  const design=defaultTrainDesign(),car=design.cars.find(c=>c.kind==='compartments');
  const legacy=defaultInterior(car,{legacyCompartment:true}),native=trainInterior(design,car);
  assert.deepEqual(native.map(o=>o.id),legacy.map(o=>o.id));
- assert.deepEqual(native.filter(o=>['seat','table'].includes(o.kind)),legacy.filter(o=>['seat','table'].includes(o.kind)));
+ for(const o of native.filter(o=>['seat','table'].includes(o.kind))){
+  assert.equal(o.y-o.h/2,6-car.width/2);
+  assert.equal(o.h,37);
+ }
  const authored=[{id:'custom-table',kind:'table',x:0,y:4,w:22,h:19}];
  design.interiors[car.id]=authored;
  assert.equal(nativeCompartmentAisle(design,car),null);
@@ -53,13 +56,13 @@ test('native furniture identities and authored compartment overrides stay unchan
  assert.deepEqual(trainInterior(design,car),legacy);
  design.wideCompartmentArt=true;
  const repainted=validateTrainDesign(unpackTrainDesign(packTrainDesign(design)));
- assert.equal(nativeCompartmentAisle(repainted,car).wallY,13);
+ assert.equal(nativeCompartmentAisle(repainted,car).wallY,10.5);
  assert.deepEqual(trainInterior(repainted,car),native);
 });
 
 test('every sofa allows standing and the room-side doors do not steal the seat prompt',()=>{
  const {g,p,t,car}=setup();
- for(const width of [100,86]){
+ for(const width of [100,86,130]){
   t.design.cars[car.index].width=width;
   const cars=trainCars(t),coach=cars[car.index],objects=trainInterior(t.design,coach);
   for(const table of objects.filter(o=>o.kind==='table'))t.cocoaTaken.add(coach.id+':'+table.id);

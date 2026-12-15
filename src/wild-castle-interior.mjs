@@ -1,3 +1,4 @@
+import {cryptPlan,cryptGround,cryptSubjects,cellarCrates,drawHatch} from './vigil-crypt.mjs';
 import {castleFurniture,castleWall,drawCastleFloor} from './wild-castle-interior-art.mjs';
 
 export {CASTLE_INTERIOR_SIZE} from './wild-castle-site.mjs';
@@ -60,7 +61,7 @@ const ground={
   rect(629,174,182,10,'inside'),rect(629,184,10,59,'inside'),rect(629,315,10,132,'inside'),rect(629,508,10,33,'inside'),rect(629,531,182,10,'inside')],
  furniture:[GREYHAVEN_KITCHEN_FIREPLACE,rect(164,236,42,24,'barrels'),
   rect(213,258,79,40,'prep'),rect(270,199,38,23,'copper'),rect(160,320,91,18,'shelves'),
-  rect(158,373,27,130,'barrels'),rect(193,390,52,24,'crates'),rect(252,486,50,25,'crates'),rect(278,378,27,44,'barrels'),
+  rect(158,373,27,130,'barrels'),rect(193,390,52,24,'crates'),rect(278,378,27,44,'barrels'),
   rect(674,207,110,23,'sideboard'),rect(697,309,38,156,'feast'),
   ...[338,361,384,407].flatMap(y=>[chair(667,y,1,0),chair(747,y,-1,0)]),
   rect(790,297,18,110,'shelves'),rect(656,476,23,21,'plant'),rect(773,484,24,22,'plant'),
@@ -121,18 +122,25 @@ const plans=[ground,gallery,solar].map((plan,index)=>{
   furniture:[...plan.furniture,...sharedDecor.filter(p=>story!==3||p.kind!=='banner').map(p=>({...p,blocking:false}))]};
 });
 
-export function castleInteriorPlan(story){return plans[story-1];}
+export function castleInteriorPlan(story){return story===4?cryptPlan:plans[story-1];}
 
 export function drawCastleInteriorGround(c,story){
  const plan=castleInteriorPlan(story);
  if(!plan)return;
+ if(story===4)return cryptGround(c);
  drawCastleFloor(c,plan);
 }
 
-export function castleInteriorSubjects(story,time=0,bridgeRaised=false,flooGreen=false){
+export function castleInteriorSubjects(story,time=0,bridgeRaised=false,flooGreen=false,slide=0){
  const plan=castleInteriorPlan(story);
  if(!plan)return [];
+ if(story===4)return cryptSubjects(time);
+ const crates=cellarCrates(0);
  return [
+  ...(story===1?[
+   {depth:0,paint:c=>drawHatch(c,slide)},
+   {depth:crates.y+crates.h,paint:c=>{c.translate(-Math.round(slide),0);castleFurniture(c,crates,time);}},
+  ]:[]),
   ...plan.walls.map(w=>({depth:w.y+w.h,paint:c=>castleWall(c,w)})),
   ...plan.doorways.flatMap(({x,y,w,h})=>[y-4,y+h].map(edge=>{
    const jamb=rect(x-1,edge,w+2,4,'jamb');

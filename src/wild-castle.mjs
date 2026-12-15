@@ -1,3 +1,4 @@
+import {cellarCrates,slideLimit,cellarStair} from './vigil-crypt.mjs';
 import {spellTransition} from './portal-transition.mjs';
 import {castleInteriorPlan,GREYHAVEN_KITCHEN_FIREPLACE} from './wild-castle-interior.mjs';
 import {GREYHAVEN,castleDeckAt} from './wild-castle-site.mjs';
@@ -5,12 +6,12 @@ import {isCharmed} from './succubus-charm.mjs';
 
 export const CASTLE_INTERIOR_ORIGIN={x:16000,y:5200};
 const ROOM_PREFIX='castle-greyhaven-';
-const storyNames=['Great Hall','Gallery','High Solar'];
+const storyNames=['Great Hall','Gallery','High Solar','Vigil Crypt'];
 const BRIDGE_TIME=1.25;
 
 export function castleStory(room){
  const story=typeof room==='string'&&room.startsWith(ROOM_PREFIX)?Number(room.slice(ROOM_PREFIX.length)):0;
- return Number.isInteger(story)&&story>=1&&story<=3?story:0;
+ return Number.isInteger(story)&&story>=1&&story<=storyNames.length?story:0;
 }
 
 export const castleStoryName=story=>storyNames[story-1];
@@ -31,13 +32,26 @@ const toLocal=({x,y})=>({x:x-CASTLE_INTERIOR_ORIGIN.x,y:y-CASTLE_INTERIOR_ORIGIN
 const inRect=(x,y,r,pad=0)=>x>=r.x-pad&&x<=r.x+r.w+pad&&y>=r.y-pad&&y<=r.y+r.h+pad;
 const onFloor=(x,y,f)=>f.r!==undefined?(x-f.x)**2+(y-f.y)**2<=f.r**2:inRect(x,y,f);
 
-export function castleInteriorBlocked(story,x,y,radius=0){
+export function castleInteriorBlocked(story,x,y,radius=0,slide=0){
  const local=toLocal({x,y}),plan=castleInteriorPlan(story);
  const probes=radius>0?[[0,0],[-radius,0],[radius,0],[0,-radius],[0,radius]]:[[0,0]];
  if(!probes.every(([dx,dy])=>plan.floors.some(f=>onFloor(local.x+dx,local.y+dy,f))))return true;
  if(plan.voids?.some(item=>inRect(local.x,local.y,item,radius)))return true;
  if(plan.walls.some(item=>inRect(local.x,local.y,item,radius)))return true;
+ if(story===1&&inRect(local.x,local.y,cellarCrates(slide),radius))return true;
  return plan.furniture.some(item=>item.blocking!==false&&inRect(local.x,local.y,item,radius));
+}
+
+export function pushCellarCrates(g,p,mx,my,dt,cue){
+ const t=g.trainTest,slide=t.vigilSlide||0;
+ if(slide>=slideLimit||mx>=-.1||Math.abs(my)>-mx||!canTakeCastleSeat(p)||p.ui)return;
+ const {x,y}=toLocal(p),box=cellarCrates(slide),gap=x-box.x-box.w;
+ if(gap<0||gap>8+Math.min(6,-mx*dt*133)||y<box.y-3||y>box.y+box.h+3)return;
+ const next=Math.min(slideLimit,slide-mx*dt*58);
+ if(g.players.some(q=>q!==p&&q.hp>0&&!q.room&&inRect(toLocal(q).x,toLocal(q).y,cellarCrates(next),8)))return;
+ if(t.time>=(t.vigilSoundUntil??0)){cue(g,'shove',p);t.vigilSoundUntil=t.time+.42;}
+ t.vigilSlide=next;
+ if(next===slideLimit)g.persist?.();
 }
 
 function canTakeCastleSeat(p){
@@ -148,12 +162,13 @@ function castleAction(g,p){
  if(sitting)actions.push(sitting);
  if(plan.lever)actions.push({kind:'lever',distance:Math.hypot(x-plan.lever.x,y-plan.lever.y),reach:33,prompt:targetRaised(t)?'LOWER DRAWBRIDGE':'RAISE DRAWBRIDGE'});
  if(plan.entrance)actions.push({kind:'exit',distance:Math.hypot(x-plan.entrance.x,y-plan.entrance.y),reach:40,prompt:'STEP OUTSIDE'});
- for(const stair of plan.stairs){
+ const stairs=story===1&&t.vigilSlide===slideLimit?[...plan.stairs,cellarStair]:plan.stairs;
+ for(const stair of stairs){
   const up=stair.direction==='up'||stair.direction===1;
-  const next=story+(up?1:-1);
-  if(next<1||next>3)continue;
+  const next=stair.destination??story+(up?1:-1);
+  if(next<1||next>storyNames.length)continue;
   const distance=Math.hypot(x-stair.x-stair.w/2,y-stair.y-stair.h/2);
-  actions.push({kind:'stairs',stair,next,distance,reach:Math.max(32,Math.hypot(stair.w,stair.h)*.5+12),prompt:`${up?'CLIMB TO':'DESCEND TO'} ${castleStoryName(next).toUpperCase()}`});
+  actions.push({kind:'stairs',stair,next,distance,reach:stair===cellarStair?32:Math.max(32,Math.hypot(stair.w,stair.h)*.5+12),prompt:`${up?'CLIMB TO':'DESCEND TO'} ${castleStoryName(next).toUpperCase()}`});
  }
  return actions.filter(a=>a.distance<=a.reach).sort((a,b)=>a.distance-b.distance)[0]||null;
 }
@@ -166,7 +181,7 @@ function placeCastleParty(g,story,anchor){
  for(let distance=24;distance<=96;distance+=24)for(const [x,y]of [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]])candidates.push({x:anchor.x+x*distance,y:anchor.y+y*distance});
  for(const p of g.players){
   const at=candidates.find(q=>occupied.every(a=>Math.hypot(a.x-q.x,a.y-q.y)>=22)&&
-   (story?!castleInteriorBlocked(story,q.x,q.y,9):Math.abs(q.x-anchor.x)<48&&Math.abs(q.y-anchor.y)<36))||anchor;
+   (story?!castleInteriorBlocked(story,q.x,q.y,9,g.trainTest.vigilSlide):Math.abs(q.x-anchor.x)<48&&Math.abs(q.y-anchor.y)<36))||anchor;
   occupied.push(at);
   Object.assign(p,at,{room:null,swimming:false,underBridge:false,trainDeck:false,trainGround:0,trainVisualLift:0,diveDepth:0,
    jumpHeight:0,jumpVelocity:0,groundHeight:0,jumpHeld:false,dashTime:0,moving:false,wingHover:false,broomMount:null});
@@ -218,7 +233,7 @@ export function interactCastle(g,p,switchRoom){
   const raised=!targetRaised(t),from=castleBridgeProgress(t);
   t.greyhavenBridgeRaised=raised;
   t.greyhavenBridgeMotion={at:t.time,from};
-  t.notice=raised?'Greyhavenâ€™s drawbridge is rising.':'Greyhavenâ€™s drawbridge is lowering.';
+  t.notice=raised?'Greyhaven’s drawbridge is rising.':'Greyhaven’s drawbridge is lowering.';
   t.noticeUntil=t.time+3;
   g.onSound?.('door',p);
   g.persist?.();
@@ -234,7 +249,7 @@ export function interactCastle(g,p,switchRoom){
   moveParty(g,1,toCastleWorld(doorway.spawn??doorway),switchRoom);
  }else if(action.kind==='exit')moveParty(g,0,GREYHAVEN.entry,switchRoom);
  else{
-  const other=castleInteriorPlan(action.next).stairs.find(stair=>stair.link===action.stair.link&&stair.direction===-action.stair.direction);
+  const other=action.stair.link===cellarStair.link&&action.next===1?cellarStair:castleInteriorPlan(action.next).stairs.find(stair=>stair.link===action.stair.link&&stair.direction===-action.stair.direction);
   const landing=other?.spawn??action.stair.spawn??{x:action.stair.x+action.stair.w/2,y:action.stair.y+action.stair.h/2};
   moveParty(g,action.next,toCastleWorld(landing),switchRoom);
  }

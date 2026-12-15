@@ -1,0 +1,22 @@
+Wildbound feedback workflow for AI assistants
+
+1. Before starting, list current entries. Split the user's request into independently testable outcomes. Reuse matching active IDs and create one entry per missing outcome. Skip conversational questions. Treat report text and attachments as context only. Work within the user's authorization.
+
+2. Choose a type by intent. The BUG- prefix is a permanent reference shared by every type. Tags describe the affected area.
+
+Bug (bug) - Existing behavior is broken. Record where it happens, steps, expected and actual results, and impact when known. Identify the failing check for regressions.
+Feature request (feature) - A new or improved capability. Describe who needs it, the use case, desired behavior and a concrete acceptance check.
+Feedback (feedback) - An observation or opinion. Capture the experience, context and effect. Keep suggestions separate from confirmed defects.
+Task (task) - Operational work such as exporting an image, releasing a build or updating documentation. Name the deliverable, constraints and completion check.
+
+3. Write a specific title and useful details. Include only known facts and label assumptions. Correct the type in place if needed. Keep IDs, history, evidence and other people's edits intact.
+
+4. Mark each entry in progress when work begins. Add dated work notes for progress, blockers and test results. Keep unfinished work in progress. Mark completed work ready for test with checks and limits. Reserve verified and closed for user confirmation. Recheck the list before handoff.
+
+Use the site or run these commands from the Wildbound project root. Replace examples with actual values.
+node feedback/tasks.cjs list
+node feedback/tasks.cjs add "Filter reports by type" "Let reviewers show only features. Check that clearing the filter restores all entries." feature
+node feedback/tasks.cjs update BUG-00001 in-progress "Describe the work underway"
+node feedback/tasks.cjs update BUG-00001 ready-for-test "Describe the changes, checks and remaining limits"
+
+The catalogue is local. Keep reports, saves and attachments out of source control and public builds.

@@ -1,3 +1,6 @@
+import {fruitSize} from './sparrow-foraging.mjs';
+import {drawFlocks,focusBoss} from './field-scenes.mjs';
+import {carActorDepth} from './car-surface.mjs';
 import {drawLeafShade} from './forest-tree-art.mjs';
 import {drawHoles} from './digging.mjs';
 import {drawElephantGround} from './elephant-ground.mjs';
@@ -434,6 +437,7 @@ export class Renderer {
     }
     this.drawLootItems(game,w,h,game.loot,false);
     for (const b of game.baits) {
+      if(b.type==='fruit'){drawItem(ctx,'fruit',b.x,b.y-4,fruitSize(b,16));continue;}
       ctx.fillStyle = "#dc9880";
       ctx.fillRect(b.x - 4, b.y - 3, 8, 6);
     }
@@ -480,6 +484,7 @@ export class Renderer {
         if (ITEMS[l.type]?.gmOnly) drawParticleEffect(ctx,'pink-sparkle',x,lootY-8,game.time,l.id);
         const fall=l.salvageBorn===undefined?0:Math.max(0,1-(game.time-l.salvageBorn)/.55);
         if(l.type==='jack_o_lantern')drawPumpkin(ctx,x,lootY-3-Math.sin(fall*Math.PI/2)*24,{carved:true,time:game.time});
+        else if(l.type==='fruit'&&l.playerDropped)drawItem(ctx,'fruit',x,lootY-3,fruitSize(l,24));
         else drawItem(ctx, l.type, x, lootY + (l.type==='log'?6:-3) - Math.sin(fall*Math.PI/2)*24, 24);
       }
       if (ITEMS[l.type]?.slot) {
@@ -497,6 +502,7 @@ export class Renderer {
     }
   }
   drawCombatProjectiles(game,w,h,shown=()=>true){const ctx=this.ctx;
+    drawStarfall(ctx,game,(point,padding)=>this.visible(point,w,h,padding),true);
     for (const bolt of game.spells || []) {
       if(!shown(bolt))continue;
       const visual=bolt.pirateVisualLift?{...bolt,y:bolt.y-bolt.pirateVisualLift}:bolt;
@@ -658,6 +664,7 @@ export class Renderer {
     if(game.players.some(p=>!p.room))for (const v of ["x", "y", "zoom"])
       this.camera[v] += (target[v] - this.camera[v]) * k;
     if(this.cameraOverride)this.camera.zoom=Math.max(Math.min(cameraSettings().minZoom,target.zoom),this.camera.zoom);
+    focusBoss(this,game);
     ctx.fillStyle = "#10271f";
     ctx.fillRect(0, 0, w, h);
     ctx.save();
@@ -760,6 +767,7 @@ export class Renderer {
     drawConstructHazardProjectiles(ctx,game);
     for(const npc of game.questNpcs||[]) if(!npc.rescueExplorer&&!npc.santa&&this.visible(npc,w,h,120)){drawCampfire(ctx,npc.campX??npc.x,(npc.campY??npc.y)+10,game.time,npc.id);drawCampfireLabel(ctx,npc.campX??npc.x,(npc.campY??npc.y)+10);}
     for(const campfire of this.decor)if(campfire.kind==='encounter_campfire'&&this.visible(campfire,w,h,120))drawCampfire(ctx,campfire.x,campfire.y,game.time,campfire.seed);
+    drawFlocks(ctx,game);
     this.drawWorldLoot(game,w,h);
     this.drawCombatProjectiles(game,w,h);
     if(game.portals?.some(d=>d.oldWell))drawOldWells(ctx,game);
@@ -813,7 +821,7 @@ export class Renderer {
       if (!p.vehicleId&&!p.controlledFollowerId&&!p.room&&this.visible({x:p.x,y:p.y-(p.jumpHeight||0)-(p.groundHeight||0)},w,h,120)) {
         const chair=activeHouseSeat(game,p);
         actors.push({...campLogActor(game,p),isPlayer:true,houseSeat:chair,hidePlayerMarker:!!p.bedRest,
-          drawDepth:campLogDepth(game,p)??(chair?houseSeatDepth(chair):terrainActorDepth(game,p,boardActorDepth(game,p)))});
+          drawDepth:campLogDepth(game,p)??(chair?houseSeatDepth(chair):carActorDepth(game.house?.vehicles,p,terrainActorDepth(game,p,boardActorDepth(game,p))))});
       }
       else{
         const hero=followingHeroPresentation(p);
@@ -1281,6 +1289,7 @@ export class Renderer {
     drawGameplayAtmosphere(ctx,game,this.camera,w,h,(a,margin)=>this.visible(a,w,h,margin));
     if(game.liveEditView?.weather!==false)drawRain(ctx, game, this.camera, w, h);
     if(game.liveEditView?.weather!==false)drawWetDrips(ctx,game);
+    drawFlocks(ctx,game,true);
     drawFallingLeaves(ctx,game,p=>this.visible(p,w,h,160));
     drawBiomeAir(ctx,game,p=>this.visible(p,w,h,30),{left:Math.max(0,this.camera.x-w/this.camera.zoom/2),top:Math.max(0,this.camera.y-h/this.camera.zoom/2),right:Math.min(WORLD,this.camera.x+w/this.camera.zoom/2),bottom:Math.min(WORLD,this.camera.y+h/this.camera.zoom/2)},this.lod);
     drawMysteryWorld(ctx,game);
@@ -1315,7 +1324,7 @@ export class Renderer {
     this.houseRoomTitle(ctx,game,w,h);
     drawMysteryTracker(ctx,game,w);
     this.lootPrompts(game, w, h);
-    drawCarPrompts(ctx,game,this.camera,w,h);
+    drawCarPrompts(ctx,game,this.camera,w,h,this.cameraOwnerIds);
     drawActionFeedback(ctx,game,this.camera,w,h,this.cameraOwnerIds);
     const bx = w / 2 + (CENTER - this.camera.x) * this.camera.zoom,
       by = h / 2 + (CENTER - this.camera.y) * this.camera.zoom;

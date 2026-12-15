@@ -32,7 +32,7 @@ function silhouette(p){
 export function drawCemeteryShadow(c,p,dx,dy,step,bounds,treesOnly){
  if(p.lightGeometry||p.lightBlocker===false)return false;
  const tree=p.kind==='grave_forest_tree'||p.kind==='leafless_tree';
- if(!tree&&(treesOnly||!['gravestone','mausoleum','grave_candles','cemetery_fence','grave_fence','cemetery_gate','grave_gate'].includes(p.kind)))return false;
+ if(!tree&&(treesOnly||!['grave_briar','gravestone','mausoleum','grave_candles','cemetery_fence','grave_fence','cemetery_gate','grave_gate'].includes(p.kind)))return false;
  if(p.fallen||p.falling||p.depleted||p.destroyed||p.cut)return true;
  const left=Math.floor((bounds?.left??-Infinity)/step)*step,right=Math.ceil((bounds?.right??Infinity)/step)*step;
  const top=Math.floor((bounds?.top??-Infinity)/step)*step,bottom=Math.ceil((bounds?.bottom??Infinity)/step)*step;

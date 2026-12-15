@@ -1,3 +1,5 @@
+import {DEN} from './spider-den.mjs';
+import {drawDenGate} from './spider-den-art.mjs';
 import {railwayStream,streamImage} from './railway-stream.mjs';
 import {rainwheelHeight} from './rainwheel-site.mjs';
 import {drawWildBuildingGround} from './wild-landmark-buildings.mjs';
@@ -115,12 +117,16 @@ export function nativeWaterRuns(d,x,y){
   const uniform=sketchUniformSurfaceTile(x,y);
   if(uniform)return {x,y,wet:uniform==='grass'?[]:[[x,y,32,32]],shallow:uniform==='shallow'?[[x,y,32,32]]:[],shore:[]};
  }
+ return waterRunsAt(x,y,(px,py)=>paved?.(px,py)?'grass':wildLandsSurfaceAt(d,px,py));
+}
+
+export function waterRunsAt(x,y,surface){
  const wet=[],shallow=[],shore=[],cells=[];
  for(let row=-2;row<=17;row++){
   const line=[];
   for(let col=-2;col<=17;col++){
    const px=x+col*2+1,py=y+row*2+1;
-   line.push(paved?.(px,py)?'grass':wildLandsSurfaceAt(d,px,py));
+   line.push(surface(px,py));
   }
   cells.push(line);
  }
@@ -487,7 +493,8 @@ function cemeteryPier(c,x,y){
  block(-6,-86,12,3,'#404f4b');block(-3,-89,6,3,'#657568');
  block(-1,-92,2,3,'#c1a96c');
 }
-function drawCemeteryFence(c,bounds){
+export function drawCemeteryFence(c,bounds,t){
+ const tracks=[t.route,...(t.otherRoutes||[])].filter(Boolean);
  const points=REGION_SHAPES.graveyard.map(([x,y])=>({x:x*16000,y:y*9600}));
  const piers=[];
  for(let i=0;i<points.length;i++){
@@ -498,6 +505,8 @@ function drawCemeteryFence(c,bounds){
    if(gap(z))continue;
    const p=at(z),end=Math.min(z+55,length),q=at(end);
    if(!visiblePoint(bounds,p,140))continue;
+   // Cover the whole panel, including the high lamp piers.
+   if(tracks.some(route=>nearestTrainTrack(route,(p.x+q.x)/2,(p.y+q.y)/2).distance<164))continue;
    if(z>0&&gap(z-55))piers.push(p);
    if(end<length&&gap(end))piers.push(q);
    const span=Math.max(Math.abs(q.x-p.x),Math.abs(q.y-p.y));
@@ -572,7 +581,7 @@ function drawExplorationSites(c,t,bounds,depthSortedCache=false){
   if(site===VEIL_GLAIVE_CHEST){if(!depthSortedCache)drawVeilGlaiveChest(c,t);continue;}
   if(brokenCache(c,t,site))continue;
   const opened=t.wildExploration?.opened.has(site.id);c.save();c.translate(x,y-(site.id==='jade-court'?rainwheelHeight(t.design,x,y):0));c.scale(.35,.35);drawStarterChest(c,{x:0,y:0},opened?1:0);c.restore();
-  if(site.id!=='jade-court'&&(t.viewZoom||1)>.25){c.fillStyle='#ded5b2';c.font='11px system-ui';c.textAlign='center';c.fillText(site.name,x,y-100);c.textAlign='left';}
+  if(site.id!=='jade-court'&&(t.viewZoom||1)>.25){c.fillStyle='#ded5b2';c.font='11px system-ui';c.textAlign='center';c.fillText(site.name,x,y-(site.kind==='graves'?142:100));c.textAlign='left';}
  }
 }
 function drawMoonveilMapMark(c){
@@ -588,7 +597,7 @@ function drawMossbellMapMark(c){
  rect(c,x-31,y-50,62,61,'#67553b');
 }
 export function drawWildLandsLandmarks(c,t,bounds,g=null,twilight=!!g&&inTwilightReality(g)){
- const d=t.design;if(!d.activeRoom){if(!g)drawWildLandsCrossings(c,d,bounds);drawCemeteryFence(c,bounds);}if(d.activeRoom){
+ const d=t.design;if(!d.activeRoom){if(!g)drawWildLandsCrossings(c,d,bounds);drawCemeteryFence(c,bounds,t);}if(d.activeRoom){
   if(!g)drawWildLandsGatePortals(c,t,bounds,twilight);drawExplorationSites(c,t,bounds,!!g&&(t.viewZoom||1)>=.3&&!t.wildLandsOverview);return;
  }
  if(g&&(t.viewZoom||1)>=.26){
@@ -599,13 +608,15 @@ export function drawWildLandsLandmarks(c,t,bounds,g=null,twilight=!!g&&inTwiligh
  drawExplorationSites(c,t,bounds,!!g&&(t.viewZoom||1)>=.3&&!t.wildLandsOverview);
  if(!g)drawWildLandsGatePortals(c,t,bounds,twilight);
 }
-export function drawWildLandsGatePortals(c,t,bounds,twilight){
+export function drawWildLandsGatePortals(c,t,bounds,twilight,sorted=false){
  const d=t.design;
  if(d.activeRoom){
+  if(d.activeRoom===DEN)return;
   drawPortal(c,{...WILD_LANDS_EXIT,color:d.activeRoom==='shadow'?'#aa55ff':'#66c6d7'},t.time,'');
   return;
  }
  for(const gate of WILD_LANDS_GATES){if(gate.id===HOLLOW_ROOM||twilight&&gate.id==='shadow'||gate.x<bounds.left-200||gate.x>bounds.right+200||gate.y<bounds.top-200||gate.y>bounds.bottom+200)continue;
+  if(gate.id===DEN){if(!sorted)drawDenGate(c,gate.x,gate.y);continue;}
   c.save();c.translate(gate.x,gate.y);c.scale(1.55,1.55);drawPortal(c,{x:0,y:0,color:gate.id==='shadow'?'#aa55ff':'#66c6d7',closing:null},t.time,'');c.restore();
   c.save();c.font='14px system-ui';c.fillStyle='#ead9b0';c.textAlign='center';c.fillText(gate.name,gate.x,gate.y+30);c.restore();
  }

@@ -1,3 +1,7 @@
+import {caseProp,dressRoom,evidence,roomMotion} from './case-scenery.mjs';
+import {drawCaseCharacter} from './case-characters.mjs';
+import {caseCatchProgress,scoobyCaseStage} from './scooby-tunnel-cases.mjs';
+import {drawCatch} from './case-capture.mjs';
 import {renderedEnemyActors} from './editor-render-visibility.mjs';
 import {drawMinimapPlayer} from './minimap-player.mjs';
 import {drawMinimapTransitionIcon} from './minimap-transition-icon.mjs';
@@ -184,7 +188,7 @@ function roomRaster(room,p){
   else stoneFloor(c,p,f);
   if(f.material==='entry')box(c,f.x+5,f.y+7,f.w-10,f.h-7,p.entry+'65');
  }
- floorDress(c,room,p);wallSurface(c,p,room);mountedOrnaments(c,room);
+ floorDress(c,room,p);wallSurface(c,p,room);mountedOrnaments(c,room);dressRoom(c,room);
  groundCache.set(room.id,bitmap);return bitmap;
 }
 
@@ -198,30 +202,6 @@ function lamp(c,p,time){
  box(c,-4,-20,8,24,p.ink);box(c,-1,-20,3,22,p.wallLight);box(c,-8,-33,16,14,'#392d29');
  box(c,-5,-31,10,9,'#e8a952');box(c,-4,-30,8,7,'#fbd487');box(c,-4,-29,2,4,'#fff0ad');
  box(c,-9,-35,18,3,'#5d4836');box(c,-3,-38,6,3,'#a58b51');box(c,-8,-21,16,2,'#9d754c');
-}
-
-function chest(c,w,h,variant){
- box(c,-w/2,-h,w,h+4,'#342923');box(c,-w/2+2,-h+4,w-4,h-1,variant?'#6f5140':'#795942');
- poly(c,variant?'#9a785c':'#b18a5a',[[-w/2,-h],[-w/2+7,-h-8],[w/2+5,-h-8],[w/2,-h]]);
- box(c,-w/2+4,-h+7,w-8,3,'#9e7851');box(c,-w/2+4,-h+14,w-8,2,'#4d372b');
- for(const x of [-w/2+7,w/2-9]){box(c,x,-h+1,4,h-2,'#45372b');box(c,x+1,-h+5,2,3,'#c0a879');}
-}
-
-function displayCase(c,w,variant,tall=false){
- const h=tall?57:36;
- chest(c,w,20,variant);
- box(c,-w/2+3,-h-13,w-6,h-2,'#2b343a');box(c,-w/2+6,-h-10,w-12,h-8,'#64767a');
- box(c,-w/2+8,-h-8,w-16,2,'#a8b5ab');box(c,-w/2+9,-h-6,3,h-16,'#8ea4a2');
- box(c,-w/2+8,-23,w-16,4,'#a48c67');
- if(variant){
-  poly(c,'#55464f',[[-13,-26],[-11,-38],[-4,-46],[7,-47],[12,-40],[11,-25]]);
-  box(c,-10,-35,15,4,'#bba073');box(c,-4,-45,12,4,'#c6a976');box(c,5,-32,4,6,'#c5a676');
- }else{
-  poly(c,'#5d614b',[[-12,-25],[-14,-36],[-8,-46],[-1,-47],[6,-41],[9,-25]]);
-  box(c,-6,-40,12,5,'#b6ad79');box(c,-5,-48,7,4,'#caba8d');
- }
- for(const x of [-w/2+4,w/2-7])box(c,x,-h-13,4,h,'#b28d62');
- box(c,-w/2+4,-h-12,w-7,3,'#c3a46e');box(c,w/2-15,-h-7,2,18,'#b5c1ba');
 }
 
 function armor(c,variant){
@@ -250,34 +230,6 @@ function armor(c,variant){
  box(c,21,-63,3,40,'#b2aaa1');box(c,18,-42,9,3,'#a4875d');
 }
 
-function diver(c,time){
- box(c,-14,-33,11,28,'#322b29');box(c,4,-33,10,28,'#362d29');
- box(c,-13,-30,8,21,'#655342');box(c,6,-30,6,21,'#726152');
- box(c,-17,-7,15,6,'#7f6248');box(c,4,-7,15,6,'#725947');
- poly(c,'#3a2e29',[[-15,-55],[-8,-62],[12,-62],[21,-51],[17,-35],[-15,-34]]);
- box(c,-12,-55,27,18,'#82735a');box(c,-10,-52,20,3,'#ab8e65');
- for(const x of [-20,15]){box(c,x,-54,8,23,'#4c3b32');box(c,x+2,-52,4,13,'#8d6a53');}
- poly(c,'#392d2c',[[-16,-62],[-21,-70],[-18,-82],[-10,-88],[9,-88],[18,-81],[20,-69],[15,-61]]);
- poly(c,'#ab7443',[[-12,-63],[-17,-72],[-14,-81],[-8,-85],[8,-85],[15,-79],[16,-70],[11,-64]]);
- box(c,-9,-84,15,3,'#e3b76f');box(c,-10,-78,19,13,'#3e3b34');box(c,-7,-76,13,8,'#529093');
- box(c,-6,-76,8,2,Math.sin(time*2)>.65?'#f4dfab':'#abd0bf');box(c,4,-73,3,3,'#406f78');
- box(c,13,-73,8,5,'#d39d59');box(c,20,-70,4,15,'#4b3b37');box(c,24,-51,13,4,'#596056');
-}
-
-function stage(c,time){
- box(c,-85,-15,170,25,'#373243');box(c,-81,-18,162,17,'#6a6477');box(c,-76,-16,152,3,'#b4a3ab');
- for(const x of [-77,71]){box(c,x,-96,8,84,'#4e444f');box(c,x+2,-94,2,77,'#a69a9d');}
- poly(c,'#262638',[[-75,-97],[-55,-106],[52,-106],[80,-96],[79,-88],[-75,-88]]);
- box(c,-68,-99,137,4,'#967c83');box(c,-54,-95,110,4,'#715871');
- box(c,-62,-87,123,63,'#303147');box(c,-58,-83,113,55,'#4b4b69');
- for(const x of [-55,-52,46,51])box(c,x,-83,3,56,'#8a758f');
- const drift=Math.round(Math.sin(time*1.3)*4);
- c.save();c.translate(drift,0);c.globalAlpha=.63;
- poly(c,'#987fa8',[[0,-76],[12,-70],[13,-57],[29,-33],[14,-29],[3,-34],[-5,-29],[-26,-33],[-13,-55],[-11,-69]]);
- poly(c,'#c2b3d2',[[0,-71],[7,-66],[5,-53],[-5,-51],[-7,-65]]);
- box(c,-4,-65,2,2,'#514664');box(c,3,-65,2,2,'#514664');c.restore();
-}
-
 function barrel(c,variant){
  poly(c,'#342c29',[[-12,-29],[-15,-19],[-13,0],[-8,5],[8,5],[13,0],[15,-19],[12,-29]]);
  poly(c,variant?'#80654f':'#9a714b',[[-10,-28],[-13,-18],[-11,-1],[-7,3],[8,3],[11,-2],[12,-18],[9,-28]]);
@@ -294,16 +246,13 @@ function coil(c,variant){
  box(c,2,1,17,2,hue);box(c,17,-6,4,9,hue);
 }
 
-function plotProp(c,p,mark,time){
+function plotProp(c,p,mark,time,state){
  const {w,d,kind,variant}=mark;
  if(d){poly(c,p.contact,[[-w*.59,-4],[w*.55,-4],[w*.65,2],[w*.47,8],[-w*.5,8],[-w*.65,3]]);}
+ if(caseProp(c,mark,state,time))return;
  switch(kind){
  case 'armor':armor(c,variant);break;
- case 'dive-suit':diver(c,time);break;
- case 'optical-stage':stage(c,time);break;
  case 'lantern':lamp(c,p,time);break;
- case 'cabinet':case 'museum-curio':case 'museum-tall-case':displayCase(c,w,variant,kind==='museum-tall-case');break;
- case 'crate':chest(c,w,22,variant);break;
  case 'barrel':barrel(c,variant);break;
  case 'coil':coil(c,variant);break;
  case 'museum-seat':case 'keep-seat':
@@ -313,19 +262,6 @@ function plotProp(c,p,mark,time){
   poly(c,p.ink,[[-12,-7],[-10,-18],[-6,-24],[-7,-33],[7,-33],[6,-24],[10,-18],[12,-7],[6,0],[-7,0]]);
   poly(c,variant?'#7d6584':'#a46b63',[[-9,-7],[-8,-16],[-4,-23],[-5,-30],[5,-30],[4,-23],[8,-16],[9,-7],[5,-3],[-5,-3]]);
   box(c,-6,-16,12,2,'#caa181');box(c,-5,-12,9,2,'#b99480');break;
- case 'wardrobe':case 'harbor-shed':case 'keep-shelf':{
-  const h=kind==='harbor-shed'?85:kind==='wardrobe'?64:51;
-  box(c,-w/2,-h,w,h+1,p.ink);box(c,-w/2+3,-h+5,w-6,h-8,p.wallShadow);
-  for(let x=-w/2+7;x<w/2-5;x+=11){box(c,x,-h+8,9,h-14,p.wall);box(c,x,-h+8,2,h-14,p.trim+'90');}
-  box(c,-w/2+3,-h+6,w-6,4,p.wallLight);box(c,-w/2+2,-10,w-4,4,p.wallLight);
-  if(kind==='harbor-shed')poly(c,'#465457',[[-w/2-10,-h+6],[-w/2+2,-h-9],[w/2-1,-h-9],[w/2+10,-h+6]]);
-  break;
- }
- case 'winch':case 'projector':{
-  box(c,-w/2,-17,w,19,p.ink);box(c,-w/2+3,-15,w-6,12,p.wallLight);box(c,-17,-29,25,16,'#3a3d44');
-  box(c,-13,-26,17,10,'#788285');box(c,-10,-25,3,6,'#c2c0aa');box(c,8,-25,11,6,'#6a5460');
-  box(c,17,-23,5,3,kind==='projector'?'#b8b2dc':'#be965a');break;
- }
  case 'mooring':
   box(c,-6,-15,12,18,p.ink);box(c,-4,-15,4,16,p.wallLight);box(c,-8,-16,16,4,p.wallShadow);break;
  case 'net':
@@ -336,25 +272,6 @@ function plotProp(c,p,mark,time){
   for(const x of [-w/2,w/2]){box(c,x-4,-18,8,22,p.ink);box(c,x-2,-17,4,20,'#b69258');}
   poly(c,'#9c5058',[[-w/2,-15],[-w/4,-10],[w/4,-10],[w/2,-15],[w/2,-12],[w/4,-6],[-w/4,-6],[-w/2,-12]]);break;
  }
-}
-
-function paintEvidence(c,room,item,time){
- c.save();c.translate(item.x-room.origin.x,item.y-room.origin.y);
- const pulse=.72+Math.sin(time*3+item.x)*.13;
- c.globalAlpha=.22;poly(c,'#e9c477',[[-13,0],[-6,-5],[7,-5],[13,0],[6,5],[-6,5]]);c.globalAlpha=1;
- const scrap=['plate','manifest','mask'].includes(item.id);
- if(scrap){
-  poly(c,'#392f32',[[-8,-4],[-3,-9],[8,-7],[8,2],[3,5],[-8,2]]);
-  poly(c,item.id==='mask'?'#aba2bb':'#e0be84',[[-6,-4],[-3,-7],[6,-6],[6,1],[2,3],[-6,1]]);
-  box(c,-3,-4,6,1,'#67555c');box(c,-3,-2,4,1,'#775b52');
- }else if(item.id==='wire'||item.id==='hose'||item.id==='thread'){
-  c.scale(.67,.67);coil(c,item.id==='thread');
- }else{
-  poly(c,'#3d332d',[[-8,-2],[-6,-7],[4,-8],[8,-4],[7,3],[-3,4]]);
-  box(c,-4,-6,9,5,item.id==='lens'?'#98b9c2':'#c6a270');
-  box(c,0,-7,4,2,item.id==='lens'?'#e2edc9':'#edca85');
- }
- c.globalAlpha=pulse;box(c,-1,-13,2,4,'#fce3a0');box(c,-3,-12,6,2,'#fce3a0');c.restore();
 }
 
 function drawExit(c,room,p,time){
@@ -381,17 +298,6 @@ function harborAtmosphere(c,room,t){
  }
 }
 
-function chaseCostume(actor,room){
- if(actor.scoobyCaseBoss!==room.id)return actor;
- if(room.theme==='museum')return {...actor,sprite:'player',scoobyCaseCostume:'knight',
-  equipment:{head:'moon_helm',shoulders:'moon_shoulders',chest:'succubus_cuirass',gloves:'iron_gauntlets',pants:'banshee_legguards',hand1:'iron_sword'},
-  appearance:{skin:'#7e777c',shirt:'#484656',pants:'#424756',shoes:'#302f3a',hair:'none',build:'broad'}};
- if(room.theme==='harbor')return {...actor,sprite:'player',scoobyCaseCostume:'diver',
-  equipment:{hand1:'alley_ashwood_wand'},
-  appearance:{skin:'#9a7e66',shirt:'#8b765c',pants:'#68584b',shoes:'#4f3c33',hair:'none',build:'broad'}};
- return {...actor,appearance:{skin:'#8b899f',shirt:'#c6bbcf',pants:'#79708d',shoes:'#695871',eyeColor:'#d6c6f3',hair:'none'}};
-}
-
 export function drawScoobyCaseMap(renderer,g,w,h){
  const room=scoobyCase(g.trainTest?.design.activeRoom);
  if(!room||renderer.splitChild)return false;
@@ -407,6 +313,18 @@ export function drawScoobyCaseMap(renderer,g,w,h){
  for(const f of room.walk)box(c,x+f.x*scale,y+f.y*scale,f.w*scale,f.h*scale,f.material==='entry'?lane:floor);
  for(const f of room.props.filter(f=>f.d>0))box(c,x+(f.x-f.w/2)*scale,y+(f.y-f.d/2)*scale,f.w*scale,f.d*scale,twilight?ink.rock:p.wallShadow);
  drawMinimapTransitionIcon(c,xAt(room.exit.x),yAt(room.exit.y),'door',.82,twilight);
+ const state=scoobyCaseStage(g);
+ const marker=(at,color,r=2)=>{
+  const x=Math.round(xAt(at.x)),y=Math.round(yAt(at.y));
+  box(c,x-r-1,y-r-1,r*2+2,r*2+2,p.ink);box(c,x-r,y-r,r*2,r*2,color);
+ };
+ for(const at of Object.values(room.friends))marker(at,'#aff4e4',1);
+ if(state?.stage==='search')for(const clue of room.clues)if(state.clues.includes(clue.id))marker(clue,'#f6c472',1);
+ if(['ready','reveal','chase'].includes(state?.stage))marker(room.trap,'#ffdf8b');
+ if(state?.stage==='chase'){
+  const boss=g.enemies.find(e=>e.scoobyCaseBoss===room.id);
+  if(boss)marker(boss,'#ff6f72');
+ }
  for(const player of [...g.players].reverse())if(!player.room)drawMinimapPlayer(c,xAt(player.x),yAt(player.y),player,.8);
  c.fillStyle=twilight?ink.title:'#eee0c6';c.font='600 8px system-ui';c.textAlign='center';c.fillText(room.name,x+mw/2,y-5,mw);c.restore();
  if(twilight)drawTwilightMinimapFrame(c,x-3,y-16,mw+6,mh+19,g.trainTest.time);
@@ -415,29 +333,34 @@ export function drawScoobyCaseMap(renderer,g,w,h){
 
 export function drawScoobyCaseScene(renderer,g,w,h,bounds,party,actors,promptFor){
  const room=scoobyCase(g.trainTest.design.activeRoom),p=pigments[room.theme],c=renderer.ctx;
- const time=g.trainTest.time;
+ const time=g.trainTest.time,state=scoobyCaseStage(g);
  c.save();c.translate(room.origin.x,room.origin.y);c.imageSmoothingEnabled=false;
  c.drawImage(roomRaster(room,p),0,0,room.width,room.height);
  if(room.theme==='harbor')harborAtmosphere(c,room,time);
- for(const clue of room.clues)paintEvidence(c,room,clue,time);
+ roomMotion(c,room,state,time);
+ for(const clue of room.clues)evidence(c,clue,room,state,time);
  c.restore();
  renderer.drawWorldLoot(g,w,h);renderer.drawCombatGround(g,w,h);
  const people=[...party,...actors,...renderedEnemyActors(g)].filter(a=>!a.room&&!a.controlledBy);
  const companions=expeditionCompanionSubjects(g);
  const subjects=[{exit:true,depth:room.exit.y},...people.map(actor=>({actor,depth:actor.y})),
+  ...(state?.stage==='reveal'?[{caught:true,depth:room.trap.y}]:[]),
   ...room.props.map(prop=>({prop,depth:room.origin.y+prop.y})),...companions].sort((a,b)=>a.depth-b.depth);
  for(const s of subjects){
   if(s.depth<bounds.top-160||s.depth>bounds.bottom+100)continue;
+  if(s.caught){drawCatch(c,room,state,time,caseCatchProgress(g,state));continue;}
   if(s.companion){drawExpeditionCompanion(c,s.companion,g.time,PLAYER_RENDER_SIZE);continue;}
   if(s.actor){
-   const a=chaseCostume(s.actor,room),size=a.size||PLAYER_RENDER_SIZE;
+   const a=s.actor,size=a.size||PLAYER_RENDER_SIZE;
    c.save();c.translate(Math.round(a.x),Math.round(a.y));poly(c,p.contact,[[-12,-1],[8,-1],[12,3],[5,6],[-9,5]]);c.restore();
-   drawActorGameplayFx(c,g,a,size,'back');renderer.animator.draw(c,a,g.time,size);drawActorGameplayFx(c,g,a,size,'front');
+   drawActorGameplayFx(c,g,a,size,'back');
+   if(!drawCaseCharacter(c,a,room,state,time))renderer.animator.draw(c,a,g.time,size);
+   drawActorGameplayFx(c,g,a,size,'front');
    continue;
   }
   c.save();c.translate(room.origin.x,room.origin.y);
   if(s.exit)drawExit(c,room,p,time);
-  else{c.translate(s.prop.x,s.prop.y);plotProp(c,p,s.prop,time);}
+  else{c.translate(s.prop.x,s.prop.y);plotProp(c,p,s.prop,time,state);}
   c.restore();
  }
  renderer.drawCombatProjectiles(g,w,h);renderer.drawCombatEffects(g);

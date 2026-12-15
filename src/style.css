@@ -2366,7 +2366,9 @@ body #board-panel.board-sequence #board-caption:empty{display:none!important}
 #wild-board-reveal em{font:700 clamp(10px,1.2vw,17px)/1.2 system-ui;letter-spacing:.15em;text-transform:uppercase;color:#ffda86}
 #wild-board-reveal em::before,#wild-board-reveal em::after{content:"";display:inline-block;width:2em;height:1px;background:#e2bc72;vertical-align:middle;margin:0 .7em}
 #wild-board-reveal span{font:600 clamp(11px,1.45vw,20px)/1.2 system-ui;text-wrap:balance;max-width:30ch}
-#wild-board-reveal span:empty{display:none}
+#wild-board-reveal span:not(:empty){white-space:pre-line;max-width:100%;line-height:1.4;color:#ffe7ac}
+#wild-board-reveal small{font:700 clamp(10px,1.15vw,16px)/1.2 system-ui;color:#b6f1d5}
+#wild-board-reveal small:empty,#wild-board-reveal span:empty{display:none}
 .studio-authoring{padding:1rem;overflow:auto;max-height:68vh}
 .studio-authoring [data-fields]{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.65rem}
 .studio-authoring label{display:block;margin:.4rem 0}.studio-authoring textarea{display:block;width:100%}

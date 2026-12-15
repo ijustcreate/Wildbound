@@ -1,15 +1,24 @@
+
 import {outfits} from './atelier-sets.mjs';
 const gear=(name,base,slot,color,style,art={})=>({
  name,base,slot,color,artColor:color,style,stack:1,rarity:'rare',supplyOnly:true,
  description:'Fitted gear made at the Reedwatch shrine.',...art,
 });
 
+export const saberColors={Red:'#ff283e',Orange:'#ff8727',Yellow:'#ffdf32',Green:'#21db5c',Blue:'#3682ff',Purple:'#a450ff',Teal:'#16e1d3',Lime:'#b5fb26',Pink:'#ff63b9',White:'#ffffff',Black:'#090611'};
 export const REEDWATCH_GEAR={
+ ...Object.fromEntries(Object.entries(saberColors).map(([name,color])=>[
+  'sister_saber_'+name.toLowerCase(),gear(name+' Nightsister lightsaber','sword','hand1',color,'dueling_blade',{
+   rarity:'unique',damage:36,reach:90,energyBlade:true,fire:true,bladeColor:color,
+   lightSource:{radius:190,intensity:.72,color:name==='Black'?'#9353f1':color},
+   description:'Bound in the last chamber of the Nightsister temple.'
+  })])),
  reedwatch_sentry_coat:gear('Reedwatch sentry coat','armor','chest','#8c3e49','coat',{reedwatchBodice:'wrap',armor:3}),
  reedwatch_archer_hood:gear('Reedbank lookout hood','hat','head','#97424e','hood'),
  reedwatch_archer_coat:gear('Reedbank lookout coat','armor','chest','#633842','coat',{reedwatchBodice:'strap',armor:3}),
  reedwatch_spirit_hood:gear('Spirit lantern hood','hat','head','#643948','hood'),
  reedwatch_spirit_robe:gear('Spirit lantern robe','armor','chest','#5b8c79','robe',{reedwatchBodice:'spiral'}),
+ reedwatch_duel_boots:gear('Ventress’s marsh boots','boots','feet','#492337','tall',{armor:2}),
  reedwatch_duel_coat:gear('Ventress’s dueling jacket','armor','chest','#51263b','coat',{reedwatchBodice:'guard',armor:4}),
  reedwatch_duel_sash:gear('Ventress’s split sash','pants','pants','#aa3867','cloth',{reedwatchSkirt:'split'}),
  reedwatch_duel_blade:gear('Reedwatch dueling blade','sword','hand1','#f24b7d','dueling_blade',{damage:21,reach:66,energyBlade:true,bladeColor:'#f24b7d'}),
@@ -22,6 +31,11 @@ export const REEDWATCH_GEAR={
  reedwatch_merrin_jacket:gear('Merrin’s ward jacket','armor','chest','#554256','coat',{reedwatchBodice:'wrap'}),
  reedwatch_aktropaw_hood:gear('Aktropaw’s forked hood','hat','head','#743047','hood'),
  reedwatch_aktropaw_robe:gear('Aktropaw’s layered robe','armor','chest','#753949','robe',{reedwatchBodice:'relics'}),
+ // Separate keys keep the Atelier fits available to players.
+ reedwatch_elder_klothow_hood:gear('Klothow’s ritual hood','hat','head','#8f3e38','hood',{tallHeadwear:true}),
+ reedwatch_elder_klothow_robe:gear('Klothow’s ritual robe','armor','chest','#9d5342','robe',{reedwatchBodice:'strap'}),
+ reedwatch_elder_lakesis_hood:gear('Lakesis’s ritual hood','hat','head','#782b41','hood'),
+ reedwatch_elder_lakesis_robe:gear('Lakesis’s ritual robe','armor','chest','#683447','robe',{reedwatchBodice:'wrap'}),
  reedwatch_klothow_hood:gear('Klothow’s spire hood','hat','head','#7848b5','hood',{tallHeadwear:true}),
  reedwatch_klothow_robe:gear('Klothow’s crossing robe','armor','chest','#533084','robe',{reedwatchBodice:'strap'}),
  spire_gloves:gear('Klothow’s star gloves','gloves','gloves','#7848b5','cloth'),
@@ -45,7 +59,7 @@ export const REEDWATCH_OUTFITS={
  talia:{chest:'reedwatch_sentry_coat',feet:boots,hand1:'iron_sword'},
  archer:{head:'reedwatch_archer_hood',chest:'reedwatch_archer_coat',feet:boots,hand1:'bow',back:'starter_quiver'},
  spirit:{head:'reedwatch_spirit_hood',chest:'reedwatch_spirit_robe',pants:'ghost_mist',hand1:'reedwatch_ward_lantern'},
- ventress:{chest:'reedwatch_duel_coat',pants:'reedwatch_duel_sash',feet:boots,hand1:'reedwatch_duel_blade',hand2:'reedwatch_duel_offhand'},
+ ventress:{chest:'reedwatch_duel_coat',pants:'reedwatch_duel_sash',feet:'reedwatch_duel_boots',hand1:'reedwatch_duel_blade',hand2:'reedwatch_duel_offhand'},
  daka:{head:'reedwatch_daka_crown',chest:'reedwatch_daka_robe',pants:skirt,feet:boots,hand1:'starter_wand'},
  talzin:{head:'reedwatch_talzin_hood',chest:'reedwatch_talzin_robe',shoulders:'reedwatch_talzin_mantle',pants:skirt,feet:boots,hand1:'reedwatch_ward_lantern'},
  merrin:{chest:'reedwatch_merrin_jacket',feet:boots,hand1:'starter_wand'},
@@ -53,4 +67,11 @@ export const REEDWATCH_OUTFITS={
  klothow:outfits[0],
  lakesis:outfits[1],
  trooper:{head:'reedwatch_trooper_helmet',chest:'reedwatch_trooper_plate',pants:'reedwatch_trooper_guards',shoulders:'reedwatch_trooper_pauldrons',feet:boots,hand1:'iron_sword'},
+};
+
+// Preserve the Atelier gift catalogue independently of the elders’ ceremonial dress.
+export const REEDWATCH_COSTUMES={
+ ...REEDWATCH_OUTFITS,
+ klothow:{head:'reedwatch_elder_klothow_hood',chest:'reedwatch_elder_klothow_robe',pants:skirt,feet:boots},
+ lakesis:{head:'reedwatch_elder_lakesis_hood',chest:'reedwatch_elder_lakesis_robe',pants:skirt,feet:boots},
 };

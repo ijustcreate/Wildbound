@@ -1,5 +1,5 @@
 export function hearthBlocks(hearth,x,y,radius){
- if(!hearth)return false;
+ if(!hearth||hearth.destroyed)return false;
  const dx=Math.abs(x-hearth.x),dy=y-hearth.y;
  if(dx>=24+radius||dy<=-36-radius||dy>=1+radius)return false;
  // The Homestead has a raised stone firebox. The other Floo portals can be entered.

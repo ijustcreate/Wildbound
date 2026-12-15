@@ -1,3 +1,4 @@
+import {bladeColors,meadowTuft,tuftSpacing} from './meadow-art.mjs';
 import {grassRasterLayout,GRASS_BUFFER_WIDTH,GRASS_BUFFER_HEIGHT} from './grass-raster-layout.mjs';
 import {railwayStream,streamImage} from './railway-stream.mjs';
 import {forestHash} from './forest-landscape.mjs';
@@ -94,7 +95,7 @@ void main(){
   if(dot(patchProperties.gba,vec3(1.))>0.)color=mix(color,patchProperties.gba,.26);
   return;
  }
- vec3 low=vec3(.25,.39,.20),mid=vec3(.40,.54,.25),tip=vec3(.60,.70,.36);
+ vec3 low=vec3(${bladeColors[0]}),mid=vec3(${bladeColors[1]}),tip=vec3(${bladeColors[2]});
  bool bayou=variation.w<-.5;
  if(bayou){low=vec3(.25,.34,.21);mid=vec3(.43,.53,.30);tip=vec3(.63,.66,.42);}
  if(shadowRealm>.5){low=vec3(.21,.17,.28);mid=vec3(.36,.29,.43);tip=vec3(.51,.43,.57);}
@@ -110,22 +111,19 @@ in vec3 color;in float opacity;out vec4 pixel;
 void main(){pixel=vec4(color*opacity,opacity);}`;
 
 export function grassFieldInstances(g,bounds={sx:0,sy:0,ex:1600,ey:1600},patches=(g.scenery||[]).filter(p=>p.kind==='tall_grass'),slot=p=>patches.indexOf(p)+1){
- const rows=[],{sx,sy,ex,ey}=bounds,shadow=g.generatedEnvironment==='shadow',spacing=shadow?10:12;
+ const rows=[],{sx,sy,ex,ey}=bounds,shadow=g.generatedEnvironment==='shadow',spacing=shadow?10:tuftSpacing;
  const design=g.trainTest?.design,wilds=design?.wildLands&&!design.activeRoom;
  // The last field selects the blade style, including wheat stems and ears.
  const add=(x,y,h,w,lean,shade,style,patch=0)=>{if(x>=sx&&x<ex&&y>=sy&&y<ey)rows.push([x,y,h,w,lean,shade,patch,style]);};
+ const addGrass=(x,y,h,w,lean)=>{if(meadowAllowed(g,x,y,2))add(x,y,h,w,lean,.9,shadow?1:0);};
  for(let y=Math.ceil(sy/spacing)*spacing;y<ey;y+=spacing)for(let x=Math.ceil(sx/spacing)*spacing;x<ex;x+=spacing){
   const n=forestHash(x+g.seed,y),bayou=wilds&&wildLandsGround(design,x,y)==='swamp';
   if(n>(shadow?.93:bayou?.82:.72))continue;
+  if(!bayou){meadowTuft(x,y,n,addGrass,shadow?15:7);continue;}
   for(let i=0;i<4;i++){
    const px=x+(n-.5)*8+i*2,py=y+forestHash(y+i,x)*7;
-   if(bayou){
-    if(wildLandsGround(design,px,py)!=='swamp'||!meadowAllowed(g,px,py,2,true))continue;
-    add(px,py,5+forestHash(x+i,y)*5,1.2+forestHash(y,x+i)*.75,(i-1.5)*1.4,.9,-1);
-    continue;
-   }
-   if(!meadowAllowed(g,px,py,2))continue;
-   add(px,py,(shadow?15:7)+forestHash(x+i,y)*(shadow?15:7),1.65+forestHash(y,x+i)*1.1,(i-1.5)*1.55,.9,shadow?1:0);
+   if(wildLandsGround(design,px,py)!=='swamp'||!meadowAllowed(g,px,py,2,true))continue;
+   add(px,py,5+forestHash(x+i,y)*5,1.2+forestHash(y,x+i)*.75,(i-1.5)*1.4,.9,-1);
   }
  }
  for(const p of patches){

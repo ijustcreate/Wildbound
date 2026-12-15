@@ -1,7 +1,7 @@
-import {easterWaterBlocked} from './easter-wilds-layout.mjs';
+import {easterCreekY,easterWaterBlocked} from './easter-wilds-layout.mjs';
 import {easterBuildingBlocked} from './easter-wilds-interiors.mjs';
 import {halloweenTownBlocked} from './halloween-town-layout.mjs';
-import {HOLIDAY_SCENE_ORIGIN,holidayLayoutPoint,holidaySceneScale,holidayWorldPoint} from './holiday-size.mjs';
+import {HOLIDAY_CIRCLE,HOLIDAY_SCENE_ORIGIN,holidayLayoutPoint,holidaySceneScale,holidayWorldPoint} from './holiday-size.mjs';
 import {thanksgivingBuildingBlocked} from './thanksgiving-town-art.mjs';
 import {christmasTownBlocked} from './christmas-town-layout.mjs';
 export {HOLIDAY_HUB,HOLIDAY_DOORS,holidayHubBlocked,holidayDoorArrival} from './redwood-holiday-clearing.mjs';
@@ -13,7 +13,10 @@ export const HOLIDAY_ROOMS = Object.freeze({
   'holiday-easter': {id:'holiday-easter',name:'Easter Town',flora:'#bf8db1',floor:'#859e79',road:'#c6b48b',trim:'#efd68d',theme:'easter'},
 });
 export const holidayRoom = id => HOLIDAY_ROOMS[id] || null;
-export const HOLIDAY_BOUNDS = Object.freeze({left:7500,top:4670,right:8300,bottom:5320});
+export const HOLIDAY_BOUNDS = Object.freeze({
+ left:HOLIDAY_CIRCLE.x-HOLIDAY_CIRCLE.radius,right:HOLIDAY_CIRCLE.x+HOLIDAY_CIRCLE.radius,
+ top:HOLIDAY_CIRCLE.y-HOLIDAY_CIRCLE.radius,bottom:HOLIDAY_CIRCLE.y+HOLIDAY_CIRCLE.radius,
+});
 export const HOLIDAY_EXIT = HOLIDAY_SCENE_ORIGIN;
 export const HOLIDAY_ARRIVAL = Object.freeze({x:7900,y:5208});
 export const HOLIDAY_HOUSES = Object.freeze([
@@ -39,11 +42,24 @@ export function holidayWorldBounds(id){
 export function holidayWorldBlocked(id,x,y,r=0){
  if(!holidayRoom(id))return false;
  ({x,y}=holidayLayoutPoint(id,{x,y}));r/=holidaySceneScale(id);
- const {left,top,right,bottom}=HOLIDAY_BOUNDS;
- if(id==='holiday-halloween')return x<left+r||x>right-r||y<top+r||y>bottom-r||halloweenTownBlocked(x,y,r);
- if(id==='holiday-christmas')return x<left+r||x>right-r||y<top+r||y>bottom-r||christmasTownBlocked(x,y,r);
+ const circle=HOLIDAY_CIRCLE;
+ const distance=Math.hypot(x-circle.x,y-circle.y);
+ if(distance+r>circle.radius)return true;
+ if(distance>circle.radius-60-r&&holidayGroves.some(p=>
+  (x-p.x)**2+(y-p.y)**2<(9+r)**2&&(id!=='holiday-easter'||!creekOpening(p))))return true;
+ if(id==='holiday-halloween')return halloweenTownBlocked(x,y,r);
+ if(id==='holiday-christmas')return christmasTownBlocked(x,y,r);
  const buildings=id==='holiday-easter'?easterBuildingBlocked(x,y,r):id==='holiday-thanksgiving'?thanksgivingBuildingBlocked(x,y,r):HOLIDAY_HOUSES.some(house=>within(house,x,y,r));
- return x<left+r||x>right-r||y<top+r||y>bottom-r||buildings||id==='holiday-easter'&&easterWaterBlocked(x,y,r)||
+ return buildings||id==='holiday-easter'&&easterWaterBlocked(x,y,r)||
   HOLIDAY_TREES.some(([tx,ty])=>(x-tx)**2+(y-ty)**2<(9+r)**2);
 }
 
+
+// Break the tree line into groves with sightlines through to the mist.
+export const holidayGroves=Array.from({length:84},(_,i)=>{
+ const angle=i*Math.PI/42+.014*Math.sin(i*73);
+ const distance=HOLIDAY_CIRCLE.radius-31+16*Math.cos(i*3.7);
+ return {x:Math.round(HOLIDAY_CIRCLE.x+distance*Math.cos(angle)),
+  y:Math.round(HOLIDAY_CIRCLE.y+distance*Math.sin(angle)),grove:i};
+}).filter(({grove})=>grove%11!==4&&grove%11!==5);
+export const creekOpening=({x,y})=>Math.abs(y-easterCreekY(x))<38;

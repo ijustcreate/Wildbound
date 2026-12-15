@@ -10,9 +10,13 @@ export function drawEnergyBlade(c,hand,tip,color,active){
  c.save();c.lineCap='round';
  const opacity=c.globalAlpha;
  if(active){
+  if(color==='#090611'){
+   stroke(c,emitter,tip,'#6737be',5);stroke(c,emitter,tip,'#dfcafa',3.6);stroke(c,emitter,tip,color,2.5);
+  }else{
   c.globalAlpha=opacity*.19;stroke(c,emitter,tip,color,7);
   c.globalAlpha=opacity*.48;stroke(c,emitter,tip,color,4.4);
   c.globalAlpha=opacity;stroke(c,emitter,tip,color,2.65);stroke(c,emitter,tip,'#efffec',1.25);
+  }
  }
  stroke(c,lower,emitter,'#2c3332',3);stroke(c,lower,emitter,'#a19777',1.2);
  stroke(c,{x:emitter.x-uy*1.1,y:emitter.y+ux*1.1},{x:emitter.x+uy*1.1,y:emitter.y-ux*1.1},'#d7c18b',1.35);

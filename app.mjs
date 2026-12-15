@@ -44,7 +44,7 @@ import {observatoryPartnerCanMove,placeObservatoryOverlay} from './src/observato
 import {minimapTravelPoint,syncPlayMapOffset} from './src/play-map-layout.mjs';
 import {inTwilightReality} from './src/twilight-reality.mjs';
 import {travelFromDevMinimap} from './src/dev-minimap-travel.mjs';
-import {placeWildboundChessOverlay} from './src/wildbound-chess-ui.mjs';
+import {placeWildboundChessOverlay,chessTablePartner} from './src/wildbound-chess-ui.mjs';
 import {joinPocketConsole,openPocketGame,placePocketConsole,pocketArcadeActive,pocketGamePrompt,releasePocketController,startReadyPocketGame} from './src/holiday-pocket-game.mjs';
 import {syncNothingDesktopFrame} from './src/wildbound-desktop-portal.mjs';
 import { controllerGlyph } from './src/controller-glyphs.mjs';
@@ -110,6 +110,8 @@ import { count, give, equip, ITEMS } from "./src/items.mjs";
 import { Designer } from "./src/designer.mjs";
 import { loadDefinitions, creatures } from "./src/definitions.mjs";
 import { loadAdventureCreatureMotions } from './src/creature-packs/index.mjs';
+import {advanceScenes,drawBossTitle} from './src/field-scenes.mjs';
+import {recordJournal} from './src/adventure-journal.mjs';
 import { createGameDebug } from './src/game-debug.mjs';
 import { createDebugCodeTracker, createPauseCheatTracker } from './src/debug-code.mjs';
 loadDefinitions(EVENTS, ITEMS);
@@ -1890,6 +1892,12 @@ if(webLandscape){
   webLandscape.addEventListener('change',syncOrientation);
   syncOrientation();
 }
+// Capture the visitor's keys before the dialog routes arrows and E to the board.
+window.addEventListener('keydown',e=>{
+  if(screen!=='play'||!['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight','KeyE'].includes(e.code))return;
+  if(!chessTablePartner(game,document.querySelector('dialog[open]'),'keyboard'))return;
+  e.preventDefault();e.stopPropagation();keys.add(e.code);
+},true);
 window.addEventListener("keydown", (e) => {
   const modal = [...document.querySelectorAll('dialog[open]')].at(-1);
   if(minimapCheatUnlocked&&screen==='play'&&!paused&&!modal&&!liveEditor.active&&rooms.role!=='client'&&
@@ -2334,7 +2342,10 @@ function inputFrame() {
       if(openDialog.cancelDropIn&&game.players.some(p=>p.device===device)&&pad.buttons[controllerMenuButtons(pad).back]?.pressed&&!previous[controllerMenuButtons(pad).back]){
         openDialog.cancelDropIn();inputs[device]={};previousPads.set(pad.index,pad.buttons.map(button=>button.pressed));continue;
       }
-      if(screen==='play'&&observatoryPartnerCanMove(game,openDialog,device)){
+      if(screen==='play'&&chessTablePartner(game,openDialog,device)){
+        const [x=0,y=0]=pad.axes;
+        inputs[device]={x:Math.abs(x)>.18?x:0,y:Math.abs(y)>.18?y:0,interact:pressed('interact')};
+      }else if(screen==='play'&&observatoryPartnerCanMove(game,openDialog,device)){
         const [x=0,y=0]=pad.axes;
         inputs[device]={x:Math.abs(x)>.18?x:0,y:Math.abs(y)>.18?y:0};
       }else{
@@ -2554,6 +2565,7 @@ function inputFrame() {
       screen === "play" && mouse.active && renderer && p
         ? renderer.screenToWorld(mouse.x, mouse.y)
         : null;
+  const walkScale=screen==='play'&&!p?.ui&&(keys.has("ShiftLeft")||keys.has("ShiftRight")) ? .47 : 1;
   inputs.keyboard = {
     walkX:(keys.has("KeyD")?1:0)-(keys.has("KeyA")?1:0),
     walkY:(keys.has("KeyS")?1:0)-(keys.has("KeyW")?1:0),
@@ -2566,11 +2578,11 @@ function inputFrame() {
     quidditchBall:keys.has("KeyX"),
     broomDescend:keys.has("KeyK"),
     x:
-      (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) -
-      (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0),
+      walkScale*((keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) -
+      (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0)),
     y:
-      (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) -
-      (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0),
+      walkScale*((keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) -
+      (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0)),
     aimX: aim ? aim.x - p.x : 0,
     aimY: aim ? aim.y - p.y : 0,
     attack: mouse.down || keys.has("KeyF"),
@@ -2675,13 +2687,17 @@ function frame(now) {
         controllers:Array.from(getGamepads()||[]).filter(Boolean).map(p=>({index:p.index,id:p.id,claimed:controllerClaims.has(p.index),axes:p.axes,buttons:p.buttons.map((b,i)=>b.pressed?i:-1).filter(i=>i>=0)})),
         settings:{map:$('environment').value,difficulty:$('difficulty').value,dice:Number($('dice-count').value)},errors:diagnosticErrors});
     }
-    const blocked = wasBlocked || paused || !!document.querySelector('dialog[open]');
+    const modal=document.querySelector('dialog[open]');
+    const blocked = wasBlocked || paused || !!modal;
     for(const [device,input] of Object.entries(inputs)) {
+      const visitor=screen==='play'&&!paused&&!preparingMotion&&!liveEditor.holding&&chessTablePartner(game,modal,device);
+      if(modal?.id==='wildbound-chess'&&!visitor)Object.assign(input,{x:0,y:0,walkX:0,walkY:0,aimX:0,aimY:0});
       const held=menuHeldInputs.get(device)||new Set();
       for(const [key,value] of Object.entries(input)) if(typeof value==='boolean') {
-        if(blocked && value) held.add(key);
+        const suppress=blocked&&!(visitor&&key==='interact');
+        if(suppress && value) held.add(key);
         if(!value) held.delete(key);
-        if(blocked || held.has(key)) input[key]=false;
+        if(suppress || held.has(key)) input[key]=false;
       }
       menuHeldInputs.set(device,held);
     }
@@ -2703,11 +2719,14 @@ function frame(now) {
     if (screen === "play" && renderer && !adventureMotionRequest) {
       game.onPocketReady?.();
       const effective = rooms.tick(game, dt, inputs);
-      if (!paused && !liveEditor.holding && !pocketArcadeActive(game) && rooms.role !== "client")
+      const simulating=!paused&&!liveEditor.holding&&!pocketArcadeActive(game)&&rooms.role!=='client';
+      const entrance=simulating&&advanceScenes(game,dt,boardMagicSettings.reducedMotion||matchMedia('(prefers-reduced-motion: reduce)').matches);
+      if (simulating&&!entrance)
         metrics.measure("simulation", () =>
           fixedClock.advance(elapsed, (step,lastStep) => {
             if(lastStep)previousTrainRenderStep=captureTrainRenderStep(game);
             game.update(step, effective);
+            recordJournal(game,step);
           }),
         );
       else resetPlayClock();
@@ -2729,6 +2748,7 @@ function frame(now) {
         if(liveEditor.active)metrics.measure('liveEdit',()=>liveEditor.draw(renderer));
         (renderer.bellglassEffect??=new BellglassScreenEffect()).draw(renderer.ctx,game);
         drawCampSleep(renderer,game);
+        drawBossTitle(renderer,game);
       });
       metrics.measure("inventory", () =>
         heroUI.draw(
@@ -2775,7 +2795,8 @@ function frame(now) {
           }
           placard.querySelector('em').textContent=destination?'Teleporting to':card.emblem==='danger'?'Danger':'Objective';
           placard.querySelector('strong').textContent=destination||card.tip;
-          placard.querySelector('span').textContent=travel?'Whole party':portal?card.tip:'';
+          placard.querySelector('small').textContent=travel?'Whole party':portal?card.tip:'';
+          placard.querySelector('span').textContent=card.verse||'';
         }
         drawBoard(c, boardGame, portal?roll.landingAt+letterAge:roll?.elapsed??game.time, { closeup: true,drawDie,revealDuration:duration,...(card?{previewTitle:card.name,previewWarning:card.verse,previewAge:letterAge,externalLetters:true}:{}) });
         c.restore();

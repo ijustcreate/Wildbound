@@ -29,7 +29,7 @@ function summon(g,quest){
   let point=boardLanding(g,{x:origin.x+Math.cos(angle)*(pool?25:135),y:origin.y+Math.sin(angle)*(pool?25:135)});
   const piano=quest.card.id==='piano-lion'&&wildHomestead(g.trainTest.design)?.furniture.find(f=>f.kind==='piano'&&!f.destroyed);
   const landing=piano&&boardLanding(g,{x:piano.x-54,y:piano.y+piano.h/2});
-  if(landing)point=landing;
+  if(landing)point={x:piano.x+piano.w/2,y:piano.y+piano.h/2};
   if(kind==='crocodile')for(const radius of [100,155,210,270]){
    let water;
    for(let k=0;k<16&&!water;k++){
@@ -41,7 +41,7 @@ function summon(g,quest){
   if(!point)continue;
   if(kind==='bone_carver'){spawnBoneCarver(g);continue;}
   const actor=kind==='smoke_monster'?spawnSmokeMonster(g,point):spawnBoardCardActor(g,kind,point,quest.group,i);
-  if(actor&&landing)Object.assign(actor,{stun:0,faceX:-1,faceY:0});
+  if(actor&&landing)Object.assign(actor,{stun:0,faceX:-1,faceY:0,groundHeight:32,pianoPerch:{...point,landing,age:0}});
   if(actor){actor.group=quest.group;actor.boardCardMember=i;
    if(quest.card.mechanic==='carriers')actor.boardKeepsake=true;
    if(kind==='dreadmane_lion'||kind==='scorpion_boss')actor.boss=true;

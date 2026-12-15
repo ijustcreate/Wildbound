@@ -1,3 +1,4 @@
+import {hearthBlocks} from './floo-footprint.mjs';
 import {backyardBall} from './backyard-ball.mjs';
 import {drawLobbyPlayBall} from './lobby-prop-art.mjs';
 import {drawRoofFragments} from './house-roof-damage.mjs';
@@ -90,6 +91,7 @@ export function structureBlocked(g,x,y,r=8,canOpenDoors=false,footOffset=14,elev
  return !!candidates?.furniture?.some(f=>{
   // Brinebell registers props for damage and editing. Its walkable decor
   // and open Floo arch must not gain a second, solid rectangle here.
+  if(f.kind==='floo-hearth')return !f.destroyed&&hearthBlocks(house.hearth||{id:'homestead',x:f.x+24,y:f.y+36},x,y,r);
   if(f.brinebellPart&&f.solid===false)return false;
   if(f.wallMounted||f.kind==='rug'||f.kind==='wall_clock'||!sectionBlocked(f,x,y,r))return false;
   if(f.kind==='plant')return indoorPlantBlocked(house,f,x,y,r);

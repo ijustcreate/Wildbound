@@ -1,3 +1,5 @@
+import {actionInputLabel} from './action-prompts.mjs';
+import {drawRoomInteraction} from './interaction-prompts.mjs';
 import {drawResurrectionPrompt} from './resurrection-presentation.mjs';
 import {mitigatedHit} from './combat-fairness.mjs';
 import {applyZombieBite,resolveHardcoreDeath} from './hardcore-characters.mjs';
@@ -585,12 +587,14 @@ export function drawMausoleumRoom(c, g, p, d, camera, animator = null,view=UNDER
   c.restore();
   c.textAlign = 'center'; c.font = 'bold 11px sans-serif'; c.fillStyle = '#d7c9cd'; c.fillText(CRYPT_TITLE, w/2, 15);
   c.font = '9px sans-serif'; c.fillStyle = '#c0b5b2';
+  const key=actionInputLabel(g,p,"interact");
   const prompt = roomLootPrompt(g,p,nearbyRoomLoot(s.drops,p,65,item=>item.manualPickup&&knownPoint(item))) ||
-    (distance(point(p), s.exit) < 36 ? 'USE / INTERACT · STAIRS TO GRAVEYARD' :
-    distance(point(p), ch) < 38 ? 'USE / INTERACT · ' + (ch.items.some(Boolean) ? 'OPEN LANTERN CHEST' : 'EMPTY CHEST') :
-    distance(point(p), s.coffin) < 42 && !s.coffin.awakened ? 'USE / INTERACT · OPEN COFFIN' :
-    'Follow the catacombs · Candles and lanterns light the dark');
-  c.fillText(prompt, w/2, h-9);
+    (distance(point(p), s.exit) < 36 ? key+' · Graveyard' :
+    distance(point(p), ch) < 38 ? (ch.items.some(Boolean)?key+' · Open chest':'Empty chest') :
+    distance(point(p), s.coffin) < 42 && !s.coffin.awakened ? key+' · Open coffin' :
+    '');
+  if(prompt)drawRoomInteraction(c,p,prompt,camera,view);
+  else c.fillText('Follow the catacombs · Candles and lanterns light the dark',w/2,h-9);
   const boss = s.enemies.find(e => e.kind === CRYPT_BOSS_KIND);
   if (boss && boss.hp > 0 && !['dormant'].includes(boss.state) && knownPoint(boss)) {
     rect(c, w/2-80, 18, 160, 4, '#352d3a'); rect(c, w/2-80, 18, Math.round(160 * boss.hp / boss.maxHp), 4, '#bc785e');

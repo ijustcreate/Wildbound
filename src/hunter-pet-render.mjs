@@ -3,14 +3,14 @@ import {companionVisualActor} from './companion-locomotion.mjs';
 import {drawSnowyOwl,OWL_RENDER_SCALE} from './snowy-owl-art.mjs';
 import {ADOPTABLE_SPIDER_KINDS} from './hunter-pets.mjs';
 import {drawMysteryDog,MYSTERY_DOG_SCALE} from './mystery-inc-art.mjs';
-export const spiderPetRenderScale=kind=>ADOPTABLE_SPIDER_KINDS.includes(kind)?.7:1;
+export const hunterPetRenderScale=kind=>kind==='beholder' ? .5 : ADOPTABLE_SPIDER_KINDS.includes(kind) ? .7 : 1;
 
 export function drawHunterPet(c,pet,owner,time,size=43,{portrait=false,reflection=false,dynamicShadow=false}={}){
  if(!pet||!Number.isFinite(pet.x))return;
  const scooby=pet.kind==='scooby_doo';
  const swimming=scooby&&pet.swimming&&!portrait&&!pet.trainRide&&!(pet.jumpHeight>0);
  const rig=pet.owlVariant||scooby?null:rigSubject(pet.kind);if(!rig&&!pet.owlVariant&&!scooby)return;
- size*=spiderPetRenderScale(pet.kind);
+ size*=hunterPetRenderScale(pet.kind);
  const birdScale=pet.owlVariant==='parrot'?.67:pet.owlVariant?OWL_RENDER_SCALE:1;
  const markerSize=size*(scooby?MYSTERY_DOG_SCALE:birdScale);
  c.save();
@@ -29,10 +29,12 @@ export function drawHunterPet(c,pet,owner,time,size=43,{portrait=false,reflectio
  const actor=companionVisualActor({...pet,x:0,y:0,animationAction:pet.hp<=0?'idle':pet.animationAction},rig.data);
  const pose=rig.draw(c,actor,time,rig.data);
  // Reuse the exact walking/hurt/bite pose, not a second idle pose sample.
+ if(pet.kind!=='beholder'){
  const chest=pose.chest||pose.head,joint=pose.neck||pose.head;
  const neck={x:chest.x*.7+joint.x*.3,y:chest.y*.7+joint.y*.3};
  neck.y+=pet.kind==='bat'?0:Math.max(0,pet.faceY||0)*7;
  c.strokeStyle=pet.collar||owner.color;c.lineWidth=1.5;c.beginPath();c.ellipse(neck.x,neck.y,pet.kind==='bat'?3:5,1.3,0,0,Math.PI*2);c.stroke();
+ }
  }
  c.restore();
  if(portrait||reflection)return;

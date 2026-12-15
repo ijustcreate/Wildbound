@@ -1,3 +1,4 @@
+import {meadowColors,meadowTone} from './meadow-art.mjs';
 import {railwayMeadowDistance} from './railway-meadow-field.mjs';
 import {inWildLandmark} from './wild-landmark-buildings.mjs';
 import {VILLA_OVERLOOK,inOverlookGround,overlookNorth} from './overlook-maze-layout.mjs';
@@ -7,7 +8,7 @@ import {MOONVEIL_CIRCLE} from './wild-runic-sanctuary-site.mjs';
 import {wildLandsGround,wildLandsSurfaceAt} from './wild-lands-world.mjs';
 import {railwaySurface} from './railway-water.mjs';
 import {nearestTrainTrack} from './train-track.mjs';
-import {forestHash,forestNoise,routeDistance,clearingDistance,forestPavingAt} from './forest-landscape.mjs';
+import {forestHash,routeDistance,clearingDistance,forestPavingAt} from './forest-landscape.mjs';
 import {boundlessRegionPlan,regionRouteDistance} from './boundless-generation.mjs';
 import {castleIslandGrassAt,castleIslandShoreRegion,wildLandsTop} from './wild-north-geography.mjs';
 import {stationVegetationBlocked} from './wild-station-grounds.mjs';
@@ -86,13 +87,13 @@ export function meadowTerrainKey(g,x,y){
  }
  return key+(g.generatedEnvironment==='shadow'?':enchanted'+(g.realmState?.enchantedForestVersion||0):'');
 }
-export function paintPixelMeadow(g,x,y){
+export function paintPixelMeadow(g,x,y,allowed=meadowAllowed){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
- const c=canvas.getContext('2d'),colors=g.generatedEnvironment==='shadow'?['#383044','#41384f','#4b4059','#554861']:['#45672f','#537535','#62813c','#718f46'];
+ const c=canvas.getContext('2d'),colors=g.generatedEnvironment==='shadow'?['#383044','#41384f','#4b4059','#554861']:meadowColors;
  // Cache the apron once; edge feathering must not multiply terrain queries
  // for every pixel of a streamed meadow chunk.
- const mask=g.trainTest?.design.wildLands?new Uint8Array(70*70):null;
- if(mask)for(let row=0;row<70;row++)for(let col=0;col<70;col++)mask[row*70+col]=meadowAllowed(g,x+(col-3)*4+2,y+(row-3)*4+2)?1:0;
+ const mask=(allowed!==meadowAllowed||g.trainTest?.design.wildLands)?new Uint8Array(70*70):null;
+ if(mask)for(let row=0;row<70;row++)for(let col=0;col<70;col++)mask[row*70+col]=allowed(g,x+(col-3)*4+2,y+(row-3)*4+2)?1:0;
  for(let dy=0;dy<256;dy+=4)for(let dx=0;dx<256;dx+=4){
   const wx=x+dx,wy=y+dy;
   const indexInMask=(dy/4+3)*70+dx/4+3;
@@ -103,8 +104,7 @@ export function paintPixelMeadow(g,x,y){
    const edge=(mask[indexInMask-3]+mask[indexInMask+3]+mask[indexInMask-210]+mask[indexInMask+210])/4;
    c.globalAlpha=edge*edge;
   }
-  const n=forestNoise(wx/130,wy/130,g.seed)*.82+forestNoise(wx/23,wy/23,g.seed+91)*.18;
-  const index=Math.min(3,Math.floor(n*4));c.fillStyle=colors[index];c.fillRect(dx/2,dy/2,2,2);
+  const index=meadowTone(wx,wy,g.seed);c.fillStyle=colors[index];c.fillRect(dx/2,dy/2,2,2);
   // Grouped edge teeth share the patch color, rather than peppering every cell.
   if(forestHash(wx,g.seed+wy)>.88&&(mask?mask[indexInMask-70]:meadowAllowed(g,wx+2,wy-2)))c.fillRect(dx/2,dy/2-1,2,1);
  }
@@ -114,5 +114,5 @@ export function paintPixelMeadow(g,x,y){
 
 export function paintCoarseMeadow(c,g,bounds){
  const colors=['#45672f','#537535','#62813c','#718f46'];
- for(let y=bounds.top;y<bounds.bottom;y+=16)for(let x=bounds.left;x<bounds.right;x+=16){if(!meadowAllowed(g,x+2,y+2))continue;const n=forestNoise(x/130,y/130,g.seed)*.82+forestNoise(x/23,y/23,g.seed+91)*.18;c.fillStyle=colors[Math.min(3,Math.floor(n*4))];c.fillRect(x,y,16,16);}
+ for(let y=bounds.top;y<bounds.bottom;y+=16)for(let x=bounds.left;x<bounds.right;x+=16){if(!meadowAllowed(g,x+2,y+2))continue;c.fillStyle=colors[meadowTone(x,y,g.seed)];c.fillRect(x,y,16,16);}
 }

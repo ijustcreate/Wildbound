@@ -1,3 +1,4 @@
+import {DEN_GATE} from './spider-den.mjs';
 import {tickWildRoam,stopWildRoam} from './wild-roaming.mjs';
 import {wakeReedSharks,reedSharkTargets} from './reed-shark-encounters.mjs';
 import {reedShark} from './reed-shark-data.mjs';
@@ -62,13 +63,24 @@ const shoreTarget=p=>activeExplorer(p)&&!p.vehicleId&&!(p.diveDepth>.12);
 const collisionNeighbors=[[42,0],[-42,0],[0,42],[0,-42]];
 const runtimes=new WeakMap();
 
+// The forest sentries share ordinary defeat, hibernation and population limits.
+// Keep the doorway and return lane free of spawn points.
+const sentries={
+ key:'silkfall-sentries',biome:'forest',
+ members:[[-113,55],[132,46],[91,159]].map(([dx,dy],i)=>({
+  kind:'spider',key:'silkfall-sentry-'+i,newArrival:true,
+  positions:[0,28,-28].map(offset=>({x:DEN_GATE.x+dx,y:DEN_GATE.y+dy+offset})),
+ })),
+};
+
 export function wildBiomeSafe(t,x,y,spawnKey){
  const d=t.design,point={x,y};
  if(d.activeRoom)return distance(point,WILD_LANDS_EXIT)<285||
   WILD_LANDS_SITES.some(s=>s.room===d.activeRoom&&distance(s,point)<145);
  return (spawnKey!==BOARD_ENCOUNTER&&wildHomesteadBackyardAt(d,x,y))||
   (d.wildStops||WILD_LANDS_STOPS).some(s=>Math.abs(x-s.x)<625&&Math.abs(y-(s.y-100))<420)||
-  WILD_LANDS_GATES.some(s=>distance(s,point)<285)||
+  WILD_LANDS_GATES.some(s=>distance(s,point)<285&&
+   !(s===DEN_GATE&&sentries.members.some(m=>m.key===spawnKey)))||
   WILD_LANDS_SITES.some(s=>!s.room&&distance(s,point)<(s.id==='hearth'?450:170))||
   brinebellClearing(x,y)||reedwatchSafePoint(x,y)||hogwartsEstateAt(x,y,300)||mossbellSafePoint(x,y)||moonveilSafePoint(x,y)||Boolean(coastalSiteSurface(x,y))||inOverlookGround(WILDS_OVERLOOK,x,y,100)||inBayouGoblinHut(x,y,235)||distance(PIRATE_SHIP_BERTH,point)<520||
   wildLandsGround(d,x,y)==='mountain'||tideglassIntersects(x-1,y-1,x+1,y+1)&&tideglassSafePoint(x,y);
@@ -370,7 +382,7 @@ export function tickWildBiomeSpawns(g){
   }
  }
  let placed=0,tries=0;
- const plans=[];
+ const plans=!d.activeRoom&&anchors.some(p=>distance(p,DEN_GATE)<WAKE_FAR)?[sentries]:[];
  for(const cell of [...area.values()].sort((a,b)=>a.gap-b.gap)){
   if(!runtime.plans.has(cell.key))runtime.plans.set(cell.key,groupPlan(d,cell.x,cell.y,cell.key));
   const plan=runtime.plans.get(cell.key);
@@ -386,7 +398,7 @@ export function tickWildBiomeSpawns(g){
   const positions=d.activeRoom?sourcePositions:sourcePositions.flatMap(reedwatchSpawnAlternates);
   for(const [index,point] of positions.entries()){
    if(!record?.home&&invalid.has(index)||!anchors.some(p=>distance(p,point)<WAKE_FAR)||
-      g.players.some(p=>p.hp>0&&distance(p,point)<WAKE_NEAR))continue;
+      g.players.some(p=>p.hp>0&&distance(p,point)<(plan===sentries?84:WAKE_NEAR)))continue;
    if(live.filter(e=>distance(e,point)<WAKE_FAR).length>=MAX_LOCAL)continue;
    if(++tries>18)return true;
    const clear=fixedPlacement(g,t,plan,member,point,live);

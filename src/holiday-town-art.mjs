@@ -1,3 +1,4 @@
+import {drawInteractionPrompts} from './interaction-prompts.mjs';
 import {renderedEnemyActors} from './editor-render-visibility.mjs';
 import {drawForestTree} from './forest-tree-art.mjs';
 import {drawChristmasTree} from './holiday-decor.mjs';
@@ -6,7 +7,8 @@ import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 import {drawPortalFlash} from './portal-transition.mjs';
 import {drawTwilightWorld} from './twilight-reality-art.mjs';
 import {drawTwilightClearingSpiral} from './twilight-environment-art.mjs';
-import {HOLIDAY_BOUNDS,HOLIDAY_DOORS,HOLIDAY_EXIT,HOLIDAY_HOUSES,HOLIDAY_HUB,HOLIDAY_TREES,holidayRoom} from './holiday-layout.mjs';
+import {drawHolidayMist,drawSeasonalVerge} from './holiday-mist.mjs';
+import {holidayGroves,creekOpening,HOLIDAY_BOUNDS,HOLIDAY_DOORS,HOLIDAY_EXIT,HOLIDAY_HOUSES,HOLIDAY_HUB,HOLIDAY_TREES,holidayRoom} from './holiday-layout.mjs';
 import {holidayResidents,visibleHuntEggs} from './holiday-world.mjs';
 import {drawPocketConsole,pocketConsoleSubject} from './holiday-console-prop.mjs';
 import {EASTER_DETAIL_PROPS,EASTER_MAIN_PROPS} from './easter-wilds-layout.mjs';
@@ -290,6 +292,7 @@ export function drawHolidayRoom(renderer,g,w,h,bounds,party,prompt){
  }else{
   paintLayout(()=>{ground(c,room,layoutBounds);seasonalDetails(c,room,t);});
  }
+ paintLayout(()=>drawSeasonalVerge(c,room.theme,layoutBounds,t.time));
  renderer.drawWorldLoot(g,w,h);
  renderer.drawCombatGround(g,w,h);
  if(easter){
@@ -318,6 +321,13 @@ export function drawHolidayRoom(renderer,g,w,h,bounds,party,prompt){
  ]:[...HOLIDAY_HOUSES.map(house=>({...house,house:true})),...HOLIDAY_TREES.map(([x,y],i)=>({x,y,tree:i}))];
  const scene=[...scenery.map(prop=>({...prop,layoutProp:true})),
   ...holidayResidents(g),...renderedEnemyActors(g).filter(enemy=>enemy.hp>0&&!enemy.carriedBy&&!enemy.holidayTurkeyResident),...party];
+ for(const tree of holidayGroves){
+  if(!layoutVisible(tree,195)||easter&&creekOpening(tree))continue;
+  const {x,y,grove:i}=tree;
+  const prop=easter?{easterMajor:true,kind:['blossom-apple','willow-lilac','golden-pear'][i%3],scale:1+i%4*.13,variant:i}:
+   halloween?{halloweenTree:{...HALLOWEEN_TREES[i%HALLOWEEN_TREES.length],x,y,rootY:y,seed:i*71+12}}:{tree:i};
+  scene.push({x,y,...prop,grove:i,layoutProp:true});
+ }
  if(easter)for(const butterfly of easterButterflySubjects(g,t.time,layoutBounds))scene.push({...butterfly,easterButterfly:true,layoutProp:true});
  const pocket=pocketConsoleSubject(g,visible);if(pocket)scene.push({...pocket.station,pocket:true,y:pocket.depth});
  const sortDepth=actor=>{
@@ -331,8 +341,11 @@ export function drawHolidayRoom(renderer,g,w,h,bounds,party,prompt){
  scene.sort((a,b)=>sortDepth(a)-sortDepth(b));
  for(const actor of scene){
   if(actor.layoutProp){
-   if(!layoutVisible(actor,140))continue;
+   if(!layoutVisible(actor,actor.grove===undefined?140:195))continue;
    paintLayout(()=>{
+    // Adjacent orchard crowns overlap. Fade every intervening layer as a group.
+    if(actor.grove!==undefined&&layoutParty.some(p=>Math.abs(p.x-actor.x)<(easter?94:66)&&
+     p.y<actor.y&&p.y>actor.y-(easter?185:140)))c.globalAlpha*=.21;
     if(actor.easterMajor)drawEasterMajor(c,actor,g,t.time);
     else if(actor.easterDetail)drawEasterDetail(c,actor,t.time);
     else if(actor.easterInterior||actor.easterButterfly||actor.halloweenInterior)actor.paint(c);
@@ -382,15 +395,12 @@ export function drawHolidayRoom(renderer,g,w,h,bounds,party,prompt){
   }
  }
  paintLayout(()=>drawHolidayParticles(c,room.theme,layoutBounds,t.time));
+ paintLayout(()=>drawHolidayMist(c,room.theme,layoutBounds,t.time));
  renderer.drawCombatProjectiles(g,w,h);
  c.restore();
  drawTwilightWorld(renderer,g,w,h);
  drawPortalFlash(c,g,w,h,renderer.cameraOwnerIds);
  c.fillStyle='#2e2d3de8';c.fillRect(12,10,Math.min(w-24,room.name.length*8+22),27);
  c.fillStyle='#fae2ba';c.textAlign='left';c.font='bold 13px system-ui';c.fillText(room.name,22,28);
- const prompts=party.map(p=>prompt(g,p)).filter(Boolean);
- if(prompts.length){
-  const line=prompts[0];c.font='bold 13px system-ui';const width=Math.min(w-24,c.measureText(line).width+27);
-  c.fillStyle='#2e2d3de8';c.fillRect((w-width)/2,h-56,width,26);c.fillStyle='#fae2ba';c.textAlign='center';c.fillText(line,w/2,h-38);
- }
+ drawInteractionPrompts(c,renderer,w,h,party.map(player=>({player,prompt:prompt(g,player)})));
 }

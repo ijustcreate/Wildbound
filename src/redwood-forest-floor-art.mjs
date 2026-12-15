@@ -12,9 +12,9 @@ const clearings=[
 ];
 const grainSize=2;
 const palettes={
- moss:[[54,65,42],[65,76,46],[76,87,49],[86,98,54],[99,107,63]],
+ moss:[[38,59,48],[47,75,53],[64,92,56],[85,111,61],[112,132,70]],
  duff:[[59,55,42],[73,65,47],[87,73,52],[99,84,59],[111,94,64]],
- trail:[[88,74,52],[105,87,58],[121,99,65],[135,111,74],[147,123,85]],
+ trail:[[91,65,48],[122,85,55],[151,110,69],[174,133,82],[196,159,101]],
 };
 const leafTones=['#88502f','#a46339','#ba7b42','#8d5a38','#aa713f','#775137'];
 const leafShapes=[[[0,2],[1,1],[2,0],[2,1],[3,1],[1,2]],
@@ -91,7 +91,11 @@ function paintForestFloor(c){
   const worn=rutEdge<17.5+litter*3;
   const inDuff=verge<26+litter*3||(litter*.88+broad*.21+cluster*.18+shade*.42)>.55;
   const material=worn?palettes.trail:inDuff?palettes.duff:palettes.moss;
-  const index=Math.round(clamp(2+broad*1.07-litter*.23-shade*1.37+(cluster-.48)*.68,0,4));
+  // Worn, sunlit centre, a broken lip of cedar needles, then cooler moss.
+  const wear=worn?clamp((14-rutEdge)/11)*.74-(rutEdge>14?.74:0):0;
+  const sun=Math.sin(x*.044+y*.033)+Math.sin(x*.019-y*.054)+cluster*.65;
+  const dapple=sun>1.73?.95:sun<-.84?-.52:0;
+  const index=Math.round(clamp(2+wear+dapple+broad*1.07-litter*.23-shade*1.37+(cluster-.48)*.68,0,4));
   const [r,g,b]=material[index];
   const fleck=detail>.926?(worn?11:13):detail<.074?-9:0;
   const alpha=(worn||inDuff)?.91:.84;
@@ -109,6 +113,12 @@ function paintForestFloor(c){
   if(!inRedwood(REDWOOD_SITE,x,y,-22))continue;
   const rootsNear=roots.some(root=>bedAmount(x,y,root)>.26);
   const verge=trails.reduce((nearest,trail)=>Math.min(nearest,distanceSquared(x,y,trail)),Infinity);
+  if(verge>420&&verge<1010&&seed>.81){
+   // Split grass blades and paired gold tips along the trail shoulders.
+   c.fillStyle='#344630';c.fillRect(col-2,row,5,1);
+   c.fillStyle='#758849';c.fillRect(col,row-2,1,3);c.fillRect(col-1,row-1,3,1);
+   c.fillStyle=seed>.95?'#e3b766':'#a5ae60';c.fillRect(col-2,row-2,1,1);c.fillRect(col+2,row-2,1,1);
+  }
   if(verge<196||!rootsNear&&(verge>1300||seed<.83))continue;
   const px=col+Math.floor(hash(col,row+3)*3),py=row+Math.floor(hash(col+5,row)*3);
   c.fillStyle=glints[Math.floor(hash(col+9,row)*glints.length)];

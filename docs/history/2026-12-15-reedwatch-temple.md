@@ -1,0 +1,17 @@
+# Reedwatch and the Nightsister temple
+
+Modified source based on 2d01cb2e960de2c6227fb8cba0bb9d9606e6d5ce. No package, shortcut, or player profile changes.
+
+Klothow and Lakesis were wearing Atelier gift sets. Their rendered costumes now use the earlier ritual palettes and cuts while player gear keeps its existing IDs. Ventress can be challenged again, including after the Trooper. Three stances have separate lines, patterns and recovery windows. Existing spar and personal claims carry forward. The five-piece set includes new marsh boots because the old boots were shared camp gifts.
+
+After victory, ask Ventress about her gear. Serve Talia, the Archer, Lakesis, Merrin and Daka in order. Equip the five pieces and ask Daka to open the shrine behind Talzin. The front door leads to a personal expedition layer. The floor, props, seals and collision use native coordinates. The reference image is not shipped. The shadow copies the explorer’s appearance and equipment when the last wave starts. Daka offers one of eleven crystals. Talk to her again if the pack is full.
+
+Checks on source included 26 focused Node tests across Reedwatch, Atelier, energy blades and fitted gear, plus 52 muted Electron checks with scripts/verify-reedwatch.cjs. Reload during the first wave, return walking across both bridges, duplicate reward prevention and full-pack retry passed. Captures are in test-output/reedwatch/source. The Electron walkthrough uses simulated input, equipment setup, positioning and accelerated damage. Manual balance, physical controllers, concurrent temple runs and the full suite remain unverified.
+
+## Temple art revision
+
+The first interior repeated the same marks across a brick grid, used smooth outlines on the floor and showed too little wall depth. The three halls now reuse Greyhaven’s flagstone renderer, the castle stack projection, interior masonry, the shared pixel primitives and indexed recipes. The map has separate terrain, depth-sorted props, moving lights and combat layers. The reference is not a game texture. The ground plan drives edge projection, bridge width and collision. The minimap samples the same ground. The exterior doorway now shares the interior stone arch. Pillars and tombs fade when hiding an actor.
+
+On modified source at 2d01cb2e960de2c6227fb8cba0bb9d9606e6d5ce the four focused suites passed 27 tests. The isolated muted Electron walkthrough passed 61 checks without reported renderer errors. Captures in test-output/reedwatch/source include 14-temple-plan.png (terrain and props), 15-arrival-camera.png, 18-behind.png, 19-in-front.png, 20-mirror-hall.png, 21-open-span.png and 22-shadow-warning.png. Checks include walking the released bridges, blocked prop feet, entry and exit and the attack warning. No package, launcher or profile change.
+
+Cold generation can still be visible on a direct load. At the entry, isolated Electron CPU profiling of the ground and prop draw with a 1208 × 728 canvas at 2× and no actors showed 1463 ms on the original per-rock pass and 315 ms with cached rock fragments. On the latter run 30 warm draws measured 0.1 ms median, 0.2 ms p95 and 0.6 ms worst. These are individual samples of canvas submission, excluding GPU readback and simulation. The final walkthrough measured 602 ms to assemble and draw the whole uncached map without PNG encoding. Normal shrine visits schedule the layers during idle time. Hardware FPS, full-suite coverage and simultaneous multiplayer trials remain unverified.

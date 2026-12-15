@@ -1,3 +1,4 @@
+import {drawInteractionPrompts} from './interaction-prompts.mjs';
 import {withPlayerPoseCache} from './player-motion.mjs';
 import {renderedEnemyActors} from './editor-render-visibility.mjs';
 import {assembleOllivanders,drawOllivandersSubject} from './diagon-wand-shop.mjs';
@@ -202,12 +203,16 @@ export function drawDiagonAlley(renderer,g,w,h,party=g.players.filter(p=>!p.room
   rect(c,16,16,244,46,nocturne?'#252337e8':'#152b2ce8');c.font='17px Georgia';c.fillStyle='#edddb2';c.fillText(nocturne?'Nocturne Alley':'Diagon Alley',27,36);
   c.font='10px system-ui';c.fillText(staffed?'Walk into a shop · Interact to browse':'Return through the golden arch',27,51);
  }
- for(const p of g.players){
+ const speakers=[];
+ for(const actor of party){
+  const p=g.players.find(q=>q.id===actor.id);
+  if(!p)continue;
   const seated=activeGardenBench(g,p),loot=seated?'':nocturneDuelLootHint(g,p);
   const prompt=loot?'':alleyPrompt(g,p),critter=seated?'':diagonCritterPrompt(g,p);
  const label=loot||(critter?actionInputLabel(g,p,'attack')+' · '+critter:
    prompt.startsWith('WALK THROUGH THE ')?prompt:prompt?actionInputLabel(g,p,'interact')+' · '+prompt:'');
-  if(label){c.textAlign='center';c.font='bold 13px system-ui';c.fillStyle='#e8d49a';c.fillText(label,w/2,h-30);c.textAlign='start';break;}
+  if(label)speakers.push({player:actor,prompt:label});
  }
+ drawInteractionPrompts(c,renderer,w,h,speakers);
  if(t.noticeUntil>t.time){c.font='13px system-ui';c.fillStyle='#f1e4bf';c.fillText(t.notice,22,h-55);}drawPortalFlash(c,g,w,h);
 }

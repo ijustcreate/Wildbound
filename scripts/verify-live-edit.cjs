@@ -157,6 +157,43 @@ app.whenReady().then(async()=>{
   await pause(240);
   check(await page(`liveEditQA.game.time===${heldTime}`),'Hold simulation pauses the expedition without closing the editor');
 
+  if(process.argv.includes('--atlas-camera')){
+   stage='navigating the full Atlas without moving the player';
+   const initial=await page('liveEditQA.diagnostics().hero');
+   await clickControl('.live-map-nav button');
+   await waitFor("liveEditQA.diagnostics().camera.zoom<.06");
+   await pause(450);
+   await capture('full-map');
+   check(await page("liveEditQA.atlasFits()"),'Entire Atlas fits beside the inspector');
+   const home=await page('liveEditQA.remoteTable()');
+   await gesture(home);
+   await waitFor("liveEditQA.diagnostics().camera.zoom===1");
+   await page("liveEditQA.choose('props')");
+   const item=await waitFor('liveEditQA.furnitureFixture()');
+   await gesture(item.screen,item.end);
+   const moved=await page(`liveEditQA.furnitureState(${JSON.stringify(item.id)})`);
+   check(Math.abs(moved.x-item.x-42)<=2,'Clicking a distant map point loads editable furniture');
+   await page("liveEditQA.press('Undo');liveEditQA.choose('collision')");
+   await capture('remote-homestead');
+   win.setSize(960,680);
+   await pause(400);
+   await page("liveEditQA.scrollOut()");
+   await waitFor('liveEditQA.atlasFits()');
+   check(await page('liveEditQA.atlasFits()'),'Full map fits in a compact window');
+   const anchor=await page('liveEditQA.zoomRemote()');
+   await waitFor('liveEditQA.diagnostics().camera.zoom>.42');
+   const remote=await page('liveEditQA.remotePoint()');
+   const projected=await page(`liveEditQA.client(${anchor.world.x},${anchor.world.y})`);
+   check(Math.hypot(projected.x-anchor.x,projected.y-anchor.y)<1,'Wheel zoom holds a northern map point under the pointer');
+   await gesture(remote);
+   check(await page('liveEditQA.remoteWall()'),'Collision brush edits remote northern coordinates');
+   await page("liveEditQA.press('Undo');liveEditQA.press('Return to player')");
+   await waitFor("Math.abs(liveEditQA.diagnostics().camera.x-liveEditQA.diagnostics().hero.x)<2");
+   const end=await page('liveEditQA.diagnostics().hero');
+   check(initial.x===end.x&&initial.y===end.y,'Character stayed in place throughout');
+   check(!errors.length&&win.webContents.isAudioMuted(),'Muted Electron completed without renderer errors');
+   console.log(JSON.stringify(checks));app.exit(0);return;
+  }
   stage='painting and undoing terrain';
   await page("liveEditQA.choose('ground');liveEditQA.brush('stone')");
   const terrain=await page('liveEditQA.terrainFixture()');
@@ -171,6 +208,55 @@ app.whenReady().then(async()=>{
   await page("liveEditQA.press('Redo')");
   check(await page("liveEditQA.terrainBrushes().every(brush=>brush==='stone')"),'Redo restores the painted stroke');
   await capture('painted-terrain');
+  stage='painting shorelines and movement overrides';
+  await page("liveEditQA.brush('water')");
+  await gesture(terrain.start,terrain.end);
+  check(await page("liveEditQA.surface()==='water'"),'Water updates travel surface');
+  await page("liveEditQA.brush('shore')");
+  await gesture(terrain.start);
+  check(await page("liveEditQA.surface()==='grass'"),'Raised sand replaces water');
+  await page("liveEditQA.press('Undo');liveEditQA.press('Undo');liveEditQA.choose('collision')");
+  await clickWorld(6040,4824);
+  check(await page('liveEditQA.game.blocked(6040,4824,5)'),'Painted wall blocks movement');
+  await page("liveEditQA.mode('pass')");
+  await clickWorld(6040,4824);
+  check(await page('!liveEditQA.game.blocked(6040,4824,5)'),'Green passage clears collision');
+  await page("liveEditQA.press('Undo')");
+  check(await page('liveEditQA.game.blocked(6040,4824,5)'),'Undo restores the wall');
+  await capture('collision');
+  await page("liveEditQA.mode('original')");
+  await clickWorld(6040,4824);
+  check(await page("!liveEditQA.collision()"),'Restore removes the authored wall');
+  await page("liveEditQA.press('Undo')");
+  if(process.argv.includes('--world-grid')){
+    await page("liveEditQA.choose('props');liveEditQA.goToHomestead()");
+    const prop=await waitFor('liveEditQA.furnitureFixture()');
+    await gesture(prop.screen,prop.end);
+    const moved=await page(`liveEditQA.furnitureState(${JSON.stringify(prop.id)})`);
+    check(Math.abs(moved.x-prop.x-42)<=2&&Math.abs(moved.y-prop.y-22)<=2,'Drag moves live Homestead geometry');
+    await page("liveEditQA.press('Undo');liveEditQA.panel.querySelector('[aria-label=\"World coordinates\"]').value='6000,4770';liveEditQA.press('Go to');liveEditQA.choose('ground')");
+    await waitFor('Math.abs(liveEditQA.game.liveEditView.focus.x-6000)<1&&Math.abs(liveEditQA.client(6000,4770).x-innerWidth/2)<3',20000);
+    checks.push('Coordinate jump held while switching to Ground');
+    win.setSize(960,680);
+    await pause(500);
+    await page("liveEditQA.choose('ground');liveEditQA.brush('shallow')");
+    await page("liveEditQA.diameter(2)");
+    await clickWorld(6064,4816);
+    check(await page("liveEditQA.surface(6032)==='shallow'&&liveEditQA.surface(6096)==='shallow'"),'Wide brush covers neighboring cells');
+    await page("liveEditQA.press('Undo')");
+    check(await page("liveEditQA.surface(6032)==='grass'&&liveEditQA.surface(6096)==='grass'"),'Wide brush undoes in one action');
+    await page("liveEditQA.press('Redo');liveEditQA.diameter(0);liveEditQA.brush('water')");
+    await clickWorld(6064,4816);
+    await page("liveEditQA.brush('shore')");
+    await clickWorld(6032,4816);
+    await capture('shore');
+    await page("liveEditQA.press('Save')");
+    await waitFor("liveEditQA.panel.querySelector('.live-edit-status').textContent.includes('saved')");
+    await boot();
+    await waitFor("liveEditQA.ready()&&liveEditQA.collision()==='block'&&liveEditQA.surface(6064)==='water'&&liveEditQA.surface(6096)==='shallow'");
+    check(!errors.length&&win.webContents.isAudioMuted(),'Fresh muted game restored both layers');
+    console.log(JSON.stringify(checks));app.exit(0);return;
+  }
 
   stage='dragging a native Homestead furnishing';
   await page("liveEditQA.choose('props');liveEditQA.goToHomestead()");
@@ -545,6 +631,10 @@ async function prepareLiveEditGame(){
   fieldValue:label=>field(label)?.valueAsNumber,
   setField(label,value){const input=field(label);if(!input)throw Error('No field '+label);input.value=value;input.dispatchEvent(new Event('change',{bubbles:true}));},
   brush(id){const picker=panel.querySelector('select[aria-label="Ground material"]');picker.value=id;picker.dispatchEvent(new Event('change',{bubbles:true}));},
+  surface:(x=6032)=>waterAt(game,x,4816),
+  collision:()=>terrainCellAt(game,{x:6040,y:4824},null,true)?.brush,
+  diameter(value){const el=panel.querySelector('[aria-label="Brush diameter"]');el.value=value;el.dispatchEvent(new Event('change'));},
+  mode(value){const el=panel.querySelector('[aria-label="Collision mode"]');el.value=value;el.dispatchEvent(new Event('change'));},
   terrainFixture(){
    terrainStart={x:6032,y:4816};terrainEnd={x:6064,y:4816};
    const cells=[terrainStart,terrainEnd].map(p=>terrainCellAt(game,p).id);
@@ -573,6 +663,26 @@ async function prepareLiveEditGame(){
     return {rug:a,table:b};
    }return null;
   },
+  atlasFits(){
+   const a=client(-1152,-9728),b=client(20352,10752),box=panel.getBoundingClientRect();
+   return a.x>=0&&a.y>=0&&b.x<=innerWidth&&b.y<=innerHeight&&(a.x>box.right||b.x<box.left);
+  },
+  remoteTable(){
+   const table=location().furniture.find(f=>f.kind==='table');
+   return client(table.x+table.w/2,table.y+table.h/2);
+  },
+  scrollOut(){
+   for(let i=0;i<24;i++)canvas.dispatchEvent(new WheelEvent('wheel',{clientX:500,clientY:250,deltaY:100,cancelable:true}));
+  },
+  zoomRemote(){
+   const target=client(9450,-2850);
+   const p={x:Math.round(target.x),y:Math.round(target.y)};
+   p.world=renderer.screenToWorld(p.x,p.y);
+   for(let i=0;i<17;i++)canvas.dispatchEvent(new WheelEvent('wheel',{clientX:p.x,clientY:p.y,deltaY:-100,cancelable:true}));
+   return p;
+  },
+  remotePoint:()=>client(9450,-2850),
+  remoteWall:()=>terrainCellAt(game,{x:9450,y:-2850},null,true)?.brush==='block',
   goToHomestead(){
    const table=location().furniture.find(item=>item.kind==='table');
    Object.assign(hero,table?{x:table.x+table.w/2-30,y:table.y+table.h+25}:WILD_HOMESTEAD);

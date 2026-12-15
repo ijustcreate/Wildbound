@@ -290,7 +290,8 @@ async function playtest(){
  use('canopy_chess_set');
  dialog=document.querySelector('#wildbound-chess');
  check(button(dialog,'Show threats').getAttribute('aria-pressed')==='true','Show threats stays enabled when the saved board reopens.');
- press(0);await new Promise(resolve=>nextFrame(resolve));
+ press(1);await new Promise(resolve=>nextFrame(resolve));
+ check(!dialog.open,'Closed the saved board before using the pocket console.');
  hero.device='keyboard';at(townPoint({x:7890,y:5130}));hero.faceX=0;hero.faceY=-1;
  use('pocket_game_console');
  const consoleStation=game.pocketConsole;

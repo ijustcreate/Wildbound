@@ -75,7 +75,20 @@ test('Scooby opens the paw chamber and the three case rewards unlock in order ac
    assert.equal(game.trainTest.design.activeRoom,room.id);
    assert.equal(scoobyCaseStage(game).clues.length,3);
   }
-  useAt(game,player,room.friends.velma);choose(game,player,'deduce');
+  useAt(game,player,room.friends.velma);
+  for(const clue of room.clues){
+   choose(game,player,'note:'+clue.id);
+   assert.equal(npcDialogueView(game,player).title,clue.name);
+   choose(game,player,'back');
+  }
+  choose(game,player,'question');
+  const question=npcDialogueView(game,player);
+  for(const wrong of question.choices.filter(option=>option.action.startsWith('retry:'))){
+   choose(game,player,wrong.action);
+   assert.notEqual(npcDialogueView(game,player).text,question.text);
+   assert.equal(scoobyCaseStage(game).stage,'search');
+  }
+  choose(game,player,'deduce');
   useAt(game,player,room.friends.fred);choose(game,player,'prepare');
   useAt(game,player,room.trap);tickScoobyTunnel(game);
   let villain=game.enemies.find(enemy=>enemy.scoobyCaseBoss===room.id);
@@ -90,7 +103,24 @@ test('Scooby opens the paw chamber and the three case rewards unlock in order ac
    villain=game.enemies.find(enemy=>enemy.scoobyCaseBoss===room.id);
    assert.ok(villain?.hp>0);
   }
-  villain.hp=0;tickScoobyTunnel(game);
+  if(index===0){
+   const {x,y}=room.clues[0];
+   Object.assign(player,{x,y});
+   Object.assign(activeScoobyPet(player),{x,y});
+   update(game,2.5);
+  }else if(index===1){
+   useAt(game,player,room.clues[2]);
+   assert.equal(scoobyCaseStage(game).cue,1);
+   game=restoreSession(JSON.parse(JSON.stringify(saveSession(game))));
+   game.persist=()=>{};game.onSound=()=>{};game.trainTest.preparing=false;player=game.players[0];
+   tickScoobyTunnel(game);
+   useAt(game,player,room.clues[1]);
+  }else{
+   useAt(game,player,room.clues[0]);
+   assert.equal(scoobyCaseStage(game).cue,0);
+   for(const i of [1,2,0])useAt(game,player,room.clues[i]);
+  }
+  assert.ok(!game.enemies.some(e=>e.scoobyCaseBoss===room.id));
   assert.equal(scoobyCaseStage(game).stage,'reveal');
   if(index===2)player.inventory=Array.from({length:BACKPACK_SLOTS},(_,slot)=>player.inventory[slot]??{type:'sword',qty:1});
   useAt(game,player,room.trap);
@@ -112,4 +142,29 @@ test('Scooby opens the paw chamber and the three case rewards unlock in order ac
   assert.equal(game.trainTest.design.activeRoom,'hogwarts-tunnel');
   assert.deepEqual(scoobyPawVisualState(game).open,rooms.map((_,door)=>door<=index+1));
  }
+
+ const museum=rooms[0];
+ useAt(game,player,doors[0].approach.world);
+ useAt(game,player,museum.friends.fred);
+ choose(game,player,'replay');
+ choose(game,player,'briefing');
+ assert.deepEqual(scoobyCaseStage(game).clues,[]);
+ useAt(game,player,museum.exit);
+ game=restoreSession(JSON.parse(JSON.stringify(saveSession(game))));
+ game.persist=()=>{};game.onSound=()=>{};game.trainTest.preparing=false;player=game.players[0];
+ assert.deepEqual(scoobyPawVisualState(game).open,[true,true,true]);
+ useAt(game,player,doors[0].approach.world);
+ for(const clue of museum.clues){
+  Object.assign(activeScoobyPet(player),{x:clue.x,y:clue.y,swimming:false});
+  useAt(game,player,clue);
+ }
+ useAt(game,player,museum.friends.velma);
+ choose(game,player,'question');choose(game,player,'deduce');
+ useAt(game,player,museum.friends.fred);choose(game,player,'prepare');
+ useAt(game,player,museum.trap);tickScoobyTunnel(game);
+ game.enemies.find(e=>e.scoobyCaseBoss===museum.id).hp=0;
+ tickScoobyTunnel(game);useAt(game,player,museum.trap);
+ assert.equal(scoobyCaseStage(game).stage,'solved');
+ assert.equal(count(player,SCOOBY_SNACK),9);
+ assert.equal(count(player,MYSTERY_MACHINE_KEY),1);
 });

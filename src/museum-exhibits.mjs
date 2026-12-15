@@ -1,6 +1,9 @@
 import {hogwartsWorldPoint} from './hogwarts-coordinates.mjs';
 import {ARTHUR_CROWN,ASTRAL_BRIDLE,HOVER_BRIEFCASE} from './museum-relic-items.mjs';
 
+import {activateHunterCompanion,restoreHunterPet} from './hunter-pets.mjs';
+
+export const EYE_JEWEL='beholder_jewel';
 export const MUSEUM_FLOOR='hogwarts-b2';
 const location=(x,y)=>hogwartsWorldPoint({x:x*2,y:y*2});
 export const MUSEUM_EXHIBITS=[
@@ -10,6 +13,8 @@ export const MUSEUM_EXHIBITS=[
     text:'Unknown artifact. Found beside an unidentified skeleton a thousand years ago. Leading experts have been unable to determine its purpose.'},
   {type:ASTRAL_BRIDLE,label:'Astral Bridle',...location(566,955),
     text:'A star-set bridle kept by the old skyward riders. Mara Vell offers you a matched bridle to keep. Use it outside to call a Celestial Steed.'},
+  {type:EYE_JEWEL,label:'Jewel of Many Eyes',...location(494,996),
+    text:'A tiny eye blinks inside the amethyst. Touch the jewel to welcome a Beholder. Your current companion will wait in reserve.'},
 ];
 const auditRoute=[location(530,989),location(494,968),location(530,968),location(566,968),location(530,1008)];
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -66,6 +71,12 @@ export function museumDialogue(g,p){
     return {text:'Too far from the gallery.',choices:[close]};
   }
   if(exhibit){
+    if(exhibit.type===EYE_JEWEL){
+      const claimed=p.npcQuests?.museumGifts?.beholder;
+      return {npc:{name:exhibit.label,title:'Museum of Lost Relics'},
+        text:claimed?'The stone is quiet. Your Beholder has already hatched.':exhibit.text,
+        choices:claimed?[close]:[{label:'Touch the jewel',action:'hatch-beholder'},close]};
+    }
     if(exhibit.type===ASTRAL_BRIDLE){
       const owned=hasBridle(p);
       return {npc:{name:exhibit.label,title:'Museum of Lost Relics'},
@@ -95,7 +106,12 @@ export function museumAction(g,p,action,{give,take,refreshVitals}){
   if(action?.startsWith('choice:'))action=view.choices[Number(action.slice(7))]?.action;
   if(!view.choices.some(choice=>choice.action===action))return true;
   if(action==='close'){p.ui=null;return true;}
-  if(action==='claim-astral-bridle'){
+  if(action==='hatch-beholder'){
+    const pet=restoreHunterPet({kind:'beholder',name:'Beholder',collar:p.color});
+    activateHunterCompanion(p,Object.assign(pet,{x:p.x,y:p.y}));
+    ((p.npcQuests??={}).museumGifts??={}).beholder=true;
+    g.onSound?.('loot',p);
+  }else if(action==='claim-astral-bridle'){
     if(hasBridle(p))return true;
     if(!give(p.inventory,ASTRAL_BRIDLE,1,32)){
       ui.notice='Make room in your backpack for the Astral Bridle.';

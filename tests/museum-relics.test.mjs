@@ -152,3 +152,20 @@ test('four hovercar riders share the carrier without drifting during body separa
   for(const rider of [p,...passengers])assert.deepEqual({x:rider.x,y:rider.y},parked);
   assert.deepEqual({x:car.x,y:car.y},parked);
 });
+
+test('the jewel grants one Beholder and reserves the previous pet across reload',()=>{
+ const {g,p}=game();
+ enterWildLands(g,{persistent:true});
+ g.trainTest.design.activeRoom=MUSEUM_FLOOR;
+ const {x,y}=MUSEUM_EXHIBITS.find(e=>e.type==='beholder_jewel');
+ Object.assign(p,{x,y:y+22,hunterPet:{kind:'wolf',name:'Fern',hp:60}});
+ assert.ok(interactMuseum(g,p));
+ g.inventoryAction(p,'choice:0');
+ assert.equal(p.hunterPet.kind,'beholder');
+ const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
+ const owner=restored.players[0];
+ assert.equal(owner.hunterPet.kind,'beholder');
+ assert.equal(owner.npcQuests.owl_emporium.companions[0].name,'Fern');
+ assert.ok(interactMuseum(restored,owner));
+ assert.deepEqual(museumDialogue(restored,owner).choices.map(c=>c.action),['close']);
+});

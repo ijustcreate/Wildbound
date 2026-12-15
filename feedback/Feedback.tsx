@@ -95,7 +95,18 @@ function displayBugId(bugId: string) {
 function bugEvidenceImageSource(bugId: string, evidence: BugEvidence) {
   if (evidence.dataUrl?.startsWith("data:image/")) return evidence.dataUrl;
 }
-type BugRecord = { bugId: string; summary: string; details: string; fixTips: string; tags: string[]; status: BugStatus; createdAt: string; updatedAt: string; attachments: string[]; folder: string; enteredBy?: string; stepsToReproduce?: string; expectedResult?: string; actualResult?: string; frequency?: string; impact?: string; diagnostics?: Record<string, unknown>; evidence?: BugEvidence[]; agentWork?: AgentWorkEntry[]; statusHistory?: BugStatusHistoryEntry[] };
+import aiGuide from "./AI-GUIDE.txt"
+const kindLabels={bug:"Bug",feature:"Feature request",feedback:"Feedback",task:"Task"}
+type FeedbackKind=keyof typeof kindLabels
+const kinds=Object.keys(kindLabels) as FeedbackKind[]
+function kindOf(b:BugRecord):FeedbackKind {
+  return b.kind ?? kinds.find(k=>b.tags.includes(k)) ?? "bug"
+}
+const detailLabels={bug:"What happened?",feature:"Desired behavior",feedback:"What did you notice?",task:"Requested outcome"}
+const noteLabels={bug:"Fix / test notes",feature:"Acceptance criteria",feedback:"Suggested improvement",task:"Completion check"}
+const noteHints={bug:"Optional clues or a workaround",feature:"What should you be able to do once this is built?",feedback:"What would make the experience better?",task:"How will you confirm the work is complete?"}
+function topicTags(b:BugRecord){return b.tags.filter(t=>!kinds.includes(t as FeedbackKind))}
+type BugRecord = { kind?:FeedbackKind; bugId: string; summary: string; details: string; fixTips: string; tags: string[]; status: BugStatus; createdAt: string; updatedAt: string; attachments: string[]; folder: string; enteredBy?: string; stepsToReproduce?: string; expectedResult?: string; actualResult?: string; frequency?: string; impact?: string; diagnostics?: Record<string, unknown>; evidence?: BugEvidence[]; agentWork?: AgentWorkEntry[]; statusHistory?: BugStatusHistoryEntry[] };
 const BUG_USERS_KEY = "standalone-feedback-bug-users";
 const ACTIVE_BUG_USER_KEY = "standalone-feedback-active-bug-user";
 const ACTIVE_LANTERN_USER_KEY = "standalone-feedback-active-user";
@@ -147,7 +158,7 @@ async function writeWebBugs(bugs:BugRecord[]){
 }
 
 function BugReportPanel({ kind: initialKind, initialAttachments, captureStatus, state, view, onSaved, onClose }: {
-  kind: "bug" | "feature" | "feedback";
+  kind: FeedbackKind;
   initialAttachments: BugAttachment[];
   captureStatus: string;
   state: LanternState;
@@ -156,18 +167,18 @@ function BugReportPanel({ kind: initialKind, initialAttachments, captureStatus, 
   onClose: () => void;
 }) {
   const [attachments, setAttachments] = useState<BugAttachment[]>(initialAttachments);
-  const [kind, setKind] = useState<"bug" | "feature" | "feedback">(initialKind);
+  const [kind, setKind] = useState<FeedbackKind>(initialKind);
   const [summary, setSummary] = useState("");
   const [details, setDetails] = useState("");
   const [fixTips, setFixTips] = useState("");
   const [stepsToReproduce, setStepsToReproduce] = useState("");
   const [expectedResult, setExpectedResult] = useState("");
   const [actualResult, setActualResult] = useState("");
-  const [frequency, setFrequency] = useState("every-time");
-  const [impact, setImpact] = useState("medium");
+  const [frequency, setFrequency] = useState("");
+  const [impact, setImpact] = useState("");
   const [enteredBy] = useState(currentBugUser);
   const [tags, setTags] = useState<string[]>([]);
-  const [knownBugTags, setKnownBugTags] = useState<string[]>(() => readWebBugs().flatMap((bug) => bug.tags));
+  const [knownBugTags, setKnownBugTags] = useState<string[]>(() => readWebBugs().flatMap(topicTags));
   const [status, setStatus] = useState("");
   const [saving, setSaving] = useState(false);
   const [editingAttachment, setEditingAttachment] = useState<number | null>(null);
@@ -254,7 +265,7 @@ function BugReportPanel({ kind: initialKind, initialAttachments, captureStatus, 
         const now = new Date().toISOString();
         const highestBugNumber = catalogue.next - 1;
         const bugId = `BUG-${String(highestBugNumber + 1).padStart(5, "0")}`;
-        const record: BugRecord = { bugId, summary, details, fixTips, enteredBy, stepsToReproduce, expectedResult, actualResult, frequency, impact, diagnostics: payload.appState, tags: kind === "bug" ? tags : [...new Set([kind,...tags])], status: "open", createdAt: now, updatedAt: now, attachments: attachments.map((item) => item.name), evidence: attachments, agentWork: [], statusHistory: [{ at: now, author: enteredBy, to: "open", note: "Report created" }], folder: `local/${bugId}` };
+        const record: BugRecord = { bugId, kind, summary, details, fixTips, enteredBy, ...(kind==="bug"?{stepsToReproduce,expectedResult,actualResult,frequency,impact}:{}), diagnostics: payload.appState, tags, status: "open", createdAt: now, updatedAt: now, attachments: attachments.map((item) => item.name), evidence: attachments, agentWork: [], statusHistory: [{ at: now, author: enteredBy, to: "open", note: "Report created" }], folder: `local/${bugId}` };
         catalogue=await request({create:record});
         reportPath = `${catalogue.bugs[0].bugId} on this computer`;
       setStatus(`Saved to ${reportPath}`);
@@ -264,21 +275,10 @@ function BugReportPanel({ kind: initialKind, initialAttachments, captureStatus, 
     } finally { setSaving(false); }
   };
 
-  const hasEnteredReportData = Boolean(summary.trim() || details.trim() || fixTips.trim() || stepsToReproduce.trim() || expectedResult.trim() || actualResult.trim() || tags.length || attachments.length);
-  const switchKind = (nextKind: "bug" | "feature" | "feedback") => {
-    if (nextKind === kind) return;
-    if (hasEnteredReportData && !window.confirm("Switching feedback types will clear everything entered in this form. You can switch if you started in the wrong form, but your current entries will be lost. Continue?")) return;
-    setSummary("");
-    setDetails("");
-    setFixTips("");
-    setStepsToReproduce("");
-    setExpectedResult("");
-    setActualResult("");
-    setTags([]);
-    setAttachments([]);
-    setKind(nextKind);
-    setStatus("");
-  };
+  function switchKind(nextKind:FeedbackKind){
+    setKind(nextKind)
+    setStatus("")
+  }
 
   const copy = kind === "bug"
     ? {
@@ -292,17 +292,22 @@ function BugReportPanel({ kind: initialKind, initialAttachments, captureStatus, 
       detailsHelp: "Include any context that may help someone reproduce the problem.",
       submitLabel: "Save report"
     }
-    : kind === "feature"
+    : kind === "task" ? {
+        iconLabel:"Add a task",subtitle:"Describe the deliverable",
+        summaryLabel:"Task",summaryPlaceholder:"What work needs doing?",summaryHelp:"Start with an action and name the deliverable.",
+        detailsLabel:"Requested outcome",detailsPlaceholder:"Include the scope, constraints and where the result belongs.",
+        detailsHelp:"Describe what should be delivered.",submitLabel:"Save task"
+      } : kind === "feature"
       ? {
         iconLabel: "Request a feature",
         subtitle: "Describe the idea you would like to see",
         summaryLabel: "Feature request",
         summaryPlaceholder: "What would you like to add?",
         summaryHelp: "Give the idea a short, recognizable title.",
-        detailsLabel: "Tell us more",
+        detailsLabel: "Desired behavior and use case",
         detailsPlaceholder: "Describe how this would work and what it would help you do…",
         detailsHelp: "Share the use case, examples, or anything that would make the idea useful.",
-        submitLabel: "Send request"
+        submitLabel: "Save request"
       }
       : {
         iconLabel: "Share feedback",
@@ -313,14 +318,14 @@ function BugReportPanel({ kind: initialKind, initialAttachments, captureStatus, 
         detailsLabel: "Your feedback",
         detailsPlaceholder: "Share what you noticed, liked, disliked, or would improve…",
         detailsHelp: "Include examples or context so we understand the experience from your perspective.",
-        submitLabel: "Send feedback"
+        submitLabel: "Save feedback"
       };
 
   return createPortal(
     <section className="bug-report-panel" style={{ left: position.x, top: position.y }} onPaste={onPaste} role="dialog" aria-modal="false" aria-labelledby="bug-report-title">
       <header className="bug-report-dragbar" onPointerDown={(event) => { drag.current = { x: event.clientX, y: event.clientY, left: position.x, top: position.y }; }}>
         <span className="bug-report-icon"><Bug size={18} /></span>
-        <div><strong id="bug-report-title">{copy.iconLabel}</strong><small>{captureStatus || copy.subtitle}</small><div className="bug-report-kind-switcher" role="tablist" aria-label="Feedback type"><button type="button" role="tab" aria-selected={kind === "bug"} className={kind === "bug" ? "active" : ""} onPointerDown={(event) => event.stopPropagation()} onClick={() => switchKind("bug")}>Bug</button><button type="button" role="tab" aria-selected={kind === "feature"} className={kind === "feature" ? "active" : ""} onPointerDown={(event) => event.stopPropagation()} onClick={() => switchKind("feature")}>Feature request</button><button type="button" role="tab" aria-selected={kind === "feedback"} className={kind === "feedback" ? "active" : ""} onPointerDown={(event) => event.stopPropagation()} onClick={() => switchKind("feedback")}>Feedback</button></div></div>
+        <div><strong id="bug-report-title">{copy.iconLabel}</strong><small>{captureStatus || copy.subtitle}</small><div className="bug-report-kind-switcher" role="tablist" aria-label="Feedback type">{kinds.map(k=><button key={k} type="button" role="tab" aria-selected={kind===k} className={kind===k?"active":""} onPointerDown={e=>e.stopPropagation()} onClick={()=>switchKind(k)}>{kindLabels[k]}</button>)}</div></div>
         <button className="icon-button" onPointerDown={(event) => event.stopPropagation()} onClick={onClose} title="Close"><X size={17} /></button>
       </header>
       <div className="bug-report-body">
@@ -333,11 +338,12 @@ function BugReportPanel({ kind: initialKind, initialAttachments, captureStatus, 
           <label className="field"><span>Actual result</span><textarea value={actualResult} onChange={(event) => setActualResult(event.target.value)} placeholder="What happened instead?" /></label>
         </div>
         <div className="two-col">
-          <label className="field"><span>How often</span><select value={frequency} onChange={(event) => setFrequency(event.target.value)}><option value="every-time">Every time</option><option value="often">Often</option><option value="sometimes">Sometimes</option><option value="once">Only once</option></select></label>
-          <label className="field"><span>Impact</span><select value={impact} onChange={(event) => setImpact(event.target.value)}><option value="low">Minor inconvenience</option><option value="medium">Work is slowed down</option><option value="high">Cannot complete the task</option><option value="critical">Live display or data is at risk</option></select></label>
+          <label className="field"><span>How often</span><select value={frequency} onChange={(event) => setFrequency(event.target.value)}><option value="">Unknown</option><option value="every-time">Every time</option><option value="often">Often</option><option value="sometimes">Sometimes</option><option value="once">Only once</option></select></label>
+          <label className="field"><span>Impact</span><select value={impact} onChange={(event) => setImpact(event.target.value)}><option value="">Unknown</option><option value="low">Minor inconvenience</option><option value="medium">Work is slowed down</option><option value="high">Cannot complete the task</option><option value="critical">Live display or data is at risk</option></select></label>
         </div>
         <label className="field"><span>Tips on how to fix <InfoDot text="Optional: share anything that may help investigate, such as when the problem started, a possible cause, or a workaround you found. It is completely fine to leave this blank." /></span><textarea value={fixTips} onChange={(event) => setFixTips(event.target.value)} placeholder="Optional clues, suspected cause, or suggested solution" /></label>
         </>}
+        {kind!=="bug"&&<label className="field"><span>{noteLabels[kind]}</span><textarea value={fixTips} onChange={e=>setFixTips(e.target.value)} placeholder={noteHints[kind]}/></label>}
         <BugTagInput
           tags={tags}
           available={[...state.recognitionSettings.tags, ...knownBugTags]}
@@ -468,7 +474,7 @@ function BugTagInput({ tags, available, onChange }: { tags: string[]; available:
           if (event.key === "Backspace" && !draft && tags.length) onChange(tags.slice(0, -1));
         }}
         placeholder={tags.length ? "Add another…" : "Type a tag, then a comma"}
-        aria-label="Bug tags"
+        aria-label="Topic tags"
         aria-autocomplete="list"
         aria-expanded={focused && suggestions.length > 0}
       />
@@ -513,7 +519,7 @@ function EvidenceViewer({ bugId, evidence, onClose }: { bugId: string; evidence:
   </section>, document.body);
 }
 
-function BugsView({ onNewBug, launcherVisible, onLauncherVisibleChange }: { onNewBug: (kind?: "bug" | "feature" | "feedback") => void; launcherVisible: boolean; onLauncherVisibleChange: (visible: boolean) => void }) {
+function BugsView({ onNewBug, launcherVisible, onLauncherVisibleChange }: { onNewBug: (kind?: FeedbackKind) => void; launcherVisible: boolean; onLauncherVisibleChange: (visible: boolean) => void }) {
   const defaultStatusFilters: BugStatus[] = ["open", "assigned-to-codex", "in-progress", "ready-for-test"];
   const initialActiveUser = currentBugUser();
   const readViewPreferences = (user: string) => {
@@ -526,7 +532,12 @@ function BugsView({ onNewBug, launcherVisible, onLauncherVisibleChange }: { onNe
   };
   const initialPreferences = readViewPreferences(initialActiveUser);
   const [bugs, setBugs] = useState<BugRecord[]>([]);
-  const [selected, setSelected] = useState<BugRecord | null>(()=>readWebBugs()[0]??null);
+  const [compact,setCompact]=useState(()=>matchMedia('(max-width:1000px), (max-height:650px)').matches)
+  const selectedFromUrl=()=>readWebBugs().find(b=>b.bugId===location.hash.slice(1))??null
+  const [selected,setSelected]=useState<BugRecord|null>(()=>selectedFromUrl()??(compact?null:readWebBugs()[0]??null))
+  const [detailOpen,setDetailOpen]=useState(()=>!!selectedFromUrl())
+  const opener=useRef<HTMLButtonElement|null>(null)
+  const showDetail=compact&&detailOpen&&!!selected
   const [viewingEvidence, setViewingEvidence] = useState<BugEvidence | null>(null);
   const [listWidth, setListWidth] = useState(45);
   const [comment, setComment] = useState("");
@@ -560,7 +571,7 @@ function BugsView({ onNewBug, launcherVisible, onLauncherVisibleChange }: { onNe
             if(live&&data.revision>catalogue.revision){
               catalogue=data
               setBugs(data.bugs)
-              setSelected(prev=>data.bugs.find(b=>b.bugId===prev?.bugId)??data.bugs[0]??null)
+              setSelected(prev=>prev ? data.bugs.find(b=>b.bugId===prev.bugId)??null : null)
             }
           }else setMessage('New activity. Reload after preserving your edits.')
         }
@@ -624,19 +635,79 @@ function BugsView({ onNewBug, launcherVisible, onLauncherVisibleChange }: { onNe
     if (b === UNATTRIBUTED_BUG_USER) return -1;
     return a.localeCompare(b);
   }), [bugs, users]);
+  const [typeFilter,setTypeFilter]=useState("all")
   const visible = useMemo(() => bugs.filter((bug) =>
+    (typeFilter==="all"||kindOf(bug)===typeFilter)&&
     (!statusFilters.length || statusFilters.includes(bug.status))
     && (enteredByFilter === "all" || bugEnteredBy(bug) === enteredByFilter)
   ).sort((a, b) => {
     if (sort === "status") return a.status.localeCompare(b.status);
     return sort === "oldest" ? a.createdAt.localeCompare(b.createdAt) : b.createdAt.localeCompare(a.createdAt);
-  }), [bugs, statusFilters, enteredByFilter, sort]);
+  }), [bugs, statusFilters, enteredByFilter, sort,typeFilter]);
   const toggleStatusFilter = (status: BugStatus) => {
     setStatusFilters((current) => current.includes(status) ? current.filter((value) => value !== status) : [...current, status]);
   };
   const statusOrder: BugStatus[] = ["open", "assigned-to-codex", "in-progress", "ready-for-test", "verified", "closed"];
   const statusLabel = (status: BugStatus) => status === "assigned-to-codex" ? "Assigned to Codex" : status.replace(/-/g, " ");
-  const renderBugRow = (bug: BugRecord) => <div className={selected?.bugId === bug.bugId ? "bug-row active" : "bug-row"} key={bug.bugId}><button type="button" className="bug-row-main" onClick={() => setSelected({ ...bug })}><span className={`bug-status-dot ${bug.status}`} /><span><small>{displayBugId(bug.bugId)} · Entered by {bugEnteredBy(bug)}</small><strong>{bug.summary}</strong><em>{bug.tags.join(" · ") || "No tags"} · {bug.attachments.length} attachment{bug.attachments.length === 1 ? "" : "s"}</em></span></button><select className={`bug-row-status ${bug.status}`} aria-label={`Status for ${displayBugId(bug.bugId)}`} value={bug.status} onChange={(event) => void save({ ...bug, status: event.target.value as BugStatus })}><option value="open">Open</option><option value="assigned-to-codex">Assigned to Codex</option><option value="in-progress">In progress</option><option value="ready-for-test">Ready for test</option><option value="verified">Verified</option><option value="closed">Closed</option></select><ChevronRight size={17} /></div>;
+  function canLeave(){
+    return !document.querySelector('.bug-detail[data-dirty]') || window.confirm('Discard unsaved changes to this report?')
+  }
+  function navigateTo(bug:BugRecord|null){
+    setSelected(bug)
+    setDetailOpen(!!bug)
+    setReplyTo(null)
+    setComment('')
+    setCommentTab('user')
+    setViewingEvidence(null)
+    if(!bug)requestAnimationFrame(()=>opener.current?.focus({preventScroll:true}))
+  }
+  function openReport(bug:BugRecord, button:HTMLButtonElement){
+    if(selected?.bugId!==bug.bugId && !canLeave())return
+    opener.current=button
+    if(location.hash!=='#'+bug.bugId){
+      const method=history.state?.report?'replaceState':'pushState'
+      history[method]({report:true},'','#'+bug.bugId)
+    }
+    if(selected?.bugId===bug.bugId)setDetailOpen(true)
+    else navigateTo(bug)
+  }
+  function closeReport(){
+    if(history.state?.report)history.back()
+    else if(canLeave()){
+      history.replaceState(null,'',location.pathname)
+      navigateTo(null)
+    }
+  }
+  useEffect(()=>{
+    const mq=matchMedia('(max-width:1000px), (max-height:650px)')
+    const resize=()=>setCompact(mq.matches)
+    mq.addEventListener('change',resize)
+    return ()=>mq.removeEventListener('change',resize)
+  },[])
+  useEffect(()=>{
+    const onHistory=()=>{
+      if(!canLeave()){
+        if(selected)history.pushState({report:true},'','#'+selected.bugId)
+        return
+      }
+      navigateTo(selectedFromUrl())
+    }
+    const escape=(e:KeyboardEvent)=>{
+      if(e.key==='Escape'&&selected&&!document.querySelector('[role="dialog"],[role="alertdialog"],dialog[open]'))closeReport()
+    }
+    window.addEventListener('popstate',onHistory)
+    window.addEventListener('keydown',escape)
+    return ()=>{
+      window.removeEventListener('popstate',onHistory)
+      window.removeEventListener('keydown',escape)
+    }
+  },[selected])
+  useLayoutEffect(()=>{
+    if(showDetail)document.querySelector<HTMLButtonElement>('.back-to-list')?.focus({preventScroll:true})
+  },[showDetail,selected?.bugId])
+  const renderBugRow = (bug: BugRecord) => <div className={selected?.bugId === bug.bugId ? "bug-row active" : "bug-row"} key={bug.bugId} onClick={event=>{
+    if(!(event.target as Element).closest('button,select'))event.currentTarget.querySelector('button')?.click()
+  }}><button type="button" className="bug-row-main" onClick={event=>openReport(bug,event.currentTarget)}><span className={`bug-status-dot ${bug.status}`} /><span><small><span className={"entry-type "+kindOf(bug)}>{kindLabels[kindOf(bug)]}</span>{displayBugId(bug.bugId)} · Entered by {bugEnteredBy(bug)}</small><strong>{bug.summary}</strong><em>{topicTags(bug).join(" · ") || "No tags"} · {bug.attachments.length} attachment{bug.attachments.length === 1 ? "" : "s"}</em></span></button><select className={`bug-row-status ${bug.status}`} aria-label={`Status for ${displayBugId(bug.bugId)}`} value={bug.status} onChange={(event) => void save({ ...bug, status: event.target.value as BugStatus })}><option value="open">Open</option><option value="assigned-to-codex">Assigned to Codex</option><option value="in-progress">In progress</option><option value="ready-for-test">Ready for test</option><option value="verified">Verified</option><option value="closed">Closed</option></select><ChevronRight size={17} /></div>;
   const save = async (bug: BugRecord) => {
     const now = new Date().toISOString();
     const previous = bugs.find((item) => item.bugId === bug.bugId);
@@ -645,55 +716,61 @@ function BugsView({ onNewBug, launcherVisible, onLauncherVisibleChange }: { onNe
       ...bug,
       updatedAt: now,
       statusHistory: statusChanged
-        ? [...(bug.statusHistory ?? previous.statusHistory ?? []), { at: now, author: activeUser, from: previous.status, to: bug.status, note: bug.status === "assigned-to-codex" ? "User approved this report for a Codex fix." : undefined }]
+        ? [...(bug.statusHistory ?? previous.statusHistory ?? []), { at: now, author: activeUser, from: previous.status, to: bug.status, note: bug.status === "assigned-to-codex" ? "User approved this report for Codex review." : undefined }]
         : bug.statusHistory
     };
     try {
         await writeWebBugs(bugs.map((item) => item.bugId === next.bugId ? next : item));
       document.querySelector(".bug-detail")?.removeAttribute("data-dirty");setSelected(next); setMessage(`${next.bugId} updated`); await load();
-    } catch (error) { setMessage(`Could not update bug: ${String(error)}`); }
+    } catch (error) { setMessage(`Could not update entry: ${String(error)}`); }
   };
   const deleteBug = async (bug: BugRecord) => {
     try {
         const remaining = bugs.filter((item) => item.bugId !== bug.bugId);
         await writeWebBugs(remaining);
         setBugs(remaining);
-      setSelected(null);
+      history.replaceState(null,"",location.pathname);navigateTo(null);
       setViewingEvidence(null);
       setMessage(`${bug.bugId} deleted`);
       await load();
     } catch (error) {
-      setMessage(`Could not delete bug: ${String(error)}`);
+      setMessage(`Could not delete entry: ${String(error)}`);
     }
   };
   const exportAll = async () => {
     try {
-        const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), bugs }, null, 2)], { type: "application/json" });
+        const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), aiGuide, bugs }, null, 2)], { type: "application/json" });
         const url = URL.createObjectURL(blob); const link = document.createElement("a");
         link.href = url; link.download = `standalone-feedback-bugs-${new Date().toISOString().slice(0, 10)}.json`; link.click();
-        URL.revokeObjectURL(url); setMessage("Bug catalogue downloaded.");
-    } catch (error) { setMessage(`Could not export bugs: ${String(error)}`); }
+        URL.revokeObjectURL(url); setMessage("Catalogue downloaded.");
+    } catch (error) { setMessage(`Could not export entries: ${String(error)}`); }
   };
   const exportBugToCodex = async (bug: BugRecord) => {
     const evidence = (bug.evidence?.length ? bug.evidence.map((item) => item.path ?? item.name) : bug.attachments).map((item) => `- ${item}`).join("\n") || "- None attached";
     const work = (bug.agentWork ?? []).map((entry) => `- ${entry.at} — ${entry.author} (${entry.kind}): ${entry.note}`).join("\n") || "- No discussion or work recorded";
     const diagnosticJson = JSON.stringify(bug.diagnostics ?? {}, null, 2);
-    const report = `# Wildbound task for Codex
+    const type=kindOf(bug)
+    const report = `# Wildbound — ${kindLabels[type]}
 
-Bug ID: ${bug.bugId}
+${aiGuide}
+
+## Entry
+
+Reference: ${bug.bugId}
+Type: ${kindLabels[type]}
 Status: ${statusLabel(bug.status)}
 Entered by: ${bugEnteredBy(bug)}
 Created: ${bug.createdAt}
 Updated: ${bug.updatedAt}
-Tags: ${bug.tags.join(", ") || "None"}
+Tags: ${topicTags(bug).join(", ") || "None"}
 
 ## Summary
 ${bug.summary}
 
-## Details
+## ${detailLabels[type]}
 ${bug.details || "Not provided"}
 
-## Steps to reproduce
+${type==="bug"?`## Steps to reproduce
 ${bug.stepsToReproduce || "Not provided"}
 
 ## Expected result
@@ -706,7 +783,7 @@ ${bug.actualResult || "Not provided"}
 - Frequency: ${bug.frequency || "Not provided"}
 - Impact: ${bug.impact || "Not provided"}
 
-## Fix / test notes
+`:""}## ${noteLabels[type]}
 ${bug.fixTips || "Not provided"}
 
 ## Evidence
@@ -720,7 +797,7 @@ ${work}
 ${diagnosticJson}
 \`\`\`
 
-Please inspect the Wildbound workspace, reproduce this issue, implement the fix, verify it, and update ${bug.bugId} with analysis, change, and test entries.`;
+Follow the shared guide above for ${bug.bugId}.`;
     try {
       await navigator.clipboard.writeText(report);
       setMessage(`${bug.bugId} copied. Paste it into Codex to begin.`);
@@ -748,34 +825,42 @@ Please inspect the Wildbound workspace, reproduce this issue, implement the fix,
   const discussionEntries = (selected?.agentWork ?? [])
     .map((entry, index) => ({ entry, index }))
     .filter(({ entry }) => commentTab === "ai" ? isAiComment(entry) : !isAiComment(entry));
-  return <section className="bugs-page">
-    <div className="bugs-toolbar">
-      <div><h2>Wildbound · Tasks & feedback</h2><p>Local catalogue on this computer</p></div>
-      <div><label className="bug-launcher-toggle"><input type="checkbox" checked={launcherVisible} onChange={(event) => onLauncherVisibleChange(event.target.checked)} /><Bug size={14} /><span>Show catalogue shortcut</span></label><button className="command-button secondary" onClick={() => void exportAll()}><Download size={16} /> Export all</button><button className="command-button primary" onClick={() => onNewBug("feature")}><Plus size={16} /> Request a feature</button><button className="command-button primary" onClick={() => onNewBug("feedback")}><Plus size={16} /> Feedback</button><button className="command-button primary" onClick={() => onNewBug("bug")}><Plus size={16} /> Report bug</button></div>
+  return <section className={showDetail?"bugs-page reading-report":"bugs-page"}>
+    <div inert={showDetail} className="bugs-toolbar">
+      <div><h2>Wildbound · Tasks & feedback</h2><p>Local catalogue on this computer</p><button className="guide-link" onClick={()=>document.querySelector<HTMLDialogElement>("#ai-guide")?.showModal()}>AI guide · Choose a type before logging work</button><dialog id="ai-guide" aria-label="AI feedback guide"><form method="dialog"><button className="command-button secondary">Close guide</button></form><div>{aiGuide}</div></dialog></div>
+      <div><label className="bug-launcher-toggle"><input type="checkbox" checked={launcherVisible} onChange={(event) => onLauncherVisibleChange(event.target.checked)} /><Bug size={14} /><span>Show catalogue shortcut</span></label><button className="command-button secondary" onClick={() => void exportAll()}><Download size={16} /> Export all</button><button className="command-button secondary" onClick={() => onNewBug("task")}>Add task</button><button className="command-button primary" onClick={() => onNewBug("feature")}><Plus size={16} /> Request a feature</button><button className="command-button primary" onClick={() => onNewBug("feedback")}><Plus size={16} /> Feedback</button><button className="command-button primary new-bug" onClick={() => onNewBug("bug")}><Plus size={16} /> Report bug</button></div>
     </div>
-    <div className="bug-metrics"><article><Bug /><span><b>{counts.open}</b>Active</span></article><article><BadgeCheck /><span><b>{counts.testing}</b>Ready for test</span></article><article><CheckCircle2 /><span><b>{counts.closed}</b>Verified / closed</span></article></div>
-    <div className="bugs-controls"><div className="bug-filter-pills" aria-label="Filter bugs by status">{statusOrder.map((value) => <button className={statusFilters.includes(value) ? "active" : ""} aria-pressed={statusFilters.includes(value)} key={value} onClick={() => toggleStatusFilter(value)}>{statusLabel(value)}</button>)}<button className={!statusFilters.length ? "active" : ""} aria-pressed={!statusFilters.length} onClick={() => setStatusFilters([])}>All</button></div><div className="bugs-view-options"><label className="bug-entered-by-filter"><Users size={14} /><span>Entered by</span><select aria-label="Filter bugs by entered by" value={enteredByFilter} onChange={(event) => setEnteredByFilter(event.target.value)}><option value="all">All users</option>{reporterUsers.map((user) => <option key={user} value={user}>{user}</option>)}</select></label><label className="bug-group-toggle"><input type="checkbox" checked={groupByStatus} onChange={(event) => setGroupByStatus(event.target.checked)} /><span>Separate by status</span></label><label>Sort <select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)}><option value="newest">Newest</option><option value="oldest">Oldest</option><option value="status">Status</option></select></label></div></div>
+    <div inert={showDetail} className="bug-metrics"><article><Bug /><span><b>{counts.open}</b>Active</span></article><article><BadgeCheck /><span><b>{counts.testing}</b>Ready for test</span></article><article><CheckCircle2 /><span><b>{counts.closed}</b>Verified / closed</span></article></div>
+    <div inert={showDetail} className="bugs-controls"><div className="bug-filter-pills" aria-label="Filter entries by status">{statusOrder.map((value) => <button className={statusFilters.includes(value) ? "active" : ""} aria-pressed={statusFilters.includes(value)} key={value} onClick={() => toggleStatusFilter(value)}>{statusLabel(value)}</button>)}<button className={!statusFilters.length ? "active" : ""} aria-pressed={!statusFilters.length} onClick={() => setStatusFilters([])}>All</button></div><div className="bugs-view-options"><label>Type <select aria-label="Filter by type" value={typeFilter} onChange={e=>setTypeFilter(e.target.value)}><option value="all">All types</option>{kinds.map(k=><option key={k} value={k}>{kindLabels[k]}</option>)}</select></label><label className="bug-entered-by-filter"><Users size={14} /><span>Entered by</span><select aria-label="Filter entries by entered by" value={enteredByFilter} onChange={(event) => setEnteredByFilter(event.target.value)}><option value="all">All users</option>{reporterUsers.map((user) => <option key={user} value={user}>{user}</option>)}</select></label><label className="bug-group-toggle"><input type="checkbox" checked={groupByStatus} onChange={(event) => setGroupByStatus(event.target.checked)} /><span>Separate by status</span></label><label>Sort <select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)}><option value="newest">Newest</option><option value="oldest">Oldest</option><option value="status">Status</option></select></label></div></div>
     <div className="bugs-layout" style={{ gridTemplateColumns: `${listWidth}fr 8px ${100 - listWidth}fr` }}>
-      <div className="bug-list">{groupByStatus ? statusOrder.filter((status) => !statusFilters.length || statusFilters.includes(status)).map((status) => {
+      <div inert={showDetail} className="bug-list">{groupByStatus ? statusOrder.filter((status) => !statusFilters.length || statusFilters.includes(status)).map((status) => {
         const group = visible.filter((bug) => bug.status === status);
         if (!group.length) return null;
         const collapsed = collapsedStatuses[status] ?? false;
         return <section className={`bug-status-group ${collapsed ? "collapsed" : ""}`} key={status}><button type="button" className="bug-status-group-heading" aria-expanded={!collapsed} onClick={() => setCollapsedStatuses((current) => ({ ...current, [status]: !collapsed }))}><ChevronDown size={15} /><span>{statusLabel(status)}</span><b>{group.length}</b></button>{!collapsed && <div className="bug-status-group-items">{group.map(renderBugRow)}</div>}</section>;
-      }) : visible.map(renderBugRow)}{!visible.length && <div className="bugs-empty"><Bug size={28} /><strong>No bugs here</strong><span>New reports will appear in this catalogue.</span></div>}</div>
-      <div className="bugs-splitter" role="separator" aria-label="Resize bug list and selected bug" onPointerDown={(event) => {
+      }) : visible.map(renderBugRow)}{!visible.length && <div className="bugs-empty"><Bug size={28} /><strong>No matching entries</strong><span>Check your filters or add an entry.</span></div>}</div>
+      <div className="bugs-splitter" role="separator" aria-label="Resize list and selected entry" onPointerDown={(event) => {
         const container = event.currentTarget.parentElement;
         if (!container) return;
         splitDrag.current = { startX: event.clientX, startWidth: listWidth, containerWidth: container.getBoundingClientRect().width };
         document.body.classList.add("bugs-resizing");
         event.preventDefault();
       }}><GripVertical size={15} /></div>
-      <aside key={selected?.bugId} onInput={e=>e.currentTarget.dataset.dirty="yes"} className="bug-detail">{selected ? <>
+      <aside hidden={compact&&!showDetail} key={selected?.bugId} onInput={e=>e.currentTarget.dataset.dirty="yes"} className="bug-detail">{selected ? <>
         <div className="bug-detail-scroll">
-          <div className="bug-detail-head"><span>Selected bug · {displayBugId(selected.bugId)}</span><button className="icon-button" onClick={() => setSelected(null)}><X size={16} /></button></div>
+          <div className="bug-detail-head">{compact&&<button type="button" className="back-to-list" onClick={closeReport}>← Back to list</button>}<span>{kindLabels[kindOf(selected)]} · {displayBugId(selected.bugId)}</span><button className="icon-button" aria-label="Close report" onClick={closeReport}><X size={16} /></button></div>
+          <label className="field"><span>Entry type</span><select value={kindOf(selected)} onChange={e=>setSelected({...selected,kind:e.target.value as FeedbackKind})}>{kinds.map(k=><option key={k} value={k}>{kindLabels[k]}</option>)}</select></label>
           <label className="field"><span>Entered by</span><select value={bugEnteredBy(selected)} onChange={(event) => setSelected({ ...selected, enteredBy: event.target.value })}>{reporterUsers.map((user) => <option key={user} value={user}>{user}</option>)}</select></label>
           <label className="field"><span>Summary</span><input value={selected.summary} onChange={(e) => setSelected({ ...selected, summary: e.target.value })} /></label>
-          <label className="field"><span>Details</span><textarea value={selected.details} onChange={(e) => setSelected({ ...selected, details: e.target.value })} /></label>
-          <label className="field"><span>Fix / test notes</span><textarea value={selected.fixTips} onChange={(e) => setSelected({ ...selected, fixTips: e.target.value })} /></label>
+          <label className="field"><span>{detailLabels[kindOf(selected)]}</span><textarea value={selected.details} onChange={(e) => setSelected({ ...selected, details: e.target.value })} /></label>
+          <label className="field"><span>{noteLabels[kindOf(selected)]}</span><textarea placeholder={noteHints[kindOf(selected)]} value={selected.fixTips} onChange={(e) => setSelected({ ...selected, fixTips: e.target.value })} /></label>
+          {kindOf(selected)==="bug"&&<>
+            {(["stepsToReproduce","expectedResult","actualResult"] as const).map((key,i)=><label key={key} className="field"><span>{["Steps to reproduce","Expected result","Actual result"][i]}</span><textarea value={selected[key]??""} onChange={e=>setSelected({...selected,[key]:e.target.value})}/></label>)}
+            <div className="two-col">
+                        <label className="field"><span>How often</span><select value={selected.frequency??""} onChange={(event) => setSelected({...selected,frequency:event.target.value})}><option value="">Unknown</option><option value="every-time">Every time</option><option value="often">Often</option><option value="sometimes">Sometimes</option><option value="once">Only once</option></select></label>
+          <label className="field"><span>Impact</span><select value={selected.impact??""} onChange={(event) => setSelected({...selected,impact:event.target.value})}><option value="">Unknown</option><option value="low">Minor inconvenience</option><option value="medium">Work is slowed down</option><option value="high">Cannot complete the task</option><option value="critical">Live display or data is at risk</option></select></label>
+            </div>
+          </>}
           <div className="bug-detail-evidence"><strong>Evidence</strong><div>{selected.evidence?.map((item, i) => {
             const imageSource = bugEvidenceImageSource(selected.bugId, item);
             return <button type="button" key={i} className={imageSource ? "evidence-thumbnail" : ""} onClick={() => setViewingEvidence(item)}>{imageSource ? <><img src={imageSource} alt="" /><span>{item.name}</span></> : <><ImageIcon size={15} /><span>{item.path ?? item.name}</span></>}</button>;
@@ -791,12 +876,12 @@ Please inspect the Wildbound workspace, reproduce this issue, implement the fix,
           </div>
           {!!selected.statusHistory?.length && <div className="bug-status-history"><strong>Status history</strong>{selected.statusHistory.map((entry, index) => <article key={`${entry.at}-${index}`}><span>{entry.from ? `${statusLabel(entry.from)} → ` : ""}{statusLabel(entry.to)}</span><small>{entry.author} · {new Date(entry.at).toLocaleString()}</small>{entry.note && <p>{entry.note}</p>}</article>)}</div>}
         </div>
-        <footer className="bug-detail-actions"><button className="command-button danger" onClick={() => setPendingBugDelete(selected)}><Trash2 size={16} /> Delete bug</button><button className="command-button secondary" onClick={() => void exportBugToCodex(selected)}><ClipboardCopy size={16} /> Export to Codex</button><button className="command-button primary" onClick={() => void save(selected)}><Save size={16} /> Save changes</button></footer>
-      </> : <div className="bugs-empty"><Pencil size={26} /><strong>Select a bug</strong><span>Open it here to edit details or move it to Ready for test.</span></div>}</aside>
+        <footer className="bug-detail-actions"><button className="command-button danger" onClick={() => setPendingBugDelete(selected)}><Trash2 size={16} /> Delete entry</button><button className="command-button secondary" onClick={() => void exportBugToCodex(selected)}><ClipboardCopy size={16} /> Export to Codex</button><button className="command-button primary" onClick={() => void save(selected)}><Save size={16} /> Save changes</button></footer>
+      </> : <div className="bugs-empty"><Pencil size={26} /><strong>Select an entry</strong><span>Open it here to edit details or move it to Ready for test.</span></div>}</aside>
     </div>
     {message && <div className="bugs-message">{message}</div>}
     {selected && viewingEvidence && <EvidenceViewer bugId={selected.bugId} evidence={viewingEvidence} onClose={() => setViewingEvidence(null)} />}
-    {pendingBugDelete && <LanternConfirmDialog eyebrow="Permanent deletion" title={`Delete ${displayBugId(pendingBugDelete.bugId)} permanently?`} description={<><p><strong>{pendingBugDelete.summary}</strong></p><p>This removes the report and its attachments from this computer. This action cannot be undone.</p></>} confirmLabel="Delete bug" onCancel={() => setPendingBugDelete(null)} onConfirm={() => { const bug = pendingBugDelete; setPendingBugDelete(null); void deleteBug(bug); }} />}
+    {pendingBugDelete && <LanternConfirmDialog eyebrow="Permanent deletion" title={`Delete ${displayBugId(pendingBugDelete.bugId)} permanently?`} description={<><p><strong>{pendingBugDelete.summary}</strong></p><p>This removes the report and its attachments from this computer. This action cannot be undone.</p></>} confirmLabel="Delete entry" onCancel={() => setPendingBugDelete(null)} onConfirm={() => { const bug = pendingBugDelete; setPendingBugDelete(null); void deleteBug(bug); }} />}
   </section>;
 }
 
@@ -818,7 +903,7 @@ const empty:BugAttachment[]=[]
 const state={recognitionSettings:{appearance:"dark",tags:["navigation","display","accessibility"]}}
 function Preview(){
  const [kind,open]=useState(location.hash==="#report"?"bug":null)
- useEffect(()=>{if(location.hash)history.replaceState(null,"","/")},[])
+ useEffect(()=>{if(location.hash==="#report")history.replaceState(null,"","/")},[])
  const [generation,refresh]=useState(0)
  const [bugLauncherVisible,show]=useState(localStorage.getItem("preview-show")!=="false")
  const [bugLauncherPosition,setBugLauncherPosition]=useState(()=>readBugLauncherPosition(currentBugUser()))
@@ -855,6 +940,3 @@ request().then(data=>{
  catalogue=data
  createRoot(root).render(<Preview/>)
 }).catch(e=>{root.textContent="Cannot open Wildbound catalogue. "+e.message})
-
-
-

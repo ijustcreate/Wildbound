@@ -62,6 +62,8 @@ import {closeMausoleumEntrances} from './mausoleum-crypt.mjs';
 import {dropRavenLoot,spawnRavenFlock} from './raven.mjs';
 import {spawnSurfaceEcology,releaseGraveyardCritter,interactGraveyardCat} from './graveyard-ecology.mjs';
 import {dropHiveHoney,useHoneycomb} from './honeycomb.mjs';
+import {inscription} from './cemetery-vaults.mjs';
+import {nearestGravestone} from './graveyard-world.mjs';
 import {enterOldWell,leaveOldWell,interactOldWell,oldWellRoomStep,tickOldWells,wellForPlayer} from './old-well.mjs';
 import {robotShopAction} from './robot-shop.mjs';
 import {bansheeArrowBonus,bansheeArrowImpact} from './banshee-queen.mjs';
@@ -1236,6 +1238,13 @@ export const adventureMethods = {
     }
     this.persist();
   },
+  throwBait(p) {
+    const type=take(p.inventory,'meat')?'meat':take(p.inventory,'fruit')?'fruit':null;
+    if(!type)return false;
+    this.baits.push({type,x:p.x+p.faceX*90,y:p.y+p.faceY*90,life:8});
+    this.persist();
+    return true;
+  },
   tickAdventure(dt, inputs) {
     tickOldWells(this,dt,inputs);
     this.tickWorldLoot(dt);
@@ -1323,17 +1332,7 @@ export const adventureMethods = {
         p.blocking = !!i.block && !hasAimWeapon(p) && itemKind(p.equipment.hand2) === "shield";
         if(p.blocking && edge('block'))raiseCounterGuard(this,p);
         p.bowAiming = Boolean(p.bowAiming);
-        if (
-          edge("bait") &&
-          (take(p.inventory, "meat") || take(p.inventory, "fruit"))
-        ) {
-          this.baits.push({
-            x: p.x + p.faceX * 90,
-            y: p.y + p.faceY * 90,
-            life: 8,
-          });
-          this.persist();
-        }
+        if(edge("bait"))this.throwBait(p);
         const sealPriority = this.phase === 'play' && p.progress >= 48 && dist(p, {x:800,y:800}) < 120;
         if (sealPriority && i.interact) {
           p.interactUsed=true;
@@ -1355,6 +1354,10 @@ export const adventureMethods = {
         if(!sealPriority&&!this.openingBoard&&!p.interactUsed&&edge('interact')&&pickPumpkin(this,p)){p.interactUsed=true;p.charge=0;}
         if (!sealPriority && !this.openingBoard && !p.interactUsed && edge('interact') && !this.nearbyLoot(p) && !this.nearbyArrow(p)) {
           const opened = !!p.ui||(edge('interact')&&openNpcDialogue(this,p))||(edge('interact')&&interactCreaturePackActor(this,p))||interactGraveyardCat(this,p)||interactOldWell(this,p)||openMerchant(this,p)||openHouseChest(this,p)||openSupplyChest(this,p)||(edge('interact')&&toggleDoor(this,p))||interactIce(this,p)||pickPumpkin(this,p);
+          if(!opened&&!p.room&&(this.graveyard||this.mapMode==='boundless')){
+            const marker=nearestGravestone(this.scenery,p,48);
+            if(marker){this.message('In memory of '+inscription(marker.id));p.interactUsed=true;}
+          }
           if(opened){p.interactUsed=true;p.charge=0;p.doodadAttackConsumed=!!i.attack;}
         }
         if(!i.attack&&p.doodadAttackConsumed){p.charge=0;p.doodadAttackConsumed=false;}

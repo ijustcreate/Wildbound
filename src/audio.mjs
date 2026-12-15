@@ -13,6 +13,7 @@ import {nearestTrainTrack,railElevation} from './train-track.mjs';
 import {inRainPuddle} from './wet-weather.mjs';
 import {playThunder} from './thunder.mjs';
 import {CUES,creatureCue,SOUND_FILES} from './sound-bank.mjs';
+import {sparrowSound} from './sparrow-sound.mjs';
 import {synthesizeEnergyBlade} from './energy-blade-sound.mjs';
 import {synthesizeHolidayCarol} from './holiday-carol-audio.mjs';
 import {synthesizeLobbyBell} from './lobby-bell-sound.mjs';
@@ -191,7 +192,9 @@ export class GameAudio {
   if(!actor.room&&isHogwartsAudioRoom(floor))return hogwartsSpatial(floor,actor,listeners,cue.distance??650);
   for(const p of listeners){
    if(cue.synthesis==='holiday-carol'&&p.wildLandsRoom!==actor.wildLandsRoom)continue;
-   const d=audioDistance(actor,p);if(d<distance){listener=p;distance=d;}
+   if(cue.sparrow&&(p.wildLandsRoom||p.twilightReality))continue;
+   const planar=audioDistance(actor,p);
+   const d=cue.sparrow&&actor.z?Math.hypot(planar,actor.z):planar;if(d<distance){listener=p;distance=d;}
   }
   if(!listener)return {attenuation:0,pan:0};
   const radius=cue.distance??650,falloff=clamp((distance-45)/(radius-45));
@@ -374,6 +377,7 @@ export class GameAudio {
     else if(cue.synthesis==='dig')buffer=digSound(this.ctx);
     else if(cue.synthesis==='pool-springboard')buffer=synthesizePoolBoard(this.ctx);
     else if(['rare-find','cast-rise'].includes(cue.synthesis))buffer=feedbackTone(this.ctx,cue.synthesis);
+    else if(cue.synthesis.startsWith('sparrow-'))buffer=sparrowSound(this.ctx,cue.synthesis);
     else buffer=synthesizeEnergyBlade(this.ctx,cue.synthesis);
     this.synthesized.set(cue.synthesis,buffer);
    }

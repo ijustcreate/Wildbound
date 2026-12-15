@@ -1,3 +1,4 @@
+import {syncRoseGrowth} from './rose-growth.mjs';
 import {tentBlocked} from './wild-campsite.mjs';
 import {brinebellClearing} from './brinebell-layout.mjs';
 import {reedwatchClearsScenery} from './reedwatch-layout.mjs';
@@ -32,12 +33,22 @@ import {northDesertIntersects,northDesertProps} from './wildbound-north-desert-a
 import {stationVegetationBlocked} from './wild-station-grounds.mjs';
 import {wildSurfaceRelics} from './wild-surface-relics.mjs';
 import {voidPyramidClearsScenery} from './twilight-pyramid-layout.mjs';
-import {WILD_CEMETERY_SITE,wildCemeteryClearingAt,wildCemeteryProps} from './wild-cemetery-site.mjs';
+import {cemeteryDoors} from './cemetery-vaults.mjs';
+import {WILD_CEMETERY_SITE,wildCemeteryClearingAt,wildCemeteryProps,wildCemeteryPathDistance} from './wild-cemetery-site.mjs';
 
 const cemeteryScale=.8,graveSite=WILD_CEMETERY_SITE;
 const cemeteryBrushes=new Set(['gravestone','mausoleum','grave_candles','cemetery_fence']);
 const cemeteryTrees=new Set(['leafless_tree','grave_forest_tree']);
+function railSafeIron(t,p,at=p){
+ if(!['cemetery_fence','cemetery_gate'].includes(p.kind))return true;
+ const clearance=p.kind==='cemetery_gate'&&!p.small?200:120;
+ return [t.route,...(t.otherRoutes||[])].every(r=>!r||nearestTrainTrack(r,at.x,at.y).distance>clearance);
+}
 function fitNativeCemeteryProp(p){
+ if(p.kind==='mausoleum')p.doorOpen=true;
+ if(p.kind==='gravestone'){
+  p.flowers=p.plotId?Number(p.plotId.split(':')[1])%10===3:p.id.endsWith(':2');
+ }
  if(!p.graveyard||!cemeteryBrushes.has(p.kind)&&!cemeteryTrees.has(p.kind))return p;
  const size=Math.round(p.size*cemeteryScale),root=p.rootY??p.y,foot=p.graveyardFootprint;
  const fit=(center,value)=>Math.round(center+(value-center)*cemeteryScale);
@@ -46,7 +57,7 @@ function fitNativeCemeteryProp(p){
 }
 
 function cemeterySiteProps(t){
- return t.cemeterySiteProps??=wildCemeteryProps().map(fitNativeCemeteryProp);
+ return t.cemeterySiteProps??=wildCemeteryProps().filter(p=>railSafeIron(t,p)).map(fitNativeCemeteryProp);
 }
 export function nativeWildBiome(d,x,y){
  const center=wildLandsGround(d,x,y);
@@ -95,6 +106,23 @@ export function nativeWildWorld(t,x,y,biome=nativeWildBiome(t.design,x,y)){
  if(key==='surface:beach:beach:5:-5'){
   const rock=record.props.find(p=>p.id.endsWith(':coast:13')&&p.beachCliff);
   if(rock){rock.artSourceX=rock.x;rock.x-=66;}
+ }
+ if(site){
+  const extra=[];
+  for(const p of record.props){
+   const n=forestHash(p.x,p.y);
+   if(cemeteryTrees.has(p.kind)){
+    const dx=Math.round((n-.5)*54),dy=Math.round((forestHash(p.y,p.x)-.5)*40);
+    p.x+=dx;p.rootY=p.y+=dy;
+    p.graveyardFootprint.x+=dx;p.graveyardFootprint.y+=dy;
+    p.size=Math.round(p.size*(.72+.67*forestHash(p.x,p.y)));
+   }
+   if((p.kind==='gravestone'&&n<.31)||cemeteryTrees.has(p.kind)&&n<.48){
+    const x=p.x+(n<.2?-33:34),y=p.y+14;
+    extra.push({id:p.id+':thorn',x,y,rootY:y,kind:'grave_briar',size:34,variant:Math.floor(n*17),graveyard:true,_biome:'graveyard'});
+   }
+  }
+  record.props.push(...extra);
  }
  t.wildNativeWorlds.set(key,record);return record;
 }
@@ -157,7 +185,7 @@ export function drawNativeWildTile(c,t,x,y,originX,originY,scale){
  else if(biome==='graveyard')drawGraveyardGround(c,r.world,{sx:tx,sy:ty,ex:tx+1,ey:ty+1},cemeteryScale,{x:r.cx*1600,y:r.cy*1600});
  c.restore();
 }
-function collisionLayer(t){const layer=t.design.activeRoom||'surface';if(t.nativeCollisionRoom!==layer){t.nativeCollisionRoom=layer;t.nativeActivation=new Map();t.nativeCollision=new Map();t.nativePopulated=new Set();t.nativeCollisionAreas=new Set();delete t.nativeWheatCleared;delete t.nativeClearingProps;}}
+function collisionLayer(t){const layer=t.design.activeRoom||'surface';if(t.nativeCollisionRoom!==layer){t.nativeCollisionRoom=layer;t.cemeteryMarkers=new Set();t.nativeActivation=new Map();t.nativeCollision=new Map();t.nativePopulated=new Set();t.nativeCollisionAreas=new Set();delete t.nativeWheatCleared;delete t.nativeClearingProps;}}
 const nativeBucket=p=>Math.floor(p.x/256)+':'+Math.floor((p.rootY??p.y)/256);
 const clearVoidPyramid=t=>t.activeTwilightReality&&!t.design.activeRoom;
 const onVoidPyramid=p=>voidPyramidClearsScenery(p.x,p.rootY??p.y);
@@ -182,7 +210,7 @@ function applyNativePropPosition(prop,position){
  if(prop.graveyardFootprint){prop.graveyardFootprint.x+=dx;prop.graveyardFootprint.y+=dy;}
 }
 export function updateNativePropPlacement(t,prop,position){
- if(!railwayTreeClear(t,prop,position))return false;
+ if(!railSafeIron(t,prop,position)||!railwayTreeClear(t,prop,position))return false;
  (t.liveEditNativePlacements??={})[prop.id]=position;
  const oldKey=nativeBucket(prop),oldList=t.nativeCollision?.get(oldKey),index=oldList?.indexOf(prop)??-1;
  applyNativePropPosition(prop,position);
@@ -198,8 +226,10 @@ function indexNativeProps(t,props){
  for(const p of props)indexNativeProp(t,p,nativeBucket(p));
 }
 function indexNativeProp(t,p,bucket){
+  if(p.rose)syncRoseGrowth(t,p);
   if(p.kind==='pumpkin_crop'&&t.pickedPumpkins?.[p.id])p.picked=true;
   if(p.kind==='gravestone'){
+   (t.cemeteryMarkers??=new Set()).add(p);
    const damage=t.nativeGravestoneDamage?.[p.id];
    if(Number.isFinite(damage)&&damage>0){p.hp=Math.max(0,p.maxHp-damage);p.harvest=p.maxHp-p.hp;p.depleted=p.hp===0;}
   }
@@ -267,7 +297,7 @@ function activateNativeRegion(t,key,record,limit){
  const start=t.nativeActivation.get(key)||0,end=Math.min(record.accepted.length,start+limit);
  for(let i=start;i<end;i++){
   const prop=record.accepted[i],edit=t.liveEditNativePlacements?.[prop.id];
-  if(edit&&railwayTreeClear(t,prop,edit)){
+  if(edit&&railSafeIron(t,prop,edit)&&railwayTreeClear(t,prop,edit)){
    applyNativePropPosition(prop,edit);
    indexNativeProp(t,prop,nativeBucket(prop));
    continue;
@@ -340,6 +370,11 @@ export function nativeWildProps(t,bounds){collisionLayer(t);warmNativeRegion(t);
   const y=o.rootY??o.y;
   if(wildHomesteadYardAt(t.design,o.x,y)||inWildLandmark(t.design,o.x,y,45)||nativeWildBiome(t.design,o.x,y)!==kind||wildLandsSurface(t.design,o.x,y)!=='grass')return false;
   if(t.design.activeRoom)return Math.hypot(o.x-8000,y-5490)>150;
+  if(o.graveyard){
+   if(!railSafeIron(t,o))return false;
+   if(o.kind==='mausoleum'&&!cemeteryDoors.some(d=>d.x===o.x&&d.y===y))return false;
+   if((cemeteryTrees.has(o.kind)||o.kind==='grave_briar'||o.kind==='cemetery_fence')&&wildCemeteryPathDistance(o.x,y)<44)return false;
+  }
   const tree=isRailwayTree(o);
   const jungleDistance=kind==='jungle'&&tree?jungleApproachDistance(o.x,y):Infinity;
   if(jungleDistance<220&&(jungleDistance<=83||forestHash(o.x,y)>=.67))return false;
@@ -389,7 +424,7 @@ export function nativeWildBlocked(t,x,y,r=8,from=null,overSmallRock=false){if(!s
   for(let cx=Math.floor((x-160)/256);cx<=Math.floor((x+160)/256);cx++)
    for(const p of t.nativeCollision.get(cx+':'+cy)||[]){
     if(p.kind==='wild_campsite'){if(tentBlocked(p,x,y,r,from))return true;continue;}
-    if(p.depleted||p.falling||clearPyramid&&onVoidPyramid(p))continue;
+    if(p.kind==='grave_briar'||p.depleted||p.falling||clearPyramid&&onVoidPyramid(p))continue;
     if(overSmallRock&&['rock','ice_rock'].includes(p.kind)&&p.size<=105&&!p.beachCliff)continue;
     if((from?.wingHover||from?.broomMount)&&from.jumpHeight>=32&&['cemetery_fence','cemetery_gate','grave_fence','grave_gate'].includes(p.kind))continue;
     if(p.graveyardFootprint){

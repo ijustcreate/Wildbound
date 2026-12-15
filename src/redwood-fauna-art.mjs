@@ -75,8 +75,28 @@ export function drawRedwoodResident(c,resident,time){
  for(const x of [-4,3]){rect(c,'#211e21',x,-17,2,blink?1:2);if(!blink)rect(c,'#fff2c0',x,-17,1,1);}
  if(elder){
   line(c,'#351f21',9,-1,10,-22,2);line(c,'#8a6844',10,-2,11,-21,1);
-  rect(c,'#e7be76',9,-23,4,3);rect(c,'#f5e0a9',10,-24,2,1);
- }else rect(c,'#cab67c',3,-7,2,2);
+  // Bracken's silver whiskers and crescent staff echo the quest reward.
+  for(const side of [-1,1]){
+   line(c,'#cbc3a2',side*5,-15,side*3,-11,2);
+   rect(c,'#f6ddb2',side*4-1,-19,3,1);
+   rect(c,'#e4bd72',side*5-1,-5,2,1);
+  }
+  poly(c,'#b0ad95',[[-4,-12],[4,-12],[1,-8],[-2,-9]]);
+  rect(c,'#f1e1bc',-2,-12,4,2);
+  line(c,'#e7be76',8,-25,9,-22,2);line(c,'#e7be76',13,-25,11,-22,2);
+  rect(c,'#9384e8',9,-27,4,4);rect(c,'#fff3ca',10,-26,2,2);
+  if(idle>.2){rect(c,'#fdf9ef',10,-30,1,5);rect(c,'#fff1bd',8,-28,5,1);}
+  rect(c,bear.light,7,-10,4,3);
+ }else{
+  // Sorrel carries a seed satchel and a spray of wild rose.
+  line(c,'#462534',-6,-11,5,-4,2);line(c,'#d19a60',-6,-11,5,-4,1);
+  rect(c,'#492c32',2,-8,7,6);rect(c,'#aa5c38',3,-7,5,4);
+  rect(c,'#de9354',3,-7,5,2);rect(c,'#ffe391',5,-6,1,2);
+  line(c,'#7da055',5,-22,10,-26,2);line(c,'#acc372',6,-22,5,-27,2);
+  rect(c,'#ed8593',5,-25,5,3);rect(c,'#ffb6aa',6,-26,3,5);
+  rect(c,'#ffe096',7,-24,2,2);
+  rect(c,'#f8bf92',-6,-15,2,1);rect(c,'#f8bf92',4,-15,2,1);
+ }
  c.restore();
 }
 
@@ -130,8 +150,14 @@ export function drawRedwoodBird(c,bird,time){
 }
 
 export function drawRedwoodOwlResident(c,time){
- drawSnowyOwl(c,{...REDWOOD_OWL,y:REDWOOD_OWL.y-REDWOOD_HEIGHTS[REDWOOD_OWL.tier],
-  faceX:Math.sin(time*.3)*.4,faceY:1,owlPhase:'perch',owlVariant:'pigwidgeon',visualSeed:34,hp:1},time,39);
+ const {x,y,tier}=REDWOOD_OWL,base=y-REDWOOD_HEIGHTS[tier];
+ // A carved roost lifts Wrenwood above the decking.
+ rect(c,'#382836',x-5,base-9,10,9);rect(c,'#81503b',x-4,base-8,7,7);
+ rect(c,'#c58b53',x-3,base-7,2,6);rect(c,'#4f3431',x-10,base-11,20,5);
+ rect(c,'#e3b676',x-9,base-11,18,2);rect(c,'#59908a',x-3,base-8,6,5);
+ rect(c,'#ffdf89',x-1,base-7,2,3);
+ drawSnowyOwl(c,{...REDWOOD_OWL,y:base-10,
+  faceX:Math.sin(time*.3)*.4,faceY:1,owlPhase:'perch',owlVariant:'pigwidgeon',visualSeed:34,hp:1},time,62);
 }
 
 export function redwoodSkyBirds(time){

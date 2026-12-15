@@ -338,6 +338,7 @@ function lamp(c,p,time){
  box(c,p.x-6,top-4,12,13,phase===1?'#f4b868':'#ed9947');box(c,p.x-3,top-2,6,8,phase===3?'#fff1bf':'#ffd894');
  box(c,p.x-11,top-8,22,3,'#6c624c');box(c,p.x-8,top+9,16,3,'#806046');
 }
+export function drawCaveLamp(c,p,time){lamp(c,p,time);glow(c,p,time,.43);}
 function glow(c,p,t,strength){
  const x=p.x,y=p.y-p.z,r=76+(Math.floor(t*6+p.x)%4)*3;
  const color=c.createRadialGradient(x,y,1,x,y,r);color.addColorStop(0,`rgba(238,154,81,${strength})`);color.addColorStop(.32,`rgba(222,133,50,${strength*.40})`);color.addColorStop(1,'#e28b3c00');

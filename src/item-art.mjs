@@ -19,6 +19,7 @@ import {atelierIcon} from './atelier-art.mjs';
 import {pieces as atelierPieces} from './atelier-sets.mjs';
 import {detailRaster} from './humanoid-hd.mjs';
 import {paintKeeperItem} from './keeper-gear-art.mjs';
+import {paintRoseItem} from './cemetery-briar.mjs';
 import {paintPumpkinItem} from './pumpkin-art.mjs';
 import {paintCursedAxeIcon} from './cursed-axe-art.mjs';
 import {paintDarkLordWand} from './dark-lord-wand-art.mjs';
@@ -205,6 +206,7 @@ export function paintItem(c, type) {
   if(paintChristmasItem(c,type))return;
   if(paintReaperItem(c,type))return;
   if(paintGhostItem(c,type))return;
+  if(type==='rose')return paintRoseItem(c);
   if(paintPumpkinItem(c,type))return;
   if(paintKeeperItem(c,type))return;
   if(paintSuccubusItem(c,type))return;
@@ -510,7 +512,7 @@ function paintItemBase(c, type) {
   if(type==='starheart'){r(10,2,4,20,'#5cb9a0');r(2,10,20,4,'#5cb9a0');r(6,6,12,12,'#5cb9a0');r(8,8,8,8,'#a2f3d4');r(10,6,3,10,'#efffea');r(6,10,11,3,'#efffea');return;}
   if(type==='rainwheel_eye'){r(10,2,5,3,'#d9ac63');r(6,6,13,12,'#775b40');r(4,8,17,8,'#aa854f');r(7,7,11,9,'#55a996');r(7,10,11,4,'#eac781');r(10,9,5,5,'#245d62');r(12,10,1,3,'#b5efce');r(8,18,2,4,'#d9ac63');r(14,18,2,4,'#d9ac63');return;}
   if(type==='ritual_dagger'){r(11,2,3,12,'#91efcf');r(9,5,2,7,'#3e9b89');r(8,13,9,3,'#ddb457');r(11,16,3,5,'#78563f');r(10,20,5,2,'#eabf5c');return;}
-  if(ITEMS[type]?.energyBlade){const blade=ITEMS[type].bladeColor;r(10,16,4,6,'#80603b');r(7,18,10,3,'#d7b264');r(11,1,3,17,blade);r(12,1,1,17,'#f4ffff');if(type==='energy_blade_red'){r(5,18,2,2,blade);r(17,18,2,2,blade);}else if(type==='energy_blade_blue'){r(7,16,2,2,blade);r(15,16,2,2,blade);r(10,15,6,2,blade);}else{r(6,19,2,2,blade);r(16,19,2,2,blade);r(9,15,8,2,blade);}for(const [x,y] of [[7,5],[17,9],[8,13]])r(x,y,2,2,blade);return;}
+  if(ITEMS[type]?.energyBlade){const blade=ITEMS[type].bladeColor;r(10,16,4,6,'#80603b');r(7,18,10,3,'#d7b264');if(blade==='#090611')r(10,0,5,19,'#be91ff');r(11,1,3,17,blade);if(blade!=='#090611')r(12,1,1,17,'#f4ffff');if(type==='energy_blade_red'){r(5,18,2,2,blade);r(17,18,2,2,blade);}else if(type==='energy_blade_blue'){r(7,16,2,2,blade);r(15,16,2,2,blade);r(10,15,6,2,blade);}else{r(6,19,2,2,blade);r(16,19,2,2,blade);r(9,15,8,2,blade);}for(const [x,y] of [[7,5],[17,9],[8,13]])r(x,y,2,2,blade);return;}
   if(type==='necromancer_dagger'){r(11,1,3,11,'#b36de0');r(9,4,2,9,'#6e3f9d');r(8,12,9,3,'#8fd3bd');r(11,15,3,7,'#352541');r(9,20,7,2,'#cf8cff');r(6,7,3,2,'#cf8cff');return;}
   if(type==='friendship_wand'){r(11,3,3,17,'#ff8fc8');r(7,2,11,4,'#ffb4df');r(5,4,4,4,'#ffb4df');r(15,4,4,4,'#ffb4df');r(10,7,5,5,'#fff0ff');return;}
   if(type==='sword_of_a_thousand_truths'){r(10,1,5,15,'#fff0ff');r(7,5,11,4,'#ff8fc8');r(10,15,5,7,'#8e5ad4');r(7,20,11,3,'#ffb4df');return;}

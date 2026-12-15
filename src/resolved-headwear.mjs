@@ -119,7 +119,7 @@ function buildView(d,style,p,id){
    [...curve([-6,0],[-8,-11],[0,-11]),...curve([0,-11],[8,-11],[6,0]),[5,3],[0,7],[-5,3]]
   ];poly(cowls[view]);
   const shift=[0,1.5,2.5,1.3,0][view];
-  if(id==='reedwatch_klothow_hood'){
+  if(id==='reedwatch_klothow_hood'||id==='reedwatch_elder_klothow_hood'){
    poly([[-5,-8],[shift-2,-16],[shift+1,-19],[shift+2,-14],[5,-8]]);
    mark([[-4,-8],[shift-1,-15],[shift+1,-17],[shift+1,-13],[2,-8]],p.light);
   }
@@ -130,7 +130,7 @@ function buildView(d,style,p,id){
     mark([[x-outward,-8],[x+outward*1.6,-12.5],[x+outward*.8,-8]],p.light);
    }
   }
-  if(id==='reedwatch_lakesis_hood'){
+  if(id==='reedwatch_lakesis_hood'||id==='reedwatch_elder_lakesis_hood'){
    poly([[-9,-5],[-7,-9],[-3,-11],[4,-11],[7,-8],[9,-5],[7,-3],[-7,-3]]);
    mark([[-7,-6],[-5,-9],[2,-10],[5,-8],[0,-7]],p.light);
   }

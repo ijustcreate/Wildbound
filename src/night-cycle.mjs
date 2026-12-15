@@ -1,3 +1,4 @@
+import {advanceRoseGrowth} from './rose-growth.mjs';
 import {eventHasStartingAreas} from './starting-area.mjs';
 import { ITEMS } from './items.mjs';
 import {houseLightSources} from './house-lights.mjs';
@@ -143,6 +144,7 @@ export function tickNightCycle(g, dt) {
   const sky = ensureNightCycle(g);
   if (g.phase !== 'play') return;
   sky.elapsed += dt;
+  advanceRoseGrowth(g.trainTest, dt / DAY_LENGTH);
   sky.days = Math.floor(sky.elapsed / DAY_LENGTH);
   const phase = timeOfDay(g);
   if (phase !== sky.phase) {

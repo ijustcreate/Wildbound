@@ -1,3 +1,5 @@
+import {drawBriar} from './cemetery-briar.mjs';
+import {vaultColors,vaultIndex} from './cemetery-vaults.mjs';
 import {drawCemeteryTree} from './cemetery-tree-art.mjs';
 import {drawHoneyCat} from './honey-cat.mjs';
 import {boundlessTerrainAt} from './boundless-world.mjs';
@@ -5,7 +7,7 @@ import {applyTreeFall} from './tree-fall.mjs';
 import {graveyardHash} from './graveyard-world.mjs';
 import {drawPumpkinCrop} from './pumpkin-art.mjs';
 import {forestNoise} from './forest-landscape.mjs';
-import {wildCemeteryClearingAt,wildCemeteryGraves,wildCemeteryPathDistance} from './wild-cemetery-site.mjs';
+import {wildCemeteryClearingAt,wildCemeteryGraves,nearCemeteryWalk,wildCemeteryPathDistance} from './wild-cemetery-site.mjs';
 
 // All scenery, textures and creatures are native integer Canvas pixels.
 const pixel=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));};
@@ -24,7 +26,7 @@ function wildSoilTone(x,y){
 }
 function drawWildSoil(c,x,y,origin){
   const wx=x+origin.x,wy=y+origin.y;
-  const pathZone=wildCemeteryClearingAt(wx+16,wy+16,500);
+  const pathZone=nearCemeteryWalk(wx+16,wy+16);
   for(let row=0;row<32;row+=4){
     let start=0,color=wildSoilTone(wx+2,wy+row+2);
     for(let column=4;column<=32;column+=4){
@@ -38,10 +40,17 @@ function drawWildSoil(c,x,y,origin){
   if(pathZone){
     for(let row=4;row<32;row+=8)for(let column=4;column<32;column+=8){
       const distance=wildCemeteryPathDistance(wx+column,wy+row);
-      if(distance>48)continue;
       const fleck=graveyardHash(816,wx+column,wy+row);
-      pixel(c,x+column-4,y+row-4,8,8,distance<35?(fleck>.68?'#626252':'#505444'):fleck>.54?'#586047':'#48543b');
-      if(distance<30&&fleck>.78)pixel(c,x+column-2,y+row-1,4,2,'#7a7c62');
+      if(distance>27+fleck*11)continue;
+      const left=x+column-4,top=y+row-4;
+      pixel(c,left,top,8,8,distance<24?'#44483d':'#50543e');
+      if(distance>22+fleck*6||fleck<.06)continue;
+      const start=(wx+column+((wy+row)&8))%16===4;
+      const tone=graveyardHash(816,wx+column-(start?0:8),wy+row);
+      pixel(c,left,top,8,7,tone>.72?'#767565':tone>.3?'#686b5d':'#5c6255');
+      pixel(c,left+(start?1:0),top,7,1,'#898976');
+      if(start)pixel(c,left,top,1,7,'#4b5147');
+      if(fleck>.73)pixel(c,left+2,top+4,4,2,'#545e47');
     }
   }
   const tx=wx/32,ty=wy/32;
@@ -267,6 +276,81 @@ function gate(c,time,p) {
     candle(c,x-1,-59,time,side);
   }
 }
+// Carved surrounds, a leaded wheel window and recessed steps. Keep the
+// same doorway width and anchor as the original Wilds facade.
+function vaultFront(c,p,w){
+ const index=vaultIndex(p),[deep,glass]=vaultColors[index];
+ const ink='#18272d',shade='#42534f',mid='#718176',edge='#b9baa0',lit='#e0d4a5';
+ const box=(x,y,a,b,color)=>pixel(c,x,y,a,b,color);
+ function disk(x,y,r,color){
+  for(let j=-r;j<=r;j++){
+   const span=Math.round(Math.sqrt(r*r-j*j));
+   box(x-span,y+j,span*2+1,1,color);
+  }
+ }
+ // Projecting gable with a weathered stepped coping.
+ for(let j=0;j<23;j++){
+  const span=4+j*2,y=-134+j*2;
+  box(-span,y,span*2,2,j%5===4?shade:mid);
+  box(-span-5,y,6,3,edge);box(-span-5,y,2,2,lit);
+  box(span-1,y,6,3,shade);box(span,y,3,2,'#899380');
+ }
+ for(const side of [-1,1]){
+  const x=side*38;
+  // Narrow side lights set back from the face of the masonry.
+  box(x-7,-61,15,36,shade);box(x-6,-62,12,35,ink);
+  for(let j=0;j<5;j++)box(x-j,-67+j,1+j*2,2,ink);
+  box(x-4,-60,9,29,deep);box(x-2,-63,5,5,glass);
+  for(let j=0;j<3;j++){
+   box(x-3,-58+j*9,7,6,glass);box(x,-58+j*9,1,7,lit);
+   box(x-4,-52+j*9,9,2,ink);
+  }
+  box(x-8,-28,17,3,edge);box(x-7,-25,16,2,shade);
+  const pier=side*(w/2-12);
+  box(pier-7,-83,15,70,shade);box(pier-5,-83,10,69,mid);
+  box(pier-4,-82,3,68,edge);box(pier+2,-82,2,68,'#97a38d');
+  for(const y of [-87,-19,-11]){
+   box(pier-10,y,21,7,shade);box(pier-10,y,21,2,edge);box(pier-8,y+2,17,3,mid);
+  }
+  box(pier-6,-101,13,14,shade);box(pier-4,-102,7,14,edge);
+  for(let j=0;j<7;j++)box(pier-j,-113+2*j,1+j*2,2,j%2?mid:edge);
+ }
+ for(const [r,color] of [[20,shade],[18,edge],[16,ink],[14,deep]])disk(0,-104,r,color);
+ const count=[6,8,4,5,7][index];
+ for(let n=0;n<count;n++){
+  const a=n*Math.PI*2/count-Math.PI/2;
+  const x=Math.round(10*Math.cos(a)),y=Math.round(10*Math.sin(a));
+  disk(x,y-104,4,ink);disk(x,y-104,3,glass);disk(x,y-105,1,lit);
+  line(c,0,-104,x*.74,-104+y*.74,edge,1);
+ }
+ disk(0,-104,5,ink);disk(0,-104,3,glass);disk(-1,-105,1,'#fff3c2');
+ // A pointed arch, separate blocks and a keystone above a cool stairwell.
+ box(-27,-57,54,51,shade);box(-20,-58,40,52,'#0c1822');
+ for(let j=0;j<11;j++){
+  const span=2+j*2,y=-79+j*2;
+  box(-span,y,span*2,3,'#0c1822');
+  for(const s of [-1,1]){
+   const x=s*span-4;
+   box(x,y-4,10,6,shade);box(x,y-5,8,4,j%3?mid:edge);box(x,y-5,6,1,edge);
+  }
+ }
+ box(-4,-85,9,10,edge);box(-2,-83,5,6,shade);box(-1,-82,3,4,glass);
+ for(const x of [-27,20])for(let j=0;j<6;j++){
+  box(x,-57+9*j,7,8,mid);box(x,-57+9*j,2,8,edge);
+ }
+ for(let j=0;j<5;j++){
+  const span=9+j*2;
+  box(-span,-24+j*4,span*2,2,['#1c2b34','#293c44','#384951','#52635f','#8c8a71'][j]);
+ }
+ for(const side of [-1,1])for(let i=0;i<12;i++){
+  const x=side*(w/2-9-i*3),length=3+Math.floor(graveyardHash(index+17,i,side)*18);
+  if(side>0&&i>5)break;
+  for(let j=0;j<length;j+=4){
+   box(x,-98+j,3,5,'#243e37');box(x+(j%8?1:-2),-99+j,4,3,'#506a48');
+   box(x+(j%8?1:-2),-99+j,2,1,'#95a061');
+  }
+ }
+}
 function mausoleum(c,p,time) {
   const w=p.width || 128,h=p.height || 120;
   pixel(c,-w/2-6,-5,w+12,9,'#243630');pixel(c,-w/2,-h+24,w,h-24,'#5d6d65');
@@ -303,6 +387,7 @@ function mausoleum(c,p,time) {
     for(let x=-15;x<=15;x+=6){pixel(c,x,-63,2,53,'#586b60');pixel(c,x,-63,1,53,'#879680');}
     pixel(c,-18,-45,36,3,'#6c7b67');pixel(c,-18,-23,36,3,'#6c7b67');
   }
+  if(p.wildCemeteryScale&&p.doorOpen)vaultFront(c,p,w);
   pixel(c,-31,-5,62,5,'#a6a58b');pixel(c,-38,0,76,5,'#707e6d');
   ivy(c,-w/2+6,-7,70,p.x);ivy(c,w/2-5,-3,42,p.y);
   candle(c,-35,-5,time,p.x);candle(c,33,-5,time,p.y);
@@ -336,13 +421,21 @@ function leaflessTree(c,p,forest=false) {
 }
 
 export function drawGraveyardProp(c,p,time=0,g) {
-  if(!p?.graveyard||!['gravestone','cemetery_fence','cemetery_gate','grave_fence','grave_gate','mausoleum','leafless_tree','grave_forest_tree','grave_candles','pumpkin_crop'].includes(p.kind))return false;
+  if(!p?.graveyard||!['grave_briar','gravestone','cemetery_fence','cemetery_gate','grave_fence','grave_gate','mausoleum','leafless_tree','grave_forest_tree','grave_candles','pumpkin_crop'].includes(p.kind))return false;
   const rubble=p.depleted&&p.kind==='gravestone'&&p.wildCemeteryScale;
   if(p.depleted&&!rubble&&!['leafless_tree','grave_forest_tree'].includes(p.kind))return true;
   c.save();c.translate(Math.round(p.x),Math.round(p.rootY ?? p.y));
   const brush=p.wildCemeteryScale?smallCemeteryBrush(c,p.wildCemeteryScale):c;
   if(rubble)stoneRubble(brush,p);
-  else if(p.kind==='gravestone')stone(brush,p,time);
+  else if(p.kind==='grave_briar')drawBriar(c,p,time,g);
+  else if(p.kind==='gravestone'){
+    stone(brush,p,time);
+    if(p.flowers){
+      for(let i=0;i<5;i++)line(c,3,15,-7+i*4,4+i%2*3,i%2?'#869455':'#415c37');
+      for(let i=0;i<4;i++)bloom(c,-6+i*4,3+i%2*4,i%3!==0);
+      pixel(c,0,12,6,2,'#d5ae64');
+    }
+  }
   else if(p.kind==='cemetery_fence'||p.kind==='grave_fence')fence(brush,p);
   else if(p.kind==='cemetery_gate'||p.kind==='grave_gate')gate(c,time,p);
   else if(p.kind==='pumpkin_crop')drawPumpkinCrop(c,{...p,x:0,y:0});
@@ -468,4 +561,19 @@ export function drawGraveEmergence(c,e,time=0,size=64,drawActorCallback) {
     }
   }
   c.restore();return true;
+}
+
+function bloom(c,x,y,pale){
+ pixel(c,x-3,y-2,7,5,pale?'#866979':'#621e39');
+ pixel(c,x-2,y-3,5,5,pale?'#e3babe':'#bc354d');
+ pixel(c,x-2,y-2,3,2,pale?'#fff1ca':'#fc826c');
+ pixel(c,x,y,2,1,pale?'#bf8673':'#812340');
+}
+export function cemeteryCritter(p,time){
+ const rose=p.rose,beetle=p.kind==='grave_briar'&&!rose;
+ if(p.depleted||!(p.flowers||rose&&p.variant%2===0||beetle&&p.variant%3===0))return null;
+ const phase=(p.x*13+p.y*7)%31,t=time+phase;
+ const x=p.x+Math.sin(t*.91)*(beetle?14:24)+Math.cos(t*2.4)*4;
+ const y=p.y+(beetle?11:rose?-14:5)+Math.sin(t*1.82)*(beetle?4:10);
+ return {kind:beetle?'crypt_beetle':'grave_moth',x,y,phase};
 }

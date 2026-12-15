@@ -77,7 +77,7 @@ function resetSunShadowMask(view,bounds){
  return mask;
 }
 
-export function drawOutdoorSunShadows(c,game,props,actors,{strength=daylight(game),underCover=()=>false,bounds,view=c,moonlight=false,treesOnly=false}={}){
+export function drawOutdoorSunShadows(c,game,props,actors,{strength=daylight(game),underCover=()=>false,bounds,view=c,moonlight=false,treesOnly=false,extraCasters}={}){
  const elapsed=((game.sky?.elapsed??0)%DAY_LENGTH+DAY_LENGTH)%DAY_LENGTH;
  const lunar=moonlight&&elapsed>=300&&elapsed<450;
  if(lunar)strength=.31*Math.sin(Math.PI*(elapsed-300)/150);
@@ -92,6 +92,7 @@ export function drawOutdoorSunShadows(c,game,props,actors,{strength=daylight(gam
  const mask=resetSunShadowMask(view,bounds),raster=mask||c,step=mask?.step??2;
  c.save();
  if(!mask)c.beginPath();
+ extraCasters?.(raster,dx,dy,step,bounds);
  for(const prop of props){
   if(prop.graveyard&&drawCemeteryShadow(raster,prop,dx,dy,step,bounds,treesOnly))continue;
   if(drawTreeCaster(raster,prop,game,dx,dy,step,bounds)||treesOnly)continue;

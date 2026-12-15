@@ -12,6 +12,7 @@ export function playTrainAudio(audio,event,actor,speed=0){
  if(event==='chuff'){noise(.13+Math.max(0,.1-speed/1200),550+speed*2,.9);note(65+speed*.1,.13,.2,'triangle');}
  if(event==='clack'){noise(.055,1800,.7);note(180,.075,.15,'triangle');}
  if(event==='brake'||event==='steam'){noise(event==='steam'?1.2:.65,event==='steam'?1400:2700,.75);}
+ if(event==='shove'){noise(.65,350,1.3);noise(.45,1150,.55);note(87,.24,.32,'triangle');}
  if(event==='door'){noise(.12,650,.45);note(150,.12,.3,'triangle');}
  setTimeout(()=>{voice.disconnect();pan.disconnect();},Math.max(100,(end-now)*1000+200));
 }

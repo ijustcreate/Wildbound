@@ -1,8 +1,11 @@
+import {COTTAGE,cottageBlocked} from './keeper-cottage.mjs';
+import {DEN,DEN_GATE,denBlocked} from './spider-den.mjs';
 import {spellTransition} from './portal-transition.mjs';
 import {inTwilightReality} from './twilight-reality.mjs';
 import {inDiagon,switchAlleyLayer} from './diagon-alley.mjs';
 import {inDiagonArena} from './diagon-arena-layout.mjs';
 import {leaveDiagonArena} from './diagon-arena.mjs';
+import {VAULTS,vaultBlocked} from './cemetery-vaults.mjs';
 import {nativeWildTile,nearbyNativeBayouShrine} from './wild-native-biomes.mjs';
 import {WILD_LANDS_SITES} from './wild-lands-content.mjs';
 import {EAST_WILDS_WIDTH,HOLLOW_ROOM,HOLLOW_GATE,HOLLOW_EXIT,HOLLOW_ARRIVAL,hollowSurface,mountainLand,mountainSurface,mountainTerrainBlocked} from './wild-mountain-layout.mjs';
@@ -27,6 +30,7 @@ import {coastalSiteBlocked,coastalSiteGround,coastalSiteSurface} from './wild-co
 import {isLighthouseRoom,twilightLighthouseSurface} from './wildbound-twilight-lighthouse.mjs';
 import {REDWOOD_LAKE,REDWOOD_SITE} from './redwood-layout.mjs';
 import {holidayHubBlocked,holidayRoom,holidayWorldBlocked} from './holiday-layout.mjs';
+import {trialRoom,trialBlocked} from './sister-layout.mjs';
 import {TWILIGHT_PYRAMID_RETURN,TWILIGHT_PYRAMID_ROOM,voidPyramidChamberBlocked} from './twilight-pyramid-layout.mjs';
 // The user's landscape sketch, expressed in world coordinates (Classic is 1600²).
 export const WILD_LANDS_WIDTH=EAST_WILDS_WIDTH,WILD_LANDS_HEIGHT=9600;
@@ -41,15 +45,15 @@ export const WILD_LANDS_STOPS=[
  {id:'west',name:'West Beach',x:1900,y:4400}
 ];
 const SHADOW_GATE={id:'shadow',name:'Shadow Realm',x:14600,y:8500};
-export const WILD_LANDS_GATES=[{id:'caverns',name:'Caverns',x:3900,y:6600},SHADOW_GATE,HOLLOW_GATE];
+export const WILD_LANDS_GATES=[{id:'caverns',name:'Caverns',x:3900,y:6600},SHADOW_GATE,HOLLOW_GATE,DEN_GATE];
 export const WILD_LANDS_REDWOOD_DESTINATIONS=[REDWOOD_SITE,{...REDWOOD_LAKE,approach:{x:15131,y:5378}}];
 export const WILD_LANDS_EXIT={x:8000,y:5600};
 export const wildHash=(x,y)=>{let n=Math.imul(x|0,374761393)^Math.imul(y|0,668265263);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;};
 export const wildLandsBiome=sketchBiome;
 function resolveWildLandsSurface(d,x,y,sketch){
- if(scoobyCase(d.activeRoom))return 'grass';
+ if(d.activeRoom===COTTAGE||d.activeRoom===VAULTS||d.activeRoom===DEN||scoobyCase(d.activeRoom))return 'grass';
  if(isLighthouseRoom(d))return 'grass';
- if(d.activeRoom===TWILIGHT_PYRAMID_ROOM)return 'grass';
+ if(trialRoom(d.activeRoom)||d.activeRoom===TWILIGHT_PYRAMID_ROOM)return 'grass';
  if(holidayRoom(d.activeRoom))return 'grass';
  if(d.activeRoom==='diagon')return gardenPondContains(x,y)?'water':'grass';
  if(d.activeRoom===QUIDDITCH_ROOM)return 'grass';
@@ -130,7 +134,7 @@ export function nearbyShadowGate(g,p){
 function nearbyWildGate(g,p){
  const shadow=nearbyShadowGate(g,p);if(shadow)return shadow;
  const t=g.trainTest,d=t?.design;
- if(!d?.wildLands||p.trainRide||p.pirateRide||inDiagon(g)||castleStory(d.activeRoom)||hogwartsMap(d.activeRoom))return null;
+ if(!d?.wildLands||d.activeRoom===COTTAGE||d.activeRoom===VAULTS||p.trainRide||p.pirateRide||inDiagon(g)||castleStory(d.activeRoom)||hogwartsMap(d.activeRoom))return null;
  if(d.activeRoom){
   if(d.activeRoom==='shadow')return null;
   const exit=d.activeRoom===HOLLOW_ROOM?HOLLOW_EXIT:WILD_LANDS_EXIT;
@@ -169,9 +173,9 @@ export function switchWildLandsLayer(g,room){
  const t=g.trainTest,previous=t.design.activeRoom||null;
  if(previous===(room||null))return;
  if(previous===HOLLOW_ROOM)crossHollow(g,t,false);
- else if(previous==='caverns'||previous==='shadow'||castleStory(previous)||hogwartsMap(previous))crossBiomeRoom(g,t,previous,false);
+ else if(previous===DEN||previous==='caverns'||previous==='shadow'||castleStory(previous)||hogwartsMap(previous))crossBiomeRoom(g,t,previous,false);
  if(room===HOLLOW_ROOM)crossHollow(g,t,true);
- else if(room==='caverns'||room==='shadow'||castleStory(room)||hogwartsMap(room))crossBiomeRoom(g,t,room,true);
+ else if(room===DEN||room==='caverns'||room==='shadow'||castleStory(room)||hogwartsMap(room))crossBiomeRoom(g,t,room,true);
  t.design.activeRoom=room||undefined;
 }
 export function interactShadowGate(g,p){
@@ -223,7 +227,12 @@ export function wildLandsInteract(g,p){
 }
 
 export function wildLandsBlocked(d,x,y,t=null,radius=0,overSmallRock=false,overFence=false){
+ if(d.activeRoom===COTTAGE)return cottageBlocked(x,y,radius);
+ if(d.activeRoom===VAULTS)return vaultBlocked(x,y,radius);
+ if(d.activeRoom===DEN)return denBlocked(x,y,radius);
+ if(!d.activeRoom&&Math.hypot(x-DEN_GATE.x,(y-DEN_GATE.y+35)*2)<85+radius)return true;
  if(!d.activeRoom&&brinebellBlocked(d,x,y,radius,overFence))return true;
+ if(trialRoom(d.activeRoom))return trialBlocked(t,x,y,radius);
  if(d.activeRoom===TWILIGHT_PYRAMID_ROOM)return voidPyramidChamberBlocked(x,y,radius);
  if(scoobyCase(d.activeRoom))return scoobyCaseBlocked(d.activeRoom,x,y,radius);
  if(holidayRoom(d.activeRoom))return holidayWorldBlocked(d.activeRoom,x,y,radius);

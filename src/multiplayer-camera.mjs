@@ -78,7 +78,23 @@ export class MultiplayerCamera {
   // Full regroup first, then pairwise merges. Require extra room before merging.
   const candidates=this.groups.length>1?[[players]]:[];
   for(let i=0;i<this.groups.length;i++)for(let j=i+1;j<this.groups.length;j++)candidates.push(this.groups.filter((_,k)=>k!==j).map((g,k)=>k===i?[...g,...this.groups[j]]:g));
-  for(const raw of candidates){const groups=orderGroups(raw,order);const rects=cameraRects(groups.length,w,h,s);if(groups.every((g,i)=>g.length===1||!separateViewLayers(g)&&cameraFit(g,rects[i].w,rects[i].h,s).needed>=s.minZoom/s.mergeRatio)){candidate=groups;break;}}
+  for(const raw of candidates){
+   const groups=orderGroups(raw,order),rects=cameraRects(groups.length,w,h,s);
+   if(groups.every((g,i)=>{
+    if(g.length===1)return true;
+    if(separateViewLayers(g))return false;
+    const full=groups.length===1;
+    const width=full?s.sharedWidth??w:rects[i].w,height=rects[i].h;
+    let threshold=s.minZoom/s.mergeRatio;
+    if(full){
+     // Regroup at the close view's scale. Leave room for adjacent players on small screens.
+     const close=s.gameplayScale?playCameraZoom(g):s.maxZoom;
+     const adjacent=Math.min(width,height)/(2*s.padding+32);
+     threshold=Math.max(s.minZoom,Math.min(Math.max(threshold,close/s.mergeRatio),adjacent));
+    }
+    return cameraFit(g,width,height,s).needed>=threshold;
+   })){candidate=groups;break;}
+  }
   this.mergeTarget=candidate;const key=candidate?signature(candidate):'';
   this.mergeAge=!changed&&key&&key===this.mergeKey?this.mergeAge+Math.max(0,dt):0;if(key!==this.mergeKey)this.mergeReady='';this.mergeKey=key;
   const wait=Math.max(s.mergeDelay,s.mergeFade);this.mergeProgress=candidate?.length===1?Math.max(0,Math.min(1,(this.mergeAge-(wait-s.mergeFade))/s.mergeFade)):0;

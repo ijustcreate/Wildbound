@@ -30,6 +30,9 @@ app.whenReady().then(async()=>{
  const win=new BrowserWindow({show:false,width:1130,height:780,webPreferences:{backgroundThrottling:false,preload}});
  win.webContents.setAudioMuted(true);
  const errors=[];
+ win.webContents.session.webRequest.onErrorOccurred(details=>{
+  if(details.url.endsWith('.mjs'))errors.push(details.error+' '+details.url);
+ });
  win.webContents.on('console-message',event=>{if(event.level==='error')errors.push(event.message);});
  win.webContents.on('console-message',async event=>{
   const match=/^wilds-board-capture (travel|card|card-forming|card-returning|portal|studio)$/.exec(event.message);
@@ -129,8 +132,33 @@ async function verify(baseline,boardOnly,finalMode,stampede,courtOnly){
   const floor=g.house.floors[0];
   expect(mapVisible(floor.x+60,floor.y+60)&&!Object.keys(t.finalGame.courtCells||{}).length,'Only home starts revealed');
   expect(!mapVisible(X(68),Y(46))&&!mapVisible(X(156),Y(297)),'Neighbor and bridge start hidden');
+  const {drawCourt}=await import('./src/maple-court-art.mjs');
+  const {drawHouseRoof}=await import('./src/house-roof.mjs');
+  const {drawWildBuildingGround}=await import('./src/wild-landmark-buildings.mjs');
+  frame();frame();
+  const plan=document.createElement('canvas'),pen=plan.getContext('2d'),layers=[];
+  plan.width=(court.right-court.left)/2;plan.height=(court.bottom-court.top)/2;
+  pen.scale(.5,.5);pen.translate(-court.left,-court.top);
+  const startClock=g.sky.elapsed;g.sky.elapsed=90;
+  drawCourt(pen,court,layers,false,g,tools.renderer.animator);
+  drawWildBuildingGround(pen,t.design,court,g);
+  layers.sort((a,b)=>a.depth-b.depth).forEach(o=>o.courtPaint(pen));
+  drawHouseRoof(pen,{house:g.house,players:[]},undefined,false);
+  images['court-overview']=plan.toDataURL();g.sky.elapsed=startClock;
+  const {shadeCourt}=await import('./src/maple-court-art.mjs');
+  const shadows=document.createElement('canvas');shadows.width=480;shadows.height=420;
+  const left=X(88)-240,top=Y(52)-200;
+  const sun=elapsed=>{
+   const ctx=shadows.getContext('2d');
+   ctx.setTransform(1,0,0,1,-left,-top);
+   ctx.clearRect(left,top,480,420);
+   shadeCourt(ctx,{left,top,right:left+480,bottom:top+420},{...g,sky:{elapsed}});
+   images['court-shadow-'+elapsed]=shadows.toDataURL();
+   return images['court-shadow-'+elapsed];
+  };
+  expect(sun(10)!==sun(165),'Pole and wire shadows change through the day');
   const pos=[first,second].map(({x,y})=>({x,y}));
-  for(const [name,x,y] of [['neighbor',68,46],['woods',84,184],['lot',97,258],['drive',195,129],['street',141,64],['park',100,117],['swings',59,106],['poles',88,54],['bridge',156,297]]){
+  for(const [name,x,y] of [['neighbor',68,46],['woods',84,184],['lot',97,258],['drive',195,129],['street',141,64],['park',100,126],['crossing',53,210],['creek',167,248],['swings',59,106],['poles',88,54],['bridge',156,297]]){
    for(const [i,p] of [first,second].entries())Object.assign(p,{x:X(x)+i*28,y:Y(y)});
    tick(3);frame();frame();
    expect(Math.abs(first.y-Y(y))<40&&!first.swimming,name+' stays on neighborhood ground');
@@ -148,10 +176,189 @@ async function verify(baseline,boardOnly,finalMode,stampede,courtOnly){
     g.sky.elapsed=elapsed;
    }
   }
-  const {homes,courtBlocked}=await import('./src/maple-court.mjs');
-  for(const [x,y,w,h] of homes){
-   expect(courtBlocked(X(x),Y(y+h/2)-4,8)&&!courtBlocked(X(x),Y(y+h/2)+20,8),'Clear approach at '+x+','+y);
+  const {standBlocked,residents}=await import('./src/maple-court-people.mjs');
+  const {interactCourt}=await import('./src/maple-court-life.mjs');
+  const before={coins:first.coins,hp:first.hp},clock=g.sky.elapsed;
+  g.sky.elapsed=95;
+  for(const [name,x,y] of [['bakery',29,309],['family',67,101],['rim',3,212],['south',59,324],['north',23,-52],['east',231,180],['corner',5,323],['lemonade',76,103]]){
+   for(const [i,p] of [first,second].entries())Object.assign(p,{x:X(x)+i*32,y:Y(y)});
+   tick(3);frame();frame();
+   images['court-'+name]=document.getElementById('game-canvas').toDataURL();
+   if(name==='bakery'){
+    first.coins=1;first.hp=first.maxHp-60;
+    expect(interactCourt(g,first)&&first.coins===0&&first.hp===first.maxHp-15,'Bakery trades a coin for bread');
+   }
   }
+  first.hp=first.maxHp-40;
+  expect(standBlocked(g,X(76),Y(101),7)&&interactCourt(g,first)&&first.hp===first.maxHp-20,'Daytime stand serves lemonade');
+  for(const [i,p] of [first,second].entries())Object.assign(p,{x:X(53)+i*32,y:Y(98)});
+  for(const elapsed of [49,52]){
+   g.sky.elapsed=elapsed;tick(2);frame();frame();
+   const family=residents(g).slice(0,4);
+   expect(family.every(a=>a.courtSeat)&&family[Math.floor(elapsed/3)%2].speech,'Family rides and trades lines at '+elapsed);
+   images['court-family-'+elapsed]=document.getElementById('game-canvas').toDataURL();
+  }
+  g.sky.elapsed=335;frame();frame();
+  images['court-closed']=document.getElementById('game-canvas').toDataURL();
+  expect(!standBlocked(g,X(76),Y(101),7)&&residents(g).every(a=>a.indoors),'After hours the stand packs up and neighbors are home');
+  g.sky.elapsed=clock;Object.assign(first,before);delete first.mapleLemonDay;
+  const {homes,courtBlocked,cottages,doorstep,inCottage}=await import('./src/maple-court.mjs');
+  for(const b of cottages){
+   const blocked=(a,d)=>{const p=doorstep(b,a,d);return courtBlocked(p.x,p.y,8);};
+   expect(blocked(-4,40)&&!blocked(-4,0)&&!blocked(20,0),'Clear approach at '+b.index);
+   Object.assign(second,doorstep(b,40,72));
+   Object.assign(first,doorstep(b,84));
+   frame();frame();images['court-front-'+b.index]=document.getElementById('game-canvas').toDataURL();
+   Object.assign(first,doorstep(b,26));pressKey('KeyE');
+   expect(inCottage(b,first),'Enter cottage '+b.index);
+   const keyIn=['KeyW','KeyD','KeyS','KeyA'][b.turn];
+   key(keyIn,true);for(let i=0;i<10;i++)frame();key(keyIn,false);frame();
+   expect(Math.hypot(first.x-b.entry.x,first.y-b.entry.y)>58,'Walk inside '+b.index);
+   images['court-inside-'+homes[b.index][0]]=document.getElementById('game-canvas').toDataURL();
+   Object.assign(first,doorstep(b,-42));pressKey('KeyE');
+   expect(!inCottage(b,first),'Leave cottage '+b.index);
+  }
+  const {play,courtStructures}=await import('./src/maple-court.mjs');
+  const {damageStructureMelee}=await import('./src/structure-destruction.mjs');
+  const cottage=courtStructures(t.finalGame).cottages[0];
+  const {openCottage}=await import('./src/maple-court-props.mjs');
+  const {drawMarket}=await import('./src/maple-court-market.mjs');
+  for(const [name,elapsed,x,y,kind,count] of [
+   ['cook',1,146,326,'cook',1],['breakfast',10,144,339,'eat',4],
+   ['tv',270,458,300,'watch',4],['bedtime',385,212,160,'sleep',4],
+   ['reed-breakfast',3,205,132,'eat',3]
+  ]){
+   const reed=name.startsWith('reed'),b=cottages[reed?4:0];
+   for(const [i,p] of [first,second].entries())Object.assign(p,{x:b.left+x,y:b.top+y+i*32});
+   g.sky.elapsed=elapsed;tick(2);frame();frame();
+   const group=residents(g).slice(reed?8:0,reed?11:4);
+   const cutaway=document.createElement('canvas'),parts=[];
+   cutaway.width=b.right-b.left+48;cutaway.height=b.front-b.top+80+(b.porch?.h||0);
+   const brush=cutaway.getContext('2d');
+   brush.fillStyle='#567546';brush.fillRect(0,0,cutaway.width,cutaway.height);
+   brush.translate(24-b.left,44-b.top);
+   const bounds={left:b.left,top:b.top,right:b.right,bottom:b.front};
+   openCottage(brush,homes[b.index],g,parts);
+   drawMarket(bounds,g,parts,false,tools.renderer.animator);
+   parts.sort((a,b)=>a.depth-b.depth).forEach(o=>o.courtPaint(brush));
+   images['court-home-'+name]=cutaway.toDataURL();
+   for(let j=0;j<9;j++)frame();
+   expect(group.filter(a=>a.homeUse?.kind===kind).length===count,'Household activity '+name);
+   images['court-'+name]=document.getElementById('game-canvas').toDataURL();
+  }
+  g.sky.elapsed=clock;
+  Object.assign(second,doorstep(cottage,40,72));
+  const overview=document.createElement('canvas');
+  overview.width=800;overview.height=680;
+  const ctx=overview.getContext('2d'),pieces=[];
+  ctx.fillStyle='#83965a';ctx.fillRect(0,0,800,680);
+  ctx.translate(36-cottage.left,42-cottage.top);
+  Object.assign(first,{x:cottage.cx,y:cottage.front-56});
+  expect(openCottage(ctx,homes[0],g,pieces),'Blueprint interior visible');
+  pieces.sort((a,b)=>a.depth-b.depth).forEach(piece=>piece.courtPaint(ctx));
+  images['court-blueprint']=overview.toDataURL();
+  const rooms=document.createElement('canvas');rooms.width=1440;rooms.height=1020;
+  const roomPen=rooms.getContext('2d');
+  for(const b of courtStructures(t.finalGame).cottages.slice(1)){
+   const list=[],col=(b.index-1)%3,row=Math.floor((b.index-1)/3);
+   roomPen.save();roomPen.translate(480*col+18-b.left,340*row+30-b.top);
+   roomPen.translate(b.left,b.top);roomPen.scale(.66,.66);roomPen.translate(-b.left,-b.top);
+   openCottage(roomPen,homes[b.index],{...g,players:[doorstep(b,-50)]},list);
+   list.sort((a,b)=>a.depth-b.depth).forEach(o=>o.courtPaint(roomPen));
+   roomPen.restore();
+  }
+  images['court-rooms']=rooms.toDataURL();
+  Object.assign(first,{x:cottage.left+322,y:cottage.top+265});
+  Object.assign(second,{x:cottage.left+230,y:cottage.top+190});
+  key('KeyW',true);for(let i=0;i<40&&first.y>cottage.top+168;i++)frame();key('KeyW',false);frame();
+  expect(first.y<cottage.top+190,'Walk north into the bedroom');
+  key('KeyD',true);for(let i=0;i<85&&first.x<cottage.left+590;i++)frame();key('KeyD',false);frame();
+  expect(first.x>cottage.left+565,'Walk east into the bathroom');
+  images['court-bathroom']=document.getElementById('game-canvas').toDataURL();
+  const {activeHouseSeat}=await import('./src/house-chair-seating.mjs');
+  const {usingToilet}=await import('./src/maple-court-bathroom.mjs');
+  const {waterAt}=await import('./src/environment.mjs');
+  const place=(x,y)=>{
+   Object.assign(first,{x:cottage.left+x,y:cottage.top+y});
+   Object.assign(second,{x:first.x-70,y:first.y+12});
+   frame();frame();
+  };
+  const capture=name=>images['court-'+name]=document.getElementById('game-canvas').toDataURL();
+  const fixture=kind=>cottage.furniture.find(f=>f.kind===kind);
+  for(const [kind,x,y] of [['sink',71,289],['stove',110,289]]){
+   place(x,y);pressKey('KeyE');tick(8);frame();
+   expect(fixture(kind).applianceOn,kind+' on in kitchen');
+   if(kind==='sink')expect(fixture(kind).waterLevel>0,'Sink fills');
+   capture(kind);pressKey('KeyE');expect(!fixture(kind).applianceOn,kind+' off in kitchen');
+  }
+  place(188,401);pressKey('KeyE');
+  expect(activeHouseSeat(g,first)?.kind==='chair','Sit at dining table');capture('dining');
+  pressKey('KeyE');expect(!activeHouseSeat(g,first),'Stand from dining chair');
+  place(137,136);pressKey('KeyE');expect(first.bedRest,'Rest in cottage bed');capture('sleep');
+  pressKey('KeyS');expect(!first.bedRest,'Wake from cottage bed');
+  place(606,38);pressKey('KeyE');expect(usingToilet(g,first),'Toilet occupied');capture('privacy');
+  for(let i=0;i<36;i++)frame();
+  expect(!usingToilet(g,first)&&fixture('toilet').flush>0,'Toilet flushes and releases');capture('flush');
+  place(636,73);for(let i=0;i<9;i++)frame();
+  expect(fixture('shower').slide===1,'Shower slides open');
+  key('KeyD',true);for(let i=0;i<20&&first.x<cottage.left+680;i++)frame();key('KeyD',false);frame();
+  expect(first.x>cottage.left+672,'Walk into shower');
+  pressKey('KeyE');expect(fixture('shower').running,'Shower water starts');capture('shower');
+  pressKey('KeyE');expect(!fixture('shower').running,'Shower water stops');
+  key('KeyA',true);for(let i=0;i<30&&first.x>cottage.left+610;i++)frame();key('KeyA',false);
+  for(let i=0;i<10;i++)frame();
+  expect(first.x<cottage.left+624&&fixture('shower').slide===0,'Walk out and slide closed');
+  for(const [x,y] of [[53,210],[141,64],[100,126],[156,297]])
+   expect(waterAt(g,X(x),Y(y))==='grass'&&!courtBlocked(X(x),Y(y),8),'Clear dry route '+x+','+y);
+  const breach=cottage.left+65;
+  Object.assign(first,{x:breach,y:cottage.top-24,faceX:0,faceY:1});
+  Object.assign(second,{x:breach+80,y:cottage.top-24});
+  frame();
+  for(let hit=0;hit<10;hit++)expect(damageStructureMelee(g,{...first,faceX:0,faceY:1},20,46),'Break rear cottage wall');
+  frame();capture('roof-damage');
+  key('KeyS',true);for(let i=0;i<14;i++)frame();key('KeyS',false);frame();
+  expect(first.y>cottage.top+24,'Walk through broken cottage wall');
+  images['court-breach']=document.getElementById('game-canvas').toDataURL();
+  g.sky.elapsed=305; // Review each free player seat after the family goes home.
+  for(const [x,y,w,h] of play){
+   for(const side of [-1,1]){
+    Object.assign(second,{x:X(x)-86,y:Y(y)+62});
+    Object.assign(first,{x:X(x)+side*30,y:Y(y)+h*7+14});
+    pressKey('KeyE');
+    expect(first.courtSeat===x+':'+side,'Use seat '+x+' '+side);
+    if(side===1){
+     frame();frame();
+     images['court-seat-'+x]=document.getElementById('game-canvas').toDataURL();
+     if(x===59)for(let i=0;i<=8;i++){
+      tick(7);frame();
+      images['court-swing-'+i]=document.getElementById('game-canvas').toDataURL();
+     }
+    }
+    pressKey('KeyE');
+    expect(!first.courtSeat,'Stand up '+x);
+   }
+  }
+  g.sky.elapsed=clock;
+  const {vehicleDoorPoint,VEHICLE_SEATS}=await import('./src/house-vehicles.mjs');
+  expect(t.finalGame.courtCars.length===5,'Five neighborhood vehicles');
+  for(const v of t.finalGame.courtCars){
+   const point=vehicleDoorPoint(v,VEHICLE_SEATS[v.id.endsWith('1')?1:0]),start=v.x;
+   Object.assign(second,{x:v.x+108,y:v.y+85});
+   Object.assign(first,{x:point.x,y:point.y+Math.sign(point.y-v.y)*16});
+   frame();capture(v.id.slice(6));
+   pressKey('KeyE');
+   expect(first.vehicleId===v.id&&first.vehicleSeat==='driver','Drive '+v.id);
+   key('KeyW',true);for(let i=0;i<18;i++)frame();key('KeyW',false);
+   expect(Math.abs(v.x-start)>1,'Move '+v.id+' '+v.x+' from '+start);
+   tick(45);pressKey('KeyE');
+   expect(!first.vehicleId,'Exit '+v.id);
+   if(v.id.endsWith('1')){
+    const {snapshotWildLands,restoreWildLands}=await import('./src/wild-lands-session.mjs');
+    const restored=restoreWildLands(JSON.parse(JSON.stringify(snapshotWildLands(t))));
+    expect(restored.finalGame.courtCars[1].x===v.x,'Restored moved street car');
+   }
+  }
+  Object.assign(second,{x:X(156),y:Y(297)});
   Object.assign(first,pos[0]);pressKey('KeyE');
   expect(!t.boardInvitation&&!t.homesteadBoard?.roll&&t.finalGame.neighborhood,'An outdoor companion prevents the start');
   Object.assign(second,pos[1]);frame();

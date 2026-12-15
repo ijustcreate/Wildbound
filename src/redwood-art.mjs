@@ -450,9 +450,17 @@ export function redwoodSceneSubjects(g,party,owners,bounds,daylight,zoom,view=g,
 export function drawRedwoodLight(c,bounds,time,daylight){
  if(!intersects(REDWOOD_SITE.bounds,bounds,140))return;
  c.save();
- for(const [dx,dy,span,length] of [[103,-147,55,124],[105,-650,58,132],[530,-518,48,150]]){
+ for(const [dx,dy,span,length] of [[103,-147,55,124],[105,-650,58,132],[530,-518,48,150],[-48,84,69,166],[310,-228,72,159],[669,-348,55,140],[202,-443,44,111]]){
   const p=redwoodPoint(dx,dy);
   if(!visible(bounds,p.x,p.y,length))continue;
+  c.save();c.translate(p.x,p.y);
+  c.transform(1,0,.51,1,0,0);
+  const shaft=c.createLinearGradient(0,-length,0,16);
+  shaft.addColorStop(0,'#ffea9b00');shaft.addColorStop(.7,'#ffe69b20');shaft.addColorStop(1,'#fff4b100');
+  c.fillStyle=shaft;c.globalAlpha=daylight*(.84+.14*Math.sin(time*.6+dx));
+  c.fillRect(-span*.46,-length,span*.55,length+16);
+  c.fillRect(span*.16,-length,span*.13,length+16);
+  c.restore();
   for(let i=0;i<16;i++){
    const tick=(time*.04+hash(i,dx))%1;
    const envelope=Math.sin(Math.PI*tick);

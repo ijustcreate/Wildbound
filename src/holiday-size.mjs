@@ -29,3 +29,9 @@ export function paintHolidayLayout(c,id,paint){
  c.save();c.translate(x,y);c.scale(scale,scale);c.translate(-x,-y);
  try{paint();}finally{c.restore();}
 }
+
+// Leave room beyond the walkable rim for terrain beneath the twilight mist.
+export const HOLIDAY_CIRCLE=Object.freeze({x:7900,y:4995,radius:580});
+const {x,y,radius}=HOLIDAY_CIRCLE,extent=radius+64;
+export const HOLIDAY_FIELD=Object.freeze({x:x-extent,y:y-extent,width:2*extent,height:2*extent});
+export const HOLIDAY_BOX=Object.freeze({left:x-extent,top:y-extent,right:x+extent,bottom:y+extent});

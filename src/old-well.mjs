@@ -1,3 +1,5 @@
+import {actionInputLabel} from './action-prompts.mjs';
+import {drawRoomInteraction} from './interaction-prompts.mjs';
 import {meleeProfile,meleeCanHit} from './melee-geometry.mjs';
 import {paintRoomContact,lootHover} from './ground-contact-art.mjs';
 import {mitigatedHit} from './combat-fairness.mjs';
@@ -687,10 +689,12 @@ export function drawOldWellRoom(c, g, p, animator = null, view=WELL_VIEW) {
   c.restore();
   c.textAlign = 'center'; c.font = 'bold 11px sans-serif'; c.fillStyle = '#eddbb3'; c.fillText(WELL_TITLE, w/2, 15);
   c.font = '9px sans-serif'; c.fillStyle = '#c7b68c';
-  const prompt = roomLootPrompt(g,p,nearbyWellLoot(s,p)) || (distance(roomPoint(p), s.exit) < 36 ? 'E / Y · CLIMB ROPE TO RETURN' :
-    distance(roomPoint(p), ch) < 38 ? 'E / Y · ' + (ch.items.some(Boolean) ? 'OPEN TREASURE CHEST' : 'EMPTY CHEST') :
-    'Explore the tunnels · Attack spiders and bats');
-  c.fillText(prompt, w/2, h-9);
+  const key=actionInputLabel(g,p,"interact");
+  const prompt = roomLootPrompt(g,p,nearbyWellLoot(s,p)) || (distance(roomPoint(p), s.exit) < 36 ? key+' · Climb rope' :
+    distance(roomPoint(p), ch) < 38 ? (ch.items.some(Boolean)?key+' · Open chest':'Empty chest') :
+    '');
+  if(prompt)drawRoomInteraction(c,p,prompt,camera,view);
+  else c.fillText('Explore the tunnels · Attack spiders and bats',w/2,h-9);
   // Shared exploration, separate camera for every co-op room panel.
   for (const index of s.explored) if (s.tiles[index]) rect(c, w-46 + index % s.width, top+3 + Math.floor(index / s.width), 1, 1, '#8c876f');
   rect(c, w-46 + Math.floor(s.exit.x / 16), top+3 + Math.floor(s.exit.y / 16), 2, 2, '#f2df98');

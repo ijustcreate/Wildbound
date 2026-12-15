@@ -73,15 +73,19 @@ function tiles(c,roof,i){
  }
 }
 function paintRoof(c,geometry){
- const colors=['#344a4b','#49615e','#65766a','#778171'];
+ const colors=geometry.floor.roofColors||['#344a4b','#49615e','#65766a','#778171'];
  for(const [i,plane]of geometry.planes.entries()){
   poly(c,plane,colors[i]);c.save();c.beginPath();plane.forEach(([x,y],j)=>j?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.clip();
   tiles(c,geometry,i);
   c.restore();
  }
  c.strokeStyle='#293d3d';c.lineWidth=3;c.beginPath();for(const [a,b] of geometry.eaves){c.moveTo(...a);c.lineTo(...b);}c.stroke();
+ if(geometry.floor.roofColors){
+  c.strokeStyle='#352f37';c.lineWidth=7;
+  for(let j=0;j<4;j++){c.beginPath();c.moveTo(...geometry.perimeter[j]);c.lineTo(...geometry.ridge[j<2?0:1]);c.stroke();}
+ }
  c.strokeStyle='#b2ad8a';c.lineWidth=3;c.beginPath();c.moveTo(...geometry.ridge[0]);c.lineTo(...geometry.ridge[1]);c.stroke();
- c.strokeStyle='#81907a';c.lineWidth=2;for(const [from,to]of [[geometry.perimeter[0],geometry.ridge[0]],[geometry.perimeter[1],geometry.ridge[0]],[geometry.perimeter[2],geometry.ridge[1]],[geometry.perimeter[3],geometry.ridge[1]]]){c.beginPath();c.moveTo(...from);c.lineTo(...to);c.stroke();}
+ c.strokeStyle=geometry.floor.roofColors?'#efd29d':'#81907a';c.lineWidth=geometry.floor.roofColors?3:2;for(const [from,to]of [[geometry.perimeter[0],geometry.ridge[0]],[geometry.perimeter[1],geometry.ridge[0]],[geometry.perimeter[2],geometry.ridge[1]],[geometry.perimeter[3],geometry.ridge[1]]]){c.beginPath();c.moveTo(...from);c.lineTo(...to);c.stroke();}
 }
 export function drawRoofChristmasLights(c,geometry){
  const colors=['#d76350','#e9c575','#71a874','#78aeb3'];let serial=0;
@@ -99,7 +103,7 @@ export function drawHouseRoof(c,g,visible=()=>true,lights=true){
  for(const geometry of visibleRoofGeometry(g)){
   const {floor}=geometry;
   if(!visible({x:floor.x+floor.w/2,y:floor.y+floor.h/2},Math.hypot(floor.w,floor.h)/2+120))continue;
-  const b=geometry.bounds,key=JSON.stringify([b,geometry.eaves]);let entry=cache.get(key);
+  const b=geometry.bounds,key=JSON.stringify([b,geometry.eaves,floor.roofColors]);let entry=cache.get(key);
   if(!entry&&typeof document!=='undefined'&&b.w*b.h<=MAX_PIXELS){
    const canvas=document.createElement('canvas');canvas.width=Math.ceil(b.w);canvas.height=Math.ceil(b.h);const p=canvas.getContext('2d');p.translate(-b.x,-b.y);paintRoof(p,geometry);entry={canvas,pixels:canvas.width*canvas.height};
    while(cache.size&&(cache.size>=8||pixels+entry.pixels>MAX_PIXELS)){const first=cache.keys().next().value;pixels-=cache.get(first).pixels;cache.delete(first);}cache.set(key,entry);pixels+=entry.pixels;

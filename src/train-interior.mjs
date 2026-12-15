@@ -1,12 +1,16 @@
-const COMPARTMENT_SOFA_DEPTH=34,COMPARTMENT_WALL_DEPTH=5;
-const compartmentSofaY=width=>-width*.22;
+const COMPARTMENT_WALL_DEPTH=5;
+function compartmentFurniture(width){
+ // Six units of exterior wall. Keep the aisle-facing ends flush for a clear exit.
+ const back=6-width/2,h=Math.min(42,Math.max(34,width*.37)); // Stay within the 30-unit interaction radius.
+ return {y:back+h/2,h};
+}
 export const compartmentSeatStandY=seat=>seat.y+seat.h/2+7.25;
 function compartmentWallY(width,legacy){
  const oldRow=width/2-23;
  if(legacy)return oldRow;
- const front=compartmentSeatStandY({y:compartmentSofaY(width),h:COMPARTMENT_SOFA_DEPTH});
+ const front=compartmentSeatStandY(compartmentFurniture(width));
  const clearRow=front+COMPARTMENT_WALL_DEPTH/2+7+.75;
- return Math.min(oldRow,Math.max(width/2-37,clearRow));
+ return Math.min(oldRow,Math.max(width/2-40,clearRow));
 }
 function usesCustomCompartments(design,car){
  if(design.interiors?.[car.id])return true;
@@ -25,18 +29,23 @@ export function defaultInterior(car,{legacyCompartment=false}={}){
  if(car.kind==='compartments'){
   const start=-L/2+35,end=L/2-35,count=4,span=(end-start)/count;
   const wallY=compartmentWallY(W,legacyCompartment),back=-W/2+5,front=wallY-2;
+  const sofa=legacyCompartment?{y:-W*.22,h:34}:compartmentFurniture(W);
+  const table=legacyCompartment?{y:-W*.25,h:22}:sofa;
   for(let i=0;i<count;i++){
    const x=start+i*span,center=x+span/2;
    add('partition-'+i,'wall',x,(back+front)/2,5,front-back);
    add('door-'+i,'door',center,wallY,22,COMPARTMENT_WALL_DEPTH,{open:false});
    for(const side of[-1,1])add('divider-'+i+'-'+side,'wall',center+side*(span/4+5.5),wallY,span/2-11,COMPARTMENT_WALL_DEPTH);
-   for(const dx of[-span*.25,span*.25])add('sofa-'+i+'-'+dx,'seat',center+dx,compartmentSofaY(W),22,COMPARTMENT_SOFA_DEPTH,{facing:dx<0?0:2});
-   add('table-'+i,'table',center,-W*.25,14,22);
+   for(const dx of[-span*.25,span*.25])add('sofa-'+i+'-'+dx,'seat',center+dx,sofa.y,22,sofa.h,{facing:dx<0?0:2});
+   add('table-'+i,'table',center,table.y,14,table.h);
   }
  }
  if(car.kind==='caboose'){for(const side of[-1,1])add('caboose-bench-'+side,'seat',-25,side*28,46,23,{facing:side<0?1:3});add('caboose-desk','table',35,-25,28,22);add('caboose-stove','firebox',42,28,18,18);}
  if(car.kind==='engine'){add('controls','console',-L*.34,-W*.23,25,18);add('firebox','firebox',-L*.12,0,22,36);add('cab-bulkhead','wall',-L*.06,0,6,W-18);}
  return out;
+}
+export function isTrainChessTable(car,o){
+ return car.kind==='caboose'&&o.kind==='table'&&o.id==='caboose-desk';
 }
 export function trainInterior(d,car){
  return d.interiors?.[car.id]||defaultInterior(car,{legacyCompartment:car.kind==='compartments'&&usesCustomCompartments(d,car)});

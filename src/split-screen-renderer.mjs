@@ -51,14 +51,18 @@ export function drawMultiplayerFrame(root,game,dt,Renderer){
   root.splitViews=null;root.cameraOverride=null;root.cameraOwnerIds=players.map(p=>p.id);root.multiplayerPolicy=new MultiplayerCamera();root.clearSplitRenderers();root.splitBirth=null;root.topologyFrame=null;
   return drawSharedLayer(root,game,dt,players[0],partitioned&&players.length>0);
  }
- const {w,h}=root.resize(),area=root.uiPlayArea,raw=root.multiplayerPolicy.update(players,w,h,dt,s,partitioned?roomFor:()=>null);
+ const {w,h}=root.resize(),area=root.uiPlayArea;
+ s.sharedWidth=w*Math.max(.15,area.width);
+ const shared=cameraFit(players,s.sharedWidth,h,s);
+ shared.x-=(area.x-.5)*w/shared.zoom;
+ const raw=root.multiplayerPolicy.update(players,w,h,dt,s,partitioned?roomFor:()=>null);
  root.cameraFollowSpeed=s.followSpeed;root.cameraZoomFloor=s.minZoom;root.cameraOwnerIds=players.map(p=>p.id);
- if(raw.length<2){const wasSplit=!!root.splitViews;if(wasSplit)root.fadingSeams={lines:root.splitSeams||[],alpha:root.seamAlpha||0,at:root.splitMotion.time};root.splitViews=null;root.cameraOverride=cameraFit(players,w*Math.max(.15,area.width),h,s);root.cameraOverride.x-=(area.x-.5)*w/root.cameraOverride.zoom;if(wasSplit)root.camera={...root.cameraOverride};root.clearSplitRenderers();root.splitBirth=null;root.topologyFrame=null;root.multiplayerPolicy.availableBounds=null;return drawSharedLayer(root,game,dt,players[0],partitioned);}
+ if(raw.length<2){const wasSplit=!!root.splitViews;if(wasSplit)root.fadingSeams={lines:root.splitSeams||[],alpha:root.seamAlpha||0,at:root.splitMotion.time};root.splitViews=null;root.cameraOverride=shared;if(wasSplit)root.camera={...root.cameraOverride};root.clearSplitRenderers();root.splitBirth=null;root.topologyFrame=null;root.multiplayerPolicy.availableBounds=null;return drawSharedLayer(root,game,dt,players[0],partitioned);}
  const {cells,seams}=root.splitMotion.layout(raw,w,h,dt,s);root.multiplayerPolicy.availableBounds=s.dynamicSplit?new Map(cells.map(c=>[c.key,{w:c.safe,h:c.safe}])):null;
  const oldKeys=root.splitViews?.map(v=>v.key).join('|'),newKeys=cells.map(v=>v.key).join('|');if(oldKeys&&oldKeys!==newKeys&&!roomChanged&&!root.splitMotion.cuts.size){const canvas=document.createElement('canvas');canvas.width=root.canvas.width;canvas.height=root.canvas.height;canvas.getContext('2d').drawImage(root.canvas,0,0);root.topologyFrame={canvas,at:root.splitMotion.time};}else if(roomChanged||root.splitMotion.cuts.size)root.topologyFrame=null;
  const starting=!root.splitViews?.length;if(starting){root.splitBirth=root.splitMotion.time;root.splitFrom=!differentMaps&&root.sharedFrame?.game===game?{...root.sharedFrame.camera}:null;}
  if(differentMaps)root.splitFrom=null;
- const splitAge=root.splitMotion.time-root.splitBirth,immediate=s.reducedMotion||differentMaps,reveal=immediate?1:smooth(splitAge/s.splitDuration),zoomReveal=immediate?1:smooth(splitAge/Math.max(s.splitDuration*1.24,s.splitDuration+.14)),merge=smooth(root.multiplayerPolicy.mergeProgress||0),shared=cameraFit(players,w,h,s);
+ const splitAge=root.splitMotion.time-root.splitBirth,immediate=s.reducedMotion||differentMaps,reveal=immediate?1:smooth(splitAge/s.splitDuration),zoomReveal=immediate?1:smooth(splitAge/Math.max(s.splitDuration*1.24,s.splitDuration+.14)),merge=smooth(root.multiplayerPolicy.mergeProgress||0);
  const cacheWorld=game.seed+':'+game.generatedEnvironment;if(root.cacheWorld!==cacheWorld){root.decorationCache=new DecorationCache();root.actorPoseCache=new ActorPoseCache();root.cacheWorld=cacheWorld;}root.decorationCache ||= new DecorationCache();root.actorPoseCache ||= new ActorPoseCache();root.grassField ||= new GrassFieldRenderer();root.railwayGrass ||= new GrassFieldRenderer();
  // Root observes discontinuities once; individual panes own their cuts and fades.
  snapPortalCamera(root,game,cells[0].camera);root.cameraOverride=null;root.splitRenderers ||= new Map();const keep=new Set(cells.map(v=>v.key)),ctx=root.ctx,direct=!celShadingEnabled()&&!twilightRippleActive(game),rootDensity=root.canvas.width/w;

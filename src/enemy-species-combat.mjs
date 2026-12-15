@@ -1,3 +1,4 @@
+import {boardTableSupport} from './board-table.mjs';
 import {rangedFootwork} from './ranged-footwork.mjs';
 import {requestEnemyGroupTurn,enemyGroupBusy,enemyGroupPosition} from './enemy-group-combat.mjs';
 import {creatures} from './definitions.mjs';
@@ -54,6 +55,25 @@ export function tickSpeciesCombat(g,e,dt,targets){
  if(e.tickTockCrocodile){
   if(e.tickTockSleeping||!g.trainTest?.design.wildLands||g.trainTest.design.activeRoom)return true;
   base=TICK_TOCK_RUSH;targets=tickTockTargets(g,e,targets);
+ }
+ if(e.pianoPerch){
+  const perch=e.pianoPerch;
+  if(g.trainTest?.homesteadBoard?.roll)return true;
+  perch.age+=dt;
+  if(perch.age<.32)return true;
+  const u=Math.min(1,(perch.age-.32)/.4);
+  e.x=perch.x+(perch.landing.x-perch.x)*u;
+  e.y=perch.y+(perch.landing.y-perch.y)*u;
+  e.groundHeight=0;e.jumpHeight=(1-u)*(32+50*u);e.jumpVelocity=(18-100*u)/.4;
+  if(u===1){delete e.pianoPerch;e.jumpVelocity=0;}
+  return true;
+ }
+ // A rush or knockback can leave a lion inside the tabletop footprint.
+ if(e.kind==='lion'&&e.fromWildboundBoard){
+  const top=boardTableSupport(g,e.x,e.y);
+  if(top>(e.jumpHeight||e.groundHeight||0)){
+   e.groundHeight=top;e.jumpHeight=e.jumpVelocity=0;
+  }
  }
  tickJump(e,dt,g,collisionOffset(g,e));
  // Existing restraint and disable behavior remains authoritative.
@@ -227,7 +247,10 @@ export function tickSpeciesCombat(g,e,dt,targets){
   return true;
  }
  const before={x:e.x,y:e.y};if(beh.hunt!==false){
-  if(backline&&!(targetVisible??=clearShot(g,e,p)))navigateEnemy(g,e,p,dt);
+  if(e.kind==='lion'&&e.fromWildboundBoard&&e.groundHeight){
+   g.moveActor(e,dx*e.speed*dt,dy*e.speed*dt);
+  }
+  else if((backline||e.kind==='lion')&&!(targetVisible??=clearShot(g,e,p)))navigateEnemy(g,e,p,dt);
   else if(occupied){if(!backline||d>180)navigateEnemy(g,e,enemyGroupPosition(g,e,p,{backline,range:attack.range}),dt);}
   else if(circling){
    const side=e.orbit||((Number(e.id)||0)%2?1:-1),radial=d<100?-.65:d>155?.5:0;

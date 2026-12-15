@@ -6,7 +6,8 @@ import {drawNativeSnow} from './native-ice-art.mjs';
 import {drawPixelChatText,pixelChatTextWidth} from './pixel-chat-font.mjs';
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 import {drawWinterFixture} from './winter-night.mjs';
-import {CHRISTMAS_TOWN_BOUNDS as townBounds,CHRISTMAS_YARD_PROPS} from './christmas-town-layout.mjs';
+import {HOLIDAY_BOX as townBounds} from './holiday-size.mjs';
+import {CHRISTMAS_YARD_PROPS} from './christmas-town-layout.mjs';
 
 export {CHRISTMAS_BUILDINGS,CHRISTMAS_YARD_PROPS} from './christmas-town-layout.mjs';
 

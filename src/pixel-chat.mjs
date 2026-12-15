@@ -27,10 +27,18 @@ export function chatLines(text,measure,maxWidth){
  }if(line)lines.push(line);return lines.length?lines:[''];
 }
 export function chatLayout(c,{text,name='',anchorX,anchorY,width,height,maxWidth=136,margin=6,topInset=margin,bottomInset=margin,maxLines=3,page=0,style='round',lineHeight=9,nameHeight=10,verticalPadding=14,avoid=[],preferSide=false,besideAbove=false,previous,measure=s=>c.measureText(s).width}){
- const padding=style==='round'?32:20,usable=Math.max(32,Math.min(maxWidth,width-margin*2)),inner=Math.max(16,usable-padding),allLines=chatLines(text,measure,inner),limit=Math.max(1,Math.floor(maxLines)),pages=Math.ceil(allLines.length/limit),pageIndex=Math.max(0,Math.floor(page))%pages,lines=allLines.slice(pageIndex*limit,(pageIndex+1)*limit),bodyWidth=Math.min(usable,Math.max(48,Math.ceil(Math.max(measure(name),...allLines.map(measure)))+padding)),bodyHeight=verticalPadding+Math.min(limit,allLines.length)*lineHeight+(name?nameHeight:0);
- const canAbove=anchorY-bodyHeight-8>=topInset,idealX=canAbove?anchorX-bodyWidth/2:anchorX+bodyWidth+12<=width-margin?anchorX+12:anchorX-bodyWidth-12;
- const initial={x:idealX,y:canAbove?anchorY-bodyHeight-8:anchorY+10,side:canAbove?'top':'bottom'},candidates=[];
- if(previous?.w===bodyWidth&&previous?.h===bodyHeight)candidates.push({x:anchorX+previous.dx,y:anchorY+previous.dy,side:previous.side,retained:true});
+ const padding=style==='round'?32:style==='soft'?16:20,usable=Math.max(32,Math.min(maxWidth,width-margin*2)),inner=Math.max(16,usable-padding),allLines=chatLines(text,measure,inner),limit=Math.max(1,Math.floor(maxLines)),pages=Math.ceil(allLines.length/limit),pageIndex=Math.max(0,Math.floor(page))%pages,lines=allLines.slice(pageIndex*limit,(pageIndex+1)*limit),bodyWidth=Math.min(usable,Math.max(48,Math.ceil(Math.max(measure(name),...allLines.map(measure)))+padding)),bodyHeight=verticalPadding+Math.min(limit,allLines.length)*lineHeight+(name?nameHeight:0);
+ const gapAbove=besideAbove&&!preferSide?15:8;
+ const canAbove=anchorY-bodyHeight-gapAbove>=topInset,idealX=canAbove?anchorX-bodyWidth/2:anchorX+bodyWidth+12<=width-margin?anchorX+12:anchorX-bodyWidth-12;
+ const initial={x:idealX,y:canAbove?anchorY-bodyHeight-gapAbove:anchorY+10,side:canAbove?'top':'bottom'},candidates=[];
+ if(previous?.w===bodyWidth&&previous?.h===bodyHeight){
+  // Let the tail follow small pans. Keep the original offset so drift stays bounded.
+  const follow=(last,target)=>last==null?target:clamp(last,target-16,target+16);
+  const x=follow(previous.x,anchorX+previous.dx);
+  let y=follow(previous.y,anchorY+previous.dy);
+  if(previous.dy<=-bodyHeight)y=Math.min(y,anchorY-bodyHeight-5);
+  candidates.push({x,y,side:previous.side,retained:true});
+ }
  if(besideAbove)for(const side of ['right','left'])candidates.push({
   x:side==='right'?anchorX+15:anchorX-bodyWidth-15,y:anchorY-bodyHeight-5,side,beside:true,
  });
@@ -44,12 +52,13 @@ export function chatLayout(c,{text,name='',anchorX,anchorY,width,height,maxWidth
   const distance=Math.hypot(Math.max(x-anchorX,0,anchorX-x-bodyWidth),Math.max(y-anchorY,0,anchorY-y-bodyHeight));
   const centered=side==='top'||side==='bottom';
   const legacyFirst=!besideAbove&&!avoid.length&&!preferSide&&rank>0&&!q.retained;
-  const score=overlap*1000+distance*.1+rank*.2-(q.retained?10:0)+(preferSide&&centered?40:0)
-   +(legacyFirst?20:0)-(q.beside&&side===q.side?8:0);
-  if(!best||score<best.score)best={x,y,side,score,overlap};
+  const score=(q.retained?Math.max(0,overlap-80):overlap)*1000+distance*.1+rank*.2-(q.retained?14:0)+(preferSide&&centered?40:0)
+   +(besideAbove&&distance<3?60:0)+(legacyFirst?20:0)-(q.beside&&side===q.side?8:0)
+   -(besideAbove&&!preferSide&&q===initial&&canAbove?9:0);
+  if(!best||score<best.score)best={x,y,side,score,overlap,retained:!!q.retained};
  }
  const {x,y,side}=best,above=anchorY>=y+bodyHeight/2;
- return {x,y,w:bodyWidth,h:bodyHeight,lines,pages,page:pageIndex,above,side,anchorX,anchorY,overlap:best.overlap,tail:Math.round(Math.max(x+10,Math.min(x+bodyWidth-11,anchorX))),lean:Math.sign(anchorX-(x+bodyWidth/2))||1};
+ return {x,y,retained:best.retained,w:bodyWidth,h:bodyHeight,lines,pages,page:pageIndex,above,side,anchorX,anchorY,overlap:best.overlap,tail:Math.round(Math.max(x+10,Math.min(x+bodyWidth-11,anchorX))),lean:Math.sign(anchorX-(x+bodyWidth/2))||1};
 }
 const masks=new Map();
 export function chatSilhouette(w,h,style='round'){
@@ -145,6 +154,8 @@ function fillSpeechSpans(c, spans, color, role, dx, dy) {
  if(shape)c.fill();
 }
 
+// Keep short-lived placement history local to each canvas and viewport.
+const speechHistory=new WeakMap();
 export function drawWorldSpeech(c, options) {
  if(!options.text)return null;
  const twilight=twilightSpeechContexts.has(c);
@@ -153,33 +164,44 @@ export function drawWorldSpeech(c, options) {
  const {bounds, name='', maxWidth=196} = options;
  const left=bounds?.left??0,top=bounds?.top??0;
  const transform=bounds&&c.getTransform?.();
- const scale=transform?Math.min(1.5,1.55/(Math.hypot(transform.a,transform.b)||1)):1;
+ const scale=transform?Math.min(1.25,1.25/(Math.hypot(transform.a,transform.b)||1)):1;
  const width=bounds?(bounds.right-left)/scale:options.width,height=bounds?(bounds.bottom-top)/scale:options.height;
  if(!(width>=48&&height>=40)||!Number.isFinite(options.anchorX)||!Number.isFinite(options.anchorY))return null;
- const spareHeight=Math.max(0,height-34-(name?15:0));
+ const spareHeight=Math.max(0,height-28-(name?14:0));
  const topInset=Math.min(options.topInset??8,spareHeight),bottomInset=Math.min(options.bottomInset??8,spareHeight-topInset);
  const avoid=(options.avoid||[]).map(area=>({...area,x:(area.x-left)/scale,y:(area.y-top)/scale,
   w:area.w/scale,h:area.h/scale}));
  c.save();
  if(bounds){c.translate(left,top);c.scale(scale,scale);}
- c.font='600 13px system-ui';c.textAlign='left';c.textBaseline='top';
+ c.font='600 12px system-ui';c.textAlign='left';c.textBaseline='top';
  const measure=text=>c.measureText(text).width;
- const maxLines=Math.max(1,Math.min(options.maxLines??4,Math.floor((height-topInset-bottomInset-18-(name?15:0))/16)));
- const b=chatLayout(c,{...options,anchorX:(options.anchorX-left)/scale,anchorY:(options.anchorY-top)/scale,width,height,
-  maxWidth,maxLines,topInset,bottomInset,avoid,style:'soft',besideAbove:true,lineHeight:16,nameHeight:15,verticalPadding:17,measure});
+ const maxLines=Math.max(1,Math.min(options.maxLines??4,Math.floor((height-topInset-bottomInset-13-(name?14:0))/15)));
+ let history=speechHistory.get(c);
+ if(!history)speechHistory.set(c,history=new Map());
+ const view=c.getTransform?.();
+ const key=JSON.stringify([Math.round(view?.e||0),Math.round(view?.f||0),Math.round(width),Math.round(height),name,options.text]);
+ const now=performance.now(),last=history.get(key);
+ const previous=last&&now-last.time<500&&Math.hypot(last.anchorX-(options.anchorX-left)/scale,
+  last.anchorY-(options.anchorY-top)/scale)<64?last:options.previous;
+ const b=chatLayout(c,{...options,previous,anchorX:(options.anchorX-left)/scale,anchorY:(options.anchorY-top)/scale,width,height,
+  maxWidth,maxLines,topInset,bottomInset,avoid,style:'soft',besideAbove:true,lineHeight:15,nameHeight:14,verticalPadding:13,measure});
+ history.delete(key);
+ if(history.size>=32)history.delete(history.keys().next().value);
+ history.set(key,{time:now,anchorX:b.anchorX,anchorY:b.anchorY,x:b.x,y:b.y,w:b.w,h:b.h,side:b.side,
+  dx:b.retained?previous.dx:b.x-b.anchorX,dy:b.retained?previous.dy:b.y-b.anchorY});
  const spans=chatSilhouette(b.w,b.h,'soft');
  fillSpeechSpans(c,spans,colors.shadow,null,b.x+1,b.y+2);
  fillSpeechSpans(c,spans,colors.fill,null,b.x,b.y);
  fillSpeechSpans(c,spans,colors.edge,0,b.x,b.y);
  fillSpeechSpans(c,spans,colors.shade,2,b.x,b.y);
  drawSpeechTail(c,b,colors);
- let textY=b.y+8;
+ let textY=b.y+6;
  if(name){
-  c.font='700 11px system-ui';c.fillStyle=colors.name;c.fillText(name,b.x+10,textY,b.w-20);
-  textY+=15;c.font='600 13px system-ui';
+  c.font='700 11px system-ui';c.fillStyle=colors.name;c.fillText(name,b.x+8,textY,b.w-16);
+  textY+=14;c.font='600 12px system-ui';
  }
  c.fillStyle=colors.ink;
- b.lines.forEach((line,row)=>c.fillText(line,b.x+10,textY+row*16));
+ b.lines.forEach((line,row)=>c.fillText(line,b.x+8,textY+row*15));
  if(b.pages>1)for(let page=0;page<b.pages;page++){
   c.fillStyle=page===b.page?colors.name:colors.shade;
   c.fillRect(Math.round(b.x+b.w/2-b.pages*3+page*6),b.y+b.h-5,3,2);

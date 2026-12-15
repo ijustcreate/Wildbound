@@ -16,6 +16,7 @@ import {EASTER_ORCHARD_BASKET,EASTER_RESIDENTS,interactEasterProp,nearbyEasterPr
 import {holidayLayoutPoint,holidaySceneScale,holidayWorldPoint} from './holiday-size.mjs';
 import {tickThanksgivingTurkey} from './thanksgiving-turkeys.mjs';
 import {CHRISTMAS_VISITORS,HALLOWEEN_VISITORS,holidayVisitorPose,tickHolidayVisitors} from './holiday-visitors.mjs';
+import {holidayStoryView,holidayStoryAction,nearbyStoryClue,discoverHolidayClue} from './holiday-stories.mjs';
 
 const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
 const nearby = (items,p,radius) => items.map(item=>({item,range:distance(item,p)})).filter(entry=>entry.range<radius).sort((a,b)=>a.range-b.range)[0]?.item;
@@ -144,6 +145,8 @@ function nearRoomObject(g,p){
   if(!easter)return null;
   return easter===npc?{npc}:easter===egg?{egg}:{prop};
  }
+ const clue=nearbyStoryClue(room,p);
+ if(clue&&(!npc||distance(npc,p)>25))return {clue};
  const turkey=room.theme==='thanksgiving'?nearby(g.enemies.filter(e=>e.holidayTurkey&&!e.holidayTurkeyResident&&e.hp>0&&!e.carriedBy),p,32):null;
  if(turkey&&(!npc||distance(turkey,p)<distance(npc,p)))return {turkey:true};
  return npc?{npc}:null;
@@ -153,6 +156,7 @@ export function holidayPrompt(g,p){
  const door=nearDoor(g,p);
  if(door)return door.room?`Open door · ${holidayRoom(door.room).name}`:'Look at sealed hollow';
  const object=nearRoomObject(g,p);
+ if(object?.clue)return object.clue.prompt;
  return object?.return?'Return to Redwood Forest':object?.egg?'Pick up painted egg':object?.npc?`Talk to ${object.npc.name}`:
   object?.turkey?p.heldChickenId?'Put down turkey':'Pick up turkey':object?.prop?.prompt||'';
 }
@@ -206,7 +210,15 @@ export function interactHoliday(g,p){
   g.onSound?.('loot',p);g.message?.(`Painted Easter egg · ${count(p,'easter_egg')} in your backpack.`);g.persist?.();
   return true;
  }
- if(object?.prop)return interactEasterProp(g,p,object.prop);
+ if(object?.clue){
+  discoverHolidayClue(g,roomFor(g),p);
+  return true;
+ }
+ if(object?.prop){
+  const used=interactEasterProp(g,p,object.prop);
+  if(used)discoverHolidayClue(g,roomFor(g),p,object.prop.id);
+  return used;
+ }
  if(object?.npc){
   p.ui={shop:'npc-dialogue',ownerDevice:p.device,npcId:object.npc.id,holidayNpc:object.npc.id,index:0};
   p.consumeInput=true;p.interactUsed=true;p.charge=0;g.onSound?.('ui',p);
@@ -275,8 +287,11 @@ export function holidayDialogueView(g,p){
  }
  if(npc.figure==='turkey'&&distance(npc,p)<42)choices.push(action('Pick up '+npc.name,'pick-turkey'));
  for(const topic of npc.topics||[])choices.push(action(topic.label,topic.action));
+ const story=holidayStoryView(roomFor(g),p,npc);
+ if(story.decision)choices.unshift(...story.choices);
+ else choices.push(...story.choices);
  choices.push(action('Goodbye.','close'));
- return {npc,title:`${npc.name} · ${npc.title}`,text:npc.line,choices,quest,notice:p.ui?.notice||''};
+ return {npc,title:`${npc.name} · ${npc.title}`,text:story.text,choices,quest,notice:p.ui?.notice||''};
 }
 
 function tradeHoliday(g,p,key){
@@ -309,6 +324,10 @@ export function holidayDialogueAction(g,p,key){
  if(!view.choices.some(choice=>choice.action===key))return true;
  const progress=field(p);
  if(key==='close'){p.ui=null;p.consumeInput=true;return true;}
+ if(key.startsWith('story-')){
+  holidayStoryAction(g,roomFor(g),p,key);
+  return true;
+ }
  if(key==='pick-turkey'){
   const turkey=g.enemies.find(actor=>actor.holidayTurkeyResident===view.npc.id&&!actor.carriedBy);
   if(!turkey)return true;

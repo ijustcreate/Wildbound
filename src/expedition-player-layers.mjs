@@ -2,7 +2,7 @@ const layerActors=['enemies','loot','pickups','baits','spells','arrows','traps',
   'villageFollowers','boomerangs','rifleShots','fireballs','scenery','firePatches','arrowIcePatches','succubusKisses','impBombs','impFireCircles','barricades'];
 const scopes=new WeakMap();
 const stationAssets=new WeakMap();
-const planeProgress=['wildBiomeSpawns','hollowEncounter','mountainEncounter'];
+const planeProgress=['wildBiomeSpawns','spiderDen','hollowEncounter','mountainEncounter'];
 export const expeditionSceneKey=(room,twilight=false)=>(twilight?'twilight:':'')+(room||'surface');
 
 export const currentExpeditionRoom=g=>g.trainTest?.design.activeRoom||null;

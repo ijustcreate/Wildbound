@@ -10,7 +10,9 @@ Run `node feedback/server.cjs` from the project root for the standalone site at 
 
 ## Task commands
 
-Use `node feedback/tasks.cjs list` or `node feedback/tasks.cjs show BUG-00001` to inspect work. Use `add "Title" "Details"` and `update BUG-00001 in-progress "Note"` with the same command to add or update individual records. Supported statuses are open, assigned-to-codex, in-progress, ready-for-test, verified and closed. The agent records work in AI comments and the status history. Selecting a status does not start a background agent.
+Read [the AI guide](AI-GUIDE.txt) or run `node feedback/tasks.cjs guide`. The site and exports include the guide from the last feedback build. Rebuild after editing it. Keep existing BUG- references for all types.
+
+Use `node feedback/tasks.cjs list` or `node feedback/tasks.cjs show BUG-00001` to inspect work. Use `add "Title" "Details and checks" TYPE` and `update BUG-00001 in-progress "Note"` with the same command to add or update individual records. Choose bug, feature, feedback or task. Older commands without a type default to task. Supported statuses are open, assigned-to-codex, in-progress, ready-for-test, verified and closed. The agent records work in AI comments and the status history. Selecting a status does not start a background agent.
 
 ## Build and checks
 

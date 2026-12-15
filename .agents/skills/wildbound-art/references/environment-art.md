@@ -1,5 +1,7 @@
 # Environment art
 
+- **Whole-area review.** Before calling an area complete, capture an unobscured overhead view of the entire playable layout and each interior. Follow roads, approaches, doorways and walking routes from end to end. Check for stranded paths, misplaced props, hidden collisions, overlapping furniture, incorrect terrain and mismatched scale. Fix visible problems and review the revised view alongside gameplay-scale captures. Use the destination game's existing terrain, shoreline and prop renderers where available.
+
 - **Camera and scale.** Capture the closest native room, station, or outdoor scene at the destination zoom. Keep a player in both reference and working views. Compare rendered door clearance, tabletop height, walkable footprint, and effective pixel size.
 - **Projection and depth.** Match the destination renderer's projection. Establish ground, tabletop, and wall attachment points before contours. Sort at ground contact or the existing depth key. An item sitting on furniture inherits the support height and sort group where the renderer requires it. Align blockers and walkable openings with the art.
 - **Materials and silhouette.** Give the room or building a readable roof, entrance, and route. Use broad shadow and light clusters that follow the surface planes. Reserve strong edges for the contour and important overlaps. Use lighting-facing pixels and one structural detail to describe material.

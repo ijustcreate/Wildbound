@@ -6,7 +6,7 @@ const discoveryPaths=new WeakMap();
 const yard={left:home.x-512,top:home.y-688,right:home.x+512,bottom:home.y+720};
 export {yard as homesteadWard};
 export const firstHunt={id:'final-first-hunt',name:'Three Knocks at the Treeline',site:'well',mode:'defeat',actors:['wolf','wolf','wolf'],
- steps:['Survive the pack at Fern Glade','Find your way back to the house'],verse:'One howl for the hand that cast the bone. Two for the ones you left at home.'};
+ steps:['Survive the pack at Fern Glade','Find your way back to the house'],verse:'Survive the pack where shadows roam.\nThen find your own way back home.'};
 export function revealFinalGround(state,x,y){
  revealCells(state.cells,x,y,!state.opened);
 }

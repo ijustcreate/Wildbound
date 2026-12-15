@@ -137,7 +137,11 @@ test('The Reedwatch cast uses the same registered gear players claim and equip',
   assert.ok(fitsSlot(item,slot),item+' fits '+slot);
  for(const item of Object.keys(REEDWATCH_GEAR))assert.equal(ITEMS[item].npcOnly,undefined);
  g.trainTest.reedwatch={wards:0,sparred:true};
- talk(g,p,'ventress','gear:'+id);
+ talk(g,p,'ventress','seek');
+ assert.equal(count(p,id),0);
+ talk(g,p,'talia','lesson');
+ for(const point of REEDWATCH_WARDS.slice(0,2)){place(p,point);assert.ok(trainInteraction(g,p));}
+ talk(g,p,'talia','earn');
  assert.equal(count(p,id),1);
  assert.ok(equip(p,p.inventory.findIndex(item=>item?.type===id)));
  assert.equal(p.equipment.chest,REEDWATCH_OUTFITS.ventress.chest);
@@ -153,4 +157,102 @@ test('The Reedwatch cast uses the same registered gear players claim and equip',
   assert.ok(equip(player,player.inventory.findIndex(item=>item?.type===blade)));
  }
  assert.deepEqual([player.equipment.hand1,player.equipment.hand2],blades);
+});
+
+import {lessons,altarDoor,dressed} from '../src/reedwatch-lessons.mjs';
+import {tickTrial,inTrial} from '../src/sister-trial.mjs';
+import {saberColors} from '../src/reedwatch-gear.mjs';
+
+test('Each lesson unlocks one piece, wearing all five opens the door, and the crystal binds once',()=>{
+ const g=expedition(),p=g.players[0],t=g.trainTest;
+ t.reedwatch={wards:3,defeated:true,complete:true,sparred:true};
+ talk(g,p,'ventress','seek');
+ p.equipment={};
+ for(const l of lessons){
+  talk(g,p,l.mentor.id,'lesson');
+  for(const point of l.steps){
+   place(p,point);assert.ok(trainInteraction(g,p),point.label);
+   if(l.mentor.id==='archer'){t.time+=4;assert.ok(trainInteraction(g,p));}
+  }
+  talk(g,p,l.mentor.id,'earn');assert.equal(count(p,l.item),1);
+ }
+ assert.equal(dressed(p),false);
+ for(const l of lessons)assert.ok(equip(p,p.inventory.findIndex(i=>i?.type===l.item)),l.item);
+ assert.ok(dressed(p));
+ talk(g,p,'daka','open');place(p,altarDoor);tickReedwatch(g,.5);
+ assert.equal(trainWorldBlocked(g,p.x,p.y,7),false);
+ assert.ok(trainWorldBlocked(g,p.x-36,p.y,7));
+ assert.match(trainPrompt(g,p),/ENTER NIGHTSISTER/);
+ assert.ok(trainInteraction(g,p));assert.ok(inTrial(g,p));
+ assert.ok(trainWorldBlocked(g,800,1400,7));assert.ok(trainWorldBlocked(g,944,1498,7));
+ for(const [i,y] of [1400,860,320].entries()){
+  place(p,{x:800,y:y+150});tickTrial(g);
+  assert.equal(g.enemies.filter(e=>e.hp>0).length,[3,4,1][i]);
+  if(i===0){
+   const reloaded=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
+   assert.ok(inTrial(reloaded,reloaded.players[0]));
+   tickTrial(reloaded);
+   assert.equal(reloaded.enemies.filter(e=>e.trialRole&&e.hp>0).length,3,'reload keeps the wave');
+  }
+  if(i<2)assert.ok(trainWorldBlocked(g,800,y-240,7));
+  else assert.deepEqual(g.enemies.find(e=>e.trialRole==='shadow').equipment,p.equipment);
+  for(let j=0;j<8;j++)g.tickCombatActors(.05);
+  for(const e of g.enemies.filter(e=>e.hp>0))damageEnemy(e,1000,'physical',{g,p,secondary:true});
+  g.tickCombatActors(.05);tickTrial(g);
+  if(i<2)assert.equal(trainWorldBlocked(g,800,y-240,7),false);
+ }
+ assert.match(npcDialogueView(g,p).text,/last word/);
+ npcDialogueAction(g,p,'forge');
+ for(const color of Object.keys(saberColors)){
+  assert.match(npcDialogueView(g,p).choices[0].label,new RegExp(color));
+  npcDialogueAction(g,p,'nextColor');
+ }
+ npcDialogueAction(g,p,'crystal:Teal');
+ assert.match(npcDialogueView(g,p).choices[0].label,/Teal/);
+ npcDialogueAction(g,p,'crystal:Red');
+ npcDialogueAction(g,p,'previousColor');
+ const pack=p.inventory;
+ p.inventory=Array(100).fill({type:'iron_sword',qty:1});
+ npcDialogueAction(g,p,'bind');assert.ok(!p.npcQuests.reedwatch.saber);
+ p.inventory=pack;
+ npcDialogueAction(g,p,'bind');npcDialogueAction(g,p,'bind');
+ assert.equal(count(p,'sister_saber_black'),1);
+ const saved=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
+ assert.ok(inTrial(saved,saved.players[0]),'reload inside the temple');
+ assert.equal(saved.players[0].npcQuests.reedwatch.saber,'sister_saber_black');
+ for(const [x,y] of [[800,1200],[730,1320],[730,1470],[800,1560]]){
+  for(let k=0;k<350&&Math.hypot(p.x-x,p.y-y)>.1;k++){
+   const factor=Math.min(1,4/Math.hypot(x-p.x,y-p.y));
+   g.moveActor(p,(x-p.x)*factor,(y-p.y)*factor);
+  }
+  assert.ok(Math.hypot(p.x-x,p.y-y)<.1,'walk back to '+x+','+y);
+ }
+ assert.ok(trainInteraction(g,p));assert.equal(inTrial(g,p),false);
+});
+
+import {hallAt,hallWidth,hallDepth,halls,axis,props,trialBlocked,causeway} from '../src/sister-layout.mjs';
+
+test('Temple footings follow the cut stone courses, prop bases and bridge rails',()=>{
+ const t={design:{activeRoom:'sister-trial-1'},reedwatch:{trials:{'sister-trial-1':{stage:3}}}};
+ for(const [i,y] of halls.entries()){
+  for(let dx=0;dx<=hallWidth(i);dx+=2){
+   const extent=hallDepth(i,dx);
+   for(const sign of [-1,1]){
+    assert.ok(hallAt(i,axis+dx,y+sign*extent));
+    assert.ok(!hallAt(i,axis+dx,y+sign*(extent+1)));
+    assert.ok(!hallAt(i,axis-dx,y+sign*extent,6));
+   }
+  }
+ }
+ for(const a of props){
+  assert.ok(trialBlocked(t,a.x,a.y,7));
+  assert.equal(trialBlocked(t,a.x,a.y-a.ry-8,7),false,a.kind+' rear approach');
+  assert.equal(trialBlocked(t,a.x,a.y+a.ry+8,7),false,a.kind+' front approach');
+ }
+ for(const y of [1130,590]){
+  for(const sign of [-1,1]){
+   assert.ok(trialBlocked(t,axis+sign*(causeway-5),y,7));
+   assert.equal(trialBlocked(t,axis+sign*(causeway-8),y,7),false);
+  }
+ }
 });

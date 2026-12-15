@@ -108,6 +108,10 @@ export function wildHomestead(design){
   const villaBoard=villa?chooseBoard(house,true):null;
   house.board=villaBoard||chooseBoard(house,false);
   if(villaBoard)house.furniture.push(boardRug(villaBoard));
+  const {x,y}=house.hearth;
+  const hearth={id:'homestead:fireplace',kind:'floo-hearth',x:x-24,y:y-36,w:48,h:37,solid:false};
+  house.furniture.push(hearth);
+  house.hearth={...house.hearth,get destroyed(){return !!hearth.destroyed;}};
   houses.set(design,house);
  }
  return house;

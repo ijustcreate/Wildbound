@@ -59,7 +59,7 @@ export function reedwatchSpawnAlternates(p){
   {x:p.x,y:south+offset},{x:p.x-64,y:south+offset},{x:p.x+64,y:south+offset},
  ]);
 }
-const footprints=[REEDWATCH_CAMP_SHELTER,REEDWATCH_BLIND,REEDWATCH_MILL,REEDWATCH_ALTAR,
+const footprints=[REEDWATCH_CAMP_SHELTER,REEDWATCH_BLIND,REEDWATCH_MILL,
  rect(13573,2306,143,12),rect(13573,2318,10,31),rect(13706,2318,10,31),
  ...REEDWATCH_TREES.map(p=>rect(p.x-8,p.y-10,16,12))];
 
@@ -83,5 +83,7 @@ export function reedwatchClearsScenery(prop){
 export function reedwatchBlocked(t,x,y,radius,height=0){
  if(!reedwatchActive(t)||!inReedwatch(x,y,35))return false;
  if(height<30&&!t.reedwatch?.complete&&contains(REEDWATCH_GATE,x,y,radius))return true;
- return height<65&&footprints.some(r=>contains(r,x,y,radius));
+ const offset=(t.reedwatch?.parting||0)*36;
+ return height<65&&(contains(REEDWATCH_ALTAR,x+offset,y,radius)||footprints.some(r=>contains(r,x,y,radius)));
+
 }

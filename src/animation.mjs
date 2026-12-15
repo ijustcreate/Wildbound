@@ -32,7 +32,7 @@ import {drawBee,drawBeeHive} from './bee-art.mjs';
 import {drawTsetse} from './tsetse-art.mjs';
 import {drawRaven} from './raven-art.mjs';
 import {drawSnowyOwl,OWL_RENDER_SCALE} from './snowy-owl-art.mjs';
-import {drawHunterPet,spiderPetRenderScale} from './hunter-pet-render.mjs';
+import {drawHunterPet,hunterPetRenderScale} from './hunter-pet-render.mjs';
 import {drawSpiderEgg} from './spider-egg-art.mjs';
 import { NIGHT_KINDS, STAMPEDE_KINDS, nightMotions, nightMotionRevisions, nightAction, nightFrame } from './night-rigs.mjs';
 import { ITEMS } from "./items.mjs";
@@ -304,7 +304,7 @@ export class Animator {
       return;
     }
     if(actor.kind==='great_owl'&&actor.owlVariant!=='parrot')size*=OWL_RENDER_SCALE;
-    if(actor.hunterPet===true)size*=spiderPetRenderScale(actor.kind);
+    if(actor.hunterPet===true)size*=hunterPetRenderScale(actor.kind);
     if(actor.kind==='river_otter'){drawOtter(ctx,actor,time,size);return;}
     if(drawRaven(ctx,actor,time,size))return;
     if(actor.kind==='anaconda'){drawAnaconda(ctx,actor,time);return;}
@@ -362,7 +362,7 @@ export class Animator {
         this.spiderFrames??=new Map();
         const model=beastMotions[nameKey],action=spiderAction(actor),clip=model.clips[action]||model.clips.idle,raw=spiderFrame(actor,time,model);
         const frame=Math.floor((clip.loop?(raw%clip.length+clip.length)%clip.length:Math.max(0,Math.min(clip.length-1,raw)))*2)/2;
-        const key=[density,nameKey,beastMotionRevisions[nameKey],facingIndex(actor.faceX,actor.faceY),action,frame,actor.kind==='baby_spider'].join(':');let surface=this.spiderFrames.get(key);
+        const key=[density,nameKey,beastMotionRevisions[nameKey],facingIndex(actor.faceX,actor.faceY),action,frame,actor.kind==='baby_spider',!!actor.denQueen].join(':');let surface=this.spiderFrames.get(key);
         if(!surface){surface=rigFrameSurface(64,density);const pen=surface.getContext('2d');rigSubject(nameKey).draw(pen,{...actor,playerFrame:frame},time,model);rememberRigFrame(this.spiderFrames,key,surface,128*128*128);}
         ctx.imageSmoothingEnabled=false;ctx.drawImage(surface,Math.round(actor.x-size*4/3),Math.round(actor.y-size*4/3),size*8/3,size*8/3);return;
       }

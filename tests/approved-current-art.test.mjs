@@ -22,3 +22,15 @@ test('All approved hairstyle drawings have finite contours in every direction',(
   for(const poly of [...data.crown,...data.front,...data.rear])for(const p of poly)assert.ok(p.every(Number.isFinite));
  }
 });
+
+test('compact hairstyles fit the cached hair tile across the sway range',()=>{
+ for(const hair of Object.keys(HAIR_STYLES))for(let d=0;d<8;d++){
+  for(const frame of [0,2,7]){
+   const data=hairDrawing(hair,d,frame,'walk',true);
+   assert.equal(data.crown.length>0,hair!=='none');
+   for(const poly of [...data.crown,...data.rear,...data.front])for(const [x,y] of poly){
+    assert.ok(Math.abs(x)<=10&&y>=-12&&y<=15,hair+' '+d+' '+x+','+y);
+   }
+  }
+ }
+});
