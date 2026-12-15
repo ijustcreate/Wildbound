@@ -128,7 +128,9 @@ test('Easter crafts trigger on interaction, animate for a bounded time, and gran
   at(hero,easterPoint(point));assert.ok(trainInteraction(game,hero));
   const view=npcDialogueView(game,hero);
   assert.equal(view.npc.name,npc.name);
-  assert.equal(view.choices.length,3);
+  assert.equal(view.choices.length,4);
+  assert.match(view.choices[2].action,/^story-/);
+  assert.equal(view.choices[3].action,'close');
   npcDialogueAction(game,hero,'choice:0');
   assert.match(npcDialogueView(game,hero).notice,/[A-Z][^.]+/);
  }
