@@ -1,3 +1,4 @@
+import {deathDirection} from './humanoid-death.mjs';
 import {actionInputLabel} from './action-prompts.mjs';
 import {drawRoomInteraction} from './interaction-prompts.mjs';
 import {meleeProfile,meleeCanHit} from './melee-geometry.mjs';
@@ -498,7 +499,8 @@ export function tickOldWells(g, dt, inputs={}) {
             const difficulty=p.hardcore?'wild':g.difficulty;
             const damage=mitigatedHit(p.blocking?e.damage/3:e.damage,stat(p,'armor'),difficulty);
             if(e.kind==='zombie')applyZombieBite(p,difficulty);
-            p.hp=Math.max(0,p.hp-damage);resolveHardcoreDeath(g,p);
+            p.hp=Math.max(0,p.hp-damage);
+    if(p.hp===0)p.deathFall=deathDirection(p,e);resolveHardcoreDeath(g,p);
             p.invuln = .7; p.hit = .2; g.onSound?.('hit', p);
           }
           if (p.hp <= 0) leaveOldWell(g, p);

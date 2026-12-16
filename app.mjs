@@ -1,3 +1,4 @@
+import {outlineWidth,setOutlineWidth} from './src/explorer-outline.mjs';
 import {reservesResurrectionButton} from './src/resurrection.mjs';
 import {getGamepads} from './src/gamepads.mjs';
 import {drawCampSleep} from './src/camp-sleep.mjs';
@@ -1810,6 +1811,8 @@ $('world-grid-toggle').checked=initialGrid.enabled;$('world-grid-style').value=i
 $('world-grid-toggle').onchange=e=>setWorldGridSettings({enabled:e.target.checked});
 $('world-grid-style').onchange=e=>setWorldGridSettings({style:e.target.value});
 $('world-grid-opacity').addEventListener('input',e=>setWorldGridSettings({opacity:Number(e.target.value)}));
+$("outline-width").value=String(outlineWidth());
+$("outline-width").onchange=e=>setOutlineWidth(Number(e.target.value));
 $("dynamic-shadows-toggle").checked=dynamicShadowsEnabled();
 $("dynamic-shadows-toggle").onchange=e=>{const enabled=setDynamicShadowsEnabled(e.target.checked);renderer?.setDynamicShadows(enabled);};
 $("sound-toggle").checked = soundEnabled;

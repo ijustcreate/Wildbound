@@ -1,3 +1,4 @@
+import {fitChartWalk} from './chart-explorer.mjs';
 import {solveTwoBone} from './ik.mjs';
 
 const plus=(a,b)=>a.map((v,i)=>v+b[i]);
@@ -47,12 +48,28 @@ export function refineClips(rig,rest){
     key.joints=write(p,key.frame).joints;
   }
 
-  for(const gait of ['walk','run'])for(const key of rig.clips[gait].keys){
+  fitChartWalk(rig,rest);
+  // Each foot travels in one sagittal plane. Keep the donor's stride and lift.
+  for(const key of rig.clips.run.keys){
+    const p=read(key);
     for(const side of ['L','R']){
-      const out=side==='L'?-1:1;
-      key.joints['knee'+side][0]+=.42*out;
-      for(const part of ['foot','toe'])key.joints[part+side][0]+=.55*out;
+      const hip='hip'+side,foot='foot'+side;
+      const track=rest[hip][0]+(side==='L'?-.33:.33);
+      p[foot][0]=p['toe'+side][0]=track;
+      p['knee'+side][0]=(p[hip][0]+track)*.5;
     }
+    key.joints=write(p,key.frame).joints;
+  }
+
+  // Keep the sleeve seated on the rotating rib cage during the slash.
+  for(const key of rig.clips.slash.keys){
+    const p=read(key),socket=mix(p.neck,p.chest,.22);
+    for(const side of ['L','R']){
+      const delta=minus(socket,p['shoulder'+side]);
+      const shift=scale(delta,Math.max(0,1-4.42/length(delta)));
+      for(const id of ['shoulder','elbow','hand'])p[id+side]=plus(p[id+side],shift);
+    }
+    key.joints=write(p,key.frame).joints;
   }
 
   // Side sleeper. The right arm forms a pillow, left hand rests at the chin.
@@ -80,8 +97,7 @@ export function refineClips(rig,rest){
   });
   const punch=rig.clips.punch,guard=read(punch.keys[0]);
   const upper=bone('shoulderR','elbowR'),lower=bone('elbowR','handR');
-  punch.keys=punch.keys.map((key,index)=>{
-    const f=Math.round(index*9/Math.max(1,punch.keys.length-1));
+  punch.keys=punch.keys.map((key,f)=>{
     const p=read(key);
     // Keep the lead and trailing feet planted while the trunk rotates above them.
     const shift=[0,-.45,-.85,.1,1.3,1.55,1.15,.5,0,0][f];
@@ -99,7 +115,7 @@ export function refineClips(rig,rest){
     const foreDir=unit(mix(unit(minus(p.handR,p.elbowR)),axis,amount));
     p.elbowR=plus(s,scale(upperDir,upper));
     p.handR=plus(p.elbowR,scale(foreDir,lower));
-    return write(p,key.frame);
+    return write(p,f);
   });
   punch.bootRoll=punch.keys.map(()=>({footL:0,footR:0}));
 

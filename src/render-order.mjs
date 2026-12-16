@@ -52,6 +52,70 @@ export function paintLayers(queue, model, direction, context, joints, posedDepth
     const index=indices.length?(behind?Math.min(...indices):Math.max(...indices)+1):sorted.length;
     sorted.splice(index,0,part);
   }
+  // The fitted robe is drawn with the coat. Keep its continuous back
+  // panel above the seat and both thighs even when a raised knee
+  // wins the depth sort or a studio order places a leg last.
+  const panel=sorted.find(part=>part.robePanel);
+  if(panel&&direction>=3&&direction<=5){
+    for(const leg of sorted.filter(part=>/^(Leg [LR]|Trouser seat)$/.test(part.id))){
+      if(sorted.indexOf(leg)>sorted.indexOf(panel)){
+        sorted.splice(sorted.indexOf(leg),1);
+        sorted.splice(sorted.indexOf(panel),0,leg);
+      }
+    }
+  }
+  // A cloak wraps the legs from behind. The rear view exposes the
+  // outside fabric, with the yoke and nape resting on top of it.
+  const cape=sorted.find(p=>p.id==='Cape'&&p.fittedCape);
+  if(cape){
+    const back=direction>=3&&direction<=5;
+    const move=(part,index)=>{
+      const from=sorted.indexOf(part);
+      sorted.splice(from,1);sorted.splice(index-(from<index?1:0),0,part);
+    };
+    const base=sorted.flatMap((p,i)=>/^(Leg [LR]|Trouser seat|Body and pelvis)$/.test(p.id)?[i]:[]);
+    // A cape hangs outside the sleeves. A swinging wrist must not
+    // pull a whole sleeve through the back panel. Keep the camera-side
+    // arm free in oblique views, using its shoulder as the depth anchor.
+    const nearSleeve=[];
+    if(back)sorted.forEach((part,i)=>{
+      const side=/^(?:Upper arm|Arm|Forearm) ([LR])$/.exec(part.id)?.[1];
+      if(!side)return;
+      const shoulder=joints?.['shoulder'+side];
+      const other=joints?.['shoulder'+(side==='L'?'R':'L')];
+      if(direction===4||shoulder?.depth<=other?.depth)base.push(i);
+      else if(shoulder&&other)nearSleeve.push(part);
+    });
+    if(base.length)move(cape,back?Math.max(...base)+1:Math.min(...base));
+    const yoke=sorted.find(p=>p.id==='Cape yoke');
+    if(back&&yoke)move(yoke,sorted.indexOf(cape)+1);
+    // Moving the cloth past a late far wrist can also bury the near
+    // sleeve. Restore its segments in their original relative order.
+    const anchor=yoke||cape;
+    for(const part of nearSleeve.reverse()){
+      if(sorted.indexOf(part)<sorted.indexOf(anchor))move(part,sorted.indexOf(anchor)+1);
+    }
+    if(!cape.highCollar&&(back||direction===2||direction===6)){
+      for(const id of ['Hair / nape and accessory','Head shape','Head and headwear']){
+        const part=sorted.find(p=>p.id===id);
+        if(part)move(part,sorted.length);
+      }
+    }
+  }
+  const scarf=sorted.find(part=>part.id==='Fitted scarf');
+  if(scarf){
+    sorted.splice(sorted.indexOf(scarf),1);
+    const top=Math.max(...sorted.map((part,i)=>['Cape','Cape yoke','Body and pelvis'].includes(part.id)?i:-1));
+    sorted.splice(top+1,0,scarf);
+    // Place the head over the knot. Keep the raised collar outside the
+    // nape when seen from behind.
+    const above=['Head shape','Head and headwear'];
+    if(direction>=3&&direction<=5)above.push('Raised collar');
+    for(const id of above){
+      const i=sorted.findIndex(p=>p.id===id);
+      if(i>=0)sorted.push(...sorted.splice(i,1));
+    }
+  }
   const finalOrder=sorted.map(p=>p.id);
   const views=layers.get(model)||{}; views[direction]=finalOrder; layers.set(model,views);
   onOrder?.(finalOrder);
@@ -101,6 +165,7 @@ export function paintLayers(queue, model, direction, context, joints, posedDepth
       if(humanoidBaseFit)sprite.humanoidBaseFit=true;
       captured.push({id:part.id,bone,bones,sprite});
     } else paint();
+    context?.__assembledLayer?.(part.id,joints);
   });
   if(captured.length){const views=captures.get(model)||{};views[direction]=captured;captures.set(model,views);}
 }

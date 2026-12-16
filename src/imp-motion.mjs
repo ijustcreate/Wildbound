@@ -1,3 +1,4 @@
+import {paintImp} from './ember-imp-art.mjs';
 import {defaultSuccubusMotion} from './succubus-motion.mjs';
 import {drawPlayer,validateMotion,upgradePlayerMotion} from './player-motion.mjs';
 import {drawImpWindupEmber} from './imp-fire-art.mjs';
@@ -21,7 +22,7 @@ export function impVisualActor(actor){
  }return a;
 }
 export function drawImp(c,actor,time,model=impMotion,pose=null){
- const a=impVisualActor(actor),p=drawPlayer(c,a,time,model,pose);
+ const a=impVisualActor(actor),p=actor.rigOverride||Object.keys(model.boneSprites||{}).length?drawPlayer(c,a,time,model,pose):paintImp(c,a,time,model,pose);
  if(actor.impWindup>0&&actor.hp>0&&!(actor.frozen>0))drawImpWindupEmber(c,p.handR.x,p.handR.y-2,1-actor.impWindup/(actor.impWindupDuration||.9),actor.id||0);
  return p;
 }

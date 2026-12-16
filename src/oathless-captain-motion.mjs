@@ -449,7 +449,7 @@ export function drawOathlessCaptain(
     },
     p.head.depth + 7,
   );
-  const handsVisible = ![
+  const handsVisible = !a.ragdollPose && ![
     "salute",
     "talk",
     "kneel",

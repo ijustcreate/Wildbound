@@ -1,6 +1,6 @@
 // Half-unit silhouette drawings: S, SW, W, NW, N. Only symmetric cuts mirror.
 // Locks and tails are separate head-bound pieces, never baked character frames.
-export const NATIVE_HAIR_REVISION=11;
+export const NATIVE_HAIR_REVISION=12;
 const v=(...views)=>views;
 export const HAIR_CONTOURS={
  crop:v(
@@ -114,7 +114,9 @@ for(const [cut,[base,width,lift,length]] of Object.entries(harborCuts)){
 const translate=(p,x,y)=>p.map(([a,b])=>[a+x,b+y]);
 const tail=[[-1,-1],[1,-1],[2,1],[2,5],[1,8],[-1,10],[-2,8],[-1,4],[-2,1]];
 const braid=[[-1,-1],[1,-1],[1.5,2],[1,4],[1.5,6],[.5,9],[1,11],[0,12],[-1,10],[-.5,7],[-1.5,5],[-1,2]];
-const anchorBack=[[0,-1],[3,-1],[4,-1],[2,0],[0,0],[-2,0],[-4,-1],[-3,-1]];
+const anchorBack=[[0,-1],[4.25,-1],[5.25,-1.3],[3.4,-1],[0,-.6],[-3.4,-1],[-5.25,-1.3],[-4.25,-1]];
+const tieRight=[[4.9,-1.6],[4.85,-1.4],[2.45,-1.35],[-1.9,-1.2],[-4.1,-1],[-4.7,-1.3],[-4.6,-1.5],[-2.3,-1.8]];
+const tieLeft=tieRight.map((_,d)=>{const [x,y]=tieRight[(8-d)%8];return [-x,y]});
 const anchorRight=[[5,-1],[4,0],[1,.5],[-2,0],[-4,-1],[-3.5,-2.5],[-1,-3],[2,-3]];
 const anchorLeft=[[-5,-1],[-2,-3],[1,-3],[3.5,-2.5],[4,-1],[2,0],[-1,.5],[-4,0]];
 // Compact character crown, fringe and nape sit on separate anchors, so lifting
@@ -170,8 +172,37 @@ function fitExplorerDrawing(style,d,drawing){
   const nape=y>0?(coverBack.has(style)?y*fall:y*(back?.9:fall)):y;
   return [x*widthAt(y)+away*top*.24,nape-lift*top-(back?0:fringe*hairline)];
  };
- const ends=([x,y])=>[x*width,y*fall-.68];
+ // Ease the crown into the temples instead of scaling the whole
+ // silhouette. Long ends sweep behind the jaw as the head turns.
+ const ends=([x,y])=>{
+  const drop=Math.max(0,Math.min(1,y/9));
+  return [x*width+away*drop*(profile?.94:.5),y*fall-.56];
+ };
  const crown=drawing.crown.map(points=>points.map(cap));
+ const tied=['ponytail','sideponytail','braids','twinbraids','netmaker_plait','orchard_braid'].includes(style);
+ const textured=['curls','afro','fiddler_curls'].includes(style);
+ if(style!=='mohawk'){
+  for(const side of [-1,1]){
+   if(!back&&d!==0&&side!==away)continue;
+   const bottom=tied?1.35:coverBack.has(style)?2.1:style==='undercut'?-1.4:.35;
+   const out=profile?6.12:5.62;
+   crown.push([[3.3,-5],[out-.6,-4],[out,-2],[out-.22,bottom],[out-1,bottom-.8],[out-1.5,bottom-.55],[3.8,-2.2]].map(([x,y])=>[side*x,y]));
+  }
+  if(back&&!coverBack.has(style)&&style!=='undercut'){
+   crown.push([[-4,-2],[-3,2.25],[-2,2],[-1,3.25],[0,2.75],[1.5,3.5],[2,2.25],[3.5,2],[4,-3]]);
+  }
+  if(textured)for(const s of [-1,1]){
+   const outer=style==='afro'?7.2:6.1;
+   crown.push([[outer-1.7,-6],[outer,-5.5],[outer+.5,-4.5],[outer,-3.5],[outer+.36,-2.5],[outer-.6,-1.75],[outer-1.4,-2]].map(([x,y])=>[x*s,y]));
+  }
+ }else if(profile){
+  crown.push([[-4,-5],[-2,-8],[-1,-7],[1,-9],[2,-7],[4,-7.5],[5.5,-4],[3,-5],[1,-5.5]].map(([x,y])=>[away*x,y]));
+ }
+ if(tied)for(const {x,y,type,front} of drawing.details){
+   if(type!=='tie'||!front&&!back&&!profile)continue;
+   const [u,v]=ends([x,y]),rootX=u*.76;
+   crown.push([[rootX-1.35,-3.7],[rootX+1.35,-3.7],[u+1.2,v+1],[u-1.15,v+1]]);
+ }
  const sign=d>4?-1:1;
  if(!back&&forelocks[style]){
   const shift=profile?-2.25:d===0?0:-1.45;
@@ -252,7 +283,7 @@ export function hairDrawing(style,d,frame=0,action='idle',compact=false){
  const rear=[],front=[],details=[],back=d>=3&&d<=5;
  const sway=['idle','sleep','death'].includes(action)?0:Math.round(Math.sin(frame*.7)*2)/2;
  const addTail=(anchor,shape,near=false)=>{
-  const [x,y]=anchor,points=shape.map(([a,b])=>[x+a+sway*Math.max(0,b)/12,y+b]);(near?front:rear).push(points);
+  const [x,y]=anchor,points=shape.map(([a,b])=>[x+a+sway*Math.max(0,b)/12+(compact?Math.sin(d*Math.PI/4)*Math.min(1,Math.max(0,b/6)):0),y+b]);(near?front:rear).push(points);
   details.push({type:'tie',x,y:y+.5,front:near});
   if(shape===braid)details.push({type:'braid',x,y:y+3,front:near});
  };
@@ -278,7 +309,12 @@ export function hairDrawing(style,d,frame=0,action='idle',compact=false){
  }
  if(style==='ponytail')addTail(anchorBack[d],compact?
   [[-1,-1],[1,-1],[2.5,.5],[2.75,3],[2,5],[2.25,7],[1.5,9],[0,10.5],[.25,8.5],[-1,9.5],[-2,7],[-1.25,4],[-2,2]]:tail);
- if(style==='braids'){
+ if(compact&&['braids','twinbraids','sideponytail'].includes(style)){
+  const single=style==='sideponytail',shape=single?tail:braid;
+  const shift=style==='braids'?-.6:.08;
+  if(!single)addTail([tieLeft[d][0]-shift,tieLeft[d][1]],shape,d===0||d>=6);
+  addTail([tieRight[d][0]+shift,tieRight[d][1]],shape,d<=2);
+ }else if(style==='braids'){
   addTail(anchorBack[d],braid);
   // Classic braids frame the cheeks more closely than twin pigtails; keep the
   // back weave centered and let the near locks remain visible from the front.
@@ -287,17 +323,20 @@ export function hairDrawing(style,d,frame=0,action='idle',compact=false){
   if([0,6,7].includes(d))addTail(leftBraid,braid,true);
   if([0,1,2].includes(d))addTail(rightBraid,braid,true);
  }
- if(style==='twinbraids'){addTail(anchorLeft[d],braid,d===0||d===6||d===7);addTail(anchorRight[d],braid,d===0||d===1||d===2);}
- if(style==='sideponytail')addTail(anchorRight[d],tail,d===0||d===1||d===2);
+ if(!compact&&style==='twinbraids'){addTail(anchorLeft[d],braid,d===0||d===6||d===7);addTail(anchorRight[d],braid,d===0||d===1||d===2);}
+ if(!compact&&style==='sideponytail')addTail(anchorRight[d],tail,d===0||d===1||d===2);
  if(style==='topknot'){
-  const a=[0,-6.5],bun=compact?
-   [[-1.5,-.5],[-2.5,-2],[-2,-3.25],[-.5,-4],[1,-3.75],[2.25,-2.75],[2,-1.5],[1,-.5],[0,0]]:
+  const a=[0,compact?-5.9:-6.5],bun=compact?
+   [[-1.5,-.5],[-2.7,-1.4],[-2.5,-2.65],[-1.2,-3.5],[1,-3.5],[2.5,-2.6],[2.6,-1.3],[1.25,-.45],[0,0]]:
    [[-2,-1],[-2.5,-3],[-1.5,-4],[1,-4],[2.5,-3],[2,-1],[0,0]];
-  crown=[crown,[[-1.5,-8],[1.5,-8],[1.5,-5],[-1.5,-5]],translate(bun,...a)];details.push({type:'tie',x:0,y:-6.5});
+  crown=[crown,[[-1.5,-8],[1.5,-8],[1.5,-5],[-1.5,-5]],translate(bun,...a)];details.push({type:'tie',x:0,y:a[1]});
  }
  if(['long','waves','locs'].includes(style)&&!back){
   // The rear curtain sits behind shoulders; the main contour contains face-side locks.
-  rear.push([[-4,-2],[4,-2],[5.5,6+sway],[4,10+sway],[-4,10-sway],[-5.5,6-sway]]);
+  if(compact&&d!==0){
+   const side=d>4?-1:1;
+   rear.push([[1,-3],[5,-3],[6.25,1],[6.75,6+sway],[5,9.5+sway],[3.8,8],[2,9-sway],[1,5]].map(([x,y])=>[side*x,y]));
+  }else rear.push([[-4,-2],[4,-2],[5.5,6+sway],[4,10+sway],[-4,10-sway],[-5.5,6-sway]]);
  }
  const drawing={crown:Array.isArray(crown[0]?.[0])?crown:[crown],rear,front,details};
  return compact?fitExplorerDrawing(style,d,drawing):drawing;

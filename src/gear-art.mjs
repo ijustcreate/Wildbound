@@ -97,6 +97,11 @@ export function fittedGear(c, id, anchor, direction, side, dye) {
     r(-2,2,5,2,p.ink);r(-1,2,3,1,p.leather);r(-1,3,3,1,p.trim);
     if(c.__humanoidDetail)r(-1,2,2,.5,p.light);
     if(!rear){r(thumb<0?-2:1,0,2,2,p.dark);r(thumb<0?-2:2,0,1,1,p.light);}
+    if(!rear){
+      r(-1,-3,3,1,p.trim);
+      r(-1,-2,1,1,p.shine);
+      r(1,-2,1,1,p.light);
+    }
     if(def.style==='wraps'){r(-1,-2,3,1,p.light);r(-1,0,3,1,p.light);}
     if(def.style==='gauntlets'||def.style==='sun'){r(-1,-2,3,1,p.light);r(-1,0,3,1,p.shine);}
     if(def.style==='arcanist'){r(-1,-2,3,1,'#8fe0d7');r(-1,0,3,1,'#4baeb2');r(0,-3,1,1,'#d9e7bb');}
@@ -138,6 +143,8 @@ export function fittedGear(c, id, anchor, direction, side, dye) {
       const y=top+i;r(-half,y,half*2+1,1,p.ink);
       if(half>1){r(-half+1,y,half*2-1,1,rear?p.dark:p.base);r(-half+1,y,Math.max(1,half-1),1,p.light);}
     });
+    r(-1,profile?0:1,3,1,p.trim);
+    r(-1,-2,1,1,p.shine);
     if(rear)r(0,-1,1,3,p.leather);
     else r(-1,-1,2,2,p.shine);
     if(def.style==='leaf') {r(1,0,2,2,p.dark);r(1,0,1,1,p.light);}

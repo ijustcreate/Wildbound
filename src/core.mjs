@@ -1,3 +1,4 @@
+import {deathDirection} from './humanoid-death.mjs';
 import {onCourt} from './maple-court.mjs';
 import {startDig,tickDig} from './digging.mjs';
 import {tickPartyResurrections} from './resurrection.mjs';
@@ -1043,6 +1044,7 @@ export class Game {
     const healthBefore=p.hp;
     p.hp=Math.max(0,p.hp-amount);
     const healthLost=healthBefore-p.hp;
+    if(p.hp===0)p.deathFall=deathDirection(p,source);
     if(p.hp===0&&scoobyCaseKnockout(this,p))return charge?'hit':undefined;
     if(p.hp===0&&hogwartsDuelKnockout(this,p))return charge?'hit':undefined;
     if(p.hp===0&&inDiagonArena(this)&&arenaKnockout(this,p,source))return charge?'hit':undefined;
@@ -1738,6 +1740,7 @@ export class Game {
       if(p.swordDash&&(p.hp<=0||p.ui||p.room||p.consumeInput||p.stun||p.frozen||p.sleeping||p.swimming||p.dashTime||!p.swordStrike||p.swordDash.hand1!==p.equipment.hand1||p.swordDash.hand2!==p.equipment.hand2)){
         delete p.swordDash;delete p.swordStrike;delete p.swordFacing;p.charge=0;p.swordChargeAim=false;
       }
+      if(p.hp>0&&p.deathFall)delete p.deathFall;
       p.deathTime=p.hp<=0?(p.deathTime||0)+dt:0;p.getUpTime=Math.max(0,(p.getUpTime||0)-dt);
       p.sleeping = Math.max(0, (p.sleeping || 0) - dt);
       p.interactAnimation=Math.max(0,(p.interactAnimation||0)-dt);p.reviveAnimation=Math.max(0,(p.reviveAnimation||0)-dt);

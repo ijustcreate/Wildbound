@@ -1,3 +1,4 @@
+import {deathDirection} from './humanoid-death.mjs';
 import {actionInputLabel} from './action-prompts.mjs';
 import {drawRoomInteraction} from './interaction-prompts.mjs';
 import {drawResurrectionPrompt} from './resurrection-presentation.mjs';
@@ -216,7 +217,8 @@ function hurtInCrypt(g, d, p, amount, source) {
   amount=mitigatedHit(amount,stat(p,'armor'),difficulty);
   if(source.kind==='zombie')applyZombieBite(p,difficulty);
   const before = p.hp;
-  p.hp = Math.max(0, p.hp - amount); p.invuln = .75; p.hit = .2;
+  p.hp = Math.max(0, p.hp - amount);
+    if(p.hp===0)p.deathFall=deathDirection(p,source); p.invuln = .75; p.hit = .2;
   resolveHardcoreDeath(g,p);
   if (!p.hp && p.field?.skills?.second_wind && !p.secondWindUsed) {
     p.hp = Math.min(p.maxHp, 35); p.secondWindUsed = true; p.invuln = 2;

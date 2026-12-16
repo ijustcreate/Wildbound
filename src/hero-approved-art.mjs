@@ -111,7 +111,7 @@ export function drawNativeHair(c,h,look,d,frame=0,action='idle',pass='front'){
  const plait=['braids','twinbraids','orchard_braid','netmaker_plait'].includes(look.hair);
  const locks=compact?(pass==='front'?[...drawing.front,...(back?drawing.rear:[])]:drawing.rear):[];
  const isLock=(x,y)=>locks.some(points=>contains(points,x,y));
- for(let y=-12;y<15;y+=.5)for(let x=-10;x<10;x+=.5){
+ for(let y=-14;y<15;y+=.5)for(let x=-11;x<11;x+=.5){
   if(!inside(x+.25,y+.25))continue;
   const edge=[[-.5,0],[.5,0],[0,-.5],[0,.5]].some(([dx,dy])=>!inside(x+.25+dx,y+.25+dy));
   if(compact){
@@ -123,7 +123,7 @@ export function drawNativeHair(c,h,look,d,frame=0,action='idle',pass='front'){
     else if(plait){
      const left=!isLock(x-1.25,y+.25);
      const step=((y*2+(left?0:2))%6+6)%6;
-     tone=[1,2,3,2,1,0][step];
+     tone=[1,2,3,3,2,1][step];
     }else{
      const lit=!isLock(x-1.25,y+.25);
      tone=lit?(y>1&&y<4?3:2):1;
@@ -140,6 +140,8 @@ export function drawNativeHair(c,h,look,d,frame=0,action='idle',pass='front'){
  for(const detail of drawing.details)if(pass==='rear'?!back&&!detail.front:back||detail.front){
   if(compact&&detail.type==='braid')continue;
   if(compact&&detail.type==='tie'){
+   if(!inside(detail.x,detail.y))continue;
+   r(detail.x-1.25,detail.y-.5,2.5,1.5,colors[0]);
    r(detail.x-1,detail.y,2,.5,'#a26232');
    r(detail.x-.5,detail.y,1,.5,'#f1c770');
    continue;

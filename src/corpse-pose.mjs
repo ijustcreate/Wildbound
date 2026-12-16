@@ -1,3 +1,4 @@
+import {articulated,deathPose} from './humanoid-death.mjs';
 const CLEANUP_START = .75;
 const CLEANUP_DURATION = .55;
 
@@ -59,7 +60,10 @@ export function drawCorpse(ctx,actor,model,contact,size,draw){
  ctx.save();ctx.globalAlpha*=1-fade;
  ctx.translate(contact.x,contact.y);
  const pose=corpsePose(actor,model);
- if(model?.type==='boar')Object.assign(pose,{faceX:actor.faceX,faceY:actor.faceY,playerFrame:undefined,poseTime:undefined});
+ if(articulated(model)){
+  pose.faceX=actor.faceX||0;pose.faceY=actor.faceY??1;
+  pose.ragdollPose=deathPose(actor,model);
+ }else if(model?.type==='boar')Object.assign(pose,{faceX:actor.faceX,faceY:actor.faceY,playerFrame:undefined,poseTime:undefined});
  else ctx.scale(1.08,.38);
  draw(pose,0,size);ctx.restore();
 }

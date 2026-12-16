@@ -1,3 +1,4 @@
+import {legDetails,robePanels} from './explorer-kit-art.mjs';
 import {baldSkull,baldEars,baldFeatures,baldEyeBounds} from './explorer-bald-head.mjs';
 import {drawFaceAccessories} from './face-accessories.mjs';
 import {paintExplorerEye} from './explorer-eye.mjs';
@@ -69,7 +70,7 @@ function extend(a,b,before=0,after=0){
 
 export function drawTurnaroundTorso(c,p,d,skin,{coat,tailored,shirtWidth=1,sleeping,breath=0,torsoDepthScale=1,profileChest=1,minChestSpan=0},visualDirection=d){
   const rear=d>=3&&d<=5,profile=d===2||d===6;
-  const yaw=Math.sin(visualDirection*Math.PI/4),frame=axis(p.chest,p.pelvis);
+  robePanels(c,p,d); const yaw=Math.sin(visualDirection*Math.PI/4),frame=axis(p.chest,p.pelvis);
   const shoulderDX=p.shoulderR.x-p.shoulderL.x,shoulderDY=p.shoulderR.y-p.shoulderL.y;
   const shoulderWidth=shoulderDX*frame.uy-shoulderDY*frame.ux;
   const contourWidth=Math.hypot(shoulderWidth,6.4*EXPLORER_BODY_WIDTH*yaw*torsoDepthScale)+.76*EXPLORER_BODY_WIDTH;
@@ -113,6 +114,9 @@ export function drawTurnaroundTorso(c,p,d,skin,{coat,tailored,shirtWidth=1,sleep
   }
   if(tailored){
     // Narrow the waist relative to the shoulder line and overlap the hip sockets.
+    // A separate cloth edge leaves the leather belt and buckle intact.
+    // The unlined atlas carries a near-body green for the shader to shade.
+    palette.m=c.__unlined?'#66744f':(coat.body.toLowerCase()==='#66744e'?'#354528':mixGearColor(coat.body,'#13200e',.58));
     palette.n=tones.shadow;
     palette.g='#dbaf65';
     palette.h='#ffda8b';
@@ -179,9 +183,17 @@ export function drawTurnaroundArm(c,p,side,skin,part,{sleeves,tailored,armWidthS
   const palette={...clothRamp(sleeves,near),l:near?mixGearColor(sleeves.body,sleeves.light,.43):sleeves.body};
   if(c.__unlined)palette.k=palette.b;
   const inward=(p.chest.x-shoulder.x)*(elbow.y-shoulder.y)-(p.chest.y-shoulder.y)*(elbow.x-shoulder.x);
-  if(part!=='lower')paintExplorerPart(c,tailored?'shoulderCap':'sleeve',palette,...extend(shoulder,elbow,tailored?1.05:.72,.43),(tailored?2.42:2.98)*width,inward<0);
+  if(part!=='lower'){
+    // A small octagonal fabric insert stays beneath both pieces on tight
+    // folds. It belongs to the upper sleeve so the hand can cross the body.
+    const x=Math.round(elbow.x*2)/2,y=Math.round(elbow.y*2)/2;
+    c.fillStyle=palette.s;
+    c.fillRect(x-1.5,y-1,3,2);
+    c.fillRect(x-1,y-1.5,2,3);
+  }
+  if(part!=='lower')paintExplorerPart(c,tailored?'shoulderCap':'sleeve',palette,...extend(shoulder,elbow,tailored?1.05:.72,.88),(tailored?2.42:2.98)*width,inward<0);
   if(part!=='upper'){
-    paintExplorerPart(c,'cuff',palette,...extend(elbow,hand,armWidthScale>1?.78:.38,armWidthScale>1?.62:.18),2.8*width,inward<0);
+    paintExplorerPart(c,'cuff',palette,...extend(elbow,hand,armWidthScale>1?1.12:.85,armWidthScale>1?.62:.18),2.8*width,inward<0);
     const t=explorerSkin(skin),palm={
       k:mixGearColor(t.ink,t.shadow,.23),s:t.shadow,
       b:near?mixGearColor(t.base,t.light,.18):mixGearColor(t.shadow,t.base,.64),l:near?t.light:t.base,
@@ -208,6 +220,7 @@ function paintFittedLeg(c,hip,knee,foot,width,colors,mirror,facing){
   const turn=thigh.x*shin.y-thigh.y*shin.x;
   const bend=Math.min(1,Math.max(0,1-thigh.x*shin.x-thigh.y*shin.y));
   const radius=(1.79+.10*bend)*width;
+  const detail=legDetails(c.__pants??c.__kit,!mirror),shoe=legDetails(c.__boots??c.__kit,!mirror);
   const pixel=(x,y)=>{
     const dx=x-knee.x,dy=y-knee.y;
     const up=-dx*thigh.x-dy*thigh.y,down=dx*shin.x+dy*shin.y;
@@ -224,6 +237,8 @@ function paintFittedLeg(c,hip,knee,foot,width,colors,mirror,facing){
     if(edge<0)return null;
     const side=(upper>lower?u:v)*(mirror?-1:1);
     if(!c.__unlined&&edge<.68&&high<.85&&low<.97)return colors.k;
+    const accent=upper>lower?detail:shoe;
+    if(accent){const fill=accent(u,v,high,low,r,rear,profile,upper>lower);if(fill)return fill;}
     if(edge<1.22&&side<0)return colors.s;
     if(high>.85)return high>.96?colors.s:colors.b;
     if(bend>.13&&up>.5&&down>.5&&r>radius*.46)return colors.s;
@@ -442,10 +457,10 @@ function paintTurnaroundEars(c,p,d,skin,visible,face,unlined){
     if(!visible(id))continue;
     const ear=p[id],sign=(side==='L'?-1:1)*(d>=3&&d<=5?-1:1);
     const fromCenter=ear.x-p.head.x,back=d>=3&&d<=5,front=d===0;
-    const inset=d===4?-.48:front?-.18:0;
+    const inset=d===4?.38:front?.63:0;
     const x=ear.x+[0,.28,1.7,.42,0,-.42,-1.7,-.28][d]-Math.sign(fromCenter)*inset;
     const profile=d===2||d===6;
-    const y=ear.y+(back?-.08:front?.42:profile?.4:-.55);
+    const y=ear.y+(back?-.16:front?-.14:profile?.4:-.55);
     const at=(dx,dy)=>[x+dx*sign,y+dy];
     if(face==='elf'){
       cut(c,[at(-.73,-.6),at(.59,-.7),at(2.38,-1.58),at(1.78,.31),at(.83,1.04),at(-.52,1.02)],tones.ink);

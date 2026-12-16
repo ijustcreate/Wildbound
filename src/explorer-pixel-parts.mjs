@@ -1,3 +1,4 @@
+import {clothTile} from './explorer-kit-art.mjs';
 // Indexed artwork in half-unit rows. A dot lets the adjoining part show
 // through. The top row of a sleeve or thigh overlaps its supporting joint.
 const layouts={
@@ -9,7 +10,7 @@ const layouts={
     '.ksbbbbbbbbbbssk','.ksbbbbbbbbbbssk','.ksbbbbbbbbbbssk',
     '.ksbbbbbbbbbsssk','.ksbbbbbbssssddk','.kdghgbsssddttdk',
     '.kdgdgdtttdtdddk','.kdgggddddddsssk','.kssbbbbbbbbssk.',
-    '..ksbbbbbbsssk..','...kkssssskkk...',
+    '..ksbbbbbbsssk..','...mmmmmmmmmm...',
   ],
   fieldTurnBack:[
     '.....bbqqqbb....','...sbbbbsbbbbs..','..ksbllllbbbbbk.',
@@ -18,7 +19,7 @@ const layouts={
     'kssbbbbbbbbbbbsk','kssbbbbbbbbbbbsk','kssbbbbbbbbbbbsk',
     'kssbbbbbbbbbbssk','kddsssbbbbbbsssk','kdttddssssssssdk',
     'kdddtdtttdttttdk','ksssdddddddddddk','.kssbbbbbbbbssk.',
-    '..kssbbbbbbbbk..','...kkkssssskk...',
+    '..kssbbbbbbbbk..','...mmmmmmmmmm...',
   ],
   bootTurn:[
     '........kkkkkkk.','........ksbbbsk.','......kkssbbbsk.',
@@ -54,7 +55,7 @@ const layouts={
     '.kdddddggggdddddk.',
     '.kssbbbbbbsbbbssk.',
     '..kssbbbbbbbbbsk..',
-    '...kksssssssskk...',
+    '...mmmmmmmmmmmm...',
   ],
   fieldBack:[
     '.....bbqqqqbb.....',
@@ -78,16 +79,16 @@ const layouts={
     '.kddddddddddddddk.',
     '.kssbbbbbbbbbbssk.',
     '..kssbbbbbbbbbsk..',
-    '...kkkkkkkkkkkk...',
+    '...mmmmmmmmmmmm...',
   ],
   fieldSide:[
     '...bqnnqbs...','..kblbbbsqk..','.kbllbbbsssk.',
-    'kbbllbbbbsssk','kblbbbbbbsssk','ksbbbbbbbsssk',
-    'ksbbbbbbbsssk','.ksbbbbbbssk.','.ksbbbbbbssk.',
+    'kbbllbbbbssk.','kblbbbbbbssk.','ksbbbbbbbssk.',
+    'ksbbbbbbbssk.','.ksbbbbbbssk.','.ksbbbbbbssk.',
     '.ksbbbbbbssk.','.ksbbbbbbssk.','.ksbbbbbbssk.',
     '.ksbbbbbbssk.','.ksbbbbbbssk.','.kdsssssssdk.',
     '.kdtttdtttdk.','.kdddddddddk.','.ksbbbbbbssk.',
-    '..kssbbbssk..','...kkkkkkk...',
+    '..kssbbbssk..','...mmmmmmm...',
   ],
   shoulderCap:[
     '...kkkk...', '.kkllllss.', 'ksbllllbbs','ksbbllbbbs',
@@ -348,12 +349,15 @@ function paintRows(c,rows,palette){
 }
 
 export function paintExplorerPart(c,layout,palette,a,b,width,flip=false){
-  const rows=layouts[layout],columns=rows[0].length;
+  let rows; [rows,palette,width]=clothTile(c,layout,layouts[layout],palette,width,flip);const columns=rows[0].length;
   const dx=b.x-a.x,dy=b.y-a.y;
   // Small angles on dangling limbs stay on the horizontal pixel rows. Ease
   // into rotation as the bend grows so the artwork does not snap in motion.
   const angle=Math.atan2(dx,dy);
-  const bend=dy>0?Math.min(1,Math.max(0,(Math.abs(angle)-.16)/.20)):1;
+  // Both sleeve pieces must follow the same elbow. Flattening their
+  // angles independently shifts the two ends to opposite sides of it.
+  const articulated=layout==='shoulderCap'||layout==='sleeve'||layout==='cuff'||layout==='palm';
+  const bend=!articulated&&dy>0?Math.min(1,Math.max(0,(Math.abs(angle)-.16)/.20)):1;
   const center=snap(a.x+dx*.45*(1-bend));
   const height=Math.max(.5,snap(dy*(1-bend)+Math.hypot(dx,dy)*bend));
   const extent=Math.max(.5,snap(width));

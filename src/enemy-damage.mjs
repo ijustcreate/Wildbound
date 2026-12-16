@@ -68,7 +68,14 @@ export function damageEnemy(target,amount,type='physical',context){
       const source=context?.p||context?.shot;target.state='flee';target.timer=0;target.calmPlacement=false;
       target.fleeTime=Math.max(target.fleeTime||0,3.2);target.fleeFromX=source?.x??target.x-(target.faceX||0)*32;target.fleeFromY=source?.y??target.y-(target.faceY||1)*32;
     }
-    interruptShoreGoblin(target);interruptReaper(target);if(target.kind==='ghost'){interruptGhost(target);if(target.state==='windup'){target.state='recover';target.timer=.4;target.cooldown=.5;}}target.hp=Math.max(0,target.hp-amount);target.flash=Math.max(target.flash||0,impact?.kind === 'boss' ? 0.24 : 0.18);
+    interruptShoreGoblin(target);interruptReaper(target);if(target.kind==='ghost'){interruptGhost(target);if(target.state==='windup'){target.state='recover';target.timer=.4;target.cooldown=.5;}}target.hp=Math.max(0,target.hp-amount);
+    if(!target.hp&&source){
+      const dx=target.x-source.x,dy=target.y-source.y;
+      const fx=target.faceX||0,fy=target.faceY??1;
+      target.deathSide=Math.sign(dx*fy-dy*fx)||undefined;
+      target.deathPush=dx*fx+dy*fy>0?1:-1;
+    }
+    target.flash=Math.max(target.flash||0,impact?.kind === 'boss' ? 0.24 : 0.18);
     if(context)consumeLifeSteal(context.g,context.p,target,dealt,context.shot);
     resolvedDamageFeedback(context?.g,target,dealt,DAMAGE_COLORS[type],type);
     if(frost)finishCombatFrost(game,source,target,frost,damageEnemy);

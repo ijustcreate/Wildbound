@@ -1,3 +1,4 @@
+import {outlineWidth} from './explorer-outline.mjs';
 import {explorerIdleBeat} from './explorer-idle.mjs';
 import {portraitTouchCanvas} from './touch-controls.mjs';
 import {drawHappySparkles} from './brinebell-fiddle.mjs';
@@ -262,7 +263,11 @@ export class Animator {
     }
     if(ITEMS[actor.equipment?.back||actor.field?.cosmetics?.back]?.scarf){this.scarfInertia??=new ScarfInertia();actor={...actor,scarfMotion:this.scarfInertia.sample(actor,time)};}
     const groundActor=actor;
-    if(actor.kind==='imp'){size*=.7;if(actor.hp>0)actor={...actor,y:actor.y-(actor.impFlightHeight??20)};}
+    if(actor.kind==='imp'){
+      size*=.7;
+      const airborne=actor.hp>0?1:actor.ragdollPose?Math.max(0,1-((actor.deathTimer||0)/.34)**2):0;
+      actor={...actor,y:actor.y-(actor.impFlightHeight??20)*airborne};
+    }
     if(actor.kind==='succubus'&&actor.hp>0&&actor.succubusFlightHeight>0)actor={...actor,y:actor.y-actor.succubusFlightHeight};
     if(actor.kind==='bat'&&actor.roostHeight>0)actor={...actor,y:actor.y-actor.roostHeight};
     if(actor.jumpHeight>0||actor.groundHeight>0)actor={...actor,y:actor.y-(actor.jumpHeight||0)-(actor.groundHeight||0)};
@@ -351,7 +356,7 @@ export class Animator {
         const scarf=actor.scarfMotion?.tails?.map(t=>[Math.round(t.x),Math.round(t.y),Math.round(t.z)]);
         const cape=actor.capeMotion&&[Math.round(actor.capeMotion.vx/20),Math.round(actor.capeMotion.vy/20),Math.floor(actor.capeMotion.phase*2)%13];
         if(ITEMS[wornHeadwear(actor)]?.style==='witch')actor={...actor,witchHatMotion:playerWitchHatMotion(actor,time)};
-        const key=JSON.stringify([nameKey,playerMotionRevision,humanoidArtStatus().revision,facingIndex(actor.faceX,actor.faceY),playerHeadwearFacing(actor),frame,actor.speechMouth,
+        const key=JSON.stringify([outlineWidth(),nameKey,playerMotionRevision,humanoidArtStatus().revision,facingIndex(actor.faceX,actor.faceY),playerHeadwearFacing(actor),frame,actor.speechMouth,
           actor.appearance,isDefaultExplorer(actor),actor.equipment,Object.values(actor.equipment||{}).map(id=>ITEMS[id]?.artRevision||0),actor.field?.cosmetics,
           (actor.inventory||[]).filter(item=>ITEMS[item?.type]?.relic).slice(0,2).map(item=>item.type),scarf,cape,Math.sin(time*2)>0,actor.liveHeadwearFit,
           actor.witchHatMotion&&witchHatFrame(actor.witchHatMotion),merlinBeardFrame(actor,time)]);
@@ -622,7 +627,7 @@ export class Animator {
               : 0.65;
       // Night behavior owns state timing. Avoid replacing its duration with the
       // legacy charge/recovery heuristic; explicit stateAge also remains usable.
-      rigSubject(nameKey).draw(c, (actor.tactics||NIGHT_KINDS.includes(nameKey)||nameKey==='dreadmane_lion') ? actor : { ...actor, motionDuration }, time);
+      rigSubject(nameKey).draw(c, (actor.tactics||NIGHT_KINDS.includes(nameKey)||nameKey==='dreadmane_lion') ? actor : { ...actor, motionDuration }, time,undefined,actor.ragdollPose);
       c.restore();
       ctx.imageSmoothingEnabled = false;
       if(collectTorch)torches.forEach(collectTorch);

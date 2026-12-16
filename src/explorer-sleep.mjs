@@ -31,5 +31,7 @@ export function sleepLayers(queue,p,d,c,materials){
   if(d===3||d===4){arm('R');arm('L');legs();torso();face()}
   if(d===5){face();arm('R');arm('L');torso();legs()}
   if(d===6||d===7){arm('R');torso();arm('L');face();legs()}
+  if(parts.has('Cape'))layer('Cape');
+  for(const name of ['Cape yoke','Fitted scarf','Raised collar'])if(parts.has(name))layer(name);
   return layers;
 }

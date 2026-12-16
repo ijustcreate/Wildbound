@@ -1,3 +1,4 @@
+import {outlineIcon,outlineWidth} from './explorer-outline.mjs';
 import {drawGoldenTicketIcon} from './train-conductor-art.mjs';
 import {drawCarvedBoneIcon,drawCarverCrown} from './bone-carver-art.mjs';
 import {drawChocolateFrogIcon} from './frog-art.mjs';
@@ -1101,7 +1102,7 @@ export function drawItem(c, type, x, y, size = 24, dye = null) {
 }
 // Keep the original icon composition and resolve its contours on a finer grid.
 export function detailedItemCanvas(type,dye=null){
- const key='detail:'+type+':'+(dye||'');if(cache.has(key))return cache.get(key);
+ const key='detail:'+outlineWidth()+':'+type+':'+(dye||'');if(cache.has(key))return cache.get(key);
  const custom=ITEMS[type]?.artPixels;
  let base;
  if(atelierPieces[type]&&!(Array.isArray(custom)&&custom.length===576)){
@@ -1110,6 +1111,7 @@ export function detailedItemCanvas(type,dye=null){
   const ctx=base.getContext('2d');
   atelierIcon(ctx,type,48);
   applyItemDye(ctx,dye,48);
+  outlineIcon(base);
   cache.set(key,base);
   return base;
  }
@@ -1122,7 +1124,7 @@ export function detailedItemCanvas(type,dye=null){
  }else{
   base=itemCanvas(type,dye);
  }
- const out=detailRaster(base);
+ const out=outlineIcon(detailRaster(base));
  if(cache.size>=512)cache.delete(cache.keys().next().value);
  cache.set(key,out);return out;
 }
