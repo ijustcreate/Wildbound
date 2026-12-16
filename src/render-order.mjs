@@ -78,9 +78,12 @@ export function paintLayers(queue, model, direction, context, joints, posedDepth
     // pull a whole sleeve through the back panel. Keep the camera-side
     // arm free in oblique views, using its shoulder as the depth anchor.
     const nearSleeve=[];
-    if(back)sorted.forEach((part,i)=>{
+    sorted.forEach((part,i)=>{
       const side=/^(?:Upper arm|Arm|Forearm) ([LR])$/.exec(part.id)?.[1];
       if(!side)return;
+      // The arm on its backswing can sort before both legs. The
+      // hanging panel must stay behind it, even at full extension.
+      if(!back){base.push(i);return;}
       const shoulder=joints?.['shoulder'+side];
       const other=joints?.['shoulder'+(side==='L'?'R':'L')];
       if(direction===4||shoulder?.depth<=other?.depth)base.push(i);

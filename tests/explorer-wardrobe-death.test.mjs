@@ -91,3 +91,14 @@ test('rear robe stays above the seat and both legs, beneath the cape',()=>{
   assert.deepEqual(order.slice(-2),['Body and pelvis','Cape']);
  }
 });
+
+test('a trailing sleeve stays in front of the cape through front and side turns',()=>{
+ for(const d of [0,1,2,6,7])for(const side of ['L','R']){
+  const painted=[];
+  const ids=['Forearm '+side,'Upper arm '+side,'Leg L','Cape','Body and pelvis','Leg R','Cape yoke'];
+  const queue=ids.map((id,depth)=>({id,depth,fittedCape:id==='Cape',fn:()=>painted.push(id)}));
+  paintLayers(queue,{},d,{}, {});
+  assert.equal(painted[0],'Cape');
+  assert.equal(painted.at(-1),'Cape yoke');
+ }
+});

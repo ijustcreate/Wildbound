@@ -41,3 +41,6 @@ Use the V2 composite for the fitted gameplay Explorer and all worn and held laye
 
 ## V2 interior edges
 Supersede the first V2 candidate pair (web 59 and desktop 60). The hood opening and shell now have separate depth stamps. Opposite leg IDs receive a stronger inward edge to the seat. Inspected 48 hood and 48 leg samples in the comparison. Keep knee and seat joins free of internal strokes.
+
+## Front run follow-up
+A sleeve on the backswing could sort behind both legs, so moving the cape behind the legs still hid that sleeve. Include upper and lower arms in the front and profile anchors. Compared all 12 running frames with Dawnkeeper and Nightcourt on three rigs. Supersedes web 61 and desktop 62.
