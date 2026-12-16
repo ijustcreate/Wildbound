@@ -1,0 +1,354 @@
+{
+ "And": [
+  "Messier 31 (NGC 224)",
+  "galaxy"
+ ],
+ "Ant": [
+  "NGC 2997",
+  "galaxy"
+ ],
+ "Aps": [
+  "IC 4499",
+  "globular star cluster"
+ ],
+ "Aql": [
+  "NGC 6741",
+  "planetary nebula"
+ ],
+ "Aqr": [
+  "Messier 2 (NGC 7089)",
+  "globular star cluster"
+ ],
+ "Ara": [
+  "NGC 6188",
+  "nebula"
+ ],
+ "Ari": [
+  "NGC 772",
+  "galaxy"
+ ],
+ "Aur": [
+  "Messier 37 (NGC 2099)",
+  "open star cluster"
+ ],
+ "Boo": [
+  "NGC 5466",
+  "globular star cluster"
+ ],
+ "CMa": [
+  "Messier 41 (NGC 2287)",
+  "open star cluster"
+ ],
+ "CMi": [
+  "NGC 2470",
+  "galaxy"
+ ],
+ "CVn": [
+  "Messier 51 (NGC 5194)",
+  "galaxy"
+ ],
+ "Cae": [
+  "NGC 1679",
+  "galaxy"
+ ],
+ "Cam": [
+  "NGC 1502",
+  "open star cluster"
+ ],
+ "Cap": [
+  "Messier 30 (NGC 7099)",
+  "globular star cluster"
+ ],
+ "Car": [
+  "NGC 3372",
+  "cloud of ionized hydrogen"
+ ],
+ "Cas": [
+  "Messier 52 (NGC 7654)",
+  "open star cluster"
+ ],
+ "Cen": [
+  "IC 2944",
+  "cluster surrounded by nebulosity"
+ ],
+ "Cep": [
+  "NGC 7023",
+  "nebula"
+ ],
+ "Cet": [
+  "Messier 77 (NGC 1068)",
+  "galaxy"
+ ],
+ "Cha": [
+  "NGC 3195",
+  "planetary nebula"
+ ],
+ "Cir": [
+  "NGC 5823",
+  "open star cluster"
+ ],
+ "Cnc": [
+  "Messier 44 (NGC 2632)",
+  "open star cluster"
+ ],
+ "Col": [
+  "NGC 1792",
+  "galaxy"
+ ],
+ "Com": [
+  "Messier 64 (NGC 4826)",
+  "galaxy"
+ ],
+ "CrA": [
+  "IC 1297",
+  "planetary nebula"
+ ],
+ "CrB": [
+  "NGC 6137",
+  "galaxy"
+ ],
+ "Crt": [
+  "NGC 3962",
+  "galaxy"
+ ],
+ "Cru": [
+  "NGC 4609",
+  "open star cluster"
+ ],
+ "Crv": [
+  "NGC 4038",
+  "galaxy"
+ ],
+ "Cyg": [
+  "Messier 39 (NGC 7092)",
+  "open star cluster"
+ ],
+ "Del": [
+  "NGC 6905",
+  "planetary nebula"
+ ],
+ "Dor": [
+  "NGC 2070",
+  "cloud of ionized hydrogen"
+ ],
+ "Dra": [
+  "NGC 6543",
+  "planetary nebula"
+ ],
+ "Equ": [
+  "NGC 7015",
+  "galaxy"
+ ],
+ "Eri": [
+  "NGC 1909",
+  "reflection nebula"
+ ],
+ "For": [
+  "NGC 1316",
+  "galaxy"
+ ],
+ "Gem": [
+  "Messier 35 (NGC 2168)",
+  "open star cluster"
+ ],
+ "Gru": [
+  "NGC 7424",
+  "galaxy"
+ ],
+ "Her": [
+  "Messier 13 (NGC 6205)",
+  "globular star cluster"
+ ],
+ "Hor": [
+  "NGC 1261",
+  "globular star cluster"
+ ],
+ "Hya": [
+  "Messier 83 (NGC 5236)",
+  "galaxy"
+ ],
+ "Hyi": [
+  "NGC 1511",
+  "galaxy"
+ ],
+ "Ind": [
+  "NGC 7049",
+  "galaxy"
+ ],
+ "LMi": [
+  "NGC 3344",
+  "galaxy"
+ ],
+ "Lac": [
+  "NGC 7243",
+  "open star cluster"
+ ],
+ "Leo": [
+  "Messier 66 (NGC 3627)",
+  "galaxy"
+ ],
+ "Lep": [
+  "Messier 79 (NGC 1904)",
+  "globular star cluster"
+ ],
+ "Lib": [
+  "NGC 5897",
+  "globular star cluster"
+ ],
+ "Lup": [
+  "NGC 5822",
+  "open star cluster"
+ ],
+ "Lyn": [
+  "NGC 2537",
+  "galaxy"
+ ],
+ "Lyr": [
+  "Messier 57 (NGC 6720)",
+  "planetary nebula"
+ ],
+ "Men": [
+  "NGC 1848",
+  "open star cluster"
+ ],
+ "Mic": [
+  "NGC 6925",
+  "galaxy"
+ ],
+ "Mon": [
+  "Messier 50 (NGC 2323)",
+  "open star cluster"
+ ],
+ "Mus": [
+  "NGC 4463",
+  "open star cluster"
+ ],
+ "Nor": [
+  "NGC 6087",
+  "open star cluster"
+ ],
+ "Oct": [
+  "NGC 2573",
+  "galaxy"
+ ],
+ "Oph": [
+  "Messier 10 (NGC 6254)",
+  "globular star cluster"
+ ],
+ "Ori": [
+  "Messier 42 (NGC 1976)",
+  "cluster surrounded by nebulosity"
+ ],
+ "Pav": [
+  "NGC 6752",
+  "globular star cluster"
+ ],
+ "Peg": [
+  "Messier 15 (NGC 7078)",
+  "globular star cluster"
+ ],
+ "Per": [
+  "Messier 76 (NGC 650)",
+  "planetary nebula"
+ ],
+ "Phe": [
+  "NGC 7689",
+  "galaxy"
+ ],
+ "Pic": [
+  "NGC 1930",
+  "galaxy"
+ ],
+ "PsA": [
+  "NGC 7314",
+  "galaxy"
+ ],
+ "Psc": [
+  "Messier 74 (NGC 628)",
+  "galaxy"
+ ],
+ "Pup": [
+  "Messier 47 (NGC 2422)",
+  "open star cluster"
+ ],
+ "Pyx": [
+  "NGC 2627",
+  "open star cluster"
+ ],
+ "Ret": [
+  "NGC 1313",
+  "galaxy"
+ ],
+ "Scl": [
+  "NGC 253",
+  "galaxy"
+ ],
+ "Sco": [
+  "Messier 7 (NGC 6475)",
+  "open star cluster"
+ ],
+ "Sct": [
+  "Messier 11 (NGC 6705)",
+  "open star cluster"
+ ],
+ "Ser": [
+  "Messier 5 (NGC 5904)",
+  "globular star cluster"
+ ],
+ "Sex": [
+  "NGC 3115",
+  "galaxy"
+ ],
+ "Sge": [
+  "Messier 71 (NGC 6838)",
+  "globular star cluster"
+ ],
+ "Sgr": [
+  "Messier 8 (NGC 6523)",
+  "nebula"
+ ],
+ "Tau": [
+  "Messier 1 (NGC 1952)",
+  "supernova remnant"
+ ],
+ "Tel": [
+  "NGC 6584",
+  "globular star cluster"
+ ],
+ "TrA": [
+  "NGC 6025",
+  "open star cluster"
+ ],
+ "Tri": [
+  "Messier 33 (NGC 598)",
+  "galaxy"
+ ],
+ "Tuc": [
+  "NGC 292",
+  "galaxy"
+ ],
+ "UMa": [
+  "Messier 81 (NGC 3031)",
+  "galaxy"
+ ],
+ "UMi": [
+  "NGC 3172",
+  "galaxy"
+ ],
+ "Vel": [
+  "IC 2391",
+  "open star cluster"
+ ],
+ "Vir": [
+  "Messier 104 (NGC 4594)",
+  "galaxy"
+ ],
+ "Vol": [
+  "NGC 2442",
+  "galaxy"
+ ],
+ "Vul": [
+  "Messier 27 (NGC 6853)",
+  "planetary nebula"
+ ]
+}

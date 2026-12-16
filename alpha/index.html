@@ -1,17 +1,17 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <base href="../releases/alphav0.57/">
+    <base href="../releases/alphav0.61/">
     <script src="src/web-storage.js"></script>
-    <meta name="wildbound-playtest-feedback" content="https://wildbound-playtest-feedback.felix13.chatgpt.site/api/feedback" data-version="alphav0.57">
-    <meta name="wildbound-web-build" content="alphav0.57" data-alpha-url="./">
+    <meta name="wildbound-playtest-feedback" content="https://wildbound-playtest-feedback.felix13.chatgpt.site/api/feedback" data-version="alphav0.61">
+    <meta name="wildbound-web-build" content="alphav0.61" data-alpha-url="./">
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://wildbound-playtest-feedback.felix13.chatgpt.site; object-src 'none'; base-uri 'self'"
     />
-    <title>Wildbound — The Living Board · alphav0.57</title>
+    <title>Wildbound — The Living Board · alphav0.61</title>
     <link rel="stylesheet" href="src/wildbound.css">
     
     
@@ -522,6 +522,8 @@
           <button id="desktop-icon-open" class="small-button" type="button" aria-haspopup="dialog" hidden>Desktop shortcut icon</button>
           <div class="settings-display-columns">
             <section class="settings-option-card">
+              <label class="field-label" for="outline-width">GRAPHICS · OUTLINE THICKNESS</label>
+              <select id="outline-width"><option value="0">Off</option><option value="1">1 px</option><option value="1.5">1.5 px</option><option value="2" selected>2 px</option></select>
               <label class="check-row"><input id="cel-shading-toggle" type="checkbox" aria-describedby="cel-shading-help" /> Cel-shaded smoothing</label>
               <p id="cel-shading-help" class="subtle">Cutout shapes and smooth shared edges.</p>
               <label class="check-row"><input id="dynamic-shadows-toggle" type="checkbox" aria-describedby="dynamic-shadows-help" /> Dynamic world shadows</label>
