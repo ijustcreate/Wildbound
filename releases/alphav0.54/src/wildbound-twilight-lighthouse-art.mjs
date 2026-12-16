@@ -1,0 +1,274 @@
+import {paintRoomContact} from './ground-contact-art.mjs';
+import {drawNorthernBeacon} from './northern-beacon-art.mjs';
+import {drawRedwoodDepthObject} from "./redwood-depth-art.mjs";
+import {drawNativeBeachProp} from "./beach-props.mjs";
+import { TWILIGHT_LIGHTHOUSE, drawTwilightBoundary } from './wildbound-twilight-edge.mjs';
+import { LIGHTHOUSE_DOCK, lighthouseShoreRadius, isLighthouseRoom, lighthousePeople } from './wildbound-twilight-lighthouse.mjs';
+
+const { x, y } = TWILIGHT_LIGHTHOUSE;
+const rim = { wall: '#647273', shade: '#424a58', dark: '#28343c', light: '#a5a399', trim: '#987b65' };
+const poly = (ctx, points, color) => {
+  ctx.beginPath();
+  points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+};
+const rect = (ctx, color, x, y, w, h) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
+const ellipse = (ctx, color, x, y, width, height) => {
+  ctx.beginPath();
+  ctx.ellipse(x, y, width, height, 0, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+};
+
+const noise=(i,j)=>Math.abs(Math.sin(i*79.71+j*37.23)*1973.4)%1;
+let shore;
+function islandRaster(){
+  const tile=new OffscreenCanvas(544,440), c=tile.getContext('2d');
+  c.translate(260,220);
+  for(let j=-210;j<212;j+=3)for(let i=-246;i<190;i+=3){
+    const d=lighthouseShoreRadius(i,j), n=noise(i,j);
+    if(d>1.09)continue;
+    const edge=d+.013*(n-.5);
+    const patch=Math.sin(i*.09+j*.04)+Math.sin(j*.14-i*.03)+n;
+    const path=j>23&&j<136&&Math.abs(i-8*Math.sin(j*.048))<12+n*6;
+    const color=edge>1.04?'#63b6b641':edge>1.01?'#7dc9bc91':edge>.99?'#d5edce':
+      edge>.96?'#b69872':edge>.9?'#e1c691':edge>.86?'#b8b572':path?'#bfaa73':
+      patch>1.4?'#85a44e':patch>0?'#759949':patch>-.8?'#678942':'#5d803e';
+    rect(c,color,i,j,3,3);
+    if(d<.87&&!path&&n>.79){
+      rect(c,'#456d3e',i-1,j+1,4,1);
+      rect(c,'#adc461',i,j-2,1,3);
+      rect(c,'#94b453',i+2,j-1,1,3);
+      if(n>.994)rect(c,'#ffe7a0',i,j-3,2,2);
+    }else if(d>.88&&d<.98&&n>.87)rect(c,n>.96?'#897c61':'#f7daa1',i,j,3,1);
+  }
+  for(const [i,j] of [[-164,6],[-88,108],[-54,137],[54,117],[106,64],[126,-12],[22,-135],[-146,-77]]){
+    drawNativeBeachProp(c,{coastal:true,kind:'beach_grass',x:i,rootY:j,size:33});
+  }
+  for(let j=45;j<125;j+=10){
+    const i=Math.round(Math.sin(j*.048)*8);
+    rect(c,'#967e5c',i-8,j,18,6);
+    rect(c,'#dbc59b',i-9,j-1,18,5);
+  }
+  const {left,right,top,bottom}=LIGHTHOUSE_DOCK;
+  rect(c,'#253e4699',left+3,top+9,right-left,bottom-top+5);
+  rect(c,'#493832',left,top,right-left,bottom-top+6);
+  for(let i=left;i<right;i+=8){
+    rect(c,noise(i,2)>.4?'#b27c52':'#a26b4c',i,top,7,bottom-top);
+    rect(c,'#d89c68',i,top,1,bottom-top);
+    rect(c,'#84563e',i+4,top+7,1,10+i%17);
+    for(const j of [top+3,bottom-5])rect(c,'#553e3b',i+3,j,2,2);
+  }
+  for(let i=left+4;i<right;i+=42)for(const j of [top,bottom]){
+    rect(c,'#473639',i-4,j-8,8,16);
+    rect(c,'#855739',i-3,j-7,4,13);
+    rect(c,'#dfb876',i-4,j-9,8,4);
+    rect(c,'#b08550',i-2,j-8,4,2);
+    rect(c,'#c4ac7f',i-4,j-2,8,2);
+  }
+  return tile;
+}
+
+function paintIsland(ctx,time){
+  shore??=islandRaster();
+  ctx.drawImage(shore,-260,-220);
+  for(let i=0;i<100;i++){
+    const a=i*2.4, r=(1+.033*Math.sin(5*a)+.024*Math.cos(9*a)+.012*Math.sin(17*a))*(1.04+.02*Math.sin(time*1.5+i));
+    const px=Math.round(-27+188*r*Math.cos(a)), py=Math.round(5+178*r*Math.sin(a));
+    if(px>90&&py>=-100&&py<-35)continue;
+    rect(ctx,'#d7fff0a6',px,py,3+i%8,1);
+  }
+  ellipse(ctx, '#343d42', 5, -36, 125, 79);
+}
+
+export function drawTwilightLighthouseGround(ctx, game, bounds) {
+  if (x + 284 < bounds.left || x - 260 > bounds.right || y + 220 < bounds.top || y - 220 > bounds.bottom) return;
+  ctx.save();
+  ctx.translate(x, y);
+  paintIsland(ctx,game.time);
+  ctx.restore();
+}
+
+export function northernBeaconSubject(bounds,viewers){
+  if(x+148<bounds.left||x-148>bounds.right||y+43<bounds.top||y-346>bounds.bottom)return null;
+  const obscured=viewers.some(p=>{
+    const dx=Math.abs(p.x-x),dy=p.y-y;
+    if(dx>129||dy>38||p.nothingDesktop)return false;
+    const foot=dy-(p.jumpHeight||p.groundHeight||0);
+    // Compare the actor's body with the profile of the roof, gallery and tower.
+    const roof=-336+dx*1.05;
+    const front=-42+81*Math.sqrt(Math.max(0,1-(dx/122)**2));
+    return foot>roof&&dy<front&&dx<(foot<-275?90:foot<-185?115:122);
+  });
+  return {northernBeacon:true,depth:y+38,opacity:obscured ? .30 : 1};
+}
+
+export function drawBeaconSubject(ctx,game,subject){
+  ctx.save();ctx.translate(x,y);ctx.globalAlpha*=subject.opacity;
+  drawNorthernBeacon(ctx,game.trainTest.twilightLighthouse?.lit,game.time);ctx.restore();
+}
+
+function drawHatch(ctx, x, y, up) {
+  rect(ctx, '#2b272a', x - 14, y - 11, 28, 22);
+  rect(ctx, '#968664', x - 14, y - 11, 28, 2);
+  rect(ctx, '#81765f', x - 14, y + 7, 28, 4);
+  for (const dx of [-5, 5]) rect(ctx, '#c3a771', x + dx, y - 11 - (up ? 8 : 0), 2, 19 + (up ? 8 : 0));
+  for (let i = -2; i < 2; i++) rect(ctx, '#a08055', x - 3, y + i * 4 - (up ? 5 : 0), 8, 2);
+}
+
+// Keep the exterior below the gallery on its own depth plane. The same
+// shoreline, dock and Twilight boundary are visible from both elevations.
+const distantBox={left:-850,top:-680,right:850,bottom:680};
+function drawViewBelow(ctx,game,bounds) {
+  const cx=(bounds.left+bounds.right)/2-x, cy=(bounds.top+bounds.bottom)/2-y;
+  ctx.save();
+  ctx.translate(x+cx*.45,y+cy*.45);
+  rect(ctx,'#36798a',-2500,-2500,5000,5000);
+  drawRedwoodDepthObject(ctx,distantBox,distantBox,3,c=>{
+    const water=c.createLinearGradient(0,-80,0,460);
+    water.addColorStop(0,'#285575');water.addColorStop(.48,'#428e98');water.addColorStop(1,'#275d7d');
+    rect(c,water,-850,-680,1700,1360);
+    for(let i=0;i<5200;i++){
+      const u=noise(i,17)*1700-850,v=noise(i,18)*1360-680;
+      rect(c,i%5?'#94d7c725':'#123c5f27',u,v,5+i%39,1+i%5);
+    }
+    c.save();
+    c.translate(0,104);c.scale(.71,.71);
+    c.save();c.translate(-x,-y);
+    drawTwilightBoundary(c,{left:x-1500,right:x+1500,top:y-1400,bottom:y+1000},0,game,true);
+    c.restore();
+    paintIsland(c,0);
+    drawNativeBeachProp(c,{coastal:true,kind:'rock',beachCliff:true,x:-136,rootY:122,size:180,artSourceX:9460,artSourceRootY:-7618});
+    c.restore();
+  });
+  for(let i=0;i<90;i++){
+    const u=noise(i,9)*950-475, v=noise(i,12)*350+80;
+    if(Math.abs(u)<156&&v<240)continue;
+    rect(ctx,'#c9fff23b',Math.round(u+4*Math.sin(game.time+i)),Math.round(v),3+i%11,1);
+  }
+  rect(ctx,'#a1c4d51a',-1500,-900,3000,1800);
+  ctx.restore();
+}
+
+function galleryRail(c,front) {
+  const start=front?0:Math.PI;
+  for(let i=0;i<=12;i++){
+    const a=start+i*Math.PI/12, u=Math.round(118*Math.cos(a)), v=Math.round(82*Math.sin(a));
+    rect(c,'#283745',u-2,v-22,4,23);
+    rect(c,'#c69255',u-1,v-22,1,20);
+    rect(c,'#ffd08a',u-2,v-24,5,3);
+  }
+  for(const lift of [10,21]){
+    for(const [offset,width,color] of [[1,3,'#303942'],[0,1,lift===21?'#eac285':'#987655']]){
+      c.beginPath();
+      c.ellipse(0,offset-lift,118,82,0,start,start+Math.PI);
+      c.strokeStyle=color;c.lineWidth=width;c.stroke();
+    }
+  }
+}
+
+function drawLantern(c,lit,time){
+  ellipse(c,'#452e3059',4,-15,37,13);
+  for(const [v,r,tone] of [[-20,29,'#253843'],[-24,28,'#996341'],[-27,25,'#f0c077'],[-29,22,'#385255']])
+    ellipse(c,tone,0,v,r,8);
+  rect(c,'#273844',-21,-68,42,37);
+  for(let i=-18;i<=14;i+=4){
+    const bright=Math.abs(i)<10;
+    rect(c,lit?(bright?'#fff5bb':'#e8a846'):(bright?'#93c5c4':'#477a81'),i,-65,4,35);
+    for(let j=-64;j<-30;j+=5)rect(c,lit?'#ffd26c':'#5e9097',i,j,4,1);
+  }
+  for(const i of [-21,-12,11,19]){
+    rect(c,'#493a39',i,-69,3,40);
+    rect(c,'#e3b474',i,-68,1,39);
+  }
+  ellipse(c,'#473e3a',0,-68,25,8);
+  ellipse(c,'#cd9552',0,-71,25,7);
+  ellipse(c,'#39605e',0,-74,21,7);
+  ellipse(c,'#699385',-2,-77,15,6);
+  rect(c,'#dfb067',-2,-91,4,12);
+  ellipse(c,'#ffdb90',0,-91,4,3);
+  if(!lit)return;
+  c.save();c.translate(0,-48);
+  const glow=c.createRadialGradient(0,0,4,0,0,75);
+  glow.addColorStop(0,'#ffed9c99');glow.addColorStop(1,'#ffbd5000');
+  rect(c,glow,-75,-75,150,150);
+  c.rotate(time*.35);
+  const beam=c.createLinearGradient(0,0,420,0);
+  beam.addColorStop(0,'#fffcd5a8');beam.addColorStop(1,'#ffde7e00');
+  poly(c,[[0,-5],[420,-72],[420,72],[0,5]],beam);
+  c.restore();
+}
+
+export function drawTwilightLighthouseInterior(ctx, game, bounds) {
+  const room = game.trainTest.design.activeRoom;
+  if (!isLighthouseRoom(game.trainTest.design)) return;
+  const progress = game.trainTest.twilightLighthouse || {};
+  ctx.save();
+  const gallery=room.endsWith('lantern');
+  if(gallery)drawViewBelow(ctx,game,bounds);
+  else rect(ctx, '#22232e', bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top);
+  ctx.translate(x, y);
+  if(gallery){
+    for(let i=0;i<9;i++){
+      const r=72+i*3;
+      ellipse(ctx,i===2||i===3?'#a34e42':'#c7b797',0,110-i*9,r,Math.round(r*.49));
+      ellipse(ctx,'#816b68',0,108-i*9,r,Math.round(r*.49));
+    }
+    ellipse(ctx,'#262f3b',0,7,126,89);
+    ellipse(ctx,'#b97a50',0,2,125,89);
+  }else ellipse(ctx, '#2d303d', 0, 7, 126, 89);
+  ellipse(ctx, rim.dark, 0, -5, 121, 88);
+  ellipse(ctx, rim.wall, 0, -4, 116, 82);
+  ellipse(ctx, '#6f675e', 0, 2, 109, 75);
+  ctx.save();
+  ctx.clip();
+  for (let row = -72; row < 77; row += 9) {
+    rect(ctx, row % 2 ? '#736b60' : '#7e7568', -115, row, 230, 8);
+    rect(ctx, '#524b4a', -115, row + 8, 230, 1);
+    for (let col = -108 + Math.abs(row * 7 % 22); col < 110; col += 38) rect(ctx, '#625950', col, row, 1, 8);
+  }
+  ctx.restore();
+  if (room.endsWith('machine')) {
+    drawHatch(ctx, 57, -35, true);
+    rect(ctx, '#533a36', -71, -36, 73, 47);
+    rect(ctx, '#706e5d', -67, -42, 57, 41);
+    rect(ctx, '#333c44', -65, -38, 51, 28);
+    ellipse(ctx, '#473a39', -37, -23, 14, 12);
+    ellipse(ctx, '#a3885b', -37, -23, 10, 8);
+    ellipse(ctx, '#4d5151', -37, -23, 4, 3);
+    rect(ctx, progress.powered ? '#aed3a0' : '#a37154', -17, -35, 3, 3);
+    rect(ctx, '#82604b', -9, -37, 33, 6);
+    rect(ctx, '#9c7c58', 20, -52, 7, 20);
+    rect(ctx, '#b79c72', 18, -54, 11, 3);
+    rect(ctx, '#332e31', -15, 36, 30, 14);
+    rect(ctx, '#a88c65', -17, 45, 34, 3);
+  } else if (room.endsWith('keeper')) {
+    drawHatch(ctx, -58, 33, false);
+    drawHatch(ctx, 57, -35, true);
+    rect(ctx, '#634b44', -86, -36, 39, 31);
+    rect(ctx, '#aa9c84', -83, -34, 33, 18);
+    rect(ctx, '#6e666e', -83, -25, 33, 18);
+    rect(ctx, '#59524d', 40, 14, 40, 25);
+    rect(ctx, '#8d745a', 39, 11, 42, 19);
+    rect(ctx, '#c6b291', 56, 14, 11, 7);
+    rect(ctx, '#5e4d43', 66, 23, 5, 2);
+    rect(ctx, '#ae9668', 75, 15, 3, 7);
+  } else {
+    galleryRail(ctx,false);
+    drawHatch(ctx,-58,33,false);
+    drawLantern(ctx,progress.lit,game.time);
+    galleryRail(ctx,true);
+  }
+  ctx.restore();
+}
+
+export function drawTwilightIslandPeople(ctx, game, bounds, animator) {
+  for (const actor of lighthousePeople(game)) {
+    if (actor.x + 55 < bounds.left || actor.x - 55 > bounds.right || actor.y + 30 < bounds.top || actor.y - 55 > bounds.bottom) continue;
+    const size = actor.empress ? 40 : 43;
+    if(game.liveEditView?.shadows!==false)paintRoomContact(ctx,actor,size);
+    animator.draw(ctx, actor, game.time, size);
+  }
+}
