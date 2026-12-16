@@ -5,7 +5,7 @@ import {articulated,deathDirection,deathPose} from '../src/humanoid-death.mjs';
 import {rigSubject} from '../src/rig-subjects.mjs';
 import {fittedEquipment} from '../src/explorer-equipment.mjs';
 import {ITEMS} from '../src/items.mjs';
-import {hairDrawing} from '../src/hero-hair-native.mjs';
+import {hairDrawing,hairWind} from '../src/hero-hair-native.mjs';
 import {HAIR_STYLES} from '../src/appearance.mjs';
 
 test('fatal attacks choose a fall in player facing space, including an incoming projectile',()=>{
@@ -100,5 +100,23 @@ test('a trailing sleeve stays in front of the cape through front and side turns'
   paintLayers(queue,{},d,{}, {});
   assert.equal(painted[0],'Cape');
   assert.equal(painted.at(-1),'Cape yoke');
+ }
+});
+
+test('flowing hair keeps its ties, lifts in profile, loops and settles',()=>{
+ for(const style of ['long','ponytail','twinbraids','braids','orchard_braid','netmaker_plait','sideponytail','locs','waves','salt_ringlets']){
+  for(let d=0;d<8;d++){
+   const draw=(phase,wind)=>hairDrawing(style,d,0,'idle',true,hairWind(style,'run',phase,wind));
+   const still=draw(0,0),run=draw(0,1);
+   assert.deepEqual(run.details,still.details);
+   assert.deepEqual(run,draw(1,1));
+   assert.deepEqual(still,draw(.5,0));
+   const coords=h=>[...h.crown,...h.front,...h.rear].flat();
+   for(let i=0;i<12;i++)assert.ok(coords(draw(i/12,1)).flat().every(Number.isFinite));
+   if(d===2||d===6){
+    const reach=h=>Math.max(...coords(h).map(([x])=>d===2?x:-x));
+    assert.ok(reach(draw(.25,1))>reach(still),style+' view '+d);
+   }
+  }
  }
 });

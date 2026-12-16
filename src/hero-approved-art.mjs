@@ -4,7 +4,7 @@ import {drawHarborHair} from './brinebell-hairstyles.mjs';
 import {drawFaceStudy,drawHairStudy} from './humanoid-face-study.mjs';
 // Approved compact hero faces and hair, fitted to the existing editable rig.
 import {facialHairStyle} from './hair-design.mjs';
-import {hairDrawing,NATIVE_HAIR_REVISION} from './hero-hair-native.mjs';
+import {hairDrawing,hairWind,NATIVE_HAIR_REVISION} from './hero-hair-native.mjs';
 import {PLAYER_HEAD_PIXELS} from './player-head-pixels.mjs';
 
 const mix=(a,b,t)=>'#'+a.slice(1).match(/../g).map((v,i)=>Math.round(parseInt(v,16)*(1-t)+parseInt(b.slice(1+i*2,3+i*2),16)*t).toString(16).padStart(2,'0')).join('');
@@ -96,10 +96,12 @@ export function drawNativeHair(c,h,look,d,frame=0,action='idle',pass='front'){
  if(!compact&&drawHarborHair(c,h,look,d,pass))return true;
  if(!compact&&drawHairStudy(c,h,look,d,frame,action,pass))return true;
  if(!look?.hair||look.hair==='none')return true;
- const sway=['idle','sleep','death'].includes(action)?0:Math.round(Math.sin(frame*.7)*2)/2;
- const r=pen(c,h,JSON.stringify(['hair',NATIVE_HAIR_REVISION,look.hair,look.hairColor,d,pass,sway,compact])),base=look.hairColor||'#593923';
+ const m=c.__motion;
+ const motion=compact&&m?hairWind(look.hair,m.action,m.phase,m.hairWind??m.wind,m.follow):null;
+ const sway=motion||['idle','sleep','death'].includes(action)?0:Math.round(Math.sin(frame*.7)*2)/2;
+ const r=pen(c,h,JSON.stringify(['hair',NATIVE_HAIR_REVISION,look.hair,look.hairColor,d,pass,sway,compact,motion])),base=look.hairColor||'#593923';
  if(r.cached)return r.flush();
- const drawing=hairDrawing(look.hair,d,frame,action,compact);if(!drawing)return false;
+ const drawing=hairDrawing(look.hair,d,frame,action,compact,motion);if(!drawing)return false;
  const colors=compact&&base.toLowerCase()==='#593923'?['#291b21','#49272a','#73402b','#a45f36','#d99150']:
   [mix(base,'#211e29',compact?.67:.48),mix(base,'#382b2d',compact?.36:.24),base,mix(base,'#edb981',compact?.32:.3),mix(base,'#ffe2a0',.56)];
  const back=d>=3&&d<=5;
@@ -111,7 +113,7 @@ export function drawNativeHair(c,h,look,d,frame=0,action='idle',pass='front'){
  const plait=['braids','twinbraids','orchard_braid','netmaker_plait'].includes(look.hair);
  const locks=compact?(pass==='front'?[...drawing.front,...(back?drawing.rear:[])]:drawing.rear):[];
  const isLock=(x,y)=>locks.some(points=>contains(points,x,y));
- for(let y=-14;y<15;y+=.5)for(let x=-11;x<11;x+=.5){
+ for(let y=-14;y<15;y+=.5)for(let x=motion?-16:-11;x<(motion?16:11);x+=.5){
   if(!inside(x+.25,y+.25))continue;
   const edge=[[-.5,0],[.5,0],[0,-.5],[0,.5]].some(([dx,dy])=>!inside(x+.25+dx,y+.25+dy));
   if(compact){
@@ -122,7 +124,8 @@ export function drawNativeHair(c,h,look,d,frame=0,action='idle',pass='front'){
     if(!lock)tone=light(x*2,y*2,!inside(x+.25,y+1.25));
     else if(plait){
      const left=!isLock(x-1.25,y+.25);
-     const step=((y*2+(left?0:2))%6+6)%6;
+     const along=motion?y+.57*motion.strength*Math.sin(d*Math.PI/4)*x:y;
+     const step=((Math.round(along*2)+(left?0:2))%6+6)%6;
      tone=[1,2,3,3,2,1][step];
     }else{
      const lit=!isLock(x-1.25,y+.25);

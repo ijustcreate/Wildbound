@@ -1283,7 +1283,7 @@ export function drawPlayer(
       c.__kit=kit.coat;c.__pants=kit.pants;c.__boots=kit.boots;
       c.__gloves=kit.gloves;c.__shoulders=kit.shoulders;
       const action=playerAction(actor),clip=model.clips[action]||model.clips.idle;
-      c.__motion={action,phase:playerFrame(actor,time,model,action)/clip.length,scarf:kit.scarf,tails:actor.scarfMotion?.tails};
+      c.__motion={action,phase:playerFrame(actor,time,model,action)/clip.length,hairWind:actor.previewHat?.endsWith("_hood")&&actor.appearance?.hair==="long"?0:actor.hairWind,scarf:kit.scarf,tails:actor.scarfMotion?.tails};
     }
     if(fit?.tailored&&!previousFringe){
       const action=playerAction(actor),clip=model.clips[action]||model.clips.idle;

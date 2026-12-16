@@ -44,3 +44,6 @@ Supersede the first V2 candidate pair (web 59 and desktop 60). The hood opening 
 
 ## Front run follow-up
 A sleeve on the backswing could sort behind both legs, so moving the cape behind the legs still hid that sleeve. Include upper and lower arms in the front and profile anchors. Compared all 12 running frames with Dawnkeeper and Nightcourt on three rigs. Supersedes web 61 and desktop 62.
+
+## Hair motion
+A curved strand path carries the ends of long styles and plaits behind the runner. Preserve roots and cross sections, use movement history to settle, and cache by phase and strength. Checked six profiles over 12 run frames, eight styles in eight views and ten styles for loop continuity, finite coordinates and fixed ties. Supersedes web 63 and desktop 64.

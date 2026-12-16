@@ -255,10 +255,12 @@ export class Animator {
     }
     const cape=actor.equipment?.cape||actor.field?.cosmetics?.cape;
     const torch=rig?.draw===drawPlayer&&hasHeldTorch(actor);
-    if(cape||torch){
+    const movingHair=actor.appearance?.hair&&actor.appearance.hair!=='crop';
+    if(cape||torch||movingHair){
       this.capeInertia??=new CapeInertia();
       const motion=this.capeInertia.sample(actor,time);
       if(cape)actor={...actor,capeMotion:motion};
+      if(movingHair&&motion)actor={...actor,hairWind:Math.min(1.12,Math.hypot(motion.vx,motion.vy*1.4)/140)};
       if(torch)actor={...actor,torchMotion:motion};
     }
     if(ITEMS[actor.equipment?.back||actor.field?.cosmetics?.back]?.scarf){this.scarfInertia??=new ScarfInertia();actor={...actor,scarfMotion:this.scarfInertia.sample(actor,time)};}

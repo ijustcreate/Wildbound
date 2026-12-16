@@ -274,14 +274,73 @@ function fitExplorerDrawing(style,d,drawing){
  };
 }
 
-export function hairDrawing(style,d,frame=0,action='idle',compact=false){
+const flowingStyles=new Set(['long','waves','locs','salt_ringlets','ponytail','sideponytail','braids','twinbraids','netmaker_plait','orchard_braid']);
+export function hairWind(style,action,phase=0,wind,follow=0){
+ if(!flowingStyles.has(style)||['death','sleep'].includes(action))return null;
+ const drive=wind??(action==='run'?1:action==='dash'?1.1:action==='walk'?.34:0);
+ const strength=Math.round(Math.min(1.16,Math.max(0,drive+follow*.6))*16)/16;
+ return strength?{strength,phase:Math.round(phase*48)%48}:null;
+}
+
+// Bend along a curved centerline. The root stays pinned, the ends lag
+// by almost half a stride and heavier plaits respond less than loose hair.
+function trailHair(drawing,style,d,{strength,phase}){
+ const braid=/braid|plait/.test(style),loose=['long','waves','locs','salt_ringlets'].includes(style);
+ const sn=Math.sin(d*Math.PI/4),cs=Math.cos(d*Math.PI/4);
+ const beat=phase*Math.PI/24,drive=strength*(braid?.78:1);
+ function warp(x,y,side,center){
+  const start=loose?.65:-.4;
+  const length=y-start;
+  if(length<=0)return [x,y];
+  let dx=0,dy=0;
+  for(let i=0;i<5;i++){
+   const u=Math.min(1,length*(i+.5)/50);
+   const ripple=Math.sin(2*beat-3.4*u-.55+side*.42);
+   const angle=drive*(.55+.89*u+.30*ripple+.09*Math.sin(beat-u*4))*Math.min(1,u*5);
+   dx+=Math.sin(angle);dy+=Math.cos(angle);
+  }
+  const sweep=length*dx/5,drop=length*dy/5;
+  const twist=drive*length*.11*Math.sin(beat-length*.27+side*.4);
+  // Turn each cross-section with the strand to keep a raised braid
+  // from collapsing to a one-pixel horizontal line.
+  const offset=(x-center)*(loose?.55:1);
+  const turn=sn*Math.min(1,drive*length*.17);
+  const trail=Math.min(sweep,Math.max(0,14.6-Math.abs(center)));
+  return [x+sn*trail+cs*(twist+side*sweep*.15)-offset*(1-Math.cos(turn)),
+    start+drop-.21*cs*sweep-offset*Math.sin(turn)+drive*Math.max(0,length-7)*.21];
+ }
+ function curve(poly){
+  const side=Math.sign(poly.reduce((a,p)=>a+p[0],0));
+  const out=[];
+  for(let i=0;i<poly.length;i++){
+   const [x,y]=poly[i],[u,v]=poly[(i+1)%poly.length];
+   const count=Math.max(1,Math.ceil(Math.abs(y-v)/2));
+   for(let j=0;j<count;j++){
+    const a=x+(u-x)*j/count,b=y+(v-y)*j/count;
+    let left=a,right=a;
+    for(let k=0;k<poly.length;k++){
+     const [ax,ay]=poly[k],[bx,by]=poly[(k+1)%poly.length];
+     if((ay>b)===(by>b))continue;
+     const at=ax+(bx-ax)*(b-ay)/(by-ay);
+     left=Math.min(left,at);right=Math.max(right,at);
+    }
+    out.push(warp(a,b,side,(left+right)/2));
+   }
+  }
+  return out;
+ }
+ return {...drawing,front:drawing.front.map(curve),rear:drawing.rear.map(curve),
+  crown:loose?drawing.crown.map(curve):drawing.crown};
+}
+
+export function hairDrawing(style,d,frame=0,action='idle',compact=false,motion=null){
  if(style==='none')return {crown:[],rear:[],front:[],details:[]};
  const views=HAIR_CONTOURS[style];if(!views)return null;
  const mirror=d>4&&style!=='undercut'&&style!=='sidepart',index=mirror?8-d:d;
  let crown=style==='sidepart'&&d>4?partRight[d]:views[index];
  if(mirror)crown=crown.map(([x,y])=>[-x,y]);
  const rear=[],front=[],details=[],back=d>=3&&d<=5;
- const sway=['idle','sleep','death'].includes(action)?0:Math.round(Math.sin(frame*.7)*2)/2;
+ const sway=motion||['idle','sleep','death'].includes(action)?0:Math.round(Math.sin(frame*.7)*2)/2;
  const addTail=(anchor,shape,near=false)=>{
   const [x,y]=anchor,points=shape.map(([a,b])=>[x+a+sway*Math.max(0,b)/12+(compact?Math.sin(d*Math.PI/4)*Math.min(1,Math.max(0,b/6)):0),y+b]);(near?front:rear).push(points);
   details.push({type:'tie',x,y:y+.5,front:near});
@@ -339,5 +398,7 @@ export function hairDrawing(style,d,frame=0,action='idle',compact=false){
   }else rear.push([[-4,-2],[4,-2],[5.5,6+sway],[4,10+sway],[-4,10-sway],[-5.5,6-sway]]);
  }
  const drawing={crown:Array.isArray(crown[0]?.[0])?crown:[crown],rear,front,details};
- return compact?fitExplorerDrawing(style,d,drawing):drawing;
+ if(!compact)return drawing;
+ const fitted=fitExplorerDrawing(style,d,drawing);
+ return motion?trailHair(fitted,style,d,motion):fitted;
 }
