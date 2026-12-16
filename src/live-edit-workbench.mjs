@@ -167,7 +167,7 @@ export class PlacementWorkbench {
     this.navigation.hidden=!this.outdoors;
     this.zoomLabel.textContent=Math.round((this.view.mapZoom??this.view.zoom)*1000)/10+'%';
     this.navigationHint.textContent=this.overview?
-      'Atlas preview · Click a location to edit. Gold marks your character.':
+      (this.e.painting?'Drag to paint · Alt-click to zoom here':'Click to zoom here · Gold marks your character'):
       'Scroll to zoom here · Middle-drag to pan';
   }
   resetCamera(){

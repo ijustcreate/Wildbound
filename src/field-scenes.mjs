@@ -1,7 +1,8 @@
+import {timeOfDay} from './night-cycle.mjs';
 import {chirp,flutter} from './sparrow-sound.mjs';
 import {activeHostile} from './adaptive-music-threat.mjs';
-import {groundThreat,forage,stopFeeding} from './sparrow-foraging.mjs';
-import {tickWireFlocks,wireFeedingAt,clearWireFlocks} from './wire-sparrows.mjs';
+import {flockSize,groundThreat,forage,stopFeeding} from './sparrow-foraging.mjs';
+import {wireBirds,wireWaking,tickWireFlocks,wireFeedingAt,clearWireFlocks} from './wire-sparrows.mjs';
 import {drawFlockBird} from './sparrow-art.mjs';
 import {encounterRole} from './expedition-trials.mjs';
 
@@ -13,7 +14,15 @@ export function nearbyActors(g,p){
  return t.expeditionRoomActors[key]?.enemies||[];
 }
 const scenes=new WeakMap();
-const offsets=[[-27,2],[1,-13],[20,9],[-7,17],[33,-9]];
+const formations={
+ 2:[[-16,2],[15,-5]],
+ 3:[[-22,2],[1,-13],[20,9]],
+ 4:[[-27,2],[1,-13],[20,9],[-7,17]],
+ 5:[[-27,2],[1,-13],[20,9],[-7,17],[33,-9]],
+ 6:[[-27,2],[-9,-14],[9,16],[-12,17],[30,1],[12,-18]],
+ 7:[[-27,2],[-8,-18],[10,18],[-12,18],[30,1],[14,-16],[1,0]]
+};
+const offsets=formations[5];
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const outside=p=>p.hp>0&&!p.room&&!p.trainRide&&!p.vehicleId;
 const clamp=x=>Math.max(0,Math.min(1,x));
@@ -21,6 +30,15 @@ export const bossActor=e=>!!(e.boss||e.cryptBoss||e.denQueen||e.wildSlimeRole===
 export const titleOf=key=>String(key||'Unknown').replace(/[_-]/g,' ').replace(/\b\w/g,s=>s.toUpperCase());
 export const actorName=e=>e.denQueen?'Silk Queen':e.wildSlimeRole==='boss'?'Mireheart':e.name||titleOf(e.kind);
 export const sceneFor=g=>scenes.get(g);
+// Stable feeding grounds leave most of the landscape empty. Walking or waiting
+// nearby never rerolls the chance of encountering a flock.
+function groundSite(seed,col,row,day){
+ let h=seed^Math.imul(col,73856093)^Math.imul(row,19349663);
+ h=Math.imul(h^(h>>>16),0x45d9f3b);
+ h=(h^(h>>>16))>>>0;
+ if(h%5)return null;
+ return {offsets:formations[flockSize(h,day)],site:col+','+row,x:col*800+280+(h>>>8)%241,y:row*800+520-(h>>>16)%241};
+}
 function scatter(s,g,dt){
  const d=g.trainTest?.design;
  if(d ? !d.wildLands||d.activeRoom : !['forest','grassland','plains'].includes(g.generatedEnvironment)){
@@ -28,6 +46,7 @@ function scatter(s,g,dt){
   s.flocks=[];return;
  }
  const party=g.players.filter(p=>outside(p)&&(!d||expeditionSceneFor(g,p)==='surface'));
+ const night=timeOfDay(g)==='night';
  const threats=party.slice();
  const monsters=party.length?nearbyActors(g,party[0]):[];
  for(const e of monsters||[]){
@@ -39,33 +58,41 @@ function scatter(s,g,dt){
  for(const f of s.flocks){
   if(f.age!=null){f.age+=dt;continue;}
   const threat=groundThreat(threats,f.x,f.y,f.offsets||offsets);
-  if(threat){stopFeeding(f);f.angle=Math.atan2(f.y-threat.y,f.x-threat.x);f.age=0;f.hop=null;f.fruit=null;}
-  else forage(g,f,threats,offsets,dt,wireFeedingAt);
-  if(f.age===0)flutter(g,f,f);
+  if(night||threat){stopFeeding(f);f.angle=threat?Math.atan2(f.y-threat.y,f.x-threat.x):-Math.PI/2;f.age=0;f.hop=null;f.fruit=null;}
+  else forage(g,f,threats,formations[f.offsets?.length]||offsets,dt,wireFeedingAt);
+  if(f.age===0){
+   if(f.site)s.vacated.set(f.site,g.time+90);
+   flutter(g,f,f);
+  }
   else if(!f.hop&&f.mealTime==null)chirp(g,f,f,dt);
  }
- tickWireFlocks(g,party,s.flocks,offsets,dt,threats);
+ tickWireFlocks(g,party,s.flocks,offsets,dt,threats,night);
  if((s.check-=dt)>0)return;
  s.check=.65;
  s.flocks=s.flocks.filter(f=>{
-  const keep=party.some(p=>distance(f,p)<950)&&!(f.age>18&&party.every(p=>distance(f,p)>340));
+  const keep=(!night||f.age<1.8)&&party.some(p=>distance(f,p)<950)&&!(f.age>18&&party.every(p=>distance(f,p)>340));
   if(!keep)stopFeeding(f);
   return keep;
  });
+ if(night||wireWaking(g))return;
+ for(const [site,until] of s.vacated)if(g.time>=until)s.vacated.delete(site);
+ const perched=wireBirds(g);
  for(const p of party){
-  if(s.flocks.length>=8||s.flocks.some(f=>distance(p,f)<390))continue;
-  for(let i=0;i<8;i++){
-   const a=(s.serial++*2.4)-.45;
-   const f={x:Math.round(p.x+Math.cos(a)*253),y:Math.round(p.y+Math.sin(a)*205)};
-   if(party.some(q=>distance(q,f)<148)||groundThreat(threats,f.x,f.y,offsets)||offsets.some(([x,y])=>g.blocked?.(f.x+x,f.y+y,6)))continue;
-   s.flocks.push(f);break;
+  if(s.flocks.length>=2)break;
+  const col=Math.floor(p.x/800),row=Math.floor(p.y/800);
+  search:for(let x=col-1;x<=col+1;x++)for(let y=row-1;y<=row+1;y++){
+   const f=groundSite(g.seed,x,y,g.sky?.days);
+   if(!f||distance(p,f)>540||s.vacated.has(f.site))continue;
+   if(s.flocks.some(q=>distance(q,f)<1100)||perched.some(q=>distance(q,f)<950))continue;
+   if(party.some(q=>distance(q,f)<170)||groundThreat(threats,f.x,f.y,f.offsets)||f.offsets.some(([dx,dy])=>g.blocked?.(f.x+dx,f.y+dy,6)))continue;
+   s.flocks.push(f);break search;
   }
  }
 }
 export function advanceScenes(g,dt,reduced=false){
  let s=scenes.get(g);
  if(!s||s.seed!==g.seed){
-  s={seed:g.seed,flocks:[],check:0,serial:0,seen:new WeakSet()};
+  s={seed:g.seed,flocks:[],check:0,vacated:new Map(),seen:new WeakSet()};
   scenes.set(g,s);
  }
  if(s.intro){
@@ -90,12 +117,12 @@ export function advanceScenes(g,dt,reduced=false){
  return false;
 }
 
-export function drawFlocks(c,g,air=false){
+export function drawFlocks(c,g,air=false,frame){
  const list=scenes.get(g)?.flocks;
  if(!list?.length||g.trainTest?.design.activeRoom||g.trainTest?.activeTwilightReality)return;
  for(const f of list){
   if((f.age!=null)!==air||f.age>2.1)continue;
-  (f.offsets||offsets).forEach(([dx,dy],i)=>drawFlockBird(c,f,dx,dy,i,g.time));
+  (f.offsets||offsets).forEach(([dx,dy],i)=>drawFlockBird(c,f,dx,dy,i,g.time,frame));
  }
 }
 

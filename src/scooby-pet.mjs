@@ -51,6 +51,12 @@ export function callScoobyToPoint(g,p,point){
  return true;
 }
 
+// Only release the point this search issued. A newer whistle or snack wins.
+export function finishScentOrder(p,point){
+ const order=orders.get(p);
+ if(order?.kind==='point'&&order.point===point)orders.delete(p);
+}
+
 export function scoobyOrderTarget(g,p,pet,canShareFood){
  const order=orders.get(p);
  if(!order)return null;

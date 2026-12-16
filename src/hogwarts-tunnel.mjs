@@ -63,6 +63,7 @@ const bridge = [
 
 // Footprints of the standing fixtures that intrude into the floor silhouette.
 const blockers = [
+  [581,383,17,6],[1546,150,11,5],
   [533,183,9,9],[573,147,10,9],[643,146,10,9],[685,179,10,8],
   [1201,173,14,13],[1418,179,15,20],[1654,193,13,18],[1643,235,13,18],
   [1588,548,23,15],[1692,477,13,10],[1751,436,12,10],[1815,398,12,10],
@@ -155,7 +156,7 @@ export function hogwartsTunnelWalkable(x, y, radius = 0) {
 
 export function drawHogwartsTunnelGround(ctx, time = 0, bounds, pawState) {
   drawHogwartsTunnelArtwork(ctx, {
-    gridWidth, gridHeight, step: STEP, left: LEFT, scale: SCALE, cells: map(), bridge, time, bounds,pawState,
+    gridWidth, gridHeight, step: STEP, left: LEFT, scale: SCALE, cells: map(), routes, bridge, time, bounds,pawState,
     floor: FLOOR, water: WATER, shallows: SHALLOWS, blocked: BLOCKED,
   });
 }

@@ -1,7 +1,7 @@
 import {give,ITEMS} from './items.mjs';
-import {clearShot,navigateEnemy} from './navigation.mjs';
+export {tickVentress} from './sister-combat.mjs';
 import {REEDWATCH_GEAR,REEDWATCH_OUTFITS} from './reedwatch-gear.mjs';
-import {REEDWATCH_CAST,REEDWATCH_TROOPER,REEDWATCH_WARDS,inReedwatch,reedwatchActive,reedwatchArenaAt} from './reedwatch-layout.mjs';
+import {REEDWATCH_CAST,REEDWATCH_CAMP,REEDWATCH_TROOPER,REEDWATCH_WARDS,inReedwatch,reedwatchActive,reedwatchArenaAt} from './reedwatch-layout.mjs';
 
 import {dressed,altarDoor,progress,nextLesson,lessonStep,stepMessage,performStep} from './reedwatch-lessons.mjs';
 import {travelTrial,trialDialogue,trialAction,inTrial} from './sister-trial.mjs';
@@ -18,7 +18,7 @@ const lines={
  talia:'The mill bell rang last night. We took the bell down years ago. Light the first ward on the boardwalk and tell the lookout I sent you.',
  archer:'There is a jammed ward lantern past the old mill. Say the word and I will cut it loose.',
  spirit:'I kept the flame while they raised the gate. I can still hear it ringing under the water.',
- ventress:'Watch my feet. Dodge sideways when I lunge, and step clear when I draw both blades back.',
+ ventress:'Watch my feet. Step across my lunge. When both blades come up, get clear of the circle. Strike while I catch my breath.',
  daka:'The dead remember light. Once the spirit shows you where she stood, my ember can burn in the last ward.',
  talzin:'Bring me the ward stone when the armored dead falls. Its return will quiet the shrine.',
  merrin:'Someone is walking under the mill. Light the second ward and I can show you her trail.',
@@ -46,6 +46,8 @@ function target(g,p){
  if(dressed(p)&&p.npcQuests?.reedwatch?.opened&&distance(p,altarDoor)<21)return {door:true};
  const ward=q?.started&&q.wards<3?REEDWATCH_WARDS[q.wards]:null;
  if(ward&&distance(p,ward)<30)return {ward:true};
+ // Let the native chest interaction win at the counter, within Talia's talk radius.
+ if(distance(p,REEDWATCH_CAMP)<20&&!t.wildExploration?.opened.has('broken:'+REEDWATCH_CAMP.id))return null;
  return reedwatchResidents(t).reduce((best,a)=>distance(p,a)<(best?distance(p,best):47)?a:best,null);
 }
 
@@ -218,97 +220,30 @@ export function tickReedwatch(g,dt=.05){
  for(const p of g.players)if(p.moving&&p.npcQuests?.reedwatch?.listenAt!=null)delete progress(p).listenAt;
  const open=g.players.some(p=>availableOnFoot(p)&&dressed(p)&&distance(p,altarDoor)<120);
  q.parting=Math.max(0,Math.min(1,(q.parting||0)+(open?1:-1)*dt*2.5));
- const participants=g.players.filter(p=>available(p)&&reedwatchArenaAt(p.x,p.y,30));
+ const participants=g.players.filter(p=>availableOnFoot(p)&&reedwatchArenaAt(p.x,p.y,16));
  if(q.wards>=3&&!q.defeated&&q.sparring){
   q.sparring=false;g.enemies=g.enemies.filter(a=>a.reedwatchFighter!=='ventress');
  }
  if(!participants.length){
+  if(q.sparring){
+   q.away=(q.away||0)+dt;
+   if(q.away>=3){
+    q.sparring=false;delete q.away;
+    g.enemies=g.enemies.filter(a=>a.reedwatchFighter!=='ventress');
+    update(g,'Ventress lowers her blades. Speak to her to try again.');
+   }
+  }
   for(const a of g.enemies)if(a.reedwatchFighter&&a.hp>0&&(a.moving||!reedwatchArenaAt(a.x,a.y))){
    Object.assign(a,{x:a.homeX,y:a.homeY,moving:false});
   }
   return;
  }
+ delete q.away;
  if(q.wards===3&&!q.defeated&&!g.enemies.some(a=>a.reedwatchFighter==='trooper'))
   guard(g,'trooper',REEDWATCH_TROOPER,95+(participants.length-1)*22,12);
- else if(q.sparring&&!g.enemies.some(a=>a.reedwatchFighter==='ventress'&&a.hp>0))
-  guard(g,'ventress',REEDWATCH_TROOPER,246+(participants.length-1)*60,17);
-}
-
-const duelMoves={
- sweep:{tell:.39,active:.14,recover:.54,reach:48,halfAngle:1.12,damage:1},
- lunge:{tell:.56,active:.28,recover:.66,reach:94,width:10,damage:1.28},
- crosscut:{tell:.72,active:.16,recover:.8,reach:66,halfAngle:Math.PI,damage:1.45},
-};
-const openingPattern=['sweep','lunge','sweep'];
-const patterns=[openingPattern,['crosscut','lunge','lunge'],['lunge','crosscut','sweep','crosscut']];
-const taunts=[
- 'I · Ventress: Eyes up, acolyte. My blades lie. My feet do not.',
- 'II · Ventress: Still backing away? The dead of Dathomir have longer arms.',
- 'III · Ventress: Good. Now let us see who you are when the fear comes.'
-];
-
-export function tickVentress(g,e,targets,dt){
- e.moving=false;
- const shadow=e.trialRole==='shadow';
- const party=targets.filter(p=>availableOnFoot(p)&&(shadow||reedwatchArenaAt(p.x,p.y,16)));
- const target=party.reduce((best,p)=>!best||distance(e,p)<distance(e,best)?p:best,null);
- if(!target||e.frozen>0||e.stun>0||e.state==='snared'){
-  e.ventressMove=null;
-  e.ventressRecovery=.45;
-  e.stun=Math.max(0,(e.stun||0)-dt);
-  if(e.state==='snared'){e.timer-=dt;if(e.timer<=0)e.state='hunt';}
-  else if(!target)Object.assign(e,{x:e.homeX,y:e.homeY});
-  return;
- }
- if(e.ventressRecovery>0){
-  e.ventressRecovery=Math.max(0,e.ventressRecovery-dt);
-  return;
- }
- const phase=e.hp<=e.maxHp/3?2:e.hp<=2*e.maxHp/3?1:0;
- if(e.duelPhase!==phase){
-  e.duelPhase=phase;e.ventressTurn=0;e.ventressMove=null;
-  e.speed=[72,91,108][phase];
-  if(!shadow)notice(g,taunts[phase]);
- }
- let strike=e.ventressMove;
- if(!strike){
-  const pattern=patterns[phase];
-  const style=pattern[(e.ventressTurn||0)%pattern.length],move=duelMoves[style];
-  const range=distance(e,target);
-  if(range>move.reach-6||!clearShot(g,e,target)){
-   e.moving=navigateEnemy(g,e,target,dt);
-   return;
-  }
-  const aim=Math.atan2(target.y-e.y,target.x-e.x),fx=Math.cos(aim),fy=Math.sin(aim);
-  Object.assign(e,{faceX:fx,faceY:fy,state:'windup'});
-  e.ventressMove={style,x:e.x,y:e.y,fx,fy,aim,age:0,hits:[],...move,
-   tell:move.tell*[1,.91,.77][phase],recover:phase===2&&style!=='crosscut' ? .16 : move.recover*(phase ? .72 : 1)};
-  e.ventressTurn=(e.ventressTurn||0)+1;
-  return;
- }
- const previous=strike.age;
- strike.age+=dt;
- if(strike.age<strike.tell)return;
- if(previous<strike.tell){e.state='attack';g.onSound?.('swing',e);}
- const progress=Math.min(1,(strike.age-strike.tell)/strike.active);
- if(strike.style==='lunge'){
-  const x=strike.x+strike.fx*strike.reach*progress,y=strike.y+strike.fy*strike.reach*progress;
-  if(!strike.stopped&&(shadow||reedwatchArenaAt(x,y))&&!g.blocked(x,y,10,false,false,false,0)&&clearShot(g,e,{x,y})){
-   Object.assign(e,{x,y,moving:true});
-  }else strike.stopped=true;
- }
- for(const p of party){
-  if(strike.hits.includes(p.id)||(p.jumpHeight||0)>18)continue;
-  const dx=p.x-strike.x,dy=p.y-strike.y,forward=dx*strike.fx+dy*strike.fy;
-  const range=Math.hypot(dx,dy),cross=Math.abs(dx*strike.fy-dy*strike.fx);
-  const pass=(e.x-strike.x)*strike.fx+(e.y-strike.y)*strike.fy;
-  const hit=strike.style==='lunge'?forward>=-4&&forward<=pass+9&&cross<=strike.width:
-   range<=strike.reach&&(range<1||forward/range>=Math.cos(strike.halfAngle));
-  if(hit&&clearShot(g,e,p)){strike.hits.push(p.id);g.hurt(p,e.damage*strike.damage,e);}
- }
- if(progress>=1){
-  e.ventressMove=null;e.ventressRecovery=strike.recover;e.state='recover';e.moving=false;
- }
+ // A lethal player hit may land before the combat tick records the surrender.
+ else if(q.sparring&&!g.enemies.some(a=>a.reedwatchFighter==='ventress'&&!a.defeated))
+  guard(g,'ventress',REEDWATCH_TROOPER,387+(participants.length-1)*195,21);
 }
 
 export function recordReedwatchDefeat(g,actor){

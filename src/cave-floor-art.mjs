@@ -319,30 +319,48 @@ export function caveFloorEdges(tx, ty, openAt) {
   return {mask, hallway};
 }
 
-function contactShade(c, x, y, size, {mask, hallway}, rock, seed, wx, wy) {
-  if (rock === STONE.limestone) {
-    const maxDepth = hallway ? Math.ceil(size*.28) : Math.ceil(size*.43);
-    for(const side of [NORTH,EAST,SOUTH,WEST]){
-      if(!(mask&side))continue;
-      const vertical=side===EAST||side===WEST;
-      const fixed=vertical?wx+(side===EAST?size:0):wy+(side===SOUTH?size:0);
-      const origin=vertical?wy:wx;
-      for(let start=0;start<size;){
-        const along=origin+start,span=Math.min(size-start,5-((along%5)+5)%5);
-        const bits=stoneHash(seed^side,Math.floor(along/5),fixed);
-        const depth=Math.max(2,maxDepth-((bits>>>4)&7));
-        for(const [reach,alpha] of [[depth,.10],[Math.ceil(depth*.69),.12],[Math.ceil(depth*.32),.21]]){
-          c.fillStyle=`rgba(${rock.shadow},${alpha})`;
-          if(vertical)c.fillRect(side===EAST?x+size-reach:x,y+start,reach,span);
-          else c.fillRect(x+start,side===SOUTH?y+size-reach:y,span,reach);
-        }
-        if(span>=3&&!(bits&3)){
-          c.fillStyle='#87938955';
-          if(vertical)c.fillRect(side===EAST?x+size-3:x+2,y+start+1,1,span-2);
-          else c.fillRect(x+start+1,side===SOUTH?y+size-3:y+2,span-2,1);
-        }
-        start+=span;
+// Preserve the order of every translucent fill. Caching a flattened
+// bitmap here would round overlapping edge colors differently.
+const shadePlans=new Map();
+function limestonePlan(size,mask,hallway,rock,seed,wx,wy){
+  const key=[size,mask,hallway,rock.shadow,seed,wx,wy].join(':');
+  let plan=shadePlans.get(key);
+  if(plan)return plan;
+  plan=[];
+  const x=0,y=0,rect=(left,top,w,h)=>plan.push({color,left,top,w,h});
+  let color;
+  const maxDepth = hallway ? Math.ceil(size*.28) : Math.ceil(size*.43);
+  for(const side of [NORTH,EAST,SOUTH,WEST]){
+    if(!(mask&side))continue;
+    const vertical=side===EAST||side===WEST;
+    const fixed=vertical?wx+(side===EAST?size:0):wy+(side===SOUTH?size:0);
+    const origin=vertical?wy:wx;
+    for(let start=0;start<size;){
+      const along=origin+start,span=Math.min(size-start,5-((along%5)+5)%5);
+      const bits=stoneHash(seed^side,Math.floor(along/5),fixed);
+      const depth=Math.max(2,maxDepth-((bits>>>4)&7));
+      for(const [reach,alpha] of [[depth,.10],[Math.ceil(depth*.69),.12],[Math.ceil(depth*.32),.21]]){
+        color=`rgba(${rock.shadow},${alpha})`;
+        if(vertical)rect(side===EAST?x+size-reach:x,y+start,reach,span);
+        else rect(x+start,side===SOUTH?y+size-reach:y,span,reach);
       }
+      if(span>=3&&!(bits&3)){
+        color='#87938955';
+        if(vertical)rect(side===EAST?x+size-3:x+2,y+start+1,1,span-2);
+        else rect(x+start+1,side===SOUTH?y+size-3:y+2,span-2,1);
+      }
+      start+=span;
+    }
+  }
+  if(shadePlans.size>=512)shadePlans.delete(shadePlans.keys().next().value);
+  shadePlans.set(key,plan);
+  return plan;
+}
+function contactShade(c, x, y, size, {mask, hallway}, rock, seed, wx, wy) {
+  if(rock===STONE.limestone){
+    for(const r of limestonePlan(size,mask,hallway,rock,seed,wx,wy)){
+      c.fillStyle=r.color;
+      c.fillRect(x+r.left,y+r.top,r.w,r.h);
     }
     return;
   }

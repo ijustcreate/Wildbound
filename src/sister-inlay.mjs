@@ -3,7 +3,7 @@ import {basalt as s,brass,jade,box,line,cut,oval,gem,glow,pick,noise} from './si
 
 const slate='#1a2030',patina='#234944',wear='#b4ae9b';
 const point=(a,r)=>[Math.round(r*Math.cos(a)),Math.round(.84*r*Math.sin(a))];
-function mosaic(c,r,n){
+export function mosaic(c,r,n){
  // Alternating blocks and chipped brass seams around a recessed channel.
  for(let i=0;i<n;i++){
   const a=i*2*Math.PI/n,b=(i+1)*2*Math.PI/n;

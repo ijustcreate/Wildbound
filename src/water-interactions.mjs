@@ -8,6 +8,7 @@ import {drawHouseWall} from './house-architecture-art.mjs';
 import {DecorationCache} from './render-lod.mjs';
 import {drawBankReeds,forestDecor,waterBodyAt} from './forest.mjs';
 import {wildWaterTileMask} from './wild-lands-art.mjs';
+import {WaterCoverage} from './water-coverage.mjs';
 import {wildLandsSurfaceAt} from './wild-lands-world.mjs';
 import {wildLandsPathAt} from './wild-lands-geography.mjs';
 import {nativeWildBiome,nativeWildTile,nativeIceSnowEdges} from './wild-native-biomes.mjs';
@@ -68,6 +69,7 @@ function stationRiverMask(d,x,y,blocked){
 function reflectionMasks(g,left,top,ww,hh,iceShelves){
  const path=new Path2D(),iceCells=new Set(),t=g.trainTest;
  const wilds=t?.design.wildLands&&!t.design.activeRoom;
+ const coverage=wilds?new WaterCoverage():null;
  const pools=wilds?wildHomestead(t.design)?.pools||[]:g.house?.pools||[];
  const step=(g.generatedEnvironment||g.environment)==='swamp'&&!t?8:32;
  let hasWater=false,ice=null;
@@ -77,7 +79,7 @@ function reflectionMasks(g,left,top,ww,hh,iceShelves){
   const blocked=t&&!wilds&&!t.design.activeRoom?stationWaterBlocker(t.design,x,y):null;
   if(wilds){
    const tile=wildWaterTileMask(x,y,t.design,t);
-   if(tile){path.addPath(tile.wet);hasWater=true;}
+   if(tile){coverage.addRuns(tile.wetRuns);hasWater=true;}
   }else if(blocked){
    const tile=stationRiverMask(t.design,x,y,blocked);
    if(tile){path.addPath(tile);hasWater=true;}
@@ -93,6 +95,7 @@ function reflectionMasks(g,left,top,ww,hh,iceShelves){
    iceCells.add(surfaceKey(centerX,centerY,step));
   }
  }
+ if(coverage&&hasWater)path.addPath(coverage.finish());
  for(const p of pools)if(p.x+p.w>left&&p.x<left+ww&&p.y+p.h>top&&p.y<top+hh){path.rect(p.x,p.y,p.w,p.h);hasWater=true;}
  const dry=ice&&hasWater?new Path2D():null;
  if(dry){dry.rect(left,top,ww,hh);dry.addPath(path);}
@@ -242,12 +245,24 @@ export class WaterInteractionRenderer{
   if(this.world!==g||this.design!==design||this.terrain!==g.terrain||this.room!==design?.activeRoom){
    this.world=g;this.design=design;this.terrain=g.terrain;this.room=design?.activeRoom;this.frame=-1;this.props=new DecorationCache(4*1024*1024);
    this.contacts=new WeakMap();this.impactSlots.fill(0);this.impactIndex=0;
-   this.iceShelves.clear();
+   this.iceShelves.clear();this.wildMasks=null;
   }
   const key=[Math.floor((g.time||0)*24),Math.floor(cam.x/64),Math.floor(cam.y/64),cam.zoom,w,h,g.seed,g.generatedEnvironment,design?.activeRoom,Math.round((g.snowDepth||0)*32)].join(':');
   const shaderReady=this.pendingProgram&&!this.failed&&this.prepareShader();
   if(key!==this.frame||shaderReady){
-   const masks=reflectionMasks(g,left,top,ww,hh,this.iceShelves);
+   const wild=design?.wildLands&&!design.activeRoom;
+   const pools=wild&&wildHomestead(design)?.pools;
+   // The mask is in world space. The reflection texture and impact uniforms
+   // stay aligned to the exact camera even while reusing nearby coverage.
+   const maskKey=wild?[ww,hh,g.seed,g.trainTest.grassSeed,...(pools||[]).flatMap(p=>[p.x,p.y,p.w,p.h])].join(':'):null;
+   const cached=this.wildMasks,pad=128;
+   let masks;
+   if(wild&&cached?.key===maskKey&&Math.abs(left-cached.left)<=pad&&Math.abs(top-cached.top)<=pad){
+    masks=cached.masks;
+   }else if(wild){
+    masks=reflectionMasks(g,left-pad,top-pad,ww+2*pad,hh+2*pad,this.iceShelves);
+    this.wildMasks={key:maskKey,left,top,masks};
+   }else masks=reflectionMasks(g,left,top,ww,hh,this.iceShelves);
    this.mask=masks.water;this.iceMask=masks.ice;this.dryMask=masks.dry;
    if(!this.mask&&!this.iceMask){this.frame=key;this.stats={mode:'off',donors:0,swimmers:0,landings:0,steps:0,iceTiles:0};return;}
    if(this.mask&&!this.gl&&!this.pendingProgram&&!this.failed)this.prepareShader();
@@ -343,11 +358,14 @@ export class WaterInteractionRenderer{
      if(++swimmers===8)break;
     }
     impacts=this.collectImpacts(g,visible);
+    if(donors||swimmers||impacts.landings||impacts.steps){
     const gl=this.gl,u=this.uniforms;gl.uniform1f(u.time,g.time||0);gl.uniform4f(u.view,left,top,ww,hh);gl.uniform4fv(u['swimmers[0]'],positions);gl.uniform4fv(u['headings[0]'],headings);gl.uniform4fv(u['impacts[0]'],this.impactUniforms);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,this.source);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
    }
+   }
+   this.emptySurface=!(donors||swimmers||impacts.landings||impacts.steps);
    this.frame=key;this.view={left,top,ww,hh};this.stats={mode:waterShader?'webgl':water?'fallback':'ice-canvas',donors,kinds,swimmers,...impacts,iceTiles:masks.iceCells.size,pixels:512*384};
   }
-  if(!this.mask&&!this.iceMask)return;
+  if(this.emptySurface||!this.mask&&!this.iceMask)return;
   const v=this.view;
   if(this.mask){
    const shaded=this.gl&&!this.failed;

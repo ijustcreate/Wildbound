@@ -1,3 +1,4 @@
+import {drawHolidayWork} from './holiday-work-art.mjs';
 import {drawInteractionPrompts} from './interaction-prompts.mjs';
 import {renderedEnemyActors} from './editor-render-visibility.mjs';
 import {drawForestTree} from './forest-tree-art.mjs';
@@ -7,6 +8,7 @@ import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 import {drawPortalFlash} from './portal-transition.mjs';
 import {drawTwilightWorld} from './twilight-reality-art.mjs';
 import {drawTwilightClearingSpiral} from './twilight-environment-art.mjs';
+import {festivalGround,festivalSubjects,festivalAir} from './holiday-festival-art.mjs';
 import {drawHolidayMist,drawSeasonalVerge} from './holiday-mist.mjs';
 import {holidayGroves,creekOpening,HOLIDAY_BOUNDS,HOLIDAY_DOORS,HOLIDAY_EXIT,HOLIDAY_HOUSES,HOLIDAY_HUB,HOLIDAY_TREES,holidayRoom} from './holiday-layout.mjs';
 import {holidayResidents,visibleHuntEggs} from './holiday-world.mjs';
@@ -16,22 +18,20 @@ import {drawEasterGround} from './easter-wilds-ground-art.mjs';
 import {drawEasterMajor} from './easter-wilds-prop-art.mjs';
 import {drawEasterDetail} from './easter-village-detail-art.mjs';
 import {drawHolidayParticles} from './holiday-town-particles.mjs';
-import {drawEasterResident,isEasterResident} from './easter-resident-art.mjs';
 import {easterButterflySubjects} from './easter-butterflies.mjs';
-import {drawEasterBuildingInterior,easterBuildingAt,easterInteriorSubjects} from './easter-wilds-interiors.mjs';
+import {EASTER_BUILDINGS,drawEasterBuildingInterior,easterBuildingAt,easterInteriorSubjects} from './easter-wilds-interiors.mjs';
 import {HALLOWEEN_BEACON,HALLOWEEN_HOUSES,HALLOWEEN_ROCKS,HALLOWEEN_TREES,halloweenBuildingAt} from './halloween-town-layout.mjs';
 import {drawHalloweenGround,drawHalloweenRock,drawHalloweenTree} from './halloween-ground-art.mjs';
 import {drawHalloweenFixture,drawHalloweenReturnArch,drawHalloweenStructure,HALLOWEEN_SCENERY} from './halloween-scene-art.mjs';
-import {drawHalloweenResident,isHalloweenResident} from './halloween-resident-art.mjs';
 import {holidayLayoutPoint,holidayLayoutView,holidaySceneScale,holidayWorldPoint,paintHolidayLayout} from './holiday-size.mjs';
 import {THANKSGIVING_BUILDINGS,THANKSGIVING_YARD_PROPS,drawThanksgivingBuilding,drawThanksgivingGround,
  drawThanksgivingInterior,drawThanksgivingYardProp,thanksgivingBuildingAt,thanksgivingInteriorSubjects} from './thanksgiving-town-art.mjs';
-import {thanksgivingTurkeyPose} from './thanksgiving-turkeys.mjs';
-import {CHRISTMAS_BUILDINGS,CHRISTMAS_YARD_PROPS} from './christmas-town-layout.mjs';
+import {houseTrim,roomTrim,furnishingTrim,christmasInterior,christmasSubjects} from './holiday-house-art.mjs';
+import {CHRISTMAS_BUILDINGS,CHRISTMAS_YARD_PROPS,christmasBuildingAt} from './christmas-town-layout.mjs';
 import {drawChristmasBuilding,drawChristmasGround,drawChristmasYardProp} from './christmas-town-art.mjs';
 import {drawHalloweenBuildingInterior,halloweenInteriorSubjects} from './halloween-town-interiors.mjs';
-import {drawHolidayVisitor} from './holiday-visitor-art.mjs';
-import {activeCarolStop} from './holiday-visitors.mjs';
+import {drawHolidayCast} from './holiday-cast-art.mjs';
+import {activeCarolStop} from './holiday-routines.mjs';
 import {drawWorldSpeech} from './pixel-chat.mjs';
 import {PLAYER_RENDER_SIZE} from './render-settings.mjs';
 
@@ -232,15 +232,6 @@ function seasonalDetails(c,room,t){
  rect(c,x-11,y+5,23,3,'#e5c297');
 }
 
-function drawPolar(c,npc,time){
- const {x,y}=npc,bob=Math.round(Math.sin(time*2)*.6);
- shape(c,[[x-25,y-1],[x-16,y-7],[x+23,y-6],[x+31,y],[x+16,y+5],[x-14,y+6]],'#49515f5c');
- shape(c,[[x-23,y-8],[x-25,y-23],[x-19,y-32],[x-10,y-34],[x+6,y-32],[x+16,y-29],[x+22,y-22],[x+20,y-4],[x+10,y-2],[x+5,y-7],[x-10,y-6],[x-15,y-2],[x-24,y-2]],'#bac6c2');
- shape(c,[[x-23,y-24],[x-17,y-31],[x-8,y-32],[x+6,y-30],[x+16,y-28],[x+18,y-19],[x+7,y-18],[x-5,y-23],[x-19,y-19]],'#e5e7d9');
- shape(c,[[x+10,y-19+bob],[x+10,y-31+bob],[x+15,y-36+bob],[x+23,y-36+bob],[x+29,y-30+bob],[x+32,y-23+bob],[x+30,y-17+bob],[x+22,y-15+bob],[x+15,y-18+bob]],'#e6e5d5');
- rect(c,x+15,y-37+bob,4,5,'#bbc6c2');rect(c,x+24,y-31+bob,2,2,'#465360');rect(c,x+30,y-24+bob,3,3,'#485665');
-}
-
 function turkeyShadow(c,actor){
  const {x,y}=actor;
  shape(c,[[x-14,y+2],[x-9,y-2],[x+4,y-3],[x+13,y-1],[x+13,y+4],[x+5,y+6],[x-8,y+5]],'#2b322848');
@@ -255,43 +246,40 @@ export function drawHolidayRoom(renderer,g,w,h,bounds,party,prompt){
  const layoutParty=party.map(p=>holidayLayoutPoint(room.id,p));
  const layoutVisible=(p,pad)=>visible(holidayWorldPoint(room.id,p),pad*scale);
  const paintLayout=paint=>paintHolidayLayout(c,room.id,paint);
+ const viewer=layoutParty.find(p=>!renderer.cameraOwnerIds?.length||renderer.cameraOwnerIds.includes(p.id));
+ const ending=viewer?.field?.holidayProgress?.stories?.[room.theme];
  const openBuildings=new Map();
- if(easter){
-  for(const p of layoutParty){
-   if(p.hp<=0||renderer.cameraOwnerIds?.length&&!renderer.cameraOwnerIds.includes(p.id))continue;
-   const room=easterBuildingAt(p.x,p.y);
-   if(room&&layoutVisible(room,95))openBuildings.set(room.id,room);
-  }
-  paintLayout(()=>{
-   drawEasterGround(c,layoutBounds,t.time);
-   for(const prop of EASTER_MAIN_PROPS)if(prop.kind==='spring-creek-bridge'&&layoutVisible(prop,75))drawEasterMajor(c,prop,g,t.time);
-   for(const building of openBuildings.values())drawEasterBuildingInterior(c,building,t.time);
-  });
- }else if(halloween){
-  for(const p of layoutParty){
-   if(p.hp<=0||renderer.cameraOwnerIds?.length&&!renderer.cameraOwnerIds.includes(p.id))continue;
-   const building=halloweenBuildingAt(p.x,p.y);
-   if(building&&layoutVisible(building,150))openBuildings.set(building.id,building);
-  }
-  paintLayout(()=>{
-   drawHalloweenGround(c,layoutBounds,t.time);
-   for(const building of openBuildings.values())drawHalloweenBuildingInterior(c,building,t.time);
-  });
- }else if(thanksgiving){
-  for(const p of layoutParty){
-   if(p.hp<=0||renderer.cameraOwnerIds?.length&&!renderer.cameraOwnerIds.includes(p.id))continue;
-   const building=thanksgivingBuildingAt(p.x,p.y);
-   if(building&&layoutVisible(building,150))openBuildings.set(building.id,building);
-  }
-  paintLayout(()=>{
-   drawThanksgivingGround(c,layoutBounds,t.time);
-   for(const building of openBuildings.values())drawThanksgivingInterior(c,building,t.time,{furniture:false});
-  });
- }else if(christmas){
-  paintLayout(()=>drawChristmasGround(c,layoutBounds,t.time));
- }else{
-  paintLayout(()=>{ground(c,room,layoutBounds);seasonalDetails(c,room,t);});
+ const buildingAt=easter?easterBuildingAt:halloween?halloweenBuildingAt:thanksgiving?thanksgivingBuildingAt:christmasBuildingAt;
+ for(const p of layoutParty){
+  if(p.hp<=0||renderer.cameraOwnerIds?.length&&!renderer.cameraOwnerIds.includes(p.id))continue;
+  const building=buildingAt(p.x,p.y);
+  if(building&&layoutVisible(building,160))openBuildings.set(building.id,building);
  }
+ // Clip exterior art at the cutaway. Large conifers and lamps can extend
+ // across a wall even when their roots are well outside the building.
+ const outdoors=openBuildings.size?new Path2D():null;
+ if(outdoors){
+  const {left,top,right,bottom}=layoutBounds;
+  outdoors.rect(left,top,right-left,bottom-top);
+  for(const b of openBuildings.values()){
+   const half=b.halfWidth||b.w/2,front=b.h?b.h/2:b.front,back=b.back??-front;
+   const roof=b.id==='bell-chapel'?51:christmas?44:40;
+   outdoors.rect(b.x-half-2,b.y+back-roof,2*half+4,front-back+roof+4);
+  }
+ }
+ paintLayout(()=>{
+  const drawGround=easter?drawEasterGround:halloween?drawHalloweenGround:thanksgiving?drawThanksgivingGround:drawChristmasGround;
+  drawGround(c,layoutBounds,t.time);
+  festivalGround(c,room.theme,layoutBounds,ending);
+  if(easter)for(const prop of EASTER_MAIN_PROPS)if(prop.kind==='spring-creek-bridge'&&layoutVisible(prop,75))drawEasterMajor(c,prop,g,t.time);
+  for(const b of openBuildings.values()){
+   if(easter)drawEasterBuildingInterior(c,b,t.time);
+   if(halloween)drawHalloweenBuildingInterior(c,b,t.time);
+   if(thanksgiving)drawThanksgivingInterior(c,b,t.time,{furniture:false});
+   if(christmas)christmasInterior(c,b,t.time);
+   else roomTrim(c,b,room.theme,t.time);
+  }
+ });
  paintLayout(()=>drawSeasonalVerge(c,room.theme,layoutBounds,t.time));
  renderer.drawWorldLoot(g,w,h);
  renderer.drawCombatGround(g,w,h);
@@ -315,12 +303,18 @@ export function drawHolidayRoom(renderer,g,w,h,bounds,party,prompt){
   ...HOLIDAY_TREES.map(([x,y],i)=>({x,y,tree:i})),
   {...HOLIDAY_EXIT,depth:HOLIDAY_EXIT.y-58,seasonalGate:'harvest'},
  ]:christmas?[
-  ...CHRISTMAS_BUILDINGS.map(p=>({...p,christmasBuilding:true})),
-  ...CHRISTMAS_YARD_PROPS.map(p=>({...p,christmasYard:true})),
+  ...CHRISTMAS_BUILDINGS.filter(p=>!openBuildings.has(p.id)).map(p=>({...p,christmasBuilding:true})),
+  ...[...openBuildings.values()].flatMap(b=>christmasSubjects(b,t.time).map(p=>({...p,christmasInterior:true}))),
+  ...CHRISTMAS_YARD_PROPS.filter(p=>p.kind!=='town-tree').map(p=>({...p,christmasYard:true})),
   {...HOLIDAY_EXIT,depth:HOLIDAY_EXIT.y-58,seasonalGate:'evergreen'},
  ]:[...HOLIDAY_HOUSES.map(house=>({...house,house:true})),...HOLIDAY_TREES.map(([x,y],i)=>({x,y,tree:i}))];
+ // Attach small tabletop accents to the same depth as the furniture.
+ if(!christmas)for(const b of openBuildings.values())for(const f of b.furniture){
+  scenery.push({x:b.x+f.x,y:b.y+f.y,furnishing:true,paint:c=>furnishingTrim(c,b,f,t.time)});
+ }
  const scene=[...scenery.map(prop=>({...prop,layoutProp:true})),
   ...holidayResidents(g),...renderedEnemyActors(g).filter(enemy=>enemy.hp>0&&!enemy.carriedBy&&!enemy.holidayTurkeyResident),...party];
+ scene.push(...festivalSubjects(room.theme,t.time,ending,layoutVisible,layoutParty));
  for(const tree of holidayGroves){
   if(!layoutVisible(tree,195)||easter&&creekOpening(tree))continue;
   const {x,y,grove:i}=tree;
@@ -343,10 +337,26 @@ export function drawHolidayRoom(renderer,g,w,h,bounds,party,prompt){
   if(actor.layoutProp){
    if(!layoutVisible(actor,actor.grove===undefined?140:195))continue;
    paintLayout(()=>{
+    if(outdoors&&!actor.furnishing&&!actor.easterInterior&&!actor.christmasInterior&&
+     !actor.halloweenInterior&&!actor.thanksgivingInterior)c.clip(outdoors,'evenodd');
     // Adjacent orchard crowns overlap. Fade every intervening layer as a group.
     if(actor.grove!==undefined&&layoutParty.some(p=>Math.abs(p.x-actor.x)<(easter?94:66)&&
      p.y<actor.y&&p.y>actor.y-(easter?185:140)))c.globalAlpha*=.21;
-    if(actor.easterMajor)drawEasterMajor(c,actor,g,t.time);
+    // Keep tall outdoor sprites from masking a room when its roof lifts.
+    const tall=actor.tree!==undefined||actor.halloweenTree||actor.kind==='snow_tree'||
+     actor.easterMajor&&['golden-pear','blossom-apple','willow-lilac'].includes(actor.kind);
+    if(tall){
+     const size=actor.size||actor.halloweenTree?.size||105;
+     for(const b of openBuildings.values()){
+      if(Math.abs(actor.x-b.x)<(b.halfWidth||b.w/2)+size*.55&&actor.y>b.y&&actor.y-b.y<size*1.7+45){
+       c.globalAlpha*=.09;break;
+      }
+     }
+     if(actor.christmasYard&&layoutParty.some(p=>Math.abs(p.x-actor.x)<size*.5&&p.y<actor.y&&p.y>actor.y-size*1.55))c.globalAlpha*=.17;
+    }
+    if(actor.festival)actor.festival(c);
+    else if(actor.christmasInterior||actor.furnishing)actor.paint(c);
+    else if(actor.easterMajor)drawEasterMajor(c,actor,g,t.time);
     else if(actor.easterDetail)drawEasterDetail(c,actor,t.time);
     else if(actor.easterInterior||actor.easterButterfly||actor.halloweenInterior)actor.paint(c);
     else if(actor.halloweenHouse)drawHalloweenStructure(c,actor,t.time);
@@ -362,15 +372,18 @@ export function drawHolidayRoom(renderer,g,w,h,bounds,party,prompt){
     else if(actor.seasonalGate)drawHolidayHubDoor(c,{...actor,id:actor.seasonalGate,room:room.id},t.time);
     else if(actor.house)cottage(c,room,actor,t.time);
     else if(actor.tree!==undefined)localTree(c,room,t,actor.x,actor.y,actor.tree);
+    const building=actor.easterMajor?EASTER_BUILDINGS.find(b=>b.id===actor.kind):
+     actor.halloweenHouse||actor.thanksgivingBuilding||actor.christmasBuilding?actor:null;
+    if(building)houseTrim(c,building,room.theme,t.time);
    });
    continue;
   }
   if(!visible(actor,140))continue;
   if(actor.figure==='turkey'||actor.holidayTurkey)turkeyShadow(c,actor);
   if(actor.pocket)drawPocketConsole(c,g.pocketConsole);
-  else if(easter&&isEasterResident(actor.id))drawEasterResident(c,actor,g.time,renderer.animator);
-  else if(halloween&&isHalloweenResident(actor.id))drawHalloweenResident(c,actor,g.time,renderer.animator);
-  else if(actor.look&&drawHolidayVisitor(c,actor,g.time,renderer.animator)){
+  else if(actor.holidayCast){
+   drawHolidayWork(c,actor);
+   drawHolidayCast(c,actor,g.time,renderer.animator);
    if(actor.caroling){
     const phase=(g.time*.95+(actor.id==='buddy'?.43:0))%1;
     const x=Math.round(actor.x+(actor.id==='buddy'?-12:10)+Math.sin(phase*6.3)*3),y=Math.round(actor.y-53-phase*15);
@@ -379,23 +392,35 @@ export function drawHolidayRoom(renderer,g,w,h,bounds,party,prompt){
     c.restore();
    }
   }
-  else if(actor.figure==='polar')drawPolar(c,actor,t.time);
-  else if(actor.figure==='turkey')renderer.animator.draw(c,{...thanksgivingTurkeyPose(actor,g.time),kind:'chicken',sprite:undefined,appearance:undefined,holidayTurkey:true},g.time,46);
   else {
    const size=party.includes(actor)?PLAYER_RENDER_SIZE:actor.kind==='bat'?48:actor.holidayTurkey?42:71;
    renderer.animator.draw(c,actor.kind?actor:{...actor,kind:'player'},g.time,size);
    const turkey=actor.heldChickenId&&g.enemies.find(enemy=>enemy.id===actor.heldChickenId&&enemy.holidayTurkey);
    if(turkey){
     const carried={...turkey,x:actor.x+6,y:actor.y-18,faceX:actor.faceX,faceY:actor.faceY,carriedFlap:true};
-    renderer.animator.draw(c,carried,g.time,39);
+    if(turkey.holidayTurkeyResident)drawHolidayCast(c,{...carried,id:turkey.holidayTurkeyResident,figure:'turkey'},g.time,renderer.animator);
+    else renderer.animator.draw(c,carried,g.time,39);
     if(turkey.holidayProtestUntil>g.time)drawWorldSpeech(c,{text:'Put me down, put me down!',
      anchorX:carried.x,anchorY:carried.y-15,bounds,maxWidth:120,
      avoid:[{x:actor.x-22,y:actor.y-57,w:44,h:56}]});
    }
   }
  }
- paintLayout(()=>drawHolidayParticles(c,room.theme,layoutBounds,t.time));
+ paintLayout(()=>{
+  drawHolidayParticles(c,room.theme,layoutBounds,t.time);
+  if(outdoors){
+   const {left,top,right,bottom}=layoutBounds;
+   c.save();c.clip(outdoors,'evenodd');
+   c.fillStyle='#22162d46';c.fillRect(left,top,right-left,bottom-top);
+   festivalAir(c,room.theme,layoutBounds,t.time);
+   c.restore();
+  }else festivalAir(c,room.theme,layoutBounds,t.time);
+ });
  paintLayout(()=>drawHolidayMist(c,room.theme,layoutBounds,t.time));
+ for(const actor of scene)if(actor.say&&actor.holidayCast&&visible(actor,0)){
+  drawWorldSpeech(c,{text:actor.say,anchorX:actor.x,anchorY:actor.y-80,bounds,maxWidth:150,
+   avoid:party.map(p=>({x:p.x-20,y:p.y-64,w:40,h:64}))});
+ }
  renderer.drawCombatProjectiles(g,w,h);
  c.restore();
  drawTwilightWorld(renderer,g,w,h);

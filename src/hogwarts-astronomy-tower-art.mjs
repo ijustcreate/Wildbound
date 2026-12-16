@@ -385,3 +385,4 @@ export function paintAstronomyTelescope(c,prop,time,active){
   });
 }
 
+export { nightWindow, hangingBanner, armillary, chartDesk, booksAndIvy };

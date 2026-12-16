@@ -11,6 +11,7 @@ import { drawOrientedPixelVolume as volume } from "./murk-wolf-pixels.mjs";
 import { paintLayers } from "./render-order.mjs";
 import {drawFacialHair} from './hair-design.mjs';
 import {drawFittedExplorerHair,drawTurnaroundSkull,drawTurnaroundEars,explorerEyeBounds} from './explorer-turnaround-art.mjs';
+import {paintSpeechMouth} from './dialogue-mouth.mjs';
 import { validateSprite } from "./pixels.mjs";
 import { jointAngle } from "./joint-angles.mjs";
 import { VILLAGERS, villagerById } from "./villager-data.mjs";
@@ -575,8 +576,13 @@ export function drawVillager(c, a, t, m = villagerMotion, suppliedPose = null) {
     "Villager mouth",
     ["mouth"],
     () => {
-      c.fillStyle = skin.shade;
-      c.fillRect(Math.round(p.mouth.x) - 1, Math.round(p.mouth.y), 3, 1);
+      if(a.speechMouth&&d!==3&&d!==4&&d!==5){
+        paintSpeechMouth((x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);},
+          Math.round(p.mouth.x)+.5,Math.round(p.mouth.y),d===2||d===6,a.speechMouth);
+      }else{
+        c.fillStyle = skin.shade;
+        c.fillRect(Math.round(p.mouth.x) - 1, Math.round(p.mouth.y), 3, 1);
+      }
       drawFacialHair(c,p.head,{...hairLook,facialHair:a.appearance?.facialHair||(spec.beard?'shortbeard':'none')},d,1.12);
     },
     p.head.depth + 7,

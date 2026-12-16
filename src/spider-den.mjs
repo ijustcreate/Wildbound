@@ -1,3 +1,5 @@
+import {biteTime,steerQueen,DROP_TIME,CLIMB_TIME,LAND_TIME} from './silk-queen-motion.mjs';
+import {realmHash} from './realm-layout.mjs';
 export const DEN='silkfall';
 export const DEN_GATE={id:DEN,name:'Silkfall Cave',x:13744,y:4100,approach:{x:13744,y:4190}};
 export const DEN_BOUNDS={left:6784,right:9216,top:3104,bottom:5856};
@@ -81,24 +83,33 @@ function hunt(g,e,players,dt){
  const target=nearest(e,players),d=distance(e,target)||1;
  e.flash=Math.max(0,e.flash-dt);e.cooldown-=dt;e.attack=Math.max(0,e.attack-dt);
  e.moving=false;
+ if(e.landing>0){e.landing=Math.max(0,e.landing-dt);return;}
+ if(e.denQueen&&e.attack>0)return;
  if(e.windup>0){
   e.windup-=dt;
   if(e.windup<=0){
-   e.attack=.32;
+   e.attack=.32;e.drive=0;
    for(const p of players)if(distance(p,e.strike)<74)g.hurt(p,e.damage,e);
    e.strike=null;e.cooldown=1.2-e.wave*.2;
   }
   return;
  }
+ if(e.denQueen){
+  const speed=(e.speed+e.wave*18)*Math.min(1,Math.max(0,(d-54)/24));
+  steerQueen(e,target,dt,speed,(q,x,y)=>g.moveActor(q,x,y));
+  const facing=(target.x-e.x)*e.faceX+(target.y-e.y)*e.faceY;
+  if(e.cooldown<=0&&d<100&&facing>=.94*distance(e,target)){
+   e.strike={x:target.x,y:target.y};e.windup=biteTime(e);
+   e.queenSpeed=0;e.moving=false;
+  }
+  return;
+ }
  e.faceX=(target.x-e.x)/d;e.faceY=(target.y-e.y)/d;
- if(d>(e.denQueen?54:25)){
+ if(d>25){
   const speed=e.speed+e.wave*18;
   g.moveActor(e,e.faceX*speed*dt,e.faceY*speed*dt);
  }
- if(e.cooldown<=0&&d<(e.denQueen?100:35)){
-  if(e.denQueen){e.strike={x:target.x,y:target.y};e.windup=.68-e.wave*.08;}
-  else{g.hurt(target,e.damage,e);e.attack=.22;e.cooldown=1.45;}
- }
+ if(e.cooldown<=0&&d<35){g.hurt(target,e.damage,e);e.attack=.22;e.cooldown=1.45;}
 }
 export const bundles=[1,3,5].map(i=>({x:islands[i][0]+42,y:islands[i][1]+22}));
 export function bundleTarget(t,p){
@@ -134,10 +145,36 @@ export function cutBundle(g,p){
  t.noticeUntil=t.time+6;g.onSound?.('harvest',p);g.persist?.();return true;
 }
 
+// Lock the warning, fall and damage to one world position at touchdown.
+export function queenImpact(q){
+ const rocks=[];
+ for(let i=0;i<15;i++){
+  const seed=q.wave*41+i,angle=i*2.4+q.wave;
+  const distance=110+realmHash(seed,14)*78;
+  const x=Math.round(q.x+Math.cos(angle)*distance),y=Math.round(q.y+Math.sin(angle)*distance*.84);
+  const r=7+seed%8,radius=r+7;
+  if(denBlocked(x,y,radius)||rocks.some(b=>Math.hypot(b.x-x,b.y-y)<b.radius+radius+6))continue;
+  const warning=.05+i*.055,flight=.8+realmHash(seed,5)*.2;
+  rocks.push({x,y,r,radius,seed,warning,flight,lands:warning+flight});
+ }
+ return {x:q.x,y:q.y,age:0,wave:q.wave,rocks};
+}
+function tickRockfall(g,s,players,dt){
+ const hit=s.impact,previous=hit.age;
+ hit.age+=dt;
+ // Cross each impact instant once, including on a long frame.
+ for(const rock of hit.rocks||[]){
+  if(previous>=rock.lands||hit.age<rock.lands)continue;
+  for(const p of players)if(distance(p,rock)<=rock.radius)g.hurt(p,12,rock);
+ }
+ if(hit.age>2.7)s.impact=null;
+}
+
 export function tickDen(g,dt){
  const players=g.players.filter(p=>p.hp>0&&!p.room);
  if(!players.length)return;
  const s=g.trainTest.spiderDen??={phase:'approach',arrivals:[],serial:0,next:0};
+ if(s.impact)tickRockfall(g,s,players,dt);
 
  const party=players.filter(p=>distance(p,center)<420);
  const queen=g.enemies.find(e=>e.denQueen);
@@ -173,7 +210,7 @@ export function tickDen(g,dt){
   if(queen.wave<2&&queen.hp<=queen.maxHp*(2-queen.wave)/3){
    // Only grounded spiders participate in targeting, status effects and loot.
    g.enemies=g.enemies.filter(e=>e!==queen);
-   queen.wave++;queen.strike=null;queen.windup=queen.flash=0;
+   queen.wave++;queen.strike=null;queen.windup=queen.flash=queen.landing=queen.attack=0;
    s.climber=queen;s.phase='flee';s.timer=0;
    g.message('She’s climbing! Cut through the brood.');
   }else hunt(g,queen,party,dt);
@@ -182,20 +219,20 @@ export function tickDen(g,dt){
  const q=s.climber;
  s.timer+=dt;
  if(s.phase==='flee'){
-  const ledge={x:center.x,y:center.y-382},d=distance(q,ledge)||1;
-  q.faceX=(ledge.x-q.x)/d;q.faceY=(ledge.y-q.y)/d;
-  q.moving=true;q.step+=dt*42;q.x+=q.faceX*dt*340;q.y+=q.faceY*dt*340;
-  if(d<16){s.phase='climb';s.timer=0;}
- }else if(s.phase==='climb'&&s.timer>=1){
-  s.phase='brood';s.timer=0;summon(g,s,6,5+q.wave*2);
+  const ledge={x:center.x,y:center.y-382};
+  steerQueen(q,ledge,dt,210,(a,x,y)=>{a.x+=x;a.y+=y;},true);
+  if(distance(q,ledge)<1){s.phase='climb';s.timer=0;q.queenSpeed=0;q.faceX=0;q.faceY=-1;}
+ }else if(s.phase==='climb'){
+  if(s.timer>=CLIMB_TIME){s.phase='brood';s.timer=0;summon(g,s,6,5+q.wave*2);}
  }else if(s.phase==='brood'&&!s.arrivals.length&&
     (!g.enemies.some(e=>e.brood&&e.hp>0)||s.timer>14)){
   const target=nearest(center,party),scale=Math.min(1,345/(distance(center,target)||1));
   q.x=center.x+(target.x-center.x)*scale;q.y=center.y+(target.y-center.y)*scale;
   q.faceX=0;q.faceY=1;q.moving=false;s.phase='drop';s.timer=0;
   g.message('Move out of her shadow!');
- }else if(s.phase==='drop'&&s.timer>=1.8){
+ }else if(s.phase==='drop'&&s.timer>=DROP_TIME){
   for(const p of players)if(distance(p,q)<108)g.hurt(p,26,q);
-  q.cooldown=1.4;q.attack=.4;g.enemies.push(q);s.climber=null;s.phase='ground';
+  s.impact=queenImpact(q);
+  q.cooldown=1.4;q.landing=LAND_TIME;q.drive=0;g.enemies.push(q);s.climber=null;s.phase='ground';
  }
 }

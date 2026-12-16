@@ -6,10 +6,24 @@ const houses=[
  {id:'winter-lodge',title:'Winter Lodge',sign:'WINTER LODGE',x:7900,y:4862,w:150,h:80,wall:'#685b58',roof:'#4c6375',accent:'#b78a5b',gable:-29,chimney:42},
  {id:'bell-cottage',title:'Bell Cottage',sign:'BELL COTTAGE',x:7705,y:4764,w:116,h:76,wall:'#686b80',roof:'#4c526b',accent:'#a68f7c',gable:15,chimney:-37},
 ];
+const furnishings={
+ 'holly-cottage':['stockings','fir','armchair','parcels'],
+ 'ribbon-house':['toy-shelf','train-bench','parcels','drum'],
+ 'winter-lodge':['fir','stockings','feast','armchair'],
+ 'bell-cottage':['organ','bells','drum','music'],
+};
 export const CHRISTMAS_BUILDINGS=Object.freeze(houses.map(house=>{
  const front=house.y+house.h/2;
- return Object.freeze({...house,front,depth:front+2,door:Object.freeze({x:house.x,y:front+8,id:house.id,title:house.title})});
+ const furniture=furnishings[house.id].map((kind,i)=>Object.freeze({
+  kind,x:(i%2?1:-1)*(house.w/2-23),y:i<2?16-house.h/2:house.h/2-8,w:i<2?32:26,d:i<2?11:12,
+ }));
+ return Object.freeze({...house,front,depth:front+2,doorHalf:15,furniture:Object.freeze(furniture),
+  door:Object.freeze({x:house.x,y:front+8,id:house.id,title:house.title})});
 }));
+export function christmasBuildingAt(x,y){
+ return CHRISTMAS_BUILDINGS.find(b=>Math.abs(x-b.x)<b.w/2&&y>b.y-b.h/2&&
+  (y<b.front||y<=b.front+3&&Math.abs(x-b.x)<b.doorHalf));
+}
 const doors=Object.fromEntries(CHRISTMAS_BUILDINGS.map(house=>[house.id,house.door]));
 const point=(x,y)=>({x,y});
 export const CHRISTMAS_CAROL_PATH=Object.freeze([
@@ -45,7 +59,12 @@ export const CHRISTMAS_YARD_PROPS=Object.freeze([
 const collision={snow_tree:[.11,.78],winter_lantern:[.13,.75],snowman:[.24,.70],'town-tree':[.22,.55],presents:[.31,.70],
  frozen_log:[.49,.43],ice_spire:[.37,.48]};
 export function christmasTownBlocked(x,y,r=0){
- if(CHRISTMAS_BUILDINGS.some(b=>Math.abs(x-b.x)<b.w/2+r&&Math.abs(y-b.y)<b.h/2+r))return true;
+ for(const b of CHRISTMAS_BUILDINGS){
+  const dx=Math.abs(x-b.x),dy=y-b.y;
+  if(dx>=b.w/2+r||dy<=-b.h/2-r||dy>=b.h/2+2+r)continue;
+  if(dx>b.w/2-4-r||dy<-b.h/2+4+r||dy>b.h/2-4-r&&dx>b.doorHalf-r)return true;
+  if(b.furniture.some(f=>Math.abs(x-b.x-f.x)<f.w/2+r&&dy>f.y-f.d-r&&dy<f.y+r))return true;
+ }
  return CHRISTMAS_YARD_PROPS.some(p=>{
   const footprint=collision[p.kind];
   if(!footprint)return false;

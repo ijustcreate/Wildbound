@@ -9,7 +9,25 @@ function flowerbed(b,x,y,w,seed){
   if(n>.28)b.blossom(px,py,flowers[(seed+i%3)%5],4+n*6);
  }
 }
+const gardens=new WeakMap();
 export function yardPlanting(c,h){
+ if(typeof document==='undefined'||!c.drawImage)return paintYard(c,h);
+ const {x,y,w,h:height}=h.base;
+ const key=[x,y,w,height,h.x,h.key].join(':');
+ let garden=gardens.get(h);
+ if(garden?.key!==key){
+  const left=Math.floor(x)-16,top=Math.floor(y+height)-24;
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.ceil(w)+32;canvas.height=48;
+  const pen=canvas.getContext('2d');
+  pen.translate(-left,-top);
+  paintYard(pen,h);
+  garden={key,canvas,left,top};gardens.set(h,garden);
+ }
+ c.save();c.imageSmoothingEnabled=false;
+ c.drawImage(garden.canvas,garden.left,garden.top);c.restore();
+}
+function paintYard(c,h){
  const b=workshop(c),f=h.base,door=h.x,front=f.y+f.h,seed=h.key.charCodeAt(0);
  for(let x=f.x+13,i=0;x<f.x+f.w-12;x+=23,i++){
   if(Math.abs(x-door)<31||brinebellRoadDistance(x,front+6)<22)continue;

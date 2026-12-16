@@ -1,9 +1,33 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {playerSquints} from '../src/player-motion.mjs';
 import {drawTurnaroundSkull,drawTurnaroundEars,drawTurnaroundFace,drawTurnaroundGlasses} from '../src/explorer-turnaround-art.mjs';
 
 const p={head:{x:0,y:0},earL:{x:-5,y:.5},earR:{x:5,y:.5},nose:{x:0,y:3}};
 const look={skin:'#d9ab76',hairColor:'#593923',facialHair:'none'};
+test('player expression follows attack and hit timers, including a hit during another pose',()=>{
+ const actor={kind:'player',hp:10};
+ assert.equal(playerSquints(actor),false);
+ for(const state of [{attack:.2},{hit:.1},{hit:.1,animationAction:'walk'},{attack:.1,attackClip:'custom'},
+   ...['attack','hurt','punch_left','uppercut','swipe_big','ranged','cast'].map(animationAction=>({animationAction}))]){
+  assert.equal(playerSquints({...actor,...state}),true);
+ }
+ for(const state of [{attack:0,hit:0},{sleeping:1,hit:.1},{hp:0,attack:.2},{kind:'npc',hit:.1},{blocking:true}]){
+  assert.equal(playerSquints({...actor,...state}),false);
+ }
+});
+test('squint narrows both eyes and replaces smile corners with a single mouth stroke',()=>{
+ const points={...p,eyeL:{x:-2,y:0},eyeR:{x:2,y:0},mouth:{x:0,y:3.5}};
+ for(const bald of [false,true]){
+  const draw=squint=>marks(c=>drawTurnaroundFace(c,points,0,{...look,face:'glasses',squint},id=>id!=='nose',bald));
+  const rest=draw(false),active=draw(true);
+  const whites=rows=>rows.filter(row=>row[4]==='#fff9e9');
+  assert.equal(whites(active).length,2);
+  assert.ok(whites(active).every(row=>row[3]<whites(rest)[0][3]));
+  assert.equal(active.filter(row=>row[1]>=2.5).length,1);
+  assert.deepEqual(draw(false),rest);
+ }
+});
 test('compact lens rims stay outside the whites on both head grids',()=>{
  for(const bald of [true,false])for(const d of [0,1,2,6,7]){
   const points={...p,eyeL:{x:d===1?-4.5:d===2?-4:-2,y:d===1?-.5:d===2?-1:0},

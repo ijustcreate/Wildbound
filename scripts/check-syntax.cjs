@@ -1,6 +1,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {execFileSync} = require('node:child_process');
+const {SourceTextModule} = require('node:vm');
+const {findPackageJSON} = require('node:module');
+const {pathToFileURL} = require('node:url');
 function checkSyntax(root = path.resolve(__dirname, '..')) {
   const files = [];
   function collect(directory, recursive) {
@@ -13,7 +16,26 @@ function checkSyntax(root = path.resolve(__dirname, '..')) {
   collect(root, false);
   collect(path.join(root, 'src'), true);
   if (fs.existsSync(path.join(root, 'server'))) collect(path.join(root, 'server'), true);
-  for (const file of files) execFileSync(process.execPath, ['--check', file], {stdio: 'inherit'});
+  // With --experimental-vm-modules V8 can parse module sources without
+  // evaluating or linking them, avoiding a Node startup per renderer file.
+  const types = new Map();
+  function isModule(file) {
+    if (file.endsWith('.mjs')) return true;
+    if (!file.endsWith('.js') || !findPackageJSON) return false;
+    const manifest = findPackageJSON(pathToFileURL(file));
+    if (!manifest) return false;
+    if (!types.has(manifest)) types.set(manifest, JSON.parse(fs.readFileSync(manifest,'utf8')).type);
+    return types.get(manifest) === 'module';
+  }
+  for (const file of files) {
+    if (SourceTextModule && isModule(file)) {
+      try {
+        new SourceTextModule(fs.readFileSync(file, 'utf8'), {identifier:file});
+      } catch (error) {
+        throw new Error(`Syntax check failed in ${file}: ${error.message}`, {cause:error});
+      }
+    } else execFileSync(process.execPath, ['--check', file], {stdio: 'inherit'});
+  }
   console.log(`Syntax checked ${files.length} runtime files.`);
 }
 module.exports = {checkSyntax};

@@ -1,3 +1,5 @@
+import {sideRooms} from './case-circuits.mjs';
+import {museumExtras,GALLERY} from './museum-plan.mjs';
 const WIDTH=880,HEIGHT=580;
 const point=(x,y)=>Object.freeze({x,y});
 const floor=(x,y,w,h,material)=>Object.freeze({x,y,w,h,material});
@@ -51,7 +53,13 @@ export const SCOOBY_CASES=Object.freeze(Object.fromEntries([
  }),
 ].map(caseRoom=>[caseRoom.id,caseRoom])));
 
-export function scoobyCase(id){return typeof id==='string'&&Object.hasOwn(SCOOBY_CASES,id)?SCOOBY_CASES[id]:null;}
+export const museumRooms=museumExtras(SCOOBY_CASES[GALLERY]);
+export const caseRooms={...museumRooms,...sideRooms(SCOOBY_CASES['scooby-case-2']),...sideRooms(SCOOBY_CASES['scooby-case-3'])};
+export function scoobyCase(id){
+ if(typeof id!=='string')return null;
+ if(Object.hasOwn(caseRooms,id))return caseRooms[id];
+ return Object.hasOwn(SCOOBY_CASES,id)?SCOOBY_CASES[id]:null;
+}
 
 export function scoobyCaseGround(room,wx,wy){
  const x=wx-room.origin.x,y=wy-room.origin.y;

@@ -37,12 +37,25 @@ function setup(t, o) {
 }
 
 // the rift itself: the dark well, the fibrous arms winding down into it, the lit rim
+// Reuse geometry only for identical local coordinates. A rotated or
+// translated painter can visit different samples at the same array index.
+let geometry;
 function rift(p, s) {
   const { C, rx, ry, ph, CY, rim, hot } = s;
+  if(!geometry||geometry.rx!==rx||geometry.ry!==ry)geometry={rx,ry,cells:[]};
+  const cells=geometry.cells;
+  let index=0;
   p.shade(-rx - 4, CY - ry - 4, rx + 4, CY + ry + 4, (x, y, out) => {
-    const u = x / rx, v = (y - CY) / ry, r = Math.hypot(u, v) || 1e-6, th = Math.atan2(v, u), R0 = rim(th);
-    const g = Math.hypot(u / rx, v / ry) / r, e = (r - R0) / g, h = hot(th);
-    if (e > 2.5) return;
+    let cell=cells[index];
+    if(!cell||cell.x!==x||cell.y!==y){
+      const u=x/rx,v=(y-CY)/ry,r=Math.hypot(u,v)||1e-6;
+      cell={x,y,r,th:Math.atan2(v,u),g:Math.hypot(u/rx,v/ry)/r};
+      if(index<8192)cells[index]=cell;
+    }
+    index++;
+    const {r,th,g}=cell,R0=rim(th),e=(r-R0)/g;
+    if(e>2.5)return;
+    const h=hot(th);
     // outside the rim: a coloured line where it's lit, a dark one elsewhere, a faint halo past it
     if (e > 1.5) {
       if (h > 0.6) (out.c = C[3]), (out.a = 0.5);

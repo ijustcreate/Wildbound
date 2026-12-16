@@ -1,3 +1,4 @@
+import {drawVigilGround,drawVigilHealth,drawWardenCrown} from './vigil-fight-art.mjs';
 import {drawInteractionPrompts} from './interaction-prompts.mjs';
 import {renderedEnemyActors} from './editor-render-visibility.mjs';
 import {drawActorGameplayFx} from './gameplay-fx.mjs';
@@ -95,6 +96,8 @@ export function drawCastleScene(renderer,g,w,h,story,party,promptFor,followingHe
  ctx.save();ctx.translate(origin.x,origin.y);drawCastleInteriorGround(ctx,story,g.time,raised);ctx.restore();
  renderer.drawWorldLoot(g,w,h);
  renderer.drawCombatGround(g,w,h);
+ const warden=story===4&&g.enemies.find(e=>e.vigilRole==='warden'&&e.hp>0);
+ drawVigilGround(ctx,warden,origin);
  const people=[...party,...followingHeroes].filter(a=>!a.room).map(player=>{
   const seat=castleSeatFor(g,player);
   if(!seat){
@@ -108,7 +111,7 @@ export function drawCastleScene(renderer,g,w,h,story,party,promptFor,followingHe
  const actors=[...renderedEnemyActors(g),...(g.villageFollowers||[]),...(g.ghosts||[])].filter(a=>!a.room&&!a.controlledBy);
  const companions=expeditionCompanionSubjects(g).map(companion=>({companion,depth:companion.depth-origin.y}));
  const subjects=[
-  ...castleInteriorSubjects(story,g.time,raised,flooFireGreen(g,GREYHAVEN_HEARTH.id),g.trainTest.vigilSlide),
+  ...castleInteriorSubjects(story,g.time,raised,flooFireGreen(g,GREYHAVEN_HEARTH.id),g.trainTest.vigilSlide,renderer.animator,g.trainTest.vigilStage),
   ...castleResidents(g,story).map(resident=>({resident,depth:resident.sleeping?resident.y+25:resident.y})),
   ...greyhavenCastSubjects(g,story,renderer.animator),
   ...actors.map(actor=>({actor,depth:actor.y-origin.y})),
@@ -123,6 +126,7 @@ export function drawCastleScene(renderer,g,w,h,story,party,promptFor,followingHe
    drawActorGameplayFx(ctx,g,actor,PLAYER_RENDER_SIZE,'back');
    renderer.animator.draw(ctx,actor,g.time,PLAYER_RENDER_SIZE);
    drawActorGameplayFx(ctx,g,actor,PLAYER_RENDER_SIZE,'front');
+   if(actor===warden)drawWardenCrown(ctx,warden);
   }else{
    ctx.save();ctx.translate(origin.x,origin.y);
    if(subject.resident)drawCastleResident(ctx,renderer,subject.resident,g.time);
@@ -134,6 +138,7 @@ export function drawCastleScene(renderer,g,w,h,story,party,promptFor,followingHe
  renderer.drawCombatEffects(g);
  ctx.restore();
  drawTwilightWorld(renderer,g,w,h);
+ drawVigilHealth(ctx,warden,w);
  drawCastleMap(ctx,renderer,story,people.map(q=>q.actor),w,h,g.trainTest.activeTwilightReality===true,g.trainTest.time);
  drawInteractionPrompts(ctx,renderer,w,h,people.map(({player,actor})=>({player:actor,prompt:promptFor(g,player)})));
  drawRailwayRoomNotice(ctx,renderer,g.trainTest,w,h);

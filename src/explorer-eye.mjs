@@ -2,6 +2,19 @@
 // edge stays opposite the gaze, even on a foreshortened eye.
 export function paintExplorerEye(paint,x,y,w,gaze,look,brow){
   const lash='#281818',white='#fff9e9',iris=look.eyeColor||'#32804d';
+  if(look.squint&&!look.eyesClosed){
+    // A lowered inner brow and a thin visible iris distinguish a hit from sleep.
+    const inner=gaze>0?x+w-2:x;
+    paint(x,y-1,w,1,brow);
+    paint(inner,y,2,1,brow);
+    paint(x,y+1,w,1,lash);
+    paint(x,y+2,w,2,white);
+    const inset=w===5?1:0;
+    const left=gaze>0?x+w-2-inset:x+inset;
+    paint(left,y+2,2,2,iris);
+    paint(left,y+2,2,1,'#13231f');
+    return;
+  }
   if(w>=4){
     paint(x,y-2,1,1,brow);
     paint(x+1,y-3,w-2,1,brow);

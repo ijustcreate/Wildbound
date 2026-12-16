@@ -37,14 +37,29 @@ let loading, revision = 0;
 const rgb = value => /^#[0-9a-f]{6}$/i.test(value || '') ? value.slice(1).match(/../g).map(v=>parseInt(v,16)) : [110,95,75];
 const clamp = value => Math.max(0,Math.min(255,Math.round(value)));
 function canvas(width,height){const out=document.createElement('canvas');out.width=width;out.height=height;return out;}
+// Separate equipment from the high churn of articulated limb poses.
+const equipment=new Map(), scratch=new Map(), commandBuffer=[];
+function recent(cache,key){
+  const entry=cache.get(key);
+  if(entry){cache.delete(key);cache.set(key,entry);}
+  return entry;
+}
+function equipmentPen(w,h){
+  const key=w*128+h;
+  let pen=recent(scratch,key);
+  if(!pen)pen=keep(scratch,key,canvas(w,h).getContext('2d',{willReadFrequently:true}),12);
+  pen.clearRect(0,0,w,h);
+  pen.fillStyle='#000000';
+  return pen;
+}
 function keep(cache,key,value,limit){if(cache.size>=limit)cache.delete(cache.keys().next().value);cache.set(key,value);return value;}
-export function humanoidArtStatus(){return {ready:sheets.size===7,loaded:[...sheets.keys()],revision:revision+nativeHeroArtStatus().revision*100,tints:tinted.size,details:details.size};}
+export function humanoidArtStatus(){return {ready:sheets.size===7,loaded:[...sheets.keys()],revision:revision+nativeHeroArtStatus().revision*100,tints:tinted.size,details:details.size+equipment.size};}
 export function loadHumanoidArt(){
   if(loading)return loading;
   if(typeof Image==='undefined'||typeof document==='undefined')return Promise.resolve(false);
   loading=Promise.all(['heads','hair-a','hair-b','hair-c','hair-rear','hair-chunky','materials'].map(name=>new Promise(resolve=>{
     const image=new Image();
-    image.onload=()=>{sheets.set(name,image);revision++;cells.clear();tinted.clear();details.clear();resolve(true);};
+    image.onload=()=>{sheets.set(name,image);revision++;cells.clear();tinted.clear();details.clear();equipment.clear();resolve(true);};
     image.onerror=()=>resolve(false);
     image.src=new URL('../assets/humanoid-hd/'+name+'.png',import.meta.url).href;
   }))).then(results=>results.every(Boolean));
@@ -144,7 +159,7 @@ export function drawDetailedHead(c,points,d,skin,look,visible,foreground,parts='
     const local=Object.fromEntries(names.map(name=>[name,{...points[name],x:12+Math.round((points[name].x-h.x)*4)/4,y:12+Math.round((points[name].y-h.y)*4)/4}]));
     const visibility=names.map(name=>visible(name));
     const key=JSON.stringify(['face-v3',d,skin,look?.face,look?.eyeColor,look?.hair,look?.hairColor,look?.facialHair,look?.facialHairColor,look?.eyesClosed,foreground,parts,visibility,names.map(name=>[local[name].x,local[name].y])]);
-    let entry=details.get(key);
+    let entry=recent(details,key);
     if(!entry){
       const out=canvas(96,96),pen=out.getContext('2d');pen.imageSmoothingEnabled=false;pen.__faceRaster=true;pen.scale(4,4);
       drawDetailedHead(pen,local,d,skin,look,name=>visibility[names.indexOf(name)],foreground,parts);
@@ -303,28 +318,57 @@ function chunkyBody(source){
   pen.drawImage(source,0,0,small.width,small.height);
   const out=source.getContext('2d');out.clearRect(0,0,source.width,source.height);out.imageSmoothingEnabled=false;out.drawImage(small,0,0,source.width,source.height);return source;
 }
-export function detailedProcedural(c,anchor,paint,material=0){
+function blitDetail(c,entry,ax,ay){
+  c.save();c.imageSmoothingEnabled=false;
+  c.drawImage(entry.image,ax+entry.x,ay+entry.y,entry.w,entry.h);
+  c.restore();return true;
+}
+export function detailedProcedural(c,anchor,paint,material=0,plan=null){
   if(!humanoidArtAvailable(c)||c.__legacyHumanoid)return false;
-  const commands=[],ax=Math.round(anchor.x),ay=Math.round(anchor.y);
-  const recorder={__humanoidDetail:true,fillStyle:'#302b2b',fillRect(x,y,w,h){if(w>0&&h>0)commands.push([x-ax,y-ay,w,h,this.fillStyle]);}};
-  paint(recorder);if(!commands.length)return true;
-  const key=material+':'+JSON.stringify(commands);let entry=details.get(key);
-  if(!entry){
-    const x=Math.floor(Math.min(...commands.map(q=>q[0])))-1,y=Math.floor(Math.min(...commands.map(q=>q[1])))-1;
-    const w=Math.ceil(Math.max(...commands.map(q=>q[0]+q[2])))-x+1,h=Math.ceil(Math.max(...commands.map(q=>q[1]+q[3])))-y+1;
-    // Bounds are authored-rig dependent; unusual custom geometry stays native.
-    if(w>96||h>96)return false;
-    const nativeDetail=commands.some(rect=>rect.slice(0,4).some(n=>!Number.isInteger(n)));
-    const scale=nativeDetail?1/HUMANOID_PIXEL:1,base=canvas(w*scale,h*scale),pen=base.getContext('2d');
-    const snap=n=>Math.round(n*scale);
-    for(const [xx,yy,ww,hh,color] of commands){
-      const left=snap(xx-x),top=snap(yy-y);
-      pen.fillStyle=color;
-      pen.fillRect(left,top,snap(xx-x+ww)-left,snap(yy-y+hh)-top);
-    }
-    entry=keep(details,key,{image:nativeDetail?base:detailRaster(base),x,y,w,h},256);
+  const ax=Math.round(anchor.x),ay=Math.round(anchor.y);
+  if(plan!==null){
+    const cached=recent(equipment,plan);
+    if(cached)return blitDetail(c,cached,ax,ay);
   }
-  c.save();c.imageSmoothingEnabled=false;c.drawImage(entry.image,ax+entry.x,ay+entry.y,entry.w,entry.h);c.restore();return true;
+  // Reuse a flat recording. The hash is only a lookup hint. Compare every
+  // coordinate and fill on a hit, including fractional authored pixels.
+  const commands=commandBuffer;
+  commands.length=0;
+  let hash=17;
+  const recorder={__humanoidDetail:true,fillStyle:'#302b2b',fillRect(x,y,w,h){
+    if(!(w>0&&h>0))return;
+    x-=ax;y-=ay;
+    const color=this.fillStyle;
+    commands.push(x,y,w,h,color);
+    for(const v of [x,y,w,h])hash=Math.imul(hash^(v*256),16777619);
+    if(typeof color==='string')for(let i=0;i<color.length;i++)hash=Math.imul(hash^color.charCodeAt(i),16777619);
+  }};
+  paint(recorder);if(!commands.length)return true;
+  // Identical helmets and clothes share rasters across actors. Only the
+  // recorded commands affect this image, never the item or character ID.
+  const key=plan??hash;
+  let entry=recent(equipment,key);
+  if(!entry||entry.commands.length!==commands.length||!commands.every((n,i)=>entry.commands[i]===n)){
+    let x=Infinity,y=Infinity,right=-Infinity,bottom=-Infinity,nativeDetail=false;
+    for(let i=0;i<commands.length;i+=5){
+      x=Math.min(x,commands[i]);y=Math.min(y,commands[i+1]);
+      right=Math.max(right,commands[i]+commands[i+2]);bottom=Math.max(bottom,commands[i+1]+commands[i+3]);
+      for(let j=i;j<i+4;j++)if(!Number.isInteger(commands[j]))nativeDetail=true;
+    }
+    x=Math.floor(x)-1;y=Math.floor(y)-1;
+    const w=Math.ceil(right)-x+1,h=Math.ceil(bottom)-y+1;
+    if(w>96||h>96)return false;
+    const scale=nativeDetail?1/HUMANOID_PIXEL:1;
+    const pen=nativeDetail?canvas(w*scale,h*scale).getContext('2d'):equipmentPen(w,h);
+    const snap=n=>Math.round(n*scale);
+    for(let i=0;i<commands.length;i+=5){
+      const xx=commands[i],yy=commands[i+1],left=snap(xx-x),top=snap(yy-y);
+      pen.fillStyle=commands[i+4];
+      pen.fillRect(left,top,snap(xx-x+commands[i+2])-left,snap(yy-y+commands[i+3])-top);
+    }
+    entry=keep(equipment,key,{commands:commands.slice(),image:nativeDetail?pen.canvas:detailRaster(pen.canvas),x,y,w,h},256);
+  }
+  return blitDetail(c,entry,ax,ay);
 }
 
 // A denser capsule raster rounds the silhouette itself, rather than enlarging
@@ -334,7 +378,7 @@ export function detailedLimb(c,a,b,width,color){
   const scale=1/HUMANOID_PIXEL,length=Math.hypot(b.x-a.x,b.y-a.y),len=Math.round(length*scale)/scale;
   if(len>96)return false;
   const material=c.__humanoidMaterials?.get(color)??0,key='limb:'+len+':'+width+':'+color+':'+material;
-  let entry=details.get(key);
+  let entry=recent(details,key);
   if(!entry){
     const pad=Math.ceil((width+1)*scale/2),w=2*pad,h=Math.ceil(len*scale)+2*pad;
     const out=canvas(w,h),pen=out.getContext('2d'),image=pen.createImageData(w,h),base=rgb(color),radius=width/2;
@@ -354,7 +398,7 @@ export function detailedTorso(c,p,d,color,skin,back,plain=false){
   if(!humanoidArtAvailable(c)||c.__legacyHumanoid)return false;
   const dx=p.pelvis.x-p.chest.x,dy=p.pelvis.y-p.chest.y,len=Math.max(3,Math.round(Math.hypot(dx,dy)*4)/4);
   const width=d===2||d===6?5.3:d%2?6:6.7,waistWidth=d===2||d===6?4.45:5.15,material=c.__humanoidMaterials?.get(color)??0;
-  const key=['torso',len,width,color,skin,back,plain,material].join(':');let entry=details.get(key);
+  const key=['torso',len,width,color,skin,back,plain,material].join(':');let entry=recent(details,key);
   if(!entry){
     const out=canvas(60,Math.ceil((len+5)*4)),pen=out.getContext('2d'),base=rgb(color),m=materialSample(material),ink='#302b2b';
     const r=(x,y,w,h,fill)=>{pen.fillStyle=fill;pen.fillRect(Math.round((x+7.5)*4),Math.round((y+2.5)*4),Math.max(1,Math.round(w*4)),Math.max(1,Math.round(h*4)));};
@@ -390,7 +434,7 @@ export function detailedTorso(c,p,d,color,skin,back,plain=false){
 export function detailedChain(c,points,widths,color,material=0,caps='round',segmentsToPaint=null){
   if(!c.__humanoidDetail||!humanoidArtAvailable(c)||c.__legacyHumanoid)return false;
   const origin=points[0],local=points.map(q=>[Math.round((q.x-origin.x)*4)/4,Math.round((q.y-origin.y)*4)/4]);
-  const key=JSON.stringify(['chain',local,widths,color,material,caps,segmentsToPaint]);let entry=details.get(key);
+  const key=JSON.stringify(['chain',local,widths,color,material,caps,segmentsToPaint]);let entry=recent(details,key);
   if(!entry){
     const pad=Math.max(...widths)/2+1,x0=Math.floor(Math.min(...local.map(q=>q[0]))-pad),y0=Math.floor(Math.min(...local.map(q=>q[1]))-pad);
     const w=Math.ceil(Math.max(...local.map(q=>q[0]))+pad-x0),h=Math.ceil(Math.max(...local.map(q=>q[1]))+pad-y0);

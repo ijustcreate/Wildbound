@@ -8,7 +8,11 @@ import {npcDialogueAction,npcDialogueView} from '../src/npc-quests.mjs';
 import {saveSession,restoreSession} from '../src/session.mjs';
 import {count,equip,fitsSlot,give,ITEMS} from '../src/items.mjs';
 import {damageEnemy} from '../src/enemy-damage.mjs';
-import {REEDWATCH_CAST,REEDWATCH_GATE,REEDWATCH_WARDS} from '../src/reedwatch-layout.mjs';
+import {REEDWATCH_CAST,REEDWATCH_GATE,REEDWATCH_WARDS,REEDWATCH_BLIND,REEDWATCH_STONES,
+ reedwatchSurface,reedwatchClearsScenery,inReedwatch,
+ REEDWATCH_CAMP_SHELTER,REEDWATCH_MILL,REEDWATCH_TREES,REEDWATCH_ALTAR,reedwatchBlocked} from '../src/reedwatch-layout.mjs';
+import {drawReedwatchActor} from '../src/reedwatch-art.mjs';
+import {nativeWaterRuns} from '../src/wild-lands-art.mjs';
 import {REEDWATCH_REWARD,tickReedwatch,tickVentress} from '../src/reedwatch.mjs';
 import {REEDWATCH_GEAR,REEDWATCH_OUTFITS} from '../src/reedwatch-gear.mjs';
 
@@ -32,6 +36,41 @@ function talk(g,p,id,action){
  p.ui=null;
 }
 
+test('All ten Sisters use the same pale skin, including the duel and spirit rigs',()=>{
+ const look=a=>{
+  let appearance;
+  const ctx={save(){},restore(){},fillRect(){},globalAlpha:1};
+  assert.ok(drawReedwatchActor(ctx,a,0,a,{draw:(_,model)=>{appearance=model.appearance;}}));
+  return appearance;
+ };
+ assert.equal(REEDWATCH_CAST.length,10);
+ for(const a of REEDWATCH_CAST)assert.equal(look(a).skin,'#f6f5fd',a.name);
+ for(const id of ['ventress','spirit']){
+  const enemy={...actor(id),id:'enemy:1',reedwatchFighter:id};
+  assert.deepEqual(look(enemy),look(actor(id)));
+ }
+ assert.equal(look({x:0,y:0,reedwatchFighter:'trooper'}).skin,'#a87d6a');
+});
+
+test('Reedwatch roofs leave passage behind them and the opening altar moves its footprint',()=>{
+ const t={design:{wildLands:true},reedwatch:{parting:0}};
+ for(const r of [REEDWATCH_CAMP_SHELTER,REEDWATCH_BLIND,REEDWATCH_MILL]){
+  const x=r.x+r.w/2;
+  assert.ok(reedwatchBlocked(t,x,r.y+r.h/2,6));
+  assert.equal(reedwatchBlocked(t,x,r.y-8,6),false);
+  assert.equal(reedwatchBlocked(t,x,r.y+r.h+8,6),false);
+ }
+ for(const tree of REEDWATCH_TREES){
+  assert.ok(reedwatchBlocked(t,tree.x,tree.y,6));
+  assert.equal(reedwatchBlocked(t,tree.x+17,tree.y,6),false);
+ }
+ const x=REEDWATCH_ALTAR.x+18,y=REEDWATCH_ALTAR.y+9;
+ assert.ok(reedwatchBlocked(t,x,y,6));
+ t.reedwatch.parting=1;
+ assert.equal(reedwatchBlocked(t,x,y,6),false);
+ assert.ok(reedwatchBlocked(t,x-36,y,6));
+});
+
 test('Reedwatch’s existing destination reaches the shrine without wet feet or visual-only platforms',()=>{
  const g=expedition(),p=g.players[0],t=g.trainTest,d=t.design;
  assert.ok(wildLandsTravel(g,'bayou-camp').ok);
@@ -49,6 +88,27 @@ test('Reedwatch’s existing destination reaches the shrine without wet feet or 
  assert.equal(wildLandsSurface(d,13488,2555),'water');
  assert.ok(trainWorldBlocked(g,REEDWATCH_GATE.x+4,REEDWATCH_GATE.y+12,7));
  assert.ok(trainWorldBlocked(g,13487,2506,7),'the mill blocks walking');
+});
+
+test('The marsh fringe has wading depth in the world and shoreline renderer outside the quest boundary',()=>{
+ const t={design:{wildLands:true}};
+ for(const [x,y] of [[13045,2389],[13093,2603],[13533,2781],[13834,2542]]){
+  assert.equal(inReedwatch(x,y),false);
+  assert.equal(reedwatchSurface(x,y),'shallow');
+  assert.equal(wildLandsSurface(t.design,x,y),'shallow');
+  const runs=nativeWaterRuns(t.design,x-x%32,y-y%32);
+  assert.ok(runs.shallow.some(([u,v,w,h])=>x>=u&&x<u+w&&y>=v&&y<v+h));
+  assert.equal(reedwatchBlocked(t,x,y,6),false);
+ }
+ for(const {x,y} of REEDWATCH_STONES){
+  assert.ok(reedwatchBlocked(t,x,y,6));
+  assert.equal(reedwatchBlocked(t,x,y+13,6),false);
+  assert.equal(reedwatchBlocked({design:{wildLands:true,activeRoom:'diagon'}},x,y,6),false);
+ }
+ assert.equal(reedwatchSurface(12960,2445),undefined,'the main road keeps its original surface');
+ assert.equal(reedwatchSurface(13990,2555),undefined,'the railway stays outside the wetland');
+ assert.equal(reedwatchClearsScenery({kind:'bayou_landing',x:13075,y:2412}),true);
+ assert.equal(reedwatchClearsScenery({kind:'bayou_landing',x:12400,y:2412}),false);
 });
 
 test('Ward progress, the Trooper and per-player lantern claims survive a shared Wilds checkpoint',()=>{
@@ -123,7 +183,21 @@ test('Ventress telegraphs different attacks, misses a sidestep, and leaves an op
  assert.equal(hits.length,1);
  tick(1);
  boss.hp=boss.maxHp/2;
+ place(boss,{x:13640,y:2421});
  place(p,{x:boss.x,y:boss.y-42});
+ tick();
+ assert.equal(boss.ventressMove.style,'lunge');
+ const first=boss.ventressMove;
+ place(p,{x:p.x-30,y:p.y});
+ finish();
+ assert.ok(boss.ventressRecovery<.25);
+ tick(1);tick();
+ assert.equal(boss.ventressMove.style,'lunge');
+ assert.notEqual(boss.ventressMove.aim,first.aim,'the return lunge locks on again');
+ place(p,{x:boss.x+36,y:boss.y+25});
+ finish();
+ tick(1);
+ place(p,{x:boss.x+30,y:boss.y});
  tick();
  assert.equal(boss.ventressMove.style,'crosscut');
  finish();
@@ -186,19 +260,26 @@ test('Each lesson unlocks one piece, wearing all five opens the door, and the cr
  assert.ok(trainInteraction(g,p));assert.ok(inTrial(g,p));
  assert.ok(trainWorldBlocked(g,800,1400,7));assert.ok(trainWorldBlocked(g,944,1498,7));
  for(const [i,y] of [1400,860,320].entries()){
-  place(p,{x:800,y:y+150});tickTrial(g);
-  assert.equal(g.enemies.filter(e=>e.hp>0).length,[3,4,1][i]);
+  place(p,{x:800,y:y+120});tickTrial(g);
+  assert.equal(g.enemies.filter(e=>e.hp>0).length,[2,2,1][i]);
   if(i===0){
    const reloaded=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
    assert.ok(inTrial(reloaded,reloaded.players[0]));
    tickTrial(reloaded);
-   assert.equal(reloaded.enemies.filter(e=>e.trialRole&&e.hp>0).length,3,'reload keeps the wave');
+   assert.equal(reloaded.enemies.filter(e=>e.trialRole&&e.hp>0).length,2,'reload keeps the wave');
   }
   if(i<2)assert.ok(trainWorldBlocked(g,800,y-240,7));
   else assert.deepEqual(g.enemies.find(e=>e.trialRole==='shadow').equipment,p.equipment);
-  for(let j=0;j<8;j++)g.tickCombatActors(.05);
-  for(const e of g.enemies.filter(e=>e.hp>0))damageEnemy(e,1000,'physical',{g,p,secondary:true});
-  g.tickCombatActors(.05);tickTrial(g);
+  for(let wave=0;wave<(i===2?1:2);wave++){
+   for(let j=0;j<8;j++)g.tickCombatActors(.05);
+   for(const e of g.enemies.filter(e=>e.hp>0))damageEnemy(e,1000,'physical',{g,p,secondary:true});
+   g.tickCombatActors(.05);tickTrial(g);
+   if(i<2&&wave===0){
+    assert.ok(trainWorldBlocked(g,800,y-240,7),'seal stays closed between waves');
+    for(let j=0;j<27;j++)tickTrial(g);
+    assert.ok(g.enemies.some(e=>e.trialRole==='spirit'&&e.hp>0));
+   }
+  }
   if(i<2)assert.equal(trainWorldBlocked(g,800,y-240,7),false);
  }
  assert.match(npcDialogueView(g,p).text,/last word/);
@@ -255,4 +336,216 @@ test('Temple footings follow the cut stone courses, prop bases and bridge rails'
    assert.equal(trialBlocked(t,axis+sign*(causeway-8),y,7),false);
   }
  }
+});
+
+test('A burst cannot erase a stance, the last combo has a clean opening, and retreat allows a fresh spar',()=>{
+ const g=expedition(),p=g.players[0];
+ talk(g,p,'ventress','spar');tickReedwatch(g);
+ const boss=g.enemies.find(e=>e.reedwatchFighter==='ventress');
+ const tick=()=>{g.time+=.05;g.tickCombatActors(.05);};
+ place(p,{x:boss.x-32,y:boss.y});tick();
+ const q=g.trainTest.reedwatch;
+ const burst=()=>damageEnemy(boss,1000,'physical',{g,p,secondary:true});
+ const styles=[];
+ for(let phase=0;phase<3;phase++){
+  assert.equal(boss.duelPhase,phase);
+  assert.ok(g.trainTest.notice.startsWith(['I ·','II ·','III ·'][phase]));
+  if(phase<2){
+   burst();burst();
+   assert.equal(boss.hp,boss.maxHp*(2-phase)/3);
+  }
+  let last;
+  for(let i=0;i<180;i++){
+   const m=boss.ventressMove;
+   if(m&&m!==last){last=m;styles.push(m.style);}
+   if(phase===2&&last&&!m&&!boss.linked)break;
+   tick();if(boss.duelPhase!==phase)break;
+  }
+ }
+ assert.deepEqual(styles,['sweep','lunge','lunge','lunge','sweep','crosscut']);
+ assert.ok(boss.ventressRecovery>=1);
+ place(p,actor('talia'));tickReedwatch(g,1);assert.ok(q.sparring);
+ place(p,actor('ventress'));tickReedwatch(g);
+ assert.ok(g.enemies.includes(boss),'short absence keeps the fight');
+ place(p,actor('talia'));tickReedwatch(g,3.1);
+ assert.ok(!q.sparring&&!q.sparred&&!g.enemies.includes(boss));
+ const second=g.addPlayer('pad-1','Sister');
+ place(second,actor('ventress'));talk(g,p,'ventress','spar');tickReedwatch(g);
+ const rematch=g.enemies.find(e=>e.reedwatchFighter==='ventress');
+ assert.ok(rematch.hp>boss.maxHp&&rematch.hp<boss.maxHp*2);
+ assert.equal(rematch.damage,boss.damage);
+ place(second,actor('talia'));tickReedwatch(g,4);
+ assert.ok(q.sparring&&g.enemies.includes(rematch),'one remaining scout can finish');
+ rematch.duelPhase=2;
+ damageEnemy(rematch,1000,'physical',{g,p,secondary:true});
+ tickReedwatch(g);tick();
+ assert.ok(q.sparred&&!q.sparring);
+ assert.equal(g.enemies.filter(e=>e.reedwatchFighter==='ventress'&&e.hp>0).length,0,'a finishing blow cannot spawn a second fighter');
+});
+
+test('The path behind a lunge is safe and the marked line hits each player at most once',()=>{
+ const g=expedition(),p=g.players[0],other=g.addPlayer('pad-1','Second');
+ talk(g,p,'ventress','spar');tickReedwatch(g);
+ const e=g.enemies.find(e=>e.reedwatchFighter==='ventress');
+ place(p,{x:13694,y:e.y});place(other,{x:13665,y:e.y+24});
+ e.duelPhase=1;e.ventressTurn=0;
+ const hits=[];g.hurt=a=>hits.push(a.id);
+ const tick=()=>tickVentress(g,e,[p,other],.025);
+ tick();
+ // The nearer partner drew the tell. Place the first scout on its line.
+ const m=e.ventressMove;
+ place(p,{x:m.x+m.fx*38,y:m.y+m.fy*38});
+ place(other,{x:m.x+28,y:m.y-28});
+ for(let i=0;i<40&&m.age<m.tell+.18;i++)tick();
+ assert.ok(m.age>=m.tell+.18);
+ place(other,{x:m.x+m.fx*18,y:m.y+m.fy*18});
+ for(let i=0;i<6;i++)tick();
+ assert.deepEqual(hits,[p.id]);
+});
+
+function beginHall(stage=0){
+ const g=expedition(),p=g.players[0],t=g.trainTest;
+ t.reedwatch={wards:3,defeated:true,sparred:true};
+ p.equipment={...REEDWATCH_OUTFITS.ventress};
+ talk(g,p,'daka','open');place(p,altarDoor);
+ assert.ok(trainInteraction(g,p)&&inTrial(g,p));
+ const q=t.reedwatch.trials[t.design.activeRoom];
+ q.stage=stage;
+ tickTrial(g);
+ assert.equal(q.started,undefined,'entrance is safe');
+ place(p,{x:800,y:halls[stage]+120});tickTrial(g);
+ return {g,p,q};
+}
+const foes=g=>g.enemies.filter(e=>e.trialRole&&e.hp>0);
+function kill(g,e){
+ damageEnemy(e,1000,'physical',{g,p:g.players[0],secondary:true});
+ assert.equal(e.hp,0);
+}
+function frames(g,n,dt=.05){
+ for(let i=0;i<n;i++){
+  g.time+=dt;g.trainTest.time+=dt;
+  tickTrial(g,dt);g.tickCombatActors(dt);
+ }
+}
+test('The choir staggers its entrance, marks a fixed circle and rewards stepping clear',()=>{
+ const {g,p,q}=beginHall();
+ assert.deepEqual(foes(g).map(e=>e.trialRole),['slime','slime']);
+ kill(g,foes(g)[0]);frames(g,8);
+ assert.equal(foes(g).length,1);
+ const saved=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
+ frames(saved,13);
+ assert.equal(foes(saved).length,2,'a saved call brings one spirit, even with a surviving slime');
+ kill(g,foes(g)[0]);frames(g,13);
+ const spirit=foes(g)[0];
+ assert.equal(spirit.trialRole,'spirit');
+ place(p,{x:spirit.x+60,y:spirit.y});
+ frames(g,14);
+ const m=spirit.ventressMove;
+ assert.equal(m.style,'pulse');
+ assert.equal(m.x,p.x);
+ const hp=p.hp;
+ p.x+=50;frames(g,23);
+ assert.equal(p.hp,hp,'the circle cannot chase a sidestep');
+ frames(g,32);
+ assert.equal(spirit.ventressMove.style,'pulse');
+ damageEnemy(spirit,10,'physical',{g,p,secondary:true});frames(g,1);
+ assert.equal(spirit.ventressMove,null,'hitting the spirit cancels the cast');
+ p.hp=p.maxHp-25;
+ kill(g,spirit);frames(g,2);
+ assert.equal(q.stage,1);assert.equal(p.hp,p.maxHp-10);
+ frames(g,12);assert.equal(p.hp,p.maxHp-10,'no repeated healing');
+});
+
+test('The spirit rounds the well when the player hugs the eastern rim',()=>{
+ const {g,p}=beginHall();
+ for(const e of foes(g))kill(g,e);
+ frames(g,21);
+ const spirit=foes(g)[0];
+ place(p,{x:849,y:1413});
+ assert.equal(trainWorldBlocked(g,p.x,p.y,7),false);
+ const start=spirit.x;
+ for(let i=0;i<90&&!spirit.ventressMove;i++)frames(g,1);
+ assert.ok(spirit.x>start+4,'walk to the clear side of the well');
+ assert.equal(spirit.ventressMove?.style,'pulse');
+ const hp=p.hp;frames(g,22);
+ assert.ok(p.hp<hp,'the cast reaches a player who stays inside the circle');
+});
+
+test('Guards and the mirror pursue inside the temple without opening the overworld sanctuary',()=>{
+ for(const stage of [1,2]){
+  const {g,p}=beginHall(stage),enemy=foes(g)[0];
+  const gap=()=>Math.hypot(p.x-enemy.x,p.y-enemy.y);
+  const start=gap();
+  frames(g,34);
+  assert.ok(gap()<start-20,enemy.trialRole+' closes the gap before attacking');
+  const visitor={...enemy,x:800,y:halls[stage],trialRole:undefined};
+  g.enemies.push(visitor);
+  assert.equal(g.moveActor(visitor,4,0),0,'only trial enemies get the interior exception');
+ }
+});
+
+test('The bone chant can be broken, or raises exactly one guard after a saved countdown',()=>{
+ const {g,p,q}=beginHall(1);
+ for(const e of foes(g))kill(g,e);
+ place(p,{x:800,y:halls[1]-96});
+ frames(g,39);
+ assert.ok(q.raise>2&&q.raise<3.1);
+ const spirit=foes(g).find(e=>e.trialRole==='spirit');
+ assert.ok(Math.hypot(spirit.x-p.x,spirit.y-p.y)>=74,'avoid the occupied reinforcement point');
+ const reload=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
+ assert.equal(reload.trainTest.reedwatch.trials[reload.trainTest.design.activeRoom].raise,q.raise);
+ damageEnemy(spirit,10,'physical',{g,p,secondary:true});
+ frames(g,80);
+ assert.equal(q.raise,undefined);
+ assert.equal(foes(g).filter(e=>e.trialRole==='skeleton').length,0);
+ frames(reload,36);
+ assert.equal(foes(reload).length,2);
+ frames(reload,30);
+ assert.equal(foes(reload).filter(e=>e.trialRole==='skeleton').length,1);
+ frames(reload,90);
+ assert.equal(foes(reload).filter(e=>e.trialRole==='skeleton').length,1);
+});
+
+test('Retreat, lost actors and a knockout restart only the unfinished chamber',()=>{
+ const {g,p,q}=beginHall(1);
+ const old=foes(g).map(e=>e.id);
+ p.y=halls[1]+224;tickTrial(g);
+ assert.equal(foes(g).length,0);assert.equal(q.stage,1);
+ p.y=halls[1]+115;tickTrial(g);
+ assert.ok(foes(g).every(e=>!old.includes(e.id)));
+ g.enemies=[];tickTrial(g);tickTrial(g);
+ assert.equal(q.stage,1,'missing actors are not free kills');
+ assert.equal(foes(g).length,2);
+ p.hp=0;tickTrial(g);
+ assert.equal(foes(g).length,0);assert.equal(q.started,false);
+ p.hp=p.maxHp;tickTrial(g);
+ assert.equal(foes(g).length,2);
+ place(p,{x:800,y:1560});assert.ok(trainInteraction(g,p));
+ assert.equal(inTrial(g,p),false);
+ place(p,altarDoor);assert.ok(trainInteraction(g,p));
+ tickTrial(g);assert.equal(foes(g).length,0);assert.equal(q.stage,1);
+});
+
+test('The mirror stores a single reply, commits its aim, and recovers from a freeze',()=>{
+ const {g,p}=beginHall(2),e=foes(g)[0];
+ place(p,{x:e.x,y:e.y+38});
+ p.attack=.34;p.attackClip='swipe_one';frames(g,18);
+ assert.equal(e.ventressMove.style,'sweep');assert.ok(e.ventressMove.echo);
+ const aim=e.ventressMove.aim;
+ p.x+=35;p.attack=0;p.dashTime=.17;
+ frames(g,1);
+ assert.equal(e.ventressMove.aim,aim);
+ assert.equal(e.echo,'lunge');
+ p.dashTime=0;e.frozen=.15;frames(g,5);
+ assert.equal(e.frozen,0);assert.equal(e.ventressMove,null);
+ p.attack=.45;p.attackClip='swipe_big';
+ frames(g,11);assert.equal(e.ventressMove.style,'crosscut');
+ assert.equal(e.echo,undefined,'a held attack does not queue copies every tick');
+ p.x=e.x;p.y=e.y+38;p.attack=0;
+ frames(g,22);
+ assert.ok(e.ventressRecovery>.8);
+ p.dashTime=.22;frames(g,1);p.dashTime=0;
+ frames(g,23);
+ assert.equal(e.ventressMove.style,'lunge');
+ assert.ok(e.ventressMove.echo);
 });

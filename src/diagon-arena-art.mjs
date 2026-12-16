@@ -10,6 +10,7 @@ import {pixelLine} from './pixel-shapes.mjs';
 import {drawArenaSpectators} from './arena-spectators.mjs';
 import {drawManaWardSparkles} from './diagon-garden-ward-art.mjs';
 import {drawWorldSpeech} from './pixel-chat.mjs';
+import {speechMouth} from './dialogue-mouth.mjs';
 
 const rect=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.ceil(w),Math.ceil(h));};
 const tone=(x,y)=>((Math.imul(x+57,0x9e3779b1)^Math.imul(y-33,0x85ebca77))>>>28);
@@ -368,9 +369,18 @@ export function drawDiagonArena(renderer,g,w,h,bounds){
  }
  for(const o of ARENA_FURNITURE)if(visible(o))queue.push({depth:o.y+o.h,paint:()=>furniture(c,o)});
  const guests=diagonArenaGuests();
+ const local=g.players.filter(p=>!renderer.cameraOwnerIds?.length||renderer.cameraOwnerIds.includes(p.id));
+ const talks=local.map(p=>arena?.talk[p.id]).filter(talk=>talk?.until>g.time);
+ if(!talks.length){
+  const exchange=local.map(p=>diagonArenaExchange(g,p)).find(Boolean);
+  if(exchange)talks.push(exchange);
+ }
  for(const p of [...guests,...g.players])if(visible(p)){
   queue.push({depth:p.y,paint:()=>{
-   renderer.animator.draw(c,{...p,y:p.y+(p.role==='bartender'?12:0),kind:p.kind||'player'},g.time,PLAYER_RENDER_SIZE);
+   const talk=guests.includes(p)&&talks.find(line=>line.id?line.id===p.id:line.speaker===p.name);
+   const elapsed=talk&&(talk.until!=null?g.time-talk.until+5:(g.time-(arena?.enteredAt||0))%57-talk.at);
+   renderer.animator.draw(c,{...p,y:p.y+(p.role==='bartender'?12:0),kind:p.kind||'player',
+    speechMouth:talk?speechMouth(talk.line,elapsed):undefined},g.time,PLAYER_RENDER_SIZE);
    drawManaWardSparkles(c,p,g.time);
   }});
  }
@@ -379,16 +389,10 @@ export function drawDiagonArena(renderer,g,w,h,bounds){
  renderer.drawCombatEffects(g);
  c.restore();
  drawTwilightWorld(renderer,g,w,h);
- const local=g.players.filter(p=>!renderer.cameraOwnerIds?.length||renderer.cameraOwnerIds.includes(p.id));
  const fighting=local.some(p=>arenaFighter(g,p));
  rect(c,14,13,143,33,'#232321e8');
  c.font='bold 11px system-ui';c.fillStyle=fighting?'#f5b485':'#d7c79d';
  c.fillText(fighting?'RING · PVP ACTIVE':'GALLERY · SAFE',24,32);
- const talks=local.map(p=>arena?.talk[p.id]).filter(talk=>talk?.until>g.time);
- if(!talks.length){
-  const exchange=local.map(p=>diagonArenaExchange(g,p)).find(Boolean);
-  if(exchange)talks.push(exchange);
- }
  dialogue(c,talks,guests,w,h,bounds,g.time);
  for(const p of local){
   const prompt=diagonArenaPrompt(g,p);

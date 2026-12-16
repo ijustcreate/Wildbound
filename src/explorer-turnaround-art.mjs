@@ -1,6 +1,7 @@
 import {baldSkull,baldEars,baldFeatures,baldEyeBounds} from './explorer-bald-head.mjs';
 import {drawFaceAccessories} from './face-accessories.mjs';
 import {paintExplorerEye} from './explorer-eye.mjs';
+import {paintSpeechMouth} from './dialogue-mouth.mjs';
 import {humanoidPolygon} from './pixel-shapes.mjs';
 import {skinPalette} from './human-head.mjs';
 import {drawFacialHair,drawNativeHair,facialHairStyle,hairPalette} from './hair-design.mjs';
@@ -307,7 +308,7 @@ export function drawFittedExplorerHair(c,h,look,d,frame,action,pass){
 function paintTurnaroundCrop(c,h,d,color){
   const tones=hairPalette(color);
   const palette=color?.toLowerCase()==='#593923'
-    ?{k:'#38251f',s:'#43291f',b:'#603b29',l:'#805139'}
+    ?{k:'#291b21',s:'#49272a',b:'#73402b',l:'#a45f36'}
     :{k:mixGearColor(tones.ink,tones.shade,.44),s:tones.shade,b:tones.base,l:mixGearColor(tones.light,'#bf845a',.20)};
   paintCropTrace(c,h,d,palette);
 }
@@ -407,7 +408,11 @@ function paintStandardFeatures(c,p,d,look,visible,tones,stamp,front,profile){
     const x=p.mouth.x-(look.referenceCrop&&!front&&!profile?turn*.85:0);
     const y=Math.min(p.mouth.y-.25,p.head.y+3);
     const smile=mixGearColor(tones.base,'#411c16',.83);
-    if(profile)stamp(x-.5-turn*.25,y,1,.5,smile);
+    if(look.squint){
+      const width=profile?1.5:front?2.5:2;
+      stamp(x-width/2-(profile?turn*.25:0),y,width,.5,tones.ink);
+    }else if(look.speechMouth)paintSpeechMouth(stamp,x-(profile?turn*.25:0),y,profile,look.speechMouth);
+    else if(profile)stamp(x-.5-turn*.25,y,1,.5,smile);
     else{
       // The concept's raised end pixels sit just outside the flat center.
       const halfBar=front?.75:.5;
@@ -499,6 +504,6 @@ function paintFaceDetails(c,p,d,look,tones,stamp,front,profile,turn,bald){
 const faceIds=['eyeL','eyeR','nose','mouth'];
 export function drawTurnaroundFace(c,p,d,look,visible,bald=false){
   if(d===4||look.referenceCrop&&(d===3||d===5))return;
-  const key=['face',bald,d,look.skin,look.face,look.hairColor,look.eyeColor,look.eyesClosed,look.facialHair,look.facialHairColor,look.referenceCrop];
+  const key=['face',bald,d,look.skin,look.face,look.hairColor,look.eyeColor,look.eyesClosed,look.squint,look.speechMouth,look.facialHair,look.facialHairColor,look.referenceCrop];
   paintFacialTile(c,p,key,faceIds,visible,(pen,points,isVisible)=>paintTurnaroundFace(pen,points,d,look,isVisible,bald),bald);
 }

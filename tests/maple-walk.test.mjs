@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {advanceResidents,residents,standBlocked} from '../src/maple-court-people.mjs';
+import {neighbors,advanceResidents,residents,standBlocked} from '../src/maple-court-people.mjs';
 import {courtBlocked,X,Y,makeCourtCars,seats} from '../src/maple-court.mjs';
 import {courtTarget,courtSeatPose,swingOffset} from '../src/maple-court-life.mjs';
 
@@ -39,7 +39,7 @@ test('Residents detour in both directions around a live parked car, sit, chat an
  assert.notEqual(courtSeatPose(g,child,child.size).x,pose.x);
  assert.ok(until(90).every(a=>!a.courtSeat));
  car.heading=.36;
- until(260,([dad])=>{if(g.time>190&&Math.abs(dad.y-car.y)<8)inbound=true;});
+ until(260,([dad])=>{if(g.time>neighbors[0].returnTime&&Math.abs(dad.y-car.y)<8)inbound=true;});
  assert.ok(inbound&&residents(g).every(a=>a.indoors));
 });
 test('A sealed gate stops the walk and a cleared gate lets it resume',()=>{

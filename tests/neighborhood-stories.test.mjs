@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {advanceResidents,residents} from '../src/maple-court-people.mjs';
 import {courtBlocked} from '../src/maple-court.mjs';
-import {queueSpots,truckAt,visitTarget,useVisit,hidingSpot,tickVisits} from '../src/maple-visits.mjs';
+import {queueSpots,truckAt,currentTruck,truckBlocks,visitTarget,useVisit,hidingSpot,tickVisits} from '../src/maple-visits.mjs';
 import {DEN,bundles,cutBundle,denBlocked} from '../src/spider-den.mjs';
 
 test('The children leave play, line up for the van, then head back',()=>{
@@ -18,11 +18,27 @@ test('The children leave play, line up for the van, then head back',()=>{
   });
  }
  assert.ok(children().every((a,j)=>a.y>queueSpots[j].y));
- assert.equal(truckAt(150),null);
+ assert.ok(truckAt(150).stop);
+});
+test('Five minute service, boarding, U-turn, five minutes away and a saved customer hold',()=>{
+ assert.ok(!truckAt(99).stop&&truckAt(100).stop&&truckAt(399.99).stop);
+ assert.ok(truckAt(400).walking&&truckAt(402).driverX>truckAt(400).driverX);
+ assert.ok(truckAt(406).heading<0&&truckAt(417).x<truckAt(406).x);
+ assert.equal(truckAt(418),null);assert.equal(truckAt(717.99),null);
+ assert.ok(truckAt(718)&&truckAt(730).stop);
+ const g={players:[{scoopShop:true,hp:1}],trainTest:{time:400,finalGame:{}}};
+ tickVisits(g,.1);
+ const t=JSON.parse(JSON.stringify(g.trainTest)),v=currentTruck(t);
+ assert.ok(v.stop&&truckBlocks(t,v.x,v.y,7));
+ assert.ok(!truckBlocks(t,v.x,v.y+3,7,{x:v.x,y:v.y}));
+ assert.ok(truckBlocks(t,v.x,v.y+49,7,{x:v.x,y:v.y+52}));
+ t.time+=.2;assert.ok(currentTruck(t).walking);
 });
 test('Three flavor positions, payment, melting and gated hours',()=>{
- const g={sky:{elapsed:110},players:[],trainTest:{time:0,finalGame:{}}};
- const v=truckAt(110),p={x:v.x,y:v.y+27,coins:0};g.players.push(p);
+ const g={sky:{elapsed:110},players:[],trainTest:{time:110,finalGame:{}}};
+ const v=truckAt(110),p={x:v.x-87,y:v.y+65,coins:0};g.players.push(p);
+ useVisit(g,p,visitTarget(g,p));assert.ok(p.scoopShop);
+ useVisit(g,p,visitTarget(g,p));assert.ok(p.scoopTalk);
  useVisit(g,p,visitTarget(g,p));assert.ok(!p.cone);
  p.coins=3;
  for(let i=0;i<3;i++){
@@ -31,7 +47,8 @@ test('Three flavor positions, payment, melting and gated hours',()=>{
   g.trainTest.time+=25;tickVisits(g);assert.ok(!p.cone);
  }
  assert.equal(p.coins,0);
- g.sky.elapsed=138;assert.ok(!visitTarget(g,p));
+ p.x=v.x-85;useVisit(g,p,visitTarget(g,p));assert.ok(!p.scoopShop);
+ g.trainTest.time=410;assert.ok(!visitTarget(g,p));
 });
 test('Short keyboard steps keep the cat calm, a running approach scares it',()=>{
  const cat={index:1},g={sky:{elapsed:20},trainTest:{time:1,finalGame:{lostCat:cat}}};

@@ -1,12 +1,12 @@
 import {npcDialogueView, npcDialogueAction} from './npc-quests.mjs';
+import {dialogueTurn} from './dialogue-mouth.mjs';
 import {drawReedwatchActor} from './reedwatch-art.mjs';
 import {drawMysteryDog} from './mystery-inc-art.mjs';
 import {drawFlooHearth} from './floo-art.mjs';
 import {drawLagoonMermaid} from './lagoon-mermaid-art.mjs';
 import {DIAGON_VISITING_CREATURE_BOUNDS,drawDiagonVisitingCreature} from './diagon-visiting-creature-art.mjs';
 import {paintDiagonVisitorForm} from './diagon-visitor-render.mjs';
-import {drawHalloweenResident,isHalloweenResident} from './halloween-resident-art.mjs';
-import {drawHolidayVisitor} from './holiday-visitor-art.mjs';
+import {drawHolidayCast} from './holiday-cast-art.mjs';
 import {controllerButtonNames} from './controls.mjs';
 import {ITEMS} from './items.mjs';
 import {drawDivinationCrystalPortrait} from './hogwarts-divination-art.mjs';
@@ -35,6 +35,7 @@ export function npcDialoguePanel(panel, g, p, button) {
   const invite=!!u.flooInvite;
   const inviteTitle=invite?(view?.title||'Travel by Floo Powder'):null;
   panel.npcDialogueView = view;
+  dialogueTurn(p,view);
   const names = controllerButtonNames(p.controllerFamily || 'generic');
   const controls = panel.npcDialogueControls || (p.device === 'keyboard'
     ? {accept: 'Enter', close: 'Esc', select: 'Arrows'}
@@ -156,8 +157,15 @@ export function drawNpcDialoguePortraits(panel, g, p, animator) {
   const npc = panel.npcDialogueView?.npc;
   // Wall time keeps idle breathing live even when the adventure clock pauses.
   const time = performance.now() / 1000;
+  const turn=dialogueTurn(p,panel.npcDialogueView,time);
   for (const canvas of panel.querySelectorAll('.npc-dialogue-portrait')) {
-    const player = canvas.dataset.portrait === 'player', source = player ? p : npc;
+    const player = canvas.dataset.portrait === 'player'||turn?.player;
+    const actor=player?p:npc;
+    const source=actor&&{...actor,speechMouth:turn?.mouth||0};
+    if(turn){
+      const label=(actor?.name||'Friend')+' · live portrait';
+      if(canvas.getAttribute('aria-label')!==label)canvas.setAttribute('aria-label',label);
+    }
     const c = canvas.getContext('2d');
     if (!c) continue;
     c.clearRect(0, 0, canvas.width, canvas.height);
@@ -188,14 +196,11 @@ export function drawNpcDialoguePortraits(panel, g, p, animator) {
       drawLagoonMermaid(c,{...source,x:canvas.width/2,y:canvas.height*.43,faceX:0,faceY:1,size:218},time,{portrait:true});
       continue;
     }
-    if(!player&&p.ui.holidayNpc&&isHalloweenResident(source.id)){
-      drawHalloweenResident(c,{...source,x:canvas.width/2,y:canvas.height-17,faceX:0,faceY:1,
-        moving:false,animationAction:'idle'},time,animator,173);
+    if(!player&&p.ui.holidayNpc&&source.holidayCast){
+      const age=time-p.ui.holidayReactionAt;
+      drawHolidayCast(c,{...source,x:canvas.width/2,y:canvas.height-18,
+        reactionAge:age>=0?age%4:undefined},time,animator,true);
       continue;
-    }
-    if(!player&&p.ui.holidayNpc&&source.look){
-      if(drawHolidayVisitor(c,{...source,x:canvas.width/2,y:canvas.height-22,faceX:1,faceY:1,
-       moving:false,animationAction:'idle'},time,animator,153))continue;
     }
     if(!player&&source.visitorCreature){
       const {halfWidth,height,below}=DIAGON_VISITING_CREATURE_BOUNDS[source.residentId];

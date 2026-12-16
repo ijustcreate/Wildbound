@@ -1,3 +1,5 @@
+import {islandTarget,useIsland} from './maple-bellwood.mjs';
+import {activity,yardTarget,beginYard} from './maple-yard-play.mjs';
 import {visitTarget,useVisit} from './maple-visits.mjs';
 import {houseLivingTarget} from './house-living.mjs';
 import {seats} from './maple-court.mjs';
@@ -23,9 +25,13 @@ export function syncCourtCars(g){
 
 export function courtTarget(g,p){
  if(p.ui||p.room||p.vehicleId||p.broomMount||p.wingHover||p.hp<=0||p.jumpHeight>0)return null;
+ if(activity(g,p))return yardTarget(g,p,[]);
+ const island=islandTarget(g,p);if(island)return island;
  const door=cottages.find(b=>doorNear(b,p));
  if(door)return {door,label:inCottage(door,p)?'LEAVE HOUSE':'ENTER HOUSE'};
  const visit=visitTarget(g,p);if(visit)return visit;
+ const yard=yardTarget(g,p,residents(g));
+ if(yard&&!houseLivingTarget(g,p))return yard;
  const neighbor=neighborTarget(g,p);
  if(neighbor){
   if(neighbor.person?.indoors&&houseLivingTarget(g,p))return null;
@@ -43,6 +49,8 @@ export function courtTarget(g,p){
 export function interactCourt(g,p){
  const target=courtTarget(g,p);
  if(!target)return false;
+ if(target.island!=null)return useIsland(g,p,target.island);
+ if(target.yard)return beginYard(g,p,target.yard,residents(g));
  if(target.visit)return useVisit(g,p,target);
  if(target.service||target.person)return visitNeighbor(g,p,target);
  const {seat,door}=target;
@@ -76,7 +84,7 @@ export function swingOffset(g,frame,side){
 export function courtSeatPose(g,p,size){
  const seat=seats.find(s=>s.id===p.courtSeat);
  if(!seat)return p;
- if(seat.chess)return {...p,y:seat.base-6+TRAIN_SEATED_PELVIS_HEIGHT*size/48,
+ if(seat.chess)return {...p,chessSeat:true,x:seat.x+seat.side*2,y:seat.base-8+TRAIN_SEATED_PELVIS_HEIGHT*size/48,
   faceX:-seat.side,faceY:0,animationAction:'train_sit',moving:false,step:0};
  const {dx,dy}=seat.swing?swingOffset(g,seat.frame,seat.side):{dx:0,dy:76};
  return {...p,x:seat.x+dx,y:seat.base-87+dy+TRAIN_SEATED_PELVIS_HEIGHT*size/48,

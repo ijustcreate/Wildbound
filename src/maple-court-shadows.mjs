@@ -1,13 +1,18 @@
+import {cols,rows,sectionRect} from './structure-sections.mjs';
+import {bells} from './maple-woodland.mjs';
+import {gates} from './maple-court-details.mjs';
+import {plantings,lanterns} from './maple-court-square.mjs';
 import {residents,standOpen} from './maple-court-people.mjs';
 import {drawOutdoorSunShadows} from './outdoor-lighting.mjs';
 import {addPixelShadowPolygon} from './pixel-shadow.mjs';
-import {X,Y,unit,poles,lots,play,bridge,courtStructures,inCottage,doorNear} from './maple-court.mjs';
+import {X,Y,unit,poles,play,bridge,courtStructures,inCottage,doorNear} from './maple-court.mjs';
+import {borrower,parking} from './maple-yard-play.mjs';
 import {courtSeatPose,swingOffset} from './maple-court-life.mjs';
 
 import {cableHeight,wireBirdCasters} from './wire-sparrows.mjs';
 export {cableHeight};
 
-export function courtShadows(c,bounds,g,grove,flowers,plants){
+export function courtShadows(c,bounds,g,grove,flowers,plants,grassAt=()=>true){
  const visible=(x,y,r)=>x+r>bounds.left&&x-r<bounds.right&&y+r>bounds.top&&y-r<bounds.bottom;
  const volumes=[],lines=[];
  wireBirdCasters(g,lines);
@@ -19,8 +24,11 @@ export function courtShadows(c,bounds,g,grove,flowers,plants){
   props.push(tree);
   if(!tree.id)for(const side of [-1,1])box(tree.x+side*29,tree.y+8,24,12,12,0,'round');
  }
+ for(const [u,v,,i] of bells)box(X(u),Y(v),i===3?42:31,15,i===3?24:51);
+ for(const p of [...lanterns,...gates])box(p.x,p.y,8,8,59);
+ for(const p of plantings)if(grassAt(p.x,p.y,19))box(p.x,p.y,28,18,16,0,'round');
  for(const p of plants)if(visible(p.x,p.y,50))box(p.x,p.y,10,5,p.kind==='short_grass'?6:14,0,'round');
- for(const [x,y,w] of flowers)box(X(x),Y(y),w,w*.53,19,0,'round');
+ for(const [x,y,w] of flowers)if(grassAt(X(x),Y(y),w*.44))box(X(x),Y(y),w,w*.53,19,0,'round');
  for(const [a,b,w] of play){
   const x=X(a),y=Y(b),span=w*unit/2-16;
   if(w<7){box(x,y,w*unit,15,18);box(x,y-7,w*unit,4,34,16);continue;}
@@ -47,12 +55,20 @@ export function courtShadows(c,bounds,g,grove,flowers,plants){
    lines.push([...point(j/32),...point((j+1)/32),2.5]);
   }
  }
- for(const l of lots){
-  for(const f of l.fences)box(f.x+f.w/2,f.y+f.h/2,f.w,f.h,22);
-  for(const f of [l.table,...l.chairs])asset(f);
+ const model=courtStructures(g.trainTest.finalGame);
+ for(const l of model.lots){
+  for(const f of l.fences){
+   if(f.destroyed)continue;
+   if(!f.sectionDamage)box(f.x+f.w/2,f.y+f.h/2,f.w,f.h,22);
+   else for(let i=0;i<cols(f)*rows(f);i++)if(!f.sectionDamage[i]?.broken){
+    const {x,y,w,h}=sectionRect(f,i);
+    box(x+w/2,y+h/2,w,h,22);
+   }
+  }
+  for(const f of l.props)if(f.z&&(f.kind!=='scooter'||!borrower(g,f)&&!parking(g).has(f)))box(f.cx,f.cy,f.w,f.h,f.z);
   if(l.garage)for(const wall of l.garage.walls)asset(wall);
  }
- const model=courtStructures(g.trainTest.finalGame);
+
  for(const b of model.cottages){
   if(!visible(b.cx,b.front-200,680))continue;
   const open=b.doors.some(d=>d.sectionDamage)||b.walls.some(w=>w.sectionDamage)||g.players.some(p=>!p.room&&(inCottage(b,p)||doorNear(b,p)));

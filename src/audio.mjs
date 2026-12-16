@@ -1,3 +1,6 @@
+import {courtMaterial} from './maple-ground.mjs';
+import {onCourt} from './maple-court.mjs';
+import {wildHomestead} from './wild-homestead-layout.mjs';
 import {stationPlatformAt} from './railway-station.mjs';
 import {playerFrame,playerMotion} from './player-motion.mjs';
 import {waterAt} from './environment.mjs';
@@ -95,6 +98,10 @@ export function footstepMaterial(game,p){
  if(game.trainTest){
   if(inDiagonAudio(game))return surfaceCues.get(diagonFloorMaterial(x,y))||'stone';
   if(p.swimming||p.underBridge||waterAt(game,x,y)!=='grass')return 'water';
+  if(onCourt(game.trainTest)){
+   const home=wildHomestead(game.trainTest.design);
+   return floorCue(home,x,y)||(home?.paths.some(r=>contains(r,x,y))?'stone':courtMaterial(x,y));
+  }
   return railwayFootstep(game.trainTest,x,y);
  }
  if(p.groundHeight>=16&&boardTableSupport(game,x,y)>0)return 'wood';

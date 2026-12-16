@@ -100,6 +100,19 @@ try{await w.loadFile(path.join(process.env.WILDBOUND_VERIFY_APP||root,'index.htm
  objects.push(...seated.map(actor=>({depth:y-26,courtPaint:ctx=>animator.draw(ctx,actor,g.time,PLAYER_RENDER_SIZE)})));
  for(const item of objects.sort((a,b)=>a.depth-b.depth))item.courtPaint?.(pen);
  images.seated=scene.toDataURL();
+ const {playerPose,playerMotion}=await import('./src/player-motion.mjs');
+ const clip=playerMotion.clips.train_sit;
+ for(const actor of seated){
+  ok(actor.faceX===Math.sign(x-actor.x),'chair faces board');
+  for(let frame=0;frame<=clip.length;frame+=.5){
+   const pose=playerPose({...actor,playerFrame:frame},frame/clip.fps);
+   for(const side of ['L','R']){
+    const hip=pose['hip'+side],knee=pose['knee'+side],foot=pose['foot'+side];
+    if(Math.abs(knee[2]-hip[2])>.1||Math.abs(foot[1]-knee[1])>.1||foot[2]>=knee[2])
+     throw Error('Invalid seated leg at frame '+frame+' '+JSON.stringify({hip,knee,foot}));
+   }
+  }
+ }
  delete t.finalGame;
  p.trainRide={car:4,x:35,y:-6};Object.assign(p,trainWorld(car,35,-6));
  guest.trainRide={car:4,x:12,y:-25};Object.assign(guest,trainWorld(car,12,-25));

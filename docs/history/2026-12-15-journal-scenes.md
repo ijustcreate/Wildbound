@@ -39,3 +39,39 @@ The previous flock stopped near bait and only left when it disappeared. Ground a
 Flocks previously checked players only and had no sound cues. Resting birds now vary three synthesized calls. Takeoff plays a staggered flutter through the positional effects mixer. Nearby surface hostiles interrupt feeding and scare birds at 90 world units on the ground and 65 on wires. Friendly creatures and other layers are ignored.
 
 69 focused Node tests passed including a passing hostile during feeding and a separate twilight layer. 43 isolated muted source Electron checks passed including offline near, midrange, distant and muted levels for each cue. Speaker balance and remote co-op unverified. Modified source at 2d01cb2e. No packaged build, launcher or profile changes.
+
+## Sparrow illumination (BUG-00217)
+
+Direct sprite draws skipped character lighting. Ground, cable and airborne birds now sample the shared lighting frame at their actual height and shade a reusable copy. The night veil, shadows and overlap fade remain in place. Reference was the in-game character-lighting.mjs shader and existing sparrow-art.mjs poses. No matching sparrow library review.
+
+47 focused Node tests and 46 muted isolated source Electron checks passed. Reviewed test-output/journal-scenes/sparrow-lighting.png for sunlight, warm and cool highlights. Pixel checks covered unchanged opacity and no tint persisting out of range. Modified source at e8e9ed35. No new package, shortcut or profile changes. Hardware play unverified.
+
+## Night roosts (BUG-00236, BUG-00237)
+
+Previously sparrows foraged and called through the night. The night-cycle phase now sends them to free cables or offscreen and suspends feeding and chirps until dawn. The existing sparrow-art.mjs perch and raven wing are the reference for lowered heads, closed eyes and retained toe contact. No matching library reviews. A small drifting zzz appears over one sleeper at a time every 7.5 seconds.
+
+49 focused tests passed. 50 muted source Electron checks passed, including two sleeping flocks and dawn. Reviewed test-output/journal-scenes/wire-night.png after adding a pixel shadow. One boot timeout on rerun required a temporarily longer test allowance. Modified source at e8e9ed35. No package, shortcut or profile changes. Hardware play unverified.
+
+## Sleeping huddle and breathing (BUG-00239, BUG-00240)
+
+Sleepers were static at daytime spacing. They now ease from 134 to 64 units along the sagging cable over 1.4s and reverse at dawn. Current seats drive takeoff and shadows. The sparrow-art.mjs breast expands slightly with individual 3.2 to 3.72 second cycles. The previous wire-night capture and native sleeping pose guided spacing and foot contact. No relevant sparrow or breathing review found.
+
+51 focused Node tests and 53 muted isolated source Electron checks passed. Reviewed wire-night.png, wire-huddle-native.png and nine samples across a full breath in sparrow-breath.png under test-output/journal-scenes. Verified matching loop endpoints, wire anchors, takeoff and dawn spacing. Modified source at e8e9ed35. No package, launcher or profile changes. Hardware play unverified.
+
+## Sunrise wakeups (BUG-00250, BUG-00251)
+
+The roost used to wake simultaneously and chirp immediately. Now the ends move out first in varied order, each bird stretches for about a second while gripping the wire, and calls and bait interest resume after the flock folds its wings. Native raven-art.mjs wing articulation and sparrow-art.mjs sleeping poses were the references. No matching review found.
+
+Reviewed 16 samples in sparrow-sunrise.png plus wire-stretch.png and wire-stretch-native.png under test-output/journal-scenes. 55 muted isolated Electron checks passed. 19 sparrow tests passed and the 33 journal and raven tests passed on serial retry after two suite startup failures in the combined run. Cause unconfirmed. No hardware playtest. Modified source at e8e9ed35, no build, launcher or profile changes.
+
+## Fewer, smaller sparrows and compact wings (BUG-00274 to BUG-00276)
+
+Ground groups kept appearing near each player, and each wire span attracted birds. Fixed seeded sites, 90 seconds of vacancy after departure, separation and a two-ground-flock cap reduce encounters. One in three spans attracts residents. Five birds per group remain for the feeding, roost and dawn routines. Scale changed from .75 to .625. The long raven primaries gave a thin trailing silhouette. Shorter flight feathers now flex through six distinct poses with matching shadow reach.
+
+Used existing raven-art.mjs and the previous sparrow-poses.png as references. No matching style review. Reviewed eight directions, full loop, flight-2.png and sparrows-native.png. 55 focused Node tests passed. One 20000-unit open route yielded six sites and 282 of 400 samples clear within 540 units. 56 muted isolated Electron checks passed after the final upstroke adjustment. The Electron interaction scene stages a ground flock. Density is tested separately. Modified source at e8e9ed35. No package, launcher or profile changes. Hardware play unverified.
+
+## Variable sparrow flocks (BUG-00284)
+
+Ground formations, cable seats, feeding turns and wake delays assumed five birds. Site and day now weight sizes 2-4 twice as often as 5-7. The group keeps its count through transfers, feeding, sleeping and sunrise. Retained the existing encounter spacing and sparrow artwork. Reviewed wire-native-2.png, wire-size-7.png and huddle-7.png against the existing five-bird wire captures in test-output/journal-scenes.
+
+58 focused Node tests passed after moving a test listener before a randomized first call. All 60 muted isolated Electron checks passed. Modified source at e8e9ed35. No package, launcher or profile changes. Hardware play unverified.

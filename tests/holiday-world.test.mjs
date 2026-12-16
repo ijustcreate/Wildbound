@@ -9,10 +9,12 @@ import {npcDialogueAction,npcDialogueView} from '../src/npc-quests.mjs';
 import {saveSession,restoreSession} from '../src/session.mjs';
 import {HOLIDAY_DOORS,HOLIDAY_EXIT,HOLIDAY_HUB,holidayDoorArrival,holidayWorldBlocked} from '../src/holiday-layout.mjs';
 import {REDWOOD_TREES} from '../src/redwood-layout.mjs';
-import {holidayResidents,visibleHuntEggs} from '../src/holiday-world.mjs';
+import {holidayResidents,visibleHuntEggs,tickHolidayRoom} from '../src/holiday-world.mjs';
 import {holidayLayoutPoint,holidaySceneScale,holidayWorldPoint} from '../src/holiday-size.mjs';
 import {CHRISTMAS_CAROL_PATH} from '../src/christmas-town-layout.mjs';
-import {activeCarolStop,CHRISTMAS_VISITORS,HALLOWEEN_VISITORS,tickHolidayVisitors} from '../src/holiday-visitors.mjs';
+import {CHRISTMAS_VISITORS,HALLOWEEN_VISITORS} from '../src/holiday-visitors.mjs';
+import {activeCarolStop} from '../src/holiday-routines.mjs';
+import {DAY_LENGTH} from '../src/night-cycle.mjs';
 import {EASTER_INTERACTIVE_PROPS,EASTER_NPC_ANCHORS} from '../src/easter-wilds-layout.mjs';
 import {easterPropState} from '../src/easter-wilds-interactions.mjs';
 import {EASTER_BUILDINGS,easterBuildingAt} from '../src/easter-wilds-interiors.mjs';
@@ -128,9 +130,10 @@ test('Easter crafts trigger on interaction, animate for a bounded time, and gran
   at(hero,easterPoint(point));assert.ok(trainInteraction(game,hero));
   const view=npcDialogueView(game,hero);
   assert.equal(view.npc.name,npc.name);
-  assert.equal(view.choices.length,4);
+  assert.equal(view.choices.length,5);
   assert.match(view.choices[2].action,/^story-/);
-  assert.equal(view.choices[3].action,'close');
+  assert.equal(view.choices[3].action,'confidence');
+  assert.equal(view.choices[4].action,'close');
   npcDialogueAction(game,hero,'choice:0');
   assert.match(npcDialogueView(game,hero).notice,/[A-Z][^.]+/);
  }
@@ -173,8 +176,9 @@ test('Buddy and Jovie reach every Christmas doorstep, sing together, then comple
  const cues=[];
  game.onSound=(event,actor)=>{if(event==='holidayCarol')cues.push(actor);};
  const stops=[];
- for(let frame=0;frame<4000&&stops.length<route.length+1;frame++){
-  tickHolidayVisitors(game,room,.05,(x,y,r)=>holidayWorldBlocked(room,x,y,r));
+ for(let t=0;t<DAY_LENGTH*2&&stops.length<route.length+1;t+=.25){
+  game.time=game.trainTest.time=game.sky.elapsed=t;
+  tickHolidayRoom(game,.25);
   const stop=activeCarolStop(game);
   if(!stop||stops.at(-1)===stop)continue;
   stops.push(stop);

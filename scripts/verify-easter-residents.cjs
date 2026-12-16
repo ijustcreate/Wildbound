@@ -45,11 +45,12 @@ async function preview(){
  const {Renderer}=await import('./src/render.mjs');
  const {enterWildLands}=await import('./src/wild-lands.mjs');
  const {holidayResidents}=await import('./src/holiday-world.mjs');
- const {EASTER_NPC_ANCHORS,EASTER_INTERACTIVE_PROPS}=await import('./src/easter-wilds-layout.mjs');
+ const {EASTER_INTERACTIVE_PROPS}=await import('./src/easter-wilds-layout.mjs');
  const {easterPropState}=await import('./src/easter-wilds-interactions.mjs');
  const {isEasterResident,drawEasterResident,easterResidentLook}=await import('./src/easter-resident-art.mjs');
  const {easterButterflySubjects}=await import('./src/easter-butterflies.mjs');
- const {drawPlayer,playerMotion}=await import('./src/player-motion.mjs');
+ const {holidayWorldPoint,holidaySceneScale}=await import('./src/holiday-size.mjs');
+ const {drawPlayer,playerModelFor}=await import('./src/player-motion.mjs');
  const {captureLayers,capturedLayers,releaseLayers}=await import('./src/render-order.mjs');
  const {facingIndex}=await import('./src/actor-projection.mjs');
  const {trainPrompt}=await import('./src/train-test.mjs');
@@ -66,6 +67,7 @@ async function preview(){
  Object.assign(t,{streamDisabled:true,preparing:false,noticeUntil:0});
  enableExpeditionLayers(g);
  player.wildLandsRoom='holiday-easter';
+ player.holidaySceneScale=holidaySceneScale(player.wildLandsRoom);
  t.design.activeRoom='holiday-easter';
  g.sky.elapsed=95;
  tools.game=g;tools.show('play');
@@ -100,6 +102,7 @@ async function preview(){
     pen.restore();
    }
    const art=easterResidentLook(actor),scratch=document.createElement('canvas').getContext('2d');
+   const playerMotion=playerModelFor(art);
    captureLayers(playerMotion);
    drawPlayer(scratch,art,1.2,playerMotion);
    const layer=capturedLayers(playerMotion,facingIndex(art.faceX,art.faceY));
@@ -111,17 +114,18 @@ async function preview(){
  }
  function walkView(id,zoom=1.65){
   plate?.remove();
-  const {x,y}=EASTER_NPC_ANCHORS[id];
+  const {x,y}=cast.find(actor=>actor.id===id);
   Object.assign(player,{x:x+18,y:y+20,faceX:-.45,faceY:-.89,room:null});
   renderer.cameraOverride={x,y:y-12,zoom};
   renderer.trainScene=null;renderer.draw(g,1/30);tools.heroUI.draw(g,renderer);
  }
  function ranger(){
-  const bell=EASTER_INTERACTIVE_PROPS.find(prop=>prop.id==='easter-butterfly-bell');
+  const bell=holidayWorldPoint('holiday-easter',EASTER_INTERACTIVE_PROPS.find(prop=>prop.id==='easter-butterfly-bell'));
   const rested=easterButterflySubjects(g,t.time)[0];
   walkView('easter-butterfly-ranger');
-  Object.assign(player,{x:bell.x-1,y:bell.y+12,faceX:0,faceY:-1});
+  Object.assign(player,{consumeInput:false,ui:null,swimming:false,x:bell.x-1,y:bell.y+12,faceX:0,faceY:-1});
   check(trainPrompt(g,player).toUpperCase().includes('RING THE BUTTERFLY BELL'),'Use prompt is at the physical butterfly bell');
+  g.update(1/60,{keyboard:{}});
   g.update(1/60,{keyboard:{interact:true}});
   g.update(1/60,{keyboard:{}});
   check(easterPropState(g,bell.id).active,'The ordinary interaction rings the bell');

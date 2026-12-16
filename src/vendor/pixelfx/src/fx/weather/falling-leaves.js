@@ -61,24 +61,42 @@ export function draw(p, t, o) {
 
 const ramps = (o) => [fit(o.palette, 6), fit(o.reds, 6), fit(o.golds, 6)];
 
+const leafSeeds=new Map();
+function leafProperties(S,i,j){
+  let set=leafSeeds.get(S);
+  if(!set){
+    if(leafSeeds.size>=8)leafSeeds.delete(leafSeeds.keys().next().value);
+    leafSeeds.set(S,set=new Map());
+  }
+  const key=i*4+j;
+  let props=set.get(key);
+  if(!props){
+    const R=n=>rand(S*19,i,j,n),near=R(1)<.35;
+    props={near,w:1.7+R(2)*1.2,ph0:R(3)*TAU,amp:(near?14:8)+R(4)*10,x0:-180+R(5)*340,
+      size:(near?5.8:4.2)+R(6)*1.6,shape:Math.floor(R(7)*3),color:Math.floor(R(8)*3),
+      tiltAtRest:(R(9)-.5)*.5,phase:R(10)*TAU,rate:R(11)<.3?5:1.2};
+    set.set(key,props);
+  }
+  return props;
+}
 function leaves(q, t, S, R3, front) {
   trips(t, D, 62, S * 19, 2, 3, (u, k, m, i) => {
-    const j = wrap(k, m), R = (n) => rand(S * 19, i, j, n), near = R(1) < 0.35;
+    const {near,w,ph0,amp,x0,size,shape,color,tiltAtRest,phase,rate}=leafProperties(S,i,wrap(k,m));
     if (near !== front) return;
     const dur = D / m, air = 0.72, tf = dur * air, a = Math.min(u * dur, tf), rest = u * dur - tf;
-    const w = 1.7 + R(2) * 1.2, ph0 = R(3) * TAU, amp = (near ? 14 : 8) + R(4) * 10, x0 = -180 + R(5) * 340, y0 = -186;
+    const y0=-186;
     // the drop speed that lands it on the floor just as its time in the air runs out
     const path = (aa) => 0.45 * aa + (0.9 * (Hc(w * aa + ph0) - Hc(ph0))) / w, vy = (FLOOR - y0) / path(tf);
     const born = t - u * dur, xAt = (aa) => x0 + 7 * aa + Math.sin(w * aa + ph0) * amp + (gust(born + aa) - gust(born)) * (near ? 1 : 0.7);
-    const size = (near ? 5.8 : 4.2) + R(6) * 1.6, shape = Math.floor(R(7) * 3), col = R3[Math.floor(R(8) * 3)];
+    const col=R3[color];
     if (rest > 0) {
       // lying flat in the litter, fading
       const fade = 1 - rest / (dur - tf);
-      leaf(q, xAt(tf), FLOOR - 1, size, (R(9) - 0.5) * 0.5, 0.42, shape, col, fade);
+      leaf(q, xAt(tf), FLOOR - 1, size, tiltAtRest, 0.42, shape, col, fade);
       return;
     }
     const x = xAt(a), y = y0 + vy * path(a), tilt = Math.cos(w * a + ph0) * 0.75 + (near ? 0 : 0.3);
-    const flip = Math.cos(R(10) * TAU + a * (R(11) < 0.3 ? 5 : 1.2));
+    const flip = Math.cos(phase+a*rate);
     leaf(q, x, y, size, tilt, flip, shape, col, 1);
     // a leaf turned full face to the light catches it for a moment
     if (flip > 0.86) {

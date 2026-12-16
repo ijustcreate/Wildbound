@@ -747,6 +747,12 @@ export function playerAction(actor) {
   if (actor.charge > 0) return "punch";
   return actor.moving ? actor.walking?"walk":"run" : "idle";
 }
+const strikeActions=new Set(['punch','punch_left','punch_right','uppercut','slash','swipe_one','swipe_two','swipe_big','sword_combo','ranged','cast']);
+export function playerSquints(actor,action=playerAction(actor)){
+  if(actor.hp<=0||action==='sleep'||action==='death')return false;
+  if(actor.kind!=null&&actor.kind!=='player'&&actor.device==null&&!actor.profileId&&!actor.stockExplorerPreview)return false;
+  return actor.hit>0||actor.attack>0||action==='hurt'||strikeActions.has(action);
+}
 export function playerFrame(actor, time, model = playerMotion, action = playerAction(actor)) {
   model=playerModelFor(actor,model);
   const
@@ -829,6 +835,16 @@ export function playerPose(actor,time,model=playerMotion){
  }
  if(model.gameplayScale&&action==='idle'&&actor.explorerIdle)poseExplorerIdle(pose,actor.explorerIdle);
  const fitted=fitPlayerHeight(pose,actor.appearance);
+ if(actor.chessSeat&&action==='train_sit'){
+  // Keep the thighs on the cushion and let the shins hang below the knees.
+  for(const side of ['L','R']){
+   const hip=fitted['hip'+side],knee=fitted['knee'+side],foot=fitted['foot'+side];
+   const thigh=Math.hypot(...knee.map((v,i)=>v-hip[i]));
+   const shin=Math.hypot(...foot.map((v,i)=>v-knee[i]));
+   fitted['knee'+side]=[hip[0],hip[1]+thigh,hip[2]];
+   fitted['foot'+side]=[hip[0],hip[1]+thigh,hip[2]-shin];
+  }
+ }
  if(model.gameplayScale){
    // Converted clips can place the shoulder line near the old rib joint.
    // Keep the rigid skull within the same reach in any orientation, even
@@ -951,6 +967,15 @@ function basePlayerPose(actor,time,model){
   }
   if(actor.holidayVisitor&&['idle','walk','run'].includes(action)){
     poseHolidayVisitor(pose,actor.holidayVisitor,actor.caroling);
+    applyIK(model,pose);
+  }
+  if(actor.holidayGesture&&actor.holidayLift>0&&action==='idle'){
+    const [raise,reach,sweep,other]=actor.holidayGesture;
+    const f=actor.holidayLift;
+    pose.handR[2]+=raise*f;
+    pose.handR[1]+=reach*f;
+    pose.handR[0]+=sweep*f;
+    pose.handL[2]+=other*f;
     applyIK(model,pose);
   }
   if(actor.horseRider&&action==='broom_ride'){
@@ -2375,6 +2400,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
   if(actor.holidayVisitor){
     const costume=actor.holidayVisitor;
     add(p.pelvis.depth+.31,()=>drawHolidayVisitorCoat(c,p,d,costume),'Town visitor coat',['chest','pelvis']);
+    if(actor.winterResident)queue.at(-1).attachmentOrder={anchors:['Leg L','Leg R','Body and pelvis'],behind:false};
     add(Math.max(p.handL.depth,p.handR.depth)+.25,()=>drawHolidayVisitorProp(c,p,d,costume,time),'Town visitor prop',['handL','handR']);
   }
   if(carolMuppet){
@@ -2453,7 +2479,10 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
           if(id.startsWith('eye')||id==='nose')point.y+=nod*.9*Math.max(0,Math.cos(d*Math.PI/4));
         }
       }
-      const faceLook=sculpted||sharedHead?{...look,referenceCrop,eyesClosed:['sleep','death'].includes(playerAction(actor)),laughing:playerAction(actor)==='santa_laugh'}:look;
+      const faceAction=playerAction(actor);
+      const faceLook=sculpted||sharedHead?{...look,referenceCrop,eyesClosed:faceAction==='sleep'||faceAction==='death',
+        squint:turnaroundHead&&playerSquints(actor,faceAction),laughing:faceAction==='santa_laugh',
+        speechMouth:faceAction==='sleep'||faceAction==='death'?0:actor.speechMouth}:look;
       withPixelRotation(c,p.head,headAngle,()=>withDetailedHeadScale(c,p.head,!hasCustomHead,()=>{
       const h = p.head,
         side = d === 2 || d === 6;
@@ -2585,7 +2614,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
       if(actor.greyhavenCostume==='robin'&&!gear.head)drawGreyhavenRobinCap(c,h,d);
       if(actor.easterCostume&&!gear.head)drawEasterRibbon(c,h,d,actor.easterCostume);
       if(actor.halloweenCostume&&!gear.head)drawHalloweenHeadwear(c,h,d,actor.halloweenCostume);
-      if(actor.holidayVisitor&&!gear.head)drawHolidayVisitorHead(c,h,d,actor.holidayVisitor,time,actor.caroling);
+      if(actor.holidayVisitor&&!gear.head)drawHolidayVisitorHead(c,h,d,actor.holidayVisitor,time,actor.caroling,actor.speechMouth);
       if(actor.trainPassengerStyle&&!gear.head)drawTrainPassengerHat(c,h,d,actor.trainPassengerStyle);
       if(ITEMS[gear.head]?.spectralEyes)drawGhostEyes(c,facePoints,d,time,actor,visible,curseEyeColor);
       if(actor.divinationCostume)drawTrelawneySpectacles(c,facePoints,headDirection,visible);
@@ -2596,7 +2625,8 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     "Head and headwear",
     ["head","eyeL","eyeR","earL","earR","nose","mouth"],
   );
-  if(human)queue.at(-1).attachmentOrder={anchors:fullRobe&&look?.facialHair==='wizardbeard'
+  if(actor.winterResident)queue.at(-1).attachmentOrder={anchors:['Head shape','Town visitor coat'],behind:false};
+  else if(human)queue.at(-1).attachmentOrder={anchors:fullRobe&&look?.facialHair==='wizardbeard'
     ? ['Head shape','Robe skirt'] : ['Head shape'],behind:false};
   if(model.type==='zombie')add(p.chest.depth+.2,()=>drawZombieRags(c,p,d),'Tattered cloth',['chest','pelvis']);
   if (itemKind(gear.hand1) === "bow")

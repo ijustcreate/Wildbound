@@ -32,14 +32,14 @@ const toLocal=({x,y})=>({x:x-CASTLE_INTERIOR_ORIGIN.x,y:y-CASTLE_INTERIOR_ORIGIN
 const inRect=(x,y,r,pad=0)=>x>=r.x-pad&&x<=r.x+r.w+pad&&y>=r.y-pad&&y<=r.y+r.h+pad;
 const onFloor=(x,y,f)=>f.r!==undefined?(x-f.x)**2+(y-f.y)**2<=f.r**2:inRect(x,y,f);
 
-export function castleInteriorBlocked(story,x,y,radius=0,slide=0){
+export function castleInteriorBlocked(story,x,y,radius=0,slide=0,stage){
  const local=toLocal({x,y}),plan=castleInteriorPlan(story);
  const probes=radius>0?[[0,0],[-radius,0],[radius,0],[0,-radius],[0,radius]]:[[0,0]];
  if(!probes.every(([dx,dy])=>plan.floors.some(f=>onFloor(local.x+dx,local.y+dy,f))))return true;
  if(plan.voids?.some(item=>inRect(local.x,local.y,item,radius)))return true;
  if(plan.walls.some(item=>inRect(local.x,local.y,item,radius)))return true;
  if(story===1&&inRect(local.x,local.y,cellarCrates(slide),radius))return true;
- return plan.furniture.some(item=>item.blocking!==false&&inRect(local.x,local.y,item,radius));
+ return plan.furniture.some(item=>!(story===4&&stage&&(item.kind==='watch'||item.kind==='warden'))&&item.blocking!==false&&inRect(local.x,local.y,item,radius));
 }
 
 export function pushCellarCrates(g,p,mx,my,dt,cue){
@@ -233,7 +233,7 @@ export function interactCastle(g,p,switchRoom){
   const raised=!targetRaised(t),from=castleBridgeProgress(t);
   t.greyhavenBridgeRaised=raised;
   t.greyhavenBridgeMotion={at:t.time,from};
-  t.notice=raised?'Greyhaven’s drawbridge is rising.':'Greyhaven’s drawbridge is lowering.';
+  t.notice=raised?'Greyhavenâ€™s drawbridge is rising.':'Greyhavenâ€™s drawbridge is lowering.';
   t.noticeUntil=t.time+3;
   g.onSound?.('door',p);
   g.persist?.();

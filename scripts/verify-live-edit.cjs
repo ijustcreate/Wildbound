@@ -157,6 +157,71 @@ app.whenReady().then(async()=>{
   await pause(240);
   check(await page(`liveEditQA.game.time===${heldTime}`),'Hold simulation pauses the expedition without closing the editor');
 
+  if(process.argv.includes('--live-atlas')){
+   stage='painting the live Atlas';
+   const run=code=>page('liveEditQA.'+code);
+   const drag=async(x,y,u,v)=>{
+    const [a,b]=await page('[liveEditQA.client('+x+','+y+'),liveEditQA.client('+u+','+v+')]');
+    await gesture(a,b);
+    await waitFor('!liveEditQA.panel.inert',45000);
+   };
+   await run("choose('ground');liveEditQA.press('Full map')");
+   await waitFor('liveEditQA.atlasFits()');
+   await pause(500);
+   const before=await run('mapPixel()');
+   await run("shape('lake')");
+   const baseline=await run('times(24)');
+   await run("beginSample()");
+   await drag(5280,4272,6784,5360);
+   const painting=await run("endSample()");
+   const warm=await run("times(36)");
+   check(await run("surface()==='water'&&liveEditQA.atlasFits()"),'Full-map lake changes native travel without jumping');
+   check(await run("bands()"),'Lake creates sand, shallow water and deep water');
+   const after=await run('mapPixel()');
+   console.log(JSON.stringify({baseline,painting,warm}));
+   await capture('atlas-lake');
+   check(before.join()!==after.join(),'Atlas pixels update after painting');
+   await run("press('Undo')");
+   await pause(300);
+   check(await run("surface()==='grass'")&&(await run('mapPixel()')).join()===before.join(),'One undo restores map pixels and travel');
+   await run("press('Redo');liveEditQA.zoomMap(9)");
+   await waitFor('liveEditQA.diagnostics().camera.zoom>.08&&liveEditQA.diagnostics().camera.zoom<.42');
+   await run("shape('line');liveEditQA.brush('shore');liveEditQA.diameter(2)");
+   await drag(5728,4816,6376,4816);
+   check(await run("surface()==='grass'"),'Mid-zoom beach line reclaims water');
+   await capture('atlas-mid');
+   await run("brush('water')");
+   await gesture(await run("client(5840,4816)"),undefined,['shift']);
+   check(await run("panel.querySelector('[aria-label=\"Ground material\"]').value==='shore'"),'Shift-click samples the painted shore');
+   await run("shape('box');liveEditQA.brush('shallow')");
+   await drag(5904,4704,6160,4928);
+   check(await run("surface()==='shallow'"),'Rectangle fills shallows');
+   await run("shape('oval');liveEditQA.brush('water')");
+   await drag(5920,4720,6144,4912);
+   check(await run("surface()==='water'"),'Ellipse fills deep water');
+   await run("choose('collision');liveEditQA.mode('block');liveEditQA.diameter(2)");
+   await drag(5952,4824,6112,4824);
+   check(await run("collision()==='block'"),'Overview collision stroke reaches the travel grid');
+   await run("choose('ground');liveEditQA.zoomMap(8)");
+   await waitFor('liveEditQA.diagnostics().camera.zoom>=.42');
+   check(await run("surface()==='water'"),'Close view reads the same edit');
+   await run("shape('free');liveEditQA.brush('shore')");
+   await clickWorld(6032,4816);
+   await waitFor("liveEditQA.surface()==='grass'");
+   await run("press('Full map');liveEditQA.press('Save')");
+   await waitFor("liveEditQA.panel.querySelector('.live-edit-status').textContent.includes('saved')");
+   await boot();
+   await waitFor("liveEditQA.ready()&&liveEditQA.collision()==='block'");
+   await clickControl('.live-edit-toggle');
+   await run("choose('ground');liveEditQA.press('Full map')");
+   await waitFor('liveEditQA.atlasFits()');
+   await pause(500);
+   check(await run("surface()==='grass'&&liveEditQA.bands()"),'Saved edits restore on fresh boot and map re-entry');
+   check(!errors.length&&win.webContents.isAudioMuted(),'No renderer errors in muted Electron');
+   const report={checks,baseline,painting,warm,before,after};
+   fs.writeFileSync(path.join(out,'live-atlas.json'),JSON.stringify(report,null,2));
+   console.log(JSON.stringify(report));app.exit(0);return;
+  }
   if(process.argv.includes('--atlas-camera')){
    stage='navigating the full Atlas without moving the player';
    const initial=await page('liveEditQA.diagnostics().hero');
@@ -662,6 +727,37 @@ async function prepareLiveEditGame(){
     if(!hit(a)||!hit(b)||placementTargets(game,r,'props')[0]?.label!=='Rug'||placementTargets(game,t,'props')[0]?.label!=='Table')continue;
     return {rug:a,table:b};
    }return null;
+  },
+  shape(value){const el=panel.querySelector('[aria-label="Paint shape"]');el.value=value;el.dispatchEvent(new Event('change'));},
+  mapPixel(){
+    const p=client(6496,4800),rect=canvas.getBoundingClientRect();
+    return [...renderer.ctx.getImageData(Math.floor((p.x-rect.x)*canvas.width/rect.width),Math.floor((p.y-rect.y)*canvas.height/rect.height),1,1).data];
+  },
+  async bands(){
+    const {worldGrid}=await import('./src/live-world-grid.mjs');
+    const found=new Set();
+    for(const chunk of worldGrid(game.trainTest.design)?.chunks.values()||[])for(const cell of chunk.values())found.add(cell.brush);
+    return ['shore','shallow','water'].every(k=>found.has(k));
+  },
+  zoomMap(n){
+    const p=client(6032,4816);
+    for(let i=0;i<n;i++)canvas.dispatchEvent(new WheelEvent('wheel',{clientX:Math.round(p.x),clientY:Math.round(p.y),deltaY:-100,cancelable:true}));
+  },
+  beginSample(){
+    const times=controls.samples=[];
+    function sample(t){if(controls.samples===times){times.push(t);requestAnimationFrame(sample);}}
+    requestAnimationFrame(sample);
+  },
+  endSample(){
+    const times=controls.samples;
+    controls.samples=null;
+    const dt=times.slice(1).map((t,i)=>t-times[i]).sort((a,b)=>a-b);
+    return {frames:dt.length,median:dt[Math.floor(dt.length*.5)],p95:dt[Math.floor(dt.length*.95)],worst:dt.at(-1)};
+  },
+  async times(n){
+    controls.beginSample();
+    for(let i=0;i<=n;i++)await new Promise(requestAnimationFrame);
+    return controls.endSample();
   },
   atlasFits(){
    const a=client(-1152,-9728),b=client(20352,10752),box=panel.getBoundingClientRect();

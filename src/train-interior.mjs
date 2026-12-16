@@ -39,6 +39,7 @@ export function defaultInterior(car,{legacyCompartment=false}={}){
    for(const dx of[-span*.25,span*.25])add('sofa-'+i+'-'+dx,'seat',center+dx,sofa.y,22,sofa.h,{facing:dx<0?0:2});
    add('table-'+i,'table',center,table.y,14,table.h);
   }
+  if(!legacyCompartment)add('partition-'+count,'wall',end,(back+front)/2,5,front-back);
  }
  if(car.kind==='caboose'){for(const side of[-1,1])add('caboose-bench-'+side,'seat',-25,side*28,46,23,{facing:side<0?1:3});add('caboose-desk','table',35,-25,28,22);add('caboose-stove','firebox',42,28,18,18);}
  if(car.kind==='engine'){add('controls','console',-L*.34,-W*.23,25,18);add('firebox','firebox',-L*.12,0,22,36);add('cab-bulkhead','wall',-L*.06,0,6,W-18);}
@@ -49,4 +50,19 @@ export function isTrainChessTable(car,o){
 }
 export function trainInterior(d,car){
  return d.interiors?.[car.id]||defaultInterior(car,{legacyCompartment:car.kind==='compartments'&&usesCustomCompartments(d,car)});
+}
+// Keep the original table key for the middle cup so existing saves still apply.
+export function trainCocoaCups(car,objects){
+ if(car.kind!=='compartments')return [];
+ const cups=[];
+ for(const table of objects.filter(o=>o.kind==='table').slice(0,2)){
+  const {id,x,y,w,h}=table;
+  if(!cups.length&&h>=30&&w>=12){
+   const offset=h/4;
+   cups.push({table,id:id+':window',x:x-1.6,y:y-offset,scale:.78},
+    {table,id,x:x+1.6,y,scale:.78},
+    {table,id:id+':aisle',x:x-1.6,y:y+offset,scale:.78});
+  }else cups.push({table,id,x,y,scale:1});
+ }
+ return cups;
 }

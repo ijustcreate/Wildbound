@@ -2,14 +2,23 @@
 // Solver/reference notes: docs/history/2026-11-22-shadow-fluid-fog.md.
 const CELL=16,INNER=48,BORDER=2,N=INNER+BORDER*2,SPAN=CELL*INNER,MAX_FIELDS=8,STEP=1/30;
 const states=new WeakMap(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const hash=(x,y)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n);};
+// Neighbouring samples share lattice corners. Retain both coordinates
+// so collisions only cause a recomputation, never a change in noise.
+const hashX=new Float64Array(4096).fill(NaN),hashY=new Float64Array(4096),hashValue=new Float64Array(4096);
+function hash(x,y){
+ const i=(x+Math.imul(y,103))&4095;
+ if(hashX[i]===x&&hashY[i]===y)return hashValue[i];
+ const n=Math.sin(x*127.1+y*311.7)*43758.5453;
+ hashX[i]=x;hashY[i]=y;return hashValue[i]=n-Math.floor(n);
+}
 function noise(x,y,seed){const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy),a=hash(ix+seed,iy),b=hash(ix+seed+1,iy),d=hash(ix+seed,iy+1),e=hash(ix+seed+1,iy+1);return (a+(b-a)*u)*(1-v)+(d+(e-d)*u)*v;}
 function density(x,y,time,seed){
  const warp=noise(x/240+time*.012,y/240-time*.008,seed+14)*1.8;
  const n=noise(x/105+warp-time*.026,y/105+warp+time*.017,seed)*.7+noise(x/43-time*.023,y/43+time*.01,seed+9)*.3;
  return clamp((n-.3)*2.8,.035,.98);
 }
-function sample(a,x,y){x=clamp(x,0,N-1.001);y=clamp(y,0,N-1.001);const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,i=iy*N+ix;return (a[i]*(1-fx)+a[i+1]*fx)*(1-fy)+(a[i+N]*(1-fx)+a[i+N+1]*fx)*fy;}
+function sample(a,x,y){x=clamp(x,0,N-1.001);y=clamp(y,0,N-1.001);const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,i=iy*N+ix;return interpolate(a,i,fx,fy);}
+function interpolate(a,i,fx,fy){return (a[i]*(1-fx)+a[i+1]*fx)*(1-fy)+(a[i+N]*(1-fx)+a[i+N+1]*fx)*fy;}
 function createField(px,py,scale,time,seed){
  const f={px,py,scale,cell:CELL*scale,x:px*SPAN*scale-BORDER*CELL*scale,y:py*SPAN*scale-BORDER*CELL*scale,revision:0,textureRevision:-1};
  for(const key of ['d','u','v','nextD','nextU','nextV','pressure','nextP','div'])f[key]=new Float32Array(N*N);
@@ -38,14 +47,20 @@ function vortex(f,x,y,radius,spin,power){
   f.d[i]=clamp(f.d[i]+Math.sin(d*Math.PI)*power*.012,0,1);
  }
 }
+const windX=new Float64Array(N);
 function tick(f,time,seed){
  const {d,u,v,nextD,nextU,nextV,div,pressure}=f;
  // Semi-Lagrangian backtracing keeps large impulses bounded. A small
  // pressure projection removes divergence; background curl keeps idle fog alive.
- for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
-  const i=y*N+x,wx=f.x+x*f.cell,wy=f.y+y*f.cell,bx=x-u[i]*STEP,by=y-v[i]*STEP;
-  nextU[i]=sample(u,bx,by)*.99+Math.sin(wy*.009+time*.18)*.02;
-  nextV[i]=sample(v,bx,by)*.99+Math.cos(wx*.008-time*.14)*.018;
+ for(let x=1;x<N-1;x++)windX[x]=Math.cos((f.x+x*f.cell)*.008-time*.14)*.018;
+ for(let y=1;y<N-1;y++){
+  const windY=Math.sin((f.y+y*f.cell)*.009+time*.18)*.02;
+  for(let x=1;x<N-1;x++){
+   const i=y*N+x,bx=clamp(x-u[i]*STEP,0,N-1.001),by=clamp(y-v[i]*STEP,0,N-1.001);
+   const ix=Math.floor(bx),iy=Math.floor(by),fx=bx-ix,fy=by-iy,j=iy*N+ix;
+   nextU[i]=interpolate(u,j,fx,fy)*.99+windY;
+   nextV[i]=interpolate(v,j,fx,fy)*.99+windX[x];
+  }
  }
  pressure.fill(0);f.nextP.fill(0);
  for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){const i=y*N+x;div[i]=-.5*(nextU[i+1]-nextU[i-1]+nextV[i+N]-nextV[i-N]);}

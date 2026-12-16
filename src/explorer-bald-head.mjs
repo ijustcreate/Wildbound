@@ -1,5 +1,6 @@
 import {mixGearColor} from './gear-art.mjs';
 import {paintExplorerEye} from './explorer-eye.mjs';
+import {paintSpeechMouth} from './dialogue-mouth.mjs';
 
 // Bald is drawn on a shared 9-cell / 4-unit grid. The half-open spans
 // start at the crown (row -12). The right turns reflect the left turns.
@@ -190,6 +191,14 @@ export function baldFeatures(c,p,d,t,visible,look,brow){
   if(visible('mouth')){
     const paint=attached(c,p,'mouth',flip,[0,-3,-4][v]*sign,[3.5,3.5,2.5][v]);
     const x=[-2,-9,-11][v],w=[4,3,2][v],y=v===2?5:7;
+    if(look.squint){
+      paint(x,y,w+1,1,t.ink);
+      return;
+    }
+    if(look.speechMouth){
+      paintSpeechMouth((u,v,a,b,color)=>paint(x+w/2+u*2,y+v*2,a*2,b*2,color),0,0,v===2,look.speechMouth);
+      return;
+    }
     paint(x,y,w,1,t.lip);
     if(v!==2)paint(x-1,y-1,1,1,t.lip);
     paint(x+w,y-1,1,1,t.lip);

@@ -54,7 +54,11 @@ export function houseChairApproachable(g,p,chair){
  return true;
 }
 
+// The same actors are updated in place until a clock jump rebuilds the frame.
+const yardGuests=new WeakMap();
+export function registerYardGuests(g,actors){yardGuests.set(g,actors);}
 function occupied(g,p,chair){
+ if(onCourt(g.trainTest)&&yardSeats.includes(chair)&&yardGuests.get(g)?.some(a=>a.yardUse?.f===chair))return true;
  return (g.players||[]).some(other=>other!==p&&activeHouseSeat(g,other)===chair&&cushion(chair,other).index===cushion(chair,p).index);
 }
 

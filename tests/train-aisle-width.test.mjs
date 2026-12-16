@@ -41,7 +41,7 @@ test('the wider native aisle is clear along its length and partition doors use t
 test('native furniture identities and authored compartment overrides stay unchanged',()=>{
  const design=defaultTrainDesign(),car=design.cars.find(c=>c.kind==='compartments');
  const legacy=defaultInterior(car,{legacyCompartment:true}),native=trainInterior(design,car);
- assert.deepEqual(native.map(o=>o.id),legacy.map(o=>o.id));
+ assert.deepEqual(native.map(o=>o.id),[...legacy.map(o=>o.id),'partition-4']);
  for(const o of native.filter(o=>['seat','table'].includes(o.kind))){
   assert.equal(o.y-o.h/2,6-car.width/2);
   assert.equal(o.h,37);
@@ -98,4 +98,15 @@ test('checkpoint restore frees a rider caught by the moved partition and keeps o
  assert.notEqual(a.trainRide.y,door.y);
  assert.deepEqual(b.trainRide,other.trainRide);
  assert.deepEqual(c.trainRide,seated.trainRide);
+});
+test('an older checkpoint in the new end partition restores onto the boarding platform',()=>{
+ const {g,p,t,car}=setup();
+ const wall=trainInterior(t.design,car).find(o=>o.id==='partition-4');
+ p.trainRide={car:car.index,x:wall.x,y:-25};
+ assert.ok(trainInteriorBlocked(t,car,wall.x,-25));
+ const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
+ const ride=restored.players[0].trainRide,coach=trainCars(restored.trainTest)[ride.car];
+ assert.ok(ride.x>wall.x);
+ assert.equal(ride.y,-25);
+ assert.ok(!trainInteriorBlocked(restored.trainTest,coach,ride.x,ride.y));
 });

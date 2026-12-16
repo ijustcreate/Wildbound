@@ -1,3 +1,4 @@
+import {holidayConfidence} from './holiday-confidences.mjs';
 import {SANTA_APPEARANCE} from './christmas.mjs';
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
 import {SANTA_EQUIPMENT} from './christmas-items.mjs';
@@ -14,15 +15,15 @@ import {openWildboundChess} from './wildbound-chess-ui.mjs';
 import {EASTER_INTERACTIVE_PROPS,EASTER_NPC_ANCHORS} from './easter-wilds-layout.mjs';
 import {EASTER_ORCHARD_BASKET,EASTER_RESIDENTS,interactEasterProp,nearbyEasterProp} from './easter-wilds-interactions.mjs';
 import {holidayLayoutPoint,holidaySceneScale,holidayWorldPoint} from './holiday-size.mjs';
-import {tickThanksgivingTurkey} from './thanksgiving-turkeys.mjs';
-import {CHRISTMAS_VISITORS,HALLOWEEN_VISITORS,holidayVisitorPose,tickHolidayVisitors} from './holiday-visitors.mjs';
+import {tickHolidayVisitors,holidayVisitorPose} from './holiday-routines.mjs';
+import {CHRISTMAS_VISITORS,HALLOWEEN_VISITORS} from './holiday-visitors.mjs';
 import {holidayStoryView,holidayStoryAction,nearbyStoryClue,discoverHolidayClue} from './holiday-stories.mjs';
 
 const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
 const nearby = (items,p,radius) => items.map(item=>({item,range:distance(item,p)})).filter(entry=>entry.range<radius).sort((a,b)=>a.range-b.range)[0]?.item;
 const NPCS = Object.freeze({
   'holiday-halloween': [
-    {id:'ember-keeper',name:'Cinder',title:'Lantern keeper',x:7743,y:5065,skin:'#d39768',hairColor:'#5c394c',shirt:'#9e694f',line:'The lanterns light the way home. Friendly faces here, but mind the bats in the northern wood.'},
+    {id:'ember-keeper',name:'Cinder',title:'Lantern keeper',x:7743,y:5071,skin:'#d39768',hairColor:'#5c394c',shirt:'#9e694f',line:'The lanterns light the way home. Friendly faces here, but mind the bats in the northern wood.'},
     {id:'cobweb-baker',name:'Nettle',title:'Mooncake baker',x:8084,y:5081,skin:'#a97968',hairColor:'#51415f',shirt:'#82618a',line:'The bats like the quiet after dark. I like the part before, when the ovens are warm.'},
     ...HALLOWEEN_VISITORS,
   ],
@@ -59,7 +60,7 @@ export function holidayResidents(g){
   if(turkey?.carriedBy)return [];
   const pose=holidayVisitorPose(g,room.id,npc)??turkey;
   return [{...holidayWorldPoint(room.id,npc),...(pose?{x:pose.x,y:pose.y,
-    step:pose.step,moving:pose.moving,holidayActivity:pose.holidayActivity,caroling:pose.caroling}:{}),id:npc.id,npcId:npc.id,faction:'ally',hp:1,maxHp:1,
+    step:pose.step,moving:pose.moving,holidayActivity:pose.holidayActivity,caroling:pose.caroling,say:pose.say,reactionAge:pose.reactionAge,holidayBusy:pose.busy}:{}),id:npc.id,npcId:npc.id,holidayCast:true,faction:'ally',hp:1,maxHp:1,
    invincible:true,unattackable:true,kind:'player',sprite:'player',faceX:pose?.faceX??0,faceY:pose?.faceY??1,
    animationAction:pose?.moving?null:'idle',appearance:npc.appearance||{skin:npc.skin||DEFAULT_APPEARANCE.skin,shirt:npc.shirt||DEFAULT_APPEARANCE.shirt,
     pants:'#53526b',shoes:'#514559',hair:'crop',hairColor:npc.hairColor||DEFAULT_APPEARANCE.hairColor,face:'classic'},
@@ -109,8 +110,7 @@ export function tickHolidayRoom(g,dt){
    hp:35,maxHp:35,speed:30,step:0,state:'graze',holidayTurkey:true,holidayTurkeyResident:npc.id,
    holidayTown:room.id,holidaySceneScale:scale,unattackable:true,invincible:true,faction:'neutral',wildLastHp:35,wanderIn:2});
  }
- if(room.theme==='thanksgiving')for(const actor of g.enemies)tickThanksgivingTurkey(g,actor,dt,(x,y,r)=>holidayWorldBlocked(room.id,x,y,r));
- tickHolidayVisitors(g,room.id,dt,(x,y,r)=>holidayWorldBlocked(room.id,x,y,r));
+ tickHolidayVisitors(g,room.id,NPCS[room.id],dt);
  for(const p of g.players)tickChickenCarry(g,p,dt);
  return true;
 }
@@ -290,6 +290,8 @@ export function holidayDialogueView(g,p){
  const story=holidayStoryView(roomFor(g),p,npc);
  if(story.decision)choices.unshift(...story.choices);
  else choices.push(...story.choices);
+ const confidence=holidayConfidence(npc.id);
+ if(confidence)choices.push(action(confidence.label,confidence.action));
  choices.push(action('Goodbye.','close'));
  return {npc,title:`${npc.name} · ${npc.title}`,text:story.text,choices,quest,notice:p.ui?.notice||''};
 }
@@ -358,6 +360,9 @@ export function holidayDialogueAction(g,p,key){
    u.notice='Sold a pelt for 12 gold.';
    g.persist?.();g.onSound?.('loot',p);
   }else u.notice='Bring a pelt from the wolves beyond town.';
+ }else if(key==='confidence'){
+  u.notice=holidayConfidence(view.npc.id).reply;
+  u.holidayReactionAt=performance.now()/1000;
  }else if(rewardOptions[key])u.notice=tradeHoliday(g,p,key);
  else {
   const topic=view.npc.topics?.find(entry=>entry.action===key);

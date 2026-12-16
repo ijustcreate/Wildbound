@@ -255,7 +255,8 @@ export class Painter {
   glow(x, y, r, c, k = 0.5) {
     if (r < 1 || k <= 0.004) return;
     const cx = this.toX(x, y), cy = this.toY(x, y);
-    const x0 = Math.floor(cx - r), x1 = Math.ceil(cx + r), y0 = Math.floor(cy - r), y1 = Math.ceil(cy + r);
+    const x0=Math.max(this.ox,Math.floor(cx-r)), x1=Math.min(this.ox+this.w-1,Math.ceil(cx+r));
+    const y0=Math.max(this.oy,Math.floor(cy-r)), y1=Math.min(this.oy+this.h-1,Math.ceil(cy+r));
     for (let sy = y0; sy <= y1; sy++) {
       const dy = (sy + 0.5 - cy) / r;
       for (let sx = x0; sx <= x1; sx++) {

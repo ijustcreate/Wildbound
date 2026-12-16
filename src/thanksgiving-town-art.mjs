@@ -252,6 +252,7 @@ function dish(c,x,y,w,color){
  rect(c,x-r*.72,y-3,w*.32,1,'#f1ddb0');
 }
 
+export {barrel as drawTownBarrel};
 function barrel(c,x,y,w=14){
  const r=w/2;
  poly(c,[[x-r,y-3],[x-r-1,y-16],[x-r*.66,y-21],[x+r*.69,y-21],[x+r+1,y-16],

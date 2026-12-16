@@ -1,6 +1,9 @@
 import {drawHoneyCat} from './honey-cat.mjs';
 import {drawPixelChatText} from './pixel-chat-font.mjs';
-import {truckAt,posters,hidingSpot,scoops} from './maple-visits.mjs';
+import {drawCar,carOccupantActor} from './car-art.mjs';
+import {DEFAULT_APPEARANCE} from './appearance.mjs';
+import {paintResident} from './maple-court-home-art.mjs';
+import {currentTruck,posters,hidingSpot,scoops} from './maple-visits.mjs';
 import {lots} from './maple-court.mjs';
 
 function block(c,x,y,w,h,color){
@@ -10,35 +13,60 @@ function cone(c,x,y,color){
  for(let i=0;i<5;i++)block(c,x-5+i,y+i*2,10-i*2,2,i%2?'#ac643c':'#ffc776');
  block(c,x-6,y-6,12,7,color);block(c,x-4,y-9,8,4,color);block(c,x-3,y-7,4,2,'#fffbe1');
 }
-function van(c,v){
- const ink='#392c44',cream='#fff3cf',pink='#ec5678',teal='#338a92';
- c.save();c.translate(Math.round(v.x),v.y);
- if(v.leaving)c.scale(-1,1);
- const b=(...args)=>block(c,...args);
- b(-82,-9,166,20,'#28143055');
- b(-80,-88,114,82,ink);b(34,-66,28,60,ink);b(62,-44,17,38,ink);
- b(-77,-85,108,71,cream);
- b(-77,-85,108,4,'#fffef2');b(-77,-81,4,50,'#e2b899');
- b(-76,-34,103,4,'#c88778');b(31,-63,28,49,cream);b(59,-41,17,27,cream);
- b(37,-58,20,26,ink);b(39,-56,16,21,teal);b(39,-56,4,17,'#9ee4df');
- b(43,-50,10,11,'#493443');b(44,-49,8,8,'#ca8058');b(43,-51,12,3,cream);
- b(50,-47,2,2,ink);b(53,-41,7,4,ink);b(35,-30,2,15,'#23616d');
- b(-77,-30,153,16,teal);b(-77,-28,153,4,'#66d5bf');b(72,-35,6,9,'#ffe392');
- b(-69,-59,91,32,ink);b(-66,-56,85,26,'#654054');
- b(-72,-65,96,10,pink);
- for(let i=0;i<8;i++)b(-72+i*12,-63,12,11,i%2?cream:pink);
- b(-70,-32,94,5,cream);
- drawPixelChatText(c,'ICE CREAM',-52,-79,ink);
- for(const x of [-50,51]){
-  b(x-13,-21,26,22,ink);b(x-10,-24,20,28,ink);b(x-7,-17,14,14,'#aaa1a0');b(x-4,-14,8,8,cream);
- }
- c.save();c.translate(-20,-105);c.scale(2,2);cone(c,0,0,pink);c.restore();
+const maisie={id:'sundae-driver',name:'Maisie',kind:'player',sprite:'player',isPlayer:true,
+ hp:1,maxHp:1,size:43,equipment:{},appearance:{...DEFAULT_APPEARANCE,skin:'#b46b47',hair:'bob',
+ hairColor:'#56303a',shirt:'#df4964',pants:'#305466',face:'freckles'}};
+function vendor(c,x,y,g,animator,walking){
+ if(!animator)return;
+ c.save();
+ paintResident(c,{...maisie,x,y,faceX:walking?1:0,faceY:walking?0:1,
+  moving:walking,walking,step:g.time*10},g.time,animator);
  c.restore();
- if(v.stop)scoops.forEach((color,i)=>cone(c,v.x-22+(i-1)*31,v.y-41,color));
 }
-export function drawVisits(g,queue,visible){
- const t=g.trainTest,v=truckAt(g.sky.elapsed%480),cat=t.finalGame.lostCat;
- if(v&&visible(v.x,v.y,150))queue(v.y,c=>van(c,v));
+function parlor(c,v,g,animator){
+ const ink='#322f42',cream='#fff3cd',mint='#72c7be',rose='#ce465c';
+ c.save();c.translate(v.x,v.y);
+ const b=(...args)=>block(c,...args);
+ b(-103,-91,130,128,ink);b(-100,-88,124,76,'#3a828b');
+ for(let x=-99;x<21;x+=10)b(x,-86,8,60,'#4d999b');
+ b(-101,-90,127,4,cream);b(-100,-54,124,4,'#e2be8b');
+ for(let x=-93;x<21;x+=21){
+  b(x,-68,12,13,cream);b(x,-70,12,4,rose);b(x+2,-63,8,5,mint);
+ }
+ b(-74,-83,74,22,ink);b(-72,-81,70,18,rose);
+ drawPixelChatText(c,'MAISIE',-54,-76,cream);
+ b(-100,-28,124,62,'#a67760');
+ for(let i=0;i<12;i++)for(let j=0;j<6;j++)b(-98+i*10,-27+j*10,10,10,(i+j)%2?cream:'#cca88a');
+ b(-98,2,28,32,ink);b(-96,4,24,30,rose);
+ for(let i=0;i<3;i++)b(-96,23+5*i,24,2,cream);
+ b(-102,-28,4,61,'#915054');b(20,-28,5,61,'#915054');
+ c.restore();
+ vendor(c,v.x-26,v.y-14,g,animator,false);
+ c.save();c.translate(v.x,v.y);
+ b(-70,-21,87,24,ink);b(-68,-18,83,18,'#2e848f');b(-68,-4,83,3,mint);
+ scoops.forEach((color,i)=>{
+  const x=-66+i*27;
+  b(x,-22,25,14,cream);b(x+2,-20,21,10,ink);b(x+3,-18,19,7,color);
+  b(x+7,-20,11,3,color);b(x+6,-17,5,2,cream);
+ });
+ c.restore();
+}
+export function drawVisits(g,queue,visible,animator){
+ const t=g.trainTest,v=currentTruck(t),cat=t.finalGame.lostCat;
+ if(v&&visible(v.x,v.y,180)){
+  v.cutaway=v.stop&&g.players.some(p=>p.scoopShop);
+  if(animator&&!v.stop&&!v.walking){
+   v.drawDriver=(pen,seat)=>{
+    const actor=carOccupantActor(maisie,v,'driver');
+    animator.draw(pen,{...actor,x:seat.x,y:seat.y+14},g.time,44);
+   };
+  }
+  queue(v.y+(v.cutaway?0:32),c=>{
+   drawCar(c,v,g);
+   if(v.cutaway)parlor(c,v,g,animator);
+  });
+  if(v.walking)queue(v.y+59,c=>vendor(c,v.driverX,v.y+59,g,animator,true));
+ }
  for(const p of g.players)if(p.cone&&p.cone.until>t.time)queue(p.y+3,c=>{
   const x=Math.round(p.x)+14,y=Math.round(p.y)-22;
   cone(c,x,y,scoops[p.cone.flavor]);

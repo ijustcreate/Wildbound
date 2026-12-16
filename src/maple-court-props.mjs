@@ -1,3 +1,5 @@
+import {roomTextiles,furnishings} from './maple-court-trim.mjs';
+import {dormers} from './maple-court-details.mjs';
 import {roofs,chimney,portico} from './maple-court-gardens.mjs';
 import {drawBathroomFront} from './maple-court-bathroom.mjs';
 import {drawRoofFragments} from './house-roof-damage.mjs';
@@ -13,9 +15,9 @@ import {drawForestTree,drawLeafShade} from './forest-tree-art.mjs';
 import {swingOffset} from './maple-court-life.mjs';
 import {X,Y,unit,trees,homes,courtStructures,inCottage,doorNear} from './maple-court.mjs';
 
-export const grove=new Map(trees.map(([x,y],i)=>[trees[i],{
- kind:'tree',procedural:true,treeType:['oak','birch','maple','pine','oak'][i%5],
- x:X(x),y:Y(y),rootY:Y(y),size:88+(i*17%41),seed:901+i*73,
+export const grove=new Map(trees.map(([x,y,height,species],i)=>[trees[i],{
+ kind:'tree',procedural:true,treeType:species||['oak','birch','maple','pine','oak'][i%5],
+ x:X(x),y:Y(y),rootY:Y(y),size:height||102+(i*17%48),seed:901+i*73,
 }]));
 export function shadeTree(c,item,g){
  drawLeafShade(c,grove.get(item),g.time,g.sky?.elapsed);
@@ -51,6 +53,7 @@ function cottageFurniture(c,f,g){
  drawFurniture(c,f,g);
  const x=f.x+f.w/2,y=f.y+f.h/2;
  if(!furnitureArtSupportedAt(f,x,y))return;
+ furnishings(c,f);
  if(f.lamp)drawFurniture(c,{kind:'lamp',x:x-7,y:y-23,w:14,h:14},g);
  if(f.flowers){
   if(f.kind==='table')drawFurniture(c,{kind:'plant',x:x-7,y:y-23,w:14,h:14},g);
@@ -96,6 +99,7 @@ export function openCottage(c,item,g,objects){
   house.interior??={floors:[f],floorZones:[{...b.bathroom,material:'checker'}]};
   drawHouseFloor(c,house.interior);
   for(const rug of b.rugs)drawFurniture(c,rug,g);
+  roomTextiles(c,b);
  }
  if(damaged)drawRoofFragments(c,roof,false,()=>true);
  for(const w of b.walls){
@@ -116,6 +120,7 @@ export function paintCottage(c,item,g,mini){
  if(door.y===front-12)drawHouseDoor(c,door);
  drawHouseRoof(c,{house,players:[]},undefined,false);
  const layout=courtStructures().cottages[homes.indexOf(item)];
+ dormers(c,house,layout.index,g);
  chimney(c,f.x+Math.floor(f.w*(layout.index%2?.76:.24)),f.y+f.h*.23,layout.index);
  portico(c,layout);
  if(house.deck||mini)return;

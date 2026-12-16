@@ -51,3 +51,30 @@ Each vault has an original spirit. Maris unlocks isolated Saltwind for the shell
 Modified source at 2d01cb2e. No package. The pair had no home and bypassed the cemetery surface material. Added an enterable cottage at 3856,6268 east of the rose row, a separate room with furniture collision and map, animated hearth, dog basket and both residents at rest. The pair head home after their circuit during sky seconds 160 to 220 and 390 to 480. Visiting works all day. Keeper and dog now receive local lights and ground fog and disturb the mist. Cottage uses a box light blocker, fog footprint and warm windows. Native garden and Ivy supplied scale and roof cues. The local settlement sample 8OLWl+.png was a chest sheet, so the facade uses native references.
 
 109 isolated muted source Electron checks passed including journey home, saved interior, walking to the hearth, petting, exit, return to work and fog pixel checks. Measured the moving lantern in the renderer ground pass at two patrol positions, red 255 vs blue 82 with alpha 62 at 36 units. Reviewed cottage-garden, cottage-night and cottage-inside captures. 59 Node tests passed. No packaged, multiplayer or hardware test.
+
+## Silas humanoid, rocking chair and sleep (BUG-00195 through BUG-00197)
+
+Modified source at 213be3ba, no package. Replaced the bespoke keeper body with native player poses, custom field coat, hat, scarf, joint-fitted spade and lantern. Outdoor equipment is visual NPC gear. Used house furniture models and contact shadows, house bed sleep renderer and seated clip. The rocker and Silas pivot together during the afternoon break. After his rounds (rest window from sky second 390 to dawn), Silas sleeps in the bed and Pip curls up by the hearth. Sleep state is saved. The plant initially blocked bedside access and was moved to the foot. Heart-of-the-Village-Interior-Floor-01-Day and the house furniture models informed the rug and furnishings.
+
+115 muted isolated Electron checks passed including both seated extremes captured, walking to bed, reload, petting and dawn departure. Reviewed cottage-inside, cottage-rocker, rock-forward, rock-back, keeper-night, and silas-turns (four samples in eight directions). 54 related Node tests passed. No multiplayer, controller or packaged checks.
+
+## Cottage architecture and furnishing replacement (BUG-00195, BUG-00202)
+
+Modified source at e8e9ed35. Earlier custom surfaces diverged from the actual home. Replaced the facade and room with shared house floors, masonry and interior wall faces, doors, windows, roof, Maple Court chimney, homestead hearth, furniture and tabletop models. Added rocker and basket models in house-furniture-model. The cottage layout supplies depth and collision. Raised both occupants above bedding after screenshot comparison. Kept the separate enterable room and shared lamp and fog behavior.
+
+115 muted source Electron checks and 47 Node tests passed. Compared player-home-reference with cottage-rocker, cottage-inside, cottage-day and cottage-night in test-output/cemetery/source. No package, physical controller or multiplayer verification.
+
+## Five humanoid spirits and lantern video
+
+Modified source e8e9ed35. Replaced bespoke ghost sprites with player skeletons, fitted clothing and props, and individual hand gestures. Used the native keeper rig and original cemetery palettes for scale and color. Trails sample the haunt path, compositing costumes before applying transparency. Tuned overlapping particles and Maris's grip after opacity and gesture tests. 121 muted Electron checks with 12 samples per ghost and both quests, 14 Node tests. Reviewed ghost-lineup, haunt-Iris and haunt-Maris. No hardware or package check. The --lantern-film option on verify-cemetery-walk.cjs captures a fixed-step patrol. Used 216 frames, cropped to remove map edges and encoded 1536x864 H.264 silent at 24 fps. Decoded and reviewed nine samples from test-output/cemetery/Lantern-Walk.mp4.
+
+## Pip and the night watch (BUG-00230 and BUG-00231)
+
+Modified source at e8e9ed35. Pip previously only flipped sideways. Projected the shared dog rig in eight directions, tied gait to distance along the path and retained his curled basket pose. Slowed Silas from 38 to 23 units/s on night watch and 28 while gardening. Raised his grip, synchronized the lamp light with the hand and added head turns. At bedtime the pair now take the next path junction home so the longer patrol does not delay sleep.
+
+21 Node tests across cemetery residents and the pet rig passed. 122 muted Electron cemetery checks passed in isolated source testing. Reviewed the five-action turn sheet and thirteen decoded samples from test-output/cemetery/Pip-and-Silas.mp4 (312 frames, 24 fps). No desktop package or normal save changes. No hardware playtest.
+
+## Pip investigates the cemetery (BUG-00243 and BUG-00244)
+
+Modified source e8e9ed35. Pip used to stay on a fixed short trail. pip-walk.mjs now chooses nearby wildCemeteryProps, returns along the approach and follows retained path turns with the mystery-dog-motion.mjs run clip. Local joint offsets lower the muzzle or raise ears and a paw. Ghost attention samples live positions from cemeteryResidents using the shared cemetery-doors.mjs anchors. Iris is the haunt in range of the normal patrol. No new art library match was needed for this existing rig.
+10 resident tests passed including 20 and 60 Hz detours. 123 muted Electron checks including patrol collision and bedtime. Reviewed pip-gravestone and pip-alert in test-output/cemetery/source. No package, normal profile or hardware test.

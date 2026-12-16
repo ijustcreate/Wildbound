@@ -14,11 +14,12 @@ export const homes=[
  [68,26,52,34,1],[204,31,31,31,2],
  [215,106,23,32,3],[214,155,26,28,0],
  [97,243,28,23,1],[128,241,22,30,3],
- [20,255,28,32,2],[13,165,21,27,0]
+ [20,255,28,32,2],[13,169,21,27,0]
 ];
 export const cars=[[181,52,8],[208,70,9],[195,126,10],[189,169,11],[146,223,8]];
 export const poles=[[-72,52],[42,52],[88,52],[165,52],[188,96],[186,152],[161,201],[70,223],[70,309],[70,401]];
-const treeSites=[[9,-44],[9,-31],[44,-49],[57,-42],[68,-47],[92,-42],[101,-30],[47,-16],[61,-12],[84,-22],[98,-9],[184,-39],[194,-29],[211,-42],[229,-32],[236,-12],[185,-9],[219,-8],[8,23],[6,44],[10,80],[11,111],[14,123],[19,135],[6,197],[22,194],[8,224],[8,288],[5,302],[85,273],[91,281],[103,276],[113,310],[223,76],[231,63],[216,87],[197,102],[199,189],[9,13],[106,14],[180,16],[230,9],[235,38],[236,99],[236,147],[189,185],[177,190],[162,208],[43,119],[47,124],[52,139],[71,154],[87,139],[81,136],[82,81],[88,82],[109,84],[118,95],[145,96],[155,122],[147,134],[140,142],[99,176],[84,181],[75,177],[102,192],[124,193],[140,180],[43,248],[39,264],[46,289],[87,311],[110,319],[118,287],[160,239],[174,215],[218,229],[231,246],[206,255],[200,266],[229,270],[197,289],[220,305],[192,314],[200,320]];
+import {woodland,bells} from './maple-woodland.mjs';
+const treeSites=[[9,-44],[9,-31],[44,-49],[57,-42],[68,-47],[92,-42],[101,-30],[47,-16],[61,-12],[84,-22],[98,-9],[184,-39],[194,-29],[211,-42],[229,-32],[236,-12],[185,-9],[219,-8],[8,23],[6,44],[10,80],[11,111],[14,123],[19,135],[6,197],[22,194],[8,224],[8,288],[5,302],[85,273],[91,281],[103,276],[113,310],[223,76],[231,63],[216,87],[197,102],[199,189],[9,13],[106,14],[180,16],[230,9],[235,38],[236,99],[236,147],[189,185],[177,190],[162,208],[43,119],[47,124],[52,139],[71,154],[87,139],[81,136],[82,81],[88,82],[109,84],[118,95],[145,96],[155,122],[147,134],[140,142],[99,176],[84,181],[75,177],[102,192],[124,193],[140,180],[43,248],[39,264],[46,289],[87,311],[110,319],[118,287],[160,239],[174,215],[218,229],[231,246],[206,255],[200,266],[235,265],[195,282],[213,310],[192,314],[200,320]];
 export const creek=[[325,111],[250,165],[235,188],[221,199],[188,213],[178,224],[176,237],[177,250],[174,261],[161,276],[156,287],[156,301],[161,315],[171,332],[190,405]];
 export const bridge=[156,297,26,9];
 export const parkChess={x:X(96),y:Y(159),chairs:[-1,1].map(side=>({
@@ -39,12 +40,12 @@ export const cottages=homes.map(([x,y,w,h,style],index)=>{
  return cottagePlan({left,top,right,front,index,style,turn:[0,0,1,1,2,2,3,3][index]});
 });
 export const lots=makeLots(X,Y,unit,cottages);
-export const trees=treeSites.filter(([u,v])=>!lots.some(l=>X(u)>l.left-32&&X(u)<l.right+32&&Y(v)>l.top-32&&Y(v)<l.bottom+32));
+export const trees=treeSites.concat(woodland).filter(([u,v])=>!lots.some(l=>X(u)>l.left-32&&X(u)<l.right+32&&Y(v)>l.top-32&&Y(v)<l.bottom+32));
 export const yardSeats=lots.flatMap(l=>l.chairs);
 // Keep mutable sections out of the shared layouts and the editable home.
 const instances=new WeakMap();
 export function courtStructures(state){
- if(!state)return {cottages};
+ if(!state)return {cottages,lots};
  let model=instances.get(state);
  if(!model){
   model={walls:[],doors:[],furniture:[]};
@@ -57,6 +58,12 @@ export function courtStructures(state){
    });
    return {...b,doors:copy('doors'),walls:copy('walls'),furniture:copy('furniture')};
   });
+  model.lots=lots.map(l=>({...l,fences:l.fences.map((shape,i)=>{
+   const courtKey='fence:'+l.index+':'+i;
+   const fence={...shape,courtKey,...state.courtDamage?.[courtKey]};
+   model.walls.push(fence);
+   return fence;
+  })}));
   instances.set(state,model);
  }
  return model;
@@ -79,7 +86,8 @@ export function courtBlocked(wx,wy,r=0,vehicles=parked,from=null,state=null,heig
  const x=(wx-home.x)/unit+141,y=(wy-home.y-854)/unit+64,p=r/unit;
  const inside=([a,b,w,h])=>Math.abs(x-a)<w/2+p&&Math.abs(y-b)<h/2+p;
  if(inside([29,299,14,10]))return true;
- if(lots.some(l=>lotBlocked(l,wx,wy,r)))return true;
+ if(courtStructures(state).lots.some(l=>lotBlocked(l,wx,wy,r)))return true;
+ if(bells.some(([u,v,,i])=>Math.abs(x-u)<p+(i===3?1.45:.85)&&Math.abs(y-v)<p+.54))return true;
  if(play.some(inside))return true;
  if(Math.abs(wx-parkChess.x)<14+r&&Math.abs(wy-parkChess.y)<9+r)return true;
  for(const b of courtStructures(state).cottages){
@@ -91,9 +99,17 @@ export function courtBlocked(wx,wy,r=0,vehicles=parked,from=null,state=null,heig
   if(carBlocks(v,wx,wy,r,height,from))return true;
  }
  for(const group of [trees,poles])for(const [a,b] of group)if((x-a)**2+(y-b)**2<(p+.65)**2)return true;
- return !onCourtBridge(wx,wy,r)&&creekDistance(wx,wy)<7*unit+r;
+ return false;
 }
 export const onCourtBridge=(x,y,r=0)=>Math.abs(y-Y(bridge[1]))<=bridge[3]*unit/2-r&&Math.abs(x-X(bridge[0]))<=bridge[2]*unit/2+r;
+export function creekSurface(x,y){
+ if(x<X(129)||y<Y(110))return 'grass';
+ const d=creekDistance(x,y);
+ return d>7*unit?'grass':d>5*unit?'shallow':'water';
+}
+export function courtWater(x,y){
+ return onCourtBridge(x,y)?'grass':creekSurface(x,y);
+}
 export function creekDistance(wx,wy){
  const x=(wx-X(0))/unit,y=(wy-Y(0))/unit;
  let best=Infinity;

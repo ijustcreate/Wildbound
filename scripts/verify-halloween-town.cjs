@@ -137,14 +137,25 @@ async function verify(baseline){
   }
   for(const resident of residents){
    const offsets=[[29,22],[-29,22],[0,27],[-24,0],[24,0],[0,-27],[-20,18],[20,18],[0,0]];
-    const live=holidayResidents(game).find(npc=>npc.id===resident.id);
-    const approach=offsets.map(([dx,dy])=>({x:live.x+dx,y:live.y+dy})).find(point=>
+    const approachNow=()=>{
+     const live=holidayResidents(game).find(npc=>npc.id===resident.id);
+     return offsets.map(([dx,dy])=>({x:live.x+dx,y:live.y+dy})).find(point=>
      !blocked(point.x,point.y,9)&&holidayPrompt(game,{...player,...point})==='Talk to '+resident.name);
+    };
+    const approach=approachNow();
     if(!approach)throw Error('No public approach to '+resident.name);
     // The district walk above exercises navigation. Stage each moving visitor's
     // live approach so a conversation check does not chase yesterday's position.
     if(resident.look){Object.assign(player,approach);visits.push({id:resident.name,staged:true,...approach});}
-    else walk(approach,resident.name);
+    else {
+     walk(approach,resident.name);
+     // The shopkeepers can now walk to their next shift while the player crosses town.
+     for(let i=0;i<5&&holidayPrompt(game,player)!=='Talk to '+resident.name;i++){
+      const updated=approachNow();
+      if(!updated)throw Error('No live approach to '+resident.name);
+      walk(updated,resident.name);
+     }
+    }
    check(holidayPrompt(game,player)==='Talk to '+resident.name,'The native prompt names '+resident.name+'.');
    interact();
    check(npcDialogueView(game,player).npc?.id===resident.id,'Interacted with '+resident.name+' using ordinary input.');

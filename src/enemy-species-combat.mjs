@@ -42,6 +42,7 @@ const crocRush=SPECIES_ATTACKS.crocodile;
 const batwoodLimit=holidayWorldPoint('holiday-halloween',{x:0,y:BATWOOD_EDGE}).y;
 const TICK_TOCK_RUSH={...crocRush,windup:1.2,active:.56,recover:1.75,speed:390,
  range:crocRush.range*TICK_TOCK_SCALE,width:crocRush.width*TICK_TOCK_SCALE};
+import {tickWarden} from './vigil-fight.mjs';
 export function speciesPhase(e,phase,duration){
  const old=e.speciesCombat||{};
  e.speciesCombat={phase,remaining:duration,duration,index:old.index||0,bowBash:old.bowBash,targetId:old.targetId,dx:e.faceX??0,dy:e.faceY??1,hits:[],interruptedUntil:old.interruptedUntil||0};
@@ -120,6 +121,7 @@ export function tickSpeciesCombat(g,e,dt,targets){
   if(enemyQuiver(e)<=0)base={...base,style:'melee',windup:.55,active:.18,recover:.95,range:48,arc:.45};
  }
  const s=e.speciesCombat;
+ if(e.vigilRole==='warden'&&tickWarden(g,e,dt,targets,speciesPhase))return true;
  // A snake abandons its bite when the target disappears beneath the surface.
  if(e.kind==='snake'&&(!targets.length||
    (s.phase==='windup'||s.phase==='active')&&s.targetId!=null&&!targets.some(p=>p.id===s.targetId))){

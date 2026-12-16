@@ -1,14 +1,15 @@
-import {drawCaseCharacter} from './case-characters.mjs';
+import {drawCostumeDisplay} from './case-characters.mjs';
 import {rect as b,oval as o,line as l,star,glow} from './case-pixels.mjs';
 
 // The caught actor is visual only. It has no combat or collision registration.
-export function drawCatch(c,room,state,t,progress){
+export function drawCatch(c,animator,room,t,progress){
  const {x,y}=room.trap;
  const drop=1-progress,thump=Math.round(4*Math.sin(progress*18)*drop);
  c.save();c.translate(x,y);
  if(room.theme==='harbor')c.translate(thump,Math.round(42*drop*drop));
  if(room.theme==='keep')c.translate(thump,-Math.round(drop*18));
- drawCaseCharacter(c,{x:0,y:0,faceX:0,faceY:1,scoobyCaseBoss:room.id},room,state,t);
+ drawCostumeDisplay(c,animator,room,t,'caught');
+ c.scale(.68,.68);
  if(room.theme==='museum'){
   c.translate(0,-Math.round(90*drop**3)+thump);
   b(c,-24,-65,48,68,'#a1e3f336');

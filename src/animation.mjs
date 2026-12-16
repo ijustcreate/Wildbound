@@ -25,7 +25,7 @@ export const usesLegacyWildFaunaArt = actor =>
   WILD_FAUNA_KINDS.includes(actor?.kind) && !['chicken','penguin','river_otter'].includes(actor.kind);
 import {beastMotions,beastMotionRevisions} from './beast-motion.mjs';
 import {beetleAction,beetleFrame} from './beetle-motion.mjs';
-import {spiderAction,spiderFrame} from './spider-motion.mjs';
+import {spiderAction,spiderFrame,spiderQueenSample} from './spider-motion.mjs';
 import {ScarfInertia} from './school-scarves.mjs';
 import {headwearDrawSubject,recordHeadwearTarget,renderedHeadwearFit,wornHeadwear} from './live-edit-headwear.mjs';
 import {drawBee,drawBeeHive} from './bee-art.mjs';
@@ -52,6 +52,7 @@ import {
   isDefaultExplorer,
 } from "./player-motion.mjs";
 import {drawVillager} from './villager-motion.mjs';
+import {worldMouth} from './dialogue-mouth.mjs';
 import {
   lionAction,
   lionFrame,
@@ -188,8 +189,14 @@ export class Animator {
     ctx.save();
     ctx.translate(contact.x??actor.x,contact.y??actor.y-(actor.groundHeight||0)+1);
     // Project height along the light vector while keeping the shoe line horizontal.
-    const vertical=.73*Math.sin(angle);
-    ctx.transform(.97,0,.73*Math.cos(angle),Math.abs(vertical)<.12?(vertical<0?-.12:.12):vertical,0,lift?0:actor.moving?-2.3:-1);
+    if(contact.overhead){
+      // Project the animated silhouette directly under a ceiling light.
+      if(actor.denSpider)ctx.transform(.98,0,0,.85,0,half*.07);
+      else ctx.transform(.94,0,0,-.18,0,0);
+    }else{
+      const vertical=.73*Math.sin(angle);
+      ctx.transform(.97,0,.73*Math.cos(angle),Math.abs(vertical)<.12?(vertical<0?-.12:.12):vertical,0,lift?0:actor.moving?-2.3:-1);
+    }
     ctx.globalAlpha*=contact.alpha??Math.max(.16,.38-lift*.003);
     ctx.imageSmoothingEnabled=false;
     ctx.drawImage(mask,-half,-half-lift);
@@ -219,6 +226,10 @@ export class Animator {
     actor=renderFallbackSkeleton(actor);
     actor=enemyCombatAnimation(actor,rigSubject(actor.sprite||actor.kind)?.data);
     const rig=rigSubject(actor.sprite||actor.kind);
+    if(rig&&actor.speechMouth==null){
+      const speechMouth=worldMouth(this.liveHeadwearGame?.players,actor);
+      if(speechMouth)actor={...actor,speechMouth};
+    }
     if (rig?.draw === drawPlayer && portraitTouchCanvas(ctx.canvas)) actor = {...actor, portraitArmClarity:true};
     const headwear=rig?.draw===drawPlayer?headwearDrawSubject(this.liveHeadwearGame,actor):null;
     if(typeof actor.id==='string')actor={...actor,id:visualActorId(actor.id)};
@@ -340,7 +351,7 @@ export class Animator {
         const scarf=actor.scarfMotion?.tails?.map(t=>[Math.round(t.x),Math.round(t.y),Math.round(t.z)]);
         const cape=actor.capeMotion&&[Math.round(actor.capeMotion.vx/20),Math.round(actor.capeMotion.vy/20),Math.floor(actor.capeMotion.phase*2)%13];
         if(ITEMS[wornHeadwear(actor)]?.style==='witch')actor={...actor,witchHatMotion:playerWitchHatMotion(actor,time)};
-        const key=JSON.stringify([nameKey,playerMotionRevision,humanoidArtStatus().revision,facingIndex(actor.faceX,actor.faceY),playerHeadwearFacing(actor),frame,
+        const key=JSON.stringify([nameKey,playerMotionRevision,humanoidArtStatus().revision,facingIndex(actor.faceX,actor.faceY),playerHeadwearFacing(actor),frame,actor.speechMouth,
           actor.appearance,isDefaultExplorer(actor),actor.equipment,Object.values(actor.equipment||{}).map(id=>ITEMS[id]?.artRevision||0),actor.field?.cosmetics,
           (actor.inventory||[]).filter(item=>ITEMS[item?.type]?.relic).slice(0,2).map(item=>item.type),scarf,cape,Math.sin(time*2)>0,actor.liveHeadwearFit,
           actor.witchHatMotion&&witchHatFrame(actor.witchHatMotion),merlinBeardFrame(actor,time)]);
@@ -362,7 +373,10 @@ export class Animator {
         this.spiderFrames??=new Map();
         const model=beastMotions[nameKey],action=spiderAction(actor),clip=model.clips[action]||model.clips.idle,raw=spiderFrame(actor,time,model);
         const frame=Math.floor((clip.loop?(raw%clip.length+clip.length)%clip.length:Math.max(0,Math.min(clip.length-1,raw)))*2)/2;
-        const key=[density,nameKey,beastMotionRevisions[nameKey],facingIndex(actor.faceX,actor.faceY),action,frame,actor.kind==='baby_spider',!!actor.denQueen].join(':');let surface=this.spiderFrames.get(key);
+        const sample=spiderQueenSample(actor,time,action);
+        const key=sample?[density,nameKey,beastMotionRevisions[nameKey],'queen',sample.direction,sample.mode,sample.t,sample.phase,sample.drive].join(':'):
+          [density,nameKey,beastMotionRevisions[nameKey],facingIndex(actor.faceX,actor.faceY),action,frame,actor.kind==='baby_spider',!!actor.denQueen].join(':');
+        let surface=this.spiderFrames.get(key);
         if(!surface){surface=rigFrameSurface(64,density);const pen=surface.getContext('2d');rigSubject(nameKey).draw(pen,{...actor,playerFrame:frame},time,model);rememberRigFrame(this.spiderFrames,key,surface,128*128*128);}
         ctx.imageSmoothingEnabled=false;ctx.drawImage(surface,Math.round(actor.x-size*4/3),Math.round(actor.y-size*4/3),size*8/3,size*8/3);return;
       }
@@ -424,7 +438,7 @@ export class Animator {
             ) / 2;
         if(ITEMS[wornHeadwear(actor)]?.style==='witch')actor={...actor,witchHatMotion:playerWitchHatMotion(actor,time)};
         const key = JSON.stringify([
-          idleModel.gameplayScale,actor.explorerIdle?.tick,actor.explorerIdle?.gesture,actor.explorerIdle?.u,humanoidArtStatus().revision,
+          idleModel.gameplayScale,actor.speechMouth,actor.explorerIdle?.tick,actor.explorerIdle?.gesture,actor.explorerIdle?.u,humanoidArtStatus().revision,
           facingIndex(actor.faceX, actor.faceY),
           playerHeadwearFacing(actor),
           frame,
@@ -432,7 +446,8 @@ export class Animator {
           Object.values(actor.equipment||{}).map(id=>ITEMS[id]?.artRevision||0),
           actor.appearance,
           actor.greyhavenCostume,
-          actor.easterCostume,
+          actor.easterCostume,actor.halloweenCostume,actor.holidayVisitor,actor.holidayLift,actor.caroling,
+          actor.scoobyCaseCostume,
           isDefaultExplorer(actor),
           !!actor.portraitArmClarity,
           actor.field?.cosmetics,

@@ -4,6 +4,7 @@ import {Game} from '../src/core.mjs';
 import {ITEMS,BACKPACK_SLOTS,give,stat,socketTrinket} from '../src/items.mjs';
 import {enterTrainTest,leaveTrainTest,trainInteraction,trainPrompt} from '../src/train-test.mjs';
 import {trainCars} from '../src/train-track.mjs';
+import {trainCocoaCups,trainInterior} from '../src/train-interior.mjs';
 import {TRAIN_STUDENTS,trainStudents,studentSpeech,useChocolateFrog,deliverStudentParcels} from '../src/train-students.mjs';
 import {useBroom,dismountBroom,broomProfileInventory} from '../src/broom-mount.mjs';
 const count=(p,type)=>p.inventory.filter(i=>i?.type===type).reduce((n,i)=>n+i.qty,0);
@@ -76,4 +77,21 @@ test('co-op claims belong to each explorer independently, including after a sess
  for(const player of [p,other]){const {cs}=approach(g,player,'harry');trainInteraction(g,player,cs);g.inventoryAction(player,'use');assert.equal(count(player,'nimbus_2000'),1);}
  leaveTrainTest(g);assert.equal(count(original,'nimbus_2000'),1);assert.equal(count(originalOther,'nimbus_2000'),1);
  const {saveSession,restoreSession}=await import('../src/session.mjs');const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));assert.ok(restored.players.every(p=>p.npcQuests.train_students.received.harry));
+});
+test('each child has a separate cup and the next compartment keeps its own',()=>{
+ const {g,p}=setup(),t=g.trainTest,cs=trainCars(t),students=trainStudents(g,cs);
+ const {car,room}=students[0],table=room.table;
+ const cups=trainCocoaCups(car,trainInterior(t.design,car));
+ assert.equal(cups.length,4);
+ for(const n of students){
+  const cup=cups.find(o=>o.y===n.local.y&&o.table.id===table.id);
+  assert.ok(cup&&Math.sign(cup.x-table.x)===Math.sign(n.local.x-table.x));
+  p.trainRide={car:car.index,x:cup.x,y:cup.y};
+  assert.match(trainPrompt(g,p),/HOT CHOCOLATE/);
+  assert.ok(trainInteraction(g,p,cs));
+  assert.ok(t.cocoaTaken.has(car.id+':'+cup.id));
+ }
+ assert.equal(count(p,'hot_chocolate'),3);
+ assert.doesNotMatch(trainPrompt(g,p),/HOT CHOCOLATE/);
+ assert.ok(!t.cocoaTaken.has(car.id+':'+cups[3].id));
 });

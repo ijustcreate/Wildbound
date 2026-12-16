@@ -131,10 +131,10 @@ export function drawCastleInteriorGround(c,story){
  drawCastleFloor(c,plan);
 }
 
-export function castleInteriorSubjects(story,time=0,bridgeRaised=false,flooGreen=false,slide=0){
+export function castleInteriorSubjects(story,time=0,bridgeRaised=false,flooGreen=false,slide=0,animator,stage){
  const plan=castleInteriorPlan(story);
  if(!plan)return [];
- if(story===4)return cryptSubjects(time);
+ if(story===4)return cryptSubjects(time,animator,stage);
  const crates=cellarCrates(0);
  return [
   ...(story===1?[

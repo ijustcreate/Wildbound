@@ -1,17 +1,23 @@
+import {hasWinterLook,winterHead,winterCoat} from './christmas-resident-art.mjs';
+import {oval} from './holiday-pixel-art.mjs';
+import {festivalMask} from './holiday-faces.mjs';
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 
 const ink='#2e2532',gold='#dba760',snow='#e9deca';
 const looks={
- buddy:['#e4af81','#33574a','#b9874b','#38281e','feather','gift',1.02],
- jovie:['#e7b38a','#955363','#89544f','#b48750','bonnet','songbook',.96],
- kevin:['#ebbf91','#985747','#726351','#a77348','stocking','bell',.73],
- kate:['#dfae86','#674c47','#64483b','#694133','scarf','map',1.04],
- harry:['#d5a383','#473e50','#55424b','#584838','cap','keys',.89],
- marv:['#dfae8e','#64664b','#594a3f','#56392e','brush','shovel',1.1],
- hermey:['#face9b','#475d80','#865b52','#e0a863','stocking','tools',.8],
- yukon:['#e2a175','#34525a','#745646','#9b4e34','stocking','lantern',1.09],
- hermit:['#97a25d','#694451','#687446','#74733d','crooked','letter',.99],
- holly:['#e5b184','#974d57','#795449','#bd8051','holly','lantern',.74],
+ santa:['#edb18a','#c72c3d','#a42538','#e9ddce','fur',null,1],
+ 'ribbon-elf':['#d09070','#973541','#31635a','#b76754','elf','train',.89],
+ 'fir-elf':['#97684e','#246151','#7f373a','#533b2a','elf','star',.94],
+ buddy:['#e4af81','#23714b','#edb541','#38281e','feather','gift',1.02],
+ jovie:['#e7b38a','#d25582','#91435b','#b48750','bonnet','songbook',.96],
+ kevin:['#ebbf91','#ba3136','#634946','#d28c3d','stocking','bell',.73],
+ kate:['#dfae86','#925439','#663e36','#694133','scarf','map',1.04],
+ harry:['#d5a383','#393748','#483941','#584838','cap','keys',.89],
+ marv:['#dfae8e','#83543b','#494455','#56392e','brush','shovel',1.1],
+ hermey:['#face9b','#2776af','#cb3945','#e0a863','stocking','tools',.8],
+ yukon:['#e2a175','#276d86','#674331','#9b4e34','stocking','lantern',1.09],
+ hermit:['#aec849','#be293d','#839737','#789135','crooked','letter',.99],
+ holly:['#e5b184','#d83951','#994365','#bd8051','holly','lantern',.74],
  jack:['#eae0cc','#373440','#3f3a46','#e9e1cc','skull','candle',1.18],
  sally:['#9eafb0','#97616a','#596682','#904a44','stitches','spool',1],
  mayor:['#e8aa80','#45364a','#4f4050','#583b3b','top','ledger',.98],
@@ -45,7 +51,7 @@ export function drawHolidayVisitor(c,actor,time,animator,size=71){
   ['jovie','holly','sally'].includes(key)?'braids':'curls',hairColor,face:'classic'};
  const chair=key==='doctor',scale=size*look[6];
  if(chair)drawChair(c,actor,scale,time,false);
- animator.draw(c,{...actor,kind:'player',sprite:'player',appearance,holidayVisitor:key,
+ animator.draw(c,{...actor,kind:'player',sprite:'player',appearance,holidayVisitor:key,winterResident:hasWinterLook(key),
   ...(chair?{y:actor.y-scale*.025,moving:false,animationAction:'idle'}:{})},time,scale);
  if(chair)drawChair(c,actor,scale,time,true);
  return true;
@@ -53,49 +59,40 @@ export function drawHolidayVisitor(c,actor,time,animator,size=71){
 
 export function poseHolidayVisitor(pose,key,singing){
  const prop=looks[key]?.[5];
- if(!singing&&!['gift','songbook','ledger','map','letter'].includes(prop))return;
+ if(!singing&&!['gift','train','songbook','ledger','map','letter'].includes(prop))return;
  const [x,y,z]=pose.chest;
  pose.handR=[x+4.7,y+6.5,z-7];
  pose.handL=[x-4.5,y+6.4,z-7];
 }
 
-export function drawHolidayVisitorHead(c,h,d,key,time,singing){
+export function drawHolidayVisitorHead(c,h,d,key,time,singing,mouth){
  const [skin,coat,,hair,hat]=looks[key];
+ if(hasWinterLook(key))return winterHead(c,h,d,key,time,singing,skin,hair,coat,mouth);
  const x=h.x,y=h.y,dir=side(d)||1,behind=rear(d);
  if(['skull','sack','mask'].includes(hat)){
-  const wide=hat==='sack'?9:8;
-  patch(c,ink,x,y,[[-wide,-5],[-wide+2,-10],[-2,-12],[4,-11],[wide,-7],[wide+1,-2],[wide,3],[4,6],[-4,6],[-wide,2]]);
-  patch(c,skin,x,y,[[-wide+1,-5],[-wide+3,-9],[-2,-11],[4,-10],[wide-1,-6],[wide,-2],[wide-1,2],[3,5],[-3,5],[-wide+1,1]]);
-  line(c,hat==='sack'?'#edd098':'#f8edd3',x-5,y-8,x+2,y-10);
   if(hat==='sack'){
+   patch(c,ink,x,y,[[-8,-5],[-4,-17],[2,-18],[8,-15],[11,-9],[7,-10],[3,-8],[6,-5]]);
    patch(c,skin,x,y,[[-7,-6],[-3,-16],[2,-17],[7,-14],[10,-10],[6,-11],[2,-9],[4,-6]]);
    line(c,'#725238',x-2,y-14,x+4,y-14);
    for(let i=0;i<3;i++)rect(c,'#82613d',x-5+i*4,y+3+(i%2));
   }
-  if(!behind){
-   const maskShift=side(d)*2;
-   rect(c,ink,x-5+maskShift,y-4,4,3);rect(c,ink,x+1+maskShift,y-4,3,3);
-   line(c,ink,x-4+maskShift,y+2,x+4+maskShift,y+2,2);
-   for(let i=0;i<3;i++)rect(c,skin,x-3+maskShift+i*3,y+1);
-  }
+  festivalMask(c,x,y,hat,side(d),behind);
   return;
  }
- if(['top','stocking','feather','crooked','imp','cap','bonnet'].includes(hat)){
-  const tall=hat==='top'?15:hat==='cap'?7:11,width=hat==='crooked'?10:7;
-  const tip=hat==='imp'?6:hat==='crooked'?8:hat==='stocking'?4:0;
+ if(['top','crooked','imp'].includes(hat)){
+  const tall=hat==='top'?15:11,width=hat==='crooked'?10:7;
+  const tip=hat==='imp'?6:hat==='crooked'?8:0;
   patch(c,ink,x,y,[[-width,-7],[-width+2,-9],[-5,-tall],[0,-tall-2],[tip*dir+5,-tall],
    [6,-9],[width,-8],[width,-5],[-width,-5]]);
-  const wool=key==='yukon'?'#a54d49':hat==='top'?'#453651':coat;
+  const wool=hat==='top'?'#453651':coat;
   patch(c,wool,x,y,[[-width+1,-7],[-4,-9],[-3,-tall],[1,-tall-1],[tip*dir+4,-tall],
    [5,-8],[width-1,-7],[width-1,-6],[-width+1,-6]]);
-  line(c,hat==='feather'?gold:hat==='top'?'#ca7949':snow,x-width+2,y-7,x+width-2,y-7);
-  if(key==='kevin')line(c,'#c7a37c',x-3,y-10,x+3,y-9,1);
-  if(hat==='feather'||hat==='imp'){
-   line(c,hat==='feather'?gold:'#c46d51',x-dir*3,y-11,x-dir*8,y-16,2);
-   line(c,hat==='feather'?'#f1c37c':'#c46d51',x-dir*7,y-16,x-dir*11,y-15,2);
+  line(c,hat==='top'?'#ca7949':snow,x-width+2,y-7,x+width-2,y-7);
+  if(hat==='imp'){
+   line(c,'#c46d51',x-dir*3,y-11,x-dir*8,y-16,2);
+   line(c,'#c46d51',x-dir*7,y-16,x-dir*11,y-15,2);
   }
-  if(hat==='stocking')rect(c,snow,x+dir*7-1,y-tall,3,3);
-  if(hat==='bonnet'||hat==='crooked')rect(c,'#d98177',x-dir*5-1,y-9,2,2);
+  if(hat==='crooked')rect(c,'#d98177',x-dir*5-1,y-9,2,2);
  }
  if(!behind){
   if(hat==='glasses'){
@@ -104,31 +101,68 @@ export function drawHolidayVisitorHead(c,h,d,key,time,singing){
    rect(c,ink,x-6,y-3,5,4);rect(c,ink,x+1,y-3,5,4);
    rect(c,'#9eb5cb',x-5,y-2,3,2);rect(c,'#bdceda',x+2,y-2,3,2);rect(c,gold,x-1,y-2,2);
   }
-  if(key==='yukon'){
-   patch(c,'#733c30',x,y,[[-7,0],[-3,2],[0,0],[5,1],[7,0],[6,5],[2,8],[-2,8],[-6,5]]);
-   line(c,'#c47448',x-4,y+3,x-1,y+6);
-   line(c,'#a9573c',x+3,y+2,x+3,y+6);
-  }
   if(hat==='stitches'||hat==='braces'){
    line(c,'#6f5454',x-4,y+1,x+4,y+3);
    rect(c,'#b38774',x-2,y+1,1,3);rect(c,'#b38774',x+2,y+2,1,3);
   }
-  if(singing&&Math.sin(time*(key==='buddy'?8:6))>-.18){
-   rect(c,'#673d43',x+side(d)*2-1,y+3,3,2);
-   rect(c,'#a16465',x+side(d)*2,y+4,2,1);
+ }
+ if(!behind&&['sally','mayor','lock','shock','behemoth','doctor'].includes(key)){
+  const turn=side(d),cx=x+turn;
+  if(key==='sally'){
+   patch(c,'#87b4b6',cx,y,[[-6,-4],[6,-4],[6,1],[3,5],[-2,5],[-6,1]]);
+   for(const sign of [-1,1]){
+    const edge=x+sign*6;
+    line(c,'#702f36',edge,y-6,edge+sign*2,y+8,3);
+    line(c,'#ad4536',edge,y-6,edge+sign,y+6);
+   }
+   for(const s of [-1,1]){
+    const ex=cx+s*3;
+    rect(c,ink,ex-2,y-4,5,4);rect(c,ink,ex-1,y-5,3,6);
+    rect(c,'#fff4db',ex-1,y-4,3,4);rect(c,'#fff4db',ex-2,y-3,5,2);
+    rect(c,ink,ex+turn,y-3,1,2);
+    line(c,ink,ex+s,y-4,ex+s*3,y-6);
+    line(c,ink,ex,y-4,ex,y-6);
+   }
+   line(c,'#783745',cx-4,y+1,cx,y+3);line(c,'#783745',cx,y+3,cx+5,y+1);
+   rect(c,'#bf5459',cx-1,y+2,3,2);
+   for(const i of [-3,3])rect(c,ink,cx+i,y+1,1,3);
+  }else if(key==='mayor'){
+   patch(c,'#e89965',cx,y,[[-6,-4],[6,-4],[5,2],[1,8],[-2,7],[-5,1]]);
+   for(const s of [-1,1]){
+    rect(c,ink,cx+s*3-2,y-3,5,3);rect(c,ink,cx+s*3-1,y-4,3,5);
+    rect(c,s<0?'#ffdd8d':'#f4edca',cx+s*3-1,y-3,3,3);
+    rect(c,ink,cx+s*3,y-2);
+   }
+   patch(c,ink,cx,y,[[-4,1],[4,1],[1,5],[-1,5]]);rect(c,snow,cx-2,y+1,5,1);
+   patch(c,'#b75943',cx,y,[[-1,-2],[2,1],[-1,1]]);
+  }else if(key==='lock'||key==='shock'){
+   const devil=key==='lock';
+   patch(c,ink,cx,y,[[-6,-4],[6,-4],[5,2],[1,6],[-4,4]]);
+   patch(c,devil?'#ec6547':'#b597c8',cx,y,[[-5,-4],[5,-4],[4,2],[1,5],[-3,3]]);
+   for(const s of [-1,1]){
+    line(c,ink,cx+s,y-2,cx+s*5,y-4,2);
+    rect(c,'#fff1b3',cx+s*3-1,y-2,3,2);rect(c,ink,cx+s*3,y-2,1,2);
+   }
+   line(c,ink,cx-3,y+2,cx+3,y+1,2);rect(c,snow,cx-2,y+1,4,1);
+   if(devil)for(const s of [-1,1])patch(c,'#db5542',x,y,[[s*4,-7],[s*8,-16],[s*8,-7]]);
+   else patch(c,'#8c5e89',cx,y,[[0,-2],[5,1],[0,1]]);
+  }else if(key==='doctor'){
+   rect(c,'#d9b69d',cx-1,y-1,2,3);
+   line(c,ink,cx-3,y+3,cx+3,y+2);
+   for(const s of [-1,1])line(c,'#e2f3df',cx+s*3-1,y-1,cx+s*3+1,y-3);
+  }else{
+   line(c,ink,cx-5,y-4,cx-1,y-3,2);line(c,ink,cx+1,y-3,cx+5,y-4,2);
+   rect(c,'#967565',cx-2,y-1,4,3);rect(c,snow,cx+2,y+3,2,2);
   }
  }
- if(hat==='holly'){
-  patch(c,'#42644c',x-5,y-7,[[-4,-2],[2,-3],[3,2],[0,3],[-3,2]]);
-  rect(c,'#c37168',x-6,y-7,3,2);rect(c,snow,x-7,y-9,2,1);
- }
- if(hat==='brush')line(c,hair,x-7,y-8,x-1,y-11,2);
+
 }
 
 export function drawHolidayVisitorCoat(c,p,d,key){
+ if(hasWinterLook(key))return winterCoat(c,p,d,key,looks[key][1]);
  const {x,y}=p.chest,waist=p.pelvis.y;
  const [,coat,,,hat]=looks[key],w=Math.max(4,Math.abs(p.shoulderL.x-p.shoulderR.x)*.48);
- if(['buddy','jovie','kate','hermit','holly','sally','shock','mayor','jack'].includes(key)){
+ if(['sally','shock','mayor','jack'].includes(key)){
   patch(c,ink,x,waist,[[-w,-2],[w,-2],[w+2,5],[2,7],[-3,7],[-w-2,5]]);
   patch(c,coat,x,waist,[[-w+1,-2],[w-1,-2],[w+1,4],[2,6],[-3,6],[-w-1,4]]);
   line(c,key==='jack'?'#887a82':key==='shock'?'#a889a2':snow,x-w+.2,waist+4,x+w-.4,waist+4,1);
@@ -158,15 +192,45 @@ export function drawHolidayVisitorCoat(c,p,d,key){
   for(const i of [-2,2])line(c,'#a6a0a4',x+i,y-1,x+i+.5,waist-1,1);
   if(!rear(d))patch(c,'#c9c1b5',x,y,[[-4,-4],[-1,-3],[0,-1],[1,-3],[4,-4],[2,0],[0,1],[-2,0]]);
  }else{
-  line(c,key==='kate'?gold:snow,x-w,y-2,x+w,y-1,2);
+  line(c,snow,x-w,y-2,x+w,y-1,2);
   if(!rear(d)){line(c,key==='sally'?'#b5a07d':gold,x+1,y+1,x+2,waist,1);rect(c,ink,x-1,waist-2,2,2);}
+ }
+ // Shoulder mantles, striped scarves and contrasting fastenings stay on the rig.
+ const cloth={
+  sally:['#55517a','#e1b765'],shock:['#443554','#c893de'],lock:['#7d2739','#f59038'],
+  mayor:['#502a49','#faab47'],doctor:['#364c49','#a5e4c7'],behemoth:['#664339','#e4a465'],
+ }[key];
+ if(cloth){
+  const [base,edge]=cloth,s=side(d)||1;
+  patch(c,ink,x,y,[[-w-3,1],[-w,-5],[w,-5],[w+3,1],[0,4]]);
+  patch(c,base,x,y,[[-w-2,0],[-w,-4],[w,-4],[w+2,0],[0,3]]);
+  line(c,edge,x-w-1,y-1,x,y+1);
+  line(c,edge,x,y+1,x+w+1,y-1);
+  if(!rear(d)){
+   rect(c,gold,x-1,y,3,3);rect(c,snow,x-1,y,1,1);
+  }
  }
  if(key==='sally')rect(c,'#b9a56f',x-w+1,y+2,3,3);
 }
 
 export function drawHolidayVisitorProp(c,p,d,key,time){
  const type=looks[key][5],h=p.handR;
+ if(!type)return;
  const x=h.x,y=h.y;
+ if(type==='train'){
+  const bx=Math.round((x+p.handL.x)/2);
+  rect(c,ink,bx-7,y-5,15,6);rect(c,'#4d9478',bx-6,y-4,12,4);
+  rect(c,'#a13b41',bx-6,y-8,6,8);rect(c,gold,bx-5,y-7,3,3);
+  rect(c,gold,bx+3,y-7,2,4);
+  for(const j of [-5,0,4]){rect(c,ink,bx+j,y,3,3);rect(c,gold,bx+j+1,y+1);}
+  rect(c,snow,bx+3+Math.sin(time*6),y-8-(time*6)%5,2,2);return;
+ }
+ if(type==='star'){
+  line(c,gold,x,y,x,y+6);
+  patch(c,ink,x,y,[[0,2],[2,5],[6,5],[3,8],[4,12],[0,10],[-4,12],[-3,8],[-6,5],[-2,5]]);
+  patch(c,'#f8b939',x,y,[[0,3],[1,6],[5,6],[2,8],[3,11],[0,9],[-3,11],[-2,8],[-5,6],[-1,6]]);
+  rect(c,'#fff3ba',x-1,y+6,2,2);return;
+ }
  if(['map','ledger','letter','songbook','gift'].includes(type)){
   const bx=(p.handL.x+x)/2,by=(p.handL.y+y)/2;
   if(type==='gift'){
@@ -190,8 +254,31 @@ export function drawHolidayVisitorProp(c,p,d,key,time){
   patch(c,type==='broom'?gold:'#aeb5ba',x+2,y+8,[[-1,-1],[2,-1],[4,3],[-2,3]]);
   return;
  }
- const tint={die:'#ebbf81',keys:'#cfaa65',tools:'#a5acb1',bell:'#d4a467',spool:'#ba7581',treats:'#b8794d'}[type];
- rect(c,ink,x-2,y-1,5,5);rect(c,tint,x-1,y,3,3);rect(c,type==='die'?ink:snow,x,y,1,1);
+ if(type==='keys'){
+  rect(c,gold,x-2,y,5,4);rect(c,ink,x-1,y+1,3,2);
+  for(const j of [-2,1]){rect(c,gold,x+j,y+3,1,5+j);rect(c,snow,x+j,y+6+j,3,1);}return;
+ }
+ if(type==='bell'){
+  patch(c,ink,x,y,[[0,-2],[3,1],[4,5],[6,7],[-5,7],[-3,4],[-2,0]]);
+  patch(c,gold,x,y,[[0,-1],[2,1],[3,5],[4,6],[-4,6],[-2,4],[-1,1]]);
+  rect(c,snow,x-1,y+2,1,3);rect(c,gold,x,y+7,2,2);return;
+ }
+ if(type==='tools'){
+  line(c,snow,x,y,x+3,y-6);rect(c,ink,x,y-10,7,6);rect(c,'#86c2c8',x+1,y-9,5,4);
+  line(c,snow,x+1,y-6,x+4,y-9);return;
+ }
+ if(type==='spool'){
+  line(c,snow,p.handL.x,p.handL.y,x,y+3);
+  rect(c,'#cc6981',x-2,y-2,5,6);
+  for(const j of [-3,4])rect(c,gold,x-3,y+j,7,1);return;
+ }
+ if(type==='treats'){
+  rect(c,ink,x-4,y,9,7);rect(c,'#cd6732',x-3,y+1,7,5);
+  for(const j of [-2,1])rect(c,ink,x+j,y+2,2,2);
+  rect(c,'#a4bf58',x,y-2,2,3);return;
+ }
+ rect(c,ink,x-4,y-3,9,9);rect(c,'#ebbf81',x-3,y-2,7,7);
+ for(const j of [-2,0,2])rect(c,ink,x+j,y+1+j,1,1);
 }
 
 function footShadow(c,w){
@@ -227,7 +314,12 @@ function drawMax(c,a,t,size){
   [bodyWidth-3,-4],[bodyWidth-1,1],[bodyWidth-2,4],[-bodyWidth+3,4]]);
  patch(c,'#424e3a',0,-13,[[-bodyWidth+2,0],[-bodyWidth+4,-4],[-5,-7],[6,-7],
   [bodyWidth-3,-4],[bodyWidth-2,-1],[bodyWidth-3,2],[-bodyWidth+3,2]]);
- line(c,'#7d8560',-bodyWidth+3,-14,bodyWidth-3,-14,2);
+ line(c,'#327255',-bodyWidth+3,-16,bodyWidth-3,-16,4);
+ line(c,'#da4b3b',-bodyWidth+3,-13,bodyWidth-3,-13,2);
+ for(let i=4-bodyWidth;i<bodyWidth-2;i+=5){
+  line(c,'#ffc858',i,-18,i+2,-13);
+  rect(c,snow,i,-13,2);
+ }
  line(c,'#a77c4e',-Math.abs(fx)*3,-19,Math.abs(fx)*3,-11,2);
  if(near){
   place(0,10,12,1,()=>patch(c,'#ead0a0',0,0,[[-5,-4],[-1,-5],[5,-4],[4,4],[1,6],[-2,4]]));
@@ -239,15 +331,27 @@ function drawMax(c,a,t,size){
   [1,3],[-3,4],[-5,7],[-8,5],[-9,1]]);
  patch(c,'#ac754c',0,0,[[-6,-4],[-5,-7],[-2,-8],[4,-8],[7,-5],[6,1],[4,4],[-2,4],[-5,2]]);
  patch(c,'#d29059',0,0,[[-5,-3],[-3,-7],[2,-7],[5,-5],[4,-1],[1,0],[-4,0]]);
+ for(const k of [-1,1]){
+  const x=k*(side?6:7);
+  oval(c,x,-1,3,6,ink);oval(c,x,0,2,5,'#71412d');
+  line(c,'#ac603a',x-1,-4,x-1,1);
+ }
  if(near||side){
   const shift=side?3:0,eye=side?2:-3;
+  const tilt=Math.round(5*(a.holidayLift||0));
+  line(c,'#663b2d',shift-8,5+tilt,shift+10,5-tilt,3);
+  line(c,'#d99e61',shift-8,4+tilt,shift+10,4-tilt);
+  line(c,'#b07146',shift+7,5-tilt,shift+9,1-tilt,2);
   patch(c,'#e3bd88',shift,1,[[-3,-2],[2,-2],[4,0],[3,3],[-2,3],[-4,1]]);
-  rect(c,'#433239',shift-1,-1,3,2);
-  rect(c,'#473531',eye,-4,2,2);
-  if(!side)rect(c,'#473531',3,-4,2,2);
-  rect(c,'#f6e5bc',eye,-4);
+  oval(c,shift,0,2,1,ink);rect(c,snow,shift,-1);
+  for(const ex of side?[eye]:[eye,3]){
+   oval(c,ex,-4,2,2,'#ffe7b7');rect(c,ink,ex-1,-5,3,3);rect(c,snow,ex-1,-5);
+   line(c,'#643824',ex-1,-7,ex+1,-7);
+  }
+
  }
- line(c,'#785338',-2,-8,-3,-15);line(c,'#936846',-3,-12,-7,-14);line(c,'#ae8152',-3,-13,0,-16);
+ line(c,'#b83137',-7,-8,6,-8,2);rect(c,gold,-2,-10,4,3);
+ line(c,'#785338',-2,-8,-3,-15,2);line(c,'#936846',-3,-12,-7,-14);line(c,'#ae8152',-3,-13,0,-16);
  rect(c,'#e7e4d1',-4,-16,2);rect(c,'#d87a6b',0,-17,2);
  c.restore();c.restore();
 }
@@ -284,7 +388,7 @@ function drawSmallVisitor(c,a,t,size){
   patch(c,'#dce1dc',0,-18,[[-18,4],[-9,-3],[1,-3],[5,-8],[9,-8],[12,-4],[17,-2],[10,1],
    [4,3],[-6,5],[-14,8],[-11,5]]);
   patch(c,'#a6bbc3',-1,-21,[[-5,-4],[-2,-8],[0,-1],[7,1],[5,4],[-1,1]]);
-  if(!back)rect(c,'#4e5363',8,-23,1,2);
+  if(!back){rect(c,ink,7,-24,3,4);rect(c,snow,8,-24);line(c,ink,10,-19,15,-20);}
   rect(c,'#e99162',16,-21,4,3);rect(c,'#f9d08a',17,-21,2,1);
  }else{
   const gait=a.moving?Math.round(Math.sin((a.step||0)*.86)*3):0;
@@ -297,14 +401,25 @@ function drawSmallVisitor(c,a,t,size){
   patch(c,'#b47b54',0,-15,[[-14,-4],[-10,-7],[-2,-8],[7,-6],[12,-8],[15,-6],[12,2],[8,4],[-9,3],[-13,1]]);
   patch(c,'#e2bf96',0,-15,[[-6,2],[5,1],[10,-3],[13,-3],[10,3],[5,4],[-6,4]]);
   patch(c,'#9c524e',0,-15,[[6,-9],[10,-10],[13,-7],[10,0],[8,2],[7,7],[4,6],[6,0],[6,-4]]);
-  line(c,'#e2c8a5',7,-21,10,-19);
+  patch(c,'#982c33',0,-20,[[-11,-2],[1,-2],[4,5],[1,8],[-10,7]]);
+  line(c,gold,-10,-14,2,-14);line(c,'#ef5750',-10,-21,1,-21,2);
+  for(const x of [-7,-3,1])rect(c,snow,x,-18,2,2);
+  line(c,'#722f32',6,-23,11,-17,4);line(c,'#e94738',6,-24,11,-18,2);
+  oval(c,10,-16,3,3,ink);oval(c,10,-16,2,2,gold);rect(c,snow,9,-17,2);
+  patch(c,'#ffe2b5',0,-25,[[5,-4],[0,-5],[-3,-10],[3,-9],[7,-6]]);
+  line(c,'#a96449',1,-33,4,-30,2);
   patch(c,'#754832',7,-25,[[-3,-3],[-1,-8],[3,-10],[6,-7],[7,-4],[11,-2],[11,1],[8,3],[3,2],[-2,1]]);
   patch(c,'#bc8256',7,-25,[[-2,-3],[0,-7],[3,-9],[6,-6],[6,-3],[10,-1],[10,1],[8,2],[3,1],[-1,0]]);
   line(c,'#bca184',9,-33,8,-39);line(c,'#d4bf9d',8,-37,5,-40);
   line(c,'#ceb195',11,-33,13,-40);line(c,'#e3cbab',12,-36,15,-38);
-  if(!back)rect(c,ink,11,-29,2,2);
+  if(!back){
+   oval(c,13,-25,4,2,'#ffe1aa');line(c,'#693c30',12,-25,15,-24);
+   oval(c,10,-29,3,3,'#ffeacd');oval(c,11,-29,2,2,ink);
+   rect(c,'#fff7ed',11,-30,2);rect(c,'#85462b',9,-33,4);
+   rect(c,'#e78a67',7,-26,3,1);
+  }
   c.save();c.globalAlpha=.24+Math.sin(t*4)*.06;rect(c,'#d76f68',15,-29,6,6);c.restore();
-  rect(c,'#d85f58',16,-27,3,3);rect(c,'#ffbe9d',17,-27,2,1);
+  oval(c,18,-26,3,3,'#a81e31');oval(c,18,-27,2,2,'#ff3a31');rect(c,'#fff3bc',18,-28,2);
  }
  c.restore();
 }

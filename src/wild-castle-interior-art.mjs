@@ -445,6 +445,7 @@ function plate(c,x,y,r,type){
  else if(type%4===2){foot(c,'#6f7844',x,y-1,r*.65,r*.37);fill(c,'#b99b54',x-2,y-2,2,2);fill(c,'#b26345',x+2,y-1,3,2);}
  else{foot(c,'#b56343',x-2,y-1,r*.39,r*.3);foot(c,'#d09551',x+2,y,r*.38,r*.32);}
 }
+export {candle as drawCastleCandle};
 function candle(c,x,y,time,i){
  fill(c,brass.deep,x-2,y-2,5,3);fill(c,'#d9c38e',x-1,y-8,3,7);
  const f=Math.floor(time*9+i)%3;

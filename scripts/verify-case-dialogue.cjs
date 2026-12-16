@@ -33,6 +33,7 @@ app.whenReady().then(async () => {
       window.requestAnimationFrame = () => 0;
       const {Game}=await import('./src/core.mjs');
       const {SCOOBY_CASES}=await import('./src/scooby-case-layout.mjs');
+      const {witnesses}=await import('./src/case-discoveries.mjs');
       const {npcDialoguePanel}=await import('./src/npc-dialogue-ui.mjs');
       const {controllerButtonNames}=await import('./src/controls.mjs');
       const {interactScoobyTunnel,scoobyMysteryAction}=await import('./src/scooby-tunnel-cases.mjs');
@@ -47,6 +48,7 @@ app.whenReady().then(async () => {
         Object.assign(p,room.friends.velma);
         p.npcQuests={scoobyTunnel:{cases:{[room.id]:{stage:'search',clues:room.clues.map(c=>c.id)}}}};
         for(const [family,width] of [['keyboard',680],['xbox',360],['playstation',310],['switch',460]]){
+          Object.assign(p,room.friends.velma);
           p.device=family==='keyboard'?family:'gamepad';p.controllerFamily=family;
           p.ui=null;interactScoobyTunnel(g,p);
           const panel=document.createElement('section');
@@ -82,6 +84,37 @@ app.whenReady().then(async () => {
           scoobyMysteryAction(g,p,'down');
           if(p.ui.index!==1)throw Error('Selection');
           scoobyMysteryAction(g,p,'close');
+          const state=p.npcQuests.scoobyTunnel.cases[room.id];
+          state.confirmed=[];
+          for(const witness of witnesses(room,state,g.trainTest.time)){
+            Object.assign(p,{x:witness.x,y:witness.y});
+            interactScoobyTunnel(g,p);
+            if(p.ui?.scoobyMystery!==witness.id)throw Error('Witness interaction '+witness.id);
+            render()('try:0');
+            if(p.ui.feedback)render()('try:1');
+            render()('close');
+          }
+          if(state.confirmed.length!==3)throw Error('Witness assist');
+          state.stage='solved';
+          Object.assign(p,room.trap);
+          interactScoobyTunnel(g,p);
+          render()('confession');
+          render()('close');
+          state.stage='search';
+          if(room.theme==='museum'){
+            const {SCOOBY_PAW_LAYOUT:hub}=await import('./src/scooby-paw-layout.mjs');
+            g.trainTest.design.activeRoom=hub.room;
+            Object.assign(p,hub.returnStand.world);
+            p.npcQuests.scoobyTunnel.attuned=true;
+            p.npcQuests.scoobyPet={active:true};
+            p.scoobyPet={kind:'scooby_doo',name:'Scooby',owner:p.id,ownerProfileId:p.profileId,hp:100,...hub.platform.world};
+            interactScoobyTunnel(g,p);
+            if(p.ui?.scoobyMystery!=='paw-board')throw Error('Missing selector');
+            render()('gate:2');
+            if(!p.ui?.notice)throw Error('No lock hint');
+            render()('close');
+            g.trainTest.design.activeRoom=room.id;
+          }
         }
       }
       return checks;

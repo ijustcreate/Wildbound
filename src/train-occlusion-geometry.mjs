@@ -93,6 +93,30 @@ function fullGroupMask(group){
  }
  return group.fullMask={path,details,count};
 }
+// Reuse partial opaque masks as well as complete groups. Each of the
+// 16 bits identifies one original primitive. Lines, clipped polygons,
+// translucent faces and seats still go through the ordered detail pass.
+function partialMask(group,query){
+ let bits=0;
+ for(let i=0;i<group.primitives.length;i++){
+  const p=group.primitives[i];
+  if(p.kind==='poly'&&p.opacity>=.999&&!p.seatCushionId&&p.minDepth>=query.depth&&!missesRiderCrop(p,query))bits|=1<<i;
+ }
+ if(!bits||(bits&(bits-1))===0)return null;
+ const cache=group.partial??=new Map();
+ if(cache.has(bits))return cache.get(bits);
+ const path=new Path2D(),details=[];
+ let count=0;
+ for(let i=0;i<group.primitives.length;i++){
+  const p=group.primitives[i];
+  if(bits&(1<<i)){addOpaquePolygon(path,p.pixels);count++;}
+  else details.push(p);
+ }
+ if(cache.size>=4)cache.delete(cache.keys().next().value);
+ const result={path,details,count};
+ cache.set(bits,result);
+ return result;
+}
 function clipped(points,depth){
  const out=[];
  for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length],da=a[2]-depth,db=b[2]-depth;if(da>=-1e-7)out.push(a);if((da>=0)!==(db>=0)){const u=da/(da-db);out.push(a.map((v,j)=>v+(b[j]-v)*u));}}return out;
@@ -141,12 +165,18 @@ export function paintTrainOcclusionGeometry(ctx,raster,groups,query,transform,ca
  const moved=points=>points.map(([x,y])=>[transform.a*x+transform.c*y+transform.e,transform.b*x+transform.d*y+transform.f]);
  for(const group of groups){
   let primitives=group.primitives;
-  // Batch only when every member overlaps the crop and clears the rider plane.
+  // Prefer a complete group. Partial masks retain only eligible opaque faces.
   // Seat contact, translucency and crossing faces use the original tests.
   if(partAlpha===1&&group.minDepth>=depth&&group.minRight>=left&&group.maxLeft<=right&&group.minBottom>=top&&group.maxTop<=bottom){
    const full=fullGroupMask(group);
    if(full.count){maskPath.path.addPath(full.path,transform);maskPath.count+=full.count;}
    primitives=full.details;
+  }else if(partAlpha===1&&primitives.length>1){
+   const partial=partialMask(group,query);
+   if(partial){
+    maskPath.path.addPath(partial.path,transform);maskPath.count+=partial.count;
+    primitives=partial.details;
+   }
   }
   for(const p of primitives){
    if(p.kind==='coal'){

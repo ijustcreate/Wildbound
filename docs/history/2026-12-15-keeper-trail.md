@@ -1,0 +1,9 @@
+# Keeper trail to the paw chamber
+
+The passage had long stretches of empty stone and repeated archways with little reason to explore either branch. The ground cache now uses the route plan to place broken paving and cave-edge plants. Existing Wildbound art includes Jungle ferns, Alley cargo, town barrels, Greyhaven sentries, the Brinebell bell, castle lilies, gallery lanterns, the astronomy armillary and a starter chest. The two cave lighting studies were 4349f8df7c1ba5746783d3e8bf181528.jpg and 4e547726f787c251d26f47eb25341545.jpg from Pixel art reference. Gold paws lead to the unchanged chamber.
+
+The four optional echoes share per-player npcQuests.keeperTrail progress. Ring the bridge bell, stir the lilies, turn the globe and operate the ore cart from either end. The lock names missing clues. Return to the fork for five snacks once. Full bags can retry. Only the animation timing is transient.
+
+40 focused Node tests passed including reload and retry. scripts/verify-tunnel.cjs drives the muted Electron game with movement and interaction inputs from the Shack through the paw fork and lower bridge, out and back through the castle statue, via the library and pool to the chest and Shack exit. Captures under test-output/tunnel. No hardware controller, audio quality or multiplayer assessment. The shared view follows the chamber actor's trail.
+
+Desktop alphav0.50 from modified Wildbound_worlds e8e9ed35fad7221ebf6d80785b5010d9c986fc52, including pre-existing workspace changes. Normal profile, no --preview. Desktop Wildbound (alphav0.50).lnk targets C:\Users\New User\Desktop\Wildbound\Play Wildbound.cmd -BuildDirectory "dist\alphav0.50\Wildbound-win32-x64". Verified launcher, manifest, source hashes for tunnel and case modules, packaged boot, and muted Electron walks of the packaged tunnel and three mysteries.

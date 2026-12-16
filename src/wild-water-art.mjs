@@ -1,3 +1,4 @@
+import {shoreStrip,fillStrips,washColors,oceanWashPaths} from './ocean-wash.mjs';
 import {brinebellAt,harborDepth} from './brinebell-layout.mjs';
 import {drawWaterSurface} from './water-surface.mjs';
 import {EAST_WOODLAND_LAKE_BOUNDS,eastWoodlandLakeDepth,wildLandsCoastDistance,wildLandsOpenOcean,wildLandsRiverDistance} from './wild-lands-geography.mjs';
@@ -12,6 +13,23 @@ const oceanTint='#6ba9a375';
 const cellSize=4;
 const causticPatterns=new WeakMap();
 const waterBottoms=new WeakMap();
+const shelfRasters=new WeakMap();
+function drawShelf(c,area,shelf){
+ // Every shelf cell is a solid 4x4 square aligned to the water tile grid.
+ const {left,top,width,height}=area;
+ if(!shelf.length)return;
+ let raster=shelfRasters.get(shelf);
+ if(!raster){
+  raster=document.createElement('canvas');
+  raster.width=width/cellSize;raster.height=height/cellSize;
+  const pen=raster.getContext('2d');
+  pen.scale(1/cellSize,1/cellSize);pen.translate(-left,-top);
+  fillStrips(pen,shelf,shelfColors);
+  shelfRasters.set(shelf,raster);
+ }
+ c.imageSmoothingEnabled=false;
+ c.drawImage(raster,left,top,width,height);
+}
 const freshwaterBankPaths=new WeakMap();
 let causticTexture;
 
@@ -138,29 +156,22 @@ function drawWaterGlints(c,area,wet,time,ocean){
  c.restore();
 }
 
-function shoreStrip(path,x,y,nx,ny,from,to,length=1.9){
- const tx=-ny*length,ty=nx*length;
- const ax=x+nx*from,ay=y+ny*from,bx=x+nx*to,by=y+ny*to;
- path.moveTo(Math.round(ax-tx),Math.round(ay-ty));
- path.lineTo(Math.round(bx-tx),Math.round(by-ty));
- path.lineTo(Math.round(bx+tx),Math.round(by+ty));
- path.lineTo(Math.round(ax+tx),Math.round(ay+ty));
- path.closePath();
-}
-
-function fillStrips(c,paths,colors){
- paths.forEach((path,i)=>{
-  c.fillStyle=colors[i];
-  c.fill(path);
- });
-}
-
 // Cache neighbourhoods across tile boundaries. Smoothing the position and
 // normal together keeps the wash attached on diagonal and curved beaches.
 const oceanContours=new WeakMap();
+export function oceanWashStats(c){
+ const view=oceanContours.get(c);
+ return view&&{samples:view.points.length,width:view.raster?.width,height:view.raster?.height,
+  local:view.local||0,worker:view.worker||0};
+}
 function oceanContour(c,tiles){
  const saved=oceanContours.get(c);
  if(saved&&tiles.length===saved.tiles.length&&tiles.every((v,i)=>v===saved.tiles[i]))return saved.points;
+ if(saved){
+  saved.retired=true;
+  saved.bitmap?.close();
+  saved.ready?.bitmap.close();
+ }
  const samples=tiles.flat(),at=new Map(samples.map(p=>[p[0]+p[1]*65536,p]));
  const points=samples.map(([x,y,nx,ny])=>{
   let sx=0,sy=0,dx=0,dy=0,total=0;
@@ -185,37 +196,90 @@ function oceanContour(c,tiles){
  }
  oceanContours.set(c,{tiles,points});return points;
 }
+function washRaster(points){
+ let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+ for(const {x,y} of points){
+  left=Math.min(left,x);right=Math.max(right,x);
+  top=Math.min(top,y);bottom=Math.max(bottom,y);
+ }
+ // The outermost ripple reaches 34 + 6 * 1.5 + 1.4 pixels.
+ left=Math.floor(left)-48;top=Math.floor(top)-48;
+ const width=Math.ceil(right)+48-left,height=Math.ceil(bottom)+48-top;
+ if(!points.length||width*height>2000000||width>4096||height>4096)return null;
+ const canvas=document.createElement('canvas');
+ canvas.width=width;canvas.height=height;
+ const pen=canvas.getContext('2d',{willReadFrequently:true});
+ pen.translate(-left,-top);
+ return {canvas,pen,left,top,width,height};
+}
+// Keep one wave tick in flight. If a slow render crosses a tick boundary,
+// consume the finished image before asking for the next one. Avoid doing
+// the worker's job twice when the game is already catching up.
+let washWorker,busy=false,workerContour;
+function prepareWash(contour,frame){
+ if(busy||washWorker===null||typeof Worker==='undefined'||typeof OffscreenCanvas==='undefined')return;
+ try{
+  washWorker??=new Worker(new URL('./ocean-wash-worker.mjs',import.meta.url),{type:'module'});
+  const {left,top,width,height}=contour.raster;
+  let geometry;
+  if(workerContour!==contour){
+   const indices=new Map(contour.points.map((p,i)=>[p,i]));
+   const samples=contour.points.map(({x,y,nx,ny,grain,next})=>({x,y,nx,ny,grain,next:indices.get(next)}));
+   geometry={samples,left,top,width,height};
+   workerContour=contour;
+  }
+  washWorker.onmessage=({data})=>{
+   busy=false;
+   if(!contour.retired&&data.frame>contour.paintedFrame){
+    contour.ready?.bitmap.close();
+    contour.ready=data;
+   }
+   else data.bitmap.close();
+  };
+  washWorker.onerror=stopWashWorker;
+  washWorker.postMessage({frame,geometry});
+  busy=true;
+ }catch{stopWashWorker();}
+}
+function stopWashWorker(){
+ washWorker?.terminate();washWorker=null;workerContour=null;busy=false;
+}
 function drawOceanWash(c,tiles,time){
  const points=oceanContour(c,tiles);
- const damp=new Path2D(),wash=new Path2D(),backwash=new Path2D(),foam=new Path2D(),lace=new Path2D(),haze=new Path2D();
- for(const p of points){
-  const {x,y}=p;
-  const phase=time*.91+Math.sin(x*.013+y*.008)*.30+Math.cos(y*.018-x*.009)*.24;
-  const swell=(1+Math.sin(phase))*.5;
-  const curl=Math.sin(x*.023+y*.017-time*.7)*3.1+Math.sin(x*.063+y*.075+time*.9)*2.1+Math.sin(x*.151-y*.133-time*.54)*.8;
-  const front=15-24*swell*swell*(3-2*swell)+curl;
-  const cluster=Math.sin(x*.107+y*.088+time*1.2)+.44*Math.sin(y*.263-x*.219);
-  p.front=front;p.damp=-14+curl;p.outer=34-swell*13+curl*1.5;
-  p.crest=front+2+swell*1.8+cluster*.72;
+ // Match freshwater timing. A new set of visible tiles replaces the contour
+ // and its paths together, even within the same animation frame.
+ const frame=Math.floor(time*12),contour=oceanContours.get(c);
+ if(contour.frame!==frame||contour.ready?.frame===frame){
+  if(contour.raster===undefined)contour.raster=washRaster(points);
+  const ready=contour.ready;
+  const continuous=frame>=contour.frame&&frame-contour.frame<=3;
+  if(ready&&ready.frame<=frame&&frame-ready.frame<=2&&continuous){
+   contour.bitmap?.close();
+   contour.bitmap=ready.bitmap;
+   contour.worker=(contour.worker||0)+1;
+   contour.paintedFrame=ready.frame;
+   contour.ready=null;
+  }else if(!continuous||!contour.raster||!busy||workerContour!==contour||frame-contour.paintedFrame>2){
+   contour.bitmap?.close();
+   contour.bitmap=null;
+   contour.ready?.bitmap.close();
+   contour.ready=null;
+   contour.paths=oceanWashPaths(points,frame/12);
+   contour.local=(contour.local||0)+1;
+   contour.paintedFrame=frame;
+   if(contour.raster){
+    const {pen,left,top,width,height}=contour.raster;
+    pen.clearRect(left,top,width,height);
+    fillStrips(pen,contour.paths,washColors);
+    contour.paths=null;
+   }
+  }
+  contour.frame=frame;
+  if(contour.raster)prepareWash(contour,frame+1);
  }
- function band(path,p,q,a,b,d,e){
-  // Overlap the shared ends by half a pixel. Keep subpixel coverage on the sloping edges.
-  path.moveTo(p.x+p.nx*a+p.ny*.5,p.y+p.ny*a-p.nx*.5);
-  path.lineTo(p.x+p.nx*b+p.ny*.5,p.y+p.ny*b-p.nx*.5);
-  path.lineTo(q.x+q.nx*e-q.ny*.5,q.y+q.ny*e+q.nx*.5);
-  path.lineTo(q.x+q.nx*d-q.ny*.5,q.y+q.ny*d+q.nx*.5);
-  path.closePath();
- }
- for(const p of points){
-  const q=p.next||p;
-  band(damp,p,q,p.damp,p.damp+12,q.damp,q.damp+12);
-  band(wash,p,q,p.damp+8,p.crest,q.damp+8,q.crest);
-  band(haze,p,q,p.front-2,p.crest+3,q.front-2,q.crest+3);
-  band(foam,p,q,p.front,p.crest,q.front,q.crest);
-  band(backwash,p,q,p.outer,p.outer+1.4,q.outer,q.outer+1.4);
-  if(p.grain>.52)shoreStrip(lace,p.x,p.y,p.nx,p.ny,p.crest+1,p.crest+2+p.grain*2,1);
- }
- fillStrips(c,[damp,wash,backwash,haze,foam,lace],['#95785032','#e4d9ae66','#c5e2cf55','#fff1ce47','#fff6d9d6','#fbf5d29a']);
+ if(!contour.raster)return fillStrips(c,contour.paths,washColors);
+ const {canvas,left,top}=contour.raster;
+ c.drawImage(contour.bitmap||canvas,left,top);
 }
 
 // Trace the two-pixel shore grid along its tangent. Both the material bands
@@ -403,7 +467,7 @@ export function drawWildWater(c,g,area,{wet,ocean,inland,lake,lagoon,coastalShal
  if(coastalShallows){
   c.save();
   c.clip(coastalShallows);
-  fillStrips(c,shelf,shelfColors);
+  drawShelf(c,area,shelf);
   drawCoastalCaustics(c,area,time);
   c.restore();
  }
@@ -414,3 +478,5 @@ export function drawWildWater(c,g,area,{wet,ocean,inland,lake,lagoon,coastalShal
   if(coastalBanks.length)drawOceanWash(c,coastalBanks,time);
  };
 }
+
+export { drawWaterGlints };

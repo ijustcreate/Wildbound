@@ -7,6 +7,7 @@ export function enemyTelegraph(e){
   return {shape:'circle',x,y,range:radius};
  }
  const s=e.speciesCombat;
+ if(s?.vigil)return null; // The crypt paints its locked ring or cross instead of a melee cone.
  if(e.kind==='dragon'&&e.fireAction&&e.fireActionTimer>0)return {shape:'cone',x:e.x,y:e.y,angle:Math.atan2(e.faceY,e.faceX)+(e.fireAction==='tail'?Math.PI:0),range:e.fireAction==='tail'?86:(e.flameRange||190),arc:e.fireAction==='tail'?Math.acos(-.8):Math.acos(.72)};
  if(s?.phase==='windup'&&s.style!=='ranged')return {shape:s.style==='rush'?'lane':'cone',x:e.x,y:e.y,angle:Math.atan2(s.dy,s.dx),range:s.reach||60,width:s.width||26,arc:s.arc,start:s.style==='rush'?-(s.width||26)/2:0};
  if(e.eldritchWindup>0&&e.eldritchAim){
@@ -30,7 +31,10 @@ export function enemyTelegraph(e){
 // Round AFTER rotation so diagonal tells keep a crisp, world-aligned staircase.
 export function telegraphContour(a){
  let points=[];
- if(a.shape==='lane')points=[[a.start||0,-a.width/2],[a.range,-a.width/2],[a.range,a.width/2],[a.start||0,a.width/2]];
+ if(a.shape==='cross'){
+  const r=a.range,w=a.width/2;
+  points=[[-w,-r],[w,-r],[w,-w],[r,-w],[r,w],[w,w],[w,r],[-w,r],[-w,w],[-r,w],[-r,-w],[-w,-w]];
+ }else if(a.shape==='lane')points=[[a.start||0,-a.width/2],[a.range,-a.width/2],[a.range,a.width/2],[a.start||0,a.width/2]];
  else{
   const arc=a.shape==='circle'?Math.PI:a.arc??1.1,steps=Math.max(12,Math.ceil(arc*a.range/5));
   if(a.shape!=='circle')points.push([0,0]);
@@ -51,11 +55,18 @@ export function drawEnemyTelegraph(c,e){
  const a=enemyTelegraph(e);if(a)drawAttackFootprint(c,a);
 }
 export function drawAttackFootprint(c,a){
- const points=telegraphContour(a);
- c.save();c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();
- c.fillStyle='#d5ad7210';c.fill();
- // One muted bronze contour, backed by native teal ink. No smooth strokes,
- // glow, nested rings or extra floor symbols; retain the exact damage footprint.
- c.fillStyle='#173b408c';pixelContour(c,points,3);
- c.fillStyle='#d5ad72bf';pixelContour(c,points,1);c.restore();
+ const contours=[telegraphContour(a)];
+ if(a.inner)contours.push(telegraphContour({...a,range:a.inner}));
+ c.save();c.beginPath();
+ for(const points of contours){
+  points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));
+  c.closePath();
+ }
+ // Cut the safe center out of annular attacks. Keep the pixel edge fixed as the strike approaches.
+ c.fillStyle=a.imminent?'#e599522b':'#d5ad7210';c.fill('evenodd');
+ for(const points of contours){
+  c.fillStyle='#173b408c';pixelContour(c,points,3);
+  c.fillStyle=a.imminent?'#ffd694':'#d5ad72bf';pixelContour(c,points,1);
+ }
+ c.restore();
 }

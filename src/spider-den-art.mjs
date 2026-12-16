@@ -1,3 +1,5 @@
+import {biteTime,DROP_TIME,DROP_TRAVEL,CLIMB_TIME,queenLift} from './silk-queen-motion.mjs';
+import {dragline,impactFloor,impactSubjects} from './silk-queen-effects.mjs';
 import {neighbors} from './maple-court-people.mjs';
 import {paintResident} from './maple-court-home-art.mjs';
 import {bundles,DECK_HALF,bridges,islands,DEN_GATE,denFloor,denTile} from './spider-den.mjs';
@@ -196,12 +198,21 @@ function warning(c,p,r,f){
   c.fillRect(Math.round(p.x+Math.cos(a)*r)-2,Math.round(p.y+Math.sin(a)*r)-2,4,4);
  }
 }
-export function drawDenGroundEffects(c,g){
+export function drawDenGroundEffects(c,g,animator){
  const s=g.trainTest.spiderDen;if(!s)return;
  for(const {actor,delay,wall} of s.arrivals)if(!wall&&delay<=0)disk(c,actor.x,actor.y,16,7,'#10092199');
  const q=s.climber||g.enemies.find(e=>e.denQueen&&e.hp>0);
- if(q?.strike)warning(c,q.strike,74,1-q.windup/.68);
- if(s.phase==='drop')warning(c,q,108,s.timer/1.8);
+ if(q?.strike)warning(c,q.strike,74,1-q.windup/biteTime(q));
+ if(s.phase==='drop'){
+  const lift=queenLift('drop',s.timer);
+  if(animator&&lift<380){
+   const airTime=Math.max(0,1-(DROP_TIME-s.timer)/DROP_TRAVEL);
+   animator.drawPlayerShadow(c,{...q,air:'drop',airTime},g.time,156,
+    {overhead:true,alpha:.68*(1-lift/380)});
+  }
+  warning(c,q,108,s.timer/DROP_TIME);
+ }
+ if(s.impact)impactFloor(c,s.impact);
 }
 function drawBundle(c,b,time){
  c.save();c.translate(b.x,b.y);
@@ -305,10 +316,22 @@ export function denSubjects(g,inside,animator,visible){
    animator.draw(c,pose,g.time,43);
   });
  }
+ if(s.impact)impactSubjects(add,s.impact);
  const q=s.climber;
  if(q&&s.phase!=='brood'){
-  const lift=s.phase==='drop'?Math.max(0,1.8-s.timer)*1400:s.phase==='climb'?s.timer*700:0;
-  if(lift<700)add(q.y+lift,c=>animator.draw(c,{...q,y:q.y-lift,step:q.step+s.timer*20},g.time,156));
+  const lift=queenLift(s.phase,s.timer);
+  const airTime=s.phase==='drop'?Math.max(0,1-(DROP_TIME-s.timer)/DROP_TRAVEL):s.timer/CLIMB_TIME;
+  if(lift<760)add(q.y+lift,c=>{
+   const y=q.y-lift;
+   c.save();
+   if(s.phase==='climb'){
+    c.globalAlpha*=Math.min(1,(1-airTime)*7);
+    disk(c,q.x,y+8,62,58,'#080b18a6');
+   }
+   if(s.phase==='drop')dragline(c,Math.round(q.x),y,airTime);
+   animator.draw(c,{...q,y,air:s.phase,airTime},g.time,156);
+   c.restore();
+  });
  }
  return subjects;
 }

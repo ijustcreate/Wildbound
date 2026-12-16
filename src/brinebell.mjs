@@ -1,3 +1,4 @@
+import {withStructureCollisionQueries} from './expansion.mjs';
 import {householdStory} from './brinebell-room-stories.mjs';
 import {tradeAction} from './brinebell-trade-motion.mjs';
 import {ringBell,canRingBell} from './brinebell-bell.mjs';
@@ -134,7 +135,7 @@ export function tickBrinebell(g,dt){
   // Remote boats, tunes and a following sheep can still finish their work.
   // Only the nearby village needs to plan resident and flock movement.
   const nearby=g.players.some(p=>brinebellAt(p.x,p.y,1500));
-  if(nearby||g.trainTest.liveBrinebellRoutes)tickVillage(g,state,dt,nearby);
+  if(nearby||g.trainTest.liveBrinebellRoutes)withStructureCollisionQueries(g,()=>tickVillage(g,state,dt,nearby));
   const lost=state.lost;
   if(!state.returned)lost.moving=false;
   if(!state.returned&&lost.following){

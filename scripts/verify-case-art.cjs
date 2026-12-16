@@ -35,6 +35,7 @@ const {Game}=await import('./src/core.mjs'),{Assets}=await import('./src/assets.
 const {SCOOBY_CASES}=await import('./src/scooby-case-layout.mjs');
 const {scoobyCaseActors,tickScoobyTunnel,drawScoobyCaseStatus}=await import('./src/scooby-tunnel-cases.mjs');
 const {drawScoobyCaseScene}=await import('./src/scooby-case-art.mjs');
+const {triggerDiscovery}=await import('./src/case-discoveries.mjs');
 const {enterWildLands}=await import('./src/wild-lands.mjs');
 const {trainPrompt}=await import('./src/train-test.mjs');
 const assets=new Assets();await assets.load();
@@ -52,6 +53,7 @@ for(const room of Object.values(SCOOBY_CASES)){
  Object.assign(p,{x:room.trap.x-66,y:room.trap.y+35});
  g.trainTest.noticeUntil=0;
  function paint(z,key){
+  g.time=g.trainTest.time;
   const w=canvas.width=z===1?880:620,h=canvas.height=z===1?580:360;
   const c=r.ctx;c.fillStyle='#161820';c.fillRect(0,0,w,h);
   r.camera={x:z===1?room.origin.x+440:room.trap.x,y:z===1?room.origin.y+290:room.trap.y,zoom:z};
@@ -61,6 +63,12 @@ for(const room of Object.values(SCOOBY_CASES)){
   if(key)images[room.theme+key]=canvas.toDataURL();
  }
  paint(1,'-search');
+ for(const clue of room.clues){
+  triggerDiscovery(state,clue.id,g.trainTest.time);
+  g.trainTest.time+=1;
+  paint(1,'-'+clue.id);
+  g.trainTest.time+=4;
+ }
  state.stage='chase';state.clues=room.clues.map(c=>c.id);
  tickScoobyTunnel(g);
  const boss=g.enemies.find(e=>e.scoobyCaseBoss===room.id);
@@ -98,6 +106,65 @@ for(const room of Object.values(SCOOBY_CASES)){
  row++;
 }
 images.cast=sheet.toDataURL();
+
+const {caseRooms}=await import('./src/scooby-case-layout.mjs');
+const {interactScoobyTunnel}=await import('./src/scooby-tunnel-cases.mjs');
+const {ensureScoobyPet}=await import('./src/scooby-pet.mjs');
+g.enemies=[];g.trainTest.notice='';g.trainTest.noticeUntil=0;
+for(const room of Object.values(caseRooms)){
+ g.trainTest.design.activeRoom=room.layer;
+ const state={stage:'theory',clues:[],rescue:{trail:true,closet:true,bell:true,decoy:true}};
+ p.npcQuests={scoobyPet:{active:true},scoobyTunnel:{cases:{[room.id]:state}}};
+ const map=room.sites.find(s=>s.id==='museum-plan');
+ Object.assign(p,{x:map.x,y:map.y});
+ ensureScoobyPet(g,p);
+ if(p.scoobyPet)Object.assign(p.scoobyPet,{x:p.x+34,y:p.y});
+ function shot(name,w,h){
+  canvas.width=w;canvas.height=h;
+  r.camera={x:room.origin.x+440,y:room.origin.y+290,zoom:1};
+  const c=r.ctx;c.save();c.translate(-room.origin.x,-room.origin.y);
+  drawScoobyCaseScene(r,g,w,h,room.bounds,[p],scoobyCaseActors(g),trainPrompt);
+  drawScoobyCaseStatus(c,g,w,h);images[name]=canvas.toDataURL();
+ }
+ if(room.beat){
+  const key=room.beat[0];
+  state.rescue=Object.fromEntries(room.route.beats.slice(0,room.stop-1).map(([id])=>[id+'Done',true]));state.rescue[key]=true;
+  shot(room.layer+'-before',880,580);
+  const {tryCue}=await import('./src/case-circuits.mjs');
+  tryCue(g,room,state.rescue,room.sites.find(s=>s.cue===room.beat[5]),()=>{});
+  g.trainTest.time+=.82;shot(room.layer+'-moving',880,580);
+  g.trainTest.time+=2;
+  const site=room.sites.find(s=>s.pet);
+  const point={x:p.x,y:p.y},pet=p.scoobyPet;
+  Object.assign(p,{x:site.x+15,y:site.y+6});
+  if(pet)Object.assign(pet,{x:site.x-18,y:site.y});
+  const w=canvas.width=700,h=canvas.height=420,c=r.ctx;
+  r.camera={x:site.x,y:site.y-30,zoom:2};
+  c.save();c.translate(w/2,h/2);c.scale(2,2);c.translate(-r.camera.x,-r.camera.y);
+  drawScoobyCaseScene(r,g,w,h,room.bounds,[p],scoobyCaseActors(g),trainPrompt);
+  images[room.layer+'-detail']=canvas.toDataURL();
+  Object.assign(p,point);
+  if(pet)Object.assign(pet,{x:p.x+34,y:p.y});
+
+ }
+ shot(room.layer,880,580);
+ if(room.route&&!room.stop){
+  interactScoobyTunnel(g,p);shot(room.theme+'-chart',1200,880);
+  interactScoobyTunnel(g,p);
+ }
+ if(room.layer==='museum-archive'){
+  interactScoobyTunnel(g,p);shot('blueprint',1440,1056);
+  interactScoobyTunnel(g,p);
+  state.rescue={trail:true};
+  Object.assign(p,{x:room.origin.x+197,y:room.origin.y+194});
+  if(p.scoobyPet)Object.assign(p.scoobyPet,{x:p.x-34,y:p.y});
+  const w=canvas.width=620,h=canvas.height=360,c=r.ctx;
+  r.camera={x:p.x+17,y:p.y-25,zoom:2};
+  c.save();c.translate(w/2,h/2);c.scale(2,2);c.translate(-r.camera.x,-r.camera.y);
+  drawScoobyCaseScene(r,g,w,h,room.bounds,[p],scoobyCaseActors(g),trainPrompt);
+  images.closets=canvas.toDataURL();
+ }
+}
 return images;
 })()`);
 for(const [name,url] of Object.entries(result))fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(url.split(',')[1],'base64'));

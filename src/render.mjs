@@ -445,11 +445,12 @@ export class Renderer {
   drawAttachedLoot(game,w,h,items,positionFor){this.drawLootItems(game,w,h,items,true,positionFor);}
   drawLootItems(game,w,h,items,attached,positionFor){
     const ctx=this.ctx;
-    const selectedLoot = new Set(
-      game.players
-        .filter((p) => !p.room && !p.ui && p.hp > 0)
-        .map((p) => game.nearbyLoot(p)),
-    );
+    const selectedLoot=new Set(),byPlayer=new Map();
+    for(const p of game.players)if(!p.room&&!p.ui&&p.hp>0){
+      const item=game.nearbyLoot(p);
+      byPlayer.set(p,item);selectedLoot.add(item);
+    }
+    this.lootSelection={game,byPlayer};
     for (const l of items) {
       if (!!l.railwaySurface!==attached) continue;
       const {x,y,railwayLootLift}=positionFor?.(l)||l;
@@ -604,6 +605,8 @@ export class Renderer {
   clearSplitRenderers(){for(const child of this.splitRenderers?.values()||[])this.releaseSplitRenderer(child);this.splitRenderers?.clear();}
   drawMultiplayer(game,dt){return drawMultiplayerFrame(this,game,dt,Renderer);}
   draw(game, dt, {sealCapture=false, sharedWorldShadows}={}) {
+    // Selection and prompts share a snapshot for this camera pass only.
+    this.lootSelection=null;
     this.animator.liveHeadwearGame=game;
     if(!sealCapture)this.playHudBounds=[];
     if(!this.splitChild&&!sealCapture)this.minimapTravelTargets=[];
@@ -767,7 +770,7 @@ export class Renderer {
     drawConstructHazardProjectiles(ctx,game);
     for(const npc of game.questNpcs||[]) if(!npc.rescueExplorer&&!npc.santa&&this.visible(npc,w,h,120)){drawCampfire(ctx,npc.campX??npc.x,(npc.campY??npc.y)+10,game.time,npc.id);drawCampfireLabel(ctx,npc.campX??npc.x,(npc.campY??npc.y)+10);}
     for(const campfire of this.decor)if(campfire.kind==='encounter_campfire'&&this.visible(campfire,w,h,120))drawCampfire(ctx,campfire.x,campfire.y,game.time,campfire.seed);
-    drawFlocks(ctx,game);
+    drawFlocks(ctx,game,false,this.animator.lighting);
     this.drawWorldLoot(game,w,h);
     this.drawCombatProjectiles(game,w,h);
     if(game.portals?.some(d=>d.oldWell))drawOldWells(ctx,game);
@@ -811,8 +814,16 @@ export class Renderer {
     if(!sealCapture)for(const v of game.house?.vehicles||[])if(this.visible(v,w,h,120))actors.push({...v,isHouseVehicle:true,drawDepth:v.y});
     if(!sealCapture)for(const v of hovercarsFor(game))if(this.visible(v,w,h,80))actors.push({hovercar:v,drawDepth:v.y});
     for(const chest of game.supplyChests||[])actors.push({...chest,isSupplyChest:true,drawDepth:chest.y});
+    let controllers;
     const controlledPresentation=actor=>{
-      const owner=game.players.find(p=>controlledUnit(game,p)===actor);
+      if(!controllers){
+        controllers=new Map();
+        for(const p of game.players){
+          const unit=controlledUnit(game,p);
+          if(unit&&!controllers.has(unit))controllers.set(unit,p);
+        }
+      }
+      const owner=controllers.get(actor);
       return owner?controlledUnitPresentation(owner,actor):actor;
     };
     for(const pet of hunterPets(game))if(!sealCapture&&Number.isFinite(pet.x))actors.push({...controlledPresentation(pet),drawDepth:pet.y+(pet.roostHeight>0?1:0)});
@@ -829,7 +840,11 @@ export class Renderer {
       }
     }
     for(const ghost of game.ghosts||[])if(!sealCapture&&!ghost.room){const shown=controlledPresentation(ghost);actors.push({...shown,isGhostActor:true,drawDepth:terrainActorDepth(game,shown,boardActorDepth(game,shown))});}
-    const queued=new Set(actors.map(a=>a.id).filter(Boolean));
+    let queued;
+    if(!sealCapture&&game.followers?.length){
+      queued=new Set();
+      for(const a of actors)if(a.id)queued.add(a.id);
+    }
     for(const follower of game.followers||[])if(!sealCapture&&!follower.room&&!queued.has(follower.id)&&this.visible(follower,w,h,180)){const shown=controlledPresentation(follower);actors.push({...shown,drawDepth:terrainActorDepth(game,shown,boardActorDepth(game,shown))});}
     for (const e of renderedEnemyActors(game)){
       if(e.kind==='chicken'&&e.carriedBy)continue;
@@ -1289,7 +1304,7 @@ export class Renderer {
     drawGameplayAtmosphere(ctx,game,this.camera,w,h,(a,margin)=>this.visible(a,w,h,margin));
     if(game.liveEditView?.weather!==false)drawRain(ctx, game, this.camera, w, h);
     if(game.liveEditView?.weather!==false)drawWetDrips(ctx,game);
-    drawFlocks(ctx,game,true);
+    drawFlocks(ctx,game,true,this.animator.lighting);
     drawFallingLeaves(ctx,game,p=>this.visible(p,w,h,160));
     drawBiomeAir(ctx,game,p=>this.visible(p,w,h,30),{left:Math.max(0,this.camera.x-w/this.camera.zoom/2),top:Math.max(0,this.camera.y-h/this.camera.zoom/2),right:Math.min(WORLD,this.camera.x+w/this.camera.zoom/2),bottom:Math.min(WORLD,this.camera.y+h/this.camera.zoom/2)},this.lod);
     drawMysteryWorld(ctx,game);
@@ -1587,12 +1602,22 @@ export class Renderer {
     ctx.save();
     ctx.font = "9px monospace";
     ctx.textAlign = "left";
+    const widths=this.lootTextWidths??=new Map();
+    const measure=text=>{
+      const key=[ctx.font,ctx.direction,ctx.fontKerning,ctx.letterSpacing,ctx.wordSpacing,text].join('|');
+      if(widths.has(key))return widths.get(key);
+      const width=ctx.measureText(text).width;
+      if(widths.size>=256)widths.clear();
+      widths.set(key,width);
+      return width;
+    };
     for (const p of game.players) {
       if (p.room || p.ui || p.hp <= 0 || (p.broomMount && game.trainTest?.design.activeRoom==='quidditch-pitch')) continue;
       if(this.cameraOwnerIds&&!this.cameraOwnerIds.includes(p.id))continue;
       if(carInteractionPrompt(game,p))continue;
       if (game.phase === 'play' && p.progress >= 48 && Math.hypot(p.x - 800, p.y - 800) < 120) continue;
-      const item = game.nearbyLoot(p);
+      const selection=this.lootSelection;
+      const item=selection?.game===game&&selection.byPlayer.has(p)?selection.byPlayer.get(p):game.nearbyLoot(p);
       if (!item || item.quicksandHidden || used.has(item.id) || !canSee(game, item)) continue;
       used.add(item.id);
       const sx = (item.x - this.camera.x) * this.camera.zoom + w / 2,
@@ -1609,9 +1634,9 @@ export class Renderer {
         width = Math.min(
           w - 16,
           Math.max(
-            ctx.measureText(name).width,
-            ctx.measureText(hint).width,
-            ctx.measureText(source).width,
+            measure(name),
+            measure(hint),
+            measure(source),
           ) + 14,
         ),
         height = 41;

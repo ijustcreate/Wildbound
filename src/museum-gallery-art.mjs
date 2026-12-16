@@ -199,3 +199,5 @@ export function drawMuseumExhibit(c,exhibit){
   }
   c.restore();
 }
+
+export { arch as drawMuseumArch, lantern as drawGalleryLantern };

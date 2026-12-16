@@ -12,8 +12,6 @@ export function groundVehicleDeckHeight(g,x,y){
 
 // A vehicle sits on top of the deck. Swimmers still see the channel beneath it.
 export function groundVehicleSurface(g,x,y){
- // Maple Court uses its own impassable creek over the Wild Lands water map.
- if(onCourt(g?.trainTest))return 'grass';
  const surface=waterAt(g,x,y);
  return (surface==='water'||surface==='shallow')&&groundVehicleDeckHeight(g,x,y)>0?'bridge':surface;
 }
@@ -23,6 +21,9 @@ export function vehicleWaterTarget(g,v){
  if(groundVehicleDeckHeight(g,v.x,v.y))return null;
  const pools=g.house?.pools||[],pool=pools.find(p=>v.x>=p.x&&v.x<p.x+p.w&&v.y>=p.y&&v.y<p.y+p.h);
  if(pool){for(const heading of [v.heading||0,Math.PI/2,Math.PI*1.5,0,Math.PI]){const b=vehicleWaterBounds(v,heading);if(pool.w<2*b.x+2||pool.h<b.top+b.bottom+2)continue;return {x:Math.max(pool.x+b.x+1,Math.min(v.x,pool.x+pool.w-b.x-1)),y:Math.max(pool.y+b.top+1,Math.min(v.y,pool.y+pool.h-b.bottom-1)),heading};}return null;}
+ // The creek is too narrow for the padded, axis-aligned ocean search
+ // at most headings. Let the car settle at its actual deep-water contact.
+ if(onCourt(g.trainTest))return groundVehicleSurface(g,v.x,v.y)==='water'?{x:v.x,y:v.y,heading:v.heading||0}:null;
  const b=vehicleWaterBounds(v),fits=(x,y)=>{for(let dy=-b.top;dy<=b.bottom;dy+=Math.min(16,b.top+b.bottom))for(let dx=-b.x;dx<=b.x;dx+=Math.min(16,b.x*2))if(groundVehicleSurface(g,x+dx,y+dy)!=='water')return false;return [[-b.x,b.bottom],[b.x,b.bottom],[b.x,-b.top]].every(([dx,dy])=>groundVehicleSurface(g,x+dx,y+dy)==='water');};
  if(fits(v.x,v.y))return {x:v.x,y:v.y,heading:v.heading||0};const offsets=[];for(let y=-192;y<=192;y+=16)for(let x=-192;x<=192;x+=16)offsets.push({x,y,d:x*x+y*y});offsets.sort((a,b)=>a.d-b.d);for(const {x,y}of offsets){const steps=Math.max(1,Math.ceil(Math.hypot(x,y)/8));let connected=true;for(let i=1;i<=steps;i++)if(groundVehicleSurface(g,v.x+x*i/steps,v.y+y*i/steps)!=='water'){connected=false;break;}if(connected&&fits(v.x+x,v.y+y))return {x:v.x+x,y:v.y+y,heading:v.heading||0};}return null;
 }

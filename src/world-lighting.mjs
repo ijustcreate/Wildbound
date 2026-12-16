@@ -49,9 +49,29 @@ function buildPropLightGeometry(p,tallHeight){
 // One height-aware caster field per rendered frame, shared by floor, props and
 // actors. No environment-specific whitelist; old saves gain it without migration.
 const fields=new WeakMap();
+function matchesLightingFrame(previous,game,sources){
+ let i=0;
+ const values=previous.values;
+ for(const s of sources){
+  if(values[i++]!==Math.round(s.x/8)||values[i++]!==Math.round(s.y/8)||values[i++]!==Math.round((s.height||30)/4)||
+     values[i++]!==s.radius||values[i++]!==s.owner)return false;
+ }
+ if(previous.count!==sources.length)return false;
+ for(const list of [game.players,game.enemies,game.followers])for(const a of list||[]){
+  if(values[i++]!==a.id||values[i++]!==Math.round(a.x/4)||values[i++]!==Math.round(a.y/4)||
+     values[i++]!==(a.hp>0)||values[i++]!==a.room)return false;
+ }
+ return i===values.length;
+}
 export function worldLightField(game,sources,room=null){
  if(!sources.length)return null;
- const previous=fields.get(game),actorsForFrame=[...(game.players||[]),...(game.enemies||[]),...(game.followers||[])],
+ const previous=fields.get(game);
+ // Light sources are shared by character and visibility passes. Compare the
+ // same rounded inputs without rebuilding strings on each repeated query.
+ if(game.time>0&&previous?.time===game.time&&previous.room===room&&previous.sources===sources&&
+    previous.scenery===game.scenery&&previous.house===game.house&&previous.supplyChests===game.supplyChests&&
+    matchesLightingFrame(previous,game,sources))return previous.field;
+ const actorsForFrame=[...(game.players||[]),...(game.enemies||[]),...(game.followers||[])],
   sourceFrame=sources.map(s=>[Math.round(s.x/8),Math.round(s.y/8),Math.round((s.height||30)/4),s.radius,s.owner].join(',')).join(';'),
   actorFrame=actorsForFrame.map(a=>[a.id,Math.round(a.x/4),Math.round(a.y/4),a.hp>0,a.room].join(',')).join(';'),
   frameKey=`${game.time||0}:${room||''}:${sourceFrame}:${actorFrame}`;
@@ -63,9 +83,13 @@ export function worldLightField(game,sources,room=null){
  const chestRevision=(game.supplyChests||[]).map(p=>[p.id,p.x,p.y,p.opened].join(',')).join(';');
  const tableRevision=JSON.stringify([game.phase,game.openingBoard,game.eventTestBoard])+chestRevision;
  const houseRevision=tableRevision+[...(game.house?.walls||[]),...(game.house?.doors||[]),...(game.house?.furniture||[])].map(p=>[p.id,p.kind,p.x,p.y,p.w,p.h,p.height,p.surfaceHeight,p.open,p.destroyed,p.broken,JSON.stringify(p.sectionDamage||{})].join(',')).join(';');
- const actors=[...(game.players||[]),...(game.enemies||[]),...(game.followers||[])];
+ const actors=actorsForFrame;
  const actorRevision=actors.map(a=>[a.id,a.height,Math.round(a.x),Math.round(a.y),Math.round((a.jumpHeight||0)+(a.groundHeight||0)),a.hp>0,a.room,a.swimming].join(',')).join(';');
  const key=`${room||''}:${revision}:${houseRevision}:${actorRevision}:${sources.map(s=>[Math.round(s.x),Math.round(s.y),Math.round(s.height||30),s.radius,s.owner].join(',')).join(';')}`;
+ const values=[];
+ for(const s of sources)values.push(Math.round(s.x/8),Math.round(s.y/8),Math.round((s.height||30)/4),s.radius,s.owner);
+ for(const a of actors)values.push(a.id,Math.round(a.x/4),Math.round(a.y/4),a.hp>0,a.room);
+ const snapshot={values,count:sources.length,time:game.time,room,sources};
  if(previous?.key===key&&previous.scenery===game.scenery&&previous.house===game.house&&previous.supplyChests===game.supplyChests)return previous.field;
  const volumes=[];
  const relevant=v=>sources.some(s=>Math.hypot(s.x-v.x,s.y-v.y)<(s.radius||280)+Math.max(v.rx,v.ry));
@@ -94,7 +118,7 @@ export function worldLightField(game,sources,room=null){
  }
  const hashKey=value=>{let hash=2166136261;for(let i=0;i<value.length;i++)hash=Math.imul(hash^value.charCodeAt(i),16777619);return hash>>>0;};
  const candidates=new WeakMap(),field={volumes,revision:hashKey(key),staticRevision:hashKey(`${room||''}:${revision}:${houseRevision}`),near(source){let list=candidates.get(source);if(!list){list=volumes.filter(v=>Math.hypot(source.x-v.x,source.y-v.y)<(source.radius||280)+Math.max(v.rx,v.ry));candidates.set(source,list);}return list;}};
- fields.set(game,{key,frameKey,scenery:game.scenery,house:game.house,supplyChests:game.supplyChests,field});return field;
+ fields.set(game,{...snapshot,key,frameKey,scenery:game.scenery,house:game.house,supplyChests:game.supplyChests,field});return field;
 }
 export function localLightStrength(field,source,point,owner=null){
  const distance=Math.hypot(point.x-source.x,point.y-source.y,(point.z??0)-(source.height??30));

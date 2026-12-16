@@ -1,4 +1,4 @@
-import {paintTrainFrame,paintTrainDeckEdge,paintTrainEndFrames,paintTrainRoofEnd,trainEngineProfile} from './train-construction.mjs';
+import {paintCoachSides,paintTrainFrame,paintTrainDeckEdge,paintTrainEndFrames,paintTrainRoofEnd,trainEngineProfile} from './train-construction.mjs';
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 import {paintTrainSeat,paintTrainTable,paintTrainMachinery,paintTrainCoachPanels,paintTrainCoachLining,paintTrainAisleCloth,paintTrainRoofDetails,paintTrainPartition,paintTrainPartitionSill,paintTrainCabWindows,paintTrainControls,paintTrainFirebox,paintTrainWallLining} from './train-craft.mjs';
 import {clipTrainFace,clipTrainLine} from './train-depth-clip.mjs';
@@ -8,7 +8,7 @@ import {trainAisleCutaway,trainWallOccludes} from './train-visibility.mjs';
 import {drawTenderCoal,coalClusters} from './train-coal.mjs';
 import {vehicleReflectionColors} from './car-art.mjs';
 import {TRAIN_PARTS,TRAIN_VIEWS,trainInterior,tenderLayout,trainDoorGeometry,trainSideDoorSpans} from './train-design.mjs';
-import {nativeCompartmentAisle,isTrainChessTable} from './train-interior.mjs';
+import {trainCocoaCups,nativeCompartmentAisle,isTrainChessTable} from './train-interior.mjs';
 import {trainLiveryKey,trainLiveryPaint} from './train-livery.mjs';
 import {trainWorld} from './train-track.mjs';
 export const TRAIN_ART_SIZE={width:560,height:300,x:280,y:210};
@@ -177,13 +177,14 @@ export function drawTrainPart(ctx,d,car,part,{time=0,distance=0,speed=0,engine=f
   }else{
    paintTrainEndFrames(p,car,P);
    const wallY=W/2-3;
-   const doors=trainSideDoorSpans(car),middle=doors[1].min;for(const side of[-1,1]){p.wallBox(0,side*wallY,19,middle*2,6,18,P.body,true);p.wallBox(0,side*wallY,57,L-7,6,7,P.body);for(const end of[-1,1])p.wallBox(end*(L/2-4),side*wallY,19,6,6,38,P.body,true);for(let x=-middle+11;x<middle-27;x+=34){p.wallBox(x,side*wallY,37,4,6,20,P.body);p.windowPane(x+15,side*(wallY+.3),40,25,14);p.line([[x+3,side*(wallY+1),53],[x+22,side*(wallY+1),53]],'#d4e5ce',1.5);}p.line([[-middle,side*(wallY+1),34],[middle,side*(wallY+1),34]],P.lining,2);}
+   const middle=trainSideDoorSpans(car)[1].min;
+   paintCoachSides(p,car,P,middle);
    if(details){
     paintTrainCoachPanels(p,car,P);
     if(!occlusionOnly)paintTrainCoachLining(p,car,P,middle*2,wallY);
    }
    // End wall door opening remains traversable between coaches.
-   for(const x of[-L/2+4,L/2-4])for(const side of[-1,1])p.wallBox(x,side*(W/4+10),20,6,W/2-20,37,P.body,true);
+   for(const x of[-L/2+4,L/2-4])for(const side of[-1,1])p.wallBox(x,side*(W/4+10),19,6,W/2-20,41,P.body,true);
   }
  }
  if(part==='furniture'){
@@ -198,12 +199,12 @@ export function drawTrainPart(ctx,d,car,part,{time=0,distance=0,speed=0,engine=f
    }
    return;
   }
-  const furniture=actorMask||maskFaces?p:trainFurniturePainter(p,car),cupIds=new Set(interior.filter(q=>q.kind==='table').slice(0,2).map(q=>q.id)),objects=interior.filter(o=>o.id!==omitFurnitureId&&(!tablesOnly||o.kind==='table')&&(!furnitureForeground||['table','seat','console','firebox'].includes(o.kind))).slice().sort((a,b)=>Math.sin(car.a)*(a.x-b.x)+Math.cos(car.a)*(a.y-b.y));
+  const furniture=actorMask||maskFaces?p:trainFurniturePainter(p,car),cups=trainCocoaCups(car,interior).sort((a,b)=>Math.sin(car.a)*(a.x-b.x)+Math.cos(car.a)*(a.y-b.y)),objects=interior.filter(o=>o.id!==omitFurnitureId&&(!tablesOnly||o.kind==='table')&&(!furnitureForeground||['table','seat','console','firebox'].includes(o.kind))).slice().sort((a,b)=>Math.sin(car.a)*(a.x-b.x)+Math.cos(car.a)*(a.y-b.y));
   for(const o of objects){const {x,y,w,h}=o;
    if(isAislePanel(o)){paintTrainPartitionSill(furniture,o,P,doors[car.id+':'+o.id]??o.open);continue;}
    if(o.kind==='wall'){if(car.kind==='engine')furniture.wallBox(x,y,20,w,h,27,shade(P.body,.82),true);else paintTrainPartition(furniture,o,P,details);}
    if(o.kind==='door'){const open=doors[car.id+':'+o.id]??o.open,panel=trainDoorGeometry(o,open);furniture.wallBox(panel.x,panel.y,20,w,h,25,'#6f4d3c',true);furniture.box(panel.x+w*.3,y,34,3,4,3,P.lining);}
-   if(o.kind==='table'){paintTrainTable(furniture,o,P,isTrainChessTable(car,o));if(car.kind==='compartments'&&cupIds.has(o.id)&&!cocoaTaken.has(car.id+':'+o.id)){const ring=(radius,z)=>Array.from({length:12},(_,i)=>{const a=i*Math.PI/6;return[x+Math.cos(a)*radius,y+Math.sin(a)*radius,z];});furniture.poly(ring(6,34.5),'#d9c49c',true);furniture.poly(ring(4.5,35),'#eee1bf');const low=ring(3.4,35),high=ring(3.8,41);for(let i=0;i<12;i++){const j=(i+1)%12;furniture.poly([low[i],low[j],high[j],high[i]],i<6?'#c1b18f':'#eee4c7');}furniture.poly(ring(3.8,41),'#fff2cf',true);furniture.poly(ring(2.8,41.5),'#754532');furniture.poly([[x-1.5,y-1,41.7],[x+.5,y-1,41.7],[x+1,y,41.7],[x-1,y+.4,41.7]],'#b27d50');const handle=Array.from({length:10},(_,i)=>{const a=i*Math.PI*2/9;return[x+4.7+Math.cos(a)*2.2,y,38+Math.sin(a)*2.5];});furniture.line(handle,'#f2e4c4',1.6);for(let i=0;i<2;i++){const drift=Math.sin(time*2+i)*1.5;furniture.line([[x-1+i*2,y,43],[x+drift-1+i*2,y,46],[x-drift+i*2,y,49]],'#d8e5d16a',1);}}}
+   if(o.kind==='table'){paintTrainTable(furniture,o,P,isTrainChessTable(car,o));for(const {table,id,x,y,scale} of cups){if(table!==o||cocoaTaken.has(car.id+':'+id))continue;const ring=(radius,z)=>Array.from({length:12},(_,i)=>{const a=i*Math.PI/6;return[x+Math.cos(a)*radius*scale,y+Math.sin(a)*radius*scale,z];});furniture.poly(ring(6,34.5),'#d9c49c',true);furniture.poly(ring(4.5,35),'#eee1bf');const low=ring(3.4,35),high=ring(3.8,41);for(let i=0;i<12;i++){const j=(i+1)%12;furniture.poly([low[i],low[j],high[j],high[i]],i<6?'#c1b18f':'#eee4c7');}furniture.poly(ring(3.8,41),'#fff2cf',true);furniture.poly(ring(2.8,41.5),'#754532');furniture.poly([[x-1.5,y-1,41.7],[x+.5,y-1,41.7],[x+1,y,41.7],[x-1,y+.4,41.7]],'#b27d50');const handle=Array.from({length:10},(_,i)=>{const a=i*Math.PI*2/9;return[x+(4.7+Math.cos(a)*2.2)*scale,y,38+Math.sin(a)*2.5];});furniture.line(handle,'#f2e4c4',1.6);for(let i=0;i<2;i++){const drift=Math.sin(time*2+i)*1.5;furniture.line([[x-1+i*2,y,43],[x+drift-1+i*2,y,46],[x-drift+i*2,y,49]],'#d8e5d16a',1);}}}
 
    if(o.kind==='seat'){
     paintTrainSeat(furniture,o,car.kind,P,details);

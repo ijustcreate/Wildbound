@@ -118,7 +118,7 @@ test('Solo rules require a fresh confirmation and the same house survives the ch
 test('Maple Court has a walkable bridge, survives saving and requires everyone indoors on the first roll',()=>{
  const {g,p,q}=setup(true);
  assert.ok(onCourt(g.trainTest));
- assert.equal(courtBlocked(X(156),Y(286),8),true);
+ assert.equal(courtBlocked(X(156),Y(286),8),false); // Swimmable creek beside the bridge
  assert.equal(courtBlocked(X(72),Y(33),8),false); // Living room
  assert.equal(courtBlocked(X(42),Y(26),8),true); // Outer wall
  Object.assign(q,{x:X(145),y:Y(297)});

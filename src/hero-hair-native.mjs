@@ -1,6 +1,6 @@
 // Half-unit silhouette drawings: S, SW, W, NW, N. Only symmetric cuts mirror.
 // Locks and tails are separate head-bound pieces, never baked character frames.
-export const NATIVE_HAIR_REVISION=10;
+export const NATIVE_HAIR_REVISION=11;
 const v=(...views)=>views;
 export const HAIR_CONTOURS={
  crop:v(
@@ -131,6 +131,23 @@ const explorerHairFit={
  pilot_coil:[1.06,.9,.64,.88],netmaker_plait:[1.04,1,.67,.92],marsh_sweep:[1.01,.87,.52,.93],
 };
 const coverBack=new Set(['bob','long','waves','afro','locs','shag','salt_ringlets','netmaker_plait','marsh_sweep']);
+// Separate contours for the part and the lock descending from it. Keep
+// these in head space so a moving tail never drags the fringe with it.
+const forelocks={
+ bob:[[-4,-4],[-3.5,-1.25],[-2,-1.75],[-1,-1.25],[1,-1.5],[1.5,-2.5],[2,-1.5],[4,-1.75],[4,-5]],
+ long:[[-5,-4],[-4.5,.5],[-3,-1.5],[-1.5,-2],[.5,-3.75],[3,-2],[4.5,.5],[5,-4]],
+ ponytail:[[-4.5,-4],[-4,-.5],[-3,-2.25],[-.75,-3],[1,-4]],
+ sidepart:[[-5.5,-4],[-5,-1],[-3.5,-.5],[-1,-1.5],[2.5,-4],[2,-5.5]],
+ pixie:[[-5,-4],[-5,-.75],[-3,-2],[-2,-1],[-.25,-2.25],[.5,-1.5],[2,-3],[4,-4.5]],
+ waves:[[-5,-5],[-5,-.5],[-3,-1.5],[-1,-2],[-.25,-3],[2,-1.5],[4,-1],[5,-4]],
+ braids:[[-5,-4],[-4.5,.5],[-3,-1.75],[-1,-2.5],[0,-1.5],[2,-3],[4,-2],[4,-4]],
+ twinbraids:[[-5,-4],[-4,-1.25],[-2,-2],[0,-3.25],[2,-2],[4,-1.25],[5,-4]],
+ sideponytail:[[-5,-4],[-4.5,-1],[-2,-.5],[.5,-2],[2,-4],[2,-5.5]],
+ orchard_braid:[[-5,-3],[-4,-1],[-2,-2],[.5,-1.25],[2.5,-2.5],[4,-4]],
+ pilot_coil:[[-5,-4],[-4,-1.5],[-2,-1],[0,-2],[2.5,-4.5],[1,-5.5]],
+ marsh_sweep:[[-6,-4],[-5.5,-1.5],[-3,-.5],[0,-2],[2,-4.5],[0,-5]],
+};
+const windswept=new Set(['pixie','shag','marsh_sweep','sidepart','sideponytail']);
 
 // Close the gap between the styled crown and the projected skull. The
 // temple narrows towards the visible ear, leaving the cheek and brow open.
@@ -155,6 +172,26 @@ function fitExplorerDrawing(style,d,drawing){
  };
  const ends=([x,y])=>[x*width,y*fall-.68];
  const crown=drawing.crown.map(points=>points.map(cap));
+ const sign=d>4?-1:1;
+ if(!back&&forelocks[style]){
+  const shift=profile?-2.25:d===0?0:-1.45;
+  crown.push(forelocks[style].map(([x,y])=>[sign*(x*(profile?.66:d===0?1:.84)+shift),y-(profile?1.2:d===0?0:.3)]));
+ }
+ if(windswept.has(style)){
+  const wind=style==='marsh_sweep'?1.5:1;
+  crown.push([[-5,-4],[-4,-6],[-1.5,-7],[-2.5,-8.25],[.5,-7.5],[2,-8],[1.5,-7],[4,-6],[5,-4]]
+   .map(([x,y])=>[sign*(x+(y+4)*.24*wind),y]));
+  if(style==='shag'||style==='marsh_sweep'){
+   for(const s of (back||d===0?[-1,1]:[sign])){
+    crown.push([[3,-4],[5.5,-3],[6,-.5],[7,1],[5.5,.5],[6.5,3],[5,2.5],[5.5,5],[3.5,3]].map(([x,y])=>[s*x,y]));
+   }
+  }
+ }
+ if(style==='waves'||style==='salt_ringlets'){
+  for(const s of (back||d===0?[-1,1]:[sign])){
+   crown.push([[4,-5],[6,-4],[6.5,-2],[6,.5],[7,2],[7,3.5],[6.5,5],[7,6.5],[5,8.5],[5.5,6],[4.5,4],[5,2],[4,0]].map(([x,y])=>[s*x,y]));
+  }
+ }
  if(back&&style==='bob'){
   const hem=crown[0];
   const index=hem.findIndex(([,y])=>y>4);
@@ -167,12 +204,10 @@ function fitExplorerDrawing(style,d,drawing){
  }
  // Short overlapping tips preserve the individual cut at the hairline.
  if(!back&&style!=='mohawk'){
-  const sweep=style==='sidepart'||style==='marsh_sweep'||style==='undercut';
+  const sweep=style==='undercut';
   const center=profile?-2.5:d===0?0:-1.5;
   const tips={
-   bob:[[-3,-3],[-2,-2],[-.5,-2.5],[1,-2],[3,-2.2],[3,-4],[-3,-4]],
    shag:[[-3,-3],[-2.5,-1.5],[-1,-2.5],[0,-1.75],[1,-3],[2,-2],[3,-4],[-3,-4]],
-   pixie:[[-3,-2],[-1.5,-1.2],[-.5,-2.4],[.5,-2],[1.5,-3],[3,-4],[-3,-4]],
    locs:[[-3,-3],[-2,-1.75],[-1,-2.5],[0,-1.5],[1,-2.5],[2,-2],[3,-4],[-3,-4]],
   };
   const tip=sweep?[[-3.5,-2],[-3,-1.3],[-.5,-2.4],[1.75,-3.6],[-2,-4]]:tips[style];
@@ -241,7 +276,8 @@ export function hairDrawing(style,d,frame=0,action='idle',compact=false){
    details.push({type:'ringlet',x,y,front:back});
   }
  }
- if(style==='ponytail')addTail(anchorBack[d],tail);
+ if(style==='ponytail')addTail(anchorBack[d],compact?
+  [[-1,-1],[1,-1],[2.5,.5],[2.75,3],[2,5],[2.25,7],[1.5,9],[0,10.5],[.25,8.5],[-1,9.5],[-2,7],[-1.25,4],[-2,2]]:tail);
  if(style==='braids'){
   addTail(anchorBack[d],braid);
   // Classic braids frame the cheeks more closely than twin pigtails; keep the

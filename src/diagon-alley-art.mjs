@@ -27,7 +27,8 @@ import {drawPortalFlash} from './portal-transition.mjs';
 import {drawTwilightWorld} from './twilight-reality-art.mjs';
 import {queueAlleyStreetProps} from './diagon-alley-props.mjs';
 import {shape} from './diagon-shop-brush.mjs';
-import {alleyResidentsFor,drawAlleyResidentActivity} from './diagon-residents.mjs';
+import {alleyResidentsFor,alleySpeaker,drawAlleyResidentActivity} from './diagon-residents.mjs';
+import {speechMouth} from './dialogue-mouth.mjs';
 import {drawDiagonVisitingCreature} from './diagon-visiting-creature-art.mjs';
 import {paintDiagonVisitorForm} from './diagon-visitor-render.mjs';
 import {drawDiagonFootprints} from './diagon-footprints.mjs';
@@ -143,8 +144,14 @@ export function drawDiagonAlley(renderer,g,w,h,party=g.players.filter(p=>!p.room
   if(visible(x,y,34,73))objects.push({depth:y,paint:()=>streetLamp(c,x,y,district,g.time)});
  for(const candle of NOCTURNE_WALL_CANDLES)
   if(visible(candle.x,candle.y,24,52))objects.push({depth:candle.y+4,paint:()=>drawNocturneWallCandles(c,candle,g.time)});
- const actors=staffed?[...party,...alleyResidentsFor(g)]:party;
- for(const p of actors)if(visible(p.x,p.y,80,100))objects.push({depth:p.y,partyMember:party.includes(p),player:gardenBenchActor(g,p)});
+ const residents=staffed?alleyResidentsFor(g):[];
+ const speaker=staffed&&alleySpeaker(g,visible,party,residents);
+ const actors=staffed?[...party,...residents]:party;
+ for(const p of actors)if(visible(p.x,p.y,80,100)){
+  const pose=gardenBenchActor(g,p);
+  const player=p===speaker?.actor?{...pose,speechMouth:speechMouth(speaker.line,speaker.elapsed)}:pose;
+  objects.push({depth:p.y,partyMember:party.includes(p),player});
+ }
  for(const a of renderedEnemyActors(g))if(a.allyOwner!=null&&a.hp>0&&!a.room&&!a.controlledBy&&visible(a.x,a.y,80,100))
   objects.push({depth:a.y,player:a,size:43});
  for(const a of g.ghosts||[])if((a.pet||a.ritualKill)&&a.owner!=null&&a.hp>0&&!a.room&&!a.controlledBy&&visible(a.x,a.y,80,100))
@@ -192,7 +199,7 @@ export function drawDiagonAlley(renderer,g,w,h,party=g.players.filter(p=>!p.room
  drawNocturneStreetFog(c,g,bounds,nocturnePaving);
  drawAlleyDust(c,g.time,bounds,{paths:ALLEY_PATHS,insideNocturne,zoom:cam.zoom});
  for(const p of g.players)if(inGardenPond(p)&&visible(p.x,p.y,30,34))drawBreath(c,p);
- if(staffed)drawAlleyResidentActivity(c,g,visible,bounds,party);
+ if(staffed)drawAlleyResidentActivity(c,g,visible,bounds,party,speaker);
  drawStoragePortals(c,g,d=>visible(d.x,d.y,70,70));
  drawPortal(c,{...ALLEY.entry,color:DIAGON_PORTAL_COLOR,forestTravel:true},g.time,'RETURN');text(c,'Return to Jungle Ruins station',8000,5725,12);
  c.restore();

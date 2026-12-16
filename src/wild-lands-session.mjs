@@ -18,10 +18,10 @@ const TRAIN_PROGRESS=[
  'autoStationStop','requestedStop','lastArrivalKey','lastStationStop','passengerRest','conductor','railwayTicket','conductorDestination','conductorWhistles',
  'conductorSpeech','studentConversations','studentSpeech','studentFrogs','alleyActors','alleyMerchants',
  'alleyOpened','alleyOpenedAt','alleyReturn','wildLandsReturn','hollowActors','hollowSurfaceActors','spiderDen','hollowEncounter','mountainEncounter','damagedBuildings','destructionRevision','overlookMaze','quidditch','quidditchReturn','alleyQuidditchResult','nocturneDarkWizards','nocturneDarkWizardDrops',
- 'wildBiomeSpawns','wildBiomeRoomActors','diagonCritterState','nativeGravestoneDamage','pickedPumpkins','pickedRoses','tomorrowGraves','silkBundles','cemeteryStory','keeperHome','nocturneCemetery','hogsmeade','wrongTurnDoors',
+ 'wildBiomeSpawns','wildBiomeRoomActors','diagonCritterState','nativeGravestoneDamage','pickedPumpkins','pickedRoses','tomorrowGraves','silkBundles','cemeteryStory','keeperHome','keeperAsleep','nocturneCemetery','hogsmeade','wrongTurnDoors',
  'pirateCrew','pirateWreckCrew','homesteadStockings',
  'arena','arenaSerial','wildCoastalCaught','alleyGroundLoot','arenaGroundLoot','pitchGroundLoot','pitchEntranceLoot','nocturneBoss','homesteadBoard','tickTockDefeated','hollowStalactites',
- 'borginMirrorFight','borginMirrorClaims','borginMirrorReturns','greyhavenBridgeRaised','vigilSlide','wildSlimeHollow','moonveilSanctuary','voidMoonveilQuest','fossilCamp','observatoryMeteors',
+ 'borginMirrorFight','borginMirrorClaims','borginMirrorReturns','greyhavenBridgeRaised','vigilSlide','vigilStage','wildSlimeHollow','moonveilSanctuary','voidMoonveilQuest','fossilCamp','observatoryMeteors',
  'expeditionRoomActors','activeTwilightReality','expeditionRealityProgress','holidaySeeded','twilightLighthouse','voidSkiff','pendingRoute',
 ];
 

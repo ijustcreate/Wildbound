@@ -1,0 +1,7 @@
+# Native mystery art and nine witness events
+
+The earlier separate sprite painter bypassed the Wildbound rig. The six roles now use Animator, the existing fitted helmets, Moonsteel, ghost and human outfits. The cache separates costume helmets. Capture, the spare suit and stage images use the same rigs. Wildbound gallery exhibits, Northern Beacon, Brinebell schooner, beach props, castle runner, divination textiles, astronomy windows and furnishings replace simplified shapes. Case-specific clues, lighting and mechanisms remain. The second review removed the overlapping tower and shelves and moved chat away from evidence.
+
+Each of nine clues triggers one local event and brings in a witness with a choice, retry and finding. Talk to each gold-star witness before starting the trap. Three confirmations enlarge the catch area, pre-rig the harbor net or automate the last curtain cue. Interact again after unmasking for a confession. Existing franchise performances were left intact. Confirmations live in each case record, transient entrances do not persist and replay clears the bonus without clearing claimed prizes.
+
+Checks on modified source with HEAD at e8e9ed35 during handoff. 28 targeted tests passed including reverse order, reload, retries, standard and assisted solutions, interrogation and replay. 172 muted Electron dialogue checks and 25 final staged captures under test-output/case-art/final. No continuous walk-through, physical controllers, live co-op or packaged verification. No package, shortcut, save profile or commit created by this work.

@@ -1,4 +1,5 @@
 import {trialRoom} from './sister-layout.mjs';
+import {drawTrainToast} from './train-toast.mjs';
 import {drawTrialGround,drawTrialMap,trialActor,trialShadow} from './sister-temple-art.mjs';
 import {renderedEnemyActors} from './editor-render-visibility.mjs';
 import {drawExpeditionCompanion,expeditionCompanionSubjects} from './expedition-companion-art.mjs';
@@ -61,6 +62,11 @@ export function drawVoidPyramidRoomScene(renderer,g,w,h,bounds,party,followers,p
  if(!temple)drawTwilightWorld(renderer,g,w,h);
  if(!renderer.splitChild)(temple?drawTrialMap:drawVoidPyramidRoomMap)(renderer,g,w,h);
  drawCastlePrompts(c,renderer,w,h,party.map(player=>({player,prompt:promptFor(g,player)})));
- drawRailwayRoomNotice(c,renderer,t,w,h);
+ const trial=temple&&t.reedwatch.trials[t.design.activeRoom];
+ if(trial?.noticeUntil>t.time){
+  const notice=trial.raise>0?trial.notice+' · '+Math.ceil(trial.raise)+'s':trial.notice;
+  if(renderer.splitChild)drawTrainToast(renderer,w,h,notice);
+  else drawRailwayRoomNotice(c,renderer,{notice,noticeUntil:trial.noticeUntil,time:t.time},w,h);
+ }else drawRailwayRoomNotice(c,renderer,t,w,h);
  drawPortalFlash(c,g,w,h,renderer.cameraOwnerIds);
 }

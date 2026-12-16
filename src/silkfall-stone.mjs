@@ -70,6 +70,31 @@ function root(c,x,y,seed){
  }
 }
 export function paintWalls(c,x,y){
+ // A tall, recessed face behind the north rim gives the queen real holds.
+ if(x<8470&&x+256>7590&&y<3370&&y+256>2760){
+  for(const sign of [-1,1]){
+   for(let i=0;i<6;i++){
+    const a=8030+sign*(94+i*34),b=2770+Math.floor(hash(i,11)*130);
+    for(let j=0;j<12;j++){
+     const s=50*i+j,u=a+Math.round(hash(s,4)*28),v=b+j*34;
+     if(v>3230||v<y-55||v>y+311)continue;
+     stone(c,u,v,32+s%12,32+s%17,s,lower);
+    }
+   }
+  }
+  for(let row=0;row<18;row++){
+   const py=2800+row*25;
+   if(py<y-160||py>y+286)continue;
+   for(let col=-3-row%2;col<=3+(row%3===0?1:0);col++){
+    const seed=320+row*11+col;
+    const px=8030+col*38+Math.floor(hash(seed,2)*20-10);
+    const lip=py+Math.floor(hash(seed,3)*21);
+    stone(c,px,lip,24+seed%7,20+seed%6,seed,Math.abs(col)>2||row<9?lower:slate);
+    if(seed%5===1)line(c,px-12,lip-5,px+5,lip-11,'#828399');
+    if(seed%7===2&&Math.abs(col)>1)root(c,px,lip,seed);
+   }
+  }
+ }
  const nearby=rim.filter(q=>q.x>x-96&&q.x<x+352&&q.y>y-160&&q.y<y+352);
  for(const q of nearby){
   const {dx,dy,seed:s}=q;
@@ -85,6 +110,10 @@ export function paintWalls(c,x,y){
   const {dx,dy,seed:s}=q;
   if(s%6===1)root(c,q.x+dx*26,q.y+dy*26,s);
  }
+}
+
+export function fallingSlate(c,x,y,r,seed){
+ stone(c,Math.round(x),Math.round(y),r,Math.ceil(r*.86),seed,seed%3?slate:shale);
 }
 export function rimChips(c,x,y){
  for(const q of rim){

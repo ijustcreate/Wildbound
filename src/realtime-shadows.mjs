@@ -35,31 +35,31 @@ export function pointLightVisibility(field,source,point,ignoreOwner=null){
 }
 const clamp=(v,min=0,max=255)=>Math.max(min,Math.min(max,Math.round(v)));
 const shadowLobe=(x,y,cx,cy,rx,ry)=>Math.max(0,1-Math.hypot((x-cx)/rx,(y-cy)/ry));
-const footprint=(x,y,shape)=>{
+function footprintFor(shape){
  const name=String(shape||'').toLowerCase();
- if(name==='forest_canopy')return Math.max(
+ if(name==='forest_canopy')return (x,y)=>Math.max(
   shadowLobe(x,y,-.48,-.16,.55,.67)*.79,
   shadowLobe(x,y,-.02,-.27,.66,.78),
   shadowLobe(x,y,.48,.02,.55,.68)*.85,
   shadowLobe(x,y,-.13,.39,.59,.55)*.64);
- if(name==='forest_conifer')return Math.max(
+ if(name==='forest_conifer')return (x,y)=>Math.max(
   shadowLobe(x,y,-.14,-.23,.48,.79),
   shadowLobe(x,y,.23,.07,.69,.57)*.72,
   shadowLobe(x,y,-.35,.28,.62,.52)*.64);
- if(name==='forest_bush')return Math.max(
+ if(name==='forest_bush')return (x,y)=>Math.max(
   shadowLobe(x,y,-.51,.11,.52,.69)*.75,
   shadowLobe(x,y,-.09,-.18,.63,.77),
   shadowLobe(x,y,.44,.04,.54,.64)*.82);
- if(name==='box')return Math.abs(x)<=1&&Math.abs(y)<=1?1:0;
- if(name==='actor'||name==='humanoid')return Math.hypot(x/.72,y)>1?0:1-Math.hypot(x/.72,y);
- if(name==='quadruped'||/crocodile|elephant|lion|tiger|wolf|boar|rhino|zebra|dragon/.test(name))return Math.max(0,1-Math.hypot(x/1.18,y/.58));
- if(name==='bird'||/bat|crow|raven|wasp|bee|tsetse/.test(name))return Math.max(0,1-Math.hypot(x/1.35,y/.52));
- if(name==='golem')return Math.max(0,1-Math.max(Math.abs(x),Math.abs(y))**1.7);
- if(name==='tree'||/tree|palm|pine|cedar/.test(name)){const trunk=Math.max(0,1-Math.hypot(x/.24,y/.42));const crown=Math.max(0,1-Math.hypot(x/1.02,(y+.18)/.82));return Math.max(trunk,crown);}
- if(name==='rock'||/rock|boulder|stone|ruin/.test(name))return Math.max(0,1-Math.hypot(x/(.82+.12*y),y/.82));
- if(name==='bush'||/bush|shrub/.test(name))return Math.max(0,1-Math.hypot(x/1.12,y/.72));
- if(/fern|flower|grass/.test(name))return Math.max(0,1-Math.hypot(x/.58,y/1.12));
- return Math.max(0,1-Math.hypot(x,y));
+ if(name==='box')return (x,y)=>Math.abs(x)<=1&&Math.abs(y)<=1?1:0;
+ if(name==='actor'||name==='humanoid')return (x,y)=>{const r=Math.hypot(x/.72,y);return r>1?0:1-r;};
+ if(name==='quadruped'||/crocodile|elephant|lion|tiger|wolf|boar|rhino|zebra|dragon/.test(name))return (x,y)=>Math.max(0,1-Math.hypot(x/1.18,y/.58));
+ if(name==='bird'||/bat|crow|raven|wasp|bee|tsetse/.test(name))return (x,y)=>Math.max(0,1-Math.hypot(x/1.35,y/.52));
+ if(name==='golem')return (x,y)=>Math.max(0,1-Math.max(Math.abs(x),Math.abs(y))**1.7);
+ if(name==='tree'||/tree|palm|pine|cedar/.test(name))return (x,y)=>{const trunk=Math.max(0,1-Math.hypot(x/.24,y/.42));const crown=Math.max(0,1-Math.hypot(x/1.02,(y+.18)/.82));return Math.max(trunk,crown);};
+ if(name==='rock'||/rock|boulder|stone|ruin/.test(name))return (x,y)=>Math.max(0,1-Math.hypot(x/(.82+.12*y),y/.82));
+ if(name==='bush'||/bush|shrub/.test(name))return (x,y)=>Math.max(0,1-Math.hypot(x/1.12,y/.72));
+ if(/fern|flower|grass/.test(name))return (x,y)=>Math.max(0,1-Math.hypot(x/.58,y/1.12));
+ return (x,y)=>Math.max(0,1-Math.hypot(x,y));
 };
 
 /** Height-map bundle used by both the runtime compositor and the World editor.
@@ -109,12 +109,12 @@ export function resampleShadowMaps(m,width=DEFAULT_SIZE,height=DEFAULT_SIZE){
 /** Height-field ray march. The destination is shadowed if any shared caster
  * layer intersects the sun ray; stable ground height is intentionally
  * separate from fine caster detail to prevent stair/terrain shimmer. */
-export function rayMarchShadow(m,planes,x,y,{dx,dy,elevation=Math.PI/4,bias=m.bias??3,steps=m.raySteps??48,soft=false}={}){
+export function rayMarchShadow(m,planes,x,y,{dx,dy,elevation=Math.PI/4,bias=m.bias??3,steps=m.raySteps??48,soft=false,ray}={}){
  const ix=Math.floor(x),iy=Math.floor(y),w=m.width,h=m.height;
  if(ix<0||iy<0||ix>=w||iy>=h)return 0;
- const at=iy*w+ix,base=planes.ground[at],rise=Math.tan(elevation)*m.cellSize;
+ const at=iy*w+ix,base=planes.ground[at],rise=ray?.rise??Math.tan(elevation)*m.cellSize;
  for(let n=1;n<=steps;n++){
-  const sx=Math.round(ix+dx*n),sy=Math.round(iy+dy*n);
+  const sx=Math.round(ix+(ray?ray.x[n]:dx*n)),sy=Math.round(iy+(ray?ray.y[n]:dy*n));
   if(sx<0||sy<0||sx>=w||sy>=h)break;
   // Base elevation is sampled independently at each ray step; detail and the
   // supplemental back plane are relative caster height above that stable base.
@@ -126,12 +126,24 @@ export function rayMarchShadow(m,planes,x,y,{dx,dy,elevation=Math.PI/4,bias=m.bi
  }
  return 0;
 }
+// Store exact double products. Rounding an offset before adding the
+// receiver coordinate changes intersections close to half-cell boundaries.
+let lastRay;
+function prepareRay(dx,dy,elevation,cell,steps){
+ if(!(steps>=1&&steps<=150))return null;
+ const rise=Math.tan(elevation)*cell;
+ if(lastRay&&lastRay.dx===dx&&lastRay.dy===dy&&lastRay.rise===rise&&lastRay.steps===steps)return lastRay;
+ const x=new Float64Array(steps+1),y=new Float64Array(steps+1);
+ for(let n=1;n<=steps;n++){x[n]=dx*n;y[n]=dy*n;}
+ return lastRay={dx,dy,rise,steps,x,y};
+}
 export function buildShadowMask(m,{azimuth=m.lightAzimuth,elevation=m.lightElevation,steps=m.raySteps,bias=m.bias,darkness=m.darkness,soft=false,planes=shadowMapPlanes(m),mask=new Uint8Array(m.width*m.height),bounds={sx:0,sy:0,ex:m.width,ey:m.height}}={}){
  const angle=azimuth*Math.PI/180;
  // The ray travels from a receiver toward the light; this avoids a second
  // raster pass and treats overlapping objects as one shared height source.
  const dx=Math.cos(angle),dy=Math.sin(angle),elev=Math.max(.01,elevation*Math.PI/180);
- for(let y=Math.max(0,bounds.sy);y<Math.min(m.height,bounds.ey);y++)for(let x=Math.max(0,bounds.sx);x<Math.min(m.width,bounds.ex);x++){const strength=rayMarchShadow(m,planes,x,y,{dx,dy,elevation:elev,bias,steps,soft});mask[y*m.width+x]=strength?clamp(darkness*255*strength):0;}
+ const options={dx,dy,elevation:elev,bias,steps,soft,ray:prepareRay(dx,dy,elev,m.cellSize,steps)};
+ for(let y=Math.max(0,bounds.sy);y<Math.min(m.height,bounds.ey);y++)for(let x=Math.max(0,bounds.sx);x<Math.min(m.width,bounds.ex);x++){const strength=rayMarchShadow(m,planes,x,y,options);mask[y*m.width+x]=strength?clamp(darkness*255*strength):0;}
  return mask;
 }
 const staticShadowFields=new WeakMap();
@@ -144,16 +156,16 @@ function stampCasters(planes,m,casters,lights,originX,originY){
    const cx=(source.x-originX)/cell,cy=(source.y-originY)/cell;
    const px=cx-Math.cos(angle)*jump*.42/cell,py=cy-Math.sin(angle)*jump*.42/cell;
    const rx=Math.max(1,Math.ceil((source.radiusX||source.radius||16)*scale/cell)),ry=Math.max(1,Math.ceil((source.radiusY||source.radius||12)*scale/cell));
-   const height=clamp((source.shadowHeight||source.height||56)*(1-jumpRatio*.28)),shape=source.shadowShape||source.kind;
-   for(let y=Math.floor(py-ry);y<=Math.ceil(py+ry);y++)for(let x=Math.floor(px-rx);x<=Math.ceil(px+rx);x++)if(x>=0&&y>=0&&x<m.width&&y<m.height){const d=footprint((x-px)/rx,(y-py)/ry,shape);if(d>.08){const i=y*m.width+x;planes.detail[i]=Math.max(planes.detail[i],clamp(height*d));}}
+   const height=clamp((source.shadowHeight||source.height||56)*(1-jumpRatio*.28)),footprint=footprintFor(source.shadowShape||source.kind);
+   for(let y=Math.floor(py-ry);y<=Math.ceil(py+ry);y++)for(let x=Math.floor(px-rx);x<=Math.ceil(px+rx);x++)if(x>=0&&y>=0&&x<m.width&&y<m.height){const d=footprint((x-px)/rx,(y-py)/ry);if(d>.08){const i=y*m.width+x;planes.detail[i]=Math.max(planes.detail[i],clamp(height*d));}}
   }
 }
 const actorShadowKernels=new Map();
 function softActorKernel(o){
  const key=Object.values(o).join(':');let result=actorShadowKernels.get(key);if(result)return result;
- const {rx,ry,height,shape,dx,dy,slope,steps,darkness,ratio,fx,fy}=o,cells=new Map();
+ const {rx,ry,height,shape,dx,dy,slope,steps,darkness,ratio,fx,fy}=o,cells=new Map(),footprint=footprintFor(shape);
  for(let y=-Math.ceil(ry);y<=Math.ceil(ry);y++)for(let x=-Math.ceil(rx);x<=Math.ceil(rx);x++){
-  const strength=footprint(x/rx,y/ry,shape);if(strength<.08)continue;
+  const strength=footprint(x/rx,y/ry);if(strength<.08)continue;
   const reach=Math.min(steps,shape==='actor'?6:8,height*strength/slope),alpha=clamp(darkness*255*(.25+strength*.35)*(1-ratio*.28));
   for(let t=0;t<=reach;t++)for(const [ox,oy,weight]of softShadowTaps){const px=Math.round(fx+x+dx*t)+ox,py=Math.round(fy+y+dy*t)+oy,k=px+','+py;cells.set(k,Math.max(cells.get(k)||0,Math.round(alpha*weight)));}
  }
@@ -221,9 +233,30 @@ export function makeShadowCanvas(m,{azimuth,elevation,steps,bias,darkness,caster
    for(let i=0;i<kernel.length;i+=3){const x=ix+kernel[i],y=iy+kernel[i+1];if(x<0||y<0||x>=m.width||y>=m.height)continue;const at=y*m.width+x;mask[at]=Math.max(mask[at],kernel[i+2]);}
   }
  }
- let pixels=shadowPixelBuffers.get(canvas);if(!pixels||pixels.width!==m.width||pixels.height!==m.height){pixels=c.createImageData(m.width,m.height);shadowPixelBuffers.set(canvas,pixels);}
- const rgba=new Uint32Array(pixels.data.buffer),tint=softActors?0x262b15:0;for(let i=0;i<mask.length;i++)rgba[i]=tint|(mask[i]<<24);
- c.putImageData(pixels,0,0);return canvas;
+ // The private runtime canvas retains its previous contents. External
+ // callers may have cleared their canvas, so always upload those in full.
+ let buffer=shadowPixelBuffers.get(canvas);
+ const w=m.width,h=m.height;
+ let full=!buffer||buffer.pixels.width!==w||buffer.pixels.height!==h;
+ if(full){
+  const pixels=c.createImageData(w,h);
+  buffer={pixels,rgba:new Uint32Array(pixels.data.buffer)};
+  shadowPixelBuffers.set(canvas,buffer);
+ }
+ const {pixels,rgba}=buffer,tint=softActors?0x262b15:0;
+ full=full||canvasCache.get(m)?.canvas!==canvas;
+ let first=h,last=-1;
+ for(let y=0;y<h;y++){
+  let dirty=false;
+  for(let i=y*w,end=i+w;i<end;i++){
+   const value=(tint|(mask[i]<<24))>>>0;
+   if(rgba[i]!==value){rgba[i]=value;dirty=true;}
+  }
+  if(dirty){first=Math.min(first,y);last=y;}
+ }
+ if(full)c.putImageData(pixels,0,0);
+ else if(last>=first)c.putImageData(pixels,0,0,0,first,w,last-first+1);
+ return canvas;
 }
 
 /** Procedural starting asset from the authored scene's prop footprints. Artists

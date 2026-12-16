@@ -1,4 +1,8 @@
-import {queueSpots} from './maple-visits.mjs';
+import {tickBellwood} from './maple-bellwood.mjs';
+import {sharedGoal} from './maple-yard-play.mjs';
+import {registerYardGuests} from './house-chair-seating.mjs';
+import {returnSpeed,yardAt,yardVisit,playerInSeat} from './maple-yard-life.mjs';
+import {queueSpots,currentTruck,truckAt} from './maple-visits.mjs';
 import {atHome,routines} from './maple-court-home.mjs';
 import {walkToward} from './maple-court-walk.mjs';
 import {X,Y,seats,cottages,lots,doorstep,inCottage} from './maple-court.mjs';
@@ -58,7 +62,11 @@ export function residentAt(n,t){
  const {walk,distance,actor,slot,lot}=n;
  const {departure,returnTime}=n;
  const back=t>=returnTime;
- const d=back?distance-(t-returnTime-slot*1.2)*72:(t-departure)*72;
+ const d=back?distance-(t-returnTime-slot*1.2)*returnSpeed:(t-departure)*72;
+ if(d<0&&back){
+  const yard=yardAt(n,t);
+  if(yard)return {...actor,...yard,step:t*9};
+ }
  if(d<0)return {...actor,...n.indoor,faceX:0,faceY:1,indoors:true};
  const moving=d<distance,seg=moving?walk.find(a=>a.end>d):walk.at(-1);
  const k=moving?(d-seg.start)/seg.length:1,dir=back?-1:1;
@@ -96,19 +104,22 @@ function sit(a,s){
 function snapshot(g,t){
  const actors=neighbors.map((n,i)=>{
   const a=residentAt(n,t),seat=seatFor(g,i,t);
+  if(a.yardUse)Object.assign(a,sharedGoal(g,a));
+  if(playerInSeat(g,a.yardUse))a.yardUse=null;
   if(seat){Object.assign(a,seat.approach);sit(a,seat);}
   return a;
  });
  chat(actors,t);
  const walkers=neighbors.map((n,i)=>{
   const back=t>=n.returnTime+n.slot*1.2;
-  const d=back?n.distance-(t-n.returnTime-n.slot*1.2)*72:(t-n.departure)*72;
+  const d=back?n.distance-(t-n.returnTime-n.slot*1.2)*returnSpeed:(t-n.departure)*72;
   let j=n.walk.findIndex(s=>s.end>d);
   if(j<0)j=n.walk.length;
-  return {back,index:back?Math.min(j,n.route.length-1):j+1};
+  return {back,index:back&&d<0?-1:back?Math.min(j,n.route.length-1):j+1};
  });
  for(const [i,a] of actors.entries())if(a.indoors)atHome(g,neighbors[i],a,walkers[i],t,0);
  const frame={t,actors,walkers};
+ registerYardGuests(g,actors);
  frames.set(g,frame);return frame;
 }
 export function residents(g){
@@ -117,6 +128,7 @@ export function residents(g){
  return (!frame||Math.abs(frame.t-t)>1&&frame.t-t<DAY_LENGTH-1?snapshot(g,t):frame).actors;
 }
 export function advanceResidents(g,blocked){
+ if(g.trainTest?.finalGame)tickBellwood(g);
  const t=(g.sky?.elapsed||0)%DAY_LENGTH;
  let frame=frames.get(g);
  // Dawn wraps while breakfast is underway. Keep walkers on their paths.
@@ -124,6 +136,7 @@ export function advanceResidents(g,blocked){
  if(dt>1){frame=snapshot(g,t);dt=0;}
  else if(t<frame.t)for(const w of frame.walkers)w.back=false;
  frame.t=t;
+ const visit=g.trainTest?currentTruck(g.trainTest):truckAt(t);
  for(const [i,n] of neighbors.entries()){
   const a=frame.actors[i],w=frame.walkers[i],route=n.route;
   const returning=t>=n.returnTime+n.slot*1.2;
@@ -140,10 +153,10 @@ export function advanceResidents(g,blocked){
    w.back=true;w.index=Math.min(w.index-1,route.length-1);
   }
   const child=[2,3,9,10].indexOf(i);
-  if(child>=0&&t>=95&&t<136&&!returning){
+  if(child>=0&&visit&&visit.age>=7&&visit.age<48&&!returning){
    delete a.courtSeat;delete a.parkFacing;
-   if(t<96||walkToward(a,w,queueSpots[child],dt*1.85,blocked)){
-    Object.assign(a,{moving:false,walking:false,faceX:0,faceY:-1,speech:t<96?'That song!':t<113?'Mint, please!':''});
+   if(visit.age<8||walkToward(a,w,queueSpots[child],dt*1.85,blocked)){
+    Object.assign(a,{moving:false,walking:false,faceX:0,faceY:-1,speech:visit.age<8?'That song!':visit.age<25?'Mint, please!':''});
    }else delete a.speech;
    continue;
   }
@@ -154,6 +167,10 @@ export function advanceResidents(g,blocked){
    delete a.courtSeat;delete a.parkFacing;
   }
   if(dt<=0)continue;
+  if(w.index<0&&w.back){
+   if(!yardVisit(g,n,a,w,t,dt,blocked))atHome(g,n,a,w,t,dt,true);
+   continue;
+  }
   if(w.index>=0&&w.index<route.length){
    let goal=route[w.index];
    // An intermediate marker may itself be underneath a parked vehicle.
@@ -161,9 +178,8 @@ export function advanceResidents(g,blocked){
    if(w.index!==1&&next>=0&&next<route.length&&blocked(goal.x,goal.y)){
     w.index=next;goal=route[next];
    }
-   if(walkToward(a,w,goal,dt,blocked)){
+   if(walkToward(a,w,goal,w.back?dt*returnSpeed/72:dt,blocked)){
     w.index+=w.back?-1:1;
-    if(w.index<0)atHome(g,n,a,w,t,dt,true);
    }
   }else if(seat){
    if(walkToward(a,w,seat.approach,dt,blocked))sit(a,seat);
@@ -174,6 +190,24 @@ export function advanceResidents(g,blocked){
  }
  chat(frame.actors,t);
 }
+const yardLines={
+ grill:'The trick is to toast the buns on the cool side.',
+ picnic:'I saved you a spot. Just watch out for the ball!',
+ ride:'I can do the whole loop without putting a foot down!',
+ bounce:'My record is thirty bounces. Count with me?',
+ repair:'Hear that tick? One more turn and this wheel will run true.',
+ read:'One more chapter. That was three chapters ago.',
+ water:'Rub a leaf between your fingers. That’s the mint in our lemonade.',
+ hop:'Two feet on the doubles. No stepping on the lines!',
+ pick:'The heavy ones have the most juice.',
+ write:'I needed a name for my detective. How do you feel about yours?',
+ bake:'When the crust crackles, the bread is ready.',
+ feed:'Stand still. The little red one is getting brave.'
+};
+function yardLine(a,n){
+ if(a.yardUse.action==='rally')return n.slot?'That clipped the edge. My point!':'Best two out of three? Or five?';
+ return yardLines[a.yardUse.action];
+}
 export function neighborTarget(g,p){
  const at=(u,v,w,h)=>Math.abs(p.x-X(u))<=w&&Math.abs(p.y-Y(v))<=h;
  if(at(76,103,44,21)&&standOpen(g))return {service:'lemonade',label:'LEMONADE · FREE'};
@@ -183,7 +217,7 @@ export function neighborTarget(g,p){
   if(a.homeUse?.kind==='sleep')continue;
   const n=neighbors[i],anchor=a.homeUse?.anchor||a,d=Math.hypot(anchor.x-p.x,anchor.y-p.y);
   if(d>=best||!!a.indoors!==inCottage(n.home,p))continue;
-  best=d;target={person:a,line:a.homeUse?.kind==='cook'?'Today we’re making '+routines[n.lot][6]+'!':a.homeUse?.kind==='watch'?'Come watch '+routines[n.lot][7]+' with us.':a.indoors?n.evening:n.day,label:'TALK · '+a.name.toUpperCase()};
+  best=d;target={person:a,line:a.yardUse?yardLine(a,n):a.homeUse?.kind==='cook'?'Today we’re making '+routines[n.lot][6]+'!':a.homeUse?.kind==='watch'?'Come watch '+routines[n.lot][7]+' with us.':a.indoors?n.evening:n.day,label:'TALK · '+a.name.toUpperCase()};
  }
  return target;
 }

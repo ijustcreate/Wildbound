@@ -97,8 +97,14 @@ export function drawHumanHead(c, points, direction, skin, look, visible, foregro
   if (visible('mouth')) {
     const x = Math.round(points.mouth.x-h.x) - (profile ? 0 : 1);
     const y = Math.min(3,Math.round(points.mouth.y-h.y + (profile ? .5 : 0)));
-    r(x,y,profile?1:2,1,p.lip);
-    if(!profile)r(x,y+1,2,1,p.light);
+    if(look?.speechMouth){
+      const wide=look.speechMouth===3;
+      r(x,y,profile||look.speechMouth===2?1:2,1,'#401d23');
+      if(wide)r(x,y+1,profile?1:2,1,'#a74b46');
+    }else{
+      r(x,y,profile?1:2,1,p.lip);
+      if(!profile)r(x,y+1,2,1,p.light);
+    }
   }
   const cheek = profile ? turn*2 : turn ? -turn*2 : -3;
   if (look?.face === 'freckles') {

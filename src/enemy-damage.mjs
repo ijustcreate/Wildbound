@@ -45,9 +45,14 @@ export function damageEnemy(target,amount,type='physical',context){
     const opening=direct&&context.melee&&context.heavy&&type==='physical'&&!guarded
       ?readCounterOpening(game,target,source):null;
     amount+=(frost?.bonus||0)+(opening?Math.min(22,Math.round(raw*(opening.bonusMultiplier-1))):0);
+    // Trading into a committed cut is less effective than taking the opening.
+    if(type==='physical'&&(target.ventressMove||target.linked&&target.ventressRecovery>0)){
+      if(target.reedwatchFighter==='ventress')amount*=target.duelPhase===2 ? .32 : .45;
+      else if(target.trialRole==='shadow')amount*=.45;
+    }
     // A heavy hit can finish one stance, never skip the next.
     if(target.reedwatchFighter==='ventress'){
-      const floor=target.maxHp*(2-(target.duelPhase??0))/3;
+      const floor=Math.round(target.maxHp*(2-(target.duelPhase??0))/3);
       amount=Math.min(amount,Math.max(0,target.hp-floor));
     }
     if(target.denQueen)amount=Math.min(amount,Math.max(0,target.hp-target.maxHp*(2-target.wave)/3));

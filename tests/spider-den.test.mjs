@@ -24,14 +24,17 @@ test('Silk Queen cannot skip retreats, marks a fixed target and lands twice',()=
   damageEnemy(queen,9999);advance(1);
   assert.equal(queen.hp,540-180*wave);assert.equal(s.phase,'flee');
   assert.ok(!g.enemies.includes(queen));
-  advance(150);
+  for(let i=0;i<200&&(s.phase!=='brood'||s.arrivals.length);i++)advance(1);
   assert.equal(s.phase,'brood');
+  assert.equal(s.arrivals.length,0);
   const brood=g.enemies.filter(e=>e.brood&&e.hp>0);
   assert.equal(brood.length,5+wave*2);
   for(const e of brood)e.hp=0;
   advance(1);assert.equal(s.phase,'drop');
   if(wave===1)p.x+=145;
   advance(37);assert.equal(s.phase,'ground');
+  assert.equal(s.impact.wave,wave);
+  assert.equal(s.impact.x,queen.x);
   assert.equal(hits.filter(n=>n===26).length,wave-1);
  }
  damageEnemy(queen,9999);advance(10);

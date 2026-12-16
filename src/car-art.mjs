@@ -1,3 +1,4 @@
+import {drawSundaeBody} from './sundae-body.mjs';
 import {drawPixelShadedCar} from './car-pixel-shader.mjs';
 import {drawCarRoof} from './car-roof.mjs';
 import {drawVehicleWater,groundVehicleDeckHeight} from './vehicle-water.mjs';
@@ -28,7 +29,7 @@ export function drawCar(c,v,g){
   if(timeOfDay(g||{})==='night'&&!(v.sink>0)){c.save();c.globalAlpha*=.10;for(const side of[-1,1]){const x=side*w*.31;paint(c,[[x-4,-h*.515,20],[x-23,-h*1.35,0],[x+23,-h*1.35,0],[x+4,-h*.515,20]].map(p=>carProject(v,...p)),'#f5e4ad');}c.restore();}
   const seats=Object.values(v.seats||v.occupants||{driver:v.occupiedBy}),occupied=g?.players?.some(p=>seats.includes(p.id));
   // Effect timers and tracks change while parked; only shell inputs invalidate it.
-  const cacheKey=occupied?null:JSON.stringify([v.courtCar?v.id:null,v.x,v.y,v.w,v.h,v.heading,v.hoodOpen,v.braking,v.sink,v.wheelAngle,v.wheelRotation,vehicleReflectionColors(v,g)]);
+  const cacheKey=occupied||v.iceCream&&!v.stop?null:JSON.stringify([v.iceCream?v.cutaway:false,v.courtCar?v.id:null,v.x,v.y,v.w,v.h,v.heading,v.hoodOpen,v.braking,v.sink,v.wheelAngle,v.wheelRotation,vehicleReflectionColors(v,g)]);
   drawPixelShadedCar(c,v,g,drawCarShell,{cacheKey});
   if(deck)c.restore();
  }
@@ -59,6 +60,18 @@ function drawCarShell(c,v,g){const w=v.w||96,h=v.h||144,a=v.heading||0,project=p
  drawCarWheelArches(c,v);
  drawCarBumpers(c,v);
  // Every visible pane reveals the same fitted cabin and seated actors.
+ if(v.iceCream){
+  drawSundaeBody(c,v,(corners,seat)=>{
+   const pane=glass(c,v,g,corners);
+   if(seat&&v.drawDriver){
+    c.save();c.beginPath();
+    pane.poly.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));
+    c.closePath();c.clip();v.drawDriver(c,seat);c.restore();
+   }
+   pane.reflect();
+  });
+  c.restore();return;
+ }
  const cabin=carInteriorImage(v,g);
  for(const {outer,corners} of carCabinWindows(v)){
   if(outer)paint(c,project(outer),'#253f40');

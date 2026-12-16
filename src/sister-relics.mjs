@@ -127,7 +127,7 @@ export function relicFoot(c,a){
 }
 
 // Frayed mourning cloth pinned between a tusk and the adjacent stonework.
-function hanging(c,x,y,side){
+export function hanging(c,x,y,side){
  c.save();c.translate(x,y);c.scale(side,1);
  const folds=['#261326','#461833','#611e40','#842c4c','#a44659'];
  const hem=[8,11,14,12,17,19,22,18,12,11,8,9,13,16,19,22,28,26,23,19,19,13,11,9,8,14,20,23,19,17,14,16,13,12,8,7];
@@ -152,7 +152,7 @@ function hanging(c,x,y,side){
  box(c,15,32,4,3,bone[1]);box(c,16,32,2,6,bone[4]);
  c.restore();
 }
-function tusk(c,x,y,sign){
+export function tusk(c,x,y,sign){
  c.save();c.translate(x,y);c.scale(sign,1);
  cut(c,bone[0],[[-9,1],[-15,-18],[-14,-38],[-8,-55],[3,-70],[15,-78],[9,-66],[5,-51],[5,-34],[11,-17],[13,-5],[6,2]]);
  cut(c,bone[2],[[-8,-1],[-14,-20],[-13,-37],[-7,-55],[3,-69],[13,-76],[7,-64],[3,-48],[4,-34],[11,-7],[6,0]]);
@@ -174,7 +174,7 @@ function tusk(c,x,y,sign){
 
 // Individual voussoirs. Each block has a dark joint, a narrow highlight on
 // the back and an inner face; the well uses a foreshortened horizontal rim.
-function stoneRing(c,x,y,w,h,width,count){
+export function stoneRing(c,x,y,w,h,width,count){
  const point=(a,rise)=>[x+Math.cos(a)*(w+rise),y+Math.sin(a)*(h+rise*h/w)];
  for(let i=0;i<count;i++){
   const a=(i-.5)*2*Math.PI/count,b=(i+.5)*2*Math.PI/count;

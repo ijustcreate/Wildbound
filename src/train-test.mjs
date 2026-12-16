@@ -1,5 +1,5 @@
 import {COTTAGE,cottageBlocked} from './keeper-cottage.mjs';
-import {tickVisits} from './maple-visits.mjs';
+import {tickVisits,tickShop,truckBlocks} from './maple-visits.mjs';
 import {advanceResidents,standBlocked} from './maple-court-people.mjs';
 import {bathroomTarget,useBathroom,usingToilet} from './maple-court-bathroom.mjs';
 import {VAULTS,vaultBlocked,cemeteryPrompt,useCemetery} from './cemetery-vaults.mjs';
@@ -92,7 +92,8 @@ import {aquariumInteraction,enterAquariumWater,northernRailPrompt,tickNorthernRa
 import {aquariumPoint,NORTH_RAIL_ROUTE,serviceJunction} from './northern-rail-layout.mjs';
 import {hogwartsExteriorBlocked,wildLandsTop} from './wild-north-geography.mjs';
 import {wildLandsBridgeDeck} from './wild-lands-geography.mjs';
-import {castleBridgeIsRaised,castleBridgeSupport,castleInteriorBlocked,castlePrompt,castleStory,interactCastle,tickCastleSeat,pushCellarCrates} from './wild-castle.mjs';
+import {tickVigilCrypt} from './vigil-fight.mjs';
+import {CASTLE_INTERIOR_ORIGIN,castleBridgeIsRaised,castleBridgeSupport,castleInteriorBlocked,castlePrompt,castleStory,interactCastle,tickCastleSeat,pushCellarCrates} from './wild-castle.mjs';
 import {hogwartsBlocked,hogwartsMap,inHogwarts} from './hogwarts-layout.mjs';
 import {beginHogwartsBalconyDrop,isHogwartsBalconyDropping,tickHogwartsBalconyDrop,tickHogwartsBalconyPet} from './hogwarts-balcony-travel.mjs';
 import {tickFlooCompanion} from './floo-companions.mjs';
@@ -130,8 +131,9 @@ import {interactTideglass,tideglassPrompt} from './tideglass-quest.mjs';
 import {interactLagoonMermaid,lagoonMermaidPrompt} from './lagoon-mermaids.mjs';
 import {HOLLOW_ROOM,advanceMountainDescent,beginMountainDescent,mountainDescentCorridor,mountainDescentLaunch,mountainHeight,mountainLand,mountainTerrainBlocked,mountainTrail} from './wild-mountain-layout.mjs';
 import {tickMountainEncounters} from './wild-mountain-encounters.mjs';
+import {tickYard} from './maple-yard-play.mjs';
 import {courtTarget,interactCourt,tickCourtSeat} from './maple-court-life.mjs';
-import {onCourt,courtBlocked} from './maple-court.mjs';
+import {onCourt,courtBlocked,courtWater} from './maple-court.mjs';
 import {updateFinalExploration,wardBlocks} from './final-expedition.mjs';
 import {tickWildBiomeSpawns,syncWildWebs} from './wild-biome-spawns.mjs';
 import {tickImpHazards} from './imps.mjs';
@@ -177,7 +179,7 @@ import {interactTwilightPyramid,twilightPyramidCanEnter,twilightPyramidPrompt,vo
 import {blockedLighthouseExterior,blockedLighthouseInterior,interactLighthouse,isLighthouseRoom,lighthousePrompt} from './wildbound-twilight-lighthouse.mjs';
 import {readTrainDesign,validateTrainDesign,trainInterior,tenderLayout,trainDoorGeometry,trainSideDoorSpans,trainSideDoorway,trainSideWallHeight} from './train-design.mjs';
 import {useChessTable} from './wildbound-chess-ui.mjs';
-import {compartmentSeatStandY,nativeCompartmentAisle,isTrainChessTable} from './train-interior.mjs';
+import {trainCocoaCups,compartmentSeatStandY,nativeCompartmentAisle,isTrainChessTable} from './train-interior.mjs';
 import {buildTrainRoute,sampleTrainRoute,trainCars,trainWorld,trainLocal,nearestTrainTrack,railwayWater,railElevation,trainRiderWorld,trainGangwayEnds} from './train-track.mjs';
 import {clearTrainCompanion,moveTrainCompanion} from './train-companions.mjs';
 import {playTrainAudio,stopTrainAudio} from './train-audio.mjs';
@@ -281,8 +283,18 @@ export function restoreCompartmentRiders(t,players,scoped=false){
   const ride=p.trainRide,height=p.jumpHeight||p.groundHeight||0;
   if(!ride||ride.seat||ride.driving||ride.gangway)continue;
   const car=cars[ride.car],aisle=car&&nativeCompartmentAisle(t.design,car);
-  if(!aisle||aisle.wallY===car.width/2-23||Math.abs(ride.y-aisle.wallY)>=9.5||
-   !trainInteriorBlocked(t,car,ride.x,ride.y,null,height))continue;
+  if(!aisle||!trainInteriorBlocked(t,car,ride.x,ride.y,null,height))continue;
+  // Older coaches left the last booth open to the boarding platform.
+  const end=trainInterior(t.design,car).find(o=>o.id==='partition-4');
+  if(end&&trainFurnitureBlocks(end,ride.x,ride.y,height,7)){
+   const x=end.x+end.w/2+7.5;
+   if(!trainInteriorBlocked(t,car,x,ride.y,null,height)){
+    ride.x=x;
+    const point=trainRiderWorld(cars,ride);p.x=point.x;p.y=point.y;
+    continue;
+   }
+  }
+  if(aisle.wallY===car.width/2-23||Math.abs(ride.y-aisle.wallY)>=9.5)continue;
   // A saved rider overlapping the moved wall can step onto the nearest clear side.
   const near=Math.sign(ride.y-aisle.wallY)||1;
   const y=[aisle.wallY+near*10,aisle.wallY-near*10].find(spot=>!trainInteriorBlocked(t,car,ride.x,spot,null,height));
@@ -487,7 +499,7 @@ export function trainInteraction(g,p,cs=null){
  if(interactTrainStudent(g,p,cs))return true;
  if(openTrainTailor(g,p,cs))return true;
  if(nearTrainChess(t,c,r))return useChessTable(g,p,'train:'+t.railService+':'+c.id);
- const allObjects=trainInterior(t.design,c),cup=allObjects.filter(o=>o.kind==='table').slice(0,c.kind==='compartments'?2:0).find(o=>Math.hypot(o.x-r.x,o.y-r.y)<30&&!t.cocoaTaken.has(c.id+':'+o.id));if(cup)return claimTrainCocoa(g,p,c.id+':'+cup.id);
+ const allObjects=trainInterior(t.design,c);
  const objs=allObjects,near=objs.filter(o=>Math.hypot(o.x-r.x,o.y-r.y)<Math.max(25,Math.hypot(o.w,o.h)/2+12)).sort((a,b)=>Math.hypot(a.x-r.x,a.y-r.y)-Math.hypot(b.x-r.x,b.y-r.y));
  const aisle=nativeCompartmentAisle(t.design,c);
  const door=near.find(o=>o.kind==='door'&&nearCompartmentDoor(aisle,c,r,o));if(door){const key=c.id+':'+door.id,next=!(t.doors[key]??door.open);if(!next&&[...g.players,...hunterPets(g)].some(q=>onCurrentRailService(t,q.trainRide)&&q.trainRide.car===c.index&&Math.abs(q.trainRide.x-door.x)<door.w/2+8&&Math.abs(q.trainRide.y-door.y)<door.h/2+8)){notice(t,'The doorway is occupied.');return true;}t.doors[key]=next;cue(g,'door',p);notice(t,next?'Compartment door opened.':'Compartment door closed.');return true;}
@@ -496,7 +508,20 @@ export function trainInteraction(g,p,cs=null){
  if(trainSideDoorway(c,r.x)&&Math.abs(r.y)>c.width/2-12){leaveTrainCar(g,p,c,r);return true;}
  return false;
 }
-function closerTrainCocoa(g,p,cs){const t=g.trainTest,r=p.trainRide,c=r&&cs[r.car];if(!c||c.kind!=='compartments')return null;const cup=trainInterior(t.design,c).filter(o=>o.kind==='table').slice(0,2).find(o=>!t.cocoaTaken.has(c.id+':'+o.id)&&Math.hypot(o.x-r.x,o.y-r.y)<30);if(!cup)return null;const npc=nearbyTrainStudent(g,p,cs)||nearbyTrainTailor(g,p,cs);return !npc||Math.hypot(cup.x-r.x,cup.y-r.y)<Math.hypot(npc.local.x-r.x,npc.local.y-r.y)?cup:null;}
+function closerTrainCocoa(g,p,cs){
+ const t=g.trainTest,r=p.trainRide,c=r&&cs[r.car];
+ if(c?.kind!=='compartments')return null;
+ const distance=o=>Math.hypot(o.x-r.x,o.y-r.y);
+ // Keep the table's original reach so a cup cannot steal the door prompt.
+ const cup=trainCocoaCups(c,trainInterior(t.design,c))
+  .filter(o=>!t.cocoaTaken.has(c.id+':'+o.id)&&distance(o.table)<30)
+  .sort((a,b)=>distance(a)-distance(b))[0];
+ if(!cup)return null;
+ // Conversation can cycle to a farther child without the player moving.
+ if(nearbyTrainStudent(g,p,cs))return Math.abs(r.x-cup.table.x)<=cup.table.w/2?cup:null;
+ const tailor=nearbyTrainTailor(g,p,cs);
+ return !tailor||distance(cup.table)<distance(tailor.local)?cup:null;
+}
 function nearTrainChess(t,c,r){
  return c.kind==='caboose'&&trainInterior(t.design,c).some(o=>isTrainChessTable(c,o)
   &&Math.hypot(Math.max(0,Math.abs(o.x-r.x)-o.w/2),Math.max(0,Math.abs(o.y-r.y)-o.h/2))<16);
@@ -615,7 +640,7 @@ function worldTrainPrompt(g,p){
  const tailor=nearbyTrainTailor(g,p,cs);if(tailor)return key+' · HOGWARTS ROBES';
  if(nearTrainChess(t,c,r))return key+' · PLAY CHESS';
  const objects=trainInterior(t.design,c);
- if(c.kind==='compartments'&&objects.filter(o=>o.kind==='table').slice(0,2).some(o=>!t.cocoaTaken.has(c.id+':'+o.id)&&Math.hypot(o.x-r.x,o.y-r.y)<30))return key+' · TAKE HOT CHOCOLATE';
+
  const aisle=nativeCompartmentAisle(t.design,c);
  const o=objects.find(o=>['door','console','seat'].includes(o.kind)&&Math.hypot(o.x-r.x,o.y-r.y)<30
   &&(o.kind!=='door'||nearCompartmentDoor(aisle,c,r,o)));
@@ -722,6 +747,8 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
   }
   if(tickRailwayStoragePlayer(g,p,input,old,dt))return;
   let r=p.trainRide,c=r?cs[r.car]:null;const locomotionStep=p.step||0,motionStart=r?{car:r.car,x:r.x,y:r.y,gangway:!!r.gangway}:{x:p.x,y:p.y};let mx=clamp(input.x||0,-1,1),my=clamp(input.y||0,-1,1);const norm=Math.max(1,Math.hypot(mx,my));
+  if(tickShop(g,p,input,use,dt))return;
+  if(onCourt(t)&&tickYard(g,p,input,use,jump,dt,(x,y)=>trainWorldBlocked(g,x,y,8,false,false,0,false,p)))return;
   if(usingToilet(g,p)||tickCourtSeat(g,p,input,use,jump)||tickCampLog(g,p,input,use,jump)||tickGardenBench(g,p,input,use,jump)||tickDivinationSeat(g,p,input,use,jump)||tickHouseSeat(g,p,input,use,jump))return;
   if(p.hp<=0){p.moving=false;return;}
   if(isCharmed(p)){tickCharmedPlayer(g,p,dt);return;}
@@ -914,7 +941,7 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
  }
  const t=g.trainTest;if(!t)return false;const costs={};let markTime=performance.now();const mark=name=>{const now=performance.now();costs[name]=now-markTime;markTime=now;};syncStationAssets(g);mark('station-assets');if(inDiagon(g))g.house={walls:[],doors:[],furniture:[],floors:[],pools:[],vehicles:[]};if(t.preparing)return true;if(!['play','won'].includes(g.phase))return true;dt=Math.max(0,Math.min(dt,.05));
  if(primary){t.time+=dt;g.time+=dt;if(t.design.wildLands){tickNightCycle(g,dt);tendCemetery(t,dt,daylight(g)<.5,g.sky.elapsed);}else if(g.sky)g.sky.elapsed=(g.sky.elapsed+dt)%480;}
- if(primary&&onCourt(t))tickVisits(g);
+ if(primary&&onCourt(t))tickVisits(g,dt);
  if(primary&&onCourt(t))advanceResidents(g,(x,y)=>trainWorldBlocked(g,x,y,7));
  const d=t.design;
  tickHovercars(g,dt);
@@ -923,7 +950,7 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
  if(movingStairsMap(d.activeRoom))tickMovingStairs(g,dt,hunterPets(g));
  if(castleStory(d.activeRoom))tickCastleResidents(g,dt);
  if(inHogwarts(g)){tickHogwartsCast(g,dt);tickHogwartsCritters(g,dt);tickMuseum(g,dt);tickHogwartsGreenhouse(g);}
- tickBrinebell(g,dt);tickReedwatch(g,dt);tickTrial(g);tickGreyhavenCast(g,dt);tickSurfaceTemple(g);
+ tickBrinebell(g,dt);tickReedwatch(g,dt);tickTrial(g,dt);tickGreyhavenCast(g,dt);tickSurfaceTemple(g);
  tickLupin(g);tickWildLandsContent(g);
  if(tickAlley(g,dt)&&expeditionLayersActive(g))return true;
  tickPirateShip(g,dt);tickTickTockCrocodile(g);if(!t.finalGame||t.finalGame.opened){tickMountainEncounters(g);tickWildBiomeSpawns(g);}
@@ -984,6 +1011,7 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
  tickDiagonFootprints(g);mark('players');t.fallingScenery??=new Set();for(const o of g.scenery||[])if(o.falling)t.fallingScenery.add(o);if(t.fallingScenery.size){const view=Object.create(g);view.scenery=[...t.fallingScenery];tickSceneryFalls(view,dt);for(const o of t.fallingScenery)if(!o.falling)t.fallingScenery.delete(o);}
  if(t.finalGame&&!d.activeRoom)tickStampede(g,dt);
  tickDestruction(g,dt);tickNightEquipment(g,dt);
+ tickVigilCrypt(g,CASTLE_INTERIOR_ORIGIN);
  tickWildSlimeHollow(g);
  tickMoonveilSanctuary(g);
  if(primary)pruneReindeerFrost(t);
@@ -1053,7 +1081,14 @@ function tickTrainJunction(t,travel){
 // Swimming is a lower traversal layer. Only a walker entering along the bridge
 // from the bank acquires the deck; a swimmer never snaps up when crossing rails.
 export function updateTrainWater(t,p,previous=p){
- if(onCourt(t)&&!wildHomesteadPoolAt(t.design,p.x,p.y)||homesteadSpringboardSupport(t.design,p)){
+ if(onCourt(t)){
+  p.trainDeck=false;p.underBridge=false;p.trainGround=0;
+  p.swimming=!(p.jumpHeight>0)&&!p.broomMount&&!p.wingHover&&!p.vehicleId&&!homesteadSpringboardSupport(t.design,p)&&
+   (wildHomesteadPoolAt(t.design,p.x,p.y)||courtWater(p.x,p.y)==='water');
+  if(!p.swimming)p.diveDepth=0;
+  return;
+ }
+ if(homesteadSpringboardSupport(t.design,p)){
   p.trainDeck=false;p.underBridge=false;p.trainGround=0;p.swimming=false;p.diveDepth=0;
   return;
  }
@@ -1088,7 +1123,7 @@ export function updateTrainWater(t,p,previous=p){
 export function trainWorldBlocked(g,x,y,radius=7,flying=false,ignoreWater=false,height=0,projectile=false,from=null){
  if(onCourt(g.trainTest)){
   const d=g.trainTest.design;
-  return standBlocked(g,x,y,radius)||courtBlocked(x,y,radius,g.house?.vehicles,from,g.trainTest.finalGame,height)||structureBlocked(g,x,y,radius,false,0,height,projectile,from,flying,wildHomestead(d));
+  return truckBlocks(g.trainTest,x,y,radius,from)||standBlocked(g,x,y,radius)||courtBlocked(x,y,radius,g.house?.vehicles,from,g.trainTest.finalGame,height)||structureBlocked(g,x,y,radius,false,0,height,projectile,from,flying,wildHomestead(d));
  }
  if(from&&isAstralSteed(from)&&g.trainTest.design.wildLands&&!g.trainTest.design.activeRoom&&horseSheltered(g,x,y))return true;
  if(g.trainTest.finalGame&&from&&g.players.includes(from)&&wardBlocks(g.trainTest,x,y,radius))return true;
@@ -1124,7 +1159,7 @@ export function trainWorldBlocked(g,x,y,radius=7,flying=false,ignoreWater=false,
   if(!flying&&height<46&&castleLandscapeBlocked(x,y,radius,from))return true;
   if(!flying&&height<40&&greyhavenStableBlocked(g,x,y,radius,from))return true;
  }
- if(story)return castleInteriorBlocked(story,x,y,radius,t.vigilSlide)||story===3&&greyhavenMimBlocked(g,x,y,radius,height,from);
+ if(story)return castleInteriorBlocked(story,x,y,radius,t.vigilSlide,t.vigilStage)||story===3&&greyhavenMimBlocked(g,x,y,radius,height,from);
  const duelDeck=d.wildLands&&!d.activeRoom&&greyhavenDuelDeckAt(x,y);
  if(d.wildLands&&!d.activeRoom&&!duelDeck&&castleExteriorBlocked(x,y,radius,castleBridgeIsRaised(t),from))return true;
  if(inDiagon(g))return alleyBlocked(g,x,y,radius,projectile?null:from,height);

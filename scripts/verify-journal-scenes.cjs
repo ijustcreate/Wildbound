@@ -63,11 +63,38 @@ async function verify() {
   const g=makeGame(),[p,q]=g.players;
   g.enemies=[];g.scenery=[];g.generatedEnvironment='forest';
   advanceScenes(g,.02);
-  const f=sceneFor(g).flocks[0];
+  // Stage a flock at the camera for pose and interaction checks. Density
+  // is tested separately across a route in the field simulation.
+  const f={x:p.x+253,y:p.y-90};
+  sceneFor(g).flocks=[f];
   check(!!f,'Resting flock');
   capture('rest',g,f.x,f.y,3);
   capture('sparrows-native',g,f.x,f.y,1);
   const {drawSparrow}=await load('sparrow-art');
+  const {sparrowLighting}=await load('sparrow-art');
+  const strip=document.createElement('canvas'),brush=strip.getContext('2d');
+  strip.width=640;strip.height=300;
+  brush.fillStyle='#353544';brush.fillRect(0,0,640,300);
+  const cell=document.createElement('canvas'),ink=cell.getContext('2d');
+  cell.width=160;cell.height=100;
+  ink.setTransform(4,0,0,4,80,76);ink.imageSmoothingEnabled=false;
+  for(const [row,phase,lift] of [[0,'perch',0],[1,'perch',110],[2,'fly',52]]){
+    const lamp={x:-12,y:0,height:lift+7,radius:85,color:'#ffac51'};
+    const sample=(sun,sources,col)=>{
+      ink.clearRect(-20,-19,40,25);
+      const light=sparrowLighting({sun,ambient:sun,sources},0,0,lift);
+      drawSparrow(ink,2,phase,.45,0,.45,row===1,undefined,light);
+      if(col!=null)brush.drawImage(cell,col*160,row*100);
+      return ink.getImageData(0,0,160,100).data;
+    };
+    const base=sample(0,[],0),sun=sample(1,[],1),warm=sample(0,[lamp],2);
+    const cool=sample(0,[{...lamp,x:12,color:'#69bcff'}],3);
+    const far=sample(0,[{...lamp,height:lift+130}]);
+    const changed=data=>data.some((v,i)=>base[i]!==v);
+    check(changed(sun)&&changed(warm)&&changed(cool)&&!changed(far)&&
+      warm.every((v,i)=>i%4!==3||base[i]===v),'Sparrow lighting preserves silhouette and cache at height '+lift);
+  }
+  images['sparrow-lighting']=strip.toDataURL().split(',')[1];
   const {drawRavenPose}=await load('raven-art');
   const sheet=document.createElement('canvas'),pen=sheet.getContext('2d');
   sheet.width=8*64*2;sheet.height=12*56*2;
@@ -84,6 +111,9 @@ async function verify() {
    pen.restore();
   }
   images['sparrow-poses']=sheet.toDataURL().split(',')[1];
+  const beats=Array.from({length:7},(_,i)=>pen.getImageData(0,(i+5)*112,128,112).data);
+  check(beats.slice(1).every((frame,i)=>frame.some((v,j)=>v!==beats[i][j]))&&
+    beats[0].every((v,j)=>v===beats[6][j]),'Six distinct wingbeat steps loop back to the first pose');
   Object.assign(q,{x:f.x-43,y:f.y+2,walking:true,moving:true,movementGait:'walk'});
   advanceScenes(g,.02);
   check(f.age==null,'Walk within 16 pixels of a ground sparrow');
@@ -124,6 +154,7 @@ async function verify() {
   street.trainTest.preparing=false;street.openingBoard=false;
   const [walker,friend]=street.players,x=X(116),y=Y(52);
   Object.assign(walker,{x,y});Object.assign(friend,{x:x+115,y:y+58});
+  street.seed=0; // The span at X(116) has a resident flock in this world.
   street.sky.elapsed=120;
   const stepStreet=dt=>{street.time+=dt;advanceScenes(street,dt);};
   stepStreet(.01);
@@ -144,8 +175,6 @@ async function verify() {
   capture('wire-fade',street,x,y-64,2);
   Object.assign(walker,{x,y,moving:false});
   check(wireOpacity(street,seat)===1,'Opacity returns after passing');
-  street.sky.elapsed=375;
-  capture('wire-night',street,x,y-28,2);
   street.sky.elapsed=48;
   capture('wire-morning',street,x,y-28,2);
   Object.assign(walker,{x:seat.x,y:seat.y,jumpHeight:seat.z-24});
@@ -185,9 +214,79 @@ async function verify() {
   for(let n=0;n<120;n++)stepStreet(.025);
   check(wireBirds(street).every(b=>b.wireY!=null),'Wire birds return when fruit disappears');
   capture('fed-return',street,x+130,y-30,1);
+  street.sky.elapsed=375;
+  stepStreet(1.76);
+  const dozing=wireBirds(street);
+  check(dozing.length===10&&dozing.every(b=>b.sleeping),'Both wire flocks sleep at night');
+  const sleepy=dozing.filter(b=>b.zzz!=null);
+  check(sleepy.length===1,'Only one sleep cue on paired cables');
+  capture('wire-night',street,sleepy[0].x,sleepy[0].wireY,3);
+  const spread=birds=>Math.hypot(birds[4].x-birds[0].x,birds[4].y-birds[0].y);
+  check(spread(dozing)<68,'Sleeping flock huddles along the cable');
+  capture('wire-huddle-native',street,sleepy[0].x,sleepy[0].wireY,1);
+  const loop=document.createElement('canvas'),brushSleep=loop.getContext('2d');
+  loop.width=960;loop.height=240;brushSleep.imageSmoothingEnabled=false;
+  const sleepTime=street.time;
+  const {paintWireBirds}=await load('wire-sparrows');
+  const cx=dozing[2].x,cy=dozing[2].wireY;
+  const boundsSleep={left:cx-52,right:cx+52,top:cy-30,bottom:cy+16};
+  const samples=[];
+  for(let i=0;i<=8;i++){
+   street.time=(3.2+.13*2)*i/8;
+   stepStreet(0);
+   brushSleep.save();brushSleep.translate(160+i%3*320,55+Math.floor(i/3)*80);
+   brushSleep.scale(3,3);brushSleep.translate(-cx,-cy);
+   paintWireBirds(brushSleep,street,boundsSleep);
+   brushSleep.restore();
+   samples.push(brushSleep.getImageData(142+i%3*320,14+Math.floor(i/3)*80,36,43).data);
+  }
+  street.time=sleepTime;stepStreet(0);
+  const differs=data=>samples[0].some((v,j)=>v!==data[j]);
+  check(differs(samples[4])&&!differs(samples[8]),'Breathing changes the chest and loops cleanly');
+  images['sparrow-breath']=loop.toDataURL().split(',')[1];
+  stepStreet(2);
+  check(wireBirds(street).every(b=>b.zzz==null),'Pause between sleep cues');
+  street.sky.elapsed=450;stepStreet(.02);
+  check(wireBirds(street).filter(b=>b.sleeping).length===8,'One bird on each wire wakes first');
+  const morning=document.createElement('canvas'),dawnPen=morning.getContext('2d');
+  morning.width=1000;morning.height=560;dawnPen.imageSmoothingEnabled=false;
+  const stretched=new Set();
+  for(let i=0;i<16;i++){
+   stepStreet(.24);
+   const flock=wireBirds(street);
+   flock.forEach((b,j)=>{if(b.phase==='stretch')stretched.add(j);});
+   dawnPen.save();dawnPen.translate(i%2*500+250,Math.floor(i/2)*70+60);
+   dawnPen.scale(3,3);dawnPen.translate(-cx,-cy);
+   paintWireBirds(dawnPen,street,{left:cx-100,right:cx+100,top:cy-50,bottom:cy+40});
+   dawnPen.restore();
+   if(i===3){
+    check(flock.some(b=>b.sleeping)&&flock.some(b=>b.phase==='stretch'),'Sleep overlaps the first wing stretch');
+    capture('wire-stretch',street,cx,cy,3);
+    capture('wire-stretch-native',street,cx,cy,1);
+   }
+  }
+  images['sparrow-sunrise']=morning.toDataURL().split(',')[1];
+  check(stretched.size===10&&wireBirds(street).every(b=>!b.sleeping&&b.phase==='perch'),'Each bird stretches and folds its wings');
+  stepStreet(1.5);
+  check(spread(wireBirds(street))>130,'Dawn restores daytime spacing');
   Object.assign(walker,{x:seat.x,y:seat.y,moving:true,walking:false,movementGait:'run'});
   stepStreet(.02);stepStreet(.65);
   check(wireBirds(street).some(b=>b.phase==='fly'),'Running below frightens wire sparrows');
+  const {clearWireFlocks}=await load('wire-sparrows');
+  Object.assign(walker,{x,y,moving:false});
+  for(const [seed,count] of [[3,2],[24,7]]){
+   clearWireFlocks(street);
+   street.seed=seed;street.sky.elapsed=120;street.sky.days=0;
+   stepStreet(.01);stepStreet(4);
+   const birds=wireBirds(street);
+   check(birds.length===count&&birds.every(b=>b.phase==='perch'),count+' birds settle on the cable');
+   const mid=(birds[0].x+birds.at(-1).x)/2;
+   capture('wire-size-'+count,street,mid,birds[0].wireY,2);
+   capture('wire-native-'+count,street,mid,birds[0].wireY,1);
+   street.sky.elapsed=375;stepStreet(2);
+   check(wireBirds(street).length===count&&wireBirds(street).every(b=>b.sleeping),count+' birds huddle');
+   capture('huddle-'+count,street,mid,birds[0].wireY,3);
+  }
   const museum=makeGame();
   enterWildLands(museum,{persistent:true});museum.trainTest.preparing=false;
   museum.trainTest.design.activeRoom=MUSEUM_FLOOR;

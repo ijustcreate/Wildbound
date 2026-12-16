@@ -1,11 +1,12 @@
+import {sectionBlocked} from './structure-sections.mjs';
+import {makeYard} from './maple-yard-layout.mjs';
 // Extents use street-plan coordinates. Openings are measured at ground level.
 export function makeLots(X,Y,unit,cottages){
  const parcels=[
   [38,-12,99,51],[173,0,233,49],[193,84,241,135],[197,138,231,178],
-  [78,224,113,279],[115,224,141,273],[3,230,46,284],[1,144,28,191]
+  [78,224,113,279],[115,224,141,273],[3,230,46,284],[1,149,28,191]
  ];
  const garages=[[181,39,12,16,0],[215,128,16,11,1]];
- const patios=[[57,-3],[213,7],[234,106],[214,174],[103,268],[124,265],[12,278],[14,186]];
  return parcels.map(([l,t,r,b],index)=>{
   const home=cottages[index],{nx,ny,x,y}=home.entry;
   const left=X(l),top=Y(t),right=X(r),bottom=Y(b),fences=[];
@@ -41,15 +42,12 @@ export function makeLots(X,Y,unit,cottages){
    if(garage&&!garage.west&&d===bottom)gaps.push([X(181),84]);
    rail(false,d,left,right,gaps);
   }
-  const [u,v]=patios[index],patio={x:X(u),y:Y(v)};
-  const table=piece(patio.x-24,patio.y-15,48,30,'table');
-  const chairs=[-1,1].map(side=>({...piece(patio.x+side*43-10,patio.y-10,20,20,'chair'),artTurn:side>0?1:3}));
-  return {index,left,top,right,bottom,gate,garage,fences,patio,table,chairs};
+  return {index,left,top,right,bottom,gate,garage,fences,...makeYard(index,X,Y)};
  });
 }
 export const contains=(r,x,y,pad=0)=>x>=r.x-pad&&x<=r.x+r.w+pad&&y>=r.y-pad&&y<=r.y+r.h+pad;
 export function lotBlocked(lot,x,y,r){
  if(x<lot.left-r-5||x>lot.right+r+5||y<lot.top-r-5||y>lot.bottom+r+5)return false;
  const hits=f=>contains(f,x,y,r);
- return lot.fences.some(hits)||lot.garage?.walls.some(hits)||hits(lot.table)||lot.chairs.some(hits);
+ return lot.fences.some(f=>sectionBlocked(f,x,y,Math.max(.001,r)))||lot.garage?.walls.some(hits)||lot.props.some(f=>f.w>0&&f.kind!=='scooter'&&hits(f));
 }

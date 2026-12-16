@@ -21,7 +21,7 @@ export function cemeteryLights(props,mist,dark,time){
   const scale=p.wildCemeteryScale||1;
   const flame=(dx,z,radius)=>sources.push({owner:lightOwner(p),x:p.x+dx*scale,y:p.rootY??p.y,
    height:z*scale,radius,intensity:(p.kind==='cemetery_gate'?.76:.54)*dark,color:'#ffb460',flicker:.94+.06*Math.sin(time*9+p.x+dx)});
-  if(p.kind===COTTAGE){flame(-45,36,104);flame(45,36,104);}
+  if(p.kind===COTTAGE){flame(-45,24,104);flame(45,24,104);}
   if(p.kind==='grave_candles')flame(p.variant?0:-4,14,76);
   if(p.kind==='mausoleum'){
    flame(-34,19,96);flame(34,19,96);
@@ -72,8 +72,9 @@ function surface(width,height,edge=false){
 export function paintCemeteryProp(ctx,p,frame,sky,mist,paint){
  if(!sky||!p.graveyard||!live(p)||p.size>512)return paint(ctx);
  const tall=tree(p),low=shrub(p),wide=p.kind==='cemetery_gate',building=p.kind==='mausoleum'||p.kind===COTTAGE;
- const half=tall?Math.ceil(p.size*.95+12):wide?120:building?Math.ceil(p.width/2+18):low?26:36;
- const up=tall?Math.ceil(p.size*1.4+16):building?Math.ceil(p.height+50):wide?88:low?42:64;
+ const ghost=p.kind==='resident'&&typeof p.id==='number';
+ const half=ghost?48:tall?Math.ceil(p.size*.95+12):wide?120:building?Math.ceil(p.width/2+18):low?26:36;
+ const up=ghost?74:tall?Math.ceil(p.size*1.4+16):building?Math.ceil(p.height+50):wide?88:low?42:64;
  const down=wide?64:24,w=half*2,h=up+down;
  const x=Math.round(p.x),y=Math.round(p.rootY??p.y),left=x-half,top=y-up;
  const c=surface(w,h);

@@ -1,4 +1,5 @@
 import {dressSilkQueen} from './silk-queen-art.mjs';
+import {queenPose,queenSample} from './silk-queen-motion.mjs';
 import {poseAt,projectPoint,facingIndex} from './player-motion.mjs';
 import {pixelLine,pixelVolume} from './pixel-shapes.mjs';
 import {paintLayers} from './render-order.mjs';
@@ -88,9 +89,18 @@ export function spiderFrame(a,time,m){
   action==='attack'?Math.max(0,1-(a.attack||0)/.25)*(cl.length-1):action==='hurt'?Math.max(0,1-(a.flash||a.hit||0)/.2)*(cl.length-1):
   a.moving&&Number.isFinite(a.step)?a.step/(.13*stride)*cl.length:(time+(a.id||0)*.071)*cl.fps;
 }
+// Once removed from combat, the queen's last combat frame no longer advances.
+// Both the sprite cache and the rig must follow the encounter instead.
+export function spiderQueenSample(a,time,action){
+ if(!a.denQueen||a.hp<=0||a.dead)return null;
+ return a.air||(!a.animationAction&&action!=='death')?queenSample(a,time):null;
+}
 export function drawSpider(c,a,time,m,suppliedPose=null) {
  const action=spiderAction(a),frame=spiderFrame(a,time,m);
- const pose=suppliedPose||poseAt(m,action,frame),d=facingIndex(a.faceX,a.faceY),p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)])),pal=m.palette,s=m.shape,layers=[];
+ const sample=suppliedPose?null:spiderQueenSample(a,time,action);
+ const pose=suppliedPose||(sample?queenPose(m,sample):poseAt(m,action,frame)),d=facingIndex(a.faceX,a.faceY);
+ const direction=sample?.direction??d;
+ const p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,direction)])),pal=m.palette,s=m.shape,layers=[];
  const visible=n=>m.visibility[n]?.[d]!==false;
  for(const side of sides)for(let i=0;i<4;i++){
   const r='leg'+i+side,k='knee'+i+side,f='foot'+i+side;
@@ -116,6 +126,6 @@ export function drawSpider(c,a,time,m,suppliedPose=null) {
   const base=projectPoint([pose.head[0]+sign*2,pose.head[1]+2,pose.head[2]-1],d),tip={x:p[jaw].x-sign,y:p[jaw].y+2};
   pixelLine(c,base,p[jaw],pal.outline,3);pixelLine(c,p[jaw],tip,pal.fang,2);
  }});}
- if(a.denQueen)dressSilkQueen(c,layers,pose,d,s,visible);
+ if(a.denQueen)dressSilkQueen(c,layers,pose,direction,s,visible);
  c.save();if(a.kind==='baby_spider')c.scale(.62,.62);paintLayers(layers,m,d,c,p);c.restore();return p;
 }

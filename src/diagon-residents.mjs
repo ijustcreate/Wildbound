@@ -394,18 +394,24 @@ export function alleyResidentDialogueAction(g,p,action){
  return true;
 }
 
-export function drawAlleyResidentActivity(c,g,visible,bounds,party=g.players){
+export function alleySpeaker(g,visible,party,actors){
+ const time=g.trainTest.time;
+ const onScreen=(x,y)=>visible(x,y,0,0);
+ const alarm=actors.find(a=>time<a.darkWizardAlarm?.warningUntil&&onScreen(a.x,a.y))||stationaryWizardWarning(g.trainTest,time,onScreen);
+ const actor=alarm||actors.find(a=>a.activity&&time>=(a.activityFrom||0)&&time<a.activityUntil&&onScreen(a.x,a.y)&&party.some(p=>!p.ui&&dist(a,p)<160));
+ return actor?{actor,line:alarm?DARK_WIZARD_WARNING:actor.activity,elapsed:alarm?time%2:time-(actor.activityFrom||0)}:null;
+}
+
+export function drawAlleyResidentActivity(c,g,visible,bounds,party=g.players,speaker){
  const time=g.trainTest.time,actors=alleyResidentsFor(g);
  for(const actor of actors){
   const age=time-actor.gardenFlourishAt;
   if(!(age>=0&&age<.35)||!visible(actor.x,actor.y,28,60))continue;
   drawPixelRecipe(c,flourish,age*1000,actor.x+actor.faceX*13,actor.y-35-age*16);
  }
- const onScreen=(x,y)=>visible(x,y,0,0);
- const alarm=actors.find(a=>time<a.darkWizardAlarm?.warningUntil&&onScreen(a.x,a.y))||stationaryWizardWarning(g.trainTest,time,onScreen);
- const actor=alarm||actors.find(a=>a.activity&&time>=(a.activityFrom||0)&&time<a.activityUntil&&onScreen(a.x,a.y)&&party.some(p=>!p.ui&&dist(a,p)<160));
- if(!actor||!bounds)return;
- const line=alarm?DARK_WIZARD_WARNING:actor.activity;
+ if(speaker===undefined)speaker=alleySpeaker(g,visible,party,actors);
+ if(!speaker||!bounds)return;
+ const {actor,line}=speaker;
  const size=PLAYER_RENDER_SIZE,fit=carolMuppetFit(actor,time,size);
  const headY=actor.y-(fit?.lift||0)-.65*(fit?.size??(actor.visitorForm==='elf'?size*.83:size));
  const avoid=[...party,...actors].filter(other=>other!==actor&&dist(actor,other)<175)

@@ -159,9 +159,9 @@ test('a monster passing under a wire scatters the flock with one positional flut
  g.trainTest={design:{wildLands:true},finalGame:{neighborhood:true}};
  Object.assign(p,{x:X(116),y:Y(52)});
  g.blocked=()=>true;
+ g.onSound=(key,point)=>sounds.push({key,point});
  step(140);
  const seat=wireBirds(g)[2];
- g.onSound=(key,point)=>sounds.push({key,point});
  const monster={kind:'wolf',hp:12,x:seat.x,y:seat.y,hunterPet:true};
  g.enemies=[monster];step(120);
  assert.ok(wireBirds(g).every(b=>b.phase==='perch'));
@@ -175,4 +175,55 @@ test('a monster passing under a wire scatters the flock with one positional flut
  step(32);
  assert.ok(wireBirds(g).every(b=>b.phase==='fly'));
  assert.deepEqual(sounds.filter(s=>s.key==='sparrowWings').map(s=>s.point.x),[seat.x]);
+});
+
+test('flocks occupy occasional fixed locations along a long open route',()=>{
+ const p={hp:20,x:300,y:300},g={time:0,phase:'play',generatedEnvironment:'forest',players:[p],enemies:[]};
+ const sites=new Set();
+ let empty=0;
+ for(let i=0;i<400;i++){
+  g.time+=.7;advanceScenes(g,.7);
+  const {flocks}=sceneFor(g);
+  assert.ok(flocks.length<=2);
+  if(!flocks.some(f=>Math.hypot(p.x-f.x,p.y-f.y)<540))empty++;
+  for(const f of flocks)sites.add(f.site);
+  p.x+=50;
+ }
+ console.log('Open route, 20000 units:',sites.size,'sites,',empty,'of 400 samples clear within 540 units');
+ assert.ok(empty>220&&sites.size>0&&sites.size<13);
+});
+
+test('leaving and immediately returning does not replenish a startled flock',()=>{
+ const {g,p,step,f}=field();
+ p.x=f.x-27;p.y=f.y+2;step();
+ p.x+=1500;step(40);
+ p.x=300;p.y=300;step(2400);
+ assert.ok(!sceneFor(g).flocks.some(q=>q.site===f.site));
+});
+
+test('a ground site varies by day and every bird keeps a place through feeding and departure',async()=>{
+ const {feedingPeck}=await import('../src/sparrow-foraging.mjs');
+ const counts=[];
+ for(let days=0;days<9;days++){
+  const g={phase:'play',generatedEnvironment:'forest',time:0,sky:{days,elapsed:days*480+120},
+   players:[{x:300,y:300,hp:10}],enemies:[]};
+  const step=()=>{g.time+=.025;advanceScenes(g,.025);};
+  step();
+  const f=sceneFor(g).flocks[0],count=f.offsets.length;
+  counts.push(count);
+  g.baits=[{type:'fruit',life:8,x:f.x+80,y:f.y}];
+  const pecks=new Set();
+  for(let frame=0;frame<320&&f.age==null;frame++){
+   step();
+   assert.equal(f.offsets.length,count);
+   f.offsets.forEach(([x,y],i)=>{
+    assert.ok(Number.isFinite(x+y));
+    if(feedingPeck(f.mealTime,i)===1)pecks.add(i);
+   });
+  }
+  assert.equal(pecks.size,count);
+  assert.equal(f.age,0);
+  assert.equal(g.baits.length,0);
+ }
+ assert.deepEqual(counts.sort(),[2,2,3,3,4,4,5,6,7]);
 });

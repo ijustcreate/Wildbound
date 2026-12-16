@@ -1,3 +1,5 @@
+import {dressTrail,trailFloor,trailMotion} from './tunnel-trail-art.mjs';
+import {paintSeal,chamberLights} from './paw-chamber-art.mjs';
 import { drawCaveFloorCell } from './cave-floor-art.mjs';
 import { pixelLine, pixelPolygon } from './pixel-shapes.mjs';
 import {SCOOBY_PAW_LAYOUT as pawChamber} from './scooby-paw-layout.mjs';
@@ -119,7 +121,7 @@ function paintContour(c, scene, distance) {
   c.drawImage(mask,left,0,w*step,h*step);
 }
 
-function paintStoneFloor(c, {gridWidth:w, gridHeight:h, left, step, cells, floor, blocked}) {
+function paintStoneFloor(c, {routes,gridWidth:w, gridHeight:h, left, step, cells, floor, blocked}) {
   const size=32, columns=Math.ceil((left+w*step)/size), occupied=new Set();
   c.save();
   c.beginPath();
@@ -158,6 +160,7 @@ function paintStoneFloor(c, {gridWidth:w, gridHeight:h, left, step, cells, floor
       rect(c,wx+extent*.4,wy+2,3,1,'#94816c4d');
     }
   }
+  trailFloor(c,{routes},seed);
   c.restore();
 }
 
@@ -441,100 +444,15 @@ function paintedCircle(c,x,y,r,color) {
   }
 }
 
-const pawPrint=[
-  [-20,-3,6,8],[-11,-16,6,9],[4,-18,6,9],[17,-7,6,8],[0,10,15,10],
-];
-const pawRune=[
-  [[0,0],[0,-8],[-3,-5]],
-  [[-4,-8],[4,-8],[4,-5],[-4,-2],[-4,0],[4,0]],
-  [[-4,-8],[4,-8],[4,-4],[-1,-4],[4,-4],[4,0],[-4,0]],
-];
-
-function recessedPaw(c,x,y,active){
-  const palette=active?['#234438','#367655','#53a679','#a4dfae']:['#2c262d','#443336','#594044','#a1846b'];
-  for (const [dx,dy,rx,ry] of pawPrint) {
-    const px=x+dx,py=y+dy;
-    poly(c,[[px-rx-1,py],[px-rx*.5,py-ry-1],[px+rx*.35,py-ry-1],[px+rx+1,py-2],
-      [px+rx*.45,py+ry],[px-rx*.45,py+ry]],palette[0]);
-    poly(c,[[px-rx+1,py-1],[px-rx*.41,py-ry+1],[px+rx*.28,py-ry+1],[px+rx-1,py-2],
-      [px+rx*.39,py+ry-2],[px-rx*.42,py+ry-2]],palette[1]);
-    line(c,px-rx*.47,py+ry-2,px+rx*.43,py+ry-2,palette[2]);
-    line(c,px-rx*.44,py-ry+3,px+rx*.22,py-ry+3,palette[3]);
-    if(active)rect(c,px-1,py-1,2,2,palette[3]);
-  }
-}
-
 function paintPawPlatform(c){
   const {x,y}=pawChamber.platform.plan,{radius}=pawChamber.platform;
-  pavingMedallion(c,x,y,radius,['#49434b','#625451','#75655d'],'#94816d');
-  oval(c,x,y+1,35,28,'#41343a');
-  oval(c,x,y,34,26,'#59433d');
-  oval(c,x-1,y-2,30,23,'#634a42');
-  for(let i=0;i<23;i++){
-    const s=seed(x+i,y),angle=i*2.4,range=Math.sqrt((s&127)/127)*.97;
-    const px=x+Math.cos(angle)*range*33,py=y+Math.sin(angle)*range*25;
-    rect(c,px,py,1+((s>>>8)&3),1,i%3===0?'#806252':'#4d3b3a');
+  pavingMedallion(c,x,y,radius,['#38404b','#524c52','#625a58'],'#ab8857');
+  for(const r of [41,61,64])paintedCircle(c,x,y,r,r===61?'#302836':'#b58b55');
+  for(let i=0;i<24;i++){
+    const a=i*Math.PI/12,px=x+Math.cos(a)*52,py=y+Math.sin(a)*40;
+    rect(c,px-2,py-1,4,3,'#302533');rect(c,px-1,py-1,2,2,i%3?'#ae7c4a':'#efd88b');
   }
-  for(const [dx,dy] of [[-45,-14],[44,-14],[-43,25],[43,25]]){
-    const px=x+dx,py=y+dy;
-    rect(c,px-5,py-2,10,4,'#332e36');rect(c,px-4,py-2,8,1,'#a68c65');
-    rect(c,px-2,py-1,4,2,'#887156');
-  }
-  recessedPaw(c,x,y,false);
-}
-
-function drawPawMarkLit(c,time){
-  const {x,y}=pawChamber.platform.plan,beat=(1+Math.sin(time*3.3))*.5;
-  glow(c,x,y,48,'100,215,142',.22+beat*.064);
-  recessedPaw(c,x,y,true);
-  c.save();
-  c.globalAlpha*=.22+beat*.17;
-  paintedCircle(c,x,y,32+beat*2,'#9de6a8');
-  paintedCircle(c,x,y,43+beat*2,'#75ad83');
-  for(let i=0;i<7;i++){
-    const a=i*2.4+time*.23,range=18+((seed(i,x)>>>7)%15);
-    rect(c,x+Math.cos(a)*range,y+Math.sin(a)*range*.76,1+(i%3===0?1:0),1,'#bcf0ba');
-  }
-  c.restore();
-}
-
-function pawDoorMarker(c,x,y,index,active){
-  rect(c,x-7,y-3,14,12,'#34303a');rect(c,x-6,y-2,12,10,active?'#466759':'#59463e');
-  rect(c,x-6,y-2,12,1,active?'#95be88':'#9f8163');
-  const rune=pawRune[index],color=active?'#c1e9b5':'#c7aa83';
-  for(let i=1;i<rune.length;i++)line(c,x+rune[i-1][0],y+7+rune[i-1][1],x+rune[i][0],y+7+rune[i][1],color);
-}
-
-function drawUnlockedPawDoor(c,door,index,time){
-  const {x,y,rise,width}=door.art,r=width/2,cap=y-rise;
-  const palettes=[['#233740','#37837d','#a3e1c7'],['#302d42','#736b9f','#c4c8ed'],['#3d302f','#a87855','#f0cf9c']];
-  const [dark,mid,bright]=palettes[index];
-  glow(c,x,y+4,width+19,index===0?'89,171,147':index===1?'150,139,213':'212,157,100',.25);
-  c.save();
-  c.beginPath();c.moveTo(x-r,y);
-  for(let i=0;i<=12;i++){
-    const a=Math.PI*i/12;
-    c.lineTo(x-r*Math.cos(a),cap-r*.82*Math.sin(a));
-  }
-  c.lineTo(x+r,y);c.closePath();c.clip();
-  rect(c,x-r,cap-r,width,rise+r,'#171924');
-  const light=c.createLinearGradient(x,y-rise-11,x,y);
-  light.addColorStop(0,'#151722');light.addColorStop(.55,dark);light.addColorStop(1,mid);
-  rect(c,x-r,cap-r,width,rise+r,light);
-  for(let i=0;i<5;i++){
-    const yy=y-5-i*4,stepWidth=r*(1-i*.14);
-    poly(c,[[x-stepWidth,yy],[x+stepWidth,yy],[x+stepWidth*.89,yy+2],[x-stepWidth*.92,yy+2]],i%2===0?dark:'#262632');
-    line(c,x-stepWidth+1,yy+1,x+stepWidth-1,yy+1,i===0?bright:mid);
-  }
-  for(let i=0;i<11;i++){
-    const s=seed(i,x),phase=(time*.7+i*.21)%1;
-    const px=x-r+3+(s%(width-5)),py=y-5-phase*(rise-7);
-    if((s&7)<5)rect(c,px,py,1,1+(i%4===0?1:0),i%3===0?bright:mid);
-  }
-  rect(c,x-r+2,y-rise-2,1,rise+1,mid);rect(c,x+r-3,y-rise-2,1,rise+1,mid);
-  c.restore();
-  arch(c,x,y,rise,width,rock,null);
-  pawDoorMarker(c,x,y-6,index,true);
+  paintSeal(c,false);
 }
 
 function paintChamberFloors(c) {
@@ -622,14 +540,17 @@ function paintEntrances(c) {
     arch(c,x,y,h,w,rock,'#282330');
     banner(c,x,y);
   }
-  for (const [index,door] of pawChamber.doors.entries()) {
-    const {x,y,rise,width:w,stone}=door.art;
-    arch(c,x,y,rise,w,rock,stone);
-    for(let i=0;i<6;i++){
-      const n=seed(x,i), xx=x-w*.53+(n%9)-4, yy=y-(n>>>7)%24;
-      gravel(c,xx,yy,4+(n>>>5&3),n);
-    }
-    pawDoorMarker(c,x,y-6,index,false);
+  // The bookcases and crystals frame the gates outside the approach lanes.
+  bookshelf(c,492,187,32,34);
+  bookshelf(c,700,188,30,34);
+  for(const [x,y,h] of [[500,205,20],[524,198,14],[713,205,21],[697,193,12]]){
+    mineral(c,x,y,h,x<600?mineralColors.cyan:mineralColors.violet);
+    glow(c,x,y-7,23,x<600?'70,177,178':'155,112,219',.23);
+  }
+  mushrooms(c,518,211,21);mushrooms(c,708,215,20);
+  for(const door of pawChamber.doors){
+    const {x,y,rise,width,stone}=door.art;
+    arch(c,x,y,rise,width,rock,stone);
   }
   arch(c,279,249,26,64,rock,'#31293b',false);
   for (const x of [266,289]) {
@@ -669,6 +590,7 @@ function buildGround(scene) {
   stairs(c,296,263,-3,-4,8,48);
   stairs(c,2024,380,4,-5,13,72);
   paintEntrances(c);
+  dressTrail(c,scene,{seed,mineral,mineralColors,mushrooms,mineSupport,bookshelf});
   return bitmap;
 }
 
@@ -686,10 +608,8 @@ export function drawHogwartsTunnelArtwork(c, scene) {
   c.drawImage(ground,sx,sy,ex-sx,ey-sy,sx*scale,sy*scale,(ex-sx)*scale,(ey-sy)*scale);
   c.scale(scale,scale);
   c.translate(-left,0);
-  if(scene.pawState&&ex+left>520&&sx+left<710&&ey>80&&sy<278){
-    if(scene.pawState.pawActive)drawPawMarkLit(c,scene.time);
-    for(const [index,door] of pawChamber.doors.entries())if(scene.pawState.open?.[index])
-      drawUnlockedPawDoor(c,door,index,scene.time);
+  if(scene.pawState&&ex+left>490&&sx+left<736&&ey>65&&sy<280){
+    chamberLights(c,scene.pawState,scene.time,arch);
   }
   for (const [x,head,width,base] of falls) {
     if (x+width+28<sx+left || x-24>ex+left || base+9<sy || head>ey) continue;
@@ -705,6 +625,7 @@ export function drawHogwartsTunnelArtwork(c, scene) {
       rect(c,x+width*.45+(offset-4)*(3+(grain&3)),base+offset*.9,3,1,'#7fc8c6');
     }
   }
+  trailMotion(c,scene,sx+left,ex+left,mineRail,mineral,mineralColors.violet);
   c.restore();
 }
 
@@ -809,7 +730,7 @@ function mineSupport(c,x,y) {
 
 const fixtures = [
   [279,249,c=>arch(c,279,249,26,64,rock,null)],
-  [1504,122,c=>bookshelf(c,1474,122,59,38)], [1574,113,c=>bookshelf(c,1544,113,61,38)],
+  [1500,114,c=>bookshelf(c,1474,114,51,38)], [1587,113,c=>bookshelf(c,1568,113,41,38)],
   [1629,150,c=>bookshelf(c,1610,150,37,41)], [1653,192,c=>bookshelf(c,1643,192,20,41)],
   [1643,235,c=>bookshelf(c,1631,235,24,41)], [1416,179,c=>bookshelf(c,1402,179,29,40)],
   [1454,510,c=>mineSupport(c,1454,510)], [1509,507,c=>mineSupport(c,1509,507)],

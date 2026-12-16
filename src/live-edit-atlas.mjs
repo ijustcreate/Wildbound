@@ -1,3 +1,4 @@
+import {drawAtlasTerrain} from './live-edit-terrain.mjs';
 // Native world coordinates of the Wild Lands Atlas export, including the apron.
 export const atlas = {x:-1152,y:-9728,w:21504,h:20480};
 export const overviewZoom = 0.42;
@@ -36,6 +37,7 @@ export function drawEditorAtlas(ctx,game,camera,w,h) {
   ctx.fillRect(0,0,w,h);
   ctx.imageSmoothingEnabled=true;
   if(image.naturalWidth)ctx.drawImage(image,x+atlas.x*z,y+atlas.y*z,atlas.w*z,atlas.h*z);
+  drawAtlasTerrain(ctx,game,camera,w,h);
   for(const player of game.players){
     ctx.beginPath();
     ctx.arc(x+player.x*z,y+player.y*z,5,0,Math.PI*2);

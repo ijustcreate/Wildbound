@@ -1,6 +1,9 @@
-import {X,Y,unit,lots,cottages,court,creekDistance} from './maple-court.mjs';
+import {drawBreakable} from './structure-destruction.mjs';
+import {drawYard,drawParked} from './maple-yard-art.mjs';
+import {gates,blooms,address} from './maple-court-details.mjs';
+import {X,Y,unit,lots,courtStructures,cottages,court,creekDistance} from './maple-court.mjs';
 import {drawHouseWall,drawHouseDoor} from './house-architecture-art.mjs';
-import {drawFurniture} from './house-render.mjs';
+
 import {drawHouseRoof} from './house-roof.mjs';
 import {drawForestTree} from './forest-tree-art.mjs';
 import {drawGardenBed,drawGardenLamp} from './diagon-mage-garden.mjs';
@@ -83,33 +86,26 @@ function garden(l){
    const x=horizontal?f.x+k:f.x+(f.x<left+20?15:-12);
    const y=horizontal?f.y+(f.y<top+20?18:-14):f.y+k;
    if(l.garage&&x<l.garage.x+l.garage.w+10&&y>l.garage.y-15&&y<l.garage.y+l.garage.h+15)continue;
-   beds.push({x,y,seed,kind:['iris','heather','daisy','catmint','fern'][(index+Math.floor(k/90))%5]});
+   if(l.props.some(p=>Math.abs(p.cx-x)<p.w/2+19&&Math.abs(p.cy-y)<p.h/2+18))continue;
+   beds.push({x,y,seed,kind:forestHash(index,seed)<.74?blooms[index]:blooms[(index+3)%8]});
   }
  }
  return beds;
 }
 const borders=lots.map(garden);
 export function drawLots(c,bounds,g,objects,mini){
+ if(!mini)drawParked(c,g,objects);
  const visible=(x,y,r)=>x>bounds.left-r&&x<bounds.right+r&&y>bounds.top-r&&y<bounds.bottom+r;
  const queue=(depth,courtPaint)=>objects.push({depth,courtPaint});
- for(const l of lots){
-  const {index,patio,garage,gate}=l,b=cottages[index];
+ for(const l of courtStructures(g.trainTest?.finalGame).lots){
+  const {index,garage}=l,b=cottages[index];
   if(l.right<bounds.left-90||l.left>bounds.right+90||l.bottom<bounds.top-90||l.top>bounds.bottom+90)continue;
-  for(const f of l.fences)queue(f.y+f.h,pen=>drawHouseWall(pen,f));
+  for(const f of l.fences)queue(f.y+f.h,pen=>drawBreakable(pen,g,f,drawHouseWall,'fence'));
   for(const flower of borders[index])if(visible(flower.x,flower.y,48))
    queue(flower.y,pen=>drawGardenBed(pen,flower,g));
-  for(const side of [-1,1]){
-   const p={x:gate.x+b.entry.ny*side*55,y:gate.y-b.entry.nx*side*55};
-   queue(p.y,pen=>drawGardenLamp(pen,p,g.time));
-  }
-  for(let j=-3;j<=3;j++)for(let i=-4;i<=4;i++){
-   if(i*i+j*j*1.6>17)continue;
-   const x=patio.x+i*16+4*(j%2),y=patio.y+j*12;
-   box(c,'#75634e',x-7,y-5,16,12);
-   box(c,['#c5ad81','#c6b694','#b8a47b'][(i+j+9)%3],x-6,y-5,14,10);
-   box(c,'#e5d09f',x-5,y-5,11,2);
-  }
-  for(const f of [l.table,...l.chairs])queue(f.y+f.h,pen=>drawFurniture(pen,f,g));
+  if(l.props.some(f=>visible(f.cx,f.cy,155)))drawYard(c,l,g,queue,mini);
+  for(const p of gates)if(p.index===index)
+   queue(p.y+1,pen=>{drawGardenLamp(pen,p,g.time);address(pen,p);});
   if(!garage)continue;
   const {x,y,w,h,west}=garage;
   const nearby=p=>Math.abs(p.x-x-w/2)<w/2+60&&Math.abs(p.y-y-h/2)<h/2+60;

@@ -664,3 +664,5 @@ export function divinationTowerEntranceSubject(port,time){
   edge(c,brass[4],pivot-13,y-45,27,1);
  }};
 }
+
+export { drape as drawVelvetDrape, rug as drawWovenRug, window as drawDivinationWindow };

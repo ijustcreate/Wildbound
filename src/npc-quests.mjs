@@ -230,7 +230,9 @@ function ordinaryDialogueView(g,p){
   return view;
 }
 function validTalk(g,p){const u=p.ui,npc=u?.npcId==='alan'?alanActor(g):(g.questNpcs||[]).find(n=>n.npcId===u?.npcId);return u?.shop==='npc-dialogue'&&u.ownerDevice===p.device&&g.players.filter(q=>q.device===p.device).length===1&&npc&&!npc.imperio&&!(npc.kind==='alan'&&npc.dialogueResolved)&&!npc.fled&&!p.room&&p.hp>0&&distance(npc,p)<=110;}
+import {dialogueChoice} from './dialogue-mouth.mjs';
 export function npcDialogueAction(g,p,action){
+  dialogueChoice(p,action);
   if(p.ui?.voidMoonveil)return voidMoonveilDialogueAction(g,p,action);
   if(action==='quidditch-cup:reaction'){p.ui.quidditchCupReaction=true;p.ui.notice='';return true;}
   if(action==='quidditch-cup:reaction-back'){delete p.ui.quidditchCupReaction;p.ui.index=0;return true;}

@@ -115,6 +115,11 @@ function drawCurb(c,bounds,{x,y,w,h}){
  }
 }
 
+export function drawAlleyCargoCrate(c,x,y,w,h){
+ const {wood,iron}=palettes.diagon;
+ crate(c,x,y,w,h,wood,iron);
+}
+
 function crate(c,x,y,w,h,wood,iron){
  p(c,wood[2],[[x,y-h],[x+5,y-h-5],[x+w+5,y-h-5],[x+w,y-h]]);
  p(c,wood[0],[[x+w,y-h],[x+w+5,y-h-5],[x+w+5,y-5],[x+w,y]]);

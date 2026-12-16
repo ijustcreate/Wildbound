@@ -19,11 +19,16 @@ export const meta = {
 const D = meta.duration, SY = 0.3, RX = 92, G = 640, N = 8, LAMP = 34;
 
 // the big drops: where each lands on the puddle (x across, z into it), when, how tall its crown stands
+const dropSets=new Map();
 function drops(S) {
-  return Array.from({ length: N }, (_, i) => ({
+  if(dropSets.has(S))return dropSets.get(S);
+  const result=Array.from({ length: N }, (_, i) => ({
     x: (rand(i, S) - 0.5) * 120, z: (rand(i, S + 1) - 0.5) * 50, t0: ((i + 0.25 * rand(i, S + 2)) / N) * D,
     H: 10 + 4 * rand(i, S + 3), J: 7 + 4 * rand(i, S + 4), spin: rand(i, S + 5) * TAU, i,
   }));
+  if(dropSets.size>=16)dropSets.delete(dropSets.keys().next().value);
+  dropSets.set(S,result);
+  return result;
 }
 const ageOf = (t, t0) => (((t - t0) % D) + D) % D;
 // a ring's radius and strength at age a
@@ -48,18 +53,28 @@ function field(x, z, list) {
   return h;
 }
 
+// Only the waves and light move. Keep the exact pixel-centre samples.
+const puddle=[];
+for(let Y=Math.floor(-RX*SY);Y<RX*SY;Y++){
+  const y=Y+.5, ry=RX*SY, edge=new Float64Array(176);
+  for(let X=-88;X<88;X++){
+    const d=((X+.5)/RX)**2+(y/ry)**2;
+    edge[X+88]=d>1?-1:Math.min(1,(1-d)*6);
+  }
+  puddle.push({Y,y,z:y/SY,far:(y+ry)/(2*ry),edge});
+}
 export function drawBack(p, t, o) {
   const C = fit(o.palette, 8), S = o.seed, ry = RX * SY, ph = t / D;
   const list = drops(S).map((q) => ({ ...q, a: ageOf(t, q.t0) })).filter((q) => q.a < 1.8).map((q) => ({ ...q, R: ringR(q.a), k: ringK(q.a) }));
-  for (let Y = Math.floor(-ry); Y < ry; Y++) {
-    const y = Y + 0.5, z = y / SY, act = list.filter((q) => Math.abs(z - q.z) <= q.R + 12), far = (y + ry) / (2 * ry);
+  for (const {Y,y,z,far,edge:edges} of puddle) {
+    const act=list.filter(q=>Math.abs(z-q.z)<=q.R+12);
+    const sway=Math.sin(y*.8+ph*TAU*2)*1.4;
     // the lamp's reflection on this row: a dash of light, its width shimmering, pushed about by the swell
     const dashW = (1.5 + far * 4) * (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(Y * 1.73 + ph * TAU * 3 + Math.sin(Y * 0.61) * 3)));
     let hPrev = 0;
     for (let X = -88; X < 88; X++) {
-      const x = X + 0.5, d = (x / RX) ** 2 + (y / ry) ** 2;
-      if (d > 1) continue;
-      const edge = Math.min(1, (1 - d) * 6);
+      const x=X+.5,edge=edges[X+88];
+      if(edge<0)continue;
       // the puddle: dark see-through water, the far part holding a little of the sky
       if(!o.gameplay)p.blend(x, y, C[0], (0.62 + 0.2 * far) * edge);
       if (!o.gameplay && far < 0.45) p.blend(x, y, C[2], 0.3 * (1 - far / 0.45) * edge);
@@ -69,7 +84,7 @@ export function drawBack(p, t, o) {
       if (h > 0.24) p.blend(x, y, h > 0.75 ? C[5] : C[4], Math.min(0.95, (h - 0.24) * 2.2) * edge);
       else if (h < -0.4) p.blend(x, y, C[0], Math.min(0.85, (-h - 0.4) * 1.8) * edge);
       if (x < LAMP - 14 || x > LAMP + 14) continue;
-      const lx = Math.abs(x - LAMP - hx * 9 - Math.sin(y * 0.8 + ph * TAU * 2) * 1.4);
+      const lx = Math.abs(x - LAMP - hx * 9 - sway);
       if (lx < dashW) {
         const k = (1 - lx / dashW) * edge;
         p.px(X, Y, k > 0.72 ? WHITE : k > 0.35 ? C[6] : C[5]);

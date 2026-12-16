@@ -190,6 +190,7 @@ function treeRaster(width,height){
  const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
  return canvas;
 }
+const windPatches=new Map();
 function leafTextureFrame(layer,phase){
  if(phase===0)return layer.canvas;
  layer.frames??=[];if(layer.frames[phase])return layer.frames[phase];
@@ -197,12 +198,20 @@ function leafTextureFrame(layer,phase){
  // Displace short, staggered patches of leaves by a native pixel. Keep the
  // dark mass intact so the wind can turn leaf tips without striping the crown.
  pen.drawImage(source,0,0);
- for(let y=3;y<canvas.height-5;y+=7)for(let x=3+(y%2)*3;x<canvas.width-6;x+=8){
-  const motion=Math.sin(x*.36+y*.25+phase*Math.PI/2);
-  if(Math.abs(motion)<.46)continue;
-  const width=3+Math.floor(hash(x,y)*3),height=3+Math.floor(hash(y,x)*2);
-  pen.drawImage(source,x,y,width,height,x+Math.sign(motion),y,width,height);
+ const key=canvas.width+':'+canvas.height+':'+phase;
+ let patches=windPatches.get(key);
+ if(!patches){
+  patches=[];
+  for(let y=3;y<canvas.height-5;y+=7)for(let x=3+(y%2)*3;x<canvas.width-6;x+=8){
+   const motion=Math.sin(x*.36+y*.25+phase*Math.PI/2);
+   if(Math.abs(motion)<.46)continue;
+   const width=3+Math.floor(hash(x,y)*3),height=3+Math.floor(hash(y,x)*2);
+   patches.push([x,y,width,height,x+Math.sign(motion)]);
+  }
+  if(windPatches.size>=32)windPatches.delete(windPatches.keys().next().value);
+  windPatches.set(key,patches);
  }
+ for(const [x,y,w,h,to] of patches)pen.drawImage(source,x,y,w,h,to,y,w,h);
  pen.globalCompositeOperation='destination-in';pen.drawImage(source,0,0);layer.frames[phase]=canvas;return canvas;
 }
 export function drawTreeFoliage(c,p,time,g={},tier){

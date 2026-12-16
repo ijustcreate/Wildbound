@@ -123,12 +123,22 @@ function paintRiderOcclusion(c,m,occluders,left,top,composite,crop){
   for(const part of TRAIN_PARTS){
    const alpha=part==='roof'?(options.roofAlpha<.025?0:options.roofAlpha??1):1;
    if(!alpha||part==='roof'&&car.kind==='tender')continue;
-   const nativeWheels=part==='wheels'&&!options.design.art?.[car.kind+':wheels:'+trainViewIndex(car.a)];
-   const posed=trainVisualPartCar(options.design,car,nativeWheels?'chassis':part),delta=car.a-posed.a;
-   const clip={...rider,x:Math.cos(delta)*rider.x-Math.sin(delta)*rider.y,y:Math.sin(delta)*rider.x+Math.cos(delta)*rider.y};
+   // The frame belongs to one car. Reuse its posed part transform for
+   // every passenger, retaining the original order of floating-point math.
+   const frame=options.occlusionFrame;
+   const transforms=frame&&(frame.transforms??=new Map());
+   let pose=transforms?.get(part);
+   if(!pose||pose.car!==car){
+    const nativeWheels=part==='wheels'&&!options.design.art?.[car.kind+':wheels:'+trainViewIndex(car.a)];
+    const posed=trainVisualPartCar(options.design,car,nativeWheels?'chassis':part),delta=car.a-posed.a;
+    pose={car,posed,cos:Math.cos(delta),sin:Math.sin(delta),sa:Math.sin(posed.a),ca:Math.cos(posed.a)};
+    transforms?.set(part,pose);
+   }
+   const {posed,cos,sin}=pose;
+   const clip={...rider,x:cos*rider.x-sin*rider.y,y:sin*rider.x+cos*rider.y};
    c.globalAlpha=alpha;c.globalCompositeOperation=composite;
    const mesh=trainOcclusionGeometry(c,options.design,posed,part,options);
-   query.depth=Math.sin(posed.a)*clip.x+Math.cos(posed.a)*clip.y;
+   query.depth=pose.sa*clip.x+pose.ca*clip.y;
    if(mesh&&!selectTrainOcclusionGroups(mesh,query,groups).length)continue;
    if(!maskPath){
     m.setTransform(1,0,0,1,0,0);m.globalAlpha=1;m.globalCompositeOperation='source-over';
@@ -195,7 +205,16 @@ export function drawTrainRiderLayer(ctx,renderer,actor,occluders,paint){
   c.globalAlpha=1;c.globalCompositeOperation='destination-out';c.drawImage(cached?.mask||layer.mask,0,0);
  }
  const masked=metrics?performance.now():0;
- ctx.drawImage(layer.canvas,left,top);
+ // Keep the complete occlusion path: removing even distant edges can
+ // change Canvas antialiasing on the visible face. Crop only the final
+ // copy, and only when its destination actually clips the rider.
+ const t=ctx.getTransform?.();
+ if(!actor.trainStudent&&t&&t.a>0&&t.d>0&&!t.b&&!t.c&&!ctx.imageSmoothingEnabled&&
+    ctx.globalCompositeOperation==='source-over'&&ctx.filter==='none'&&!ctx.shadowBlur&&!ctx.shadowOffsetX&&!ctx.shadowOffsetY){
+  const x0=Math.max(0,Math.floor(-t.e/t.a-left)-1),y0=Math.max(0,Math.floor(-t.f/t.d-top)-1);
+  const x1=Math.min(size,Math.ceil((ctx.canvas.width-t.e)/t.a-left)+1),y1=Math.min(size,Math.ceil((ctx.canvas.height-t.f)/t.d-top)+1);
+  if(x1>x0&&y1>y0)ctx.drawImage(layer.canvas,x0,y0,x1-x0,y1-y0,left+x0,top+y0,x1-x0,y1-y0);
+ }else ctx.drawImage(layer.canvas,left,top);
  if(metrics){metrics.calls=(metrics.calls||0)+1;metrics.cached=(metrics.cached||0)+Number(!!cached);metrics.empty=(metrics.empty||0)+Number(faces===null);metrics.paintMs=(metrics.paintMs||0)+painted-started;metrics.maskMs=(metrics.maskMs||0)+masked-painted;metrics.copyMs=(metrics.copyMs||0)+performance.now()-masked;metrics.faces=(metrics.faces||0)+(faces||0);}
 }
 export function trainRiderLayerSize(){return {width:192,height:192};}

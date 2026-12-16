@@ -158,10 +158,10 @@ async function verify(baseline,boardOnly,finalMode,stampede,courtOnly){
   };
   expect(sun(10)!==sun(165),'Pole and wire shadows change through the day');
   const pos=[first,second].map(({x,y})=>({x,y}));
-  for(const [name,x,y] of [['neighbor',68,46],['woods',84,184],['lot',97,258],['drive',195,129],['street',141,64],['park',100,126],['crossing',53,210],['creek',167,248],['swings',59,106],['poles',88,54],['bridge',156,297]]){
+  for(const [name,x,y] of [['sign',12,55],['west-bend',32,162],['neighbor',68,46],['swimming',156,286],['woods',84,184],['lot',97,258],['drive',195,129],['street',141,64],['park',100,126],['crossing',53,210],['creek',167,248],['swings',59,106],['poles',88,54],['bridge',156,297],['zebra',95,64],['garden',73,-3],['grove',77,89],['butterflies',119,125],['fish',165,288],['island',206,295],['roof',201,50]]){
    for(const [i,p] of [first,second].entries())Object.assign(p,{x:X(x)+i*28,y:Y(y)});
    tick(3);frame();frame();
-   expect(Math.abs(first.y-Y(y))<40&&!first.swimming,name+' stays on neighborhood ground');
+   expect(Math.abs(first.y-Y(y))<40&&first.swimming===(name==='swimming'),name+' matches neighborhood water depth');
    images['court-'+name]=document.getElementById('game-canvas').toDataURL();
    if(name==='neighbor'){
     const {snapshotWildLands,restoreWildLands}=await import('./src/wild-lands-session.mjs');
@@ -203,6 +203,64 @@ async function verify(baseline,boardOnly,finalMode,stampede,courtOnly){
   expect(!standBlocked(g,X(76),Y(101),7)&&residents(g).every(a=>a.indoors),'After hours the stand packs up and neighbors are home');
   g.sky.elapsed=clock;Object.assign(first,before);delete first.mapleLemonDay;
   const {homes,courtBlocked,cottages,doorstep,inCottage}=await import('./src/maple-court.mjs');
+  {
+   const {lots}=await import('./src/maple-court.mjs');
+   const prev=g.sky.elapsed;
+   for(const [i,l] of lots.entries()){
+    g.sky.elapsed=[199,192,206,192,241,195,232,190][i];
+    expect(residents(g).filter(a=>l.jobs.includes(a.yardUse)).length===l.jobs.length,'Household uses yard '+i);
+    const tile=document.createElement('canvas'),ctx=tile.getContext('2d'),parts=[];
+    const xs=l.props.map(f=>f.cx),ys=l.props.map(f=>f.cy);
+    const left=Math.min(...xs)-120,top=Math.min(...ys)-135;
+    tile.width=Math.max(...xs)+120-left;tile.height=Math.max(...ys)+134-top;
+    ctx.translate(-left,-top);
+    drawCourt(ctx,{left,top,right:left+tile.width,bottom:top+tile.height},parts,false,g,tools.renderer.animator);
+    parts.sort((a,b)=>a.depth-b.depth).forEach(o=>o.courtPaint(ctx));
+    images['court-yard-'+i]=tile.toDataURL();
+   }
+   const {bells}=await import('./src/maple-woodland.mjs');
+   const priorCoins=first.coins;
+   for(const i of [4,3,0,1,2,3,3]){
+    const [u,v]=bells[i];
+    Object.assign(first,{x:X(u),y:Y(v)+26});Object.assign(second,{x:X(u)+65,y:Y(v)+26});
+    frame();pressKey('KeyE');tick(4);frame();
+    expect(!courtBlocked(first.x,first.y,8),'Clear Bellwood approach '+i);
+    if(i===4)expect(t.notice?.includes('three woodland chimes'),'Bellwood sign provides directions');
+    if(i===3&&t.finalGame.bellwood!==7)expect(!t.finalGame.bellwoodOpen,'Cache waits for three chimes');
+    images['court-bell-'+i]=document.getElementById('game-canvas').toDataURL();
+   }
+   expect(t.finalGame.bellwoodOpen&&first.coins===priorCoins+5,'Bellwood reward once only');
+   tick(28);frame();images['court-bell-reward']=document.getElementById('game-canvas').toDataURL();
+   first.coins=priorCoins;
+   const {activity}=await import('./src/maple-yard-play.mjs');
+   const back=[first,second].map(p=>({x:p.x,y:p.y,hp:p.hp}));
+   const beside=(f,dx,dy,t)=>{
+    g.sky.elapsed=t;
+    Object.assign(first,{x:f.cx+dx,y:f.cy+dy});
+    Object.assign(second,{x:first.x+(f.kind==='pingpong'?175:80),y:first.y+30});
+    frame();frame();
+   };
+   const shot=name=>images['court-play-'+name]=document.getElementById('game-canvas').toDataURL();
+   const [grill,,,bike]=lots[0].props,table=lots[1].props[0];
+   beside(bike,0,12,85);pressKey('KeyE');
+   expect(activity(g,first)?.action==='ride','Borrow yard bike');
+   const startBike=first.x;
+   key('KeyD',true);frame();frame();frame();key('KeyD',false);frame();
+   expect(first.x>startBike+5,'Steer yard bike');shot('bike');
+   pressKey('KeyE');expect(!activity(g,first),'Park yard bike');
+   beside(grill,0,26,90);first.hp=first.maxHp-40;pressKey('KeyE');
+   expect(activity(g,first)?.action==='grill','Light BBQ');
+   tick(33);pressKey('KeyE');expect(activity(g,first)?.flipped,'Flip BBQ burger');shot('grill');
+   tick(33);pressKey('KeyE');expect(!activity(g,first)&&first.hp===first.maxHp-15,'Eat BBQ burger');
+   beside(table,-72,0,192);pressKey('KeyE');
+   const game=activity(g,first);
+   expect(game?.opponent==='June Park','Join June at the ping pong table');
+   tick(30);frame();shot('rally');pressKey('KeyE');tick(8);
+   expect(game.hits===1,'Return the ping pong serve');
+   tick(150);frame();expect(!activity(g,first),'Finish a ping pong match');
+   for(const [i,p] of [first,second].entries())Object.assign(p,back[i]);
+   g.sky.elapsed=prev;
+  }
   for(const b of cottages){
    const blocked=(a,d)=>{const p=doorstep(b,a,d);return courtBlocked(p.x,p.y,8);};
    expect(blocked(-4,40)&&!blocked(-4,0)&&!blocked(20,0),'Clear approach at '+b.index);
@@ -358,6 +416,27 @@ async function verify(baseline,boardOnly,finalMode,stampede,courtOnly){
     expect(restored.finalGame.courtCars[1].x===v.x,'Restored moved street car');
    }
   }
+  const v=t.finalGame.courtCars[0];
+  Object.assign(v,{x:X(80),y:Y(62),heading:0,speed:0});
+  const point=vehicleDoorPoint(v,VEHICLE_SEATS[0]);
+  Object.assign(first,{x:point.x-12,y:point.y});
+  Object.assign(second,{x:X(85),y:Y(63)});
+  frame();pressKey('KeyE');
+  expect(first.vehicleId===v.id,'Board car for yard and creek check');
+  v.speed=215;
+  for(let i=0;i<30&&v.y>=Y(51);i++)g.update(.05,{keyboard:{y:-1}});
+  expect(Object.keys(t.finalGame.courtDamage||{}).some(k=>k.startsWith('fence:'))&&v.y<Y(51),'Drive through a yard fence');
+  frame();capture('broken-fence');
+  Object.assign(v,{x:X(145),y:Y(286),heading:Math.PI/2,speed:210});
+  Object.assign(first,{x:v.x,y:v.y});
+  Object.assign(second,{x:X(145),y:Y(292)});
+  for(let i=0;i<45&&!v.submerging;i++)g.update(.05,{keyboard:{y:-1}});
+  expect(v.submerging,'Drive off the creek bank');
+  frame();capture('sinking');
+  tick(85);
+  expect(!first.vehicleId&&first.swimming&&v.sink===1,'Swim after the car sinks');
+  for(let i=0;i<100&&first.x>=X(149);i++)g.update(.05,{keyboard:{x:-1}});
+  expect(first.x<X(150)&&!first.swimming,'Swim back to shore');
   Object.assign(second,{x:X(156),y:Y(297)});
   Object.assign(first,pos[0]);pressKey('KeyE');
   expect(!t.boardInvitation&&!t.homesteadBoard?.roll&&t.finalGame.neighborhood,'An outdoor companion prevents the start');

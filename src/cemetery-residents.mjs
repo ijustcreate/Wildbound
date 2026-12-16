@@ -1,3 +1,6 @@
+import {walkPip} from './pip-walk.mjs';
+import {cemeteryDoors} from './cemetery-doors.mjs';
+import {spirits,spiritOffset} from './cemetery-spirit-motion.mjs';
 import {lodge} from './keeper-cottage.mjs';
 const homeward=[[3730,6310],[lodge.x,6310],[lodge.x,lodge.y+10]];
 const outbound=[[lodge.x,6310],[3730,6310],[3560,6310]];
@@ -7,50 +10,58 @@ const patrol=[[3560,6310],[3730,6310],[3730,6060,2],[3730,6310],[3860,6310],[386
 export function keeperPair(t){
  return t.keeperPair??={
   man:{id:'keeper',name:'Silas',x:3500,y:6310,face:1,wait:0,tending:false},
-  dog:{id:'dog',name:'Pip',x:3476,y:6310,face:1},
-  index:0,route:garden,trail:[],walk:0
+  dog:{id:'dog',name:'Pip',x:3476,y:6310,face:1,faceX:1,faceY:0,distance:0,idle:0},
+  index:0,route:garden,trail:[{x:3476,y:6310,walk:-24},{x:3500,y:6310,walk:0}],progress:-24,walk:0
  };
 }
 export function tendCemetery(t,dt,night,elapsed=0){
  const pair=keeperPair(t),{man,dog,trail}=pair;
  const clock=elapsed%480,rest=clock>=390||clock>=160&&clock<220;
  t.cemeteryNight=night;
+ t.keeperAsleep=clock>=390;
  if(t.keeperHome){
   if(rest)return;
   t.keeperHome=false;
   Object.assign(pair,{index:0,route:outbound,trail:[],walk:0,pause:0});
   Object.assign(man,{x:lodge.x,y:lodge.y+18,wait:0});
-  Object.assign(dog,{x:lodge.x-12,y:lodge.y+10});
+  pair.excursion=null;pair.progress=0;pair.cooldown=1;
+  Object.assign(dog,{gesture:null,x:lodge.x-12,y:lodge.y+10});
  }else if(!pair.walk&&pair.route!==outbound){
   if(rest){t.keeperHome=true;return;}
   if(night)pair.route=patrol;
  }
  man.moving=dog.moving=false;
- man.tending=false;
+ man.tending=false;man.searching=night;
+ dog.idle+=dt;
  if(pair.pause>t.time)return;
+ function follow(){
+  const explore=!rest&&(pair.route===patrol||pair.route===garden);
+  walkPip(pair,dt,explore,()=>cemeteryResidents(t,cemeteryDoors));
+ }
  if(man.wait>0){
+  follow();
   man.wait-=dt;
   man.tending=!night&&pair.route===garden;
-  if(man.tending)man.face=man.x===3560?-1:1;
+  if(man.tending){man.face=man.x===3560?-1:1;man.faceX=man.face;man.faceY=-1;}
   return;
  }
  const [x,y,wait]=pair.route[pair.index];
- const dx=x-man.x,dy=y-man.y,d=Math.hypot(dx,dy),step=Math.min(dt*38,d);
+ const dx=x-man.x,dy=y-man.y,d=Math.hypot(dx,dy),step=Math.min(dt*(night?23:28),d);
  if(d){
   if(Math.abs(dx)>1)man.face=Math.sign(dx);
   man.x+=dx*step/d;man.y+=dy*step/d;
-  man.moving=true;
-  pair.walk+=step;
+  man.moving=true;man.faceX=dx/d;man.faceY=dy/d;
+  pair.walk+=step;man.step=pair.walk*.13;
   if(!trail.length||pair.walk-trail.at(-1).walk>=2)trail.push({x:man.x,y:man.y,walk:pair.walk});
-  while(trail.length>1&&trail[1].walk<pair.walk-24)trail.shift();
-  const point=trail[0],ax=point.x-dog.x,ay=point.y-dog.y,dist=Math.hypot(ax,ay);
-  if(pair.walk>=24&&dist>.1){
-   const ratio=Math.min(dt*49/dist,1);
-   dog.x+=ax*ratio;dog.y+=ay*ratio;dog.moving=true;
-   if(Math.abs(ax)>1)dog.face=Math.sign(ax);
-  }
  }
+ follow();
  if(d<=step){
+  // Leave the patrol at the next junction instead of finishing a full lap at bedtime.
+  if(rest&&pair.route===patrol&&y===6310){
+   pair.route=homeward;pair.index=x>3730?1:0;
+   man.wait=0;
+   return;
+  }
   man.wait=wait||0;
   if(++pair.index===pair.route.length){
    if(night!==(pair.route===patrol))man.wait=0;
@@ -63,18 +74,15 @@ export function tendCemetery(t,dt,night,elapsed=0){
  }
 }
 
-const names=['Nell','Iris','Bram','Maris','Kit'];
+
 export function cemeteryResidents(t,doors){
  const {man,dog}=keeperPair(t),time=t.time||0;
  const people=t.keeperHome?[]:[man,dog];
  for(const [i,door] of doors.entries()){
   const duet=t.cemeteryStory?.love===3&&t.cemeteryNight&&(i===0||i===2);
   const home=duet?doors[0]:door;
-  const phase=time*.72+i*2;
-  const side=duet?(i===0?-1:1):[1,-1,-1,1,-1][i];
-  const x=home.x+side*(duet?17+5*Math.cos(time*1.6):61+8*Math.sin(phase));
-  const y=home.y+(duet?70+side*9*Math.sin(time*1.6):25+Math.sin(phase*2)*6);
-  people.push({id:i,name:names[i],x,y,duet,face:-side});
+  const {x,y,face}=spiritOffset(i,time,duet);
+  people.push({id:i,name:spirits[i].name,x:home.x+x,y:home.y+y,duet,face});
  }
  return people;
 }
@@ -94,6 +102,7 @@ export function cemeteryConversation(t,person){
  const {id}=person;
  if(id==='keeper'||id==='dog'){
   if(person.home){
+   if(person.asleep)return 'Silas is fast asleep. His lantern is out until morning.';
    if(id==='dog'){keeperPair(t).dog.wag=t.time+4;return 'Pip opens one eye, gives your hand a sleepy lick and curls up again.';}
    return 'Silas: Come warm your hands. I made that basket from willow by the graves. Pip picked the spot.';
   }

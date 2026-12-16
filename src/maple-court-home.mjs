@@ -4,10 +4,10 @@ import {activeHouseSeat,houseSeatPose} from './house-chair-seating.mjs';
 // Seconds on the expedition clock. Meals can cross the dawn reset.
 // wake, serve, leave, return, screen time, lights out, breakfast, show
 export const routines=[
- [444, 4, 18,190,238,319,'banana pancakes','puppet pirates'],
- [451,10, 30,178,224,309,'pepper omelets','the relay finals'],
+ [444, 4, 18,168,238,319,'banana pancakes','puppet pirates'],
+ [451,10, 30,155,224,309,'pepper omelets','the relay finals'],
  [460,14, 35,172,248,350,'cheese on toast','live jazz'],
- [458,16, 41,181,235,334,'berry waffles','a wedding comedy'],
+ [458,16, 41,162,235,334,'berry waffles','a wedding comedy'],
  [440,476,11,208,251,310,'lemon crepes','garden rescue'],
  [464,22, 48,158,262,372,'rice porridge','the late news'],
  [436,478,16,208,244,285,'honey rolls','the bake-off'],

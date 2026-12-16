@@ -9,7 +9,7 @@ const steel = ['#263839','#4b6467','#8aa49e','#cddcbd'];
 const clay = ['#55392c','#895a44','#bd805b','#dfa97d'];
 const foliage = ['#293e31','#486340','#6b8853','#9eab6a'];
 const books = [rose,blue,green,brass,linen];
-export const houseFurnitureKinds = new Set(['toilet','shower','porch_post','chair','table','bench','desk','sofa','bed','bookcase','piano','dresser',
+export const houseFurnitureKinds = new Set(['dog_basket','rocker','toilet','shower','porch_post','chair','table','bench','desk','sofa','bed','bookcase','piano','dresser',
   'counter','sink','stove','chest','rug','plant','lamp','ceiling_light','mailbox','garage_button','wrapped_gift']);
 
 export function houseSinkGeometry(w,d){
@@ -142,10 +142,40 @@ export function houseFurnitureModel(kind,w,d,opened,rugPattern=0){
       }
       break;
     }
+    case 'dog_basket': {
+      // Willow ribs around a recessed, piped cushion.
+      const x=w/2,y=d/2;
+      oval(x,y,x,y,0,4,frame);
+      oval(x,y,x-1,y-1,4,2,wood);
+      oval(x,y,x-3,y-3,6,2,linen);
+      oval(x,y,x-4,y-4,8,2,rose);
+      for(let i=0;i<36;i++){
+        const a=i*Math.PI/18,dx=Math.round((x-2)*Math.cos(a)),dy=Math.round((y-2)*Math.sin(a));
+        const rise=dy>0?2:6;
+        box(x+dx-1,y+dy-1,3,3,4,rise,i%2?wood:frame);
+        pixel(4+rise,x+dx-1,y+dy-1,3,2,wood[3]);
+      }
+      box(x-3,d-2,6,2,3,4,brass);
+      pixel(6,x-1,d-2,2,1,brass[3]);
+      break;
+    }
+    case 'rocker':
+      for(const x of [2,w-5]){
+        for(let j=-6;j<d+6;j++){
+          const z=Math.floor(((j-d/2)/8)**2);
+          pixel(z,x,j,3,1,frame[0]);pixel(z+1,x,j,3,1,wood[2]);
+          if(j<3||j>d-4)pixel(z+2,x,j,3,1,wood[3]);
+        }
+        box(x,1,3,4,21,7,frame);
+        box(x,2,3,d-3,13,2,wood);
+        box(x,d-5,3,3,8,6,frame);
+      }
+      box(0,1,w,4,25,3,wood);
+      // The rocker shares its joinery with the standard house chair.
     case 'chair':
       legs(8,3);
       box(1,2,w-2,d-3,7,3,wood);
-      box(3,4,w-6,d-7,10,2,linen);
+      box(3,4,w-6,d-7,10,2,kind==='rocker'?rose:linen);
       for(const x of [1,w-4])box(x,1,3,4,7,15,frame);
       box(2,1,w-4,3,14,4,wood);
       for(const x of [w*.31,w*.65])box(x,2,2,2,17,5,wood);

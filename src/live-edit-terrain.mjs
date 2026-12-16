@@ -7,6 +7,53 @@ import {hogwartsCampusWalkAt,hogwartsExteriorBlocked,wildLandsTop} from './wild-
 
 import {worldGrid,terrainSize as cellSize,collisionSize,gridId} from './live-world-grid.mjs';
 const chunkSize=512;
+const atlasTiles=new WeakMap();
+const collisionTiles=new WeakMap();
+
+// Rasterize once per edit rather than projecting every painted wall each frame.
+function updateCollisionTile(cells,cell,value){
+ let tiles=collisionTiles.get(cells);
+ if(!tiles){tiles=new Map();collisionTiles.set(cells,tiles);}
+ const key=chunkKey(cell.x,cell.y);
+ let tile=tiles.get(key);
+ if(!tile){
+  if(!value||typeof document==='undefined')return;
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=chunkSize/collisionSize;
+  tile={canvas,pen:canvas.getContext('2d'),x:Math.floor(cell.x/chunkSize)*chunkSize,y:Math.floor(cell.y/chunkSize)*chunkSize,count:0};
+  tiles.set(key,tile);
+ }
+ const x=(cell.x-tile.x)/collisionSize,y=(cell.y-tile.y)/collisionSize;
+ if(cells.has(cell.id))tile.count--;
+ if(value){
+  tile.count++;
+  tile.pen.fillStyle=value==='block'?'#f55252':'#4ada94';
+  tile.pen.fillRect(x,y,1,1);
+ }else tile.pen.clearRect(x,y,1,1);
+ if(!tile.count)tiles.delete(key);
+}
+
+export function drawCollisionTiles(ctx,design,project){
+ const tiles=collisionTiles.get(worldGrid(design)?.collision);
+ if(!tiles)return;
+ const origin=project({x:0,y:0}),end=project({x:chunkSize,y:chunkSize});
+ const w=end.x-origin.x,h=end.y-origin.y;
+ ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha=.66;
+ for(const tile of tiles.values()){
+  const x=origin.x+tile.x*w/chunkSize,y=origin.y+tile.y*h/chunkSize;
+  if(x+w>=0&&y+h>=0&&x<ctx.canvas.width&&y<ctx.canvas.height)ctx.drawImage(tile.canvas,x,y,w,h);
+ }
+ ctx.restore();
+}
+
+function invalidateAtlas(chunks,cell){
+ // Adjacent water can gain or lose a foam edge across a chunk boundary.
+ for(const [dx,dy] of [[0,0],[0,32],[0,-32],[32,0],[-32,0]]){
+  const x=cell.x+dx,y=cell.y+dy;
+  const tile=atlasTiles.get(chunks.get(chunkKey(x,y)));
+  if(tile)tile.dirty.add(gridId(x,y,cellSize));
+ }
+}
 const brushOptions=[
  {id:'grass',label:'Grass'},{id:'earth',label:'Packed earth'},{id:'sand',label:'Sand'},
  {id:'shore',label:'Shore · raise sand'},{id:'shallow',label:'Shallow water'},{id:'water',label:'Deep water'},
@@ -59,6 +106,7 @@ export function applyCollisionCell(game,id,value){
  const train=wildSurface(game),cell=train&&readCell(train,id,collisionSize);
  if(!cell||!['block','pass',null].includes(value))return false;
  const cells=worldGrid(train.design,true).collision;
+ updateCollisionTile(cells,cell,value);
  if(value===null)cells.delete(cell.id);
  else cells.set(cell.id,value);
  return true;
@@ -80,9 +128,24 @@ export function terrainCellAt(game,point,brushId,collision=false){
 export function applyTerrainCell(game,id,brush){
  const train=wildSurface(game),cell=train&&readCell(train,id);
  if(!cell||brush!==null&&(!brushIds.has(brush)||!dryCell(train.design,cell,coastal(brush))))return false;
+ return writeTerrain(train,cell,brush);
+}
+
+// A pointer sample has already passed the same bounds and protection checks
+// in terrainCellAt. History and save replay still validate serialized IDs.
+export function paintTerrainPoint(game,point,brush){
+ const cell=terrainCellAt(game,point,brush);
+ const after=brush==='original'?null:brush;
+ if(!cell||cell.brush===after||after!==null&&!brushIds.has(after))return;
+ writeTerrain(game.trainTest,cell,after);
+ return {kind:'terrain',id:cell.id,before:cell.brush,after};
+}
+
+function writeTerrain(train,cell,brush){
  const {chunks,surfaces}=worldGrid(train.design,true);
  if(coastal(brush))surfaces.set(cell.id,brush==='shore'?'grass':brush);
  else surfaces.delete(cell.id);
+ invalidateAtlas(chunks,cell);
  const key=chunkKey(cell.x,cell.y);
  if(brush===null){
   const chunk=chunks?.get(key);
@@ -159,4 +222,36 @@ export function drawLiveTerrain(ctx,game,bounds){
     cell.y+cellSize>bounds.top&&cell.y<bounds.bottom)paintCell(ctx,cell,seed,train.design);
  }
  ctx.restore();
+}
+
+// One 128px transparent texture per edited 512-unit chunk. Unchanged chunks
+// cost one blit, with no terrain queries. Deleted chunks release their cache.
+export function drawAtlasTerrain(ctx,game,camera,w,h){
+ const design=wildSurface(game)?.design,chunks=worldGrid(design)?.chunks;
+ if(!chunks?.size)return;
+ const z=camera.zoom,left=w/2-camera.x*z,top=h/2-camera.y*z;
+ for(const [key,chunk] of chunks){
+  const [x,y]=key.split(',').map(n=>Number(n)*chunkSize);
+  const a=left+x*z,b=top+y*z,span=chunkSize*z;
+  if(a>w||b>h||a+span<0||b+span<0)continue;
+  let tile=atlasTiles.get(chunk);
+  if(!tile){
+   const canvas=document.createElement('canvas');
+   canvas.width=canvas.height=chunkSize/4;
+   const pen=canvas.getContext('2d');
+   pen.setTransform(.25,0,0,.25,-x/4,-y/4);
+   tile={canvas,pen,dirty:new Set(chunk.keys())};
+   atlasTiles.set(chunk,tile);
+  }
+  for(const id of tile.dirty){
+   const cell=chunk.get(id);
+   if(cell)paintCell(tile.pen,cell,game.seed||42,design);
+   else{
+    const [col,row]=id.split(',').map(Number);
+    tile.pen.clearRect(col*cellSize,row*cellSize,cellSize,cellSize);
+   }
+  }
+  tile.dirty.clear();
+  ctx.drawImage(tile.canvas,a,b,span,span);
+ }
 }

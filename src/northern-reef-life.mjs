@@ -203,7 +203,7 @@ function paintFish(c,kind,direction,kick){
  if(large){dot(0,0,'#c18a84');dot(-5,1,colors.body);}
 }
 
-function fishRaster(kind,direction,kick,shadow=false){
+export function fishRaster(kind,direction,kick,shadow=false){
  const key=kind+':'+direction+':'+kick+(shadow?':shadow':'');
  if(rasters.has(key))return rasters.get(key);
  const raster=typeof OffscreenCanvas==='function'?new OffscreenCanvas(38,38):document.createElement('canvas');

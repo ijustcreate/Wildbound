@@ -63,6 +63,7 @@ import {selectEvent,rememberEvent,eventUnitStats} from './event-director.mjs';
 import {canRollSmokeMonster,SMOKE_MONSTER_EVENT,smokeMonsterBoardSite} from './smoke-monster-event.mjs';
 import {beginTrial,defeatTrialMember,BREATHER_EVENT,tickTrials,regionalObjective} from './expedition-trials.mjs';
 import {tickVentress} from './reedwatch.mjs';
+import {trialRoom} from './sister-layout.mjs';
 import {applyZombieBite,resolveHardcoreDeath,tickCharacterFates} from './hardcore-characters.mjs';
 import {mitigatedHit,spawnProtected} from './combat-fairness.mjs';
 import {polishDefaultEventCopy} from './event-flavor.mjs';
@@ -835,7 +836,10 @@ export class Game {
       Math.hypot(x-leader.x,y-leader.y)>=Math.min(actor.leaderClearance,Math.hypot(actor.x-leader.x,actor.y-leader.y))-.0001);
     for (let i = 0; i < steps; i++) {
       const x = this.mapMode==='boundless'?actor.x+dx/steps:clamp(actor.x + dx / steps, 24, WORLD - 24);
-      const hostile = this.mapMode==='boundless' && this.enemies.includes(actor) && !['ally','neutral'].includes(actor.faction);
+      // Trial coordinates overlap the overworld sanctuary. Inside the temple
+      // the chamber walls, well, pillars and seals own collision.
+      const hostile = this.mapMode==='boundless' && !(actor.trialRole&&trialRoom(this.trainTest?.design.activeRoom)) &&
+        this.enemies.includes(actor) && !['ally','neutral'].includes(actor.faction);
       const outsideSanctuary = (x - CENTER) ** 2 + (actor.y - CENTER) ** 2 >= BOUNDLESS_SAFE_RADIUS ** 2;
       if (stepClear(x,actor.y) && (!hostile||outsideSanctuary) && !(actor.vehicleId?vehicleColliderBlocked(this,actor,x,actor.y):this.blocked(x, actor.y, actorRadius(collider), flying,crossesWater,false,collisionOffset(this,collider),(actor.groundHeight||0)+(actor.jumpHeight||0),false,actor))) actor.x = x;
       const y = this.mapMode==='boundless'?actor.y+dy/steps:clamp(actor.y + dy / steps, north + 24, WORLD - 24);
@@ -1264,12 +1268,14 @@ export class Game {
           this.effects.push({swordImpact:true,x:struckSection?.x??e.x,y:(struckSection?.y??e.y)-16-(e.jumpHeight||0),angle:Math.atan2(p.faceY,p.faceX)+.7,life:.16});
           }
         }
-        if (charge > 0.6 && e.wildSlimeRole!=='boss' && !e.smokeMonsterRole && !e.combatRole && !e.speciesCombat && !e.eldritchAim && !e.constructAI && !e.fireAction) {
+        // Keep the duelist aligned with the promised footprint until the cut ends.
+        const planted=(e.ventressMove&&e.ventressMove.style!=='pulse')||(e.linked&&e.ventressRecovery>0);
+        if (!planted && charge > 0.6 && e.wildSlimeRole!=='boss' && !e.smokeMonsterRole && !e.combatRole && !e.speciesCombat && !e.eldritchAim && !e.constructAI && !e.fireAction) {
           e.state = "recover";
           e.timer = 0.7;
         }
-        const launched = heavy && dealtDamage > 0 && !guard && !e.tacticalBlocked && launchMeleeTarget(this, p, e, charge);
-        if (!launched && !e.practiceTarget && !e.tacticalBlocked && e.wildSlimeRole!=='boss' && e.state !== "charge" && !['carnivorous_flower','mimic_vine','poison_pod'].includes(e.kind)) {
+        const launched = !planted && heavy && dealtDamage > 0 && !guard && !e.tacticalBlocked && launchMeleeTarget(this, p, e, charge);
+        if (!planted && !launched && !e.practiceTarget && !e.tacticalBlocked && e.wildSlimeRole!=='boss' && e.state !== "charge" && !['carnivorous_flower','mimic_vine','poison_pod'].includes(e.kind)) {
           this.moveActor(
             e,
             p.faceX * (13 + charge * 50),
@@ -1828,7 +1834,7 @@ export class Game {
       const eligible=e.duellingClubMatch?targets.filter(p=>hogwartsDuelTargetRule(this,e,p)===true):e.borginReflection?borginReflectionTargets(this,targets,BORGIN_MIRROR_STORE):
         e.shackBoggart?shackBoggartTargets(targets):lupinTarget?[...targets,lupinTarget]:targets;
       let alive = wildBiomeTargets(this,e,eligible.filter(p=>enemyCanSeeTarget(e,p)&&(e.kind==='succubus'||!isCharmed(p))));
-      if(e.trialRole==='shadow'||e.reedwatchFighter==='ventress'){if(e.hp>0&&e.faction!=='ally')tickVentress(this,e,alive,dt);continue;}
+      if(e.trialRole==='shadow'||e.trialRole==='spirit'||e.reedwatchFighter==='ventress'){if(e.hp>0&&e.faction!=='ally')tickVentress(this,e,alive,dt);continue;}
       if(e.wildSlimeRole){
         alive=wildSlimeTargets(this,alive);
         if(e.wildSlimeRole==='boss'){tickWildSlimeBoss(this,e,dt,alive);continue;}

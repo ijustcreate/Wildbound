@@ -1,3 +1,6 @@
+import {roads,trails,drives,pads,walks,trace} from './maple-ground.mjs';
+import {drawPixelChatText,pixelChatTextWidth} from './pixel-chat-font.mjs';
+import {square,crossings,squareProps} from './maple-court-square.mjs';
 import {drawMarket} from './maple-court-market.mjs';
 import {paintWorkyard} from './brinebell-room-art.mjs';
 import {drawHouseCar} from './house-render.mjs';
@@ -11,22 +14,14 @@ import {courtShadows} from './maple-court-shadows.mjs';
 import {cableHeight,paintWireBirds} from './wire-sparrows.mjs';
 import {forestNoise} from './forest-landscape.mjs';
 import {drawCourtCreek} from './maple-court-creek.mjs';
+import {drawBellwood} from './maple-bellwood.mjs';
+import {woodlandLife} from './maple-wildlife.mjs';
 import {grove,paintTree,shadeTree,paintCottage,openCottage,playground,flowerBed} from './maple-court-props.mjs';
 import {drawHouseRoof} from './house-roof.mjs';
 import {parkChess} from './maple-court.mjs';
 import {drawLots,drawWoodlandRim} from './maple-court-gardens.mjs';
 import {unit,X,Y,court,homes,trees,poles,play,creekDistance,cottages} from './maple-court.mjs';
 
-const roads=['M23 -160 V64 C23 150 48 170 53 210 Q62 238 62 350 V420','M-100 64 H122 C160 64 175 87 175 130 C175 185 143 210 97 210 H-100','M-100 321 H62'];
-// Every trail runs through to a sidewalk, a bridge or another path.
-const trails=[
- 'M60 105 Q69 109 76 103','M28 85 Q56 122 100 126 Q124 112 142 66',
- 'M39 181 Q89 156 100 126 Q132 158 163 178',
- 'M100 126 Q91 97 96 64','M109 119 Q130 108 160 111 L176 111',
- 'M146 236 V271 Q146 280 138 282 Q131 285 131 297 Q133 314 139 334 L144 410',
- 'M320 132 L250 189 Q236 210 209 219 Q191 228 195 248 C199 275 149 278 191 332 L210 408',
- 'M62 297 H174'
-];
 const rect=(c,color,x,y,w,h)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
 function disc(c,color,x,y,r,ry=r){
  c.fillStyle=color;c.beginPath();c.ellipse(x,y,r,ry,0,0,Math.PI*2);c.fill();
@@ -48,8 +43,8 @@ function ground(c,extension=false){
  brush.translate(-2,0);paintWorkyard(brush,'garden',294,235);
  const path=c.createPattern(stone,'repeat');
  path.setTransform(new DOMMatrix().scale(1/unit));
- for(const [width,color] of [[5,'#867650'],[4.65,path]])
-  for(const line of trails)stroke(c,new Path2D(line),color,width);
+ for(const [width,color] of [[5.85,'#60753e'],[5.48,'#79654f'],[5.14,'#d6ba87'],[4.65,path]])
+  for(const line of trails)stroke(c,trace(line),color,width);
  const tiles=document.createElement('canvas');
  tiles.width=tiles.height=256;
  const tilePen=tiles.getContext('2d');
@@ -57,19 +52,11 @@ function ground(c,extension=false){
  const paving=c.createPattern(tiles,'repeat');
  paving.setTransform(new DOMMatrix().scale(1/unit));
  c.lineCap='butt';
- const streets=[64,70,175,168,210,210,62,42];
- for(const [i,b] of cottages.entries()){
-  const x=(b.entry.x-X(0))/unit,y=(b.entry.y-Y(0))/unit,street=streets[i];
-  const p=new Path2D();p.moveTo(x,y);p.lineTo(b.entry.nx?street:x,b.entry.ny?street:y);
-  stroke(c,p,paving,i===0?8:4.5);
- }
- for(const path of ['M181 47 V70 H166','M181 70 H213','M215 128 H175','M189 169 H164','M146 238 V202','M29 302 V321'])
-  stroke(c,new Path2D(path),paving,10);
+ for(const {line,width} of walks)stroke(c,trace(line),paving,width);
+ for(const line of drives)stroke(c,trace(line),paving,10);
  c.lineCap='round';
- for(const [x,y] of [[181,52],[189,169],[146,223],[208,70]])rect(c,paving,x-6,y-4,12,8);
- rect(c,paving,19,302,20,6);
- rect(c,paving,111,39,10,25);rect(c,paving,139,38,4,26);
- const road=roads.map(d=>new Path2D(d));
+ for(const pad of pads)rect(c,paving,...pad);
+ const road=roads.map(trace);
  for(const [w,tint] of [[23.4,'#71844d'],[23,'#8a8267'],[22.7,paving],[16.4,'#efe0b8'],[16,'#958d80'],[14.6,'#716f72'],[14,'#393940'],[13,'#484754']])
   for(const p of road){
    stroke(c,p,tint,w);
@@ -81,17 +68,36 @@ function ground(c,extension=false){
  c.lineCap='butt';c.setLineDash([4,3]);for(const p of road)stroke(c,p,'#e5e3cd',.55);c.restore();
  {
   for(const d of roads){
-   const p=new Path2D(d);
+   const p=trace(d);
    c.save();c.clip(new Path2D('M0 -55 H245 V327 H0 Z'));
    c.setLineDash([.09,5]);stroke(c,p,'#36384324',13);c.restore();
   }
  }
+ crossings(c);square(c);
  for(const [x,y,w] of play){
   const swing=w>7;
+  if(!swing){
+   stroke(c,new Path2D('M'+(x-2.9)+' '+y+' h5.8'),path,3.5);
+   continue;
+  }
   disc(c,'#ba985f',x,y,w*.55+1,swing?5.7:2.6);
   disc(c,'#e3bd7a',x,y,w*.55+.7,swing?5.4:2.3);
  }
  c.restore();
+}
+function streetSign(c){
+ rect(c,'#273535',-4,-82,8,84);
+ rect(c,'#a3b3a9',-2,-81,4,81);
+ rect(c,'#ecdfb6',-2,-81,1,79);
+ rect(c,'#394540',-7,-4,14,6);
+ for(const [name,y,dx] of [['Maple Lane',-78,-9],['Imaginary Street',-60,9]]){
+  const width=pixelChatTextWidth(name),x=dx-Math.round(width/2);
+  rect(c,'#183633',x-7,y-5,width+14,18);
+  rect(c,'#e3e3c0',x-6,y-4,width+12,15);
+  rect(c,'#14624e',x-5,y-3,width+10,13);
+  rect(c,'#328068',x-5,y-3,width+10,2);
+  drawPixelChatText(c,name,x,y,'#fffada');
+ }
 }
 function draw(c,item,type,mini,g){
  const [x,y,w]=item;
@@ -99,7 +105,8 @@ function draw(c,item,type,mini,g){
  if(type==='tree')return paintTree(c,item,g);
 
  c.save();c.translate(X(x),Y(y));
- if(type==='pole'){
+ if(type==='sign')streetSign(c);
+ else if(type==='pole'){
   rect(c,'#49302a',-8,-147,16,151);rect(c,'#93603b',-5,-146,9,145);
   rect(c,'#d49b5e',-5,-141,3,128);rect(c,'#553729',-36,-140,72,10);
   rect(c,'#d69e58',-34,-139,68,4);
@@ -114,7 +121,7 @@ function draw(c,item,type,mini,g){
  c.restore();
 }
 // Pixel spans are recomputed from their pole anchors, including the drop at midspan.
-function wires(c,g,bounds){
+function wires(c,g,bounds,frame){
  c.save();
  for(let i=1;i<poles.length;i++){
   const [a,b]=poles[i-1],[x,y]=poles[i],length=Math.hypot(x-a,y-b)*unit;
@@ -129,9 +136,9 @@ function wires(c,g,bounds){
   c.globalAlpha=alpha;
  }
  c.restore();
- paintWireBirds(c,g,bounds);
+ paintWireBirds(c,g,bounds,frame);
 }
-let pavement,mapLayer;
+let pavement,mapLayer,grassAt;
 const cover=[],plants=[];
 function meadow(c,bounds,g){
  const visible=p=>p.x>=bounds.left-24&&p.x<=bounds.right+24&&p.y>=bounds.top-24&&p.y<=bounds.bottom+24;
@@ -189,6 +196,9 @@ function drawTerrain(c){
    const u=Math.floor((x-court.left)/2),v=Math.floor((y-court.top)/2);
    return u>=0&&u<im.width&&lawn[v*im.width+u];
   };
+  // Reuse the walk/drive exclusion mask when the larger flowers fan out.
+  grassAt=(x,y,r)=>allowed(null,x,y)&&allowed(null,x-r,y)&&allowed(null,x+r,y)&&
+   allowed(null,x,y-r*.6)&&allowed(null,x,y+r*.6);
   pen.save();pen.beginPath();pen.rect(court.left,court.top,im.width*2,im.height*2);pen.clip();
   for(let y=court.top;y<court.bottom;y+=256)for(let x=court.left;x<court.right;x+=256)
    pen.drawImage(paintPixelMeadow({seed:42},x,y,allowed),x,y,256,256);
@@ -243,23 +253,28 @@ export function drawCourt(c,bounds,objects,mini=false,g={time:0,players:[]},anim
  if(!mini)drawWoodlandRim(c,bounds,g,objects,ground);
  drawCourtCreek(c,bounds,g,mini);
  drawLots(c,bounds,g,objects,mini);
+ squareProps(c,bounds,g,objects,grassAt);
  drawParkChess(c,objects);
  drawMarket(bounds,g,objects,mini,animator);
- for(const [type,list] of [['house',homes],['tree',trees],['play',play],['pole',poles],['flowers',flowers]]){
-  if(mini&&type==='pole')continue;
+ drawBellwood(g,bounds,objects,mini);
+ if(!mini)woodlandLife(g,bounds,objects);
+ for(const [type,list] of [['house',homes],['tree',trees],['play',play],['pole',poles],['sign',[[12,53],[42,199],[51,310]]],['flowers',flowers]]){
+  if(mini&&(type==='pole'||type==='sign'))continue;
   for(const item of list){
    const [x,y,w,h]=item,depth=Y(y)+(type==='house'?h*unit/2:0);
    if(!mini&&(X(x)<bounds.left-410||X(x)>bounds.right+410||depth<bounds.top-170||depth>bounds.bottom+1100))continue;
+   if(type==='flowers'&&!grassAt(X(x),Y(y),w*.44))continue;
    if(type==='play'&&w>7)objects.push({depth:depth+21,courtPaint:pen=>{
     pen.save();pen.translate(X(x),Y(y));playground(pen,x,w*unit,g,true);pen.restore();
    }});
    if(type==='house'&&!mini&&openCottage(c,item,g,objects))continue;
    if(type==='tree'&&!mini)shadeTree(c,item,g);
-   if(type!=='pole')disc(c,'#24361755',X(x)+4,depth+2,type==='tree'?62:type==='house'?w*unit*.49:type==='play'?w*unit*.42:w*.46,type==='play'?6:15);
+   if(type==='sign')disc(c,'#24361755',X(x)+2,depth,10,4);
+   else if(type!=='pole')disc(c,'#24361755',X(x)+4,depth+2,type==='tree'?62:type==='house'?w*unit*.49:type==='play'?w*unit*.42:w*.46,type==='play'?6:15);
    objects.push({depth,courtPaint:pen=>{pen.save();draw(pen,item,type,mini,g);pen.restore();}});
   }
  }
- if(!mini)objects.push({depth:Infinity,courtPaint:pen=>wires(pen,g,bounds)});
+ if(!mini)objects.push({depth:Infinity,courtPaint:pen=>wires(pen,g,bounds,animator?.lighting)});
 }
 export function paintCourtMap(c,g,left,top,width,height){
  if(!mapLayer||mapLayer.house!==g.house){
@@ -286,5 +301,5 @@ export function paintCourtMap(c,g,left,top,width,height){
 }
 
 export function shadeCourt(c,bounds,g){
- courtShadows(c,bounds,g,grove,flowers,plants);
+ courtShadows(c,bounds,g,grove,flowers,plants,grassAt);
 }

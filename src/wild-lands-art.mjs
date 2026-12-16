@@ -1,3 +1,4 @@
+import {WaterCoverage} from './water-coverage.mjs';
 import {DEN} from './spider-den.mjs';
 import {drawDenGate} from './spider-den-art.mjs';
 import {railwayStream,streamImage} from './railway-stream.mjs';
@@ -31,7 +32,7 @@ import {WILD_SLIME_HOLLOW} from './wild-slime-hollow-site.mjs';
 import {MOONVEIL_CIRCLE} from './wild-runic-sanctuary-site.mjs';
 import {coastalSiteIntersects} from './wild-coastal-sites.mjs';
 import {brinebellSurface,brinebellRoadAt,brinebellClearing} from './brinebell-layout.mjs';
-import {inReedwatch} from './reedwatch-layout.mjs';
+import {inReedwatchBasin} from './reedwatch-layout.mjs';
 import {drawMermaidLagoonMap,mermaidLagoonGroundTone,mermaidLagoonWaterTone} from './wild-mermaid-lagoon.mjs';
 import {drawSkullRockMap,skullRockGround} from './wild-skull-rock.mjs';
 import {wildLandsTop} from './wild-north-geography.mjs';
@@ -50,6 +51,7 @@ const COLORS={forest:['#4a663c','#4b673d','#4c683e'],jungle:['#3d6339','#3e643a'
 const rect=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);};
 const nativePlan={seed:42,routes:[],landmarks:[],routeField:new Float32Array(10000).fill(200),paving:{cells:Array(576).fill(0)}};
 const waterMasks=new WeakMap();
+const waterViews=new WeakMap();
 const coastDirections=[[-1,0],[1,0],[0,-1],[0,1]];
 const wetCell=(cells,col,row)=>Number(cells[row+2][col+2]!=='grass');
 
@@ -107,7 +109,7 @@ export function nativeWaterRuns(d,x,y){
  const castle=!d.activeRoom&&castleMoatIntersects(x-4,y-4,x+36,y+36);
  const coastal=!d.activeRoom&&(coastalSiteIntersects(x-4,y-4,x+36,y+36)||brinebellClearing(x+16,y+16)||brinebellSurface(x+16,y+16));
  const woodland=d.activeRoom?undefined:eastWoodlandUniformTile(x,y);
- const reedwatch=!d.activeRoom&&inReedwatch(x+16,y+16,24);
+ const reedwatch=!d.activeRoom&&inReedwatchBasin(x+16,y+16,24);
  if(!mountain&&!castle&&!coastal&&!reedwatch){
   if(woodland==='grass'||woodland===undefined&&tideglass>42)return {x,y,wet:[],shallow:[],shore:[]};
   if(!paved&&woodland==='water')return {x,y,wet:[[x,y,32,32]],shallow:[],shore:[]};
@@ -174,7 +176,7 @@ export function wildWaterTileMask(x,y,d,t,requestedChunks){
  if(tile.wet.length){
   const [wx,wy,width,height]=tile.wet[0];
   mask={wet:new Path2D(),shallow:new Path2D(),hasWet:true,hasShallow:!!tile.shallow.length,
-   shallowRuns:tile.shallow,shore:tile.shore,sampleX:wx+width/2,sampleY:wy+height/2};
+   wetRuns:tile.wet,shallowRuns:tile.shallow,shore:tile.shore,sampleX:wx+width/2,sampleY:wy+height/2};
   for(const run of tile.wet)mask.wet.rect(...run);
   for(const run of tile.shallow)mask.shallow.rect(...run);
   if(!d.activeRoom&&wildLandsCoastDistance(x+16,y+16)<32)mask.waterRuns=tile;
@@ -393,14 +395,24 @@ export function drawWildLandsFloor(c,t,bounds,overview=false,g=null){
  if(refineBank&&g&&!d.activeRoom)drawCastleBankFloor(c,bounds);
  if(g&&!far&&!d.activeRoom){
   const requestedChunks=new Map(),coastalBanks=[],freshBanks=[];
-  const left=Math.floor(bounds.left/32)*32,top=Math.floor(bounds.top/32)*32;
-  const width=Math.ceil(bounds.right/32)*32-left,height=Math.ceil(bounds.bottom/32)*32-top;
+  // Give moving cameras a margin so they don't discard wave geometry
+  // whenever either edge crosses a tile. The camera still clips the result.
+  const view=waterViews.get(c);
+  if(view?.design===d&&view.left<=bounds.left&&view.top<=bounds.top&&
+    view.left+view.width>=bounds.right&&view.top+view.height>=bounds.bottom&&
+    view.width-(bounds.right-bounds.left)<384&&view.height-(bounds.bottom-bounds.top)<384){
+   if(view.layers.wet)return ()=>drawWildWater(c,g,view.area,view.layers);
+   return;
+  }
+  const pad=(t.viewZoom||1)>=.75?128:32;
+  const left=Math.floor(bounds.left/32)*32-pad,top=Math.floor(bounds.top/32)*32-pad;
+  const width=Math.ceil(bounds.right/32)*32+pad-left,height=Math.ceil(bounds.bottom/32)*32+pad-top;
   let wet=null,ocean=null,inland=null,lake=null,lagoon=null,coastalShallows=null;
   const freshShallows=new Path2D(),shelf=[],brackish=[];
-  for(let y=top;y<bounds.bottom;y+=32)for(let x=left;x<bounds.right;x+=32){
+  for(let y=top;y<top+height;y+=32)for(let x=left;x<left+width;x+=32){
    const mask=wildWaterTileMask(x,y,d,t,requestedChunks);
    if(!mask)continue;
-   (wet??=new Path2D()).addPath(mask.wet);
+   (wet??=new WaterCoverage()).addRuns(mask.wetRuns);
    mask.lagoon??=Boolean(mermaidLagoonWaterTone(mask.sampleX,mask.sampleY));
    if(mask.lagoon){
     (lagoon??=new Path2D()).addPath(mask.wet);
@@ -420,30 +432,30 @@ export function drawWildLandsFloor(c,t,bounds,overview=false,g=null){
     if(oceanShore.length)coastalBanks.push(oceanShore);
     if(freshShore.length)freshBanks.push(freshShore);
     if(mask.hasShallow){
-     (coastalShallows??=new Path2D()).addPath(wetBanks);
+     (coastalShallows??=new WaterCoverage()).addPath(wetBanks);
      (mask.shelf??=wildCoastShelf(x,y)).forEach((band,index)=>(shelf[index]??=new Path2D()).addPath(band));
     }
     continue;
    }
    const mouth=splitRiverMouth(mask);
    if(mouth){
-    (ocean??=new Path2D()).addPath(mouth.ocean);
+    (ocean??=new WaterCoverage()).addPath(mouth.ocean);
     (inland??=new Path2D()).addPath(mouth.fresh);
     freshShallows.addPath(mouth.freshShallows);
     if(mouth.oceanShore.length)coastalBanks.push(mouth.oceanShore);
     if(mouth.freshShore.length)freshBanks.push(mouth.freshShore);
     if(mask.hasShallow){
-     (coastalShallows??=new Path2D()).addPath(mouth.oceanShallows);
+     (coastalShallows??=new WaterCoverage()).addPath(mouth.oceanShallows);
      (mask.shelf??=wildCoastShelf(x,y)).forEach((band,index)=>(shelf[index]??=new Path2D()).addPath(band));
     }
     continue;
    }
    mask.ocean??=wildOceanAt(mask.sampleX,mask.sampleY);
    if(mask.ocean){
-    (ocean??=new Path2D()).addPath(mask.wet);
+    (ocean??=new WaterCoverage()).addRuns(mask.wetRuns);
     if(mask.shore.length)coastalBanks.push(mask.shore);
     if(!mask.hasShallow)continue;
-    (coastalShallows??=new Path2D()).addPath(mask.shallow);
+    (coastalShallows??=new WaterCoverage()).addRuns(mask.shallowRuns);
     (mask.shelf??=wildCoastShelf(x,y)).forEach((band,index)=>(shelf[index]??=new Path2D()).addPath(band));
    }else{
     (inland??=new Path2D()).addPath(mask.wet);
@@ -451,7 +463,11 @@ export function drawWildLandsFloor(c,t,bounds,overview=false,g=null){
     if(mask.hasShallow)freshShallows.addPath(mask.shallow);
    }
   }
-  if(wet)return ()=>drawWildWater(c,g,{left,top,width,height},{wet,ocean,inland,lake,lagoon,coastalShallows,freshShallows,shelf,coastalBanks,freshBanks,brackish});
+  wet=wet?.finish();ocean=ocean?.finish();coastalShallows=coastalShallows?.finish();
+  const area={left,top,width,height};
+  const layers={wet,ocean,inland,lake,lagoon,coastalShallows,freshShallows,shelf,coastalBanks,freshBanks,brackish};
+  waterViews.set(c,{design:d,...area,area,layers});
+  if(wet)return ()=>drawWildWater(c,g,area,layers);
  }
 }
 export function wildLandsProps(t,bounds){
@@ -563,6 +579,14 @@ export function drawVeilGlaiveChest(c,t){
  if(brokenCache(c,t,VEIL_GLAIVE_CHEST))return;
  drawVeilkeeperChest(c,x,y,t.wildExploration?.opened.has(id));
 }
+export function drawWildSiteChest(c,t,site,scale=.35){
+ if(brokenCache(c,t,site))return false;
+ const {x,y}=site;
+ const opened=t.wildExploration?.opened.has(site.id);
+ c.save();c.translate(x,y-(site.id==='jade-court'?rainwheelHeight(t.design,x,y):0));
+ c.scale(scale,scale);drawStarterChest(c,{x:0,y:0},opened?1:0);c.restore();
+ return true;
+}
 function drawExplorationSites(c,t,bounds,depthSortedCache=false){
  for(const site of WILD_LANDS_SITES){if(!wildSiteVisible(t.design,site)||!visiblePoint(bounds,site,500))continue;const x=site.x,y=site.y;
   if(!site.item){
@@ -579,8 +603,8 @@ function drawExplorationSites(c,t,bounds,depthSortedCache=false){
   if(site.kind==='camp'){rect(c,x-110,y-85,80,55,'#4d6041');for(let i=0;i<4;i++)rect(c,x-105+i*18,y-90-i%2*8,20,12,'#a49970');rect(c,x+100,y-15,100,18,'#6f553b');rect(c,x+112,y-12,85,3,'#ad8b59');}
   if(site===frozenExplorerCache){if(!depthSortedCache)drawFrozenExplorerCache(c,t);continue;}
   if(site===VEIL_GLAIVE_CHEST){if(!depthSortedCache)drawVeilGlaiveChest(c,t);continue;}
-  if(brokenCache(c,t,site))continue;
-  const opened=t.wildExploration?.opened.has(site.id);c.save();c.translate(x,y-(site.id==='jade-court'?rainwheelHeight(t.design,x,y):0));c.scale(.35,.35);drawStarterChest(c,{x:0,y:0},opened?1:0);c.restore();
+  if(site.kind==='reedwatch'&&depthSortedCache&&!t.activeTwilightReality)continue;
+  if(!drawWildSiteChest(c,t,site))continue;
   if(site.id!=='jade-court'&&(t.viewZoom||1)>.25){c.fillStyle='#ded5b2';c.font='11px system-ui';c.textAlign='center';c.fillText(site.name,x,y-(site.kind==='graves'?142:100));c.textAlign='left';}
  }
 }

@@ -188,6 +188,22 @@ function keeperCurls(c,head,d){
 }
 
 export function drawHalloweenHeadwear(c,head,d,kind){
+ if(back[d]<.4){
+  const cx=head.x+turn[d]*2,cy=head.y;
+  for(const s of [-1,1]){
+   const ex=cx+s*3;
+   if(kind==='cinder'){
+    line(c,'#432631',ex-2,cy-4,ex+2,cy-4+s,1);
+    rect(c,'#dd8c3c',ex-1,cy-2,2,2);rect(c,'#412331',ex,cy-2,1,2);
+    rect(c,'#fff1bd',ex-1,cy-2,1,1);
+   }else{
+    rect(c,'#ef9771',ex-1,cy+1,3,1);
+    rect(c,'#793842',ex,cy+1,1,1);
+    line(c,ink,ex,cy-3,ex+s*2,cy-4);
+   }
+  }
+  line(c,'#6c3439',cx-2,cy+2,cx+1,cy+3);rect(c,'#6c3439',cx+2,cy+2,1,1);
+ }
  if(kind==='cinder'){keeperCurls(c,head,d);return;}
  const side=turn[d],rear=back[d]>.4,x=head.x+side*.7,y=head.y;
  if(rear){

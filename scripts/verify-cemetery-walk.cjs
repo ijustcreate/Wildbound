@@ -5,6 +5,7 @@ const {spawnSync} = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
 const base = path.resolve(process.env.WILDBOUND_VERIFY_APP || root);
+const film=process.argv.includes('--lantern-film');
 const baseline = process.argv.includes('--baseline');
 
 if (!process.versions.electron) {
@@ -12,7 +13,7 @@ if (!process.versions.electron) {
  delete env.ELECTRON_RUN_AS_NODE;
  const electron = path.join(root, 'node_modules', 'electron', 'dist', process.platform === 'win32' ? 'electron.exe' : 'electron');
  const child = spawnSync(electron, [__filename, ...process.argv.slice(2), '--mute-audio'], {
-  cwd: root, env, encoding: 'utf8', timeout: 160000, windowsHide: true,
+  cwd: root, env, encoding: 'utf8', timeout: film?1200000:360000, windowsHide: true,
  });
  process.stdout.write(child.stdout || '');
  process.stderr.write(child.stderr || '');
@@ -25,7 +26,7 @@ const output = path.join(root, 'test-output', 'cemetery', baseline ? 'lighting-b
 fs.mkdirSync(output, {recursive: true});
 app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'wildbound-terrain-')));
 app.commandLine.appendSwitch('mute-audio');
-const timer = setTimeout(() => app.exit(1), 150000);
+const timer = setTimeout(() => app.exit(1), film?1180000:350000);
 
 app.whenReady().then(async () => {
  const win = new BrowserWindow({show: false, width: 1240, height: 780, webPreferences: {backgroundThrottling: false}});
@@ -37,6 +38,18 @@ app.whenReady().then(async () => {
  });
  try {
   await win.loadFile(path.join(base, 'index.html'), {query: {tools: '1'}});
+  if(film){
+   const frames=path.join(output,'lantern-frames');
+   fs.mkdirSync(frames,{recursive:true});
+   await win.webContents.executeJavaScript('('+survey+')(false,true)');
+   for(let i=0;i<312;i++){
+    const data=await win.webContents.executeJavaScript('window.lanternFrame()');
+    fs.writeFileSync(path.join(frames,String(i).padStart(4,'0')+'.png'),Buffer.from(data.split(',')[1],'base64'));
+    if(i%24===0)console.log('frame',i);
+   }
+   console.log(JSON.stringify({errors,muted:win.webContents.isAudioMuted()}));
+   app.exit(errors.length?1:0);return;
+  }
   const {images, ...result} = await win.webContents.executeJavaScript(`(${survey})(${baseline})`);
   for (const [name, image] of Object.entries(images)) {
    fs.writeFileSync(path.join(output, name + '.png'), Buffer.from(image.split(',')[1], 'base64'));
@@ -53,7 +66,7 @@ app.whenReady().then(async () => {
  }
 });
 
-async function survey(baseline) {
+async function survey(baseline,film=false) {
  await wildboundBoot.ready;
  const tools = wildboundPolishTest;
  const [{Game}, {Renderer}, {enterWildLands}, surface, mountain, train, sessions, {nativeWaterRuns,drawWildLandsMap}, {wildLandsTop}] = await Promise.all([
@@ -124,6 +137,31 @@ async function survey(baseline) {
  const t=g.trainTest;
  place(3700,6460);
  const all=nativeWildProps(t,{left:1600,right:6000,top:4300,bottom:8500});
+ if(film){
+  const {tendCemetery}=await import('./src/cemetery-residents.mjs');
+  place(3660,6485);
+  delete t.keeperPair;
+  const dt=1/24;
+  g.sky.elapsed=336;
+  for(let i=0;i<77;i++)tendCemetery(t,dt,true,336);
+  const frame=document.createElement('canvas');
+  frame.width=768;frame.height=432;
+  const pen=frame.getContext('2d');
+  pen.imageSmoothingEnabled=false;
+  let x=t.keeperPair.man.x,y=t.keeperPair.man.y-20;
+  window.lanternFrame=()=>{
+   t.time+=dt;g.time+=dt;g.sky.elapsed+=dt;
+   tendCemetery(t,dt,true,g.sky.elapsed);
+   const {man}=t.keeperPair;
+   x+=(man.x-x)*.16;y+=(man.y-20-y)*.16;
+   renderer.trainScene=null;
+   renderer.cameraOverride={x,y,zoom:2.25};
+   renderer.draw(g,dt,{sealCapture:true});
+   pen.drawImage(canvas,Math.floor((canvas.width-frame.width)/2),Math.floor((canvas.height-frame.height)/2),frame.width,frame.height,0,0,frame.width,frame.height);
+   return frame.toDataURL();
+  };
+  return true;
+ }
  const distance=o=>Math.round(Math.min(...[t.route,...t.otherRoutes].map(r=>nearestTrainTrack(r,o.x,o.y).distance)));
  samples.doors=all.filter(o=>o.kind==='mausoleum').map(o=>[o.x,o.y,distance(o)]);
  samples.site=all.filter(o=>o.id?.startsWith?.('cemetery-cache')).map(o=>[o.kind,o.x,o.y,distance(o)]);
@@ -138,6 +176,14 @@ async function survey(baseline) {
  shot('rose-light',{x:3560,y:6250,zoom:1});
  g.sky.elapsed=120;
  if(!baseline){
+  const {wildHomestead}=await import('./src/wild-homestead-layout.mjs');
+  const home=wildHomestead(design());
+  if(home?.hearth){
+   const {x,y}=home.hearth;
+   place(x,y+54);
+   shot('player-home-reference',{x,y:y+45,zoom:1.2});
+   place(3750,6176);
+  }
   const {stairs,cemeteryDoors}=await import('./src/cemetery-vaults.mjs');
   const stones=all.filter(o=>o.kind==='gravestone');
   samples.stones=stones.length;samples.flowers=stones.filter(o=>o.flowers).length;
@@ -202,6 +248,13 @@ async function survey(baseline) {
    expect(foot>12&&!above&&!silhouette,kind+' fog blends only at the base and preserves silhouette');
    expect(warm>12&&sun>12,kind+' responds to moving lights and daylight');
   }
+  const sheet=document.createElement('canvas');sheet.width=8*64;sheet.height=4*60;
+  const sheetPen=sheet.getContext('2d');
+  for(let j=0;j<4;j++)for(let i=0;i<8;i++){
+   const angle=i*Math.PI/4;
+   drawCemeteryResident(sheetPen,{x:32+64*i,y:50+j*60,face:Math.sin(angle)>0?-1:1,faceX:-Math.sin(angle),faceY:Math.cos(angle),moving:true,id:'keeper'},j*.17,1);
+  }
+  images['silas-turns']=sheet.toDataURL();
   const lamp=lights.find(s=>s.owner.startsWith('votive:'));
   const nextLamp=cemeteryLights(scene,field,1,.8).find(s=>s.owner===lamp?.owner);
   expect(lamp&&nextLamp&&lamp.x!==nextLamp.x,'Swinging lamp carries its light');
@@ -310,6 +363,55 @@ async function survey(baseline) {
   expect(train.trainInteraction(g,p)&&train.trainPrompt(g,p).includes('IN MEMORY'),'Read inscription');
   shot('inscription',{x:p.x,y:p.y,zoom:1});
   const {cemeteryResidents,tendCemetery}=await import('./src/cemetery-residents.mjs');
+  const pipSheet=document.createElement('canvas');
+  pipSheet.width=8*48;pipSheet.height=5*42;
+  const pcDog=pipSheet.getContext('2d',{willReadFrequently:true});
+  const directions=new Set();
+  for(let i=0;i<8;i++){
+   const angle=i*Math.PI/4;
+   const dog={id:'dog',faceX:-Math.sin(angle),faceY:Math.cos(angle),x:24+i*48};
+   for(let j=0;j<5;j++){
+    drawCemeteryResident(pcDog,{...dog,y:32+j*42,moving:j<2,speed:j===1?32:23,distance:1+j*3,idle:j===3?2:0,wag:j===4?3:0},.32,1);
+   }
+   directions.add(pcDog.getImageData(i*48,0,48,42).data.join(','));
+  }
+  expect(directions.size===8,'Pip has eight unique walk views');
+  const dogPreview=document.createElement('canvas');dogPreview.width=pipSheet.width*3;dogPreview.height=pipSheet.height*3;
+  const dogPen=dogPreview.getContext('2d');dogPen.fillStyle='#52605b';dogPen.fillRect(0,0,dogPreview.width,dogPreview.height);
+  dogPen.imageSmoothingEnabled=false;dogPen.drawImage(pipSheet,0,0,dogPreview.width,dogPreview.height);
+  images['pip-turns']=dogPreview.toDataURL();
+  const {spirits:castSpecs}=await import('./src/cemetery-spirit-motion.mjs');
+  const portrait=document.createElement('canvas');
+  portrait.width=5*89;portrait.height=84;
+  const pc=portrait.getContext('2d',{willReadFrequently:true});
+  const saveTime=t.time;
+  const separate=cemeteryResidents(t,cemeteryDoors).filter(a=>typeof a.id==='number');
+  expect(separate.length===5,'Five native spirits at distinct haunts');
+  for(const a of separate){
+   const spec=castSpecs[a.id],samples=new Set();
+   const actor={...a,x:44,y:66};
+   for(let j=0;j<12;j++){
+    pc.clearRect(a.id*89,0,89,84);
+    pc.save();pc.translate(a.id*89,0);
+    drawCemeteryResident(pc,actor,spec.period*j/12,1);pc.restore();
+    const rgba=pc.getImageData(a.id*89,0,89,84).data;
+    let maximum=0,checksum=0;
+    for(let k=3;k<rgba.length;k+=4){
+     maximum=Math.max(maximum,rgba[k]);checksum=(checksum*31+rgba[k])>>>0;
+    }
+    if(maximum>245||maximum<135)throw Error('Ghost opacity '+spec.name+' '+maximum);
+    samples.add(checksum);
+   }
+   expect(samples.size===12,spec.name+' has a moving translucent silhouette');
+   place(a.x+102,a.y+70);g.sky.elapsed=355;
+   shot('haunt-'+spec.name,{x:a.x,y:a.y-22,zoom:1.7});
+  }
+  const lineup=document.createElement('canvas');
+  lineup.width=portrait.width*3;lineup.height=portrait.height*3;
+  const lp=lineup.getContext('2d');lp.fillStyle='#172331';lp.fillRect(0,0,lineup.width,lineup.height);
+  lp.imageSmoothingEnabled=false;lp.drawImage(portrait,0,0,lineup.width,lineup.height);
+  images['ghost-lineup']=lineup.toDataURL();
+  t.time=saveTime;
   const resident=id=>cemeteryResidents(t,cemeteryDoors).find(a=>a.id===id);
   const blocked=(x,y)=>train.trainWorldBlocked(g,x,y,7,false,false,0,false,p);
   function speak(id){
@@ -334,6 +436,7 @@ async function survey(baseline) {
   t.noticeUntil=0;
   g.sky.elapsed=360;
   let obstruction;
+  const pipShots=new Set();
   const groundPass=renderer.worldLights.drawGround,lanternSamples=[];
   renderer.worldLights.drawGround=function(ctx,frame,...args){
    groundPass.call(this,ctx,frame,...args);
@@ -345,25 +448,32 @@ async function survey(baseline) {
    const rgb=brush.getImageData(256,292,1,1).data;
    lanternSamples.push({x:source.x,y:source.y,red:rgb[0],blue:rgb[2],alpha:rgb[3]});
   };
-  for(let j=0;j<1700;j++){
+  for(let j=0;j<2360;j++){
+   t.time+=.05;
    tendCemetery(t,.05,true);
-   const {man,dog}=t.keeperPair;
+   const {man,dog,excursion}=t.keeperPair;
+   const pose=dog.gesture==='sniff'?excursion.target.kind:dog.gesture|| (dog.speed>50&&dog.moving?'run':null);
+   if(pose&&!pipShots.has(pose)&&(!dog.gesture||dog.gestureTime>.42)){
+    pipShots.add(pose);
+    shot('pip-'+pose,{x:dog.x,y:dog.y-17,zoom:2});
+   }
    for(const a of [man,dog])if(!obstruction&&blocked(a.x,a.y))obstruction=[j,a.id,a.x,a.y];
-   if(j===330)shot('keeper-lantern',{x:man.x,y:man.y-25,zoom:1.4});
-   if(j===485)shot('keeper-night',{x:man.x,y:man.y-25,zoom:1.4});
+   if(j===380)shot('keeper-lantern',{x:man.x,y:man.y-25,zoom:1.4});
+   if(j===645)shot('keeper-night',{x:man.x,y:man.y-25,zoom:1.4});
   }
   renderer.worldLights.drawGround=groundPass;
   samples.lantern=lanternSamples;
   expect(lanternSamples.length>=2&&lanternSamples.every(a=>a.red>a.blue&&a.alpha>4)&&
    Math.hypot(lanternSamples[0].x-lanternSamples.at(-1).x,lanternSamples[0].y-lanternSamples.at(-1).y)>50,'Lantern travels and lights ground away from sprite');
-  expect(!obstruction,'Patrol clears collision geometry');
+  expect(!obstruction,'Patrol clears collision geometry '+JSON.stringify(obstruction));
+  expect(['alert','gravestone','grave_briar','run'].every(pose=>pipShots.has(pose)),'Pip notices Iris, sniffs bushes and stones and runs back');
   expect(t.keeperPair.walk>1500,'Patrol completes a circuit');
   place(lodge.x,lodge.y+26);
   expect(!blocked(p.x,p.y)&&blocked(lodge.x,lodge.y-20)&&distance(lodge)>145,'Lodge clear of rail with solid walls and free doorstep');
   shot('cottage-day',{x:lodge.x,y:lodge.y-45,zoom:1.15});
   shot('cottage-garden',{x:3720,y:6245,zoom:.74});
   g.sky.elapsed=400;
-  for(let n=0;n<1050&&!t.keeperHome;n++){
+  for(let n=0;n<1570&&!t.keeperHome;n++){
    tendCemetery(t,.05,true,400);
    for(const a of [t.keeperPair.man,t.keeperPair.dog])if(blocked(a.x,a.y))throw Error('Way home blocked '+a.x+','+a.y);
   }
@@ -379,8 +489,18 @@ async function survey(baseline) {
   walk(room.x,room.y);walk(dogBed.x,room.y);walk(dogBed.x,dogBed.y+26);
   expect(train.trainPrompt(g,p).includes('PIP')&&train.trainInteraction(g,p),'Pet Pip in his bed');
   shot('pip-hearth',{x:room.x+18,y:room.y-48,zoom:1.9});
-  walk(room.x,room.y-18);walk(room.x-52,room.y-18);
-  expect(train.trainPrompt(g,p).includes('SILAS')&&train.trainInteraction(g,p),'Talk to Silas by the fire');
+  walk(room.x,room.y);walk(room.x-81,room.y);walk(room.x-81,room.y-66);
+  expect(t.keeperAsleep&&train.trainPrompt(g,p).includes('SLEEPING'),'Silas sleeps in his bed');
+  expect(homeload.trainTest.keeperAsleep,'Sleep restored after reload');
+  walk(room.x-81,room.y);walk(room.x-52,room.y-8);
+  g.sky.elapsed=185;tick();
+  expect(!t.keeperAsleep&&train.trainPrompt(g,p).includes('SILAS')&&train.trainInteraction(g,p),'Talk to Silas by the fire');
+  t.noticeUntil=0;walk(room.x,room.y+42);
+  shot('cottage-rocker',{x:room.x,y:room.y-22,zoom:1.2});
+  const previous=t.time;
+  t.time=Math.PI/3.3;shot('rock-forward',{x:room.x-48,y:room.y-35,zoom:2});
+  t.time=3*Math.PI/3.3;shot('rock-back',{x:room.x-48,y:room.y-35,zoom:2});
+  t.time=previous;
   walk(room.x,room.y);walk(room.x,threshold.y-28);
   tick({interact:true});tick();
   expect(!design().activeRoom&&p.x===lodge.x,'Return to the garden');

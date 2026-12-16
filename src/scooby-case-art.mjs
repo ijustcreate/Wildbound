@@ -1,5 +1,16 @@
+import {dressCircuit,circuitMotion,circuitSite} from './case-circuit-art.mjs';
+import {museumBackdrop,museumSite,museumProp} from './museum-rooms-art.mjs';
+import {drawMuseumPlan} from './museum-blueprint.mjs';
+import {museumSites,planOpen} from './museum-rescue.mjs';
+import {discoveryEffects,witnessBadge} from './case-discovery-art.mjs';
+import {confirmed,witnesses} from './case-discoveries.mjs';
+import {drawCastleRunner} from './wild-castle-interior-art.mjs';
+import {drawWovenRug} from './hogwarts-divination-art.mjs';
+import {drawMuseumArch} from './museum-gallery-art.mjs';
+import {glow} from './case-pixels.mjs';
+import {paintInteriorMaterial} from './interior-materials.mjs';
 import {caseProp,dressRoom,evidence,roomMotion} from './case-scenery.mjs';
-import {drawCaseCharacter} from './case-characters.mjs';
+import {costumedActor} from './case-characters.mjs';
 import {caseCatchProgress,scoobyCaseStage} from './scooby-tunnel-cases.mjs';
 import {drawCatch} from './case-capture.mjs';
 import {renderedEnemyActors} from './editor-render-visibility.mjs';
@@ -48,36 +59,6 @@ function wallRuns(room){
  return {north,south,sides};
 }
 
-function stoneFloor(c,p,f){
- c.save();c.beginPath();c.rect(f.x,f.y,f.w,f.h);c.clip();
- const quay=f.material==='quay',w=quay?40:34,h=quay?20:24;
- for(let y=Math.floor(f.y/h)*h;y<f.y+f.h;y+=h)for(let x=Math.floor(f.x/w)*w-w+(Math.round(y/h)%2)*Math.ceil(w/2);x<f.x+f.w;x+=w){
-  const v=detailHash(x,y);
-  box(c,x,y,w,h,quay?'#3d4345':p.mortar);
-  box(c,x+2,y+2,w-2,h-2,quay?['#6e706a','#75776d','#646e68','#59615a'][v%4]:p.floor[v%4]);
-  box(c,x+3,y+2,w-5,2,quay?'#a0a19642':'#e2c3a038');
-  if(v%4===1){box(c,x+7,y+11,7+v%6,2,p.mortar+'68');box(c,x+14,y+13,7,2,p.mortar+'68');}
-  if(v%5===0){box(c,x+5+v%13,y+6,4,2,'#dbd5ad44');box(c,x+12,y+10,2,3,'#dbd5ad29');}
-  if(v%6===1){box(c,x+w-12,y+h-5,10,2,'#ddd3bd28');box(c,x+w-5,y+h-9,2,4,'#ddd3bd28');}
- }
- c.restore();
-}
-
-function woodFloor(c,p,f){
- c.save();c.beginPath();c.rect(f.x,f.y,f.w,f.h);c.clip();
- for(let y=Math.floor(f.y/14)*14;y<f.y+f.h;y+=14){
-  const v=detailHash(f.x,y),offset=(v%7)*12;
-  box(c,f.x,y,f.w,14,p.mortar);
-  box(c,f.x,y+2,f.w,11,p.floor[v%4]);
-  box(c,f.x,y+2,f.w,2,'#b88e624a');
-  for(let x=f.x-90+offset;x<f.x+f.w;x+=98){
-   box(c,x,y+2,2,11,'#4e3d36');box(c,x+4,y+6,2,2,'#302f2a');box(c,x-5,y+8,2,2,'#302f2a');
-   box(c,x+14,y+7+(v%3)*2,25+v%16,1,'#4f3e354f');
-  }
- }
- c.restore();
-}
-
 function sea(c,room,p){
  box(c,0,0,room.width,room.height,p.outside);
  for(let y=12;y<room.height;y+=11)for(let x=10;x<room.width;x+=17){
@@ -98,13 +79,13 @@ function wallSurface(c,p,room){
    for(let bx=x+6;bx<x+length-5;bx+=32){box(c,bx,y-16,4,14,'#322c28');box(c,bx+1,y-16,2,9,'#9c8267');}
    continue;
   }
-  box(c,x-3,y-34,length+6,36,p.wallShadow);
-  box(c,x,y-29,length,25,p.wall);
-  for(let px=x+7;px<x+length-11;px+=32){
-   box(c,px,y-25,21,15,p.wallShadow);box(c,px+2,y-23,17,10,p.wall);
-   box(c,px+2,y-23,12,2,p.wallLight+'77');
-  }
-  box(c,x,y-34,length,4,p.wallLight);box(c,x,y-4,length,3,p.trim);
+  const h=y<135?64:41;
+  box(c,x-2,y-h,length+4,h+2,p.wallShadow);
+  paintInteriorMaterial(c,{x,y:y-h+4,w:length,h:h-6},'masonry',
+   room.theme==='keep'?['#242336','#39394c','#48465e','#535069','#867891','#2b293d']:['#352831','#604548','#654c50','#6d5550','#a18169','#49343c']);
+  box(c,x,y-h,length,3,p.wallLight);box(c,x,y-h+4,length,2,p.wallShadow);
+  box(c,x,y-6,length,5,p.wallShadow);box(c,x,y-7,length,1,p.trim);
+  for(let i=0;i<16;i++)box(c,x,y+i,length,1,'rgba(15,12,28,'+(.28-i*.017)+')');
  }
  for(const {x,y,length} of south){
   box(c,x,y,length,harbor?12:9,p.wallShadow);
@@ -121,18 +102,7 @@ function wallSurface(c,p,room){
 function floorDress(c,room,p){
  switch(room.theme){
  case 'museum': {
-  const x=367,y=146,w=130,h=285;
-  poly(c,'#38282f',[[x+9,y],[x+w-9,y],[x+w,y+9],[x+w,y+h-9],[x+w-9,y+h],[x+9,y+h],[x,y+h-9],[x,y+9]]);
-  box(c,x+5,y+7,w-10,h-14,'#65414a');box(c,x+13,y+13,w-26,h-26,'#734b54');
-  for(const at of [x+8,x+w-11]){
-   box(c,at,y+10,3,h-20,'#b49062');
-   for(let py=y+24;py<y+h-17;py+=17)box(c,at-2,py,7,2,'#d3ad73');
-  }
-  for(let r=0;r<4;r++){const q=y+54+r*58;poly(c,'#96666a',[[432,q-15],[447,q],[432,q+15],[417,q]]);poly(c,'#603e48',[[432,q-9],[440,q],[432,q+9],[424,q]]);}
-  for(const rail of [379,483]){
-   box(c,rail,125,2,54,'#28202a7e');box(c,rail+2,125,2,51,'#ccb0877d');
-   for(let q=132;q<170;q+=11)box(c,rail-3,q,8,2,'#b39c6c');
-  }
+  drawCastleRunner(c,{x:368,y:146,w:128,h:284,kind:'crest'});
   break;
  }
  case 'harbor':
@@ -143,39 +113,15 @@ function floorDress(c,room,p){
   }
   break;
  case 'keep':
-  for(let y=133;y<402;y+=29){box(c,406,y,67,2,'#a58ba271');box(c,415,y+5,51,2,'#282338');}
-  poly(c,'#333348',[[433,235],[461,235],[482,259],[480,299],[445,320],[410,299],[408,260]]);
-  poly(c,'#766c88',[[445,249],[468,277],[445,299],[423,277]]);
-  poly(c,'#534966',[[445,258],[458,277],[445,290],[433,277]]);
-  poly(c,'#b795c323',[[704,325],[467,134],[437,138],[668,333]]);
-  poly(c,'#ddc6de20',[[695,325],[461,136],[453,137],[686,328]]);
+  drawWovenRug(c,443,277,124,226,['#201933','#433054','#a27563','#f6c482']);
   break;
  }
 }
 
-function mountedOrnaments(c,room){
- if(room.theme==='harbor')return;
- const museum=room.theme==='museum';
- const points=museum?[[182,86],[280,86],[552,86],[652,86]]:[[231,109],[289,109],[580,109],[688,109]];
- for(const [index,[x,y]] of points.entries()){
-  if(museum){
-   box(c,x-16,y-29,34,32,'#2e252b');box(c,x-14,y-28,29,27,'#b39468');box(c,x-12,y-26,25,22,'#634938');
-   box(c,x-10,y-24,21,18,'#525569');
-   poly(c,index%2?'#778482':'#927260',[[x-10,y-8],[x-8,y-16],[x-3,y-13],[x+3,y-20],[x+10,y-13],[x+10,y-7]]);
-   box(c,x-12,y-27,24,2,'#d3b27c');box(c,x-8,y-3,16,2,'#b29874');
-  }else{
-   box(c,x-14,y-25,28,4,'#a190a9');box(c,x-17,y-24,4,3,'#6e617b');box(c,x+13,y-24,4,3,'#6e617b');
-   poly(c,'#443b56',[[x-12,y-21],[x+12,y-21],[x+12,y+12],[x+2,y+8],[x-12,y+15]]);
-   poly(c,'#6d5877',[[x-9,y-20],[x+9,y-20],[x+9,y+7],[x+1,y+4],[x-9,y+10]]);
-   poly(c,'#b299b9',[[x,y-13],[x+4,y-6],[x,y+1],[x-4,y-6]]);
-  }
- }
-}
-
 function roomRaster(room,p){
- if(groundCache.has(room.id))return groundCache.get(room.id);
- const bitmap=document.createElement('canvas');bitmap.width=room.width/2;bitmap.height=room.height/2;
- const c=bitmap.getContext('2d');c.scale(.5,.5);c.imageSmoothingEnabled=false;
+ if(groundCache.has(room.layer??room.id))return groundCache.get(room.layer??room.id);
+ const bitmap=document.createElement('canvas');bitmap.width=room.width;bitmap.height=room.height;
+ const c=bitmap.getContext('2d');c.imageSmoothingEnabled=false;
  if(room.theme==='harbor')sea(c,room,p);
  else{
   box(c,0,0,room.width,room.height,p.outside);
@@ -184,58 +130,14 @@ function roomRaster(room,p){
   }
  }
  for(const f of room.walk){
-  if(f.material==='dock')woodFloor(c,p,f);
-  else stoneFloor(c,p,f);
+  const material=f.material==='dock'?'wood':f.material==='quay'?'masonry':'cement';
+  paintInteriorMaterial(c,f,material,material==='masonry'?undefined:[p.mortar,...p.floor.slice(0,3),p.wallLight,p.floor[3]]);
   if(f.material==='entry')box(c,f.x+5,f.y+7,f.w-10,f.h-7,p.entry+'65');
  }
- floorDress(c,room,p);wallSurface(c,p,room);mountedOrnaments(c,room);dressRoom(c,room);
- groundCache.set(room.id,bitmap);return bitmap;
-}
-
-function lamp(c,p,time){
- const sway=Math.sin(time*6)+Math.sin(time*13)*.4,glow=.11+sway*.013;
- for(const [r,a] of [[43,.2],[32,.3],[21,.42]]){
-  c.globalAlpha=glow*a*4;
-  poly(c,'#e1a857',[[-r,-10],[-r*.65,-25],[r*.65,-25],[r,-10],[r*.54,4],[-r*.54,4]]);
- }
- c.globalAlpha=1;
- box(c,-4,-20,8,24,p.ink);box(c,-1,-20,3,22,p.wallLight);box(c,-8,-33,16,14,'#392d29');
- box(c,-5,-31,10,9,'#e8a952');box(c,-4,-30,8,7,'#fbd487');box(c,-4,-29,2,4,'#fff0ad');
- box(c,-9,-35,18,3,'#5d4836');box(c,-3,-38,6,3,'#a58b51');box(c,-8,-21,16,2,'#9d754c');
-}
-
-function armor(c,variant){
- if(!variant){
-  // Stepped steel plates, visor and grounded sword share one fixed pedestal pivot.
-  c.save();c.scale(2,2);drawPixelRecipe(c,museumArmorRecipe,0);c.restore();
-  return;
- }
- poly(c,'#3a3843',[[-24,0],[-19,-9],[18,-9],[23,0],[20,9],[-21,9]]);
- box(c,-17,-7,34,6,'#777180');box(c,-13,-5,27,2,'#9f96a0');
- box(c,-12,-31,8,24,'#373a47');box(c,5,-31,8,24,'#333644');
- box(c,-11,-29,6,15,'#909a9d');box(c,6,-29,5,15,'#7a868a');
- box(c,-14,-10,11,5,'#697582');box(c,4,-10,12,5,'#697582');
- poly(c,'#343846',[[-18,-57],[-12,-64],[12,-64],[20,-54],[14,-33],[-13,-34]]);
- poly(c,'#859296',[[-13,-57],[10,-58],[14,-51],[9,-40],[-9,-41]]);
- box(c,-12,-55,23,3,'#bbbab0');box(c,-9,-46,19,3,'#646e78');
- for(const side of [-1,1]){
-  poly(c,'#4c5960',[[side*9,-62],[side*21,-61],[side*25,-54],[side*17,-49],[side*9,-51]]);
-  box(c,side*17-3,-49,7,17,'#586570');box(c,side*17-2,-46,3,9,'#9ea7a3');
- }
- poly(c,'#343945',[[-11,-65],[-12,-77],[-6,-85],[6,-85],[11,-79],[11,-63]]);
- poly(c,'#939ea0',[[-8,-67],[-9,-76],[-4,-82],[5,-82],[8,-76],[8,-67]]);
- box(c,-8,-73,17,5,'#3c4350');box(c,-6,-72,3,2,'#ad96bd');
- box(c,-6,-79,6,2,'#d7d9c6');
- poly(c,'#96869b',[[1,-85],[8,-88],[14,-92],[19,-89],[13,-86],[9,-82]]);
- box(c,21,-63,3,40,'#b2aaa1');box(c,18,-42,9,3,'#a4875d');
-}
-
-function barrel(c,variant){
- poly(c,'#342c29',[[-12,-29],[-15,-19],[-13,0],[-8,5],[8,5],[13,0],[15,-19],[12,-29]]);
- poly(c,variant?'#80654f':'#9a714b',[[-10,-28],[-13,-18],[-11,-1],[-7,3],[8,3],[11,-2],[12,-18],[9,-28]]);
- poly(c,'#ad946b',[[-12,-28],[-8,-32],[9,-32],[12,-28],[8,-24],[-8,-24]]);
- for(const x of [-6,0,5])box(c,x,-22,2,23,'#594438');
- for(const y of [-19,-5]){box(c,-13,y,26,3,'#3e3b36');box(c,-10,y,19,1,'#a0a390');}
+ if(!room.annex)floorDress(c,room,p);
+ wallSurface(c,p,room);
+ if(room.beat)dressCircuit(c,room);else dressRoom(c,room);
+ groundCache.set(room.layer??room.id,bitmap);return bitmap;
 }
 
 function coil(c,variant){
@@ -246,18 +148,18 @@ function coil(c,variant){
  box(c,2,1,17,2,hue);box(c,17,-6,4,9,hue);
 }
 
-function plotProp(c,p,mark,time,state){
+function plotProp(c,p,mark,time,state,animator,room){
  const {w,d,kind,variant}=mark;
+ // Reveal scenery already has a painted base. Its footprint is collision only.
+ if(kind==='backdrop')return;
  if(d){poly(c,p.contact,[[-w*.59,-4],[w*.55,-4],[w*.65,2],[w*.47,8],[-w*.5,8],[-w*.65,3]]);}
- if(caseProp(c,mark,state,time))return;
+ if(caseProp(c,mark,state,time,animator,room))return;
  switch(kind){
- case 'armor':armor(c,variant);break;
- case 'lantern':lamp(c,p,time);break;
- case 'barrel':barrel(c,variant);break;
+ case 'armor':
+  c.scale(mark.x>500?-2:2,2);
+  drawPixelRecipe(c,museumArmorRecipe,0);
+  break;
  case 'coil':coil(c,variant);break;
- case 'museum-seat':case 'keep-seat':
-  box(c,-w/2,-19,w,18,p.ink);box(c,-w/2+2,-17,w-4,10,p.wallLight);box(c,-w/2+4,-14,w-8,5,p.wall);
-  box(c,-w/2+4,-6,4,9,p.ink);box(c,w/2-8,-6,4,9,p.ink);break;
  case 'vase':
   poly(c,p.ink,[[-12,-7],[-10,-18],[-6,-24],[-7,-33],[7,-33],[6,-24],[10,-18],[12,-7],[6,0],[-7,0]]);
   poly(c,variant?'#7d6584':'#a46b63',[[-9,-7],[-8,-16],[-4,-23],[-5,-30],[5,-30],[4,-23],[8,-16],[9,-7],[5,-3],[-5,-3]]);
@@ -276,13 +178,13 @@ function plotProp(c,p,mark,time,state){
 
 function drawExit(c,room,p,time){
  const x=room.exit.x-room.origin.x,y=room.exit.y-room.origin.y;
- c.save();c.translate(x,y);const a=Math.round(154+Math.sin(time*3)*25).toString(16).padStart(2,'0');
- poly(c,p.wallShadow,[[-38,8],[-38,-37],[-27,-50],[27,-50],[38,-37],[38,8]]);
- poly(c,p.wallLight,[[-31,5],[-31,-34],[-22,-43],[22,-43],[31,-34],[31,5]]);
- poly(c,p.ink,[[-24,4],[-24,-32],[-17,-38],[17,-38],[24,-32],[24,4]]);
- poly(c,`#80c6b5${a}`,[[-20,3],[-20,-28],[-14,-35],[14,-35],[20,-28],[20,3],[-16,3],[-16,-26],[-11,-30],[11,-30],[16,-26],[16,3]]);
- box(c,-39,5,78,4,p.trim);box(c,-19,8,38,2,'#9dceb599');
- c.restore();
+ c.save();c.translate(x,y+5);drawMuseumArch(c,0,0);
+ glow(c,0,-19,32,'#53ffcc67');
+ for(let j=0;j<9;j++){
+  const a=(j*11+Math.floor(time*11))%31;
+  box(c,Math.round(15*Math.sin(j*42+a*.12)),-7-a,2,2,'#bafde9ad');
+ }
+ box(c,-23,-4,46,3,'#82d3b9');c.restore();
 }
 
 function harborAtmosphere(c,room,t){
@@ -290,11 +192,6 @@ function harborAtmosphere(c,room,t){
   const x=(71*i+Math.floor(t*(i%2===0?9:5)))%room.width,y=54+(i*67)%470;
   if(isFloor(room,x+18,y))continue;
   box(c,x,y,14+i%4*6,2,'#82aba34d');box(c,x+11,y+4,22,1,'#698d8855');
- }
- for(const [i,[atX,y]] of [[48,124],[245,114],[552,197],[736,192],[35,491],[654,527]].entries()){
-  const x=atX+Math.round(Math.sin(t*.36+i*2)*22),length=85+i%3*24;
-  poly(c,'#85b3ae15',[[x-16,y+3],[x+8,y-5],[x+length-21,y-5],[x+length,y],[x+length-12,y+8],[x+17,y+10]]);
-  box(c,x+8,y+2,length-21,2,'#8ebdb528');box(c,x+18,y+5,length-37,1,'#adccc627');
  }
 }
 
@@ -306,27 +203,30 @@ export function drawScoobyCaseMap(renderer,g,w,h){
  const {x,y}=placePlayMap(renderer,w,h,mw,mh,{above:17,below:23});
  const xAt=wx=>x+(wx-room.origin.x)*scale,yAt=wy=>y+(wy-room.origin.y)*scale;
  registerPlayMap(renderer,{x,y,w:mw,h:mh},{left:room.origin.x,top:room.origin.y,width:room.width,height:room.height},
-  {room:room.id,contains:(wx,wy)=>!scoobyCaseBlocked(room.id,wx,wy)});
+  {room:room.layer??room.id,contains:(wx,wy)=>!scoobyCaseBlocked(room.layer??room.id,wx,wy)});
  c.save();box(c,x-3,y-16,mw+6,mh+19,twilight?ink.panel:p.panel);box(c,x-2,y-16,mw+4,1,twilight?ink.trim:p.trim);
  box(c,x,y,mw,mh,twilight?ink.void:p.dark);
  const floor=twilight?ink.floor:p.map,lane=twilight?ink.path:p.mapLane;
  for(const f of room.walk)box(c,x+f.x*scale,y+f.y*scale,f.w*scale,f.h*scale,f.material==='entry'?lane:floor);
  for(const f of room.props.filter(f=>f.d>0))box(c,x+(f.x-f.w/2)*scale,y+(f.y-f.d/2)*scale,f.w*scale,f.d*scale,twilight?ink.rock:p.wallShadow);
- drawMinimapTransitionIcon(c,xAt(room.exit.x),yAt(room.exit.y),'door',.82,twilight);
+ if(!room.annex)drawMinimapTransitionIcon(c,xAt(room.exit.x),yAt(room.exit.y),'door',.82,twilight);
  const state=scoobyCaseStage(g);
  const marker=(at,color,r=2)=>{
   const x=Math.round(xAt(at.x)),y=Math.round(yAt(at.y));
   box(c,x-r-1,y-r-1,r*2+2,r*2+2,p.ink);box(c,x-r,y-r,r*2,r*2,color);
  };
  for(const at of Object.values(room.friends))marker(at,'#aff4e4',1);
- if(state?.stage==='search')for(const clue of room.clues)if(state.clues.includes(clue.id))marker(clue,'#f6c472',1);
- if(['ready','reveal','chase'].includes(state?.stage))marker(room.trap,'#ffdf8b');
+ for(const at of museumSites(room,state))marker(at,at.to?'#ffce74':at.staff?'#aff4e4':at.pet?'#ffa69c':'#84ceff',at.to?2:1);
+ if(!room.annex&&state?.stage==='search')for(const witness of witnesses(room,state,g.trainTest.time)){
+  if(!confirmed(state,witness.clue))marker(witness,'#f6c472',2);
+ }
+ if(!room.annex&&['ready','reveal','chase'].includes(state?.stage))marker(room.trap,'#ffdf8b');
  if(state?.stage==='chase'){
   const boss=g.enemies.find(e=>e.scoobyCaseBoss===room.id);
   if(boss)marker(boss,'#ff6f72');
  }
  for(const player of [...g.players].reverse())if(!player.room)drawMinimapPlayer(c,xAt(player.x),yAt(player.y),player,.8);
- c.fillStyle=twilight?ink.title:'#eee0c6';c.font='600 8px system-ui';c.textAlign='center';c.fillText(room.name,x+mw/2,y-5,mw);c.restore();
+ c.fillStyle=twilight?ink.title:'#eee0c6';c.font='600 8px system-ui';c.textAlign='center';c.fillText(room.title??room.name,x+mw/2,y-5,mw);c.restore();
  if(twilight)drawTwilightMinimapFrame(c,x-3,y-16,mw+6,mh+19,g.trainTest.time);
  return true;
 }
@@ -335,36 +235,49 @@ export function drawScoobyCaseScene(renderer,g,w,h,bounds,party,actors,promptFor
  const room=scoobyCase(g.trainTest.design.activeRoom),p=pigments[room.theme],c=renderer.ctx;
  const time=g.trainTest.time,state=scoobyCaseStage(g);
  c.save();c.translate(room.origin.x,room.origin.y);c.imageSmoothingEnabled=false;
+ if(room.beat){
+  c.drawImage(roomRaster(room,p),0,0);
+  circuitMotion(c,room,state,time,renderer.animator);
+ }else if(room.annex)museumBackdrop(c,room,state,time,renderer.animator,wallRuns(room));
+ else{
  c.drawImage(roomRaster(room,p),0,0,room.width,room.height);
  if(room.theme==='harbor')harborAtmosphere(c,room,time);
  roomMotion(c,room,state,time);
  for(const clue of room.clues)evidence(c,clue,room,state,time);
+ discoveryEffects(c,room,state,time,renderer.animator);
+ }
  c.restore();
  renderer.drawWorldLoot(g,w,h);renderer.drawCombatGround(g,w,h);
  const people=[...party,...actors,...renderedEnemyActors(g)].filter(a=>!a.room&&!a.controlledBy);
  const companions=expeditionCompanionSubjects(g);
- const subjects=[{exit:true,depth:room.exit.y},...people.map(actor=>({actor,depth:actor.y})),
+ const subjects=[...(room.annex?[]:[{exit:true,depth:room.exit.y}]),...museumSites(room,state).filter(site=>!site.staff).map(site=>({site,depth:site.y-6})),...people.map(actor=>({actor,depth:actor.y})),
   ...(state?.stage==='reveal'?[{caught:true,depth:room.trap.y}]:[]),
   ...room.props.map(prop=>({prop,depth:room.origin.y+prop.y})),...companions].sort((a,b)=>a.depth-b.depth);
  for(const s of subjects){
   if(s.depth<bounds.top-160||s.depth>bounds.bottom+100)continue;
-  if(s.caught){drawCatch(c,room,state,time,caseCatchProgress(g,state));continue;}
+  if(s.caught){drawCatch(c,renderer.animator,room,g.time,caseCatchProgress(g,state));continue;}
   if(s.companion){drawExpeditionCompanion(c,s.companion,g.time,PLAYER_RENDER_SIZE);continue;}
   if(s.actor){
-   const a=s.actor,size=a.size||PLAYER_RENDER_SIZE;
+   const a=s.actor.scoobyCaseBoss===room.id?costumedActor(room,s.actor):s.actor,size=a.size||PLAYER_RENDER_SIZE;
    c.save();c.translate(Math.round(a.x),Math.round(a.y));poly(c,p.contact,[[-12,-1],[8,-1],[12,3],[5,6],[-9,5]]);c.restore();
    drawActorGameplayFx(c,g,a,size,'back');
-   if(!drawCaseCharacter(c,a,room,state,time))renderer.animator.draw(c,a,g.time,size);
+   renderer.animator.draw(c,a,g.time,size);
    drawActorGameplayFx(c,g,a,size,'front');
    continue;
   }
   c.save();c.translate(room.origin.x,room.origin.y);
   if(s.exit)drawExit(c,room,p,time);
-  else{c.translate(s.prop.x,s.prop.y);plotProp(c,p,s.prop,time,state);}
+  else if(s.site&&room.route&&s.site.id!=='museum-plan')circuitSite(c,s.site,room,state,time);
+  else if(s.site)museumSite(c,s.site,room,state,time);
+  else{c.translate(s.prop.x,s.prop.y);if(room.annex&&!room.beat)museumProp(c,s.prop,state,time);else plotProp(c,p,s.prop,time,state,renderer.animator,room);}
   c.restore();
  }
+ for(const actor of actors)witnessBadge(c,actor,room,state,time);
  renderer.drawCombatProjectiles(g,w,h);renderer.drawCombatEffects(g);
- c.restore();drawTwilightWorld(renderer,g,w,h);drawScoobyCaseMap(renderer,g,w,h);
+ c.restore();
+ const viewer=party.find(player=>planOpen(player,room));
+ if(viewer){drawMuseumPlan(c,w,h,room.layer,viewer,state);return;}
+ drawTwilightWorld(renderer,g,w,h);drawScoobyCaseMap(renderer,g,w,h);
  drawCastlePrompts(c,renderer,w,h,party.map(player=>({player,prompt:promptFor(g,player)})));
  drawRailwayRoomNotice(c,renderer,g.trainTest,w,h);drawPortalFlash(c,g,w,h,renderer.cameraOwnerIds);
 }

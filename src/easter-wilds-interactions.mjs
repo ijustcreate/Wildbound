@@ -44,7 +44,7 @@ export function interactEasterProp(game, player, prop) {
   if (!action || !game.trainTest || player.broomMount || player.wingHover || player.swimming || player.vehicleId) return false;
   const motions = game.trainTest.easterPropMotion ??= {};
   const previous = easterPropState(game, prop.id);
-  if (previous.active) return true;
+  if (previous.active && !motions[prop.id].npc) return true;
   const progress = player.field ??= {};
   const gifts = progress.easterPropGifts ??= {};
   let notice = action.repeatText, gifted = false;
@@ -93,3 +93,14 @@ export const EASTER_RESIDENTS = Object.freeze([
       {label:'What flowers should I leave?', action:'easter-butterfly-flowers', reply:'Keep the white clover and the small yellow bells. Butterflies drink from both when the sun reaches the meadow.'},
     ]},
 ]);
+
+// Resident work animates the fixture without claiming the player's gift or incrementing uses.
+const workProps={sort:EASTER_ORCHARD_BASKET,churn:'easter-chocolate-churn',butterflies:'easter-butterfly-bell'};
+export function animateEasterWork(g,job){
+ const id=workProps[job];
+ if(!id)return;
+ const state=easterPropState(g,id);
+ if(state.active)return;
+ const motions=g.trainTest.easterPropMotion??={};
+ motions[id]={start:timeFor(g),duration:EASTER_PROP_ACTIONS[id].duration,uses:state.uses,npc:true};
+}

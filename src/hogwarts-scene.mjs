@@ -44,7 +44,8 @@ import {hogwartsGreenhouseMap} from './hogwarts-greenhouses.mjs';
 import {drawHogwartsGreenhouseGround,drawHogwartsGreenhouseMinimap,hogwartsGreenhouseSubjects} from './hogwarts-greenhouse-art.mjs';
 import {drawHogwartsDuellingStatus,hogwartsDuellingActors} from './hogwarts-duelling-club.mjs';
 import {drawHogwartsDirectionTrails,drawHogwartsRoomBanner} from './hogwarts-portrait-directions.mjs';
-import {scoobyPawVisualState} from './scooby-tunnel-cases.mjs';
+import {SCOOBY_PAW_LAYOUT as pawHub} from './scooby-paw-layout.mjs';
+import {pawChamberView} from './scooby-tunnel-cases.mjs';
 import {drawElementalFireballs} from './hazards.mjs';
 
 const minimaps=new Map();
@@ -78,7 +79,8 @@ export function drawHogwartsMap(renderer,g,w,h){
  const party=g.players.filter(p=>!p.room),lead=party[0];
  const at=lead&&hogwartsLocalPoint(lead);
  const moving=movingStairsMap(room);
- const localName=room===HOGWARTS_DIVINATION_ROOM?DIVINATION_CLASSROOM:room!==HOGWARTS_TUNNEL_ROOM&&at?
+ const atPaw=room===HOGWARTS_TUNNEL_ROOM&&at&&Math.hypot(at.x-pawHub.platform.local.x,at.y-pawHub.platform.local.y)<185;
+ const localName=atPaw?'Paw Chamber':room===HOGWARTS_DIVINATION_ROOM?DIVINATION_CLASSROOM:room!==HOGWARTS_TUNNEL_ROOM&&at?
   (moving?movingStairsRegionAt(room,at.x,at.y,g.trainTest.time):hogwartsCastleRoomDisplayName(room,at.x,at.y)):null;
  const {x,y}=split?{x:Math.round(w*(renderer.uiPlayArea?.x??.5)-mw/2),y:32}:
   placePlayMap(renderer,w,h,mw,mh,{above:16,below:localName?16:3});
@@ -89,6 +91,13 @@ export function drawHogwartsMap(renderer,g,w,h){
  ctx.fillStyle=twilight?twilightMapColors.trim:'#9e846978';ctx.fillRect(x-2,y-16,mw+4,1);
  ctx.imageSmoothingEnabled=false;
  ctx.drawImage(mapImage(room,map,mw,mh,twilight),x,y);
+ if(room===HOGWARTS_TUNNEL_ROOM){
+  const u=Math.round(x+pawHub.platform.local.x*mw/map.width),v=Math.round(y+pawHub.platform.local.y*mw/map.width);
+  ctx.fillStyle='#13212e';ctx.fillRect(u-5,v-5,10,9);
+  ctx.fillStyle=lead?.npcQuests?.scoobyTunnel?.attuned?'#77efd2':'#ffd17b';
+  ctx.fillRect(u-2,v,5,3);
+  for(const dx of [-4,-2,1,3])ctx.fillRect(u+dx,v-(Math.abs(dx+.5)>2?2:4),2,2);
+ }
  if(room===MOVING_GALLERY)drawMovingGalleryMinimapStairs(ctx,movingStairsPoses(g.trainTest.time),x,y,mw/map.width,twilight);
  ctx.font='600 9px system-ui';ctx.textAlign='center';ctx.fillStyle=twilight?twilightMapColors.title:'#eddbb4';
  ctx.fillText(room===HOGWARTS_TUNNEL_ROOM?'The Tunnel':`Hogwarts · ${map.name}`,x+mw/2,y-5,mw+2);
@@ -110,7 +119,7 @@ export function drawHogwartsScene(renderer,g,w,h,bounds,party,promptFor,followin
  ctx.save();ctx.translate(x,y);
  const greenhouse=hogwartsGreenhouseMap(room);
  if(greenhouse)drawHogwartsGreenhouseGround(ctx,greenhouse,g.time);
- else if(tunnel)drawHogwartsTunnelGround(ctx,g.time,view,scoobyPawVisualState(g));
+ else if(tunnel)drawHogwartsTunnelGround(ctx,g.time,view,pawChamberView(g,party));
  else if(divination)drawDivinationTowerGround(ctx,map,g.time,view,settings);
  else if(moving)drawMovingGalleryGround(ctx,moving,stairs,g.time);
  else{
@@ -204,7 +213,7 @@ export function drawHogwartsScene(renderer,g,w,h,bounds,party,promptFor,followin
   const hero=party.find(p=>!p.room&&(!renderer.cameraOwnerIds?.length||renderer.cameraOwnerIds.includes(p.id)));
   if(hero){
    const position=hogwartsLocalPoint(hero);
-   const reading=greenhouse?.name||(divination?DIVINATION_CLASSROOM:tunnel?'Secret Passage':moving?
+   const reading=greenhouse?.name||(divination?DIVINATION_CLASSROOM:tunnel?(Math.hypot(hero.x-pawHub.platform.world.x,hero.y-pawHub.platform.world.y)<185?'Paw Chamber':'Secret Passage'):moving?
     movingStairsRegionAt(room,position.x,position.y,g.trainTest.time):hogwartsCastleRoomDisplayName(room,position.x,position.y));
    drawHogwartsRoomBanner(ctx,g,hero,reading||map.name,w);
   }

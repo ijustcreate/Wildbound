@@ -2,6 +2,7 @@
 // Unoccupied assembled cars reuse the completed image instead of reading again.
 // Remap the green enamel ramp only. Keep glazing, tyres, trim and lights.
 const enamel={
+ 'maple-sundae':[38,139,145],
  'court-car-0':[173,64,52],'court-car-1':[62,114,177],
  'court-car-2':[216,150,51],'court-car-3':[129,85,148],'court-car-4':[57,145,130],
 };

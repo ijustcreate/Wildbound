@@ -46,3 +46,26 @@ export function paintTrainRoofEnd(p,c,P,x0,x1){
   p.line(points,tint(P.roof,1.1),1);
  }
 }
+// Fit whole window bays between the two side doors, including a post at each end.
+export function paintCoachSides(p,car,P,half){
+ const L=car.length,wallY=car.width/2-3;
+ const count=Math.max(1,Math.round(2*half/34)),pitch=2*half/count;
+ const post=8,pane=pitch-post;
+ for(const side of [-1,1]){
+  const y=side*wallY;
+  p.wallBox(0,y,19,2*half,6,21,P.body,true);
+  p.wallBox(0,y,54,2*half,6,3,P.body);
+  p.wallBox(0,y,57,L-7,6,7,P.body);
+  for(const end of [-1,1])p.wallBox(end*(L/2-4),y,19,6,6,38,P.body,true);
+  for(let i=0;i<=count;i++){
+   const edge=-half+i*pitch;
+   const left=i===0?-half:edge-post/2,right=i===count?half:edge+post/2;
+   p.wallBox((left+right)/2,y,40,right-left,6,14,P.body);
+   if(i===count)break;
+   const x=edge+pitch/2;
+   p.windowPane(x,y+side*.3,40,pane,14);
+   p.line([[x-pane/2+3,y+side,53],[x+pane/2-3,y+side,53]],'#d4e5ce',1.5);
+  }
+  p.line([[-half,y+side,34],[half,y+side,34]],P.lining,2);
+ }
+}

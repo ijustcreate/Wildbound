@@ -19,7 +19,7 @@ export const catalog=[
  {id:'railway-split',environment:'forest',count:4,zoom:.35,train:true},
  {id:'tv-arena',environment:'house',count:4,zoom:1,tv:true}
 ];
-const stats=a=>{const b=[...a].sort((x,y)=>x-y);return {mean:a.reduce((x,y)=>x+y,0)/a.length,p95:b[Math.ceil(b.length*.95)-1],p99:b[Math.ceil(b.length*.99)-1],max:b.at(-1)};};
+const stats=a=>{const b=[...a].sort((x,y)=>x-y);return {median:(b[Math.floor((b.length-1)/2)]+b[Math.floor(b.length/2)])/2,mean:a.reduce((x,y)=>x+y,0)/a.length,p95:b[Math.ceil(b.length*.95)-1],p99:b[Math.ceil(b.length*.99)-1],max:b.at(-1)};};
 export async function createAudit(options={}){
  const raf=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=()=>0;
  const next=options.cpu?()=>new Promise(resolve=>setTimeout(()=>resolve(performance.now()),0)):()=>new Promise(raf);await next();
@@ -34,6 +34,7 @@ export async function createAudit(options={}){
  async prepare(id){
   if(game?.trainTest)stopRailwayStream(game.trainTest);renderer.clearSplitRenderers();scene=catalog.find(s=>s.id===id);if(!scene)throw Error('Unknown scene '+id);label.textContent='Preparing '+id;
   let seed=123;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+  if(options.paired){let state=456;Math.random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};}
   game=new Game(random);game.environment=scene.environment;game.seed=42;
   for(let i=0;i<scene.count;i++)game.addPlayer(i?'pad:'+i:'keyboard','P'+(i+1));
   game.start();Object.assign(game,{openingBoard:false,phase:'play',bloom:3,time:22,persist:()=>{},onSound:()=>{},spriteLibrary:assets.library,weather:scene.rain?{type:'monsoon',life:100}:null});
@@ -47,9 +48,38 @@ export async function createAudit(options={}){
   origins=game.players.map(p=>({x:p.x,y:p.y}));
   if(scene.tv){tv=new TvWildbound(game.players,42);tv.intro=3;tv.queueWave();}
   const start=performance.now();let frames=0;
+  if(options.paired){
+   // Keep simulation time fixed while the asynchronous terrain worker loads.
+   while(game.trainTest?.preparing&&performance.now()-start<90000){
+    await next();game.update(0,{});draw(0);
+   }
+   if(game.trainTest?.preparing)throw Error('Terrain worker timeout');
+  }
   do {await next();update(1/60);draw(1/60);frames++;}while(frames<(options.cpu?60:30)||!options.cpu&&performance.now()-start<1200||game.trainTest?.preparing&&performance.now()-start<90000);
   if(game.trainTest?.preparing)throw Error(id+' terrain did not finish preparing');
   return {id,prepareMs:performance.now()-start,frames,scenery:game.scenery.length,enemies:game.enemies.length};
+ },
+ async sample(count){
+  const samples=[];
+  for(let i=0;i<count;i++){
+   const start=performance.now();update(1/60);const mid=performance.now();
+   draw(1/60);const end=performance.now();await next();
+   samples.push([mid-start,end-mid,performance.now()-start]);
+  }
+  return samples;
+ },
+ snapshot(settle=false){
+  if(settle){
+   // Diagnostic pass only. Finish budgeted shadow work at the same scene
+   // time, outside the measured interval and without advancing simulation.
+   const original=performance.now,clock=Date.now;
+   try{
+    performance.now=()=>100000;Date.now=()=>1760000000000;
+    draw(0);
+   }finally{performance.now=original;Date.now=clock;}
+  }
+  const actor=a=>[a.id,a.kind,a.x,a.y,a.hp,a.state];
+  return {canvas:[canvas.width,canvas.height],players:game.players.map(actor),enemies:game.enemies.map(actor),time:game.time,image:canvas.toDataURL()};
  },
  async measure(duration=6000){
   label.textContent=scene.id;const frame=[],simulation=[],painting=[],stages={};let previous=await next(),start=previous;

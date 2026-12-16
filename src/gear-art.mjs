@@ -70,8 +70,12 @@ export function fittedGear(c, id, anchor, direction, side, dye) {
     }
     return;
   }
-  if(detailedProcedural(c,anchor,pen=>fittedGear(pen,id,anchor,direction,side,dye),materialIndex(id,'leather')))return;
   const def=ITEMS[id], kind=itemKind(id), p=gearPalette(id,dye);
+  // Boots and gloves use integer anchors with fixed offsets. Rotating
+  // shoulder pieces and custom art must still record their actual poses.
+  const fixed=(kind==='boots'||kind==='gloves')&&!def?.humanoidWings;
+  const plan=fixed&&c.drawImage?JSON.stringify([id,kind,def.style,direction,side,p.base,p.trim]):null;
+  if(detailedProcedural(c,anchor,pen=>fittedGear(pen,id,anchor,direction,side,dye),materialIndex(id,'leather'),plan))return;
   if(def?.humanoidWings){
     // Only the fitted harness clasp goes on the shoulder joint. The actual
     // wing belongs to the separate back-mounted articulated layer.

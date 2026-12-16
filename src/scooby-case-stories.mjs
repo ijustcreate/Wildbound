@@ -1,5 +1,8 @@
 export const mysteries={
  museum:{
+  epilogue:'I spent thirty years looking after that armor. Nobody ever asked who polished it. Then one day a buyer asked me what it was worth.',
+  challenge:'Show him the Tuesday label',
+  confession:'I made the copy. The historian saw the crate and followed me inside. I locked the door. Look under the address label on crate 47. There are TWO buyers.',
   title:'The Midnight Knight',kind:'skeleton',hp:102,damage:10,speed:68,culprit:'The night curator',snacks:2,
   briefing:'At midnight the knight bowed. Our historian bowed back. When the lights came on, the knight was on its stand and the historian was gone. Now the wall is knocking.',
   clues:{
@@ -15,13 +18,16 @@ export const mysteries={
    ['It rode the pedestal rails'],
    ['It was a projected image','A picture can bow, but it can’t drag two greasy lines across a floor.']
   ],
-  theory:'A man in a plaster shell rode the stand straight through the wall. The real armor must be on the other side.',
+  theory:'A man in a plaster shell rode the stand straight through the wall. Find the historian before we spring the trap.',
   trap:'Ring the gallery bell',plan:'Ring the bell at the armor, then head left to the placard. Keep the knight near that sign and I can drop the display case over him.',
   steps:[['plate','Lure the knight to the placard · NW']],
   caught:'Clunk! The glass case drops. The knight tries to bow and bumps his head.',
-  reveal:'The night curator had packed the real armor for Fog Harbor. The cuff key freed the historian, who made one last label. “Plaster fraud, caught Tuesday.”'
+  reveal:'The night curator had packed the real armor for Fog Harbor. Dr Vale made one last label. “Plaster fraud, caught Tuesday.”'
  },
  harbor:{
+  epilogue:'You caught me in a net I ordered myself. I should have taken the cheaper one.',
+  challenge:'Who paid twice for crate 47?',
+  confession:'The theater paid for armor. The illusionist paid me to hide a second parcel in the lining. Blank deeds, a seal and a playbill. He only wanted the seal.',
   title:'The Fog Harbor Diver',kind:'skeleton_wizard',hp:138,damage:12,speed:64,culprit:'The dock superintendent',snacks:3,
   briefing:'We followed the armor’s shipping label here. Three nights, three missing cargoes. Each time a green light rose from the sea and the crew ran. Tonight we watched the light come up through a crack in the dock.',
   clues:{
@@ -44,6 +50,9 @@ export const mysteries={
   reveal:'The dock superintendent was selling every load twice. The patrol followed the unlit skiff straight to the missing cargo. One crate was addressed to Gullwatch Keep.'
  },
  keep:{
+  epilogue:'I kept this theater alive for fifty years. Every name on that playbill got a curtain call. Mine was printed on the back.',
+  challenge:'Hold the deed up to the footlights',
+  confession:'Yes, I forged the deed. I wanted my name on the doors. Now look at them. The usher has opened both and let the whole island in for free.',
   title:'The Gullwatch Phantom',kind:'ghost',hp:172,damage:15,speed:78,culprit:'The keeper’s illusionist',snacks:4,
   briefing:'The crate held a playbill for a show that closed fifty years ago. Tonight the phantom took a curtain call. Behind it, one more page vanished from the island deeds.',
   clues:{
@@ -52,8 +61,8 @@ export const mysteries={
    mask:'The dog sneezes chalk all over a white mask. A note inside says “Face the light before the wall goes up.”'
   },
   hints:['Check the winch in the west wing.','Look by the southeast seats, near the projector.','Try the shelves east of the stage. Bring a good nose.'],
-  witness:'I saw two phantoms take a bow. Only one sneezed when the chalk went up. I think the other one was waiting for applause.',
-  question:'Two figures bow together. Only one sneezes. How does the second one pass through stone?',
+  witness:'Both phantoms sneezed together. Only one blew the chalk off the ledge. I think the other one was waiting for applause.',
+  question:'Both figures sneeze. Only one disturbs the chalk. How does the other pass through stone?',
   options:[
    ['A split image on a painted curtain'],
    ['A second actor on the wire','The wire lifts scenery. It doesn’t carry a harness. What does the lens do to a single flame?'],

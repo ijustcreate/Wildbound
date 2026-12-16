@@ -35,6 +35,21 @@ export function dressSilkQueen(c,layers,pose,d,shape,visible){
   return [(joint[0]+x)*4,(joint[1]+y)*4,(joint[2]+z)*4];
  };
  const point=(...args)=>projectPoint(at(...args),d);
+ // On a vertical face the abdominal stalk and coxae are exposed. Join
+ // these under the armour before depth-sorting the legs over them.
+ if(d===4&&pose.head[2]-pose.pelvis[2]>9){
+  c.save();c.scale(.25,.25);
+  const thorax=point('chest');
+  for(const side of ['L','R'])for(let i=0;i<4;i++){
+   if(visible('leg'+i+side))limb(c,thorax,point('leg'+i+side),9);
+  }
+  for(const id of ['pelvis','head'])if(visible(id)&&visible('chest')){
+   const end=point(id);
+   pixelLine(c,thorax,end,shell.outline,24);
+   pixelLine(c,thorax,end,shell.body,17);
+  }
+  c.restore();
+ }
  function paint(part){
   const [root,knee,foot]=part.bones;
   if(foot){
