@@ -1,0 +1,236 @@
+.wildbound-chess {
+  box-sizing: border-box;
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  font: 600 13px/1.35 system-ui, sans-serif;
+}
+.wildbound-chess [hidden] { display: none !important; }
+.wb-chess-header, .wb-chess-actions, .wb-chess-picker { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.wb-chess-header { justify-content: space-between; }
+.wb-chess-header h2 { margin: 0; font: 700 24px/1.26 Georgia, serif; }
+.wildbound-chess button { font: inherit; cursor: pointer; }
+.wildbound-chess button:disabled { opacity: .52; cursor: default; }
+.wb-chess-actions, .wb-chess-picker { justify-content: center; }
+.wb-chess-help { margin: 5px 0 1px; text-align: center; }
+
+.wb-chess-popup {
+  --chess-cream: #efdfb1;
+  --chess-rule: #a7865367;
+  position: fixed;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  width: min(690px, calc(100vw - 24px));
+  padding: 4px;
+  border: 0;
+  color: var(--chess-cream);
+  background: transparent;
+  box-shadow: none;
+  text-shadow: 0 1px #101a18;
+  scrollbar-width: thin;
+  scrollbar-color: #ab8854 #233831;
+}
+.wb-chess-popup.wb-chess-anchored { transform: none; }
+.wb-chess-popup::backdrop { background: transparent; backdrop-filter: none; }
+.wb-chess-dock {
+  width: min(100%, 592px);
+  box-sizing: border-box;
+  margin: 4px auto 0;
+  padding: 5px 8px;
+  border: 1px solid #877654;
+  border-radius: 5px;
+  background: #1a2b28f2;
+  box-shadow: 0 3px 10px #10171370;
+}
+.wb-chess-popup.twilight-reality-dialog .wb-chess-dock {
+  background: #1d1836f2;
+  border-color: #8c65bd;
+}
+.wb-chess-popup .wb-chess-header {
+  padding: 0 0 3px;
+  color: #f3dfad;
+}
+.wb-chess-popup .wb-chess-header h2 { font-size: 15px; }
+.wb-chess-popup button {
+  min-height: 25px;
+  padding: 2px 7px;
+  border: 1px solid #927a52;
+  border-radius: 3px;
+  color: #f2dfae;
+  background: linear-gradient(#3c4d40, #273a34);
+  box-shadow: inset 0 0 0 1px #dec08f20;
+}
+.wb-chess-popup button:hover:not(:disabled), .wb-chess-popup button[aria-expanded=true] {
+  border-color: #d7b980;
+  background: #465344;
+}
+.wb-chess-popup button[aria-pressed=true] {
+  border-color: #ec9e82;
+  background: #683e3f;
+}
+.wb-chess-invite {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 2;
+  padding: 16px;
+}
+.wb-chess-dock[inert], .wb-chess-board[inert] { opacity: .56; }
+.wb-chess-invite-card {
+  width: min(100%, 360px);
+  box-sizing: border-box;
+  padding: 19px 16px 14px;
+  border: 2px solid #a68a5b;
+  border-radius: 5px;
+  background: #233a32;
+  box-shadow: 0 7px 19px #0d1514b3;
+  text-align: center;
+}
+.wb-chess-invite-card h3 {
+  margin: 0;
+  color: #f3e0b4;
+  font: 700 19px/1.35 Georgia, serif;
+}
+.wb-chess-invite-card button { min-width: 74px; }
+.wb-chess-popup button:focus-visible {
+  outline: 2px solid #f3c878;
+  outline-offset: 2px;
+}
+.wb-chess-popup .wb-chess-close {
+  min-height: 26px;
+  padding: 2px 9px;
+  border-color: #96715b;
+  color: #f6dac1;
+  background: #493332;
+  font-size: 11px;
+}
+.wb-chess-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: min(64dvh, 475px);
+  object-fit: contain;
+  image-rendering: pixelated;
+  touch-action: none;
+  outline: none;
+  filter: drop-shadow(0 6px 5px #0a141694);
+  cursor: pointer;
+}
+.wb-chess-side {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(70px,.75fr) minmax(98px,1fr) minmax(130px,1.5fr);
+  gap: 3px 8px;
+  min-width: 0;
+}
+.wb-chess-rival { display: flex; align-items: center; gap: 6px; }
+.wb-chess-portrait {
+  flex-shrink: 0;
+  width: 24px;
+  height: 21px;
+  border: 1px solid var(--chess-rule);
+  border-radius: 3px;
+  background: linear-gradient(#364642, #263835);
+  image-rendering: pixelated;
+}
+.wb-chess-rival-details { display: grid; line-height: 1.2; }
+.wb-chess-rival-details strong { font: 700 13px/1.13 Georgia, serif; }
+.wb-chess-rival-details small { margin-top: 2px; color: #c3d4c5; font-size: 10px; }
+.wb-chess-status {
+  align-content: center;
+  min-height: 23px;
+  margin: 0;
+  padding: 2px 5px;
+  border-left: 2px solid #8e7753;
+  color: #f0d5a2;
+  font-size: 12px;
+}
+.wb-chess-status[data-state=rival] { color: #b6daca; }
+.wb-chess-status[data-state=check] { color: #ffc29f; }
+.wb-chess-status[data-state=finished] { color: #f4d59b; }
+.wb-chess-focus, .wb-chess-moves { color: #b7cbc0; font: 10px/1.35 ui-monospace, monospace; }
+.wb-chess-captures { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 6px; margin: 0; font-size: 10px; color: #e6d4a9; }
+.wb-chess-captures span:first-child { grid-area: 1 / 1; }
+.wb-chess-captures span:nth-child(3) { grid-area: 1 / 2; }
+.wb-chess-captures canvas {
+  width: min(100%, 116px);
+  aspect-ratio: 116 / 22;
+  margin: 1px 0 0;
+  border: 1px solid #536252;
+  border-radius: 2px;
+  background: #101f1fc4;
+  image-rendering: pixelated;
+}
+.wb-chess-focus { grid-area: 2 / 1; }
+.wb-chess-moves { grid-column: 2 / span 2; margin: 0; }
+.wb-chess-actions { padding: 5px 0 1px; }
+.wb-chess-rotation { display: flex; gap: 3px; align-items: center; padding-left: 6px; }
+.wb-chess-popup .wb-chess-rotation button { min-width: 28px; padding: 0 4px; font-size: 17px; line-height: 1; }
+.wb-chess-angle { min-width: 34px; color: #d8c69c; text-align: center; font: 11px ui-monospace, monospace; }
+.wb-chess-popup .wb-chess-help { color: #c6d7c8; font-size: 11px; }
+.wb-chess-picker { padding: 6px; }
+.wb-chess-popup .wb-chess-picker {
+  margin-top: 6px;
+  border: 1px solid var(--chess-rule);
+  border-radius: 3px;
+  background: #20332f;
+}
+.wb-chess-rivals { display: grid; justify-items: center; }
+.wb-chess-rivals h3 { margin: 2px 0; font: 700 14px/1.2 Georgia, serif; }
+.wb-chess-rival-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+.wb-chess-rival-choices button { display: flex; align-items: center; gap: 6px; min-width: 0; text-align: left; }
+
+.pocket-arcade {
+  width: min(980px, calc(100vw - 26px));
+  padding: 15px 19px 12px;
+  color: #f4dfbb;
+  background: #2b2435;
+  border: 1px solid #ad8866;
+  border-radius: 9px;
+  box-shadow: 0 12px 50px #0a0c12c9, inset 0 0 0 3px #231f2c;
+}
+.pocket-arcade::backdrop { background: #111623c7; }
+.pocket-arcade .wb-chess-header { padding-bottom: 8px; border-bottom: 1px solid #665462; }
+.pocket-arcade .wb-chess-help { color: #c7adbc; font-size: 12px; }
+.pocket-arcade .wb-chess-picker { background: #201f2d; border-radius: 4px; }
+.pocket-arcade button {
+  min-height: 34px;
+  padding: 4px 12px;
+  color: inherit;
+  background: #493b50;
+  border: 1px solid #816981;
+  border-radius: 4px;
+}
+.pocket-arcade button:hover, .pocket-arcade button:focus-visible { background: #675269; }
+.pocket-arcade button:focus-visible { outline: 2px solid #f5cb80; outline-offset: 2px; }
+.pocket-arcade-canvas {
+  display: block;
+  width: 100%;
+  max-height: 73vh;
+  object-fit: contain;
+  background: #121a24;
+  image-rendering: pixelated;
+}
+
+@media (max-width: 840px), (max-height: 500px) {
+  .wb-chess-popup { width: min(540px, calc(100vw - 24px)); }
+  .wb-chess-canvas { max-height: min(56dvh, 365px); }
+  .wb-chess-rival-details small { font-size: 9px; }
+  .wb-chess-status { font-size: 11px; }
+  .wb-chess-popup .wb-chess-help { font-size: 10px; }
+  .wb-chess-rotation { padding-left: 2px; }
+  .wb-chess-rival-choices button { justify-content: center; flex-wrap: wrap; padding: 4px; gap: 3px; }
+}
+@media (max-width: 430px) {
+  .wb-chess-side { grid-template-columns: minmax(68px,.7fr) minmax(100px,1fr); }
+  .wb-chess-focus { grid-area: auto; }
+  .wb-chess-moves { grid-column: 1 / -1; }
+}
+@media (max-width: 470px) { .pocket-arcade { padding: 8px 11px; } }
