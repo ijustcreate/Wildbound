@@ -56,7 +56,9 @@ function shader(surface){
      return 0.;
    }
    if(a.g<=b.g||min(id,other)==0.)return 0.;
-   if(max(id,other)<4.)return id+other==5.?.64:0.;
+   // Only different leg IDs meet here. Leave the seat and knee joins open.
+   if(max(id,other)<4.)return id+other==5. ? 1.25 : 0.;
+   if(id==7.&&other==6.)return 1.34;
    // Darkening the hand by the same amount as a sleeve can land
    // exactly on the trouser color. Deepen only exposed skin contacts.
    if(id>=4. && color.r>color.g+.10 && color.g>.41)return 1.+shade*.88;
@@ -138,8 +140,9 @@ function software(c,w,s,map,out){
        if((id===4||id===5)&&src[i+1]>src[i]&&src[i+1]<166&&src[q]>src[q+1]+20&&src[q+1]>107)v=.68;
      }else if(parts[i+1]>parts[q+1]&&id&&other){
        const high=Math.max(id,other);
-       if(id>=4&&src[i]>src[i+1]+25&&src[i+1]>104)v=1+s*.88;
-       else v=high<4?(id+other===5?.64:0):high===6?.94:.88*(1-Math.max(parts[i+2],parts[q+2])/255);
+       if(id===7&&other===6)v=1.34;
+       else if(id>=4&&src[i]>src[i+1]+25&&src[i+1]>104)v=1+s*.88;
+       else v=high<4?(id+other===5?1.25:0):high===6?.94:.88*(1-Math.max(parts[i+2],parts[q+2])/255);
      }
      weight=Math.max(weight,v);
    }
@@ -206,7 +209,7 @@ export function drawOutlinedExplorer(target,paint,large){
    raw.drawImage(pen.canvas,0,0);
    if(!width){pen.save();pen.resetTransform();pen.clearRect(0,0,n,n);pen.restore();return;}
    const side=id.endsWith('R')?1:0,arm=/^(?:Upper arm|Arm|Forearm) /.test(id);
-   const group=/Head|Hair/.test(id)?6:arm?4+side:id.startsWith('Leg ')?2+side:
+   const group=id==="Hood rim"?7:/Head|Hair/.test(id)?6:arm?4+side:id.startsWith('Leg ')?2+side:
      /Held|Weapon|Shield|Scarf|Fitted scarf|Cape/.test(id)?7:1;
    const joint=arm&&joints?.['shoulder'+id.slice(-1)];
    const pt=joint&&pen.getTransform().transformPoint(joint);

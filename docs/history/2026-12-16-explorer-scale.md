@@ -38,3 +38,6 @@ Private comparison published from 091073b396ea24dede3d56ddd8c915ea9205cbf6. Game
 
 ## V2 game release
 Use the V2 composite for the fitted gameplay Explorer and all worn and held layers. Inventory art gets an inward contour at icon resolution. Display saves Off, 1, 1.5 or 2 px, default 2. Shared material recipes retain unique authored art. Tuck long hair in hoods, seat both circlets higher, fit the knot, and keep rear robe panels above thighs. Muted Electron rendered 1896 clothing views, 784 hand views, and 500 icons. Every icon changed between Off and 2 px. Verified Display opens and retains 1.5 after reload. Release from the isolated game commit, excluding local map work. See numbered manifests for release identity.
+
+## V2 interior edges
+Supersede the first V2 candidate pair (web 59 and desktop 60). The hood opening and shell now have separate depth stamps. Opposite leg IDs receive a stronger inward edge to the seat. Inspected 48 hood and 48 leg samples in the comparison. Keep knee and seat joins free of internal strokes.

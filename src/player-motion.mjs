@@ -2737,7 +2737,15 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
       if(actor.appearance?.trainConductor)drawConductorMoustache(c,facePoints,d);
       if(actor.appearance?.trainConductor||actor.appearance?.trainTicketSeller)drawConductorCap(c,h,d);
       if(model.type==='zombie')drawZombieFace(c,facePoints,d,actor,time,visible);
-      if(actor.previewHat)headLayer(c,h,d,actor.previewHat,false);
+      if(actor.previewHat){
+        // Separate the opening from the overlying shell, even for dark
+        // hair and lining where a color threshold cannot find the rim.
+        const hood=c.__unlined&&actor.previewHat.endsWith('_hood');
+        const stamp=c.__assembledLayer||c.__partPass;
+        if(hood)stamp?.('Head opening',p);
+        headLayer(c,h,d,actor.previewHat,false);
+        if(hood)stamp?.('Hood rim',p);
+      }
        // Hair is cosmetic and sits beneath head equipment.
       if (gear.head&&!boneHead)
         wear("head", h, () => {

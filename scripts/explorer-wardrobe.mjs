@@ -36,7 +36,10 @@ function cleanEdges(c){
 
 export function atlas(i,index,hair,head,cape,scarf){
  const actor=dress(index,hair,head,cape),[label,rig]=rigs[i],dolls={};
- const atlas=document.createElement('canvas');atlas.hood=head?.endsWith('_hood');atlas.movingTip=atlas.hood||head==='robin_hat';atlas.collar=cape==="nightcourt_cloak"?(atlas.movingTip?20:15):0;atlas.width=72*((atlas.movingTip?20:15)+(atlas.collar?1:0));atlas.loose=[];atlas.height=72*8;
+ const atlas=document.createElement('canvas');atlas.hood=head?.endsWith('_hood');atlas.movingTip=atlas.hood||head==='robin_hat';atlas.collar=cape==="nightcourt_cloak"?(atlas.movingTip?20:15):0;atlas.width=72*((atlas.movingTip?20:15)+(atlas.collar?1:0));if(atlas.hood&&rig===unlined){
+       atlas.rim=atlas.width/72;atlas.width+=72;
+     }
+     atlas.loose=[];atlas.height=72*8;
      atlas.chestPivot=16;atlas.shoulderOrigin=true;
      const pen=atlas.getContext('2d');pen.__motion={action:"idle",phase:0,scarf};pen.__kit=+index;pen.imageSmoothingEnabled=false;pen.__humanoidDetail=true;pen.__unlined=rig===unlined;
      const unit=3*rig.gameplayScale;
@@ -82,6 +85,14 @@ export function atlas(i,index,hair,head,cape,scarf){
        let fringe;
        if(label!=='current'&&!head)pen.__fringe={capture:paint=>{fringe={paint,m:pen.getTransform()}}};
        stamp(0,'head',['Hair / nape and accessory','Head shape','Head and headwear']);
+       if(atlas.rim){
+         pen.__partPass=id=>{
+           if(id!=='Head opening')return;
+           pen.save();pen.resetTransform();pen.clearRect(atlas.rim*72,d*72,72,72);pen.restore();
+         };
+         stamp(atlas.rim,'head',['Head and headwear']);
+         delete pen.__partPass;
+       }
        if(atlas.movingTip){
          for(let j=-2;j<=2;j++){
            pen.__motion.tip=3*j;
@@ -178,7 +189,7 @@ export function render(i,index,hair,action,d,f,count,tilt,partsPass,head,cape,sc
          m.__partPass=(id,p)=>{
            const side=id.endsWith('R')?1:0;
            const arm=/arm/i.test(id);
-           const group=/Head|Hair/.test(id)?6:arm?4+side:id.startsWith('Leg ')?2+side:1;
+           const group=id==="Hood rim"?7:/Head|Hair/.test(id)?6:arm?4+side:id.startsWith('Leg ')?2+side:1;
            const joint=arm&&p['shoulder'+id.slice(-1)];
            const pt=joint&&m.getTransform().transformPoint(joint);
            partsPass.stamp(group,pt?[pt.x,pt.y]:null);
