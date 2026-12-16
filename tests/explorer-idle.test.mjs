@@ -48,7 +48,7 @@ test('idle holds left foot and collar, lifts right boot only to scuff, and yield
   const explorerIdle=preview(i/15),pose=playerPose({...actor,explorerIdle},0);
   assert.deepEqual(pose.footL,rest.footL);
   if(explorerIdle.gesture!=='scuff')assert.deepEqual(pose.footR,rest.footR);
-  assert.ok(pose.head[2]-(pose.shoulderL[2]+pose.shoulderR[2])/2<6.651);
+  assert.ok(pose.head[2]-(pose.shoulderL[2]+pose.shoulderR[2])/2<7.651);
   assert.ok(Object.values(pose).flat().every(Number.isFinite));
  }
  const beat=preview(51.5);
