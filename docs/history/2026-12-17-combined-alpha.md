@@ -1,0 +1,5 @@
+# December 17 combined alpha
+
+Wildbound_worlds integrates the local game and atlas review source, excluding personal progress media and the local review connection. The desktop packager excludes atlas/review. The initial 3,529-test run found nine outdated fixtures and a real per-frame scan of enemies in the captured sealing sequence. Updated loot, chest, headwear grid and Maple Court checks and guarded the crowd scan. All failed cases passed in focused reruns (82 crowd, sealing and gameplay checks plus 10 Wild Lands checks).
+
+Pages e47c9f56 serves web alphav0.102 from c8ebae2e once deployed. Both staged routes booted in fresh 390 × 664 WebKit contexts. Only tests and this note changed afterward. The first desktop packaging at c8ebae2e passed isolated muted boot but became stale after the Jade Court test commit. Rebuild from this note's commit for the normal-profile desktop shortcut through Play Wildbound.cmd. Expected next allocation is alphav0.104. Verify the actual manifest and launcher before play. Local progress media makes the build report modified source. No physical phone or controller checks.
