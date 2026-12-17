@@ -136,3 +136,31 @@ test('project rig packs preserve arena pixel work alongside existing subjects',(
  const original=arenaRigPack(),edited=structuredClone(original.bramblecap);edited.clips.walk.keys[1].joints.head=[1,2,3];
  try{applyDefinitions({version:1,arenaRigs:{bramblecap:edited}},[],{});assert.deepEqual(definitionPack([],{}).arenaRigs.bramblecap.clips.walk.keys[1].joints.head,[1,2,3]);}finally{replaceArenaRig('bramblecap',original.bramblecap);}
 });
+
+test('both bloom jumps clear the canopy at common frame rates and allow a running crown approach',()=>{
+ for(const dt of [1/60,1/30,.05])for(const side of [0,1]){
+  const {m,p}=ready(),b=m.blooms[side];
+  p.x=b.x;
+  const step=(time,input)=>{for(let i=0;i<Math.round(time/dt);i++)m.step(dt,{one:input});};
+  step(1.6,{jump:true});
+  assert.equal(p.y,197);assert.ok(p.grounded);
+  const move=side?{right:true}:{left:true};
+  step(.8,move);step(1,{...move,jump:true});
+  assert.equal(p.y,116);step(.9,move);
+  assert.ok(m.beacons[side].lit);
+  assert.equal(m.progress,0);
+ }
+});
+
+test('beacons require a landing, restore the party once and reset on a fresh run',()=>{
+ const m=new TvWildbound([{id:1},{id:2}],42);m.intro=3;
+ const [a,b]=m.players.values();
+ for(const p of [a,b])Object.assign(p,{hp:1,arenaAmmo:0,charges:0,thorns:0});
+ Object.assign(a,{x:120,y:116,vy:-100,grounded:false});
+ m.step(.016,{});assert.equal(m.beacons[0].lit,false);
+ Object.assign(a,{y:116,vy:0});m.step(.016,{});assert.equal(a.hp,1);
+ Object.assign(b,{x:2760,y:116});m.step(.016,{});
+ for(const p of [a,b])assert.deepEqual([p.hp,p.arenaAmmo,p.charges,p.thorns],[3,4,3,4]);
+ a.hp=1;m.step(.016,{});assert.equal(a.hp,1);
+ assert.ok(ready().m.beacons.every(b=>!b.lit));
+});

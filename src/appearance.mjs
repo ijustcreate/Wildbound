@@ -28,7 +28,7 @@ export const HAIR_STYLES = {
   netmaker_plait: "Netmaker’s thick plait",
   marsh_sweep: "Windswept marsh cut",
 };
-export const FACE_STYLES={classic:'Classic',freckles:'Freckles',scar:'Scar',glasses:'Glasses',elf:'Elf ears',beard:'Full beard',stubble:'Stubble',goatee:'Goatee',warpaint:'War paint',rosy_cheeks:'Rosy cheeks',brinebell_soft:'Brinebell soft cheeks',brinebell_broad:'Brinebell broad jaw',brinebell_high:'Brinebell high cheekbones'};
+export const FACE_STYLES={classic:'Classic',old:'Old',freckles:'Freckles',scar:'Scar',glasses:'Glasses',elf:'Elf ears',beard:'Full beard',stubble:'Stubble',goatee:'Goatee',warpaint:'War paint',rosy_cheeks:'Rosy cheeks',brinebell_soft:'Brinebell soft cheeks',brinebell_broad:'Brinebell broad jaw',brinebell_high:'Brinebell high cheekbones'};
 export const hairCoversEar=style=>['bob','long','curls','waves','afro','locs','shag','fiddler_curls','salt_ringlets','marsh_sweep'].includes(style);
 export const DEFAULT_APPEARANCE = {
   heightLevel: "3",

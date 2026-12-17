@@ -1,3 +1,4 @@
+import {currentTruck} from './maple-visits.mjs';
 import {islandTarget,useIsland} from './maple-bellwood.mjs';
 import {activity,yardTarget,beginYard} from './maple-yard-play.mjs';
 import {visitTarget,useVisit} from './maple-visits.mjs';
@@ -16,9 +17,26 @@ export function syncCourtCars(g){
  const state=t.finalGame;
  if(onCourt(t)){
   const fleet=state.courtCars??=makeCourtCars();
-  if(!house.vehicles.includes(fleet[0]))house.vehicles=house.vehicles.concat(fleet);
+  if(fleet.length===5){
+   const additions=makeCourtCars().slice(5);
+   fleet.push(...additions);
+   if(house.vehicles.includes(fleet[0]))house.vehicles.push(...additions);
+  }
+  // Restored JSON can contain separate copies of the same street vehicle.
+  if(!house.vehicles.includes(fleet[0])){
+   const ids=new Set(fleet.map(v=>v.id));
+   house.vehicles=house.vehicles.filter(v=>!ids.has(v.id)).concat(fleet);
+  }
+  const scheduled=currentTruck(t);
+  const truck=scheduled?.stop?(state.playerTruck||scheduled):null;
+  const old=house.vehicles.find(v=>v.iceCream);
+  if(old!==truck&&(!old||!truck||state.playerTruck)){
+   if(old)house.vehicles=house.vehicles.filter(v=>v!==old);
+   if(truck)house.vehicles.push(truck);
+  }
+
  }else if(state?.courtCars&&(!state.neighborhood||state.opened)){
-  house.vehicles=house.vehicles.filter(v=>!state.courtCars.includes(v));
+  house.vehicles=house.vehicles.filter(v=>!v.iceCream&&!state.courtCars.includes(v));
   delete state.courtCars;
  }
 }
@@ -28,7 +46,10 @@ export function courtTarget(g,p){
  if(activity(g,p))return yardTarget(g,p,[]);
  const island=islandTarget(g,p);if(island)return island;
  const door=cottages.find(b=>doorNear(b,p));
- if(door)return {door,label:inCottage(door,p)?'LEAVE HOUSE':'ENTER HOUSE'};
+ if(door){
+  const garden=doorNear({entry:door.rear},p);
+  return {door,garden,label:inCottage(door,p)?(garden?'TO BACKYARD':'LEAVE HOUSE'):'ENTER HOUSE'};
+ }
  const visit=visitTarget(g,p);if(visit)return visit;
  const yard=yardTarget(g,p,residents(g));
  if(yard&&!houseLivingTarget(g,p))return yard;
@@ -55,9 +76,10 @@ export function interactCourt(g,p){
  if(target.service||target.person)return visitNeighbor(g,p,target);
  const {seat,door}=target;
  if(door){
-  const inside=inCottage(door,p),{x,y}=doorstep(door,inside?26:-42),dir=inside?1:-1;
+  const entry=target.garden?door.rear:door.entry;
+  const inside=inCottage(door,p),{x,y}=doorstep({entry},inside?26:target.garden?-32:-42),dir=inside?1:-1;
   if(g.blocked(x,y,8,false,true,false,0)){g.message('The doorway is blocked.');return true;}
-  Object.assign(p,{x,y,faceX:dir*door.entry.nx,faceY:dir*door.entry.ny});
+  Object.assign(p,{x,y,faceX:dir*entry.nx,faceY:dir*entry.ny});
   g.onSound?.('doorOpen',p);
  }else{
   if(seat.chess&&!useChessTable(g,p,'maple-park'))return false;

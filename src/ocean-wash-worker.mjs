@@ -1,3 +1,4 @@
+import {beats} from './pixel-beats.mjs';
 import {fillStrips,washColors,oceanWashPaths} from './ocean-wash.mjs';
 
 let points,canvas,pen;
@@ -11,7 +12,7 @@ self.onmessage=({data:{frame,geometry}})=>{
   pen.translate(-left,-top);
  }
  // transferToImageBitmap gives the next tick a fresh transparent surface.
- fillStrips(pen,oceanWashPaths(points,frame/12),washColors);
+ fillStrips(pen,oceanWashPaths(points,frame/beats.water),washColors);
  const bitmap=canvas.transferToImageBitmap();
  self.postMessage({frame,bitmap},[bitmap]);
 };

@@ -44,17 +44,30 @@ function stationRoute(d){
 }
 export function platformSamples(d){const s=d.station,key=[d.trackRevision||0,s.platformLength,s.platformWidth,d.gauge,s.x,s.y,d._stationContext?.x,d._stationContext?.y].join(':');const cached=platformCache.get(d);if(cached?.key===key)return cached.points;const route=stationRoute(d),origin=d._stationContext?{x:d._stationContext.x,y:d._stationContext.y}:s,at=nearestTrainTrack(route,origin.x,origin.y),side=Math.sign(-(stationPoint(d,{x:s.x,y:s.y}).x-at.x)*Math.sin(at.a)+(stationPoint(d,{x:s.x,y:s.y}).y-at.y)*Math.cos(at.a))||-1,result=[];for(let z=-s.platformLength/2;z<=s.platformLength/2;z+=24){const q=sampleTrainRoute(route,at.s+z),normal={x:-Math.sin(q.a)*side,y:Math.cos(q.a)*side},near=d.gauge/2+38;result.push({near:{x:q.x+normal.x*near,y:q.y+normal.y*near},far:{x:q.x+normal.x*(near+s.platformWidth),y:q.y+normal.y*(near+s.platformWidth)}});}platformCache.set(d,{key,points:result});return result;}
 const houses=new WeakMap();
+// Most collision probes use the same station geometry thousands of times.
+// Snapshot the ordered sides too, since the editor can mutate them in place.
+const layouts=new WeakMap();
+function sameLayout(s,a){
+ if(!a||a.x!==s.x||a.y!==s.y||a.w!==s.w||a.h!==s.h||
+    a.variant!==(s.layoutVariant||0)||a.side!==(s.doorSide||'south'))return false;
+ const n=s.doorSides?.length||0;
+ if(n!==a.sides.length)return false;
+ for(let i=0;i<n;i++)if(s.doorSides[i]!==a.sides[i])return false;
+ return true;
+}
 export function stationHouse(d){const s=d.station;let h=houses.get(s);
  if(s.platformOnly){
-  if(!h){h={name:s.name,floors:[],floorZones:[],furniture:[]};houses.set(s,h);}
+  if(!h||layouts.has(s)){h={name:s.name,floors:[],floorZones:[],furniture:[]};houses.set(s,h);layouts.delete(s);}
   return h;
  }
+ if(h&&sameLayout(s,layouts.get(s)))return h;
  const key=[s.x,s.y,s.w,s.h,s.layoutVariant||0,s.doorSide||'south',(s.doorSides||[]).join(',')].join(':');if(h?.key===key)return h;const x=s.x-s.w/2,y=s.y-s.h/2;h={key,name:'Lakewood waiting room',floors:[{x,y,w:s.w,h:s.h}],floorZones:[{x:s.x-20,y:y+8,w:40,h:s.h-16,material:'checker'},{x:x+16,y:y+20,w:135,h:100,material:'carpet'}],furniture:[{kind:'sofa',x:x+22,y:y+36,w:38,h:70},{kind:'sofa',x:x+104,y:y+36,w:38,h:70},{kind:'table',x:x+65,y:y+50,w:34,h:40},{kind:'counter',x:s.x+75,y:s.y-15,w:80,h:24},{kind:'bookcase',x:s.x+130,y:y+12,w:60,h:26},{kind:'plant',x:x+15,y:y+125,w:24,h:24},{kind:'plant',x:x+s.w-40,y:y+125,w:24,h:24}]};const variant=s.layoutVariant||0;if(variant&2){for(const [i,f]of h.furniture.entries())if(f.kind==='sofa')Object.assign(f,{kind:'bench',x:x+22,y:y+36+(i?78:0),w:120,h:24});const table=h.furniture.find(f=>f.kind==='table');table.y=y+70;table.h=28;}if(variant&4){const counter=h.furniture.find(f=>f.kind==='counter');counter.x=s.x+58;counter.y=s.y+39;counter.w=94;h.furniture.push({kind:'chair',x:s.x+96,y:s.y+10,w:24,h:24});}if(variant&1){for(const f of [...h.furniture,...h.floorZones.filter(z=>z.material==='carpet')])f.x=s.x*2-f.x-f.w;}if(['west','east'].includes(s.doorSide)){
  const v=s.layoutVariant||0,shift=(v&1)?20:0;
  h.floorZones=[{x:x+12,y:s.y-22,w:s.w-24,h:44,material:'checker'}];
  h.furniture=[{kind:'bench',x:x+35+shift,y:y+23,w:110,h:24},{kind:'bench',x:x+35,y:y+s.h-47,w:110+(v&2?18:0),h:24},{kind:'counter',x:x+s.w-126,y:y+27,w:90,h:24},{kind:'table',x:x+166,y:y+(v&4?s.h-56:23),w:40,h:30},{kind:'plant',x:x+s.w-45,y:y+s.h-43,w:24,h:24}];
  if(v&4)h.furniture.push({kind:'chair',x:x+230,y:y+s.h-43,w:24,h:24});
  }
+ layouts.set(s,{x:s.x,y:s.y,w:s.w,h:s.h,variant:s.layoutVariant||0,side:s.doorSide||'south',sides:(s.doorSides||[]).slice()});
  houses.set(s,h);return h;}
 export function stationInside(d,p){const s=d.station;return !!s&&!s.platformOnly&&Math.abs(p.x-s.x)<s.w/2-10&&Math.abs(p.y-s.y)<s.h/2-8;}
 function stationCutaway(d,player){
@@ -491,10 +504,17 @@ export function stationDeckAt(d,x,y){
  return Math.max(wildLandsBridgeDeck(d,x,y),stationHardscapeHeightAt(d,x,y));
 }
 const stationCollisionBounds=new WeakMap();
+const stationPasses=new WeakMap();
+export function withStationQueries(d,fn){
+ const prev=stationPasses.get(d);
+ stationPasses.set(d,railwayStations(d).map(world=>({world,h:stationAssetHouse(world,stationHouse(world))})));
+ try{return fn();}finally{if(prev)stationPasses.set(d,prev);else stationPasses.delete(d);}
+}
 export function stationBlocked(d,x,y,r=7,elevation=0){
  if(d._stationContext){const p=stationPoint(d,{x,y});x=p.x;y=p.y;}
- for(const world of railwayStations(d)){
-  const s=world.station,h=stationAssetHouse(world,stationHouse(world));
+ for(const item of stationPasses.get(d)||railwayStations(d)){
+  const world=item.world||item;
+  const s=world.station,h=item.h||stationAssetHouse(world,stationHouse(world));
   const nearBooth=s.platformOnly||Math.abs(x-s.x)<s.w/2+180+r&&Math.abs(y-s.y)<s.h/2+180+r;
   if(elevation<58&&nearBooth&&
    sectionBlocked(stationTicketBooth(world,h).footprint,x,y,r))return true;
@@ -602,20 +622,25 @@ export function stationSubjects(d,time,cats,bounds=null){
  });
 }
 
+// Only entrance position and riding status influence cutaways. Avoid copying
+// inventory, combat and interaction state once per piece of station decor.
+function cutawayPoint(world,{x,y,trainRide}){
+ return stationPoint(world,{x,y,trainRide},true);
+}
 export function drawStationSubject(c,d,o,time,renderer,players,game={}){
  const world=o.stationWorld||d;
  if(o.junctionMarker){drawJunctionPlatformMarker(c,o);return;}
  if(o.junctionShelter){drawJunctionShelter(c,o);return;}
  if(o.stationTicketBooth){
   const booth=o.stationTicketBooth;
-  if(!booth.inside||players.some(p=>stationCutaway(world,stationPoint(world,p,true))))drawStationTicketBooth(c,booth,time,renderer);
+  if(!booth.inside||players.some(p=>stationCutaway(world,cutawayPoint(world,p))))drawStationTicketBooth(c,booth,time,renderer);
   return;
  }
  if(o.stationAsset) {
   const b=o.stationAsset;
   if(b.destroyed)return;
   if(b.kind==='wall_clock'){
-   if(!players.some(p=>stationCutaway(world,stationPoint(world,p,true))))return;
+   if(!players.some(p=>stationCutaway(world,cutawayPoint(world,p))))return;
    const x=b.x+b.w/2,y=b.y+b.h/2;
    if(!b.clockWallId){drawPostClock(c,x,b.y+b.h);return;}
    const wall=stationAssetHouse(world,stationHouse(world)).walls.find(w=>w.id===b.clockWallId);
@@ -633,7 +658,7 @@ export function drawStationSubject(c,d,o,time,renderer,players,game={}){
   const animated=decor&&(STATION_FLAVOR.find(f=>f.kind===decor)?.animated||decor==='brazier'||decor==='steam_vent');
   const frame=animated?Math.floor(time*8):decor==='lantern'?Number(spriteStackPropReady(decor)):0;
   const wall=['window','wall','fence'].includes(b.kind);
-  const inside=wall&&players.some(p=>stationCutaway(world,stationPoint(world,p,true)));
+  const inside=wall&&players.some(p=>stationCutaway(world,cutawayPoint(world,p)));
   drawBreakable(c,game,b,(pen,asset)=>{
    if(asset.stationDecor) {
     stationCanvas(pen,world,()=>baseDrawStationSubject(pen,world,asset.stationDecor,time,renderer,players));
@@ -657,7 +682,8 @@ export function drawStationSubject(c,d,o,time,renderer,players,game={}){
   baseDrawStationSubject(c,world,p,time,renderer,players);
   return;
  }
- stationCanvas(c,world,()=>baseDrawStationSubject(c,world,local,time,renderer,players.map(p=>stationPoint(world,p,true))));
+ const observers=local.stationBuilding||local.stationBackwall?players.map(p=>cutawayPoint(world,p)):players;
+ stationCanvas(c,world,()=>baseDrawStationSubject(c,world,local,time,renderer,observers));
 }
 
 export {platformSamples as stationPlatformSamples};

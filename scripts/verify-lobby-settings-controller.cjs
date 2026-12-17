@@ -73,7 +73,7 @@ app.whenReady().then(async () => {
         assert(dialog.open && dialog.dataset.ownerDevice === 'pad:' + owner, 'Settings records opening owner ' + owner);
         assert(dialog.dataset.controllerFamily === family, 'Settings detects ' + family + ' family');
         const panels = [...dialog.querySelectorAll('[data-settings-panel]')].filter(panel => panel.getClientRects().length);
-        assert(panels.length === 1 && panels[0].dataset.settingsPanel === 'display', 'Only the Display panel is rendered on opening');
+        assert(panels.length === 1 && panels[0].dataset.settingsPanel === (dialog.dataset.pauseMenu?'camp':'interface'), 'Only the correct initial panel is rendered');
         assert(dialog.contains(document.activeElement) && document.activeElement.getClientRects().length, 'Opening focuses a rendered settings control');
       };
 
@@ -109,12 +109,12 @@ app.whenReady().then(async () => {
       const opening = step(); verifyOpen(0, 'xbox');
       assert(ctx.game.players.length === 0 && Object.keys(opening['pad:0']).length === 0, 'Home Start plus face/direction input does not join or leak actions');
       for (let frame = 0; frame < 12; frame++) step();
-      assert(dialog.open && selectedTab() === 'display', 'Holding Start with face/shoulder/stick input does not activate settings controls');
+      assert(dialog.open && selectedTab() === 'interface', 'Holding Start with face/shoulder/stick input does not activate settings controls');
       release();
       $('close-settings').focus(); const outsiderFocus = document.activeElement;
       press(1, 0, 1, 5, 9, 13);
-      assert(dialog.open && document.activeElement === outsiderFocus && selectedTab() === 'display', 'Non-owner cannot accept, back, toggle, change tabs or move focus');
-      press(0, 5); press(0, 5);
+      assert(dialog.open && document.activeElement === outsiderFocus && selectedTab() === 'interface', 'Non-owner cannot accept, back, toggle, change tabs or move focus');
+      press(0, 4);
       assert(selectedTab() === 'controls', 'Opening owner can navigate settings tabs');
       const mappingText = $('player-mappings').textContent;
       assert(mappingText.includes('Xbox / Xbox 360') && mappingText.includes('Nintendo Switch') && mappingText.includes('+ · 9'), 'Rendered controller cards contain detected Xbox/Switch labels');
@@ -125,15 +125,15 @@ app.whenReady().then(async () => {
       release(); press(1, 9); verifyOpen(1, 'switch');
       press(0, 9, 1, 5);
       assert(dialog.open && dialog.dataset.ownerDevice === 'pad:1', 'Switch opener retains ownership against Xbox input');
-      const switchSoundTab = dialog.querySelector('[data-settings-tab="sound"]');
+      const switchSoundTab = dialog.querySelector('[data-settings-tab="audio"]');
       switchSoundTab.focus(); press(1, 0);
-      assert(dialog.open && selectedTab()==='sound','Switch bottom-face B confirms in Settings as it does in the lobby');
+      assert(dialog.open && selectedTab()==='audio','Switch bottom-face B confirms in Settings as it does in the lobby');
       press(1, 1);
       assert(!dialog.open, 'Switch opener can close settings with its back button');
       $('settings-button').click();
       assert(dialog.dataset.ownerDevice === 'keyboard', 'Mouse/keyboard opening has explicit keyboard ownership');
       press(0, 9, 1, 5);
-      assert(dialog.open && selectedTab() === 'display', 'A controller cannot take over keyboard-owned settings');
+      assert(dialog.open && selectedTab() === 'interface', 'A controller cannot take over keyboard-owned settings');
       $('close-settings').click(); release();
 
       ctx.newLobby();
@@ -162,7 +162,7 @@ app.whenReady().then(async () => {
       assert(ctx.paused && $('pause-dialog').open, 'Holding right menu does not resume lobby');
       release(); verifyOpen(0,'xbox');
       press(1,9,1,5,13); assert(dialog.open && q.ui===otherUI,'Second controller cannot disturb lobby pause settings');
-      press(0,5); assert(selectedTab()==='sound','Pause settings owner can change tabs');
+      press(0,5); assert(selectedTab()==='interface','Pause settings owner can change tabs');
       press(0,9); assert(!dialog.open && !ctx.paused && !$('pause-dialog').open,'Fresh Start resumes the lobby from Camp');
       assert(ctx.playableLobby.state.members.get(p.id).panel===panelBefore && q.ui===otherUI,'Resume preserves both lobby panels');
       q.ui=null;p.ready=q.ready=true;ctx.playableLobby.close(p);ctx.playableLobby.close(q);ctx.playableLobby.state.countdown=.025;
@@ -205,7 +205,7 @@ app.whenReady().then(async () => {
       await settle(true); step(); verifyOpen(0, 'xbox');
       assert(ctx.game.players.length === 1 && requests.length === 1, 'Delayed claim opens settings once and never schedules a lobby join');
       for (let frame = 0; frame < 12; frame++) step();
-      assert(dialog.open && selectedTab() === 'display', 'Held input stays consumed after a delayed desktop claim');
+      assert(dialog.open && selectedTab() === 'interface', 'Held input stays consumed after a delayed desktop claim');
       release(); press(0, 9);
       pads[0].id = 'Xbox Wireless Controller QA pending-upgrade'; ctx.previousPads.clear();
       set(0, 0); step(); neutral(); step(); set(0, 9); step();
@@ -227,13 +227,13 @@ app.whenReady().then(async () => {
       delete window.desktop; delete document.hasFocus;
       press(1, 9); verifyOpen(1, 'switch');
       press(1, 5); press(1, 5);
-      dialog.querySelector('[data-settings-tab="sound"]').click();
+      dialog.querySelector('[data-settings-tab="audio"]').click();
       const volume=$('music-volume');volume.focus();const oldVolume=Number(volume.value);
       press(1,15);assert(Number(volume.value)>oldVolume,'Controller Right raises the focused real volume slider');
       press(1,14);assert(Math.abs(Number(volume.value)-oldVolume)<.001,'Controller Left lowers the focused real volume slider');
       press(1,13);assert(document.activeElement===dialog.querySelector('.music-picker>summary'),'Controller Down skips slider arrow buttons and reaches the next setting');
       dialog.querySelector('[data-settings-tab="controls"]').click();
-      const invert=$('invert-aim-y');invert.focus();press(1,15);
+      $('camp-sensitivity').open=true;const invert=$('invert-aim-y');invert.focus();press(1,15);
       assert(invert.checked&&JSON.parse(localStorage.getItem('wildbound-camp-input')).invertY,'Controller Right enables and persists an input toggle');
       press(1,14);assert(!invert.checked,'Controller Left disables the input toggle');
       return { checks, passed: checks.length, synthetic: true, physicalControllersTested: false };
@@ -303,7 +303,7 @@ app.whenReady().then(async () => {
       fs.writeFileSync(path.join(output, `settings-${width}x${height}.png`), (await win.webContents.capturePage()).toPNG());
     }
     win.setContentSize(1280, 850);
-    for (const tab of ['display', 'sound', 'controls']) {
+    for (const tab of ['interface', 'graphics', 'audio', 'controls']) {
       const panel = await run(`(()=>{
         const dialog = document.getElementById('settings-dialog');
         dialog.querySelector('[data-settings-tab="${tab}"]').click();

@@ -61,6 +61,9 @@ function closestPoint(x,y,paths){
  return near;
 }
 const spurs=[];
+// Continue from the east bridge landing around the beacon to the garden seat.
+spurs.push(roundLane(roundLane(worldLine([[816,434],[815,454],[821,461],[832,462],[853,462],[871,464]]))));
+spurs.push(worldLine([[854,452],[854,462]]));
 for(const s of BRINEBELL_SITES.filter(s=>!['beacon','ferry','marsh','croft'].includes(s.key))){
  const start={x:s.x,y:s.y+4},q=closestPoint(s.x,s.y+22,worldRoads);
  spurs.push([start,{x:s.x,y:Math.max(start.y,q.y)},q]);
@@ -98,7 +101,8 @@ export const eastShore=eastBank.slice(2);
 const waterEdges=[shoreline,beaconIslet,eastShore];
 export const COTTAGE_JETTY=[-26,608,14,41];
 const jetty=rect(COTTAGE_JETTY);
-const decks=[[187,481,42,82],[416,483,53,92],[740,417,72,27],[819,116,79,39]].map(rect);
+// Keep the dry crossing under the arch so the brook meets its south face.
+const decks=[[187,481,42,82],[416,483,53,92],[740,417,72,27],[819,116,79,24]].map(rect);
 const waterGrid=new Int8Array(480*320);
 const shelfDepth=new Uint8Array(waterGrid.length);
 export function harborDepth(x,y){
@@ -123,11 +127,18 @@ for(let y=0;y<320;y++)for(let x=0;x<480;x++){
  if(!dry)shelfDepth[y*480+x]=Math.max(1,Math.min(255,Math.round(Math.sqrt(distance))));
  waterGrid[y*480+x]=dry?2:distance<85*85?1:0;
 }
-export function brinebellSurface(x,y){
- if(x<14100||x>18400||y<fieldLand.y||y>frame.y+frame.h+25){
-  for(const d of BRINEBELL_DOCKS.slice(1)){if(distance2(x,y,d,{x:d.pierX,y:d.pierY})<23**2)return 'grass';}
-  return null;
+export function outlyingPierAt(x,y,pad=0){
+ const r=23+pad;
+ for(let i=1;i<BRINEBELL_DOCKS.length;i++){
+  const d=BRINEBELL_DOCKS[i];
+  if(y<Math.min(d.y,d.pierY)-r||y>Math.max(d.y,d.pierY)+r||
+     x<Math.min(d.x,d.pierX)-r||x>Math.max(d.x,d.pierX)+r)continue;
+  if(distance2(x,y,d,{x:d.pierX,y:d.pierY})<r*r)return true;
  }
+ return false;
+}
+export function brinebellSurface(x,y){
+ if(x<14100||x>18400||y<fieldLand.y||y>frame.y+frame.h+25)return outlyingPierAt(x,y)?'grass':null;
  if(inRect(fieldLand,x,y)||inRect(marshLand,x,y)||inRect(jetty,x,y))return 'grass';
  const islandMargin=Math.hypot((x-island.x)*.8,y-island.y);
  if(islandMargin<134)return 'grass';if(islandMargin<166)return 'shallow';
@@ -232,7 +243,7 @@ export function brinebellBuildings(design){
  const hall=houses.find(h=>h.key==='hall'),cart=surveyPoint(486,215);
  Object.assign(hall.furniture.find(f=>f.brinebellPart==='handcart'),
   {x:cart.x-37,y:cart.y-10,w:74,h:21,artLift:37});
- for(const [i,[u,v]] of [[447,183],[526,183],[194,307],[550,300],[72,350],[592,418],[318,118],[726,149],[786,310],[916,186],[-42,36]].entries()){
+ for(const [i,[u,v]] of [[447,183],[526,183],[194,307],[550,300],[72,350],[592,418],[318,118],[726,149],[786,310],[916,186],[-10,36]].entries()){
   const p=surveyPoint(u,v);
   if(!brinebellPlacementClear(p.x,p.y,10)||houses.some(h=>Math.abs(h.x-p.x)<40&&Math.abs(h.y-p.y)<85||
      h.furniture.some(f=>!f.brinebellHouse&&inRect(f,p.x,p.y,10))))continue;
@@ -282,7 +293,7 @@ export function brinebellBuildings(design){
    referenceId:'brinebell-detail-018'});
  }
  // Pocket gardens belong to their nearest home so Live Edit can move each planting.
- const pocketSeeds=[[55,202],[77,268],[100,187],[169,214],[184,287],[235,188],[291,173],[363,169],[503,189],[540,208],[571,178],[677,178],[680,238],[743,188],[594,307],[619,305],[741,310],[446,335],[224,337],[822,363],[44,362],[320,36],[545,45],[755,79],[204,199],[211,261],[92,183],[316,87],[540,53],[779,24],[593,230],[719,187],[74,351],[93,403],[739,382],[722,420],[592,407],[956,63],[940,93],[574,178],[31,148],[44,71],[135,46],[68,298],[198,307],[808,75],[91,371],[28,341],[561,307],[791,314],[-70,42],[47,36],[845,12],[880,78],[932,187],[913,203]];
+ const pocketSeeds=[[55,202],[77,268],[100,187],[169,214],[184,287],[235,188],[291,173],[363,169],[503,189],[540,208],[564,109],[677,178],[680,238],[743,188],[594,307],[619,305],[741,310],[446,335],[224,337],[822,363],[44,362],[320,36],[545,45],[755,79],[204,199],[211,261],[92,183],[316,87],[540,53],[779,24],[593,230],[719,187],[74,351],[93,403],[739,382],[722,420],[592,407],[956,63],[940,93],[574,91],[31,148],[44,71],[135,46],[68,298],[198,307],[808,75],[91,371],[28,341],[561,307],[791,314],[-70,42],[47,36],[845,12],[880,78],[932,187],[913,203]];
  const placed=[];
  for(const [i,[u,v]] of pocketSeeds.entries()){
   for(let j=0;j<3;j++){
@@ -299,6 +310,8 @@ export function brinebellBuildings(design){
  cache.set(design,houses);return houses;
 }
 export function brinebellPlacementClear(x,y,radius=14,design=null){
+ // The railway curves through the western verge before the croft.
+ if(y>-5100&&y<-4550&&Math.abs(x-(14936+.24*(y+4864)))<52+radius)return false;
  if(!brinebellClearing(x,y))return true;
  if(brinebellSurface(x,y)!=='grass'||brinebellRoadDistance(x,y)<=radius+24)return false;
  const floors=design?brinebellBuildings(design).flatMap(h=>h.floors):BRINEBELL_SITES.map(s=>s.base);

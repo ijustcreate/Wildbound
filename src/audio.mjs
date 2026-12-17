@@ -214,9 +214,12 @@ export class GameAudio {
   if(active&&this.enabled&&this.settings.master&&this.settings.sfx)for(const v of game.house?.vehicles||[])if(v.engineOn&&!v.submerging&&Math.abs(v.sink||0)<.8){
    live.add(v);let loop=this.engineLoops.get(v);
    if(!loop){const ctx=this.ctx,low=ctx.createOscillator(),high=ctx.createOscillator(),filter=ctx.createBiquadFilter(),gain=ctx.createGain(),pan=ctx.createStereoPanner();low.type='sawtooth';high.type='triangle';filter.type='lowpass';low.connect(filter);high.connect(filter);filter.connect(gain);gain.connect(pan);pan.connect(this.buses.sfx);low.start();high.start();gain.gain.value=0;loop={low,high,filter,gain,pan};this.engineLoops.set(v,loop);}
-   const speed=Math.min(1,Math.abs(v.speed||0)/(v.maxSpeed||280)),throttle=Math.max(0,Math.min(1,v.throttle||0)),rpm=48+speed*82+throttle*48,t=this.ctx.currentTime;
+   const speed=Math.min(1,Math.abs(v.speed||0)/(v.maxSpeed||280)),throttle=Math.max(0,Math.min(1,v.throttle||0)),t=this.ctx.currentTime;
+   const idle=(1-speed)*(1-throttle),heavy=v.kind==='rv'||v.iceCream||v.kind?.startsWith('pickup');
+   const pulse=Math.sin(t*31)+.45*Math.sin(t*14);
+   const rpm=(heavy?38:47)+idle*pulse*1.7+speed*82+throttle*48;
    loop.low.frequency.setTargetAtTime(rpm,t,.12);loop.high.frequency.setTargetAtTime(rpm*2.03,t,.12);loop.filter.frequency.setTargetAtTime(240+speed*650+throttle*520,t,.15);
-   const pos=this.spatial({distance:560},v);loop.pan.pan.setTargetAtTime(pos.pan,t,.2);loop.gain.gain.setTargetAtTime((.014+speed*.022+throttle*.015)*pos.attenuation,t,.18);
+   const pos=this.spatial({distance:560},v);loop.pan.pan.setTargetAtTime(pos.pan,t,.2);loop.gain.gain.setTargetAtTime((.016+idle*pulse*.003+speed*.022+throttle*.015)*pos.attenuation,t,.18);
   }
   for(const [v,l]of this.engineLoops)if(!live.has(v)){const t=this.ctx.currentTime;l.gain.gain.setTargetAtTime(0,t,.08);try{l.low.stop(t+.4);l.high.stop(t+.4);}catch{}setTimeout(()=>{l.low.disconnect();l.high.disconnect();l.filter.disconnect();l.gain.disconnect();l.pan.disconnect();},500);this.engineLoops.delete(v);}
  }

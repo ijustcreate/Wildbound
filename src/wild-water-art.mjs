@@ -1,4 +1,6 @@
-import {shoreStrip,fillStrips,washColors,oceanWashPaths} from './ocean-wash.mjs';
+import {beats} from './pixel-beats.mjs';
+import {fillStrips,washColors,oceanWashPaths} from './ocean-wash.mjs';
+import {bankRibbon,prepareBankRun,paintBankRun,touchesBlock,bankViewport} from './rendering/railway/bank-geometry.mjs';
 import {brinebellAt,harborDepth} from './brinebell-layout.mjs';
 import {drawWaterSurface} from './water-surface.mjs';
 import {EAST_WOODLAND_LAKE_BOUNDS,eastWoodlandLakeDepth,wildLandsCoastDistance,wildLandsOpenOcean,wildLandsRiverDistance} from './wild-lands-geography.mjs';
@@ -34,6 +36,9 @@ const freshwaterBankPaths=new WeakMap();
 let causticTexture;
 
 export function wildOceanAt(x,y){
+ // The saltwater shelf on the west of Greyhaven overlaps the old
+ // mainland outline. Follow the inlet down to the woodland boundary.
+ if(x>15200&&x<15650&&y>3420&&y<4450&&tideglassEdge(x,y)<0)return true;
  // The rendered edge has up to nine pixels of coastal scalloping.
  return brinebellAt(x,y)||wildLandsOpenOcean(x,y)&&!tideglassLagoonAt(x,y,10);
 }
@@ -60,7 +65,11 @@ export function brackishWaterBands(x,y,mask){
   const amount=Math.round(estuarySalinity(col+1,row+1,river)*32);
   (bands[amount]??=new Path2D()).rect(col,row,2,2);
   if(!mask.shallowRuns.some(([u,v,w,h])=>col>=u&&row>=v&&col<u+w&&row<v+h))continue;
-  if(wildOceanAt(col+1,row+1)&&river>164+Math.min(51,wildLandsCoastDistance(col,row)*.48)+5*Math.sin(row*.12)+3*Math.cos(col*.17))wetBanks.rect(col,row,2,2);
+  const shoreDistance=wildLandsCoastDistance(col,row);
+  // Continue the facing shore's surf across the outer brackish tiles.
+  const channel=col>15000&&row>2600&&row<3300;
+  const opposite=channel?soften((shoreDistance-90)/82):0;
+  if(wildOceanAt(col+1,row+1)&&river>(1-opposite)*(164+Math.min(51,shoreDistance*.48)+5*Math.sin(row*.12)+3*Math.cos(col*.17)))wetBanks.rect(col,row,2,2);
 
  }
  return {bands,wetBanks,oceanShore:mask.shore.filter(([x,y])=>wildOceanAt(x,y)),
@@ -75,6 +84,13 @@ function coastalDepth(x,y){
  const greywake=greywakeShoreDepth(x,y);
  if(greywake!==null)return greywake;
  const eastern=-tideglassEdge(x,y);
+ // Where the opposing shallows cover the mainland, the old coast
+ // line runs down the middle of the water. Fade out its sand band.
+ if(x>15200&&x<15650&&y>3420&&y<4450&&eastern>=0){
+  const west=wildLandsCoastDistance(x,y)/110;
+  const reach=soften((y-3450)/270)*soften((4450-y)/180);
+  return Math.min(west+reach,eastern/90);
+ }
  const river=wildLandsRiverDistance(x,y);
  const coast=Math.hypot(wildLandsCoastDistance(x,y),Math.max(0,219-river)*2.03)/110;
  return eastern>=-24?Math.min(coast,eastern/90):coast;
@@ -248,7 +264,7 @@ function drawOceanWash(c,tiles,time){
  const points=oceanContour(c,tiles);
  // Match freshwater timing. A new set of visible tiles replaces the contour
  // and its paths together, even within the same animation frame.
- const frame=Math.floor(time*12),contour=oceanContours.get(c);
+ const frame=Math.floor(time*beats.water+1e-8),contour=oceanContours.get(c);
  if(contour.frame!==frame||contour.ready?.frame===frame){
   if(contour.raster===undefined)contour.raster=washRaster(points);
   const ready=contour.ready;
@@ -264,7 +280,7 @@ function drawOceanWash(c,tiles,time){
    contour.bitmap=null;
    contour.ready?.bitmap.close();
    contour.ready=null;
-   contour.paths=oceanWashPaths(points,frame/12);
+   contour.paths=oceanWashPaths(points,frame/beats.water);
    contour.local=(contour.local||0)+1;
    contour.paintedFrame=frame;
    if(contour.raster){
@@ -328,15 +344,7 @@ function buildBankTile(samples){
   bankRibbon(paths[2],run,.6,7+slope*2);
   bankRibbon(paths[3],run,-.9,2.4);
  }
- return {paths,runs};
-}
-function bankRibbon(path,{a,b},from,to){
- const point=(p,end,offset,line)=>{
-  const [x,y,nx,ny]=p,cap=end*1.9;
-  const px=Math.round(x+nx*offset-ny*cap),py=Math.round(y+ny*offset+nx*cap);
-  if(line)path.lineTo(px,py);else path.moveTo(px,py);
- };
- point(a,-1,from,false);point(a,-1,to,true);point(b,1,to,true);point(b,1,from,true);path.closePath();
+ return {paths,runs:runs.map(prepareBankRun)};
 }
 const BANK_BLOCK=128;
 const bankBlocks=new WeakMap();
@@ -367,7 +375,8 @@ function freshwaterBankGeometry(c,tiles){
    for(const shore of source.tiles){
     let tile=bankTiles.get(shore);
     if(!tile){tile=buildBankTile(shore);bankTiles.set(shore,tile);}
-    tile.paths.forEach((path,i)=>paths[i].addPath(path));runs.push(...tile.runs);
+    tile.paths.forEach((path,i)=>paths[i].addPath(path));
+    for(const run of tile.runs)if(touchesBlock(run,source.x,source.y,BANK_BLOCK))runs.push(run);
    }
    const canvas=document.createElement('canvas');canvas.width=canvas.height=BANK_BLOCK;
    const pen=canvas.getContext('2d');pen.translate(-source.x,-source.y);
@@ -376,20 +385,18 @@ function freshwaterBankGeometry(c,tiles){
   rasters.delete(key);rasters.set(key,block);blocks.push(block);
  }
  while(rasters.size>64)rasters.delete(rasters.keys().next().value);
- // Retain only the last pane's block list. Other panes reuse the bounded rasters.
+ // Never keep additional block canvases alive through an old camera list.
  views.length=0;views.push({tiles,blocks});return blocks;
 }
 function drawFreshwaterBanks(c,tiles,time){
- const frame=Math.floor(time*12),sampleTime=frame/12;
+ const frame=Math.floor(time*beats.water+1e-8),sampleTime=frame/beats.water;
  c.save();c.imageSmoothingEnabled=false;
+ const view=bankViewport(c);
  for(const block of freshwaterBankGeometry(c,tiles)){
+  if(view&&!touchesBlock(view,block.x,block.y,BANK_BLOCK))continue;
   if(block.frame!==frame){
    const rim=new Path2D(),ripples=new Path2D();
-   for(const run of block.runs){
-    const [x,y,nx,ny]=run.a,slip=Math.round(Math.sin(sampleTime*1.8+x*.161-y*.13));
-    bankRibbon(rim,run,.8+slip,2+slip);
-    if(run.bend&&Math.sin(sampleTime*1.35+x*.14+y*.091)>.31)shoreStrip(ripples,x,y,nx,ny,5+slip,6+slip);
-   }
+   for(const run of block.runs)paintBankRun(rim,ripples,run,sampleTime);
    block.pen.clearRect(block.x,block.y,BANK_BLOCK,BANK_BLOCK);
    fillStrips(block.pen,[...block.paths,rim,ripples],
     ['#b49a68d9','#8a945ec2','#344c372e','#415940a3','#eeebc5c1','#dde7bc7e']);
@@ -461,8 +468,6 @@ export function drawWildWater(c,g,area,{wet,ocean,inland,lake,lagoon,coastalShal
  if(lagoon){
   c.fillStyle=oceanTint;
   c.fill(lagoon);
-  drawWaterBottom(c,lagoon,MERMAID_LAGOON_BOUNDS,lagoonTone);
-  drawWaterGlints(c,area,lagoon,time,false);
  }
  if(coastalShallows){
   c.save();
@@ -470,6 +475,10 @@ export function drawWildWater(c,g,area,{wet,ocean,inland,lake,lagoon,coastalShal
   drawShelf(c,area,shelf);
   drawCoastalCaustics(c,area,time);
   c.restore();
+ }
+ if(lagoon){
+  drawWaterBottom(c,lagoon,MERMAID_LAGOON_BOUNDS,lagoonTone);
+  drawWaterGlints(c,area,lagoon,time,false);
  }
 
  if(!freshBanks.length&&!coastalBanks.length)return;

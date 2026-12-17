@@ -6,8 +6,8 @@ export const SALVAGE_SECONDS=1.25;
 export function salvageYield(type,metadata={}){
  if(type?.startsWith('starter_')&&ITEMS[type]?.slot)return [{type:'relic_dust',qty:1}];
  if(type?.startsWith('caught_')&&ITEMS[type])return [{type:'dark_essence',qty:1},{type:critterContainer(type,metadata),qty:1}];
- const item=ITEMS[type];if(!item||item.gmOnly||!(item.slot||item.relic))return [];
- const tier=item.rarity||'common',dust={common:1,rare:2,unique:4,legendary:8}[tier]||1;
+ const item=ITEMS[type];if(!item||item.rarity==='mythical'||item.gmOnly||!(item.slot||item.relic))return [];
+ const tier=item.rarity||'common',dust={common:1,uncommon:2,rare:3,unique:4,legendary:8}[tier]||1;
  const result=[{type:'relic_dust',qty:dust}];
  if(tier==='legendary')result.push({type:'legendary_essence',qty:1});
  else if(item.magic||item.relic||tier!=='common')result.push({type:'magic_essence',qty:tier==='unique'?2:1});
@@ -25,6 +25,7 @@ export function salvageReason(p){
 // Requires a fresh hold for each item. Changing selection or performing another
 // inventory action cancels the hold instead of destroying the next selected item.
 export function tickSalvage(g,p,held,dt,lootAnchor){
+ if(p.confirmSalvage&&(g.time>p.confirmSalvage.until||p.inventory[p.ui?.index]!==p.confirmSalvage.item))delete p.confirmSalvage;
  if(p.ui?.petCareSelected)held=false;
  if(tickPresentUnwrap(g,p,held,dt))return;
  if(!held){delete p.salvageHold;return;}
@@ -36,6 +37,11 @@ export function tickSalvage(g,p,held,dt,lootAnchor){
  if(!hold)hold=p.salvageHold={item,index:p.ui.index,type:item.type,qty:item.qty,elapsed:0};
  hold.elapsed+=Math.max(0,Math.min(.1,dt));
  if(hold.elapsed+1e-8<SALVAGE_SECONDS)return;
+ if(ITEMS[item.type].rarity==='legendary'&&p.confirmSalvage?.item!==item){
+  p.confirmSalvage={item,until:g.time+6};p.salvageHold={latched:true};
+  p.ui.notice='Legendary item. Release and hold again within 6 seconds to confirm.';return;
+ }
+ delete p.confirmSalvage;
  const drops=[...salvageYield(item.type,item),...(item.sockets||[]).map(type=>({type,qty:1}))];
  const anchor=lootAnchor?.(g,p);
  // Deliver atomically when only the backpack can keep the output with the player.

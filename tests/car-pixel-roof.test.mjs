@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {shadeCarPixels} from '../src/car-pixel-shader.mjs';
+import {carEnamel,shadeCarPixels} from '../src/car-pixel-shader.mjs';
 import {carRoofGeometry} from '../src/car-roof.mjs';
 import {carCabinWindows} from '../src/car-interior.mjs';
 import {carWheelArchPoints,carProject,CAR_BODY_CLEARANCE} from '../src/car-art.mjs';
@@ -38,4 +38,18 @@ test('roof crown spans the passenger cabin and wheel surrounds end on a curved s
   assert.ok(Math.hypot(points.at(-1).x-b.x,points.at(-1).y-b.y)<1e-7);
   for(let i=1;i<points.length-1;i++)assert.ok(points[i].y<points[0].y,'rounded opening rises from both sill ends');
  }
+});
+
+test('neighbor paint has distinct light, midtone and shaded panels while player paint stays native',()=>{
+ const colors=['#2a4438','#507565','#91a586'];
+ assert.deepEqual(colors.map(c=>carEnamel({id:'car'},c)),colors);
+ const paints=new Set();
+ for(let i=0;i<5;i++){
+  const v={id:'court-car-'+i,courtCar:true};
+  const ramp=colors.map(c=>carEnamel(v,c));
+  paints.add(ramp[1]);
+  const values=ramp.map(c=>c.match(/\d+/g).reduce((a,n)=>a+Number(n),0));
+  assert.ok(values[0]<values[1]&&values[1]<values[2]);
+ }
+ assert.equal(paints.size,5);
 });

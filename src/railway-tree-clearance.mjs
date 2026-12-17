@@ -1,7 +1,8 @@
 import {brinebellPlacementClear} from './brinebell-layout.mjs';
 import {nearestTrainTrack} from './train-track.mjs';
 import {realmTree} from './realm-layout.mjs';
-import {WILD_BRIDGES} from './wild-lands-geography.mjs';
+import {castleBeachCampClearing} from './wild-north-geography.mjs';
+import {WILD_BRIDGES,wildLandsRiverDistance} from './wild-lands-geography.mjs';
 
 export const isRailwayTree=prop=>/(^|_)(tree|palm)(_|$)/.test(prop.kind||'')||realmTree(prop);
 
@@ -12,6 +13,9 @@ export function railwayTreeClear(train,prop,destination=prop){
  const rootOffset=Number.isFinite(prop.rootY)?prop.rootY-prop.y:(prop.size||64)*(prop.kind==='palm'?.19:.35);
  const rootY=destination.y+rootOffset;
  const rootMargin=Math.min(30,size*.2);
+ if(castleBeachCampClearing(destination.x,rootY,rootMargin))return false;
+ // Garden layouts can extend beyond the dry homestead bank.
+ if(prop.id?.startsWith?.('homestead:')&&wildLandsRiverDistance(destination.x,rootY)<175+rootMargin)return false;
  if(!brinebellPlacementClear(destination.x,rootY,rootMargin,design))return false;
  // Leave a car-length of clear approach beyond the ends of each road bridge.
  if(WILD_BRIDGES.some(bridge=>{

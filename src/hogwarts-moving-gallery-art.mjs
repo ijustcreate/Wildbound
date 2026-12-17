@@ -165,12 +165,38 @@ function shape(c,points){
   c.closePath();
 }
 
+function loftStairwell(c,{x,y}){
+  // The return point is the top tread. Keep the opening below the player.
+  fill(c,'#38282a',x-28,y-3,56,48);
+  fill(c,LIP,x-26,y-2,52,45);
+  fill(c,ABYSS,x-22,y,44,40);
+  const steps=['#a69277','#8e7b69','#736257','#574b46','#403943','#2a2834'];
+  steps.forEach((color,i)=>{
+    const left=x-21+i,top=y+i*6,width=42-i*2;
+    fill(c,color,left,top,width,4);
+    fill(c,i<3?'#c5ae8d':'#6e5e59',left,top,width,1);
+    fill(c,'#17162655',left,top,4,4);
+    fill(c,'#17162655',left+width-3,top,3,4);
+    fill(c,'#27202b66',left+(i%2?13:23),top,1,4);
+  });
+  for(const dx of [-26,22]){
+    fill(c,MORTAR,x+dx,y,4,41);
+    fill(c,STONE,x+dx+1,y,2,40);
+    for(const dy of [1,37]){
+      fill(c,MORTAR,x+dx-2,y+dy-2,8,6);
+      fill(c,LIP,x+dx-1,y+dy-1,6,3);
+      fill(c,'#e5c995',x+dx,y+dy-1,3,1);
+    }
+  }
+}
+
 function loftGround(c,map){
   fill(c,VOID,0,0,map.width,map.height);
   c.save();shape(c,map.floor);c.clip();c.translate(85,130);
   drawCastleMaterial(c,375,300,'oak');
-  drawCastleRunner(c,{x:80,y:125,w:212,h:113,kind:'arcaneRug'});
+  drawCastleRunner(c,{x:80,y:112,w:212,h:98,kind:'arcaneRug'});
   c.restore();
+  loftStairwell(c,map.ports[0]);
   c.save();shape(c,map.floor);c.strokeStyle='#433b40';c.lineWidth=14;c.stroke();
   c.strokeStyle='#77695e';c.lineWidth=8;c.stroke();c.strokeStyle='#b8a486';c.lineWidth=2;c.stroke();c.restore();
   stoneFace(c,94,425,349,23);
@@ -203,7 +229,8 @@ export function drawMovingGalleryGround(c,map,stairs,gTime){
   c.imageSmoothingEnabled=false;c.drawImage(backgrounds.get(map),0,0);
   for(const stair of stairs)drawFlight(c,stair);
   for(const port of map.ports){
-    for(const offset of [-35,35])torch(c,port.x+offset,port.y-10,gTime);
+    const torchY=port.y+(map.floor?22:-10);
+    for(const offset of [-35,35])torch(c,port.x+offset,torchY,gTime);
   }
   for(const [x,y] of map.floor?loftSconces:gallerySconces)torch(c,x,y,gTime);
 }
@@ -243,7 +270,7 @@ const inside=(view,left,top,right,bottom)=>!view||left<=view.right&&right>=view.
 function propsFor(map){
   if(fixtures.has(map))return fixtures.get(map);
   const subjects=[];
-  for(const port of map.ports)subjects.push({depth:port.y,clip:[port.x-46,port.y-72,port.x+46,port.y+10],paint:c=>arch(c,port.x,port.y)});
+  if(!map.floor)for(const port of map.ports)subjects.push({depth:port.y,clip:[port.x-46,port.y-72,port.x+46,port.y+10],paint:c=>arch(c,port.x,port.y)});
   if(map.floor){
     subjects.push({depth:186,clip:[179,116,360,225],paint:c=>drawCastleStack(c,269,196,bells,{squash:.82,lift:.94})});
     for(const table of [{x:101,y:235,w:32,h:24,kind:'shelves'},{x:411,y:276,w:30,h:23,kind:'crates'},{x:379,y:375,w:39,h:21,kind:'desk'}]){

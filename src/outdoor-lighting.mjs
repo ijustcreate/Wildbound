@@ -108,12 +108,13 @@ export function drawOutdoorSunShadows(c,game,props,actors,{strength=daylight(gam
    else addSilhouette(raster,v,dx,dy,step,bounds);
   }
  }
+ const caps=new Map();
  for(const actor of actors){
   if(game.players?.some(p=>p.id===actor.id)||groundLight(actor)||actor.hp<=0||actor.room||actor.carriedBy||actor.swimming||actor.underBridge||actor.trainRide||actor.trainDeck||actor.pirateRide||actor.vehicleId||underCover(actor))continue;
   const lift=actor.jumpHeight||0,pet=actor.kind&&actor.kind!=='player';
   const radius=actor.radius??(pet?7:6);
   const body={x:actor.x,y:actor.y,rx:radius*.84,ry:radius*.53,minZ:lift+2,maxZ:lift+(actor.height??(pet?19:30))};
-  addSilhouette(raster,body,dx,dy,step,bounds);
+  addSilhouette(raster,body,dx,dy,step,bounds,caps);
  }
  if(mask)mask.draw(c,strength);
  else {c.fillStyle=`rgba(15,30,44,${.25*strength})`;c.fill();}
@@ -128,7 +129,7 @@ function addCrownSilhouette(c,{x,y,rx,ry,minZ,maxZ},lobes,dx,dy,step,bounds){
  }
 }
 
-function addSilhouette(c,{x,y,rx,ry,minZ,maxZ,shape},dx,dy,step,bounds){
+function addSilhouette(c,{x,y,rx,ry,minZ,maxZ,shape},dx,dy,step,bounds,caps){
  const a=pixel(x+minZ*dx),b=pixel(y+minZ*dy),u=pixel(x+maxZ*dx),v=pixel(y+maxZ*dy);
  if(shape==='box'){
   const sx=dx<0?-rx:rx,sy=dy<0?-ry:ry;
@@ -137,6 +138,9 @@ function addSilhouette(c,{x,y,rx,ry,minZ,maxZ,shape},dx,dy,step,bounds){
   return;
  }
  const width=Math.max(2,pixel(rx)),depth=Math.max(2,pixel(ry));
+ const key=width+':'+depth;
+ const cached=caps?.get(key);
+ if(cached){addPixelShadowPolygon(c,cached.map(([x,y],i)=>[(i<5?a:u)+x,(i<5?b:v)+y]),step,bounds);return;}
  const back=Math.atan2(dy/depth,dx/width)+Math.PI/2;
  const points=[];
  for(let cap=0;cap<2;cap++)for(let i=0;i<=4;i++){
@@ -145,5 +149,6 @@ function addSilhouette(c,{x,y,rx,ry,minZ,maxZ,shape},dx,dy,step,bounds){
   const py=(cap?v:b)+pixel(Math.sin(angle)*depth);
   points.push([px,py]);
  }
+ caps?.set(key,points.map(([x,y],i)=>[x-(i<5?a:u),y-(i<5?b:v)]));
  addPixelShadowPolygon(c,points,step,bounds);
 }

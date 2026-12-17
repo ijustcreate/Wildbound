@@ -118,7 +118,7 @@ export function leaveQuidditchPitch(g){
 function matchFor(g){const t=g.trainTest;return t.quidditch??=createQuidditchMatch({players:g.players,seed:g.seed||1});}
 export function quidditchScenePrompt(g,p){
  if(!inQuidditch(g)||p.hp<=0||p.ui)return '';
- if(nearby(p,QUIDDITCH_BOARD,74))return 'READ THE QUIDDITCH BULLETIN BOARD';
+ if(nearby(p,QUIDDITCH_BOARD,74))return 'PITCH GAZETTE';
  if((p.jumpHeight||0)<52&&nearby(p,QUIDDITCH_RETURN,41))return 'PORTKEY TO DIAGON ALLEY';
  if(!p.broomMount&&nearby(p,QUIDDITCH_RACK,48))return 'BORROW A PRACTICE BROOM';
  const action=quidditchPrompt(matchFor(g),p,g.players);
@@ -167,12 +167,14 @@ function movePitchPlayer(g,p,input,dt,staggered){
  }
  const motion=g.playerDashMotion(p,input,dt,x/span,y/span);
  recoverPitchFooting(g,p);
- const speed=motion.speed*(staggered?.38:1);
+ const match=g.trainTest.quidditch,dazed=match.dazed?.[p.id]>match.time;
+ const speed=motion.speed*(staggered ? .38 : dazed ? .56 : 1);
  const stride=!p.broomMount&&!p.dashTime&&!p.dashRecovery?jumpMotion(p,motion.x,motion.y,speed,dt):null;
  const oldX=p.x,oldY=p.y;
  const moved=g.moveActor(p,stride?.dx??motion.x*speed*dt,stride?.dy??motion.y*speed*dt,!!p.broomMount);
+ p.pitchVX=dt?(p.x-oldX)/dt:0;p.pitchVY=dt?(p.y-oldY)/dt:0;
  p.moveSpeed=moved/Math.max(dt,.001);
- if(p.broomMount)addQuidditchFlight(p,Math.hypot(p.x-oldX,p.y-oldY));
+ if(p.broomMount)addQuidditchFlight(p,Math.hypot(p.x-oldX,p.y-oldY),match.phase==='playing');
 }
 
 export function tickQuidditchScene(g,dt,inputs){
@@ -222,10 +224,10 @@ export function tickQuidditchScene(g,dt,inputs){
   if(!inQuidditch(g))return true;
   if(grounded)g.tickAutomaticLoot?.(p);
  }
- advanceQuidditchMatch(match,dt,g.players);
+ advanceQuidditchMatch(match,dt,g.players,p=>land(g,p));
  for(const event of match.events)if(event.id>=firstEvent){
   const sounds={open:'door',throw:'swing','quaffle-caught':'pickup','quaffle-stolen':'pickup','quaffle-knocked-loose':'hit',
-   'bludger-swatted':'hit',goal:'confirm',stagger:'hit','snitch-caught':'magic','snitch-stolen':'magic',finish:'win'};
+   'bludger-swatted':'hit',goal:'confirm',impact:'hit',stagger:'hit','snitch-caught':'magic','snitch-stolen':'magic',finish:'win'};
   recordQuidditchEvent(g,match,event);
   if(sounds[event.type])g.onSound?.(sounds[event.type],event);
   if(event.type==='finish'){

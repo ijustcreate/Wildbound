@@ -1,0 +1,18 @@
+# Maple Court vehicles and streets
+
+Wildbound_worlds at 42689d83 plus existing and new uncommitted edits. Source Electron only. Run npm start from the repository for normal-profile play. No package, launcher change, commit, profile migration or web publication.
+
+The builder previously offered a sedan only. New vehicle choices and four new street vehicles use the existing chassis, wheel and lighting pipeline. They park on the north park road east of the crosswalk. Interact from the cab, or approach the tailgate or RV rear door for independent rear movement. The pickup also accepts jump landings. Rear riders retain local coordinates through steering. The RV has a furnished rear cutaway, gentle suspension and world-space exhaust. The silver coupe is cosmetic, with no time travel.
+
+No suitable reviewed pickup was found in the Desktop reference library. The attached sedan strip and neighborhood-stories/source/fleet.png established scale. ImageGen studies exec-b1748b75, exec-fd29b35d and exec-65ba2fe5 informed ribbed beds, paired vents, cyan wiring, coach stripes and the sleeping loft. These are original projected pixel panels in vehicle-coach.mjs, with continuous headings. First review found tree occlusion, a crosswalk overlap and a roof seam. Moved parking to the other curb and joined the cab roof. Further review added depth to cabinets and bed rails, separated the coupe hood, reactor and vent clusters and expanded the sheet margins.
+
+The scheduled ice cream truck formerly used fixed shop coordinates and a one-coin cone. At service its empty cab can be driven. Taking the wheel retains that truck in the neighborhood instead of resuming its scripted route. Rear steps open a local shop with a free five-flavor Fortescue ledger. Resident replies and Maisie use world speech. Meadow blades use the Wilds renderer and the lawn mask, with the old cover fallback. Fog and dashes mark the four collision limits.
+
+83 focused Node tests passed. One earlier resident test exposed a missing session guard, now fixed. Muted isolated scripts/verify-maple-fleet.cjs covers 37 checks and scripts/verify-neighborhood-stories.cjs covers 32. See test-output/maple-fleet/source and test-output/neighborhood-stories/source. Scripted co-op, clock skips and offline engine waveform only. Hardware pads, audible mix and a full real-time route were not tested.
+
+## Concept matching revision
+
+BUG-00475 through BUG-00478. User references 3c607969 (truck), f06487b7 (coupe), 3b6c79ac (curtains), 642d2dae (motorhome), 933be5de and 0bf4741c (before). No matching reviewed truck in the Desktop library. The sedan chassis made the bodywork thin and windows looked open. Retained native camera, existing footprint, contact points and deck height. New coach-pixels.mjs rasterizes the vehicle-coach.mjs panels at native pixel centres with depth testing, cool outlines, a charcoal or brick red pickup ramp, stainless coupe and ivory motorhome. The full-size coach remains the playable camper.
+
+First native review found reversed front lettering, flat glass and excessive contrast in hubs. Corrected sign orientation, glass and wheel shading. Subsequent review led to adjusted occupant visibility, shadow beneath the cab, intake hardware, sloped bonnets and improved mirror attachment. Gameplay and the parked sheet share the same renderer. The high game camera shows more roof than the side concepts. Temporary captures in test-output/maple-fleet include before-concepts.png, source/sheet.png and source/occupied.png. Focused car, vehicle and Maple fleet suite passed 23 checks. Muted native fleet survey passed 37 checks, including two-player scripted movement. No physical controllers or performance benchmarking. Same source-only handoff.
+

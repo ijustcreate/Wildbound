@@ -109,7 +109,11 @@ test("Enemy equipment drops retain item identity and source for the pickup promp
   const g = new Game(() => 0.01);
   g.addPlayer("keyboard", "Scout");
   g.start();
-  g.enemyLoot({ id: 100, kind: "skeleton", x: 500, y: 500 });
+  // Skip the ordinary equipment roll, then hit the spare sword fallback.
+  let seed=12;
+  g.random=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296);
+  for(let i=0;i<500&&!g.loot.some(l=>l.source==='Skeleton drop');i++)
+    g.enemyLoot({ id: 100+i, kind: "skeleton", x: 500, y: 500 });
   const sword = g.loot.find((l) => l.type === "sword" && l.source === "Skeleton drop");
   assert.equal(sword.source, "Skeleton drop");
   assert.equal(sword.qty, 1);

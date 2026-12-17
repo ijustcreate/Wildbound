@@ -11,7 +11,7 @@ const create=()=>{const m=new TvWildbound([{id:'one',name:'Lumen',equipment:{},i
 const ticks=(m,n,commands={})=>{for(let i=0;i<n;i++)m.step(1/60,commands);};
 
 test('ten additional Wildbound enemies form five bounded four-species encounter themes',()=>{
- assert.equal(Object.keys(TV_NEW_ENEMIES).length,10);assert.equal(new Set(ARENA_ENEMIES).size,14);
+ assert.equal(Object.keys(TV_NEW_ENEMIES).length,10);assert.equal(new Set(ARENA_ENEMIES).size,16);
  const introduced=new Set();for(let cleared=2;cleared<7;cleared++){const theme=arenaRosterTheme(cleared);assert.equal(theme.roster.length,4);theme.roster.forEach(k=>introduced.add(k));const {m}=create();m.roundsCleared=cleared;m.queueWave();assert.ok(m.waveQueue.every(q=>theme.roster.includes(q.kind)));}
  assert.ok(Object.keys(TV_NEW_ENEMIES).every(k=>introduced.has(k)));assert.equal(TV_ENEMY_THEMES.length,5);
 });

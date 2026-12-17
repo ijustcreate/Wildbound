@@ -14,6 +14,11 @@ function fieldEdge(field,x,y,padX=0,padY=padX){
 }
 
 const fields=[...WILD_WHEAT_FIELDS,...REED_SHARK_HABITATS];
+// Wild lavender grows among ordinary meadow blades, including in the gaps.
+const bareBeds=fields.filter(field=>!field.room&&field.crop!=='lavender');
+export function bareCropBedAt(x,y){
+ return bareBeds.some(field=>fieldEdge(field,x,y)<1);
+}
 export function wildWheatFieldAt(x,y,padX=0,padY=padX){
  return fields.some(field=>(field.crop??'wheat')==='wheat'&&fieldEdge(field,x,y,padX,padY)<1);
 }
@@ -51,8 +56,8 @@ function wheatSoilTile(field){
 }
 
 export function drawWildWheatSoil(ctx,bounds){
- for(const field of fields){
-  if(field.room||field.crop==='reedgrass')continue;
+ for(const field of bareBeds){
+  if(field.crop==='reedgrass')continue;
   const left=field.x-field.w/2,top=field.y-field.h/2;
   if(left>bounds.right||left+field.w<bounds.left||top>bounds.bottom||top+field.h<bounds.top)continue;
   let tile=soilTiles.get(field);
@@ -80,7 +85,40 @@ function plantField(field){
   }
  }
  if(crop==='reedgrass'||crop==='cavegrass')plantGrassBorder(field,tufts);
+ if(crop==='lavender')shapeLavender(field,tufts);
+ if(field.id==='white-cavern')return fitCavernGrass(tufts);
  return tufts;
+}
+
+// Break up the cultivated rows without changing the patrol bounds or tuft IDs.
+function shapeLavender(field,tufts){
+ for(const p of tufts){
+  const u=(p.x-field.x)*2/field.w,v=(p.rootY-field.y)*2/field.h;
+  const fringe=Math.min(1,Math.max(0,(Math.hypot(u,v)-.58)*2));
+  const wave=Math.sin(u*5+v*2);
+  p.x+=Math.round(17*Math.sin(v*4+u*2)+22*(forestHash(p.tuftSeed,1)-.5));
+  p.rootY+=Math.round(16*wave+18*(forestHash(p.tuftSeed,2)-.5));
+  p.size=Math.round((89-43*fringe)*(.81+.35*forestHash(p.tuftSeed,3)));
+  p.y=p.rootY-p.size*.4;
+ }
+}
+
+// Keep the shark patrol intact. Shorten tufts near the ledge, including
+// their wind-blown tips, before either renderer builds its grass buffers.
+function fitCavernGrass(tufts){
+ return tufts.filter(p=>{
+  const {x,rootY}=p;
+  // Taper both upper corners under the two stalagmites.
+  const north=5418+8*Math.sin(x*.043)+7*Math.cos(x*.078)
+   +Math.max(0,Math.abs(x-8800)-115)*.55;
+  const west=8614+19*Math.cos((rootY-5460)*.03);
+  const east=8994-38*Math.max(0,1-Math.abs(rootY-5440)/90);
+  const margin=Math.min((rootY-north)*1.1,(x-west)*1.6,(east-x)*1.6);
+  if(margin<22)return false;
+  p.size=Math.min(p.size,Math.floor(margin));
+  p.y=rootY-p.size*.4;
+  return true;
+ });
 }
 
 function plantGrassBorder(field,tufts){

@@ -1,3 +1,4 @@
+import {excaliburAway} from './excalibur.mjs';
 import {give,take} from './items.mjs';
 import {ARTHUR_CROWN,EXCALIBUR} from './museum-relic-items.mjs';
 import {
@@ -48,6 +49,7 @@ export function interactRedwoodLake(g,p){
  if(!redwoodLakePrompt(g,p))return false;
  const name='Lady of the Lake';
  if(openTwilightMumble(g,p,{name}))return true;
+ if(excaliburAway(g))return tell(g,p,name,'Excalibur is already abroad. Its light shines brightest at full strength.');
  if(p.npcQuests?.redwoodLady?.claimed)return tell(g,p,name,'Carry the sword with care. Its light follows a heart at full strength.');
  if(!give(p.inventory,EXCALIBUR))return tell(g,p,name,'Make room in your backpack. The sword has waited this long, and it can wait a little longer.');
  (p.npcQuests??={}).redwoodLady={claimed:true};

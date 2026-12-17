@@ -177,6 +177,21 @@ export function propDepth(prop, sprite) {
     if (mask[i]) bottom = Math.max(bottom, Math.floor(i / sprite.width));
   return prop.y - prop.size / 2 + ((bottom + 0.5) * prop.size) / sprite.height;
 }
+// Reuse the same dimensions across movement, projectiles and line of sight.
+// Only a chipped rock changes width at runtime.
+const proceduralFootprints={
+  tree:[12,8,.35],leafless_tree:[12,8,.35],snow_tree:[8,6,.35],rock:[12.5,8,.19],
+  ice_rock:[25,10,.19],ice_spire:[25,10,.19],frozen_log:[28,7,.19],
+  winter_cache:[20,12,.19],winter_lodge:[36,11,.19],winter_lantern:[4,4,.19]
+};
+function touchesRect(x,y,r,left,right,top,bottom){
+  const dx=x-Math.max(left,Math.min(x,right));
+  if(!(Math.abs(dx)<r))return false;
+  const dy=y-Math.max(top,Math.min(y,bottom));
+  // At faces the distance is already known. Preserve hypot's exact rounding
+  // at corners, so a tangent collision never changes sides.
+  return Math.abs(dy)<r&&(dx===0||dy===0||Math.hypot(dx,dy)<r);
+}
 export function footprintHit(prop, sprite, x, y, radius = 8, from = null, footOffset = 0) {
   if(prop.realm){const b=realmFootprint(prop);if(b){
       if(prop.kind==='bayou_shrine'&&from&&!Number.isFinite(prop.collisionWidth)){
@@ -188,7 +203,7 @@ export function footprintHit(prop, sprite, x, y, radius = 8, from = null, footOf
         const next=clearance(x,y),previous=clearance(from.x,from.y+footOffset);
         return next<radius&&next<=previous;
       }
-      return Math.hypot(x-Math.max(b.x,Math.min(x,b.x+b.w)),y-Math.max(b.y,Math.min(y,b.y+b.h)))<radius;
+      return touchesRect(x,y,radius,b.x,b.x+b.w,b.y,b.y+b.h);
     }
     if(prop.kind==='root_arch'&&!prop.depleted)return [-.35,.35].some(dx=>Math.hypot(x-(prop.x+dx*prop.size),y-prop.rootY)<radius+prop.size*.065);return false;}
   // Cemetery obstacles are tested once by graveyardBlocked, not by the generic
@@ -197,12 +212,16 @@ export function footprintHit(prop, sprite, x, y, radius = 8, from = null, footOf
   if(prop.coastal){
     if(prop.falling||prop.depleted||!prop.beachFootprint)return false;
     let [w,d]=prop.beachFootprint;const base=prop.rootY??prop.y;if(prop.kind==='rock'){w=Math.max(w,prop.size/3);d=Math.max(d,prop.size*(prop.beachCliff?.27:.22));}
-    return Math.hypot(x-Math.max(prop.x-w,Math.min(x,prop.x+w)),y-Math.max(base-d,Math.min(y,base)))<radius;
+    return touchesRect(x,y,radius,prop.x-w,prop.x+w,base-d,base);
   }
-  if(prop.kind==='forest_ruin')return Math.hypot(x-Math.max(prop.x-prop.width/2,Math.min(x,prop.x+prop.width/2)),y-Math.max(prop.y-prop.depth,Math.min(y,prop.y)))<radius;
+  if(prop.kind==='forest_ruin')return touchesRect(x,y,radius,prop.x-prop.width/2,prop.x+prop.width/2,prop.y-prop.depth,prop.y);
   if(prop.procedural&&!prop.falling&&!prop.depleted){
-    const sizes={tree:[12,8,.35],leafless_tree:[12,8,.35],snow_tree:[8,6,.35],rock:[Math.max(10,25-(prop.chipped||0)*3)/2,8,.19],ice_rock:[25,10,.19],ice_spire:[25,10,.19],frozen_log:[28,7,.19],winter_cache:[20,12,.19],winter_lodge:[36,11,.19],winter_lantern:[4,4,.19]};
-    const shape=sizes[prop.kind];if(shape){const scale=prop.size/64,baseY=prop.artSourceX!=null&&Number.isFinite(prop.rootY)?prop.rootY:prop.y+prop.size*shape[2],halfW=shape[0]*scale,depth=shape[1]*scale;const nx=Math.max(prop.x-halfW,Math.min(x,prop.x+halfW)),ny=Math.max(baseY-depth,Math.min(y,baseY));return Math.hypot(x-nx,y-ny)<radius;}
+    const shape=proceduralFootprints[prop.kind];
+    if(shape){
+      const scale=prop.size/64,baseY=prop.artSourceX!=null&&Number.isFinite(prop.rootY)?prop.rootY:prop.y+prop.size*shape[2];
+      const halfW=(prop.kind==='rock'?Math.max(10,25-(prop.chipped||0)*3)/2:shape[0])*scale;
+      return touchesRect(x,y,radius,prop.x-halfW,prop.x+halfW,baseY-shape[1]*scale,baseY);
+    }
   }
   if (prop.falling || prop.depleted) return false;
   if (!sprite?.footprint) {

@@ -44,9 +44,9 @@ export function charmCanTarget(g,source,target){
  if(isCharmed(target)&&(g.enemies||[]).includes(source))return source.kind==='succubus'&&source.succubusPetFallback===true;
  return true;
 }
-export function playerCombatTargets(g,source){
+export function playerCombatTargets(g,source,enemies=g.enemies){
  const owner=source?.owner??source?.id;
-  return [...(g.enemies||[]),...(g.ghosts||[]).filter(a=>(a.wildTiger||a.rainwright)&&a.faction==='hostile'&&!a.room&&a.hp>0),...(g.players||[]).filter(p=>p.id!==owner&&!p.room&&
+  return [...(enemies||[]),...(g.ghosts||[]).filter(a=>(a.wildTiger||a.rainwright)&&a.faction==='hostile'&&!a.room&&a.hp>0),...(g.players||[]).filter(p=>p.id!==owner&&!p.room&&
    (hogwartsDuelTargetRule(g,source,p)??(inDiagonArena(g)?arenaCanFight(g,source,p):friendlyIceTarget(g,source,p)||g.pvp||isCharmed(p)||source?.charmShot||isCharmed(source))))].filter(e=>
     hogwartsDuelTargetRule(g,source,e)!==false&&!((e.wildSlimeRole||e.smokeMonsterRole)&&e.unattackable)&&samePirateCombatFloor(source,e)&&charmCanTarget(g,source,e));
 }

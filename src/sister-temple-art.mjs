@@ -1,7 +1,7 @@
-import {drawSisterTell} from './sister-tell.mjs';
+import {drawSisterTell} from './regions/sister-temple/sister-tell.mjs';
 import {axis,halls,door,font,props,trialBlocked,sealY} from './sister-layout.mjs';
-import {box,glow,oval,noise,basalt as s,brass} from './sister-pixels.mjs';
-import {left,top,trialTiles} from './sister-tiles.mjs';
+import {box,glow,oval,noise,basalt as s,brass} from './regions/sister-temple/sister-pixels.mjs';
+import {left,top,trialTiles} from './regions/sister-temple/sister-tiles.mjs';
 import {drawReedwatchActor} from './reedwatch-art.mjs';
 import {drawMinimapPlayer} from './minimap-player.mjs';
 import {drawMinimapTransitionIcon} from './minimap-transition-icon.mjs';

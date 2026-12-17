@@ -39,6 +39,11 @@ export function atlas(i,index,hair,head,cape,scarf){
  const atlas=document.createElement('canvas');atlas.hood=head?.endsWith('_hood');atlas.movingTip=atlas.hood||head==='robin_hat';atlas.collar=cape==="nightcourt_cloak"?(atlas.movingTip?20:15):0;atlas.width=72*((atlas.movingTip?20:15)+(atlas.collar?1:0));if(atlas.hood&&rig===unlined){
        atlas.rim=atlas.width/72;atlas.width+=72;
      }
+     const flows=['long','waves','locs','salt_ringlets','ponytail','sideponytail','braids','twinbraids','netmaker_plait','orchard_braid'];
+     if(flows.includes(hair)&&!(hair==='long'&&atlas.hood)){
+       atlas.flowingHair=hair;
+       actor.appearance.splitLocks=true;
+     }
      atlas.loose=[];atlas.height=72*8;
      atlas.chestPivot=16;atlas.shoulderOrigin=true;
      const pen=atlas.getContext('2d');pen.__motion={action:"idle",phase:0,scarf};pen.__kit=+index;pen.imageSmoothingEnabled=false;pen.__humanoidDetail=true;pen.__unlined=rig===unlined;

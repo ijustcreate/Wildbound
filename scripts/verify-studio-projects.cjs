@@ -22,7 +22,7 @@ app.whenReady().then(async()=>{
     const {StudioProjects}=await import('./src/studio-projects.mjs');
     const mount=StudioProjects.prototype.mount;
     StudioProjects.prototype.mount=function(root){window.workspace=this;return mount.call(this,root);};
-    document.querySelector('#lobby-studio').click();
+    await document.querySelector('#lobby-studio').onclick();
     window.clickText=t=>{const b=[...document.querySelectorAll('.designer-dialog button')].find(el=>el.textContent===t);
       if(!b||b.disabled)throw Error('Unavailable '+t);b.click();};
     clickText('Projects');clickText('Open example copy');
@@ -86,7 +86,7 @@ app.whenReady().then(async()=>{
   const reply=capture(peer.webContents.session,'reply.json');
   await review(`(async()=>{
     const click=t=>{const b=[...document.querySelectorAll('.designer-dialog button')].find(el=>el.textContent===t);if(!b)throw Error(t);b.click();};
-    document.querySelector('#lobby-studio').click();click('Projects');
+    await document.querySelector('#lobby-studio').onclick();click('Projects');
     if(Object.keys(localStorage).some(k=>k.startsWith('wildbound-clearing-v1:')))throw Error('Dirty reviewer profile');
     const input=document.querySelector('.clearing input[type=file]'),dt=new DataTransfer();
     dt.items.add(new File([${JSON.stringify(pkg)}],'submission.json',{type:'application/json'}));

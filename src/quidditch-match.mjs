@@ -2,7 +2,7 @@ import {PITCH_FLIGHT_MAX,PITCH_FLIGHT_MIN,QUIDDITCH_HOOPS,QUIDDITCH_PITCH,QUIDDI
 
 const TEAMS=Object.keys(QUIDDITCH_TEAMS),PITCH=QUIDDITCH_PITCH;
 const TEAM_SIZE=3,MATCH_HEIGHT=38,GRAVITY=130,THROW_SPEED=390;
-const TRUNK_REACH=60,RETURN_REACH=66,QUAFFLE_REACH=29,SNITCH_REACH=35;
+const TRUNK_REACH=60,RETURN_REACH=66,QUAFFLE_REACH=36,SNITCH_REACH=35;
 const STEAL_REACH=36,STEAL_HEIGHT=22,STEAL_LOCK=.7,SWAT_REACH=37;
 const ROLES=['chaser','keeper','seeker'];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -45,7 +45,7 @@ export function createQuidditchMatch({teamAssignments={},players=[],seed=1}={}){
  const randomSeed=Number(seed)>>>0;
  const match={phase:'waiting',round:1,time:0,seed:randomSeed,random:randomSeed,scores:{gold:0,violet:0},winner:null,
   teamAssignments:{...teamAssignments},ai:[],quaffle:quaffleAt(QUIDDITCH_TRUNK.x,QUIDDITCH_TRUNK.y,0),snitch:snitchAt(),
-  bludgers:[],stagger:{},events:[],nextEvent:1,result:null};
+  bludgers:[],stagger:{},dazed:{},events:[],nextEvent:1,result:null};
  assignPlayers(match,players);
  return match;
 }
@@ -73,7 +73,7 @@ function stowBalls(match){
  match.quaffle=quaffleAt(x,y,0);
  match.snitch={...snitchAt(),z:0};
  match.bludgers=[0,1].map(i=>({id:'bludger-'+i,...position(x,y,0),cooldown:0,launchUntil:0}));
- match.stagger={};
+ match.stagger={};match.dazed={};
  match.ballsStowed=true;
 }
 
@@ -105,12 +105,12 @@ function canCatchQuaffle(match,p,r=QUAFFLE_REACH){
  const b=match.quaffle;
  return flying(p)&&b.holderId===null&&b.resetAt<=match.time&&match.snitch.holderId!==idOf(p)&&
   !(match.stagger[idOf(p)]>match.time)&&!(b.ignoreId===idOf(p)&&b.ignoreUntil>match.time)&&near(p,b,r)&&
-  (Math.abs(height(p)+3-b.z)<=26||b.z<=5&&height(p)<=54);
+  (!p.quidditchAI&&!b.throwTeam||Math.abs(height(p)+3-b.z)<=26||b.z<=5&&height(p)<=54);
 }
 
 function canCatchSnitch(match,p,r=SNITCH_REACH){
  const b=match.snitch;
- return flying(p)&&b.holderId===null&&match.time>=b.availableAt&&!(match.stagger[idOf(p)]>match.time)&&near(p,b,r)&&Math.abs(height(p)+3-b.z)<24;
+ return flying(p)&&b.holderId===null&&match.time>=b.availableAt&&!(match.stagger[idOf(p)]>match.time)&&near(p,b,r);
 }
 
 function stealTarget(match,ball,p,team,players){
@@ -296,6 +296,7 @@ function approach(ball,target,speed,turn,dt){
 
 function moveRider(p,target,dt,speed){
  const dx=target.x-p.x,dy=target.y-p.y,span=Math.hypot(dx,dy),move=Math.min(span,speed*dt);
+ p.pitchVX=span?dx/span*move/dt:0;p.pitchVY=span?dy/span*move/dt:0;
  p.moving=move>.25;
  if(p.moving){p.faceX=dx/span;p.faceY=dy/span;p.step+=move*.1;}
  if(span){p.x=clamp(p.x+dx/span*move,PITCH.left+40,PITCH.right-40);p.y=clamp(p.y+dy/span*move,PITCH.top+40,PITCH.bottom-40);}
@@ -304,6 +305,11 @@ function moveRider(p,target,dt,speed){
 }
 
 function aiMove(match,p,players,dt){
+ if(p.remountAt){
+  if(match.time<p.remountAt)return;
+  p.broomMount={item:{type:'flying_broom'}};p.animationAction='broom_ride';
+  p.jumpHeight=p.z=MATCH_HEIGHT;delete p.remountAt;
+ }
  const team=p.team,{side,home}=QUIDDITCH_TEAMS[team],b=match.quaffle,s=match.snitch;
  const ownQuaffle=players.find(q=>idOf(q)===b.holderId&&quidditchTeam(match,q)===team);
  let target=b,speed=178;
@@ -323,7 +329,7 @@ function aiMove(match,p,players,dt){
  }else if(ownQuaffle){
   target={x:ownQuaffle.x-side*148,y:ownQuaffle.y+(p.role==='seeker'?103:-103),z:height(ownQuaffle)};
  }
- moveRider(p,target,dt,match.stagger[p.id]>match.time?speed*.48:speed);
+ moveRider(p,target,dt,match.stagger[p.id]>match.time?speed*.48:match.dazed[p.id]>match.time?speed*.56:speed);
  if(s.holderId===p.id)handIn(match,p,team);
 }
 
@@ -335,6 +341,7 @@ function stepQuaffle(match,players,dt){
   dropQuaffle(match,carrier);
  }
  if(b.resetAt>match.time)return;
+ if(b.resetAt){b.resetAt=0;b.vz=35;}
  const before={x:b.x,y:b.y,z:b.z};
  b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt-GRAVITY*dt*dt/2;b.vz-=GRAVITY*dt;
  if(b.throwTeam&&b.x!==before.x&&b.vx*QUIDDITCH_TEAMS[b.throwTeam].side<0){
@@ -376,6 +383,42 @@ function stepSnitch(match,players,dt){
  approach(b,b.target,265,7,dt);
 }
 
+function dashImpacts(match,players,dismount){
+ for(const rider of players){
+  if(!flying(rider)||!(rider.dashTime>0)||match.dazed[rider.id]>match.time)continue;
+  for(const victim of players){
+   const id=idOf(victim);
+   if(victim===rider||!flying(victim)||match.dazed[id]>match.time||
+      Math.abs(height(victim)-height(rider))>19||!near(rider,victim,26))continue;
+   // Immunity covers the entire contact, so each impact rolls just once.
+   match.dazed[id]=match.time+5;
+   let fallen=false;
+   if(random(match)<.15){
+    if(victim.quidditchAI){
+     Object.assign(victim,{remountAt:match.time+1.35,broomMount:null,animationAction:null,z:0,jumpHeight:0,moving:false});
+     fallen=true;
+    }else fallen=!!dismount?.(victim);
+    if(fallen&&match.snitch.holderId===id){
+     Object.assign(match.snitch,{holderId:null,availableAt:match.time+.7,turnAt:0});
+    }
+   }
+   record(match,'impact',{playerId:id,fromId:idOf(rider),fallen,...carrierPoint(victim)});
+  }
+ }
+}
+
+function bounceBludgers([a,b]){
+ if(!a||!b)return;
+ const d=distance(a,b);
+ if(d>=22)return;
+ const nx=d?(b.x-a.x)/d:1,ny=d?(b.y-a.y)/d:0;
+ const x=clamp((a.x+b.x)/2,PITCH.left+46,PITCH.right-46);
+ const y=clamp((a.y+b.y)/2,PITCH.top+46,PITCH.bottom-46);
+ const impulse=Math.max(0,80-((b.vx-a.vx)*nx+(b.vy-a.vy)*ny)*.88);
+ a.x=x-11*nx;a.y=y-11*ny;b.x=x+11*nx;b.y=y+11*ny;
+ a.vx-=impulse*nx;a.vy-=impulse*ny;b.vx+=impulse*nx;b.vy+=impulse*ny;
+}
+
 function stepBludgers(match,players,dt){
  const targets=players.filter(flying);
  for(const bludger of match.bludgers){
@@ -383,14 +426,19 @@ function stepBludgers(match,players,dt){
    bludger.x+=bludger.vx*dt;bludger.y+=bludger.vy*dt;bludger.z=clamp(bludger.z+bludger.vz*dt,28,PITCH_FLIGHT_MAX+10);
    boundBall(bludger);continue;
   }
-  if(match.time<bludger.launchUntil){approach(bludger,bludger.launchTarget,242,6,dt);continue;}
+  if(match.time<bludger.launchUntil){approach(bludger,bludger.launchTarget,211,5,dt);continue;}
   let target=null,nearest=Infinity;
   for(const p of targets){
    const d=distance(p,bludger)*(match.quaffle.holderId===idOf(p)?.69:1);
    if(d<nearest){nearest=d;target=p;}
   }
   if(!target)continue;
-  approach(bludger,{x:target.x,y:target.y,z:height(target)+8},220,4.4,dt);
+  const scout=bludger===match.bludgers[1],dx=target.x-bludger.x,dy=target.y-bludger.y;
+  const span=Math.hypot(dx,dy)||1,vx=target.pitchVX||0,vy=target.pitchVY||0;
+  const lead=scout?Math.min(.29,68/(Math.hypot(vx,vy)||1))*Math.min(1,span/90):0;
+  const arc=(scout?-1:1)*Math.min(88,span*.45)*Math.min(1,span/120)*Math.sin(match.time*2.2+.8);
+  approach(bludger,{x:target.x+vx*lead-dy/span*arc,y:target.y+vy*lead+dx/span*arc,
+   z:height(target)+8+Math.abs(arc)*.26},192,3.25,dt);
   if(bludger.cooldown>match.time)continue;
   const victim=targets.find(p=>near(p,bludger,22)&&Math.abs(height(p)+7-bludger.z)<18&&!(match.stagger[idOf(p)]>match.time));
   if(!victim)continue;
@@ -400,6 +448,7 @@ function stepBludgers(match,players,dt){
   bludger.vx*=-1;bludger.vy*=-1;
   record(match,'stagger',{playerId:id,x:bludger.x,y:bludger.y,z:bludger.z});
  }
+ bounceBludgers(match.bludgers);
 }
 
 function autoCatch(match,players){
@@ -426,7 +475,7 @@ function landTeams(match,dt){
  }
 }
 
-export function advanceQuidditchMatch(match,dt,players=[]){
+export function advanceQuidditchMatch(match,dt,players=[],dismount){
  const humans=players.filter(alive);
  const elapsed=clamp(Number(dt)||0,0,.25);
  if(match.phase!=='playing'){
@@ -438,11 +487,13 @@ export function advanceQuidditchMatch(match,dt,players=[]){
   return;
  }
  if(!elapsed)return;
+ match.dazed??={};
  fillSides(match,humans);
  const all=[...humans,...match.ai],frames=Math.ceil(elapsed/.028),step=elapsed/frames;
  for(let i=0;i<frames&&match.phase==='playing';i++){
   match.time+=step;
   for(const [id,end] of Object.entries(match.stagger))if(end<=match.time)delete match.stagger[id];
+  dashImpacts(match,all,dismount);
   for(const p of match.ai)if(match.phase==='playing')aiMove(match,p,all,step);
   if(match.phase!=='playing')break;
   stepQuaffle(match,all,step);stepSnitch(match,all,step);stepBludgers(match,all,step);autoCatch(match,all);

@@ -1,5 +1,5 @@
 import {drawPip} from './pip-motion.mjs';
-import {drawSpirit} from './cemetery-spirit-art.mjs';
+import {drawSpirit} from './regions/cemetery/cemetery-spirit-art.mjs';
 import {spirits} from './cemetery-spirit-motion.mjs';
 import {drawKeeper,lanternOffset} from './keeper-humanoid.mjs';
 export function residentLights(people,dark,time){

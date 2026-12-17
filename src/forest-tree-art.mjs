@@ -1,3 +1,4 @@
+import {beatFrame,beatTime,beats,plantGroup} from './pixel-beats.mjs';
 // Shared tree art has no world/catalog imports, so it can also paint editor sprites.
 import {forestSettings} from './forest-settings.mjs';
 import {applyTreeFall} from './tree-fall.mjs';
@@ -147,7 +148,7 @@ export function drawLeafShade(c,p,time,elapsed=0){
  const sun=206+elapsed*.75,light=Math.max(0,Math.sin((elapsed+30)*Math.PI/300));
  if(light<.04||treeSeason(p)==='winter'&&treeType(p)!=='pine')return;
  const shape=treeStructure(p),{trunk,crowns}=forestTreeForm(p,shape),base=treeBase(p),scale=p.size/64;
- const drift=Math.sin(time*1.45+shape.seed)*1.2,angle=Math.cos(sun*Math.PI/180);
+ const drift=Math.sin(beatTime(time,beats.branch,plantGroup(p.x,p.y))*1.45+shape.seed)*1.2,angle=Math.cos(sun*Math.PI/180);
  const cover=crowns?.length?Math.min(1,crowns.length*.24):.72;
  c.save();c.translate(Math.round(base.x),Math.round(base.y));c.scale(scale,scale);
  c.transform(shape.width,0,shape.lean,shape.height,0,0);
@@ -235,7 +236,22 @@ export function drawTreeFoliage(c,p,time,g={},tier){
  }
  const strength=vegetationWindStrength(g)*forestSettings.wind;
  c.save();c.imageSmoothingEnabled=false;
- layers.forEach((layer,i)=>{if(!inTreeTier(i,tier))return;const motion=leafClusterMotion(p.artSourceX??p.x,p.artSourceY??p.y,time,i,strength),phase=((Math.floor(time*6*forestSettings.leafFlutter)+i+Math.floor(shape.seed||0))%4+4)%4;c.drawImage(leafTextureFrame(layer,phase),layer.x+Math.round(motion.x*forestSettings.canopySway),layer.y+Math.round(motion.y*forestSettings.canopySway));});
+ const x=p.artSourceX??p.x,y=p.artSourceY??p.y,group=plantGroup(x,y);
+ const branch=beatFrame(time,beats.branch,group);
+ const leaf=beatFrame(time*forestSettings.leafFlutter,beats.leaf,group);
+ layers.forEach((layer,i)=>{
+  if(!inTreeTier(i,tier))return;
+  // Both tiers can draw from the same cached artwork. Recompute the
+  // two-pixel offsets only when the wind or its sampling beat changes.
+  if(layer.branch!==branch||layer.strength!==strength){
+   layer.motion=leafClusterMotion(x,y,time,i,strength);
+   layer.branch=branch;layer.strength=strength;
+  }
+  const phase=((leaf+i+Math.floor(shape.seed||0))%4+4)%4;
+  c.drawImage(leafTextureFrame(layer,phase),
+   layer.x+Math.round(layer.motion.x*forestSettings.canopySway),
+   layer.y+Math.round(layer.motion.y*forestSettings.canopySway));
+ });
  c.restore();
 }
 function treeFoliageStyle(p,type,season,habit,shape){

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {X,Y,unit,courtBlocked,courtStructures,cottages,lots,makeCourtCars} from '../src/maple-court.mjs';
-import {streetAt} from '../src/maple-ground.mjs';
+import {X,Y,unit,courtBlocked,courtStructures,cottages,lots,makeCourtCars,trees,poles} from '../src/maple-court.mjs';
+import {streetAt,courtMeadowAt} from '../src/maple-ground.mjs';
 import {footstepMaterial} from '../src/audio.mjs';
 import {waterAt} from '../src/environment.mjs';
 import {updateTrainWater} from '../src/train-test.mjs';
@@ -10,6 +10,31 @@ import {damageStructureVehicle} from '../src/structure-destruction.mjs';
 
 const game=()=>({trainTest:{design:{},finalGame:{neighborhood:true}},house:{walls:[],doors:[],furniture:[]},players:[]});
 const at=(u,v)=>({x:X(u),y:Y(v)});
+test('Meadow casters stay off all cottage floors, porches, garages and covered ground',()=>{
+ for(const b of cottages){
+  for(const x of [b.left,(b.left+b.right)/2,b.right])for(const y of [b.top,(b.top+b.front)/2,b.front])
+   assert.equal(courtMeadowAt(x,y),false,'cottage '+b.index);
+ }
+ for(const r of [...cottages.map(b=>b.porch),...lots.map(l=>l.garage)].filter(Boolean))
+  assert.equal(courtMeadowAt(r.x+r.w/2,r.y+r.h/2),false);
+ for(const [x,y] of [[141,3],[23,64],[59,103],[156,297],[156,287]])
+  assert.equal(courtMeadowAt(X(x),Y(y)),false);
+ assert.ok(courtMeadowAt(X(124),Y(192)));
+});
+test('Roadside trunks and poles clear the paving and southern turning lanes',()=>{
+ for(const [x,y] of [...trees,...poles])assert.ok(!streetAt(x,y),x+','+y);
+ for(const [x,y] of [[66,221],[67,307],[68,312]])for(const dy of [-31,0,31])
+  assert.equal(courtBlocked(X(x),Y(y)+dy,34,[]),false);
+});
+test('Bumpers ignore station fixtures on Maple streets but hit them outside Maple',()=>{
+ const g=game(),bumper={...at(112,65),faceX:1,faceY:0};
+ const crate={...at(112,65),kind:'crate',w:32,h:32};
+ g.house.furniture.push(crate);
+ assert.equal(damageStructureVehicle(g,bumper,180,38),false);
+ assert.ok(!crate.sectionDamage);
+ g.trainTest.finalGame.opened=true;
+ assert.ok(damageStructureVehicle(g,bumper,180,38));
+});
 test('All cottage walls and porches clear the roadway and sidewalk',()=>{
  for(const b of cottages){
   const front=b.front+(b.porch?.h||0);

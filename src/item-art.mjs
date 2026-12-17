@@ -15,6 +15,7 @@ import {paintGhostItem} from './ghost-art.mjs';
 import { ITEMS, itemKind } from "./items.mjs";
 import { gearPalette, mixGearColor, paintGearIcon } from './gear-art.mjs';
 import { drawHeadwearIcon } from './headwear-art.mjs';
+import {paintAlbumGear} from './album-gear-art.mjs';
 import {paintSuccubusItem} from './succubus-attachments.mjs';
 import {atelierIcon} from './atelier-art.mjs';
 import {pieces as atelierPieces} from './atelier-sets.mjs';
@@ -78,6 +79,23 @@ import {drawCountIcon} from './dracula-art.mjs';
 export function paintItem(c, type) {
   const custom=ITEMS[type]?.artPixels;if(Array.isArray(custom)&&custom.length===576){custom.forEach((color,i)=>{if(typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color)){c.fillStyle=color;c.fillRect(i%24,Math.floor(i/24),1,1);}});return;}
   if(atelierIcon(c,type,24))return;
+  if(type==='wildbound_compass'||type==='gravekeeper_light'){
+    const r=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
+    const ink='#252334',brass='#bd7740',gold='#f1bf60',pale='#ffefab';
+    r(9,1,6,6,ink);r(10,2,4,4,gold);r(11,3,2,2,ink);
+    if(type==='wildbound_compass'){
+      for(const [x,y,w,h,color] of [[6,5,12,18,ink],[3,8,18,12,ink],[5,6,14,16,brass],[4,9,16,10,gold],[6,7,12,13,gold],[7,8,10,11,ink],[6,10,12,7,ink],[8,9,8,9,'#355968']])r(x,y,w,h,color);
+      r(6,7,8,1,pale);r(11,8,2,2,pale);r(6,13,2,1,pale);r(16,13,2,1,pale);
+      for(let i=0;i<5;i++){r(11+i,13-i,2,2,'#fb6852');r(11-i,13+i,2,2,'#a8dbe0');}
+      r(11,13,2,2,pale);
+    }else{
+      r(7,6,10,16,ink);r(5,8,14,3,ink);r(5,19,14,3,ink);r(8,6,8,2,brass);
+      r(6,9,12,1,gold);r(8,11,8,7,'#31736e');r(9,13,6,5,'#64cfb4');
+      r(11,11,2,6,'#d6ffbb');r(10,15,4,3,pale);r(6,20,12,1,brass);
+      r(3,13,3,1,'#9bfce0');r(18,14,3,1,'#9bfce0');
+    }
+    return;
+  }
   if(type==='fallen_star_chunk'){
     const rows=['     a    ','    ab    ','    ab  a ','   abb aa ',' aabbbba  ','  bbcbba  ','   bccbb  ','  abccca  ','   acca   '];
     for(const [y,row] of rows.entries())for(const [x,p] of [...row].entries())if(p!==' '){c.fillStyle={a:'#ffefb4',b:'#e9ad69',c:'#976075'}[p];c.fillRect(2+x*2,2+y*2,2,2);}
@@ -252,6 +270,7 @@ export function paintItem(c, type) {
 }
 function iconPart(c,paint,sx,sy,ox,oy){const pen={fillStyle:'',fillRect(x,y,w,h){const left=Math.max(0,Math.round(ox+x*sx)),top=Math.max(0,Math.round(oy+y*sy)),right=Math.min(24,Math.max(left+1,Math.round(ox+(x+w)*sx))),bottom=Math.min(24,Math.max(top+1,Math.round(oy+(y+h)*sy)));if(right>left&&bottom>top){c.fillStyle=this.fillStyle;c.fillRect(left,top,right-left,bottom-top);}}};paint(pen);}
 function paintItemBase(c, type) {
+  if(ITEMS[type]?.albumKit)return paintAlbumGear(c,ITEMS[type]);
   if(type==='stolen_heart'){
     const r=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
     r(5,5,6,2,'#462b3d');r(13,5,6,2,'#462b3d');r(3,7,18,7,'#462b3d');
@@ -1061,6 +1080,18 @@ function paintItemBase(c, type) {
     for (let bit = 0; bit < 6; bit++)
       if (def.variant & (1 << bit))
         r(9 + (bit % 3) * 2, 11 + Math.floor(bit / 3) * 2, 1, 1, "#fff0c1");
+  }
+  if(originalType==='stormcaller_blade'){
+    line(12,5,9,10,'#80dcfb');r(9,10,5,1,'#c7f7ff');line(13,11,10,15,'#80dcfb');
+    r(16,2,1,5,'#fbffff');r(14,4,5,1,'#fbffff');
+  }
+  if(originalType==='living_longbow'){
+    for(const [x,y] of [[9,4],[16,10],[5,16]]){
+      r(x,y,3,3,'#315d39');r(x+1,y-1,3,2,'#9ad16a');r(x+3,y-2,2,1,'#d2e98c');
+    }
+  }
+  if(originalType==='wanderer_steps'){
+    for(const [x,y] of [[3,7],[13,9]]){r(x,y,6,2,'#edb052');r(x+2,y+2,4,1,'#ffe398');}
   }
   if (originalType === "cinder_wand") {
     r(9, 3, 3, 2, "#ffd894");

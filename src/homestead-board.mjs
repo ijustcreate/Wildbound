@@ -1,3 +1,4 @@
+import {awardHomeChest} from './treasure-workshop.mjs';
 import {onCourt} from './maple-court.mjs';
 import {firstHunt,revealFinalGround} from './final-expedition.mjs';
 import {dismissBoardResult,tickBoardSequence} from './board-sequence.mjs';
@@ -11,6 +12,26 @@ import {expeditionPlayers} from './expedition-player-layers.mjs';
 
 import {boardSites,drawWildBoardCard,wildBoardCards,wildBoardPortal} from './wild-board-cards.mjs';
 import {beginBoardEncounter,boardLanding,inBoardRoom,moveBoardTraveler,tickBoardEncounters} from './wild-board-encounters.mjs';
+
+import {siegeSizes,hordeSites} from './zombie-horde.mjs';
+export function startHouseHorde(g,ownerId,total,stress=false){
+ const t=g.trainTest,b=t?.design.wildLands&&wildHomesteadBoardTable(t.design);
+ const p=g.players.find(a=>a.id===ownerId&&available(a));
+ if(!b||!p||p.trainRide||distance(p,center(b))>780)return {ok:false,message:'Return to the Wild Lands homestead on foot first.'};
+ if(!siegeSizes.includes(total)&&!(stress&&[200,500].includes(total)))return {ok:false,message:'Unknown horde size.'};
+ if(t.homesteadBoard?.quests?.some(q=>q.horde&&!q.done))return {ok:false,message:'Finish the current zombie siege first.'};
+ const base=wildBoardCards.find(c=>c.id==='wild-4');
+ if(!base||!g.enemies||!g.players.length)return {ok:false,message:'The zombie card is unavailable.'};
+ const home=center(b),sites=hordeSites(g,home,total);
+ if(sites.length!==total)return {ok:false,message:'Only '+sites.length+' clear sites around the house.'};
+ const size=total===100&&!stress?25:total;
+ const card={...base,name:base.name+' · '+total,steps:['Repel '+total+' zombies'],actors:[],
+  siege:{sites,total,size,wave:0,sent:0,next:0}};
+ const board=t.homesteadBoard??=initialize(g);
+ const quest=beginBoardEncounter(g,board,card,home,p.id,home);
+ g.persist?.();
+ return {ok:true,quest,message:card.name+(size<total?' · Four waves of 25':' · Defend the house')};
+}
 
 const FINISH=48, SUCTION_SECONDS=.76;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -188,8 +209,9 @@ export function interactHomesteadBoard(g,p){
  if(fallen){g.message?.(waitingFor(fallen));return true;}
  if(!s||restartable(g,s))s=t.homesteadBoard={...initialize(g),encounter:s?.encounter,quests:s?.quests,cardHistory:s?.cardHistory};
  else if(s.pawns.some(q=>q.id===p.id&&q.progress>=FINISH)){
+  awardHomeChest(g,boardPlayers(g));
   s.winnerId=p.id;s.event={name:'WILDBOUND!',tip:`${p.name} reached the center.`};s.eventTime=5;
-  g.message?.(`${p.name} calls WILDBOUND and wins! Interact at the board to play again.`);
+  g.message?.(`${p.name} calls WILDBOUND and wins! Treasure awaits beside the board.`);
   g.persist?.();return true;
  }
  if(!s.pawns.some(q=>q.id===p.id))s.pawns.push(...pawns(g).filter(q=>q.id===p.id));
@@ -336,6 +358,7 @@ export function tickHomesteadBoard(g,dt,inputs={}){
    f.hold=held?Math.min(1,f.hold+dt/1.15):0;
    if(f.hold>=1){
     f.released=true;f.after=0;s.winnerId=p.id;
+    awardHomeChest(g,boardPlayers(g));
     g.onSound?.('wildboundCall',p);g.onSound?.('portal',p);
     g.message?.(p.name+' calls WILDBOUND!');
     g.persist?.();
@@ -361,7 +384,7 @@ export function tickHomesteadBoard(g,dt,inputs={}){
    }
    delete s.follow;delete s.burst;s.quests=[];s.roll=null;delete s.finale;
    spellTransition(g,[p.id],{effect:'portkey'});
-   g.message?.('The last echo folds into the board. The Wilds are yours.');g.persist?.();
+   g.message?.('The Wilds are yours. Open your treasure chest beside the board.');g.persist?.();
   }
   return;
  }

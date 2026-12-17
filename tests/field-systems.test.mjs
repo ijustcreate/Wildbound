@@ -26,18 +26,21 @@ const setup = () => {
   g.openingBoard = false;
   return { g, p, f: initializeField(p) };
 };
-test("Fixed simulation catches up after a stall and bounds long suspension", () => {
+test("Fixed simulation discards overdue whole steps without carrying debt", () => {
   const c = new FixedClock();
   let t = 0;
   assert.equal(
     c.advance(0.1, (dt) => (t += dt)),
-    6,
+    3,
   );
-  assert.ok(Math.abs(t - 0.1) < 1e-8);
+  assert.ok(Math.abs(t - 0.05) < 1e-8);
+  assert.ok(Math.abs(c.dropped - 0.05) < 1e-8);
   assert.equal(
     c.advance(60, () => {}),
-    15,
+    3,
   );
+  assert.equal(c.advance(0,()=>assert.fail()),0);
+  c.reset();assert.equal(c.dropped,0);
 });
 test("Spatial scenery query includes large props and rebuilds after collection changes", () => {
   const a = [

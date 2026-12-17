@@ -98,7 +98,7 @@ async function survey(swampOnly){
   const detail=document.createElement('canvas');detail.width=200;detail.height=142;
   detail.getContext('2d').drawImage(bed,13230-basin.x,2490-basin.y,200,142,0,0,200,142);
   images['49-bank-detail']=detail.toDataURL();
-  const cold=bed.toDataURL(),idle=await import('./src/reedwatch-marsh.mjs?idle-check');
+  const cold=bed.toDataURL(),idle=await import('./src/regions/reedwatch/reedwatch-marsh.mjs?idle-check');
   const requestIdle=window.requestIdleCallback,queue=[];
   let strips=0;
   try{
@@ -165,12 +165,14 @@ async function survey(swampOnly){
    // The bald head sprite warms the base skin slightly. Check a patch of
    // bright, low-chroma pixels in the face, excluding the gear and labels.
    const pixels=pen.getImageData(x+68,y+74,44,39).data;
-   let pale=0;
+   let pale=0,jade=0;
    for(let j=0;j<pixels.length;j+=4){
     const r=pixels[j],green=pixels[j+1],b=pixels[j+2],low=Math.min(r,green,b);
     if(low>=226&&Math.max(r,green,b)-low<=18&&pixels[j+3]>125)pale++;
+    if(green>145&&green-r>23&&green-b>20&&pixels[j+3]>125)jade++;
    }
-   expect(pale>150,a.name+' has pale white skin in the rendered face');
+   if(a.id==='spirit')expect(jade>150,'Spirit robe gives the face a jade tint');
+   else expect(pale>150,a.name+' has pale white skin in the rendered face');
    pen.fillStyle='#f7efd7';pen.textAlign='center';pen.font='14px system-ui';pen.fillText(a.name,x+90,y+202);
   }
   pen.globalCompositeOperation='destination-over';pen.fillStyle='#222732';pen.fillRect(0,0,900,426);

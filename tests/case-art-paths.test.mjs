@@ -1,6 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {caseRooms,SCOOBY_CASES,scoobyCaseBlocked} from '../src/scooby-case-layout.mjs';
+import {actMuseum,planOpen} from '../src/museum-rescue.mjs';
+
+test('Museum plan stands clear of the lanterns and opens at its posted location',()=>{
+ const room=caseRooms['scooby-case-1'];
+ const site=room.sites.find(s=>s.id==='museum-plan');
+ for(const lantern of room.props.filter(p=>p.kind==='lantern')){
+  assert.ok(Math.abs(site.x-room.origin.x-lantern.x)>40);
+ }
+ const player={x:site.x,y:site.y+12};
+ assert.equal(scoobyCaseBlocked(room.id,player.x,player.y,10),false);
+ actMuseum({},player,room,{},player,site,{});
+ assert.ok(planOpen(player,room));
+ player.x+=60;
+ assert.equal(planOpen(player,room),false);
+});
 
 for(const room of Object.values({...SCOOBY_CASES,...caseRooms})){
  test(room.name+' has a clear route to every interaction',()=>{

@@ -1,5 +1,5 @@
 import {walkPip} from './pip-walk.mjs';
-import {cemeteryDoors} from './cemetery-doors.mjs';
+import {cemeteryDoors} from './regions/cemetery/cemetery-doors.mjs';
 import {spirits,spiritOffset} from './cemetery-spirit-motion.mjs';
 import {lodge} from './keeper-cottage.mjs';
 const homeward=[[3730,6310],[lodge.x,6310],[lodge.x,lodge.y+10]];

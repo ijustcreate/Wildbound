@@ -1011,7 +1011,7 @@ export class PlayableLobby {
     for(const p of players){const s=this.state.members.get(p.id);if(s?.stationPress&&!s.panel&&!p.ui)practiceInputs[p.device]={...practiceInputs[p.device],attack:false};}
     for(const p of players)if(this.television?.players.has(p.id)){
       const input=inputs[p.device]||{};
-      tvCommands[p.id]={left:!!input.tvLeft,right:!!input.tvRight,jump:!!input.tvA&&!joinedTv.has(p.id),joinHeld:joinedTv.has(p.id),run:!!input.tvX,dash:!!input.dodge,down:!!input.tvDown,up:!!input.tvUp};
+      tvCommands[p.id]={left:!!input.tvLeft,right:!!input.tvRight,jump:!!input.tvA&&!joinedTv.has(p.id),joinHeld:joinedTv.has(p.id),run:!!input.tvX,attack:!!input.tvX,dash:!!input.dodge,down:!!input.tvDown,up:!!input.tvUp};
       practiceInputs[p.device]={x:input.walkX||0,y:input.walkY||0};
     }
     this.practice.stepPractice(dt,players,this.state.members,practiceInputs,blocked);

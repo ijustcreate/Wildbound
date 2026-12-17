@@ -20,10 +20,21 @@ const occupied=(h,g)=>g.players.some(p=>!p.room&&h.floors.some(f=>p.x>f.x&&p.x<f
 const overlaps=(b,r)=>r.x+r.w>b.left&&r.x<b.right&&r.y+r.h>b.top&&r.y<b.bottom;
 function paintDock(c,d){
  const vertical=d.x===d.pierX,length=Math.hypot(d.pierX-d.x,d.pierY-d.y),steps=Math.ceil(length/11);
+ const left=Math.min(d.x,d.pierX)-(vertical?24:5),top=Math.min(d.y,d.pierY)-(vertical?5:24);
+ const width=vertical?48:length+10,height=vertical?length+10:48;
+ c.fillStyle='#14283666';c.fillRect(left+4,top+7,width,height);
+ c.fillStyle='#493832';c.fillRect(left,top,width,height+3);
  for(let i=0;i<=steps;i++){
   const x=d.x+(d.pierX-d.x)*i/steps,y=d.y+(d.pierY-d.y)*i/steps;
   c.fillStyle=i%3?'#9c7a50':'#af8c5d';c.fillRect(x-(vertical?24:5),y-(vertical?5:24),vertical?48:10,vertical?10:48);
-  if(i%8===0){c.fillStyle='#674c34';c.fillRect(x-(vertical?29:3),y-(vertical?3:29),7,9);c.fillStyle='#d3b27a';c.fillRect(x-(vertical?29:3),y-(vertical?3:29),7,3);}
+  c.fillStyle='#654735';
+  for(const side of [-1,1])c.fillRect(x+(vertical?side*18:0),y+(vertical?0:side*18),2,2);
+  if(i%8===0||i===steps)for(const side of [-1,1]){
+   const px=x+(vertical?side*24:0)-3,py=y+(vertical?0:side*24)-6;
+   c.fillStyle='#493832';c.fillRect(px,py,7,11);
+   c.fillStyle='#886042';c.fillRect(px+1,py+3,3,7);
+   c.fillStyle='#d3b27a';c.fillRect(px,py,7,3);
+  }
  }
 }
 export function drawBrinebellGround(c,g,bounds){

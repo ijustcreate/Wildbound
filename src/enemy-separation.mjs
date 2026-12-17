@@ -9,7 +9,8 @@ import {activeHouseSeat} from './house-chair-seating.mjs';
 import {hasSolidBody} from './enemy-systems.mjs';
 import {expeditionRoom,expeditionReality,currentExpeditionRoom} from './expedition-player-layers.mjs';
 import {locationFloorBlocked} from './location-designs.mjs';
-const spacingRadius=a=>Math.max(actorRadius(a),meleeBodyRadius(a)*.75);
+import {crowdGrid,duringCrowd} from './crowd-grid.mjs';
+export const spacingRadius=a=>a.kind==='zombie'&&!a.tickTockCrocodile&&!Number.isFinite(a.hitRadius)?10.5:Math.max(actorRadius(a),meleeBodyRadius(a)*.75);
 
 // These narrow traversal rooms move or place the party together. A stationary
 // companion must leave a walking lane between the dock and the next landing.
@@ -29,22 +30,27 @@ function sameScene(game,a,b,playerA,playerB){
 }
 export function contactCandidates(game,actor,dx,dy){
   if(!hasSolidBody(actor)||actor.hp<=0||actor.room||actor.controlledFollowerId||actor.controlledBy)return [];
-  const nearby=[],players=game.players||[];
+  const nearby=[],players=game.players||[],own=spacingRadius(actor),mx=Math.abs(dx),my=Math.abs(dy);
   const player=players.includes(actor);
+  const grid=crowdGrid(game);
+  const crowdMember=!player&&game.enemies?.length>=24&&(grid?grid.order.has(actor):game.enemies.includes(actor));
   const collect=(units,isPlayer)=>{
     for(const other of units||[]){
-      if(other===actor||other.hp<=0||other.room||other.controlledBy||other.controlledFollowerId||!hasSolidBody(other)||differentHeight(actor,other))continue;
+      if(other===actor||other.hp<=0||other.room||other.controlledBy||other.controlledFollowerId)continue;
+      // Match the gap used by the separation pass so movement does not
+      // create overlaps that need two more world collision checks.
+      const radius=own+spacingRadius(other)+(actor.houseSiege&&other.houseSiege||crowdMember&&!isPlayer&&units!==game.ghosts?5:0);
+      if(Math.abs(actor.x-other.x)>radius+mx||Math.abs(actor.y-other.y)>radius+my||!hasSolidBody(other)||differentHeight(actor,other))continue;
       if(player&&isPlayer&&sharedPassage(game))continue;
       if(player&&!isPlayer&&actor.swordDash||!player&&isPlayer&&other.swordDash)continue;
       if(!sameScene(game,actor,other,player,isPlayer))continue;
       if((actor.runeboundCat&&isPlayer)||(other.runeboundCat&&player))continue;
       if(isPlayer&&!player&&!enemyCanSeeTarget(actor,other))continue;
       if(!isPlayer&&player&&!enemyCanSeeTarget(other,actor))continue;
-      const radius=spacingRadius(actor)+spacingRadius(other);
-      if(Math.abs(actor.x-other.x)<=radius+Math.abs(dx)&&Math.abs(actor.y-other.y)<=radius+Math.abs(dy))nearby.push({other,radius});
+      nearby.push({other,radius});
     }
   };
-  collect(players,true);collect(game.enemies,false);collect(game.ghosts,false);
+  collect(players,true);collect(grid?grid.near(actor,own+grid.max+5+Math.max(mx,my)):game.enemies,false);collect(game.ghosts,false);
   return nearby;
 }
 export function bodyStepClear(nearby,actor,x,y){
@@ -86,8 +92,34 @@ export function separateActorBodies(game,dt){
   const players=(game.players||[]).filter(a=>a.hp>0&&hasSolidBody(a)&&!a.room&&!a.controlledFollowerId&&!activeHouseSeat(game,a)),enemies=[...(game.enemies||[]),...(game.ghosts||[])].filter(a=>a.hp>0&&!a.room&&!a.graveEmergence&&!a.controlledBy&&hasSolidBody(a));
   const actors=[...players,...enemies];
   const seated=game.trainTest?.design.activeRoom==='diagon'?new Set(players.filter(p=>activeGardenBench(game,p))):null;
-  for(let pass=0;pass<2;pass++)for(let i=0;i<actors.length;i++)for(let j=i+1;j<actors.length;j++){
+  // Keep even temporarily non-solid enemies indexed for contactCandidates.
+  const indices=new Map(actors.map((a,i)=>[a,i]));
+  duringCrowd(game,game.enemies||[],spacingRadius,grid=>{
+  const extras=[...players,...(game.ghosts||[])];
+  let pairs=0;
+  for(let pass=0;pass<2;pass++)for(let i=0;i<actors.length;i++){
+   const source=actors[i],range=grid&&spacingRadius(source)+grid.max+5;
+   const candidates=after=>{
+    const result=[];
+    // Body movement already rejects overlap. Only sort pairs which could
+    // actually touch. Requery if a push changes the source position.
+    for(const b of grid.near(source,range,false)){
+      const j=indices.get(b);
+      if(j>after&&Math.abs(b.x-source.x)<=range&&Math.abs(b.y-source.y)<=range)result.push(j);
+    }
+    for(const b of extras){const j=indices.get(b);if(j>after)result.push(j);}
+    return result.sort((a,b)=>a-b);
+   };
+   let list=grid&&candidates(i),k=0;
+   for(let j=grid?list[k++]:i+1;j<actors.length;j=grid?list[k++]:j+1){
+    pairs++;
     const a=actors[i],b=actors[j];
+    // Siege movement already enforces the extra five pixels. Reject
+    // distant pairs before visibility, status and room lookups.
+    if(a.houseSiege&&b.houseSiege){
+      const r=spacingRadius(a)+spacingRadius(b)+5;
+      if((a.x-b.x)**2+(a.y-b.y)**2>=r*r)continue;
+    }
     if(j<players.length&&sharedPassage(game))continue;
     if(i<players.length&&j>=players.length&&a.swordDash)continue;
     if(!sameScene(game,a,b,i<players.length,j<players.length))continue;
@@ -101,12 +133,23 @@ export function separateActorBodies(game,dt){
     const push=Math.min((minimum-d)*.52,Math.max(1,dt*110)),ux=Math.cos(angle),uy=Math.sin(angle);
     const fixedA=a.vehicleId||seated?.has(a)||stationaryCreature(a),fixedB=b.vehicleId||seated?.has(b)||stationaryCreature(b);
     if(fixedA&&fixedB)continue;
+    const x0=a.x,y0=a.y;
     if(fixedB)game.moveActor(a,-ux*push*2,-uy*push*2,flies(a));
     else if(fixedA)game.moveActor(b,ux*push*2,uy*push*2,flies(b));
     else if(players.includes(a)&&enemies.includes(b))game.moveActor(b,ux*push*2,uy*push*2,flies(b));
     else if(players.includes(b)&&enemies.includes(a))game.moveActor(a,-ux*push*2,-uy*push*2,flies(a));
     else {game.moveActor(a,-ux*push,-uy*push,flies(a));game.moveActor(b,ux*push,uy*push,flies(b));}
+    if(grid){
+      if(grid.order.has(b))grid.move(b);
+      if(a.x!==x0||a.y!==y0){
+       if(grid.order.has(a))grid.move(a);
+       list=candidates(j);k=0;
+      }
+    }
+   }
   }
+  if(game.crowdStats)game.crowdStats.pairs=pairs;
+  });
 }
 export function separateRoomEnemyBodies(game,room,dt){
  const enemies=[...(game.enemies||[]),...(game.ghosts||[])].filter(a=>a.hp>0&&hasSolidBody(a)&&a.room===room),players=(game.players||[]).filter(a=>a.hp>0&&a.room===room),actors=[...players,...enemies];

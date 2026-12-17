@@ -66,6 +66,11 @@ function stationRiverMask(d,x,y,blocked){
  }
  stationRiverMasks.set(blocked,{key,path});return path;
 }
+export function coversReflectionView(cached,key,left,top,width,height){
+ return cached?.key===key&&left>=cached.left&&top>=cached.top&&
+  left+width<=cached.right&&top+height<=cached.bottom&&
+  cached.right-cached.left-width<=512&&cached.bottom-cached.top-height<=512;
+}
 function reflectionMasks(g,left,top,ww,hh,iceShelves){
  const path=new Path2D(),iceCells=new Set(),t=g.trainTest;
  const wilds=t?.design.wildLands&&!t.design.activeRoom;
@@ -254,14 +259,16 @@ export class WaterInteractionRenderer{
    const pools=wild&&wildHomestead(design)?.pools;
    // The mask is in world space. The reflection texture and impact uniforms
    // stay aligned to the exact camera even while reusing nearby coverage.
-   const maskKey=wild?[ww,hh,g.seed,g.trainTest.grassSeed,...(pools||[]).flatMap(p=>[p.x,p.y,p.w,p.h])].join(':'):null;
+   // The moving divider changes pane dimensions every frame. Only the
+   // world rectangle needs to cover the new view, not match its size.
+   const maskKey=wild?[g.seed,g.trainTest.grassSeed,...(pools||[]).flatMap(p=>[p.x,p.y,p.w,p.h])].join(':'):null;
    const cached=this.wildMasks,pad=128;
    let masks;
-   if(wild&&cached?.key===maskKey&&Math.abs(left-cached.left)<=pad&&Math.abs(top-cached.top)<=pad){
+   if(wild&&coversReflectionView(cached,maskKey,left,top,ww,hh)){
     masks=cached.masks;
    }else if(wild){
     masks=reflectionMasks(g,left-pad,top-pad,ww+2*pad,hh+2*pad,this.iceShelves);
-    this.wildMasks={key:maskKey,left,top,masks};
+    this.wildMasks={key:maskKey,left:left-pad,top:top-pad,right:left+ww+pad,bottom:top+hh+pad,masks};
    }else masks=reflectionMasks(g,left,top,ww,hh,this.iceShelves);
    this.mask=masks.water;this.iceMask=masks.ice;this.dryMask=masks.dry;
    if(!this.mask&&!this.iceMask){this.frame=key;this.stats={mode:'off',donors:0,swimmers:0,landings:0,steps:0,iceTiles:0};return;}

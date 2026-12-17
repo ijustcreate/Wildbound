@@ -18,6 +18,8 @@ export const NOTHING_HOLE_ISLET_WORLD=snapShape(moveShape(ISLET.map(([x,y])=>[x*
 export const NOTHING_CUTOUT_WORLD=[...NOTHING_HOLE_OUTER_WORLD,NOTHING_HOLE_OUTER_WORLD[0],
  ...NOTHING_HOLE_ISLET_WORLD,NOTHING_HOLE_ISLET_WORLD[0],NOTHING_HOLE_OUTER_WORLD[0]];
 
-export const nothingHoleAt=(x,y)=>pointInsideNothingShape(NOTHING_CUTOUT_WORLD,x,y);
+const xs=NOTHING_CUTOUT_WORLD.map(p=>p[0]),ys=NOTHING_CUTOUT_WORLD.map(p=>p[1]);
+const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
+export const nothingHoleAt=(x,y)=>x>=left&&x<=right&&y>=top&&y<=bottom&&pointInsideNothingShape(NOTHING_CUTOUT_WORLD,x,y);
 export const nothingIsletAt=(x,y)=>pointInsideNothingShape(NOTHING_ISLET_WORLD,x,y);
 export const nothingLakeClearsProp=(x,y)=>((x-NOTHING_PORTAL.x)/240)**2+((y-NOTHING_PORTAL.y-29)/169)**2<1;

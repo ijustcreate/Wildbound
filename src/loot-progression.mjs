@@ -22,14 +22,19 @@ const ZONE_FAVORITES=Object.freeze({
  temple:['jade_pendant','sun_wand','sun_crown','sun_plate','sun_blade','sun_bow','sun_shield','dawn_cape','groveheart_focus','bastion_shield'],
  house:['hearth_pendant','linen_cap','linen_shirt','linen_pants','sandals'],
 });
-const BLOCKED=new Set(['devOnly','supplyOnly','npcOnly','bossOnly','questReward']);
+const BLOCKED=new Set(['gmOnly','devOnly','supplyOnly','npcOnly','bossOnly','questReward']);
 const rankOf=id=>RARITY_RANK[ITEMS[id]?.rarity]??-1;
 const medianLevel=party=>{
  const levels=(party||[]).map(p=>Math.max(1,Number(p?.level)||1)).sort((a,b)=>a-b);
  return levels.length?levels[Math.floor((levels.length-1)/2)]:1;
 };
-// Uncommon equipment is currently supply-only, so normal world drops use the
-// four tiers that have actual progression gear: common, rare, unique, legendary.
+// Cumulative chances per 1,000 successful equipment drops.
+export function fieldTier(level,r){
+ const cut=level<=5?[650,930,995,1000]:level<=10?[400,780,970,999]:
+  level<=20?[200,580,910,997]:[100,400,820,994];
+ const i=cut.findIndex(n=>r*1000<n);
+ return RANK_RARITY[i<0?4:i];
+}
 const stageRank=level=>level<=3?0:level<=6?2:level<=10?3:4;
 
 function fitsCurrentParty(id,party,rank){
@@ -54,13 +59,14 @@ export function rollProgressionGear(random=Math.random,options={}){
  const {party=[],slot=null,exclude=[],minRarity=null,boss=false,threat=0,preferredBase=null}=options;
  const biome=options.biome||'general';
  const zoneCap=ZONE_CAP[biome]??2;
- const partyStage=stageRank(medianLevel(party));
- const threatStage=Number(threat)>=320?4:Number(threat)>=180?3:Number(threat)>=95?2:0;
- let target=Math.min(zoneCap,Math.max(partyStage,threatStage)+(boss?1:0));
+ // Threat already affects the chance of receiving a piece. Elites and bosses
+ // get a quality floor. Never promote a normal roll into legendary gear.
+ const rolled=minRarity?0:RARITY_RANK[fieldTier(medianLevel(party),random())];
+ let target=Math.min(zoneCap,Math.max(rolled,boss?2:threat>=180?1:0));
  if(minRarity){const requested=RARITY_RANK[minRarity];if(requested!=null)target=Math.min(zoneCap,requested);}
  const eligible=Object.keys(ITEMS).filter(id=>{
   const d=ITEMS[id];
-  return d?.slot&&(!slot||d.slot===slot)&&![...BLOCKED].some(flag=>d[flag])&&rankOf(id)>=0&&rankOf(id)<=target&&!exclude.includes(id);
+  return d?.slot&&!['gallery_medallion','phantom_charm','miners_keepsake'].includes(id)&&(!slot||d.slot===slot)&&![...BLOCKED].some(flag=>d[flag])&&rankOf(id)>=0&&rankOf(id)<=target&&!exclude.includes(id);
  });
  if(!eligible.length)return null;
  const exact=eligible.filter(id=>rankOf(id)===target);
@@ -69,6 +75,8 @@ export function rollProgressionGear(random=Math.random,options={}){
  if(preferred.length)pool=preferred;
  const usable=pool.filter(id=>fitsCurrentParty(id,party,target));
  if(usable.length)pool=usable;
+ const varied=pool.filter(id=>!options.avoidSlots?.includes(ITEMS[id].slot));
+ if(varied.length)pool=varied;
  const favorites=ZONE_FAVORITES[biome]||[];
  const themed=pool.filter(id=>favorites.includes(id));
  // Keep named regional gear discoverable while retaining a broad shared pool.

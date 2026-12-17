@@ -1,10 +1,11 @@
 import {cemeteryShoreMargin,sketchBeachMargin,sketchUniformSurfaceTile,wildLandsPathAt} from './wild-lands-geography.mjs';
-import {castleIslandSandEdge,castleIslandShoreRegion} from './wild-north-geography.mjs';
+import {castleIslandSandEdge,castleIslandShoreRegion,northernRoad} from './wild-north-geography.mjs';
 import {wildHash,wildLandsGround,wildLandsSurface,wildLandsSurfaceAt} from './wild-lands-world.mjs';
 import {forestGroundTone} from './forest-art.mjs';
 
 const SAND=['#bca479','#c6ad80','#d0b68a','#d8bf93','#dfc89f'];
 const CASTLE_SAND=['#c5b38b','#cebe95','#d9caa3','#e1d4b0','#e9dfbf'];
+const CASTLE_BEACH_ROAD=['#94876c','#a09073','#ad9e7b','#bfaf8c','#cebe95'];
 const grassPlan={seed:42,routeField:new Float32Array(10000).fill(200)};
 const sandEdge=(x,y)=>sketchBeachMargin(x,y)+7*Math.sin(x*.083-y*.091)+4*Math.sin(x*.149+y*.155);
 
@@ -17,14 +18,31 @@ export function wildSandTone(x,y){
 
 export function drawCastleBeachEdge(c,x,y,originX,originY,scale){
  const cx=x+16,cy=y+16;
- if(!castleIslandShoreRegion(cx,cy)||wildLandsPathAt(cx,cy)||Math.abs(castleIslandSandEdge(cx,cy))>=46)return false;
- const step=Math.max(4,scale);
+ const roadEnd=cx>2960&&cx<3180&&cy>-2560&&cy<-2336;
+ const bend=cx>2800&&cx<4120&&cy>-5050&&cy<-3060&&northernRoad(cx,cy,25);
+ if(!roadEnd&&!bend&&(!castleIslandShoreRegion(cx,cy)||wildLandsPathAt(cx,cy)||Math.abs(castleIslandSandEdge(cx,cy))>=46))return false;
+ // Resolve the oblique crossing on the same two-pixel grid as the rails.
+ const crossing=bend&&cy>-3920&&cx<3760;
+ const step=Math.max(crossing?2:4,scale);
  for(let dy=0;dy<32;dy+=step)for(let dx=0;dx<32;dx+=step){
   const px=x+dx+step/2,py=y+dy+step/2,edge=castleIslandSandEdge(px,py);
   const grain=wildHash(px,py),sandy=edge+(grain-.48)*9>0;
   const left=(x+dx-originX)/scale,top=(y+dy-originY)/scale,size=step/scale;
   c.fillStyle=sandy?wildSandTone(px,py):forestGroundTone(grassPlan,px,py);
+  const onRoad=(roadEnd||bend)&&wildLandsPathAt(px,py);
+  if(onRoad){
+   const fade=Math.max(0,Math.min(1,(py+2480+6*Math.sin(px*.13))/92+(grain-.5)*.24));
+   c.fillStyle=fade>.86?wildSandTone(px,py):CASTLE_BEACH_ROAD[Math.floor(fade*5)];
+  }
   c.fillRect(left,top,size,size);
+  if(onRoad){
+   if(scale<=2&&grain>.92){
+    c.fillStyle=grain>.96?'#af9d7c':'#84765d';
+    const inset=size>=2?1:0;
+    c.fillRect(left+inset,top+inset,1,1);
+   }
+   continue;
+  }
   if(scale>2||grain<.81||Math.abs(edge)>=23)continue;
   c.fillStyle=sandy?(grain>.92?'#f0e5c7':'#aa9a74'):(grain>.92?'#a0a263':'#3d5838');
   c.fillRect(left+(grain>.95?0:1),top+1,1,1);
@@ -34,8 +52,9 @@ export function drawCastleBeachEdge(c,x,y,originX,originY,scale){
 
 export function drawWildSandTile(c,d,x,y,originX,originY,scale){
  const cx=x+16,cy=y+16,ground=wildLandsGround(d,cx,cy);
- if(d.activeRoom||ground==='house'||ground==='mountain'||wildLandsPathAt(cx,cy))return;
+ if(d.activeRoom||ground==='house'||ground==='mountain')return;
  if(y<0&&drawCastleBeachEdge(c,x,y,originX,originY,scale))return;
+ if(wildLandsPathAt(cx,cy))return;
  // The map biome is intentionally tile-based, but the visible coast is not.
  // Do not let that coarse classification drop the first sand pixels from an
  // otherwise valid shoreline tile; doing so creates square bites at seams.

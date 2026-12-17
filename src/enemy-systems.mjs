@@ -1,3 +1,5 @@
+import {crowdGrid} from './crowd-grid.mjs';
+import {decision} from './simulation-cadence.mjs';
 import {avoidRivals} from './monster-factions.mjs';
 import {ENEMY_COMBAT_CATALOG,combatPhase} from './enemy-combat-catalog.mjs';
 // Shared, serializable combat decisions. No renderer/navigation dependencies.
@@ -6,7 +8,12 @@ export const hostileEnemy=e=>e&&e.hp>0&&!e.practiceTarget&&!e.wildlife&&!e.pet&&
 // shared turn budget. Role slots survive deaths/reordering and serialize as data.
 export function enemyPursuitGoal(g,e,p){
  if(!hostileEnemy(e)||e.ownerKey!=null||e.allyOwner!=null||!g.players?.includes(p)||e.boss||e.cryptBoss||/boss|queen|dragon|reaper/.test(e.kind)||['windup','active'].includes(combatPhase(e)))return p;
- const peers=(g.enemies||[]).filter(a=>hostileEnemy(a)&&a.ownerKey==null&&a.allyOwner==null&&a.kind===e.kind&&(a.room??null)===(e.room??null)&&Math.abs((a.groundHeight||0)-(e.groundHeight||0))<16&&Math.hypot(a.x-e.x,a.y-e.y)<650&&(a.group===e.group||Math.hypot(a.x-e.x,a.y-e.y)<350));
+ const distance=Math.hypot(p.x-e.x,p.y-e.y);
+ if(distance<=100)return pursuit(g,e,p);
+ return decision(g,e,'pursuit',distance,()=>({target:p,goal:pursuit(g,e,p)}),plan=>plan.target===p).goal;
+}
+function pursuit(g,e,p){
+ const peers=(g.enemies||[]).filter(a=>a.kind===e.kind&&hostileEnemy(a)&&a.ownerKey==null&&a.allyOwner==null&&(a.room??null)===(e.room??null)&&Math.abs((a.groundHeight||0)-(e.groundHeight||0))<16&&(a.x-e.x)**2+(a.y-e.y)**2<(a.group===e.group?650**2:350**2));
  if(peers.length<2)return p;
  if(peers.some(a=>a.pursuitTactic?.kind!==a.kind)){
  const used=new Set(peers.filter(a=>a.pursuitTactic?.kind===e.kind).map(a=>a.pursuitTactic.slot));
@@ -25,6 +32,11 @@ export function enemyPursuitGoal(g,e,p){
  return {x:p.x+dx*lead-fy*lateral*side,y:p.y+dy*lead+fx*lateral*side};
 }
 export function chooseEnemyTarget(g,e,targets){
+  if(targets.length<2)return selectTarget(g,e,targets);
+  const nearest=targets.reduce((n,p)=>p?Math.min(n,Math.hypot(p.x-e.x,p.y-e.y)):n,Infinity);
+  return decision(g,e,'target',nearest,()=>selectTarget(g,e,targets),p=>p&&p.hp>0&&!p.room&&targets.includes(p));
+}
+function selectTarget(g,e,targets){
   const valid=targets.filter(p=>p&&p.hp>0&&!p.room&&p!==e);if(!valid.length)return null;
   const now=g.time||0,m=e.enemyMind??={threat:[]};
   m.threat=(m.threat||[]).filter(t=>now-t.time<8&&valid.some(p=>p.id===t.id)).slice(-8);
@@ -68,7 +80,8 @@ export function crowdSteering(g,e,dx,dy,radius=8){
   if(!hasSolidBody(e)||!hostileEnemy(e)||!g.enemies?.includes(e))return {x:dx,y:dy};
   const step=Math.hypot(dx,dy);if(!step)return {x:dx,y:dy};
   let sx=0,sy=0,count=0;
-  for(const other of g.enemies){
+  const grid=crowdGrid(g);
+  for(const other of grid?grid.near(e,radius+10):g.enemies){
     if(other===e||!hasSolidBody(other)||!hostileEnemy(other)||Math.abs((other.groundHeight||0)-(e.groundHeight||0))>12)continue;
     const x=e.x-other.x,y=e.y-other.y,d=Math.hypot(x,y),spacing=radius+10;
     if(d>=spacing)continue;

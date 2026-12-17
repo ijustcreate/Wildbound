@@ -10,7 +10,12 @@ const deadline=setTimeout(()=>app.exit(1),140000);
 app.whenReady().then(async()=>{
  const win=new BrowserWindow({show:false,width:1200,height:790,webPreferences:{backgroundThrottling:false}});
  win.webContents.setAudioMuted(true);
- const errors=[];
+ const errors=[],captures=[];
+ win.webContents.on('console-message',event=>{
+  if(!event.message.startsWith('gazette-shot '))return;
+  const {name,rect}=JSON.parse(event.message.slice(13));
+  captures.push(win.webContents.capturePage(rect).then(img=>fs.writeFileSync(path.join(output,name+'.png'),img.toPNG())));
+ });
  win.webContents.on('console-message',event=>{if(event.level==='error')errors.push(event.message);});
  try{
   await win.loadFile(path.join(base,'index.html'),{query:{tools:'1'}});
@@ -33,7 +38,7 @@ app.whenReady().then(async()=>{
    const {BACKPACK_SLOTS,count,give,stat}=await import('./src/items.mjs');
    const {broomFlightSpeed}=await import('./src/broom-mount.mjs');
    const {quidditchRecord}=await import('./src/quidditch-records.mjs');
-   const {WIZARD_CARDS}=await import('./src/wizard-cards.mjs');
+   const {WIZARD_CARDS}=await import('./src/wizard-album.mjs');
    const game=new Game(()=>.5),hero=game.addPlayer('keyboard','Pitch tester');game.start();game.openingBoard=false;
    const tools=wildboundPolishTest,assets=tools.assets;tools.game=game;tools.show('play');game.spriteLibrary=assets.library;game.persist=()=>{};game.onSound=()=>{};
    const pictures={},checks=[],ok=(value,label)=>{if(!value)throw new Error(label);checks.push(label);};
@@ -91,6 +96,29 @@ app.whenReady().then(async()=>{
    ok(game.portalTransition.effect==='portkey','The arrival requests a visible Portkey warp');
    const match=t.quidditch,bag=JSON.stringify(hero.inventory);
    capture('pitch-arrival');
+   {
+    const {x,y}=hero;
+    point(7662,4450);capture('stands');
+    const start=t.time;
+    for(let frame=1;frame<=12;frame++){
+     t.time=start+frame/4;renderer.draw(game,.016);
+     if(frame===3)pictures['crowd-wave']=canvas.toDataURL();
+    }
+    t.time=start;
+    ok(pictures.stands!==pictures['crowd-wave'],'The crowd and flags animate with the game clock');
+    point(7050,5100);capture('west-edge');
+    point(8960,5170);capture('east-edge');
+    const art=await import('./src/quidditch-pitch-art.mjs'),overview=document.createElement('canvas');
+    overview.width=1250;overview.height=960;
+    const ctx=overview.getContext('2d'),objects=[];
+    ctx.scale(.5,.5);ctx.translate(-6750,-4150);
+    art.drawQuidditchGround(ctx);
+    art.queueQuidditchPitch(ctx,match,t.time,()=>true,objects,null,null,hero,renderer.animator);
+    for(const obj of objects.sort((a,b)=>a.depth-b.depth))obj.paint();
+    pictures.overview=overview.toDataURL();
+    point(8660,5750);capture('south-stands');
+    point(x,y);
+   }
    point(7980,5450,0);
    const startX=hero.x,startStep=hero.step;
    keyboard({x:.45},5);
@@ -135,11 +163,12 @@ app.whenReady().then(async()=>{
    game.update(.05,dashInput);
    code('keyup','KeyD');code('keyup','Space');
    ok(hero.dashTime>0&&hero.x-boostStart>cruiseDistance*1.5&&hero.jumpHeight===64,'The loaner broom boosts while keeping its altitude');
-   keyboard({},64);
+   capture('boost');keyboard({},64);
    point(QUIDDITCH_TRUNK.x,QUIDDITCH_TRUNK.y+45,40);interact();
    ok(match.phase==='playing'&&match.bludgers.length===2,'Opening the trunk releases both Bludgers and starts play');
    ok(!game.blocked(QUIDDITCH_TRUNK.x,QUIDDITCH_TRUNK.y),'The chest leaves the playable field and no longer blocks movement');
    capture('balls-released');
+   for(let i=0;i<7;i++){keyboard();capture('trails-'+i);}
    point(match.quaffle.x,match.quaffle.y+12,Math.max(28,match.quaffle.z));pitchX();
    ok(match.quaffle.holderId===String(hero.id)&&JSON.stringify(hero.inventory)===bag,'An airborne player catches and carries the Quaffle in the world');
    ok(quidditchVisualActor(hero).equipment.hand1===null&&hero.equipment.hand1==='starter_wand','Pitch art hides the equipped wand without removing it');
@@ -150,6 +179,24 @@ app.whenReady().then(async()=>{
    keyboard({},16);
    ok(match.scores.gold===1&&match.scores.violet===0,'A thrown Quaffle scores one point in the opposing hoop');
    capture('goal-scored');
+   {
+    const trial=structuredClone(match),saved={x:hero.x,y:hero.y,h:hero.jumpHeight};
+    const {advanceQuidditchMatch}=await import('./src/quidditch-match.mjs');
+    trial.ai=[];trial.bludgers=[];
+    const players=Array.from({length:6},(_,i)=>({id:'test-'+i,hp:1,x:7400+i*200,y:4500,team:i<3?'gold':'violet'}));
+    while(trial.quaffle.resetAt>trial.time)advanceQuidditchMatch(trial,.05,players);
+    ok(!trial.quaffle.resetAt&&trial.quaffle.x===8000&&trial.quaffle.y===5110,'The scored ball becomes visible again at midfield');
+    point(7930,5140,48);t.quidditch=trial;capture('center-reset');t.quidditch=match;point(saved.x,saved.y,saved.h);
+   }
+   {
+    const trial=structuredClone(match),target=trial.ai.find(a=>a.team==='violet');
+    const {advanceQuidditchMatch}=await import('./src/quidditch-match.mjs');
+    Object.assign(target,{x:hero.x+20,y:hero.y,z:hero.jumpHeight,jumpHeight:hero.jumpHeight});
+    trial.random=1;
+    advanceQuidditchMatch(trial,.025,[{...hero,dashTime:.1}]);
+    ok(trial.dazed[target.id]>trial.time,'Broom contact slows the opposing rider');
+    t.quidditch=trial;capture('impact');t.quidditch=match;
+   }
    const rival=match.ai.find(a=>a.team==='violet'),savedAvailability=match.snitch.availableAt;
    point(7800,5300,52);Object.assign(rival,{x:7829,y:5300,z:52,jumpHeight:52});
    match.snitch.availableAt=match.time+9;match.quaffle.holderId=rival.id;
@@ -189,6 +236,7 @@ app.whenReady().then(async()=>{
     const controllerBoost=tools.inputFrame(),controllerStart=hero.x;
     ok(controllerBoost['pad:0'].dodge&&!controllerBoost['pad:0'].broomDescend,'The default controller trigger requests a dash');
     game.update(.05,controllerBoost);
+    capture('controller-boost');
     ok(hero.dashTime>0&&hero.x-controllerStart>17,'The controller boosts a broom during an active match');
     pad.axes[0]=0;pad.buttons[7]={pressed:false,value:0};
     for(let frame=0;frame<10;frame++)game.update(.05,tools.inputFrame());
@@ -216,8 +264,8 @@ app.whenReady().then(async()=>{
     ok(!labels.some(text=>/catch snitch/i.test(text)),'The floating catch prompt is absent outside reach');
     labels.length=0;
     point(match.snitch.x,match.snitch.y,match.snitch.z+35);
-    capture('snitch-too-high');
-    ok(!labels.some(text=>/catch snitch/i.test(text)),'The catch prompt is absent at the wrong altitude');
+    capture('snitch-above');
+    ok(labels.some(text=>/catch snitch/i.test(text)),'The catch prompt works across altitudes');
     labels.length=0;
     point(match.snitch.x,match.snitch.y,match.snitch.z);
     capture('snitch-in-reach');
@@ -235,7 +283,11 @@ app.whenReady().then(async()=>{
    }
    pitchX();
    ok(match.snitch.holderId===String(hero.id)&&match.phase==='playing','Catching the Snitch gives physical custody while play continues');
+   // A pursuing Bludger can hit immediately after a successful catch.
+   for(let i=0;i<40&&match.stagger[hero.id]>match.time;i++)keyboard({x:1});
+   ok(!(match.stagger[hero.id]>match.time),'The rider has recovered before attempting the steal');
    point(7800,5300,52);Object.assign(rival,{x:7829,y:5300,z:52,jumpHeight:52});
+   if(match.quaffle.holderId===rival.id)match.quaffle.holderId=null; // One rider cannot carry both balls.
    Object.assign(match.snitch,{holderId:rival.id,stealUntil:0});
    code('keydown','KeyF');game.update(.025,tools.inputFrame());code('keyup','KeyF');
    ok(match.snitch.holderId===String(hero.id)&&match.events.some(event=>event.type==='snitch-stolen'&&event.fromId===rival.id),'Native keyboard F steals a held Snitch while riding a broom');
@@ -248,14 +300,35 @@ app.whenReady().then(async()=>{
    ok([match.quaffle,match.snitch,...match.bludgers].every(b=>b.x===QUIDDITCH_TRUNK.x&&b.y===QUIDDITCH_TRUNK.y&&b.z===0),'All four balls return to the closed chest');
    keyboard({block:true});
    ok(!hero.broomMount&&!quidditchFieldBlocked(hero.x,hero.y,8),'Dismount at the pedestal settles the explorer beside it');
-   point(QUIDDITCH_BOARD.x,QUIDDITCH_BOARD.y-26,0);interact();
+   point(QUIDDITCH_BOARD.x,QUIDDITCH_BOARD.y+31,0);capture('bulletin');interact();
+   const paperShot=async name=>{
+    const panel=document.querySelector('.quidditch-board-session');
+    const {left,top,width,height}=panel.getBoundingClientRect();
+    await new Promise(resolve=>nativeAnimationFrame(()=>nativeAnimationFrame(resolve)));
+    console.log('gazette-shot '+JSON.stringify({name,rect:{x:Math.round(left),y:Math.round(top),width:Math.ceil(width),height:Math.ceil(height)}}));
+    await new Promise(resolve=>setTimeout(resolve,170));
+   };
    tools.heroUI.draw(game,renderer);
    ok(hero.ui?.quidditchBoard&&document.querySelector('.quidditch-board-ui')?.textContent.includes('Pitch flight'),
     'Interacting with the entrance board opens the animated personal record UI');
+   await paperShot('newspaper');
+   const boardPanel=document.querySelector('.quidditch-board-session');
+   ok(!getComputedStyle(boardPanel).backgroundImage.includes('settings-wood'),'The Gazette uses paper instead of the inventory wood texture');
+   const legend=boardPanel.querySelector('.quidditch-board-help').getBoundingClientRect(),paper=boardPanel.getBoundingClientRect();
+   ok(legend.bottom<=paper.bottom-5,'The control legend fits inside the page with '+(paper.bottom-legend.bottom)+' px below');
+   const fullStyle=boardPanel.style.cssText;
+   boardPanel.style.width='370px';boardPanel.style.height='450px';
+   await paperShot('small-gazette');
+   ok(boardPanel.scrollWidth<=boardPanel.clientWidth+1,'The narrow paper fits the available width');
+   boardPanel.style.cssText=fullStyle;
+   const portrait=document.querySelector('.quidditch-board-portrait'),firstPrint=portrait.toDataURL();
+   tools.heroUI.draw(game,renderer);
+   ok(firstPrint!==portrait.toDataURL(),'The mounted player moves in the newspaper');
+   ok(document.querySelectorAll('.quidditch-stat').length===8,'All eight original personal statistics are present');
    game.inventoryAction(hero,'down');tools.heroUI.draw(game,renderer);
    ok(hero.ui.tab==='posts'&&document.querySelector('.quidditch-board-ui')?.textContent.includes('OPEN PRACTICE'),
     'Down on the board switches to controller navigable pitch notices');
-   game.inventoryAction(hero,'close');
+   await paperShot('notices');game.inventoryAction(hero,'close');
    for(let i=0;i<150;i++)keyboard();
    const rider=match.ai.find(a=>a.team==='gold');
    ok(match.ai.every(a=>a.landed&&a.jumpHeight===0&&!a.broomMount),'The five NPC teammates and opponents finish on foot');
@@ -367,28 +440,28 @@ app.whenReady().then(async()=>{
    const firstCollected=WIZARD_CARDS.findIndex(card=>collectedIds.has(card.id));
    useBackpackItem('wizard_card_collection');
    let popup=drawAlbum();
-   ok(popup?.textContent.includes('2 / 20 collected · 18 missing')&&slotLabel(popup)===(firstCollected+1)+' / 20'&&
+   ok(popup?.textContent.includes('2 / 40 collected · 38 missing')&&slotLabel(popup)===(firstCollected+1)+' / 40'&&
     popup.querySelector('h3')?.textContent===WIZARD_CARDS[firstCollected].name,
-    'The partial album opens on the first collected catalog card and counts eighteen missing');
+    'The partial album opens on the first collected catalog card and counts thirty-eight missing');
    const jumpButtons=[...popup.querySelectorAll('.wizard-card-slots button')];
-   ok(jumpButtons.length===20&&jumpButtons.every((button,index)=>{
+   ok(jumpButtons.length===40&&jumpButtons.every((button,index)=>{
     const missing=!collectedIds.has(WIZARD_CARDS[index].id);
     return button.dataset.slot===String(index)&&button.classList.contains('is-missing')===missing&&
      (!missing||button.textContent.trim()==='?');
-   }),'The partial album displays all twenty direct jumps and marks every missing slot with a question mark');
+   }),'The partial album displays all forty direct jumps and marks every missing slot with a question mark');
    jumpButtons[0].click();popup=drawAlbum();
-   ok(hero.ui.wizardCards.index===0&&slotLabel(popup)==='1 / 20'&&popup.querySelector('.wizard-card-placeholder')?.textContent.includes('?'),
+   ok(hero.ui.wizardCards.index===0&&slotLabel(popup)==='1 / 40'&&popup.querySelector('.wizard-card-placeholder')?.textContent.includes('?'),
     'Selecting the first missing slot shows its question-mark card');
    navCard(popup,'prev');popup=drawAlbum();
-   ok(hero.ui.wizardCards.index===19&&slotLabel(popup)==='20 / 20'&&popup.querySelector('h3')?.textContent===WIZARD_CARDS[19].name,
-    'Previous wraps to slot twenty and displays its collected wizard');
+   ok(hero.ui.wizardCards.index===39&&slotLabel(popup)==='40 / 40'&&popup.querySelector('h3')?.textContent===WIZARD_CARDS[39].name,
+    'Previous wraps to slot forty and displays its collected wizard');
    navCard(popup,'next');popup=drawAlbum();
    popup.dispatchEvent(new WheelEvent('wheel',{deltaY:100,bubbles:true,cancelable:true}));
    popup=drawAlbum();
-   ok(hero.ui.wizardCards.index===1&&slotLabel(popup)==='2 / 20','The mouse wheel reaches a missing card slot');
+   ok(hero.ui.wizardCards.index===1&&slotLabel(popup)==='2 / 40','The mouse wheel reaches a missing card slot');
    popup.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true,cancelable:true}));
    popup=drawAlbum();
-   ok(hero.ui.wizardCards.index===0&&slotLabel(popup)==='1 / 20','The focused carousel accepts normal left arrow navigation');
+   ok(hero.ui.wizardCards.index===0&&slotLabel(popup)==='1 / 40','The focused carousel accepts normal left arrow navigation');
 
    const slotViews=[];
    for(const [index,card] of WIZARD_CARDS.entries()){
@@ -401,9 +474,9 @@ app.whenReady().then(async()=>{
     if(collected&&portrait&&!pictures['wizard-card-partial-known'])pictures['wizard-card-partial-known']=portrait.toDataURL();
     navCard(popup,'next');popup=drawAlbum();
    }
-   ok(slotViews.length===20&&slotViews.every((view,index)=>view.matches&&view.index===index&&view.label===(index+1)+' / 20'),
-    'All twenty slots follow catalog order, revealing collected wizards and showing a question mark for missing cards');
-   ok(hero.ui.wizardCards.index===0,'Next wraps from slot twenty back to slot one');
+   ok(slotViews.length===40&&slotViews.every((view,index)=>view.matches&&view.index===index&&view.label===(index+1)+' / 40'),
+    'All forty slots follow catalog order, revealing collected wizards and showing a question mark for missing cards');
+   ok(hero.ui.wizardCards.index===0,'Next wraps from slot forty back to slot one');
    game.inventoryAction(hero,'close');
    ok(give(hero.inventory,'chocolate_frog'),'One frog is ready to open with a full backpack');
    const fillerSlots=[];
@@ -417,21 +490,21 @@ app.whenReady().then(async()=>{
    album=findAlbum(hero);
    ok(album.contents.length===3&&count(hero,'wizard_card_collection')===1,'A full backpack still adds the next card to the same album');
    for(const index of fillerSlots)hero.inventory[index]=null;
-   ok(give(hero.inventory,'chocolate_frog',18),'The test explorer has enough frogs to finish the album and try one more');
-   for(let opened=0;opened<18;opened++){
+   ok(give(hero.inventory,'chocolate_frog',38),'The test explorer has enough frogs to finish the album and try one more');
+   for(let opened=0;opened<38;opened++){
     const index=hero.inventory.findIndex(item=>item?.type==='chocolate_frog');
     game.inventoryAction(hero,'select:'+index);game.inventoryAction(hero,'use');
    }
    game.random=originalRandom;
    album=findAlbum(hero);
-   ok(album.contents.length===20&&new Set(album.contents.map(card=>card.type)).size===20&&count(hero,'wizard_card_collection')===1&&!count(hero,'chocolate_frog'),
-    'Opening more frogs completes exactly twenty distinct cards in one slot');
+   ok(album.contents.length===40&&new Set(album.contents.map(card=>card.type)).size===40&&count(hero,'wizard_card_collection')===1&&!count(hero,'chocolate_frog'),
+    'Opening more frogs completes exactly forty distinct cards in one slot');
    const reloadedCollection=restoreSession(JSON.parse(JSON.stringify(saveSession(game)))).players[0];
    ok(JSON.stringify(findAlbum(reloadedCollection)?.contents)===JSON.stringify(album.contents),'A saved expedition restores the complete album');
    window.requestAnimationFrame=nativeAnimationFrame;
    useBackpackItem('wizard_card_collection');
    popup=drawAlbum();
-   ok(hero.ui.wizardCards?.index===0&&popup?.textContent.includes('Chocolate Card Collection')&&popup.textContent.includes('20 / 20 collected')&&
+   ok(hero.ui.wizardCards?.index===0&&popup?.textContent.includes('Chocolate Card Collection')&&popup.textContent.includes('40 / 40 collected')&&
     popup.querySelector('h3')?.textContent===WIZARD_CARDS[0].name,
     'Normal backpack Use opens the completed collection on the first wizard in catalog order');
    popup.querySelector('[data-nav="wizard-card-next"]').click();
@@ -458,6 +531,7 @@ app.whenReady().then(async()=>{
    return {pictures,checks};
   })()`);
   for(const [name,png] of Object.entries(result.pictures))fs.writeFileSync(path.join(output,name+'.png'),Buffer.from(png.split(',')[1],'base64'));
+  await Promise.all(captures);
   const report={passed:result.checks.length,checks:result.checks,errors,muted:win.webContents.isAudioMuted()};
   fs.writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2));
   console.log(JSON.stringify({passed:report.passed,errors,muted:report.muted}));

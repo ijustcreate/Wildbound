@@ -27,16 +27,28 @@ function checkSyntax(root = path.resolve(__dirname, '..')) {
     if (!types.has(manifest)) types.set(manifest, JSON.parse(fs.readFileSync(manifest,'utf8')).type);
     return types.get(manifest) === 'module';
   }
+  const known = new Set(files);
+  let imports = 0;
   for (const file of files) {
     if (SourceTextModule && isModule(file)) {
       try {
-        new SourceTextModule(fs.readFileSync(file, 'utf8'), {identifier:file});
+        const mod = new SourceTextModule(fs.readFileSync(file, 'utf8'), {identifier:file});
+        for (const spec of mod.dependencySpecifiers) {
+          if (!spec.startsWith('.')) continue;
+          const target = path.resolve(path.dirname(file),spec.split(/[?#]/)[0]);
+          if (!known.has(target) && (!fs.existsSync(target) ||
+              path.relative(root,target).split(path.sep).reduce((dir,part) =>
+                dir && fs.readdirSync(dir).includes(part) ? path.join(dir,part) : null,root) === null))
+            throw Error('Missing or mis-cased import '+spec);
+          imports++;
+        }
       } catch (error) {
         throw new Error(`Syntax check failed in ${file}: ${error.message}`, {cause:error});
       }
     } else execFileSync(process.execPath, ['--check', file], {stdio: 'inherit'});
   }
   console.log(`Syntax checked ${files.length} runtime files.`);
+  if (SourceTextModule) console.log(`Checked ${imports} relative static imports.`);
 }
 module.exports = {checkSyntax};
 if (require.main === module) checkSyntax();

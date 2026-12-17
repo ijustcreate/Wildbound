@@ -1,3 +1,5 @@
+import {robeTrianglePainter} from './rendering/characters/robe-coverage.mjs';
+
 // Ink, sleeve and panel colors stay in the Explorer's half-unit pixel grid.
 // Each row is jacket, breeches, boots, secondary fabric, trim, bright edge, shadow, tabard device.
 const sets=[null,
@@ -23,7 +25,9 @@ export function lookFor(index){
  const [shirt,pants,shoes]=sets[index];
  return {shirt:'#'+shirt,pants:'#'+pants,shoes:'#'+shoes};
 }
-const tint=(hex,s)=>'#'+hex.match(/../g).map(x=>Math.min(255,Math.round(parseInt(x,16)*s)).toString(16).padStart(2,'0')).join('');
+// A second pass shades existing highlights on the far leg. Ignore the
+// CSS prefix or the first channel becomes NaN and Canvas keeps the last ink.
+const tint=(hex,s)=>'#'+hex.replace(/^#/,'').match(/../g).map(x=>Math.min(255,Math.round(parseInt(x,16)*s)).toString(16).padStart(2,'0')).join('');
 const cache=new Map();
 export function clothTile(c,name,rows,palette,width,flip){
  const index=(name.startsWith('boot')?c.__boots:/^(trouser|thigh|calf)/.test(name)?c.__pants:name==='cuff'&&c.__gloves?c.__gloves:name==='shoulderCap'&&c.__shoulders?c.__shoulders:c.__kit)??c.__kit;
@@ -222,10 +226,14 @@ export function robePanels(c,p,d){
  const tones=[ink,fold,body,tint(body,1.21),trim,tint(body,.82),tint(fold,.83)].map(x=>x.startsWith('#')?x:'#'+x);
  // Cross sections run from the left silhouette to the right. Project the
  // round edge in the same shallow perspective as the Explorer camera.
- const row=(u,t)=>{
+ // The drape changes down the skirt, but each column is attached to
+ // the same point between the knees for all 21 samples along its length.
+ const count=32,back=Math.max(0,-cs);
+ const columns=Array.from({length:count+1},(_,i)=>{
+   const u=i*2/count-1;
    const depth=Math.sqrt(Math.max(0,1-u*u));
    const lateral=u*cs+depth*sn,forward=depth*cs-u*sn;
-   const w=clamp(.5+lateral*1.65,0,1),tip=t*t;
+   const w=clamp(.5+lateral*1.65,0,1);
    const foot={x:mix(legs[0].x,legs[1].x,w),y:mix(legs[0].y,legs[1].y,w)};
    const support=clamp((Math.abs(foot.x)-2)*.19,0,1);
    const lead=Math.max(0,forward);
@@ -234,44 +242,49 @@ export function robePanels(c,p,d){
    const falloff=1-Math.abs(u);
    const crease=Math.cos(3.2*Math.PI*lateral);
    const reach=clamp((u<0?-Math.min(legs[0].x,legs[1].x):Math.max(legs[0].x,legs[1].x))-3,0,6);
-   const wrap=(u*reach*.92+(foot.x-u*3)*.17)*t;
+   const wrap=u*reach*.92+(foot.x-u*3)*.17;
    // The front edge rides the leading shin. Only the trailing fabric
    // gets the full wind displacement, leaving room for the knee.
    // Seen from behind, let the trailing panel cover the high knee.
    // Keep the side edge near the hip as the free hem blows outward.
-   const back=Math.max(0,-cs);
-   const wind=sn*flow*(3.6+slack)*tip*(1-.94*lead)*(1-.42*back);
    const leading=Math.max(0,-sn*u);
-   const clearance=u*leading*Math.min(2.7,reach*.43+lift*.29)*t;
-   const x=u*(radius+(1.34+.85*back)*t)+wrap+clearance+wind+sn*.45*t+u*crease*.24*tip;
+   const clearance=u*leading*Math.min(2.7,reach*.43+lift*.29);
    const scoop=lead*Math.pow(1-Math.abs(lateral),2)*(school?3.1:2);
-   const y=-2+(height+2)*t+tip*(depth*1.75+.82*rear-.63*u*u-scoop
-     -lift*(.34+.3*support+.23*lead)-rear*flow*(1.9-back*1.25)+.4*crease+.45*slack+falloff*.2);
-   return {x,y,lateral,forward,depth};
+   const drop=depth*1.75+.82*rear-.63*u*u-scoop
+     -lift*(.34+.3*support+.23*lead)-rear*flow*(1.9-back*1.25)+.4*crease+.45*slack+falloff*.2;
+   return {u,lateral,forward,lead,wrap,clearance,crease,drop};
+ });
+ // The pleat direction does not change down a resting skirt.
+ for(let i=0;i<count;i++){
+   const q=columns[i],l=(q.lateral+columns[i+1].lateral)*.5;
+   q.ridgeAngle=l*3.2*Math.PI;
+   q.ridge=slack===0?Math.cos(q.ridgeAngle):0;
+   q.seam=Math.abs(l);
+   q.front=cs>-.5&&q.forward>.52;
+ }
+ const projectRow=(row,t)=>{
+   const tip=t*t;
+   for(let i=0;i<=count;i++){
+     const {u,lead,wrap,clearance,crease,drop}=columns[i];
+     const wind=sn*flow*(3.6+slack)*tip*(1-.94*lead)*(1-.42*back);
+     row[i].x=u*(radius+(1.34+.85*back)*t)+wrap*t+clearance*t+wind+sn*.45*t+u*crease*.24*tip;
+     row[i].y=-2+(height+2)*t+tip*drop;
+   }
  };
  c.save();c.translate(waist.x,waist.y);c.rotate(a);
+ const grid=c.__pixelGrid?.();
  // Fill in half-unit pixels with no antialiased triangle boundaries.
- const edge=(a,b,x,y)=>(b.x-a.x)*(y-a.y)-(b.y-a.y)*(x-a.x);
- function triangle(a,b,d,color){
-   const minX=Math.floor(2*Math.min(a.x,b.x,d.x)),maxX=Math.ceil(2*Math.max(a.x,b.x,d.x));
-   const minY=Math.floor(2*Math.min(a.y,b.y,d.y)),maxY=Math.ceil(2*Math.max(a.y,b.y,d.y));
-   c.fillStyle=tones[color];
-   for(let y=minY;y<maxY;y++)for(let x=minX;x<maxX;x++){
-     const px=x*.5+.25,py=y*.5+.25;
-     const e=edge(a,b,px,py),f=edge(b,d,px,py),g=edge(d,a,px,py);
-     if(Math.min(e,f,g)>=-1e-6||Math.max(e,f,g)<=1e-6)c.fillRect(x*.5,y*.5,.5,.5);
-   }
- }
- const count=32;
- let last=Array.from({length:count+1},(_,i)=>row(i*2/count-1,0));
+ const triangle=robeTrianglePainter(c,tones,grid);
+ let last=columns.map(()=>({x:0,y:0})),next=columns.map(()=>({x:0,y:0}));
+ projectRow(last,0);
  for(let j=1;j<=20;j++){
-   const t=j/20,next=last.map((_,i)=>row(i*2/count-1,t));
+   const t=j/20;
+   projectRow(next,t);
+   const gap=((school?.19:.105)+.10*flow*Math.min(1,Math.abs(legs[0].y-legs[1].y)/4))*Math.pow(t,1.8);
    for(let i=0;i<count;i++){
-     const q=next[i],l=(q.lateral+next[i+1].lateral)*.5;
-     const seam=Math.abs(l),gap=((school?.19:.105)+.10*flow*Math.min(1,Math.abs(legs[0].y-legs[1].y)/4))*Math.pow(t,1.8);
-     const front=cs>-.5&&q.forward>.52;
+     const {front,seam,ridgeAngle,ridge:rest}=columns[i];
      if(front&&seam<gap&&t>.34)continue;
-     const ridge=Math.cos(l*3.2*Math.PI+.3*slack*t);
+     const ridge=slack===0?rest:Math.cos(ridgeAngle+.3*slack*t);
      const border=i===0||i===count-1||j===20;
      let color=ridge<-.59?1:ridge>.79?3:2;
      if(i>count-4||i<2)color=5;
@@ -281,8 +294,9 @@ export function robePanels(c,p,d){
      triangle(last[i],last[i+1],next[i+1],color);
      triangle(last[i],next[i+1],next[i],color);
    }
-   last=next;
+   const swap=last;last=next;next=swap;
  }
+ grid?.finish();
  c.restore();
 }
 

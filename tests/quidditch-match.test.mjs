@@ -47,6 +47,11 @@ test('a flying player throws the Quaffle through the target ring and scores only
  assert.ok(match.quaffle.resetAt>match.time);
  tick(match,1,roster);
  assert.deepEqual(match.scores,{gold:1,violet:0});
+ assert.equal(match.quaffle.resetAt,0);
+ assert.equal(match.quaffle.x,QUIDDITCH_PITCH.cx);
+ assert.equal(match.quaffle.y,QUIDDITCH_PITCH.cy);
+ on(p,match.quaffle,100);
+ assert.ok(quidditchAction(match,p,'ball',{},roster));
 });
 
 test('a thrown ball can be intercepted and an own-hoop shot cannot award a point',()=>{
@@ -83,9 +88,9 @@ test('Bludgers knock loose the Quaffle and apply transient stagger outside hero 
 
 test('catching the Snitch does not score until the correct stand and the winner follows total score',()=>{
  const {match,p,roster}=fixture(),other=roster[3];
- match.scores.violet=4;match.time=4;match.snitch.z=74;
+ match.scores.violet=4;match.time=2;match.snitch.z=119;
  on(p,match.quaffle);assert.equal(quidditchAction(match,p,'catch'),true);
- on(p,match.snitch,match.snitch.z-3);on(other,p,p.jumpHeight);
+ match.time=4;on(p,match.snitch,35);on(other,p,p.jumpHeight);
  assert.equal(quidditchAction(match,p,'ball',{},roster),true);
  assert.equal(match.snitch.holderId,'0');assert.equal(match.quaffle.holderId,null);
  assert.equal(quidditchAction(match,other,'catch'),true);
@@ -206,4 +211,48 @@ test('solo fills both teams and cloned match state advances deterministically',(
  assert.deepEqual(match,clone);
  assert.ok(match.events.some(e=>e.type==='throw'||e.type==='goal'||e.type==='snitch-caught'));
  assert.ok(match.ai.every(a=>a.x>QUIDDITCH_PITCH.left&&a.x<QUIDDITCH_PITCH.right&&Number.isFinite(a.z)));
+});
+
+test('dash impact rolls once, slows for five seconds and releases a fallen rider’s balls',()=>{
+ for(const seed of [1,1972]){
+  const {match,p,roster}=fixture(),target=roster[3];
+  match.random=seed;on(target,p);p.dashTime=.12;
+  match.quaffle.holderId='3';
+  let calls=0;
+  advanceQuidditchMatch(match,.1,roster,rider=>{calls++;delete rider.broomMount;return true;});
+  assert.equal(match.events.filter(e=>e.type==='impact').length,1);
+  assert.equal(match.dazed[3],match.events.at(-1).at+5);
+  assert.equal(calls,seed===1?0:1);
+  if(calls)assert.equal(match.quaffle.holderId,null);
+  else assert.ok(target.broomMount);
+ }
+});
+
+test('a fallen computer rider remounts while still slowed',()=>{
+ const {match,p}=fixture();
+ advanceQuidditchMatch(match,.025,[p]);
+ const ai=match.ai[0];on(p,ai);p.dashTime=.15;match.random=1972;
+ advanceQuidditchMatch(match,.025,[p]);p.dashTime=0;
+ assert.equal(ai.broomMount,null);
+ tick(match,1.6,[p]);assert.ok(ai.broomMount);
+ assert.ok(match.dazed[ai.id]>match.time);
+ assert.ok(Math.hypot(ai.pitchVX,ai.pitchVY)<120);
+});
+
+test('Bludgers split at exact overlap and lead a moving target on distinct curves',()=>{
+ const {match,p,roster}=fixture();
+ const [a,b]=match.bludgers;
+ for(const ball of [a,b])Object.assign(ball,{x:p.x-210,y:p.y,z:44,vx:0,vy:0,launchUntil:0});
+ advanceQuidditchMatch(match,.02,roster);
+ assert.ok(Math.hypot(a.x-b.x,a.y-b.y)>=21.99);
+ assert.ok((b.vx-a.vx)*(b.x-a.x)+(b.vy-a.vy)*(b.y-a.y)>0);
+ p.pitchVY=190;
+ Object.assign(a,{x:p.x-210,y:p.y,vx:0,vy:0});
+ Object.assign(b,{x:p.x-260,y:p.y,vx:0,vy:0});
+ advanceQuidditchMatch(match,.025,roster);
+ assert.ok(a.vy>0&&b.vy<0);
+ const first=b.vy;
+ Object.assign(b,{x:p.x-260,y:p.y,vx:0,vy:0});
+ p.pitchVY=0;match.time-=.025;advanceQuidditchMatch(match,.025,roster);
+ assert.ok(b.vy<first);
 });

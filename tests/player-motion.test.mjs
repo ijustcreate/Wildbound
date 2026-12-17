@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   defaultPlayerMotion,
+  defaultNativePlayerMotion,
   playerMotion,
   playerPose,
   validatePlayerMotion,
@@ -15,6 +16,20 @@ import {
   playerFrame,
   descendants,
 } from "../src/player-motion.mjs";
+
+test("Stock skeleton copies isolate nested joint, animation and equipment edits", () => {
+  const first = defaultNativePlayerMotion();
+  const expected = structuredClone(first);
+  const second = defaultNativePlayerMotion();
+  first.joints.head.position[0] += 2;
+  first.clips.idle.keys[0].joints.head[1] += 1;
+  first.clips.idle.keys.pop();
+  delete first.clips.run;
+  (first.wearables ??= {}).testHat = { pixels: [1] };
+  assert.deepEqual(second, expected);
+  delete second.joints.handL;
+  assert.deepEqual(defaultNativePlayerMotion(), expected);
+});
 
 test("Player facing resolves all eight directions without rotating vertical anatomy", () => {
   const model = defaultPlayerMotion(),

@@ -1,4 +1,5 @@
 import {combatPhase} from './enemy-combat-catalog.mjs';
+import {crowdGrid} from './crowd-grid.mjs';
 
 // Attack admission is shared; movement, damage and authored tells stay with each AI.
 // Only ids/numbers are retained so an expedition can be saved during a turn.
@@ -22,6 +23,11 @@ function targetState(g,p){
 const sharedSpace=(a,b)=>a&&b&&sameFloor(a,b)&&(a.id===b.id||distance(a,b)<120);
 const turnTarget=(g,a)=>(g.players||[]).find(p=>p.id===a.groupTurn?.targetId&&p.hp>0);
 export function maintainEnemyGroupCombat(g){
+ const pass=crowdGrid(g);
+ // One cleanup scan per combat pass. A newly granted reservation is
+ // already visible to every subsequent admission check in this tick.
+ if(pass?.turnsUpdated)return;
+ if(pass)pass.turnsUpdated=true;
  const now=g.time||0,actors=g.enemies||[],players=g.players||[];
  const s=state(g);s.targets=s.targets.filter(t=>players.some(p=>p.id===t.id&&p.hp>0&&!p.room));
  for(const e of actors){
@@ -51,14 +57,15 @@ export function maintainEnemyGroupCombat(g){
  }
 }
 function peers(g,e,p,mode){
- return (g.enemies||[]).filter(a=>a!==e&&valid(a)&&sameFloor(a,e)&&distance(a,p)<750&&a.groupTurn?.mode===mode&&sharedSpace(turnTarget(g,a),p));
+ return (g.enemies||[]).filter(a=>a!==e&&a.groupTurn?.mode===mode&&valid(a)&&sameFloor(a,e)&&distance(a,p)<750&&sharedSpace(turnTarget(g,a),p));
 }
 export function enemyGroupBusy(g,e,p,mode='attack'){
  if(!valid(e)||!p||!(g.enemies||[]).includes(e))return false;
  targetState(g,p);const now=g.time||0;
  const quiet=state(g).targets.some(t=>sharedSpace((g.players||[]).find(q=>q.id===t.id&&q.hp>0),p)&&(mode==='support'?t.supportUntil:t.quietUntil)>now);
  // Offset fresh tells within the encounter, even when teammates spread apart.
- const stagger=mode==='attack'&&(g.enemies||[]).some(a=>a!==e&&valid(a)&&sameFloor(a,e)&&distance(a,p)<750&&a.groupTurn?.mode==='attack'&&now-a.groupTurn.startedAt<.28);
+ if(quiet)return true;
+ const stagger=mode==='attack'&&(g.enemies||[]).some(a=>a!==e&&a.groupTurn?.mode==='attack'&&valid(a)&&sameFloor(a,e)&&distance(a,p)<750&&now-a.groupTurn.startedAt<.28);
  return quiet||stagger||peers(g,e,p,mode).length>0;
 }
 export function requestEnemyGroupTurn(g,e,p,{mode='attack',rush=false,flightSpeed=0}={}){
@@ -69,9 +76,10 @@ export function requestEnemyGroupTurn(g,e,p,{mode='attack',rush=false,flightSpee
  const now=g.time||0;
  if(e.groupWait?.targetId!==p.id||e.groupWait?.mode!==mode||now-e.groupWait.seenAt>.22)e.groupWait={targetId:p.id,mode,since:now,seenAt:now};
  e.groupWait.seenAt=now;
- const waiting=(g.enemies||[]).filter(a=>valid(a)&&!disabled(a)&&sameFloor(a,e)&&distance(a,p)<750&&a.groupWait?.mode===mode&&sharedSpace((g.players||[]).find(q=>q.id===a.groupWait.targetId&&q.hp>0),p)&&now-a.groupWait.seenAt<=.22&&!a.groupTurn);
+ if(enemyGroupBusy(g,e,p,mode)){e.groupWaitingUntil=now+.12;return false;}
+ const waiting=(g.enemies||[]).filter(a=>a.groupWait?.mode===mode&&valid(a)&&!disabled(a)&&sameFloor(a,e)&&distance(a,p)<750&&sharedSpace((g.players||[]).find(q=>q.id===a.groupWait.targetId&&q.hp>0),p)&&now-a.groupWait.seenAt<=.22&&!a.groupTurn);
  waiting.sort((a,b)=>a.groupWait.since-b.groupWait.since||(a.groupLastAttackAt??-1)-(b.groupLastAttackAt??-1)||String(a.id).localeCompare(String(b.id)));
- if(enemyGroupBusy(g,e,p,mode)||waiting[0]!==e){e.groupWaitingUntil=now+.12;return false;}
+ if(waiting[0]!==e){e.groupWaitingUntil=now+.12;return false;}
  e.groupTurn={targetId:p.id,mode,rush,flightSpeed,startedAt:now,expiresAt:now+8,committed:false};
  delete e.groupWait;e.groupWaitingUntil=0;return true;
 }

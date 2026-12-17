@@ -34,23 +34,57 @@ function makeCritter(def,phase,blocked){
  return {...def,x,y,faceX:1,faceY:0,next:(index+1)%def.stops.length,idle:.5+(phase%3)*.3,phase,altitude:0,moving:false};
 }
 
+// A monarch cannot advance until a player is within 820 x 620 of a stop.
+// Delay the first collision query as well. A single such query can generate
+// several terrain regions when the streaming worker is unavailable.
+const patrolOffsets=[[-17,-10],[12,-16],[22,8],[-14,15],[0,0]];
+const patrolPad=Math.max(...patrolOffsets.flat().map(Math.abs));
+function nearPatrol(players,site){
+ for(const p of players)if(Math.abs(p.x-site.x)<820+patrolPad&&Math.abs(p.y-site.y)<620+patrolPad)return true;
+ return false;
+}
+function wakePatrols(g,field,blocked,visible){
+ for(const {id,site,phase} of field.pending.values()){
+  if(g.trainTest.digging?.found?.[site.id]){field.pending.delete(id);continue;}
+  if(visible?!visible(site,40+patrolPad):!nearPatrol(g.players,site))continue;
+  field.pending.delete(id);
+  const stops=patrolOffsets.map(([dx,dy])=>[site.x+dx,site.y+dy]);
+  const animal=makeCritter({id,siteId:site.id,kind:'monarch_butterfly',stops},phase,blocked);
+  // A blocked site gets the same one-second retry as other wildlife.
+  if(animal)field.animals.set(id,animal);
+ }
+}
+
 function population(g,blocked){
  const t=g.trainTest,s=stateFor(g);
  let field=runtime.get(t);
  const zone=outdoors(g)?onCourt(t)?"court":"wild":"diagon";
- if(!field||field.zone!==zone){field={zone,animals:new Map(),refreshAt:0};runtime.set(t,field);}
- if(t.time<field.refreshAt)return field;
+ if(!field||field.zone!==zone){field={zone,animals:new Map(),pending:new Map(),refreshAt:0};runtime.set(t,field);}
+ if(t.time<field.refreshAt){
+  if(field.pending.size)wakePatrols(g,field,blocked);
+  return field;
+ }
  field.refreshAt=t.time+1;
  const populate=(def,phase)=>{
   if(field.animals.has(def.id))return;
   const animal=makeCritter(def,phase,blocked);
   if(animal)field.animals.set(def.id,animal);
  };
- const locals=outdoors(g)?treasureSites(g).filter(site=>!t.digging?.found?.[site.id]).map(site=>({
-  id:site.id==='garden-oaks'?'villa-monarch':'monarch-'+site.id,siteId:site.id,kind:'monarch_butterfly',
-  stops:[[-17,-10],[12,-16],[22,8],[-14,15],[0,0]].map(([x,y])=>[site.x+x,site.y+y])
- })):WILD_CRITTERS;
- locals.forEach((def,i)=>{
+ if(outdoors(g)){
+  const previous=field.pending;
+  field.pending=new Map();
+  let index=0;
+  for(const site of treasureSites(g)){
+   if(t.digging?.found?.[site.id])continue;
+   const id=site.id==='garden-oaks'?'villa-monarch':'monarch-'+site.id;
+   const phase=index++*.93+1;
+   if((s.caughtUntil[id]||0)>t.time)continue;
+   delete s.caughtUntil[id];
+   // Digging at another site must not change a sleeping monarch's wing phase.
+   if(!field.animals.has(id))field.pending.set(id,{id,site,phase:previous.get(id)?.phase??phase});
+  }
+  wakePatrols(g,field,blocked);
+ }else WILD_CRITTERS.forEach((def,i)=>{
   if((s.caughtUntil[def.id]||0)>t.time)return;
   delete s.caughtUntil[def.id];
   const burrow=s.wallHides?.[def.id];
@@ -68,9 +102,13 @@ function population(g,blocked){
  return field;
 }
 
-export function visitDiagonCritters(g,visit){
+export function visitDiagonCritters(g,visit,visible=()=>true){
  if(!active(g))return;
- for(const animal of runtime.get(g.trainTest)?.animals.values()||[])visit(animal);
+ const field=runtime.get(g.trainTest);
+ if(!field)return;
+ // A zoomed-out or independent camera may see beyond either player's reach.
+ if(field.pending.size&&outdoors(g))wakePatrols(g,field,(x,y,r)=>terrain(g,x,y,r),visible);
+ for(const animal of field.animals.values())visit(animal);
 }
 
 function advance(a,g,dt,blocked){

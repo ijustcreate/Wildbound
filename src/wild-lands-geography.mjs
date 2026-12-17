@@ -17,17 +17,59 @@ export const REGION_SHAPES={
  house:[[.43,.73],[.56,.72],[.615,.78],[.59,.88],[.44,.875],[.405,.81]]
 };
 const scale=points=>points.map(([x,y])=>[x*16000,y*9600]);
+// Round the western cape in the shared outline used by movement and surf.
+LAND_OUTLINE.splice(0,1,...[[434,1360],[467,1190],[455,1104],[480,1000],[522,934],
+ [580,889],[682,843],[762,834],[858,786],[1056,737]].map(([x,y])=>[x/16000,y/9600]));
+// Trace the inlet from south to north, easing the bend below West Beach.
+LAND_OUTLINE.splice(LAND_OUTLINE.findIndex(([x,y])=>x===.055&&y===.57),1,
+ ...[[701,5866],[752,5762],[760,5702],[808,5617],[827,5556],[823,5486],
+ [795,5428],[756,5384],[719,5286],[673,5227]].map(([x,y])=>[x/16000,y/9600]));
+// Turn the northern sandbank into the channel before the river mask
+// intersects it. Continue the submerged outline to the eastern shoal.
+LAND_OUTLINE.splice(LAND_OUTLINE.findIndex(([x,y])=>x===.96&&y===.08),1,
+ ...[[14790,666],[14874,675],[14938,694],[14972,718],[14992,757],
+ [15003,820],[15031,920],[15069,1008],[15157,1067],[15340,1140],
+ [15403,1200],[15435,1265],[15464,1300],[15476,1360]].map(([x,y])=>[x/16000,y/9600]));
+// Round the spit where the bayou channel meets the eastern strait.
+LAND_OUTLINE.splice(LAND_OUTLINE.findIndex(([x,y])=>x===.95&&y===.34),1,
+ ...[[15365,2790],[15284,2970],[15162,3090],[15144,3111],[15163,3109],
+ [15185,3113],[15205,3125],[15218,3146],[15220,3170],[15214,3208],[15200,3264]].map(([x,y])=>[x/16000,y/9600]));
 const coast=scale(LAND_OUTLINE),island=scale(PORTAL_ISLAND),regions=Object.fromEntries(Object.entries(REGION_SHAPES).map(([k,v])=>[k,scale(v)]));
 // The Homestead valley extends north around the Overlook. Keep both Frostmere
 // snowfields and its station outside this tapered grass corridor.
 const homesteadValley=[
- [7010,7136],[7232,6576],[7200,5680],[7312,5136],[7392,4688],[7600,4512],
+ [7010,7136],[7232,6576],[7040,5860],[7056,5456],[7208,5350],[7280,5296],[7312,5136],[7392,4688],[7600,4512],
  [7890,4424],[8376,4424],[8720,4496],[8912,4736],[8976,5136],[9016,5696],
  [9112,6192],[8976,6608],[9056,7152],
 ];
 export function inWildPolygon(x,y,points){let inside=false;for(let i=0,j=points.length-1;i<points.length;j=i++){const a=points[i],b=points[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])inside=!inside;}return inside;}
 const segmentDistance=(x,y,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],u=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-a[0]-u*dx,y-a[1]-u*dy);};
-function edgeDistance(x,y,polygon){let best=Infinity;for(let i=0;i<polygon.length;i++)best=Math.min(best,segmentDistance(x,y,polygon[i],polygon[(i+1)%polygon.length]));return best;}
+// The distance to a segment changes by at most the distance moved. For a
+// 512-square cell, a segment trailing the winner at its center by more than
+// the diagonal cannot win anywhere inside. Only index private static polygons.
+const nearestEdges=new WeakMap();
+function edgeDistance(x,y,polygon){
+ const cx=Math.floor(x/512),cy=Math.floor(y/512);
+ if(!(cx>=0&&cx<40&&cy>=0&&cy<20)){
+  let best=Infinity;
+  for(let i=0;i<polygon.length;i++)best=Math.min(best,segmentDistance(x,y,polygon[i],polygon[(i+1)%polygon.length]));
+  return best;
+ }
+ let cells=nearestEdges.get(polygon);
+ if(!cells)nearestEdges.set(polygon,cells=new Array(800));
+ const index=cx+40*cy;
+ let lines=cells[index];
+ if(!lines){
+  const u=cx*512+256,v=cy*512+256;
+  const distances=polygon.map((a,i)=>segmentDistance(u,v,a,polygon[(i+1)%polygon.length]));
+  const limit=Math.min(...distances)+725; // 512 * sqrt(2) < 725
+  lines=cells[index]=[];
+  for(let i=0;i<polygon.length;i++)if(distances[i]<=limit)lines.push(polygon[i],polygon[(i+1)%polygon.length]);
+ }
+ let best=Infinity;
+ for(let i=0;i<lines.length;i+=2)best=Math.min(best,segmentDistance(x,y,lines[i],lines[i+1]));
+ return best;
+}
 
 function roundedBoundary(points){
  const outline=points.flatMap(([x,y],i)=>{
@@ -150,6 +192,18 @@ export const WILD_RIVERS=[
 const riverDistance=spatialLines(WILD_RIVERS,250);
 export const wildLandsRiverDistance=(x,y)=>riverDistance(x,y);
 export const WILD_TRAILS=[smooth([[.19,.20],[.205,.30],[.35,.40],[.50,.38],[.56,.50]]),smooth([[.19,.80],[.25,.70],[.37,.64],[.50,.72],[.50,.81]]),smooth([[.87,.50],[.79,.53],[.69,.49],[.61,.50]]),smooth([[.81,.20],[.81,.33],[.86,.50],[.82,.81]])];
+// Keep the bayou route on the timber deck until it reaches the south landing.
+for(const point of WILD_TRAILS[3]){
+ const y=point[1];
+ if(y<2800||y>4140)continue;
+ const t=Math.max(0,Math.min(1,Math.min((y-2800)/260,(4140-y)/500)));
+ point[0]+=(12960-point[0])*t*t*(3-2*t);
+}
+// Cross the snowfield between the two approaches instead of leaving two
+// dead ends east of the maze. Keep the station and bridge approaches intact.
+WILD_TRAILS.push(smooth([[.56,.50],[.568,.507],[.581,.504],[.598,.498],[.61,.50]]));
+// The Silkfall approach turns north between the entrance lamps.
+WILD_TRAILS.push([[13617,4237],[13685,4216],[13729,4181],[13744,4139],[13744,4105]]);
 const trailDistance=spatialLines(WILD_TRAILS,85);
 export const JUNGLE_APPROACH_BOUNDS=Object.freeze({left:2720,top:1984,right:3460,bottom:2736});
 const jungleTrailDistance=spatialLines([WILD_TRAILS[0]],250);
@@ -159,7 +213,7 @@ export function jungleApproachDistance(x,y){
 }
 const mossbellTrailDistance=spatialLines([MOSSBELL_TRAIL.map(({x,y})=>[x,y])],42);
 const moonveilTrailDistance=spatialLines([MOONVEIL_TRAIL],26);
-const tideglassTrailDistance=spatialLines(TIDEGLASS_PATHS,42);
+export const tideglassTrailDistance=spatialLines(TIDEGLASS_PATHS,62);
 export const WILD_BRIDGES=[{id:'woodland',x:10900,y:4710,w:760,h:110},{id:'bayou',x:12960,y:3230,w:110,h:720},{id:'south',x:8870,y:7600,w:150,h:820}];
 export const WILD_BIOMES=['forest','jungle','ice','graveyard','house','beach','swamp','desert'];
 export function sketchBiome(x,y){
@@ -178,6 +232,11 @@ function bayouPoolAt(x,y,river){
   if(Math.hypot(bankX/228,(bankY+bend)/56)+rim<1)return true;
  }
  if(river<=240)return false;
+ // Keep a dry, irregular lip between the tidal pond and the river mouth.
+ if(x>14400&&y<1220){
+  const rim=12*Math.sin(x*.044+y*.032)+7*Math.sin(y*.091-x*.054);
+  if(y<757+(x-14800)*.18+rim||x>14876+(y-800)*.13+rim)return false;
+ }
  const basin=Math.sin(x/380)*Math.sin(y/420);
  if(basin<.60||!inWildPolygon(x,y,regions.swamp))return false;
  const edge=edgeDistance(x,y,regions.swamp);
@@ -218,12 +277,20 @@ export function sketchBeachMargin(x,y){
  const desert=northDesertBiome(x,y);
  if(desert)return desert==='beach'?northDesertBeachWidth(x,y)-northDesertMargin(x,y):-Infinity;
  if(y<0)return northernBeachMargin(x,y);
- if(inWildPolygon(x,y,island))return 380;
+ // Include tiles straddling the island even with their centre in the sea.
+ // The fine water mask still determines which pixels receive dry sand.
+ if(inWildPolygon(x,y,island)||(x>13760&&y>8100&&edgeDistance(x,y,island)<46))return 380;
  return beachMargin(x,y,edgeDistance(x,y,coast));
 }
 // Keep the navigable channel continuous through the ocean shelf.
 function mouthDepth(x,y,shore){
  if(shore>155)return shore;
+ // Beyond the bayou mouth, measure from the two visible banks. The
+ // submerged outline between them should not seed its own foam line.
+ if(x>14800&&x<15650&&y<1300){
+  const gap=Math.min(x-14975-(y-720)*.15,Math.hypot(x-15435,Math.max(0,1265-y)));
+  return Math.max(shore,Math.min(155,gap));
+ }
  return Math.hypot(shore,Math.max(0,175-riverDistance(x,y))*2);
 }
 const SHELF_VARIATION=15;
@@ -238,8 +305,10 @@ export function sketchSurfaceAt(x,y){
  if(y<0)return northernSurface(Math.max(northernCoastMargin(x,y),desert));
  const east=eastWoodlandTerrain(x,y);
  if(east)return east==='water'||east==='shallow'?east:'grass';
- const main=inWildPolygon(x,y,coast),offshore=inWildPolygon(x,y,island),shore=main?edgeDistance(x,y,coast):offshore?edgeDistance(x,y,island):Math.min(edgeDistance(x,y,coast),edgeDistance(x,y,island));
- if(!main&&!offshore)return Math.min(mouthDepth(x,y,shore),Math.abs(desert),Math.abs(paintedMargin(eastWoodland,x,y,180)))<110+shelfVariation(x,y)?'shallow':'water';
+ if(!inWildPolygon(x,y,coast)&&!inWildPolygon(x,y,island)){
+  const shore=Math.min(edgeDistance(x,y,coast),edgeDistance(x,y,island));
+  return Math.min(mouthDepth(x,y,shore),Math.abs(desert),Math.abs(paintedMargin(eastWoodland,x,y,180)))<110+shelfVariation(x,y)?'shallow':'water';
+ }
  const river=riverDistance(x,y);
  if(river<120+shelfVariation(x,y))return 'water';
  if(river<175)return 'shallow';
@@ -249,6 +318,7 @@ export function sketchSurfaceAt(x,y){
 // Distance fields are 1-Lipschitz: a tile farther than its half-diagonal
 // from every wet boundary cannot contain a shoreline pixel.
 export function sketchUniformSurfaceTile(x,y){
+ if(x>14720&&x<15712&&y>416&&y<1344)return null;
  const desert=northDesertLandMargin(x+16,y+16,132);
  if(desert>57)return 'grass';
  if(Math.abs(desert)<57)return null;

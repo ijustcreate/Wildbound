@@ -1,5 +1,5 @@
 import {emitGameplayFx} from './gameplay-fx.mjs';
-import { ITEMS, SLOTS, give, take, equip, stat, itemKind,refreshVitals,clearSlot,gearStat } from "./items.mjs";
+import { ITEMS, SLOTS, give, take, equip, stat, itemKind,refreshVitals,clearSlot,gearStat,rollStat } from "./items.mjs";
 import {ensureRescueExplorer,completeRescueExplorer} from './npc-quests.mjs';
 
 export const SYMBOLS = ["◆", "●", "▲", "✦", "■", "✚"];
@@ -203,7 +203,7 @@ export function applyLoadout(g, p, index) {
   const draft = containers.map((c) => structuredClone(c.list));
   const actor = { inventory: [], equipment: {} };
   for (const [slot,type] of Object.entries(p.equipment))
-    if (type && type !== "occupied") give(actor.inventory, type, 1, Infinity,{sockets:p.equipmentSockets?.[slot]});
+    if (type && type !== "occupied") give(actor.inventory, type, 1, Infinity,{sockets:p.equipmentSockets?.[slot],roll:p.equipmentRolls?.[slot]});
   for (const slot of SLOTS) {
     const type = wanted.gear[slot];
     if (!type || type === "occupied") continue;
@@ -213,7 +213,7 @@ export function applyLoadout(g, p, index) {
       if (!source)
         return `Missing ${ITEMS[type]?.name || type}; nothing changed.`;
       const sourceIndex=source.findIndex(item=>item?.type===type),stored=source[sourceIndex];const sockets=structuredClone(stored.sockets||[]);if(--stored.qty===0)clearSlot(source,sourceIndex);
-      actor.inventory.push({ type, qty: 1,sockets });
+      actor.inventory.push({ type, qty: 1,sockets,roll:stored.roll });
       i = actor.inventory.length - 1;
     }
     if (!equip(actor, i, slot))
@@ -224,7 +224,7 @@ export function applyLoadout(g, p, index) {
       return "Backpack needs room for the unequipped gear; nothing changed.";
   containers.forEach((c, i) => c.list.splice(0, c.list.length, ...draft[i]));
   p.equipment = actor.equipment;
-  p.equipmentSockets=actor.equipmentSockets||{};refreshVitals(p);
+  p.equipmentRolls=actor.equipmentRolls||{};p.equipmentSockets=actor.equipmentSockets||{};refreshVitals(p);
   return `${wanted.name} equipped.`;
 }
 export function compareItem(p, type) {
@@ -252,12 +252,12 @@ export function compareItem(p, type) {
     );
   return notes.join(" · ") || "No stat change";
 }
-export function itemStatDelta(p, type, sockets=[]) {
+export function itemStatDelta(p, type, sockets=[],roll) {
   const d = ITEMS[type];
   if (!d?.slot) return [];
   const current = p.equipment[d.slot];
-  return [['damage','Damage'],['armor','Armor'],['punch','Fists'],['reach','Reach'],['magnet','Loot reach'],['maxHp','Health'],['maxMana','Mana']]
-    .map(([key,label]) => {const next=gearStat(type,sockets,key),was=gearStat(current,p.equipmentSockets?.[d.slot],key);return {key,label,value:next-was,next,current:was};})
+  return [['damage','Damage'],['damageBonus','Bonus damage'],['armor','Armor'],['punch','Fists'],['reach','Reach'],['magnet','Loot reach'],['maxHp','Health'],['maxMana','Mana']]
+    .map(([key,label]) => {const next=gearStat(type,sockets,key)+rollStat(type,roll,key),was=gearStat(current,p.equipmentSockets?.[d.slot],key)+rollStat(current,p.equipmentRolls?.[d.slot],key);return {key,label,value:next-was,next,current:was};})
     .filter((entry) => entry.value !== 0);
 }
 export function record(p, key, amount = 1) {

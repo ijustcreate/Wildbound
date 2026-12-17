@@ -1,7 +1,8 @@
 import {legDetails,robePanels} from './explorer-kit-art.mjs';
-import {baldSkull,baldEars,baldFeatures,baldEyeBounds} from './explorer-bald-head.mjs';
+import {legRows,writeLegTile} from './rendering/characters/fitted-leg-tile.mjs';
+import {baldSkull,baldEars,baldFeatures,baldEyeBounds} from './rendering/characters/explorer-bald-head.mjs';
 import {drawFaceAccessories} from './face-accessories.mjs';
-import {paintExplorerEye} from './explorer-eye.mjs';
+import {paintExplorerEye} from './rendering/characters/explorer-eye.mjs';
 import {paintSpeechMouth} from './dialogue-mouth.mjs';
 import {humanoidPolygon} from './pixel-shapes.mjs';
 import {skinPalette} from './human-head.mjs';
@@ -10,7 +11,7 @@ import {mixGearColor} from './gear-art.mjs';
 import {humanoidBand as band,humanoidPartAxis as axis} from './default-explorer-art.mjs';
 import {clothRamp,paintExplorerPart} from './explorer-pixel-parts.mjs';
 import {EXPLORER_BODY_WIDTH} from './explorer-turnaround-rig.mjs';
-import {EXPLORER_CROP_TRACE} from './explorer-crop-trace.mjs';
+import {EXPLORER_CROP_TRACE} from './rendering/characters/explorer-crop-trace.mjs';
 
 const cut=(c,points,color)=>humanoidPolygon(c,points.map(([x,y])=>({x,y})),color);
 const closer=(p,id,side)=>p[id+side].depth>=p[id+(side==='L'?'R':'L')].depth-.25;
@@ -220,19 +221,27 @@ function paintFittedLeg(c,hip,knee,foot,width,colors,mirror,facing){
   const turn=thigh.x*shin.y-thigh.y*shin.x;
   const bend=Math.min(1,Math.max(0,1-thigh.x*shin.x-thigh.y*shin.y));
   const radius=(1.79+.10*bend)*width;
+  const thighScale=Math.max(1,thigh.length),shinScale=Math.max(1,shin.length);
   const detail=legDetails(c.__pants??c.__kit,!mirror),shoe=legDetails(c.__boots??c.__kit,!mirror);
+  // No knee effect extends beyond the fabric disk or the metal cap.
+  const kneeReach=Math.max(radius,1.6);
   const pixel=(x,y)=>{
     const dx=x-knee.x,dy=y-knee.y;
     const up=-dx*thigh.x-dy*thigh.y,down=dx*shin.x+dy*shin.y;
     const u=dx*thigh.y-dy*thigh.x,v=dx*shin.y-dy*shin.x;
-    const high=Math.min(1,Math.max(0,up/Math.max(1,thigh.length)));
-    const low=Math.min(1,Math.max(0,down/Math.max(1,shin.length)));
+    const high=Math.min(1,Math.max(0,up/thighScale));
+    const low=Math.min(1,Math.max(0,down/shinScale));
     const upper=Math.min(radius+width*.23*high-Math.abs(u),up,thigh.length+1-up);
     const lower=Math.min(radius-width*.13*low-Math.abs(v),down,shin.length-.94-down);
-    const r=Math.hypot(dx,dy);
+    // Outside both strips, only the knee and ankle disks can cover this
+    // texel. Reject by their enclosing boxes before computing distances.
+    const ankle=down-shin.length+1.08,cuffRadius=1.46*width;
+    if(upper<0&&lower<0&&(Math.abs(dx)>radius||Math.abs(dy)>radius)&&
+      (Math.abs(v)>cuffRadius||Math.abs(ankle)>cuffRadius))return null;
+    const r=Math.abs(dx)>kneeReach||Math.abs(dy)>kneeReach?Infinity:Math.hypot(dx,dy);
     // Round the ankle inside the shaft so angled soles cannot expose a
     // square trouser corner or a gap when the foot rolls away from the shin.
-    const cuff=1.46*width-Math.hypot(v,down-shin.length+1.08);
+    const cuff=Math.abs(v)>cuffRadius||Math.abs(ankle)>cuffRadius?-1:cuffRadius-Math.hypot(v,ankle);
     const edge=Math.max(upper,lower,radius-r,cuff);
     if(edge<0)return null;
     const side=(upper>lower?u:v)*(mirror?-1:1);
@@ -261,21 +270,28 @@ function paintFittedLeg(c,hip,knee,foot,width,colors,mirror,facing){
   // Composite integer texels once so fractional gameplay scales never expose
   // seams between adjacent scanlines.
   const tiled=c.drawImage&&typeof document!=='undefined';
-  let pen=c;
+  let pen=c,written=false;
   if(tiled){
-    trouserTile??=document.createElement('canvas');
+    if(!trouserTile){
+      trouserTile=document.createElement('canvas');
+      trouserTile.width=32;
+      trouserTile.height=48;
+    }
     if(trouserTile.width<right-left)trouserTile.width=right-left;
     if(trouserTile.height<bottom-top)trouserTile.height=bottom-top;
-    pen=trouserTile.getContext('2d');
-    pen.clearRect(0,0,right-left,bottom-top);
+    pen=trouserTile.getContext('2d',{willReadFrequently:true});
+    const rows=legRows(knee,thigh,shin,width,radius,left,right-left);
+    written=writeLegTile(pen,left,top,right-left,bottom-top,pixel,rows);
+    if(!written)pen.clearRect(0,0,right-left,bottom-top);
   }
-  for(let y=top;y<bottom;y++){
+  let previousInk;
+  if(!written)for(let y=top;y<bottom;y++){
     let start=left,ink=null;
     for(let x=left;x<=right;x++){
       const color=pixel(x*.5+.25,y*.5+.25);
       if(color!==ink){
         if(ink){
-          pen.fillStyle=ink;
+          if(previousInk!==ink){pen.fillStyle=ink;previousInk=ink;}
           if(tiled)pen.fillRect(start-left,y-top,x-start,1);
           else pen.fillRect(start*.5,y*.5,(x-start)*.5,.5);
         }

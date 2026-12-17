@@ -51,8 +51,8 @@ test('board accepts either facing and held attacks do not reroll',()=>{
 test('Finishing the 2D world creates one level-scaled party treasure chest without changing expedition rewards',()=>{
   const {game,heroes:[p,q],mode,tick}=playableTv();p.level=q.level=12;mode.progress=TV_WILDBOUND_GOAL;
   const actor=mode.players.get(p.id);Object.assign(actor,{x:TV_WILDBOUND_WIDTH-96,y:437,vy:0});
-  tick({'pad:0':{tvRight:true}});assert.equal(mode.won,true);assert.equal(mode.victoryRewards.length,3);
-  assert.ok(mode.victoryRewards.some(item=>ITEMS[item.type].rarity==='legendary'));
+  tick({'pad:0':{tvRight:true}});assert.equal(mode.won,true);assert.equal(mode.victoryRewards.length,2);
+  assert.ok(['unique','legendary'].includes(ITEMS[mode.victoryRewards[0].type].rarity));
   const rewards=structuredClone(mode.victoryRewards),pool=mode.victoryRewards;mode.finish();for(let i=0;i<100;i++)tick();
   assert.equal(mode.victoryRewards,pool);assert.deepEqual(pool,rewards);assert.equal(game.victoryRewards,undefined);
   assert.equal(game.phase,'lobby');assert.equal(p.progress,0);
@@ -111,7 +111,7 @@ test('2D board rolls on a fresh hit and remains isolated from the normal game',(
   for(let i=0;i<90;i++)mode.step(.05,{one:{attack:false}});
   mode.step(.016,{one:{attack:true}});
   assert.equal(mode.wave,wave+1,'fresh attacks advance during active encounters');
-  assert.deepEqual(new Set(mode.enemyRoster),new Set(['bramblecap','mossback','sporecap','thornwing','slime','bat','spider','beetle','frog','boar','snake','imp','skeleton','archer']));assert.ok(mode.enemies.length+mode.waveQueue.length>0);
+  assert.deepEqual(new Set(mode.enemyRoster),new Set(['bramblecap','mossback','sporecap','thornwing','slime','bat','spider','beetle','frog','boar','snake','imp','skeleton','archer','vaultnut','lanternwing']));assert.ok(mode.enemies.length+mode.waveQueue.length>0);
   assert.equal(hero.progress,undefined);
 });
 

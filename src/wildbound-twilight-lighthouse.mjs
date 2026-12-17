@@ -46,6 +46,7 @@ const nearby = (actor, point, within = 30) => distance(actor, point) <= within;
 const eligible = p => p.hp > 0 && !p.nothingDesktop && !p.room && !p.trainRide && !p.pirateRide && !p.broomMount && !p.wingHover && !p.swimming && !(p.jumpHeight > 3);
 
 export const LIGHTHOUSE_DOCK = {left: 92, right: 268, top: -90, bottom: -46};
+export const LIGHTHOUSE_APPROACH = [[132,-50],[133,-20],[126,8],[108,34],[82,54],[52,62],[6,65]];
 export function lighthouseShoreRadius(dx,dy) {
   const u=(dx+27)/188, v=(dy-5)/178;
   const a=Math.atan2(v,u);

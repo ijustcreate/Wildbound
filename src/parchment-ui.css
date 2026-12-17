@@ -144,3 +144,12 @@
 .hero-panel.inventory-redesign .preview-turn{border-image:none!important;border:1px solid #8d986c!important;background:#1e392be8!important;color:#f0dfac!important;}
 .hero-panel.inventory-redesign>.inventory-help{display:block!important;flex:none;margin:2px 0 0;}
 #house-worlds-toggle{background:#213b2d;color:#e8d8ac;border:1px solid #7b8b67;padding:8px 14px;font:600 14px system-ui;border-radius:3px;}
+
+:is(body,#settings-dialog,#pause-dialog) .game-debug-console { grid-template-rows:auto auto minmax(0,1fr) auto; }
+.game-debug-console .debug-body { grid-template-columns:1fr; }
+.game-debug-console .debug-tabs { display:grid; grid-template-columns:repeat(4,1fr); gap:5px; padding:8px 12px 0; }
+.game-debug-console .debug-group[hidden],.game-debug-console:has(.journal-reader) .debug-tabs { display:none!important; }
+:is(body,#settings-dialog,#pause-dialog) .game-debug-console .debug-tabs button { min-width:0; padding:5px; font:bold clamp(11px,2vw,16px) Georgia; }
+:is(body,#settings-dialog,#pause-dialog) .game-debug-console .debug-tabs [aria-selected=true] { background:#f4ce88!important; color:#29190e!important; }
+
+:is(body,#settings-dialog,#pause-dialog) .game-debug-console .debug-tabs [aria-selected=false] { background:#352718!important; color:#ffe5b6!important; border-color:#876234!important; }

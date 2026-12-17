@@ -1,3 +1,4 @@
+import {daylight} from './night-cycle.mjs';
 import {roofDamage,drawRoofFragments,clipRoofDamage,paintBrokenEdges} from './house-roof-damage.mjs';
 const cache=new Map();let pixels=0;
 const MAX_PIXELS=4*1024*1024;
@@ -72,20 +73,62 @@ function tiles(c,roof,i){
   }
  }
 }
+// Cedar gables with leaded attic lights, painted into the cached roof so
+// the same damage mask cuts through the trim and the tiles.
+function dormers(f,paint){
+ if(f.roofColors||f.w<180||f.h<180)return;
+ for(const u of f.w>=460?[.23,.5,.77]:[.5])
+  paint(Math.round(f.x+f.w*u),f.y+f.h-45,u===.5&&f.w>=300);
+}
+function attic(c,x,y,wide){
+ const r=(a,b,w,h,color)=>{c.fillStyle=color;c.fillRect(x+a,y+b,w,h);};
+ const span=wide?46:31;
+ for(let i=0;i<15;i++)r(-span+i*2,-35+i*3,span*2,3,'#18253455');
+ r(1-span,-35,span*2-2,36,'#322c30');
+ for(let j=0;j<5;j++){
+  r(4-span,-34+j*6,span*2-8,6,'#925b39');
+  r(4-span,-33+j*6,span*2-8,4,'#d49a5d');
+ }
+ for(let j=0;j<=span;j+=2){
+  const v=-35+Math.round((j-span)*.8);
+  r(-j-7,v,2*j+14,5,'#282935');
+  r(-j-4,v,j+4,3,j%8?'#56817a':'#34545b');
+  r(0,v,j+4,3,j%8?'#35505a':'#283941');
+  r(-j-5,v,4,3,'#ffda93');r(j+1,v,4,3,'#bb7650');
+  r(-1,v,2,3,'#a1b69a');
+ }
+ const n=wide?5:3;
+ r(-n*6-3,-31,n*12+6,25,'#432e2a');
+ for(let i=0;i<n;i++)for(let j=0;j<2;j++){
+  const a=i*12-n*6+1,b=-29+j*11;
+  r(a,b,10,9,'#234356');r(a,b+2,10,7,'#578591');
+  r(a+1,b+2,3,4,'#b1d4c3');r(a+4,b+2,2,2,'#8bb5ae');
+ }
+ r(-span+2,-6,2*span-4,4,'#6e402a');r(-span+2,-6,2*span-4,2,'#f4c582');
+ if(!wide){
+  r(-21,-4,42,8,'#442f2c');r(-19,-3,38,5,'#ad5a3e');
+  for(let j=0;j<7;j++){
+   const a=-21+j*6,b=-6-(j*7%5);
+   r(a,b,7,6,'#264837');r(a+1,b,4,3,'#71974c');
+   if(j%2){r(a,b-2,5,4,'#dd7053');r(a+1,b-2,2,2,'#ffdf89');}
+  }
+ }
+}
 function paintRoof(c,geometry){
- const colors=geometry.floor.roofColors||['#344a4b','#49615e','#65766a','#778171'];
+ const colors=geometry.floor.roofColors||['#223846','#38585c','#507472','#739081'];
  for(const [i,plane]of geometry.planes.entries()){
   poly(c,plane,colors[i]);c.save();c.beginPath();plane.forEach(([x,y],j)=>j?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.clip();
   tiles(c,geometry,i);
   c.restore();
  }
  c.strokeStyle='#293d3d';c.lineWidth=3;c.beginPath();for(const [a,b] of geometry.eaves){c.moveTo(...a);c.lineTo(...b);}c.stroke();
- if(geometry.floor.roofColors){
+ if(geometry.floor.roofColors||geometry.floor.w>=160){
   c.strokeStyle='#352f37';c.lineWidth=7;
   for(let j=0;j<4;j++){c.beginPath();c.moveTo(...geometry.perimeter[j]);c.lineTo(...geometry.ridge[j<2?0:1]);c.stroke();}
  }
  c.strokeStyle='#b2ad8a';c.lineWidth=3;c.beginPath();c.moveTo(...geometry.ridge[0]);c.lineTo(...geometry.ridge[1]);c.stroke();
  c.strokeStyle=geometry.floor.roofColors?'#efd29d':'#81907a';c.lineWidth=geometry.floor.roofColors?3:2;for(const [from,to]of [[geometry.perimeter[0],geometry.ridge[0]],[geometry.perimeter[1],geometry.ridge[0]],[geometry.perimeter[2],geometry.ridge[1]],[geometry.perimeter[3],geometry.ridge[1]]]){c.beginPath();c.moveTo(...from);c.lineTo(...to);c.stroke();}
+ dormers(geometry.floor,(x,y,wide)=>attic(c,x,y,wide));
 }
 export function drawRoofChristmasLights(c,geometry){
  const colors=['#d76350','#e9c575','#71a874','#78aeb3'];let serial=0;
@@ -115,6 +158,21 @@ export function drawHouseRoof(c,g,visible=()=>true,lights=true){
 export function drawHouseRoofLights(c,g,visible=()=>true){
  for(const geometry of visibleRoofGeometry(g)){
   const {floor}=geometry;
-  if(visible({x:floor.x+floor.w/2,y:floor.y+floor.h/2},Math.hypot(floor.w,floor.h)/2+120)){c.save();clipRoofDamage(c,geometry);drawRoofChristmasLights(c,geometry);c.restore();}
+  if(visible({x:floor.x+floor.w/2,y:floor.y+floor.h/2},Math.hypot(floor.w,floor.h)/2+120)){c.save();clipRoofDamage(c,geometry);
+   drawRoofChristmasLights(c,geometry);
+   const dusk=1-daylight(g);
+   if(dusk>0){
+    c.globalAlpha*=dusk;
+    dormers(floor,(x,y,wide)=>{
+     const count=wide?5:3;
+     for(let i=0;i<count;i++)for(let row=0;row<2;row++){
+      const a=x+i*12-count*6+1,b=y-29+row*11;
+      c.fillStyle='#e69a50';c.fillRect(a,b,10,9);
+      c.fillStyle='#ffdf8e';c.fillRect(a+1,b+2,8,6);
+      c.fillStyle='#fff4bd';c.fillRect(a+2,b+4,5,4);
+     }
+    });
+   }
+   c.restore();}
  }
 }

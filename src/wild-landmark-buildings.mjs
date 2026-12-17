@@ -1,3 +1,4 @@
+import {garageBench} from './treasure-workshop.mjs';
 import {backyardBall} from './backyard-ball.mjs';
 import {drawLobbyPlayBall} from './lobby-prop-art.mjs';
 import {drawRoofFragments} from './house-roof-damage.mjs';
@@ -118,6 +119,8 @@ export function wildBuildingSubjects(d,bounds=null,revision=0){
    depth:asset.y+asset.h-(asset.brinebellPart==='witchHearth'?16:0),x:asset.x+asset.w/2,y:asset.y+asset.h});
   }
   for(const vehicle of h.vehicles)subjects.push({wildBuildingAsset:vehicle,wildBuildingVehicle:true,x:vehicle.x,y:vehicle.y,depth:vehicle.y});
+  const bench=h.id==='homestead'&&garageBench(h);
+  if(bench)subjects.push({...bench,wildBuildingAsset:{kind:'garage-bench'},depth:bench.y+4});
   const ball=backyardBall(h);
   if(ball)subjects.push({wildBuildingAsset:ball,x:ball.x,y:ball.y,depth:ball.y+4});
   if(h.hearth&&!h.hearth.destroyed){const {x,y}=h.hearth;subjects.push({wildBuildingAsset:{kind:'floo-hearth'},x,y,depth:y-16});}
@@ -128,6 +131,15 @@ export function wildBuildingSubjects(d,bounds=null,revision=0){
 }
 export function drawWildBuildingSubject(c,g,o){
  const b=o.wildBuildingAsset;
+ if(b.kind==='garage-bench'){
+  const r=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(o.x+x,o.y+y,w,h);};
+  r(-21,0,45,7,'#1b171766');
+  for(const x of [-18,13]){r(x,-14,6,18,'#35232a');r(x+1,-10,3,13,'#9d623e');}
+  r(-21,-23,42,17,'#34222a');r(-20,-22,40,11,'#b87943');r(-20,-12,40,2,'#ebb46e');
+  r(-19,-8,38,1,'#77442e');r(-16,-24,15,7,'#273846');r(-17,-26,18,3,'#8ca3a2');
+  r(-15,-26,13,1,'#d3d9b9');r(8,-22,3,9,'#502f22');r(5,-23,10,4,'#394650');r(5,-23,9,1,'#d8d3ae');
+  return;
+ }
  if(b.kind==='practice_ball'){drawLobbyPlayBall(c,b);return;}
  if(b.brinebellHouse){
   const house=brinebellBuildings(g.trainTest.design).find(h=>h.id===b.brinebellHouse);

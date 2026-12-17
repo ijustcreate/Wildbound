@@ -1,3 +1,5 @@
+import {nearBench,openWorkshop} from './treasure-workshop.mjs';
+import {homeChestAt} from './victory-chest.mjs';
 import {tickBathroom} from './maple-court-bathroom.mjs';
 import {visitingCottage,onCourt,yardSeats} from './maple-court.mjs';
 import {syncCourtCars} from './maple-court-life.mjs';
@@ -23,15 +25,22 @@ function canUseHome(g,p){
  return onFoot(p)&&(onCourt(g.trainTest)&&yardSeats.some(f=>nearby(p,f,56))||visitingCottage(g,p)||wildHomesteadAt(g.trainTest?.design,p.x,p.y,74)||wildHomesteadBackyardAt(g.trainTest?.design,p.x,p.y,16)||Boolean(houseChestFor(g,p)));
 }
 
+function nearPrize(g,p){
+ const spot=homeChestAt(g.trainTest);
+ return spot&&Math.hypot(p.x-spot.x,p.y-spot.y)<48;
+}
+
 export function interactWildHomestead(g,p){
  if(!available(g))return false;
  if(p.vehicleId)return interactHouseVehicle(g,p);
  if(!onFoot(p))return false;
  const nearHome=canUseHome(g,p);
+ if(nearHome&&nearBench(g,p)){openWorkshop(g,p);return true;}
  if(nearHome&&houseLivingTarget(g,p)?.kind==='shovel_mount')return interactHouseLiving(g,p);
  if(nearHome&&toggleGarageDoor(g,p))return true;
  if(houseVehicleEntry(g,p))return interactHouseVehicle(g,p);
  if(!nearHome)return false;
+ if(nearPrize(g,p)){openWorkshop(g,p,true);return true;}
  return interactHomesteadBoard(g,p)||openHouseChest(g,p)||interactHouseLiving(g,p)
   ||interactHouseSurface(g,p)||toggleWorldLight(g,p);
 }
@@ -43,10 +52,12 @@ export function wildHomesteadPrompt(g,p){
  if(!onFoot(p))return '';
  const nearHome=canUseHome(g,p);
  const furniture=g.house?.furniture||[],doors=g.house?.doors||[];
+ if(nearHome&&nearBench(g,p))return 'GARAGE WORKBENCH';
  if(nearHome&&houseLivingTarget(g,p)?.kind==='shovel_mount')return 'TAKE SHOVEL';
  if(nearHome&&furniture.some(f=>f.kind==='garage_button'&&nearby(p,f,58)))return 'GARAGE DOOR';
- if(houseVehicleEntry(g,p))return 'ENTER CAR';
+ const entry=houseVehicleEntry(g,p);if(entry)return entry.ladder?entry.seat.label.toUpperCase():entry.rear?(entry.riding&&Math.abs(entry.vehicle.speed)>18?'STOP TO EXIT':entry.seat.label.toUpperCase()):'ENTER CAR';
  if(!nearHome)return '';
+ if(nearPrize(g,p))return 'OPEN VICTORY CHEST';
  const board=homesteadBoardPrompt(g,p);if(board)return board;
  const box=houseChestFor(g,p);if(box)return box.kind==='mailbox'?'OPEN MAILBOX':'OPEN CHEST';
  const living=houseLivingTarget(g,p);

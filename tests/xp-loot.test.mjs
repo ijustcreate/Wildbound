@@ -6,7 +6,7 @@ import { activeLevelUp } from "../src/level-up.mjs";
 import { snapshot } from "../src/rooms.mjs";
 import { trainingPoints } from "../src/training-points.mjs";
 
-test("Skeleton swords use the 10% roll and veteran equipment uses the 5.5% tier", () => {
+test("Skeleton swords use a 2.5% fallback and veteran equipment uses the 5.5% tier", () => {
   let seed = 42;
   const random = () =>
     (seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296;
@@ -15,10 +15,14 @@ test("Skeleton swords use the 10% roll and veteran equipment uses the 5.5% tier"
   g.dropXP = () => {};
   g.dropLoot = (_x, _y, _type, _qty, source) =>
     (counts[source] = (counts[source] || 0) + 1);
-  for (let n = 0; n < 10000; n++)
+  const gear=()=> (counts["Skeleton drop"]||0)+(counts["Enemy equipment"]||0);
+  for (let n = 0; n < 10000; n++){
+    const before=gear();
     g.enemyLoot({ kind: "skeleton", id: n, x: 400, y: 400 });
+    assert.ok(gear()-before<=1);
+  }
   // In-game definitions give skeletons 85 HP and 20 damage (109 threat).
-  assert.ok(counts["Skeleton drop"] > 900 && counts["Skeleton drop"] < 1100);
+  assert.ok(counts["Skeleton drop"] > 180 && counts["Skeleton drop"] < 300);
   assert.ok(counts["Enemy equipment"] > 460 && counts["Enemy equipment"] < 640);
 });
 

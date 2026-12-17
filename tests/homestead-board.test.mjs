@@ -1,3 +1,5 @@
+import {openWorkshop} from '../src/treasure-workshop.mjs';
+import {homeChestAt} from '../src/victory-chest.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Game} from '../src/core.mjs';
@@ -242,6 +244,7 @@ test('A pawn at the center calls Wildbound at the table and may start a fresh lo
  const before=position(p);
  step(g,10,{[p.device]:{interact:true}});step(g,2);
  assert.equal(s.finale.hold,0);
+ assert.equal(homeChestAt(t),null);
  assert.equal(s.winnerId,undefined);
  step(g,24,{[p.device]:{interact:true}});
  assert.equal(s.winnerId,p.id);
@@ -252,6 +255,21 @@ test('A pawn at the center calls Wildbound at the table and may start a fresh lo
  assert.match(trainPrompt(g,p),/PLAY WILDBOUND/);
  roll(g,p.device,1,2);
  assert.notEqual(t.homesteadBoard,s);
+ assert.equal(t.homeChest.offers.length,2);
+ const live=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
+ assert.deepEqual(live.trainTest.homeChest.offers,t.homeChest.offers);
+ const hero=live.players[0],spot=homeChestAt(live.trainTest);
+ Object.assign(hero,{x:spot.x,y:spot.y+32,inventory:[]});
+ assert.match(trainPrompt(live,hero),/VICTORY CHEST/);
+ openWorkshop(live,hero,true);
+ live.inventoryAction(hero,'use');
+ assert.equal(live.trainTest.homeChest.offers.length,1);
+ live.inventoryAction(hero,'use');
+ assert.equal(live.trainTest.homeChest.bonus,0);
+ openWorkshop(live,live.players[1],true);
+ live.inventoryAction(live.players[1],'use');
+ assert.equal(homeChestAt(live.trainTest),null);
+ assert.equal(hero.inventory.filter(Boolean).length,2);
  assert.equal(t.homesteadBoard.roll.startProgress,0);
  assert.equal(g.roll,null);
 });

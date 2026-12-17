@@ -1,3 +1,4 @@
+import {beats} from './pixel-beats.mjs';
 // The native painters need only canvas creation, supplied by OffscreenCanvas.
 import {railwayRegionInterior} from './railway-stream.mjs';
 import {wildLandsTop} from './wild-north-geography.mjs';
@@ -17,7 +18,13 @@ function includeMeadowField(result){
 }
 async function meadow(x,y,seed=42){const key=[t.design.activeRoom||'surface',x,y,seed].join(':');let image=meadowCache.get(key);if(!image){const {paintPixelMeadow}=await import('./pixel-meadow.mjs');image=paintPixelMeadow({seed,trainTest:t,generatedEnvironment:'forest',environment:'forest',mapMode:'boundless',forestLandscape:{seed}},x,y).transferToImageBitmap();meadowCache.set(key,image);if(meadowCache.size>256){const first=meadowCache.keys().next().value;meadowCache.get(first).close();meadowCache.delete(first);}}return image;}
 const sentWorlds=new Set(),sentPrepared=new Set(),sentForest=new Set();
-self.onmessage=async({data:j})=>{try{
+self.onmessage=async({data})=>{
+ // Shared design and forest settings are mutable. Finish each job in
+ // order and publish its own bitmap as soon as it is ready.
+ if(data.kind!=='props')return paintJob(data);
+ for(const job of data.jobs)if(await paintJob(job)===false)break;
+};
+async function paintJob(j){try{
  if(j.kind==='init'){
   initialization=import('./train-track.mjs').then(({buildTrainRoute})=>{
    t={design:j.design,route:buildTrainRoute(j.design),otherRoutes:j.design.routes.filter(r=>r.id!==j.design.activeRoute).map(r=>buildTrainRoute(j.design,r.id)),streamDisabled:true,prepareWorkerRegions:true,time:0,viewZoom:1};
@@ -33,7 +40,11 @@ self.onmessage=async({data:j})=>{try{
   self.postMessage({key:j.key,bitmap},[bitmap]);
   return;
  }
- if(j.kind==='water'){const {nativeWaterRuns}=await import('./wild-lands-art.mjs'),tiles=[];for(let y=a.y;y<a.y+512;y+=32)for(let x=a.x;x<a.x+512;x+=32)tiles.push(nativeWaterRuns(t.design,x,y));self.postMessage({key:j.key,value:{tiles}});return;}
+ if(j.kind==='water'){
+  const {nativeWaterBlock}=await import('./wild-lands-art.mjs');
+  const tiles=nativeWaterBlock(t.design,a.x,a.y);
+  self.postMessage({key:j.key,value:{tiles}});return;
+ }
  if(j.kind==='grass'){
   const {grassFieldInstances}=await import('./grass-field.mjs');
   const g={seed:a.seed,trainTest:t,generatedEnvironment:'forest',environment:'forest',mapMode:'boundless',forestLandscape:{seed:a.seed},scenery:a.local};
@@ -54,7 +65,7 @@ self.onmessage=async({data:j})=>{try{
   const {drawProp}=await import('./environment.mjs');
   if(a.forestSettings)Object.assign(forestSettings,a.forestSettings);
   c.translate(a.half,a.above);if(a.scale)c.scale(a.scale,a.scale);c.translate(-a.prop.x,-a.prop.y);
-  drawProp(c,a.prop,a.phase/4,{environment:a.biome,generatedEnvironment:a.biome==='jungle'?'temple':a.biome,phase:'play',spriteLibrary:a.sprite?{[a.prop.kind]:a.sprite}:{}},{dynamicShadows:true});
+  drawProp(c,a.prop,a.phase/beats.branch,{environment:a.biome,generatedEnvironment:a.biome==='jungle'?'temple':a.biome,phase:'play',spriteLibrary:a.sprite?{[a.prop.kind]:a.sprite}:{}},{dynamicShadows:true});
  }
  else if(j.kind==='overview'){
   const {drawWildLandsFloor}=await import('./wild-lands-art.mjs'),top=wildLandsTop(t.design);
@@ -96,4 +107,4 @@ self.onmessage=async({data:j})=>{try{
   }
  }
  const result=includeMeadowField({key:j.key,baseGrass,worlds,forest:t.forestChunks?[...t.forestChunks].filter(([k])=>!sentForest.has(k)&&sentForest.add(k)):null});if(canvas){result.bitmap=canvas.transferToImageBitmap();self.postMessage(result,[result.bitmap,...baseGrass.map(item=>item.data.buffer)]);}else self.postMessage(result);
- }catch(e){self.postMessage({key:j.key,error:String(e.stack||e)});}};
+ }catch(e){self.postMessage({key:j.key,error:String(e.stack||e)});return false;}}

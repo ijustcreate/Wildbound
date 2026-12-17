@@ -1,3 +1,4 @@
+import {beats,beatTime} from './pixel-beats.mjs';
 import {drawWorldRain} from './rain-contacts.mjs';
 import {wildHash,wildLandsGround} from './wild-lands-world.mjs';
 import {easeWildWeather,wildCloudCover,wildWeatherAt} from './wild-weather.mjs';
@@ -43,7 +44,7 @@ const cloudWetByDesign = new WeakMap();
 export function drawWildCloudShadows(c,g,bounds,waterAt){
  const d=g.trainTest?.design;
  if(!d?.wildLands||d.activeRoom||g.trainTest.wildLandsOverview)return;
- const cell=525, time=g.sky?.elapsed||0;
+ const cell=525, time=beatTime(g.sky?.elapsed||0,beats.cloud);
  const firstX=Math.floor((bounds.left-220)/cell),lastX=Math.floor((bounds.right+220)/cell);
  const firstY=Math.floor((bounds.top-170)/cell),lastY=Math.floor((bounds.bottom+170)/cell);
  if(!cloudWetByDesign.has(d))cloudWetByDesign.set(d,new Map());

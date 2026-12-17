@@ -1,3 +1,18 @@
+import {FORTESCUE_ICE_CREAM_STOCK} from './fortescue-ice-cream.mjs';
+import {DEFAULT_APPEARANCE} from './appearance.mjs';
+import {carProject} from './car-projection.mjs';
+export const maisie={id:'sundae-driver',name:'Maisie',kind:'player',sprite:'player',isPlayer:true,
+ hp:1,maxHp:1,size:43,equipment:{},appearance:{...DEFAULT_APPEARANCE,skin:'#b46b47',hair:'bob',
+ hairColor:'#56303a',shirt:'#df4964',pants:'#305466',face:'freckles'}};
+export function courtSpeech(g,actor,text){
+ const t=g.trainTest;
+ if(!t?.finalGame)return true;
+ (t.finalGame.speech??={})[actor.id||actor.name||'court']={text,x:actor.x,y:actor.y,until:t.time+4};
+ return true;
+}
+export function shopPosition(v,p){
+ return carProject(v,p.shopSide??29,p.shopAlong??61);
+}
 import {X,Y,poles,lots,makeCourtCars} from './maple-court.mjs';
 
 export const flavors=['Strawberry','Honey','Mint'];
@@ -22,9 +37,10 @@ export function truckAt(time){
   stop:age>=12&&age<312,walking:age>=312&&age<315,driverX:stopX-82+walked*149};
 }
 export function currentTruck(t){
- return truckAt((t?.time||0)-(t?.finalGame?.truckDelay||0));
+ return t?.finalGame?.playerTruck||truckAt((t?.time||0)-(t?.finalGame?.truckDelay||0));
 }
 export function truckBlocks(t,x,y,r,from){
+ if(t.finalGame?.playerTruck)return false;
  // Keep the lane clear for a player already standing in the bay at arrival.
  if(Math.abs(x-stopX)>=100+r||Math.abs(y-stopY)>=43+r)return false;
  if(from&&Math.abs(from.x-stopX)<100+r&&Math.abs(from.y-stopY)<43+r)return false;
@@ -37,9 +53,12 @@ export function tickShop(g,p,input,use,dt){
  if(!v?.stop||!g.trainTest.finalGame?.neighborhood||g.trainTest.finalGame.opened||p.hp<=0){
   delete p.scoopShop;delete p.scoopTalk;p.y=stopY+63;return false;
  }
+ if(p.ui){Object.assign(p,shopPosition(v,p));return true;}
  const dx=input.x||0,dy=input.y||0,dist=Math.hypot(dx,dy),speed=74*dt/Math.max(1,dist);
- p.x=Math.max(stopX-91,Math.min(stopX+12,p.x+dx*speed));
- p.y=Math.max(stopY+4,Math.min(stopY+30,p.y+dy*speed));
+ const a=v.heading;
+ p.shopAlong=Math.max(-12,Math.min(91,(p.shopAlong??61)+(-Math.sin(a)*dx+Math.cos(a)*dy)*speed));
+ p.shopSide=Math.max(6,Math.min(41,(p.shopSide??29)+(Math.cos(a)*dx+Math.sin(a)*dy)*speed));
+ Object.assign(p,shopPosition(v,p));
  p.moving=p.walking=dist>.1;
  if(p.moving){p.faceX=dx/dist;p.faceY=dy/dist;p.step=(p.step||0)+dist*speed/8;}
  if(use)useVisit(g,p,visitTarget(g,p));
@@ -64,8 +83,11 @@ export function tickVisits(g,dt=0){
   if(prev?.stop&&prev.age+dt>=312)f.truckDelay=(f.truckDelay||0)+dt;
  }
  const truck=currentTruck(t);
+ if(f.playerTruck&&Math.abs(truck.speed||0)>5&&clock>=(f.pleaAt||0)){
+  courtSpeech(g,maisie,'Stop! Please pull over!');f.pleaAt=clock+5;
+ }
  const beat=Math.floor(clock*3);
- if(truck&&(!truck.stop||truck.age<17)&&f.truckBeat!==beat){
+ if(truck&&!f.playerTruck&&(!truck.stop||truck.age<17)&&f.truckBeat!==beat){
   f.truckBeat=beat;
   const note=melody[beat%melody.length];
   if(note!=null)g.onSound?.({synthesis:'lobby-bell',key:'ice-cream',gain:.18,rate:1.25*2**(note/12),
@@ -89,16 +111,11 @@ export function tickVisits(g,dt=0){
 export function visitTarget(g,p){
  const t=g.trainTest;if(!t?.finalGame)return;
  const cat=t.finalGame.lostCat;
- if(p.scoopShop&&p.x<stopX-68)return {visit:'leave',label:'STEP OUTSIDE'};
+ if(p.scoopShop&&(p.shopAlong??61)>68)return {visit:'leave',label:'STEP OUTSIDE'};
  if(p.cone&&p.cone.until>t.time)return {visit:'eat',label:'EAT '+flavors[p.cone.flavor].toUpperCase()+' · '+Math.ceil(p.cone.until-t.time)+'s'};
  const truck=currentTruck(t);
- if(p.scoopShop){
-
-  if(!p.scoopTalk)return {visit:'talk',label:'TALK TO MAISIE'};
-  const flavor=p.x<stopX-39?0:p.x<stopX-12?1:2;
-  return {visit:'buy',flavor,label:flavors[flavor].toUpperCase()+' · 1 COIN · MOVE FOR FLAVORS'};
- }
- if(truck?.stop&&Math.hypot(p.x-(truck.x-87),p.y-truck.y-49)<52)
+ if(p.scoopShop)return {visit:'talk',label:'MAISIE · FREE ICE CREAM'};
+ if(truck?.stop&&Math.abs(truck.speed||0)<18&&distance(p,carProject(truck,60,87))<52)
   return {visit:'enter',label:'ENTER ICE CREAM SHOP'};
  if(cat?.found)return;
  if(cat&&!(cat.until>t.time)&&distance(p,hidingSpot(g,cat.index))<49)return {visit:'cat',label:'COAX PUDDING HOME'};
@@ -108,19 +125,19 @@ export function useVisit(g,p,target){
  const t=g.trainTest,f=t.finalGame;
  if(target.visit==='enter'||target.visit==='leave'){
   const enter=target.visit==='enter';
-  Object.assign(p,{scoopShop:enter,scoopTalk:false,x:stopX-(enter?61:87),y:stopY+(enter?21:65),
-   faceX:0,faceY:enter?-1:1,moving:false,walking:false,dashTime:0,jumpHeight:0});
+  const v=currentTruck(t);
+  if(!v||Math.abs(v.speed||0)>18){courtSpeech(g,maisie,'Wait until we stop!');return true;}
+  const exit=carProject(v,90,87);
+  if(!enter&&g.blocked?.(exit.x,exit.y,8,false,false,false,0))return true;
+  Object.assign(p,{scoopShop:enter,shopSide:29,shopAlong:61,faceX:0,faceY:enter?-1:1,moving:false,walking:false,dashTime:0,jumpHeight:0});
+  Object.assign(p,enter?shopPosition(v,p):exit);
   g.onSound?.('doorOpen',p);
-  if(enter)say(g,'Maisie — Come on in! The steps on the left lead back outside.');
+  if(enter)courtSpeech(g,maisie,'Come on in! Ice cream is free today.');
  }else if(target.visit==='talk'){
-  p.scoopTalk=true;
-  say(g,'Maisie — Strawberry, honey or mint? Stand by a tub. One coin a scoop!');
- }else if(target.visit==='buy'){
-  if(!(p.coins>=1))say(g,'One coin for a scoop!');
-  else{
-   p.coins--;p.cone={flavor:target.flavor,until:t.time+24};
-   say(g,flavors[target.flavor]+' cone! Eat it before it melts.');
-  }
+  f.scoopMerchant??={name:'Maisie',shopTitle:'MAPLE COURT ICE CREAM',trainTailor:true,sundae:true,
+   stock:FORTESCUE_ICE_CREAM_STOCK.map(([type])=>({item:{type,qty:1},price:0})),revision:0,
+   greeting:'Five flavors · Free scoops',visual:maisie};
+  p.ui={shop:'merchant',sundae:true,panel:'stock',index:0,page:0,ownerDevice:p.device};
  }else if(target.visit==='eat'){
   delete p.cone;p.hp=Math.min(p.maxHp,p.hp+30);say(g,'Sweet relief! Restored up to 30 HP.');
  }else if(target.visit==='poster'){
@@ -128,7 +145,7 @@ export function useVisit(g,p,target){
   say(g,'Nell’s cat Pudding is missing! Take small steps. Try '+hidingSpot(g,cat.index).hint+'.');
  }else{
   f.lostCat.found=true;p.coins+=3;
-  say(g,'Nell — Pudding came home! Here’s my allowance. +3 coins');
+  courtSpeech(g,p,'Nell — Pudding came home! Here’s my allowance. +3 coins');
  }
  g.persist?.();return true;
 }

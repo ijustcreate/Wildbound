@@ -67,19 +67,25 @@ export function drawQuidditchScene(renderer,g,w,h,bounds){
    }
    world.push({depth:p.y-z*.17,paint:()=>{
     renderer.animator.draw(c,quidditchVisualActor(actor),g.time,PLAYER_RENDER_SIZE);
+    if(match.phase==='playing'&&match.dazed?.[p.id]>match.time){
+     for(let i=0;i<3;i++){
+      const a=g.time*5+i*Math.PI*2/3,x=Math.round(p.x+Math.cos(a)*13),y=Math.round(p.y-z-40+Math.sin(a)*4);
+      c.fillStyle='#79502e';c.fillRect(x-3,y,7,3);c.fillRect(x-1,y-2,3,7);
+      c.fillStyle='#ffdd55';c.fillRect(x-3,y,7,1);c.fillRect(x,y-3,1,7);
+      c.fillStyle='#fff4b7';c.fillRect(x-1,y-1,3,3);
+     }
+    }
     drawManaWardSparkles(c,p,g.time);
    }});
   }
   if(match.phase==='playing'){
    const balls=[...match.bludgers.map(ball=>['bludger',ball])];
    if(!match.quaffle.resetAt)balls.push(['quaffle',match.quaffle]);
-   const tail=sampleQuidditchSnitchTrail(match.snitch,match.time);
-   if(tail.length>1)world.push({
-    depth:match.snitch.y-(match.snitch.z||0)*.17,
-    paint:()=>drawQuidditchSnitchTrail(c,tail,match.time,visible),
-   });
    balls.push(['snitch',match.snitch]);
    for(const [kind,ball] of balls){
+    const tail=sampleQuidditchSnitchTrail(ball,match.time);
+    if(tail.length>1)world.push({depth:ball.y-ball.z*.17,
+     paint:()=>drawQuidditchSnitchTrail(c,tail,match.time,visible,kind)});
     if(!visible(ball.x,ball.y,22,(ball.z||0)+24))continue;
     drawQuidditchBallShadow(c,kind,ball);
     world.push({depth:ball.y-(ball.z||0)*.17+.8,paint:()=>drawQuidditchBall(c,kind,ball,t.time)});
@@ -110,7 +116,7 @@ export function drawQuidditchScene(renderer,g,w,h,bounds){
  if(viewer&&w>=350){
   const keyboard=viewer.device==='keyboard',buttons=controllerButtonNames(viewer.controllerFamily||'generic');
   const dash=actionInputLabel(g,viewer,'dodge');
-  const help=keyboard?'X play ball · J rise · K descend · '+dash+' dash · C dismount':buttons[2]+' play ball · '+actionInputLabel(g,viewer,'jump')+' rise · D-pad ↓ descend · '+dash+' dash · '+actionInputLabel(g,viewer,'loot')+' dismount';
+  const help=keyboard?'X grab / throw · J rise · K descend · '+dash+' dash · C dismount':buttons[2]+' play ball · '+actionInputLabel(g,viewer,'jump')+' rise · D-pad ↓ descend · '+dash+' dash · '+actionInputLabel(g,viewer,'loot')+' dismount';
   c.save();c.textAlign='center';c.font='11px system-ui';c.strokeStyle='#162722';c.lineWidth=3;
   c.strokeText(help,w/2,promptBottom-10);c.fillStyle='#e5ddbd';c.fillText(help,w/2,promptBottom-10);c.restore();
  }

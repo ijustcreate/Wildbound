@@ -31,9 +31,11 @@ function landColor(x,y,edge,path){
  if(worn&&edge>27)return causeway[index];
  const rockLine=2650+340*Math.sin(x*.0037)+65*Math.sin(y*.027-x*.011);
  const sandLine=96+14*Math.sin(x*.041-y*.021)+10*Math.sin(y*.064+x*.018);
- if(y>2270){
-  if(edge<sandLine)return coastSand[index];
-  if(edge<sandLine+34+relief*14)return beachGravel[index];
+ // Let the pocket beach taper into the slate rather than ending on a row.
+ const beachReach=Math.max(0,Math.min(1,(y-2190+relief*22+16*Math.sin(x*.042))/180));
+ if(edge<(sandLine+34+relief*14)*beachReach){
+  if(edge<sandLine*beachReach)return coastSand[index];
+  return beachGravel[index];
  }
  if(edge<23)return shelfShade[Math.min(2,index)];
  if(y<rockLine||relief<-.8)return saltStone[index];

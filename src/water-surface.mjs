@@ -1,3 +1,4 @@
+import {beats,beatFrame} from './pixel-beats.mjs';
 // Noise adapted from boona13/threejs-grass-water-shaders (MIT); see THIRD_PARTY_WATER.md.
 import {waterAt} from './environment.mjs';
 import {beginWebGLProgram,readyWebGLProgram} from './webgl-program.mjs';
@@ -39,8 +40,8 @@ export function drawWaterSurface(c,g,x,y,w,h,options={}){
  prepareWaterSurface();
  const t=g.time||0;
  if(renderer){
-  const r=renderer,frame=Math.floor(t*30);
-  if(frame!==r.frame){r.gl.uniform1f(r.time,t);r.gl.drawArrays(r.gl.TRIANGLE_STRIP,0,4);r.pen.drawImage(r.canvas,0,0);r.frame=frame;r.patterns=new WeakMap();}
+  const r=renderer,frame=beatFrame(t,beats.water);
+  if(frame!==r.frame){r.gl.uniform1f(r.time,frame/beats.water);r.gl.drawArrays(r.gl.TRIANGLE_STRIP,0,4);r.pen.drawImage(r.canvas,0,0);r.frame=frame;r.patterns=new WeakMap();}
   let pattern=r.patterns.get(c);
   if(!pattern){
    pattern=c.createPattern(r.surface,'repeat');

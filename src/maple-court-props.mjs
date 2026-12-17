@@ -82,6 +82,14 @@ function porchFloor(c,house){
 export function openCottage(c,item,g,objects){
  const b=courtStructures(g.trainTest?.finalGame).cottages[homes.indexOf(item)];
  const house=cottages.get(item),{floor:f,doors:[door]}=house;
+ const {x,y,nx,ny}=b.rear;
+ c.save();c.translate(x,y);c.rotate(Math.atan2(-nx,ny));
+ for(let j=0;j<4;j++){
+  box(c,'#52392c',-32,j*8,64,8);
+  box(c,'#bb8554',-31,j*8,62,6);
+  box(c,'#efc788',-31,j*8,62,1);
+ }
+ c.restore();
  const open=g.players.some(p=>!p.room&&(inCottage(b,p)||!p.vehicleId&&doorNear(b,p)));
  const damaged=b.doors.some(d=>d.sectionDamage||d.destroyed)||b.walls.some(w=>w.sectionDamage||w.destroyed);
  const roof={house:{floors:house.floors,walls:b.walls},players:[],time:g.time};
@@ -118,6 +126,8 @@ export function paintCottage(c,item,g,mini){
  drawHouseWall(c,{x:f.x,y:front-40,w:f.w,h:40});
  for(const window of windows)drawWindow(c,window);
  if(door.y===front-12)drawHouseDoor(c,door);
+ const garden=courtStructures().cottages[homes.indexOf(item)].doors.at(-1);
+ if(garden.y===front-12)drawHouseDoor(c,{...garden,open:false});
  drawHouseRoof(c,{house,players:[]},undefined,false);
  const layout=courtStructures().cottages[homes.indexOf(item)];
  dormers(c,house,layout.index,g);

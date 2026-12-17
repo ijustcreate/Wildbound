@@ -117,7 +117,7 @@ function material(view,bounds){
   const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
   const pen=canvas.getContext('2d');
   m={step,w,h,canvas,pen,image:pen.createImageData(w,h),flowX:new Float32Array(w*h),
-   flowY:new Float32Array(w*h),mask:new Float32Array(w*h),region:new Map(),
+   flowY:new Float32Array(w*h),mask:new Float32Array(w*h),region:new Map(),fringe:new Map(),
    cool:mote('112,231,219',1),warm:mote('255,181,84',1),bright:mote('112,231,219',2)};
   fields.set(view,m);
  }
@@ -176,6 +176,16 @@ function disturb(m,party,time){
    }
  }
 }
+// Feather only the mist. Dust still uses the actual cemetery boundary.
+const weights=[1,4,6,4,1];
+export function cemeteryMistWeight(zone,i,j){
+ let total=0;
+ for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)
+  total+=weights[dx+2]*weights[dy+2]*zone(i+dx,j+dy);
+ const coverage=total/256;
+ // Let wisps reach across the fence without dimming the inner bank.
+ return coverage*(1.85-.85*coverage);
+}
 function update(m,bounds,time,forest,inside,party){
  const {w,h,step,image,flowX,flowY,mask}=m;
  const frame=Math.floor(time*20);
@@ -184,16 +194,33 @@ function update(m,bounds,time,forest,inside,party){
  flowX.fill(0);flowY.fill(0);mask.fill(1);
  for(const o of forest)if(o.graveyard)divert(m,o);
  disturb(m,party,time);
- if(m.region.size>1800)m.region.clear();
- function zone(i,j){
+ if(m.region.size>1800){m.region.clear();m.fringe.clear();}
+ function ground(i,j){
   const key=i*4096+j;
   if(!m.region.has(key))m.region.set(key,inside(i*64,j*64)?1:0);
   return m.region.get(key);
  }
+ function zone(i,j){
+  const key=i*4096+j;
+  let value=m.fringe.get(key);
+  if(value===undefined){
+   value=cemeteryMistWeight(ground,i,j);
+   m.fringe.set(key,value);
+  }
+  return value;
+ }
+ // Reuse each pair of interpolated columns until the next lattice cell.
+ let column,left,right;
  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
   const k=j*w+i,x=m.x+i*step,y=m.y+j*step;
-  const a=Math.floor(x/64),b=Math.floor(y/64),u=smooth(x/64-a),v=smooth(y/64-b);
-  const edge=mix(mix(zone(a,b),zone(a+1,b),u),mix(zone(a,b+1),zone(a+1,b+1),u),v);
+  const a=Math.floor(x/64);
+  if(i===0||column!==a){
+   const b=Math.floor(y/64),v=smooth(y/64-b);
+   left=i&&a===column+1?right:mix(zone(a,b),zone(a,b+1),v);
+   right=mix(zone(a+1,b),zone(a+1,b+1),v);
+   column=a;
+  }
+  const edge=mix(left,right,smooth(x/64-a));
   const out=k*4;
   if(!edge||!mask[k]){image.data[out+3]=0;continue;}
   const t=frame/20,px=x-flowX[k],py=y-flowY[k];

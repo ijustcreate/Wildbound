@@ -5,7 +5,7 @@ import {harvestRoses} from './rose-growth.mjs';
 import {give} from './items.mjs';
 import {enableExpeditionLayers,switchPartitionedExpeditionLayer,withExpeditionTravellers} from './expedition-player-layers.mjs';
 
-import {cemeteryDoors} from './cemetery-doors.mjs';
+import {cemeteryDoors} from './regions/cemetery/cemetery-doors.mjs';
 export {cemeteryDoors};
 
 export const vaultColors=[['#33517a','#77b9d0'],['#753249','#de6972'],['#745329','#efb95d'],['#285657','#7fceb0'],['#533e74','#c391d7']];

@@ -269,13 +269,6 @@ export function materialIndex(id,fallback='cloth'){
   if(/leather|boot|glove|safari|scout/.test(text))return 1;
   return {cloth:0,skin:12,metal:2,leather:1,wood:7}[fallback]??0;
 }
-const samples=new Map();
-function materialSample(index){
-  if(samples.has(index))return samples.get(index);const source=cell('materials',index);if(!source)return null;
-  const data=source.getContext('2d').getImageData(0,0,source.width,source.height);
-  let mean=0;for(let i=0;i<data.data.length;i+=4)mean+=data.data[i];mean/=source.width*source.height;
-  const value={data:data.data,width:data.width,height:data.height,mean};samples.set(index,value);return value;
-}
 // Subdivide connected corners into half pixels using the existing palette.
 // Straight edges and isolated marks retain their original silhouette and color.
 export function detailRaster(source){
@@ -400,14 +393,13 @@ export function detailedTorso(c,p,d,color,skin,back,plain=false){
   const width=d===2||d===6?5.3:d%2?6:6.7,waistWidth=d===2||d===6?4.45:5.15,material=c.__humanoidMaterials?.get(color)??0;
   const key=['torso',len,width,color,skin,back,plain,material].join(':');let entry=recent(details,key);
   if(!entry){
-    const out=canvas(60,Math.ceil((len+5)*4)),pen=out.getContext('2d'),base=rgb(color),m=materialSample(material),ink='#302b2b';
+    const out=canvas(60,Math.ceil((len+5)*4)),pen=out.getContext('2d'),base=rgb(color),ink='#302b2b';
     const r=(x,y,w,h,fill)=>{pen.fillStyle=fill;pen.fillRect(Math.round((x+7.5)*4),Math.round((y+2.5)*4),Math.max(1,Math.round(w*4)),Math.max(1,Math.round(h*4)));};
     for(let y=-2;y<len+1.25;y+=.25){
       const t=Math.max(0,Math.min(1,y/len)),taper=t*t*(3-2*t),half=y<0?width-1.05+(y+2)*.5:width-(width-waistWidth)*taper;
       for(let x=-width;x<=width;x+=.25){
         if(Math.abs(x)>half)continue;
         const edge=Math.abs(x)>half-.5||!plain&&y>len+.5;
-        const tx=Math.min(m?.width-1||0,Math.floor((x+width)/(width*2)*(m?.width||1))),ty=Math.floor((y+2)/(len+4)*(m?.height||1));
         const v=x<-width*.55?16:x>width*.55?-23:0;
         r(x,y,.25,.25,edge?ink:'#'+base.map(n=>clamp(n+v).toString(16).padStart(2,'0')).join(''));
       }
@@ -439,15 +431,18 @@ export function detailedChain(c,points,widths,color,material=0,caps='round',segm
     const pad=Math.max(...widths)/2+1,x0=Math.floor(Math.min(...local.map(q=>q[0]))-pad),y0=Math.floor(Math.min(...local.map(q=>q[1]))-pad);
     const w=Math.ceil(Math.max(...local.map(q=>q[0]))+pad-x0),h=Math.ceil(Math.max(...local.map(q=>q[1]))+pad-y0);
     if(w>96||h>96)return false;
-    const out=canvas(w*4,h*4),pen=out.getContext('2d'),image=pen.createImageData(w*4,h*4),base=rgb(color),m=materialSample(material);
-    const segments=local.slice(1).map((q,i)=>({a:local[i],dx:q[0]-local[i][0],dy:q[1]-local[i][1],index:i}));
+    const out=canvas(w*4,h*4),pen=out.getContext('2d'),image=pen.createImageData(w*4,h*4),base=rgb(color);
+    const segments=local.slice(1).map((q,i)=>{
+      const a=local[i],dx=q[0]-a[0],dy=q[1]-a[1],sq=dx*dx+dy*dy||1;
+      return {a,dx,dy,sq,length:Math.sqrt(sq),index:i};
+    });
     for(let y=0;y<out.height;y++)for(let x=0;x<out.width;x++){
       const xx=x0+(x+.5)/4,yy=y0+(y+.5)/4;let edge=-Infinity,normal=0,owner=0;
       for(const s of segments){
-        const sq=s.dx*s.dx+s.dy*s.dy,t=Math.max(0,Math.min(1,((xx-s.a[0])*s.dx+(yy-s.a[1])*s.dy)/(sq||1)));
+        const t=Math.max(0,Math.min(1,((xx-s.a[0])*s.dx+(yy-s.a[1])*s.dy)/s.sq));
         const rx=xx-s.a[0]-s.dx*t,ry=yy-s.a[1]-s.dy*t,radius=(widths[s.index]+(widths[s.index+1]-widths[s.index])*t)/2;
         const inside=radius-Math.hypot(rx,ry);
-        if(inside>edge){edge=inside;normal=(rx*s.dy-ry*s.dx)/(Math.sqrt(sq)||1)/radius;owner=s.index;}
+        if(inside>edge){edge=inside;normal=(rx*s.dy-ry*s.dx)/s.length/radius;owner=s.index;}
       }
       // Split coverage from the complete silhouette. Both pieces share the
       // same elbow pixels and shading without an extra outline at the join.

@@ -1,3 +1,5 @@
+import {maisie} from './maple-visits.mjs';
+import {carProject} from './car-projection.mjs';
 import {drawHoneyCat} from './honey-cat.mjs';
 import {drawPixelChatText} from './pixel-chat-font.mjs';
 import {drawCar,carOccupantActor} from './car-art.mjs';
@@ -13,9 +15,6 @@ function cone(c,x,y,color){
  for(let i=0;i<5;i++)block(c,x-5+i,y+i*2,10-i*2,2,i%2?'#ac643c':'#ffc776');
  block(c,x-6,y-6,12,7,color);block(c,x-4,y-9,8,4,color);block(c,x-3,y-7,4,2,'#fffbe1');
 }
-const maisie={id:'sundae-driver',name:'Maisie',kind:'player',sprite:'player',isPlayer:true,
- hp:1,maxHp:1,size:43,equipment:{},appearance:{...DEFAULT_APPEARANCE,skin:'#b46b47',hair:'bob',
- hairColor:'#56303a',shirt:'#df4964',pants:'#305466',face:'freckles'}};
 function vendor(c,x,y,g,animator,walking){
  if(!animator)return;
  c.save();
@@ -54,16 +53,36 @@ function parlor(c,v,g,animator){
 export function drawVisits(g,queue,visible,animator){
  const t=g.trainTest,v=currentTruck(t),cat=t.finalGame.lostCat;
  if(v&&visible(v.x,v.y,180)){
-  v.cutaway=v.stop&&g.players.some(p=>p.scoopShop);
-  if(animator&&!v.stop&&!v.walking){
-   v.drawDriver=(pen,seat)=>{
-    const actor=carOccupantActor(maisie,v,'driver');
+  const shopping=v.stop&&g.players.some(p=>p.scoopShop);
+  const driver=g.players.find(p=>p.id===v.seats.driver);
+  const cutaway=shopping||!!driver;
+  const view={...v,cutaway};
+
+  if(animator&&(driver||!v.stop&&!v.walking)){
+   view.drawDriver=(pen,seat)=>{
+    const actor=carOccupantActor(driver||maisie,v,'driver');
     animator.draw(pen,{...actor,x:seat.x,y:seat.y+14},g.time,44);
    };
   }
-  queue(v.y+(v.cutaway?0:32),c=>{
-   drawCar(c,v,g);
-   if(v.cutaway)parlor(c,v,g,animator);
+  queue(v.y+(cutaway?0:32),c=>{
+   drawCar(c,view,g);
+   if(cutaway){
+    if(v.heading===Math.PI/2)parlor(c,v,g,animator);
+    else{
+     const panel=(x,y,w,h,z,color)=>{
+      c.fillStyle=color;c.beginPath();
+      for(const [u,a] of [[x,y],[x+w,y],[x+w,y+h],[x,y+h]]){
+       const q=carProject(v,u,a,z);c.lineTo(q.x,q.y);
+      }
+      c.closePath();c.fill();
+     };
+     panel(-44,-22,88,121,24,'#284351');
+     for(let i=0;i<8;i++)for(let j=0;j<11;j++)panel(i*10-40,j*10-17,10,10,25,(i+j)%2?'#fff1cb':'#d6a983');
+     panel(-9,-14,15,84,37,'#257884');
+     scoops.forEach((color,i)=>panel(-8,46-i*26,13,22,39,color));
+     const q=carProject(v,-22,25,25);vendor(c,q.x,q.y,g,animator,false);
+    }
+   }
   });
   if(v.walking)queue(v.y+59,c=>vendor(c,v.driverX,v.y+59,g,animator,true));
  }

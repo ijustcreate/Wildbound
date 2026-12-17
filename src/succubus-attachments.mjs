@@ -27,9 +27,43 @@ export function attachmentPose(positions,actor,time,model){
  }
  return out;
 }
-export function drawHumanoidWing(c,p,side,palette={},shape='scalloped'){
+// Four narrow membranes turn with the same projected shoulder joints as bat wings.
+// Shade the native pixel grid once per membrane to keep the background visible.
+function dragonfly(c,root,mid,tip,time,tint){
+ const violet=tint==='rose',pulse=(time*.8)%1;
+ const sweep=tip.x-root.x,rise=mid.y-root.y,beat=tip.y-root.y;
+ for(const upper of [true,false]){
+  const dx=upper?sweep*1.72:sweep*1.64;
+  const dy=upper?rise*1.9-5:beat*.52+6;
+  const length=Math.hypot(dx,dy)||1;
+  const radius=Math.max(.85,Math.min(4,Math.abs(dx)*.23))*(upper?1:.82);
+  const pad=Math.ceil(radius+2);
+  for(let y=Math.floor(Math.min(0,dy))-pad;y<=Math.ceil(Math.max(0,dy))+pad;y++){
+   for(let x=Math.floor(Math.min(0,dx))-pad;x<=Math.ceil(Math.max(0,dx))+pad;x++){
+    const t=(x*dx+y*dy)/(length*length);
+    if(t<=0||t>1)continue;
+    const cross=(y*dx-x*dy)/length*Math.sign(dx||1);
+    const span=radius*Math.sqrt(4*t*(1-t))*(.42+.92*t);
+    const edge=span-Math.abs(cross);
+    if(edge < -1.6)continue;
+    const sheen=Math.abs(t-pulse);
+    const color=edge<-.7?'#85faff33':edge<.92?
+      (sheen<.13?'#fffde9':violet?'#ffc7f4':'#acffdd'):
+      Math.abs(cross)<.36||Math.abs(cross-(t-.52)*9)<.44?'#cbfff5d8':
+      sheen<.13?'#eafcff9a':violet?'#b391ff58':'#60e4d75c';
+    rect(c,root.x+x,root.y+y,1,1,color);
+    if(sheen<.04&&t>.42&&t<.88&&Math.abs(cross)<.48){
+     rect(c,root.x+x-1,root.y+y,3,1,'#fffee0');
+     rect(c,root.x+x,root.y+y-1,1,3,'#fffee0');
+    }
+   }
+  }
+ }
+}
+export function drawHumanoidWing(c,p,side,palette={},shape='scalloped',time=0,tint){
  const root=p['wingRoot'+side],mid=p['wingMid'+side],tip=p['wingTip'+side],sign=side==='L'?-1:1;
  const ink=palette.ink||'#281e34',base=palette.base||'#564065',dark=palette.dark||'#35273f',light=palette.light||'#8e738e',bone=palette.bone||'#c3beb3';
+ if(shape==='dragonfly')return dragonfly(c,root,mid,tip,time,tint);
  if(shape==='upright'){
   // Keep the tall bat-wing shoulder and pale outer bones from the original.
   // The lower membrane returns to the root without the hanging waist lobes.
@@ -69,6 +103,10 @@ export function drawSuccubusHorns(c,h,d,palette={}){
 }
 export function paintSuccubusItem(c,id){
  if(id==='succubus_horns'){drawSuccubusHorns(c,{x:12,y:15},0);return true;}
+ if(id==='fairy_wings'){
+  for(const sign of [-1,1])dragonfly(c,{x:12,y:13},{x:12+sign*4,y:11},{x:12+sign*6,y:14},.8);
+  rect(c,11,11,3,5,'#a87b42');rect(c,12,12,1,3,'#fff3ab');return true;
+ }
  if(id==='succubus_wings'){
   for(const [side,sign]of [['L',-1],['R',1]])drawHumanoidWing(c,{['wingRoot'+side]:{x:12,y:12},['wingMid'+side]:{x:12+sign*6,y:5},['wingTip'+side]:{x:12+sign*8,y:15}},side,{},'upright');
   rect(c,11,10,3,6,'#b29363');rect(c,12,11,1,3,'#eed9a2');return true;

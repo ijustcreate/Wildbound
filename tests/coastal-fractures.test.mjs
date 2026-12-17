@@ -41,3 +41,21 @@ test('last coastal ledges retain an uneven profile before depletion',()=>{
   assert.ok(Math.max(...heights)-Math.min(...heights)>=3);
  }
 });
+
+test('Fossil coast cliffs retain distinct silhouettes and cracks in cached draws',()=>{
+ const profile=(x,rootY,cached=false)=>{
+  const rows=[],cracks=[];
+  const c={save(){},restore(){},translate(){},scale(){},fillRect(u,v,w,h){
+   if(!rows.length||this.fillStyle===rows[0][0])rows.push([this.fillStyle,u,v,w,h]);
+   if(w===1&&h===1)cracks.push([u,v]);
+  }};
+  drawNativeBeachProp(c,{kind:'rock',coastal:true,beachCliff:true,size:160,x,rootY,
+   ...(cached?{x:0,rootY:0,artSourceX:x,artSourceRootY:rootY}:{})});
+  return {outline:rows.map(row=>row.slice(1)),cracks};
+ };
+ const left=profile(14120,-7636),right=profile(14260,-7618);
+ assert.notDeepEqual(left.outline,right.outline);
+ assert.notDeepEqual(left.cracks,right.cracks);
+ assert.deepEqual(left,profile(14120,-7636,true));
+ assert.deepEqual(right,profile(14260,-7618,true));
+});

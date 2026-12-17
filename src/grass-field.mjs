@@ -1,4 +1,6 @@
+import {beats,beatTime} from './pixel-beats.mjs';
 import {bladeColors,meadowTuft,tuftSpacing} from './meadow-art.mjs';
+import {backLayer,indexPatches} from './rendering/grass/batches.mjs';
 import {grassRasterLayout,GRASS_BUFFER_WIDTH,GRASS_BUFFER_HEIGHT} from './grass-raster-layout.mjs';
 import {railwayStream,streamImage} from './railway-stream.mjs';
 import {forestHash} from './forest-landscape.mjs';
@@ -115,7 +117,7 @@ export function grassFieldInstances(g,bounds={sx:0,sy:0,ex:1600,ey:1600},patches
  const design=g.trainTest?.design,wilds=design?.wildLands&&!design.activeRoom;
  // The last field selects the blade style, including wheat stems and ears.
  const add=(x,y,h,w,lean,shade,style,patch=0)=>{if(x>=sx&&x<ex&&y>=sy&&y<ey)rows.push([x,y,h,w,lean,shade,patch,style]);};
- const addGrass=(x,y,h,w,lean)=>{if(meadowAllowed(g,x,y,2))add(x,y,h,w,lean,.9,shadow?1:0);};
+ const addGrass=(x,y,h,w,lean)=>{if(g.lawnMask?g.lawnMask(x,y,4):meadowAllowed(g,x,y,2))add(x,y,h,w,lean,.9,shadow?1:0);};
  for(let y=Math.ceil(sy/spacing)*spacing;y<ey;y+=spacing)for(let x=Math.ceil(sx/spacing)*spacing;x<ex;x+=spacing){
   const n=forestHash(x+g.seed,y),bayou=wilds&&wildLandsGround(design,x,y)==='swamp';
   if(n>(shadow?.93:bayou?.82:.72))continue;
@@ -185,7 +187,19 @@ export class GrassFieldRenderer{
   // Overview cameras use the existing cached prop fallback. Never evict GPU
   // buffers still referenced by an exceptionally wide visible batch list.
   const columns=Math.ceil((w/camera.zoom+180)/256)+2,rows=Math.ceil((h/camera.zoom+220)/256)+2;
-  if(columns*rows>128){this.active=false;return false;}
+  if(columns*rows>128){
+   // Padded atlas tiles exceed the GPU budget. Keep the ground texture
+   // without allocating blade buffers or dropping the woodland fringe.
+   if(!pass&&g.trainTest?.atlasCapture&&g.trainTest.design.wildLands&&!g.trainTest.design.activeRoom){
+    const dx=w/(2*camera.zoom),dy=h/(2*camera.zoom);
+    c.save();c.imageSmoothingEnabled=false;
+    for(let y=Math.floor((camera.y-dy)/256)*256;y<camera.y+dy;y+=256)
+     for(let x=Math.floor((camera.x-dx)/256)*256;x<camera.x+dx;x+=256)
+      c.drawImage(paintPixelMeadow(g,x,y),x,y,256,256);
+    c.restore();
+   }
+   this.active=false;return false;
+  }
   const env=g.generatedEnvironment||g.environment,plan=env==='shadow'?g.realmState:env==='house'?g.house:g.forestLandscape;
   const wheatFront=pass==='wheat',wheatBack=pass==='wheat-back',wheatOnly=wheatFront||wheatBack;
   const foreground=pass===true||wheatFront;
@@ -197,6 +211,8 @@ export class GrassFieldRenderer{
    for(const b of this.chunks?.values()||[])gl.deleteBuffer(b.buffer);
    this.game=g;this.seed=g.seed;this.plan=plan;this.chunks=new Map();this.patchSlots=new Map();this.nextSlot=0;this.gpuBytes=0;this.uploads=0;
    this.wake=new GrassWake();this.wakeKey=null;
+   if(this.batchBytes){gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer);gl.bufferData(gl.ARRAY_BUFFER,0,gl.STATIC_DRAW);}
+   this.backBatch=null;this.patchViews=new WeakMap();this.batchBytes=0;
    this.stateRevision=0;this.geometryRevision=0;this.backRaster=null;this.frontRaster=null;this.rasterViews=new WeakMap();this.states=new Uint8Array(1024*32*4);gl.bindTexture(gl.TEXTURE_2D,this.stateTexture);
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,1024,32,0,gl.RGBA,gl.UNSIGNED_BYTE,this.states);
   }
@@ -206,6 +222,8 @@ export class GrassFieldRenderer{
    const patches=nearby.filter(p=>p.kind==='tall_grass'&&(!caveCrop||p.grassVariant==='cavegrass')&&Math.abs(p.x-camera.x)<halfX+260&&Math.abs((p.rootY??p.y)-camera.y)<halfY+230);
    if(this.nextSlot+patches.length>=32768){for(const b of this.chunks.values())gl.deleteBuffer(b.buffer);this.chunks.clear();this.patchSlots.clear();this.nextSlot=0;this.gpuBytes=0;}
    this.visiblePatches=patches;
+   const index=indexPatches(patches,this.patchViews.get(viewKey));
+   this.patchViews.set(viewKey,index);
    const slot=p=>{let i=this.patchSlots.get(p.id??p);if(i===undefined){i=this.nextSlot++;this.patchSlots.set(p.id??p,i);}return i+1;};
    for(const p of patches){
     const i=slot(p)-1,state=[p.charred?255:p.cut?128:0,0,0,0];
@@ -215,8 +233,8 @@ export class GrassFieldRenderer{
    this.visibleBatches=[];this.instances=0;
    for(let cy=Math.floor((camera.y-halfY)/256);cy<=Math.floor((camera.y+halfY)/256);cy++)for(let cx=Math.floor((camera.x-halfX)/256);cx<=Math.floor((camera.x+halfX)/256);cx++){
     const x=cx*256,y=cy*256,d=g.trainTest?.design;if(g.mapMode!=='boundless'&&(x>=(d?.width||1600)||y>=(d?.height||1600)||x+256<=0||y+256<=(d?wildLandsTop(d):0)))continue;
-    const key=cx+','+cy,local=patches.filter(p=>Math.abs(p.x-x-128)<180&&Math.abs((p.rootY??p.y)-y-128)<160);
-    const terrainKey=meadowTerrainKey(g,x,y),geometryKey=local.map(p=>[slot(p),p.x,p.y,p.rootY,p.size,p.tuftSeed,p.grassShade,p.grassVariant,p.grassBurnRevision||0].join(',')).join(';');
+    const key=cx+','+cy,local=index.cells.get(key)||[];
+    const terrainKey=g.lawnMask?key:meadowTerrainKey(g,x,y),geometryKey=local.map(p=>[slot(p),p.x,p.y,p.rootY,p.size,p.tuftSeed,p.grassShade,p.grassVariant,p.grassBurnRevision||0].join(',')).join(';');
     let entry=this.chunks.get(key);
     if(!entry||entry.terrainKey!==terrainKey||entry.geometryKey!==geometryKey){
      let prepared;
@@ -242,7 +260,7 @@ export class GrassFieldRenderer{
      if(entry){gl.deleteBuffer(entry.buffer);this.gpuBytes-=entry.bytes;}
      const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
      this.gpuBytes+=data.byteLength;this.uploads++;
-     entry={x,y,buffer,bytes:data.byteLength,count:data.length/8,terrainKey,geometryKey:prepared?.base&&geometryKey?'base':geometryKey,ground:prepared?.ground||(entry?.terrainKey===terrainKey?entry.ground:geometryOnly&&stream?null:paintPixelMeadow(g,x,y))};}
+     entry={x,y,buffer,bytes:data.byteLength,count:data.length/8,terrainKey,geometryKey:prepared?.base&&geometryKey?'base':geometryKey,ground:g.lawnMask?null:prepared?.ground||(entry?.terrainKey===terrainKey?entry.ground:geometryOnly&&stream?null:paintPixelMeadow(g,x,y))};}
     }
     this.chunks.delete(key);this.chunks.set(key,entry);this.visibleBatches.push(entry);this.instances+=entry.count;
     c.save();c.imageSmoothingEnabled=false;
@@ -266,13 +284,13 @@ export class GrassFieldRenderer{
   if(!pass)this.wake.update(activeActors,g.time||0);
   const wakeSpan=2**Math.ceil(Math.log2(Math.max(width*pixelStep,height*pixelStep)+256));
   const wakeX=Math.floor((rasterCamera.x-wakeSpan/2)/128)*128,wakeY=Math.floor((rasterCamera.y-wakeSpan/2)/128)*128;
-  const wakeKey=[Math.floor((g.time||0)*20),wakeX,wakeY,wakeSpan].join(':');
+  const wakeKey=[Math.floor((g.time||0)*beats.grass+1e-8),wakeX,wakeY,wakeSpan].join(':');
   if(this.wakeKey!==wakeKey){
    gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.wakeTexture);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,128,128,gl.RGBA,gl.UNSIGNED_BYTE,this.wake.raster(wakeX,wakeY,wakeSpan));this.wakeKey=wakeKey;
   }
   const active=activeActors.filter(a=>Math.abs(a.x-camera.x)<w/camera.zoom&&Math.abs(a.y-camera.y)<h/camera.zoom).slice(0,8);
   const actorKey=active.map(a=>[Math.round(a.x/2),Math.round(a.y/2),a.kind,a.realmGrassActor,a.ghost,a.spiritGhost].join(',')).join(';');
-  const rate=active.some(a=>a.moving)?30:20,animationTime=Math.floor((g.time||0)*rate)/rate;
+  const animationTime=beatTime(g.time||0,beats.grass);
   const rasterKey=[rasterCamera.x,rasterCamera.y,width,height,pixelStep,animationTime,this.stateRevision,this.geometryRevision,actorKey,g.bloom,vegetationWindStrength(g),pass].join(':');
   const slotName=pass||'meadow';this.rasterViews??=new WeakMap();let view=this.rasterViews.get(viewKey);if(!view){view={};this.rasterViews.set(viewKey,view);}let raster=view[slotName];
   const composite=()=>{
@@ -298,7 +316,13 @@ export class GrassFieldRenderer{
    gl.uniform1i(u.vehicleCount,visibleVehicles.length);gl.uniform4fv(u.vehicles,vehicles);
   }
   this.submittedInstances=0;
-  for(const b of this.visibleBatches||[]){
+  let batches=this.visibleBatches||[];
+  if(!foreground){
+   this.backBatch=backLayer(gl,this.buffer,batches,this.backBatch);
+   if(this.backBatch?.merged){batches=this.backBatch.merged;this.batchBytes=this.backBatch.bytes;}
+  }
+  for(const b of batches){
+   if(!b.count)continue;
    if(foreground&&!active.some(a=>a.x>=b.x-56&&a.x<b.x+312&&a.y>=b.y-56&&a.y<b.y+312))continue;
    gl.bindBuffer(gl.ARRAY_BUFFER,b.buffer);
    for(let i=1;i<=2;i++)gl.vertexAttribPointer(i,4,gl.FLOAT,false,32,(i-1)*16);
@@ -309,6 +333,6 @@ export class GrassFieldRenderer{
   const pen=raster.canvas.getContext('2d');pen.clearRect(0,0,width,height);pen.drawImage(this.canvas,0,this.canvas.height-height,width,height,0,0,width,height);raster.key=rasterKey;composite();
   this.active=true;return true;
  }
- stats(){return {gpuBytes:this.gpuBytes||0,chunks:this.chunks?.size||0,uploads:this.uploads||0,instances:this.instances};}
+ stats(){return {gpuBytes:(this.gpuBytes||0)+(this.batchBytes||0),chunks:this.chunks?.size||0,uploads:this.uploads||0,instances:this.instances};}
  dispose(){if(!this.gl)return;const gl=this.gl;for(const b of this.chunks?.values()||[])gl.deleteBuffer(b.buffer);gl.deleteTexture(this.stateTexture);gl.deleteTexture(this.wakeTexture);gl.deleteBuffer(this.mesh);gl.deleteBuffer(this.buffer);gl.deleteVertexArray(this.vao);gl.deleteProgram(this.program);this.gl=null;this.game=null;this.key=null;}
 }

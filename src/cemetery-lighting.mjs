@@ -1,5 +1,5 @@
 import {COTTAGE} from './keeper-cottage.mjs';
-import {yewVotive} from './cemetery-tree-art.mjs';
+import {yewVotive} from './regions/cemetery/cemetery-tree-art.mjs';
 import {vaultIndex,vaultColors} from './cemetery-vaults.mjs';
 import {runtimeSun} from './realtime-shadows.mjs';
 import {lightOwner,localLightStrength} from './world-lighting.mjs';
@@ -33,15 +33,23 @@ export function cemeteryLights(props,mist,dark,time){
  return sources;
 }
 
+// Four world units cover camera snapping even at the minimum cemetery
+// zoom (.42). Use each pass's actual painted extents, never just its root.
+function outside(view,left,top,w,h){
+ return view&&(left>view.right+4||left+w<view.left-4||top>view.bottom+4||top+h<view.top-4);
+}
+
 // Small contact patches sit below the mist, even at noon when the cast
 // silhouette is short. Keep the gap between gate posts completely clear.
-export function drawCemeteryContacts(c,props){
+export function drawCemeteryContacts(c,props,view){
  c.save();
  for(const p of props){
   if(!p.graveyard||!live(p))continue;
   const r=tree(p)?32:shrub(p)?19:p.kind==='gravestone'?16:p.kind===COTTAGE?87:p.kind==='mausoleum'?64:0;
   if(!r)continue;
-  c.save();c.translate(p.x,p.rootY??p.y);c.scale(r,tree(p)?10:r>32?9:6);
+  const y=p.rootY??p.y,ry=tree(p)?10:r>32?9:6;
+  if(outside(view,p.x-r,y-ry,2*r,2*ry))continue;
+  c.save();c.translate(p.x,y);c.scale(r,ry);
   const shade=c.createRadialGradient(0,0,0,0,0,1);
   shade.addColorStop(0,'#081319b0');shade.addColorStop(.58,'#10222269');shade.addColorStop(1,'#10222200');
   c.fillStyle=shade;c.fillRect(-1,-1,2,2);c.restore();
@@ -58,18 +66,55 @@ export function cemeterySky(g,frame){
 
 // Only the current prop is on this surface. Source-atop keeps light off the
 // transparent spaces between twigs, iron bars, petals and individual leaves.
-const buffers=new Map();
+const smallPads=new Map(),largePads=new Map();
+// Rewriting a just-submitted canvas forces a dependent copy in Chromium.
+// Rotate small scratch pads, retaining the original single slot for large art.
+let slot=0;
 function surface(width,height,edge=false){
- const w=2**Math.ceil(Math.log2(width)),h=2**Math.ceil(Math.log2(height)),key=w+','+h+','+edge;
+ const w=2**Math.ceil(Math.log2(width)),h=2**Math.ceil(Math.log2(height));
+ if(!edge)slot=(slot+1)%4;
+ const small=w*h<=65536,buffers=small?smallPads:largePads;
+ const key=w+','+h+','+edge+','+(small?slot:0);
  if(!buffers.has(key)){
   const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
   const pen=canvas.getContext('2d');pen.imageSmoothingEnabled=false;
-  if(buffers.size>=20)buffers.delete(buffers.keys().next().value);
+  if(buffers.size>=(small?40:20))buffers.delete(buffers.keys().next().value);
   buffers.set(key,pen);
  }
  return buffers.get(key);
 }
-export function paintCemeteryProp(ctx,p,frame,sky,mist,paint){
+// Stationary scenery can retain its already-lit pixels. A local
+// light, moving mist, damage or an editor pass always uses live compositing.
+const litProps=new Map();
+let retainedPixels=0;
+function retainedProp(p,frame,sky,mist,time,x,y,half){
+ if(!Number.isFinite(time)||mist||p.hp<p.maxHp||p.harvest||p.chipped)return;
+ if(tree(p)?!(p.size>0&&p.size<=180):!['gravestone','cemetery_fence','grave_fence','grave_briar'].includes(p.kind))return;
+ for(const s of frame.sources){
+  const r=s.radius||1;
+  if(Math.abs(s.x-x)<=r+half&&Math.abs(s.y-y)<=r+14)return;
+ }
+ // Stagger the sky/shrub refresh across silhouettes. A tiny sun movement
+ // should not invalidate every tree in the same display frame.
+ const phase=((x*17+y*31)%101+101)%101/101;
+ const briar=p.kind==='grave_briar';
+ const key=[p.kind,p.x,p.y,p.rootY,p.size,p.seed,p.treeType,p.votive,p.wildCemeteryScale,p.variant,p.orientation,p.tilt,p.moss,
+   p.rose,p.picked,p.roseBud,p.flowers,sky.moon,Math.floor(sky.strength*48+phase),
+   Math.floor(sky.x*48+phase),Math.floor(sky.y*48+phase),briar?Math.floor(time*5+phase):0].join('/');
+ let slot=litProps.get(p);
+ if(slot?.key===key)return slot;
+ if(!slot){
+  while(litProps.size>=384||retainedPixels>6*1024*1024){
+   const [oldest,item]=litProps.entries().next().value;
+   retainedPixels-=item.pixels;litProps.delete(oldest);
+  }
+  slot={canvas:document.createElement('canvas'),pixels:0};
+  litProps.set(p,slot);
+ }
+ slot.key=key;slot.ready=false;
+ return slot;
+}
+export function paintCemeteryProp(ctx,p,frame,sky,mist,paint,view,warmTree,time){
  if(!sky||!p.graveyard||!live(p)||p.size>512)return paint(ctx);
  const tall=tree(p),low=shrub(p),wide=p.kind==='cemetery_gate',building=p.kind==='mausoleum'||p.kind===COTTAGE;
  const ghost=p.kind==='resident'&&typeof p.id==='number';
@@ -77,7 +122,29 @@ export function paintCemeteryProp(ctx,p,frame,sky,mist,paint){
  const up=ghost?74:tall?Math.ceil(p.size*1.4+16):building?Math.ceil(p.height+50):wide?88:low?42:64;
  const down=wide?64:24,w=half*2,h=up+down;
  const x=Math.round(p.x),y=Math.round(p.rootY??p.y),left=x-half,top=y-up;
- const c=surface(w,h);
+ // Keep tree pose requests warm even when only the next camera move
+ // will reveal the canopy. Skip the lighting and rim passes offscreen.
+ if(outside(view,left,top,w,h)){
+  if(tall)warmTree?.();
+  return;
+ }
+ const cached=retainedProp(p,frame,sky,mist,time,x,y,half);
+ // Warming the stream on hits preserves its normal readiness and LRU
+ // behavior. A new full-resolution tree invalidates its preview immediately.
+ const source=cached&&tall?warmTree?.():null;
+ const reuse=cached?.ready&&cached.source===source;
+ if(frame.propStats){
+  const key=p.kind+(reuse?'Hit':cached?'Miss':'Live');
+  frame.propStats[key]=(frame.propStats[key]||0)+1;
+ }
+ if(reuse){ctx.drawImage(cached.canvas,left,top);return;}
+ if(cached){cached.source=source;cached.ready=false;}
+ if(cached&&(cached.canvas.width!==w||cached.canvas.height!==h)){
+  retainedPixels+=w*h-cached.pixels;cached.pixels=w*h;
+  cached.canvas.width=w;cached.canvas.height=h;
+ }
+ const c=cached?cached.canvas.getContext('2d'):surface(w,h);
+ if(cached)c.imageSmoothingEnabled=false;
  c.clearRect(0,0,w,h);c.save();c.translate(-left,-top);
  paint(c);
  c.globalCompositeOperation='source-atop';
@@ -140,6 +207,7 @@ export function paintCemeteryProp(ctx,p,frame,sky,mist,paint){
   c.fillStyle=glass;c.fillRect(x-31,cy-31,62,62);
  }
  c.restore();
+ if(cached)cached.ready=true;
  ctx.drawImage(c.canvas,0,0,w,h,left,top,w,h);
 }
 

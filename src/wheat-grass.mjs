@@ -10,13 +10,16 @@ export function forEachWheatStalk(p,visit){
  const seed=p.tuftSeed??Math.floor(forestHash(p.x,p.y)*10000);
  const leaf=leafCrop(p),lavender=p.grassVariant==='lavender';
  const heightScale=leaf&&!p.cropBorder ? .88 : 1;
+ const drift=lavender?(forestHash(seed,51)-.5)*14:0;
  for(let row=0;row<4;row++)for(let col=0;col<12;col++){
   const i=row*12+col,n=forestHash(seed,i),m=forestHash(i+31,seed);
   const x=-35+col*6+row%2*2+n*4,y=-10+row*6+m*3;
   if((x/39)**2+(y/13)**2>1+n*.15)continue;
   const height=((leaf?39:35)+n*16+m*5)*heightScale;
   const width=leaf?2.15+m*.86:(lavender?1.8:2.45)+m*1.25;
-  visit(x,y,height,(n-.45)*(leaf?23:8),width,.84+forestHash(seed+67,i)*.24);
+  const tone=forestHash(seed+67,i);
+  if(lavender)visit(x+4*(m-.5),y+5*(n-.5),height*(1-.24*(x/39)**2),drift+(n-.45)*10,width,.81+tone*.3);
+  else visit(x,y,height,(n-.45)*(leaf?23:8),width,.84+tone*.24);
  }
 }
 

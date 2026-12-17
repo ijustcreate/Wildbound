@@ -130,3 +130,43 @@ test('Bayou blades are short, dense and rooted on dry ground while the original 
  }
  assert.ok(count>1500&&count<10000,'dense Bayou grass remains bounded by the existing instance grid');
 });
+
+test('Great White grass keeps tall cover while its blades clear the cavern ledges',async()=>{
+ const {nativeWildProps,nativeWildTile}=await import('../src/wild-native-biomes.mjs');
+ const design=wildLandsDesign();
+ design.activeRoom='caverns';
+ const t={design,route:buildTrainRoute(design),streamDisabled:true,prepareWorkerRegions:true};
+ const crops=nativeWildProps(t,{left:8480,top:5250,right:9050,bottom:5720}).filter(p=>p.grassVariant==='cavegrass');
+ const cells=new Set();
+ let tall=0;
+ for(const p of crops){
+  const k=p.size/80;
+  forEachWheatStalk(p,(x,y,h,lean)=>{
+   if(h*k>65)tall++;
+   for(const f of [0,.5,1]){
+    const wx=p.x+k*(x+lean*f*f),wy=p.rootY+k*(y-h*f);
+    const cell=Math.floor(wy/32)*1024+Math.floor(wx/32);
+    if(cells.has(cell))continue;
+    assert.equal(nativeWildTile(t,wx,wy),'cave_floor',p.id+' at '+wx+','+wy);
+    cells.add(cell);
+   }
+  });
+ }
+ assert.ok(tall>500,'keep the tall central shelter');
+});
+
+test('Lavender has stable mixed heights and meadow gaps without shrinking the shark habitat',async()=>{
+ const {bareCropBedAt,wildTallCropFieldAt}=await import('../src/wild-wheat-fields.mjs');
+ const {reedSharkHabitat}=await import('../src/reed-shark-data.mjs');
+ const {x,y,w,h}=reedSharkHabitat('streamer-lavender');
+ const bounds={left:x-w,top:y-h,right:x+w,bottom:y+h};
+ const load=()=>wildWheatProps(wildLandsDesign(),bounds).filter(p=>p.grassVariant==='lavender');
+ const plants=load();
+ assert.deepEqual(plants,load());
+ assert.equal(plants.length,58);
+ assert.equal(new Set(plants.map(p=>p.id)).size,plants.length);
+ assert.ok(plants.some(p=>p.size<48)&&plants.some(p=>p.size>90));
+ assert.ok(wildTallCropFieldAt(x,y));
+ assert.ok(!bareCropBedAt(x,y));
+ for(const field of WILD_WHEAT_FIELDS)assert.ok(bareCropBedAt(field.x,field.y));
+});

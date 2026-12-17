@@ -1,3 +1,6 @@
+import {pickup,hasDeck,onRvRoof,ladderEntry,beginRvClimb,rearEntry,deckHeight,carryDeck} from './car-surface.mjs';
+import {carProject} from './car-projection.mjs';
+const previousPose=new WeakMap();
 import {onCourt} from './maple-court.mjs';
 import {mailboxLoot,openWorldChest} from './world-chest.mjs';
 import {groundVehicleSurface,vehicleWaterTarget,startVehicleSplash,tickVehicleWaterParticles} from './vehicle-water.mjs';
@@ -33,12 +36,29 @@ export function vehicleForPoint(g,p){return (g.house?.vehicles||[]).find(v=>dist
 // car centre retains legacy entry for restored saves and scripted spawns.
 export function vehicleDoorPoint(v,seat){const a=v.heading||0,x=(seat.side==='left'?-1:1)*(v.w||96)*.54,y=seat.y*(v.h||144)/144;return {x:v.x+Math.cos(a)*x-Math.sin(a)*y,y:v.y+Math.sin(a)*x+Math.cos(a)*y};}
 export function houseVehicleEntry(g,p){
+ if(p.rvClimb)return null;
+ const roof=g.house?.vehicles?.find(v=>onRvRoof(v,p));
+ if(roof)return ladderEntry(roof,p)||null;
  const candidates=[];
  for(const v of g.house?.vehicles||[]){if(v.occupiable===false||v.submerging||v.sink>0)continue;
-  for(const seat of VEHICLE_SEATS){if((v.seats||{})[seat.id]||(seat.id==='driver'&&v.occupiedBy!=null))continue;
+  if(v.iceCream){
+   if(v.seats.driver==null&&v.stop){
+    for(const side of [-1,1]){
+     const point=carProject(v,side*54,-53),d=distance(p,point);
+     if(d<49)candidates.push({vehicle:v,seat:VEHICLE_SEATS[0],point,distance:d});
+    }
+   }
+   continue;
+  }
+  const ladder=ladderEntry(v,p);
+  if(ladder){candidates.push(ladder);continue;}
+  const rear=rearEntry(v,p);
+  if(rear){candidates.push(rear);continue;}
+  const seats=hasDeck(v)||v.kind==='time-machine'?VEHICLE_SEATS.slice(0,2):VEHICLE_SEATS;
+  for(const seat of seats){if((v.seats||{})[seat.id]||(seat.id==='driver'&&v.occupiedBy!=null))continue;
    const point=vehicleDoorPoint(v,seat),d=distance(p,point);if(d<54)candidates.push({vehicle:v,seat,point,distance:d});
   }
-  if(distance(p,v)<24||distance(p,hoodPoint(v))<36){const seat=VEHICLE_SEATS.find(s=>!(v.seats||{})[s.id]&&!(s.id==='driver'&&v.occupiedBy!=null));if(seat)candidates.push({vehicle:v,seat,point:vehicleDoorPoint(v,seat),distance:-1});}
+  if(distance(p,v)<24||distance(p,hoodPoint(v))<36){const seat=seats.find(s=>!(v.seats||{})[s.id]&&!(s.id==='driver'&&v.occupiedBy!=null));if(seat)candidates.push({vehicle:v,seat,point:vehicleDoorPoint(v,seat),distance:-1});}
  }
  return candidates.sort((a,b)=>a.distance-b.distance)[0]||null;
 }
@@ -64,12 +84,23 @@ export function enterOrExitHouseVehicle(g,p){
   if(!exit){g.message('There is no room to get out here.');return true;}
   delete occupiedSeats(current)[seat.id];current.occupants={...current.seats};
   Object.assign(p,{vehicleId:null,vehicleSeat:null,x:exit.x,y:exit.y,moving:false,interactTime:0,interactUsed:true});
+  if(seat.id==='driver'&&(current.iceCream||hasDeck(current))){current.speed=0;current.throttle=0;current.moving=false;}
   current.occupiedBy=occupiedSeats(current).driver||null;g.message('You got out of the car.');return true;
  }
  const entry=houseVehicleEntry(g,p);if(!entry)return false;
  const vehicle=entry.vehicle,seats=occupiedSeats(vehicle);
+ if(entry.ladder)return beginRvClimb(g,p,entry);
+ if(entry.rear){
+  const v=vehicle;
+  if(entry.riding&&Math.abs(v.speed||0)>18)return true;
+  const point=carProject(v,0,v.h*(entry.riding ? .5 : .32)+(entry.riding?24:0));
+  if(entry.riding&&g.blocked(point.x,point.y,9,false,false,false,0))return true;
+  Object.assign(p,point,{groundHeight:entry.riding?0:deckHeight(v),jumpHeight:0,jumpVelocity:0,moving:false});
+  return true;
+ }
  // The first explorer can take the wheel from either sidewalk.
  const seat=vehicle.courtCar&&seats.driver==null&&vehicle.occupiedBy==null?'driver':entry.seat.id;
+ if(vehicle.iceCream)g.trainTest.finalGame.playerTruck=vehicle;
  seats[seat]=p.id;p.vehicleId=vehicle.id;p.vehicleSeat=seat;p.x=vehicle.x;p.y=vehicle.y;p.moving=false;vehicle.occupiedBy=seats.driver||null;if(seat==='driver'){vehicle.hoodOpen=false;vehicle.engineOn=true;vehicle.engineWarning=false;vehicle.keyWarning=false;vehicle.engineStart=.35;g.onSound?.('engineStart',vehicle);}p.groundHeight=0;p.jumpHeight=0;p.jumpVelocity=0;p.jumpHeld=false;p.dashTime=0;p.dashRecovery=0;p.charge=0;p.bowAiming=false;p.swimming=false;delete p.queuedAttack;g.message(seat==='driver'?'You are driving. Stick left/right: steer. Bottom face: gas. Left face: reverse gas. Opposite pedal brakes before changing direction. Keyboard: W/S gas and brake/reverse; A/D steer.':'Passenger seat occupied. Aim and fire through the window.');return true;
 }
 export function toggleGarageDoor(g,p){const b=(g.house?.furniture||[]).find(f=>f.kind==='garage_button'&&distance(p,{x:f.x+f.w/2,y:f.y+f.h/2})<58);if(!b)return false;const d=(g.house?.doors||[]).find(d=>d.kind==='garage'&&!d.destroyed);if(!d)return false;setHouseDoorOpen(d,!d.open,g.time||0);g.message(d.open?'Garage door opened.':'Garage door closed.');g.onSound?.(d.open?'doorOpen':'doorClose',p);return true;}
@@ -105,9 +136,23 @@ export function vehicleMotion(g,p,input,dt){
  v.wheelAngle+=(steer*maxSteer-v.wheelAngle)*(1-Math.exp(-dt*(v.steeringResponse||8)));
  // Front-wheel traction drives a bicycle model. Move the rear axle, then
  // reconstruct the body center: the rear follows the steered front wheels.
+ if(hasDeck(v)){
+  previousPose.set(v,{x:v.x,y:v.y,heading:v.heading,w:v.w,h:v.h,kind:v.kind});
+  const roll=clamp(v.wheelAngle*v.speed*v.speed/5300,-2.6,2.6);
+  const pitch=clamp((oldSpeed-v.speed)/Math.max(.001,dt)*.009,-2.5,2.5);
+  for(const [key,target] of [['roll',pickup(v)?roll:roll*.52],['pitch',pickup(v)?pitch:pitch*.52]]){
+   const rate=key+'Rate';
+   let left=Math.min(.1,dt);
+   while(left>0){
+    const step=Math.min(left,1/90);
+    v[rate]=((v[rate]||0)+(target-(v[key]||0))*145*step)*Math.exp(-9*step);
+    v[key]=(v[key]||0)+v[rate]*step;left-=step;
+   }
+  }
+ }
  const wheelBase=v.wheelBase||((v.h||144)*.58),oldHeading=v.heading;
  const travel=(oldSpeed+v.speed)*.5*Math.cos(v.wheelAngle)*dt;
- v.wheelRotation=(v.wheelRotation||0)+travel/10;
+ v.wheelRotation=(v.wheelRotation||0)+travel/(pickup(v)?14:10);
  const turn=travel/wheelBase*Math.tan(v.wheelAngle),mid=oldHeading+turn*.5;
  v.heading=oldHeading+turn;v.steer=steer;v.moving=Math.abs(v.speed)>5;v.wet=shallow;
  if(!v.voidSkiff&&Math.abs(v.speed)>125&&Math.abs(steer)>.72&&(v.skidSoundCooldown||0)<=0){g.onSound?.('vehicleSkid',v);v.skidSoundCooldown=.62;}
@@ -132,8 +177,28 @@ export function hitVehicleTree(g,p,oldX,oldY){
  if(rock){rock.chunks??=Math.max(2,Math.round((rock.size||48)/16));const pieces=Math.min(rock.chunks,Math.max(1,Math.floor(speed/65)));rock.chunks-=pieces;rock.chipped=(rock.chipped||0)+pieces;rock.harvest=0;rock.hitAt=g.time;if(rock.chunks<=0)rock.depleted=true;g.dropLoot?.(rock.x,rock.y+12,['ice_rock','ice_spire'].includes(rock.kind)?'raw_ice':'stone',pieces,'Smashed by car',true);g.onSound?.('rockBreak',rock);g.persist?.();}
  v.effects??={tracks:[],splashes:[],hitCooldown:0};v.effects.hitCooldown=.45;v.damage=(v.damage||0)+speed*.025;v.speed*=-.12;g.onSound?.('carHit',v);return true;
 }
-export function syncHouseVehicle(g,p){const v=houseVehicleForPlayer(g,p);if(!v)return;v.x=p.x;v.y=p.y;v.moving=Math.abs(v.speed||0)>5;p.faceX=Math.sin(v.heading||0);p.faceY=-Math.cos(v.heading||0);v.occupants={...occupiedSeats(v)};}
+export function syncHouseVehicle(g,p){const v=houseVehicleForPlayer(g,p);if(!v)return;v.x=p.x;v.y=p.y;if(previousPose.has(v)){carryDeck(g,v,previousPose.get(v));previousPose.delete(v);}v.moving=Math.abs(v.speed||0)>5;p.faceX=Math.sin(v.heading||0);p.faceY=-Math.cos(v.heading||0);v.occupants={...occupiedSeats(v)};}
 export function tickVehicleEffects(g,v,dt){
+ if(hasDeck(v)&&v.seats?.driver==null){
+  for(const key of ['pitch','roll']){
+   v[key]=(v[key]||0)*Math.exp(-10*dt);
+   if(Math.abs(v[key])<.01)v[key]=0;
+   v[key+'Rate']=0;
+  }
+ }
+ if(v.kind==='rv'){
+  const smoke=v.exhaust??=[];
+  for(const puff of smoke){
+   puff.age+=dt;puff.x+=dt*(8+puff.dx);puff.y+=dt*(puff.dy-24);
+  }
+  while(smoke[0]?.age>1.35)smoke.shift();
+  v.exhaustWait=(v.exhaustWait||0)-dt;
+  if(v.engineOn&&!v.submerging&&v.exhaustWait<=0){
+   const power=v.throttle||0,a=v.heading||0;
+   smoke.push({...carProject(v,32,108,10),age:0,dx:-Math.sin(a)*18,dy:Math.cos(a)*12});
+   v.exhaustWait=.29-.18*power;
+  }
+ }
  v.waterProbe=Math.max(0,(v.waterProbe||0)-dt);
  if(v.waterProbe===0&&v.occupiable!==false&&(v.submerging||groundVehicleSurface(g,v.x,v.y)==='water')){
   const target=vehicleWaterTarget(g,v);v.waterProbe=.3;if(target){v.waterEntry={fromX:v.x,fromY:v.y,fromHeading:v.heading||0,...target,progress:0};v.submerging=true;v.occupiable=false;v.engineOn=false;v.moving=false;}

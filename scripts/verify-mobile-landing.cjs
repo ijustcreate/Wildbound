@@ -31,6 +31,44 @@ const server = http.createServer((req,res) => {
     page.on('pageerror', e=>errors.push(e.message));
     await page.goto('http://127.0.0.1:'+server.address().port, {waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>document.querySelector('#loading')?.classList.contains('done'), null, {timeout:120000});
+    if(process.argv.includes('--controller')){
+      page.on('pageerror',error=>console.error(error.message));
+      await page.locator('[data-start-touch]').waitFor({state:'visible'});
+      const connect=async mode=>page.evaluate(mode=>{
+        const pad=window.testPad={id:'Pro Controller Extended Gamepad',index:2,connected:true,
+          axes:[0,0,0,0],mapping:'standard',buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+        Object.defineProperty(navigator,'getGamepads',{value:()=>[null,null,pad,null]});
+        const index=mode==='switch'?9:0;
+        pad.buttons[index]={pressed:true,value:1};
+        if(mode==='quick'){
+          dispatchEvent(Object.assign(new Event('gamepadconnected'),{gamepad:pad}));
+          pad.buttons[index]={pressed:false,value:0};
+        }
+      },mode);
+      for(const mode of ['poll','quick','switch','coop']){
+        if(mode!=='poll'){
+          await page.reload({waitUntil:'domcontentloaded'});
+          await page.locator('[data-start-touch]').waitFor({state:'visible',timeout:120000});
+        }
+        if(mode==='switch'||mode==='coop'){
+          await page.locator('[data-start-touch]').click();
+          await page.locator('.lobby-player-panel[data-owner-device="keyboard"]').waitFor();
+        }
+        await connect(mode);
+        await page.locator('.lobby-player-panel[data-owner-device="pad:2"]').waitFor({timeout:10000});
+        await page.evaluate(()=>window.testPad.buttons.forEach(b=>{b.pressed=false;b.value=0;}));
+        assert.equal(await page.locator('.lobby-player-panel').count(),mode==='coop'?2:1);
+        // Release the join gesture, then use printed B to confirm New character.
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+        await page.evaluate(()=>window.testPad.buttons[1]={pressed:true,value:1});
+        await page.locator('.lobby-player-panel[data-owner-device="pad:2"] .choice-new').waitFor({state:'detached',timeout:5000});
+        await page.locator('.lobby-player-panel[data-owner-device="pad:2"]:not(.character-select)').waitFor({timeout:5000});
+        console.log('Passed',mode);
+      }
+      assert.deepEqual(errors,[]);
+      console.log('iPhone WebKit controller join passed');
+      return;
+    }
     assert.equal(await page.evaluate(async()=> (await (await fetch('wildbound.webmanifest')).json()).orientation),'any');
     for(const [width,height] of [[390,844],[844,390],[390,844],[320,568],[768,1024]]) {
       await page.setViewportSize({width,height});

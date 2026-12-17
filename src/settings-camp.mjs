@@ -78,7 +78,7 @@ export function mountCampSettings(dialog,{mapping,defaults,onMapping,promptsChan
   dialog.addEventListener('change',event=>{if(event.target.dataset.mapping){$('controller-layout').value='custom';localStorage.setItem('wildbound-controller-layout','custom');}});
   dialog.querySelector('.settings-tabs').addEventListener('keydown',event=>{
     if(!['ArrowLeft','ArrowRight'].includes(event.key))return;
-    const tabs=[...dialog.querySelectorAll('[data-settings-tab]')],index=tabs.indexOf(event.target);
+    const tabs=[...dialog.querySelectorAll('[data-settings-tab]:not([hidden])')],index=tabs.indexOf(event.target);
     if(index<0)return;event.preventDefault();const next=tabs[(index+(event.key==='ArrowRight'?1:tabs.length-1))%tabs.length];next.click();next.focus();
   });
   return {step,inputSettings:settings};

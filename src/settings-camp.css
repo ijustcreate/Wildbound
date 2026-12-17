@@ -71,12 +71,15 @@
 #settings-dialog .camp-range button{width:6cqw;border:.4cqw solid #745735!important;border-radius:1.5cqw;font-size:4.8cqw}
 #settings-dialog input[type=range]{appearance:none;flex:1;min-width:0;width:100%;height:3.3cqw!important;min-height:0;margin:0;padding:0;border:.5cqw solid #11120e;border-radius:5cqw;outline:0;background:linear-gradient(to right,#0879f8 0 var(--range-fill,50%),#302f29 var(--range-fill,50%) 100%);box-shadow:inset 0 .3cqw .4cqw #0008;cursor:pointer}
 #settings-dialog input[type=range]::-webkit-slider-thumb{appearance:none;width:4.6cqw;height:4.6cqw;border:.5cqw solid #fff5df;border-radius:50%;background:#087aff;box-shadow:0 .2cqw .3cqw #000a}
-#settings-dialog #settings-display>.camp-fullscreen{display:flex;align-items:center;gap:3.3cqw;flex:none;margin:1cqw 0 3.3cqw;padding:0!important;min-height:8.2cqw;border:0!important;background:transparent!important;box-shadow:none;color:#fff5df;font:bold 3.5cqw/1.15 Georgia,serif;letter-spacing:0;text-align:left;text-shadow:0 .3cqw #130e08}
-#settings-dialog #settings-sound .field-label{margin:1.3cqw 0 1cqw}
-#settings-dialog #settings-sound .check-row{margin:1cqw 0 1.4cqw;min-height:6.8cqw}
+#settings-dialog #settings-graphics>.camp-fullscreen{display:flex;align-items:center;gap:3.3cqw;flex:none;margin:1cqw 0 3.3cqw;padding:0!important;min-height:8.2cqw;border:0!important;background:transparent!important;box-shadow:none;color:#fff5df;font:bold 3.5cqw/1.15 Georgia,serif;letter-spacing:0;text-align:left;text-shadow:0 .3cqw #130e08}
+#settings-dialog #settings-audio .field-label{margin:1.3cqw 0 1cqw}
+#settings-dialog #settings-audio .check-row{margin:1cqw 0 1.4cqw;min-height:6.8cqw}
 #settings-dialog .audio-mixer-grid{display:flex;flex-direction:column;gap:0;margin:1.5cqw 0}
 #settings-dialog #audio-mixer .field-label{font:bold 3.55cqw/1.15 Georgia,serif;margin:1.3cqw 0 1cqw;letter-spacing:0}
-#settings-dialog #audio-mixer .camp-range{margin-top:1cqw}
+#settings-dialog #audio-mixer .field-label{display:flex;align-items:center;gap:2cqw;min-height:8cqw;font-size:3.1cqw}
+#settings-dialog #audio-mixer .camp-range{flex:0 0 52%;margin-left:auto}
+#settings-dialog .camp-range input[type=range]{accent-color:#dca450}
+#settings-dialog #camp-help{pointer-events:none}
 #settings-dialog #music-status{font:2.65cqw/1.12 Georgia,serif;margin:1.3cqw 0 0;max-height:6cqw;overflow:hidden}
 #settings-dialog .music-picker{margin:0}
 #settings-dialog .music-picker>summary{font:bold 3.2cqw/1.1 Georgia,serif;min-height:8cqw;padding:1.4cqw 2cqw;border:.4cqw solid #a68750;border-radius:.8cqw;background:linear-gradient(120deg,#ffe5b1,#edc786);color:#181408;text-shadow:none;display:flex;align-items:center}
@@ -145,3 +148,25 @@
 #settings-dialog .camp-session-actions #pause-last-encounter strong { display: block; margin-top: 1.5cqw; }
 #settings-dialog .camp-session-actions #pause-last-encounter p { margin: .7cqw 0 1.5cqw; }
 #settings-dialog .camp-session-actions .pause-control-help { margin: 2cqw 0 0; color: #e6cfaa; font: 2.7cqw/1.25 Georgia, serif; }
+
+#settings-dialog .settings-tabs button[hidden],#settings-dialog #pause-dev[hidden],#settings-dialog #camp-extras[hidden]{display:none!important}
+#settings-dialog[data-pause-menu] .settings-heading h2{font-size:6cqw}
+#settings-dialog .settings-heading #pause-dev{margin-left:auto;padding:1cqw;min-height:0;font:bold 3.7cqw Georgia;color:#ffdf9c;background:#352417!important;border:1px solid #a87a43!important}
+#settings-dialog .settings-tabs{gap:.7cqw}
+#settings-dialog .settings-tabs button{flex:1.25;font-size:3.12cqw;padding:0}
+#settings-dialog .settings-tabs :is(#camp-tab-camp,#camp-tab-audio){flex:.86}
+#settings-dialog .settings-panels{bottom:17%;padding:1cqw;scroll-padding:2cqw}
+#settings-dialog #camp-help{display:block!important;z-index:2;position:absolute;left:11%;right:11%;bottom:12.4%;margin:0;text-align:center;font:3.1cqw/1.1 Georgia;color:#ffe0a9}
+#settings-dialog .camp-session-actions{display:grid;gap:1.6cqw;padding-top:1cqw}
+#settings-dialog .camp-session-actions #pause-text{margin:0;text-align:center}
+#settings-dialog .camp-session-actions #resume-button{background:linear-gradient(#367347,#15432e)!important;color:#fff2cb!important;letter-spacing:0;font-size:4.3cqw}
+#settings-dialog .camp-session-actions .pause-actions{grid-template-columns:1fr;margin:1cqw 0 0;padding-top:2cqw;border-top:1px solid #986b32}
+#settings-dialog .progress-save-panel{padding:0;background:none;border:none}
+#settings-dialog #progress-save-status{margin:0;text-align:center;font:3cqw Georgia;color:#f7db9f}
+#settings-dialog #camp-players summary,#settings-dialog #pause-last-encounter summary{cursor:pointer;padding:2cqw;color:#ffdf9c;font:bold 3.6cqw Georgia}
+#settings-dialog #camp-players button{width:100%;margin-top:1cqw}
+#settings-dialog .settings-panel .check-row{justify-content:space-between}
+#settings-dialog .settings-panel .check-row input{order:1}
+#settings-dialog #settings-graphics .camp-fullscreen{justify-content:space-between}
+#settings-dialog .switch-art{order:1}
+#settings-dialog #camp-extras:not([hidden]):has(> :not([hidden])){margin:2cqw 0;border-top:1px solid #986b32;padding-top:2cqw}

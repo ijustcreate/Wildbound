@@ -26,7 +26,7 @@ export function zoomAt(renderer,center,from,to,pointer) {
   };
 }
 
-export function drawEditorAtlas(ctx,game,camera,w,h) {
+export function drawEditorAtlas(ctx,game,camera,w,h,drawRails) {
   if(!image){
     image=new Image();
     image.src=new URL('../assets/live-edit-wild.png',import.meta.url).href;
@@ -37,7 +37,7 @@ export function drawEditorAtlas(ctx,game,camera,w,h) {
   ctx.fillRect(0,0,w,h);
   ctx.imageSmoothingEnabled=true;
   if(image.naturalWidth)ctx.drawImage(image,x+atlas.x*z,y+atlas.y*z,atlas.w*z,atlas.h*z);
-  drawAtlasTerrain(ctx,game,camera,w,h);
+  drawAtlasTerrain(ctx,game,camera,w,h,drawRails);
   for(const player of game.players){
     ctx.beginPath();
     ctx.arc(x+player.x*z,y+player.y*z,5,0,Math.PI*2);

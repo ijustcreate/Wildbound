@@ -1,3 +1,5 @@
+import {workshopAction} from './treasure-workshop.mjs';
+import {forgeRoll} from './items.mjs';
 import {worldChestFor} from './world-chest.mjs';
 import {fiddleExperience} from './brinebell-fiddle.mjs';
 import {recordReedwatchDefeat} from './reedwatch.mjs';
@@ -36,7 +38,7 @@ import {throwHeldChicken} from './chicken-carry.mjs';
 import {initializeBoundlessWorld} from './boundless-world.mjs';
 import {encounterCue} from './encounter-cues.mjs';
 import {weaponHitContext} from './dark-essence.mjs';
-import {victoryRewards} from './victory-chest.mjs';
+import {homeChestAt,victoryRewards} from './victory-chest.mjs';
 import {resetTrials,trialSummary,TRIAL_LETTER} from './expedition-trials.mjs';
 import {trainingPoints,awardTrainingPoint} from './training-points.mjs';
 import {activeLevelUp,startLevelUp} from './level-up.mjs';
@@ -97,6 +99,7 @@ import {nothingUseItem} from './wildbound-desktop-portal.mjs';
 import {EMPRESS_PEARL} from './wildbound-desktop-items.mjs';
 import {canReachRailwayLoot} from './railway-loot.mjs';
 import {arrowVisualAngle,recordArrowTrail} from './embedded-arrow.mjs';
+import {CrowdGrid} from './crowd-grid.mjs';
 import {arrowFlameSources,stepArrowFlame,flameArrowDamage,flameArrowTargetHit,flameArrowGroundHit} from './flame-arrows.mjs';
 import {ARROW_TYPES,arrowDrop,arrowScenery,compactArrowDrops,consumeQuiver,enemyQuiver,frostImpact,tickArrowIce} from './arrow-supplies.mjs';
 import {CHAMPION_DRINK,drinkChampionDraught,tickChampionDraught} from './arena-drink-state.mjs';
@@ -106,7 +109,7 @@ import {tickBellglassMushroom} from './bellglass-mushroom-state.mjs';
 import {BROOM_SPEED_POTION,drinkBroomSpeedPotion,tickBroomSpeedPotion} from './broom-speed-potion.mjs';
 import {eatFortescueIceCream,isFortescueIceCream,tickFortescueIceCream} from './fortescue-ice-cream.mjs';
 import {WIZARD_CARD_COLLECTION,wizardCardIds} from './wizard-card-collection.mjs';
-import {WIZARD_CARDS} from './wizard-cards.mjs';
+import {WIZARD_CARDS} from './wizard-album.mjs';
 import {tickMeltingIce} from './ice-crafting.mjs';
 import { givePickup,storeInBag,takeFromBag } from './inventory-containers.mjs';
 import {rangedLaunchOrigin,rangedRenderSize} from './ranged-launch.mjs';
@@ -478,6 +481,7 @@ export const adventureMethods = {
       source,
       manualPickup,
       ...storedHeartMetadata(type,metadata),
+      ...(metadata.roll?{roll:structuredClone(metadata.roll)}:{}),
       ...(metadata.playerDropped?{playerDropped:true}:{}),
       ...(type==='raw_ice'?{meltRemaining:metadata.meltRemaining??300}:{}),
       ...(metadata.sockets?.length?{sockets:[...metadata.sockets]}:{}),
@@ -755,6 +759,12 @@ export const adventureMethods = {
     if(storage==='starter')Object.assign(p.ui,{panel:'chest',loot:true,index:Math.max(0,starterChestFor(this,p).findIndex(Boolean))});
     if(storage==='temple')Object.assign(p.ui,{panel:'chest',loot:true,index:Math.max(0,this.templeChest?.findIndex(Boolean)??0)});
     if(storage==='old-well')Object.assign(p.ui,{panel:'chest',loot:true,index:Math.max(0,wellForPlayer(this,p)?.well.chest.items.findIndex(Boolean)??0)});
+    if(storage==='home-victory'){
+      const chest=this.trainTest.homeChest;
+      chest.victoryChestOpened=true;
+      emitGameplayFx(this,'chest',homeChestAt(this.trainTest));
+      Object.assign(p.ui,{panel:'chest',loot:true,index:Math.max(0,chest.victoryRewards.findIndex(Boolean))});
+    }
     if(storage==='victory')this.victoryChestOpened=true;
     if(storage==='tv-victory'&&this.tvWorld?.won&&this.tvWorld.players.has(p.id)){
       this.tvWorld.victoryChestOpened=true;
@@ -769,6 +779,7 @@ export const adventureMethods = {
     if(p.ui?.storage==='old-well')return wellForPlayer(this,p)?.well.chest.items||null;
     if(p.ui?.storage==='starter')return starterChestFor(this,p);
     if(p.ui?.storage==="temple")return this.templeChest;
+    if(p.ui?.storage==='home-victory')return this.trainTest?.homeChest?.victoryRewards;
     if (p.ui?.storage === "victory") return this.victoryRewards;
     if(p.ui?.storage==='tv-victory'&&this.tvWorld?.won&&this.tvWorld.players.has(p.id))return this.tvWorld.victoryRewards;
     if (p.ui?.storage === "shared") return this.sharedStash;
@@ -811,6 +822,7 @@ export const adventureMethods = {
     });
   },
   performInventoryAction(p, action) {
+    if(p.ui?.shop==='treasure')return workshopAction(this,p,action);
     if((action==='use'||action==='equip')&&p.ui?.panel==='pack'&&p.inventory[p.ui.index]?.type==='phoenix_down_potion'){
       const target=p.fate==='ghost'?p:this.players.find(q=>q.fate==='ghost'&&q.room===p.room&&Math.hypot(p.x-q.x,p.y-q.y)<65);
       if(target&&take(p.inventory,'phoenix_down_potion')){target.fate=null;target.fateRevision=Date.now();target.hp=target.maxHp;target.invuln=2;this.message(target.name+' returns to life.');this.persist?.();}
@@ -862,6 +874,9 @@ export const adventureMethods = {
         return;
       }
       if(action==='panel'||action.startsWith('panel:'))return;
+      if(u.storage==='home-victory'&&u.panel==='pack'&&['use','lootAll'].includes(action)){
+        this.inventoryAction(p,'panel:chest');return;
+      }
       if(action==='lootAll'){for(const index of occupied){u.index=index;this.inventoryAction(p,'use');}return;}
       if(action==='use')action='store';
     }
@@ -1062,6 +1077,7 @@ export const adventureMethods = {
       u.notice = "";
     };
     const moveItem = () => {
+      if(u.storage==='home-victory'&&u.panel==='pack'){u.notice='Take your prize from the chest.';return;}
       const from = u.panel === "chest" ? storage : p.inventory,
         to = u.panel === "chest" ? p.inventory : storage;
       if (!from || !to || !from[u.index]) return;
@@ -1208,8 +1224,9 @@ export const adventureMethods = {
       const type=p.equipment[slot];
       if(type&&protectedItem(p,type)){u.notice='Unlock this item in Field Kit first.';return;}
       if(type&&ITEMS[type]){
-        if(!dropInventoryItem(this,p,type,1,{sockets:p.equipmentSockets?.[slot]}))return;
+        if(!dropInventoryItem(this,p,type,1,{sockets:p.equipmentSockets?.[slot],roll:p.equipmentRolls?.[slot]}))return;
         p.equipment[slot]=null;
+        if(p.equipmentRolls)delete p.equipmentRolls[slot];
         if(p.equipmentSockets)delete p.equipmentSockets[slot];
         if(ITEMS[type].twoHanded)p.equipment.hand2=null;
         refreshVitals(p);if(!p.nothingDesktop)u.notice=ITEMS[type].name+' dropped on the ground.';
@@ -1522,6 +1539,18 @@ export const adventureMethods = {
       }
     });
     this.spells ||= [];
+    // Only prune standard zombie bodies. Large bosses, training targets,
+    // charms and segmented creatures still use their own hit geometry.
+    let index;
+    const nearShot=(shot,radius)=>{
+      if(this.enemies.length<24||!Number.isFinite(radius)||radius>256)return this.enemies;
+      if(!index||index.list!==this.enemies||index.count!==this.enemies.length){
+        const list=this.enemies,order=new Map(list.map((e,i)=>[e,i]));
+        const standard=e=>e.kind==='zombie'&&e.zombieVariant!=='gravebell'&&!e.practiceTarget&&!e.tickTockCrocodile&&!e.smokeMonsterRole&&!e.wildSlimeRole&&e.practiceHitHeight===undefined;
+        index={list,count:list.length,order,grid:new CrowdGrid(list.filter(standard),()=>0),other:list.filter(e=>!standard(e))};
+      }
+      return index.grid.near(shot,radius).concat(index.other).sort((a,b)=>index.order.get(a)-index.order.get(b));
+    };
     for (const bolt of this.spells) {
       if(bolt.imperioTarget!==undefined){
         if(tickImperioBolt(this,bolt,dt,clearShot))finishMagicBolt(this,bolt,true);
@@ -1529,7 +1558,7 @@ export const adventureMethods = {
       }
       const allTargets=bolt.hostile
         ? [...this.players,...hunterPets(this),...(this.ghosts||[]).filter(p=>p.pet)].filter(p=>!p.room&&!isCharmed(p)&&(p.jumpHeight||0)<24&&samePirateCombatFloor(bolt,p))
-        : playerCombatTargets(this,bolt);
+        : playerCombatTargets(this,bolt,bolt.telequaryBat||bolt.swarm?this.enemies:nearShot(bolt,16+(bolt.size||6)/2+(Math.hypot(bolt.vx,bolt.vy)||260)*dt));
       const targets=bolt.swarm&&bolt.swarmCenter?allTargets.filter(e=>Math.hypot(e.x-bolt.swarmCenter.x,e.y-bolt.swarmCenter.y)<=180):allTargets;
       bolt.age=(bolt.age||0)+dt;
       bolt.life -= dt;
@@ -1642,7 +1671,7 @@ export const adventureMethods = {
         recordArrowTrail(a,this.time-dt+(n+1)*s);
         const target = a.hostile
           ? [...this.players,...hunterPets(this),...(this.ghosts||[]).filter(p=>p.pet)].find((p) => !p.room && p.hp > 0 && !isCharmed(p) && samePirateCombatFloor(a,p) && hogwartsDuelTargetRule(this,a,p)!==false && dist(p, a) < 16 && clearShot(this,a,p))
-          : playerCombatTargets(this,a).find((e) => e.kind==='anaconda'?anacondaProjectileHit(this,e,a,1,a.z):e.hp > 0 &&
+          : playerCombatTargets(this,a,nearShot(a,19)).find((e) => e.kind==='anaconda'?anacondaProjectileHit(this,e,a,1,a.z):e.hp > 0 &&
             (e.smokeMonsterRole ? a.z>0&&smokeMonsterProjectileHit(e,a,a.z,1) : e.practiceTarget
               ? a.z>0 && Math.hypot(a.x-e.x,(a.y-a.z)-(e.y-(e.practiceHitHeight??18)))<(e.practiceHitHeight===undefined?23:e.hitRadius)
               : dist(e,a)<(e.tickTockCrocodile?57:e.wildSlimeRole==='boss'?e.hitRadius:19) && a.z<38) && clearShot(this,a,e));
@@ -1901,7 +1930,7 @@ export const adventureMethods = {
         p.y + 30,
         type,
         type === "arrow" ? 12 : 1,
-        "Board treasure",
+        "Board treasure",false,forgeRoll(type,this.random,"Board treasure"),
       );
     }
     this.message(
@@ -1931,8 +1960,9 @@ export const adventureMethods = {
       this.dropLoot(e.x,e.y+24,skillScrollId(skill.id),1,'Boss skill scroll',true);
     }
     if (this.random() < 0.025) {
-      const bags = ['armor_bag', 'relic_bag', 'crafting_bag'];
-      this.dropLoot(e.x, e.y, bags[Math.min(2, Math.floor(this.random() * 3))], 1, 'Recovered bag', true);
+      const bags=['armor_bag','relic_bag','crafting_bag'].filter(type=>
+        this.players.some(p=>!p.inventory.some(i=>i?.type===type))&&!this.loot.some(i=>i.type===type));
+      if(bags.length)this.dropLoot(e.x,e.y,bags[Math.floor(this.random()*bags.length)],1,'Recovered bag',true);
     }
     const drop = (...args) => {
       if (this.random() < 0.1) this.dropLoot(...args);
@@ -1957,15 +1987,17 @@ export const adventureMethods = {
     if(gearPool){
       const gear=rollEnemySetGear(this.players,gearPool.items,this.random,gearPool.chance);
       for(const [i,type] of gear.entries())
-        this.dropLoot(e.x+(i%3-1)*22,e.y+Math.floor(i/3)*22,type,1,gearPool.source||'Enemy equipment',true);
+        this.dropLoot(e.x+(i%3-1)*22,e.y+Math.floor(i/3)*22,type,1,gearPool.source||'Enemy equipment',true,forgeRoll(type,this.random,gearPool.source||e.kind));
     }
     const xpValue = e.kind === "skeleton" ? 10 : Math.max(4, Math.min(80, Math.round(difficulty / 5)));
     this.dropXP(e.x, e.y, xpValue);
     const gearChance=bossReward ? .1 : difficulty>=180 ? .08 : difficulty>=95 ? .055 : .04;
-    if (!gearPool && this.random() < gearChance) {
+    let gearDropped=!!gearPool||guaranteedGear.length>0;
+    if (!gearDropped && this.random() < gearChance) {
       const biome=e.wildSpawnBiome==='jungle'?'temple':e.wildSpawnBiome||this.generatedEnvironment;
       const type=rollProgressionGear(this.random,{biome,party:this.players,threat:difficulty,boss:bossReward});
-      if(type)this.dropLoot(e.x+24,e.y,type,1,bossReward?'Boss equipment':'Enemy equipment',bossReward);
+      gearDropped=!!type;
+      if(type)this.dropLoot(e.x+24,e.y,type,1,bossReward?'Boss equipment':'Enemy equipment',bossReward,forgeRoll(type,this.random,biome));
     }
     if (this.random() < (e.kind === "skeleton_boss" ? 0.35 : 0.08))
       drop(e.x - 18, e.y + 12, rollRelic(this.random), 1, "Relic");
@@ -1975,15 +2007,25 @@ export const adventureMethods = {
       if (!entry?.item || !this.lootConditionMet(entry.condition)) continue;
       if(gearPool&&(gearPool.items.includes(entry.item)||guaranteedGear.includes(entry)))continue;
       if (this.random() >= Math.max(0, Math.min(100, Number(entry.chance ?? 100))) / 100) continue;
-      this.dropLoot(e.x, e.y, entry.item, Math.max(1, Number(entry.qty) || 1), entry.source || "Enemy drop", !!entry.manualPickup);
+      if(ITEMS[entry.item]?.slot){
+        if(gearDropped&&!guaranteedGear.includes(entry))continue;
+        gearDropped=true;
+      }
+      this.dropLoot(e.x,e.y,entry.item,Math.max(1,Number(entry.qty)||1),entry.source||'Enemy drop',!!entry.manualPickup,forgeRoll(entry.item,this.random,e.kind));
     }
     if (
-      !gearPool && !lootDrops.length && (config?.dropType || e.frostMage) &&
+      !gearDropped && !lootDrops.length && (config?.dropType || e.frostMage) &&
       ITEMS[config.dropType]?.rarity !== "legendary" &&
       this.random() < (config.stats.dropChance ?? 1)
-    )
-      drop(e.x, e.y, e.frostMage ? "ice_wand" : config.dropType, 1, "Enemy drop");
-    if (e.kind === "skeleton") drop(e.x, e.y, "sword", 1, "Skeleton drop");
+    ){
+      const type=e.frostMage?'ice_wand':config.dropType;
+      if(this.random()<.1){
+        this.dropLoot(e.x,e.y,type,1,'Enemy drop',false,forgeRoll(type,this.random,e.kind));
+        gearDropped=!!ITEMS[type]?.slot;
+      }
+    }
+    // Spare weapons are a fallback, never a second ordinary gear drop.
+    if(!gearDropped&&e.kind==='skeleton'&&this.random()<.025)this.dropLoot(e.x,e.y,'sword',1,'Skeleton drop');
     if (["skeleton", "skeleton_unarmed", "skeleton_boss", "skeleton_wizard", "frost_skeleton_mage"].includes(e.kind))
       material(e.x - 12, e.y + 8, "bone_shard", e.kind === "skeleton_boss" ? 3 : 1, "Skeleton remains");
     if (e.kind === "golem")
@@ -1994,8 +2036,8 @@ export const adventureMethods = {
       material(e.x, e.y + 8, "beast_fang", 1, "Beast remains");
     if (e.lanternBearer)
       this.dropLoot(e.x, e.y - 18, "lantern", 1, "Skeleton lantern", true);
-    if (e.kind === "archer") {
-      drop(e.x, e.y, "bow", 1, "Archer drop");
+    if (!gearDropped&&e.kind==='archer'&&this.random()<.025) {
+      this.dropLoot(e.x, e.y, "bow", 1, "Archer drop");
     }
     if(cfg?.behaviors?.ranged&&(cfg.aiKind||e.kind)!=='skeleton_wizard'){
       const remaining=enemyQuiver(e);

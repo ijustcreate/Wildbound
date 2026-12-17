@@ -91,6 +91,7 @@ function restoreMain(player, fallbackPosition = true) {
   if (player.controlMainLoadout) {
     player.inventory = player.controlMainLoadout.inventory;
     player.equipment = player.controlMainLoadout.equipment;
+    player.equipmentRolls = player.controlMainLoadout.equipmentRolls;
     player.equipmentSockets = player.controlMainLoadout.equipmentSockets;
   }
   delete player.controlMainPosition;
@@ -105,7 +106,7 @@ export function controlledFollower(game, player) {
   if (follower) {
     // Equip/drag/craft transactions can replace containers while this player
     // carries the controlled unit's UI. Publish the committed containers back.
-    if(player.controlMainLoadout){follower.inventory=player.inventory;follower.equipment=player.equipment;follower.equipmentSockets=player.equipmentSockets;}
+    if(player.controlMainLoadout){follower.inventory=player.inventory;follower.equipment=player.equipment;follower.equipmentRolls=player.equipmentRolls;follower.equipmentSockets=player.equipmentSockets;}
     return follower;
   }
   const inactive=followerCandidates(game,player).find(a=>a?.id===player.controlledFollowerId);
@@ -125,7 +126,7 @@ function beginControl(player, follower) {
     player.controlMainLoadout = {
       inventory: player.inventory,
       equipment: player.equipment,
-      equipmentSockets: player.equipmentSockets,
+      equipmentRolls: player.equipmentRolls, equipmentSockets: player.equipmentSockets,
     };
   }
   // Route the existing inventory UI to the controlled creature's own bag.
@@ -140,6 +141,7 @@ function beginControl(player, follower) {
   delete follower.captainAction;
   player.inventory = follower.inventory;
   player.equipment = follower.equipment ||= {};
+  player.equipmentRolls = follower.equipmentRolls ||= {};
   player.equipmentSockets = follower.equipmentSockets ||= {};
   player.controlledFollowerId = follower.id;
   follower.controlledBy = player.id;

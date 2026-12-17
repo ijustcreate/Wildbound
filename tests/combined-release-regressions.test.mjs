@@ -21,7 +21,7 @@ test('set gear prefers an unowned piece 70% of the time and includes stored bag 
  const repeated=rollEnemySetGear([player,player,player],[owned,missing],()=>.99);
  assert.deepEqual(repeated,[owned,owned,owned]);
 });
-test('enemy exclusives stay out of normal gear and each victory chest has three fixed tiers',()=>{
+test('enemy exclusives stay out of normal gear and a starter victory awards two shared items',()=>{
  for(const type of [...GHOST_DROPS,...REAPER_SET])assert.ok(ITEMS[type].bossOnly,type);
  for(const rarity of ['common','rare','unique','legendary'])for(let i=0;i<80;i++){
   const random=()=>i/80;
@@ -30,7 +30,7 @@ test('enemy exclusives stay out of normal gear and each victory chest has three 
  for(const size of [1,2,4]){
   const party=Array.from({length:size},()=>({level:1,equipment:{hand1:'bow'}}));
   assert.deepEqual(victoryRewards(party,()=>.37).map(item=>[ITEMS[item.type].rarity,item.qty]),
-   [['common',1],['rare',1],['legendary',1]]);
+   [['rare',1],['common',1]]);
  }
  assert.equal(enemyThreat({kind:'hunter',maxHp:210,damage:24}).rank,'Boss');
  assert.equal(enemyThreat({kind:'anaconda',maxHp:380,damage:26}).rank,'Elite');
@@ -68,4 +68,18 @@ test('the same living cinder wraith follows a guide into another layer and retur
  assert.ok(!game.enemies.includes(core));
  assert.ok(game.trainTest.expeditionRoomActors.surface.enemies.includes(core));
  assert.ok(core.hp>0);assert.equal(core.x,x+20);
+});
+
+test('victory tiers follow party level and keep legendary rewards occasional',()=>{
+ for(const [level,chance,expected] of [[1,0,0],[4,0,25],[7,5,95],[11,20,80]]){
+  const tiers=Array.from({length:100},(_,i)=>{
+   const loot=victoryRewards([{level}],()=>i/100);
+   assert.equal(loot.length,2);
+   assert.notEqual(loot[0].type,loot[1].type);
+   assert.equal(ITEMS[loot[1].type].rarity,level>=7?'rare':'common');
+   return ITEMS[loot[0].type].rarity;
+  });
+  assert.equal(tiers.filter(r=>r==='legendary').length,chance);
+  assert.equal(tiers.filter(r=>r==='unique').length,expected);
+ }
 });

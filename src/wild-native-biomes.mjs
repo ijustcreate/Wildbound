@@ -1,9 +1,11 @@
+import {fernGladeClearsScenery,sunstoneBlocked} from './fern-glade.mjs';
 import {syncRoseGrowth} from './rose-growth.mjs';
 import {tentBlocked} from './wild-campsite.mjs';
-import {brinebellClearing} from './brinebell-layout.mjs';
+import {brinebellClearing,outlyingPierAt} from './brinebell-layout.mjs';
 import {reedwatchClearsScenery} from './reedwatch-layout.mjs';
 import {railwayStream,streamRegion} from './railway-stream.mjs';
 import {inWildLandmark} from './wild-landmark-buildings.mjs';
+import {rainwheelSite} from './rainwheel-site.mjs';
 import {generateWorld,footprintHit} from './world.mjs';
 import {forestNoise,forestHash} from './forest-landscape.mjs';
 import {drawWinterTile,iceMotion,interactIce,iceBase} from './ice-world.mjs';
@@ -12,7 +14,7 @@ import {drawRealmGround} from './realm-art.mjs';
 import {caveFloorEdges,drawCaveFloorCell,drawCavePoolCell} from './cave-floor-art.mjs';
 import {drawGraveyardGround} from './graveyard-art.mjs';
 import {chipGravestone,nearestGravestone} from './graveyard-world.mjs';
-import {wildLandsGround,wildLandsSurface,WILD_LANDS_GATES} from './wild-lands-world.mjs';
+import {wildLandsGround,wildLandsSurface,wildLandsSurfaceAt,WILD_LANDS_GATES} from './wild-lands-world.mjs';
 import {coastalSiteGround} from './wild-coastal-sites.mjs';
 import {jungleApproachDistance,wildLandsPaintedBiome,wildLandsPathAt,mossbellPathAt,moonveilPathAt} from './wild-lands-geography.mjs';
 import {HOLLOW_ROOM,mountainLand,mountainTrail} from './wild-mountain-layout.mjs';
@@ -20,6 +22,7 @@ import {nearestTrainTrack} from './train-track.mjs';
 import {isRailwayTree,railwayTreeClear} from './railway-tree-clearance.mjs';
 import {PIRATE_SHIP_BERTH,PIRATE_SHIP_LAYOUT,pirateShipLocal} from './pirate-ship.mjs';
 import {wildHomestead,wildHomesteadYardAt} from './wild-homestead-layout.mjs';
+import {WILD_HOMESTEAD} from './overlook-maze-layout.mjs';
 import {tideglassGround} from './tideglass-layout.mjs';
 import {wildTallCropFieldAt,wildWheatProps} from './wild-wheat-fields.mjs';
 import {WILD_SLIME_HOLLOW,mossbellScenery,mossbellClearsScenery,mossbellCheckpointBlocked} from './wild-slime-hollow-site.mjs';
@@ -59,8 +62,29 @@ function fitNativeCemeteryProp(p){
 function cemeterySiteProps(t){
  return t.cemeterySiteProps??=wildCemeteryProps().filter(p=>railSafeIron(t,p)).map(fitNativeCemeteryProp);
 }
+// Terrain, lighting and reflections all ask for the same cell centres.
+// One byte per visited cell, allocated in 32x32 pages. No scene references
+// or saved state. Bypass the editable yard and its 256-unit blend.
+const biomePages=new Array(28*24),biomeNames=[null];
 export function nativeWildBiome(d,x,y){
+ if(!d.wildLands||d.activeRoom||x< -4096||x>=24576||y< -12288||y>=12288||
+    Math.abs(x%32)!==16||Math.abs(y%32)!==16||
+    (Math.abs(x-WILD_HOMESTEAD.x)<=1056&&Math.abs(y-WILD_HOMESTEAD.y)<=1056))
+  return resolveNativeBiome(d,x,y);
+ const page=biomePages[((y>>10)+12)*28+(x>>10)+4]??=new Uint8Array(1024);
+ const slot=(y&992)+((x>>5)&31);
+ if(page[slot])return biomeNames[page[slot]];
+ const kind=resolveNativeBiome(d,x,y);
+ let id=biomeNames.indexOf(kind);
+ if(id<0&&biomeNames.length<256)id=biomeNames.push(kind)-1;
+ if(id>0)page[slot]=id;
+ return kind;
+}
+function resolveNativeBiome(d,x,y){
  const center=wildLandsGround(d,x,y);
+ // Avoid isolated snow tiles at the west rail bend and behind Frostmere.
+ if(d.wildLands&&!d.activeRoom&&x>6900&&x<8550&&y>3700&&y<(x<8020?4460:4100)&&
+    (center==='forest'||center==='ice'))return center;
  // Frostmere's blended borders can soften the edge from the outside, while
  // the terrain, props, snow overlays and movement agree inside the estate.
  if(d.activeRoom||center==='mountain'||center==='house'||center==='desert'||northDesertBiome(x,y)===center||coastalSiteGround(x,y)||tideglassGround(x,y)||wildLandsPaintedBiome(x,y)===center)return center;
@@ -101,6 +125,33 @@ export function nativeWildWorld(t,x,y,biome=nativeWildBiome(t.design,x,y)){
  const site=biome==='graveyard'&&t.design.wildLands&&!t.design.activeRoom;
  const scenery=site?world.scenery.filter(o=>!wildCemeteryClearingAt(o.x+cx*1600,(o.rootY??o.y+o.size*(o.kind==='snow_tree'||o.kind==='tree'?.35:.19))+cy*1600)):world.scenery;
  record={world,cx,cy,biome,props:scenery.map(o=>fitNativeCemeteryProp({...o,id:'wild-native:'+key+':'+o.id,x:o.x+cx*1600,y:o.y+cy*1600,rootY:(o.rootY??o.y+o.size*(o.kind==='snow_tree'||o.kind==='tree'?.35:.19))+cy*1600,_biome:biome,nativeSource:env,...(o.graveyardFootprint?{graveyardFootprint:{...o.graveyardFootprint,x:o.graveyardFootprint.x+cx*1600,y:o.graveyardFootprint.y+cy*1600}}:{})}))};
+ // Break up the west stand's 96-unit planting grid before clearance and
+ // collision indexing. Keep the original species seed and editable IDs.
+ if(key==='surface:jungle:temple:1:0'){
+  // World-space roots and sizes, in the generator's original row order.
+  const stand=[
+   [[1683,1005,92],[1788,974,115],[1871,1008,109],[2016,1004,96]],
+   [[1660,1086,87],[1754,1055,128],[1840,1118,96],[1985,1086,118]],
+   [[1732,1206,90],[1803,1190,103],[1924,1166,121],[2012,1204,105]],
+   [[1656,1312,108],[1753,1326,125],[1846,1304,92],[1984,1280,103],[2088,1266,105],[2193,1303,96]],
+   [[1645,1405,121],[1814,1377,80],[1920,1343,97],[2028,1340,93],[2108,1398,114],[2206,1371,89]],
+   [[1708,1455,88],[1772,1528,108],[1901,1473,122],[1974,1514,91],[2091,1471,118],[2180,1467,99]],
+  ];
+  for(const p of record.props){
+   if(p.kind!=='tree'||!p.id.startsWith('wild-native:'+key+':jungle:'))continue;
+   const root=stand[(p.y-960)/96]?.[(p.x-1696)/96];
+   if(!root)continue;
+   p.artSourceX=p.x;p.artSourceY=p.y;
+   [p.x,p.rootY,p.size]=root;
+   p.y=p.rootY-p.size*.35;
+  }
+ }
+ // Move the tidal arch and its two collision feet as one before indexing.
+ if(key==='surface:beach:beach:7:0'){
+  for(const p of record.props)if(p.kind==='beach_arch'||p.kind==='beach_foundation'){
+   p.rootY-=43;p.y-=43;
+  }
+ }
  // Shift the lighthouse sea stack before building spatial and collision indexes.
  // Preserve its art seed, resource ID and any later Live Edit placement.
  if(key==='surface:beach:beach:5:-5'){
@@ -243,7 +294,9 @@ function piratePlankApproach(x,y){
 }
 function clearingKind(surface,prop){
   const propY=prop.rootY??prop.y;
-  if(surface&&(brinebellClearing(prop.x,propY)||reedwatchClearsScenery(prop)||nothingLakeClearsProp(prop.x,propY)||northDesertBiome(prop.x,propY)==='desert'||hogwartsExteriorClearsScenery(prop.x,propY,prop.kind.includes('tree')?60:22)||northernRoad(prop.x,propY,prop.kind.includes('tree')?72:16)||
+  // The beach tile grid can mask a pond visible to the fine shoreline sampler.
+  if(surface&&prop.coastal&&isRailwayTree(prop)&&wildLandsSurfaceAt({wildLands:true},prop.x,propY)!=='grass')return 1;
+  if(surface&&(fernGladeClearsScenery(prop)||brinebellClearing(prop.x,propY)||reedwatchClearsScenery(prop)||nothingLakeClearsProp(prop.x,propY)||northDesertBiome(prop.x,propY)==='desert'||hogwartsExteriorClearsScenery(prop.x,propY,prop.kind.includes('tree')?60:22)||northernRoad(prop.x,propY,prop.kind.includes('tree')?72:16)||
    coastalSiteGround(prop.x,propY)||mossbellClearsScenery(prop)||hollowClearing(prop.x,propY)||moonveilClearsScenery(prop)||redwoodClearsScenery(prop)||mossbellPathAt(prop.x,propY)||moonveilPathAt(prop.x,propY))){
    return 1;
   }
@@ -376,10 +429,16 @@ export function nativeWildProps(t,bounds){collisionLayer(t);warmNativeRegion(t);
    if((cemeteryTrees.has(o.kind)||o.kind==='grave_briar'||o.kind==='cemetery_fence')&&wildCemeteryPathDistance(o.x,y)<44)return false;
   }
   const tree=isRailwayTree(o);
+  // Rainwheel's south stair needs headroom for crowns north of their roots.
+  if(tree){
+   const stair=rainwheelSite(t.design)?.stairs[0];
+   if(stair && o.x>stair.x-60 && o.x<stair.x+stair.w+60 &&
+      y>stair.y && y<stair.y+stair.h+200)return false;
+  }
   const jungleDistance=kind==='jungle'&&tree?jungleApproachDistance(o.x,y):Infinity;
   if(jungleDistance<220&&(jungleDistance<=83||forestHash(o.x,y)>=.67))return false;
   const margin=tree?Math.max(28,Math.min(57,(o.size||86)*.38)):Math.max(10,Math.min(31,(o.size||44)*.27));
-  return !mountainLand(o.x,y)&&!mountainTrail(o.x,y,-36)&&!piratePlankApproach(o.x,y)&&
+  return !outlyingPierAt(o.x,y,margin)&&!mountainLand(o.x,y)&&!mountainTrail(o.x,y,-36)&&!piratePlankApproach(o.x,y)&&
    (!wildLandsPathAt(o.x,y)||mossbellPathAt(o.x,y))&&
    !stationVegetationBlocked(t.design,o.x,y,margin)&&
    !WILD_LANDS_GATES.some(s=>Math.hypot(s.x-o.x,s.y-y)<240)&&
@@ -411,6 +470,7 @@ export function nearbyNativeBayouShrine(t,x,y){
 }
 
 export function nativeWildBlocked(t,x,y,r=8,from=null,overSmallRock=false){if(!streamRegion(t,x,y,100))return true;collisionLayer(t);if(wildPortalRuins(t.design,t.activeTwilightReality).some(o=>!o.overhead&&footprintHit(o,null,x,y,r))||wildSurfaceRelics(t.design).some(o=>footprintHit(o,null,x,y,r)))return true;
+ if(t.design.wildLands&&!t.design.activeRoom&&!overSmallRock&&sunstoneBlocked(x,y,r,from))return true;
  if(t.design.wildLands&&!t.design.activeRoom&&mossbellCheckpointBlocked(x,y,r))return true;
  if(!t.design.activeRoom&&(wildHomesteadYardAt(t.design,x,y,180)||t.liveEditOutlyingTrees)&&wildHomestead(t.design).trees.some(o=>!o.depleted&&!o.falling&&footprintHit(o,t.spriteLibrary?.[o.kind],x,y,r,from)&&railwayTreeClear(t,o)))return true;
  const area=Math.floor(x/1600)+':'+Math.floor(y/1600),clearPyramid=clearVoidPyramid(t);

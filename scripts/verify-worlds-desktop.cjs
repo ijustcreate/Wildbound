@@ -23,10 +23,11 @@ module.exports=async({window,testOutput,app})=>{
   await js('document.querySelector("[data-world-day]").click()');await wait('!document.querySelector("[data-world-day]").disabled');
   check('director advances one day and writes save',await js('window.wildboundWorldsTest.game.localWorld.seconds')>=before+86400);
   await js('document.querySelector("[data-world-close]").click()');
+  check('Studio and inspector controls deferred',await js("!document.querySelector('.designer-dialog, #live-edit-inspector > *')"));
   await js('window.wildboundWorldsTest.open()');await js('document.querySelector("[data-world-list] button").click()');
   await wait('!document.querySelector("[data-world-create]").disabled');
   check('world reopens from disk',await js(`window.wildboundWorldsTest.game.localWorld.id===${JSON.stringify(identity.id)}`));
-  await js('document.querySelector("[data-world-close]").click();window.wildboundWorldsTest.openStudio()');
+  await js('document.querySelector("[data-world-close]").click();document.getElementById("lobby-studio").click()');
   window.setSize(1762,1030);await wait('!!document.querySelector(".ps-live-preview canvas")');
   await settle();
   const layout=await js(`(()=>{const s=window.wildboundWorldsTest.studio;s.animate(.016);const rect=q=>{const r=document.querySelector(q).getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};};return {stage:rect('.ps-stage'),inspector:rect('.ps-inspector'),live:rect('.ps-live-preview'),canvas:rect('.ps-canvas'),center:s.viewCenterX};})()`);

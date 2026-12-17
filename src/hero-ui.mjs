@@ -1,3 +1,6 @@
+import {gazettePrint} from './quidditch-gazette.mjs';
+import {drawTreasurePanel} from './treasure-panel.mjs';
+import {rollText,tierName} from './items.mjs';
 import {installInventoryPointerDrag} from './inventory-pointer-drag.mjs';
 import {getGamepads} from './gamepads.mjs';
 import {tooltipPlacement} from './inventory-tooltip-layout.mjs';
@@ -39,8 +42,8 @@ import {creatureRenderSize} from './render-settings.mjs';
 import {drawHunterPet} from './hunter-pet-render.mjs';
 import {drawWizardCardPortrait,wizardCardCollectionPopup} from './wizard-card-ui.mjs';
 import {wizardCardCount} from './wizard-card-collection.mjs';
-import {WIZARD_CARDS} from './wizard-cards.mjs';
-import {quidditchRecord} from './quidditch-records.mjs';
+import {WIZARD_CARDS} from './wizard-album.mjs';
+import {quidditchRecord,QUIDDITCH_CUP_TIERS,earnedQuidditchCups} from './quidditch-records.mjs';
 import {drawStorageBackdrop,drawStorageChest,drawStorageLight,drawStorageDust} from './storage-art.mjs';
 import {storageVisualActor,nearbyStorageChest} from './storage-room.mjs';
 import {storageRoomLoot} from './room-loot-data.mjs';
@@ -66,28 +69,8 @@ function itemDisplayName(item,def){
 }
 function drawQuidditchBoardPortrait(canvas,game,player,animator){
  if(!canvas||!animator)return;
- const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height,t=performance.now()/1000;
- c.clearRect(0,0,w,h);c.imageSmoothingEnabled=false;
- const sky=c.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#293247');sky.addColorStop(.58,'#75516b');sky.addColorStop(1,'#d09a69');
- c.fillStyle=sky;c.fillRect(0,0,w,h);
- c.fillStyle='#927081';c.fillRect(0,17,w,16);c.fillRect(18,11,73,8);c.fillRect(126,8,83,10);
- c.fillStyle='#d09a69';c.fillRect(24,28,83,7);c.fillRect(133,27,78,6);
- c.fillStyle='#28352f';c.fillRect(0,60,w,22);c.fillRect(0,73,w,29);
- c.fillStyle='#485347';for(let i=0;i<17;i++){const x=i*17;c.fillRect(x,63+(i%3)*3,10,3);c.fillRect(x+5,59+(i%4)*2,2,7);}
- c.fillStyle='#d1b071';for(let i=0;i<13;i++)c.fillRect((i*29+8)%w,75+(i%3)*4,2,2);
- c.fillStyle='#dcb970';for(const [x,y] of [[187,27],[204,34],[226,23]]){c.fillRect(x,y,2,17);c.fillRect(x-3,y+4,8,2);}
- c.fillStyle='#f6d78c';const snitchX=216+Math.sin(t*2)*5,snitchY=28+Math.cos(t*2.3)*3;
- c.fillRect(snitchX,snitchY,4,3);c.fillRect(snitchX-7,snitchY-3,6,2);c.fillRect(snitchX+5,snitchY-4,6,2);
- c.fillStyle='#f3dfaa';for(let i=0;i<6;i++)c.fillRect(snitchX-18-i*5,snitchY+4+i%2*2,2,1);
- c.strokeStyle='#d3ad6a';c.lineWidth=3;c.strokeRect(1.5,1.5,w-3,h-3);
- c.strokeStyle='#584230';c.lineWidth=1;c.strokeRect(5.5,5.5,w-11,h-11);
- c.globalAlpha=.16;c.fillStyle='#f4d8a3';for(let y=9;y<h-8;y+=11)for(let x=(y%3)*5;x<w-8;x+=23)c.fillRect(x,y,3,1);c.globalAlpha=1;
- c.save();c.translate(w*.54,h*.61);
- const actor={...player,kind:'player',sprite:player.sprite||'player',x:0,y:0,jumpHeight:20,groundHeight:0,
-  broomMount:{...(player.broomMount||{}),time:t},quidditchAltitude:20,moving:true,walking:false,movementGait:'run',
-  animationAction:'broom_ride',faceX:1,faceY:-.2,attack:0,charge:0,blocking:false};
- animator.draw(c,actor,t,63);
- c.restore();
+ const frame=gazettePrint(player,animator,performance.now()/1000);
+ canvas.getContext('2d').drawImage(frame,0,0);
 }
 function liveControllerFamily(player) {
   if (player?.device?.startsWith('pad:')) {
@@ -157,6 +140,7 @@ export class HeroUI {
       const name=el('strong',itemDisplayName(item,def),'item-name');
       name.style.color=RARITIES[def.rarity]||RARITIES.common;
       tip.replaceChildren(name);
+      if(def.slot)tip.append(el('p',[tierName(def.rarity),rollText(item)].filter(Boolean).join(' · '),'item-tooltip-base'));
       if (def.description) tip.append(el('p', def.description));
       if (button.dataset.tooltipExtra) tip.append(el('p',button.dataset.tooltipExtra,'item-tooltip-price'));
       const stats = el('div', null, 'item-tooltip-stats');
@@ -169,7 +153,7 @@ export class HeroUI {
         stats.append(el('span',(item.contents||[]).filter(Boolean).length+' / '+def.bag.slots+' slots · Use a relic to store it; Use a bag item to take it out.','item-tooltip-muted'));
       }
       if (base) stats.append(el('span', base, 'item-tooltip-base'));
-      for (const delta of itemStatDelta(p, item.type,item.sockets)) {
+      for (const delta of itemStatDelta(p, item.type,item.sockets,item.roll)) {
         const sign = delta.value > 0 ? '+' : '';
         stats.append(el('span', `${delta.label} ${sign}${delta.value}  (${delta.current} → ${delta.next})`, delta.value > 0 ? 'stat-up' : 'stat-down'));
       }
@@ -281,6 +265,7 @@ export class HeroUI {
         p.ui?.storage,p.ui?.chestTitle,JSON.stringify(p.ui?.worldChest||null),
         p.ui&&game.storageFor(p)?JSON.stringify([p.inventory,game.storageFor(p),canAccess(game,p,true),canAccess(game,p,false)]):'',
         p.ui?.shop,
+        p.ui?.shop==='treasure'?JSON.stringify([p.ui.mode,p.ui.confirm,p.inventory,game.trainTest?.homeChest]):'',
         p.ui?.shop==='npc-dialogue'?JSON.stringify([getNpcQuestRevision(),p.ui.npcId,p.ui.node,p.ui.offerBranch,p.ui.revision,p.npcQuests,p.inventory,p.equipment,p.appearance]):'',
         p.ui?.robotView,p.ui?.robotIndex,
         p.ui?.vendingView,p.ui?.vendingOrderId,
@@ -331,16 +316,17 @@ export class HeroUI {
         !!(p.ui && p.ui.shop !== "vending" && p.ui.shop !== 'npc-dialogue'),
       );
       panel.classList.toggle("vending-panel", p.ui?.shop === "vending");
+      panel.classList.toggle('treasure-window',p.ui?.shop==='treasure');
       panel.classList.toggle("merchant-session", p.ui?.shop === "merchant");
       panel.classList.toggle('npc-dialogue-session',p.ui?.shop==='npc-dialogue');
-      panel.classList.toggle('inventory-redesign', !!p.ui && !p.ui.shop);
+      panel.classList.toggle('inventory-redesign', !!p.ui && !p.ui.quidditchBoard && !p.ui.shop);
       panel.classList.toggle('victory-loot-session', p.ui?.storage === 'victory');
       panel.classList.toggle('tv-victory-loot',p.ui?.storage==='tv-victory');
       panel.classList.toggle('starter-chest-session',p.ui?.storage==='starter');
       panel.classList.toggle('loot-popup',!!game.storageFor(p));
       panel.classList.toggle('chest-redesign',!!game.storageFor(p));
       panel.classList.toggle('socket-session',!!p.ui?.socket);
-      panel.classList.toggle('inventory-workbench',!!p.ui&&!p.ui.shop&&!p.ui.socket&&!game.storageFor(p));
+      panel.classList.toggle('inventory-workbench',!!p.ui&&!p.ui.quidditchBoard&&!p.ui.shop&&!p.ui.socket&&!game.storageFor(p));
       panel.classList.toggle('scrap-shop',p.ui?.shop==='robot');
       panel.classList.toggle('storage-shop',!!(privateStorageRoom(game,p)&&['robot','robot-intro','vending'].includes(p.ui?.shop)));
       panel.classList.toggle('robot-intro-session',p.ui?.shop==='robot-intro');
@@ -370,7 +356,7 @@ export class HeroUI {
       progressRow.append(el('span',(p.coins||0)+' GOLD','coin-balance'),xp);
       if(panel.classList.contains('private-storage-room')){head.textContent=p.name+' · STORAGE';addHeader(head);}
       else if(['robot','robot-intro','vending'].includes(p.ui?.shop)){head.textContent=p.ui.shop==='vending'?'BETWEEN-MART':'SCRAP-9';addHeader(head);if(p.ui.shop!=='robot-intro')addHeader(el('span',(p.coins||0)+' GOLD','shop-wallet'));}
-      else if(p.ui?.quidditchBoard) addHeader(head);
+      else if(p.ui?.quidditchBoard){head.textContent='HOGWARTS  ✦  SPORT';addHeader(head);}
       else if(p.ui?.shop!=='merchant')addHeader(head,progressRow);
       const button = (text, action, fn) => {
         const b = el("button", text);
@@ -443,6 +429,8 @@ export class HeroUI {
           ),
         );
         }
+      } else if(p.ui?.shop==='treasure'){
+        drawTreasurePanel(panel,game,p,el,button,this.controllerText(game,p));
       } else if(p.ui?.quidditchBoard){
         const ui=p.ui,stats=quidditchRecord(p),root=el('section','','quidditch-board-ui');
         root.setAttribute('role','region');root.setAttribute('aria-label','Quidditch bulletin board and personal record');
@@ -456,24 +444,28 @@ export class HeroUI {
           const posts=el('div','','quidditch-postings');
           for(const [tag,title,body,ink] of [
             ['MATCH DAY','OPEN PRACTICE','Borrow a broom at the rack. Keep your eyes up and mind the Bludgers.','#bd8b50'],
-            ['SEEKER WANTED','GOLD IN THE AIR','The Snitch has been seen circling above the western hoops. Quick eyes welcome.','#d8b356'],
-            ['TEAM NOTICE','KEEPER TRIALS','Three clean stops earns a place on the Violet practice roster. Speak to the coach.','#9a7abe'],
-            ['PITCH RULES','RETURN THE BALLS','Bring a caught Snitch to your stand. Quaffle shots through the rings add one point.','#718a65'],
-          ]){const note=el('article','','quidditch-post');note.style.setProperty('--post-ink',ink);note.append(el('small',tag),el('strong',title),el('p',body));posts.append(note);}
+            ['SEEKER WANTED','GOLD IN THE AIR','Fly close to the Snitch at any height and use the ball button. Return it to your stand for three points.','#d8b356'],
+            ['FLIGHT','BROOM CONTACT','A dash into another rider slows them for five seconds. A hard hit can knock them off.','#974329'],
+            ['DEFENCE','BLUDGER WATCH','One chases you. The other cuts ahead. Change course or swat one away with the ball button.','#68567d'],
+            ['TEAM NOTICE','KEEPER TRIALS','Watch the incoming throw. Get close and use the ball button to intercept.','#9a7abe'],
+            ['PITCH RULES','THROUGH THE RINGS','Grab the Quaffle, aim at an opposing hoop and press the ball button again. A goal earns one point.','#718a65'],
+          ]){const note=el('article','','quidditch-post');note.style.setProperty('--post-ink',ink);note.append(el('small',tag),el('strong',title),el('p',body.replace('the ball button',p.device==='keyboard'?'X':controllerButtonNames(liveControllerFamily(p))[2])));posts.append(note);}
           root.append(posts);
         }else{
           const flyer=el('div','','quidditch-flyer');
-          const portrait=el('canvas','','quidditch-board-portrait');portrait.width=260;portrait.height=102;portrait.setAttribute('aria-label',p.name+' riding a broom in the player newspaper portrait');
-          flyer.append(portrait,el('div','THE PITCH GAZETTE · PLAYER PROFILE','quidditch-flyer-kicker'),el('strong',p.name,'quidditch-flyer-name'),el('span',`${stats.gamesWon} won · ${stats.gamesLost} lost`,'quidditch-flyer-record'));
+          const portrait=el('canvas','','quidditch-board-portrait');portrait.width=300;portrait.height=124;portrait.setAttribute('aria-label',p.name+' riding a broom in the player newspaper portrait');
+          flyer.append(portrait,el('div','The Pitch Gazette','quidditch-flyer-kicker'),el('strong',p.name,'quidditch-flyer-name'),el('span',`${stats.gamesWon} won · ${stats.gamesLost} lost`,'quidditch-flyer-record'));
           root.append(flyer);
+          const ready=earnedQuidditchCups(p)[0],next=QUIDDITCH_CUP_TIERS.find(cup=>cup.wins>stats.gamesWon);
+          const cupText=ready?'Collect your '+ready.name+' from Madam Hooch':next?next.name+'  ·  '+stats.gamesWon+' / '+next.wins+' wins':'All five cups collected';
           const rows=[
-            ['Games won',stats.gamesWon],['Games lost',stats.gamesLost],['Snitch caught',stats.snitchesCaught],['Bludger hits',stats.bludgerHits],
-            ['Quaffle goals',stats.goals],['Snitch stolen',stats.snitchesStolen],['Pitch flight',`${Math.round(stats.distanceFlown)} px`],
-            ['Flight per game',`${Math.round(stats.distanceFlown/Math.max(1,stats.gamesStarted))} px`],
+            ['Games won',stats.gamesWon],['Games lost',stats.gamesLost],['Snitches caught',stats.snitchesCaught],['Bludger hits',stats.bludgerHits],
+            ['Quaffle goals',stats.goals],['Snitches stolen',stats.snitchesStolen],['Pitch flight',`${Math.round(stats.distanceFlown)} px`],
+            ['Flight per game',`${Math.round((stats.matchDistance??stats.distanceFlown)/Math.max(1,stats.gamesStarted))} px`],
           ];
           const grid=el('div','','quidditch-stat-grid');
           rows.forEach(([label,value],index)=>{const row=el('div','','quidditch-stat');row.classList.toggle('selected',ui.selection===0&&index===ui.row);row.append(el('span',label),el('strong',String(value)));grid.append(row);});
-          root.append(grid,el('p','Distance counts while mounted on a broom on this pitch. Flight average includes matches started.','quidditch-board-footnote'));
+          root.append(grid,el('p',cupText,'quidditch-board-footnote'));
         }
         const names=controllerButtonNames(liveControllerFamily(p));
         root.append(el('p',`${p.device==='keyboard'?'↑ / ↓ switch page · Enter select · Esc close':'D-pad ↑ / ↓ switch page · '+names[0]+' select · '+names[1]+' close'}`,'quidditch-board-help'));
@@ -622,9 +614,13 @@ export class HeroUI {
     panel.append(surface);
     const deposit=u.panel==='pack',list=deposit?p.inventory:storage,item=list[u.index],allowed=canAccess(game,p,!deposit)&&!(deposit&&protectedItem(p,item?.type));
     const actions=el('nav',null,'storage-popup-actions');
-    const primary=button(controls.accept+' · '+(deposit?'↑ Deposit selected':reusable?'↓ Withdraw selected':'Take selected'),'storage-transfer',()=>game.inventoryAction(p,'use'));
-    primary.disabled=!item||!allowed;actions.append(primary);
-    const all=button(deposit?'Deposit all':reusable?'Withdraw all':'Loot all','lootAll',()=>game.inventoryAction(p,'lootAll'));all.disabled=!list.some(Boolean)||!canAccess(game,p,!deposit);actions.append(all);
+    if(deposit&&u.storage==='home-victory'){
+      actions.append(button(controls.accept+' · Back to treasure','storage-prizes',()=>switchTo('chest')));
+    }else{
+      const primary=button(controls.accept+' · '+(deposit?'↑ Deposit selected':reusable?'↓ Withdraw selected':'Take selected'),'storage-transfer',()=>game.inventoryAction(p,'use'));
+      primary.disabled=!item||!allowed;actions.append(primary);
+      const all=button(deposit?'Deposit all':reusable?'Withdraw all':'Loot all','lootAll',()=>game.inventoryAction(p,'lootAll'));all.disabled=!list.some(Boolean)||!canAccess(game,p,!deposit);actions.append(all);
+    }
     const notice=u.notice?el('p',u.notice,'loot-notice'):null;
     const footer=el('footer',null,'chest-menu-footer');footer.append(actions);
     if(notice)footer.append(notice);
@@ -760,7 +756,7 @@ export class HeroUI {
         sheet.querySelector('header').append(el('span', `${p.inventory.filter(Boolean).length} / 32`, 'pack-capacity'));
       }
       const list = gear
-        ? SLOTS.map((slot) => ({ slot, type: p.equipment[slot]==='occupied'?p.equipment.hand1:p.equipment[slot], qty: 1,sockets:p.equipmentSockets?.[slot]||[] }))
+        ? SLOTS.map((slot) => ({ slot, type: p.equipment[slot]==='occupied'?p.equipment.hand1:p.equipment[slot], qty: 1,roll:p.equipmentRolls?.[slot],sockets:p.equipmentSockets?.[slot]||[] }))
         : mode === "pack"
           ? p.inventory
           : storage;
@@ -1204,7 +1200,9 @@ export class HeroUI {
     let box = layout.get(p.id);
     // Storage is a focused task, not a side rail. Give chest transfers and the
     // private storeroom map a stable centered dialog footprint, even in lobby.
-    if(layout?.size===1&&panel.classList.contains('victory-loot-session'))
+    if(layout?.size===1&&panel.classList.contains('quidditch-board-session'))
+      box={...centeredPopupBox(bounds.width,bounds.height,600,665,12),side:'center'};
+    else if(layout?.size===1&&panel.classList.contains('victory-loot-session'))
       box={...centeredPopupBox(bounds.width,bounds.height,440,520,18),side:'center'};
     else if(panel.classList.contains('starter-chest-session')){
       if(layout?.size===1)box={...centeredPopupBox(bounds.width,bounds.height,382,520,18),side:'center'};
@@ -1215,6 +1213,10 @@ export class HeroUI {
     }
     else if(layout?.size===1&&panel.classList.contains('chest-redesign'))
       box={...centeredPopupBox(bounds.width,bounds.height,520,620,18),side:'center'};
+    if(panel.classList.contains('treasure-window')&&layout.size===1){
+      const width=Math.min(box.width,510),height=Math.min(box.height,p.ui.mode==='prizes'?470:520);
+      box={...box,width,height,x:box.x+(box.width-width)/2,y:box.y+(box.height-height)/2};
+    }
     if(panel.classList.contains('npc-dialogue-session')){
       if(layout.size===1){
         const width=Math.min(680,bounds.width-24);

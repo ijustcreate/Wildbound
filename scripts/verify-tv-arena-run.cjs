@@ -32,10 +32,10 @@ app.whenReady().then(async()=>{
     reset();m.roundsCleared=2;const roll=[1,3,5,6][i];startEncounter(m,roll,p.id);check(kind+' selected from known die face',m.encounter.kind===kind);
     check(kind+' credits the roll immediately',m.progress===roll);m.message=kind+' trial';tick(150);check(kind+' spawns native creatures',m.enemies.length>=4);
     if(kind==='hazard'){for(const root of m.thornRoots)root.clock=0;m.step(.05,{});check('thornstorm visibly warns before damage',m.hazards.some(h=>h.age<1.25));}
-    if(kind==='champion')check('champion has separate health and guards',m.enemies.some(e=>e.champion&&e.hp===10)&&m.enemies.length>1);
+    if(kind==='champion')check('champion has separate health and guards',m.enemies.some(e=>e.boss&&e.hp===24)&&m.enemies.length>1);
     snap('encounter-'+kind);
     // Defeat through the real damage path; treasure also needs its marked objectives.
-    m.waveQueue=[];for(const root of m.thornRoots)damageBriarHeart(m,root,100);for(const e of m.enemies){e.emerging=0;m.damageEnemy(e,100);}
+    m.waveQueue=[];for(const root of m.thornRoots)damageBriarHeart(m,root,100);for(const e of m.enemies){e.emerging=0;m.damageEnemy(e,100);if(e.boss)for(let phase=2;phase<=3;phase++){tick(68);m.damageEnemy(e,100);}}
     if(kind==='treasure'){
      m.step(.016,{});check('treasure does not clear without marked seeds',m.roundState==='active');
      for(const s of m.roundObjects){Object.assign(p,{x:s.x,y:s.y+24});m.step(.001,{});}

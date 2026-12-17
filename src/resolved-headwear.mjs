@@ -1,3 +1,4 @@
+import {drawReedwatchHead} from './reedwatch-costume-art.mjs';
 import {drawWitchHat} from './witch-hat-art.mjs';
 import {drawCarverCrown} from './bone-carver-art.mjs';
 import {drawHeadwearArtwork} from './headwear-art.mjs';
@@ -7,7 +8,7 @@ export {hoodOpening} from './headwear-geometry.mjs';
 // Skull-local pixel drawings. Union construction shapes before shading and
 // outlining the whole item; never outline each primitive. Five view plans plus
 // verified symmetric opposite views. Light stays upper-left as the object turns.
-export const HEADWEAR_ART_REVISION=7;
+export const HEADWEAR_ART_REVISION=8;
 const cache=new Map();
 const supported=new Set(['brim','safari','cap','inkcap','circlet','crown','helmet','fullhelm','horned','hood','mask','santa','pumpkin','keeper','turtle','reaper','warlock','ghost','imp','succubus','banshee','halo']);
 export function headwearStyle(id,def){return ({reaper_hood:'reaper',keeper_crown:'keeper',imp_horns:'imp',succubus_horns:'succubus',warlock_hood:'warlock'})[id]||def.style||'brim';}
@@ -25,6 +26,7 @@ export function drawHoodLining(c,h,d,color){
  }
 }
 export function drawResolvedHeadwear(c,h,d,style,p,id='',time=0){
+ if(id==='reedwatch_daka_crown'){drawReedwatchHead(c,h,d,{head:id});return true;}
  if(drawHeadwearArtwork(c,h,d,id,p,time))return true;
  if(style==='witch')return drawWitchHat(c,h,d,id);if(style==='carver')return drawCarverCrown(c,h,d);
  if(!supported.has(style))return false;
@@ -137,6 +139,7 @@ function buildView(d,style,p,id){
   if(['warlock','reaper','banshee'].includes(style))poly([[-5,-8],[-2,-12],[1,-10],[5,-8]]);
   if(!back){
    const opening=hoodOpening(view);
+   if(id.startsWith('reedwatch_'))for(const pt of opening)if(pt[1]<=-3)pt[1]+=1;
    cut(opening);
    if(style==='ghost'){
     mark(opening,'#101a1c');
@@ -154,15 +157,6 @@ function buildView(d,style,p,id){
    const points=[ [[-5,-7],[-1,-9],[4,-7]], [[-5,-8],[-1,-8],[4,-6]], [[-4,-9],[0,-7],[3,-5]], [[-3,-9],[1,-7],[4,-5]], [[-4,-7],[0,-8],[4,-7]] ][view];
    for(const [x,y]of points){poly([[x-1,y+2],[x-1,y-2],[x,y-4],[x+2,y+1]]);mark([[x,y+1],[x,y-2],[x+1,y]],p.light);}
   }
- }else if(id==='reedwatch_daka_crown'){
-  const width=side?4:6;
-  poly([[-width,-5],[-width,-8],[-width+1,-11],[0,-10],[width-1,-11],[width,-8],[width,-5]]);
-  for(const x of side?[-2,0,2]:[-5,-3,0,3,5]){
-   const tip=x*.65+(side?1:0),top=Math.abs(x)<1?-16:Math.abs(x)<4?-14:-12;
-   poly([[x-1.5,-8],[tip,top],[x+1.5,-8]]);
-   mark([[x-.75,-8],[tip,top+1],[x+.75,-8]],p.light);
-  }
-  rect(-width+1,-7,2*width-2,1,p.dark);if(!back)rect(-1,-8,2,2,p.shine);
  }else if(metal){
   // Domed forehead and swept near-side guard, not a rectangular bucket.
   poly([...curve([-6,-3],[-7,-10],[0,-10]),...curve([0,-10],[6,-10],[6,-3])]);

@@ -5,8 +5,20 @@ export const gridId = (x,y,size) => Math.floor(x/size)+','+Math.floor(y/size);
 
 export function worldGrid(design, create=false) {
   if (!design?.wildLands || design.activeRoom) return;
-  if (create && !layers.has(design)) layers.set(design,{surfaces:new Map(), collision:new Map(), chunks:new Map()});
+  if (create && !layers.has(design)) layers.set(design,{surfaces:new Map(), collision:new Map(), chunks:new Map(),railTiles:new Map()});
   return layers.get(design);
+}
+
+export const railTileSize=768;
+export function invalidateRailTiles(grid,cell) {
+  // Include the 160-unit approach, deck width, piers and tile overlap.
+  const first=v=>Math.floor((v-256)/railTileSize);
+  const last=v=>Math.floor((v+terrainSize+256)/railTileSize);
+  for(let y=first(cell.y);y<=last(cell.y);y++)
+    for(let x=first(cell.x);x<=last(cell.x);x++){
+      const key=x+':'+y;
+      grid.railTiles.set(key,(grid.railTiles.get(key)||0)+1);
+    }
 }
 
 export function editedSurface(design,x,y) {

@@ -72,7 +72,9 @@ test('Interact beside a controller takes input from practice and walking away re
   lobby.update(.016,{'pad:0':{tvA:false}});
   lobby.update(.016,{'pad:0':{tvA:true}});
   assert.equal(television.players.get(player.id).jumps,1,'bottom face button jumps');
+  television.players.get(player.id).fire=true;
   lobby.update(.016,{'pad:0':{tvX:true,tvRight:true}});
+  assert.equal(television.fireballs.length,1,'left face also fires while running');
   assert.equal(television.players.get(player.id).vx,105,'left face button runs');
   lobby.update(.05,{'pad:0':{tvA:false,walkX:1}});
   assert.equal(television.players.has(player.id),false);
@@ -260,4 +262,64 @@ test('ground enemies collide with cavern masonry from either side',()=>{
 });
 test('sliding shells break side-hit bricks, roofs and individual masonry tiles, then ricochet',()=>{
  for(const kind of['brick','ceiling','hill']){const tv=new LobbyTelevision(42);tv.level=2;tv.join('one');tv.spawnEnemies=()=>{};const b=tv.blocks(0,448).filter(b=>b.kind===kind).at(-1),shell={x:b.x+b.w+2,y:b.y+3,w:14,h:9,vx:-148,vy:0,alive:true,kind:'shell',safeTimer:0};tv.camera=Math.max(0,b.x-100);tv.enemies.set('breaker',shell);tv.step(.05,{});assert.ok(tv.broken.has(b.key),kind+' breaks');assert.ok(shell.vx>0,kind+' bounces');assert.equal(tv.blocks(b.x,b.x+16).some(o=>o.key===b.key),false);}
+});
+
+test('tap and hold jump heights differ, a late third press buffers until landing',()=>{
+ const tv=new LobbyTelevision(42);tv.join('tap');tv.join('hold');
+ for(let i=0;i<17;i++)tv.step(1/60,{tap:{jump:i===0},hold:{jump:true}});
+ const p=tv.players.get('tap');
+ assert.ok(p.y>tv.players.get('hold').y+10);
+ Object.assign(p,{y:103,vy:150,jumps:2,grounded:false});
+ tv.step(1/60,{tap:{jump:true}});assert.ok(p.grounded);
+ tv.step(1/60,{tap:{jump:true}});assert.ok(p.vy< -170);assert.equal(p.jumps,1);
+});
+
+test('all authored gem routes and coins clear solid tiles',()=>{
+ for(const [level,scenes] of [[1,TV_SCENES],[2,TV_CAVERN_SCENES]])for(const scene of scenes){
+   const tv=new LobbyTelevision(42);tv.level=level;tv.scene=()=>scene;tv.camera=448;
+   const items=tv.pickups();
+   assert.equal(items.filter(i=>i.kind==='gem').length,1);
+   for(const a of items)for(const b of tv.blocks(448,896))
+     assert.ok(!(a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y),scene.name+' '+a.key+' '+b.key);
+ }
+});
+
+test('gems grant a shared dash refill and shield once and reset between courses',()=>{
+ const tv=new LobbyTelevision(42);tv.join('one');tv.join('two');
+ for(const p of tv.players.values())Object.assign(p,{dashCooldown:1,invulnerable:0,x:227,y:56,grounded:false});
+ tv.step(.016,{});assert.equal(tv.score,250);
+ for(const p of tv.players.values()){assert.equal(p.dashCooldown,0);assert.ok(p.invulnerable>=2);}
+ tv.step(.016,{});assert.equal(tv.score,250);
+ for(let i=1;i<5;i++){
+   tv.camera=i*448;tv.collect(tv.players.get('one'),tv.pickups().find(item=>item.kind==='gem'));
+ }
+ assert.equal(tv.score,2250);assert.equal(tv.players.get('two').invulnerable,6);
+ tv.nextLevel();assert.equal(tv.collected.size,0);assert.equal(tv.notice,null);
+});
+
+test('flower shots have a collision box and stop on enemies',()=>{
+ const tv=new LobbyTelevision(42);tv.join('one');const p=tv.players.get('one');p.fire=true;
+ const target={x:p.x+15,y:108,w:12,h:12,vx:0,vy:0,alive:true};
+ tv.enemies.set('target',target);tv.step(.016,{one:{attack:true}});
+ assert.ok(!target.alive);assert.equal(tv.fireballs.length,0);assert.equal(tv.score,100);
+});
+
+test('a punched flower emerges without overriding its timer and enables shooting',()=>{
+ const tv=new LobbyTelevision(42);tv.join('one');const p=tv.players.get('one');
+ Object.assign(p,{x:130,y:104});
+ for(let i=0;i<45;i++)tv.step(1/60,{one:{jump:true}});
+ const flower=tv.pickups().find(item=>item.kind==='flower');assert.ok(flower);
+ Object.assign(p,{x:flower.x,y:flower.y-p.h,vy:40});
+ tv.step(.016,{});assert.ok(p.fire);
+ tv.step(.016,{one:{attack:true}});assert.equal(tv.fireballs.length,1);
+});
+
+test('held stomp restores the air jump and chains score before landing',()=>{
+ const tv=new LobbyTelevision(42);tv.join('one');const p=tv.players.get('one');
+ for(let i=0;i<2;i++){
+   Object.assign(p,{x:32,y:91,vy:80,jumpHeld:true,jumps:2,grounded:false});
+   tv.enemies.set('target',{x:32,y:108,w:13,h:12,vx:0,vy:0,alive:true});
+   tv.step(.03,{one:{jump:true}});assert.equal(p.jumps,1);assert.ok(p.vy< -190);
+ }
+ assert.equal(tv.score,300);
 });

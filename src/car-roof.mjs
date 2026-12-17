@@ -1,3 +1,4 @@
+import {carEnamel} from './car-pixel-shader.mjs';
 import {carProject} from './car-projection.mjs';
 
 export function carRoofGeometry(v){const w=v.w||96,h=v.h||144;
@@ -6,7 +7,7 @@ export function carRoofGeometry(v){const w=v.w||96,h=v.h||144;
  return {base,crown};
 }
 export function drawCarRoof(c,v){
- const {base,crown}=carRoofGeometry(v),paint=(ps,color)=>{c.fillStyle=color;c.beginPath();ps.map(p=>carProject(v,...p)).forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));c.closePath();c.fill();};
+ const {base,crown}=carRoofGeometry(v),paint=(ps,color)=>{c.fillStyle=carEnamel(v,color);c.beginPath();ps.map(p=>carProject(v,...p)).forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));c.closePath();c.fill();};
  paint(base,'#263f39');
  // Broad bevel masses, shaded against the same upper-left world light.
  for(let i=0;i<8;i++){const j=(i+1)%8,dx=base[j][0]-base[i][0],dy=base[j][1]-base[i][1],a=v.heading||0;

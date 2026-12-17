@@ -54,7 +54,7 @@ app.whenReady().then(async () => {
       const sample = (dialog, x = 0, y = 0) => [...dialog.querySelector('canvas').getContext('2d').getImageData(x,y,1,1).data];
       window.pixelRecipeVerification = {checks, check, named, recipe, frame, sample};
 
-      $('#nav-workshop').click();
+      await $('#nav-workshop').onclick();
       check($('#workshop').classList.contains('active'), 'Sprite Workshop opens from the main navigation');
       $('#new-sprite').click();
       const canvas = $('#pixel-canvas');
@@ -98,7 +98,7 @@ app.whenReady().then(async () => {
       check(saved.width===2 && saved.height===2 && saved.palette[saved.pixels[0]]==='#5be3aa', 'Workshop Save to Game persists the selected frame');
       $('#nav-play').click();
       $('#local-button').click();
-      $('#lobby-studio').click();
+      await $('#lobby-studio').onclick();
       const studio=$('.player-studio');
       if (!studio) throw Error('Studio did not mount from the lobby button');
       const head=studio.querySelector('[data-joint="head"]');

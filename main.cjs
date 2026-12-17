@@ -21,7 +21,8 @@ const qaRemediationSmoke = process.argv.includes('--qa-remediation-smoke-test');
 const nothingFocusSmoke = process.argv.includes('--nothing-focus-smoke-test');
 const nothingSmoke = nothingFocusSmoke || process.argv.includes('--nothing-smoke-test');
 const feedbackSmoke=process.argv.includes("--feedback-smoke-test");
-const testMode = feedbackSmoke || bootSmoke || shadowPipelineSmoke || qaRemediationSmoke || nothingSmoke || process.argv.includes('--smoke-test');
+const gameplayFps = process.argv.includes('--gameplay-fps-test');
+const testMode = gameplayFps || feedbackSmoke || bootSmoke || shadowPipelineSmoke || qaRemediationSmoke || nothingSmoke || process.argv.includes('--smoke-test');
 const preview = process.argv.includes('--preview');
 if (preview) app.setPath('userData', path.join(app.getPath('appData'), 'Wildbound Night Hunt Preview'));
 let releaseControllerClaims = () => {};
@@ -127,7 +128,8 @@ app.whenReady().then(async () => {
       nodeIntegration: false,
       sandbox: true,
       backgroundThrottling: false,
-      offscreen: (nothingSmoke && !nothingFocusSmoke) || process.argv.includes("--smoke-test"),
+      offscreen: (nothingSmoke && !nothingFocusSmoke) || process.argv.includes("--smoke-test") ||
+        (gameplayFps && process.argv.includes('--diagnostic-hidden')),
     },
   });
   window.setMenuBarVisibility(false);
@@ -165,7 +167,7 @@ app.whenReady().then(async () => {
     const diagnostics=require('./live-diagnostics.cjs').createDiagnostics(app.getPath('userData'));
     let lastReport=0;
     ipcMain.on('live-diagnostics',(event,data)=>{
-      if(event.sender!==window.webContents||Date.now()-lastReport<200)return;
+      if(window.isDestroyed()||event.sender!==window.webContents||Date.now()-lastReport<200)return;
       lastReport=Date.now();diagnostics.publish(data);
     });
     app.on('will-quit',()=>diagnostics.close());
@@ -243,7 +245,8 @@ app.whenReady().then(async () => {
   });
   require('./feedback/desktop.cjs')(window,version,testMode?path.join(app.getPath('userData'),'feedback'):undefined);
   await window.loadFile("index.html");
-  if(feedbackSmoke)await require("./scripts/verify-desktop-feedback.cjs")({window,app});
+  if(gameplayFps)await require("./scripts/gameplay-fps.cjs")({window,testOutput,app});
+  else if(feedbackSmoke)await require("./scripts/verify-desktop-feedback.cjs")({window,app});
   else if(nothingSmoke)
     await require('./scripts/verify-nothing-game.cjs')({window,testOutput,app,focusOnly:nothingFocusSmoke});
   else if(qaRemediationSmoke)

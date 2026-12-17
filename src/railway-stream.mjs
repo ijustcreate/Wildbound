@@ -27,7 +27,12 @@ export function railwayRegionInterior(cx,cy){
  return {left:cx*1600+220,top:cy*1600+220,right:(cx+1)*1600-221,bottom:(cy+1)*1600-221};
 }
 
-function disableRailwayStream(t){
+function disableRailwayStream(t,reason,now=performance.now()){
+ const s=t.terrainStream;
+ // Preserve a small postmortem even after the worker and its images are gone.
+ t.streamStop={reason,job:s?.active??null,elapsedMs:s?.activeAt==null?null:Math.round(now-s.activeAt),
+  startupMs:s?.startupAt==null?null:Math.round(now-s.startupAt),replied:!!s?.hasWorkerReply,
+  queued:s?.queue.size??0,ready:s?.ready.size??0};
  stopRailwayStream(t);
  t.streamDisabled=true;
 }
@@ -37,18 +42,23 @@ export function railwayStream(t){
  const previous=t.terrainStream;
  if(previous?.design===t.design){
   if(!previous.failed)return previous;
-  disableRailwayStream(t);return null;
+  disableRailwayStream(t,'worker-error');return null;
  }
  if(previous)stopRailwayStream(t);
  let worker;
  try{worker=new Worker(new URL('./railway-stream-worker.mjs',import.meta.url),{type:'module'});}
- catch(error){console.warn('Railway terrain worker unavailable:',error.message);disableRailwayStream(t);return null;}
+ catch(error){console.warn('Railway terrain worker unavailable:',error.message);disableRailwayStream(t,'unavailable');return null;}
+ delete t.streamStop;
  const s={design:t.design,queue:new Map(),ready:new Map(),busy:false,errors:[],serial:0,readyBytes:0,pinned:new Set(),baseline:new Set(),baseGrass:new Map(),generation:0};
  s.worker=worker;
+ // One worker, one painter at a time. Let it continue a short run of
+ // visible props while the main thread is busy drawing the current frame.
+ const following=[];
  s.request=(kind,key,args={},priority=0)=>{
   if(s.ready.has(key)){
    const value=s.ready.get(key);
-   s.ready.delete(key);s.ready.set(key,value);
+   // Forecasting a tile is not evidence that either camera used it.
+   if(!args.prefetch){s.ready.delete(key);s.ready.set(key,value);}
    return value;
   }
   const previous=s.queue.get(key);
@@ -56,7 +66,7 @@ export function railwayStream(t){
    previous.priority=Math.max(priority,previous.priority);
    previous.seen=performance.now();
    if(!args.prefetch&&previous.args.prefetch)previous.args.prefetch=false;
-  }else if(s.active!==key){
+  }else if(s.active!==key&&!following.includes(key)){
    if(args.family)for(const [id,job] of s.queue)if(job.args.family===args.family)s.queue.delete(id);
    s.queue.set(key,{kind,key,args,priority,serial:s.serial++,seen:performance.now()});
   }
@@ -72,14 +82,31 @@ export function railwayStream(t){
    if(!next||job.priority>next.priority||job.priority===next.priority&&job.serial<next.serial)next=job;
   }
   if(!next)return;
-  s.queue.delete(next.key);s.active=next.key;s.activeAt=now;s.busy=true;worker.postMessage(next);
+  s.queue.delete(next.key);s.active=next.key;s.activeAt=now;s.busy=true;
+  const visible=job=>job.kind==='prop'&&job.priority===170&&!job.args.family&&!job.args.prefetch;
+  if(!visible(next)||s.singlePropDispatch)return worker.postMessage(next);
+  // Cap both latency for newly arriving terrain and transient bitmap
+  // storage. Keep Map insertion order for equal-priority promoted jobs.
+  let pixels=next.args.size*next.args.height;
+  const jobs=[next];
+  for(const job of s.queue.values()){
+   if(job.priority!==next.priority)continue;
+   if(!visible(job))break;
+   pixels+=job.args.size*job.args.height;
+   if(!(pixels<=512*1024))break;
+   jobs.push(job);following.push(job.key);s.queue.delete(job.key);
+   if(jobs.length===6)break;
+  }
+  worker.postMessage(jobs.length>1?{kind:'props',jobs}:next);
  };
  worker.onmessage=({data})=>{
-  s.hasWorkerReply=true;s.busy=false;s.active=null;
+  s.hasWorkerReply=true;s.busy=false;
   if(data.error){
    s.errors.push(data.error);console.error('Railway terrain worker:',data.error);s.failed=true;
    return;
   }
+  s.active=following.shift()??null;
+  if(s.active!==null){s.busy=true;s.activeAt=performance.now();}
   for(const item of data.baseGrass||[]){
    s.baseGrass.delete(item.key);s.baseGrass.set(item.key,item.data);
    if(s.baseGrass.size>256)s.baseGrass.delete(s.baseGrass.keys().next().value);
@@ -133,7 +160,7 @@ export function railwayStarting(t,groundReady,now=performance.now()){
  stream.startupAt??=now;
  if(stream.failed||now-stream.startupAt>JOB_TIMEOUT){
   // The synchronous renderer can supply the same terrain and collision data.
-  disableRailwayStream(t);return false;
+  disableRailwayStream(t,stream.failed?'worker-error':'startup-timeout',now);return false;
  }
  const collisionReady=[...(stream.views?.values()||[])].every(plan=>
   [...(plan.startupRegions||[])].every(key=>stream.ready.has(key)));
@@ -144,9 +171,17 @@ export function railwayStarting(t,groundReady,now=performance.now()){
 }
 function regionRequest(t,s,x,y,priority,wanted){
  const cx=Math.floor(x/1600),cy=Math.floor(y/1600),room=t.design.activeRoom||null;
- const key=`region:${room||'surface'}:${cx}:${cy}`;
+ // Adjacent ray samples usually hit the same cell. Remember the key only.
+ // A room transition, removal or new worker must still check actual readiness.
+ let last=s.lastRegion;
+ if(!last||last.cx!==cx||last.cy!==cy||last.room!==room){
+  last=s.lastRegion={cx,cy,room,key:`region:${room||'surface'}:${cx}:${cy}`};
+ }
+ const key=last.key;
  if(wanted)wanted.add(key);
- s.request('region',key,{cx,cy,room,prefetch:!!wanted},priority);
+ // A completed region is a zero-byte flag, never a candidate for eviction.
+ // Image entries and pending requests still use the normal LRU and priorities.
+ if(s.ready.get(key)!==true)s.request('region',key,{cx,cy,room,prefetch:!!wanted},priority);
  return key;
 }
 export function streamRegion(t,x,y,priority=10){
@@ -202,7 +237,7 @@ export function prepareRailwayView(t,bounds,players=[],viewId='shared'){
  // Local collision can make The Wild Lands playable while the new Worker is
  // still loading its own module graph. Regular jobs keep the shorter deadline.
  const timeout=t.design.wildLands&&!t.preparing&&!s.hasWorkerReply?COLD_WORKER_TIMEOUT:JOB_TIMEOUT;
- if(s.busy&&now-s.activeAt>timeout){disableRailwayStream(t);return;}
+ if(s.busy&&now-s.activeAt>timeout){disableRailwayStream(t,timeout===COLD_WORKER_TIMEOUT?'cold-timeout':'job-timeout',now);return;}
  const room=t.design.activeRoom||null;
  if(room!==s.viewRoom){
   s.viewRoom=room;s.views.clear();s.pinned.clear();
@@ -243,6 +278,7 @@ export function prepareRailwayView(t,bounds,players=[],viewId='shared'){
     if(!isFar&&!room){
      const waterKey=`water:surface:${x}:${y}`;
      wanted.add(waterKey);
+     if(visible)plan.pinned.add(waterKey);
      s.request('water',waterKey,{x,y,room:null,prefetch:true},visible&&visiblePriority>priority?175:95);
     }
    }

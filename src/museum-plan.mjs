@@ -9,7 +9,7 @@ const search=(id,label,x,y,dx,dy)=>site(id,label,x,y,{pet:{dx,dy}});
 const zones={
  [GALLERY]:{
   title:'01   Grand gallery',labels:[[435,280,'Grand gallery'],[208,232,'Antiquities'],[622,227,'East wing'],[421,475,'Lobby']],
-  sites:[stairs('outside','West door · Courtyard',89,324,COURT,'inside'),stairs('up','East stairs · Level 2',779,315,ARCHIVE,'down'),plan(361,407)],
+  sites:[stairs('outside','West door · Courtyard',89,324,COURT,'inside'),stairs('up','East stairs · Level 2',779,315,ARCHIVE,'down'),plan(300,419)],
  },
  [COURT]:{
   title:'01   Sculpture court',labels:[[220,274,'Rose walk'],[445,202,'Portico'],[647,268,'Coach yard'],[431,425,'South lawn']],

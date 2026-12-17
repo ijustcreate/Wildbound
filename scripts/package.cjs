@@ -14,6 +14,8 @@ async function buildDesktop() {
   const sourceCommit = git('rev-parse', 'HEAD');
   const sourceDirty = Boolean(git('status', '--porcelain'));
   const preview = process.argv.includes('--preview');
+  const prepareStock=process.argv.includes('--prepare-stock-rig');
+  const bundleTerrain=process.argv.includes('--bundle-terrain')&&require('./project/bundle-terrain.cjs');
   const version = reserveBuildVersion(root, sourceVersion);
   const release = desktopRelease(version,selectedBuildIcon(root));
   const packages = await packager({
@@ -33,6 +35,7 @@ async function buildDesktop() {
     prune: false,
     afterCopy: [({ buildPath }) => require('./copy-runtime-dependencies.cjs')(root, buildPath)],
     ignore: [
+      /^\/atlas\/review(?:\/|$)/,
       /^\/feedback\/node_modules/,
       /^\/\.migration-backups(?:\/|$)/,
       /^\/node_modules/,
@@ -69,10 +72,27 @@ async function buildDesktop() {
     sourceDirty: sourceDirty || Boolean(git('status', '--porcelain')),
     builtAt: new Date().toISOString(),
     preview,
+    ...(prepareStock&&{preparedStockRig:true}),
+    ...(bundleTerrain&&{terrainBundle:true}),
     shortcutIcon: release.icon,
     ...(release.name && { releaseName: release.name, shortcutName: release.shortcutName }),
   };
   for (const packageDir of packages) {
+    if(prepareStock){
+      const app=path.join(packageDir,'resources','app');
+      await require('./project/prepare-stock-rig.cjs').prepareStockRig(app);
+    }
+    if(bundleTerrain){
+      // Package the staged files, never a newer version of the working tree.
+      // Keep the unbundled worker available for the paired integrity check.
+      const app=path.join(packageDir,'resources','app');
+      const stream=path.join(app,'src','railway-stream.mjs');
+      const original=fs.readFileSync(stream,'utf8');
+      const bundled=original.replace("new URL('./railway-stream-worker.mjs',","new URL('./prepared-terrain/worker.mjs',");
+      if(original===bundled)throw Error('Cannot locate the terrain worker entry point.');
+      await bundleTerrain(app,path.join(app,'src','prepared-terrain','worker.mjs'),true);
+      fs.writeFileSync(stream,bundled);
+    }
     const runtimePackage=path.join(packageDir,'resources','app','package.json');
     const runtimeMetadata=JSON.parse(fs.readFileSync(runtimePackage,'utf8'));
     fs.writeFileSync(runtimePackage,JSON.stringify({...runtimeMetadata,version},null,2)+'\n');

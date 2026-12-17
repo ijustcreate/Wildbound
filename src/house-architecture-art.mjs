@@ -66,7 +66,7 @@ function crackedOffsets(asset, horizontal) {
  if (!asset.sectionDamage) return [];
  const columns = Math.ceil(asset.w / WALL_SECTION_SIZE), length = horizontal ? asset.w : asset.h;
  return Object.entries(asset.sectionDamage).flatMap(([index, record]) => {
-  if (record.broken || record.damage < 40) return [];
+  if (record.broken || record.damage < (asset.kind==='fence'&&asset.courtKey?20:40)) return [];
   const indexAlong = horizontal ? index % columns : Math.floor(index / columns);
   return [Math.min(length - 4, (indexAlong + .5) * WALL_SECTION_SIZE)];
  });

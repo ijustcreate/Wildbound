@@ -45,13 +45,21 @@ function materialAt(x,y,edge,path){
   const width=26+10*relief+8*texture+6*ragged;
   const lip=55-Math.max(0,y-2198)*1.18;
   if(y>=2159&&y<2231&&Math.abs(x-17840)<lip+8*(texture-.5)&&approach<width+10)return landing;
-  warmApproach=approach<52&&x>16890+(1-texture)*115;
+  // Scatter patches of compacted earth through the last stretch of cobbles.
+  const warmth=unit((x-16875+36*(texture-.5)+24*(ragged-.5))/198);
+  warmApproach=approach<52&&hash((x>>2)+71,y>>2)<warmth;
   if(warmApproach&&approach<width)return dirt;
   if(warmApproach&&approach<width+3+5*ragged)return shoulder;
  }
  if(!warmApproach&&path<36+8*Math.sin(x*.058-y*.074)&&edge>27)return null;
  const envelope=((x-17740)/1085)**2+((y-1705)/1000)**2;
- if(envelope>.94+.19*relief+.11*texture)return null;
+ const margin=.94+.19*relief+.11*texture-envelope;
+ if(x<16950&&y>1500&&y<2530){
+  // Break up the west face with slate outcrops before the meadow takes over.
+  const weight=unit((16950-x)/155)*unit((y-1500)/175)*unit((2530-y)/175);
+  const outcrop=(noise(x,y,51)-.5)*.18+(noise(x,y,21)-.5)*.07;
+  if(margin<weight*(outcrop+.13*(hash(x>>2,(y>>2)+73)-.5)))return null;
+ }else if(margin<0)return null;
 
  // Gravel follows the coast in broad lobes, with slate exposed along the ridges.
  const northBank=unit((18300-x)/150)*unit((1460-y)/240);

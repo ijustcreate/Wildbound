@@ -1,4 +1,4 @@
-import {roads,trails,drives,pads,walks,trace} from './maple-ground.mjs';
+import {roads,trails,drives,pads,walks,trace,courtMeadowAt} from './maple-ground.mjs';
 import {drawPixelChatText,pixelChatTextWidth} from './pixel-chat-font.mjs';
 import {square,crossings,squareProps} from './maple-court-square.mjs';
 import {drawMarket} from './maple-court-market.mjs';
@@ -184,6 +184,8 @@ function drawTerrain(c){
     // Cluster brush on the same noise field as the lawn and keep a clear verge.
     if((seed>>>23)===8&&u>9&&u<im.width-10&&v>9&&v<im.height-10&&
        pixels[i+4*9]===135&&pixels[i+4*im.width*9]===135){
+     // Both the meadow and its sun shadows use this same cached plant list.
+     if(!courtMeadowAt(court.left+u*2,court.top+v*2))continue;
      const kind=seed%9===0?'forest_woodland_daisy':tone<.42&&seed%6===1?'forest_round_shrub_dwarf':
       seed%41===0?'forest_porcini_pair':seed%7===0?'forest_meadow_tuft':'short_grass';
      plants.push({x:court.left+u*2,y:court.top+v*2,rootY:court.top+v*2,kind,size:kind==='short_grass'?30:42,tuftSeed:seed});
@@ -244,10 +246,11 @@ function drawParkChess(c,objects){
   }
  }});
 }
-export function drawCourt(c,bounds,objects,mini=false,g={time:0,players:[]},animator){
+export function drawCourt(c,bounds,objects,mini=false,g={time:0,players:[]},animator,blades){
  drawTerrain(c);
  if(!mini){
-  meadow(c,bounds,g);
+  if(!blades?.(grassAt))meadow(c,bounds,g);
+  else for(const plant of plants)if(plant.kind!=='short_grass'&&plant.x>bounds.left-40&&plant.x<bounds.right+40&&plant.y>bounds.top-40&&plant.y<bounds.bottom+40)drawForestAsset(c,plant,g.time,g);
   for(const v of g.trainTest?.finalGame?.courtCars||[])objects.push({depth:v.y,courtPaint:pen=>drawHouseCar(pen,v,g)});
  }
  if(!mini)drawWoodlandRim(c,bounds,g,objects,ground);
@@ -302,4 +305,23 @@ export function paintCourtMap(c,g,left,top,width,height){
 
 export function shadeCourt(c,bounds,g){
  courtShadows(c,bounds,g,grove,flowers,plants,grassAt);
+}
+
+// Fade the continued road artwork at the same four limits used by offCourt.
+export function drawCourtEdge(c,bounds){
+ const {left,right,top,bottom}=court;
+ c.save();
+ for(const [x,y,angle,length,d] of [
+  [left,top,0,bottom-top,bounds.left-left],[right,bottom,Math.PI,bottom-top,right-bounds.right],
+  [right,top,Math.PI/2,right-left,bounds.top-top],[left,bottom,-Math.PI/2,right-left,bottom-bounds.bottom]]){
+  if(d>72)continue;
+  c.save();c.translate(x,y);c.rotate(angle);
+  const fog=c.createLinearGradient(-230,0,72,0);
+  fog.addColorStop(0,'#263749e8');fog.addColorStop(.62,'#526b7fa6');
+  fog.addColorStop(.76,'#cbdfdc85');fog.addColorStop(1,'#e1efed00');
+  c.fillStyle=fog;c.fillRect(-3000,-2000,3072,length+4000);
+  c.strokeStyle='#f4f4cecf';c.lineWidth=3;c.setLineDash([10,8]);
+  c.beginPath();c.moveTo(1,0);c.lineTo(1,length);c.stroke();c.restore();
+ }
+ c.restore();
 }

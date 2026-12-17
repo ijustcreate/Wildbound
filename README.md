@@ -78,6 +78,8 @@ For local browser play use `Play Wildbound Browser.cmd` on Windows or `node scri
 
 ## Development and publishing
 
+Start with the [project map](docs/PROJECT.md), [work checklist](docs/WILDBOUND-CHECKLIST.md) and [release archive](docs/releases/README.md). Run `npm run project` to find an area and its tests.
+
 ```powershell
 npm test
 node scripts/check-syntax.cjs

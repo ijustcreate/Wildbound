@@ -10,6 +10,7 @@ import {groundLight,paintActorContact,lootHover} from './ground-contact-art.mjs'
 import {drawDepartedHeroes} from './hardcore-characters.mjs';
 import {drawSlimeTrail} from './slime-motion.mjs';
 import {renderedEnemyActors} from './editor-render-visibility.mjs';
+import {presentedActor,underLoad} from './simulation-cadence.mjs';
 import {drawEnemyTelegraph} from './enemy-telegraphs.mjs';
 import {drawMoonwalkShards} from './wildbound-desktop-moonwalk.mjs';
 import {drawImperioWords} from './imperio.mjs';
@@ -84,7 +85,7 @@ import {drawPocketConsole,pocketConsoleSubject} from './holiday-console-prop.mjs
 import {WILD_FAUNA_KINDS} from './wild-fauna-data.mjs';
 import {clipRiverTile,drawDepthCorners} from './river-edges.mjs';
 import {drawSupplyChest} from './supply-chests.mjs';
-import {resizeGameSurface,WALK_ZOOM,PLAYER_RENDER_SIZE,creatureRenderSize,actorRenderSize,applyWorldCamera} from './render-settings.mjs';
+import {resizeGameSurface,WALK_ZOOM,PLAYER_RENDER_SIZE,creatureRenderSize,actorRenderSize,applyWorldCamera,followZoom} from './render-settings.mjs';
 import {drawMagicBolt} from "./magic-bolt-render.mjs";
 import {drawFriendshipHearts} from './friendship-hearts.mjs';
 import {drawJumanjiVines} from './jumanji-vines.mjs';
@@ -359,9 +360,11 @@ export class Renderer {
     drawImpGround(ctx,game);
     drawWildFaunaTells(ctx,game,p=>canSee(game,p)&&this.visible(p,w,h,90));
   }
-  drawCombatGround(game,w,h,{omitTelegraphs=false,paintWaterDonors}={}){const ctx=this.ctx;
-    this.waterInteractions ||= new WaterInteractionRenderer();
-    this.waterInteractions.draw(ctx,game,this,w,h,paintWaterDonors);
+  drawCombatGround(game,w,h,{omitTelegraphs=false,paintWaterDonors,skipReflections=false}={}){const ctx=this.ctx;
+    if(!skipReflections){
+      this.waterInteractions ||= new WaterInteractionRenderer();
+      this.waterInteractions.draw(ctx,game,this,w,h,paintWaterDonors);
+    }
     for(const actor of renderedEnemyActors(game))if(actor.kind==='slime'&&!actor.room&&actor.oozeTrail?.length){
       drawSlimeTrail(ctx,actor,game.time,p=>this.visible(p,w,h,18)&&(game.trainTest||canSee(game,p)));
     }
@@ -612,6 +615,7 @@ export class Renderer {
     if(!this.splitChild&&!sealCapture)this.minimapTravelTargets=[];
     if(!this.splitChild&&!sealCapture)beginHeadwearFrame(game);
     if(!this.splitChild&&!sealCapture&&this.drawMultiplayer(game,dt))return;
+    this.animator.beginCrowd(game,this);
     this.animator.twilightReality=twilightActorView(this,game);
     const fxHero=game.current||game.players?.[0];if(fxHero)setPixelFxPreviewActor(fxHero,game.time,PLAYER_RENDER_SIZE);
     if(game.trainTest){
@@ -625,7 +629,9 @@ export class Renderer {
     if(!sealCapture)warmWorldTravelArt(this,game);
     if(!sealCapture&&this.worldTravelArt)clearWorldTravelArt(this);
     if(game.phase==='sealing'&&!sealCapture){this.drawSeal(game,dt);return;}
-    const dynamicShadows=this.dynamicShadows&&game.liveEditView?.shadows!==false;
+    const dense=this.animator.crowdIds?.size>=40;
+    const reduceFx=dense&&underLoad(game);
+    const dynamicShadows=this.dynamicShadows&&game.liveEditView?.shadows!==false&&!dense;
     // Frozen travel/sealing frames must not scan scenery for local lights.
     this.animator.lighting=characterLightingFrame(game,null,{occluded:dynamicShadows});
     this.worldLights ||= new WorldLightRenderer();
@@ -636,7 +642,7 @@ export class Renderer {
     this.actorPoseCache ||= new ActorPoseCache();
     const cacheWorld=game.seed+':'+game.generatedEnvironment;
     if(this.cacheWorld!==cacheWorld){this.decorationCache=new DecorationCache();this.actorPoseCache=new ActorPoseCache();this.worldLights=new WorldLightRenderer();this.cacheWorld=cacheWorld;}
-    beginParticleFrame(this.ctx,{budget:this.lod===2?128:this.lod===1?256:384,quality:this.lod===2?.3:this.lod===1?.6:1});
+    beginParticleFrame(this.ctx,{budget:reduceFx||this.lod===2?128:this.lod===1?256:384,quality:reduceFx||this.lod===2?.3:this.lod===1?.6:1});
     const { w, h } = this.resize(),
       ctx = this.ctx;
     this.age += dt;
@@ -664,9 +670,13 @@ export class Renderer {
       Object.assign(this.camera, target);
     snapPortalCamera(this,game,target);
     const k = 1 - Math.exp(-dt * (this.cameraOverride?(this.cameraFollowSpeed??3):3));
-    if(game.players.some(p=>!p.room))for (const v of ["x", "y", "zoom"])
-      this.camera[v] += (target[v] - this.camera[v]) * k;
+    if(game.players.some(p=>!p.room)){
+      this.camera.x+=(target.x-this.camera.x)*k;
+      this.camera.y+=(target.y-this.camera.y)*k;
+      this.camera.zoom=followZoom(this.camera.zoom,target.zoom,k);
+    }
     if(this.cameraOverride)this.camera.zoom=Math.max(Math.min(cameraSettings().minZoom,target.zoom),this.camera.zoom);
+    if(this.hordeCamera)Object.assign(this.camera,this.hordeCamera);
     focusBoss(this,game);
     ctx.fillStyle = "#10271f";
     ctx.fillRect(0, 0, w, h);
@@ -705,7 +715,7 @@ export class Renderer {
     if(overlook)drawOverlookClippings(ctx,game.effects,overlookVisible);
     drawWorldGrid(ctx,this.camera,w,h);
     this.grassField ||= new GrassFieldRenderer();
-    this.shaderGrass=this.grassField.draw(ctx,game,this.camera,w,h,false,this.canvas);
+    this.shaderGrass=!reduceFx&&this.grassField.draw(ctx,game,this.camera,w,h,false,this.canvas);
     if(!this.shaderGrass)drawShadowGrassFallback(ctx,game,this.camera,w,h);
     drawForestGround(ctx,game,p=>this.visible(p,w,h,160)&&(!this.lod||Math.abs(Math.floor(p.x+p.y))%(this.lod===1?2:4)===0),{dynamicShadows,shaderGrass:this.shaderGrass});
     drawShadowGroundFog(ctx,game,bridgeBounds,'base');
@@ -831,7 +841,8 @@ export class Renderer {
     for (const p of game.players) if (!sealCapture) {
       if (!p.vehicleId&&!p.controlledFollowerId&&!p.room&&this.visible({x:p.x,y:p.y-(p.jumpHeight||0)-(p.groundHeight||0)},w,h,120)) {
         const chair=activeHouseSeat(game,p);
-        actors.push({...campLogActor(game,p),isPlayer:true,houseSeat:chair,hidePlayerMarker:!!p.bedRest,
+        const pose=campLogActor(game,p);
+        actors.push({...(!chair&&pose===p?presentedActor(game,p):pose),isPlayer:true,houseSeat:chair,hidePlayerMarker:!!p.bedRest,
           drawDepth:campLogDepth(game,p)??(chair?houseSeatDepth(chair):carActorDepth(game.house?.vehicles,p,terrainActorDepth(game,p,boardActorDepth(game,p))))});
       }
       else{
@@ -861,7 +872,7 @@ export class Renderer {
         for(const part of anacondaRenderParts(e))if(canSee(game,part)&&this.visible(part,w,h,60))actors.push(part);
       }else if (canSee(game, e) && this.visible(e, w, h, 180)) {
         const actor = e;
-        const shown=controlledPresentation(actor);
+        const shown=controlledPresentation(presentedActor(game,actor));
         actors.push({
           ...shown,
           drawDepth: terrainActorDepth(game,actor,boardActorDepth(game,actor,actor.y + (rigSubject(e.kind)||WILD_FAUNA_KINDS.includes(e.kind) ? 0 : 14))),
@@ -989,7 +1000,7 @@ export class Renderer {
         drawElephantGround(ctx,a,game.time,size,{...contact,alpha:contact.alpha*snowShadow},dynamicShadows?runtimeSun(game).azimuth:undefined,game.liveEditView?.shadows!==false);
       }else if(game.liveEditView?.shadows!==false&&!a.carriedBy&&!a.bedRest){
         const alpha=a.swimming||floating?0:contact.alpha*snowShadow*corpseOpacity(cleanupProgress)*(1-Math.min(1,(a.sink||0)/48));
-        if(alpha>0&&player&&!groundLight(a)){
+        if(alpha>0&&player&&!dense&&!groundLight(a)){
           this.animator.drawPlayerShadow(ctx,a,game.time,size,{...contact,alpha},dynamicShadows?runtimeSun(game).azimuth:undefined);
         }else if(alpha>0)paintActorContact(ctx,contact,groundLight(a),alpha/contact.alpha);
       }
@@ -1119,7 +1130,8 @@ export class Renderer {
       } else if(player&&a.bedRest){
         drawBedSleeper(ctx,a,game.time,this.animator);
       } else {
-        const paint=actor=>this.actorPoseCache.draw(ctx,actor,this.lod,game.time,size,
+        // Crowd poses are already cached on their unlit rig surfaces.
+        const paint=actor=>this.actorPoseCache.draw(ctx,actor,this.animator.crowdIds?.has(actor.id)?0:this.lod,game.time,size,
           (c,pose,time)=>this.animator.draw(c,pose,time,size));
         if(a.sink)paint({...a,y:a.y+a.sink});
         else drawWaterActor(ctx,game,a,size,paint,{footOffset:rigged?0:14});

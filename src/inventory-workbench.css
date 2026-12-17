@@ -270,39 +270,64 @@
 .hero-panel[data-environment="swamp"] .inventory-character,
 .hero-panel[data-environment="caverns"] .inventory-character,
 .hero-panel[data-environment="shadow"] .inventory-character { background-repeat:no-repeat!important; image-rendering:pixelated; }
-.hero-panel .wizard-card-popover {
+
+#hero-overlays .hero-panel .wizard-card-popover {
   position:absolute; z-index:12; inset:50% auto auto 50%; transform:translate(-50%,-50%);
-  display:grid; justify-items:center; gap:8px; width:min(280px,calc(100% - 18px));
-  max-height:calc(100% - 18px); overflow:auto; box-sizing:border-box; padding:11px 13px;
-  border:2px solid #aa8d65; border-radius:6px; background:#252135; color:#f1e4c5;
-  box-shadow:0 12px 30px #0d1015b8; text-shadow:none;
+  display:grid; grid-template-columns:minmax(0,1fr); gap:6px; width:min(516px,calc(100% - 12px));
+  max-height:calc(100% - 12px); overflow:auto; box-sizing:border-box; padding:11px;
+  border:3px double #d8ae69; border-radius:10px; background:linear-gradient(145deg,#332945,#181728 72%);
+  color:#fff2d6; box-shadow:0 12px 30px #090813ce,inset 0 0 0 4px #181526; text-shadow:none;
+  container-type:inline-size; font:13px/1.35 system-ui;
 }
-.wizard-card-popover header, .wizard-card-navigation {
-  display:flex; align-items:center; justify-content:space-between; width:100%; gap:8px;
+.wizard-card-popover header,.wizard-card-navigation {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
 }
-.wizard-card-popover header strong {font:700 15px/1.2 Georgia,serif;}
-.wizard-card-popover .wizard-card-progress {color:#e0c893; font:12px/1.2 system-ui;}
-.wizard-card-portrait, .wizard-card-placeholder {
-  display:block; width:auto; height:clamp(83px,30vh,148px); max-width:100%; image-rendering:pixelated;
+.wizard-card-popover header strong {font:700 19px/1.15 Georgia,serif;color:#ffe4ae;}
+.wizard-card-popover .wizard-card-progress {color:#ebcb93;font:12px/1.2 system-ui;text-align:center;}
+.wizard-page {grid-row:2;display:grid;grid-template-columns:36% 1fr;align-items:center;gap:14px;
+  padding:10px;background:#14142699;border:1px solid #634f61;border-radius:6px;}
+.wizard-frame {position:relative;}
+.wizard-frame .wizard-card-portrait,.wizard-card-placeholder {
+  display:block;width:100%;height:auto;aspect-ratio:132/148;image-rendering:pixelated;
 }
 .wizard-card-placeholder {
-  display:grid; place-items:center; box-sizing:border-box; aspect-ratio:132/148;
-  border:3px double #9c8567; background:#312b42; box-shadow:inset 0 0 0 7px #211d31;
-  color:#d6ba83; font:700 3rem/1 Georgia,serif;
+  display:grid;place-items:center;box-sizing:border-box;border:4px double #bd996b;
+  background:repeating-linear-gradient(45deg,#302841 0 6px,#372e49 6px 8px);
+  box-shadow:inset 0 0 0 6px #211d31;color:#f8d598;font:700 3rem/1 Georgia,serif;
 }
-.wizard-card-copy {text-align:center; max-width:100%;}
-.wizard-card-copy h3 {margin:0 0 3px; font:700 17px/1.15 Georgia,serif; color:#ffe4ab;}
-.wizard-card-copy p {margin:0; font:12px/1.35 system-ui;}
-.wizard-card-navigation span {font:12px/1.2 system-ui; color:#e0c893;}
-.hero-panel .wizard-card-popover button {
-  margin:0; min-height:28px; min-width:33px; padding:0 7px; border:1px solid #92794f; border-radius:3px;
-  background:#40364f; color:#f6e4bd; font:700 17px/1 system-ui; text-shadow:none;
+.wizard-speech:not(:empty) {position:absolute;left:2%;right:2%;top:-6px;padding:6px;border-radius:8px;
+  background:#fff1ce;color:#261c32;box-shadow:0 2px 0 #191226;font:600 12px/1.2 system-ui;text-align:center;}
+.wizard-speech:not(:empty)::after {content:'';position:absolute;top:100%;left:30%;border:7px solid transparent;border-top-color:#fff1ce;}
+.wizard-card-copy .wizard-role {color:#8be2d9;font:700 10px/1.2 system-ui;text-transform:uppercase;letter-spacing:1.6px;}
+.wizard-card-copy h3 {margin:3px 0 6px;font:700 22px/1.06 Georgia,serif;color:#ffe4ab;}
+.wizard-card-copy p {margin:0;font:13px/1.36 system-ui;color:#ede5e7;}
+.wizard-gear canvas {width:24px;height:24px;image-rendering:pixelated;}
+.wizard-gear {display:flex;align-items:center;gap:4px;color:#ffce89;font-size:12px;}
+.wizard-stats {display:grid;gap:3px;margin-top:10px;}
+.wizard-stats div {display:grid;grid-template-columns:44px 1fr 19px;gap:6px;align-items:center;font:600 12px/1.2 system-ui;color:#edca80;}
+.wizard-stats div:nth-child(2){color:#77dbd0;}
+.wizard-stats div:last-child{color:#eaa2c6;}
+.wizard-stats i {height:8px;background:linear-gradient(to right,currentColor var(--rating),#433c54 var(--rating));
+  mask:repeating-linear-gradient(to right,black 0 calc(10% - 2px),transparent calc(10% - 2px) 10%);}
+.wizard-card-navigation span {font:600 13px/1 system-ui;color:#ebcb93;}
+#hero-overlays .hero-panel .wizard-card-popover button {
+  margin:0;min-height:30px;min-width:34px;padding:0 10px!important;border:1px solid #92794f!important;border-radius:4px;
+  background:#40364f!important;color:#f6e4bd!important;font:700 18px/1 system-ui;text-shadow:none!important;box-shadow:none!important;
 }
-.wizard-card-slots {display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); width:100%; gap:4px;}
+.wizard-card-slots {display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;}
 #hero-overlays .hero-panel .wizard-card-popover button.wizard-card-slot {
-  display:grid; place-items:center; min-width:0; min-height:24px; padding:0!important;
-  border-radius:2px; font:700 11px/1 system-ui;
-  white-space:nowrap; overflow-wrap:normal; word-break:normal;
+  display:grid;place-items:center;min-width:0;min-height:24px;padding:0!important;font:700 12px/1 system-ui;
+  white-space:nowrap;overflow-wrap:normal;word-break:normal;background:#e3be80!important;color:#362337!important;
 }
-.hero-panel .wizard-card-popover button.wizard-card-slot.is-missing {background:#2c263b;color:#c7b898;border-color:#62556a;}
-.hero-panel .wizard-card-popover button.wizard-card-slot[aria-current="true"] {outline:2px solid #e5c689;outline-offset:-2px;}
+#hero-overlays .hero-panel .wizard-card-popover button.is-missing {background:#29253b!important;color:#a699b0!important;border-color:#504760!important;}
+#hero-overlays .hero-panel .wizard-card-popover button[aria-current="true"] {background:#86ded2!important;color:#142a31!important;outline:1px solid #b5fff3;}
+#hero-overlays .hero-panel .wizard-card-popover button:is(:hover,:focus-visible){outline:2px solid #fff1bf;}
+@container (max-width:380px){
+ .wizard-card-popover header strong {font-size:15px;}
+ .wizard-gear {font-size:10px;}
+ .wizard-page {min-height:158px;gap:8px;padding:6px;}
+ .wizard-card-copy h3 {font-size:17px;}
+ .wizard-card-copy p,.wizard-speech:not(:empty) {font-size:11px;}
+ .wizard-stats div {grid-template-columns:36px 1fr 14px;font-size:10px;}
+ .wizard-card-slots {gap:3px;}
+}

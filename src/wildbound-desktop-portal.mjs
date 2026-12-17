@@ -278,7 +278,18 @@ export function dropNothingDesktopItem(game, player, type, metadata = {}) {
 }
 
 function runtimeFrame(game) {
-  if (!gameFrames.has(game)) gameFrames.set(game, { items: [], views: [], surfaceViews: [], breaches: [], overlaySent: false, trees: new Map() });
+  if (!gameFrames.has(game)) gameFrames.set(game, {
+    items: [], views: [], projections: [], breaches: [], overlaySent: false, trees: new Map(),protectedRects:[],
+    get surfaceViews(){
+      // A new rift or a teleport can need a projection between draws.
+      const renderer=this.deferredRenderer;
+      if(renderer){
+        this.projections=paneProjections(game,renderer,renderer.canvas.getBoundingClientRect());
+        this.deferredRenderer=null;
+      }
+      return this.projections;
+    }
+  });
   return gameFrames.get(game);
 }
 
@@ -344,6 +355,14 @@ function actorFrame(player, time, content, views, game, animator) {
     platformId:dragging?null:state.platformId||state.launchPlatformId,landingAge:time-state.landedAt,stamp,occluded,anchorX,anchorY};
 }
 
+// Include the wallpaper prefetch radius and the entire cutout even for
+// very wide, zoomed-out panes. Test every pane before skipping layout.
+function nearLake({camera,w,h}){
+  if(!(camera?.zoom>0&&w>0&&h>0))return true;
+  return Math.abs(camera.x-NOTHING_PORTAL.x)<=Math.max(900,w/(2*camera.zoom)+160)
+    && Math.abs(camera.y-NOTHING_PORTAL.y)<=Math.max(700,h/(2*camera.zoom)+100);
+}
+
 export function syncNothingDesktopFrame(game, renderer, visible, drawItem) {
   if (!initialized) {
     initialized = true;
@@ -355,6 +374,18 @@ export function syncNothingDesktopFrame(game, renderer, visible, drawItem) {
   const active = visible && renderer?.viewport && game?.trainTest?.design.wildLands && game.phase === 'play';
   const below = active ? expeditionPlayers(game).filter(player => player.nothingDesktop?.mode === 'below') : [];
   if (!geometry?.supported && !below.length) return;
+  const frame = game ? runtimeFrame(game) : null;
+  if(active&&game===activeGame&&!frame.overlaySent&&!frame.breaches.length&&!frame.items.length&&
+     !game.trainTest.desktopRips?.length&&!expeditionPlayers(game).some(player=>player.nothingDesktop)&&
+     !(renderer.splitViews?.length?renderer.splitViews.some(nearLake):nearLake({...renderer.viewport,camera:renderer.camera}))){
+    // Reading layout after the HUD wrote to the DOM can synchronously
+    // flush a whole page. Keep the projection available on demand.
+    frame.deferredRenderer=renderer;
+    frame.views.length=0;
+    frame.projections.length=0;
+    if(frame.protectedRects.length)frame.protectedRects=[];
+    return;
+  }
   const canvas = active ? renderer.canvas.getBoundingClientRect() : null;
   const views = canvas ? paneProjections(game, renderer, canvas) : [];
   for (const view of views) {
@@ -368,11 +399,10 @@ export function syncNothingDesktopFrame(game, renderer, visible, drawItem) {
     activeGame = game;
     nativePlatform.overlay({ actors: [], items: [], shots:[],impacts:[] });
   }
-  const frame = game ? runtimeFrame(game) : null;
   const time = NOW();
   const alive = active ? expeditionPlayers(game).filter(player => player.nothingDesktop && player.nothingDesktop.mode !== 'below' && !expeditionReality(game, player)) : [];
   if (frame) {
-    frame.views=views.filter(view=>view.visible);frame.surfaceViews=views;
+    frame.views=views.filter(view=>view.visible);frame.projections=views;frame.deferredRenderer=null;
     frame.breaches=frame.breaches.filter(breach=>{
       if(!breach.open)return time-breach.touchedAt<8;
       if(alive.some(player=>player.id===breach.owner))return true;

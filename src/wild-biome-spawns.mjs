@@ -16,6 +16,7 @@ import {PIRATE_SHIP_BERTH} from './pirate-ship.mjs';
 import {wildLandsPathAt} from './wild-lands-geography.mjs';
 import {initializeImp} from './imps.mjs';
 import {initializeZombie} from './zombies.mjs';
+import {zombieRole,equipBellkeeper} from './zombie-roles.mjs';
 import {tideglassIntersects,tideglassSafePoint} from './tideglass-layout.mjs';
 import {stopCrabPincer} from './crab-pincer.mjs';
 import {wildHomesteadAt,wildHomesteadBackyardAt} from './wild-homestead-layout.mjs';
@@ -118,6 +119,9 @@ function groupPlan(d,cx,cy,key){
  }
  const members=wolves?[]:kinds.map((kind,index)=>{
   const occasional = biome === 'swamp' && kind === 'water_elemental';
+  // A sleeping zombie keeps its role even if it wakes with a different actor ID.
+  if(kind==='zombie')return {kind,key:`${key}:${index}`,positions:positionsFor(index),newArrival:true,
+    zombieVariant:zombieRole(Math.floor(roll(231+index)*3),roll(237+index),biome==='graveyard'&&index===0)};
   return {kind,key:`${key}:${index}`,positions:positionsFor(index),newArrival:!occasional||roll(181)<1/3};
  });
  const slime=slimeHabitats[biome]&&{kind:'slime',key:`${key}:slime`,positions:positionsFor(11),newArrival:roll(195)<.47,
@@ -155,7 +159,10 @@ function spawn(g,plan,member,point,record,healthScale=1){
   enemy.animationAction='idle';
  }
  if(kind==='imp')initializeImp(enemy);
- if(kind==='zombie')initializeZombie(enemy,enemy.id);
+ if(kind==='zombie'){
+  enemy.zombieVariant=member.zombieVariant;
+  initializeZombie(enemy,enemy.id,member.zombieVariant?1:g.random());
+ }
  if(kind==='slime'){enemy.slimeBiome=member.slimeBiome;enemy.slimeVariant=member.slimeVariant;}
  g.configureCreature(enemy,false);
  if(enemy.faction!=='enemy')return null;
@@ -168,6 +175,7 @@ function spawn(g,plan,member,point,record,healthScale=1){
   if(member.alpha){enemy.alpha=true;enemy.wildAlphaWolf=true;enemy.name='Alpha Wolf';}
  }
  if(healthScale!==1)enemy.hp=enemy.maxHp=Math.round(stats.hp*healthScale);
+ if(kind==='zombie')equipBellkeeper(enemy);
  if(Number.isFinite(record?.hp))enemy.hp=Math.min(enemy.hp,Math.max(1,record.hp));
  if(kind==='anaconda')initializeAnaconda(enemy,g);
  g.enemies.push(enemy);
@@ -228,8 +236,8 @@ function wakeMerlockCamps(g,t,anchors,live,active){
  }
 }
 
-export function spawnBoardCardActor(g,kind,point,group,index){
- const enemy=spawn(g,{key:group,biome:wildLandsGround(g.trainTest.design,point.x,point.y)},{kind,key:group+'-'+index},point);
+export function spawnBoardCardActor(g,kind,point,group,index,zombieVariant){
+ const enemy=spawn(g,{key:group,biome:wildLandsGround(g.trainTest.design,point.x,point.y)},{kind,key:group+'-'+index,zombieVariant},point);
  if(!enemy)return null;
  delete enemy.wildSpawnKey;
  if(kind==='shore_goblin'){enemy.shoreRole=['melee','spear','healer'][index%3];enemy.shoreColor=index%3;}

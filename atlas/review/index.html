@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>Wild Lands · Environment review</title>
+  <link rel="stylesheet" href="style.css" />
+  <header>
+    <div class="brand">
+      <span>✦</span> WILDBOUND &nbsp; / &nbsp; FIELD REVIEW
+    </div>
+    <div>
+      <button id="request">Copy list</button>
+      <button id="export">↓ Export fix list</button>
+    </div>
+  </header>
+  <main>
+    <section class="intro">
+      <div>
+        <small
+          >WILD LANDS &nbsp; · &nbsp; ATLAS &nbsp; / &nbsp; FIELD NOTES</small
+        >
+        <h1>Environment review</h1>
+        <p>
+          <b>Fix this</b> sends a task to Codex. Repairs run in batches.
+        </p>
+        <p class="muted">
+          Compare the same spot in Ready for test. Mark verified to move a repair to Done.
+        </p>
+        <div id="progress"></div>
+        <div id="live" role="status">Connecting to the local tracker…</div>
+      </div>
+      <button id="map" title="Explore sections">Explore map ↗</button>
+    </section>
+    <nav>
+      <div id="tabs"></div>
+      <select aria-label="Issue type" id="tags"></select
+      ><select aria-label="Map section" id="sections"></select>
+    </nav>
+    <p id="viewNote" class="muted"></p>
+    <div id="notice" role="status"></div>
+    <div id="cards"></div>
+  </main>
+  <dialog>
+    <div id="top"><b id="title"></b><button id="close">Close ×</button></div>
+    <div id="detail"></div>
+  </dialog>
+  <script src="data.js"></script>
+  <script src="connection.js"></script>
+  <script src="sync.js"></script>
+  <script src="app.js"></script>
+</html>

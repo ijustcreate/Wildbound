@@ -52,23 +52,52 @@ function paintGlasshouse(c,wing){
  const cap=[[x+5,roof],[right-5,roof],[right+1,roof+7],[right+1,eave-2],[right-6,eave+1],[x+6,eave+1],[x-1,eave-2],[x-1,roof+7]];
  drawCastleStoneCourses(c,x,eave,right,front,16,7);
  polygon(c,cap,'#394b42');
+ // Split the glazing at the ridge so light and shade meet on a metal rail.
+ const columns=vertical?4:9,rows=vertical?9:4;
+ const sun=['#88afa7','#80a79d','#8cb3ae'],shade=['#537c74','#5e887e','#658c80'];
  clipped(c,cap,()=>{
-  rect(c,x+1,roof+1,w-2,d-1,'#78877b');
-  rect(c,x+2,roof+2,vertical?w*.48:w-4,vertical?d-5:d*.48,'#93ab97');
-  rect(c,x+w*.62,roof+1,w*.38,d-1,'#5a756b');
- });
- const columns=vertical?3:9,rows=vertical?9:3;
- clipped(c,cap,()=>{
+  rect(c,x+1,roof+1,w-2,d-1,'#47665e');
   for(let row=0;row<rows;row++)for(let col=0;col<columns;col++){
-   const width=(w-8)/columns,depth=(d-6)/rows,px=x+4+col*width,py=roof+3+row*depth;
-   rect(c,px,py,width-1,depth-1,pick(['#72978a','#759080','#849c8c','#6b8a7b'],px,py));
-   rect(c,px+1,py+1,width-4,1,'#aac0ad');
-   if((row+col)%5===0)rect(c,px+1,py+4,Math.max(2,width-8),2,'#acc9bd');
+   const dx=(w-6)/columns,dy=(d-6)/rows;
+   const px=Math.round(x+3+col*dx),py=Math.round(roof+3+row*dy);
+   const width=Math.round(x+3+(col+1)*dx)-px-2,depth=Math.round(roof+3+(row+1)*dy)-py-2;
+   const bright=vertical?col<2:row<2;
+   rect(c,px,py,width,depth,pick(bright?sun:shade,px,py));
+   rect(c,px,py,width,2,'#344f5266');
+   rect(c,px,py,2,depth,'#2949414d');
+   rect(c,px,py+depth,width,1,'#b7cab3');
+   rect(c,px+width,py,1,depth,'#93ab96');
+   const seed=grain(px,py);
+   if(seed>.4){
+    const stem=px+Math.floor(width*(.3+.35*grain(py,px))),base=py+depth;
+    const height=6+Math.floor(seed*depth*.27);
+    rect(c,stem,base-height,2,height,'#36573466');
+    for(let i=0;i<3;i++){
+     const side=(i+row)%2?1:-1;
+     const reach=3+Math.floor(grain(px+i,py)*4);
+     for(let j=0;j<reach;j+=2)
+      rect(c,stem+side*(j+1),base-3-i*3-j/2,3,j===0?2:3,'#34593459');
+    }
+   }
+   // One sky reflection runs across several panes, interrupted by the bars.
+   const period=bright?79:113;
+   for(let i=3;i<depth-1;i+=2){
+    const offset=((px+py+i+x)%period+period)%period;
+    const left=Math.max(2,period-offset-10),end=Math.min(width-1,period-offset);
+    if(end>left)rect(c,px+left,py+i,end-left,2,bright?'#e1fff46e':'#b7e5e042');
+    const glint=period-offset-14;
+    if(glint>=2&&glint<width-2)rect(c,px+glint,py+i,2,2,'#edfff668');
+   }
   }
  });
  const ridge=vertical?x+w*.5:roof+d*.5;
- if(vertical)rect(c,ridge-1,roof+2,2,d-2,'#afbdac');
- else rect(c,x+3,ridge,w-6,2,'#afbdac');
+ if(vertical){
+  rect(c,ridge-3,roof+2,5,d-2,'#3f5955');
+  rect(c,ridge-2,roof+2,2,d-2,'#c5c9ac');
+ }else{
+  rect(c,x+3,ridge-3,w-6,5,'#3f5955');
+  rect(c,x+3,ridge-2,w-6,2,'#c5c9ac');
+ }
  rect(c,x+1,eave,w-2,4,'#455950');rect(c,x+3,eave,w-6,1,'#a6a990');
  rect(c,x+3,front-5,w-6,4,'#5c695a');
  const entrance=x+w*.5,index=HOGWARTS_WINGS.filter(w=>w.kind==='glasshouse').indexOf(wing);

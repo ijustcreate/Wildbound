@@ -368,7 +368,7 @@ export function installDebugTools(ctx) {
     ctx.renderer=new ctx.Renderer(ctx.$('game-canvas'),ctx.assets);ctx.renderer.camera={x:800,y:800,zoom:stage==='house'?.65:.85};if(stage==='blizzard')ctx.renderer.camera={x:520,y:520,zoom:1.3};ctx.renderer.draw(ctx.game,0);
     return ctx.$('game-canvas').toDataURL();
   };
-  window.setupPreview = (stage) => {
+  window.setupPreview = async (stage) => {
     document.querySelectorAll('dialog[open]').forEach(d=>d.close());
     document.querySelectorAll('.character-gallery,#delete-character-dialog').forEach(d=>d.remove());
     document.querySelector('#character-name-dialog')?.remove();document.querySelector('#controller-keyboard')?.remove();
@@ -383,6 +383,7 @@ export function installDebugTools(ctx) {
       if(stage==='delete')document.querySelector('.character-gallery').deleteSelected();
     }
     if(stage==='angles'){
+      await ctx.loadAuthoring();
       ctx.designer.tab='Players';ctx.designer.playerStudio.setSubject('player');ctx.designer.open();
       const ps=ctx.designer.playerStudio;ps.selected='handR';ps.direction=1;ps.frame=0;ps.mode='animate';ps.refresh();ps.animate(0);
     }
@@ -617,6 +618,7 @@ export function installDebugTools(ctx) {
     }
     if (view === "graph-editor") {
       await window.showcase("dragon-studio");
+      await ctx.loadAuthoring();
       const ps = ctx.designer.playerStudio;
       ps.selected = "wingTipL";
       ps.direction = 1;
@@ -716,6 +718,7 @@ export function installDebugTools(ctx) {
       (view.endsWith("-studio") &&
         ctx.RIG_SUBJECTS[view.replace("-studio", "")])
     ) {
+      await ctx.loadAuthoring();
       ctx.show("workshop");
       ctx.designer.tab = view === "events" ? "Events" : "Players";
       await ctx.designer.playerStudio.setSubject(
@@ -906,11 +909,13 @@ export function installDebugTools(ctx) {
       ctx.game.addPlayer("preview:2", "Astral");
       ctx.renderLobby();
     } else if (view === "footprint") {
+      await ctx.loadAuthoring();
       ctx.show("workshop");
       ctx.workshop.openSprite("tree");
       ctx.$("sprite-layer").value = "footprint";
       ctx.$("sprite-layer").onchange();
     } else if (view === "crop") {
+      await ctx.loadAuthoring();
       ctx.show("workshop");
       await ctx.workshop.loadImage(
         new File(
@@ -928,6 +933,7 @@ export function installDebugTools(ctx) {
     await new Promise((r) => setTimeout(r, 250));
   };
   window.runSmokeTests = async () => {
+    await ctx.loadAuthoring();
     ctx.replaceLionMotion(ctx.defaultLionMotion());
     for (const kind of [
       "bat",

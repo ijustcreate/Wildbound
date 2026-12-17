@@ -8,7 +8,7 @@ import {trainCars,trainWorld} from './train-track.mjs';
 import {TRAIN_SEAT_HEIGHT} from './train-surfaces.mjs';
 import {TRAIN_SEATED_PELVIS_HEIGHT} from './train-clips.mjs';
 import {spawnChocolateFrog,CHOCOLATE_FROG_LIMIT} from './chocolate-frogs.mjs';
-import {WIZARD_CARDS} from './wizard-cards.mjs';
+import {WIZARD_CARDS} from './wizard-album.mjs';
 import {WIZARD_CARD_COLLECTION,mergeWizardCardCollection,wizardCardIds} from './wizard-card-collection.mjs';
 import {northernCabooseCast} from './train-northern-passengers.mjs';
 import {railServiceForRoute,railServiceOfRide} from './railway-dual-service.mjs';

@@ -81,6 +81,7 @@ app.whenReady().then(async()=>{
   if(process.argv.includes('--brinebell')){
    stage='Brinebell hearthroom and verge editing';
    await waitFor('liveEditQA.ready()');await clickControl('.live-edit-toggle');
+   await waitFor('!liveEditQA.panel.hidden');
    const target=await page("liveEditQA.harborTarget('birchBroom')");
    await page("liveEditQA.choose('props')");
    const grip=await waitFor(`liveEditQA.harborGrip(${JSON.stringify(target)},'props')`);
@@ -116,6 +117,7 @@ app.whenReady().then(async()=>{
    };
    await enter();
    await clickControl('.live-edit-toggle');
+   await waitFor('!liveEditQA.panel.hidden');
    await page("liveEditQA.choose('props')");
    await waitFor("liveEditQA.panel.textContent.includes('hogwarts-floor-3')");
    check(!await page("liveEditQA.panel.textContent.includes('available outdoors')"),'Props offers castle selection on Floor 3');
@@ -141,7 +143,9 @@ app.whenReady().then(async()=>{
   }
   stage='opening and moving the nonmodal editor';
   await waitFor('liveEditQA.ready()');
+  check(await page("!liveEditQA.panel.childElementCount&&!document.querySelector('.designer-dialog')"),'Cold gameplay has no inspector controls or Studio dialog');
   await page("document.querySelector('.live-edit-toggle').click()");
+  await waitFor('!liveEditQA.panel.hidden');
   check(await page("!liveEditQA.panel.hidden&&!document.querySelector('dialog[open]')"),'Edit opens its nonmodal inspector while remaining in the game');
   const initialTime=await page('liveEditQA.game.time');
   await waitFor(`liveEditQA.game.time>${initialTime}`);
@@ -351,7 +355,8 @@ app.whenReady().then(async()=>{
   await page("liveEditQA.press('Undo')");
   const cameraBefore=await page('wildboundPolishTest.renderer.camera.zoom');
   await page("liveEditQA.press('+')");
-  check(await page("document.querySelector('#game-canvas').style.scale==='1.25'&&wildboundPolishTest.renderer.camera.zoom==="+cameraBefore),'Default editor zoom magnifies the existing canvas and retains the play camera');
+  await waitFor('Math.abs(wildboundPolishTest.renderer.camera.zoom-'+cameraBefore+'*1.25)<.001');
+  check(await page("document.querySelector('#game-canvas').style.scale===''&&liveEditQA.game.liveEditView.expand"),'Outdoor zoom uses the map camera without scaling the canvas');
   await page("liveEditQA.press('Reset view')");
   await page("liveEditQA.option('Render beyond player view',true);liveEditQA.press('−')");
   await waitFor('wildboundPolishTest.renderer.camera.zoom<.9');

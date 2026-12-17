@@ -71,7 +71,7 @@ app.whenReady().then(async()=>{
   await js(`pads.push({id:'Nintendo Switch Pro Controller',index:1,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))});pads[1].buttons[0].pressed=true;tick();pads[1].buttons[0].pressed=false;tick();`);
   assert(await js(`c.game.players.length===2&&c.game.players[1].controllerFamily==='switch'&&c.playableLobby.state.members.get(c.game.players[1].id).panel==='choose'`),'Second controller joins its own explorer panel');
   await capture('two-players');
-  await js(`reset();document.getElementById('lobby-studio').click()`);await pause();
+  await js(`reset();document.getElementById('lobby-studio').onclick()`);await pause();
   assert(await js(`c.game.players.length===0&&!!document.querySelector('dialog[open]')`),'Studio opens without joining a player');
   w.webContents.sendInputEvent({type:'keyDown',keyCode:'K'});w.webContents.sendInputEvent({type:'keyUp',keyCode:'K'});await pause();
   assert(await js('c.game.players.length===0'),'Studio keyboard input cannot join behind dialog');

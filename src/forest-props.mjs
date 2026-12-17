@@ -1,3 +1,4 @@
+import {sampleBreeze,beats} from './pixel-beats.mjs';
 import {vegetationWind,vegetationWindStrength} from './vegetation-motion.mjs';
 import {drawMushroomGrass,forestPlantBrush,mushroomGrassBend} from './forest-grounding-art.mjs';
 import {paintWoodlandShrub} from './forest-shrub-art.mjs';
@@ -144,7 +145,7 @@ export function drawForestAsset(c,p,time=0,g={},forceProcedural=false){
  const brush=shrub||mushroom?forestPlantBrush(p,g,root,shrub?Math.max(17,Math.min(42,scale*a.scale*29)):20):0;
  const sways=shrub||a.family==='tuft'||a.family==='cattail'||a.family==='flower'&&!daisy;
  const strength=sways||daisy?vegetationWindStrength(g):1;
- const breeze=sways?vegetationWind(p.x,root,time,strength):0;
+ const breeze=sways?sampleBreeze(p,shrub?time-1/12:time,shrub?beats.bush:beats.grass,p.x,root,strength,vegetationWind):0;
  const windTime=Number.isFinite(g.time)?g.time:time;
  // Two staggered flower tips share the local breeze and keep their stems rooted.
  const petalLean=(x,offset)=>Math.max(-1,Math.min(1,Math.round(vegetationWind(x,root,windTime+offset,strength))));

@@ -1,3 +1,4 @@
+import {courtSpeech} from './maple-visits.mjs';
 import {tickBellwood} from './maple-bellwood.mjs';
 import {sharedGoal} from './maple-yard-play.mjs';
 import {registerYardGuests} from './house-chair-seating.mjs';
@@ -153,7 +154,7 @@ export function advanceResidents(g,blocked){
    w.back=true;w.index=Math.min(w.index-1,route.length-1);
   }
   const child=[2,3,9,10].indexOf(i);
-  if(child>=0&&visit&&visit.age>=7&&visit.age<48&&!returning){
+  if(child>=0&&visit&&!g.trainTest?.finalGame?.playerTruck&&visit.age>=7&&visit.age<48&&!returning){
    delete a.courtSeat;delete a.parkFacing;
    if(visit.age<8||walkToward(a,w,queueSpots[child],dt*1.85,blocked)){
     Object.assign(a,{moving:false,walking:false,faceX:0,faceY:-1,speech:visit.age<8?'That song!':visit.age<25?'Mint, please!':''});
@@ -222,7 +223,7 @@ export function neighborTarget(g,p){
  return target;
 }
 export function visitNeighbor(g,p,target){
- const say=line=>{g.message(line);return true;};
+ const say=line=>courtSpeech(g,target.person||p,line);
  if(target.person)return say(target.person.name+' — '+target.line);
  const free=target.service==='lemonade',day=Math.floor(g.sky.elapsed/DAY_LENGTH);
  if(!standOpen(g))return say('Early Bird Bakery opens after sunrise and closes before dusk.');

@@ -32,7 +32,7 @@ async function review() {
     if (!condition) throw Error(name);
   };
 
-  document.getElementById('lobby-studio').click();
+  await document.getElementById('lobby-studio').onclick();
   const studio = [...document.querySelectorAll('dialog[open]')].find(dialog =>
     [...dialog.querySelectorAll('button')].some(button => button.textContent.trim() === 'Events'));
   verify(studio, 'native Studio opened from the lobby');

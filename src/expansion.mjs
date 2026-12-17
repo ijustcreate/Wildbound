@@ -1,4 +1,6 @@
 import {hearthBlocks} from './floo-footprint.mjs';
+import {decision} from './simulation-cadence.mjs';
+import {approachDelta} from './crowd-grid.mjs';
 import {backyardBall} from './backyard-ball.mjs';
 import {drawLobbyPlayBall} from './lobby-prop-art.mjs';
 import {drawRoofFragments} from './house-roof-damage.mjs';
@@ -32,12 +34,35 @@ export const makeHouse=()=>fitGardenVilla(activeHouse());
 const structureQueryScopes = new WeakMap();
 const structureQuerySize = 128;
 const structureQueryPadding = 48;
+const structureLayouts=new WeakMap();
+
+// Between combat ticks an editor can move a single wall in place without
+// replacing its array. Validate the geometry once when a house first enters
+// a query scope. Damage, door state, height and ownership are still read live.
+function sameGeometry(list,prior){
+ if((list?.length||0)!==prior.length)return false;
+ for(let i=0;i<prior.length;i++){
+  const a=list[i],b=prior[i];
+  if(a!==b.object||a.x!==b.x||a.y!==b.y||a.w!==b.w||a.h!==b.h)return false;
+ }
+ return true;
+}
+const geometry=list=>(list||[]).map(object=>({object,x:object.x,y:object.y,w:object.w,h:object.h}));
+function houseQuery(house){
+ let slot=structureLayouts.get(house);
+ if(slot&&sameGeometry(house.walls,slot.wallGeometry)&&sameGeometry(house.doors,slot.doorGeometry)&&
+    sameGeometry(house.furniture,slot.furnitureGeometry))return slot;
+ slot={wallGeometry:geometry(house.walls),doorGeometry:geometry(house.doors),
+   furnitureGeometry:geometry(house.furniture),cells:new Map()};
+ structureLayouts.set(house,slot);
+ return slot;
+}
 
 // Reuse nearby geometry while combat rays and movement probe the same cells.
 // Collision state such as open doors and damaged sections stays live.
 export function withStructureCollisionQueries(game, update) {
   const previous = structureQueryScopes.get(game);
-  structureQueryScopes.set(game, {cells: new Map()});
+  structureQueryScopes.set(game, new WeakMap());
   try {
     return update();
   } finally {
@@ -47,13 +72,18 @@ export function withStructureCollisionQueries(game, update) {
 }
 
 function structureCandidates(game, x, y, radius, house) {
-  const scope = structureQueryScopes.get(game);
-  if (!house || !scope || !(radius <= structureQueryPadding)) return house;
+  const scopes = structureQueryScopes.get(game);
+  if (!house || !scopes || !(radius <= structureQueryPadding)) return house;
+  let scope=scopes.get(house);
+  if(!scope){scope=houseQuery(house);scopes.set(house,scope);}
   const {walls, doors, furniture, destructionRevision} = house;
   if (scope.house !== house || scope.walls !== walls || scope.doors !== doors ||
       scope.furniture !== furniture || scope.wallCount !== walls?.length ||
       scope.doorCount !== doors?.length || scope.furnitureCount !== furniture?.length ||
       scope.revision !== destructionRevision) {
+    // A revision can also occur inside the scope. Don't carry cells built
+    // after that mutation into a later tick under the previous snapshot.
+    if(scope.house)structureLayouts.delete(house);
     scope.cells.clear();
     scope.last = null;
     Object.assign(scope, {house, walls, doors, furniture, revision: destructionRevision,
@@ -71,6 +101,9 @@ function structureCandidates(game, x, y, radius, house) {
     const overlaps = b => b.x <= right && b.y <= bottom &&
       Math.max(b.x, b.x + b.w) >= left && Math.max(b.y, b.y + b.h) >= top;
     candidates = {walls: walls?.filter(overlaps), doors: doors?.filter(overlaps), furniture: furniture?.filter(overlaps)};
+    // A moving party can probe thousands of empty world cells. Keep just
+    // the recent working set, including misses.
+    if(scope.cells.size>=128)scope.cells.delete(scope.cells.keys().next().value);
     scope.cells.set(key, candidates);
   }
   scope.cx = cx;
@@ -86,14 +119,14 @@ export function structureBlocked(g,x,y,r=8,canOpenDoors=false,footOffset=14,elev
  if(overlookBlocked(g,x,y,r,elevation,projectile))return true;
  const clearsFence=!projectile&&(flying||from?.wingHover&&elevation>=32);
  const candidates=structureCandidates(g,x,y,r,house);
- if(candidates?.walls?.some(w=>!(clearsFence&&w.kind==='fence')&&!(w.kind==='window'&&w.broken&&!w.sectionDamage&&(projectile||elevation>=10))&&sectionBlocked(w,x,y,r)))return true;
- if(!canOpenDoors&&candidates?.doors?.some(d=>!(clearsFence&&d.kind==='gate')&&!d.open&&sectionBlocked(d,x,y,r)))return true;
+ if(candidates?.walls?.some(w=>sectionBlocked(w,x,y,r)&&!(clearsFence&&w.kind==='fence')&&!(w.kind==='window'&&w.broken&&!w.sectionDamage&&(projectile||elevation>=10))))return true;
+ if(!canOpenDoors&&candidates?.doors?.some(d=>!d.open&&sectionBlocked(d,x,y,r)&&!(clearsFence&&d.kind==='gate')))return true;
  return !!candidates?.furniture?.some(f=>{
   // Brinebell registers props for damage and editing. Its walkable decor
   // and open Floo arch must not gain a second, solid rectangle here.
   if(f.kind==='floo-hearth')return !f.destroyed&&hearthBlocks(house.hearth||{id:'homestead',x:f.x+24,y:f.y+36},x,y,r);
-  if(f.brinebellPart&&f.solid===false)return false;
-  if(f.wallMounted||f.kind==='rug'||f.kind==='wall_clock'||!sectionBlocked(f,x,y,r))return false;
+  if(!sectionBlocked(f,x,y,r)||f.brinebellPart&&f.solid===false)return false;
+  if(f.wallMounted||f.kind==='rug'||f.kind==='wall_clock')return false;
   if(f.kind==='plant')return indoorPlantBlocked(house,f,x,y,r);
   const height=furnitureHeight(f);
   if(height>0&&f.kind==='sofa'&&!f.lobbySurface)return houseSofaSurfaces(f).some(part=>
@@ -190,10 +223,21 @@ export function tickSpider(g,e,dt,visiblePlayers=g.players){
   const spider=isSpider(e),insect=['wasp','bee','beetle'].includes(e.kind);
   if(!spider&&!insect)return false;
   if(e.frozen>0||e.stun>0){e.frozen=Math.max(0,(e.frozen||0)-dt);e.stun=Math.max(0,(e.stun||0)-dt);e.moving=false;return true;}
-  const opponents=g.enemies.filter(q=>q!==e&&q.hp>0&&(spider?['wasp','bee','beetle'].includes(q.kind):isSpider(q))&&Math.hypot(q.x-e.x,q.y-e.y)<300&&lineClear(g,e,q));
+  // Only the closest visible rival is used. A farther candidate never
+  // needs a ray test once a closer unobstructed rival has been found.
+  const rival=decision(g,e,'rival',visiblePlayers.some(p=>(p.x-e.x)**2+(p.y-e.y)**2<=90000)?0:Infinity,()=>{
+  let closest=null,best=300*300;
+  for(const q of g.enemies){
+    if(q===e||q.hp<=0||!(spider?['wasp','bee','beetle'].includes(q.kind):isSpider(q)))continue;
+    const d2=(q.x-e.x)**2+(q.y-e.y)**2;
+    if(d2<best&&lineClear(g,e,q)){best=d2;closest=q;}
+  }
+  return closest;
+  },q=>!q||q.hp>0&&g.enemies.includes(q)&&(q.x-e.x)**2+(q.y-e.y)**2<90000);
   const detection=creatures[e.kind]?.stats?.detection??600;
-  const targets=opponents.length?opponents:spider?visiblePlayers.filter(p=>p.hp>0&&!p.room&&(!adultSpider(e)||Math.hypot(p.x-e.x,p.y-e.y)<=detection)):[];
+  const targets=rival?[rival]:spider?visiblePlayers.filter(p=>p.hp>0&&!p.room&&(!adultSpider(e)||Math.hypot(p.x-e.x,p.y-e.y)<=detection)):[];
   if(!spider&&!targets.length)return false;
+  const wasMoving=e.moving;
   e.cooldown=Math.max(0,(e.cooldown||0)-dt);e.flash=Math.max(0,(e.flash||0)-dt);e.attack=Math.max(0,(e.attack||0)-dt);e.moving=false;
   if(e.state==='snared'){e.timer-=dt;if(e.timer<=0)e.hp=0;return true;}
   const trap=g.traps.find(t=>t.life>0&&Math.hypot(t.x-e.x,t.y-e.y)<30);
@@ -219,6 +263,10 @@ export function tickSpider(g,e,dt,visiblePlayers=g.players){
   if(!target)return true;
   e.state='hunt';
   const d=Math.hypot(target.x-e.x,target.y-e.y)||1;e.faceX=(target.x-e.x)/d;e.faceY=(target.y-e.y)/d;
+  if(d>48){
+    dt=approachDelta(g,e,dt);
+    if(!dt){e.moving=wasMoving;return true;}
+  }
   if(g.house&&!lineClear(g,e,target)){navigateEnemy(g,e,target,dt);return true;}
   if(d>28){const moved=g.moveActor(e,e.faceX*e.speed*dt,e.faceY*e.speed*dt,insect&&e.kind!=='beetle');if(moved<e.speed*dt*.2){if(spider)navigateEnemy(g,e,target,dt);else g.moveActor(e,-e.faceY*e.speed*dt,e.faceX*e.speed*dt);}}
   if(d<42&&e.cooldown<=0&&lineClear(g,e,target)&&requestEnemyGroupTurn(g,e,target)){

@@ -41,7 +41,9 @@ export const SLOTS = [
   "hand1",
   "hand2",
 ];
+import {albumItems} from './album-gear.mjs';
 export const ITEMS = {
+  ...albumItems,
   ...BRINEBELL_ITEMS,
   phoenix_down_potion:{name:'Phoenix Down Potion',devOnly:true,stack:1,rarity:'unique',supplyOnly:true,questReward:true,color:'#ffa35e',description:'Revives a departed explorer. Available through developer tools.'},
   fallen_star_chunk:{name:'Fallen Star Chunk',stack:1,rarity:'unique',color:'#ffdb8d',questReward:true,supplyOnly:true,sellPrice:0,description:'A warm sliver of the star that fell on the north beach of Hogwarts.'},
@@ -133,6 +135,7 @@ export const ITEMS = {
   alley_inkcap:{name:'Inkcap hat',base:'hat',slot:'head',style:'inkcap',stack:1,supplyOnly:true,rarity:'uncommon',armor:2,color:'#65466b',artColor:'#65466b',trimColor:'#cca46b',description:'A plum felt hat with a crooked peak and a brass nib pin. Armor +2.'},
   alley_moonstitch_robe:{name:'Moonstitch robe',base:'armor',slot:'chest',style:'robe',stack:1,supplyOnly:true,rarity:'rare',armor:4,maxMana:8,color:'#47597b',artColor:'#47597b',trimColor:'#b6c9d0',description:'A navy walking robe with a silver crescent and stitched split hems. Armor +4, maximum mana +8.'},
   alley_lantern_mantle:{name:'Lanternkeeper mantle',base:'cape',slot:'cape',stack:1,supplyOnly:true,rarity:'uncommon',armor:2,color:'#8d5140',artColor:'#8d5140',trimColor:'#d6a154',description:'A short russet shoulder cape with amber edging. Armor +2.'},
+  power_glove:{name:'Power Glove',base:'gloves',slot:'gloves',stack:1,supplyOnly:true,rarity:'rare',armor:2,color:'#a6bdd3',artColor:'#a6bdd3',trimColor:'#e54346',description:'A programmable arcade gauntlet with a pulse sensor. Armor +2.'},
   alley_copperweave_gloves:{name:'Copperweave gloves',base:'gloves',slot:'gloves',stack:1,supplyOnly:true,rarity:'uncommon',armor:1,color:'#607153',artColor:'#607153',trimColor:'#b77b55',description:'Moss-dyed work gloves with copper cuffs. Armor +1.'},
   alley_ashwood_wand:{name:'Silver-vein ash wand',base:'wand',slot:'hand1',eitherHand:true,magic:true,damage:23,manaCost:11,stack:1,supplyOnly:true,rarity:'rare',color:'#afd392',artColor:'#796050',description:'A dark ash shaft with a silver band and a pale green focus. Casts 23 damage for 11 mana.'},
   rasputin_telequary:{name:'Rasputin’s Evil Telequary',base:'wand',slot:'hand1',eitherHand:true,magic:true,damage:21,manaCost:9,stack:1,supplyOnly:true,rarity:'unique',color:'#7cf04a',artColor:'#544b38',spellColor:'#55ef35',telequaryBatWand:true,description:'A green-glass reliquary bound in dark bronze and a coiled serpent. Cast once to loose a seeking green bat. Hold Attack to summon a circling swarm of up to 15 for a short area assault.'},
@@ -147,9 +150,9 @@ export const ITEMS = {
   witch_hat_parchment:{name:'Crooked witch hat (Parchment)',base:'hat',slot:'head',stack:1,armor:2,color:'#e3cfad',rarity:'rare',style:'witch',supplyOnly:true,description:'Pale cream cloth with a curled point, a swept brim and a brass buckle. Armor +2.'},
   relic_bag: { name: 'Reliquary Bag', stack: 1, color: '#b89bd9', bag: { slots: 10, category: 'relics' }, description: 'Ten relic slots. Picked-up relics go here first. Relics inside grant their passive bonuses while you carry this bag.' },
   crafting_bag: { name: 'Crafting Pouch', stack: 1, color: '#83bb92', bag: { slots: 1, category: 'crafting' }, description: 'One crafting supply slot. Holds one stack.' },
-  relic_dust:{name:'Relic Dust',stack:999,color:'#c6b38d',material:true,sellPrice:1,description:'Salvaged from unwanted gear. Sell later; stacks to 999.'},
-  magic_essence:{name:'Magic Essence',stack:999,color:'#77d9ec',material:true,sellPrice:2,description:'Salvaged from magical or uncommon gear. Stacks to 999.'},
-  legendary_essence:{name:'Legendary Essence',stack:999,color:'#f4bd62',material:true,sellPrice:10,description:'Salvaged from legendary gear. Stacks to 999.'},
+  relic_dust:{name:'Relic Dust',stack:999,color:'#c6b38d',material:true,sellPrice:1,description:'Temper equipment or craft arrows at the garage workbench.'},
+  magic_essence:{name:'Magic Essence',stack:999,color:'#77d9ec',material:true,sellPrice:2,description:'Reroll one equipment bonus at the garage workbench.'},
+  legendary_essence:{name:'Legendary Essence',stack:999,color:'#f4bd62',material:true,sellPrice:10,description:'Awaken fully tempered ancient gear at the garage workbench.'},
   reedwatch_ward_lantern:{
     name:'Reedwatch ward lantern',base:'lantern',slot:'hand1',eitherHand:true,stack:1,supplyOnly:true,
     color:'#98dca0',lightSource:{radius:120,intensity:.85,color:'#a4e99d'},
@@ -634,6 +637,7 @@ export const RARITIES = {
   rare: "#68aaff",
   unique: "#c58bfa",
   legendary: "#ffad4f",
+  mythical: "#ff6474",
   gm: "#ff8fc8",
 };
 ITEMS.mystery_score={name:'Stolen organ score',stack:1,color:'#e9d8aa',description:'A mystery clue. Return to the phantom organ beside the board.'};
@@ -1159,6 +1163,7 @@ for(const [id,name,base,slot,flags,description]of [
  ['ghost_cape','Spectral cape','cape','cape',{},'A ragged pale cape that trails like haunted mist.'],
 ])ITEMS[id]={name,base,slot,style:id==='ghost_cape'?'spectral':'ghost',color:'#b8d9c4',artColor:'#b8d9c4',rarity:'rare',stack:1,armor:1,...flags,bossOnly:true,description};
 ITEMS.imp_horns={name:'Imp bone horns',base:'hat',slot:'head',color:'#d6bd87',artColor:'#d6bd87',style:'succubus_horns',coversHair:false,hornsPalette:{ink:'#382325',base:'#b39164',light:'#e9d3a1',trim:'#8c493b'},stack:1,rarity:'unique',npcOnly:true};
+ITEMS.fairy_wings={name:'Dewglass wings',base:'shoulder_armor',slot:'shoulders',style:'fairy_wings',humanoidWings:true,wingShape:'dragonfly',wingFlight:true,color:'#89eee3',artColor:'#89eee3',stack:1,rarity:'unique',npcOnly:true,description:'Four transparent wings with luminous veins that shimmer as they turn.'};
 ITEMS.imp_wings={name:'Imp ember wings',base:'shoulder_armor',slot:'shoulders',color:'#c54e3a',artColor:'#c54e3a',style:'bat_wings',humanoidWings:true,wingShape:'upright',wingPalette:{ink:'#401c29',base:'#b63d38',dark:'#702939',light:'#ef8251',bone:'#dba475'},stack:1,rarity:'unique',npcOnly:true};
 export const SUCCUBUS_EQUIPMENT=Object.freeze({head:'succubus_horns',hand1:'succubus_whip',shoulders:'succubus_wings',chest:'succubus_cuirass',gloves:'succubus_bracers',pants:'succubus_legguards',feet:'succubus_boots'});
 for(const [id,name,base,slot,color,style,stats]of [
@@ -1230,7 +1235,36 @@ ITEMS.tideglass_lens={name:'Tideglass Lens',base:'trinket',trinket:true,maxMana:
  description:'The first lens from Stormwatch Beacon. Socket into compatible gear for +12 maximum mana and +2 mana/sec.'};
 export const socketCount=type=>ITEMS[type]?.slot&&!ITEMS[type]?.trinket?Math.max(0,Math.min(3,Math.floor(Number(ITEMS[type].sockets)||0))):0;
 export function setProgress(p,id){const def=GEAR_SETS[id];if(!def)return null;const worn=new Set(Object.values(p.equipment||{}));const checks=def.groups.map(group=>({ids:group,equipped:group.some(type=>worn.has(type))}));const count=checks.filter(g=>g.equipped).length;return {...def,id,checks,count,complete:count===checks.length};}
-export function setStat(p,key){let n=0;for(const id of Object.keys(GEAR_SETS)){const s=setProgress(p,id);if(s.count>=2)n+=s.two?.[key]||0;if(s.count>=3)n+=s.three?.[key]||0;if(s.complete)n+=s.full[key]||0;}return n;}
+// Index the static rules once. A stat query needs neither the inventory UI's
+// progress objects nor the sets that cannot grant that stat. Read live equipment
+// each time so in-place swaps, removals and shared loadouts take effect immediately.
+const tiersByStat=new Map();
+for(const {groups,two,three,full} of Object.values(GEAR_SETS)){
+ for(const [needed,bonuses] of [[2,two],[3,three],[groups.length,full]]){
+  for(const [key,value] of Object.entries(bonuses||{})){
+   if(!tiersByStat.has(key))tiersByStat.set(key,[]);
+   tiersByStat.get(key).push({groups,needed,value});
+  }
+ }
+}
+export function setStat(p,key){
+ const tiers=tiersByStat.get(key);
+ if(!tiers||!p.equipment)return 0;
+ const worn=Object.values(p.equipment);
+ let bonus=0;
+ for(const {groups,needed,value} of tiers){
+  let remaining=needed;
+  for(let i=0;i<=groups.length-remaining;i++){
+   // Multiple weapons in the same group still count as one piece.
+   for(const type of groups[i])if(worn.includes(type)){
+    remaining--;
+    break;
+   }
+   if(!remaining){bonus+=value;break;}
+  }
+ }
+ return bonus;
+}
 export function hasSetSkill(p,skill){return Object.entries(GEAR_SETS).some(([id,def])=>def.skills?.includes(skill)&&setProgress(p,id).complete);}
 export function gearStat(type,sockets,key){return (Number(ITEMS[type]?.[key])||0)+(sockets||[]).reduce((n,id)=>n+(ITEMS[id]?.trinket?Number(ITEMS[id][key])||0:0),0);}
 export function refreshVitals(p){
@@ -1392,6 +1426,7 @@ export function give(list, type, qty = 1, slots = BACKPACK_SLOTS, metadata = {})
     const n = Math.min(qty, max);
     const hole = list.findIndex((i) => !i);
     const item={type,qty:n,...storedHeartMetadata(type,metadata),...(metadata.starterStock?{starterStock:true}:{}),...(type.startsWith('caught_')?{captureContainer:itemCaptureContainer(type,metadata)}:{}),...(type==='raw_ice'?{meltRemaining:metadata.meltRemaining??300}:{}),...(metadata.sockets?.length?{sockets:[...metadata.sockets]}:{}),...(ITEMS[type].bag?{contents:structuredClone(metadata.contents||[])}:{})};
+    if(metadata.roll&&ITEMS[type].slot)item.roll=structuredClone(metadata.roll);
     if(type==='gringotts_lockbox_key'&&typeof metadata.bankOwner==='string')item.bankOwner=metadata.bankOwner;
     if (hole >= 0) list[hole] = item;
     else list.push(item);
@@ -1431,7 +1466,7 @@ export function equip(p, index, preferred) {
   let slot = preferred || def.slot;
   if (!fitsSlot(item.type, slot)) return false;
   const pack = structuredClone(p.inventory),
-    gear = { ...p.equipment },socketGear=structuredClone(p.equipmentSockets||{});
+    gear = { ...p.equipment },socketGear=structuredClone(p.equipmentSockets||{}),rolls={...p.equipmentRolls};
   if (--pack[index].qty === 0) clearSlot(pack, index);
   const clear = new Set([slot]);
   if (
@@ -1442,11 +1477,13 @@ export function equip(p, index, preferred) {
     clear.add("hand2");
   }
   for (const s of clear) {
-    if (gear[s] && gear[s] !== "occupied" && !give(pack, gear[s],1,BACKPACK_SLOTS,{sockets:socketGear[s]})) return false;
+    if (gear[s] && gear[s] !== "occupied" && !give(pack, gear[s],1,BACKPACK_SLOTS,{sockets:socketGear[s],roll:rolls[s]})) return false;
     gear[s] = null;
-    delete socketGear[s];
+    delete socketGear[s];delete rolls[s];
   }
   gear[slot] = item.type;
+  if(item.roll)rolls[slot]=structuredClone(item.roll);
+  p.equipmentRolls=rolls;
   socketGear[slot]=[...(item.sockets||[])];
   if (def.twoHanded) gear.hand2 = "occupied";
   p.inventory = pack;
@@ -1459,7 +1496,8 @@ export function unequip(p, slot) {
   if (!type) return false;
   if (type === "occupied") slot = "hand1";
   const id = p.equipment[slot];
-  if (!give(p.inventory, id,1,BACKPACK_SLOTS,{sockets:p.equipmentSockets?.[slot]})) return false;
+  if (!give(p.inventory, id,1,BACKPACK_SLOTS,{sockets:p.equipmentSockets?.[slot],roll:p.equipmentRolls?.[slot]})) return false;
+  if(p.equipmentRolls)delete p.equipmentRolls[slot];
   if(p.equipmentSockets)delete p.equipmentSockets[slot];
   p.equipment[slot] = null;
   if (ITEMS[id].twoHanded) p.equipment.hand2 = null;
@@ -1479,7 +1517,7 @@ export function carriedRelicStat(item,key){const def=ITEMS[item?.type];if(def?.r
 export function relicBagBonuses(bag){if(bag?.type!=='relic_bag')return {};const totals={};for(const relic of bag.contents||[]){const def=ITEMS[relic?.type];if(!def?.relic)continue;for(const [key,value]of Object.entries(def))if((typeof value==='number'||typeof value==='boolean')&&!['relic','stack','tier','variant','sockets','sellPrice','price','value','artRevision'].includes(key)&&Number.isFinite(Number(value))&&value)totals[key]=(totals[key]||0)+Number(value)*(relic.qty||1);}return totals;}
 export function stat(p, key) {
   const equipped = Object.entries(p.equipment || {}).reduce(
-    (n, [slot,t]) => n + gearStat(t,p.equipmentSockets?.[slot],key),
+    (n, [slot,t]) => n + gearStat(t,p.equipmentSockets?.[slot],key)+rollStat(t,p.equipmentRolls?.[slot],key),
     0,
   );
   const carriedRelics = (p.inventory || []).reduce((n,item)=>n+carriedRelicStat(item,key),0);
@@ -1528,7 +1566,7 @@ export function migrateEquipment(p) {
 }
 export const sellValue = (type) =>
   (type?.startsWith('starter_')&&ITEMS[type]?.slot?3:ITEMS[type]?.sellPrice) ?? (ITEMS[type]?.slot || ITEMS[type]?.relic
-    ? { common: 8, rare: 24, unique: 60, legendary: 150 }[ITEMS[type].rarity] ||
+    ? { common: 8, uncommon: 14, rare: 24, unique: 60, legendary: 150 }[ITEMS[type].rarity] ||
       8
     : { stamina_potion: 5, potion: 3, trap: 2, arrow: 1, fruit: 1, meat: 1 }[
         type
@@ -1571,6 +1609,7 @@ export function moveInventoryItem(p, storage, from, to, capacity = 24) {
       inventory: structuredClone(p.inventory),
       equipment: { ...p.equipment },
       equipmentSockets:structuredClone(p.equipmentSockets||{}),
+      equipmentRolls:structuredClone(p.equipmentRolls||{}),
     },
     chest = storage ? structuredClone(storage) : null;
   const list = (mode) =>
@@ -1586,7 +1625,7 @@ export function moveInventoryItem(p, storage, from, to, capacity = 24) {
     let slot = from.slot;
     if (actor.equipment[slot] === "occupied") slot = "hand1";
     const type = actor.equipment[slot];
-    const sockets=actor.equipmentSockets[slot]||[];
+    const sockets=actor.equipmentSockets[slot]||[],roll=actor.equipmentRolls[slot];
     if (!ITEMS[type]) return false;
     if (to.mode === "gear") {
       if (!fitsSlot(type, to.slot)) return false;
@@ -1599,14 +1638,15 @@ export function moveInventoryItem(p, storage, from, to, capacity = 24) {
         !ITEMS[type].twoHanded &&
         !ITEMS[other].twoHanded
       ) {
+        actor.equipmentRolls[slot]=actor.equipmentRolls[to.slot];actor.equipmentRolls[to.slot]=roll;
         actor.equipment[slot] = other;
         actor.equipment[to.slot] = type;
         actor.equipmentSockets[slot]=actor.equipmentSockets[to.slot]||[];actor.equipmentSockets[to.slot]=sockets;
       } else {
         actor.equipment[slot] = null;
-        delete actor.equipmentSockets[slot];
+        delete actor.equipmentSockets[slot];delete actor.equipmentRolls[slot];
         if (ITEMS[type].twoHanded) actor.equipment.hand2 = null;
-        actor.inventory.push({ type, qty: 1,sockets });
+        actor.inventory.push({ type, qty: 1,sockets,roll });
         if (!equip(actor, actor.inventory.length - 1, to.slot)) return false;
       }
     } else {
@@ -1619,9 +1659,9 @@ export function moveInventoryItem(p, storage, from, to, capacity = 24) {
         return false;
       const target = dest[to.index];
       if (target) return false;
-      placeAt(dest, to.index, { type, qty: 1,...(sockets.length?{sockets}: {}) });
+      placeAt(dest, to.index, { type, qty: 1,...(roll?{roll}:{}),...(sockets.length?{sockets}: {}) });
       actor.equipment[slot] = null;
-      delete actor.equipmentSockets[slot];
+      delete actor.equipmentSockets[slot];delete actor.equipmentRolls[slot];
       if (ITEMS[type].twoHanded) actor.equipment.hand2 = null;
     }
   } else {
@@ -1635,7 +1675,7 @@ export function moveInventoryItem(p, storage, from, to, capacity = 24) {
         item.qty--;
         const type = item.type;
         if (!item.qty) clearSlot(source, from.index);
-        actor.inventory.push({ type, qty: 1,...(item.sockets?.length?{sockets:[...item.sockets]}:{}) });
+        actor.inventory.push({ type, qty: 1,...(item.roll?{roll:item.roll}:{}),...(item.sockets?.length?{sockets:[...item.sockets]}:{}) });
         if (!equip(actor, actor.inventory.length - 1, to.slot)) return false;
       }
     } else if (!dest) return false;
@@ -1668,7 +1708,7 @@ export function moveInventoryItem(p, storage, from, to, capacity = 24) {
   mergeWizardCardCollectionSlots(chest);
   p.inventory = actor.inventory;
   p.equipment = actor.equipment;
-  p.equipmentSockets=actor.equipmentSockets;refreshVitals(p);
+  p.equipmentRolls=actor.equipmentRolls;p.equipmentSockets=actor.equipmentSockets;refreshVitals(p);
   if (storage) storage.splice(0, storage.length, ...chest);
   return true;
 }
@@ -1693,3 +1733,65 @@ ITEMS.zonko_firework={name:'Zonko’s Whizz-Bang Firework',base:'potion',stack:1
 ITEMS.flaming_footprints={name:'Flaming Footprints',base:'potion',stack:10,rarity:'uncommon',color:'#d8804e',artColor:'#f7b064',food:true,supplyOnly:true,description:'Candy that leaves fading flames as you walk or run for 60 seconds. Grass retains a temporary scorch.'};
 
 ITEMS.caught_snowy_owl.description='Your snowy owl companion in a travel cage. Use outdoors to release it and recover the empty cage. Your released owl follows across visits and saves.';
+
+
+// Stable item IDs keep existing equipment artwork and saves intact.
+for(const [id,base,name,bonus] of [
+ ['trail_sword','iron_sword','Trail sword',{damage:17}],
+ ['trail_hood','linen_cap','Trail hood',{armor:2}],
+ ['trail_coat','linen_shirt','Trail coat',{armor:3}],
+ ['trail_boots','sandals','Trail boots',{armor:1}],
+ ['trail_bow','hunter_bow','Trail bow',{damage:16}],
+ ['trail_gloves','iron_gauntlets','Trail gloves',{armor:1}],
+])ITEMS[id]={...ITEMS[base],...bonus,base:itemKind(base),name,rarity:'uncommon',color:RARITIES.uncommon,artColor:'#759c6c',variant:53,stack:1,supplyOnly:undefined};
+
+const traits={
+ stout:['maxHp',4,'+4 health'],keen:['damageBonus',1,'+1 damage'],
+ warded:['armor',1,'+1 armor'],swift:['speedBonus',.015,'+1.5% speed'],
+ lucid:['maxMana',5,'+5 mana'],seeking:['magnet',6,'+6 pickup reach']
+};
+export const traitNames=Object.keys(traits);
+export function forgeRoll(type,random=Math.random,origin=''){
+ const d=ITEMS[type],n=({uncommon:1,rare:2,unique:3})[d?.rarity]||0;
+ if(!d?.slot||(d.questReward&&!d.regional)||d.devOnly||d.gmOnly||!n&&!origin)return {};
+ const pool=[...traitNames],affixes=[];
+ for(let i=0;i<n;i++)affixes.push(pool.splice(Math.min(pool.length-1,Math.floor(random()*pool.length)),1)[0]);
+ return {roll:{type,affixes,rank:0,origin}};
+}
+export function rollStat(type,roll,key){
+ if(!roll||roll.type!==type||!ITEMS[type]?.slot)return 0;
+ let value=0;
+ for(const name of roll.affixes||[])if(traits[name]?.[0]===key)value+=traits[name][1];
+ if(key===(ITEMS[type].damage?'damageBonus':'armor'))value+=Math.min(3,roll.rank||0);
+ return value;
+}
+export function rollText(item){
+ const r=item?.roll;
+ if(!r)return '';
+ return [r.origin,...(r.affixes||[]).map(k=>traits[k]?.[2]),r.rank&&('Tempered +'+r.rank+(ITEMS[item.type].damage?' damage':' armor'))].filter(Boolean).join(' · ');
+}
+export const tierName=t=>t==='unique'?'Epic':(t||'common')[0].toUpperCase()+(t||'common').slice(1);
+
+const foundGear=[
+ ['maple_pin','hearth_pendant','Enamel roadster pin','uncommon','#d5624b',{maxHp:4}],
+ ['eastwood_boots','sandals','Pathfinder boots','uncommon','#d2a766',{speedBonus:.025}],
+ ['fern_mantle','moss_cape','Fern Glade mantle','rare','#76aa63',{hpRegen:.15}],
+ ['reedwatch_gloves','iron_gauntlets','Reedwatch grips','rare','#5baf9c',{maxMana:8}],
+ ['sailor_pin','hearth_pendant','Old salt’s compass rose','uncommon','#e2b57e',{magnet:10}],
+ ['burial_hood','ghost_hood','Vesper hood','unique','#a491d3',{maxMana:10}],
+ ['jade_wraps','iron_gauntlets','Jade serpent wraps','unique','#52ba82',{damageBonus:2}],
+ ['frost_treads','sandals','Hoarfrost boots','rare','#addcf2',{armor:3}],
+ ['crystal_pendant','hearth_pendant','Echo crystal','unique','#b988ed',{maxMana:14}],
+ ['veil_mantle','moss_cape','Veilwalker cloak','unique','#80619e',{speedBonus:.04}],
+ ['summit_crown','iron_coif','Greywake circlet','unique','#c5dce6',{maxHp:14}],
+ ['smuggler_coat','linen_shirt','Smuggler’s oilskin','unique','#98674e',{armor:6,magnet:12}],
+ ['stormcaller_blade','sun_blade','Stormcaller','legendary','#8bc9fb',{damage:34,description:'Every fifth melee hit strikes for 18 extra lightning damage, doubled in rain.'}],
+ ['living_longbow','hunter_bow','The Living Bow','legendary','#89cf74',{damage:32,description:'Grow one arrow every 15 seconds near trees while carrying fewer than 12.'}],
+ ['wanderer_steps','moon_steps','Boots of the Wanderer','legendary','#f0ae56',{speedBonus:.06,description:'An extra burst of speed on discovering a landmark.'}],
+ ['gravekeeper_light','hearth_pendant','Gravekeeper’s Lantern','legendary','#9be1ce',{maxMana:15,description:'Reveals the direction of unopened caches within 900 steps, even in darkness.'}],
+ ['wildbound_compass','hearth_pendant','The Wildbound Compass','mythical','#ff6474',{magnet:22,description:'Points to unopened treasure anywhere in your current realm. Find six regional treasures and win a game to restore it at home.'}],
+];
+for(const [id,base,name,rarity,artColor,bonus] of foundGear){
+ ITEMS[id]={...ITEMS[base],base:itemKind(base),set:undefined,variant:foundGear.findIndex(row=>row[0]===id)+21,name,artColor,rarity,color:RARITIES[rarity],stack:1,regional:rarity!=='legendary'&&rarity!=='mythical',questReward:true,
+  description:'Regional treasure. Collect six different caches to help restore the Wildbound Compass.',...bonus};
+}

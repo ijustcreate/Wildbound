@@ -1,4 +1,5 @@
 import {forestHash,forestNoise} from './forest-landscape.mjs';
+import {wildTrailCover} from './wild-terrain-transitions.mjs';
 import {wildLandsGround,wildLandsSurfaceAt} from './wild-lands-world.mjs';
 
 const span=224,step=4,pixel=2,survey=12,reach=292;
@@ -69,7 +70,8 @@ function buildThaw(design,maze,side){
    const frozen=smooth((distance-line+26)/68)*rowWeight;
    const inner=smooth(distance/27),outer=smooth((span-distance)/66);
    // The transition grows/shrinks in individual turf clusters before the blend ends.
-   c.globalAlpha=inner*outer*topFade*bottomFade*rowWeight;
+   // Keep the thaw from painting over the trail on the east approach.
+   c.globalAlpha=inner*outer*topFade*bottomFade*rowWeight*(1-wildTrailCover(wx,wy));
    if(c.globalAlpha<.015)continue;
    const grassIndex=Math.min(4,Math.floor((macro*.7+ramp*.3)*5));
    const snowIndex=Math.min(4,Math.floor((ramp*.84+grain*.16)*5));

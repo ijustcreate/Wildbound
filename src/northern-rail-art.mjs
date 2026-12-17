@@ -69,9 +69,11 @@ export function drawNorthernBridgeCables(c,g,bounds){
  for(const tower of mesh.towers){
   if(!visible(bounds,tower.x,tower.y-tower.z,125))continue;
   for(const side of [-1,1]){
-   const brace=[point(tower,side*edge,-4),point(tower,side*offset,-4)];
-   path(c,brace,'#48343b',9);
-   path(c,brace,'#a97259',3);
+   // Seat each tower on a cantilever with a full-width bearing at the deck.
+   const seat=point(tower,side*offset,-3),foot=point(tower,side*(edge-6),-3);
+   for(const [width,color] of [[34,'#392e39'],[28,'#87524a'],[17,'#aa6954'],[9,'#714248']])
+    path(c,[foot,seat],color,width);
+   for(const [x,y] of [seat,foot])rect(c,x-3,y-3,6,6,'#ce9969');
   }
  }
  for(let i=0;i<mesh.towers.length-1;i++){
@@ -118,7 +120,21 @@ function veil(c,q,time){
 }
 
 function portalArch(c,t,entry){
- const [x,y]=point(entry),width=142;
+ const [cx,cy]=point(entry),width=142,x=0,y=-21;
+ c.save();
+ c.translate(cx,cy);
+ // The line approaches from the west. Carry the rock behind the mouth
+ // and project the masonry across the rails, keeping the jambs vertical.
+ poly(c,[[0,-140],[75,-149],[133,-112],[172,-44],[225,12],[240,87],[137,106],[14,78]],'#403f4b');
+ poly(c,[[0,-140],[75,-149],[133,-112],[75,-113],[44,-78]],'#62606a');
+ poly(c,[[70,-110],[110,-77],[149,-4],[193,27],[223,82],[124,63]],'#333643');
+ c.transform(.72,-.52,0,1,0,0);
+ // Leave the approach exposed right up to the sill. The outer strata
+ // recede behind the face instead of crossing the track on the west.
+ c.beginPath();
+ c.moveTo(-116,-206);c.lineTo(92,-206);c.lineTo(126,65);
+ c.lineTo(82,70);c.lineTo(73,0);c.lineTo(-78,0);
+ c.lineTo(-84,44);c.lineTo(-99,44);c.closePath();c.clip();
  const ridge=(points,color)=>poly(c,points.map(([dx,dy])=>[x+dx,y+dy]),color);
  ridge([[-207,39],[-184,-12],[-146,-19],[-124,-61],[-95,-58],[-79,-101],[-66,-143],[-27,-154],[9,-176],[56,-156],[87,-125],[108,-81],[144,-69],[174,-25],[199,-13],[211,40],[165,57],[77,42],[-84,47],[-161,54]],'#443e49');
  ridge([[-198,34],[-182,-11],[-145,-17],[-124,-60],[-95,-55],[-80,-97],[-67,-138],[-28,-150],[9,-170],[31,-161],[4,-142],[-34,-123],[-49,-91],[-90,-76],[-113,-36],[-149,-19],[-175,30]],'#6a6b65');
@@ -135,6 +151,29 @@ function portalArch(c,t,entry){
  rect(c,x-21,y-62,42,11,'#42515b');rect(c,x-17,y-60,34,3,'#9fb4a1');
  const pulse=.53+Math.sin(t.time*3)*.1;
  rect(c,x-59,y-27,4,7,`rgba(243,200,114,${pulse})`);rect(c,x+58,y-26,4,7,`rgba(243,200,114,${pulse})`);
+ c.restore();
+ // Continue the exposed bed across the near lip, fading under the arch.
+ const dx=Math.cos(entry.a),dy=Math.sin(entry.a);
+ const approach=(s,side)=>[cx+dx*s-dy*side,cy+dy*s+dx*side];
+ const endAt=side=>-side*(dx-dy*.52/.72)/(dy+dx*.52/.72);
+ const half=t.design.gauge/2;
+ c.save();
+ for(let s=-104;s<40;s+=4){
+  const left=-half-12;
+  const right=Math.min(half+12,(12-s)*(dy+dx*.52/.72)/(dx-dy*.52/.72));
+  if(left>=right)continue;
+  c.globalAlpha=Math.min(1,(s+108)/26);
+  const tread=s%16===0;
+  path(c,[approach(s,left),approach(s,right)],s<-72?(tread?'#795f45':'#493f39'):
+    s<-40?(tread?'#604e40':'#393437'):(tread?'#39373a':'#252830'),5);
+ }
+ c.restore();
+ for(const side of [-1,1]){
+  const offset=side*half,end=endAt(offset);
+  path(c,[approach(-108,offset),approach(end+12,offset)],'#303b3d',5);
+  path(c,[approach(-108,offset),approach(-52,offset)],'#b6b9a0',2);
+  path(c,[approach(-52,offset),approach(end+7,offset)],'#737571',2);
+ }
 }
 
 export function northernRailLandmarks(g,bounds){

@@ -71,9 +71,12 @@ export function earnedQuidditchCups(player){
  return QUIDDITCH_CUP_TIERS.filter(cup=>won>=cup.wins&&!claimed.has(cup.id));
 }
 
-export function addQuidditchFlight(player,distance){
+export function addQuidditchFlight(player,distance,inMatch=true){
  if(!(distance>0)||!Number.isFinite(distance))return;
  const stats=player.quidditchRecord??={...EMPTY};
+ // Older records stored only a total. Exclude practice from the average going forward.
+ stats.matchDistance??=stats.gamesStarted?stats.distanceFlown:0;
+ if(inMatch)stats.matchDistance+=distance;
  stats.distanceFlown+=distance;
 }
 

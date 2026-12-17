@@ -96,7 +96,8 @@ test('the last available fixed step is marked once, with residual time left for 
  assert.deepEqual(steps,[false,false,true]);
  assertNear(clock.remainder/clock.step,.5);
  steps.length=0;
- assert.equal(clock.advance(1,(_,last)=>steps.push(last)),15);
+ assert.equal(clock.advance(1,(_,last)=>steps.push(last)),3);
+ assertNear(clock.remainder/clock.step,.5);
  assert.equal(steps.filter(Boolean).length,1);
  assert.equal(steps.at(-1),true);
 });

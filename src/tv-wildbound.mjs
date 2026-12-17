@@ -1,16 +1,20 @@
 // A self-contained, side-view Wildbound expedition reached through the lobby TV.
 // Board progress/physics stay isolated; collected items go to the owning hero.
+import {drawCanopyCreature,drawArenaAccents,drawCanopyShot} from './tv-canopy-art.mjs';
+import {bossGate,nextBoss,awakenBoss,hurtBoss,tickBoss,bossAvailable} from './tv-bosses.mjs';
+import {drawBoss,drawBossAttack} from './tv-boss-art.mjs';
+import {CANOPY_EVENTS,CANOPY_STATS,groundWave} from './tv-canopy.mjs';
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
 import {ARENA_WIDTH,ARENA_FLOOR,ARENA_BOARD_X,ARENA_ENEMIES,createArenaLevel,arenaSolids,moveArenaBody} from './tv-arena-level.mjs';
 import {drawArenaArchitecture,drawArenaBackdrop,drawArenaBoard} from './tv-arena-art.mjs';
-import {drawBoard} from './board.mjs';
-import {drawTvJourneyBoard,drawTvJourneyBackdrop,loadTvJourneyArt} from './tv-journey-board.mjs';
+
+import {drawTvAltarFace,drawTvJourneyBoard,drawTvJourneyBackdrop,loadTvJourneyArt} from './tv-journey-board.mjs';
 import {drawDie} from './render.mjs';
 import {drawItem} from './item-art.mjs';
 import {give} from './items.mjs';
 import {drawQuestionBlock,blockBreakParticles,tickBlockParticles,drawBlockParticles} from './tv-block-art.mjs';
 import {victoryRewards,drawVictoryChest} from './victory-chest.mjs';
-import {initArenaRun,startEncounter,openArenaBlessings,uprootNearbyBriar,tickArenaRun,tickBlessings,tickArenaMovement,arenaAttack,throwArenaThorn,arenaLoadout,cycleArenaKit,dropArenaSupply,kickShell,burstSpores,moveArenaEnemy,tickArenaProjectiles} from './tv-arena-run.mjs';
+import {refillArenaPlayer,initArenaRun,startEncounter,openArenaBlessings,uprootNearbyBriar,tickArenaRun,tickBlessings,tickArenaMovement,arenaAttack,throwArenaThorn,arenaLoadout,cycleArenaKit,dropArenaSupply,kickShell,burstSpores,moveArenaEnemy,tickArenaProjectiles} from './tv-arena-run.mjs';
 import {drawArenaRunHud,drawArenaRunWorld} from './tv-arena-run-art.mjs';
 import {newArenaEnemyStats,arenaRosterTheme,tvEnemyAnimation,tvEnemyPoseTime} from './tv-arena-roster.mjs';
 import {drawTvEnemyActor} from './tv-arena-roster-art.mjs';
@@ -23,7 +27,7 @@ const BOARDS=[TV_BOARD_X];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const TV_WILDBOUND_SCENE_WIDTH=360;
 export const TV_WILDBOUND_SCENE_TEMPLATES=Object.freeze(['West Gate','Rootwell Ascent','Canopy Crossing','Board Hearth','Living Arena','Crown Passage','Mossback Gallery','East Gate'].map(name=>Object.freeze({name})));
-const stats=kind=>newArenaEnemyStats(kind)||(kind==='mossback'?{w:34,h:32,speed:45,hp:2}:kind==='sporecap'?{w:36,h:34,speed:24,hp:2}:kind==='thornwing'?{w:28,h:25,speed:85,hp:1}:kind==='bramblecap'?{w:36,h:34,speed:54,hp:1}:kind==='goomba'?{w:28,h:25,speed:38,hp:1}:{w:37,h:52,speed:52,hp:2});
+const stats=kind=>CANOPY_STATS[kind]||newArenaEnemyStats(kind)||(kind==='mossback'?{w:34,h:32,speed:45,hp:2}:kind==='sporecap'?{w:36,h:34,speed:24,hp:2}:kind==='thornwing'?{w:28,h:25,speed:85,hp:1}:kind==='bramblecap'?{w:36,h:34,speed:54,hp:1}:kind==='goomba'?{w:28,h:25,speed:38,hp:1}:{w:37,h:52,speed:52,hp:2});
 
 export class TvWildbound {
   constructor(party=[],seed=1){
@@ -41,11 +45,16 @@ export class TvWildbound {
   random(){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/4294967296;}
   queueWave(kind='skirmish'){
     this.wave++;const capacity=Math.max(0,24-this.enemies.filter(e=>e.alive).length-this.waveQueue.length);
-    const count=Math.min(capacity,kind==='treasure'?4:kind==='champion'?5:6+Math.min(6,Math.floor(this.wave/3)*2));
+    const event=CANOPY_EVENTS[kind];
+    const count=Math.min(capacity,event?5:kind==='treasure'?4:kind==='champion'?4:6+Math.min(6,Math.floor(this.wave/3)*2));
+    const roster=event?.roster||arenaRosterTheme(Math.max(this.roundsCleared,(this.rollsTaken||1)-1)).roster;
+    const gates=event?['west-bridge','east-bridge','west-canopy','east-canopy',this.wave%2?'east-root':'west-root']:null;
     for(let i=0;i<count;i++){
-      const spawn=this.enemySpawns[(i+this.wave-1)%this.enemySpawns.length];
-      const roster=arenaRosterTheme(Math.max(this.roundsCleared,(this.rollsTaken||1)-1)).roster;
-      this.waveQueue.push({spawnId:spawn.id,kind:kind==='champion'&&i===0?'mossback':roster[(i+this.wave)%roster.length],champion:kind==='champion'&&i===0,delay:.8+Math.floor(i/6)*1.1+(i%6)*.12});
+      const spawnId=gates?.[i]??this.enemySpawns[(i+this.wave-1)%this.enemySpawns.length].id;
+      const champion=kind==='champion'&&i===0;
+      const species=event?roster[[0,0,1,2,0][i]]:roster[(i+this.wave)%roster.length];
+      this.waveQueue.push({spawnId:champion?'guardian':spawnId,kind:champion?'mossback':species,champion,
+        boss:champion?(this.encounter?.boss||nextBoss(this)):null,delay:champion?.12:.8+Math.floor(i/6)*1.1+(i%6)*.12});
     }
   }
   spawnAt(spawn,kind){
@@ -54,7 +63,9 @@ export class TvWildbound {
     this.enemies.push(e);return e;
   }
   defeat(e){if(!e.alive)return;e.alive=false;e.deathAge=0;this.defeated++;dropArenaSupply(this,e.x,e.y-22,'arrow');dropArenaSupply(this,e.x+12,e.y-22,this.defeated%3===0?'charge':'thorn');this.blockParticles.push(...blockBreakParticles(e.x,e.y-e.h/2,()=>this.random()).slice(0,6));if(this.blockParticles.length>128)this.blockParticles.splice(0,this.blockParticles.length-128);}
-  damageEnemy(e,damage=1){if(!e.alive||e.emerging>0)return;e.hp-=damage;e.hit=.25;if(e.arenaProfile&&e.intent){e.intent=null;e.recovery=.35;e.cooldown=Math.max(e.cooldown||0,1);}if(e.hp<=0)this.defeat(e);}
+  damageEnemy(e,damage=1){if(!e.alive||e.emerging>0)return;if(e.boss)return hurtBoss(this,e,damage);e.hp-=damage;e.hit=.25;
+    if(e.volley||e.cast||e.windup){e.volley=e.cast=e.windup=null;e.cooldown=1.2;}
+    if(e.arenaProfile&&e.intent){e.intent=null;e.recovery=.35;e.cooldown=Math.max(e.cooldown||0,1);}if(e.hp<=0)this.defeat(e);}
   tryTube(p){
     if(!p.grounded||p.tubeCooldown>0)return false;
     const source=this.tubes.find(t=>Math.abs(p.x-t.x)<49&&Math.min(Math.abs(p.y-t.y),Math.abs(p.y-(t.y+t.h)))<12);
@@ -67,12 +78,12 @@ export class TvWildbound {
   get ready(){return this.intro>=2.8;}
   finish(caller=null){
     if(this.won)return;
-    this.won=true;
+    this.won=true;this.encounter=null;this.roundState='idle';
     this.releaseOwnedDrops();
     this.victoryRewards=victoryRewards([...this.owners.values()],()=>this.random());
     this.message=caller?`${caller.hero.name||'Explorer'} calls WILDBOUND! Victory treasure awaits at the chest.`:'Victory treasure awaits! Interact to open the chest before returning to the lobby.';
     this.camera=clamp(TV_BOARD_X-VIEW_W/2,0,TV_WILDBOUND_WIDTH-VIEW_W);
-    this.hazards=[];this.thornRoots=[];this.waveQueue=[];this.projectiles=this.projectiles.filter(s=>s.friendly);
+    this.hazards=[];this.thornRoots=[];this.waveQueue=[];this.enemies=this.enemies.filter(e=>!e.boss);this.projectiles=this.projectiles.filter(s=>s.friendly);
   }
   roll(playerId=[...this.players.keys()][0]){
     if(this.won||this.rollView||this.boardCooldown>0||this.roundState==='blessing')return false;
@@ -85,7 +96,7 @@ export class TvWildbound {
   hurt(p){
     if(p.invulnerable>0)return;
     const loadout=arenaLoadout(this,p);if(loadout.heavy&&p.guard<=0){p.guard=6;p.invulnerable=.6;this.message='Armor holds · guard recharges in six seconds.';return;}
-    p.hp--;p.invulnerable=1.5;p.vy=-270;
+    p.stompChain=0;p.hp--;p.invulnerable=1.5;p.vy=-270;
     if(p.hp<=0){p.hp=3;p.x=p.checkpoint;p.y=p.checkpointY??FLOOR;p.vy=0;p.invulnerable=2;this.message=`${p.hero.name||'Explorer'} returns to the last hearth.`;}
   }
   dropItem(playerId,type,qty=1,metadata={}){
@@ -119,14 +130,16 @@ export class TvWildbound {
     const openSpawn=spawn=>active.every(p=>Math.abs(p.x-spawn.x)>=100||Math.abs(p.y-spawn.y)>=75);
     for(const pending of this.waveQueue)pending.delay-=dt;
     for(const pending of this.waveQueue.filter(q=>q.delay<=0)){
-      let spawn=this.enemySpawns.find(s=>s.id===pending.spawnId);
-      if(!spawn||!openSpawn(spawn)){
+      let spawn=pending.boss?bossGate(this):this.enemySpawns.find(s=>s.id===pending.spawnId);
+      if(!pending.boss&&(!spawn||!openSpawn(spawn))){
         pending.waiting=(pending.waiting||0)+dt;
         if(spawn&&pending.waiting<1.4)continue;
         spawn=this.enemySpawns.find(openSpawn);
         if(!spawn)continue;
       }
-      const spawned=this.spawnAt(spawn,pending.kind);if(spawned&&pending.champion)Object.assign(spawned,{champion:true,hp:10,w:48,h:46,speed:65});pending.done=true;
+      const spawned=this.spawnAt(spawn,pending.kind);
+      if(spawned&&pending.boss)awakenBoss(this,spawned,pending.boss);
+      pending.done=true;
     }
     this.waveQueue=this.waveQueue.filter(q=>!q.done);
     this.boardCooldown=Math.max(0,this.boardCooldown-dt);this.rollFlash=Math.max(0,this.rollFlash-dt);
@@ -146,6 +159,11 @@ export class TvWildbound {
       if(callWildbound&&uprootNearbyBriar(this,p))continue;
       if(callWildbound&&input.up&&Math.abs(p.x-TV_BOARD_X)<100&&openArenaBlessings(this))return;
       if(callWildbound&&this.tryTube(p))continue;
+      if(callWildbound&&input.down&&!input.up&&p.grounded&&p.y===FLOOR&&Math.abs(p.x-TV_BOARD_X)<110){
+        if(bossAvailable(this)&&!this.boardCooldown){startEncounter(this,0,p.id);this.boardCooldown=.8;}
+        else this.message='Challenge a guardian after two rolls and once the current guardian falls.';
+        continue;
+      }
       if(callWildbound&&!input.up&&p.grounded&&Math.abs(p.y-FLOOR)<10&&Math.abs(p.x-TV_BOARD_X)<110&&this.progress<TV_WILDBOUND_GOAL){this.roll(p.id);continue;}
       if(callWildbound){const hearth=this.playerSpawns.find(s=>Math.abs(s.x-p.x)<42&&Math.abs(s.y-p.y)<12);if(hearth){p.checkpoint=hearth.x;p.checkpointY=hearth.y;this.message=hearth.label+' · respawn attuned.';}}
       if(callWildbound&&this.progress>=TV_WILDBOUND_GOAL&&p.grounded&&Math.abs(p.y-FLOOR)<10&&Math.abs(p.x-TV_BOARD_X)<100){this.finish(p);break;}
@@ -166,6 +184,7 @@ export class TvWildbound {
           if(!block.used){block.used=true;this.loot.push({x:block.x,y:block.y-18,vy:-145,age:0,type:'unknown_mushroom',floor:block.y});this.blockParticles.push(...blockBreakParticles(block.x,block.y,()=>this.random()));if(this.blockParticles.length>128)this.blockParticles.splice(0,this.blockParticles.length-128);this.message='A strange purple mushroom! Collect it — its purpose is unknown.';}
         }else if(p.vy>=0&&beforeY<=block.y&&p.y>=block.y){p.y=block.y;p.vy=0;p.grounded=true;}
       }
+      if(p.grounded)p.stompChain=0;
       if(wasAirborne&&p.grounded&&incomingSpeed>90){
         const weight=Math.min(1,incomingSpeed/800);
         this.onLand?.(p.id,weight);
@@ -176,6 +195,14 @@ export class TvWildbound {
           }
         }
       }
+      for(const beacon of this.beacons){
+        if(beacon.lit||!p.grounded||p.y!==beacon.y||Math.abs(p.x-beacon.x)>26)continue;
+        beacon.lit=true;
+        beacon.litAt=this.time;
+        const linked=this.beacons.every(b=>b.lit);
+        if(linked)for(const ally of active)refillArenaPlayer(ally,true);
+        this.message=linked?'Crowns linked! Party hearts and supplies restored.':'Beacon lit! Reach the opposite crown to restore the party.';
+      }
       for(const seed of this.pickups)if(!seed.collected&&Math.abs(seed.x-p.x)<23&&Math.abs(seed.y-(p.y-24))<32){seed.collected=true;this.sunseeds++;if(this.sunseeds%5===0)p.hp=Math.min(3,p.hp+1);}
 
     }
@@ -185,22 +212,38 @@ export class TvWildbound {
       e.retractTime=Math.max(0,(e.retractTime||0)-dt);e.wakeTime=Math.max(0,(e.wakeTime||0)-dt);e.attackTime=Math.max(0,(e.attackTime||0)-dt);
       if(e.emerging>0){e.emerging=Math.max(0,e.emerging-dt);continue;}
       if(e.shell&&!e.shellSpeed){e.shellTimer-=dt;if(e.shellTimer<=0){e.shell=false;e.h=32;e.hp=2;e.wakeTime=.35;}}
-      e.vx=e.wakeTime>0?0:e.shell?e.shellSpeed:e.face*e.speed;
-      const oldX=e.x,blocked=moveArenaEnemy(this,e,dt);
-      // Turn before walking off an upper ledge; a kicked shell may fall to a lower route.
-      const support=e.y>=FLOOR||this.solids.some(s=>Math.abs(e.y-s.y)<2&&e.x+e.face*(e.w/2+5)>=s.x&&e.x+e.face*(e.w/2+5)<=s.x+s.w);
-      if(blocked||(!support&&e.grounded&&!e.shellSpeed&&e.kind!=='thornwing')){e.face*=-1;if(e.shellSpeed)e.shellSpeed*=-1;else e.x=oldX;}
-      if(e.shellSpeed&&!e.shellTransit)for(const other of this.enemies)if(other!==e&&other.alive&&other.emerging<=0&&Math.abs(e.x-other.x)<(e.w+other.w)/2&&Math.abs(e.y-other.y)<30){if(other.champion){if((other.shellHitCooldown||0)<=this.time){this.damageEnemy(other,e.shellPower>=2?4:2);other.shellHitCooldown=this.time+.4;}}else this.defeat(other);}
+      if(e.boss){
+        tickBoss(this,e,dt);
+        if(e.state==='enter'||e.state==='shift')continue;
+      }else{
+        e.vx=e.wakeTime>0?0:e.shell?e.shellSpeed:e.face*e.speed;
+        const oldX=e.x,blocked=moveArenaEnemy(this,e,dt);
+        if(!e.shellTransit&&Math.abs(e.x-oldX)<40)e.stride=(e.stride||0)+Math.abs(e.x-oldX);
+        // Turn before walking off an upper ledge; a kicked shell may fall to a lower route.
+        const support=e.y>=FLOOR||this.solids.some(s=>Math.abs(e.y-s.y)<2&&e.x+e.face*(e.w/2+5)>=s.x&&e.x+e.face*(e.w/2+5)<=s.x+s.w);
+        if(blocked||(!support&&e.grounded&&!e.shellSpeed&&e.kind!=='thornwing')){if(e.rush>0){e.rush=0;e.rest=.65;}e.face*=-1;if(e.shellSpeed)e.shellSpeed*=-1;else e.x=oldX;}
+        if(e.shellSpeed&&!e.shellTransit)for(const other of this.enemies)if(other!==e&&other.alive&&other.emerging<=0&&Math.abs(e.x-other.x)<(e.w+other.w)/2&&Math.abs(e.y-other.y)<30){if(other.champion){if((other.shellHitCooldown||0)<=this.time){this.damageEnemy(other,e.shellPower>=2?4:2);other.shellHitCooldown=this.time+.4;}}else this.defeat(other);}
+      }
       for(const p of this.players.values())if(!p.menuPaused&&!p.tubeTransit&&!e.shellTransit){
         const horizontallyOver=p.x+10>e.x-e.w/2&&p.x-10<e.x+e.w/2,enemyTop=e.y-e.h;
         const stomping=horizontallyOver&&p.y>p.previousY&&p.previousY<=enemyTop+8&&p.y>=enemyTop-2;
         if(stomping){
           if(e.champion){this.damageEnemy(e,2);p.invulnerable=Math.max(p.invulnerable,.25);}
+          else if(e.kind==='vaultnut'){
+            groundWave(this,e,p.id);this.defeat(e);this.message='Vaultnut reversed! Shockwaves sweep both sides.';
+          }
           else if(e.arenaProfile&&['beetle','skeleton'].includes(e.kind)){this.damageEnemy(e,1);this.message='Armor cracked · bounce away and strike again.';}
           else if(e.kind==='mossback'){
             e.shell=true;e.shellTimer=8;e.shellSpeed=0;e.h=23;e.kickGrace=.25;e.retractTime=.3;this.message='Mossback retracted · strike or bump the shell to send it sliding.';
-          }else{if(e.kind==='bramblecap'||e.kind==='sporecap')burstSpores(this,e,p);this.defeat(e);this.message='Stomp burst · spores strike nearby creatures!';}
-          p.y=p.previousY=enemyTop;p.vy=-330;p.grounded=false;break;
+          }else{if(e.kind==='bramblecap'||e.kind==='sporecap')burstSpores(this,e,p);this.defeat(e);this.message=e.kind==='bramblecap'||e.kind==='sporecap'?'Stomp burst · spores strike nearby creatures!':'Stomp! Hold Jump to bounce higher.';}
+          p.y=p.previousY=enemyTop;p.vy=commands[p.id]?.jump?-605:-330;
+          p.stompChain=(p.stompChain||0)+1;
+          if(p.stompChain>1){
+            p.dashCooldown=0;
+            this.message=p.stompChain+' stomp chain! Dash refreshed.';
+          }p.grounded=false;
+          p.airDodges=0;p.jumpBuffer=0;p.coyote=0;
+          break;
         }else if(horizontallyOver&&p.y>enemyTop+5&&p.y-(p.bodyHeight||58)+4<e.y){
           if(e.shell&&!e.shellSpeed){kickShell(this,e,p);}
           else if(!(e.kickGrace>0&&e.kicker===p.id)){if(p.invulnerable<=0)e.attackTime=.28;this.hurt(p);}
@@ -238,26 +281,49 @@ export class TvWildbound {
   draw(c,width,height,animator){
     c.save();c.fillStyle='#101d23';c.fillRect(0,0,width,height);
     const scale=Math.min(width/VIEW_W,height/VIEW_H);c.translate((width-VIEW_W*scale)/2,(height-VIEW_H*scale)/2);c.scale(scale,scale);
-    const viewWidth=width/scale,viewLeft=-(viewWidth-VIEW_W)/2,left=this.camera+viewLeft,right=left+viewWidth;
+    const viewWidth=width/scale,viewLeft=-(viewWidth-VIEW_W)/2;
     this.viewportWidth=Math.min(TV_WILDBOUND_WIDTH,viewWidth);
     c.beginPath();c.rect(viewLeft,0,viewWidth,VIEW_H);c.clip();
     this.drawLandscape(c,viewLeft,viewWidth);
-    this.verticalOffset=this.won?0:Math.max(0,116-Math.min(FLOOR,...[...this.players.values()].filter(p=>!p.unavailable).map(p=>p.y)));
-    c.save();c.translate(-this.camera,this.verticalOffset);
+    // Fit the highest explorer and the floor together, even on a crown jump.
+    const top=Math.min(FLOOR,...[...this.players.values()].filter(p=>!p.unavailable).map(p=>p.y));
+    const rise=this.won?0:Math.max(0,116-top);
+    const zoom=this.arenaZoom=(FLOOR-116)/(FLOOR-116+rise);
+    this.verticalOffset=FLOOR*(1-zoom);
+    const span=viewWidth/zoom;
+    const left=clamp(this.camera+VIEW_W/2-span/2,0,Math.max(0,TV_WILDBOUND_WIDTH-span));
+    const right=left+span;
+    this.visibleLeft=left;this.visibleRight=right;
+    c.save();c.translate(viewLeft+(span>TV_WILDBOUND_WIDTH?(span-TV_WILDBOUND_WIDTH)*zoom/2:0),this.verticalOffset);
+    c.scale(zoom,zoom);c.translate(-left,0);
     drawArenaArchitecture(c,this,left,right);
     drawArenaRunWorld(c,this,left,right);
     for(const block of this.blocks)if(block.x>left-40&&block.x<right+40)drawQuestionBlock(c,block,this.time);
     drawBlockParticles(c,this.blockParticles,left,right);
     for(const item of this.loot)if(item.x>left-40&&item.x<right+40){drawItem(c,item.type,item.x,item.y,32);c.fillStyle='#c58bfa';c.font='10px system-ui';c.textAlign='center';c.fillText(item.type==='unknown_mushroom'?'Strange mushroom':'Interact to pick up',item.x,item.y-22);}
     for(const x of BOARDS)if(x>left-110&&x<right+110)this.drawBoard(c,x);
+    for(const e of this.enemies)if(e.alive&&e.boss)drawBossAttack(c,e);
     for(const e of this.enemies)if((e.alive||e.deathAge<.4)&&e.x>left-100&&e.x<right+100){
+      if(e.boss){drawBoss(c,e,this.time);continue;}
       const action=tvEnemyAnimation(e)||(!e.alive?'death':e.emerging>0?'emerge':e.retractTime>0?'retract':e.wakeTime>0?'wake':e.shell?(e.shellSpeed?'slide':'shell'):e.hit>0?'hurt':e.attackTime>0?'attack':'walk');
       const poseTime=!e.alive?e.deathAge/.4:e.emerging>0?1-e.emerging/.65:e.retractTime>0?1-e.retractTime/.3:e.wakeTime>0?1-e.wakeTime/.35:e.hit>0?1-e.hit/.25:e.attackTime>0?1-e.attackTime/.28:undefined;
       c.save();if(e.emerging>0){c.beginPath();c.rect(e.x-65,e.y-75,130,78);c.clip();}
-      drawTvEnemyActor(c,animator,{...e,impFlightHeight:0,kind:e.kind==='thornwing'?'bee':e.kind,sprite:e.kind==='sporecap'?'bramblecap':e.kind==='thornwing'?'bee':e.kind,faceX:e.face,faceY:0,moving:Math.abs(e.vx)>1,step:(e.age||0)*e.speed*.14,animationAction:action,poseTime:e.arenaProfile?tvEnemyPoseTime(e):poseTime},this.time+(e.phase||0),e.champion?68:e.visualSize||48);c.restore();
+      if(e.grounded&&e.alive&&!e.emerging){
+        c.fillStyle='#12212b80';c.fillRect(Math.round(e.x-e.w*.44),e.y-2,Math.round(e.w*.88),3);
+      }
+      if(!drawCanopyCreature(c,e,this.time+e.phase)){
+        const winding=e.windup&&e.alive&&!e.shell,leaping=e.leap!=null&&e.alive&&!e.hit;
+        const clip=winding?'attack':leaping?'jump':e.rush>0&&e.alive?'run':e.rest>0&&action==='walk'?'idle':action;
+        const pose=winding ? .24*e.windup.age/e.windup.duration:leaping?clamp(.5+e.vy/620,0,1):poseTime;
+        drawTvEnemyActor(c,animator,{...e,impFlightHeight:0,sprite:e.kind,faceX:e.face,faceY:0,moving:Math.abs(e.vx)>1,
+          step:(e.stride||0)*.14,animationAction:clip,poseTime:e.arenaProfile?tvEnemyPoseTime(e):pose},this.time+(e.phase||0),e.champion?68:e.visualSize||48);
+        drawArenaAccents(c,e,this.time);
+      }
+      c.restore();
     }
     for(const shot of this.projectiles){
       if(shot.tubeTransit)continue;
+      if(shot.kind==='spark'||shot.kind==='quake'){drawCanopyShot(c,shot);continue;}
       if(shot.kind==='returning'){c.save();c.translate(shot.x,shot.y);c.rotate(this.time*16);drawItem(c,'starter_boomerang',0,0,24);c.restore();}
       else if(shot.kind==='rifle'){c.save();c.translate(shot.x,shot.y);c.rotate(Math.atan2(shot.vy||0,shot.vx));c.fillStyle='#f5b86b';c.fillRect(-18,-1,18,2);c.fillStyle=shot.color;c.fillRect(0,-2,6,4);c.restore();}
       else if(['magic','spore','venom','ember'].includes(shot.kind)){c.save();c.shadowColor=shot.color;c.shadowBlur=12;c.fillStyle=shot.color;c.beginPath();c.arc(shot.x,shot.y,shot.kind==='ember'?5:7,0,Math.PI*2);c.fill();c.restore();}
@@ -269,9 +335,17 @@ export class TvWildbound {
       const equipment=p.arenaKit?{...owner?.equipment,hand1:{spear:'stick',bow:'starter_bow',returning:'starter_boomerang',spell:'starter_wand'}[p.arenaKit],hand2:null}:owner?.equipment;
       const firing=arenaLoadout(this,p).role==='rifle';
       animator.draw(c,{...p.hero,...owner,equipment,appearance:{...DEFAULT_APPEARANCE,...owner?.appearance},kind:'player',x:p.x,y:p.y,faceX:p.face,faceY:0,moving:Math.abs(p.vx)>1,step:p.step,attack:firing?p.rifleFlash:p.attackTime,tvCrouch:p.crouchBlend||0,animationAction:firing&&p.rifleFlash>0?'ranged':!firing&&p.attackTime>0?'slash':p.crouchBlend>.01?(Math.abs(p.vx)>1?'walk':'idle'):undefined},this.time,71);
+      if(p.stompChain>1&&!p.grounded){
+        c.fillStyle='#112729';c.fillRect(p.x+14,p.y-42,30,18);c.fillStyle='#ffe393';c.font='bold 12px system-ui';c.textAlign='center';c.fillText('×'+p.stompChain,p.x+29,p.y-29);
+      }
       if(p.rifleFlash>0){const aim=p.aim||{x:p.face,y:0};c.fillStyle='#ffe3a4';c.fillRect(p.x+aim.x*28-3,p.y-(p.bodyHeight||58)*.53+aim.y*20-3,6,6);}
-      if(p.y+this.verticalOffset>=150){c.fillStyle='#fff3d1';c.textAlign='center';c.font='bold 13px system-ui';c.fillText(p.hero.name||'Explorer',p.x,p.y-(p.bodyHeight||58)-9);
-      for(let i=0;i<p.hp;i++){c.fillStyle='#e05e62';c.fillText('♥',p.x-16+i*16,p.y-(p.bodyHeight||58)-23);}}
+      // Keep the trail and interaction prompt clear. The HUD retains vitals.
+      const overBoard=Math.abs(p.x-TV_BOARD_X)<108&&p.y>360;
+      if(!overBoard&&p.y*zoom+this.verticalOffset>=150){c.fillStyle='#fff3d1';c.textAlign='center';c.font='bold 13px system-ui';const label=p.hero.name||'Explorer',labelY=p.y-(p.bodyHeight||58)-9;
+      const tagWidth=Math.max(52,Math.min(126,c.measureText(label).width+10));
+      c.fillStyle='#0a2024da';c.fillRect(p.x-tagWidth/2,labelY-26,tagWidth,30);
+      c.fillStyle='#fff3d1';c.fillText(label,p.x,labelY,tagWidth-6);
+      for(let i=0;i<p.hp;i++){c.fillStyle='#ff8280';c.fillText('♥',p.x-16+i*16,p.y-(p.bodyHeight||58)-23);}}
       c.restore();
     }
     if(this.won){
@@ -280,8 +354,8 @@ export class TvWildbound {
       c.save();c.translate(TV_BOARD_X+130,FLOOR-15);c.scale(1.6,1.6);c.translate(-800,-919);drawVictoryChest(c,chest);c.restore();
     }
     c.restore();
-    c.fillStyle='#102c2ce8';c.fillRect(viewLeft,0,viewWidth,56);c.textAlign='center';c.fillStyle='#f5e8c0';c.font='bold 20px Georgia';c.fillText('MOSSROOT COLISEUM',VIEW_W/2,25,Math.max(200,viewWidth-500));c.fillStyle='#d3c694';c.font='11px system-ui';c.fillText(`BOARD ${this.progress}/${TV_WILDBOUND_GOAL} · ${this.sceneAt(this.camera+VIEW_W/2).name.toUpperCase()}`,VIEW_W/2,45);c.textAlign='left';
-    c.fillStyle='#102c2ce8';c.fillRect(viewLeft,510,viewWidth,30);c.fillStyle='#e5d5a9';c.font='15px system-ui';c.font='12px system-ui';c.fillText(this.message,viewLeft+20,530,viewWidth-40);
+    c.fillStyle='#102c2ce8';c.fillRect(viewLeft,0,viewWidth,56);c.textAlign='center';c.fillStyle='#f5e8c0';c.font='bold 20px Georgia';c.fillText('MOSSROOT COLISEUM',VIEW_W/2,25,Math.max(200,viewWidth-500));c.fillStyle='#d3c694';c.font='11px system-ui';c.fillText(`${this.sceneAt(this.camera+VIEW_W/2).name.toUpperCase()}`,VIEW_W/2,45);c.textAlign='left';
+    c.fillStyle='#0c2225';c.fillRect(viewLeft,446,viewWidth,64);c.fillStyle='#102c2ce8';c.fillRect(viewLeft,510,viewWidth,30);c.fillStyle='#e5d5a9';c.font='15px system-ui';c.font='12px system-ui';c.fillText(this.message,viewLeft+20,530,viewWidth-40);
     this.drawArenaMap(c,viewLeft,viewWidth);
     if(this.rollFlash>0){c.fillStyle='#f4dc96';c.textAlign='center';c.font='bold 55px Georgia';c.fillText(`+${this.lastRoll}`,VIEW_W/2,153);}
     drawArenaRunHud(c,this,viewLeft,viewWidth);
@@ -292,12 +366,18 @@ export class TvWildbound {
   }
   drawLandscape(c,left=0,width=VIEW_W){c.imageSmoothingEnabled=false;drawArenaBackdrop(c,this.camera,left,width,this.time);}
   drawArenaMap(c,left,width){
-    const w=Math.min(280,width*.35),x=left+width-w-20,y=468;c.fillStyle='#0f2425dd';c.fillRect(x-7,y-5,w+14,36);
-    c.fillStyle='#668875';c.fillRect(x,y+18,w,2);
-    for(const tube of this.tubes){c.fillStyle='#6bbb8a';c.fillRect(x+tube.x/TV_WILDBOUND_WIDTH*w,y+tube.y/437*18,3,4);}
+    const w=280,x=left+width-w-20,y=465;
+    c.fillStyle='#0b2025f2';c.fillRect(x-7,y-3,w+14,42);
+    const px=v=>x+Math.round(v/TV_WILDBOUND_WIDTH*w),py=v=>y+Math.round(v/437*20);
+    c.fillStyle='#668875';c.fillRect(x,y+20,w,2);
+    for(const s of this.platforms)c.fillRect(px(s.x),py(s.y),Math.ceil(s.w*w/TV_WILDBOUND_WIDTH),2);
+    for(const b of this.beacons){c.fillStyle=b.lit?'#8effcb':'#ffce68';c.fillRect(px(b.x)-2,py(b.y)-5,5,5);}
+    c.fillStyle='#6bbb8a';for(const t of this.tubes)c.fillRect(px(t.x)-1,py(t.y),3,4);
     c.fillStyle='#f4d283';c.fillRect(x+w/2-2,y+14,4,6);
-    for(const p of this.players.values()){c.fillStyle=p.hero.color||'#b8e6e0';c.fillRect(x+p.x/TV_WILDBOUND_WIDTH*w-2,y+p.y/437*18-3,4,4);}
-    c.fillStyle='#e4d5ad';c.textAlign='left';c.font='8px monospace';c.fillText(`WAVE ${this.wave}  ·  ${this.enemies.filter(e=>e.alive).length+this.waveQueue.length} ENEMIES  ·  ${this.sunseeds}/${this.pickups.length} SUNSEEDS`,x-3,y+28);
+    c.fillStyle='#ff8274';for(const e of this.enemies)if(e.alive)c.fillRect(px(e.x)-2,py(e.y)-4,4,4);
+    c.fillStyle='#ffed8f';for(const s of this.roundObjects)if(!s.collected)c.fillRect(px(s.x)-2,py(s.y)-4,4,4);
+    for(const p of this.players.values())if(!p.unavailable){c.fillStyle=p.hero.color||'#b8e6e0';c.fillRect(px(p.x)-2,py(p.y)-6,5,6);}
+    c.fillStyle='#e4d5ad';c.textAlign='left';c.font='10px system-ui';c.fillText(`Wave ${this.wave}    ·    ${this.enemies.filter(e=>e.alive).length+this.waveQueue.length} foes    ·    ${this.pickups.filter(s=>s.collected).length}/${this.pickups.length} sunseeds`,x,y+34);
   }
   drawIntro(c,left=0,width=VIEW_W){
     const t=this.intro,fade=t<.5?1:clamp((2.8-t)/1.2,0,1);
@@ -323,5 +403,5 @@ export class TvWildbound {
     c.restore();
     c.restore();
   }
-  drawBoard(c,x){drawArenaBoard(c,x,this.progress,this.time,this,drawBoard);}
+  drawBoard(c,x){drawArenaBoard(c,x,this,drawTvAltarFace);}
 }

@@ -1,4 +1,5 @@
 import {reedShark} from './reed-shark-data.mjs';
+import {pathPeriod} from './simulation-cadence.mjs';
 import {crowdSteering,enemyPursuitGoal} from './enemy-systems.mjs';
 import {rigSubject} from './rig-subjects.mjs';
 import {WILD_FAUNA_KINDS} from './wild-fauna-data.mjs';
@@ -15,12 +16,12 @@ export const flies=e=>e.flying===true||['pelican','bat','wasp','bee','tsetse','d
 export const swims=e=>e.holidayReindeer||e.heroFollower===true||['snake','anaconda','shore_goblin','oathless_captain','scooby_doo'].includes(e.kind)||e.villagerId==='april';
 export function clearShot(g,a,b,r=2){const d=Math.hypot(b.x-a.x,b.y-a.y),n=Math.max(1,Math.ceil(d/4));for(let i=1;i<n;i++)if(g.projectileBlocked(a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n,r,false,a))return false;return true;}
 export function advanceShot(g,b,dt,r=2){const dx=b.vx*dt,dy=b.vy*dt,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/4));for(let i=0;i<n;i++){const x=b.x+dx/n,y=b.y+dy/n;if(g.projectileBlocked(x,y,r,true,b)){b.life=0;return false;}b.x=x;b.y=y;}return true;}
-export function segmentOpen(from,to,blocked,spacing=6){
+export function segmentOpen(from,to,blocked,spacing=6,endChecked=false){
  const samples=Math.max(1,Math.ceil(Math.hypot(to.x-from.x,to.y-from.y)/spacing));
- for(let i=1;i<=samples;i++)if(blocked(from.x+(to.x-from.x)*i/samples,from.y+(to.y-from.y)*i/samples))return false;
+ for(let i=1;i<=(endChecked?samples-1:samples);i++)if(blocked(from.x+(to.x-from.x)*i/samples,from.y+(to.y-from.y)*i/samples))return false;
  return true;
 }
-const caches=new WeakMap(),routes=new WeakMap();
+const caches=new WeakMap(),routes=new WeakMap(),directApproaches=new WeakMap();
 const refreshBudgets=new WeakMap();
 // Existing safe routes may serve one more tick when a crowd retargets together.
 function allowRoutineRefresh(game){
@@ -66,7 +67,8 @@ export function findPath(g,e,target){
  if(start===goal&&!scooby)return [];
  const goalBlocked=!walkable(goal);
  if(goalBlocked&&!partial)return [];
- const heuristic=id=>Math.abs(id%width-goal%width)+Math.abs(Math.floor(id/width)-Math.floor(goal/width));
+ const gx=goal%width,gy=Math.floor(goal/width);
+ const heuristic=id=>Math.abs(id%width-gx)+Math.abs(Math.floor(id/width)-gy);
  const cellCount=width*height,costs=new Float32Array(cellCount).fill(Infinity),parents=new Int32Array(cellCount).fill(-1),closed=new Uint8Array(cellCount),open=[];
  const radius=actorRadius(e),flying=!e.villagerId&&flies(e),swimming=!!e.villagerId||swims(e),door=!e.villagerId&&usesDoors(e),offset=e.villagerId?0:collisionOffset(g,e);
  const edgeOpen=(a,b,samples)=>{
@@ -84,7 +86,11 @@ export function findPath(g,e,target){
  }else{costs[start]=0;open.push(start);}
  let found=-1,closest=start;
  for(let iter=0;open.length&&iter<cellCount;iter++){
-  let best=0;for(let i=1;i<open.length;i++)if(costs[open[i]]+heuristic(open[i])<costs[open[best]]+heuristic(open[best]))best=i;
+  let best=0,score=costs[open[0]]+heuristic(open[0]);
+  for(let i=1;i<open.length;i++){
+   const next=costs[open[i]]+heuristic(open[i]);
+   if(next<score){score=next;best=i;}
+  }
   const id=open.splice(best,1)[0];if(closed[id])continue;closed[id]=1;
   const remaining=heuristic(id);
   if(remaining<heuristic(closest))closest=id;
@@ -117,20 +123,42 @@ export function navigateEnemy(g,e,target,dt){
  // Grid centers can miss a narrow walkable strip or stop before the actual
  // follow point. Use the real actor footprint along a clear direct approach.
  const separation=Math.hypot(target.x-e.x,target.y-e.y);
- const blocked=(x,y)=>g.blocked(x,y,actorRadius(e),flies(e),swims(e),false,collisionOffset(g,e),e.jumpHeight||0,false,e);
- if(separation>0&&!blocked(target.x,target.y)&&segmentOpen(e,target,blocked,scooby?3:6)){
+ const radius=actorRadius(e),air=flies(e),water=swims(e),offset=collisionOffset(g,e);
+ const blocked=(x,y)=>g.blocked(x,y,radius,air,water,false,offset,e.jumpHeight||0,false,e);
+ // This hint only selects steering. Actual movement still checks the live
+ // terrain and bodies. Never reuse it for firing or line-of-sight checks.
+ const crowd=!scooby&&!e.heroFollower&&g.enemies?.length>=24&&Number.isFinite(g.time);
+ const hint=crowd&&directApproaches.get(e);
+ const period=pathPeriod(g,separation);
+ // Crowding can stop a perfectly clear approach. Keep its steering hint
+ // through body contact, and remember failed rays until the next replan.
+ // Never skip moveActor, which checks every actual step against live geometry.
+ const reuse=hint&&hint.world===g&&hint.house===g.house&&hint.scene===g.scenery&&
+   hint.revision===g.house?.destructionRevision&&hint.air===air&&hint.water===water&&
+   hint.radius===radius&&hint.offset===offset&&hint.height===(e.jumpHeight||0)&&
+   g.time>=hint.at&&g.time-hint.at<period&&
+   (target.x-hint.tx)**2+(target.y-hint.ty)**2<32**2&&(e.x-hint.x)**2+(e.y-hint.y)**2<48**2;
+ // segmentOpen includes the endpoint. Test it first for blocked goals,
+ // then only the intermediate points along an unobstructed segment.
+ const direct=separation>0&&(reuse?hint.open:!blocked(target.x,target.y)&&segmentOpen(e,target,blocked,scooby?3:6,true));
+ if(crowd&&!reuse&&separation>0)directApproaches.set(e,{world:g,house:g.house,scene:g.scenery,
+   revision:g.house?.destructionRevision,air,water,radius,offset,height:e.jumpHeight||0,
+   at:g.time,x:e.x,y:e.y,tx:target.x,ty:target.y,open:direct});
+ if(direct){
    e.faceX=(target.x-e.x)/separation;e.faceY=(target.y-e.y)/separation;e.state='hunt';
    const step=Math.min(separation,e.speed*dt),steer=crowdSteering(g,e,e.faceX*step,e.faceY*step,actorRadius(e));
    const moved=g.moveActor(e,steer.x,steer.y,flies(e));
+   if(reuse&&moved<step*.5&&blocked(e.x+steer.x,e.y+steer.y))directApproaches.delete(e);
    if(!(scooby||e.heroFollower)||moved>0||step===0)return moved>0;
  }
  const {signature,geometry,spacing}=gridFor(g,e),goal=Math.floor(target.x/spacing)+':'+Math.floor(target.y/spacing);
  const now=g.time||0;
  let route=routes.get(e);
- if(!route||route.geometry!==geometry||route.goal!==goal||route.signature!==signature||now>route.expires){
+ const retarget=route&&route.goal!==goal&&(!crowd||now-route.at>=period||!route.path.length);
+ if(!route||route.geometry!==geometry||retarget||route.signature!==signature||now>route.expires){
    if(route)route.waitSince??=now;
    if(!route||route.geometry!==geometry||!route.path.length||now-route.waitSince>=.15||allowRoutineRefresh(g)){
-     route={geometry,goal,signature,expires:now+.9,path:findPath(g,e,target)};
+     route={geometry,goal,signature,at:now,expires:now+.9,path:findPath(g,e,target)};
      routes.set(e,route);
    }
  }

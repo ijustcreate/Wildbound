@@ -1,5 +1,6 @@
 // Self-contained generation: do not import world.mjs (which routes biomes here).
 // Coordinates are world pixels; rootY and graveyardFootprint are on the ground.
+import {zombieRole} from './zombie-roles.mjs';
 export const GRAVEYARD_TILE = 32;
 const regionalCollisionCache=new WeakMap();
 export const GRAVEYARD_SCENERY_LIMIT = 320;
@@ -180,7 +181,7 @@ function emerge(g,stone,plot,roll,disturber) {
     attack:0,moving:false,faceX:0,faceY:1,temperament:'patient',orbit:1,tacticTime:2,
     group:'grave:'+plot.id,ambientGraveSpawn:true,eventBound:false,equipment:{},
     graveEmergence:{elapsed:0,duration:GRAVE_EMERGENCE_SECONDS,origin:{x,y,groundY:y+14,plotId:plot.id}}};
-  if(kind==='zombie')e.zombieVariant=['shambler','one_arm','broken_jaw'][Math.floor(graveyardHash(g.seed,x,y)*3)];
+  if(kind==='zombie')e.zombieVariant=zombieRole(Math.floor(graveyardHash(g.seed,x,y)*3),graveyardHash(g.seed,x+43,y-97));
   if(disturber){e.aggro=true;e.zombieLastSeen={id:disturber.id,x:disturber.x,y:disturber.y,remaining:6};}
   g.configureCreature?.(e,false);
   e.state='emerging';e.moving=false;

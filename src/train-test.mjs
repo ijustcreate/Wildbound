@@ -1,3 +1,5 @@
+import {tickRvClimb} from './car-surface.mjs';
+import {cacheHint} from './regional-caches.mjs';
 import {COTTAGE,cottageBlocked} from './keeper-cottage.mjs';
 import {tickVisits,tickShop,truckBlocks} from './maple-visits.mjs';
 import {advanceResidents,standBlocked} from './maple-court-people.mjs';
@@ -147,9 +149,11 @@ import {fossilHollowBlocked} from './fossil-hollow-art.mjs';
 import {openVoidMoonveil,voidMoonveilPrompt,tendHollowCamp,hollowCampPrompt} from './void-moonveil-quest.mjs';
 import {moonveilCatOutside,moonveilStoneBlocked} from './wild-runic-sanctuary-site.mjs';
 import {redwoodGroundBlocked} from './redwood-layout.mjs';
+import {interactSunstone,sunstonePrompt} from './excalibur.mjs';
 import {interactRedwoodLake,interactRedwoodQuest,redwoodLakePrompt,redwoodQuestPrompt} from './redwood-quest.mjs';
 import {interactRedwoodClimb,moveRedwoodCanopy,redwoodCanopyActive,redwoodClimbPrompt,tickRedwoodGuide} from './redwood-traversal.mjs';
 import {catchableWildCoastalCritter,tickWildCoastalCritters} from './wild-coastal-critters.mjs';
+import {ambientDelta} from './simulation-cadence.mjs';
 import {inQuidditch,interactQuidditchScene,quidditchScenePrompt,tickQuidditchScene} from './quidditch-scene.mjs';
 import {quidditchFieldBlocked} from './quidditch-layout.mjs';
 import {tickDiagonFootprints} from './diagon-footprints.mjs';
@@ -164,6 +168,7 @@ import {tickShackBoggart} from './hogsmeade-boggart.mjs';
 import {controllerButtonNames,trainCabButtons} from './controls.mjs';
 import {railwayForestBlocked} from './railway-forest.mjs';
 import {railwaySurface,railwayTravelSurface} from './railway-water.mjs';
+import {expireEffects} from './particles.mjs';
 import {stationDeckAt,stationHardscapeHeightAt,stationBlocked,tickStationCats,syncStationAssets} from './railway-station.mjs';
 import {claimTrainCocoa,transferTrainTreats} from './hot-chocolate.mjs';
 import {startJump,tickJump,releaseJump,jumpMotion} from './jumping.mjs';
@@ -473,6 +478,7 @@ export function trainInteraction(g,p,cs=null){
   interactMuseum(g,p)||interactFlooHearth(g,p)||interactHogwarts(g,p)||interactHogwartsDuelling(g,p)||interactHogwartsLife(g,p);
  if(!r&&interactHogwarts(g,p))return true;
  if(!r&&interactLighthouse(g,p))return true;
+ if(!r&&interactSunstone(g,p))return true;
  if(!r&&(interactRedwoodQuest(g,p)||interactRedwoodClimb(g,p)||interactRedwoodLake(g,p)))return true;
  if(redwoodCanopyActive(t,p))return false;
  if(!r&&interactCastle(g,p,switchWildLandsLayer))return true;
@@ -592,6 +598,7 @@ function worldTrainPrompt(g,p){
  }
  if(hogwarts)return key+' · '+hogwarts;
  const lighthouse=!r&&lighthousePrompt(g,p);if(lighthouse)return key+' · '+lighthouse;
+ const stone=!r&&sunstonePrompt(g,p);if(stone)return key+' · '+stone;
  const redwood=!r&&(redwoodQuestPrompt(g,p)||redwoodClimbPrompt(t,p)||redwoodLakePrompt(g,p));
  if(redwood)return key+' · '+redwood;
  if(redwoodCanopyActive(t,p))return '';
@@ -620,7 +627,7 @@ function worldTrainPrompt(g,p){
   const magic=alleyPrompt(g,p)||owlPrompt(g,p);if(magic)return key+' · '+magic;
   const ice=nearbyNativeIce(g,p);if(ice)return key+' · '+(ice.kind==='winter_cache'?'WINTER SUPPLIES':'FROST BERRIES');
   const site=nearbyWildSite(g,p);
-  if(site&&(site!==VEIL_GLAIVE_CHEST||!t.wildExploration?.opened.has(site.id)))return key+(site===VEIL_GLAIVE_CHEST?' · OPEN VEILKEEPER’S CHEST':' · OPEN CHEST');
+  if(site&&(site!==VEIL_GLAIVE_CHEST||!t.wildExploration?.opened.has(site.id)))return key+(site===VEIL_GLAIVE_CHEST?' · OPEN VEILKEEPER’S CHEST':' · '+cacheHint(t.wildExploration,site.id));
   const gate=wildLandsGatePrompt(g,p);if(gate)return key+' · '+gate;
   const home=wildHomesteadPrompt(g,p);if(home)return key+' · '+home;
   if(springboardForTakeoff(t.design,p))return jump+' · SPRINGBOARD DIVE';
@@ -747,6 +754,7 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
   }
   if(tickRailwayStoragePlayer(g,p,input,old,dt))return;
   let r=p.trainRide,c=r?cs[r.car]:null;const locomotionStep=p.step||0,motionStart=r?{car:r.car,x:r.x,y:r.y,gangway:!!r.gangway}:{x:p.x,y:p.y};let mx=clamp(input.x||0,-1,1),my=clamp(input.y||0,-1,1);const norm=Math.max(1,Math.hypot(mx,my));
+  if(tickRvClimb(g,p,dt))return;
   if(tickShop(g,p,input,use,dt))return;
   if(onCourt(t)&&tickYard(g,p,input,use,jump,dt,(x,y)=>trainWorldBlocked(g,x,y,8,false,false,0,false,p)))return;
   if(usingToilet(g,p)||tickCourtSeat(g,p,input,use,jump)||tickCampLog(g,p,input,use,jump)||tickGardenBench(g,p,input,use,jump)||tickDivinationSeat(g,p,input,use,jump)||tickHouseSeat(g,p,input,use,jump))return;
@@ -780,7 +788,7 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
   // coastal critter on release without enabling underwater weapon attacks.
   if(p.swimming&&p.diveDepth>.12&&old.attack&&!input.attack&&[p.equipment?.hand1,p.equipment?.hand2].includes('critter_net')&&
    catchableWildCoastalCritter(g,p))g.attack?.(p);
-  p.walking=Math.hypot(mx,my)>0&&Math.hypot(mx,my)<.75;const motion=g.playerDashMotion?.(p,r?.seat||r?.driving?{...input,dodge:false}:input,dt,mx/norm,my/norm,controlled)||{x:mx/norm,y:my/norm,speed:133};mx=motion.x;my=motion.y;let moveScale=(p.bowAiming||p.holdingPosition||p.swordChargeAim||p.swordDash)?0:motion.speed;const swordProgress=1-(p.attack||0)/(p.attackDuration||.34);if(p.swordFacing&&p.attack>0){p.faceX=p.swordFacing.x;p.faceY=p.swordFacing.y;moveScale*=swordPause>0?0:swordProgress<.48?.48:.85;}
+  p.walking=Math.hypot(mx,my)>0&&Math.hypot(mx,my)<.75;const motion=g.playerDashMotion?.(p,r?.seat||r?.driving?{...input,dodge:false}:input,dt,mx/norm,my/norm,controlled)||{x:mx/norm,y:my/norm,speed:133};mx=motion.x;my=motion.y;let moveScale=(p.bowAiming||p.holdingPosition||p.swordChargeAim||p.swordDash)?0:motion.speed;if(p.equipment?.feet==='wanderer_steps'&&t.time<p.explorerRushUntil)moveScale*=1.18;const swordProgress=1-(p.attack||0)/(p.attackDuration||.34);if(p.swordFacing&&p.attack>0){p.faceX=p.swordFacing.x;p.faceY=p.swordFacing.y;moveScale*=swordPause>0?0:swordProgress<.48?.48:.85;}
   if(onRedwood&&moveRedwoodCanopy(g,p,input,old,dt,mx,my,moveScale)){
    if(use&&!p.jumpHeight)trainInteraction(g,p,cs);
    g.tickMeleeContact?.(p);syncControlledFollower(g,p,dt);
@@ -955,7 +963,12 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
  if(tickAlley(g,dt)&&expeditionLayersActive(g))return true;
  tickPirateShip(g,dt);tickTickTockCrocodile(g);if(!t.finalGame||t.finalGame.opened){tickMountainEncounters(g);tickWildBiomeSpawns(g);}
  syncWildWebs(g);
- tickWildCoastalCritters(g,dt);
+ const coastDt=ambientDelta(g,'coast',dt);
+ // Coastal walkers accept at most 100 ms per move.
+ if(coastDt){
+  if(coastDt>.100001)tickWildCoastalCritters(g,coastDt-.1);
+  tickWildCoastalCritters(g,Math.min(coastDt,.1));
+ }
  tickShackBoggart(g);
  if(g.portals.length)tickPortalClosures(g,dt,g.portals.filter(d=>d.railwayScene&&privateStoragePortal(d)));
  tickCharmStatuses(g,dt);inputs=tickPartyResurrections(g,dt,charmInputs(g,inputs));tickField(g,dt,inputs);g.tickWorldLoot?.(dt);tickPetRoster(g);tickGhosts(g,dt);tickVillagers(g,dt);
@@ -1028,7 +1041,7 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
  tickScoobyTunnel(g);
  for(const p of g.players)tickHogwartsDirections(g,p,d.activeRoom);
  if(d.wildLands)tickTracks(g);
- for(const fx of g.effects||[])fx.life-=dt;g.effects=(g.effects||[]).filter(f=>f.life>0);for(const trap of g.traps||[])trap.life-=dt;g.traps=(g.traps||[]).filter(f=>f.life>0);
+ g.effects=expireEffects(g.effects||[],dt);for(const trap of g.traps||[])trap.life-=dt;g.traps=(g.traps||[]).filter(f=>f.life>0);
  for(const id of services)withRailService(t,id,()=>tickTrainRest(g,dt,groups?.[id]||cs));
  if(!primary){tickRailwaySalvage(g,dt,inputs);return true;}
  mark('combat-effects');

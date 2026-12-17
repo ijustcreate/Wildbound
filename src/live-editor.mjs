@@ -1,15 +1,14 @@
 import {paintShape} from './live-edit-shapes.mjs';
 import {PlacementWorkbench} from './live-edit-workbench.mjs';
-import {applyUnitRoute} from './live-edit-routes.mjs';
+import {applyEdit,restoreScene} from './live-edit-replay.mjs';
 import {LiveEditState,liveEditScene} from './live-edit-state.mjs';
-import {castlePropsAvailable,placementValue,placementTargets,getPlacement,applyPlacement,placementOverride,restorePlacementOverrides} from './live-edit-placement.mjs';
+import {castlePropsAvailable,placementValue,placementTargets,getPlacement,placementOverride} from './live-edit-placement.mjs';
 import {collisionSize,terrainSize} from './live-world-grid.mjs';
-import {drawCollisionTiles,paintTerrainPoint,applyCollisionCell,terrainBrushes,terrainCellAt,applyTerrainCell} from './live-edit-terrain.mjs';
-import {spawnTargets,getSpawn,applySpawn} from './live-edit-spawns.mjs';
+import {drawCollisionTiles,paintTerrainPoint,terrainBrushes,terrainCellAt} from './live-edit-terrain.mjs';
+import {spawnTargets,getSpawn} from './live-edit-spawns.mjs';
 import {headwearTargets,headwearFor,applyHeadwear,setHeadwearPicking,setHeadwearPreview,DEFAULT_HEADWEAR_FIT} from './live-edit-headwear.mjs';
 
 const categories = [['props','Props'],['buildings','Buildings'],['trees','Trees'],['ground','Ground'],['collision','Collision'],['spawns','Spawns'],['characters','Characters']];
-const applyEdit = {collision:applyCollisionCell,route:applyUnitRoute,placement:applyPlacement,terrain:applyTerrainCell,spawn:applySpawn,headwear:applyHeadwear};
 const headwearScene = 'characters';
 const compass = {N:'North',NE:'Northeast',E:'East',SE:'Southeast',S:'South',SW:'Southwest',W:'West',NW:'Northwest'};
 const headwearFields = [['x','Offset X',-30,30,.5],['y','Offset Y',-30,30,.5],['scale','Scale',.25,3,.05],['rotation','Angle',-180,180,1]];
@@ -34,27 +33,42 @@ const endOfBounds = bounds => ({x:bounds.x+(bounds.w ?? bounds.width),y:bounds.y
 const originalGround = 'original';
 
 export class LiveEditor {
-  constructor({root, canvas, getContext, toggleProfiler, clearMouse, authoring = true}) {
+  constructor({root, canvas, getContext, toggleProfiler, clearMouse, authoring = true},runtime) {
     this.getContext = getContext;
     this.toggleProfiler = toggleProfiler;
     this.canvas = canvas;
     this.clearMouse = clearMouse;
     this.authoring = authoring;
-    this.state = new LiveEditState();
+    this.state = runtime?.state ?? new LiveEditState();
     this.category = 'props';
     this.active = false;
     this.workbench=new PlacementWorkbench(this);
     // Browser players still load and apply their existing scene edits.
+    if(runtime){
+      this.toggle=runtime.toggle;
+      this.panel=runtime.panel;
+      this.loaded=true;
+      this.loadError=runtime.loadError;
+      this.game=runtime.game;
+      this.scene=runtime.scene;
+      this.design=runtime.design;
+      this.workbench.original=runtime.original;
+    }
     this.build(authoring ? root : document.createDocumentFragment());
+    if(runtime){
+      this.sceneName.textContent=getContext().label || 'Current scene';
+      this.workbench.syncView();
+      return;
+    }
     this.load = this.state.load().catch(error => { this.loadError = error; }).finally(() => { this.loaded = true; });
   }
 
   build(root) {
-    this.toggle = element('button','Edit',{'type':'button','class':'live-edit-toggle','aria-expanded':'false','aria-controls':'live-edit-inspector','hidden':''});
+    this.toggle ??= element('button','Edit',{'type':'button','class':'live-edit-toggle','aria-expanded':'false','aria-controls':'live-edit-inspector','hidden':''});
     this.toggle.onclick = () => this.setActive(!this.active);
     this.overlay = element('canvas','',{'class':'live-edit-overlay','aria-hidden':'true'});
     this.overlay.hidden = true;
-    this.panel = element('section','',{'id':'live-edit-inspector','aria-label':'Live editor'});
+    this.panel ??= element('section','',{'id':'live-edit-inspector','aria-label':'Live editor'});
     this.panel.hidden = true;
     const header = element('header','',{'class':'live-edit-header'});
     this.sceneName = element('small');
@@ -168,14 +182,7 @@ export class LiveEditor {
       this.hatOpen = false;
       this.cursor = null;
       this.sceneName.textContent = label || 'Current scene';
-      const placement = this.state.records(scene,'placement');
-      if (placement){
-        for(const id of Object.keys(placement))this.workbench.remember(id,placementValue(getPlacement(game,id)));
-        restorePlacementOverrides(game,placement);
-      }
-      for (const kind of ['terrain','collision','spawn','route']) {
-        for (const [id,value] of Object.entries(this.state.records(scene,kind) || {})) applyEdit[kind](game,id,value);
-      }
+      restoreScene(this.state,game,scene,this.workbench.original);
       setHeadwearPicking(game,this.active && this.category === 'characters');
       if (this.active) this.refresh();
     }

@@ -1,5 +1,5 @@
 import {REED_SHARKS} from './reed-shark-data.mjs';
-import { definitionPack, applyDefinitions } from './definitions.mjs';
+import { definitionPack, motionDefinitions, applyDefinitions } from './definitions.mjs';
 import { registerCryptGearArt } from './crypt-gear.mjs';
 import {completeHumanoidActions} from './native-humanoid-base.mjs';
 import {widenHumanoidStance} from './humanoid-chat-update.mjs';
@@ -29,9 +29,11 @@ export async function loadProjectRigs(events, items) {
   }
   if (data) {
     // Shared project data wins over this computer's old local sprite overrides.
-    for (const [key, current] of Object.entries(definitionPack(events, items))) {
+    // Arena and Brinebell exports are detached copies. Their replacement
+    // handlers in applyDefinitions own loading those rigs.
+    for (const [key, current] of Object.entries(motionDefinitions())) {
       if (!RIG_KEYS.includes(key) || !data[key]) continue;
-      const pairs = (key.endsWith('Motions')||key==='arenaRigs'||key==='brinebellRigs') ? Object.entries(current).map(([kind, model]) => [model, data[key][kind]]) : [[current, data[key]]];
+      const pairs = key.endsWith('Motions') ? Object.entries(current).map(([kind, model]) => [model, data[key][kind]]) : [[current, data[key]]];
       for (const [model, saved] of pairs) if (saved) {
         for (const field of ['boneSprites', 'renderOrder', 'jointAngles', 'wearables']) {
           if (!Object.hasOwn(saved, field)) delete model[field];
@@ -48,5 +50,5 @@ export async function loadProjectRigs(events, items) {
   replacePlayerMotion(data?.player?upgradePlayerToNative(playerMotion):defaultNativePlayerMotion());
   completeHumanoidActions(oathlessCaptainMotion,playerMotion);
   completeHumanoidActions(villagerMotion,playerMotion);
-  for(const [key,model] of Object.entries(definitionPack(events,items)))if(RIG_KEYS.includes(key)&&model?.joints?.handL)widenHumanoidStance(model);
+  for(const [key,model] of Object.entries(motionDefinitions()))if(RIG_KEYS.includes(key)&&model?.joints?.handL)widenHumanoidStance(model);
 }

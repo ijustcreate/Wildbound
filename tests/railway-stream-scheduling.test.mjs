@@ -1,6 +1,74 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {RAILWAY_READY_BUDGET,railwayStream,stopRailwayStream,prepareRailwayView,railwayStarting} from '../src/railway-stream.mjs';
+test('visible props share a dispatch without duplicating active keys or displacing terrain',()=>setup((t,s)=>{
+ s.request('region','start',{},220);
+ for(let i=0;i<8;i++)s.request('prop','p'+i,{size:200,height:200},i===0?85:170);
+ s.request('prop','p0',{},170);
+ s.request('floor','now',{},180);
+ const reply=key=>s.worker.onmessage({data:{key}});
+ reply('start');assert.equal(s.active,'now');
+ reply('now');
+ const {kind,jobs}=s.worker.messages.at(-1);
+ assert.equal(kind,'props');
+ assert.deepEqual(jobs.map(j=>j.key),['p0','p1','p2','p3','p4','p5']);
+ s.request('prop','p4',{},170);assert.equal(s.queue.size,2);
+ s.request('floor','urgent',{},220);
+ const count=s.worker.messages.length;
+ for(const job of jobs){
+   assert.equal(s.active,job.key);assert.equal(s.worker.messages.length,count);
+   reply(job.key);assert.equal(s.ready.get(job.key),true);
+ }
+ assert.equal(s.active,'urgent');
+ reply('urgent');reply('p6');reply('p7');
+ assert.equal(s.busy,false);assert.equal(s.active,null);assert.equal(s.queue.size,0);
+}));
+test('large props, wind frames and equal-priority barriers bound a batch',()=>setup((t,s)=>{
+ s.request('region','start',{},220);
+ for(const key of ['a','b'])s.request('prop',key,{size:600,height:600},170);
+ s.request('water','river',{},170);
+ s.request('prop','wind',{size:30,height:30,family:'tree'},170);
+ s.request('prop','tree',{size:30,height:30},170);
+ for(const key of ['start','a','b','river','wind','tree']){
+   assert.equal(s.worker.messages.at(-1).key,key);
+   s.worker.onmessage({data:{key}});
+ }
+ assert.equal(s.busy,false);
+}));
+
+test('two visible water tiles survive pressure and predictions cannot promote old assets',()=>setup((t,s)=>{
+  t.preparing=false;
+  for(const x of [512,8192])prepareRailwayView(t,{left:x,top:512,right:x+400,bottom:912},[],x);
+  const keys=['water:surface:512:512','water:surface:8192:512'];
+  for(const key of keys)assert.ok(s.pinned.has(key));
+  const reply=(key,mb)=>s.worker.onmessage({data:{key,value:{data:{byteLength:mb*1024*1024}}}});
+  for(const key of keys)reply(key,1);
+  reply('forecast',60);
+  reply('recent',60);
+  s.request('floor','forecast',{prefetch:true});
+  reply('incoming',8);
+  assert.ok(keys.every(k=>s.ready.has(k)));
+  assert.ok(!s.ready.has('forecast')&&s.ready.has('recent'));
+  assert.ok(s.readyBytes<=RAILWAY_READY_BUDGET);
+}));
+import {RAILWAY_READY_BUDGET,railwayStream,stopRailwayStream,prepareRailwayView,railwayStarting,streamRegion} from '../src/railway-stream.mjs';
+test('ready region checks skip queue churn without caching readiness or crossing rooms',()=>setup((t,s)=>{
+ const key='region:surface:0:0';
+ let calls=0;
+ const request=s.request;
+ s.request=(...args)=>{calls++;return request(...args);};
+ assert.equal(streamRegion(t,110,22),false);
+ s.worker.onmessage({data:{key}});
+ for(let i=0;i<1000;i++)assert.equal(streamRegion(t,i,22),true);
+ assert.equal(calls,1);
+ s.ready.delete(key);
+ assert.equal(streamRegion(t,110,22),false);
+ t.design.activeRoom='cottage';
+ assert.equal(streamRegion(t,110,22,8),false);
+ assert.equal(streamRegion(t,110,22,100),false);
+ assert.equal(s.queue.get('region:cottage:0:0').priority,100);
+ assert.equal(streamRegion(t,110,-1),false);
+ assert.ok(s.queue.has('region:cottage:0:-1'));
+}));
 function setup(fn){const original=globalThis.Worker;class FakeWorker{messages=[];postMessage(message){this.messages.push(message);}terminate(){this.terminated=true;}}globalThis.Worker=FakeWorker;const t={design:{width:16000,height:9600,wildLands:true},viewZoom:1.35};try{const s=railwayStream(t);return fn(t,s);}finally{stopRailwayStream(t);if(original===undefined)delete globalThis.Worker;else globalThis.Worker=original;}}
 test('a visible request promotes an already queued look-ahead job',()=>setup((t,s)=>{s.request('region','busy',{},220);s.request('floor','ahead',{},5);s.request('prop','wind',{},20);s.request('floor','ahead',{},180);assert.equal(s.queue.get('ahead').priority,180);assert.equal(s.queue.size,2);s.worker.onmessage({data:{key:'busy'}});assert.equal(s.active,'ahead');}));
 test('stale views do not keep old background jobs ahead of the current camera',()=>setup((t,s)=>{s.request('region','busy',{},220);s.request('prop','old-tree',{},140);s.queue.get('old-tree').seen-=2000;s.request('floor','current',{},180);s.worker.onmessage({data:{key:'busy'}});assert.equal(s.active,'current');assert.ok(!s.queue.has('old-tree'));}));
@@ -47,6 +115,7 @@ test('worker failure after entering play switches to synchronous collision',()=>
  railwayStarting(t,true);
  s.failed=true;
  assert.equal(railwayStream(t),null);
+ assert.equal(t.streamStop.reason,'worker-error');
  assert.equal(t.streamDisabled,true);
  assert.equal(t.preparing,undefined);
  assert.equal(s.worker.terminated,true);
@@ -66,6 +135,8 @@ test('a playable locally primed view gives the cold worker time for its first re
  s.activeAt=performance.now()-16000;
  prepareRailwayView(t,bounds,players);
  assert.equal(t.streamDisabled,true);
+ assert.equal(t.streamStop.reason,'job-timeout');
+ assert.equal(t.streamStop.replied,true);
 }));
 
 test('a locally playable view still falls back if the worker never replies',()=>setup((t,s)=>{
@@ -76,6 +147,10 @@ test('a locally playable view still falls back if the worker never replies',()=>
  s.activeAt=performance.now()-31000;
  prepareRailwayView(t,bounds,[]);
  assert.equal(t.streamDisabled,true);
+ assert.equal(t.streamStop.reason,'cold-timeout');
+ assert.equal(t.streamStop.job,s.active);
+ assert.ok(t.streamStop.elapsedMs>=31000);
+ assert.equal(t.streamStop.replied,false);
  assert.equal(s.worker.terminated,true);
 }));
 

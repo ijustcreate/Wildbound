@@ -1,4 +1,5 @@
 import {onCourt,courtWater} from './maple-court.mjs';
+import {ambientDelta} from './simulation-cadence.mjs';
 import {wildHomesteadPoolAt} from './wild-homestead-layout.mjs';
 import {palmFruitCount,palmStructure} from './forest-palm-art.mjs';
 import {wildLandsGround,wildLandsSurfaceAt} from './wild-lands-world.mjs';
@@ -167,7 +168,8 @@ export function tickEnvironment(g, dt) {
   tickRealmEvent(g,dt);
   tickTallGrass(g,dt);
   tickFlamingTrees(g,dt);
-  tickForest(g,dt);
+  const ambient=ambientDelta(g,'forest',dt);
+  if(ambient)tickForest(g,ambient);
   g.environmentParticles ||= [];
   g.environmentParticles = g.environmentParticles.filter(
     (f) => (f.life -= dt) > 0,

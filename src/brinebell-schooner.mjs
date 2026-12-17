@@ -23,9 +23,18 @@ export function advanceWake(b,dt,moved){
  }
  waveAges.set(b,marks);
 }
+// The passenger ferry flares above the waterline. Keep its keel and the
+// owner's smaller schooner unchanged, and project riders and cleats with the deck.
+function shipPoint(b,x,y,z,level=z){
+ if(b.ferry){
+  const flare=Math.min(1,Math.max(0,level/12));
+  x+=(x*.14+5)*flare;
+  y*=1+.38*flare;
+ }
+ return carProject(b,x,y,z);
+}
 export function deckPosition(b,along,across=0){
- const cs=Math.cos(b.heading),sn=Math.sin(b.heading);
- return {x:b.x+along*cs-across*sn,y:b.y+(along*sn+across*cs)*.72};
+ return shipPoint(b,along,across,0,14);
 }
 export function drawSchoonerWake(c,b){
  for(const m of schoonerWake(b)){
@@ -41,7 +50,7 @@ export function drawSchoonerWake(c,b){
 export function drawSchooner(c,b,time,stage=5,crew=[]){
  const furled=Boolean(b.dock&&!b.route);
  const bob=stage<4?0:Math.round(Math.sin(time*1.7)*1.1);
- const at=(x,y,z=0)=>{const p=carProject(b,x,y,z+bob);return p;};
+ const at=(x,y,z=0)=>shipPoint(b,x,y,z+bob,z);
  const line=(a,z,color,w=1)=>pixelLine(c,at(...a),at(...z),color,w);
  const face=(pts,color)=>pixelPolygon(c,pts.map(v=>at(...v)),color);
  const shell=(factor,z)=>outline.map(([x,y])=>[x*factor,y*factor,z+sheer(x)]);
@@ -61,6 +70,15 @@ export function drawSchooner(c,b,time,stage=5,crew=[]){
   stripe.forEach((p,i)=>line(p,stripe[(i+1)%stripe.length],'#a96147',2));
  }
  const deck=shell(.96,14);face(deck,'#bd9568');rim(deck,1);
+ if(b.ferry){
+  for(const side of [-1,1]){
+   for(const [x,w] of stations.slice(1,-1))line([x,side*w,14],[x,side*w,19],'#61472e',3);
+   for(let i=2;i<stations.length-1;i++){
+    const [x,w]=stations[i-1],[u,v]=stations[i];
+    line([x,side*w,19],[u,side*v,19],'#e6bc83',2);
+   }
+  }
+ }
  for(const [x,w] of stations.slice(1,-1))line([x,-w*.87,14],[x,w*.87,14],'#97724f');
  const queue=[];
  const add=(x,y,draw)=>queue.push({depth:at(x,y).y,draw});
@@ -110,7 +128,13 @@ export function drawSchooner(c,b,time,stage=5,crew=[]){
     if(stage===5&&x<0){const drift=Math.round(Math.sin(time*3)*2);face([[x,0,h],[x-15,2,h-2+drift],[x,0,h-6]],b.ferry?'#ad5441':'#4e8490');}
    });
   }
-  add(53,0,()=>{line([43,0,17],[71,0,25],'#785639',3);line([71,0,25],[26,0,66],'#998767');if(stage>=4&&!furled)face([[67,0,26],[30,0,60],[32,5,27]],'#f3e5bf');});
+  // Keep the extended bow rig inside the gap to the neighbouring skiff.
+  const tip=b.ferry?62:71;
+  add(53,0,()=>{
+   line([43,0,17],[tip,0,25],'#785639',3);
+   line([tip,0,25],[26,0,66],'#998767');
+   if(stage>=4&&!furled)face([[tip-4,0,26],[30,0,60],[32,5,27]],'#f3e5bf');
+  });
  }
  if(stage===5){add(-46,1,()=>{line([-55,0,17],[-38,4,21],'#6e4834',3);});}
  for(const person of crew)add(person.along,person.across,()=>person.draw(at(person.along,person.across,14)));

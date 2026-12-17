@@ -1,3 +1,4 @@
+import {beats,beatTime} from './pixel-beats.mjs';
 import {CARTOON_EFFECTS,FX_STYLES} from './cartoon-fx-presets.mjs';
 import {drawCartoonFX} from './cartoon-fx-render.mjs';
 import {PIXEL_EFFECTS} from './pixel-fx-presets.mjs';
@@ -76,6 +77,7 @@ export function beginParticleFrame(c,{budget=768,maxEmitters=48,maxPixelFx=12,qu
 export const particleFrameStats=c=>({...frames.get(c)});
 export function drawParticleEffect(c,id,x,y,time,seed=0,context){
  const effect=typeof id==='string'?effects[id]:id;if(!effect)return;
+ if(effect.loop&&(id==='torch'||id==='fire'||id==='campfire-flame'||id==='campfire-embers'||effect.pixelfx?.startsWith('fire/')))time=beatTime(time,beats.fire);
  if(effect.loop&&Number.isFinite(time)&&time>=0)time%=effect.life;
  const frame=context?.heldTorch?undefined:frames.get(c);if(frame&&(frame.emitters>=frame.maxEmitters||frame.draws>=frame.budget))return;
  // World-to-screen culling before allocating, preparing colors or transforming.
@@ -113,4 +115,25 @@ export function drawParticleEffect(c,id,x,y,time,seed=0,context){
   else c.fillRect(x-s/2,y-s/2,s,s);
  }c.restore();
 }
-export function spawnParticleEffect(game,id,x,y,seed=0){const effect=effects[id];if(!effect)return false;game.effects||=[];if(game.effects.filter(f=>f.particle).length>=48)return false;game.effects.push({particle:id,x,y,life:effect.life,duration:effect.life,seed});return true;}
+const pool=[],owned=new WeakSet();
+export function expireEffects(effects,dt){
+ let n=0;
+ for(const f of effects){
+  f.life-=dt;
+  if(f.life>0)effects[n++]=f;
+  else if(owned.has(f)&&pool.length<48){
+   owned.delete(f);
+   for(const key of Object.keys(f))delete f[key];
+   pool.push(f);
+  }
+ }
+ effects.length=n;
+ return effects;
+}
+export function spawnParticleEffect(game,id,x,y,seed=0){
+ const effect=effects[id];if(!effect)return false;
+ game.effects||=[];
+ let n=0;for(const f of game.effects)if(f.particle&&++n>=48)return false;
+ const slot=pool.pop()||{};
+ owned.add(slot);game.effects.push(Object.assign(slot,{particle:id,x,y,life:effect.life,duration:effect.life,seed}));return true;
+}

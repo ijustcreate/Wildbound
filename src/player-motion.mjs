@@ -1,3 +1,4 @@
+import {drawHeldExcalibur} from './excalibur-art.mjs';
 import {drawOutlinedExplorer} from './explorer-outline.mjs';
 import {fittedEquipment} from './explorer-equipment.mjs';
 import {headLayer,clearSleeves} from './explorer-headwear.mjs';import {scarfLayer,hasRobePanels} from './explorer-kit-art.mjs';
@@ -38,6 +39,7 @@ import {retargetHumanoidClip,upgradeNativeHumanoid} from './native-humanoid-base
 import {clipFingerprint,NATIVE_STRIDE} from './native-locomotion.mjs';
 import {drawNativeArm,drawNativeLeg,drawNativeTorso,drawNativePelvis} from './native-humanoid-art.mjs';
 import {drawReedwatchSkirt} from './reedwatch-gear-art.mjs';
+import {costumeFor,drawAgeLines,drawReedwatchHead,drawReedwatchCloth,drawSpiritCape,drawSpiritHem} from './reedwatch-costume-art.mjs';
 import {drawDefaultExplorerArm,drawDefaultExplorerBoot,drawDefaultExplorerLeg,drawDefaultExplorerPelvis,drawDefaultExplorerTorso,humanoidBaseMaterials} from './default-explorer-art.mjs';
 import {defaultExplorerHeadFit,drawDefaultExplorerEyes,drawDefaultExplorerHair,drawDefaultExplorerSkull} from './default-explorer-head.mjs';
 import {drawFittedExplorerHair,drawTurnaroundArm,drawTurnaroundBoot,drawTurnaroundCrop,drawTurnaroundEars,drawTurnaroundFace,drawTurnaroundLeg,drawTurnaroundPelvis,drawTurnaroundSkull,drawTurnaroundTorso,drawTurnaroundGlasses} from './explorer-turnaround-art.mjs';
@@ -78,6 +80,7 @@ import {drawGhostRobe,drawGhostMist,drawGhostClaws,drawGhostGloves,drawGhostEyes
 import {widenBansheeCape} from './banshee-gear-art.mjs';
 import {keeperGearDetails,keeperHeadgear,keeperStaff,keeperBlade,keeperBand} from './keeper-gear-art.mjs';
 import {pumpkinHeadgear} from './pumpkin-art.mjs';
+import {albumClothes,albumHead,albumProp,albumTail,albumMantle,mantles} from './album-gear-art.mjs';
 import {SUCCUBUS_JOINTS,attachmentPose,drawHumanoidWing,drawHumanoidTail} from './succubus-attachments.mjs';
 import { wearableDetails, directionalHelmet } from "./wearable-art.mjs";
 import { drawHumanHead, skinPalette } from './human-head.mjs';
@@ -392,9 +395,21 @@ export function upgradePlayerToNative(input){
   const chickenDefaults=['chicken_hold','chicken_throw'].filter(name=>isDefaultChickenClip(input,name));
   const next=upgradeNativeHumanoid(upgradePlayerMotion(input),buildHeroGeneration(defaultPlayerMotion()));if(!input.clips?.broom_ride){delete next.clips.broom_ride;addBroomRide(next);}for(const name of chickenDefaults)delete next.clips[name];return addChickenClips(addCarSeats(next));
 }
-export function defaultNativePlayerMotion(){
+// The stock reference is independent of project data. The renderer compares
+// against it, while migration, editor and NPC callers get private copies.
+let stockTemplate;
+function stockNativePlayerMotion(){
+  if(stockTemplate)return stockTemplate;
   const shipping=buildHeroGeneration(defaultPlayerMotion());
-  const next=upgradeNativeHumanoid(structuredClone(shipping),shipping);delete next.clips.broom_ride;delete next.clips.chicken_hold;delete next.clips.chicken_throw;return addChickenClips(addCarSeats(addBroomRide(next)));
+  const next=upgradeNativeHumanoid(structuredClone(shipping),shipping);
+  delete next.clips.broom_ride;
+  delete next.clips.chicken_hold;
+  delete next.clips.chicken_throw;
+  stockTemplate=addChickenClips(addCarSeats(addBroomRide(next)));
+  return stockTemplate;
+}
+export function defaultNativePlayerMotion(){
+  return structuredClone(stockNativePlayerMotion());
 }
 // Keep the compatibility template neutral: enemy variants clone it during
 // module initialization. The saved player is upgraded when project rigs load.
@@ -515,11 +530,11 @@ function defaultExplorer(base,art,stock){
   }
   return rig;
 }
-let gameplayRig, explorerRenderRig, explorerRenderRevision=-1, stockExplorerRig;
+let gameplayRig, explorerRenderRig, explorerRenderRevision=-1;
 export function playerModelFor(actor,model=playerMotion){
   if(actor.rigOverride||model!==playerMotion||model.nativeHumanoidRevision!==1)return model;
+  const stockExplorerRig=stockNativePlayerMotion();
   if(explorerRenderRevision!==playerMotionRevision){
-    stockExplorerRig??=defaultNativePlayerMotion();
     const stockGeometry=Object.keys(model.joints).length===Object.keys(stockExplorerRig.joints).length&&
       Object.entries(model.joints).every(([id,joint])=>{
         const stock=stockExplorerRig.joints[id];
@@ -656,19 +671,44 @@ export function withPlayerPoseCache(paint){
  poseCache={keys:new WeakMap(),models:new WeakMap()};
  try{return paint();}finally{poseCache=null;}
 }
+// Keep only the sparse track layout across paints. Values and interpolation
+// remain live references, and discarded clips don't keep their tracks alive.
+const compiledTracks=new WeakMap();
+function layoutMatches(keys,layout){
+ if(keys.length!==layout.length)return false;
+ for(let i=0;i<keys.length;i++){
+  const key=keys[i],row=layout[i];
+  if(row.key!==key||row.frame!==key.frame)return false;
+  let n=0;
+  for(const joint in key.joints){
+   if(Object.hasOwn(key.joints,joint)&&row.names[n++]!==joint)return false;
+  }
+  if(n!==row.names.length)return false;
+ }
+ return true;
+}
 function indexedPoseKeys(clip){
- let index=poseCache?.keys.get(clip);
- if(!index&&poseCache){
-  index=new Map();
-  for(const key of clip.keys)for(const joint of Object.keys(key.joints)){
-   let keys=index.get(joint);
-   if(!keys)index.set(joint,keys=[]);
-   keys.push(key);
+ if(!poseCache)return null;
+ const current=poseCache.keys.get(clip);
+ if(current)return current;
+ let compiled=compiledTracks.get(clip);
+ if(!compiled||!layoutMatches(clip.keys,compiled.layout)){
+  const index=new Map(),layout=[];
+  for(const key of clip.keys){
+   const names=Object.keys(key.joints);
+   layout.push({key,frame:key.frame,names});
+   for(const joint of names){
+    let keys=index.get(joint);
+    if(!keys)index.set(joint,keys=[]);
+    keys.push(key);
+   }
   }
   for(const keys of index.values())keys.sort((a,b)=>a.frame-b.frame);
-  poseCache.keys.set(clip,index);
+  compiled={index,layout};
+  compiledTracks.set(clip,compiled);
  }
- return index;
+ poseCache.keys.set(clip,compiled.index);
+ return compiled.index;
 }
 function copyPose(pose){
  const copy={};
@@ -1033,6 +1073,16 @@ function basePlayerPose(actor,time,model){
   if(actor.tavernPatron&&poseTavernPatron(pose,actor,time))applyIK(model,pose);
   const shoulderBroom=actor.shoulderBroom&&shoulderBroomFor(actor,playerAction(actor));
   if(shoulderBroom)poseShoulderBroom(pose,model,shoulderBroom);
+  if(actor.rvClimb){
+    const [x,y,z]=pose.pelvis,phase=actor.rvClimb.progress*12*Math.PI;
+    for(const [side,sign] of [['L',-1],['R',1]]){
+      const stroke=sign*Math.sin(phase);
+      pose['hand'+side]=[x+sign*4.5,y+5,z+10+stroke*4];
+      pose['foot'+side]=[x+sign*3,y+3,z-10-stroke*3];
+      pose['knee'+side]=[x+sign*4,y+6,z-5];
+    }
+    applyIK(model,pose);
+  }
   if(actor.tradeGesture){fitTradeGesture(pose,actor.tradeGesture);applyIK(model,pose);}
   return pose;
 }
@@ -1265,6 +1315,7 @@ export function drawPlayer(
   suppliedPose = null,
   restModel = model,
 ) {
+  actor=costumeFor(actor,model,ITEMS);
   if(!suppliedPose){
     const selected=playerModelFor(actor,model);
     if(restModel===model)restModel=selected;
@@ -1276,10 +1327,15 @@ export function drawPlayer(
   const previous=[c.__kit,c.__pants,c.__boots,c.__motion,c.__gloves,c.__shoulders];
   c.save();
   try{
+    if(actor.reedwatchKit?.spirit){
+      c.globalAlpha*=.83;
+      c.translate(0,-3-Math.sin(time*2.4)*1.6);
+    }
     const fit=model.wowRebound;
     if(fit?.tailored&&!c.__motion&&!actor.rigOverride&&!actor._collectItemBody&&!actor.itemArtItems){
       const kit=fittedEquipment(actor,model,ITEMS);
-      actor=kit.actor;
+      const costumeId=ITEMS[actor.equipment?.chest]?.albumKit;
+      actor=costumeId?{...kit.actor,albumCostume:costumeId}:kit.actor;
       c.__kit=kit.coat;c.__pants=kit.pants;c.__boots=kit.boots;
       c.__gloves=kit.gloves;c.__shoulders=kit.shoulders;
       const action=playerAction(actor),clip=model.clips[action]||model.clips.idle;
@@ -1354,6 +1410,9 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
   const pal = { ...model.palette },
     gear = { ...actor.equipment },
     back = d >= 3 && d <= 5;
+  const albumKit=actor.albumCostume||ITEMS[gear.chest]?.albumKit;
+  // These costumes use their own fitted layers over the native base shirt.
+  if(albumKit)gear.chest=null;
   const salvaging=playerAction(actor)==='salvage';
   if(salvaging){gear.hand1=null;gear.hand2=null;}
   const shoulderBroom=actor.shoulderBroom&&shoulderBroomFor(actor,playerAction(actor));
@@ -1567,7 +1626,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     for(const name of Object.keys(SUCCUBUS_JOINTS))if(name.startsWith('wing')?ITEMS[gear.shoulders]?.humanoidWings:model.humanoidTail===true)p[name]=points[name];
     if(ITEMS[gear.shoulders]?.humanoidWings)for(const side of ['L','R']){
       const root=points['wingRoot'+side];
-      add(root.depth,()=>drawHumanoidWing(c,points,side,ITEMS[gear.shoulders]?.wingPalette||model.appendagePalette,ITEMS[gear.shoulders]?.wingShape),'Wing '+side,['wingRoot'+side,'wingMid'+side,'wingTip'+side,'chest']);
+      add(root.depth,()=>drawHumanoidWing(c,points,side,ITEMS[gear.shoulders]?.wingPalette||model.appendagePalette,ITEMS[gear.shoulders]?.wingShape,time,actor.fairyTint),'Wing '+side,['wingRoot'+side,'wingMid'+side,'wingTip'+side,'chest']);
       queue.at(-1).attachmentOrder={anchors:['Body and pelvis','Cape'],behind:root.depth<=p.chest.depth};
     }
     if(model.humanoidTail===true){add(points.tailBase.depth,()=>drawHumanoidTail(c,points),'Tail',['tailBase','tailMid','tailTip','pelvis']);queue.at(-1).attachmentOrder={anchors:['Body and pelvis'],behind:points.tailBase.depth<=p.pelvis.depth};}
@@ -1955,7 +2014,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
         }
         }
         reaperSleeve(c,gear.chest,elbow,hand);
-        if(model.type==='zombie')drawZombieClaws(c,hand,d);
+        if(model.type==='zombie')drawZombieClaws(c,hand,d,actor);
         if (gear.gloves&&!boneArms&&!captainHook)
           withBootPose(c,hand,elbow,()=>wear("gloves", hand, () => {
             if(gear.gloves==='bone_carver_claws')drawCarverClaws(c,hand,side,time);
@@ -1987,6 +2046,11 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
         const weaponId = gear[side === "R" ? "hand1" : "hand2"],
           weapon = itemKind(weaponId),
           weaponColor = ITEMS[weaponId]?.artColor;
+        if(ITEMS[weaponId]?.albumTool){
+          albumProp(c,hand,d,ITEMS[weaponId].albumTool,time);
+          pixel(hand.x-1,hand.y-1,3,2,pal.head);
+          return;
+        }
         if(weaponId==='shovel'){
           const phase=actor.attack>0?1-actor.attack/.68:0;
           const plunge=Math.sin(Math.PI*Math.min(1,phase*.92))**4;
@@ -2140,6 +2204,9 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
             const material=gearPalette(weaponId);
             if(ITEMS[weaponId]?.energyBlade){
               drawEnergyBlade(c,hand,tip,ITEMS[weaponId].bladeColor,actor.energyBladeActive!==false);
+            }else if(weaponId==='excalibur'){
+              drawHeldExcalibur(c,hand,tip,model.gameplayScale);
+              if(swordCharging(actor))paintSwordChargeSpark(c,hand,tip,actor.charge,time);
             }else if(weaponId==='fancy_rapier'){
               drawFancyRapier(c,hand,tip);
             }else if(weaponId==='cursed_axe'){
@@ -2470,6 +2537,15 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     },
     "Body and pelvis",
   );
+  const costume=actor.reedwatchKit;
+  if(costume?.spirit){
+    add(p.chest.depth+(back?2:-12),()=>drawSpiritCape(c,p,d,time),'Spirit cape',['chest','shoulderL','shoulderR']);
+    queue.at(-1).attachmentOrder={anchors:['Body and pelvis','Spectral mist','Reedwatch regalia'],behind:!back};
+  }
+  if(costume?.chest||costume?.shoulders){
+    add(p.chest.depth+.4,()=>drawReedwatchCloth(c,p,d,costume,time),'Reedwatch regalia',['chest','pelvis']);
+    queue.at(-1).attachmentOrder={anchors:['Body and pelvis','Reedwatch skirt','Spectral mist'],behind:false};
+  }
   if(c.__motion?.scarf){
     add(p.chest.depth+.4,()=>scarfLayer(c,p,d),'Fitted scarf',['chest','neck']);
     queue.at(-1).attachmentOrder={anchors:['Body and pelvis','Cape','Cape yoke','Raised collar'],behind:false};
@@ -2485,7 +2561,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     queue.at(-1).attachmentOrder={anchors:['Body and pelvis','Cape','Upper arm L','Upper arm R','Arm L','Arm R'],behind:false};
   }
   if(ITEMS[gear.pants]?.spectralLegs){
-    add(p.pelvis.depth+.4,()=>wear('pants',p.pelvis,()=>drawGhostMist(c,p,time,actor)),'Spectral mist',['pelvis','hipL','hipR','footL','footR']);
+    add(p.pelvis.depth+.4,()=>wear('pants',p.pelvis,()=>costume?.spirit?drawSpiritHem(c,p,time):drawGhostMist(c,p,time,actor)),'Spectral mist',['pelvis','hipL','hipR','footL','footR']);
     queue.at(-1).attachmentOrder={anchors:['Body and pelvis'],behind:false};
   }
   if(gear.pants==='reaper_skirt'){
@@ -2496,6 +2572,18 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     add(p.pelvis.depth+.3,()=>actor.divinationCostume?drawTrelawneyRobe(c,p,d):drawMerlinRobe(c,p,d,gearPalette(gear.chest,cosmetics.dye)),
       'Robe skirt',['pelvis','hipL','hipR','footL','footR']);
     queue.at(-1).attachmentOrder={anchors:['Leg L','Leg R','Body and pelvis'],behind:false};
+  }
+  if(albumKit){
+    if(mantles.has(albumKit)){
+      add(p.chest.depth+(back?2:-12),()=>albumMantle(c,p,d,albumKit,time),'Album mantle',['chest','pelvis']);
+      queue.at(-1).attachmentOrder={anchors:['Body and pelvis','Album clothes','Leg L','Leg R'],behind:!back};
+    }
+    add(p.pelvis.depth+.32,()=>albumClothes(c,p,d,albumKit,time),'Album clothes',['pelvis','chest','footL','footR']);
+    queue.at(-1).attachmentOrder={anchors:['Leg L','Leg R','Body and pelvis'],behind:false};
+    if(albumKit==='sun_wukong'){
+      add(p.pelvis.depth+(back?1:-1),()=>albumTail(c,p,d,time),'Monkey tail',['pelvis']);
+      queue.at(-1).attachmentOrder={anchors:['Body and pelvis','Album clothes'],behind:!back};
+    }
   }
   if(actor.brinebellCostume){
     if(actor.brinebellPortrait)add(Math.min(p.head.depth,p.chest.depth)-12,()=>drawHarborRearHair(c,p,d,actor.brinebellCostume,time,actor.moving),'Harbor nape',['head','neck','chest']);
@@ -2729,6 +2817,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
           if(sharedBaseEyes)drawDefaultExplorerEyes(c,facePoints,d,faceLook,visible);
         }
       }
+      if(humanHead&&faceLook?.face==='old')drawAgeLines(c,facePoints,d,faceLook.skin);
       if(actor.id==='greyhaven-dracula')drawCountFace(c,facePoints,d);
       if(humanHead)drawHarryFace(c,facePoints,d,faceLook);
       if(actor.trainPassengerStyle)drawTrainPassengerMustache(c,facePoints,d,actor.trainPassengerStyle);
@@ -2760,6 +2849,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
         },d);
       if(model.type==='skeleton_wizard')drawSkeletonWizardHat(c,h,d);
       if(actor.nativeDeckhand&&(!gear.head||boneHead))drawDeckhandHeadwear(c,h,d,actor.pirateWreckHat);
+      if(albumKit&&!gear.head)albumHead(c,h,d,albumKit);
       if(actor.brinebellCostume&&!gear.head)drawBrinebellHeadgear(c,h,d,actor.brinebellCostume);
       if(actor.greyhavenCostume==='robin'&&!gear.head)drawGreyhavenRobinCap(c,h,d);
       if(actor.easterCostume&&!gear.head)drawEasterRibbon(c,h,d,actor.easterCostume);
@@ -2767,6 +2857,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
       if(actor.holidayVisitor&&!gear.head)drawHolidayVisitorHead(c,h,d,actor.holidayVisitor,time,actor.caroling,actor.speechMouth);
       if(actor.trainPassengerStyle&&!gear.head)drawTrainPassengerHat(c,h,d,actor.trainPassengerStyle);
       if(ITEMS[gear.head]?.spectralEyes)drawGhostEyes(c,facePoints,d,time,actor,visible,curseEyeColor);
+      if(humanHead&&costume)drawReedwatchHead(c,h,d,costume);
       if(actor.divinationCostume)drawTrelawneySpectacles(c,facePoints,headDirection,visible);
       else if(turnaroundHead)drawTurnaroundGlasses(c,facePoints,d,faceLook,visible,baldHead);
       else drawFaceAccessories(c,facePoints,d,faceLook,visible);
@@ -2778,7 +2869,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
   if(actor.winterResident)queue.at(-1).attachmentOrder={anchors:['Head shape','Town visitor coat'],behind:false};
   else if(human)queue.at(-1).attachmentOrder={anchors:fullRobe&&look?.facialHair==='wizardbeard'
     ? ['Head shape','Robe skirt'] : ['Head shape'],behind:false};
-  if(model.type==='zombie')add(p.chest.depth+.2,()=>drawZombieRags(c,p,d),'Tattered cloth',['chest','pelvis']);
+  if(model.type==='zombie')add(p.chest.depth+.2,()=>drawZombieRags(c,p,d,actor),'Tattered cloth',['chest','pelvis']);
   if (itemKind(gear.hand1) === "bow")
     add(
       p.handL.depth + 0.6,

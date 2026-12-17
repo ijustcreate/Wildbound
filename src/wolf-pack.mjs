@@ -1,4 +1,5 @@
 import {enemyPursuitGoal} from './enemy-systems.mjs';
+import {approachDelta} from './crowd-grid.mjs';
 import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
 import {navigateEnemy, clearShot} from './navigation.mjs';
 import {creatureCue} from './sound-bank.mjs';
@@ -31,8 +32,13 @@ export function tickWolf(g,e,alive,dt) {
   // Only one wolf commits at a time; the others flank the same prey.
   const turn=Math.floor(g.time/1.5)%pack.length, attacker=pack[turn];
   if(e===attacker&&d<53&&e.cooldown<=0&&!pack.some(w=>w!==e&&w.state==='windup')&&clearShot(g,e,target)&&requestEnemyGroupTurn(g,e,target)) {e.wolfAim={x:e.faceX,y:e.faceY};e.state='windup';e.timer=.42;return;}
+  if(d>80&&g.enemies.length>=24){
+    dt=approachDelta(g,e,dt);
+    if(!dt){e.moving=!!e.packMoving;return;}
+  }
   const goal=enemyPursuitGoal(g,e,target);
   e.packRole=e.pursuitTactic?.role||(e===attacker?'attack':'flank');
   if(Math.hypot(goal.x-e.x,goal.y-e.y)>12)navigateEnemy(g,e,goal,dt);
   for(const other of pack)if(other!==e){const dx=e.x-other.x,dy=e.y-other.y,r=Math.hypot(dx,dy);if(r>0&&r<28)g.moveActor(e,dx/r*25*dt,dy/r*25*dt);}
+  if(g.enemies.length>=24)e.packMoving=e.moving;
 }

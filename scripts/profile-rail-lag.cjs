@@ -10,6 +10,7 @@ app.commandLine.appendSwitch("mute-audio");
 app.commandLine.appendSwitch("disable-renderer-backgrounding");
 app.commandLine.appendSwitch("disable-background-timer-throttling");
 const foreground = process.argv.includes("--foreground");
+const inland = process.argv.includes("--inland");
 const profile = process.argv.includes("--profile");
 setTimeout(() => app.exit(2), 300000);
 app.whenReady().then(async () => {
@@ -59,9 +60,21 @@ app.whenReady().then(async () => {
         (await app.getGPUInfo("complete")).auxAttributes.glRenderer,
       );
     }
+    if(process.argv.includes('--cast-check')){
+      const idle=process.argv.includes('--idle-check');
+      const report=await run(`(${checkCast.toString()})(${idle})`);
+      const png=Buffer.from(report.png,'base64');
+      const file=path.join(out,(idle?'idle-':'cast-')+(gameRoot===root?'new':JSON.parse(fs.readFileSync(path.join(gameRoot,'package.json'))).version)+'.png');
+      fs.writeFileSync(file,png);
+      console.log(file,report.ms,report.copies,report.pixels,report.gpuDraws,report.surfaces,errors);
+      w.destroy();app.exit(errors.length?1:0);return;
+    }
+    const matches = inland ? await run(`(${checkCemeteryEdges.toString()})()`) : undefined;
+    const silhouettes = inland ? await run(`(${checkSilhouettes.toString()})()`) : undefined;
+    if (inland) console.log("Cemetery edge matches", matches);
     const live = foreground && process.argv.includes("--game-loop");
     const walking = live && process.argv.includes("--walk");
-    const tag =
+    const tag = (inland ? "inland-" : "") +
       (walking ? "walk-" : live ? "live-" : foreground ? "fg-" : "") +
       (profile ? "profile-" : "") +
       (gameRoot !== root
@@ -75,8 +88,9 @@ app.whenReady().then(async () => {
       await w.webContents.debugger.sendCommand("Profiler.enable");
       await w.webContents.debugger.sendCommand("Profiler.start");
     }
+    const profileStart = profile ? await run("performance.now()") : undefined;
     const results = await run(
-      `(${measure.toString()})(${foreground},${live},${walking})`,
+      `(${measure.toString()})(${foreground},${live},${walking},${inland})`,
     );
     if (profile) {
       const data = await w.webContents.debugger.sendCommand("Profiler.stop");
@@ -85,13 +99,19 @@ app.whenReady().then(async () => {
         JSON.stringify(data.profile),
       );
     }
+    results.cemeteryEdgeMatches = matches;
+    results.silhouetteMatches = silhouettes;
+    results.profileStart = profileStart;
+    if (live) fs.writeFileSync(path.join(out, tag + ".timings.json"),
+      JSON.stringify(await run("window.benchmarkTimings")));
     results.graphics = app.getGPUFeatureStatus();
     results.focused = w.isFocused();
     if (fs.existsSync(path.join(gameRoot, "src/ocean-wash-worker.mjs")))
       results.workerPixels = await run(`(${checkWavePixels.toString()})()`);
-    const png = await run(
+    const png = results.inlandCapture || await run(
       "document.getElementById('game-canvas').toDataURL().split(',')[1]",
     );
+    delete results.inlandCapture;
     fs.writeFileSync(path.join(out, tag + ".png"), Buffer.from(png, "base64"));
     fs.writeFileSync(
       path.join(out, tag + ".json"),
@@ -105,7 +125,7 @@ app.whenReady().then(async () => {
         : 0,
     );
   } catch (e) {
-    console.error(e.stack);
+    console.error(e.message, e.stack);
     w.destroy();
     app.exit(1);
   }
@@ -165,7 +185,120 @@ async function checkWavePixels() {
   }
 }
 
-async function measure(foreground, live, walking) {
+async function checkCast(idle){
+  const {Animator}=await import('./src/animation.mjs');
+  const animator=idle?new Animator({}):null,seen=new Set();
+  const {drawReedwatchActor}=await import('./src/reedwatch-art.mjs');
+  const {REEDWATCH_CAST}=await import('./src/reedwatch-layout.mjs');
+  const {drawPlayer}=await import('./src/player-motion.mjs');
+  const {DEFAULT_APPEARANCE}=await import('./src/appearance.mjs');
+  const {setOutlineWidth}=await import('./src/explorer-outline.mjs');
+  const canvas=document.createElement('canvas'),c=canvas.getContext('2d');
+  canvas.width=256*(REEDWATCH_CAST.length+1);canvas.height=256*16;
+  // Count requested source areas, not assumed VRAM traffic. Only instrument
+  // this disposable comparison window, never timed gameplay.
+  const proto=CanvasRenderingContext2D.prototype,copy=proto.drawImage;
+  const gl=WebGLRenderingContext.prototype,draw=gl.drawArrays;
+  let pixels=0,copies=0,gpuDraws=0;
+  proto.drawImage=function(src,...args){
+    if(src instanceof HTMLCanvasElement&&[288,432].includes(src.width)&&
+       src.width===src.height&&this.canvas.width===src.width&&this.canvas.height===src.height){
+      copies++;pixels+=args.length===8?args[2]*args[3]:src.width*src.height;
+    }
+    return copy.call(this,src,...args);
+  };
+  gl.drawArrays=function(...args){gpuDraws++;return draw.apply(this,args);};
+  const start=performance.now();
+  for(let i=0;i<16;i++){
+    setOutlineWidth([2,1,1.5,0][i>>2]);
+    for(let j=0;j<=REEDWATCH_CAST.length;j++){
+      c.save();c.translate(j*256+128,i*256+165);c.scale(3,3);
+      // A constantly turning resident bypasses the idle cache.
+      const angle=(idle?j:i)*Math.PI/4;
+      const actor={...REEDWATCH_CAST[j],x:0,y:0,faceX:Math.sin(angle),faceY:Math.cos(angle)};
+      if(j===REEDWATCH_CAST.length)drawPlayer(c,{...actor,stockExplorerPreview:true,hp:10,moving:true,animationAction:'walk',appearance:DEFAULT_APPEARANCE,equipment:i%2?{cape:'cape',hand2:'starter_shield'}:{}},i*.127);
+      else drawReedwatchActor(c,actor,i*.127,actor,animator);
+      if(animator)for(const surface of animator.playerFrames.values())seen.add(surface);
+      c.restore();
+    }
+  }
+  proto.drawImage=copy;gl.drawArrays=draw;
+  return {ms:performance.now()-start,copies,pixels,gpuDraws,surfaces:seen.size,png:canvas.toDataURL().split(',')[1]};
+}
+
+async function checkSilhouettes() {
+  const { drawPlayer } = await import("./src/player-motion.mjs");
+  const { DEFAULT_APPEARANCE } = await import("./src/appearance.mjs");
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 180;
+  const c = canvas.getContext("2d", { willReadFrequently: true });
+  for (let i = 0; i < 16; i++) {
+    const angle = i * Math.PI / 4;
+    const actor = {
+      hp: 10, stockExplorerPreview: true, moving: true, animationAction: "walk",
+      faceX: Math.cos(angle), faceY: Math.sin(angle), appearance: DEFAULT_APPEARANCE,
+      equipment: i < 8 ? {} : { cape: "cape", hand2: "starter_shield" },
+    };
+    function render(shadow) {
+      c.clearRect(0, 0, 180, 180);
+      c.__shadowSilhouette = shadow;
+      c.save();
+      c.translate(90, 130);
+      c.scale(2, 2);
+      drawPlayer(c, actor, i * .12);
+      c.restore();
+      return c.getImageData(0, 0, 180, 180).data;
+    }
+    const visible = render(false), shadow = render(true);
+    if (!visible.some(Boolean) || visible.some((v, j) => j % 4 === 3 && v !== shadow[j]))
+      throw Error("Shadow silhouette mismatch at pose " + i);
+  }
+  return 16;
+}
+
+async function checkCemeteryEdges() {
+  const { paintCemeteryProp, drawCemeteryContacts } = await import("./src/cemetery-lighting.mjs");
+  const { drawGraveyardProp } = await import("./src/graveyard-art.mjs");
+  const { applyWorldCamera } = await import("./src/render-settings.mjs");
+  const canvas = document.createElement("canvas");
+  canvas.width = 320;
+  canvas.height = 180;
+  const pen = canvas.getContext("2d", { willReadFrequently: true });
+  pen.imageSmoothingEnabled = false;
+  const props = ["grave_briar", "gravestone", "leafless_tree", "cemetery_gate", "mausoleum"].flatMap(
+    (kind, i) => [-500, -165, 0, 165, 500].map(x => ({
+      kind, graveyard: true, x: x + 12 * i, y: i * 56 - 88, rootY: i * 56 - 80,
+      size: 110, width: 120, height: 106, variant: 1, seed: 2,
+    })),
+  );
+  let matches = 0;
+  for (const zoom of [.42, .85, 1, 2]) for (const moon of [false, true]) {
+    const camera = { x: 12.4, y: 10.6, zoom };
+    const view = {
+      left: camera.x - 160 / zoom, right: camera.x + 160 / zoom,
+      top: camera.y - 90 / zoom, bottom: camera.y + 90 / zoom,
+    };
+    const sky = { x: .8, y: .6, strength: .8, moon, dark: +moon };
+    function render(bounds) {
+      pen.clearRect(0, 0, 320, 180);
+      pen.save();
+      applyWorldCamera(pen, camera, 320, 180);
+      drawCemeteryContacts(pen, props, bounds);
+      for (const p of props) paintCemeteryProp(pen, p, { sources: [] }, sky, null,
+        c => drawGraveyardProp(c, p, 1), bounds);
+      pen.restore();
+      return pen.getImageData(0, 0, 320, 180).data;
+    }
+    const first = render(), reference = render(), actual = render(view);
+    if (!reference.some(Boolean) || reference.some((v, i) => v !== actual[i])) {
+      const differences = a => reference.reduce((n,v,i) => n + (v !== a[i]), 0);
+      throw Error("Cemetery edge mismatch " + JSON.stringify({ zoom, moon, repeat: differences(first), changed: differences(actual) }));
+    }
+    matches++;
+  }
+  return matches;
+}
+async function measure(foreground, live, walking, inland) {
   const raf = window.requestAnimationFrame.bind(window);
   const ctx = qaContext,
     wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -182,6 +315,12 @@ async function measure(foreground, live, walking) {
   const { enterWildLands } = await import("./src/wild-lands.mjs");
   const water = await import("./src/wild-water-art.mjs");
   const g = ctx.game;
+  if (inland) {
+    let seed = 273;
+    Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+    g.random = Math.random;
+    g.seed = 273;
+  }
   g.players = [];
   g.addPlayer("keyboard", "Perf A");
   enterWildLands(g);
@@ -205,7 +344,7 @@ async function measure(foreground, live, walking) {
       };
     },
     rows = [];
-  for (const scene of [{ name: "rail", a: [14924, -3270] }]) {
+  for (const scene of [{ name: inland ? "inland" : "rail", a: inland ? [5126, 5639] : [14924, -3270] }]) {
     for (const p of g.players) {
       delete p.trainRide;
       Object.assign(p, {
@@ -234,7 +373,8 @@ async function measure(foreground, live, walking) {
           "Terrain streaming timeout: " + JSON.stringify(t.streamCoverage),
         );
       await wait(50);
-      g.update(1 / 60, {});
+      // Keep inland simulation time independent of worker load speed.
+      if (!inland) g.update(1 / 60, {});
       r.draw(g, 1 / 60);
     }
     console.log(
@@ -251,7 +391,7 @@ async function measure(foreground, live, walking) {
         throw Error("Foreground window did not gain focus");
     }
     let last = foreground ? await new Promise(raf) : performance.now();
-    const costs = {};
+    const costs = {}, timings = [];
     let unfocused = 0;
     let sim = 0,
       paint = 0,
@@ -288,6 +428,12 @@ async function measure(foreground, live, walking) {
         return result;
       };
     }
+    const proto=WebGL2RenderingContext.prototype,original=proto.drawArraysInstanced;
+    let grassDraws=0,grassInstances=0;
+    if(inland)proto.drawArraysInstanced=function(mode,start,count,n){
+      if(this===r.railwayGrass?.gl){grassDraws++;grassInstances+=n;}
+      return original.call(this,mode,start,count,n);
+    };
     for (let i = 0; i < (foreground ? 450 : 110); i++) {
       if (i % 30 === 0)
         console.log(
@@ -298,7 +444,8 @@ async function measure(foreground, live, walking) {
             " " +
             document.hasFocus(),
         );
-      let start = performance.now();
+      const begin = performance.now(), previousSteps = steps;
+      let start = begin;
       if (live) {
         sim = paint = 0;
         gameFrame(last);
@@ -317,12 +464,18 @@ async function measure(foreground, live, walking) {
         for (const [k, v] of Object.entries(t.drawCosts))
           (costs[k] ??= []).push(v);
       }
+      const cpu = performance.now() - begin;
       const now = foreground
         ? await new Promise(raf)
         : await wait(1).then(() => performance.now());
       frames.push(now - last);
+      if (live && i >= 90) timings.push({
+        begin, cpu, frame: now - last, steps: steps - previousSteps, sim, paint,
+        stages: { ...t.drawCosts }, update: { ...t.updateCosts },
+      });
       last = now;
       if (i === (foreground ? 89 : 29)) {
+        grassDraws=grassInstances=0;
         frames.length = draw.length = update.length = 0;
       }
     }
@@ -334,7 +487,11 @@ async function measure(foreground, live, walking) {
         throw Error("Game loop stopped: " + JSON.stringify({ draws, steps }));
       if (walking && maxY - minY < 32) throw Error("Walk did not cross a tile");
     }
+    if(inland)proto.drawArraysInstanced=original;
+    if (live) window.benchmarkTimings = timings;
     const row = {
+      over50: frames.filter(v => v > 50).length,
+      over100: frames.filter(v => v > 100).length,
       waves:water.oceanWashStats?.(r.ctx),
       terrainMode:t.streamDisabled?"synchronous":"worker",
       verticalTravel: live ? maxY - minY : 0,
@@ -348,6 +505,7 @@ async function measure(foreground, live, walking) {
       ),
       reflection: r.waterInteractions?.stats,
       grass: r.railwayGrass?.submittedInstances,
+      grassBatch: inland ? {grassDraws,grassInstances,bytes:r.railwayGrass?.batchBytes||0} : undefined,
       coverage: { ...t.streamCoverage },
       enemies: g.enemies.length,
       gameTime: g.time,
@@ -372,9 +530,10 @@ async function measure(foreground, live, walking) {
     for (let i = 0; i < 60; i++) last = await new Promise(raf);
     console.log("BENCH idle " + 60000 / (last - start));
   }
+  const inlandCapture = inland ? r.canvas.toDataURL().split(",")[1] : undefined;
   const cameraTiles = new Set();
   for (const dx of [0, 80, 160, 0]) {
-    g.players[0].x = 14924 + dx;
+    g.players[0].x = (inland ? 5126 : 14924) + dx;
     r.trainScene = null;
     r.draw(g, 1 / 60);
     cameraTiles.add(Math.floor(r.camera.x / 32));
@@ -413,6 +572,7 @@ async function measure(foreground, live, walking) {
     throw Error("Shoreline animation or tile invalidation failed");
   return {
     shorelineCheck: "passed",
+    inlandCapture,
     cameraTiles: [...cameraTiles],
     rows,
     gpu: document

@@ -7,16 +7,40 @@ export function pixelLine(c,a,b,color,width=1){
   return humanoidPolygon(c,[point(a,-half,-half),point(b,half,-half),point(b,half,half),point(a,-half,half)],color);
  }
  c.fillStyle=color;const w=Math.max(1,Math.round(width)),n=Math.ceil(length);
- for(let i=0;i<=n;i++)c.fillRect(Math.round(a.x+(b.x-a.x)*i/Math.max(1,n)-w/2),Math.round(a.y+(b.y-a.y)*i/Math.max(1,n)-w/2),w,w);
+ const dx=b.x-a.x,dy=b.y-a.y,steps=Math.max(1,n),half=w/2;
+ for(let i=0;i<=n;i++)c.fillRect(Math.round(a.x+dx*i/steps-half),Math.round(a.y+dy*i/steps-half),w,w);
 }
 export function pixelPolygon(c,points,color){
  if(points.length<3)return;
  if(c.__humanoidDetail)return humanoidPolygon(c,points,color);
  c.fillStyle=color;
- const min=Math.ceil(Math.min(...points.map(p=>p.y))),max=Math.floor(Math.max(...points.map(p=>p.y)));
- for(let y=min;y<=max;y++){
-  const hits=[];for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length];if((a.y<=y+.5&&b.y>y+.5)||(b.y<=y+.5&&a.y>y+.5))hits.push(a.x+(y+.5-a.y)*(b.x-a.x)/(b.y-a.y));}
-  hits.sort((a,b)=>a-b);for(let i=0;i+1<hits.length;i+=2){const x=Math.ceil(hits[i]),right=Math.floor(hits[i+1]);if(right>=x)c.fillRect(x,y,right-x+1,1);}
+ let low=Infinity,high=-Infinity;
+ for(const p of points){low=Math.min(low,p.y);high=Math.max(high,p.y);}
+ const max=Math.floor(high);
+ for(let y=Math.ceil(low);y<=max;y++){
+  // Typical rows cross just two edges. Only allocate and sort for
+  // disjoint spans. Keep the original interpolation and inclusive ends.
+  const scan=y+.5;
+  let first,second,hits;
+  for(let i=0;i<points.length;i++){
+   const a=points[i],b=points[(i+1)%points.length];
+   if((a.y>scan)===(b.y>scan))continue;
+   const at=a.x+(scan-a.y)*(b.x-a.x)/(b.y-a.y);
+   if(first===undefined)first=at;
+   else if(second===undefined)second=at;
+   else (hits??=[first,second]).push(at);
+  }
+  if(second===undefined)continue;
+  if(!hits){
+   const x=Math.ceil(Math.min(first,second)),right=Math.floor(Math.max(first,second));
+   if(right>=x)c.fillRect(x,y,right-x+1,1);
+   continue;
+  }
+  hits.sort((a,b)=>a-b);
+  for(let i=0;i+1<hits.length;i+=2){
+   const x=Math.ceil(hits[i]),right=Math.floor(hits[i+1]);
+   if(right>=x)c.fillRect(x,y,right-x+1,1);
+  }
  }
 }
 export const HUMANOID_PIXEL = .5;

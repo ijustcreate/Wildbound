@@ -3,7 +3,7 @@ import {drawNorthernBeacon} from './northern-beacon-art.mjs';
 import {drawRedwoodDepthObject} from "./redwood-depth-art.mjs";
 import {drawNativeBeachProp} from "./beach-props.mjs";
 import { TWILIGHT_LIGHTHOUSE, drawTwilightBoundary } from './wildbound-twilight-edge.mjs';
-import { LIGHTHOUSE_DOCK, lighthouseShoreRadius, isLighthouseRoom, lighthousePeople } from './wildbound-twilight-lighthouse.mjs';
+import { LIGHTHOUSE_APPROACH, LIGHTHOUSE_DOCK, lighthouseShoreRadius, isLighthouseRoom, lighthousePeople } from './wildbound-twilight-lighthouse.mjs';
 
 const { x, y } = TWILIGHT_LIGHTHOUSE;
 const rim = { wall: '#647273', shade: '#424a58', dark: '#28343c', light: '#a5a399', trim: '#987b65' };
@@ -44,9 +44,25 @@ function islandRaster(){
       if(n>.994)rect(c,'#ffe7a0',i,j-3,2,2);
     }else if(d>.88&&d<.98&&n>.87)rect(c,n>.96?'#897c61':'#f7daa1',i,j,3,1);
   }
-  for(const [i,j] of [[-164,6],[-88,108],[-54,137],[54,117],[106,64],[126,-12],[22,-135],[-146,-77]]){
+  for(const [i,j] of [[-164,6],[-88,108],[-54,137],[54,117],[85,94],[22,-135],[-146,-77]]){
     drawNativeBeachProp(c,{coastal:true,kind:'beach_grass',x:i,rootY:j,size:33});
   }
+  // Turn past the east side of the plinth into the existing entrance steps.
+  const walk=LIGHTHOUSE_APPROACH;
+  c.save();c.lineCap='round';c.lineJoin='round';
+  c.beginPath();for(const [i,j] of walk)c.lineTo(i,j);
+  c.lineWidth=25;c.strokeStyle='#a08f60';c.stroke();
+  for(let k=1;k<walk.length;k++){
+    const [a,b]=walk[k-1],[u,v]=walk[k],n=Math.round(Math.hypot(u-a,v-b)/10);
+    for(let m=0;m<n;m++){
+      c.save();c.translate(Math.round(a+(u-a)*m/n),Math.round(b+(v-b)*m/n));
+      c.rotate(Math.atan2(v-b,u-a));
+      rect(c,'#836b50',-3,-9,8,19);
+      rect(c,'#dbc59b',-4,-9,7,18);
+      c.restore();
+    }
+  }
+  c.restore();
   for(let j=45;j<125;j+=10){
     const i=Math.round(Math.sin(j*.048)*8);
     rect(c,'#967e5c',i-8,j,18,6);
@@ -201,6 +217,73 @@ function drawLantern(c,lit,time){
   c.restore();
 }
 
+function generator(c,powered,time){
+  const box=(x,y,w,h,color)=>rect(c,color,x,y,w,h);
+  const dark='#24232c',brass='#cd904f',shine='#ffda89';
+  // Copper feed elbow and the collars either side of its bend.
+  box(-12,-39,40,10,dark);box(18,-54,10,22,dark);
+  box(-12,-38,39,7,'#9e583c');box(19,-52,8,20,'#9e583c');
+  box(-12,-37,35,2,brass);box(20,-52,2,16,brass);
+  for(const x of [2,12]){box(x,-40,5,12,dark);box(x+1,-39,3,10,brass);}
+  box(16,-54,14,5,dark);box(17,-53,12,2,shine);
+  box(-70,4,74,10,'#443936');box(-72,-37,73,47,dark);
+  for(const x of [-68,-13]){
+    box(x,8,10,4,'#272631');box(x,8,9,1,'#756759');
+  }
+  box(-69,-39,68,42,'#40515a');box(-68,-40,66,3,'#87958a');
+  box(-69,3,67,3,'#806044');
+  for(const x of [-66,-6]){box(x,-37,3,39,'#617677');box(x,4,2,2,shine);}
+  // Finned motor, belt and flywheel share the switch's existing footprint.
+  box(-61,-34,24,27,dark);
+  for(let y=-32;y<-8;y+=5){
+    box(-60,y,22,3,'#4c676d');box(-59,y,18,1,'#89988b');
+  }
+  // The belt runs along the outer tangents of the two unequal wheels.
+  for(let i=0;i<21;i++){
+    const rise=Math.round(i*.44);
+    const offset=powered?0:Math.round(4*Math.sin(i*Math.PI/20));
+    box(-55+i,-26-rise+offset,2,3,dark);
+    box(-55+i,-14+rise+offset,2,3,dark);
+    box(-55+i,-26-rise+offset,2,1,'#a27c56');
+  }
+  const phase=powered?Math.floor(time*10)*Math.PI/16:0;
+  for(const [x,r] of [[-52,6],[-29,15]]){
+    ellipse(c,dark,x,-18,r+2,r+1);
+    ellipse(c,'#935336',x,-19,r,r);
+    ellipse(c,'#e6b462',x,-20,r,r-1);
+    ellipse(c,'#28313a',x,-19,r-3,r-3);
+    if(r>6)for(let i=0;i<6;i++){
+      const a=phase+i*Math.PI/3;
+      for(let d=2;d<13;d++)box(x+Math.round(Math.cos(a)*d)-1,-20+Math.round(Math.sin(a)*d),3,2,brass);
+    }
+    ellipse(c,brass,x,-19,4,4);box(x-2,-21,4,3,shine);
+  }
+  for(const x of [-61,-56,-51,-46]){
+    box(x,-7,3,7,dark);box(x,-7,2,1,'#869488');
+  }
+  box(-16,-36,9,10,dark);box(-14,-34,5,6,powered?'#8ef2b4':'#dc6540');
+  box(-13,-33,3,2,powered?'#dcffc5':shine);
+}
+
+function keeperBed(c){
+  const box=(x,y,w,h,color)=>rect(c,color,x,y,w,h);
+  box(-85,-30,43,30,'#443737');
+  box(-86,-36,40,31,'#352831');box(-84,-34,36,27,'#996040');
+  box(-86,-41,40,10,'#4a2d2b');box(-85,-40,38,2,'#c38852');
+  box(-82,-35,32,24,'#c6ab80');box(-78,-36,23,9,'#a88866');
+  box(-77,-36,21,7,'#ecdcaf');box(-75,-36,17,2,'#fff0c5');
+  box(-77,-30,4,1,'#c2a677');box(-59,-31,3,2,'#d3bc91');
+  box(-83,-28,34,17,'#284457');box(-82,-27,32,12,'#42717b');
+  box(-82,-28,32,3,'#79a8a0');box(-79,-24,3,10,'#538687');
+  box(-57,-24,2,11,'#315567');box(-82,-17,32,2,'#dfb673');
+  for(let x=-80;x<-52;x+=6)box(x,-20,3,2,'#88b2a2');
+  box(-85,-12,38,5,'#623926');box(-84,-12,36,2,'#b57944');
+  box(-79,-10,8,1,'#835137');box(-62,-9,6,1,'#835137');
+  for(const x of [-87,-50])for(const y of [-42,-15]){
+    box(x,y,5,11,'#3b2829');box(x+1,y+1,3,8,'#865033');box(x+1,y+1,3,2,'#e5b46d');
+  }
+}
+
 export function drawTwilightLighthouseInterior(ctx, game, bounds) {
   const room = game.trainTest.design.activeRoom;
   if (!isLighthouseRoom(game.trainTest.design)) return;
@@ -232,24 +315,13 @@ export function drawTwilightLighthouseInterior(ctx, game, bounds) {
   ctx.restore();
   if (room.endsWith('machine')) {
     drawHatch(ctx, 57, -35, true);
-    rect(ctx, '#533a36', -71, -36, 73, 47);
-    rect(ctx, '#706e5d', -67, -42, 57, 41);
-    rect(ctx, '#333c44', -65, -38, 51, 28);
-    ellipse(ctx, '#473a39', -37, -23, 14, 12);
-    ellipse(ctx, '#a3885b', -37, -23, 10, 8);
-    ellipse(ctx, '#4d5151', -37, -23, 4, 3);
-    rect(ctx, progress.powered ? '#aed3a0' : '#a37154', -17, -35, 3, 3);
-    rect(ctx, '#82604b', -9, -37, 33, 6);
-    rect(ctx, '#9c7c58', 20, -52, 7, 20);
-    rect(ctx, '#b79c72', 18, -54, 11, 3);
+    generator(ctx,progress.powered,game.time||0);
     rect(ctx, '#332e31', -15, 36, 30, 14);
     rect(ctx, '#a88c65', -17, 45, 34, 3);
   } else if (room.endsWith('keeper')) {
     drawHatch(ctx, -58, 33, false);
     drawHatch(ctx, 57, -35, true);
-    rect(ctx, '#634b44', -86, -36, 39, 31);
-    rect(ctx, '#aa9c84', -83, -34, 33, 18);
-    rect(ctx, '#6e666e', -83, -25, 33, 18);
+    keeperBed(ctx);
     rect(ctx, '#59524d', 40, 14, 40, 25);
     rect(ctx, '#8d745a', 39, 11, 42, 19);
     rect(ctx, '#c6b291', 56, 14, 11, 7);

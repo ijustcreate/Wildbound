@@ -2,7 +2,7 @@ import {drawBreakable} from './structure-destruction.mjs';
 import {drawYard,drawParked} from './maple-yard-art.mjs';
 import {gates,blooms,address} from './maple-court-details.mjs';
 import {X,Y,unit,lots,courtStructures,cottages,court,creekDistance} from './maple-court.mjs';
-import {drawHouseWall,drawHouseDoor} from './house-architecture-art.mjs';
+import {drawHouseWall,drawHouseDoor,drawHouseFloor} from './house-architecture-art.mjs';
 
 import {drawHouseRoof} from './house-roof.mjs';
 import {drawForestTree} from './forest-tree-art.mjs';
@@ -76,6 +76,43 @@ export function portico(c,b){
  box(c,'#754c38',-7,-19,14,13);box(c,'#ffe898',-5,-17,10,9);
  box(c,'#794e32',-1,-17,2,9);c.restore();
 }
+// Project the villa's concrete and tyre marks along the driveway.
+const workshop={floors:[{x:0,y:0,w:240,h:240,material:'cement',garageBay:true}]};
+function bayFloor(c,{x,y,w,h,west}){
+ c.save();c.translate(x,y);
+ if(west){c.translate(w,0);c.rotate(Math.PI/2);}
+ c.scale((west?h:w)/240,(west?w:h)/240);
+ drawHouseFloor(c,workshop);
+ for(const a of [42,195]){
+  box(c,'#efe1af99',a,35,4,174);
+  box(c,'#efe1af99',a===42?a:a-21,35,25,4);
+ }
+ for(let i=0;i<12;i++){
+  const u=12+18*i;
+  box(c,'#35393b',u,229,18,9);
+  for(let j=0;j<4;j++)box(c,'#daa954',u+7-j*2,229+2*j,8,2);
+ }
+ c.restore();
+}
+function toolWall(c,{x,y,w,west}){
+ const r=(a,b,d,h,color)=>box(c,color,x+Math.floor(w/2)+a,y+b,d,h);
+ const enamel=west?'#347476':'#ab4536';
+ r(-56,-35,112,36,'#302a28');r(-54,-33,108,32,'#78563e');
+ for(let i=-51;i<52;i+=6)for(let j=-30;j<0;j+=5)r(i,j,2,2,'#483429');
+ for(let i=0;i<4;i++){
+  const u=-45+i*10;
+  r(u,-24,4,17-i*2,'#352f32');r(u,-25,3,15-i*2,'#91a2a2');
+  r(u-2,-27,7,5,'#d8dcc4');r(u,-28,3,4,'#644535');
+ }
+ for(let i=0;i<3;i++){
+  const u=2+i*9;
+  r(u,-27,2,17,'#c6c8ae');r(u-1,-18,5,10,i===1?'#dbab47':enamel);
+ }
+ r(28,-30,23,30,'#342e30');r(30,-28,19,26,enamel);
+ for(let j=-25;j<-3;j+=6){r(30,j,19,2,'#592f2b');r(35,j,9,1,'#f5cd88');}
+ r(-58,-5,116,6,'#4e362b');r(-57,-5,114,3,'#daa561');
+ r(-27,-38,54,5,'#363436');r(-24,-36,48,3,'#ffedb0');
+}
 function garden(l){
  const beds=[],{left,top,right,bottom,index}=l;
  for(const f of l.fences){
@@ -110,8 +147,8 @@ export function drawLots(c,bounds,g,objects,mini){
   const {x,y,w,h,west}=garage;
   const nearby=p=>Math.abs(p.x-x-w/2)<w/2+60&&Math.abs(p.y-y-h/2)<h/2+60;
   const open=!mini&&(g.players.some(nearby)||g.trainTest?.finalGame?.courtCars?.some(nearby));
-  box(c,'#968c78',x,y,w,h);
-  for(let j=0;j<h;j+=22)box(c,'#706957',x,y+j,w,1);
+  queue(y-1,pen=>bayFloor(pen,garage));
+  if(open)queue(y+11,pen=>toolWall(pen,garage));
   for(const wall of garage.walls)queue(wall.y+wall.h,pen=>drawHouseWall(pen,wall));
   if(!open)queue(y+h+1,pen=>{
    const d=west?{x,y:y+10,w:10,h:h-20}:{x:x+10,y:y+h-10,w:w-20,h:10};

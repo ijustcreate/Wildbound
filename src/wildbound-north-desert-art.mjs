@@ -37,7 +37,28 @@ function dryGrassRamp(x,y,woodland){
 export function northDesertGroundTone(x,y){
  const margin=northDesertMargin(x,y,transition),woodland=northDesertWoodlandMargin(x,y,transition);
  const biome=northDesertBiome(x,y,margin,woodland);
- if(!biome)return null;
+ // Meet the mainland on both sides of the surveyed edge. A missing desert
+ // biome here means the mainland owns the pixel, not necessarily open water.
+ if(y>650&&margin>-48&&margin<70&&woodland<-110){
+  const fringe=margin+12*Math.sin(x*.036+y*.021)+7*Math.sin(x*.079-y*.047);
+  const ground=forestGroundTone(forestPlan,x,y);
+  const strength=smooth(650,775,y)*smooth(110,195,-woodland);
+  const native=biome?nativeDuneTone(x,y,margin,woodland,biome):ground;
+  const sand=mix('#a58f71',wildSandTone(x,y),smooth(0,51,margin));
+  const fringeTone=mix(ground,sand,smooth(-43,46,fringe));
+  return mix(native,fringeTone,strength*smooth(-48,-24,margin)*(1-smooth(26,70,margin)));
+ }
+ // At the western tip both sides of the woodland contour are grass.
+ // The beach painter already owns the shoreline there.
+ if(x>6250&&x<7600&&y>400&&y<940&&woodland>-42&&woodland<42&&margin<-130){
+  const fringe=woodland+9*Math.sin(x*.051-y*.034)+4*Math.sin(x*.13+y*.083);
+  const ground=forestGroundTone(forestPlan,x,y);
+  return mix(ground,wildSandTone(x,y),smooth(6250,6700,x)*(1-smooth(-28,27,fringe)));
+ }
+ return biome?nativeDuneTone(x,y,margin,woodland,biome):null;
+}
+
+function nativeDuneTone(x,y,margin,woodland,biome){
  if(biome==='forest'&&margin<-130)return forestGroundTone(forestPlan,x,y);
  const sand=desertSandTone(x,y);
  const grass=dryGrassRamp(x,y,woodland);
@@ -47,7 +68,10 @@ export function northDesertGroundTone(x,y){
   const straw=mix(sand,'#9d935f',smooth(0,.45,grass));
   dry=mix(straw,ground,smooth(.29,.93,grass));
  }
- if(biome==='forest')return mix(dry,forestGroundTone(forestPlan,x,y),.32);
+ if(biome==='forest'){
+  const west=smooth(7900,8000,x)*(1-smooth(8540,8640,x))*smooth(0,140,y)*(1-smooth(720,860,y));
+  return mix(dry,forestGroundTone(forestPlan,x,y),.32*(1-west*(1-smooth(0,38,woodland))));
+ }
  const beachWidth=northDesertBeachWidth(x,y);
  const coastal=(1-smooth(beachWidth-42,beachWidth+54,margin))*(1-smooth(-125,-16,woodland));
  if(!coastal)return dry;

@@ -139,7 +139,9 @@ export function museumSite(c,s,room,state,t){
   else if(id!=='inside')at(c,0,0,()=>{c.scale(.66,.66);drawCastleWindingStair(c,id==='up'||id==='roof');});
   plaque(c,({outside:'A · Garden',inside:'A · Gallery',up:'B · Level 2',down:'B · Level 1',roof:'C · Roof',hatch:'C · Level 2'})[id],-46);
  }else if(id==='plan'){
+  o(c,2,0,11,3,'#201e3066');
   b(c,-3,-28,6,28,ink);b(c,-1,-26,2,25,gold);
+  b(c,-8,-4,16,5,ink);b(c,-6,-4,12,2,'#ad7651');b(c,-4,-6,8,2,gold);
   plaque(c,'PLAN',-21,true);
  }else if(id==='trail'){
   drawRefinedFurniture(c,{kind:'chest',x:-16,y:-10,w:32,h:16});

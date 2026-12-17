@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {hairDrawing} from '../src/hero-hair-native.mjs';
+import {hairDrawing,hairWind} from '../src/hero-hair-native.mjs';
 import {HAIR_STYLES} from '../src/appearance.mjs';
 import {defaultNativePlayerMotion,drawPlayer,directionVector} from '../src/player-motion.mjs';
 import {renderLayers} from '../src/render-order.mjs';
@@ -25,11 +25,14 @@ test('All approved hairstyle drawings have finite contours in every direction',(
 
 test('compact hairstyles fit the cached hair tile across the sway range',()=>{
  for(const hair of Object.keys(HAIR_STYLES))for(let d=0;d<8;d++){
-  for(const frame of [0,2,7]){
-   const data=hairDrawing(hair,d,frame,'walk',true);
+  for(let frame=0;frame<12;frame++)for(const motion of [null,hairWind(hair,'run',frame/12,1.12)]){
+   // drawNativeHair scans +/-11 for ordinary sway and the entire
+   // 64-pixel tile at two pixels per unit for trailing strands.
+   const halfWidth=motion?16:11;
+   const data=hairDrawing(hair,d,frame,'walk',true,motion);
    assert.equal(data.crown.length>0,hair!=='none');
    for(const poly of [...data.crown,...data.rear,...data.front])for(const [x,y] of poly){
-    assert.ok(Math.abs(x)<=10&&y>=-12&&y<=15,hair+' '+d+' '+x+','+y);
+    assert.ok(Math.abs(x)<=halfWidth&&y>=-12&&y<=15,hair+' '+d+' '+x+','+y);
    }
   }
  }

@@ -53,7 +53,7 @@ const P=(c,col,pts)=>pixelPolygon(c,pts.map(([x,y])=>({x,y})),col);
 function L(c,col,width,pts){for(let i=1;i<pts.length;i++)pixelLine(c,{x:pts[i-1][0],y:pts[i-1][1]},{x:pts[i][0],y:pts[i][1]},col,width);}
 const ink='#464554',cool='#9ba8ac',ivory=runeboundCatCoat.fur.body,light='#fff8de';
 function bone(c,pts,w=4,lit=false){
- L(c,lit?'#367e86':ink,w+2,pts);L(c,lit?'#8ee8dc':'#aca49d',w,pts);
+ L(c,lit?'#367e86':'#736956',w+2,pts);L(c,lit?'#8ee8dc':'#beaf95',w,pts);
  L(c,lit?'#edfff1':'#f0d9ac',Math.max(1,w-2),pts.map(([x,y])=>[x,y-1]));
 }
 function antlers(c,lit){
@@ -112,6 +112,34 @@ function cat(c){
 }
 const layers=new Map();
 const tileWidth=256,tileHeight=160,originX=128,originY=80,stripWidth=8;
+// Ground detail must stay out of the silhouette masks used for player fading.
+function fossilGround(){
+ if(layers.has('ground'))return layers.get('ground');
+ const base=document.createElement('canvas');
+ base.width=tileWidth;base.height=tileHeight;
+ const pen=base.getContext('2d');pen.translate(originX,originY);
+ // Apply opacity once per pass so overlapping pixel strokes don't darken joints.
+ const mask=base.cloneNode(false),shadow=mask.getContext('2d');
+ shadow.translate(originX,originY);
+ for(const [dx,dy,pad,alpha] of [[1,2,4,.24],[1,1,2,.42]]){
+  shadow.clearRect(-originX,-originY,tileWidth,tileHeight);
+  for(const [ax,ay,bx,by,r] of boneContacts)
+   L(shadow,'#18251e',2*r+pad,[[ax+dx,ay+dy],[bx+dx,by+dy]]);
+  pen.globalAlpha=alpha;
+  pen.drawImage(mask,-originX,-originY);
+ }
+ pen.globalAlpha=1;
+ for(const [x,y,h] of [[-78,-3,4],[-68,-13,3],[-49,-3,5],[-40,-12,3],[-34,3,4],[-29,13,3],[-11,-2,4],[0,13,3],[10,8,4],[17,30,5],[30,36,3],[50,36,4],[71,45,3]]){
+  const lean=x%3;
+  L(pen,'#405931',2,[[x-2,y-h+1],[x,y],[x+2,y-h]]);
+  L(pen,'#b0b765',1,[[x-1,y-1],[x-1+lean,y-h]]);
+  L(pen,'#8ea457',1,[[x+1,y],[x+3,y-2]]);
+  pen.fillStyle='#c4ba79';
+  if(h>=4)pen.fillRect(x-2+lean,y-h-2,1,2);
+ }
+ layers.set('ground',base);
+ return base;
+}
 function hollowLayer(living,lit,front){
  const key=living?'cat':'bones'+front+lit;
  if(layers.has(key))return layers.get(key);
@@ -159,6 +187,7 @@ function paintEyes(c,q,time,target){
 export function hollowArtSubjects(living,q,time,target,view,viewers,dt){
  const subjects=[],bob=living?Math.sin(time*1.4)*.4:0;
  const fades=view.fossilHollowFade??=new Map();
+ if(!living)subjects.push({fossilHollow:true,depth:FOSSIL_HOLLOW.y-180,part:'ground',alpha:1});
  for(const front of living?[false]:[false,true]){
   const layer=hollowLayer(living,!!q.fossilLit,front);
   const covered=viewers.some(p=>coversViewer(layer,p,bob));
@@ -181,7 +210,9 @@ export function hollowArtSubjects(living,q,time,target,view,viewers,dt){
 export function drawHollowArt(c,subject,time){
  c.save();c.globalAlpha*=subject.alpha;
  c.translate(FOSSIL_HOLLOW.x,FOSSIL_HOLLOW.y);c.scale(artScale,artScale);c.imageSmoothingEnabled=false;
- if(subject.part==='motes'){
+ if(subject.part==='ground'){
+  c.drawImage(fossilGround(),-originX,-originY);
+ }else if(subject.part==='motes'){
   const alpha=c.globalAlpha;c.fillStyle='#c9fff3';
   for(let i=0;i<15;i++){const phase=(time*.35+i*.618)%1;c.globalAlpha=alpha*Math.sin(phase*Math.PI);c.fillRect(-44+(i*37)%83,-6+(i*17)%21-phase*12,1,2);}
  }else{

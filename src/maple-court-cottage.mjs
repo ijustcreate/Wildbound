@@ -132,5 +132,18 @@ export function cottagePlan({left,top,right,front,index,style,turn}){
  const dining=furniture.find(f=>f.kind==='table'&&!f.television&&!f.lamp)||
   furniture.find(f=>f.kind==='counter'&&Math.max(f.w,f.h)>70);
  dining.dining=true;
- return {left,top,right,front,cx:entry.x,index,style,turn,entry,porch,doors,rugs,walls,furniture,bathroom};
+ // The three corner parcels have their gardens south of the house.
+ // Append the cut pieces to keep all unrelated saved damage keys stable.
+ const side=[3,6,7].includes(index);
+ const offset=[322,176,248,60,181,172,336,72][index];
+ const rear=side?{x:left+offset,y:front,nx:0,ny:1}:{...point(offset,0),nx:-nx,ny:-ny};
+ const vertical=!!rear.nx,axis=vertical?'y':'x',size=vertical?'h':'w';
+ const opening=side?{x:rear.x-24,y:front-12,w:48,h:12}:rect(offset-24,0,48,12);
+ const wall=walls.find(f=>f.kind==='wall'&&f.x<=opening.x&&f.y<=opening.y&&
+  f.x+f.w>=opening.x+opening.w&&f.y+f.h>=opening.y+opening.h);
+ const end=opening[axis]+48;
+ walls.push({...wall,[axis]:end,[size]:wall[axis]+wall[size]-end});
+ wall[size]=opening[axis]-wall[axis];
+ doors.push({...opening,open:true,garden:true});
+ return {left,top,right,front,rear,cx:entry.x,index,style,turn,entry,porch,doors,rugs,walls,furniture,bathroom};
 }

@@ -7,7 +7,12 @@ import {drawEmbeddedArrow} from '../src/embedded-arrow.mjs';
 function setup(){const g=new Game(()=>.5),p=g.addPlayer('keyboard');g.start();g.openingBoard=false;g.house=null;g.scenery=[];g.enemies=[];g.terrain.fill('grass');p.x=p.y=400;return {g,p};}
 test('Four boomerangs equip; three upgrades occur in their loot tiers',()=>{
  for(const [tier,id]of [['common','boomerang'],['rare','moon_boomerang'],['unique','sun_boomerang']]){
-  assert.equal(ITEMS[id].rarity,tier);const pool=Object.keys(ITEMS).filter(id=>ITEMS[id].slot&&!ITEMS[id].supplyOnly&&ITEMS[id].rarity===tier),index=pool.indexOf(id);
+  assert.equal(ITEMS[id].rarity,tier);
+  const pool=Object.keys(ITEMS).filter(key=>{
+   const item=ITEMS[key];
+   return item.slot&&!item.devOnly&&!item.supplyOnly&&!item.npcOnly&&!item.bossOnly&&!item.questReward&&item.rarity===tier;
+  }),index=pool.indexOf(id);
+  assert.ok(index>=0);
   assert.equal(rollGear(()=> (index+.1)/pool.length,tier),id);
  }assert.equal(ITEMS.starter_boomerang.slot,'hand1');
 });

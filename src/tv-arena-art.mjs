@@ -63,16 +63,69 @@ function editedTorch(c,x,y,time){
  prop(c,'tv_torch',x,y+16);const f=Math.floor(time*8)%3;rect(c,'#ffd46d',x-1,y-17+f,3,4);
  c.save();c.globalAlpha=.04;c.fillStyle='#ffdb7c';c.beginPath();c.arc(x,y-6,34+f,0,Math.PI*2);c.fill();c.restore();
 }
-export function drawArenaBoard(c,x,progress,time,mode,drawBoard){
- c.save();
- prop(c,'tv_board_altar',x,437);c.textAlign='center';c.fillStyle=C.cream;c.font='bold 11px Georgia';c.fillText(progress>=48?'WILDBOUND!':'ATTACK / INTERACT - ROLL AGAIN',x,486);
- c.save();c.translate(x,372.5);c.scale(.6,.14);
- drawBoard(c,{environment:'tv-arena',players:[...(mode?.players?.values()||[])].map(p=>({...p.hero,boardProgress:progress})),roll:null,current:null},time);
- c.restore();
- c.fillStyle=C.ink;c.fillRect(x-87,443,174,9);c.fillStyle=C.gold;c.fillRect(x-85,445,170*Math.min(1,progress/48),5);
+export function drawArenaBoard(c,x,mode,drawFace){
+ // Scale the whole altar about its feet, leaving the roll radius unchanged.
+ c.save();c.translate(x,437);c.scale(2/3,2/3);c.translate(-x,-437);
+ c.save();c.beginPath();c.rect(x-81,397,162,40);c.clip();
+ prop(c,'tv_board_altar',x,437);c.restore();
+ for(const side of [-1,1]){
+  const post=x+side*66;
+  rect(c,C.ink,post-10,393,20,8);
+  rect(c,C.gold,post-8,395,16,4);
+  rect(c,C.cream,post-7,395,14,1);
+  rect(c,C.ink,post-11,429,22,8);
+  rect(c,C.stone,post-9,431,18,6);
+  rect(c,C.lit,post-9,431,18,2);
+  fern(c,post+side*7,437,.55);
+ }
+ // Leave six arena pixels of exposed stone beneath the frame.
+ c.translate(0,-5);
+ rect(c,C.ink,x-67,343,134,90);
+ rect(c,C.wood,x-65,345,130,86);
+ c.translate(x,388);c.scale(.45,.45);
+ c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
+ drawFace(c,mode);
  c.restore();
 }
+function drawCrownRoute(c,m,left,right){
+ for(const b of m.blooms){
+  if(b.x<left-40||b.x>right+40)continue;
+  const lift=Math.max(0,1-(m.time-(b.launched??-1))*3);
+  const x=b.x,y=b.y-Math.round(10*lift);
+  rect(c,C.ink,x-7,y-8,14,b.y-y+8);
+  rect(c,C.grass,x-4,y-6,8,b.y-y+6);
+  for(const side of [-1,1]){
+   for(let i=0;i<4;i++){
+    const u=x+side*(8+i*5);
+    rect(c,C.ink,u-6,y-10-i*2,12,9);
+    rect(c,'#38bba3',u-4,y-9-i*2,8,6);
+    rect(c,'#abffe0',u-4,y-9-i*2,8,2);
+    rect(c,'#a8ffdc',x+side*i*3-2,y-33+i*3+Math.round(Math.sin(m.time*4)*2),4,4);
+   }
+  }
+  rect(c,C.ink,x-10,y-16,20,11);rect(c,'#ef9253',x-8,y-14,16,7);rect(c,C.cream,x-6,y-14,12,3);
+ }
+ for(const b of m.beacons){
+  if(b.x<left-50||b.x>right+50)continue;
+  const x=b.x,y=b.y,col=b.lit?'#8effcb':'#ffce68';
+  rect(c,C.ink,x-17,y-6,34,6);rect(c,C.stone,x-12,y-13,24,10);
+  rect(c,C.ink,x-16,y-18,32,7);rect(c,C.gold,x-14,y-17,28,3);
+  const cy=y-34+Math.round(Math.sin(m.time*3)*2);
+  for(let i=-5;i<=5;i++){
+   const w=12-2*Math.abs(i);
+   rect(c,C.ink,x-w,cy+i*2,w*2,2);
+   if(w>2)rect(c,col,x-w+2,cy+i*2,w-2,2);
+   if(b.lit)rect(c,'#35ba98',x,cy+i*2,w-1,2);
+  }
+  if(b.lit&&m.time-b.litAt<.6){
+   const radius=(m.time-b.litAt)*70;
+   for(let i=0;i<12;i++)rect(c,C.cream,x+Math.cos(i*Math.PI/6)*radius,cy+Math.sin(i*Math.PI/6)*radius,3,3);
+  }
+  if(b.lit)for(let i=0;i<7;i++)rect(c,col,x+Math.round(Math.sin(i*8)*20),y-8-((m.time*24+i*7)%48),2,3);
+ }
+}
 export function drawArenaArchitecture(c,mode,left,right){
+ drawCrownRoute(c,mode,left,right);
  // Dark boundary towers and a moss-lined vault frame the bounded play space.
  for(const x of[0,2852])for(let y=57;y<465;y+=28)prop(c,'tv_ruin_tile',x+16,y+28);
 
@@ -89,12 +142,11 @@ export function drawArenaArchitecture(c,mode,left,right){
    rect(c,C.cream,x,s.y,9,2);rect(c,C.gold,x+2,s.y+2,5,2);
    rect(c,C.ink,right?x+7:x,s.y+2,2,4);
   }
-  if(s.w>180){for(const x of[s.x+12,s.x+s.w-24]){rect(c,C.ink,x,s.y+28,12,22);rect(c,C.shade,x+2,s.y+28,8,21);}editedFern(c,s.x+25,s.y,.45);}
-  if(s.style!=='bridge'&&s.x%3===0){c.fillStyle=C.moss;for(let i=0;i<7;i++)c.fillRect(s.x+18+(i%2)*3,s.y+28+i*4,2,5);}
+  if(s.w>180){for(const x of[s.x+12,s.x+s.w-24]){rect(c,C.ink,x,s.y+s.h,12,16);rect(c,C.shade,x+2,s.y+s.h,8,14);}editedFern(c,s.x+25,s.y,.45);}
+  if(s.style!=='bridge'&&s.x%3===0){c.fillStyle=C.moss;for(let i=0;i<7;i++)c.fillRect(s.x+18+(i%2)*3,s.y+s.h+i*4,2,5);}
  }
  for(const t of mode.tubes)if(t.x>left-60&&t.x<right+60){
-  prop(c,'tv_travel_tube',t.x,t.y+48);c.fillStyle=C.cream;c.textAlign='center';c.font='bold 10px monospace';// Linked colors are painted by the arena world overlay.
-  if([...mode.players.values()].some(p=>Math.abs(p.x-t.x)<62&&Math.min(Math.abs(p.y-t.y),Math.abs(p.y-t.y-48))<18)){c.fillStyle='#112c27ed';c.fillRect(t.x-65,t.y-22,130,15);c.fillStyle=C.cream;c.font='9px monospace';c.fillText('INTERACT · TUBE '+t.rune,t.x,t.y-11);}
+  prop(c,'tv_travel_tube',t.x,t.y+48);
  }
  for(const s of mode.enemySpawns)if(s.x>left-70&&s.x<right+70){
   rect(c,C.ink,s.x-27,s.y-65,54,65);rect(c,C.stone,s.x-24,s.y-61,48,61);rect(c,'#101d24',s.x-17,s.y-49,34,49);rect(c,C.shade,s.x-21,s.y-58,42,8);rect(c,'#896c4e',s.x-18,s.y-3,36,3);

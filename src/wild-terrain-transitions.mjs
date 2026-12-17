@@ -1,5 +1,5 @@
 import {forestHash,forestNoise} from './forest-landscape.mjs';
-import {mossbellPathAt,moonveilPathAt,tideglassTrailAt,wildLandsTrailDistance} from './wild-lands-geography.mjs';
+import {mossbellPathAt,moonveilPathAt,tideglassTrailAt,tideglassTrailDistance,wildLandsTrailDistance} from './wild-lands-geography.mjs';
 
 const materials={
  grass:['#567244','#65814c','#718950'],
@@ -35,7 +35,8 @@ export function paintWildTerrainTransition(c,x,y,originX,originY,scale,kindAt){
  const coast=kinds.includes('beach')&&kinds.some(k=>k==='grass'||k==='swamp'||k==='graveyard');
  const border=!coast&&kinds.every(kind=>materials[kind])&&new Set(kinds).size>1;
  const path=wildLandsTrailDistance(x+16,y+16)<98||
-  mossbellPathAt(x+16,y+16)||moonveilPathAt(x+16,y+16)||tideglassTrailAt(x+16,y+16);
+  // Allow for the half diagonal even when the tile center is outside the woods.
+  mossbellPathAt(x+16,y+16)||moonveilPathAt(x+16,y+16)||tideglassTrailDistance(x+16,y+16)<61;
  if(!border&&!path)return;
  const base=c.globalAlpha;
  for(let py=0;py<32;py+=4)for(let px=0;px<32;px+=4){

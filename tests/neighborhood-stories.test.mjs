@@ -1,3 +1,4 @@
+import {merchantAction,merchantRows} from '../src/traveling-merchant.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {advanceResidents,residents} from '../src/maple-court-people.mjs';
@@ -34,20 +35,20 @@ test('Five minute service, boarding, U-turn, five minutes away and a saved custo
  assert.ok(truckBlocks(t,v.x,v.y+49,7,{x:v.x,y:v.y+52}));
  t.time+=.2;assert.ok(currentTruck(t).walking);
 });
-test('Three flavor positions, payment, melting and gated hours',()=>{
+test('Free Fortescue inventory at Maisie’s counter and gated hours',()=>{
  const g={sky:{elapsed:110},players:[],trainTest:{time:110,finalGame:{}}};
- const v=truckAt(110),p={x:v.x-87,y:v.y+65,coins:0};g.players.push(p);
+ const v=truckAt(110),p={x:v.x-87,y:v.y+65,coins:0,inventory:Array(80).fill(null)};g.players.push(p);
  useVisit(g,p,visitTarget(g,p));assert.ok(p.scoopShop);
- useVisit(g,p,visitTarget(g,p));assert.ok(p.scoopTalk);
- useVisit(g,p,visitTarget(g,p));assert.ok(!p.cone);
- p.coins=3;
- for(let i=0;i<3;i++){
-  p.x=v.x-22+31*(i-1);useVisit(g,p,visitTarget(g,p));
-  assert.equal(p.cone.flavor,i);
-  g.trainTest.time+=25;tickVisits(g);assert.ok(!p.cone);
+ useVisit(g,p,visitTarget(g,p));assert.ok(p.ui.sundae);
+ const rows=merchantRows(g,p);assert.equal(rows.length,5);
+ for(const row of rows){
+  assert.equal(row.price,0);
+  merchantAction(g,p,'select:'+row.index);merchantAction(g,p,'use');
+  assert.ok(p.inventory.some(i=>i?.type===row.item.type));
  }
  assert.equal(p.coins,0);
- p.x=v.x-85;useVisit(g,p,visitTarget(g,p));assert.ok(!p.scoopShop);
+ merchantAction(g,p,'close');
+ p.shopAlong=85;useVisit(g,p,visitTarget(g,p));assert.ok(!p.scoopShop);
  g.trainTest.time=410;assert.ok(!visitTarget(g,p));
 });
 test('Short keyboard steps keep the cat calm, a running approach scares it',()=>{

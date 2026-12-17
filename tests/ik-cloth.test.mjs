@@ -1,10 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {solveTwoBone,ikChain} from '../src/ik.mjs';
+import {applyIK,solveTwoBone,ikChain} from '../src/ik.mjs';
 import {capeRows} from '../src/cape-motion.mjs';
 import {ITEMS,itemKind} from '../src/items.mjs';
 import {defaultPlayerMotion,poseAt,setJointKey,validatePlayerMotion} from '../src/player-motion.mjs';
 const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+test('IK picks up a reparented attachment through a joint omitted from the pose',()=>{
+ const joints={
+  arm:{position:[0,0,0]},elbow:{parent:'arm',position:[1,0,0]},
+  hand:{parent:'elbow',position:[2,0,0]},socket:{parent:'arm'},blade:{parent:'socket'}
+ };
+ const model={joints,ik:{hand:ikChain({joints},'hand')}};
+ const solve=()=>applyIK(model,{arm:[0,0,0],elbow:[1,0,0],hand:[5,0,0],blade:[6,0,0]});
+ assert.equal(solve().blade[0],6);
+ joints.socket.parent='hand';
+ const pose=solve();
+ assert.equal(pose.blade[0],pose.hand[0]+1);
+});
 test('IK preserves segment lengths, bends either way and clamps unreachable targets',()=>{
  for(const target of [[5,0,-5],[100,0,0],[0,0,0]])for(const bend of [-1,1]){
   const r=solveTwoBone([0,0,0],[0,3,-4],[0,0,-8],target,[5,5],bend);

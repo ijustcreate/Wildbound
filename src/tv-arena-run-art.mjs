@@ -1,7 +1,9 @@
+import {bossAvailable,currentBoss,nextBoss} from './tv-bosses.mjs';
+import {drawBossHud} from './tv-boss-art.mjs';
 import {ENCOUNTERS,BLESSINGS,previewEncounters,arenaLoadout,ammoCapacity} from './tv-arena-run.mjs';
 import {ARENA_BOARD_X,ARENA_FLOOR} from './tv-arena-level.mjs';
 import {controllerButtonNames} from './controls.mjs';
-import {TV_NEW_ENEMIES,arenaRosterTheme} from './tv-arena-roster.mjs';
+import {TV_NEW_ENEMIES} from './tv-arena-roster.mjs';
 const colors={A:'#77d5c6',B:'#e6b575',C:'#c1a2ef'};
 function panel(c,x,y,w,h,accent='#b89557'){
   c.fillStyle='#0b2025f2';c.fillRect(x,y,w,h);c.strokeStyle=accent;c.lineWidth=1;c.strokeRect(x+.5,y+.5,w-1,h-1);
@@ -46,7 +48,7 @@ export function drawArenaRunWorld(c,m,left,right){
   const roller=players.find(p=>Math.abs(p.x-ARENA_BOARD_X)<125&&Math.abs(p.y-ARENA_FLOOR)<55);
   if(roller&&!m.won&&!m.rollView){
     if(m.progress>=48)actionPrompt(c,m,roller,ARENA_BOARD_X,ARENA_FLOOR-112,'Call Wildbound','E',m.interactButton??3);
-    else actionPrompt(c,m,roller,ARENA_BOARD_X,ARENA_FLOOR-112,'Strike board to roll','X',2);
+    else actionPrompt(c,m,roller,ARENA_BOARD_X,ARENA_FLOOR-112,m.pendingBlessing&&m.roundState==='idle'?'Roll  ·  Up + Interact for blessing':'Strike board to roll','X',2);
   }
   for(const w of m.tubeWarnings){
     const pulse=.5+Math.sin(m.time*20)*.25;c.save();c.globalAlpha=pulse;c.strokeStyle='#fff0ba';c.lineWidth=3;c.strokeRect(w.x-34,w.y-64,68,66);c.restore();
@@ -63,12 +65,42 @@ export function drawArenaRunWorld(c,m,left,right){
       if(['arrow','venom','ember'].includes(e.intent.kind))c.lineTo(e.x+e.intent.dx*190,e.y-e.h*.6+e.intent.dy*190);
       else c.lineTo(e.x+e.face*90,e.y-e.h*.6);c.stroke();c.restore();
     }
-    if(e.kind==='sporecap')text(c,'SPORECAP',e.x,e.y-e.h-12,9,'#e5b6ee','center');
-    if(e.kind==='thornwing')text(c,e.swoop&&e.swoop.time<.55?'SWOOP!':'THORNWING',e.x,e.y-36,9,'#f5d899','center');
+    if(e.windup||e.volley||e.swoop?.time<.55){
+      const w=e.windup;
+      const t=w?w.age/w.duration:e.volley?e.volley.age/.95:e.swoop.time/.55;
+      const color=e.volley?'#ffe87e':'#ffac62';
+      c.save();c.fillStyle='#231f2b';c.fillRect(e.x-15,e.y-e.h-15,30,6);
+      c.fillStyle=color;c.fillRect(e.x-14,e.y-e.h-14,28*t,4);
+      c.strokeStyle=color;c.setLineDash([4,5]);c.lineWidth=2;
+      if(e.volley){
+        for(const offset of [-.32,0,.32]){
+          const angle=e.volley.angle+offset;
+          c.beginPath();c.moveTo(e.x,e.y-14);c.lineTo(e.x+Math.cos(angle)*150,e.y-14+Math.sin(angle)*150);c.stroke();
+        }
+      }else if(w&&e.kind!=='mossback'){
+        const speed=e.kind==='vaultnut'?468:285;
+        c.beginPath();c.moveTo(e.x,e.y-e.h/2);
+        for(let j=1;j<=12;j++){
+          const u=w.flight*j/12;
+          c.lineTo(e.x+w.vx*u,e.y-e.h/2-speed*u+625*u*u);
+        }
+        c.stroke();
+      }else{
+        c.beginPath();c.moveTo(e.x,e.y-12);
+        c.lineTo(w?e.x+e.face*108:e.swoop.x,w?e.y-12:e.swoop.y);c.stroke();
+      }
+      c.restore();
+    }
     if(e.cast){
       c.save();c.setLineDash([6,6]);c.strokeStyle='#dbb5eb';c.lineWidth=2;c.beginPath();c.moveTo(e.x,e.y-e.h/2);c.lineTo(e.x+e.cast.dx*190,e.y-e.h/2+e.cast.dy*190);c.stroke();c.restore();
     }
-    if(e.champion){text(c,'MOSSROOT SHELLKEEPER',e.x,e.y-e.h-19,11,'#f9c780','center');c.fillStyle='#17282a';c.fillRect(e.x-34,e.y-e.h-11,68,5);c.fillStyle='#e0a760';c.fillRect(e.x-34,e.y-e.h-11,68*Math.max(0,e.hp/10),5);}
+    if(e.rest>0&&e.kind==='vaultnut'){
+      const y=e.y-e.h-7;
+      for(let j=0;j<3;j++){
+        const t=m.time*7+2.094*j;
+        c.fillStyle='#fff09c';c.fillRect(e.x+Math.cos(t)*14-2,y+Math.sin(t)*4,4,3);
+      }
+    }
   }
   for(const p of m.players.values()){
     if(p.dashing){c.fillStyle='#a9e5d855';c.fillRect(p.x-p.vx*.045-9,p.y-48,18,46);}
@@ -79,36 +111,52 @@ export function drawArenaRunWorld(c,m,left,right){
 }
 export function drawArenaRunHud(c,m,left,width){
   const active=[...m.players.values()];
-  panel(c,left+16,65,218,66,'#8f995d');text(c,'THE LIVING BOARD',left+28,82,10,'#ebd799');
-  for(let i=0;i<48;i++){c.fillStyle=i<m.progress?'#edcd83':'#355751';c.fillRect(left+28+i*4,91,3,i%6===0?9:6);}
-  text(c,`${m.progress}/48 - Hit the center board to advance`,left+28,123,10,'#d9d8b4');
-  const offscreen=active.filter(p=>!p.unavailable&&(p.x<m.camera+left||p.x>m.camera+left+width));
-  for(const [index,p] of offscreen.entries()){
-    const west=p.x<m.camera+left,edge=west?left+18:left+width-18;
-    text(c,west?`‹ ${p.hero.name}`:`${p.hero.name} ›`,edge,118+index*18,12,'#f4d795',west?'left':'right',140);
-  }
-  if(m.roundState==='active'){
+  const linked=m.beacons.filter(b=>b.lit).length;
+  text(c,'JOURNEY   '+m.progress+' / 48',left+19,21,13,'#ffe1a0');
+  for(let i=0;i<48;i++){c.fillStyle=i<m.progress?'#edcd83':'#51746a';c.fillRect(left+19+i*5,32,4,i%6===0?11:8);}
+  const x=left+width-295;
+  const near=active.some(p=>!p.unavailable&&Math.abs(p.x-ARENA_BOARD_X)<240&&p.y>355);
+  const boss=currentBoss(m);
+  if(boss)drawBossHud(c,boss,x,m.visibleLeft,m.visibleRight);
+  else if(m.roundState==='active'){
     const info=ENCOUNTERS[m.encounter.kind],n=m.enemies.filter(e=>e.alive).length+m.waveQueue.length;
-    const x=left+width-342;panel(c,x,62,322,66,info.color);text(c,info.name.toUpperCase(),x+161,79,13,info.color,'center');
-    const extra=m.encounter.kind==='treasure'?` · ${m.roundObjects.filter(s=>s.collected).length}/5 marked seeds`:'';
-    text(c,`${n} creatures${extra} · roll again anytime`,x+161,96,10,'#d3d9be','center');
-    text(c,m.encounter.kind==='hazard'?'Uproot Briar Hearts to stop their thorn lanes.':'Creatures and marked seeds are bonus challenges.',x+161,115,10,'#d5d9c4','center');
+    const extra=m.encounter.kind==='treasure'?'  ·  '+m.roundObjects.filter(s=>s.collected).length+'/5 marked seeds':'';
+    text(c,info.name.toUpperCase()+'  ·  '+n+' foes'+extra,x,21,12,info.color,'left',280);
+    text(c,info.hint||(m.encounter.kind==='hazard'?'Uproot Briar Hearts to stop the thorns':'Optional fight  ·  Roll again anytime'),x,42,11,'#d5d9c4');
+  }else{
+    text(c,linked===2?'CROWNS LINKED':'CROWN BEACONS    '+linked+' / 2',x,21,13,'#97e4c9');
+    text(c,linked===2?'Party restored': 'Touch both high beacons to restore the party',x,42,11,'#d5d9c4');
   }
-  if(m.roundState!=='blessing'&&m.progress<48&&!m.won&&!m.rollView&&active.some(p=>Math.abs(p.x-ARENA_BOARD_X)<240&&p.y>355)){
-    const x=left+width-302;panel(c,x,m.roundState==='active'?137:65,282,129);
-    c.save();if(m.roundState==='active')c.translate(0,72);
-    text(c,'THE NEXT ROLL',x+14,85,14);text(c,'Attack the board - roll to reach space 48',x+14,103,11,'#b5c9bd');
-    const faces=previewEncounters(m);for(let i=0;i<6;i++){const col=i%2,row=Math.floor(i/2),label=faces[i]==='skirmish'?'Creatures':faces[i]==='treasure'?'Treasure hunt':faces[i]==='hazard'?'Thornstorm':'Miniboss';text(c,`${i+1}  ${label}`,x+14+col*134,124+row*23,11,ENCOUNTERS[faces[i]].color);}
-    text(c,m.pendingBlessing&&m.roundState==='idle'?'Up + Interact: optional blessing':arenaRosterTheme(m.roundsCleared).name,x+14,185,9,'#afc7b3');c.restore();
+  const offscreen=active.filter(p=>!p.unavailable&&(p.x<m.visibleLeft||p.x>m.visibleRight));
+  for(const [index,p] of offscreen.entries()){
+    const west=p.x<m.visibleLeft,edge=west?left+18:left+width-18;
+    text(c,west?`‹ ${p.hero.name}`:`${p.hero.name} ›`,edge,148+index*18,12,'#f4d795',west?'left':'right',140);
+  }
+  if(near&&!m.won&&m.roundState!=='blessing'){
+    const names={skirmish:'Hunt',treasure:'Seeds',hazard:'Thorns',champion:'Boss'};
+    text(c,'NEXT ROLL',169,458,10,'#abc3b8','right');
+    if(bossAvailable(m))text(c,'↓ + Interact · '+nextBoss(m).name,774,458,11,nextBoss(m).color,'left',172);
+    const faces=previewEncounters(m);
+    for(let i=0;i<6;i++)text(c,(i+1)+'  '+(ENCOUNTERS[faces[i]].face||names[faces[i]]||'Boss'),480+(i-2.5)*90,458,12,ENCOUNTERS[faces[i]].color,'center');
   }
   // One concise supply line per explorer; the world map owns the bottom right.
   const supplyWidth=Math.min(width-325,600),column=supplyWidth/Math.max(1,active.length);
   for(const [i,p]of active.entries()){
-    const x=left+12+i*column,l=arenaLoadout(m,p);panel(c,x,462,column-6,42,'#466e66');
-    text(c,`${p.hero.name||'Explorer'} · ${l.role}${l.heavy?' · armored':''}`,x+7,477,10,'#dfdfbb','left',column-18);
+    const x=left+12+i*column,l=arenaLoadout(m,p);panel(c,x,463,column-6,44,'#466e66');
+    const dashWidth=Math.min(120,column*.32),dashX=x+column-dashWidth-15;
+    const ready=p.dashCooldown<=0&&(p.grounded||p.airDodges<1+(p.blessings.airStep||0));
+    text(c,'DASH',dashX+dashWidth,478,10,ready?'#9ff6d4':'#a4bcb7','right');
+    c.fillStyle='#335452';c.fillRect(dashX,483,dashWidth,3);
+    c.fillStyle=ready?'#83edc1':'#d7ac6e';c.fillRect(dashX,483,dashWidth*Math.max(0,1-p.dashCooldown/.72),3);
+    text(c,'♥'.repeat(Math.max(0,p.hp)),x+8,479,12,'#ff8280','left',34);
+    const identity=column<180?p.hero.name||'Explorer':`${p.hero.name||'Explorer'} · ${l.role}${l.heavy?' · armored':''}`;
+    text(c,identity,x+46,479,12,'#dfdfbb','left',column-96);
     text(c,`${l.role==='rifle'?'Ammo':'↑'} ${p.arenaAmmo}/${ammoCapacity(p)}  ✦ ${p.thorns}  ◇ ${p.charges}${l.heavy?`  guard ${p.guard>0?Math.ceil(p.guard)+'s':'ready'}`:''}`,x+7,494,10,'#9cd3c3','left',column-18);
   }
-  if(m.roundState!=='blessing'&&!m.won)text(c,'Down: crouch · Down + Jump: drop · Up + Attack: kit · Down + Attack: thorn',480,455,10,'#c2d2bd','center');
+  if(!near&&!m.won){
+    const flower=active.some(p=>m.blooms.some(b=>Math.abs(p.x-b.x)<95&&p.y>350));
+    text(c,flower?'Hold Jump on the mint flower to reach the canopy':'Down + Jump to drop   ·   Up + Attack to switch kit   ·   Down + Attack to throw',480,458,12,'#d7ead4','center');
+  }
   if(m.roundState!=='blessing')return;
   c.fillStyle='#05181af5';c.fillRect(left,0,width,540);
   text(c,'A GIFT FROM THE LIVING BOARD',480,38,23,'#f4d795','center');

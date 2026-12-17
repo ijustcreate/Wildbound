@@ -1,7 +1,7 @@
 // Hand-authored side-view course. Feet coordinates and collision share this data.
 export const ARENA_WIDTH=2880, ARENA_FLOOR=437, ARENA_BOARD_X=1440;
 export const ARENA_JUMP_SPEED=620;
-export const ARENA_ENEMIES=Object.freeze(['bramblecap','mossback','sporecap','thornwing','slime','bat','spider','beetle','frog','boar','snake','imp','skeleton','archer']);
+export const ARENA_ENEMIES=Object.freeze(['bramblecap','mossback','sporecap','thornwing','slime','bat','spider','beetle','frog','boar','snake','imp','skeleton','archer','vaultnut','lanternwing']);
 export function createArenaLevel(){
   const platforms=[];
   const ledge=(x,y,w,h=22,style='stone')=>platforms.push({x,y,w,h,style,oneWay:true});
@@ -34,7 +34,10 @@ export function createArenaLevel(){
   const enemySpawns=[{id:'west-root',x:265,y:437,face:1},{id:'west-canopy',x:535,y:197,face:-1},{id:'west-bridge',x:1130,y:317,face:1},{id:'east-root',x:2615,y:437,face:-1},{id:'east-canopy',x:2345,y:197,face:1},{id:'east-bridge',x:1750,y:317,face:-1}];
   const blocks=[[240,221],[720,101],[900,101],[1180,221],[1310,221],[1570,221],[1700,221],[1990,101],[2160,101],[2640,221],[1000,341],[1880,341]].map(([x,y])=>({x,y,used:false,bump:0}));
   const pickups=[[210,296],[350,296],[500,176],[650,176],[750,176],[900,176],[1140,296],[1260,296],[1310,296],[1440,176],[1570,296],[1620,296],[1740,296],[1980,176],[2130,176],[2260,176],[2620,296]].map(([x,y],id)=>({id,x,y,collected:false}));
-  return {platforms,tubes,playerSpawns,enemySpawns,blocks,pickups};
+  // Leave the question blocks and tube lips clear on a vertical launch.
+  const blooms=[628,ARENA_WIDTH-628].map(x=>({x,y:ARENA_FLOOR}));
+  const beacons=[120,ARENA_WIDTH-120].map(x=>({x,y:116,lit:false}));
+  return {blooms,beacons,platforms,tubes,playerSpawns,enemySpawns,blocks,pickups};
 }
 export function arenaSolids(mode){return [...mode.platforms,...mode.tubes.map(t=>({x:t.x-t.w/2,y:t.y,w:t.w,h:t.h,style:'tube'}))];}
 

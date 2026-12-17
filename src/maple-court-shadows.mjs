@@ -5,6 +5,7 @@ import {plantings,lanterns} from './maple-court-square.mjs';
 import {residents,standOpen} from './maple-court-people.mjs';
 import {drawOutdoorSunShadows} from './outdoor-lighting.mjs';
 import {addPixelShadowPolygon} from './pixel-shadow.mjs';
+import {wildHomestead} from './wild-homestead-layout.mjs';
 import {X,Y,unit,poles,play,bridge,courtStructures,inCottage,doorNear} from './maple-court.mjs';
 import {borrower,parking} from './maple-yard-play.mjs';
 import {courtSeatPose,swingOffset} from './maple-court-life.mjs';
@@ -88,7 +89,8 @@ export function courtShadows(c,bounds,g,grove,flowers,plants,grassAt=()=>true){
   const z=({wall:38,window:36,porch_post:45,plant:22,bed:14,chair:21,table:18})[f.kind]||20;
   box(f.x+f.w/2,f.y+f.h/2,f.w,f.h,z);
  }
- for(const f of [...g.house.walls,...g.house.furniture])asset(f);
+ const home=wildHomestead(g.trainTest.design);
+ if(home)for(const f of [...home.walls,...home.furniture])asset(f);
  for(const v of g.house.vehicles||[]){
   const a=v.heading||0;
   for(const k of [-1,0,1])box(v.x-Math.sin(a)*k*v.h*.27,v.y+Math.cos(a)*k*v.h*.27,v.w,v.w*.82,k?24:38,0,'round');

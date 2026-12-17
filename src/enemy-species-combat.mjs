@@ -49,6 +49,8 @@ export function speciesPhase(e,phase,duration){
  e.state=phase==='active'?'charge':phase==='approach'?'hunt':phase;e.timer=e.motionDuration=duration;e.moving=false;
  return e.speciesCombat;
 }
+import {approachDelta} from './crowd-grid.mjs';
+import {decision} from './simulation-cadence.mjs';
 export function tickSpeciesCombat(g,e,dt,targets){
  let base=SPECIES_ATTACKS[e.kind];const cfg=creatures[e.kind];
  if(!base||e.combatRole||cfg?.edited&&!e.tickTockCrocodile||e.faction==='ally'||e.controlledBy||e.hunterPet||e.pet)return false;
@@ -80,6 +82,7 @@ export function tickSpeciesCombat(g,e,dt,targets){
  // Existing restraint and disable behavior remains authoritative.
  if(e.state==='snared'){e.timer-=dt;if(e.timer<=0)e.hp=0;return true;}
  let disabled=false;for(const name of ['stun','frozen','sleeping'])if(e[name]>0){e[name]=Math.max(0,e[name]-dt);disabled=true;}
+ const wasMoving=e.moving;
  e.flash=Math.max(0,(e.flash||0)-dt);e.attack=Math.max(0,(e.attack||0)-dt);e.cooldown=Math.max(0,(e.cooldown||0)-dt);e.moving=false;
  e.tacticTime=Math.max(0,(e.tacticTime||0)-dt);
  e.fireballsAttack=Math.max(0,(e.fireballsAttack||0)-dt);e.healEffect=Math.max(0,(e.healEffect||0)-dt);e.guardFlash=Math.max(0,(e.guardFlash||0)-dt);
@@ -220,6 +223,14 @@ export function tickSpeciesCombat(g,e,dt,targets){
   }
   return true;
  }
+ // Stagger approach decisions only. Trap, jump, cooldown, attack and
+ // recovery timers above still use each fixed tick. Movement keeps its
+ // elapsed time and moveActor checks every collision substep.
+ if(g.enemies.length>=24&&s.phase==='approach'&&d>80&&!e.tickTockCrocodile&&
+    !e.jumpHeight&&!e.attack&&!e.flash&&dt>0&&dt<=1/30&&Number.isFinite(g.time)){
+  dt=approachDelta(g,e,dt);
+  if(!dt){e.moving=wasMoving;return true;}
+ }
  e.faceX=dx;e.faceY=dy;
  if(beh.jump&&base.style!=='rush'&&d>65&&d<180&&!e.jumpHeight)startJump(e);
  if(base.style==='support'){
@@ -238,10 +249,19 @@ export function tickSpeciesCombat(g,e,dt,targets){
  // A healer without an escort has no long-range attack. Stop using the caster
  // retreat band once its group is gone, so cleanup becomes a fair staff duel.
  const backline=['ranged','spell'].includes(base.style)||base.style==='support'&&(e.kind!=='skeleton_caster'||g.enemies.some(a=>a!==e&&a.hp>0&&a.group===e.group));
- const occupied=enemyGroupBusy(g,e,p),footwork=backline?rangedFootwork(g,e,p):null;
+ // Only movement uses this plan. Turn admission checks live state below.
+ const {occupied,footwork}=decision(g,e,'formation',d,()=>({
+  target:p,backline,occupied:enemyGroupBusy(g,e,p),footwork:backline?rangedFootwork(g,e,p):null
+ }),plan=>plan.target===p&&plan.backline===backline);
  const circling=base.style==='rush'&&beh.circle&&d<220&&e.tacticTime>0;
  let targetVisible;
- if(enabled&&!circling&&e.cooldown<=0&&d<(base.style==='support'?65:attack.range)&&(targetVisible??=clearShot(g,e,p))&&requestEnemyGroupTurn(g,e,p,{rush:base.style==='rush',flightSpeed:base.style==='ranged'?270:base.style==='spell'?(e.kind==='water_elemental'?150:190):0})){
+ // A queued attacker already checked its ray on entry. While the shared
+ // attack slot is still occupied, avoid tracing that ray every tick. Once
+ // available, visibility and turn admission are both checked immediately.
+ const waiting=g.enemies?.length>=24&&occupied&&e.groupWait?.targetId===p.id&&
+   e.groupWait?.mode==='attack'&&!e.groupTurn&&g.time<e.groupWaitingUntil;
+ if(enabled&&!circling&&e.cooldown<=0&&d<(base.style==='support'?65:attack.range)&&
+    (!waiting||!enemyGroupBusy(g,e,p))&&(targetVisible??=clearShot(g,e,p))&&requestEnemyGroupTurn(g,e,p,{rush:base.style==='rush',flightSpeed:base.style==='ranged'?270:base.style==='spell'?(e.kind==='water_elemental'?150:190):0})){
   const next=speciesPhase(e,'windup',attack.windup);next.targetId=p.id;next.bowBash=e.kind==='archer'&&base.style==='melee';next.style=base.style==='spell'?'ranged':base.style;next.reach=base.style==='rush'?base.speed*base.active+(base.width||0):attack.range;next.width=(base.width||13)*2;next.arc=Math.acos(base.arc??.3);return true;
  }
  if(e.tickTockCrocodile){
@@ -252,7 +272,8 @@ export function tickSpeciesCombat(g,e,dt,targets){
   if(e.kind==='lion'&&e.fromWildboundBoard&&e.groundHeight){
    g.moveActor(e,dx*e.speed*dt,dy*e.speed*dt);
   }
-  else if((backline||e.kind==='lion')&&!(targetVisible??=clearShot(g,e,p)))navigateEnemy(g,e,p,dt);
+  else if((backline||e.kind==='lion')&&!(targetVisible??decision(g,e,'rangedSight',d,
+    ()=>({target:p,visible:clearShot(g,e,p)}),hint=>hint.target===p).visible))navigateEnemy(g,e,p,dt);
   else if(occupied){if(!backline||d>180)navigateEnemy(g,e,enemyGroupPosition(g,e,p,{backline,range:attack.range}),dt);}
   else if(circling){
    const side=e.orbit||((Number(e.id)||0)%2?1:-1),radial=d<100?-.65:d>155?.5:0;

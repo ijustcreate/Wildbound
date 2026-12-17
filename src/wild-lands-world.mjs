@@ -73,6 +73,16 @@ function resolveWildLandsSurface(d,x,y,sketch){
  // Continue the shelf around the newly exposed bank, including its corners.
  for(const stop of d.wildStops||[]){
   const dx=Math.abs(x-stop.x)-580,dy=Math.max(stop.y-390-y,y-stop.y-100);
+  if(stop.id==='swamp'&&dx<130&&dy<130){
+   // A rounded, shallow reed bank beneath the curved platform end.
+   const bank=Math.hypot(Math.max(0,dx+104),Math.max(0,dy+104))-157+
+    8*Math.sin(x*.042+y*.036)+5*Math.sin(y*.079-x*.031);
+   if(bank<0)return 'grass';
+   if(bank<54){
+    const surface=sketch(x,y);
+    return surface==='water'?'shallow':surface;
+   }
+  }
   if(dx<0&&dy<0)return 'grass';
   if(stop.id==='house'&&dx<48&&dy<48&&Math.hypot(Math.max(0,dx),Math.max(0,dy))<48){
    const surface=sketch(x,y);

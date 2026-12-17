@@ -59,7 +59,7 @@ app.whenReady().then(async()=>{
    const animPng=animCanvas.toDataURL('image/png').split(',')[1];
    const studioButton=document.getElementById('lobby-studio');
    if(!studioButton)throw Error('Game Studio entry missing');
-   studioButton.click();
+   await studioButton.onclick();
    const picker=document.querySelector('.ps-subject');if(!picker)throw Error('Rig Studio did not open');picker.value='slime';picker.dispatchEvent(new Event('change'));
    if(picker.value!=='slime'||!document.querySelector('.designer-dialog[open]'))throw Error('Slime subject failed in Rig Studio');
    return {image:png,animationImage:animPng,clips:clips.map(name=>({name,source:slimeMotion.provenance.clips[name]})),jointCount:Object.keys(slimeMotion.joints).length,poseSamples,editableParts:parts.map(p=>p.id),locations:sessionChecks,studio:'slime subject opens',valid:validateSlimeMotion(slimeMotion)};

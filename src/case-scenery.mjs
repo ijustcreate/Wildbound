@@ -251,10 +251,28 @@ export function caseProp(c,m,s,t,animator,room){
   b(c,-18,-13,36,16,ink);b(c,-15,-10,30,8,wood);
   b(c,-14,-25,28,17,ink);for(let j=-11;j<10;j+=3)b(c,j,-22,2,12,'#d5a676');
   wheel(c,9,-18,12,active?t*3:0,gold);break;
- case 'projector':
-  b(c,-16,-8,32,11,ink);b(c,-12,-26,24,20,'#9f6645');b(c,-19,-23,11,11,gold);
-  b(c,-23,-25,5,15,cyan);glow(c,-21,-18,23,'#91ddff87');
-  for(const x of [-10,10])wheel(c,x,-32,8,t*1.9,'#ceaf85');break;
+ case 'projector':{
+  // Cast feet and brass slide under the motor housing.
+  for(const x of [-14,8]){
+   b(c,x,-5,7,8,ink);b(c,x+1,-4,4,5,'#917069');b(c,x,1,6,1,gold);
+  }
+  b(c,-17,-9,34,7,ink);b(c,-16,-8,32,4,'#645269');b(c,-15,-8,29,1,'#b29479');
+  for(const x of [-12,11])b(c,x,-7,2,2,light);
+  b(c,-14,-27,29,20,ink);b(c,-12,-25,25,16,'#834432');
+  b(c,-12,-24,24,11,'#bd7145');b(c,-11,-23,22,2,'#e1a056');
+  for(let x=2;x<=10;x+=3)b(c,x,-19,2,7,'#492e38');
+  o(c,-5,-15,5,5,ink);o(c,-5,-15,3,3,gold);b(c,-6,-17,2,3,light);
+  // The lens faces left toward the screen.
+  b(c,-21,-22,11,12,ink);b(c,-20,-20,8,8,'#876049');
+  b(c,-19,-20,6,2,light);b(c,-24,-24,7,16,ink);b(c,-23,-23,5,14,gold);
+  b(c,-23,-21,4,10,'#33627a');b(c,-24,-20,3,8,cyan);
+  b(c,-24,-19,2,3,'#ebfffc');glow(c,-23,-16,20,'#91ddff87');
+  for(const x of [-10,10]){
+   wheel(c,x,-33,8,t*1.9,'#ceaf85');
+   b(c,x-1,-34,3,3,light);
+  }
+  break;
+ }
  case 'harbor-shed':{
   b(c,-36,-74,73,74,ink);
   paintInteriorMaterial(c,{x:-33,y:-70,w:67,h:67},'panel');

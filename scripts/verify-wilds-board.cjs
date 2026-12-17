@@ -35,14 +35,14 @@ app.whenReady().then(async()=>{
  });
  win.webContents.on('console-message',event=>{if(event.level==='error')errors.push(event.message);});
  win.webContents.on('console-message',async event=>{
-  const match=/^wilds-board-capture (travel|card|card-forming|card-returning|portal|studio)$/.exec(event.message);
+  const match=/^wilds-board-capture (travel|card|card-forming|card-returning|portal|studio|treasure-[a-z-]+)$/.exec(event.message);
   if(!match)return;
   try{const shot=await win.webContents.capturePage();fs.writeFileSync(path.join(output,match[1]+'.png'),shot.toPNG());}
   finally{await win.webContents.executeJavaScript('window.boardCaptureComplete?.()');}
  });
  try{
   await win.loadFile(path.join(base,'index.html'),{query:{tools:'1'}});
-  const result=await win.webContents.executeJavaScript(`(${verify})(${baseline},${process.argv.includes("--board-only")},${process.argv.includes("--final")||process.argv.includes("--stampede")},${process.argv.includes("--stampede")},${process.argv.includes("--court")})`);
+  const result=await win.webContents.executeJavaScript(`(${verify})(${baseline},${process.argv.includes("--board-only")},${process.argv.includes("--final")||process.argv.includes("--stampede")},${process.argv.includes("--stampede")},${process.argv.includes("--court")},${process.argv.includes("--treasure")})`);
   const report={base,baseline,checks:result.checks,measurements:result.measurements,errors,muted:win.webContents.isAudioMuted()};
   for(const [name,data]of Object.entries(result.images))fs.writeFileSync(path.join(output,`${name}.png`),Buffer.from(data.split(',')[1],'base64'));
   fs.writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2));
@@ -52,7 +52,7 @@ app.whenReady().then(async()=>{
  finally{clearTimeout(deadline);}
 });
 
-async function verify(baseline,boardOnly,finalMode,stampede,courtOnly){
+async function verify(baseline,boardOnly,finalMode,stampede,courtOnly,treasure){
  await wildboundBoot.ready;
  const checks=[],images={},measurements={};
  const expect=(value,statement)=>{if(!value)throw Error(statement);checks.push(statement);};
@@ -120,6 +120,63 @@ async function verify(baseline,boardOnly,finalMode,stampede,courtOnly){
   return painted;
  };
 
+ if(treasure){
+  const {garageBench}=await import('./src/treasure-workshop.mjs');
+  const {homeChestAt}=await import('./src/victory-chest.mjs');
+  const {forgeRoll,ITEMS}=await import('./src/items.mjs');
+  const {drawItem}=await import('./src/item-art.mjs');
+  const sheet=document.createElement('canvas');sheet.width=480;sheet.height=192;
+  const pen=sheet.getContext('2d');pen.fillStyle='#19282a';pen.fillRect(0,0,480,192);
+  const types=Object.keys(ITEMS).filter(k=>ITEMS[k].regional||k.startsWith('trail_')||['stormcaller_blade','living_longbow','gravekeeper_light','wanderer_steps','wildbound_compass'].includes(k));
+  types.forEach((type,i)=>drawItem(pen,type,30+i%8*60,32+Math.floor(i/8)*64,48));
+  images['treasure-icons']=sheet.toDataURL();
+  const {WILD_LANDS_SITES}=await import('./src/wild-lands-content.mjs');
+  const shot=async name=>{
+   frame();frame();
+   await new Promise(resolve=>{window.boardCaptureComplete=resolve;raf(()=>raf(()=>setTimeout(()=>console.log('wilds-board-capture treasure-'+name),140)));});
+  };
+  const place=(x,y)=>{
+   Object.assign(first,{x,y});Object.assign(second,{x:x+45,y});tick(3);frame();frame();
+  };
+  tick(3);
+  const home=(await import('./src/wild-homestead-layout.mjs')).wildHomestead(t.design);
+  const b=garageBench(home);
+  if(!b)throw Error('Bench missing '+JSON.stringify([home.floors,home.doors.filter(d=>d.kind==='garage')]));
+  place(b.x,b.y+31);
+  await shot('garage');
+  expect(trainPrompt(g,first).includes('WORKBENCH'),'Garage prompt');
+  first.inventory=[{type:'hunter_bow',qty:1,...forgeRoll('hunter_bow',()=>0,'Fern Glade')},{type:'relic_dust',qty:6},{type:'magic_essence',qty:3}];
+  pressKey('KeyE');await shot('bench');
+  expect(first.ui?.shop==='treasure','Workbench opens');
+  g.inventoryAction(first,'select:2');g.inventoryAction(first,'use');await shot('craft');
+  g.inventoryAction(first,'use');
+  expect(first.inventory[0].roll.rank===1,'Upgrade applied');
+  first.ui=null;t.finalGame.opened=true;
+  place(table.x+32,table.y+56);
+  t.homesteadBoard={pawns:g.players.map(p=>({id:p.id,progress:48})),turnOrder:[],turn:0,round:1,treasureMarks:4,finale:{owner:first.id,age:0,hold:0,released:false}};
+  first.level=12;g.random=()=>.1;
+  for(let i=0;i<25;i++)g.update(.05,{keyboard:{interact:true}});
+  tick(37);expect(t.homesteadBoard.winnerId===first.id,'Hold to win');
+  const spot=homeChestAt(t);if(!spot)throw Error('Chest missing');place(spot.x,spot.y+32);
+  pressKey('KeyE');await shot('choices');
+  expect(first.ui?.mode==='prizes'&&document.querySelectorAll('.prize-row').length===4,'Three choices and shared bonus');
+  expect(getComputedStyle(document.querySelector('.prize-row')).backgroundImage==='none','Treasure text on solid background');
+  Object.assign(second,{x:spot.x+22,y:spot.y+31});frame();pressPad(3);
+  expect(second.ui?.mode==='prizes','Second explorer can join the chest');
+  pressPad(13);await shot('party');
+  expect(second.ui.index===1&&first.ui.index===0,'Independent controller selection');
+  pressKey('Enter');frame();
+  expect(first.inventory.some(i=>i?.type==='stormcaller_blade')&&t.homeChest.offers.length===1,'One personal claim');
+  pressPad(0);
+  expect(!t.homeChest.offers.length&&t.homeChest.bonus===1,'Controller claim keeps shared bonus');
+  second.ui=null;first.ui=null;
+  for(const id of ['fern-glade','cemetery-cache','jade-court']){
+   const site=WILD_LANDS_SITES.find(s=>s.id===id);place(site.x,site.y+26);await shot(id);
+   pressKey('KeyE');frame();
+   expect(first.ui?.worldChest?.index===id,'Open '+id);first.ui=null;
+  }
+  return {checks,images,measurements};
+ }
  if(courtOnly){
   const {X,Y,onCourt,court}=await import('./src/maple-court.mjs');
   const {paintCourtMap}=await import('./src/maple-court-art.mjs');

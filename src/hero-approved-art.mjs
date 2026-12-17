@@ -93,15 +93,21 @@ export function drawNativeHead(c,p,d,skin,look,visible,front,parts='all'){
 
 export function drawNativeHair(c,h,look,d,frame=0,action='idle',pass='front'){
  const compact=look.explorerHairFinish===true;
- if(!compact&&drawHarborHair(c,h,look,d,pass))return true;
- if(!compact&&drawHairStudy(c,h,look,d,frame,action,pass))return true;
+ if(!look?.splitLocks&&!compact&&drawHarborHair(c,h,look,d,pass))return true;
+ if(!look?.splitLocks&&!compact&&drawHairStudy(c,h,look,d,frame,action,pass))return true;
  if(!look?.hair||look.hair==='none')return true;
  const m=c.__motion;
  const motion=compact&&m?hairWind(look.hair,m.action,m.phase,m.hairWind??m.wind,m.follow):null;
  const sway=motion||['idle','sleep','death'].includes(action)?0:Math.round(Math.sin(frame*.7)*2)/2;
- const r=pen(c,h,JSON.stringify(['hair',NATIVE_HAIR_REVISION,look.hair,look.hairColor,d,pass,sway,compact,motion])),base=look.hairColor||'#593923';
+ const r=pen(c,h,JSON.stringify(['hair',NATIVE_HAIR_REVISION,look.hair,look.hairColor,d,pass,sway,compact,motion,!!look.splitLocks])),base=look.hairColor||'#593923';
  if(r.cached)return r.flush();
  const drawing=hairDrawing(look.hair,d,frame,action,compact,motion);if(!drawing)return false;
+ // The ragdoll draws loose lengths as chains. Retain the crown and
+ // short temple locks on the head without leaving a second fixed tail.
+ if(look.splitLocks){
+   drawing.front=[];drawing.rear=[];drawing.details=[];
+   drawing.crown=drawing.crown.map(poly=>poly.map(([x,y])=>[x,Math.min(y,2.7)]));
+ }
  const colors=compact&&base.toLowerCase()==='#593923'?['#291b21','#49272a','#73402b','#a45f36','#d99150']:
   [mix(base,'#211e29',compact?.67:.48),mix(base,'#382b2d',compact?.36:.24),base,mix(base,'#edb981',compact?.32:.3),mix(base,'#ffe2a0',.56)];
  const back=d>=3&&d<=5;

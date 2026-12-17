@@ -950,6 +950,14 @@ export function definitionPack(events, items) {
     rules,
     events,
     items,
+    ...motionDefinitions(),
+  };
+}
+
+// Live references for rig initialization. Building an export pack also clones
+// board, quest, arena and Brinebell data that the playback path doesn't use.
+export function motionDefinitions() {
+  return {
     player: playerMotion,
     warlock:warlockMotion,
     banshee:bansheeMotion,

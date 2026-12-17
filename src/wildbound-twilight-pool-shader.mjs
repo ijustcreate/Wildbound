@@ -14,6 +14,7 @@ const fragment=`
   varying vec2 viewPoint;
   uniform vec4 view;
   uniform vec4 shores[8];
+  uniform vec2 poolEnds;
   uniform float time;
 
   float hash(vec2 cell) {
@@ -35,7 +36,7 @@ const fragment=`
         gap=min(gap,local.y-shore);
       }
     }
-    if(gap<1.0 || gap>2000.0)discard;
+    if(gap<1.0 || gap>=600.0)discard;
     vec2 p=floor((view.xy+local)/2.0)*2.0;
     float tide=sin(p.x*0.023+p.y*0.115-time*1.13);
     float crossWave=sin(p.x*0.049-p.y*0.126+time*1.54);
@@ -65,7 +66,8 @@ const fragment=`
     const vec3 obscurity=vec3(0.022,0.021,0.059);
     color=mix(color,obscurity+vec3(0.068,0.05,0.101)*haze,mist);
     color=mix(color,obscurity,smoothstep(230.0,479.0,gap));
-    gl_FragColor=vec4(color,0.97);
+    float side=min(local.x-poolEnds.x,poolEnds.y-local.x);
+    gl_FragColor=vec4(color,0.97*smoothstep(0.0,165.0,side)*(1.0-smoothstep(185.0,600.0,gap)));
   }`;
 
 function initialize(){
@@ -93,13 +95,16 @@ function link(surface){
   surface.uniforms={
     view:gl.getUniformLocation(program,'view'),
     line:gl.getUniformLocation(program,'shores[0]'),
+    poolEnds:gl.getUniformLocation(program,'poolEnds'),
     time:gl.getUniformLocation(program,'time'),
   };
   return true;
 }
 
 export function paintTwilightPoolShader(c,bounds,time,segments){
-  const fronts=segments.filter(line=>line.dx<-2&&Math.max(line.startDrop,line.endDrop)>2&&
+  // Fade at the physical ends of the curtain, never at a viewport or atlas tile edge.
+  const curtain=segments.filter(line=>line.dx<-2&&Math.max(line.startDrop,line.endDrop)>2);
+  const fronts=curtain.filter(line=>
     line.endX<bounds.right&&line.x>bounds.left&&Math.min(line.y,line.endY)<bounds.bottom&&
     Math.max(line.y,line.endY)+620>bounds.top).slice(0,lineLimit);
   if(!fronts.length||failed)return false;
@@ -117,6 +122,7 @@ export function paintTwilightPoolShader(c,bounds,time,segments){
     lines.set([line.endX-left-1,line.endY+line.endDrop-top,line.x-left+1,line.y+line.startDrop-top],i*4);
   }
   gl.uniform4f(uniforms.view,left,top,w,h);
+  gl.uniform2f(uniforms.poolEnds,Math.min(...curtain.map(s=>s.endX))-left,Math.max(...curtain.map(s=>s.x))-left);
   gl.uniform4fv(uniforms.line,lines);
   gl.uniform1f(uniforms.time,time);
   gl.clearColor(0,0,0,0);

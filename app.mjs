@@ -51,12 +51,13 @@ import {syncNothingDesktopFrame} from './src/wildbound-desktop-portal.mjs';
 import { controllerGlyph } from './src/controller-glyphs.mjs';
 import { openControllerKeyboard, navigateControllerKeyboard } from "./src/controller-keyboard.mjs";
 import {drawCreationPreview,creationFamily,creationHelp,creationButtonLabels,creationMenuButtons} from './src/creation-preview.mjs';
-import { dialogNeighbour,focusDialogControl } from './src/dialog-navigation.mjs';
+import { dialogNeighbour,focusDialogControl as focusMenuControl } from './src/dialog-navigation.mjs';
 import { createLobbySettingsControllerRouter } from './src/lobby-settings-controller.mjs';
 import { FieldKit } from "./src/field-kit.mjs";
 import { FrameMetrics, FixedClock } from "./src/performance.mjs";
+import {frameLoad,resetCadence,captureMotion,motionPhase} from './src/simulation-cadence.mjs';
 import { createPerformanceOverlay } from './src/performance-overlay.mjs';
-import { LiveEditor } from './src/live-editor.mjs';
+import { createLiveEditor } from './src/live-edit-runtime.mjs';
 import { DEFAULT_APPEARANCE, appearanceControls } from "./src/appearance.mjs";
 import { drawPlayer } from "./src/player-motion.mjs";
 import { generateWorld } from "./src/world.mjs";
@@ -94,12 +95,11 @@ import {
   DIRECTIONS,
   directionVector,
 } from "./src/player-motion.mjs";
-import { Workshop } from "./src/workshop.mjs";
+import {loadAnimations} from "./src/frame-playback.mjs";
 import { convertRegion, validateSprite } from "./src/pixels.mjs";
 import { HeroUI } from "./src/hero-ui.mjs";
 if(window.desktop?.version)document.title=`Wildbound ${window.desktop.preview?'· Night Hunt Preview · ': '• The Living Board · '}v${window.desktop.version}`;
 import { RIG_SUBJECTS } from "./src/rig-subjects.mjs";
-import { FrameWorkshop } from "./src/frame-workshop.mjs";
 let framesWorkshop;
 import {
   Profiles,
@@ -108,7 +108,6 @@ import {
   suggestCharacterName,
 } from "./src/profiles.mjs";
 import { count, give, equip, ITEMS } from "./src/items.mjs";
-import { Designer } from "./src/designer.mjs";
 import { loadDefinitions, creatures } from "./src/definitions.mjs";
 import { loadAdventureCreatureMotions } from './src/creature-packs/index.mjs';
 import {advanceScenes,drawBossTitle} from './src/field-scenes.mjs';
@@ -122,7 +121,7 @@ import { Rooms, cleanInput, applyWildsRoomState } from "./src/rooms.mjs";
 import { saveSession, restoreSession } from "./src/session.mjs";
 import {createLocalWorld,saveLocalWorld,restoreLocalWorld,worldAction} from './src/world-instances.mjs';
 import {mountWorldsUI} from './src/worlds-ui.mjs';
-import {studioPreviewOwnsPad} from './src/rig-live-preview.mjs';
+let studioPreviewOwnsPad=()=>false;
 import {loadWorldPackAssets,packMusicPair} from './src/world-pack-assets.mjs';
 const rooms = new Rooms(onRoomEvent);
 const layoutStorage = await Promise.allSettled([loadHouseStorage(), loadLocationStorage()]);
@@ -500,10 +499,11 @@ const metrics = new FrameMetrics(),
 let previousTrainRenderStep=null;
 function resetPlayClock(){
   fixedClock.reset();
+  resetCadence(game);
   previousTrainRenderStep=null;
 }
 const performanceOverlay = createPerformanceOverlay(metrics);
-const liveEditor = new LiveEditor({
+const liveEditor = createLiveEditor({
   root:$("play"),
   canvas:$("game-canvas"),
   authoring:!!window.desktop,
@@ -1404,7 +1404,7 @@ function pause(reason,device) {
   const owner=game.players.find(p=>p.device===(device||'keyboard'))||game.current||game.players[0];
   const dialog=$('pause-dialog');
   dialog.classList.toggle('twilight-reality-dialog',screen==='play'&&inTwilightReality(game,owner));
-  if(owner)dialog.dataset.debugOwnerId=String(owner.id);
+  if(owner)$('pause-dialog').dataset.debugOwnerId=String(owner.id);
   if(device?.startsWith('pad:'))dialog.dataset.ownerDevice=device;
   else delete dialog.dataset.ownerDevice;
   pauseCheat.reset();
@@ -1450,7 +1450,7 @@ function pause(reason,device) {
   dialog.dataset.campMenu='true';
   if(!dialog.open)dialog.showModal();
   if(!campPauseOpen())openSettings(device||'keyboard',true);
-  if(reason){$('camp-session-actions').open=true;selectSettingsTab('gameplay',true);}
+  if(reason){playerActions.open=true;selectSettingsTab('camp',true);}
 }
 function transitionTrainScreen(next){
   for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();
@@ -1552,12 +1552,13 @@ $("home-link").onclick = (e) => {
   else show("home");
 };
 if(!window.desktop)$("nav-workshop").remove();
-else $("nav-workshop").onclick = () => {
+else $("nav-workshop").onclick = async () => {
   if (screen === "play") {
     pause("Return to the landing screen before editing sprites.");
     return;
   }
-  show("workshop");
+  await loadAuthoring();
+  if(screen!=="play")show("workshop");
 };
 $("pause-button").onclick = () => pause();
 function refreshPauseOptions(){
@@ -1691,8 +1692,59 @@ $("reassign-button").onclick = () => {
   pause("Keyboard assigned. Press Back to the Jungle to continue.");
 };
 const settingsTabs = [...$('settings-dialog').querySelectorAll('[data-settings-tab]')];
-const settingsTabNames = settingsTabs.map(button => button.dataset.settingsTab);
-let settingsTab = 'display';
+const visibleSettingsTabs=()=>settingsTabs.filter(tab=>!tab.hidden);
+let settingsTab = 'interface';
+const campActions=$('camp-session-actions'), playerActions=$('camp-players');
+const exits=document.querySelector('.pause-actions');
+playerActions.append($('reassign-button'),$('pause-drop-out'));
+campActions.prepend($('resume-button'),$('pause-text'),$('pause-difficulty'),$('pause-pvp'));
+playerActions.after($('pause-last-encounter'),recoveryButton);
+campActions.append(exits);
+$('settings-dialog').querySelector('.settings-heading').append($('pause-dev'));
+$('pause-dev').textContent='Dev';
+$('pause-dev').title='Developer console';
+const campHints={
+ 'resume-button':'Continue with your current party.',
+ 'music-volume':'Adjust the soundtrack volume.',
+ 'master-volume':'Adjust every audio channel together.',
+ 'sfx-volume':'Adjust the volume of game effects.',
+ 'ui-volume':'Adjust menu and interface sounds.',
+ 'ambience-volume':'Adjust background sounds in the world.',
+ 'audio-night':'Reduce the loudest sounds.',
+ 'audio-test':'Play a sample at the current levels.',
+ 'invert-aim-x':'Reverse horizontal aiming.',
+ 'invert-aim-y':'Reverse vertical aiming.',
+ 'pause-difficulty':'Change the challenge for the whole party.',
+ 'pause-pvp':'Allow players to damage each other.',
+ 'restart-button':'Start over with a new expedition.',
+ 'quit-button':'Save this checkpoint and return together.',
+ 'ui-scale':'Resize menus and on-screen prompts.',
+ 'board-size':'Choose how much of the board to show.',
+ 'event-duration':'Set how long messages stay on screen.',
+ 'board-marker-toggle':'Point toward the board while exploring.',
+ 'controller-prompts':'Choose which button symbols to show.',
+ 'fullscreen-button':'Switch between windowed and full screen.',
+ 'outline-width':'Adjust the thickness of object edges.',
+ 'cel-shading-toggle':'Smooth shared edges on cutout shapes.',
+ 'dynamic-shadows-toggle':'Use real-time shadows in the world.',
+ 'sound-toggle':'Turn music and all sound effects on or off.',
+ 'controller-layout':'Choose a preset or your own bindings.',
+ 'stick-response':'Adjust how quickly the stick responds.',
+ 'aim-deadzone':'Ignore small stick movements near center.',
+ 'controller-vibration':'Allow rumble on supported controllers.',
+ 'pause-dev':'Open the developer console.'
+};
+function updateCampHelp(target){
+ if(!target || target.closest('.game-debug-console'))return;
+ const hint=campHints[target.id];
+ const copy=hint||document.querySelector('.pause-control-help').textContent;
+ if($('camp-help').textContent!==copy)$('camp-help').textContent=copy;
+}
+$('settings-dialog').addEventListener('focusin',event=>updateCampHelp(event.target));
+function focusDialogControl(dialog,control){
+ focusMenuControl(dialog,control);
+ if(dialog.id==='settings-dialog')updateCampHelp(control);
+}
 function focusSettingsPanel(){
   const panel=document.querySelector(`[data-settings-panel="${settingsTab}"]`);
   const control=[...panel.querySelectorAll('button,select,input,summary')].find(el=>{
@@ -1704,7 +1756,7 @@ function focusSettingsPanel(){
 function selectSettingsTab(name, focus = false) {
   musicPicker.close();
   document.querySelector('.settings-panels').scrollTop=0;
-  settingsTab = settingsTabNames.includes(name) ? name : 'display';
+  settingsTab = visibleSettingsTabs().some(tab=>tab.dataset.settingsTab===name) ? name : 'interface';
   settingsTabs.forEach(button => {
     const selected = button.dataset.settingsTab === settingsTab;
     button.setAttribute('aria-selected', String(selected));
@@ -1732,29 +1784,21 @@ function openSettings(device = controllerDialogDevice || 'keyboard', fromPause =
   if (screen === "play"&&!paused){pause(undefined,device);return;}
   const owner=game.players.find(p=>p.device===device)||game.current;
   dialog.classList.toggle('twilight-reality-dialog',screen==='play'&&inTwilightReality(game,owner));
-  const actions=$('camp-session-actions');
-  actions.hidden=!fromPause;
+  $('camp-tab-camp').hidden=!fromPause;
+  $('pause-dev').hidden=!fromPause;
+  $('camp-extras').hidden=fromPause && $('web-update').hidden;
   if(fromPause){
-    dialog.dataset.pauseMenu="true";
-    actions.open=true;
-    actions.querySelector('summary').textContent=screen==='lobby'?'Lobby actions':'Expedition actions';
-    if(!actions.querySelector('#pause-text')){
-      const secondary=document.querySelector('.pause-secondary');
-      secondary.append($('pause-dev'));
-      const choices=document.querySelector('.pause-actions');
-      choices.append($('pause-pvp'),$('pause-difficulty'));
-      actions.append($('pause-text'),secondary,choices,$('pause-last-encounter'),document.querySelector('.pause-control-help'));
-    }
-  }else{
-    delete dialog.dataset.pauseMenu;
-  }
-  $('close-settings').textContent='✓  DONE';
+    dialog.dataset.pauseMenu='true';
+    playerActions.hidden=$('pause-drop-out').hidden && $('reassign-button').classList.contains('hidden');
+    playerActions.open=disconnected().length>0;
+  }else delete dialog.dataset.pauseMenu;
+  $('close-settings').textContent=fromPause?'✓  BACK':'✓  DONE';
   dialog.dataset.ownerDevice = device;
   const pad = Array.from(getGamepads() || []).find(pad => pad && device === 'pad:' + pad.index);
   dialog.dataset.controllerFamily = pad ? controllerFamily(pad) : 'keyboard';
   updateCampBumperHints(dialog.dataset.controllerFamily);
   if(!dialog.open)dialog.showModal();
-  selectSettingsTab(fromPause?'gameplay':'display');
+  selectSettingsTab(fromPause?'camp':'interface');
   renderPlayerMappings($("player-mappings"), game, mapping);
   focusSettingsPanel();
 }
@@ -1764,8 +1808,8 @@ function closeSettings() {
   if(dialog.dataset.pauseMenu&&paused){
     if(disconnected().length){
       resume();
-      selectSettingsTab('gameplay');
-      $('camp-session-actions').open=true;
+      selectSettingsTab('camp');
+      playerActions.open=true;
       focusDialogControl(dialog,$('reassign-button'));
     }else resume();
     return;
@@ -2079,6 +2123,9 @@ window.addEventListener("pointerup", () => {
 });
 function handleControllerDisconnect(index) {
   if(getGamepads()?.[index])return;
+  previousPads.delete(index);
+  lobbyLanding?.releasePads.delete(index);
+  modalControllerHeld.delete(index);
   const player=game.players.find(p=>p.device==='pad:'+index);
   if (screen === "play" && player) {
     releasePocketController(game,player.id);
@@ -2087,6 +2134,12 @@ function handleControllerDisconnect(index) {
     );
   }
 }
+// A browser can expose the first press with the connection event and report
+// neutral by the next frame. Only an actual button press may join the lobby.
+window.addEventListener("gamepadconnected", ({gamepad})=>{
+  if (!touchControls?.enabled() || !lobbyLanding?.active || !landingPadActive(gamepad)) return;
+  lobbyLanding.activate("pad:"+gamepad.index,gamepad);
+});
 window.addEventListener("gamepaddisconnected", e=>handleControllerDisconnect(e.gamepad.index));
 window.addEventListener("wildbound-native-gamepad-disconnected", e=>handleControllerDisconnect(e.detail));
 function lobbyController(pad, previous) { playableLobby?.controller(pad, previous); }
@@ -2122,7 +2175,7 @@ function dialogController(pad, previous) {
       "button:not(:disabled), select:not(:disabled), input:not(:disabled), summary",
     ),
   ).filter((el) => {
-    if (el.dataset.controllerSkip === "true") return false;
+    if (el.dataset.controllerSkip === "true" || el.matches('[data-debug-tab][aria-selected=false]')) return false;
     if(!el.getClientRects().length||el.dataset.campArrow)return false;
     for(let node=el.parentElement;node&&node!==dialog;node=node.parentElement)
       if(node.tagName==='DETAILS'&&!node.open && !(el.tagName==='SUMMARY'&&el.parentElement===node))return false;
@@ -2140,6 +2193,7 @@ function dialogController(pad, previous) {
   if (dialog.id === "settings-dialog" && !dialog.querySelector('.game-debug-console') &&
     ((pad.buttons[4]?.pressed && !previous[4]) ||
       (pad.buttons[5]?.pressed && !previous[5]))) {
+    const settingsTabNames=visibleSettingsTabs().map(tab=>tab.dataset.settingsTab);
     const index = settingsTabNames.indexOf(settingsTab);
     const next = (index + (pad.buttons[5]?.pressed ? 1 : settingsTabNames.length - 1)) % settingsTabNames.length;
     selectSettingsTab(settingsTabNames[next], true);
@@ -2167,12 +2221,35 @@ function dialogController(pad, previous) {
     else if(!repeat||repeat.key!==key)settingsDirectionRepeat.set(pad.index,{key,next:now+330});
     else if(now>=repeat.next){left=dx<0&&!dy;right=dx>0&&!dy;up=dy<0;down=dy>0;repeat.next=now+120;}
   }
-  if(dialog.id==='settings-dialog'&&!dialog.querySelector('.game-debug-console')){
-    const current=controls[active],tabs=settingsTabs;
+  const consoleMenu=dialog.querySelector('.game-debug-console');
+  if(consoleMenu && !consoleMenu.querySelector('.journal-reader')){
+    const tabs=[...consoleMenu.querySelectorAll('[data-debug-tab]')];
+    const current=controls[active],tab=tabs.find(t=>t.getAttribute('aria-selected')==='true');
+    const bump=(pad.buttons[5]?.pressed&&!previous[5]?1:0)-(pad.buttons[4]?.pressed&&!previous[4]?1:0);
+    if(bump || (current===tab&&(left||right))){
+      const next=tabs[(tabs.indexOf(tab)+(bump||(right?1:-1))+tabs.length)%tabs.length];
+      next.click();focusDialogControl(dialog,next);return;
+    }
+    if(current===tab&&(down||accept)){
+      focusDialogControl(dialog,controls.find(el=>el.closest('.debug-group'))||tab);return;
+    }
+    if(current?.type==='number'&&(left||right)){if(right)current.stepUp();else current.stepDown();return;}
+    if(current?.type==='color'&&(left||right||accept)){
+      const paints=['#aa3829','#da922e','#307850','#356490','#783d79','#423635','#f5e7c4'];
+      const index=paints.indexOf(current.value);
+      current.value=paints[(Math.max(0,index)+(left?-1:1)+paints.length)%paints.length];
+      return;
+    }
+  }
+  if(dialog.id==='settings-dialog'&&!consoleMenu){
+    const current=controls[active],tabs=visibleSettingsTabs();
     if(current?.dataset.settingsTab){
       if(left||right){const next=tabs[(tabs.indexOf(current)+(right?1:tabs.length-1))%tabs.length];selectSettingsTab(next.dataset.settingsTab);focusDialogControl(dialog,next);return;}
       if(down||accept){selectSettingsTab(current.dataset.settingsTab,true);return;}
-      if(up){focusDialogControl(dialog,$('close-settings'));return;}
+      if(up){focusDialogControl(dialog,$('pause-dev').hidden?$('close-settings'):$('pause-dev'));return;}
+    }
+    if(current===$('pause-dev')&&(up||down)){
+      focusDialogControl(dialog,up?$('close-settings'):tabs.find(t=>t.dataset.settingsTab===settingsTab));return;
     }
     const first=controls.find(el=>el.closest('[data-settings-panel]'));
     if((up&&current===first)||(down&&current===$('close-settings'))){focusDialogControl(dialog,tabs.find(t=>t.dataset.settingsTab===settingsTab));return;}
@@ -2195,7 +2272,7 @@ function dialogController(pad, previous) {
   if (active < 0 && (left || right || up || down || accept)) {
     selected = controls[0];
     selected.focus();
-  } else if (active >= 0 && (dialog.id==='pause-dialog'||dialog.id==='desktop-icon-picker'||selected?.closest('#camp-session-actions .pause-actions')) && (left||right||up||down) && !(selected instanceof HTMLSelectElement) && !dialog.querySelector('.game-debug-console')) {
+  } else if (active >= 0 && (dialog.id==='pause-dialog'||dialog.id==='desktop-icon-picker') && (left||right||up||down) && !(selected instanceof HTMLSelectElement) && !dialog.querySelector('.game-debug-console')) {
     selected = dialogNeighbour(controls,selected,left?-1:right?1:0,up?-1:down?1:0);
     selected.focus();
   } else if (active >= 0 && dialog.classList.contains('pet-care-dialog') && (left||right) && !(selected instanceof HTMLSelectElement)) {
@@ -2221,7 +2298,7 @@ function dialogController(pad, previous) {
   if (accept) {
     if(selected?.id==='pause-dev'){
       const owner=game.players.find(p=>p.device==='pad:'+pad.index);
-      if(owner)dialog.dataset.debugOwnerId=String(owner.id);
+      if(owner)$('pause-dialog').dataset.debugOwnerId=String(owner.id);
     }
     if(selected.matches?.('input[name="characterName"]')) openControllerKeyboard(selected);
     else if(selected instanceof HTMLSelectElement){selected.selectedIndex=(selected.selectedIndex+1)%selected.options.length;selected.dispatchEvent(new Event('change',{bubbles:true}));}
@@ -2309,6 +2386,23 @@ function inputFrame() {
     if(!modal&&modalControllerHeld.has(pad.index)){
       if(pad.buttons.some(b=>b.pressed)||pad.axes.some(v=>Math.abs(v)>.35)){inputs[device]={};previousPads.set(pad.index,pad.buttons.map(b=>b.pressed));continue;}
       modalControllerHeld.delete(pad.index);
+    }
+    // Start/+ switches the solo touch explorer. Other buttons still join co-op.
+    const soloTouch = !modal && !playerForPad && pad.buttons[9]?.pressed && !previous[9] &&
+      touchControls?.enabled() && rooms.role !== 'client' && game.players.length === 1 &&
+      game.players[0].device === 'keyboard' && !game.players[0].ui && game.players[0];
+    const member = soloTouch && screen === 'lobby' && playableLobby?.state.members.get(soloTouch.id);
+    if (soloTouch && ((screen === 'play' && game.phase === 'play') ||
+        (member && (!member.panel || member.panel === 'choose') && !playableLobby.boardReadyMenuOpen))) {
+      touchControls.reset();
+      soloTouch.device = device;
+      soloTouch.controllerFamily = controllerFamily(pad);
+      soloTouch.controllerName = CONTROLLER_NAMES[soloTouch.controllerFamily];
+      if (member?.panel) playableLobby.renderPanel(soloTouch);
+      lobbyLanding.suppressUntilRelease(pad);
+      previousPads.set(pad.index, pad.buttons.map(button=>button.pressed));
+      inputs[device] = {};
+      continue;
     }
     const settingsAction = controllerSettingsRouter.route({
       pad, previous, screen, dialog: openDialog, pendingOpen: pendingControllerSettings.has(claimKey),
@@ -2675,7 +2769,6 @@ function frame(now) {
     }
     if(paused)refreshSaveStatus();
     lobbyLanding?.sync();
-    designer?.animate(dt);
     liveEditor.tick();
     const preparingMotion = screen === 'play' && !!adventureMotionRequest;
     const wasBlocked = paused || preparingMotion || liveEditor.holding || !!document.querySelector('dialog[open]');
@@ -2724,15 +2817,17 @@ function frame(now) {
       const effective = rooms.tick(game, dt, inputs);
       const simulating=!paused&&!liveEditor.holding&&!pocketArcadeActive(game)&&rooms.role!=='client';
       const entrance=simulating&&advanceScenes(game,dt,boardMagicSettings.reducedMotion||matchMedia('(prefers-reduced-motion: reduce)').matches);
-      if (simulating&&!entrance)
+      if (simulating&&!entrance){
+        frameLoad(game,elapsed);
         metrics.measure("simulation", () =>
-          fixedClock.advance(elapsed, (step,lastStep) => {
+          fixedClock.advancePlay(elapsed, (step,lastStep) => {
             if(lastStep)previousTrainRenderStep=captureTrainRenderStep(game);
             game.update(step, effective);
+            captureMotion(game,step);
             recordJournal(game,step);
           }),
         );
-      else resetPlayClock();
+      }else resetPlayClock();
       if(!paused&&rooms.role!=='client')rememberSafePositions(game,dt);
       saveAge += dt;
       if (saveAge > 5 && !paused && rooms.role !== "client") {
@@ -2743,6 +2838,7 @@ function frame(now) {
       renderer.animator.metrics = metrics;
       metrics.measure("world", () => {
         renderer.playHudMap=null;
+        motionPhase(game,fixedClock.remainder/fixedClock.step);
         renderer.trainMotionFrame=prepareTrainRenderFrame(game,previousTrainRenderStep,fixedClock.remainder/fixedClock.step);
         renderer.draw(game, dt);
         syncPlayMapOffset($('play'),renderer);
@@ -2833,16 +2929,37 @@ document.addEventListener('visibilitychange',()=>{last=performance.now();resetPl
 window.addEventListener('pagehide',()=>setPageAudioActive(false));
 window.addEventListener('pageshow',()=>setPageAudioActive(true));
 requestAnimationFrame(frame);
-try {
-  await assets.load();
-  warmSealVortex();
-  if(window.desktop){
+let authoringPromise;
+function loadAuthoring(){
+  if(!window.desktop)return;
+  return authoringPromise??=Promise.all([
+    import('./src/workshop.mjs'),import('./src/frame-workshop.mjs'),
+    import('./src/designer.mjs'),import('./src/rig-live-preview.mjs')
+  ]).then(([{Workshop},{FrameWorkshop},{Designer},preview])=>{
+    studioPreviewOwnsPad=preview.studioPreviewOwnsPad;
     workshop = new Workshop(assets);
     framesWorkshop = new FrameWorkshop(assets);
     designer = new Designer(assets, EVENTS, ITEMS, () => {
       for (const e of game.enemies) game.configureCreature(e);
       game.persist();
     });
+    designer.dialog.addEventListener("close", () => {
+      if (screen === "play" && !$("pause-dialog").open && !$("defeat-dialog").open && !$('drop-in-character-dialog')?.open) paused = false;
+    });
+  }).catch(error=>{authoringPromise=null;throw error;});
+}
+async function openStudio(tab){
+  await loadAuthoring();
+  designer.tab=tab;
+  designer.open();
+  if(screen==='play')paused=true;
+}
+
+try {
+  await assets.load();
+  warmSealVortex();
+  if(window.desktop){
+    Object.assign(assets.animationBank,loadAnimations());
     window.addEventListener('rig-sprite-edit', ({detail})=>{
       const priorScreen=screen, priorPaused=paused;
       const original={sprite:workshop.sprite,name:workshop.name,history:workshop.history,future:workshop.future};
@@ -2857,14 +2974,12 @@ try {
     studioButton.className = "text-button";
     studioButton.id='lobby-studio';
     $('party-menu').append(studioButton);
-    studioButton.onclick = () => {
-      if (screen === "play") paused = true;
-      designer.tab = "Players";
-      designer.open();
+    studioButton.onclick = async () => {
+      studioButton.disabled=true;
+      try {await openStudio("Players");}
+      catch(error){console.error(error);studioButton.textContent='Retry Studio';}
+      finally{studioButton.disabled=false;}
     };
-    designer.dialog.addEventListener("close", () => {
-      if (screen === "play" && !$("pause-dialog").open && !$("defeat-dialog").open && !$('drop-in-character-dialog')?.open) paused = false;
-    });
   }
   playableLobby = new PlayableLobby({root:$('lobby'),game:()=>game,profiles,start:startGame,sound,onTrainEnter:enterTrainScreen,startWilds:startWildsExpedition,onExplorerSelected:continueFreshWildsAfterSelection});
   playableLobby.inviteRoom=(nonce,mode)=>{if(rooms.role==='host'&&mode)rooms.send({type:'board-invite',nonce,mode});};
@@ -2875,9 +2990,9 @@ try {
     inspect:()=>({ready,screen,world:game.localWorld?.id,errors:[...diagnosticErrors]}),
     open:()=>worldsUI.open(),
     get game(){return game;},
-    get studio(){return designer.playerStudio;},
-    openStudio:()=>{designer.tab='Players';designer.open();},
-    openShadowEditor:()=>{designer.tab='Worlds';designer.open();},
+    get studio(){return designer?.playerStudio;},
+    openStudio:()=>openStudio('Players'),
+    openShadowEditor:()=>openStudio('Worlds'),
   };
   newLobby();
   $("loading").classList.add("done");
@@ -2901,6 +3016,7 @@ if (
     saveState:()=>gameSaves.get(game)?.state,
   };
   installDebugTools({
+    loadAuthoring,
     get drawPlayer() {
       return drawPlayer;
     },

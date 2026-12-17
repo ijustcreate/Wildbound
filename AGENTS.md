@@ -4,6 +4,16 @@ Read [docs/DEVELOPMENT_HANDOFF.md](docs/DEVELOPMENT_HANDOFF.md) before resuming 
 
 For art, sprites, rigs, or animation, use the [Wildbound art skill](.agents/skills/wildbound-art/SKILL.md) and follow the relevant workflow for the asset. It is included with the project source.
 
+## Before showing a first draft
+
+Apply this process to every Wildbound creation task, including revisions. Keep intermediate versions internal unless the user explicitly asks to see them. Continue sharing checklist updates and concrete findings.
+
+1. Establish the intended scale, perspective and integration before creating anything. Compare with the closest existing example in its actual setting. For visuals, use the destination camera and native size, with the player and nearby objects as scale references.
+2. Review the first implementation in context. Identify and briefly record the biggest issues in order of impact. Check proportions, viewing angle, pixel density, grounding, lighting, depth, occlusion and interaction prompts where applicable. Exercise the actual behavior and surrounding interactions.
+3. Make a dedicated correction pass on those issues. Inspect the revised result under the same conditions and verify the fixes.
+4. Ask yourself “Make it 90000X better.” Take a fresh look at the whole result and make a second refinement pass focused on the most valuable remaining improvement. Preserve the brief and working behavior.
+5. Repeat the relevant visual and functional checks on the final version. Fix remaining material issues before presenting it as the user's first draft. If a necessary check is blocked, report the limitation and keep the work marked unverified.
+
 ## Preserve the working game and user data
 
 - Default to the **Electron desktop game**. The browser version is a separate supported target, not a replacement for a broken desktop launch. Do not switch launch methods without the user's agreement.
@@ -36,6 +46,8 @@ For art, sprites, rigs, or animation, use the [Wildbound art skill](.agents/skil
 - A source push does not update GitHub Pages or create a downloadable release. Treat those as distinct operations.
 
 ## Wildbound task tracking
+
+When the user says “make a new batch” for the Wild Lands review, follow [the atlas batch workflow](atlas/review/BATCH.md). Refresh changed locations first, then look for new findings. Preserve the reviewer's prior decisions and original screenshots.
 
 Read [the shared AI feedback guide](feedback/AI-GUIDE.txt) before logging work. Follow it for every assignment. Always pass the appropriate type as the last argument to add. Use `bug` for defects, `feature` for requested capabilities, `feedback` for observations and `task` for operational work. Include concrete checks in the details. Keep the guide current and rebuild the feedback site after changing it.
 

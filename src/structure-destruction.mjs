@@ -1,3 +1,4 @@
+import {caches} from './regional-caches.mjs';
 import {siteChest,worldChestFor,mailboxLoot,supplyLoot} from './world-chest.mjs';
 import {WILD_LANDS_SITES,wildSiteVisible} from './wild-lands-content.mjs';
 import {damageRailwayBridge} from './train-bridges.mjs';
@@ -13,14 +14,15 @@ import {paintSofaDebris,sofaFragmentColors} from './house-sofa-debris.mjs';
 import {WALL_SECTION_SIZE,sectionRect,clamp,cols,rows,rectDistance,cells} from './structure-sections.mjs';
 export {WALL_SECTION_SIZE,sectionRect,sectionBlocked} from './structure-sections.mjs';
 import {onCourt,courtStructures} from './maple-court.mjs';
+import {wildHomestead} from './wild-homestead-layout.mjs';
 export const DESTRUCTION_PARTICLE_LIMIT=64;
 const CELL=128, indices=new WeakMap(), visuals=new WeakMap(), rasters=new Map();
 const RASTER_PIXEL_LIMIT=4*1024*1024;let rasterPixels=0;
 export const wallBreakTimes=new WeakMap();
 const at=sectionRect;
 const material=(g,b)=>b.kind==='window'?'glass':b.kind==='fence'||b.destructionGroup==='doors'||b.destructionGroup==='furniture'?'wood':g.house?.temple?'stone':'plaster';
-const toughness=(g,b)=>({glass:1,wood:100,plaster:200,stone:200})[material(g,b)];
-const crackThreshold=(g,b)=>b.kind==='window'?Infinity:['fence','gate'].includes(b.kind)||['furniture','doors'].includes(b.destructionGroup)?40:60;
+const toughness=(g,b)=>b.kind==='fence'&&onCourt(g.trainTest)?40:({glass:1,wood:100,plaster:200,stone:200})[material(g,b)];
+const crackThreshold=(g,b)=>b.kind==='fence'&&onCourt(g.trainTest)?20:b.kind==='window'?Infinity:['fence','gate'].includes(b.kind)||['furniture','doors'].includes(b.destructionGroup)?40:60;
 const debrisPalette=b=>b.kind==='window'?['#95c8ca','#c9e4d8','#759da2']:b.kind==='bed'?['#527b60','#7d9b69','#895f3c','#6b4a31']:b.kind==='plant'?['#3f8752','#78a354','#895f3c','#65462f']:b.kind==='bookcase'?['#d6b874','#8e5143','#617d71','#895f3c']:b.kind==='chest'?['#895d38','#bc8b53','#d6b36d','#68472e']:['#895f3c','#6b4a31','#a77d4d'];
 function addDebris(b,r,n){b.debris||=[];const palette=debrisPalette(b);for(let i=0;i<5;i++){const seed=(Math.imul((n+1)*71+i*113,1103515245)+Math.round((b.x+b.y)*31))>>>0,a=(seed%628)/100,radius=4+(seed>>>8)%15;b.debris.push({x:r.x+r.w/2+Math.cos(a)*radius,y:r.y+r.h/2+Math.sin(a)*radius*.6,color:palette[(seed>>>16)%palette.length],w:1+seed%3,h:1+(seed>>>4)%2});}if(b.debris.length>80)b.debris.splice(0,b.debris.length-80);}
 function dropContents(g,b,x,y){
@@ -55,13 +57,14 @@ function index(h){
   indices.set(h,s);return s;
 }
 function query(g,x,y,r){
-  const s=index(g.house);if(!s)return [];
   const court=onCourt(g.trainTest)?index(courtStructures(g.trainTest.finalGame)):null;
+  // The railway's combined house includes invisible station fixtures on Maple streets.
+  const sources=[court,index(court?wildHomestead(g.trainTest.design):g.house)].filter(Boolean);
   const found=new Set();
-  for(const source of court?[court,s]:[s])for(let cy=Math.floor((y-r)/CELL);cy<=Math.floor((y+r)/CELL);cy++)for(let cx=Math.floor((x-r)/CELL);cx<=Math.floor((x+r)/CELL);cx++)
+  for(const source of sources)for(let cy=Math.floor((y-r)/CELL);cy<=Math.floor((y+r)/CELL);cy++)for(let cx=Math.floor((x-r)/CELL);cx<=Math.floor((x+r)/CELL);cx++)
     for(const b of source.buckets.get(cx+':'+cy)||[])if(!(b.destructionGroup==='doors'&&b.open)&&!b.destroyed&&rectDistance(b,x,y)<=r)found.add(b);
   // Open leaves swing away from the threshold and can cross index cells.
-  for(const source of court?[court,s]:[s])for(const d of source.doors||[]){
+  for(const source of sources)for(const d of source.doors||[]){
    if(!d.open||d.destroyed||d.destructible===false||d.kind==='garage'||d.kind==='gate')continue;
    const horizontal=d.w>=d.h,length=Math.max(d.w,d.h)-10;
    const leaf=horizontal?{x:d.x+2,y:d.y+d.h-5,w:7+.31*length,h:length}
@@ -113,7 +116,7 @@ function damageCell(g,b,n,damage,dx=0,dy=0){
 // A sword strike only reaches the nearest exposed section; it cannot damage
 // another room through an intact intervening wall.
 export function damageStructureMelee(g,p,damage,range,spin=false){
-  if(damageRailwayBridge(g,p,damage,range,spin))return true;
+  if(!onCourt(g.trainTest)&&damageRailwayBridge(g,p,damage,range,spin))return true;
   if(!g.house||!(damage>0))return false;
   let best=null;
   for(const b of query(g,p.x,p.y,range))for(const cell of cells(b,p.x,p.y,range)){
@@ -126,6 +129,7 @@ export function damageStructureMelee(g,p,damage,range,spin=false){
   return !!best&&damageCell(g,best.b,best.n,best.b.kind==='window'?toughness(g,best.b):20,p.faceX||0,p.faceY||0);
 }
 function nearbyChests(g,x,y,reach){
+ if(onCourt(g.trainTest))return [];
  const near=c=>!c.broken&&Math.abs(c.x-x)<=reach&&Math.abs(c.y-y)<=reach;
  const t=g.trainTest;
  if(!t?.design?.wildLands)return (g.supplyChests||[]).filter(near);
@@ -135,6 +139,9 @@ function smashChest(g,chest,damage){
  const t=g.trainTest;
  if(t?.design?.wildLands){
   const state=t.wildExploration??={opened:new Set(),discovered:new Set(),nextCheck:0};
+  if(caches[chest.id]&&!state.opened.has(chest.id)){
+   g.message?.('Interact to open this treasure chest.');return true;
+  }
   const box=siteChest(state,chest);
   state.opened.add(chest.id);state.opened.add('broken:'+chest.id);state.discovered.add(chest.id);
   dropContents(g,box,chest.x,chest.y+16);
@@ -168,7 +175,7 @@ export function damageStructureVehicle(g,bumper,speed,halfWidth){
    crushed=smashChest(g,chest,Infinity);
  }
  if(crushed)return true;
- if(damageOverlookVehicle(g,bumper,damage,halfWidth))return true;
+ if(!onCourt(g.trainTest)&&damageOverlookVehicle(g,bumper,damage,halfWidth))return true;
  if(!g.house)return false;
  for(let offset=-halfWidth;offset<=halfWidth;offset+=Math.max(8,halfWidth/3)){
   const p={x:bumper.x+side.x*offset,y:bumper.y+side.y*offset};let best=null;
@@ -254,6 +261,13 @@ function paintDamage(c,g,b,n,record,debris){
 // One raster per asset, patched only in cells that changed. No full-building
 // redraw, framebuffer reads, physics bodies, canvas filters or particle lights.
 export function drawBreakable(c,g,b,painter,style='default',{debris=true}={}){
+  // Raised rails extend above the collision strip. Repaint surviving spans
+  // as a unit so a broken post never floats over a clear opening.
+  if(b.kind==='fence'&&b.courtKey&&b.sectionDamage){
+    painter(c,b);
+    if(debris)drawStructureDebris(c,g,b,{brokenCells:true});
+    return;
+  }
   // Huge editor rectangles use one clipped draw instead of allocating giant
   // surfaces. Normal assets share a globally bounded LRU of paired rasters.
   const topPad=b.artTopPad??(b.kind==='christmas_tree'?80:48),sidePad=b.artSidePad??8;

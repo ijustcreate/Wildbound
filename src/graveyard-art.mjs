@@ -1,6 +1,6 @@
 import {drawBriar} from './cemetery-briar.mjs';
 import {vaultColors,vaultIndex} from './cemetery-vaults.mjs';
-import {drawCemeteryTree} from './cemetery-tree-art.mjs';
+import {drawCemeteryTree} from './regions/cemetery/cemetery-tree-art.mjs';
 import {drawHoneyCat} from './honey-cat.mjs';
 import {boundlessTerrainAt} from './boundless-world.mjs';
 import {applyTreeFall} from './tree-fall.mjs';

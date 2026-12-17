@@ -22,16 +22,16 @@ test("Character names reject case and whitespace duplicates", () => {
   assert.ok(characterNameError("x", []));
   assert.equal(characterNameError("Scout", []), "");
 });
-test("Earned low-level victory rewards scale with trial credit and guarantee a rare", () => {
+test("Earned low-level victory rewards guarantee a rare", () => {
   const g = setup();
   g.sharedStash = Array.from({ length: 24 }, () => ({ type: "sword", qty: 1 }));
   g.dropLoot(400, 400, "hat");
   g.expeditionTrials.entries=Array.from({length:4},()=>({role:'elite',complete:true}));
  g.completeVictory();
   assert.deepEqual(g.loot, []);
-  assert.equal(g.victoryRewards.length, 3);
+  assert.equal(g.victoryRewards.length, 2);
   assert.equal(g.victoryRewards.filter((i) => ITEMS[i.type].rarity === "rare").length, 1);
-  assert.equal(g.victoryRewards.filter((i) => ITEMS[i.type].rarity === "legendary").length, 1);
+  assert.equal(g.victoryRewards.filter((i) => ITEMS[i.type].rarity === "legendary").length, 0);
   assert.ok(g.victoryRewards.every((i) => i.qty === 1));
   const rewards = structuredClone(g.victoryRewards);
   g.completeVictory();

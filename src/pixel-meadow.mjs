@@ -1,3 +1,4 @@
+import {outlyingPierAt} from './brinebell-layout.mjs';
 import {meadowColors,meadowTone} from './meadow-art.mjs';
 import {railwayMeadowDistance} from './railway-meadow-field.mjs';
 import {inWildLandmark} from './wild-landmark-buildings.mjs';
@@ -10,10 +11,11 @@ import {railwaySurface} from './railway-water.mjs';
 import {nearestTrainTrack} from './train-track.mjs';
 import {forestHash,routeDistance,clearingDistance,forestPavingAt} from './forest-landscape.mjs';
 import {boundlessRegionPlan,regionRouteDistance} from './boundless-generation.mjs';
-import {castleIslandGrassAt,castleIslandShoreRegion,wildLandsTop} from './wild-north-geography.mjs';
+import {castleBeachCampClearing,castleIslandGrassAt,castleIslandShoreRegion,wildLandsTop} from './wild-north-geography.mjs';
 import {stationVegetationBlocked} from './wild-station-grounds.mjs';
-import {wildTallCropFieldAt} from './wild-wheat-fields.mjs';
+import {bareCropBedAt} from './wild-wheat-fields.mjs';
 import {wildTrailCover} from './wild-terrain-transitions.mjs';
+import {northDesertMargin,northDesertWoodlandMargin} from './wildbound-north-desert.mjs';
 export const MEADOW_CHUNK=256;
 export function meadowTerrain(g,x,y){
  if(g.trainTest){
@@ -29,10 +31,29 @@ export function meadowTerrain(g,x,y){
 export function meadowAllowed(g,x,y,margin=0,bayouBlades=false,cultivated=false){
  if(g.trainTest){
   const t=g.trainTest,d=t.design,biome=d.wildLands&&wildLandsGround(d,x,y),bayou=bayouBlades&&biome==='swamp';
+  if(d.wildLands&&!d.activeRoom&&outlyingPierAt(x,y,margin+6))return false;
   const campus=d.wildLands&&!d.activeRoom&&y<0&&castleIslandShoreRegion(x,y);
+  if(campus&&Math.abs(x-3888)<160&&Math.abs(y+3026)<160&&
+   castleBeachCampClearing(x,y,margin-6+8*Math.sin(x*.088+y*.053)+6*Math.sin(y*.13)))return false;
   const meadow=campus?castleIslandGrassAt(x,y,margin):bayou||['forest','jungle','house'].includes(biome);
-  if(d.wildLands&&(d.activeRoom||!cultivated&&wildTallCropFieldAt(x,y)||!meadow||
-   inWildLandmark(d,x,y,margin+12)||(y<0?wildLandsPathAt(x,y):wildTrailCover(x,y)>.35)||stationVegetationBlocked(d,x,y,margin+6)||
+  // Feather the carpet against the actual dune contour, not the 32px biome grid.
+  if(d.wildLands&&meadow&&x>7900&&x<8640&&y>0&&y<860){
+   const edge=9*Math.sin(x*.051-y*.034)+5*Math.sin(x*.13+y*.083);
+   const taper=Math.min(1,y/140,(860-y)/140,(x-7900)/100,(8640-x)/100);
+   if(northDesertWoodlandMargin(x,y,90)<(65+edge)*taper-26)return false;
+  }
+  if(d.wildLands&&meadow&&y>400&&y<1050&&x>5500&&x<9750){
+   const edge=8*Math.sin(x*.051-y*.034)+5*Math.sin(x*.13+y*.083);
+   const dune=northDesertMargin(x,y,90),wood=northDesertWoodlandMargin(x,y,90);
+   if(x>6250&&x<7600&&dune<-130&&Math.abs(wood)<56&&wood<22+edge)return false;
+   if(y>720&&wood<-110&&Math.abs(dune)<62&&dune>-28+edge)return false;
+  }
+  // The rectangular village exclusion spans open ground between the inn
+  // and joke shop. Let the meadow follow the snow in that gap alone.
+  const verge=x>8000&&x<8350&&y<3960&&y>=3906-margin&&
+   y<3906-margin+Math.min(1,(x-8000)/65,(8350-x)/65)*(39+9*Math.sin(x*.08)+5*Math.sin(x*.17));
+  if(d.wildLands&&(d.activeRoom||!cultivated&&bareCropBedAt(x,y)||!meadow||
+   (!verge&&inWildLandmark(d,x,y,margin+12))||(y<0?wildLandsPathAt(x,y):wildTrailCover(x,y)>.35)||stationVegetationBlocked(d,x,y,margin+6)||
    WILD_LANDS_SITES.some(s=>!s.room&&(s===MOONVEIL_CIRCLE?Math.hypot(s.x-x,s.y-y)<142:
     s.item&&Math.abs(s.x-x)<(s.kind==='boardwalk'?220:12)+margin&&Math.abs(s.y-y)<(s.kind==='boardwalk'?160:9)+margin))))return false;
   if(bayou){

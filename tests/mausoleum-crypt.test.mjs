@@ -397,7 +397,9 @@ test('Native stone/candle/coffin/undead art branches through old-well renderer a
   assert.equal(c.calls.some(a => a.text?.includes('rope')), false);
   place(p, d.well.coffin, 0, 26); press(g, p); const sealed = canvas(); drawOldWellRoom(sealed, g, p);
   assert.ok(sealed.calls.some(a => a.color === '#22536d'), 'discovered sealed coffin');
+  assert.ok(sealed.calls.some(a=>a.color==='#a7eff0'),'sealed lid carries the glowing rune');
   wakeMausoleumBoss(g, p); ticks(g, 20); const rising = canvas(); drawOldWellRoom(rising, g, p);
+  assert.ok(!rising.calls.some(a=>a.color==='#a7eff0'),'the lid leaves the plinth as the warden rises');
   const native=[];drawOldWellRoom(rising,g,p,{draw(c,actor,time,size){native.push({actor,size});}});
   assert.ok(native.some(a=>a.actor.kind==='skeleton'&&a.actor.equipment.hand1==='crypt_flame_sword'),'Warden uses the native skeleton and real weapon equipment');
   assert.ok(rising.calls.some(a => a.color === '#080a14' && a.alpha < .8), 'boss fire lights the room');

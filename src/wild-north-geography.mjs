@@ -90,6 +90,12 @@ export function castleIslandGrassAt(x,y,pad=0){
  return Math.abs(margin+pad)<58?castleIslandSandEdge(x,y)<-pad:margin<-pad;
 }
 
+// Keep the three tents, fire and both log seats visible on the south bluff.
+export function castleBeachCampClearing(x,y,pad=0){
+ return Math.abs(x-3888)<110+pad&&Math.abs(y+3026)<104+pad&&
+  ((x-3888)/(105+pad))**2+((y+3026)/(92+pad))**2<1;
+}
+
 const castleRoad=[
  [HOGWARTS_APPROACH.x,HOGWARTS_APPROACH.y],[3380,-5050],[3560,-4750],[3840,-4540],[3980,-4230],
  [3900,-3900],[3660,-3690],[3290,-3540],[3020,-3280],[2880,-2990],[3030,-2730],[3080,-2420],
@@ -158,7 +164,8 @@ export const HOGWARTS_CAMPUS_WALKS=Object.freeze([
  {width:55,points:[[772,809],[701,830],[588,823],[540,829]]},
  {width:45,points:[[772,809],[879,841],[948,903],[1016,1003],[1111,1089]]},
  {width:42,points:[[137,838],[264,831]]},
- {width:35,points:[[335,389],[309,419],[278,453],[225,475]]},
+ // Join the turret to the west wall of the staff wing at ground level.
+ {width:35,points:[[350,457],[317,457],[294,461],[251,492]]},
  {width:35,points:[[969,109],[967,452],[938,478],[892,484]]},
  {width:33,points:[[686,95],[686,114],[825,114],[969,109]]},
  {width:34,points:[[609,954],[670,955],[710,993],[715,1104]]},

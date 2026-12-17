@@ -1,3 +1,5 @@
+import {withStationQueries} from './railway-station.mjs';
+import {withStructureCollisionQueries} from './expansion.mjs';
 import {creatures} from './definitions.mjs';
 import {clearShot} from './navigation.mjs';
 
@@ -31,22 +33,27 @@ export class CombatMusicThreat {
       const platformer=tv&&world.enemies instanceof Map;
       const alive=p=>(p.hp??(p.alive?1:0))>0&&!p.menuPaused;
       const enemies=world.enemies instanceof Map?[...world.enemies.values()]:world.enemies||[];
-      for(const e of [...enemies,...(world.ghosts||[]).filter(a=>a.wildTiger)]){
-        if(!activeHostile(e))continue;
-        const old=this.previous.get(e),hurt=old!=null&&e.hp<old;this.previous.set(e,e.hp);
-        const nearbyPlayers=players.filter(p=>alive(p)&&audioDistance(e,p)<=(platformer?85:320)
-          &&(!world.house||e.room||!world.projectileBlocked||clearShot(world,e,p)));
-        if(!nearbyPlayers.length)continue;
-        this.nearby++;
-        const attacking=attacks.has(e.state)||!resting.has(e.state)&&(e.attack||e.fireballsAttack||e.throwTime||0)>0;
-        // 'hunt' is also the spawn default. It needs actual pursuit, not mere presence.
-        const pursuing=e.moving&&['hunt','chase','stalk','prowl'].includes(e.state)&&!resting.has(e.state);
-        const tvHunt=tv&&players.some(p=>alive(p)&&audioDistance(e,p)<(platformer?35:210)
-          &&(platformer&&!!e.vx||['lion','tiger'].includes(e.kind)||e.kind==='archer'&&e.cooldown>1.6));
-        const hit=hurt||nearbyPlayers.some(p=>hurtPlayers.has(p));
-        if(hit)this.combat=true; // A sampled damage edge lasts one scan; don't debounce it away.
-        if(attacking||hit||tvHunt||!resting.has(e.state)&&(e.aggro||pursuing))this.threat=true;
-      }
+      const scan=()=>{
+        for(const e of [...enemies,...(world.ghosts||[]).filter(a=>a.wildTiger)]){
+          if(!activeHostile(e))continue;
+          const old=this.previous.get(e),hurt=old!=null&&e.hp<old;this.previous.set(e,e.hp);
+          const nearbyPlayers=players.filter(p=>alive(p)&&audioDistance(e,p)<=(platformer?85:320)
+            &&(!world.house||e.room||!world.projectileBlocked||clearShot(world,e,p)));
+          if(!nearbyPlayers.length)continue;
+          this.nearby++;
+          const attacking=attacks.has(e.state)||!resting.has(e.state)&&(e.attack||e.fireballsAttack||e.throwTime||0)>0;
+          // 'hunt' is also the spawn default. It needs actual pursuit, not mere presence.
+          const pursuing=e.moving&&['hunt','chase','stalk','prowl'].includes(e.state)&&!resting.has(e.state);
+          const tvHunt=tv&&players.some(p=>alive(p)&&audioDistance(e,p)<(platformer?35:210)
+            &&(platformer&&!!e.vx||['lion','tiger'].includes(e.kind)||e.kind==='archer'&&e.cooldown>1.6));
+          const hit=hurt||nearbyPlayers.some(p=>hurtPlayers.has(p));
+          if(hit)this.combat=true; // A sampled damage edge lasts one scan; don't debounce it away.
+          if(attacking||hit||tvHunt||!resting.has(e.state)&&(e.aggro||pursuing))this.threat=true;
+        }
+      };
+      if(world.trainTest?.design&&world.house&&enemies.length)
+        withStationQueries(world.trainTest.design,()=>withStructureCollisionQueries(world,scan));
+      else scan();
     }
     if(this.threat){this.enter+=dt;this.hold=4.5;if(this.enter>=.22)this.combat=true;}
     else {this.enter=0;this.hold=Math.max(0,this.hold-dt);if(!this.hold)this.combat=false;}

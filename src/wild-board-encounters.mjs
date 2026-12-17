@@ -22,7 +22,9 @@ export function boardLanding(g,origin,minRadius=0,accept=null){
  }
  return null;
 }
+import {releaseZombies} from './zombie-horde.mjs';
 function summon(g,quest){
+ if(quest.card.siege){quest.horde=quest.card.siege;delete quest.card.siege;releaseZombies(g,quest);return;}
  for(const [i,kind] of quest.card.actors.entries()){
   const angle=i*2.4,pool=quest.card.formation==='pond'&&wildHomestead(g.trainTest.design)?.pools[0];
   const origin=pool?{x:pool.x+pool.w/2,y:pool.y+pool.h+20}:quest;
@@ -148,7 +150,13 @@ export function boardHazard(q){
  return {x:base.x+Math.sin(cycle*2.4)*spread,y:base.y+Math.cos(cycle*2.4)*spread,phase,cycle};
 }
 function complete(g,q){
+ if(q.done)return;
  q.done=true;
+ const board=g.trainTest?.homesteadBoard;
+ if(board&&(board.treasureMarks||0)<5){
+  board.treasureMarks=(board.treasureMarks||0)+1;
+  g.effects?.push({x:q.x,y:q.y-24,text:'Victory mark '+board.treasureMarks+'/5',color:'#ffe59b',life:2});
+ }
  g.message?.(q.card.id==='final-first-hunt'?'The pack falls silent. Find your own way home.':q.card.name+(q.card.site==='home'?' · Event complete.':' · Jump into the return ring.'));
  g.onSound?.('magic',q);g.persist?.();
 }
@@ -220,6 +228,15 @@ export function tickBoardEncounters(g,s,dt,inputs){
    else q.heldAt={x:carrier.x,y:carrier.y};
   }
   const actors=g.enemies.filter(e=>e.group===q.group&&e.hp>0),enemies=actors.length>0;
+  if(q.horde){
+   const h=q.horde;
+   if(h.sent<h.total&&(q.time>=h.next||!h.retry&&!enemies&&h.sent===h.size*h.wave)){
+    releaseZombies(g,q);g.persist?.();continue;
+   }
+   q.steps[0].label='Wave '+h.wave+'/'+Math.ceil(h.total/h.size)+' · '+(h.sent-actors.length)+'/'+h.total+' defeated'+
+     (h.sent<h.total?' · Next in '+Math.ceil(h.next-q.time)+'s':'');
+   if(h.sent<h.total)continue;
+  }
   const mech=q.card.mechanic;
   const active=g.players.filter(p=>p.hp>0&&!p.room&&(!travel||q.travelers.includes(p.id)));
   if(mech==='harvest'){

@@ -334,12 +334,26 @@ export function houseFurnitureModel(kind,w,d,opened,rugPattern=0){
     case 'plant': {
       const x=w/2,y=d/2,r=housePlantPotRadius(w,d);
       for(let z=0;z<11;z++)oval(x,y,r*(.72+z*.027),r*(.62+z*.024),z,1,clay);
-      oval(x,y,r,r*.87,11,2,clay);
+      // Glazed band and raised lip around a recessed bed of soil.
+      oval(x,y,r*.94,r*.82,7,2,blue);
+      oval(x,y,r,r*.87,10,3,clay);
       oval(x,y,r*.80,r*.60,13,1,frame);
-      box(x-1,y-1,3,3,12,16,foliage);
-      for(const [dx,dy,z] of [[-.52,.24,16],[.42,.34,19],[.30,-.53,22],[-.35,-.43,25],[.03,.03,28]]){
-        oval(x+r*dx,y+r*dy,r*.57,r*.35,z,3,foliage);
-        pixel(z+2,x+r*dx-2,y+r*dy-1,4,1,foliage[3]);
+      // Curved stems fan out from the centre. Each blade folds across a
+      // lighter midrib and tapers again beyond the crest of its arch.
+      const leaf=['#193e35','#296044','#4f9051','#90bd5d','#c8d97c'];
+      const spread=Math.min(1.45,r/7.5);
+      for(const [dx,dy,rise,dip] of [[-11,-4,10,5],[10,4,9,5],[3,-10,13,3],
+        [-6,8,10,6],[12,-3,15,5],[-10,2,17,5],[5,8,15,6],[-4,-6,21,2],[5,1,20,3]]){
+        for(let i=0;i<=16;i++){
+          const t=i/16,u=Math.round(x+dx*t*spread),v=Math.round(y+dy*t*spread);
+          const z=14+Math.round(rise*(2*t-t*t)-dip*t*t*t);
+          const size=1+Math.round(2.5*spread*Math.max(0,Math.sin((t-.24)*4.1)));
+          const light=dx<0?1:0;
+          pixel(z,u-size,v-size,2*size,2*size,leaf[0]);
+          pixel(z+1,u-size,v-size,2*size-1,size,leaf[2+light]);
+          pixel(z+1,u-size+1,v,2*size-1,size,leaf[1+light]);
+          if(i>5)pixel(z+2,u-1,v-1,2,1,leaf[3+light]);
+        }
       }
       break;
     }

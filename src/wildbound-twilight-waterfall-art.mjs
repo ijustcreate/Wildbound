@@ -125,6 +125,9 @@ function nearLineSamples(segments,bounds,step,draw){
 
 function upperLip(c,bounds,time,segments){
   nearLineSamples(segments,bounds,8,(p,segment,index)=>{
+    // Longest lip stroke extends <22 units from its anchor, including
+    // drift. Leave another ten for brush width and camera rounding.
+    if(p.x<bounds.left-32||p.x>bounds.right+32||p.y<bounds.top-32||p.y>bounds.bottom+32)return;
     const {inwardX:nx,inwardY:ny,dx,dy,length}=segment;
     const direction={x:dx/length,y:dy/length};
     const seed=Math.round(p.x*61+p.y*13),kind=hash(seed);
@@ -161,6 +164,10 @@ export function drawTwilightWaterfallMist(c,bounds,time,segments){
   });
   nearLineSamples(segments,bounds,9,(p,segment,index)=>{
     if(p.fall<8)return;
+    // Spray floats up by at most 37, and its rightmost tip reaches 55
+    // units from the column. Test the falling edge, not the upper lip.
+    if(p.x<bounds.left-62||p.x>bounds.right+16||
+       p.bottom<bounds.top-20||p.bottom>bounds.bottom+54)return;
     const seed=Math.round(p.x*91+p.y*103),kind=hash(seed);
     const phase=(time*(.58+kind*.45)+kind*73+index*.013)%1;
     const width=6+kind*13+phase*6;

@@ -153,6 +153,7 @@ export class Profiles {
     migrateEmporiumOwl(p);
     p.equipment = { ...h.equipment };
     p.equipmentSockets=structuredClone(h.equipmentSockets||{});
+    p.equipmentRolls=structuredClone(h.equipmentRolls||{});
     p.chests = structuredClone(h.chests);
     // Starter supplies belong to this selection/session, never a previous user.
     p.starterChest = null;
@@ -204,7 +205,7 @@ export class Profiles {
         }
         continue;
       }
-      const { ready, hp, hunterPet, starterChest, inventory, equipment, equipmentSockets } = player;
+      const { ready, hp, hunterPet, starterChest, inventory, equipment, equipmentSockets, equipmentRolls } = player;
       this.assign(player, structuredClone(hero), { preserveStarterChest: true });
       if (discoveries.length) player.field.weaponCombos = discoveries;
       player.ready = ready;
@@ -223,9 +224,9 @@ export class Profiles {
       if (player.controlMainLoadout) {
         player.controlMainLoadout = {
           ...player.controlMainLoadout, inventory: player.inventory,
-          equipment: player.equipment, equipmentSockets: player.equipmentSockets,
+          equipment: player.equipment, equipmentSockets: player.equipmentSockets, equipmentRolls:player.equipmentRolls,
         };
-        Object.assign(player, { inventory, equipment, equipmentSockets });
+        Object.assign(player, { inventory, equipment, equipmentSockets, equipmentRolls });
         restoreFollowerControl(g, player);
       }
       if (player.broomMount) {
@@ -299,6 +300,7 @@ export class Profiles {
         inventory: broomProfileInventory({...p,inventory:loadout.inventory||[]}),
         equipment: { ...(loadout.equipment||{}) },
         equipmentSockets:structuredClone(loadout.equipmentSockets||{}),
+        equipmentRolls:structuredClone(loadout.equipmentRolls||{}),
         chests: structuredClone(p.chests),
         // Deposits are returned to this owner's overflow at next selection.
         starterChest: structuredClone(p.starterChest || null),

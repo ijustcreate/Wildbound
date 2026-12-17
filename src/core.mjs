@@ -1,3 +1,5 @@
+import {tickRvClimb} from './car-surface.mjs';
+import {wildWeatherAt} from './wild-weather.mjs';
 import {deathDirection} from './humanoid-death.mjs';
 import {onCourt} from './maple-court.mjs';
 import {startDig,tickDig} from './digging.mjs';
@@ -136,7 +138,12 @@ import {hasAimWeapon, updateAimFacing} from './ranged-aim.mjs';
 import {collisionOffset, actorRadius, clearShot, navigateEnemy,flies} from './navigation.mjs';
 import {mountainMovementScale} from './wild-mountain-layout.mjs';
 import {tickMountainPursuit} from './wild-mountain-encounters.mjs';
-import {bodyStepClear,contactCandidates,separateActorBodies} from './enemy-separation.mjs';
+import {withStationQueries} from './railway-station.mjs';
+import {expireEffects} from './particles.mjs';
+import {prepareSiege} from './horde-navigation.mjs';
+import {duringCrowd,movedInCrowd} from './crowd-grid.mjs';
+import {ambientDelta,decision} from './simulation-cadence.mjs';
+import {bodyStepClear,contactCandidates,separateActorBodies,spacingRadius} from './enemy-separation.mjs';
 import { initializeField, record, tickField } from "./field-systems.mjs";
 import {resolveEnvironment,structureBlocked,withStructureCollisionQueries,breakWindow,webSlow,spawnSpot,spiderNest,tickSpider,maintainSpiderWebs,insideHouse} from './expansion.mjs';
 import { nearbyScenery } from "./performance.mjs";
@@ -734,7 +741,14 @@ export class Game {
     if(!flying&&!projectile&&!['ally','neutral'].includes(creatures.anaconda?.faction)&&anacondaBlocks(this,x,y,radius,elevation,from))return true;
     if(this.trainTest)return trainWorldBlocked(this,x,y,radius,flying,ignoreWater,elevation,projectile,from);
     if(!flying&&elevation<32&&sceneryCamps(this.scenery).some(c=>tentBlocked(c,x,y,radius,from)))return true;
-    if(!flying&&(this.playground?.props||[]).some(o=>{const s=playShape(o);return s&&o.kind!=='log'&&elevation<s.height&&raisedSurfaceBlocked(s,x,y+(from&&!from.kind?0:footOffset),radius,from,from&&!from.kind?0:footOffset);}))return true;
+    if(!flying&&this.playground?.props){
+      const offset=from&&!from.kind?0:footOffset;
+      for(const o of this.playground.props){
+        if(o.kind==='log'||Math.abs(o.x-x)>radius+15||Math.abs(o.y-y-offset)>radius+11)continue;
+        const s=playShape(o);
+        if(s&&elevation<s.height&&raisedSurfaceBlocked(s,x,y+offset,radius,from,offset))return true;
+      }
+    }
     if(!flying&&oldWellBlocked(this,x,y,radius,from))return true;
     if(!flying&&victoryChestBlocked(this,x,y,radius,elevation,from))return true;
     if(!flying&&!projectile&&supplyChestBlocked(this,x,y,radius,elevation,from))return true;
@@ -842,10 +856,12 @@ export class Game {
       const hostile = this.mapMode==='boundless' && !(actor.trialRole&&trialRoom(this.trainTest?.design.activeRoom)) &&
         this.enemies.includes(actor) && !['ally','neutral'].includes(actor.faction);
       const outsideSanctuary = (x - CENTER) ** 2 + (actor.y - CENTER) ** 2 >= BOUNDLESS_SAFE_RADIUS ** 2;
-      if (stepClear(x,actor.y) && (!hostile||outsideSanctuary) && !(actor.vehicleId?vehicleColliderBlocked(this,actor,x,actor.y):this.blocked(x, actor.y, actorRadius(collider), flying,crossesWater,false,collisionOffset(this,collider),(actor.groundHeight||0)+(actor.jumpHeight||0),false,actor))) actor.x = x;
+      // Test the clamped coordinate. Even a zero input can move an out-of-bounds
+      // actor, but an identical coordinate cannot change the sliding result.
+      if (x!==actor.x && stepClear(x,actor.y) && (!hostile||outsideSanctuary) && !(actor.vehicleId?vehicleColliderBlocked(this,actor,x,actor.y):this.blocked(x, actor.y, actorRadius(collider), flying,crossesWater,false,collisionOffset(this,collider),(actor.groundHeight||0)+(actor.jumpHeight||0),false,actor))) actor.x = x;
       const y = this.mapMode==='boundless'?actor.y+dy/steps:clamp(actor.y + dy / steps, north + 24, WORLD - 24);
       const outsideSanctuaryY = (actor.x - CENTER) ** 2 + (y - CENTER) ** 2 >= BOUNDLESS_SAFE_RADIUS ** 2;
-      if (stepClear(actor.x,y) && (!hostile||outsideSanctuaryY) && !(actor.vehicleId?vehicleColliderBlocked(this,actor,actor.x,y):this.blocked(actor.x, y, actorRadius(collider), flying,crossesWater,false,collisionOffset(this,collider),(actor.groundHeight||0)+(actor.jumpHeight||0),false,actor))) actor.y = y;
+      if (y!==actor.y && stepClear(actor.x,y) && (!hostile||outsideSanctuaryY) && !(actor.vehicleId?vehicleColliderBlocked(this,actor,actor.x,y):this.blocked(actor.x, y, actorRadius(collider), flying,crossesWater,false,collisionOffset(this,collider),(actor.groundHeight||0)+(actor.jumpHeight||0),false,actor))) actor.y = y;
     }
     const moved = Math.hypot(actor.x - oldX, actor.y - oldY);
     if (!this.players.includes(actor)) {
@@ -871,6 +887,7 @@ export class Game {
     }
     if (this.players.includes(actor)) movementNoise(this, actor, moved);
     if(actor.kind==='anaconda'&&moved)updateAnacondaBody(this,actor);
+    movedInCrowd(this,actor);
     return moved;
   }
   navigateEnemy(actor,target,dt){return navigateEnemy(this,actor,target,dt);}
@@ -1253,6 +1270,15 @@ export class Game {
         const chargedSlot=hands.find(({slot,item},index)=>(index===0||!item.magic)&&p.equipmentSockets?.[slot]?.includes('dark_essence'))?.slot;
         const cut=swordLoadout(p)||p.attackClip?.startsWith('scythe');
         const dealtDamage=damageEnemy(e,appliedDamage,'physical',{g:this,p,heavy,melee:true,cut,glancing:guard,shot:chargedSlot?weaponHitContext(p,chargedSlot):undefined});
+        if(dealtDamage>0&&p.equipment.hand1==='stormcaller_blade'){
+          p.stormStrikes=((p.stormStrikes||0)+1)%5;
+          if(!p.stormStrikes&&e.hp>0){
+            const wet=this.weather?.type==='rain'||wildWeatherAt(this,p).rain>0;
+            damageEnemy(e,wet?36:18,'magic',{g:this,p,secondary:true});
+            this.effects.push({x:e.x,y:e.y-30,text:'STORMCALLER',color:'#a7ebff',life:1});
+            this.onSound?.('magic',e);
+          }
+        }
         if(e.rainwright&&dealtDamage>0&&hands.some(({item})=>item===ITEMS.ritual_dagger))brakeRainwright(this,p,e);
         if(p.equipment.hand1==='reaper_scythe'&&livingDamage>0)p.hp=Math.min(p.maxHp||100,p.hp+livingDamage*stat(p,'reaperLifeSteal'));
         if(livingDamage>0&&(p.equipment.hand1==='alan_jungle_knife'||p.equipment.hand2==='alan_jungle_knife')&&stat(p,'jumanjiVines')>0&&(p.jumanjiVineCooldown||0)<=0){
@@ -1626,30 +1652,7 @@ export class Game {
         tacticTime: 1.4 + this.random() * 1.8,
         skin: spawnedKind,
       };
-      if(spawnedKind==='slime'){
-        e.slimeBiome=this.event.environment||this.generatedEnvironment||this.environment||'forest';
-        e.slimeVariant=i%3;
-      }
-      if(spawnedKind==='beholder'||spawnedKind==='lesser_beholder')e.beholderPalette=beholderPaletteFor(this.event.paletteVariant||(spawnedKind==='beholder'?'classic':'swamp'));
-      if(spawnedKind==='ghost'&&this.event.happinessDevourer){e.happinessDevourer=true;e.appearance={skin:'#26394e',shirt:'#3e5975',pants:'#17283e',shoes:'#111b2d',hair:'none',eyeColor:'#b8efff',build:'slim'};}
-      if(spawnedKind==='banshee_queen')initializeBansheeQueen(e);
-      if(spawnedKind==='succubus')initializeSuccubus(e);
-      if(spawnedKind==='imp')initializeImp(e);
-      if(spawnedKind==='zombie')initializeZombie(e,member);
-      if (spawnedKind === 'necromancer') {
-        e.equipment = {head:'warlock_hood',neck:'warlock_sigil',shoulders:'warlock_mantle',chest:'warlock_robe',gloves:'warlock_gloves',pants:'warlock_trousers',feet:'warlock_boots',cape:'warlock_cape',hand1:'staff'}; e.maxMana = 120; e.mana = 120; e.summonCooldown = 2;
-        e.summonKinds = ['skeleton','skeleton_unarmed','skeleton_wizard','skeleton_caster'];
-      }
-      if(spawnedKind==='grim_reaper')initializeReaper(e);
-      if (spawnedKind === 'oathless_captain') initializeCaptain(e);
-      if (spawnedKind === 'skeleton_caster') { e.equipment = {hand1:'staff'}; e.maxMana = 70; e.mana = 70; }
-      if (spawnedKind === "skeleton" && !lanternAssigned) {
-        e.lanternBearer = true;
-        e.equipment = { hand1: "lantern" };
-        lanternAssigned = true;
-      }
-      this.configureCreature(e, false);
-      initializeTacticalEnemy(e);
+      lanternAssigned=this.initializeEncounterEnemy(e,i,member,lanternAssigned,this.event);
       if(enemyGroup.manualOverride)Object.assign(e,unitStats,{maxHp:unitStats.hp});
       const realmOrigin=this.trainTest?this.players.find(p=>p.hp>0&&!p.room):this.mapMode==='boundless'&&REALMS.includes(this.generatedEnvironment)?this.players.find(p=>p.hp>0&&!p.room):null;
       const layoutPoint=mixedPlan?.positions[i]??encounterLayout?.spawns[i];
@@ -1803,16 +1806,51 @@ export class Game {
       }
     return {x:mx,y:my,speed};
   }
-  tickCombatActors(dt){
-    return withStructureCollisionQueries(this,()=>this.updateCombatActors(dt));
+  initializeEncounterEnemy(e,i,member,lanternAssigned,event={}){
+      const spawnedKind=e.kind;
+      if(spawnedKind==='slime'){
+        e.slimeBiome=event.environment||this.generatedEnvironment||this.environment||'forest';
+        e.slimeVariant=i%3;
+      }
+      if(spawnedKind==='beholder'||spawnedKind==='lesser_beholder')e.beholderPalette=beholderPaletteFor(event.paletteVariant||(spawnedKind==='beholder'?'classic':'swamp'));
+      if(spawnedKind==='ghost'&&event.happinessDevourer){e.happinessDevourer=true;e.appearance={skin:'#26394e',shirt:'#3e5975',pants:'#17283e',shoes:'#111b2d',hair:'none',eyeColor:'#b8efff',build:'slim'};}
+      if(spawnedKind==='banshee_queen')initializeBansheeQueen(e);
+      if(spawnedKind==='succubus')initializeSuccubus(e);
+      if(spawnedKind==='imp')initializeImp(e);
+      if(spawnedKind==='zombie')initializeZombie(e,member,this.random());
+      if (spawnedKind === 'necromancer') {
+        e.equipment = {head:'warlock_hood',neck:'warlock_sigil',shoulders:'warlock_mantle',chest:'warlock_robe',gloves:'warlock_gloves',pants:'warlock_trousers',feet:'warlock_boots',cape:'warlock_cape',hand1:'staff'}; e.maxMana = 120; e.mana = 120; e.summonCooldown = 2;
+        e.summonKinds = ['skeleton','skeleton_unarmed','skeleton_wizard','skeleton_caster'];
+      }
+      if(spawnedKind==='grim_reaper')initializeReaper(e);
+      if (spawnedKind === 'oathless_captain') initializeCaptain(e);
+      if (spawnedKind === 'skeleton_caster') { e.equipment = {hand1:'staff'}; e.maxMana = 70; e.mana = 70; }
+      if (spawnedKind === "skeleton" && !lanternAssigned) {
+        e.lanternBearer = true;
+        e.equipment = { hand1: "lantern" };
+        lanternAssigned = true;
+      }
+      this.configureCreature(e, false);
+      initializeTacticalEnemy(e);
+      return lanternAssigned;
   }
-  updateCombatActors(dt){
+  tickCombatActors(dt){
+    const tick=()=>withStructureCollisionQueries(this,()=>{
+      if(this.trainTest)prepareSiege(this);
+      return duringCrowd(this,this.enemies,spacingRadius,grid=>this.updateCombatActors(dt,grid));
+    });
+    return this.trainTest?.design&&this.enemies.length?withStationQueries(this.trainTest.design,tick):tick();
+  }
+  updateCombatActors(dt,grid){
     maintainEnemyGroupCombat(this);
     const lupin=lupinWolf(this);
     const targets = [...this.players,...hunterPets(this),...(this.ghosts||[]).filter(a=>a.pet),...(this.villageFollowers||[])].filter((p) => p.hp > 0 && !p.room);
     tickSkunkClouds(this, dt, damageEnemy);
     const launched = tickWeaponKnockback(this, dt, damageEnemy);
+    // Knockback and species-specific teleports may bypass moveActor.
+    if(grid)for(const a of this.enemies)if(grid.order.has(a))grid.move(a);
     for (const e of this.enemies) {
+      try{
       if(e.northernSquid||e.holidayTurkeyResident)continue;
       if(e.holidayReindeer){
         if(e.hp>0){
@@ -1869,7 +1907,7 @@ export class Game {
       if(tickWildBatRoost(this,e,dt,alive))continue;
       tickJump(e,dt,this,collisionOffset(this,e));
       if (e.hp <= 0 || ((e.stampeding || e.kind === "rhino") && !e.aggro)) continue;
-      if(e.kind !== 'panther' && creatures[e.kind]?.behaviors.jump&&e.state==='hunt'){
+      if(e.kind !== 'panther' && creatures[e.kind]?.behaviors.jump&&e.state==='hunt'&&!e.jumpHeight&&!e.rooted&&!e.stun){
         const target=alive.reduce((best,p)=>!best||distance(e,p)<distance(e,best)?p:best,null);
         if(target&&distance(e,target)>65&&distance(e,target)<180&&clearShot(this,e,target))startJump(e);
       }
@@ -1937,7 +1975,14 @@ export class Game {
       const aimX = (p.x - e.x) / rangeToTarget,
         aimY = (p.y - e.y) / rangeToTarget;
       if(e.nocturneBossRole){tickNocturneBossCaster(this,e,p,dt,rangeToTarget);continue;}
-      if (this.house && (!clearShot(this,e,p)||(rangeToTarget>110&&["lion","white_lion","snow_leopard"].includes(e.kind)))) {
+      // Only distant, uncommitted melee pursuit can reuse a visibility
+      // hint. Attacks, special abilities and close targets always trace live.
+      const meleeApproach=this.trainTest&&e.state==='hunt'&&rangeToTarget>Math.max(180,cfg?.stats?.attackRange||0)&&
+        beh.melee&&!cfg?.edited&&!beh.ranged&&!beh.fireball&&!beh.flameBreath&&!beh.tailSwipe&&
+        !beh.root&&!beh.banana&&!beh.poisonSpit&&!beh.dash&&!beh.steal;
+      if (this.house && ((rangeToTarget>110&&["lion","white_lion","snow_leopard"].includes(e.kind))||
+          !(meleeApproach?decision(this,e,'approachSight',rangeToTarget,
+            ()=>({target:p,visible:clearShot(this,e,p)}),hint=>hint.target===p).visible:clearShot(this,e,p)))) {
         e.attack = 0;
         navigateEnemy(this,e,p,dt);
         continue;
@@ -2458,6 +2503,9 @@ export class Game {
           });
         }
       }
+      }finally{
+        if(grid?.order.has(e))grid.move(e);
+      }
     }
     separateActorBodies(this,dt);
     for (const e of this.enemies.filter((e) => e.hp <= 0 && !e.defeated)) {
@@ -2561,7 +2609,9 @@ export class Game {
     tickTrials(this,dt);
     tickImpHazards(this,dt);
     tickEnvironment(this, dt);
-    tickGraveyard(this,dt);tickSurfaceEcology(this,dt);
+    tickGraveyard(this,dt);
+    const ecologyDt=ambientDelta(this,'ecology',dt);
+    if(ecologyDt)tickSurfaceEcology(this,ecologyDt);
     tickMystery(this);
     tickNightEquipment(this, dt);
     tickNightEnemyHazards(this, dt);
@@ -2589,6 +2639,7 @@ export class Game {
     for (const p of this.players) {
       if(p.nativeCryptActive&&p.room)continue;
       tickEnergyBlade(this,p,dt);
+      if(tickRvClimb(this,p,dt))continue;
       const activeVehicle=houseVehicleForPlayer(this,p), passenger=activeVehicle&&vehicleDriver(this,activeVehicle)!==p;
       let rawInput=inputs[p.device]||{};
       if(activeVehicle?.hover&&tickHovercarPlayer(this,p,rawInput,false,dt))continue;
@@ -2707,8 +2758,7 @@ export class Game {
     this.traps = this.traps.filter((t) => t.life > 0);
     for (const p of this.pickups) p.life -= dt;
     this.pickups = this.pickups.filter((p) => !p.used && p.life > 0);
-    for (const fx of this.effects) fx.life -= dt;
-    this.effects = this.effects.filter((f) => f.life > 0);
+    expireEffects(this.effects,dt);
     if (!this.players.some((p) => p.hp > 0)) {
       this.phase = "lost";
       this.persist();

@@ -1,3 +1,5 @@
+import {excaliburAway} from './excalibur.mjs';
+import {SUNSTONE} from './fern-glade.mjs';
 import {advanceRoseGrowth} from './rose-growth.mjs';
 import {eventHasStartingAreas} from './starting-area.mjs';
 import { ITEMS } from './items.mjs';
@@ -52,7 +54,7 @@ export function lightSources(g,room=null) {
   const frameKey=`${g.time||0}:${g.sky?.elapsed||0}:${room||''}:${(g.players||[]).map(p=>[p.id,p.x,p.y,p.room,p.roomX,p.roomY,p.equipment?.hand1,p.equipment?.hand2,p.energyBladeActive,(p.inventory||[]).some(i=>i&&['torch','lantern'].includes(i.type)),p.controlPetPosition?.x,p.controlPetPosition?.y,p.controlMainLoadout?.equipment?.hand1,p.controlMainLoadout?.equipment?.hand2].join(',')).join(';')}:${(g.villageCampState?.fire?[g.villageCampState.fire.x,g.villageCampState.fire.y].join(','):'')}`;
   const fireKey=[...(g.spells||[]).filter(b=>b.fire&&b.life>0),...(g.fireballs||[]).filter(b=>!b.ice&&!b.water&&b.life>0),...(g.effects||[]).filter(f=>f.particle==='cinder-trail'&&f.life>0)].map(f=>[f.x,f.y,f.life].join(',')).join(';');
   const packedIntensity=g.trainTest?.design?.wildLands ? .32 : .92;
-  const cacheKey=frameKey+':'+fireKey+':'+packedIntensity;
+  const cacheKey=frameKey+':'+fireKey+':'+packedIntensity+':'+(g.uiRevision||0);
   const cached=sourceFrames.get(g);if(cached?.key===cacheKey)return cached.sources;
   const sources = (g.players || []).filter(p => p.hp > 0 && (p.room||null)===room).flatMap(p => {
     const light = carriedLight(p,packedIntensity);
@@ -97,6 +99,8 @@ export function lightSources(g,room=null) {
   sources.push(...winterLightSources(g));
   if(g.trainTest?.design.wildLands&&!g.trainTest.design.activeRoom){
     sources.push(...rainwheelLights(g.trainTest.design));
+    if((g.players||[]).some(p=>Math.hypot(p.x-SUNSTONE.x,p.y-SUNSTONE.y)<950)&&!excaliburAway(g))
+      sources.push({x:SUNSTONE.x,y:SUNSTONE.y,height:17,radius:58,intensity:.46,color:'#ffdb78',owner:'prop:fern-glade:sunstone'});
     const {x,y}=WILD_SLIME_HOLLOW.checkpoint;
     sources.push({x,y,height:33,radius:96,intensity:.53,color:'#ffd27c',owner:'prop:mossbell-hollow:checkpoint'});
     if((g.players||[]).some(p=>Math.hypot(p.x-MOONVEIL_CIRCLE.x,p.y-MOONVEIL_CIRCLE.y)<950))

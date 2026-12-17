@@ -237,7 +237,22 @@ function outline(ctx, points = TWILIGHT_EDGE) {
   ctx.closePath();
 }
 
-function localVoidFog(ctx, bounds, nearest, time) {
+// A camera-relative gradient changes direction at every atlas tile. Use
+// contours anchored to the same coastline across the entire capture.
+let atlasFog;
+function localVoidFog(ctx, bounds, nearest, time, atlas) {
+ if(atlas){
+  atlasFog??=Array.from({length:58},(_,i)=>{
+   const d=570-i*10,t=d/570;
+   const color=`rgb(${Math.round(52-39*t)},${Math.round(62-45*t)},${Math.round(85-49*t)})`;
+   return {color,points:offsetContour(TWILIGHT_EDGE,d)};
+  });
+  ctx.fillStyle='#0d1124';
+  ctx.fillRect(bounds.left,bounds.top,bounds.right-bounds.left,bounds.bottom-bounds.top);
+  for(const {points,color} of atlasFog){
+   ctx.beginPath();outline(ctx,points);ctx.fillStyle=color;ctx.fill();
+  }
+ }else{
   const glow = ctx.createLinearGradient(nearest.x, nearest.y,
     nearest.x - nearest.inwardX * 570, nearest.y - nearest.inwardY * 570);
   glow.addColorStop(0, '#343e55');
@@ -247,6 +262,7 @@ function localVoidFog(ctx, bounds, nearest, time) {
   glow.addColorStop(1, '#0d1124');
   ctx.fillStyle = glow;
   ctx.fillRect(bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top);
+ }
   const step = 196;
   for (let y = Math.floor((bounds.top - 100) / step) * step; y < bounds.bottom + 120; y += step) {
     for (let x = Math.floor((bounds.left - 190) / step) * step; x < bounds.right + 190; x += step) {
@@ -297,7 +313,7 @@ export function drawTwilightBoundary(ctx, bounds, time, game, overview = false, 
       ctx.fill();
     }
   } else {
-    localVoidFog(ctx, bounds, nearest, time);
+    localVoidFog(ctx, bounds, nearest, time, game?.trainTest?.atlasCapture);
   }
   {
     const step = overview ? 520 : 80;

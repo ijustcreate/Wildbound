@@ -46,16 +46,45 @@ function cypress(c,p,time){
  else if(p.falling){const pose=treeFallPose(p);c.save();c.beginPath();c.rect(-100,TREE_CUT_Y,200,40);c.clip();cypressTrunk(c,p);drawStump(c,p);c.restore();c.save();c.translate(0,pose.cutY);c.rotate(pose.angle);c.translate(0,-pose.cutY);c.globalAlpha*=pose.alpha;c.beginPath();c.rect(-110,-130,220,130+pose.cutY);c.clip();cypressTrunk(c,p);cypressCrown(c,p,time);c.restore();}
  else{cypressTrunk(c,p);cypressCrown(c,p,time);}c.restore();
 }
-function arch(c){
+function arch(c,seed){
+ for(const x of [-40,40])poly(c,[[x-22,-6],[x-12,-12],[x+19,-8],[x+25,0],[x+11,5],[x-14,4]],'#392d2866');
  poly(c,[[-54,-7],[-51,-40],[-47,-68],[-30,-81],[-29,-45],[-27,-7]],'#a98d69');
  poly(c,[[27,-7],[29,-43],[28,-78],[47,-65],[53,-31],[55,-7]],'#8e7a61');
  poly(c,[[-47,-68],[-43,-85],[-25,-98],[-4,-107],[13,-103],[35,-90],[47,-66],[29,-50],[26,-71],[15,-82],[-2,-87],[-18,-80],[-29,-58]],'#d3b98b');
  poly(c,[[-43,-82],[-25,-98],[-4,-107],[13,-103],[28,-91],[5,-97],[-19,-88],[-36,-71]],'#ecd1a0');
  poly(c,[[-51,-40],[-43,-60],[-36,-70],[-32,-34],[-35,-10],[-50,-9]],'#d6b98a');
  poly(c,[[34,-64],[47,-65],[53,-31],[55,-7],[45,-10]],'#665d52');
- for(let i=0;i<6;i++){const y=-16-i*10;line(c,-49,y,-32,y-2,i%2?'#8b7359':'#f0d4a1',2);line(c,30,y,48,y+3,'#b89b72',1);}
- for(const [x,y]of [[-20,-96],[8,-100],[26,-87],[-46,-67]]){rect(c,x,y,10,3,'#526648');rect(c,x-2,y-1,6,2,'#98a266');}
- for(const side of [-1,1]){poly(c,[[side*26,-5],[side*32,-13],[side*46,-16],[side*61,-5],[side*53,1],[side*25,0]],'#716c60');poly(c,[[side*32,-13],[side*46,-16],[side*54,-8],[side*36,-7]],'#a6a28a');}
+ poly(c,[[-30,-56],[-22,-79],[-4,-91],[17,-86],[30,-72],[33,-41],[28,-42],[25,-69],[15,-79],[-3,-84],[-17,-77]],'#715948');
+ poly(c,[[-44,-78],[-29,-94],[-19,-92],[-31,-82],[-38,-70]],'#ba986f');
+ poly(c,[[6,-96],[19,-99],[35,-90],[43,-73],[31,-81],[20,-85]],'#b2926e');
+ poly(c,[[-53,-16],[-51,-38],[-43,-52],[-45,-33],[-39,-25]],'#b89a75');
+ poly(c,[[35,-60],[46,-66],[51,-39],[44,-45],[39,-35]],'#776858');
+ // Branching seams follow the load-bearing faces, leaving the opening clear.
+ const fissure=points=>{
+  for(let i=1;i<points.length;i++){
+   const [x,y]=points[i-1],[u,v]=points[i];
+   line(c,x-1,y,u-1,v,'#c7ad87');line(c,x,y,u,v,'#50493f');
+  }
+ };
+ fissure([[-31,-91],[-29,-86],[-33,-83],[-32,-78],[-36,-74],[-34,-65],[-39,-60],[-38,-53]]);
+ fissure([[-36,-74],[-43,-71],[-46,-66]]);
+ fissure([[8,-103],[5,-97],[8,-94],[5,-89]]);
+ fissure([[44,-69],[40,-61],[42,-55],[37,-51],[39,-43],[34,-38],[35,-32]]);
+ fissure([[-37,-14],[-40,-20],[-37,-25],[-40,-31],[-39,-38]]);
+ for(const [x,y]of [[-20,-96],[13,-99],[26,-87],[-45,-58],[32,-28],[-50,-20]]){
+  const w=3+Math.floor(hash(x,seed)*6);
+  rect(c,x,y,w,2,'#526648');rect(c,x-2,y-1,w-1,1,'#98a266');
+  rect(c,x+w+1,y-2,2,1,'#61734e');
+ }
+ for(const side of [-1,1]){
+  const ledge=(points,color)=>poly(c,points.map(([u,v])=>[side*u,v]),color);
+  const peak=side<0?17:13;
+  ledge([[25,-5],[33,-peak],[46,-14],[54,-11],[60,-3],[52,1],[30,0]],'#61594e');
+  ledge([[27,-6],[33,-peak],[46,-14],[53,-9],[43,-7],[36,-9]],side<0?'#b89e78':'#9d896a');
+  ledge([[30,-6],[37,-9],[43,-7],[38,-2],[29,-3]],'#8e795f');
+  fissure([[side*40,-14],[side*43,-10],[side*41,-7],[side*44,-3]]);
+  rect(c,side*51,-6,5,2,'#586047');rect(c,side*54,-7,3,1,'#92935f');
+ }
 }
 // Cut successive ledges out of the original strata. Each column has a
 // fixed erosion rate so a later hit can never restore a missing ledge.
@@ -108,11 +137,19 @@ function rock(c,p){
  const total=p.maxChunks??Math.max(2,Math.round(p.size/16));
  const damage=((p.chipped??(total-(p.chunks??total)))+(p.harvest||0)/36)/total;
  const seed=hash(sx,sy),rand=i=>hash(seed,i);
+ // Vary the crown above the fixed collision foot. Use the source seed so
+ // cached renders and partial mining cuts share the same profile.
+ const shelf=cliff&&rand(2)>.48;
+ if(cliff)c.scale(1,.76+.26*rand(4));
  const finish=damage>0&&fracture(c,h,pal,seed,damage);
  // One continuous foot, with shallow recesses where the sand meets the face.
  const foot=[[32,-4],[26,-2],[23,-3],[16,1],[10,1],[6,3],[0,2],[-6,4],[-14,2],[-17,0],[-23,1],[-30,-2],[-32,-4]];
  const crown=[[-30,-h*.48],[-26,-h*.60],[-27,-h*.66],[-23,-h*.75],[-22,-h*.88],[-17,-h*.95],[-11,-h*.96],[-5,-h],[1,-h*.98],[5,-h*.93],[10,-h*.92],[17,-h*.82]];
  const shoulder=[[20,-h*.71],[24,-h*.65],[23,-h*.60],[27,-h*.51],[29,-h*.38],[28,-h*.31],[31,-h*.22]];
+ if(shelf){
+  crown.splice(2,9,[-22,-43],[-20,-54],[-13,-59],[-9,-69],[-6,-72],[3,-73],[10,-72],[15,-66]);
+  shoulder.splice(0,3,[18,-54],[16,-49],[23,-47],[26,-43]);
+ }
  const joint=[7,-h*.57];
  poly(c,[...crown,...shoulder,...foot,[-31,-h*.20],[-29,-h*.28],[-31,-h*.35]],pal[0]);
  poly(c,[...crown,[11,-h*.75],[12,-h*.69],joint,[0,-h*.54],[-6,-h*.56],[-12,-h*.50],[-20,-h*.51]],pal[1]);
@@ -121,12 +158,12 @@ function rock(c,p){
  // Short, interrupted seams follow the folds on each face.
  for(let i=0;i<(cliff?6:3);i++){
   if(rand(90+i)<.22)continue;
-  const y=-8-i*9-Math.floor(rand(i)*5),x=-25+Math.floor(rand(i+7)*9);
+  const y=-8-i*9-Math.floor(rand(i)*5),x=-25+Math.floor(rand(i+7)*9)+(shelf&&i>=4?6:0);
   const w=6+Math.floor(rand(15+i)*8);
   poly(c,[[x,y],[x+4,y-2],[x+w,y-2],[x+w+4,y-4],[x+w,y],[x+5,y-1],[x+2,y+1]],pal[2]);
   line(c,x+3,y-3,x+7,y-4,pal[1]);
   if(i%2===0)line(c,x+w+5,y-3,x+w+8,y-4,pal[2]);
-  if(i<5&&i!==2){
+  if(i<5&&i!==2&&(!shelf||i<4)){
    const k=11+Math.floor(rand(i+25)*5),t=y+Math.floor(rand(77+i)*6)-3;
    poly(c,[[k,t],[k+3,t-1],[k+5,t+1],[k+6+rand(65+i)*3,t+2],[k+4,t+3]],pal[3]);
    if(i===1)line(c,k-2,t-2,k+2,t-3,pal[0]);
@@ -137,7 +174,9 @@ function rock(c,p){
   rect(c,x,y,4,2,'#5f7550');rect(c,x+2,y-1,3,1,'#a4ad72');
  }
  if(cliff){
-  const seam=[[3,-66],[1,-61],[2,-58],[-1,-54],[0,-50],[-2,-46],[1,-42],[0,-39],[4,-35],[3,-32],[5,-30],[3,-24],[5,-21],[2,-16],[3,-12]];
+  const seam=shelf?[[9,-68],[5,-62],[6,-58],[1,-52],[-5,-51],[-9,-45],[-8,-42],[-13,-35],[-12,-31],[-17,-27],[-19,-20]]:
+   [[3,-66],[1,-61],[2,-58],[-1,-54],[0,-50],[-2,-46],[1,-42],[0,-39],[4,-35],[3,-32],[5,-30],[3,-24],[5,-21],[2,-16],[3,-12]];
+  if(shelf){line(c,-9,-45,-13,-47,pal[3]);line(c,-13,-47,-17,-46,pal[3]);}
   for(let i=1;i<seam.length;i++)line(c,...seam[i-1],...seam[i],pal[3]);
  }else{
   line(c,-16,-15,-8,-14,'#d09266',2);line(c,-12,-19,-12,-11,'#d09266',2);rect(c,-12,-15,2,1,'#efbc87');
@@ -152,7 +191,7 @@ export function drawNativeBeachProp(c,p,time=0){
  if(p.depleted)return true;
  c.save();c.translate(Math.round(p.x),Math.round(p.rootY??p.y+p.size*.19));
  const scale=p.size/(p.kind==='beach_arch'?128:p.kind==='rock'?96:48);c.scale(scale,scale);
- if(p.kind==='beach_arch')arch(c);
+ if(p.kind==='beach_arch')arch(c,p.x);
  else if(p.kind==='rock')rock(c,p);
  else if(p.kind==='beach_driftwood'){
   line(c,-19,-4,19,-8,'#4f5341',8);line(c,-19,-6,19,-10,'#9b9170',5);line(c,-16,-7,13,-10,'#d0bf94',2);line(c,-6,-8,-14,-17,'#7d795f',3);line(c,6,-10,12,-19,'#9e9372',3);rect(c,-4,-10,6,1,'#514f41');rect(c,11,-3,5,2,'#e5d1a7');rect(c,-13,-2,4,2,'#e9deba');

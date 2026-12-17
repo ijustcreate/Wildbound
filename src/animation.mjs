@@ -1,3 +1,6 @@
+import {GaitSamples} from './pixel-beats.mjs';
+
+import {zombieVisualActor,zombieRevision,zombieMotion} from './zombie-motion.mjs';
 import {outlineWidth} from './explorer-outline.mjs';
 import {explorerIdleBeat} from './explorer-idle.mjs';
 import {portraitTouchCanvas} from './touch-controls.mjs';
@@ -63,7 +66,7 @@ import {
   tigerRevision,
 } from "./lion-motion.mjs";
 import { rigSubject } from "./rig-subjects.mjs";
-import { animationFrame } from "./frame-workshop.mjs";
+import { animationFrame } from "./frame-playback.mjs";
 import { spriteToRgba } from "./pixels.mjs";
 import {celShadingEnabled} from './cel-shading.mjs';
 import {cutoutSurface} from './cutout-art.mjs';
@@ -127,6 +130,32 @@ function rigFrameSurface(halfSpan,density){
   pen.translate(halfSpan,halfSpan);
   return surface;
 }
+import siegeFrames from './siege-frames.mjs';
+import {underLoad} from './simulation-cadence.mjs';
+const zombieFrames=new Map(),sheets=new Map();
+let siegeRevision,compatible;
+function siegeSheet(name,revision){
+  if(!siegeFrames.sheets[name]||typeof Image==='undefined')return;
+  if(revision!==siegeRevision){
+    siegeRevision=revision;
+    compatible=siegeArtKey()===siegeFrames.key;
+  }
+  if(!compatible)return;
+  if(!sheets.size)for(const id of Object.keys(siegeFrames.sheets)){
+    const image=new Image();
+    image.src='assets/siege/'+id+'.png';
+    image.decode().catch(()=>{});
+    sheets.set(id,image);
+  }
+  const image=sheets.get(name);
+  if(image.complete&&image.naturalWidth===1024&&image.naturalHeight===160*siegeFrames.sheets[name])return image;
+}
+export function siegeArtKey(){
+  const data=JSON.stringify([zombieMotion,playerMotion,outlineWidth(),humanoidArtStatus().revision]);
+  let hash=2166136261;
+  for(let i=0;i<data.length;i++)hash=Math.imul(hash^data.charCodeAt(i),16777619);
+  return hash>>>0;
+}
 function rememberRigFrame(cache,key,surface,pixelBudget){
   let pixels=surface.width*surface.height;
   for(const image of cache.values())pixels+=image.width*image.height;
@@ -138,7 +167,49 @@ function rememberRigFrame(cache,key,surface,pixelBudget){
   cache.set(key,surface);
 }
 
+function equalFields(a,b){
+  if(!a||!b||Object.keys(a).length!==Object.keys(b).length)return false;
+  for(const k of Object.keys(a))if(!Object.hasOwn(b,k)||!Object.is(a[k],b[k]))return false;
+  return true;
+}
+// Compare after locomotion and inertia sampling. Swimmer bob is applied by
+// the destination blit, and isPlayer is a reflection pass annotation.
+export function sameLocalPose(a,b){
+  if(a.id==null||a.id!==b.id)return false;
+  for(const k of Object.keys(a)){
+    if(k==='isPlayer'||(k==='y'&&a.swimming&&b.swimming))continue;
+    if(Object.hasOwn(b,k)&&Object.is(a[k],b[k]))continue;
+    if((k==='equipment'||k==='explorerIdle'||k==='capeMotion')&&equalFields(a[k],b[k]))continue;
+    return false;
+  }
+  for(const k of Object.keys(b))if(k!=='isPlayer'&&!Object.hasOwn(a,k))return false;
+  return true;
+}
+
+// Scene copies carry isPlayer. Direct player draws can have device 0.
+// Keep fractional stride samples even when distant actors use held poses.
+function playerStride(actor){
+  return actor.isPlayer||actor.device!=null||actor.profileId||actor.kind==='player';
+}
+
 export class Animator {
+  beginCrowd(game,view){
+    // Use the last camera bounds. A camera cut may take one draw to
+    // qualify, but distant encounters never reduce local lighting.
+    const ids=new Set();
+    if(!game.liveEditView&&game.enemies?.length>=24&&view.viewport){
+      for(const a of game.enemies)if(a.hp>0&&a.id!=null&&!a.controlledBy&&!a.hunterPet&&
+        !a.room&&view.visible(a,view.viewport.w,view.viewport.h,48))ids.add(a.id);
+    }
+    if(this.crowdGame!==game||this.crowdPoses?.size&&ids.size<24){
+      this.crowdPoses=new Map();this.crowdPixels=0;
+    }
+    if(this.crowdGame!==game||ids.size<24)this.sharedGaits=null;
+    if(this.crowdGame!==game){this.gaitSamples=null;this.trailPoses=null;}
+    this.crowdGame=game;
+    this.crowdIds=ids.size>=24?ids:null;
+    this.reduceGaits=!!this.crowdIds&&underLoad(game);
+  }
   constructor(assets) {
     this.assets = assets;
     this.surface = document.createElement("canvas");
@@ -151,6 +222,9 @@ export class Animator {
     this.humanoidSurface.width=this.humanoidSurface.height=512;
     this.stampedeFrames = new Map();
     this.playerFrames = new Map();
+    this.residentFrames = new Map();
+    this.sceneSurfaces = [];
+    this.scenePoses = new Map();
     this.playerRevision = playerMotionRevision;
     this.catFrames = new Map();
     this.catRevisions = { lion: lionRevision, tiger: tigerRevision };
@@ -166,6 +240,8 @@ export class Animator {
     const half=Math.ceil(size*1.6);
     if(mask.width!==half*2||mask.height!==half*2)mask.width=mask.height=half*2;
     const pen=mask.getContext('2d');
+    // This dedicated mask discards all color in the source-in pass.
+    pen.__shadowSilhouette=true;
     pen.clearRect(0,0,mask.width,mask.height);
     pen.save();
     pen.translate(half-actor.x,half-actor.y+(actor.jumpHeight||0)+(actor.groundHeight||0));
@@ -215,6 +291,18 @@ export class Animator {
       if(actor.zombieBite||actor.fate==='zombie')drawFateAura(ctx,actor,time,size);
       return;
     }
+    if(!shadow&&actor.broomMount&&actor.dashTime>0&&Number.isFinite(actor.dashX)){
+      ctx.save();
+      ctx.translate(actor.x,actor.y-(actor.jumpHeight||0)-13);
+      ctx.rotate(Math.atan2(actor.dashY,actor.dashX));
+      for(let i=0;i<11;i++){
+        const y=(i%2?1:-1)*(4+i*2),x=-Math.floor((time*290+i*17)%43),length=24+i*7%31;
+        ctx.fillStyle='#86e7fa54';ctx.fillRect(x-length,y-1,length,3);
+        ctx.fillStyle=i%3?'#fff6c7de':'#e9ffff';ctx.fillRect(x-length+7,y,length-7,1);
+        ctx.fillRect(x-length-6,y,3,1);
+      }
+      ctx.restore();
+    }
     if(!shadow&&actor.fiddleHappy)drawHappySparkles(ctx,actor,time);
     if(actor.catTreatUntil>time){
       const left=actor.catTreatUntil-time;
@@ -236,6 +324,10 @@ export class Animator {
     if(typeof actor.id==='string')actor={...actor,id:visualActorId(actor.id)};
     if((actor.sprite==='player'||actor.sprite?.startsWith('explorer')||!actor.kind)&&playerMotion.locomotionRevision>=1){
       this.locomotionHistory??=new LocomotionHistory();
+      if(!playerStride(actor)){
+        this.gaitSamples??=new GaitSamples();
+        actor=this.gaitSamples.sample(actor,playerAction(actor),time);
+      }
       actor={...actor,...this.locomotionHistory.sample(actor,time,playerAction(actor),playerFrame(actor,time))};
     }
     if(actor.idleSeconds!=null&&playerModelFor(actor).gameplayScale&&headwear?.previewView==null&&!actor.tradeGesture&&!actor.shoulderBroom){
@@ -275,7 +367,8 @@ export class Animator {
     if(actor.jumpHeight>0||actor.groundHeight>0)actor={...actor,y:actor.y-(actor.jumpHeight||0)-(actor.groundHeight||0)};
     if(shadow)return withPlayerPoseCache(()=>this.drawActor(ctx,actor,time,size,null,()=>{}));
     const character=rig?.data?.joints?.handL;
-    const lighting=character&&this.lighting&&characterLightingAt(this.lighting,groundActor,{lift:groundActor.y-actor.y,bodyHeight:22*size/48});
+    const lighting=character&&this.lighting&&(actor.houseSiege||!this.crowdIds?.has(actor.id))?
+      characterLightingAt(this.lighting,groundActor,{lift:groundActor.y-actor.y,bodyHeight:22*size/48}):null;
     const paint=()=>withPlayerPoseCache(()=>{
       if(headwear?.picking&&ctx.globalAlpha>=.9){
         const {bounds,hatBounds}=playerHeadwearPickingBounds(actor,time,size,rig.data,headwear.itemId);
@@ -315,7 +408,55 @@ export class Animator {
     const c=target.getContext('2d');c.clearRect(0,0,target.width,target.height);c.imageSmoothingEnabled=false;c.drawImage(surface,0,0);
     shadeCharacterSurface(target,lighting,{pixelsPerWorld:surface.width/worldWidth});return target;
   }
+  // Reuse the native rig at its authored frame rate across both cameras.
+  // Unusual costumes, editor previews and ragdolls retain the full painter.
+  zombieStamp(actor,time,size){
+    if(actor.kind!=='zombie'||actor.zombieVariant==='gravebell'&&(actor.attack||actor.zombieWindup||actor.animationAction||actor.hp<=0)||actor.rigOverride||actor.ragdollPose||actor.fate||actor.appearance||
+       actor.itemArtItems||actor.speechMouth||actor.controlledBy||actor.equipment&&Object.values(actor.equipment).some(Boolean)||
+       !actor.houseSiege||actor.sprite&&actor.sprite!=='zombie')return;
+    const plain=!actor.animationAction&&actor.hp>0&&!actor.flash&&!actor.frozen&&!actor.attack&&!actor.zombieWindup&&actor.state!=='snared'&&actor.poseTime===undefined&&actor.playerFrame===undefined&&!actor.charge;
+    const a=plain?null:zombieVisualActor(actor);
+    const action=plain?(actor.moving?(actor.zombieVariant==='runner'&&zombieMotion.clips.run?'run':'walk'):'idle'):a.animationAction;
+    const clip=zombieMotion.clips[action];
+    if(!clip)return;
+    const raw=plain?(actor.moving?(actor.step||0)*1.4:time*clip.fps):playerFrame(a,time,zombieMotion,action);
+    if(!Number.isFinite(raw))return;
+    const frame=Math.floor(clip.loop?(raw%clip.length+clip.length)%clip.length:Math.min(clip.length-1,Math.max(0,raw)));
+    const revision=[zombieRevision,playerMotionRevision,humanoidArtStatus().revision,outlineWidth()].join('/');
+    const dir=facingIndex(actor.faceX,actor.faceY),unit=size/(48*4);
+    const sheet=!this.bakingSiege&&!actor.flash&&!actor.frozen&&siegeSheet(actor.zombieVariant+'-'+action,revision);
+    if(sheet){
+      this.siegeHits=(this.siegeHits||0)+1;
+      return {image:sheet,sx:dir*128,sy:frame*160,x:Math.round(actor.x-256*unit)+128*unit,y:Math.round(actor.y-256*unit),w:256*unit,h:320*unit};
+    }
+    const key=[revision,actor.zombieVariant,dir,action,frame,+(actor.flash>0),+(actor.frozen>0)].join('/');
+    let image=zombieFrames.get(key);
+    if(image)zombieFrames.delete(key);
+    else{
+      const pen=this.humanoidSurface.getContext('2d');
+      this.localPose=null;
+      pen.clearRect(0,0,512,512);pen.save();pen.setTransform(4,0,0,4,256,256);
+      rigSubject('zombie').draw(pen,{...actor,animationAction:action,playerFrame:frame},time);
+      pen.restore();
+      image=document.createElement('canvas');image.width=256;image.height=320;
+      image.getContext('2d').drawImage(this.humanoidSurface,-128,0);
+      if(zombieFrames.size>=320)zombieFrames.delete(zombieFrames.keys().next().value);
+      this.zombieMisses=(this.zombieMisses||0)+1;
+    }
+    zombieFrames.set(key,image);
+    // Match the uncached 512px humanoid surface (4 samples per rig pixel).
+    return {image,x:Math.round(actor.x-256*unit)+128*unit,y:Math.round(actor.y-256*unit),w:256*unit,h:320*unit};
+  }
   drawActor(ctx, actor, time, size = 48,lighting=null,collectTorch) {
+    if(actor.houseSiege&&!lighting?.lights.length){
+      const stamp=this.zombieStamp(actor,time,size);
+      if(stamp){
+        ctx.imageSmoothingEnabled=false;
+        if(stamp.sx!==undefined)ctx.drawImage(stamp.image,stamp.sx,stamp.sy,128,160,stamp.x,stamp.y,stamp.w,stamp.h);
+        else ctx.drawImage(stamp.image,stamp.x,stamp.y,stamp.w,stamp.h);
+        return;
+      }
+    }
     if(actor.kind==='scooby_doo'){drawMysteryDog(ctx,actor,time,size);return;}
     if(actor.hunterPet===true&&actor.owlVariant){
       drawSnowyOwl(ctx,{...actor,owlHeight:0,owlPhase:actor.moving?'fly':'perch'},time,size);
@@ -381,18 +522,20 @@ export class Animator {
         const model=beastMotions[nameKey],action=spiderAction(actor),clip=model.clips[action]||model.clips.idle,raw=spiderFrame(actor,time,model);
         const frame=Math.floor((clip.loop?(raw%clip.length+clip.length)%clip.length:Math.max(0,Math.min(clip.length-1,raw)))*2)/2;
         const sample=spiderQueenSample(actor,time,action);
+        const poseFrame=this.reduceGaits&&!sample&&clip.loop&&this.crowdIds.has(actor.id)?Math.floor(frame):frame;
         const key=sample?[density,nameKey,beastMotionRevisions[nameKey],'queen',sample.direction,sample.mode,sample.t,sample.phase,sample.drive].join(':'):
-          [density,nameKey,beastMotionRevisions[nameKey],facingIndex(actor.faceX,actor.faceY),action,frame,actor.kind==='baby_spider',!!actor.denQueen].join(':');
+          [density,nameKey,beastMotionRevisions[nameKey],facingIndex(actor.faceX,actor.faceY),action,poseFrame,actor.kind==='baby_spider',!!actor.denQueen].join(':');
         let surface=this.spiderFrames.get(key);
-        if(!surface){surface=rigFrameSurface(64,density);const pen=surface.getContext('2d');rigSubject(nameKey).draw(pen,{...actor,playerFrame:frame},time,model);rememberRigFrame(this.spiderFrames,key,surface,128*128*128);}
+        if(!surface){surface=rigFrameSurface(64,density);const pen=surface.getContext('2d');rigSubject(nameKey).draw(pen,{...actor,playerFrame:poseFrame},time,model);rememberRigFrame(this.spiderFrames,key,surface,128*128*128);}
         ctx.imageSmoothingEnabled=false;ctx.drawImage(surface,Math.round(actor.x-size*4/3),Math.round(actor.y-size*4/3),size*8/3,size*8/3);return;
       }
       if(nameKey==='beetle'&&(!explicitPose||actor.enemyCombatFrame)&&!actor.rigOverride){
         if(this.beetleRevision!==beastMotionRevisions.beetle){this.beetleFrames.clear();this.beetleRevision=beastMotionRevisions.beetle;}
         const model=beastMotions.beetle,action=beetleAction(actor),clip=model.clips[action]||model.clips.idle,raw=beetleFrame(actor,time,model);
         const frame=Math.floor((clip.loop?(raw%clip.length+clip.length)%clip.length:Math.max(0,Math.min(clip.length-1,raw)))*2)/2;
-        const key=[density,facingIndex(actor.faceX,actor.faceY),action,frame].join(':');let surface=this.beetleFrames.get(key);
-        if(!surface){surface=rigFrameSurface(48,density);const c=surface.getContext('2d');rigSubject(nameKey).draw(c,{...actor,playerFrame:frame},time,model);rememberRigFrame(this.beetleFrames,key,surface,128*96*96);}
+        const poseFrame=this.reduceGaits&&clip.loop&&this.crowdIds.has(actor.id)?Math.floor(frame):frame;
+        const key=[density,facingIndex(actor.faceX,actor.faceY),action,poseFrame].join(':');let surface=this.beetleFrames.get(key);
+        if(!surface){surface=rigFrameSurface(48,density);const c=surface.getContext('2d');rigSubject(nameKey).draw(c,{...actor,playerFrame:poseFrame},time,model);rememberRigFrame(this.beetleFrames,key,surface,128*96*96);}
         ctx.imageSmoothingEnabled=false;ctx.drawImage(surface,Math.round(actor.x-size),Math.round(actor.y-size),size*2,size*2);return;
       }
       if (STAMPEDE_KINDS.includes(nameKey) && actor.state === 'stampede' && !actor.aggro &&
@@ -417,8 +560,18 @@ export class Animator {
         ctx.drawImage(surface, Math.round(actor.x - size * 8 / 3), Math.round(actor.y - size * 8 / 3), size * 16 / 3, size * 16 / 3);
         return;
       }
+      // Reuse the existing unlit explorer cache for repeating straight
+      // strides. Position, shadows and local lights remain per draw.
+      const explorer=nameKey==='player'||nameKey?.startsWith('explorer');
+      const gait=explorer&&playerAction(actor);
+      const stridePose=(gait==='walk'||gait==='run')&&!playerStride(actor)&&this.scenePass&&underLoad(this.crowdGame)&&
+        !this.crowdGame.liveEditView&&!actor.reedwatchKit&&!actor.trainRide&&!actor.fate&&
+        !actor.swimming&&!actor.broomMount&&!actor.tradeGesture&&!actor.ragdollPose&&
+        !actor.itemArtItems&&!actor.layerPreview&&!actor.flash&&!actor.blocking&&
+        !actor.speechMouth&&!actor.witchHatMotion&&!actor.heldChickenId&&!actor.vehicleId&&
+        !actor.explorerIdle?.gesture&&!actor.scarfMotion&&!actor.capeMotion&&!actor.swordChargeAim;
       if (
-        (nameKey === "player" || nameKey?.startsWith("explorer")) &&
+        explorer &&
         !actor.swordChargeAim && !(actor.charge>0) && !actor.swordPolish &&
         !actor.animationAction &&
         !Number.isFinite(actor.playerFrame) &&
@@ -430,22 +583,21 @@ export class Animator {
         !actor.shoulderBroom && !torch &&
         !ITEMS[actor.equipment?.back||actor.field?.cosmetics?.back]?.scarf &&
         actor.equipment?.head !== 'jack_o_lantern' && actor.equipment?.head !== 'bone_carver_crown' && actor.equipment?.gloves !== 'bone_carver_claws' &&
-        playerAction(actor) === "idle" && !playerLayers(actor,time).length && !actor.locomotionTransition && !actor.tvCrouch && !actor.locomotionTurning
+        (gait==="idle"||stridePose) && !playerLayers(actor,time).length && !actor.locomotionTransition && !actor.tvCrouch && !actor.locomotionTurning
       ) {
         if (this.playerRevision !== playerMotionRevision) {
           this.playerFrames.clear();
+          this.residentFrames.clear();
           this.playerRevision = playerMotionRevision;
         }
-        const idleModel=playerModelFor(actor),clip = idleModel.clips.idle,
-          frame =
-            Math.floor(
-              (((playerFrame(actor, time) % clip.length) + clip.length) %
-                clip.length) *
-                2,
-            ) / 2;
+        const idleModel=playerModelFor(actor),clip=idleModel.clips[gait]||idleModel.clips.idle;
+        const samples=stridePose?1:2;
+        const cycle=(playerFrame(actor,time)%clip.length+clip.length)%clip.length;
+        const frame=Math.floor(cycle*samples)/samples;
         if(ITEMS[wornHeadwear(actor)]?.style==='witch')actor={...actor,witchHatMotion:playerWitchHatMotion(actor,time)};
         const key = JSON.stringify([
-          idleModel.gameplayScale,actor.speechMouth,actor.explorerIdle?.tick,actor.explorerIdle?.gesture,actor.explorerIdle?.u,humanoidArtStatus().revision,
+          outlineWidth(),nameKey,idleModel.gameplayScale,gait,actor.speechMouth,
+          stridePose&&actor.locomotionVisualDirection,stridePose&&actor.locomotionHeadDirection,actor.explorerIdle?.tick,actor.explorerIdle?.gesture,actor.explorerIdle?.u,humanoidArtStatus().revision,
           facingIndex(actor.faceX, actor.faceY),
           playerHeadwearFacing(actor),
           frame,
@@ -468,16 +620,37 @@ export class Animator {
           merlinBeardFrame(actor,time),
         ]);
         const halfSpan=tallHat?72:48,drawSize=size*halfSpan/24;
-        let surface = this.playerFrames.get(key);
+        // Two independent clocks drive breathing and the underlying clip.
+        // In crowds the previous tick for each resident is useful for repeat
+        // passes, but older ticks almost never recur inside the FIFO window.
+        // A moving train carries the same actors through different scenery.
+        // Reuse their drawing boards, never a different pose's pixels.
+        const resident=!stridePose&&this.scenePass&&(actor.reedwatchResident||
+          (this.aboardScene&&actor.id!=null?'rail:'+nameKey+':'+actor.id:null));
+        if(resident)this.residentsVisible=true;
+        const slot=resident&&this.residentFrames.get(resident);
+        let surface = resident?(slot?.key===key?slot.surface:null):this.playerFrames.get(key);
+        this.onIdleFrame?.(key,!!surface,resident?!slot:!surface);
         if (!surface) {
-          surface = document.createElement("canvas");
-          surface.width = surface.height = halfSpan*8;
+          surface = slot?.surface||document.createElement("canvas");
+          if(slot)slot.key=null;
+          if(surface.width!==halfSpan*8||surface.height!==halfSpan*8)
+            surface.width = surface.height = halfSpan*8;
           const cc = surface.getContext("2d");
-          cc.scale(4,4);cc.translate(halfSpan,halfSpan);cc.imageSmoothingEnabled=false;
-          rigSubject(nameKey).draw(cc, { ...actor, playerFrame: frame }, time);
-          if (this.playerFrames.size >= 64)
-            this.playerFrames.delete(this.playerFrames.keys().next().value);
-          this.playerFrames.set(key, surface);
+          if(slot)cc.clearRect(0,0,surface.width,surface.height);
+          cc.save();
+          try{
+            cc.scale(4,4);cc.translate(halfSpan,halfSpan);cc.imageSmoothingEnabled=false;
+            rigSubject(nameKey).draw(cc, { ...actor, playerFrame: frame }, time);
+          }finally{cc.restore();}
+          if(resident){
+            if(!slot&&this.residentFrames.size>=12)this.residentFrames.delete(this.residentFrames.keys().next().value);
+            this.residentFrames.set(resident,{key,surface});
+          }else{
+            if (this.playerFrames.size >= 64)
+              this.playerFrames.delete(this.playerFrames.keys().next().value);
+            this.playerFrames.set(key, surface);
+          }
         }
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(
@@ -599,6 +772,130 @@ export class Animator {
         surface=this.largeRigSurfaces.get(density);
       }
       const x=Math.round(actor.x-drawSize/2),y=Math.round(actor.y-drawSize/2),pixel=drawSize/surface.width;
+      // Ordinary exploration often has just a handful of visible undead.
+      // Their looped clips repeat even below the crowd threshold.
+      if(this.scenePass&&underLoad(this.crowdGame)&&!this.crowdGame.liveEditView&&
+         (nameKey==='ghost'||nameKey==='skeleton'||nameKey==='skeleton_unarmed')&&
+         actor.hp>0&&!explicitPose&&!actor.tactics&&!actor.combatRole&&!actor.frozen&&
+         !actor.flash&&!actor.hit&&!actor.attack&&!actor.ghostWindup&&!actor.jumpHeight&&
+         !actor.corpseCleanup&&!actor.ragdollPose&&!actor.rigOverride&&!actor.controlledBy&&
+         !actor.speechMouth&&!actor.field&&!actor.blocking&&!actor.itemArtItems&&
+         !actor.equipment?.cape&&!actor.lanternBearer&&!actor.appearance&&
+         ['idle','hunt','roam','wander'].includes(actor.state)){
+        const action=nameKey==='ghost'?(actor.moving?'walk':'idle'):playerAction(actor);
+        const clip=subject.data?.clips?.[action];
+        if(clip?.loop&&['walk','run','idle'].includes(action)){
+          const raw=playerFrame(nameKey==='ghost'?{...actor,animationAction:action}:actor,time,subject.data,action);
+          const frame=Math.floor((raw%clip.length+clip.length)%clip.length);
+          const key=JSON.stringify([nameKey,action,frame,facingIndex(actor.faceX,actor.faceY),
+            actor.skin,actor.kind,actor.equipment,Object.values(actor.equipment||{}).map(id=>ITEMS[id]?.artRevision||0),
+            halfSpan,density,outlineWidth(),humanoidArtStatus().revision]);
+          const cache=this.trailPoses??=new Map();
+          let image=cache.get(key);
+          if(!image||image.motion!==clip){
+            image=rigFrameSurface(halfSpan,detailed?4:density);
+            image.motion=clip;
+            subject.draw(image.getContext('2d'),{...actor,playerFrame:frame},time);
+            rememberRigFrame(cache,key,image,8*1024*1024);
+          }else this.poseHits++;
+          ctx.imageSmoothingEnabled=false;
+          ctx.drawImage(this.litFrame(image,lighting,drawSize),x,y,drawSize,drawSize);
+          return;
+        }
+      }
+      // Keep a bounded, unlit pose per ordinary enemy. World position, light,
+      // damage feedback and combat tells are still evaluated every draw.
+      const crowd=this.crowdIds?.has(actor.id)&&!torch&&!actor.rigOverride&&!actor.ragdollPose&&
+        !actor.isPlayer&&!actor.appearance&&!actor.itemArtItems&&!actor.speechMouth&&
+        !actor.flash&&!actor.hit&&!actor.attack&&!actor.frozen&&!actor.zombieWindup&&
+        !actor.windup&&!actor.charge&&!actor.jumpHeight&&!actor.corpseCleanup&&actor.hp>0&&
+        (!actor.animationAction||['idle','walk','run'].includes(actor.animationAction))&&
+        ['idle','hunt'].includes(actor.state)&&
+        (!actor.tactics||['idle','approach','pursue'].includes(actor.tactics.phase))&&
+        (!actor.speciesCombat||['idle','approach','pursue'].includes(actor.speciesCombat.phase));
+      let slot;
+      // Locomotion rigs with an explicit frame sampler can share an image
+      // across the entire crowd, including on frames slower than 1/12 s.
+      if(crowd&&!explicitPose&&!actor.tactics&&!actor.combatRole&&!actor.field&&!actor.blocking&&
+          !actor.lanternBearer&&!actor.swordChargeAim&&!actor.capeMotion&&!actor.scarfMotion&&
+          (subject.data?.skeleton||!actor.equipment||!Object.values(actor.equipment).some(Boolean))){
+        const skeleton=subject.data?.skeleton;
+        const cat=nameKey==='wolf'||['panther','white_lion','snow_leopard'].includes(nameKey);
+        const beast=beastMotions[nameKey]&&nameKey!=='boar';
+        const action=skeleton?playerAction(actor):cat?lionAction(actor):beast?(actor.moving?'run':'idle'):null;
+        const clip=subject.data?.clips?.[action];
+        if(clip?.loop&&['idle','walk','run'].includes(action)){
+          const raw=skeleton?playerFrame(actor,time,subject.data,action):cat?lionFrame(actor,time,subject.data):actor.moving?(actor.step||0)*8/13:time*clip.fps;
+          const stride=this.reduceGaits&&action==='idle'&&clip.length>=6?2:1;
+          const frame=Math.floor(((raw%clip.length+clip.length)%clip.length)/stride)*stride;
+          const key=[nameKey,actor.skin,actor.alpha,actor.wildAlphaWolf,actor.wildWolfPackSize,action,
+            skeleton&&JSON.stringify(actor.equipment),skeleton&&Object.values(actor.equipment||{}).map(id=>ITEMS[id]?.artRevision||0),
+            frame,facingIndex(actor.faceX,actor.faceY),density,outlineWidth(),humanoidArtStatus().revision].join('/');
+          const cache=this.sharedGaits??=new Map();
+          let image=cache.get(key);
+          if(!image||image.motion!==clip){
+            image=rigFrameSurface(halfSpan,density);
+            image.motion=clip;
+            subject.draw(image.getContext('2d'),{...actor,playerFrame:frame},time);
+            rememberRigFrame(cache,key,image,12*1024*1024);
+          }else this.poseHits=(this.poseHits||0)+1;
+          ctx.imageSmoothingEnabled=false;
+          ctx.drawImage(this.litFrame(image,lighting,drawSize),x,y,drawSize,drawSize);
+          return;
+        }
+      }
+      if(crowd){
+        const key=JSON.stringify([nameKey,actor.state,actor.moving,actor.animationAction,actor.tactics?.phase,
+          actor.speciesCombat?.phase,actor.equipment,actor.zombieVariant,actor.skin,actor.slimeVariant,
+          facingIndex(actor.faceX,actor.faceY),surface.width,outlineWidth()]);
+        slot=this.crowdPoses.get(actor.id);
+        if(slot?.key===key&&slot.model===subject.data&&time>=slot.time&&time-slot.time<1/12){
+          const alpha=ctx.globalAlpha;
+          if(nameKey==='slime')ctx.globalAlpha*=.74;
+          ctx.imageSmoothingEnabled=false;
+          ctx.drawImage(this.litFrame(slot.canvas,lighting,drawSize),x,y,drawSize,drawSize);
+          ctx.globalAlpha=alpha;
+          this.poseHits=(this.poseHits||0)+1;
+          return;
+        }
+        if(slot){
+          this.crowdPoses.delete(actor.id);
+          this.crowdPixels-=slot.canvas.width**2;
+        }
+        const width=surface.width;
+        while(this.crowdPixels+width**2>16*1024*1024&&this.crowdPoses.size){
+          const id=this.crowdPoses.keys().next().value;
+          this.crowdPixels-=this.crowdPoses.get(id).canvas.width**2;
+          this.crowdPoses.delete(id);
+        }
+        const canvas=slot?.canvas||document.createElement('canvas');
+        if(canvas.width!==width||canvas.height!==width)canvas.width=canvas.height=width;
+        this.crowdPoses.set(actor.id,{canvas,key,time,model:subject.data});
+        this.crowdPixels+=width**2;
+        surface=canvas;
+      }else if(this.crowdPoses?.has(actor.id)){
+        this.crowdPixels-=this.crowdPoses.get(actor.id).canvas.width**2;
+        this.crowdPoses.delete(actor.id);
+      }
+      const reusable=this.scenePass&&detailed&&subject.draw===drawPlayer&&!torch&&!actor.rigOverride&&!actor.ragdollPose;
+      // A second player or a different humanoid may be drawn between the
+      // shadow, reflection and lit pass. Keep two independent unlit poses.
+      let poses=!crowd&&reusable&&actor.id!=null?this.scenePoses:null;
+      if(poses&&!poses.has(actor.id)&&poses.size>=2)poses=null;
+      const prev=poses?poses.get(actor.id):this.localPose;
+      if(poses){
+        const i=prev?.index??poses.size;
+        const canvas=this.sceneSurfaces[i]??=document.createElement('canvas');
+        if(canvas.width!==surface.width||canvas.height!==surface.height)canvas.width=canvas.height=surface.width;
+        surface=canvas;
+      }
+      if(reusable&&prev?.surface===surface&&prev.nameKey===nameKey&&prev.time===time&&prev.size===size&&sameLocalPose(prev.actor,actor)){
+        this.poseHits++;
+        ctx.imageSmoothingEnabled=false;
+        ctx.drawImage(this.litFrame(surface,lighting,drawSize),x,y,drawSize,drawSize);
+        return;
+      }
+      if(detailed&&!poses)this.localPose=null;
       const c = surface.getContext("2d");
       c.clearRect(0, 0, surface.width, surface.height);
       c.save();
@@ -631,6 +928,8 @@ export class Animator {
       // legacy charge/recovery heuristic; explicit stateAge also remains usable.
       rigSubject(nameKey).draw(c, (actor.tactics||NIGHT_KINDS.includes(nameKey)||nameKey==='dreadmane_lion') ? actor : { ...actor, motionDuration }, time,undefined,actor.ragdollPose);
       c.restore();
+      if(poses)poses.set(actor.id,{actor,surface,nameKey,time,size,index:prev?.index??poses.size});
+      else if(reusable)this.localPose={actor,surface,nameKey,time,size};
       ctx.imageSmoothingEnabled = false;
       if(collectTorch)torches.forEach(collectTorch);
       else drawTorchLayer(ctx,torches,actor,time,size,true);

@@ -5,7 +5,8 @@ import {wildHash,wildLandsGround,wildLandsSurface,wildLandsSurfaceAt} from './wi
 import {wildSandTone} from './wild-sand-art.mjs';
 import {hogwartsCampusWalkAt,hogwartsExteriorBlocked,wildLandsTop} from './wild-north-geography.mjs';
 
-import {worldGrid,terrainSize as cellSize,collisionSize,gridId} from './live-world-grid.mjs';
+import {worldGrid,terrainSize as cellSize,collisionSize,gridId,invalidateRailTiles,railTileSize} from './live-world-grid.mjs';
+import {railwayBridgeState} from './railway-bridge-support.mjs';
 const chunkSize=512;
 const atlasTiles=new WeakMap();
 const collisionTiles=new WeakMap();
@@ -142,9 +143,11 @@ export function paintTerrainPoint(game,point,brush){
 }
 
 function writeTerrain(train,cell,brush){
- const {chunks,surfaces}=worldGrid(train.design,true);
+ const grid=worldGrid(train.design,true),{chunks,surfaces}=grid;
+ const previous=surfaces.get(cell.id);
  if(coastal(brush))surfaces.set(cell.id,brush==='shore'?'grass':brush);
  else surfaces.delete(cell.id);
+ if(previous!==surfaces.get(cell.id))invalidateRailTiles(grid,cell);
  invalidateAtlas(chunks,cell);
  const key=chunkKey(cell.x,cell.y);
  if(brush===null){
@@ -226,8 +229,8 @@ export function drawLiveTerrain(ctx,game,bounds){
 
 // One 128px transparent texture per edited 512-unit chunk. Unchanged chunks
 // cost one blit, with no terrain queries. Deleted chunks release their cache.
-export function drawAtlasTerrain(ctx,game,camera,w,h){
- const design=wildSurface(game)?.design,chunks=worldGrid(design)?.chunks;
+export function drawAtlasTerrain(ctx,game,camera,w,h,drawRails){
+ const design=wildSurface(game)?.design,grid=worldGrid(design),chunks=grid?.chunks;
  if(!chunks?.size)return;
  const z=camera.zoom,left=w/2-camera.x*z,top=h/2-camera.y*z;
  for(const [key,chunk] of chunks){
@@ -253,5 +256,18 @@ export function drawAtlasTerrain(ctx,game,camera,w,h){
   }
   tile.dirty.clear();
   ctx.drawImage(tile.canvas,a,b,span,span);
+  if(!drawRails)continue;
+  // Keep a small transparent overlay with this atlas chunk. A full-world view
+  // must not cycle through the gameplay rail cache every frame.
+  const right=x+chunkSize-1,bottom=y+chunkSize-1;
+  let version=railwayBridgeState(design).revision;
+  for(let j=Math.floor(y/railTileSize);j<=Math.floor(bottom/railTileSize);j++)
+   for(let i=Math.floor(x/railTileSize);i<=Math.floor(right/railTileSize);i++)
+    version+=grid.railTiles.get(i+':'+j)||0;
+  if(tile.railVersion!==version){
+   tile.rails=drawRails(game.trainTest,{left:x,top:y,right,bottom},tile.canvas.width);
+   tile.railVersion=version;
+  }
+  if(tile.rails)ctx.drawImage(tile.rails,a,b,span,span);
  }
 }

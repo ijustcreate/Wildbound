@@ -1,11 +1,13 @@
+import {beats,beatTime,plantGroup} from './pixel-beats.mjs';
 // Shared world-space breeze: grass and tree crowns feel the same passing gust.
 export function vegetationWind(x,y,time=0,strength=1){
- const t=Math.floor(time*12)/12,front=t*1.2-x*.007-y*.003;
- return (Math.sin(front)*(.65+.25*Math.sin(t*.37+y*.002))+.12*Math.sin(front*1.7+.8))*strength;
+ const t=beatTime(time,beats.grass),front=t*1.2-x*.007-y*.003;
+ const gust=Math.max(0,Math.min(1,.7+.7*Math.sin(front*.42+.6)));
+ return gust*(Math.sin(front)*(.65+.25*Math.sin(t*.37+y*.002))+.12*Math.sin(front*1.7+.8))*strength;
 }
 export const vegetationWindGLSL=`float vegetationWind(vec2 p,float time,float strength){
- float t=floor(time*12.)/12.,f=t*1.2-p.x*.007-p.y*.003;
- return (sin(f)*(.65+.25*sin(t*.37+p.y*.002))+.12*sin(f*1.7+.8))*strength;
+ float t=floor(time*${beats.grass}.+.0001)/${beats.grass}.,f=t*1.2-p.x*.007-p.y*.003;
+ return clamp(.7+.7*sin(f*.42+.6),0.,1.)*(sin(f)*(.65+.25*sin(t*.37+p.y*.002))+.12*sin(f*1.7+.8))*strength;
 }`;
 export function vegetationWindStrength(g={}){
  const w=g.weather;if(!w||!['monsoon','thunderstorm','sandstorm','blizzard'].includes(w.type))return 1;
@@ -18,8 +20,8 @@ export function vegetationWindStrength(g={}){
 // Broad leaf fans turn at slightly different times in the same passing gust.
 // Two-pixel steps match the crown artwork, rather than warping the whole tree.
 export function leafClusterMotion(x,y,time,index,strength=1){
- const t=Math.floor(time*12)/12,phase=index*1.73+x*.013+y*.007;
- const breeze=vegetationWind(x,y,time,strength),flutter=Math.sin(t*3.1+phase);
+ const t=beatTime(time,beats.branch,plantGroup(x,y)),phase=index*1.73+x*.013+y*.007;
+ const breeze=vegetationWind(x,y,t-1/6,strength),flutter=Math.sin(t*3.1+phase);
  const amplitude=Math.min(3.5,Math.max(1,strength));
  return {x:Math.round((breeze*1.5+flutter*.85*amplitude)/2)*2,
   y:Math.round((Math.sin(t*2.2+phase)*.9*amplitude+breeze*.35)/2)*2};

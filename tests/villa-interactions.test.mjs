@@ -58,7 +58,7 @@ test('Wild Lands chest UI, vehicle impacts and melee share one remaining loot li
   if(take)worldChestFor(g,p.ui.worldChest).loot.pop();
   assert.ok(damageStructureVehicle(g,{...p,faceX:0},100,40));
   assert.ok(!damageSupplyChestMelee(g,p,100,40));
-  assert.deepEqual(drops,take?[]:[['potion',2]]);assert.ok(!interactWildLandsSite(g,p));
+  assert.deepEqual(drops,take?[['potion',2]]:[['potion',2],['maple_pin',1]]);assert.ok(!interactWildLandsSite(g,p));
  }
  const {g,p,drops}=fixture('plant');g.supplyChests=[{x:p.x,y:p.y,potions:3}];
  assert.ok(damageSupplyChestMelee(g,p,50,40));

@@ -67,6 +67,13 @@ export function drawTrackBridgeDeck(c,d,q,z){
   bridgePoint(q,side,10,lift),bridgePoint(q,-side,10,lift)],COLORS.deck);
  const a=bridgePoint(q,-side,0,lift),b=bridgePoint(q,side,0,lift);
  c.strokeStyle=COLORS.railBed;c.lineWidth=5;c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();
+ // Continuous outer timbers leave the sleepers and both steel rails clear.
+ for(const sign of [-1,1]){
+  const edge=(offset,along)=>bridgePoint(q,sign*(side-offset),along,lift);
+  for(const [outer,inner,color] of [[0,9,COLORS.edgeShadow],[2,7,COLORS.edgeLight]]){
+   face(c,[edge(outer,-9),edge(inner,-9),edge(inner,9),edge(outer,9)],color);
+  }
+ }
 }
 
 const waterPixel=(d,x,y)=>railwaySurface(d,x,y)!=='grass';

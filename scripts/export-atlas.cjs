@@ -2,14 +2,18 @@ const { app, BrowserWindow } = require("electron"),
   fs = require("fs"),
   path = require("path");
 const root = path.resolve(__dirname, ".."),
-  out = path.join(root, "dist", "Atlas");
+  out = path.join(root, "dist", "Atlas"),
+  destination = process.argv.includes("--fresh-review")
+    ? fs.mkdtempSync(path.join(root, "dist", "Atlas-review-"))
+    : out;
 app.setPath(
   "userData",
   fs.mkdtempSync(path.join(require("os").tmpdir(), "atlas-")),
 );
 app.commandLine.appendSwitch("mute-audio");
-async function prepare() {
+async function prepare(rendererPath) {
   await wildboundBoot.ready;
+  if (wildboundBoot.error) throw new Error(wildboundBoot.error);
   window.requestAnimationFrame = () => 0;
   const mod = (name) => import("./src/" + name + ".mjs");
   const [{ Game }, { Renderer }, { enterWildLands }, { switchWildLandsLayer }] =
@@ -17,7 +21,7 @@ async function prepare() {
       ["core", "render", "wild-lands", "wild-lands-world"].map(mod),
     );
   const assets = wildboundPolishTest.assets;
-  const courtRenderer = await import("./dist/Atlas/court-renderer.mjs");
+  const courtRenderer = await import(rendererPath);
   window.sheet = async (job) => {
     const g = new Game(() => 0.456);
     g.environment = job.env || "forest";
@@ -55,6 +59,7 @@ async function prepare() {
         noticeUntil: 0,
         activeTwilightReality: !!job.twilight,
         wildLandsOverview: false,
+        atlasCapture: true,
         time: 20,
       });
     }
@@ -137,7 +142,7 @@ app
       "utf8",
     );
     fs.mkdirSync(out, { recursive: true });
-    const modulePath = path.join(out, "court-renderer.mjs");
+    const modulePath = path.join(destination, "court-renderer-" + process.pid + ".mjs");
     fs.writeFileSync(
       modulePath,
       source
@@ -149,16 +154,35 @@ app
         ),
     );
     const run = (s) => win.webContents.executeJavaScript(s);
-    await run("(" + prepare + ")()");
-    fs.unlinkSync(modulePath);
+    try {
+      await run("(" + prepare + ")(" + JSON.stringify(require("node:url").pathToFileURL(modulePath).href) + ")");
+    } finally {
+      fs.unlinkSync(modulePath);
+    }
     for (const job of require("./atlas-maps.json").filter(
       (j) =>
         process.argv.slice(2).includes(j.id) ||
         (process.argv.includes("extra") && !["wild", "void"].includes(j.id)),
     )) {
-      const dir = path.join(out, "raw", job.id);
+      console.log("Atlas destination", destination);
+      const dir = path.join(destination, "raw", job.id);
       fs.mkdirSync(dir, { recursive: true });
       console.log(job.id, await run("sheet(" + JSON.stringify(job) + ")"));
+      if(job.id==="wild"&&process.argv.includes("--fresh-review")){
+        // Prime the sea and waterfall shaders before capturing the first tile.
+        await run("snap(18320,9200,720,432).length");
+        await run("snap(18200,9300,720,432).length");
+      }
+      if (job.id === "wild" && process.argv.includes("--findings")) {
+        const checks = require("../atlas/review/data.js").filter(i=>!i.room);
+        const ids = process.argv.filter(a=>/^WL-\d+$/.test(a));
+        for (const {id,x,y} of checks) {
+          if (ids.length && !ids.includes(id)) continue;
+          const image = await run(`snap(${x-360},${y-216},720,432)`);
+          fs.writeFileSync(path.join(dir,id+".png"),Buffer.from(image,"base64"));
+        }
+        continue;
+      }
       for (let y = 0; y < job.h; y += 2048)
         for (let x = 0; x < job.w; x += 2048) {
           const file = path.join(dir, x + "-" + y + ".png");

@@ -1,5 +1,6 @@
 import {yardPads} from './maple-yard-layout.mjs';
-import {X,Y,unit,cottages,lots,play,inCottage,onCourtBridge} from './maple-court.mjs';
+import {X,Y,unit,cottages,lots,play,inCottage,onCourtBridge,courtWater} from './maple-court.mjs';
+import {WILD_HOMESTEAD} from './overlook-maze-layout.mjs';
 import {contains} from './maple-court-lots.mjs';
 
 // Each segment ends at its last pair. Earlier pairs are Bezier controls.
@@ -60,6 +61,17 @@ const paving=[...drives.map(line=>strokeTest(line,5,false)),
  ...walks.map(({line,width})=>strokeTest(line,width/2,false)),
  ...trails.map(line=>strokeTest(line,2.57))];
 export const streetAt=(u,v)=>streets.some(hit=>hit(u,v));
+// The villa redraws its own meadow and buildings inside this clip.
+export const villaGround={x:WILD_HOMESTEAD.x-480,y:WILD_HOMESTEAD.y-656,w:960,h:1328};
+export function courtMeadowAt(x,y){
+ if(contains(villaGround,x,y))return false;
+ // Keep roots and their short projections clear of thresholds and deck edges.
+ for(const b of cottages){
+  if(x>=b.left-10&&x<=b.right+10&&y>=b.top-10&&y<=b.front+10)return false;
+  if(b.porch&&contains(b.porch,x,y,10))return false;
+ }
+ return courtWater(x,y)==='grass'&&courtMaterial(x,y)==='grass';
+}
 export function courtMaterial(x,y){
  if(onCourtBridge(x,y))return 'wood';
  for(const b of cottages){

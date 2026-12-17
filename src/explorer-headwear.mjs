@@ -32,6 +32,7 @@ function tile(id,v,inside,swing,unlined){
  const hood=id.endsWith('_hood'),side=[0,.72,1,.72,0][v],front=[1,.7,0,-.7,-1][v];
  const center=-Math.round(side*12),rear=v>2;
  if(hood){
+  const reedwatch=id.startsWith('reedwatch_');
   const long=id==='warlock_hood'||id==='rasputin_hood';
   if(inside){
    shape(1,-12,5,-14,-6,-8,-14,9,-14,14,-5,12,5,6,10,0,11,-7,9);
@@ -43,12 +44,16 @@ function tile(id,v,inside,swing,unlined){
     if(y<-18+ridge*.36)continue;
     if(Math.abs(x)>width||y>10.8-.036*(x+2*side)**2)continue;
     // Follow the brow, clear the eyes, then turn inward at the jaw.
-    const brow=Math.max(0,-y-2),jaw=Math.max(0,y-2);
-    const lip=Math.abs(x+[0,6,10,0,0][v])-(v===0?11.6:12.1)
+    const offset=Math.abs(x+[0,6,10,0,0][v]);
+    // Deepen the fabric at the forehead, easing back out near the eyes.
+    const drop=reedwatch?Math.max(0,4-offset*.28):0;
+    const brow=Math.max(0,-y-2+drop),jaw=Math.max(0,y-2);
+    const lip=offset-(v===0?11.6:12.1)
       +brow*(.48+.056*brow)+jaw*jaw*.14;
     if(!rear&&lip<0)continue;
     let k=x>9||y>5?1:x>4||y>2?2:y<-14||x<-10?3:2;
-    if(!rear&&lip<2.2)k=lip<.85?0:4;
+    if(reedwatch&&!rear&&y<-2&&lip<3.5)k=lip<1?0:lip<2?1:3;
+    else if(!rear&&lip<2.2)k=lip<.85?0:4;
     else if(y<-12&&x<-3)k=4;
     if(y===Math.floor(5-Math.abs(x)*.32)&& (rear||lip>3))k=3;
     put(x,y,k);

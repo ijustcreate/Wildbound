@@ -55,7 +55,7 @@
 - Correct bowstring release, wand-tip aiming, rifle recoil timing, and airborne equipment animation clocks.
 - Fix diagonal ear placement and directional hair occlusion, side locks, curls, and mohawk silhouettes.
 - Preserve earlier sheets and export generation 4: 684 contact sheets, 684 native sheets, 19 variants, all 36 clips, and a written animation critique.
-- Include the current shared game changes as requested. Detailed verification and remaining issues are in RELEASE_REPORT_1.0.31.md.
+- Include the current shared game changes as requested. Detailed verification and remaining issues are in [RELEASE_REPORT_1.0.31.md](docs/releases/RELEASE_REPORT_1.0.31.md).
 
 ## 1.0.30 - Skill scrolls and aiming updates
 
@@ -353,7 +353,7 @@
 - Added unified searchable storage, marked/category transfers, protected item types, three loadouts, guest permissions and recovery storage; repaired capacity handling beyond 24 slots.
 - Added fixed-step simulation, bounded rig caches, spatial scenery queries, cached terrain, lower-resolution soft fog, fewer UI allocations and asynchronous queued saves with backup recovery.
 - Removed unreachable inventory/animation code and the obsolete instant-potion purchase path. Isolated developer smoke tools. Updated launch/version documentation.
-- See RELEASE_REPORT_0.9.0.md for all 91 review items and measured validation.
+- See [RELEASE_REPORT_0.9.0.md](docs/releases/RELEASE_REPORT_0.9.0.md) for all 91 review items and measured validation.
 
 
 # 0.8.11 — Selectable music

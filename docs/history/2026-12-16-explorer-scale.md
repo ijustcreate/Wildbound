@@ -47,3 +47,6 @@ A sleeve on the backswing could sort behind both legs, so moving the cape behind
 
 ## Hair motion
 A curved strand path carries the ends of long styles and plaits behind the runner. Preserve roots and cross sections, use movement history to settle, and cache by phase and strength. Checked six profiles over 12 run frames, eight styles in eight views and ten styles for loop continuity, finite coordinates and fixed ties. Supersedes web 63 and desktop 64.
+
+## Ragdoll hair in the comparison
+Hair baked into the skull stayed rigid when inverted. Split ten styles at the scalp and pin damped strands with world gravity to the head. Project against the head, torso, arms and floor and retain state in frame history. Long hair remains tucked into hoods. Private comparison 827ad7ff9112a20eafe8302b19ceecd1ba8655f9 deployed successfully. Muted Electron from the same cached version (installed executable stalled) checked 48 angle poses, 60 grab and arm cases, stepping and 432 wardrobe cases per mode. Depth and contacts use approximate volumes, so extreme overlaps can still clip. Desktop 66 and web 65 unchanged. Shared source edits uncommitted on 42689d83.

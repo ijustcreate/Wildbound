@@ -121,16 +121,28 @@ function paintTrail(c,trail,high){
   c.beginPath();c.arc(x,y-z,r,0,Math.PI*2);c.fillStyle=trailTop(z,high);c.fill();
  }
  const center=trail.map(([x,y,z])=>[x,y-z]);
- c.save();c.lineCap='round';c.lineJoin='round';
+ // The upper layer's round landing covers the incoming tread. Continue the
+ // stones over that landing along the projected slope of the lower trail.
+ if(trail===upperAscent){
+  const [x,y,z,r]=trail[0],[ax,ay,az]=lowerAscent.at(-2);
+  const t=(r+4)/Math.hypot(ax-x,ay-az-y+z);
+  center.unshift([x+(ax-x)*t,y-z+(ay-az-y+z)*t]);
+ }
+ c.save();c.lineCap=trail===upperAscent?'butt':'round';c.lineJoin='round';
  line(c,center,high?68:59,high?'#877258':'#84664f');
+ c.lineCap='round';
  line(c,center,high?53:44,high?'#ad9073':'#ad8966');
  const frostStart=trail.findIndex(point=>point[2]>=399);
  if(frostStart>=0&&frostStart<trail.length-1){
-  const frozenTread=center.slice(frostStart);
+  const frozenTread=center.slice(frostStart+center.length-trail.length);
   line(c,frozenTread,64,'#7c8886');
   line(c,frozenTread,50,'#adb5a9');
  }
  c.restore();
+ if(trail===upperAscent){
+  const [x,y]=center[0],end=trail[0];
+  trailTexture(c,[x,y+end[2],end[2],end[3]],end,high);
+ }
  for(let i=1;i<trail.length;i++)trailTexture(c,trail[i-1],trail[i],high);
  paintMountainTrailVerges(c,trail,high);
 }
@@ -138,7 +150,9 @@ function mountainFoot(c){
  const center=[17040,7000];
  for(const [i,a]of MOUNTAIN_OUTLINE.entries()){
   const b=MOUNTAIN_OUTLINE[(i+1)%MOUNTAIN_OUTLINE.length];
-  if(i<6||i>13)continue;
+  // The east cliff meets open water directly. Greywake's beach begins
+  // on the next face and already supplies the shoreline at that corner.
+  if(i<9||i>13)continue;
   const outside=([x,y],n)=>[x+(x-center[0])*n,y+(y-center[1])*n];
   fill(c,[a,b,outside(b,.036),outside(a,.048)],'#465650');
   fill(c,[outside(a,.033),outside(b,.036),outside(b,.068),outside(a,.064)],'#686e5c');
@@ -169,6 +183,31 @@ function paintDescentMarks(c,upper){
   }
  }
 }
+function slopeBoulder(c,x,y,w){
+ const form=grain(x+13,y-31),lean=grain(y,x)-.5;
+ const split=grain(x-37,y+21)>.5;
+ const h=w*(.34+form*.38+(split ? .14 : 0)),dx=lean*w*.34;
+ const left=[x-w*.45,y-8],ridge=[x-w*.31+dx,y-h*.83];
+ const peak=[x+w*.14+dx,y-h],right=[x+w*.47,y-h*.48];
+ const joint=[x+w*lean*.6,y-h*.21],base=[x+w*.1,y+11];
+ const crown=split?[ridge,[x+dx-4,y-h*.76],[x+dx+1,y-h*.91],peak]:[ridge,peak];
+ fill(c,[left,...crown,right,[x+w*.52,y+4],base],'#2e3d39');
+ fill(c,[left,...crown,[right[0]-7,right[1]],joint],form>.55?'#728074':'#64766a');
+ fill(c,[left,joint,base,[x-w*.34,y+3]],'#43564f');
+ line(c,[[ridge[0]+3,ridge[1]+4],split?[x+dx-5,y-h*.66]:[peak[0]-4,peak[1]+4]],3,'#899381');
+ if(form>.45||split)line(c,[[peak[0]-7,peak[1]+1],[x+dx-4,y-h*.63],[x+dx+1,y-h*.53],joint],2,'#3c4c47');
+ if(!split&&lean>.25){
+  // A lower slab breaks away across the shaded face.
+  fill(c,[[x-12,y-5],[x+8,y-15],[x+25,y-8],[x+31,y+7],[x+5,y+14],[x-14,y+9]],'#35433f');
+  fill(c,[[x-12,y-5],[x+8,y-15],[x+25,y-8],[x+9,y+1]],'#788372');
+  line(c,[[x-7,y-5],[x+8,y-12]],2,'#a09d83');
+ }
+ if(lean<0){
+  const u=x-w*.38;
+  fill(c,[[u-9,y+2],[u-3,y-8],[u+9,y-5],[u+12,y+5],[u,y+7]],'#35433f');
+  fill(c,[[u-9,y+2],[u-3,y-8],[u+9,y-5],[u+2,y]],'#647164');
+ }
+}
 function mountainBase(c){
  mountainFoot(c);
  fill(c,MOUNTAIN_OUTLINE,'#4a5a4e');
@@ -193,9 +232,7 @@ function mountainBase(c){
  for(let y=MOUNTAIN_BOUNDS.top;y<MOUNTAIN_BOUNDS.bottom;y+=96)for(let x=MOUNTAIN_BOUNDS.left;x<MOUNTAIN_BOUNDS.right;x+=112){
   const n=grain(x,y),px=x+Math.floor(n*23)*4,py=y+Math.floor(grain(x-11,y)*17)*4,w=22+Math.floor(n*17)*4;
   if(n<.72)continue;
-  fill(c,[[px-w*.45,py-12],[px-w*.31,py-w*.51],[px+w*.2,py-w*.6],[px+w*.51,py-w*.36],[px+w*.55,py+5],[px+w*.1,py+15]],'#2e3d39');
-  fill(c,[[px-w*.45,py-12],[px-w*.31,py-w*.51],[px+w*.2,py-w*.6],[px+w*.39,py-w*.36],[px-7,py-5]],'#708072');
-  line(c,[[px-w*.24,py-w*.41],[px+w*.12,py-w*.5],[px+w*.26,py-w*.37]],4,'#82907c');
+  slopeBoulder(c,px,py,w);
  }
  paintMountainSlopeDetails(c);
  c.restore();
@@ -394,6 +431,17 @@ export function drawWildMountain(c,bounds,time,t,deferUpper=false){
   paintDescentMarks(c,false);
  }
  drawGreywakeShore(c,bounds);
+ // The sand layer covers the lower switchback. Carry its paved tread
+ // across the beach, underneath the lip of the cave threshold.
+ if(visible(bounds,{left:16340,top:7900,right:16740,bottom:8290})){
+  const approach=MOUNTAIN_CAVE_TRAIL.slice(3);
+  c.save();c.beginPath();c.rect(16340,8035,400,255);c.clip();
+  c.lineJoin='round';c.lineCap='round';
+  line(c,trailCenters(approach),59,'#84664f');
+  line(c,trailCenters(approach),44,'#ad8966');
+  for(let i=1;i<approach.length;i++)trailTexture(c,approach[i-1],approach[i],false);
+  c.restore();
+ }
  if(!deferUpper)drawWildMountainUpper(c,bounds,time,t,MOUNTAIN_UPPER_HEIGHT,false);
  if(visible(bounds,{left:HOLLOW_GATE.x-156,top:HOLLOW_GATE.y-185,right:HOLLOW_GATE.x+156,bottom:HOLLOW_GATE.y+73})){
   paintMouth(c,HOLLOW_GATE);for(const p of gateLamps)lamp(c,p,time);

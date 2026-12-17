@@ -640,6 +640,27 @@ export function drawOldWellRoom(c, g, p, animator = null, view=WELL_VIEW) {
   if(s.decorations)drawDungeonDecor(c,[...s.decorations,...s.candles.map(p=>({...p,role:'light'}))],g.time||0);
   else for (const r of s.rooms) {
     const x = r.x * 16 + 12, y = r.y * 16 + 8;
+    if (r.name === 'BURIED VAULT') {
+      // The vault's north-west edge is an open corridor. Grow crystals only
+      // from the exposed stone lip, keeping the chest approach clear.
+      for(let tx=r.x;tx<r.x+r.w;tx++){
+        if(openAt(tx,r.y-1)||!openAt(tx,r.y))continue;
+        const base=tx*size+size/2,foot=r.y*size+6+tx%3;
+        rect(c,base-7,foot-2,14,4,'#29262c');
+        for(const dx of tx%2?[-4,3,0]:[-3,0]){
+          const h=dx===0?11+tx%3*3:dx<0?7:9;
+          for(let i=0;i<h;i++){
+            const u=base+dx+Math.round(i*dx/13),v=foot-i;
+            const width=i>=h-2?1:2;
+            rect(c,u-width,v,width*2+1,1,'#273b44');
+            rect(c,u-width+1,v,width*2-1,1,i<h/3?'#426471':'#588c9a');
+            if(i>h/2)rect(c,u-width+1,v,1,1,'#b7e4d7');
+          }
+        }
+        rect(c,base-6,foot,5,2,'#514745');rect(c,base+2,foot-1,4,2,'#675851');
+      }
+      continue;
+    }
     for (let n = 0; n < 5; n++) {
       rect(c, x + n * 21, y, 2, 9 + n % 3 * 4, '#756047');
       rect(c, x + n * 21 - 3, y + 8, 4, 2, '#9a7b50');
@@ -647,9 +668,6 @@ export function drawOldWellRoom(c, g, p, animator = null, view=WELL_VIEW) {
     if (r.name === 'SILK HOLLOW') {
       c.strokeStyle = '#858a91'; c.lineWidth = 1;
       for (let n = 0; n < 5; n++) {c.beginPath(); c.moveTo(x, y); c.lineTo(x + n * 7, y + 32 - n * 5); c.stroke();}
-    }
-    if (r.name === 'BURIED VAULT') for (let n = 0; n < 4; n++) {
-      rect(c, x + n * 25, y + 7, 3, 12, '#628d95'); rect(c, x + n * 25, y + 7, 1, 7, '#b7e4d7');
     }
   }
   shaft(c, s.exit, g.time || 0);

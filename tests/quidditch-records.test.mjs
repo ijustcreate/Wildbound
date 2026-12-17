@@ -16,7 +16,10 @@ test('pitch records track unique match starts, finishes, player events and fligh
  addQuidditchFlight(player,18.5);addQuidditchFlight(player,11.5);
  recordQuidditchEvent(game,match,{type:'finish'});recordQuidditchEvent(game,match,{type:'finish'});
  assert.deepEqual(player.quidditchRecord,{gamesWon:1,gamesLost:0,gamesStarted:1,gamesCompleted:1,snitchesCaught:1,
-  bludgerHits:1,goals:1,snitchesStolen:1,distanceFlown:30,lastStartedRound:'3:1',lastFinishedRound:'3:1'});
+  bludgerHits:1,goals:1,snitchesStolen:1,matchDistance:30,distanceFlown:30,lastStartedRound:'3:1',lastFinishedRound:'3:1'});
+ addQuidditchFlight(player,12,false);
+ assert.equal(player.quidditchRecord.distanceFlown,42);
+ assert.equal(player.quidditchRecord.matchDistance,30);
  assert.equal(opponent.quidditchRecord.gamesLost,1);
 });
 

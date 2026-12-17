@@ -62,7 +62,42 @@ export function drawZombieSkull(c,points,d,actor){
  c.restore();
 }
 
+// Small pixel clusters attached to the projected joints. Compile horizontal
+// runs once so crowds don't walk transparent pixels every frame.
+const metal={k:'#24242e',s:'#503736',b:'#8c5938',g:'#c38743',h:'#ffda7c',t:'#478980',a:'#94ffdd',d:'#2f424b'};
+function motif(rows,palette){
+ const runs=[];
+ rows.forEach((row,y)=>{
+  for(let i=0,j;i<row.length;i=j){
+   for(j=i+1;row[j]===row[i];j++);
+   if(palette[row[i]])runs.push([i,y,j-i,palette[row[i]]]);
+  }
+ });
+ return (c,x,y)=>{for(const [u,v,w,color] of runs)pixel(c,x+u,y+v,w,1,color);};
+}
+const bell=motif([
+ '.....kkkk.....',
+ '.....khgk.....',
+ '...kkgkbkkk...',
+ '..khhgkggbbk..',
+ '..khgggkgbbk..',
+ '..kgggkgbbsk..',
+ '.kghggkbbttsk.',
+ '.kgggbbkbtssk.',
+ 'khhhgggkgggbbk',
+ 'kbbssssskssssk',
+],metal);
+const pauldron=motif(['..kkkk..','.kghgbk.','khgtggbk','kgtdtdsk','ksbdtbsk','.kgggbk.','..kkkk..'],metal);
+const scarf=motif(['..kkkkkkkk..','kkrroooorrkk','kroorrbbrrbk','.kbbrroobbk.','...kkbbkk...'],
+ {k:'#422734',r:'#c3382b',b:'#822335',o:'#ff7942'});
 export function drawZombieFace(c,p,d,actor,time,visible=()=>true){
+ const boss=actor.zombieVariant==='gravebell',runner=actor.zombieVariant==='runner';
+ if(boss)bell(c,p.head.x-7,p.head.y-12);
+ if(runner){
+  pixel(c,p.head.x-3,p.head.y-7,5,1,'#4e4138');
+  pixel(c,p.head.x-2,p.head.y-6,2,2,'#73423c');
+  pixel(c,p.head.x-1,p.head.y-5,2,1,'#e1c89b');
+ }
  if(d>=3&&d<=5)return;
  const {head}=p,profile=d===2||d===6,turn=d===0?0:d<4?-1:1,dead=actor.hp<=0;
  const {light,shade,bruise}=zombieTones(actor);
@@ -75,7 +110,7 @@ export function drawZombieFace(c,p,d,actor,time,visible=()=>true){
   const x=eye.x-(far?1:1.5);
   pixel(c,x,y,width,2,socket);
   pixel(c,x,y+2,width-1,1,far?shade:bruise);
-  pixel(c,x+(turn>0||!turn?1:0),y+1,1,1,dead?'#68775e':'#e0d587');
+  pixel(c,x+(turn>=0?1:0),y+1,boss?2:1,1,dead?'#68775e':boss?'#8effec':runner?'#ff9728':'#f1ec8b');
  }
  if(visible('nose')){
   const x=p.nose.x,y=head.y+.1;
@@ -98,13 +133,47 @@ export function drawZombieFace(c,p,d,actor,time,visible=()=>true){
   pixel(c,x+1,y,1,1,tooth);
  }
 }
-export function drawZombieClaws(c,hand,d){
+export function drawZombieClaws(c,hand,d,actor){
  const turn=d===2?-1:d===6?1:0;
- for(let n=0;n<3;n++)pixel(c,hand.x-2+n*2+turn,hand.y+1+n%2,1,3,'#d4c8a6');
+ if(actor?.zombieVariant==='gravebell'){
+  pixel(c,hand.x-3,hand.y-3,6,4,metal.k);pixel(c,hand.x-3,hand.y-2,6,2,metal.g);
+  pixel(c,hand.x-2,hand.y-2,2,1,metal.h);
+ }
+ for(let n=0;n<3;n++){
+  const x=hand.x-2+n*2+turn,y=hand.y+1+n%2;
+  pixel(c,x,y,1,3,'#453939');pixel(c,x,y,1,2,'#e2d6ad');
+ }
 }
-export function drawZombieRags(c,p,d){
+export function drawZombieRags(c,p,d,actor){
  const x=p.chest.x,y=p.chest.y,back=d>=3&&d<=5;
- pixel(c,x-3,y+2,3,3,'#83917b');pixel(c,x-2,y+3,2,2,'#586856');pixel(c,x+3,y+4,2,5,'#302e3e');
- pixel(c,p.pelvis.x-4,p.pelvis.y+2,2,4,'#74785c');pixel(c,p.pelvis.x+2,p.pelvis.y+1,3,2,'#47423d');
+ const side=d===2||d===6,turn=d>4?1:-1;
+ const hem=p.pelvis;
+ pixel(c,hem.x-3,hem.y,3,5,'#383341');pixel(c,hem.x-3,hem.y,2,4,'#605568');
+ pixel(c,hem.x+1,hem.y+1,2,2,'#494656');
+ if(actor?.zombieVariant==='gravebell'){
+  for(const pt of [p.shoulderL,p.shoulderR])pauldron(c,pt.x-4,pt.y-3);
+  for(let i=0;i<4;i++){
+   pixel(c,x-4+i,y+i,2,2,metal.b);pixel(c,x+3-i,y+i,2,2,metal.g);
+  }
+  pixel(c,x-2,y+3,5,4,metal.k);pixel(c,x-1,y+3,3,3,metal.g);pixel(c,x,y+4,1,2,metal.a);
+  return;
+ }
+ const u=x+(side?turn:-2);
+ pixel(c,u-1,y,3,3,'#352f38');pixel(c,u,y+1,3,4,'#472f37');
+ pixel(c,u-1,y+1,3,1,'#d2bf94');pixel(c,u,y+3,2,1,'#b89c80');
+ pixel(c,u+2,y+1,1,1,'#8c5950');pixel(c,u+2,y+4,2,2,'#453f51');
+ pixel(c,u-2,y+3,1,3,'#78717b');
  if(back){pixel(c,x-1,y-2,4,2,'#727467');pixel(c,x+2,y,1,4,'#b3aa8c');}
+ if(actor?.zombieVariant==='runner'){
+  const tail=-turn,run=actor.animationAction==='run';
+  for(let i=0;i<5;i++){
+   const tx=x+tail*(3+i*(run?2:1)),ty=y-3+i*(run?.5:1);
+   pixel(c,tx-1,ty,3,3,'#702335');pixel(c,tx-1,ty,3,1,'#e44830');
+  }
+  scarf(c,x-6,y-4);
+ }else{
+  pixel(c,x-3,y-2,5,1,'#3a3547');
+  pixel(c,x+2,y-2,2,3,'#867789');
+  if(actor?.zombieVariant==='one_arm')pixel(c,x-3,y-1,2,4,'#8d4645');
+ }
 }

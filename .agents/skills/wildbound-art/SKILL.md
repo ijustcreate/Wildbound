@@ -35,4 +35,4 @@ Before creating or revising any Wildbound art or animation, check the current us
 2. Record the intended footprint or pivot, silhouette, palette, main light, and one identifying detail. Work at the existing pixel density. Correct the contour and material planes before adding texture or variants.
 3. Integrate through the existing asset and renderer path. Preserve user-authored overrides, unrelated art, and saved drafts.
 4. Compare the result at native gameplay or inventory size and with integer nearest-neighbor enlargement. Keep the same scale and viewpoint for a before and after. For animation, review a full loop in the real renderer, including the last-to-first transition.
-5. Record the source and exact checks performed. Label an unreviewed aesthetic change as a draft. Use a muted, isolated Electron session for gameplay verification.
+5. Follow [Before showing a first draft](../../../AGENTS.md#before-showing-a-first-draft). Record the biggest issues, make the correction and fresh refinement passes, then recheck scale, perspective and integration in a muted, isolated Electron session. Record the source and exact checks performed. Keep unreviewed work internal.

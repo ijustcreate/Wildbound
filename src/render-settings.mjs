@@ -1,5 +1,11 @@
 export const PLAYER_RENDER_SIZE = 43;
 export const WALK_ZOOM = 1;
+// Exponential follow can stall a few representable numbers short of its
+// target. Settle there so native-scale drawing uses the exact scale.
+export function followZoom(current,target,k){
+  const next=current+(target-current)*k;
+  return k>0&&Math.abs(target-next)<=Number.EPSILON*16*Math.abs(target)?target:next;
+}
 export function playCameraZoom(players, fit=Infinity, pitch=false){
   const riding=players.some(p=>p.trainRide?.seat || p.trainRide?.driving || (p.vehicleId && p.vehicleSeat==='driver'));
   const onPitch=pitch||players.some(p=>p.wildLandsRoom==='quidditch-pitch');

@@ -3,8 +3,24 @@ import assert from 'node:assert/strict';
 import {cameraTarget} from '../src/core.mjs';
 import {cameraFit,CAMERA_DEFAULTS} from '../src/multiplayer-camera.mjs';
 import {lobbyCamera} from '../src/playable-lobby.mjs';
-import {playCameraZoom,LOBBY_WORLD_SCALE} from '../src/render-settings.mjs';
+import {playCameraZoom,LOBBY_WORLD_SCALE,followZoom} from '../src/render-settings.mjs';
 import {sharedRoomCamera} from '../src/room-windows.mjs';
+
+test('zoom follows exactly until it reaches machine precision and then settles',()=>{
+  const k=1-Math.exp(-.05*3);
+  for(const target of [1,.85,.78]){
+    let zoom=.67;
+    for(let i=0;i<300;i++){
+      const expected=zoom+(target-zoom)*k;
+      zoom=followZoom(zoom,target,k);
+      if(Math.abs(target-expected)>Number.EPSILON*16*target)assert.equal(zoom,expected);
+    }
+    assert.equal(zoom,target);
+  }
+  assert.equal(followZoom(.9999999999999998,1,k),1);
+  assert.equal(followZoom(1.0000000000000004,1,1-Math.exp(-.05*5)),1);
+  assert.equal(followZoom(.9999999999999998,1,0),.9999999999999998);
+});
 
 test('walking scale survives a room, a narrow window, and a solo split pane',()=>{
  const p={x:700,y:440,roomX:120,roomY:100};

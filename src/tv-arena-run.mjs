@@ -1,14 +1,17 @@
 // TV-only expedition rules. Equipment is read live; supplies and blessings stay in this run.
+import {bossAvailable,nextBoss} from './tv-bosses.mjs';
 import {ITEMS,itemKind} from './items.mjs';
 import {ARENA_FLOOR,ARENA_WIDTH,moveArenaBody} from './tv-arena-level.mjs';
 import {updateTvCrouch,canTvPlayerStand} from './tv-crouch.mjs';
-import {arenaRosterTheme,moveTvRosterEnemy} from './tv-arena-roster.mjs';
+import {CANOPY_EVENTS,moveCanopyEnemy} from './tv-canopy.mjs';
+import {arenaRosterTheme,moveTvRosterEnemy,resolveTvFlyingSolids} from './tv-arena-roster.mjs';
 
 export const ENCOUNTERS=Object.freeze({
+  ...CANOPY_EVENTS,
   skirmish:{name:'Rootfoot uprising',goal:'Defeat every creature',color:'#eab978'},
   treasure:{name:'Sunseed pursuit',goal:'Collect all five marked sunseeds, then clear the guards',color:'#f5d778'},
   hazard:{name:'Thornstorm',goal:'Uproot the glowing Briar Hearts or strike them to stop their thorns',color:'#c8a1e8'},
-  champion:{name:'Shellkeeper trial',goal:'Defeat the champion and its guards',color:'#ed997a'},
+  champion:{name:'Mossroot guardian',goal:'Defeat the guardian and its guards',color:'#ed997a'},
 });
 export const BLESSINGS=Object.freeze({
   airStep:{name:'Windstep',text:'One extra air dodge per rank'},
@@ -45,17 +48,28 @@ export function refillArenaPlayer(p,full=false){
 }
 export function previewEncounters(m){
   // A visible six-face table stays fixed until the next completed round.
-  const advanced=Math.max(m.roundsCleared,(m.rollsTaken||0))>=2;
-  return ['skirmish','skirmish','treasure','treasure','hazard',advanced?'champion':'skirmish'];
+  const advanced=bossAvailable(m)&&m.progress+6<48;
+  const unlocked=m.rollsTaken>0||m.roundsCleared>0;
+  return ['skirmish',unlocked?'vault':'skirmish','treasure',unlocked?'lantern':'treasure','hazard',advanced?'champion':'skirmish'];
 }
 export function startEncounter(m,roll,playerId){
   if(m.won||m.roundState==='blessing')return false;
-  const kind=previewEncounters(m)[roll-1];
-  m.roundState='active';m.encounter={kind,playerId,elapsed:0,pendingProgress:roll,credited:true,hazardClock:0,theme:arenaRosterTheme(m.roundsCleared).name};
-  m.rollsTaken=(m.rollsTaken||0)+1;m.roundObjects=[];m.hazards=[];m.thornRoots=[];m.progress=Math.min(48,m.progress+roll);m.queueWave(kind);
+  // Zero is an explicit board challenge. It never credits a free roll.
+  if(roll===0&&!bossAvailable(m))return false;
+  const kind=roll===0?'champion':previewEncounters(m)[roll-1];
+  const boss=kind==='champion'?nextBoss(m):null;
+  if(boss){
+    // Give the guardian room even if the previous wave reached its cap.
+    // Retreating enemies award no kills, supplies or board progress.
+    m.enemies=[];m.waveQueue=[];m.projectiles=[];m.tubeWarnings=[];
+    m.bossCount=(m.bossCount||0)+1;
+  }
+  m.roundState='active';m.encounter={kind,boss,playerId,elapsed:0,pendingProgress:roll,credited:roll!==0,hazardClock:0,theme:boss?.name||CANOPY_EVENTS[kind]?.name||arenaRosterTheme(m.roundsCleared).name};
+  if(roll)m.rollsTaken=(m.rollsTaken||0)+1;
+  m.roundObjects=[];m.hazards=[];m.thornRoots=[];m.progress=Math.min(48,m.progress+roll);m.queueWave(kind);
   if(kind==='hazard')m.thornRoots=[{id:'west-briar',x:1180,y:317,hp:2,clock:.7},{id:'east-briar',x:1700,y:317,hp:2,clock:1.5}];
   if(kind==='treasure')for(const [i,[x,y]]of [[680,173],[1200,293],[1440,173],[1680,293],[2200,173]].entries())m.roundObjects.push({id:i,x,y,collected:false});
-  m.message=ENCOUNTERS[kind].name+' · '+ENCOUNTERS[kind].goal;return true;
+  m.message=boss?boss.name+' · '+boss.tip:ENCOUNTERS[kind].name+' · '+ENCOUNTERS[kind].goal;return true;
 }
 export function blessingOffers(p,round){
   const owned=Object.keys(p.blessings),pool=Object.keys(BLESSINGS).filter(k=>k!=='supplies'&&(p.blessings[k]||0)<2&&(owned.length<3||owned.includes(k)));
@@ -224,7 +238,11 @@ export function tickArenaMovement(m,p,input,dt){
     if(input.down&&p.y<ARENA_FLOOR&&m.platforms.some(s=>Math.abs(s.y-p.y)<2&&p.x>=s.x&&p.x<=s.x+s.w)){
       p.dropThrough=.22;p.y+=3;p.vy=90;
     }else if(p.crouching&&!canTvPlayerStand(p,m.solids)){p.jumpBuffer=0;p.jumpHeld=!!input.jump;p.dashHeld=!!input.dash;p.dashTime=Math.max(0,p.dashTime-dt);return;}
-    else p.vy=-620;
+    else {
+      const bloom=p.grounded&&m.blooms.find(b=>p.y===b.y&&Math.abs(p.x-b.x)<=24);
+      p.vy=bloom?-840:-620;
+      if(bloom)bloom.launched=m.time;
+    }
     p.grounded=false;p.coyote=0;p.jumpBuffer=0;
     if(!p.dropThrough){p.crouching=false;p.bodyHeight=58;}
   }
@@ -247,9 +265,11 @@ export function moveArenaEnemy(m,e,dt){
   }
   const targets=[...m.players.values()].filter(p=>!p.menuPaused&&!p.tubeTransit);
   const target=targets.sort((a,b)=>Math.hypot(a.x-e.x,a.y-e.y)-Math.hypot(b.x-e.x,b.y-e.y))[0];
+  if(e.kind==='vaultnut'||e.kind==='lanternwing'||e.kind==='bramblecap'||(e.kind==='mossback'&&!e.champion))
+    return moveCanopyEnemy(m,e,dt,target);
   const rosterMove=moveTvRosterEnemy(m,e,dt,target);if(rosterMove!==null)return rosterMove;
-  if(e.kind==='bramblecap'&&target&&Math.abs(target.x-e.x)<420&&Math.abs(target.y-e.y)<85)e.face=Math.sign(target.x-e.x)||e.face;
   if(e.kind==='thornwing'){
+    const old={x:e.x,y:e.y};
     if(target){
       e.cooldown=Math.max(0,(e.cooldown||0)-dt);
       if(!e.swoop&&e.cooldown<=0&&Math.abs(e.x-target.x)<380){e.swoop={time:0,x:target.x,y:target.y-25};e.attackTime=.5;e.cooldown=3.4;}
@@ -257,7 +277,9 @@ export function moveArenaEnemy(m,e,dt){
       else{e.x+=clamp(target.x-e.x,-85,85)*dt;e.y+=(clamp(target.y-112-e.y,-65,65)+Math.cos(m.time*4+e.phase)*14)*dt;}
       e.face=Math.sign(target.x-e.x)||e.face;
     }
-    e.x=clamp(e.x,42,ARENA_WIDTH-42);e.y=clamp(e.y,100,ARENA_FLOOR-10);return false;
+    e.x=clamp(e.x,42,ARENA_WIDTH-42);e.y=clamp(e.y,100,ARENA_FLOOR-10);
+    if(resolveTvFlyingSolids(m,e,old))e.swoop=null;
+    return false;
   }
   if((e.kind==='sporecap'||e.champion)&&target){
     e.cooldown=Math.max(0,(e.cooldown||0)-dt);
@@ -291,7 +313,7 @@ export function tickArenaProjectiles(m,dt){
     if(transported)continue;
     // Real surfaces stop shots. A downward shot can land on a one-way ledge.
     const surface=!transported&&m.solids.find(s=>{
-      if(s.style==='tube')return false;
+      if(s.style==='tube'||shot.kind==='spark')return false;
       return shot.x>=s.x&&shot.x<=s.x+s.w&&((!s.oneWay&&shot.y>=s.y&&shot.y<=s.y+s.h)||(shot.vy>0&&oldY<=s.y&&shot.y>=s.y));
     });
     const wall=shot.x<32||shot.x>ARENA_WIDTH-32||shot.y<70||shot.y>ARENA_FLOOR;
@@ -299,6 +321,15 @@ export function tickArenaProjectiles(m,dt){
       if(shot.friendly&&shot.bounces>0){
         shot.bounces--;if(surface||shot.y<70||shot.y>ARENA_FLOOR){shot.vy=-shot.vy;shot.y=surface?surface.y-2:clamp(shot.y,72,ARENA_FLOOR-2);}else{shot.vx=-shot.vx;shot.x=clamp(shot.x,34,ARENA_WIDTH-34);}
       }else shot.life=0;
+    }
+    if(shot.kind==='spark'&&!shot.friendly&&shot.life>0){
+      for(const p of m.players.values())if(p.dashing&&!p.menuPaused&&!p.tubeTransit&&Math.hypot(shot.x-p.x,shot.y-p.y+25)<44){
+        const source=m.enemies.find(e=>e.id===shot.source&&e.alive);
+        const dx=source?source.x-shot.x:-shot.vx,dy=source?source.y-14-shot.y:-shot.vy;
+        const speed=430/(Math.hypot(dx,dy)||1);
+        Object.assign(shot,{friendly:true,owner:p.id,vx:dx*speed,vy:dy*speed,damage:3,life:1.4,hitIds:[]});
+        m.message='Reflected! Lantern sparks now strike creatures.';break;
+      }
     }
     if(shot.friendly){
       for(const root of m.thornRoots||[])if(root.hp>0&&shot.life>0&&!shot.hitIds?.includes(root.id)&&Math.abs(root.x-shot.x)<25&&shot.y>root.y-48&&shot.y<root.y+4){damageBriarHeart(m,root,shot.damage||1);(shot.hitIds??=[]).push(root.id);if(!['returning','spore'].includes(shot.kind))shot.life=0;}

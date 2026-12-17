@@ -1,5 +1,6 @@
 import {paintCoachSides,paintTrainFrame,paintTrainDeckEdge,paintTrainEndFrames,paintTrainRoofEnd,trainEngineProfile} from './train-construction.mjs';
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
+import {opaqueLine} from './rendering/railway/opaque-line.mjs';
 import {paintTrainSeat,paintTrainTable,paintTrainMachinery,paintTrainCoachPanels,paintTrainCoachLining,paintTrainAisleCloth,paintTrainRoofDetails,paintTrainPartition,paintTrainPartitionSill,paintTrainCabWindows,paintTrainControls,paintTrainFirebox,paintTrainWallLining} from './train-craft.mjs';
 import {clipTrainFace,clipTrainLine} from './train-depth-clip.mjs';
 import {drawTrainWreath} from './holiday-decor.mjs';
@@ -60,11 +61,10 @@ function partFace(c,points,color){
  if(right>=left)c.fillRect(left,start,right-left+1,bottom-start);
 }
 function partEdge(c,a,b,color,width){
- if(partPens.has(c)&&c.globalAlpha===1&&(a[0]===b[0]||a[1]===b[1])&&/^#[0-9a-f]{6}$/i.test(color)){
+ if(partPens.has(c)&&c.globalAlpha===1&&/^#[0-9a-f]{6}$/i.test(color)){
   const w=Math.max(1,Math.round(width));
   c.fillStyle=color;
-  c.fillRect(Math.round(Math.min(a[0],b[0])-w/2),Math.round(Math.min(a[1],b[1])-w/2),
-   Math.abs(a[0]-b[0])+w,Math.abs(a[1]-b[1])+w);
+  opaqueLine(c,a[0],a[1],b[0],b[1],w);
  }else pixelLine(c,{x:a[0],y:a[1]},{x:b[0],y:b[1]},color,width);
 }
 function painter(ctx,car,{riders=[],world=null,occlusionOnly=false,exteriorFront=false,signatureOnly=false,visibilityBits=null,riderClip=null,maskFaces=null,actorMask=false,opaqueFaces=null,opaqueLines=null,wallVisibility=null,primitiveSink=null,occlusionCapture=false}={}){

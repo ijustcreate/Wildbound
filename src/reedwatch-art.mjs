@@ -1,11 +1,11 @@
-import {prepareTrialTiles} from './sister-tiles.mjs';
-import {drawSisterTell} from './sister-tell.mjs';
-import {box,oval,glow,pick} from './sister-pixels.mjs';
-import {marshFloor,prepareMarshFloor} from './reedwatch-marsh.mjs';
-import {drawReedwatchStone} from './reedwatch-stones.mjs';
-import {drawMarshWater,drawMarshLights} from './reedwatch-water.mjs';
-import {post,gate,shrine,altar} from './reedwatch-shrine.mjs';
-import {camp,lookout,mill} from './reedwatch-buildings.mjs';
+import {prepareTrialTiles} from './regions/sister-temple/sister-tiles.mjs';
+import {drawSisterTell} from './regions/sister-temple/sister-tell.mjs';
+import {box,oval,glow,pick} from './regions/sister-temple/sister-pixels.mjs';
+import {marshFloor,prepareMarshFloor} from './regions/reedwatch/reedwatch-marsh.mjs';
+import {drawReedwatchStone} from './regions/reedwatch/reedwatch-stones.mjs';
+import {drawMarshWater,drawMarshLights} from './regions/reedwatch/reedwatch-water.mjs';
+import {post,gate,shrine,altar} from './regions/reedwatch/reedwatch-shrine.mjs';
+import {camp,lookout,mill} from './regions/reedwatch/reedwatch-buildings.mjs';
 import {drawProp} from './environment.mjs';
 import {drawWildSiteChest} from './wild-lands-art.mjs';
 import {reedwatchResidents} from './reedwatch.mjs';
@@ -21,7 +21,7 @@ const castLooks={
  archer:{hair:'none',build:'slender'},
  spirit:{hair:'none',build:'slender'},
  ventress:{hair:'none',face:'warpaint',build:'slender',heightLevel:'4'},
- daka:{hair:'waves',hairColor:'#d7baa3',heightLevel:'2'},
+ daka:{hair:'waves',hairColor:'#dfd4c5',heightLevel:'2',face:'old'},
  talzin:{hair:'none',face:'warpaint',build:'broad'},
  merrin:{hair:'sidepart',hairColor:'#e7d2bf',build:'slender'},
  aktropaw:{hair:'none',build:'broad'},
@@ -87,7 +87,7 @@ export function drawVentressTells(c,g){
 export function drawReedwatchActor(c,a,time,face=a,animator){
  const id=a.reedwatchFighter||a.id,equipment=REEDWATCH_COSTUMES[id];
  if(!equipment)return false;
- const shade=id==='spirit',hop=shade?Math.round(Math.sin(time*2.4)*2+3):0;
+ const shade=id==='spirit';
  const foot=a.y-(a.groundHeight||0)-(a.jumpHeight||0);
  if(!shade)oval(c,Math.round(a.x),Math.round(foot),9,3,'#17142a69');
  const move=a.ventressMove;
@@ -100,9 +100,9 @@ export function drawReedwatchActor(c,a,time,face=a,animator){
  const frame=Number.isFinite(progress)?progress*(clip.length-1):undefined;
  c.save();
  c.imageSmoothingEnabled=false;
- if(shade)c.globalAlpha*=.81;
  const actor={id:a.reedwatchFighter?a.id:'reedwatch:'+id,sprite:'player',kind:'player',speechMouth:a.speechMouth,
-  x:a.x,y:foot-hop,faceX:face.faceX??0,faceY:face.faceY??1,equipment,step:a.step,moving:a.moving,
+  reedwatchResident:a.reedwatchFighter?null:id,
+  x:a.x,y:foot,faceX:face.faceX??0,faceY:face.faceY??1,equipment,step:a.step,moving:a.moving,
   appearance:{...sisterLook,...castLooks[id]},
   animationAction:action==='idle'?undefined:action,playerFrame:frame,hp:a.hp??100,deathTime:a.deathTime,
   energyBladeActive:true};

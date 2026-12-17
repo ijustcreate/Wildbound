@@ -119,3 +119,16 @@ test('both cisterns have continuous walking lanes around the water and solid bas
     assert.ok(hogwartsCastleBlocked(id,center.x,center.y,0));
   }
 });
+
+test('Dormitory and tower stair landings have room to step off',()=>{
+  for(const [id,name] of [[FIRST,'staff-up'],[THIRD,'clock-down']]){
+    const {arrival}=port(id,name);
+    assert.equal(hogwartsCastleBlocked(id,arrival.x,arrival.y,10),false);
+  }
+  for(const x of [365,396,427,458]){
+    assert.ok(hogwartsCastleBlocked(FIRST,x*2,532*2),'South bed retained');
+    assert.ok(!hogwartsCastleBlocked(FIRST,x*2,517*2,9),'Clear lane across dormitory');
+  }
+  assert.ok(!hogwartsCastleBlocked(THIRD,146*2,882*2,8),'West spiral landing');
+  assert.ok(hogwartsCastleBlocked(THIRD,188*2,882*2),'Crates next to barrels');
+});

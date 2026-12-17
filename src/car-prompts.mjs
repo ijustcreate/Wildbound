@@ -9,7 +9,7 @@ export function carInteractionPrompt(g,p){
  if(!current&&!entry)return null;
  const key=actionInputLabel(g,p,'interact');
  const v=current||entry.vehicle,point=current?v:entry.point;
- return {text:key+' · '+(current?(Math.abs(v.speed||0)>18?'Stop to exit':'Exit car'):'Enter · '+entry.seat.label),x:point.x,y:v.y+(point.y-v.y)*.72-32};
+ return {text:key+' · '+(current?(Math.abs(v.speed||0)>18?'Stop to exit':'Exit car'):entry.rear||entry.ladder?entry.seat.label:'Enter · '+entry.seat.label),x:point.x,y:entry?.ladder?point.y-(entry.down?126:32):v.y+(point.y-v.y)*.72-32};
 }
 
 export function drawCarPrompts(c,g,camera,w,h,cameraOwnerIds){

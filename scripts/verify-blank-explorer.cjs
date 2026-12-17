@@ -31,7 +31,7 @@ app.whenReady().then(async()=>{
   await js(`c.game.players[0].device='keyboard';c.game.openInventory(c.game.players[0]);void 0`);await frame();
   assert(await js(`!!document.querySelector('[aria-label*="Blank explorer costume"]')`),'Equipped costume is present in the actual inventory UI');
   await capture('inventory-costume');
-  await js(`c.game.players[0].ui=null;document.getElementById('lobby-studio').click();const studio=c.designer.playerStudio;studio.previewEquipment={chest:'blank_explorer_costume'};studio.refresh();studio.animate(0);void 0`);await frame();
+  await js(`c.game.players[0].ui=null;document.getElementById('lobby-studio').onclick()`);await js(`const studio=c.designer.playerStudio;studio.previewEquipment={chest:'blank_explorer_costume'};studio.refresh();studio.animate(0);void 0`);await frame();
   assert(await js(`c.designer.playerStudio.actor().equipment.chest==='blank_explorer_costume'&&!!document.querySelector('dialog[open] .ps-canvas')`),'Studio previews the actual native costume');
   await capture('studio-costume');
   const art=await js(`(async()=>{

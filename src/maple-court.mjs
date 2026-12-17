@@ -17,7 +17,7 @@ export const homes=[
  [20,255,28,32,2],[13,169,21,27,0]
 ];
 export const cars=[[181,52,8],[208,70,9],[195,126,10],[189,169,11],[146,223,8]];
-export const poles=[[-72,52],[42,52],[88,52],[165,52],[188,96],[186,152],[161,201],[70,223],[70,309],[70,401]];
+export const poles=[[-72,52],[42,52],[88,52],[165,52],[188,96],[186,152],[161,201],[74,223],[75,309],[75,401]];
 import {woodland,bells} from './maple-woodland.mjs';
 const treeSites=[[9,-44],[9,-31],[44,-49],[57,-42],[68,-47],[92,-42],[101,-30],[47,-16],[61,-12],[84,-22],[98,-9],[184,-39],[194,-29],[211,-42],[229,-32],[236,-12],[185,-9],[219,-8],[8,23],[6,44],[10,80],[11,111],[14,123],[19,135],[6,197],[22,194],[8,224],[8,288],[5,302],[85,273],[91,281],[103,276],[113,310],[223,76],[231,63],[216,87],[197,102],[199,189],[9,13],[106,14],[180,16],[230,9],[235,38],[236,99],[236,147],[189,185],[177,190],[162,208],[43,119],[47,124],[52,139],[71,154],[87,139],[81,136],[82,81],[88,82],[109,84],[118,95],[145,96],[155,122],[147,134],[140,142],[99,176],[84,181],[75,177],[102,192],[124,193],[140,180],[43,248],[39,264],[46,289],[87,311],[110,319],[118,287],[160,239],[174,215],[218,229],[231,246],[206,255],[200,266],[235,265],[195,282],[213,310],[192,314],[200,320]];
 export const creek=[[325,111],[250,165],[235,188],[221,199],[188,213],[178,224],[176,237],[177,250],[174,261],[161,276],[156,287],[156,301],[161,315],[171,332],[190,405]];
@@ -69,7 +69,10 @@ export function courtStructures(state){
  return model;
 }
 export const inCottage=(b,p)=>p.x>b.left&&p.x<b.right&&p.y>b.top&&p.y<b.front;
-export function doorNear({entry:e},p){
+export function doorNear({entry,rear},p){
+ return nearOpening(entry,p)||!!rear&&nearOpening(rear,p);
+}
+function nearOpening(e,p){
  const dx=p.x-e.x,dy=p.y-e.y;
  return Math.abs(dx*e.ny-dy*e.nx)<36&&Math.abs(dx*e.nx+dy*e.ny)<52;
 }
@@ -77,8 +80,13 @@ export function doorstep({entry:e},out,side=0){
  return {x:e.x+e.nx*out+e.ny*side,y:e.y+e.ny*out-e.nx*side};
 }
 export function makeCourtCars(){
- return cars.map(([x,y,id],i)=>({courtCar:true,id:'court-car-'+i,x:X(x),y:Y(y),w:72,h:144,
+ const fleet=cars.map(([x,y,id],i)=>({courtCar:true,id:'court-car-'+i,x:X(x),y:Y(y),w:72,h:144,
   heading:id%2?Math.PI/2:-Math.PI/2,sink:0,wheelRotation:0,wheelAngle:0,seats:{}}));
+ for(const [kind,x] of [['pickup',103.5],['pickup-red',118],['time-machine',132],['rv',149]]){
+  fleet.push({...fleet[0],kind,id:'court-'+kind,x:X(x),y:Y(kind==='rv'?65:60.5),heading:kind==='rv' ? .95 : -Math.PI/2,
+   w:kind==='rv'?96:80,h:kind==='rv'?208:kind==='time-machine'?144:160,seats:{}});
+ }
+ return fleet;
 }
 const parked=makeCourtCars();
 export function courtBlocked(wx,wy,r=0,vehicles=parked,from=null,state=null,height=0){

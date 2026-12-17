@@ -26,7 +26,7 @@ test('delayed kills resolve their original trial once, not the newest roll',()=>
 test('real spawning, save restoration and victory use clear credit; skipping awards no XP or gear',()=>{
  const g=make(),p=g.players[0];g.spawnEvent(0);assert.ok(g.expeditionTrials.entries.length);const before=p.xp;
  for(let i=0;i<20;i++)g.players[0].progress=i+28;
- g.completeVictory();assert.equal(p.xp,before);assert.equal(g.expeditionDebrief.cleared,0);assert.deepEqual(g.victoryRewards.map(i=>ITEMS[i.type].rarity),['common','rare','legendary']);
+ g.completeVictory();assert.equal(p.xp,before);assert.equal(g.expeditionDebrief.cleared,0);assert.deepEqual(g.victoryRewards.map(i=>ITEMS[i.type].rarity),['rare','common']);
  const h=make();h.spawnEvent(0);for(const e of h.enemies.filter(e=>e.trialId)){e.hp=0;defeatTrialMember(h,e);}
  const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(h))));assert.deepEqual(trialSummary(restored),trialSummary(h));
  const old=JSON.parse(JSON.stringify(saveSession(h)));delete old.state.expeditionTrials;old.state.cleared=3;assert.equal(trialSummary(restoreSession(old)).score,3);
@@ -73,7 +73,7 @@ test('all encounter cards have distinct composed PCM assets, bounded levels and 
  const hashes=new Set();for(const event of EVENTS){const cue=encounterCue(event);assert.equal(typeof cue,'object',event.name);const wav=fs.readFileSync(cue.files[0]);assert.equal(wav.toString('ascii',0,4),'RIFF');assert.equal(wav.readUInt32LE(24),22050);let peak=0;for(let i=44;i<wav.length;i+=2)peak=Math.max(peak,Math.abs(wav.readInt16LE(i)));assert.ok(peak>1000&&peak<=24000);hashes.add(crypto.createHash('sha256').update(wav).digest('hex'));}
  assert.equal(hashes.size,EVENTS.length);assert.equal(Object.keys(ENCOUNTER_CUES).length,EVENTS.length+13);
  for(const destination of ['swamp','caverns','shadow'])assert.equal(typeof encounterCue('Travel · '+destination),'object',destination+' travel cue');
- const rich=victoryRewards([{equipment:{hand1:'bow'}}],()=>.3,{score:20,cleared:10,skipped:0});assert.ok(rich.some(i=>ITEMS[i.type].rarity==='legendary'));assert.equal(new Set(rich.map(i=>i.type)).size,rich.length);
+ const rich=victoryRewards([{equipment:{hand1:'bow'}}],()=>.3,{score:20,cleared:10,skipped:0});assert.ok(rich.some(i=>ITEMS[i.type].rarity==='rare'));assert.equal(new Set(rich.map(i=>i.type)).size,rich.length);
 });
 
 test('clears unlock choices, extended runs retain credit, and spawn grace blocks immediate damage',()=>{

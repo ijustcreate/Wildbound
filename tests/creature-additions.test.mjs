@@ -111,9 +111,12 @@ test('Pigs seed on dry ground only in forest/jungle/beach, stay bounded and neve
 test('Pig snuffling/trot/flee/death have distinct deterministic poses and respect held freeze',()=>{
  const p={kind:'pig',hp:48,step:2,faceX:0,faceY:1};assert.equal(pigPose(p,1).action,'snuffle');assert.equal(pigPose({...p,moving:true},1).action,'walk');assert.equal(pigPose({...p,moving:true,state:'flee'},1).action,'flee');assert.notEqual(pigPose({...p,moving:true},1).stride,pigPose({...p,moving:true,state:'flee'},1).stride);assert.equal(pigPose({...p,hp:0},1).action,'death');assert.deepEqual(pigPose({...p,frozen:1},1),pigPose({...p,frozen:1},8));
 });
-test('Zombie has front-only vision; human movement extends range, with no omniscient rear reaction',()=>{
- const {g,p}=field(),e=actor(g,'zombie');assert.ok(zombieCanSee(g,e,p));p.x=400;p.moving=true;assert.ok(!zombieCanSee(g,e,p));advance(g,e,tickZombie,1);assert.equal(e.x,500);assert.equal(e.faceX,1);assert.equal(p.hp,100);
- p.x=760;p.moving=false;assert.ok(!zombieCanSee(g,e,p));p.moving=true;assert.ok(zombieCanSee(g,e,p));g.projectileBlocked=()=>true;assert.ok(!zombieCanSee(g,e,p));g.projectileBlocked=()=>false;assert.ok(!zombieCanSee(g,e,{...p,hunterPet:true}));
+test('Zombie turns toward rear footsteps and respects distance, cover and player identity',()=>{
+ const {g,p}=field(),e=actor(g,'zombie');assert.ok(zombieCanSee(g,e,p));p.x=360;p.moving=false;assert.ok(!zombieCanSee(g,e,p));p.moving=true;assert.ok(zombieCanSee(g,e,p));advance(g,e,tickZombie,1);assert.ok(e.x<500);assert.equal(e.faceX,-1);assert.equal(p.hp,100);
+ e.faceX=1;p.x=760;p.moving=false;
+ assert.ok(zombieCanSee(g,e,p),'an alerted walker keeps sight when footsteps stop');
+ e.zombieLastSeen=null;
+ assert.ok(!zombieCanSee(g,e,p));p.moving=true;assert.ok(zombieCanSee(g,e,p));g.projectileBlocked=()=>true;assert.ok(!zombieCanSee(g,e,p));g.projectileBlocked=()=>false;assert.ok(!zombieCanSee(g,e,{...p,hunterPet:true}));
 });
 test('Zombie shambling is slow; claw has locked warning, recovery, dodge and rear escape',()=>{
  const {g,p}=field(),e=actor(g,'zombie');advance(g,e,tickZombie,.5);assert.ok(e.x>500&&e.x<=516.01);p.x=e.x+45;advance(g,e,tickZombie,.05);assert.ok(e.zombieWindup>0);assert.equal(p.hp,100);advance(g,e,tickZombie,.7);assert.ok(p.hp<100);const hp=p.hp;advance(g,e,tickZombie,.1);assert.equal(p.hp,hp);

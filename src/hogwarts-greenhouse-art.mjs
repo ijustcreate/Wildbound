@@ -45,12 +45,13 @@ function paintRoom(c,map){
   for(let dx=8;dx<w/2-60;dx+=16)rect(c,x+dx,282,1,7,'#121f22');
  }
  const gate=w/2;
- if(species==='restricted')for(let dx=-39;dx<39;dx+=9){
-  rect(c,gate+dx,219,7,3,'#3d473b');rect(c,gate+dx+1,219,3,3,'#ae9156');
- }
  rect(c,gate-23,274,46,20,'#6e7260');rect(c,gate-23,276,46,2,'#acaf88');
  rect(c,gate-20,287,40,4,'#94957b');rect(c,gate-18,292,36,3,'#4b6158');
  for(const x of [gate-25,gate+20]){rect(c,x,267,5,27,'#293d36');rect(c,x+1,265,3,7,p.accent);}
+ if(species==='restricted')for(const x of [gate-25,gate+20]){
+  rect(c,x-2,263,9,5,'#3d392f');rect(c,x-1,264,7,3,'#ae9156');
+  rect(c,x,264,5,1,'#edcb81');rect(c,x-1,273,7,2,'#ae9156');
+ }
  const sign=species==='restricted'?'AUTHORISED STUDY ONLY':map.name.toUpperCase();
  rect(c,gate-51,31,102,17,'#273d36');rect(c,gate-49,33,98,1,p.accent);
  c.fillStyle='#e7e0c1';c.font='bold 8px system-ui';c.textAlign='center';c.fillText(sign,gate,43,94);

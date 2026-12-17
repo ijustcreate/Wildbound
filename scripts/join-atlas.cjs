@@ -3,7 +3,8 @@ const fs = require("fs"),
   z = require("zlib"),
   { PNG } = require("pngjs"),
   { once } = require("events");
-const root = path.join(__dirname, "../dist/Atlas");
+const folder = process.argv.find(a=>/^Atlas-review-[a-zA-Z0-9_-]+$/.test(a)) || "Atlas";
+const root = path.join(__dirname, "../dist",folder);
 function num(n) {
   let b = Buffer.alloc(4);
   b.writeUInt32BE(n);
