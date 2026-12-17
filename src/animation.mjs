@@ -197,7 +197,7 @@ export class Animator {
     // Use the last camera bounds. A camera cut may take one draw to
     // qualify, but distant encounters never reduce local lighting.
     const ids=new Set();
-    if(!game.liveEditView&&game.enemies?.length>=24&&view.viewport){
+    if(game.phase!=='sealing'&&!game.liveEditView&&game.enemies?.length>=24&&view.viewport){
       for(const a of game.enemies)if(a.hp>0&&a.id!=null&&!a.controlledBy&&!a.hunterPet&&
         !a.room&&view.visible(a,view.viewport.w,view.viewport.h,48))ids.add(a.id);
     }
