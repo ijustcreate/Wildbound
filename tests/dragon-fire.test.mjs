@@ -56,7 +56,7 @@ test("Fire elemental shoots, leaves flame at its footsteps, and drops the fire w
   e.speciesCombat.phase='approach';e.state='hunt';e.cooldown=2;e.x=200;
   g.update(.05);assert.ok(e.x>200);
   assert.ok(g.firePatches.some(f=>f.x===192&&f.y===288));
-  g.random = () => 0; // Force the now-rare item-drop roll to succeed.
+  g.random = () => .09; // Miss ordinary equipment, then succeed on the 10% signature drop.
   g.enemyLoot(e);
   assert.ok(g.loot.some((l) => l.type === "fire_wand"));
   g.enemies = [];

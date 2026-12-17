@@ -24,7 +24,7 @@ test('Court lanes are dry and ignore scenery from the underlying world',()=>{
  car.speed=105;p.vehicleId=car.id;
  g.scenery=[{kind:'rock',x:car.x,y:car.y,size:64}];
  assert.equal(hitVehicleTree(g,p,car.x-1,car.y),false);
- for(const [x,y,dx,dy,n] of [[4,64,1,0,118],[23,-48,0,1,111],[5,210,1,0,92],[62,258,0,1,65],[144,297,1,0,24]]){
+ for(const [x,y,dx,dy,n] of [[4,66,1,0,118],[23,-48,0,1,111],[5,210,1,0,92],[62,258,0,1,65],[144,297,1,0,24]]){
   for(let i=0;i<=n;i++){
    const u=X(x+dx*i),v=Y(y+dy*i);
    assert.equal(waterAt(g,u,v),'grass');
@@ -145,11 +145,11 @@ test('Maple Court has a walkable bridge, survives saving and requires everyone i
  assert.ok(!onCourt(g.trainTest));
 });
 
-test('Maple Court keeps moved cars across saves and opens only the front doorway',()=>{
+test('Maple Court keeps moved cars across saves and enters through the front doorway but cannot cross the wall',()=>{
  const {g,p}=setup(true);
  step(g,1);
  const fleet=g.trainTest.finalGame.courtCars;
- assert.equal(fleet.length,5);
+ assert.equal(fleet.length,9);
  const car=fleet[0];
  car.x-=110;
  assert.equal(courtBlocked(car.x,car.y,7,fleet),true);
@@ -158,6 +158,7 @@ test('Maple Court keeps moved cars across saves and opens only the front doorway
  step(restored,2);
  const parked=restored.house.vehicles.filter(v=>v.id.startsWith('court-car-'));
  assert.equal(parked.length,5);
+ assert.ok(fleet.every(car=>restored.house.vehicles.some(v=>v.id===car.id)));
  assert.equal(parked[0].x,car.x);
  const front=Y(43);
  Object.assign(p,{x:X(65),y:front+26});
@@ -186,7 +187,7 @@ test('Northwest cottage has clear routes from the porch to the kitchen, bedroom,
  assert.ok(blocked(566,37)&&!blocked(679,70)&&blocked(658,73)&&blocked(137,74));
  assert.ok(blocked(452,520)&&blocked(184,350)&&blocked(102,252));
  assert.equal(b.furniture.filter(f=>f.kind==='chair'&&f.y<b.front).length,5);
- assert.equal(b.doors.length,5);
+ assert.equal(b.doors.length,6);
 });
 
 test('Home rolls skip the retired rest card and still offer the merchant',()=>{

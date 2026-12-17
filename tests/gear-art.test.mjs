@@ -11,12 +11,12 @@ import { meleeProfile } from '../src/melee-geometry.mjs';
 import { renderLayers } from '../src/render-order.mjs';
 import { drawPlayer, defaultPlayerMotion, directionVector, poseAt, projectPoint } from '../src/player-motion.mjs';
 
-function raster(draw) {
+function raster(draw, scale=1) {
   const pixels=new Map();
   const c={fillStyle:'',fillRect(x,y,w,h) {
-    assert.ok([x,y,w,h].every(Number.isInteger));
+    assert.ok([x,y,w,h].every(n=>Number.isInteger(n*scale)));
     assert.ok(w>0&&h>0);
-    for(let yy=y;yy<y+h;yy++)for(let xx=x;xx<x+w;xx++)pixels.set(`${xx},${yy}`,this.fillStyle);
+    for(let yy=y;yy<y+h;yy+=1/scale)for(let xx=x;xx<x+w;xx+=1/scale)pixels.set(`${xx},${yy}`,this.fillStyle);
   }};
   draw(c);return pixels;
 }
@@ -66,15 +66,17 @@ test('Held items depth-sort independently of arms and relics are not worn in all
 test('Every fitted gear piece follows its joint in eight directions without changing item definitions',()=>{
   const before=JSON.stringify(ITEMS);
   const extendedHeadwear={bone_carver_crown:{x:18,y:22},alley_inkcap:{x:12,y:19},horned_helm:{x:11,y:14},halo:{x:10,y:13},pirate_captain_hat:{x:14,y:14},bunny_costume:{x:10,y:22},
-    reedwatch_daka_crown:{x:8,y:16},reedwatch_aktropaw_hood:{x:9,y:14},reedwatch_talzin_hood:{x:9,y:14},reedwatch_klothow_hood:{x:9,y:19},reedwatch_elder_klothow_hood:{x:9,y:19}};
+    reedwatch_daka_crown:{x:13,y:13.5},reedwatch_aktropaw_hood:{x:9,y:14},reedwatch_talzin_hood:{x:9,y:14},reedwatch_klothow_hood:{x:9,y:19},reedwatch_elder_klothow_hood:{x:9,y:19}};
   for(const [id,def] of Object.entries(ITEMS)) {
     const kind=itemKind(id);
     const headwear=kind==='hat'||def.style==='witch';
     if(!headwear&&!['gloves','boots','shoulder_armor','shield'].includes(kind))continue;
     for(let d=0;d<8;d++)for(const side of ['L','R']) {
       const draw=(c,anchor)=>headwear?directionalHelmet(c,id,anchor,d):kind==='shield'?fittedShield(c,id,anchor,d,false):fittedGear(c,id,anchor,d,side);
-      const original=raster(c=>draw(c,{x:0,y:0}));
-      const moved=raster(c=>draw(c,{x:9,y:-12}));
+      // Daka uses a two-pixel grid per world unit.
+      const scale=id==="reedwatch_daka_crown"?2:1;
+      const original=raster(c=>draw(c,{x:0,y:0}),scale);
+      const moved=raster(c=>draw(c,{x:9,y:-12}),scale);
       assert.ok(original.size>=(def.style==='eyepatch'?8:9),id);
       assert.equal(original.size,moved.size,id);
       for(const [key,color] of original) {
@@ -82,7 +84,7 @@ test('Every fitted gear piece follows its joint in eight directions without chan
         assert.equal(moved.get(`${x+9},${y-12}`),color,id);
         const extent=id==='greyhaven_starwatch_hat'?{x:MERLIN_HAT_BOUNDS.right,y:-MERLIN_HAT_BOUNDS.top}
           :def.style==='witch'?{x:13,y:22}:extendedHeadwear[id]||{x:10,y:/horn/.test(def.style||'')?14:12};
-        assert.ok(Math.abs(x)<=extent.x&&Math.abs(y)<=extent.y,id);
+        assert.ok(Math.abs(x)<=extent.x&&Math.abs(y)<=extent.y,id+" "+key);
       }
     }
   }

@@ -40,7 +40,7 @@ test('carried crown only wiggles the sword, full pack and nearby chest stay safe
  assert.match(t.notice,/Make room/);
  assert.equal(excaliburAway(g),false);
  Object.assign(p,{x:FERN_GLADE.x-23,y:FERN_GLADE.y});
- assert.match(trainPrompt(g,p),/OPEN CHEST/);
+ assert.match(trainPrompt(g,p),/OPEN SILVER CHEST/);
 });
 
 test('a single pull empties the stone across scenes, reload and Lady of the Lake rewards',()=>{

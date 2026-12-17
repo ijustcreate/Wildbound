@@ -42,7 +42,7 @@ test('healing gear equips in either hand/head and participates in normal loot wi
   for(const [id,slot]of [['healing_wand','hand2'],['halo','head']]) {
     give(p.inventory,id);assert.equal(equip(p,p.inventory.findIndex(i=>i?.type===id),slot),true);
     assert.equal(p.equipment[slot],id);
-    const pool=Object.keys(ITEMS).filter(t=>ITEMS[t].slot&&!ITEMS[t].supplyOnly&&!ITEMS[t].npcOnly&&!ITEMS[t].bossOnly&&ITEMS[t].rarity===ITEMS[id].rarity);
+    const pool=Object.keys(ITEMS).filter(t=>ITEMS[t].slot&&!ITEMS[t].devOnly&&!ITEMS[t].questReward&&!ITEMS[t].supplyOnly&&!ITEMS[t].npcOnly&&!ITEMS[t].bossOnly&&ITEMS[t].rarity===ITEMS[id].rarity);
     assert.equal(rollGear(()=>((pool.indexOf(id)+.5)/pool.length),ITEMS[id].rarity),id);
     assert.equal(ITEMS[id].gmOnly,undefined);
   }
