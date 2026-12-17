@@ -101,11 +101,11 @@ test('south hedge opening allows travel and car impacts clear only the contacted
  assert.equal(maze.state.damage[far.id],undefined);
 });
 test('exploration supplies use shared inventory, never refill, and rooms stay separate',()=>{
- const d=wildLandsDesign(),site=WILD_LANDS_SITES[0],p={x:site.x,y:site.y,hp:50,maxHp:100},drops=[];
+ const d=wildLandsDesign(),site=WILD_LANDS_SITES.find(s=>s.id==='jade-court'),p={x:site.x,y:site.y,hp:50,maxHp:100},drops=[];
  const g={players:[p],openInventory(p,storage){p.ui={storage};},trainTest:{design:d,time:1},dropLoot:(...args)=>drops.push(args)};
  tickWildLandsContent(g);assert.ok(g.trainTest.wildExploration.discovered.has(site.id));
  assert.equal(interactWildLandsSite(g,p),true);assert.equal(p.ui.panel,'chest');
- const box=g.trainTest.wildExploration.chests[site.id];assert.equal(box.loot.pop().type,site.item);
+ const box=g.trainTest.wildExploration.chests[site.id];assert.equal(box.loot.pop().type,'jade_wraps');
  interactWildLandsSite(g,p);assert.equal(box.loot.length,0);assert.equal(drops.length,0);
  d.activeRoom='shadow';assert.equal(interactWildLandsSite(g,p),false);
  const interior=WILD_LANDS_SITES.find(s=>s.room==='shadow');Object.assign(p,{x:interior.x,y:interior.y});assert.equal(interactWildLandsSite(g,p),true);assert.equal(p.ui.worldChest.index,interior.id);assert.equal(drops.length,0);
