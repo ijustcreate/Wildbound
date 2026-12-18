@@ -177,11 +177,27 @@ export class EndlessChess {
   }
   nextWave(){
     const king=this.king('w');
-    const x=king.x-4;
-    let y=king.y-10;
-    while([...this.units.values()].some(u=>u.x>=x&&u.x<x+8&&u.y>=y&&u.y<=y+1))y-=2;
-    for(let j=0;j<3;j++)for(let i=0;i<8;i++)this.cleared.add(cellKey(x+i,y+j));
-    this.army('b',x,y,1);
+    // Seeded ordering keeps a pending reward identical across save/reload.
+    const candidates=[];
+    for(let dy=-18;dy<=18;dy++)for(let dx=-18;dx<=18;dx++){
+      const radius=Math.max(Math.abs(dx),Math.abs(dy));
+      if(radius<12)continue;
+      candidates.push({dx,dy,rank:noise(this.seed+this.crowns*7919,dx,dy)});
+    }
+    candidates.sort((a,b)=>a.rank-b.rank);
+    for(const {dx,dy} of candidates){
+      const forward=Math.abs(dx)>Math.abs(dy)?[-Math.sign(dx),0]:[0,-Math.sign(dy)];
+      const across=[forward[1],-forward[0]],cells=[];
+      for(let row=0;row<3;row++)for(let file=0;file<8;file++)cells.push({
+        x:king.x+dx+(file-4)*across[0]+row*forward[0],
+        y:king.y+dy+(file-4)*across[1]+row*forward[1],row,file});
+      if(cells.some(p=>this.at(p.x,p.y)))continue;
+      for(const {x,y,row,file} of cells){
+        this.cleared.add(cellKey(x,y));
+        if(row<2)this.put('b',row?'p':ranks[file],x,y,row*8+file);
+      }
+      break;
+    }
     this.round++;
     this.turn='w';
   }

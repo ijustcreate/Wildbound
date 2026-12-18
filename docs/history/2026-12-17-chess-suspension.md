@@ -1,0 +1,17 @@
+# Stationary chess suspension
+
+BUG-00892. Chess previously blocked walking input while the complete world simulation, world canvas, inventory, minimap and audio scans continued. Stationary solo classic and Endless chess now suspend those paths. Input, chess animation and AI, diagnostics and periodic persistence continue. Resize invalidates the retained backdrop. Pending terrain replies can refresh it at most twice per second until scenery is ready. Exiting resets the fixed clock to avoid replaying paused time.
+
+Network rooms, additional players, trains, ships, boats, vehicles, mounts, floating logs, elevated supports, swimming, jumping, sliding and active travel retain world updates. Conservative elevated-support exclusions also include fixed ledges. The public pause flag is unchanged.
+
+The first inspection found late terrain assets could leave a temporary fallback frozen. Added bounded redraw on completed worker assets and checked zero missing scenery before measuring. The second pass stopped repeated ambient scans and pinned-board paints and protected sliding actors and homestead travel. Inspected the full chess overlay and resize capture in context.
+
+54 focused Node tests passed. Muted isolated Electron verified classic and Endless suspension, a chess move and stored progress, resize, exit with update steps no greater than 50 ms, co-op continuation and train continuation. Benchmark seed 500000, Wild Lands at 5877/2404, one player and view, shadows on, editor off, 1282 by 802 viewport. Baseline used the ca5938d8 main loop with identical settings. Baseline main-loop CPU median/p95/max 138.7/321.4/321.4 ms, simulation median 15.5 ms and world draw median 106.1 ms. Revised median/p95/max 1.7/3.3/4.8 ms. The three-second revised sample had zero simulation, world and inventory calls. Main-loop CPU excludes the chess board's separate callback. Offscreen Electron frame intervals were 16.7/16.8/33.4 ms in that run. This is a synthetic benchmark, not a physical controller, phone or hardware FPS claim. Actor counts diverge because the original world continues spawning.
+
+Source remains modified on ca5938d8. Local test artifacts are in test-output/chess-suspension. The local task records the allocated desktop version and packaged verification. No web deployment or source push for this change.
+
+Final resize inspection found the Electron compositor could clear retained canvases during layout. A 350 ms redraw period now lets the resized surface settle before suspension resumes. alphav0.121 predates this correction and was never assigned the shortcut.
+
+Normal hidden Electron also passed the full integration checks. Its one-second throttled frames exposed a test wait assumption, which was corrected. The first resumed simulation frame is now capped at one 60 Hz step. alphav0.122 predates this last cap. Both earlier packages remain preserved.
+
+Final desktop alphav0.123 passed the same muted isolated integration test against resources/app. The three changed runtime files match source hashes. Launcher identity and shortcut were verified. Normal-profile shortcut C:\Users\New User\Desktop\Wildbound (alphav0.123).lnk targets C:\Users\New User\Desktop\Wildbound\Play Wildbound.cmd with -BuildDirectory "dist\alphav0.123\Wildbound-win32-x64". Executable is dist/alphav0.123/Wildbound-win32-x64/Wildbound.exe. No existing game process was stopped. Other ongoing chess and art edits were preserved.

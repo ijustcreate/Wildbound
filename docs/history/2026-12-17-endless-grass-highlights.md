@@ -1,0 +1,7 @@
+# Endless highlights preserve meadow texture
+
+User screenshot showed flat salmon and tan squares covering the grass. The shared chessTile painter used opaque fills. Endless now opts into grass tinting: 18% safe moves, 30% unsafe moves and selection, 32% threatened units, 38% checking units, and 12% recent moves. Move diamonds, capture chevrons, selection and check outlines remain readable; threat borders use 75% opacity. Classic board fills retain their existing appearance. State is restored around each tint so other rendering is unaffected.
+
+Reference: user's attached board crop and existing native meadow at 40 by 28 pixels per tile. Local chess/highlight reference lookup found no matches. Captured a before image in isolated muted Electron. First pass exposed grass throughout; correction pass differentiated safe and unsafe tints. Refinement reduced recent-move fill and threat-border opacity. Inspected final straight, rotated and compact scenes with selections, captures, threats and recent moves.
+
+44 focused chess/native-art tests passed. Extended verify-chess-beacons.cjs with native highlight fixtures; eight fixtures plus compact capture passed without renderer errors. Art audit rebuilt and git diff --check passed. Screenshots remain local under test-output/chess-beacons. No physical controller or full game test. Based on ca5938d8c8cb888637f19c17884942ee9a635f6b with existing uncommitted work preserved. Source only; no commit, push, package, launcher or profile changes.

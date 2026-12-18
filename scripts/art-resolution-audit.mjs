@@ -11,6 +11,9 @@ process.chdir(fileURLToPath(new URL('..',import.meta.url)));
 const out='art-audit';
 fs.mkdirSync(out,{recursive:true});
 const rows=[];
+add('Native','Interface','Endless king rim crowns','chess-king-beacons','19 × 19',
+  'Integer-pixel crowns at tabletop scale; separate blue and red nodes with inward-set bearing arrows.',
+  'src/wildbound-chess-beacons.mjs');
 function add(status,group,name,id,grid,reason,source){
  rows.push({status,group,name,id,grid,reason,source});
 }

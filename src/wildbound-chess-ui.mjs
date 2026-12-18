@@ -1,4 +1,5 @@
 import {originalSlot} from './wildbound-chess-roster.mjs';
+import {stationaryChess} from './chess-suspension.mjs';
 import {unitCard} from './wildbound-chess-card.mjs';
 import {openEndless} from './wildbound-chess-endless-ui.mjs';
 import {balloon} from './wildbound-chess-balloon.mjs';
@@ -791,6 +792,13 @@ function controller(state, pad, previous, mapping) {
       if (state.dialog.open && !buttons(state).includes(document.activeElement)) buttons(state)[0]?.focus();
     }
   }
+}
+
+export function chessWorldCanSleep(world, dialog) {
+  const state = activeChess;
+  return !!state && state.world === world && state.dialog === dialog && dialog.open &&
+    state.room === expeditionRoom(world,state.hero) &&
+    stationaryChess(world,state.hero,state.table);
 }
 
 export function chessTablePartner(world, dialog, device) {

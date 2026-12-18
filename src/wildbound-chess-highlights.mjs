@@ -8,10 +8,17 @@ export const rectangle = (c, x, y, w, h, fill) => {
 export const polygon = (c, points, fill) => pixelPolygon(c, points.map(([x, y]) => ({x, y})), fill);
 export const pixelEdge = (c, [x, y], [a, b], color, width = 1) => pixelLine(c, {x, y}, {x:a, y:b}, color, width);
 
-export function chessTile(c,points,[x,y],{checking,threatened,selected,hint,capture,recent,base}){
+export function chessTile(c,points,[x,y],{checking,threatened,selected,hint,capture,recent,base,grass=false}){
   const fill = checking ? '#e57644' : threatened ? '#f69b96' : selected ? '#ffdf62' : hint ? hint.threatened ? '#993f50' : '#426f95' :
     recent ? '#ad9b6c' : base;
-  if(fill)polygon(c,points,fill);
+  if(fill){
+    // Tint the Endless meadow instead of replacing its blades and checker
+    // values. Keep tactical marks opaque and classic board fills unchanged.
+    c.save();
+    if(grass)c.globalAlpha*=checking ? .38 : threatened ? .32 : selected ? .30 : hint ? (hint.threatened ? .30 : .18) : .12;
+    polygon(c,points,fill);
+    c.restore();
+  }
   if (checking) {
     const inset=p=>[x+(p[0]-x)*.78,y+(p[1]-y)*.78];
     for (let i=0;i<4;i++) {
@@ -30,7 +37,10 @@ export function chessTile(c,points,[x,y],{checking,threatened,selected,hint,capt
     } else polygon(c, [[x, y - 3], [x + 5, y], [x, y + 3], [x - 5, y]], ink);
   }
   if (!selected && threatened) {
+    c.save();
+    if(grass)c.globalAlpha*=.75;
     for (let i = 0; i < 4; i++) pixelEdge(c, points[i], points[(i + 1) % 4], '#f38680');
+    c.restore();
   }
 }
 

@@ -4,6 +4,7 @@ import {unitCard} from './wildbound-chess-card.mjs';
 import {chessTile,chessOutlines,kingBadge,pixelEdge} from './wildbound-chess-highlights.mjs';
 import {chessScreenStep,CHESS_VIEW_STEP} from './wildbound-chess-view.mjs';
 import {EndlessChess,cellKey,noise} from './wildbound-chess-endless.mjs';
+import {kingRimPoint,drawKingBeacon} from './wildbound-chess-beacons.mjs';
 import {drawMeadowPatch} from './meadow-art.mjs';
 import {paintPineTier} from './forest-pine-art.mjs';
 import {drawSoldier,wizardFrame,chessTiming,drawDefeat,drawReaction} from './wildbound-chess-armies.mjs';
@@ -122,7 +123,8 @@ export function openEndless(state,leave){
   const overhead=204; // Headroom for the tallest pine at 250% zoom.
   const canvas=element('canvas','wb-chess-canvas');
   canvas.width=W*cols*2;canvas.height=(H*rows+overhead)*2;canvas.tabIndex=0;
-  canvas.setAttribute('aria-label','Endless chess field');
+  canvas.setAttribute('aria-label','Endless chess field. Rim crowns point to offscreen kings: blue is yours, red is the enemy.');
+  canvas.title='Rim crowns: blue = your king · red = enemy king';
   const surface=canvas.getContext('2d');
   const ground=document.createElement('canvas');
   ground.width=canvas.width;ground.height=H*rows*2;
@@ -353,7 +355,7 @@ export function openEndless(state,leave){
       const recent=last&&(last.x===x&&last.y===y||last.from.x===x&&last.from.y===y);
       if(chosen||cursor||threatened||checking||recent||hint){
         const points=[tile(x,y),tile(x+1,y),tile(x+1,y+1),tile(x,y+1)];
-        chessTile(c,points,[a*W,b*H],{checking,threatened,selected:chosen,hint,capture:hint?.target,recent});
+        chessTile(c,points,[a*W,b*H],{checking,threatened,selected:chosen,hint,capture:hint?.target,recent,grass:true});
         if(chosen)selectedOutline=points;
         if(cursor)cursorOutline=points;
       }
@@ -481,6 +483,26 @@ export function openEndless(state,leave){
       }
     }
     surface.globalAlpha=1;
+    surface.setTransform(2,0,0,2,0,2*overhead);
+    const beacons=[];
+    for(const side of ['w','b']){
+      const king=game.king(side);
+      if(!king)continue;
+      const actor=objects.find(o=>o.u===king);
+      const [x,y]=actor?[actor.x,actor.y-9]:point(king).map((v,i)=>v-(i?9:0));
+      const rim=kingRimPoint((x-cx)*zoom,(y-cy)*zoom);
+      if(rim)beacons.push({...rim,side});
+    }
+    // Keep both crowns readable when both kings lie along the same bearing.
+    if(beacons.length===2&&Math.hypot(beacons[0].x-beacons[1].x,beacons[0].y-beacons[1].y)<23){
+      const mid=Math.atan2(beacons[0].y/164,beacons[0].x/287);
+      beacons.forEach((b,i)=>{
+        b.bearing={x:b.x,y:b.y};
+        const t=mid+(i?1:-1)*.075;
+        b.x=287*Math.cos(t);b.y=164*Math.sin(t);
+      });
+    }
+    for(const beacon of beacons)drawKingBeacon(surface,cx+beacon.x,cy+beacon.y,beacon.side,beacon.bearing??beacon);
   }
   function step(now){
     if(action&&now-action.start>=action.duration){

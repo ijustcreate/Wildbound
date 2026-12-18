@@ -46,7 +46,8 @@ import {observatoryPartnerCanMove,placeObservatoryOverlay} from './src/observato
 import {minimapTravelPoint,syncPlayMapOffset} from './src/play-map-layout.mjs';
 import {inTwilightReality} from './src/twilight-reality.mjs';
 import {travelFromDevMinimap} from './src/dev-minimap-travel.mjs';
-import {placeWildboundChessOverlay,chessTablePartner} from './src/wildbound-chess-ui.mjs';
+import {placeWildboundChessOverlay,chessTablePartner,chessWorldCanSleep} from './src/wildbound-chess-ui.mjs';
+import {ChessBackdrop} from './src/chess-suspension.mjs';
 import {joinPocketConsole,openPocketGame,placePocketConsole,pocketArcadeActive,pocketGamePrompt,releasePocketController,startReadyPocketGame} from './src/holiday-pocket-game.mjs';
 import {syncNothingDesktopFrame} from './src/wildbound-desktop-portal.mjs';
 import { controllerGlyph } from './src/controller-glyphs.mjs';
@@ -2786,7 +2787,10 @@ function checkWarmup(now, elapsed) {
   if (warming.screen === 'play') wildsWarmed = true;
   finishWarmup();
 }
+const chessBackdrop = new ChessBackdrop();
+let chessSuspended = false;
 function frame(now) {
+  const wasChessSuspended = chessSuspended;
   const cpuStart = metrics.enabled ? performance.now() : 0;
   const interval = Math.max(0, (now - last) / 1000);
   const elapsed = warming ? Math.min(interval, fixedClock.step) : interval;
@@ -2827,6 +2831,12 @@ function frame(now) {
         settings:{map:$('environment').value,difficulty:$('difficulty').value,dice:Number($('dice-count').value)},errors:diagnosticErrors});
     }
     const modal=document.querySelector('dialog[open]');
+    const sleepChess = screen==='play' && !warming && !preparingMotion && !paused &&
+      !liveEditor.active && !rooms.role && chessWorldCanSleep(game,modal);
+    if (sleepChess !== chessSuspended) resetPlayClock();
+    chessSuspended = sleepChess;
+    const paintChessBackground = chessBackdrop.update(sleepChess,game,game.players[0],
+      innerWidth,innerHeight,window.devicePixelRatio,now);
     const blocked = !!warming || wasBlocked || paused || !!modal;
     for(const [device,input] of Object.entries(inputs)) {
       const visitor=screen==='play'&&!paused&&!preparingMotion&&!liveEditor.holding&&chessTablePartner(game,modal,device);
@@ -2858,12 +2868,13 @@ function frame(now) {
     if (screen === "play" && renderer && !adventureMotionRequest) {
       game.onPocketReady?.();
       const effective = rooms.tick(game, dt, inputs);
-      const simulating=!paused&&!liveEditor.holding&&!pocketArcadeActive(game)&&rooms.role!=='client';
+      const simulating=!chessSuspended&&!paused&&!liveEditor.holding&&!pocketArcadeActive(game)&&rooms.role!=='client';
       const entrance=simulating&&advanceScenes(game,dt,boardMagicSettings.reducedMotion||matchMedia('(prefers-reduced-motion: reduce)').matches);
       if (simulating&&!entrance){
-        frameLoad(game,elapsed);
+        const playElapsed=wasChessSuspended?Math.min(elapsed,fixedClock.step):elapsed;
+        frameLoad(game,playElapsed);
         metrics.measure("simulation", () =>
-          fixedClock.advancePlay(elapsed, (step,lastStep) => {
+          fixedClock.advancePlay(playElapsed, (step,lastStep) => {
             if(lastStep)previousTrainRenderStep=captureTrainRenderStep(game);
             game.update(step, effective);
             captureMotion(game,step);
@@ -2871,7 +2882,7 @@ function frame(now) {
           }),
         );
       }else resetPlayClock();
-      if(!paused&&rooms.role!=='client')rememberSafePositions(game,dt);
+      if(!chessSuspended&&!paused&&rooms.role!=='client')rememberSafePositions(game,dt);
       saveAge += dt;
       if (saveAge > 5 && !paused && rooms.role !== "client") {
         profiles.capture(game);
@@ -2879,27 +2890,32 @@ function frame(now) {
         saveAge = 0;
       }
       renderer.animator.metrics = metrics;
-      metrics.measure("world", () => {
-        renderer.playHudMap=null;
-        motionPhase(game,fixedClock.remainder/fixedClock.step);
-        renderer.trainMotionFrame=prepareTrainRenderFrame(game,previousTrainRenderStep,fixedClock.remainder/fixedClock.step);
-        renderer.draw(game, dt);
-        syncPlayMapOffset($('play'),renderer);
-        placeObservatoryOverlay(game,renderer);
-        placeWildboundChessOverlay(game,renderer);
-        if(liveEditor.active)metrics.measure('liveEdit',()=>liveEditor.draw(renderer));
-        (renderer.bellglassEffect??=new BellglassScreenEffect()).draw(renderer.ctx,game);
-        drawCampSleep(renderer,game);
-        drawBossTitle(renderer,game);
-      });
-      metrics.measure("inventory", () =>
-        heroUI.draw(
-          game,
-          renderer,
-          rooms.role === "client" ? rooms.playerId : null,
-        ),
-      );
-      fieldKit.tick(now / 1000);
+      if (paintChessBackground) {
+        metrics.measure("world", () => {
+          renderer.playHudMap=null;
+          motionPhase(game,fixedClock.remainder/fixedClock.step);
+          renderer.trainMotionFrame=prepareTrainRenderFrame(game,previousTrainRenderStep,fixedClock.remainder/fixedClock.step);
+          renderer.draw(game, dt);
+          syncPlayMapOffset($('play'),renderer);
+          placeObservatoryOverlay(game,renderer);
+          placeWildboundChessOverlay(game,renderer);
+          if(liveEditor.active)metrics.measure('liveEdit',()=>liveEditor.draw(renderer));
+          (renderer.bellglassEffect??=new BellglassScreenEffect()).draw(renderer.ctx,game);
+          drawCampSleep(renderer,game);
+          drawBossTitle(renderer,game);
+        });
+        metrics.measure("inventory", () =>
+          heroUI.draw(
+            game,
+            renderer,
+            rooms.role === "client" ? rooms.playerId : null,
+          ),
+        );
+        fieldKit.tick(now / 1000);
+      }
+      // Chess owns its animated canvas and input. Keep placement/validity checks
+      // alive while retaining the world canvas between resize events.
+      if (!paintChessBackground) placeWildboundChessOverlay(game,renderer);
       if(game.trainTest?.boardInvitation)drawBoardInvitation(renderer,game);
       const homeBoard=homesteadBoardView(game,true),roll=homeBoard?.roll||game.roll;
       const pinnedHome=boardPinned&&!roll&&homesteadBoardView(game);
@@ -2909,7 +2925,7 @@ function frame(now) {
       $("board-panel").classList.toggle("hidden", !boardVisible);
       $("board-panel").classList.toggle('board-sequence',!!roll);
       $('close-board').disabled=!!roll&&!(homeBoard?.roll.resolved&&!homeBoard.portal&&rooms.role!=='client');
-      if (boardVisible) {
+      if (boardVisible && paintChessBackground) {
         const boardCanvas=$('board-closeup'),boardWidth=Math.max(560,Math.round(boardCanvas.getBoundingClientRect().width*Math.min(2,window.devicePixelRatio||1))),boardHeight=Math.round(boardWidth*380/560);
         if(boardCanvas.width!==boardWidth||boardCanvas.height!==boardHeight){boardCanvas.width=boardWidth;boardCanvas.height=boardHeight;}
         const c = boardCanvas.getContext("2d");c.setTransform(boardCanvas.width/560,0,0,boardCanvas.height/380,0,0);
@@ -2947,7 +2963,7 @@ function frame(now) {
           : pinnedHome ? "Interact at the Homestead table to roll." : "Figures walk every space. The jungle keeps moving.";
       }
       hudAge += dt;
-      if (hudAge > 0.12) {
+      if (hudAge > 0.12 && paintChessBackground) {
         updateHud();
         hudAge = 0;
       }
@@ -2959,11 +2975,15 @@ function frame(now) {
       if (game.phase === "lost" && !paused) showDefeatMenu();
     }
   }
-  syncNothingDesktopFrame(game,renderer,ready&&screen==='play'&&!paused&&!liveEditor.active&&!adventureMotionRequest&&rooms.role!=='client',drawItem);
+  syncNothingDesktopFrame(game,renderer,ready&&screen==='play'&&!chessSuspended&&!paused&&!liveEditor.active&&!adventureMotionRequest&&rooms.role!=='client',drawItem);
   if (ready && screen === "lobby") {rooms.tick(game, dt, {});if(rooms.role!=='client')tickMeltingIce(game,dt,'lobby');}
   if(!audio.unlocked&&Array.from(getGamepads()||[]).some(p=>p?.buttons.some(b=>b.pressed)))startMusic();
   syncPlayPvpBadge($('pvp-safe-indicator'),game.pvp,screen==='play');
-  routeMusic(elapsed); audio.update(game,pageAudioActive&&screen==="play"&&!paused,pageAudioActive&&(screen==="play"||screen==="lobby")&&!paused);updateTrainAudio(audio,game,pageAudioActive&&screen==="play"&&!paused);
+  if(!chessSuspended)routeMusic(elapsed);
+  if(!chessSuspended || !wasChessSuspended){
+    audio.update(game,pageAudioActive&&screen==="play"&&!chessSuspended&&!paused,pageAudioActive&&(screen==="play"||screen==="lobby")&&!chessSuspended&&!paused);
+    updateTrainAudio(audio,game,pageAudioActive&&screen==="play"&&!chessSuspended&&!paused);
+  }
   if (warming) checkWarmup(now, interval);
   if(metrics.enabled&&cpuStart)metrics.record('cpu',performance.now()-cpuStart);
   performanceOverlay.tick(now,{game,screen,paused:paused||liveEditor.holding,renderer,canvas:renderer?.canvas,views:renderer?.splitViews?.length||1,memory:performance.memory,errors:diagnosticErrors,version:window.desktop?.version,isVisible:canSee});
