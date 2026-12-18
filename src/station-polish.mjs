@@ -171,17 +171,39 @@ function plantAt(c,x,y,id,variant,scale=.74) {
 
 function paintForecourt(c,s,t,ground) {
   const {left,right,top,bottom}=layout(s);
-  const {apron,path,entry,landing:end,dx,dy,length:len}=ground;
+  const {apron,path:walkway,entry,landing:end,dx,dy,length:len}=ground;
   const timber=t.id==='swamp';
   const pathInk=t.paving;
+  if(t.id==='ice'){
+    const x=Math.floor(left-32),y=Math.floor(top-30);
+    // A single coursed stone bed runs from the concourse to the platform.
+    c.save();path(c,apron.map(p=>[p.x,p.y]));c.clip();
+    fill(c,x,y,s.w+66,s.h+100,'#536575');
+    for(let j=0;j<22;j++)for(let i=-1;i<18;i++){
+      const u=x+30*i+15*(j%2),v=y+13*j,k=(i*17+j*31+91)%7;
+      fill(c,u,v,29,12,['#8195a2','#889daa','#839aa8','#7d92a2'][k%4]);
+      fill(c,u+1,v,27,1,'#afc1ca');fill(c,u,v+11,29,1,'#687d90');
+      if(k===1)fill(c,u+4,v+3,6,1,'#94acb8');
+    }
+    for(let i=0;i<4;i++){
+      fill(c,entry.x-43,bottom+8+i*11,86,10,i%2?'#445970':'#506580');
+      fill(c,entry.x-5,bottom+11+i*11,10,3,'#bfac79');
+    }
+    for(const u of [entry.x-49,entry.x+45]){
+      fill(c,u,bottom,5,58,'#455366');fill(c,u+1,bottom,2,58,'#cfb174');
+    }
+    c.restore();
+  }else{
   pavers(c,apron.map(({x,y})=>[x,y]),{x:left-31,y:top-29,w:s.w+64,h:s.h+84},pathInk,timber?'timber':'stone');
-  pavers(c,path.map(({x,y})=>[x,y]),{x:Math.floor(Math.min(entry.x,end.x)-30),y:Math.floor(Math.min(entry.y,end.y)-30),
+  pavers(c,walkway.map(({x,y})=>[x,y]),{x:Math.floor(Math.min(entry.x,end.x)-30),y:Math.floor(Math.min(entry.y,end.y)-30),
     w:Math.ceil(Math.abs(dx)+60),h:Math.ceil(Math.abs(dy)+60)},pathInk,timber?'timber':'stone');
 
+  }
   // Low vegetation stays outside the avenue and uses the forest's own contours.
   const pockets=[[left-22,top+22,0,.63],[right+18,top+21,1,.62],
     [left+46,bottom+42,2,.72],[right-37,bottom+45,3,.68]];
   for(const [x,y,v,scale] of pockets) {
+    if(t.id==='ice')continue;
     const px=x-entry.x,py=y-entry.y;
     const k=Math.max(0,Math.min(1,(px*dx+py*dy)/(len*len)));
     if(Math.hypot(px-k*dx,py-k*dy)<58) continue;
@@ -737,6 +759,21 @@ function paintDeck(c,samples,t,start,end) {
     // The deck edge follows the same sampled rail normals used for walking.
     shape(c,[[a.far.x,a.far.y],[b.far.x,b.far.y],[b.far.x+2,b.far.y+8],
       [a.far.x+2,a.far.y+8]],paving[0]);
+    if(t.id==='ice'){
+      slab(c,a,b,0,1,'#8195a2');
+      slab(c,a,b,.01,.045,'#35485b');slab(c,a,b,.045,.085,'#e7c279');
+      slab(c,a,b,.09,.11,'#455568');
+      for(let j=0;j<5;j++){
+        const f=.115+j*.175;
+        slab(c,a,b,f,f+.012,'#627887');
+        slab(c,a,b,f+.012,f+.022,'#acc0c9');
+        const offset=j%2?.5:0;
+        const m=pointAt(a.near,b.near,offset),n=pointAt(a.far,b.far,offset);
+        const p=pointAt(m,n,f),q=pointAt(m,n,f+.175);
+        line(c,p.x,p.y,q.x,q.y,'#617584');
+      }
+      continue;
+    }
     slab(c,a,b,0,1,paving[1]);
     for(let col=0;col<4;col++) {
       const lo=.13+col*.205,hi=lo+.183;

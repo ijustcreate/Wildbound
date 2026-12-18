@@ -3,13 +3,22 @@ import test from 'node:test';
 import {Game} from '../src/core.mjs';
 import {HOGWARTS_CRYSTAL_FORTUNES} from '../src/hogwarts-crystal-fortunes.mjs';
 import {activeDivinationSeat,divinationCrystalActive,divinationSeatedSubject} from '../src/hogwarts-divination-interactions.mjs';
-import {DIVINATION_TOWER_MAP,HOGWARTS_DIVINATION_ROOM} from '../src/hogwarts-divination-room.mjs';
+import {DIVINATION_TOWER_MAP,HOGWARTS_DIVINATION_ROOM,divinationTowerWalkable} from '../src/hogwarts-divination-room.mjs';
 import {hogwartsWorldPoint} from '../src/hogwarts-layout.mjs';
 import {npcDialogueView} from '../src/npc-quests.mjs';
 import {restoreSession,saveSession} from '../src/session.mjs';
 import {trainInteraction,trainPrompt} from '../src/train-test.mjs';
 import {switchWildLandsLayer} from '../src/wild-lands-world.mjs';
 import {enterWildLands} from '../src/wild-lands.mjs';
+
+test('the east stool has a clear approach beside the tea sideboard',()=>{
+  const {sideboard}=DIVINATION_TOWER_MAP.furniture;
+  const stool=DIVINATION_TOWER_MAP.tables[1].chairs[1];
+  assert.ok(sideboard.x-sideboard.rx>stool.x+stool.rx);
+  assert.ok(divinationTowerWalkable(stool.x,stool.y+22,9));
+  assert.ok(divinationTowerWalkable(447,218,9));
+  assert.ok(!divinationTowerWalkable(sideboard.x,sideboard.y));
+});
 
 function classroom(){
   const game=new Game(()=>.25,{deferWorld:true});

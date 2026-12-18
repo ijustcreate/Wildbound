@@ -123,7 +123,7 @@ function paintTerrain() {
   }
   const grove=[[528,55,33],[556,69,19],[1053,51,16],[1091,65,13],[1149,103,18],[274,338,17],[304,352,13],[57,507,23],[39,477,16],[86,552,23],[134,639,19],[145,680,15],[51,717,24],[26,689,15],[44,1066,23],[92,1121,24],[151,1193,25],[183,1230,21],[894,1195,18],[1123,1161,20],[1164,1138,14]];
   for(const [x,y,r] of grove) tree(c,x,y,r);
-  for(const {shape,material} of CASTLE_ROOFS) {
+  for(const {shape,material,feature} of CASTLE_ROOFS) {
     trace(c,shape);stroke(c,'#282f34',7);fill(c,pattern(c,material));stroke(c,'#687676',2);
     c.save();c.clip();
     const {x1,y1,x2,y2}=shape;
@@ -135,6 +135,19 @@ function paintTerrain() {
       }
       if(horizontal)block(c,x1,(y1+y2)/2,x2-x1,2,'#b4bba7');
       else block(c,(x1+x2)/2,y1,2,y2-y1,'#b4bba7');
+    } else if(feature==='west-tower') {
+      // A corner-to-corner ridge crosses the courtyard cutout on this roof.
+      // Shade complete slate courses toward the library wall.
+      const crest=528; // First full tile at the tower peak.
+      for(let y=y1-y1%8;y<y2;y+=8){
+        for(let x=crest+(y/8%2)*8;x<x2;x+=16){
+          c.globalAlpha=.56*((x-crest)/(x2-crest))**2;
+          block(c,x,y,16,8,'#102134');
+        }
+      }
+      c.globalAlpha=1;
+      trace(c,shape);stroke(c,'#17253555',6);
+      stroke(c,'#92a7aa75',2);
     } else {
       poly(c,[[x1,y2],[x2,y2],[x2,y1],[x1,y2]],'#17253563');
       traceLine(c,[[x1,y2],[x2,y1]]);stroke(c,'#718587',2);
@@ -159,6 +172,29 @@ function paintRoom(c,room) {
   if(room.name.endsWith('Grounds')) return;
   trace(c,shape);
   fill(c,nativePattern(c,material));
+  if(room.name==='Library Corridor')paintLibraryBorder(c,shape);
+}
+// Flush oak edging leaves the stair approaches open. The dining tower
+// overlaps the south end and paints its own threshold over the border.
+function paintLibraryBorder(c,{x1,x2,y1,y2}){
+  // The existing west stone jamb already covers the plank ends.
+  const x=x2-2;
+  block(c,x-1,y1,6,y2-y1,'#32231f');
+  block(c,x,y1,4,y2-y1,'#78543a');
+  block(c,x,y1,1,y2-y1,'#ba8c5a');
+  for(let y=y1+16;y<y2;y+=16){
+    block(c,x,y,4,1,'#412e26');
+    block(c,x+1,y+1,2,1,'#a87f50');
+    block(c,x+2,y-10,1,6,'#67452e');
+  }
+  block(c,x1-2,y1-3,x2-x1+5,6,'#32231f');
+  block(c,x1-2,y1-2,x2-x1+4,4,'#78543a');
+  block(c,x1-2,y1-2,x2-x1+4,1,'#ba8c5a');
+  block(c,x1+6,y1,9,1,'#946a44');
+  block(c,x1+21,y1+1,15,1,'#603e2b');
+  block(c,x-1,y1-3,6,6,'#472e24');
+  block(c,x,y1-2,4,4,'#a67a43');
+  block(c,x+1,y1-1,2,2,'#e3bd75');
 }
 function paintPath(c,path) {
   const {points,width,material}=path;
@@ -191,6 +227,16 @@ function paintStudyRunner(c,{x,y,w,h,variant}){
     for(const side of [x+4,x+w-5])block(c,side,y+n,1,2,selvage);
     if(n%16!==7)continue;
     const cx=x+w/2;
+    if(variant==='Academic Hall'){
+      // Mirror each stitch about the join between the two middle pixels.
+      for(const left of [cx-4,cx]){
+        block(c,left,y+n,4,1,stitch);
+        block(c,left+1,y+n-1,2,3,selvage);
+      }
+      block(c,cx-1,y+n-2,2,5,stitch);
+      block(c,cx-1,y+n,2,1,cloth);
+      continue;
+    }
     block(c,cx-3,y+n,7,1,stitch);block(c,cx,y+n-2,1,5,stitch);
     block(c,cx-2,y+n-1,1,3,selvage);block(c,cx+2,y+n-1,1,3,selvage);
   }
@@ -235,7 +281,7 @@ function decorateServiceRoom(room,objects){
   }
 }
 
-function decorateRoom(room, objects) {
+function decorateRoom(room, objects, rooms) {
   if(room.feature==='potions-classroom'){
     objects.push(...potionsClassroomFixtures());
     return;
@@ -255,6 +301,15 @@ function decorateRoom(room, objects) {
   const rug=(relX,relY,w,h)=>add('rug',cx+relX,cy+relY,w,h,false,false);
   const lamp=(x,y)=>add('sconce',x,y,5,5,false,true);
   const furniture=(kind,x,y,w,h)=>add(kind,x,y,w,h,true,true);
+  if(feature==='reading-nook'){
+    for(const side of [-1,1]){
+      furniture('shelves',cx+side*26-12,y1+9,24,10);
+      lamp(cx+side*38,cy+4);
+      objects.push({...prop('readingChair',cx+side*27-4,cy+8,9,9),angle:Math.PI*(side<0 ? .32 : .68),variant:side>0?1:0});
+    }
+    objects.push({...prop('rug',cx-19,cy-5,38,25,false,false),variant:'crest'});
+    return;
+  }
   if(room.name==='Reading Room'){
     objects.push({...prop('rug',830,474,87,45,false,false),variant:'crest'});
     furniture('shelves',812,433,39,10);
@@ -352,9 +407,9 @@ function decorateRoom(room, objects) {
     lamp(x1+9,y1+14);
   } else if(feature==='beds') {
     for(let i=0;i<4;i++)for(const side of [0,1]) {
-      furniture(side?'redBed':'greenBed',x1+11+i*31,y1+(side?87:15),24,13);
+      furniture(side?'redBed':'greenBed',x1+8+i*28,y1+(side?87:15),24,13);
     }
-    rug(-42,-7,84,15);lamp(x1+12,y1+44);lamp(x2-16,y1+44);
+    rug(-49,-7,84,15);lamp(x1+12,y1+44);lamp(x2-16,y1+23);
     furniture('bedsideChest',x1+10,y2-19,12,9);
   } else if(feature==='fountain') {
     objects.push(mill(room,'fountain',27,19));
@@ -385,7 +440,9 @@ function decorateRoom(room, objects) {
   } else if(feature==='pumps') {
     if(room.name==='Cistern and Pumps'){
       for(const x of [x1+25,x2-39]) {
-        objects.push({...prop('copper',x,y1+31,13,12,false,true),waterMounted:true});
+        // Keep existing editor references when moving the pumps onto the north wall.
+        const mountX=x<cx?x+3:x-4;
+        objects.push({...prop('copper',mountX,y1,13,9,false,true),editorKey:`copper:${x}:${y1+31}`});
       }
     } else if(room.name==='Fountain Cistern'){
       objects.push({...prop('fountain',cx-12,cy-9,24,18,false,true),waterMounted:true});
@@ -403,7 +460,15 @@ function decorateRoom(room, objects) {
     for(const dx of [13,w-21])for(const dy of [76,162,242])lamp(x1+dx,y1+dy);
   } else if(feature==='academic'||feature==='gallery'||feature==='foyer') {
     if(w>140&&feature!=='academic')rug(-w*.25,-9,w*.5,18);
-    if(feature==='academic')objects.push({...prop('rug',cx-7,cy-82,14,147,false,false),variant:room.name});
+    if(feature==='academic'){
+      // The cross hall extends east beyond the aisle between the classrooms.
+      const west=rooms.find(r=>r.name==='Classroom A').shape;
+      const east=rooms.find(r=>r.name==='Classroom D').shape;
+      const aisleCenter=(west.x2+east.x1)/2;
+      const length=159;
+      const top=Math.round((west.y1+east.y2-length)/2);
+      objects.push({...prop('rug',aisleCenter-10,top,20,length,false,false),variant:room.name});
+    }
     lamp(x1+8,y1+17);lamp(x2-16,y1+17);
     if(feature==='foyer') {
       furniture('knight',x1+79,y1+9,11,10);
@@ -417,7 +482,7 @@ export function hogwartsDecoration(plan,contains) {
   const objects=[];
   for(const [index,room] of plan.rooms.entries()){
     const items=[];
-    decorateRoom(room,items);
+    decorateRoom(room,items,plan.rooms);
     for(const item of items){
       const {x,y,w,h}=item,cx=x+w/2,cy=y+h/2;
       if(!contains(room.shape,cx,cy))continue;
@@ -562,6 +627,16 @@ function stairs(c,port,ports) {
     return;
   }
   if(style==='gate') {
+    if(port.id==='clock-exit'){
+      // This doorway faces west. Keep the passage between the jambs open.
+      block(c,x-7,y-10,3,21,'#988d74');
+      for(const dy of [-12,12]){
+        block(c,x-8,y+dy-6,5,10,'#4b4741');
+        block(c,x-9,y+dy-7,7,3,'#aa9780');
+        block(c,x-7,y+dy-10,3,4,'#efc28a');
+      }
+      return;
+    }
     for(const dx of [-11,9]) {
       block(c,x+dx,y-10,4,17,'#4b4741');block(c,x+dx-1,y-11,6,3,'#aa9780');
       block(c,x+dx+1,y-13,2,3,'#efc28a');

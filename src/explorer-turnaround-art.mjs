@@ -361,6 +361,49 @@ const skullSpans=[
   [[-4,4],[-6,6],[-8,8],[-9,9],[-10,10],[-11,11],[-11,11],[-11,11],[-11,11],[-11,11],
    [-11,11],[-11,11],[-11,11],[-11,11],[-11,11],[-10,10],[-9,9],[-8,8],[-6,6],[-4,4],[-2,2]],
 ];
+// Root to tip, in half-unit pixels. The near ear sweeps behind the
+// cheek even when its joint crosses the head centre in profile.
+const elfFront=[
+  '......kk',
+  '....kkhk',
+  '..kkhhbk',
+  '.khbrsk.',
+  'bbrsbbk.',
+  'bbbbbk..',
+  'bbbsk...',
+  '.skk....',
+];
+const elfTemple=[
+  '........kk',
+  '......kkhk',
+  '...kkkhhbk',
+  'kkkhhbrsk.',
+  'bbbrssbbk.',
+  'bbsrsbbk..',
+  'bbbbbsk...',
+  '.sskkk....',
+];
+const elfProfile=[
+  '...........kk',
+  '........kkkhk',
+  '.....kkkhhbk.',
+  '..kkkhhbrrk..',
+  '.khbbrrssk...',
+  'bbbrsssbk....',
+  'bbbsrbbk.....',
+  '.bbbbsk......',
+  '..sskk.......',
+];
+const elfRear=[
+  '........kk',
+  '......kkhk',
+  '...kkkhhbk',
+  '..bhbbbbk.',
+  '.bbbbbssk.',
+  '.bbbbskk..',
+  '..bbbkk...',
+  '...kk.....',
+];
 const templeEar=[
   '.kkk.',
   'bbbbk',
@@ -477,10 +520,14 @@ function paintTurnaroundEars(c,p,d,skin,visible,face,unlined){
     const x=ear.x+[0,.28,1.7,.42,0,-.42,-1.7,-.28][d]-Math.sign(fromCenter)*inset;
     const profile=d===2||d===6;
     const y=ear.y+(back?-.16:front?-.14:profile?.4:-.55);
-    const at=(dx,dy)=>[x+dx*sign,y+dy];
     if(face==='elf'){
-      cut(c,[at(-.73,-.6),at(.59,-.7),at(2.38,-1.58),at(1.78,.31),at(.83,1.04),at(-.52,1.02)],tones.ink);
-      cut(c,[at(-.51,-.29),at(.48,-.32),at(1.83,-1.13),at(1.45,.16),at(.72,.71),at(-.3,.67)],tones.base);
+      const palette={k:tones.ink,h:tones.light,b:tones.base,
+        r:mixGearColor(tones.base,'#de7766',.45),s:mixGearColor(tones.lip,tones.ink,.35)};
+      const mirrored=front||back?fromCenter<0:d>4;
+      const rows=front?elfFront:back?elfRear:profile?elfProfile:elfTemple;
+      // Only the skin bridge overlaps the cheek. Keep the fold outside it.
+      const left=front?.5:profile||back?-.5:-.75;
+      paintHeadRows(c,rows,palette,x,y,left,profile?-3.25:-2.75,mirrored);
       continue;
     }
     const palette={k:unlined?tones.base:mixGearColor(tones.ink,tones.base,.12),b:tones.base,s:mixGearColor(tones.base,'#89482e',.58)};

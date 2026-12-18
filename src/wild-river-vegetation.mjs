@@ -2,6 +2,7 @@ import {WILD_BRIDGES,WILD_RIVERS} from './wild-lands-geography.mjs';
 import {wildLandsGround,wildLandsSurfaceAt} from './wild-lands-world.mjs';
 import {vegetationWind,vegetationWindStrength} from './vegetation-motion.mjs';
 import {wildWaterTileMask} from './wild-lands-art.mjs';
+import {nearestTrainTrack} from './train-track.mjs';
 
 const CELL=256,SPACING=44,cache=new WeakMap();
 const rippleMasks=new WeakMap();
@@ -54,7 +55,16 @@ function buildRiverPlants(design){
  return grid;
 }
 
-export function riverBankVegetation(design,bounds){
+// A cattail extends about 32 px above its root. Cache its distance at
+// half height for each route, including the route the train has left.
+const stalkDistances=new WeakMap();
+function stalkHitsTrack(route,plant,gauge){
+ let distances=stalkDistances.get(route);
+ if(!distances)stalkDistances.set(route,distances=new WeakMap());
+ if(!distances.has(plant))distances.set(plant,nearestTrainTrack(route,plant.x,plant.y-16).distance);
+ return distances.get(plant)<=gauge/2+36;
+}
+export function riverBankVegetation(design,bounds,train){
  if(!design?.wildLands||design.activeRoom)return [];
  let grid=cache.get(design);
  if(!grid){grid=buildRiverPlants(design);cache.set(design,grid);}
@@ -62,7 +72,10 @@ export function riverBankVegetation(design,bounds){
  for(let cy=Math.floor((top-12)/CELL);cy<=Math.floor((bottom+40)/CELL);cy++){
   for(let cx=Math.floor((left-20)/CELL);cx<=Math.floor((right+20)/CELL);cx++){
    for(const p of grid.get(cx+':'+cy)||[]){
-    if(p.x>=left-20&&p.x<=right+20&&p.y>=top-12&&p.y<=bottom+40)plants.push(p);
+    if(p.x<left-20||p.x>right+20||p.y<top-12||p.y>bottom+40)continue;
+    if(p.kind==='cattail'&&train?.route&&(stalkHitsTrack(train.route,p,design.gauge)||
+       train.otherRoutes?.some(route=>stalkHitsTrack(route,p,design.gauge))))continue;
+    plants.push(p);
    }
   }
  }

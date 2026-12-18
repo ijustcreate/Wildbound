@@ -1,3 +1,4 @@
+import {carsAt,paintCar} from './miniature-railway.mjs';
 import {tau,ink,cream,noise,box,poly,oval,glow,glint,flower,stamp} from './holiday-pixel-art.mjs';
 import {easterCreekY,easterCreekHalfWidth,EASTER_CROSSINGS} from './easter-wilds-layout.mjs';
 
@@ -171,39 +172,6 @@ function fir(c){
  poly(c,[[0,-123],[3,-116],[11,-115],[5,-110],[7,-102],[0,-106],[-7,-102],[-5,-110],[-11,-115],[-3,-116]],'#d28230');
  glint(c,0,-112,7,'#fff6a2');oval(c,0,-112,3,3,'#fff9d1');
 }
-function train(c,time,state){
- const sleepers=state==='mice',elves=state==='elves';
- const cars=sleepers||elves?4:2;
- for(let i=cars-1;i>=0;i--){
-  const a=time*.46-i*.37;
-  const [x,y]=railPoint(a).map(Math.round);
-  c.save();c.translate(x,y);if(Math.sin(a)>0)c.scale(-1,1);
-  oval(c,0,1,11,2,'#4964836b');
-  for(const s of [-6,6]){oval(c,s,-1,3,3,ink);box(c,s-1,-2,3,2,'#c3914c');}
-  box(c,-10,-6,21,4,'#70323b');box(c,-10,-6,21,1,'#f3b854');
-  if(!i){
-   box(c,-9,-17,10,11,'#bc4041');box(c,-11,-18,13,3,'#483342');box(c,-7,-14,5,5,cream);
-   box(c,1,-12,9,6,'#236359');box(c,5,-17,3,6,ink);box(c,4,-18,5,2,'#a95237');
-   glow(c,11,-9,10,'#ffca6299');box(c,10,-10,2,3,'#ffffcd');
-   for(let n=0;n<4;n++){
-    const age=(time*1.3+n*.25)%1;
-    oval(c,6-age*15,-21-age*16,2+n,2,'#fffefa99');
-   }
-  }else{
-   box(c,-9,-10,18,5,'#23605c');box(c,-9,-10,18,1,'#ebb852');
-   for(const u of [-5,3]){
-    if(sleepers){
-     oval(c,u,-13,3,3,'#926d60');oval(c,u-3,-16,2,2,'#bc9080');box(c,u,-14,2,1,ink);
-    }else if(elves){
-     box(c,u-2,-15,5,5,'#d8a77b');poly(c,[[u-4,-15],[u,-23],[u+4,-15]],'#c74043');box(c,u,-23,2,2,cream);
-    }else{
-     box(c,u-3,-16,7,6,'#c14d4d');box(c,u,-17,1,7,cream);
-    }
-   }
-  }
-  c.restore();
- }
-}
 function feast(c,state){
  box(c,-23,-22,47,9,'#953d31');
  for(let x=-22;x<22;x+=4)box(c,x,-16,2,4,'#e8ac53');
@@ -326,7 +294,9 @@ export function festivalSubjects(theme,time,state,visible,party){
     }
    }
   },43,132);
-  add(8101,4847,c=>train(c,time,state),98,0);
+  for(const car of carsAt({x:8080,y:4847},time*.46,1,state)){
+   add(car.x,car.y-9,c=>{c.translate(0,9);paintCar(c,car,time);},31,0);
+  }
  }else if(theme==='thanksgiving'){
   add(7767,5110,c=>feast(c,state),31,40);
  }else if(theme==='easter'){

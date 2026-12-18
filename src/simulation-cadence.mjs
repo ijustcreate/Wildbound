@@ -11,7 +11,13 @@ export function frameLoad(game,elapsed){
  s.pressure=Math.max(0,Math.min(30,s.pressure+(elapsed>.022?4:elapsed<.019?-1:0)));
  if(s.pressure>=12)s.heavy=true;
  if(s.pressure<=2)s.heavy=false;
+ // Ignore isolated hitches and require sustained headroom before restoring shadows.
+ const change=elapsed>.05?6:elapsed<.028||!s.limitShadows?-1:0;
+ s.slowFrames=Math.max(0,Math.min(60,(s.slowFrames??0)+change));
+ if(s.slowFrames>=48)s.limitShadows=true;
+ if(s.slowFrames===0)s.limitShadows=false;
 }
+export const limitShadows=game=>schedules.get(game)?.limitShadows===true;
 export function resetCadence(game){schedules.delete(game);}
 export const underLoad=game=>schedules.get(game)?.heavy===true;
 export function ambientDelta(game,key,dt){

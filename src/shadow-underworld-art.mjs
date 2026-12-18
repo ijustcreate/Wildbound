@@ -118,7 +118,7 @@ function groundChunk(g,cx,cy,at,states,material){
  const tiles=[];for(let y=cy*8-1;y<=cy*8+8;y++)for(let x=cx*8-1;x<=cx*8+8;x++)tiles.push(at(x,y)||'shadow_void');
  const ox=cx*256,oy=cy*256,seed=g.seed||0;
  const hasFloor=tiles.includes('shadow_soil'),layoutKey=hasFloor?shadowFloorContextKey(states,ox,oy,256,at):'';
- const materialKey=hasFloor&&material?`${material.x}:${material.y}:${material.seed}`:'';
+ const materialKey=material?`${material.x}:${material.y}:${material.seed}`:'';
  const key=`${cx}:${cy}:${seed}:${materialKey}:${layoutKey}:${tiles.join(',')}`;let canvas=groundCache.get(key);if(canvas)return canvas;
  canvas=document.createElement('canvas');canvas.width=canvas.height=128;const c=canvas.getContext('2d');
  const tile=(x,y)=>tiles[(y-cy*8+1)*10+x-cx*8+1]||'shadow_void';
@@ -129,7 +129,11 @@ function groundChunk(g,cx,cy,at,states,material){
   const wx=ox+x*2,wy=oy+y*2,k=tile(Math.floor(wx/32),Math.floor(wy/32));
   if(k==='shadow_soil')continue;
   let color;
-  if(riverTile(k)){const flow=Math.sin(wx*.013+Math.sin(wy*.008)*3)+Math.cos(wy*.019);color=riverColors[flow>.7?2:flow<-.65?0:1];}
+  if(riverTile(k)){
+   const x=wx+(material?.x??0),y=wy+(material?.y??0);
+   const flow=Math.sin(x*.013+Math.sin(y*.008)*3)+Math.cos(y*.019);
+   color=riverColors[flow>.7?2:flow<-.65?0:1];
+  }
   else{const v=noise(wx/170,wy/170,seed)*.72+noise(wx/37,wy/37,seed+23)*.28;color=legacyColors[Math.min(3,Math.floor(v*4))];}
   const offset=(y*128+x)*4;data[offset]=color[0];data[offset+1]=color[1];data[offset+2]=color[2];data[offset+3]=255;
  }
@@ -147,14 +151,15 @@ export function drawUnderworldGround(c,g,bounds,at,material){
  const states=[...new Set([g.realmState,...(g.boundlessLoadedChunks||[]).map(e=>e.realmState)].filter(Boolean))];
  const floorStates=states.length?states:localShadowFloor;
  for(let cy=Math.floor(sy/8);cy<=Math.floor(ey/8);cy++)for(let cx=Math.floor(sx/8);cx<=Math.floor(ex/8);cx++)c.drawImage(groundChunk(g,cx,cy,at,floorStates,material),cx*256,cy*256,256,256);
- drawShadowSkyWater(c,g,bounds,at);drawUnderworldWater(c,g,bounds,at);drawUnderworldSouls(c,g,bounds,at);c.restore();return true;
+ drawShadowSkyWater(c,g,bounds,at,material);drawUnderworldWater(c,g,bounds,at,material);drawUnderworldSouls(c,g,bounds,at);c.restore();return true;
 }
-function drawUnderworldWater(c,g,{sx=0,sy=0,ex=50,ey=50},at){
+function drawUnderworldWater(c,g,{sx=0,sy=0,ex=50,ey=50},at,material){
  const time=g.time||0;c.save();
  if(!clipShadowWater(c,{sx,sy,ex,ey},at)){c.restore();return;}
- for(let row=Math.floor(sy*32/47);row*47<(ey+1)*32;row++){
-  const y=row*47+(time*3)%47;c.strokeStyle=row%3?'#8ab8ba16':'#9bd2cd22';c.lineWidth=1;c.beginPath();
-  for(let x=sx*32-16;x<=(ex+1)*32+32;x+=16){const dy=Math.sin(x*.017+row*.7-time*.1)*7;(x===sx*32-16?c.moveTo(x,y+dy):c.lineTo(x,y+dy));}c.stroke();
+ const ox=material?.x??0,oy=material?.y??0,scroll=(time*3)%47;
+ for(let row=Math.ceil((sy*32+oy-scroll-8)/47);row*47<(ey+1)*32+oy-scroll+8;row++){
+  const y=row*47+scroll-oy;c.strokeStyle=row%3?'#8ab8ba16':'#9bd2cd22';c.lineWidth=1;c.beginPath();
+  for(let x=sx*32-16;x<=(ex+1)*32+32;x+=16){const dy=Math.sin((x+ox)*.017+row*.7-time*.1)*7;(x===sx*32-16?c.moveTo(x,y+dy):c.lineTo(x,y+dy));}c.stroke();
  }
  // The existing eastern shallow basin becomes a slow spectral eddy.
  for(const ctx of [g.realmState,...(g.boundlessLoadedChunks||[]).map(e=>e.realmState)].filter(Boolean)){

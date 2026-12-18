@@ -1,3 +1,4 @@
+import {rejectGiantEntry} from './strange-mushroom.mjs';
 import {cellarCrates,slideLimit,cellarStair} from './vigil-crypt.mjs';
 import {spellTransition} from './portal-transition.mjs';
 import {castleInteriorPlan,GREYHAVEN_KITCHEN_FIREPLACE} from './wild-castle-interior.mjs';
@@ -245,6 +246,7 @@ export function interactCastle(g,p,switchRoom){
   return true;
  }
  if(action.kind==='enter'){
+  if(g.players.some(player=>rejectGiantEntry(g,player)))return true;
   const doorway=castleInteriorPlan(1).entrance;
   moveParty(g,1,toCastleWorld(doorway.spawn??doorway),switchRoom);
  }else if(action.kind==='exit')moveParty(g,0,GREYHAVEN.entry,switchRoom);

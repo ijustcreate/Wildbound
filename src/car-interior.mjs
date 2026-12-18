@@ -1,3 +1,4 @@
+import {growthScale} from './strange-mushroom.mjs';
 import {carRoofGeometry} from './car-roof.mjs';
 import {carProject} from './car-projection.mjs';
 import {drawPlayer,playerMotion} from './player-motion.mjs';
@@ -5,7 +6,7 @@ import {PLAYER_RENDER_SIZE} from './render-settings.mjs';
 import {championPower} from './arena-drink-state.mjs';
 import {shrinkingScale} from './shrinking-candy.mjs';
 
-export const carOccupantScale=p=>PLAYER_RENDER_SIZE/48*championPower(p)*shrinkingScale(p);
+export const carOccupantScale=p=>PLAYER_RENDER_SIZE/48*championPower(p)*shrinkingScale(p)*growthScale(p);
 
 const paint=(c,points,color)=>{c.fillStyle=color;c.beginPath();points.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));c.closePath();c.fill();};
 export function carOccupantActor(p,v,seat=p.vehicleSeat||'driver'){

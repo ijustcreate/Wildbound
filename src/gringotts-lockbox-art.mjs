@@ -52,6 +52,31 @@ function track(context,points){
   }
 }
 
+function bufferStop(c,route,time){
+  const [[x,y],[u,v]]=route;
+  slab(c,x-15,y+16,24,32);
+  slab(c,x-14,y+26,12,8);
+  slab(c,x-2,y+26,10,8);
+  slab(c,x-20,y+43,34,6);
+  slab(c,x-22,y+10,40,9);
+  c.save();
+  c.translate(x,y);
+  c.rotate(Math.atan2(v-y,u-x));
+  rect(c,-17,-17,19,34,'#24242e');
+  for(const rail of [-9,7]){
+    rect(c,-15,rail-2,18,7,'#5b4a42');
+    rect(c,-15,rail-2,18,2,'#998370');
+    rect(c,-6,rail-3,9,9,'#292831');
+    rect(c,-4,rail-2,6,6,'#9c8270');
+  }
+  rect(c,-11,-19,9,38,'#271f27');
+  rect(c,-10,-17,6,34,'#9c4839');
+  for(const y of [-15,-5,5,13])rect(c,-10,y,6,4,'#ffd082');
+  c.restore();
+  slab(c,x-17,y-20,17,6);
+  lamp(c,x-9,y-23,time);
+}
+
 function cart(context,position,offset,front){
   context.save();
   context.translate(position.x,position.y);
@@ -59,15 +84,28 @@ function cart(context,position,offset,front){
   const length=offset?42:37;
   const left=-length/2;
   if(front){
-    rect(context,left-1,7,length+2,10,'#26262d');
-    rect(context,left,7,length,7,'#775544');
-    rect(context,left,8,length,2,'#ba8b5d');
-    for(const x of [left+6,-left-10])rect(context,x,14,6,4,'#36303a');
+    for(const x of [left+7,-left-7]){
+      rect(context,x-5,13,10,7,'#211f29');
+      rect(context,x-3,19,6,3,'#211f29');
+      rect(context,x-3,16,6,3,'#716676');
+      rect(context,x-2,19,4,2,'#514859');
+      rect(context,x-1,17,2,2,'#edbc75');
+    }
+    rect(context,left-1,5,length+2,12,'#26262d');
+    rect(context,left,6,length,9,'#495665');
+    rect(context,left,6,length,2,'#deab69');
+    for(const x of [left+2,-4,-left-6]){
+      rect(context,x,8,4,7,'#88613e');
+      rect(context,x+1,9,2,2,'#f9d78a');
+    }
   }else{
     rect(context,left-1,-11,length+2,23,'#292830');
-    rect(context,left,-10,length,20,'#765340');
-    rect(context,left+2,-7,length-4,16,'#49393a');
-    for(let x=left+4;x<-left;x+=10)rect(context,x,-7,2,14,'#65524a');
+    rect(context,left,-10,length,20,'#647483');
+    rect(context,left+2,-7,length-4,16,'#312931');
+    for(const x of [left+6,-left-10]){
+      rect(context,x,-7,5,13,'#894938');
+      rect(context,x,-7,1,13,'#cc8662');
+    }
     rect(context,left-1,-12,length+2,3,'#ba8857');
   }
   context.restore();
@@ -119,7 +157,7 @@ function lockboxGate(context,gate,progress){
 
 export function drawBankLockboxes(renderer,game,width,height,party){
   const context=renderer.ctx;
-  const {x,y,angle,rear,moving,route,attendant,door,chest,progress}=bankCartPosition(game);
+  const {x,y,angle,rear,moving,route,dock,attendant,door,chest,progress}=bankCartPosition(game);
   context.fillStyle='#171822';
   context.fillRect(7550,3820,740,660);
   for(let i=0;i<52;i++){
@@ -131,21 +169,25 @@ export function drawBankLockboxes(renderer,game,width,height,party){
     if(i%2){slab(context,px-11,py+18,22,30);rect(context,px-19,py+43,37,6,'#26252f');}
   }
   track(context,route);
+  bufferStop(context,route,game.time);
   paving(context,7929,4028,189,151);
   paving(context,7984,3953,92,80);
   slab(context,7984,3952,92,11);
   slab(context,7983,3964,8,75);
   slab(context,8069,3964,8,75);
   for(const offset of [-68,65])lamp(context,door.x+offset,door.y+7,game.time);
-  for(let i=1;i<route.length-1;i+=2)lamp(context,route[i][0],route[i][1]-23,game.time);
+  for(let i=3;i<route.length-1;i+=2)lamp(context,route[i][0],route[i][1]-23,game.time);
   rect(context,door.x-17,door.y-35,34,31,'#62516c');
   rect(context,door.x-15,door.y-33,30,27,'#796479');
   if(progress>0)goldenChest(context,chest.x,chest.y);
   lockboxGate(context,door,progress);
   const position={x:x+(moving?Math.sin(game.time*19):0),y,angle};
   cart(context,position,0,false);cart(context,rear,43,false);
-  renderer.animator.draw(context,{id:'bank-driver',name:'Perch',x:x+6,y:y-3,sprite:'alley_goblin',kind:'alley_goblin',
-    goblinRole:'banker',faceX:Math.cos(angle),faceY:Math.sin(angle),hp:1},game.time,36);
+  const driver=moving ? {x:position.x+11*Math.cos(angle),y:y+11*Math.sin(angle),faceX:Math.cos(angle),faceY:Math.sin(angle)}
+    : {x:dock.x+39,y:dock.y-6,faceX:-.8,faceY:.6};
+  if(!moving)rect(context,driver.x-7,driver.y-1,14,3,'#201e2b88');
+  renderer.animator.draw(context,{id:'bank-driver',name:'Perch',...driver,sprite:'alley_goblin',kind:'alley_goblin',
+    goblinRole:'banker',hp:1},game.time,36);
   renderer.animator.draw(context,{id:'bank-attendant',...attendant,sprite:'alley_goblin',kind:'alley_goblin',
     goblinRole:'banker',faceX:-.8,faceY:.6,hp:1},game.time,36);
   for(const p of party.sort((a,b)=>a.y-b.y)){

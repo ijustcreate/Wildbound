@@ -58,27 +58,58 @@ export function drawAlleyGate(c,g,visible){const a=alleyGate(g);if(!a||visible&&
  c.save();c.translate(Math.round(a.x),Math.round(a.y));
  paintDiagonBrickWing(c,-141,9,55,45);paintDiagonBrickWing(c,86,9,55,45);
  shape(c,'#33423966',[[-92,-3],[-72,-18],[78,-15],[102,-3],[98,18],[72,29],[-81,24],[-96,13]]);
- shape(c,'#41483e',[[-90,6],[-90,-75],[-73,-94],[73,-94],[90,-75],[90,6],[80,10],[-80,10]]);
- rect(c,-83,-76,166,78,'#68695a');rect(c,-75,-86,150,10,'#a4a088');
- for(const x of [-80,62]){
-  rect(c,x,-77,18,73,'#858572');
-  for(let y=-72;y<-7;y+=15){
-   rect(c,x+2,y,14,11,'#92907a');rect(c,x+2,y,12,2,'#b2ad92');
-   rect(c,x+12,y+3,4,8,'#6b715f');
+ const brick=(x,y,w,k)=>{
+  rect(c,x,y,w,10,'#402e32');
+  rect(c,x+1,y+1,w-2,8,['#884638','#a5573d','#964a38','#733e37','#a46145'][k%5]);
+  rect(c,x+2,y+1,w-5,1,'#d18b60');rect(c,x+2,y+8,w-3,1,'#562f2c');
+  rect(c,x+2+(k*7%(w-5)),y+4,2,2,'#63312d70');
+ };
+ const f=Math.max(0,progress);
+ for(let row=0;row<4;row++)for(let i=-4;i<=4;i++){
+  const x=i*15+(row%2)*6-7,y=4+row*6;
+  rect(c,x,y,14,6,'#4a4341');rect(c,x,y,13,4,(i+row)%3?'#847366':'#746659');
+ }
+ rect(c,-84,-97,170,102,'#231d29');
+ for(let i=0;i<6;i++){
+  const w=12+i*6;
+  rect(c,-w,-30+i*6,w*2,5,['#49403d','#665445','#846749','#ac875b','#bd9763','#daa86d'][i]);
+  for(let j=-w+7;j<w;j+=13)rect(c,j,-30+i*6,1,5,'#533b34');
+ }
+ for(let row=0;row<10;row++){
+  const y=-96+row*10;
+  for(const s of [-1,1])for(let j=0;j<5;j++){
+   const w=j===0&&row%2?9:17,u=j*17-(row%2&&j?8:0);
+   const k=Math.floor((row*11+j*3)+(s+1)*4);
+   const q=Math.min(1,Math.max(0,(f-.029*(Math.abs(row-5)+j))/.72));
+   const d=q*q*(3-2*q)*[0,0,12,28,40,47,48,48,48,48][row];
+   const v=u+d*(1-u/85),width=Math.max(5,Math.round(w*(1-d/85)));
+   c.save();c.translate(Math.round(s*(v+width/2)),y+5);
+   c.rotate(s*Math.sin(q*Math.PI)*.75);brick(-width/2,-5,width,k);
+   if(j===0&&row===5&&f<1)rect(c,-width/2+2,-2,width-4,3,'#edb24d');c.restore();
   }
-  rect(c,x-4,-79,26,5,'#b4af93');rect(c,x-3,-7,25,7,'#555f50');
  }
- const stones=['#8b7864','#998573','#aa9278','#817363'];
- for(let row=0;row<7;row++)for(let col=0;col<8;col++){
-  const side=col<4?-1:1,dx=side*progress*(30+(3-Math.abs(col-3.5))*10);
-  const x=-62+col*16+dx,y=-84+row*12+progress*Math.abs(col-3.5)*-4;
-  const tint=(col*3+row*5)%stones.length;
-  shape(c,stones[tint],[[x,y+2],[x+2,y],[x+13,y],[x+15,y+2],[x+15,y+10],[x+1,y+10]]);
-  if(tint!==3)rect(c,x+2,y+1,10,1,'#ba9e80');
+ for(const s of [-1,1]){
+  const x=s<0?-59:80;
+  for(let i=0;i<8;i++){
+   const y=-91+i*12;
+   rect(c,x-10,y,20,12,'#41393a');rect(c,x-9,y,18,10,'#776b61');rect(c,x-9,y,17,2,'#b9a38a');
+   rect(c,x+5,y+2,4,8,'#5a504d');
+  }
+  rect(c,x-13,-99,26,8,'#383438');rect(c,x-12,-98,24,4,'#98836b');
+  rect(c,x-6,-64,12,19,'#24242c');rect(c,x-4,-61,8,12,'#d88236');rect(c,x-2,-60,4,9,'#ffe997');
+  const light=c.createRadialGradient(x,-56,1,x,-56,31);
+  light.addColorStop(0,'#ffc45e69');light.addColorStop(1,'#ff933000');
+  c.fillStyle=light;c.fillRect(x-32,-88,64,64);
+  rect(c,x-8,-66,16,3,'#392f31');rect(c,x-4,-69,8,3,'#b08c53');
+  for(let i=0;i<15;i++)rect(c,x+s*(6+i%5*3),-91+(i*13)%27,5,4,i%2?'#44553a':'#617144');
  }
- rect(c,-72,2,144,5,'#96927a');rect(c,-74,7,148,3,'#646c57');
- shape(c,'#637454',[[-85,-70],[-78,-76],[-62,-75],[-57,-71],[-62,-67],[-72,-68],[-79,-63]]);
- shape(c,'#7c875e',[[62,4],[68,-1],[81,-3],[86,1],[83,7],[72,8]]);
+ for(let i=-5;i<=5;i++){
+  const y=-104+Math.abs(i);
+  rect(c,i*14-7,y,14,8,'#41312d');rect(c,i*14-7,y,13,5,'#96816c');rect(c,i*14-7,y,13,1,'#d5ba8b');
+ }
+ if(f>0&&f<1)for(let i=0;i<24;i++){
+  const a=i*2.4+t.time*2;rect(c,Math.cos(a)*65*f,-46+Math.sin(a)*49*f,2,3,'#ffe29c');
+ }
  c.restore();
  if(progress>.7)drawPortal(c,{x:a.x,y:a.y-12,color:DIAGON_PORTAL_COLOR,forestTravel:true},t.time,'DIAGON ALLEY');
  if(!open&&g.players.some(p=>holdingWand(p)&&Math.hypot(p.x-a.x,p.y-a.y)<180)){for(let i=0;i<6;i++){const f=(t.time*.6+i/6)%1;rect(c,a.x-50+i*18,a.y-20-f*50,2,2,'#f1d48c');}}

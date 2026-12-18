@@ -1,3 +1,4 @@
+import {equippedShield} from './items.mjs';
 import {deathDirection} from './humanoid-death.mjs';
 import {actionInputLabel} from './action-prompts.mjs';
 import {drawRoomInteraction} from './interaction-prompts.mjs';
@@ -384,7 +385,7 @@ export function oldWellRoomStep(g, p, input, dt) {
   p.roomX = a.x; p.roomY = a.y; p.roomMoving = moved > 0; p.roomStep = (p.roomStep || 0) + moved * .13;
   p.walking=moved>0&&Math.hypot(ix,iy)<.6;
   if (moved) {p.faceX = ix / norm; p.faceY = iy / norm;}
-  p.blocking = !!input.block && itemKind(p.equipment?.hand2) === 'shield';
+  p.blocking = !!(input.block||input.holdPosition) && !!equippedShield(p);
   revealWell(s, p.roomX, p.roomY);
   // World Attack casts every equipped magic hand on release. Offhand is an
   // inventory/equip action, not a second combat button; use the same routing.
@@ -497,7 +498,8 @@ export function tickOldWells(g, dt, inputs={}) {
           e.cooldown = 1.3; e.state = 'hunt';
           if (!(p.invuln > 0) && !p.invincible && p.fate!=='ghost') {
             const difficulty=p.hardcore?'wild':g.difficulty;
-            const damage=mitigatedHit(p.blocking?e.damage/3:e.damage,stat(p,'armor'),difficulty);
+            if(g.shieldBlocks?.(p,e))continue;
+            const damage=mitigatedHit(e.damage,stat(p,'armor'),difficulty)*(1-stat(p,'shieldReduction'));
             if(e.kind==='zombie')applyZombieBite(p,difficulty);
             p.hp=Math.max(0,p.hp-damage);
     if(p.hp===0)p.deathFall=deathDirection(p,e);resolveHardcoreDeath(g,p);
@@ -612,10 +614,17 @@ export function wellRoomCamera(p, s, view=WELL_VIEW) {
   return {x: Math.round(clamp(p.roomX - w/2, 0, Math.max(0,s.width * (s.tile||WELL_TILE)-w))),
     y: Math.round(clamp(p.roomY - h/2, 0, Math.max(0,s.height * (s.tile||WELL_TILE)-h)))};
 }
+export function wellRoomAnimator(animator){
+  return animator && {
+    draw:(c,a,t,size)=>animator.draw(c,a,t,size*.5),
+    drawPlayerShadow:(c,a,t,size)=>animator.drawPlayerShadow?.(c,a,t,size*.5),
+  };
+}
+
 export function drawOldWellRoom(c, g, p, animator = null, view=WELL_VIEW) {
   const d = wellForPlayer(g, p); if (!d) return false;
   const s = d.well;
-  if(!d.mausoleum&&!view.editor){view={...view,zoom:(view.zoom||1)*2};const original=animator;animator=original&&{draw:(c,a,t,size)=>original.draw(c,a,t,size*.5)};}
+  if(!d.mausoleum&&!view.editor){view={...view,zoom:(view.zoom||1)*2};animator=wellRoomAnimator(animator);}
   const camera = wellRoomCamera(p, s,view), known = new Set(s.explored),{width:w,height:h,top,bottom,zoom=1}=view,worldW=w/zoom,worldH=(h-top-bottom)/zoom;
   if (d.mausoleum) return drawMausoleumRoom(c, g, p, d, camera, animator,view);
   c.save(); c.imageSmoothingEnabled = false;

@@ -22,7 +22,7 @@ export function tickWingFlight(g,p,input,dt,offset=0,baseHeight){
   if(!p.groundHeight)p.trackImpulse={x:p.x,y:p.y,kind:'takeoff'};
   p.jumpHeight=(p.groundHeight||0)+.01;p.groundHeight=0;p.jumpAge=0;
  }
- const target=(baseHeight ?? supportHeight(g,p,offset))+WING_HOVER_HEIGHT,previous=p.jumpHeight;
+ const target=Math.max((baseHeight ?? supportHeight(g,p,offset))+WING_HOVER_HEIGHT,(p.peakFlight?.altitude||0)-(p.trainGround||0)),previous=p.jumpHeight;
  const step=Math.max(-WING_LIFT_SPEED*dt,Math.min(WING_LIFT_SPEED*dt,target-previous));
  p.jumpHeight=previous+step;p.jumpVelocity=step/dt;p.jumpAge=(p.jumpAge||0)+dt;
  p.wingHover=true;p.landTime=0;p.jumpCooldown=1.2;

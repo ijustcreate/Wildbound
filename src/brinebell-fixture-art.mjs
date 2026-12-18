@@ -5,6 +5,48 @@ import {drawTownBell} from './brinebell-bell.mjs';
 import {paintHarborInterior} from './brinebell-interior-art.mjs';
 const cache=new Map();
 const cream='#eddebb',gold='#e9b859',blue='#60889a',plum='#95677f';
+function gardenBridge(c,w,h){
+ const {r,l,oval}=workshop(c),rise=x=>Math.round(10*Math.sin(Math.PI*x/w));
+ const back=x=>Math.round(h*.31)-rise(x),front=x=>back(x)+47;
+ const posts=[6,Math.round(w*.25),Math.round(w*.5),Math.round(w*.75),w-7];
+ for(let x=0;x<w;x+=2){
+  const y=front(x);
+  r(x,y,2,17,'#1428346e');r(x,y-2,2,11,timber[0]);r(x,y,2,6,timber[1]);
+  r(x,y+1,2,1,timber[2]);
+ }
+ for(const x of posts){
+  const y=front(x);
+  r(x-4,y,9,15,timber[0]);r(x-2,y,3,13,timber[2]);r(x-3,y+9,7,3,iron[1]);
+  if(x>w*.15&&x<w*.85)r(x-5,y+15,10,1,'#94c6bc');
+ }
+ const count=Math.round(w/10);
+ for(let i=0;i<count;i++){
+  const x=Math.round(i*w/count),width=Math.round((i+1)*w/count)-x,y=back(x+4);
+  r(x,y-3,width,53,timber[0]);r(x+1,y,width-1,47,['#9c6b46','#b18050','#ae784b','#a16d42'][i%4]);
+  r(x+1,y+1,1,44,'#e0ac6b');r(x+width-1,y,1,47,'#774730');
+  for(let j=0;j<6;j++){
+   const n=noise(i,j,46);
+   r(x+2+Math.floor(n*5),y+4+j*6,1,3+Math.floor(noise(j,i)*8),n>.4?'#7d4f35':'#d19b60');
+  }
+  for(const v of [5,40]){r(x+4,y+v,2,2,timber[0]);r(x+4,y+v,1,1,iron[4]);}
+ }
+ for(const side of [back,front]){
+  for(let i=1;i<posts.length;i++){
+   const a=posts[i-1],b=posts[i];
+   for(let x=a;x<b;x++){
+    const f=(x-a)/(b-a),y=side(x)-14+Math.round(4*Math.sin(f*Math.PI));
+    r(x,y,1,4,timber[0]);r(x,y,1,2,x%5?'#ce9d61':'#a57545');
+    r(x,side(x)-1,1,3,timber[1]);r(x,side(x)-1,1,1,timber[4]);
+   }
+  }
+  for(const x of posts){
+   const y=side(x);
+   r(x-4,y-19,9,23,timber[0]);r(x-3,y-18,6,20,timber[2]);r(x-2,y-17,2,18,timber[3]);
+   for(const gap of [14,10]){r(x-5,y-gap,11,3,timber[0]);r(x-4,y-gap,8,1,'#cda974');}
+   oval(x,y-19,5,3,timber[0]);oval(x,y-20,4,2,timber[4]);r(x-2,y-20,3,1,timber[2]);
+  }
+ }
+}
 function hull(b,x,y,rx,ry,color){
  const points=[[x-rx,y-3],[x-rx*.62,y-ry],[x+rx*.38,y-ry-1],[x+rx,y-3],[x+rx*.72,y+ry*.4],[x+rx*.38,y+ry],[x-rx*.5,y+ry-1]];
  b.poly(points,timber[0]);b.poly(points.map(([X,Y])=>[x+(X-x)*.95,y+(Y-y)*.82]),color);
@@ -112,10 +154,29 @@ function paint(c,k,sx=1,sy=1){
    r(x,23,7,1,i%2?'#dcc193':'#799355');l(x+5,6,x+10,6,i%2?'#f8e5b8':'#bcc98a');}break;
  case 'patiofence':for(let i=0;i<4;i++)beam(4+i*17,44,4+i*17,13,3);for(const y of [23,33])beam(4,y,55,y-4,3);break;
  case 'boulders':for(let i=0;i<5;i++){const x=10+i*9,y=22+i%3*7;poly([[x-8,y],[x-5,y-8],[x+2,y-12],[x+9,y-6],[x+10,y+3],[x,y+7]],stone[1]);poly([[x-6,y-1],[x-4,y-7],[x+2,y-10],[x+7,y-5],[x+2,y-1]],i%2?leaf[2]:stone[3]);}break;
- case 'steps':case 'watersteps':case 'isletgarden':for(let j=0;j<(k==='steps'?3:4);j++)box(10-j*2,15+j*9,40+j*4,9,stone);if(k==='isletgarden')plants(8);break;
+ case 'steps':for(let j=0;j<3;j++)box(10-j*2,15+j*9,40+j*4,9,stone);break;
+ case 'watersteps':
+  for(let i=0;i<9;i++){
+   const x=5+i*5.5,y=6+noise(i,35)*3;
+   r(x,y,6,34,timber[0]);r(x+.5,y,5,32,timber[i%3?2:3]);
+   r(x+1,y,1,30,timber[4]);r(x+3,y+8,1,11,timber[1]);
+  }
+  for(const x of [6,51]){barrel(x,35,4,10);oval(x,25,4,2,timber[4]);}
+  break;
+ case 'isletgarden':case 'shellmosaic':{
+  // A flush run of old flagstones instead of a raised fan or false staircase.
+  for(let j=0;j<4;j++)for(let i=0;i<5;i++){
+   const n=noise(i,j,74);
+   if((i===0||i===4)&&(j===0||j===3)||n<.12)continue;
+   const x=4+i*10+3*(j%2),y=9+j*8+Math.floor(n*3);
+   r(x,y,9,6,'#8f826a');r(x+1,y-1,8,5,n<.6?'#bba98a':'#c8b69a');r(x+1,y-1,5,1,'#dcc9a7');
+  }
+  if(k==='isletgarden')plants(12);
+  break;
+ }
  case 'rose':case 'flowers':case 'roses':case 'chapelflowers':case 'sunflowers':plants(17,k==='sunflowers'?gold:k==='roses'?clay[3]:'#efb9cc');break;
- case 'stonebridge':case 'footbridge':for(let i=0;i<12;i++){const x=2+i*4.8,arch=Math.sin(i*Math.PI/11)*8;
-   const p=k==='footbridge'?timber:stone;for(let j=0;j<5;j++){
+ case 'stonebridge':for(let i=0;i<12;i++){const x=2+i*4.8,arch=Math.sin(i*Math.PI/11)*8;
+   const p=stone;for(let j=0;j<5;j++){
     const y=15-arch+j*4.3;r(x,y,5,5,p[1]);r(x+.4,y,4.4,3.8,p[(i+j)%6?3:2]);}
    r(x,34-arch,5,4,p[1]);r(x,32-arch,5,3,p[4]);r(x,11-arch,5,6,p[2]);r(x,10-arch,5,2,p[4]);}break;
  case 'stainedglass':for(const [x,top] of [[12,13],[30,4],[48,13]]){
@@ -125,7 +186,6 @@ function paint(c,k,sx=1,sy=1){
   if(x===30){l(x,top+5,x,37,gold,2);l(x-5,top+13,x+5,top+13,gold,2);}
   r(x-9,41,19,3,stone[3]);
  }break;
- case 'shellmosaic':oval(30,26,27,17,stone[2]);for(let i=-4;i<=4;i++)beam(30,39,30+i*5,10+Math.abs(i)*3,3,[timber[0],clay[1],gold,cream,cream]);break;
  case 'kelp':for(let i=0;i<4;i++){let x=3+i*5,y=40;for(let j=0;j<7;j++){let X=x+4,Y=y-3+Math.sin(i+j)*3;l(x,y,X,Y,leaf[3],2);x=X;y=Y;}}break;
  case 'starfish':{const v=Array.from({length:10},(_,i)=>{const a=i*Math.PI/5-.9,s=i%2?7:19;return [30+Math.cos(a)*s,25+Math.sin(a)*s*.75];});poly(v,clay[1]);for(let i=0;i<10;i+=2){
   const tip=v[i],side=v[(i+1)%10];poly([[30,25],tip,side],i%4?clay[3]:clay[2]);
@@ -147,6 +207,7 @@ export function drawBrinebellFixture(c,f,g){if(f.destroyed)return;
  const w=Math.max(1,Math.round(f.w)),h=Math.max(1,Math.round(f.h+f.artLift)),key=k+'/'+w+'/'+h+'/'+earned;
  let image=cache.get(key);
  if(!image){image=raster(w,h,pen=>{
+  if(k==='footbridge'){gardenBridge(pen,w,h);return;}
   if(k.startsWith('flagstones_')){paintWorkyard(pen,k.slice(11),w,h);return;}
   if(f.harborTrade){paintTradeItem(pen,f,w,h,earned);return;}
   if(paintCourtyard(pen,k,w,h))return;

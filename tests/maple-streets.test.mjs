@@ -47,7 +47,7 @@ test('All cottage walls and porches clear the roadway and sidewalk',()=>{
 test('Footsteps match the park, paving, houses, gardens, creek and deck',()=>{
  const g=game();
  for(const [x,y,material] of [[23,64,'stone'],[53,210,'stone'],[62,321,'stone'],[175,130,'stone'],
-  [100,126,'tile'],[59,103,'sand'],[96,159,'stone'],[181,39,'stone'],[68,46,'wood'],
+  [100,126,'tile'],[59,103,'sand'],[96,159,'stone'],[181,39,'grass'],[181,52,'grass'],[201,57,'stone'],[68,46,'wood'],
   [49,-4,'stone'],[124,192,'grass'],[156,297,'wood'],[156,287,'water']])
   assert.equal(footstepMaterial(g,at(x,y)),material,x+','+y);
  const b=cottages[0];

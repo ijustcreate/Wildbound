@@ -7,7 +7,7 @@ test('TV world starts near one central board and its roll freezes action in the 
 });
 test('question block is one-use, drops a lootable purple mushroom without consuming it',()=>{
  const hero={id:1,inventory:[]},m=new TvWildbound([hero],19),p=m.players.get(1);m.intro=3;const b=m.blocks[0];Object.assign(p,{x:b.x,y:b.y+32+58,vy:-500,grounded:false});m.step(.016,{});assert.equal(b.used,true);assert.equal(m.loot.length,1);
- const item=m.loot[0];Object.assign(item,{x:p.x,y:417,age:1});Object.assign(p,{y:437,vy:0});m.step(.016,{});assert.equal(hero.inventory[0].type,'unknown_mushroom');assert.equal(m.loot.length,0);assert.equal(ITEMS.unknown_mushroom.rarity,'unique');assert.match(ITEMS.unknown_mushroom.description,/no use yet/);
+ const item=m.loot[0];Object.assign(item,{x:p.x,y:417,age:1});Object.assign(p,{y:437,vy:0});m.step(.016,{});assert.equal(hero.inventory[0].type,'unknown_mushroom');assert.equal(m.loot.length,0);assert.equal(ITEMS.unknown_mushroom.rarity,'unique');assert.match(ITEMS.unknown_mushroom.description,/double size/);
 });
 test('board waves are bounded and have no unsolicited ambient spawns',()=>{
  const a=new TvWildbound([],1);a.intro=3;for(let i=0;i<200;i++)a.step(.05,{});assert.equal(a.enemies.length,0);

@@ -18,9 +18,9 @@ test('Each household walks a clear round trip and goes home before dark',()=>{
   assert.ok(!residentAt(n,105).indoors);
  }
 });
-test('Two garages admit the full width and length of the neighborhood cars',()=>{
+test('The remaining garage admits the full width and length of the neighborhood cars',()=>{
  const bays=lots.map(l=>l.garage).filter(Boolean);
- assert.equal(bays.length,2);
+ assert.equal(lots[1].garage,null);assert.equal(bays.length,1);
  for(const {x,y,w,h,west} of bays){
   for(let d=-72;d<=144;d+=4)for(const side of [-36,0,36]){
    const px=west?x+d:x+w/2+side,py=west?y+h/2+side:y+h-d;

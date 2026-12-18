@@ -21,9 +21,14 @@ function skyTile(cx,cy,seed){
  for(let gy=0;gy<16;gy++)for(let gx=0;gx<16;gx++){const h=hash(cx*16+gx+seed,cy*16+gy);if(h<.68)continue;const x=gx*8+Math.floor(h*6),y=gy*8+Math.floor(hash(gy+seed,gx+cx)*6);c.globalAlpha=.35+h*.6;c.fillRect(x,y,1,1);if(h>.985){c.globalAlpha=.3;c.fillRect(x-2,y,5,1);c.fillRect(x,y-2,1,5);}}
  if(skyCache.size>=LIMIT)skyCache.delete(skyCache.keys().next().value);skyCache.set(key,canvas);return canvas;
 }
-export function drawShadowSkyWater(c,g,bounds,at){
+export function drawShadowSkyWater(c,g,bounds,at,material){
  c.save();const count=clipShadowWater(c,bounds,at);if(!count){c.restore();return 0;}c.imageSmoothingEnabled=false;c.globalAlpha=.86;
- for(let cy=Math.floor(bounds.sy/8);cy<=Math.floor(bounds.ey/8);cy++)for(let cx=Math.floor(bounds.sx/8);cx<=Math.floor(bounds.ex/8);cx++)c.drawImage(skyTile(cx,cy,g.seed||0),cx*256,cy*256,256,256);
+ // Keep the water mask local, but sample the same sky across 1600px regions.
+ const dx=material?.x??0,dy=material?.y??0;
+ const seed=material?.seed??g.seed??0;
+ for(let cy=Math.floor((bounds.sy*32+dy)/256);cy<=Math.floor((bounds.ey*32+dy)/256);cy++)
+  for(let cx=Math.floor((bounds.sx*32+dx)/256);cx<=Math.floor((bounds.ex*32+dx)/256);cx++)
+   c.drawImage(skyTile(cx,cy,seed),cx*256-dx,cy*256-dy,256,256);
  // Broad spiral galaxies sit at stable sky coordinates; the water gently ripples them.
  const ox=Math.floor(bounds.sx/50)*1600,oy=Math.floor(bounds.sy/50)*1600;
  for(let ry=oy;ry<=(bounds.ey+1)*32;ry+=1600)for(let rx=ox;rx<=(bounds.ex+1)*32;rx+=1600)for(const [cx,cy]of [[1240,440],[350,1140]]){

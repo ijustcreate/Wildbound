@@ -6,7 +6,7 @@ export const SALVAGE_SECONDS=1.25;
 export function salvageYield(type,metadata={}){
  if(type?.startsWith('starter_')&&ITEMS[type]?.slot)return [{type:'relic_dust',qty:1}];
  if(type?.startsWith('caught_')&&ITEMS[type])return [{type:'dark_essence',qty:1},{type:critterContainer(type,metadata),qty:1}];
- const item=ITEMS[type];if(!item||item.rarity==='mythical'||item.gmOnly||!(item.slot||item.relic))return [];
+ const item=ITEMS[type];if(!item||item.rarity==='mythical'||item.gmOnly||!(item.slot||item.relic||item.mount))return [];
  const tier=item.rarity||'common',dust={common:1,uncommon:2,rare:3,unique:4,legendary:8}[tier]||1;
  const result=[{type:'relic_dust',qty:dust}];
  if(tier==='legendary')result.push({type:'legendary_essence',qty:1});
@@ -18,7 +18,8 @@ export function salvageReason(p){
  if(p.room&&p.room!=='temple-upper')return 'Leave the storage room to salvage at your feet.';
  if(p.hp<=0||p.stun>0)return 'Cannot salvage while incapacitated.';
  const item=p.inventory[p.ui.index];
- if(!salvageYield(item?.type).length)return 'Only gear, relics and captured critters can be salvaged.';
+ if(item?.type==='mounted_broom')return 'Dismount before salvaging your broom.';
+ if(!salvageYield(item?.type).length)return 'Only gear, brooms, relics and captured critters can be salvaged.';
  if(p.field?.favorites?.includes(item.type))return 'Unlock this item in Field Kit first.';
  return '';
 }

@@ -63,16 +63,24 @@ function wingSegment(pose,start,end,side,length,spread,sweep){
 function framePose(action,time){
  const pose=Object.fromEntries(Object.entries(joints).map(([name,joint])=>[name,joint.position.slice()]));
  const wave=Math.sin(time*TAU),rearWave=Math.sin(time*TAU-.8);
- const gait=gaits[action],fast=action==='run'||action==='gallop',jump=action==='jump';
+ const idle=action==='idle',gait=gaits[action],fast=action==='run'||action==='gallop',jump=action==='jump';
  const flying=action==='fly'||action==='glide'||action==='takeoff'||action==='land';
  const flightFlap=action==='glide'?.12:action==='land'?.64:action==='takeoff'?1.12:1;
- const bob=gait?gait.bob*(fast?wave:Math.cos(time*TAU*2)):flying?1.9*wave*flightFlap:.45*wave;
+ const bob=gait?gait.bob*(fast?wave:Math.cos(time*TAU*2)):flying?1.9*wave*flightFlap:idle?.22*wave:.45*wave;
  const pitch=gait?gait.pitch*rearWave:flying?.7*rearWave*flightFlap:0;
  for(const joint of ['pelvis','chest','tailBase','seat','neck','head','mane','jaw','muzzle']){
   const forward=position(joint)[1];
   pose[joint][2]+=bob+pitch*forward/16;
  }
- const headNod=gait?(fast?1.3:.63)*rearWave:.36*Math.sin(time*TAU);
+ // Transfer a little weight through the withers without sliding the feet.
+ if(idle){
+  for(const id of ['chest','neck','mane','head','jaw','muzzle']){
+   pose[id][0]+=.46*rearWave;
+   pose[id][2]+=.16*wave;
+  }
+  pose.muzzle[2]+=.36*rearWave;
+ }
+ const headNod=idle?.55*rearWave:gait?(fast?1.3:.63)*rearWave:.36*Math.sin(time*TAU);
  const jumpTuck=jump?Math.sin(Math.PI*time):0;
  const flightTuck=flying?(action==='land'?1-time:action==='takeoff'?time:1):jumpTuck;
  const headShift=[0,(fast?1.3:.6)*wave,jumpTuck*1.8+headNod];
@@ -81,12 +89,21 @@ function framePose(action,time){
   for(const prefix of ['ear','earTip','eye']){
    const name=prefix+side,base=position(name),head=position('head');
    pose[name]=add(pose.head,base.map((v,i)=>v-head[i]));
-   if(prefix==='earTip')pose[name][1]+=gait?-.7:Math.sin(time*TAU+index)*.75;
+   if(prefix==='earTip'){
+    pose[name][1]+=gait?-.7:Math.sin(time*TAU+index)*.75;
+    if(idle)pose[name][1]-=2*Math.max(0,Math.cos(time*TAU-index*.86))**10;
+   }
   }
   const shoulder='shoulder'+side,front='frontHoof'+side,elbow='elbow'+side,fetlock='frontFetlock'+side;
   const hip='hip'+side,rear='rearHoof'+side,stifle='stifle'+side,hock='hock'+side,backFetlock='rearFetlock'+side;
   pose[shoulder][2]+=bob+pitch*.6;
   pose[hip][2]+=bob-pitch*.65;
+  if(idle){
+   pose[front][1]+=sign*1.32;
+   pose[rear][1]-=sign*1.04;
+   pose[shoulder][0]+=.46*rearWave;
+   pose[shoulder][1]+=.32*wave;
+  }
   if(gait){
    const [fStride,fLift]=strideAt(time+gait.front[index],gait.reach,gait.lift,gait.duty);
    const [rStride,rLift]=strideAt(time+gait.rear[index],gait.reach*.9,gait.lift*.85,gait.duty+.02);
@@ -100,10 +117,15 @@ function framePose(action,time){
    pose[rear][2]+=flightTuck*(5.2+index*1.1);
   }
   pose[fetlock]=add(pose[front],[0,-1,3.1]);
-  limitReach(pose[shoulder],pose[fetlock],20.4);
-  pose[elbow]=sagittalHinge(pose[shoulder],pose[fetlock],9.35,11.05,1);
+  // The shoulder slides inside the chest. Set its height from the planted
+  // hoof so breathing cannot buckle the knee. Fold forward only on pickup.
+  if(idle||gait)pose[shoulder][2]=24.8+(idle?0:.4*bob);
+  limitReach(pose[shoulder],pose[fetlock],idle?20.36+.014*sign*rearWave:20.4);
+  pose[elbow]=sagittalHinge(pose[shoulder],pose[fetlock],9.35,11.05,idle?-1:1);
   pose[backFetlock]=add(pose[rear],[0,-1.2,2.75]);
   pose[hock]=add(pose[backFetlock],[0,-1.7-flightTuck*2,5.7]);
+  // Keep the thigh inside the rump instead of crouching at rest.
+  if(idle||gait)pose[hip][2]+=3.45;
   limitReach(pose[hip],pose[hock],17.6);
   pose[stifle]=sagittalHinge(pose[hip],pose[hock],7.7,9.9,1);
   const root='wingRoot'+side,wingElbow='wingElbow'+side,wrist='wingWrist'+side,tip='wingTip'+side;
@@ -124,6 +146,11 @@ function framePose(action,time){
  }
  pose.tailMid=add(pose.tailBase,[1.2*wave,-(fast?7.4:4),-(fast?4.6:7)]);
  pose.tailTip=add(pose.tailMid,[1.8*rearWave,-(flying?9:fast?6.5:3.8),-(flying?3:fast?5:8.4)]);
+ if(idle){
+  const flick=phase=>Math.sin(phase)*(.4+2.8*Math.max(0,Math.cos(phase))**2);
+  pose.tailMid[0]+=flick(time*TAU);
+  pose.tailTip[0]+=2*flick(time*TAU-.6);
+ }
  return Object.fromEntries(Object.entries(pose).map(([name,point])=>[
   name,point.map((value,i)=>+((value-position(name)[i]).toFixed(3))),
  ]));

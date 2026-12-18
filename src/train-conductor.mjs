@@ -105,7 +105,7 @@ function routeTrackDestination(g,p,action){
  if(!result.ok)return result;
  p.railTransfer=transfer;
  g.persist?.();
- return {ok:true,message:(atTransfer?'You’re at Wilds Junction.':'I’ll stop at Wilds Junction.')+' You’ll have to switch to Track '+requested+' for '+station.name+'.'};
+ return {ok:true,message:(atTransfer?'You’re at Wilds Junction.':result.message)+' Change to Track '+requested+' for '+station.name+'.'};
 }
 
 export function trainConductorDialogueView(g,p){
@@ -150,9 +150,11 @@ export function tickTrainConductorDialogue(g,p){
 
 export function drawConductorSpeech(c,g,cs,camera,w,h,actors,n=trainConductor(g,cs)){
  const t=g.trainTest,s=t.conductorSpeech;
- if(!n||!s||s.until<t.time||!g.players.some(p=>onCurrentRailService(t,p.trainRide)&&p.trainRide.car===n.car.index&&!p.ui?.trainConductor))return;
+ if(!n||!s||s.until<t.time||!g.players.some(p=>onCurrentRailService(t,p.trainRide)&&(s.arrival||p.trainRide.car===n.car.index)&&!p.ui?.trainConductor))return;
+ const x=w/2+(n.actor.x-camera.x)*camera.zoom,y=h/2+(n.actor.y-camera.y-36)*camera.zoom;
+ const remote=s.arrival&&(x<0||x>w||y<0||y>h);
  const b=drawWorldSpeech(c,{text:s.text,name:t.railServiceState?n.actor.name:'Conductor',
-  anchorX:w/2+(n.actor.x-camera.x)*camera.zoom,anchorY:h/2+(n.actor.y-camera.y-36)*camera.zoom,
+  anchorX:remote?w/2:x,anchorY:remote?62:y,
   width:w,height:h,topInset:62,page:Math.floor((t.time-(s.started??s.until-7))/2.7),
   ...trainChatPlacement(g,cs,camera,w,h,actors||[n.actor],n.id)});
  if(b)rememberTrainChat(g,n.id,b);

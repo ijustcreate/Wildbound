@@ -143,16 +143,35 @@ function booksAndIvy(c){
   }
 }
 
-const towerMounts=[{x:514,y:419,paint:hangingBanner,radius:31,depth:20},
-  {x:539,y:410,paint:booksAndIvy,radius:26,depth:10},
-  {x:569,y:411,paint:c=>nightWindow(c,1),radius:29,depth:16},
-  {x:589,y:429,paint:c=>nightWindow(c,3),radius:29,depth:20}]
+function towerPennant(c){
+  fill(c,oak[0],-14,-26,29,3);
+  fill(c,metal[3],-13,-25,27,1);
+  for(const x of [-14,12])fill(c,metal[4],x,-26,3,3);
+  for(let x=-10;x<=10;x++){
+    const hem=-7+Math.floor(Math.abs(x)*.5);
+    fill(c,Math.abs(x)===10?metal[3]:prune[2+Math.round(Math.cos(x*.65))],x,-23,1,23+hem);
+    fill(c,metal[3],x,hem,1,1);
+  }
+  orbit(c,0,-15,7,4,-.55,metal[3],metal[5]);
+  spark(c,0,-15,metal[5],2);
+  for(const x of [-8,7]){
+    fill(c,metal[2],x,-25,2,3);
+    fill(c,metal[5],x,-25,1,1);
+    fill(c,metal[4],x,-9,1,1);
+  }
+}
+
+// Keep the upper corners inside the curved wall and the hems above the hearth.
+const towerMounts=[{x:524,y:407,paint:towerPennant,radius:15,depth:20,scale:1},
+  {x:542,y:407,paint:booksAndIvy,radius:26,depth:10,scale:.75},
+  {x:568,y:412,paint:c=>nightWindow(c,1),radius:29,depth:16,scale:.85},
+  {x:587,y:429,paint:c=>nightWindow(c,3),radius:29,depth:20,scale:.8}]
   .map(mount=>({...mount,paint:bakedArt(mount.radius,65,8,mount.paint)}));
 
 export function astronomyTowerMounts(view){
   return towerMounts.filter(({x,y,radius})=>!view||x*2-radius<view.right&&x*2+radius>view.left&&
     y*2-68<view.bottom&&y*2+8>view.top).map(mount=>({depth:mount.y*2+mount.depth,
-      paint:c=>{c.save();c.scale(2,2);worldArt(c,mount.x,mount.y,mount.paint);c.restore();}}));
+      paint:c=>{c.save();c.translate(mount.x*2,mount.y*2);c.scale(mount.scale,mount.scale);mount.paint(c);c.restore();}}));
 }
 
 export function paintAstronomyTowerFloor(c){

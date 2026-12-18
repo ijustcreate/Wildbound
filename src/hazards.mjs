@@ -189,7 +189,7 @@ export function tickElementalFireballs(g,dt,duelOnly=false) {
         Math.hypot(p.x - b.x, p.y - b.y) < 18 && clearShot(g,b,p)
       ) {
         if (!g.shieldBlocks(p, b) && p.invuln <= 0) {
-          g.hurt(p, b.damage, b);
+          g.hurt(p, b.damage, b, {shieldChecked:true});
           if(!sparring&&!cold)ignite(p, 2, b.burnDamage);
         }
         b.life = 0;
@@ -329,7 +329,7 @@ export function tickHazards(g, dt) {
           p.poison = Math.max(p.poison || 0, b.duration * resist);
           p.poisonDamage = b.damage;
           p.poisonTick = 1;
-          g.hurt(p, b.damage, b);
+          g.hurt(p, b.damage, b, {shieldChecked:true});
         }
         b.life = 0;
       }

@@ -279,7 +279,7 @@ export function tickPirateFighter(g,e,dt){
   const target=targets.find(p=>p.id===windup.id);
   const d=target?distance(e,target):Infinity;
   if(target&&d<=range+6&&(d<1||((target.x-e.x)*e.faceX+(target.y-e.y)*e.faceY)/d>.44)&&clearShot(g,e,target,1)){
-   if(!g.shieldBlocks?.(target,e))g.hurt(target,e.damage,e);
+   if(!g.shieldBlocks?.(target,e))g.hurt(target,e.damage,e,{shieldChecked:true});
   }
   e.cooldown=e.pirateRole==='hook'?.8:1.05;
   return;

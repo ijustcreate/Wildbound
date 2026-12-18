@@ -1,3 +1,4 @@
+import {growthScale} from './strange-mushroom.mjs';
 import {ITEMS} from './items.mjs';
 import {ignite} from './burn-status.mjs';
 import {waterAt} from './environment.mjs';
@@ -40,7 +41,7 @@ export function tickEnergyMotionTail(g,p,dt){
  p.energyBladeTrailCooldown=Math.max(0,(p.energyBladeTrailCooldown||0)-dt);
  if(p.energyBladeTrailCooldown>0)return;
  p.energyBladeTrailCooldown=.065;
- const size=43*shrinkingScale(p),hand=heldItemWorld(p,slot,g.time,undefined,size),d=facingIndex(p.faceX,p.faceY),v=projectPoint([slot==='hand1'?3:-3,13,6],d);
+ const size=43*shrinkingScale(p)*growthScale(p),hand=heldItemWorld(p,slot,g.time,undefined,size),d=facingIndex(p.faceX,p.faceY),v=projectPoint([slot==='hand1'?3:-3,13,6],d);
  const to={x:hand.x+v.x*size/48,y:hand.y+v.y*size/48-(p.pirateVisualLift||p.trainVisualLift||0)};
  const layer=worldLayer(g),previous=p.energyBladeTip;
  p.energyBladeTip={...to,layer};

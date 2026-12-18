@@ -5,6 +5,8 @@ description: Create, revise, and verify Wildbound pixel sprites, scenery, wearab
 
 # Wildbound Art
 
+Follow the [native pixel art standard](../../../docs/NATIVE_PIXEL_ART.md) across all art categories. Check the result at its intended size in the game.
+
 Use the current Wildbound checkout and follow the [project instructions](../../../AGENTS.md). These workflows use the game and tools in the repository.
 
 ## Check local references before every art task

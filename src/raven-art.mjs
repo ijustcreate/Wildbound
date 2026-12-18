@@ -65,7 +65,10 @@ export function drawRavenWing(c,p,side,pose,near,colors=null) {
 }
 
 /** Draws at a local foot anchor, useful to the main actor/studio renderer. */
+const gullFeathers={ink:'#33404b',black:'#becdd2',shade:'#8497a8',sheen:'#f6f9ee',glint:'#ffffff'};
+const gullBody={body:'#eeeedd',shade:'#a7b8bb',light:'#fffcef',outline:'#39454a'};
 export function drawRavenPose(c,e,time=0) {
+  const gull=e.kind==='gull',body=gull?gullBody:palette;
   const pose=ravenPose(e,time),d=facingIndex(e.faceX,e.faceY),p=v=>projectPoint(v,d);
   if (pose.dead) {
     pixelPolygon(c,[p([-6,-10,2]),p([7,-8,3]),p([6,8,4]),p([-4,12,2])],ink);
@@ -77,12 +80,12 @@ export function drawRavenPose(c,e,time=0) {
   }
   // Long wedge tail, layered feather shafts, and raven's shaggy throat profile.
   for (let i=-2;i<=2;i++) {
-    const x=i*1.6,length=e.kind==='crow'?17:20;
+    const x=i*1.6,length=(gull?10:e.kind==='crow'?17:20);
     pixelPolygon(c,[p([x,-5,10]),p([x+i*.5,-length+Math.abs(i)+pose.tail,6]),p([x+1.5,-8,9])],i%2?ink:black);
     pixelLine(c,p([x,-8,10]),p([x,-length+3+pose.tail,7]),sheen);
   }
   const nearSide=d<=3?-1:1;
-  drawRavenWing(c,p,-nearSide,pose,false);
+  drawRavenWing(c,p,-nearSide,pose,false,gull?gullFeathers:null);
   for (const side of [-1,1]) {
     const hip=[side*2.5,0,8],knee=[side*3,2,4+pose.feet],foot=[side*3.5,3,pose.flight?4+pose.feet:0];
     pixelLine(c,p(hip),p(knee),'#1f252e',2);
@@ -90,16 +93,16 @@ export function drawRavenPose(c,e,time=0) {
     for (let toe=-1;toe<=1;toe++) pixelLine(c,p(foot),p([foot[0]+toe*2,foot[1]+3,foot[2]]),'#3e4850');
     pixelLine(c,p(foot),p([foot[0]-side,foot[1]-2,foot[2]]),'#29323a');
   }
-  pixelVolume(c,[0,0,12+pose.pitch*.2],5,8,6,d,palette);
-  drawRavenWing(c,p,nearSide,pose,true);
+  pixelVolume(c,[0,0,12+pose.pitch*.2],5,8,6,d,body);
+  drawRavenWing(c,p,nearSide,pose,true,gull?gullFeathers:null);
   const neckY=pose.flight?7:5,headZ=(pose.flight?15:21)+pose.headTilt,headY=neckY+4;
-  pixelVolume(c,[0,neckY,headZ-4],3.5,4,5,d,palette);
-  for (let i=-2;i<=2;i++) pixelPolygon(c,[p([i*1.1,neckY+1,headZ-3]),p([i*1.4,neckY+4,headZ-8-Math.abs(i)]),p([i*1.1+1,neckY+2,headZ-4])],black);
-  pixelVolume(c,[0,headY,headZ],3.8,4.5,3.8,d,palette);
+  pixelVolume(c,[0,neckY,headZ-4],3.5,4,5,d,body);
+  if(!gull)for (let i=-2;i<=2;i++) pixelPolygon(c,[p([i*1.1,neckY+1,headZ-3]),p([i*1.4,neckY+4,headZ-8-Math.abs(i)]),p([i*1.1+1,neckY+2,headZ-4])],black);
+  pixelVolume(c,[0,headY,headZ],3.8,4.5,3.8,d,body);
   // Heavy straight black beak, slightly hooked at the tip (shorter for crows).
   const tipY=headY+(e.kind==='crow'?9:11),beakZ=headZ-1;
   pixelPolygon(c,[p([-2,headY+3,beakZ+1]),p([0,tipY,beakZ-1]),p([2,headY+3,beakZ-1])],ink);
-  pixelLine(c,p([-1,headY+4,beakZ+1]),p([0,tipY-2,beakZ]),'#3b4852');
+  pixelLine(c,p([-1,headY+4,beakZ+1]),p([0,tipY-2,beakZ]),gull?'#ffbe40':'#3b4852',gull?2:1);
   if (pose.beakOpen) pixelLine(c,p([0,headY+4,beakZ-pose.beakOpen]),p([0,tipY-1,beakZ-pose.beakOpen]),black,2);
   for (const side of [-1,1]) {
     if (side!==nearSide && [1,2,3,5,6,7].includes(d)) continue;

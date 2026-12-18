@@ -143,6 +143,12 @@ export const HOGWARTS_WINGS=Object.freeze([
  ...[[609,37,739,95],[761,37,891,95],[902,135,955,270],[977,135,1031,270],
   [901,290,956,422],[977,291,1030,423]].map(bounds=>wing('glasshouse',...bounds,32)),
 ]);
+const boatWing=HOGWARTS_WINGS.find(w=>w.kind==='stores');
+const clockWing=HOGWARTS_WINGS.find(w=>w.kind==='clock');
+export const CAMPUS_SIDE_DOORS=[
+ {id:'boathouse-exit',name:'Boathouse',x:boatWing.x+boatWing.w/2,y:boatWing.y+boatWing.d,dx:0,dy:1},
+ {id:'clock-exit',name:'Clock Tower',x:clockWing.x,y:hogwartsCampusPoint(155,831)[1],dx:-1,dy:0},
+];
 export const HOGWARTS_TOWERS=Object.freeze([
  tower(548,445,31,174),tower(748,490,34,184),tower(187,815,29,160,'clock'),
  tower(264,693,19,102),tower(520,957,29,147),tower(251,492,24,126),
@@ -162,7 +168,7 @@ export const HOGWARTS_COURTYARDS=Object.freeze([
 export const HOGWARTS_CAMPUS_WALKS=Object.freeze([
  {width:132,points:[[749,668],[749,717],[755,751],[764,778],[772,809]]},
  {width:55,points:[[772,809],[701,830],[588,823],[540,829]]},
- {width:45,points:[[772,809],[879,841],[948,903],[1016,1003],[1111,1089]]},
+ {width:45,points:[[772,809],[879,841],[948,903],[1016,1003],[1045,1048],[1060,1083],[1074,1113],[1086,1128],[1101,1138],[1121,1144],[1145,1145],[1159,1143],[1168,1138],[1174,1130],[1174,1123]]},
  {width:42,points:[[137,838],[264,831]]},
  // Join the turret to the west wall of the staff wing at ground level.
  {width:35,points:[[350,457],[317,457],[294,461],[251,492]]},

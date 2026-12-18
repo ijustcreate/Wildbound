@@ -14,6 +14,21 @@ import {trainCarsForService,withRailService} from '../src/railway-dual-service.m
 import {canSquidReach} from '../src/northern-squid.mjs';
 import {northernSquidCrossing,squidWaterBlocked} from '../src/northern-squid-water.mjs';
 import {reefSchoolPositions,tickReefSchools} from '../src/northern-reef-life.mjs';
+import {exposedRailSample,PEARLWATER_PORTAL} from '../src/northern-rail-layout.mjs';
+import {northernRailLandmarks} from '../src/northern-rail-art.mjs';
+
+test('Pearlwater rails run continuously from the island to the shoreline arch',()=>{
+ const {g,t}=setup();
+ const route=[t.route,...t.otherRoutes].find(r=>r.id===NORTH_RAIL_ROUTE);
+ const {x,y}=PEARLWATER_PORTAL;
+ assert.ok(nearestTrainTrack(route,x,y).distance<3);
+ for(let u=x+4;u<8130;u+=4)assert.ok(exposedRailSample(route,nearestTrainTrack(route,u,y)),u);
+ assert.ok(!exposedRailSample(route,nearestTrainTrack(route,x-70,y)));
+ for(const [cx,cy] of [[x,y],[6120,-4740]]){
+  const bounds={left:cx-80,right:cx+80,top:cy-80,bottom:cy+80};
+  assert.equal(northernRailLandmarks(g,bounds).length,1);
+ }
+});
 
 function setup(){
  const g=new Game(()=>.4,{deferWorld:true}),p=g.addPlayer('keyboard');

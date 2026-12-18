@@ -1,0 +1,21 @@
+# Shield review · 2026-12-17
+
+BUG-00716 through BUG-00718. Source checkout Wildbound_worlds at cefaa602 with uncommitted work. No package, profile change or publication.
+
+Small fitted faces, a hand painted over the front and unrelated icon painters made several shields hard to identify. The local reference search found no matching shields. Used the stock explorer with sword, stock coffin-lid wearable and existing inventory icons as references. Shared pixel rows and emblems now drive 24/48 px icons and 17–21 unit tall fitted faces with upper-left highlights. Carry and guard use separate wrist targets. The first review exposed flat edge views and weak rim contrast. Curved profiles, hardware and a second pass on the carved tree, iron blade and coffin bands addressed those. Rear diagonals can hide the far shield behind the body. Custom coffin pixels and transforms remain authoritative.
+
+Open shield-review/index.html locally. Keep both PNGs next to it. scripts/shield-review.cjs refreshes only after.png from a muted isolated Electron session. before.png is the original source capture. Reviewed eight directions in carry and block with the gameplay rig. Tested filtering, turning, automatic rotation, both poses, 256 populated comparisons across both versions and narrow window width. 34 gear, progression and crypt checks plus two shield tests passed. No hardware playtest, full combat animation review or packaged build verification.
+
+## Combat motion and shield rolls
+
+BUG-00717, BUG-00718, BUG-00761 and BUG-00762. The stock explorer previously let the idle offhand drop on charge and lifted the shield into the head during swings. The shoulder-relative two-bone solve now braces during charge and moves out of the cutting path during attack. The fitted face leans with the wrist. Preserve Studio overrides. The reference library had no matching shield or sword review, so the baseline was the equipped explorer with Moonward. Initial captures revealed the upright profile and blade overlap. Refined the wrist angle and stride wrap and allowed extra overhead room for the finisher.
+
+Open shield-review/motion.html locally for hold, walk, run, block with impact, three-hit combo and charged cut. The camera follows the player in place. scripts/shield-motion.cjs regenerates the frame sheets and stats.js in muted isolated Electron. The preview uses the normal equipped sword and demo impact timing. No world travel or audio in the viewer.
+
+Each shield has passive and frontal guard probabilities plus a percentage reduction on sourced hits after armor. Stay, Aim and Block can raise frontal protection. A timed charge catch remains a special counter. Ordinary rear hits retain passive chance. A successful roll sends the shield sound and one Blocked popup. Projectile and enemy paths with existing prechecks must never roll again in hurt. Checks covered both sides of the chance thresholds, actual arrow catch, hold inputs, immunity, simultaneous sound and text, movement, guard counters, crypt, well and hazards. 235 tests plus 24 additional tests passed. Sound cue dispatch verified without listening. No hardware or long-run balance test. Modified source only, no desktop build or profile changes.
+
+## Native 48 × 48 shield redraw
+
+BUG-00716 and BUG-00718. The prior inventory path doubled the compact shield grid and then ran another enlargement pass. The replacement uses 48 × 48 face recipes and the equipped renderer projects their scanlines around the existing grip. Fractional rectangles caused dark seams on the first pass. Composite on an integer canvas before scaling and cache the result. Revised tree, boss, skull and rim details and fixed a one-pixel grip gap in profile. Custom Studio art and 24px compact fallback remain intact. No matching shield review in the local library. Used the prior eight shield captures and user grid reference for comparison.
+
+shield-review/index.html now defaults to previous.png against after.png. The original before.png remains selectable. The native strip matched all eight 48px inventory canvases in muted Electron. Dye checks, 39 focused tests, comparison controls, both baselines, pixel grid, 256 static views and 8,576 motion views passed. All animation frames had clear margins. Source checkout cefaa602 plus uncommitted work, no new packaged build or profile changes.

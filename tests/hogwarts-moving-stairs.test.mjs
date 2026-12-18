@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {Game} from '../src/core.mjs';
+import {movingFlightRailEdges} from '../src/hogwarts-moving-gallery-art.mjs';
 import {hogwartsLocalPoint,hogwartsMap,hogwartsWorldPoint} from '../src/hogwarts-layout.mjs';
 import {
   BELLKEEPERS_LOFT,MOVING_GALLERY,MOVING_GALLERY_MAP,MOVING_STAIR_PERIOD,
@@ -45,6 +46,20 @@ function advance(g,time){
     for(const p of g.players)assert.equal(g.blocked(p.x,p.y,8),false,`Solid ground for ${p.name}`);
   }
 }
+
+test('moving rails end outside landing floors throughout a full cycle',()=>{
+  for(let tick=0;tick<MOVING_STAIR_PERIOD*60;tick++){
+    for(const stair of movingStairsPoses(tick/60)){
+      for(const [a,b] of movingFlightRailEdges(MOVING_GALLERY_MAP,stair)){
+        assert.ok(a.x<b.x);
+        for(const p of [a,b])for(const dock of MOVING_GALLERY_MAP.landings){
+          assert.ok(p.x<=dock.x || p.x>=dock.x+dock.w || p.y<=dock.y || p.y>=dock.y+dock.h,
+            `${stair.id} at tick ${tick} enters ${dock.id}`);
+        }
+      }
+    }
+  }
+});
 
 test('stair phase creates aligned docks and keeps the inter-landing gaps separated',()=>{
   assert.deepEqual(movingStairsPoses(.5).map(flight=>flight.at),['west','east']);

@@ -1,6 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {FixedClock} from '../src/performance.mjs';
+import {limitShadows} from '../src/simulation-cadence.mjs';
+
+test('shadow fallback ignores spikes and waits for sustained recovery',()=>{
+ const g={};
+ const frames=(n,dt)=>{for(let i=0;i<n;i++)frameLoad(g,dt);};
+ frames(1,.2);frames(60,.033);
+ assert.equal(limitShadows(g),false);
+ frames(8,.06);frames(90,.033);frames(10,.016);
+ assert.equal(limitShadows(g),true);
+ frames(60,.016);
+ assert.equal(limitShadows(g),false);
+ frames(10,.1);resetCadence(g);
+ assert.equal(limitShadows(g),false);
+});
 import {ambientDelta,captureMotion,decision,frameLoad,motionPhase,pathPeriod,presentedActor,resetCadence,underLoad} from '../src/simulation-cadence.mjs';
 
 test('a sustained stall runs at most three fixed updates with one final tick',()=>{

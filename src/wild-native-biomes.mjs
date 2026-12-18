@@ -16,7 +16,7 @@ import {drawGraveyardGround} from './graveyard-art.mjs';
 import {chipGravestone,nearestGravestone} from './graveyard-world.mjs';
 import {wildLandsGround,wildLandsSurface,wildLandsSurfaceAt,WILD_LANDS_GATES} from './wild-lands-world.mjs';
 import {coastalSiteGround} from './wild-coastal-sites.mjs';
-import {jungleApproachDistance,wildLandsPaintedBiome,wildLandsPathAt,mossbellPathAt,moonveilPathAt} from './wild-lands-geography.mjs';
+import {WILD_BRIDGES,jungleApproachDistance,wildLandsPaintedBiome,wildLandsPathAt,mossbellPathAt,moonveilPathAt} from './wild-lands-geography.mjs';
 import {HOLLOW_ROOM,mountainLand,mountainTrail} from './wild-mountain-layout.mjs';
 import {nearestTrainTrack} from './train-track.mjs';
 import {isRailwayTree,railwayTreeClear} from './railway-tree-clearance.mjs';
@@ -125,6 +125,28 @@ export function nativeWildWorld(t,x,y,biome=nativeWildBiome(t.design,x,y)){
  const site=biome==='graveyard'&&t.design.wildLands&&!t.design.activeRoom;
  const scenery=site?world.scenery.filter(o=>!wildCemeteryClearingAt(o.x+cx*1600,(o.rootY??o.y+o.size*(o.kind==='snow_tree'||o.kind==='tree'?.35:.19))+cy*1600)):world.scenery;
  record={world,cx,cy,biome,props:scenery.map(o=>fitNativeCemeteryProp({...o,id:'wild-native:'+key+':'+o.id,x:o.x+cx*1600,y:o.y+cy*1600,rootY:(o.rootY??o.y+o.size*(o.kind==='snow_tree'||o.kind==='tree'?.35:.19))+cy*1600,_biome:biome,nativeSource:env,...(o.graveyardFootprint?{graveyardFootprint:{...o.graveyardFootprint,x:o.graveyardFootprint.x+cx*1600,y:o.graveyardFootprint.y+cy*1600}}:{})}))};
+ // Set the rib arch on the north bank above the curved track.
+ if(key==='shadow:shadow:shadow:4:2'){
+  const arch=record.props.find(p=>p.kind==='underworld_ribs'&&p.id.endsWith(':realm:105'));
+  if(arch){arch.y+=4300-arch.rootY;arch.x=7696;arch.rootY=4300;}
+ }
+ // Hollowdeep: keep a walkable lane down to the amber seam, and seat the
+ // blue cluster on stone. Move roots before live edits and collision indexing.
+ if(key==='caverns:caverns:caverns:4:2'){
+  const sites=[
+   [15,'amber_crystal',7144,4658],
+   [67,'limestone_shelf',7084,4512],
+   [19,'limestone_shelf',7216,4542],
+   [47,'limestone_shelf',7225,4612],
+   [46,'limestone_shelf',7530,4310],
+   [86,'cave_crystal',7578,4240],
+  ];
+  for(const [index,kind,x,y] of sites){
+   const p=record.props.find(o=>o.kind===kind&&o.id.endsWith(':realm:'+index));
+   if(!p)continue;
+   p.y+=y-p.rootY;p.x=x;p.rootY=y;
+  }
+ }
  // Break up the west stand's 96-unit planting grid before clearance and
  // collision indexing. Keep the original species seed and editable IDs.
  if(key==='surface:jungle:temple:1:0'){
@@ -144,6 +166,14 @@ export function nativeWildWorld(t,x,y,biome=nativeWildBiome(t.design,x,y)){
    p.artSourceX=p.x;p.artSourceY=p.y;
    [p.x,p.rootY,p.size]=root;
    p.y=p.rootY-p.size*.35;
+  }
+ }
+ // Leave clear sand between the portal palm and the sea stack.
+ if(key==='surface:beach:beach:4:-5'){
+  const rock=record.props.find(p=>p.id.endsWith(':coast:27')&&p.beachCliff);
+  if(rock){
+   rock.artSourceX=rock.x;rock.artSourceY=rock.y;
+   rock.x+=45;rock.y-=44;rock.rootY-=44;
   }
  }
  // Move the tidal arch and its two collision feet as one before indexing.
@@ -294,6 +324,10 @@ function piratePlankApproach(x,y){
 }
 function clearingKind(surface,prop){
   const propY=prop.rootY??prop.y;
+  if(surface&&(prop.kind==='tall_grass'||prop.kind==='bush'||prop.kind==='forest_understory')){
+   const pad=Math.ceil(prop.size*.45);
+   if(WILD_BRIDGES.some(b=>Math.abs(prop.x-b.x)<b.w/2+pad&&Math.abs(propY-b.y)<b.h/2+pad))return 1;
+  }
   // The beach tile grid can mask a pond visible to the fine shoreline sampler.
   if(surface&&prop.coastal&&isRailwayTree(prop)&&wildLandsSurfaceAt({wildLands:true},prop.x,propY)!=='grass')return 1;
   if(surface&&(fernGladeClearsScenery(prop)||brinebellClearing(prop.x,propY)||reedwatchClearsScenery(prop)||nothingLakeClearsProp(prop.x,propY)||northDesertBiome(prop.x,propY)==='desert'||hogwartsExteriorClearsScenery(prop.x,propY,prop.kind.includes('tree')?60:22)||northernRoad(prop.x,propY,prop.kind.includes('tree')?72:16)||

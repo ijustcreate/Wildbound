@@ -81,6 +81,24 @@ function canvas() {
   return c;
 }
 
+test('crypt corridor lights flank the gate at both scales without changing stored or edited markers',async()=>{
+  const {upgradeCryptWorld}=await import('../src/crypt-world.mjs');
+  for(const scaled of [false,true]){
+    const well=generateMausoleumCrypt(42,{authored:false});
+    if(scaled)upgradeCryptWorld(well);
+    const at=(x,y)=>a=>a.x===(x+.5)*well.tile&&a.y===(y+.5)*well.tile;
+    const west=well.candles.find(at(15,40));
+    assert.ok(west&&well.candles.some(at(29,40)));
+    assert.equal(well.candles.some(at(32,28)),false);
+    const expected=mausoleumLights({}, {well});
+    Object.assign(west,{x:32.5*well.tile,y:28.5*well.tile,phase:32});
+    assert.deepEqual(mausoleumLights({}, {well}),expected);
+    assert.ok(at(32,28)(west));
+    well.designName='Custom';
+    assert.ok(mausoleumLights({}, {well}).some(at(32,28)));
+  }
+});
+
 test('Crypt generation connects every floor, all eight chambers, exit, treasure and coffin', () => {
   for (const seed of [0, 1, 738, 999999]) {
     const s = generateMausoleumCrypt(seed);

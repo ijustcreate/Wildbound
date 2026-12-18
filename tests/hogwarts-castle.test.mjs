@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {HOGWARTS_FLOORS, hogwartsAcousticBlocked, hogwartsCastleBlocked, hogwartsCastleRoomAt} from '../src/hogwarts-castle.mjs';
 import {CASTLE_SCALE, HOGWARTS_CASTLE_PLANS} from '../src/hogwarts-castle-plans.mjs';
+import {castleEditorFixtures,castleFixtureKey} from '../src/hogwarts-castle.mjs';
 
 const FIRST = 'hogwarts-floor-1';
 const SECOND = 'hogwarts-floor-2';
@@ -66,6 +67,11 @@ test('the viaduct connects the first-floor rooms, stairs and boathouse at walkin
   const map=HOGWARTS_FLOORS[FIRST], connected=connectedFloor(FIRST,port(FIRST,'grounds').arrival);
   for(const stair of map.ports) assert.ok(connected(stair.arrival),stair.id);
   assert.ok(connected(map.hearths[0].approach));
+  assert.ok(connected(point(550,532.5)),'WL-259 west strip connects to the main entry');
+  for(let x=1002;x<=1198;x+=STEP)for(let y=1042;y<=1088;y+=STEP){
+    if(!hogwartsCastleBlocked(FIRST,x,y,9))assert.ok(connected({x,y}),`unreachable west strip at ${x},${y}`);
+  }
+  assert.ok(walkableSegment(FIRST,475,528,622,528),'walk through both doors to West Reception');
   reachedRooms(FIRST,connected,[['Training Grounds',330,227],['Equipment Store',367,753],['Study Hall',310,882],['Boathouse',1170,1090]]);
   assert.ok(hogwartsCastleBlocked(FIRST,2320,1100,9),'coastal water blocks walking');
 });
@@ -96,7 +102,8 @@ test('all named rooms and stair landings can be reached on foot from each floor 
     for(const room of plan.rooms)assert.ok(reachableRoomPoint(id,room,connected),`${id} / ${room.name}`);
     for(const stair of HOGWARTS_FLOORS[id].ports)assert.ok(connected(stair.arrival),`${id} / ${stair.id}`);
     if(id===THIRD){
-      reachedRooms(id,regions[0],[['East Tower',869,477]]);
+      reachedRooms(id,regions[0],[['East Tower',869,477],['South Reading Nook',752,632]]);
+      assert.ok(walkableSegment(id,753,544,752,632),'South aisle stays open through the nook doorway');
       assert.ok(!regions[0](port(id,'clock-down').arrival),'Clock Tower connects through its floor two stair');
       assert.ok(!regions[0](port(id,'registration-down').arrival),'Registration Tower connects through its floor two stair');
     }
@@ -108,6 +115,16 @@ test('the Research doorway opens a walking lane while the adjacent masonry remai
   assert.ok(!walkableSegment(SECOND,377,472,416,472));
   assert.ok(!hogwartsAcousticBlocked(SECOND,...[377,492,416,492].map(n=>n*CASTLE_SCALE)));
   assert.ok(hogwartsAcousticBlocked(SECOND,...[377,472,416,472].map(n=>n*CASTLE_SCALE)));
+});
+
+test('B1 copper pumps stay north of the walking lane and retain their editor keys',()=>{
+  const fixtures=castleEditorFixtures(BASEMENT);
+  for(const key of ['copper:504:339','copper:593:339']){
+    const pump=fixtures.find(item=>castleFixtureKey(item)===key);
+    assert.ok(pump && pump.kind==='copper');
+    assert.ok(pump.y>=308 && pump.y+pump.h<=318);
+    assert.equal(pump.blocks,false);
+  }
 });
 
 test('both cisterns have continuous walking lanes around the water and solid basin rims',()=>{
@@ -125,10 +142,14 @@ test('Dormitory and tower stair landings have room to step off',()=>{
     const {arrival}=port(id,name);
     assert.equal(hogwartsCastleBlocked(id,arrival.x,arrival.y,10),false);
   }
-  for(const x of [365,396,427,458]){
+  for(const x of [362,390,418,446]){
+    assert.ok(hogwartsCastleBlocked(FIRST,x*2,460*2),'North bed retained');
     assert.ok(hogwartsCastleBlocked(FIRST,x*2,532*2),'South bed retained');
     assert.ok(!hogwartsCastleBlocked(FIRST,x*2,517*2,9),'Clear lane across dormitory');
   }
+  const staff=port(FIRST,'staff-up');
+  assert.ok(walkableSegment(FIRST,staff.x/2,staff.y/2,staff.arrival.x/2,staff.arrival.y/2));
+  assert.ok(walkableSegment(FIRST,475,455,475,552),'WL-181 clear stair aisle past both bed rows');
   assert.ok(!hogwartsCastleBlocked(THIRD,146*2,882*2,8),'West spiral landing');
   assert.ok(hogwartsCastleBlocked(THIRD,188*2,882*2),'Crates next to barrels');
 });

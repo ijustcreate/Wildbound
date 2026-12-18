@@ -41,8 +41,15 @@ test('hold to unwrap is selection-safe, gives all three gifts and spills overflo
  for(let i=0;i<14;i++)tickSalvage(g,p,true,.1);assert.equal(g.loot.filter(i=>i.type==='toy_train').length,1);
  p.inventory=[{type:'christmas_chocolate',qty:2}];p.hp=1;useChristmasItem(g,p,0);assert.equal(p.hp,p.maxHp);assert.equal(p.inventory[0].qty,1);
 });
-test('toy train runs exactly two laps per interaction, survives saves and packs back into a pickup',()=>{
- const {g,p}=setup();p.inventory=[{type:'toy_train',qty:1}];p.faceX=0;p.faceY=1;useChristmasItem(g,p,0);assert.equal(g.toyTrains.length,1);assert.ok(!p.inventory[0]);
+test('a toy train is reusable, capped per copy and expires in 30 seconds',()=>{
+ const {g,p}=setup();p.inventory=[{type:'toy_train',qty:1}];p.faceX=0;p.faceY=1;g.blocked=()=>false;
+ useChristmasItem(g,p,0);useChristmasItem(g,p,0);assert.equal(g.toyTrains.length,1);
+ assert.equal(p.inventory[0].qty,1);assert.equal(hitToyTrain(g,p,150),false);
+ for(let i=0;i<600;i++)tickChristmas(g,.05);
+ assert.equal(g.toyTrains.length,0);useChristmasItem(g,p,0);assert.equal(g.toyTrains.length,1);
+});
+test('legacy toy train runs exactly two laps per interaction, survives saves and packs back into a pickup',()=>{
+ const {g,p}=setup();p.inventory=[{type:'toy_train',qty:1}];p.faceX=0;p.faceY=1;g.toyTrains=[{x:p.x,y:p.y+34,owner:p.id,angle:0,lapsLeft:2}];p.inventory=[];
  for(let i=0;i<200;i++)tickChristmas(g,.05);assert.equal(g.toyTrains[0].lapsLeft,0);assert.ok(interactToyTrain(g,p));assert.equal(g.toyTrains[0].lapsLeft,2);
  const r=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));assert.equal(r.toyTrains[0].lapsLeft,2);assert.ok(hitToyTrain(g,p,60));assert.equal(g.toyTrains.length,0);assert.equal(g.loot.filter(i=>i.type==='toy_train').length,1);assert.equal(hitToyTrain(g,p,60),false);
 });

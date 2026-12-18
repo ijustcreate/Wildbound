@@ -1,3 +1,4 @@
+import {drawToys,pondEnding} from './miniature-railway.mjs';
 import {drawHolidayWork} from './holiday-work-art.mjs';
 import {drawInteractionPrompts} from './interaction-prompts.mjs';
 import {renderedEnemyActors} from './editor-render-visibility.mjs';
@@ -314,7 +315,8 @@ export function drawHolidayRoom(renderer,g,w,h,bounds,party,prompt){
  }
  const scene=[...scenery.map(prop=>({...prop,layoutProp:true})),
   ...holidayResidents(g),...renderedEnemyActors(g).filter(enemy=>enemy.hp>0&&!enemy.carriedBy&&!enemy.holidayTurkeyResident),...party];
- scene.push(...festivalSubjects(room.theme,t.time,ending,layoutVisible,layoutParty));
+ drawToys(c,g);
+ scene.push(...festivalSubjects(room.theme,t.time,room.theme==='christmas'?pondEnding(g)||ending:ending,layoutVisible,layoutParty));
  for(const tree of holidayGroves){
   if(!layoutVisible(tree,195)||easter&&creekOpening(tree))continue;
   const {x,y,grove:i}=tree;

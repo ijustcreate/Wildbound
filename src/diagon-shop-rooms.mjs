@@ -46,6 +46,9 @@ export function shopSolidAt(shop,wx,wy,radius,nightglassDoorOpen=false) {
   const {halfWidth:W,halfDepth:D,wall,entranceHalf:E}=layout;
   const pad=radius+wall;
   if(Math.abs(x)>W+pad||Math.abs(y)>D+pad)return false;
+  // The parasol, table and chair enclose the rear corner of Florean's.
+  // Join their footprints to the walls without narrowing the serving aisle.
+  if(shop.id==='floreans'&&x<-58+radius&&y>43-radius)return true;
   if(shop.frontEntrance){
     if(Math.abs(Math.abs(x)-W)<pad||Math.abs(y+D)<pad||Math.abs(y-D)<pad&&Math.abs(x)>E-radius)return true;
   }else if(Math.abs(Math.abs(y)-D)<pad||Math.abs(x+W)<pad&&

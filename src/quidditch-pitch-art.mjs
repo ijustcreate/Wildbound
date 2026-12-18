@@ -1,6 +1,6 @@
 import {drawForestTree} from './forest-tree-art.mjs';
 import {gazettePrint} from './quidditch-gazette.mjs';
-import {paintPixelMeadow,MEADOW_CHUNK} from './pixel-meadow.mjs';
+import {drawMeadowPatch} from './meadow-art.mjs';
 import {
  QUIDDITCH_PITCH,QUIDDITCH_TEAMS,QUIDDITCH_HOOPS,QUIDDITCH_TRUNK,QUIDDITCH_RETURN,QUIDDITCH_RACK,QUIDDITCH_BOARD,QUIDDITCH_SCOREBOARD,quidditchTrunkVisible,
 } from './quidditch-layout.mjs';
@@ -144,17 +144,7 @@ function paintTurf(c){
  const turf=outlinePoints(1);
  c.save();c.beginPath();c.moveTo(...turf[0]);for(const point of turf.slice(1))c.lineTo(...point);c.closePath();c.clip();
  c.imageSmoothingEnabled=false;
- for(let y=top;y<bottom;y+=MEADOW_CHUNK)for(let x=left;x<right;x+=MEADOW_CHUNK){
-  if(typeof document==='undefined'){b(c,x,y,MEADOW_CHUNK,MEADOW_CHUNK,'#607e56');continue;}
-  c.drawImage(paintPixelMeadow({seed:42},x,y,()=>true),x,y,MEADOW_CHUNK,MEADOW_CHUNK);
- }
- // Sparse clipped tips sit above the Wilds meadow and below the chalk.
- for(let j=0;j<16000;j++){
-  const n=noise(j,23),x=left+n%2000,y=top+(n>>>14)%1420;
-  b(c,x,y,5,1,'#293f2330');
-  b(c,x+1,y-1,1,2,'#b1c46566');b(c,x+3,y-2,1,2,'#d3d47745');
- }
- for(let x=left;x<right;x+=224)b(c,x,top,112,bottom-top,'#fff6af0b');
+ drawMeadowPatch(c,left,top,right-left,bottom-top,42);
  c.restore();
  for(let i=0;i<turf.length;i++){
   const [x,y]=turf[i],[nx,ny]=turf[(i+1)%turf.length],distance=Math.hypot(nx-x,ny-y);
@@ -170,9 +160,25 @@ function paintTurf(c){
  }
 }
 
-function paintMarkings(c){
- const white='#e2dfb4',soft='#8da484',shadow='#506e51';
- line(c,shadow,cx+2,cy-556,cx+2,cy+553,3);line(c,white,cx,cy-555,cx,cy+553,2);
+// The midfield shapes use horizontal pixel runs. Break up the pigment while
+// baking the ground so gaps show the underlying meadow.
+function turfChalk(c){
+ return {
+  fillStyle:'',
+  fillRect(x,y,w,h){
+   c.fillStyle=this.fillStyle;
+   for(let v=y;v<y+h;v++)for(let u=x;u<x+w;u++){
+    const grain=noise(u,v),wear=noise(u>>2,v>>2);
+    if(grain%29===0)continue;
+    if((grain&31)<(wear%7===0?12:1))continue;
+    c.fillRect(u,v,1,1);
+    if((grain&63)===34)c.fillRect(u+1,v+1,2,1);
+   }
+  },
+ };
+}
+
+function midfield(c,white,soft){
  chalkEllipse(c,cx,cy,191,137,soft,2);chalkEllipse(c,cx,cy,180,126,white,2);
  chalkEllipse(c,cx,cy,65,46,'#d6d6a1',2);
  for(let i=0;i<32;i++){
@@ -184,6 +190,14 @@ function paintMarkings(c){
   const u=cx+sign*(60+i*4),v=cy-12+i*7;
   p(c,'#ede4ae80',[[u,v],[u+sign*(84-i*11),v-24+i*5],[u+sign*(60-i*11),v-11+i*5],[u,v+4]]);
  }
+}
+
+function paintMarkings(c){
+ const white='#e2dfb4',soft='#8da484',shadow='#506e51';
+ const chalk=turfChalk(c);
+ line(c,shadow,cx+2,cy-556,cx+2,cy+553,3);line(chalk,white,cx,cy-555,cx,cy+553,2);
+ midfield(chalk,white,soft);
+
  for(const [team,{side,home}] of teamEntries){
   const goalX=QUIDDITCH_HOOPS.find(hoop=>hoop.team===team).x;
   const boxX=cx+side*558,end=cx+side*871;

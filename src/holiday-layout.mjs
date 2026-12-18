@@ -1,9 +1,10 @@
+import {mushroomActive} from './strange-mushroom.mjs';
 import {easterCreekY,easterWaterBlocked} from './easter-wilds-layout.mjs';
-import {easterBuildingBlocked} from './easter-wilds-interiors.mjs';
-import {halloweenTownBlocked} from './halloween-town-layout.mjs';
+import {easterBuildingAt,easterBuildingBlocked} from './easter-wilds-interiors.mjs';
+import {halloweenBuildingAt,halloweenTownBlocked} from './halloween-town-layout.mjs';
 import {HOLIDAY_CIRCLE,HOLIDAY_SCENE_ORIGIN,holidayLayoutPoint,holidaySceneScale,holidayWorldPoint} from './holiday-size.mjs';
-import {thanksgivingBuildingBlocked} from './thanksgiving-town-art.mjs';
-import {christmasTownBlocked} from './christmas-town-layout.mjs';
+import {thanksgivingBuildingAt,thanksgivingBuildingBlocked} from './thanksgiving-town-art.mjs';
+import {christmasBuildingAt,christmasTownBlocked} from './christmas-town-layout.mjs';
 export {HOLIDAY_HUB,HOLIDAY_DOORS,holidayHubBlocked,holidayDoorArrival} from './redwood-holiday-clearing.mjs';
 
 export const HOLIDAY_ROOMS = Object.freeze({
@@ -39,9 +40,15 @@ export function holidayWorldBounds(id){
  const a=holidayWorldPoint(id,{x:left,y:top}),b=holidayWorldPoint(id,{x:right,y:bottom});
  return {left:a.x,top:a.y,right:b.x,bottom:b.y};
 }
-export function holidayWorldBlocked(id,x,y,r=0){
+export function holidayWorldBlocked(id,x,y,r=0,from=null){
  if(!holidayRoom(id))return false;
  ({x,y}=holidayLayoutPoint(id,{x,y}));r/=holidaySceneScale(id);
+ if(mushroomActive(from)){
+  const at={'holiday-easter':easterBuildingAt,'holiday-halloween':halloweenBuildingAt,
+   'holiday-christmas':christmasBuildingAt,'holiday-thanksgiving':thanksgivingBuildingAt}[id];
+  const old=holidayLayoutPoint(id,from);
+  if(at?.(x,y)&&!at(old.x,old.y))return true;
+ }
  const circle=HOLIDAY_CIRCLE;
  const distance=Math.hypot(x-circle.x,y-circle.y);
  if(distance+r>circle.radius)return true;

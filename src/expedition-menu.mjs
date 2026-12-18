@@ -4,7 +4,13 @@ const MODE_LABELS = [
   ['wilds', 'The Wilds', 'Explore on foot or by rail', 'Start a fresh expedition in the Homestead and explore on foot or by train.'],
 ];
 
+export const wildsRequirement = 'Each explorer must win Wildbound first.';
+export function wildsUnlocked(game) {
+  return game.players.length > 0 && game.players.every(p => p.profileId && p.wildboundWon === true);
+}
+
 export function lobbyWildsChoice(game) {
+  if (game.wildsChoice === 'wilds' && !wildsUnlocked(game)) return 'final';
   // Null is a saved Classic or Wildbound choice. Only an unset choice defaults.
   return game.wildsChoice === undefined ? 'final' : game.wildsChoice;
 }
@@ -66,6 +72,9 @@ export function buildExpeditionMenu({panel, member, player, game, select, mode, 
     boundless: mode.value === 'boundless',
     map: committedMap,
   };
+  const locked = !wildsUnlocked(game);
+  panel.wildsLocked = locked;
+  if (locked && draft.adventureMode === 'wilds') draft.adventureMode = 'final';
   panel.replaceChildren();
   panel.classList.add('expedition-menu');
   panel.setAttribute('aria-label', `Expedition choices for ${player.name}`);
@@ -127,6 +136,12 @@ export function buildExpeditionMenu({panel, member, player, game, select, mode, 
       art.setAttribute('aria-hidden', 'true');
       if (kind === 'wilds') paintRailwayCrest(art);
       else paintFinalGameCrest(art);
+    }
+    if (kind === 'wilds' && locked) {
+      control.disabled = true;
+      description = 'Win Wildbound first';
+      control.title = wildsRequirement;
+      control.setAttribute('aria-label', label + '. Locked. ' + wildsRequirement);
     }
     copy(control, label, description);
     node('span', 'expedition-check', '✓', control).setAttribute('aria-hidden', 'true');

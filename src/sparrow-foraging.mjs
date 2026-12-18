@@ -1,3 +1,4 @@
+import {insideSparrowShelter} from './sparrow-habitat.mjs';
 // Both outdoor flock types respond to the same gait and bait signals.
 export const running=p=>p.dashTime>0||p.moving&&!p.walking&&p.movementGait==='run';
 export function groundThreat(party,x,y,offsets){
@@ -59,7 +60,7 @@ export function nearbyFruit(g,origin){
  function consider(item){
   if(fedStacks.has(item)||item.quicksandHidden)return;
   const distance=Math.hypot(item.x-origin.x,item.y-origin.y);
-  if(distance<range){range=distance;best=item;}
+  if(distance<range&&!insideSparrowShelter(g,item.x,item.y,21)){range=distance;best=item;}
  }
  for(const b of g.baits||[])if(b.type==='fruit'&&b.life>0)consider(b);
  for(const l of g.loot||[])if(l.type==='fruit'&&l.playerDropped&&!l.railwaySurface)consider(l);
@@ -103,6 +104,7 @@ export function forage(g,f,party,offsets,dt,reserved){
    return [sx+(u-sx)*spread,sy+(v-sy)*spread];
   });
   if(groundThreat(party,x,y,next))continue;
+  if(next.some(([u,v])=>insideSparrowShelter(g,x+u,y+v)))continue;
   if(next.some(([u,v])=>g.blocked?.(x+u,y+v,5)||g.blocked?.((x+f.x)/2+u,(y+f.y)/2+v,5)))continue;
   f.hop={x:f.x,y:f.y,dx:x-f.x,dy:y-f.y,t:0,from:f.offsets||offsets,to:next};
   break;

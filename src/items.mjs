@@ -87,7 +87,7 @@ export const ITEMS = {
   rose:{name:'Rose',stack:30,color:'#d83c55',material:true,sellPrice:1,description:'A fragrant red rose from the cemetery garden.'},
   pumpkin:{name:'Pumpkin',stack:12,color:'#ed962f',material:true,sellPrice:1,description:'Picked from a cemetery pumpkin patch. Equip a knife in either hand to reveal Carve in your backpack.'},
   jack_o_lantern:{name:'Jack-o’-lantern',base:'hat',slot:'head',stack:1,armor:2,sockets:0,supplyOnly:true,color:'#ed962f',artColor:'#ed962f',style:'pumpkin',description:'A carved pumpkin helmet with flickering fiery eyes. Armor +2. Drop it to decorate the ground.'},
-  unknown_mushroom:{name:'Strange mushroom',stack:999,rarity:'unique',color:'#c58bfa',sellPrice:0,description:'A mysterious mushroom found inside a question block in the TV world. Purple quality. Its purpose is unknown; no use yet.'},
+  unknown_mushroom:{name:'Strange mushroom',stack:999,rarity:'unique',color:'#c58bfa',sellPrice:0,description:'Grow to double size and melee reach for 15 seconds. Too big to enter doors, but portals still work. Does not stack.'},
   dark_essence:{name:'Dark Essence',stack:999,color:'#a269cb',material:true,trinket:true,maxMana:0,weaponOnly:true,description:'Socket in a weapon: heal 20% of damage dealt, up to 8 health per hit. Each healing hit consumes one essence; your backpack refills the socket when stocked. Extracted from captured creatures.'},
   [STOLEN_HEART]:{name:'Stolen Heart',stack:1,color:'#b94e64',rarity:'unique',questReward:true,supplyOnly:true,
     description:'A heart stolen by Borgin’s mirror. Mr. Borgin will only buy it from the explorer it belongs to.'},
@@ -391,6 +391,7 @@ export const ITEMS = {
     color: "#ddd5ae",
     description: "Consumed when fired; recover from ground or enemy loot.",
   },
+  discarded_golden_ring:{name:'Discarded golden ring',stack:1,rarity:'rare',color:'#efbf50',sellPrice:0,description:'A thin gold band, polished by the tide. Its inscription has worn away.'},
   shovel:{name:'Garden shovel',slot:'hand1',twoHanded:true,utility:true,stack:1,supplyOnly:true,color:'#b5c7c2',description:'Equip and press Attack on grass, earth or sand to dig in front of you.'},
   sapphire:{name:'Sapphire',base:'trinket',trinket:true,maxMana:25,manaRegen:2,sellPrice:60,stack:1,supplyOnly:true,rarity:'rare',color:'#589cfc',description:'Socket into gear for +25 mana and +2 mana per second.'},
   cup_of_tea: {name:'Cup of tea',stack:1,supplyOnly:true,color:'#dbb77c',description:'Freshly brewed in the Villa kitchen.'},
@@ -452,13 +453,13 @@ export const ITEMS = {
     slot: "hand2",
     armor: 2,
     color: "#9fba85",
-    description: "Hold LT / C to block frontal blows and catch arrows.",
+    description: "Hold LT / C for better frontal protection. Blocked arrows are recovered.",
   },
   coffin_lid_shield: {
     name: "Coffin-lid shield", base: "shield", slot: "hand2", stack: 1,
     rarity: "unique", bossOnly: true, armor: 8, maxHp: 10, style: "tower",
     color: "#896143", artColor: "#896143",
-    description: "Unique crypt boss gear. An iron-bound wooden coffin lid; hold Block to stop frontal blows and catch arrows. Pair with the Crypt flame sword to burn enemies and trees.",
+    description: "Unique crypt boss gear. An iron-bound wooden coffin lid; hold Block for better frontal protection. Pair with the Crypt flame sword to burn enemies and trees.",
   },
   crypt_flame_sword: {
     name: "Crypt flame sword", base: "sword", slot: "hand1", stack: 1,
@@ -1189,7 +1190,7 @@ for(const [id,name,base,slot,color,style,stats] of [
 ])ITEMS[id]={name,base,slot,artColor:color,color,style,stack:1,rarity:'unique',bansheeGear:true,...stats,...(BANSHEE_SET.includes(id)?{bossOnly:true,description:'Banshee set \u00b7 dropped by the Banshee Queen. 2 pieces: arrows have a 20% freeze chance (1.5s). 5 pieces: cosmetic icy footsteps.'}:{npcOnly:true,description:'Custom fitted armor worn by the Banshee Queen.'})};
 // Regional gear added by the loot-progression expansion. Each piece has a
 // distinct native-pixel silhouette and a narrow role so upgrades are legible.
-ITEMS.waykeeper_shield={name:'Waykeeper Buckler',base:'shield',slot:'hand2',stack:1,rarity:'rare',armor:4,speedBonus:.04,style:'waykeeper',color:'#638776',artColor:'#527b68',description:'A light shield with a little extra travel speed. +4% move speed; Hold Block to stop frontal blows and catch arrows.'};
+ITEMS.waykeeper_shield={name:'Waykeeper Buckler',base:'shield',slot:'hand2',stack:1,rarity:'rare',armor:4,speedBonus:.04,style:'waykeeper',color:'#638776',artColor:'#527b68',description:'A light shield with a little extra travel speed. +4% move speed; Hold Block for better frontal protection.'};
 ITEMS.bastion_shield={name:'Bastion Ward',base:'shield',slot:'hand2',stack:1,rarity:'unique',armor:7,maxHp:8,guardBreakResist:.3,style:'bastion',color:'#627e91',artColor:'#718f9a',description:'A layered stone-and-steel guard. +8 maximum health. A successful block braces you for 0.75 sec; the next hit that gets through deals 30% less damage.'};
 ITEMS.arcanist_circlet={name:'Arcanist Circlet',base:'hat',slot:'head',stack:1,rarity:'rare',armor:2,maxMana:10,style:'circlet',color:'#453c69',artColor:'#7361a6',set:'arcanist',description:'A deep-violet circlet set with a small moonstone. +10 maximum mana.'};
 ITEMS.arcanist_robe={name:'Arcanist Robe',base:'armor',slot:'chest',stack:1,rarity:'rare',armor:3,manaRegen:.4,style:'arcanist',color:'#38334f',artColor:'#554c78',set:'arcanist',description:'A dark blue-violet robe with a teal clasp. +0.4 mana/sec.'};
@@ -1310,6 +1311,13 @@ for(const [id,item]of Object.entries(ITEMS)){
   ' Use: release as a follower for this level. Recapture before quitting or it is lost.')+
   ' Salvage: consumes the creature, returns its jar/cage and produces Dark Essence.';
 }
+// Passive chance, facing guard chance and reduction after armor, in percent.
+for(const [id,[passive,guard,reduction]] of Object.entries({
+  starter_shield:[8,50,5], shield:[10,52,7], waykeeper_shield:[14,54,8],
+  iron_shield:[12,55,11], moon_shield:[16,57,12], coffin_lid_shield:[15,56,15],
+  bastion_shield:[17,59,16], sun_shield:[18,60,18],
+}))Object.assign(ITEMS[id],{eitherHand:true,blockChance:passive/100,guardChance:guard/100,shieldReduction:reduction/100});
+
 export function itemStats(id) {
   const i = ITEMS[id];
   if (!i) return "";
@@ -1331,6 +1339,8 @@ export function itemStats(id) {
     i.bowDrawSpeed ? `Bow draw speed +${Math.round(i.bowDrawSpeed*100)}%` : '',
     i.arrowSpeed ? `Arrow speed +${Math.round(i.arrowSpeed*100)}%` : '',
     i.armor ? `Armor +${i.armor}` : "",
+    i.blockChance ? `Block chance ${Math.round(i.blockChance*100)}% · Facing guard ${Math.round(i.guardChance*100)}%` : '',
+    i.shieldReduction ? `Hit damage −${Math.round(i.shieldReduction*100)}%` : '',
     i.spellDamage ? `Spell damage +${i.spellDamage}` : '',
     i.spellHealingFlat ? `Spell healing +${i.spellHealingFlat}` : '',
     i.maxHp ? `Health +${i.maxHp}` : '',
@@ -1447,6 +1457,11 @@ export function take(list, type, qty = 1) {
   }
   return true;
 }
+export function equippedShield(p){
+  const gear=p.equipment;
+  return [ITEMS[gear?.hand2],ITEMS[gear?.hand1]].find(item=>item?.blockChance);
+}
+ITEMS.reedwatch_duel_offhand.eitherHand=true;
 export function fitsSlot(type, slot) {
   const def = ITEMS[type];
   if (!def?.slot || !SLOTS.includes(slot)) return false;

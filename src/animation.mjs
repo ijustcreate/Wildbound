@@ -1,3 +1,4 @@
+import {growthScale} from './strange-mushroom.mjs';
 import {GaitSamples} from './pixel-beats.mjs';
 
 import {zombieVisualActor,zombieRevision,zombieMotion} from './zombie-motion.mjs';
@@ -310,7 +311,7 @@ export class Animator {
     }
     if(actor.patronus)return drawPatronus(ctx,actor,time,(pen,pose)=>this.draw(pen,pose,time,size));
     const twilightRole=twilightActorRole(this.twilightReality,ctx,actor);
-    size=(actor.shackBoggart?actor.boggartSize??size:size)*championPower(actor)*shrinkingScale(actor);
+    size=(actor.shackBoggart?actor.boggartSize??size:size)*championPower(actor)*shrinkingScale(actor)*growthScale(actor);
     if(actor.kind==='baby_spider'&&!actor.sprite)actor={...actor,sprite:'spider'};
     actor=renderFallbackSkeleton(actor);
     actor=enemyCombatAnimation(actor,rigSubject(actor.sprite||actor.kind)?.data);
@@ -397,10 +398,33 @@ export class Animator {
     this.drawActor(c,{...actor,x:0,y:0},time,size,null,torch=>torches.push({...torch,x:actor.x+torch.x,y:actor.y+torch.y}));
     const surface=cutoutSurface(source,{pixelScale:2,outputScale:4}),span=160*size/48;
     drawTorchLayer(ctx,torches,actor,time,size,true);
-    ctx.save();ctx.imageSmoothingEnabled=true;ctx.drawImage(this.litFrame(surface,lighting,span),actor.x-span/2,actor.y-span/2,span,span);ctx.restore();
+    ctx.save();ctx.imageSmoothingEnabled=true;ctx.drawImage(this.litFrame(surface,lighting,span,actor),actor.x-span/2,actor.y-span/2,span,span);ctx.restore();
     drawTorchLayer(ctx,torches,actor,time,size,false);
   }
-  litFrame(surface,lighting,worldWidth){
+  litFrame(surface,lighting,worldWidth,actor){
+    const amount=growthScale(actor)-1;
+    if(amount>0){
+      // Tint a copy so cached poses and the other player's lighting stay intact.
+      const glow=this.growthFrame??=document.createElement('canvas');
+      if(glow.width!==surface.width||glow.height!==surface.height){
+        glow.width=surface.width;glow.height=surface.height;
+      }
+      const c=glow.getContext('2d'),pulse=.5+.5*Math.cos(actor.field.mushroomRemaining*Math.PI*3);
+      c.clearRect(0,0,glow.width,glow.height);
+      c.save();
+      c.shadowColor='rgba(170,72,255,'+amount*(.48+.26*pulse)+')';
+      c.shadowBlur=6*surface.width/worldWidth;
+      c.drawImage(surface,0,0);
+      c.globalCompositeOperation='source-atop';
+      const center=glow.width/2,chest=center-20*glow.height/worldWidth*growthScale(actor);
+      const light=c.createRadialGradient(center,chest,0,center,chest,glow.height*.18);
+      light.addColorStop(0,'rgba(255,231,255,'+amount*(.05+.22*pulse)+')');
+      light.addColorStop(1,'rgba(209,146,255,'+amount*.025+')');
+      c.fillStyle=light;
+      c.fillRect(0,0,glow.width,glow.height);
+      c.restore();
+      surface=glow;
+    }
     if(!lighting?.lights.length)return surface;
     this.litSurface??=document.createElement('canvas');
     const target=this.litSurface;
@@ -654,7 +678,7 @@ export class Animator {
         }
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(
-          this.litFrame(surface,lighting,drawSize),
+          this.litFrame(surface,lighting,drawSize,collectTorch?null:actor),
           Math.round(actor.x - drawSize/2),
           Math.round(actor.y - drawSize/2),
           drawSize,
@@ -892,7 +916,7 @@ export class Animator {
       if(reusable&&prev?.surface===surface&&prev.nameKey===nameKey&&prev.time===time&&prev.size===size&&sameLocalPose(prev.actor,actor)){
         this.poseHits++;
         ctx.imageSmoothingEnabled=false;
-        ctx.drawImage(this.litFrame(surface,lighting,drawSize),x,y,drawSize,drawSize);
+        ctx.drawImage(this.litFrame(surface,lighting,drawSize,collectTorch?null:actor),x,y,drawSize,drawSize);
         return;
       }
       if(detailed&&!poses)this.localPose=null;
@@ -936,7 +960,7 @@ export class Animator {
       const opacity=ctx.globalAlpha;
       if(nameKey==='slime')ctx.globalAlpha*=.74;
       ctx.drawImage(
-        this.litFrame(surface,lighting,drawSize),
+        this.litFrame(surface,lighting,drawSize,collectTorch?null:actor),
         x,y,
         drawSize,
         drawSize,

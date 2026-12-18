@@ -1,3 +1,4 @@
+import {miniSupport} from './miniature-railway.mjs';
 import {carSupport} from './car-surface.mjs';
 import {emitGameplayFx} from './gameplay-fx.mjs';
 import {CONTACT_TIME,landingStrength} from './landing.mjs';
@@ -24,11 +25,11 @@ function houseFurnitureSupport(house,x,y){
 export function supportHeight(g,a,offset=0){
  if(a.room)return 0;
  if(g?.trainTest){
-  const rail=Math.max(trainSupportHeight(g,a),carSupport(g,a));
+  const rail=Math.max(trainSupportHeight(g,a),carSupport(g,a),miniSupport(g,a));
   if(a.trainRide||!wildHomesteadAt(g.trainTest.design,a.x,a.y))return rail;
   return Math.max(rail,boardTableSupport(g,a.x,a.y),houseFurnitureSupport(wildHomestead(g.trainTest.design),a.x,a.y+offset));
  }
- return Math.max(carSupport(g,a),playgroundSupport(g,a,offset),boardTableSupport(g,a.x,a.y),terrainSupport(g,a,offset),houseFurnitureSupport(g?.house,a.x,a.y+offset));
+ return Math.max(miniSupport(g,a),carSupport(g,a),playgroundSupport(g,a,offset),boardTableSupport(g,a.x,a.y),terrainSupport(g,a,offset),houseFurnitureSupport(g?.house,a.x,a.y+offset));
 }
 export function startJump(a){
  // Jumping is gated by contact with the ground/support, never by a timer.

@@ -10,7 +10,7 @@ import {groundLight,paintActorContact,lootHover} from './ground-contact-art.mjs'
 import {drawDepartedHeroes} from './hardcore-characters.mjs';
 import {drawSlimeTrail} from './slime-motion.mjs';
 import {renderedEnemyActors} from './editor-render-visibility.mjs';
-import {presentedActor,underLoad} from './simulation-cadence.mjs';
+import {presentedActor,underLoad,limitShadows} from './simulation-cadence.mjs';
 import {drawEnemyTelegraph} from './enemy-telegraphs.mjs';
 import {drawMoonwalkShards} from './wildbound-desktop-moonwalk.mjs';
 import {drawImperioWords} from './imperio.mjs';
@@ -631,7 +631,8 @@ export class Renderer {
     if(game.phase==='sealing'&&!sealCapture){this.drawSeal(game,dt);return;}
     const dense=this.animator.crowdIds?.size>=40;
     const reduceFx=dense&&underLoad(game);
-    const dynamicShadows=this.dynamicShadows&&game.liveEditView?.shadows!==false&&!dense;
+    const dynamicShadows=this.dynamicShadows&&game.liveEditView?.shadows!==false&&!dense
+      &&(!!game.liveEditView||!limitShadows(game));
     // Frozen travel/sealing frames must not scan scenery for local lights.
     this.animator.lighting=characterLightingFrame(game,null,{occluded:dynamicShadows});
     this.worldLights ||= new WorldLightRenderer();

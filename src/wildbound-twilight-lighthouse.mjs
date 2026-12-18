@@ -1,3 +1,4 @@
+import {rejectGiantEntry} from './strange-mushroom.mjs';
 import { enableExpeditionLayers, expeditionReality, switchPartitionedExpeditionLayer, withExpeditionTravellers } from './expedition-player-layers.mjs';
 import { NOTHING_EMPRESS, NOTHING_PORTAL } from './wildbound-nothing-layout.mjs';
 import { EMPRESS_PEARL, MOONWALKER_SHOES } from './wildbound-desktop-items.mjs';
@@ -47,6 +48,11 @@ const eligible = p => p.hp > 0 && !p.nothingDesktop && !p.room && !p.trainRide &
 
 export const LIGHTHOUSE_DOCK = {left: 92, right: 268, top: -90, bottom: -46};
 export const LIGHTHOUSE_APPROACH = [[132,-50],[133,-20],[126,8],[108,34],[82,54],[52,62],[6,65]];
+export const lighthouseStepX = j => Math.round(Math.sin(j*.048)*8);
+export const LIGHTHOUSE_STEPS = Array.from({length:13},(_,n)=>{
+  const j=45+n*10;
+  return [lighthouseStepX(j),j];
+});
 export function lighthouseShoreRadius(dx,dy) {
   const u=(dx+27)/188, v=(dy-5)/178;
   const a=Math.atan2(v,u);
@@ -134,6 +140,7 @@ export function interactLighthouse(game, p) {
     }
   } else {
     const old = roomAt(game);
+    if(old===-1&&rejectGiantEntry(game,p))return true;
     enableExpeditionLayers(game);
     withExpeditionTravellers(game, [p], () => switchPartitionedExpeditionLayer(game, ROOM[target.to] || null));
     const arrival = target.to === -1 ? { x: DOOR.x, y: DOOR.y + 32 } : old === -1 ? { x: DOOR.x, y: DOOR.y - 17 }

@@ -131,6 +131,7 @@ export class Profiles {
   assign(p, h, { preserveStarterChest = false } = {}) {
     if (!preserveStarterChest) migrateSavedStarterChest(h);
     p.ready = false;
+    p.wildboundWon = h.wildboundWon === true;
     p.hardcore=!!h.hardcore;p.fateRevision=h.fateRevision||0;p.fate=h.fate||null;p.deathSite=structuredClone(h.deathSite||null);
     p.difficultySeconds={...h.difficultySeconds};delete p.zombieBite;
     p.field = structuredClone(
@@ -195,6 +196,7 @@ export class Profiles {
     for (const player of g.players) {
       const hero = this.data.heroes.find(record => record.id === player.profileId);
       if (!hero) continue;
+      if (hero.wildboundWon && !player.wildboundWon) { player.wildboundWon = true; changed = true; }
       const checkpointDiscoveries = knownWeaponCombos(player);
       const discoveries = knownWeaponCombos(player, hero);
       if ((hero.revision || 0) <= (saved.heroes?.[hero.id] ?? -1)) {
@@ -290,6 +292,7 @@ export class Profiles {
       }
       const updated = {
         ...h,
+        ...(p.wildboundWon === true && {wildboundWon:true}),
         hardcore:!!p.hardcore,fateRevision:p.fateRevision||0,fate:p.fate||null,deathSite:structuredClone(p.deathSite||null),
         difficultySeconds:{...p.difficultySeconds},
         field: structuredClone(p.field || {}),

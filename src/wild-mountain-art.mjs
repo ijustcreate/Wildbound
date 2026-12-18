@@ -61,17 +61,17 @@ const trailTop=(height,high)=>high?(height>430?'#95a5a6':height>375?'#9b9e92':he
 function trailTexture(c,a,b,high){
  const [ax,ay,az,aw]=a,[bx,by,bz,bw]=b,dx=bx-ax,dy=by-ay,length=Math.hypot(dx,dy);
  const nx=dy/length,ny=-dx/length;
- for(let d=14;d<length-5;d+=12){
+ for(let d=7;d<length-5;d+=7){
   const t=d/length,insideWidth=aw+(bw-aw)*t,rootX=ax+dx*t,rootY=ay+dy*t-(az+(bz-az)*t);
   const height=az+(bz-az)*t;
   for(let lane=-3;lane<=3;lane++){
    const n=grain(Math.round(rootX)+lane*31,Math.round(rootY)+lane*7);
-   if(n<(Math.abs(lane)>1?.48:.25))continue;
+   if(n<(Math.abs(lane)>1?.32:.6))continue;
    const frost=height>=399||height>=324&&Math.abs(lane)>1&&n>1-(height-324)/77;
-   const offset=(lane*.245+(n-.5)*.17)*insideWidth;
+   const offset=(lane*.276+(grain(d,lane+ax)-.5)*.31)*insideWidth;
    const x=Math.round((rootX+nx*offset)/2)*2,y=Math.round((rootY+ny*offset)/2)*2;
-   if(Math.abs(lane)<=1&&n>.58){
-    const w=7+Math.floor(n*10),h=4+Math.floor(grain(y,x)*6);
+   if(Math.abs(lane)>=2&&n>.74){
+    const w=5+Math.floor(grain(x,y)*12),h=3+Math.floor(grain(y,x)*6);
     fill(c,[[x-w,y+1],[x-w+4,y-h],[x+2,y-h-2],[x+w,y-2],[x+w-3,y+h],[x-3,y+h+1]],'#675a4e');
     const stone=frost?(n>.83?'#b3c4c2':'#a0afb0'):(n>.83?'#baa589':'#a99277');
     const crest=frost?(n>.83?'#d4deda':'#bccdcc'):(n>.83?'#cfb99a':'#bda385');
@@ -112,8 +112,15 @@ function paintTrail(c,trail,high){
  for(let i=1;i<trail.length;i++){
   const a=trail[i-1],b=trail[i],strip=trailStrip(trail,i-1,i),height=(a[2]+b[2])*.5;
   fill(c,strip,trailTop(height,high));
-  line(c,[strip[0],strip[1]],5,height>399?'#d5e0da':high?'#c4b599':'#b19371');
-  line(c,[strip[2],strip[3]],4,height>399?'#60777c':high?'#62594f':'#655745');
+  for(const [u,v] of [[strip[0],strip[1]],[strip[3],strip[2]]]){
+   const length=Math.hypot(v[0]-u[0],v[1]-u[1]);
+   for(let j=0;j<length;j+=8){
+    const k=j/length,x=u[0]+k*(v[0]-u[0]),y=u[1]+k*(v[1]-u[1]),n=grain(x,y);
+    const w=5+Math.floor(n*10),h=4+Math.floor(grain(y,x)*10);
+    fill(c,[[x-w,y],[x-5,y-h],[x+5,y-h+2],[x+w,y+2],[x+4,y+h],[x-6,y+h-2]],height>399?'#94a8ac':n>.55?'#716955':'#7e755f');
+    box(c,x-4,y-h,9,2,height>399?'#d2e4de':'#bda586');
+   }
+  }
  }
  // Round each switchback with the same surface width the movement system uses.
  for(let i=0;i<trail.length-(high?1:0);i++){
@@ -129,12 +136,22 @@ function paintTrail(c,trail,high){
   center.unshift([x+(ax-x)*t,y-z+(ay-az-y+z)*t]);
  }
  c.save();c.lineCap=trail===upperAscent?'butt':'round';c.lineJoin='round';
- line(c,center,high?68:59,high?'#877258':'#84664f');
+ const worn=[];
+ for(let i=1;i<center.length;i++){
+  const [x,y]=center[i-1],[u,v]=center[i],len=Math.hypot(u-x,v-y);
+  for(let j=0;j<len;j+=22){
+   const f=j/len,k=Math.sin(Math.PI*f)*(Math.sin(j/53)*10+grain(x,j)*5);
+   worn.push([x+(u-x)*f+(v-y)*k/len,y+(v-y)*f-(u-x)*k/len]);
+  }
+ }
+ worn.push(center.at(-1));center.splice(0,center.length,...worn);
+ line(c,center,high?82:73,high?'#927c63':'#967455');
+ line(c,center,high?66:57,high?'#a38a6c':'#a6805f');
  c.lineCap='round';
  line(c,center,high?53:44,high?'#ad9073':'#ad8966');
  const frostStart=trail.findIndex(point=>point[2]>=399);
  if(frostStart>=0&&frostStart<trail.length-1){
-  const frozenTread=center.slice(frostStart+center.length-trail.length);
+  const frozenTread=center.slice(center.findIndex(([x,y])=>x===trail[frostStart][0]&&y===trail[frostStart][1]-trail[frostStart][2]));
   line(c,frozenTread,64,'#7c8886');
   line(c,frozenTread,50,'#adb5a9');
  }
@@ -301,7 +318,7 @@ function mountainUpper(c){
  paintDescentMarks(c,true);
 }
 const caveLamps=[
- {x:8060,y:5572,z:46},{x:7970,y:5370,z:44},{x:7720,y:5351,z:53},{x:7367,y:5148,z:45},
+ {x:8060,y:5572,z:46},{x:8020,y:5374,z:44},{x:7720,y:5351,z:53},{x:7367,y:5148,z:45},
  {x:7462,y:4825,z:62},{x:7808,y:4745,z:48},{x:8138,y:4737,z:63},{x:8618,y:4766,z:48},
  {x:8935,y:4934,z:59},{x:8867,y:5317,z:53},{x:8548,y:5453,z:49},
 ];
@@ -309,13 +326,35 @@ const gateLamps=[{x:HOLLOW_GATE.x-86,y:HOLLOW_GATE.y+17,z:53},{x:HOLLOW_GATE.x+8
 function paintHollowExit(c){
  const {x,y}=HOLLOW_EXIT;
  c.save();c.translate(x,y);
- fill(c,[[-75,-35],[-39,-13],[51,-12],[76,6],[62,102],[-76,108],[-87,48]],'#11272e');
- fill(c,[[-60,-22],[-25,-30],[52,-19],[63,7],[43,92],[-46,95],[-66,46]],'#243b3e');
- line(c,[[-62,-13],[-17,-23],[51,-13]],4,'#6f7b69');
- fill(c,[[-87,37],[-77,10],[-52,12],[-49,78],[-58,115],[-90,96]],'#30494e');
- fill(c,[[83,40],[65,0],[48,10],[46,81],[63,114],[89,101]],'#30494e');
- line(c,[[-77,10],[-52,12],[-49,44]],6,'#496268');line(c,[[65,0],[48,10],[46,49]],6,'#496268');
- fill(c,[[-49,78],[-34,69],[23,73],[46,81],[57,132],[-60,132]],'#0b1820');
+ // Worn landing where the damp trail widens into the first tread.
+ for(const [left,top,w] of [[-28,-36,38],[-36,-30,66],[-48,-24,88],[-54,-18,104]]){
+  box(c,left,top,w,6,'#64705e55');
+  box(c,left+8,top+2,12,2,'#85907a66');
+ }
+ box(c,-58,-12,116,162,'#0b1820');
+ // Recess the treads into the south wall, losing the lamp light with depth.
+ const steps=[
+  ['#85876e','#56645a'],['#657461','#435654'],['#51625a','#33484a'],
+  ['#3c5050','#263c41'],['#2b4045','#192f36'],['#1c3037','#11232b'],
+ ];
+ steps.forEach(([edge,face],i)=>{
+  const x=-58+i*2,y=-14+i*16;
+  box(c,x,y,-2*x,14,face);
+  box(c,x+2,y,-2*x-4,4,edge);
+  box(c,x,y+10,-2*x,4,'#0b182066');
+  const chip=[-18,30,-36,16,24,-8][i];
+  box(c,chip,y,6,2,face);
+  box(c,chip-6,y+6,8,2,edge);
+  box(c,x,y,8,10,'#10242b66');
+  box(c,-x-10,y,10,10,'#10242b80');
+ });
+ for(const side of [-1,1]){
+  for(let i=0;i<7;i++){
+   const w=36+((i+(side===1?1:0))%3)*4;
+   const inner=58-i*2-2*((i+side+1)%3);
+   slate(c,side===1?inner:-inner-w,i*18-12+(side===1?4:0),w,22,i<2?2:i<5?1:0);
+  }
+ }
  c.restore();
 }
 function paintMouth(c,{x,y}){
@@ -331,6 +370,49 @@ function paintMouth(c,{x,y}){
  line(c,[[-79,29],[-34,32],[64,28]],4,'#a59b7f');
  c.restore();
 }
+// Horizontal fractures on the same two-unit grid as the cached cave floor.
+function slate(c,x,y,w,h,shade){
+ x=2*Math.round(x/2);y=2*Math.round(y/2);
+ const n=grain(x,y),lip=2*Math.floor(w*(.08+.1*n)),split=2*Math.floor(w*(.22+.16*n));
+ box(c,x+4,y+4,w-6,h,caveStone[0]);
+ box(c,x,y+4,w,h-6,caveStone[shade]);
+ box(c,x+2,y+2,split,h-6,caveStone[shade+1]);
+ box(c,x+lip,y-2,w-lip-4,6,caveStone[shade+2]);
+ box(c,x+lip-4,y,8,4,caveStone[shade+2]);
+ if(n>.4){
+  box(c,x+lip,y-2,6,2,caveStone[shade+3]);
+  box(c,x+lip+8,y-4,4,2,caveStone[shade+3]);
+ }
+ box(c,x+split-4,y+h-6,6,4,caveStone[shade]);
+}
+function hollowBank(c){
+ // The clockwise shoreline's inward normal points into the shallows.
+ HOLLOW_WATER.forEach(([x,y],i)=>{
+  const [bx,by]=HOLLOW_WATER[(i+1)%HOLLOW_WATER.length];
+  const len=Math.hypot(bx-x,by-y),dx=(bx-x)/len,dy=(by-y)/len;
+  for(let d=0;d<len;d+=8){
+   const n=grain(i,d),depth=6+Math.floor(n*5)*2;
+   const sx=x+dx*d,sy=y+dy*d;
+   const fx=2*Math.round((sx-dy*depth)/2),fy=2*Math.round((sy+dx*depth)/2);
+   box(c,fx-8,fy-4,16,8,'#347d7988');
+   if(n>.68){
+    box(c,fx-6,fy,12,2,'#72bba6');
+    box(c,fx+8,fy-4,4,2,'#599d92');
+   }
+   if(n<.52&&d%24!==0)continue;
+   if(n>.87){
+    // Broken shelves just beneath the foam, within the shallow band.
+    const rx=sx-dy*12,ry=sy+dx*12;
+    box(c,rx-12,ry-4,24,12,'#164751');
+    slate(c,rx-10,ry-8,20,12,1);
+    box(c,fx-6,fy+8,10,2,'#75b7a8');
+   }
+   const w=14+Math.floor(grain(d,i)*7)*2;
+   const offset=13*grain(i+40,d)-4;
+   slate(c,sx+dy*offset-w/2,sy-dx*offset-8,w,10+2*Math.floor(n*4),1);
+  }
+ });
+}
 function wall(c,a,b,k,outer){
  const [ax,ay]=a,[bx,by]=b,mx=(ax+bx)/2,my=(ay+by)/2;
  const z=outer?34+grain(ax,by)*78:39+grain(ax,by)*47;
@@ -338,9 +420,24 @@ function wall(c,a,b,k,outer){
  const shade=by>ay?1:2;
  fill(c,points,caveStone[shade]);
  fill(c,[[ax,ay],[mx,my-7],[mx+9,my-z],[ax+5,ay-z*.68]],caveStone[shade+1]);
- line(c,points.slice(2),5,caveStone[shade+2]);
- if(k%3!==1)line(c,[[ax+3,ay-z*.38],[mx+1,my-z*.54],[bx-3,by-z*.45]],4,caveStone[shade+1]);
  line(c,[a,b],8,'#10252b');
+ const len=Math.hypot(bx-ax,by-ay);
+ const shelves=[];
+ for(let d=0;d<len;d+=18){
+  const t=d/len,x=ax+(bx-ax)*t,y=ay+(by-ay)*t;
+  const height=z*(t<.5?.68+t*.64:1.08-t*.16);
+  for(let level=height;level>0;level-=20){
+   const n=grain(x+k,level+y);
+   if(level!==height&&n<.39)continue;
+   const w=18+2*Math.floor(19*n),h=12+2*Math.floor(grain(y,level)*8);
+   const shift=grain(x+level,y)*18-9;
+   shelves.push([x-w/2+shift,y-level+Math.round(n*12)-6,w,h,level===height?shade:1]);
+  }
+  if(grain(y,x)>.47)shelves.push([x-10,y-9,22,10,1]);
+ }
+ // On steep runs the nearer chips must cover the slab above them.
+ shelves.sort((a,b)=>a[1]-b[1]);
+ for(const shelf of shelves)slate(c,...shelf);
 }
 function hollowBase(c){
  fill(c,HOLLOW_OUTLINE,'#253e43');
@@ -354,11 +451,12 @@ function hollowBase(c){
  scree(c,HOLLOW_BOUNDS,['#253f43','#2f494b','#405653','#526661'],16,81);
  c.restore();
  trace(c,HOLLOW_WATER);c.lineJoin='bevel';c.strokeStyle='#172e35';c.lineWidth=28;c.stroke();
- c.fillStyle='#145763';c.fill();c.strokeStyle='#397a79';c.lineWidth=8;c.stroke();
+ c.fillStyle='#145763';c.fill();
  c.save();trace(c,HOLLOW_WATER);c.clip();
  const light=c.createRadialGradient(8040,5030,20,8040,5050,710);light.addColorStop(0,'#32b7a16e');light.addColorStop(.65,'#22889155');light.addColorStop(1,'#143e5388');
  box(c,7400,4780,1540,620,light);
  c.globalAlpha=.58;scree(c,{left:7470,top:4790,right:8880,bottom:5370},['#19555d','#2c7979','#358d87','#59ad98'],20,42);c.restore();
+ hollowBank(c);
  for(const [i,a]of HOLLOW_OUTLINE.entries())wall(c,a,HOLLOW_OUTLINE[(i+1)%HOLLOW_OUTLINE.length],i,true);
  for(const [i,r]of HOLLOW_ROCKS.entries()){
   fill(c,r,caveStone[0]);
@@ -447,18 +545,18 @@ export function drawWildMountain(c,bounds,time,t,deferUpper=false){
   paintMouth(c,HOLLOW_GATE);for(const p of gateLamps)lamp(c,p,time);
  }
 }
-function softenMountainFloor(c){
- const {canvas}=c,w=Math.ceil(canvas.width*.6),h=Math.ceil(canvas.height*.6);
+export function softenMountainFloor(c,amount=1){
+ const {canvas}=c,w=Math.ceil(canvas.width*.21),h=Math.ceil(canvas.height*.21);
  let buffer=focusBuffers.get(c);
  if(!buffer){buffer=document.createElement('canvas');focusBuffers.set(c,buffer);}
  if(buffer.width!==w||buffer.height!==h){buffer.width=w;buffer.height=h;}
  const pen=buffer.getContext('2d');pen.imageSmoothingEnabled=true;pen.drawImage(canvas,0,0,w,h);
- c.save();c.resetTransform();c.globalAlpha*=.72;c.imageSmoothingEnabled=true;c.drawImage(buffer,0,0,canvas.width,canvas.height);c.restore();
+ c.save();c.resetTransform();c.globalAlpha*=amount;c.imageSmoothingEnabled=true;c.drawImage(buffer,0,0,canvas.width,canvas.height);c.restore();
 }
 export function drawWildMountainUpper(c,bounds,time,t,viewerHeight,depthFocus=true){
  if(!visible(bounds,upperBounds))return null;
  const art=mountainLayer(t,'upper'),viewerAbove=viewerHeight>=MOUNTAIN_UPPER_HEIGHT;
- if(depthFocus&&viewerAbove)softenMountainFloor(c);
+
  c.save();
  if(depthFocus&&!viewerAbove)c.filter='blur(1.4px)';
  if(art)paintRaster(c,upperBounds,art);
@@ -483,10 +581,12 @@ export function drawMountainForegroundActor(c,art,actor,height,paint){
  pen.globalCompositeOperation='destination-out';paintRaster(pen,upperBounds,art);pen.restore();
  c.drawImage(actorBuffer,left,top);
 }
+// Wall crests project above the walkable outline, especially at the north peak.
+const hollowArtBounds={...HOLLOW_BOUNDS,top:HOLLOW_BOUNDS.top-120,bottom:HOLLOW_BOUNDS.bottom+24};
 export function drawWildHollow(c,bounds,time){
  box(c,bounds.left,bounds.top,bounds.right-bounds.left,bounds.bottom-bounds.top,'#0b1820');
- if(!visible(bounds,HOLLOW_BOUNDS))return;
- hollowRaster??=insideRaster(HOLLOW_BOUNDS,hollowBase);paintRaster(c,HOLLOW_BOUNDS,hollowRaster);
+ if(!visible(bounds,hollowArtBounds))return;
+ hollowRaster??=insideRaster(hollowArtBounds,hollowBase);paintRaster(c,hollowArtBounds,hollowRaster);
  hollowRipples(c,bounds,time);
  for(const p of caveLamps)if(visible(bounds,{left:p.x-10,top:p.y-p.z-10,right:p.x+10,bottom:p.y+10}))lamp(c,p,time);
 }

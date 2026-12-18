@@ -18,9 +18,15 @@ export function tickTrainJourney(g,dt,previousDistance,previousRoute,engine){
   else delete t.conductorWhistles;
  }
  if(previousRoute!==t.route||t.distance<=previousDistance)return;
- const stop=nextTrainStation(t,previousDistance,0);if(!stop||previousDistance>=stop.distance||t.distance<stop.distance-.001)return;
+ const stop=nextTrainStation(t,previousDistance,.00001);if(!stop||t.distance<stop.distance-.001)return;
  const key=t.route.id+':'+stop.id+':'+Math.round(stop.distance*10);if(t.lastArrivalKey===key)return;
- t.lastArrivalKey=key;t.arrivalBellCount=(t.arrivalBellCount||0)+1;t.stationCallout={name:stop.name,until:t.time+5};playTrainAudio(g.trainAudio,'bell',engine,t.speed);
+ t.lastArrivalKey=key;
+ if(t.conductorDestination&&stop.distance<t.conductorDestination.distance-.005){
+  t.stationCallout={name:stop.name,passing:true,until:t.time+5};
+  playTrainAudio(g.trainAudio,'whistle',engine,t.speed);
+  return;
+ }
+ t.arrivalBellCount=(t.arrivalBellCount||0)+1;t.stationCallout={name:stop.name,until:t.time+5};playTrainAudio(g.trainAudio,'bell',engine,t.speed);
 }
 export function tickTrainRest(g,dt,cs){
  const t=g.trainTest;t.passengerRest??={};
@@ -34,7 +40,7 @@ export function tickTrainRest(g,dt,cs){
 export function trainJourneyText(t,maxName=20){
  if(t.emergencyBrake)return 'EMERGENCY BRAKE · Restart at the cab console';
  if(!t.engine&&t.speed<1&&t.lastStationStop&&Math.abs(t.distance-t.lastStationStop.distance)<3)return 'At '+t.lastStationStop.name+' · Ready to depart';
- if(t.stationCallout?.until>t.time)return 'Arriving at '+t.stationCallout.name;
+ if(t.stationCallout?.until>t.time)return (t.stationCallout.passing?'Passing ':'Arriving at ')+t.stationCallout.name;
  const stop=t.autoStationStop||nextTrainStation(t);if(!stop)return 'No station on this line';
  const remaining=Math.max(0,stop.distance-t.distance),seconds=t.speed>2?Math.ceil(remaining/t.speed+(t.autoStationStop?t.speed/(2*trainBrakingPower(t)):0)):null,eta=seconds===null?'--':seconds>=60?Math.floor(seconds/60)+'m '+seconds%60+'s':seconds+'s',distance=remaining>=1000?(remaining/1000).toFixed(1)+'k px':Math.ceil(remaining)+' px',name=stop.name.length>maxName?stop.name.slice(0,maxName-1)+'…':stop.name;
  return (stop.requested?'Stop: ':'Next: ')+name+' · '+distance+' · '+(seconds===null?'--':'~'+eta);

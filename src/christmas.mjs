@@ -1,3 +1,4 @@
+import {tickMini,drawToys,layer} from './miniature-railway.mjs';
 import {give,take,stat} from './items.mjs';
 import {SANTA_EQUIPMENT} from './christmas-items.mjs';
 import {drawToyTrain} from './christmas-art.mjs';
@@ -93,25 +94,34 @@ export function useChristmasItem(g,p,index,action='use'){
  }
  if(type==='toy_train'){
   if(p.room||g.phase!=='play'){notice('Place the train outside during an expedition.');return true;}
-  if((g.toyTrains||[]).length>=24){notice('There are already plenty of toy trains here.');return true;}
-  const x=p.x+(p.faceX||0)*34,y=p.y+(p.faceY||1)*34;
-  if(g.blocked(x,y,22)){notice('Find a clear patch of ground for the track.');return true;}
-  (g.toyTrains??=[]).push({id:g.nextId++,x,y,owner:p.id,angle:0,lapsLeft:2});take(p.inventory,type,1);notice('Blue train placed. Interact for two more laps; strike it to pack it up.');
+  const allowed=p.inventory.reduce((n,i)=>n+(i?.type===type?(i.qty||1):0),0);
+  const active=(g.toyTrains||[]).filter(t=>t.owner===p.id&&t.remaining>0);
+  if(active.length>=allowed){notice('Every train is already running.');return true;}
+  const x=p.x+(p.faceX||0)*80,y=p.y+(p.faceY??1)*80;
+  for(let i=0;i<32;i++){
+   const a=i*Math.PI/16;
+   if(g.blocked(x+62*Math.cos(a),y+50*Math.sin(a),10)||active.some(t=>t.layer===layer(g)&&Math.hypot(t.x-x,t.y-y)<135)){
+    notice('Find a clear patch of ground for the track.');return true;
+   }
+  }
+  (g.toyTrains??=[]).push({id:g.nextId++,x,y,owner:p.id,angle:0,remaining:30,layer:layer(g)});
+  notice('Train running for 30 seconds. Jump onto the roof to ride.');
  }
  g.uiRevision=(g.uiRevision||0)+1;g.persist?.();return true;
 }
 export function interactToyTrain(g,p){
- const toy=(g.toyTrains||[]).filter(t=>distance(t,p)<58).sort((a,b)=>distance(a,p)-distance(b,p))[0];if(!toy||p.room)return false;
+ const toy=(g.toyTrains||[]).filter(t=>t.remaining==null&&distance(t,p)<58).sort((a,b)=>distance(a,p)-distance(b,p))[0];if(!toy||p.room)return false;
  toy.lapsLeft=Math.min(20,(toy.lapsLeft||0)+2);g.message?.('All aboard! Two more laps.');g.persist?.();return true;
 }
 export function hitToyTrain(g,p,range=45){
  if(p.room)return false;
- const toy=(g.toyTrains||[]).find(t=>{const d=distance(t,p)||1;return d<range+20&&((t.x-p.x)*(p.faceX||0)+(t.y-p.y)*(p.faceY||1))/d>-.1;});if(!toy)return false;
+ const toy=(g.toyTrains||[]).find(t=>{if(t.remaining!=null)return false;const d=distance(t,p)||1;return d<range+20&&((t.x-p.x)*(p.faceX||0)+(t.y-p.y)*(p.faceY||1))/d>-.1;});if(!toy)return false;
  g.toyTrains=g.toyTrains.filter(t=>t!==toy);g.dropLoot(toy.x,toy.y,'toy_train',1,'Packed blue train',true);g.onSound?.('drop',toy);g.persist?.();return true;
 }
 export function tickChristmas(g,dt){
  const world=g.trainTest||g;
  if(g.phase!=='play'){g.enemies=(g.enemies||[]).filter(e=>!e.holidayReindeer);clearReindeerFrost(world);return;}
+ tickMini(g,dt);
  pruneReindeerFrost(world);
  for(const toy of g.toyTrains||[]){if(!(toy.lapsLeft>0))continue;toy.angle=(toy.angle||0)+dt*1.5;while(toy.angle>=Math.PI*2&&toy.lapsLeft>0){toy.angle-=Math.PI*2;toy.lapsLeft--;}if(!toy.lapsLeft)toy.angle=0;}
  const santa=(g.questNpcs||[]).find(n=>n.santa);if(santa){const laughing=Number.isFinite(santa.laughStarted)&&g.time-santa.laughStarted<1.3;santa.animationAction=laughing?'santa_laugh':'idle';santa.playerFrame=laughing?(g.time-santa.laughStarted)*24:undefined;}
@@ -120,7 +130,7 @@ export function tickChristmas(g,dt){
   else if(e.room){e.room=null;e.x=owner.x-32;e.y=owner.y+24;}
  }
 }
-export function drawChristmasGround(c,g){for(const toy of g.toyTrains||[])drawToyTrain(c,toy,g.time||0);}
+export function drawChristmasGround(c,g){drawToys(c,g);for(const toy of g.toyTrains||[])if(toy.remaining==null)drawToyTrain(c,toy,g.time||0);}
 export function drawChristmasSpirit(c,p,time){
  if(p.hp<=0||stat(p,'christmasSpirit')<=0)return;
  const phase=((time+(p.id||0)*.71)%4+4)%4;if(phase>.65)return;

@@ -22,7 +22,7 @@ const furniture={
   hearth:footprint('hearth',147,122,29,14),
   westShelf:footprint('west-shelf',88,155,17,12),
   eastShelf:footprint('east-shelf',472,155,17,12),
-  sideboard:footprint('tea-sideboard',447,218,21,11),
+  sideboard:footprint('tea-sideboard',483,236,21,11),
 };
 
 export const DIVINATION_TOWER_MAP=Object.freeze({

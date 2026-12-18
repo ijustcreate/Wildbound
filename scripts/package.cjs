@@ -36,6 +36,7 @@ async function buildDesktop() {
     afterCopy: [({ buildPath }) => require('./copy-runtime-dependencies.cjs')(root, buildPath)],
     ignore: [
       /^\/atlas\/review(?:\/|$)/,
+      /^\/(?:art-audit|shield-review|sword-review)(?:\/|$)/,
       /^\/feedback\/node_modules/,
       /^\/\.migration-backups(?:\/|$)/,
       /^\/node_modules/,

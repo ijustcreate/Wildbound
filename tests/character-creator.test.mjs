@@ -4,6 +4,7 @@ import {HAIR_STYLES,FACE_STYLES,DEFAULT_APPEARANCE,drawHair} from '../src/appear
 import {creationButtonLabels,drawCreationPreview} from '../src/creation-preview.mjs';
 import {drawHumanHead} from '../src/human-head.mjs';
 import {drawFaceAccessories} from '../src/face-accessories.mjs';
+import {hairDrawing} from '../src/hero-hair-native.mjs';
 const raster=()=>{const pixels=new Map();return {pixels,save(){},restore(){},clearRect(){},translate(){},scale(){},fillRect(x,y,w,h){assert.ok([x,y,w,h].every(Number.isFinite));for(let yy=y;yy<y+h;yy++)for(let xx=x;xx<x+w;xx++)pixels.set(`${xx},${yy}`,this.fillStyle);}};};
 test('Creator labels follow the menu controls on Xbox, Switch and PlayStation',()=>{
  assert.equal(creationButtonLabels('xbox').choose,'A');assert.equal(creationButtonLabels('switch').choose,'B');
@@ -17,9 +18,16 @@ test('Legacy hairstyles retain their distinct authored silhouettes and IDs',()=>
  const signatures=legacyHair.map(hair=>{let all='';for(const direction of [0,2,4,6]){const c=raster();drawHair(c,{x:0,y:0},{...DEFAULT_APPEARANCE,hair},direction);all+=JSON.stringify([...c.pixels]);}return all;});
  assert.equal(new Set(signatures).size,legacyHair.length);
 });
+test('Mohawk crest follows the skull symmetrically through mirrored turns',()=>{
+ const crest=d=>hairDrawing('mohawk',d,0,'idle',true).crown;
+ for(const d of [1,2,3]){
+  const mirrored=crest(d).map(poly=>poly.map(([x,y])=>[-x,y]));
+  assert.deepEqual(crest(8-d),mirrored);
+ }
+});
 test('Close-up previews frame the head using integer pixel scaling',()=>{
  const a=drawCreationPreview(raster(),DEFAULT_APPEARANCE,{height:180});
- for(const mode of ['face','hair']){const b=drawCreationPreview(raster(),DEFAULT_APPEARANCE,{height:180,mode});assert.ok(b.scale>a.scale);assert.ok(Math.abs(b.headY-90)<10);assert.equal(b.scale,Math.round(b.scale));}
+ for(const mode of ['face','hair']){const b=drawCreationPreview(raster(),DEFAULT_APPEARANCE,{height:180,mode});assert.ok(b.scale>a.scale);assert.ok(b.headY>90&&b.headY<126);assert.equal(b.scale,Math.round(b.scale));}
  const hair=drawCreationPreview(raster(),DEFAULT_APPEARANCE,{width:360,height:380,mode:'hair'}),face=drawCreationPreview(raster(),DEFAULT_APPEARANCE,{width:360,height:380,mode:'face'});assert.ok(face.scale>hair.scale,'Face details frame closer than hair in the main creator stage');
 });
 test('Creator portrait background is clean and stripe-free',()=>{

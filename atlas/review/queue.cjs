@@ -32,7 +32,7 @@ function transition(b, status, note, author = "Codex") {
 function create(data, i) {
   const source = atlasFor(i);
   const at = new Date().toISOString(),
-    author = "Map reviewer",
+    author = i.ui ? "UI reviewer" : "Map reviewer",
     name = i.id + ".png";
   const bugId = "BUG-" + String(data.next++).padStart(5, "0");
   const b = {
@@ -44,17 +44,17 @@ function create(data, i) {
       i.description +
       " " +
       source +
-      " at (" +
+      (i.ui ? " at "+i.viewport+". Check the same screen and viewport before and after." : " at (" +
       i.x +
       ", " +
       i.y +
-      "). Check in current source and compare the same camera before and after.",
-    tags: ["environment", i.tag.toLowerCase(), i.id],
+      "). Check in current source and compare the same camera before and after."),
+    tags: [i.ui ? "ui" : "environment", i.tag.toLowerCase(), i.id],
     enteredBy: author,
     createdAt: at,
     updatedAt: at,
     status: "assigned-to-codex",
-    diagnostics: { atlas: source, finding: i.id, x: i.x, y: i.y },
+    diagnostics: i.ui ? {atlas:source, finding:i.id, screen:i.screen, viewport:i.viewport, capture:i.capture} : { atlas: source, finding: i.id, x: i.x, y: i.y },
     fixTips: "",
     attachments: [name],
     evidence: [

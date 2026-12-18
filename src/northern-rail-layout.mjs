@@ -11,6 +11,12 @@ export const NORTHERN_RAIL_SUSPENSION=Object.freeze({
  anchors:Object.freeze([[9160,-4344],[9570,-4477],[9980,-4625],[10390,-4751],[10800,-4907],[11210,-5026],[11620,-5217],[11920,-5456]].map(Object.freeze)),
 });
 export const NORTHERN_AQUARIUM=Object.freeze({left:6200,top:-4750,right:7920,bottom:-4030});
+export const PEARLWATER_PORTAL=Object.freeze({x:7770,y:-4145});
+// The final stretch is a cutting below grade on dry land.
+export function exposedRailSample(route,q){
+ return q.z>=-4 || (route.id===NORTH_RAIL_ROUTE && q.x>=PEARLWATER_PORTAL.x &&
+  q.x<8100 && Math.abs(q.y-PEARLWATER_PORTAL.y)<100);
+}
 export const SQUID_HOME=Object.freeze({x:7060,y:-4428});
 
 const northernPoints=[

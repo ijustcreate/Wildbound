@@ -47,6 +47,27 @@ function usePort(g,point,dest){
  clearArrivals(g);
 }
 
+for(const [name,id,x,y] of [['Boathouse','boathouse-exit',4231,-4328],['Clock Tower','clock-exit',2160,-4944]]){
+ for(const count of [1,4])test(`${name} courtyard round trip with ${count} explorers`,()=>{
+  const g=setup(count),p=g.players[0],exit=port(HOGWARTS_GROUND_FLOOR,id);
+  Object.assign(p,{x,y});
+  assert.equal(g.blocked(x,y,9),false);
+  assert.ok(trainPrompt(g,p).includes(name.toUpperCase()));
+  assert.ok(trainInteraction(g,p));
+  assert.equal(active(g),HOGWARTS_GROUND_FLOOR);
+  clearArrivals(g);
+  const landing=hogwartsWorldPoint(exit.arrival);
+  assert.ok(Math.hypot(p.x-landing.x,p.y-landing.y)<24);
+  const gate=hogwartsWorldPoint(exit);
+  for(let i=0;i<=24;i++){
+   const t=i/24;
+   assert.equal(g.blocked(p.x+(gate.x-p.x)*t,p.y+(gate.y-p.y)*t,9),false,'walk from landing to exit');
+  }
+  usePort(g,exit,null);
+  assert.ok(Math.hypot(p.x-x,p.y-y)<24);
+ });
+}
+
 function tunnelRoute(){
  const {shack,castle}=HOGWARTS_TUNNEL.entrances,step=12;
  const snap=({x,y})=>[Math.round(x/step),Math.round(y/step)];
@@ -114,7 +135,14 @@ test('the northern approach and castle stairs connect all five floors in both di
  assert.ok(trainInteraction(g,p));
  assert.equal(active(g),f1);
  clearArrivals(g);
- for(const [from,id,to] of [[f1,'entry-down',b1],[b1,'library-down',b2],[b2,'library-up',b1],[b1,'service-up',f1],
+ for(let x=475;x<=617;x++){
+  Object.assign(p,hogwartsWorldPoint({x:x*2,y:528*2}));
+  assert.equal(g.blocked(p.x,p.y,9),false);
+  assert.doesNotMatch(trainPrompt(g,p),/RESEARCH ROOM/);
+ }
+ for(const [from,id,to] of [[f1,'library-down',b1],[b1,'library-up',f1],
+  [f1,'entry-down',b1],[b1,'library-down',b2],[b2,'library-up',b1],[b1,'service-up',f1],
+  [f1,'staff-up',f2],[f2,'west-up',f3],[f3,'west-down',f2],[f2,'research-down',f1],
   [f1,'gallery-up',f2],[f2,'observation-up',f3],[f3,'observation-down',f2],[f2,'gallery-down',f1],[f1,'grounds',null]]){
   usePort(g,port(from,id),to);
  }

@@ -4,7 +4,7 @@ import {Game} from '../src/core.mjs';
 import {give} from '../src/items.mjs';
 import {enterWildLandsByFloo} from '../src/lobby-floo.mjs';
 import {trainPrompt,trainWorldBlocked} from '../src/train-test.mjs';
-import {brinebellBuildings,brinebellHearth,brinebellBlocked} from '../src/brinebell-layout.mjs';
+import {beaconDeck,brinebellSurface,brinebellBuildings,brinebellHearth,brinebellBlocked} from '../src/brinebell-layout.mjs';
 
 test('arrive by Floo, walk into the street and back inside the firebox',()=>{
  const g=new Game(()=>.42,{deferWorld:true}),p=g.addPlayer('keyboard');
@@ -89,4 +89,13 @@ test('Edit selects the raised art, keeps rugs on the ground, and restores a move
  const saved=placementOverride(g,id,moved);
  const fresh=open();restorePlacementOverrides(fresh,{[id]:saved});
  assert.equal(getPlacement(fresh,id).x,moved.x);
+});
+
+test('Beacon bridge has an open walking line with moving water beneath',()=>{
+ const {x,y,w,h}=beaconDeck;
+ for(let u=x;u<x+w;u+=4){
+  assert.equal(brinebellSurface(u,y+h/2),'grass');
+  assert.equal(brinebellBlocked({},u,y+h/2,8),false);
+ }
+ assert.ok(['shallow','water'].includes(brinebellSurface(x+w/2,y+h/2,true)));
 });

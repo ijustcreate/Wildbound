@@ -127,6 +127,17 @@ function garden(l){
    beds.push({x,y,seed,kind:forestHash(index,seed)<.74?blooms[index]:blooms[(index+3)%8]});
   }
  }
+ if(index===1){
+  for(const sign of [-1,1])for(let k=0;k<10;k++){
+   const v=52+k*1.23;
+   if(k===4||k===5)continue;
+   beds.push({x:l.gate.x+sign*(52+Math.round(6*Math.cos(k))),y:Y(v),seed:301+k,kind:blooms[k%3]});
+  }
+  // Two curved islands leave the side garden open for hide-and-seek.
+  for(const [u,v] of [[176,44],[177,43],[178,43],[179,44],[180,45],[181,46],[184,35],[185,34],[186,33],[186,31]]){
+   beds.push({x:X(u),y:Y(v),seed:u*37+v,kind:blooms[v%3]});
+  }
+ }
  return beds;
 }
 const borders=lots.map(garden);

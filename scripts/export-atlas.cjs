@@ -90,7 +90,10 @@ async function prepare(rendererPath) {
       window.snap = () => {
         canvas.width = job.w;
         canvas.height = job.h;
-        old.drawOldWellRoom(r.ctx, g, p, null, {
+        // The well plays at 2x floor zoom with half-size actors. Preserve that
+        // ratio in the overview and use the live rig for creature silhouettes.
+        const animator = crypt ? null : old.wellRoomAnimator(r.animator);
+        old.drawOldWellRoom(r.ctx, g, p, animator, {
           width: job.w,
           height: job.h,
           top: 0,

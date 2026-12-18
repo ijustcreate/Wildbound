@@ -195,6 +195,11 @@ export function tickBoardInvitation(g,inputs){
  return true;
 }
 
+function awardBoardVictory(g,p){
+ if(g.trainTest.finalGame)p.wildboundWon=true;
+ awardHomeChest(g,boardPlayers(g));
+}
+
 export function interactHomesteadBoard(g,p){
  if(!access(g,p))return false;
  if(onCourt(g.trainTest))return invitePlayers(g,p);
@@ -209,7 +214,7 @@ export function interactHomesteadBoard(g,p){
  if(fallen){g.message?.(waitingFor(fallen));return true;}
  if(!s||restartable(g,s))s=t.homesteadBoard={...initialize(g),encounter:s?.encounter,quests:s?.quests,cardHistory:s?.cardHistory};
  else if(s.pawns.some(q=>q.id===p.id&&q.progress>=FINISH)){
-  awardHomeChest(g,boardPlayers(g));
+  awardBoardVictory(g,p);
   s.winnerId=p.id;s.event={name:'WILDBOUND!',tip:`${p.name} reached the center.`};s.eventTime=5;
   g.message?.(`${p.name} calls WILDBOUND and wins! Treasure awaits beside the board.`);
   g.persist?.();return true;
@@ -358,7 +363,7 @@ export function tickHomesteadBoard(g,dt,inputs={}){
    f.hold=held?Math.min(1,f.hold+dt/1.15):0;
    if(f.hold>=1){
     f.released=true;f.after=0;s.winnerId=p.id;
-    awardHomeChest(g,boardPlayers(g));
+    awardBoardVictory(g,p);
     g.onSound?.('wildboundCall',p);g.onSound?.('portal',p);
     g.message?.(p.name+' calls WILDBOUND!');
     g.persist?.();

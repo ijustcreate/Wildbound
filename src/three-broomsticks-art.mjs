@@ -1,3 +1,4 @@
+import {tavernPiece} from './tavern-joinery.mjs';
 import {block as b,shape as p,line as l,casework} from './diagon-shop-brush.mjs';
 import {drawPixelChatText,pixelChatTextWidth} from './pixel-chat-font.mjs';
 import {drawFlooHearth} from './floo-art.mjs';
@@ -43,21 +44,40 @@ export function drawThreeBroomsticksRoof(c,z){
  poly(c,'#66828a64',x,y,[[-126,-86],[-60,-134],[-36,-147],[2,-147],[5,22],[-126,22]]);
  poly(c,style.snowShade,x,y,[[-129,-90],[-100,-108],[-46,-147],[2,-151],[84,-114],[125,-88],[109,-82],[60,-102],[21,-131],[-1,-138],[-38,-136],[-81,-105],[-117,-84]]);
  poly(c,style.snow,x,y,[[-129,-91],[-100,-111],[-47,-149],[2,-152],[84,-115],[125,-90],[117,-84],[67,-107],[39,-122],[16,-137],[-6,-143],[-42,-140],[-83,-111],[-120,-87]]);
- for(const [dx,dy] of [[-88,-48],[83,-61]]){
-  const dormerX=x+dx,dormerY=y+dy;
-  poly(c,'#352c2b',dormerX,dormerY,[[-18,0],[-18,-16],[-4,-31],[10,-27],[18,-13],[17,0]]);
-  poly(c,'#84654e',dormerX,dormerY,[[-15,-1],[-15,-15],[-4,-27],[10,-24],[15,-13],[14,-1]]);
-  amberWindow(c,dormerX,dormerY-2,14,16);
-  poly(c,'#516971',dormerX,dormerY,[[-20,-15],[-4,-33],[11,-30],[20,-16],[16,-14],[8,-25],[-4,-28],[-16,-12]]);
-  poly(c,style.snow,dormerX,dormerY,[[-20,-16],[-4,-33],[11,-30],[20,-16],[17,-15],[9,-27],[-4,-30],[-17,-14]]);
- }
- // The smaller cross-gable makes the doorway recognizable from down the lane.
- shingles(c,x,y,[[-67,29],[-54,-14],[-26,-43],[11,-53],[47,-33],[72,18],[72,29]],'#546b70');
- poly(c,'#b2cace',x,y,[[-60,6],[-54,-14],[-26,-43],[11,-53],[47,-33],[72,20],[64,20],[38,-26],[10,-45],[-21,-36],[-45,-13],[-54,10]]);
- poly(c,style.snow,x,y,[[-59,1],[-54,-14],[-26,-43],[11,-53],[47,-33],[68,14],[65,13],[40,-30],[11,-48],[-24,-39],[-48,-13],[-55,6]]);
- rect(c,x,y,-131,27,262,5,'#2e3d41');rect(c,x,y,-130,27,260,2,'#a3b9bc');
- for(const [u,v] of [[-120,32],[-103,34],[-80,32],[-72,31],[52,34],[78,31],[104,33],[121,34]]){
-  rect(c,x,y,u,v,5,1,style.snowShade);rect(c,x,y,u+2,v,1,3,'#baccce');
+ // A tall, leaning timber hall with two lower projecting bays.
+ for(const [u,v,w,h,lean] of [[-88,20,37,99,8],[88,18,36,122,-5],[0,26,54,157,10]]){
+  const at=x+u,base=y+v;
+  poly(c,'#281f28',at,base,[[-w,0],[-w+5,-34],[lean,-h],[w-4,-33],[w,0]]);
+  poly(c,'#b49270',at,base,[[-w+7,-4],[-w+9,-32],[lean,-h+18],[w-9,-32],[w-8,-4]]);
+  for(let j=0;j<10;j++){
+   const ht=12+j*9,span=Math.max(0,Math.floor((h-ht-20)*w/h));
+   if(span)rect(c,at,base,lean*ht/h-span,-ht,span*2,1,'#6e49403b');
+  }
+  for(const s of [-1,1]){
+   const xx=s*(w-3);
+   l(c,style.dark,at+xx,base-4,at+lean,base-h,8);
+   l(c,'#735034',at+xx,base-5,at+lean,base-h,3);
+   const mid=xx*.48+lean*.52;
+   poly(c,style.snowShade,at,base,[[xx+s*6,-2],[mid+s*8,-h*.56],[lean,-h-5],[lean-s*5,-h+2],[mid+s*1,-h*.5],[xx,-7]]);
+   l(c,'#eaf5eb',at+lean,base-h-4,at+mid+s*6,base-h*.55,4);
+   l(c,style.dark,at+s*(w-8),base-8,at,base-43,4);
+   l(c,style.shade,at+s*13,base-5,at+s*11+lean*.5,base-h*.57,4);
+  }
+  for(const k of [6,38,66]){
+   const span=Math.floor((h-k)*w/h)-5;
+   rect(c,at,base,lean*k/h-span,-k,span*2,4,style.dark);
+   rect(c,at,base,lean*k/h-span,-k,span*2,1,style.oak);
+  }
+  for(let j=0;j<9;j++){
+   const k=j/9,dx=Math.round((lean+w)*k)-w;
+   rect(c,at,base,dx,-h*k-9,3,6+(j*7)%8,'#c5dad6');
+  }
+  amberWindow(c,at+2,base-11,22,26);
+  if(h>110)amberWindow(c,at+Math.round(lean*.55),base-46,13,20);
+  if(h>130)for(let i=-1;i<=1;i++){
+   l(c,'#442a23',at+i*11,base-96,at-i*6,base-77,2);
+   rect(c,at,base,-i*6-3,-80,6,9,'#c59652');rect(c,at,base,-i*6-3,-79,6,2,'#734933');
+  }
  }
  // Staggered fieldstone chimney, set behind the gabled frontage.
  poly(c,'#463d3a',x,y,[[-92,-99],[-93,-153],[-70,-153],[-70,-102],[-75,-98]]);
@@ -92,6 +112,11 @@ export function drawThreeBroomsticksFacade(c,z){
   l(c,'#a47e5c',x+side*119,y-52,x+side*92,y-31,1);
   amberWindow(c,x+side*72,y-11,33,26);
   amberWindow(c,x+side*33,y-11,15,22);
+ }
+ for(const side of [-1,1]){
+  const at=x+side*103;
+  for(let j=0;j<5;j++)rect(c,at,y,-10+j*3,-28+j,2,19-j,'#795443');
+  rect(c,at,y,-12,-18,23,2,'#55372c');
  }
  rect(c,x,y,-w/2,-9,w,10,'#605b55');
  for(let i=-118;i<118;i+=14){
@@ -233,6 +258,9 @@ function drinksTable(c,x,y,w,h,round){
 
 export function paintThreeBroomsticksProp(c,prop){
  const x=prop.building.x+prop.x,y=prop.building.y+prop.y,{w,h}=prop;
+ if(prop.id==='butterbeer-keg')tavernPiece(c,'crate',x-6,y+3,0);
+ const furniture={'long-window-bench':['bench',0],'fireside-settle':['settle',2],'scarf-and-coat-hooks':['coat',0],'small-brass-lantern':['lantern',1]}[prop.id];
+ if(furniture){tavernPiece(c,furniture[0],x,y,prop.view??furniture[1]);return true;}
  switch(prop.id){
  case 'oak-bar':
   casework(c,x-w/2,y,w,h,7,timber);
@@ -241,6 +269,7 @@ export function paintThreeBroomsticksProp(c,prop){
    rect(c,x,y,dx+2,-12,16,1,style.light);rect(c,x,y,dx+14,-9,2,3,style.shade);
   }
   rect(c,x,y,-45,-4,89,1,style.gold);rect(c,x,y,-44,-1,87,1,style.dark);
+  for(const dx of [-38,-24])tavernPiece(c,'tap',x+dx,y-12,1);
   return true;
  case 'brass-taps':
   rect(c,x,y,-30,-7,68,5,style.dark);rect(c,x,y,-30,-8,68,2,style.light);
@@ -249,12 +278,13 @@ export function paintThreeBroomsticksProp(c,prop){
  case 'butterbeer-keg':
   cask(c,x+3,y,.86);return true;
  case 'butterbeer-tankards':
-  for(let i=0;i<3;i++)drawTavernTankard(c,x-13+i*11,y-10,i===2);
+  for(let i=0;i<3;i++)tavernPiece(c,'tankard',x-13+i*11,y-10,i*3);
   return true;
  case 'mince-pie-tray':
   plate(c,x+1,y-11,'bread');return true;
  case 'round-tavern-table':
  case 'scuffed-drinks-table':
+  tavernPiece(c,'stool',x-18,y-7,1);
   drinksTable(c,x,y,w,h,prop.id==='round-tavern-table');return true;
  case 'ceramic-plates':
   b(c,x+14,y-6,2,4,'#e9d5a9');return true;

@@ -166,13 +166,103 @@ const normal={up:straightFlight(true),down:straightFlight(false),
 const paired={up:straightFlight(true,40),down:straightFlight(false,40),
   spiralUp:spiralFlight(true,26),spiralDown:spiralFlight(false,26)};
 
+// The B1 cross-passage has only 46 native pixels between walls. Recess
+// the service steps into its floor, leaving the southern approach level.
+function serviceWell(){
+  const {layers,put}=stoneStack();
+  put(0,-16,-18,32,36,stone.pit);
+  for(let i=0;i<6;i++){
+    const y=-12+i*5;
+    put(1,-13,y,26,5,stone.mortar);
+    put(2,-13,y+1,26,3,[stone.pit,stone.riser,stone.side,stone.side,stone.tread,stone.pale][i]);
+    put(2,-13,y+4,26,1,i<3?stone.side:stone.nose);
+    put(2,i%2?-5:6,y+1,1,3,stone.mortar);
+  }
+  for(const x of [-16,13]){
+    put(1,x,-18,3,36,stone.riser);
+    put(2,x,-18,2,36,stone.pale);
+    for(const y of [-10,13]){
+      put(3,x-1,y,5,5,rail.under);
+      put(4,x,y+1,3,3,rail.light);
+      put(5,x,y+2,2,1,rail.edge);
+    }
+  }
+  return finishHogwartsSlices(layers);
+}
+const serviceSteps=serviceWell();
+
+// Research Stair shares an east landing for the two opposing flights.
+const westFlight=straightFlight(true,30);
+function paintWestLanding(c,down,up){
+  const x=down.x-2;
+  const left=x+11,top=down.y-12;
+  c.save();
+  c.translate(left,top);
+  c.fillStyle=stone.pit;c.fillRect(0,0,20,46);
+  c.fillStyle=stone.mortar;c.fillRect(1,1,18,44);
+  for(let row=0;row<4;row++)for(let col=0;col<2;col++){
+    const u=1+col*9,v=1+row*11;
+    c.fillStyle=(row+col)%2?stone.side:stone.tread;
+    c.fillRect(u,v,8,10);
+    c.fillStyle=stone.pale;c.fillRect(u,v,8,1);
+    c.fillStyle=stone.riser;c.fillRect(u,v+9,8,1);
+    c.fillStyle=stone.chip;c.fillRect(u+2+row%3,v+4,2,1);
+  }
+  // Recess the descending run so its top tread meets the landing at floor height.
+  c.fillStyle=stone.pit;c.fillRect(-26,1,26,18);
+  const shades=[stone.pit,stone.riser,stone.side,stone.side,stone.tread,stone.tread];
+  for(let i=0;i<6;i++){
+    const u=-24+i*4;
+    c.fillStyle=shades[i];c.fillRect(u,3,3,14);
+    c.fillStyle=i<3?stone.side:stone.round;c.fillRect(u+2,3,1,14);
+    c.fillStyle=stone.mortar;c.fillRect(u,7+i%2*5,2,1);
+  }
+  for(const v of [1,17]){
+    c.fillStyle=stone.side;c.fillRect(-26,v,26,2);
+    c.fillStyle=stone.pale;c.fillRect(-26,v,26,1);
+    for(const u of [-26,-3]){
+      c.fillStyle=stone.mortar;c.fillRect(u,v-1,3,3);
+      c.fillStyle=stone.nose;c.fillRect(u,v-1,2,1);
+    }
+  }
+  // Inlaid brass marks the turn between the two runs.
+  for(let offset=-4;offset<=4;offset++){
+    const half=4-Math.abs(offset);
+    c.fillStyle=stone.riser;c.fillRect(10-half,23+offset,half*2+1,1);
+    if(half){
+      c.fillStyle=offset<0?rail.edge:rail.light;
+      c.fillRect(11-half,23+offset,half*2-1,1);
+    }
+  }
+  c.fillStyle=stone.side;c.fillRect(9,22,3,3);
+  c.restore();
+  const view={angle:-Math.PI/2,squash:.85,lift:.57};
+  drawHogwartsNativeStack(c,x-3,up.y+2,westFlight,view);
+}
+
 export function paintHogwartsStair(c,port,ports){
   const {x,y,arrival}=port;
-  const heading=Math.atan2(x-arrival.x,arrival.y-y);
+  if(port.id==='research-down'||port.id==='west-up'){
+    const down=ports.find(p=>p.id==='research-down'),up=ports.find(p=>p.id==='west-up');
+    if(down&&up){
+      if(port.id==='research-down')paintWestLanding(c,down,up);
+      return;
+    }
+  }
+  if(port.id==='service-down'&&port.to==='hogwarts-b2'){
+    drawHogwartsNativeStack(c,x-2,y,serviceSteps,{angle:0,squash:1,lift:1});
+    return;
+  }
+  // These two landings have sideways spawn clearance. Keep the stone
+  // flights square to the walls instead of pointing at the offset spawns.
+  const library=port.to==='hogwarts-b2'&&port.id==='library-down';
+  const service=port.to==='hogwarts-b1'&&port.id==='service-up';
+  const heading=library||service?Math.PI:Math.atan2(x-arrival.x,arrival.y-y);
   const angle=angles[(Math.round(heading/(Math.PI/8))+angles.length)%angles.length];
   const up=port.id.endsWith('-up');
   const packed=ports.some(other=>other!==port&&(other.style==='steps'||other.style==='spiral')&&Math.hypot(other.x-x,other.y-y)<33);
   const model=packed?paired:normal;
   const layers=port.style==='spiral'?(up?model.spiralUp:model.spiralDown):(up?model.up:model.down);
-  drawHogwartsNativeStack(c,x,y,layers,{angle,squash:.85,lift:.91});
+  const dx=library?-4:service?-5:0,dy=library?-6:service?2:0;
+  drawHogwartsNativeStack(c,x+dx,y+dy,layers,{angle,squash:.85,lift:.91});
 }

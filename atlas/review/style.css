@@ -350,4 +350,24 @@ textarea {
 select {max-width:100%}
 #map.inside {background-image:linear-gradient(transparent 35%, #08120fee),url(images/WL-104.png)}
 #tabs {flex-basis:100%}
+.info .suggestion {border-left:2px solid var(--mint);padding-left:12px;color:var(--mint);margin-top:10px}
+.walk-zone {position:absolute;box-sizing:border-box;border:2px dashed #ffd073;outline:1px solid #221708;background:#ffc74c26;pointer-events:none}
+#tabs :is([data-view="layout"],[data-view="indoor"]):not(.chosen){color:var(--mint);border-color:var(--line)}
 .scene + .room-index {margin-top:12px}
+
+.ui-focus {
+  position:absolute;
+  transform:translate(-50%, -138%);
+  border: 9px solid transparent;
+  border-bottom:0;
+  border-top:14px solid #ffd36d;
+  filter:drop-shadow(0 1px 2px #161001);
+  pointer-events:none;
+}
+#map[hidden], #light[hidden] { display:none }
+
+#kind[hidden] { display:none }
+.photo:has(.ui-focus) img { filter:none }
+.ui-focus { z-index:1 }
+#tabs [data-view="ui"]:not(.chosen) { color:var(--mint);border-color:var(--line) }
+@media(max-width:560px){ .photo:has(.ui-focus) span { font-size:10px; padding:3px 5px } }

@@ -6,7 +6,7 @@ export function makeLots(X,Y,unit,cottages){
   [38,-12,99,51],[173,0,233,49],[193,84,241,135],[197,138,231,178],
   [78,224,113,279],[115,224,141,273],[3,230,46,284],[1,149,28,191]
  ];
- const garages=[[181,39,12,16,0],[215,128,16,11,1]];
+ const garages=[null,[215,128,16,11,1]];
  return parcels.map(([l,t,r,b],index)=>{
   const home=cottages[index],{nx,ny,x,y}=home.entry;
   const left=X(l),top=Y(t),right=X(r),bottom=Y(b),fences=[];
@@ -39,7 +39,6 @@ export function makeLots(X,Y,unit,cottages){
   for(const d of [top,bottom]){
    const gaps=[];
    if(ny&&d===gate.y)gaps.push([gate.x,index?52:68]);
-   if(garage&&!garage.west&&d===bottom)gaps.push([X(181),84]);
    rail(false,d,left,right,gaps);
   }
   return {index,left,top,right,bottom,gate,garage,fences,...makeYard(index,X,Y)};

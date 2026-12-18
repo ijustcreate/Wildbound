@@ -77,7 +77,7 @@ function move(g,e,p,dt,speed=e.speed||60) {
 }
 function damage(g,p,source,amount) {
   if(!valid(source,p)||p.invuln>0||!visible(g,source,p)||g.shieldBlocks?.(p,source))return false;
-  const hp=p.hp;g.hurt(p,amount,source);return p.hp<hp;
+  const hp=p.hp;g.hurt(p,amount,source,{shieldChecked:true});return p.hp<hp;
 }
 function release(e) { const n=brain(e);delete n.captiveId;n.phase='recover';n.timer=1.2;n.cooldown=2; }
 function equipHunter(e) {

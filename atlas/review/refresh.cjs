@@ -1,6 +1,6 @@
 // Apply a validated capture before appending a new round to data.js.
 const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict");
-const {PNG}=require("pngjs"),items=require("./data.js").filter(i=>!i.room);
+const {PNG}=require("pngjs"),items=require("./data.js").filter(i=>!i.room && !i.ui);
 const folder=process.argv[2];
 assert(/^Atlas-review-[a-zA-Z0-9_-]+$/.test(folder));
 const staged=path.resolve(__dirname,"../../dist",folder,"review");

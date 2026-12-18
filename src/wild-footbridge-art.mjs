@@ -64,4 +64,16 @@ export function paintWildFootbridge(c,bridge){
     paint(end+1,8,1,width-16,'#bc9a6b');
     paint(end+4,9,2,width-18,'#6d553b');
   }
+  if(bridge.id==='bayou'){
+    // Set short timbers into the dry approach below the raised deck.
+    for(let i=0;i<3;i++){
+      const inset=3+i*5,span=width-2*inset,u=length+i*8;
+      paint(u+3,inset-2,9,span+5,'#23291e55');
+      paint(u,inset,10,span,'#493d30');
+      paint(u,inset+1,7,span-2,timber[2-i]);
+      paint(u,inset+2,1,span-4,'#b99b6a');
+      paint(u+4,inset+12+i*17,1,19,woodGrain[i]);
+      for(const v of [inset+5,width-inset-7])paint(u+3,v,2,2,'#47382b');
+    }
+  }
 }

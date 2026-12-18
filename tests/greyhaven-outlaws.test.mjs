@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {castleSurface} from '../src/wild-castle-site.mjs';
 import {castleInteriorBlocked,toCastleWorld} from '../src/wild-castle.mjs';
+import {castleInteriorPlan} from '../src/wild-castle-interior.mjs';
 import {
   greyhavenDuelDeckAt, greyhavenOutlawActor, greyhavenOutlawActorHidden, greyhavenOutlawProfiles,
   greyhavenOutlawPrompt, greyhavenOutlawSubjects, interactGreyhavenOutlaw, startGreyhavenOutlaw,
@@ -10,6 +11,20 @@ import {
 
 const [robin,john,marian] = greyhavenOutlawProfiles;
 const dt = .02;
+
+test('WL-166 banquet guard leaves the dining chairs and their exit points clear', () => {
+  const g = visit([], 'castle-greyhaven-1');
+  const guard = greyhavenOutlawSubjects(g,1).find(a=>a.id==='greyhaven-banquet-guard');
+  const chairs = castleInteriorPlan(1).furniture.filter(p=>p.kind==='chair');
+  assert.equal(chairs.length,8);
+  for (const chair of chairs) {
+    for (const point of [chair.seat,chair.stand]) {
+      assert.ok(Math.hypot(guard.x-point.x,guard.y-point.y)>24,chair.id);
+    }
+  }
+  const world = toCastleWorld(guard);
+  assert.ok(!castleInteriorBlocked(1,world.x,world.y));
+});
 
 function hero(id, at) {
   return {id, name:`Explorer ${id}`, hp:10, maxHp:10, device:'keyboard', isPlayer:true,

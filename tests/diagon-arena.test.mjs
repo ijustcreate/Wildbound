@@ -5,6 +5,7 @@ import {enterWildLands} from '../src/wild-lands.mjs';
 import {interactAlley} from '../src/diagon-alley.mjs';
 import {arenaCanFight,arenaFighter,ARENA_COUNTER,ARENA_ENTRANCES,ARENA_FENCE_EDGES,ARENA_RING,ARENA_RING_GATE,ARENA_STAIRS,inDiagonArena} from '../src/diagon-arena-layout.mjs';
 import {arenaBarView,diagonArenaGuests,interactDiagonArena} from '../src/diagon-arena.mjs';
+import {ARENA_ARRIVAL,ARENA_BAR_SERVICE,ARENA_REGISTRATION,ARENA_DESK} from '../src/diagon-arena-layout.mjs';
 import {drawArenaSpectators} from '../src/arena-spectators.mjs';
 import {playerCombatTargets} from '../src/succubus-charm.mjs';
 import {rangedLaunchOrigin} from '../src/ranged-launch.mjs';
@@ -56,6 +57,20 @@ test('the actual Meridian entrance moves the party into a safe gallery and saves
  assert.equal(loaded.players[0].arenaVisit,undefined);
  assert.equal(loaded.enemies[0].id,alleyActor.id);
  assert.equal(loaded.pvp,true);
+});
+
+test('the registration desk and bar leave both marked gallery routes open',()=>{
+ const {g,a}=setup();enter(g,a);
+ const clear=(x,y)=>assert.equal(g.blocked(x,y,9),false,`blocked at ${x},${y}`);
+ for(let y=ARENA_RING_GATE.y;y<=ARENA_ARRIVAL.y;y++)for(const x of [8033,8043,8053])clear(x,y);
+ for(let x=7970;x<=8043;x++)clear(x,ARENA_RING_GATE.y);
+ for(let x=7776;x<=8043;x++)clear(x,4977);
+ for(let x=ARENA_REGISTRATION.x;x<=ARENA_STAIRS.x;x++)clear(x,ARENA_REGISTRATION.y);
+ for(let x=8043;x<=ARENA_BAR_SERVICE.x;x++)clear(x,ARENA_BAR_SERVICE.y);
+ assert.ok(g.blocked(ARENA_DESK.x+30,ARENA_DESK.y+12,9));
+ Object.assign(a,ARENA_REGISTRATION);
+ assert.ok(interactDiagonArena(g,a));
+ assert.equal(g.trainTest.arena.talk[a.id].id,'arena-guest:night-clerk');
 });
 
 test('native melee enables player damage only while both fighters stand inside the marked ring',()=>{

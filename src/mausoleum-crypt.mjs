@@ -207,14 +207,11 @@ export function hitCryptEnemy(g, s, e, amount, p, damageType = 'physical') {
 // invulnerability rules here, with room coordinates for feedback and guards.
 function hurtInCrypt(g, d, p, amount, source) {
   if (p.fate==='ghost'||p.room !== d.id || p.hp <= 0 || p.invuln > 0 || p.invincible) return false;
-  const dir = {x: source.x - p.roomX, y: source.y - p.roomY};
-  const guarded = p.blocking && itemKind(p.equipment?.hand2) === 'shield' &&
-    dir.x * (p.faceX || 0) + dir.y * (p.faceY ?? 1) > 0;
-  if (guarded) amount /= 3;
+  if(g.shieldBlocks?.(p,source))return false;
   amount *= p.field?.boon === 'guardian' ? .85 : 1;
   amount *= p.field?.curse ? 1.15 : 1;
   const difficulty=p.hardcore?'wild':g.difficulty;
-  amount=mitigatedHit(amount,stat(p,'armor'),difficulty);
+  amount=mitigatedHit(amount,stat(p,'armor'),difficulty)*(1-stat(p,'shieldReduction'));
   if(source.kind==='zombie')applyZombieBite(p,difficulty);
   const before = p.hp;
   p.hp = Math.max(0, p.hp - amount);
@@ -449,10 +446,22 @@ function drawCryptBossGear(c, e, time) {
   c.restore();
 }
 
+// Older generated crypts retain their original markers. Correct only the
+// stock east corridor candle for rendering, leaving custom layouts intact.
+function chamberCandles(s) {
+  const candles=s.candles||[],tile=s.tile||16;
+  if(s.designName||s.visualTheme!=='blue_crypt'||s.visualLayoutVersion!==1)return candles;
+  const i=candles.findIndex(a=>a.phase===32&&a.x===32.5*tile&&a.y===28.5*tile);
+  if(i<0||s.tiles[40*s.width+15]!==1||candles.some(a=>a.x===15.5*tile&&a.y===40.5*tile))return candles;
+  const view=candles.slice();
+  view[i]={...candles[i],x:15.5*tile,y:40.5*tile,phase:15};
+  return view;
+}
+
 /** An equipped lantern lights both co-op cameras; backpack lanterns stay dark. */
-export function mausoleumLights(g, d) {
+export function mausoleumLights(g, d, candles=chamberCandles(d.well)) {
   const lights = [{...d.well.exit, radius: 80, intensity: .9},
-    ...(d.well.candles || []).map(a => ({...a, intensity: .78}))];
+    ...candles.map(a => ({...a, intensity: .78}))];
   for (const p of (g.players || []).filter(p => p.hp > 0 && p.room === d.id)) {
     lights.push({...point(p), radius: 35, intensity: .5});
     for (const slot of ['hand1', 'hand2']) {
@@ -498,7 +507,9 @@ export function drawMausoleumEntrance(c, d, time = 0) {
 
 /** Called by drawOldWellRoom; camera/exploration remain old-well compatible. */
 export function drawMausoleumRoom(c, g, p, d, camera, animator = null,view=UNDERGROUND_VIEW) {
-  const s = d.well, TILE=s.tile||16, known = new Set(s.explored), lights = mausoleumLights(g, d), time = g.time || 0;
+  const candles=chamberCandles(d.well);
+  const s = candles===d.well.candles ? d.well : {...d.well,candles};
+  const TILE=s.tile||16, known = new Set(s.explored), lights = mausoleumLights(g,d,candles), time = g.time || 0;
   const {width:w,height:h,top,bottom,zoom=1}=view,worldW=w/zoom,worldH=(h-top-bottom)/zoom;
   const minX = Math.max(0, Math.floor(camera.x / TILE)), maxX = Math.min(s.width - 1, Math.ceil((camera.x + worldW) / TILE));
   const minY = Math.max(0, Math.floor(camera.y / TILE)), maxY = Math.min(s.height - 1, Math.ceil((camera.y + worldH) / TILE));

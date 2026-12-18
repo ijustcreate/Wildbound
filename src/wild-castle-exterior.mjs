@@ -106,15 +106,28 @@ function towerCollar(c,x,y,r){
   rect(c,px+half-2,py-9,2,9,'#566561');
  }
 }
+// Only the near arc of each projecting stone course is visible on the shaft.
+function belt(c,x,y,r){
+ for(let dx=-r;dx<=r;dx++){
+  const py=y+Math.round(9*Math.sqrt(1-(dx/r)**2));
+  rect(c,x+dx,py,1,7,'#465452');
+  rect(c,x+dx,py+1,1,4,dx>r*.48?'#646f68':'#8a9082');
+  rect(c,x+dx,py,1,1,dx>r*.48?'#899181':'#b5b19b');
+  if((dx+r)%17===0)rect(c,x+dx,py+1,1,4,'#596762');
+ }
+}
 function tower(c,t,rear){
  const {x,y,r}=t,h=rear?141:162,eave=y-h-6;
- oval(c,x+7,y+6,r+8,21,'#25392b56');oval(c,x,y+4,r+3,13,'#6d7564');
+ if(rear){
+  // Seat the back towers in the slate instead of projecting a grass shadow
+  // through the roof or hiding the tower face behind the hip.
+  oval(c,x+3,y+5,r+7,18,'#14263066');
+  oval(c,x,y+4,r+5,15,'#36494b');
+ }else oval(c,x+7,y+6,r+8,21,'#25392b56');
+ oval(c,x,y+4,r+3,13,'#6d7564');
  drawCastleTowerShaft(c,x,y,r,h);
- for(const offset of [8,49,95]){
-  oval(c,x,y-offset+1,r+1,9,'#596762');oval(c,x,y-offset,r+1,7,'#8a9082');
-  rect(c,x-r+7,y-offset-1,Math.round(r*1.3),2,'#aea891');
- }
- windowPair(c,x-5,y-111);slit(c,x-5,y-87,30,!rear);arrowLoop(c,x-4,y-14);
+ for(const offset of [9,57,103])belt(c,x,y-offset,r+2);
+ windowPair(c,x-5,y-(rear?99:111));slit(c,x-5,y-85,30,!rear);arrowLoop(c,x-4,y-14);
  const cover=rear?86:99;
  drawCastleTurretCover(c,x,eave+2,r+4,cover);
  towerCollar(c,x,eave+9,r);
@@ -165,7 +178,6 @@ function gatehouse(c,b){
 }
 function paintKeep(c){
  const {left:l,top:t,right:r,bottom:b}=castle;
- for(const q of towers.slice(0,2))tower(c,q,true);
  c.save();path(c,[[l+16,t-51],[r-16,t-51],[r+4,b-127],[l-5,b-127]]);c.clip();
  drawCastleRoofShoulders(c,l-5,t-51,r-l+9,b-t-76);c.restore();
  wall(c,l,b-150,r,b);
@@ -176,6 +188,7 @@ function paintKeep(c){
   windowPair(c,x,b-113);slit(c,x,b-99,34,noise(x,b)>.3);arrowLoop(c,x,b-24);
  }
  roof(c,l-3,t-107,r+3,b-144);
+ for(const q of towers.slice(0,2))tower(c,q,true);
  for(const x of [l+58,l+170,r-170,r-58]){
   wall(c,x-7,b-147,x+7,b-3,14,16);
   rect(c,x-8,b-14,16,12,'#939987');

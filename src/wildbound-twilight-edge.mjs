@@ -5,8 +5,9 @@ import { drawTwilightVeil } from './wildbound-twilight-veil-art.mjs';
 import { drawTwilightMinimapRim } from './twilight-minimap-style.mjs';
 import { isAstralSteed } from './broom-mount.mjs';
 
+const bayTip = [6840, -6940];
 const coastControl = [[480, -1900], [390, -4580], [690, -6300], [1750, -7150], [3580, -7620], [5320, -7450],
-  [6840, -6940], [7470, -7440], [8440, -7890], [9600, -7840], [10590, -8200], [12200, -8300], [14200, -8450],
+  bayTip, [7470, -7440], [8440, -7890], [9600, -7840], [10590, -8200], [12200, -8300], [14200, -8450],
   [15950, -8060], [16950, -7200], [17830, -5900], [17950, -3120], [18600, -1630], [18960, 1090], [18850, 3250],
   [19120, 5050], [19145, 8550], [18420, 9230], [16100, 9380], [14300, 9250], [11500, 9490],
   [9600, 9300], [7210, 9440], [5200, 9370], [2800, 9405], [1060, 8870], [260, 7560], [205, 5660], [86, 3780], [140, 1850]];
@@ -25,10 +26,22 @@ function offsetContour(points, distance) {
 
 // Leave a full band of blue sea beyond each shore without moving the dry land or railway.
 const seaControl = offsetContour(coastControl, 560);
-export const TWILIGHT_EDGE = seaControl.flatMap(([x, y], i) => {
+const rim = seaControl.flatMap(([x, y], i) => {
   const [nx, ny] = seaControl[(i + 1) % seaControl.length];
   return [[x + (nx - x) * .18, y + (ny - y) * .18], [x + (nx - x) * .82, y + (ny - y) * .82]];
 });
+// Ease the north bay between the two straight runs. The waterfall and
+// traversal boundary must follow the same curve as the foam.
+const northBay = coastControl.indexOf(bayTip)*2-1;
+const [west,a,b,east] = rim.slice(northBay-1,northBay+3);
+const bayCurve = Array.from({length:21}, (_,i) => {
+  const t=i/20, u=1-t;
+  return a.map((v,k) => {
+    const start=v+.32*(west[k]-v), end=b[k]+.8*(east[k]-b[k]);
+    return u**3*start+3*u*u*t*v+3*u*t*t*b[k]+t**3*end;
+  });
+});
+export const TWILIGHT_EDGE = [...rim.slice(0,northBay),...bayCurve,...rim.slice(northBay+2)];
 const voidMargin = 440;
 export const TWILIGHT_MAP_BOUNDS = Object.freeze({
   left: Math.floor(Math.min(...TWILIGHT_EDGE.map(([x]) => x)) - voidMargin),

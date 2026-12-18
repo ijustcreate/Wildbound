@@ -5,7 +5,7 @@ import {SCOOBY_SNACK} from './scooby-pet.mjs';
 // Shared plan coordinates keep the hotspots and their artwork together.
 export const stations=[
  ['cache',581,386,'READ THE KEEPER’S LOCK'],
- ['bell',917,498,'RING THE FALLS BELL','Something answers from beneath the bridge!'],
+ ['bell',1187,431,'RING THE FALLS BELL','Something answers from beneath the bridge!'],
  ['pool',1064,181,'STIR THE SLEEPING LILIES','The lilies open. Tiny lights rise out of the water.'],
  ['stars',1546,154,'TURN THE STAR GLOBE','A hidden constellation spills onto the compass.'],
  ['cart',1360,561,'SEND THE ORE CART','The wheels strike sparks. The purple seam wakes up!'],

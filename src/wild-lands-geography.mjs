@@ -273,6 +273,7 @@ export function sketchTile(x,y){
 }
 export function sketchGround(x,y){const i=sketchTile(x,y);return i<0?'beach':WILD_BIOMES[biomeCache[i]];}
 export function sketchSurface(x,y){const i=sketchTile(x,y);return i<0?'water':['grass','water','shallow'][terrainCache[i]];}
+export const sandEdge=(x,y)=>sketchBeachMargin(x,y)+7*Math.sin(x*.083-y*.091)+4*Math.sin(x*.149+y*.155);
 export function sketchBeachMargin(x,y){
  const desert=northDesertBiome(x,y);
  if(desert)return desert==='beach'?northDesertBeachWidth(x,y)-northDesertMargin(x,y):-Infinity;

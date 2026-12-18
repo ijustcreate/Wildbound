@@ -1,7 +1,16 @@
+import {originalSlot} from './wildbound-chess-roster.mjs';
+import {unitCard} from './wildbound-chess-card.mjs';
+import {openEndless} from './wildbound-chess-endless-ui.mjs';
+import {balloon} from './wildbound-chess-balloon.mjs';
+import {chessSpectators,crowdEvent,crowdEmote,witnessReactions,cheerBubble,spectatorsAt,drawSpectator} from './wildbound-chess-crowd.mjs';
+import {dynamicShadowsEnabled} from './shadow-settings.mjs';
+import {runtimeSun} from './realtime-shadows.mjs';
+import {ITEMS,itemKind} from './items.mjs';
+import {SOLDIER_SCALE, armyDirection, teamColors, drawSoldier, chessTiming, wizardFrame, pawnSpeech, captureWitnesses, drawDefeat, drawReaction} from './wildbound-chess-armies.mjs';
 import {controllerButtonNames,controllerMenuButtons} from './controls.mjs';
 import {expeditionPlayers,expeditionReality,expeditionRoom} from './expedition-player-layers.mjs';
-import {pixelLine, pixelPolygon} from './pixel-shapes.mjs';
-import {CHESS_RIVALS, WildboundChess, chessIndex, chessMoveHints, chessSquare, chessThreatenedSquares, chooseChessMove, legalChessMoves} from './wildbound-chess.mjs';
+import {rectangle,polygon,pixelEdge,chessTile,chessOutlines,kingBadge} from './wildbound-chess-highlights.mjs';
+import {CHESS_RIVALS, WildboundChess, chessCheckers, chessIndex, chessMoveHints, chessSquare, chessThreatenedSquares, chooseChessMove, legalChessMoves} from './wildbound-chess.mjs';
 import {CHESS_CANVAS_HEIGHT, CHESS_CANVAS_WIDTH, CHESS_VIEW_COUNT, CHESS_VIEW_STEP, chessScreenStep, chessView} from './wildbound-chess-view.mjs';
 import {answerLocalChess,cancelLocalChess,claimLocalChessDraw,finishLocalChess,localChessActivePlayer,localChessChallenge,localChessMatch,localChessOpponents,playLocalChessMove,requestLocalChess} from './wildbound-chess-local.mjs';
 
@@ -82,13 +91,7 @@ const create = (tag, css, text) => {
   if (text) node.textContent = text;
   return node;
 };
-const rectangle = (c, x, y, w, h, fill) => {
-  c.fillStyle = fill;
-  c.fillRect(Math.round(x), Math.round(y), w, h);
-};
 
-const polygon = (c, points, fill) => pixelPolygon(c, points.map(([x, y]) => ({x, y})), fill);
-const pixelEdge = (c, [x, y], [a, b], color, width = 1) => pixelLine(c, {x, y}, {x:a, y:b}, color, width);
 
 function carvingSprite(piece) {
   if (carvings.has(piece)) return carvings.get(piece);
@@ -200,58 +203,116 @@ function angleAt(state, now) {
 }
 
 function boardTurning(state) {
+  if (state.motion?.wizard) {
+    if(performance.now()-state.motion.started<state.motion.duration)return true;
+    state.motion=null;
+  }
   if (!state.match || !state.rotation) return false;
   angleAt(state,performance.now());
   return !!state.rotation;
 }
 
+// One shared mask keeps overlapping cast shadows at the same opacity.
+// Project from the foot pivot, never from the top of the sprite.
+function castBoardShadows(c,state,cart,wizard,angle) {
+  const sun=runtimeSun(state.world);
+  state.sunStep=Math.floor(sun.azimuth);
+  const direction=sun.azimuth*Math.PI/180+angle;
+  const length=Math.min(.88,.23+.43/Math.tan(sun.elevation*Math.PI/180));
+  // The silhouette's width runs across the light ray. This keeps a side-lit
+  // piece from collapsing to a single pixel when the sun crosses the horizon.
+  const cos=Math.cos(direction), sin=Math.sin(direction);
+  const {width,height}=state.canvas;
+  const mx=(width/ART_SCALE-CHESS_CANVAS_WIDTH)/2,my=(height/ART_SCALE-CHESS_CANVAS_HEIGHT)/2;
+  if (state.shadowMask?.canvas.width!==width) {
+    const mask=document.createElement('canvas');
+    mask.width=width;
+    mask.height=height;
+    state.shadowMask=mask.getContext('2d');
+    state.shadowMask.imageSmoothingEnabled=false;
+  }
+  const mask=state.shadowMask;
+  mask.clearRect(0,0,mask.canvas.width,mask.canvas.height);
+  for(const item of cart){
+    const x=Math.round(item.x), y=Math.round(item.y);
+    mask.save();
+    mask.scale(ART_SCALE,ART_SCALE);
+    mask.translate(x+mx,y+my);
+    mask.transform(-sin,cos*.62,length*cos,length*sin*.62,0,0);
+    if(item.spectator)mask.globalAlpha=Math.max(0,Math.min(1,(item.age-120)/200));
+    if(wizard) drawSoldier(mask,{...item,x:0,y:0},state.teams[sideOf(item.piece)],true);
+    else {
+      const sprite=carvingSprite(item.piece);
+      mask.drawImage(sprite,-(CARVING_WIDTH>>1),1-sprite.height);
+    }
+    mask.restore();
+  }
+  mask.save();
+  mask.globalCompositeOperation='source-in';
+  mask.fillStyle='#21183159';
+  mask.fillRect(0,0,mask.canvas.width,mask.canvas.height);
+  mask.restore();
+  c.save();
+  c.beginPath();
+  const rim=wizard?.48:0;
+  for(const [col,row] of [[-rim,-rim],[8+rim,-rim],[8+rim,8+rim],[-rim,8+rim]]) c.lineTo(...state.drawnView.point(col,row));
+  c.closePath();
+  if(!mx)c.clip();
+  c.drawImage(mask.canvas,-mx,-my,width/ART_SCALE,height/ART_SCALE);
+  c.restore();
+}
+
 function drawBoard(state, now = performance.now()) {
+  if(state.endless)return;
   const {canvas, game, selected, focus, motion} = state;
+  // A local capture finishes in the moving player's style before the seat changes.
+  const wizardView = motion ? motion.wizard : state.wizard;
+  // Reserve the full walking area from the opening move. Changing the canvas
+  // aspect ratio on the first capture would rescale every square and pointer target.
+  const mx=wizardView?72:0,my=wizardView?44:0;
+  const width=CHESS_CANVAS_WIDTH+2*mx,height=CHESS_CANVAS_HEIGHT+2*my;
+  if(canvas.width!==width*ART_SCALE){
+    canvas.width=width*ART_SCALE;
+    canvas.height=height*ART_SCALE;
+    state.dialog.classList.toggle('wb-chess-stage',wizardView);
+  }
   const c = canvas.getContext('2d');
-  c.setTransform(ART_SCALE, 0, 0, ART_SCALE, 0, 0);
+  c.setTransform(ART_SCALE,0,0,ART_SCALE,mx*ART_SCALE,my*ART_SCALE);
   c.imageSmoothingEnabled = false;
-  c.clearRect(0, 0, CHESS_CANVAS_WIDTH, CHESS_CANVAS_HEIGHT);
-  const view = chessView(angleAt(state,now)), tile = view.point;
+  c.clearRect(-mx,-my,width,height);
+  const angle=angleAt(state,now);
+  const view = chessView(angle), tile = view.point;
   state.drawnView = view;
+  const inspect=state.hover??focus;
+  const piece=wizardView&&!motion&&inspect>=0?game.position.board[inspect]:null;
+  state.unitCard.show(piece,piece&&state.teams[sideOf(piece)],inspect>>3,0,Math.round(angle/CHESS_VIEW_STEP)+1,now,state.threatened?.has(inspect)||state.checkedKing===inspect,
+    piece?originalSlot(game,inspect):undefined);
   carvedBoardFrame(c, view);
   const recent = game.moves[game.cursor - 1];
-  let selectedOutline;
+  const showCheck = !motion && state.checkedKing >= 0;
+  let selectedOutline, cursorOutline;
   for (let square = 0; square < 64; square++) {
     const row = square >> 3, col = square & 7;
     const points = [tile(col, row), tile(col + 1, row), tile(col + 1, row + 1), tile(col, row + 1)];
     const hint = state.hints.get(square);
     const dark = (row + col) % 2;
     const threatened = state.threatened?.has(square);
-    const fill = threatened ? '#ab4c51' : selected === square ? '#d2a453' : hint ? hint.threatened ? '#993f50' : '#426f95' :
-      recent && (recent.from === square || recent.to === square) ? '#ad9b6c' : dark ? '#9685a3' : '#e1cd9d';
-    polygon(c, points, fill);
-    const [x, y] = mid(view,square);
-    if (hint) {
-      const ink = hint.threatened ? '#f4bbbc' : '#bfdff6';
-      polygon(c, [[x, y - 4], [x + 6, y], [x, y + 4], [x - 6, y]], ink);
-      if (game.position.board[square]) polygon(c, [[x, y - 2], [x + 3, y], [x, y + 2], [x - 3, y]], fill);
-    } else if (selected !== square && !game.position.board[square]) {
+    const checking = showCheck && state.checkers.has(square);
+    const capture=game.position.board[square] || (game.position.enPassant===square && game.position.board[selected]?.toLowerCase()==='p');
+    chessTile(c,points,mid(view,square),{checking,threatened,selected:selected===square,hint,capture,
+      recent:recent&&(recent.from===square||recent.to===square),base:dark?'#9685a3':'#e1cd9d'});
+    if(!hint && selected!==square && !game.position.board[square]){
       pixelEdge(c, tile(col+.28,row+.74), tile(col+.63,row+.74), dark ? '#a797b2' : '#eedbb2');
       if (square % 3 === 1) pixelEdge(c,tile(col+.46,row+.36),tile(col+.67,row+.36),dark?'#82718f':'#c6ad7f');
     }
-    if (square === selected) {
-      selectedOutline = points;
-    } else if (threatened) {
-      for (let i = 0; i < 4; i++) pixelEdge(c, points[i], points[(i + 1) % 4], '#f38680');
-    } else if (square === focus && (state.controller || document.activeElement === canvas)) {
-      for (let i = 0; i < 4; i++) pixelEdge(c, points[i], points[(i + 1) % 4], '#fff0b4');
-    }
+    if(square===selected)selectedOutline=points;
+    if(square===focus&&document.activeElement===canvas)cursorOutline=points;
   }
-  if (selectedOutline) {
-    for (let i = 0; i < 4; i++) {
-      pixelEdge(c, selectedOutline[i], selectedOutline[(i + 1) % 4], '#664128', 4);
-      pixelEdge(c, selectedOutline[i], selectedOutline[(i + 1) % 4], '#fff39b', 2);
-    }
-  }
+  chessOutlines(c,selectedOutline,cursorOutline);
   c.font = 'bold 8px monospace';
   c.fillStyle = '#443429';
-  const edgeRow = tile(4,8)[1] >= tile(4,0)[1] ? 8.26 : -.26;
-  const edgeCol = tile(0,4)[0] <= tile(8,4)[0] ? -.26 : 8.26;
+  const edgeRow = tile(4,8)[1] >= tile(4,0)[1] ? 8.17 : -.17;
+  const edgeCol = tile(0,4)[0] <= tile(8,4)[0] ? -.17 : 8.17;
   for (let i = 0; i < 8; i++) {
     const [x, y] = tile(i + .5, edgeRow);
     c.fillText('abcdefgh'[i], x - 2, y + 3);
@@ -259,21 +320,97 @@ function drawBoard(state, now = performance.now()) {
     c.fillText(String(8 - i), rankX - 2, rankY + 3);
   }
   const cart = [];
+  const directions={w:armyDirection(view,'w'),b:armyDirection(view,'b')};
+  const winner=motion?null:state.winner;
+  const hideResult=!!motion || !state.finished;
+  if(state.resultPanel.hidden!==hideResult)state.resultPanel.hidden=hideResult;
   game.position.board.forEach((piece, square) => {
     if (!piece) return;
     let [x, y] = mid(view,square);
-    if (motion?.to === square) {
-      const t = Math.max(0, Math.min(1, (now - motion.started) / 225));
-      const [fromX, fromY] = mid(view,motion.from);
+    if (wizardView && motion && (motion.to === square || motion.towerTo === square)) {
+      const from = motion.to === square ? motion.from : motion.tower;
+      const at=motion.takeAt ?? square;
+      const pose=wizardFrame(mid(view,from),[x,y],mid(view,at),now-motion.started,motion,motion.towerTo===square);
+      if (pose.victim) {
+        const [vx,vy] = mid(view,at);
+        cart.push({x:vx, y:vy, piece:motion.capture, square:at, ...pose.victim});
+      }
+      cart.push({square,piece:motion.promote ? motion.piece : piece,...pose.actor});
+      return;
+    }
+    if (motion && (motion.to === square || motion.towerTo === square)) {
+      const t = Math.max(0, Math.min(1, (now - motion.started) / motion.duration));
+      const [fromX, fromY] = mid(view,motion.to===square ? motion.from : motion.tower);
       const ease = eased(t);
       x = fromX + (x - fromX) * ease;
-      y = fromY + (y - fromY) * ease - Math.sin(t * Math.PI) * 5;
+      y = fromY + (y - fromY) * ease;
     }
-    cart.push({x, y, piece, square});
+    const idle=wizardView ? Math.floor((now/(2450+square%5*130)+square*.38197)%1*16)/16 : undefined;
+    const cheer=winner===sideOf(piece)?crowdEmote(winner,square,now,null,winner):null;
+    const hop=cheer?Math.round(3*Math.sin(cheer.t*Math.PI)):0;
+    cart.push({x,y,piece,square,idle,direction:directions[sideOf(piece)],cheer,hop});
   });
+  if (wizardView) for(const item of cart) item.y+=2;
+  if(wizardView)cart.push(...spectatorsAt(state,now,winner));
+  if (state.dynamicShadows) castBoardShadows(c,state,cart,wizardView,angle);
   cart.sort((a,b)=>Math.round(a.y*1000)-Math.round(b.y*1000)||a.x-b.x);
-  for (const {x, y, piece} of cart) carving(c, piece, x, y);
-  state.drawnPieces = cart;
+  for (const item of cart) {
+    if(item.spectator)drawSpectator(c,state,item);
+    else if (wizardView) drawSoldier(c,item.hop?{...item,y:item.y-item.hop}:item,state.teams[sideOf(item.piece)]);
+    else carving(c,item.piece,item.x,item.y);
+  }
+  if(wizardView){
+    for(const unit of cart)if(unit.cheer)cheerBubble(c,unit.x,unit.y-28-unit.hop,unit.cheer);
+  }
+  if (wizardView && motion?.capture) {
+    const age=now-motion.started-motion.hit;
+    if(age>=0) {
+      drawDefeat(c,mid(view,motion.takeAt??motion.to),age,state.teams[sideOf(motion.capture)]);
+      for(const {unit,roll} of motion.witnesses)drawReaction(c,mid(view,unit),age,roll,unit);
+    }
+  }
+  if (wizardView && motion?.speech) {
+    const speaker=cart.find(item=>item.square===motion.to && item.fall===undefined);
+    if(speaker) drawPawnSpeech(c,speaker,motion,now);
+  }
+  if (showCheck) {
+    // Painted last, outside the piece list and pointer hit testing.
+    const [kingX,y]=mid(view,state.checkedKing);
+    const top=Math.max(1,y-(wizardView?38:33));
+    // In the diamond view a pawn can stand directly behind the king's crown.
+    const clear = x => !cart.some(p=>p.square!==state.checkedKing &&
+      Math.abs(p.x-x)<12 && p.y>top && p.y<top+(wizardView?33:29));
+    const x=[kingX,kingX+12,kingX-12].find(clear) ?? kingX;
+    if (x!==kingX) pixelEdge(c,[kingX,top+12],[x,top+9],'#842438',2);
+    kingBadge(c,x,top);
+  }
+  for(const [move,start] of state.arrivals)if(now-start>2150)state.arrivals.delete(move);
+  state.drawnPieces = cart.filter(item=>!item.spectator);
+  if (state.wizard && state.dialog.open && !state.motion && !state.rotation && state.idleTimer==null) {
+    state.idleTimer=setTimeout(()=>{
+      state.idleTimer=null;
+      if (state.dialog.open && state.wizard) animateBoard(state);
+    },125);
+  }
+}
+
+function drawPawnSpeech(c,speaker,motion,now) {
+  const elapsed=now-motion.started;
+  const lines=motion.speech.split(/ (?=Capture diagonally!)/);
+  c.save();
+  c.globalAlpha=Math.max(0,Math.min(1,elapsed/85,(motion.duration-elapsed)/150));
+  c.font='bold 8px system-ui';
+  c.textAlign='center';
+  const w=Math.ceil(Math.max(...lines.map(line=>c.measureText(line).width)))+12;
+  const h=lines.length*10+5;
+  const cx=Math.round(speaker.x),above=speaker.y>h+29;
+  const left=Math.max(3,Math.min(CHESS_CANVAS_WIDTH-w-3,Math.round(cx-w/2)));
+  const top=Math.round(above?speaker.y-h-24:speaker.y+8);
+  const border='#412a31';
+  balloon(c,left,top,w,h,cx,above,'#fff3d2',border);
+  c.fillStyle=border;
+  lines.forEach((line,i)=>c.fillText(line,left+w/2,top+10+i*10));
+  c.restore();
 }
 
 function animateBoard(state) {
@@ -281,9 +418,9 @@ function animateBoard(state) {
   state.frame=requestAnimationFrame(now=>{
     state.frame=null;
     if (!state.dialog.open) return;
-    if (state.motion && now - state.motion.started >= 225) state.motion = null;
+    if (state.motion && now - state.motion.started >= state.motion.duration) state.motion = null;
     drawBoard(state, now);
-    if(state.motion||state.rotation)animateBoard(state);
+    if(state.motion||state.rotation||state.wizard && state.arrivals.size)animateBoard(state);
   });
 }
 
@@ -302,8 +439,23 @@ function showBoardAngle(state) {
 }
 
 function transitBoard(state, move) {
-  state.motion = { ...move, started: performance.now() };
+  const wizard=state.wizard;
+  const witnesses=wizard ? captureWitnesses(state.game.position.board,move) : [];
+  const speech=wizard ? pawnSpeech(move) : null;
+  state.motion = {...move,...chessTiming(move,wizard),wizard,witnesses,speech,started:performance.now()};
+  state.crowd=crowdEvent(state.game,state.motion);
+  state.motion.witnesses=witnessReactions(witnesses,state.crowd?.seed);
+  if(state.crowd?.move.capture)state.arrivals.set(state.crowd.move,state.crowd.arrival);
   animateBoard(state);
+}
+
+// Read only the played line so undo, branches and reopened games agree.
+function lastPlayerSquare(game, side) {
+  for (let i = game.cursor - 1; i >= 0; i--) {
+    const move = game.moves[i];
+    if (sideOf(move.piece) === side) return move.to;
+  }
+  return chessIndex(side === 'w' ? 'e2' : 'e7');
 }
 
 function record(state) {
@@ -311,6 +463,19 @@ function record(state) {
   state.hero.field ??= {};
   state.hero.field.wildboundChess = state.game.save();
   state.world.persist?.();
+}
+
+function isWand(item) {
+  if (!item || !((item.qty ?? 1) > 0)) return false;
+  const type = typeof item === 'string' ? item : item.type;
+  // The Pumpkin wand is catalogued as an album relic for inventory sorting.
+  return itemKind(type) === 'wand' || type === 'album_godmother_relic';
+}
+
+export function canPlayWizardChess(actor) {
+  return isWand(actor?.equipment?.hand1) || isWand(actor?.equipment?.hand2) ||
+    !!actor?.inventory?.some(item => isWand(item) ||
+      (ITEMS[item?.type]?.bag && (item.qty ?? 1) > 0 && item.contents?.some(isWand)));
 }
 
 function activeChessPlayer(state) {
@@ -331,11 +496,27 @@ function update(state) {
   const rivalry = CHESS_RIVALS[game.level];
   const result = game.status;
   const active = activeChessPlayer(state), local = !!state.match;
+  state.syncWizard(active);
+  state.checkers = result.check || result.outcome==='checkmate' ? chessCheckers(game.position) : null;
+  state.checkedKing = state.checkers?.size ? game.position.board.indexOf(game.position.turn==='w'?'K':'k') : -1;
   const threats = local ? active?.field?.wildboundChessShowThreats === true : state.showThreats;
   state.threatened = threats && (local || game.position.turn === 'w') && !result.outcome ? chessThreatenedSquares(game.position) : null;
+  if (state.threatened && result.check) state.threatened.add(game.position.board.indexOf(game.position.turn === 'w' ? 'K' : 'k'));
   state.threatToggle.setAttribute('aria-pressed', String(threats));
   state.challenge.hidden = local || localChessOpponents(state.world,state.hero).length !== 1;
   const localName = side => expeditionPlayers(state.world).find(actor => actor.id === state.match.players[side])?.name || sideName(side);
+  state.finished=!!result.outcome;
+  if(state.finished){
+    const {winner,outcome}=result;
+    const kind=!winner?'draw':local || winner==='w'?'win':'loss';
+    state.resultPanel.dataset.result=kind;
+    state.resultTitle.textContent=local && winner ? localName(winner)+' wins' :
+      {win:'Victory',loss:'Defeat',draw:'Draw'}[kind];
+    const reason=outcome.charAt(0).toUpperCase()+outcome.slice(1);
+    const matchup=local ? sideName(winner || 'w')+(winner?' wins':' and Black') : 'vs '+rivalry.name;
+    state.resultDetail.textContent=reason+' · '+matchup+' · Move '+Math.ceil(game.cursor/2);
+    state.resultScore.textContent=winner==='w'?'1 – 0':winner==='b'?'0 – 1':'½ – ½';
+  }
   const status = local ? (result.outcome ? result.winner ? `${localName(result.winner)} wins by checkmate.` : `Draw by ${result.outcome}.` :
     `${localName(game.position.turn)} · ${sideName(game.position.turn)}${result.check ? ' is in check' : ' to move'}`) :
     result.outcome ? result.winner ? `${result.winner === 'w' ? 'You win' : `${rivalry.name} wins`} by checkmate.` : `Draw by ${result.outcome}.` :
@@ -359,7 +540,16 @@ function update(state) {
   state.resume.hidden = local || !state.branched || game.position.turn === 'w' || !!result.outcome;
   state.focusLabel.textContent = cellName(game.position.board[state.focus], state.focus);
   canvas.setAttribute('aria-label', `Chessboard. ${state.focusLabel.textContent}. ${state.status.textContent}`);
+  state.winner=result.winner;
+  state.spectators=chessSpectators(game);
+  for(const move of state.arrivals.keys()){
+    if(!state.spectators[sideOf(move.capture)].includes(move))state.arrivals.delete(move);
+  }
+  if(state.crowd && state.crowd.move!==game.moves[game.cursor-1])state.crowd=null;
   const captures = game.moves.slice(0, game.cursor).map(move => move.capture).filter(Boolean);
+  state.capturePanel.hidden = !captures.length;
+  if(captures.length && state.moves.parentElement!==state.settings)state.settings.append(state.moves);
+  if(!captures.length && state.moves.parentElement===state.settings)state.capturePanel.after(state.moves);
   for (const [index, tray] of state.trays.entries()) {
     const c = tray.getContext('2d');
     c.setTransform(ART_SCALE, 0, 0, ART_SCALE, 0, 0);
@@ -378,11 +568,14 @@ function finishMove(state, request) {
   state.hints.clear();
   state.promotionMoves = null;
   state.branched = false;
-  state.focus = move.to;
+  if (state.match || sideOf(move.piece) === 'w') {
+    state.focus = lastPlayerSquare(state.game, state.match ? state.game.position.turn : 'w');
+  }
   transitBoard(state, move);
   if (state.match && !state.game.status.outcome) {
     state.direction = null;
     rotateBoard(state, CHESS_VIEW_COUNT / 2);
+    if (state.wizard) state.rotation.started += state.motion.duration;
     refreshChessOwner(state);
   }
   record(state);
@@ -400,7 +593,7 @@ function queueRival(state) {
     if (claim) { state.game.claimDraw(); record(state); update(state); return; }
     if (state.worker) state.worker.postMessage({id, position, level});
     else rivalMove(state, id, chooseChessMove(position, level));
-  }, 245);
+  }, Math.max(245, (state.motion?.duration ?? 0) + 30));
   clearTimeout(state.rivalTimer);
   state.rivalTimer = timeout;
 }
@@ -411,6 +604,7 @@ function rivalMove(state, id, move) {
 }
 
 function selectSquare(state, square) {
+  state.hover=null;
   const {game} = state;
   if (square < 0 || square > 63 || !state.match && game.position.turn !== 'w' || game.status.outcome || boardTurning(state)) return;
   state.focus = square;
@@ -434,6 +628,7 @@ function selectSquare(state, square) {
 }
 
 function stepFocus(state, across, down) {
+  state.hover=null;
   const [dx,dy]=chessScreenStep(angleAt(state,performance.now()),across,down);
   const x = Math.max(0, Math.min(7, (state.focus & 7) + dx));
   const y = Math.max(0, Math.min(7, (state.focus >> 3) + dy));
@@ -442,6 +637,7 @@ function stepFocus(state, across, down) {
 }
 
 function review(state, advance) {
+  state.hover=null;
   state.request++;
   state.selected = null;
   state.hints.clear();
@@ -451,16 +647,27 @@ function review(state, advance) {
   state.game[method]();
   if (state.game.position.turn === 'b' && !state.game.status.outcome) state.game[method]();
   state.branched = state.game.cursor < state.game.moves.length;
+  state.focus = lastPlayerSquare(state.game, 'w');
   record(state);
   update(state);
   if (!state.branched) queueRival(state);
 }
 
 function buttons(state) {
-  return [state.canvas, ...state.dialog.querySelectorAll('button:not(:disabled)')].filter(node => !node.closest('[hidden],[inert]'));
+  const panel = state.offer ? state.invite : state.promotionMoves ? state.promotion :
+    !state.picker.hidden ? state.picker : state.dialog;
+  const items = [...panel.querySelectorAll('button:enabled')].filter(node => !node.closest('[hidden],[inert]'));
+  return panel === state.dialog ? [state.canvas, ...items] : items;
+}
+
+function toggleOptions(state,open){
+  state.settings.hidden=!open;
+  state.options.setAttribute('aria-expanded',String(open));
+  if(!open)state.options.focus();
 }
 
 function chooseRival(state, open) {
+  if(open && !state.settings.hidden)toggleOptions(state,false);
   state.picker.hidden = !open;
   state.board.inert = open;
   state.actions.inert = open;
@@ -481,7 +688,7 @@ function setOffer(state, offer, recipient) {
 }
 
 function startLocalMatch(state, match) {
-  state.solo = {game:state.game,angle:angleAt(state,performance.now()),detent:state.detent};
+  state.solo = {wizardRequested:state.wizardRequested,teams:structuredClone(state.teams),focus:state.focus,game:state.game,angle:angleAt(state,performance.now()),detent:state.detent};
   clearTimeout(state.rivalTimer);
   state.request++;
   Object.assign(state,{match,game:match.game,angle:0,detent:0,rotation:null,motion:null,
@@ -501,9 +708,12 @@ function respondToOffer(state, accept) {
 }
 
 function restoreSoloChess(state) {
-  const {game,angle,detent}=state.solo;
+  const {game,angle,detent,teams,wizardRequested}=state.solo;
+  state.wizardRequested = wizardRequested;
+  for (const side of ['w','b']) Object.assign(state.teams[side],teams[side]);
+  state.refreshTeams();
   Object.assign(state,{game,angle,detent,match:null,solo:null,rotation:null,motion:null,selected:null,
-    focus:chessIndex('e2'),promotionMoves:null,branched:game.cursor<game.moves.length,direction:null,
+    focus:state.solo.focus,promotionMoves:null,branched:game.cursor<game.moves.length,direction:null,
     showThreats:state.hero.field?.wildboundChessShowThreats===true});
   state.hints.clear();
   showBoardAngle(state);
@@ -513,6 +723,7 @@ function restoreSoloChess(state) {
 }
 
 function dismiss(state) {
+  if(state.endless)return state.endless.back();
   if (state.offer) respondToOffer(state,false);
   else if (state.promotionMoves) {
     state.promotionMoves = null;
@@ -521,44 +732,70 @@ function dismiss(state) {
   } else if (!state.picker.hidden) {
     chooseRival(state, false);
     state.restart.focus();
-  } else state.dialog.close();
+  } else if(!state.settings.hidden)toggleOptions(state,false);
+  else state.dialog.close();
 }
 
 function controller(state, pad, previous, mapping) {
+  if(state.endless)return state.endless.controller(pad,previous,mapping);
   const edge = index => pad.buttons[index]?.pressed && !previous[index];
   if (edge(mapping.back)) {
-    dismiss(state);
+    if(!state.settings.hidden && !state.offer && !state.promotionMoves && state.picker.hidden)toggleOptions(state,false);
+    else if (!state.offer && !state.promotionMoves && state.picker.hidden && document.activeElement !== state.canvas) state.canvas.focus();
+    else dismiss(state);
     return;
   }
-  if(boardTurning(state))return;
+  if(state.match && state.rotation && boardTurning(state))return;
   const turn = Number(!!edge(7)) - Number(!!edge(6));
   if(turn&&!state.offer&&state.picker.hidden)rotateBoard(state,turn);
   const now = performance.now();
   const x = pad.axes[0] || 0, y = pad.axes[1] || 0;
   const direction = pad.buttons[14]?.pressed ? [-1,0] : pad.buttons[15]?.pressed ? [1,0] : pad.buttons[12]?.pressed ? [0,-1] : pad.buttons[13]?.pressed ? [0,1] :
     Math.abs(x) > .55 && Math.abs(x) > Math.abs(y) ? [Math.sign(x),0] : Math.abs(y) > .55 ? [0,Math.sign(y)] : null;
-  const focus = document.activeElement;
+  const active = document.activeElement;
   const focusStep = edge(4) ? -1 : edge(5) ? 1 : 0;
   const list = buttons(state);
-  const index = Math.max(0, list.indexOf(focus));
-  if (focusStep) list[(index + focusStep + list.length) % list.length]?.focus();
+  const focus = list.includes(active) ? active : list[0];
+  if (!focus) return;
+  if (active !== focus) focus.focus();
+  const cycle = step => list[(list.indexOf(focus) + step + list.length) % list.length].focus();
+  if (focusStep) return cycle(focusStep);
   if (!direction) state.direction = null;
   else if (state.direction !== direction.join() || now >= state.nextStep) {
     const code = direction.join();
     state.nextStep = now + (state.direction === code ? 110 : 290);
     state.direction = code;
-    if (focus === state.canvas) stepFocus(state, ...direction);
-    else list[(index + (direction[0] || direction[1]) + list.length) % list.length]?.focus();
+    if (focus === state.canvas) {
+      const before = state.focus;
+      stepFocus(state, ...direction);
+      if (direction[1] > 0 && before === state.focus) state.options.focus();
+    } else if (direction[1] && state.actions.contains(focus)) {
+      const box = focus.getBoundingClientRect();
+      let nearest, distance = Infinity;
+      for (const item of list) {
+        if (!state.actions.contains(item)) continue;
+        const rect = item.getBoundingClientRect();
+        const dy = direction[1] * (rect.top - box.top);
+        if (dy < 12) continue;
+        const score = dy*10 + Math.abs(rect.left + rect.width/2 - box.left - box.width/2);
+        if (score < distance) { nearest = item; distance = score; }
+      }
+      (nearest ?? (direction[1] < 0 ? state.canvas : focus)).focus();
+    } else cycle(direction[0] || direction[1]);
+    return;
   }
   if (edge(mapping.confirm)) {
     if (focus === state.canvas) selectSquare(state, state.focus);
-    else focus?.click?.();
+    else {
+      focus.click();
+      if (state.dialog.open && !buttons(state).includes(document.activeElement)) buttons(state)[0]?.focus();
+    }
   }
 }
 
 export function chessTablePartner(world, dialog, device) {
   const state = activeChess;
-  return !!state?.table && state.world === world && state.dialog === dialog && dialog.open &&
+  return !!state?.table && !state.endless && state.world === world && state.dialog === dialog && dialog.open &&
     state.hero.device !== device && !state.offer && !state.match &&
     world.players.some(p => p.device === device && p.hp > 0 && !p.spectator);
 }
@@ -581,7 +818,8 @@ export function openWildboundChess(world, hero, table=null) {
   dialog.dataset.ownerDevice = hero.device;
   dialog.setAttribute('aria-labelledby', 'wildbound-chess-title');
   const game = new WildboundChess(hero.field?.wildboundChess);
-  const state = {dialog, game, world, hero, table, room:expeditionRoom(world,hero), focus: chessIndex('e2'), selected: null, hints: new Map(), request: 0,
+  const state = {dialog, game, world, hero, table, room:expeditionRoom(world,hero), focus: lastPlayerSquare(game, 'w'), selected: null, hints: new Map(), request: 0,
+    arrivals:new Map(),dynamicShadows:dynamicShadowsEnabled(),
     showThreats:hero.field?.wildboundChessShowThreats === true,
     angle:0, detent:0,
     branched: game.cursor < game.moves.length, controller: hero.device?.startsWith('pad:')};
@@ -599,7 +837,8 @@ export function openWildboundChess(world, hero, table=null) {
   };
   const close = button('Close', () => dialog.close());
   close.className = 'wb-chess-close';
-  header.append(label, close);
+  close.title = 'Close chess';
+  header.append(label);
   const side = create('aside', 'wb-chess-side');
   const rivalry = create('div', 'wb-chess-rival');
   state.portrait = rivalPortrait(game.level);
@@ -614,7 +853,7 @@ export function openWildboundChess(world, hero, table=null) {
   state.moves = create('p', 'wb-chess-moves');
   state.trays = [];
   state.captures = [];
-  const moves = create('section', 'wb-chess-captures');
+  const moves = state.capturePanel = create('section', 'wb-chess-captures');
   for (const caption of ['You captured', 'Rival captured']) {
     const tray = create('canvas');
     Object.assign(tray, {width: 116 * ART_SCALE, height: 22 * ART_SCALE});
@@ -623,8 +862,21 @@ export function openWildboundChess(world, hero, table=null) {
     state.captures.push(label);
     state.trays.push(tray);
   }
-  side.append(rivalry, state.status, state.focusLabel, moves, state.moves);
-  board.append(canvas);
+  const turnInfo=create('div','wb-chess-turn');
+  turnInfo.append(state.status,state.focusLabel);
+  const resultPanel=state.resultPanel=create('section','wb-chess-result');
+  resultPanel.setAttribute('role','status');
+  resultPanel.setAttribute('aria-atomic','true');
+  resultPanel.hidden=true;
+  state.resultTitle=create('strong');
+  state.resultDetail=create('span');
+  state.resultScore=create('b');
+  resultPanel.append(state.resultTitle,state.resultDetail,state.resultScore);
+  side.append(rivalry,turnInfo,moves,state.moves,resultPanel);
+  const surface=create('div','wb-chess-surface');
+  surface.append(canvas);
+  board.append(surface);
+  state.unitCard=unitCard(board);
   const actions = state.actions = create('div', 'wb-chess-actions');
   state.undo = button('Undo', () => review(state, false));
   state.redo = button('Redo', () => review(state, true));
@@ -675,7 +927,7 @@ export function openWildboundChess(world, hero, table=null) {
   state.angleLabel=create('output','wb-chess-angle',`1 / ${CHESS_VIEW_COUNT}`);
   state.angleLabel.setAttribute('aria-label',`Board view 1 of ${CHESS_VIEW_COUNT}`);
   rotations.append(turnLeft,state.angleLabel,turnRight);
-  state.threatToggle = button('Show threats', () => {
+  state.threatToggle = button('Show danger', () => {
     const player = activeChessPlayer(state);
     if (!player) return;
     player.field ??= {};
@@ -684,13 +936,114 @@ export function openWildboundChess(world, hero, table=null) {
     world.persist?.();
     update(state);
   });
+  const outfits = create('div','wb-chess-outfits');
+  const saved = hero.field?.chessArmies;
+  state.wizardRequested = saved?.wizard === true;
+  state.teams = {};
+  function saveLook() {
+    if (!state.match) {
+      hero.field ??= {};
+      hero.field.chessArmies = {wizard:state.wizardRequested,w:{...state.teams.w},b:{...state.teams.b}};
+      world.persist?.();
+    }
+    drawBoard(state);
+  }
+  const wizard = button('Wizard chess', () => {
+    const actor = activeChessPlayer(state);
+    if (!canPlayWizardChess(actor)) return;
+    state.wizardRequested = !state.wizardRequested;
+    state.syncWizard(actor);
+    saveLook();
+  });
+  state.leaveEndless=()=>{
+    state.hover=null;
+    state.endless?.destroy();
+    state.endless=null;
+    board.hidden=state.dock.hidden=false;
+    dialog.classList.remove('wb-endless-open');
+    update(state);
+    canvas.focus();
+    queueRival(state);
+  };
+  const endless=button('Wizard Chess Endless',()=>{
+    if(state.match || !canPlayWizardChess(hero) || state.endless)return;
+    state.request++;
+    clearTimeout(state.rivalTimer);
+    clearTimeout(state.idleTimer);
+    state.idleTimer=null;
+    state.motion=state.rotation=null;
+    toggleOptions(state,false);
+    board.hidden=state.dock.hidden=true;
+    dialog.classList.add('wb-endless-open');
+    state.endless=openEndless(state,state.leaveEndless);
+  });
+  state.syncWizard = actor => {
+    state.wizardActor = actor;
+    const allowed = canPlayWizardChess(actor);
+    endless.hidden=!allowed || !!state.match;
+    const enabled = allowed && state.wizardRequested;
+    if (state.wizard === enabled && wizard.hidden === !allowed) return false;
+    const returnFocus = !allowed && (document.activeElement === wizard || outfits.contains(document.activeElement));
+    wizard.hidden = wizard.disabled = !allowed;
+    state.wizard = enabled;
+    outfits.hidden = !enabled;
+    wizard.setAttribute('aria-pressed', String(enabled));
+    if (returnFocus) canvas.focus();
+    return true;
+  };
+  const teamLabels = [];
+  state.refreshTeams = () => teamLabels.forEach(refresh => refresh());
+  const colors = Object.keys(teamColors);
+  for (const side of ['w','b']) {
+    const skins=['medieval','undead','monster','court','coven'];
+    const labels=['Medieval','Undead','Monsters','Wild Court','Dusk Coven'];
+    const initial=saved?.[side];
+    const initialSkin=initial?.coven?4:initial?.court?3:initial?.monster?2:(initial?.undead??side==='b')?1:0;
+    const team = state.teams[side] = {
+      undead:initialSkin===1,monster:initialSkin===2,court:initialSkin===3,coven:initialSkin===4,
+      color: colors.includes(saved?.[side]?.color) ? saved[side].color : side === 'w' ? 'Azure' : 'Crimson'
+    };
+    const currentSkin=()=>Math.max(0,skins.findIndex(key=>team[key]));
+    const army = button('', () => {
+      const skin=(currentSkin()+1)%skins.length;
+      for(let i=1;i<skins.length;i++)team[skins[i]]=skin===i;
+      labelTeam();saveLook();
+    });
+    const dye = button('', () => {
+      do team.color = colors[(colors.indexOf(team.color) + 1) % colors.length];
+      while (team.color === state.teams[side === 'w' ? 'b' : 'w'].color);
+      labelTeam();
+      saveLook();
+    });
+    function labelTeam() {
+      army.textContent = labels[currentSkin()];
+      dye.textContent = team.color;
+      dye.style.setProperty('--dye',teamColors[team.color][1]);
+      for (const item of [army,dye]) item.setAttribute('aria-label',sideName(side)+' '+item.textContent+'. Cycle selection');
+    }
+    teamLabels.push(labelTeam);
+    labelTeam();
+    const group = create('div','wb-chess-team');
+    group.append(create('strong','',sideName(side)),army,dye);
+    outfits.append(group);
+  }
   state.threatToggle.title = 'Mark your pieces that could be legally captured';
   state.challenge = button('Challenge player', () => {
     const recipient = localChessOpponents(world,hero)[0];
     const offer = recipient && requestLocalChess(world,hero,recipient);
     if (offer) setOffer(state,offer,recipient);
   });
-  actions.append(state.undo, state.redo, restart, state.claim, state.resume, rotations, state.threatToggle,state.challenge);
+  const settings=state.settings=create('section','wb-chess-settings');
+  settings.id='wb-chess-options';
+  settings.hidden=true;
+  const options=state.options=button('Options',()=>toggleOptions(state,settings.hidden));
+  options.className='wb-chess-options';
+  options.setAttribute('aria-controls',settings.id);
+  options.setAttribute('aria-expanded','false');
+  settings.setAttribute('aria-label','Chess options');
+  settings.append(state.threatToggle,endless,outfits);
+  actions.append(state.undo,state.redo,restart,state.claim,state.resume,rotations,state.challenge,wizard,options,settings);
+  side.append(close);
   state.invite = create('section','wb-chess-invite');
   state.invite.hidden = true;
   state.invite.setAttribute('role','alertdialog');
@@ -719,6 +1072,13 @@ export function openWildboundChess(world, hero, table=null) {
     if(isOtherDevice()) { event.preventDefault(); event.stopImmediatePropagation(); }
   },true);
   dialog.addEventListener('keydown',event=>{
+    if(state.endless)return;
+    if(event.target===state.options && event.key==='ArrowDown'){
+      event.preventDefault();
+      toggleOptions(state,true);
+      state.threatToggle.focus();
+      return;
+    }
     if(state.offer&&arrows[event.key]) {
       event.preventDefault();
       const controls=Array.from(state.invite.querySelectorAll('button'));
@@ -737,44 +1097,61 @@ export function openWildboundChess(world, hero, table=null) {
   });
   canvas.addEventListener('focus', () => drawBoard(state));
   canvas.addEventListener('blur', () => drawBoard(state));
-  canvas.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || state.promotionMoves || !state.picker.hidden) return;
+  function squareAt(event,inspect=false){
     const bounds = canvas.getBoundingClientRect();
-    const scale = Math.min(bounds.width / CHESS_CANVAS_WIDTH, bounds.height / CHESS_CANVAS_HEIGHT);
+    const scale = Math.min(bounds.width / (canvas.width/ART_SCALE), bounds.height / (canvas.height/ART_SCALE));
     const x = (event.clientX - bounds.left - (bounds.width - CHESS_CANVAS_WIDTH * scale) / 2) / scale;
     const y = (event.clientY - bounds.top - (bounds.height - CHESS_CANVAS_HEIGHT * scale) / 2) / scale;
+    if(x<0 || x>=CHESS_CANVAS_WIDTH)return -1;
     const [col,row]=state.drawnView.cell(x,y).map(Math.floor);
     const target = col < 0 || col > 7 || row < 0 || row > 7 ? -1 : row * 8 + col;
     const [cx,cy]=target<0?[Infinity,Infinity]:mid(state.drawnView,target);
     const nearCenter=Math.hypot(x-cx,y-cy)<4.6;
     const hit = nearCenter||state.hints.has(target) ? null : state.drawnPieces.findLast(({piece,square,x:px,y:py}) => {
-      if(sideOf(piece)!==state.game.position.turn&&!state.hints.has(square))return false;
+      if(!inspect&&sideOf(piece)!==state.game.position.turn&&!state.hints.has(square))return false;
+      if (state.wizard) {
+        const mounted = piece.toLowerCase() === 'n';
+        const width = mounted && y > py-18 ? 13 : piece.toLowerCase()==='r' ? 9 : 7;
+        const height = mounted ? 26 : 'kq'.includes(piece.toLowerCase()) ? 23 : 21;
+        return Math.abs(x-px) <= width*SOLDIER_SCALE && y >= py-height*SOLDIER_SCALE && y <= py+2*SOLDIER_SCALE;
+      }
       return hitsCarving(piece, x, y, px, py);
     });
-    const displayedPiece=hit?.square??-1;
-    if (target < 0 && displayedPiece < 0) return;
+    return hit?.square??target;
+  }
+  canvas.addEventListener('pointermove',event=>{
+    if(state.wizard&&!isOtherDevice()&&event.pointerType!=='touch'&&!state.rotation&&!state.motion)state.hover=squareAt(event,true);
+  });
+  canvas.addEventListener('pointerleave',()=>{state.hover=null;});
+  canvas.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || state.promotionMoves || !state.picker.hidden) return;
+    const target=squareAt(event);
+    if(target<0)return;
     canvas.focus({preventScroll:true});
-    selectSquare(state, displayedPiece >= 0 ? displayedPiece : target);
+    selectSquare(state,target);
   });
   dialog.addEventListener('cancel', event => { event.preventDefault(); dismiss(state); });
   dialog.addEventListener('close', () => {
     if (state.match) finishLocalChess(world,state.match);
     if (state.offer) cancelLocalChess(world,hero);
     clearTimeout(state.rivalTimer);
+    clearTimeout(state.idleTimer);
     cancelAnimationFrame(state.frame);
+    state.endless?.destroy();
     state.worker?.terminate();
     if (activeChess === state) activeChess = null;
     dialog.remove();
   }, {once:true});
   dialog.updateControllerFamily = (family = 'generic', mapping) => {
     const confirm = mapping?.confirm ?? controllerMenuButtons().confirm;
-    const key = `${state.controller}:${family}:${confirm}`;
+    const key = `${state.controller}:${family}:${confirm}:${mapping?.back}`;
     if (state.controllerHelpKey === key) return;
     state.controllerHelpKey = key;
     dialog.dataset.controllerFamily = family;
+    dialog.classList.toggle('wb-chess-pad',!!state.controller);
     const labels = controllerButtonNames(family);
-    help.textContent = state.controller ? `D-pad to move · ${labels[confirm]} select · ${labels[4]} / ${labels[5]} controls · ${labels[6]} / ${labels[7]} rotate` :
-      'Click a piece, then a square · Arrows and Enter to play · Q / E rotate · Blue safe, red threatened';
+    help.textContent = state.controller ? `D-pad move · ${labels[confirm]} select · ${labels[4]} / ${labels[5]} controls · ${labels[mapping?.back ?? 1]} back · ${labels[6]} / ${labels[7]} rotate` :
+      'Arrows move · Enter select · Q / E rotate · Esc back';
   };
   refreshChessOwner(state);
   dialog.stepWildboundChessController = (pad, previous, mapping) => {
@@ -811,8 +1188,14 @@ export function placeWildboundChessOverlay(world, renderer) {
     dialog.close();
     return;
   }
+  if(state.endless&&!canPlayWizardChess(hero))state.leaveEndless();
   if (state.offer && !localChessChallenge(world)) setOffer(state,null,null);
   if (state.match && localChessMatch(world)!==state.match) restoreSoloChess(state);
+  const dynamic = renderer.dynamicShadows ?? state.dynamicShadows;
+  const lightChanged = dynamic !== state.dynamicShadows ||
+    (dynamic && state.sunStep !== Math.floor(runtimeSun(world).azimuth));
+  state.dynamicShadows=dynamic;
+  if (state.syncWizard(state.wizardActor) || lightChanged) drawBoard(state);
   if (state.match) {
     if (dialog.classList.contains('wb-chess-anchored')) {
       dialog.classList.remove('wb-chess-anchored');

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {wildLandsDesign} from '../src/wild-lands.mjs';
 import {WILD_LANDS_STOPS,wildLandsGround,wildLandsSurface,wildLandsSurfaceAt} from '../src/wild-lands-world.mjs';
-import {nativeSwampFloor,nativeWildBiome,nativeWildProps,nativeWildWorld} from '../src/wild-native-biomes.mjs';
+import {nativeSwampFloor,nativeWildBiome,nativeWildProps,nativeWildWorld,nativeWildBlocked,nativeWildTile} from '../src/wild-native-biomes.mjs';
 import {swampSurface} from '../src/swamp-terrain.mjs';
 import {nativeWaterRuns} from '../src/wild-lands-art.mjs';
 import {wildOceanAt} from '../src/wild-water-art.mjs';
@@ -22,6 +22,27 @@ function stationWorld(){
  });
  return {design,route,streamDisabled:true};
 }
+
+test('Hollowdeep has a clear approach to amber and a stone footing under the blue cluster',()=>{
+ for(const activeTwilightReality of [false,true]){
+  const t={...stationWorld(),activeTwilightReality};
+  t.design.activeRoom='caverns';
+  const {props}=nativeWildWorld(t,7208,4583);
+  const find=i=>props.find(p=>p.id.endsWith(':realm:'+i));
+  const amber=find(15),blue=find(86);
+  assert.equal(amber.kind,'amber_crystal');
+  assert.equal(blue.kind,'cave_crystal');
+  for(const p of [amber,blue]){
+   for(const dx of [-.42,0,.42])for(const dy of [-6,4])
+    assert.equal(nativeWildTile(t,p.x+p.size*dx,p.rootY+dy),'cave_floor');
+   assert.ok(nativeWildBlocked(t,p.x,p.rootY-5,8));
+  }
+  for(let y=4480;y<=amber.rootY-30;y+=4){
+   assert.equal(nativeWildTile(t,amber.x+14,y),'cave_floor');
+   assert.equal(nativeWildBlocked(t,amber.x+14,y,12),false,'blocked at '+y);
+  }
+ }
+});
 
 test('the Bayou bank pond remains shallow and curves above the dry river bank',()=>{
  const design=wildLandsDesign();

@@ -73,11 +73,68 @@ function facade(c,x,y,w,h,door,site,night){
 }
 function gable(b,x,y,w,h,p,chapel){b.poly([[x-w,y],[x,y-h],[x+w,y]],timber[0]);b.poly([[x-w+3,y-2],[x,y-h+3],[x+w-3,y-2]],p[3]);b.l(x-w,y,x,y-h,p[4],2);b.l(x,y-h,x+w,y,p[1],3);if(chapel){b.l(x,y-h-11,x,y-h+2,'#c9b773',3);b.l(x-5,y-h-6,x+5,y-h-6,'#c9b773',3);}else b.oval(x,y-5,3,2,'#ac894e');}
 function tower(c,w,h,night){
- const b=workshop(c,modelScale,modelScale),cx=w/2,rx=w*.46,cy=h-23;
- b.oval(cx,cy,rx,18,stone[1]);for(let y=cy-32;y<cy;y+=5){for(let x=-rx;x<rx;x+=9){const off=Math.round(12*Math.sqrt(Math.max(0,1-(x/rx)**2)));b.r(cx+x,y+off,9,5,stone[1]);b.r(cx+x+1,y+off,7,4,stone[x>0?2:3]);}}
- b.oval(cx,cy-32,rx,15,stone[0]);b.oval(cx,cy-34,rx-3,14,stone[3]);
- for(let k=0;k<12;k++){const ang=i=>Math.PI*2*i/12;const pt=i=>[cx+Math.cos(ang(i))*(rx-4),cy-41+Math.sin(ang(i))*16];b.poly([[cx,cy-83],pt(k),pt(k+1)],copper[k<5?3:k>=9?2:1]);b.l(cx,cy-83,...pt(k),'#b8a06c',2);}
- b.oval(cx,cy-84,4,4,'#e9be75');window(b,cx,cy+1,night);
+ const b=workshop(c,modelScale,modelScale),cx=Math.round(w/2),rx=Math.floor(w*.45);
+ const light=night?'#ffe9a4':'#e5bd73';
+ // Curved courses of salt-stained granite, with the door at the surveyed sill.
+ b.oval(cx,h-5,rx+3,11,'#23343777');
+ for(let row=0;row<14;row++){
+  const y=h-81+row*6,base=row===13;
+  for(let i=0;i<15;i++){
+   const angle=n=>Math.PI*(Math.min(14,n)/14-.5);
+   const a=angle(i-(row%2)*.5),z=angle(i+1-(row%2)*.5);
+   const x=Math.round(cx+Math.sin(a)*(rx+base*2)),end=Math.round(cx+Math.sin(z)*(rx+base*2));
+   const off=Math.round(10*Math.cos((a+z)/2))-11,n=noise(row,i);
+   if(x>=end)continue;
+   b.r(x,y+off,end-x,8,stone[0]);
+   b.r(x,y+off,end-x-1,6,stone[(i>9||base?1:2)+(n>.67?1:0)]);
+   b.r(x,y+off,end-x-2,1,stone[i>9?2:3]);
+   if(n<.4)b.r(x+1,y+off+3,2,1,stone[1]);
+  }
+ }
+ for(const side of [-1,1]){
+  const x=cx+side*31;
+  window(b,x,h-31,night,true);
+  b.r(x-11,h-23,23,3,stone[0]);b.r(x-10,h-23,20,1,stone[4]);
+ }
+ b.oval(cx,h-21,13,12,stone[4]);b.oval(cx,h-20,11,11,timber[0]);
+ b.r(cx-11,h-20,23,21,timber[0]);
+ for(let i=-9;i<=9;i+=3){
+  const top=h-20-Math.round(Math.sqrt(84-i*i));
+  b.r(cx+i,top,2,h-top-1,timber[i<4?2:1]);
+ }
+ for(const v of [6,19])b.r(cx-9,h-v,19,2,iron[0]);
+ b.r(cx+5,h-13,2,3,'#ecba68');b.r(cx-14,h,29,3,stone[4]);
+ // Staggered copper shingles follow the curve, leaving room for a lantern gallery.
+ for(let row=9;row>=0;row--){
+  const rad=13+row*5,top=h-127+row*6;
+  b.oval(cx,top,rad,3+row,copper[0]);
+  for(let i=-rad+1;i<rad-2;i+=6){
+   const v=top+Math.round((3+row)*Math.sqrt(1-(i/rad)**2));
+   const shade=(i>rad*.35?1:2)+(noise(i,row)>.78?1:0);
+   b.r(cx+i,v-4,6,6,copper[0]);b.r(cx+i,v-4,5,5,copper[shade]);b.r(cx+i,v,4,1,copper[shade+1]);
+  }
+ }
+ for(let x=-55;x<=55;x++){
+  const y=h-64+Math.round(11*Math.sqrt(1-(x/56)**2));
+  b.r(cx+x,y,1,4,iron[0]);b.r(cx+x,y,1,1,copper[3]);
+ }
+ for(let x=-50;x<=50;x+=10){
+  const y=h-63+Math.round(11*Math.sqrt(1-(x/58)**2));
+  b.r(cx+x,y,3,5,timber[0]);b.r(cx+x,y,2,2,timber[3]);
+ }
+ b.r(cx-14,h-145,29,23,iron[0]);
+ for(let i=-10;i<12;i+=8){
+  b.r(cx+i,h-143,5,16,light);b.r(cx+i,h-141,2,10,'#fff4bd');b.r(cx+i,h-135,5,1,timber[1]);
+ }
+ for(const y of [h-146,h-125]){b.r(cx-17,y,35,4,iron[0]);b.r(cx-16,y,33,1,timber[4]);}
+ b.poly([[cx-17,h-146],[cx,h-159],[cx+18,h-146]],copper[0]);
+ b.poly([[cx-13,h-147],[cx,h-157],[cx+4,h-147]],copper[3]);
+ b.r(cx-1,h-165,3,9,timber[1]);b.oval(cx,h-165,3,3,'#d6ab5c');
+ for(const side of [-1,1]){
+  const x=cx+side*16;
+  b.r(x-3,h-21,7,10,iron[0]);b.r(x-2,h-20,4,6,'#ef9c43');b.r(x-1,h-20,2,5,'#ffec99');
+  b.r(x-4,h-23,9,3,copper[0]);b.r(x-2,h-24,4,2,copper[3]);
+ }
 }
 function make(h,night){
  const scale=modelScale,margin=12,lift=78,w=h.base.w/scale,ht=h.base.h/scale;
@@ -90,7 +147,17 @@ function make(h,night){
    facade(c,f.x,f.y,f.w,f.h,door,style,night);roof(c,f.x,f.y,f.w,f.h,p,['orchard','croft'].includes(style));
   }
   if(['hall','cooper','forge','chapel'].includes(style))gable(b,d,ht-23,style==='hall'?22:17,style==='chapel'?23:15,p,style==='chapel');
-  if(style==='chapel'){for(const x of [w*.25,w*.74]){b.l(x,-49,x,-36,'#d2c98e',3);b.l(x-4,-44,x+4,-44,'#d2c98e',3);}}
+  if(style==='chapel'){
+   // Timber porch over the entrance and a small stained-glass rose.
+   gable(b,d,ht-24,31,32,copper,false);
+   b.oval(d,ht-36,8,8,timber[0]);b.oval(d,ht-36,6,6,'#437988');
+   for(const dx of [-3,3])for(const dy of [-3,3])b.r(d+dx-1,ht-37+dy,3,3,'#f5d59a');
+   b.r(d-1,ht-40,2,9,iron[0]);b.r(d-5,ht-37,10,2,iron[0]);
+   for(const dx of [-18,18]){
+    b.beam(d+dx,ht-27,d+dx,ht,4);b.box(d+dx-4,ht+1,9,6,stone);
+    b.beam(d+dx,ht-17,d+dx*.5,ht-26,2);
+   }
+   for(const x of [w*.25,w*.74]){b.l(x,-49,x,-36,'#d2c98e',3);b.l(x-4,-44,x+4,-44,'#d2c98e',3);}}
   else chimney(b,style==='fish'||style==='nets'?w*.76:w*.18,style==='forge'?ht*.40:-14,style==='forge'?48:25);
   if(style==='bakery'){const cx=w-7,y=ht-9;b.oval(cx,y,16,13,stone[0]);b.oval(cx,y-2,15,13,stone[3]);b.oval(cx,y+2,9,8,stone[1]);b.r(cx-7,y,14,7,'#4b372a');b.flame(cx,y+6,.58);}
   if(style==='marsh'){for(const x of [3,w-8]){b.beam(x,ht-4,x,ht+10,4);b.beam(x+4,ht+10,x+12,ht-7,2);}}

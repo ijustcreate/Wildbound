@@ -1,5 +1,6 @@
+import {rejectGiantEntry} from './strange-mushroom.mjs';
 import {HOGWARTS_TUNNEL} from './hogwarts-tunnel.mjs';
-import {HOGWARTS_APPROACH} from './wild-north-geography.mjs';
+import {HOGWARTS_APPROACH,CAMPUS_SIDE_DOORS} from './wild-north-geography.mjs';
 import {SHACK_TRAPDOOR} from './hogsmeade-boggart.mjs';
 import {HOGWARTS_GROUND_FLOOR,HOGWARTS_SECOND_FLOOR,HOGWARTS_TUNNEL_ROOM,hogwartsLocalPoint,hogwartsMap,hogwartsWorldPoint} from './hogwarts-layout.mjs';
 import {spellTransition} from './portal-transition.mjs';
@@ -20,6 +21,11 @@ function nearestPort(g,p){
  const room=getRoom(g);
  const greenhouse=!room&&nearbyHogwartsGreenhouse(p);
  if(greenhouse)return {label:'Enter '+greenhouse.name,to:greenhouse.id,toPort:'door'};
+ if(!room)for(const door of CAMPUS_SIDE_DOORS){
+  const x=p.x-HOGWARTS_APPROACH.x-door.x,y=p.y-HOGWARTS_APPROACH.y-door.y;
+  if(x*door.dx+y*door.dy>=0&&Math.hypot(x,y)<=46)
+   return {label:'Enter the '+door.name,to:HOGWARTS_GROUND_FLOOR,toPort:door.id};
+ }
  if(!room)return p.y>=HOGWARTS_APPROACH.y-9&&near(p,HOGWARTS_APPROACH)<=44?
   {label:'Enter Hogwarts through the main doors',to:HOGWARTS_GROUND_FLOOR,toPort:'grounds'}:null;
  const point=hogwartsLocalPoint(p);
@@ -38,6 +44,8 @@ function nearestPort(g,p){
 export const hogwartsPrompt=(g,p)=>nearestPort(g,p)?.label.toUpperCase()||'';
 
 function describeArrival(port){
+ const side=CAMPUS_SIDE_DOORS.find(door=>door.id===port.id);
+ if(side)return {room:null,anchor:{x:HOGWARTS_APPROACH.x+side.x+side.dx*32,y:HOGWARTS_APPROACH.y+side.y+side.dy*32}};
  if(port.toPort==='greenhouse-grounds'){
   const greenhouse=hogwartsGreenhouseMap(port.from);
   return greenhouse&&{room:null,anchor:greenhouse.door};
@@ -91,6 +99,7 @@ function crossPassage(g,p,port){
 
 export function interactHogwarts(g,p){
  const port=nearestPort(g,p);
+ if(port&&!getRoom(g)&&g.players.some(player=>rejectGiantEntry(g,player)))return true;
  return !!port&&crossPassage(g,p,port);
 }
 

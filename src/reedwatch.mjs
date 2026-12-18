@@ -1,3 +1,4 @@
+import {rejectGiantEntry} from './strange-mushroom.mjs';
 import {give,ITEMS} from './items.mjs';
 export {tickVentress} from './sister-combat.mjs';
 import {REEDWATCH_GEAR,REEDWATCH_OUTFITS} from './reedwatch-gear.mjs';
@@ -71,7 +72,7 @@ export function interactReedwatch(g,p){
  const at=target(g,p);
  if(!at)return false;
  if(at.step){update(g,performStep(p,g.trainTest.time),'loot',p);return true;}
- if(at.door)return travelTrial(g,p,true);
+ if(at.door)return rejectGiantEntry(g,p)||travelTrial(g,p,true);
  if(at.ward){
   const q=quest(g);
   if(q.wards===1&&!q.archerReady)notice(g,'Ask the lookout to free this lantern first.');

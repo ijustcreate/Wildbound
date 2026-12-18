@@ -28,7 +28,7 @@ const tree = (props = {}) => ({ kind: 'tree', x: 140, y: 90, size: 96, rootY: 11
 
 test('crypt boss gear uses normal sword/shield slots, effective stats, tooltips and exclusive loot', () => {
   assert.equal(itemKind('coffin_lid_shield'), 'shield'); assert.equal(itemKind('crypt_flame_sword'), 'sword');
-  assert.equal(fitsSlot('coffin_lid_shield', 'hand2'), true); assert.equal(fitsSlot('coffin_lid_shield', 'hand1'), false);
+  assert.equal(fitsSlot('coffin_lid_shield', 'hand2'), true); assert.equal(fitsSlot('coffin_lid_shield', 'hand1'), true);
   for (const slot of ['hand1', 'hand2']) assert.equal(fitsSlot('crypt_flame_sword', slot), true);
   const p = hero(); give(p.inventory, 'crypt_flame_sword'); give(p.inventory, 'coffin_lid_shield');
   assert.ok(equip(p, 0)); assert.ok(equip(p, 1));

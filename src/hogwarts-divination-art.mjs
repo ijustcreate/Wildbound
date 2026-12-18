@@ -49,7 +49,8 @@ function diamond(c,x,y,r,base,light){
  }
 }
 
-function rug(c,x,y,w,h,palette){
+const aisleRunner={x:280,y:246,w:76,h:174};
+function rug(c,x,y,w,h,palette,medallionWidth=Math.min(27,w*.21)){
  const [shadow,body,trim,light]=palette;
  const left=x-w/2,top=y-h/2;
  edge(c,'#120f1f88',left-2,top+3,w+6,h+4);
@@ -73,7 +74,7 @@ function rug(c,x,y,w,h,palette){
   const ty=y+offset*h/2;
   edge(c,rand(i,h)>.45?trim:light,left+i,ty+(offset<0?-3:0),1,2+(i%2));
  }
- const rx=Math.min(27,w*.21),ry=Math.min(19,h*.28);
+ const rx=medallionWidth,ry=Math.min(19,h*.28);
  ring(c,trim,x,y,rx,ry);
  ring(c,shadow,x,y,rx-4,ry-3);
  for(let i=0;i<8;i++){
@@ -220,10 +221,10 @@ function architecture(c,map){
  c.save();trace(c,map.floor);c.clip();
  drawCastleMaterial(c,map.width,map.height,'oak');
  edge(c,'#301b3e3b',0,0,map.width,map.height);
- rug(c,280,242,126,161,['#33253c','#4b3558','#8a6475','#b18183']);
+ const aisle=aisleRunner;
+ rug(c,aisle.x,aisle.y,aisle.w,aisle.h,['#33253c','#4b3558','#a37478','#d7a57d'],23);
  rug(c,166,212,116,132,['#462731','#60313e','#a3685c','#c48a6f']);
  rug(c,394,212,116,132,['#38293f','#503852','#906172','#b57b85']);
- rug(c,280,302,102,93,['#442635','#5d303d','#a3685c','#be8e70']);
  rug(c,183,338,104,56,['#302738','#48344f','#875b6e','#ae8180']);
  rug(c,377,338,104,56,['#422936','#633342','#9a5a5d','#ba7e69']);
  for(const x of [58,502])glow(c,x,326,142,148,'18,13,32',.44);
@@ -631,7 +632,8 @@ export function drawDivinationTowerMinimap(c,map){
  edge(c,'#211a29',0,0,map.width,map.height);
  trace(c,map.floor);c.fillStyle='#77515b';c.fill();
  c.strokeStyle='#bb8c7a';c.lineWidth=8;c.stroke();
- edge(c,'#63506b',232,154,96,178);edge(c,'#b48189',253,219,54,57);
+ const aisle=aisleRunner;
+ edge(c,'#63506b',aisle.x-aisle.w/2,aisle.y-aisle.h/2,aisle.w,aisle.h);
  for(const {x,y} of map.tables)oval(c,'#a77b86',x,y,23,13);
 }
 

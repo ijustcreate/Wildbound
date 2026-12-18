@@ -181,7 +181,7 @@ export class TvWildbound {
       for(const block of this.blocks)if(Math.abs(p.x-block.x)<29){
         if(p.vy<0&&oldHead>=block.y+32&&p.y-bodyHeight<=block.y+32){
           p.y=block.y+32+bodyHeight;block.bump=.25;p.vy=80;
-          if(!block.used){block.used=true;this.loot.push({x:block.x,y:block.y-18,vy:-145,age:0,type:'unknown_mushroom',floor:block.y});this.blockParticles.push(...blockBreakParticles(block.x,block.y,()=>this.random()));if(this.blockParticles.length>128)this.blockParticles.splice(0,this.blockParticles.length-128);this.message='A strange purple mushroom! Collect it — its purpose is unknown.';}
+          if(!block.used){block.used=true;this.loot.push({x:block.x,y:block.y-18,vy:-145,age:0,type:'unknown_mushroom',floor:block.y});this.blockParticles.push(...blockBreakParticles(block.x,block.y,()=>this.random()));if(this.blockParticles.length>128)this.blockParticles.splice(0,this.blockParticles.length-128);this.message='A strange purple mushroom! Collect it to grow!';}
         }else if(p.vy>=0&&beforeY<=block.y&&p.y>=block.y){p.y=block.y;p.vy=0;p.grounded=true;}
       }
       if(p.grounded)p.stompChain=0;
@@ -264,7 +264,7 @@ export class TvWildbound {
           item.collected=true;
           collectTvDrop(this.owners.get(item.dropOwner),item.recoveryId);
           this.onLoot?.(owner);
-          this.message=item.type==='unknown_mushroom'?'Strange mushroom collected · purple quality · unknown use.':'Item picked up.';
+          this.message=item.type==='unknown_mushroom'?'Strange mushroom collected · eat it from your backpack to grow.':'Item picked up.';
         }else this.message='Backpack full. The item will wait here.';
       }
     }

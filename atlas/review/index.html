@@ -4,7 +4,7 @@
     name="viewport"
     content="width=device-width,initial-scale=1"
   />
-  <title>Wild Lands · Environment review</title>
+  <title>Wild Lands · Environment &amp; UI review</title>
   <link rel="stylesheet" href="style.css" />
   <header>
     <div class="brand">
@@ -21,7 +21,7 @@
         <small
           >WILD LANDS &nbsp; · &nbsp; ATLAS &nbsp; / &nbsp; FIELD NOTES</small
         >
-        <h1>Environment review</h1>
+        <h1>Environment &amp; UI review</h1>
         <p>
           <b>Fix this</b> sends a task to Codex. Repairs run in batches.
         </p>
@@ -36,7 +36,12 @@
     <nav>
       <div id="tabs"></div>
       <select aria-label="Issue type" id="tags"></select
-      ><select aria-label="Map section" id="sections"></select>
+      ><select aria-label="Map section or screen" id="sections"></select>
+      <select id="kind" aria-label="UI finding" hidden>
+        <option value="">All UI findings</option>
+        <option>Potential bug</option>
+        <option>Design proposal</option>
+      </select>
     </nav>
     <p id="viewNote" class="muted"></p>
     <div id="notice" role="status"></div>

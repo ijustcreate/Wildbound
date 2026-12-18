@@ -13,6 +13,9 @@ try{await w.loadFile(path.join(process.env.WILDBOUND_VERIFY_APP||root,'index.htm
  ok(!trainPrompt(g,p).includes('PLAY CHESS'),'no distant prompt');
  for(let i=0;i<6;i++)g.update(.025,{keyboard:{x:Math.sin(car.a),y:-Math.cos(car.a)}});
  const inventory=JSON.stringify(p.inventory);
+ const {chessIndex}=await import('./src/wildbound-chess.mjs');
+ p.field??={};
+ p.field.wildboundChess={moves:[['d2','d4'],['e7','e5']].map(([a,b])=>({from:chessIndex(a),to:chessIndex(b)}))};
  for(let i=0;i<2;i++){
   ok(trainPrompt(g,p).includes('PLAY CHESS'),'nearby chess prompt');
   g.update(.025,{keyboard:{}});
@@ -20,6 +23,11 @@ try{await w.loadFile(path.join(process.env.WILDBOUND_VERIFY_APP||root,'index.htm
   const dialog=document.querySelector('#wildbound-chess[open]');
   ok(dialog,'chess dialog visible');
   ok(dialog.querySelector('canvas'),'interact opens chess');
+  const onSquare=s=>dialog.querySelector('.wb-chess-focus').textContent.startsWith(s);
+  const action=name=>[...dialog.querySelectorAll('button')].find(b=>b.textContent===name).click();
+  ok(onSquare('d4'),'reopened solo game remembers White, not Black');
+  action('Undo');ok(onSquare('e2'),'undo restores initial focus');
+  action('Redo');ok(onSquare('d4'),'redo restores White destination');
   dialog.querySelector('.wb-chess-close').click();
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   ok(!document.querySelector('#wildbound-chess'),'chess closes');
@@ -35,6 +43,10 @@ try{await w.loadFile(path.join(process.env.WILDBOUND_VERIFY_APP||root,'index.htm
  t.speed=30;t.engine=true;t.throttle=.45;
  const start=t.distance;
  const interact=device=>{g.update(.025,{});g.update(.025,{[device]:{interact:true}});};
+ p.equipment.hand2={type:'alley_ashwood_wand'};
+ guest.equipment.hand1=guest.equipment.hand2=null;
+ guest.inventory.fill(null);
+ guest.storage=[{type:'wand',qty:1}];
  interact('keyboard');
  const board=document.querySelector('#wildbound-chess[open]');
  ok(chessTablePartner(g,board,guest.device),'visitor can approach');
@@ -53,18 +65,28 @@ try{await w.loadFile(path.join(process.env.WILDBOUND_VERIFY_APP||root,'index.htm
  press(14);press(0);
  const match=localChessMatch(g);
  ok(match?.players.w===p.id&&match.players.b===guest.id,'visitor accepts Black');
+ const wizard=[...board.querySelectorAll('button')].find(b=>b.textContent==='Wizard chess');
+ ok(wizard.getClientRects().length && board.querySelector('.wb-chess-settings').hidden,'train shows Wizard chess for equipped wand with options closed');
+ wizard.click();
+ ok(!board.querySelector('.wb-chess-outfits').hidden,'White can enable wizard mode');
  const key=key=>board.querySelector('canvas').dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
  key('Enter');key('ArrowUp');key('Enter');
  ok(board.dataset.ownerDevice===guest.device,'White move hands over to Black');
+ ok(wizard.hidden && board.querySelector('.wb-chess-outfits').hidden,'Black cannot borrow White wand or storage');
  for(let i=0;i<5;i++)g.update(.025,{});
  ok(t.distance!==start&&p.trainRide&&guest.trainRide,'both riders travel during chess');
- await new Promise(resolve=>setTimeout(resolve,800));
+ await new Promise(resolve=>setTimeout(resolve,1200));
+ await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
  key('ArrowUp');key('Enter');
  ok(match.game.moves.length===1,'out of turn input ignored');
- // Focus is on e3. After the half turn, down reaches e7.
- for(let i=0;i<4;i++)press(13);
+ ok(board.querySelector('.wb-chess-focus').textContent.startsWith('e7'),'Black starts on own pawn');
  press(0);press(12);press(0);
  ok(board.dataset.ownerDevice==='keyboard','Black move hands back to White '+board.querySelector('.wb-chess-focus').textContent);
+ ok(board.querySelector('.wb-chess-focus').textContent.startsWith('e3'),'White cursor restored');
+ ok(!wizard.hidden && !board.querySelector('.wb-chess-outfits').hidden,'White wizard settings restored');
+ await new Promise(resolve=>setTimeout(resolve,1200));
+ key('Enter');key('ArrowUp');key('Enter');
+ ok(board.dataset.ownerDevice===guest.device && board.querySelector('.wb-chess-focus').textContent.startsWith('e6'),'Black cursor restored after White moves to e4');
  board.close();
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
  const {parkChess,courtBlocked}=await import('./src/maple-court.mjs');
@@ -72,11 +94,23 @@ try{await w.loadFile(path.join(process.env.WILDBOUND_VERIFY_APP||root,'index.htm
  const {courtSeatPose,courtTarget,tickCourtSeat}=await import('./src/maple-court-life.mjs');
  const {x,y}=parkChess;
  t.finalGame={neighborhood:true};
+ guest.inventory[0]={type:'starter_wand',qty:1};
  for(const [i,player] of [guest,p].entries()){
   delete player.trainRide;
   Object.assign(player,{x:x+(i?30:-30),y:y+19});
   ok(!courtBlocked(player.x,player.y,7)&&courtTarget(g,player)?.seat?.chess,'free park approach');
   ok(trainInteraction(g,player),'park interaction');
+  if(!i){
+   const solo=document.querySelector('#wildbound-chess[open]');
+   const toggle=[...solo.querySelectorAll('button')].find(b=>b.textContent==='Wizard chess');
+   ok(toggle.getClientRects().length && solo.querySelector('.wb-chess-settings').hidden,'park shows Wizard chess for backpack wand with options closed');
+   const previous=toggle.getAttribute('aria-pressed');
+   for(const key of [4,4,0])for(const down of [true,false]){
+    pad.buttons[key].pressed=down;
+    solo.stepWildboundChessController(pad,[],{confirm:0,back:1});
+   }
+   ok(toggle.getAttribute('aria-pressed')!==previous,'park controller toggles Wizard chess');
+  }
  }
  ok(guest.courtSeat&&p.courtSeat!==guest.courtSeat,'opposite chairs');
  const park=document.querySelector('#wildbound-chess[open]');

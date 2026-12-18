@@ -3865,7 +3865,7 @@ body,
 .bug-empty-attachments { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 8px; color: #657d8c; font-size: 11px; }
 .bug-diagnostics-note { display: flex; align-items: flex-start; gap: 9px; padding: 10px; border-radius: 9px; color: #96aebb; background: rgba(93,183,180,.08); font-size: 10px; line-height: 1.45; }.bug-diagnostics-note svg { flex: 0 0 auto; color: #6fdbd7; }
 .bug-report-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 15px; border-top: 1px solid rgba(255,255,255,.08); background: #0c151d; }.bug-report-footer > span { overflow: hidden; color: #89a0af; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }.bug-report-footer > div { display: flex; gap: 8px; flex: 0 0 auto; }
-.annotation-editor { position: fixed; z-index: 2200; display: grid; grid-template-rows: auto auto minmax(180px, 1fr) auto; width: min(900px, calc(100vw - 16px)); height: min(720px, calc(100vh - 16px)); overflow: hidden; border: 1px solid rgba(126,186,205,.38); border-radius: 16px; color: #e9f3f7; background: #0d1720; box-shadow: 0 30px 100px rgba(0,0,0,.78); }
+.annotation-editor { position: fixed; z-index: 2200; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; width: min(900px, calc(100vw - 16px)); height: min(720px, calc(100vh - 16px)); overflow: hidden; border: 1px solid rgba(126,186,205,.38); border-radius: 16px; color: #e9f3f7; background: #0d1720; box-shadow: 0 30px 100px rgba(0,0,0,.78); }
 .annotation-editor > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px; border-bottom: 1px solid rgba(255,255,255,.08); background: linear-gradient(90deg, rgba(32,120,117,.25), #172431); cursor: move; user-select: none; }
 .annotation-editor > header strong, .annotation-editor > header small { display: block; }.annotation-editor > header strong { font-size: 13px; }.annotation-editor > header small { margin-top: 2px; color: #8fa6b2; font-size: 9px; }
 .annotation-toolbar { display: flex; align-items: center; gap: 6px; overflow-x: auto; padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,.07); background: #111e29; }
@@ -12039,7 +12039,7 @@ body.theme-light {
 
   .bug-report-panel {
     position: fixed !important;
-    inset: 8px;
+    inset: 8px !important;
     width: auto;
     max-height: calc(100dvh - 16px);
     border-radius: 15px;
@@ -15658,3 +15658,34 @@ body.theme-light {
   letter-spacing: .025em;
   opacity: .82;
 }
+
+.annotation-toolbar { flex-wrap: wrap; }
+.annotation-entry { display: flex; flex: 1 0 100%; gap: 6px; }
+.annotation-entry textarea { flex: 1; min-width: 0; resize: none; padding: 6px 10px; color: #edffff; background: #09151f; border: 1px solid #385366; border-radius: 8px; font: inherit; font-size: 13px; }
+.annotation-toolbar .annotation-thickness span { display: inline; }
+.annotation-stage { container-type: size; }
+.annotation-canvas-wrap img { max-height: 100cqh; }
+.annotation-canvas-wrap canvas { position: absolute; inset: 0; }
+.annotation-preview { pointer-events: none; }
+.annotation-canvas-wrap:has(.annotation-preview) canvas { cursor: text; }
+
+.gif-overlay { position: fixed; inset: 0; z-index: 2300; display: grid; place-items: center; background: #040b14dc; }
+.gif-panel { display: grid; justify-items: center; gap: 12px; max-width: 96vw; padding: 16px; border: 1px solid #385366; border-radius: 14px; background: #111e29; color: #edffff; }
+.gif-panel > span { color: #b8c9d2; font-size: 13px; }
+.gif-region { position: relative; overflow: hidden; }
+.gif-region canvas, .gif-panel img { display: block; max-width: 86vw; max-height: 60vh; cursor: crosshair; touch-action: none; }
+.gif-region div { position: absolute; pointer-events: none; border: 2px solid #55d2cc; box-shadow: 0 0 0 100vmax #0009; }
+.gif-panel footer { display: flex; gap: 8px; align-items: center; }
+.gif-panel b { font-size: 12px; color: #ff8296; font-variant-numeric: tabular-nums; }
+.bug-evidence-actions { flex-wrap: wrap; }
+
+.gif-panel footer .command-button { white-space: nowrap; width: auto; }
+@media (max-width: 830px) {
+  .annotation-toolbar button, .annotation-toolbar label { padding-inline: 6px; gap: 4px; }
+  .annotation-thickness input { width: 65px; }
+}
+
+.bug-evidence-actions > * { white-space: nowrap; }
+.annotation-editor > footer .command-button { width: auto; white-space: nowrap; }
+.gif-panel { max-height: 100dvh; overflow: auto; }
+.gif-panel img { cursor: default; }

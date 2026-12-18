@@ -1,3 +1,7 @@
+import {equippedShield} from './items.mjs';
+import {tickMini} from './miniature-railway.mjs';
+import {COVE,tickCove,coveBlocked,pool} from './skull-cove.mjs';
+import {mushroomActive} from './strange-mushroom.mjs';
 import {tickRvClimb} from './car-surface.mjs';
 import {cacheHint} from './regional-caches.mjs';
 import {COTTAGE,cottageBlocked} from './keeper-cottage.mjs';
@@ -68,7 +72,7 @@ import {tickWildLandsContent,interactWildLandsSite,nearbyWildSite,VEIL_GLAIVE_CH
 import {interactOverlookChest} from './overlook-maze.mjs';
 import {tickPlayerIce} from './frost-prison.mjs';
 import {BROOM_HOVER_HEIGHT,dismountBroom,isAstralSteed,tickBroomFlight} from './broom-mount.mjs';
-import {tickWingFlight} from './wing-flight.mjs';
+import {hasFlightWings,tickWingFlight} from './wing-flight.mjs';
 import {interactSurfaceTemple,surfaceTemplePrompt,tickSurfaceTemple} from './rainwheel-temple.mjs';
 import {rainwheelBlocked,rainwheelHeight} from './rainwheel-site.mjs';
 import {templeRoomStep,tickGhosts} from './temple.mjs';
@@ -398,7 +402,7 @@ export function tryBoardTrain(g,p,cs=null,previous=null){
   if(service!==t.railService)return withRailService(t,service,()=>tryBoardTrain(g,p,trainCarsForService(t,service),previous));
  }
  cs??=trainCarsForService(t);
- if(!boardingAllowed(t,p))return false;
+ if(mushroomActive(p)||!boardingAllowed(t,p))return false;
  const height=p.jumpHeight+(p.trainGround||0);
  for(const car of cs){
   const q=trainLocal(car,p),sideDistance=Math.abs(q.y),edge=car.width/2;
@@ -716,6 +720,24 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
      tryFollowHomesteadBoard(g,p,{pressed:input.portal&&!old.portal,jumped:jump})){
    p.moving=false;p.walking=false;p.charge=0;return;
   }
+  if(p.peakFlight&&(d.activeRoom||p.room||p.trainRide||p.pirateRide||p.hp<=0))delete p.peakFlight;
+  if(p.peakFlight&&(!input.jump||(!hasFlightWings(p)&&!p.broomMount))){
+   // Cliff faces have no standing surface. Glide down to the nearest safe
+   // shelf on release, preserving the actual height at the point of release.
+   const flight=p.peakFlight;
+   delete p.peakFlight;
+   if(mountainTerrainBlocked(d,p.x,p.y,10)){
+    let best=Infinity,landing=flight.safe;
+    for(let r=12;r<=840&&r<best;r+=12)for(let j=0;j<32;j++){
+     const a=j*Math.PI/16,x=p.x+r*Math.cos(a),y=p.y+r*Math.sin(a);
+     if(mountainTerrainBlocked(d,x,y,12)||mountainHeight(d,x,y)>flight.altitude)continue;
+     if(!mountainLand(x,y)&&railwaySurface(d,x,y)!=='water')continue;
+     best=r;landing=[x,y];break;
+    }
+    beginMountainDescent(d,p,{id:'nearby-trail-drop',landing,duration:Math.max(.55,Math.hypot(p.x-landing[0],p.y-landing[1])/240),walked:true,water:!mountainLand(...landing)});
+    p.mountainDescent.z=(p.trainGround||0)+(p.jumpHeight||0);p.wingHover=false;
+   }
+  }
   if(p.mountainDescent&&advanceMountainDescent(g,p,dt)){
    if(!p.mountainDescent){
     updateTrainWater(t,p);
@@ -771,7 +793,7 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
      beginCastleAtriumDrop(g,p,mx,my,jump))return;
   if(jump&&!p.trainRide&&!p.pirateRide&&!p.vehicleId&&!p.room&&!p.broomMount&&!p.wingHover){
    const ledge=mountainDescentLaunch(d,p,mx,my);
-   if(ledge&&startJump(p)){
+   if(ledge&&!hasFlightWings(p)&&startJump(p)){
     beginMountainDescent(d,p,ledge);advanceMountainDescent(g,p,dt);p.trainVisualLift=p.trainGround;
     return;
    }
@@ -780,7 +802,7 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
   const pick=input.loot&&!old.loot,onRedwood=redwoodCanopyActive(t,p);
   const picked=!onRedwood&&(pick?collectNearbyWorldLoot(g,p):use&&!campLogPrompt(g,p)&&!atSleepTent(g,p)&&!nearbyCampsite(g,p)&&!hollowCampPrompt(g,p)&&!beachPrompt(g,p)&&!nearbyAlleyTreat(g,p)&&!nearbyStationTreat(t,p)&&collectNearbyWorldLoot(g,p,true));
   if(input.controlCycle&&!old.controlCycle&&!p.trainRide)cycleFollowerControl(g,p);const controlled=controlledFollower(g,p);
-  updateAimFacing(p,input);p.bowAiming=!!(input.block&&hasAimWeapon(p)&&!p.swimming&&!r?.seat&&!r?.driving);p.holdingPosition=!!input.holdPosition;updateBowAimBlend(p,input,dt);p.blocking=!!input.block&&!hasAimWeapon(p)&&itemKind(p.equipment?.hand2)==='shield';
+  updateAimFacing(p,input);p.bowAiming=!!(input.block&&hasAimWeapon(p)&&!p.swimming&&!r?.seat&&!r?.driving);p.holdingPosition=!!input.holdPosition;updateBowAimBlend(p,input,dt);p.blocking=!!input.block&&!hasAimWeapon(p)&&!!equippedShield(p);
   if(input.bait&&!old.bait&&d.wildLands&&!d.activeRoom&&!r&&!p.pirateRide&&!controlled&&!p.room)g.throwBait(p);
   tryStrikeNorthernSquid(g,p,input,old);
   if(!r?.seat&&!r?.driving){g.tickWeaponInput?.(p,input,old,dt);if(input.potion&&!old.potion)g.usePotion?.(p);if(input.summon&&!old.summon)g.raiseSkeleton?.(p);if(input.trap)g.trap?.(p);}else p.charge=0;
@@ -815,7 +837,17 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
     }
    }
    if(!input.jump)releaseJump(p);p.jumpHeld=!!input.jump;
-   if(p.pirateRide||!tickBroomFlight(g,p,dt,broomTrainHover(p,cs,input.jump))&&(astralSteed||!tickWingFlight(g,p,input,dt,0)))tickJump(p,dt,g);
+   if(input.jump&&d.wildLands&&!d.activeRoom&&!p.trainRide&&!p.pirateRide&&!astralSteed&&(hasFlightWings(p)||p.broomMount)){
+    const z=mountainHeight(d,p.x,p.y);
+    if(z>=159){
+     p.peakFlight??={altitude:0};
+     p.peakFlight.altitude=Math.max(p.peakFlight.altitude,z+42);
+     p.peakFlight.safe=[p.x,p.y];
+     p.trainGround=z;
+    }
+   }
+   const hover=Math.max(broomTrainHover(p,cs,input.jump),(p.peakFlight?.altitude||0)-(p.trainGround||0));
+   if(p.pirateRide||!tickBroomFlight(g,p,dt,hover)&&(astralSteed||!tickWingFlight(g,p,input,dt,0)))tickJump(p,dt,g);
   }
   if(moveScale>0&&!p.dashTime&&!p.dashRecovery){const stride=jumpMotion(p,mx,my,moveScale,dt);if(stride){mx=stride.dx/(moveScale*dt);my=stride.dy/(moveScale*dt);}}
   const aboardShip=!!p.pirateRide;
@@ -953,6 +985,7 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
  if(primary&&onCourt(t))advanceResidents(g,(x,y)=>trainWorldBlocked(g,x,y,7));
  const d=t.design;
  tickHovercars(g,dt);
+ tickMini(g,dt,primary);
  tickHolidayRoom(g,dt);
  const atriumDropping=tickCastleAtriumDrop(g);
  if(movingStairsMap(d.activeRoom))tickMovingStairs(g,dt,hunterPets(g));
@@ -1013,6 +1046,7 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
    else delete pet.trainVisualLift;
   });
  tickStationOwls(g,dt,followTraversal);
+ if(d.activeRoom===COVE)tickCove(g);
  if(d.activeRoom===DEN)tickDen(g,dt);
  if(d.activeRoom===HOLLOW_ROOM)tickHollowStalactites(g,dt);
  for(const p of g.players)tickEnergyMotionTail(g,p,dt);
@@ -1109,7 +1143,7 @@ export function updateTrainWater(t,p,previous=p){
   p.trainDeck=false;p.underBridge=false;p.trainGround=0;p.swimming=false;p.diveDepth=0;
   return;
  }
- if(t.design.activeRoom==='diagon'){
+ if(t.design.activeRoom===COVE||t.design.activeRoom==='diagon'){
   p.trainDeck=false;p.underBridge=false;p.trainGround=0;
   p.swimming=p.hp>0&&!(p.jumpHeight>0)&&!p.broomMount&&!p.wingHover&&!p.vehicleId&&railwayWater(t.design,p.x,p.y);
   if(!p.swimming)p.diveDepth=0;
@@ -1126,7 +1160,7 @@ export function updateTrainWater(t,p,previous=p){
  p.trainDeck=bridge&&(!!oldDeck||fromBank&&!airborne||clearsDeck);
  p.trainGround=water?(p.trainDeck?deckHeight:0):Math.max(d.wildLands?mountainHeight(d,p.x,p.y):0,stationFloor,footbridge,q.distance<d.gauge/2+17&&railSupport?railElevation(d,q):0);
  // Move the airborne reference plane with the deck while preserving screen height.
- if(airborne&&oldGround!==p.trainGround&&(p.trainDeck||oldDeck||stationFloor>0||
+ if(airborne&&oldGround!==p.trainGround&&(p.peakFlight||p.trainDeck||oldDeck||stationFloor>0||
    stationHardscapeHeightAt(d,previous.x,previous.y)>0||rainwheelHeight(d,previous.x,previous.y)>0))p.jumpHeight=Math.max(.01,p.jumpHeight+oldGround-p.trainGround);
  p.underBridge=bridge&&!p.trainDeck;
  p.swimming=surface==='water'&&!p.trainDeck&&!airborne&&!reindeerFrostAt(t,p.x,p.y);
@@ -1138,6 +1172,8 @@ export function trainWorldBlocked(g,x,y,radius=7,flying=false,ignoreWater=false,
   const d=g.trainTest.design;
   return truckBlocks(g.trainTest,x,y,radius,from)||standBlocked(g,x,y,radius)||courtBlocked(x,y,radius,g.house?.vehicles,from,g.trainTest.finalGame,height)||structureBlocked(g,x,y,radius,false,0,height,projectile,from,flying,wildHomestead(d));
  }
+ if(!projectile&&mushroomActive(from)&&!g.trainTest.design.activeRoom&&
+    horseSheltered(g,x,y)&&!horseSheltered(g,from.x,from.y))return true;
  if(from&&isAstralSteed(from)&&g.trainTest.design.wildLands&&!g.trainTest.design.activeRoom&&horseSheltered(g,x,y))return true;
  if(g.trainTest.finalGame&&from&&g.players.includes(from)&&wardBlocks(g.trainTest,x,y,radius))return true;
  if(inDiagonArena(g))return diagonArenaBlocked(x,y,radius);
@@ -1145,9 +1181,10 @@ export function trainWorldBlocked(g,x,y,radius=7,flying=false,ignoreWater=false,
  const t=g.trainTest,d=t.design,story=castleStory(d.activeRoom);
  if(d.activeRoom===COTTAGE)return cottageBlocked(x,y,radius);
  if(d.activeRoom===VAULTS)return vaultBlocked(x,y,radius);
+ if(d.activeRoom===COVE)return coveBlocked(x,y,radius)||(!ignoreWater&&!flying&&!projectile&&pool(x,y)<1);
  if(d.activeRoom===DEN)return denBlocked(x,y,radius);
  if(scoobyCase(d.activeRoom))return scoobyCaseBlocked(d.activeRoom,x,y,radius);
- if(holidayRoom(d.activeRoom))return holidayWorldBlocked(d.activeRoom,x,y,radius);
+ if(holidayRoom(d.activeRoom))return holidayWorldBlocked(d.activeRoom,x,y,radius,projectile?null:from);
  if(isLighthouseRoom(d))return blockedLighthouseInterior(x,y,radius);
  if(trialRoom(d.activeRoom))return trialBlocked(t,x,y,radius);
  if(d.activeRoom===TWILIGHT_PYRAMID_ROOM)return voidPyramidChamberBlocked(x,y,radius);
@@ -1193,6 +1230,9 @@ export function trainWorldBlocked(g,x,y,radius=7,flying=false,ignoreWater=false,
   if(collisionCars(t).some(c=>blocksCarExterior(c,trainLocal(c,{x,y}),radius,elevation,airborne)))return true;
  }
  if(projectile)for(const c of collisionCars(t)){const q=trainLocal(c,{x,y});if(Math.abs(q.x)>c.length/2+radius||Math.abs(q.y)>c.width/2+radius)continue;if(Math.abs(q.y)>c.width/2-5-radius&&!trainSideDoorway(c,q.x)||Math.abs(q.x)>c.length/2-5-radius&&Math.abs(q.y)>12)return true;if(c.kind==='engine'&&q.x>-c.length*.07&&Math.abs(q.y)<c.width/2-16)return true;for(const item of trainInterior(d,c)){const o=item.kind==='door'?trainDoorGeometry(item,t.doors[c.id+':'+item.id]??item.open):item;if(!['wall','door','console','firebox','table'].includes(o.kind))continue;if(Math.abs(q.x-o.x)<o.w/2+radius&&Math.abs(q.y-o.y)<o.h/2+radius)return true;}}
+ if(!projectile&&from?.peakFlight&&!d.activeRoom&&(from.wingHover||from.broomMount)&&
+    (from.trainGround||0)+height>=mountainHeight(d,x,y)&&
+    (mountainTerrainBlocked(d,x,y,radius)||mountainHeight(d,from.x,from.y)>0||mountainHeight(d,x,y)>0))return false;
  const descent=from?.mountainDescent&&mountainDescentCorridor(d,from,x,y);
  if(d.wildLands&&from&&!projectile&&!descent&&Math.abs(mountainHeight(d,from.x,from.y)-mountainHeight(d,x,y))>18)return true;
  if(flying)return d.wildLands&&!d.activeRoom&&!descent&&(mountainTerrainBlocked(d,x,y,radius)||coastalSiteBlocked(x,y,radius,true));

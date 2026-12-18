@@ -1,3 +1,4 @@
+import {equippedShield} from './items.mjs';
 import {ARENA_ARRIVAL,ARENA_BAR,ARENA_BAR_SERVICE,ARENA_ENTRANCES,ARENA_STAIRS,DIAGON_ARENA_ROOM,arenaCanFight,arenaFighter,arenaPlayerSource,inDiagonArena} from './diagon-arena-layout.mjs';
 import {ARENA_DRINK_ITEMS,CHAMPION_DRINK,championUnlocked,recordChampionKnockout} from './arena-drink-state.mjs';
 import {arenaGuestActors} from './diagon-arena-guests.mjs';
@@ -226,7 +227,7 @@ export function tickDiagonArena(g,dt,inputs){
   updateAimFacing(p,input);
   p.bowAiming=!!(fighter&&input.block&&hasAimWeapon(p));
   p.holdingPosition=!!(fighter&&input.holdPosition);
-  p.blocking=!!(fighter&&input.block&&!hasAimWeapon(p)&&itemKind(p.equipment?.hand2)==='shield');
+  p.blocking=!!(fighter&&input.block&&!hasAimWeapon(p)&&!!equippedShield(p));
   updateBowAimBlend(p,fighter?input:{},dt);
   if(fighter){
    g.tickWeaponInput?.(p,input,previous,dt);

@@ -246,6 +246,33 @@ test('old lane shoulders are solid and the narrower streets recover saved explor
  assert.equal(alleyBlocked(g,9093,5140),false);
 });
 
+test('WL-262 and WL-265 remove isolated walker pockets and recover stranded explorers',()=>{
+ const {g,p}=setup();enter(g,p);
+ for(const [id,x0,y0,x1,y1,x,y] of [['quidditch',8408,4546,8431,4714,8420,4620],['floreans',7616,5434,7646,5460,7630,5448]]){
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)
+   assert.ok(alleyBlocked(g,x,y,7),`isolated floor at ${x},${y}`);
+  const shop=ALLEY_SHOPS.find(s=>s.id===id);
+  for(let d=0;d<=130;d++)assert.equal(alleyBlocked(g,shop.x+(shop.x<8000?d:-d),shop.y+12,7),false,id);
+  Object.assign(p,{x,y});
+  g.update(.016,{});
+  assert.equal(alleyBlocked(g,p.x,p.y,7),false);
+  // Recovery must connect to the entrance, not just land on another clear tile.
+  const queue=[[p.x,p.y]],seen=new Set();
+  const entrance=shopApproach(shop);
+  let reached=false;
+  for(const [u,v] of queue){
+   if(Math.hypot(u-entrance.x,v-entrance.y)<4){reached=true;break;}
+   for(const [dx,dy] of [[2,0],[-2,0],[0,2],[0,-2]]){
+    const a=u+dx,b=v+dy,key=a+','+b;
+    if(seen.has(key)||Math.abs(a-shop.x)>135||Math.abs(b-shop.y)>82)continue;
+    seen.add(key);
+    if(!alleyBlocked(g,a,b,7))queue.push([a,b]);
+   }
+  }
+  assert.ok(reached,id+' recovered walker can leave');
+ }
+});
+
 test('legacy explorers standing in a dark service yard are moved to the nearest open route',()=>{
  const {g,p}=setup();enter(g,p);
  const oldPosition={x:8450,y:5390};

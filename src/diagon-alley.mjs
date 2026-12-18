@@ -1,3 +1,4 @@
+import {mushroomActive} from './strange-mushroom.mjs';
 import {ITEMS,itemKind,give,take} from './items.mjs';
 import {inTwilightReality} from './twilight-reality.mjs';
 import {railwayStations,syncStationAssets} from './railway-station.mjs';
@@ -117,6 +118,8 @@ export const ALLEY_CLOSED_FRONTAGES=[
 
 export function alleyShopGround(shop){
  if(shop.frontEntrance)return {x:shop.x-133,y:shop.y-85,w:266,h:204};
+ // Quality Quidditch faces west. The east wall backs directly onto a closed yard.
+ if(shop.id==='quidditch')return {x:shop.x-150,y:shop.y-91,w:150+OLLIVANDERS_LAYOUT.halfWidth,h:182};
  return {x:shop.x-150,y:shop.y-91,w:300,h:182};
 }
 export const ALLEY_PATHS=[DIAGON_STREET,OLLIVANDERS_PASSAGE,...NOCTURNE_STREETS,...MAGE_GARDEN_AREAS,...ALLEY_SHOPS.map(alleyShopGround)];
@@ -317,6 +320,7 @@ export function alleyBlocked(g,x,y,r=7,from=null,height=0){if(!inDiagon(g)){
  if(alleyStreetPropBlocked(x,y,r))return true;
  if(y>5590&&diagonEntryBlocked(x,y,r))return true;
  if(nocturneGraveBlocked(g,x,y,r))return true;
+ if(mushroomActive(from)&&ALLEY_SHOPS.some(shop=>shopCutawayOpen(shop,[{x,y}])&&!shopCutawayOpen(shop,[from])))return true;
  if(wrongTurnDoorBlocked(g,x,y,r))return true;
  if(hearthBlocks(ALLEY_SHOP_HEARTH,x,y,r))return true;
  // Shop floors connect to the street through wide open fronts. Back, sides,

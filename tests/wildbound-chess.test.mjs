@@ -119,3 +119,229 @@ test('threatened pieces use legal captures for either color, including pins and 
   const pinnedEnPassant = chessPosition('k3r3/8/8/3pP3/8/8/8/4K3 w - d6 0 1');
   assert.ok(!chessThreatenedSquares(pinnedEnPassant,'b').has(chessIndex('d5')));
 });
+
+test('straight view narrows at the far side and retains accurate pointer targets',()=>{
+ const view=chessView(-CHESS_VIEW_STEP);
+ const width=y=>view.point(8,y)[0]-view.point(0,y)[0];
+ assert.ok(width(0)<width(8) && width(0)>.8*width(8));
+ for(const x of [.01,3.95,7.99]) for(const y of [.01,4.95,7.99]){
+  const [u,v]=view.cell(...view.point(x,y));
+  assert.ok(Math.abs(u-x)<1e-8 && Math.abs(v-y)<1e-8);
+ }
+});
+
+test('wizard capture strikes, defeats and occupies, including en passant',async()=>{
+ const {wizardFrame,chessTiming}=await import('../src/wildbound-chess-armies.mjs');
+ for(const target of [[42,26],[42,52]]){
+  const motion=chessTiming({from:36,to:27,piece:'P',capture:'p',takeAt:target[1]===52?35:undefined},true);
+  const at=ms=>wizardFrame([0,52],[42,26],target,ms,motion);
+  assert.equal(at(0).actor.x,0);
+  assert.ok(at(motion.hit).victim.flash && at(motion.hit).actor.strike>.9);
+  assert.equal(at(motion.hit).actor.y,target[1]);
+  assert.equal(at(motion.hit+100).victim.clip,'hurt');
+  assert.equal(at(motion.hit+510).victim.clip,'death');
+  assert.equal(at(motion.occupy).victim,null);
+  const end=at(motion.duration).actor;
+  assert.deepEqual([end.x,end.y],[42,26]);
+ }
+});
+
+test('both armies use native joint tracks for travel, attacks and death',async()=>{
+ const {soldierPose}=await import('../src/wildbound-chess-armies.mjs');
+ const clips=new Set();
+ for(const piece of 'PNBRQKpnbrqk'){
+  const team={undead:piece===piece.toLowerCase()};
+  const sample=(clip,phase,direction=6)=>soldierPose({piece,clip,phase,direction},team);
+  const {points,clip}=sample('attack',.5);
+  clips.add(clip);
+  assert.notDeepEqual(points.handR,sample('attack',0).points.handR);
+  assert.ok(sample('death',1).points.head.y>points.head.y+15);
+  for(let d=0;d<8;d++){
+   const a=sample('walk',0,d).points,b=sample('walk',.25,d).points;
+   assert.notDeepEqual(a.kneeL,b.kneeL);
+   assert.deepEqual(a.footR,sample('walk',1,d).points.footR);
+  }
+ }
+ assert.deepEqual(clips,new Set(['punch_right','slash','swipe_big','cast','scythe_reap']));
+});
+
+test('check indicators include every checking piece and stop at blockers',async()=>{
+ const {chessCheckers}=await import('../src/wildbound-chess.mjs');
+ for(const [fen,names] of [
+  ['4r2k/8/8/8/1b6/8/8/4K3 w - - 0 1',['e8','b4']],
+  ['4r2k/8/8/8/1b6/2P5/4P3/4K3 w - - 0 1',[]],
+  ['7k/8/8/8/8/5n2/3p4/4K3 w - - 0 1',['f3','d2']],
+  ['4k3/3P4/8/8/8/8/8/K7 b - - 0 1',['d7']]
+ ]){
+  const pos=chessPosition(fen);
+  assert.deepEqual(chessCheckers(pos),new Set(names.map(chessIndex)));
+  assert.equal(chessInCheck(pos),!!names.length);
+ }
+});
+
+test('bishops cast in place until the defender falls, then walk to the target',async()=>{
+ const {wizardFrame,chessTiming,soldierPose}=await import('../src/wildbound-chess-armies.mjs');
+ for(const target of [[0,26],[291,0],[-84,-52]]){
+  const m=chessTiming({from:34,to:13,piece:'B',capture:'p'},true);
+  const at=ms=>wizardFrame([0,0],target,target,ms,m);
+  assert.ok(at(400).actor.spell.flight>0);
+  for(const ms of [0,300,400,m.hit,m.hit+820,m.occupy-1]){
+   const {actor}=at(ms);
+   assert.deepEqual([actor.x,actor.y],[0,0]);
+   for(const undead of [false,true])assert.equal(soldierPose({...actor,piece:'b'},{undead}).tool,'wand');
+  }
+  assert.equal(at(m.occupy).victim,null);
+  assert.equal(at(m.occupy).actor.clip,'walk');
+  assert.deepEqual([at(m.duration).actor.x,at(m.duration).actor.y],target);
+ }
+});
+
+test('rooks charge during attacks but walk around the king when castling',async()=>{
+ const {wizardFrame,chessTiming}=await import('../src/wildbound-chess-armies.mjs');
+ for(const x of [-84,84]){
+  const m=chessTiming({from:56,to:24,piece:'R',capture:'p'},true);
+  const at=ms=>wizardFrame([0,0],[x,0],[x,0],ms,m);
+  assert.ok(at(m.hit-80).actor.charge && at(m.hit).victim.flash);
+  assert.equal(at(m.duration).actor.x,x);
+  const castle=wizardFrame([0,0],[x,0],[x,0],650,{duration:1300},true);
+  assert.equal(castle.actor.clip,'walk');
+  assert.ok(Math.abs(castle.actor.y)>5);
+ }
+});
+
+test('walk duration scales with board distance and classic moves stay short',async()=>{
+ const {wizardFrame,chessTiming}=await import('../src/wildbound-chess-armies.mjs');
+ for(const piece of 'PNBRQKpnbrqk'){
+  const move={piece,from:0,to:7};
+  const timing=chessTiming(move,true);
+  assert.equal(timing.duration,7*chessTiming({...move,to:1},true).duration);
+  assert.equal(wizardFrame([0,0],[210,0],[210,0],1500,timing).actor.clip,'walk');
+  assert.equal(chessTiming({...move,capture:'P'},false).duration,225);
+ }
+});
+
+test('only adjacent allies of the victim react, including en passant and board edges',async()=>{
+ const {captureWitnesses}=await import('../src/wildbound-chess-armies.mjs');
+ const board=Array(64).fill(null);
+ board[7]='p';board[8]='R';board[9]='p';board[16]='p';board[17]='Q';board[18]='p';
+ assert.deepEqual(captureWitnesses(board,{to:8,capture:'p'}),[9,16]);
+ assert.deepEqual(captureWitnesses(board,{to:0,takeAt:8,capture:'p'}),[9,16]);
+ assert.deepEqual(captureWitnesses(board,{to:8}),[]);
+});
+
+test('pawn speeches roll once at 10 percent on qualifying moves only',async()=>{
+ const {pawnSpeech}=await import('../src/wildbound-chess-armies.mjs');
+ for(const [piece,from,to,capture,line] of [
+  ['P',52,36,null,'Charge!'],['p',12,28,null,'Charge!'],
+  ['P',36,27,'p','tap my nose 1, 2, 3 Capture diagonally!'],
+  ['p',35,44,'P','tap my nose 1, 2, 3 Capture diagonally!']
+ ]){
+   const move={piece,from,to,capture};
+   let rolls=0;
+   assert.equal(pawnSpeech(move,()=>{rolls++;return .0999}),line);
+   assert.equal(rolls,1);
+   assert.equal(pawnSpeech(move,()=>.1),null);
+ }
+ for(const [piece,from,to] of [['P',52,44],['p',20,36],['R',52,36]])
+   assert.equal(pawnSpeech({piece,from,to},()=>assert.fail('unexpected roll')),null);
+});
+
+test('the two armies face the opposing rank at every stop',async()=>{
+ const {armyDirection}=await import('../src/wildbound-chess-armies.mjs');
+ for(let i=0;i<8;i++){
+  const view=chessView(i*Math.PI/4);
+  assert.equal(armyDirection(view,'w'),(5+i)%8);
+  assert.equal(armyDirection(view,'b'),(1+i)%8);
+ }
+});
+
+test('seats follow history and cheers continue for every winner',async()=>{
+ const {chessSpectators,crowdEvent,crowdEmote,witnessReactions}=await import('../src/wildbound-chess-crowd.mjs');
+ const game=new WildboundChess();
+ for(const pair of ['b2b4','a7a5','b4a5','b7b6','a5b6','c7b6'])move(game,pair.slice(0,2),pair.slice(2));
+ assert.equal(chessSpectators(game).w.length,1);
+ assert.equal(chessSpectators(game).b.length,2);
+ const cheers=new Set(),groans=new Set(),faces=new Set();
+ let silent=0;
+ for(let i=0;i<1000;i++){
+   const e=crowdEvent(game,{wizard:true,started:0,hit:300,occupy:1380},()=>i/1000);
+   const nearby=witnessReactions([8,9,10,11],e.seed);
+   assert.deepEqual(nearby,witnessReactions([8,9,10,11],e.seed));
+   assert.ok(nearby.length<=2);
+   for(const {roll} of nearby)faces.add((roll>>>3)%9);
+   const cheer=crowdEmote('b',0,800,e,null);
+   const boo=crowdEmote('w',0,800,e,null);
+   const arrival=crowdEmote('w',0,2900,e,null,true);
+   if(!nearby.length&&!cheer&&!boo&&!arrival)silent++;
+   if(i>=600)assert.ok(!nearby.length&&!cheer&&!boo&&!arrival);
+   if(cheer){assert.ok(!cheer.boo);cheers.add(cheer.icon);}
+   if(boo){assert.ok(boo.boo);groans.add(boo.icon);}
+   assert.equal(e.arrival,1380);
+ }
+ assert.ok(silent>=400&&silent<800);
+ assert.deepEqual([cheers.size,groans.size,faces.size],[9,7,9]);
+ game.undo();
+ assert.equal(chessSpectators(game).w.length,0);
+ game.redo();
+ assert.equal(chessSpectators(game).w.length,1);
+ for(const pair of ['f2f3','e7e5','g2g4','d8h4'])move(game,pair.slice(0,2),pair.slice(2));
+ assert.equal(game.status.winner,'b');
+ const check=crowdEvent(game,{wizard:true,started:0,duration:900},()=>.2);
+ assert.ok(Array.from({length:15},(_,i)=>crowdEmote('b',i,1400,check,null)).some(Boolean));
+ assert.equal(crowdEmote('w',0,1300,check,null),null);
+ for(let i=0;i<64;i++){
+  const icons=new Set();
+  for(let ms=60000;ms<160000;ms+=500){
+   const emote=crowdEmote('b',i,ms,null,'b');
+   if(emote)icons.add(emote.icon);
+   assert.equal(crowdEmote('w',i,ms,null,'b'),null);
+  }
+  assert.ok(icons.size>=3);
+ }
+ assert.deepEqual(chessSpectators(new WildboundChess()),{w:[],b:[]});
+});
+
+test('captured armies walk offstage on opposite sides through turns without changing board coordinates',async()=>{
+ const {railPose}=await import('../src/wildbound-chess-crowd.mjs');
+ const {chessView}=await import('../src/wildbound-chess-view.mjs');
+ for(const side of ['w','b'])for(let i=0;i<15;i++){
+  const sample=(angle,time)=>{
+   const view=chessView(angle),{x,y}=railPose(view,side,i,time,Infinity);
+   const [file,row]=view.cell(x,y-7);
+   assert.ok(x>0 && x<392 && y>28 && y<270);
+   assert.ok(side==='w'?file< -1&&file> -2.2:file>9&&file<10.2);
+   assert.ok(row>-.48&&row<8.48);
+   return row;
+  };
+  const path=Array.from({length:20},(_,t)=>sample(0,t*380));
+  assert.ok(Math.max(...path)-Math.min(...path)>.6);
+  for(let step=0;step<32;step++)for(const [t,row] of path.entries()){
+   assert.ok(Math.abs(sample(step*Math.PI/16,t*380)-row)<1e-6);
+  }
+ }
+});
+
+test('Wizard Chess accepts wands carried by the player and excludes storage',async()=>{
+ const {canPlayWizardChess}=await import('../src/wildbound-chess-ui.mjs');
+ const pumpkin={type:'album_godmother_relic',qty:1};
+ const bag={type:'relic_bag',contents:[pumpkin]};
+ for(const item of [pumpkin,'wand',{type:'ice_wand'},'alley_ashwood_wand']){
+  for(const hand of ['hand1','hand2'])assert.ok(canPlayWizardChess({equipment:{[hand]:item}}));
+  assert.ok(canPlayWizardChess({inventory:[null,item]}));
+  assert.equal(canPlayWizardChess({storage:[item]}),false);
+ }
+ assert.ok(canPlayWizardChess({inventory:[bag]}));
+ assert.equal(canPlayWizardChess({inventory:[{type:'wand',qty:0},'staff'],storage:[bag]}),false);
+});
+
+test('regular and wizard chess keep constant camera scale throughout a turn',()=>{
+  for(let step=0;step<128;step++){
+    const view=chessView(step*Math.PI/64);
+    const [cx,cy]=view.point(4,4);
+    const [x,y]=view.point(7,6);
+    const down=(y-cy)/13,across=(x-cx)/21/(1+.008*down);
+    assert.ok(Math.abs(Math.hypot(across,down)-Math.sqrt(26))<1e-8);
+    const [left,top]=view.point(-.48,-.48);
+    assert.ok(left>=0&&left<CHESS_CANVAS_WIDTH&&top>=0&&top+10<CHESS_CANVAS_HEIGHT);
+  }
+});

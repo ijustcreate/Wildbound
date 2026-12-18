@@ -159,7 +159,9 @@ async function verify(){
  lobby.open(roller,'environment');
  let selector=lobby.nodes.get(roller.id);
  const modes=[...selector.querySelectorAll('.expedition-modes .expedition-mode')];
- const [final]=modes;
+ const [final,,wildsButton]=modes;
+ wildsButton.click();
+ check(wildsButton.disabled&&wildsButton.textContent.includes('Win Wildbound first')&&final.getAttribute('aria-pressed')==='true','Fresh characters cannot select The Wilds');
  const crest=final?.querySelector('canvas.expedition-crest');
  const pawnPixel=crest?.getContext('2d').getImageData(15,7,1,1).data;
  check(modes.map(button=>button.querySelector('strong').textContent).join(', ')==='Wildbound, Classic, The Wilds'&&modes.slice(1).every(button=>button.getBoundingClientRect().top>final.getBoundingClientRect().top)&&pawnPixel?.[3]===255,'Wildbound opens at the top of the three-mode list with the Homestead board crest');
@@ -180,6 +182,7 @@ async function verify(){
  confirmParty();
  check(launches.at(-1)==='classic','Lobby board dispatches Classic after the countdown');
  resetLobby();
+ roller.wildboundWon=friend.wildboundWon=true;
  for(const [id,current,kind,confirm,back,direction] of [['Xbox Wireless Controller','classic','wilds',0,1,13],['Nintendo Switch Pro Controller','wilds','final',1,0,12]]){
    lobby.open(roller,'environment');
    selector=lobby.nodes.get(roller.id);

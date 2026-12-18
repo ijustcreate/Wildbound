@@ -9,7 +9,19 @@ import {snapshot} from '../src/rooms.mjs';
 import {tickSpellHealing} from '../src/healing-magic.mjs';
 import {appendOldWellEvent, generateWellTunnels, spawnOldWell, validWellSpawn, ensureOldWells, enterOldWell,
   interactOldWell, leaveOldWell, oldWellBlocked, wellForPlayer, wellTunnelBlocked,
-  oldWellRoomStep, tickOldWells, lootOldWellChest, wellRoomCamera} from '../src/old-well.mjs';
+  oldWellRoomStep, tickOldWells, lootOldWellChest, wellRoomCamera, wellRoomAnimator} from '../src/old-well.mjs';
+
+test('well overview and gameplay scale actors and contact shadows together',()=>{
+  const sizes=[];
+  const animator=wellRoomAnimator({
+    draw:(ctx,actor,time,size)=>sizes.push(size),
+    drawPlayerShadow:(ctx,actor,time,size)=>sizes.push(size),
+  });
+  animator.drawPlayerShadow(null,{},0,44);
+  animator.draw(null,{},0,44);
+  assert.deepEqual(sizes,[22,22]);
+  assert.equal(wellRoomAnimator(null),null);
+});
 
 const setup = (environment = 'forest', seed = 738) => {
   const g = new Game(() => .37); g.environment = environment; g.seed = seed;

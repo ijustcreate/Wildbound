@@ -1,4 +1,6 @@
-import {drawHeldExcalibur} from './excalibur-art.mjs';
+import {shieldFacing} from './shield-art.mjs';
+import {stockCoffin} from './stock-coffin.mjs';
+import {equippedSword} from './sword-art.mjs';
 import {drawOutlinedExplorer} from './explorer-outline.mjs';
 import {fittedEquipment} from './explorer-equipment.mjs';
 import {headLayer,clearSleeves} from './explorer-headwear.mjs';import {scarfLayer,hasRobePanels} from './explorer-kit-art.mjs';
@@ -15,7 +17,7 @@ import {addBroomRide} from './broom-clips.mjs';
 import {drawBroom,drawShoulderBroom} from './broom-art.mjs';
 import {poseShoulderBroom,shoulderBroomFor,shoulderBroomPoint} from './broom-shoulder-pose.mjs';
 import {drawCursedAxe,cursedAxeRest} from './cursed-axe-art.mjs';
-import {drawFancyRapier,drawPirateHook,drawWillyEyepatch} from './pirate-captain-gear.mjs';
+import {drawPirateHook,drawWillyEyepatch} from './pirate-captain-gear.mjs';
 import {drawHeldGlaive} from './glaive-art.mjs';
 import {drawPatronService,poseTavernPatron} from './three-broomsticks-patrons.mjs';
 import {drawConductorCap,drawConductorDetails,drawConductorMoustache} from './train-conductor-art.mjs';
@@ -26,7 +28,7 @@ import {withHeadwearFit,fittedHeadwearPoint} from './live-edit-headwear.mjs';
 import {drawStudentScarf,drawHarryFace,drawHogwartsHem} from './train-students-art.mjs';
 import {drawScarfTails} from './school-scarves.mjs';
 import {swordBladeTime,paintSwordRibbon,swordLoadout,swordCharging,paintSwordChargeSpark} from './sword-feel.mjs';
-import {drawEnergyBlade,drawEnergySwing} from './energy-blade-art.mjs';
+import {drawEnergySwing} from './energy-blade-art.mjs';
 import {applySwordChargePose,swordChargeBladeVector} from './sword-charge-pose.mjs';
 import {addReaperClips} from './reaper-clips.mjs';
 import {addSantaLaugh} from './christmas-clips.mjs';
@@ -91,7 +93,7 @@ import {drawZombieSkull,drawZombieFace,drawZombieClaws,drawZombieRags} from './z
 import {drawHeroTorso,withPixelRotation,unrotateFace} from './hero-art.mjs';
 import { gearPalette, fittedGear, fittedShield, withBootPose } from './gear-art.mjs';
 import { drawTrialMeleeBlade, drawTrialBoomerang } from './hand-gear-melee-art.mjs';
-import { drawRefinedBow, drawRefinedRifle, drawRefinedShield, drawRefinedStaff, drawRefinedWand } from './hand-gear-ranged-art.mjs';
+import { drawRefinedBow, drawRefinedRifle, drawRefinedStaff, drawRefinedWand } from './hand-gear-ranged-art.mjs';
 import {paintDarkLordWand} from './dark-lord-wand-art.mjs';
 import {drawRedwoodStaff} from './redwood-items.mjs';
 import { paintLayers, capturingLayers } from "./render-order.mjs";
@@ -884,7 +886,9 @@ export function playerPose(actor,time,model=playerMotion){
  const pose=basePlayerPose(actor,time,model);
  const action=playerAction(actor);
  const explorer=actor.device!=null||actor.profileId||actor.stockExplorerPreview||actor.kind==null;
- if(!model.explorerTurnaround&&explorer&&!actor.greyhavenStaffDuel&&usesSharedHumanoidBase(model)&&['idle','walk','run'].includes(action)&&
+ // A held sword uses the idle clip underneath its solved combat pose.
+ // Applying relaxed arm stretch here would shorten the grip on release.
+ if(!swordCharging(actor)&&!model.explorerTurnaround&&explorer&&!actor.greyhavenStaffDuel&&usesSharedHumanoidBase(model)&&['idle','walk','run'].includes(action)&&
     !playerLayers(actor,time,model).length&&!actor.lobbyController&&!actor.tavernPatron&&
     !actor.tradeGesture&&!actor.shoulderBroom&&!actor.greyhavenCostume&&
     !actor.easterCostume&&itemKind(actor.equipment?.hand1)!=='bow'){
@@ -942,15 +946,52 @@ function poseEquippedIdle(pose,actor,model){
   const arms={},gear=actor.equipment;
   for(const side of ['L','R']){
     const id=gear[side==='R'?'hand1':'hand2'];
-    if(!id||model.wearables?.[id]?.[facingIndex(actor.faceX,actor.faceY)])continue;
+    const d=facingIndex(actor.faceX,actor.faceY), view=model.wearables?.[id]?.[d];
+    if(!id||view&&!stockCoffin(id,view,d))continue;
     const kind=itemKind(id);
-    const hand=kind==='shield'?[4.1,4.1,-6.1]:kind==='lantern'?[4.2,2.8,-6.6]:
+    const hand=kind==='shield'?[4.4,5.8,-4.4]:kind==='lantern'?[4.2,2.8,-6.6]:
       ['staff','scythe','torch','critter_net'].includes(kind)?[4.7,3.1,-6.8]:[3.4,3.8,-6.9];
     arms[side]={hand,elbow:[1.9,-.75,-4.1]};
   }
   fitIdleArms(pose,model,arms,actor.locomotionTransition?.weight??1);
 }
+// Shoulder-relative targets use the same two-bone solve as equipment carry.
+// Keep the guard forward while winding up, then open the blade lane at contact.
+function shieldArmTarget(action,t,charge,release){
+  const target=(x,y,z)=>({hand:[x,y,z],elbow:[2.5,1,-4.5]});
+  if(action==='block')return target(1.3,8,-2);
+  if(charge){
+    const load=Math.min(1,charge/.32);
+    return target(4.4-2*load,5.8+1.6*load,-4.4+1.75*load);
+  }
+  if(action==='walk'||action==='run'){
+    const stride=Math.sin(2*Math.PI*t)*(action==='run'?1.3:1);
+    return target(4.4,5.8+stride*1.4,-4.4+stride*.55);
+  }
+  if(!SWING_ACTIONS.includes(action))return null;
+  const phase=combatPhase(action,t).t;
+  const cut=Math.sin(Math.PI*Math.max(0,Math.min(1,(phase-.14)/.68)))**2;
+  const brace=release?Math.max(0,1-phase/.32):0;
+  return target(4.4+2.2*cut-2*brace,5.8-3.6*cut+1.6*brace,-4.4-1.2*cut+1.75*brace);
+}
 function basePlayerPose(actor,time,model){
+ // Mirror the complete stock strike around its centerline. Swapping only
+ // the weapon sprite leaves the off hand following the support-arm keys.
+ const gear=actor.equipment;
+ if(model.gameplayScale&&!actor.rigOverride&&
+    (itemKind(gear?.hand1)==='shield'&&itemKind(gear?.hand2)!=='shield'||
+     !gear?.hand1&&itemKind(gear?.hand2)==='sword')&&
+    (SWING_ACTIONS.includes(playerAction(actor))||actor.blocking||swordCharging(actor))){
+   const opposite=basePlayerPose({...actor,equipment:{...gear,hand1:gear.hand2,hand2:gear.hand1}},time,model);
+   const result={};
+   for(const name of Object.keys(opposite)){
+     const partner=name.replace(/[LR]$/,side=>side==='L'?'R':'L');
+     const [x,y,z]=opposite[partner]||opposite[name];
+     result[name]=[-x,y,z];
+   }
+   return result;
+ }
+
  if(actor.id==='greyhaven-dracula'&&actor.animationAction==='interact'&&Number.isFinite(actor.animationProgress)){
   // Keep breathing through the book gesture. The stock full-body interaction
   // crosses the ankles and its first frame doesn't match the standing pose.
@@ -1009,6 +1050,14 @@ function basePlayerPose(actor,time,model){
     applyIK(model,pose);
   }
   pose=fitHeroGrip(pose,actor,model,action);
+  if(model.gameplayScale&&!actor.rigOverride&&['hand1','hand2'].some(k=>itemKind(actor.equipment?.[k])==='shield')){
+    const right=itemKind(actor.equipment.hand1)==='shield';
+    const id=actor.equipment[right?'hand1':'hand2'],d=facingIndex(actor.faceX,actor.faceY),view=model.wearables?.[id]?.[d];
+    if(!view||stockCoffin(id,view,d)){
+      const target=shieldArmTarget(action,action==='walk'||action==='run'?equipment.frame/model.clips[action].length:t,swordCharge?actor.charge:0,swordRelease);
+      if(target)fitIdleArms(pose,model,{[right?'R':'L']:target},1);
+    }
+  }
   const guardAge=time-actor.shieldContactAt;
   if(actor.blocking&&guardAge>=0&&guardAge<.19){
     const wrist=pose[itemKind(actor.equipment?.hand1)==='shield'?'handR':'handL'];
@@ -1637,7 +1686,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
         view
       ];
     return withHeadwearFit(c,anchor,slot==='head'?actor.liveHeadwearFit:null,()=>{
-      if (!visual) return paint();
+      if (!visual || stockCoffin(gear[slot],visual,view)) return paint();
       c.save();
       c.translate(anchor.x + (visual.x || 0), anchor.y + (visual.y || 0));
       c.rotate(((visual.rotation || 0) * Math.PI) / 180);
@@ -2041,12 +2090,16 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
       add(point(6).depth,()=>drawShoulderBroom(c,shoulderBroom.type,point,false),'Shoulder broom handle',['hand'+side]);
       queue.at(-1).attachmentOrder={anchors:[lowerId],behind:true};
     }
+    const heldId=gear[side==='R'?'hand1':'hand2'];
+    const heldKind=itemKind(heldId);
+    const shieldPlane=heldKind==='shield'&&model.gameplayScale?
+      shieldFacing(d,side,actor.blocking,hand,elbow):null;
     add(hand.depth + .6, () => {
         if(model.type==='zombie'&&actor.missingArm===side)return;
         const weaponId = gear[side === "R" ? "hand1" : "hand2"],
-          weapon = itemKind(weaponId),
+          weapon = ITEMS[weaponId]?.albumTool==='blade'?'sword':itemKind(weaponId),
           weaponColor = ITEMS[weaponId]?.artColor;
-        if(ITEMS[weaponId]?.albumTool){
+        if(ITEMS[weaponId]?.albumTool&&ITEMS[weaponId].albumTool!=='blade'){
           albumProp(c,hand,d,ITEMS[weaponId].albumTool,time);
           pixel(hand.x-1,hand.y-1,3,2,pal.head);
           return;
@@ -2178,7 +2231,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
               }
             }
             if(native&&model.nativeSwordRevision===1&&swordLoadout(actor)&&weapon==='sword'&&(side==='R'?(itemKind(gear.hand2)!=='sword'||equipmentPose.action!=='swipe_two'):(itemKind(gear.hand1)!=='sword'||equipmentPose.action==='swipe_two'))&&SWING_ACTIONS.includes(equipmentPose.action)&&!model.wearables?.[weaponId]?.[d]){
-              const action=equipmentPose.action,t=equipmentPose.frame/(model.clips[action].length-1),stock=combatWeaponVector(action,swordBladeTime(t,action),weapon,side),charged=Number.isFinite(actor.swordReleasePower??actor.swordPolish?.power??actor.swordDash?.power),v=projectPoint(charged?swordChargeBladeVector(actor,side,{progress:t,stock}):stock,visualDirection??d);
+              const action=equipmentPose.action,t=equipmentPose.frame/(model.clips[action].length-1),stock=combatWeaponVector(action,swordBladeTime(t,action),weapon,side),charged=Number.isFinite(actor.swordReleasePower??actor.swordPolish?.power??actor.swordDash?.power),v=charged?swordChargeBladeVector(actor,side,visualDirection??d,{progress:t,stock}):projectPoint(stock,visualDirection??d);
               tip={x:hand.x+v.x,y:hand.y+v.y};
               if(t>=.24&&t<.61){
                 const points=[];
@@ -2188,7 +2241,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
                   const [x,y,z]=pose['hand'+side];
                   const h=projectPoint([x*buildWidth,y,z],visualDirection??d);
                   const stock=combatWeaponVector(action,swordBladeTime(f,action),weapon,side);
-                  const v=projectPoint(charged?swordChargeBladeVector(actor,side,{progress:f,stock}):stock,visualDirection??d);
+                  const v=charged?swordChargeBladeVector(actor,side,visualDirection??d,{progress:f,stock}):projectPoint(stock,visualDirection??d);
                   points.push({hand:h,tip:{x:h.x+v.x,y:h.y+v.y}});
                 }
                 c.save();c.globalAlpha*=Math.min(1,(.61-t)/.12);
@@ -2199,16 +2252,11 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
               }
             }
             if(weapon==='sword'&&swordCharging(actor)&&!model.wearables?.[weaponId]?.[d]){
-              const v=projectPoint(swordChargeBladeVector(actor,side,{charging:true,stock:[side==='R'?3:-3,13,6]}),visualDirection??d);tip={x:hand.x+v.x,y:hand.y+v.y};
+              const v=swordChargeBladeVector(actor,side,visualDirection??d,{charging:true});tip={x:hand.x+v.x,y:hand.y+v.y};
             }
             const material=gearPalette(weaponId);
-            if(ITEMS[weaponId]?.energyBlade){
-              drawEnergyBlade(c,hand,tip,ITEMS[weaponId].bladeColor,actor.energyBladeActive!==false);
-            }else if(weaponId==='excalibur'){
-              drawHeldExcalibur(c,hand,tip,model.gameplayScale);
+            if(equippedSword(c,weaponId,hand,tip,side,actor.energyBladeActive!==false)){
               if(swordCharging(actor))paintSwordChargeSpark(c,hand,tip,actor.charge,time);
-            }else if(weaponId==='fancy_rapier'){
-              drawFancyRapier(c,hand,tip);
             }else if(weaponId==='cursed_axe'){
               if(!attack&&['idle','walk','run'].includes(equipmentPose.action)){
                 tip=cursedAxeRest(hand,d,side);
@@ -2312,14 +2360,8 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
             }
           }
           if (weapon === "shield") {
-            if (!drawRefinedShield(c,weaponId,{hand,direction:d,blocking:actor.blocking,dye:cosmetics.dye}))
-              fittedShield(c,weaponId,hand,d,actor.blocking,cosmetics.dye);
-            if(carry&&d===0)return;
-            // Let the fingers sit over the small grip rather than disappear
-            // behind the shield face; keep the authored hand pivot unchanged.
-            ellipse(c,hand.x,hand.y,1.45,1.6,ink);
-            ellipse(c,hand.x,hand.y-.15,1.05,1.15,pal.head);
-            pixel(hand.x-.5,hand.y-.8,1,1,skinPalette(pal.head).light);
+            const plane=shieldPlane??shieldFacing(d,side,actor.blocking,hand,elbow);
+            fittedShield(c,weaponId,plane.center,plane.view,actor.blocking,cosmetics.dye,true,plane.lean);
           }
           if(['wand','staff','sword','dagger','rifle','scythe'].includes(weapon)) {
             pixel(hand.x-1,hand.y-1,3,2,gear.gloves?gearPalette(gear.gloves,cosmetics.dye).base:pal.head);
@@ -2332,9 +2374,16 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     );
     // The grip is part of this arm. A projected hand depth can fall behind
     // its own forearm in profile poses, hiding a shield or wand in the sleeve.
-    const heldId=gear[side === 'R' ? 'hand1' : 'hand2'];
-    const heldKind=itemKind(heldId);
-    if(carry&&d===0&&heldId&&!model.wearables?.[heldId]?.[d]){
+    if(shieldPlane){
+      const anchors=[lowerId];
+      // Place the back board behind the gripping arm. A front face comes
+      // forward only when the wrist is actually on the near side of the body.
+      const behind=shieldPlane.depth<0;
+      if(!behind&&hand.depth+shieldPlane.depth*2>=p.chest.depth){
+        anchors.push('Body and pelvis',upperId,'Leg R','Leg L');
+      }
+      queue.at(-1).attachmentOrder={anchors,behind};
+    }else if(carry&&d===0&&heldId&&!model.wearables?.[heldId]?.[d]){
       queue.at(-1).attachmentOrder={anchors:[lowerId,'Body and pelvis','Leg R','Leg L'],behind:false};
     }else if(heldKind==='shield'){
       // Keep the shield attached to its forearm, then layer it against each

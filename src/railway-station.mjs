@@ -184,6 +184,7 @@ function platformLanterns(d) {
   if(!p||Math.hypot(p.x-landing.x,p.y-landing.y)<70)continue;
   const inset={x:p.x+(sample.near.x-p.x)*.07,y:p.y+(sample.near.y-p.y)*.07};
   const local=stationPoint(d,inset,true);
+  if(s.visualId==='ice'&&Math.abs(local.x-s.x)<220)continue;
   if(s.props.some(prop=>Math.hypot(prop.x-local.x,prop.y-local.y)<38))continue;
   const near=stationPoint(d,sample.near,true),dx=near.x-local.x,dy=near.y-local.y;
   // Point each platform lamp into the boarding lane, with the arm also facing the approach.
@@ -333,7 +334,12 @@ export function railwayStations(d){
    const q=stationPoint(world,p),t=Math.max(0,Math.min(1,((q.x-entry.x)*dx+(q.y-entry.y)*dy)/(len*len))),aisle=Math.hypot(q.x-entry.x-dx*t,q.y-entry.y-dy*t)<48;
    if(nearestTrainTrack(stationRoute(world),q.x,q.y).distance>d.gauge/2+65&&!aisle)break;
    if(aisle){p.x-=dy/len*24;p.y+=dx/len*24;}else p.y-=18;
- }}seatStationCargo(world,entry,land);return world;});
+ }}seatStationCargo(world,entry,land);
+ if(stop.id==='ice'){
+  const lamp=station.props.find(p=>p.kind==='lantern');
+  if(lamp)Object.assign(lamp,{x:x-191,y:y+114});
+ }
+ return world;});
  const primary=worlds.find(world=>world.station.platform==='A'),secondary=worlds.find(world=>world.station.platform==='B');
  if(primary&&secondary){
   const layout=junctionTransferLayout(primary.station,secondary.station,platformSamples(primary),platformSamples(secondary));

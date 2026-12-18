@@ -34,6 +34,7 @@ module.exports=async({window,app})=>{
  console.log('Report opened')
  await ui(`document.querySelector('.bug-evidence-actions button').click()`)
  await wait(()=>ui("!!document.querySelector('.bug-thumbnails img')"))
+ await require('./verify-feedback-evidence.cjs')(panel,wait)
  for(const [i,kind] of ['Bug','Feature request','Feedback','Task'].entries()){
    if(i)await ui("document.querySelector('.bugs-toolbar .new-bug').click()")
    await wait(()=>ui("!!document.querySelector('.bug-report-panel')"))
@@ -51,6 +52,7 @@ module.exports=async({window,app})=>{
  const data=db.read()
  assert.deepEqual(data.bugs.map(b=>b.kind),['task','feedback','feature','bug'])
  assert.match(data.bugs[3].evidence[0].dataUrl,/^data:image/)
+ assert.match(data.bugs[3].evidence[1].dataUrl,/^data:image\/gif/)
  assert(data.bugs[3].diagnostics.version)
  assert(data.bugs.slice(0,3).every(b=>!('frequency' in b)&&!('impact' in b)))
  console.log('Four forms and game screenshot passed')

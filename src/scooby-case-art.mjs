@@ -170,9 +170,6 @@ function plotProp(c,p,mark,time,state,animator,room){
   c.save();c.globalAlpha=.68;
   for(let i=0;i<5;i++)poly(c,'#a9966f',[[-w/2+i*8,-9],[-w/2+i*8+2,-10],[-5+i*9,7],[-7+i*9,8]]);
   for(let j=0;j<4;j++)box(c,-w/2+5+j*4,-8+j*4,w-10-j*4,1,'#ceb88a');c.restore();break;
- case 'caution-rope':
-  for(const x of [-w/2,w/2]){box(c,x-4,-18,8,22,p.ink);box(c,x-2,-17,4,20,'#b69258');}
-  poly(c,'#9c5058',[[-w/2,-15],[-w/4,-10],[w/4,-10],[w/2,-15],[w/2,-12],[w/4,-6],[-w/4,-6],[-w/2,-12]]);break;
  }
 }
 

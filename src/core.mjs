@@ -1,3 +1,5 @@
+import {equippedShield} from './items.mjs';
+import {growthScale} from './strange-mushroom.mjs';
 import {tickRvClimb} from './car-surface.mjs';
 import {wildWeatherAt} from './wild-weather.mjs';
 import {deathDirection} from './humanoid-death.mjs';
@@ -998,7 +1000,7 @@ export class Game {
     this.log.unshift(text);
     this.log = this.log.slice(0, 5);
   }
-  hurt(p, amount, source, {charge = false} = {}) {
+  hurt(p, amount, source, {charge = false,shieldChecked=false,reportBlock=false} = {}) {
     if(p.fate==='ghost'||source?.fate==='ghost')return;
     if(hogwartsDuelTargetRule(this,source,p)===false)return;
     if(p.lupinWerewolf){
@@ -1029,15 +1031,15 @@ export class Game {
     if(source?.id&&this.enemies.includes(source))p.ritualAttackerId=source.id;
     if(p.hunterPet===true){hurtPet(this,p,amount);return;}
     if (p.hp <= 0 || p.invuln > 0 || p.room || p.invincible || source&&spawnProtected(source,this.time)) return;
-    const blocked = this.shieldBlocks(p, source, charge && amount > 0);
+    if(!(amount>0))return;
+    const blocked = !shieldChecked && this.shieldBlocks(p, source, charge);
     if (blocked) {
       record(p, "damagePrevented", amount);
       if (source?.kind && source.state === "windup") {
         source.state = "recover";
         source.timer = 0.8;
       }
-      this.onSound("trap");
-      return charge ? (blocked === 'caught' ? 'caught' : 'blocked') : undefined;
+      return charge||reportBlock ? (blocked === 'caught' ? 'caught' : 'blocked') : undefined;
     }
     const guardBrace=p.guardWardTime>0?Math.max(0,Math.min(.5,stat(p,'guardBreakResist'))):0;
     amount*=championPower(arenaPlayerSource(this,source));
@@ -1057,6 +1059,7 @@ export class Game {
     amount *= p.field?.boon === "guardian" ? 0.85 : 1;
     amount *= p.field?.curse ? 1.15 : 1;
     amount=mitigatedHit(amount,stat(p,'armor'),p.hardcore?'wild':this.difficulty);
+    if(source)amount*=1-(equippedShield(p)?.shieldReduction||0);
     if(amount>0&&source?.kind==='zombie')applyZombieBite(p,p.hardcore?'wild':this.difficulty);
     const healthBefore=p.hp;
     p.hp=Math.max(0,p.hp-amount);
@@ -1215,19 +1218,20 @@ export class Game {
       [p.equipment.hand1, p.equipment.hand2].some(
         (id) => itemKind(id) === "sword",
       );
+    const spinRange=96*growthScale(p);
     p.meleeSweep = spin;
     if (spin) p.spin = 0.38;
     let stickHit=!!grassHit;
     // Surprises released by this strike join combat on the next strike.
     const meleeTargets=playerCombatTargets(this,p);
     if(!p.swordDash){
-    const playHit=!isCharmed(p)&&hitPlayground(this,p,spin?96:melee.range,spin);
-    const toyHit=!isCharmed(p)&&hitToyTrain(this,p,spin?96:melee.range);
+    const playHit=!isCharmed(p)&&hitPlayground(this,p,spin?spinRange:melee.range,spin);
+    const toyHit=!isCharmed(p)&&hitToyTrain(this,p,spin?spinRange:melee.range);
     const structureWeapon=!isCharmed(p)&&[p.equipment.hand1,p.equipment.hand2].some(id=>itemKind(id)==='sword');
-    const hedgeHit=!isCharmed(p)&&(blade||flame)&&damageOverlookMelee(this,p,damage,spin?96:melee.range,spin,flame);
-    const structureHit=hedgeHit||!isCharmed(p)&&(damageSupplyChestMelee(this,p,damage,spin?96:melee.range,spin)||structureWeapon&&damageStructureMelee(this,p,damage,spin?96:melee.range,spin));
+    const hedgeHit=!isCharmed(p)&&(blade||flame)&&damageOverlookMelee(this,p,damage,spin?spinRange:melee.range,spin,flame);
+    const structureHit=hedgeHit||!isCharmed(p)&&(damageSupplyChestMelee(this,p,damage,spin?spinRange:melee.range,spin)||structureWeapon&&damageStructureMelee(this,p,damage,spin?spinRange:melee.range,spin));
     stickHit=grassHit||!isCharmed(p)&&(hitHogsmeadeDoor(this,p,damage,melee.range)||harvestNocturneGravestone(this,p,damage,melee.range)||harvestNativeGravestone(this,p,damage,melee.range)||harvestGravestone(this,p,damage,melee.range)||harvest(this, p, damage, melee.range, s=>{applyTorchHit(this,p,s);onFlamingHarvest(this,p,s);energyContact?.(s);}));
-    if(!isCharmed(p)&&ringBell(this,p,(spin?96:melee.range)+12,true,spin))stickHit=true;
+    if(!isCharmed(p)&&ringBell(this,p,(spin?spinRange:melee.range)+12,true,spin))stickHit=true;
     if(structureHit||toyHit||playHit){stickHit=true;this.persist();}
     if(hitNightEnemyVines(this,p,damage,melee.range))stickHit=true;
     if(cutLivingVines(this,p,melee.range)){stickHit=true;this.persist();}
@@ -1249,7 +1253,7 @@ export class Game {
         dy = e.y - p.y,
         d = Math.hypot(dx, dy);
       if (
-        e.hp > 0 && (p.swordDash ? swept&&visible(swept) : meleeCanHit(p,e,spin?{...melee,range:96+heightReach(p.appearance),arc:360}:melee,visible))
+        e.hp > 0 && (p.swordDash ? swept&&visible(swept) : meleeCanHit(p,e,spin?{...melee,range:(96+heightReach(p.appearance))*growthScale(p),arc:360}:melee,visible))
       ) {
         if(p.swordDash)p.swordDash.hits.add(e);
         stickHit=true;

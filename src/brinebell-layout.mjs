@@ -68,7 +68,8 @@ for(const s of BRINEBELL_SITES.filter(s=>!['beacon','ferry','marsh','croft'].inc
  const start={x:s.x,y:s.y+4},q=closestPoint(s.x,s.y+22,worldRoads);
  spurs.push([start,{x:s.x,y:Math.max(start.y,q.y)},q]);
 }
-export const BRINEBELL_ROADS=[...worldRoads,...spurs,worldLine([[49,-94],[49,-72],[61,-49],[76,-32],[76,-2],[100,-6]]),worldLine([[706,462],[734,440],[748,432],[778,430],[808,430],[816,434]]),roundLane(roundLane(worldLine([[962,77],[975,77],[987,86],[991,102],[998,146],[1031,167]])))];
+const marshLane=worldLine([[946,130],[962,140],[977,158],[990,169],[1005,174],[1020,174],[1031,170],[1031,162]]);
+export const BRINEBELL_ROADS=[...worldRoads,...spurs,worldLine([[49,-94],[49,-72],[61,-49],[76,-32],[76,-2],[100,-6]]),worldLine([[706,462],[734,440],[748,432],[778,430],[808,430],[816,434]]),roundLane(roundLane(marshLane))];
 // A small spatial index keeps classification local, including while baking terrain chunks.
 const segments=new Map(),bin=128;
 for(const line of BRINEBELL_ROADS)for(let i=1;i<line.length;i++){
@@ -81,7 +82,8 @@ export function brinebellRoadDistance(x,y){
  if(x<frame.x-500||x>frame.x+frame.w+400||y<frame.y-430||y>frame.y+frame.h)return Infinity;
  let best=Infinity;
  for(const [a,b] of segments.get(Math.floor(x/bin)+','+Math.floor(y/bin))||[])best=Math.min(best,distance2(x,y,a,b));
- return Math.min(Math.sqrt(best),Math.max(0,Math.hypot(x-BRINEBELL.x,y-BRINEBELL.y)-99));
+ // Match the oval cobble apron so lane edging stays inside the paving.
+ return Math.min(Math.sqrt(best),Math.max(0,Math.hypot(x-BRINEBELL.x,(y-BRINEBELL.y)*1.12)-95));
 }
 export const brinebellRoadAt=(x,y)=>brinebellRoadDistance(x,y)<18;
 function inside(x,y,pts){
@@ -137,13 +139,14 @@ export function outlyingPierAt(x,y,pad=0){
  }
  return false;
 }
-export function brinebellSurface(x,y){
+export const beaconDeck=decks[2];
+export function brinebellSurface(x,y,underDeck=false){
  if(x<14100||x>18400||y<fieldLand.y||y>frame.y+frame.h+25)return outlyingPierAt(x,y)?'grass':null;
  if(inRect(fieldLand,x,y)||inRect(marshLand,x,y)||inRect(jetty,x,y))return 'grass';
  const islandMargin=Math.hypot((x-island.x)*.8,y-island.y);
  if(islandMargin<134)return 'grass';if(islandMargin<166)return 'shallow';
  if(!brinebellAt(x,y))return null;
- if(decks.some(f=>inRect(f,x,y)))return 'grass';
+ if(!underDeck&&decks.some(f=>inRect(f,x,y)))return 'grass';
  // The estuary is the gap between the two banks. Follow the surrounding
  // coast at its mouth rather than filling land up to the survey boundary.
  if(x>frame.x+townScale*760&&y<frame.y+townScale*80){

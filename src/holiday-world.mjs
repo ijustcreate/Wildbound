@@ -1,3 +1,4 @@
+import {rejectGiantEntry} from './strange-mushroom.mjs';
 import {holidayConfidence} from './holiday-confidences.mjs';
 import {SANTA_APPEARANCE} from './christmas.mjs';
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
@@ -178,6 +179,7 @@ export function interactHoliday(g,p){
  const door=nearDoor(g,p);
  if(door){
   if(door.room){
+   if(rejectGiantEntry(g,p))return true;
    g.trainTest.holidayDoorMotion={id:door.id,until:g.trainTest.time+.85};
    p.holidayDoor=door.id;
    relocate(g,p,door.room,holidayWorldPoint(door.room,HOLIDAY_ARRIVAL));

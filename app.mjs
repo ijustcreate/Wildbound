@@ -14,6 +14,7 @@ import {mountFeedback} from './src/desktop-feedback.mjs';
 import {mountWebFeedback} from './src/web-feedback.mjs';
 import {renderVictoryReport,scrollVictoryReport} from './src/victory-ui.mjs';
 import {continueAfterDefeat} from './src/defeat-flow.mjs';
+import {wildsUnlocked,wildsRequirement} from './src/expedition-menu.mjs';
 import {enterWildLands} from './src/wild-lands.mjs';
 import {enterWildLandsByFloo} from './src/lobby-floo.mjs';
 import {leaveTrainTest} from './src/train-test.mjs';
@@ -561,6 +562,9 @@ function prepareAdventureMotion() {
   });
 }
 function show(next) {
+  if (warming && warming.screen !== next) finishWarmup();
+  if (next === 'play' && screen !== 'play' && game.trainTest?.design?.wildLands &&
+      !wildsWarmed && !rooms.role) beginWarmup('play');
   if(next==='home'){newLobby();return;}
   if(next==='workshop'&&!window.desktop)return;
   if(next==='play')prepareAdventureMotion();
@@ -929,6 +933,10 @@ function startGame() {
   renderRoster();
 }
 function renderRoster() {
+  if(screen==='lobby'){
+    continueWilds.disabled=!wildsUnlocked(game);
+    continueWilds.title=continueWilds.disabled?wildsRequirement:'';
+  }
   const rosterPlayers = screen === 'lobby'
     ? game.players.filter(p => p.profileId && playableLobby?.state.members.get(p.id)?.spawned)
     : game.players;
@@ -1240,6 +1248,7 @@ $("victory-results").addEventListener("keydown", (event) => {
 $("victory-continue").addEventListener("click", () => $("victory-results").close());
 function restartSameLevel() {
   const wilds=game.trainTest?.persistent;
+  const finalGame=!!game.trainTest?.finalGame;
   if(game.trainTest)stopRailwayStream(game.trainTest);
   const level = { seed: game.seed, environment: game.environment, mapMode:game.mapMode||'bounded', difficulty: game.difficulty, diceCount: game.diceCount };
   const party = game.players.map((p) => ({
@@ -1269,7 +1278,7 @@ function restartSameLevel() {
   }
   wireGame();
   if(wilds){
-    const result=enterWildLands(game,{persistent:true,homeStart:true});
+    const result=enterWildLands(game,{persistent:true,homeStart:true,finalGame:finalGame||!wildsUnlocked(game)});
     if(result.ok){enterTrainScreen();game.persist();return;}
     $('continue-expedition-notice').textContent=result.message;
     newLobby({keepParty:true});return;
@@ -1380,8 +1389,9 @@ function openDropInCharacterSelect(player){
     paused=false;dialog.close();dialog.remove();placeDroppedInPlayer(player);
     profiles.capture(game);game.persist?.();persistSession().catch(()=>{});renderRoster();
   };
-  for(const hero of available){const button=document.createElement('button');button.type='button';button.textContent=hero.name+' · Level '+(hero.level||1);button.onclick=()=>{profiles.assign(player,hero);finish();};choices.append(button);}
-  const create=document.createElement('button');create.type='button';create.textContent='Create a new character';create.onclick=()=>{dialog.close();dialog.remove();nameNewCharacter(player,finish);};choices.append(create);
+  const freeExplore=game.trainTest?.persistent&&!game.trainTest.finalGame;
+  for(const hero of available){const button=document.createElement('button');button.type='button';button.disabled=freeExplore&&!hero.wildboundWon;if(button.disabled)button.title=wildsRequirement;button.textContent=hero.name+' · Level '+(hero.level||1);button.onclick=()=>{profiles.assign(player,hero);finish();};choices.append(button);}
+  const create=document.createElement('button');create.type='button';create.disabled=!!freeExplore;create.textContent=freeExplore?wildsRequirement:'Create a new character';create.onclick=()=>{dialog.close();dialog.remove();nameNewCharacter(player,finish);};choices.append(create);
   const cancel=()=>{if(!dialog.isConnected)return;dialog.close();dialog.remove();paused=false;removeLocalPlayer(player);};
   dialog.querySelector('.drop-in-cancel').onclick=cancel;
   dialog.oncancel=e=>{e.preventDefault();cancel();};
@@ -1469,7 +1479,8 @@ async function launchFreshWildsFromLobby(button){
   const device=controllerDialogDevice||'keyboard';
   const player=game.players.find(p=>p.device===device)||game.players[0]||game.addPlayer(device);
   if(!player)return;
-  game.wildsChoice??='wilds';playableLobby.state.invalidate(game.players);
+  if(!wildsUnlocked(game)){continueNotice.textContent=wildsRequirement;return;}
+  game.wildsChoice='wilds';playableLobby.state.invalidate(game.players);
   playableLobby.openBoardReadyMenu(player);
   continueNotice.textContent='Each explorer must confirm at the board.';
  }finally{button.disabled=false;}
@@ -1497,6 +1508,7 @@ async function startWildsExpedition(player,done=()=>{},{flooDestinationId,finalG
    return;
   }
   pendingFreshWilds=null;
+  if(!finalGame&&!wildsUnlocked(target))return {ok:false,reason:wildsRequirement};
   prepareAdventureMotion();
   target.difficulty=$('difficulty').value||'adventure';
   const result=flooDestinationId?enterWildLandsByFloo(target,player,flooDestinationId,target.players):
@@ -1941,6 +1953,7 @@ if(webLandscape){
 }
 // Capture the visitor's keys before the dialog routes arrows and E to the board.
 window.addEventListener('keydown',e=>{
+  if (warming) { e.preventDefault(); e.stopImmediatePropagation(); return; }
   if(screen!=='play'||!['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight','KeyE'].includes(e.code))return;
   if(!chessTablePartner(game,document.querySelector('dialog[open]'),'keyboard'))return;
   e.preventDefault();e.stopPropagation();keys.add(e.code);
@@ -2744,11 +2757,41 @@ const diagnosticErrors=[];
 window.addEventListener('error',e=>{diagnosticErrors.push(String(e.message).slice(0,500));if(diagnosticErrors.length>8)diagnosticErrors.shift();});
 window.addEventListener('unhandledrejection',e=>{diagnosticErrors.push(String(e.reason?.message||e.reason).slice(0,500));if(diagnosticErrors.length>8)diagnosticErrors.shift();});
 const menuHeldInputs = new Map();
+let warming = null, wildsWarmed = false;
+function beginWarmup(screen) {
+  warming = {screen, frames:0, steady:0, started:0, deadline:performance.now()+8000};
+  const loader = $('loading');
+  if (loader.classList.contains('done')) {
+    loader.classList.remove('done');
+    window.wildboundBoot?.startAnimation?.();
+  }
+}
+function finishWarmup() {
+  warming = null;
+  $('loading').classList.add('done');
+  resetPlayClock();
+  last = performance.now();
+}
+function checkWarmup(now, elapsed) {
+  // Never let the cover hide the game's own recovery UI if a worker stalls.
+  if (now >= warming.deadline) return finishWarmup();
+  if (warming.screen === 'play' && (adventureMotionRequest || game.trainTest?.preparing)) return;
+  // Start the settling budget after the first real draw, excluding asset loads.
+  warming.started ||= performance.now();
+  warming.frames++;
+  warming.steady = elapsed < .05 ? warming.steady + 1 : 0;
+  // Allow deferred paints to run. Slow devices must still reach the game.
+  if (warming.frames < 2 || (now - warming.started < 800 &&
+      (warming.frames < 6 || warming.steady < 2))) return;
+  if (warming.screen === 'play') wildsWarmed = true;
+  finishWarmup();
+}
 function frame(now) {
   const cpuStart = metrics.enabled ? performance.now() : 0;
-  const elapsed = Math.max(0, (now - last) / 1000);
+  const interval = Math.max(0, (now - last) / 1000);
+  const elapsed = warming ? Math.min(interval, fixedClock.step) : interval;
   const dt = Math.min(elapsed, 0.05);
-  if(document.visibilityState!=='hidden') metrics.record("frame", elapsed * 1000);
+  if(document.visibilityState!=='hidden') metrics.record("frame", interval * 1000);
   last = now;
 
   if (ready) {
@@ -2772,7 +2815,7 @@ function frame(now) {
     liveEditor.tick();
     const preparingMotion = screen === 'play' && !!adventureMotionRequest;
     const wasBlocked = paused || preparingMotion || liveEditor.holding || !!document.querySelector('dialog[open]');
-    const inputs = inputFrame();
+    const inputs = warming ? {} : inputFrame();
     diagnosticAge+=dt;
     if(diagnosticAge>=.5&&window.desktop?.reportDiagnostics){
       diagnosticAge=0;
@@ -2784,7 +2827,7 @@ function frame(now) {
         settings:{map:$('environment').value,difficulty:$('difficulty').value,dice:Number($('dice-count').value)},errors:diagnosticErrors});
     }
     const modal=document.querySelector('dialog[open]');
-    const blocked = wasBlocked || paused || !!modal;
+    const blocked = !!warming || wasBlocked || paused || !!modal;
     for(const [device,input] of Object.entries(inputs)) {
       const visitor=screen==='play'&&!paused&&!preparingMotion&&!liveEditor.holding&&chessTablePartner(game,modal,device);
       if(modal?.id==='wildbound-chess'&&!visitor)Object.assign(input,{x:0,y:0,walkX:0,walkY:0,aimX:0,aimY:0});
@@ -2921,6 +2964,7 @@ function frame(now) {
   if(!audio.unlocked&&Array.from(getGamepads()||[]).some(p=>p?.buttons.some(b=>b.pressed)))startMusic();
   syncPlayPvpBadge($('pvp-safe-indicator'),game.pvp,screen==='play');
   routeMusic(elapsed); audio.update(game,pageAudioActive&&screen==="play"&&!paused,pageAudioActive&&(screen==="play"||screen==="lobby")&&!paused);updateTrainAudio(audio,game,pageAudioActive&&screen==="play"&&!paused);
+  if (warming) checkWarmup(now, interval);
   if(metrics.enabled&&cpuStart)metrics.record('cpu',performance.now()-cpuStart);
   performanceOverlay.tick(now,{game,screen,paused:paused||liveEditor.holding,renderer,canvas:renderer?.canvas,views:renderer?.splitViews?.length||1,memory:performance.memory,errors:diagnosticErrors,version:window.desktop?.version,isVisible:canSee});
   requestAnimationFrame(frame);
@@ -2995,7 +3039,7 @@ try {
     openShadowEditor:()=>openStudio('Worlds'),
   };
   newLobby();
-  $("loading").classList.add("done");
+  beginWarmup('lobby');
 } catch (e) {
   $("loading").querySelector("p").textContent =
     "Could not load game assets. Restart the app.";

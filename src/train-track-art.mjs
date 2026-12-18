@@ -4,6 +4,12 @@ const colors={forest:['#526743','#677152','#8a8b72'],jungle:['#465f40','#5d6b48'
 colors.desert=['#89724f','#938061','#b5a17c'];
 const trackRanges=new WeakMap();
 
+export function crossingPanelsAt(x,y){
+ return Math.abs(x-8870)<=73&&Math.abs(y-7792)<=48 ||
+  Math.abs(x-3730)<65&&Math.abs(y+4843)<29 ||
+  Math.abs(x-3645)<62&&Math.abs(y+4660)<68;
+}
+
 // The north line climbs for several hundred pixels on dry dunes before
 // reaching the coast. Use the grade to thin the ballast between sleepers.
 export function duneDeckCover(d,q,z){

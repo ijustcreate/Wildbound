@@ -100,10 +100,18 @@ export function dressRoom(c,room){
   }
   for(const x of [128,737])for(const dx of [0,3])l(c,x,244+dx,x<440?373:513,43+dx,'#1815289a');
  }else{
-  for(const dy of [0,12]){
-   for(const [x,y,u,v] of [[443,125,682,125],[682,125,730,176],[730,176,730,322]]){
-    l(c,x+(x===730?dy:0),y+(y===125?dy:0),u+(u===730?dy:0),v+(v===125?dy:0),'#211b29ab',4);
-    l(c,x+(x===730?dy:0),y+(y===125?dy:0),u+(u===730?dy:0),v+(v===125?dy:0),'#e5b17390');
+  // Concentric bends keep the two pedestal tracks on the gallery floor.
+  for(const radius of [43,31]){
+   const points=[[443,168-radius]];
+   for(let i=0;i<=12;i++){
+    const angle=i*Math.PI/24;
+    points.push([675+Math.round(radius*Math.sin(angle)),168-Math.round(radius*Math.cos(angle))]);
+   }
+   points.push([675+radius,304],[675+radius+12,320]);
+   for(let i=1;i<points.length;i++){
+    const [x,y]=points[i-1],[u,v]=points[i];
+    l(c,x-1,y-1,u-1,v-1,'#2e2530',3);
+    l(c,x,y,u,v,'#96755e');
    }
   }
  }
@@ -222,9 +230,22 @@ export function caseProp(c,m,s,t,animator,room){
  case 'crate':drawAlleyCargoCrate(c,-m.w/2,0,m.w,m.d);break;
  case 'barrel':c.scale(1.4,1.4);drawTownBarrel(c,0,0,18);break;
  case 'caution-rope':
-  if(!active&&!done(s))return false;
-  for(const x of [-36,36]){b(c,x-3,-18,7,21,ink);b(c,x-1,-17,3,18,gold);}
-  l(c,-34,-14,-13,1,'#c65a5c',3);l(c,-13,1,28,2,'#a54451',3);
+  for(const side of [-1,1]){
+   const x=side*m.w/2;
+   for(const y of [-44,0]){
+    o(c,x,y,6,2,ink);b(c,x-2,y-18,5,19,ink);b(c,x-1,y-17,3,17,gold);
+    o(c,x,y-18,3,3,gold);b(c,x-1,y-20,2,2,light);
+   }
+   const dropped=active||done(s);
+   const cord=[[x,-58],[x+side*4,-44],[x+side*6,-32],[x+side*5,-24],[x,dropped?0:-14]];
+   for(const [width,color] of [[5,'#481d30'],[3,'#ae384a'],[1,'#ed7966']]){
+    const r=(width-1)/2;
+    for(let i=1;i<cord.length;i++){
+     const [a,bottom]=cord[i-1],[u,v]=cord[i];
+     l(c,a-r,bottom-r,u-r,v-r,color,width);
+    }
+   }
+  }
   break;
  case 'lantern':
   if(m.x===412&&((active&&!s.cue)||discoveryMoment(s,t)?.id==='brass'))c.filter='brightness(0.5) saturate(0.2)';

@@ -1,7 +1,7 @@
 import {getGamepads} from './gamepads.mjs';
 import {drawZombie} from './zombie-motion.mjs';
 import {difficultyUnlocked,drawHardcorePedestal,drawFateAura} from './hardcore-characters.mjs';
-import {buildExpeditionMenu,lobbyWildsChoice} from './expedition-menu.mjs';
+import {buildExpeditionMenu,lobbyWildsChoice,wildsUnlocked,wildsRequirement} from './expedition-menu.mjs';
 import {drawDeathSteps} from './death-steps.mjs';
 import {drawTracks} from './environment.mjs';
 import {drawRealmSprite,REALM_COLORS} from './realm-art.mjs';
@@ -245,6 +245,7 @@ export class PlayableLobby {
   requestFlooTrip(player,destination){
     if(!this.canUseFloo(player))return this.close(player);
     const players=this.getGame().players;
+    if(!wildsUnlocked(this.getGame()))return this.showFlooError(player,wildsRequirement);
     if(players.some(p=>!p.profileId||!this.state.members.get(p.id)?.spawned||p.lobbyDisconnected||p.device?.startsWith('net:'))){
       this.showFlooError(player,'Every local explorer needs a selected character and an active controller or keyboard.');
       return;
@@ -317,7 +318,10 @@ export class PlayableLobby {
   sync(){
     const players=this.getGame().players;this.state.sync(players);
     for(const [id,node] of this.nodes)if(!players.some(p=>p.id===id)){node.remove();this.nodes.delete(id);}
-    for(const p of players){const s=this.state.members.get(p.id);if(s.panel&&!this.nodes.has(p.id))this.renderPanel(p);}
+    for(const p of players){
+      const {panel}=this.state.members.get(p.id),node=this.nodes.get(p.id);
+      if(panel&&(!node||(panel==='environment'&&node.wildsLocked!==!wildsUnlocked(this.getGame()))))this.renderPanel(p);
+    }
     if(this.boardReadyMenuOpen&&!this.boardReadyNode)this.renderBoardReadyMenu();
     if(this.boardReadyMenuOpen)this.syncBoardReadyMenu();
     this.positionPanels();
@@ -496,17 +500,21 @@ export class PlayableLobby {
       copy.append(eyebrow,name,description);card.append(icon,copy);settings.append(card);
     };
     const difficulty=difficultySelect?.value||game.difficulty||'adventure';
-    addSetting('difficulty','DIFFICULTY',difficultySelect?.selectedOptions?.[0]?.text||'Adventure',(DIFFICULTY_DETAILS[difficulty]||DIFFICULTY_DETAILS.adventure).join(' · '),c=>this.drawDifficulty(c,difficulty,0,0,56));
+    addSetting('difficulty','DIFFICULTY',difficultySelect?.selectedOptions?.[0]?.text||'Adventure',(DIFFICULTY_DETAILS[difficulty]||DIFFICULTY_DETAILS.adventure).join('\n'),c=>this.drawDifficulty(c,difficulty,0,0,56));
     const choice=lobbyWildsChoice(game),wildbound=!!game.houseWorldsEnabled;
     const level=choice?(choice==='final'?'Wildbound':'The Wilds'):wildbound?'Wildbound worlds':levelSelect?.selectedOptions?.[0]?.text||'Forest';
     const levelKey=choice?'forest':wildbound?'house':levelSelect?.value||'forest';
-    addSetting('level','LEVEL',level,choice?(choice==='final'?'Play Wildbound Together. The first portal opens the garden mist.':'Start together at the Homestead and explore on foot or by rail.'):wildbound?'Travel from home to nine worlds.':MAP_DETAILS[levelKey]||'Explore this destination.',c=>this.drawMapIcon(c,levelKey,0,0,56));
+    addSetting('level','LEVEL',level,choice?(choice==='final'?'The first portal opens the mist in the garden.':'Start together at the Homestead and explore on foot or by rail.'):wildbound?'Travel from home to nine worlds.':MAP_DETAILS[levelKey]||'Explore this destination.',c=>this.drawMapIcon(c,levelKey,0,0,56));
     const badges=document.createElement('div');badges.className='board-ready-badges';
     for(const [label,value,cls] of [
       ['MAP MODE',choice?'Shared Wilds':modeSelect?.value==='boundless'?'Boundless':'Bounded','map-mode'],
       ['DICE',diceSelect?.selectedOptions?.[0]?.text||'Two dice','dice-count'],
     ]){const badge=document.createElement('span');badge.className='board-ready-badge '+cls;badge.append(document.createElement('small'),document.createElement('strong'));badge.firstChild.textContent=label;badge.lastChild.textContent=value;badges.append(badge);}
-    panel.append(settings,badges);
+    const summary=document.createElement('div');summary.className='board-ready-summary';
+    summary.append(settings,badges);panel.append(summary);
+    const help=document.createElement('div');help.className='board-ready-help';
+    const readyCount=document.createElement('span');readyCount.className='board-ready-count';
+    help.append('Party',readyCount);panel.append(help);
     const roster=document.createElement('div');roster.className='board-ready-roster';roster.setAttribute('aria-live','polite');panel.append(roster);
     const actions=document.createElement('div');actions.className='board-ready-actions';
     const keyboard=game.players.find(p=>p.device==='keyboard'),pad=game.players.find(p=>p.device?.startsWith('pad:'));
@@ -529,12 +537,8 @@ export class PlayableLobby {
     back.dataset.controllerKey=menuNames[menuButtons.back];
     back.append(keyHint('back','Esc'));const backText=document.createElement('span');backText.className='board-ready-action-label';back.append(backText);
     actions.append(ready,back);panel.append(actions);
-    const help=document.createElement('p');help.className='board-ready-help';
-    const readyCount=document.createElement('span');readyCount.className='board-ready-count';help.append(readyCount);
-    if(keyboard)help.append('Enter to ready · Esc to back out. ');
-    if(pad||!keyboard)help.append('Controllers: ',menuGlyph('confirm'),' ready · ',menuGlyph('back'),' back out.');
-    panel.append(help);
-    this.boardReadyNode=panel;this.panels.append(panel);
+
+    this.boardReadyNode=panel;this.panels.append(panel);this.syncBoardReadyMenu();
     const dismissInvalidIcons=()=>{if(this.boardReadyMenuOpen&&this.boardReadyNode===panel)this.renderBoardReadyMenu();};
     if(!this.difficultyArt.complete)this.difficultyArt.addEventListener('load',dismissInvalidIcons,{once:true});
     if(!this.mapArt.complete)this.mapArt.addEventListener('load',dismissInvalidIcons,{once:true});
@@ -544,24 +548,25 @@ export class PlayableLobby {
     const game=this.getGame(),roster=panel.querySelector('.board-ready-roster');
     roster.replaceChildren();
     for(const [i,p] of game.players.entries()){
-      const row=document.createElement('div');row.className='board-ready-player';row.classList.toggle('is-ready',!!p.ready);row.style.setProperty('--player-color',p.color||'#8fcdb3');
+      const row=document.createElement('div');row.className='board-ready-player';row.classList.toggle('is-ready',!!p.ready&&!p.lobbyDisconnected);row.style.setProperty('--player-color',p.color||'#8fcdb3');
       const marker=document.createElement('i');marker.setAttribute('aria-hidden','true');
       const copy=document.createElement('span'),name=document.createElement('strong'),device=document.createElement('small');
       name.textContent=p.name||'Player '+(i+1);
-      const names=controllerButtonNames(p.controllerFamily||'generic'),{confirm,back}=controllerMenuButtons();
-      device.textContent=p.device==='keyboard'?'Enter ready · Esc back':`${names[confirm]} ready · ${names[back]} back`;
-      copy.append(name,device);const status=document.createElement('b');status.textContent=p.ready?'READY':'WAITING';row.append(marker,copy,status);roster.append(row);
+      device.textContent=p.device==='keyboard'?'Keyboard':p.device?.startsWith('pad:')?'Controller '+(Number(p.device.slice(4))+1):'Online';
+      copy.append(name,device);const status=document.createElement('b');status.textContent=p.lobbyDisconnected?'OFFLINE':p.ready?'READY':'WAITING';row.append(marker,copy,status);roster.append(row);
     }
     const keyboard=game.players.find(p=>p.device==='keyboard'),pad=game.players.find(p=>p.device?.startsWith('pad:')),ready=panel.querySelector('.board-ready-confirm');
-    ready.setAttribute('aria-label',`${[keyboard?'Enter':'',pad||!keyboard?ready.dataset.controllerKey:''].filter(Boolean).join(' or ')} · ${keyboard?.ready?'Cancel ready':'Confirm ready'}`);
     const choice=lobbyWildsChoice(game);
-    ready.querySelector('.board-ready-action-label').textContent=keyboard?.ready?'Cancel ready':choice==='final'?'OK · Play Wildbound Together':choice?'OK · Explore The Wilds':'Confirm ready';
+    const action=game.players.length>1&&pad?'Toggle ready':keyboard?.ready?'Cancel ready':
+      game.players.length>1?'Ready up':choice==='final'?'Play Wildbound':choice?'Explore The Wilds':'Start expedition';
+    ready.querySelector('.board-ready-action-label').textContent=action;
+    ready.setAttribute('aria-label',`${[keyboard?'Enter':'',pad||!keyboard?ready.dataset.controllerKey:''].filter(Boolean).join(' or ')} · ${action}`);
     ready.disabled=!game.players.some(p=>p.profileId&&!p.lobbyDisconnected);
     const back=panel.querySelector('.board-ready-back');
     back.setAttribute('aria-label',`${[keyboard?'Escape':'',pad||!keyboard?back.dataset.controllerKey:''].filter(Boolean).join(' or ')} · Back to lobby`);
     back.querySelector('.board-ready-action-label').textContent='Back to lobby';
     const help=panel.querySelector('.board-ready-help');
-    help.querySelector('.board-ready-count').textContent=game.players.length?`${game.players.filter(p=>p.ready).length} of ${game.players.length} players ready · `:'Join with a controller or press Enter. ';
+    help.querySelector('.board-ready-count').textContent=game.players.length?`${game.players.filter(p=>p.ready&&!p.lobbyDisconnected).length} / ${game.players.length} ready`:'Join with a controller or press Enter. ';
   }
   setWildboundMode(enabled){
     const g=this.getGame();g.houseWorldsEnabled=enabled;localStorage.setItem('wildbound-mode',enabled?'on':'off');
@@ -658,12 +663,13 @@ export class PlayableLobby {
     }else if(s.panel==='floo-destinations'){
       heading.textContent='Floo Powder';
       const text=document.createElement('p');
-      text.textContent='Choose a fireplace to start a fresh expedition in The Wilds. The trip uses one pinch of your Floo Powder.';
+      const locked=!wildsUnlocked(this.getGame());
+      text.textContent=locked?wildsRequirement:'Choose a fireplace to start a fresh expedition in The Wilds. The trip uses one pinch of your Floo Powder.';
       panel.append(text);
       for(const destination of lobbyFlooDestinations(p,this.getGame().players)){
         const option=button(destination.label,()=>this.requestFlooTrip(p,destination));
         option.dataset.flooDestination=destination.id;
-        option.disabled=!!destination.disabled;
+        option.disabled=locked||!!destination.disabled;
         if(destination.detail)option.title=destination.detail;
       }
       button('Stay here',()=>this.close(p));
@@ -685,6 +691,7 @@ export class PlayableLobby {
         const game=this.getGame();
         const {adventureMode}=draft;
         const choice=adventureMode==='final'||adventureMode==='wilds'?adventureMode:null;
+        if(choice==='wilds'&&!wildsUnlocked(game))return {ok:false,reason:wildsRequirement};
         if(game.wildsChoice!==choice)this.state.invalidate(game.players);
         game.wildsChoice=choice;
         if(choice){

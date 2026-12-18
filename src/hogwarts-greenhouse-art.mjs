@@ -33,8 +33,14 @@ function paintRoom(c,map){
   poly(c,[[x+3,28],[x+13,28],[x+24,43],[x+21,43]],'#d0e1bd45');
   rect(c,x+14,30,1,13,'#d5dab349');
   rect(c,x+30,26,2,19,'#abc4a278');
+ }
+ // Only the floor receives the shafts from the clerestory.
+ const jamb=34;
+ c.save();c.beginPath();c.rect(jamb,58,w-2*jamb,bottom-58);c.clip();
+ for(let x=35;x<w-46;x+=35){
   poly(c,[[x+2,56],[x+21,56],[x+55,118],[x+29,109]],'#d8e5b117');
  }
+ c.restore();
  for(const x of [25,w-34]){
   rect(c,x,37,9,244,'#263e37');
   for(let y=60;y<273;y+=24){rect(c,x+2,y,5,20,p.glass);rect(c,x+1,y+18,7,2,'#8e9c7f');}
@@ -74,12 +80,43 @@ function pot(c,x,y,tone){
  rect(c,x-9,y-9,18,4,tone);rect(c,x-6,y-8,12,1,'#573d32');rect(c,x-4,y-5,2,6,'#b47551');
 }
 
+const fernFrames=new Map();
+function fern(c,x,y,p,time,seed,wide){
+ const lean=Math.round(Math.sin(time*.95+seed*1.6));
+ const key=(seed*2+Number(wide))*3+lean;
+ let frame=fernFrames.get(key);
+ if(!frame){
+  frame=document.createElement('canvas');frame.width=33;frame.height=34;
+  paintFern(frame.getContext('2d'),16,33,p,seed,wide,lean);
+  fernFrames.set(key,frame);
+ }
+ c.drawImage(frame,Math.round(x)-16,y-33);
+}
+function paintFern(c,x,y,p,seed,wide,lean){
+ const height=21+Math.round(6*hash(seed,3));
+ rect(c,x,y-height+2,1,height-2,'#335c3d');
+ for(const side of [-1,1])for(let tier=0;tier<3;tier++){
+  const span=(wide?12:9)-tier*2,base=y-6-tier*4;
+  for(let i=0;i<=span;i++){
+   const t=i/span,u=x+side*i+Math.round(t*lean);
+   const v=base-Math.round((height-13)*t*(2.6-1.95*t)+side*t);
+   rect(c,u,v,1,2,'#264e3c');
+   if(i%2===0){
+    rect(c,u,v-1,2,3,tier===0?'#397652':p.leaf);
+    rect(c,u,v-1,1,1,tier===2?p.light:seed%3===0?'#87ac60':'#70a36a');
+   }
+  }
+ }
+ rect(c,x,y-height,2,4,p.leaf);
+ rect(c,x+lean,y-height-1,2,2,p.light);
+}
+
 function foliage(c,x,y,p,species,time,seed){
- const height=species==='fern'?24:species==='flower'?20:species==='seed'?9:14;
+ const height=species==='flower'?20:species==='seed'?9:14;
  const lean=Math.round(Math.sin(time*.95+seed*1.6)*1.4);
  rect(c,x,y-height+4,2,height-4,'#2e5949');
- for(const sign of [-1,1])for(let i=0;i<(species==='fern'?3:2);i++){
-  const branch=y-i*6-4,span=(species==='fern'?19:12)-i*2,end=x+sign*span+lean;
+ for(const sign of [-1,1])for(let i=0;i<2;i++){
+  const branch=y-i*6-4,span=12-i*2,end=x+sign*span+lean;
   poly(c,[[x,branch],[x+sign*5,branch-6],[end,branch-7-i],[end+sign,branch-5],[x+sign*8,branch-1]],p.leaf);
   rect(c,end-sign*2,branch-7-i,3,1,p.light);
  }
@@ -122,7 +159,8 @@ function paintBed(c,b,map,time,index){
    rect(c,x-4,y-7,3,7,glass?'#b79b6b':'#a97857');
    continue;
   }
-  foliage(c,x,y-4,p,map.species,time,index*3+i);
+  if(map.species==='fern')fern(c,x,y-4,p,time,index*3+i,b.w>=90);
+  else foliage(c,x,y-4,p,map.species,time,index*3+i);
   pot(c,x,y, index%2?'#a57b56':'#b38354');
  }
 }

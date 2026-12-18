@@ -53,13 +53,19 @@ export function drawCreationPreview(c,appearance,{width=240,height=160,mode='ful
  const pose=playerRenderPose(actor,time,model);
  const head=playerProjector(model)(pose.head,direction);
  if(model.nativeHumanoidRevision===1)head.y++;
- const close=mode!=='full',span=mode==='face'?(model.explorerTurnaround?23:20):mode==='hair'?32:scene?45:48;
- const scale=Math.max(1,Math.min(close?16:7,Math.floor((scene&&!close?height*.86:height-10)/span),Math.floor(width/(mode==='face'?24:30))));
- const center=close?head.y+(mode==='hair'?-1:0):-22;
+ // drawPlayer scales the rig about its feet before painting the head.
+ const rigScale=model.gameplayScale??1;
+ const close=mode!=='full',face=mode==='face';
+ // Reserve vertical room for the highest crest and topknot in narrow panels.
+ const scale=close
+  ?Math.max(1,Math.floor(Math.min((height-10)/(face?23:26),width/(face?19:22))/rigScale))
+  :Math.max(1,Math.min(7,Math.floor((scene?height*.86:height-10)/(scene?45:48)),Math.floor(width/30)));
+ const center=close?(head.y-4.5)*rigScale:-22;
  c.clearRect(0,0,width,height);c.save();c.imageSmoothingEnabled=false;
  if(c.clip){c.beginPath();c.rect(0,0,width,height);c.clip();}
  c.fillStyle='#102922';c.fillRect(0,0,width,height);
  if(scene&&!close){const plate=creationForestPlate();if(plate?.complete&&plate.naturalWidth)c.drawImage(plate,0,0,width,height);}
- c.translate(Math.round(width/2),Math.round(scene&&!close?height*.855:height/2-center*scale));c.scale(scale,scale);
- paintPreviewExplorer(c,actor,time,model,pose);c.restore();return {scale,mode,headY:height/2+(head.y-center)*scale};
+ const y=Math.round(scene&&!close?height*.855:height/2-center*scale);
+ c.translate(Math.round(width/2-(close?head.x*rigScale*scale:0)),y);c.scale(scale,scale);
+ paintPreviewExplorer(c,actor,time,model,pose);c.restore();return {scale,mode,headY:y+head.y*rigScale*scale};
 }

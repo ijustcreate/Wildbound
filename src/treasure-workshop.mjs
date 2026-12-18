@@ -84,9 +84,10 @@ export function workshopRows(g,p){
  if(u.mode==='craft'){
   const item=p.inventory[u.slot],roll=item?.roll;
   if(!item)return [];
+  const equipment=ITEMS[item.type]?.slot;
   const rank=roll?.rank||0;
-  if(rank<3)rows.push({label:'Temper +'+(rank+1),detail:(rank+1)*3+' relic dust · +1 '+(ITEMS[item.type].damage?'damage':'armor'),action:'temper'});
-  for(const trait of roll?.affixes||[])rows.push({label:'Reroll '+trait,detail:'1 magic essence · replace only this bonus',action:'reroll',trait});
+  if(equipment&&rank<3)rows.push({label:'Temper +'+(rank+1),detail:(rank+1)*3+' relic dust · +1 '+(ITEMS[item.type].damage?'damage':'armor'),action:'temper'});
+  if(equipment)for(const trait of roll?.affixes||[])rows.push({label:'Reroll '+trait,detail:'1 magic essence · replace only this bonus',action:'reroll',trait});
   const yields=salvageYield(item.type,item);
   if(yields.length)rows.push({label:'Salvage',detail:yields.map(i=>i.qty+' '+ITEMS[i.type].name).join(' + '),action:'salvage'});
   if(rank===3&&dormant(item.type))rows.push({label:'Awaken '+ITEMS[dormant(item.type)].name,detail:'Replace this item · 1 legendary essence',action:'awaken'});
@@ -98,8 +99,8 @@ export function workshopRows(g,p){
  rows.push({label:'Craft 6 arrows',detail:'2 relic dust',action:'arrows'});
  for(const [slot,item] of p.inventory.entries()){
   const d=ITEMS[item?.type];
-  if(!d?.slot||d.devOnly||d.gmOnly||d.rarity==='mythical'||item.qty!==1||d.stack>1||item.starterStock||d.mountReservation||d.npcOnly)continue;
-  rows.push({item,slot,label:d.name,detail:describe(item),action:'craft'});
+  if(!(d?.slot||d?.mount)||d.devOnly||d.gmOnly||d.rarity==='mythical'||item.qty!==1||d.stack>1||item.starterStock||d.mountReservation||d.npcOnly)continue;
+  rows.push({item,slot,label:d.name,detail:d.mount?'Salvage only':describe(item),action:'craft'});
  }
  return rows;
 }
@@ -144,7 +145,8 @@ export function workshopAction(g,p,action){
   u.notice='Crafted 6 arrows.';
  }else{
   const gear=bag[u.slot],d=ITEMS[gear?.type];
-  if(!d?.slot||gear.qty!==1||p.field?.favorites?.includes(gear.type))return fail('Select an unlocked piece of equipment.');
+  if(!(d?.slot||kind==='salvage'&&d?.mount)||gear.qty!==1)return fail('Select gear or a broom.');
+  if(p.field?.favorites?.includes(gear.type))return fail('Unlock this item in Field Kit first.');
   const roll=gear.roll??={type:gear.type,rank:0,affixes:[]};
   if(kind==='salvage'){
    if(u.confirm!==kind+gear.type){u.confirm=kind+gear.type;return fail('Destroy '+d.name+'? Confirm again or go back.');}

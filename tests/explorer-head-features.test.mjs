@@ -148,6 +148,30 @@ test('profile eyes clear the outline and rear ears have a distinct inner edge',(
  }
 });
 
+test('elf tips sweep outward in front and rear views and behind the cheek in profile',()=>{
+ for(const [d,id,side] of [[0,'earL',-1],[0,'earR',1],[1,'earL',1],[2,'earL',1],
+   [3,'earL',-1],[4,'earL',1],[4,'earR',-1],[5,'earR',1],[6,'earR',-1],[7,'earR',-1]]){
+  const points={...p,[id]:{x:side*3.12,y:.42}};
+  const cells=marks(c=>drawTurnaroundEars(c,points,d,look.skin,name=>name===id,'elf'));
+  const center=([x,,w])=>x+w/2;
+  const tip=cells.reduce((a,b)=>a[1]<b[1]?a:b);
+  const root=cells.reduce((a,b)=>a[1]>b[1]?a:b);
+  const sweep=side*(center(tip)-center(root));
+  assert.ok(d===0?sweep>=1.75:sweep>2,'tip direction at '+d);
+  if(d===0)for(const [x,,w] of cells){
+   assert.ok((side===1?x:-x-w)>=3,'front root reaches into cheek');
+  }
+  if(d>=3&&d<=5){
+   const edge=([x,,w])=>side===1?x:-x-w;
+   const inner=Math.min(...cells.map(edge));
+   const bridge=cells.filter(cell=>edge(cell)===inner);
+   assert.ok(bridge.length>=2);
+   assert.ok(bridge.every(cell=>cell[4]==='#d1a173'),'ink at rear attachment');
+  }
+  for(const cell of cells)assert.ok(cell.slice(0,4).every(v=>Number.isInteger(v*4)));
+ }
+});
+
 test('fractional ear anchors paint only whole pixels on the 4x head tile',()=>{
  const points={...p,earL:{x:-5.12,y:.42},earR:{x:5.12,y:.42}};
  for(let d=0;d<8;d++){

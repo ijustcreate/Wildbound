@@ -52,3 +52,18 @@ test('speed selects walk, trot, run and gallop and the astral wing joints remain
   }
  }
 });
+
+test('idle horses stand squarely without knee reversal or foot drift between keys',()=>{
+ const model=defaultPintoHorseMotion(),start=pose('idle',0,model);
+ for(let frame=0;frame<=model.clips.idle.length;frame+=.125){
+  const p=pose('idle',frame,model);
+  for(const id of feet)assert.deepEqual(p[id],start[id]);
+  for(const side of ['L','R']){
+   const a=p['shoulder'+side],b=p['elbow'+side],c=p['frontFetlock'+side];
+   const line=a[1]+(c[1]-a[1])*(b[2]-a[2])/(c[2]-a[2]);
+   assert.ok(line-b[1]>.3 && line-b[1]<.9);
+   assert.ok(Math.abs(length(a,b)-9.35)<.01);
+   assert.ok(Math.abs(length(b,c)-11.05)<.01);
+  }
+ }
+});

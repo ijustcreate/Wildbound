@@ -108,7 +108,7 @@ export function hairLighting(style,d){
    stamp(flick,4,-10,true,true);
   }
   if(style==='topknot')stamp(roll,-4,-21);
-  if(style==='mohawk'&&d!==0&&d!==4)stamp(flick,-7,-12);
+  if(style==='mohawk'&&d!==0&&d!==4)stamp(flick,d>4?0:-8,-15,d>4,true);
  }
  const long=['long','locs','bob','shag','waves','salt_ringlets','marsh_sweep','netmaker_plait'].includes(style);
  const curl=style==='waves'||style==='salt_ringlets';

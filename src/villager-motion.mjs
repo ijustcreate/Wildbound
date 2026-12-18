@@ -1,3 +1,4 @@
+import {equippedSword} from './sword-art.mjs';
 import captain from "./oathless-captain-data.mjs";
 import {
   poseAt,
@@ -615,6 +616,8 @@ export function drawVillager(c, a, t, m = villagerMotion, suppliedPose = null) {
               c.fillRect((i % 16) - 8, Math.floor(i / 16) - 8, 1, 1);
             }
           });
+        } else if (equippedSword(c,hand1,{x:0,y:0},{x:b.x-v.x,y:b.y-v.y},'R',a.energyBladeActive!==false)) {
+          // Fitted to the villager's authored wrist and tip above.
         } else if (ITEMS[hand1]?.base === "sword" || hand1 === "sword") {
           segment(
             { x: 0, y: 0 },
@@ -656,7 +659,7 @@ export function drawVillager(c, a, t, m = villagerMotion, suppliedPose = null) {
     const motion=ITEMS[gear.head]?.style==='witch' ? witchHatMotion(a,t,d,action,frame/(clip.loop?clip.length:Math.max(1,clip.length-1))) : undefined;
     return directionalHelmet(c,gear.head,p.head,d,cosmetics,0,motion);
   }),p.head.depth+10);
-  if(gear.hand2&&gear.hand2!=='occupied')part('handL','Villager offhand',['handL'],()=>wear(gear.hand2,p.handL,()=>ITEMS[gear.hand2]?.base==='shield'||gear.hand2==='shield'?fittedShield(c,gear.hand2,p.handL,d,a.blocking,cosmetics.dye):drawItem(c,gear.hand2,p.handL.x,p.handL.y,15)),p.handL.depth+.8);
+  if(gear.hand2&&gear.hand2!=='occupied')part('handL','Villager offhand',['handL'],()=>wear(gear.hand2,p.handL,()=>ITEMS[gear.hand2]?.base==='shield'||gear.hand2==='shield'?fittedShield(c,gear.hand2,p.handL,d,a.blocking,cosmetics.dye,true):drawItem(c,gear.hand2,p.handL.x,p.handL.y,15)),p.handL.depth+.8);
   if(gear.neck&&!back)part('chest','Villager necklace',['chest'],()=>wear(gear.neck,p.chest,()=>{const pal=gearPalette(gear.neck,cosmetics.dye);limb(c,{x:p.chest.x-2,y:p.chest.y-2},{x:p.chest.x,y:p.chest.y+2},1,pal.trim);limb(c,{x:p.chest.x+2,y:p.chest.y-2},{x:p.chest.x,y:p.chest.y+2},1,pal.trim);c.fillStyle=pal.light;c.fillRect(Math.round(p.chest.x)-1,Math.round(p.chest.y)+2,2,2);}),p.chest.depth+.8);
   if(gear.back)part('chest','Villager back gear',['chest'],()=>wear(gear.back,p.chest,()=>drawItem(c,gear.back,p.chest.x+(d===2?4:d===6?-4:0),p.chest.y+5,14)),p.chest.depth+(back?4:-4));
   paintLayers(q, m, d, c, p);

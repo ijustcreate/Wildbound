@@ -20,13 +20,16 @@ export const ARENA_RACK={x:8075,y:4527,w:62,h:15};
 export const ARENA_TORCHES=[[7624,4545],[7930,4545],[7542,4688],[7542,4762],[8010,4666],[8010,4749],[7625,4874],[7919,4874]];
 export const ARENA_ARRIVAL={x:8032,y:5016,faceX:0,faceY:-1};
 export const ARENA_STAIRS={x:8032,y:5087};
-export const ARENA_BAR={x:8192,y:4660};
-export const ARENA_BAR_SERVICE={x:8192,y:4703};
-export const ARENA_COUNTER={x:8108,y:4670,w:168,h:17};
+export const ARENA_COUNTER={x:8152,y:4706,w:168,h:17};
+export const ARENA_BAR={x:ARENA_COUNTER.x+84,y:ARENA_COUNTER.y-10};
+export const ARENA_BAR_SERVICE={x:ARENA_BAR.x,y:ARENA_COUNTER.y+33};
+export const ARENA_DESK={kind:'registration',x:7894,y:5032,w:70,h:26};
+export const ARENA_REGISTRATION={x:ARENA_DESK.x+35,y:ARENA_DESK.y+40};
 export const ARENA_ENTRANCES={
  'meridian-hall':{x:7490,y:3661,arrival:{x:7490,y:3705,faceX:0,faceY:1}},
 };
 export const ARENA_FURNITURE=[
+ ARENA_DESK,
  {kind:'post',x:7580,y:4547,w:20,h:22},
  {kind:'post',x:8019,y:4547,w:20,h:22},
  {kind:'post',x:7580,y:4900,w:20,h:22},

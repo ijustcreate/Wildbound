@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Profiles} from '../src/profiles.mjs';
+import {Game} from '../src/core.mjs';
+import {wildsUnlocked,lobbyWildsChoice} from '../src/expedition-menu.mjs';
+
+test('Wilds access follows the winning hero across reloads and stale lobby choices',async()=>{
+ const profiles=new Profiles(),game=new Game(()=>.1,{deferWorld:true});
+ profiles.save=async()=>{};
+ const player=game.addPlayer('keyboard'),hero=profiles.create('Fern');
+ profiles.assign(player,hero);
+ game.wildsChoice='wilds';
+ assert.equal(lobbyWildsChoice(game),'final');
+ player.wildboundWon=true;
+ await profiles.capture(game);
+ const saved=JSON.parse(JSON.stringify(profiles.data));
+ const next=new Profiles();
+ next.data=saved;next.save=async()=>{};
+ next.assign(player,next.data.heroes[0]);
+ assert.equal(lobbyWildsChoice(game),'wilds');
+ delete player.wildboundWon;
+ next.reconcileCheckpoint(game);
+ assert.equal(wildsUnlocked(game),true);
+ next.assign(player,next.create('Alder'));
+ assert.equal(wildsUnlocked(game),false);
+ next.assign(player,next.data.heroes[0]);
+ const friend=game.addPlayer('pad:0');
+ next.assign(friend,next.data.heroes[1]);
+ assert.equal(lobbyWildsChoice(game),'final');
+ friend.wildboundWon=true;
+ assert.equal(lobbyWildsChoice(game),'wilds');
+ game.wildsChoice=null;
+ assert.equal(lobbyWildsChoice(game),null);
+});

@@ -1,3 +1,4 @@
+import {shieldIcon,shieldIds} from './shield-art.mjs';
 // Brushed edges and material planes are drawn directly at the inventory's
 // 48 px resolution. The small silhouettes are kept sharp when scaled down.
 export const HAND_GEAR_ICON_SIZE = 48;
@@ -224,40 +225,6 @@ function paintKeeperStaff(c) {
   p('#b4a3df', [28,22],[31,22],[32,24],[28,24]);
 }
 
-function paintShield(c, sun) {
-  const p = brush(c);
-  if (sun) {
-    p('#47312a',[6,12],[11,7],[18,5],[30,5],[36,7],[42,12],[41,27],[38,33],
-      [34,38],[24,44],[14,39],[10,35],[7,29]);
-    p('#a3693b',[8,13],[12,9],[19,7],[29,7],[36,9],[40,13],[39,27],[35,34],
-      [31,37],[24,41],[16,37],[12,34],[9,27]);
-    p('#e7ad58',[9,14],[12,10],[19,8],[28,8],[35,10],[39,14],[37,27],
-      [34,32],[30,35],[24,39],[17,35],[13,32],[10,26]);
-    p('#803f36',[12,15],[17,12],[24,11],[31,12],[36,15],[35,26],
-      [31,32],[24,36],[18,33],[14,29]);
-    p('#a85a3f',[13,15],[20,12],[24,12],[24,35],[18,32],[14,28]);
-    p('#eeb56c',[24,15],[26,20],[31,23],[26,25],[24,31],[22,25],[17,23],[22,20]);
-    p('#ffebae',[24,17],[25,21],[28,23],[24,24],[23,27],[23,22],[21,23]);
-    p('#ffe1a2',[10,13],[16,9],[25,8],[22,10],[17,11],[12,15],[10,22]);
-    p('#c78949',[39,16],[38,28],[34,33],[29,36],[35,30],[37,23]);
-    return;
-  }
-  p('#352d29',[7,12],[12,8],[36,8],[40,12],[38,28],[34,35],[24,42],
-    [14,37],[10,31],[7,23]);
-  p('#78563d',[8,13],[13,10],[35,10],[38,13],[36,28],[32,34],[24,39],[16,35],[12,30],[9,23]);
-  p('#b0875b',[9,13],[14,10],[33,10],[36,12],[12,14],[12,25],[10,22]);
-  p('#4c5241',[13,15],[18,12],[32,12],[35,15],[34,27],[30,32],[24,36],[18,33],[14,28]);
-  p('#677952',[14,15],[19,13],[31,13],[33,15],[32,27],[28,31],[24,34],[18,31],[15,25]);
-  p('#91a477',[14,15],[19,13],[26,13],[25,29],[21,31],[17,28],[15,23]);
-  p('#b9b891',[19,15],[20,14],[20,26],[19,26]);
-  p('#4d5d45',[28,15],[29,15],[28,30],[27,31]);
-  p(BRASS[0],[20,21],[23,19],[27,20],[29,23],[27,27],[22,27],[20,25]);
-  p(BRASS[2],[21,22],[24,20],[27,22],[27,25],[24,26],[21,24]);
-  p(BRASS[3],[22,22],[23,21],[25,21],[24,23],[22,23]);
-  p('#ae9874',[14,12],[15,12],[15,14],[13,14]);
-  p('#a48660',[32,12],[34,12],[34,14],[32,14]);
-}
-
 function paintBoomerang(c, sun) {
   const p = brush(c);
   const [outline, shade, face, highlight] = sun
@@ -339,8 +306,7 @@ const PAINTERS = {
   bow: c => paintBow(c, true),
   starter_bow: c => paintBow(c, false),
   keeper_staff: paintKeeperStaff,
-  starter_shield: c => paintShield(c, false),
-  sun_shield: c => paintShield(c, true),
+  ...Object.fromEntries(shieldIds.map(id=>[id,c=>shieldIcon(c,id,HAND_GEAR_ICON_SIZE)])),
   starter_boomerang: c => paintBoomerang(c, false),
   sun_boomerang: c => paintBoomerang(c, true),
   rifle: paintRifle,
@@ -354,6 +320,7 @@ export function hasHandGearIcon(type) {
 }
 
 export function paintHandGearIcon(c, type, size = HAND_GEAR_ICON_SIZE) {
+  if(size===24&&shieldIds.includes(type))return shieldIcon(c,type,24);
   if (size === HAND_GEAR_ICON_SIZE) {
     PAINTERS[type](c);
     return;

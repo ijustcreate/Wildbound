@@ -1,4 +1,4 @@
-import {HOGWARTS_APPROACH,HOGWARTS_CAMPUS_WALKS,HOGWARTS_COURTYARDS,HOGWARTS_ESTATE,HOGWARTS_TOWERS,HOGWARTS_WINGS,hogwartsCampusFixtures} from './wild-north-geography.mjs';
+import {CAMPUS_SIDE_DOORS,HOGWARTS_APPROACH,HOGWARTS_CAMPUS_WALKS,HOGWARTS_COURTYARDS,HOGWARTS_ESTATE,HOGWARTS_TOWERS,HOGWARTS_WINGS,hogwartsCampusFixtures} from './wild-north-geography.mjs';
 import {drawCastleArch,drawCastleLantern,drawCastleStoneCourses,drawCastleTowerShaft,drawCastleTurretCover} from './wild-castle-exterior-stacks.mjs';
 import {paintWoodlandShrub} from './forest-shrub-art.mjs';
 
@@ -209,6 +209,7 @@ function wingWindows({kind,x,y,w,d,h}){
  for(let i=0;i<cols;i++){
   const px=x+w*(i+.5)/cols;
   if(kind==='entrance'&&Math.abs(px)<45)continue;
+  if(kind==='stores'&&Math.abs(px-x-w/2)<22)continue;
   windows.push([px,front+14,kind==='library'?26:22]);
   if(kind==='library')windows.push([px,front+52,21]);
  }
@@ -261,6 +262,20 @@ function paintWing(c,wing){
   for(const px of [x+6,x+w-6])buttress(c,px,front+7,base-1);
  }
  if(kind==='entrance')paintEntrance(c,base,front);
+ if(kind==='stores'){
+  const mid=x+w/2;
+  drawCastleArch(c,mid,base-1,17,40,false);
+  for(let i=-2;i<=2;i++)rect(c,mid+6*i-2,base-31,5,31,i<0?'#926847':'#785239');
+  for(const dy of [8,26])rect(c,mid-15,base-dy,30,3,'#3c3833');
+  rect(c,mid+8,base-17,3,4,'#ddba72');
+   for(let i=0;i<3;i++){
+   const x=mid-22-i*2,y=base+i*5,w=44+i*4;
+   rect(c,x,y,w,5,'#514d46');
+   rect(c,x,y,w,4,'#97927f');
+   rect(c,x,y,w,1,'#c9bea2');
+   rect(c,x+14+i*6,y,1,4,'#726e62');
+  }
+ }
  paintRoof(c,wing);
 }
 
@@ -324,7 +339,7 @@ export function paintCampusFixture(c,p){
 
 const castlePieces=[
  ...HOGWARTS_WINGS.map(wing=>({depth:castleY+wing.y+wing.d,
-  bounds:{left:wing.x-10,top:wing.y-wing.h-8,right:wing.x+wing.w+11,bottom:wing.y+wing.d+5},
+  bounds:{left:wing.x-10,top:wing.y-wing.h-8,right:wing.x+wing.w+11,bottom:wing.y+wing.d+(wing.kind==='stores'?16:5)},
   footprint:wing,canFade:true,paint:c=>paintWing(c,wing),lights:wingLights(wing)})),
  ...HOGWARTS_TOWERS.map(tower=>({depth:castleY+tower.y+tower.r,
   bounds:{native:true,left:tower.x-tower.r-7,top:tower.y+tower.r-tower.h-capHeight(tower.r)-10,right:tower.x+tower.r+7,bottom:tower.y+tower.r+4},
@@ -423,7 +438,23 @@ function paintGround(c){
   rect(c,left+21,top+20,w-42,h-40,'#536a4a');
   pattern(c,left+23,top+22,w-46,h-44,bedGround,14,10);
  }
+ const clock=CAMPUS_SIDE_DOORS.find(d=>d.id==='clock-exit');
+ for(let i=0;i<5;i++){
+  const x=clock.x-50+10*i,y=clock.y;
+  rect(c,x,y-20,10,41,'#484e46');
+  rect(c,x,y-19,9,38,i%2?'#918876':'#a29a85');
+  rect(c,x,y-19,2,38,'#beb699');
+ }
  contactShadows(c);
+ for(const side of [-1,1]){
+  const x=clock.x-24,y=clock.y+side*23;
+  rect(c,x-6,y-6,12,13,'#46473e');
+  rect(c,x-5,y-7,10,10,'#95917b');
+  rect(c,x-4,y-15,8,13,'#473e35');
+  rect(c,x-2,y-13,4,9,'#f4c265');
+  rect(c,x-1,y-11,2,6,'#fff2c0');
+  rect(c,x-5,y-16,10,2,'#ac9671');
+ }
  for(let row=0;row<4;row++){
   const dy=row*5-19;
   const l=-37-row*2,r=37+row*2;

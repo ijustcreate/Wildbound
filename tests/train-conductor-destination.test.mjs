@@ -5,6 +5,7 @@ import {npcDialogueView} from '../src/npc-quests.mjs';
 import {saveSession,restoreSession} from '../src/session.mjs';
 import {CONDUCTOR_THROTTLE,requestConductorDestination,trainRouteStations} from '../src/train-autostop.mjs';
 import {trainConductor} from '../src/train-conductor.mjs';
+import {tickTrainJourney,trainJourneyText} from '../src/train-journey.mjs';
 import {trainInterior} from '../src/train-design.mjs';
 import {trainInteraction} from '../src/train-test.mjs';
 import {requestRailwayTicket} from '../src/train-ticket-service.mjs';
@@ -43,6 +44,9 @@ test('the conductor lists all active stations, accelerates from park and stops a
  assert.equal(p.ui,null);assert.equal(p.npcQuests.train_students.received.conductor,true);
  assert.equal(t.distance,before);assert.equal(t.speed,0);assert.equal(t.throttle,CONDUCTOR_THROTTLE);
  assert.equal(t.conductorDestination.stationId,station.id);
+ assert.match(t.conductorSpeech.text,/1 stop away/);
+ assert.doesNotMatch(t.conductorSpeech.text,/speed|setting/i);
+ const estimate=Number(t.conductorSpeech.text.match(/about (\d+) seconds/)[1]),start=t.time;
  let seenCruise=false,seenBrake=false;
  for(let i=0;i<450&&t.engine;i++){
   const x=t.distance,v=t.speed;
@@ -56,6 +60,8 @@ test('the conductor lists all active stations, accelerates from park and stops a
  assert.ok(seenCruise&&seenBrake);assert.equal(t.distance,station.s);assert.equal(t.speed,0);assert.equal(t.engine,false);
  assert.equal(t.lastStationStop.id,station.id);assert.equal(t.conductorDestination,undefined);
  const first=t.time;
+ assert.ok(Math.abs(first-start-estimate)<1);
+ assert.ok(t.conductorSpeech.arrival&&t.conductorSpeech.text.includes(station.name));
  assert.equal(t.conductorWhistles.remaining,2);
  for(let i=0;i<35;i++)g.update(.05,{});
  assert.equal(t.conductorWhistles.remaining,2);
@@ -66,6 +72,28 @@ test('the conductor lists all active stations, accelerates from park and stops a
  for(let i=0;i<39&&t.conductorWhistles;i++)g.update(.05,{});
  assert.equal(t.conductorWhistles,undefined);
  assert.ok(t.time-second>=1.75&&t.time-second<1.9);
+});
+
+test('express counts forward across a lap, passes two platforms and keeps its scheduled stop',()=>{
+ const {g,p,t}=fixture(),marks=trainRouteStations(t);
+ t.distance=marks.at(-2).s;
+ atConductor(g,p);
+ const order=requestConductorDestination(g,p,marks[1].id);
+ assert.match(order.message,/3 stops away/);
+ const end=marks[1].s+t.route.length;
+ assert.equal(t.autoStationStop.distance,end);
+ for(const [station,distance] of [[marks.at(-1),marks.at(-1).s],[marks[0],marks[0].s+t.route.length]]){
+  t.distance=distance-1;t.speed=t.design.maxSpeed*CONDUCTOR_THROTTLE;
+  const before=t.distance;
+  g.update(.05,{});
+  assert.ok(t.distance>=distance&&t.engine&&t.speed>0);
+  assert.equal(trainJourneyText(t),'Passing '+station.name);
+  assert.equal(t.arrivalBellCount||0,0);
+  assert.equal(t.autoStationStop.distance,end);
+  const callout=t.stationCallout;
+  tickTrainJourney(g,.05,before,t.route,trainCars(t)[0]);
+  assert.equal(t.stationCallout,callout);
+ }
 });
 
 test('a moving train retains speed on selection, its exact destination survives save, and manual takeover clears it',()=>{

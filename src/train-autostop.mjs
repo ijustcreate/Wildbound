@@ -34,6 +34,27 @@ export function cancelConductorDestination(t){
  return true;
 }
 
+// Integrate the same acceleration, cruise cap and braking limits as the cab.
+function conductorEstimate(t,remaining){
+ const {acceleration:a,brakePower:b,maxSpeed}=t.design,v=t.speed;
+ const cruise=CONDUCTOR_THROTTLE*maxSpeed;
+ // Short runs start braking before reaching cruise speed.
+ const peak=Math.min(cruise,Math.sqrt((2*a*remaining+v*v)*b/(a+b)));
+ const ramp=Math.abs(peak-v)/(peak>=v?a:b);
+ const coast=Math.max(0,remaining-(v+peak)*ramp/2-peak*peak/(2*b));
+ const seconds=Math.max(1,Math.round(ramp+coast/peak+peak/b));
+ const m=Math.floor(seconds/60),s=seconds%60;
+ return [m&&m+' minute'+(m===1?'':'s'),s&&s+' second'+(s===1?'':'s')].filter(Boolean).join(' ');
+}
+
+function departureText(t,stop,distance){
+ const stops=trainRouteStations(t).reduce((count,marker)=>{
+  const first=distanceToStop(t,marker.s,t.distance,STATION_TOLERANCE);
+  return count+Math.max(0,1+Math.floor((distance-first+STATION_TOLERANCE)/t.route.length));
+ },0);
+ return stop.name+' is '+stops+(stops===1?' stop':' stops')+' away. We should arrive in about '+conductorEstimate(t,distance-t.distance)+'.';
+}
+
 export function requestConductorDestination(g,p,stationId,{transfer}={}){
  const t=g.trainTest;
  if(!t?.route||t.derailed||!g.players.includes(p)||p.hp<=0||!onCurrentRailService(t,p.trainRide))return {ok:false,message:'A passenger can request a platform from the train.'};
@@ -46,9 +67,10 @@ export function requestConductorDestination(g,p,stationId,{transfer}={}){
  t.autoStationStop={...stop,route:t.route,distance,requested:true,conductor:true};
  t.requestedStop=true;t.engine=true;t.throttle=CONDUCTOR_THROTTLE;
  delete t.emergencyBrake;delete t.conductorWhistles;
- t.notice='Conductor: '+stop.name+' · Speed setting 2';t.noticeUntil=t.time+6;
+ const message=departureText(t,stop,distance);
+ t.notice='Express to '+stop.name;t.noticeUntil=t.time+4;
  g.persist?.();
- return {ok:true,message:'We will stop at '+stop.name+'. Speed setting 2.'};
+ return {ok:true,message};
 }
 // A station target belongs to the active route. Route switches replan it; a
 // boarding player cancels only an unattended stop, not a passenger request.
@@ -101,7 +123,10 @@ export function finishUnattendedStop(g){
   t.stationArrivalNotice={text:arrival+'The empty train is waiting.',until:t.time+6};
  }
  delete t.autoStationStop;delete t.requestedStop;
- if(transfer)t.conductorSpeech={text:t.notice,started:t.time,until:t.time+9};
+ if(stop.conductor){
+  const text='We’ve arrived at '+stop.name+'.'+(transfer?' Change to Track '+transfer.service+' for '+transfer.name+'.':'');
+  t.conductorSpeech={text,arrival:true,started:t.time,until:t.time+9};
+ }
  if(stop.conductor){delete t.conductorDestination;t.conductorWhistles={remaining:3,next:t.time};g.persist?.();}
  return true;
 }

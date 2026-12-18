@@ -2,6 +2,8 @@ import {X,Y,creek,unit} from './maple-court.mjs';
 import {drawRedwoodSquirrel} from './redwood-fauna-art.mjs';
 import {drawEasterButterfly} from './easter-butterflies.mjs';
 import {drawSparrow} from './sparrow-art.mjs';
+import {facingIndex} from './actor-projection.mjs';
+import {insideSparrowShelter} from './sparrow-habitat.mjs';
 import {fishRaster} from './northern-reef-life.mjs';
 
 const nests=[[56,84],[76,87],[83,116],[115,87],[58,138],[132,146],[89,181],[140,142],[116,188],[190,284],[206,255],[213,310]];
@@ -9,6 +11,12 @@ const flocks=[[60,94],[88,108],[113,116],[130,129],[75,148],[101,160],[118,178],
 const flowers=[[70,114],[87,116],[117,114],[120,126],[139,129],[84,110],[106,147],[48,88],[121,94],[117,168],[91,157],[66,181],[152,147],[190,280],[233,262],[184,304],[226,306]];
 const visible=(b,x,y,r)=>x>b.left-r&&x<b.right+r&&y>b.top-r&&y<b.bottom+r;
 const ease=u=>u*u*(3-2*u);
+const flightX=114,flightY=-45;
+export function woodlandSparrowFlight(k){
+ const r=ease(Math.min(1,(k%7.5)/2.6)),outbound=k<7.5;
+ const d=outbound?r:1-r,sign=outbound?1:-1;
+ return {dx:flightX*d,dy:flightY*d,lift:Math.sin(Math.PI*r),direction:facingIndex(sign*flightX,sign*flightY)};
+}
 export function woodlandLife(g,bounds,objects){
  const t=g.time||0;
  function queue(x,y,h,paint){
@@ -27,13 +35,14 @@ export function woodlandLife(g,bounds,objects){
   if(!visible(bounds,X(u),Y(v),230))continue;
   for(let j=0;j<3;j++){
    const id=i*3+j,k=(t+id*.37+i*2)%15,flight=k%7.5;
-   const r=ease(Math.min(1,flight/2.6)),d=k<7.5?r:1-r;
-   const h=Math.round(Math.sin(Math.PI*r)*(46+j*8));
-   const x=X(u)+j*25-30+114*d,y=Y(v)+26+Math.sin(id*3)*17-45*d;
+   const startX=X(u)+j*25-30,startY=Y(v)+26+Math.sin(id*3)*17;
+   if(insideSparrowShelter(g,startX,startY)||insideSparrowShelter(g,startX+flightX,startY+flightY))continue;
+   const {dx,dy,lift,direction}=woodlandSparrowFlight(k);
+   const x=startX+dx,y=startY+dy,h=Math.round(lift*(46+j*8));
    queue(x,y,h,c=>{
     c.save();c.fillStyle='#2527374d';c.fillRect(Math.round(x)-5,Math.round(y),11,3);
     c.translate(Math.round(x),Math.round(y)-h);c.imageSmoothingEnabled=false;
-    drawSparrow(c,k<7.5?2:6,h?'fly':'perch',flight,id,t);c.restore();
+    drawSparrow(c,direction,h?'fly':'perch',flight,id,t);c.restore();
    });
   }
  }

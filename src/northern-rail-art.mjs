@@ -1,5 +1,5 @@
 import {drawInteractionPrompts} from './interaction-prompts.mjs';
-import {NORTHERN_RAIL_SUSPENSION,NORTH_RAIL_GATE,NORTH_RAIL_ROUTE} from './northern-rail-layout.mjs';
+import {NORTHERN_RAIL_SUSPENSION,NORTH_RAIL_GATE,NORTH_RAIL_ROUTE,PEARLWATER_PORTAL} from './northern-rail-layout.mjs';
 import {nearestTrainTrack,sampleTrainRoute,trainWorld} from './train-track.mjs';
 import {trainActorDepth} from './train-visibility.mjs';
 import {drawTrainCar} from './train-art.mjs';
@@ -32,7 +32,9 @@ function geometry(t){
  const towers=NORTHERN_RAIL_SUSPENSION.anchors.map(([x,y])=>nearestTrainTrack(route,x,y)).sort((a,b)=>a.s-b.s);
  const tube=northernAquariumTube(route);
  const gate=nearestTrainTrack(route,NORTH_RAIL_GATE.x,NORTH_RAIL_GATE.y);
- const result={towers,tube,gate,route};compiled.set(route,result);return result;
+ const shore=nearestTrainTrack(route,PEARLWATER_PORTAL.x,PEARLWATER_PORTAL.y);
+ const west=nearestTrainTrack(route,6120,-4740);
+ const result={towers,tube,gate,route,shore,west};compiled.set(route,result);return result;
 }
 
 function bridgeTower(c,x,y,sideCount,foreground){
@@ -119,61 +121,142 @@ function veil(c,q,time){
  c.restore();
 }
 
-function portalArch(c,t,entry){
- const [cx,cy]=point(entry),width=142,x=0,y=-21;
- c.save();
- c.translate(cx,cy);
- // The line approaches from the west. Carry the rock behind the mouth
- // and project the masonry across the rails, keeping the jambs vertical.
- poly(c,[[0,-140],[75,-149],[133,-112],[172,-44],[225,12],[240,87],[137,106],[14,78]],'#403f4b');
- poly(c,[[0,-140],[75,-149],[133,-112],[75,-113],[44,-78]],'#62606a');
- poly(c,[[70,-110],[110,-77],[149,-4],[193,27],[223,82],[124,63]],'#333643');
- c.transform(.72,-.52,0,1,0,0);
- // Leave the approach exposed right up to the sill. The outer strata
- // recede behind the face instead of crossing the track on the west.
- c.beginPath();
- c.moveTo(-116,-206);c.lineTo(92,-206);c.lineTo(126,65);
- c.lineTo(82,70);c.lineTo(73,0);c.lineTo(-78,0);
- c.lineTo(-84,44);c.lineTo(-99,44);c.closePath();c.clip();
- const ridge=(points,color)=>poly(c,points.map(([dx,dy])=>[x+dx,y+dy]),color);
- ridge([[-207,39],[-184,-12],[-146,-19],[-124,-61],[-95,-58],[-79,-101],[-66,-143],[-27,-154],[9,-176],[56,-156],[87,-125],[108,-81],[144,-69],[174,-25],[199,-13],[211,40],[165,57],[77,42],[-84,47],[-161,54]],'#443e49');
- ridge([[-198,34],[-182,-11],[-145,-17],[-124,-60],[-95,-55],[-80,-97],[-67,-138],[-28,-150],[9,-170],[31,-161],[4,-142],[-34,-123],[-49,-91],[-90,-76],[-113,-36],[-149,-19],[-175,30]],'#6a6b65');
- ridge([[-166,11],[-158,-24],[-146,-30],[-129,-47],[-110,-51],[-113,-41],[-138,-24],[-140,-4]],'#8a8a7a');
- ridge([[43,-155],[83,-121],[107,-78],[145,-66],[174,-22],[193,-15],[209,37],[164,50],[160,22],[129,6],[111,-33],[87,-48],[68,-79]],'#353847');
- for(const [dx,dy,length] of [[-133,-62,18],[-168,-17,21],[-55,-139,19],[13,-156,21],[88,-111,19],[148,-58,35],[165,-23,18]]){
-  rect(c,x+dx,y+dy,length,2,'#938f7e');rect(c,x+dx+4,y+dy+2,length-3,1,'#5a5b62');
+// Coordinates are measured from rail level. Positive u always faces the
+// approach, including at the west end where the whole face is mirrored.
+const jamb=57,skew=.86,spring=-79;
+const archPoint=(i,r=jamb)=>{
+ const a=i*Math.PI/16,u=-Math.cos(a)*r;
+ return [Math.round(u),Math.round(spring+u*skew-Math.sin(a)*r*1.16)];
+};
+function portalArch(c,t,q,sign){
+ const [x,y]=point(q);
+ c.save();c.translate(x,y);c.scale(sign,1);
+ const hash=i=>Math.abs(Math.sin(i*53.43+sign*47)*1839)%1;
+ const face=(u,h)=>[u,Math.round(h+u*skew)];
+ const block=(u,h,w,d,shade,top)=>{
+  const p=[face(u,h+2),face(u+2,h),face(u+w-1,h),face(u+w,h+d-2),face(u+w-2,h+d),face(u,h+d)];
+  poly(c,p,shade);path(c,[p[1],p[2]],top,2);
+  path(c,[p[3],p[4],p[5]],'#332e31',2);
+ };
+ // Bedrock, worn strata, and broken moss patches around the tunnel lining.
+ const spur=sign===1?122:184;
+ poly(c,[[-spur,31],[-spur+9,-32],[-105,-92],[-90,-142],[-49,-181],[-9,-183],[63,-89],[74,57],[55,68],[-56,52]],'#263339');
+ function rock(a,b,r,k){
+  const pt=(u,v)=>[Math.round(a+r*u),Math.round(b+v*r)];
+  const g=hash(k),cap=sign===1?'#84918b':'#848474';
+  const edge=[pt(-1,0),pt(-.84,-.64),pt(-.4,-.97),pt(.38,-.88),pt(.88,-.45),pt(.98,.08),pt(.38,.28),pt(-.49,.22)];
+  poly(c,edge,'#263139');
+  poly(c,[edge[0],edge[1],edge[2],edge[3],pt(.45,-.37),pt(.08,.12),pt(-.57,.13)],g>.5?'#505b5b':'#465257');
+  poly(c,[edge[1],edge[2],edge[3],pt(.66,-.61),pt(.08,-.5)],'#66736d');
+  path(c,[edge[1],edge[2],edge[3]],cap,2);
+  for(let j=0;j<r*.6;j++){
+   const [u,v]=pt(hash(k+j)*1.23-.7,hash(j*5+k)*.72-.66);
+   rect(c,u,v,2+Math.floor(hash(j)*5),2,j%3?'#20293544':'#a0ae943f');
+  }
+  if(k%4===1||k%7===0)for(let j=0;j<9;j++){
+   const [u,v]=pt(-.48+hash(j+k)*.72,-.84+hash(j*3)*.26);
+   rect(c,u,v,8,5,j%2?'#495c40':'#506547');rect(c,u+2,v,4,2,'#81905b');
+  }
  }
- poly(c,[[x-width,y+37],[x-110,y-11],[x-76,y-101],[x-48,y-138],[x+25,y-138],[x+68,y-101],[x+111,y-38],[x+145,y+19],[x+83,y+27],[x+76,y-44],[x+49,y-82],[x-36,y-88],[x-69,y-56],[x-87,y+24]],'#524f59');
- poly(c,[[x-width,y+36],[x-111,y-10],[x-81,y-84],[x-51,y-124],[x+8,y-138],[x-27,y-114],[x-53,y-82],[x-75,y-47],[x-89,y+21]],'#777a74');
- poly(c,[[x-83,y+24],[x-67,y-54],[x-41,y-86],[x+16,y-96],[x+49,y-82],[x+69,y-50],[x+78,y+19]],'#182d3c');
- path(c,[[x-81,y+25],[x-68,y-48],[x-43,y-76],[x+17,y-86],[x+43,y-70],[x+62,y-43],[x+72,y+20]],'#a4937d',8);
- path(c,[[x-78,y+22],[x-63,y-43],[x-40,y-71],[x+14,y-81],[x+42,y-64],[x+61,y-37],[x+70,y+18]],'#635b60',4);
- rect(c,x-21,y-62,42,11,'#42515b');rect(c,x-17,y-60,34,3,'#9fb4a1');
- const pulse=.53+Math.sin(t.time*3)*.1;
- rect(c,x-59,y-27,4,7,`rgba(243,200,114,${pulse})`);rect(c,x+58,y-26,4,7,`rgba(243,200,114,${pulse})`);
- c.restore();
- // Continue the exposed bed across the near lip, fading under the arch.
- const dx=Math.cos(entry.a),dy=Math.sin(entry.a);
- const approach=(s,side)=>[cx+dx*s-dy*side,cy+dy*s+dx*side];
- const endAt=side=>-side*(dx-dy*.52/.72)/(dy+dx*.52/.72);
- const half=t.design.gauge/2;
- c.save();
- for(let s=-104;s<40;s+=4){
-  const left=-half-12;
-  const right=Math.min(half+12,(12-s)*(dy+dx*.52/.72)/(dx-dy*.52/.72));
-  if(left>=right)continue;
-  c.globalAlpha=Math.min(1,(s+108)/26);
-  const tread=s%16===0;
-  path(c,[approach(s,left),approach(s,right)],s<-72?(tread?'#795f45':'#493f39'):
-    s<-40?(tread?'#604e40':'#393437'):(tread?'#39373a':'#252830'),5);
+ for(let j=0;j<14;j++){
+  const f=j/13;
+  rock(-spur+22+f*(spur-54),30-f*151+Math.sin(f*6)*20,22+hash(j)*23,j);
+ }
+ for(let j=0;j<12;j++)rock(-spur+23+hash(j)*90,44-hash(j+9)*79,24+hash(j+17)*18,j+30);
+ for(let k=0;k<4;k++)for(let j=0;j<10;j++){
+  const u=-spur+21+j*(spur+26)/10+hash(k*12+j)*14-7;
+  rock(u,Math.max(-30,Math.min(u*skew-8,5))+k*20+hash(j+4+21*k)*16,11+hash(j+k*15)*26,j+5+k*13);
+ }
+ for(let j=0;j<17;j++)rock(-spur+16+j*(spur+44)/17,56+hash(j*11)*28,9+hash(j+9)*16,j+18);
+ rock(-43,-137,46,17);rock(0,-118,51,24);rock(37,-77,41,11);
+ // Recessed throat, with the sleepers following the actual route tangent.
+ const inner=Array.from({length:17},(_,i)=>archPoint(i));
+ poly(c,[face(-jamb,1),...inner,face(jamb,1)],'#0d1821');
+ for(let i=0;i<16;i++){
+  const [a,b]=inner[i],[d,e]=inner[i+1];
+  poly(c,[[a,b],[d,e],[d-16,e+8],[a-16,b+8]],i%2?'#283238':'#202a32');
+ }
+ const slope=Math.tan(q.a)*sign,half=t.design.gauge/2*Math.hypot(1,slope);
+ const bed=(u,v)=>[u,Math.round(u*slope+v)];
+ const end=v=>v/(skew-slope);
+ c.save();c.beginPath();c.moveTo(...face(-jamb,0));
+ for(const p of inner)c.lineTo(...p);
+ c.lineTo(160,20);c.lineTo(160,140);c.lineTo(...face(jamb,0));c.closePath();c.clip();
+ for(let u=-62;u<=105;u+=3){
+  c.globalAlpha=Math.min(1,(108-u)/38)*Math.min(1,(u+64)/92);
+  path(c,[bed(u,-half-12),bed(u,half+12)],(u+62)%15===0?'#79593c':'#393536',4);
  }
  c.restore();
+ for(const v of [-half,half]){
+  const u=end(v)-1;
+  path(c,[bed(u,v),bed(102,v)],'#20292c',5);
+  path(c,[bed(u,v),bed(102,v)],'#827e6c',2);
+  path(c,[bed(u+32,v-1),bed(102,v-1)],'#c6bc98',1);
+ }
+ for(let k=0;k<4;k++){
+  const h=8+15*k;
+  poly(c,[face(-57,-h),face(57,-h),face(57,0),face(-57,0)],'#08182625');
+ }
+ const stone=['#776e61','#958773','#817768','#a1927a','#706a61'];
  for(const side of [-1,1]){
-  const offset=side*half,end=endAt(offset);
-  path(c,[approach(-108,offset),approach(end+12,offset)],'#303b3d',5);
-  path(c,[approach(-108,offset),approach(-52,offset)],'#b6b9a0',2);
-  path(c,[approach(-52,offset),approach(end+7,offset)],'#737571',2);
+  const u=side<0?-80:57;
+  poly(c,[face(u,-83),face(u+23,-83),face(u+23,8),face(u,8)],'#322f31');
+  for(let j=0;j<7;j++)block(u+1,-79+j*12,21,11,stone[(j*3+side+2)%5],'#b8ad94');
+  block(u-3,-84,29,9,'#ad9e81','#dac6a1');block(u-3,-4,29,11,'#67655a','#aea287');
  }
+ // Broken highlights and inset iron ties on the spring blocks.
+ for(const side of [-1,1]){
+  const [u,v]=face(side*68,-79);
+  rect(c,u-5,v-4,10,8,'#302e2b');rect(c,u-3,v-3,6,5,'#716351');
+  rect(c,u-2,v-3,3,2,'#c2a376');
+ }
+ // Separate wedge stones follow the same arch used by the train mask.
+ for(let i=0;i<16;i++){
+  const r=i===7||i===8?85:79;
+  const a=archPoint(i),b=archPoint(i+1),d=archPoint(i+1,r),e=archPoint(i,r);
+  poly(c,[a,b,d,e],stone[(i*3)%5]);
+  path(c,[e,d],'#cabb9b',3);path(c,[e,a,b],'#3c3738',2);
+  const [u,v]=archPoint(i,71);
+  rect(c,u+2,v-1,3,2,'#d9ceb450');rect(c,u+4,v+3,2,2,'#3a342c80');
+  path(c,[archPoint(i,61),archPoint(i+1,61)],'#b5a586',2);
+ }
+ for(const side of [-1,1]){
+  const [u,v]=face(68*side,-50);
+  const glow=c.createRadialGradient(u,v,1,u,v,29);
+  glow.addColorStop(0,'#ffb44899');glow.addColorStop(1,'#ffae4800');
+  rect(c,u-30,v-30,60,60,glow);
+  rect(c,u-6,v-12,12,22,'#25282c');rect(c,u-8,v-10,16,3,'#4a392e');
+  rect(c,u-4,v-6,8,12,'#e1973e');rect(c,u-2,v-5,4,9,'#fff1a9');
+  rect(c,u-5,v+1,10,1,'#975529');rect(c,u-4,v+8,8,2,'#ae8650');
+ }
+ for(let j=0;j<9;j++)rock(42+j*6,67+hash(j)*16,9+hash(j+3)*15,j+17);
+ c.restore();
+}
+
+// Remove the submerged span as one continuous silhouette. Screen shadows,
+// headlights, smoke, riders and cars all cross exactly the same masonry.
+export function clipPearlwaterTrain(c,t,bounds,actor){
+ if(!visible(bounds,6950,-4440,1240)||!t.design.wildLands||t.design.activeRoom)return;
+ const mesh=geometry(t);if(!mesh)return;
+ const {west,shore}=mesh;
+ if(shore.distance>=40||west.distance>=65)return;
+ if(actor&&!actor.trainRide){
+  if(actor.swimming)return;
+  const q=Math.abs(actor.x-west.x)<150?west:shore;
+  if(Math.abs(actor.x-q.x)>150||Math.abs(actor.y-q.y-(actor.x-q.x)*Math.tan(q.a))>59)return;
+ }
+ const top=-5630,bottom=-3520;
+ const edge=(q,sign)=>{
+  const [x,y]=point(q);
+  const points=[[42,top-y]];
+  for(let i=8;i>=0;i--)points.push(archPoint(i));
+  points.push([-jamb,-Math.round(jamb*skew)],[jamb,Math.round(jamb*skew)],[80,72],[80,bottom-y]);
+  return points.map(([u,v])=>[x+sign*u,y+v]);
+ };
+ const hidden=[...edge(west,-1),...edge(shore,1).reverse()];
+ c.beginPath();c.rect(bounds.left-512,bounds.top-512,bounds.right-bounds.left+1024,bounds.bottom-bounds.top+1024);
+ c.moveTo(...hidden[0]);for(const p of hidden.slice(1))c.lineTo(...p);
+ c.closePath();c.clip('evenodd');
 }
 
 export function northernRailLandmarks(g,bounds){
@@ -181,11 +264,16 @@ export function northernRailLandmarks(g,bounds){
  if(!t?.design.wildLands||t.design.activeRoom||t.wildLandsOverview)return [];
  const gate=NORTH_RAIL_GATE;
  const gateVisible=visible(bounds,gate.x,gate.y,170),mouthVisible=visible(bounds,6120,-4740,195);
- if(!gateVisible&&!mouthVisible)return [];
+ const shoreVisible=visible(bounds,PEARLWATER_PORTAL.x,PEARLWATER_PORTAL.y,260);
+ if(!gateVisible&&!mouthVisible&&!shoreVisible)return [];
  const mesh=geometry(t);if(!mesh)return [];
  const out=[];
+ if(shoreVisible&&mesh.shore.distance<40){
+  const q=mesh.shore;
+  out.push({depth:q.y-80,northernRailPaint:c=>portalArch(c,t,q,1)});
+ }
  if(gateVisible)out.push({depth:mesh.gate.y+8,northernRailPaint:c=>veil(c,mesh.gate,t.time)});
- if(mouthVisible){const q=nearestTrainTrack(mesh.route,6120,-4740);out.push({depth:q.y+19,northernRailPaint:c=>portalArch(c,t,q)});}
+ if(mouthVisible){const q=mesh.west;out.push({depth:q.y-80,northernRailPaint:c=>portalArch(c,t,q,-1)});}
  return out;
 }
 

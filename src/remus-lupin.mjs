@@ -192,7 +192,7 @@ export function tickLupinWerewolf(g,wolf,dt,damageEnemy){
  const strike=(victim,source,amount)=>{
   if(g.players.includes(victim)){
    if((victim.invuln||0)>0||g.shieldBlocks?.(victim,source))return false;
-   const before=victim.hp;g.hurt(victim,amount,source);return victim.hp<before;
+   const before=victim.hp;g.hurt(victim,amount,source,{shieldChecked:true});return victim.hp<before;
   }
   return damageEnemy(victim,amount,'physical',{g,p:source,secondary:true})>0;
  };

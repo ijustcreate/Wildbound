@@ -136,7 +136,12 @@ export function museumSite(c,s,room,state,t){
  }
  if(s.to){
   if(id==='outside')drawMuseumArch(c,0,0);
-  else if(id!=='inside')at(c,0,0,()=>{c.scale(.66,.66);drawCastleWindingStair(c,id==='up'||id==='roof');});
+  // Keep the gallery treads clear of the grease clue on the west lip.
+  else if(id!=='inside')at(c,id==='up' ? 5 : 0,id==='up' ? -1 : 0,()=>{
+   const scale=id==='up' ? .50 : .66;
+   c.scale(scale,scale);
+   drawCastleWindingStair(c,id==='up'||id==='roof');
+  });
   plaque(c,({outside:'A · Garden',inside:'A · Gallery',up:'B · Level 2',down:'B · Level 1',roof:'C · Roof',hatch:'C · Level 2'})[id],-46);
  }else if(id==='plan'){
   o(c,2,0,11,3,'#201e3066');

@@ -23,7 +23,7 @@ function simulate(){
 test('Residents detour in both directions around a live parked car, sit, chat and go home',()=>{
  const {g,cars,until}=simulate();
  until(11);
- const car={...cars[0],id:'detour',x:X(65),y:Y(64)};
+ const car={...cars[0],id:'detour',heading:-Math.PI/2,x:X(65),y:Y(64)};
  cars.push(car);
  let outbound=false,inbound=false;
  until(35,([dad])=>{if(Math.abs(dad.y-car.y)<8&&Math.abs(dad.x-car.x)>55)outbound=true;});

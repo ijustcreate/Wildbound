@@ -233,6 +233,23 @@ test('a five reveals a destination card, survives a mid-suction save and permits
  assert.equal(quest.card.id,s.event.cardId);
 });
 
+test('Only the character who completes the Wildbound call earns free exploration',()=>{
+ const {g,p,q}=setup(true),t=g.trainTest;
+ t.finalGame.neighborhood=false;t.finalGame.opened=true;
+ roll(g,p.device,1,2);
+ const s=t.homesteadBoard;
+ Object.assign(s.pawns[0],{progress:47,boardProgress:47});
+ s.roll=null;s.rollCooldown=0;s.locked=true;s.turn=0;s.turnOrder=[p.id,q.id];
+ roll(g,p.device,1,2);step(g,85);
+ assert.ok(s.finale);
+ step(g,10,{[p.device]:{interact:true}});step(g,2);
+ assert.ok(!p.wildboundWon);
+ step(g,24,{[p.device]:{interact:true}});
+ assert.equal(s.winnerId,p.id);
+ assert.equal(p.wildboundWon,true);
+ assert.ok(!q.wildboundWon);
+});
+
 test('A pawn at the center calls Wildbound at the table and may start a fresh local board',()=>{
  const {g,p}=setup(),t=g.trainTest;
  roll(g,p.device,1,2);step(g,90);

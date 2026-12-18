@@ -8,18 +8,17 @@ const RANK_HEIGHT = 13;
 
 export function chessView(angle = 0) {
   const cosine = Math.cos(angle), sine = Math.sin(angle);
-  // Keep the projected board footprint consistent as its corners swing in and out.
-  const span = Math.max(Math.abs(cosine), Math.abs(sine));
-  const fileWidth = FILE_WIDTH / span;
-  const rankHeight = RANK_HEIGHT / span;
+  // A fixed camera lets the corners swing out without zooming the board.
+  const fileWidth = FILE_WIDTH, rankHeight = RANK_HEIGHT;
+  const taper = down => 1 + .008 * down;
   const point = (col, row) => {
     const x = col - 4, y = row - 4;
     const u = x * cosine - y * sine, v = x * sine + y * cosine;
-    return [CHESS_BOARD_CENTER.x + (u - v) * fileWidth, CHESS_BOARD_CENTER.y + (u + v) * rankHeight];
+    return [CHESS_BOARD_CENTER.x + (u - v) * fileWidth * taper(u + v), CHESS_BOARD_CENTER.y + (u + v) * rankHeight];
   };
   const cell = (x, y) => {
-    const across = (x - CHESS_BOARD_CENTER.x) / fileWidth;
     const down = (y - CHESS_BOARD_CENTER.y) / rankHeight;
+    const across = (x - CHESS_BOARD_CENTER.x) / (fileWidth * taper(down));
     const u = (across + down) * .5, v = (down - across) * .5;
     return [4 + u * cosine + v * sine, 4 - u * sine + v * cosine];
   };

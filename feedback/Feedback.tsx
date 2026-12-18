@@ -1,3 +1,4 @@
+import { GifRecorder } from "./GifRecorder";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -69,6 +70,7 @@ import {
   Upload,
   Unlock,
   Users,
+  Type,
   Video,
   Volume2,
   VolumeX,
@@ -181,6 +183,7 @@ function BugReportPanel({ kind: initialKind, initialAttachments, captureStatus, 
   const [knownBugTags, setKnownBugTags] = useState<string[]>(() => readWebBugs().flatMap(topicTags));
   const [status, setStatus] = useState("");
   const [saving, setSaving] = useState(false);
+  const [gifOpen, setGifOpen] = useState(false);
   const [editingAttachment, setEditingAttachment] = useState<number | null>(null);
   const [position, setPosition] = useState({ x: Math.max(20, window.innerWidth - 650), y: Math.max(8, (window.innerHeight - 760)/2) });
   const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
@@ -322,7 +325,10 @@ function BugReportPanel({ kind: initialKind, initialAttachments, captureStatus, 
       };
 
   return createPortal(
-    <section className="bug-report-panel" style={{ left: position.x, top: position.y }} onPaste={onPaste} role="dialog" aria-modal="false" aria-labelledby="bug-report-title">
+    <section className="bug-report-panel" style={{
+      left: "min(" + position.x + "px, max(8px, 100vw - 628px))",
+      top: "min(" + position.y + "px, max(8px, 100vh - 768px))"
+    }} onPaste={onPaste} role="dialog" aria-modal="false" aria-labelledby="bug-report-title">
       <header className="bug-report-dragbar" onPointerDown={(event) => { drag.current = { x: event.clientX, y: event.clientY, left: position.x, top: position.y }; }}>
         <span className="bug-report-icon"><Bug size={18} /></span>
         <div><strong id="bug-report-title">{copy.iconLabel}</strong><small>{captureStatus || copy.subtitle}</small><div className="bug-report-kind-switcher" role="tablist" aria-label="Feedback type">{kinds.map(k=><button key={k} type="button" role="tab" aria-selected={kind===k} className={kind===k?"active":""} onPointerDown={e=>e.stopPropagation()} onClick={()=>switchKind(k)}>{kindLabels[k]}</button>)}</div></div>
@@ -349,21 +355,24 @@ function BugReportPanel({ kind: initialKind, initialAttachments, captureStatus, 
           available={[...state.recognitionSettings.tags, ...knownBugTags]}
           onChange={setTags}
         />
-        <div className="bug-attachments-head"><div><strong>Attached evidence <InfoDot text="A screenshot, GIF, video, or small log file can show the exact problem. Please avoid including passwords, private information, or anything sensitive." /></strong><small>Capture a screen, paste an image, or add files.</small></div><div className="bug-evidence-actions"><button className="command-button secondary compact" title={window.wildbound?"Capture the Wildbound game window":"Choose a screen or window"} onClick={() => void captureSnip()}><Camera size={15} /> Screenshot</button><label className="command-button secondary compact"><ImagePlus size={15} /> Add files<input type="file" multiple accept="image/*,video/*,.mov,.mpeg,.mpg,.mp4,.webm,.txt,.log,.json,.zip" onChange={(event) => event.target.files && void addFiles(event.target.files)} /></label></div></div>
+        <div className="bug-attachments-head"><div><strong>Attached evidence <InfoDot text="A screenshot, GIF, video, or small log file can show the exact problem. Please avoid including passwords, private information, or anything sensitive." /></strong><small>Capture a screen, paste an image, or add files.</small></div><div className="bug-evidence-actions"><button className="command-button secondary compact" title={window.wildbound?"Capture the Wildbound game window":"Choose a screen or window"} onClick={() => void captureSnip()}><Camera size={15} /> Screenshot</button>
+          <button className="command-button secondary compact" onClick={() => setGifOpen(true)}><Video size={15} /> Add GIF</button>
+          <label className="command-button secondary compact"><ImagePlus size={15} /> Add files<input type="file" multiple accept="image/*,video/*,.mov,.mpeg,.mpg,.mp4,.webm,.txt,.log,.json,.zip" onChange={(event) => event.target.files && void addFiles(event.target.files)} /></label></div></div>
         <div className="bug-thumbnails">
-          {attachments.map((attachment, index) => <figure key={`${attachment.name}-${index}`}><div>{attachment.dataUrl.startsWith("data:image/") ? <img src={attachment.dataUrl} alt="" /> : <span><Upload size={22} /></span>}<button className="bug-attachment-remove" onClick={() => setAttachments((current) => current.filter((_, item) => item !== index))} title="Remove attachment"><X size={13} /></button>{attachment.dataUrl.startsWith("data:image/") && <button className="bug-attachment-edit" onClick={() => setEditingAttachment(index)} title="Annotate image" aria-label={`Annotate ${attachment.name}`}><Pencil size={13} /></button>}</div><figcaption>{attachment.name}</figcaption></figure>)}
-          {!attachments.length && <div className="bug-empty-attachments"><Camera size={22} /><span>Screenshots will appear here</span></div>}
+          {attachments.map((attachment, index) => <figure key={`${attachment.name}-${index}`}><div>{attachment.dataUrl.startsWith("data:image/") ? <img src={attachment.dataUrl} alt="" /> : <span><Upload size={22} /></span>}<button className="bug-attachment-remove" onClick={() => setAttachments((current) => current.filter((_, item) => item !== index))} title="Remove attachment"><X size={13} /></button>{attachment.dataUrl.startsWith("data:image/") && !attachment.dataUrl.startsWith("data:image/gif") && <button className="bug-attachment-edit" onClick={() => setEditingAttachment(index)} title="Annotate image" aria-label={`Annotate ${attachment.name}`}><Pencil size={13} /></button>}</div><figcaption>{attachment.name}</figcaption></figure>)}
+          {!attachments.length && <div className="bug-empty-attachments"><Camera size={22} /><span>Attachments will appear here</span></div>}
         </div>
         <div className="bug-diagnostics-note"><Activity size={16} /><span>Browser and display details are saved with this report on this device.</span></div>
       </div>
       <footer className="bug-report-footer"><span>{status}</span><div><button className="command-button secondary" onClick={onClose}>Cancel</button><button className="command-button primary" disabled={saving} onClick={() => void submit()}><Send size={16} /> {saving ? "Saving…" : copy.submitLabel}</button></div></footer>
+      {gifOpen && <GifRecorder close={() => setGifOpen(false)} attach={file => { void addFiles([file]); setGifOpen(false); setStatus("GIF attached."); }} />}
       {editingAttachment !== null && attachments[editingAttachment] && <ImageAnnotationEditor attachment={attachments[editingAttachment]} onClose={() => setEditingAttachment(null)} onSave={(dataUrl) => { setAttachments((current) => current.map((item, index) => index === editingAttachment ? { ...item, dataUrl } : item)); setEditingAttachment(null); setStatus("Annotation saved to the attachment."); }} />}
     </section>,
     document.body
   );
 }
 
-type AnnotationTool = "pen" | "rectangle" | "arrow" | "eraser";
+type AnnotationTool = "pen" | "rectangle" | "arrow" | "text" | "eraser";
 
 function ImageAnnotationEditor({ attachment, onClose, onSave }: { attachment: BugAttachment; onClose: () => void; onSave: (dataUrl: string) => void }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -372,6 +381,13 @@ function ImageAnnotationEditor({ attachment, onClose, onSave }: { attachment: Bu
   const drawingRef = useRef<{ x: number; y: number; snapshot?: ImageData } | null>(null);
   const [tool, setTool] = useState<AnnotationTool>("pen");
   const [color, setColor] = useState("#ff3b5c");
+  const [fontSize, setFontSize] = useState(36);
+  const [filled, setFilled] = useState(false);
+  const [background, setBackground] = useState("#111e29");
+  const [draft, setDraft] = useState("");
+  const [anchor, setAnchor] = useState({ x: 16, y: 16 });
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const previewRef = useRef<HTMLCanvasElement>(null);
   const [thickness, setThickness] = useState(6);
   const [ready, setReady] = useState(false);
   const [position, setPosition] = useState({ x: Math.max(8, (window.innerWidth - Math.min(900, window.innerWidth - 16)) / 2), y: Math.max(8, (window.innerHeight - Math.min(720, window.innerHeight - 16)) / 2) });
@@ -403,7 +419,54 @@ function ImageAnnotationEditor({ attachment, onClose, onSave }: { attachment: Bu
     context.moveTo(to.x, to.y); context.lineTo(to.x - head * Math.cos(angle - Math.PI / 6), to.y - head * Math.sin(angle - Math.PI / 6));
     context.moveTo(to.x, to.y); context.lineTo(to.x - head * Math.cos(angle + Math.PI / 6), to.y - head * Math.sin(angle + Math.PI / 6)); context.stroke();
   };
+  // Keep editable text separate until placed, so repositioning never erases other marks.
+  useLayoutEffect(() => {
+    const layer = previewRef.current;
+    const ctx = layer?.getContext("2d");
+    if (!layer || !ctx) return;
+    ctx.clearRect(0, 0, layer.width, layer.height);
+    if (!draft.trim()) return;
+    ctx.font = "bold " + fontSize + "px Arial, sans-serif";
+    ctx.textBaseline = "middle";
+    const pad = Math.ceil(fontSize / 4);
+    const lines: string[] = [];
+    for (const paragraph of draft.split("\n")) {
+      let line = "";
+      for (const word of paragraph.split(/(\s+)/)) {
+        if (line && ctx.measureText(line + word).width > layer.width - 2 * pad) {
+          lines.push(line.trimEnd());
+          line = "";
+        }
+        line += word;
+      }
+      lines.push(line.trimEnd());
+    }
+    const width = Math.min(layer.width, Math.ceil(Math.max(...lines.map(line => ctx.measureText(line).width))) + pad * 2);
+    const spacing = Math.ceil(fontSize * 1.2);
+    const height = spacing * lines.length + pad * 2;
+    const x = Math.max(0, Math.min(anchor.x, layer.width - width));
+    const y = Math.max(0, Math.min(anchor.y, layer.height - height));
+    if (filled) {
+      ctx.fillStyle = background;
+      ctx.fillRect(x, y, width, height);
+    }
+    ctx.fillStyle = color;
+    lines.forEach((line, i) => ctx.fillText(line, x + pad, y + pad + spacing * (i + .5), width - pad * 2));
+  }, [draft, anchor, fontSize, color, filled, background, ready, tool]);
+
+  const placeText = () => {
+    const ctx = canvasRef.current?.getContext("2d");
+    if (!ctx || !previewRef.current || !draft.trim()) return;
+    ctx.globalCompositeOperation = "source-over";
+    ctx.drawImage(previewRef.current, 0, 0);
+    setDraft("");
+  };
+  const chooseTool = (next: AnnotationTool) => {
+    if (tool !== next) placeText();
+    setTool(next);
+  };
   const save = () => {
+    placeText();
     const image = imageRef.current; const annotations = canvasRef.current;
     if (!image || !annotations) return;
     const output = document.createElement("canvas"); output.width = annotations.width; output.height = annotations.height;
@@ -412,25 +475,47 @@ function ImageAnnotationEditor({ attachment, onClose, onSave }: { attachment: Bu
     onSave(output.toDataURL("image/png"));
   };
 
-  return createPortal(<div className="annotation-editor" style={{ left: position.x, top: position.y }} role="dialog" aria-modal="true" aria-label={`Annotate ${attachment.name}`}>
+  return createPortal(<div className="annotation-editor" style={{
+    left: "min(" + position.x + "px, max(8px, 100vw - 908px))",
+    top: "min(" + position.y + "px, max(8px, 100vh - 728px))"
+  }} role="dialog" aria-modal="true" aria-label={`Annotate ${attachment.name}`}>
     <header onPointerDown={(event) => { if ((event.target as Element).closest("button, input")) return; dragRef.current = { pointerX: event.clientX, pointerY: event.clientY, ...position }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => { const drag = dragRef.current; if (!drag) return; setPosition({ x: Math.max(8, Math.min(window.innerWidth - 280, drag.x + event.clientX - drag.pointerX)), y: Math.max(8, Math.min(window.innerHeight - 70, drag.y + event.clientY - drag.pointerY)) }); }} onPointerUp={() => { dragRef.current = null; }} onPointerCancel={() => { dragRef.current = null; }}>
       <div><strong>Annotate screenshot</strong><small>{attachment.name} · drag this bar to move</small></div><button className="icon-button" onClick={onClose} title="Close annotation editor"><X size={17} /></button>
     </header>
     <div className="annotation-toolbar" role="toolbar" aria-label="Annotation tools">
-      <button className={tool === "pen" ? "active" : ""} onClick={() => setTool("pen")}><Paintbrush size={16} /><span>Pen</span></button>
-      <button className={tool === "rectangle" ? "active" : ""} onClick={() => setTool("rectangle")}><Square size={16} /><span>Box</span></button>
-      <button className={tool === "arrow" ? "active" : ""} onClick={() => setTool("arrow")}><ArrowUpRight size={16} /><span>Arrow</span></button>
-      <button className={tool === "eraser" ? "active" : ""} onClick={() => setTool("eraser")}><Eraser size={16} /><span>Eraser</span></button>
+      <button className={tool === "pen" ? "active" : ""} onClick={() => chooseTool("pen")}><Paintbrush size={16} /><span>Pen</span></button>
+      <button className={tool === "rectangle" ? "active" : ""} onClick={() => chooseTool("rectangle")}><Square size={16} /><span>Box</span></button>
+      <button className={tool === "arrow" ? "active" : ""} onClick={() => chooseTool("arrow")}><ArrowUpRight size={16} /><span>Arrow</span></button>
+      <button className={tool === "eraser" ? "active" : ""} onClick={() => chooseTool("eraser")}><Eraser size={16} /><span>Eraser</span></button>
+      <button title="Text" className={tool === "text" ? "active" : ""} onClick={() => chooseTool("text")}><Type size={16} /><span>Text</span></button>
       <label title="Annotation color"><span>Color</span><input type="color" value={color} onChange={(event) => setColor(event.target.value)} /></label>
-      <label className="annotation-thickness"><span>Thickness</span><input type="range" min="2" max="30" value={thickness} onChange={(event) => setThickness(Number(event.target.value))} /><b>{thickness}px</b></label>
-      <button className="annotation-clear" onClick={() => { const canvas = canvasRef.current; if (canvas) canvas.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height); }}><RotateCcw size={15} /><span>Clear</span></button>
+      {tool === "text" ? <>
+        <label className="annotation-thickness"><span>Size</span><input aria-label="Size" type="range" min="10" max="120" value={fontSize} onChange={event => setFontSize(Number(event.target.value))} /><b>{fontSize}px</b></label>
+        <label><input type="checkbox" checked={filled} onChange={event => setFilled(event.target.checked)} />Background
+          {filled && <input aria-label="Background color" type="color" value={background} onChange={event => setBackground(event.target.value)} />}
+        </label>
+      </> : <label className="annotation-thickness"><span>Thickness</span><input type="range" min="2" max="30" value={thickness} onChange={(event) => setThickness(Number(event.target.value))} /><b>{thickness}px</b></label>}
+      <button className="annotation-clear" onClick={() => { setDraft(""); const canvas = canvasRef.current; if (canvas) canvas.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height); }}><RotateCcw size={15} /><span>Clear</span></button>
+      {tool === "text" && <div className="annotation-entry">
+        <textarea autoFocus ref={inputRef} rows={2} maxLength={500} aria-label="Screenshot text" placeholder="Type here, then click the image to position text" value={draft}
+          onChange={event => setDraft(event.target.value)}
+          onKeyDown={event => {
+            if (event.key === "Escape") setDraft("");
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); placeText(); }
+          }} />
+        <button disabled={!ready || !draft.trim()} onClick={placeText}>Place text</button>
+      </div>}
     </div>
     <div className="annotation-stage"><div className="annotation-canvas-wrap"><img src={attachment.dataUrl} alt="" draggable={false} /><canvas ref={canvasRef} className={ready ? "" : "loading"}
-      onPointerDown={(event) => { const context = event.currentTarget.getContext("2d"); if (!context) return; const start = point(event); configure(context); drawingRef.current = { ...start, snapshot: tool === "rectangle" || tool === "arrow" ? context.getImageData(0, 0, event.currentTarget.width, event.currentTarget.height) : undefined }; if (tool === "pen" || tool === "eraser") { context.beginPath(); context.moveTo(start.x, start.y); } event.currentTarget.setPointerCapture(event.pointerId); }}
+      onPointerDown={(event) => {
+        if (tool === "text") { setAnchor(point(event)); inputRef.current?.focus(); return; }
+        const context = event.currentTarget.getContext("2d"); if (!context) return; const start = point(event); configure(context); drawingRef.current = { ...start, snapshot: tool === "rectangle" || tool === "arrow" ? context.getImageData(0, 0, event.currentTarget.width, event.currentTarget.height) : undefined }; if (tool === "pen" || tool === "eraser") { context.beginPath(); context.moveTo(start.x, start.y); } event.currentTarget.setPointerCapture(event.pointerId); }}
       onPointerMove={(event) => { const drawing = drawingRef.current; const context = event.currentTarget.getContext("2d"); if (!drawing || !context) return; const current = point(event); configure(context); if (tool === "pen" || tool === "eraser") { context.lineTo(current.x, current.y); context.stroke(); } else if (drawing.snapshot) { context.putImageData(drawing.snapshot, 0, 0); configure(context); if (tool === "rectangle") context.strokeRect(drawing.x, drawing.y, current.x - drawing.x, current.y - drawing.y); else drawArrow(context, drawing, current); } }}
       onPointerUp={(event) => { drawingRef.current = null; if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }} onPointerCancel={() => { drawingRef.current = null; }}
-    /></div></div>
-    <footer><span>Draw directly on the image. The attachment changes only when you save.</span><div><button className="command-button secondary" onClick={onClose}>Cancel</button><button className="command-button primary" onClick={save} disabled={!ready}><Save size={16} /> Save annotation</button></div></footer>
+    />
+      {ready && tool === "text" && <canvas className="annotation-preview" ref={previewRef} width={canvasRef.current!.width} height={canvasRef.current!.height} />}
+    </div></div>
+    <footer><span>{tool === "text" ? "Click to move · Enter to place · Shift+Enter for a new line · Esc to discard" : "Draw directly on the image. The attachment changes only when you save."}</span><div><button className="command-button secondary" onClick={onClose}>Cancel</button><button className="command-button primary" onClick={save} disabled={!ready}><Save size={16} /> Save annotation</button></div></footer>
   </div>, document.body);
 }
 

@@ -1,3 +1,4 @@
+import {paintShield,shieldIds} from './shield-art.mjs';
 const oval = (c, x, y, w, h, color) => {
   c.fillStyle = color;
   for (let j = 0; j < h; j++)
@@ -265,9 +266,9 @@ export function drawRig(c, assets, actor, time, rig) {
       c.fillStyle = "#d4dfdb";
       c.fillRect(0, 2, 3, gear.hand1 === "sword" ? 22 : 12);
     }
-    if (p.name === "handL" && gear.hand2 === "shield") {
-      c.fillStyle = actor.blocking ? "#cadb97" : "#81945f";
-      c.fillRect(-7, -2, 12, 18);
+    if (p.name === "handL" && shieldIds.includes(gear.hand2)) {
+      const angle=Math.atan2(-(actor.faceX||0),actor.faceY??1);
+      paintShield(c,gear.hand2,{x:0,y:1},(Math.round(angle*4/Math.PI)+8)%8,actor.blocking,1,null,true);
     }
     if (p.name === "handL" && gear.hand2 === "dagger") {
       c.fillStyle = "#d4dfdb";

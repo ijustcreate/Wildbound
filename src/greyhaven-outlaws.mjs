@@ -576,7 +576,7 @@ function banquetSubjects(g, set, animator) {
   result.push(humanoidSubject(human({shirt:'#756087',hair:'curly',hairColor:'#59414a'},'greyhaven-fiddler',fiddler.x,fiddler.y-19,
     {animationAction:active?'interact':undefined,animationProgress:active?.5+.35*Math.sin(beat):0}),animator,time));
   if (set) result.push(subject(fiddler,'music',{active,time}));
-  result.push(humanoidSubject(human({shirt:'#72414c',hair:'short',hairColor:'#75654d'},'greyhaven-banquet-guard',751,429,{faceX:-1,faceY:0}),animator,time));
+  result.push(humanoidSubject(human({shirt:'#72414c',hair:'short',hairColor:'#75654d'},'greyhaven-banquet-guard',781,452,{faceX:-1,faceY:0}),animator,time));
   for (const [i,[x,y]] of [[670,316],[692,319],[757,461],[738,479]].entries()) {
     const sway = active ? Math.sin(beat + i * Math.PI * .67) : 0;
     result.push(humanoidSubject(human({shirt:['#69866e','#8e596a','#98774c','#6d718f'][i],hair:i%2?'long':'short'},

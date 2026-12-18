@@ -1,3 +1,4 @@
+import {rejectGiantEntry} from './strange-mushroom.mjs';
 import {wildCemeteryGraves} from './wild-cemetery-site.mjs';
 import {COTTAGE,cottageTarget,lodge,threshold} from './keeper-cottage.mjs';
 import {cemeteryPerson,cemeteryConversation} from './cemetery-residents.mjs';
@@ -178,6 +179,7 @@ export function useCemetery(g,p){
   return true;
  }
  const room=target.cottage?COTTAGE:VAULTS,exit=t.design.activeRoom===room;
+ if(!exit&&rejectGiantEntry(g,p))return true;
  const dest=target.cottage?(exit?lodge:threshold):(exit?cemeteryDoors[target.i]:stairs[target.i]);
  enableExpeditionLayers(g);
  withExpeditionTravellers(g,[p],()=>switchPartitionedExpeditionLayer(g,exit?null:room));

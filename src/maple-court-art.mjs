@@ -52,10 +52,21 @@ function ground(c,extension=false){
  const paving=c.createPattern(tiles,'repeat');
  paving.setTransform(new DOMMatrix().scale(1/unit));
  c.lineCap='butt';
+ // Lay all edging before the pavers so connecting runs have no joint across them.
+ for(const [widthExtra,ink] of [[.68,'#666e42'],[.4,'#b49972']]){
+  for(const {line,width} of walks)stroke(c,trace(line),ink,width+widthExtra);
+  for(const line of drives)stroke(c,trace(line),ink,10+widthExtra);
+ }
  for(const {line,width} of walks)stroke(c,trace(line),paving,width);
  for(const line of drives)stroke(c,trace(line),paving,10);
  c.lineCap='round';
  for(const pad of pads)rect(c,paving,...pad);
+ // Flush parking stops on the far curb, with a gap opposite the gate.
+ for(const x of [190,196,207,212]){
+  rect(c,'#665c49',x-1.65,74.15,3.5,.75);
+  rect(c,'#ded1a8',x-1.7,74,3.5,.45);
+  for(const k of [-1,1])rect(c,'#847864',x+k,74.1,.2,.2);
+ }
  const road=roads.map(trace);
  for(const [w,tint] of [[23.4,'#71844d'],[23,'#8a8267'],[22.7,paving],[16.4,'#efe0b8'],[16,'#958d80'],[14.6,'#716f72'],[14,'#393940'],[13,'#484754']])
   for(const p of road){

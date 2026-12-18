@@ -3,7 +3,7 @@ import {meadowColors,meadowTone} from './meadow-art.mjs';
 import {railwayMeadowDistance} from './railway-meadow-field.mjs';
 import {inWildLandmark} from './wild-landmark-buildings.mjs';
 import {VILLA_OVERLOOK,inOverlookGround,overlookNorth} from './overlook-maze-layout.mjs';
-import {wildLandsPathAt} from './wild-lands-geography.mjs';
+import {wildLandsPathAt,sandEdge} from './wild-lands-geography.mjs';
 import {WILD_LANDS_SITES} from './wild-lands-content.mjs';
 import {MOONVEIL_CIRCLE} from './wild-runic-sanctuary-site.mjs';
 import {wildLandsGround,wildLandsSurfaceAt} from './wild-lands-world.mjs';
@@ -35,7 +35,13 @@ export function meadowAllowed(g,x,y,margin=0,bayouBlades=false,cultivated=false)
   const campus=d.wildLands&&!d.activeRoom&&y<0&&castleIslandShoreRegion(x,y);
   if(campus&&Math.abs(x-3888)<160&&Math.abs(y+3026)<160&&
    castleBeachCampClearing(x,y,margin-6+8*Math.sin(x*.088+y*.053)+6*Math.sin(y*.13)))return false;
-  const meadow=campus?castleIslandGrassAt(x,y,margin):bayou||['forest','jungle','house'].includes(biome);
+  let meadow=campus?castleIslandGrassAt(x,y,margin):bayou||['forest','jungle','house'].includes(biome);
+  // Keep the meadow carpet behind the same fine edge painted on the west bend.
+  if(d.wildLands&&!d.activeRoom&&x>1650&&x<2700&&y>570&&y<1010&&(meadow||biome==='beach')){
+   const edge=sandEdge(x,y)+10+margin;
+   const blend=Math.min(1,(x-1650)/150,(2700-x)/150);
+   meadow=edge<(meadow?1:-1)*32*(1-blend);
+  }
   // Feather the carpet against the actual dune contour, not the 32px biome grid.
   if(d.wildLands&&meadow&&x>7900&&x<8640&&y>0&&y<860){
    const edge=9*Math.sin(x*.051-y*.034)+5*Math.sin(x*.13+y*.083);

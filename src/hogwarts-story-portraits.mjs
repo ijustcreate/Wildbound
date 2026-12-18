@@ -183,7 +183,7 @@ export function makeHogwartsStoryPortraits(picture){
     ['hogwarts-hauntings',B1,700,483,53,33,'silver','stair','scene','peeves','nearly_headless_nick'],
     ['hogwarts-charms',B1,581,622,33,30,'oak','library','bust','filius_flitwick'],
     ['hogwarts-potions',B2,548,696,39,27,'verdigris','library','scene','severus_snape','draco_malfoy'],
-    ['vault-of-shadows',B2,406,198,47,31,'silver','drape','scene','bellatrix_lestrange','lord_voldemort'],
+    ['vault-of-shadows',B2,406,198,37,21,'silver','drape','scene','bellatrix_lestrange','lord_voldemort'],
     ['mermaid-lagoon-music',B2,498,291,52,32,'verdigris','neverland','scene','luma','vespera'],
     ['mermaid-lagoon-reef',B2,550,291,51,32,'silver','shore','scene','coralie','neri'],
   ];

@@ -1,7 +1,7 @@
 const {app,nativeImage}=require("electron");
 const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict");
 const {PNG}=require("pngjs");
-const items=require("./data.js").filter(i=>!i.room);
+const items=require("./data.js").filter(i=>!i.room && !i.ui);
 const folder=process.argv.find(x=>/^Atlas-review-[a-zA-Z0-9_-]+$/.test(x));
 assert(folder,"Pass the fresh export folder name");
 const root=path.resolve(__dirname,"../../dist",folder),raw=path.join(root,"raw/wild");

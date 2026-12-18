@@ -36,6 +36,37 @@ export function trailFloor(c,{routes},seed){
   }
  }
 }
+function oreCartSign(c,x,y){
+ oval(c,x,y,8,2,'#171321aa');
+ rect(c,x-3,y-24,6,24,'#261e25');
+ rect(c,x-2,y-23,3,21,'#82513a');
+ rect(c,x-2,y-23,1,19,'#c18c58');
+ for(let row=-6;row<=6;row++){
+  const span=33-Math.abs(row);
+  rect(c,x-15,y-17+row,span,1,'#271e25');
+  if(Math.abs(row)<6)rect(c,x-14,y-17+row,span-3,1,
+    row===-5?'#c89559':row===0?'#573329':row>0?'#74422d':'#895335');
+ }
+ // A loaded cart and a pale chevron remain legible at tunnel zoom.
+ for(const u of [-9,-4]){
+  oval(c,x+u,y-14,1,1,'#2b1b22');
+  rect(c,x+u,y-14,1,1,'#ffe0a0');
+ }
+ rect(c,x-12,y-19,11,2,'#2b1b22');
+ rect(c,x-11,y-17,9,2,'#2b1b22');
+ rect(c,x-10,y-18,7,2,'#edbb78');
+ rect(c,x-9,y-21,3,2,'#d8a8ff');
+ rect(c,x-5,y-20,2,1,'#aa84e0');
+ rect(c,x+2,y-18,10,2,'#ffe4a3');
+ for(let i=-3;i<=3;i++)rect(c,x+11-Math.abs(i),y-17+i,2,1,'#fff0bb');
+ for(const v of [-21,-14]){
+  rect(c,x-14,y+v,2,2,'#3d2a29');
+  rect(c,x-14,y+v,1,1,'#b9ad8b');
+ }
+ rect(c,x-3,y-6,6,2,'#4a4242');
+ rect(c,x-2,y-6,3,1,'#9b9079');
+}
+
 export function dressTrail(c,scene,{seed,mineral,mineralColors,mushrooms,mineSupport,bookshelf}){
  const {gridWidth:w,gridHeight:h,step,left,cells,floor}=scene;
  for(let j=6;j<h-6;j+=3)for(let i=6;i<w-6;i+=3){
@@ -65,7 +96,8 @@ export function dressTrail(c,scene,{seed,mineral,mineralColors,mushrooms,mineSup
   if(x%2===0){crate(c,x-13,y-22,14,12);lantern(c,x+9,y-28);}
   glow(c,x,y-22,45,'#ff993739');
  }
- for(const [x,y] of [[399,351],[658,353],[594,572],[1262,595],[1559,491]])mineSupport(c,x,y);
+ for(const [x,y] of [[399,351],[658,353],[594,572],[1559,491]])mineSupport(c,x,y);
+ oreCartSign(c,1267,572);
  // Lantern garlands follow the sag of the suspension bridge.
  const deck=scene.bridge;
  for(let i=1;i<deck.length;i++){
@@ -116,7 +148,7 @@ export function trailMotion(c,{time,pawState},west,east,rail,mineral,palette){
   const done=id==='cache'?s.claimed:s[id];
   if(!done){
    glow(c,x,y,40,'#ffac4155');
-   star(c,x+12,y-28+Math.round(Math.sin(time*3)*3),3,'#fff4a2');
+   star(c,x+12,y-(id==='bell'?39:28)+Math.round(Math.sin(time*3)*3),3,'#fff4a2');
   }
   if(id==='cache'){
    c.save();c.translate(x,y-7);c.scale(.34,.34);drawStarterChest(c,{x:0,y:0},s.claimed?1:0);c.restore();
@@ -127,11 +159,13 @@ export function trailMotion(c,{time,pawState},west,east,rail,mineral,palette){
    }
   }else if(id==='bell'){
    const a=elapsed(id);
-   c.save();c.translate(x,y);c.scale(.57,.57);
+   oval(c,x,y+2,21,5,'#1b152378');
+   c.save();c.translate(x,y);c.scale(.48,.48);
    drawTownBell(c,{x:0,y:0,w:0,h:0},time,a<3?Math.sin(a*11)*Math.exp(-a)*.65:0);
    c.restore();
+   // The bell sits on the landing, but its echo still rises from the pool.
    if(done)for(let i=0;i<16;i++){
-    const u=x+Math.round(Math.sin(i*23+time*.8)*97),v=559+(i*19)%63+Math.round(Math.cos(i+time)*5);
+    const u=917+Math.round(Math.sin(i*23+time*.8)*97),v=559+(i*19)%63+Math.round(Math.cos(i+time)*5);
     const lift=a<3?Math.max(0,Math.sin(a*4-i*.6))*40:0;
     glow(c,u,v-lift,14,'#40ffe980');star(c,u,v-lift,2,'#b3ffec');
    }

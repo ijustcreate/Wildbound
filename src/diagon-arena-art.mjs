@@ -65,7 +65,49 @@ function arch(c,x,y,w){
  rect(c,x+5,y+78,w-10,3,'#655c49');
 }
 
+function ringWear(c,cx,cy){
+ // The ring allows free entry. Mark opposing stances without forcing spawns.
+ for(const side of [-1,1]){
+  const x=cx+side*107;
+  for(let i=0;i<72;i++){
+   const dx=tone(i,18+side)*5-38,dy=tone(i*i,29+side)*3-23;
+   if(dx*dx+dy*dy*3>1400)continue;
+   rect(c,x+dx,cy+dy,4+tone(i,4),1+i%3,i%4?'#94654e':'#71483e');
+  }
+  for(const dy of [-9,8]){
+   const foot=x+side*dy;
+   rect(c,foot-5,cy+dy,13,4,'#633f38');
+   rect(c,foot-8,cy+dy+4,14,2,'#bc875e');
+  }
+ }
+ for(const {a,b} of ARENA_FENCE_EDGES){
+  const steps=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/5);
+  for(let i=0;i<steps;i++){
+   const n=tone(i+a.x,b.y);
+   if(n<4)continue;
+   const x=cx+(a.x+(b.x-a.x)*i/steps-cx)*.91;
+   // Pull the southern scuffs above the near fence in the overhead view.
+   const dy=a.y+(b.y-a.y)*i/steps-cy,y=cy+dy*(dy>0?.76:.89);
+   rect(c,x-3,y,6,2,n>8?'#b78260':'#95634b');
+   if(n>11)rect(c,x+2,y+3,3,2,'#70493b');
+  }
+ }
+}
+
+let ringSurface;
 function ring(c){
+ const {x,y,w,h}=ARENA_RING;
+ if(!ringSurface){
+  // Keep the static scuffs out of each camera's draw loop. The gate projects 15px.
+  ringSurface=document.createElement('canvas');
+  ringSurface.width=w+32;ringSurface.height=h+32;
+  const pen=ringSurface.getContext('2d');
+  pen.translate(16-x,16-y);
+  paintRing(pen);
+ }
+ c.drawImage(ringSurface,x-16,y-16);
+}
+function paintRing(c){
  const {x,y,w,h}=ARENA_RING;
  octagon(c,9,'#242622');
  octagon(c,5,'#4a4036');
@@ -88,6 +130,7 @@ function ring(c){
   rect(c,sx-size*.5-4,sy+8,4,2,ramp[1]);
   rect(c,sx+size*.5+3,sy+3,3,2,ramp[2]);
  }
+ ringWear(c,cx,cy);
  for(const [dx,dy] of [[-1,-1],[1,-1],[-1,1],[1,1]]){
   for(let row=0;row<26;row++){
    const px=cx+dx*(26+row*3),py=cy+dy*(26+row*2);
@@ -181,7 +224,29 @@ function rack(c,{x,y,w=52,h=13}){
  rect(c,left+3,y+1,4,6,'#3c3028');rect(c,left+w-7,y+1,4,6,'#3c3028');
 }
 
+function aisle(c,x,y,w,h,color,thread){
+ rect(c,x-2,y-2,w+4,h+4,'#292925');
+ rect(c,x,y,w,h,color);
+ const vertical=h>w;
+ const span=vertical?w:h;
+ for(const d of [3,7,span-5,span-9]){
+  if(vertical)rect(c,x+d,y,2,h,thread);
+  else rect(c,x,y+d,w,2,thread);
+ }
+ for(let i=0;i<w-5;i+=6)for(let j=0;j<h;j+=5)
+  if(tone(i,j)<5)rect(c,x+i,y+j,4,1,'#251e242e');
+}
+
 function tavernGround(c){
+ aisle(c,7776,4959,251,36,'#324b55','#758480');
+ aisle(c,8023,4689,40,362,'#703c36','#a77b51');
+ aisle(c,8009,4689,54,36,'#703c36','#a77b51');
+ for(const y of [4770,4840,4910,5012]){
+  for(let i=0;i<5;i++)for(const sign of [-1,1])rect(c,8042+sign*i*2,y+i*2,3,3,'#b18a5c');
+ }
+ for(let y=4960;y<4995;y+=4)rect(c,7771,y,6,2,'#a08c66');
+ label(c,'‹ SEATS',7952,4981,10,'#e4c78f');
+ label(c,'RING',8043,4981,9,'#edd49e');
  const b=ARENA_COUNTER;
  rect(c,b.x-28,b.y-112,b.w+56,179,'#53443b');
  for(let i=0;i<16;i++){
@@ -295,6 +360,18 @@ function furniture(c,o){
  rect(c,x,y,w,5,'#9c744e');
  rect(c,x+2,y+5,w-4,h-16,'#805d46');
  rect(c,x+4,y+12,w-8,1,'#a57852');
+ if(o.kind==='registration'){
+  rect(c,x+20,y-4,30,15,'#402c24');
+  for(const dx of [22,35]){
+   rect(c,x+dx,y-3,12,12,'#d4b988');
+   for(const dy of [0,3,6])rect(c,x+dx+2,y+dy,7,1,'#856b49');
+  }
+  bottle(c,x+8,y+6,'#475868',10);
+  rect(c,x-3,y+12,w+6,13,'#422e26');
+  rect(c,x-2,y+12,w+4,1,'#a78357');
+  label(c,'REGISTRATION',x+w/2,y+22,9,'#edd49e');
+  return;
+ }
  rect(c,x+w-17,y+1,8,6,'#a68b64');
  rect(c,x+w-15,y+1,5,2,'#c7b08b');
  for(const [dx,dy] of [[10,7],[24,12],[37,5]]){
@@ -345,9 +422,10 @@ export function drawDiagonArena(renderer,g,w,h,bounds){
  for(const x of [7436,7570,7704,7838,7972,8106,8240])if(visible({x,y:4414},128))arch(c,x,ARENA_BOUNDS.y-17,111);
  if(visible({x:ARENA_RING.x+ARENA_RING.w/2,y:ARENA_RING.y+ARENA_RING.h/2},245))ring(c);
  tavernGround(c);
- if(visible({x:8192,y:4620},136))barBack(c);
+ const barX=ARENA_COUNTER.x+ARENA_COUNTER.w/2;
+ if(visible({x:barX,y:ARENA_COUNTER.y-50},136))barBack(c);
  label(c,'WEAPON RACK',ARENA_RACK.x,ARENA_RACK.y-40,9);
- label(c,'THE LAMPLIT VAULT',8192,4540,15);
+ label(c,'THE LAMPLIT VAULT',barX,ARENA_COUNTER.y-130,15);
  label(c,'MERIDIAN HALL',ARENA_STAIRS.x,ARENA_STAIRS.y+29,10);
  for(const [x,y] of lampPositions)lamp(c,x,y,g.time,visible);
  for(const [x,y]of ARENA_TORCHES)if(visible({x,y},70))torchGlow(c,x,y,g.time);

@@ -126,17 +126,42 @@ function torch(c,x,y,time){
 
 const gallerySconces=[[93,440],[251,439],[451,306],[585,306],[785,112],[968,113]];
 const loftSconces=[[111,224],[428,222]];
+// The castle writing set extends 70 pixels across the desktop.
+const writingDesk={x:352,y:370,w:82,h:36,kind:'desk'};
 
-function flightEdges(stair){
-  const {x,y,angle,length,width}=stair,co=Math.cos(angle),si=Math.sin(angle),hx=length/2,hy=width/2-4;
-  const project=(dx,dy)=>({x:x+dx*co-dy*si,y:y+dx*si+dy*co});
-  return [-hy,hy].map(offset=>[project(-hx+6,offset),project(hx-6,offset)]);
+// The walkable ends overlap the docks to transfer riders. Draw only the
+// exposed span, including while the flight is swinging into a landing.
+function spanLimits(map,stair){
+  const from=map.landings.find(p=>p.id===stair.from);
+  const to=map.landings.find(p=>p.id===stair.to);
+  return {from,to,left:from.x+from.w,right:to.x};
 }
 
-function drawFlight(c,stair){
+export function movingFlightRailEdges(map,stair){
+  const {from,to,left,right}=spanLimits(map,stair);
+  const {x,y,angle,length,width}=stair,co=Math.cos(angle),si=Math.sin(angle),hx=length/2,hy=width/2-4;
+  const project=(dx,dy)=>({x:x+dx*co-dy*si,y:y+dx*si+dy*co});
+  return [-hy,hy].map(offset=>{
+    const a=project(-hx+6,offset),b=project(hx-6,offset);
+    const at=u=>({x:u,y:a.y+(u-a.x)*si/co});
+    // An oblique rail can cross the lower corner after missing the side.
+    const meets=(dock,u,end)=>{
+      const y=at(u).y;
+      return Math.max(y,end.y)>=dock.y && Math.min(y,end.y)<=dock.y+dock.h;
+    };
+    return [a.x<left+3&&meets(from,left,a)?at(left+3):a,
+      b.x>right-3&&meets(to,right,b)?at(right-3):b];
+  });
+}
+
+function drawFlight(c,map,stair){
   const {x,y,angle,length,width}=stair;
   const left=-length/2,top=-width/2;
-  c.save();c.translate(x,y);c.rotate(angle);
+  const {from,to}=spanLimits(map,stair);
+  c.save();c.beginPath();c.rect(0,0,map.width,map.height);
+  for(const dock of [from,to])c.rect(dock.x,dock.y,dock.w,dock.h+23);
+  c.clip('evenodd');
+  c.translate(x,y);c.rotate(angle);
   fill(c,'#00071272',left+4,top+16,length+7,width+15);
   fill(c,'#2f2e39',left,top+7,length,width+8);
   fill(c,'#625752',left+1,top+9,length-2,width+2);
@@ -196,6 +221,10 @@ function loftGround(c,map){
   drawCastleMaterial(c,375,300,'oak');
   drawCastleRunner(c,{x:80,y:112,w:212,h:98,kind:'arcaneRug'});
   c.restore();
+  const flameX=writingDesk.x+writingDesk.w-9,flameY=writingDesk.y-11;
+  const light=c.createRadialGradient(flameX,flameY,1,flameX,flameY,32);
+  light.addColorStop(0,'#f3bb6855');light.addColorStop(1,'#b8792700');
+  fill(c,light,flameX-32,flameY-32,64,64);
   loftStairwell(c,map.ports[0]);
   c.save();shape(c,map.floor);c.strokeStyle='#433b40';c.lineWidth=14;c.stroke();
   c.strokeStyle='#77695e';c.lineWidth=8;c.stroke();c.strokeStyle='#b8a486';c.lineWidth=2;c.stroke();c.restore();
@@ -214,6 +243,17 @@ function drawArchitecture(c,map){
       const {x,y,w,h}=landing;
       stoneFace(c,x,y+h,w,23);
       stoneFloor(c,landing);
+      for(const side of ['left','right']){
+        const gap=dockingGaps[landing.id]?.[side];
+        if(!gap)continue;
+        const sx=side==='left'?x:x+w-5;
+        fill(c,'#504745',sx,gap[0],5,gap[1]-gap[0]);
+        fill(c,'#ac9576',sx+1,gap[0],2,gap[1]-gap[0]);
+        const middle=Math.round((gap[0]+gap[1])/2);
+        fill(c,'#51433c',sx,middle-6,5,12);
+        fill(c,'#d3a761',sx+1,middle-5,3,10);
+        for(const y of [middle-4,middle+3])fill(c,'#775939',sx+2,y,1,1);
+      }
       stoneFace(c,x,y-39,w,39);
       fill(c,'#3e374227',x,y,w,12);
     }
@@ -227,7 +267,7 @@ export function drawMovingGalleryGround(c,map,stairs,gTime){
     drawArchitecture(canvas.getContext('2d'),map);backgrounds.set(map,canvas);
   }
   c.imageSmoothingEnabled=false;c.drawImage(backgrounds.get(map),0,0);
-  for(const stair of stairs)drawFlight(c,stair);
+  for(const stair of stairs)drawFlight(c,map,stair);
   for(const port of map.ports){
     const torchY=port.y+(map.floor?22:-10);
     for(const offset of [-35,35])torch(c,port.x+offset,torchY,gTime);
@@ -273,7 +313,7 @@ function propsFor(map){
   if(!map.floor)for(const port of map.ports)subjects.push({depth:port.y,clip:[port.x-46,port.y-72,port.x+46,port.y+10],paint:c=>arch(c,port.x,port.y)});
   if(map.floor){
     subjects.push({depth:186,clip:[179,116,360,225],paint:c=>drawCastleStack(c,269,196,bells,{squash:.82,lift:.94})});
-    for(const table of [{x:101,y:235,w:32,h:24,kind:'shelves'},{x:411,y:276,w:30,h:23,kind:'crates'},{x:379,y:375,w:39,h:21,kind:'desk'}]){
+    for(const table of [{x:101,y:235,w:32,h:24,kind:'shelves'},{x:411,y:276,w:30,h:23,kind:'crates'},writingDesk]){
       subjects.push({depth:table.y+table.h,clip:[table.x-8,table.y-55,table.x+table.w+8,table.y+table.h+10],paint:c=>castleFurniture(c,table,0)});
     }
   }else for(const landing of map.landings){
@@ -289,9 +329,9 @@ function propsFor(map){
 export function movingGallerySubjects(map,stairs,view){
   const subjects=propsFor(map).filter(figure=>inside(view,...figure.clip));
   for(const stair of stairs){
-    for(const [edge,points] of flightEdges(stair).entries()){
+    for(const [edge,points] of movingFlightRailEdges(map,stair).entries()){
       const [a,b]=points;
-      const sections=Math.ceil(stair.length/48);
+      const sections=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/48);
       for(let section=0;section<sections;section++){
         const lerp=(a,b,ratio)=>a+(b-a)*ratio;
         const from=section/sections,to=(section+1)/sections;

@@ -1,4 +1,4 @@
-import {cemeteryShoreMargin,sketchBeachMargin,sketchUniformSurfaceTile,wildLandsPathAt} from './wild-lands-geography.mjs';
+import {cemeteryShoreMargin,sandEdge,sketchBeachMargin,sketchUniformSurfaceTile,wildLandsPathAt} from './wild-lands-geography.mjs';
 import {castleIslandSandEdge,castleIslandShoreRegion,northernRoad} from './wild-north-geography.mjs';
 import {wildHash,wildLandsGround,wildLandsSurface,wildLandsSurfaceAt} from './wild-lands-world.mjs';
 import {forestGroundTone} from './forest-art.mjs';
@@ -7,7 +7,6 @@ const SAND=['#bca479','#c6ad80','#d0b68a','#d8bf93','#dfc89f'];
 const CASTLE_SAND=['#c5b38b','#cebe95','#d9caa3','#e1d4b0','#e9dfbf'];
 const CASTLE_BEACH_ROAD=['#94876c','#a09073','#ad9e7b','#bfaf8c','#cebe95'];
 const grassPlan={seed:42,routeField:new Float32Array(10000).fill(200)};
-const sandEdge=(x,y)=>sketchBeachMargin(x,y)+7*Math.sin(x*.083-y*.091)+4*Math.sin(x*.149+y*.155);
 
 export function wildSandTone(x,y){
  const dune=.66*Math.sin(x*.025+y*.037+Math.sin(y*.018))+.34*Math.sin(x*.053-y*.067);

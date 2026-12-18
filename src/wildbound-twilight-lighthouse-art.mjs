@@ -3,7 +3,7 @@ import {drawNorthernBeacon} from './northern-beacon-art.mjs';
 import {drawRedwoodDepthObject} from "./redwood-depth-art.mjs";
 import {drawNativeBeachProp} from "./beach-props.mjs";
 import { TWILIGHT_LIGHTHOUSE, drawTwilightBoundary } from './wildbound-twilight-edge.mjs';
-import { LIGHTHOUSE_APPROACH, LIGHTHOUSE_DOCK, lighthouseShoreRadius, isLighthouseRoom, lighthousePeople } from './wildbound-twilight-lighthouse.mjs';
+import { LIGHTHOUSE_APPROACH, LIGHTHOUSE_DOCK, LIGHTHOUSE_STEPS, lighthouseStepX, lighthouseShoreRadius, isLighthouseRoom, lighthousePeople } from './wildbound-twilight-lighthouse.mjs';
 
 const { x, y } = TWILIGHT_LIGHTHOUSE;
 const rim = { wall: '#647273', shade: '#424a58', dark: '#28343c', light: '#a5a399', trim: '#987b65' };
@@ -32,7 +32,7 @@ function islandRaster(){
     if(d>1.09)continue;
     const edge=d+.013*(n-.5);
     const patch=Math.sin(i*.09+j*.04)+Math.sin(j*.14-i*.03)+n;
-    const path=j>23&&j<136&&Math.abs(i-8*Math.sin(j*.048))<12+n*6;
+    const path=j>23&&j<171&&Math.abs(i-lighthouseStepX(j))<12+n*6;
     const color=edge>1.04?'#63b6b641':edge>1.01?'#7dc9bc91':edge>.99?'#d5edce':
       edge>.96?'#b69872':edge>.9?'#e1c691':edge>.86?'#b8b572':path?'#bfaa73':
       patch>1.4?'#85a44e':patch>0?'#759949':patch>-.8?'#678942':'#5d803e';
@@ -63,10 +63,10 @@ function islandRaster(){
     }
   }
   c.restore();
-  for(let j=45;j<125;j+=10){
-    const i=Math.round(Math.sin(j*.048)*8);
-    rect(c,'#967e5c',i-8,j,18,6);
-    rect(c,'#dbc59b',i-9,j-1,18,5);
+  for(const [i,j] of LIGHTHOUSE_STEPS){
+    const wear=Math.max(0,(j-135)/10);
+    rect(c,'#967e5c',i-8+wear,j,18-2*wear,6);
+    rect(c,'#dbc59b',i-9+wear,j-1,18-2*wear,5);
   }
   const {left,right,top,bottom}=LIGHTHOUSE_DOCK;
   rect(c,'#253e4699',left+3,top+9,right-left,bottom-top+5);
@@ -126,9 +126,39 @@ export function drawBeaconSubject(ctx,game,subject){
   drawNorthernBeacon(ctx,game.trainTest.twilightLighthouse?.lit,game.time);ctx.restore();
 }
 
+function exitSteps(ctx) {
+  rect(ctx, '#28242e', -19, 29, 38, 26);
+  for (const side of [-1,1]) {
+    rect(ctx, '#88674e', side*17-1, 30, 3, 24);
+    rect(ctx, '#dfb572', side*17-1, 30, 1, 24);
+    rect(ctx, '#2b272a', side*17-3, 25, 7, 10);
+    rect(ctx, '#aa7d4c', side*17-2, 25, 5, 8);
+    rect(ctx, '#ffda90', side*17-2, 25, 5, 2);
+  }
+  const edges = ['#ffda90','#deb77a','#c59968','#a57a54'];
+  for (let i=0;i<4;i++) {
+    const half=15-i, top=31+i*6;
+    rect(ctx, '#604b42', -half, top, half*2, 4);
+    rect(ctx, edges[i], -half, top, half*2, 2);
+    rect(ctx, '#332e31', i%2 ? -6 : 5, top+2, 1, 2);
+  }
+}
+
 function drawHatch(ctx, x, y, up) {
-  rect(ctx, '#2b272a', x - 14, y - 11, 28, 22);
-  rect(ctx, '#968664', x - 14, y - 11, 28, 2);
+  if (up) {
+    // Recess the head of the ladder into the curved wall.
+    rect(ctx, '#20222d', x-15, y-23, 31, 16);
+    rect(ctx, '#161923', x-12, y-26, 25, 18);
+    rect(ctx, '#b48a5b', x-12, y-27, 25, 3);
+    rect(ctx, '#e1b876', x-10, y-27, 21, 1);
+    for (const side of [-1,1]) {
+      rect(ctx, '#906745', x+side*13-1, y-24, 3, 16);
+      rect(ctx, '#d7b276', x+side*13-1, y-23, 3, 2);
+      rect(ctx, '#d7b276', x+side*13-1, y-11, 3, 2);
+    }
+  }
+  rect(ctx, '#2b272a', x - 14, y - (up ? 8 : 11), 28, up ? 19 : 22);
+  if (!up) rect(ctx, '#968664', x - 14, y - 11, 28, 2);
   rect(ctx, '#81765f', x - 14, y + 7, 28, 4);
   for (const dx of [-5, 5]) rect(ctx, '#c3a771', x + dx, y - 11 - (up ? 8 : 0), 2, 19 + (up ? 8 : 0));
   for (let i = -2; i < 2; i++) rect(ctx, '#a08055', x - 3, y + i * 4 - (up ? 5 : 0), 8, 2);
@@ -316,8 +346,7 @@ export function drawTwilightLighthouseInterior(ctx, game, bounds) {
   if (room.endsWith('machine')) {
     drawHatch(ctx, 57, -35, true);
     generator(ctx,progress.powered,game.time||0);
-    rect(ctx, '#332e31', -15, 36, 30, 14);
-    rect(ctx, '#a88c65', -17, 45, 34, 3);
+    exitSteps(ctx);
   } else if (room.endsWith('keeper')) {
     drawHatch(ctx, -58, 33, false);
     drawHatch(ctx, 57, -35, true);

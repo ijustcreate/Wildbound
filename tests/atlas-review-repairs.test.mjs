@@ -124,6 +124,25 @@ test('South bluff campsite has unobstructed seating and tent sightlines',async()
  for(const x of [3859,3922])assert.equal(meadowAllowed({trainTest},x,-2968),false);
  assert.equal(railwayTreeClear(trainTest,{kind:'tree',x:3918,y:-3060,rootY:-3012,size:144}),false);
 });
+test('Brinebell east bridge has a dry unobstructed lane to the marsh door',async()=>{
+ const {BRINEBELL_ROADS:roads,BRINEBELL_SITES,brinebellBlocked}=await import('../src/brinebell-layout.mjs');
+ const design=wildLandsDesign(),house=BRINEBELL_SITES.find(s=>s.key==='marsh');
+ const route=[...roads[2].filter(p=>p.x>17680),...roads.at(-1)];
+ assert.ok(Math.hypot(route.at(-1).x-house.x,route.at(-1).y-house.y)<10);
+ for(let i=1;i<route.length;i++)for(let j=1;j<=12;j++){
+  const a=route[i-1],b=route[i],x=a.x+(b.x-a.x)*j/12,y=a.y+(b.y-a.y)*j/12;
+  assert.ok(y>-4660);
+  assert.equal(wildLandsSurfaceAt(design,x,y),'grass');
+  assert.equal(brinebellBlocked(design,x,y,10),false);
+ }
+});
+test('Lower fountain apron joins the Brinebell loop continuously',async()=>{
+ const {BRINEBELL:b,brinebellRoadAt}=await import('../src/brinebell-layout.mjs');
+ for(let i=0;i<=90;i++){
+  const a=i*Math.PI/90;
+  assert.ok(brinebellRoadAt(b.x+119*Math.cos(a),b.y+106*Math.sin(a)),String(i));
+ }
+});
 test('Brinebell north lane reaches the orchard canopy',async()=>{
  const {brinebellRoadAt,surveyPoint}=await import('../src/brinebell-layout.mjs');
  for(const [u,v] of [[330,56],[343,66],[347,82],[349,109]]){
@@ -156,6 +175,22 @@ test('The Brinebell south lane meets the bridge and the brook reaches the arch',
   const p=surveyPoint(865,v);
   assert.equal(brinebellSurface(p.x,p.y)==='grass',v===132);
  }
+});
+test('Castle crossing panels cover both walks but leave sleepers visible between',async()=>{
+ const {crossingPanelsAt}=await import('../src/train-track-art.mjs');
+ assert.ok(crossingPanelsAt(3730,-4843));
+ assert.ok(crossingPanelsAt(3645,-4660));
+ assert.ok(!crossingPanelsAt(3680,-4770));
+ assert.ok(crossingPanelsAt(8870,7792));
+});
+test('Campus stores path finishes at the middle of the front wall',async()=>{
+ const {HOGWARTS_CAMPUS_WALKS,HOGWARTS_WINGS,hogwartsExteriorBlocked}=await import('../src/wild-north-geography.mjs');
+ const store=HOGWARTS_WINGS.find(w=>w.kind==='stores');
+ const points=HOGWARTS_CAMPUS_WALKS[2].points;
+ const [x,y]=points.at(-1);
+ assert.ok(Math.abs(x-store.x-store.w/2)<=1);
+ assert.equal(y,store.y+store.d);
+ for(const [a,b] of points.slice(3,-1))assert.equal(hogwartsExteriorBlocked(3380+a,-5250+b,10),false);
 });
 test('Castle bend follows the road within tiles at the train crossing',async()=>{
  const {drawCastleBeachEdge}=await import('../src/wild-sand-art.mjs');
@@ -274,10 +309,21 @@ test('Westhaven and Southbank retain walkable decking over natural water',async(
   assert.equal(meadowAllowed({trainTest:{design:d}},x,y,0,true),false);
  }
 });
+test('North bay turns gradually through the sea boundary',async()=>{
+ const {TWILIGHT_EDGE:edge}=await import('../src/wildbound-twilight-edge.mjs');
+ const bay=edge.filter(([x,y])=>x>5600&&x<7200&&y<-7400);
+ assert.ok(bay.length>3);
+ const slopes=bay.slice(1).map(([x,y],i)=>Math.atan2(y-bay[i][1],x-bay[i][0]));
+ for(let i=1;i<slopes.length;i++)assert.ok(Math.abs(slopes[i]-slopes[i-1])<.12);
+});
 test('Lighthouse paving stays on dry ground outside the plinth to the door',async()=>{
- const {LIGHTHOUSE_APPROACH,twilightLighthouseSurface,blockedLighthouseExterior}=await import('../src/wildbound-twilight-lighthouse.mjs');
+ const {LIGHTHOUSE_APPROACH,LIGHTHOUSE_STEPS,lighthouseShoreRadius,twilightLighthouseSurface,blockedLighthouseExterior}=await import('../src/wildbound-twilight-lighthouse.mjs');
  const {TWILIGHT_LIGHTHOUSE:g}=await import('../src/wildbound-twilight-edge.mjs');
  const trail=[[250,-68],[132,-68],...LIGHTHOUSE_APPROACH,[0,48]];
+ trail.push(...LIGHTHOUSE_STEPS.slice(1));
+ const [lastX,lastY]=trail.at(-1);
+ // The last tread spans y-1 through y+3. Its seaward lip reaches sand.
+ assert.ok(lighthouseShoreRadius(lastX,lastY+3)>.9);
  for(let i=1;i<trail.length;i++)for(let j=0;j<=30;j++){
   const x=g.x+trail[i-1][0]+(trail[i][0]-trail[i-1][0])*j/30;
   const y=g.y+trail[i-1][1]+(trail[i][1]-trail[i-1][1])*j/30;
@@ -336,12 +382,34 @@ test('Lighthouse generator repair, keeper and ladders retain their interaction p
  assert.ok(interactLighthouse(game,player));
  assert.equal(game.trainTest.twilightLighthouse.powered,true);
  assert.equal(lighthousePrompt(game,player),'INSPECT THE GENERATOR');
+ assert.equal(lighthousePrompt(game,{hp:100,x,y:y+41}),'LEAVE THE LIGHTHOUSE');
+ assert.match(lighthousePrompt(game,{hp:100,x:x+57,y:y-35}),/CLIMB TO THE KEEPER/);
  design.activeRoom='twilight-lighthouse-keeper';
  for(const [dx,dy,label] of [[-58,33,/DOWN TO THE MACHINE/],[57,-35,/CLIMB TO THE LANTERN/],[-17,6,/TALK TO THE LIGHTHOUSE KEEPER/]]){
   assert.match(lighthousePrompt(game,{hp:100,x:x+dx,y:y+dy}),label);
  }
 });
 
+test('North Brinebell trees leave the tide line and garden trunks clear',async()=>{
+ const {harborWoodland}=await import('../src/brinebell-ground-art.mjs');
+ const {northernCoastMargin}=await import('../src/wild-north-geography.mjs');
+ const trees=harborWoodland({left:16770,right:17490,top:-5322,bottom:-4890}).filter(p=>p.x>=16700&&p.x<17560);
+ const garden=brinebellBuildings(wildLandsDesign()).flatMap(h=>h.trees).filter(p=>p.kind==='tree');
+ assert.ok(trees.length>=4);
+ for(const p of trees){
+  assert.ok(northernCoastMargin(p.x,p.rootY)>=30);
+  for(const q of trees.concat(garden))if(p!==q)assert.ok(Math.hypot(p.x-q.x,p.rootY-q.rootY)>=92);
+ }
+});
+test('West portal sea stack clears palm crown and keeps its collision index',async()=>{
+ const {nativeWildProps}=await import('../src/wild-native-biomes.mjs');
+ const {buildTrainRoute}=await import('../src/train-track.mjs');
+ const design=wildLandsDesign(),t={design,route:buildTrainRoute(design),streamDisabled:true,prepareWorkerRegions:true};
+ const props=nativeWildProps(t,{left:7500,right:8220,top:-6913,bottom:-6481});
+ const rock=props.find(p=>p.id.endsWith('4:-5:coast:27')),palm=props.find(p=>p.id.endsWith('4:-5:coast:11'));
+ assert.ok(palm.rootY-rock.rootY>palm.size+30);
+ assert.ok(t.nativeCollision.get(Math.floor(rock.x/256)+':'+Math.floor(rock.rootY/256))?.includes(rock));
+});
 test('Tidal arch and both collision feet stay on the dry bank with an open passage',async()=>{
  const {nativeWildProps}=await import('../src/wild-native-biomes.mjs');
  const {buildTrainRoute}=await import('../src/train-track.mjs');
@@ -410,6 +478,43 @@ test('WL-76 station roofline follows the snow boundary and leaves the village la
  assert.equal(meadowAllowed(g,8160,4170),false);
 });
 
+test('Last bayou tread remains visible as the raised deck leaves the camera',async()=>{
+ const {drawWildLandsCrossings}=await import('../src/wild-lands-art.mjs');
+ const draws=[];
+ drawWildLandsCrossings({fillRect(...args){draws.push(args)}},{wildLands:true},
+  {left:12910,right:13010,top:3604,bottom:3680});
+ assert.ok(draws.some(([x,y,w,h])=>x<12960&&x+w>12960&&y+h>3604));
+});
+test('Southern boardwalk and bayou steps stay clear of native ground cover',async()=>{
+ const {nativeWildProps}=await import('../src/wild-native-biomes.mjs');
+ const {buildTrainRoute}=await import('../src/train-track.mjs');
+ const design=wildLandsDesign(),t={design,route:buildTrainRoute(design),streamDisabled:true,prepareWorkerRegions:true};
+ for(const [x,y,half] of [[8870,7905,75],[12960,3500,55]]){
+  const cover=nativeWildProps(t,{left:x-250,right:x+250,top:y-160,bottom:y+160})
+   .filter(p=>['tall_grass','bush','forest_understory'].includes(p.kind)&&Math.abs(p.x-x)<250&&Math.abs(p.rootY-y)<90);
+  assert.ok(cover.length);
+  for(const p of cover)assert.ok(Math.abs(p.x-x)>=half+p.size*.45,p.id);
+ }
+});
+test('Cattails clear the swamp rail even when the other service is active',async()=>{
+ const {riverBankVegetation}=await import('../src/wild-river-vegetation.mjs');
+ const {buildTrainRoute}=await import('../src/train-track.mjs');
+ const design=wildLandsDesign(),route=buildTrainRoute(design,'wild-loop'),other=buildTrainRoute(design,'north-island-service');
+ const area={left:10980,right:11100,top:1550,bottom:1950};
+ const plants=riverBankVegetation(design,area,{route,otherRoutes:[other]});
+ assert.ok(plants.some(p=>p.kind==='cattail'));
+ assert.ok(!plants.some(p=>p.kind==='cattail'&&p.x===11039&&p.y===1842));
+ assert.deepEqual(plants,riverBankVegetation(design,area,{route:other,otherRoutes:[route]}));
+});
+test('WL-136 grass meets the fine sand contour on both sides of the west rail bend',async()=>{
+ const {meadowAllowed}=await import('../src/pixel-meadow.mjs');
+ const {buildTrainRoute}=await import('../src/train-track.mjs');
+ const design=wildLandsDesign(),g={trainTest:{design,route:buildTrainRoute(design)}};
+ for(const [x,y] of [[2050,770],[2070,786],[2330,818],[2360,834]]){
+  assert.equal(meadowAllowed(g,x,y),false);
+  assert.equal(meadowAllowed(g,x,y+8),true);
+ }
+});
 test('WL-67 the meadow tapers before the western dune tile boundary',async()=>{
  const {meadowAllowed}=await import('../src/pixel-meadow.mjs');
  const {buildTrainRoute}=await import('../src/train-track.mjs');

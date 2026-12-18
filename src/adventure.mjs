@@ -1,3 +1,5 @@
+import {equippedShield} from './items.mjs';
+import {STRANGE_MUSHROOM,eatStrangeMushroom,tickGrowth} from './strange-mushroom.mjs';
 import {workshopAction} from './treasure-workshop.mjs';
 import {forgeRoll} from './items.mjs';
 import {worldChestFor} from './world-chest.mjs';
@@ -1189,6 +1191,7 @@ export const adventureMethods = {
         else if(isZonkoConsumable(item?.type))useZonkoConsumable(this,p,item,u.index);
         else if(item?.type===BROOM_SPEED_POTION)drinkBroomSpeedPotion(this,p,u.index);
         else if(isFortescueIceCream(item?.type))eatFortescueIceCream(this,p,u.index);
+        else if(item?.type===STRANGE_MUSHROOM)eatStrangeMushroom(this,p,u.index);
         else if(item?.type===SHRINKING_CANDY)eatShrinkingCandy(this,p,u.index);
         else if (item?.type === "stamina_potion") useStamina(p);
         else if(ITEMS[item?.type]?.food&&ITEMS[item.type].heal>0){
@@ -1216,7 +1219,10 @@ export const adventureMethods = {
       this.inventoryAction(p, "split");
     if ((action === "offhand"||action==='equipOffhand') && u.panel === "pack") {
       if (p.inventory[u.index]?.qty > 1) this.inventoryAction(p, "split");
-      else equip(p, u.index, "hand2");
+      else {
+        const def=ITEMS[p.inventory[u.index]?.type];
+        equip(p,u.index,def?.slot==='hand2'&&def.eitherHand?'hand1':'hand2');
+      }
     }
     if ((action==='drop'||(action==='store'&&!storage&&!u.shop))&&u.panel==='gear'&&canDropInventoryItem(this,p)) {
       let slot=SLOTS[u.index];
@@ -1346,7 +1352,7 @@ export const adventureMethods = {
         if (edge("interact"))p.interactAnimation=.35;
         if (edge("summon")) this.raiseSkeleton(p);
         if (edge("potion")) this.usePotion(p);
-        p.blocking = !!i.block && !hasAimWeapon(p) && itemKind(p.equipment.hand2) === "shield";
+        p.blocking = !!(i.block||i.holdPosition) && !hasAimWeapon(p) && !!equippedShield(p);
         if(p.blocking && edge('block'))raiseCounterGuard(this,p);
         p.bowAiming = Boolean(p.bowAiming);
         if(edge("bait"))this.throwBait(p);
@@ -1438,6 +1444,7 @@ export const adventureMethods = {
       tickBroomSpeedPotion(p,dt);
       tickFortescueIceCream(p,dt);
       tickShrinkingCandy(p,dt);
+      tickGrowth(p,dt);
       tickReturnedHeartGlow(p,dt);
       p.staminaBoost = Math.max(0, (p.staminaBoost || 0) - dt);
       p.salvageFinish=Math.max(0,(p.salvageFinish||0)-dt);
@@ -1676,16 +1683,15 @@ export const adventureMethods = {
               ? a.z>0 && Math.hypot(a.x-e.x,(a.y-a.z)-(e.y-(e.practiceHitHeight??18)))<(e.practiceHitHeight===undefined?23:e.hitRadius)
               : dist(e,a)<(e.tickTockCrocodile?57:e.wildSlimeRole==='boss'?e.hitRadius:19) && a.z<38) && clearShot(this,a,e));
         if (target && (target.practiceTarget || target.smokeMonsterRole || a.z < 38)) {
-          this.onSound("hit",a);
+          if(!a.hostile&&!this.players.includes(target))this.onSound("hit",a);
           if(a.rock)this.effects.push({particle:'rock-fragments',x:a.x,y:a.y-a.z,life:.42,duration:.42,seed:a.owner||0});
           if (a.hostile || this.players.includes(target)) {
-            if (this.shieldBlocks(target, a)) {
-              this.onSound("shield",target);
+            const before=target.hp;
+            if (this.hurt(target,flameArrowDamage(a),a,{reportBlock:true})==='blocked') {
               give(target.inventory, a.ammoType||"arrow");
               a.remove = true;
             } else {
-              const before=target.hp;
-              this.hurt(target, flameArrowDamage(a), a);
+              if(target.hp<before)this.onSound("hit",a);
               flameArrowTargetHit(a,target,before-target.hp);
               if(a.bansheeFrost&&target.hp<before&&target.hp>0)freezeBansheeTarget(this,target);
               frostImpact(this,a,target);
@@ -1735,24 +1741,30 @@ export const adventureMethods = {
     tickSuccubusKisses(this,dt);
   },
   shieldBlocks(p, source, charge = false) {
-    if (!source || !p.blocking) return false;
-    const d = dist(p, source) || 1;
-    const blocked = ((source.x - p.x) * p.faceX + (source.y - p.y) * p.faceY) / d > 0.25;
-    const caught = blocked && charge && catchChargeGuard(this,p,source);
-    if (blocked && source.state === "windup") {
+    const shield=equippedShield(p);
+    if(!shield?.blockChance||!source||p.hp<=0||p.invuln>0||p.invincible||p.fate==='ghost')return false;
+    const x=p.room?p.roomX:p.x,y=p.room?p.roomY:p.y;
+    // At contact an arrow may already have crossed the defender's center.
+    const incoming=source.rangeLeft!=null&&Math.hypot(source.vx,source.vy)>0;
+    const dx=incoming?-source.vx:source.x-x,dy=incoming?-source.vy:source.y-y;
+    const d=Math.hypot(dx,dy)||1;
+    const front=(dx*p.faceX+dy*p.faceY)/d>.25;
+    const guarding=front&&(p.blocking||p.holdingPosition||p.bowAiming||p.swordChargeAim);
+    const caught=front&&p.blocking&&charge&&catchChargeGuard(this,p,source);
+    if(!caught&&this.random()>=(guarding?shield.guardChance:shield.blockChance))return false;
+    if (guarding && source.state === "windup") {
       p.parry = 0.32;
       source.state = "recover";
       source.timer = 0.45;
     }
-    if(blocked&&stat(p,'guardBreakResist')>0)p.guardWardTime=Math.max(p.guardWardTime||0,.75);
-    if(blocked){
-      triggerCombatImpact(this,source,p,{kind:'shieldBlock'});
-      const dx=(source.x-p.x)/d,dy=(source.y-p.y)/d;
-      p.shieldContactAt=this.time;
-      emitGameplayFx(this,p.parry>0?'parry':'block',{x:(p.room?p.roomX:p.x)+dx*16,y:(p.room?p.roomY:p.y)+dy*10-20,room:p.room},{angle:Math.atan2(dy,dx)});
-      if(!p.room&&!p.jumpHeight)emitGameplayFx(this,'debris',{x:p.x-dx*8,y:p.y-dy*5},{scale:.13,life:.16});
-    }
-    return caught ? 'caught' : blocked;
+    if(shield.guardBreakResist>0)p.guardWardTime=Math.max(p.guardWardTime||0,.75);
+    this.onSound?.('shield',p);
+    this.effects.push({room:p.room,x,y:y-47-(p.room?0:(p.groundHeight||0)+(p.jumpHeight||0)),text:'Blocked',color:'#ffe19a',life:.85});
+    triggerCombatImpact(this,source,p,{kind:'shieldBlock'});
+    p.shieldContactAt=this.time;
+    emitGameplayFx(this,p.parry>0?'parry':'block',{x:x+dx/d*16,y:y+dy/d*10-20,room:p.room},{angle:Math.atan2(dy,dx)});
+    if(!p.room&&!p.jumpHeight)emitGameplayFx(this,'debris',{x:x-dx/d*8,y:y-dy/d*5},{scale:.13,life:.16});
+    return caught ? 'caught' : true;
   },
   shopOwner(p) {
     const door = this.portals.find((d) => d.id === p.room);

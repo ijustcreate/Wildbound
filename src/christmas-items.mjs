@@ -4,7 +4,7 @@ export const CHRISTMAS_ITEMS={
  wrapped_present:{name:'Wrapped present',stack:1,rarity:'unique',color:'#b83239',sellPrice:0,description:'A gift from Santa. Unwrap it to find a Christmas bell, chocolate and a blue toy train. Anything that does not fit drops safely at your feet.'},
  christmas_bell:{name:'Christmas bell',stack:1,rarity:'unique',color:'#d9b24b',sellPrice:0,description:'Ring to summon a gentle reindeer companion for this expedition. Follow its sparkling hoofprints across water on a trail of ice that melts after it leaves.'},
  christmas_chocolate:{name:'Christmas chocolate',stack:12,color:'#75452e',sellPrice:0,description:'Eat to restore all health.'},
- toy_train:{name:'Blue toy train',stack:1,rarity:'rare',color:'#579bb9',sellPrice:0,description:'Place a small oval track and blue train on the ground. Interact to run two more laps. Strike the track to pack it back into an item.'},
+ toy_train:{name:'Blue toy train',stack:1,rarity:'rare',color:'#579bb9',sellPrice:0,description:'Reusable trinket. Set down a rideable train and track for 30 seconds. One active train per trinket.'},
  santa_hat:{name:'Santa’s hat',base:'hat',slot:'head',stack:1,armor:1,color:'#b9343b',artColor:'#b9343b',santaGear:true,style:'santa',description:'A soft red hat with white fur and a bobbing pom-pom.'},
  santa_coat:{name:'Santa’s coat',base:'armor',slot:'chest',stack:1,armor:3,color:'#b9343b',artColor:'#b9343b',santaGear:true,description:'A generous red coat with a round belly, fur trim and a broad black belt.'},
  santa_mittens:{name:'Santa’s mittens',base:'gloves',slot:'gloves',stack:1,armor:1,color:'#f2e8d0',artColor:'#f2e8d0',santaGear:true},

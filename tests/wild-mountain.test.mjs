@@ -269,3 +269,12 @@ test('cave mobs route along connected dry rock shelves instead of trying to cros
  assert.ok(westmost<7480&&e.y>5075,'mob advances around the west edge of the pool');
  assert.equal(mountainHeight(d,e.x,e.y),0);
 });
+
+test('Holding wings carries summit height across the cliff and releases into a landing',()=>{
+ const {g,p,d}=wilds();Object.assign(p,point(MOUNTAIN_OCEAN_DESCENT.launch));p.equipment.shoulders='fairy_wings';
+ for(let i=0;i<45;i++)step(g,{x:1,jump:true});
+ assert.ok(p.x>18100,p.x);assert.ok(p.jumpHeight+p.trainGround>=500);assert.ok(p.wingHover);
+ for(let i=0;i<80;i++)step(g);
+ assert.ok(!p.peakFlight&&!p.wingHover&&!p.jumpHeight&&!p.mountainDescent);
+ assert.ok(!mountainTerrainBlocked(d,p.x,p.y,8));
+});

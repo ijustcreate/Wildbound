@@ -1,3 +1,4 @@
+import {COVE,ladder,covePrompt,coveBlocked,pool,near,releaseSword} from './skull-cove.mjs';
 import {COTTAGE,cottageBlocked} from './keeper-cottage.mjs';
 import {DEN,DEN_GATE,denBlocked} from './spider-den.mjs';
 import {spellTransition} from './portal-transition.mjs';
@@ -51,6 +52,7 @@ export const WILD_LANDS_EXIT={x:8000,y:5600};
 export const wildHash=(x,y)=>{let n=Math.imul(x|0,374761393)^Math.imul(y|0,668265263);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;};
 export const wildLandsBiome=sketchBiome;
 function resolveWildLandsSurface(d,x,y,sketch){
+ if(d.activeRoom===COVE)return pool(x,y)<1?'water':'grass';
  if(d.activeRoom===COTTAGE||d.activeRoom===VAULTS||d.activeRoom===DEN||scoobyCase(d.activeRoom))return 'grass';
  if(isLighthouseRoom(d))return 'grass';
  if(trialRoom(d.activeRoom)||d.activeRoom===TWILIGHT_PYRAMID_ROOM)return 'grass';
@@ -129,7 +131,7 @@ export function wildLandsTravel(g,id){
  for(const [i,p]of g.players.entries()){
   const point=stop.id==='buried-pyramid'&&inTwilightReality(g,p)?TWILIGHT_PYRAMID_RETURN:arrival;
   clearPirateRide(p);
-  delete p.mountainDescent;
+  delete p.mountainDescent;delete p.peakFlight;
   delete p.redwoodTier;delete p.redwoodFall;
   delete p.trainRide;Object.assign(p,{x:point.x+i*35,y:point.y,swimming:false,underBridge:false,trainDeck:false,trainGround:0,jumpHeight:0,jumpVelocity:0,ui:null});
  }
@@ -152,12 +154,15 @@ function nearbyWildGate(g,p){
   return t.wildLandsReturn&&Math.hypot(p.x-exit.x,p.y-exit.y)<=(exit===HOLLOW_EXIT?84:130)?exit:null;
  }
  if(g.players.some(q=>q.trainRide||q.pirateRide))return null;
+ if(near(p,ladder,68))return ladder;
  const gate=WILD_LANDS_GATES.find(s=>s!==SHADOW_GATE&&Math.hypot(s.x-p.x,s.y-p.y)<(s===HOLLOW_GATE?105:150));
  if(gate||p.swimming||p.underBridge)return gate??null;
  const shrine=nearbyNativeBayouShrine(t,p.x,p.y);
  return shrine&&{id:'caverns',name:'Bayou Caverns',entrance:shrine.id,x:p.x,y:p.y};
 }
 export function wildLandsGatePrompt(g,p){
+ if(g.trainTest?.design.activeRoom===COVE)return covePrompt(g,p)||(near(p,WILD_LANDS_EXIT,65)?'CLIMB OUT OF SKULL ROCK':'');
+ if(nearbyWildGate(g,p)===ladder)return 'CLIMB DOWN INTO SKULL ROCK';
  const gate=nearbyWildGate(g,p);
  return gate===HOLLOW_EXIT?'LEAVE SMUGGLERS’ HOLLOW':gate===WILD_LANDS_EXIT?'RETURN TO THE WILD LANDS':gate?'ENTER '+gate.name.toUpperCase():'';
 }
@@ -183,9 +188,9 @@ export function switchWildLandsLayer(g,room){
  const t=g.trainTest,previous=t.design.activeRoom||null;
  if(previous===(room||null))return;
  if(previous===HOLLOW_ROOM)crossHollow(g,t,false);
- else if(previous===DEN||previous==='caverns'||previous==='shadow'||castleStory(previous)||hogwartsMap(previous))crossBiomeRoom(g,t,previous,false);
+ else if(previous===COVE||previous===DEN||previous==='caverns'||previous==='shadow'||castleStory(previous)||hogwartsMap(previous))crossBiomeRoom(g,t,previous,false);
  if(room===HOLLOW_ROOM)crossHollow(g,t,true);
- else if(room===DEN||room==='caverns'||room==='shadow'||castleStory(room)||hogwartsMap(room))crossBiomeRoom(g,t,room,true);
+ else if(room===COVE||room===DEN||room==='caverns'||room==='shadow'||castleStory(room)||hogwartsMap(room))crossBiomeRoom(g,t,room,true);
  t.design.activeRoom=room||undefined;
 }
 export function interactShadowGate(g,p){
@@ -210,6 +215,8 @@ export function interactShadowGate(g,p){
 }
 
 export function wildLandsInteract(g,p){
+ if(releaseSword(g,p))return true;
+ if(g.trainTest?.design.activeRoom===COVE&&!near(p,WILD_LANDS_EXIT,65))return false;
  if(interactShadowGate(g,p))return true;
  const gate=nearbyWildGate(g,p);
  if(!gate)return false;
@@ -239,6 +246,7 @@ export function wildLandsInteract(g,p){
 export function wildLandsBlocked(d,x,y,t=null,radius=0,overSmallRock=false,overFence=false){
  if(d.activeRoom===COTTAGE)return cottageBlocked(x,y,radius);
  if(d.activeRoom===VAULTS)return vaultBlocked(x,y,radius);
+ if(d.activeRoom===COVE)return coveBlocked(x,y,radius);
  if(d.activeRoom===DEN)return denBlocked(x,y,radius);
  if(!d.activeRoom&&Math.hypot(x-DEN_GATE.x,(y-DEN_GATE.y+35)*2)<85+radius)return true;
  if(!d.activeRoom&&brinebellBlocked(d,x,y,radius,overFence))return true;

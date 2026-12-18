@@ -710,7 +710,7 @@ function finiteActorTarget(_g,target,actor){return target&&target.hp>0&&(target.
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function deal(g,target,actor,amount){
   if(!finiteActorTarget(g,target,actor)||target.invuln>0||g.shieldBlocks?.(target,actor))return false;
-  const hp=target.hp;if(typeof g.hurt==='function')g.hurt(target,amount,actor);else target.hp=Math.max(0,target.hp-amount);
+  const hp=target.hp;if(typeof g.hurt==='function')g.hurt(target,amount,actor,{shieldChecked:true});else target.hp=Math.max(0,target.hp-amount);
   return target.hp<hp;
 }
 function clearConstructShot(g,a,b){if(!g.projectileBlocked)return true;const n=Math.max(1,Math.ceil(distance(a,b)/4));for(let i=1;i<n;i++)if(g.projectileBlocked(a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n,2))return false;return true;}

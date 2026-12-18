@@ -34,7 +34,7 @@ import {drawCastleMapMark} from './wild-castle-exterior.mjs';
 import {WILD_SLIME_HOLLOW} from './wild-slime-hollow-site.mjs';
 import {MOONVEIL_CIRCLE} from './wild-runic-sanctuary-site.mjs';
 import {coastalSiteIntersects} from './wild-coastal-sites.mjs';
-import {brinebellSurface,brinebellRoadAt,brinebellClearing,outlyingPierAt} from './brinebell-layout.mjs';
+import {beaconDeck,brinebellSurface,brinebellRoadAt,brinebellClearing,outlyingPierAt} from './brinebell-layout.mjs';
 import {inReedwatchBasin} from './reedwatch-layout.mjs';
 import {drawMermaidLagoonMap,mermaidLagoonGroundTone,mermaidLagoonWaterOpacity,mermaidLagoonWaterTone} from './wild-mermaid-lagoon.mjs';
 import {drawSkullRockMap,skullRockGround} from './wild-skull-rock.mjs';
@@ -125,6 +125,9 @@ export function nativeWaterBlock(d,left,top){
 const material=[null,'grass','water','shallow'];
 const code=kind=>kind==='grass'?1:kind==='shallow'?3:2;
 export function nativeWaterRuns(d,x,y,surface){
+ if(!d.activeRoom&&x+36>beaconDeck.x&&x-4<beaconDeck.x+beaconDeck.w&&
+    y+36>beaconDeck.y&&y-4<beaconDeck.y+beaconDeck.h)
+  return waterRunsAt(x,y,(u,v)=>brinebellSurface(u,v,true));
  // Decks are walkable but the surf follows the natural bank underneath.
  if(!d.activeRoom&&outlyingPierAt(x+16,y+16,29))return waterRunsAt(x,y,sketchSurfaceAt);
  const paved=stationWaterBlocker(d,x,y);
@@ -509,7 +512,8 @@ function visiblePoint(bounds,p,r=500){return p.x>bounds.left-r&&p.x<bounds.right
 export function drawWildLandsCrossings(c,d,bounds){
  if(!d.wildLands||d.activeRoom)return;
  for(const b of WILD_BRIDGES){
-  if(!visiblePoint(bounds,b,Math.max(b.w,b.h)/2+12))continue;
+  const apron=b.id==='bayou'?20:12;
+  if(!visiblePoint(bounds,b,Math.max(b.w,b.h)/2+apron))continue;
   drawWildLandsCrossing(c,b);
  }
 }
@@ -680,7 +684,7 @@ export function drawWildLandsLandmarks(c,t,bounds,g=null,twilight=!!g&&inTwiligh
 export function drawWildLandsGatePortals(c,t,bounds,twilight,sorted=false){
  const d=t.design;
  if(d.activeRoom){
-  if(d.activeRoom===DEN)return;
+  if(d.activeRoom===DEN||d.activeRoom==='skull-cove')return;
   drawPortal(c,{...WILD_LANDS_EXIT,color:d.activeRoom==='shadow'?'#aa55ff':'#66c6d7'},t.time,'');
   return;
  }

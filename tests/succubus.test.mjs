@@ -95,7 +95,7 @@ test('Kiss windup produces a slow bounded heart; it charms only once on real col
 });
 test('Hearts are blocked by geometry, shields, dodge invulnerability and airborne clearance',()=>{
  for(const mode of ['wall','shield','dodge','jump']){const {g,p}=field(),e=demon(g);g.succubusKisses=[{owner:e.id,x:p.x,y:p.y,vx:0,vy:0,life:1}];
-  if(mode==='wall')g.projectileBlocked=()=>true;if(mode==='shield'){p.blocking=true;p.faceX=1;p.faceY=0;g.succubusKisses[0].x+=5;}if(mode==='dodge')p.invuln=.32;if(mode==='jump')p.jumpHeight=24;
+  if(mode==='wall')g.projectileBlocked=()=>true;if(mode==='shield'){p.equipment.hand2='shield';g.random=()=>.25;p.blocking=true;p.faceX=1;p.faceY=0;g.succubusKisses[0].x+=5;}if(mode==='dodge')p.invuln=.32;if(mode==='jump')p.jumpHeight=24;
   tickSuccubusKisses(g,.05);assert.equal(isCharmed(p),false,mode);
  }
  const {g,p}=field(),e=demon(g);g.succubusKisses=Array.from({length:100},()=>({owner:e.id,x:100,y:100,vx:0,vy:0,life:1}));tickSuccubusKisses(g,.05);assert.equal(g.succubusKisses.length,CHARM_KISS_LIMIT);p.hp=0;assert.equal(applyCharm(g,p,e),false);

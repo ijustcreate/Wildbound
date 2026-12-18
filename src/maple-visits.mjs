@@ -13,7 +13,7 @@ export function courtSpeech(g,actor,text){
 export function shopPosition(v,p){
  return carProject(v,p.shopSide??29,p.shopAlong??61);
 }
-import {X,Y,poles,lots,makeCourtCars} from './maple-court.mjs';
+import {X,Y,poles,makeCourtCars} from './maple-court.mjs';
 
 export const flavors=['Strawberry','Honey','Mint'];
 export const scoops=['#ff8296','#ffc354','#72dcba'];
@@ -65,12 +65,12 @@ export function tickShop(g,p,input,use,dt){
  return true;
 }
 export const posters=poles.slice(1,-1).map(([x,y])=>({x:X(x),y:Y(y)}));
-const garage=lots[1].garage;
+
 export function hidingSpot(g,index){
  const car=g.trainTest.finalGame.courtCars?.[0]||parked[0];
  return [
   {x:car.x,y:car.y+32,hint:'under the car near the Park house'},
-  {x:garage.x+garage.w/2,y:garage.y+garage.h-35,hint:'inside the Park garage'},
+  {x:X(181),y:Y(40),hint:'in the side garden west of the Park house'},
   {x:X(82),y:Y(81),lift:48,hint:'up the tree north of the lemonade stand'}
  ][index];
 }

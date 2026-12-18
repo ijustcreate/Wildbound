@@ -1,3 +1,4 @@
+import {mushroomActive} from './strange-mushroom.mjs';
 import {hearthBlocks} from './floo-footprint.mjs';
 import {decision} from './simulation-cadence.mjs';
 import {approachDelta} from './crowd-grid.mjs';
@@ -118,6 +119,8 @@ export function structureBlocked(g,x,y,r=8,canOpenDoors=false,footOffset=14,elev
  y+=footOffset;
  if(overlookBlocked(g,x,y,r,elevation,projectile))return true;
  const clearsFence=!projectile&&(flying||from?.wingHover&&elevation>=32);
+ if(!projectile&&mushroomActive(from)&&house?.doors?.length&&insideHouse(x,y,house)&&
+    !insideHouse(from.x,from.y+footOffset,house))return true;
  const candidates=structureCandidates(g,x,y,r,house);
  if(candidates?.walls?.some(w=>sectionBlocked(w,x,y,r)&&!(clearsFence&&w.kind==='fence')&&!(w.kind==='window'&&w.broken&&!w.sectionDamage&&(projectile||elevation>=10))))return true;
  if(!canOpenDoors&&candidates?.doors?.some(d=>!d.open&&sectionBlocked(d,x,y,r)&&!(clearsFence&&d.kind==='gate')))return true;

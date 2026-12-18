@@ -42,7 +42,7 @@ export function seedSupplyChests(g, force=false) {
  for(const a of candidates){
   if(g.supplyChests.some(b=>Math.hypot(a.x-b.x,a.y-b.y)<220))continue;
   const chest={...a,id:'supply:'+g.seed+':'+g.supplyChests.length,biome:g.generatedEnvironment,opened:false,...theme,potions:1+Math.min(2,Math.floor(g.random()*3)),reward:g.random()<.12?theme.item:null};
-  ensureChestCritter(chest,g.generatedEnvironment);g.supplyChests.push(chest);
+  ensureChestCritter(chest,g.generatedEnvironment,g);g.supplyChests.push(chest);
   if(g.supplyChests.length>=count)break;
  }
 }

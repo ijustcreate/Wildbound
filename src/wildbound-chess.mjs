@@ -35,23 +35,36 @@ export function chessPosition(fen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR
   return { board, turn, castling: castling === '-' ? '' : castling || '', enPassant: chessIndex(ep), halfmove: Number(halfmove) || 0, fullmove: Number(fullmove) || 1 };
 }
 
-function attacked(board, square, side) {
+function attacked(board, square, side, sources) {
   const x = file(square), y = rank(square);
-  const pawn = pieceOf('p', side), step = side === 'w' ? 1 : -1;
-  if (board[squareAt(x - 1, y + step)] === pawn || board[squareAt(x + 1, y + step)] === pawn) return true;
-  if (KNIGHT.some(([dx, dy]) => board[squareAt(x + dx, y + dy)] === pieceOf('n', side))) return true;
-  if (KING.some(([dx, dy]) => board[squareAt(x + dx, y + dy)] === pieceOf('k', side))) return true;
+  const step = side === 'w' ? 1 : -1;
+  // Rules and AI can stop at the first hit. The board also needs double checks.
+  const hit = at => {
+    if (!sources) return true;
+    sources.add(at);
+    return false;
+  };
+  const matches = (at,kind) => board[at] === pieceOf(kind,side) && hit(at);
+  if (matches(squareAt(x-1,y+step),'p') || matches(squareAt(x+1,y+step),'p')) return true;
+  if (KNIGHT.some(([dx,dy]) => matches(squareAt(x+dx,y+dy),'n'))) return true;
+  if (KING.some(([dx,dy]) => matches(squareAt(x+dx,y+dy),'k'))) return true;
   for (const [dx, dy] of KING) {
     for (let distance = 1; distance < 8; distance++) {
       const at = squareAt(x + dx * distance, y + dy * distance);
       if (at < 0) break;
       const piece = board[at];
       if (!piece) continue;
-      if (color(piece) === side && (piece.toLowerCase() === 'q' || piece.toLowerCase() === (dx && dy ? 'b' : 'r'))) return true;
+      if (color(piece) === side && (piece.toLowerCase() === 'q' || piece.toLowerCase() === (dx && dy ? 'b' : 'r')) && hit(at)) return true;
       break;
     }
   }
-  return false;
+  return !!sources?.size;
+}
+
+export function chessCheckers(position) {
+  const sources = new Set();
+  attacked(position.board,position.board.indexOf(pieceOf('k',position.turn)),other(position.turn),sources);
+  return sources;
 }
 
 export function chessInCheck(position, side = position.turn) {

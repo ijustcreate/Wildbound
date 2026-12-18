@@ -4,6 +4,8 @@ Read [docs/DEVELOPMENT_HANDOFF.md](docs/DEVELOPMENT_HANDOFF.md) before resuming 
 
 For art, sprites, rigs, or animation, use the [Wildbound art skill](.agents/skills/wildbound-art/SKILL.md) and follow the relevant workflow for the asset. It is included with the project source.
 
+Apply the [native pixel art standard](docs/NATIVE_PIXEL_ART.md) to every new or revised game asset. Use the approved shield and sword work as the quality reference. Choose the grid for the asset and its destination.
+
 ## Before showing a first draft
 
 Apply this process to every Wildbound creation task, including revisions. Keep intermediate versions internal unless the user explicitly asks to see them. Continue sharing checklist updates and concrete findings.

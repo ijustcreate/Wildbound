@@ -914,13 +914,13 @@ dialog h2 {
   align-items: center;
   justify-content: center;
   color: #bfb98d;
-  transition: opacity 0.4s;
 }
 #loading p {
   font-size: 9px;
   letter-spacing: 4px;
 }
 #loading.done {
+  transition: opacity 0.16s;
   opacity: 0;
   pointer-events: none;
 }

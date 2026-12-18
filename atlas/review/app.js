@@ -7,11 +7,15 @@ let tasks = {},
 const pendingKey = key + "-outbox";
 let pending = {};
 const rooms = new Map(items.filter(i=>i.room).map(i=>[i.s,i.room]));
-const section = (s) => rooms.get(s) || "ABCDE"[Math.floor(s / 5)] + ((s % 5) + 1);
+const uiTags=new Set(items.filter(i=>i.ui).map(i=>i.tag));
+const screens = new Map(items.filter(i=>i.ui).map(i=>[i.s,i.screen]));
+const section = (s) => screens.get(s) || rooms.get(s) || "ABCDE"[Math.floor(s / 5)] + ((s % 5) + 1);
 const names = {
   batch: "New batch",
+  ui: "UI review",
   indoor: "Indoors",
   props: "Props",
+  layout: "Room design",
   open: "Earlier pending",
   fix: "Fix list",
   test: "Ready for test",
@@ -36,10 +40,26 @@ function statusOf(i) {
   return votes[i.id] || "open";
 }
 const latestRound=Math.max(...items.map(i=>i.batch||1));
-const reviewTab = i => i.props ? "props" : i.room ? "indoor" : "batch";
-tab=reviewTab(items.find(i=>(i.batch||1)===latestRound));
+// Older cards only have a type. Newer cards can distinguish subtypes,
+// so dismissing a closed shop need not hide an inaccessible corridor.
+const patternOf=i=>i.pattern || i.tag;
+const dismissedPatterns=new Map();
+function learnDismissals(){
+  dismissedPatterns.clear();
+  for(const i of items){
+    if(statusOf(i)!=="dismiss")continue;
+    const pattern=patternOf(i),round=i.batch||1;
+    dismissedPatterns.set(pattern,Math.min(round,dismissedPatterns.get(pattern)??Infinity));
+  }
+}
+const reviewTab = i => i.layout ? "layout" : i.props ? "props" : i.room ? "indoor" : "batch";
+const roomsTab = t => t==="indoor" || t==="layout" || (t==="props" && items.filter(i=>i.props&&i.batch===latestRound).every(i=>i.room));
+tab=location.hash==="#ui"?"ui":"batch";
 const matches = (i, t) => {
-  if (statusOf(i)==="open" && i.batch===latestRound) return t==="all" || t===reviewTab(i);
+  if (t==="all") return true;
+  if(i.ui) return statusOf(i)==="open" ? t==="ui" : t===statusOf(i);
+  if (statusOf(i)==="open" && i.batch>=6 && dismissedPatterns.get(patternOf(i))<i.batch) return false;
+  if (statusOf(i)==="open" && i.batch===latestRound) return t==="batch" || t===reviewTab(i);
   return t === "all" || statusOf(i) === t;
 };
 const areas = Array.from({ length: 25 }, (_, i) => i);
@@ -47,11 +67,11 @@ $("tags").add(new Option("All types", ""));
 for (const tag of [...new Set(items.map((i) => i.tag))].sort())
   $("tags").add(new Option(tag, tag));
 $("sections").add(new Option("All sections", ""));
-for (const s of [...rooms.keys(),...areas])
+for (const s of [...screens.keys(),...rooms.keys(),...areas])
   $("sections").add(
     new Option(section(s) + " · " + items.filter((i) => i.s === s).length, s),
   );
-$("tags").onchange = $("sections").onchange = render;
+$("kind").onchange = $("tags").onchange = $("sections").onchange = render;
 function decide(i, choice) {
   last = [i, statusOf(i)];
   votes[i.id] = statusOf(i) === choice ? "open" : choice;
@@ -104,8 +124,10 @@ function bindActions(el, i) {
   );
 }
 function info(i) {
-  return `<div class="info"><h2>${i.place}</h2><p>${i.description}</p>
-  <div class="meta">${i.id} · X ${i.x} / Y ${i.y} · ${i.props?"Props":i.room?"Indoors":"Round "+(i.batch||1)}${i.check ? "<em> · " + i.check + "</em>" : ""}</div>${badge(i)}</div>`;
+  const split=i.layout ? i.description.indexOf(". ")+1 : 0;
+  return `<div class="info"><h2>${i.place}</h2><p>${split?i.description.slice(0,split):i.description}</p>
+  ${split ? "<p class='suggestion'>"+i.description.slice(split)+"</p>" : ""}
+  <div class="meta">${i.id} · ${i.ui ? i.screen+" · "+i.viewport : "X "+i.x+" / Y "+i.y+" · "+(i.layout?"Room design":i.props?"Props":i.room?"Indoors":"Round "+(i.batch||1))}${i.check ? "<em> · " + i.check + "</em>" : ""}</div>${badge(i)}</div>`;
 }
 function hasRepair(i) {
   return ["ready-for-test", "verified","closed"].includes(tasks[i.id]?.status);
@@ -113,6 +135,21 @@ function hasRepair(i) {
 // Both captures use the same 720 × 432 world rectangle. Clip the original
 // without rescaling either image when the reviewer moves the divider.
 function compare(el, i) {
+  if(i.zone&&!hasRepair(i)){
+    const [x,y,w,h]=i.zone;
+    const outline=document.createElement("i");
+    outline.className="walk-zone";
+    outline.style.cssText=`left:${100*(360+x-i.x)/720}%;top:${100*(216+y-i.y)/432}%;width:${100*w/720}%;height:${100*h/432}%`;
+    el.querySelector(".capture").append(outline);
+  }
+  if(i.ui && !hasRepair(i)){
+    const marker=document.createElement("i");
+    marker.className="ui-focus";
+    marker.style.left=i.focus[0]/720*100+"%";
+    marker.style.top=i.focus[1]/432*100+"%";
+    el.querySelector(".capture").prepend(marker);
+    return;
+  }
   if (i.batch === latestRound && !hasRepair(i)) return;
   const frame = el.querySelector(".capture");
   const latest = frame.querySelector("img");
@@ -148,22 +185,32 @@ function compare(el, i) {
   latest.src = "images/after/" + i.id + ".png";
 }
 function render() {
-  $("map").textContent=tab==="indoor"?"Explore rooms ↗":"Explore map ↗";
-  $("map").classList.toggle("inside",tab==="indoor");
-  $("map").title=tab==="indoor"?"Explore rooms":"Explore sections";
+  learnDismissals();
+  $("map").hidden=tab==="ui";
+  $("map").textContent=roomsTab(tab)?"Explore rooms ↗":"Explore map ↗";
+  $("map").classList.toggle("inside",roomsTab(tab));
+  $("map").title=roomsTab(tab)?"Explore rooms":"Explore sections";
+  const uiView=tab==="ui";
+  $("kind").hidden=!uiView;
+  $("sections").options[0].textContent=uiView?"All screens":"All sections";
+  for(const opt of $("sections").options) opt.hidden=uiView && !!opt.value && !screens.has(opt.value);
+  for(const opt of $("tags").options) opt.hidden=uiView && !!opt.value && !uiTags.has(opt.value);
   const group = items.filter(
     (i) =>
+      (!uiView || !$("kind").value || i.check===$("kind").value) &&
       (!$("tags").value || $("tags").value === i.tag) &&
       (!$("sections").value || String(i.s) === $("sections").value),
   );
   const reviewed = items.filter((i) => statusOf(i) !== "open").length;
   $("viewNote").textContent = ({
-    indoor:"Indoor maps · Check room layouts and prop details. Open a photo and choose Locate to see the full room.",
-    props:"Prop review · Check scale, materials, repetition and placement. Dismiss anything that looks intentional.",
-    batch:"Round "+latestRound+" · New environmental findings. Choose Fix this or Dismiss to file each one.",
+    ui:"UI review · The gold pointer marks the detail. Open a card for the full screen. Each idea is a separate decision.",
+    indoor:"Local maps · Explore individual rooms, towns and expedition maps.",
+    layout:"Room design · Review the current layout and the proposed change. Choose Locate on a photo to see the whole floor.",
+    props:"Vector look · Review smooth curves, flat shapes and hard outlines against the surrounding pixel art.",
+    batch:"Round "+latestRound+" · All new findings, including props and room design. Each decision applies to one issue.",
     test:"Compare each repair with the original. Mark verified after checking it in the game.",
     done:"Verified and closed repairs from all rounds.",
-    dismiss:"Dismissed findings from all rounds. Select Dismissed again to reopen one.",
+    dismiss:"Dismissed findings from all rounds. Reopen a card to change your preference. Later batches skip these patterns while All keeps the full history. "+[...dismissedPatterns.keys()].map(s=>s.replaceAll("-"," ")).sort().join(" · "),
     fix:"Approved repairs waiting for work or in progress.",
     open:"Unreviewed findings from previous rounds.",
     all:"All rounds and decisions, including prop reviews."
@@ -178,7 +225,9 @@ function render() {
     b.className = tab === t ? "chosen" : "";
     b.textContent = label + " " + group.filter((i) => matches(i, t)).length;
     b.onclick = () => {
-      if ((tab==="indoor") !== (t==="indoor")) $("sections").value=$("tags").value="";
+      if (tab==="ui" || t==="ui" || roomsTab(tab) !== roomsTab(t) || ["layout","props","indoor","batch"].includes(t)) $("sections").value=$("tags").value="";
+      $("kind").value="";
+      if(t==="ui" || tab==="ui") history.replaceState(null,"",location.pathname+location.search+(t==="ui"?"#ui":""));
       tab = t;
       render();
     };
@@ -212,6 +261,7 @@ function render() {
     cards.innerHTML =
       '<div>No findings in this view. <button id="reset">Show all</button></div>';
     $("reset").onclick = () => {
+      $("kind").value="";
       tab = "all";
       $("tags").value = $("sections").value = "";
       render();
@@ -239,7 +289,14 @@ function inspect(i) {
       ? "Normal light"
       : "Brighten";
   };
-  $("locate").onclick = () => area(i.s, i);
+  if(i.ui){
+    $("light").hidden=true;
+    $("locate").textContent="Full screen ↗";
+    $("locate").onclick=()=>{
+      show(i.screen+" · "+i.viewport, '<img style="width:100%;display:block" src="images/screens/'+i.capture+'.png" alt="'+i.screen+'"><footer><button id="back">Back to finding</button></footer>');
+      $("back").onclick=()=>inspect(i);
+    };
+  } else $("locate").onclick = () => area(i.s, i);
 }
 function area(s, i) {
   const x = s % 5,
@@ -300,7 +357,7 @@ function roomIndex() {
     $("detail").firstChild.append(b);
   }
 }
-$("map").onclick = () => tab==="indoor"?roomIndex():overview();
+$("map").onclick = () => roomsTab(tab)?roomIndex():overview();
 $("close").onclick = () => modal.close();
 $("request").onclick = async () => {
   const ids = items.filter((i) => matches(i, "fix")).map((i) => i.id);
@@ -312,7 +369,7 @@ $("request").onclick = async () => {
     return;
   }
   const text =
-    "Please check and fix these Wildbound atlas findings from atlas/review/data.js in the current game, skipping anything already resolved. " +
+    "Please check and fix these Wildbound review findings from atlas/review/data.js in the current game, skipping anything already resolved. " +
     ids.join(", ") +
     ".";
   show(

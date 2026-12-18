@@ -1,3 +1,4 @@
+import {projectPoint} from './actor-projection.mjs';
 import {applyIK} from './ik.mjs';
 import {itemKind} from './items.mjs';
 
@@ -32,8 +33,13 @@ export function applySwordChargePose(pose,model,actor,time,{charging=false,actio
    const root=target['shoulder'+side],rest=model.joints;
    if(!root||!rest['hand'+side]||!rest['elbow'+side])continue;
    const armScale=(distance(rest['shoulder'+side].position,rest['elbow'+side].position)+distance(rest['elbow'+side].position,rest['hand'+side].position))/8.9;
-   target['hand'+side]=[root[0]+sign*(4.3+power*.3)*armScale,root[1]-(3.4+power*.9)*armScale,root[2]-(6.6+power*.2)*armScale];
-   target['elbow'+side]=[root[0]+sign*4*armScale,root[1]+.5*armScale,root[2]-3*armScale];
+   // Let the shoulder turn into the draw before the forearm drops.
+   root[1]-=(.4+.45*power)*armScale;
+   root[2]+=(.1+.25*power)*armScale;
+   target['hand'+side]=[root[0]+sign*(4.65+power*.4)*armScale,root[1]-(3.25+power*.8)*armScale,root[2]-(6.1-power*.19)*armScale];
+   // Lead the windup with the elbow. Keep the wrist nearly
+   // underneath it so the forearm bends toward the grip in profile.
+   target['elbow'+side]=[root[0]+sign*3.8*armScale,root[1]-4.55*armScale,root[2]-1.65*armScale];
   }
   applyIK(model,target);
   // Capture a quick tap partway into its entrance, instead of forcing that
@@ -52,13 +58,23 @@ export function applySwordChargePose(pose,model,actor,time,{charging=false,actio
  return pose;
 }
 
-// Use the exact same blend as the hand pose: the blade cannot pop upright on
-// the release frame. The return to the stock swipe finishes before contact.
-export function swordChargeBladeVector(actor,side,{charging=false,progress=0,stock=[0,0,14]}={}){
+// Projected wrist-to-tip guides in S, SW, W, NW, N, NE, E, SE order.
+// A single world-space vector hides the tip on the far side of the turn.
+const guides=[[9,-10],[-8,13],[-17,2],[-11,-9],[-10,-11],[17,-7],[20,0],[18,9]];
+function turnBlade(a,b,t){
+ if(t<=0)return a;
+ if(t>=1)return b;
+ const angle=Math.atan2(a.y,a.x)+t*Math.atan2(a.x*b.y-a.y*b.x,a.x*b.x+a.y*b.y);
+ const length=Math.hypot(a.x,a.y)*(1-t)+Math.hypot(b.x,b.y)*t;
+ return {x:Math.cos(angle)*length,y:Math.sin(angle)*length};
+}
+export function swordChargeBladeVector(actor,side,direction,{charging=false,progress=0,stock}={}){
+ const sign=side==='R'?1:-1;
+ const view=((sign*direction)%8+8)%8,i=Math.floor(view);
+ const guide=n=>({x:sign*guides[n][0],y:guides[n][1]});
+ const held=turnBlade(guide(i),guide((i+1)%8),view-i);
  const power=clamp(charging?actor.charge/1.2:actor.swordReleasePower??actor.swordPolish?.power??actor.swordDash?.power);
- const held=[side==='R'?3:-3,-16-power*1.5,2.8+power*.6];
- const entry=smooth(power*1.2/.16);
- if(charging)return mix(stock,held,entry);
- const captured=mix([side==='R'?3:-3,13,6],held,entry);
- return mix(captured,stock,smooth(progress/.24));
+ const start=projectPoint([sign*3,13,6],direction);
+ const captured=turnBlade(start,held,smooth(power*1.2/.16));
+ return charging?captured:turnBlade(captured,projectPoint(stock,direction),smooth(progress/.24));
 }

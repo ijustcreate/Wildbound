@@ -1,5 +1,6 @@
 import {eastShore,beaconIslet,COTTAGE_JETTY,BRINEBELL,BRINEBELL_ROADS,brinebellAt,brinebellRoadDistance,brinebellSurface,surveyPoint,townScale,brinebellPlacementClear} from './brinebell-layout.mjs';
 import {shore} from './brinebell-survey.mjs';
+import {northernCoastMargin} from './wild-north-geography.mjs';
 import {BRINEBELL_REFERENCE as frame} from './brinebell-reference-plan.mjs';
 import {raster,workshop,noise,stone,timber,leaf} from './brinebell-pixel-workshop.mjs';
 import {drawForestTree,forestTreeForm,treeStructure} from './forest-tree-art.mjs';
@@ -47,7 +48,6 @@ function groundChunk(col,row){
   const local=p=>({x:(p.x-frame.x)/pixel-X,y:(p.y-frame.y)/pixel-Y});
   for(const edge of [coastline,beaconIslet,eastShore]){
    const coast=edge.map(local);
-   if(edge===beaconIslet)stroke(c,coast,'#b8c9ac',4);
    for(let i=1;i<coast.length;i++){
     const a=coast[i-1],z=coast[i],n=Math.ceil(Math.hypot(z.x-a.x,z.y-a.y)/7);
     for(let j=0;j<n;j++){const x=a.x+(z.x-a.x)*j/n,y=a.y+(z.y-a.y)*j/n,s=noise(i,j);
@@ -58,7 +58,22 @@ function groundChunk(col,row){
       const land=brinebellSurface(wx(x),wy(y));
       if(![[-10,0],[10,0],[0,-10],[0,10]].some(([dx,dy])=>(brinebellSurface(wx(x+dx),wy(y+dy))==='grass')!==(land==='grass')))continue;
      }
-     const r=edge===beaconIslet?3+s*5:1+s*4;b.poly([[x-r,y],[x-r*.6,y-r*.7],[x+1,y-r],[x+r*.7,y-2],[x+r,y+2],[x+2,y+5],[x-r*.6,y+3]],stone[1]);
+     if(edge===beaconIslet){
+      // Leave sandy breaks and group the larger tide-worn stones on the bends.
+      if(noise(i,Math.floor(j/4),81)<.52||s<.24)continue;
+      const dx=Math.round(x+noise(j,i,42)*6-3),dy=Math.round(y+s*7-4);
+      const w=3+Math.round(noise(i,j,34)*9),h=2+Math.round(s*5);
+      b.oval(dx+1,dy+2,w,h,'#1c394477');
+      b.oval(dx,dy,w,h,stone[1]);b.oval(dx-1,dy-2,w-1,h-1,stone[2]);
+      b.r(dx-w+3,dy-h,w-2,1,stone[4]);
+      b.r(dx+w-2,dy+3,3,2,stone[3]);
+      if(s>.65)for(let k=0;k<5;k++){
+       const off=dx+k*2-4,len=3+Math.floor(noise(i+k,j)*6);
+       b.r(off,dy-len,1,len,leaf[1]);b.r(off-1,dy-len,1,3,leaf[3]);
+      }
+      continue;
+     }
+     const r=1+s*4;b.poly([[x-r,y],[x-r*.6,y-r*.7],[x+1,y-r],[x+r*.7,y-2],[x+r,y+2],[x+2,y+5],[x-r*.6,y+3]],stone[1]);
      b.poly([[x-r+1,y],[x-r*.5,y-r*.65],[x+1,y-r+1],[x+r*.6,y-2],[x,y+1]],s>.6?leaf[2]:stone[3]);
     }
    }
@@ -83,6 +98,13 @@ function groundChunk(col,row){
   }
   b.ring(center.x,center.y,53,47,'#e0cbab',2);b.ring(center.x,center.y,32,28,'#d4bd98',2);
   b.oval(center.x,center.y,22,17,leaf[1]);for(let i=0;i<28;i++){const a=i*Math.PI/14;b.blossom(center.x+Math.cos(a)*22,center.y+Math.sin(a)*16,i%3?'#e0b9bd':'#eac781',3);}
+  // Cut the lane wash back to the banks, leaving the native animated channel.
+  const landing=local(surveyPoint(774,430));
+  if(landing.x>-80&&landing.x<size+80&&landing.y>-52&&landing.y<size+52){
+   for(let y=Math.floor(landing.y)-50;y<landing.y+50;y++)
+    for(let x=Math.floor(landing.x)-76;x<landing.x+76;x++)
+     if(brinebellSurface(wx(x),wy(y),true)!=='grass')c.clearRect(x,y,1,1);
+  }
   const q=local(surveyPoint(145,498));
   for(let j=0;j<3;j++)for(let i=0;i<92;i++){const x=q.x+i*8-(j%2)*4,y=q.y+j*4+Math.sin(i*.18)*1.4;if(x<-12||x>size+8||y<-8||y>size+4)continue;cobbles(c,b,x,y,9,4,stone[j===0?3:2]);}
   for(const [u,v,w,h] of [COTTAGE_JETTY,[191,482,38,80],[419,484,46,87]]){
@@ -102,9 +124,17 @@ export function drawHarborGround(c,bounds){
  c.restore();
 }
 const woodland=[];
+// Allow room for the two planted gardens along the north beach.
+const shoreGardens=[surveyPoint(779,24),surveyPoint(845,12)];
 for(let j=0;j<4;j++)for(let i=0;i<38;i++){
  const u=9+i*25+noise(i,j)*15,v=-37+j*15+noise(j,i)*10,p=surveyPoint(u,v);
  if(u>856||u<160&&v<20||!brinebellPlacementClear(p.x,p.y,23))continue;
+ if(p.x>=16700&&p.x<17560){
+  const close=q=>Math.hypot(q.x-p.x,q.y-p.y)<92;
+  // Leave the lavender bed open so the neighboring trunk can grow west of it.
+  if(i===28&&j===2)continue;
+  if(northernCoastMargin(p.x,p.y)<30||woodland.some(close)||shoreGardens.some(close))continue;
+ }
  woodland.push({...p,rootY:p.y,size:80+noise(i,j,21)*38,seed:1409+i*17+j,treeType:i%5?'oak':'maple',kind:'tree'});
 }
 export function drawHarborTree(c,p,g,apple=false){

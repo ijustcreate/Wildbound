@@ -1,3 +1,5 @@
+import {swordIds,swordIcon} from './sword-art.mjs';
+import {shieldIds} from './shield-art.mjs';
 import {outlineIcon,outlineWidth} from './explorer-outline.mjs';
 import {drawGoldenTicketIcon} from './train-conductor-art.mjs';
 import {drawCarvedBoneIcon,drawCarverCrown} from './bone-carver-art.mjs';
@@ -370,19 +372,7 @@ function paintItemBase(c, type) {
   if(ITEMS[type]?.carvedAnimal){drawCarvedBoneIcon(c,ITEMS[type].carvedAnimal);return;}
   if(type==='bone_carver_crown'){iconPart(c,p=>drawCarverCrown(p,{x:0,y:0},0),.8,.6,12,10);return;}
   if(type==='flying_broom'||type==='mounted_broom'){iconPart(c,p=>drawBroom(p,{pelvis:{x:0,y:0}},6),.34,.9,14,10);if(type==='mounted_broom'){c.fillStyle='#6aa27f';c.fillRect(17,3,5,4);c.fillStyle='#dcebc9';c.fillRect(18,4,2,1);}return;}
-  if(type==='coffin_lid_shield') {
-    const r=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
-    // Narrow head, broad shoulders and a tapered foot: a coffin lid, not a kite.
-    for(const [x,y,w,h] of [[9,2,6,2],[7,4,10,2],[5,6,14,3],[6,9,12,3],[7,12,10,4],[8,16,8,5],[9,21,6,1]]) {
-      r(x,y,w,h,'#352c27');r(x+1,y,w-2,h,'#896143');r(x+1,y,1,h,'#bc9262');r(x+w-2,y,1,h,'#654731');
-    }
-    r(9,5,1,15,'#5c402e');r(12,3,1,18,'#5c402e');r(14,9,1,10,'#ac8054');
-    for(const [x,y,w] of [[6,7,12],[8,16,8]]) {
-      r(x,y,w,2,'#465157');r(x,y,w,1,'#8e9895');
-      r(x+1,y,1,1,'#d4d4ba');r(x+w-2,y,1,1,'#d4d4ba');
-    }
-    r(11,11,3,3,'#465157');r(12,11,1,2,'#a5aaa1');return;
-  }
+
   if(type==='crypt_flame_sword') {
     const r=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
     r(11,2,2,1,'#f0dfbd');r(10,3,4,12,'#5e5b50');r(11,3,2,12,'#d4bea0');
@@ -1146,16 +1136,18 @@ export function detailedItemCanvas(type,dye=null){
   cache.set(key,base);
   return base;
  }
- if(hasHandGearIcon(type)&&!(Array.isArray(custom)&&custom.length===576)){
+ const sword=swordIds.includes(type)&&!(Array.isArray(custom)&&custom.length===576);
+ if(sword||hasHandGearIcon(type)&&!(Array.isArray(custom)&&custom.length===576)){
   base=document.createElement('canvas');
   base.width=base.height=HAND_GEAR_ICON_SIZE;
   const ctx=base.getContext('2d');
-  paintHandGearIcon(ctx,type);
+  if(sword)swordIcon(ctx,type);else paintHandGearIcon(ctx,type);
   applyItemDye(ctx,dye,HAND_GEAR_ICON_SIZE);
  }else{
   base=itemCanvas(type,dye);
  }
- const out=outlineIcon(detailRaster(base));
+ const nativeShield=base.width===48&&shieldIds.includes(type);
+ const out=outlineIcon(nativeShield||sword?base:detailRaster(base));
  if(cache.size>=512)cache.delete(cache.keys().next().value);
  cache.set(key,out);return out;
 }

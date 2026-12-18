@@ -4,6 +4,7 @@ import {activeHostile} from './adaptive-music-threat.mjs';
 import {flockSize,groundThreat,forage,stopFeeding} from './sparrow-foraging.mjs';
 import {wireBirds,wireWaking,tickWireFlocks,wireFeedingAt,clearWireFlocks} from './wire-sparrows.mjs';
 import {drawFlockBird} from './sparrow-art.mjs';
+import {insideSparrowShelter} from './sparrow-habitat.mjs';
 import {encounterRole} from './expedition-trials.mjs';
 
 import {expeditionSceneFor,expeditionSceneKey,expeditionReality} from './expedition-player-layers.mjs';
@@ -23,6 +24,7 @@ const formations={
  7:[[-27,2],[-8,-18],[10,18],[-12,18],[30,1],[14,-16],[1,0]]
 };
 const offsets=formations[5];
+const sheltered=(g,f)=>(f.offsets||offsets).some(([dx,dy])=>insideSparrowShelter(g,f.x+dx,f.y+dy));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const outside=p=>p.hp>0&&!p.room&&!p.trainRide&&!p.vehicleId;
 const clamp=x=>Math.max(0,Math.min(1,x));
@@ -70,7 +72,7 @@ function scatter(s,g,dt){
  if((s.check-=dt)>0)return;
  s.check=.65;
  s.flocks=s.flocks.filter(f=>{
-  const keep=(!night||f.age<1.8)&&party.some(p=>distance(f,p)<950)&&!(f.age>18&&party.every(p=>distance(f,p)>340));
+  const keep=(!night||f.age<1.8)&&party.some(p=>distance(f,p)<950)&&!(f.age>18&&party.every(p=>distance(f,p)>340))&&(f.age!=null||!sheltered(g,f));
   if(!keep)stopFeeding(f);
   return keep;
  });
@@ -84,7 +86,8 @@ function scatter(s,g,dt){
    const f=groundSite(g.seed,x,y,g.sky?.days);
    if(!f||distance(p,f)>540||s.vacated.has(f.site))continue;
    if(s.flocks.some(q=>distance(q,f)<1100)||perched.some(q=>distance(q,f)<950))continue;
-   if(party.some(q=>distance(q,f)<170)||groundThreat(threats,f.x,f.y,f.offsets)||f.offsets.some(([dx,dy])=>g.blocked?.(f.x+dx,f.y+dy,6)))continue;
+   if(party.some(q=>distance(q,f)<170)||groundThreat(threats,f.x,f.y,f.offsets))continue;
+   if(sheltered(g,f)||f.offsets.some(([dx,dy])=>g.blocked?.(f.x+dx,f.y+dy,6)))continue;
    s.flocks.push(f);break search;
   }
  }

@@ -236,6 +236,7 @@ test("Embedded arrows transfer to enemy loot on death", () => {
 });
 test("Shield blocks front but not rear", () => {
   const { g, p } = setup();
+  p.equipment.hand2 = "shield";
   p.blocking = true;
   p.faceX = 1;
   p.faceY = 0;

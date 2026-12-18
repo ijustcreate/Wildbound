@@ -18,6 +18,16 @@ test('salvage yields common dust, magic essence, and separate legendary essence'
  assert.deepEqual(salvageYield(legendary),[{type:'relic_dust',qty:8},{type:'legendary_essence',qty:1}]);
  for(const id of ['relic_dust','magic_essence','legendary_essence','arrow','potion','starheart','friendship_wand'])assert.deepEqual(salvageYield(id),[]);
 });
+test('only returned, unlocked brooms salvage for unique materials',()=>{
+ for(const type of ['flying_broom','nimbus_2000','firebolt']){
+  const {g,p}=setup(type);
+  p.field.favorites=[type];hold(g,p);assert.equal(p.inventory[0].type,type);
+  tickSalvage(g,p,false,.05);p.field.favorites=[];hold(g,p);
+  assert.ok(!p.inventory.some(Boolean));
+  assert.deepEqual(g.loot.map(l=>[l.type,l.qty]),[['relic_dust',4],['magic_essence',2]]);
+ }
+ assert.deepEqual(salvageYield('mounted_broom'),[]);
+});
 test('release cancels progress and completed hold cannot salvage the next item',()=>{
  const {g,p}=setup();p.inventory.push({type:'sword',qty:1});hold(g,p,10);assert.ok(salvageProgress(p)>.3);tickSalvage(g,p,false,.05);assert.equal(salvageProgress(p),0);assert.equal(g.loot.length,0);
  hold(g,p);assert.equal(p.inventory[0],null);assert.equal(g.loot.length,1);p.ui.index=1;hold(g,p,50);assert.equal(p.inventory[1].type,'sword');

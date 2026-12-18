@@ -131,6 +131,11 @@
   text-align: left;
   background: transparent url('../assets/ui/expedition/choice-v1.png') center/100% 100% no-repeat !important;
 }
+#lobby .expedition-menu button.expedition-mode:disabled {
+  cursor: not-allowed;
+  filter: grayscale(.85);
+  opacity: .82;
+}
 #lobby .expedition-menu .expedition-mode[aria-pressed=true] {
   border-radius: 6px !important;
   filter: brightness(1.08);
@@ -360,6 +365,7 @@
 @container (max-height: 370px) {
   #lobby .expedition-menu .expedition-copy small,
   #lobby .expedition-menu .expedition-map-detail { display: none; }
+  #lobby .expedition-menu .expedition-wilds:disabled strong::after { content: ' · Win Wildbound first'; font-size: .85em; }
   #lobby .expedition-menu .expedition-map-list { padding-block: .45cqh; }
 }
 @media (prefers-reduced-motion: reduce) {
