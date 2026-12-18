@@ -1,0 +1,4 @@
+// Shared visible room edges and collision dimensions, in lobby world pixels.
+export const LOBBY_FLOOR=Object.freeze({left:16,top:68,right:1024,bottom:620});
+export const LOBBY_TV=Object.freeze({x:724,y:175,w:122,h:12,height:64,scale:.8});
+export const LOBBY_DESK_BELL=Object.freeze({id:'desk-bell',name:'Desk bell',x:286,y:584,reach:62});
