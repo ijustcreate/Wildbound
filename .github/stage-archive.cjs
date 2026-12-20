@@ -2,6 +2,9 @@
 const fs=require('node:fs'),{execFileSync}=require('node:child_process');
 const apply=process.argv.includes('--stage');
 if(apply&&process.env.GITHUB_ACTIONS!=='true')throw Error('CI staging only');
+// Alpha 135 reuses the archived bundle blob. Materialize the small verified
+// overlay before archiving or deduplicating, including on future deployments.
+if(apply)require('./apply-chess-overlay.cjs')('releases/alphav0.135',__dirname+'/chess-alpha135.json');
 const current='releases/'+JSON.parse(fs.readFileSync('alpha/web-build.json')).version;
 const folders=new Map(),files=new Map(),scripts=[],bundles=new Set(),skip=new Set();
 const tree=execFileSync('git',['ls-tree','-rl','HEAD'],{maxBuffer:128e6,encoding:'utf8'});
