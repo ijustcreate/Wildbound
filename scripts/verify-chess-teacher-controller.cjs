@@ -1,6 +1,12 @@
-const {app,BrowserWindow}=require('electron');
 const fs=require('node:fs'), path=require('node:path');
 const root=path.resolve(__dirname,'..');
+if(!process.versions.electron){
+  const env={...process.env}; delete env.ELECTRON_RUN_AS_NODE;
+  const result=require('node:child_process').spawnSync(path.join(root,'node_modules/electron/dist/electron.exe'),[__filename,'--mute-audio'],{cwd:root,env,encoding:'utf8',timeout:120000});
+  process.stdout.write(result.stdout||''); process.stderr.write(result.stderr||'');
+  process.exit(result.status??1);
+}
+const {app,BrowserWindow}=require('electron');
 const out=path.join(root,'test-output','chess-teacher-controller');
 fs.mkdirSync(out,{recursive:true});
 app.setPath('userData',fs.mkdtempSync(path.join(out,'profile-')));
@@ -25,7 +31,10 @@ app.whenReady().then(async()=>{
     };
     const find=text=>[...dialog.querySelectorAll('button')].find(b=>b.textContent===text);
     const focus=target=>{
-      for(let i=0;i<80&&document.activeElement!==target;i++)press(15);
+      for(let i=0;i<80&&document.activeElement!==target;i++){
+        if(document.activeElement.tagName==='CANVAS')press(5);
+        else press(15);
+      }
       ok(document.activeElement===target,'focus '+target.textContent);
     };
     press(5);
@@ -46,6 +55,7 @@ app.whenReady().then(async()=>{
     ok(dialog.querySelector('.wb-chess-settings').hidden,'back closes options');
     ok(dialog.open,'back keeps chess open');
   })()`);
+  fs.writeFileSync(path.join(out,'passed.txt'),'Teacher toggle, speech, lesson, vertical focus and back passed.');
   console.log('Chess teacher controller checks passed');
   app.exit(0);
-}).catch(e=>{console.error(e);app.exit(1)});
+}).catch(e=>{fs.writeFileSync(path.join(out,'failure.txt'),String(e.stack||e));console.error(e);app.exit(1)});

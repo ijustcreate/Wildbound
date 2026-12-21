@@ -12,6 +12,7 @@ import {ITEMS} from './items.mjs';
 import {drawDivinationCrystalPortrait} from './hogwarts-divination-art.mjs';
 import {cameraSettings} from './multiplayer-camera.mjs';
 import {drawHoneyCat} from './honey-cat.mjs';
+import {saberForgePanel} from './saber-forge-ui.mjs';
 
 const el = (tag, text = '', cls = '') => {
   const node = document.createElement(tag);
@@ -32,6 +33,7 @@ function rewardText(value) {
 
 export function npcDialoguePanel(panel, g, p, button) {
   const u = p.ui, view = npcDialogueView(g, p);
+  panel.classList.toggle('saber-forge-session',!!view?.forge);
   const invite=!!u.flooInvite;
   const inviteTitle=invite?(view?.title||'Travel by Floo Powder'):null;
   panel.npcDialogueView = view;
@@ -51,6 +53,7 @@ export function npcDialoguePanel(panel, g, p, button) {
     close.textContent='×';
     close.onclick = () => { if (p.ui === u) npcDialogueAction(g, p, 'close'); };
   }
+  if(view?.forge){if(head)head.textContent=p.name+' · Mirror forge';saberForgePanel(panel,g,p,view,button);return;}
   const box = el('section', '', 'npc-dialogue');
   box.classList.toggle('floo-invite-dialogue',invite);
   box.classList.toggle('twilight-mumble-dialogue',!!view?.twilightMumble);
@@ -159,7 +162,7 @@ export function drawNpcDialoguePortraits(panel, g, p, animator) {
   const time = performance.now() / 1000;
   const turn=dialogueTurn(p,panel.npcDialogueView,time);
   for (const canvas of panel.querySelectorAll('.npc-dialogue-portrait')) {
-    const player = canvas.dataset.portrait === 'player'||turn?.player;
+    const player = canvas.dataset.portrait === 'player'||(!panel.npcDialogueView?.forge&&turn?.player);
     const actor=player?p:npc;
     const source=actor&&{...actor,speechMouth:turn?.mouth||0};
     if(turn){

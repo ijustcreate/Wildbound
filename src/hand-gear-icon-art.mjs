@@ -346,6 +346,21 @@ PAINTERS.broken_phylactery=c=>{
  r(17,38,15,3,bronze);r(18,38,11,1,gold);r(38,18,3,3,gold);r(40,25,2,3,light);
 };
 
+// The mirror's crystal is held in a broken saber emitter, at the same native
+// 48px inventory grid as the finished blade and its neighbouring materials.
+PAINTERS.shadow_kyber_core=c=>{
+ const r=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
+ polygon(c,'#211b30',[[23,3],[29,10],[30,24],[34,29],[32,39],[27,44],[17,42],[14,36],[16,28],[17,12]]);
+ polygon(c,'#51356d',[[23,5],[27,11],[28,27],[22,33],[18,27],[19,13]]);
+ polygon(c,'#9b72c7',[[23,6],[24,13],[22,29],[19,26],[20,13]]);
+ polygon(c,'#dbbdf5',[[23,7],[23,13],[21,22],[21,12]]);
+ polygon(c,'#68478f',[[25,12],[27,14],[27,25],[23,30]]);
+ r(16,29,16,4,'#56606b');r(17,29,6,2,'#c2c7c5');r(28,30,4,3,'#353b48');
+ r(17,33,14,7,'#38323f');r(18,34,3,5,'#727481');r(22,34,2,5,'#a18c70');
+ r(19,40,10,2,'#8d775b');r(20,40,5,1,'#dec79b');r(27,35,2,2,'#bfa1db');
+ r(15,27,4,3,'#aa9575');r(28,26,3,4,'#8f795d');
+};
+
 export function hasHandGearIcon(type) {
   return Object.hasOwn(PAINTERS, type);
 }

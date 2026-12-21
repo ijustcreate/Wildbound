@@ -71,3 +71,13 @@ test('activation, swing and hit emit distinct synthesized waveforms through nati
  assert.deepEqual(results,[10320,5760,3361]);
  assert.equal(SOUND_FILES.has(undefined),false);
 });
+
+test('Old Acolyte Saber deals ordinary damage without burning enemies or scorching terrain',()=>{
+ const {g,p}=setup();p.equipment={hand1:'old_acolyte_saber'};g.update(.05);
+ const grass={kind:'tall_grass',x:p.x+43,y:p.y-11,rootY:p.y+14,size:72};g.scenery=[grass];
+ const enemy={id:g.nextId++,kind:'wolf',faction:'enemy',x:p.x+32,y:p.y+2,hp:90,maxHp:90,speed:0,flash:0,faceX:-1,faceY:0};g.enemies=[enemy];
+ g.resolveMelee(p,0,{damage:1,reach:1,arc:120});
+ assert.ok(enemy.hp<90,'the training blade still functions as a weapon');
+ assert.ok(!enemy.burning);assert.ok(!grass.grassFire);assert.ok(!g.energyBladeMarks?.length);
+ assert.ok(p.energyBladeActive,'the red blade still ignites visually');
+});

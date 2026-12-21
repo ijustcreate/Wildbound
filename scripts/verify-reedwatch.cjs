@@ -391,12 +391,16 @@ async function survey(swampOnly){
    }
   }
   expect(npc.npcDialogueView(g,p).npc?.id==='daka','Daka appears after the shadow falls');
-  npc.npcDialogueAction(g,p,'use');npc.npcDialogueAction(g,p,'up');npc.npcDialogueAction(g,p,'use');
+  expect(items.count(p,'shadow_kyber_core')===1,'Shadow awards its Kyber Core');
+  items.give(p.inventory,'legendary_essence');
+  npc.npcDialogueAction(g,p,'forge');
+  npc.npcDialogueAction(g,p,'material:legendary_essence');npc.npcDialogueAction(g,p,'material:shadow_kyber_core');
+  npc.npcDialogueAction(g,p,'crystal:Black');
   const picker=document.createElement('div');
   panel.npcDialoguePanel(picker,g,p,label=>Object.assign(document.createElement('button'),{textContent:label}));
   expect(picker.querySelectorAll('[aria-pressed]').length===11,'All eleven crystals render');
-  expect(picker.textContent.includes('Black lightsaber')&&picker.querySelector('[style*="box-shadow"]'),'Controller navigation wraps to black with visible swatch');
-  npc.npcDialogueAction(g,p,'up');npc.npcDialogueAction(g,p,'use');
+  expect(picker.textContent.includes('Eclipse Oath')&&picker.querySelector('[aria-label="Black"][aria-pressed="true"]'),'Black crystal shows its preview and default name');
+  npc.npcDialogueAction(g,p,'bind');
   expect(items.count(p,'sister_saber_black')===1,'Bind a black saber');
   p.ui=null;p.equipment.hand1='sister_saber_black';p.energyBladeActive=true;
   place(p,800,255);shot('13-daka',800,235,2.5);

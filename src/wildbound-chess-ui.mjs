@@ -848,7 +848,8 @@ function review(state, advance) {
 function buttons(state) {
   const panel = !state.invite.hidden ? state.invite : state.promotionMoves ? state.promotion :
     !state.picker.hidden ? state.picker : state.dialog;
-  const items = [...panel.querySelectorAll('button:enabled')].filter(node => !node.closest('[hidden],[inert]'));
+  const items = [...panel.querySelectorAll('button:enabled')].filter(node =>
+    !node.closest('[hidden],[inert]') && node.getClientRects().length && getComputedStyle(node).visibility !== 'hidden');
   return panel === state.dialog ? [state.canvas, ...items] : items;
 }
 
@@ -1037,6 +1038,9 @@ function controller(state, pad, previous, mapping) {
     if (focus === state.canvas) selectSquare(state, state.focus);
     else {
       focus.click();
+      if (focus === state.teacher.toggle && !state.teacher.panel.hidden) {
+        state.teacher.panel.querySelector('button')?.focus();
+      }
       if (state.dialog.open && !buttons(state).includes(document.activeElement)) buttons(state)[0]?.focus();
     }
   }

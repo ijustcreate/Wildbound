@@ -58,6 +58,7 @@ import { ITEMS, SLOTS, count, itemKind, itemStats, sellValue } from "./items.mjs
 import { drawItem } from "./item-art.mjs";
 import {HOVER_BRIEFCASE,hasHoverFuel,paintMuseumRelic} from './museum-relic-items.mjs';
 import {stolenHeartName} from './stolen-heart.mjs';
+import {cleanSaberName} from './saber-forge-data.mjs';
 const el = (tag, text, cls) => {
   const e = document.createElement(tag);
   if (text) e.textContent = text;
@@ -66,7 +67,7 @@ const el = (tag, text, cls) => {
 };
 function itemDisplayName(item,def){
  if(def?.wizardCardCollection)return `${def.name} · ${wizardCardCount(item)} / ${WIZARD_CARDS.length}`;
- return stolenHeartName(item)||def?.name||'Empty slot';
+ return (item?.type?.startsWith('sister_saber_')&&cleanSaberName(item.roll?.customName))||stolenHeartName(item)||def?.name||'Empty slot';
 }
 function drawQuidditchBoardPortrait(canvas,game,player,animator){
  if(!canvas||!animator)return;
@@ -324,6 +325,7 @@ export class HeroUI {
       panel.classList.toggle('treasure-window',p.ui?.shop==='treasure');
       panel.classList.toggle("merchant-session", p.ui?.shop === "merchant");
       panel.classList.toggle('npc-dialogue-session',p.ui?.shop==='npc-dialogue');
+      panel.classList.toggle('saber-forge-session',p.ui?.shop==='npc-dialogue'&&!!p.ui.forge);
       panel.classList.toggle('inventory-redesign', !!p.ui && !p.ui.quidditchBoard && !p.ui.shop);
       panel.classList.toggle('victory-loot-session', p.ui?.storage === 'victory');
       panel.classList.toggle('tv-victory-loot',p.ui?.storage==='tv-victory');
@@ -594,12 +596,12 @@ export class HeroUI {
         const item=list[index],def=ITEMS[item?.type],b=button('',mode+'-slot-'+index,()=>switchTo(mode,index));
         b.dataset.index=index;b.dataset.mode=mode;b.dataset.rarity=def?.rarity||'common';
         b.classList.toggle('selected',active&&u.index===index);b.classList.toggle('empty-slot',!item);
-        b.setAttribute('aria-label',(deposit?(starter?'Inventory':'Backpack'):'Chest')+' slot '+(index+1)+': '+(def?.name||item?.type||'Empty')+(item?' ×'+item.qty:''));
+        b.setAttribute('aria-label',(deposit?(starter?'Inventory':'Backpack'):'Chest')+' slot '+(index+1)+': '+itemDisplayName(item,def)+(item?' ×'+item.qty:''));
         b.style.setProperty('--rarity',RARITIES[def?.rarity]||RARITIES.common);
         if(item){
           const icon=el('canvas');icon.width=icon.height=48;icon.className='item-icon';drawItem(icon.getContext('2d'),item.type,24,24,48);b.append(icon);
           if(item.qty>1)b.append(el('span',String(item.qty),'inventory-quantity'));
-          if(u.storage==='victory')b.append(el('span',`${def?.name||item.type}${item.qty>1?' ×'+item.qty:''}`,'victory-item-label'));
+          if(u.storage==='victory')b.append(el('span',`${itemDisplayName(item,def)}${item.qty>1?' ×'+item.qty:''}`,'victory-item-label'));
           if(def)this.itemTooltip(panel,b,game,p,item);else b.title=item.type;
           b.ondblclick=()=>{switchTo(mode,index);game.inventoryAction(p,'use');};
           if(!canAccess(game,p,!deposit)||(deposit&&protectedItem(p,item.type)))b.classList.add('locked-item');
@@ -845,7 +847,7 @@ export class HeroUI {
           b.dataset.slot=item.slot;b.textContent='';
           const name=item.slot==='back'&&itemKind(item.type)==='quiver'?'QUIVER':item.slot==='hand1'?'Right hand':item.slot==='hand2'?'Left hand':item.slot.toUpperCase();
           const label=el('span',null,'equipment-slot-label');label.append(el('span',name,'equipment-label-full'),el('span',name,'equipment-label-compact'));b.append(label);
-          b.setAttribute('aria-label',(item.slot==='hand1'?'Right hand (Hand 1)':item.slot==='hand2'?'Left hand (Hand 2)':item.slot==='back'?'Back / quiver':item.slot)+': '+(def?.name||'Empty slot'));
+          b.setAttribute('aria-label',(item.slot==='hand1'?'Right hand (Hand 1)':item.slot==='hand2'?'Left hand (Hand 2)':item.slot==='back'?'Back / quiver':item.slot)+': '+itemDisplayName(item,def));
         }
         b.classList.toggle('empty-slot',!def);
         b.classList.toggle('two-hand-linked',gear && item?.type === 'occupied');
@@ -1226,7 +1228,9 @@ export class HeroUI {
       const width=Math.min(box.width,510),height=Math.min(box.height,p.ui.mode==='prizes'?470:520);
       box={...box,width,height,x:box.x+(box.width-width)/2,y:box.y+(box.height-height)/2};
     }
-    if(panel.classList.contains('npc-dialogue-session')){
+    if(panel.classList.contains('npc-dialogue-session')&&p.ui?.forge){
+      box=layout.size===1?{...centeredPopupBox(bounds.width,bounds.height,680,720,12),side:'center'}:box;
+    }else if(panel.classList.contains('npc-dialogue-session')){
       if(layout.size===1){
         const width=Math.min(680,bounds.width-24);
         const height=Math.min(224,Math.max(150,bounds.height*.42),bounds.height-24);

@@ -261,7 +261,7 @@ test('Carried and equipped energy blades open the shrine before any lessons',()=
  tickReedwatch(g,.5);assert.equal(t.reedwatch.parting,0);
 });
 
-test('Each lesson unlocks one piece, wearing all five opens the door, and the crystal binds once',()=>{
+test('Each lesson unlocks one piece, Ventress gives the entry saber, and the forge consumes its recipe once',()=>{
  const g=expedition(),p=g.players[0],t=g.trainTest;
  t.reedwatch={wards:3,defeated:true,complete:true,sparred:true};
  talk(g,p,'ventress','seek');
@@ -275,6 +275,8 @@ test('Each lesson unlocks one piece, wearing all five opens the door, and the cr
   talk(g,p,l.mentor.id,'earn');assert.equal(count(p,l.item),1);
  }
  assert.equal(dressed(p),false);
+ talk(g,p,'ventress','acolyte');
+ assert.equal(count(p,'old_acolyte_saber'),1);
  for(const l of lessons)assert.ok(equip(p,p.inventory.findIndex(i=>i?.type===l.item)),l.item);
  assert.ok(dressed(p));
  talk(g,p,'daka','open');place(p,altarDoor);tickReedwatch(g,.5);
@@ -309,19 +311,24 @@ test('Each lesson unlocks one piece, wearing all five opens the door, and the cr
  assert.match(npcDialogueView(g,p).text,/last word/);
  npcDialogueAction(g,p,'forge');
  for(const color of Object.keys(saberColors)){
-  assert.match(npcDialogueView(g,p).choices[0].label,new RegExp(color));
-  npcDialogueAction(g,p,'nextColor');
+  npcDialogueAction(g,p,'crystal:'+color);
+  assert.equal(npcDialogueView(g,p).forge.color,color);
  }
  npcDialogueAction(g,p,'crystal:Teal');
- assert.match(npcDialogueView(g,p).choices[0].label,/Teal/);
- npcDialogueAction(g,p,'crystal:Red');
- npcDialogueAction(g,p,'previousColor');
+ assert.equal(npcDialogueView(g,p).forge.color,'Teal');
+ npcDialogueAction(g,p,'crystal:Black');
+ assert.equal(count(p,'shadow_kyber_core'),1);
+ give(p.inventory,'legendary_essence');
+ npcDialogueAction(g,p,'material:legendary_essence');
+ npcDialogueAction(g,p,'material:shadow_kyber_core');
  const pack=p.inventory;
  p.inventory=Array(100).fill({type:'iron_sword',qty:1});
  npcDialogueAction(g,p,'bind');assert.ok(!p.npcQuests.reedwatch.saber);
  p.inventory=pack;
  npcDialogueAction(g,p,'bind');npcDialogueAction(g,p,'bind');
  assert.equal(count(p,'sister_saber_black'),1);
+ assert.equal(count(p,'legendary_essence'),0);
+ assert.equal(count(p,'shadow_kyber_core'),0);
  const saved=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
  assert.ok(inTrial(saved,saved.players[0]),'reload inside the temple');
  assert.equal(saved.players[0].npcQuests.reedwatch.saber,'sister_saber_black');

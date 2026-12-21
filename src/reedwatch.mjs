@@ -4,8 +4,9 @@ export {tickVentress} from './sister-combat.mjs';
 import {REEDWATCH_GEAR,REEDWATCH_OUTFITS} from './reedwatch-gear.mjs';
 import {REEDWATCH_CAST,REEDWATCH_CAMP,REEDWATCH_TROOPER,REEDWATCH_WARDS,inReedwatch,reedwatchActive,reedwatchArenaAt} from './reedwatch-layout.mjs';
 
-import {dressed,canEnterTemple,altarDoor,progress,nextLesson,lessonStep,stepMessage,performStep} from './reedwatch-lessons.mjs';
+import {dressed,canEnterTemple,altarDoor,progress,nextLesson,lessonStep,stepMessage,performStep,joinReedwatchRun} from './reedwatch-lessons.mjs';
 import {travelTrial,trialDialogue,trialAction,inTrial} from './sister-trial.mjs';
+import {DISENCHANT_GUIDE} from './saber-forge-data.mjs';
 const quest=g=>g.trainTest.reedwatch??={wards:0};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const availableOnFoot=p=>p.hp>0&&!p.room&&!p.swimming&&!p.underBridge&&!p.trainRide&&!p.vehicleId&&
@@ -39,6 +40,7 @@ export function reedwatchResidents(t){
 }
 
 function target(g,p){
+ joinReedwatchRun(g,p);
  const t=g.trainTest;
  if(!reedwatchActive(t)||!available(p)||!inReedwatch(p.x,p.y,30))return null;
  const q=t.reedwatch;
@@ -127,8 +129,9 @@ export function reedwatchDialogue(g,p){
  const state=p.npcQuests?.reedwatch,l=q.sparred&&nextLesson(p);
  let lesson,card;
  if(npc.id==='ventress'&&q.sparred){
-  text=l?'A duel earns you my attention. Want my gear? Serve my sisters. Start with '+l.mentor.name+'.':'You earned every stitch. Wear all five pieces and speak with Old Daka.';
+  text=l?'A duel earns you my attention. Want my gear? Serve my sisters. Start with '+l.mentor.name+'.':'You earned every stitch—and our respect. This old red saber was mine as an acolyte. Carry it to the temple behind Mother Talzin. Face your shadow; then ask Daka to forge a light of your own.';
   if(l&&!state?.sent)lesson={label:'Earn my gear · '+l.title,action:'seek'};
+  if(!l&&!state?.acolyte)lesson={label:'Accept the Old Acolyte Saber',action:'acolyte'};
  }
  if(l&&state?.sent){
   const active=state.lesson===l.item,ready=active&&!lessonStep(p);
@@ -152,7 +155,8 @@ export function reedwatchDialogue(g,p){
  const gear=wardrobeUnlocked&&[npc.id,...extra].flatMap(id=>Object.values(REEDWATCH_OUTFITS[id]))
   .find(id=>REEDWATCH_GEAR[id]&&!claimed[id]);
  const gift=gear?{label:'Take '+ITEMS[gear].name,action:'gear:'+gear}:null;
- return {npc,text,quest:card,choices:[lesson,choice,gift,leave].filter(Boolean)};
+ if(ui.lesson==='disenchant'&&npc.id==='daka')text=DISENCHANT_GUIDE;
+ return {npc,text,quest:card,choices:[lesson,choice,gift,npc.id==='daka'?{label:'Tell me about disenchanting',action:'disenchant'}:null,leave].filter(Boolean)};
 }
 
 export function reedwatchDialogueAction(g,p,action){
@@ -160,8 +164,8 @@ export function reedwatchDialogueAction(g,p,action){
  if(action==='use')action=choices[ui.index]?.action;
  if(action?.startsWith('choice:'))action=choices[Number(action.slice(7))]?.action;
  if(action==='close'||!view.npc){p.ui=null;p.consumeInput=true;return true;}
- if(['next','prev','down','up'].includes(action)){
-  ui.index=(ui.index+(['next','down'].includes(action)?1:-1)+choices.length)%choices.length;
+ if(['next','prev','down','up','left','right'].includes(action)){
+  ui.index=(ui.index+(['next','down','right'].includes(action)?1:-1)+choices.length)%choices.length;
   return true;
  }
  const pick=action?.startsWith('crystal:')&&Object.hasOwn(view.crystals||{},action.slice(8));
@@ -170,6 +174,12 @@ export function reedwatchDialogueAction(g,p,action){
  delete ui.notice;ui.index=0;ui.revision=(ui.revision||0)+1;
  if(inTrial(g,p))return trialAction(g,p,action);
  const s=progress(p),l=nextLesson(p);
+ if(action==='disenchant'){ui.lesson='disenchant';return true;}
+ if(action==='acolyte'&&!l&&!s.acolyte){
+  if(!give(p.inventory,'old_acolyte_saber')){ui.notice='Free a pack slot. Your saber will wait.';return true;}
+  s.acolyte=true;ui.notice='Old Acolyte Saber received · Respect of the Nightsisters. Carry it to the temple door.';
+  update(g,ui.notice,'loot',p);return true;
+ }
  if(action==='seek'||action==='lesson'||action==='earn'||action==='open'){
   if(action==='open'){s.opened=true;ui.notice='Approach the door behind Mother Talzin.';}
   if(action==='seek'){s.sent=true;ui.notice='Find '+l.mentor.name+'.';}
@@ -177,7 +187,7 @@ export function reedwatchDialogueAction(g,p,action){
   if(action==='earn'){
    if(!give(p.inventory,l.item)){ui.notice='Make room in your pack and come back.';return true;}
    (s.gear??={})[l.item]=true;delete s.lesson;delete s.step;
-   ui.notice=ITEMS[l.item].name+' earned. '+(nextLesson(p)?'Find '+nextLesson(p).mentor.name+'.':'Wear all five pieces and speak to Old Daka.');
+   ui.notice=ITEMS[l.item].name+' earned. '+(nextLesson(p)?'Find '+nextLesson(p).mentor.name+'.':'Return to Ventress for your Old Acolyte Saber.');
   }
   update(g,ui.notice,'loot',p);return true;
  }

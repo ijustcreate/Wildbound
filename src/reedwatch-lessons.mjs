@@ -10,6 +10,15 @@ export function canEnterTemple(p){
 }
 export const altarDoor={x:13646,y:2349};
 export const progress=p=>((p.npcQuests??={}).reedwatch??={});
+export const reedwatchOwner=p=>p.profileId!=null?'profile:'+p.profileId:'player:'+p.id;
+export function joinReedwatchRun(g,p){
+ const owners=g.trainTest?.reedwatch?.runOwners;
+ // Legacy checkpoints retain their flags. Newly created worlds also reset
+ // a returning character who joins after the initial party has departed.
+ if(!owners||owners.includes(reedwatchOwner(p)))return;
+ if(p.npcQuests)delete p.npcQuests.reedwatch;
+ owners.push(reedwatchOwner(p));
+}
 const [west,mill,east]=REEDWATCH_WARDS;
 const task=(at,label)=>({...at,label});
 export const lessons=[

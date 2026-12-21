@@ -43,6 +43,7 @@ export const SLOTS = [
 ];
 import {albumItems} from './album-gear.mjs';
 export const ITEMS = {
+  shadow_kyber_core:{name:'Shadow Kyber Core',base:'dark_essence',stack:999,material:true,supplyOnly:true,questReward:true,sellPrice:0,color:'#b98bf2',description:'The silent heart of your mirror-self’s saber. Combine with 1 Legendary Essence at Old Daka’s temple forge.'},
   whale_fishing_pole:{name:'Marlow fishing pole',slot:'hand1',eitherHand:true,stack:1,supplyOnly:true,color:'#b99a69',sellPrice:7,description:'Equip in either hand. Face water and interact to cast. Press jump or interact when the float dips.'},
   silverfin:{name:'Silverfin',stack:10,color:'#a7c4bf',sellPrice:6,description:'A slender silver fish with a forked tail.'},
   amber_perch:{name:'Amber perch',stack:10,color:'#d6a14d',sellPrice:8,description:'A golden fish with dark bars and a spiny dorsal fin.'},

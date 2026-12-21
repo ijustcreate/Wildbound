@@ -1,0 +1,125 @@
+.hero-panel.npc-dialogue-session.saber-forge-session{padding:18px;border:3px solid #8c7651;border-image:none;border-radius:4px;gap:4px;background:#e9ddbd;color:#283c34;font-family:system-ui,sans-serif}
+.saber-forge-session>header{color:#314b3a!important;font-size:12px!important;margin:0!important;padding:0 32px 5px 0!important}
+.saber-forge{display:flex;flex-direction:column;min-height:0;flex:1;gap:8px}
+.saber-forge-scroll{overflow:auto;min-height:0;scrollbar-width:thin;padding:2px 4px 4px;overscroll-behavior:contain}
+.saber-forge h2,.saber-forge h3{color:#293e32;margin:0 0 5px;font-family:Georgia,serif}
+.saber-forge h2{font-size:20px}.saber-forge h3{font-size:15px}
+.saber-mentor{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.hero-panel.saber-forge-session .saber-mentor .npc-dialogue-portrait{width:54px!important;height:60px!important;flex:none;background:#b6ad8d;image-rendering:pixelated;object-fit:contain;border:1px solid #887554}
+.saber-forge p{margin:4px 0;font-size:12px;line-height:1.4;min-height:0!important}
+.saber-work{display:grid;grid-template-columns:1fr 1.3fr;gap:12px}
+.saber-preview{background:#24352f;border:3px solid #8c7651;box-shadow:inset 0 0 0 1px #c0a574;color:#f6e8bd;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8px;gap:5px;min-width:0}
+.saber-item{image-rendering:pixelated;flex:none;width:48px;height:48px}.saber-preview .saber-item{width:96px;height:96px}
+.saber-preview-name{font:700 18px/1.2 Georgia,serif;overflow-wrap:anywhere;max-width:100%}
+.saber-preview small{font-size:11px}.saber-preview .saber-bonus{color:#d5edab;font-size:12px}
+.hero-panel.npc-dialogue-session.saber-forge-session button.npc-dialogue-choice{border:1px solid #89724a;border-radius:3px;background:#e0d0a4;color:#293c31;min-height:34px;padding:6px 8px;font:600 12px/1.3 system-ui;text-shadow:none;box-shadow:inset 0 0 0 1px #f9edcc;background-image:none;margin:0;width:auto;display:block}
+.hero-panel.npc-dialogue-session.saber-forge-session button.npc-dialogue-choice:is(.selected,:focus-visible){outline:2px solid #386953;outline-offset:1px;background:#f5e7bf}
+.hero-panel.npc-dialogue-session.saber-forge-session button.saber-material{display:grid;grid-template-columns:48px 1fr;text-align:left;gap:2px 8px;width:100%;margin:7px 0;min-height:70px}
+.saber-material canvas{grid-row:1/4}.saber-material span{font-size:12px;color:#8b3b2d}.saber-material.placed span{color:#315b38}.saber-material small{font-size:11px;font-weight:400}
+.saber-reserve-help{display:block;font-size:10px;line-height:1.3;color:#64583e}
+.saber-palette{margin:12px 0}.saber-swatches{display:flex;flex-wrap:wrap;gap:6px}
+.hero-panel.npc-dialogue-session.saber-forge-session button.saber-swatch{padding:4px;min-width:46px;flex:1;max-width:54px;background:#d5c397}
+.saber-swatch span{display:block;background:var(--saber-color);height:25px;border:1px solid #514732;box-shadow:inset 0 0 0 1px #fff5;color:#fff;text-shadow:0 1px 2px #000,1px 0 2px #000;line-height:25px;font-size:18px}
+.saber-swatch small{display:block;white-space:nowrap;font-size:10px;margin-top:3px}.saber-swatch[aria-pressed=true]{outline:2px solid #8e6224!important;outline-offset:1px}
+.saber-naming{display:grid;grid-template-columns:1fr auto;gap:5px 8px;align-items:end}.saber-naming label{font-size:12px;font-weight:650;min-width:0}
+.saber-naming input{display:block;box-sizing:border-box;width:100%;font:16px Georgia,serif;padding:7px;color:#283c34;background:#fff2d2;border:1px solid #9b8258;margin-top:4px;min-width:0}
+.saber-naming>small{grid-column:1/-1;color:#66583f;font-size:10px}.saber-links{display:flex;gap:6px;margin-top:10px}.saber-links button{flex:1}
+.saber-forge-footer{flex:none;border-top:1px solid #9d8558;padding-top:6px}.saber-status{color:#72462e}
+.hero-panel.npc-dialogue-session.saber-forge-session button.saber-create{display:block;width:100%;background:#315b46;color:#f7e9bc;min-height:42px;margin-top:5px;font-size:15px}
+.hero-panel.npc-dialogue-session.saber-forge-session button.saber-create:disabled{background:#aaa485;color:#484b40;opacity:1;box-shadow:none;cursor:not-allowed}
+@container npc-dialogue (max-width:400px){.saber-work{grid-template-columns:1fr}.saber-preview{display:grid;grid-template-columns:64px 1fr;text-align:left;gap:4px 10px}.saber-preview .saber-item{width:64px;height:64px;grid-row:1/5}.saber-preview-name{font-size:16px}.saber-mentor h2{font-size:17px}.saber-material{min-height:60px}.hero-panel.npc-dialogue-session.saber-forge-session button.saber-swatch{min-width:46px}}
+
+/* Production Wildbound kit: use the same slices as the inventory and chests.
+   Keep text and item art live; only the surrounding chrome comes from the kit. */
+.hero-panel.npc-dialogue-session.saber-forge-session{
+ --forge-panel:url('../assets/ui-parchment/panel.png');
+ --forge-paper-slot:url('../assets/ui-parchment/slot-paper.png');
+ --forge-dark-slot:url('../assets/ui-parchment/slot-dark.png');
+ --forge-button:url('../assets/ui-parchment/button.png');
+ --forge-selected:url('../assets/ui-parchment/button-selected.png');
+ border:12px solid #64442d;border-image:var(--forge-panel) 28 fill stretch;
+ border-radius:0;background:#eadba5;padding:10px;gap:10px;
+ box-shadow:0 10px 28px #0009;color:#302b1e;
+}
+.hero-panel.npc-dialogue-session.saber-forge-session>header{
+ border:7px solid #64442d;border-image:url('../assets/ui-parchment/header.png') 28 fill stretch;
+ padding:4px 40px 4px 10px!important;color:#132f25!important;font:700 14px/1.3 Georgia,serif!important;
+ min-height:34px;box-sizing:border-box;
+}
+.hero-panel.npc-dialogue-session.saber-forge-session>[data-action=close]{
+ top:12px;right:13px;width:32px;height:32px;min-width:32px;min-height:32px;
+ padding:0;border:0;background:transparent url('../assets/ui-parchment/close.png') center/contain no-repeat;
+ color:transparent;font-size:0;box-shadow:none;image-rendering:pixelated;
+}
+.saber-forge-session .saber-forge-scroll{padding:2px 4px 5px;scrollbar-color:#8d6940 #ddc38a}
+.saber-forge-session .saber-mentor{gap:10px;margin-bottom:12px}
+.hero-panel.saber-forge-session .saber-mentor .npc-dialogue-portrait{
+ border:6px solid #64442d;border-image:var(--forge-paper-slot) 28 fill stretch;
+ background:transparent;box-sizing:content-box;width:48px!important;height:58px!important;
+}
+.saber-forge-session .saber-preview{
+ border:10px solid #64442d;border-image:var(--forge-dark-slot) 28 fill stretch;
+ background:#352b2a;box-shadow:none;padding:8px;gap:6px;color:#f9e9b7;
+}
+.saber-forge-session .saber-preview-name{color:#ffe7a0;text-shadow:0 2px #281d18;font-size:20px}
+.saber-forge-session .saber-preview .saber-bonus{color:#c9e4a2}
+.hero-panel.npc-dialogue-session.saber-forge-session button.npc-dialogue-choice{
+ border:6px solid #305b43;border-image:var(--forge-button) 20 fill stretch;
+ border-radius:0;background:#53a67a;box-shadow:none;color:#11281c;padding:4px 8px;
+ font-weight:650;min-height:38px;text-align:center;
+}
+.hero-panel.npc-dialogue-session.saber-forge-session button.npc-dialogue-choice:is(.selected,:hover,:focus-visible){
+ border-image-source:var(--forge-selected);outline:2px solid #af772a;outline-offset:1px;background:#53a67a;
+}
+.hero-panel.npc-dialogue-session.saber-forge-session button.npc-dialogue-choice:active{
+ border-image-source:url('../assets/ui-parchment/button-pressed.png');
+}
+.hero-panel.npc-dialogue-session.saber-forge-session button.saber-material{
+ border:7px solid #64442d;border-image:var(--forge-paper-slot) 28 fill stretch;
+ background:#d6bc88;text-align:left;grid-template-columns:60px minmax(0,1fr);gap:2px 8px;
+ padding:4px;min-height:82px;margin:7px 0;
+}
+.saber-forge-session .saber-socket{
+ grid-row:1/4;display:grid;place-items:center;width:60px;height:60px;box-sizing:border-box;
+ border:6px solid #64442d;border-image:var(--forge-dark-slot) 28 fill stretch;background:#352b2a;
+}
+.saber-forge-session .saber-socket canvas{grid-row:auto}
+.saber-forge-session .saber-material:not(.placed) .saber-socket canvas{opacity:.45}
+.saber-forge-session .saber-material.placed span{color:#23492a;font-weight:700}
+.saber-forge-session .saber-material:not(.placed) span{color:#783023;font-weight:700}
+.hero-panel.npc-dialogue-session.saber-forge-session button.saber-material:is(.selected,:hover,:focus-visible){border-image-source:var(--forge-paper-slot);background:#e5ce9c}
+.saber-forge-session .saber-palette{margin:12px 0}
+.saber-forge-session .saber-swatches{gap:6px}
+.hero-panel.npc-dialogue-session.saber-forge-session button.saber-swatch{
+ border:4px solid #64442d;border-image:var(--forge-paper-slot) 28 fill stretch;
+ background:#d6bc88;padding:2px;min-width:46px;max-width:54px;min-height:50px;
+}
+.hero-panel.npc-dialogue-session.saber-forge-session button.saber-swatch[aria-pressed=true]{
+ border-image:var(--forge-selected) 20 fill stretch;outline:2px solid #9b6928!important;
+ background:#53a67a;
+}
+.saber-forge-session .saber-swatch span{height:24px;line-height:24px;border-color:#55412b;box-shadow:inset 0 0 0 1px #fff8}
+.saber-forge-session .saber-swatch small{font-weight:650}
+.saber-forge-session .saber-naming input{
+ border:6px solid #64442d;border-image:var(--forge-paper-slot) 28 fill stretch;
+ background:#ead5a6;padding:4px 7px;color:#302b1e;border-radius:0;
+}
+.saber-forge-session .saber-naming input:focus{outline:2px solid #ae7a2b;outline-offset:1px}
+.saber-forge-session .saber-forge-footer{border-top:2px solid #967143;padding-top:6px}
+.saber-forge-session .saber-scroll-cue{display:none;flex:none;text-align:center;font:11px/1.2 system-ui;color:#5f492a}
+.saber-forge-session.npc-dialogue-compact .saber-scroll-cue{display:block}
+.hero-panel.npc-dialogue-session.saber-forge-session button.saber-create{
+ border-width:8px;background:#53a67a;color:#11281c;min-height:46px;font:700 17px/1.2 Georgia,serif;
+}
+.hero-panel.npc-dialogue-session.saber-forge-session button.saber-create:disabled{
+ border-image-source:url('../assets/ui-parchment/button-disabled.png');background:#879d8a;color:#273e30;opacity:1;
+}
+@container npc-dialogue (max-width:400px){
+ .saber-forge-session .saber-scroll-cue{display:block}
+ .saber-forge-session .saber-preview{padding:5px;gap:4px 8px;grid-template-columns:48px minmax(0,1fr)}
+ .saber-forge-session .saber-preview .saber-item{width:48px;height:48px}
+ .saber-forge-session .saber-preview-name{font-size:17px}
+ .hero-panel.npc-dialogue-session.saber-forge-session button.saber-material{grid-template-columns:48px minmax(0,1fr)}
+ .saber-forge-session .saber-socket{width:48px;height:48px;border-width:4px}
+ .saber-forge-session .saber-socket canvas{width:40px;height:40px}
+}

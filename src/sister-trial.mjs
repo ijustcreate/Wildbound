@@ -1,14 +1,16 @@
 import {enableExpeditionLayers,expeditionRoom,withExpeditionPlayer,withExpeditionTravellers,switchPartitionedExpeditionLayer} from './expedition-player-layers.mjs';
 import {REEDWATCH_CAST} from './reedwatch-layout.mjs';
 import {trialRoom,halls,axis,door,trialBlocked} from './sister-layout.mjs';
-import {canEnterTemple,progress,altarDoor} from './reedwatch-lessons.mjs';
+import {canEnterTemple,progress,altarDoor,joinReedwatchRun} from './reedwatch-lessons.mjs';
 import {saberColors} from './reedwatch-gear.mjs';
-import {give,ITEMS} from './items.mjs';
+import {give,take,count,BACKPACK_SLOTS,ITEMS} from './items.mjs';
+import {saberPaths,SABER_MATERIALS,cleanSaberName,DISENCHANT_GUIDE} from './saber-forge-data.mjs';
 
 export const inTrial=(g,p)=>trialRoom(expeditionRoom(g,p));
 const near=(p,a,r)=>Math.hypot(p.x-a.x,p.y-a.y)<=r;
 const trial=(g,p)=>g.trainTest.reedwatch?.trials?.[expeditionRoom(g,p)];
 export function travelTrial(g,p,enter){
+ if(enter)joinReedwatchRun(g,p);
  if(enter&&(!canEnterTemple(p)||!near(p,altarDoor,21)))return false;
  if(!enter&&(!inTrial(g,p)||!near(p,door,34)))return false;
  const room=enter?'sister-trial-'+p.id:null;
@@ -85,7 +87,8 @@ function summon(g,p,q,[role,dx,dy]){
 function finishHall(g,p,q){
  resetHall(g,q);q.stage++;
  if(q.stage===3){
-  say(g,q,'Old Daka · The mirror is still.');
+  q.coreAwarded=give(p.inventory,'shadow_kyber_core');
+  say(g,q,q.coreAwarded?'Your shadow leaves a Shadow Kyber Core. Old Daka awaits.':'Your Shadow Kyber Core waits with Old Daka. Free a pack slot.');
   q.daka={...REEDWATCH_CAST.find(a=>a.id==='daka'),x:axis,y:223};
   if(!p.ui)speak(p);
  }else{
@@ -156,32 +159,60 @@ export function tickTrial(g,dt=.05){
 }
 const leave={label:'Leave',action:'close'};
 export function trialDialogue(g,p){
- const npc=trial(g,p)?.daka;
+ const q=trial(g,p),npc=q?.daka;
  if(!npc||p.ui.ownerDevice!==p.device)return {choices:[leave]};
- const s=progress(p),ui=p.ui;
- const text='Each time you rushed to answer, your shadow had another stroke ready. Pride wants the last word, too. Take one breath and ask, “What am I protecting?” Sometimes it’s a sister. Sometimes it’s only the need to be right.';
- if(s.saber)return {npc,text,choices:[leave]};
- if(!ui.forge)return {npc,text,choices:[{label:'Choose my lightsaber color',action:'forge'},leave]};
- const color=Object.keys(saberColors)[ui.color];
- return {npc,crystals:saberColors,title:'The last trial · Choose your crystal',text:'Choose the light you will carry, Nightsister. You may bind one crystal.',
-  choices:[{action:'bind',label:'Bind '+color+' lightsaber',swatch:saberColors[color]},
-   {action:'previousColor',label:'Previous color'},{action:'nextColor',label:'Next color'},leave]};
+ const ui=p.ui;
+ const help={label:'How do I get Legendary Essence?',action:'disenchant'};
+ const text=ui.lesson==='disenchant'?DISENCHANT_GUIDE:q.forged?
+  'Your light has a name now. Carry it well. In a new game, the temple will test you again and another blade can be born.':
+  'Pride wants the last word. Your shadow has finally fallen silent—and left the heart of its saber. Place its Shadow Kyber Core and one Legendary Essence in my forge. Choose a color, give your light a name, then bind it. What will you protect?';
+ if(!ui.forge||q.forged)return {npc,text,choices:[
+  ...(!q.coreAwarded?[{label:'Collect the shadow’s Kyber Core',action:'core'}]:[]),
+  ...(!q.forged?[{label:'Open the saber forge',action:'forge'}]:[]),help,leave]};
+ const color=Object.keys(saberColors)[ui.color]||'Red',path=saberPaths[color];
+ const materials=SABER_MATERIALS.map(type=>({type,owned:count(p,type),placed:!!ui.placed?.[type]&&count(p,type)>0}));
+ const missing=materials.filter(m=>!m.placed);
+ const bag=structuredClone(p.inventory);
+ for(const type of SABER_MATERIALS)take(bag,type,1);
+ const room=give(bag,'sister_saber_'+color.toLowerCase());
+ const reason=missing.length?missing.map(m=>(m.owned?'Place ':'Missing: ')+ITEMS[m.type].name).join(' · '):!room?'Free one backpack slot for your saber.':'';
+ return {npc,forge:{color,path,materials,reason},crystals:saberColors,title:'The mirror forge',text:ui.lesson==='disenchant'?DISENCHANT_GUIDE:path.lore,
+  choices:[...materials.map(m=>({action:'material:'+m.type,label:(m.placed?'Remove ':m.owned?'Place ':'Missing: ')+ITEMS[m.type].name})),
+   ...Object.keys(saberColors).map(name=>({action:'crystal:'+name,label:name})),
+   {action:'name',label:'Name your blade'},help,{action:'back',label:'Back to Daka'},
+   {action:'bind',label:'Create custom saber',disabled:!!reason}]};
 }
 export function trialAction(g,p,action){
- const ui=p.ui,s=progress(p),colors=Object.keys(saberColors);
+ const ui=p.ui,s=progress(p),q=trial(g,p),colors=Object.keys(saberColors);
+ if(!q?.daka||q.stage!==3||ui.ownerDevice!==p.device)return true;
+ if(action==='core'&&!q.coreAwarded){
+  if(give(p.inventory,'shadow_kyber_core')){q.coreAwarded=true;ui.notice='Shadow Kyber Core collected.';g.persist?.();}
+  else ui.notice='Free a backpack slot. I will keep your core safe.';
+ }
+ if(action==='disenchant')ui.lesson='disenchant';
+ if(action==='back'){ui.forge=false;delete ui.lesson;}
+ if(action==='name')ui.editSaberName=true;
+ if(action.startsWith('material:')&&ui.forge){
+  const type=action.slice(9);if(!SABER_MATERIALS.includes(type))return true;
+  ui.placed??={};
+  if(ui.placed[type])delete ui.placed[type];
+  else if(count(p,type)>0)ui.placed[type]=true;
+  else ui.notice='Missing: '+ITEMS[type].name+(type==='legendary_essence'?'. Ask me about disenchanting.':'. Collect it from your shadow’s trial reward.');
+ }
  if(action.startsWith('crystal:')){
-  ui.color=colors.indexOf(action.slice(8));
-  ui.index=0;
+  const index=colors.indexOf(action.slice(8));if(index<0)return true;
+  ui.color=index;delete ui.lesson;ui.index=2+index;
  }
- if(action==='forge'){ui.forge=true;ui.index=2;}
- if(action.endsWith('Color')){
-  ui.color=(ui.color+(action==='nextColor'?1:-1)+colors.length)%colors.length;
-  ui.index=action==='nextColor'?2:1;
- }
- if(action==='bind'&&!s.saber){
+ if(action==='forge'){ui.forge=true;ui.index=0;ui.color??=0;delete ui.lesson;}
+ if(action==='bind'&&ui.forge&&!q.forged){
+  const view=trialDialogue(g,p);if(view.forge?.reason){ui.notice=view.forge.reason;return true;}
   const id='sister_saber_'+colors[ui.color].toLowerCase();
-  if(!give(p.inventory,id)){ui.notice='Free a pack slot. Your crystal will wait.';return true;}
-  s.saber=id;ui.notice=ITEMS[id].name+' received. Return south to the front door.';
+  // Prepare the entire transaction before replacing the pack. Closing the
+  // forge simply releases the selected materials; nothing is lost or refunded.
+  const pack=structuredClone(p.inventory),customName=cleanSaberName(ui.saberName);
+  if(!SABER_MATERIALS.every(type=>take(pack,type,1))||!give(pack,id,1,BACKPACK_SLOTS,{roll:{customName}}))return true;
+  p.inventory=pack;q.forged=id;s.saber=id;ui.forge=false;ui.placed={};
+  ui.notice=(customName||ITEMS[id].name)+' created. Return south through the front door.';
   g.onSound?.('loot',p);g.persist?.();
  }
  return true;

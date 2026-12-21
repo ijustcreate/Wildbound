@@ -1,5 +1,6 @@
 
 import {outfits} from './atelier-sets.mjs';
+import {saberPaths} from './saber-forge-data.mjs';
 const gear=(name,base,slot,color,style,art={})=>({
  name,base,slot,color,artColor:color,style,stack:1,rarity:'rare',supplyOnly:true,
  description:'Fitted gear made at the Reedwatch shrine.',...art,
@@ -8,11 +9,16 @@ const gear=(name,base,slot,color,style,art={})=>({
 export const saberColors={Red:'#ff283e',Orange:'#ff8727',Yellow:'#ffdf32',Green:'#21db5c',Blue:'#3682ff',Purple:'#a450ff',Teal:'#16e1d3',Lime:'#b5fb26',Pink:'#ff63b9',White:'#ffffff',Black:'#090611'};
 export const REEDWATCH_GEAR={
  ...Object.fromEntries(Object.entries(saberColors).map(([name,color])=>[
-  'sister_saber_'+name.toLowerCase(),gear(name+' Nightsister lightsaber','sword','hand1',color,'dueling_blade',{
+  'sister_saber_'+name.toLowerCase(),gear(saberPaths[name].name,'sword','hand1',color,'dueling_blade',{
    rarity:'unique',damage:36,reach:90,energyBlade:true,fire:true,bladeColor:color,
    lightSource:{radius:140,intensity:.72,color:name==='Black'?'#9353f1':color},
-   description:'Bound in the last chamber of the Nightsister temple.'
+   ...saberPaths[name].stats,
+   description:name+' lightsaber · '+saberPaths[name].title+'. '+saberPaths[name].lore+' '+saberPaths[name].bonus+'.'
   })])),
+ old_acolyte_saber:gear('Old Acolyte Saber','sword','hand1','#ff283e','dueling_blade',{
+  rarity:'common',damage:18,reach:66,energyBlade:true,acolyteSaber:true,bladeColor:'#ff283e',
+  description:'A worn red training saber, entrusted to you by Ventress. Respect of the Nightsisters: carry or equip it to enter their temple. No other special bonuses.',
+ }),
  reedwatch_sentry_coat:gear('Reedwatch sentry coat','armor','chest','#8c3e49','coat',{reedwatchBodice:'wrap',armor:3}),
  reedwatch_archer_hood:gear('Reedbank lookout hood','hat','head','#97424e','hood'),
  reedwatch_archer_coat:gear('Reedbank lookout coat','armor','chest','#633842','coat',{reedwatchBodice:'strap',armor:3}),

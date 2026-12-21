@@ -61,13 +61,15 @@ function markGround(g,p,point){
 }
 
 export function energyBladeContact(g,p,target,{body=false}={}){
- if(!energyBladeAt(p)||p.energyBladeActive===false)return false;
- if(body&&target.hp>0){
+ const slot=energyBladeAt(p);
+ if(!slot||p.energyBladeActive===false)return false;
+ const training=ITEMS[p.equipment[slot]].acolyteSaber;
+ if(!training&&body&&target.hp>0){
   ignite(target,1.9,2);target.burnOwner=p.id;
  }
  const x=target.x,y=target.rootY??target.y;
- if(g.trainTest&&target.kind==='tall_grass')g.energyGrassUntil=g.time+5.5;
- if(!p.pirateRide&&!p.trainRide&&!p.swimming&&!(p.jumpHeight>15)&&!['water','shallow','floodbridge'].includes(waterAt(g,x,y))){
+ if(!training&&g.trainTest&&target.kind==='tall_grass')g.energyGrassUntil=g.time+5.5;
+ if(!training&&!p.pirateRide&&!p.trainRide&&!p.swimming&&!(p.jumpHeight>15)&&!['water','shallow','floodbridge'].includes(waterAt(g,x,y))){
   heatGround(g,x,y,{trail:true});
   markGround(g,p,{x,y});
  }

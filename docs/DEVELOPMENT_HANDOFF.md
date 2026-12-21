@@ -1,3 +1,9 @@
+# Nightsister mirror forge
+
+Repeat the temple in a new game, claim Ventress’s Old Acolyte Saber, and forge
+a named color-specific blade with Legendary Essence and a Shadow Kyber Core.
+[Source changes, checks and limits](history/2026-12-21-saber-forge.md).
+
 # Wayfarer cabin and fishing
 
 The source includes the aligned cabin cutaway, directional furnishings,
