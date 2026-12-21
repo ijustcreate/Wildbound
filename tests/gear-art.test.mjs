@@ -178,13 +178,14 @@ test('Every boot cuff stays on the ankle in both side views through idle and run
       const pose=poseAt(model,action,frame),[faceX,faceY]=directionVector(direction);
       drawPlayer(c,{faceX,faceY,equipment:{feet:id},animationAction:action,playerFrame:frame},0,model,pose);
       const height=def.style==='tall'||def.style==='safari'?7:5,light=gearPalette(id).light;
-      for(const side of ['L','R']) {
+      for(const side of def.singleBoot?['R']:['L','R']) {
         const foot=projectPoint(pose['foot'+side],direction),knee=projectPoint(pose['knee'+side],direction);
         const {cos,sin}=bootFrame(foot,knee),y=-height+1.5;
         const cx=Math.round(foot.x)+.5*cos-y*sin,cy=Math.round(foot.y)+.5*sin+y*cos;
         assert.ok(calls.some(r=>r.color===light&&Math.hypot(r.x+r.w/2-cx,r.y+r.h/2-cy)<2),`${id} ${direction} ${action} ${frame} ${side}`);
       }
-      assert.ok(!calls.some(r=>r.color==='#b39874'),'Base shoe highlight must not protrude through equipped boots');
+      if(def.singleBoot) assert.ok(calls.some(r=>r.color==='#b39874'),'The unequipped foot retains its base shoe');
+      else assert.ok(!calls.some(r=>r.color==='#b39874'),'Base shoe highlight must not protrude through equipped boots');
     }
 });
 
