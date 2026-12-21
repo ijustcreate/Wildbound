@@ -43,7 +43,11 @@ export const SLOTS = [
 ];
 import {albumItems} from './album-gear.mjs';
 export const ITEMS = {
-  whale_fishing_pole:{name:'Marlow fishing pole',stack:1,supplyOnly:true,color:'#b99a69',sellPrice:7,description:'A salvaged fishing pole. Fish from the stern of the Wayfarer inside the whale.'},
+  whale_fishing_pole:{name:'Marlow fishing pole',slot:'hand1',eitherHand:true,stack:1,supplyOnly:true,color:'#b99a69',sellPrice:7,description:'Equip in either hand. Face water and interact to cast. Press jump or interact when the float dips.'},
+  silverfin:{name:'Silverfin',stack:10,color:'#a7c4bf',sellPrice:6,description:'A slender silver fish with a forked tail.'},
+  amber_perch:{name:'Amber perch',stack:10,color:'#d6a14d',sellPrice:8,description:'A golden fish with dark bars and a spiny dorsal fin.'},
+  blue_darter:{name:'Blue darter',stack:10,color:'#66b7d0',sellPrice:10,description:'A small blue fish with a bright lateral stripe.'},
+  castaway_boot:{name:'Castaway boot',base:'boots',slot:'feet',singleBoot:true,shallowSpeed:true,stack:1,rarity:'rare',color:'#997047',artColor:'#997047',sellPrice:12,description:'One enchanted boot. Walk at normal speed in shallow water.'},
   ...albumItems,
   ...BRINEBELL_ITEMS,
   phoenix_down_potion:{name:'Phoenix Down Potion',devOnly:true,stack:1,rarity:'unique',supplyOnly:true,questReward:true,color:'#ffa35e',description:'Revives a departed explorer. Available through developer tools.'},
@@ -72,9 +76,9 @@ export const ITEMS = {
   }])),
   golden_train_ticket:{name:'Golden Train Ticket',base:'treasure',stack:1,rarity:'rare',sellPrice:0,supplyOnly:true,description:'A gift from the train conductor. Gain 10% more experience while this ticket is in your backpack. Extra tickets do not stack.'},
   cursed_axe:{name:'Cursed Axe',base:'sword',slot:'hand1',stack:1,damage:29,reach:84,rarity:'unique',supplyOnly:true,color:'#a64655',artColor:'#68767e',curseEyeColor:'#f64256',description:'An iron axe from the heart of the Overlook Maze. Its crimson inlay turns your eyes red while you hold it.'},
-  energy_blade_red:{name:'Red energy blade',base:'sword',slot:'hand1',stack:1,damage:34,reach:90,rarity:'unique',color:'#ff3949',artColor:'#ff263f',fire:true,energyBlade:true,supplyOnly:true,bladeColor:'#ff263f',lightSource:{radius:190,intensity:.72,color:'#ff263f'},description:'A humming red energy sword. Burns targets and casts a red glow; the blade powers down after ten seconds without an attack.'},
-  energy_blade_blue:{name:'Blue energy blade',base:'sword',slot:'hand1',stack:1,damage:34,reach:90,rarity:'unique',color:'#43bfff',artColor:'#238dff',fire:true,energyBlade:true,supplyOnly:true,bladeColor:'#238dff',lightSource:{radius:190,intensity:.72,color:'#238dff'},description:'A humming blue energy sword. Burns targets and casts a blue glow; the blade powers down after ten seconds without an attack.'},
-  energy_blade_green:{name:'Green energy blade',base:'sword',slot:'hand1',stack:1,damage:34,reach:90,rarity:'unique',color:'#69f26c',artColor:'#31dc58',fire:true,energyBlade:true,supplyOnly:true,bladeColor:'#31dc58',lightSource:{radius:190,intensity:.72,color:'#31dc58'},description:'A humming green energy sword. Burns targets and casts a green glow; the blade powers down after ten seconds without an attack.'},
+  energy_blade_red:{name:'Red energy blade',base:'sword',slot:'hand1',stack:1,damage:34,reach:90,rarity:'unique',color:'#ff3949',artColor:'#ff263f',fire:true,energyBlade:true,supplyOnly:true,bladeColor:'#ff263f',lightSource:{radius:140,intensity:.72,color:'#ff263f'},description:'A humming red energy sword. Burns targets and casts a red glow; the blade powers down after ten seconds without an attack.'},
+  energy_blade_blue:{name:'Blue energy blade',base:'sword',slot:'hand1',stack:1,damage:34,reach:90,rarity:'unique',color:'#43bfff',artColor:'#238dff',fire:true,energyBlade:true,supplyOnly:true,bladeColor:'#238dff',lightSource:{radius:140,intensity:.72,color:'#238dff'},description:'A humming blue energy sword. Burns targets and casts a blue glow; the blade powers down after ten seconds without an attack.'},
+  energy_blade_green:{name:'Green energy blade',base:'sword',slot:'hand1',stack:1,damage:34,reach:90,rarity:'unique',color:'#69f26c',artColor:'#31dc58',fire:true,energyBlade:true,supplyOnly:true,bladeColor:'#31dc58',lightSource:{radius:140,intensity:.72,color:'#31dc58'},description:'A humming green energy sword. Burns targets and casts a green glow; the blade powers down after ten seconds without an attack.'},
   blank_explorer_costume:{name:'Blank explorer costume',base:'armor',slot:'chest',stack:1,armor:0,sockets:0,rarity:'common',artColor:'#858f90',color:'#858f90',blankExplorer:true,supplyOnly:true,devOnly:true,sellPrice:0,description:'A quiet grey explorer disguise with a subtle question mark. Used by unclaimed explorers. Developer-only costume; never found in normal loot.'},
   ...BONE_CARVER_ITEMS,
   car_key:{name:'Car key',stack:1,rarity:'common',color:'#e6c66f',description:'A keepsake brass car key. Vehicles can be driven without a key.'},
@@ -1228,6 +1232,9 @@ export const GEAR_SETS={
  arcanist:{name:'Arcanist',groups:ARCANIST_SET.map(id=>[id]),two:{manaDiscount:.08},full:{manaRegen:1},twoText:'Spells cost 8% less mana',fullText:'Arcane circulation: regenerate 1 mana/sec'},
 };
 for(const [set,def] of Object.entries(GEAR_SETS))for(const group of def.groups)for(const id of group)ITEMS[id].set=set;
+ITEMS.broken_phylactery={name:'Broken Phylactery',base:'charm',slot:'hand2',stack:1,rarity:'unique',
+ color:'#70d95b',artColor:'#70d95b',supplyOnly:true,
+ description:'A cracked vessel for a lich’s soul. Hold in your offhand to increase spell damage and spell effects by 20%.'};
 for(const [id,item] of Object.entries(ITEMS))if(item.slot){
  item.maxHp??=Math.max(0,Number(item.armor)||0)*2;
  if(id.startsWith('moon_'))item.maxMana=id.includes('blade')||id.includes('bow')?20:15;
@@ -1348,6 +1355,7 @@ export function itemStats(id) {
     i.blockChance ? `Block chance ${Math.round(i.blockChance*100)}% · Facing guard ${Math.round(i.guardChance*100)}%` : '',
     i.shieldReduction ? `Hit damage −${Math.round(i.shieldReduction*100)}%` : '',
     i.spellDamage ? `Spell damage +${i.spellDamage}` : '',
+    id==='broken_phylactery' ? 'Offhand · spell damage and effect size +20%' : '',
     i.spellHealingFlat ? `Spell healing +${i.spellHealingFlat}` : '',
     i.maxHp ? `Health +${i.maxHp}` : '',
     i.maxMana ? `Mana +${i.maxMana}` : '',

@@ -11,6 +11,15 @@ export const impMotion=defaultImpMotion();
 export const validateImpMotion=m=>m?.type==='imp'&&m.humanoidTail===true&&!m.skeleton&&!m.robot&&validateMotion(m,defaultImpMotion());
 export function replaceImpMotion(m){if(!validateImpMotion(m))throw Error('Invalid imp humanoid rig');Object.assign(impMotion,upgradePlayerMotion(m));}
 export function impVisualActor(actor){
+ if(actor.castleGargoyle){
+  const a={...actor};
+  if(actor.hp<=0)a.animationAction='death';
+  else if(actor.gargoylePhase==='perched'){a.animationAction='idle';a.playerFrame=0;}
+  else if(actor.gargoylePhase==='windup'){a.animationAction='punch';a.poseTime=.25+.35*(1-(actor.gargoyleTimer||0)/.65);}
+  else if(actor.gargoylePhase==='strike'){a.animationAction='punch';a.poseTime=.6+.4*(1-(actor.gargoyleTimer||0)/.3);}
+  else a.animationAction='fly';
+  return a;
+ }
  const a={...actor,equipment:{head:'imp_horns',shoulders:'imp_wings',...actor.equipment},appearance:{skin:'#ed865b',shirt:'#ce543c',pants:'#a43736',shoes:'#502633',hair:'none',face:'elf',build:'slim',eyeColor:'#88e3c9',...actor.appearance}};
  if(!actor.animationAction){
   if(actor.hp<=0)a.animationAction='death';
@@ -22,6 +31,7 @@ export function impVisualActor(actor){
  }return a;
 }
 export function drawImp(c,actor,time,model=impMotion,pose=null){
+ if(actor.castleGargoyle)return paintImp(c,impVisualActor(actor),time,model,pose);
  const a=impVisualActor(actor),p=actor.rigOverride||Object.keys(model.boneSprites||{}).length?drawPlayer(c,a,time,model,pose):paintImp(c,a,time,model,pose);
  if(actor.impWindup>0&&actor.hp>0&&!(actor.frozen>0))drawImpWindupEmber(c,p.handR.x,p.handR.y-2,1-actor.impWindup/(actor.impWindupDuration||.9),actor.id||0);
  return p;

@@ -8,11 +8,15 @@ import {swordIds} from '../src/sword-art.mjs';
 import {REALM_SPRITES} from '../src/realm-art.mjs';
 import {FAUNA_SPRITES} from '../src/realm-life.mjs';
 process.chdir(fileURLToPath(new URL('..',import.meta.url)));
-const out='art-audit';
+const out=process.env.WILDBOUND_ART_AUDIT_DIR||'art-audit';
 fs.mkdirSync(out,{recursive:true});
 const rows=[];
 add('Review','Creature','Whale articulated study','whale-study','320 x 320 native rig surface','Unapproved style replacement: eleven editable joints, eight views, four clips and native part captures.','src/whale-study-rig.mjs');
-add('Native','Environment','Whale belly and sailing boat','whale-stomach','1586 × 992 source / 960 × 600 layout','Image-generated separate belly and transparent boat plates; native player, mist, currents, lights and interactions remain live.','src/whale-generated-art.mjs');
+add('Native','Environment','Whale belly and sailing boat','whale-stomach','960 × 600 layout','Native chamber and boat with animated water, fish, inflow and breathing.','src/whale-native-area.mjs');
+add('Native','Environment','Wayfarer cabin furnishings','wayfarer-furnishings','Native scene grid','Four-direction slices projected onto the aft cabin cutaway.','src/wayfarer-furnishings.mjs');
+add('Native','Inventory','Fishing catches and castaway boot','fishing-item-art','48 × 48','Native fish and single boot inventory painters.','src/fishing-item-art.mjs');
+add('Native','Environment','Whale water and inflow','whale-water','320 × 200 texture / 960 × 600 layout','Pixel water texture, fish and left-side inflow follow the surge cycle.','src/whale-water-art.mjs');
+add('Native','Environment','Whale chamber lining','whale-lining','960 × 600 layout','Cached native wet folds and animated highlights follow the chamber breathing motion.','src/whale-chamber-detail.mjs');
 add('Review','Creature','Ocean whale','ocean-whale','1135 × 1386 source / 256 × 272 composite','Generated breach sprite, procedural circling shadow and live water spray.','src/ocean-whale-art.mjs');
 add('Native','Interface','Endless king rim crowns','chess-king-beacons','19 × 19',
   'Integer-pixel crowns at tabletop scale; separate blue and red nodes with inward-set bearing arrows.',

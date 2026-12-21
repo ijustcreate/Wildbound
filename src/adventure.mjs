@@ -1,4 +1,5 @@
 import {inWhale,whaleRoomStep,washAshore} from './whale.mjs';
+import {castFishing,tickFishing} from './water-fishing.mjs';
 import {equippedShield} from './items.mjs';
 import {STRANGE_MUSHROOM,eatStrangeMushroom,tickGrowth} from './strange-mushroom.mjs';
 import {workshopAction} from './treasure-workshop.mjs';
@@ -68,6 +69,8 @@ import {dropRavenLoot,spawnRavenFlock} from './raven.mjs';
 import {spawnSurfaceEcology,releaseGraveyardCritter,interactGraveyardCat} from './graveyard-ecology.mjs';
 import {dropHiveHoney,useHoneycomb} from './honeycomb.mjs';
 import {inscription} from './cemetery-vaults.mjs';
+import {interactLichTreasure} from './lich-treasure.mjs';
+import {phylacteryBonus} from './lich-treasure.mjs';
 import {nearestGravestone} from './graveyard-world.mjs';
 import {enterOldWell,leaveOldWell,interactOldWell,oldWellRoomStep,tickOldWells,wellForPlayer} from './old-well.mjs';
 import {robotShopAction} from './robot-shop.mjs';
@@ -1281,6 +1284,7 @@ export const adventureMethods = {
       if(p.broomReleaseLatch){if(!i.loot)delete p.broomReleaseLatch;else i.loot=false;}
       if(p.broomMount&&!p.ui){if(edge('loot')){dismountBroom(this,p);i.loot=false;}i.attack=i.jump=i.block=i.holdPosition=i.trap=i.controlCycle=i.interact=false;}
       if(inWhale(p)){whaleRoomStep(this,p,i,old,dt);p.previousInput={...i};continue;}
+      if(tickFishing(this,p,i,old,dt)){p.previousInput={...i};continue;}
       if(p.nativeCryptActive&&p.room&&!p.ui){
         if(edge('inventory'))this.openInventory(p);
         oldWellRoomStep(this,p,i,dt);p.previousInput={...i};p.consumeInput=true;continue;
@@ -1379,7 +1383,7 @@ export const adventureMethods = {
         // cannot swallow the cemetery's Interact press.
         if(!sealPriority&&!this.openingBoard&&!p.interactUsed&&edge('interact')&&pickPumpkin(this,p)){p.interactUsed=true;p.charge=0;}
         if (!sealPriority && !this.openingBoard && !p.interactUsed && edge('interact') && !this.nearbyLoot(p) && !this.nearbyArrow(p)) {
-          const opened = !!p.ui||(edge('interact')&&openNpcDialogue(this,p))||(edge('interact')&&interactCreaturePackActor(this,p))||interactGraveyardCat(this,p)||interactOldWell(this,p)||openMerchant(this,p)||openHouseChest(this,p)||openSupplyChest(this,p)||(edge('interact')&&toggleDoor(this,p))||interactIce(this,p)||pickPumpkin(this,p);
+          const opened = !!p.ui||interactLichTreasure(this,p)||(edge('interact')&&openNpcDialogue(this,p))||(edge('interact')&&interactCreaturePackActor(this,p))||interactGraveyardCat(this,p)||interactOldWell(this,p)||openMerchant(this,p)||openHouseChest(this,p)||openSupplyChest(this,p)||(edge('interact')&&toggleDoor(this,p))||interactIce(this,p)||pickPumpkin(this,p);
           if(!opened&&!p.room&&(this.graveyard||this.mapMode==='boundless')){
             const marker=nearestGravestone(this.scenery,p,48);
             if(marker){this.message('In memory of '+inscription(marker.id));p.interactUsed=true;}
@@ -1409,7 +1413,7 @@ export const adventureMethods = {
               this.openInventory(p, "victory");
             else if (dist(p, { x: 800, y: 800 }) < 86)
               this.message("The board has no storage chest. Visit a portal or use the Field Kit for storage.");
-            else lightTorchFire(this,p);
+            else if(!castFishing(this,p))lightTorchFire(this,p);
           }
           p.interactTime = 0;
           p.interactUsed = false;
@@ -1828,7 +1832,8 @@ export const adventureMethods = {
     const strength = Math.max(0, Math.min(1, charge / 1.2));
     const origin=rangedLaunchOrigin(p,this.time,'magic',{world:this,slot,size:rangedRenderSize(this)});
     const aim = aimedDirection(this, p, origin, 0.18);
-    const damage=Math.round((def.damage+stat(p,'damageBonus')+stat(p,'spellDamage'))*(1+strength)*Math.max(.1,comboDamage||1));
+    const spellScale=phylacteryBonus(p);
+    const damage=Math.round((def.damage+stat(p,'damageBonus')+stat(p,'spellDamage'))*(1+strength)*Math.max(.1,comboDamage||1)*spellScale);
     if(def.telequaryBatWand){
       const count=strength>.28?Math.min(15,2+Math.floor(strength*13)):1;
       const center={x:origin.x+aim.x*180,y:origin.y+aim.y*180};
@@ -1838,16 +1843,16 @@ export const adventureMethods = {
         this.spells.push({...origin.deckShot,...weaponHitContext(p,slot),owner:p.id,slot,age:0,visualSeed:(p.id+1)*977+Math.round(this.time*1000)+i*61,
           x:origin.x+Math.cos(angle)*radius,y:origin.y+Math.sin(angle)*radius,
           vx:Math.cos(angle)*300,vy:Math.sin(angle)*300,life:count===1?3.1:3.5,remaining:360,
-          size:9,damage:count===1?damage:Math.max(7,Math.round(damage*.48)),color:'#72f53e',glow:.22,telequaryBat:true,swarm:count>1,swarmIndex:i,
+          size:9,visualScale:spellScale,damage:count===1?damage:Math.max(7,Math.round(damage*.48)),color:'#72f53e',glow:.22,telequaryBat:true,swarm:count>1,swarmIndex:i,
           ...(count>1?{swarmCenter:{...center}}:{})});
       }
       return true;
     }
     if(def.redwoodStarfall){
-      launchStarfall(this,p,charge,aim,damage,playerCombatTargets(this,p),clearShot);
+      for(const impact of launchStarfall(this,p,charge,aim,damage,playerCombatTargets(this,p),clearShot))impact.visualScale=spellScale;
       return true;
     }
-    if(launchImperio(this,p,slot,origin,chargedProjectileRange(charge),clearShot))return true;
+    if(launchImperio(this,p,slot,origin,chargedProjectileRange(charge),clearShot)){this.spells.at(-1).visualScale=spellScale;return true;}
     this.spells.push({
       ...origin.deckShot,...charmShot(p),
       ...weaponHitContext(p,slot),owner:p.id,slot,age:0,visualSeed:(p.id+1)*977+Math.round(this.time*1000)+(slot==='hand2'?479:0),
@@ -1858,6 +1863,7 @@ export const adventureMethods = {
       life: 3,
       remaining: chargedProjectileRange(charge),
       size: chargedSpellDiameter(strength),
+      visualScale:spellScale,
       structureCharge: strength,
       damage,
       color: magicBoltColor(def),

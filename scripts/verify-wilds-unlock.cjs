@@ -33,12 +33,15 @@ async function verify(){
  panel.expeditionNavigate({y:1});panel.expeditionNavigate({y:1,accept:true});
  check(button.getAttribute('aria-pressed')==='false','Controller selected locked mode');
  lobby.close(player);
+ const friend=game.addPlayer('pad:0'),friendHero=profiles.create('Birch');
+ profiles.assign(friend,friendHero);
  window.Worker=undefined;
  game.persist=()=>profiles.capture(game);
  check(enterWildLands(game,{persistent:true,homeStart:true,finalGame:true}).ok,'Start Wildbound');
  const t=game.trainTest,b=wildHomesteadBoardTable(t.design);
  t.finalGame.neighborhood=false;t.finalGame.opened=true;
  Object.assign(player,{x:b.x+32,y:b.y+56});
+ Object.assign(friend,{x:b.x+106,y:b.y+56});
  const run=(n,held=false)=>{while(n--)game.update(.05,held?{keyboard:{interact:true}}:{});};
  run(1,true);run(1);
  const s=t.homesteadBoard;
@@ -48,6 +51,7 @@ async function verify(){
  check(s.finale&&!winner.wildboundWon,'Premature unlock');
  run(25,true);
  check(winner.wildboundWon,'Victory did not persist');
+ check(friendHero.wildboundWon,'Co-op participant did not unlock');
  run(36);
  check(onCourt(t)&&t.homeChest,'Maple Court or treasure missing');
  await profiles.savePromise;
@@ -58,6 +62,9 @@ async function verify(){
  check(!button.disabled,'Winner locked');
  button.click();panel.querySelector('.expedition-accept').click();
  check(lobbyWildsChoice(game)==='wilds','Winner cannot commit The Wilds');
+ loaded.assign(player,loaded.data.heroes.find(h=>h.id===friendHero.id));
+ panel=open();
+ check(!panel.querySelector('.expedition-wilds').disabled,'Co-op participant locked after reload');
  panel=open();panel.querySelector('.expedition-wilds').click();
  profiles.assign(player,profiles.create('Alder'));
  lobby.sync();panel=lobby.nodes.get(player.id);

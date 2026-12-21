@@ -1,10 +1,12 @@
 // Imp proportions in local joint space. Keep editor poses, projectile and
 // ragdoll anchors together while shortening the human waist and shins.
 import {projectPoint,facingIndex,playerPose} from './player-motion.mjs';
-const ink='#281930',wine='#592438',red='#9c3342',rust='#d84939',fire='#fa7740',honey='#ffbd55',gold='#fff2ac',coal='#3b2540',horn='#6a4358';
+const ember={ink:'#281930',wine:'#592438',red:'#9c3342',rust:'#d84939',fire:'#fa7740',honey:'#ffbd55',gold:'#fff2ac',coal:'#3b2540',horn:'#6a4358'};
+export const STONE_IMP_PALETTE=Object.freeze({ink:'#30383c',wine:'#515a60',red:'#687479',rust:'#889398',fire:'#a5afb0',honey:'#bcc7c5',gold:'#d9dfd6',coal:'#424c51',horn:'#657177'});
 export function paintImp(c,a,time,m,pose){
+ const {ink,wine,red,rust,fire,honey,gold,coal,horn}=a.castleGargoyle?STONE_IMP_PALETTE:ember;
  const d=facingIndex(a.faceX,a.faceY),yaw=d*Math.PI/4,cs=Math.cos(yaw),sn=Math.sin(yaw);
- const dead=a.hp<=0,phase=a.frozen>0||dead?0:(a.attachmentTime??time)*10;
+ const dead=a.hp<=0,phase=a.frozen>0||dead||a.gargoylePhase==='perched'?0:(a.attachmentTime??time)*10;
  const beat=Math.sin(phase),rear=cs<-.1;
  const raw=pose||playerPose(a,time,m);
  const p={};
@@ -52,6 +54,10 @@ export function paintImp(c,a,time,m,pose){
   const id=s<0?'L':'R',near=s*sn;
   const root=blend(chest,p['shoulder'+id],.6);
   const wing=(key,fold,trail,lift)=>{
+   if(a.castleGargoyle&&a.gargoylePhase==='perched'){
+    const mid=key==='wingMid',q=blend(root,p[key+id],mid?.86:.72);
+    return at(q,sn*2,mid?-2:5);
+   }
    const q=p[key+id],r=blend(root,q,dead?.44:fold);
    return at(r,dead?0:sn*trail,dead?0:lift);
   };
@@ -92,6 +98,12 @@ export function paintImp(c,a,time,m,pose){
    poly(wine,at(gem,0,-3),at(gem,2.5,0),at(gem,0,3),at(gem,-2.5,0));
    oval(gem,1.25,1.6,honey);dot(gem.x-.5,gem.y-1,1,1,gold);
   }
+  if(a.castleGargoyle){
+   const q=at(center,3*cs,0);
+   line(at(q,0,-3),at(q,-1,-1),.52,ink);
+   line(at(q,-1,-1),at(q,.5,1),.52,ink);
+   dot(q.x-1.5,q.y-1,1,.5,gold);
+  }
  });
  add(head.depth+3,()=>{
   c.save();c.translate(head.x,head.y);
@@ -125,6 +137,11 @@ export function paintImp(c,a,time,m,pose){
    for(const s of [-1,1])dot(nose.x+s*1.6-.5,nose.y+2.6,1,1.5,gold);
    dot(nose.x-.5,-4,1,1.5,honey);
   }else for(let i=-1;i<=1;i++)line(at(o,i*2,-3),at(o,i,1),.65,red);
+  if(a.castleGargoyle){
+   line(at(o,-3,-5),at(o,-1,-3),.5,wine);
+   line(at(o,-1,-3),at(o,-2,-1),.5,wine);
+   dot(-4,-5,2,.5,gold);
+  }
   c.restore();
  });
  queue.sort((a,b)=>a.z-b.z).forEach(q=>q.fn());

@@ -1,6 +1,7 @@
 import {guardianIcons} from './guardian-icons.mjs';
 import {shieldIcon,shieldIds} from './shield-art.mjs';
 import {snackPainters,paintSmallSnack} from './maple-snack-icons.mjs';
+import {paintFishingItem} from './fishing-item-art.mjs';
 // Brushed edges and material planes are drawn directly at the inventory's
 // 48 px resolution. The small silhouettes are kept sharp when scaled down.
 export const HAND_GEAR_ICON_SIZE = 48;
@@ -330,6 +331,20 @@ function paintFishingPole(c){
  r(33,16,3,6,'#aa5441');r(33,16,3,2,'#ecd3ac');
 }
 PAINTERS.whale_fishing_pole=paintFishingPole;
+for(const type of ['silverfin','amber_perch','blue_darter','castaway_boot'])
+ PAINTERS[type]=c=>paintFishingItem(c,type);
+
+PAINTERS.broken_phylactery=c=>{
+ const r=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h);};
+ const ink='#302739',bronze='#977650',gold='#dbaf64',glass='#397954',light='#aaff76';
+ polygon(c,ink,[[19,4],[29,4],[31,8],[30,15],[36,20],[38,29],[35,38],[30,43],[17,43],[11,37],[10,27],[13,20],[18,15]]);
+ polygon(c,glass,[[19,18],[29,18],[34,23],[35,31],[31,37],[17,38],[13,31],[15,23]]);
+ polygon(c,'#70bd65',[[19,20],[24,19],[20,30],[24,35],[17,34],[15,28]]);
+ r(18,21,3,5,light);r(26,29,5,4,'#79c85e');
+ r(18,7,12,5,bronze);r(19,6,9,2,gold);r(17,13,15,3,bronze);r(18,13,12,1,gold);
+ polygon(c,ink,[[29,16],[31,17],[25,24],[28,26],[23,33],[25,26],[22,24]]);
+ r(17,38,15,3,bronze);r(18,38,11,1,gold);r(38,18,3,3,gold);r(40,25,2,3,light);
+};
 
 export function hasHandGearIcon(type) {
   return Object.hasOwn(PAINTERS, type);

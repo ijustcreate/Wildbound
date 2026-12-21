@@ -1,4 +1,5 @@
 import {ITEMS} from './items.mjs';
+import {drawEnergyGlow} from './energy-blade-art.mjs';
 
 // Coordinates run from the wrist toward the point. Width is measured across
 // the cutting edges. The same facets are sampled for the bag and both hands.
@@ -150,6 +151,7 @@ export function swordIcon(c,id){
 }
 export function equippedSword(c,id,hand,tip,side='R',active=true){
  if(!Object.hasOwn(blades,id))return false;
+ if(ITEMS[id].energyBlade&&active)drawEnergyGlow(c,hand,tip,ITEMS[id].bladeColor);
  const dx=tip.x-hand.x,dy=tip.y-hand.y;
  const angle=Math.round(Math.atan2(dy,dx)*64/Math.PI)*Math.PI/64;
  const lengthScale=id==='sword_of_a_thousand_truths'?1.26:id==='excalibur'?1.14:1;

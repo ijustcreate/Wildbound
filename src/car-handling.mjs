@@ -30,11 +30,12 @@ export function driveSpeed(v,profile,direction,pedal,brake,dt,wheelBase){
   return Math.sign(v.speed)*Math.max(0,speed-deceleration*dt);
  }
  const reverse=direction<0;
- const limit=reverse?Math.min(v.reverseSpeed||105,45):v.maxSpeed||280;
+ const limit=reverse?Math.min(v.reverseSpeed||105,65):v.maxSpeed||280;
  const drive=reverse?Math.min(23,profile.drive*.7)*(v.reverseAcceleration||95)/95:profile.drive*(v.acceleration||150)/150;
  // Less tractive force at high speed. Feathering the throttle can hold
  // a cruising speed instead of accelerating indefinitely.
- const force=drive*(1-.68*(speed/limit)**2);
+ const launch=v.kind==='time-machine'?1:1+.45*Math.max(0,1-speed/150)**2;
+ const force=drive*(1-.68*(speed/limit)**2)*launch;
  const acceleration=pedal*force-(1-pedal)*Math.min(resistance,speed*2)-scrub;
  return direction*Math.min(limit,Math.max(0,speed+acceleration*dt));
 }

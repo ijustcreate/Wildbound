@@ -40,7 +40,7 @@ export function currentTruck(t){
  return t?.finalGame?.playerTruck||truckAt((t?.time||0)-(t?.finalGame?.truckDelay||0));
 }
 export function truckBlocks(t,x,y,r,from){
- if(t.finalGame?.playerTruck)return false;
+ if(t.finalGame?.playerTruck||from?.vehicleId)return false;
  // Keep the lane clear for a player already standing in the bay at arrival.
  if(Math.abs(x-stopX)>=100+r||Math.abs(y-stopY)>=43+r)return false;
  if(from&&Math.abs(from.x-stopX)<100+r&&Math.abs(from.y-stopY)<43+r)return false;

@@ -383,6 +383,10 @@ creatures.ghost={...creatureDefaults('zombie'),name:'Restless ghost',aiKind:'gho
 Object.assign(creatures.ghost.stats,{hp:76,speed:54,damage:12,detection:380,attackRange:56,windup:.6,recovery:1.2});
 Object.assign(creatures.ghost.behaviors,{ranged:false,melee:true,loot:true,dash:false,jump:false,hunt:true});
 creatures.ghost.gearRewardPool={items:GHOST_DROPS,chance:.47,source:'Spectral ghost gear'};
+creatures.flame_skull=creatureDefaults('ghost');
+Object.assign(creatures.flame_skull,{name:'Flame skull',aiKind:'flame_skull'});
+Object.assign(creatures.flame_skull.stats,{hp:420,speed:54,damage:22,detection:500});
+Object.assign(creatures.flame_skull.behaviors,{ranged:false,melee:false,dash:false,jump:false});
 Object.assign(creatures.zombie.stats,{hp:80,speed:32,damage:14,detection:360,attackRange:54,windup:.65,recovery:1.25});
 Object.assign(creatures.zombie.behaviors,{ranged:false,melee:true,loot:true,dash:false,jump:false});
 for(const [kind,settings]of Object.entries(WILD_FAUNA_DEFAULTS)){

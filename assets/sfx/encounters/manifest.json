@@ -6639,6 +6639,59 @@
     "source": "Original deterministic synthesis; no external samples"
   },
   {
+    "id": "encounter-171",
+    "name": "The flame skull",
+    "role": "boss",
+    "voice": "fire",
+    "file": "assets/sfx/encounters/encounter-171.wav",
+    "duration": 2.15,
+    "motif": [
+      {
+        "at": 0.025,
+        "duration": 0.181,
+        "note": 12,
+        "accent": true
+      },
+      {
+        "at": 0.161,
+        "duration": 0.67,
+        "note": 5,
+        "accent": false
+      },
+      {
+        "at": 0.284,
+        "duration": 0.495,
+        "note": 10,
+        "accent": false
+      },
+      {
+        "at": 0.398,
+        "duration": 0.608,
+        "note": 0,
+        "accent": false
+      },
+      {
+        "at": 0.503,
+        "duration": 0.208,
+        "note": 10,
+        "accent": false
+      },
+      {
+        "at": 0.663,
+        "duration": 0.74,
+        "note": 0,
+        "accent": false
+      },
+      {
+        "at": 0.835,
+        "duration": 0.608,
+        "note": 7,
+        "accent": true
+      }
+    ],
+    "source": "Original deterministic synthesis; no external samples"
+  },
+  {
     "id": "travel-forest",
     "name": "Travel · forest",
     "voice": "wood",

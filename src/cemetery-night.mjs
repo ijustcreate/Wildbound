@@ -81,21 +81,53 @@ function glow(c,x,y,r,rgb,opacity){
  g.addColorStop(1,'rgba('+rgb+',0)');
  c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);
 }
-export function drawWisp(c,w){
- const {route,t,alpha}=w,head=wispAt(route,t),phase=route.phase;
+// Shared by the cemetery lights and the spectral skull. The sampler returns
+// historical world positions, so the tail follows turns in either case.
+export function drawSpectralTrail(c,head,sample,t,phase,alpha=1,scale=1){
  const lilac=phase>4.5,rgb=lilac?'183,149,255':'62,239,219';
+ if(scale>2){
+  // Wide spectral ribbons keep the enlarged trail soft and continuous.
+  const points=[];
+  for(let i=0;i<=40;i++){const q=sample(i*.875*scale/40);if(!q)break;points.push(q);}
+  if(points.length<2)return;
+  c.save();c.globalCompositeOperation='lighter';c.globalAlpha*=alpha;
+  const strength=c.globalAlpha;
+  c.lineCap='round';c.lineJoin='round';
+  for(let i=0;i<points.length-1;i+=4){
+   const f=1-i/40,end=Math.min(i+4,points.length-1);
+   for(const [width,opacity] of [[20,.045],[10,.075],[3,.14]]){
+    c.globalAlpha=strength*f*f*opacity;c.strokeStyle='rgb('+rgb+')';c.lineWidth=width*(.3+.7*f);
+    c.beginPath();c.moveTo(points[i].x,points[i].y);
+    for(let j=i+1;j<=end;j++)c.lineTo(points[j].x,points[j].y);
+    c.stroke();
+   }
+   if(i%8===0){c.globalAlpha=strength*f*f;glow(c,points[i].x,points[i].y,34*f+5,rgb,.20);}
+  }
+  for(let i=1;i<points.length;i+=2){
+   const f=1-i/40,q=points[i];
+   c.globalAlpha=strength*f*f*.48;c.fillStyle=lilac?'#c9aaff':'#79ffeb';
+   c.fillRect(Math.round(q.x+Math.sin(t*3+i)*4*f),Math.round(q.y+Math.cos(t*3+i)*4*f),2,2);
+  }
+  c.restore();return;
+ }
  c.save();c.globalCompositeOperation='lighter';c.globalAlpha*=alpha;
  const strength=c.globalAlpha;
- glow(c,head.x,head.y,34+4*Math.sin(t*4+phase),rgb,.42);
+ glow(c,head.x,head.y,(34+4*Math.sin(t*4+phase))*scale,rgb,.42);
  for(let i=25;i>=0;i--){
-  const f=1-i/26,q=wispAt(route,t-i*.035);
-  const u=Math.round(q.x),v=Math.round(q.y+Math.sin(t*6-i*.47)*i*.18);
-  c.globalAlpha=strength*f*f*.48;
+  const f=1-i/26,q=sample(i*.035*scale);
+  if(!q)continue;
+  const u=Math.round(q.x),v=Math.round(q.y+Math.sin(t*6-i*.47)*i*.18*scale);
+  c.globalAlpha=strength*Math.pow(f,scale>1?1.15:2)*.48;
   c.fillStyle=lilac?'#c9aaff':'#79ffeb';
-  const r=i>10?1:2;c.fillRect(u-r,v-r,r*2,r*2);
+  const r=(i>10?1:2)*scale;c.fillRect(Math.round(u-r),Math.round(v-r),Math.round(r*2),Math.round(r*2));
   if(i%4===0)c.fillRect(u+Math.round(Math.sin(i)*6),v+4,1,1);
  }
- c.globalAlpha=strength;
+ c.restore();
+}
+export function drawWisp(c,w){
+ const {route,t,alpha}=w,head=wispAt(route,t),phase=route.phase,lilac=phase>4.5;
+ drawSpectralTrail(c,head,age=>wispAt(route,t-age),t,phase,alpha);
+ c.save();c.globalCompositeOperation='lighter';c.globalAlpha*=alpha;
  const u=Math.round(head.x),v=Math.round(head.y);
  c.fillStyle=lilac?'#b993ff':'#52d9cf';c.fillRect(u-3,v-2,7,5);c.fillRect(u-2,v-4,5,8);
  c.fillStyle='#e5fff5';c.fillRect(u-1,v-3,3,5);c.fillRect(u,v-5,2,3);
@@ -248,7 +280,9 @@ export function prepareCemeteryNight(view,bounds,time,dark,forest,subjects,insid
  for(const route of flights(view,markers)){
   const head=wispAt(route,time);
   if(head.x<bounds.left-140||head.x>bounds.right+140||head.y<bounds.top-140||head.y>bounds.bottom+140)continue;
+  const previous=wispAt(route,time-.12);
   m.lights.push({owner:route.id,x:head.x,y:head.ground,height:head.ground-head.y,
+   dustY:head.y,velocityX:(head.x-previous.x)/.12,velocityY:(head.y-previous.y)/.12,
    radius:108,intensity:.83*m.alpha,color:route.phase>4.5?'#bc9bff':'#60ffe1'});
   subjects.push({depth:head.ground,wisp:{route,t:time,alpha:m.alpha}});
  }
@@ -265,19 +299,52 @@ export function drawCemeteryMist(c,m){
  }
  c.restore();
 }
+// World-space density stays fixed as the camera moves. Nearby lights part the
+// dust smoothly, with a small sideways drift in the direction of their travel.
+const dustCells=new Map();
+export function cemeteryDustCell(i,j){
+ const key=i*4096+j, cached=dustCells.get(key);
+ if(cached)return cached;
+ const patch=noise(i*34/155,j*34/112)*.7+noise(i*34/59+31,j*34/67-17)*.3;
+ const density=.22+1.65*patch;
+ const count=Math.floor(density)+(hash(i+81,j-37)<density%1?1:0);
+ const points=[];
+ for(let k=0;k<count;k++){
+  const seedX=hash(i+193*k+17,j-47*k),seedY=hash(j+79*k-29,i+131*k);
+  points.push({x:(i+seedX)*34,y:(j+seedY)*34,phase:hash(i+143*k+143,j-71*k)*tau});
+ }
+ if(dustCells.size>=8192)dustCells.clear();
+ dustCells.set(key,points);
+ return points;
+}
+export function deflectCemeteryDust(x,y,lights){
+ let px=0,py=0;
+ for(const light of lights||[]){
+  const dx=x-light.x,dy=y-(light.dustY??light.y),distance=Math.hypot(dx,dy);
+  if(distance>=72)continue;
+  const force=27*smooth(1-distance/72),denom=Math.max(12,distance);
+  const speed=Math.hypot(light.velocityX||0,light.velocityY||0)||1;
+  px+=force*(dx/denom-(light.velocityY||0)/speed*.22);
+  py+=force*(dy/denom+(light.velocityX||0)/speed*.22);
+ }
+ const length=Math.hypot(px,py),limit=length>36?36/length:1;
+ return {x:x+px*limit,y:y+py*limit};
+}
 export function drawCemeteryDust(c,m,bounds,time){
  if(!m)return;
  c.save();c.globalCompositeOperation='lighter';
- for(let j=Math.floor((bounds.top-24)/34);j<=Math.floor((bounds.bottom+24)/34);j++)
-  for(let i=Math.floor((bounds.left-24)/34);i<=Math.floor((bounds.right+24)/34);i++){
-   const phase=hash(i+143,j)*6.28,t=time*(.46+hash(i,j)*.54)+phase;
-   const x=Math.round(i*34+hash(j,i)*34+Math.sin(t)*11),y=Math.round(j*34+hash(i,j)*34+Math.cos(t*1.2)*9);
+ for(let j=Math.floor((bounds.top-56)/34);j<=Math.floor((bounds.bottom+56)/34);j++)
+  for(let i=Math.floor((bounds.left-56)/34);i<=Math.floor((bounds.right+56)/34);i++)
+   for(const mote of cemeteryDustCell(i,j)){
+   const {phase}=mote,t=time*(.46+phase/tau*.54)+phase;
+   const pos=deflectCemeteryDust(mote.x+Math.sin(t)*11,mote.y+Math.cos(t*1.2)*9,m.lights);
+   const x=Math.round(pos.x),y=Math.round(pos.y);
    if(!m.region.get(Math.round(x/64)*4096+Math.round(y/64)))continue;
    c.globalAlpha=m.alpha*(.06+.58*smooth(.5+.5*Math.sin(t*2.1)));
    const warm=phase>4.7,r=phase<.55?2:1;
    c.drawImage(warm?m.warm:r===2?m.bright:m.cool,x-7,y-7);
    c.fillStyle=warm?'#ffdf94':'#b5fff4';c.fillRect(x,y,r,r);
-  }
+   }
  c.restore();
 }
 

@@ -14,6 +14,7 @@ const worldLayer=g=>g.trainTest?'railway:'+(g.trainTest.design.activeRoom||'surf
 export const energyBladeAt=p=>hands.find(slot=>ITEMS[p.equipment?.[slot]]?.energyBlade);
 export const ENERGY_SCORCH_LIMIT=72;
 export const ENERGY_SCORCH_LIFE=38;
+export const ENERGY_TRAIL_LIFE=.75;
 
 export function activateEnergyBlade(g,p,slot=energyBladeAt(p)){
  if(!slot)return false;
@@ -48,7 +49,7 @@ export function tickEnergyMotionTail(g,p,dt){
  if(previous?.layer!==layer)return;
  const distance=Math.hypot(to.x-previous.x,to.y-previous.y);
  if(distance<1||distance>36)return;
- g.effects.push({type:'energyMotionTail',from:previous,to,x:to.x,y:to.y,layer,color:ITEMS[p.equipment[slot]].bladeColor,life:.25,duration:.25});
+ g.effects.push({type:'energyMotionTail',from:previous,to,x:to.x,y:to.y,layer,color:ITEMS[p.equipment[slot]].bladeColor,life:ENERGY_TRAIL_LIFE,duration:ENERGY_TRAIL_LIFE});
 }
 
 function markGround(g,p,point){

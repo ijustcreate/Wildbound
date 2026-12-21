@@ -215,11 +215,11 @@ export class HeroUI {
     // participate in layout just like inventory dialogs. Otherwise they are
     // created but never receive `place()`, leaving the panel at its tiny CSS
     // fallback dock on the left edge.
-    const open = game.players.filter((p) => (onlyId === null || p.id === onlyId) && (p.ui || p.room&&!isSharedWorldRoom(game,p)&&(onlyId!==null||storageRoomRepresentative(game,p))));
+    const open = game.players.filter((p) => (onlyId === null || p.id === onlyId) && (p.ui || p.room&&p.room!=='whale-stomach'&&!isSharedWorldRoom(game,p)&&(onlyId!==null||storageRoomRepresentative(game,p))));
     let layoutChanged = false;
     for (const p of game.players) {
       if (onlyId !== null && p.id !== onlyId) continue;
-      if (!p.ui && (!p.room||isSharedWorldRoom(game,p))) continue;
+      if (!p.ui && (!p.room||p.room==='whale-stomach'||isSharedWorldRoom(game,p))) continue;
       if(onlyId===null&&!p.ui&&!storageRoomRepresentative(game,p))continue;
       wanted.add(p.id);
       if(p.ui)p.ui.ownerDevice??=p.device;

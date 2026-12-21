@@ -7,6 +7,7 @@ import {chargedProjectileRange,chargedSpellDiameter} from './projectile-range.mj
 import {emitNoise} from './night-cycle.mjs';
 import {isCharmed} from './succubus-charm.mjs';
 import {finishMagicBolt} from './magic-bolt-effects.mjs';
+import {phylacteryBonus} from './lich-treasure.mjs';
 import {HEALING_COLOR,magicBoltColor,magicBoltGlow} from './magic-bolt-render.mjs';
 import {activeScoobyPet} from './scooby-pet.mjs';
 
@@ -153,7 +154,7 @@ function makeHealingBolt(g,p,slot,origin,aim,cast) {
   return {owner:p.id,slot,room:p.room || null,magic:true,age:0,
     visualSeed:(p.id+1)*977+Math.round((g.time||0)*1000)+(slot==='hand2'?479:0),
     ...origin,vx:aim.x*260,vy:aim.y*260,life:3,remaining:chargedProjectileRange(strength*1.2),
-    size:chargedSpellDiameter(strength),damage:0,healing:true,healingAmount:def.healingAmount*(1+strength*.5)*outgoing+stat(p,'spellHealingFlat'),
+    size:chargedSpellDiameter(strength),visualScale:phylacteryBonus(p),damage:0,healing:true,healingAmount:def.healingAmount*(1+strength*.5)*outgoing+stat(p,'spellHealingFlat'),
     healingHot:!!def.healingHot||ITEMS[p.equipment.head]?.healingHalo===true,
     healingHotAmount:(Number(def.healingHotAmount)||HEALING_HOT_AMOUNT)*outgoing,
     healingSplashRadius:Number(def.healingSplashRadius)||0,healingSplashAmount:(Number(def.healingSplashAmount)||0)*outgoing,

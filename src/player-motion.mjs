@@ -1934,12 +1934,13 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
           ],
           d,
         );
+        const footGear=ITEMS[gear.feet]?.singleBoot&&side==='L'?null:gear.feet;
         const bootRoll=playerGaitBootRoll(actor,time,model,visualDirection??d,'foot'+side);
         const bootKnee=bootRoll!==null?{x:foot.x,y:foot.y-1}:
-          turnaround&&!gear.feet&&playerAction(actor)==='idle'?{x:foot.x,y:knee.y}:knee;
+          turnaround&&!footGear&&playerAction(actor)==='idle'?{x:foot.x,y:knee.y}:knee;
         const sole=()=>{
           if(!model.explorerTurnaround||!c.scale||d===2||d===6||boneLegs||model.wearables?.[gear.feet]?.[d]||
-            (gear.feet&&itemKind(gear.feet)!=='boots')||!['walk','run','jump_takeoff','jump_air','jump_fall'].includes(propAction))return;
+            (footGear&&itemKind(footGear)!=='boots')||!['walk','run','jump_takeoff','jump_air','jump_fall'].includes(propAction))return;
           // A lifted heel exposes the underside from behind. From the front
           // the raised toe must lead the shin. A planted foot keeps its art.
           const ankle=positions['foot'+side],shin=positions['knee'+side];
@@ -1947,16 +1948,16 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
           const pitch=(ankle[1]-shin[1])*(back?-1:1);
           if(lift<.7||pitch<1.2)return;
           const amount=Math.min(1,lift/3,pitch/4)*(d%2?.7:1);
-          const x=foot.x+(toe.x-foot.x)*.45,y=foot.y+(gear.feet?2.7:3.1+(baseMaterials?.bootAnchorOffset||0));
+          const x=foot.x+(toe.x-foot.x)*.45,y=foot.y+(footGear?2.7:3.1+(baseMaterials?.bootAnchorOffset||0));
           paintExplorerPart(c,'bootSole',{k:c.__unlined?'#43302b':'#251d20',s:'#43302b',b:'#76523b',l:'#aa7950'},
-            {x,y:y-1-amount*2},{x,y},gear.feet?5:3.7);
+            {x,y:y-1-amount*2},{x,y},footGear?5:3.7);
         };
         withBootPose(c,foot,bootKnee,()=>rotateJoint('foot'+side,foot,()=>{
-        if(baseArt&&!gear.feet){
+        if(baseArt&&!footGear){
           paintBoot(c,foot,toe,legDepthBySide[side]>=legDepthBySide[side==='L'?'R':'L']-(baseMaterials?.tailored?.08:.6),baseMaterials);
           sole();return;
         }
-        if (!gear.feet) {
+        if (!footGear) {
         if (human) limb(c, foot, toe, 5.5, ink);
         limb(
           c,
@@ -1975,12 +1976,12 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
           pixel(foot.x-1.5,foot.y-3,3,2,color);
         }
         }
-        if (gear.feet)
+        if (footGear)
           // The boot already includes its toe extension. Its shaft and rotation
           // must share the ankle anchor rather than applying that offset twice.
           wear("feet", foot, () => {
-            if(gear.feet==='skeleton_feet'){limb(c,foot,toe,2,BONE_PALETTE.headShade);pixel(toe.x-1,toe.y-1,3,1,BONE_PALETTE.head);}
-            else fittedGear(c,gear.feet,foot,d,side,cosmetics.dye);
+            if(footGear==='skeleton_feet'){limb(c,foot,toe,2,BONE_PALETTE.headShade);pixel(toe.x-1,toe.y-1,3,1,BONE_PALETTE.head);}
+            else fittedGear(c,footGear,foot,d,side,cosmetics.dye);
           });
         sole();
         },bootRoll),!!model.wearables?.[gear.feet]?.[d]?.pixels?.some(Boolean));
@@ -2126,6 +2127,15 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
           return;
         }
         rotateJoint('hand'+side,hand,()=>wear(side === "R" ? "hand1" : "hand2", hand, () => {
+          if(weaponId==='whale_fishing_pole'){
+            if(actor.waterFishing)return;
+            const v=projectPoint([side==='R'?5:-5,10,16],visualDirection??d);
+            const tip={x:hand.x+v.x,y:hand.y+v.y};
+            limb(c,hand,tip,3,'#48362b');limb(c,hand,tip,1,'#c5a16a');
+            pixel(hand.x-2,hand.y+1,4,3,'#80613d');
+            pixel(hand.x+1,hand.y+1,2,2,'#d3b477');
+            return;
+          }
           if(ITEMS[weaponId]?.quidditchCup){
             drawItem(c,weaponId,hand.x+(side==='R'?2:-2),hand.y-8,16);
             pixel(hand.x-1,hand.y-1,3,2,gear.gloves?gearPalette(gear.gloves,cosmetics.dye).base:pal.head);
@@ -2238,10 +2248,12 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
             if(native&&model.nativeSwordRevision===1&&swordLoadout(actor)&&weapon==='sword'&&(side==='R'?(itemKind(gear.hand2)!=='sword'||equipmentPose.action!=='swipe_two'):(itemKind(gear.hand1)!=='sword'||equipmentPose.action==='swipe_two'))&&SWING_ACTIONS.includes(equipmentPose.action)&&!model.wearables?.[weaponId]?.[d]){
               const action=equipmentPose.action,t=equipmentPose.frame/(model.clips[action].length-1),stock=combatWeaponVector(action,swordBladeTime(t,action),weapon,side),charged=Number.isFinite(actor.swordReleasePower??actor.swordPolish?.power??actor.swordDash?.power),v=charged?swordChargeBladeVector(actor,side,visualDirection??d,{progress:t,stock}):projectPoint(stock,visualDirection??d);
               tip={x:hand.x+v.x,y:hand.y+v.y};
-              if(t>=.24&&t<.61){
+              const energySwing=!!ITEMS[weaponId]?.energyBlade,trailEnd=energySwing ? .84 : .61;
+              if(t>=.24&&t<trailEnd){
                 const points=[];
+                const sampleTime=Math.min(t,.61);
                 for(let i=0;i<5;i++){
-                  const f=Math.max(.23,t-.13+i*.13/4);
+                  const f=Math.max(.23,sampleTime-.13+i*.13/4);
                   const pose=playerRenderPose({...actor,animationAction:action,playerFrame:f*(model.clips[action].length-1),locomotionTransition:null},time,model);
                   const [x,y,z]=pose['hand'+side];
                   const h=projectPoint([x*buildWidth,y,z],visualDirection??d);
@@ -2249,7 +2261,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
                   const v=charged?swordChargeBladeVector(actor,side,visualDirection??d,{progress:f,stock}):projectPoint(stock,visualDirection??d);
                   points.push({hand:h,tip:{x:h.x+v.x,y:h.y+v.y}});
                 }
-                c.save();c.globalAlpha*=Math.min(1,(.61-t)/.12);
+                c.save();c.globalAlpha*=Math.min(1,(trailEnd-t)/(energySwing ? .27 : .12));
                 if(ITEMS[weaponId]?.energyBlade){
                   if(actor.energyBladeActive!==false)drawEnergySwing(c,points,ITEMS[weaponId].bladeColor);
                 }else paintSwordRibbon(c,points,action==='swipe_big',actor.swordReleasePower);

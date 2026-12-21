@@ -4,6 +4,19 @@ function stroke(c,a,b,color,width){
  c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();
 }
 
+// Paint the colored light behind the native blade sprite.
+export function drawEnergyGlow(c,hand,tip,color){
+ const dx=tip.x-hand.x,dy=tip.y-hand.y,d=Math.hypot(dx,dy);
+ if(!d)return;
+ const start={x:hand.x+dx/d*3,y:hand.y+dy/d*3};
+ const hue=color==='#090611'?'#a568ff':color;
+ c.save();c.lineCap='round';const alpha=c.globalAlpha;
+ for(const [width,strength] of [[13,.10],[9,.20],[6,.38],[4,.55]]){
+  c.globalAlpha=alpha*strength;stroke(c,start,tip,hue,width);
+ }
+ c.restore();
+}
+
 export function drawEnergyBlade(c,hand,tip,color,active){
  const dx=tip.x-hand.x,dy=tip.y-hand.y,d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d;
  const lower={x:hand.x-ux*4,y:hand.y-uy*4},emitter={x:hand.x+ux*3,y:hand.y+uy*3};
@@ -26,6 +39,7 @@ export function drawEnergyBlade(c,hand,tip,color,active){
 export function drawEnergySwing(c,points,color){
  c.save();c.lineCap='round';
  const opacity=c.globalAlpha;
+ if(color==='#090611')color='#a568ff';
  for(let i=1;i<points.length;i++){
   const {hand,tip}=points[i],old=points[i-1],age=i/points.length;
   const inner={x:hand.x*.5+tip.x*.5,y:hand.y*.5+tip.y*.5};
@@ -38,7 +52,8 @@ export function drawEnergySwing(c,points,color){
 }
 
 export function drawEnergyMotionTail(c,fx){
- const age=Math.max(0,Math.min(1,fx.life/fx.duration)),{from,to,color}=fx;
+ const age=Math.max(0,Math.min(1,fx.life/fx.duration)),{from,to}=fx;
+ const color=fx.color==='#090611'?'#a568ff':fx.color;
  c.save();c.lineCap='round';c.globalAlpha=age*.22;stroke(c,from,to,color,4.3);
  c.globalAlpha=age*.65;stroke(c,from,to,color,1.45);
  c.globalAlpha=age*.38;stroke(c,{x:(from.x+to.x)/2,y:(from.y+to.y)/2},to,'#efffec',.8);

@@ -4,7 +4,7 @@ const MODE_LABELS = [
   ['wilds', 'The Wilds', 'Explore on foot or by rail', 'Start a fresh expedition in the Homestead and explore on foot or by train.'],
 ];
 
-export const wildsRequirement = 'Each explorer must win Wildbound first.';
+export const wildsRequirement = 'Each explorer must complete a Wildbound game first.';
 export function wildsUnlocked(game) {
   return game.players.length > 0 && game.players.every(p => p.profileId && p.wildboundWon === true);
 }
@@ -139,7 +139,7 @@ export function buildExpeditionMenu({panel, member, player, game, select, mode, 
     }
     if (kind === 'wilds' && locked) {
       control.disabled = true;
-      description = 'Win Wildbound first';
+      description = 'Complete Wildbound first';
       control.title = wildsRequirement;
       control.setAttribute('aria-label', label + '. Locked. ' + wildsRequirement);
     }

@@ -1,4 +1,5 @@
 import {guardianFlight} from './guardian-raven.mjs';
+import {drawFlameSkull} from './flame-skull-art.mjs';
 import {growthScale} from './strange-mushroom.mjs';
 import {GaitSamples} from './pixel-beats.mjs';
 
@@ -491,6 +492,7 @@ export class Animator {
         return;
       }
     }
+    if(actor.kind==='flame_skull'){drawFlameSkull(ctx,actor,time);return;}
     if(actor.kind==='scooby_doo'){drawMysteryDog(ctx,actor,time,size);return;}
     if(actor.hunterPet===true&&actor.owlVariant){
       drawSnowyOwl(ctx,{...actor,owlHeight:0,owlPhase:actor.moving?'fly':'perch'},time,size);

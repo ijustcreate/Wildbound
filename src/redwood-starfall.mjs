@@ -158,9 +158,10 @@ export function drawStarfall(context,game,visible,foreground=false){
     }else{
       const phase=(time-lands)/.54;
       context.globalAlpha=alpha*(1-phase);
-      glow(context,x,y,impact.radius*(1.4-phase*.55),'#ac85ff');
+      const visualRadius=impact.radius*(impact.visualScale||1);
+      glow(context,x,y,visualRadius*(1.4-phase*.55),'#ac85ff');
       context.strokeStyle='#ffdc92';context.lineWidth=2-phase;
-      context.beginPath();context.ellipse(x,y,impact.radius*Math.sqrt(phase),impact.radius*.62*Math.sqrt(phase),0,0,Math.PI*2);context.stroke();
+      context.beginPath();context.ellipse(x,y,visualRadius*Math.sqrt(phase),visualRadius*.62*Math.sqrt(phase),0,0,Math.PI*2);context.stroke();
       for(let i=0;i<14;i++){
         const angle=i*2.39996+seed*.76,spread=phase*(15+i*2);
         const px=x+Math.cos(angle)*spread,py=y+Math.sin(angle)*spread*.7-Math.sin(phase*Math.PI)*(5+i);

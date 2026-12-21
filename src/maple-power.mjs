@@ -43,7 +43,8 @@ export function shockContact(g,p){
     const q=tip(g,s,end,side),dx=p.x-q.x,dy=p.y-q.y,d=Math.hypot(dx,dy);
     if(!q.live||q.z>8||d>16)continue;
     const before=p.hp;
-    g.hurt(p,12,null,{shieldChecked:true});
+    const damage=(p.maxHp||100)*(.15+Math.random()*.15);
+    g.hurt(p,damage,null,{shieldChecked:true,unmitigated:true});
     if(p.hp>=before||p.hp<=0)return;
     p.stun=p.stunMax=1;p.wireShockUntil=g.time+1;p.wireSafeUntil=g.time+1.65;
     p.dashTime=0;p.charge=0;p.moving=false;

@@ -71,11 +71,18 @@ test('leaving deep ocean cancels pursuit and inventory cannot freeze a surge',()
  whaleRoomStep(g,q,{}, {},.1);assert.ok(q.roomX>810);
 });
 
-test('fishing requires a timed bite, cancels on movement, and gives only one catch',()=>{
+test('whale fishing requires an equipped pole and a timed bite',()=>{
  const {g,p}=setup();enterWhale(g,p,{visit:true});p.whaleCabin=false;p.roomX=735;p.roomY=341;give(p.inventory,'whale_fishing_pole');
- whaleRoomStep(g,p,{interact:true},{},.02);assert.ok(p.whaleFishing);assert.equal(p.inventory.some(i=>i?.type==='caught_fish'),false);
- g.time=3;whaleRoomStep(g,p,{interact:true},{},.02);assert.equal(p.inventory.find(i=>i?.type==='caught_fish')?.qty,1);assert.equal(p.whaleFishing,undefined);
- g.time=10;whaleRoomStep(g,p,{interact:true},{},.02);assert.ok(p.whaleFishing);whaleRoomStep(g,p,{x:1},{},.02);assert.equal(p.whaleFishing,undefined);
+ whaleRoomStep(g,p,{interact:true},{},.02);assert.equal(p.waterFishing,undefined);
+ p.equipment.hand1='whale_fishing_pole';
+ whaleRoomStep(g,p,{interact:true},{},.02);assert.ok(p.waterFishing);
+ const before=p.inventory.filter(Boolean).reduce((n,i)=>n+i.qty,0);
+ p.waterFishing.age=p.waterFishing.bobAt;
+ whaleRoomStep(g,p,{jump:true},{},.02);
+ assert.equal(p.inventory.filter(Boolean).reduce((n,i)=>n+i.qty,0),before+1);
+ assert.equal(p.waterFishing,undefined);
+ whaleRoomStep(g,p,{interact:true},{},.02);assert.ok(p.waterFishing);
+ whaleRoomStep(g,p,{x:1},{},.02);assert.equal(p.waterFishing,undefined);
 });
 test('resident supplies are a one-time complete kit and a safe escape needs a fire',()=>{
  const {g,p}=setup();enterWhale(g,p,{visit:true});p.ui={whale:true,index:0};whaleDialogueAction(g,p,'supplies');

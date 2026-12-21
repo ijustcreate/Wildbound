@@ -1,4 +1,5 @@
 import {equippedShield} from './items.mjs';
+import {phylacteryBonus} from './lich-treasure.mjs';
 import {deathDirection} from './humanoid-death.mjs';
 import {actionInputLabel} from './action-prompts.mjs';
 import {drawRoomInteraction} from './interaction-prompts.mjs';
@@ -332,7 +333,7 @@ function attackInWell(g, p, s, input, charge = 0, slot = 'hand1') {
     if (bolt) {s.bolts.push(bolt); p.attack = .28;}
     return;
   }
-  const damage = (Math.max(8, weapon?.damage || 12)+(weapon?.magic?stat(p,'spellDamage'):0)) * (weapon?.magic ? 1 + clamp(charge / 1.2, 0, 1) * .5 : 1) + stat(p, 'damageBonus');
+  const damage = ((Math.max(8, weapon?.damage || 12)+(weapon?.magic?stat(p,'spellDamage'):0)) * (weapon?.magic ? 1 + clamp(charge / 1.2, 0, 1) * .5 : 1) + stat(p, 'damageBonus'))*(weapon?.magic?phylacteryBonus(p):1);
   p.wellAttackCooldown = .38; p.attack = .28;
   if (weapon?.ranged || weapon?.magic) {
     if ((weapon.base === 'bow' || p.equipment.hand1 === 'bow') && !take(p.inventory, 'arrow')) {
@@ -344,7 +345,7 @@ function attackInWell(g, p, s, input, charge = 0, slot = 'hand1') {
       p.mana -= cost;
     }
     s.bolts.push({x: p.roomX, y: p.roomY - 4, vx: aimX / len * 170, vy: aimY / len * 170,
-      life: 1.1, damage, owner: p.id, room: p.room, slot, magic: !!weapon.magic, patronusWand:isPatronusWand(p.equipment?.[slot])});
+      life: 1.1, damage, owner: p.id, room: p.room, slot, magic: !!weapon.magic, visualScale:weapon?.magic?phylacteryBonus(p):1,patronusWand:isPatronusWand(p.equipment?.[slot])});
   } else for (const e of s.enemies) {
     const from={...roomPoint(p),faceX:aimX/len,faceY:aimY/len};
     if (e.hp > 0 && (s.theme !== 'mausoleum' || cryptEnemyCanBeHit(e)) && meleeCanHit(from,e,meleeProfile(p),point=>tunnelSight(s,from,point))) {

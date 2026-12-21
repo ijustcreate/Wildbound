@@ -1018,11 +1018,11 @@ function controller(state, pad, previous, mapping) {
       const before = state.focus;
       stepFocus(state, ...direction);
       if (direction[1] > 0 && before === state.focus) state.options.focus();
-    } else if (direction[1] && state.actions.contains(focus)) {
+    } else if (direction[1] && (state.actions.contains(focus) || state.teacher.panel.contains(focus))) {
       const box = focus.getBoundingClientRect();
       let nearest, distance = Infinity;
       for (const item of list) {
-        if (!state.actions.contains(item)) continue;
+        if (!state.actions.contains(item) && !state.teacher.panel.contains(item)) continue;
         const rect = item.getBoundingClientRect();
         const dy = direction[1] * (rect.top - box.top);
         if (dy < 12) continue;

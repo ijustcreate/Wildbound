@@ -11,6 +11,8 @@ import {forestNoise,forestHash} from './forest-landscape.mjs';
 import {drawWinterTile,iceMotion,interactIce,iceBase} from './ice-world.mjs';
 import {drawNativeSnow,drawNativeIce} from './native-ice-art.mjs';
 import {drawRealmGround} from './realm-art.mjs';
+import {hollowdeepGalleryAt} from './hollowdeep-gallery.mjs';
+import {realmProp} from './realm-layout.mjs';
 import {caveFloorEdges,drawCaveFloorCell,drawCavePoolCell} from './cave-floor-art.mjs';
 import {drawGraveyardGround} from './graveyard-art.mjs';
 import {chipGravestone,nearestGravestone} from './graveyard-world.mjs';
@@ -120,11 +122,39 @@ export function nativeWildWorld(t,x,y,biome=nativeWildBiome(t.design,x,y)){
    if(dx*dx+dy*dy<bank)return 'shadow_soil';
   }else if(Math.abs(x-8000)<250&&y>5320&&y<5700)return 'cave_floor';
   if(env==='caverns'&&kind==='cave_void'&&hollowdeepPassageAt(x,y))return 'cave_floor';
+  if(t.design.activeRoom==='caverns'&&kind==='cave_void'&&hollowdeepGalleryAt(x,y))return 'cave_floor';
   return kind;
  });
  const site=biome==='graveyard'&&t.design.wildLands&&!t.design.activeRoom;
  const scenery=site?world.scenery.filter(o=>!wildCemeteryClearingAt(o.x+cx*1600,(o.rootY??o.y+o.size*(o.kind==='snow_tree'||o.kind==='tree'?.35:.19))+cy*1600)):world.scenery;
  record={world,cx,cy,biome,props:scenery.map(o=>fitNativeCemeteryProp({...o,id:'wild-native:'+key+':'+o.id,x:o.x+cx*1600,y:o.y+cy*1600,rootY:(o.rootY??o.y+o.size*(o.kind==='snow_tree'||o.kind==='tree'?.35:.19))+cy*1600,_biome:biome,nativeSource:env,...(o.graveyardFootprint?{graveyardFootprint:{...o.graveyardFootprint,x:o.graveyardFootprint.x+cx*1600,y:o.graveyardFootprint.y+cy*1600}}:{})}))};
+ // Keep the joined passages clear of generated resource collision.
+ if(t.design.activeRoom==='caverns'){
+  record.props=record.props.filter(p=>p.kind==='ceiling_stalactite'||
+   key==='caverns:caverns:caverns:4:2'&&[15,67,19,47,46,86].some(i=>p.id.endsWith(':realm:'+i))||
+   !hollowdeepGalleryAt(p.x,p.rootY));
+  // Group mineral growths at exposed northern walls. Their existing sprites
+  // also supply the colored light in the cavern renderer.
+  for(const [n,localX,localY] of [[0,320,500],[1,1050,650],[2,650,1150]]){
+   let site=null;
+   for(let step=0;step<12&&!site;step++)for(const sign of [1,-1]){
+    const tx=Math.floor(localX/32)+sign*step,ty=Math.floor(localY/32);
+    for(let row=ty-4;row<=ty+4;row++){
+     if(tx<2||tx>47||row<2||row>47)continue;
+     const at=(a,b)=>world.terrain[b*50+a];
+     const x=cx*1600+tx*32+16,y=cy*1600+row*32+12;
+     if(at(tx,row)!=='cave_floor'||at(tx,row-1)!=='cave_void'||
+        hollowdeepGalleryAt(x,y)||record.props.some(p=>Math.hypot(p.x-x,p.rootY-y)<65))continue;
+     site={x,y};break;
+    }
+    if(site)break;
+   }
+   if(!site)continue;
+   const kind=n===1?'amber_crystal':'cave_crystal';
+   const p=realmProp(kind,site.x,site.y,n);
+   record.props.push({...p,id:'wild-native:'+key+':mineral-garden:'+n,_biome:'caverns',nativeSource:'caverns'});
+  }
+ }
  // Set the rib arch on the north bank above the curved track.
  if(key==='shadow:shadow:shadow:4:2'){
   const arch=record.props.find(p=>p.kind==='underworld_ribs'&&p.id.endsWith(':realm:105'));

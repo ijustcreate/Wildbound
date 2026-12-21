@@ -38,8 +38,11 @@ export function daylight(g) {
   return (t - 450) / 30;
 }
 export function carriedLight(p, packedIntensity = .92) {
-  const equipped=['hand1', 'hand2'].map(slot => {const item=ITEMS[p.equipment?.[slot]];return item?.energyBlade&&p.energyBladeActive===false?null:item?.lightSource;})
-    .filter(Boolean).map(light=>({...light,radius:280,inventoryLight:true}));
+  const equipped=['hand1', 'hand2'].map(slot => {
+    const item=ITEMS[p.equipment?.[slot]];
+    return !item?.lightSource||(item.energyBlade&&p.energyBladeActive===false)?null:
+      {...item.lightSource,radius:item.energyBlade?item.lightSource.radius:280,inventoryLight:true};
+  }).filter(Boolean);
   // Merely carrying a lantern or torch improves visibility; combat effects are
   // deliberately checked against equipment slots in night-equipment.mjs.
   const packed=(p.inventory||[]).some(item=>item&&['torch','lantern'].includes(item.type));

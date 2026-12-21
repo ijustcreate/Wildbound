@@ -1,5 +1,6 @@
 // Authored at the 960x600 room grid. Palette/planes follow the native pirate ship.
-import {r,poly,line,oval,contour,boatBob,paintWhaleCabin} from './whale-scene-art.mjs';
+import {r,poly,line,oval,contour,paintWhaleCabin} from './whale-scene-art.mjs';
+import {applyWhaleBoat} from './whale-fluid.mjs';
 const C={ink:'#202c2e',hull:['#352c29','#50372b','#735036','#946b45'],deck:['#76543b','#886647','#9a7852'],rail:'#b39463',cloth:['#877f69','#aea58b','#d3c6a5','#e4d8b9']};
 const curved=(c,color,p)=>poly(c,color,contour(p));
 const stroke=(c,color,p,w=1)=>{const v=contour(p,false);for(let i=1;i<v.length;i++)line(c,color,...v[i-1],...v[i],w);};
@@ -66,15 +67,15 @@ function mast(c,time){
  poly(c,'#85765b',[[405,158],[419,156],[420,170],[407,174]]);line(c,'#c7b68c',407,160,418,158,1);
  lantern(c,477,220);for(const y of [93,128,233,269]){r(c,451,y,12,3,'#b9a373');r(c,451,y+3,12,1,'#514933');}
 }
-export function nativeBoat(c,time){c.save();c.translate(0,boatBob(time));cached(c,'hull',hull);cached(c,'cabin',cabin);mast(c,time);c.restore();return true;}
+export function nativeBoat(c,time,cutaway=false){c.save();applyWhaleBoat(c,time);cached(c,'hull',hull);if(!cutaway)cached(c,'cabin',cabin);mast(c,time);c.restore();return true;}
 export function nativeBoatFront(c,time){
- c.save();c.translate(0,boatBob(time));
+ c.save();applyWhaleBoat(c,time);
  for(const [x,y,u,v]of [[304,279,410,320],[410,320,548,350],[548,350,637,356],[690,357,740,361],[740,361,779,340]]){line(c,'#473727',x,y-6,u,v-6,5);line(c,'#b39360',x,y-8,u,v-8,2);}
  for(const [x,y]of [[304,279],[410,320],[548,350],[637,356],[690,357],[740,361],[779,340]]){r(c,x-2,y-17,5,20,'#4c3928');r(c,x-2,y-17,2,19,'#b89a67');}
  // Clear ladder gate; rungs are in front of the hull but behind a climber.
  c.restore();
 }
-export function nativeLadder(c,time){c.save();c.translate(0,boatBob(time));for(const x of [653,676]){line(c,'#3e3e2c',x,342,x-3,429,5);line(c,'#b49a65',x-1,342,x-4,428,2);}for(let y=350;y<429;y+=11){line(c,'#564931',650,y+1,678,y+1,4);line(c,y<400?'#c6ac75':'#7b9571',650,y,676,y,2);}c.restore();}
+export function nativeLadder(c,time){c.save();applyWhaleBoat(c,time);for(const x of [653,676]){line(c,'#3e3e2c',x,342,x-3,429,5);line(c,'#b49a65',x-1,342,x-4,428,2);}for(let y=350;y<429;y+=11){line(c,'#564931',650,y+1,678,y+1,4);line(c,y<400?'#c6ac75':'#7b9571',650,y,676,y,2);}c.restore();}
 export function nativeBelly(c){cached(c,'belly',pen=>{
  r(pen,0,0,960,600,'#102d32');
  for(const [x,y,rx,ry]of [[245,315,160,90],[650,355,210,85],[485,475,300,65]])oval(pen,x,y,rx,ry,'#123238');
@@ -92,7 +93,6 @@ export function nativeBelly(c){cached(c,'belly',pen=>{
  stroke(pen,'#56333d',[[0,371],[63,432],[173,484],[300,509],[420,538],[561,530],[714,510],[845,466],[960,410]],24);
  stroke(pen,'#8c5957',[[0,361],[64,419],[172,472],[300,497],[419,525],[561,518],[712,498],[844,453],[960,399]],5);
  stroke(pen,'#b27d68',[[34,397],[65,418],[117,444]],2);stroke(pen,'#a87364',[[630,510],[702,499],[753,484]],2);
- for(let i=0;i<12;i++){const x=90+i*69,y=489+Math.sin(i*.7)*36;stroke(pen,'#352631',[[x-18,y],[x+8,y+31],[x+28,y+72]],6);}
  });return true;}
 export function nativeCabin(c,time,p){
  // Curved ribs and bronze portholes preserve the boat's construction inside.

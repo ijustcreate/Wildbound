@@ -98,8 +98,8 @@ test('cars accelerate progressively, coast and brake according to vehicle class'
   while(v.speed>0&&stop<500){vehicleMotion(g,p,{vehicleBrake:1},.01);stop++;}
   assert.ok(stop>lastStop&&stop<500);lastStop=stop;
   assert.equal(v.speed,0);
-  for(let i=0;i<500;i++)vehicleMotion(g,p,{vehicleBrake:1},.01);
-  assert.equal(v.speed,-45);
+  for(let i=0;i<1000;i++)vehicleMotion(g,p,{vehicleBrake:1},.01);
+  assert.equal(v.speed,-65);
  }
 });
 

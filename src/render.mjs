@@ -1,9 +1,12 @@
 import {shotLift} from './ranged-launch.mjs';
+import {drawFishingLine,drawFishingPrompt} from './water-fishing.mjs';
 import {fruitSize} from './sparrow-foraging.mjs';
 import {drawFlocks,focusBoss} from './field-scenes.mjs';
 import {carActorDepth} from './car-surface.mjs';
 import {drawLeafShade} from './forest-tree-art.mjs';
 import {drawHoles} from './digging.mjs';
+import {drawSkullTells} from './flame-skull.mjs';
+import {drawLichChest,LICH_TREASURE} from './lich-treasure.mjs';
 import {drawElephantGround} from './elephant-ground.mjs';
 import {drawResurrectionPrompt} from './resurrection-presentation.mjs';
 import {cameraParty} from './camera-party.mjs';
@@ -359,7 +362,7 @@ export class Renderer {
   drawCombatTelegraphs(game,w,h){const ctx=this.ctx;
     if(!game.trainTest)drawDepartedHeroes(ctx,game,this.animator);
     for(const fx of game.effects||[])if(!fx.room&&fx.trainCar==null&&fx.swordPolish&&fx.swordPolish!=='impact')drawSwordCombatEffect(ctx,fx);
-    if(game.liveEditView?.enemies!==false)for(const e of game.enemies)drawEnemyTelegraph(ctx,e);
+    if(game.liveEditView?.enemies!==false)for(const e of game.enemies){drawEnemyTelegraph(ctx,e);if(e.kind==='flame_skull')drawSkullTells(ctx,e);}
     drawImpGround(ctx,game);
     drawWildFaunaTells(ctx,game,p=>canSee(game,p)&&this.visible(p,w,h,90));
   }
@@ -822,6 +825,8 @@ export class Renderer {
     if(!sealCapture&&game.eventTestBoard&&boardVisible(game.eventTestBoard))this.boardBase(ctx,game,game.eventTestBoard);
     const actors = this.actorQueue;
     actors.length = 0;
+    if(game.trainTest?.digging?.lichChest&&!game.trainTest.digging.lichChest.opened&&this.visible(LICH_TREASURE,w,h,60))
+      actors.push({lichChest:true,drawDepth:LICH_TREASURE.y});
     const pocket=pocketConsoleSubject(game,(actor,padding)=>this.visible(actor,w,h,padding));
     if(pocket)actors.push({pocketStation:pocket.station,drawDepth:pocket.depth});
     if(overlookDetail)for (const subject of overlookSubjects(overlook,overlookVisible,game)) actors.push({overlookSubject:subject,drawDepth:subject.depth});
@@ -944,6 +949,7 @@ export class Renderer {
         const draw=pose=>{ctx.save();ctx.translate(0,pose.y-a.y);drawAnacondaShadow(ctx,a.anacondaActor,a.anacondaIndex);drawAnacondaSegment(ctx,a.anacondaActor,a.anacondaIndex,game.time);ctx.restore();};
         if(waterAt(game,a.x,a.y)==='water')drawWaterline(ctx,a,game.time,draw,{radius:13});else drawWaterActor(ctx,game,a,40,draw);
         if(a.anacondaIndex===0&&a.anacondaActor.faction==='ally')drawFriendshipHearts(ctx,a.anacondaActor,game.time,70);ctx.restore();continue;}
+      if(a.lichChest){drawLichChest(ctx,game);continue;}
       if(a.isVictoryChest){drawVictoryChest(ctx,game);continue;}
       if(game.liveEditView?.shadows!==false&&(a.isMerchant||a.isVillager||a.isQuestNpc||a.hunterPet===true&&!a.controlledBy&&!['water','shallow'].includes(waterAt(game,a.x,a.y)))){
         const npc=a.isMerchant?game.merchant:a;
@@ -1145,6 +1151,8 @@ export class Renderer {
         drawChristmasSpirit(ctx,a,game.time);
       }
       ctx.restore();
+      if(player&&a.waterFishing)drawFishingLine(ctx,a,game.time);
+      if(player)drawFishingPrompt(ctx,game,a);
       if(a.kind==='golem'&&(a.rockGrabCharge||0)>.28){
         const x=a.x+(a.faceX||0)*11,y=a.y+(a.faceY||0)*11-34-(a.rockGrabCharge||0)*10;
         ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.fillStyle='#18282477';ctx.beginPath();ctx.ellipse(0,28,12,4,0,0,Math.PI*2);ctx.fill();
@@ -1432,9 +1440,9 @@ export class Renderer {
     this.drawRoomWindows(ctx,game,w,h);
     applyCelShading(ctx);
   }
-  drawRoomWindows(ctx,game,w,h){
+  drawRoomWindows(ctx,game,w,h,{roomId=null}={}){
     if(this.skipRoomWindows)return;
-    const groups=sharedRoomGroups(game),full=groups.length===1&&groups[0].portal.mausoleum&&cameraParty(game.players).every(p=>p.room===groups[0].id);
+    const groups=sharedRoomGroups(game).filter(group=>!roomId||group.id===roomId),full=!!roomId||groups.length===1&&groups[0].portal.mausoleum&&cameraParty(game.players).every(p=>p.room===groups[0].id);
     const windows=roomWindowLayout(groups,w,h,{full});this.roomWindows=windows;
     for(const box of windows){
       const {portal,players,x,y,width,height}=box,p=players[0],header=18,footer=15,innerW=Math.max(1,width-8),innerH=Math.max(1,height-header-footer-8);

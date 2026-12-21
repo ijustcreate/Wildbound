@@ -2,6 +2,7 @@ import {WHALE_HULL,WHALE_WATER} from './whale-layout.mjs';
 import {pixelPolygon,pixelLine} from './pixel-shapes.mjs';
 import {drawFlooHearth} from './floo-art.mjs';
 import {drawFlooRune,knowsFloo} from './floo-knowledge.mjs';
+import {drawWayfarerFurnishings} from './wayfarer-furnishings.mjs';
 
 export const r=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));};
 export const poly=(c,color,points)=>pixelPolygon(c,points.map(([x,y])=>({x,y})),color);
@@ -164,34 +165,8 @@ function cabinInside(c){
  for(let x=354;x<554;x+=16){r(c,x,165,15,48,'#70523a');r(c,x+1,165,2,46,'#9b7851');r(c,x+13,165,2,46,'#4a392d');}
  r(c,349,162,210,5,'#342c27');r(c,351,161,205,2,'#b19060');
  for(const x of [350,550]){r(c,x,167,6,136,'#3b3029');r(c,x+1,167,2,132,'#be9b68');}
- // Bunk: shaped pillow, folded quilt, timber frame and turned feet.
- r(c,366,226,39,63,'#322b28');r(c,368,225,35,57,'#5e695a');r(c,370,231,31,46,'#4a7880');
- r(c,371,244,29,22,'#36606c');r(c,371,246,29,2,'#7ba4a0');
- r(c,373,249,2,13,'#587e7b');r(c,384,250,2,13,'#587e7b');r(c,396,249,2,13,'#587e7b');
- soft(c,'#d4caaa',[[371,228],[377,225],[396,226],[400,230],[398,237],[374,237]]);
- line(c,'#f0e2bf',374,227,396,228,1);r(c,370,275,31,4,'#709392');
- for(const y of [225,282]){r(c,364,y,43,5,'#775134');r(c,365,y,40,1,'#bb925d');}
- for(const x of [365,401])r(c,x,285,4,7,'#4a382a');
+ drawWayfarerFurnishings(c);
  planter(c,369,194,61,0);planter(c,481,194,61,1);
- // Floor rug gives a welcoming warm center and visible walking route.
- r(c,421,263,80,28,'#433a31');r(c,423,264,76,25,'#806147');r(c,426,266,70,21,'#4d6d68');
- for(const y of [268,282])r(c,428,y,66,2,'#bf9e68');
- for(let x=426;x<497;x+=5){r(c,x,263,2,2,'#b89a6d');r(c,x,289,2,2,'#b89a6d');}
- // Reading table, an open journal, mug and pepper jar, all above their shadows.
- oval(c,520,264,20,7,'#25302a77');
- for(const x of [510,531])r(c,x,247,3,20,'#533b29');
- soft(c,'#573d2b',[[504,238],[537,238],[541,245],[537,254],[505,254],[502,248]]);
- soft(c,'#ab7d4d',[[504,236],[537,236],[540,242],[536,250],[506,249],[502,244]]);
- line(c,'#d1a56c',506,237,535,237,1);
- poly(c,'#c4bc94',[[510,240],[519,239],[524,241],[531,240],[531,247],[523,248],[519,246],[511,247]]);
- line(c,'#716c52',521,241,521,247,1);r(c,514,242,4,1,'#8a8865');r(c,525,243,4,1,'#8a8865');
- oval(c,534,237,3,2,'#ded3a8');r(c,532,237,5,5,'#bca876');r(c,534,236,2,2,'#544a36');
- r(c,511,231,5,7,'#785438');r(c,512,231,4,2,'#c2a371');r(c,512,235,3,2,'#d5c6a1');
- // Shelf, chart, rope clock and hanging herb bundles.
- r(c,457,174,17,23,'#392e29');r(c,459,176,13,18,'#b4a578');
- line(c,'#6d876a',461,179,469,185,1);line(c,'#6d876a',469,185,464,191,1);
- for(const x of [361,546]){line(c,'#7b7755',x,168,x,183,1);soft(c,'#74835a',[[x,178],[x-4,187],[x-2,192],[x+4,189]]);}
- r(c,411,221,10,3,'#49392b');r(c,413,214,5,7,'#7c9474');r(c,414,213,3,2,'#a9b58b');
 }
 function cabinOutside(c){
  // Front wall with a recessed doorway, glazed windows and a small covered stoop.
@@ -303,5 +278,6 @@ export function whaleAtmosphere(c,time,tide,inside,fire){
 }
 
 export function paintWhaleCabin(c,time,p){
- r(c,340,158,225,160,"#261e1b");cabinInside(c);c.save();c.translate(440,245);drawFlooHearth(c,time,false,true,!!p.field?.whaleFire,p.whalePoke==null?0:Math.max(0,1.4-time+p.whalePoke));drawFlooRune(c,17,-38,knowsFloo(p,"whale-boat"));c.restore();
+ cached(c,'wayfarer-cabin-interior',pen=>{r(pen,340,158,225,160,"#261e1b");cabinInside(pen);});
+ c.save();c.translate(440,245);drawFlooHearth(c,time,false,true,!!p.field?.whaleFire,p.whalePoke==null?0:Math.max(0,1.4-time+p.whalePoke));drawFlooRune(c,17,-38,knowsFloo(p,"whale-boat"));c.restore();
 }

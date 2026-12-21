@@ -19,7 +19,7 @@ export function finishMagicBolt(g,bolt,hit=false,dealt=0){
   {pxOptions:{palette:magicChargePalette(bolt.color||'#ace3ff')}});
  const impact=hit&&!bolt.hostile&&!utility?wandImpactProfile(dealt):null;
  const duration=impact?.duration??(hit?.32:.4);
- g.effects.push({magicBolt:true,hit,friendship:!!bolt.friendship,x:bolt.x,y:bolt.y-16,room:bolt.room||null,color:bolt.color||'#ace3ff',impact,life:duration,duration});
+ g.effects.push({magicBolt:true,hit,friendship:!!bolt.friendship,x:bolt.x,y:bolt.y-16,room:bolt.room||null,color:bolt.color||'#ace3ff',impact,visualScale:bolt.visualScale,life:duration,duration});
 }
 
 function spark(c,x,y,width,color,height=width){
@@ -71,6 +71,13 @@ function drawWandImpact(c,fx){
  c.restore();
 }
 export function drawMagicBurst(c,fx){
+ if(fx.visualScale&&fx.visualScale!==1){
+  c.save();c.translate(fx.x,fx.y);c.scale(fx.visualScale,fx.visualScale);c.translate(-fx.x,-fx.y);
+  paintMagicBurst(c,fx);c.restore();return;
+ }
+ paintMagicBurst(c,fx);
+}
+function paintMagicBurst(c,fx){
  if(fx.healingRise){drawHealingRise(c,fx);return;}
  if(fx.impact){drawWandImpact(c,fx);return;}
  const t=Math.max(0,Math.min(1,1-fx.life/fx.duration)),count=fx.hit?13:7;

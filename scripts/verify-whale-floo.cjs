@@ -32,7 +32,7 @@ app.whenReady().then(async()=>{
    const host=document.createElement('div');host.style.cssText='position:fixed;inset:0;z-index:99999';document.body.append(host);
    const ui=new HeroUI(host),animator=new Animator();
    ui.draw(g,{animator,camera:{zoom:1}});
-   if(!host.querySelector('.room-view'))throw Error('Missing playable whale room panel');
+   if(host.querySelector('.room-view'))throw Error('Whale room must not open a popup');
    for(let i=0;i<4;i++)g.update(.05,{keyboard:{x:1}});
    const canvas=document.createElement('canvas');canvas.width=960;canvas.height=600;const c=canvas.getContext('2d'),shots=[];
    const capture=(name,draw)=>{c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,960,600);draw();shots.push({name,png:canvas.toDataURL().split(',')[1]});};

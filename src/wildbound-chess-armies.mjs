@@ -93,7 +93,7 @@ export function chessTiming(move,wizard,distance=squares(move.from,move.to)) {
   const approach=Math.max(290,walk-335);
   const hit=cast ? 490+Math.round(distance*38) : charge ? 320+Math.round(distance*150) : approach+265;
   const occupy=hit+FALL_MS;
-  const finish=cast ? walk : move.takeAt!==undefined ? WALK_MS : 360;
+  const finish=cast ? walk : role==='p' ? 180 : move.takeAt!==undefined ? WALK_MS : 360;
   return {role,cast,charge,approach,hit,occupy,duration:occupy+finish};
 }
 
@@ -149,22 +149,22 @@ export function wizardFrame(origin,destination,target,elapsed,motion,castleRook=
   if(hit===undefined)return {actor:walkFrame(origin,destination,ms/duration,ms,castleRook)};
   const [sx,sy]=origin,[vx,vy]=target;
   if(motion.role==='p') {
-    // Feet follow the legal source-to-destination diagonal, even when the
-    // en passant victim is beside the starting cell instead of on the destination.
+    // Complete the diagonal step on the hit. En passant still targets the
+    // adjacent victim, while the feet land on the legal destination.
     const dx=destination[0]-sx,dy=destination[1]-sy;
     const forward=facingIndex(dx,dy*1.6);
     const offSquare=motion.takeAt!==undefined;
-    const stop=offSquare?.52:.61;
-    const attackFacing=offSquare?facingIndex(vx-(sx+dx*stop),(vy-(sy+dy*stop))*1.6):forward;
+    const attackFacing=offSquare?facingIndex(vx-destination[0],(vy-destination[1])*1.6):forward;
     const victim=defeated((attackFacing+4)%8,ms-hit);
     let actor;
-    if(ms<approach)actor=walkFrame(origin,destination,stop*(ms/approach),ms);
-    else if(ms<occupy){
+    if(ms<approach)actor=walkFrame(origin,destination,.7*(ms/approach),ms);
+    else {
       const phase=clamp(.5+(ms-hit)/530);
       const strike=Math.sin(Math.PI*clamp((phase-.25)*2));
-      const t=stop+(offSquare?.035:.12)*strike;
+      const t=.7+.3*clamp((ms-approach)/(hit-approach));
       actor={x:sx+dx*t,y:sy+dy*t,direction:attackFacing,clip:'attack',strike,phase};
-    }else actor=walkFrame(origin,destination,stop+(1-stop)*(ms-occupy)/(duration-occupy),ms-occupy);
+      if(ms>=hit+265)actor={...actor,clip:'idle',idle:0};
+    }
     return {actor,victim};
   }
 

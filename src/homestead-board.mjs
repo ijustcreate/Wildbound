@@ -198,7 +198,13 @@ export function tickBoardInvitation(g,inputs){
 }
 
 function awardBoardVictory(g,p){
- if(g.trainTest.finalGame)p.wildboundWon=true;
+ // A completed Wildbound game qualifies every participant, including players
+ // who did not reach the center. Keep the existing per-character save flag.
+ if(g.trainTest.finalGame){
+  const participants=new Set(g.trainTest.homesteadBoard?.pawns.map(pawn=>pawn.id)||[p.id]);
+  for(const player of expeditionPlayers(g))if(participants.has(player.id))player.wildboundWon=true;
+  p.wildboundWon=true;
+ }
  awardHomeChest(g,boardPlayers(g));
 }
 

@@ -105,6 +105,7 @@ test("All events have working spawns, including mixed squads", () => {
     }
     // Shore encounters require real sand, not only a renamed forest map.
     if(EVENTS[i].requiredStartArea==='sand')g.terrain.fill('sand');
+    if(event.kind==='flame_skull')g.sky.elapsed=320;
     g.spawnEvent(i);
     if(EVENTS[i].type==='mystery'){
       assert.equal(g.mystery.stage,1);

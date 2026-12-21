@@ -3,6 +3,7 @@ import {interactHouseVehicle,houseVehicleEntry,houseVehicleForPlayer} from './ho
 import {observeFlooHearth} from './floo-travel.mjs';
 import {ALLEY_SHOP_HEARTH as DISCOVERY_SHOP} from './diagon-alley.mjs';
 import {tickWhaleOcean,whaleRoomStep} from './whale.mjs';
+import {castFishing,tickFishing} from './water-fishing.mjs';
 import {equippedShield} from './items.mjs';
 import {tickMini} from './miniature-railway.mjs';
 import {COVE,tickCove,coveBlocked,pool} from './skull-cove.mjs';
@@ -14,6 +15,7 @@ import {tickVisits,tickShop,truckBlocks} from './maple-visits.mjs';
 import {advanceResidents,standBlocked} from './maple-court-people.mjs';
 import {bathroomTarget,useBathroom,usingToilet} from './maple-court-bathroom.mjs';
 import {VAULTS,vaultBlocked,cemeteryPrompt,useCemetery} from './cemetery-vaults.mjs';
+import {lichTreasurePrompt} from './lich-treasure.mjs';
 import {DEN,denBlocked,tickDen,bundleTarget,cutBundle} from './spider-den.mjs';
 import {editedCollision} from './live-world-grid.mjs';
 import {pickPumpkin} from './pumpkins.mjs';
@@ -87,6 +89,7 @@ import {tickVillagers} from './villagers.mjs';
 import {controlledFollower,cycleFollowerControl,syncControlledFollower} from './follower-control.mjs';
 import {tickFollowerAttack} from './follower-attacks.mjs';
 import {tickField} from './field-systems.mjs';
+import {tickCastleGargoyles} from './castle-gargoyles.mjs';
 import {tickCharmStatuses,charmInputs,isCharmed,tickCharmedPlayer} from './succubus-charm.mjs';
 import {playerInput} from './inventory-input.mjs';
 import {splashOnWaterLanding,tickSwimBreath} from './swimming.mjs';
@@ -549,6 +552,8 @@ function nearTrainChess(t,c,r){
   &&Math.hypot(Math.max(0,Math.abs(o.x-r.x)-o.w/2),Math.max(0,Math.abs(o.y-r.y)-o.h/2))<16);
 }
 export function trainPrompt(g,p){
+ const lich=lichTreasurePrompt(g,p);
+ if(lich)return actionInputLabel(g,p,'interact')+' · '+lich;
  if(p.rvCabin||p.vehicleId&&houseVehicleForPlayer(g,p)?.kind==='rv'){
   const label=p.vehicleId?'RETURN TO RV AISLE':houseVehicleEntry(g,p)?.seat.label.toUpperCase();
   return label?actionInputLabel(g,p,'interact')+' · '+label:'';
@@ -729,6 +734,7 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
   observeFlooHearth(g,p,DISCOVERY_SHOP);
   tickWhaleOcean(g,p,dt);
   if(whaleRoomStep(g,p,input,old,dt))return;
+ if(tickFishing(g,p,input,old,dt))return;
   if(atriumDropping||t.greyhavenAtriumDrop){p.moving=false;p.walking=false;p.charge=0;return;}
   if(input.inventory&&!old.inventory){if(p.ui)p.ui=null;else g.openInventory?.(p);}
   tickEnergyBlade(g,p,dt);
@@ -925,7 +931,7 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
    if(!boarded){
     if(use&&!picked&&(!(p.jumpHeight>0)||twilightPyramidCanEnter(g,p))){
      const room=d.activeRoom;
-     if(!trainInteraction(g,p,cs))collectNearbyWorldLoot(g,p);
+     if(!trainInteraction(g,p,cs)&&!collectNearbyWorldLoot(g,p))castFishing(g,p);
      if(d.activeRoom!==room)return true;
     }
    }
@@ -1020,6 +1026,7 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
  if(inHogwarts(g)){tickHogwartsCast(g,dt);tickHogwartsCritters(g,dt);tickMuseum(g,dt);tickHogwartsGreenhouse(g);}
  tickBrinebell(g,dt);tickReedwatch(g,dt);tickTrial(g,dt);tickGreyhavenCast(g,dt);tickSurfaceTemple(g);
  tickLupin(g);tickWildLandsContent(g);
+ if(t.design.wildLands&&!t.design.activeRoom)tickCastleGargoyles(g,dt);
  if(tickAlley(g,dt)&&expeditionLayersActive(g))return true;
  tickPirateShip(g,dt);tickTickTockCrocodile(g);if(!t.finalGame||t.finalGame.opened){tickMountainEncounters(g);tickWildBiomeSpawns(g);}
  syncWildWebs(g);

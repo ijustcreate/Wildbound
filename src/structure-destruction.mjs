@@ -179,14 +179,14 @@ export function damageSupplyChestMelee(g,p,damage,range,spin=false){
 }
 // A bumper damages only the exposed cells it actually spans. Kinetic damage
 // scales with speed; sample each lane once so wide cars open a usable gap.
-export function damageStructureVehicle(g,bumper,speed,halfWidth){
- if(speed<14)return false;
- const damage=8+speed*.45+speed*speed*.006,hit=new Map(),side={x:-bumper.faceY,y:bumper.faceX};
+export function damageStructureVehicle(g,bumper,speed,halfWidth,pushDt=0){
+ if(speed<14&&!pushDt)return false;
+ const damage=pushDt?90*pushDt:8+speed*.45+speed*speed*.006,hit=new Map(),side={x:-bumper.faceY,y:bumper.faceX};
  let crushed=false;
  for(const chest of nearbyChests(g,bumper.x,bumper.y,halfWidth+24)){
   const x=chest.x-bumper.x,y=chest.y-bumper.y;
   if(Math.abs(x*bumper.faceX+y*bumper.faceY)<=24&&Math.abs(x*side.x+y*side.y)<=halfWidth+12)
-   crushed=smashChest(g,chest,Infinity);
+   crushed=smashChest(g,chest,pushDt?damage:Infinity);
  }
  if(crushed)return true;
  if(damageOverlookVehicle(g,bumper,damage,halfWidth))return true;

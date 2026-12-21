@@ -292,7 +292,7 @@ test('a five reveals a destination card, survives a mid-suction save and permits
  assert.equal(quest.card.id,s.event.cardId);
 });
 
-test('Only the character who completes the Wildbound call earns free exploration',()=>{
+test('Every participant earns free exploration when Wildbound is completed',()=>{
  const {g,p,q}=setup(true),t=g.trainTest;
  t.finalGame.neighborhood=false;t.finalGame.opened=true;
  roll(g,p.device,1,2);
@@ -306,7 +306,7 @@ test('Only the character who completes the Wildbound call earns free exploration
  step(g,24,{[p.device]:{interact:true}});
  assert.equal(s.winnerId,p.id);
  assert.equal(p.wildboundWon,true);
- assert.ok(!q.wildboundWon);
+ assert.equal(q.wildboundWon,true);
  assert.ok(!onCourt(t));
  Object.assign(q,{x:1200,y:1200});
  step(g,36);
@@ -318,7 +318,7 @@ test('Only the character who completes the Wildbound call earns free exploration
  assert.ok(onCourt(restored.trainTest));
  assert.ok(homeChestAt(restored.trainTest));
  assert.equal(restored.players[0].wildboundWon,true);
- assert.ok(!restored.players[1].wildboundWon);
+ assert.equal(restored.players[1].wildboundWon,true);
  step(g,2);
  roll(g,p.device,1,2);
  assert.ok(!onCourt(t));

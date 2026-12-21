@@ -10,7 +10,7 @@ export const REEDWATCH_GEAR={
  ...Object.fromEntries(Object.entries(saberColors).map(([name,color])=>[
   'sister_saber_'+name.toLowerCase(),gear(name+' Nightsister lightsaber','sword','hand1',color,'dueling_blade',{
    rarity:'unique',damage:36,reach:90,energyBlade:true,fire:true,bladeColor:color,
-   lightSource:{radius:190,intensity:.72,color:name==='Black'?'#9353f1':color},
+   lightSource:{radius:140,intensity:.72,color:name==='Black'?'#9353f1':color},
    description:'Bound in the last chamber of the Nightsister temple.'
   })])),
  reedwatch_sentry_coat:gear('Reedwatch sentry coat','armor','chest','#8c3e49','coat',{reedwatchBodice:'wrap',armor:3}),

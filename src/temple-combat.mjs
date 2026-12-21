@@ -4,6 +4,7 @@ import {brakeRainwright} from './rainwheel-temple.mjs';
 import {ITEMS,itemKind,stat,take} from './items.mjs';
 import {damageEnemy} from './enemy-damage.mjs';
 import {drawMagicBolt} from './magic-bolt-render.mjs';
+import {phylacteryBonus} from './lich-treasure.mjs';
 import {createRoomHealingBolt,spellHealingTargets,spellHealingPoint,hitHealingBolt} from './healing-magic.mjs';
 
 const targets=(g,room)=>(g.ghosts||[]).filter(a=>(a.wildTiger||a.rainwright)&&a.faction==='hostile'&&a.hp>0&&a.room===room);
@@ -30,12 +31,12 @@ export function templeCombatInput(g,p,input,dt){
     const weapon=ITEMS[p.equipment?.[slot]];
     if(weapon?.utility||weapon?.friendship)continue;
     if(weapon?.healing){const bolt=createRoomHealingBolt(g,p,charge,slot,{aim});if(bolt)(g.templeBolts||=[]).push(bolt);continue;}
-    const damage=Math.max(8,weapon?.damage||12)+stat(p,'damageBonus')+(weapon?.magic?stat(p,'spellDamage'):0);
+    const damage=(Math.max(8,weapon?.damage||12)+stat(p,'damageBonus')+(weapon?.magic?stat(p,'spellDamage'):0))*(weapon?.magic?phylacteryBonus(p):1);
     if(weapon?.ranged||weapon?.magic||['bow','rifle'].includes(itemKind(p.equipment?.[slot]))){
       if(itemKind(p.equipment[slot])==='bow'&&!take(p.inventory,'arrow')){g.message('You need an arrow.');continue;}
       const cost=weapon.magic?(weapon.manaCost||8)*(1-Math.min(.75,stat(p,'manaDiscount'))):0;
       if((p.mana||0)<cost){g.message('Not enough mana.');continue;}p.mana-=cost;
-      const bolt={room:p.room,owner:p.id,x:p.roomX,y:p.roomY,vx:aim.x*190,vy:aim.y*190,life:1.5,damage,magic:!!weapon.magic,color:weapon.color||'#c7abef',size:6,age:0};
+      const bolt={room:p.room,owner:p.id,x:p.roomX,y:p.roomY,vx:aim.x*190,vy:aim.y*190,life:1.5,damage,magic:!!weapon.magic,visualScale:weapon.magic?phylacteryBonus(p):1,color:weapon.color||'#c7abef',size:6,age:0};
       const list=g.templeBolts||=[];list.push(bolt);if(list.length>64)list.shift();
     }else for(const e of targets(g,p.room)){
       const dx=e.roomX-p.roomX,dy=e.roomY-p.roomY,d=Math.hypot(dx,dy);

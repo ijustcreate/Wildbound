@@ -155,7 +155,7 @@ test('wizard capture strikes, defeats and occupies, including en passant',async(
   const at=ms=>wizardFrame([0,52],[42,26],target,ms,motion);
   assert.equal(at(0).actor.x,0);
   assert.ok(at(motion.hit).victim.flash && at(motion.hit).actor.strike>.9);
-  assert.ok(at(motion.hit).actor.y > 26 && at(motion.hit).actor.y < 52);
+  assert.deepEqual([at(motion.hit).actor.x,at(motion.hit).actor.y],[42,26]);
   assert.equal(at(motion.hit+100).victim.clip,'hurt');
   assert.equal(at(motion.hit+510).victim.clip,'death');
   assert.equal(at(motion.occupy).victim,null);
@@ -368,6 +368,39 @@ test('pawn captures walk directly on their legal diagonal at every view, includi
     assert.ok(Math.abs((actor.x-a[0])*dy-(actor.y-a[1])*dx)<1e-6);
     if(ms===motion.hit)assert.ok(victim?.flash);
     if(ms===motion.duration)assert.ok(Math.hypot(actor.x-b[0],actor.y-b[1])<1e-6);
+   }
+  }
+ }
+});
+
+test('pawn captures land on the hit without a second forward step',async()=>{
+ const {wizardFrame,chessTiming}=await import('../src/wildbound-chess-armies.mjs');
+ for(const [fen,from,to] of [
+  ['4k3/8/3p1p2/4P3/8/8/8/4K3 w - - 0 1','e5','d6'],
+  ['4k3/8/8/4p3/3P1P2/8/8/4K3 b - - 0 1','e5','f4'],
+  ['4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1','e5','d6'],
+  ['4k3/8/8/8/4pP2/8/8/4K3 b - f3 0 1','e4','f3']
+ ]){
+  const start=chessIndex(from),end=chessIndex(to),moves=legalChessMoves(chessPosition(fen),start);
+  const move=moves.find(m=>m.to===end&&m.capture);
+  assert.ok(move);
+  assert.ok(moves.every(m=>!m.capture || Math.abs((m.from&7)-(m.to&7))===1 &&
+   (m.to>>3)-(m.from>>3)===(m.piece==='P'?-1:1)));
+  const motion={...move,...chessTiming(move,true)};
+  for(let angle=0;angle<16;angle++){
+   const view=chessView(angle*Math.PI/8),center=id=>view.point((id&7)+.5,(id>>3)+.5);
+   const a=center(start),b=center(end),target=center(move.takeAt??end);
+   let progress=0;
+   for(let i=0;i<=20;i++){
+    const {actor}=wizardFrame(a,b,target,motion.hit*i/20,motion);
+    const dx=b[0]-a[0],dy=b[1]-a[1];
+    const t=((actor.x-a[0])*dx+(actor.y-a[1])*dy)/(dx*dx+dy*dy);
+    assert.ok(t>=progress-1e-8&&t<=1+1e-8);
+    progress=t;
+   }
+   for(const ms of [motion.hit,motion.hit+200,motion.occupy,motion.duration]){
+    const {actor}=wizardFrame(a,b,target,ms,motion);
+    assert.ok(Math.hypot(actor.x-b[0],actor.y-b[1])<1e-6);
    }
   }
  }

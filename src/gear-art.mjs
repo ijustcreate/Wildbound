@@ -224,7 +224,7 @@ export function paintGearIcon(c,id) {
     if(style==='striped') {r(8,7,1,14,p.light);r(17,7,1,14,p.light);}
     if(style==='safari') {r(4,10,5,4,p.dark);r(15,10,5,4,p.dark);r(4,10,5,1,p.light);r(15,10,5,1,p.light);}
   } else if(kind==='gloves') {
-    for(const x of [2,13]) {
+      for(const x of [2,13]) {
       r(x+1,7,6,13,p.dark);r(x+2,8,4,9,p.base);r(x+2,8,1,8,p.light);
       r(x+7,12,2,5,p.base);r(x+1,18,7,3,p.leather);r(x+1,18,7,1,p.light);
       r(x+3,10,1,5,p.dark);r(x+5,10,1,4,p.dark);r(x+3,19,2,1,p.trim);
@@ -236,7 +236,7 @@ export function paintGearIcon(c,id) {
       if(style==='arcanist'){r(x+2,10,4,1,'#91e1d6');r(x+2,14,4,1,'#4caeb0');r(x+3,11,2,2,p.shine);}
     }
   } else if(kind==='boots') {
-    for(const x of [2,13]) {
+      for(const x of def.singleBoot?[7]:[2,13]) {
       const top=style==='tall'||style==='safari'?3:6;
       r(x+1,top,6,14-top,p.dark);r(x+2,top+1,3,13-top,p.base);
       r(x+1,14,8,7,p.base);r(x+6,15,3,5,p.dark);r(x,20,10,2,p.leather);

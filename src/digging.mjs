@@ -1,5 +1,6 @@
 import {inCove,near,cache,digCove} from './skull-cove.mjs';
 import {footstepMaterial} from './audio.mjs';
+import {atLichTreasure,uncoverLichTreasure} from './lich-treasure.mjs';
 
 import {treasureSites} from './treasure-sites.mjs';
 export {digSites} from './treasure-sites.mjs';
@@ -13,7 +14,8 @@ export function startDig(g,p){
  if(inCove(g)&&near({x,y},cache,30)&&!g.trainTest.cove?.dug){
   p.digTarget={x,y,cove:true};p.attack=p.attackDuration=.68;p.attackClip='long_axe_swing';return true;
  }
- if(g.trainTest?.design.activeRoom||!soil(g,p,x,y)||!soil(g,p,p.x,p.y)||g.blocked?.((p.x+x)/2,(p.y+y)/2,4)){
+ const lich=atLichTreasure(g,x,y)&&!g.trainTest?.digging?.lichChest;
+ if(g.trainTest?.design.activeRoom||!lich&&(!soil(g,p,x,y)||!soil(g,p,p.x,p.y)||g.blocked?.((p.x+x)/2,(p.y+y)/2,4))){
   g.message('Dig on natural ground outside.');return false;
  }
  p.digTarget={x,y};p.attack=p.attackDuration=.68;p.attackClip='long_axe_swing';
@@ -23,11 +25,12 @@ export function tickDig(g,p){
  if(!p.digTarget||p.attack>.30)return;
  const {x,y,cove}=p.digTarget;delete p.digTarget;
  if(cove)return digCove(g,p,{x,y});
- if(p.equipment.hand1!=='shovel'||p.hp<=0||p.room||p.stun||p.vehicleId||p.swimming||p.jumpHeight>0||g.trainTest?.design.activeRoom||Math.hypot(x-p.x,y-p.y)>34||!soil(g,p,x,y))return;
+ if(p.equipment.hand1!=='shovel'||p.hp<=0||p.room||p.stun||p.vehicleId||p.swimming||p.jumpHeight>0||g.trainTest?.design.activeRoom||Math.hypot(x-p.x,y-p.y)>34||!atLichTreasure(g,x,y)&&!soil(g,p,x,y))return;
  const state=(g.trainTest||g.house||g).digging??={holes:[],found:{}};
  state.holes=state.holes.filter(h=>Math.hypot(h.x-x,h.y-y)>12).slice(-159);
  state.holes.push({x,y,born:g.time});
  g.onSound?.('dig',{x,y});
+ if(atLichTreasure(g,x,y)&&!state.lichChest)uncoverLichTreasure(g,x,y,state);
  for(const site of treasureSites(g)){
   if(state.found[site.id]||Math.hypot((x-site.x)/site.rx,(y-site.y)/site.ry)>1)continue;
   const loot=g.dropLoot(x,y,site.item,1,site.source,true);

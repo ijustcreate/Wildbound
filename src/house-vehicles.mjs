@@ -2,6 +2,7 @@ import {rvEntry,useRv,enterCabin} from './rv-cabin.mjs';
 import {pickup,hasDeck,onRvRoof,ladderEntry,beginRvClimb,rearEntry,deckHeight,carryDeck} from './car-surface.mjs';
 import {carProject} from './car-projection.mjs';
 const previousPose=new WeakMap();
+const pushScenery=new WeakMap();
 import {onCourt} from './maple-court.mjs';
 import {crossTimeSpeed,sameCarEra} from './car-time.mjs';
 import {driveSpeed,handlingFor,steerCar} from './car-handling.mjs';
@@ -14,6 +15,7 @@ import {damageEnemy} from './enemy-damage.mjs';
 import {stationaryCreature} from './stationary-creatures.mjs';
 import {mysteryMachineFootprintWet} from './mystery-machine.mjs';
 import {setHouseDoorOpen} from './house-door-motion.mjs';
+import {vehicleBodyBlocked} from './vehicle-collision.mjs';
 
 export const VEHICLE_SEATS=Object.freeze([
  {id:'driver',label:'Driver',side:'left',x:-22,y:-34},
@@ -120,6 +122,7 @@ export function enterOrExitHouseVehicle(g,p){
 export function toggleGarageDoor(g,p){const b=(g.house?.furniture||[]).find(f=>f.kind==='garage_button'&&distance(p,{x:f.x+f.w/2,y:f.y+f.h/2})<58);if(!b)return false;const d=(g.house?.doors||[]).find(d=>d.kind==='garage'&&!d.destroyed);if(!d)return false;setHouseDoorOpen(d,!d.open,g.time||0);g.message(d.open?'Garage door opened.':'Garage door closed.');g.onSound?.(d.open?'doorOpen':'doorClose',p);return true;}
 export function vehicleMotion(g,p,input,dt,deferTravel=false){
  const v=houseVehicleForPlayer(g,p);if(!v||vehicleDriver(g,v)!==p)return {dx:0,dy:0};
+ v.bodyContact=false;
  if(v.submerging){v.speed=0;v.engineOn=false;return {dx:0,dy:0};}
  const pad=p.device?.startsWith('pad:'),keyboard=clamp(-(input.y||0),-1,1);
  const gas=pad?clamp(input.vehicleGas||0,0,1):Math.max(0,keyboard);
@@ -186,17 +189,30 @@ export function vehicleMotion(g,p,input,dt,deferTravel=false){
 }
 export function vehicleColliderBlocked(g,p,x,y){
  const v=houseVehicleForPlayer(g,p);if(!v)return false;
+ if(vehicleBodyBlocked(g,v,p,x,y)){v.bodyContact=true;return true;}
  const a=v.heading||0,r=(v.w||96)*.42,axle=(v.h||144)*.24;
  if(v.groundOnly&&mysteryMachineFootprintWet(g,x,y,a,v.w,v.h))return true;
  return [-axle,0,axle].some(offset=>g.blocked(x-Math.sin(a)*offset,y+Math.cos(a)*offset,r,false,true,false,0,0,false,p));
 }
-export function hitVehicleTree(g,p,oldX,oldY){
+export function hitVehicleTree(g,p,oldX,oldY,dt=0,requested=0){
  if(onCourt(g.trainTest))return false; // The court tests its own visible trunks in courtBlocked.
- const v=houseVehicleForPlayer(g,p),speed=Math.abs(v?.speed||0);if(!v||speed<14||v.effects?.hitCooldown>0)return false;
+ const v=houseVehicleForPlayer(g,p),speed=Math.abs(v?.speed||0);if(!v)return false;
+ const pushing=dt>0&&v.throttle&&requested>0&&Math.hypot(p.x-oldX,p.y-oldY)<requested*.55;
+ if(!pushing)pushScenery.delete(v);
+ if((speed<14&&!pushing)||v.effects?.hitCooldown>0)return false;
  const a=v.heading||0,c=Math.cos(a),s=Math.sin(a),collides=t=>{const b=propBase(t),dx=b.x-v.x,dy=b.y-v.y,r=Math.max(8,(t.size||64)*.1);return Math.abs(c*dx+s*dy)<(v.w||96)*.5+r+6&&Math.abs(-s*dx+c*dy)<(v.h||144)*.5+r+6;};
  const tree=(g.scenery||[]).find(t=>!t.falling&&!t.fallen&&!t.depleted&&['tree','snow_tree','palm','leafless_tree','grave_forest_tree'].includes(t.kind)&&collides(t));
  const rock=tree?null:(g.scenery||[]).find(t=>['rock','ice_rock','ice_spire'].includes(t.kind)&&!t.depleted&&collides(t));if(!tree&&!rock)return false;
  const sign=Math.sign(v.speed)||1,dx=p.x-oldX||s*sign,dy=p.y-oldY||-c*sign;
+ if(pushing&&speed<45){
+  const target=tree||rock,prior=pushScenery.get(v),elapsed=(prior?.target===target?prior.elapsed:0)+dt;
+  pushScenery.set(v,{target,elapsed});v.speed=sign*Math.min(speed,12.5);
+  if(elapsed<1)return true;
+  pushScenery.delete(v);
+  if(tree){tree.falling=.001;setTreeFallDirection(tree,dx,dy);tree.harvest=tree.maxHarvest||Math.round(tree.size*.85);tree.logCount=Math.max(2,Math.round(tree.size/32));tree.hitAt=g.time;g.onSound?.('treeBreak',tree);}
+  else {rock.chunks??=Math.max(2,Math.round((rock.size||48)/16));rock.chunks--;rock.chipped=(rock.chipped||0)+1;rock.hitAt=g.time;if(rock.chunks<=0)rock.depleted=true;g.dropLoot?.(rock.x,rock.y+12,['ice_rock','ice_spire'].includes(rock.kind)?'raw_ice':'stone',1,'Smashed by car',true);g.onSound?.('rockBreak',rock);g.persist?.();}
+  return true;
+ }
  if(tree&&speed>110){tree.falling=.001;setTreeFallDirection(tree,dx,dy);tree.harvest=tree.maxHarvest||Math.round(tree.size*.85);tree.logCount=Math.max(2,Math.round(tree.size/32));tree.hitAt=g.time;g.onSound?.('treeBreak',tree);}
  if(rock){rock.chunks??=Math.max(2,Math.round((rock.size||48)/16));const pieces=Math.min(rock.chunks,Math.max(1,Math.floor(speed/65)));rock.chunks-=pieces;rock.chipped=(rock.chipped||0)+pieces;rock.harvest=0;rock.hitAt=g.time;if(rock.chunks<=0)rock.depleted=true;g.dropLoot?.(rock.x,rock.y+12,['ice_rock','ice_spire'].includes(rock.kind)?'raw_ice':'stone',pieces,'Smashed by car',true);g.onSound?.('rockBreak',rock);g.persist?.();}
  v.effects??={tracks:[],splashes:[],hitCooldown:0};v.effects.hitCooldown=.45;v.damage=(v.damage||0)+speed*.025;v.speed*=-.12;g.onSound?.('carHit',v);return true;
@@ -242,8 +258,17 @@ export function vehicleBumper(v,sign=Math.sign(v.speed)||1){
  const fx=Math.sin(v.heading||0)*sign,fy=-Math.cos(v.heading||0)*sign;
  return {x:v.x+fx*(v.h||144)*.5,y:v.y+fy*(v.h||144)*.5,faceX:fx,faceY:fy};
 }
-export function resolveVehicleImpact(g,p,oldX,oldY){
- const v=houseVehicleForPlayer(g,p);if(!v)return;const speed=Math.abs(v.speed||0);if(speed<14)return;
+export function resolveVehicleImpact(g,p,oldX,oldY,dt=0,requested=0){
+ const v=houseVehicleForPlayer(g,p);if(!v)return;const speed=Math.abs(v.speed||0);
+ if(v.bodyContact){v.speed=speed>70?-Math.sign(v.speed)*speed*.08:0;v.bodyContact=false;return;}
+ const stopped=dt>0&&requested>0&&Math.hypot(p.x-oldX,p.y-oldY)<requested*.55;
+ if(stopped&&v.throttle&&speed<45){
+  const bumper=vehicleBumper(v);
+  if(damageStructureVehicle(g,bumper,speed,(v.w||96)*.47,dt)){
+   v.speed=Math.sign(v.speed||1)*Math.min(speed,12.5);return;
+  }
+ }
+ if(speed<14)return;
  v.effects??={tracks:[],splashes:[],hitCooldown:0};
  const bumper=vehicleBumper(v),fx=bumper.faceX,fy=bumper.faceY;
  if((v.effects.structureCooldown||0)<=0&&damageStructureVehicle(g,bumper,speed,(v.w||96)*.47)){

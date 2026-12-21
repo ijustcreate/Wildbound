@@ -87,7 +87,8 @@ export function carSupport(g,p){
  return 0;
 }
 export function carBlocks(v,x,y,r,height,from){
- if(v.id===from?.vehicleId||v.sink>=1)return false;
+ // Driven vehicles use the body-to-body collision check in vehicleMotion.
+ if(from?.vehicleId||v.sink>=1)return false;
  const q=local(v,x,y);
  // Stop walking at the roof rail. A jump releases the rider immediately.
  if(v.kind==='rv'&&from&&onRvRoof(v,from))return !overRoof(v,q);

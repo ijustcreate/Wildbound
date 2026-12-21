@@ -9,21 +9,27 @@ import {wildLandsOpenOcean,wildLandsCoastDistance} from './wild-lands-geography.
 import {give,take} from './items.mjs';
 import {railwaySurface} from './railway-water.mjs';
 import {discoverFloo} from './floo-knowledge.mjs';
+import {whaleTide,whaleCurrent,moveWhaleSwimmer} from './whale-fluid.mjs';
+import {castFishing,tickFishing,fishingPole} from './water-fishing.mjs';
+export {whaleTide,whaleCurrent} from './whale-fluid.mjs';
 
 export const WHALE_ROOM='whale-stomach';
 export const WHALE_HEARTH={id:'whale-boat',name:'The Wayfarer Â· Whale Belly',room:WHALE_ROOM,x:440,y:245};
 export const WHALE_LAYOUT=Object.freeze({width:960,height:600,drop:866,boat:{x:330,y:145,w:250,h:260},ladder:WHALE_LADDER,cabin:{x:350,y:170,w:205,h:130},resident:{x:490,y:260}});
 const near=(p,x,y,r=36)=>Math.hypot(p.roomX-x,p.roomY-y)<r;
+function driftWhileOccupied(g,p,dt){
+ if(p.whaleDeck||p.whaleCabin)return;
+ const flow=whaleCurrent(p.roomX,p.roomY,whaleTime(g));
+ const pos=moveWhaleSwimmer(p.roomX,p.roomY,flow.x*dt,flow.y*dt,whaleTime(g));
+ p.roomX=pos.x;p.roomY=pos.y;
+ if(pos.x>WHALE_LAYOUT.drop){p.whaleFall={age:0};p.ui=null;g.onSound?.('splash',p);}
+}
 export const inWhale=p=>p.room===WHALE_ROOM;
 const clock=g=>g.trainTest?.time??g.time??0;
 export const whaleTime=g=>clock(g)-(g.trainTest?.whaleStartedAt??g.whaleStartedAt??0);
 export function whaleResidentActor(g,p){
  const dx=(p?.roomX??490)-490,dy=(p?.roomY??280)-260,n=Math.hypot(dx,dy)||1;
  return {id:'whale-resident',name:'Marlow Wick',title:'Keeper of the Wayfarer',sprite:'player',kind:'player',x:490,y:260,hp:1,faceX:dx/n,faceY:dy/n,moving:false,equipment:{},appearance:{...DEFAULT_APPEARANCE,face:'old',facialHair:'fullbeard',shirt:'#507c77',pants:'#67483b',shoes:'#39352e',hair:'marsh_sweep',hairColor:'#b4b7a2',skin:'#b88c6e'}};
-}
-export function whaleTide(time){
- const phase=((time%38)+38)%38;
- return {warning:phase>=22&&phase<27,surge:phase>=27&&phase<35,strength:phase>=27&&phase<35?Math.sin((phase-27)/8*Math.PI):0};
 }
 export function oceanWhaleEligible(g,p){
  const d=g.trainTest?.design;
@@ -61,7 +67,7 @@ export function washAshore(g,p,dead=false){
   if(g.trainTest.design.activeRoom&&expeditionPlayers(g).length>1)enableExpeditionLayers(g);
   withExpeditionTravellers(g,[p],()=>completeHearthTravel(g,{id:'whale-shore',name:'Washed ashore',room:null,...safe},p,[p],arrivals,{persist:false,powder:false}));
  }
- delete p.whaleFall;delete p.whaleEscapeSequence;delete p.whaleClimb;delete p.whaleFishing;delete p.whaleDeck;delete p.whaleCabin;delete p.whaleReturn;delete p.whaleHunt;
+ delete p.whaleFall;delete p.whaleEscapeSequence;delete p.whaleClimb;delete p.whaleFishing;delete p.waterFishing;delete p.whaleDeck;delete p.whaleCabin;delete p.whaleReturn;delete p.whaleHunt;
  g.message?.(dead?'The current takes you over the drop. You awaken washed up on shore.':'A tremendous sneeze! You tumble into the surf and reach shore alive.');g.persist?.();return true;
 }
 export function tickWhaleOcean(g,p,dt){
@@ -111,21 +117,13 @@ export function whaleRoomStep(g,p,input,old,dt){
   p.roomX=climb.x+(climb.up?WHALE_LADDER.deckX-climb.x:WHALE_LADDER.x-climb.x)*f;p.roomY=climb.y+((climb.up?WHALE_LADDER.deckY:WHALE_LADDER.y)-climb.y)*f-Math.sin(k*Math.PI)*8;p.moving=true;p.swimming=false;
   if(k===1){p.whaleDeck=climb.up;p.swimming=!climb.up;delete p.whaleClimb;g.persist?.();}return true;
  }
- if(p.whaleFishing){
-  const age=whaleTime(g)-p.whaleFishing.at;
-  if(input.interact&&!old.interact){
-   if(age>=2.4&&age<=6){if(give(p.inventory,'caught_fish')){p.whaleFishAt=clock(g)+5;g.message?.('A silver fish! Marlow was right about this spot.');g.persist?.();}else g.message?.('Your pack is full. The fish slips back into the water.');}
-   else g.message?.('Too soon. Wait for the float to dip before reeling.');
-   delete p.whaleFishing;
-  }else if(age>6||Math.hypot(input.x||0,input.y||0)>.1||input.inventory||input.close){delete p.whaleFishing;if(age>6)g.message?.('The fish got away. Cast again.');}
-  p.moving=false;return true;
- }
+ if(tickFishing(g,p,input,old,dt,{whale:true})){driftWhileOccupied(g,p,dt);return true;}
  if(p.ui){
   for(const k of ['close','next','prev','down','up','use'])if(input[k]&&!old[k])g.inventoryAction?.(p,k);
   if(input.interact&&!old.interact)g.inventoryAction?.(p,'use');
   input={};
  }
- if(input.inventory&&!old.inventory){g.openInventory?.(p);return true;}
+ if(input.inventory&&!old.inventory){g.openInventory?.(p);driftWhileOccupied(g,p,dt);return true;}
  if(input.interact&&!old.interact){
   const prompt=whalePrompt(p);
   if(prompt==='CLIMB LADDER'){p.whaleClimb={up:true,age:0,x:p.roomX,y:p.roomY};p.swimming=false;return true;}
@@ -133,10 +131,10 @@ export function whaleRoomStep(g,p,input,old,dt){
   else if(prompt==='ENTER CABIN'){p.whaleCabin=true;p.roomX=455;p.roomY=282;discoverFloo(g,p,WHALE_HEARTH.id);}
   else if(prompt==='LEAVE CABIN'){p.whaleCabin=false;p.roomX=WHALE_DOOR.x;p.roomY=WHALE_DOOR.y;}
   else if(prompt==='FISH FROM STERN'){
-   const rod=p.inventory?.some(i=>i?.type==='whale_fishing_pole')||Object.values(p.equipment||{}).includes('whale_fishing_pole');
-   if(!rod)g.message?.('Marlow sells a fishing pole inside the cabin.');
+   const rod=fishingPole(p);
+   if(!rod)g.message?.('Equip a fishing pole in either hand.');
    else if(clock(g)<(p.whaleFishAt||0))g.message?.('Give the fish a moment to return.');
-   else{p.whaleFishing={at:whaleTime(g)};p.moving=false;g.message?.('Watch the float. Reel in when it dips!');return true;}
+   else{p.faceX=1;p.faceY=.3;if(castFishing(g,p,{whale:true})){g.message?.('Watch the float. Press jump or interact when it dips!');return true;}}
   }
   else if(prompt){p.ui={shop:'npc-dialogue',npcId:'whale-resident',whale:true,hearth:prompt==='TEND FIREPLACE',index:0,ownerDevice:p.device};discoverFloo(g,p,WHALE_HEARTH.id);}
  }
@@ -148,14 +146,7 @@ export function whaleRoomStep(g,p,input,old,dt){
   if(x<412&&y>218||x>414&&x<465&&y<255||x>503&&y>232&&y<273){x=p.roomX;y=p.roomY;}
  }
  else if(p.whaleDeck){if(!whaleDeckWalkable(x,y)){if(whaleDeckWalkable(p.roomX,y))x=p.roomX;else if(whaleDeckWalkable(x,p.roomY))y=p.roomY;else{x=p.roomX;y=p.roomY;}}}
- else{
-  const clear=(u,v)=>whaleWaterWalkable(u,v)&&!whaleBoatBlocked(u,v);
-  if(!clear(x,y)){
-   if(clear(p.roomX,y))x=p.roomX;
-   else if(clear(x,p.roomY))y=p.roomY;
-   else{x=p.roomX;y=p.roomY;}
-  }
- }
+ else{({x,y}=moveWhaleSwimmer(p.roomX,p.roomY,x-p.roomX,y-p.roomY,whaleTime(g)));}
  Object.assign(p,{roomX:x,roomY:y,moving:!!(nx||ny),walking:!!(nx||ny),swimming:!p.whaleDeck});
  if(nx||ny){p.faceX=nx/n;p.faceY=ny/n;p.step=(p.step||0)+dt*6;}
  if(x>WHALE_LAYOUT.drop){p.whaleFall={age:0};p.ui=null;p.moving=false;g.onSound?.('splash',p);}
@@ -199,11 +190,4 @@ export function whaleDialogueAction(g,p,action){
  if(action==='pepper'){if(p.field?.whaleFire){p.whaleEscapeSequence={age:0};p.ui=null;p.moving=false;}else u.notice='Light the stove first, then add the pepper from the shelf.';}
  if(action==='floo'){p.ui=null;startFlooTravel(g,p,ALLEY_SHOP_HEARTH);}
  g.persist?.();return true;
-}
-
-
-export function whaleCurrent(x,y,time){
- const tide=whaleTide(time),slosh=Math.sin(time*.8)*12;
- const aroundBow=x>220&&x<310&&y>190&&y<360?Math.min(1,(310-x)/65):0;
- return {x:12+132*tide.strength,y:slosh+aroundBow*(y>280?1:-1)*(15+32*tide.strength)};
 }

@@ -34,6 +34,7 @@ import {drawDen,denSubjects,drawDenGroundEffects} from './spider-den-art.mjs';
 import {queenLift} from './silk-queen-motion.mjs';
 import {drawEditorAtlas,overviewZoom} from './live-edit-atlas.mjs';
 import {drawHoles} from './digging.mjs';
+import {drawLichChest,LICH_TREASURE} from './lich-treasure.mjs';
 import {drawGroundWeb} from './spider-web-art.mjs';
 import {drawTreeWeb} from './spider-tree-web-art.mjs';
 import {drawLeafShade} from './forest-tree-art.mjs';
@@ -125,6 +126,7 @@ import {drawMapleRider} from './maple-horse-team.mjs';
 import {drawGreyhavenHorse} from './greyhaven-stable-art.mjs';
 import {isAstralSteed,isAstralSteedFlying} from './broom-mount.mjs';
 import {drawCastleMap,drawCastlePrompts,drawCastleScene} from './wild-castle-scene.mjs';
+import {castleGargoyleDepth} from './castle-gargoyles.mjs';
 import {drawHogwartsMap,drawHogwartsScene} from './hogwarts-scene.mjs';
 import {inHogwarts} from './hogwarts-layout.mjs';
 import {drawBridgeReveal} from './bridges.mjs';
@@ -1401,7 +1403,7 @@ function drawTrainScene(renderer,g,dt){
   const lift=mountainActorLift(d,actor)||rainwheelHeight(d,actor.x,actor.y);
   const pose=presentedActor(g,actor);
   const enemy=lift?{...pose,y:pose.y-lift}:pose;
-  if(visible(enemy,actor.tickTockCrocodile||actor.wildSlimeRole==='boss'?240:undefined))enemies.push({depth:trainActorDepth(actor,cs),enemy,lift});
+  if(visible(enemy,actor.tickTockCrocodile||actor.wildSlimeRole==='boss'?240:undefined))enemies.push({depth:castleGargoyleDepth(actor,trainActorDepth(actor,cs)),enemy,lift});
  }
  const cacheSubject=detailZoom>=.3?frozenExplorerCacheSubject(t,visible):null;
  const owls=(hollow?[]:g.stationOwls||[]).filter(a=>!a.hidden&&!a.controlledBy&&g.players.some(p=>p.id===a.owner)&&
@@ -1412,6 +1414,7 @@ function drawTrainScene(renderer,g,dt){
  const parkedRides=[];
  if(!d.activeRoom&&t.finalGame?.homeRides?.length)drawParked(ctx,g,parkedRides);
  const objects=[
+  ...(d.wildLands&&!d.activeRoom&&t.digging?.lichChest&&!t.digging.lichChest.opened&&visible(LICH_TREASURE,65)?[{lichChest:true,depth:LICH_TREASURE.y}]:[]),
   ...parkedRides,
   ...(cottage?cottageSubjects(t.keeperHome&&!t.keeperAsleep):[]),
   ...residents.map(resident=>({resident,depth:resident.depth??resident.y})),
@@ -1580,6 +1583,7 @@ if(d.activeRoom==='shadow'){
  }
  flushHorde(ctx,stamps,g.crowdStats);
  if(o.denPaint){o.denPaint(ctx);continue;}
+ if(o.lichChest){drawLichChest(ctx,g);continue;}
  if(o.courtPaint){o.courtPaint(ctx);continue;}
  if(o.campsite){drawCampsite(ctx,o.campsite,o.fossilHollow?t.time:g.time,g,!o.fossilHollow,o.campPart,o.index);continue;}
  if(o.northernBeacon){drawBeaconSubject(ctx,g,o);continue;}

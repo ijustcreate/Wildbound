@@ -176,6 +176,8 @@ import { ITEMS, stat, give, itemKind, hasSetSkill, refreshVitals } from "./items
 import { rules, creatures } from "./definitions.mjs";
 import { meleeProfile, meleeCanHit, meleeBodyRadius } from './melee-geometry.mjs';
 import {GRAVEYARD_EVENTS,GHOST_EVENT,cemeteryEvent} from './graveyard-events.mjs';
+import {FLAME_SKULL_EVENT,awakenSkull,tickFlameSkull} from './flame-skull.mjs';
+import {timeOfDay} from './night-cycle.mjs';
 import {strikeTallGrass} from './tall-grass.mjs';
 import {activateEnergyBlade,energyBladeAt,energyBladeContact,tickEnergyBlade,tickEnergyMotionTail} from './energy-blade.mjs';
 import {graveyardBlocked,harvestGravestone,tickGraveyard,GRAVE_EMERGENCE_SECONDS} from './graveyard-world.mjs';
@@ -640,6 +642,7 @@ EVENTS.push(structuredClone(CROSSFIRE_EVENT));categorizeEvents([EVENTS.at(-1)]);
 EVENTS.push(...categorizeEvents(structuredClone(COMBO_ENCOUNTERS)));
 EVENTS.push(...BIOME_MIXED_EVENTS.map(e=>structuredClone(e)));categorizeEvents(EVENTS.slice(-BIOME_MIXED_EVENTS.length));
 EVENTS.push({...SMOKE_MONSTER_EVENT});
+EVENTS.push(structuredClone(FLAME_SKULL_EVENT));
 polishDefaultEventCopy(EVENTS);
 const initializedEventStats=new Set();
 for (const event of EVENTS) {
@@ -840,8 +843,9 @@ export class Game {
       dx *= 0.32;
       dy *= 0.32;
     } else if (groundedForTerrain && isShallow(ground)&&!actor.holidayReindeer&&!frosted) {
-      dx *= ground==='mud'?.85:.55;
-      dy *= ground==='mud'?.85:.55;
+      const factor=ground==='mud'?.85:actor.equipment?.feet==='castaway_boot'?1:.55;
+      dx *= factor;
+      dy *= factor;
     }
     const oldX = actor.x,
       oldY = actor.y,
@@ -1000,7 +1004,7 @@ export class Game {
     this.log.unshift(text);
     this.log = this.log.slice(0, 5);
   }
-  hurt(p, amount, source, {charge = false,shieldChecked=false,reportBlock=false} = {}) {
+  hurt(p, amount, source, {charge = false,shieldChecked=false,reportBlock=false,unmitigated=false} = {}) {
     if(p.fate==='ghost'||source?.fate==='ghost')return;
     if(hogwartsDuelTargetRule(this,source,p)===false)return;
     if(p.lupinWerewolf){
@@ -1041,13 +1045,13 @@ export class Game {
       }
       return charge||reportBlock ? (blocked === 'caught' ? 'caught' : 'blocked') : undefined;
     }
-    const guardBrace=p.guardWardTime>0?Math.max(0,Math.min(.5,stat(p,'guardBreakResist'))):0;
+    const guardBrace=!unmitigated&&p.guardWardTime>0?Math.max(0,Math.min(.5,stat(p,'guardBreakResist'))):0;
     amount*=championPower(arenaPlayerSource(this,source));
     if(p.guardWardTime>0)p.guardWardTime=0;
     if(guardBrace)amount*=1-guardBrace;
     petPvPEvent(this,p,source);
     record(p, "damageTaken", amount);
-    if (
+    if (!unmitigated&&
       this.players.some(
         (q) =>
           q !== p && q.hp > 0 && !q.room && q.blocking && distance(q, p) < 65,
@@ -1056,9 +1060,11 @@ export class Game {
       amount *= 0.75;
       record(p, "guardedHits");
     }
-    amount *= p.field?.boon === "guardian" ? 0.85 : 1;
-    amount *= p.field?.curse ? 1.15 : 1;
-    amount=mitigatedHit(amount,stat(p,'armor'),p.hardcore?'wild':this.difficulty);
+    if(!unmitigated){
+      amount *= p.field?.boon === "guardian" ? 0.85 : 1;
+      amount *= p.field?.curse ? 1.15 : 1;
+      amount=mitigatedHit(amount,stat(p,'armor'),p.hardcore?'wild':this.difficulty);
+    }
     if(source)amount*=1-(equippedShield(p)?.shieldReduction||0);
     if(amount>0&&source?.kind==='zombie')applyZombieBite(p,p.hardcore?'wild':this.difficulty);
     const healthBefore=p.hp;
@@ -1484,6 +1490,7 @@ export class Game {
     }
     const encounterZone=encounterBiome(this);
     if(!EVENTS[index]||EVENTS[index].retired||!test&&!force&&!eventHasStartingAreas(this,EVENTS[index]))return false;
+    if(EVENTS[index].kind==='flame_skull'&&!test&&timeOfDay(this)!=='night')return false;
     let smokeSite;
     if(EVENTS[index].kind===SMOKE_MONSTER_EVENT.kind){
       if(!test&&!force&&(this.trainTest||
@@ -1686,6 +1693,7 @@ export class Game {
       }
       if(mixedPlan){const origin=this.players.find(p=>p.id===mixedPlan.anchorId);if(origin){const length=distance(e,origin)||1;e.faceX=(origin.x-e.x)/length;e.faceY=(origin.y-e.y)/length;}e.cooldown=.7+i*.18;}
       this.enemies.push(e);
+      if(e.kind==='flame_skull')awakenSkull(this,e);
       if(this.event.graveRise){e.graveEmergence={elapsed:0,duration:GRAVE_EMERGENCE_SECONDS,origin:{x:e.x,y:e.y,groundY:e.y+14}};e.state='emerging';}
       first ??= e;
     }
@@ -1855,6 +1863,7 @@ export class Game {
     if(grid)for(const a of this.enemies)if(grid.order.has(a))grid.move(a);
     for (const e of this.enemies) {
       try{
+      if(e.castleGargoyle)continue; // The castle perimeter owns its flight and melee lifecycle.
       if(e.northernSquid||e.holidayTurkeyResident)continue;
       if(e.holidayReindeer){
         if(e.hp>0){
@@ -1901,6 +1910,10 @@ export class Game {
         e.cooldown=Math.max(0,(e.cooldown||0)-dt);continue;
       }
       if(e.hp<=0)continue;
+      if(e.kind==='flame_skull'&&e.hp>0&&e.faction!=='ally'){
+        if(e.frozen>0){e.frozen=Math.max(0,e.frozen-dt);continue;}
+        tickFlameSkull(this,e,alive,dt);continue;
+      }
       if(e.faction==='ally'||creatures[e.kind]?.faction==='ally'){
         if(e.controlledBy){
           e.cooldown=Math.max(0,(e.cooldown||0)-dt);e.invuln=Math.max(0,(e.invuln||0)-dt);e.flash=Math.max(0,(e.flash||0)-dt);e.hit=Math.max(0,(e.hit||0)-dt);e.stun=Math.max(0,(e.stun||0)-dt);
@@ -2550,9 +2563,9 @@ export class Game {
       if(!e.nocturneBossRole)this.effects.push({
         x: e.x,
         y: e.y,
-        text: e.state === "snared" ? "TRAPPED!" : "CLEARED",
+        text: e.kind==='flame_skull'?(e.skullName||'The flame skull'):e.state === "snared" ? "TRAPPED!" : "CLEARED",
         color: "#b9e6a1",
-        life: 1,
+        life: e.kind==='flame_skull'?3:1,
       });
       if (this.random() < (e.kind === "panther" ? 0.1 : 0.05))
         this.dropLoot(e.x,e.y,"fruit",1,"Sweet fruit",true);
@@ -2710,7 +2723,7 @@ export class Game {
         const swordProgress=1-(p.attack||0)/(p.attackDuration||.34);
         const control=p.swordFacing&&p.attack>0?(swordPause>0?0:swordProgress<.48?.48:.85):1;
         this.moveActor(p,motion.dx*control,motion.dy*control);
-        if(p.vehicleId){syncHouseVehicle(this,p);hitVehicleTree(this,p,oldX,oldY);resolveVehicleImpact(this,p,oldX,oldY);}
+        if(p.vehicleId){syncHouseVehicle(this,p);const requested=Math.hypot(motion.dx,motion.dy)*control;hitVehicleTree(this,p,oldX,oldY,dt,requested);resolveVehicleImpact(this,p,oldX,oldY,dt,requested);}
         if(Math.abs(p.x-oldX)<.01)p.slideX=0;if(Math.abs(p.y-oldY)<.01)p.slideY=0;
         if(p.dashTime>0){
           p.dashGhostTimer=(p.dashGhostTimer||0)-dt;

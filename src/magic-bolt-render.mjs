@@ -45,6 +45,14 @@ function drawWandGroundLight(ctx,bolt,color,alpha){
 }
 // Keep the dart and trail opaque in colour, with whole square pixels.
 export function drawMagicBolt(ctx,bolt){
+ const scale=bolt.visualScale||1;
+ if(scale!==1){
+  ctx.save();ctx.translate(bolt.x,bolt.y-16);ctx.scale(scale,scale);ctx.translate(-bolt.x,16-bolt.y);
+  paintMagicBolt(ctx,bolt);ctx.restore();return;
+ }
+ paintMagicBolt(ctx,bolt);
+}
+function paintMagicBolt(ctx,bolt){
  const size=clamp(bolt.size||6,2,18),color=bolt.color||'#90baff',age=Math.max(0,bolt.age??1);
  const alpha=Math.min(1,Math.max(0,bolt.remaining??40)/40,Math.max(0,bolt.life??1)/.15);
  if(!alpha)return;

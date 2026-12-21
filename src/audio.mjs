@@ -18,6 +18,7 @@ import {playThunder} from './thunder.mjs';
 import {CUES,creatureCue,SOUND_FILES} from './sound-bank.mjs';
 import {sparrowSound} from './sparrow-sound.mjs';
 import {synthesizeEnergyBlade} from './energy-blade-sound.mjs';
+import {synthesizeSkullLaugh} from './flame-skull-sound.mjs';
 import {synthesizeHolidayCarol} from './holiday-carol-audio.mjs';
 import {synthesizeLobbyBell} from './lobby-bell-sound.mjs';
 import {synthesizeChess} from './wildbound-chess-audio.mjs';
@@ -388,7 +389,8 @@ export class GameAudio {
    this.synthesized??=new Map();
    buffer=this.synthesized.get(cue.synthesis);
    if(!buffer){
-    if(cue.synthesis==='hogwarts-purr')buffer=hogwartsPurrBuffer(this.ctx);
+    if(cue.synthesis==='flame-skull-laugh')buffer=synthesizeSkullLaugh(this.ctx);
+    else if(cue.synthesis==='hogwarts-purr')buffer=hogwartsPurrBuffer(this.ctx);
     else if(cue.synthesis==='holiday-carol')buffer=synthesizeHolidayCarol(this.ctx);
     else if(cue.synthesis==='lobby-bell')buffer=synthesizeLobbyBell(this.ctx);
     else if(cue.synthesis==='dig')buffer=digSound(this.ctx);

@@ -1,3 +1,9 @@
+# Wayfarer cabin and fishing
+
+The source includes the aligned cabin cutaway, directional furnishings,
+equipped-pole fishing, three fish and the single castaway boot.
+[Checks and remaining verification](history/2026-12-21-wayfarer-fishing.md).
+
 # Combined desktop and web release — [November 25 handoff](history/2026-11-25-combined-release.md)
 
 The combined source includes Greyhaven’s resident quests, the expanded Alley and Gringotts vault, the Shadow Realm tracker, Wild Lands and shoreline updates, Live Edit, and split-screen rendering changes.
