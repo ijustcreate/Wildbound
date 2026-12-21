@@ -192,6 +192,13 @@ export const WILD_RIVERS=[
 const riverDistance=spatialLines(WILD_RIVERS,250);
 export const wildLandsRiverDistance=(x,y)=>riverDistance(x,y);
 export const WILD_TRAILS=[smooth([[.19,.20],[.205,.30],[.35,.40],[.50,.38],[.56,.50]]),smooth([[.19,.80],[.25,.70],[.37,.64],[.50,.72],[.50,.81]]),smooth([[.87,.50],[.79,.53],[.69,.49],[.61,.50]]),smooth([[.81,.20],[.81,.33],[.86,.50],[.82,.81]])];
+// Join the snow lane to the joke shop steps, skirting the east wall.
+for(const point of WILD_TRAILS[0]){
+ const [x,y]=point;
+ if(y<3700||y>4200||x<8320||x>8650)continue;
+ const factor=Math.min(1,(y-3700)/122,(4200-y)/110);
+ point[0]+=Math.max(0,8680-x)*factor;
+}
 // Keep the bayou route on the timber deck until it reaches the south landing.
 for(const point of WILD_TRAILS[3]){
  const y=point[1];

@@ -1,4 +1,5 @@
 import {beats} from './pixel-beats.mjs';
+import {worldUpdates} from './railway-world-updates.mjs';
 // The native painters need only canvas creation, supplied by OffscreenCanvas.
 import {railwayRegionInterior} from './railway-stream.mjs';
 import {wildLandsTop} from './wild-north-geography.mjs';
@@ -17,7 +18,7 @@ function includeMeadowField(result){
  return result;
 }
 async function meadow(x,y,seed=42){const key=[t.design.activeRoom||'surface',x,y,seed].join(':');let image=meadowCache.get(key);if(!image){const {paintPixelMeadow}=await import('./pixel-meadow.mjs');image=paintPixelMeadow({seed,trainTest:t,generatedEnvironment:'forest',environment:'forest',mapMode:'boundless',forestLandscape:{seed}},x,y).transferToImageBitmap();meadowCache.set(key,image);if(meadowCache.size>256){const first=meadowCache.keys().next().value;meadowCache.get(first).close();meadowCache.delete(first);}}return image;}
-const sentWorlds=new Set(),sentPrepared=new Set(),sentForest=new Set();
+const sentForest=new Set();
 self.onmessage=async({data})=>{
  // Shared design and forest settings are mutable. Finish each job in
  // order and publish its own bitmap as soon as it is ready.
@@ -27,7 +28,7 @@ self.onmessage=async({data})=>{
 async function paintJob(j){try{
  if(j.kind==='init'){
   initialization=import('./train-track.mjs').then(({buildTrainRoute})=>{
-   t={design:j.design,route:buildTrainRoute(j.design),otherRoutes:j.design.routes.filter(r=>r.id!==j.design.activeRoute).map(r=>buildTrainRoute(j.design,r.id)),streamDisabled:true,prepareWorkerRegions:true,time:0,viewZoom:1};
+   t={design:j.design,route:buildTrainRoute(j.design),otherRoutes:j.design.routes.filter(r=>r.id!==j.design.activeRoute).map(r=>buildTrainRoute(j.design,r.id)),streamDisabled:true,prepareWorkerRegions:true,worldUpdates:worldUpdates(),time:0,viewZoom:1};
   });
   await initialization;return;
  }
@@ -96,15 +97,6 @@ async function paintJob(j){try{
   if(!t.forestChunks?.has(cx+':'+cy))railwayForestProps(t,railwayRegionInterior(cx,cy));
   drawRailwayForestFloor(c,t,bounds,0);
  }}}
- const newWorlds=t.wildNativeWorlds?[...t.wildNativeWorlds].filter(([key,r])=>!sentWorlds.has(key)||r.prepared&&!sentPrepared.has(key)):[];
- const worlds=[];
- if(newWorlds.length){
-  for(const [key,r] of newWorlds){
-   sentWorlds.add(key);
-   const prepared=r.prepared;
-   if(prepared)sentPrepared.add(key);
-   worlds.push([key,{cx:r.cx,cy:r.cy,biome:r.biome,props:r.accepted||r.props,accepted:r.accepted,prepared,world:{seed:r.world.seed,terrain:r.world.terrain,environment:r.world.environment,generatedEnvironment:r.world.generatedEnvironment}}]);
-  }
- }
+ const worlds=t.worldUpdates.drain();
  const result=includeMeadowField({key:j.key,baseGrass,worlds,forest:t.forestChunks?[...t.forestChunks].filter(([k])=>!sentForest.has(k)&&sentForest.add(k)):null});if(canvas){result.bitmap=canvas.transferToImageBitmap();self.postMessage(result,[result.bitmap,...baseGrass.map(item=>item.data.buffer)]);}else self.postMessage(result);
  }catch(e){self.postMessage({key:j.key,error:String(e.stack||e)});return false;}}

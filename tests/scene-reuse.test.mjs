@@ -11,15 +11,16 @@ test('split divider may move inside mask padding, never beyond coverage or acros
    assert.ok(!coversReflectionView(cache,...args));
 });
 
-test('local swimmer pixels survive bob but reject motion, equipment and identity changes',()=>{
+test('local pose reuse ignores placement and absent action annotations, but rejects visual changes',()=>{
  const a={id:0,x:112,y:45,swimming:true,equipment:{head:'cap'},faceX:1};
  const b={...a,isPlayer:true,y:45.3,equipment:{...a.equipment}};
  assert.ok(sameLocalPose(a,b));
- for(const change of [{faceX:-1},{equipment:{}},{id:2},{attack:1},{swimming:false},{x:113}]){
+ for(const change of [{faceX:-1},{equipment:{}},{id:2},{attack:1},{swimming:false},{animationAction:'run'},{jumpHeight:10}]){
    assert.ok(!sameLocalPose(a,{...b,...change}));
    assert.ok(!sameLocalPose({...b,...change},a));
  }
- assert.ok(!sameLocalPose({...a,swimming:false},{...b,swimming:false}));
+ assert.ok(sameLocalPose({...a,swimming:false},{...b,swimming:false,x:900,y:800,animationAction:undefined}));
+ assert.ok(sameLocalPose({...b,swimming:false,x:900,y:800,animationAction:undefined},{...a,swimming:false}));
 });
 
 test('idle overflow evicts the oldest pose and preserves all retained entries',async()=>{
@@ -39,11 +40,42 @@ test('idle overflow evicts the oldest pose and preserves all retained entries',a
    const next=[...animator.playerFrames.values()];
    assert.equal(next.length,64);
    for(let i=0;i<63;i++)assert.equal(next[i],old[i+1]);
-   assert.ok(!old.includes(next[63]));
+ assert.equal(next[63],old[0]);
    const after=cleared;
    draw(64);
    assert.equal([...animator.playerFrames.values()].at(-1),next[63]);
    assert.equal(cleared,after);
+ }finally{if(before===undefined)delete globalThis.document;else globalThis.document=before;}
+});
+
+test('portrait idle reuses the same frame, while gestures, turning and explicit poses stay live',async()=>{
+ const {Animator}=await import('../src/animation.mjs');
+ const before=globalThis.document,events=[];
+ const ctx={clearRect(){},drawImage(){},fillRect(){},save(){},restore(){},translate(){},scale(){},rotate(){}};
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+   const a=new Animator({});
+   a.onIdleFrame=(_,hit)=>events.push(hit);
+   const draw=(changes,time=0)=>a.drawActor(ctx,{id:31,sprite:'player',x:0,y:0,faceX:0,faceY:1,hp:10,
+     portrait:true,equipment:{},appearance:{},animationAction:'idle',...changes},time);
+   draw();draw({},1/30);draw({faceX:-1,faceY:0});
+   draw({},2/30);
+   draw({poseTime:.7});draw({animationAction:'interact',poseTime:.2});
+   a.crowdGame={liveEditView:true};draw();
+   assert.deepEqual(events,[false,true,false,false]);
+ }finally{if(before===undefined)delete globalThis.document;else globalThis.document=before;}
+});
+
+test('a rounded room can repaint sixteen wall angles without rebuilding any stamps',async()=>{
+ const {drawCastleWallSpan}=await import('../src/wild-castle-interior-art.mjs');
+ const before=globalThis.document;
+ let bakes=0;
+ const ctx={drawImage(){},fillRect(){},save(){},restore(){}};
+ globalThis.document={createElement:()=>{bakes++;return {getContext:()=>ctx};}};
+ try{
+   const room=()=>{for(let i=0;i<16;i++)drawCastleWallSpan(ctx,{x:10,y:20,length:16,profile:'side',angle:i*Math.PI/8});};
+   room();assert.equal(bakes,16);
+   room();assert.equal(bakes,16);
  }finally{if(before===undefined)delete globalThis.document;else globalThis.document=before;}
 });
 

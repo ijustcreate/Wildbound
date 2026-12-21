@@ -5,7 +5,13 @@ import assert from 'node:assert/strict';
 import {Game} from '../src/core.mjs';
 import {saveSession,restoreSession} from '../src/session.mjs';
 import {enterWildLands} from '../src/wild-lands.mjs';
-import {trainPrompt} from '../src/train-test.mjs';
+import {trainPrompt,trainInteraction} from '../src/train-test.mjs';
+import {lots} from '../src/maple-court.mjs';
+import {activity,parking,tickYard} from '../src/maple-yard-play.mjs';
+import {wildHomestead} from '../src/wild-homestead-layout.mjs';
+import {homesteadWard} from '../src/final-expedition.mjs';
+import {rvDoor} from '../src/rv-cabin.mjs';
+import {carProject} from '../src/car-projection.mjs';
 import {wildHomesteadAt,wildHomesteadBoardTable} from '../src/wild-homestead-layout.mjs';
 import {dismissHomesteadBoardResult,fallenBoardRoller,homesteadBoardSuction,homesteadBoardView} from '../src/homestead-board.mjs';
 import {wildLandsSurfaceAt} from '../src/wild-lands-world.mjs';
@@ -98,6 +104,59 @@ function roll(g,device,d1,d2){
 }
 function step(g,n,inputs={}){for(let i=0;i<n;i++)g.update(.05,inputs);}
 const position=({x,y})=>({x,y});
+
+test('Board keeps parked vehicles on the property, including after travel and reload',()=>{
+ const {g,p,b}=setup(true);
+ g.players.splice(1);
+ step(g,1);
+ const fleet=g.trainTest.finalGame.courtCars;
+ const rv=fleet.find(v=>v.kind==='rv'),car=fleet.find(v=>v.kind==='time-machine');
+ const {left,top,right}=homesteadWard;
+ Object.assign(rv,{x:left+200,y:top+180,heading:.23});
+ Object.assign(car,{x:b.x+145,y:b.y,heading:.71});
+ Object.assign(fleet[0],{x:right+5,y:rv.y});
+ const props=lots.flatMap(l=>l.props);
+ for(const [i,kind] of ['bike','scooter','repair'].entries()){
+  parking(g).set(props.find(f=>f.kind===kind),{x:i===2?left-20:left+350+i*90,y:rv.y,faceX:1,faceY:0,until:g.time+30});
+ }
+ g.time+=31;
+ assert.equal(parking(g).size,2);
+ roll(g,'keyboard',2,2);
+ assert.ok(!onCourt(g.trainTest));
+ const vehicles=g.house.vehicles;
+ assert.equal(vehicles,wildHomestead(g.trainTest.design).vehicles);
+ assert.deepEqual(vehicles.filter(v=>v.courtCar).map(v=>v.id).sort(),[rv.id,car.id].sort());
+ assert.equal(rv.x,left+200);
+ assert.equal(car.heading,.71);
+ g.time+=60;
+ assert.equal(parking(g).size,2);
+ Object.assign(p,rvDoor(rv));
+ assert.ok(trainInteraction(g,p)&&p.rvCabin===rv.id);
+ Object.assign(p,carProject(rv,12,12));
+ assert.ok(trainInteraction(g,p));
+ assert.equal(p.vehicleId,rv.id);
+ assert.ok(trainInteraction(g,p));
+ Object.assign(p,carProject(rv,-10,90));
+ assert.ok(trainInteraction(g,p)&&!p.rvCabin);
+ rv.x=right+400;
+ const live=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
+ step(live,2);
+ assert.equal(live.house.vehicles.filter(v=>v.courtCar).length,2);
+ assert.equal(live.house.vehicles.find(v=>v.id===rv.id).x,right+400);
+ const rider=live.players[0];
+ for(const dock of [...parking(live).values()]){
+  Object.assign(rider,position(dock));
+  assert.match(trainPrompt(live,rider),new RegExp('RIDE '+dock.kind.toUpperCase()));
+  assert.ok(trainInteraction(live,rider));
+  assert.equal(activity(live,rider).f,dock);
+  const x=rider.x;
+  tickYard(live,rider,{x:1},false,false,.05,()=>false);
+  assert.ok(rider.x>x);
+  tickYard(live,rider,{},true,false,.05,()=>false);
+  assert.equal(dock.x,rider.x);
+ }
+ assert.equal(parking(live).size,2);
+});
 
 test('Solo rules require a fresh confirmation and the same house survives the change',()=>{
  const {g,p}=setup(true);
@@ -248,6 +307,23 @@ test('Only the character who completes the Wildbound call earns free exploration
  assert.equal(s.winnerId,p.id);
  assert.equal(p.wildboundWon,true);
  assert.ok(!q.wildboundWon);
+ assert.ok(!onCourt(t));
+ Object.assign(q,{x:1200,y:1200});
+ step(g,36);
+ assert.ok(onCourt(t));
+ assert.ok(Math.hypot(p.x-q.x,p.y-q.y)<360);
+ assert.ok(t.finalGame.courtCars.every(car=>g.house.vehicles.includes(car)));
+ assert.ok(homeChestAt(t));
+ const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
+ assert.ok(onCourt(restored.trainTest));
+ assert.ok(homeChestAt(restored.trainTest));
+ assert.equal(restored.players[0].wildboundWon,true);
+ assert.ok(!restored.players[1].wildboundWon);
+ step(g,2);
+ roll(g,p.device,1,2);
+ assert.ok(!onCourt(t));
+ assert.ok(t.homesteadBoard.roll);
+ assert.equal(p.wildboundWon,true);
 });
 
 test('A pawn at the center calls Wildbound at the table and may start a fresh local board',()=>{

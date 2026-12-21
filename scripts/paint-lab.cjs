@@ -157,7 +157,14 @@ app.whenReady().then(async()=>{
    if(isolated&&req.url.split('?')[0]===documentURL.href)
      return new Response('<!doctype html><title>Wildbound paint lab</title>',{headers:{'Content-Type':'text/html'}});
    if(req.url===entry){
-     const src=fs.readFileSync(path.join(root,'src/player-motion.mjs'),'utf8').replace("import {drawOutlinedExplorer} from './explorer-outline.mjs';","import {drawOutlinedExplorer as normal} from './explorer-outline.mjs';const drawOutlinedExplorer=(...a)=>(globalThis.labOutline||normal)(...a);");
+     // Only this comparison window opts back into the old layer compositor.
+     const src=fs.readFileSync(path.join(root,'src/player-motion.mjs'),'utf8').replace(
+       '    if(fit?.tailored)c.imageSmoothingEnabled=false;',
+       `    if(fit?.tailored&&globalThis.labOutline&&!previous[3]&&!c.__partPass&&!actor._collectItemBody){
+        return globalThis.labOutline(c,pen=>paintPlayer(pen,actor,time,model,suppliedPose,restModel),
+          !!(actor.equipment?.hand1||actor.equipment?.hand2||actor.equipment?.head||actor.reviewFall));
+       }
+       if(fit?.tailored)c.imageSmoothingEnabled=false;`);
      const code=src.replace('turnaround?drawTurnaroundLeg:','turnaround?(globalThis.labLeg||drawTurnaroundLeg):');
      return new Response(code,{headers:{'Content-Type':'text/javascript'}});
    }

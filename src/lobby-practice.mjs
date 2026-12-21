@@ -3,7 +3,7 @@ import {Game} from './core.mjs';
 import {structureBlocked} from './expansion.mjs';
 import {refreshVitals} from './items.mjs';
 import {restoreHunterPet,petRecord} from './hunter-pets.mjs';
-import {LOBBY_DESK_BELL,LOBBY_FLOOR,LOBBY_TV} from './lobby-geometry.mjs';
+import {LOBBY_CHESS_TABLE,LOBBY_TARGET_LEVER,LOBBY_DESK_BELL,LOBBY_FLOOR,LOBBY_TV} from './lobby-geometry.mjs';
 import {LOBBY_FIREPLACE_GOAL,LOBBY_FIREPLACE_BODY_HALF_WIDTH,LOBBY_FIREPLACE_FRONT,LOBBY_FIREPLACE_RECESS} from './lobby-fireplace-ball.mjs';
 import {LOBBY_HOP_FURNITURE} from './lobby-furniture-streak.mjs';
 
@@ -14,11 +14,12 @@ export const LOBBY_FURNITURE=[
  {id:'character-station',kind:'desk',x:593,y:175,w:84,h:11,surfaceHeight:50,lobbySurface:true,jumpable:true},
  {id:'television',kind:'table',x:LOBBY_TV.x,y:LOBBY_TV.y,w:LOBBY_TV.w,h:LOBBY_TV.h,surfaceHeight:LOBBY_TV.height,lobbySurface:true,jumpable:true},
  {id:'starter-chest',kind:'table',x:894,y:551,w:112,h:12,surfaceHeight:44,lobbySurface:true,jumpable:true},
+ {id:LOBBY_CHESS_TABLE.id,kind:'table',x:LOBBY_CHESS_TABLE.x-42,y:LOBBY_CHESS_TABLE.y-3,w:84,h:15,surfaceHeight:32,lobbySurface:true,jumpable:true},
  {...LOBBY_BOARD},
 ];
 export const LOBBY_FIXTURES=[
  {id:'difficulty',x:934,y:158,w:42,h:18},
- {id:'target-lever',x:447,y:545,w:36,h:15},
+ {id:LOBBY_TARGET_LEVER.id,x:LOBBY_TARGET_LEVER.x-18,y:LOBBY_TARGET_LEVER.y-3,w:36,h:15},
  {id:LOBBY_DESK_BELL.id,x:LOBBY_DESK_BELL.x-29,y:LOBBY_DESK_BELL.y-5,w:58,h:13},
 ];
 

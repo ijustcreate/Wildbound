@@ -30,11 +30,11 @@ export const SCOOBY_CASES=Object.freeze(Object.fromEntries([
  }),
  room(2,{name:'The Lanterns of Fog Harbor',theme:'harbor',arrival:point(445,513),exit:point(445,543),trap:point(644,111),
   friends:{fred:point(370,272),daphne:point(704,385),velma:point(196,308),shaggy:point(532,460)},
-  clues:[clue('manifest','Waterlogged manifest',200,388),clue('hose','Freshly cut air hose',616,406),clue('brass','Brass valve',453,134)],
-  walk:[floor(67,223,727,263,'dock'),floor(390,61,122,187,'dock'),floor(490,73,252,91,'dock'),
+  clues:[clue('manifest','Waterlogged manifest',200,388),clue('hose','Freshly cut air hose',616,406),clue('brass','Brass valve',403,156)],
+  walk:[floor(67,223,727,263,'dock'),floor(390,61,122,187,'dock'),floor(490,61,252,103,'dock'),
    floor(91,340,682,152,'quay'),floor(387,469,116,93,'entry')],
   props:[prop('dive-suit',653,84,42,24),prop('winch',705,137,42,19),prop('harbor-shed',136,274,73,39),
-   prop('crate',258,381,48,31),prop('crate',270,411,48,26,1),prop('crate',651,388,47,29),
+   prop('crate',559,91,48,31),prop('crate',608,97,48,26,1),prop('crate',743,287,47,29),
    prop('barrel',322,450,26,23),prop('barrel',348,455,28,23,1),prop('barrel',725,443,26,22),
    prop('mooring',83,244,14,13),prop('mooring',772,243,14,13),prop('mooring',401,86,13,14),
    prop('lantern',756,315,14,16),prop('lantern',412,96,13,15),prop('lantern',486,455,13,16),
@@ -45,8 +45,9 @@ export const SCOOBY_CASES=Object.freeze(Object.fromEntries([
   clues:[clue('wire','Suspension wire',177,299),clue('lens','Lantern lens',648,401),clue('mask','Stage mask',645,156)],
   walk:[floor(150,115,582,340,'stone'),floor(61,223,118,162,'stone'),floor(700,181,123,219,'stone'),
    floor(366,425,155,124,'entry'),floor(349,71,188,86,'stage')],
-  props:[prop('optical-stage',441,117,155,33),prop('winch',128,274,37,21),prop('projector',704,334,37,27),
-   prop('keep-seat',319,355,58,25),prop('keep-seat',557,355,57,25),prop('armor',158,201,35,26,1),
+  props:[prop('optical-stage',441,117,155,33),prop('winch',128,274,37,21),prop('projector',441,394,45,27,1),
+   ...[245,300].flatMap(y=>[prop('keep-seat',331,y,72,23),prop('keep-seat',548,y,72,23)]),
+   prop('keep-seat',319,355,58,25),prop('keep-seat',548,355,57,25),prop('armor',158,201,35,26,1),
    prop('armor',705,209,35,25,1),prop('keep-shelf',650,126,53,23),prop('keep-shelf',755,371,47,24),
    prop('lantern',184,422,13,14),prop('lantern',706,417,13,16),prop('lantern',368,459,13,12),
    prop('lantern',511,459,13,12),prop('crate',646,431,34,22),prop('coil',304,211,29,0),prop('coil',591,213,29,0,1)],
@@ -70,5 +71,10 @@ export function scoobyCaseBlocked(id,x,y,radius=0){
  const room=scoobyCase(id);
  if(!room)return false;
  if(![[0,0],[-radius,0],[radius,0],[0,-radius],[0,radius]].every(([dx,dy])=>scoobyCaseGround(room,x+dx,y+dy)))return true;
+ const localX=x-room.origin.x,localY=y-room.origin.y;
+ if(id==='scooby-case-2'&&Math.abs(localX-136)<36+radius&&Math.abs(localY-274)<20+radius){
+  return localY<260+radius||Math.abs(localX-136)>27-radius||
+    localY>288-radius&&Math.abs(localX-136)>16-radius;
+ }
  return room.props.some(p=>p.d>0&&Math.abs(x-room.origin.x-p.x)<p.w/2+radius&&Math.abs(y-room.origin.y-p.y)<p.d/2+radius);
 }

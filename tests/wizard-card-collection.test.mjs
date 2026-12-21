@@ -147,7 +147,10 @@ test('speech waits nine seconds, alternates and leaves quiet gaps',async()=>{
 test('retired arcade slot preserves its unlock and merges without duplicate entries',async()=>{
  const {mergeWizardCardCollection}=await import('../src/wizard-card-collection.mjs');
  const {game,player}=setup();
- const album={type:WIZARD_CARD_COLLECTION,qty:1,contents:contents('kip_static')};
+ assert.equal(WIZARD_CARDS[39].id,'medivh');
+ assert.equal(WIZARD_CARDS[39].name,'Medivh');
+ assert.deepEqual(wizardCardIds({type:WIZARD_CARD_COLLECTION,contents:contents('veiled_guest')}),['medivh']);
+ const album={type:WIZARD_CARD_COLLECTION,qty:1,contents:contents('kip_static','veiled_guest')};
  player.inventory=[album];
  const loaded=restoreSession(JSON.parse(JSON.stringify(saveSession(game)))).players[0];
  assert.deepEqual(wizardCardIds(collection(loaded.inventory)),[WIZARD_CARDS[39].id]);

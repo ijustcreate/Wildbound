@@ -31,7 +31,7 @@ const designs = Object.freeze({
     ['#4c5962','#72838d','#9bafb5','#c1cbcf'],
     ['#4c4440','#9e5e48','#b38164'],'forest_limestone_rock','snow'),
   swamp: theme('swamp','shed',
-    ['#303b32','#4b5340','#6e7551','#8b8b60','#ad9f6e'],
+    ['#1b3335','#2b5254','#417071','#6b9490','#afc2a8'],
     ['#444438','#655944','#88735a','#b09871'],
     ['#38332b','#574632','#795b3d','#ab8152'],
     ['#484437','#655a45','#837659','#a79872'],
@@ -245,6 +245,14 @@ function paintRoofPlane(c,points,color,s,t,index) {
   for(let row=0,y=top-93;y<bottom-30;y+=rowHeight,row++) {
     fill(c,left-28,y,s.w+56,1,index===0?t.roof[0]+'62':t.roof[0]+'81');
     const start=left-25+(row%2)*10;
+    if(s.y < -6000){
+      for(let n=0,x=start;x<right;x+=20,n++){
+       const chip=(n*7+row*13+index)%11;
+       if(chip===1||chip===4)fill(c,x+1,y+1,18,rowHeight-1,t.roof[chip===1?4:0]+'45');
+       fill(c,x+2,y+rowHeight-1,chip+6,1,t.roof[4]+'88');
+       if(chip===6)fill(c,x+11,y+2,3,2,t.roof[0]);
+      }
+    }
     for(let n=0,x=start;x<right+18;x+=slim?28:20,n++) {
       if((n+row*3+index*2)%7===0) {
         fill(c,x+1,y+1,Math.min(12,right+20-x),2,t.roof[4]+'50');

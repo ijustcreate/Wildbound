@@ -276,6 +276,8 @@ export class Profiles {
       let h = this.data.heroes.find((h) => h.id === p.profileId);
       if (!h) continue; // New local heroes must pass the name dialog first.
       // Older expedition checkpoints can predate discoveries in the profile.
+      if(h.field?.flooGift)(p.field??={}).flooGift=true;
+      (p.field??={}).floo=[...new Set([...(h.field?.floo||[]),...(p.field.floo||[])])];
       const discoveries = knownWeaponCombos(p, h);
       if (discoveries.length) {
         p.field ??= {};

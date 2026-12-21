@@ -1,3 +1,4 @@
+import {shotLift} from './ranged-launch.mjs';
 import {fruitSize} from './sparrow-foraging.mjs';
 import {drawFlocks,focusBoss} from './field-scenes.mjs';
 import {carActorDepth} from './car-surface.mjs';
@@ -10,7 +11,7 @@ import {groundLight,paintActorContact,lootHover} from './ground-contact-art.mjs'
 import {drawDepartedHeroes} from './hardcore-characters.mjs';
 import {drawSlimeTrail} from './slime-motion.mjs';
 import {renderedEnemyActors} from './editor-render-visibility.mjs';
-import {presentedActor,underLoad,limitShadows} from './simulation-cadence.mjs';
+import {presentedActor,underLoad,limitShadows,reduceEffects} from './simulation-cadence.mjs';
 import {drawEnemyTelegraph} from './enemy-telegraphs.mjs';
 import {drawMoonwalkShards} from './wildbound-desktop-moonwalk.mjs';
 import {drawImperioWords} from './imperio.mjs';
@@ -41,6 +42,8 @@ import {drawCarPrompts,carInteractionPrompt} from './car-prompts.mjs';
 import {drawActionFeedback} from './action-feedback.mjs';
 import {actionInputLabel} from './action-prompts.mjs';
 import {drawHappySparkles} from './hot-chocolate.mjs';
+import {withFrontierHome} from './wild-homestead-layout.mjs';
+import {drawSpeedometer} from './car-time.mjs';
 import {drawTrainTest} from './train-test.mjs';
 import {drawMinimapPlayer} from './minimap-player.mjs';
 import './broom-passenger-art.mjs';
@@ -509,7 +512,8 @@ export class Renderer {
     drawStarfall(ctx,game,(point,padding)=>this.visible(point,w,h,padding),true);
     for (const bolt of game.spells || []) {
       if(!shown(bolt))continue;
-      const visual=bolt.pirateVisualLift?{...bolt,y:bolt.y-bolt.pirateVisualLift}:bolt;
+      const lift=bolt.pirateVisualLift||shotLift(bolt);
+      const visual=lift?{...bolt,y:bolt.y-lift}:bolt;
       if (this.visible(visual,w,h,80) && canSee(game,bolt)) drawMagicBolt(ctx,visual);
     }
     for(const b of game.boomerangs||[])if(shown(b)&&this.visible(b,w,h,80)&&canSee(game,b)){
@@ -519,7 +523,7 @@ export class Renderer {
     }
     for (const a of game.arrows) {
       if (!shown(a)||!this.visible(a, w, h, 80) || !canSee(game, a)) continue;
-      ctx.save();ctx.translate(0,-(a.pirateVisualLift||0));
+      ctx.save();ctx.translate(0,-(a.pirateVisualLift||shotLift(a)));
       drawArrowTrail(ctx,a,game.time);
       if(a.stuck&&!a.rock&&!a.ice){drawEmbeddedArrow(ctx,a,game.time,this.showLootDetails);ctx.restore();continue;}
       ctx.translate(a.x, a.y - (a.z || 0));
@@ -619,9 +623,10 @@ export class Renderer {
     this.animator.twilightReality=twilightActorView(this,game);
     const fxHero=game.current||game.players?.[0];if(fxHero)setPixelFxPreviewActor(fxHero,game.time,PLAYER_RENDER_SIZE);
     if(game.trainTest){
-      drawTrainTest(this,game,dt);
+      withFrontierHome(game.trainTest,game.trainTest.finalGame?.western,()=>drawTrainTest(this,game,dt));
       const {w,h}=this.viewport;
       if(!game.trainTest.wildLandsOverview)this.lootPrompts(game,w,h);
+      if(!sealCapture&&!game.trainTest.wildLandsOverview)drawSpeedometer(this.ctx,game,w,h,this.cameraOwnerIds);
       finishSharedCamera(this,game,w,h);
       return;
     }
@@ -630,8 +635,9 @@ export class Renderer {
     if(!sealCapture&&this.worldTravelArt)clearWorldTravelArt(this);
     if(game.phase==='sealing'&&!sealCapture){this.drawSeal(game,dt);return;}
     const dense=this.animator.crowdIds?.size>=40;
-    const reduceFx=dense&&underLoad(game);
-    const dynamicShadows=this.dynamicShadows&&game.liveEditView?.shadows!==false&&!dense
+    const adaptive=reduceEffects(game);
+    const reduceFx=adaptive||dense&&underLoad(game);
+    const dynamicShadows=this.dynamicShadows&&game.liveEditView?.shadows!==false&&!dense&&!adaptive
       &&(!!game.liveEditView||!limitShadows(game));
     // Frozen travel/sealing frames must not scan scenery for local lights.
     this.animator.lighting=characterLightingFrame(game,null,{occluded:dynamicShadows});
@@ -716,7 +722,7 @@ export class Renderer {
     if(overlook)drawOverlookClippings(ctx,game.effects,overlookVisible);
     drawWorldGrid(ctx,this.camera,w,h);
     this.grassField ||= new GrassFieldRenderer();
-    this.shaderGrass=!reduceFx&&this.grassField.draw(ctx,game,this.camera,w,h,false,this.canvas);
+    this.shaderGrass=!(dense&&underLoad(game))&&this.grassField.draw(ctx,game,this.camera,w,h,false,this.canvas);
     if(!this.shaderGrass)drawShadowGrassFallback(ctx,game,this.camera,w,h);
     drawForestGround(ctx,game,p=>this.visible(p,w,h,160)&&(!this.lod||Math.abs(Math.floor(p.x+p.y))%(this.lod===1?2:4)===0),{dynamicShadows,shaderGrass:this.shaderGrass});
     drawShadowGroundFog(ctx,game,bridgeBounds,'base');
@@ -1353,6 +1359,7 @@ export class Renderer {
     drawMysteryTracker(ctx,game,w);
     this.lootPrompts(game, w, h);
     drawCarPrompts(ctx,game,this.camera,w,h,this.cameraOwnerIds);
+    drawSpeedometer(ctx,game,w,h,this.cameraOwnerIds);
     drawActionFeedback(ctx,game,this.camera,w,h,this.cameraOwnerIds);
     const bx = w / 2 + (CENTER - this.camera.x) * this.camera.zoom,
       by = h / 2 + (CENTER - this.camera.y) * this.camera.zoom;
@@ -1810,6 +1817,19 @@ export class Renderer {
         if (kind === "quicksand") {
           // One coherent pass below replaces individual tile rims and circles.
           if(streamed){ctx.fillStyle='#c4a263';ctx.fillRect(x*32,y*32,32,32);}
+          continue;
+        }
+        if(kind==='mud'&&game.generatedEnvironment==='desert'){
+          // Keep the dry sand visible through a broken, gradually darkening margin.
+          for(const [u,v] of [[1,0],[-1,0],[0,1],[0,-1]]){
+            if(!['shallow','water'].includes(game.terrain[(y+v)*50+x+u]))continue;
+            for(let a=-14;a<16;a+=4)for(let b=2;b<=22;b+=4){
+              const noise=hash(x+a,y+b);
+              if(b>12+10*noise)continue;
+              ctx.fillStyle=b<5?'#63543faf':b<10?'#71583778':'#8664414a';
+              ctx.fillRect(x*32+14+u*(16-b)+v*a,y*32+14+v*(16-b)+u*a,4,4);
+            }
+          }
           continue;
         }
         if (kind === 'mud') {

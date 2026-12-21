@@ -11,9 +11,36 @@ process.chdir(fileURLToPath(new URL('..',import.meta.url)));
 const out='art-audit';
 fs.mkdirSync(out,{recursive:true});
 const rows=[];
+add('Review','Creature','Whale articulated study','whale-study','320 x 320 native rig surface','Unapproved style replacement: eleven editable joints, eight views, four clips and native part captures.','src/whale-study-rig.mjs');
+add('Native','Environment','Whale belly and sailing boat','whale-stomach','1586 × 992 source / 960 × 600 layout','Image-generated separate belly and transparent boat plates; native player, mist, currents, lights and interactions remain live.','src/whale-generated-art.mjs');
+add('Review','Creature','Ocean whale','ocean-whale','1135 × 1386 source / 256 × 272 composite','Generated breach sprite, procedural circling shadow and live water spray.','src/ocean-whale-art.mjs');
 add('Native','Interface','Endless king rim crowns','chess-king-beacons','19 × 19',
   'Integer-pixel crowns at tabletop scale; separate blue and red nodes with inward-set bearing arrows.',
   'src/wildbound-chess-beacons.mjs');
+add('Native','Interface','Wizard Chess meadow','chess-raised-meadow','536 × 358',
+  'The raised field and its darker perimeter share the same projected 20 × 14 Endless grass tiles, with flowers rooted in the rotating terrain.',
+  'src/wildbound-chess-meadow.mjs');
+add('Native','Character','Wizard Chess field armies','chess-field-armies','80 × 96',
+  'The pose cache keeps native armor and weapon pixels. Humanoids on the field scale from the foot anchor. Portraits and spectators keep the original size.',
+  'src/wildbound-chess-armies.mjs');
+add('Native','Equipped','Chess bucklers and heraldry','chess-heraldry','13 × 15 bucklers, 17 px tower shields',
+  'Native team crests, skulls, visors and segmented shoulder plates follow the Medieval, Undead and Monster rigs.',
+  'src/wildbound-chess-heraldry.mjs');
+add('Native','Character','Dusk Coven headgear and shield','chess-coven','17 px wide headgear',
+  'Six single-pixel crests and hoods follow the head joint, with the shield centered on the hand.',
+  'src/wildbound-chess-coven.mjs');
+add('Native','Creature','Wild Court panther tiara','chess-panther-tiara','13 × 8',
+  'Team-colored stone set in a narrow gold band with separate profile views anchored to the animated head.',
+  'src/wildbound-chess-court.mjs');
+add('Native','Character','Christmas chess court and elves','chess-christmas','80 × 96',
+  'Winter clothing, gift packs, bell and peppermint crook follow the projected chess rig in eight directions.',
+  'src/wildbound-chess-christmas.mjs');
+add('Native','Character','Snowmen and nutcracker riflemen','chess-christmas-guards','80 × 96',
+  'Native chess poses with jointed twig arms, a top hat and scarf, and a rifle aligned to the firing hand.',
+  'src/wildbound-chess-holiday-guard.mjs');
+add('Native','Creature','Chess reindeer','chess-reindeer','80 × 96',
+  'Eight-facing reindeer with articulated gait, depth-sorted antlers and a moving rider seat.',
+  'src/wildbound-chess-reindeer.mjs');
 function add(status,group,name,id,grid,reason,source){
  rows.push({status,group,name,id,grid,reason,source});
 }

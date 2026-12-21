@@ -36,3 +36,5 @@ body[data-screen="play"] .field-open{left:var(--hud-edge);bottom:var(--hud-edge)
  body[data-screen="play"] #threat-label{display:none!important}
  #game-toast{bottom:68px;width:min(600px,calc(100% - 32px));font-size:12px}
 }
+
+#play:has(.hero-panel.inventory-workbench)>#game-toast{top:8px;bottom:auto}

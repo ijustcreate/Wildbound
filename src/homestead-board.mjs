@@ -1,5 +1,6 @@
 import {awardHomeChest} from './treasure-workshop.mjs';
 import {onCourt} from './maple-court.mjs';
+import {syncCourtCars} from './maple-court-life.mjs';
 import {firstHunt,revealFinalGround} from './final-expedition.mjs';
 import {dismissBoardResult,tickBoardSequence} from './board-sequence.mjs';
 import {wildHomestead,wildHomesteadAt,wildHomesteadBoardTable} from './wild-homestead-layout.mjs';
@@ -189,6 +190,7 @@ export function tickBoardInvitation(g,inputs){
  if(party.every(q=>s.ready.has(q.id))){
   delete t.boardInvitation;
   t.finalGame.neighborhood=false;
+  syncCourtCars(g);
   t.notice='The mist closes around the house.';t.noticeUntil=t.time+3;
   interactHomesteadBoard(g,owner);
  }
@@ -198,6 +200,28 @@ export function tickBoardInvitation(g,inputs){
 function awardBoardVictory(g,p){
  if(g.trainTest.finalGame)p.wildboundWon=true;
  awardHomeChest(g,boardPlayers(g));
+}
+
+function returnToMaple(g,winner){
+ const t=g.trainTest,final=t.finalGame;
+ if(!final)return;
+ // Reset the expedition mist while retaining the neighborhood and its discoveries.
+ Object.assign(final,{neighborhood:true,opened:false,lionDrawn:false,cells:{},last:{}});
+ delete final.boardArrival;
+ syncCourtCars(g);
+ const party=boardPlayers(g);
+ const floors=wildHomestead(t.design).floors;
+ for(const friend of party){
+  if(friend===winner||insideHouse(g,friend))continue;
+  const spot=boardLanding(g,winner,28,at=>
+   floors.some(f=>at.x>=f.x&&at.x<f.x+f.w&&at.y>=f.y&&at.y<f.y+f.h)&&
+   party.every(other=>other===friend||distance(other,at)>=22));
+  friend.vehicleId=null;
+  friend.twilightReality=false;
+  moveBoardTraveler(g,friend,spot||{x:winner.x,y:winner.y});
+ }
+ t.notice=winner.name+' unlocked The Wilds in the lobby. Treasure awaits beside the board.';
+ t.noticeUntil=t.time+6;
 }
 
 export function interactHomesteadBoard(g,p){
@@ -217,6 +241,7 @@ export function interactHomesteadBoard(g,p){
   awardBoardVictory(g,p);
   s.winnerId=p.id;s.event={name:'WILDBOUND!',tip:`${p.name} reached the center.`};s.eventTime=5;
   g.message?.(`${p.name} calls WILDBOUND and wins! Treasure awaits beside the board.`);
+  returnToMaple(g,p);
   g.persist?.();return true;
  }
  if(!s.pawns.some(q=>q.id===p.id))s.pawns.push(...pawns(g).filter(q=>q.id===p.id));
@@ -389,7 +414,8 @@ export function tickHomesteadBoard(g,dt,inputs={}){
    }
    delete s.follow;delete s.burst;s.quests=[];s.roll=null;delete s.finale;
    spellTransition(g,[p.id],{effect:'portkey'});
-   g.message?.('The Wilds are yours. Open your treasure chest beside the board.');g.persist?.();
+   returnToMaple(g,p);
+   g.message?.(t.finalGame?t.notice:'Open your treasure chest beside the board.');g.persist?.();
   }
   return;
  }

@@ -47,7 +47,7 @@ const scenes={
   look:['crop','#454451','#b07550','arena_corner_tracksuit','marlow_hat'],
  },
  brass:{
-  name:'Sol · lamp keeper',title:'Borrowed flame',dx:-34,dy:22,
+  name:'Sol · lamp keeper',title:'Borrowed flame',dx:34,dy:22,
   call:'Watch the last lamp!',
   opening:'My lamp goes out and the helmet shines. We can prove they share a feed. What should I do with the valve?',
   options:['Open it all the way','Close it for one heartbeat'],

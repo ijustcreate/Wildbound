@@ -77,6 +77,19 @@ async function survey(swampOnly){
  try{
   await art.readyReedwatchCast();
   expect(enterWildLands(g,{persistent:true}).ok,'Start a fresh Wilds expedition');
+  if(!swampOnly){
+   const scout=new Game(()=>.5,{deferWorld:true}),a=scout.addPlayer('keyboard','Legacy scout');
+   scout.persist=scout.onSound=()=>{};
+   enterWildLands(scout,{persistent:true});scout.trainTest.preparing=false;
+   a.inventory=[{type:'energy_blade_blue',qty:1}];a.equipment={};
+   const saved=session.restoreSession(JSON.parse(JSON.stringify(session.saveSession(scout))));
+   saved.persist=saved.onSound=()=>{};
+   const hero=saved.players[0],temple=await load('sister-trial');
+   place(hero,13646,2362);quest.tickReedwatch(saved,.5);
+   expect(saved.trainTest.reedwatch.parting===1&&rail.trainPrompt(saved,hero).includes('ENTER NIGHTSISTER'),'A saved blue energy blade opens the shrine without lessons');
+   expect(rail.trainInteraction(saved,hero)&&temple.inTrial(saved,hero),'Enter with the legacy blade in the pack');
+   expect(rail.trainInteraction(saved,hero)&&!temple.inTrial(saved,hero)&&items.count(hero,'energy_blade_blue')===1,'Leave with the legacy blade intact');
+  }
   const t=g.trainTest,d=t.design;t.preparing=false;g.sky.elapsed=118;
   expect(wildLandsTravel(g,'bayou-camp').ok,'Arrive at the existing Reedwatch map destination');
   const walk=(x,y)=>{
@@ -89,7 +102,7 @@ async function survey(swampOnly){
   };
   const route=[[13262,2444],[13411,2444],[13411,2606],[13569,2606],[13569,2464],[13634,2464],[13647,2365]];
   for(const [x,y] of route)walk(x,y);
-  const {marshFloor}=await load('reedwatch-marsh');
+  const {marshFloor}=await load('regions/reedwatch/reedwatch-marsh');
   const basin=layout.REEDWATCH_BASIN;
   const bed=document.createElement('canvas');bed.width=basin.w;bed.height=basin.h;
   const bedPen=bed.getContext('2d');bedPen.translate(-basin.x,-basin.y);
@@ -132,7 +145,7 @@ async function survey(swampOnly){
   swampViews();
   place(p,12976,2448);walk(13059,2440);walk(13137,2449);walk(13170,2449);
   place(p,13270,2251);walk(13240,2343);walk(13223,2407);
-  const {marshBlooms,drawMarshWater}=await load('reedwatch-water');
+  const {marshBlooms,drawMarshWater}=await load('regions/reedwatch/reedwatch-water');
   expect(marshBlooms.every(([x,y])=>['water','shallow'].includes(wildLandsSurface(d,x,y))),'All luminous lilies float on water');
   const pool=document.createElement('canvas'),ripples=document.createElement('canvas');
   pool.width=88;pool.height=52;ripples.width=1056;ripples.height=416;
@@ -179,7 +192,7 @@ async function survey(swampOnly){
   images['26-sisters']=cast.toDataURL();
   shot('27-court',13637,2355,1.13);
   // Unscaled samples of the exact sprites and floor used by the world renderer.
-  const {shrine,altar}=await load('reedwatch-shrine');
+  const {shrine,altar}=await load('regions/reedwatch/reedwatch-shrine');
   const sample=document.createElement('canvas');
   const sampleArt=(name,x,y,w,h,draw)=>{
    sample.width=w;sample.height=h;
@@ -190,7 +203,7 @@ async function survey(swampOnly){
   sampleArt('41-planks',13376,2470,70,97,marshFloor);
   place(p,13417,2538);
   shot('28-mill',13487,2516,1.32);
-  const {mill}=await load('reedwatch-buildings');
+  const {mill}=await load('regions/reedwatch/reedwatch-buildings');
   const wheel=document.createElement('canvas'),spin=document.createElement('canvas');
   wheel.width=74;wheel.height=64;spin.width=592;spin.height=384;
   const w=wheel.getContext('2d'),s=spin.getContext('2d');s.imageSmoothingEnabled=false;

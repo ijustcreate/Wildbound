@@ -2,7 +2,7 @@ import {fixedRoomCamera} from './room-windows.mjs';
 
 export const STORAGE_VIEW={x:15,y:25,width:290,height:197};
 export const STORAGE_CHROME=68;
-export const privateStorageRoom=(game,p)=>{const d=game.portals?.find(d=>d.id===p.room);return !!(d&&!d.oldWell&&!d.temple);};
+export const privateStorageRoom=(game,p)=>{const d=game.portals?.find(d=>d.id===p.room);return !!(d&&!d.oldWell&&!d.temple&&!d.whale);};
 export function storageRoomRepresentative(game,p){
  return !privateStorageRoom(game,p)||game.players.find(q=>q.room===p.room&&!q.ui)?.id===p.id;
 }

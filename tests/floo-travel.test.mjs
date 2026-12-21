@@ -1,3 +1,6 @@
+import {flooHearths} from '../src/floo-travel.mjs';
+import {discoverFloo} from '../src/floo-knowledge.mjs';
+const teachExisting=p=>{for(const h of flooHearths(null,ALLEY_SHOP_HEARTH))if(h.id!=='whale-boat')discoverFloo(null,p,h.id);};
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Game} from '../src/core.mjs';
@@ -24,6 +27,7 @@ const select=(g,p,id)=>{
 function freshLobby(count=2){
  const g=new Game(()=>.42,{deferWorld:true});
  const players=Array.from({length:count},(_,i)=>g.addPlayer(i?'pad:'+i:'keyboard','Explorer '+(i+1)));
+ players.forEach(teachExisting);
  return {g,players};
 }
 
@@ -76,7 +80,7 @@ function setup(persistent){
  g.phase='play';g.openingBoard=false;
  const saves=[];
  g.persist=()=>{if(g.trainTest)saves.push(snapshotWildLands(g.trainTest));};
- original.coins=100;
+ original.coins=100;teachExisting(original);
  assert.ok(enterWildLands(g,{persistent}).ok);
  g.trainTest.preparing=false;
  return {g,p:g.players[0],original,saves};

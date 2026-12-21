@@ -62,9 +62,12 @@ app.whenReady().then(async () => {
     }
     if(process.argv.includes('--cast-check')){
       const idle=process.argv.includes('--idle-check');
-      const report=await run(`(${checkCast.toString()})(${idle})`);
+      const poses=process.argv.includes('--pose-check');
+      const report=await run(`(${checkCast.toString()})(${idle},${poses})`);
+      if(idle&&process.argv.includes('--check-reuse')&&report.surfaces!==64)
+        throw Error('Expected the 160-frame idle pass to reuse 64 canvases, observed '+report.surfaces);
       const png=Buffer.from(report.png,'base64');
-      const file=path.join(out,(idle?'idle-':'cast-')+(gameRoot===root?'new':JSON.parse(fs.readFileSync(path.join(gameRoot,'package.json'))).version)+'.png');
+      const file=path.join(out,(poses?'poses-':idle?'idle-':'cast-')+(gameRoot===root?'new':JSON.parse(fs.readFileSync(path.join(gameRoot,'package.json'))).version)+'.png');
       fs.writeFileSync(file,png);
       console.log(file,report.ms,report.copies,report.pixels,report.gpuDraws,report.surfaces,errors);
       w.destroy();app.exit(errors.length?1:0);return;
@@ -132,6 +135,7 @@ app.whenReady().then(async () => {
 });
 
 async function checkWavePixels() {
+  const { beats } = await import('./src/pixel-beats.mjs');
   const { fillStrips, washColors, oceanWashPaths } =
     await import("./src/ocean-wash.mjs");
   const worker = new Worker(
@@ -163,14 +167,14 @@ async function checkWavePixels() {
     actual = make();
   ref.translate(-left, -top);
   try {
-    for (let frame = 0; frame < 12; frame++) {
+    for (let frame = 0; frame < beats.water; frame++) {
       const bitmap = await new Promise((resolve, reject) => {
         worker.onmessage = (e) => resolve(e.data.bitmap);
         worker.onerror = (e) => reject(Error(e.message));
         worker.postMessage({ frame, geometry: frame === 0 ? geometry : null });
       });
       ref.clearRect(left, top, width, height);
-      fillStrips(ref, oceanWashPaths(points, frame / 12), washColors);
+      fillStrips(ref, oceanWashPaths(points, frame / beats.water), washColors);
       actual.clearRect(0, 0, width, height);
       actual.drawImage(bitmap, 0, 0);
       bitmap.close();
@@ -179,13 +183,13 @@ async function checkWavePixels() {
       if (!expected.some(Boolean) || expected.some((v, i) => v !== observed[i]))
         throw Error("Wave pixel mismatch at frame " + frame);
     }
-    return "12 matching frames";
+    return beats.water + " matching frames";
   } finally {
     worker.terminate();
   }
 }
 
-async function checkCast(idle){
+async function checkCast(idle,poses){
   const {Animator}=await import('./src/animation.mjs');
   const animator=idle?new Animator({}):null,seen=new Set();
   const {drawReedwatchActor}=await import('./src/reedwatch-art.mjs');
@@ -194,7 +198,7 @@ async function checkCast(idle){
   const {DEFAULT_APPEARANCE}=await import('./src/appearance.mjs');
   const {setOutlineWidth}=await import('./src/explorer-outline.mjs');
   const canvas=document.createElement('canvas'),c=canvas.getContext('2d');
-  canvas.width=256*(REEDWATCH_CAST.length+1);canvas.height=256*16;
+  canvas.width=256*(REEDWATCH_CAST.length+(poses?3:1));canvas.height=256*16;
   // Count requested source areas, not assumed VRAM traffic. Only instrument
   // this disposable comparison window, never timed gameplay.
   const proto=CanvasRenderingContext2D.prototype,copy=proto.drawImage;
@@ -211,13 +215,18 @@ async function checkCast(idle){
   const start=performance.now();
   for(let i=0;i<16;i++){
     setOutlineWidth([2,1,1.5,0][i>>2]);
-    for(let j=0;j<=REEDWATCH_CAST.length;j++){
+    for(let j=0;j<=REEDWATCH_CAST.length+(poses?2:0);j++){
       c.save();c.translate(j*256+128,i*256+165);c.scale(3,3);
       // A constantly turning resident bypasses the idle cache.
       const angle=(idle?j:i)*Math.PI/4;
       const actor={...REEDWATCH_CAST[j],x:0,y:0,faceX:Math.sin(angle),faceY:Math.cos(angle)};
       if(j===REEDWATCH_CAST.length)drawPlayer(c,{...actor,stockExplorerPreview:true,hp:10,moving:true,animationAction:'walk',appearance:DEFAULT_APPEARANCE,equipment:i%2?{cape:'cape',hand2:'starter_shield'}:{}},i*.127);
-      else drawReedwatchActor(c,actor,i*.127,actor,animator);
+      else if(j>REEDWATCH_CAST.length){
+        const seated=j===REEDWATCH_CAST.length+1;
+        drawPlayer(c,{...actor,stockExplorerPreview:true,hp:10,moving:!seated,
+          animationAction:seated?'train_sit':'run',trainRide:seated?{seat:1}:undefined,
+          appearance:DEFAULT_APPEARANCE,equipment:i%2?{hand2:'starter_shield'}:{}},i*.127);
+      }else drawReedwatchActor(c,actor,i*.127,actor,animator);
       if(animator)for(const surface of animator.playerFrames.values())seen.add(surface);
       c.restore();
     }

@@ -4,7 +4,7 @@ export {tickVentress} from './sister-combat.mjs';
 import {REEDWATCH_GEAR,REEDWATCH_OUTFITS} from './reedwatch-gear.mjs';
 import {REEDWATCH_CAST,REEDWATCH_CAMP,REEDWATCH_TROOPER,REEDWATCH_WARDS,inReedwatch,reedwatchActive,reedwatchArenaAt} from './reedwatch-layout.mjs';
 
-import {dressed,altarDoor,progress,nextLesson,lessonStep,stepMessage,performStep} from './reedwatch-lessons.mjs';
+import {dressed,canEnterTemple,altarDoor,progress,nextLesson,lessonStep,stepMessage,performStep} from './reedwatch-lessons.mjs';
 import {travelTrial,trialDialogue,trialAction,inTrial} from './sister-trial.mjs';
 const quest=g=>g.trainTest.reedwatch??={wards:0};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -44,7 +44,7 @@ function target(g,p){
  const q=t.reedwatch;
  const step=lessonStep(p);
  if(step&&distance(p,step)<26)return {step};
- if(dressed(p)&&p.npcQuests?.reedwatch?.opened&&distance(p,altarDoor)<21)return {door:true};
+ if(distance(p,altarDoor)<21&&canEnterTemple(p))return {door:true};
  const ward=q?.started&&q.wards<3?REEDWATCH_WARDS[q.wards]:null;
  if(ward&&distance(p,ward)<30)return {ward:true};
  // Let the native chest interaction win at the counter, within Talia's talk radius.
@@ -216,10 +216,13 @@ function guard(g,id,anchor,hp,damage){
 }
 
 export function tickReedwatch(g,dt=.05){
- const t=g.trainTest,q=t?.reedwatch;
- if(!q||!reedwatchActive(t))return;
+ const t=g.trainTest;
+ if(!t||!reedwatchActive(t))return;
+ const open=g.players.some(p=>availableOnFoot(p)&&distance(p,altarDoor)<120&&canEnterTemple(p));
+ if(!open&&!t.reedwatch)return;
+ const q=quest(g);
  for(const p of g.players)if(p.moving&&p.npcQuests?.reedwatch?.listenAt!=null)delete progress(p).listenAt;
- const open=g.players.some(p=>availableOnFoot(p)&&dressed(p)&&distance(p,altarDoor)<120);
+
  q.parting=Math.max(0,Math.min(1,(q.parting||0)+(open?1:-1)*dt*2.5));
  const participants=g.players.filter(p=>availableOnFoot(p)&&reedwatchArenaAt(p.x,p.y,16));
  if(q.wards>=3&&!q.defeated&&q.sparring){

@@ -47,7 +47,9 @@ export function drawCourtCreek(c,bounds,g,mini){
  if(mini){c.fillStyle='#577f78';c.fill(wet);}
  else{
   drawWildWater(c,g,{left,top,width:right-left,height:bottom-top},{wet,inland:wet,freshShallows,freshBanks,coastalBanks:[]})?.();
+  c.save();c.clip(wet);
   drawMinnows(c,bounds,g.time||0);
+  c.restore();
   for(const p of props)drawForestAsset(c,p,g.time,g);
  }
  paintWildFootbridge(c,{x:X(x),y:Y(y)+10,w:w*unit,h:h*unit});

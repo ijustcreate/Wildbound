@@ -164,8 +164,9 @@ test('Wilds uses the main house appliances, bed, chests, garage car, and checkpo
  Object.assign(player,{x:car.x,y:car.y});
  assert.ok(trainInteraction(game,player));assert.equal(player.vehicleId,car.id);
  const before=car.y;
- for(let i=0;i<12;i++)step({y:1});
- assert.ok(car.y>before+8,'the existing car physics roll out of the garage');
+ // Allow one second for the sedan to reverse from rest.
+ for(let i=0;i<20;i++)step({y:1});
+ assert.ok(car.speed<0 && car.y>before+8,'the sedan reverses out of the garage');
  assert.equal(player.y,car.y);
  const restored=restoreWildLands(JSON.parse(JSON.stringify(snapshotWildLands(game.trainTest))));
  const saved=wildHomestead(restored.design);

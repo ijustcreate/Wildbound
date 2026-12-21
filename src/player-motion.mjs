@@ -1,7 +1,7 @@
+import {mapleTailoring} from './maple-tailoring.mjs';
 import {shieldFacing} from './shield-art.mjs';
 import {stockCoffin} from './stock-coffin.mjs';
 import {equippedSword} from './sword-art.mjs';
-import {drawOutlinedExplorer} from './explorer-outline.mjs';
 import {fittedEquipment} from './explorer-equipment.mjs';
 import {headLayer,clearSleeves} from './explorer-headwear.mjs';import {scarfLayer,hasRobePanels} from './explorer-kit-art.mjs';
 import {sleepLayers,sleepHead} from './explorer-sleep.mjs';
@@ -82,7 +82,7 @@ import {drawGhostRobe,drawGhostMist,drawGhostClaws,drawGhostGloves,drawGhostEyes
 import {widenBansheeCape} from './banshee-gear-art.mjs';
 import {keeperGearDetails,keeperHeadgear,keeperStaff,keeperBlade,keeperBand} from './keeper-gear-art.mjs';
 import {pumpkinHeadgear} from './pumpkin-art.mjs';
-import {albumClothes,albumHead,albumProp,albumTail,albumMantle,mantles} from './album-gear-art.mjs';
+import {drawGuardianRaven,albumClothes,albumHead,albumProp,albumTail,albumMantle,mantles} from './album-gear-art.mjs';
 import {SUCCUBUS_JOINTS,attachmentPose,drawHumanoidWing,drawHumanoidTail} from './succubus-attachments.mjs';
 import { wearableDetails, directionalHelmet } from "./wearable-art.mjs";
 import { drawHumanHead, skinPalette } from './human-head.mjs';
@@ -96,7 +96,7 @@ import { drawTrialMeleeBlade, drawTrialBoomerang } from './hand-gear-melee-art.m
 import { drawRefinedBow, drawRefinedRifle, drawRefinedStaff, drawRefinedWand } from './hand-gear-ranged-art.mjs';
 import {paintDarkLordWand} from './dark-lord-wand-art.mjs';
 import {drawRedwoodStaff} from './redwood-items.mjs';
-import { paintLayers, capturingLayers } from "./render-order.mjs";
+import { paintLayers } from "./render-order.mjs";
 import { HUMANOID_PIXEL } from './pixel-shapes.mjs';
 import { jointAngle, validAngles } from "./joint-angles.mjs";
 import { ITEMS, count, itemKind, stat } from "./items.mjs";
@@ -1408,11 +1408,9 @@ export function drawPlayer(
       }
     }
     c.scale(model.gameplayScale,model.gameplayScale);
-    if(fit?.tailored&&!previous[3]&&!c.__partPass&&!actor._collectItemBody&&!capturingLayers(model)&&
-       typeof document!=='undefined'&&c.canvas&&c.getTransform&&c.drawImage){
-      return drawOutlinedExplorer(c,pen=>paintPlayer(pen,actor,time,model,suppliedPose,restModel),
-        !!(actor.equipment?.hand1||actor.equipment?.hand2||actor.equipment?.head||actor.reviewFall));
-    }
+    // Paint the authored edges directly into the pose, including fitted gear.
+    // Even a zero-width postprocess used to copy every layer to a separate canvas.
+    if(fit?.tailored)c.imageSmoothingEnabled=false;
     return paintPlayer(c,actor,time,model,suppliedPose,restModel);
   }finally{
     [c.__kit,c.__pants,c.__boots,c.__motion,c.__gloves,c.__shoulders]=previous;
@@ -1436,6 +1434,13 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
   const p = Object.fromEntries(
     Object.entries(positions).map(([n, v]) => [n, project(v, /^(head|eye|ear|nose|mouth)/.test(n)?projectedHeadFacing:visualDirection??d)]),
   );
+  // Hold Atiesh outside the cloak. Move the elbow and grip together so
+  // the sleeve stays connected and the bird shares the same hand anchor.
+  if(actor.equipment?.hand1==='album_medivh_relic'&&d===0){
+    p.elbowR.x=p.chest.x+9;
+    p.handR.x=p.chest.x+15;
+    p.handR.y=p.chest.y+2;
+  }
   // The head turns faster than the body. Rotate features about the skull
   // instead of swinging the entire skull around the actor's foot origin.
   if(model.gameplayScale&&projectedHeadFacing!==(visualDirection??d)){
@@ -1636,7 +1641,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     if(actor.previewHat&&!actor.previewHat.endsWith('_circlet')){
       c.save();
       c.beginPath();
-      const hood=actor.previewHat.endsWith('_hood'),brim=actor.previewHat==='robin_hat';
+      const hood=actor.previewHat.endsWith('_hood'),brim=['robin_hat','marlow_hat','maple_straw_hat','maple_bowler_hat'].includes(actor.previewHat);
       // The lower edge retains the selected locks and ties. Tuck volume
       // under the rim without substituting the short crop hairstyle.
       // Extend bangs underneath the entire arched opening. The outer
@@ -2622,6 +2627,10 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
       'Robe skirt',['pelvis','hipL','hipR','footL','footR']);
     queue.at(-1).attachmentOrder={anchors:['Leg L','Leg R','Body and pelvis'],behind:false};
   }
+  if(gear.hand1==='album_medivh_relic'){
+    const flying=actor.guardianFlight?.amount>.7;
+    add(flying?p.chest.depth-20:p.handR.depth+1,()=>drawGuardianRaven(c,p,d,actor,time),'Guardian raven',['handR']);
+  }
   if(albumKit){
     if(mantles.has(albumKit)){
       add(p.chest.depth+(back?2:-12),()=>albumMantle(c,p,d,albumKit,time),'Album mantle',['chest','pelvis']);
@@ -3076,6 +3085,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     },'Exposed forearm',['elbow'+side,'hand'+side]);
     add(foot.depth+.4,()=>{pixel(foot.x-2,foot.y-1,4,2,'#b4a787');for(let n=0;n<3;n++)pixel(foot.x-2+n*2,foot.y+1,1,2,'#e1d6af');},'Exposed foot',['foot'+side]);
   }
+  if(actor.mapleTailoring)add(p.chest.depth+.38,()=>mapleTailoring(c,p,d,actor.mapleTailoring),'Western tailoring',['chest','pelvis']);
   if(actor.appearance?.trainConductor||actor.appearance?.trainTicketSeller)add(p.chest.depth+.35,()=>drawConductorDetails(c,p,d),'Conductor uniform',['chest','neck']);
   if(ITEMS[gear.back]?.scarf){const colors=ITEMS[gear.back].scarf;add(p.chest.depth+(back?.6:-.6),()=>drawScarfTails(c,positions,d,actor.scarfMotion,colors,project),'Scarf tails',['chest','pelvis']);queue.at(-1).attachmentOrder={anchors:['Body and pelvis'],behind:!back};add(p.chest.depth+.3,()=>drawStudentScarf(c,p,d,colors,true),'Scarf collar',['chest','neck']);queue.at(-1).attachmentOrder={anchors:['Body and pelvis'],behind:false};}
   if(actor.broomMount){add(p.pelvis.depth-.2,()=>drawBroom(c,p,d,actor.broomMount.item?.type),'Flying broom',['pelvis']);const art=(actor.itemArtItems?.[actor.broomMount.item?.type]||ITEMS[actor.broomMount.item?.type]||ITEMS.flying_broom)?.wornArt?.[d]?.['Flying broom'];if(art?.itemOnly)queue.at(-1).sprite=art;queue.at(-1).attachmentOrder={anchors:['Body and pelvis'],behind:true};}

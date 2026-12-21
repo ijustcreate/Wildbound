@@ -247,9 +247,21 @@ export function drawScoobyCaseScene(renderer,g,w,h,bounds,party,actors,promptFor
  renderer.drawWorldLoot(g,w,h);renderer.drawCombatGround(g,w,h);
  const people=[...party,...actors,...renderedEnemyActors(g)].filter(a=>!a.room&&!a.controlledBy);
  const companions=expeditionCompanionSubjects(g);
- const subjects=[...(room.annex?[]:[{exit:true,depth:room.exit.y}]),...museumSites(room,state).filter(site=>!site.staff).map(site=>({site,depth:site.y-6})),...people.map(actor=>({actor,depth:actor.y})),
+ const shedOpen=room.id==='scooby-case-2'&&party.some(a=>Math.abs(a.x-26136)<32&&a.y>=11058&&a.y<11106);
+ if(shedOpen){
+  c.save();c.translate(room.origin.x+136,room.origin.y+274);
+  box(c,-36,-39,72,59,'#352929');box(c,-32,-35,64,53,'#86614a');
+  for(let i=0;i<5;i++)box(c,-31,-12+i*6,62,1,'#644636');
+  box(c,-30,-33,60,18,'#53372f');box(c,-30,-18,60,3,'#c49361');
+  for(let i=0;i<3;i++){
+   box(c,-24+i*12,-32,8,14,'#395462');box(c,-23+i*12,-32,3,12,'#77a7a4');box(c,-22+i*12,-35,4,4,'#d3ab69');
+  }
+  box(c,16,-30,11,12,'#be583b');box(c,18,-28,7,8,'#513830');
+  c.restore();
+ }
+ const subjects=[...(room.annex?[]:[{exit:true,depth:room.exit.y}]),...museumSites(room,state).filter(site=>!site.staff&&!(shedOpen&&site.letter==='A')).map(site=>({site,depth:site.y-6})),...people.map(actor=>({actor,depth:actor.y})),
   ...(state?.stage==='reveal'?[{caught:true,depth:room.trap.y}]:[]),
-  ...room.props.map(prop=>({prop,depth:room.origin.y+prop.y})),...companions].sort((a,b)=>a.depth-b.depth);
+  ...room.props.filter(prop=>!shedOpen||prop.kind!=='harbor-shed').map(prop=>({prop,depth:room.origin.y+prop.y})),...companions].sort((a,b)=>a.depth-b.depth);
  for(const s of subjects){
   if(s.depth<bounds.top-160||s.depth>bounds.bottom+100)continue;
   if(s.caught){drawCatch(c,renderer.animator,room,g.time,caseCatchProgress(g,state));continue;}

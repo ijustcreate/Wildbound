@@ -262,6 +262,8 @@ export function prepareRailwayView(t,bounds,players=[],viewId='shared'){
  const area={left:Math.max(0,bounds.left-margin+Math.min(0,lookX)),right:Math.min(t.design.width,bounds.right+margin+Math.max(0,lookX)),top:Math.max(top,bounds.top-margin+Math.min(0,lookY)),bottom:Math.min(t.design.height,bounds.bottom+margin+Math.max(0,lookY))};
  s.prepareNearPoses=far&&(t.viewZoom||1)>.2&&widthRate< -30;
  const wanted=plan.wanted=new Set();
+ const tileRanks=plan.tileRanks=new Map();
+ const rank=(key,priority)=>tileRanks.set(key,Math.max(priority,tileRanks.get(key)||0));
  const inView=(x,y,size)=>x<bounds.right&&x+size>bounds.left&&y<bounds.bottom&&y+size>bounds.top;
  const includes=(x,y,size,px,py)=>px>=x&&py>=y&&px<x+size&&py<y+size;
  function floor(size,isFar,forecast,priority,visiblePriority=priority){
@@ -270,8 +272,14 @@ export function prepareRailwayView(t,bounds,players=[],viewId='shared'){
     const x=col*size,y=row*size,visible=inView(x,y,size);
     const focus=visible&&visiblePriority>priority&&
       (includes(x,y,size,cx,cy)||players.some(p=>includes(x,y,size,p.x,p.y)));
-    const tilePriority=visible&&visiblePriority>priority?(focus?visiblePriority:visiblePriority-10):priority;
+    // A floor also supplies four grass meshes. Prefer the next strip in
+    // the direction of travel over speculative grass and distant regions.
+    const approaching=!visible&&!isFar&&visiblePriority>priority&&
+      x<bounds.right+Math.max(0,vx*1.5)&&x+size>bounds.left+Math.min(0,vx*1.5)&&
+      y<bounds.bottom+Math.max(0,vy*1.5)&&y+size>bounds.top+Math.min(0,vy*1.5);
+    const tilePriority=visible&&visiblePriority>priority?(focus?visiblePriority:visiblePriority-10):approaching?168:priority;
     const key=`floor:${room||'surface'}:${size}:${col}:${row}`;
+    rank(key,tilePriority);
     wanted.add(key);
     if(visible)plan.pinned.add(key);
     s.request('floor',key,{x,y,span:size,far:isFar,seed:t.grassSeed||42,room,prefetch:true},tilePriority);
@@ -279,7 +287,9 @@ export function prepareRailwayView(t,bounds,players=[],viewId='shared'){
      const waterKey=`water:surface:${x}:${y}`;
      wanted.add(waterKey);
      if(visible)plan.pinned.add(waterKey);
-     s.request('water',waterKey,{x,y,room:null,prefetch:true},visible&&visiblePriority>priority?175:95);
+     const waterPriority=visible&&visiblePriority>priority?175:95;
+     rank(waterKey,waterPriority);
+     s.request('water',waterKey,{x,y,room:null,prefetch:true},waterPriority);
     }
    }
   }
@@ -323,7 +333,21 @@ export function prepareRailwayView(t,bounds,players=[],viewId='shared'){
    for(const key of view.pinned)s.pinned.add(key);
    for(const key of view.wanted)allWanted.add(key);
   }
-  for(const [key,job] of s.queue)if(job.args.prefetch&&!allWanted.has(key))s.queue.delete(key);
+  for(const [key,job] of s.queue){
+   // Recompute across cameras. A former visible request otherwise keeps
+   // its peak priority forever while forecasts keep refreshing its age.
+   if(job.kind==='floor'||job.kind==='water'){
+    let priority=0;
+    for(const view of s.views.values())priority=Math.max(priority,view.tileRanks?.get(key)||0);
+    if(priority){
+     job.priority=priority;
+     job.args.prefetch=!s.pinned.has(key);
+    }else if(s.baseline.has(key)){
+     job.priority=40;
+     job.args.prefetch=false;
+    }else if(!allWanted.has(key))s.queue.delete(key);
+   }else if(job.args.prefetch&&!allWanted.has(key))s.queue.delete(key);
+  }
   trimReadyAssets(s);
  }finally{
   s.planning=false;s.pump();

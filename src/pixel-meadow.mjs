@@ -28,9 +28,12 @@ export function meadowTerrain(g,x,y){
  const p=boundlessRegionPlan(g,Math.floor(tx/50),Math.floor(ty/50));
  return p.terrain[((ty%50+50)%50)*50+(tx%50+50)%50];
 }
-export function meadowAllowed(g,x,y,margin=0,bayouBlades=false,cultivated=false){
+export function meadowAllowed(g,x,y,margin=0,bayouBlades=false,cultivated=false,sites=WILD_LANDS_SITES){
  if(g.trainTest){
-  const t=g.trainTest,d=t.design,biome=d.wildLands&&wildLandsGround(d,x,y),bayou=bayouBlades&&biome==='swamp';
+  const t=g.trainTest,d=t.design;
+  if(d.wildLands&&d.activeRoom)return false;
+  if(t.meadowRailField&&margin<=32&&!(railwayMeadowDistance(t.meadowRailField,x,y)>d.gauge/2+26+margin))return false;
+  const biome=d.wildLands&&wildLandsGround(d,x,y),bayou=bayouBlades&&biome==='swamp';
   if(d.wildLands&&!d.activeRoom&&outlyingPierAt(x,y,margin+6))return false;
   const campus=d.wildLands&&!d.activeRoom&&y<0&&castleIslandShoreRegion(x,y);
   if(campus&&Math.abs(x-3888)<160&&Math.abs(y+3026)<160&&
@@ -58,9 +61,9 @@ export function meadowAllowed(g,x,y,margin=0,bayouBlades=false,cultivated=false)
   // and joke shop. Let the meadow follow the snow in that gap alone.
   const verge=x>8000&&x<8350&&y<3960&&y>=3906-margin&&
    y<3906-margin+Math.min(1,(x-8000)/65,(8350-x)/65)*(39+9*Math.sin(x*.08)+5*Math.sin(x*.17));
-  if(d.wildLands&&(d.activeRoom||!cultivated&&bareCropBedAt(x,y)||!meadow||
+  if(d.wildLands&&(!meadow||!cultivated&&bareCropBedAt(x,y)||
    (!verge&&inWildLandmark(d,x,y,margin+12))||(y<0?wildLandsPathAt(x,y):wildTrailCover(x,y)>.35)||stationVegetationBlocked(d,x,y,margin+6)||
-   WILD_LANDS_SITES.some(s=>!s.room&&(s===MOONVEIL_CIRCLE?Math.hypot(s.x-x,s.y-y)<142:
+   sites.some(s=>!s.room&&(s===MOONVEIL_CIRCLE?Math.hypot(s.x-x,s.y-y)<142:
     s.item&&Math.abs(s.x-x)<(s.kind==='boardwalk'?220:12)+margin&&Math.abs(s.y-y)<(s.kind==='boardwalk'?160:9)+margin))))return false;
   if(bayou){
    // Leave shallow water and the crowded waterline to the wetland plants.
@@ -70,7 +73,7 @@ export function meadowAllowed(g,x,y,margin=0,bayouBlades=false,cultivated=false)
   }else if(meadowTerrain(g,x,y)!=='grass')return false;
   const s=d.station;
   if(s&&(Math.abs(x-s.x)<s.w/2+44+margin&&Math.abs(y-s.y)<s.h/2+100+margin||Math.abs(x-s.platformX)<s.platformLength/2+20+margin&&Math.abs(y-s.platformY)<s.platformWidth/2+30+margin))return false;
-  if(t.meadowRailField&&margin<=32)return railwayMeadowDistance(t.meadowRailField,x,y)>d.gauge/2+26+margin;
+  if(t.meadowRailField&&margin<=32)return true;
   t.meadowMask??=new Map();const key=Math.floor(x/16)+':'+Math.floor(y/16);let distance=t.meadowMask.get(key);
   if(distance===undefined){
    distance=Math.min(...[t.route,...(t.otherRoutes||[])].map(r=>nearestTrainTrack(r,Math.floor(x/16)*16+8,Math.floor(y/16)*16+8).distance));
@@ -120,7 +123,16 @@ export function paintPixelMeadow(g,x,y,allowed=meadowAllowed){
  // Cache the apron once; edge feathering must not multiply terrain queries
  // for every pixel of a streamed meadow chunk.
  const mask=(allowed!==meadowAllowed||g.trainTest?.design.wildLands)?new Uint8Array(70*70):null;
- if(mask)for(let row=0;row<70;row++)for(let col=0;col<70;col++)mask[row*70+col]=allowed(g,x+(col-3)*4+2,y+(row-3)*4+2)?1:0;
+ if(mask){
+  // The mask extends ten units beyond each side. Boardwalks have the
+  // largest exclusion rectangle. Retain exact checks for nearby sites.
+  const sites=allowed===meadowAllowed?WILD_LANDS_SITES.filter(s=>!s.room&&
+   Math.abs(s.x-x-128)<=138+220&&Math.abs(s.y-y-128)<=138+160):null;
+  for(let row=0;row<70;row++)for(let col=0;col<70;col++){
+   const wx=x+(col-3)*4+2,wy=y+(row-3)*4+2;
+   mask[row*70+col]=(sites?meadowAllowed(g,wx,wy,0,false,false,sites):allowed(g,wx,wy))?1:0;
+  }
+ }
  for(let dy=0;dy<256;dy+=4)for(let dx=0;dx<256;dx+=4){
   const wx=x+dx,wy=y+dy;
   const indexInMask=(dy/4+3)*70+dx/4+3;

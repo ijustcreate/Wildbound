@@ -68,6 +68,12 @@ export function drawHogwartsGreenhouseGround(c,map,time){
  if(!image){image=document.createElement('canvas');image.width=map.width;image.height=map.height;
   paintRoom(image.getContext('2d'),map);layers.set(map,image);}
  c.imageSmoothingEnabled=false;c.drawImage(image,0,0);
+ if(map.species==='water'){
+  const x=map.width/2;
+  rect(c,x-5,90,10,147,'#39484a');rect(c,x-3,91,6,145,'#233034');
+  for(let y=92;y<236;y+=4){rect(c,x-4,y,8,2,'#747d75');rect(c,x-4,y,5,1,'#959e91');}
+  for(let y=91;y<235;y+=36)rect(c,x-5,y,10,2,'#484f4b');
+ }
  for(let i=0;i<18;i++){
   const x=43+hash(i,8)*(map.width-94)+3*Math.sin(time*.31+i),y=59+hash(8,i)*154-3*Math.sin(time*.48+i);
   const flicker=Math.sin(i*.67+time*1.1);
@@ -132,14 +138,27 @@ function paintBed(c,b,map,time,index){
  rect(c,left,top,b.w,b.d-2,'#4e4234');rect(c,left+2,top+2,b.w-4,b.d-8,'#8c6d4b');
  rect(c,left+3,top+3,b.w-6,2,'#b68e5d');rect(c,left+1,b.y-7,b.w-2,4,'#60533c');
  for(let x=left+7;x<left+b.w-4;x+=14)rect(c,x,b.y-7,2,2,'#c3a77a');
+ if(map.species==='herb'&&index===4){
+  rect(c,left+7,top+5,36,11,'#c49d68');rect(c,left+8,top+6,34,1,'#efd59d');
+  for(let i=0;i<3;i++){
+   const x=left+13+i*6;
+   rect(c,x,top+8,1,6,'#577445');rect(c,x-3,top+7,4,2,'#44693f');rect(c,x+1,top+9,3,2,'#87a552');
+  }
+  rect(c,left+36,top+7,2,6,'#dce1cb');rect(c,left+36,top+12,2,4,'#543728');
+  pot(c,left+55,top+15,'#a57b56');rect(c,left+51,top+7,9,2,'#342f24');
+  return;
+ }
  if(map.species==='seed'){
   for(let tray=0;tray<3;tray++){
    const px=left+8+tray*(b.w-21)/3,py=top+6;
    rect(c,px-2,py-1,18,10,'#5a5038');rect(c,px-1,py,16,1,'#b98e5c');
    for(let cell=0;cell<6;cell++){
     const x=px+cell%3*5,y=py+1+Math.floor(cell/3)*4;
-    rect(c,x,y,4,3,'#342f24');rect(c,x+1,y-1,2,2,p.leaf);
-    if((tray+cell+index)%3===0)rect(c,x+2,y-2,1,1,p.light);
+    rect(c,x,y,4,3,'#342f24');const stage=(index*7+cell*3+tray)%5;
+    if(!stage){rect(c,x+2,y+1,1,1,'#b99967');continue;}
+    rect(c,x+1,y-stage+2,1,stage,p.leaf);
+    rect(c,x+(stage%2?0:2),y-stage+1,2,1,p.light);
+    if(stage>2)rect(c,x-1,y-1,2,1,'#659b48');
    }
   }
   return;
@@ -147,7 +166,10 @@ function paintBed(c,b,map,time,index){
  if(map.species==='water'){
   rect(c,left+5,top+4,b.w-10,b.d-12,'#385866');rect(c,left+6,top+5,b.w-12,b.d-15,'#54938e');
   for(let i=0;i<4;i++){const x=left+13+i*18,y=top+7+(i%2)*3;
+   rect(c,x-3,y+3,9,1,'#335a56');rect(c,x-5,y+4,4,1,'#91c7ac');
+   rect(c,x,y,1,5,'#436c43');
    poly(c,[[x-5,y],[x-1,y-3],[x+5,y-2],[x+3,y],[x+5,y+2],[x-2,y+3]],'#86ab73');
+   rect(c,x-3,y-2,4,1,'#bdce83');rect(c,x+1,y,3,1,'#50764c');
    rect(c,x-2+Math.round(Math.sin(time+i)*2),y-4,3,2,'#dbbdce');}
   return;
  }

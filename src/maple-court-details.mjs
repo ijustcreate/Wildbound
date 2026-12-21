@@ -64,6 +64,10 @@ export function neighborhoodLights(c,bounds,g,dark){
  }
  glow(X(29),Y(304)-37,99,.65);
  for(const b of courtStructures(g.trainTest.finalGame).cottages){
+  if(g.trainTest.finalGame.western){
+   glow(b.entry.x,b.entry.y-32,88,.53);
+   continue;
+  }
   if(!g.players.some(p=>inCottage(b,p)||doorNear(b,p)))continue;
   for(const f of b.furniture)if(!f.destroyed&&(f.lamp||f.television))
    glow(f.x+f.w/2,f.y+f.h/2-23,f.lamp?64:91,f.lamp?.52:.28);

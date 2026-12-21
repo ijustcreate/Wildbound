@@ -1,3 +1,5 @@
+import {pioneers} from './maple-heritage.mjs';
+import {give} from './items.mjs';
 import {courtSpeech} from './maple-visits.mjs';
 import {tickBellwood} from './maple-bellwood.mjs';
 import {sharedGoal} from './maple-yard-play.mjs';
@@ -123,7 +125,8 @@ function snapshot(g,t){
  registerYardGuests(g,actors);
  frames.set(g,frame);return frame;
 }
-export function residents(g){
+export function residents(g,west=g.trainTest?.finalGame?.western){
+ if(west)return pioneers(g,neighbors);
  const t=(g.sky?.elapsed||0)%DAY_LENGTH;
  const frame=frames.get(g);
  return (!frame||Math.abs(frame.t-t)>1&&frame.t-t<DAY_LENGTH-1?snapshot(g,t):frame).actors;
@@ -228,11 +231,16 @@ export function visitNeighbor(g,p,target){
  const free=target.service==='lemonade',day=Math.floor(g.sky.elapsed/DAY_LENGTH);
  if(!standOpen(g))return say('Early Bird Bakery opens after sunrise and closes before dusk.');
  if(free&&p.mapleLemonDay===day)return say('Tess Reed — One free cup a day. Come back tomorrow!');
- if(!free&&!(p.coins>=1))return say('Inez Moss — A warm roll costs one coin.');
- if(p.hp>=p.maxHp)return say(free?'Sol Reed — Fresh mint! Come back when you need a boost.':'Inez Moss — Save that coin until you need a snack.');
- if(free)p.mapleLemonDay=day;
- else p.coins--;
- const amount=Math.min(p.maxHp-p.hp,free?20:45);
+ if(free){
+  if(!give(p.inventory,'maple_lemonade'))return say('Tess Reed - Make room in your backpack and I will pour you a cup.');
+  p.mapleLemonDay=day;
+  g.persist?.();
+  return say('Sol & Tess - Mint lemonade added to your backpack!');
+ }
+ if(!(p.coins>=1))return say('Inez Moss - A warm roll costs one coin.');
+ if(p.hp>=p.maxHp)return say('Inez Moss - Save that coin until you need a snack.');
+ p.coins--;
+ const amount=Math.min(p.maxHp-p.hp,45);
  p.hp+=amount;
- return say((free?'Sol & Tess — Mint lemonade':'Inez — Warm honey roll')+'  +'+amount+' HP');
+ return say('Inez - Warm honey roll  +'+amount+' HP');
 }

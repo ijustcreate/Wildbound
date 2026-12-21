@@ -1,4 +1,5 @@
 import {nearestTrainTrack} from './train-track.mjs';
+import {timeOfDay} from './night-cycle.mjs';
 import {onCurrentRailService} from './railway-dual-service.mjs';
 
 export const CONDUCTOR_THROTTLE=2/5;
@@ -115,6 +116,7 @@ export function finishUnattendedStop(g){
  for(const p of g.players)if(p!==driver&&p.trainRide?.driving&&onCurrentRailService(t,p.trainRide))delete p.trainRide.driving;
  const transfer=t.conductorDestination?.transfer;
  t.lastStationStop={...stop,at:t.time};
+ if(stop.id!=='christmas-pickup'&&timeOfDay(g)==='night')t.lastStationStop.nightArrival=true;
  const arrival='Stopped at '+stop.name+'. ';
  if(transfer||stop.requested){
   t.notice=arrival+(transfer?'Switch to Track '+transfer.service+' for '+transfer.name+'.':'Your requested stop is complete. Restart at the cab when ready.');

@@ -802,7 +802,7 @@ export class Game {
     );
   }
   projectileBlocked(x, y, radius = 1, impact = false, source = null) {
-    if(this.trainTest)return trainWorldBlocked(this,x,y,radius,false,true,0,true,source?.pirateRide?source:null);
+    if(this.trainTest)return trainWorldBlocked(this,x,y,radius,false,true,0,true,source?.pirateRide||source?.launchVehicle!=null?source:null);
     if(impact&&breakWindow(this,x,y,radius))return true;
     // Airborne shots cross water but still hit scenery, the board and map edges.
     return (

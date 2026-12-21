@@ -190,7 +190,7 @@ test('observed movement/jump/landing/death/repair cues fire once and skip airbor
  const a=fakeAudio(),g=world(),p=g.players[0],events=[];a.play=(name)=>events.push(typeof name==='object'?name.key:name);a.ambient=()=>{};
  // This fixture observes discrete events, not the procedural ambience graph.
  a.updateWorldAmbience=()=>{};a.updateWeatherBed=()=>{};
- a.update(g,true);p.x+=31;a.update(g,true);assert.ok(events.includes('grass'));events.length=0;
+ a.update(g,true);p.x+=31;a.update(g,true);assert.ok(events.includes('world-step:grass'));events.length=0;
  p.jumpHeight=5;p.jumpVelocity=100;p.x+=40;a.update(g,true);assert.deepEqual(events,['jump']);events.length=0;
  p.jumpHeight=0;p.landTime=.22;a.update(g,true);assert.deepEqual(events,['land:grass']);events.length=0;
  p.robotRepaired=true;p.robotRepair={progress:.8};a.update(g,true);assert.deepEqual(events,['repairDone','repair']);events.length=0;
@@ -198,13 +198,13 @@ test('observed movement/jump/landing/death/repair cues fire once and skip airbor
 });
 test('walks into and out of shallow water while flight and vehicles skip steps',()=>{
  const a=fakeAudio(),g=world(),p=g.players[0],events=[];
- a.play=name=>events.push(name);a.ambient=()=>{};a.updateWorldAmbience=()=>{};a.updateWeatherBed=()=>{};
+ a.play=name=>events.push(typeof name==='object'?name.key:name);a.ambient=()=>{};a.updateWorldAmbience=()=>{};a.updateWeatherBed=()=>{};
  g.terrain=Array(2500).fill('grass');g.terrain[3*50+5]='shallow';
  for(const x of [100,131,162,193]){p.x=x;a.update(g,true);}
- assert.deepEqual(events,['grass','water','grass']);events.length=0;
+ assert.deepEqual(events,['world-step:grass','world-step:water','world-step:grass']);events.length=0;
  for(const state of [{vehicleId:'car'},{vehicleId:null,broomMount:true},{broomMount:null}]){
   Object.assign(p,state,{x:p.x+31});a.update(g,true);
  }
  assert.deepEqual(events,[]);
- p.x+=31;a.update(g,true);assert.deepEqual(events,['grass']);
+ p.x+=31;a.update(g,true);assert.deepEqual(events,['world-step:grass']);
 });

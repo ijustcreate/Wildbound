@@ -1,3 +1,4 @@
+import {whaleMotion,defaultWhaleMotion,replaceWhaleMotion,drawWhaleRig} from './whale-rig.mjs';
 import {honeyCatMotion,defaultHoneyCat,replaceHoneyCat,drawHoneyCat} from './honey-cat.mjs';
 import {BRINEBELL_RIGS} from './brinebell-rigs.mjs';
 import {redwoodBearMotion,defaultRedwoodBearMotion,replaceRedwoodBearMotion,drawRedwoodBearRig} from './redwood-bear-motion.mjs';
@@ -92,6 +93,7 @@ let explorerTurnaround;
 const defaultWoWExplorer=()=>createWoWExplorerRebind(defaultExplorerTurnaround());
 let wowExplorer;
 export const RIG_SUBJECTS = {
+  ocean_whale:{name:'Ocean whale / eight-direction',data:whaleMotion,defaults:defaultWhaleMotion,replace:replaceWhaleMotion,draw:drawWhaleRig,sprite:'ocean_whale',selected:'body',palette:Object.keys(whaleMotion.palette),shapeKeys:['scale'],tracks:['body'],clip:'swim',scale:1},
   redwood_bear: {
     name: 'Redwood bear / quadruped',
     data: redwoodBearMotion,

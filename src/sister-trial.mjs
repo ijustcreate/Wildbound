@@ -1,7 +1,7 @@
 import {enableExpeditionLayers,expeditionRoom,withExpeditionPlayer,withExpeditionTravellers,switchPartitionedExpeditionLayer} from './expedition-player-layers.mjs';
 import {REEDWATCH_CAST} from './reedwatch-layout.mjs';
 import {trialRoom,halls,axis,door,trialBlocked} from './sister-layout.mjs';
-import {dressed,progress,altarDoor} from './reedwatch-lessons.mjs';
+import {canEnterTemple,progress,altarDoor} from './reedwatch-lessons.mjs';
 import {saberColors} from './reedwatch-gear.mjs';
 import {give,ITEMS} from './items.mjs';
 
@@ -9,10 +9,13 @@ export const inTrial=(g,p)=>trialRoom(expeditionRoom(g,p));
 const near=(p,a,r)=>Math.hypot(p.x-a.x,p.y-a.y)<=r;
 const trial=(g,p)=>g.trainTest.reedwatch?.trials?.[expeditionRoom(g,p)];
 export function travelTrial(g,p,enter){
- if(enter&&(!dressed(p)||!progress(p).opened||!near(p,altarDoor,21)))return false;
+ if(enter&&(!canEnterTemple(p)||!near(p,altarDoor,21)))return false;
  if(!enter&&(!inTrial(g,p)||!near(p,door,34)))return false;
  const room=enter?'sister-trial-'+p.id:null;
- if(enter)(g.trainTest.reedwatch.trials??={})[room]??={stage:0};
+ if(enter){
+  const shrine=g.trainTest.reedwatch??={wards:0};
+  (shrine.trials??={})[room]??={stage:0};
+ }
  enableExpeditionLayers(g);
  withExpeditionPlayer(g,p,()=>withExpeditionTravellers(g,[p],()=>{
   if(!enter&&trial(g,p)?.started)resetHall(g,trial(g,p));

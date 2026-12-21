@@ -6,7 +6,7 @@ const amber=['#553320','#a94c20','#ed9a3e','#f9d68d'];
 const emerald=['#175959','#238463','#64dc81','#dcffd0'];
 const pixel=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);};
 
-export function drawFlooHearth(c,time=0,green=false,mantel=false){
+export function drawFlooHearth(c,time=0,green=false,mantel=false,lit=true,poke=0){
  const r=(...args)=>pixel(c,...args);
  r(-25,0,50,5,'#20232674');r(-23,-42,46,43,'#302b2b');
  for(let row=0;row<7;row++){
@@ -27,7 +27,7 @@ export function drawFlooHearth(c,time=0,green=false,mantel=false){
  }else{r(-23,-39,46,6,'#51433f');r(-24,-44,48,5,'#af937a');r(-25,-45,50,2,'#c2a58a');}
  r(-19,-31,38,2,'#ba9d7f');r(-11,-30,22,1,'#89705f');r(-21,-1,42,4,'#7a675e');
  r(-14,-3,28,2,'#995f3a');r(-10,-4,20,2,'#332a27');r(-10,-5,6,1,'#e18b51');r(1,-5,8,1,'#c96940');
- drawFlooFlame(c,time,green);
+ if(lit){c.save();c.scale(1,1+Math.max(0,Math.min(1,poke))*.28);drawFlooFlame(c,time,green);c.restore();}
 }
 
 export function drawFlooFlame(c,time=0,green=false){

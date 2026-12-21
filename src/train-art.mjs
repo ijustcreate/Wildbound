@@ -1,6 +1,7 @@
 import {paintCoachSides,paintTrainFrame,paintTrainDeckEdge,paintTrainEndFrames,paintTrainRoofEnd,trainEngineProfile} from './train-construction.mjs';
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 import {opaqueLine} from './rendering/railway/opaque-line.mjs';
+import {solidPart} from './rendering/railway/solid-part.mjs';
 import {paintTrainSeat,paintTrainTable,paintTrainMachinery,paintTrainCoachPanels,paintTrainCoachLining,paintTrainAisleCloth,paintTrainRoofDetails,paintTrainPartition,paintTrainPartitionSill,paintTrainCabWindows,paintTrainControls,paintTrainFirebox,paintTrainWallLining} from './train-craft.mjs';
 import {clipTrainFace,clipTrainLine} from './train-depth-clip.mjs';
 import {drawTrainWreath} from './holiday-decor.mjs';
@@ -12,6 +13,7 @@ import {TRAIN_PARTS,TRAIN_VIEWS,trainInterior,tenderLayout,trainDoorGeometry,tra
 import {trainCocoaCups,nativeCompartmentAisle,isTrainChessTable} from './train-interior.mjs';
 import {trainLiveryKey,trainLiveryPaint} from './train-livery.mjs';
 import {trainWorld} from './train-track.mjs';
+import {trainRoofVents} from './train-craft.mjs';
 export const TRAIN_ART_SIZE={width:560,height:300,x:280,y:210};
 export const trainViewAngle=i=>Math.PI/2+i*Math.PI/4;
 export const trainViewIndex=a=>((Math.round((a-Math.PI/2)/(Math.PI/4))%8)+8)%8;
@@ -29,36 +31,53 @@ const pixel=n=>Math.round(n);
 // equal scanlines there only. The camera and custom art keep their original
 // subpixel sampling, which would otherwise change the edges.
 const partPens=new WeakSet();
+// A projected convex face crosses each integer row twice. Walk each edge
+// once instead of testing every edge at every row. Reuse scratch storage
+// only while calculating spans, before issuing any drawing calls.
+const firstX=new Float64Array(1024),lastX=new Float64Array(1024),crossings=new Uint8Array(1024);
+function faceSpans(c,points,top,bottom){
+ const height=bottom-top;
+ if(height>crossings.length)return false;
+ crossings.fill(0,0,height);
+ let a=points[points.length-1];
+ for(let i=0;i<points.length;i++){
+  const b=points[i],x=a[0],y=a[1],dx=b[0]-x,dy=b[1]-y;
+  const end=Math.max(y,b[1]);
+  for(let row=Math.min(y,b[1]);row<end;row++){
+   const k=row-top;
+   // Preserve the original order of operations at exact pixel boundaries.
+   const hit=x+(row+.5-y)*dx/dy;
+   if(crossings[k]===2)return false; // concave or self-intersecting face
+   if(crossings[k]++===0)firstX[k]=hit;
+   else lastX[k]=hit;
+  }
+  a=b;
+ }
+ let left=0,right=-1,start=0;
+ for(let k=0;k<height;k++){
+  const l=Math.ceil(Math.min(firstX[k],lastX[k])),r=Math.floor(Math.max(firstX[k],lastX[k]));
+  if(l===left&&r===right)continue;
+  if(right>=left)c.fillRect(left,top+start,right-left+1,k-start);
+  left=l;right=r;start=k;
+ }
+ if(right>=left)c.fillRect(left,top+start,right-left+1,height-start);
+ return true;
+}
 function partFace(c,points,color){
  if(!partPens.has(c))return pixelPolygon(c,points.map(([x,y])=>({x,y})),color);
  let top=Infinity,bottom=-Infinity;
  for(const [,y] of points){top=Math.min(top,y);bottom=Math.max(bottom,y);}
  c.fillStyle=color;
- const hits=[];
- let left=0,right=-1,start=top;
- for(let y=top;y<bottom;y++){
-  hits.length=0;
-  let a=points.at(-1);
-  for(const b of points){
-   if((a[1]>y)!==(b[1]>y))hits.push(a[0]+(y+.5-a[1])*(b[0]-a[0])/(b[1]-a[1]));
-   a=b;
-  }
-  if(hits.length===2){
-   const l=Math.ceil(Math.min(hits[0],hits[1])),r=Math.floor(Math.max(hits[0],hits[1]));
-   if(left===l&&right===r)continue;
-   if(right>=left)c.fillRect(left,start,right-left+1,y-start);
-   left=l;right=r;start=y;
-  }else{
-   if(right>=left)c.fillRect(left,start,right-left+1,y-start);
-   right=left-1;
-   hits.sort((a,b)=>a-b);
-   for(let i=0;i+1<hits.length;i+=2){
-    const l=Math.ceil(hits[i]),r=Math.floor(hits[i+1]);
-    if(r>=l)c.fillRect(l,y,r-l+1,1);
-   }
+ // Axis-aligned panels have identical integer spans on every row.
+ if(points.length===4){
+  const [a,b,d,e]=points;
+  if((a[0]===b[0]&&b[1]===d[1]&&d[0]===e[0]&&e[1]===a[1])||
+     (a[1]===b[1]&&b[0]===d[0]&&d[1]===e[1]&&e[0]===a[0])){
+   if(bottom>top)c.fillRect(Math.min(a[0],d[0]),top,Math.abs(d[0]-a[0])+1,bottom-top);
+   return;
   }
  }
- if(right>=left)c.fillRect(left,start,right-left+1,bottom-start);
+ if(!faceSpans(c,points,top,bottom))pixelPolygon(c,points.map(([x,y])=>({x,y})),color);
 }
 function partEdge(c,a,b,color,width){
  if(partPens.has(c)&&c.globalAlpha===1&&/^#[0-9a-f]{6}$/i.test(color)){
@@ -92,7 +111,19 @@ function painter(ctx,car,{riders=[],world=null,occlusionOnly=false,exteriorFront
   if(outline){const ink=outline===true?'#20242c':outline;if(riderClip||actorMask||maskFaces)line([...vertices,vertices[0]],ink,1.5);else{for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length];partEdge(ctx,a,b,ink,1);}}}
  }
  const outsideBox=(x,y,z,w,h,depth)=>{if(!riderClip)return false;const cx=ca*x-sa*y,cy=sa*x+ca*y,hx=Math.abs(ca)*w/2+Math.abs(sa)*h/2,hy=Math.abs(sa)*w/2+Math.abs(ca)*h/2;if(cy+hy<sa*riderClip.x+ca*riderClip.y-1e-6)return true;if(actorMask&&maskTransform&&maskTransform.a===1&&maskTransform.d===1&&!maskTransform.b&&!maskTransform.c){const sx=cx+maskTransform.e,sy=cy+maskTransform.f;return sx+hx<-2||sx-hx>ctx.canvas.width+2||sy+hy-z<-2||sy-hy-z-depth>ctx.canvas.height+2;}return false;};
- const box=(x,y,z,w,h,depth,color,outline=false,seatCushionId=null)=>{if(signatureOnly||occlusionOnly&&!wallDrawing||seatCushionId&&seatCushionId===riderClip?.seatCushionId||outsideBox(x,y,z,w,h,depth))return;const x0=x-w/2,x1=x+w/2,y0=y-h/2,y1=y+h/2,z1=z+depth,faces=[{v:[[x0,y0,z],[x1,y0,z],[x1,y0,z1],[x0,y0,z1]],n:-ca},{v:[[x0,y1,z],[x1,y1,z],[x1,y1,z1],[x0,y1,z1]],n:ca},{v:[[x0,y0,z],[x0,y1,z],[x0,y1,z1],[x0,y0,z1]],n:-sa},{v:[[x1,y0,z],[x1,y1,z],[x1,y1,z1],[x1,y0,z1]],n:sa}];for(const f of faces.filter(f=>f.n>0).sort((a,b)=>a.n-b.n))poly(f.v,shade(color,.68+f.n*.12),outline,seatCushionId);poly([[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],color,outline,seatCushionId);};
+ // Every box on this part sees the same two side normals. Resolve their
+ // stable paint order once and only allocate vertices for the visible sides.
+ const nx=Math.abs(sa),ny=Math.abs(ca);
+ const box=(x,y,z,w,h,depth,color,outline=false,seatCushionId=null)=>{
+  if(signatureOnly||occlusionOnly&&!wallDrawing||seatCushionId&&seatCushionId===riderClip?.seatCushionId||outsideBox(x,y,z,w,h,depth))return;
+  const x0=x-w/2,x1=x+w/2,y0=y-h/2,y1=y+h/2,z1=z+depth;
+  const sideX=sa>0?x1:x0,sideY=ca>0?y1:y0;
+  const across=()=>poly([[x0,sideY,z],[x1,sideY,z],[x1,sideY,z1],[x0,sideY,z1]],shade(color,.68+ny*.12),outline,seatCushionId);
+  if(ny&&ny<=nx)across();
+  if(nx)poly([[sideX,y0,z],[sideX,y1,z],[sideX,y1,z1],[sideX,y0,z1]],shade(color,.68+nx*.12),outline,seatCushionId);
+  if(ny>nx)across();
+  poly([[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],color,outline,seatCushionId);
+ };
  const obscures=(x,y,z,w,h,depth)=>{
   if(!riders.length){visibilityBits?.push(0);return false;}
   const key=wallVisibility?[car.a,x,y,z,w,h,depth].join(':'):null;
@@ -228,7 +259,7 @@ export function drawTrainPart(ctx,d,car,part,{time=0,distance=0,speed=0,engine=f
   paintTrainRoofEnd(p,car,P,x0,x1);
   for(let j=0;j<8;j++){const y0=-W/2-4+(W+8)*j/8,y1=-W/2-4+(W+8)*(j+1)/8,z0=64+12*Math.sin(j*Math.PI/8),z1=64+12*Math.sin((j+1)*Math.PI/8);p.poly([[x0,y0,z0],[x1,y0,z0],[x1,y1,z1],[x0,y1,z1]],shade(P.roof,.7+.5*Math.sin((j+.5)*Math.PI/8)),j===0||j===7);}
   for(let x=x0+18;x<x1;x+=42)p.line([[x,-W/2-2,65],[x,-W/4,73],[x,0,77],[x,W/4,73],[x,W/2+2,65]],shade(P.roof,.78),1.5);
-  if(car.kind!=='engine')for(const x of[-L*.23,L*.23])p.box(x,0,76,22,16,4,'#27343d',true);
+  if(car.kind!=='engine')for(const x of trainRoofVents(car))p.box(x,0,76,22,16,4,'#27343d',true);
   if(details)paintTrainRoofDetails(p,car,P,x0,x1);
   if(car.kind==='caboose'){p.box(0,0,70,66,W*.68,6,shade(P.roof,.65),true);p.box(0,0,74,60,W*.64,27,P.body,true);for(const side of[-1,1]){p.box(0,side*(W*.32+.5),82,38,2,12,'#85b2b5',true);p.line([[-19,side*(W*.32+2),96],[19,side*(W*.32+2),96]],P.lining,2);}p.box(0,0,100,70,W*.74,2,shade(P.roof,.65),true);for(let j=0;j<6;j++){const y0=-W*.37+W*.74*j/6,y1=-W*.37+W*.74*(j+1)/6,z0=102+5*Math.sin(j*Math.PI/6),z1=102+5*Math.sin((j+1)*Math.PI/6);p.poly([[-35,y0,z0],[35,y0,z0],[35,y1,z1],[-35,y1,z1]],shade(P.roof,.78+.34*Math.sin((j+.5)*Math.PI/6)));}p.box(L*.26,0,76,8,8,15,'#26323a',true);}
  }
@@ -273,23 +304,99 @@ export function trainPartVisibilitySignature(d,car,part,options){
  signatures?.set(key,signature);
  return signature;
 }
+// Project the local footprint and height interval into an integer canvas.
+// half and top are the original anchor, even for an asymmetric cab roof.
+export function trainPartRaster(car,part,pass){
+ const c=Math.cos(car.a),s=Math.sin(car.a),L=car.length,W=car.width;
+ let x=0,y=0,u=L/2+5,v=W/2+6,low=0,high=72;
+ if(part==='chassis'){u=L/2+20;high=18;}
+ if(part==='trim'){u=L/2+9;low=17;high=car.kind==='caboose'?55:38;}
+ if(part==='body'){low=9;high=car.kind==='tender'?54:72;}
+ if(part==='furniture'){low=12;high=72;}
+ if(part==='machinery'){u=L/2+20;high=trainEngineProfile(car).stackTop+10;}
+ if(part==='roof'){
+  low=56;high=car.kind==='caboose'?110:85;
+  if(car.kind==='engine'){
+   const front=trainEngineProfile(car).cabFront;
+   x=(front-L/2-4)/2;u=(front+L/2+4)/2+4;
+  }
+ }
+ if(part==='wheels'){
+  u=car.kind==='engine'?L*.34+16:car.kind==='tender'?L*.28+11:L*.34+23;
+  low=-4;high=car.kind==='engine'?30:20;
+  if(Math.abs(c)>1e-6&&(pass==='near'||pass==='far')){
+   y=(pass==='near'?1:-1)*Math.sign(c)*(W/2+1);v=5;
+  }
+ }
+ const cx=c*x-s*y,cy=s*x+c*y,dx=Math.abs(c)*u+Math.abs(s)*v+4,dy=Math.abs(s)*u+Math.abs(c)*v+4;
+ const half=Math.ceil(dx-cx),top=Math.ceil(dy+high-cy);
+ return {half,top,width:half+Math.ceil(dx+cx),height:top+Math.ceil(dy+cy-low)};
+}
 function livePart(ctx,d,car,part,options,lookup=false){
  if(typeof document==='undefined'||d.art?.[car.kind+':'+part+':'+trainViewIndex(car.a)]){if(!lookup)drawTrainPart(ctx,d,car,part,options);return;}
  if(part==='machinery'&&car.kind!=='engine'||part==='roof'&&car.kind==='tender')return;
- const angle=Math.round(car.a/(Math.PI*2)*256),posed=trainVisualPartCar(d,car,part);
+ const {angle,posed,livery,view}=options;
+ // Default tenders have an empty interior. The saloon and caboose have
+ // furniture but no partition walls to paint in the rider foreground.
+ if(part==='furniture'&&car.kind!=='engine'){
+  const custom=d.interiors?.[car.id];
+  if(custom?custom.length===0:car.kind==='tender')return;
+  if(options.occlusionOnly&&(custom?!custom.some(o=>o.kind==='wall'||o.kind==='door'):
+     car.kind==='seats'||car.kind==='caboose'))return;
+ }
+ if(part==='wheels'&&options.wheelPass==='far'&&Math.abs(Math.cos(posed.a))<=1e-6)return;
+ // A pane can see the cab roof without the wheels, or the converse. Reject
+ // layers before building visibility signatures, door lists or new canvases.
+ const raster=trainPartRaster(posed,part,options.wheelPass);
+ if(view){
+  const left=car.x-raster.half,top=car.y-(car.z||0)-raster.top;
+  if(left>view.right+4||left+raster.width<view.left-4||
+     top>view.bottom+4||top+raster.height<view.top-4)return;
+ }
  const walls=trainPartVisibilitySignature(d,posed,part,options),furniture=part==='furniture';
  const staticForeground=options.occlusionOnly&&(furniture||part==='body'&&car.kind==='tender');
- const phase=staticForeground?0:trainPartPhase(car,part,options.time||0);
+ const parkedCoal=car.kind==='tender'&&part==='body'&&!(options.speed>0);
+ const phase=staticForeground||parkedCoal?0:trainPartPhase(car,part,options.time||0);
  const doors=furniture?Object.entries(options.doors||{}).filter(([k])=>k.startsWith(car.id+':')).map(([k,v])=>k+':'+v).join(','):'';
  const cups=furniture&&!options.occlusionOnly?[...(options.cocoaTaken||[])].filter(k=>k.startsWith(car.id+':')).join(','):'';
- const key=[d.trackRevision||0,car.id,part,angle,car.length,car.width,phase,furniture&&!options.occlusionOnly&&car.kind==='engine'&&options.engine?1:0,options.occlusionOnly?1:0,options.exteriorFront?1:0,walls,doors,cups,part==='wheels'?options.wheelPass:'',part==='body'&&!options.occlusionOnly&&car.kind==='tender'&&options.speed>0?1:0,trainLiveryKey(d,car)].join('|');
+ const key=[d.trackRevision||0,car.id,part,angle,car.length,car.width,phase,furniture&&!options.occlusionOnly&&car.kind==='engine'&&options.engine?1:0,options.occlusionOnly?1:0,options.exteriorFront?1:0,walls,doors,cups,part==='wheels'?options.wheelPass:'',part==='body'&&!options.occlusionOnly&&car.kind==='tender'&&options.speed>0?1:0,livery].join('|');
  let cache=livePartCaches.get(d);if(!cache){cache={images:new Map(),pixels:0};livePartCaches.set(d,cache);}let image=cache.images.get(key);
- if(!image){const ca=Math.abs(Math.cos(posed.a)),sa=Math.abs(Math.sin(posed.a)),half=Math.ceil((ca*(car.length+35)+sa*(car.width+20))/2)+12,ground=Math.ceil((sa*(car.length+35)+ca*(car.width+20))/2)+12,top=ground+(part==='wheels'?20:116),canvas=document.createElement('canvas');canvas.width=half*2;canvas.height=top+ground+20;const pen=canvas.getContext('2d',part==='roof'?{willReadFrequently:true}:undefined);partPens.add(pen);pen.translate(half,top);drawTrainPart(pen,d,posed,part,part==='wheels'?{...options,staticArt:true}:options);image={canvas,half,top,pixels:canvas.width*canvas.height};cache.images.set(key,image);cache.pixels+=image.pixels;while(cache.pixels>12*1024*1024&&cache.images.size>1){const first=cache.images.keys().next().value;cache.pixels-=cache.images.get(first).pixels;cache.images.delete(first);}}
+ if(!image){
+  const {half,top,width,height}=raster;
+  // Evict before allocating. The rider mask can still reference a roof
+  // after its cache entry expires, so never repaint a retired roof.
+  let canvas;
+  while(cache.pixels+width*height>12*1024*1024&&cache.images.size){
+   const [first,old]=cache.images.entries().next().value;
+   cache.pixels-=old.pixels;cache.images.delete(first);
+   if(!old.roof)canvas??=old.canvas;
+  }
+  canvas??=document.createElement('canvas');
+  // Reset the transform, drawing state and transparent pixels even on a
+  // same-sized reuse. Resize only once when the other dimension matches.
+  canvas.width=width;
+  if(canvas.height!==height)canvas.height=height;
+  const ctx2d=canvas.getContext('2d');ctx2d.translate(half,top);
+  // Furniture starts with opaque spans. solidPart hands off to the
+  // original Canvas when the first translucent steam wisp is reached.
+  const solid=part!=='body'&&!(part==='furniture'&&options.occlusionOnly)&&
+   !d.art?.[car.kind+':'+part+':'+trainViewIndex(posed.a)]&&solidPart(ctx2d,width,height,half,top);
+  const pen=solid||ctx2d;partPens.add(pen);
+  drawTrainPart(pen,d,posed,part,part==='wheels'?{...options,staticArt:true}:options);
+  if(solid)solid.finish();
+  image={canvas,half,top,pixels:width*height,roof:part==='roof'};
+  cache.images.set(key,image);cache.pixels+=image.pixels;
+ }
  else{cache.images.delete(key);cache.images.set(key,image);}if(lookup)return image;ctx.imageSmoothingEnabled=false;ctx.drawImage(image.canvas,-image.half,-image.top);
  if(part==='wheels'&&!options.staticArt)drawTrainPart(ctx,d,posed,part,{...options,wheelMotionOnly:true});
  return image;
 }
+function carPaintOptions(d,car,options){
+ const angle=Math.round(car.a/(Math.PI*2)*256);
+ return {...options,angle,posed:{...car,a:angle/256*Math.PI*2},livery:trainLiveryKey(d,car)};
+}
 export function drawTrainCar(ctx,d,car,options={},occupants){
+ options=carPaintOptions(d,car,options);
  const nativeWheels=!d.art?.[car.kind+':wheels:'+trainViewIndex(car.a)];
  const alpha=options.roofAlpha??1,hasRiders=!!options.riders?.length;
  if(options.occlusionFrame)options.occlusionFrame.closedRoof=null;
@@ -316,7 +423,7 @@ export function drawTrainTurnaround(canvas,d,{cutaway=false}={}){const c=canvas.
 
 function drawWheelMotion(p,car,distance){const L=car.length,W=car.width,phase=-distance/14,xs=car.kind==='engine'?[-L*.2,-L*.02,L*.16,L*.34]:car.kind==='tender'?[-L*.28,L*.28]:[-L*.34-12,-L*.34+12,L*.34-12,L*.34+12],r=car.kind==='engine'?14:9;for(const side of[-1,1]){const y=side*(W/2-4);for(const x of xs)for(let i=0;i<6;i++){const a=phase+i*Math.PI/3;p.line([[x,y,r-1],[x+Math.cos(a)*r*.7,y,r-1+Math.sin(a)*r*.7]],'#99a1a0',2);}if(car.kind==='engine'){const z=13+Math.sin(phase)*7;p.line([[xs[0]+Math.cos(phase)*7,side*(W/2+1),z],[xs.at(-1)+Math.cos(phase)*7,side*(W/2+1),z]],'#c1c1ac',4);p.line([[L*.35,side*(W/2+2),15],[L*.15+Math.cos(phase)*9,side*(W/2+2),z]],'#a9aaa2',3);}}}
 
-export function drawTrainForeground(ctx,d,car,options){ctx.save();ctx.translate(car.x,car.y-car.z);for(const part of ['body','furniture'])livePart(ctx,d,car,part,{...options,occlusionOnly:true});ctx.restore();}
+export function drawTrainForeground(ctx,d,car,options){ctx.save();ctx.translate(car.x,car.y-car.z);const opts=carPaintOptions(d,car,{...options,occlusionOnly:true});for(const part of ['body','furniture'])livePart(ctx,d,car,part,opts);ctx.restore();}
 
 export function drawTrainTableForeground(ctx,d,car,rider,options={}){
  return drawRiderFurniture(ctx,d,car,rider,options,true);

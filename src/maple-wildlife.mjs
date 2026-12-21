@@ -57,25 +57,48 @@ export function woodlandLife(g,bounds,objects){
  }
 }
 
-// Parametrize by distance so fish maintain speed through short creek bends.
+// The creek's decorative polyline extends beyond its rendered water. Keep the
+// whole fish (including its school sway) inside the actual water footprint.
+const habitatMargin=64;
+const habitat={left:X(129)+habitatMargin,right:X(320)-habitatMargin,
+ top:Y(110)+habitatMargin,bottom:Y(400)-habitatMargin};
 let length=0;
-const channel=creek.slice(1).map(([u,v],i)=>{
+const channel=creek.slice(1).flatMap(([u,v],i)=>{
  const [a,b]=creek[i],dx=X(u)-X(a),dy=Y(v)-Y(b),size=Math.hypot(dx,dy);
- const segment={x:X(a),y:Y(b),nx:dx/size,ny:dy/size,start:length,end:length+size};
- length+=size;return segment;
+ let lo=0,hi=1;
+ for(const [origin,delta,min,max] of [[X(a),dx,habitat.left,habitat.right],[Y(b),dy,habitat.top,habitat.bottom]]){
+  if(!delta){if(origin<min||origin>max)return [];continue;}
+  const t0=(min-origin)/delta,t1=(max-origin)/delta;
+  lo=Math.max(lo,Math.min(t0,t1));hi=Math.min(hi,Math.max(t0,t1));
+ }
+ if(lo>=hi)return [];
+ const span=(hi-lo)*size;
+ const segment={x:X(a)+dx*lo,y:Y(b)+dy*lo,nx:dx/size,ny:dy/size,start:length,end:length+span};
+ length+=span;return [segment];
 });
+export const MAPLE_FISH_COUNT=Math.ceil(length/(unit*14))*5;
 export function fishAt(i,t){
  const school=Math.floor(i/5),slot=i%5,sign=school%2?1:-1;
- const d=((school*unit*14+sign*t*(19+school%4*3)+slot*19+6*Math.sin(t+i))%length+length)%length;
- const s=channel.find(v=>d<v.end)??channel.at(-1);
+ const phase=((school*unit*14+sign*t*(19+school%4*3)+slot*19+6*Math.sin(t+i))%(2*length)+2*length)%(2*length);
+ let d=phase<length?phase:2*length-phase;
+ // Slow into the turn instead of teleporting from one creek end to the other.
+ const turn=32,inset=Math.min(d,length-d);
+ if(inset<turn){const eased=inset*inset*(2*turn-inset)/(turn*turn);d=d<turn?eased:length-eased;}
+ const index=channel.findIndex(v=>d<v.end),k=index<0?channel.length-1:index,s=channel[k];
+ let nx=s.nx,ny=s.ny;
+ const blend=(other,weight)=>{nx=nx*(1-weight)+other.nx*weight;ny=ny*(1-weight)+other.ny*weight;};
+ if(k&&d-s.start<35)blend(channel[k-1],.5*(1-(d-s.start)/35));
+ else if(k+1<channel.length&&s.end-d<35)blend(channel[k+1],.5*(1-(s.end-d)/35));
+ const norm=Math.hypot(nx,ny);nx/=norm;ny/=norm;
  const lateral=21*Math.sin(.43*t+school)+13*Math.sin(i*2.6)+6*Math.sin(1.4*t+i);
  const a=d-s.start;
- return {x:s.x+s.nx*a-s.ny*lateral,y:s.y+s.ny*a+s.nx*lateral,
-  direction:(Math.round(Math.atan2(s.ny*sign,s.nx*sign)*4/Math.PI)+8)%8};
+ const travel=sign*(phase<length?1:-1);
+ return {x:s.x+s.nx*a-ny*lateral,y:s.y+s.ny*a+nx*lateral,
+  direction:(Math.round(Math.atan2(ny*travel,nx*travel)*4/Math.PI)+8)%8};
 }
 export function drawMinnows(c,bounds,t){
  c.save();c.imageSmoothingEnabled=false;
- for(let i=0;i<Math.ceil(length/(unit*14))*5;i++){
+ for(let i=0;i<MAPLE_FISH_COUNT;i++){
   const {x,y,direction}=fishAt(i,t);
   if(!visible(bounds,x,y,20))continue;
   const kind=i%5===0?'trout':'silverfish',kick=Math.floor(t*7+i)%4;

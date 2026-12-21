@@ -1,8 +1,9 @@
-import {wildHomestead,wildHomesteadBackyardAt} from './wild-homestead-layout.mjs';
+import {wildHomestead,wildHomesteadBackyardAt,frontierHome} from './wild-homestead-layout.mjs';
 
 const placements=new WeakMap();
 
 export function wildHomesteadDivingBoard(design){
+ if(frontierHome(design))return null;
  if(!design?.wildLands||design.activeRoom)return null;
  if(placements.has(design))return placements.get(design);
  const home=wildHomestead(design);

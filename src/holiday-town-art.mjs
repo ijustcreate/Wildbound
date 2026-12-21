@@ -320,7 +320,7 @@ export function drawHolidayRoom(renderer,g,w,h,bounds,party,prompt){
  for(const tree of holidayGroves){
   if(!layoutVisible(tree,195)||easter&&creekOpening(tree))continue;
   const {x,y,grove:i}=tree;
-  const prop=easter?{easterMajor:true,kind:['blossom-apple','willow-lilac','golden-pear'][i%3],scale:1+i%4*.13,variant:i}:
+  const prop=easter?{easterMajor:true,kind:['blossom-apple','willow-lilac','golden-pear'][i%3],scale:1+i%4*.13,variant:i%5}:
    halloween?{halloweenTree:{...HALLOWEEN_TREES[i%HALLOWEEN_TREES.length],x,y,rootY:y,seed:i*71+12}}:{tree:i};
   scene.push({x,y,...prop,grove:i,layoutProp:true});
  }

@@ -7,7 +7,7 @@ export const WIZARD_CARD_COLLECTION_ITEM={
 };
 
 function cardIds(contents){
- return Array.isArray(contents)?contents.flatMap(card=>typeof card?.type==='string'?[card.type==='kip_static'?'veiled_guest':card.type]:[]):[];
+ return Array.isArray(contents)?contents.flatMap(card=>typeof card?.type==='string'?[card.type==='kip_static'||card.type==='veiled_guest'?'medivh':card.type]:[]):[];
 }
 
 export function wizardCardIds(item){

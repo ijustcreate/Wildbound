@@ -50,6 +50,27 @@ export function createResidentNavigation({width, height, hasStory, transferGoals
   return path;
  }
 
+ // Round only those corners whose entire shortcut remains inside the same
+ // collision-cleared floor. Keep the original turn in narrow passages.
+ function roundCorners(start, points, blocked) {
+  const result = [];
+  let prev = start;
+  for (let i = 0; i < points.length - 1; i++) {
+   const corner = points[i], next = points[i + 1];
+   const a = distance(prev, corner), b = distance(corner, next);
+   const reach = Math.min(8, a * .3, b * .3);
+   if (reach < 1) { result.push(corner); prev = corner; continue; }
+   const blend = (p,q,t)=>({x:p.x+(q.x-p.x)*t,y:p.y+(q.y-p.y)*t});
+   const enter = blend(corner,prev,reach/a), exit = blend(corner,next,reach/b);
+   const mid = blend(blend(enter,corner,.5),blend(corner,exit,.5),.5);
+   if ([enter,mid,exit].some(p=>blocked(p.x,p.y)) ||
+       !clearSegment(enter,mid,blocked) || !clearSegment(mid,exit,blocked)) result.push(corner);
+   else result.push(enter,mid,exit);
+   prev = corner;
+  }
+  return [...result,points.at(-1)];
+ }
+
  function findRoute(start, ends, blocked, grid) {
   if (!ends.length) return null;
   const nearest = point => Math.min(...ends.map(end => distance(point, end)));
@@ -124,7 +145,7 @@ export function createResidentNavigation({width, height, hasStory, transferGoals
   if (!bestEnd) return null;
   const points = [bestEnd];
   for (let cell = bestCell; cell !== -1; cell = parent[cell]) points.push(cellPoint(cell));
-  return {waypoints: compact(start, points.reverse(), blocked), transfer: bestEnd.transfer};
+  return {waypoints: roundCorners(start, compact(start, points.reverse(), blocked), blocked), transfer: bestEnd.transfer};
  }
 
  function route(actor, destination, collision, allowTransfer = true) {
@@ -153,7 +174,27 @@ export function createResidentNavigation({width, height, hasStory, transferGoals
   return allowTransfer && floorRelays ? transfers() : null;
  }
 
- function walk(actor, destination, dt, collision) {
+ // A bounded same-floor neighbor check. Traffic is kept out of the route cache.
+ function trafficClear(actor, next, peers) {
+  if (!peers?.length) return true;
+  const dx=next.x-actor.x,dy=next.y-actor.y,len=dx*dx+dy*dy;
+  if (!len) return true;
+  for (const peer of peers) {
+   if (peer===actor || peer.story!==actor.story) continue;
+   const px=peer.x-actor.x,py=peer.y-actor.y;
+   const radius=radiusFor(actor)+radiusFor(peer);
+   if (Math.abs(px)>radius+Math.abs(dx) || Math.abs(py)>radius+Math.abs(dy)) continue;
+   const dot=px*dx+py*dy;
+   const t=Math.min(1,Math.max(0,dot/len));
+   const x=px-dx*t,y=py-dy*t;
+   if (x*x+y*y<radius*radius-1e-6 && dot>0) return false;
+   // Coincident spawn positions may separate; approaching an existing
+   // overlap never increases the penetration.
+  }
+  return true;
+ }
+
+ function walk(actor, destination, dt, collision, peers) {
   actor.moving = actor.walking = false;
   actor.moveSpeed = 0;
   actor.movementGait = 'idle';
@@ -173,15 +214,34 @@ export function createResidentNavigation({width, height, hasStory, transferGoals
    if (length < .001) { state.index++; continue; }
    if (remaining === 0) break;
    const step = Math.min(remaining, length);
-   const faceX = (point.x - actor.x) / length, faceY = (point.y - actor.y) / length;
-   const next = step === length ? point : {x: actor.x + faceX * step, y: actor.y + faceY * step};
+   let faceX = (point.x - actor.x) / length, faceY = (point.y - actor.y) / length;
+   let next = step === length ? point : {x: actor.x + faceX * step, y: actor.y + faceY * step};
    if (!clearSegment(actor, next, blocked)) {
     actorRoutes.delete(actor);
     break;
    }
+   let detour = false;
+   if (!trafficClear(actor, next, peers)) {
+    let pass;
+    // Both oncoming pedestrians favor their own right; try the other
+    // side only when geometry rules it out.
+    // At exact contact, every forward component intersects the other
+    // resident. Include a true sidestep so two walkers can separate.
+    for (const angle of [.35,-.35,.7,-.7,1.05,-1.05,1.45,-1.45,Math.PI/2,-Math.PI/2]) {
+     const cos=Math.cos(angle),sin=Math.sin(angle);
+     const x=faceX*cos-faceY*sin,y=faceX*sin+faceY*cos;
+     const point={x:actor.x+x*step,y:actor.y+y*step};
+     if (clearSegment(actor,point,blocked) && trafficClear(actor,point,peers)) {
+      pass=point;faceX=x;faceY=y;break;
+     }
+    }
+    if (!pass) break;
+    next=pass;detour=true;
+   }
    Object.assign(actor, {x: next.x, y: next.y, faceX, faceY});
    walked += step;
    remaining -= step;
+   if (detour) break;
    if (step === length) state.index++;
   }
   state.x = actor.x;
@@ -194,7 +254,8 @@ export function createResidentNavigation({width, height, hasStory, transferGoals
   }
   if (state.index < waypoints.length) return false;
   if (!transfer) return true;
-  if (collision(transfer.story, transfer.x, transfer.y, radiusFor(actor))) return false;
+  if (collision(transfer.story, transfer.x, transfer.y, radiusFor(actor)) ||
+      peers?.some(peer=>peer!==actor && peer.story===transfer.story && distance(peer,transfer)<radiusFor(peer)+radiusFor(actor))) return false;
   Object.assign(actor, transfer);
   actorRoutes.delete(actor);
   return false;

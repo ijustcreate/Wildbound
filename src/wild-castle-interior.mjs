@@ -57,11 +57,11 @@ const ground={
  rugs:[rect(429,181,102,405,'lion')],
  doorways:[doorway(319,242,300),doorway(319,401,462),doorway(629,243,315),doorway(629,447,508)],
  walls:[rect(149,174,180,10,'inside'),rect(319,181,10,61,'inside'),rect(319,300,10,101,'inside'),rect(319,462,10,69,'inside'),
-  rect(149,349,170,10,'inside'),rect(149,531,180,10,'inside'),
+  rect(149,349,103,10,'inside'),rect(297,349,22,10,'inside'),rect(149,531,180,10,'inside'),
   rect(629,174,182,10,'inside'),rect(629,184,10,59,'inside'),rect(629,315,10,132,'inside'),rect(629,508,10,33,'inside'),rect(629,531,182,10,'inside')],
  furniture:[GREYHAVEN_KITCHEN_FIREPLACE,rect(164,236,42,24,'barrels'),
   rect(213,258,79,40,'prep'),rect(270,199,38,23,'copper'),rect(160,320,91,18,'shelves'),
-  rect(158,373,27,130,'barrels'),rect(193,390,52,24,'crates'),rect(278,378,27,44,'barrels'),
+  rect(158,373,27,130,'barrels'),rect(193,390,52,24,'crates'),rect(288,398,27,44,'barrels'),
   rect(674,207,110,23,'sideboard'),rect(697,309,38,156,'feast'),
   ...[338,361,384,407].flatMap(y=>[chair(667,y,1,0),chair(747,y,-1,0)]),
   rect(790,297,18,110,'shelves'),rect(656,476,23,21,'plant'),rect(773,484,24,22,'plant'),
@@ -85,9 +85,10 @@ const gallery={
  furniture:[rect(387,153,21,20,'plant'),rect(552,153,21,20,'plant'),
   rect(155,189,18,111,'shelves'),rect(188,187,109,17,'shelves'),rect(196,252,96,42,'dining'),
   ...[203,226,249].flatMap(x=>[chair(x,228,0,1,22),chair(x,301,0,-1,21)]),
-  rect(163,374,77,36,'greenBed'),rect(163,461,77,36,'greenBed'),rect(263,373,35,20,'bedsideChest'),rect(270,489,25,23,'bedsideChest'),
+  {...rect(163,374,77,36,'greenBed'),inward:1},{...rect(163,461,77,36,'greenBed'),inward:-1},
+  rect(159,426,39,21,'bedsideChest'),rect(280,423,9,57,'screen'),rect(263,373,35,20,'bedsideChest'),rect(270,489,25,23,'bedsideChest'),
   rect(705,226,44,44,'roundTable'),rect(765,192,28,19,'sideboard'),rect(787,247,16,68,'shelves'),
-  rect(710,412,77,49,'coffin'),rect(776,489,24,23,'bedsideChest'),rect(653,364,58,17,'shelves')],
+  rect(722,413,77,49,'coffin'),rect(693,395,9,79,'screen'),rect(776,489,24,23,'bedsideChest'),rect(653,364,58,17,'shelves')],
 };
 
 const solar={

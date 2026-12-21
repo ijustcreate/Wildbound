@@ -11,7 +11,15 @@ const covenLines={
     'I drum for the departed.','A lantern calls me home.','I bet my last breath once.','I haunt their shoelaces.',
     'I write names in the fog.','I refuse to fade.','Boo. Did you hear that? Boo.','One spark can wake the dead.']
 };
-const court={p:'Slime',n:'Wolf',b:'Imp',r:'Tarantula',q:'Succubus',k:'Lion'};
+const court={p:'Slime',n:'Wolf',b:'Imp',r:'Tarantula',q:'Panther',k:'Lion'};
+const christmas={p:'Elf',n:'Elf rider',b:'Nutcracker',r:'Snowman',q:'Mrs. Claus',k:'Santa'};
+const christmasLines={
+  k:['I checked this list twice.','Where did I park the sleigh?'],
+  q:['I saved you a gingerbread star.','Mind the hot tray!'],
+  r:['I can hold this fort until spring.','Not the carrot!'],
+  n:['My reindeer can clear that roof.','Up and over, quick!'],
+  b:['One last patrol before midnight.','Form ranks!']
+};
 // Keep the same personality when a rider becomes a wolf or a mason spins silk.
 const courtVoices={
   w:[
@@ -53,6 +61,7 @@ const courtVoices={
 };
 const creatures={p:'Goblin',n:'Orc rider',b:'Spore seer',r:'Golem',q:'Harpy',k:'Minotaur'};
 const glyphs={
+  rifle:['.........gy','........gyg','.......gyg.','......gwg..','....ggyg...','...gyggg...','.ggyg.g....','gyyg.......','.gg........'],
   bow:['..yy.......','..g.yy.....','..g...y.w..','..g....y.w.','ggyyyyyyyyw','..g....y.w.','..g...y.w..','..g.yy.....','..yy.......'],
   p:['......ggg..','.....gyg...','....gyg....','...gyggggg.','..gyyyyyg..','.gggggyg...','....gyg....','...gyg.....','..ggg......'],
   n:['.....g..g..','....gyggg..','...gyygygg.','..gyyyyyyg.','.gygggyyyg.','.gg..gyyyg.','....gyyyyg.','...gyyyyyg.','..gggggggg.'],
@@ -133,42 +142,54 @@ export function unitCard(parent,endless=false){
   function show(piece,team,row,cooldown,turn,now,danger=false,slot,wave=0){
     if(!piece){card.hidden=true;return;}
     card.hidden=false;
-    const key=[piece,team.color,team.undead,team.monster,team.court,team.coven,row,cooldown,turn,danger,slot,wave].join('/');
+    const key=[piece,team.color,team.regular,team.dyed,team.undead,team.monster,team.court,team.coven,team.christmas,row,cooldown,turn,danger,slot,wave].join('/');
     if(key!==previous){
       previous=key;frame=null;
       const info=unitProfile(piece,team.undead,endless,row,cooldown,slot,wave);
       const [dark,,light]=teamColors[team.color];
       card.style.setProperty('--unit-dark',dark);card.style.setProperty('--unit-light',light);
-      name.textContent=info.name;
-      const title=team.coven?coven[info.role]:team.court?court[info.role]:team.monster?creatures[info.role]:info.trait;
-      role.textContent=info.label+' · '+title;
-      role.title=info.trait;
-      name.title=info.name+' · '+info.trait;
-      const voice=team.court&&courtVoices[info.white?'w':'b'][slot??ranks.indexOf(info.role)];
+      const holiday=team.christmas&&christmas[info.role];
+      const royal=holiday&&'kq'.includes(info.role);
+      name.textContent=royal?holiday:info.name;
+      const title=holiday||(team.coven?coven[info.role]:team.court?court[info.role]:team.monster?creatures[info.role]:info.trait);
+      role.textContent=royal?info.label:info.label+' · '+title;
+      role.title=holiday||info.trait;
+      name.title=name.textContent+' · '+(royal?info.label:role.title);
+      const voice=holiday?christmasLines[info.role]:team.court&&courtVoices[info.white?'w':'b'][slot??ranks.indexOf(info.role)];
       const covenLine=team.coven&&!danger&&!cooldown&&covenLines[info.white?'w':'b'][slot??ranks.indexOf(info.role)];
       const line=covenLine||voice?.[danger?1:cooldown?2:0]||(danger?info.danger:info.quote);
       quote.textContent='“'+line+'”';
-      portrait.setAttribute('aria-label',team.color+' '+(team.coven?coven[info.role]:team.court?court[info.role]:team.monster?creatures[info.role]:team.undead?'Undead':'Medieval')+' '+info.label);
+      const shade=team.regular&&!team.dyed?'Original':team.color;
+      const style=team.regular?'Regular set':holiday||team.coven||team.court||team.monster?title:team.undead?'Undead':'Medieval';
+      portrait.setAttribute('aria-label',shade+' '+style+' '+info.label);
       pattern(diagram,info,turn);
       diagram.title=info.move+(info.role==='p'?'. Blue moves, red captures, gold boost.':'');
       diagram.setAttribute('aria-label',diagram.title);
-      label.textContent=info.range?'Range '+info.range:team.coven&&info.role==='b'?'Bow':info.ability;
+      const ranged=info.role==='b'&&(holiday?'rifle':team.coven?'bow':null);
+      label.textContent=info.range?'Range '+info.range:ranged==='rifle'?'Rifle':ranged?'Bow':info.ability;
       skill.classList.toggle('spent',info.unavailable);
       skill.title=info.role==='p'?(endless?'Boost two squares. Three turns to recharge.':'Two squares on the first move only.')+' '+info.ability:info.move;
       ink.clearRect(0,0,11,9);
-      glyphs[team.coven&&info.role==='b'?'bow':info.role].forEach((line,y)=>[...line].forEach((pixel,x)=>{
+      glyphs[ranged||info.role].forEach((line,y)=>[...line].forEach((pixel,x)=>{
         const color={g:'#f2a33b',y:'#ffe47c',w:'#fffcdf'}[pixel];
         if(color){ink.fillStyle=color;ink.fillRect(x,y,1,1);}
       }));
     }
-    const idle=Math.floor(now/145)%16;
+    const idle=team.regular?0:Math.floor(now/145)%16;
     if(frame===idle)return;
     frame=idle;
     ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,96,96);
+    if(team.regular){
+      ctx.translate(48,80);
+      const scale=piece.toLowerCase()==='p'?4:3.5;
+      ctx.scale(scale,scale);
+      drawSoldier(ctx,{piece,x:0,y:0},team);
+      return;
+    }
     const knight=piece.toLowerCase()==='n';
     const roleId=piece.toLowerCase();
-    const size=team.coven?4.5:team.court?({p:4,n:5.3,b:4,r:3.5,q:4.3,k:4.4})[roleId]:knight?3.8:team.monster?4.6:5.2;
-    const feet=team.coven?({p:105,n:104,b:109,r:107,q:132,k:130})[roleId]:team.court?({p:85,n:91,b:104,r:68,q:116,k:85})[roleId]:team.monster?({p:111,n:114,b:124,r:117,k:129,q:128})[roleId]:
+    const size=team.christmas?(knight?3:4):team.coven?4.5:team.court?({p:4,n:5.3,b:4,r:3.5,q:5.4,k:4.4})[roleId]:knight?3.8:team.monster?4.6:5.2;
+    const feet=team.christmas?({p:101,n:88,b:110,r:106,q:112,k:118})[roleId]:team.coven?({p:105,n:104,b:109,r:107,q:132,k:130})[roleId]:team.court?({p:85,n:91,b:104,r:68,q:97,k:85})[roleId]:team.monster?({p:111,n:114,b:124,r:117,k:129,q:128})[roleId]:
       knight?114:'kq'.includes(roleId)?145:123;
     ctx.translate(48,feet);
     ctx.scale(size,size);

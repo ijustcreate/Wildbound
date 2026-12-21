@@ -4,6 +4,33 @@ import {drawTrainPart,trainPartVisibilitySignature} from '../src/train-art.mjs';
 import {defaultTrainDesign,trainInterior} from '../src/train-design.mjs';
 import {nativeCompartmentAisle} from '../src/train-interior.mjs';
 import {trainOcclusionGeometry} from '../src/train-occlusion-geometry.mjs';
+import {solidPart} from '../src/rendering/railway/solid-part.mjs';
+
+test('solid train spans clip at the sprite edge and hand translucent ink to Canvas in order',()=>{
+ const descriptor=Object.getOwnPropertyDescriptor(globalThis,'ImageData');
+ const writes=[];
+ const ctx={putImageData(img){writes.push([...img.data]);},fillRect(...args){writes.push([this.fillStyle,...args]);}};
+ try{
+  globalThis.ImageData=class{constructor(data){this.data=data;}};
+  const pen=solidPart(ctx,3,2,1,1);
+  pen.fillStyle='#123456';
+  pen.fillRect(-2,-1,3,1);
+  pen.fillStyle='#ff9900';
+  pen.fillRect(1,0,9,2);
+  pen.fillStyle='#99887766';
+  pen.fillRect(0,0,1,1);
+  pen.finish();
+  assert.deepEqual(writes,[
+   [18,52,86,255,18,52,86,255,0,0,0,0,0,0,0,0,0,0,0,0,255,153,0,255],
+   ['#99887766',0,0,1,1]
+  ]);
+  solidPart(ctx,1,1,0,0).finish();
+  assert.deepEqual(writes.at(-1),[0,0,0,0]);
+ }finally{
+  if(descriptor)Object.defineProperty(globalThis,'ImageData',descriptor);
+  else delete globalThis.ImageData;
+ }
+});
 
 function frameOptions(values={}){
  return {wallVisibility:new Map(),occlusionFrame:{parts:new Map()},...values};

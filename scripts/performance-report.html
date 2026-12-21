@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildbound · Desktop performance</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101919;color:#f6f1de;font:16px/1.55 system-ui}main,header{max-width:1230px;margin:auto;padding:0 4%}header,nav,.row,.controls{display:flex;align-items:center;gap:16px;flex-wrap:wrap}header,.row{justify-content:space-between}header{padding-block:22px;border-bottom:1px solid #354544}strong,.mint,a{color:#91e3bf}a{text-decoration:none}a:hover{text-decoration:underline}nav{font-size:14px}small,.label{font:600 12px/1.5 Consolas,monospace;letter-spacing:.09em;text-transform:uppercase;color:#eaba79}h1,h2,h3,p{margin:0 0 12px}h1,h2{font-family:Georgia,serif;font-weight:400;line-height:1.07}h1{font-size:clamp(40px,5.3vw,76px);margin-block:16px}h2{font-size:clamp(32px,4vw,47px);margin:10px 0 18px}h3{font-size:21px}p,li{color:#bfcdca}p{max-width:76ch}section{padding:42px 0;border-bottom:1px solid #384a47}.grid,.hero{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.hero{align-items:center;grid-template-columns: .92fr 1.08fr}.card,.box,dialog{background:#192625;border:1px solid #394b46;border-radius:13px;overflow:hidden;color:inherit}.box,.pad{padding:22px}.numbers{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:24px 0 0}.numbers b{display:block;font:500 clamp(20px,2.4vw,32px) Georgia;color:#9eebc7}.numbers span{font-size:13px;color:#baccbf}.shot{display:block;width:100%;padding:0;border:0;background:#081110;position:relative;cursor:zoom-in}.shot img{display:block;width:100%;aspect-ratio:1.85;object-fit:cover;image-rendering:pixelated}.hero img{aspect-ratio:1.38}.shot span{position:absolute;bottom:12px;right:12px;font-size:12px;background:#10201ff0;padding:5px 11px;border-radius:5px}button,select{font:inherit;font-size:14px;color:#eff6ed;background:#233734;padding:9px 14px;border:1px solid #48615b;border-radius:7px;cursor:pointer}button:hover,select:hover,button[aria-pressed=true]{color:#101919;background:#a8e7c9}button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #efbb71}.controls{margin:20px 0;gap:8px}.controls label{margin-left:auto}.bar{display:grid;grid-template-columns:76px 1fr 85px;align-items:center;gap:10px;font-size:14px;margin:10px 0;font-variant-numeric:tabular-nums}.bar i{height:9px;border-radius:2px;background:#eaba79}.bar+.bar i{background:#91e3bf}.bar b{text-align:right}details{border-top:1px solid #3b4c47;margin-top:15px;padding-top:12px}summary{cursor:pointer;color:#9fe2c2}table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}td,th{padding:10px 6px;text-align:right;border-bottom:1px solid #354744}td:first-child,th:first-child{text-align:left}th{color:#b4c9c0;font-weight:500}.scroll{overflow:auto}dialog{width:min(1250px,96vw);max-height:95vh;overflow:auto}dialog::backdrop{background:#050908dd}dialog img{width:100%;display:block;image-rendering:pixelated}dialog .row{margin-bottom:12px}.plot{display:flex;align-items:end;height:155px;background:linear-gradient(transparent 49%,#806747 50%,transparent 51%),#101b1b}.plot i{flex:1;min-width:0;background:#85d9b7}.plot .slow{background:#ffb365}.plot .selected{background:white;outline:1px solid white}input{width:100%;accent-color:#89d7b2}.hint{font-size:14px;color:#b6c6bf;margin-top:12px}.warn{color:#f2b979}.tag{font-size:13px;padding:4px 10px;background:#254137;color:#9decc4;border-radius:5px}ol{padding-left:23px}li{padding:6px 0}footer{padding:30px 0 54px}code{overflow-wrap:anywhere}#findings details{margin:0;padding:15px 0}#findings p{margin:9px 0 0}
+@media(max-width:820px){.hero,.grid{grid-template-columns:1fr}.hero img{aspect-ratio:1.8}.controls label{margin-left:0}.pad,.box{padding:15px}section{padding:30px 0}nav{gap:11px}.row{gap:7px}h3{font-size:18px}th,td{font-size:13px}.bar{grid-template-columns:70px 1fr 76px}}
+@media(max-width:520px){nav{display:grid;grid-template-columns:repeat(3,1fr);width:100%}#builds button{padding:7px}section{scroll-margin-top:10px}}.plot{cursor:crosshair}</style>
+<header><b>◆ &nbsp; W I L D B O U N D</b><nav><a href="#latest">Alpha159</a><a href="#scenes">Scenes</a><a href="#walk">Gameplay</a><a href="#causes">Experiments</a><a href="#findings">13 questions</a><a href="#method">Method</a></nav></header>
+<main>
+<section class="hero"><div><small>Desktop performance &nbsp; / &nbsp; Alpha 157 – 159</small>
+<h1>Hogwarts still<br>slows down.</h1>
+<p>Alpha159 averaged <strong>26.25 FPS</strong> at Main Entry, compared with <strong>27.48 FPS</strong> on Alpha158 in the same session. The geometry change did not show a clear gameplay improvement.</p><p>The reported 2 FPS drop remains unexplained.</p>
+<a href="#latest">See Alpha159 results ↓</a><div class="numbers" id="headline"></div></div><div class="card" id="hero"></div></section>
+<section id="latest"><small>Latest build &nbsp; / &nbsp; Alpha159</small><h2>Does the new build help?</h2>
+<p id="verdict"></p><div class="box scroll" id="recent"></div><p class="hint">Current focused walks at Main Entry, listed in run order. Each contains 360 frame intervals. The traces below let you inspect individual hitches.</p>
+<details open><summary>Alpha159 draw time checks against Alpha158</summary><div class="scroll" id="changes"></div><p class="hint">Three offscreen runs per build. A warning means median or p95 draw time rose by more than 5%. Alpha159 ran later, so changes in machine load may affect these differences.</p></details>
+</section><section id="scenes"><small>01 &nbsp; / &nbsp; Matched desktop tests</small><h2>Explore the four scenes</h2><p id="lead"></p>
+<p>Each bar shows time spent drawing one frame in a hidden Electron window. Shorter is better. Select a screenshot to compare the two builds at full resolution.</p>
+<div class="controls" id="controls"><button aria-pressed="true">All scenes</button><button>Hogwarts</button><button>Lobby</button><button>Reedwatch</button>
+<label>Sort by <select id="sort"><option value="cost">Slowest draw</option><option value="gain">Largest improvement</option><option value="cold">Longest warmup draw</option><option value="name">Scene name</option></select></label>
+<select aria-label="Draw statistic" id="metric"><option value="median">Median</option><option value="p95">95th percentile</option><option value="worst">Worst</option></select></div>
+<div class="grid" id="cards"></div><p class="hint">Same scale across scenes for each statistic. Three runs per build, 36 moving frames per run. Warmup is excluded from the bars. The staff view follows Main Entry and can reuse castle assets.</p></section>
+<section id="walk"><small>02 &nbsp; / &nbsp; Focused gameplay</small><h2>Inside the Hogwarts walk</h2>
+<p>One equipped player, 1762 × 938, zoom 1, dynamic shadows on. The table preserves the two archived Alpha158 walks. The explorer includes current recordings. Alpha157 lacked the same Hogwarts route in its packaged FPS tool.</p>
+<div class="grid"><div class="box scroll" id="walktable"></div><div class="box"><div class="row"><h3>Frame explorer</h3><select aria-label="Walk length" id="run"><option value="1">360 frames</option><option value="0">120 frames</option></select></div>
+<p class="hint">Drag to inspect a frame. Amber marks intervals above 33 ms. The line is 33 ms. Heights are capped at 66 ms. Select any bar for the exact time.</p>
+<div id="plot" class="plot"></div><input id="seek" type="range" min="1" aria-label="Frame number"><div id="sample"></div><div class="controls"><button id="worst">Jump to worst</button><button id="view">View walk capture ↗</button></div><p class="hint">The capture shows the route. Individual frames have timing data only. Simulation and draw costs need not add up to the interval.</p></div></div></section>
+<section id="causes"><small>03 &nbsp; / &nbsp; Single-change tests</small><h2>What made the difference?</h2><p>Each experiment restored one older behavior in memory on Alpha158. Compare median draw time in milliseconds across the same row. These single passes are directional evidence. Their effects can overlap.</p><div class="box scroll" id="variants"></div>
+<div class="grid" style="margin-top:20px"><div class="box"><h3>Why keep direct drawing?</h3><p id="direct"></p><p>A smaller wall cache had mixed results across the two castle views. Measure memory and revisits before increasing the limit again.</p></div><div class="box"><h3>Castle geometry check</h3><p id="geometry"></p><p>This measures one function in Node. A shorter loading pause for players still needs verification.</p></div></div>
+<details><summary>Five hottest source locations in the archived Main Entry CPU profile</summary><div id="cpu"></div><p class="hint">Self samples in game source only, including setup and warmup. Sampling counts are not milliseconds. The profile excludes native browser and GPU work.</p></details></section>
+<section><small>Priorities for the next test</small><h2>What to fix next</h2><ol>
+<li><strong>Trace room entry.</strong> Record the time from using the door to regaining control. Split floor preparation, stairs and wall projections, then try preparing the largest cost during the existing loading phase.</li>
+<li><strong>Check the staff room again.</strong> Its p95 rose from 50.8 to 54.7 ms even though median draw time barely moved. Alternate packages under stable power and background load.</li>
+<li><strong>Reproduce the original session.</strong> Capture a 30-minute route through the map, crowded rooms and combat with periodic memory readings. Keep the ticket open until the reported stalls can be explained.</li></ol></section>
+<section id="findings"><small>04 &nbsp; / &nbsp; Evidence and gaps</small><h2>13 questions from the review</h2><div id="questions"></div></section>
+<section id="method"><small>05 &nbsp; / &nbsp; Reproduction</small><h2>How to read these numbers</h2><p id="hardware"></p>
+<p>Fresh comparisons used temporary profiles, muted audio, a fixed seed and one 1/30-second simulation step per callback. The offscreen run order was 157/158, 158/157, 157/158, then three runs of 159. The offscreen drawing timer excludes display scheduling. Each p95 and p99 uses the nearest rank. The 1% low is 1000 divided by the mean of the slowest 1% of frame intervals, rounding the sample count up. Each walk has fewer than 1,000 intervals. A pooled 0.1% low across three current walks uses only two samples per build.</p>
+<p>A rise above 5% in either median or p95 draw time flags a regression. Treat this as a prompt to investigate. System load varied, and three short runs cannot establish statistical significance.</p>
+<p>For a fresh comparison, run <code>node scripts/compare-desktop-areas.cjs 158 159</code> in the repository. Exit code 2 flags a regression. This site preserves the original recordings. The download includes raw timing samples and omits profile paths and player data.</p>
+<button id="download">Download measurements ↓ JSON</button></section>
+<footer class="row"><small>Wildbound &nbsp; / &nbsp; Local report</small><a href="#">Back to top ↑</a></footer>
+</main><dialog id="preview"><div class="row"><b id="title"></b><div id="builds"></div><button id="close">Close ×</button></div><img id="full" alt=""></dialog>
+<script>
+const data=/*DATA*/,images=/*IMAGES*/;
+const $=id=>document.getElementById(id),put=(id,html)=>$(id).innerHTML=html,f=n=>n.toFixed(2),ms=n=>f(n)+' ms';
+const names={lobby:'Lobby',hogwarts:'Main Entry','hogwarts-staff':'Staff Dormitories',reedwatch:'Reedwatch',walk:'Main Entry · focused walk'};
+const {scenes,walks,variants,geometry:g,hardware:h}=data,entry=scenes.find(s=>s.name==='hogwarts'),w=walks[1];
+const table=(heads,rows)=>'<table><thead><tr>'+heads.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+const numbers=rows=>rows.map(([v,label])=>'<div><b>'+v+'</b><span>'+label+'</span></div>').join('');
+function shot(name,i=1){return '<button class="shot" data-shot="'+name+'"><img src="'+images[name][i]+'" alt="Compare '+names[name]+' screenshots"><span>Compare builds ↗</span></button>'}
+put('lead','At Hogwarts Main Entry, median draw time fell from '+ms(entry.before.draw.median)+' to '+ms(entry.after.draw.median)+' in matched offscreen tests. The slowest Alpha158 warmup draw there still took '+f(entry.after.cold/1000)+' seconds.');
+put('headline',numbers([['6','focused walks'],['2,160','frame intervals'],['188','over 50 ms · 159']]));
+put('hero',shot('hogwarts',2)+'<div class="pad row"><b>Hogwarts · Main Entry</b><span class="tag">Alpha159</span></div>');
+function preview(key,i=1){
+ const d=$('preview');$('title').textContent=names[key];$('full').src=key==='walk'?images.walk[$('run').value]:images[key][i];$('full').alt=names[key]+' Alpha'+(key==='walk'?walks[$('run').value].v:157+i);
+ put('builds',key==='walk'?('Alpha'+walks[$('run').value].v+(+$('run').value===0?' · representative scene':'')):[0,1,2].map(j=>'<button aria-pressed="'+(i===j)+'">Alpha'+(157+j)+'</button>').join(' '));
+ [...$('builds').children].forEach((b,j)=>b.onclick=()=>preview(key,j));if(!d.open)d.showModal();
+}
+$('close').onclick=()=>$('preview').close();$('view').onclick=()=>preview('walk');
+document.addEventListener('click',e=>{const s=e.target.closest('[data-shot]');if(s)preview(s.dataset.shot,s.closest("#hero")?2:1)});
+let filter='All scenes';
+function cards(){
+ const k=$('metric').value,cost=s=>s.after.draw[k],gain=s=>100*(1-cost(s)/s.before.draw[k]);
+ const max=Math.max(...scenes.flatMap(s=>[s.before.draw[k],cost(s)]));
+ const sort={cost:(a,b)=>cost(b)-cost(a),gain:(a,b)=>gain(b)-gain(a),cold:(a,b)=>b.after.cold-a.after.cold,name:(a,b)=>names[a.name].localeCompare(names[b.name])};
+ const selected=scenes.filter(s=>filter==='All scenes'||(filter==='Hogwarts'?s.name.startsWith('hogwarts'):names[s.name]===filter)).sort(sort[$('sort').value]);
+ put('cards',selected.map(s=>{
+ const pair=[s.before,s.after],row=(label,fn)=>[label,...pair.map(fn)];
+ return '<article class="card">'+shot(s.name)+'<div class="pad"><small>'+(s.name.startsWith('hogwarts')?'Hogwarts · Floor 1':s.name==='lobby'?'Character selection':'Wild Lands')+'</small><div class="row"><h3>'+names[s.name]+'</h3><span class="tag">'+Math.abs(gain(s)).toFixed(1)+'% '+(gain(s)>0?'less':'more')+' time</span></div>'+
+ pair.map((r,i)=>'<div class="bar"><span>Alpha'+(157+i)+'</span><i style="width:'+100*r.draw[k]/max+'%"></i><b>'+ms(r.draw[k])+'</b></div>').join('')+
+ '<details><summary>Breakdown and run medians</summary><p class="hint">'+s.context.canvas.join(' × ')+' · 108 frames per build · '+s.context.enemies+' enemies</p>'+
+ table(['Milliseconds','157','158'],[...['median','p95','p99','worst'].map(key=>row('Draw '+key,r=>f(r.draw[key]))),row('Update median',r=>f(r.update.median)),row('Actor mean¹',r=>f(r.actors)),row('Warmup max',r=>f(r.cold)),...[0,1,2].map(i=>row('Run '+(i+1)+' median',r=>{const a=r.runs[i].samples.draw.slice().sort((a,b)=>a-b);return f((a[17]+a[18])/2)}))])+'<p class="hint">¹ Median of three per-run actor averages, included in draw time.</p></details></div></article>'
+ }).join(''));
+}
+document.querySelectorAll('#controls button').forEach(b=>b.onclick=()=>{filter=b.textContent;document.querySelectorAll('#controls button').forEach(x=>x.setAttribute('aria-pressed',b===x));cards()});$('sort').onchange=$('metric').onchange=cards;cards();
+put('walktable',table(['Measurement','120 frames','360 frames'],[['Average FPS','fps'],['1% low FPS','low'],['Median ms','median'],['p95 ms','p95'],['p99 ms','p99'],['Worst ms','worst']].map(([label,k])=>[label,...walks.slice(0,2).map(r=>f(r.stats[k]))]).concat([['Over 33 / 50 / 100 ms',...walks.slice(0,2).map(r=>r.stats.over.join(' / '))],['Startup max ms',...walks.slice(0,2).map(r=>f(r.startup.worstDraw))]]))+'<p class="hint">Too few frames for 0.1% lows. The 1% lows use just two and four intervals respectively.</p>');
+const now=walks.slice(2);
+const summary=['158','159'].map(v=>{
+ const runs=now.filter(r=>r.v===v),times=runs.flatMap(r=>r.intervals).sort((a,b)=>a-b);
+ const low=p=>{const a=times.slice(-Math.ceil(times.length*p));return 1000*a.length/a.reduce((x,y)=>x+y)};
+ return {v,fps:1000*times.length/times.reduce((x,y)=>x+y),low:low(.01),rare:low(.001),over:times.filter(t=>t>50).length,max:times.at(-1),heap:Math.max(...runs.flatMap(r=>r.trace.map(t=>t[2])))/1e6};
+});
+put('verdict','In three current walks per build, Alpha158 averaged '+f(summary[0].fps)+' FPS and Alpha159 averaged '+f(summary[1].fps)+' FPS. Both fell short of the proposed 58 FPS target. Alpha158 also ran much slower than its archived recording. The test environment varied enough that the earlier 57.45 FPS result is a poor baseline for this session.');
+put('recent',table(['Build','FPS','1% low','0.1% low¹','Over 50 ms','Worst ms','Peak JS heap MB'],summary.map(s=>['Alpha'+s.v,f(s.fps),f(s.low),f(s.rare),s.over,f(s.max),f(s.heap)]))+'<p class="hint">Alpha159 had 188 intervals above 50 ms versus 143 in Alpha158, but fewer above 100 ms (10 versus 14). Drawing took more time than simulation in every walk.</p><p class="hint">¹ Pooled over 1,080 intervals per build. Only two intervals determine the 0.1% low. Heap estimates exclude GPU and native memory.</p>'+
+ table(['Walk','FPS','Sim²','Draw²','p95','p99','Worst','Startup max','>50 ms'],now.map((r,i)=>['<a href="#walk" data-run="'+(i+2)+'">'+r.v+' · '+(i+1)+' ↗</a>',f(r.stats.fps),f(r.sim),f(r.draw),f(r.stats.p95),f(r.stats.p99),f(r.stats.worst),f(r.startup.worstDraw),r.stats.over[1]]))+'<p class="hint">² Median simulation and drawing time. All times in milliseconds. Select a walk to inspect its worst frame.</p>');
+put('changes',table(['Scene','158 median','159 median','158 p95','159 p95','159 warmup max','Check'],data.latest.map(s=>[names[s.name],ms(s.before.draw.median),ms(s.after.draw.median),ms(s.before.draw.p95),ms(s.after.draw.p95),ms(s.after.cold),s.regression?'<span class="warn">Investigate</span>':'Within limit'])));
+put('run',walks.map((r,i)=>'<option value="'+i+'">Alpha'+r.v+' · '+(i<2?'archive '+r.frames:'walk '+(i-1))+'</option>').join(''));
+$('run').value='2';
+document.querySelectorAll('[data-run]').forEach(a=>a.onclick=()=>{$('run').value=a.dataset.run;plot()});
+$('plot').onclick=e=>{const b=$('plot').getBoundingClientRect();$('seek').value=1+Math.floor((e.clientX-b.left)/b.width*walks[$('run').value].frames);frame()};
+function frame(){
+ const r=walks[$('run').value],i=+$('seek').value-1,[sim,draw,heap]=r.trace[i];
+ $('plot').querySelector('.selected')?.classList.remove('selected');$('plot').children[i].classList.add('selected');
+ put('sample','Frame '+(i+1)+' of '+r.frames+' · <strong>'+ms(r.intervals[i])+'</strong><br>Simulation '+ms(sim)+' · draw '+ms(draw)+'<br>Reported JS heap '+f(heap/1e6)+' MB');
+}
+function worst(){const r=walks[$('run').value];$('seek').value=r.intervals.indexOf(r.stats.worst)+1;frame()}
+function plot(){const r=walks[$('run').value];$('seek').max=r.frames;put('plot',r.intervals.map(n=>'<i class="'+(n>33?'slow':'')+'" style="height:'+Math.min(100,n*100/66)+'%"></i>').join(''));worst()}
+$('run').onchange=plot;$('seek').oninput=frame;$('worst').onclick=worst;plot();
+put('variants',table(['Scene','Alpha158','Old outlines','Old pose timing & lobby','12 wall projections'],scenes.map(s=>[names[s.name],f(s.after.draw.median),...variants.map(v=>v[s.name]?f(v[s.name]):'—')])));
+put('direct','At Main Entry the old character renderer took '+ms(variants[0].hogwarts)+' per draw, versus '+ms(entry.after.draw.median)+' in the three-run baseline. In Reedwatch the older pose behavior took '+ms(variants[1].reedwatch)+', versus '+ms(scenes.find(s=>s.name==='reedwatch').after.draw.median)+'.');
+put('geometry','The revision skips edges that cannot cross the current scanline. All '+g.checks.toLocaleString('en-US')+' checks on '+g.shapes+' polygons matched Alpha158. Median time for one full sweep fell from '+ms(g.med[0])+' to '+ms(g.med[1])+' across nine pairs. A profiled source pass still recorded a 1.41 s warmup draw at Main Entry.');
+put('cpu',table(['Source location','Self samples'],data.cpu));
+const questions=[
+['Partial','Before and after','Drawing improved in all four scenes. A matched focused FPS comparison is still missing.'],
+['Partial','Slowest frames','The longer archived walk returned '+f(w.stats.low)+' FPS for its 1% low. The pooled current walks barely reach the minimum for 0.1% lows.'],
+['Measured','Frame pacing','The longer archived recording had '+w.stats.over[1]+' interval over 50 ms. Inspect the worst frame in Gameplay.'],
+['Partial','Machine and settings',h.cpu+' · '+f(h.ram/1073741824)+' GiB RAM. Refresh rate, power mode and background load were uncontrolled.'],
+['Partial','Remaining bottleneck','The Main Entry actor draw averaged '+ms(entry.after.actors)+' per frame in the middle run by actor cost. Separate GPU time, loading and garbage collection still need traces.'],
+['Partial','Individual changes','The single-change tests implicate outline work most strongly. Repeat with randomized order before attributing exact percentages.'],
+['Open','Wall cache memory','Measure retained canvas bytes and process memory at 12 and 48 projections across repeated visits. JS heap alone misses graphics allocations.'],
+['Partial','Cold entry','The peak warmup draw excludes traversal, asset loading before the first tick and time to regain control. Time the full doorway interaction.'],
+['Open','Sustained play','Record 30–60 minutes with periodic memory and frame samples. Compare early and late windows at the same location.'],
+['Open','Population scaling','Repeat with two players, combat and controlled NPC counts. The four scenes use one equipped character.'],
+['Partial','Route coverage','Lobby, Main Entry, Staff Dormitories and Reedwatch are covered. Map UI, customization, swimming, open wilderness, exterior and combat still need matched runs.'],
+['Open','Animation smoothness','Review moving captures at normal speed and frame by frame during idle, speech, turning and input. Still previews cannot show judder.'],
+['Open','Real save reproduction','A seeded temporary profile cannot establish the cause of a slowdown on the original save. Reproduce on an authorized backup with matching progression.']];
+put('questions',questions.map(([status,name,text],i)=>'<details><summary>'+String(i+1).padStart(2,'0')+' &nbsp; '+name+' &nbsp; <small>'+status+'</small></summary><p>'+text+'</p></details>').join(''));
+put('hardware',h.cpu+' · '+f(h.ram/1073741824)+' GiB · '+h.devices[0].deviceString+' reported · Electron '+h.electron+'. Canvas acceleration, rasterization and GPU compositing were enabled in the archived 360-frame walk and first current Alpha159 walk. The device list does not confirm which GPU executed every operation.');
+$('download').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='wildbound-157-159.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+</script></html>

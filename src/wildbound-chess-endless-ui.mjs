@@ -1,115 +1,29 @@
+import {grass,obstacle,tabletop} from './wildbound-chess-terrain.mjs';
 import {witnessReactions} from './wildbound-chess-crowd.mjs';
 import {persona} from './wildbound-chess-roster.mjs';
 import {unitCard} from './wildbound-chess-card.mjs';
 import {chessTile,chessOutlines,kingBadge,pixelEdge} from './wildbound-chess-highlights.mjs';
-import {chessScreenStep,CHESS_VIEW_STEP} from './wildbound-chess-view.mjs';
+import {chessScreenStep,CHESS_VIEW_STEP,CHESS_CANVAS_WIDTH,CHESS_TILE_WIDTH as W,CHESS_TILE_HEIGHT as H} from './wildbound-chess-view.mjs';
 import {EndlessChess,cellKey,noise} from './wildbound-chess-endless.mjs';
 import {kingRimPoint,drawKingBeacon} from './wildbound-chess-beacons.mjs';
-import {drawMeadowPatch} from './meadow-art.mjs';
-import {paintPineTier} from './forest-pine-art.mjs';
-import {drawSoldier,wizardFrame,chessTiming,drawDefeat,drawReaction} from './wildbound-chess-armies.mjs';
-import {ellipse} from './player-motion.mjs';
+import {boardUnitScale,chessIdle,drawSoldier,wizardFrame,chessTiming,drawDefeat,drawReaction} from './wildbound-chess-armies.mjs';
+import {tickChessAudio} from './wildbound-chess-audio.mjs';
 
-const W=40,H=28,cols=15,rows=14;
-const clampZoom=value=>Math.min(2.5,Math.max(.55,value));
+// The oval is 600 logical pixels across, displayed at the same width as
+// the ordinary board. Scale figures, ground and pointer offsets together.
+const cols=600/W,rows=392/H,zoom=600/CHESS_CANVAS_WIDTH;
+const foot=6;
 const names={p:'Pawn',n:'Knight',b:'Bishop',r:'Rook',q:'Queen',k:'King'};
-const tiles=new Map();
 function sprite(w,h,paint){
   const canvas=document.createElement('canvas');
   canvas.width=w;canvas.height=h;
   paint(canvas.getContext('2d'));
   return canvas;
 }
-// The tabletop stays fixed. Only the meadow travels through its opening.
+// Turning carries the rim with the field. Panning only moves the meadow.
 const cx=W*cols/2,cy=H*rows/2,rxTable=280,ryTable=160;
 const taper=y=>1+.095*y/ryTable;
 const rimDistance=(x,y)=>Math.hypot(x/rxTable,y/ryTable);
-function tabletop(){
-  return sprite(cx*2,cy*2,c=>{
-    function disc(dx,dy,drop,paint){
-      const rx=rxTable+dx,ry=ryTable+dy;
-      for(let y=-ry;y<=ry;y++){
-        const span=Math.round(rx*Math.sqrt(1-(y/ry)**2));
-        c.fillStyle=paint;c.fillRect(cx-span,cy+y+drop,span*2,1);
-      }
-    }
-    disc(17,10,15,'#30221e');
-    disc(16,9,13,'#614032');
-    disc(16,9,10,'#8c593b');
-    disc(16,9,8,'#50362b');
-    disc(16,9,6,'#9f6743');
-    disc(17,10,1,'#402d24');
-    disc(15,8,0,'#b3794d');
-    disc(13,7,0,'#ebc68a');
-    disc(11,6,0,'#c69867');
-    disc(4,3,0,'#754732');
-    disc(2,1,0,'#3e3523');
-    for(let i=0;i<32;i++){
-      const t=i*Math.PI/16,x=Math.round(cx+289*Math.cos(t)),y=Math.round(cy+165*Math.sin(t));
-      // Inlaid compass points and short facets on the front bevel.
-      if(i>0&&i<16){
-        const lip=Math.round(cy+169*Math.sin(t))+9;
-        const edge=Math.round(cx+296*Math.cos(t));
-        c.fillStyle='#4b3026';c.fillRect(edge-1,lip-5,2,10);
-        c.fillStyle='#cd945e';c.fillRect(edge+1,lip-4,1,7);
-      }
-      if(i%4===0){
-        for(const [r,paint] of [[6,'#553123'],[5,'#ecc180'],[3,'#226251'],[2,'#73cbaa']]){
-          c.fillStyle=paint;
-          for(let j=-r;j<=r;j++){
-            const half=r-Math.abs(j);
-            c.fillRect(x-half,y+j,2*half+1,1);
-          }
-        }
-        c.fillStyle='#fff4bd';c.fillRect(x-1,y-2,2,2);
-        continue;
-      }
-      c.fillStyle='#6a4430';c.fillRect(x-2,y-1,5,4);
-      c.fillStyle='#f4cf8e';c.fillRect(x-1,y-1,3,3);
-      c.fillStyle='#fff2bc';c.fillRect(x-1,y-1,2,1);
-    }
-  });
-}
-function grass(x,y,seed){
-  const tone=(x+y)&1,variant=noise(seed,x,y)%12,key=variant*2+tone;
-  if(!tiles.has(key)){
-    const patch=sprite(80,56,c=>drawMeadowPatch(c,0,0,80,56,variant+17));
-    tiles.set(key,sprite(20,14,c=>{
-      c.drawImage(patch,0,0,20,14);
-      c.fillStyle=tone?'#19463080':'#e3ee888c';
-      c.fillRect(0,0,20,14);
-    }));
-  }
-  return tiles.get(key);
-}
-const pines=['#162d27','#1c3e30','#1d4b33','#245d3c','#377747','#57944a','#86b557','#c4d868'];
-function obstacle(kind,v){
-  const id=kind+v;
-  const tree=kind==='tree';
-  if(!tiles.has(id))tiles.set(id,sprite(tree?76:40,tree?82:42,c=>{
-    if(tree){
-      c.fillStyle='#302720';c.fillRect(33,42,10,36);c.fillRect(30,75,16,3);
-      c.fillStyle='#965533';c.fillRect(34,49,6,27);c.fillRect(32,75,4,2);
-      c.fillStyle='#df9752';c.fillRect(35,56,2,16);
-      for(let j=0;j<5;j++)paintPineTier(c,38,54-j*10,30-j*5,11,pines,v+j,{top:j===4});
-    }else{
-      const shades=['#263835','#48575a','#78817e','#a6a99a','#ded9b0'];
-      const poly=(i,coords)=>{
-        c.fillStyle=shades[i];c.beginPath();
-        for(const [x,y] of coords)c.lineTo(x,y);
-        c.fill();
-      };
-      poly(0,[[4,34],[7,24],[15,17],[24,16],[33,23],[35,34],[27,39],[10,38]]);
-      poly(1,[[6,33],[12,23],[24,18],[31,24],[33,33],[25,37],[11,36]]);
-      poly(2,[[6,32],[8,25],[16,18],[24,18],[19,33],[11,36]]);
-      poly(3,[[8,25],[16,18],[24,18],[28,23],[17,28]]);
-      poly(4,[[9,25],[16,18],[23,18],[15,21]]);
-      ellipse(c,29,35,5,3,shades[2]);ellipse(c,28,33,3,1,shades[4]);
-      c.fillStyle='#83ad4d';c.fillRect(12+v,23,5,2);c.fillRect(11+v,25,3,3);
-    }
-  }));
-  return tiles.get(id);
-}
 const element=(tag,cls,label)=>{
   const node=document.createElement(tag);
   node.className=cls;
@@ -120,7 +34,7 @@ const element=(tag,cls,label)=>{
 export function openEndless(state,leave){
   const root=element('section','wb-endless');
   const stage=element('div','wb-endless-table');
-  const overhead=204; // Headroom for the tallest pine at 250% zoom.
+  const overhead=128; // Headroom for a pine at the far rim.
   const canvas=element('canvas','wb-chess-canvas');
   canvas.width=W*cols*2;canvas.height=(H*rows+overhead)*2;canvas.tabIndex=0;
   canvas.setAttribute('aria-label','Endless chess field. Rim crowns point to offscreen kings: blue is yours, red is the enemy.');
@@ -128,7 +42,7 @@ export function openEndless(state,leave){
   const surface=canvas.getContext('2d');
   const ground=document.createElement('canvas');
   ground.width=canvas.width;ground.height=H*rows*2;
-  const c=ground.getContext('2d'),table=tabletop();
+  const c=ground.getContext('2d'),table=tabletop(cx,cy,rxTable,ryTable);
   const inset=sprite(2*cx,2*cy,ctx=>{
     ctx.translate(cx,cy);ctx.scale(rxTable,ryTable);
     const shade=ctx.createRadialGradient(0,0,.8,0,0,1);
@@ -150,11 +64,13 @@ export function openEndless(state,leave){
   const reward=element('div','wb-chess-actions');
   dock.append(info,status,reward,actions,help);
   stage.append(canvas);root.append(stage);
-  const card=unitCard(root,true);
-  root.append(dock);
+  const footer=element('div','wb-chess-footer');
+  const card=unitCard(footer,true);
+  footer.append(dock);
+  root.append(footer);
   state.dialog.append(root);
   let hover,game,focus,selected,moves,origin,action,frame,deadline=0,threats,last;
-  let angle=0,stop=0,spin,saveTimer,confirmTimer,zoom=1;
+  let angle=0,stop=0,spin,saveTimer,confirmTimer;
   const saved=state.hero?.field?.endlessChess;
   const position=pos=>pos&&Number.isFinite(pos.x)&&Number.isFinite(pos.y)?{x:pos.x,y:pos.y}:null;
   function save(){
@@ -162,7 +78,7 @@ export function openEndless(state,leave){
     if(!state.hero)return;
     state.hero.field??={};
     state.hero.field.endlessChess={...game.save(),view:{origin:position(origin),focus:position(focus),
-      selected:position(selected),last:last&&{...position(last),from:position(last.from)},stop,zoom}};
+      selected:position(selected),last:last&&{...position(last),from:position(last.from)},stop}};
     state.world?.persist?.();
   }
   function button(parent,text,fn){
@@ -176,7 +92,7 @@ export function openEndless(state,leave){
   }
   function reset(){
     game=state.endlessWorld=new EndlessChess();
-    zoom=1;origin={x:4,y:4};focus={x:4,y:6};action=selected=last=null;
+    origin={x:4,y:4};focus={x:4,y:6};action=selected=last=null;
     reward.replaceChildren();
     canvas.focus({preventScroll:true});refresh();save();
   }
@@ -221,7 +137,7 @@ export function openEndless(state,leave){
     help.textContent=game.recover&&!action?'Reinforcement appears beside your king':selected?.role==='p'?
       'Move straight in any direction · Capture diagonally · Sprint rests for 3 turns':
       state.controller?'D-pad move · Right stick pan · LT / RT rotate · LB / RB controls · Back cancel':
-      'Wheel zoom · Drag to explore · Q / E rotate · Enter select · Esc back';
+      'Drag or scroll to pan · Q / E rotate · Enter select · Esc back';
     reward.hidden=!game.recover||!!action;
     if(!reward.hidden && !reward.children.length){
       let index=0;
@@ -245,7 +161,7 @@ export function openEndless(state,leave){
     cameraChanged();
   }
   function updateScore(){
-    score.textContent='Turn '+game.round+'   •   Crowns '+game.crowns+'   •   Fallen '+game.lost.length+'   •   '+Math.round(zoom*100)+'%';
+    score.textContent='Turn '+game.round+'   •   Crowns '+game.crowns+'   •   Fallen '+game.lost.length;
   }
   function cameraChanged(){
     hover=null;
@@ -283,6 +199,9 @@ export function openEndless(state,leave){
       other.side===target.side&&Math.max(Math.abs(other.x-x),Math.abs(other.y-y))===1
     ),Math.floor(Math.random()*0x7fffffff)):[];
     action={...move,timing,witnesses,start:performance.now(),duration:Math.min(1800,timing.duration)};
+    const rate=action.duration/timing.duration;
+    action.chessAudio={wizard:true,capture:!!target,cast:timing.cast,charge:timing.charge,started:action.start,
+      duration:action.duration,hit:timing.hit*rate,occupy:timing.occupy*rate};
     last=move;
     follow(x,y);
     refresh();save();
@@ -299,7 +218,7 @@ export function openEndless(state,leave){
   }
   const point=({x,y})=>{
     const [a,b]=project(x+.5,y+.5);
-    return [a*W,b*H+9];
+    return [a*W,b*H+foot];
   };
 
   function render(now){
@@ -335,7 +254,7 @@ export function openEndless(state,leave){
       for(let i=0;i<4;i++){
         const bits=h>>>(i*6);
         if(bits%4===0)continue;
-        const tx=px+(i<2?3+i*18+bits%16:bits%3-1),ty=py+(i<2?bits%3-1:4+(i-2)*13+bits%10);
+        const tx=px+(i<2?(3+i*18+bits%16)*W/40:bits%3-1),ty=py+(i<2?bits%3-1:(4+(i-2)*13+bits%10)*H/28);
         c.fillStyle=light?'#99bd58':'#407847';
         c.fillRect(tx-2,ty-1,5,2);c.fillRect(tx-3,ty-2,2,2);c.fillRect(tx+2,ty-2-bits%2,1,3);
         c.fillStyle=light?'#cae276':'#74a34d';c.fillRect(tx,ty-2-(bits%3),1,3);
@@ -359,13 +278,13 @@ export function openEndless(state,leave){
         if(chosen)selectedOutline=points;
         if(cursor)cursorOutline=points;
       }
-      const at={x:a*W,y:b*H+9};
+      const at={x:a*W,y:b*H+foot};
       if(terrain){
         const h=noise(game.seed+73,x,y),tree=terrain==='tree';
-        const size=(tree ? .8 : .69)+(h%7)*.065;
+        const size=(tree ? .52 : .46)+(h%7)*.045;
         objects.push({...at,key,tree,size,sprite:obstacle(terrain,(h>>>5)%4)});
       }
-      if(unit&&unit!==action?.u)objects.push({...at,u:unit,direction:((unit.side==='w'?4:0)+Math.round(angle/CHESS_VIEW_STEP)+8)%8,idle:Math.floor((now/2600+noise(1,x,y)%11/11)%1*16)/16});
+      if(unit&&unit!==action?.u)objects.push({...at,u:unit,direction:((unit.side==='w'?4:0)+Math.round(angle/CHESS_VIEW_STEP)+8)%8,idle:chessIdle(now,noise(1,x,y)%997)});
     }
     chessOutlines(c,selectedOutline,cursorOutline);
     let impact;
@@ -380,17 +299,18 @@ export function openEndless(state,leave){
     }
     objects.sort((a,b)=>a.y-b.y||Number(!!b.sprite)-Number(!!a.sprite));
     function visibility(x,y){
-      const depth=(y-9-cy)*zoom,across=(x-cx)*zoom*taper(depth);
+      const depth=(y-foot-cy)*zoom,across=(x-cx)*zoom*taper(depth);
       return rimDistance(across,depth)<=1 ? 1 : 0;
     }
     const units=objects.filter(o=>o.u&&visibility(o.x,o.y));
+    for(const o of units)o.boardScale=boardUnitScale(o.u.piece,state.teams[o.u.side]);
     function terrainSprite(o){
       let masked=false;
       for(const u of units){
         const depth=o.y-u.y;
         if(depth<=.01||depth>o.height)continue;
-        const dx=(u.x-cx)*taper((u.y-9-cy)*zoom)-(o.x-cx)*taper((o.y-9-cy)*zoom);
-        if(Math.abs(dx)>o.width/2+14)continue;
+        const dx=(u.x-cx)*taper((u.y-foot-cy)*zoom)-(o.x-cx)*taper((o.y-foot-cy)*zoom);
+        if(Math.abs(dx)>o.width/2+14*u.boardScale)continue;
         if(!masked){
           brush.clearRect(0,0,cutout.width,cutout.height);
           brush.drawImage(o.sprite,0,0);
@@ -401,8 +321,8 @@ export function openEndless(state,leave){
         brush.globalCompositeOperation='destination-out';
         brush.globalAlpha=Math.min(1,depth/9);
         brush.scale(o.sprite.width/o.width,o.sprite.height/o.height);
-        brush.translate(o.width/2+dx,-o.top-depth-13);
-        brush.scale(u.u.role==='n'?21:17,22);
+        brush.translate(o.width/2+dx,-o.top-depth-13*u.boardScale);
+        brush.scale((u.u.role==='n'?21:17)*u.boardScale,22*u.boardScale);
         const halo=brush.createRadialGradient(0,0,.48,0,0,1.15);
         halo.addColorStop(0,'#000e');halo.addColorStop(1,'#0000');
         brush.fillStyle=halo;brush.fillRect(-1.2,-1.2,2.4,2.4);
@@ -435,7 +355,7 @@ export function openEndless(state,leave){
     c.restore();
     surface.setTransform(2,0,0,2,0,2*overhead);
     surface.clearRect(0,-overhead,2*cx,2*cy+overhead);
-    surface.drawImage(table,0,0);
+    surface.drawImage(table(angle),0,0);
     // Narrow distant rows of the ground and its shadows together. Never
     // stretch figures with the texture, just project their contact points.
     for(let y=-ryTable;y<=ryTable;y++){
@@ -446,7 +366,7 @@ export function openEndless(state,leave){
     }
     surface.drawImage(inset,0,0);
     function atFoot(x,y){
-      const depth=(y-cy)*zoom,across=(x-cx)*zoom*taper(depth-9*zoom);
+      const depth=(y-cy)*zoom,across=(x-cx)*zoom*taper(depth-foot*zoom);
       const alpha=visibility(x,y);
       if(!alpha)return false;
       surface.setTransform(2*zoom,0,0,2*zoom,2*(cx+across-x*zoom),2*(overhead+cy+depth-y*zoom));
@@ -466,7 +386,7 @@ export function openEndless(state,leave){
       const elapsed=(now-action.start)*action.timing.duration/action.duration-action.timing.hit;
       for(const {unit,roll} of action.witnesses){
         const pos=point(unit);
-        if(atFoot(...pos))drawReaction(surface,pos,elapsed,roll,pos[0]<cx?0:7);
+        if(atFoot(...pos))drawReaction(surface,pos,elapsed,roll,pos[0]<cx?0:7,boardUnitScale(unit.piece,state.teams[unit.side]));
       }
     }
     if(!action&&checkers.size){
@@ -489,7 +409,7 @@ export function openEndless(state,leave){
       const king=game.king(side);
       if(!king)continue;
       const actor=objects.find(o=>o.u===king);
-      const [x,y]=actor?[actor.x,actor.y-9]:point(king).map((v,i)=>v-(i?9:0));
+      const [x,y]=actor?[actor.x,actor.y-foot]:point(king).map((v,i)=>v-(i?foot:0));
       const rim=kingRimPoint((x-cx)*zoom,(y-cy)*zoom);
       if(rim)beacons.push({...rim,side});
     }
@@ -505,6 +425,7 @@ export function openEndless(state,leave){
     for(const beacon of beacons)drawKingBeacon(surface,cx+beacon.x,cy+beacon.y,beacon.side,beacon.bearing??beacon);
   }
   function step(now){
+    if(action)tickChessAudio(state.world?.trainAudio,action.chessAudio,null,now);
     if(action&&now-action.start>=action.duration){
       const won=action.target?.role==='k'&&action.u.side==='w';
       action=null;
@@ -543,16 +464,12 @@ export function openEndless(state,leave){
   canvas.addEventListener('wheel',e=>{
     e.preventDefault();
     e.stopPropagation();
-    if(drag||!e.deltaY)return;
-    const pixels=e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?canvas.clientHeight:1);
-    const nextZoom=clampZoom(zoom*Math.pow(1.16,-Math.max(-3,Math.min(3,pixels/100))));
-    if(nextZoom===zoom)return;
-    // The point beneath the mouse remains stationary, including at diagonal stops.
-    const {offset:[a,b],inside}=screen(e);
-    if(!inside)return;
-    const shift=1-zoom/nextZoom;
-    origin.x+=a*shift;origin.y+=b*shift;
-    zoom=nextZoom;updateScore();
+    if(drag||spin||!screen(e).inside)return;
+    const scale=stage.getBoundingClientRect().width/CHESS_CANVAS_WIDTH;
+    const unit=e.deltaMode===1?24:e.deltaMode===2?stage.clientHeight:1;
+    const dx=e.deltaX||(e.shiftKey?e.deltaY:0),dy=e.shiftKey?0:e.deltaY;
+    const [a,b]=inverse(dx*unit/(scale*W),dy*unit/(scale*H));
+    origin.x+=a;origin.y+=b;
     cameraChanged();
   },{passive:false});
   canvas.onpointerdown=e=>{
@@ -629,7 +546,6 @@ export function openEndless(state,leave){
     canvas.focus({preventScroll:true});
     if(position(view?.origin)&&position(view.focus)){
       origin=position(view.origin);focus=position(view.focus);
-      if(Number.isFinite(view.zoom))zoom=clampZoom(view.zoom);
       if(Number.isInteger(view.stop)&&view.stop>=0&&view.stop<8)stop=view.stop;
       angle=stop*CHESS_VIEW_STEP;
       if(position(view.last)&&position(view.last.from))last=view.last;

@@ -122,7 +122,8 @@ export function alleyShopGround(shop){
  if(shop.id==='quidditch')return {x:shop.x-150,y:shop.y-91,w:150+OLLIVANDERS_LAYOUT.halfWidth,h:182};
  return {x:shop.x-150,y:shop.y-91,w:300,h:182};
 }
-export const ALLEY_PATHS=[DIAGON_STREET,OLLIVANDERS_PASSAGE,...NOCTURNE_STREETS,...MAGE_GARDEN_AREAS,...ALLEY_SHOPS.map(alleyShopGround)];
+import {isWorkshop,shopEntrance,workshopBlocked} from './alley-workshops.mjs';
+export const ALLEY_PATHS=[...ALLEY_CLOSED_FRONTAGES.filter(isWorkshop).map(shopEntrance),DIAGON_STREET,OLLIVANDERS_PASSAGE,...NOCTURNE_STREETS,...MAGE_GARDEN_AREAS,...ALLEY_SHOPS.map(alleyShopGround)];
 const insidePath=(area,x,y,r)=>x>=area.x+r&&x<=area.x+area.w-r&&y>=area.y+r&&y<=area.y+area.h-r;
 export const insideNocturne=(x,y)=>(x>=8610&&NOCTURNE_STREETS.some(area=>insidePath(area,x,y,0)))||
  ALLEY_SHOPS.some(shop=>shop.district==='nocturne'&&insidePath(alleyShopGround(shop),x,y,0));
@@ -325,7 +326,7 @@ export function alleyBlocked(g,x,y,r=7,from=null,height=0){if(!inDiagon(g)){
  if(hearthBlocks(ALLEY_SHOP_HEARTH,x,y,r))return true;
  // Shop floors connect to the street through wide open fronts. Back, sides,
  // counters and displays are solid; the open central aisle remains walkable.
- return ALLEY_CLOSED_FRONTAGES.some(s=>Math.abs(x-s.x)<s.halfWidth+r&&Math.abs(y-s.y)<s.halfDepth+r)||
+ return ALLEY_CLOSED_FRONTAGES.some(s=>Math.abs(x-s.x)<s.halfWidth+r&&Math.abs(y-s.y)<s.halfDepth+r&&workshopBlocked(s,x,y,r))||
   ALLEY_SHOPS.some(s=>s.id==='ollivanders'?ollivandersBlocked(s,x,y,r):shopSolidAt(s,x,y,r,g.trainTest.nocturneCemetery?.door));
 }
 export function alleyReceipt(g,p){return ((g.trainTest.alleyPurchases??={})[p.id]??={spent:0,gold:0,items:[],delta:{}});}
@@ -336,9 +337,9 @@ export function transferAlleyPurchases(g,t){let changed=false;for(const original
  transferPreviewCompanions(original,p,r);
  }return changed;}
 
-export function completeHearthTravel(g,hearth,p,travellers,arrivals,{persist=true}={}){
+export function completeHearthTravel(g,hearth,p,travellers,arrivals,{persist=true,powder=true}={}){
  const t=g.trainTest;
- if(!t.persistent){
+ if(!t.persistent&&powder){
   const {delta}=alleyReceipt(g,p);
   delta.floo_powder=(delta.floo_powder||0)-1;
  }

@@ -1,4 +1,9 @@
+import {carving,crumbleCarving} from './wildbound-chess-carvings.mjs';
+import {drawChessCrest,drawChessFaceplate,drawChessPauldron,drawChessShield} from './wildbound-chess-heraldry.mjs';
 import {drawCoven} from './wildbound-chess-coven.mjs';
+import {drawChristmasCourt} from './wildbound-chess-christmas.mjs';
+import {drawHolidayGuard} from './wildbound-chess-holiday-guard.mjs';
+import {drawChessReindeer} from './wildbound-chess-reindeer.mjs';
 import {drawCourt} from './wildbound-chess-court.mjs';
 import {balloon} from './wildbound-chess-balloon.mjs';
 import {drawPintoHorse} from './pinto-horse-art.mjs';
@@ -15,47 +20,49 @@ export const teamColors = {
   Rose: ['#852058','#ec5fa6','#ffc2eb']
 };
 
-const helmets = {
-  p: ['..####..','.#hmmv#.','#hmmmmv#','#hhhhmm#'],
-  n: ['...###...', '..#LLt##.','.#ttdddt#','..#t##.##','.#hmmv#..','#hmmmvv#.','#hvvvvv#.','#m###mm#.'],
-  b: ['...#...','..#g#..','.#hgm#.','.#mgv#.','#hmgmv#','#ggggg#'],
-  r: ['##..##..##','#h##hh##m#','#mhhmmmmm#','#gmgtgmgv#','#mvv#vvvm#','#v##g###v#'],
-  q: ['....h....','.h..g..h.','.g.hgh.g.','..ggLgg..','.gLtgtLg.','.#ggggg#.'],
-  k: ['....h....','...hgg...','.h..g..h.','.ggggggg.','.gtdLtdg.','.ghggghg.','.#mmhmm#.']
-};
-const relics = {
-  p: ['..#..#..','.#m##v#.','#mmvvv##','##v##m#.'],
-  n: ['#......#','#v....v#','#mv##vm#','.#vvvv#.','..#tt#..','.#v##v#.'],
-  b: ['...L...','..#t#..','..#d#..','.#tvd#.','#tvvvd#','#d###d#'],
-  r: ['#..##..#','#v#mm#v#','#mvvvvv#','#v#tt#v#','#v####v#'],
-  q: ['L...L...L','t..#t#..t','#t.#L#.t#','.vtvgvtv.','.#mgLgm#.','..#vtv#..'],
-  k: ['#...L...#','m..LtL..m','vm.#g#.mv','.#mvgvm#.','.#ggtgg#.','.#vtLtv#.','..#mmm#..']
-};
-// Monster crests use the head joint, with ears, tusks and the muzzle
-// drawn separately so that the profile and rear views keep their depth.
-const monsterCaps={
-  p:['...##....','..#tt##..','.#ttttt#.','#ddgLgdd#'],
-  n:['....#...','...#L#..','..#tt#..','.#tttd#.','#vvggvv#'],
-  b:['....#####....','..##hhaaa##..','.#ahhaaaaav#.','#aaaaahhaavv#','#avvaahhavvv#','.#hhggggghh#.','..#vvvLvvv#..'],
-  r:['.###..####.','#hhm##hmmv#','#mmmvmmmvv#','#mvmv#vmvv#'],
-  q:['..g..L..g..','..hg.g.gh..','#.ggtLtgg.#','.#mgggggm#.','..#mmgmm#..'],
-  k:['....g....','..g.h.g..','..ggLgg..','.#ggggg#.','#uuuguuu#']
-};
+const teamMidtones={Azure:'#2856b6',Crimson:'#b1233a',Jade:'#0f8266',Amber:'#c76623',Violet:'#7334ba',Rose:'#be3b7e'};
 const monsterSkin={
   p:['#476638','#97ce53','#d3ef72'], n:['#25544b','#52a36b','#a2d873'],
-  b:['#b69667','#f9e6ad','#fffad6'], r:['#364059','#768396','#c1c9c6'],
-  q:['#59305e','#ac6eaa','#efb8ab'], k:['#723424','#b46035','#e8aa67']
+  b:['#375b39','#7ba453','#c9dc88'], r:['#314d38','#69935b','#a5bd77'],
+  q:['#405a36','#78a655','#bfdc7c'], k:['#3f5129','#83a151','#bcd476']
 };
 const monsterGear={p:'blade',n:'axe',b:'wand',r:'greatsword',q:'staff',k:'axe'};
+// One source cell per pixel. The pole or blade runs down the middle,
+// with the hand five pixels from its base, including on the scythe.
+const shaft=Array(16).fill('..gu#..');
+const steel=Array(7).fill('..hmv..');
 const weapons = {
-  wand:['.L.','LhL','.g.','.u.','.u.','.u.','.u.','.g.','.v.'],
-  spear:['.h.','hmv','.m.','.g.','.u.','.u.','.u.','.u.','.u.','.u.','.u.','.u.','.u.','.u.'],
-  blade:['.h.','.hm','.hm','.hm','.hm','.hm','ggg','.u.','.g.'],
-  axe:['.m..','hmvv','hm#m','hmvv','.m..','.u..','.u..','.u..','.u..','.u..'],
-  staff:['..h..','.gLg.','gtLtg','.gtg.','..g..','..u..','..g..','..u..','..u..','..u..','..g..','..u..','..u..'],
-  scythe:['.####.','.uhhm#','.u..#m','.u...v','.u....','.u....','.u....','.u....','.u....','.u....','.u....','.u....'],
-  greatsword:['..h..','.hhm.','.hvm.','.hvm.','.hLm.','.hvm.','.hvm.','.hvm.','.hvm.','g.h.g','vgggv','..u..','..u..','..g..']
+  wand:['...L...','..LhL..','.LhhtL.','..Lt#..','..gg#..','..#u#..',...shaft.slice(0,8),'..gg#..','..#u#..','..#g#..','...#...'],
+  spear:['...h...','..hm...','..hmv..','.hhmvv.','.mhmv#.','..vm#..','..#m#..','..hg#..','..#u#..',...shaft,'..#u#..','..gv#..','...#...'],
+  blade:['...h...','..hm...','..hhv..',...steel,'g.hmv.g','hgmvmgg','.vgLg#.','..#d#..','..#u#..','..#d#..','..hg#..','...#...'],
+  axe:['..##.....','.hmv#....','.hmmgg##.','hmvvmmmv#','hmv#gg##.','hmv#u#...','.hmvg#...','.hvgg#...','..#.u#...',...Array(8).fill('...gu#...'),'...#u#...','...gg#...','....#....'],
+  staff:['.....h.....','....hLt....','..g.Lht.g..','.hgLLLttgg.','.ggtLtddg#.','..ggttdg#..','...#ggg#...','....hg#....','....#u#....','....gg#....',...Array(13).fill('....gu#....'),'....#u#....','....gg#....','.....#.....'],
+  scythe:['......######...','.....#hmmmmv#..','......ggvvmmv#.','......u#..#vmv#','......g#....#vm','......u#.....#v',...Array(15).fill('......gu#......'),'......#u#......','......gg#......','.......#.......'],
+  greatsword:['.....h.....','....hhm....','...hhmmv...','...hhvmv...',...Array(12).fill('...hmvmv...'),'...hmLmv...','.g.hmLmv.g.','hg#hmvmv#gg','vggggggggg#','..v#gtg#v..','....#d#....','....#u#....','....#u#....','....#u#....','....#g#....','....hgv....','.....#.....']
 };
+// Sample through the inverse rotation about the grip. Rotating individual
+// fillRects leaves blended seams even when canvas image smoothing is off.
+function paintWeapon(c,tool,angle,extended,colors){
+  const rows=weapons[tool],half=rows[0].length>>1;
+  const extra=extended?12:0,reach=rows.length+extra-5;
+  const cos=Math.cos(angle),sin=Math.sin(angle),r=half+2;
+  const left=Math.floor(Math.min(reach*sin,-5*sin))-r;
+  const right=Math.ceil(Math.max(reach*sin,-5*sin))+r;
+  const top=Math.floor(Math.min(-reach*cos,5*cos))-r;
+  const bottom=Math.ceil(Math.max(-reach*cos,5*cos))+r;
+  for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
+    const col=half+Math.round(x*cos+y*sin);
+    if(col<0||col>2*half)continue;
+    let row=reach+Math.round(-x*sin+y*cos);
+    if(row<0||row>=rows.length+extra)continue;
+    // Lengthen the plain shaft/blade for a mounted strike, leaving both
+    // the leading edge and the grip at their native width.
+    if(extra&&row>=9)row-=Math.min(extra,row-9);
+    const paint=colors[rows[row][col]];
+    if(paint){c.fillStyle=paint;c.fillRect(x,y,1,1);}
+  }
+  return reach;
+}
 const gear = {
   p:['spear','blade'], n:['blade','axe'], b:['wand','wand'],
   r:['axe','greatsword'], q:['staff','staff'], k:['blade','scythe']
@@ -141,6 +148,26 @@ export function wizardFrame(origin,destination,target,elapsed,motion,castleRook=
   const ms=Math.min(duration,Math.max(0,elapsed));
   if(hit===undefined)return {actor:walkFrame(origin,destination,ms/duration,ms,castleRook)};
   const [sx,sy]=origin,[vx,vy]=target;
+  if(motion.role==='p') {
+    // Feet follow the legal source-to-destination diagonal, even when the
+    // en passant victim is beside the starting cell instead of on the destination.
+    const dx=destination[0]-sx,dy=destination[1]-sy;
+    const forward=facingIndex(dx,dy*1.6);
+    const offSquare=motion.takeAt!==undefined;
+    const stop=offSquare?.52:.61;
+    const attackFacing=offSquare?facingIndex(vx-(sx+dx*stop),(vy-(sy+dy*stop))*1.6):forward;
+    const victim=defeated((attackFacing+4)%8,ms-hit);
+    let actor;
+    if(ms<approach)actor=walkFrame(origin,destination,stop*(ms/approach),ms);
+    else if(ms<occupy){
+      const phase=clamp(.5+(ms-hit)/530);
+      const strike=Math.sin(Math.PI*clamp((phase-.25)*2));
+      const t=stop+(offSquare?.035:.12)*strike;
+      actor={x:sx+dx*t,y:sy+dy*t,direction:attackFacing,clip:'attack',strike,phase};
+    }else actor=walkFrame(origin,destination,stop+(1-stop)*(ms-occupy)/(duration-occupy),ms-occupy);
+    return {actor,victim};
+  }
+
   const dx=vx-sx,dy=vy-sy,dist=Math.hypot(dx,dy*1.6)||1;
   const direction=facingIndex(dx,dy*1.6);
   const facing=Math.sign(dx)||1;
@@ -172,7 +199,7 @@ export function wizardFrame(origin,destination,target,elapsed,motion,castleRook=
 export function soldierPose(unit,team) {
   rig ??= defaultNativePlayerMotion();
   const tool=equipment(unit.piece,team);
-  const clip=unit.clip==='attack'?(team.coven&&unit.piece.toLowerCase()==='b'?'ranged':attacks[tool]):unit.clip??'idle';
+  const clip=unit.clip==='attack'?((team.coven||team.christmas)&&unit.piece.toLowerCase()==='b'?'ranged':attacks[tool]):unit.clip??'idle';
   const cycle=rig.clips[clip];
   const frame=(unit.phase??0)*(cycle.length-Number(!cycle.loop));
   const direction=unit.direction??(unit.piece===unit.piece.toUpperCase()?7.5:.5);
@@ -219,13 +246,24 @@ export function soldierPose(unit,team) {
   }
   const points={};
   for(const [name,joint] of Object.entries(joints)) points[name]=projectPoint(joint,direction);
+  // Spread the rider's joints about the saddle before rasterizing the plate
+  // and visor. Scaling the finished individual pixels would soften the edges.
+  if(unit.mounted&&!team.christmas){
+    const seat=points.pelvis;
+    for(const point of Object.values(points)){
+      point.x=seat.x+(point.x-seat.x)*1.07;
+      point.y=seat.y+(point.y-seat.y)*1.06;
+    }
+  }
   return {points,tool,clip,direction};
 }
 
 function drawBolt(c,unit,tip,t,L,bone,arrow=false){
   const disc=(a,w,h,color)=>ellipse(c,a.x,a.y,w,h,color);
   const {dx,dy,flight,charge}=unit.spell;
-  const tx=dx*2/SOLDIER_SCALE, ty=dy*2/(SOLDIER_SCALE*roleScale(unit.piece))-21;
+  // Target offsets are in board coordinates, independent of the caster's size.
+  const scale=soldierScale(unit);
+  const tx=dx*2/scale, ty=dy*2/(scale*roleScale(unit.piece))-21;
   if(arrow){
     const point=u=>({x:tip.x+(tx-tip.x)*u,y:tip.y+(ty-tip.y)*u-Math.sin(Math.PI*u)*11});
     const head=point(flight),tail=point(flight-20/Math.max(20,Math.hypot(tx-tip.x,ty-tip.y)));
@@ -252,16 +290,21 @@ function paintRig(c,unit,team) {
   const [d,t,L]=teamColors[team.color];
   const ink='#1c182b', gold=dead?'#d89a55':'#ffca55', bone='#fff2cc';
   const metal=dead?'#9586b0':'#bcd4e1', shade=dead?'#463456':'#475778';
-  const colors={'#':ink,h:bone,m:metal,v:shade,g:gold,u:'#88432e',d,t,L};
+  const colors={'#':ink,h:'#fffcf0',m:metal,v:shade,S:dead?'#31223f':'#2d3754',g:gold,G:'#ffe6a0',
+    u:'#88432e',o:'#dabb92',d,t,L,T:teamMidtones[team.color],A:'#a53437'};
   const [hide,skin,light]=monsterSkin[role];
   if(monster)Object.assign(colors,{a:'#ed5944',s:skin,z:hide,f:light});
   const side=direction>4?1:direction===0||direction===4?0:-1;
   const back=direction>=3&&direction<=5;
-  const stamp=(rows,x,y,size=2)=>{
+  const stamp=(rows,x,y,size=1,flip=false)=>{
+    const left=Math.round(x),top=Math.round(y);
     rows.forEach((row,j)=>{
-      for(let i=0;i<row.length;i++) if(colors[row[i]]){
-        c.fillStyle=colors[row[i]];
-        c.fillRect(Math.round(x)+i*size,Math.round(y)+j*size,size,size);
+      for(let i=0;i<row.length;){
+        const start=i,key=row[i++];
+        while(row[i]===key)i++;
+        if(!colors[key])continue;
+        c.fillStyle=colors[key];
+        c.fillRect(left+(flip?row.length-i:start)*size,top+j*size,(i-start)*size,size);
       }
     });
   };
@@ -283,11 +326,18 @@ function paintRig(c,unit,team) {
   }
   if(monster&&role==='q'){
     const flap=Math.round(2*Math.sin((unit.idle??unit.phase??0)*Math.PI*2));
-    const feathers=['........##','......##L#','...###Lt#.', '.##LLttd#.', '#ttttdd###','#tdtttttd#','#ddtd###..','.#dtttd#..','..#####...'];
+    const feathers=[
+      '................###','..............##Lt#','...........###LLtT#',
+      '.......####LLtttTd#','...####LLtttttTTd#.','.##LLtttttTTTddd#..',
+      '#LttttTTTdddd###...','#TttTTTTdtttTdd###.','#dTTddtttTTtttttTd#',
+      '#ddtttTTTTTtttTddd#','#dTTTTdddddTTddd##.','#ddddd#####ddd##...',
+      '.#dttttTd##.##.....','..#TTttttTd#.......','..#dTTtttTd#.......',
+      '...##dddddd#.......','.....######........'
+    ];
     for(const sign of [-1,1]){
       c.save();c.translate(Math.round(p.chest.x),Math.round(p.chest.y));
-      c.scale(sign*(side ? .68 : 1),1);
-      stamp(feathers,3,-14+flap);c.restore();
+      c.scale(sign,1);
+      stamp(feathers,side?-2:3,-14+flap,1);c.restore();
     }
   }
   const legs=['L','R'].sort((a,b)=>p['hip'+a].depth-p['hip'+b].depth);
@@ -303,26 +353,9 @@ function paintRig(c,unit,team) {
     const shoulder=p['shoulder'+id],elbow=p['elbow'+id],hand=p['hand'+id];
     plate(shoulder,elbow,heavy?7:dead?2:4,dead?bone:d);
     plate(elbow,hand,heavy?6:dead?2:3,monster?skin:dead?metal:shade);
-    const width=heavy?8:royal?5:4;
-    disc(shoulder,width,width-1,ink);
-    disc(shoulder,width-1,width-2,royal?gold:metal);
-    if(heavy) {
-      disc(offset(shoulder,0,2),7,3,d);
-      disc(offset(shoulder,0,1),6,2,t);
-      for(const dx of [-4,4]) disc(offset(shoulder,dx,1),1,1,gold);
-    }
-    if(heavy&&monster)stamp(['.###.#.','#ffm#s#','#smsmm#','#zzLzz#','.##t##.'],shoulder.x-7,shoulder.y-7);
-    else if(heavy && !dead)stamp(['.hhmm.','hmmmvv','gggggg','vtdtdv','.vvvv.'],shoulder.x-6,shoulder.y-6);
-    disc(offset(shoulder,-1,-1),2,1,bone);
-    if(boneGuard && id==='L'){
-      const shield=['...ggg...','.ggmhmgg.','#vmtdtmv#','#mtdLdtm#','#mdhhhdm#','#mtv#vtm#','#mdhmhdm#','#mtdgdtm#','#vttgttv#','.vmtgtmv.','..vmgmv..','...vgv...'];
-      stamp(shield,hand.x-9+(back?4:-4),hand.y-12);
-    } else if(id==='L' && 'prn'.includes(role)){
-      const shield=monster&&heavy?['..#####..','.#mhhmm#.','#mmvvvvm#','#mvvtvvm#','#vvtLttv#','#vttLttv#','#mvtLtvv#','.#vvtvv#.','..#vmv#..','...###...']:
-        role==='r'?['..#####..','##ghhhg##','#gggtggg#','#gttLttg#','#ghththg#','#ghhhhhg#','#gth#htg#','#gth#htg#','#vddgddv#','.#gtttg#.','..#ggg#..','...#v#...']:
-        ['.####.','#ghhg#','#gttd#','#gLtd#','#gtdg#','.gggg.','..##..'];
-      stamp(shield,hand.x-shield[0].length+(heavy?(back?3:-3):0),hand.y-(heavy?11:6));
-    } else disc(hand,2,2,dead?bone:metal);
+    drawChessPauldron(stamp,shoulder,heavy,monster);
+    if(id==='L' && 'prn'.includes(role))drawChessShield(stamp,hand,role,team,back);
+    else disc(hand,2,2,dead?bone:metal);
   };
   const swing=unit.clip==='attack';
   const hand=p.handR;
@@ -343,6 +376,11 @@ function paintRig(c,unit,team) {
       disc(hem,size,2,color);
     }
     limb(c,offset(p.chest,2,2),offset(hem,3,0),2,d);
+    if(back){
+      limb(c,offset(p.chest,-3,1),offset(hem,-width+2,-1),2,colors.T);
+      limb(c,offset(p.chest,-2,1),offset(hem,-width+3,-1),1,L);
+      limb(c,offset(p.chest,1,1),offset(hem,2,0),1,colors.T);
+    }
     if(royal){
       // Split the train at the hem and edge it in the court's metal.
       for(const dx of [-1,1]){
@@ -360,9 +398,14 @@ function paintRig(c,unit,team) {
   };
   if(!back && role!=='p' && !boneGuard) cloak();
   if(boneGuard){
-    const ribs=['..h..m..','h.hhhm.m','mh..h.hm','..hhhm..','mh..h.hm','..hhhm..','.m..h.m.','..m.h...'];
+    const ribs=[
+      '.....hhhhh.....','...hmmooohmh...','..mo...h...om..',
+      '.h..hGGhGGh..h.','m.oh...G...ho.m','..m..hhhhh..m..',
+      '..o.h..G..h.o..','..mo...G...om..','..o.hhhGhhh.o..',
+      '...ho..G..oh...','....o..h..o....','.....h.G.h.....',
+    ];
     plate(p.pelvis,p.chest,4,shade);
-    stamp(ribs,p.chest.x-8,p.chest.y-5);
+    stamp(ribs,p.chest.x-7,p.chest.y-4,1);
   } else plate(p.pelvis,p.chest,heavy?17:10,dead?shade:t);
   if(dead && !boneGuard) {
     disc(offset(p.chest,0,2),5,5,d);
@@ -376,16 +419,23 @@ function paintRig(c,unit,team) {
   disc(p.pelvis,2,1,gold);
   disc(p.chest,2,2,royal?gold:d);
   disc(p.chest,1,1,L);
+  if(role==='p'&&!dead){
+    const bib=back?['vmmmmmmvv','SvvvvvvvS','dTtttttTd','dTtLLttTd','dTtLtTTTd','dTtttTTTd','dTTTTTTTd']:
+      ['mmvvggvmm','vmvgggmvv','vvgLtTgvv','.vgttTgv.','..vgggv..','...vgv...'];
+    stamp(bib,p.chest.x-4,p.chest.y-1);
+  }
   if(back && role!=='p' && !boneGuard) cloak();
   // Mantles frame the neck. The near gauntlet and shield sit above the trim.
   if(royal){
     const collar=role==='k' ?
-      (dead?['h..m..h','vmvgvmv','.ggLgg.','..vtv..']:['.hhhhh.','hhmmhmh','mggLggm','.vdgdv.']) :
-      (dead?['L.....L','vt...tv','.mgtgm.','..gLg..','...t...']:['g.....g','ht...th','.gghgg.','..gLg..','...g...']);
-    stamp(collar,p.chest.x-7,p.chest.y-6);
-    if(!back)stamp(role==='k'?['gdddg','gtgtg','ggggg']:['..g..','.gtg.','gtttg'],p.pelvis.x-5,p.pelvis.y-1);
+      (dead?['h...m...m...h','mvm.mvgvm.mvm','.vmvgmhmvgmv.','..vvggLggvv..','....vtgtv....','.....vtv.....']:
+        ['..hhhhhGhhh..','.hGhhmhhhmmh.','hhmGhmhmhmmmh','mmmgggLgggmmm','.mvgLtLtTgvm.','...vggtggv...','.....vgv.....']) :
+      (dead?['L...........L','vt.........tv','.tv.......vt.','.vmgg...ggmv.','..vmggtggmv..','....ggLgg....','.....gtg.....','......t......']:
+        ['g...........g','hg.........gh','.gg.......gg.','.gtgg...ggtg.','..ggghhhggg..','....ggLgg....','.....gtg.....','......g......']);
+    stamp(collar,p.chest.x-6,p.chest.y-5,1);
+    if(!back)stamp(role==='k'?['ggddddddgg','ggttggttgg','gGgggggggg']:['...ggg...','..ggtgg..','.ggtttgg.'],p.pelvis.x-5,p.pelvis.y-1,1);
   }
-  if(heavy && !dead && !back)stamp(['hmhmmmv','vmgggmv','.vgLgv.','..vgv..'],p.chest.x-7,p.chest.y-4);
+  if(heavy && !dead && !back)stamp(['hhmhhmmmvvvmm','vmGGggggggumv','.vmgggLgggmv.','..vggLtTggv..','...vvgggvv...','.....vgv.....'],p.chest.x-6,p.chest.y-3,1);
   for(const id of legs)if(!behind(id))arm(id);
 
   const head=p.head;
@@ -395,18 +445,26 @@ function paintRig(c,unit,team) {
     for(const sign of [-1,1]){
       if(side&&side===sign&&role!=='k')continue;
       c.save();c.translate(Math.round(head.x),Math.round(head.y));c.scale(sign,1);
-      if(role==='n')stamp(['...#','..#g','.gg#','gg#.'],4,-12);
-      if(role==='p'||role==='n')stamp(['....##','..##f#','##fs#.', '#ssz#.','#zz#..','.##...'],3,-6);
-      if(role==='k'&&(!side||sign!==side))stamp(['....##','....#h#','...#hh#','#.##hm#','#hhhm#.','.#mm#..','..##...'],5,-13);
-      if(role==='q')stamp(['...##','..#f#','.#s#.','#sz#.','###..'],4,-7);
+      if(role==='p'||role==='q')stamp([
+        '........####','......##ffz#','....##ffsz#.','..##ffsszz#.',
+        '##ffszuzz#..','#fszuuzz#...','#sszzz##....','#sszz#......','.zzz#.......'
+      ],3,-6,1);
+      if(role==='k'&&(!side||sign!==side))stamp([
+        '.........##..','.........#h#.','.........#Gh#','........#hGG#',
+        '.......#hhGo#','......#hhGGo#','...###hhGGo#.', '###hhhGGGo#..',
+        '#hhGGGGoo#...','#GGGooo##....','.#ooo##......','..###........'
+      ],5,-13,1);
       c.restore();
     }
     disc(head,w+1,8,ink);disc(head,w,7,hide);disc(offset(head,0,-1),w-1,6,skin);
     if(back){
-      stamp(heavy?['svvs','vssv','.vv.']:['ffss','sssz','.zz.'],head.x-4,head.y);
+      stamp(heavy?['zsssvvvsssz','zzsvmfvmssz','.zzvmvvmzz.','...vvvvv...']:['fffssssszz','.fssssszzz','..sssszzz.','...zzzzz..'],head.x-5,head.y,1);
     }else{
       disc(face,w-2,5,skin);
-      if(heavy)stamp(['#zzzzz#','#zLLLz#','.#ttt#.','..###..'],face.x-7,face.y-2);
+      if(heavy)stamp([
+        '#zzzzzzzzzzz#','.#zz##L##zz#.','..zz#LhL#zz..','..zsz###zsz..',
+        '...zzsszzz...','.hzzzzzzzzh..','.hG######Gh..','..GGzzzzGG...'
+      ],face.x-6,face.y-2,1);
       else{
         for(const dx of (Math.abs(side)&&direction%2===0?[side*2]:[-3,3])){
           disc(offset(face,dx,-1),2,2,ink);
@@ -415,34 +473,37 @@ function paintRig(c,unit,team) {
         const nose=offset(face,side*2,3);
         if(role==='k'){
           disc(nose,7,4,ink);disc(nose,6,3,light);
-          stamp(['#..#','.gg.'],nose.x-4,nose.y-1);
-        }else if(role==='q')stamp(['ggg','.g.'],nose.x-3,nose.y-3);
-        else if(role==='b')disc(nose,1,1,hide);
+          stamp(['.##....##.','.zzzzzzzz.','..g....g..','...gGGg...'],nose.x-5,nose.y-2,1);
+        }else if(role==='q')stamp(['.ggggg.','..gGg..','...u...'],nose.x-3,nose.y-3);
+        else if(role==='b')disc(nose,3,2,hide);
         else{
           disc(nose,5,2,hide);
-          stamp(role==='n'?['h...h','h###h','.zzz.']:['h##h','.zz.'],nose.x-(role==='n'?5:4),nose.y-2);
+          stamp(['h......h','G######G','.GzzzzG.','..zzzz..'],nose.x-4,nose.y-2,1);
         }
       }
     }
-    const cap=monsterCaps[role];
-    stamp(cap,head.x-cap[0].length,head.y-2-cap.length*2);
-    if(role==='b')stamp(['.tLg.','..g..'],head.x-5,head.y-5);
-    if(heavy&&back)stamp(['.vLv.','vtgtv','.vdv.'],head.x-5,head.y-2);
+    if(!back&&'qkb'.includes(role))stamp(['h...h','.h#h.'],face.x-5,face.y+4,1);
+    drawChessCrest(stamp,head,role,team);
+    if(heavy&&back)stamp(['..vvLvv..','.vmLtTmv.','vmmgtgmvv','.vvgTgvv.','..vvvvv..'],head.x-4,head.y-2);
   }else{
     disc(head,7,7,ink);
     disc(head,6,6,dead?bone:royal?'#a65535':shade);
-    if(back && dead)stamp(['.mhm.','mhhhm','.mhm.','..v..'],head.x-5,head.y-2);
-    if(back && !dead && !royal)stamp(['hmmmvv','.vvvv.','..gd..'],head.x-6,head.y-2);
+    if(back && dead)stamp(['.hGGGGGGGGo','hGGGGGGGGoo','GGGGGGGGooo','.GGGGGoooo.','..oooouuu..','...vvvvv...'],head.x-5,head.y-1,1);
+    if(back && !dead && !royal)stamp(['hmmmmmTmmvv','mmvvvvTvvvS','vvvSSSTSSSS','.vvgGgggvv.','..vTTTTTv..','...SSdSS...'],head.x-5,head.y-1,1);
     if(!back){
       const face=offset(head,side*2,1);
-      disc(face,5,4,dead?bone:'#ffbf87');
-      if(dead || role==='n' || heavy) disc(face,5,2,ink);
-      else disc(offset(face,0,-2),5,1,'#bd754a');
-      for(const dx of (Math.abs(direction-4)===2?[2*side]:[-2,3])){
-        disc(offset(face,dx,0),1,1,dead?L:role==='n'||heavy?bone:ink);
+      const profile=Math.abs(direction-4)===2;
+      if(dead || role==='n' || heavy)drawChessFaceplate(stamp,face,side,profile,dead);
+      else{
+        disc(face,5,4,'#c67550');
+        disc(offset(face,side,-1),4,4,'#ffbf87');
+        for(const dx of (profile?[2*side]:[-2,3])){
+          const eye=offset(face,dx,0);
+          stamp(['uu.','##.','##.'],eye.x-1,eye.y-1,1,side<0);
+        }
+        if(role==='k')stamp(['hh...hh','mhhmhhm','.mmhmm.','..vmv..','...v...'],face.x-3,face.y+2,1);
+        else stamp(['.uu.'],face.x-2+side,face.y+2,1);
       }
-      if(dead) stamp(['#.#.#'],face.x-2,face.y+3,1);
-      if(role==='k'&&!dead) stamp(['h.h','mmm','.v.'],face.x-3,face.y+2);
     }
     if(royal && !dead){
       for(const dx of [-1,1])if(back || dx!==side){
@@ -451,23 +512,11 @@ function paintRig(c,unit,team) {
         disc(curl,1,2,'#f8af55');
       }
     }
-    if(role==='k' && dead && !back)stamp(['.h.h.','.m#m.','..h..'],head.x-5+side*2,head.y+4);
-    const cap=(dead?relics:helmets)[role];
-    const capX=head.x-cap[0].length,capY=head.y-1-cap.length*2;
-    if(royal){
-      const silhouette=cap.map(row=>row.replace(/[^.]/g,'#'));
-      for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]])stamp(silhouette,capX+dx,capY+dy);
-    }
-    stamp(cap,capX,capY);
-    if(role==='p')stamp(dead?['.tLtt.','..dd..']:['gggggg','.dttd.'],head.x-6,head.y-3);
-    if(role==='b')stamp(['.h.','gLg','.g.'],head.x-3,head.y-9);
-    if(role==='r' && !dead){
-      stamp(back?['hmmgmmv','vmvgvmv','.vgggv.']:['mvvvvvm','hm#m#mv','.vmmmv.'],head.x-7,head.y-1);
-    }
-    if(role==='n') stamp(['.LLtt','tttd.','d....'],head.x-5-side*3,head.y-18);
+    if(role==='k' && dead && !back)stamp(['.hh...hh.','.omG#Gmo.','..mmhmm..','...vGv...','....v....'],head.x-4+side*2,head.y+4);
+    drawChessCrest(stamp,head,role,team);
     if(role==='q'){
       for(const dx of [-1,1])if(!side || dx!==side || back)
-        stamp(dead?['v','t','L']:['g','h','L'],head.x+dx*6-1,head.y);
+        stamp(dead?['vv','vm','tT','Lt','T.']:['gg','gG','hg','Lt','T.'],head.x+dx*6-1,head.y);
     }
 
   }
@@ -483,19 +532,14 @@ function paintRig(c,unit,team) {
     const toss=clamp((unit.fall??0)*1.55);
     const bounce=toss<.74 ? Math.sin(Math.PI*toss/.74)*20 : Math.sin(Math.PI*(toss-.74)/.26)*4;
     c.translate(Math.round(hand.x*(1-toss)-gripSide*17*toss),Math.round(hand.y*(1-toss)-bounce));
-    c.rotate(angle-gripSide*toss*Math.PI*2);
-    const blade=unit.mounted && swing
-      ? [...weapons[tool].slice(0,-3),...Array(6).fill(tool==='axe'?'.u..':'.hm'),...weapons[tool].slice(-3)]
-      : weapons[tool];
-    stamp(blade,-blade[0].length,5-blade.length*2);
-    if(!toss) stamp(['##','#m'],-2,-2);
+    const reach=paintWeapon(c,tool,angle-gripSide*toss*Math.PI*2,unit.mounted&&swing,colors);
+    if(!toss) stamp(['.###','#hm#','#mv#','.##.'],-2,-2,1);
     c.restore();
     if(unit.spell) {
       drawBolt(c,unit,offset(hand,Math.sin(angle)*13,-Math.cos(angle)*13),t,L,bone);
     }
     if(swing && tool!=='wand' && unit.strike>.15 && tool!=='spear' && tool!=='staff'){
       // The cutting edge leaves a short arc centered on the weapon hand.
-      const reach=blade.length*2-5;
       for(let i=1;i<=8;i++){
         const theta=angle-gripSide*i*.075*Math.sign(.5-unit.phase);
         disc(offset(hand,Math.sin(theta)*reach,-Math.cos(theta)*reach),1,1,i<4?bone:L);
@@ -506,7 +550,7 @@ function paintRig(c,unit,team) {
     }
   }
   if(unit.flash) {
-    stamp(['...h...','.g.h.g.','..hhh..','ghhhhhg','..hhh..','.g.h.g.','...h...'],p.chest.x-7,p.chest.y-8);
+    stamp(['...h...','.g.h.g.','..hhh..','ghhhhhg','..hhh..','.g.h.g.','...h...'],p.chest.x-7,p.chest.y-8,2);
     for(const dx of [-1,1]) for(const dy of [-1,1]){
       const r=7+(unit.fall??0)*25;
       disc(offset(p.chest,dx*r,dy*r),1.5,1.5,gold);
@@ -595,45 +639,100 @@ function paintKnight(c,unit,team) {
   if(unit.fall) {
     for(const point of Object.values(pose)) point[2]*=1-unit.fall*.73;
   }
-  c.save();
-  c.scale(.94,.865);
   const paintRider=seat=>{
     const rider={...unit,direction,mounted:true,clip:['attack','death','block'].includes(unit.clip)?unit.clip:'idle'};
     const {points}=soldierPose(rider,team);
     c.save();
     c.translate(Math.round(seat.x),Math.round(seat.y));
-    c.scale(1.07,1.06);
     c.translate(-Math.round(points.pelvis.x),-Math.round(points.pelvis.y));
     paintRig(c,rider,team);
     c.restore();
   };
   if(team.undead) paintBoneHorse(c,pose,direction,team,paintRider);
   else drawPintoHorse(c,horse,0,model,pose,paintRider);
-  c.restore();
 }
 
-// Cache only the stationary poses. Keyed by the finite set of roles, outfits and colors.
+// Cache idle and walking cycles. Attacks and falls retain continuous timing.
 export const SOLDIER_SCALE = 1.12;
+// Only actors on the field get this multiplier. Portraits and captured
+// spectators share the same cached poses at their original size.
+export function boardUnitScale(piece,team) {
+  if(team.regular || team.court || (team.monster && piece.toLowerCase()==='n'))return 1;
+  return 1.3;
+}
+export const soldierScale = unit => SOLDIER_SCALE * (unit.boardScale ?? 1);
 const heights={p:.87, n:.88, k:1, q:1.03};
 const roleScale = piece => heights[piece.toLowerCase()] ?? .95;
 const resting=new Map();
+let actionBrush;
+function poseBrush(width,height,x,y){
+  const sprite=document.createElement('canvas');
+  sprite.width=width;sprite.height=height;
+  const ctx=sprite.getContext('2d',{willReadFrequently:true});
+  ctx.imageSmoothingEnabled=false;
+  ctx.translate(x,y);
+  return ctx;
+}
+// Independent rhythms, but only twelve reusable sprites per facing.
+export function chessIdle(now,id) {
+  const period=2360+((id*293)%911);
+  return Math.floor(((now/period+id*.381966)%1)*12)/12;
+}
 function paintCoven(c,unit,team){
   const colors=teamColors[team.color];
   const bow=drawCoven(c,unit,colors,soldierPose(unit,team));
   if(unit.spell)drawBolt(c,unit,bow,colors[1],colors[2],'#aaffdd',true);
 }
 
+function paintChristmas(c,unit,team){
+  const colors=teamColors[team.color],role=unit.piece.toLowerCase();
+  if(role==='n'){
+    drawChessReindeer(c,unit,colors,seat=>{
+      const rider={...unit,mounted:true,clip:['attack','death','block','hurt'].includes(unit.clip)?unit.clip:'idle'};
+      const pose=soldierPose(rider,team);
+      c.save();
+      c.translate(Math.round(seat.x),Math.round(seat.y));
+      c.translate(-Math.round(pose.points.pelvis.x),-Math.round(pose.points.pelvis.y));
+      drawChristmasCourt(c,rider,colors,pose);
+      c.restore();
+    });
+    return;
+  }
+  const pose=soldierPose(unit,team);
+  if(role!=='b' && role!=='r')return drawChristmasCourt(c,unit,colors,pose);
+  const muzzle=drawHolidayGuard(c,unit,colors,pose);
+  if(muzzle && unit.spell?.flight>0){
+    const {dx,dy,flight}=unit.spell;
+    const scale=soldierScale(unit)/2;
+    const point=u=>({x:muzzle.x+(dx/scale-muzzle.x)*u,y:muzzle.y+(dy/(scale*roleScale(unit.piece))-21-muzzle.y)*u});
+    const head=point(flight),tail=point(Math.max(0,flight-.10));
+    limb(c,head,tail,4,'#822438');
+    limb(c,head,tail,2,'#ffbf46');
+    ellipse(c,head.x,head.y,2,2,'#fff7c5');
+  }
+}
+
 function paintCourt(c,unit,team){
   const colors=teamColors[team.color];
-  const tip=drawCourt(c,unit,colors);
+  const tip=drawCourt(c,unit,colors,false,unit.shadow===true);
   if(unit.spell)drawBolt(c,unit,tip,colors[1],colors[2],'#fff6ca');
 }
+
+function paintMonsterWolf(c,unit,team){drawCourt(c,unit,teamColors[team.color],true);}
 
 export function drawSoldier(c,unit,team,shadow=false) {
   const {piece,x,y,fall=0}=unit;
   c.save();
   c.translate(Math.round(x),Math.round(y));
-  c.scale(SOLDIER_SCALE / 2, SOLDIER_SCALE / 2);
+  if(team.regular){
+    const dye=team.dyed?teamColors[team.color]:null;
+    if(fall>0)crumbleCarving(c,piece,fall,shadow,dye);
+    else carving(c,piece,0,0,1,dye);
+    c.restore();
+    return;
+  }
+  const scale=soldierScale(unit)/2;
+  c.scale(scale,scale);
   c.globalAlpha*=1-clamp((fall-.69)/.3);
   if(fall) {
     const kick=Math.sin(Math.PI*clamp(fall/.42));
@@ -642,27 +741,43 @@ export function drawSoldier(c,unit,team,shadow=false) {
   }
   // Leave a sliver of space between a crest and the next rank.
   c.scale('kq'.includes(piece.toLowerCase()) ? 1.1 : 1,roleScale(piece));
-  const paint=team.coven?paintCoven:team.court?paintCourt:piece.toLowerCase()==='n'?paintKnight:paintRig;
-  if(unit.clip) paint(c,shadow ? {...unit,spell:null,flash:false,charge:false} : unit,team);
-  else {
-    const key=[piece,team.color,team.undead,team.monster,team.court,team.coven,unit.direction,unit.idle].join(':');
-    if(!resting.has(key)){
-      const sprite=document.createElement('canvas');
-      sprite.width=80;sprite.height=96;
-      const ctx=sprite.getContext('2d');
-      ctx.translate(40,80);
-      paint(ctx,{...unit,phase:unit.idle},team);
-      if(resting.size>=512)resting.delete(resting.keys().next().value);
-      resting.set(key,sprite);
+  const paint=team.christmas?paintChristmas:team.coven?paintCoven:team.court?paintCourt:piece.toLowerCase()==='n'?(team.monster?paintMonsterWolf:paintKnight):paintRig;
+  // Project the whole mount and rider together, once, after the native
+  // pose has been drawn. The same foot pivot applies to every clip.
+  if(paint===paintKnight)c.scale(.94,.865);
+  c.imageSmoothingEnabled=false;
+  const walking=unit.clip==='walk';
+  if(unit.clip&&!walking){
+    const actor=shadow ? {...unit,spell:null,flash:false,charge:false,shadow:true} : unit;
+    // Projectiles cross the full board. Keep their endpoints in board space.
+    if(actor.spell)paint(c,actor,team);
+    else {
+      const ctx=actionBrush??=poseBrush(160,160,80,104);
+      ctx.clearRect(-80,-104,160,160);
+      ctx.save();
+      paint(ctx,actor,team);
+      ctx.restore();
+      c.drawImage(ctx.canvas,-80,-104);
     }
-    c.drawImage(resting.get(key),-40,-80);
+  }else {
+    const mask=!!(shadow&&team.court&&piece.toLowerCase()==='p');
+    const phase=walking?Math.floor(((unit.phase??0)%1)*16)/16:unit.idle;
+    const key=[piece,team.color,team.undead,team.monster,team.court,team.coven,team.christmas,unit.direction,walking,phase,mask].join(':');
+    if(!resting.has(key)){
+      const ctx=poseBrush(80,96,40,74);
+      paint(ctx,{...unit,phase,shadow:mask},team);
+      // Eight views of two six-role armies, with room for portraits.
+      if(resting.size>=1280)resting.delete(resting.keys().next().value);
+      resting.set(key,ctx.canvas);
+    }
+    c.drawImage(resting.get(key),-40,-74);
   }
   c.restore();
 }
 
 // Overlay particles are separate from the rig and its cast shadow.
 export function drawDefeat(c,[x,y],age,team) {
-  if(age>=FALL_MS)return;
+  if(team.regular||age>=FALL_MS)return;
   const [,tint,light]=teamColors[team.color];
   const spark=(px,py,r,color)=>{
     c.fillStyle=color;
@@ -725,7 +840,7 @@ const reactions=[
   ['p.....p','.p...p.','..p.p..','...p...','..p.p..','.p...p.','p.....p'],
   ['.......','.......','.......','s..s..s','.......','.......','.......']
 ];
-export function drawReaction(c,[x,y],age,roll,square) {
+export function drawReaction(c,[x,y],age,roll,square,scale=1) {
   const t=(age-75-roll%4*45)/850;
   if(t<0 || t>1)return;
   const icon=reactions[(roll>>>3)%reactions.length];
@@ -733,7 +848,7 @@ export function drawReaction(c,[x,y],age,roll,square) {
   const colors={p:'#cf3655',h:'#fff1d7',s:'#381f39',b:'#349dd1'};
   c.save();
   c.globalAlpha=Math.min(1,t*9,(1-t)*5);
-  c.translate(Math.round(x+side*10),Math.max(8,Math.round(y-20-3*Math.sin(Math.PI*clamp(t*3)))));
+  c.translate(Math.round(x+side*10*scale),Math.max(8,Math.round(y-20*scale-3*Math.sin(Math.PI*clamp(t*3)))));
   const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
   balloon(c,-6,-6,12,12,-side*4,true,'#fff1ce','#352037');
   icon.forEach((row,j)=>{

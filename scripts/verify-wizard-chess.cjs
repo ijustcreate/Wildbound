@@ -18,7 +18,7 @@ app.whenReady().then(async()=>{
   fs.writeFileSync(path.join(out,name+'.png'),(await w.webContents.capturePage()).toPNG());
  };
  const sheet=await run(`(async()=>{
-   const {drawSoldier}=await import('./src/wildbound-chess-armies.mjs');
+   const {drawSoldier,boardUnitScale}=await import('./src/wildbound-chess-armies.mjs');
    const canvas=document.createElement('canvas'), c=canvas.getContext('2d');
    canvas.width=960;canvas.height=864;
    c.imageSmoothingEnabled=false;
@@ -26,9 +26,32 @@ app.whenReady().then(async()=>{
      c.fillStyle=(col+row)%2?'#9785a1':'#e1cd9e';
      c.fillRect(col*80,row*108,80,108);
      c.save();c.scale(2,2);
-     drawSoldier(c,{piece:'pnbrqk'[col%6],direction:row,idle:.25,x:col*40+20,y:row*54+43},
-       {undead:col>=6,color:col>=6?'Crimson':'Jade'});
+     const piece='pnbrqk'[col%6],team={undead:col>=6,color:col>=6?'Crimson':'Azure'};
+     drawSoldier(c,{piece,direction:row,idle:.25,x:col*40+20,y:row*54+43,boardScale:boardUnitScale(piece,team)},team);
      c.restore();
+   }
+   const sample=document.createElement('canvas');
+   sample.width=sample.height=240;
+   const g=sample.getContext('2d',{willReadFrequently:true});
+   g.imageSmoothingEnabled=false;
+   const bounds=(team,piece,boardScale)=>{
+     g.resetTransform();g.clearRect(0,0,240,240);g.setTransform(4,0,0,4,120,180);
+     drawSoldier(g,{piece,boardScale,x:0,y:0,idle:.25,direction:7},team);
+     const data=g.getImageData(0,0,240,240).data;
+     let l=240,t=240,r=0,b=0;
+     for(let i=0;i<240*240;i++)if(data[i*4+3]>96){
+       const x=i%240,y=Math.floor(i/240);
+       l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);
+     }
+     if(!l||!t||r>=239||b>=239||r<=l||b<=t)throw Error('bad unit bounds '+piece+' '+[l,t,r,b]);
+     return [l-120,t-180,r+1-120,b+1-180];
+   };
+   for(const flags of [{},{undead:true},{coven:true},{monster:true},{christmas:true},{court:true},{regular:true}]){
+     const team={color:'Azure',...flags};
+     for(const piece of 'pnbrqk'){
+       const base=bounds(team,piece),scale=boardUnitScale(piece,team),field=bounds(team,piece,scale);
+       if(base.some((n,i)=>Math.abs(field[i]-scale*n)>2))throw Error('size or pivot drift '+piece+' '+[base,field]);
+     }
    }
    return canvas.toDataURL().split(',')[1];
  })()`);
@@ -64,7 +87,14 @@ app.whenReady().then(async()=>{
      const scale=Math.min(box.width/canvas.width,box.height/canvas.height);
      return [canvas.width,canvas.height,Math.round(784*scale),Math.round(540*scale)].join('x');
    };
-   Object.assign(window,{hero,press,focusLabel:focus,ok,find,shadowTest,boardSize});
+   const focusAction=target=>{
+     if(document.activeElement===find('canvas'))press(5);
+     const controls=[...dialog.querySelectorAll('button:enabled')].filter(b=>b.getClientRects().length);
+     const step=controls.indexOf(target)<controls.indexOf(document.activeElement)?14:15;
+     for(let i=0;i<controls.length&&document.activeElement!==target;i++)press(step);
+     ok(document.activeElement===target,'controller focus '+target.textContent);
+   };
+   Object.assign(window,{hero,press,focusAction,focusLabel:focus,ok,find,shadowTest,boardSize});
    const wizard=[...dialog.querySelectorAll('button')].find(b=>b.textContent==='Wizard chess');
    ok(wizard.hidden && find('.wb-chess-outfits').hidden,'saved preference blocked on opening');
    hero.inventory=hero.storage;
@@ -90,7 +120,7 @@ app.whenReady().then(async()=>{
  await shot('classic');
  await run("window.classicSpan=boardSize(find('canvas')).split('x').slice(2).join('x')");
  (await run('shadowTest()')).forEach((data,i)=>fs.writeFileSync(path.join(out,'classic-light'+i+'.png'),Buffer.from(data,'base64')));
- await run(`press(4,0,14,0);ok(hero.field.chessArmies.wizard,'wizard mode');press(15,15,15,15,0,0,15,0);ok(hero.field.chessArmies.w.color!=='Azure','team color');ok(hero.field.wildboundChess.cursor===2,'game preserved')`);
+ await run(`press(4,0,14,0);ok(hero.field.chessArmies.wizard,'wizard mode');focusAction(find('.wb-chess-team button'));press(0,0,15,0);ok(hero.field.chessArmies.w.color!=='Azure','team color');ok(hero.field.wildboundChess.cursor===2,'game preserved')`);
  await shot('armies');
  await run("press(1);ok(find('.wb-chess-settings').hidden,'close settings without leaving match')");
  await run("ok(find('.wb-unit-skill.spent')?.textContent==='Used','regular pawn spent opening boost')");
@@ -163,11 +193,13 @@ app.whenReady().then(async()=>{
  await run(`
   press(4,0,14,0);
   ok(!hero.field.chessArmies.wizard && hero.field.wildboundChess.cursor===4,'classic restored mid-game');
-  press(1,1,5,5,0);
+  press(1,1);
+  const action=text=>[...document.querySelectorAll('dialog button')].find(b=>b.textContent===text);
+  focusAction(action('Undo'));press(0);
   ok(hero.field.wildboundChess.cursor===2,'undo pair');
-  press(15,0);
+  focusAction(action('Redo'));press(0);
   ok(hero.field.wildboundChess.cursor===4,'redo pair');
-  press(5,5,5,0);
+  focusAction(action('New game'));press(0);
   ok(!find('.wb-chess-rivals').hidden,'open new game picker');
   press(15,0);
   ok(hero.field.wildboundChess.cursor===0 && hero.field.wildboundChess.level===1,'new rival');
@@ -257,7 +289,20 @@ app.whenReady().then(async()=>{
    const data=field.getContext('2d').getImageData(0,0,field.width,field.height).data;
    const colors=new Set();
    for(let i=0;i<data.length;i+=4)colors.add(data[i]*65536+data[i+1]*256+data[i+2]);
-   for(const ink of [0xe57644,0xf69b96,0x426f95,0x993f50,0xf4ffff,0xfff39b,0xbfdff6,0xf4bbbc,0xc82c38])ok(colors.has(ink),'Endless highlight '+ink.toString(16));
+   for(const ink of [0xfff0a3,0xf4ffff,0xfff39b,0xbfdff6,0xf4bbbc,0xc82c38])ok(colors.has(ink),'Endless highlight '+ink.toString(16));
+   // Both grass boards blend tactical fills over the turf. Check each tint
+   // on a known grass color while the real board above checks opaque marks.
+   const {chessTile}=await import('./src/wildbound-chess-highlights.mjs');
+   const sample=document.createElement('canvas').getContext('2d');
+   for(const [mark,rgb,opacity] of [
+     [{checking:true},[229,118,68],.38],[{threatened:true},[246,155,150],.32],
+     [{hint:{}},[66,111,149],.18],[{hint:{threatened:true}},[153,63,80],.30]
+   ]){
+     sample.fillStyle='#407847'; sample.fillRect(0,0,40,28);
+     chessTile(sample,[[0,0],[40,0],[40,28],[0,28]],[20,14],{...mark,grass:true});
+     const pixel=sample.getImageData(10,11,1,1).data;
+     ok(rgb.every((v,i)=>Math.abs(pixel[i]-v*opacity-[64,120,71][i]*(1-opacity))<=2),'meadow tint '+rgb);
+   }
    demo.destroy();
    const {EndlessChess}=await import('./src/wildbound-chess-endless.mjs');
    const {openEndless}=await import('./src/wildbound-chess-endless-ui.mjs');
@@ -267,7 +312,9 @@ app.whenReady().then(async()=>{
    const api=openEndless({dialog,endlessWorld:g,dynamicShadows:true,teams:{w:{color:'Jade',undead:false},b:{color:'Crimson',undead:true}}},()=>{});
    const canvas=dialog.querySelector('.wb-endless canvas');
    for(const key of ['ArrowUp','Enter','ArrowUp','ArrowUp','Enter'])canvas.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
-   await new Promise(done=>setTimeout(done,2200));
+   const recoveryDeadline=performance.now()+8000;
+   while(document.activeElement===canvas && performance.now()<recoveryDeadline)
+     await new Promise(requestAnimationFrame);
    ok(g.recover&&document.activeElement.textContent==='Return Briar · Bishop','king recovery choice receives focus');
    window.recovery={api,g};
  })()`);
@@ -308,7 +355,7 @@ app.whenReady().then(async()=>{
        frame(performance.now()+6000);
        window.requestAnimationFrame=raf;
      }
-     ok(dialog.scrollHeight<=dialog.clientHeight+1,'compact result controls fit');
+     ok(dialog.scrollHeight<=dialog.clientHeight+1,'compact ${kind} result controls fit '+dialog.scrollHeight+' / '+dialog.clientHeight);
      ok(panel.getClientRects().length && panel.dataset.result==='${kind}','visible ${kind} result');
      ok(panel.textContent.includes('${kind==='draw'?'Fivefold repetition':'Checkmate'}'),'end reason');
    })()`);
@@ -368,7 +415,7 @@ app.whenReady().then(async()=>{
    let box,scale;
    const click=(cx,cy)=>canvas.dispatchEvent(new PointerEvent('pointerdown',{button:0,bubbles:true,
      clientX:box.left+box.width/2+(cx-196)*scale,clientY:box.top+box.height/2+(cy-135)*scale}));
-   for(const [mode,offset] of [['wizard',38],['classic',33]]){
+   for(const [mode,offset] of [['wizard',46],['classic',33]]){
      box=canvas.getBoundingClientRect();
      scale=Math.min(box.width/(canvas.width/2),box.height/(canvas.height/2));
      shots[mode+'Check']=canvas.toDataURL().split(',')[1];
@@ -415,18 +462,27 @@ app.whenReady().then(async()=>{
     spectators:{w:roster('PPPPPPPPRRNNBBQ'),b:roster('pppppppprrnnbbq')}};
    for(const person of spectatorsAt(crowd,2010,'b').sort((a,b)=>a.y-b.y))drawSpectator(ctx,crowd,person);
    shots.crowded=crowded.toDataURL().split(',')[1];
-   const originalRAF=window.requestAnimationFrame;
-   let rotate;
-   window.requestAnimationFrame=fn=>{rotate=fn;return 1;};
-   for(let i=0;i<8;i++){
-     board.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE',bubbles:true}));
-     rotate(performance.now()+310);
-     shots['rail'+i]=shot();
-   }
-   window.requestAnimationFrame=originalRAF;
+   // The opening and review can already own the next animation frame.
+   // Wait for the playable board before testing real keyboard rotations.
+   const captureViews=async prefix=>{
+     // The greeting advances by at most 150ms per presented frame, even
+     // when the renderer stalls during the first load of an army.
+     const until=performance.now()+45000;
+     while(winner.dataset.chessPresentation!=='ready'){
+       ok(performance.now()<until,'waiting for '+prefix+' board');
+       await new Promise(requestAnimationFrame);
+     }
+     for(let i=0;i<8;i++){
+       board.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE',bubbles:true}));
+       ok(winner.querySelector('.wb-chess-angle').textContent===((i+1)%8+1)+' / 8',prefix+' rotation '+i);
+       await new Promise(resolve=>setTimeout(()=>requestAnimationFrame(resolve),310));
+       shots[prefix+i]=shot();
+     }
+   };
+   await captureViews('rail');
    button('Undo').click();
    ok(winner.querySelector('.wb-chess-result').hidden,'undo hides result');
-   ok(boardSize(board)===finalSize,'same size after undo');
+   ok(boardSize(board)===finalSize,'same size after undo '+boardSize(board)+' vs '+finalSize);
    ok(!winner.querySelector('.wb-chess-status').textContent.includes('checkmate'),'undo checkmate');
    button('Redo').click();
    ok(winner.querySelector('.wb-chess-status').textContent.includes('checkmate'),'redo checkmate');
@@ -436,15 +492,7 @@ app.whenReady().then(async()=>{
    ok(winner.querySelector('.wb-chess-result').hidden,'new game clears result');
    ok(boardSize(board)===finalSize,'same size at checkmate and new game');
    shots.reset=shot();
-   const raf=window.requestAnimationFrame;
-   let turn;
-   window.requestAnimationFrame=fn=>{turn=fn;return 1;};
-   for(let i=0;i<8;i++){
-     board.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE',bubbles:true}));
-     turn(performance.now()+310);
-     shots['view'+i]=shot();
-   }
-   window.requestAnimationFrame=raf;
+   await captureViews('view');
    return shots;
  })().catch(e=>{console.error(e.stack);throw e})`);
  for(const [name,data] of Object.entries(captures))fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(data,'base64'));

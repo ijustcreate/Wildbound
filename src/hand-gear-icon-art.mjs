@@ -1,4 +1,6 @@
+import {guardianIcons} from './guardian-icons.mjs';
 import {shieldIcon,shieldIds} from './shield-art.mjs';
+import {snackPainters,paintSmallSnack} from './maple-snack-icons.mjs';
 // Brushed edges and material planes are drawn directly at the inventory's
 // 48 px resolution. The small silhouettes are kept sharp when scaled down.
 export const HAND_GEAR_ICON_SIZE = 48;
@@ -301,6 +303,8 @@ function paintWhip(c,rose){
 }
 
 const PAINTERS = {
+  ...guardianIcons,
+  ...snackPainters,
   ...Object.fromEntries(Object.entries(BLADES).map(([id, style]) => [id, c => paintBlade(c, style)])),
   ...Object.fromEntries(Object.entries(WAND_FOCI).map(([id, style]) => [id, c => paintWand(c, style)])),
   bow: c => paintBow(c, true),
@@ -315,11 +319,25 @@ const PAINTERS = {
   krampus_whip: c=>paintWhip(c,false),
 };
 
+function paintFishingPole(c){
+ const r=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
+ polygon(c,INK,[[7,42],[4,39],[28,7],[34,4],[36,6],[30,10]]);
+ polygon(c,WOOD[1],[[7,40],[6,38],[29,8],[33,6],[30,10]]);
+ polygon(c,WOOD[3],[[7,37],[28,9],[31,8],[9,37]]);
+ for(let i=0;i<4;i++){r(7+i,35-i,3,1,WOOD[0]);}
+ r(11,32,7,7,INK);r(12,33,5,5,BRASS[1]);r(13,34,3,3,BRASS[3]);r(17,35,3,2,INK);
+ r(34,7,1,27,SILVER[2]);r(33,33,3,2,SILVER[3]);r(30,35,5,1,SILVER[2]);r(29,32,1,4,SILVER[1]);r(30,31,1,2,SILVER[3]);
+ r(33,16,3,6,'#aa5441');r(33,16,3,2,'#ecd3ac');
+}
+PAINTERS.whale_fishing_pole=paintFishingPole;
+
 export function hasHandGearIcon(type) {
   return Object.hasOwn(PAINTERS, type);
 }
 
 export function paintHandGearIcon(c, type, size = HAND_GEAR_ICON_SIZE) {
+  if(size===24&&Object.hasOwn(guardianIcons,type))return guardianIcons[type](c,24);
+  if(size===24&&Object.hasOwn(snackPainters,type))return paintSmallSnack(c,type);
   if(size===24&&shieldIds.includes(type))return shieldIcon(c,type,24);
   if (size === HAND_GEAR_ICON_SIZE) {
     PAINTERS[type](c);

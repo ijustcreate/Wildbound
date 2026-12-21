@@ -13,7 +13,7 @@ async function verify(){
  const {lobbyWildsChoice}=await import('./src/expedition-menu.mjs');
  const check=(value,msg)=>{if(!value)throw Error(msg)};
  const profiles=new Profiles();
- profiles.save=async()=>{};
+ const {onCourt}=await import('./src/maple-court.mjs');
  const make=()=>new Game(()=>.1,{deferWorld:true});
  let game=make(),player=game.addPlayer('keyboard');
  const winner=profiles.create('Fern');
@@ -48,8 +48,12 @@ async function verify(){
  check(s.finale&&!winner.wildboundWon,'Premature unlock');
  run(25,true);
  check(winner.wildboundWon,'Victory did not persist');
+ run(36);
+ check(onCourt(t)&&t.homeChest,'Maple Court or treasure missing');
+ await profiles.savePromise;
+ const loaded=await new Profiles().load();
  game=make();player=game.addPlayer('keyboard');
- profiles.assign(player,JSON.parse(JSON.stringify(winner)));
+ loaded.assign(player,loaded.data.heroes.find(h=>h.id===winner.id));
  panel=open();button=panel.querySelector('.expedition-wilds');
  check(!button.disabled,'Winner locked');
  button.click();panel.querySelector('.expedition-accept').click();
@@ -58,7 +62,7 @@ async function verify(){
  profiles.assign(player,profiles.create('Alder'));
  lobby.sync();panel=lobby.nodes.get(player.id);
  check(lobbyWildsChoice(game)==='final'&&panel.querySelector('.expedition-wilds').disabled,'Second character inherited access');
- return 'Fresh lock, navigation, board victory, saved choice and character switch passed';
+ return 'Fresh lock, navigation, board victory, Maple Court, profile reload and character switch passed';
 }
 app.on('window-all-closed',()=>{});
 app.whenReady().then(async()=>{

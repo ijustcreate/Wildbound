@@ -1,6 +1,7 @@
 import {currentTruck} from './maple-visits.mjs';
 import {islandTarget,useIsland} from './maple-bellwood.mjs';
-import {activity,yardTarget,beginYard} from './maple-yard-play.mjs';
+import {activity,yardTarget,beginYard,transferYardRides} from './maple-yard-play.mjs';
+import {wildHomestead,onHomesteadProperty} from './wild-homestead-layout.mjs';
 import {visitTarget,useVisit} from './maple-visits.mjs';
 import {houseLivingTarget} from './house-living.mjs';
 import {seats} from './maple-court.mjs';
@@ -9,6 +10,47 @@ import {X,Y,unit,play,cottages,doorstep,inCottage,doorNear,onCourt,makeCourtCars
 import {parkChess} from './maple-court.mjs';
 import {useChessTable} from './wildbound-chess-ui.mjs';
 import {TRAIN_SEATED_PELVIS_HEIGHT} from './train-clips.mjs';
+import {expeditionPlayers} from './expedition-player-layers.mjs';
+import {trades} from './maple-businesses.mjs';
+import {heritageTarget,useHeritage} from './maple-heritage.mjs';
+import {mapleTeamTarget,useMapleTeam} from './maple-horse-team.mjs';
+
+// A restored street car can be a different object from its copy in the house.
+// The saved street fleet owns the live seats, position and era.
+function reconcileTimeCar(g,state,fleet){
+ const party=expeditionPlayers(g);
+ let car=fleet.find(v=>v.kind==='time-machine');
+ if(!car){
+  car=g.house.vehicles.find(v=>v.kind==='time-machine')??makeCourtCars().find(v=>v.kind==='time-machine');
+  fleet.push(car);
+ }
+ if(!party?.length)return;
+ for(const p of party)if(p.mapleWest==null)p.mapleWest=!!state.western;
+ car.seats??={};
+ for(const [seat,id] of Object.entries(car.seats)){
+  if(!party.some(p=>p.id===id&&p.vehicleId===car.id))delete car.seats[seat];
+ }
+ const riders=party.filter(p=>p.vehicleId===car.id);
+ for(const p of riders){
+  if(Object.values(car.seats).includes(p.id))continue;
+  const seat=p.vehicleSeat==='front'?'front':'driver';
+  const free=car.seats[seat]==null?seat:seat==='driver'?'front':'driver';
+  if(car.seats[free]==null){car.seats[free]=p.id;p.vehicleSeat=free;}
+ }
+ car.occupiedBy=car.seats.driver??null;
+ const west=party.some(p=>p.mapleWest);
+ if(riders.length)car.mapleWest=!!riders[0].mapleWest;
+ else if(car.mapleWest==null||!party.some(p=>!!p.mapleWest===car.mapleWest))car.mapleWest=west;
+ state.western=west&&party.every(p=>p.mapleWest);
+ if(!riders.length&&west&&(car.sink>=1||(car.sink>0||car.occupiable===false)&&!car.submerging)){
+  restoreTimeCar(car);
+ }
+}
+export function restoreTimeCar(car){
+ const parked=makeCourtCars().find(v=>v.kind==='time-machine');
+ Object.assign(car,parked,{occupiable:true,occupiedBy:null,occupants:{},speed:0,engineOn:false,
+  submerging:false,waterEntry:null,ridersEjected:false,waterProbe:0,hoodOpen:false,effects:null});
+}
 
 // Keep street traffic in this expedition, separate from the editable Villa.
 export function syncCourtCars(g){
@@ -23,7 +65,8 @@ export function syncCourtCars(g){
    if(house.vehicles.includes(fleet[0]))house.vehicles.push(...additions);
   }
   // Restored JSON can contain separate copies of the same street vehicle.
-  if(!house.vehicles.includes(fleet[0])){
+  reconcileTimeCar(g,state,fleet);
+  if(fleet.some(v=>!house.vehicles.includes(v))){
    const ids=new Set(fleet.map(v=>v.id));
    house.vehicles=house.vehicles.filter(v=>!ids.has(v.id)).concat(fleet);
   }
@@ -35,21 +78,41 @@ export function syncCourtCars(g){
    if(truck)house.vehicles.push(truck);
   }
 
- }else if(state?.courtCars&&(!state.neighborhood||state.opened)){
-  house.vehicles=house.vehicles.filter(v=>!v.iceCream&&!state.courtCars.includes(v));
-  delete state.courtCars;
+ }else if(state&&!t.design.activeRoom&&(!state.neighborhood||state.opened)){
+  if(state.courtCars){
+   const inside=v=>onHomesteadProperty(t.design,v);
+   state.homeCars=state.courtCars.filter(inside);
+   if(state.playerTruck&&inside(state.playerTruck))state.homeCars.push(state.playerTruck);
+   delete state.playerTruck;
+   delete state.courtCars;
+   transferYardRides(g,inside);
+  }
+  // The renderer uses the landmark's list, while driving uses g.house.
+  // Reattach saved cars once, without filtering by position after departure.
+  if(state.homeCars){
+   const home=wildHomestead(t.design);
+   if(!home)return;
+   for(const car of state.homeCars)if(!home.vehicles.includes(car))home.vehicles.push(car);
+   house.vehicles=home.vehicles;
+  }
  }
 }
 
 export function courtTarget(g,p){
+ const team=mapleTeamTarget(g,p);
+ if(team)return team;
  if(p.ui||p.room||p.vehicleId||p.broomMount||p.wingHover||p.hp<=0||p.jumpHeight>0)return null;
  if(activity(g,p))return yardTarget(g,p,[]);
  const island=islandTarget(g,p);if(island)return island;
  const door=cottages.find(b=>doorNear(b,p));
  if(door){
   const garden=doorNear({entry:door.rear},p);
-  return {door,garden,label:inCottage(door,p)?(garden?'TO BACKYARD':'LEAVE HOUSE'):'ENTER HOUSE'};
+  const name=p.mapleWest?trades[door.index][0].toUpperCase():'HOUSE';
+  return {door,garden,label:inCottage(door,p)?(garden?'TO BACKYARD':'LEAVE '+name):'ENTER '+name};
  }
+ const historic=heritageTarget(g,p,p.mapleWest?residents(g,true):[]);
+ if(historic)return historic;
+ if(p.mapleWest)return null;
  const visit=visitTarget(g,p);if(visit)return visit;
  const yard=yardTarget(g,p,residents(g));
  if(yard&&!houseLivingTarget(g,p))return yard;
@@ -70,6 +133,14 @@ export function courtTarget(g,p){
 export function interactCourt(g,p){
  const target=courtTarget(g,p);
  if(!target)return false;
+ if(target.action)return useMapleTeam(g,p,target);
+ if(target.recover){
+  const car=g.trainTest.finalGame.courtCars?.find(v=>v.kind==='time-machine');
+  if(!car||Object.values(car.seats||{}).some(id=>id!=null)){g.message('The DeLorean is in use.');return true;}
+  restoreTimeCar(car);car.mapleWest=true;g.persist?.();
+  g.message('The DeLorean is ready in the barn beside the sheriff’s office.');return true;
+ }
+ if(target.history||target.harvest||target.shop)return useHeritage(g,p,target);
  if(target.island!=null)return useIsland(g,p,target.island);
  if(target.yard)return beginYard(g,p,target.yard,residents(g));
  if(target.visit)return useVisit(g,p,target);
@@ -78,7 +149,7 @@ export function interactCourt(g,p){
  if(door){
   const entry=target.garden?door.rear:door.entry;
   const inside=inCottage(door,p),{x,y}=doorstep({entry},inside?26:target.garden?-32:-42),dir=inside?1:-1;
-  if(g.blocked(x,y,8,false,true,false,0)){g.message('The doorway is blocked.');return true;}
+  if(g.blocked(x,y,8,false,true,false,0,0,false,p)){g.message('The doorway is blocked.');return true;}
   Object.assign(p,{x,y,faceX:dir*entry.nx,faceY:dir*entry.ny});
   g.onSound?.('doorOpen',p);
  }else{

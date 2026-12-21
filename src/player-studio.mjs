@@ -1271,7 +1271,8 @@ card.append(edit);
       this.surface.width = this.surface.height = 96;
     }
     const partDensity=this.subject?.startsWith('brinebell_')?4:['murk_wolf','dreadmane_lion','oathless_captain','explorer_turnaround'].includes(this.subject)?2:1;
-    if(this.surface.width!==96*partDensity)this.surface.width=this.surface.height=96*partDensity;
+    const preview=this.definition.previewBounds||{width:96,height:96,originX:48,originY:64};
+    if(this.surface.width!==preview.width*partDensity||this.surface.height!==preview.height*partDensity){this.surface.width=preview.width*partDensity;this.surface.height=preview.height*partDensity;}
     const sc = this.surface.getContext("2d"),
       pose = this.pose(),
       actor = this.actor();
@@ -1280,7 +1281,7 @@ card.append(edit);
       sc.clearRect(0, 0, this.surface.width, this.surface.height);
       sc.save();
       sc.scale(partDensity,partDensity);
-      sc.translate(48, 64);
+      sc.translate(preview.originX, preview.originY);
       captureLayers(this.model);
       let rendered;
       try { rendered=this.definition.draw(sc, actor, this.frame/(this.model.clips[this.clip].fps||12), this.model, p); }
@@ -1288,10 +1289,10 @@ card.append(edit);
       c.globalAlpha = alpha;
       c.drawImage(
         this.surface,
-        this.viewCenterX + this.panX - 48 * this.scale,
-        315 + this.panY - 64 * this.scale,
-        96 * this.scale,
-        96 * this.scale,
+        this.viewCenterX + this.panX - preview.originX * this.scale,
+        315 + this.panY - preview.originY * this.scale,
+        preview.width * this.scale,
+        preview.height * this.scale,
       );
       c.globalAlpha = 1;
       return rendered;

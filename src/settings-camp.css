@@ -75,9 +75,9 @@
 #settings-dialog #settings-audio .field-label{margin:1.3cqw 0 1cqw}
 #settings-dialog #settings-audio .check-row{margin:1cqw 0 1.4cqw;min-height:6.8cqw}
 #settings-dialog .audio-mixer-grid{display:flex;flex-direction:column;gap:0;margin:1.5cqw 0}
-#settings-dialog #audio-mixer .field-label{font:bold 3.55cqw/1.15 Georgia,serif;margin:1.3cqw 0 1cqw;letter-spacing:0}
-#settings-dialog #audio-mixer .field-label{display:flex;align-items:center;gap:2cqw;min-height:8cqw;font-size:3.1cqw}
-#settings-dialog #audio-mixer .camp-range{flex:0 0 52%;margin-left:auto}
+#settings-dialog :is(#audio-mixer,#master-mixer) .field-label{font:bold 3.55cqw/1.15 Georgia,serif;margin:1.3cqw 0 1cqw;letter-spacing:0}
+#settings-dialog :is(#audio-mixer,#master-mixer) .field-label{display:flex;align-items:center;gap:2cqw;min-height:8cqw;font-size:3.1cqw}
+#settings-dialog :is(#audio-mixer,#master-mixer) .camp-range{flex:0 0 52%;margin-left:auto}
 #settings-dialog .camp-range input[type=range]{accent-color:#dca450}
 #settings-dialog #camp-help{pointer-events:none}
 #settings-dialog #music-status{font:2.65cqw/1.12 Georgia,serif;margin:1.3cqw 0 0;max-height:6cqw;overflow:hidden}
@@ -96,7 +96,7 @@
 #settings-dialog .camp-inline-range .camp-range{flex:1;min-width:0}
 #settings-dialog .camp-invert .check-row{justify-content:space-between;font:3.1cqw/1.2 Georgia,serif;margin:0;min-height:7.5cqw;gap:1cqw}
 #settings-dialog .camp-bindings{margin:3cqw 0 0;font:3cqw Georgia,serif}
-#settings-dialog .camp-bindings>summary{border:.4cqw solid #82643d;border-radius:1cqw;background:#edce96;color:#181409;padding:1.4cqw;font-weight:bold;cursor:pointer}
+#settings-dialog .camp-bindings:not(.camp-world-grid)>summary{border:.4cqw solid #82643d;border-radius:1cqw;background:#edce96;color:#181409;padding:1.4cqw;font-weight:bold;cursor:pointer}
 #settings-dialog #player-mappings{max-height:none!important;overflow:visible!important}
 #settings-dialog #mapping-fields{display:flex;flex-direction:column;gap:2cqw;max-height:none!important;overflow:visible!important}
 #settings-dialog #mapping-fields label{font:3cqw Georgia,serif}
@@ -170,3 +170,14 @@
 #settings-dialog #settings-graphics .camp-fullscreen{justify-content:space-between}
 #settings-dialog .switch-art{order:1}
 #settings-dialog #camp-extras:not([hidden]):has(> :not([hidden])){margin:2cqw 0;border-top:1px solid #986b32;padding-top:2cqw}
+
+#settings-dialog .settings-heading #pause-dev{min-width:13cqw;white-space:nowrap;flex-shrink:0}
+#settings-dialog .settings-panels{bottom:21%}
+#settings-dialog #camp-help{bottom:14.5%;height:5.7%;display:grid!important;align-content:center;font-size:3.15cqw;line-height:1.12}
+#settings-dialog #music-status{font-size:max(11px,3.45cqw);max-height:none;line-height:1.2}
+#settings-dialog label[for="outline-width"]{display:flex;align-items:center;gap:3cqw}
+#settings-dialog #outline-sample{width:12cqw;height:12cqw;image-rendering:pixelated;background:#d4bc8b;border:1px solid #946a3e}
+
+#settings-dialog .pause-actions #restart-help{color:#ffdfaa!important;font:3.2cqw/1.2 Georgia,serif!important;text-align:center;grid-column:1/-1}
+#settings-dialog #settings-audio .audio-mixer-grid{margin:0}
+#settings-dialog #settings-audio .audio-mixer-grid .field-label{margin:.7cqw 0}

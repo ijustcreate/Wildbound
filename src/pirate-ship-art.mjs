@@ -430,7 +430,12 @@ function basket(p,mast){
   const j=(i+1)%at.length;
   if(nearEdge(p,at[i],at[j]))p.poly([at[i],at[j],base[j],base[i]],colors.hull[i%2+1]);
  }
- p.poly(at,colors.deck[2]);p.loop(at,colors.gold[0],3);
+ p.poly(at,colors.deck[2]);
+ for(let i=-mast.radius+4;i<mast.radius;i+=5){
+  const reach=Math.sqrt(mast.radius**2-i*i)*.96;
+  p.line([mast.x-reach,mast.y+i,mast.z],[mast.x+reach,mast.y+i,mast.z],colors.hull[1],1);
+ }
+ p.loop(at,colors.gold[0],3);
  const rail=at.map(([x,y,z])=>[x,y,z+10]);
  for(let i=1;i<at.length;i+=2)p.line(at[i],rail[i],colors.rail[0],2);
  p.loop(rail,colors.rail[0],3);p.loop(rail.map(([x,y,z])=>[x,y,z+.7]),colors.gold[1]);

@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {grassFieldInstances} from '../src/grass-field.mjs';
 import {generateWorld} from '../src/world.mjs';
 import {routeDistance,clearingDistance,forestPavingAt} from '../src/forest-landscape.mjs';
-import {meadowAllowed} from '../src/pixel-meadow.mjs';
+import {meadowAllowed,paintPixelMeadow} from '../src/pixel-meadow.mjs';
+import {WILD_LANDS_SITES} from '../src/wild-lands-content.mjs';
+
 import {realmWorld} from '../src/realm-layout.mjs';
 import {wildLandsDesign} from '../src/wild-lands.mjs';
 import {buildTrainRoute} from '../src/train-track.mjs';
@@ -169,4 +171,27 @@ test('Lavender has stable mixed heights and meadow gaps without shrinking the sh
  assert.ok(wildTallCropFieldAt(x,y));
  assert.ok(!bareCropBedAt(x,y));
  for(const field of WILD_WHEAT_FIELDS)assert.ok(bareCropBedAt(field.x,field.y));
+});
+
+test('nearby site filtering preserves all meadow strokes and feathered tile edges',t=>{
+ const original=globalThis.document;
+ t.after(()=>{if(original)globalThis.document=original;else delete globalThis.document;});
+ let strokes;
+ globalThis.document={createElement:()=>({getContext:()=>({
+  fillRect(x,y,w,h){strokes.push([x,y,w,h,this.fillStyle,this.globalAlpha]);}
+ })})};
+ const design=wildLandsDesign();
+ const game={seed:42,trainTest:{design,route:buildTrainRoute(design)}};
+ const compare=(x,y)=>{
+  strokes=[];
+  paintPixelMeadow(game,x,y,(g,wx,wy)=>meadowAllowed(g,wx,wy));
+  const full=strokes;
+  strokes=[];
+  paintPixelMeadow(game,x,y);
+  assert.deepEqual(strokes,full);
+  return full.length;
+ };
+ const site=WILD_LANDS_SITES.find(s=>s.id==='east-lookout');
+ assert.ok(compare(site.x-250,site.y-112)>0);
+ compare(13824,4096);
 });

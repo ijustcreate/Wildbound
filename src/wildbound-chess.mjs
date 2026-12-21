@@ -127,6 +127,8 @@ function pseudoMoves(position, from) {
   return moves;
 }
 
+// A preview takes the same fully resolved legal move as the search.
+export {play as chessAfterMove};
 function play(position, move) {
   const { turn } = position, board = position.board.slice();
   board[move.from] = null;
@@ -170,6 +172,10 @@ export function chessThreatenedSquares(position, side = position.turn) {
     if (move.capture) squares.add(move.takeAt ?? move.to);
   }
   return squares;
+}
+
+export function chessCaptureSources(position) {
+  return new Set(legalChessMoves(position).filter(move=>move.capture).map(move=>move.from));
 }
 
 export function chessMoveHints(position, from) {
@@ -219,8 +225,9 @@ function chessNotation(position, move, following) {
 }
 
 export class WildboundChess {
-  constructor({ level = 0, moves = [], cursor, draw = null } = {}) {
+  constructor({ level = 0, moves = [], cursor, draw = null, passAndPlay = false } = {}) {
     this.level = Number.isInteger(level) && CHESS_RIVALS[level] ? level : 0;
+    this.passAndPlay = passAndPlay === true;
     this.moves = [];
     this.positions = [chessPosition()];
     this.cursor = 0;
@@ -280,7 +287,7 @@ export class WildboundChess {
 
   save() {
     const moves = this.moves.map(({ from, to, promote }) => ({ from, to, ...(promote ? { promote } : {}) }));
-    return { level: this.level, moves, cursor: this.cursor, draw: this.draw };
+    return { level: this.level, moves, cursor: this.cursor, draw: this.draw, ...(this.passAndPlay && {passAndPlay:true}) };
   }
 }
 

@@ -1,5 +1,5 @@
 import {ITEMS,itemKind,stat} from './items.mjs';
-import {rangedLaunchOrigin} from './ranged-launch.mjs';
+import {rangedLaunchOrigin,shotLift} from './ranged-launch.mjs';
 import {chargedProjectileRange,arrowFlightGravity,arrowBeyondWorld,chargedSpellDiameter} from './projectile-range.mjs';
 import {rules} from './definitions.mjs';
 import {drawProjectileHoldPath} from './hold-telegraphs.mjs';
@@ -24,16 +24,16 @@ export function projectedAimTrajectory(actor,{origin,direction,kind,slot='hand1'
  const strength=Math.max(0,Math.min(1,charge/1.2));
  const speed=kind==='bow'?(rules.bowSpeed+strength*rules.bowBonusSpeed)*(1+stat(actor,'arrowSpeed')):260;
  const height=kind==='bow'?(origin.z??18):16;
- const gravity=kind==='bow'?arrowFlightGravity(speed,charge,height):0;
- const vz=kind==='bow'?20+70*strength:0;
+ const gravity=kind==='bow'?arrowFlightGravity(speed,charge,height,!!origin.deckShot):0;
+ const vz=kind==='bow'?20+(origin.deckShot?0:70*strength):0;
  const radius=kind==='magic'?chargedSpellDiameter(strength)/2:1;
  const step=kind==='magic'?4:2;
  const pointAt=d=>{
   const t=d/speed;
-  return {x:origin.x+dx*d,y:origin.y+dy*d,z:Math.max(0,height+vz*t-.5*gravity*t*t),distance:d};
+  return {x:origin.x+dx*d,y:origin.y+dy*d,z:Math.max(0,height+vz*t-.5*gravity*t*t)+(origin.deckShot?shotLift(origin.deckShot,origin.x+dx*d,origin.y+dy*d):0),distance:d};
  };
  // Collision probes use the flight plane and radius. Display projection happens after clipping.
- const blocked=({x,y})=>world?.projectileBlocked?.(x,y,radius,false,actor)||
+ const blocked=({x,y})=>world?.projectileBlocked?.(x,y,radius,false,origin.deckShot||actor)||
   kind==='bow'&&world&&arrowBeyondWorld(world,x,y);
  const points=[pointAt(0)];
  let clear=0;
@@ -65,7 +65,7 @@ export function drawBowAim(ctx,actor,scale=1,time=0,world=null,visualLift=actor.
   const def=ITEMS[actor.equipment?.[slot]],equipped=itemKind(actor.equipment?.[slot]);
   const kind=slots.length?'magic':equipped==='bow'?'bow':equipped==='boomerang'&&(!def?.glaive||glaive)?'boomerang':null;
   if(!kind)continue;
-  const origin=rangedLaunchOrigin(actor,time,kind,{slot,size}),direction={x:actor.faceX??0,y:actor.faceY??1};
+  const origin=rangedLaunchOrigin(actor,time,kind,{slot,size,world}),direction={x:actor.faceX??0,y:actor.faceY??1};
   const path=projectedAimTrajectory(actor,{origin,direction,kind,slot,charge,world});
   const color=kind==='magic'?magicBoltColor(def):kind==='boomerang'?(def?.artColor||def?.color||'#c9e7b0'):'#c9e7b0';
   const lift=visualLift-(kind==='bow'?(actor.trainVisualLift||0):0);

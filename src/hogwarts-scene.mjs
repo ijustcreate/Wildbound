@@ -1,3 +1,5 @@
+import {drawKnownHearthRunes} from './floo-travel.mjs';
+import {ALLEY_SHOP_HEARTH as RUNE_SHOP} from './diagon-alley.mjs';
 import {renderedEnemyActors} from './editor-render-visibility.mjs';
 import {drawHogwartsCastleGround,drawHogwartsCastleMinimap,hogwartsCastleRoomDisplayName,hogwartsCastleSubjects} from './hogwarts-castle.mjs';
 import {drawHogwartsTunnelGround,drawHogwartsTunnelMinimap,hogwartsTunnelSubjects} from './hogwarts-tunnel.mjs';
@@ -192,6 +194,7 @@ export function drawHogwartsScene(renderer,g,w,h,bounds,party,promptFor,followin
  renderer.drawCombatProjectiles(g,w,h);
  if(room==='hogwarts-b1')drawElementalFireballs(ctx,g);
  renderer.drawCombatEffects(g);
+ drawKnownHearthRunes(ctx,g,RUNE_SHOP,renderer.cameraOwnerIds);
  drawHogwartsDuellingStatus(ctx,g);
  ctx.restore();
  drawTwilightWorld(renderer,g,w,h);

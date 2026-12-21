@@ -6,7 +6,7 @@ export function makeLots(X,Y,unit,cottages){
   [38,-12,99,51],[173,0,233,49],[193,84,241,135],[197,138,231,178],
   [78,224,113,279],[115,224,141,273],[3,230,46,284],[1,149,28,191]
  ];
- const garages=[null,[215,128,16,11,1]];
+ const garages=[[181,37,13,19,0],[215,128,16,11,1]];
  return parcels.map(([l,t,r,b],index)=>{
   const home=cottages[index],{nx,ny,x,y}=home.entry;
   const left=X(l),top=Y(t),right=X(r),bottom=Y(b),fences=[];
@@ -38,6 +38,7 @@ export function makeLots(X,Y,unit,cottages){
   }
   for(const d of [top,bottom]){
    const gaps=[];
+   if(garage&&!garage.west&&d===bottom)gaps.push([garage.x+garage.w/2,garage.w/2]);
    if(ny&&d===gate.y)gaps.push([gate.x,index?52:68]);
    rail(false,d,left,right,gaps);
   }
@@ -48,5 +49,5 @@ export const contains=(r,x,y,pad=0)=>x>=r.x-pad&&x<=r.x+r.w+pad&&y>=r.y-pad&&y<=
 export function lotBlocked(lot,x,y,r){
  if(x<lot.left-r-5||x>lot.right+r+5||y<lot.top-r-5||y>lot.bottom+r+5)return false;
  const hits=f=>contains(f,x,y,r);
- return lot.fences.some(f=>sectionBlocked(f,x,y,Math.max(.001,r)))||lot.garage?.walls.some(hits)||lot.props.some(f=>f.w>0&&f.kind!=='scooter'&&hits(f));
+ return lot.fences.some(f=>sectionBlocked(f,x,y,Math.max(.001,r)))||lot.garage?.walls.some(hits)||(lot.fixtures||lot.props).some(f=>!f.destroyed&&(f.prop||f).w>0&&f.kind!=='scooter'&&hits(f));
 }

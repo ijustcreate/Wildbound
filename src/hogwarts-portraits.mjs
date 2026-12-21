@@ -5,7 +5,7 @@ import {hogwartsLocalPoint} from './hogwarts-layout.mjs';
 import {movingStairsWalkable} from './hogwarts-moving-stairs.mjs';
 import {paintHogwartsPortrait,paintPortraitAside} from './hogwarts-portrait-art.mjs';
 import {makeHogwartsStoryPortraits,storyPortraitExchanges,storyPortraitVisits} from './hogwarts-story-portraits.mjs';
-import {hogwartsDirectionDestinations,hogwartsDirectionGroups,startHogwartsDirections} from './hogwarts-portrait-directions.mjs';
+import {hogwartsDirectionDestinations,startHogwartsDirections} from './hogwarts-portrait-directions.mjs';
 
 const F1='hogwarts-floor-1',F2='hogwarts-floor-2',F3='hogwarts-floor-3',B1='hogwarts-b1',B2='hogwarts-b2';
 const GALLERY='hogwarts-moving-gallery',LOFT='hogwarts-bellkeepers-loft';
@@ -344,25 +344,17 @@ export function hogwartsPortraitDialogue(g,p){
     .filter(({profile:person,motion})=>person!==profile&&person.topic&&motion?.progress==null)
     .map(({profile:person})=>({label:`Speak to ${person.name}.`,action:`sitter:${person.id}`}));
   const back={label:'Back to the conversation.',action:'greeting'};
-  const groups=hogwartsDirectionGroups();
-  const group=groups.find(floor=>node===`directions:${floor.id}`);
   let choices,text;
-  if(group){
-    const page=p.ui.directionsPage||0,rooms=hogwartsDirectionDestinations(group.id),perPage=5;
-    choices=rooms.slice(page*perPage,(page+1)*perPage).map(room=>({label:room.name,action:`guide:${room.id}`}));
-    if(page)choices.push({label:'Previous rooms',action:'directions-prev'});
-    if((page+1)*perPage<rooms.length)choices.push({label:'More rooms',action:'directions-next'});
-    choices.push({label:'Choose another floor',action:'directions'},goodBye);
-    text=p.ui.directionsNotice||`Which room on ${group.name} are you looking for?`;
-  }else if(node==='directions'){
-    choices=[...groups.map(floor=>({label:floor.name,action:`directions:${floor.id}`})),back,goodBye];
-    text='Which floor do you need? I can leave a trail on the stone for you.';
+  const roomDirectory=node==='directions'||node?.startsWith('directions:');
+  if(roomDirectory){
+    choices=[...hogwartsDirectionDestinations().map(room=>({label:room.name,action:`guide:${room.id}`})),back,goodBye];
+    text=p.ui.directionsNotice||'Which room are you looking for? I can leave a trail on the stone for you.';
   }else{
     choices=node==='greeting'?[{label:question,action:'first'},{label:second,action:'second'},
       {label:'Can you show me to a room?',action:'directions'},...alternatives,goodBye]:[back,goodBye];
     text=node==='first'?answer:node==='second'?reply:(guest?visitingGreeting[profile.id]??greeting:greeting);
   }
-  return {npc:{kind:'player',sprite:'player',...profile,title,hp:100},title,text,choices};
+  return {npc:{kind:'player',sprite:'player',...profile,title,hp:100},title,text,choices,roomDirectory};
 }
 
 export function hogwartsPortraitDialogueAction(g,p,action){
@@ -382,12 +374,10 @@ export function hogwartsPortraitDialogueAction(g,p,action){
       const destination=startHogwartsDirections(g,p,selected.slice(6));
       if(!destination){ui.directionsNotice='I can’t find an open passage from here. Try a portrait near another landing.';return true;}
       p.ui=null;p.consumeInput=true;g.message?.(`Follow the dots to ${destination.name}.`);
-    }else if(selected==='directions-next'||selected==='directions-prev'){
-      ui.directionsPage=(ui.directionsPage||0)+(selected==='directions-next'?1:-1);ui.index=0;delete ui.directionsNotice;
     }else if(selected.startsWith('sitter:')){
       const id=selected.slice(7);
       Object.assign(ui,{sitterId:id,npcId:`portrait:${id}`,node:'greeting',index:0});
-    }else Object.assign(ui,{node:selected,index:0,directionsPage:0,directionsNotice:''});
+    }else Object.assign(ui,{node:selected,index:0,directionsNotice:''});
   }
   return true;
 }

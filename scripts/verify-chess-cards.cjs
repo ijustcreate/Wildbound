@@ -52,6 +52,7 @@ app.whenReady().then(async()=>{
     }
     if(frames.size<2)throw Error('stationary portrait '+piece);
   }
+  if(${court}&&!host.textContent.includes('Panther'))throw Error('panther queen portrait label');
   const sheet=document.createElement('canvas'),c=sheet.getContext('2d');
   sheet.width=960;sheet.height=8*100;c.imageSmoothingEnabled=false;
   for(let row=0;row<8;row++)for(let col=0;col<12;col++){
@@ -77,6 +78,31 @@ app.whenReady().then(async()=>{
   window.sheet=sheet;
  })()`);
  fs.writeFileSync(path.join(out,coven?'coven.png':court?'court.png':'monsters.png'),Buffer.from(await run("sheet.toDataURL().split(',')[1]"),'base64'));
+ if(court){
+   const data=await run(`(async()=>{
+     const {drawSoldier}=await import('./src/wildbound-chess-armies.mjs');
+     const atlas=document.createElement('canvas'),g=atlas.getContext('2d');
+     atlas.width=8*152;atlas.height=7*124;g.imageSmoothingEnabled=false;
+     const missing=[];
+     for(const [row,clip] of ['idle','walk','run','attack','block','hurt','death'].entries()){
+       for(let direction=0;direction<8;direction++){
+         const x=direction*152,y=row*124;
+         g.fillStyle=(direction+row)%2?'#9785a1':'#e1cd9e';g.fillRect(x,y,152,124);
+         g.save();g.translate(x+76,y+99);g.scale(4,4);
+         drawSoldier(g,{piece:'Q',x:0,y:0,direction,idle:.2,phase:.46,clip:row?clip:undefined},
+           {court:true,color:direction%2?'Crimson':'Jade'});
+         g.restore();
+         const pixels=g.getImageData(x,y,152,124).data;
+         let gold=0;
+         for(let i=0;i<pixels.length;i+=4)if(pixels[i]>178&&pixels[i+1]>120&&pixels[i]-pixels[i+2]>80)gold++;
+         if(gold<4)missing.push(clip+' facing '+direction);
+       }
+     }
+     return {image:atlas.toDataURL().split(',')[1],missing};
+   })()`);
+   fs.writeFileSync(path.join(out,'panther-tiara.png'),Buffer.from(data.image,'base64'));
+   if(data.missing.length)throw Error('missing tiara in '+data.missing.join(', '));
+ }
  await shot(coven?'coven-cards':court?'court-cards':'monster-cards');
  }
  w.setContentSize(390,530);

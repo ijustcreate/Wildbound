@@ -10,7 +10,13 @@ import {footprintHit,isOccluded} from '../src/world.mjs';
 test('short bayou crossings supply real bridge support and preserve authored tile edits',()=>{
  for(const seed of [1,42,75,917]){
   const w=realmWorld(seed,'swamp',{authored:false});const bridges=w.terrain.flatMap((t,i)=>t==='bridge'?[i]:[]);
-  assert.ok(bridges.length>0&&bridges.length<=9);
+  const landings=w.scenery.filter(p=>p.kind==='bayou_landing');
+  assert.ok(landings.length>0&&landings.length<=3);
+  // At most three boards per landing and one connecting span of up to four.
+  assert.ok(bridges.length>0&&bridges.length<=landings.length*3+4);
+  const joined=bridges.filter(i=>!landings.some(p=>
+   Math.abs(i%50-Math.floor(p.x/32))+Math.abs(Math.floor(i/50)-Math.floor(p.rootY/32))<=1));
+  assert.ok(joined.length<=4);
   const g={...w,generatedEnvironment:'swamp',phase:'play'};
   for(const i of bridges)assert.equal(terrainSupport(g,{x:i%50*32+16,y:Math.floor(i/50)*32+16}),10);
   const tiles=Object.fromEntries(bridges.map(i=>[i,'shallow']));

@@ -177,7 +177,7 @@ export function roomMotion(c,room,s,t){
   }
   if(room.theme==='keep'&&!done(s)){
    c.fillStyle=running(s)&&s.cue?'#6cf9fe35':'#bd98ff20';
-   c.beginPath();c.moveTo(690,308);c.lineTo(400,74);c.lineTo(362,85);c.fill();
+   c.beginPath();c.moveTo(441,337);c.lineTo(500,74);c.lineTo(382,74);c.fill();
   }
  }
 }
@@ -273,6 +273,11 @@ export function caseProp(c,m,s,t,animator,room){
   b(c,-14,-25,28,17,ink);for(let j=-11;j<10;j+=3)b(c,j,-22,2,12,'#d5a676');
   wheel(c,9,-18,12,active?t*3:0,gold);break;
  case 'projector':{
+  if(m.variant===1){
+   b(c,-22,-13,44,18,ink);b(c,-20,-11,40,14,wood);b(c,-19,-10,38,2,gold);
+   for(const x of [-18,15])b(c,x,-10,3,12,ink);
+   c.translate(0,-16);
+  }
   // Cast feet and brass slide under the motor housing.
   for(const x of [-14,8]){
    b(c,x,-5,7,8,ink);b(c,x+1,-4,4,5,'#917069');b(c,x,1,6,1,gold);
@@ -283,11 +288,13 @@ export function caseProp(c,m,s,t,animator,room){
   b(c,-12,-24,24,11,'#bd7145');b(c,-11,-23,22,2,'#e1a056');
   for(let x=2;x<=10;x+=3)b(c,x,-19,2,7,'#492e38');
   o(c,-5,-15,5,5,ink);o(c,-5,-15,3,3,gold);b(c,-6,-17,2,3,light);
-  // The lens faces left toward the screen.
+  if(m.variant===1){
+   b(c,-6,-40,12,14,ink);b(c,-4,-39,8,9,wood);b(c,-6,-41,12,3,cyan);glow(c,0,-42,17,'#91ddff87');
+  }else{
   b(c,-21,-22,11,12,ink);b(c,-20,-20,8,8,'#876049');
   b(c,-19,-20,6,2,light);b(c,-24,-24,7,16,ink);b(c,-23,-23,5,14,gold);
   b(c,-23,-21,4,10,'#33627a');b(c,-24,-20,3,8,cyan);
-  b(c,-24,-19,2,3,'#ebfffc');glow(c,-23,-16,20,'#91ddff87');
+  b(c,-24,-19,2,3,'#ebfffc');glow(c,-23,-16,20,'#91ddff87');}
   for(const x of [-10,10]){
    wheel(c,x,-33,8,t*1.9,'#ceaf85');
    b(c,x-1,-34,3,3,light);
@@ -300,7 +307,7 @@ export function caseProp(c,m,s,t,animator,room){
   for(const x of [-17,1]){b(c,x,-45,16,44,wood);b(c,x+2,-43,11,39,'#60343a');b(c,x+6,-24,4,3,gold);}
   b(c,-16,-61,32,13,ink);b(c,-13,-59,26,8,'#ffbb62');b(c,-1,-60,2,11,wood);glow(c,0,-54,30,'#ffa7476a');
   for(let i=0;i<20;i++)b(c,-32-i/2,-86+i,65+i,1,i%5?'#35566a':'#6a8a92');
-  b(c,-44,-67,89,5,ink);o(c,-28,-25,9,9,'#e36947');o(c,-28,-25,5,5,ink);b(c,-30,-34,4,5,light);b(c,-30,-20,4,5,light);
+  b(c,-44,-67,89,5,ink);o(c,-27,-30,8,8,'#e36947');o(c,-27,-30,4,4,ink);b(c,-29,-38,4,4,light);b(c,-29,-26,4,4,light);
   break;
  }
  default:return false;
@@ -329,6 +336,7 @@ export function evidence(c,item,room,s,t){
   for(const [w,col] of [[6,ink],[2,'#597584']])for(let i=0;i<35;i++)b(c,i-19,Math.cos(i*.17)*6-6,w,w,col);
   b(c,13,-4,7,8,gold);b(c,17,-6,3,10,light);break;
  case 'brass':
+  b(c,-4,-32,8,35,ink);b(c,-3,-31,4,32,wood);b(c,-6,-33,12,3,gold);c.translate(0,-9);
   b(c,-4,-15,9,17,wood);b(c,-6,-3,18,5,gold);wheel(c,0,-12,10,s?.cue||done(s)?1.1:0,'#ee5741');break;
  case 'wire':
   o(c,0,-5,10,8,ink);o(c,0,-5,8,6,'#a9c7e8');o(c,0,-5,6,4,ink);

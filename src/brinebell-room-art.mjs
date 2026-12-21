@@ -292,6 +292,14 @@ export function paintCourtyard(c,k,w,h){
    oval(x,44,3,3,iron[1]);r(x-1,43,2,2,iron[4]);
   }
  }else if(k==='awning'){
+  // Timber settle under the wall side of the canopy.
+  const left=32,right=w-32;
+  r(left,h+7,right-left,6,'#39281e64');
+  for(const x of [left+4,right-8]){r(x,h-13,5,23,'#473328');r(x,h-13,2,20,'#bb895a');}
+  for(const y of [h-12,h-6,h+1,h+5]){
+   r(left,y,right-left,5,'#513427');r(left+1,y,right-left-2,3,'#a66c40');r(left+1,y,right-left-2,1,'#dfae6b');
+   for(const x of [left+5,right-7])r(x,y+1,2,2,'#4e372f');
+  }
   for(const x of [10,w-10]){
    oval(x,h-4,9,3,'#50342464');box(x-5,h-3,11,9,stone);
    beam(x,44,x,h-9,5);beam(x,88,x+(x<w/2?26:-26),59,3);r(x-3,85,8,2,brass[1]);

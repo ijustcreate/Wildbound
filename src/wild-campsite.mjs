@@ -93,7 +93,11 @@ export function campsiteProps(seed,terrain,plan){
   const i=Math.floor(y/32)*50+Math.floor(x/32);
   if(terrain[i]!=='grass'||plan.routeField?.[Math.floor(y/16)*100+Math.floor(x/16)]<30)continue;
   if(plan.landmarks?.some(p=>Math.hypot(x-p.x,y-p.y)<140))continue;
-  candidates.push({x:x+(hash(x,y)-.5)*16,y:y+(hash(y,x)-.5)*16,score:hash(x+17,y+29)});
+  const site={x:x+(hash(x,y)-.5)*16,y:y+(hash(y,x)-.5)*16,score:hash(x+17,y+29)};
+  // The north tent extends well past the fire. Reserve the board and
+  // all six starting positions against the jittered campsite footprint.
+  if(Math.abs(site.x-800)<160&&site.y>690&&site.y<960)continue;
+  candidates.push(site);
  }
  candidates.sort((a,b)=>a.score-b.score);
  const p=candidates[0];if(!p)return[];

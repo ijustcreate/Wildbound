@@ -1,3 +1,4 @@
+import {westernHomeView,westernExteriorWall,drawWesternHomeWall,westernHomeTrim} from './western-homestead-art.mjs';
 import {garageBench} from './treasure-workshop.mjs';
 import {backyardBall} from './backyard-ball.mjs';
 import {drawLobbyPlayBall} from './lobby-prop-art.mjs';
@@ -23,6 +24,9 @@ import {flooFireGreen} from './floo-travel.mjs';
 import {drawFlooHearth} from './floo-art.mjs';
 import {drawHomesteadStockings} from './homestead-stockings-art.mjs';
 import {wildHomestead,wildHomesteadAt} from './wild-homestead-layout.mjs';
+import {frontierHome} from './wild-homestead-layout.mjs';
+import {frontierYard,tradeProp} from './maple-trade-art.mjs';
+import {visibleRoofGeometry} from './house-roof.mjs';
 import {wildHomesteadDivingBoard} from './wild-homestead-pool-board.mjs';
 import {drawDivingBoard,drawDivingBoardShadow} from './wild-homestead-pool-art.mjs';
 import {inHogsmeade} from './hogsmeade-layout.mjs';
@@ -32,9 +36,16 @@ export function wildLandmarkBuildings(d){
  if(!d.wildLands||d.activeRoom)return [];let result=cache.get(d);if(result)return result;
  result=[wildHomestead(d),rainwheelSite(d),...brinebellBuildings(d)].filter(Boolean);cache.set(d,result);return result;
 }
-export function inWildLandmark(d,x,y,padding=0){return d.wildLands&&!d.activeRoom&&
- (inOverlookGround(WILDS_OVERLOOK,x,y,padding)||wildHomesteadAt(d,x,y,padding)||inHogsmeade(x,y,padding)||inBayouGoblinHut(x,y,padding)||
-  wildLandmarkBuildings(d).some(h=>h.temple&&[...h.floors,...h.stairs].some(f=>x>f.x-padding&&x<f.x+f.w+padding&&y>f.y-padding&&y<f.y+f.h+padding)));
+export function inWildLandmark(d,x,y,padding=0){
+ if(!d.wildLands||d.activeRoom)return false;
+ if(inOverlookGround(WILDS_OVERLOOK,x,y,padding)||wildHomesteadAt(d,x,y,padding)||
+    inHogsmeade(x,y,padding)||inBayouGoblinHut(x,y,padding))return true;
+ // Rainwheel is the only temple. Meadow samples should not construct
+ // the harbor or join all floor and stair arrays for every grass cell.
+ const temple=rainwheelSite(d);
+ for(const f of temple.floors)if(x>f.x-padding&&x<f.x+f.w+padding&&y>f.y-padding&&y<f.y+f.h+padding)return true;
+ for(const f of temple.stairs)if(x>f.x-padding&&x<f.x+f.w+padding&&y>f.y-padding&&y<f.y+f.h+padding)return true;
+ return false;
 }
 const paving=new WeakMap();
 function drawHomesteadPaths(c,house){
@@ -73,7 +84,10 @@ export function drawWildBuildingGround(c,d,bounds=null,g=null){
   if(h.temple)drawSurfaceTempleGround(c,h,g?.time||0);
   else{
    if(!h.brinebell)drawHomesteadPaths(c,h);drawHouseFloor(c,h);
-   for(const pool of h.pools)if(visible({x:pool.x+pool.w/2,y:pool.y+pool.h/2},Math.max(pool.w,pool.h)/2+18))drawHousePool(c,g||{},pool);
+   for(const pool of h.pools)if(visible({x:pool.x+pool.w/2,y:pool.y+pool.h/2},Math.max(pool.w,pool.h)/2+18)){
+    if(frontierHome(d)&&h.id==='homestead')frontierYard(c,pool);
+    else drawHousePool(c,g||{},pool);
+   }
    const board=wildHomesteadDivingBoard(d);
    if(board&&visible({x:(board.baseX+board.tipX)/2,y:board.y},60))drawDivingBoardShadow(c,board,g?.trainTest);
   }
@@ -131,6 +145,11 @@ export function wildBuildingSubjects(d,bounds=null,revision=0){
 }
 export function drawWildBuildingSubject(c,g,o){
  const b=o.wildBuildingAsset;
+ if(frontierHome(g.trainTest?.design)&&b.id?.startsWith('homestead:')&&!b.destroyed){
+  const part=b.television||['tv','television'].includes(b.kind)?'bookcase':
+   ({desk:'writingdesk',stove:'oven',lamp:'beaconlamp',christmas_tree:'herbpots',wrapped_gift:'floursack'})[b.kind];
+  if(part)return tradeProp(c,{...b,part,artLift:Math.max(12,48-b.h)},g);
+ }
  if(b.kind==='garage-bench'){
   const r=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(o.x+x,o.y+y,w,h);};
   r(-21,0,45,7,'#1b171766');
@@ -168,10 +187,11 @@ export function drawWildBuildingSubject(c,g,o){
  if(['door','gate','garage'].includes(b.kind)){drawHouseDoor(c,b,{progress:houseDoorProgress(b,g.time||0)});return;}
  if(b.kind==='fence'){drawHouseWall(c,b,{groundShadow:false});return;}
  const wall=['wall','window'].includes(b.kind);
- const key=wall?'wild-wall':
+ const key=wall?(frontierHome(g.trainTest?.design)&&o.wallHouse?.id==='homestead'?'western-home-wall':'wild-wall'):
   'wild-furniture:'+JSON.stringify([b.opened,b.artTurn,b.facing,b.chairFacing,b.faceX,b.faceY,b.applianceOn,b.lightMode,visibleSurfaceItems(g,b)]);
  drawBreakable(c,g,b,(pen,asset)=>{
   if(asset.kind==='window')drawWindow(pen,asset);
+  else if(wall&&frontierHome(g.trainTest?.design)&&o.wallHouse?.id==='homestead'&&westernExteriorWall(asset,o.wallHouse))drawWesternHomeWall(pen,asset);
   else if(wall)drawHouseWall(pen,asset,{groundShadow:false});
   else drawFurniture(pen,asset,g);
  },key,{debris:false});
@@ -181,8 +201,17 @@ export function drawWildBuildingSubject(c,g,o){
 export function drawWildHomesteadDetails(c,g,visible,lightPass=false){
  const d=g.trainTest?.design;if(d?.activeRoom)return;
  const home=wildHomestead(d);if(!home||!visible(WILD_HOMESTEAD,930))return;
- const view={house:home,players:g.players,sky:g.sky,time:g.time};
- if(!lightPass){drawHouseAppliances(c,view,false);if(!g.liveEditView?.mapZoom)drawHouseRoof(c,view,visible,false);return;}
+ const west=frontierHome(d);
+ const house=west?westernHomeView(home):home;
+ const view={house,players:g.players,sky:g.sky,time:g.time};
+ if(!lightPass){
+  if(!west)drawHouseAppliances(c,view,false);
+  if(!g.liveEditView?.mapZoom){
+   drawHouseRoof(c,view,visible,false);
+   if(west)for(const {floor} of visibleRoofGeometry(view))westernHomeTrim(c,floor);
+  }
+  return;
+ }
  const occupied=home.floors.some(f=>g.players.some(p=>!p.room&&p.hp>0&&p.x>=f.x&&p.x<=f.x+f.w&&p.y>=f.y&&p.y<=f.y+f.h));
  if(occupied){
   for(const light of houseLightSources(view)){
@@ -194,5 +223,5 @@ export function drawWildHomesteadDetails(c,g,visible,lightPass=false){
   }
 
  }
- if(!g.liveEditView?.mapZoom)drawHouseRoofLights(c,view,visible);
+ if(!west&&!g.liveEditView?.mapZoom)drawHouseRoofLights(c,view,visible);
 }

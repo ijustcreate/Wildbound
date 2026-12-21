@@ -55,29 +55,35 @@ function actorPixelBounds(c,size){
  return {left,right,top,bottom};
 }
 const exteriorPoses=new WeakMap();
-export function drawExteriorPassenger(ctx,renderer,actor,size,time,roof,car,paint){
- // Behind glass seated silhouettes share two idle poses per second. Measure its
- // actual pixels once per pose so a hat or a tail at a doorway survives culling.
+export function drawExteriorPassenger(ctx,renderer,actor,size,time,roof,car,paint,timing){
+ // Rigged passengers already come from accelerated canvases. Keep them on
+ // that path and let the opaque roof painted immediately afterwards cover
+ // them. Reading back each pose here forces a GPU flush on every miss.
+ const rigged=!!(actor.sprite||actor.trainPuppy);
  let poses=exteriorPoses.get(renderer);
  if(!poses){poses=new Map();exteriorPoses.set(renderer,poses);}
  const frame=actor.moving||actor.trainPuppy?Math.floor(time*8)%8:Math.floor(time*2)%2;
  const facing=Math.round(Math.atan2(actor.faceY,actor.faceX)*4/Math.PI);
- const key=JSON.stringify([actor.id,frame,size,facing,actor.animationAction,actor.behavior,actor.appearance,actor.equipment]);
+ const key=JSON.stringify([actor.id,actor.sprite,actor.trainPuppy,actor.trainStudent,frame,size,facing,actor.animationAction,actor.behavior,actor.appearance,actor.equipment,actor.speechMouth]);
  let pose=poses.get(key);
  if(!pose||time<pose.sampledAt||time-pose.sampledAt>2){
   const span=actor.trainPuppy||actor.trainStudent?120:192,above=span===120?84:128;
-  const canvas=makeSurface(span),pen=canvas.getContext('2d',{willReadFrequently:true});
+  const canvas=pose?.canvas??makeSurface(span),pen=canvas.getContext('2d',rigged?undefined:{willReadFrequently:true});
   pen.clearRect(0,0,span,span);pen.save();pen.translate(span/2-actor.x,above-actor.y);
   paint(pen);pen.restore();
-  pose={canvas,above,sampledAt:time,bounds:actorPixelBounds(pen,span)};
+  pose={canvas,above,sampledAt:time,bounds:rigged?null:actorPixelBounds(pen,span)};
   if(!poses.has(key)&&poses.size>=64)poses.delete(poses.keys().next().value);
   poses.set(key,pose);
  }
  const {bounds,canvas,above}=pose,x=actor.x-canvas.width/2,y=actor.y-above;
+ if(!bounds){ctx.drawImage(canvas,x,y);return;}
  if(!bounds.right)return;
  if(roof){
   const rx=x-car.x+roof.half,ry=y-car.y+car.z+roof.top;
-  if(coveredByRoof(roof,rx+bounds.left,ry+bounds.top,rx+bounds.right,ry+bounds.bottom)){
+  const previous=timing?.switchTo('maskMs');
+  const covered=coveredByRoof(roof,rx+bounds.left,ry+bounds.top,rx+bounds.right,ry+bounds.bottom);
+  timing?.switchTo(previous);
+  if(covered){
    const metrics=renderer.trainLayerMetrics;if(metrics)metrics.roofCulled=(metrics.roofCulled||0)+1;
    return;
   }
@@ -89,8 +95,7 @@ function makeSurface(size){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=size;
  return canvas;
 }
-// Keep compositing on the same accelerated path as the scene. Only the
-// exterior pose and roof bounds need pixel readback.
+// Keep compositing on the same accelerated path as the scene.
 function layerContext(canvas){return canvas.getContext('2d');}
 function maskCache(renderer,design){
  let cache=masks.get(renderer);
@@ -169,8 +174,10 @@ function paintRiderOcclusion(c,m,occluders,left,top,composite,crop){
 }
 // Composite foreground faces onto this actor alone. Repainting a region of the
 // world after each rider could otherwise cover an already drawn neighbour.
-export function drawTrainRiderLayer(ctx,renderer,actor,occluders,paint){
+export function drawTrainRiderLayer(ctx,renderer,actor,occluders,paint,timing){
  if(!occluders.length||typeof document==='undefined'){paint(ctx);return;}
+ timing?.count('maskCalls');
+ const previous=timing?.switchTo('maskMs');
  const metrics=renderer.trainLayerMetrics,started=metrics?performance.now():0;
  // The seated NPC pose has no combat equipment or trails. Its tighter crop
  // lets the geometry pass discard the rest of the nearby carriage earlier.
@@ -185,9 +192,9 @@ export function drawTrainRiderLayer(ctx,renderer,actor,occluders,paint){
  const roof=own&&own.options.occlusionFrame.closedRoof;
  const rx=roof?left-own.car.x+roof.half:0,ry=roof?top-own.car.y+own.car.z+roof.top:0;
  const culled=()=>{if(metrics)metrics.roofCulled=(metrics.roofCulled||0)+1;};
- if(roof&&coveredByRoof(roof,rx,ry,rx+size,ry+size)){culled();return;}
+ if(roof&&coveredByRoof(roof,rx,ry,rx+size,ry+size)){culled();timing?.switchTo(previous);return;}
  c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.globalCompositeOperation='source-over';c.clearRect(0,0,size,size);c.imageSmoothingEnabled=false;
- c.save();c.translate(-left,-top);paint(c);c.restore();
+ c.save();c.translate(-left,-top);timing?.switchTo(previous);paint(c);timing?.switchTo('maskMs');c.restore();
  if(roof){
   c.globalCompositeOperation='destination-out';c.drawImage(roof.canvas,-rx,-ry);
   c.globalCompositeOperation='source-over';
@@ -215,6 +222,7 @@ export function drawTrainRiderLayer(ctx,renderer,actor,occluders,paint){
   const x1=Math.min(size,Math.ceil((ctx.canvas.width-t.e)/t.a-left)+1),y1=Math.min(size,Math.ceil((ctx.canvas.height-t.f)/t.d-top)+1);
   if(x1>x0&&y1>y0)ctx.drawImage(layer.canvas,x0,y0,x1-x0,y1-y0,left+x0,top+y0,x1-x0,y1-y0);
  }else ctx.drawImage(layer.canvas,left,top);
+ timing?.switchTo(previous);
  if(metrics){metrics.calls=(metrics.calls||0)+1;metrics.cached=(metrics.cached||0)+Number(!!cached);metrics.empty=(metrics.empty||0)+Number(faces===null);metrics.paintMs=(metrics.paintMs||0)+painted-started;metrics.maskMs=(metrics.maskMs||0)+masked-painted;metrics.copyMs=(metrics.copyMs||0)+performance.now()-masked;metrics.faces=(metrics.faces||0)+(faces||0);}
 }
 export function trainRiderLayerSize(){return {width:192,height:192};}

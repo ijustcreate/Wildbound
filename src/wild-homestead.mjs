@@ -55,7 +55,7 @@ export function wildHomesteadPrompt(g,p){
  if(nearHome&&nearBench(g,p))return 'GARAGE WORKBENCH';
  if(nearHome&&houseLivingTarget(g,p)?.kind==='shovel_mount')return 'TAKE SHOVEL';
  if(nearHome&&furniture.some(f=>f.kind==='garage_button'&&nearby(p,f,58)))return 'GARAGE DOOR';
- const entry=houseVehicleEntry(g,p);if(entry)return entry.ladder?entry.seat.label.toUpperCase():entry.rear?(entry.riding&&Math.abs(entry.vehicle.speed)>18?'STOP TO EXIT':entry.seat.label.toUpperCase()):'ENTER CAR';
+ const entry=houseVehicleEntry(g,p);if(entry)return entry.ladder||entry.rv||entry.cab?entry.seat.label.toUpperCase():entry.rear?(entry.riding&&Math.abs(entry.vehicle.speed)>18?'STOP TO EXIT':entry.seat.label.toUpperCase()):'ENTER CAR';
  if(!nearHome)return '';
  if(nearPrize(g,p))return 'OPEN VICTORY CHEST';
  const board=homesteadBoardPrompt(g,p);if(board)return board;
@@ -87,6 +87,7 @@ export function tickWildHomestead(g,dt,inputs){
  return dismissedPlayerId;
 }
 
+import {crossTimeSpeed,sampleTires} from './car-time.mjs';
 export function tickWildHomesteadVehicle(g,p,input,old,dt,use){
  if(!p.vehicleId||!available(g))return false;
  const vehicle=houseVehicleForPlayer(g,p);
@@ -96,7 +97,13 @@ export function tickWildHomesteadVehicle(g,p,input,old,dt,use){
  if(vehicleDriver(g,vehicle)!==p){
   p.x=vehicle.x;p.y=vehicle.y;g.tickWeaponInput?.(p,input,old,dt);return true;
  }
- const x=p.x,y=p.y,{dx,dy}=vehicleMotion(g,p,input,dt);
+ const previous=vehicle.speed||0;
+ const x=p.x,y=p.y,{dx,dy}=vehicleMotion(g,p,input,dt,true);
  g.moveActor(p,dx,dy);syncHouseVehicle(g,p);hitVehicleTree(g,p,x,y);resolveVehicleImpact(g,p,x,y);
+ if(Math.hypot(p.x-x,p.y-y)<Math.hypot(dx,dy)*.5)vehicle.speed=0;
+ if(vehicle.kind==='time-machine'){
+  sampleTires(g,vehicle);
+  crossTimeSpeed(g,p,vehicle,previous);
+ }
  return true;
 }

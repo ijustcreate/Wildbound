@@ -658,6 +658,17 @@ function paintFloor(c,id,plan,decoration,architecture) {
   for(const opening of plan.voids) {
     trace(c,opening.shape);
     fill(c,nativePattern(c,opening.material));
+    // The balcony is open to the library. Show the reading floor below the
+    // rail without placing collision or navigation props on this level.
+    if(opening.name==='Library, open below'){
+      c.save();c.clip();c.scale(1/CASTLE_SCALE,1/CASTLE_SCALE);
+      for(const x of [1376,1630]){
+        for(const y of [410,475,545,620,685])castleFurniture(c,{kind:'shelves',x:x-70,y,w:140,h:20},0,false);
+      }
+      drawCastleRunner(c,{kind:'runner',x:1476,y:384,w:54,h:365});
+      for(const y of [443,568,693])for(const x of [1447,1540])castleFurniture(c,{kind:'sconce',x,y,w:8,h:8},0,false);
+      c.restore();
+    }
     const shadow=c.createLinearGradient(0,opening.shape.y1,0,opening.shape.y2);
     shadow.addColorStop(0,'#131722cf');shadow.addColorStop(.32,'#171a2561');shadow.addColorStop(1,'#1317229d');
     fill(c,shadow);
@@ -666,6 +677,22 @@ function paintFloor(c,id,plan,decoration,architecture) {
   if(plan.rooms.some(room=>room.feature==='potions-classroom'))paintPotionsClassroomFloor(c);
   for(const wall of architecture.walls)drawHogwartsWallShade(c,wall);
   paintHogwartsThresholds(c,architecture.thresholds);
+  if(id==='hogwarts-b2'){
+    for(let i=0;i<3;i++){
+      block(c,424,557+i*3,18,3,i%2?'#684938':'#725140');
+      block(c,424,557+i*3,18,.5,'#967359');
+    }
+  }
+  if(id==='hogwarts-b1'||id==='hogwarts-b2'){
+    const stacks=id==='hogwarts-b2',x=stacks?714:501,y=stacks?383:923;
+    block(c,x-9,y+7,18,2,'#231f24');
+    for(const dx of [-7,5])block(c,x+dx,y,2,8,'#684834');
+    block(c,x-17,y-9,34,15,'#362625');block(c,x-16,y-8,32,13,'#845234');
+    block(c,x-16,y-8,32,1,'#dca368');
+    c.save();c.fillStyle='#ffdfa1';c.font='bold 5px monospace';c.textAlign='center';
+    c.fillText(stacks?'← A–M':'↖ REPAIR',x,y-2);
+    c.fillText(stacks?'N–Z →':'HALL ↗',x,y+4);c.restore();
+  }
   if(id==='hogwarts-floor-3')paintAstronomyTowerFloor(c);
   for(const object of decoration) {
     if(object.kind==='rug'){

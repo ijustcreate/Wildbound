@@ -41,3 +41,16 @@ test("Weather events also release the opening and six starting players can reach
   g.spawnEvent(EVENTS.findIndex((e) => e.type === "monsoon"));
   assert.equal(g.openingBoard, false);
 });
+
+test("Generated tents leave all six board approaches open, including seed 27", () => {
+  for (const seed of [27, 1, 14, 41, 74]) {
+    let x = seed;
+    const g = new Game(() => (x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 4294967296);
+    assert.ok(g.scenery.some(prop => prop.kind === "wild_campsite"));
+    for (let i = 0; i < 6; i++) {
+      const p = g.addPlayer("pad:" + i);
+      assert.equal(g.blocked(p.x, p.y), false, `seed ${seed} pad ${i}`);
+      assert.ok(g.canHitBoard(p));
+    }
+  }
+});

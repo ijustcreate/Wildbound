@@ -30,7 +30,7 @@ const originals={
 };
 function guest(id,name,description,role,ratings,a,b,skin,hair,hairColor,shirt,equipment,extra={}){
  return {id,name,description,...profile(role,ratings,a,b),appearance:{...DEFAULT_APPEARANCE,skin,hair,hairColor,shirt,...extra},
-  equipment:{...albumEquipment[id],...equipment},pose:equipment.gloves||['wizard_of_oz','baba_yaga','sun_wukong','dot_dash','veiled_guest'].includes(id)?'idle':'cast'};
+  equipment:{...albumEquipment[id],...equipment},pose:equipment.gloves||['wizard_of_oz','baba_yaga','sun_wukong','dot_dash'].includes(id)?'idle':'cast'};
 }
 // Keep these actors out of the school cast and story portrait registry.
 export const WIZARD_CARDS=Object.freeze([
@@ -54,5 +54,5 @@ export const WIZARD_CARDS=Object.freeze([
  guest('godmother','Fairy Godmother','Perrault’s fairy turns a pumpkin into a coach for Cinderella.','Wishcraft',[9,9,8],'Home before twelve!','Six mice should do.','#74422d','topknot','#ded1bd','#9361a7',{},{face:'glasses'}),
  guest('kit_volt','Kit Volt','The youngest arcade wizard bends lightning with a flick of the wrist.','Arcade ace',[9,7,10],'One credit. Watch this.','I can catch the sparks!','#9b5739','shag','#291e34','#e2503b',{gloves:'power_glove'},{heightLevel:'1',face:'freckles'}),
  guest('dot_dash','Dot Dash','Kit’s sister maps secret routes through haunted pinball tables.','Arcade scout',[6,10,9],'Bank it off the moon!','I found a bonus room.','#ac6247','sideponytail','#412540','#1baeb2',{},{heightLevel:'1',face:'glasses'}),
- guest('veiled_guest','The Veiled Guest','A wax seal keeps this portrait hidden until the guest is revealed.','Sealed card',[8,9,8],'The seal holds.','Perhaps another day.','#342b3e','long','#242032','#4a475b',{}),
+ guest('medivh','Medivh','A raven keeps watch on the Guardian’s staff. Its call warns of danger beyond the Dark Portal.','Guardian',[10,10,9],'My raven has seen it.','Stay clear of the portal.','#b77b59','short','#372429','#6b2833',{},{facialHair:'fullbeard',facialHairColor:'#473135'}),
 ]);

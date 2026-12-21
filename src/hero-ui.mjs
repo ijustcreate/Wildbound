@@ -1,3 +1,4 @@
+import {drawWhaleRoom} from './whale-art.mjs';
 import {gazettePrint} from './quidditch-gazette.mjs';
 import {drawTreasurePanel} from './treasure-panel.mjs';
 import {rollText,tierName} from './items.mjs';
@@ -141,7 +142,7 @@ export class HeroUI {
       name.style.color=RARITIES[def.rarity]||RARITIES.common;
       tip.replaceChildren(name);
       if(def.slot)tip.append(el('p',[tierName(def.rarity),rollText(item)].filter(Boolean).join(' · '),'item-tooltip-base'));
-      if (def.description) tip.append(el('p', def.description));
+      if (def.description) tip.append(el('p', def.description,item.type==='toy_train'?'placement-rule':''));
       if (button.dataset.tooltipExtra) tip.append(el('p',button.dataset.tooltipExtra,'item-tooltip-price'));
       const stats = el('div', null, 'item-tooltip-stats');
       const base = itemStats(item.type);
@@ -242,10 +243,14 @@ export class HeroUI {
       const touchStorage=!!p.ui&&!p.room&&p.device==='keyboard'&&document.body.classList.contains('touch-input-enabled');
       const lobbyStorage=document.body.dataset.screen==='lobby';
       const ownStorage=touchStorage&&(lobbyStorage?game.portals.filter(door=>door.lobby):storagePortalsInScene(game)).some(door=>door.owner===p.id&&door.closing==null);
-      panel.classList.toggle('private-storage-room',!!(p.room&&!p.ui&&portal&&!portal.oldWell&&!portal.temple));
+      panel.classList.toggle('private-storage-room',!!(p.room&&!p.ui&&portal&&!portal.oldWell&&!portal.temple&&!portal.whale));
       const owner = game.players.find((q) => q.id === portal?.owner);
       const controlled=controlledUnit(game,p);
-      if(p.ui&&game.storageFor(p)&&!p.ui.loot){p.ui.loot=true;p.ui.panel='chest';p.ui.index=Math.max(0,game.storageFor(p).findIndex(Boolean));}
+      if(p.ui&&game.storageFor(p)&&!p.ui.loot){
+        const first=game.storageFor(p).findIndex(Boolean);
+        const carried=p.ui.storage==='shared'&&first<0?p.inventory.findIndex(Boolean):-1;
+        Object.assign(p.ui,{loot:true,panel:carried>=0?'pack':'chest',index:Math.max(0,first,carried)});
+      }
       const signature = [
         game.uiRevision || 0,
         p.name,
@@ -322,6 +327,7 @@ export class HeroUI {
       panel.classList.toggle('inventory-redesign', !!p.ui && !p.ui.quidditchBoard && !p.ui.shop);
       panel.classList.toggle('victory-loot-session', p.ui?.storage === 'victory');
       panel.classList.toggle('tv-victory-loot',p.ui?.storage==='tv-victory');
+      panel.classList.toggle('shared-stash-session',p.ui?.storage==='shared');
       panel.classList.toggle('starter-chest-session',p.ui?.storage==='starter');
       panel.classList.toggle('loot-popup',!!game.storageFor(p));
       panel.classList.toggle('chest-redesign',!!game.storageFor(p));
@@ -342,7 +348,7 @@ export class HeroUI {
         "header",
         controlled?`${controlled.name||controlled.kind} · CONTROLLED UNIT`:panel.classList.contains('inventory-workbench')?`${p.name} · LV ${p.level}`:p.name +
           " · " +
-          (p.ui?.shop === "merchant" ? "TRADING POST" : p.ui?.storage === "victory" ? "VICTORY SPOILS" : wellForPlayer(game,p)?(wellForPlayer(game,p).mausoleum?'MAUSOLEUM CRYPT':WELL_TITLE.toUpperCase()):p.room === "temple-rain-crown" ? "RAIN CROWN" : p.room === "temple-upper" ? "ECHO ARCHIVE" : p.room ? "THE BETWEEN" : "BACKPACK") +
+          (p.ui?.shop === "merchant" ? "TRADING POST" : p.ui?.storage === "victory" ? "VICTORY SPOILS" : wellForPlayer(game,p)?(wellForPlayer(game,p).mausoleum?'MAUSOLEUM CRYPT':WELL_TITLE.toUpperCase()):p.room === "whale-stomach" ? "INSIDE THE WHALE" : p.room === "temple-rain-crown" ? "RAIN CROWN" : p.room === "temple-upper" ? "ECHO ARCHIVE" : p.room ? "THE BETWEEN" : "BACKPACK") +
           " · LV " +
           p.level,
       );
@@ -397,6 +403,7 @@ export class HeroUI {
       };
       if(!existingClose){panel.closeButton=close;panel.append(close);}
       const d = game.portals.find((d) => d.id === p.room);
+      if(d?.whale&&!p.ui){close.disabled=true;close.title='Find Marlow aboard the boat to escape.';}
       if(d?.oldWell&&!p.ui){const close=panel.querySelector('[data-action="close"]');close.disabled=p.wellExitArmed===false||Math.hypot(p.roomX-d.well.exit.x,p.roomY-d.well.exit.y)>=36;close.title=d.mausoleum?'Use the stairs in the crypt entrance hall.':'Return at the rope and circle of daylight.';}
       if (d?.closing !== null && d?.closing !== undefined)
         panel.append(
@@ -409,15 +416,16 @@ export class HeroUI {
           ),
         );
       if (p.room && !p.ui) {
-        panel.classList.toggle('underground-panel',!!d?.oldWell);
+        panel.classList.toggle('underground-panel',!!(d?.oldWell||d?.whale));
         const canvas = el("canvas");
         canvas.className = "room-view";
-        canvas.width = d?.oldWell?640:320;
-        canvas.height = d?.oldWell?400:240;
+        canvas.width = d?.oldWell||d?.whale?640:320;
+        canvas.height = d?.oldWell||d?.whale?400:240;
         canvas.setAttribute('aria-label', d?.mausoleum ? 'Mausoleum crypt map' : 'Underground room map');
         panel.append(canvas);
         this.room(canvas, game, p, d, renderer);
-        if(d.oldWell){panel.append(el('p',d.mausoleum?'Explore the candlelit crypt. Interact with the lantern chest and the final coffin. Use the entrance stairs to return to the cemetery.':'Explore the tunnels. Interact at the treasure chest, or at the rope in the circle of daylight to climb out.','well-help'));}
+        if(d.whale){panel.append(el('p','Climb the ladder on the right of the boat. The cabin is safe during surges.','well-help'));}
+        else if(d.oldWell){panel.append(el('p',d.mausoleum?'Explore the candlelit crypt. Interact with the lantern chest and the final coffin. Use the entrance stairs to return to the cemetery.':'Explore the tunnels. Interact at the treasure chest, or at the rope in the circle of daylight to climb out.','well-help'));}
         else if(d.temple){panel.append(el("p","Upper Sanctum · walk to the ritual chest and press Interact. The south doorway returns downstairs."),button("Open ritual chest","temple-chest",()=>game.openInventory(p,"temple")));}
         else {
         const owner = game.players.find((q) => q.id === d.owner);
@@ -568,7 +576,7 @@ export class HeroUI {
     const header=panel.querySelector('header');header.replaceChildren(
       ...(starter?[]:[el('strong',title,'chest-menu-title')]),
       el('small',p.name+' · LV '+p.level,'chest-menu-owner'),
-      ...(reusable&&!starter?[el('small','Both inventories · move between grids with ↑ / ↓','storage-switch-hint')]:[]),
+      ...(reusable&&!starter?[el('small',u.storage==='shared'?'Switch inventories · '+controls.tabs:'Both inventories · move between grids with ↑ / ↓','storage-switch-hint')]:[]),
     );
     const switchTo=(mode,index)=>{game.inventoryAction(p,'panel:'+mode);if(index!==undefined)game.inventoryAction(p,'select:'+index);};
     const surface=el('div',null,'storage-containers');
@@ -577,7 +585,7 @@ export class HeroUI {
       const section=el('section',null,'storage-container storage-sheet');section.classList.toggle('active',active);section.dataset.container=mode;
       const heading=deposit?'Your inventory':title;
       const head=button(heading,'storage-'+mode,()=>switchTo(mode));
-      head.className='storage-container-heading';head.append(el('span',list.filter(Boolean).length+(!deposit&&['shared','starter'].includes(u.storage)?' items':deposit?' / 32':' / 24'),'storage-capacity'));head.setAttribute('aria-pressed',String(active));section.append(head);
+      head.className='storage-container-heading';head.append(el('span',list.filter(Boolean).length+(deposit?' / 32':' / '+Math.max(24,Math.ceil(list.length/24)*24)),'storage-capacity'));head.setAttribute('aria-pressed',String(active));section.append(head);
       const grid=el('div',null,'storage-slots');grid.dataset.container=mode;
       const fullPack=deposit;
       const page=fullPack?0:active?Math.floor(u.index/24):(u.storagePages?.[mode]||0);(u.storagePages||={})[mode]=page;
@@ -692,8 +700,8 @@ export class HeroUI {
         previewFrame=el('div',null,'inventory-character');
         const scene=el('canvas',null,'inventory-scene');scene.setAttribute('aria-hidden','true');previewFrame.append(scene);
         const rotate=delta=>{u.previewDirection=((u.previewDirection||0)+delta+8)%8;};
-        const previous=button('‹','preview-left',()=>rotate(-1));
-        const next=button('›','preview-right',()=>rotate(1));
+        const previous=button('↶','preview-left',()=>rotate(-1));
+        const next=button('↷','preview-right',()=>rotate(1));
         previous.setAttribute('aria-label','Rotate character left');next.setAttribute('aria-label','Rotate character right');
         previous.className='preview-turn preview-turn-left';next.className='preview-turn preview-turn-right';
         previewFrame.append(portrait,previous,next);
@@ -836,7 +844,7 @@ export class HeroUI {
         if (gear) {
           b.dataset.slot=item.slot;b.textContent='';
           const name=item.slot==='back'&&itemKind(item.type)==='quiver'?'QUIVER':item.slot==='hand1'?'Right hand':item.slot==='hand2'?'Left hand':item.slot.toUpperCase();
-          const label=el('span',null,'equipment-slot-label');label.append(el('span',name,'equipment-label-full'),el('span',item.slot==='shoulders'?'SHLDRS':name,'equipment-label-compact'));b.append(label);
+          const label=el('span',null,'equipment-slot-label');label.append(el('span',name,'equipment-label-full'),el('span',name,'equipment-label-compact'));b.append(label);
           b.setAttribute('aria-label',(item.slot==='hand1'?'Right hand (Hand 1)':item.slot==='hand2'?'Left hand (Hand 2)':item.slot==='back'?'Back / quiver':item.slot)+': '+(def?.name||'Empty slot'));
         }
         b.classList.toggle('empty-slot',!def);
@@ -963,6 +971,7 @@ export class HeroUI {
     const actions=el('nav',null,'inventory-actions current-inventory-actions');actions.setAttribute('aria-label','Selected item actions');
     for(const option of options){
       const b=button('',option.id,()=>game.inventoryAction(p,option.action));
+      b.classList.toggle('drop-stack',option.label==='Drop stack');
       b.disabled=!!option.reason;b.setAttribute('aria-label',option.label+' · '+option.key+(option.reason?' · '+option.reason:''));b.title=option.reason||option.label+' · '+option.key;
       const badge=option.key.replace(/Triangle/g,'△').replace(/Square/g,'□').replace(/Circle/g,'○').replace(/Cross/g,'×').replace(/Shift\+Del/g,'⇧Del');
       const compactLabel={'Learn recipe':'Learn','Ask the crystal ball':'Ask','Eat magic mushroom':'Eat','Eat Chocolate Frog':'Eat','Open card collection':'Open'}[option.label]||option.label;
@@ -1305,13 +1314,14 @@ export class HeroUI {
       canvas.dataset.worldZoom=String(zoom);c.setTransform(density,0,0,density,0,0);c.fillStyle='#171426';c.fillRect(0,0,width,height);
       c.save();c.translate(width/2-camera.x*zoom,height/2-camera.y*zoom);c.scale(zoom,zoom);this.paintRoom(c,g,p,d,renderer);c.restore();return;
     }
-    const view=d?.oldWell?fitUndergroundCanvas(canvas,renderer):undefined;
+    const view=d?.oldWell||d?.whale?fitUndergroundCanvas(canvas,renderer):undefined;
     return this.paintRoom(c,g,p,d,renderer,view);
   }
   paintRoom(c,g,p,d,renderer,view){
     beginParticleFrame(c,{budget:256,maxPixelFx:12});
     // Lobby storage can open before the main expedition renderer exists.
     const animator=renderer?.animator||(this.roomAnimator||=new Animator());
+    if(d?.whale){drawWhaleRoom(c,g,p,animator,view);return;}
     if(d?.oldWell){drawOldWellRoom(c,g,p,animator,view);return;}
     if(d?.temple){drawTempleRoom(c,g,p,animator);drawRoomSpellEffects(c,g,p.room);drawWetDrips(c,g,p.room);return;}
     c.imageSmoothingEnabled = false;

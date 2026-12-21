@@ -205,7 +205,9 @@ export function nativeWildWorld(t,x,y,biome=nativeWildBiome(t.design,x,y)){
   }
   record.props.push(...extra);
  }
- t.wildNativeWorlds.set(key,record);return record;
+ t.wildNativeWorlds.set(key,record);
+ t.worldUpdates?.created(key,record);
+ return record;
 }
 export function nativeWildTile(t,x,y){const r=nativeWildWorld(t,x,y);if(!r)return 'snow';const tx=Math.max(0,Math.min(49,Math.floor(x/32)-r.cx*50)),ty=Math.max(0,Math.min(49,Math.floor(y/32)-r.cy*50));return r.world.terrain[ty*50+tx];}
 function nativeCaveFloorOpen(t,r,tx,ty){
@@ -379,7 +381,10 @@ function propsInRegionView(t,record,bounds){
 function activateNativeRegion(t,key,record,limit){
  if(t.nativePopulated.has(key))return true;
  const surface=t.design.wildLands&&!t.design.activeRoom;
- if(t.prepareWorkerRegions&&!record.prepared)record.prepared=prepareNativeRegion(record,surface);
+ if(t.prepareWorkerRegions&&!record.prepared){
+  record.prepared=prepareNativeRegion(record,surface);
+  t.worldUpdates?.prepared(record);
+ }
  const prepared=record.prepared;
  const start=t.nativeActivation.get(key)||0,end=Math.min(record.accepted.length,start+limit);
  for(let i=start;i<end;i++){

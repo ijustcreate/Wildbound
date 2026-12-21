@@ -1,3 +1,8 @@
+// Reference renderer for the standalone paint lab and comparison tools.
+// Game modules only import item-outline.mjs.
+import {outlineWidth} from './item-outline.mjs';
+export {outlineWidth,setOutlineWidth,outlineIcon} from './item-outline.mjs';
+import {shadeOutlinePixels} from './explorer-outline-raster.mjs';
 // Visible part IDs and paint order. The whole sleeve has one ID so its
 // elbow disappears into the fabric. Blue marks the soft shoulder junction.
 // Track the support of each layer in device pixels. The same bounds apply
@@ -225,40 +230,12 @@ function shader(surface){
  };
 }
 function software(c,w,s,map,out){
- const n=c.canvas.width,frame=c.getImageData(0,0,n,n),a=frame.data,src=a.slice();
- const parts=map?.getImageData(0,0,n,n).data;
- for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-   const i=4*(y*n+x);if(src[i+3]<128)continue;
-   if(src[i]===102&&src[i+1]===116&&src[i+2]===79){
-     const strength=Math.min(1,(1-s)/.48);
-     a[i]=102-49*strength;a[i+1]=116-47*strength;a[i+2]=78-38*strength;continue;
-   }
-   let weight=0;
-   const id=parts?Math.round(parts[i]/32):0;
-   for(let j=2;j>=-2;j--)for(let k=-2;k<=2;k++){
-     const d=j*j+k*k,q=i+4*(j*n+k);
-     if(!d||d>5||(w===1&&d>2))continue;
-     if(x+k<0||x+k>=n||q<0||q>=src.length){weight=Math.max(weight,d<=2?1:w-1);continue;}
-     if(src[q+3]<128){weight=Math.max(weight,d<=2?1:w-1);continue}
-     if(!parts||d>w*w||parts[i+3]<128||parts[q+3]<128)continue;
-     const other=Math.round(parts[q]/32);
-     let v=0;
-     if(id===other){
-       if(id===6&&src[i]<169&&src[i+1]<102&&src[q]>170&&src[q+1]>114)v=.73;
-       if((id===4||id===5)&&src[i+1]>src[i]&&src[i+1]<166&&src[q]>src[q+1]+20&&src[q+1]>107)v=.68;
-     }else if(parts[i+1]>parts[q+1]&&id&&other){
-       const high=Math.max(id,other);
-       if(id===7&&other===6)v=1.34;
-       else if(id>=4&&src[i]>src[i+1]+25&&src[i+1]>104)v=1+s*.88;
-       else v=high<4?(id+other===5?1.25:0):high===6?.94:.88*(1-Math.max(parts[i+2],parts[q+2])/255);
-     }
-     weight=Math.max(weight,v);
-   }
-   if(weight)for(let l=0;l<3;l++)a[i+l]=src[i+l]*(1-weight*(1-s));
- }
+ const n=c.canvas.width,frame=c.getImageData(0,0,n,n);
+ shadeOutlinePixels({width:n,data:frame.data},map?.getImageData(0,0,n,n).data,w,s);
  if(out.canvas.width!==n)out.canvas.width=out.canvas.height=n;
  out.putImageData(frame,0,0);return out.canvas;
 }
+
 class Outline{
  constructor(){
    this.parts=new Parts();this.output=canvas().getContext('2d');
@@ -285,31 +262,12 @@ class Outline{
  }
 }
 
-const key='wildbound.graphics.outline';
-const normalize=value=>[0,1,1.5,2].includes(value)?value:2;
-function readWidth(){
- try{return normalize(Number(globalThis.localStorage?.getItem(key)??2));}catch{return 2;}
-}
-let width=readWidth(),regularOutline,largeOutline;
-export const outlineWidth=()=>width;
-export function setOutlineWidth(value){
- width=normalize(value);
- try{globalThis.localStorage?.setItem(key,String(width));}catch{}
- return width;
-}
-
-// Inventory icons are cached at their native resolution. Leave the source
-// pixels intact for editors, dyes and the next thickness change.
-export function outlineIcon(image){
- if(!width||!image.getContext||image.width!==image.height)return image;
- const c=image.getContext('2d');
- if(!c.getImageData||!c.putImageData)return image;
- return software(c,width,.52,null,c);
-}
+let regularOutline,largeOutline;
 
 // Assemble the color and depth maps together, painting each layer once.
 // Keep interaction geometry in the caller's coordinates.
 export function drawOutlinedExplorer(target,paint,large){
+ const width=outlineWidth();
  // Keep the two native sizes warm. Alternating a hat and a bare head
  // otherwise reallocates all three 2D canvases and the WebGL drawing buffer.
  const effect=large?(largeOutline??=new Outline()):(regularOutline??=new Outline());
@@ -334,6 +292,8 @@ export function drawOutlinedExplorer(target,paint,large){
  pen.save();
  try{
    const result=paint(pen);
+   const stats=globalThis.__wildboundOutlineStats;
+   if(stats){stats.legacy=(stats.legacy||0)+1;stats.layers=(stats.layers||0)+effect.parts.order;}
    // A completed stamp consumed and cleared its layer. Only a painter
    // that left extra detail after its final stamp has anything to blend.
    const b=effect.parts.bounds;

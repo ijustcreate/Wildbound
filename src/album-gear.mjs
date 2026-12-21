@@ -20,7 +20,7 @@ export const albumKits={
  godmother:['Midnight shawl','gown','#4a4179','#8f73b6','#ffe2ad','Pumpkin wand','pumpkin'],
  kit_volt:['High score jacket','jacket','#842a2a','#da4638','#f9e1b0',null,null],
  dot_dash:['Pinball windbreaker','jacket','#104359','#159994','#ff88b9','Tilt stick','stick'],
- veiled_guest:['Unmarked mantle','robe','#2b2539','#4a475b','#b7b6c2','Wax seal','seal'],
+ medivh:['Raven mantle','robe','#401c2d','#812f40','#d6a55d','Staff of Atiesh','atiesh'],
 };
 export const albumItems={};
 export const albumEquipment={};

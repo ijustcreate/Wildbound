@@ -1,4 +1,4 @@
-import {outlineWidth,setOutlineWidth} from './src/explorer-outline.mjs';
+import {outlineWidth,setOutlineWidth} from './src/item-outline.mjs';
 import {reservesResurrectionButton} from './src/resurrection.mjs';
 import {getGamepads} from './src/gamepads.mjs';
 import {drawCampSleep} from './src/camp-sleep.mjs';
@@ -25,6 +25,7 @@ import {celShadingEnabled,setCelShading} from './src/cel-shading.mjs';
 import {worldGridSettings,setWorldGridSettings} from './src/world-grid.mjs';
 import {boardMarkerEnabled,setBoardMarkerEnabled} from './src/board-marker-setting.mjs';
 import {dynamicShadowsEnabled,setDynamicShadowsEnabled} from './src/shadow-settings.mjs';
+import {adaptiveEffectsEnabled,setAdaptiveEffects} from './src/simulation-cadence.mjs';
 import {hudIcon} from './src/hud-icons.mjs';
 import {playControlIcon,syncPlayPvpBadge} from './src/play-chrome-icons.mjs';
 import {tickMeltingIce} from './src/ice-crafting.mjs';
@@ -295,6 +296,14 @@ window.addEventListener('wildbound-location-applied',e=>{
 });
 function wireGame() {
   game.onSound = sound;
+  game.onTimeRumble = index => {
+    if(!campSettings.inputSettings.vibration)return;
+    try {
+      navigator.getGamepads?.()[index]?.vibrationActuator?.playEffect('dual-rumble',{
+        duration:240,strongMagnitude:.75,weakMagnitude:.55
+      })?.catch(()=>{});
+    } catch { /* Optional hardware can disconnect between frames. */ }
+  };
   const pocketWorld = game;
   const playPocket = () => openPocketGame(pocketWorld, renderer?.animator, () => newLobby({keepParty:true}));
   game.onPlacePocketConsole = player => placePocketConsole(pocketWorld,player);
@@ -1448,6 +1457,7 @@ function pause(reason,device) {
   $('pause-drop-out').hidden=inLobby||!pauseOwner||game.players.length<2||rooms.role==='client';
   $('pause-drop-out').textContent=pauseOwner?'Drop '+pauseOwner.name+' from game':'Drop out of game';
   $('pause-drop-out').dataset.playerId=pauseOwner?String(pauseOwner.id):'';
+  exitHelp.hidden=inLobby;
   $("restart-button").textContent = inLobby ? "New party" : "New expedition";
   $("quit-button").hidden = inLobby || rooms.role==='client';
   refreshSaveStatus();
@@ -1673,8 +1683,11 @@ $("quit-button").onclick = async () => {
 };
 const savePanel=document.createElement('div');savePanel.className='progress-save-panel';
 const saveStatus=document.createElement('p');saveStatus.id='progress-save-status';saveStatus.setAttribute('role','status');saveStatus.setAttribute('aria-live','polite');
-savePanel.append(saveStatus);document.querySelector('.pause-actions').prepend(savePanel);
-const recoveryButton=document.createElement('button');recoveryButton.id='recover-ground';recoveryButton.type='button';recoveryButton.textContent='Help · Move to safe ground';
+const campBackups=document.createElement('button');
+campBackups.id='camp-backups';campBackups.textContent='Save backups';
+campBackups.onclick=()=>fieldKit.openBackups($('settings-dialog').dataset.ownerDevice);
+savePanel.append(saveStatus,campBackups);document.querySelector('.pause-actions').prepend(savePanel);
+const recoveryButton=document.createElement('button');recoveryButton.id='recover-ground';recoveryButton.type='button';recoveryButton.textContent='Help · Nearby clear ground';
 document.querySelector('.pause-actions').append(recoveryButton);
 const recoveryDialog=document.createElement('dialog');recoveryDialog.id='recovery-dialog';recoveryDialog.setAttribute('aria-labelledby','recovery-title');
 recoveryDialog.innerHTML='<h2 id="recovery-title">Move to safe ground</h2><p data-recovery-copy></p><p>Health, inventory and world progress stay unchanged. The recorded position option may return you farther back.</p><div class="recovery-actions"><button data-recovery-near>Move to nearby clear ground</button><button data-recovery-entrance>Return to recorded safe position</button><button data-recovery-cancel>Cancel</button></div><p data-recovery-result role="status" aria-live="polite"></p>';
@@ -1684,7 +1697,7 @@ recoveryButton.onclick=()=>{
   const device=$('pause-dialog').dataset.ownerDevice;
   recoveryOwner=game.players.find(p=>p.device===device)||game.players.find(p=>String(p.id)===$('pause-dialog').dataset.debugOwnerId)||game.players[0];
   const reason=recoveryReason(game,recoveryOwner);
-  recoveryDialog.querySelector('[data-recovery-copy]').textContent=(recoveryOwner?.name||'Explorer')+' · '+(reason||'Use this if scenery or an invalid position has trapped you.');
+  recoveryDialog.querySelector('[data-recovery-copy]').textContent=(recoveryOwner?.name||'Explorer')+' · '+(reason||'Move to the nearest clear ground or return to your first safe spot in this area.');
   recoveryDialog.querySelector('[data-recovery-result]').textContent='';
   for(const button of recoveryDialog.querySelectorAll('[data-recovery-near],[data-recovery-entrance]'))button.disabled=!!reason;
   if(device)recoveryDialog.dataset.ownerDevice=device;else delete recoveryDialog.dataset.ownerDevice;
@@ -1712,6 +1725,10 @@ const exits=document.querySelector('.pause-actions');
 playerActions.append($('reassign-button'),$('pause-drop-out'));
 campActions.prepend($('resume-button'),$('pause-text'),$('pause-difficulty'),$('pause-pvp'));
 playerActions.after($('pause-last-encounter'),recoveryButton);
+const exitHelp=document.createElement('small');
+exitHelp.id='restart-help';
+exitHelp.textContent='New expedition ends this run and returns you to party setup.';
+$('restart-button').after(exitHelp);
 campActions.append(exits);
 $('settings-dialog').querySelector('.settings-heading').append($('pause-dev'));
 $('pause-dev').textContent='Dev';
@@ -1729,7 +1746,7 @@ const campHints={
  'invert-aim-y':'Reverse vertical aiming.',
  'pause-difficulty':'Change the challenge for the whole party.',
  'pause-pvp':'Allow players to damage each other.',
- 'restart-button':'Start over with a new expedition.',
+ 'restart-button':'Leave this run and return to party setup.',
  'quit-button':'Save this checkpoint and return together.',
  'ui-scale':'Resize menus and on-screen prompts.',
  'board-size':'Choose how much of the board to show.',
@@ -1737,14 +1754,16 @@ const campHints={
  'board-marker-toggle':'Point toward the board while exploring.',
  'controller-prompts':'Choose which button symbols to show.',
  'fullscreen-button':'Switch between windowed and full screen.',
- 'outline-width':'Adjust the thickness of object edges.',
+ 'outline-width':'Adjust the edges painted on item icons.',
  'cel-shading-toggle':'Smooth shared edges on cutout shapes.',
  'dynamic-shadows-toggle':'Use real-time shadows in the world.',
+ 'adaptive-effects-toggle':'Temporarily simplify shadows and particles below 30 FPS.',
  'sound-toggle':'Turn music and all sound effects on or off.',
  'controller-layout':'Choose a preset or your own bindings.',
  'stick-response':'Adjust how quickly the stick responds.',
  'aim-deadzone':'Ignore small stick movements near center.',
  'controller-vibration':'Allow rumble on supported controllers.',
+ 'camp-backups':'Export or restore characters and shared stash.',
  'pause-dev':'Open the developer console.'
 };
 function updateCampHelp(target){
@@ -1869,8 +1888,16 @@ $('world-grid-toggle').onchange=e=>setWorldGridSettings({enabled:e.target.checke
 $('world-grid-style').onchange=e=>setWorldGridSettings({style:e.target.value});
 $('world-grid-opacity').addEventListener('input',e=>setWorldGridSettings({opacity:Number(e.target.value)}));
 $("outline-width").value=String(outlineWidth());
-$("outline-width").onchange=e=>setOutlineWidth(Number(e.target.value));
+function previewOutline(){
+ const canvas=$('outline-sample'),c=canvas.getContext('2d');
+ c.clearRect(0,0,48,48);
+ drawItem(c,'sword',24,24,48);
+}
+previewOutline();
+$("outline-width").onchange=e=>{setOutlineWidth(Number(e.target.value));previewOutline();};
 $("dynamic-shadows-toggle").checked=dynamicShadowsEnabled();
+$("adaptive-effects-toggle").checked=adaptiveEffectsEnabled();
+$("adaptive-effects-toggle").onchange=e=>setAdaptiveEffects(e.target.checked);
 $("dynamic-shadows-toggle").onchange=e=>{const enabled=setDynamicShadowsEnabled(e.target.checked);renderer?.setDynamicShadows(enabled);};
 $("sound-toggle").checked = soundEnabled;
 $("sound-toggle").onchange = (e) => {
@@ -1889,9 +1916,16 @@ $('settings-dialog').addEventListener('cancel',e=>{if(musicPicker.picker.open){e
 window.addEventListener('blur',()=>musicPicker.close());
 $('music-status').textContent='Menu: Curious Groove';
 $('music-volume').oninput=e=>{musicVolume=Number(e.target.value);localStorage.setItem('wildbound-music-volume',String(musicVolume));if(musicVolume>0)startMusic();};
-for(const key of ['master','sfx','ui','ambience']){const label=document.createElement('label');label.className='field-label';label.textContent=(key==='ambience'?'AMBIENT LEVEL ':key.toUpperCase()+' ')+'VOLUME';const input=document.createElement('input');input.type='range';input.min=0;input.max=1;input.step=.01;input.id=key+'-volume';input.value=audio.settings[key];input.setAttribute('aria-label',label.textContent);input.oninput=()=>audio.set(key,input.value);label.append(input);$('audio-mixer').append(label);}
+for(const key of ['master','sfx','ui','ambience']){const label=document.createElement('label');label.className='field-label';label.textContent=(key==='ambience'?'AMBIENT LEVEL ':key.toUpperCase()+' ')+'VOLUME';const input=document.createElement('input');input.type='range';input.min=0;input.max=1;input.step=.01;input.id=key+'-volume';input.value=audio.settings[key];input.setAttribute('aria-label',label.textContent);input.oninput=()=>audio.set(key,input.value);label.append(input);$(key==='master'?'master-mixer':'audio-mixer').append(label);}
 $('audio-night').checked=audio.settings.night;$('audio-night').onchange=e=>audio.set('night',e.target.checked);
-$('audio-test').onclick=()=>{startMusic();audio.play('loot');};
+let soundTestReset;
+$('audio-test').onclick=()=>{
+ startMusic();audio.play('loot');
+ const button=$('audio-test');
+ button.textContent=soundEnabled&&audio.settings.master>0&&audio.settings.sfx>0?'✓ TEST PLAYED':'✓ TEST MUTED';
+ clearTimeout(soundTestReset);
+ soundTestReset=setTimeout(()=>{button.textContent='TEST SOUND';},1600);
+};
 $("fullscreen-button").onclick = async () => {
   let enabled;
   if (window.desktop) enabled=await window.desktop.fullscreen();

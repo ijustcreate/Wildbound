@@ -117,7 +117,7 @@ export function npcDialoguePanel(panel, g, p, button) {
     body.append(row);
   }
   const choices = el('nav', '', 'npc-dialogue-choices');
-  choices.setAttribute('aria-label', invite?'Floo invitation response':u.flooHearth?'Floo destinations':'Conversation choices');
+  choices.setAttribute('aria-label', invite?'Floo invitation response':u.flooHearth?'Floo destinations':view?.roomDirectory?'Hogwarts rooms':'Conversation choices');
   const node = u.node;
   for (const [index, choice] of (view?.choices || []).entries()) {
     const selected = index === (u.index ?? 0);
@@ -131,7 +131,7 @@ export function npcDialoguePanel(panel, g, p, button) {
     b.dataset.index = index;
     b.disabled = !!choice.disabled;
     b.setAttribute('aria-current', String(selected));
-    b.append(el('span', selected ? '›' : `${index + 1}`, 'npc-dialogue-choice-key'),
+    b.append(el('span', selected ? '›' : view?.roomDirectory ? '·' : `${index + 1}`, 'npc-dialogue-choice-key'),
       el('strong', choice.label));
     if(choice.swatch){
       const chip=el('span','');

@@ -1,8 +1,9 @@
+import {guardianFlight} from './guardian-raven.mjs';
 import {growthScale} from './strange-mushroom.mjs';
 import {GaitSamples} from './pixel-beats.mjs';
 
 import {zombieVisualActor,zombieRevision,zombieMotion} from './zombie-motion.mjs';
-import {outlineWidth} from './explorer-outline.mjs';
+import {outlineWidth} from './item-outline.mjs';
 import {explorerIdleBeat} from './explorer-idle.mjs';
 import {portraitTouchCanvas} from './touch-controls.mjs';
 import {drawHappySparkles} from './brinebell-fiddle.mjs';
@@ -173,17 +174,21 @@ function equalFields(a,b){
   for(const k of Object.keys(a))if(!Object.hasOwn(b,k)||!Object.is(a[k],b[k]))return false;
   return true;
 }
-// Compare after locomotion and inertia sampling. Swimmer bob is applied by
-// the destination blit, and isPlayer is a reflection pass annotation.
+// Compare after locomotion and inertia sampling. The destination blit owns
+// world placement; the unlit player painter uses local rig coordinates.
+// Reflection passes may annotate isPlayer or explicitly supply an absent action.
+function poseMiss(key){const probe=globalThis.__wildboundPoseProbe;if(probe)probe[key]=(probe[key]||0)+1;return false;}
+const placementField=k=>k==='isPlayer'||k==='x'||k==='y'||k==='characterSurfaceLift';
 export function sameLocalPose(a,b){
   if(a.id==null||a.id!==b.id)return false;
   for(const k of Object.keys(a)){
-    if(k==='isPlayer'||(k==='y'&&a.swimming&&b.swimming))continue;
+    if(placementField(k)||k==='animationAction'&&a[k]===undefined&&b[k]===undefined)continue;
     if(Object.hasOwn(b,k)&&Object.is(a[k],b[k]))continue;
     if((k==='equipment'||k==='explorerIdle'||k==='capeMotion')&&equalFields(a[k],b[k]))continue;
-    return false;
+    return poseMiss(k);
   }
-  for(const k of Object.keys(b))if(k!=='isPlayer'&&!Object.hasOwn(a,k))return false;
+  for(const k of Object.keys(b))if(!placementField(k)&&
+    !(k==='animationAction'&&b[k]===undefined)&&!Object.hasOwn(a,k))return poseMiss(k);
   return true;
 }
 
@@ -195,6 +200,7 @@ function playerStride(actor){
 
 export class Animator {
   beginCrowd(game,view){
+    this.sceneFrame=(this.sceneFrame||0)+1;
     // Use the last camera bounds. A camera cut may take one draw to
     // qualify, but distant encounters never reduce local lighting.
     const ids=new Set();
@@ -217,6 +223,7 @@ export class Animator {
     this.surface.width = this.surface.height = 64;
     this.ctx = this.surface.getContext("2d");
     this.frameCache = new WeakMap();
+    this.guardianFlights = new WeakMap();
     this.rigSurface = document.createElement("canvas");
     this.rigSurface.width = this.rigSurface.height = 256;
     this.humanoidSurface=document.createElement('canvas');
@@ -281,6 +288,8 @@ export class Animator {
     ctx.restore();
   }
   draw(ctx, actor, time, size = 48, shadow=false) {
+    if(actor.equipment?.hand1==='album_medivh_relic'&&!actor.guardianFlight)
+      actor={...actor,guardianFlight:guardianFlight(this.guardianFlights,actor,time)};
     if(!actor.fatePainted&&(actor.fate||actor.zombieBite)){
       ctx.save();
       if(actor.fate==='ghost'){ctx.globalAlpha*=.46;ctx.filter='grayscale(.85)';}
@@ -395,8 +404,9 @@ export class Animator {
     const c=source.getContext('2d');c.resetTransform();c.clearRect(0,0,320,320);c.globalAlpha=1;c.filter='none';c.globalCompositeOperation='source-over';c.imageSmoothingEnabled=false;
     const scale=96/size;c.setTransform(scale,0,0,scale,160,160);
     const torches=[];
+    this.cutoutPose=null;
     this.drawActor(c,{...actor,x:0,y:0},time,size,null,torch=>torches.push({...torch,x:actor.x+torch.x,y:actor.y+torch.y}));
-    const surface=cutoutSurface(source,{pixelScale:2,outputScale:4}),span=160*size/48;
+    const surface=cutoutSurface(source,{pixelScale:2,outputScale:4,pose:this.cutoutPose,size}),span=160*size/48;
     drawTorchLayer(ctx,torches,actor,time,size,true);
     ctx.save();ctx.imageSmoothingEnabled=true;ctx.drawImage(this.litFrame(surface,lighting,span,actor),actor.x-span/2,actor.y-span/2,span,span);ctx.restore();
     drawTorchLayer(ctx,torches,actor,time,size,false);
@@ -538,6 +548,7 @@ export class Animator {
         }
         this.seatedFrames.set(key,seat);
         ctx.imageSmoothingEnabled=false;
+        if(this.cutoutSource&&ctx.canvas===this.cutoutSource)this.cutoutPose=seat;
         ctx.drawImage(this.litFrame(seat,lighting,drawSize),Math.round(actor.x-drawSize/2),Math.round(actor.y-drawSize/2),drawSize,drawSize);
         return;
       }
@@ -588,6 +599,9 @@ export class Animator {
       // strides. Position, shadows and local lights remain per draw.
       const explorer=nameKey==='player'||nameKey?.startsWith('explorer');
       const gait=explorer&&playerAction(actor);
+      // A wall portrait explicitly requests idle even between gestures. Let
+      // those poses use the same clip samples as other resting characters.
+      const restingPortrait=actor.portrait&&actor.animationAction==='idle'&&!this.crowdGame?.liveEditView;
       const stridePose=(gait==='walk'||gait==='run')&&!playerStride(actor)&&this.scenePass&&underLoad(this.crowdGame)&&
         !this.crowdGame.liveEditView&&!actor.reedwatchKit&&!actor.trainRide&&!actor.fate&&
         !actor.swimming&&!actor.broomMount&&!actor.tradeGesture&&!actor.ragdollPose&&
@@ -595,9 +609,9 @@ export class Animator {
         !actor.speechMouth&&!actor.witchHatMotion&&!actor.heldChickenId&&!actor.vehicleId&&
         !actor.explorerIdle?.gesture&&!actor.scarfMotion&&!actor.capeMotion&&!actor.swordChargeAim;
       if (
-        explorer &&
+        explorer && !actor.guardianFlight &&
         !actor.swordChargeAim && !(actor.charge>0) && !actor.swordPolish &&
-        !actor.animationAction &&
+        (!actor.animationAction||restingPortrait) &&
         !Number.isFinite(actor.playerFrame) &&
         !Number.isFinite(actor.poseTime) &&
         !actor.rigOverride &&
@@ -615,6 +629,18 @@ export class Animator {
           this.playerRevision = playerMotionRevision;
         }
         const idleModel=playerModelFor(actor),clip=idleModel.clips[gait]||idleModel.clips.idle;
+        // The fitted idle clip samples at 36 Hz, breathing at 15 Hz. Two
+        // independent clocks invalidated every pose at 30 FPS. Sample both
+        // together for quiet background residents, staggered by identity.
+        // Keep facing, lighting and placement live, and never hold a gesture.
+        if((restingPortrait||actor.reedwatchResident)&&gait==='idle'&&!actor.speechMouth&&
+           !actor.explorerIdle?.gesture&&!this.crowdGame?.liveEditView){
+          const phase=((actor.id>>>0)%31)/31;
+          const sample=Math.max(0,(Math.floor(time*15+phase)-phase)/15);
+          if(actor.explorerIdle&&actor.idleSeconds!=null)
+            actor={...actor,explorerIdle:explorerIdleBeat(actor.idleSeconds-(time-sample))};
+          time=sample;
+        }
         const samples=stridePose?1:2;
         const cycle=(playerFrame(actor,time)%clip.length+clip.length)%clip.length;
         const frame=Math.floor(cycle*samples)/samples;
@@ -632,7 +658,7 @@ export class Animator {
           actor.easterCostume,actor.halloweenCostume,actor.holidayVisitor,actor.holidayLift,actor.caroling,
           actor.scoobyCaseCostume,
           isDefaultExplorer(actor),
-          !!actor.portraitArmClarity,
+          !!actor.portraitArmClarity,!!restingPortrait,
           actor.field?.cosmetics,
           (actor.inventory || [])
             .filter((i) => ITEMS[i?.type]?.relic)
@@ -654,14 +680,27 @@ export class Animator {
         if(resident)this.residentsVisible=true;
         const slot=resident&&this.residentFrames.get(resident);
         let surface = resident?(slot?.key===key?slot.surface:null):this.playerFrames.get(key);
-        this.onIdleFrame?.(key,!!surface,resident?!slot:!surface);
+        // Keep recurring poses hot when other actors stream through the view.
+        if(surface&&!resident&&this.playerFrames.size>=64){
+          this.playerFrames.delete(key);
+          this.playerFrames.set(key,surface);
+        }
+        // Evict before repainting so a failed draw cannot expose partial pixels
+        // under the old key. Resident slots have their own independent bound.
+        const evict=!resident&&!surface&&this.playerFrames.size>=64;
+        this.onIdleFrame?.(key,!!surface,resident?!slot:!surface&&!evict);
         if (!surface) {
-          surface = slot?.surface||document.createElement("canvas");
+          if(evict){
+            const oldest=this.playerFrames.keys().next().value;
+            surface=this.playerFrames.get(oldest);
+            this.playerFrames.delete(oldest);
+          }else surface = slot?.surface||document.createElement("canvas");
           if(slot)slot.key=null;
+          this.cutoutIdentities?.delete(surface);
           if(surface.width!==halfSpan*8||surface.height!==halfSpan*8)
             surface.width = surface.height = halfSpan*8;
           const cc = surface.getContext("2d");
-          if(slot)cc.clearRect(0,0,surface.width,surface.height);
+          if(slot||evict)cc.clearRect(0,0,surface.width,surface.height);
           cc.save();
           try{
             cc.scale(4,4);cc.translate(halfSpan,halfSpan);cc.imageSmoothingEnabled=false;
@@ -671,10 +710,13 @@ export class Animator {
             if(!slot&&this.residentFrames.size>=12)this.residentFrames.delete(this.residentFrames.keys().next().value);
             this.residentFrames.set(resident,{key,surface});
           }else{
-            if (this.playerFrames.size >= 64)
-              this.playerFrames.delete(this.playerFrames.keys().next().value);
             this.playerFrames.set(key, surface);
           }
+        }
+        if(this.cutoutSource&&ctx.canvas===this.cutoutSource){
+          const ids=this.cutoutIdentities??=new WeakMap();
+          if(!ids.has(surface))ids.set(surface,{});
+          this.cutoutPose=ids.get(surface);
         }
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(
@@ -902,18 +944,24 @@ export class Animator {
         this.crowdPoses.delete(actor.id);
       }
       const reusable=this.scenePass&&detailed&&subject.draw===drawPlayer&&!torch&&!actor.rigOverride&&!actor.ragdollPose;
-      // A second player or a different humanoid may be drawn between the
-      // shadow, reflection and lit pass. Keep two independent unlit poses.
+      // Reflections, shadows and lit passes share a pose only within this
+      // displayed frame. Reuse at most eight surfaces (under 11 MiB), evicting
+      // the least recently used identity instead of permanently admitting two.
       let poses=!crowd&&reusable&&actor.id!=null?this.scenePoses:null;
-      if(poses&&!poses.has(actor.id)&&poses.size>=2)poses=null;
       const prev=poses?poses.get(actor.id):this.localPose;
+      let poseIndex=prev?.index;
       if(poses){
-        const i=prev?.index??poses.size;
+        if(poseIndex==null&&poses.size>=8){
+          const [oldest,entry]=poses.entries().next().value;
+          poses.delete(oldest);poseIndex=entry.index;
+        }
+        const i=poseIndex??poses.size;poseIndex=i;
         const canvas=this.sceneSurfaces[i]??=document.createElement('canvas');
         if(canvas.width!==surface.width||canvas.height!==surface.height)canvas.width=canvas.height=surface.width;
         surface=canvas;
       }
-      if(reusable&&prev?.surface===surface&&prev.nameKey===nameKey&&prev.time===time&&prev.size===size&&sameLocalPose(prev.actor,actor)){
+      if(reusable&&prev?.surface===surface&&prev.frame===this.sceneFrame&&prev.nameKey===nameKey&&prev.time===time&&prev.size===size&&sameLocalPose(prev.actor,actor)){
+        if(poses){poses.delete(actor.id);poses.set(actor.id,prev);}
         this.poseHits++;
         ctx.imageSmoothingEnabled=false;
         ctx.drawImage(this.litFrame(surface,lighting,drawSize,collectTorch?null:actor),x,y,drawSize,drawSize);
@@ -952,8 +1000,8 @@ export class Animator {
       // legacy charge/recovery heuristic; explicit stateAge also remains usable.
       rigSubject(nameKey).draw(c, (actor.tactics||NIGHT_KINDS.includes(nameKey)||nameKey==='dreadmane_lion') ? actor : { ...actor, motionDuration }, time,undefined,actor.ragdollPose);
       c.restore();
-      if(poses)poses.set(actor.id,{actor,surface,nameKey,time,size,index:prev?.index??poses.size});
-      else if(reusable)this.localPose={actor,surface,nameKey,time,size};
+      if(poses){poses.delete(actor.id);poses.set(actor.id,{actor,surface,nameKey,time,size,index:poseIndex,frame:this.sceneFrame});}
+      else if(reusable)this.localPose={actor,surface,nameKey,time,size,frame:this.sceneFrame};
       ctx.imageSmoothingEnabled = false;
       if(collectTorch)torches.forEach(collectTorch);
       else drawTorchLayer(ctx,torches,actor,time,size,true);

@@ -81,7 +81,19 @@ function ringWear(c,cx,cy){
   }
  }
  for(const {a,b} of ARENA_FENCE_EDGES){
-  const steps=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/5);
+  const length=Math.hypot(b.x-a.x,b.y-a.y);
+  const boards=Math.ceil(length/29);
+  for(let j=0;j<boards;j++){
+   const n=tone(j+a.x,b.y);
+   for(let k=0;k<length/boards;k++){
+    const u=(j+k*boards/length)/boards;
+    const x=Math.round(cx+(a.x+(b.x-a.x)*u-cx)*.93),y=Math.round(cy+(a.y+(b.y-a.y)*u-cy)*.90);
+    rect(c,x-2,y-2,5,5,k<4?'#51392e':n>6?'#95603d':'#845438');
+    if(k>2&&k<18)rect(c,x-1,y-1,2,1,'#b47e53');
+    if(k===5)rect(c,x-2,y-2,2,2,'#42352d');
+   }
+  }
+  const steps=Math.ceil(length/5);
   for(let i=0;i<steps;i++){
    const n=tone(i+a.x,b.y);
    if(n<4)continue;
@@ -345,6 +357,12 @@ function arenaSeating(c,{x,y,w,h,axis,face}){
 
 function furniture(c,o){
  const {x,y,w,h}=o;
+ if(o.kind==='stool'){
+  for(const dx of [2,11]){rect(c,x+dx,y,3,11,'#382923');rect(c,x+dx,y,1,8,'#a16d46');}
+  rect(c,x-1,y-4,18,9,'#3f2c24');rect(c,x+1,y-6,14,10,'#613f31');
+  rect(c,x,y-4,16,5,'#a8704d');rect(c,x+1,y-5,14,2,'#cb9669');rect(c,x+3,y,6,1,'#79503a');
+  return;
+ }
  if(o.kind==='post'){
   rect(c,x-3,y+15,w+6,7,'#252928');
   rect(c,x,y-32,w,h+28,'#564c40');

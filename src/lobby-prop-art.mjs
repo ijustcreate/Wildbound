@@ -7,6 +7,23 @@ import {LOBBY_FIREPLACE_BODY_HALF_WIDTH,LOBBY_FIREPLACE_FRONT} from './lobby-fir
 
 const targetRings=[[20,'#dbca99'],[16,'#e5e1ca'],[12,'#36464c'],[9,'#598ea6'],[6,'#bf5948'],[3,'#e8bf52']];
 
+export function drawLobbyChessTable(c,o){
+ at(c,o,()=>{
+  drawLobbyCastShadow(c,0,10,84,19);
+  for(const x of [-36,29]){
+   rect(c,P.ink,x,-20,8,34);rect(c,P.woodShade,x+1,-19,5,31);
+   rect(c,P.woodLight,x+1,-19,2,27);
+  }
+  rect(c,P.ink,-43,-40,86,36);rect(c,P.woodDark,-41,-37,82,31);
+  rect(c,P.woodLight,-41,-40,82,29);rect(c,P.brassDark,-34,-39,68,26);
+  for(let row=0;row<8;row++)for(let col=0;col<8;col++)
+   rect(c,(row+col)%2?'#76647a':'#ead8a8',-32+col*8,-38+row*3,8,3);
+  for(const [x,y,color] of [[-18,-31,'#293d37'],[16,-21,'#eadfc6']]){
+   rect(c,P.ink,x-3,y-8,7,9);rect(c,color,x-2,y-7,5,6);rect(c,color,x-3,y-2,7,2);
+  }
+ });
+}
+
 export function drawLobbyTarget(c,t){
   c.save();
   c.translate(t.x,t.y-18);
@@ -144,7 +161,7 @@ export function drawLobbyDeskBell(c, o, ringAge) {
   });
 }
 
-export function drawLobbyFireplace(c, goal, goalTime, lit = false, time = 0) {
+export function drawLobbyFireplace(c, goal, goalTime, lit = false, time = 0, poke = 0) {
   at(c, goal, () => {
     const body = LOBBY_FIREPLACE_BODY_HALF_WIDTH;
     rect(c, '#29292288', -38, -1, 80, 8);
@@ -160,7 +177,7 @@ export function drawLobbyFireplace(c, goal, goalTime, lit = false, time = 0) {
     if (lit) {
       rect(c, '#50372b', -18, -17, 36, 15);
       rect(c, '#7f4b30', -13, -6, 26, 2);
-      drawFlooFlame(c, time);
+      c.save();c.scale(1,1+Math.max(0,Math.min(1,poke))*.28);drawFlooFlame(c, time);c.restore();
     }
     rect(c, '#68564a', -26, -32, 4, 29);
     rect(c, '#4e4038', 22, -32, 4, 29);
@@ -221,9 +238,9 @@ export function drawLobbyHopFurniture(c, f, actors, time, playerSize, animator) 
 
 export function drawLobbyPlayBall(c, ball) {
   const x = Math.round(ball.x), y = Math.round(ball.y);
-  rect(c, '#29251f66', x - 7, y + 1, 16, 5);
+  rect(c, ball.floating?'#99d3d166':'#29251f66', x - 7, y + 1, 16, 5);
   const rise = ball.goalTime > 0 ? 10 : 0;
-  const cy = y - 5 - rise;
+  const cy = y - (ball.floating?2:5) - rise;
   rect(c, P.ink, x - 4, cy - 7, 8, 14);
   rect(c, P.ink, x - 6, cy - 6, 12, 12);
   rect(c, P.ink, x - 7, cy - 5, 14, 10);

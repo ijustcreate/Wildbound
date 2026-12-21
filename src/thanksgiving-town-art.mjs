@@ -522,7 +522,7 @@ export const THANKSGIVING_YARD_PROPS=Object.freeze([
  {kind:'folded-rugs',x:8145,y:5106},
  {kind:'bundled-wool',x:8011,y:5112},
  {kind:'scout-stand',x:7828,y:4929},
- {kind:'kindling',x:7985,y:4923},
+ {kind:'kindling',x:7998,y:4890},
  {kind:'harvest-lamp',x:7872,y:5170},
  {kind:'harvest-lamp',x:7929,y:5170},
  {kind:'harvest-lamp',x:7919,y:4961},

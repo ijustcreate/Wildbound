@@ -1,6 +1,17 @@
 // Runtime-only state. No clocks, references to other actors or interpolated
 // coordinates are written to saves or network snapshots.
 const schedules=new WeakMap();
+const preference='wildbound-adaptive-effects';
+let adaptive=false;
+try{adaptive=globalThis.localStorage?.getItem(preference)==='on';}catch{}
+export const adaptiveEffectsEnabled=()=>adaptive;
+export function setAdaptiveEffects(value){
+ adaptive=!!value;
+ try{globalThis.localStorage?.setItem(preference,adaptive?'on':'off');}catch{}
+}
+export function reduceEffects(game){
+ return adaptive&&!game.liveEditView&&game.phase==='play'&&schedules.get(game)?.reduceEffects===true;
+}
 export function frameLoad(game,elapsed){
  let s=schedules.get(game);
  if(!s){
@@ -16,6 +27,16 @@ export function frameLoad(game,elapsed){
  s.slowFrames=Math.max(0,Math.min(60,(s.slowFrames??0)+change));
  if(s.slowFrames>=48)s.limitShadows=true;
  if(s.slowFrames===0)s.limitShadows=false;
+ // A few loading hitches should not change the scene. Require sustained
+ // headroom before restoring effects, even on displays faster than 60 Hz.
+ if(!adaptive||game.liveEditView||game.phase!=='play'){
+  s.effectDebt=0;s.reduceEffects=false;
+ }else{
+  const delta=elapsed>1/30+.001?2:elapsed<.027?-1:s.reduceEffects?0:-1;
+  s.effectDebt=Math.max(0,Math.min(90,(s.effectDebt??0)+delta));
+  if(s.effectDebt>=30)s.reduceEffects=true;
+  if(!s.effectDebt)s.reduceEffects=false;
+ }
 }
 export const limitShadows=game=>schedules.get(game)?.limitShadows===true;
 export function resetCadence(game){schedules.delete(game);}

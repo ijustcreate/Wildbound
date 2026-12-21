@@ -1,3 +1,4 @@
+import {drawSpeedometer,mapleActive,withMapleView} from './car-time.mjs';
 import {cameraParty} from './camera-party.mjs';
 import {celShadingEnabled} from './cel-shading.mjs';
 import {MultiplayerCamera,cameraSettings,cameraFit} from './multiplayer-camera.mjs';
@@ -19,18 +20,22 @@ function path(c,poly,dx=0,dy=0){c.beginPath();poly.forEach((p,i)=>i?c.lineTo(p.x
 
 function drawSharedLayer(root,game,dt,player,partitioned){
  if(!partitioned)return false;
- withPlayerScene(game,player,()=>root.draw(game,dt,{sealCapture:true}));
+ withPlayerScene(game,player,()=>{
+  root.draw(game,dt,{sealCapture:true});
+  if(!game.trainTest.wildLandsOverview)drawSpeedometer(root.ctx,game,root.viewport.w,root.viewport.h,root.cameraOwnerIds);
+ });
  root.drawRoomWindows(root.ctx,game,root.viewport.w,root.viewport.h);
  return true;
 }
-const withPlayerScene=(game,player,paint)=>withExpeditionLayer(game,expeditionRoom(game,player),paint,expeditionReality(game,player));
+const withPlayerScene=(game,player,paint)=>withExpeditionLayer(game,expeditionRoom(game,player),()=>withMapleView(game,player,paint),expeditionReality(game,player));
 
 export function drawMultiplayerFrame(root,game,dt,Renderer){
  const trainMotion=root.trainMotionFrame?.train===game.trainTest?root.trainMotionFrame:null;
  const cameraPlayers=cameraParty(game.players);
  const players=cameraPlayers.filter(p=>!p.room).map(p=>presentTrainActor(trainMotion,p));
- const partitioned=expeditionLayersActive(game);
- const roomFor=p=>expeditionSceneFor(game,p);
+ const maple=mapleActive(game);
+ const partitioned=expeditionLayersActive(game)||maple&&players.some(p=>!!p.mapleWest!==!!players[0].mapleWest);
+ const roomFor=p=>expeditionSceneFor(game,p)+(maple&&p.mapleWest?':west':'');
  const maps=new Map(game.players.map(p=>[p.id,roomFor(p)]));
  const differentMaps=partitioned&&new Set(players.map(p=>maps.get(p.id))).size>1;
  // Coordinates on different maps have no bearing on the pane divider.

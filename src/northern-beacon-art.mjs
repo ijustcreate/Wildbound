@@ -25,7 +25,8 @@ function raster(lit){
    const longitude=Math.asin(u)*r,phase=Math.floor(longitude+140+course%2*6);
    const seam=phase%13===0,chip=(Math.floor(phase/13)*7+course*11)%9;
    const light=arc*.68-u*.62;
-   const band=y>=-138&&y<=-116,ramp=band?red:stone;
+   const worn=phase%13<4?chip%4:0;
+   const band=y>=-138+worn&&y<=-116-(chip===3?3:worn),ramp=band?red:stone;
    let shade=light<-.2?0:light<.29?1:light<.76?2:3;
    if(row===7||seam&&row>1)shade=Math.max(0,shade-1);
    if(row===0&&phase%13>2&&phase%13<9&&chip<4)shade=Math.min(4,shade+1);

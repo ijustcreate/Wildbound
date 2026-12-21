@@ -4,7 +4,7 @@ import {nearestTrainTrack,sampleTrainRoute,trainWorld} from './train-track.mjs';
 import {trainActorDepth} from './train-visibility.mjs';
 import {drawTrainCar} from './train-art.mjs';
 import {drawBreath} from './swim-render.mjs';
-import {pixelPolygon} from './pixel-shapes.mjs';
+import {pixelPolygon,pixelLine} from './pixel-shapes.mjs';
 import {drawNorthernReefFloor,drawNorthernReefSubject,northernReefSubjects} from './northern-reef-art.mjs';
 import {northernReefBounds} from './northern-reef-assets.mjs';
 import {drawNorthernSquid,northernSquidPose} from './northern-squid-art.mjs';
@@ -92,7 +92,17 @@ export function drawNorthernBridgeCables(c,g,bounds){
     wire.push(anchor);
     if(index%2===0&&index>0&&index<24)path(c,[anchor,point(center,side*edge,14)],side>0?'#b97c63':'#926050',1.5);
    }
-   path(c,wire,'#5a3942',5);path(c,wire,side>0?'#db9369':'#bb745d',2.5);
+   for(const [color,width] of [['#5a3942',5],[side>0?'#db9369':'#bb745d',2]]){
+    for(let j=1;j<wire.length;j++){
+     const [x,y]=wire[j-1],[u,v]=wire[j];
+     pixelLine(c,{x,y},{x:u,y:v},color,width);
+    }
+   }
+   for(const [x,y] of [wire[0],wire.at(-1)]){
+    rect(c,x-8,y-6,16,13,'#49333a');rect(c,x-7,y-5,14,9,'#96554a');
+    rect(c,x-7,y-5,14,2,'#edac77');
+    for(const dx of [-5,3])rect(c,x+dx,y-1,3,3,'#ffd390');
+   }
   }
  }
 }

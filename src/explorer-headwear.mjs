@@ -1,5 +1,8 @@
 // Half-unit pixels share the face trace's origin. Reflect the whole stamp, including trim.
 const paints={
+ maple_straw_hat:'493027 785032 a6743a c8954e e5b866 f8db8a',
+ maple_bowler_hat:'27232d 40333a 62464a 805c57 a68069 d5aa7c',
+ marlow_hat:'302127 513326 795039 a57548 d3a565 f4cf87',
  ranger_hood:'182c27 234235 376047 517e50 91af61 ccd47a',
  leather_hood:'321f20 553325 83472b a96739 da9450 ffd589',
  warlock_hood:'231e38 38274d 55397a 8057a4 b583c1 f8c779',
@@ -95,6 +98,26 @@ function tile(id,v,inside,swing,unlined){
     if(long){put(dx,dy-1,2);put(dx,dy,1);put(dx,dy+1,5);put(dx,dy+2,4)}
    }
   }
+ }else if(['marlow_hat','maple_straw_hat','maple_bowler_hat'].includes(id)){
+  // A felt crown with a turned brim. The brim shifts forward in profile.
+  const shift=Math.round(-side*5),width=v===2?10:12;
+  const rise=id==='maple_bowler_hat'?3:id==='maple_straw_hat'?-2:2;
+  shape(0,shift-width,-9,shift-width+1,-16,shift-6,-21-rise,shift+2,-20-rise,shift+width-1,-17,shift+width,-9);
+  shape(2,shift-width+1,-10,shift-width+2,-16,shift-5,-20-rise,shift+2,-19-rise,shift+width-2,-16,shift+width-1,-10);
+  shape(3,shift-width+2,-15,shift-5,-19-rise,shift+1,-18,shift+width-3,-16,shift-1,-15);
+  shape(4,shift-width+3,-16,shift-5,-19-rise,shift-1,-19-rise,shift-6,-17);
+  shape(1,shift-width+1,-12,shift+width-1,-12,shift+width,-9,shift-width,-9);
+  shape(3,shift-width+2,-12,shift+width-2,-12,shift+width-2,-11,shift-width+2,-11);
+  const reach=v===2?17:19,off=Math.round(-side*3),curve=rear?-11:-7;
+  shape(0,off-reach,-11,off-reach+4,-13,off-9,-10,off+9,-10,off+reach-3,-13,off+reach,-11,off+reach-3,-7,off+7,curve+2,off-9,curve+2,off-reach+2,-8);
+  shape(2,off-reach+1,-11,off-reach+4,-12,off-8,-9,off+8,-9,off+reach-3,-12,off+reach-1,-11,off+reach-4,-8,off+7,curve,off-8,curve,off-reach+3,-9);
+  shape(4,off-reach+2,-11,off-reach+5,-12,off-8,-10,off+3,-9,off-8,-9,off-reach+4,-10);
+  if(id==='maple_straw_hat'){
+   for(let x=shift-width+3;x<shift+width-2;x+=3){
+    put(x,-15,3);put(x+1,-17,4);
+   }
+  }
+  if(!rear){shape(4,shift-width+3,-12,shift-width+6,-12,shift-width+6,-10,shift-width+3,-10);put(shift-width+4,-12,5);}
  }else if(id==='robin_hat'){
   // The bycocket peaks over the brow. Fold the brim up at the
   // back, leaving the beak in front of the hairline in profile.

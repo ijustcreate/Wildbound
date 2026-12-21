@@ -55,6 +55,13 @@ app.whenReady().then(async()=>{const win=new BrowserWindow({show:false,width:128
    drawTrainRiderLayer(riderPane,{},actor,[{car,rider:{x:actor.x-car.x,y},options:cutaway}],paint);
    const pixels=c=>c.getImageData(0,0,400,240).data,a=pixels(actual),b=pixels(reference),background=pixels(empty);
    ok(a.every((v,i)=>v===b[i]),'Doorway exterior agrees with unconditional painting at y='+y);
+   actual.clearRect(0,0,400,240);
+   drawTrainCar(actual,design,car,opts,roof=>{
+    actual.save();actual.translate(-car.x,-car.y);
+    drawExteriorPassenger(actual,renderer,{...actor,sprite:'player'},52,1,roof,car,paint);
+    actual.restore();
+   });
+   ok(pixels(actual).every((v,i)=>v===b[i]),'Accelerated passenger matches doorway pixels at y='+y);
    const changes=a.some((v,i)=>v!==background[i]);seen||=changes;hidden||=!changes;
    visibleInside||=pixels(riderPane).some((v,i,p)=>i%4===0&&v===255&&p[i+2]===238);
   }

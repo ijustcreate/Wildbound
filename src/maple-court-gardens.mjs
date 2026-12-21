@@ -133,8 +133,8 @@ function garden(l){
    if(k===4||k===5)continue;
    beds.push({x:l.gate.x+sign*(52+Math.round(6*Math.cos(k))),y:Y(v),seed:301+k,kind:blooms[k%3]});
   }
-  // Two curved islands leave the side garden open for hide-and-seek.
-  for(const [u,v] of [[176,44],[177,43],[178,43],[179,44],[180,45],[181,46],[184,35],[185,34],[186,33],[186,31]]){
+  // Keep the side garden clear of the garage and its approach.
+  for(const [u,v] of [[176,24],[177,23],[178,23],[179,24],[180,25],[181,25],[184,19],[185,18],[186,17],[186,15]]){
    beds.push({x:X(u),y:Y(v),seed:u*37+v,kind:blooms[v%3]});
   }
  }
@@ -144,6 +144,7 @@ const borders=lots.map(garden);
 export function drawLots(c,bounds,g,objects,mini){
  if(!mini)drawParked(c,g,objects);
  const visible=(x,y,r)=>x>bounds.left-r&&x<bounds.right+r&&y>bounds.top-r&&y<bounds.bottom+r;
+ const frontier=g.trainTest?.finalGame?.western;
  const queue=(depth,courtPaint)=>objects.push({depth,courtPaint});
  for(const l of courtStructures(g.trainTest?.finalGame).lots){
   const {index,garage}=l,b=cottages[index];
@@ -153,13 +154,17 @@ export function drawLots(c,bounds,g,objects,mini){
    queue(flower.y,pen=>drawGardenBed(pen,flower,g));
   if(l.props.some(f=>visible(f.cx,f.cy,155)))drawYard(c,l,g,queue,mini);
   for(const p of gates)if(p.index===index)
-   queue(p.y+1,pen=>{drawGardenLamp(pen,p,g.time);address(pen,p);});
+   queue(p.y+1,pen=>{if(frontier){pen.save();pen.translate(p.x,p.y);gasLamp(pen);pen.restore();}
+    else{drawGardenLamp(pen,p,g.time);address(pen,p);}});
   if(!garage)continue;
   const {x,y,w,h,west}=garage;
   const nearby=p=>Math.abs(p.x-x-w/2)<w/2+60&&Math.abs(p.y-y-h/2)<h/2+60;
   const open=!mini&&(g.players.some(nearby)||g.trainTest?.finalGame?.courtCars?.some(nearby));
-  queue(y-1,pen=>bayFloor(pen,garage));
-  if(open)queue(y+11,pen=>toolWall(pen,garage));
+  queue(y-1,pen=>{
+   if(!frontier)return bayFloor(pen,garage);
+   for(let j=0;j<h;j+=9){pen.fillStyle=j%2?'#99623d':'#ab7649';pen.fillRect(x,y+j,w,Math.min(9,h-j));}
+  });
+  if(open&&!frontier)queue(y+11,pen=>toolWall(pen,garage));
   for(const wall of garage.walls)queue(wall.y+wall.h,pen=>drawHouseWall(pen,wall));
   if(!open)queue(y+h+1,pen=>{
    const d=west?{x,y:y+10,w:10,h:h-20}:{x:x+10,y:y+h-10,w:w-20,h:10};
@@ -170,6 +175,7 @@ export function drawLots(c,bounds,g,objects,mini){
 }
 
 // A wooded apron hides the playable boundary at normal camera zoom.
+import {paintClay,gasLamp} from './maple-frontier.mjs';
 const meadows=new Map(),extensions=[];
 export function drawWoodlandRim(c,bounds,g,objects,ground){
  if(bounds.left>court.left+36&&bounds.top>court.top+36&&bounds.right<court.right-36&&bounds.bottom<court.bottom-36)return;
@@ -204,5 +210,8 @@ export function drawWoodlandRim(c,bounds,g,objects,ground){
  c.imageSmoothingEnabled=false;
  for(const {layer,x,y,w,h} of extensions)
   if(x<bounds.right&&x+w>bounds.left&&y<bounds.bottom&&y+h>bounds.top)c.drawImage(layer,x,y,w,h);
+ if(g.trainTest?.finalGame?.western){
+  c.translate(X(0),Y(0));c.scale(14,14);paintClay(c);
+ }
  c.restore();
 }

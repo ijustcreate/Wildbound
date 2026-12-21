@@ -173,6 +173,12 @@ async function survey(baseline) {
  const move=q=>place(q.x,q.y);
  const check=(ok,msg)=>checks.push([msg,!!ok]);
  check(renderer.courtBlades?.instances>0,'Wilds blades');
+ const {rvDoor}=await import('./src/rv-cabin.mjs');
+ const toCab=(player,v)=>{
+  Object.assign(player,rvDoor(v),{groundHeight:0});
+  check(interactHouseVehicle(g,player)&&ridingDeck(v,player),'board through RV door');
+  Object.assign(player,carProject(v,12,12));
+ };
  const rider=g.addPlayer('pad:0','Rider');
  rider.invuln=999;
  for(const v of fleet){
@@ -182,6 +188,8 @@ async function survey(baseline) {
   }
   if(v.kind==='time-machine'||v.kind==='pickup-red')continue;
   if(v.kind==='rv'){
+   // Stage the motion test on the straightaway, clear of the new garage.
+   Object.assign(v,{x:X(112),y:Y(64),heading:.95});
    const {RV_ROOF,onRvRoof}=await import('./src/car-surface.mjs');
    const foot=carProject(v,30,127);
    move(foot);
@@ -211,13 +219,14 @@ async function survey(baseline) {
    check(!p.jumpHeight&&!p.groundHeight&&!p.vehicleId,'land outside RV');
    move(foot);tick({interact:true});
    for(let i=0;i<27;i++)tick();
-   Object.assign(rider,vehicleDoorPoint(v,VEHICLE_SEATS[0]));
+   toCab(rider,v);
    check(interactHouseVehicle(g,rider)&&rider.vehicleId===v.id,'roof ride driver');
    const startX=p.x;
    for(let i=0;i<10;i++)g.update(.05,{'pad:0':{x:.7,vehicleGas:1}});
    check(Math.abs(startX-p.x)>2&&onRvRoof(v,p),'roof rider follows moving RV');
    capture('moving-roof');
    v.speed=0;interactHouseVehicle(g,rider);
+   Object.assign(rider,carProject(v,-10,90));interactHouseVehicle(g,rider);
   }
   move(carProject(v,0,v.h*.5+20));
   check(interact()&&ridingDeck(v,p),v.kind+' board');
@@ -229,7 +238,8 @@ async function survey(baseline) {
   check(interact()&&!ridingDeck(v,p),v.kind+' step out');
   Object.assign(rider,carProject(v,0,v.h*.5+20));
   check(interactHouseVehicle(g,rider)&&ridingDeck(v,rider),v.kind+' rider');
-  move(vehicleDoorPoint(v,VEHICLE_SEATS[0]));
+  if(v.kind==='rv')toCab(p,v);
+  else move(vehicleDoorPoint(v,VEHICLE_SEATS[0]));
   check(interact()&&p.vehicleId===v.id,v.kind+' driver');
   for(let i=0;i<8;i++)tick();
   if(v.kind==='rv'){
@@ -245,6 +255,9 @@ async function survey(baseline) {
   for(let i=0;i<6;i++)tick({y:1});
   check(v.pitch>0,v.kind+' brake pitch');
   v.speed=0;if(p.vehicleId)interactHouseVehicle(g,p);
+  if(v.kind==='rv')for(const player of [p,rider]){
+   Object.assign(player,carProject(v,-10,90));interactHouseVehicle(g,player);
+  }
   rider.groundHeight=0;
  }
  const truck=currentTruck(t);

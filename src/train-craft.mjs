@@ -56,11 +56,26 @@ export function paintTrainMachinery(p,car,P){
  for(const side of[-1,1].filter(side=>side*Math.cos(car.a)<-1e-6))pipe(side);
  for(let j=0;j<24;j++){const a=j*Math.PI/12,b=(j+1)*Math.PI/12,mid=(a+b)/2;if(Math.cos(car.a)*Math.cos(mid)+Math.sin(mid)<=0)continue;const k=Math.max(.5,Math.round((.7+.48*Math.sin(mid))*8)/8);p.poly([[x0,Math.cos(a)*R,zc+Math.sin(a)*R],[x1,Math.cos(a)*R,zc+Math.sin(a)*R],[x1,Math.cos(b)*R,zc+Math.sin(b)*R],[x0,Math.cos(b)*R,zc+Math.sin(b)*R]],shade(P.body,k));}
  for(const x of[L*.04,L*.25])for(let j=0;j<24;j++){const a=j*Math.PI/12,b=(j+1)*Math.PI/12;if(Math.cos(car.a)*Math.cos((a+b)/2)+Math.sin((a+b)/2)<=0)continue;const pts=[[x,Math.cos(a)*R,zc+Math.sin(a)*R],[x,Math.cos(b)*R,zc+Math.sin(b)*R]];p.line(pts,shade(P.lining,.64),5);p.line(pts,P.lining,2);}
+ // Break the enamel reflection at each brass band. Place it on the curved
+ // skin so it foreshortens with the boiler instead of sliding across it.
+ for(const [a,b] of [[x0+4,L*.04-4],[L*.04+4,L*.25-4],[L*.25+4,x1-5]]){
+  const y=-R*.26,z=zc+R*.966;
+  p.line([[a,y,z],[b,y,z]],shade(P.body,1.36),2);
+  p.line([[a+2,y-3,z-1],[a+(b-a)*.56,y-3,z-1]],shade(P.body,1.23),1);
+ }
  // Rounded smokebox face, with a recessed door rather than a square block.
  const face=(x,r)=>Array.from({length:20},(_,i)=>{const a=i*Math.PI*2/20;return[x,Math.cos(a)*r,zc+Math.sin(a)*r];});
  if(Math.sin(car.a)>=-1e-6){
  p.poly(face(x1+1,R*.92),'#202d34',true);p.poly(face(x1+2,R*.74),'#405056',true);p.poly(face(x1+3,R*.61),'#2c3a41');
  p.line([[x1+4,-8,zc],[x1+4,8,zc]],'#81918b',2);p.line([[x1+4,0,zc-8],[x1+4,0,zc+8]],'#81918b',2);
+ if(Math.sin(car.a)>.24){
+  for(let i=0;i<8;i++){
+   const t=(i+.5)*Math.PI/4,y=Math.cos(t)*R*.69,z=zc+Math.sin(t)*R*.69;
+   p.line([[x1+3,y-1,z],[x1+3,y+1,z]],i<4?'#abb3a1':'#687779',2);
+  }
+  p.poly(face(x1+5,4),shade(P.lining,.72),true);
+  p.poly(face(x1+6,2.5),P.lining);
+ }
  }else{
   const back=x0-.5;
   p.poly(face(back,R),'#252b32',true);
@@ -136,12 +151,33 @@ export function paintTrainAisleCloth(p,car,P,aisle){
   p.line([[x+7,y,z],[Math.min(x+13,x1-4),y,z]],shade(P.seats,.84),1);
  }
 }
+// The lookout and its flue occupy the caboose centre and forward bay.
+export function trainRoofVents(car){
+ return car.kind==='caboose'?[-car.length*.34]:[-car.length*.23,car.length*.23];
+}
 export function paintTrainRoofDetails(p,car,P,x0,x1){
  const W=car.width;
- // Long rolled gutters and two restrained slate highlight strips.
+ // Rolled gutters, inset seams and raised ventilators follow the roof arc.
  for(const side of[-1,1])p.line([[x0+2,side*(W/2+2),65],[x1-2,side*(W/2+2),65]],shade(P.roof,.52),3);
- for(const y of[-W*.18,-W*.27]){const z=64+12*Math.cos(y/W*Math.PI);p.line([[x0+8,y,z+.5],[x1-8,y,z+.5]],shade(P.roof,1.18),1);}
- if(car.kind!=='engine')for(const x of[-car.length*.23,car.length*.23])for(const dx of[-6,-2,2,6])p.line([[x+dx,-5,80.2],[x+dx,5,80.2]],'#596c6c',1);
+ for(let x=x0+18;x<x1-2;x+=42){
+  p.line([[x+2,-W/2,65],[x+2,-W/4,73],[x+2,0,77],[x+2,W/4,73]],shade(P.roof,1.30),1);
+  for(const side of [-1,1]){
+   const y=side*(W/2+1);
+   p.line([[x-1,y,66],[x+1,y,66]],shade(P.roof,1.48),2);
+  }
+ }
+ for(const y of[-W*.18,-W*.27]){
+  const z=64+12*Math.cos(y/W*Math.PI);
+  p.line([[x0+8,y,z+.5],[x1-8,y,z+.5]],shade(P.roof,1.28),1);
+ }
+ if(car.kind!=='engine')for(const x of trainRoofVents(car)){
+  p.poly([[x-9,-6,80],[x+9,-6,80],[x+9,6,80],[x-9,6,80]],'#182831');
+  p.line([[x-10,7,80],[x-10,-7,80],[x+10,-7,80]],'#64777a',1);
+  for(const dx of[-6,-2,2,6]){
+   p.line([[x+dx,-5,81],[x+dx,5,81]],'#455960',2);
+   p.line([[x+dx,-5,81],[x+dx,2,81]],'#82908a',1);
+  }
+ }
 }
 export function paintTrainPartition(p,o,P,details=true){
  const {x,y,w,h}=o,across=w>=h,long=across?w:h;

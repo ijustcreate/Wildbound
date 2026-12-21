@@ -177,7 +177,8 @@ function paint(c,k,sx=1,sy=1){
  case 'rose':case 'flowers':case 'roses':case 'chapelflowers':case 'sunflowers':plants(17,k==='sunflowers'?gold:k==='roses'?clay[3]:'#efb9cc');break;
  case 'stonebridge':for(let i=0;i<12;i++){const x=2+i*4.8,arch=Math.sin(i*Math.PI/11)*8;
    const p=stone;for(let j=0;j<5;j++){
-    const y=15-arch+j*4.3;r(x,y,5,5,p[1]);r(x+.4,y,4.4,3.8,p[(i+j)%6?3:2]);}
+    const y=15-arch+j*4.3;r(x,y,5,5,p[1]);r(x+.4,y,4.4,3.8,p[(i+j)%6?3:2]);
+    if(j>0&&j<4){r(x+.5,y,3.6,.8,p[4]);r(x+1+(i+j)%2,y+1.7,1.4,.8,p[2]);}}
    r(x,34-arch,5,4,p[1]);r(x,32-arch,5,3,p[4]);r(x,11-arch,5,6,p[2]);r(x,10-arch,5,2,p[4]);}break;
  case 'stainedglass':for(const [x,top] of [[12,13],[30,4],[48,13]]){
   oval(x,top+9,8,9,stone[1]);r(x-8,top+9,17,32-top,stone[1]);

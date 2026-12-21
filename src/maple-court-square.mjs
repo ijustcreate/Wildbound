@@ -38,6 +38,16 @@ export function square(c){
    ['#eacda0','#d9bd8e','#f3d7a8'][Math.floor(forestHash(i,j)*3)%3]);
   box(c,x,y,6,1,'#ffeab385');
  }
+ // Round the narrow southern street junctions with inset kerbstones.
+ for(let y=0;y<27;y+=4){
+  box(c,-22-Math.floor(y*.55),120+y,8+Math.floor(y*.55),4,'#c99874');
+  box(c,48,95+y,7+Math.floor(y*.75),4,'#c99874');
+ }
+ for(const [x,y] of [[-61,34],[-57,38],[-56,45],[-59,52],[65,17],[63,22],[66,27],[71,32],[75,37],[79,42],
+  [-17,116],[-17,122],[-18,128],[-21,134],[-25,140],[-31,145],[-36,149],[-42,153],[-45,159],
+  [51,95],[51,101],[52,107],[54,113],[59,117],[65,120],[71,123],[76,127],[80,132]]){
+  box(c,x-4,y,9,7,'#72594a');box(c,x-3,y,7,5,'#c39973');box(c,x-3,y,6,1,'#ffe3b8');
+ }
  maple(c,-2,2,4);c.restore();
 }
 export function crossings(c){

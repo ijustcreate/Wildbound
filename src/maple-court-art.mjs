@@ -1,3 +1,8 @@
+import {drawBurningTracks} from './car-time-art.mjs';
+import {drawFarm} from './maple-trade-art.mjs';
+import {drawMapleTeams} from './maple-horse-team.mjs';
+import {frontierGround,gasLamp,windmill,prairieWagon} from './maple-frontier.mjs';
+import {poleBroken} from './maple-court.mjs';
 import {roads,trails,drives,pads,walks,trace,courtMeadowAt} from './maple-ground.mjs';
 import {drawPixelChatText,pixelChatTextWidth} from './pixel-chat-font.mjs';
 import {square,crossings,squareProps} from './maple-court-square.mjs';
@@ -11,7 +16,8 @@ import {drawForestAsset} from './forest-props.mjs';
 import {drawLandscapeCover} from './forest-art.mjs';
 import {paintPixelMeadow} from './pixel-meadow.mjs';
 import {courtShadows} from './maple-court-shadows.mjs';
-import {cableHeight,paintWireBirds} from './wire-sparrows.mjs';
+import {paintPole,paintCables} from './maple-power-art.mjs';
+import {paintWireBirds} from './wire-sparrows.mjs';
 import {forestNoise} from './forest-landscape.mjs';
 import {drawCourtCreek} from './maple-court-creek.mjs';
 import {drawBellwood} from './maple-bellwood.mjs';
@@ -116,40 +122,23 @@ function draw(c,item,type,mini,g){
  if(type==='tree')return paintTree(c,item,g);
 
  c.save();c.translate(X(x),Y(y));
- if(type==='sign')streetSign(c);
- else if(type==='pole'){
-  rect(c,'#49302a',-8,-147,16,151);rect(c,'#93603b',-5,-146,9,145);
-  rect(c,'#d49b5e',-5,-141,3,128);rect(c,'#553729',-36,-140,72,10);
-  rect(c,'#d69e58',-34,-139,68,4);
-  for(const dx of [-25,25]){
-   rect(c,'#29333c',dx-5,-151,10,13);rect(c,'#a6c9bb',dx-3,-150,6,4);
-  }
-  for(let i=0;i<3;i++)rect(c,'#413337',-8,-102+i*10,16,4);
-  rect(c,'#3d4243',7,-118,21,35);rect(c,'#9ba497',8,-115,17,29);
-  rect(c,'#e6dbad',10,-114,4,23);
- }else if(type==='play')playground(c,x,w*unit,g);
+ if(type==='sign'&&g.trainTest?.finalGame?.western)gasLamp(c);
+ else if(type==='pole'&&g.trainTest?.finalGame?.western&&!poleBroken(g,poles.indexOf(item))){
+  if(x===42)windmill(c,g.time);else gasLamp(c);
+ }
+ else if(type==='sign')streetSign(c);
+ else if(type==='pole')paintPole(c,g,poles.indexOf(item));
+ else if(type==='play')playground(c,x,w*unit,g);
  else if(type==='flowers')flowerBed(c,w,x,g);
  c.restore();
 }
 // Pixel spans are recomputed from their pole anchors, including the drop at midspan.
 function wires(c,g,bounds,frame){
- c.save();
- for(let i=1;i<poles.length;i++){
-  const [a,b]=poles[i-1],[x,y]=poles[i],length=Math.hypot(x-a,y-b)*unit;
-  if(Math.max(X(a),X(x))+30<bounds.left||Math.min(X(a),X(x))-30>bounds.right||
-     Math.max(Y(b),Y(y))-70<bounds.top||Math.min(Y(b),Y(y))-150>bounds.bottom)continue;
-  const alpha=c.globalAlpha;
-  for(let j=0;j<=length;j+=1){
-   const t=j/length,px=Math.round(X(a+t*(x-a))/2)*2,py=Math.round((Y(b+t*(y-b))-cableHeight(length,t))/2)*2;
-   c.globalAlpha=alpha*(g.players.some(p=>Math.abs(px-p.x)<54&&py>p.y-54&&py<p.y+5)?.16:.78);
-   for(const dx of [-25,25])rect(c,'#292534',px+dx,py,2,2);
-  }
-  c.globalAlpha=alpha;
- }
- c.restore();
+ paintCables(c,g,bounds);
  paintWireBirds(c,g,bounds,frame);
 }
-let pavement,mapLayer,grassAt;
+let pavement,grassAt;
+const mapLayers=new Map();
 const cover=[],plants=[];
 function meadow(c,bounds,g){
  const visible=p=>p.x>=bounds.left-24&&p.x<=bounds.right+24&&p.y>=bounds.top-24&&p.y<=bounds.bottom+24;
@@ -161,7 +150,8 @@ function meadow(c,bounds,g){
  }
 }
 
-function drawTerrain(c){
+let prairie;
+function drawTerrain(c,western){
  if(!pavement){
   pavement=document.createElement('canvas');
   pavement.width=(court.right-court.left)/2;pavement.height=(court.bottom-court.top)/2;
@@ -219,7 +209,8 @@ function drawTerrain(c){
  }
  c.save();c.imageSmoothingEnabled=false;
  rect(c,'#385f49',court.left-4000,court.top-4000,12000,14000);
- c.drawImage(pavement,court.left,court.top,pavement.width*2,pavement.height*2);
+ if(western) prairie??=frontierGround(pavement,grassAt);
+ c.drawImage(western?prairie:pavement,court.left,court.top,pavement.width*2,pavement.height*2);
  c.restore();
 }
 const flowers=[[18,305,68],[39,305,65],[21,294,73],[38,292,81],[72,99,49],[82,101,54],[70,114,62],[87,116,71],[117,114,58],[120,126,64],[139,129,71],[84,110,88],[106,147,84],[48,88,78],[121,94,66],[117,168,54],[91,157,62],[66,181,74],[152,147,70],[203,233,64],[190,280,60],[143,313,56],[233,262,78],[184,304,66],[196,115,62],[224,173,58],[216,56,62]];
@@ -257,16 +248,24 @@ function drawParkChess(c,objects){
   }
  }});
 }
+function streetVehicle(c,v,g){
+ if(g.trainTest.finalGame.western&&v.kind!=='time-machine'&&!v.sink&&!v.hoodOpen)return prairieWagon(c,v);
+ drawHouseCar(c,v,g);
+}
 export function drawCourt(c,bounds,objects,mini=false,g={time:0,players:[]},animator,blades){
- drawTerrain(c);
+ const western=g.trainTest?.finalGame?.western;
+ drawTerrain(c,western);
  if(!mini){
-  if(!blades?.(grassAt))meadow(c,bounds,g);
+  if(!western&&!blades?.(grassAt))meadow(c,bounds,g);
   else for(const plant of plants)if(plant.kind!=='short_grass'&&plant.x>bounds.left-40&&plant.x<bounds.right+40&&plant.y>bounds.top-40&&plant.y<bounds.bottom+40)drawForestAsset(c,plant,g.time,g);
-  for(const v of g.trainTest?.finalGame?.courtCars||[])objects.push({depth:v.y,courtPaint:pen=>drawHouseCar(pen,v,g)});
+  for(const v of g.trainTest?.finalGame?.courtCars||[])objects.push({depth:v.y,courtPaint:pen=>streetVehicle(pen,v,g)});
  }
  if(!mini)drawWoodlandRim(c,bounds,g,objects,ground);
  drawCourtCreek(c,bounds,g,mini);
  drawLots(c,bounds,g,objects,mini);
+ drawFarm(c,g,objects,bounds);
+ if(western)drawMapleTeams(c,g,objects,bounds);
+ if(!mini)drawBurningTracks(c,g);
  squareProps(c,bounds,g,objects,grassAt);
  drawParkChess(c,objects);
  drawMarket(bounds,g,objects,mini,animator);
@@ -276,6 +275,7 @@ export function drawCourt(c,bounds,objects,mini=false,g={time:0,players:[]},anim
   if(mini&&(type==='pole'||type==='sign'))continue;
   for(const item of list){
    const [x,y,w,h]=item,depth=Y(y)+(type==='house'?h*unit/2:0);
+   if(western&&type==='tree'&&Math.hypot(X(x)-X(117),Y(y)-Y(280))<125)continue;
    if(!mini&&(X(x)<bounds.left-410||X(x)>bounds.right+410||depth<bounds.top-170||depth>bounds.bottom+1100))continue;
    if(type==='flowers'&&!grassAt(X(x),Y(y),w*.44))continue;
    if(type==='play'&&w>7)objects.push({depth:depth+21,courtPaint:pen=>{
@@ -288,24 +288,27 @@ export function drawCourt(c,bounds,objects,mini=false,g={time:0,players:[]},anim
    objects.push({depth,courtPaint:pen=>{pen.save();draw(pen,item,type,mini,g);pen.restore();}});
   }
  }
- if(!mini)objects.push({depth:Infinity,courtPaint:pen=>wires(pen,g,bounds,animator?.lighting)});
+ if(!mini&&!western)objects.push({depth:Infinity,courtPaint:pen=>wires(pen,g,bounds,animator?.lighting)});
 }
 export function paintCourtMap(c,g,left,top,width,height){
+ const western=!!g.trainTest?.finalGame?.western;
+ let mapLayer=mapLayers.get(western);
  if(!mapLayer||mapLayer.house!==g.house){
   const layer=document.createElement('canvas'),objects=[];
   layer.width=735;layer.height=Math.ceil(735*(court.bottom-court.top)/(court.right-court.left));
   const pen=layer.getContext('2d');
   pen.scale(layer.width/(court.right-court.left),layer.height/(court.bottom-court.top));pen.translate(-court.left,-court.top);
-  drawCourt(pen,court,objects,true,{time:0,players:[]});
+  drawCourt(pen,court,objects,true,{time:0,players:[],trainTest:{finalGame:{western}}});
   objects.sort((a,b)=>a.depth-b.depth).forEach(o=>o.courtPaint(pen));
   if(g.house)drawHouseRoof(pen,{house:g.house,players:[]},undefined,false);
   mapLayer={house:g.house,layer};
+  mapLayers.set(western,mapLayer);
  }
  c.save();c.beginPath();c.rect(left,top,width,height);c.clip();
  c.translate(left,top);c.scale(width/(court.right-court.left),height/(court.bottom-court.top));c.translate(-court.left,-court.top);
  c.save();clipCourtMap(c,g);
  c.drawImage(mapLayer.layer,court.left,court.top,court.right-court.left,court.bottom-court.top);
- for(const v of g.trainTest.finalGame.courtCars||[])drawHouseCar(c,v,g);
+ for(const v of g.trainTest.finalGame.courtCars||[])streetVehicle(c,v,g);
  c.restore();
  for(const p of g.players)if(!p.room&&!p.spectator){
   const r=Math.max(33,4*(court.right-court.left)/width);

@@ -10,10 +10,19 @@ export const HOMESTEAD_HEARTH=Object.freeze({
 });
 
 const houses=new WeakMap();
+// The same design can be rendered twice in a frame for two different dates.
+const frontierViews=new WeakSet();
+export const frontierHome=d=>frontierViews.has(d);
+export function withFrontierHome(t,west,draw){
+ if(!west||!t.finalGame?.neighborhood||t.finalGame.opened||t.design.activeRoom||frontierHome(t.design))return draw();
+ const design=t.design;
+ frontierViews.add(design);
+ try{return draw();}finally{frontierViews.delete(design);}
+}
 const layouts=new WeakMap();
 const collections=['walls','doors','furniture','vehicles','trees'];
 const applianceState=['containerOpened','loot','santaLetterDropped','breakLootDropped','destroyed','sectionDamage','destructionRevision','opened','open','lightMode','applianceOn','waterLevel','surfaceItems','falling','fallen','depleted','harvest','logCount','chunks','chipped'];
-const vehicleState=['x','y','heading','damage','hoodOpen','enginePartInstalled','submerging','sink','occupiable','seats','occupiedBy'];
+const vehicleState=['x','y','heading','damage','hoodOpen','enginePartInstalled','submerging','sink','occupiable','seats','occupiedBy','mapleWest'];
 const contains=(r,x,y,pad=0)=>x>=r.x-pad&&x<r.x+r.w+pad&&y>=r.y-pad&&y<r.y+r.h+pad;
 
 export function wildHomesteadSource(design){
@@ -124,6 +133,7 @@ export function wildHomesteadAt(design,x,y,padding=0){
 }
 
 export function wildHomesteadPoolAt(design,x,y){
+ if(frontierHome(design))return false;
  if(!design?.wildLands||design.activeRoom||Math.abs(x-WILD_HOMESTEAD.x)>size||Math.abs(y-WILD_HOMESTEAD.y)>size)return false;
  return wildHomestead(design)?.pools.some(r=>contains(r,x,y))||false;
 }
@@ -131,6 +141,10 @@ export function wildHomesteadPoolAt(design,x,y){
 export function wildHomesteadYardAt(design,x,y,padding=0){
  const localX=x-WILD_HOMESTEAD.x+size,localY=y-WILD_HOMESTEAD.y+size;
  return design?.wildLands&&!design.activeRoom&&localX>288-padding&&localX<1312+padding&&localY>112-padding&&localY<1520+padding;
+}
+
+export function onHomesteadProperty(design,{x,y}){
+ return wildHomesteadYardAt(design,x,y)||wildHomesteadAt(design,x,y);
 }
 
 export function wildHomesteadBackyardAt(design,x,y){

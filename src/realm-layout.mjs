@@ -106,6 +106,20 @@ export function realmWorld(seed,env,{authored=true,settings:overrides={},layout=
    scenery.push(realmProp('bayou_landing',tx*32+16,ty*32+16,scenery.length,{size:horizontal?110:52}));
    crossings++;
   }
+  // Join adjacent staggered landings when they share an unobstructed short span.
+  const ends=scenery.filter(p=>p.kind==='bayou_landing').map(p=>[Math.floor(p.x/32),Math.floor(p.rootY/32)]);
+  join: for(let i=0;i<ends.length;i++)for(const [x,y] of ends.slice(i+1)){
+   const [a,b]=ends[i];
+   if(Math.abs(a-x)+Math.abs(b-y)>7)continue;
+   const span=[];
+   for(let u=Math.min(a,x);u<=Math.max(a,x);u++)span.push([u,b]);
+   for(let v=Math.min(b,y);v<=Math.max(b,y);v++)span.push([x,v]);
+   if(span.some(([u,v])=>saved?.tiles?.[v*50+u]!==undefined||scenery.some(p=>p.kind!=='bayou_landing'&&Math.hypot(p.x-u*32-16,p.rootY-v*32-16)<22)))continue;
+   const gap=new Set(span.map(([u,v])=>v*50+u).filter(i=>terrain[i]!=='bridge'));
+   if(gap.size>4||!gap.size)continue;
+   for(const id of gap)terrain[id]='bridge';
+   break join;
+  }
  }
  if(env==='caverns')for(let i=0;i<settings.hazardCount;i++){const p=chambers[1+i%7];scenery.push(realmProp('ceiling_stalactite',p.x-55,p.y+65,scenery.length,{warning:settings.hazardWarning,damage:settings.hazardDamage,hazardState:'idle'}));}
  if(Array.isArray(saved?.scenery)){

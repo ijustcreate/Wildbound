@@ -7,7 +7,8 @@ import {castleInteriorPlan} from './wild-castle-interior.mjs';
 import {castleInteriorBlocked, castleStory, CASTLE_INTERIOR_ORIGIN} from './wild-castle.mjs';
 import {walkCastleResident,routeCastleResident} from './wild-castle-resident-route.mjs';
 
-const crypt={story:2,x:696,y:437,faceX:1,faceY:0,place:'Dracula’s chamber',activity:'sleep',
+// Keep the seven-pixel collision radius clear of both the screen and the lid.
+const crypt={story:2,x:751,y:476,faceX:0,faceY:-1,place:'Dracula’s chamber',activity:'sleep',
   greeting:'A muffled voice answers your knock. “Is it sunset already?”',
   question:'Who is hanging from the lid?',answer:'Pip. He insists that one of us has been sleeping the wrong way up. We have agreed to disagree.'};
 const cast = [

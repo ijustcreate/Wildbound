@@ -793,3 +793,12 @@ body #field-kit-dialog.skills-open button:is(:focus-visible,.menu-focus,.control
   #field-kit-dialog.skills-open .skill-overview {gap:8px 16px;}
   .skill-experience {min-width:min(185px,100%);}
 }
+
+#field-kit-dialog .field-body label:has(>select[data-focus="Trap mode"]){display:flex;align-items:center;gap:10px;justify-content:flex-start;flex-wrap:wrap}
+#field-kit-dialog .field-body label select[data-focus="Trap mode"]{width:auto;max-width:100%;margin-left:0}
+#field-kit-dialog:not(.skills-open) .field-body .field-card-select small.is-missing{color:#612413!important;opacity:1!important}
+#field-kit-dialog:not(.skills-open) .field-body .field-card-select small.is-ready{color:#153f2e!important}
+#field-kit-dialog .skill-experience progress{outline:1px solid #d8b577;outline-offset:1px}
+
+#field-kit-dialog.skills-open .field-body .field-card-select .is-missing{color:#ffd795!important}
+#field-kit-dialog.skills-open .field-body .field-card-select .is-ready{color:#b2f2bb!important}

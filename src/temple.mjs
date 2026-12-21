@@ -172,7 +172,10 @@ export function drawTemple(c,g,animator,{lightPaint=null}={}){
   for(let x=490;x<1110;x+=28){c.strokeStyle='#315d3b';c.lineWidth=3;c.beginPath();c.moveTo(x,455);c.lineTo(x+7,485+(x%4)*8);c.stroke();c.fillStyle='#4d7b41';c.fillRect(x+2,471,11,5);}
   c.restore();
  }
- if(g.generatedEnvironment==='temple'){const s=TEMPLE_STAIRS;c.fillStyle='#ffe9ad';c.font='12px sans-serif';c.textAlign='center';c.fillText('WATERFALL COURT · ECHO ARCHIVE ↑',s.x,s.y-43);}
+ if(g.generatedEnvironment==='temple'){const s=TEMPLE_STAIRS;
+  c.save();c.fillStyle='#24372feb';c.fillRect(s.x-119,s.y-165,238,20);
+  c.fillStyle='#bdae74';c.fillRect(s.x-117,s.y-165,234,1);
+  c.fillStyle='#ffe9ad';c.font='12px sans-serif';c.textAlign='center';c.fillText('WATERFALL COURT · ECHO ARCHIVE ↑',s.x,s.y-150);c.restore();}
 }
 export function drawTempleRoom(c,g,p,animator){
  const summit=p.room===CROWN;

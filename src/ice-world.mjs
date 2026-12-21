@@ -43,8 +43,8 @@ export function iceWorld(seed){
  scenery.push({id:'winter:lodge',kind:'winter_lodge',x:800,y:500,size:160,procedural:true,width:180,depth:55,height:150,lightBlocker:true});
  // A continuous snow apron makes the entrance legible between the two lakes.
  for(let y=13;y<25;y++)for(let x=20;x<30;x++)if(((x*32+16-800)/180)**2+((y*32+16-610)/215)**2<1)terrain[y*50+x]='snow';
- for(const [i,[x,y]]of [[650,700],[960,710],[620,1030],[1010,1040]].entries()){
-  for(let j=scenery.length-1;j>=0;j--)if(Math.hypot(scenery[j].x-x,scenery[j].y-y)<48)scenery.splice(j,1);
+ for(const [i,[x,y]]of [[650,700],[960,710],[655,1070],[957,1060]].entries()){
+  for(let j=scenery.length-1;j>=0;j--)if(Math.hypot(scenery[j].x-x,scenery[j].y-y+20)<68)scenery.splice(j,1);
   scenery.push({id:'winter:lantern:'+i,kind:'winter_lantern',x,y,size:54,procedural:true,lightBlocker:false});
  }
  return {terrain,scenery,house:null,webs:[],snowDepth:0};

@@ -179,7 +179,7 @@ export function drawCoffin(c,p,time,closed=false,pip=false){
   };
   box(0,9,'#221720');box(1,7,'#4e2a29');box(0,1,'#241821');
   box(1,0,'#a96740');box(3,0,'#673527');box(5,0,ink);
-  box(7,0,closed?'#613229':'#5c162c');
+  box(7,0,closed?'#613229':'#492634');
   if(closed){
     box(9,0,'#864832');
     for(const x of [17,24,53,64])rect(c,'#673527',x,14,2,13);
@@ -196,12 +196,12 @@ export function drawCoffin(c,p,time,closed=false,pip=false){
   }else{
     for(let i=0;i<5;i++){
       const x=17+10*i;
-      poly(c,wine,[x-5,20],[x,13],[x+5,20],[x,27]);
-      poly(c,red,[x-4,20],[x,14],[x+4,20]);
+      poly(c,'#623240',[x-5,20],[x,13],[x+5,20],[x,27]);
+      poly(c,'#884654',[x-4,20],[x,14],[x+4,20]);
       rect(c,gold,x+4,20,1,1);
     }
-    poly(c,'#d04751',[9,15],[19,10],[25,13],[25,26],[18,29],[9,24]);
-    rect(c,wine,12,16,10,7);
+    poly(c,'#a36360',[9,15],[19,10],[25,13],[25,26],[18,29],[9,24]);
+    rect(c,'#743f45',12,16,10,7);
   }
   for(const [x,y] of [[16,39],[59,34]]){
     rect(c,ink,x,y,7,8);rect(c,'#b87941',x+1,y,5,6);rect(c,gold,x+1,y,4,2);

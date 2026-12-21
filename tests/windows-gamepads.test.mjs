@@ -14,7 +14,8 @@ test('Windows Switch Pro input keeps its slot and replaces the duplicate browser
   Object.defineProperty(globalThis, 'navigator', {configurable:true, value:{getGamepads: () => browserPads}});
   globalThis.dispatchEvent = event => disconnected.push(event.detail);
   try {
-    const {getGamepads} = await import('../src/gamepads.mjs');
+    // Initialize the native callback after the desktop stub even in a shared test process.
+    const {getGamepads} = await import('../src/gamepads.mjs?native-switch-test');
     assert.equal(getGamepads(), browserPads);
     receive([nativePro]);
     const pads = getGamepads();

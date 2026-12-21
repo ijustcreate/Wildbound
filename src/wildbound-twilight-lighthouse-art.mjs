@@ -225,6 +225,8 @@ function drawLantern(c,lit,time){
     rect(c,lit?(bright?'#fff5bb':'#e8a846'):(bright?'#93c5c4':'#477a81'),i,-65,4,35);
     for(let j=-64;j<-30;j+=5)rect(c,lit?'#ffd26c':'#5e9097',i,j,4,1);
   }
+  for(let i=8;i>0;i--)ellipse(c,lit?'#fffbd733':'#adecf21f',0,-48,i,2*i);
+  rect(c,lit?'#fffcec':'#e0fcfb',-2,-56,4,15);rect(c,'#defcfd',-1,-55,1,8);
   for(const i of [-21,-12,11,19]){
     rect(c,'#493a39',i,-69,3,40);
     rect(c,'#e3b474',i,-68,1,39);
@@ -352,7 +354,15 @@ export function drawTwilightLighthouseInterior(ctx, game, bounds) {
     drawHatch(ctx, 57, -35, true);
     keeperBed(ctx);
     rect(ctx, '#59524d', 40, 14, 40, 25);
-    rect(ctx, '#8d745a', 39, 11, 42, 19);
+    for(const x of [41,73]){
+      rect(ctx,'#382b25',x,33,5,11);rect(ctx,'#b6875d',x+1,36,1,7);
+    }
+    for(const x of [41,60]){
+      rect(ctx,'#452e26',x,26,19,12);rect(ctx,'#ae7950',x+1,27,17,9);
+      rect(ctx,'#684535',x+3,29,13,6);rect(ctx,'#f2c571',x+7,30,5,2);
+    }
+    rect(ctx, '#8d745a', 39, 11, 42, 15);
+    rect(ctx,'#d8ab77',39,11,42,2);
     rect(ctx, '#c6b291', 56, 14, 11, 7);
     rect(ctx, '#5e4d43', 66, 23, 5, 2);
     rect(ctx, '#ae9668', 75, 15, 3, 7);

@@ -1,3 +1,4 @@
+import {yardBroken} from './maple-court.mjs';
 import {visitingCottage,yardSeats,onCourt} from './maple-court.mjs';
 import {sofaSeatCount,HOUSE_SOFA_CUSHION_HEIGHT} from './house-furniture-model.mjs';
 import {houseFurnitureTurn} from './furniture-art.mjs';
@@ -33,7 +34,7 @@ function intact(chair,p){
 export function activeHouseSeat(g,p){
  const record=seats.get(p);
  if(!record)return null;
- if(record.house===g.house&&onFoot(g,p)&&intact(record.chair,p)&&(g.house.furniture.includes(record.chair)||onCourt(g.trainTest)&&yardSeats.includes(record.chair)||record.chair.courtKey&&visitingCottage(g,p)?.furniture.includes(record.chair)||g.trainTest?.stationSeats?.includes(record.chair))&&
+ if(record.house===g.house&&onFoot(g,p)&&intact(record.chair,p)&&(g.house.furniture.includes(record.chair)||onCourt(g.trainTest)&&yardSeats.includes(record.chair)&&!yardBroken(g,record.chair)||record.chair.courtKey&&visitingCottage(g,p)?.furniture.includes(record.chair)||g.trainTest?.stationSeats?.includes(record.chair))&&
     Math.hypot(p.x-record.x,p.y-record.y)<2)return record.chair;
  seats.delete(p);
  return null;

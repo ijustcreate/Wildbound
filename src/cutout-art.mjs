@@ -49,13 +49,23 @@ export function buildCutoutMesh(rgba,width,height){
 }
 
 const cache=new Map(),LIMIT=32*1024*1024;let bytes=0,scratch;
-export function cutoutSurface(source,{pixelScale=1,outputScale=4}={}){
+// Point into the existing bounded cache without retaining evicted bitmaps.
+// Each completed pose has a new identity when its canvas is repainted.
+const poseKeys=new WeakMap();
+export function cutoutSurface(source,{pixelScale=1,outputScale=4,pose,size}={}){
+ const previous=pose&&poseKeys.get(pose);
+ if(previous&&previous.size===size&&previous.pixelScale===pixelScale&&previous.outputScale===outputScale&&cache.has(previous.key)){
+  const hit=cache.get(previous.key);
+  cache.delete(previous.key);cache.set(previous.key,hit);
+  return hit;
+ }
  const width=Math.max(1,Math.round(source.width/pixelScale)),height=Math.max(1,Math.round(source.height/pixelScale));
  scratch||=document.createElement('canvas');scratch.width=width;scratch.height=height;
  const c=scratch.getContext('2d',{willReadFrequently:true});c.imageSmoothingEnabled=false;c.drawImage(source,0,0,width,height);
  const data=c.getImageData(0,0,width,height).data;let a=2166136261,b=5381;
  for(let i=0;i<data.length;i++){a=Math.imul(a^data[i],16777619);b=((b<<5)+b)^data[i];}
  const key=width+':'+height+':'+outputScale+':'+(a>>>0)+':'+(b>>>0);
+ if(pose)poseKeys.set(pose,{key,size,pixelScale,outputScale});
  if(cache.has(key)){const hit=cache.get(key);cache.delete(key);cache.set(key,hit);return hit;}
  let minX=width,minY=height,maxX=-1,maxY=-1;
  for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(data[(y*width+x)*4+3]>=32){minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);}

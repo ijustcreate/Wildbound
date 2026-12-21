@@ -1,3 +1,5 @@
+import {yardBroken} from './maple-court.mjs';
+import {facingIndex,directionVector} from './player-motion.mjs';
 import {borrower,parking,activity,pongBall} from './maple-yard-play.mjs';
 import {drawFurniture} from './house-render.mjs';
 import {residents} from './maple-court-people.mjs';
@@ -41,6 +43,64 @@ function bike(c,t,color){
  }
  box(-11,-24,10,4,ink);box(-10,-24,7,1,light);box(-12,-23,2,2,wood);box(6,-28,9,3,ink);box(9,-25,2,4,silver);
  oval(0,-9,4,4,ink);line(0,-9,4*Math.cos(t),-9+4*Math.sin(t),silver);
+}
+// Project the ride in its own forward/across/height space. Wheel spokes and
+// pedals share the travel phase; front/back ends have distinct lights.
+function rideView(a){
+ const [x,y]=directionVector(facingIndex(a.faceX||0,a.faceY||0));
+ return [x,y];
+}
+function rollingRide(c,a,s,color,rider){
+ const [x,y]=rideView(a),cycle=s.spin||0,scoot=s.action==='scoot';
+ const {box,line,oval}=brush(c);
+ const project=(u,v,z)=>[u*x+v*y,(u*y-v*x)*.56-z];
+ const put=(p,w,h,col)=>box(p[0]-w/2,p[1]-h/2,w,h,col);
+ const stroke=(a,b,col,n)=>line(...project(...a),...project(...b),col,n);
+ const axle=scoot?11:15,r=scoot?4:9;
+ oval(0,1,Math.round(7+15*Math.abs(x)),Math.round(3+7*Math.abs(y)),'#27213055');
+ const tire=(u)=>{
+  const at=project(u,0,r);
+  oval(...at,Math.max(2,Math.round(r*Math.abs(x))),r,ink);
+  const rx=Math.max(1,Math.round((r-2)*Math.abs(x)));
+  oval(...at,rx,r-1,steel);
+  oval(...at,Math.max(1,rx-1),r-2,'#625b62');
+  for(let k=0;k<3;k++){
+   const p=cycle+k*2.0944;
+   line(...at,at[0]+Math.cos(p)*rx,at[1]+Math.sin(p)*(r-2),silver,1);
+  }
+  put(at,3,3,scoot?gold:silver);
+ };
+ const frame=(a,b)=>{
+  stroke(a,b,ink,4);stroke(a,b,color,2);
+ };
+ const rear=[-axle,0,r],front=[axle,0,r],seat=[-7,0,23],crank=[1,0,9];
+ tire(y>=0?-axle:axle);
+ if(scoot){
+  frame([-12,0,4],[11,0,4]);
+  frame([11,0,4],[9,0,25]);
+  stroke([9,-5,25],[9,5,25],ink,3);
+  stroke([9,-4,25],[9,4,25],teal,2);
+ }else{
+  const fork=[8,0,23];
+  for(const pair of [[rear,seat],[rear,crank],[seat,crank],[seat,fork],[crank,fork],[front,[9,0,28]]])frame(...pair);
+  stroke([-12,0,24],[-3,0,24],ink,4);
+  stroke([9,-4,28],[9,4,28],ink,3);
+ }
+ tire(y>=0?axle:-axle);
+ put(project(axle,0,r+4),3,2,'#ffe3a4');put(project(-axle,0,r+3),3,2,'#df604e');
+ if(!rider)return;
+ const leg=(hip,knee,foot)=>{stroke(hip,knee,ink,4);stroke(knee,foot,ink,4);stroke(hip,knee,steel,2);stroke(knee,foot,steel,2);put(project(...foot),4,2,wood);};
+ if(scoot){
+  // Alternate a ground push and glide, then settle both feet when stopped.
+  const push=a.moving?Math.max(0,Math.sin(cycle*1.7)):0;
+  leg([-3,-2,18],[0,-3,11],[0,-2,6]);
+  leg([-3,2,18],[-4-4*push,3,10],[-4-9*push,3,6-5*push]);
+ }else{
+  for(const side of [-1,1].sort((a,b)=>(a-b)*x)){
+   const phase=cycle+(side>0?Math.PI:0),pedal=[1+4*Math.cos(phase),side*3,9+4*Math.sin(phase)];
+   leg([-6,side*3,22],[(pedal[0]+1)/2+1,side*4,17],pedal);
+  }
+ }
 }
 function surface(b,w,h){
  const {plank,box}=b;
@@ -260,10 +320,26 @@ function hardscape(c,f){
   if(k%7===0)box(x,y+10,3,3,'#737e49');
  }
 }
+import {tradeProp} from './maple-trade-art.mjs';
+const frontierTools={grill:'hearth',pingpong:'breadtable',scooter:'floursack',sand:'handcart',
+ repair:'toolrack',tools:'sawrack',radio:'metalbucket',cooler:'fruitbaskets'};
 export function drawYard(c,l,g,queue,mini){
+ const west=g.trainTest?.finalGame?.western;
  const actors=mini?[]:residents(g);
  for(const f of l.props)hardscape(c,f);
  for(const f of l.props){
+  if(yardBroken(g,f)){
+   for(const [dx,dy,w] of [[-9,1,6],[3,-4,4],[6,3,7],[-5,-3,3]]){
+    c.fillStyle='#503b32';c.fillRect(f.cx+dx,f.cy+dy,w,3);
+    c.fillStyle='#c49359';c.fillRect(f.cx+dx,f.cy+dy,w-1,1);
+   }
+   continue;
+  }
+  if(west&&['bike','ball','chalk'].includes(f.kind))continue;
+  if(west&&frontierTools[f.kind]){
+   queue(f.y+f.h,pen=>tradeProp(pen,{...f,part:frontierTools[f.kind],artLift:Math.max(15,f.z)},g));
+   continue;
+  }
   const user=!mini&&borrower(g,f);
   const away=!mini&&(user||parking(g).has(f));
   const active=user||actors.some(a=>a.yardUse?.f===f);
@@ -283,7 +359,13 @@ export function yardPose(a,t){
  const job=a.yardUse;
  if(!job)return;
  if(job.f.kind==='chair')return {actor:houseSeatPose(a,job.f,a.size),depth:houseSeatDepth(job.f)};
- if(job.action==='ride')return {actor:{...a,faceX:a.faceX<0?-1:1,faceY:0,animationAction:'train_sit',y:a.y-(job.spin==null?14:18)},depth:a.y};
+ if(job.action==='ride'||job.action==='scoot'){
+  const [faceX,faceY]=rideView(a);
+  const seated=job.action==='ride',lift=seated?18:5;
+  const bob=a.moving?Math.sin((job.spin||0)*(seated?2:1.7))*(seated?1:2):0;
+  return {actor:{...a,faceX,faceY,moving:false,walking:false,
+   animationAction:seated?'train_sit':'idle',y:a.y-lift+Math.round(bob)},depth:a.y};
+ }
  const dy=job.action==='hop'?-9*Math.abs(Math.sin(t*6)):2*Math.sin(t*4);
  return {actor:{...a,y:a.y+Math.round(dy)},depth:a.y};
 }
@@ -293,21 +375,9 @@ export function yardAction(c,a,t){
  const sway=action==='rally'&&a.yardUse.swing?-6:Math.round(4*Math.sin(t*4));
  const anchor=f.kind==='chair'?houseSeatPose(a,f,a.size):a;
  c.translate(Math.round(anchor.x),Math.round(anchor.y));
+ if(action==='ride'||action==='scoot'){rollingRide(c,a,a.yardUse,f.kind==='repair'?teal:red,true);return;}
  if(a.faceX<0)c.scale(-1,1);
  switch(action){
- case 'ride':
-  if(a.yardUse.spin==null)c.scale(.82,.82);
-  {
-   const spin=a.yardUse.spin??t*7;
-   oval(0,1,22,3,'#27213055');
-   bike(c,spin,f.kind==='repair'?teal:red);
-   const footX=Math.round(4*Math.cos(spin)),footY=Math.round(-9+4*Math.sin(spin));
-   const knee=footX/2+3;
-   line(-6,-24,knee,-18,ink,5);line(knee,-18,footX-2,footY-3,ink,5);
-   line(-5,-24,knee+1,-17,steel,3);line(knee+1,-17,footX-1,footY-3,steel,3);
-   box(footX-2,footY-2,7,3,ink);box(footX,footY-2,4,1,wood);
-  }break;
- case 'scoot':prop(c,f,t,false);break;
  case 'dig':case 'knead':case 'fill':
   line(6,-15,13,-20+sway,wood,3);plank(11,-25+sway,8,8,action==='dig'?red:teal,silver);break;
  case 'bounce':oval(14,0,6,2,'#30233155');ball(b,14,-6-Math.abs(Math.sin(t*4))*15);break;
@@ -342,8 +412,7 @@ export function drawYardPlayer(c,g,p,animator,size){
 export function drawParked(c,g,objects){
  for(const [f,d] of parking(g))objects.push({depth:d.y,courtPaint:pen=>{
   pen.save();pen.translate(Math.round(d.x),Math.round(d.y));
-  brush(pen).oval(0,1,19,4,'#30253855');
-  if(f.kind==='scooter')prop(pen,f,0,false);else bike(pen,0,f.kind==='repair'?teal:red);
+  rollingRide(pen,{faceX:d.faceX??1,faceY:d.faceY??0},{action:f.kind==='scooter'?'scoot':'ride'},f.kind==='repair'?teal:red,false);
   pen.restore();
  }});
 }

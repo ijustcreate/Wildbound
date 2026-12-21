@@ -8,7 +8,7 @@ import {sampleWhip,WHIP_SEGMENTS} from '../src/whip-visual.mjs';
 import {playerPose} from '../src/player-motion.mjs';
 
 function visit(){
-  const p={device:'keyboard',hp:10,inventory:[],...toCastleWorld({x:669,y:437})};
+  const p={device:'keyboard',hp:10,inventory:[],...toCastleWorld({x:754,y:479})};
   const g={time:0,sky:{elapsed:30},players:[p],trainTest:{design:{wildLands:true,activeRoom:'castle-greyhaven-2'}}};
   const count=castleResidents(g,2).find(a=>a.id==='greyhaven-dracula');
   return {g,p,count};
@@ -17,6 +17,9 @@ test('Count sleeps beside an interactive coffin and owns Pip independently per c
   const {g,p,count}=visit();
   assert.ok(castleInteriorPlan(2).furniture.find(f=>f.kind==='coffin'));
   assert.ok(count.sleeping);
+  assert.equal(castleInteriorBlocked(2,p.x,p.y,9),false);
+  const behindScreen={...p,...toCastleWorld({x:669,y:437})};
+  assert.equal(castleResidentPrompt(g,behindScreen),'');
   assert.equal(castleResidentPrompt(g,p),'KNOCK ON THE COFFIN');
   assert.ok(interactCastleResident(g,p));
   assert.match(castleResidentDialogue(g,p).text,/knock/);

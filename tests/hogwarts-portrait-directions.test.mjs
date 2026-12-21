@@ -30,10 +30,9 @@ function ask(game,player,frame,floor,name){
  player.consumeInput=false;
  assert.ok(trainInteraction(game,player));
  assert.equal(player.ui?.hogwartsPortrait,frame.id);
- select(game,player,'directions');select(game,player,`directions:${floor}`);
+ select(game,player,'directions');
  const directory=hogwartsDirectionDestinations(floor),index=directory.findIndex(room=>room.name===name);
  assert.ok(index>=0,`${floor} contains ${name}`);
- for(let page=0;page<Math.floor(index/5);page++)select(game,player,'directions-next');
  select(game,player,`guide:${directory[index].id}`);
  assert.equal(player.ui,null);
  const route=hogwartsDirectionTrail(player);
@@ -98,4 +97,23 @@ test('another portrait replaces the trail, and staying close keeps it alive past
  assert.equal(hogwartsDirectionTrail(player),replacement);
  game.time+=.8;tickHogwartsDirections(game,player,MAIN);
  assert.equal(hogwartsDirectionTrail(player),null);
+});
+
+test('a portrait shows every destination alphabetically without floor or paging menus',()=>{
+ const {game,player}=setup();
+ const frame=hogwartsPortraitFrames(MAIN).find(p=>p.id==='hook-quarterdeck');
+ Object.assign(player,hogwartsWorldPoint(hogwartsPortraitStand(game,frame)));
+ assert.ok(trainInteraction(game,player));
+ select(game,player,'directions');
+ const view=npcDialogueView(game,player), directory=hogwartsDirectionDestinations();
+ assert.ok(view.roomDirectory);
+ assert.ok(directory.length>20);
+ assert.deepEqual(view.choices.slice(0,-2).map(c=>[c.label,c.action]),directory.map(r=>[r.name,'guide:'+r.id]));
+ assert.deepEqual(view.choices.slice(-2).map(c=>c.action),['greeting','close']);
+ game.inventoryAction(player,'up');
+ assert.equal(player.ui.index,view.choices.length-1);
+ game.inventoryAction(player,'down');
+ assert.equal(player.ui.index,0);
+ select(game,player,'greeting');
+ assert.equal(player.ui.node,'greeting');
 });

@@ -220,7 +220,7 @@ function teachDivination(g,group,actor,dt,time,talker) {
   const circuit=Math.floor(lesson.stops/DIVINATION_LESSON_STOPS.length);
   const stop=DIVINATION_LESSON_STOPS[index];
   const goal=hogwartsShiftPoint(changingShift?actor.profile.shifts[desired]:stop);
-  if (!residentNavigator().walk(actor,goal,dt,residentBlocked)) return;
+  if (!residentNavigator().walk(actor,goal,dt,residentBlocked,group.actors)) return;
   if (changingShift) {
     actor.shift=desired;
     lesson.until=time+1;
@@ -276,7 +276,7 @@ export function tickHogwartsCast(g,dt) {
     } else if (actor.profile.shifts.length>1) {
       const desired = hogwartsShiftIndex(g,actor.profile);
       const goal = hogwartsShiftPoint(actor.profile.shifts[desired]);
-      if (residentNavigator().walk(actor,goal,dt,group.blocked)) {
+      if (residentNavigator().walk(actor,goal,dt,group.blocked,group.actors)) {
         if (actor.shift!==desired) Object.assign(actor,{shift:desired,faceX:0,faceY:1});
       }
     }

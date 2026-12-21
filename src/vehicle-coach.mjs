@@ -81,7 +81,10 @@ export function drawCoach(c,v,g){
  line([[-w+2,-h,belt],[w-2,-h,belt]],shine);
  // A folded leading edge shades the nose beneath the bonnet.
  const y=e*h;
- end(y,-w,9,w,belt,body);
+ if(rv&&v.cutaway&&e>0){
+  end(y,-w,9,-31,belt,body);end(y,6,9,w,belt,body);
+  end(y,-31,9,6,23,deep);
+ }else end(y,-w,9,w,belt,body);
  box(-w-1,y-2,8,w+1,y+2,15,steel,ink,rv?chrome:rubber);
  end(y+e*2,-w+2,9,w-2,11,ink);
  if(e<0){
@@ -213,7 +216,7 @@ export function drawCoach(c,v,g){
    label(h,30,'TOYIAM',1.35,white);
   }
  }else if(time)machine(p,w,h,back,roof);
- else motorhome(p,w,h,v.cutaway);
+ else motorhome(p,w,h,v.cutaway,v.cooking);
  p.finish(c,g,rv?-51:time?-5:-16);
 }
 
@@ -278,9 +281,14 @@ function machine(p,w,h,back,roof){
  side(s*w,-h,16,-35,18,rubber);
 }
 
-function motorhome(p,w,h,cutaway){
+function motorhome(p,w,h,cutaway,cooking){
  const {s,e,box,face,side,top,end,line,label}=p;
- if(cutaway){lounge(p,w,h);return;}
+ if(cutaway){
+  lounge(p,w,h,cooking);
+  box(-31,h,10,6,h+10,14,steel,ink);
+  top(-29,h+6,4,h+9,14,gold);
+  return;
+ }
  const panel=(y,z,Y,Z,c)=>side(s*w,y,z,Y,Z,c);
  const shell=0xe9caa6,shadow=0x967356,ivory=0xffeacb;
  box(-w,-25,33,w,h,89,cream,shell,e>0?cream:shadow);
@@ -355,12 +363,18 @@ function motorhome(p,w,h,cutaway){
   end(h+3,18,z,40,z+2,ink);
   end(h+3,19,z+2,39,z+3,steel);
  }
+ // Rear entry beside the ladder. The tread remains visible from above.
+ box(-31,h,10,6,h+10,14,steel,ink);
+ top(-29,h+6,4,h+9,14,gold);
  if(e>0){
-  const rear=(x,z,X,Z,c)=>end(h,x,z,X,Z,c);
-  curtains(rear,-28,52,14,73,2);
-
-
-  label(h,43,'Wildbound',1,ink);
+  const rear=(x,z,X,Z,c)=>end(h+1,x,z,X,Z,c);
+  rear(-31,15,6,82,shadow);rear(-30,16,5,81,ink);
+  rear(-28,18,3,79,ivory);rear(-26,19,2,77,teal);
+  curtains(rear,-22,51,-2,72,1);
+  rear(-22,24,-3,38,0x103e39);rear(-21,25,-4,37,0x347767);
+  rear(-6,41,2,48,ink);rear(-5,44,1,47,gold);
+  for(const z of [27,65])rear(-31,z,-27,z+6,chrome);
+  rear(-28,17,3,20,chrome);
   for(const k of [-1,1])end(h,k*34,35,k*40,41,0xb43d24);
  }
  for(const y of [-71,h-1]){
@@ -376,13 +390,22 @@ function motorhome(p,w,h,cutaway){
  }
 }
 
-function lounge(p,w,h){
+function lounge(p,w,h,cooking){
  const {top,side,end,box,s}=p;
  const oak=0x8f5332,wood=0xc88143;
  box(-w,-23,15,w,h,24,oak,0xb6906a);
  for(let y=-22;y<94;y+=7)top(-41,y,41,y+6,24,0xc4834a);
  top(-18,10,18,79,25,teal);top(-16,12,16,77,25,gold);top(-14,14,14,75,25,0x38665d);
  for(let y=18;y<76;y+=9)top(-11,y,11,y+2,25,0x629080);
+ // Loft floor and mattress sit directly above the cab, below the outer roof.
+ box(-39,-76,62,39,-24,66,oak,0x76523b);
+ top(-37,-74,37,-26,66,wood);
+ box(-35,-73,66,35,-27,70,0xe7cba5,0xb38e69);
+ top(-33,-71,33,-29,70,0x5c8175);
+ for(let y=-68;y<-30;y+=6)top(-31,y,31,y+1,70,0x85a99a);
+ box(-30,-70,70,30,-61,73,white,cream);
+ box(-38,-27,26,-32,-23,64,oak,wood);
+ box(32,-27,26,38,-23,64,oak,wood);
  box(-40,-21,24,40,6,32,gold,oak);
  top(-38,-18,38,4,33,0xe29b3d);
  for(let x=-34;x<38;x+=6)top(x,-17,x+2,3,33,0xffc156);
@@ -393,8 +416,26 @@ function lounge(p,w,h){
   side(s<0?-40:-22,y+6,32,y+13,34,ink);
  }
  top(-38,16,-24,39,38,steel);top(-36,18,-26,37,38,chrome);
- for(const y of [50,64])top(-37,y,-26,y+10,38,ink);
- for(const y of [12,63])box(22,y,24,41,y+22,34,0x518974,teal);
+ top(-39,45,-23,79,38,steel);
+ for(const y of [50,64]){
+  top(-37,y,-26,y+10,38,ink);
+  top(-35,y+2,-28,y+8,38,chrome);
+  top(-34,y+3,-29,y+7,38,rubber);
+  top(-25,y+2,-23,y+5,38,amber);
+ }
+ box(-30,92,24,6,101,26,ink,steel);
+ for(let x=-28;x<4;x+=7)top(x,93,x+4,99,26,gold);
+ if(cooking){
+  box(-39,48,39,-24,63,42,ink,steel);
+  top(-37,50,-26,61,43,cooking==='ready'?0x914321:0xd87237);
+  top(-35,51,-28,54,43,gold);
+  if(cooking==='hot')side(s<0?-39:-24,49,38,62,40,amber);
+ }
+ for(const y of [12,63]){
+  box(22,y,24,41,y+22,34,0x518974,teal);
+  top(23,y+1,36,y+3,34,0x89b9a0);
+  top(23,y+18,36,y+20,34,0x356251);
+ }
  box(23,38,24,40,59,39,0xf1bb73,wood);
  box(36,12,34,41,86,40,0x5a9682,teal);
 }

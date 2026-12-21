@@ -243,6 +243,15 @@ function drawArchitecture(c,map){
       const {x,y,w,h}=landing;
       stoneFace(c,x,y+h,w,23);
       stoneFloor(c,landing);
+      if(landing.id==='middle'){
+        for(let i=0;i<32;i++){
+          const a=i*Math.PI/16,dx=Math.round(517+35*Math.cos(a)),dy=Math.round(359+21*Math.sin(a));
+          fill(c,'#483f37',dx-3,dy-1,6,4);fill(c,'#d5b878',dx-2,dy,4,2);
+        }
+        for(const side of [-1,1])for(let i=0;i<6;i++){
+          fill(c,'#d4b57d',517+side*(44+i),359-i,2,2);fill(c,'#d4b57d',517+side*(44+i),359+i,2,2);
+        }
+      }
       for(const side of ['left','right']){
         const gap=dockingGaps[landing.id]?.[side];
         if(!gap)continue;
@@ -299,7 +308,10 @@ function loftBells(){
       if(z>height-3)slice(z,x-3,-2,7,4,beltColors[0]);
     }
     for(let z=height+1;z<61;z++)slice(z,x-1,0,3,2,z%5===0?beltColors[2]:beltColors[0]);
-    slice(0,x-2,4,5,4,beltColors[0]);
+    slice(0,x-2,4,5,12,beltColors[2]);slice(0,x-4,13,9,6,beltColors[0]);
+    slice(0,x-3,13,6,4,beltColors[2]);slice(0,x-2,13,3,2,'#ecc67c');
+    slice(1,x-15,5,31,2,beltColors[3]);slice(1,x-13,5,10,1,'#fae299');
+    for(let z=4;z<height-4;z++)slice(z,x-Math.round(4+7*((1-z/height)**2)),5,3,1,beltColors[2]);
   }
   return layers;
 }

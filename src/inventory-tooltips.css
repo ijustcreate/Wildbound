@@ -1,6 +1,6 @@
 /* Item inspection floats beside the slot. The grid keeps its full height. */
 .hero-panel.inventory-workbench {--inspection-text:calc(13px * var(--ui-scale,1));}
-.hero-panel.inventory-workbench .paper-doll :is([data-slot="hand1"],[data-slot="hand2"]) .equipment-slot-label {font-size:calc(11px * var(--ui-scale,1));line-height:1.12;white-space:normal;}
+
 .hero-panel .inventory-details-toggle {position:absolute!important;right:4px;top:4px;z-index:42;min-height:28px!important;min-width:58px;height:auto!important;padding:3px 6px!important;font:var(--inspection-text,13px)/1.2 system-ui!important;border:1px solid #9bad7d!important;background:#304d3d!important;color:#fff3d0!important;border-radius:3px;}
 .hero-panel.inventory-workbench .inventory-progress-row>.inventory-details-toggle {position:static!important;z-index:auto;min-height:24px!important;flex:none;}
 .hero-panel.inventory-workbench .inventory-progress-row>.inventory-details-toggle:disabled {opacity:.55;}
@@ -51,3 +51,12 @@
   .hero-panel.inventory-redesign.inventory-workbench .equipment-window .paper-doll,
   .hero-panel.inventory-redesign.inventory-workbench .inventory-window .item-grid {gap:3px;padding:2px;}
 }
+#hero-overlays .hero-panel.inventory-workbench .inventory-progress-row button.inventory-details-toggle{opacity:1!important;color:#201307!important;background:#ffd998!important;text-shadow:none!important}
+#hero-overlays .hero-panel.inventory-workbench .inventory-actions button.drop-stack:not(:disabled){background:#8a271b!important;color:#fff3d5!important}
+#hero-overlays .hero-panel.inventory-workbench .inventory-actions button.drop-stack:not(:disabled) .inventory-action-label{color:#fff3d5!important}
+#hero-overlays .hero-panel.inventory-workbench .inventory-actions button:disabled{opacity:1!important;color:#47301d!important;background:#d2b58b!important}
+#hero-overlays .hero-panel.inventory-workbench .inventory-actions button:disabled span{color:#44311e!important;opacity:1!important;background:transparent!important}
+#hero-overlays .hero-panel.inventory-workbench .paper-doll .equipment-slot-label{font:600 clamp(8px,2.2cqw,10px)/1.12 system-ui!important}
+#hero-overlays .hero-panel.inventory-workbench .item-tooltip.tooltip-compact>p.placement-rule{-webkit-line-clamp:unset;overflow:visible}
+#hero-overlays .hero-panel.inventory-workbench>.inventory-help{position:static!important;min-height:1.35em;white-space:normal}
+#hero-overlays .hero-panel.inventory-workbench>.inventory-selection{position:static!important;margin:0}

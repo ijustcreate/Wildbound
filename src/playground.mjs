@@ -15,7 +15,9 @@ function clear(g,x,y,r=18){return x>55&&y>55&&x<1545&&y<1545&&!wet(g,x,y)&&!g.bl
 
 // Lazy, additive scene upgrade. Existing trees, house drafts and terrain stay intact.
 export function ensurePlayground(g){
- if(g.trainTest||g.interiorWorld||!['play','won'].includes(g.phase))return null;
+ // Lobby practice owns its toys and supports. Expedition steps would be
+ // invisible here and could catch a player stepping off the chess table.
+ if(g.trainTest||g.interiorWorld||g.generatedEnvironment==='lobby'||!['play','won'].includes(g.phase))return null;
  const env=g.generatedEnvironment||g.environment,key=`${g.seed}:${env}`;
  if(g.playground?.key===key)return g.playground;
  const s=g.playground={key,version:1,props:[],apples:[],frogs:[],coins:[],serial:0};

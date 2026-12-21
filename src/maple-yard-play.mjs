@@ -1,10 +1,13 @@
+import {yardBroken} from './maple-court.mjs';
+import {give} from './items.mjs';
 import {lots,onCourt} from './maple-court.mjs';
+import {onHomesteadProperty} from './wild-homestead-layout.mjs';
 
 // Equipment belongs to the current expedition, never to a saved character.
 const sessions=new WeakMap();
 function session(g){
  const key=g.trainTest?.finalGame??g;
- if(!sessions.has(key))sessions.set(key,{users:new Map(),parked:new Map(),used:new Map()});
+ if(!sessions.has(key))sessions.set(key,{users:new Map(),parked:new Map(key.homeRides?.map(f=>[f,f])),used:new Map()});
  return sessions.get(key);
 }
 export const activity=(g,p)=>session(g).users.get(p);
@@ -13,8 +16,31 @@ export function borrower(g,f){
 }
 export function parking(g){
  const {parked}=session(g);
- for(const [f,d] of parked)if(g.time>=d.until)parked.delete(f);
+ for(const [f,d] of parked)if(yardBroken(g,f))parked.delete(f);else if(g.time>=d.until){
+  if(onHomesteadProperty(g.trainTest?.design,d))delete d.until;
+  else parked.delete(f);
+ }
  return parked;
+}
+export function transferYardRides(g,inside){
+ const parked=parking(g),rides=[];
+ for(const [f,d] of parked)if(inside(d)){
+  const {x,y,faceX,faceY}=d;
+  rides.push({kind:f.kind,x,y,faceX,faceY});
+ }
+ g.trainTest.finalGame.homeRides=rides;
+ sessions.delete(g.trainTest.finalGame);
+}
+export function wildRideTarget(g,p){
+ const t=g.trainTest;
+ if(!t.finalGame?.homeRides?.length||t.design.activeRoom||p.ui||p.room||p.hp<=0||p.vehicleId||p.broomMount||p.trainRide||p.pirateRide||p.swimming||p.jumpHeight>0)return;
+ if(activity(g,p))return {label:'DISMOUNT'};
+ let best=32,target;
+ for(const [yard,d] of parking(g)){
+  const distance=dist(p,d.x,d.y);
+  if(distance<best){best=distance;target={yard,label:actions[yard.kind][1]};}
+ }
+ return target;
 }
 const actions={
  bike:['ride','RIDE BIKE'],repair:['ride','BORROW BIKE'],scooter:['scoot','RIDE SCOOTER'],
@@ -39,13 +65,13 @@ export function yardTarget(g,p,actors){
   let label='STOP';
   if(mobile(s))label='DISMOUNT';
   if(s.action==='rally')label=(s.dir===1&&s.phase>.6?'HIT! ':'SWING ')+s.you+'–'+s.them;
-  if(cooking(s))label=s.age<1.5?'COOKING…':s.action==='grill'&&!s.flipped?'FLIP BURGER':'EAT';
+  if(cooking(s))label=s.age<1.5?'COOKING…':s.action==='grill'&&!s.flipped?'FLIP BURGER':s.action==='grill'?'TAKE HAMBURGER':'EAT';
   return {yard:s.f,label};
  }
  const parked=parking(g);
  let best=32,target;
  for(const l of lots)for(const f of l.props){
-  if(!actions[f.kind]||borrower(g,f))continue;
+  if(yardBroken(g,f)||!actions[f.kind]||borrower(g,f))continue;
   const dock=parked.get(f);
   const child=f.kind==='bike'&&actors.find(a=>a.yardUse?.f===f);
   const x=dock?.x??(child?child.x:f.cx),y=dock?.y??(child?child.y:f.cy);
@@ -72,7 +98,7 @@ function snack(g,p,s,text){
  g.message(text+(heal>0?'  +'+heal+' HP':''));
 }
 export function beginYard(g,p,f,actors){
- if(borrower(g,f)||activity(g,p))return false;
+ if(yardBroken(g,f)||borrower(g,f)||activity(g,p))return false;
  const [action]=actions[f.kind];
  const s={action,f,age:0,spin:0};
  if(action==='rally'){
@@ -89,7 +115,7 @@ export function beginYard(g,p,f,actors){
   p.faceX=0;p.faceY=s.direction;
  }else if(mobile(s)){
   parking(g).delete(f);
-  g.message('Steer with movement. Interact to park. Returns home in 30 seconds.');
+  g.message('Steer with movement. Interact to park.'+(onCourt(g.trainTest)?' Park at your house to keep it. Elsewhere it returns in 30 seconds.':''));
  }else{
   const dx=f.cx-p.x,dy=f.cy-p.y,len=Math.hypot(dx,dy)||1;
   Object.assign(p,{faceX:dx/len,faceY:dy/len});
@@ -144,23 +170,33 @@ function rally(g,p,s,input,use,dt,blocked){
 export function tickYard(g,p,input,use,jump,dt,blocked){
  const s=activity(g,p);
  if(!s)return false;
- if(!onCourt(g.trainTest)||p.hp<=0||p.room||p.vehicleId||p.broomMount||p.stun>0||p.frozen>0){
+ if(yardBroken(g,s.f)){stop(g,p);return false;}
+ const retained=g.trainTest.finalGame?.homeRides?.includes(s.f);
+ if((!onCourt(g.trainTest)&&!retained)||p.hp<=0||p.room||p.vehicleId||p.broomMount||p.stun>0||p.frozen>0){
+  if(retained)parking(g).set(s.f,s.f);
   stop(g,p);return false;
  }
  s.age+=dt;
  const {f,action}=s;
  if(mobile(s)){
   if(use||jump){
-   parking(g).set(f,{x:p.x,y:p.y,until:g.time+30});
+   const pose={x:p.x,y:p.y,faceX:p.faceX,faceY:p.faceY};
+   parking(g).set(f,retained?Object.assign(f,pose):{...pose,until:g.time+30});
    stop(g,p);
-  }else drive(g,p,s,input,dt,blocked);
+  }else{
+   drive(g,p,s,input,dt,blocked);
+   if(retained)Object.assign(f,{x:p.x,y:p.y,faceX:p.faceX,faceY:p.faceY});
+  }
  }else if(jump){stop(g,p);}
  else if(action==='rally')rally(g,p,s,input,use,dt,blocked);
  else if(Math.hypot(input.x||0,input.y||0)>.2){stop(g,p);}
  else if(cooking(s)){
   if(use&&s.age>=1.5){
    if(action==='grill'&&!s.flipped){s.flipped=true;s.age=0;g.message('Flipped! Let the other side brown.');}
-   else{snack(g,p,s,action==='grill'?'Smoky backyard burger!':'Freshly baked bread!');stop(g,p);}
+   else if(action==='grill'){
+     if(!give(p.inventory,'maple_hamburger'))g.message('Make space in your backpack, then take the burger.');
+     else{g.message('Smoky backyard hamburger added to your backpack!');stop(g,p);g.persist?.();}
+    }else{snack(g,p,s,'Freshly baked bread!');stop(g,p);}
   }
  }else if(use)stop(g,p);
  else if(action==='hop'){
@@ -187,6 +223,7 @@ export function sharedGoal(g,goal){
  const job=goal?.yardUse;
  if(!job)return goal;
  const {f}=job,s=borrower(g,f);
+ if(yardBroken(g,f))return {...goal,yardUse:null};
  if(!s&&!parking(g).has(f))return goal;
  if(job.action==='rally'&&job.faceX===s.side){
   return {...goal,y:f.cy+(s.dir===-1?s.to*Math.min(1,s.phase):s.from*(1-Math.min(1,s.phase)))};

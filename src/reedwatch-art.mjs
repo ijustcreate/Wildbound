@@ -9,6 +9,8 @@ import {camp,lookout,mill} from './regions/reedwatch/reedwatch-buildings.mjs';
 import {drawProp} from './environment.mjs';
 import {drawWildSiteChest} from './wild-lands-art.mjs';
 import {reedwatchResidents} from './reedwatch.mjs';
+import {idleResidentTime} from './resident-presentation.mjs';
+import {underLoad} from './simulation-cadence.mjs';
 import {drawPlayer,playerMotion} from './player-motion.mjs';
 import {loadHumanoidArt} from './humanoid-hd.mjs';
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
@@ -147,16 +149,27 @@ export function reedwatchSubjects(g,bounds,animator){
  add({x:sx,y:sy},back,occluder(g,sx,back,79,110,c=>shrine(c,sx,sy)));
  add(REEDWATCH_ALTAR,REEDWATCH_ALTAR.y+REEDWATCH_ALTAR.h,c=>altar(c,q?.parting||0,g.time));
  for(const p of REEDWATCH_STONES)add(p,p.y,occluder(g,p.x,p.y,18,p.h,c=>drawReedwatchStone(c,p)),72);
- for(const p of REEDWATCH_TREES)add(p,p.y,occluder(g,p.x,p.y,p.size*.39,p.size,c=>drawProp(c,
+ for(const p of REEDWATCH_TREES){
+  // The 128px tree is rooted at row 122. Include moss sway and the
+  // ground ellipse, but don't paint a full tree-height below the roots.
+  const half=p.size*.55+5;
+  if(p.x+half<bounds.left||p.x-half>bounds.right||p.y+p.size*.1+4<bounds.top)continue;
+  add(p,p.y,occluder(g,p.x,p.y,p.size*.39,p.size,c=>drawProp(c,
   {...p,y:p.y-25,rootY:p.y,variant:0,realm:'swamp',procedural:true},g.time,
   {environment:'swamp',generatedEnvironment:'swamp',phase:'play',scenery:[]})),p.size+20);
+ }
  add(REEDWATCH_GATE,REEDWATCH_GATE.y+REEDWATCH_GATE.h,c=>gate(c,q?.complete));
  for(const [i,p] of lamps.entries())add(p,p.y,c=>post(c,p.x,p.y,illuminated(q,i),i>0,g.time));
  for(const a of reedwatchResidents(t)){
   if(a.id==='ventress'&&q?.sparring)continue;
   add(a,a.y,c=>{
    const speaker=g.players.find(p=>p.ui?.reedwatch===a.id);
-   drawReedwatchActor(c,a,g.time,speaker?{faceX:speaker.x-a.x,faceY:speaker.y-a.y}:a,animator);
+   // These are stationary residents, not fighters. Stagger their cached idle
+   // portraits under pressure so all nine rigs do not rebuild on one frame.
+   const nearby=g.players.some(p=>p.hp>0&&Math.hypot(p.x-a.x,p.y-a.y)<56);
+   const reduce=!speaker&&!nearby&&!a.moving&&!a.speechMouth&&!g.liveEditView&&underLoad(g);
+   const poseTime=idleResidentTime(g.time,a.id,reduce);
+   drawReedwatchActor(c,a,poseTime,speaker?{faceX:speaker.x-a.x,faceY:speaker.y-a.y}:a,animator);
   },64);
  }
  return out;

@@ -174,7 +174,7 @@ export const HOGWARTS_CAMPUS_WALKS=Object.freeze([
  {width:35,points:[[350,457],[317,457],[294,461],[251,492]]},
  {width:35,points:[[969,109],[967,452],[938,478],[892,484]]},
  {width:33,points:[[686,95],[686,114],[825,114],[969,109]]},
- {width:34,points:[[609,954],[670,955],[710,993],[715,1104]]},
+ {width:34,points:[[520,957],[609,954],[670,955],[710,993],[715,1104]]},
 ].map(path=>({...path,points:path.points.map(([x,y])=>hogwartsCampusPoint(x,y))})));
 
 export function hogwartsCampusWalkAt(x,y,pad=0){

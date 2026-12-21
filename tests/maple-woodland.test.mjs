@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {X,Y,courtBlocked,creekDistance,unit,trees} from '../src/maple-court.mjs';
+import {X,Y,courtBlocked,creekDistance,creekSurface,unit,trees} from '../src/maple-court.mjs';
 import {bells,woodland} from '../src/maple-woodland.mjs';
-import {fishAt} from '../src/maple-wildlife.mjs';
+import {fishAt,MAPLE_FISH_COUNT} from '../src/maple-wildlife.mjs';
 import {islandTarget,useIsland} from '../src/maple-bellwood.mjs';
 
 test('Fish stay in the deep channel and travel beneath the bridge',()=>{
@@ -14,6 +14,20 @@ test('Fish stay in the deep channel and travel beneath the bridge',()=>{
   if(Math.abs(y-Y(297))<20&&Math.abs(x-X(156))<50)crossings++;
  }
  assert.ok(crossings>0);
+});
+test('Every fish starts and swims entirely inside real water, without clipping or end teleports',()=>{
+ for(let i=0;i<MAPLE_FISH_COUNT;i++){
+  let previous=fishAt(i,0);
+  for(let t=0;t<=900;t+=.25){
+   const p=fishAt(i,t);
+   for(const dx of [-16,0,19])for(const dy of [-16,0,21]){
+    assert.notEqual(creekSurface(p.x+dx,p.y+dy),'grass',`fish ${i} at ${t}`);
+    assert.ok(p.x+dx<X(320)&&p.y+dy<Y(400),'inside rendered creek extent');
+   }
+   assert.ok(Math.hypot(p.x-previous.x,p.y-previous.y)<32,'continuous swimming through bends and endpoints');
+   previous=p;
+  }
+ }
 });
 test('The bridge leads to all chimes and the cache on foot',()=>{
  const queue=[[156,297]],seen=new Set();

@@ -161,8 +161,10 @@ function nearestCase(p,room,stage,time){
  return targets.map(target=>({...target,distance:distance(p,target)})).sort((a,b)=>a.distance-b.distance).find(target=>target.distance<=42);
 }
 
+const byShed=(g,p)=>floor(g)==='scooby-case-2'&&Math.abs(p.x-26136)<24&&p.y>=11060&&p.y<11093;
 export function scoobyTunnelPrompt(g,p){
  if(p.ui||p.hp<=0)return '';
+ if(byShed(g,p))return 'SEARCH SHED';
  if(floor(g)===hub.room){
   const station=stationNear(p);
   if(station)return stationPrompt(p,station);
@@ -228,6 +230,7 @@ function addClue(g,p,room,stage,id){
 
 export function interactScoobyTunnel(g,p){
  if(p.ui||p.hp<=0||p.jumpHeight>3||p.broomMount||p.vehicleId)return false;
+ if(byShed(g,p)){say(g,p,'Behind the door you find diving fins, a spare air tank and an empty hook for a brass valve. Look along the water’s edge.');return true;}
  if(floor(g)===hub.room){
   const station=stationNear(p);
   if(station)return useStation(g,p,station,say);

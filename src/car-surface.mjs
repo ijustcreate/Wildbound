@@ -1,7 +1,7 @@
 import {carProject,carForeshortening} from './car-projection.mjs';
 // Inverse of carProject, measured on the ground below the hood.
 const hood=24;
-function local(v,x,y){
+export function local(v,x,y){
  const c=Math.cos(v.heading||0),s=Math.sin(v.heading||0);
  const dx=x-v.x,dy=(y-v.y)/carForeshortening(v,s);
  const side=dx*c+dy*s,along=dy*c-dx*s;
@@ -12,7 +12,7 @@ export const hasDeck=v=>pickup(v)||v.kind==='rv';
 export const deckHeight=v=>pickup(v)?26:24;
 const onDeck=(v,q)=>hasDeck(v)&&!v.submerging&&!v.sink&&gap(q)<=0&&q.along>=(pickup(v)?4:-16);
 export function ridingDeck(v,p){
- return !p.vehicleId&&!p.room&&!p.trainRide&&p.groundHeight===deckHeight(v)&&onDeck(v,local(v,p.x,p.y));
+ return (pickup(v)||p.rvCabin===v.id)&&!p.vehicleId&&!p.room&&!p.trainRide&&p.groundHeight===deckHeight(v)&&(p.rvRest==='bed'||onDeck(v,local(v,p.x,p.y)));
 }
 export const RV_ROOF=94;
 const overRoof=(v,q)=>v.kind==='rv'&&!v.submerging&&!v.sink&&Math.abs(q.side)<=41&&q.along>=-62&&q.along<=99;
@@ -61,10 +61,10 @@ export function tickRvClimb(g,p,dt){
  return true;
 }
 export function rearEntry(v,p){
- if(!hasDeck(v)||p.rvClimb||onRvRoof(v,p))return;
+ if(!pickup(v)||p.rvClimb)return;
  const riding=ridingDeck(v,p),point=carProject(v,0,v.h*.5);
  if(!riding&&Math.hypot(p.x-point.x,p.y-point.y)>52)return;
- return {vehicle:v,point,distance:-2,rear:true,riding,seat:{label:riding?'Step out':pickup(v)?'Ride in bed':'Enter RV lounge'}};
+ return {vehicle:v,point,distance:-2,rear:true,riding,seat:{label:riding?'Step out':'Ride in bed'}};
 }
 export function carryDeck(g,v,old){
  if(!hasDeck(v))return;
@@ -81,7 +81,7 @@ export function carSupport(g,p){
   if(Math.abs(p.x-v.x)>v.h||Math.abs(p.y-v.y)>v.h)continue;
   const q=local(v,p.x,p.y);
   if(overRoof(v,q)&&(p.groundHeight===RV_ROOF||p.jumpHeight>=RV_ROOF))return RV_ROOF;
-  if(onDeck(v,q)&&!(v.kind==='rv'&&p.jumpHeight>0&&p.jumpLaunchHeight>=RV_ROOF))return deckHeight(v);
+  if(onDeck(v,q)&&(pickup(v)||p.rvCabin===v.id))return deckHeight(v);
   if(gap(q)<=0&&overHood(v,q))return hood;
  }
  return 0;
@@ -93,7 +93,7 @@ export function carBlocks(v,x,y,r,height,from){
  if(v.kind==='rv'&&from&&onRvRoof(v,from))return !overRoof(v,q);
  if(v.kind==='rv'&&height>=RV_ROOF)return false;
  if(v.kind==='rv'&&from&&ridingDeck(v,from))return !onDeck(v,q)||Math.abs(q.side)>22||q.along>92||q.along<7;
- if(height>=deckHeight(v)&&onDeck(v,q))return false;
+ if(pickup(v)&&height>=deckHeight(v)&&onDeck(v,q))return false;
  if(pickup(v)&&height>=deckHeight(v)&&q.along>=4)return false;
  if(gap(q)>=r||height>=hood&&overHood(v,q))return false;
  if(from&&!from.vehicleId){

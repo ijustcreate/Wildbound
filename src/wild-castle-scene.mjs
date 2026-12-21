@@ -1,3 +1,5 @@
+import {drawKnownHearthRunes} from './floo-travel.mjs';
+import {ALLEY_SHOP_HEARTH as RUNE_SHOP} from './diagon-alley.mjs';
 import {drawVigilGround,drawVigilHealth,drawWardenCrown} from './vigil-fight-art.mjs';
 import {drawInteractionPrompts} from './interaction-prompts.mjs';
 import {renderedEnemyActors} from './editor-render-visibility.mjs';
@@ -135,6 +137,7 @@ export function drawCastleScene(renderer,g,w,h,story,party,promptFor,followingHe
   }
  }
  renderer.drawCombatProjectiles(g,w,h);
+ drawKnownHearthRunes(ctx,g,RUNE_SHOP,renderer.cameraOwnerIds);
  renderer.drawCombatEffects(g);
  ctx.restore();
  drawTwilightWorld(renderer,g,w,h);

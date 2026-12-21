@@ -18,7 +18,7 @@ test('mesh bounds contain all transformed pixels and leave editor hooks in charg
  assert.equal(c.__pixelGrid(),null);
 });
 
-test('V2 defaults to two pixels and accepts only Display options',()=>{
+test('item icon outlines default to two pixels and accept only Display options',()=>{
  assert.equal(outlineWidth(),2);
  for(const width of [0,1,1.5,2])assert.equal(setOutlineWidth(width),width);
  for(const invalid of [-1,NaN,3])assert.equal(setOutlineWidth(invalid),2);

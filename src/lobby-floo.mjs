@@ -1,3 +1,5 @@
+import {WHALE_HEARTH,enterWhale} from './whale.mjs';
+import {knowsFloo} from './floo-knowledge.mjs';
 import { ALLEY_SHOP_HEARTH, completeHearthTravel } from './diagon-alley.mjs';
 import { flooHearthName, flooHearths, flooNeedsWand, hasFlooPowder } from './floo-travel.mjs';
 import { take } from './items.mjs';
@@ -8,7 +10,7 @@ import { planWildGroundArrivals } from './wrong-turn-travel.mjs';
 export const hasLobbyFlooPowder = player => !!player && hasFlooPowder(player);
 
 export function lobbyFlooDestinations(player, party = player ? [player] : []) {
-  return flooHearths(null, ALLEY_SHOP_HEARTH).map(hearth => {
+  return flooHearths(null, ALLEY_SHOP_HEARTH).filter(h=>knowsFloo(player,h.id)).map(hearth => {
     const blocked = party.find(traveler => flooNeedsWand(hearth, traveler));
     return { id: hearth.id, label: flooHearthName(hearth), disabled: !!blocked,
       detail: blocked ? `${blocked === player ? 'You' : blocked.name} must carry a wand to visit the inn.` : '' };
@@ -25,7 +27,7 @@ export function enterWildLandsByFloo(game, player, destinationId, party = game.p
 
   const design = wildLandsDesign();
   const hearth = flooHearths(design, ALLEY_SHOP_HEARTH).find(hearth => hearth.id === destinationId);
-  if (!hearth) return { ok: false, message: 'That fireplace is no longer linked to the Floo network.' };
+  if (!hearth || !knowsFloo(player,hearth.id)) return { ok: false, message: 'That fireplace is no longer linked to the Floo network.' };
   if (party.some(traveler => flooNeedsWand(hearth, traveler))) {
     return { ok: false, message: 'Every explorer needs a wand to visit the inn.' };
   }
@@ -34,12 +36,13 @@ export function enterWildLandsByFloo(game, player, destinationId, party = game.p
   const train = createTrainRuntime({ ...design });
   ensureNorthernRailStops(train);
   const preview = Object.assign(Object.create(game), { trainTest: train, house: null, enemies: [] });
-  const arrivals = planWildGroundArrivals(preview, hearth.room, hearth.landing || { x: hearth.x, y: hearth.y + 19 }, travelers, 72);
+  const arrivals = hearth.id===WHALE_HEARTH.id?[{x:440,y:275}]:planWildGroundArrivals(preview, hearth.room, hearth.landing || { x: hearth.x, y: hearth.y + 19 }, travelers, 72);
   if (!arrivals) return { ok: false, message: 'There is no clear landing by that fireplace.' };
 
   const result = enterWildLands(game, { persistent: true, homeStart: true, design });
   if (!result.ok) return result;
-  completeHearthTravel(game, hearth, player, travelers, arrivals, { persist: false });
+  if(hearth.id===WHALE_HEARTH.id){for(const [index,p] of travelers.entries())enterWhale(game,p,{visit:true,index});}
+  else completeHearthTravel(game, hearth, player, travelers, arrivals, { persist: false });
   take(player.inventory, 'floo_powder', 1);
   game.trainTest.flooGlow = { id: hearth.id, until: game.trainTest.time + .85 };
   return result;

@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-async function walk(split, nearby, count,train,cemeteryPair,regional,probe,home,horde,profile,hidden,trail,ordinary,propLimit) {
+async function walk(split, nearby, count,train,cemeteryPair,regional,probe,home,horde,profile,hidden,trail,ordinary,propLimit,graphicsProbe,progressed,holdOceanRoute,hogwarts,travel) {
   await window.wildboundBoot.ready;
   const { Renderer } = await import('./src/render.mjs');
   const { enterWildLands } = await import('./src/wild-lands.mjs');
@@ -33,12 +33,25 @@ async function walk(split, nearby, count,train,cemeteryPair,regional,probe,home,
     if(horde.roster)game.houseWorldsEnabled=false;
     game.environment='forest';game.mapMode='classic';game.start();game.openingBoard=false;game.scenery=[];game.obstacles=[];game.weather=null;
   }
-  const result = arena?{ok:true}:enterWildLands(game,home||horde?.house?{persistent:true,homeStart:true}:undefined);
+  const result = arena?{ok:true}:enterWildLands(game,home||horde?.house?{persistent:true,homeStart:true}:hogwarts?{persistent:true}:undefined);
   if (!result.ok) throw Error(result.message);
+  if(travel)game.trainTest.profileTravel=true;
   const p = game.players[0];
+  const profileFixture=progressed?game.players.map((await import('./scripts/progressed-benchmark.mjs')).equipProgressedBenchmark):null;
   const runner=trail?(await import('./scripts/wilds-run.mjs')).wildsRun(game,p,{ordinary}):null;
   const route=home?(await import('./scripts/home-combat.mjs')).homeCombat(game):null;
   if(arena)Object.assign(p,{x:800,y:1100,ui:null});
+  else if(hogwarts){
+    const {stopRailwayStream}=await import('./src/railway-stream.mjs');
+    const {switchWildLandsLayer}=await import('./src/wild-lands-world.mjs');
+    const {hogwartsMap,hogwartsWorldPoint}=await import('./src/hogwarts-layout.mjs');
+    const room='hogwarts-floor-1',t=game.trainTest;
+    stopRailwayStream(t);t.preparing=false;
+    switchWildLandsLayer(game,room);
+    Object.assign(p,hogwartsWorldPoint(hogwartsMap(room).ports.find(port=>port.id==='grounds').arrival),
+      {ui:null,swimming:false,invuln:999});
+    t.previous.clear();t.noticeUntil=0;
+  }
   else if(!home&&!horde?.house){
     delete p.trainRide;
     Object.assign(p, { x: 5126, y: trail?5020:5639, ui: null, swimming: false });
@@ -50,6 +63,9 @@ async function walk(split, nearby, count,train,cemeteryPair,regional,probe,home,
     Object.assign(other, {x:cemeteryPair?5196:13569,y:cemeteryPair?5639:2523,ui:null,swimming:false});
     if(split||regional){
       const {TWILIGHT_EDGE:edge}=await import('./src/wildbound-twilight-edge.mjs');
+      // Optional fixed-location comparison. A whale normally moves swimmers
+      // to another room after 18 seconds, ending the dual-camera workload.
+      if(holdOceanRoute)for(const actor of [p,other])actor.whaleCooldown=Number.MAX_SAFE_INTEGER;
       let diameter=0;
       for(const [x,y] of regional?[[p.x,p.y]]:edge)for(const [u,v] of edge){
         const distance=Math.hypot(u-x,v-y);
@@ -61,7 +77,27 @@ async function walk(split, nearby, count,train,cemeteryPair,regional,probe,home,
       }
     }
   }
-  let ride;
+  const mounted=travel==='car'||travel==='broom';
+  if(mounted){
+    Object.assign(p,{y:5020,faceX:0,faceY:1,jumpHeight:0,invuln:999});
+    if(travel==='car'){
+      const {tickHovercarPlayer}=await import('./src/museum-hovercar.mjs');
+      // Stage a deployed car. The terrain collision map is still loading here.
+      p.inventory[1]={type:'magic_essence',qty:10};
+      game.relicHovercars=[{id:'benchmark-car',hover:true,scene:'wilds:surface',
+        x:p.x,y:p.y,energyOwner:p.id,carryItem:'futuristic_briefcase',fuelTime:30,
+        w:60,h:84,heading:Math.PI,speed:0,engineOn:true,maxSpeed:235,
+        acceleration:146,coastDrag:1.9,seats:{}}];
+      tickHovercarPlayer(game,p,{},true,0);
+      if(!p.vehicleId)throw Error('Failed to board car');
+    }else{
+      const {useBroom}=await import('./src/broom-mount.mjs');
+      p.inventory[0]={type:'flying_broom',qty:1};
+      useBroom(game,p,0);
+      if(!p.broomMount)throw Error('Failed to mount broom');
+    }
+  }
+  let ride,travelFrame;
   if(train){
     const {trainCars,trainWorld}=await import('./src/train-track.mjs');
     const {trainInteriorBlocked}=await import('./src/train-test.mjs');
@@ -91,6 +127,16 @@ async function walk(split, nearby, count,train,cemeteryPair,regional,probe,home,
   }
   game.sky = { elapsed: 100 };
   const r = ctx.renderer = new Renderer(document.getElementById('game-canvas'), ctx.assets);
+  // Diagnostic-only graphics A/B, never reads or writes the personal profile.
+  const cadence=await import('./src/simulation-cadence.mjs');
+  if(graphicsProbe==='adaptive')cadence.setAdaptiveEffects(true);
+  if(graphicsProbe.includes('1x'))r.pixelScale=1;
+  if(graphicsProbe.includes('outline'))(await import('./src/item-outline.mjs')).setOutlineWidth(0);
+  if(graphicsProbe.includes('simple'))r.setDynamicShadows(false);
+  if(graphicsProbe.includes('grass')){
+    const {GrassFieldRenderer}=await import('./src/grass-field.mjs');
+    GrassFieldRenderer.prototype.draw=function(){this.active=false;this.instances=0;return false;};
+  }
   if(hidden){
     // Fractional Windows display scaling can round offscreen content up by
     // a CSS pixel. Fix only this diagnostic's layout, then check real pixels.
@@ -122,6 +168,7 @@ async function walk(split, nearby, count,train,cemeteryPair,regional,probe,home,
     return {heap:performance.memory?.usedJSHeapSize,crowd:crowd?.stats(),ready:s?.ready.size,queue:s?.queue.size,
       readyBytes:s?.readyBytes,localTerrain:t?.streamDisabled===true,streamJob:s?.active,streamErrors:s?.errors?.slice(),nativePixels:t?.nativePropPixels,scenery:game.scenery?.length,
       enemies:game.enemies.length,baseGrass:s?.baseGrass.size,regions:s?.sceneryByCell?.size,
+      rooms:game.players.map(actor=>actor.room||null),whaleAge:game.players.map(actor=>actor.whaleHunt?.age??null),
       records:t?.wildNativeWorlds?.size,forest:t?.forestChunks?.size,targets:r.minimapTravelTargets?.length,
       effects:game.effects?.length,shots:game.projectiles?.length,drops:game.drops?.length,
       explored:t?.finalGame?Object.keys(t.finalGame.cells).length:0};
@@ -188,7 +235,7 @@ async function walk(split, nearby, count,train,cemeteryPair,regional,probe,home,
       try{crowd=lab.spawnHorde(game,horde,r);}catch(error){problem=error;}
     }
     crowd?.step(steps);
-    const y = train||horde?.roster?0:(steps-1)%120 < 60 ? 1 : -1;
+    const y = mounted?(warm<warmTarget?0:travel==='car'?-1:1):train||horde?.roster?0:hogwarts?((steps-1)%72<36?-1:1):(steps-1)%120 < 60 ? 1 : -1;
     const before=performance.now();
     const moving=home&&warm>=warmTarget&&!finished;
     const recordsBefore=game.trainTest?.wildNativeWorlds?.size??0;
@@ -203,6 +250,7 @@ async function walk(split, nearby, count,train,cemeteryPair,regional,probe,home,
       ride.aboard&&=game.players.every((a,i)=>a.trainRide?.car===ride.seats[i].car);
       ride.travel=game.trainTest.distance-ride.start;
     }
+    if(mounted&&!(travel==='car'?p.vehicleId:p.broomMount))problem='Lost mount';
     if(other){
       minOther=Math.min(minOther,other.y);maxOther=Math.max(maxOther,other.y);
       const distance=Math.hypot(p.x-other.x,p.y-other.y);
@@ -219,6 +267,7 @@ async function walk(split, nearby, count,train,cemeteryPair,regional,probe,home,
     map.ms=map.calls=0;
     const start=performance.now(),value = draw(...args),end=performance.now();
     const coverage = game.trainTest?.streamCoverage;
+    if(hogwarts&&game.trainTest?.design.activeRoom!=='hogwarts-floor-1')problem='Player left Hogwarts';
     if (warm < warmTarget) {
       startup.draws++;
       startup.worstDraw=Math.max(startup.worstDraw,end-start);
@@ -228,7 +277,7 @@ async function walk(split, nearby, count,train,cemeteryPair,regional,probe,home,
       if(ordinary&&stream?.failed)throw Error("Terrain failed "+JSON.stringify(stream.errors));
       const groundLoaded=stream?.baseGrass.size||game.trainTest?.streamDisabled;
       if(ordinary&&!groundLoaded&&performance.now()-watchdog>75000)throw Error("Ground not ready "+JSON.stringify(memory()));
-      if (steps && (ordinary ? groundLoaded&&(game.trainTest?.streamDisabled||coverage?.groundReady) : arena||lab&&!game.trainTest?.preparing&&(crowd||coverage?.groundReady)||coverage?.groundReady && (trail||!coverage.propPending))) warm++;
+      if (steps && (hogwarts|| (ordinary ? groundLoaded&&(game.trainTest?.streamDisabled||coverage?.groundReady) : arena||lab&&!game.trainTest?.preparing&&(crowd||coverage?.groundReady)||coverage?.groundReady && (trail||!coverage.propPending)))) warm++;
     } else if (!finished) {
       initial??=memory();
       timestamps.push(end);
@@ -237,7 +286,15 @@ async function walk(split, nearby, count,train,cemeteryPair,regional,probe,home,
       for(const view of cameras)for(const [k,v] of Object.entries((view===r?game.trainTest?.drawCosts:view.drawCosts)||{}))
         costs[k]=(costs[k]||0)+v;
       const hits=cameras.reduce((n,v)=>n+(v.animator?.poseHits||0),0);
-      samples.push({gameTime:game.time,start,end,sim,ticks,draw:end-start,views:cameras.length,hits,...costs,
+      if(travel){
+        const stream=game.trainTest.terrainStream;
+        for(const job of stream?.queue.values()||[]){
+          const name='queued_'+job.kind;
+          costs[name]=(costs[name]||0)+1;
+          if(job.args.prefetch)costs.forecastJobs=(costs.forecastJobs||0)+1;
+        }
+      }
+      samples.push({...(travel?{playerY:p.y}:{}),gameTime:game.time,adaptive:cadence.reduceEffects(game),start,end,sim,ticks,draw:end-start,views:cameras.length,hits,...costs,
         mapMs:map.ms,mapCalls:map.calls,memory:memory(),routeTicks,railTravel:ride?.travel,
         largestBurst,streamStop:game.trainTest?.streamStop});
       if(callback){
@@ -251,6 +308,9 @@ async function walk(split, nearby, count,train,cemeteryPair,regional,probe,home,
       // Include sustained play at peak count, not only the spawn frame.
       if(horde?.mode==='waves'&&crowd?.done())finalWaveStart??=steps;
       finished=propLimit?ride.travel>=4000:runner?runner.stats.elapsed>=10:home?routeTicks>=810:timestamps.length>count&&(horde?.mode!=='waves'||steps-finalWaveStart>=300);
+      // An offscreen compositor capture can include only part of a split
+      // screen. Read the finished canvas after the last timed draw instead.
+      if(finished&&travel)travelFrame=r.canvas.toDataURL('image/png');
       if (!document.hasFocus() || document.hidden) unfocused++;
     }
     sim=ticks=0;largestBurst=undefined;
@@ -268,7 +328,7 @@ async function walk(split, nearby, count,train,cemeteryPair,regional,probe,home,
     // Stop an unattended foreground run early instead of timing a hidden
     // window. Never force focus back while someone is using another app.
     const world=game.trainTest;
-    if(warm<warmTarget&&!trail&&!horde&&world?.streamDisabled&&world.streamStop&&
+    if(warm<warmTarget&&!hogwarts&&!trail&&!horde&&world?.streamDisabled&&world.streamStop&&
        !world.terrainStream&&!world.streamCoverage?.groundReady){
       throw Error('Terrain stream stopped during warmup at '+warm+'/'+warmTarget+
         ' after '+startup.draws+' draws '+JSON.stringify(world.streamStop));
@@ -296,6 +356,7 @@ async function walk(split, nearby, count,train,cemeteryPair,regional,probe,home,
     }
     const errors=window.wildboundWorldsTest.inspect().errors;
     if(problem)throw problem;
+    if(ctx.paused)throw Error('Benchmark paused at '+steps+' steps. Discarding incomplete movement sample.');
     if(unfocused&&!trail&&!profile&&!horde&&!hidden)throw Error('Gameplay lost focus after '+timestamps.length+' draws. Retry this scenario.');
     if(errors.length)throw Error(JSON.stringify(errors));
   }
@@ -306,7 +367,7 @@ async function walk(split, nearby, count,train,cemeteryPair,regional,probe,home,
   const measured=samples.slice(1);
 
   return {
-    maxRecordsPerTick:Math.max(0,...measured.map(s=>s.largestBurst?.added??0)),
+    travelFrame,maxRecordsPerTick:Math.max(0,...measured.map(s=>s.largestBurst?.added??0)),
     propStats:r.propStats,propLimit,ordinary,trail:runner?.stats,
     simulationRate:(samples.at(-1).gameTime-samples[0].gameTime)*1000/(timestamps.at(-1)-timestamps[0]),
     peakTicks:Math.max(...measured.map(s=>s.ticks)),
@@ -316,7 +377,7 @@ async function walk(split, nearby, count,train,cemeteryPair,regional,probe,home,
     median: (intervals[Math.floor((count-1)/2)]+intervals[Math.floor(count/2)])/2, p95: intervals[Math.ceil(count*.95)-1], worst: intervals.at(-1),
     overBudget:intervals.filter(v=>v>1000/60).length,
     minDistance,maxDistance,otherTravel:maxOther-minOther,positions:game.players.map(({x,y})=>[x,y]),
-    scenario:{split,nearby,train,cemeteryPair,regional,home},startup,actors,outlineCopies,route:route?.report,
+    scenario:{split,nearby,train,cemeteryPair,regional,home,progressed,holdOceanRoute,hogwarts},profileFixture,startup,actors,outlineCopies,route:route?.report,
     minViews:Math.min(...samples.map(v=>v.views)),initial,final:memory(),samples,
     over50: intervals.filter(v => v > 50).length, over100: intervals.filter(v => v > 100).length,
     coverage: game.trainTest?.streamCoverage, timestamps,
@@ -395,13 +456,21 @@ module.exports = async ({ window, testOutput, app }) => {
   const profile=process.argv.includes('--cpu-profile'),count=probe?48:process.argv.includes('--quick')?120:360;
   const train=process.argv.includes('--train'),cemeteryPair=process.argv.includes('--cemetery-pair'),regional=process.argv.includes('--regional');
   const arg=name=>process.argv.find(v=>v.startsWith('--'+name+'='))?.split('=')[1];
+  const travel=arg('travel-profile')||'';
+  if(travel&&(!(train?['train']:['walk','car','broom']).includes(travel)||split||nearby||cemeteryPair||home||arg('horde')||arg('roster')||process.argv.some(x=>['--hogwarts','--ordinary','--wilds-run'].includes(x))))throw Error('Use --train --travel-profile=train or solo --travel-profile=walk|car|broom');
+  const graphicsProbe=arg('fps-graphics')||'';
+  if(graphicsProbe&&!/^(?:adaptive|1x|simple|grass|1x-simple|1x-simple-grass|1x-simple-grass-outline)$/.test(graphicsProbe))throw Error('Invalid graphics probe');
   const ordinary=process.argv.includes('--ordinary');
+  const progressed=process.argv.includes('--progressed');
+  const holdOceanRoute=(split||regional)&&process.argv.includes('--hold-ocean-route');
   const trail=ordinary||process.argv.includes('--wilds-run');
   const roster=arg('roster');
   const propLimit=Number(arg('train-props')||0);
   if(propLimit&&(!hidden||!train||![1,6].includes(propLimit)))throw Error('Use --train-props=1 or 6 only with --train --diagnostic-hidden');
   const horde=arg('horde')||roster?{roster,wide:process.argv.includes('--wide'),house:!roster&&!process.argv.includes('--arena')&&!nearby&&!train&&!split&&!cemeteryPair,count:Math.min(500,Math.max(0,Number(arg('horde')??100)||0)),mode:['mixed','burst','attack','waves'].includes(arg('mode'))?arg('mode'):'hunt'}:null;
-  const file = path.join(testOutput, arg('play-siege')?'siege-check.json':'gameplay-fps'+(horde?(horde.house?'-house-':'-horde-')+horde.count+'-'+horde.mode+(roster?'-custom':'')+(horde.wide?'-wide':''):'')+(ordinary?'-ordinary':trail?'-wilds-run':home?'-home-combat':train?'-train':cemeteryPair?'-cemetery-pair':split?'-far':nearby?'-near':'')+(regional?'-regional':'')+(profile?'-profile':'')+(probe?'-actors':'')+'.json');
+  const hogwarts=process.argv.includes('--hogwarts');
+  if(hogwarts&&(split||nearby||home||horde||train||cemeteryPair||regional||trail))throw Error('Hogwarts requires a solo indoor walk');
+  const file = path.join(testOutput, arg('play-siege')?'siege-check.json':'gameplay-fps'+(horde?(horde.house?'-house-':'-horde-')+horde.count+'-'+horde.mode+(roster?'-custom':'')+(horde.wide?'-wide':''):'')+(hogwarts?'-hogwarts':ordinary?'-ordinary':trail?'-wilds-run':home?'-home-combat':train?'-train':cemeteryPair?'-cemetery-pair':split?'-far':nearby?'-near':'')+(regional?'-regional':'')+(profile?'-profile':'')+(probe?'-actors':'')+(graphicsProbe?'-'+graphicsProbe:'')+(progressed?'-progressed':'')+(holdOceanRoute?'-held':'')+(travel?'-travel-'+travel:'')+'.json');
   if(roster&&process.argv.includes('--legacy-clock'))horde.legacyClock=true;
   let lastProgress;
   const prefix='wildbound-benchmark-progress ';
@@ -417,12 +486,15 @@ module.exports = async ({ window, testOutput, app }) => {
   window.webContents.once('render-process-gone',(_event,details)=>fail('Gameplay renderer exited: '+details.reason));
   const timeout = setTimeout(() => fail('Gameplay timed out'), probe?(hidden?150000:90000):300000);
   try {
+    await window.webContents.executeJavaScript('globalThis.__wildboundOutlineStats={}');
+    if(process.argv.includes('--pose-probe'))await window.webContents.executeJavaScript('globalThis.__wildboundPoseProbe={}');
     // Offscreen windows do not have the Windows title bar or frame.
     if(hidden)window.setContentSize(1762,938);
     else window.setSize(1775, 975);
     if(!hidden){
       if(window.isMinimized())window.restore();
       window.show();
+      if(process.argv.includes('--fps-pin'))window.setAlwaysOnTop(true);
       window.focus();
       window.webContents.focus();
     }else if(window.isVisible()||arg('play-siege')||process.argv.includes('--bake-siege')){
@@ -460,8 +532,15 @@ module.exports = async ({ window, testOutput, app }) => {
     }
     const origin=await window.webContents.executeJavaScript('performance.now()');
     if(roster&&(horde.mode==='waves'||train||split||nearby||cemeteryPair||home))throw Error('Custom roster requires a single arena');
-    const report = await window.webContents.executeJavaScript('('+walk.toString()+')('+[split,nearby,horde&&arg('frames')?Math.max(10,Number(arg('frames'))||60):count,train,cemeteryPair,regional,probe,home,JSON.stringify(horde),profile,hidden,trail,ordinary,propLimit].join(',')+')');
-    if(horde||trail)fs.writeFileSync(file+'.png',(await window.webContents.capturePage()).toPNG());
+    const report = await window.webContents.executeJavaScript('('+walk.toString()+')('+[split,nearby,horde&&arg('frames')?Math.max(10,Number(arg('frames'))||60):count,train,cemeteryPair,regional,probe,home,JSON.stringify(horde),profile,hidden,trail,ordinary,propLimit,JSON.stringify(graphicsProbe),progressed,holdOceanRoute,hogwarts,JSON.stringify(travel)].join(',')+')');
+    if(travel){
+      report.travelMode=travel;
+      const axis=train?'railTravel':'playerY';
+      report.measuredDistance=Math.abs(report.samples.at(-1)[axis]-report.samples[0][axis]);
+      fs.writeFileSync(file+'.png',Buffer.from(report.travelFrame.split(',')[1],'base64'));
+      delete report.travelFrame;
+    }
+    if(horde||trail||hogwarts)fs.writeFileSync(file+'.png',(await window.webContents.capturePage()).toPNG());
     report.origin=origin;
     if(horde){
       report.roster=roster;
@@ -474,16 +553,21 @@ module.exports = async ({ window, testOutput, app }) => {
       fs.writeFileSync(file+'.cpuprofile',JSON.stringify(data.profile));
     }
     report.version = app.getVersion();
+    report.outlineBackend='direct';
+    report.outlineCounters=await window.webContents.executeJavaScript('globalThis.__wildboundOutlineStats');
+    if(process.argv.includes('--pose-probe'))report.poseMisses=await window.webContents.executeJavaScript('globalThis.__wildboundPoseProbe');
+    report.graphicsBackend = app.getGPUFeatureStatus();
+    report.graphicsDevice = await app.getGPUInfo('basic');
     if(hidden){
       report.diagnosticHidden=true;
       report.offscreen=window.webContents.isOffscreen();
     }
     report.muted = window.webContents.isAudioMuted();
     fs.writeFileSync(file, JSON.stringify(report,null,2));
-    const validWindow=hidden?report.offscreen&&!window.isVisible()&&!window.isFocused()&&report.canvas.join('x')==='1762x938':!report.unfocused;
+    const validWindow=hidden?report.offscreen&&!window.isVisible()&&!window.isFocused()&&report.canvas.join('x')===(graphicsProbe.includes('1x')?'881x469':'1762x938'):!report.unfocused;
     // Reject runs that never progressed beyond the placeholder terrain.
     const validTerrain=!ordinary||report.final.localTerrain||report.final.baseGrass>0&&report.final.readyBytes>0;
-    app.exit(report.muted && validWindow && validTerrain && (trail?report.trail.forward>850&&report.trail.sideways<.5&&report.trail.longestStop<1&&(ordinary||report.trail.aggro>0):horde?(!roster||report.minVisible===horde.count)&&report.final.crowd.alive===horde.count&&(!horde.wide||report.final.crowd.visible===horde.count):train?report.ride.aboard&&report.ride.travel>32:report.travel > 32) &&
+    app.exit(report.muted && (!['car','broom'].includes(travel)||report.measuredDistance>100) && validWindow && validTerrain && (trail?report.trail.forward>850&&report.trail.sideways<.5&&report.trail.longestStop<1&&(ordinary||report.trail.aggro>0):horde?(!roster||report.minVisible===horde.count)&&report.final.crowd.alive===horde.count&&(!horde.wide||report.final.crowd.visible===horde.count):train?report.ride.aboard&&report.ride.travel>32:report.travel > 32) &&
       (!regional||report.minViews===2&&report.minDistance>10000)&&
       (!split || (report.minViews===2 && report.minDistance>24000 && report.otherTravel>32)) &&
       report.screen === 'play' && !report.errors.length ? 0 : 1);

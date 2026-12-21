@@ -4,22 +4,46 @@ import {trainSeatBack} from './train-surfaces.mjs';
 // from the camera. Separating axes retain the correct near/far wall ordering.
 export function sortTrainFurniturePieces(pieces,angle){
  const sa=Math.sin(angle),ca=Math.cos(angle),prepared=pieces.map((piece,index)=>{
-  const b=piece.bounds,xs=[],ys=[];
-  for(const x of [b.x0,b.x1])for(const y of [b.y0,b.y1])for(const z of [b.z0,b.z1]){xs.push(ca*x-sa*y);ys.push(sa*x+ca*y-z);}
-  return {...piece,index,left:Math.min(...xs),right:Math.max(...xs),top:Math.min(...ys),bottom:Math.max(...ys),depth:sa*(b.x0+b.x1)/2+ca*(b.y0+b.y1)/2+(b.z0+b.z1)/2};
+  // Each projection is linear. Select the two extremal corners directly.
+  const b=piece.bounds;
+  return {bounds:b,index,
+   left:ca*(ca<0?b.x1:b.x0)-sa*(sa<0?b.y0:b.y1),
+   right:ca*(ca<0?b.x0:b.x1)-sa*(sa<0?b.y1:b.y0),
+   top:sa*(sa<0?b.x1:b.x0)+ca*(ca<0?b.y1:b.y0)-b.z1,
+   bottom:sa*(sa<0?b.x0:b.x1)+ca*(ca<0?b.y0:b.y1)-b.z0,
+   depth:sa*(b.x0+b.x1)/2+ca*(b.y0+b.y1)/2+(b.z0+b.z1)/2};
  }),edges=prepared.map(()=>[]),incoming=prepared.map(()=>0);
  const separated=(a,b,axis,direction)=>direction>1e-6?a[axis+'1']<=b[axis+'0']+.001:direction< -1e-6?a[axis+'0']>=b[axis+'1']-.001:false;
- for(let i=0;i<prepared.length;i++)for(let j=i+1;j<prepared.length;j++){
-  const a=prepared[i],b=prepared[j];if(a.right<b.left-1.5||b.right<a.left-1.5||a.bottom<b.top-1.5||b.bottom<a.top-1.5)continue;
+ // Sweep along the long axis of the projected car. Pieces beyond the
+ // current interval cannot overlap, even when the track turns end-on.
+ const vertical=Math.abs(sa)>Math.abs(ca);
+ const sweep=prepared.slice().sort(vertical?(a,b)=>a.top-b.top:(a,b)=>a.left-b.left);
+ for(let u=0;u<sweep.length;u++)for(let v=u+1;v<sweep.length;v++){
+  const a=sweep[u],b=sweep[v],i=a.index,j=b.index;
+  if(vertical?a.bottom<b.top-1.5:a.right<b.left-1.5)break;
+  if(a.right<b.left-1.5||b.right<a.left-1.5||a.bottom<b.top-1.5||b.bottom<a.top-1.5)continue;
   const ab=separated(a.bounds,b.bounds,'x',sa)||separated(a.bounds,b.bounds,'y',ca)||a.bounds.z1<=b.bounds.z0+.001,ba=separated(b.bounds,a.bounds,'x',sa)||separated(b.bounds,a.bounds,'y',ca)||b.bounds.z1<=a.bounds.z0+.001;
   if(ab===ba)continue;const from=ab?i:j,to=ab?j:i;edges[from].push(to);incoming[to]++;
  }
- const order=[],remaining=new Set(prepared.map((_,i)=>i));
- while(remaining.size){let next;for(const i of remaining)if(!incoming[i]&&(next===undefined||prepared[i].depth<prepared[next].depth||prepared[i].depth===prepared[next].depth&&i<next))next=i;
-  // Intersecting custom furniture can have cyclic constraints. Resolve the
-  // smallest remaining depth deterministically without losing any artwork.
-  if(next===undefined)for(const i of remaining)if(next===undefined||prepared[i].depth<prepared[next].depth)next=i;
-  remaining.delete(next);order.push(pieces[next]);for(const to of edges[next])incoming[to]--;
+ const order=[],done=new Uint8Array(pieces.length),ready=[];
+ const priority=(i,j)=>prepared[i].depth-prepared[j].depth||i-j;
+ // Descending priority keeps the nearest eligible index at the end.
+ function admit(i){
+  let lo=0,hi=ready.length;
+  while(lo<hi){
+   const mid=(lo+hi)>>>1;
+   if(priority(ready[mid],i)>0)lo=mid+1;else hi=mid;
+  }
+  ready.splice(lo,0,i);
+ }
+ for(let i=0;i<incoming.length;i++)if(!incoming[i])admit(i);
+ while(order.length<pieces.length){
+  let next=ready.pop();
+  // Custom overlapping furniture can form cycles. Keep the original
+  // deterministic minimum-depth fallback and skip already emitted pieces.
+  if(next===undefined)for(let i=0;i<pieces.length;i++)if(!done[i]&&(next===undefined||priority(i,next)<0))next=i;
+  done[next]=1;order.push(pieces[next]);
+  for(const to of edges[next])if(!--incoming[to]&&!done[to])admit(to);
  }
  return order;
 }

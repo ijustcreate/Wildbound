@@ -25,7 +25,8 @@ const roles=[
  [[0,'feed',31,2,-1,0]]
 ];
 export function makeYard(i,X,Y){
- const props=plans[i].map(([kind,u,v,w,h,z,artTurn=0])=>({
+ const props=plans[i].map(([kind,u,v,w,h,z,artTurn=0],slot)=>({
+  yardKey:"yard:"+i+":"+slot,
   kind,x:X(u)-w/2,y:Y(v)-h/2,w,h,z,artTurn,cx:X(u),cy:Y(v)
  }));
  const jobs=roles[i].map(([k,action,dx,dy,faceX,faceY])=>{

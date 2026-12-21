@@ -1,5 +1,8 @@
 import {roomTextiles,furnishings} from './maple-court-trim.mjs';
 import {dormers} from './maple-court-details.mjs';
+import {frontierFront} from './maple-frontier.mjs';
+import {businesses} from './maple-court.mjs';
+import {streetTrim,tradeFloor,tradeProp} from './maple-trade-art.mjs';
 import {roofs,chimney,portico} from './maple-court-gardens.mjs';
 import {drawBathroomFront} from './maple-court-bathroom.mjs';
 import {drawRoofFragments} from './house-roof-damage.mjs';
@@ -80,7 +83,8 @@ function porchFloor(c,house){
  box(c,'#392a2724',x,y,w,h);
 }
 export function openCottage(c,item,g,objects){
- const b=courtStructures(g.trainTest?.finalGame).cottages[homes.indexOf(item)];
+ const western=g.trainTest?.finalGame?.western;
+ const b=(western?businesses:courtStructures(g.trainTest?.finalGame).cottages)[homes.indexOf(item)];
  const house=cottages.get(item),{floor:f,doors:[door]}=house;
  const {x,y,nx,ny}=b.rear;
  c.save();c.translate(x,y);c.rotate(Math.atan2(-nx,ny));
@@ -97,10 +101,18 @@ export function openCottage(c,item,g,objects){
   porchFloor(c,house);
   for(const prop of b.furniture)if(prop.y>=b.front)queueFurniture(objects,g,prop);
   const underCover=g.players.some(p=>!p.room&&p.x>b.left&&p.x<b.right&&p.y>=b.front&&p.y<b.front+b.porch.h+55);
-  if(!open&&!underCover&&!damaged&&!b.furniture.some(f=>f.y>=b.front&&f.sectionDamage))
+  if(!g.trainTest?.finalGame?.western&&!open&&!underCover&&!damaged&&!b.furniture.some(f=>f.y>=b.front&&f.sectionDamage))
    objects.push({depth:b.front+b.porch.h+1,courtPaint:pen=>drawHouseRoof(pen,{house:house.deck,players:[]},undefined,false)});
  }
  if(!open&&!damaged)return false;
+ if(western){
+  drawHouseFloor(c,house);tradeFloor(c,b);
+  for(const wall of b.walls)objects.push({depth:wall.y+wall.h,courtPaint:pen=>
+   wall.kind==='window'?drawWindow(pen,wall):drawHouseWall(pen,wall)});
+  for(const d of b.doors)drawHouseDoor(c,d,{progress:d.h>d.w?-1:1});
+  for(const f of b.furniture)objects.push({depth:f.y+f.h,courtPaint:pen=>tradeProp(pen,f,g)});
+  return true;
+ }
  if(!open)objects.push({depth:b.front+.5,courtPaint:pen=>drawHouseRoof(pen,roof,undefined,false)});
  else if(damaged)objects.push({depth:b.front+.5,courtPaint:pen=>drawRoofFragments(pen,roof,true,()=>true)});
  {
@@ -133,6 +145,9 @@ export function paintCottage(c,item,g,mini){
  dormers(c,house,layout.index,g);
  chimney(c,f.x+Math.floor(f.w*(layout.index%2?.76:.24)),f.y+f.h*.23,layout.index);
  portico(c,layout);
+ if(g.trainTest?.finalGame?.western){
+  frontierFront(c,f,layout.index);streetTrim(c,f,layout);return;
+ }
  if(house.deck||mini)return;
  for(const [i,win] of windows.entries()){
   box(c,'#47352b',win.x-3,front+2,50,8);
@@ -166,9 +181,14 @@ export function playground(c,x,w,g,front=false){
    for(let i=1;i<16;i++)box(c,'#cec5a0',sx+dx*i/16,-85+dy*i/16,1,2);
   }
 
-  box(c,'#413334',mid+dx-17,-87+dy,34,8);
-  box(c,side===1?'#459385':'#be5741',mid+dx-16,-87+dy,32,5);
-  box(c,'#edc785',mid+dx-15,-87+dy,30,1);
+  // A flexible seat sags gently between its chain attachments.
+  const seatX=mid+dx,seatY=-87+dy;
+  const seatColor=side===1?'#459385':'#be5741';
+  for(const [offset,width,dip] of [[-17,5,0],[-12,5,2],[-7,14,3],[7,5,2],[12,5,0]]){
+   box(c,'#413334',seatX+offset,seatY+dip,width,6);
+   box(c,seatColor,seatX+offset,seatY+dip,width,4);
+   box(c,'#edc785',seatX+offset,seatY+dip,width,1);
+  }
  }
  if(front)beam(c,-span-9,-90,span+9,-90,10,'#613a30','#d89952');
 }

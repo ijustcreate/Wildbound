@@ -147,10 +147,13 @@ export function drawLivingSwampTree(c,p,y,time=0,library,x=p.x){
  const scale=p.size/128,left=x-p.size/2,top=y-p.size*61/64;
  c.imageSmoothingEnabled=false;c.drawImage(entry.body,left,top,p.size,p.size);
  const phase=p.windSeed??p.seed??p.x*.013+p.y*.017;
- for(const [x,my,h]of entry.curtains)for(let band=0;band<3;band++){
+ for(const [x,my,h]of entry.curtains){
+  const wind=Math.sin(time*1.35+phase+x*.13)*2.2;
+  for(let band=0;band<3;band++){
   const sy=Math.floor(my+122+band*h/3),height=Math.floor(my+122+(band+1)*h/3)-sy+(band===2?1:0);
-  const sway=Math.round(Math.sin(time*1.35+phase+x*.13)*2.2*band/2);
+  const sway=Math.round(wind*band/2);
   c.drawImage(entry.moss,x+60,sy,8,height,left+(x+60+sway)*scale,top+sy*scale,8*scale,height*scale);
+  }
  }
  return true;
 }

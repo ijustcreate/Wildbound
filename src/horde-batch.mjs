@@ -32,13 +32,16 @@ function createBatch(){
  for(let i=0;i<2;i++){
   gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i?1:4,gl.FLOAT,false,20,i*16);gl.vertexAttribDivisor(i,1);
  }
- const target=gl.TEXTURE_2D_ARRAY,slots=new Map(),capacity=96,values=new Float32Array(capacity*5);
+ // Texture capacity counts distinct poses. A crowd can reuse one pose
+ // hundreds of times without allocating any more texture layers.
+ const target=gl.TEXTURE_2D_ARRAY,slots=new Map(),capacity=96,values=new Float32Array(512*5);
  gl.bindTexture(target,gl.createTexture());gl.texStorage3D(target,1,gl.RGBA8,256,320,capacity);
  gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(target,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
  return (ctx,items)=>{
-  if(gl.isContextLost()||items.length>capacity)return false;
+  if(gl.isContextLost()||items.length*5>values.length)return false;
+  if(items.length>capacity&&new Set(items.map(s=>s.image)).size>capacity)return false;
   const m=ctx.getTransform();if(m.b||m.c||m.a<=0||m.d<=0)return false;
   let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
   for(const s of items){
@@ -60,7 +63,7 @@ function createBatch(){
    slots.set(s.image,slot);
    values.set([(s.x*m.a+m.e-x)/w,(s.y*m.d+m.f-y)/h,s.w*m.a/w,s.h*m.d/h,slot],i*5);
   }
-  gl.bufferData(gl.ARRAY_BUFFER,values,gl.STREAM_DRAW);
+  gl.bufferData(gl.ARRAY_BUFFER,values,gl.STREAM_DRAW,0,items.length*5);
   gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,items.length);
   if(gl.getError()!==gl.NO_ERROR||gl.isContextLost())return false;
   ctx.save();ctx.resetTransform();ctx.drawImage(canvas,0,canvas.height-h,w,h,x,y,w,h);ctx.restore();

@@ -46,6 +46,8 @@ test('Ector unlocks the stable with three ordered chores and sends the player on
   place(p, bucket.x, bucket.y);
   assert.match(trainPrompt(g, p), /WATER BUCKET/);
   assert.ok(trainInteraction(g, p));
+  assert.equal(stableProgress(p).dayStep, 1, 'The kitchen hearth must not intercept the bucket prompt');
+  assert.equal(p.ui, null);
   switchWildLandsLayer(g, null);
   assert.ok(greyhavenStableBlocked(g, 17963, 2236, 6));
   assert.ok(greyhavenStableBlocked(g, 17964, 2243, 9, {x: 17964, y: 2252}));

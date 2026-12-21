@@ -39,8 +39,6 @@ album_sun_wukong
 album_sun_wukong_relic
 album_titania
 album_titania_relic
-album_veiled_guest
-album_veiled_guest_relic
 album_west_witch
 album_west_witch_relic
 album_wizard_of_oz

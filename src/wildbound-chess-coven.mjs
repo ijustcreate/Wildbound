@@ -1,25 +1,124 @@
 import {ellipse,limb} from './player-motion.mjs';
 
 // Dusk Coven. All equipment follows the chess rig, including its death pose.
+// Native single-pixel silhouettes. The narrow top of each hood leaves a
+// distinct crest visible above the next soldier in a straight-on view.
 const hats={
-  p:['....L....','...LhL...','..LtttL..','.LtdddtL.','Ltd###dtL','td#####dt'],
-  r:['...###...','..#gHg#..','.##hmh##.','#hmhmhmh#','#mm###mm#','#v##L##v#','#m##L##m#','.##vvv##.'],
-  b:['...##....','..#Lx#...','.#txxx#..','#tx###x#.','#d#####d#'],
-  n:['...LL....','..#tt#...','.#dggd#..','#xHHHHx#.','#H####H#.'],
-  q:['g...L...g','g..LhL..g','.g..L..g.','.g#ggg#g.','..#tLt#..','.#dgdgd#.','#xx###xx#'],
-  k:['..ggg....','.g.......','.g..L..g.','..ggggg..','..#vHv#..','.#vHHHv#.','#Hv###vH#']
+  p:[
+    '........#........',
+    '.......#w#.......',
+    '......#wLL#......',
+    '.....#HLLxt#.....',
+    '....#HLLxttd#....',
+    '...#HLLxtttdd#...',
+    '..#HLxtttttddd#..',
+    '..#Lxtddgggddd#..',
+    '.#xtdddgHLggddd#.',
+    '.#tddd##gx##ddd#.',
+    '#tdd###.##..##dd#',
+    '#dd##.........###'
+  ],
+  n:[
+    '.....#.....#.....',
+    '....#L#...#L#....',
+    '....#wL#.#LL#....',
+    '...#dtLL#LLtd#...',
+    '..#dtttLLLttdd#..',
+    '.#dtHHtgHgtttdd#.',
+    '.#tgHgggLgggggd#.',
+    '#dg#xxxgLgxxx##d#',
+    '#x#HHHH#g#HHHxx##',
+    '##HH###...###Hx##'
+  ],
+  b:[
+    '.......###.......',
+    '......#HHt##.....',
+    '.....#HLtttt#....',
+    '....#HLtttdxd#...',
+    '...#Lttttdxxdd#..',
+    '..#Lttttdxgddd#..',
+    '.#tttdddgHgxxdd#.',
+    '.#tdd##ggg####d#.',
+    '#td##.........###',
+    '###..............'
+  ],
+  r:[
+    '..###..###..###..',
+    '.#HHm##HgH##Hmm#.',
+    '.#Hmmv#HgH#Hmmm#.',
+    '.#mvmv#HgH#mvmv#.',
+    '.#vmmmgHLHgmvmv#.',
+    '#HhhmmmgHgmmmmvv#',
+    '#Hmmmvvvgvvvvvmm#',
+    '#mmv####g####vvm#',
+    '#mv#LL##g##LL#vv#',
+    '#mv####vgv####vv#',
+    '.#mvvm#vgv#mvvv#.',
+    '.#Hmmv#vLv#mmvv#.',
+    '..#mv#.#g#.#vv#..',
+    '...##...#...##...'
+  ],
+  q:[
+    '........#........',
+    '.......#H#.......',
+    '.#.....#w#.....#.',
+    '#H#...#HLg#...#g#',
+    '#Hg#..#HLg#..#gg#',
+    '.#Hg##gLLxg##gg#.',
+    '.#Hggg#LLL#gggg#.',
+    '..#Hggg#L#gggg#..',
+    '..#gtttgHgttdg#..',
+    '..#gHHgggggggg#..',
+    '..#x###gxg###x#..',
+    '..##...###...##..'
+  ],
+  k:[
+    '.......####......',
+    '.....##HHg#......',
+    '....#HHg##.......',
+    '....#Hg#....#....',
+    '....#Hg#...#L#...',
+    '....#Hgg#..#x#...',
+    '.....#ggg##gg#...',
+    '...###gggggg###..',
+    '..#Hggg#ggg#ggg#.',
+    '.#Hggtg#HLg#ttgg#',
+    '.#gttddgLLxgdddg#',
+    '#gHHHHgggxgggggg#',
+    '#x###...###...#x#',
+    '##.............##'
+  ]
 };
+const guardShield=[
+  '....#########....',
+  '..##HHHHggggg##..',
+  '.#HgttttHttttgg#.',
+  '#HgttddgLgdddtxg#',
+  '#HttddgHLxgdddtx#',
+  '#gtdddgLLxgdddtg#',
+  '#gtdddgLLxgdddtg#',
+  '#gttgggLLxgggdtg#',
+  '#gttHLwwLLLxxdtg#',
+  '.#gttggLLxggdtg#.',
+  '.#gttdgLLxgddtg#.',
+  '..#gtdgLLxgdtg#..',
+  '...#gtgLLxgtg#...',
+  '....#gtgLxgg#....',
+  '.....#ggxgg#.....',
+  '......#ggg#......',
+  '.......###.......'
+];
 export function drawCoven(c,unit,[dark,dye,light],{points:p,direction}){
   const role=unit.piece.toLowerCase(),ghost=role==='p',guard=role==='r',royal='qk'.includes(role);
   const back=direction>=3&&direction<=5,side=direction===0||direction===4?0:direction>4?1:-1;
-  const wave=Math.sin((unit.phase??0)*Math.PI*2),hit=unit.strike||0;
-  const ink='#20152d',cloth='#46274f',mint='#77ffbf',ivory='#fff1ca',gold='#e9ab4e';
-  const colors={'#':ink,x:cloth,g:gold,H:ivory,h:'#ffffff',m:'#b6adc4',v:'#645477',d:dark,t:dye,L:mint};
+  const wave=Math.sin((unit.phase??unit.idle??0)*Math.PI*2),hit=unit.strike||0;
+  const ink='#20152d',cloth='#641d35',mint='#ff615d',ivory='#fff1ca',gold='#e9ab4e';
+  const colors={'#':ink,x:cloth,g:gold,H:ivory,h:'#ffffff',w:'#ffd6b4',m:'#b6adc4',v:'#645477',d:dark,t:dye,L:mint};
   const at=(a,x,y)=>({x:a.x+x,y:a.y+y});
   const dot=(a,w,h,color)=>ellipse(c,a.x,a.y,w,h,color);
   const bar=(a,b,w,color)=>{limb(c,a,b,w+2,ink);limb(c,a,b,w,color);};
   const stamp=(rows,a)=>rows.forEach((row,y)=>[...row].forEach((key,x)=>{
-    if(colors[key]){c.fillStyle=colors[key];c.fillRect(Math.round(a.x)+x*2-9,Math.round(a.y)+y*2,2,2);}
+    if(colors[key]){c.fillStyle=colors[key];c.fillRect(Math.round(a.x)+x-8,Math.round(a.y)+y,1,1);}
   }));
   const {head,chest,pelvis}=p;
   if(ghost){
@@ -39,7 +138,7 @@ export function drawCoven(c,unit,[dark,dye,light],{points:p,direction}){
   const bow=p.handL;
   if(role==='b'&&!unit.spell){
     bow.x+=Math.sign(bow.x-chest.x||1)*4;
-    bow.y+=2;
+    bow.y+=2+wave*1.5;
   }
   const arm=id=>{
     const shoulder=p['shoulder'+id],elbow=p['elbow'+id],hand=p['hand'+id];
@@ -51,9 +150,8 @@ export function drawCoven(c,unit,[dark,dye,light],{points:p,direction}){
     if(role==='n'){
       const angle=sign*(.48+(id==='L'?hit*1.65:-hit*1.45));
       const tip=at(hand,Math.sin(angle)*16,-Math.cos(angle)*16);
-      const mid=at(hand,(tip.x-hand.x)*.54+sign*3,(tip.y-hand.y)*.54);
-      bar(hand,mid,3,dye);bar(mid,tip,2,mint);
-      limb(c,hand,mid,1,ivory);dot(hand,4,1,gold);
+      const mid=at(hand,(tip.x-hand.x)*.26,(tip.y-hand.y)*.26);
+      bar(hand,mid,3,'#746775');limb(c,mid,tip,5,'#7b132c');limb(c,mid,tip,3,'#ff362c');limb(c,mid,tip,1,'#fff5d9');dot(mid,3,1,gold);
     }else if(role==='b'&&id==='L'){
       const s=side||-sign;
       const top=at(hand,-6*s,-13),bottom=at(hand,-6*s,13);
@@ -74,13 +172,16 @@ export function drawCoven(c,unit,[dark,dye,light],{points:p,direction}){
         dot(tip,5,5,ink);dot(tip,4,4,dye);dot(tip,2,3,mint);
       }
       dot(at(tip,0,-6-wave),1,1,ivory);
+    }else if(guard&&id==='L'){
+      const face=at(hand,sign*3,-2);
+      stamp(guardShield,at(face,0,-8));
     }else if(guard){
       const end=at(hand,sign*(5+hit*5),-4);
       bar(hand,end,5,ink);
       bar(end,at(end,sign*4,-1),2,gold);
       dot(end,2,2,mint);
     }else if(ghost)dot(at(hand,0,-3+wave),2,3,mint);
-    dot(hand,2,2,guard?ivory:ghost?light:gold);
+    if(!guard||id!=='L')dot(hand,2,2,guard?ivory:ghost?light:gold);
   };
   const arms=['L','R'].sort((a,b)=>p['hand'+a].depth-p['hand'+b].depth);
   const near=id=>p['hand'+id].depth>=chest.depth-1;
@@ -114,7 +215,7 @@ export function drawCoven(c,unit,[dark,dye,light],{points:p,direction}){
     }
   }
   const hat=hats[role];
-  stamp(hat,at(head,0,guard? -9: -hat.length*2-1));
+  stamp(hat,at(head,0,guard? -9: -hat.length-1));
   if(back){
     dot(head,7,6,guard?'#b6adc4':ghost?dye:role==='k'?'#b2a5cd':cloth);
     bar(at(head,0,-4),at(head,0,5),2,guard?dark:role==='k'?ivory:dye);

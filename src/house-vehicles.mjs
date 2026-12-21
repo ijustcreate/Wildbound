@@ -1,7 +1,10 @@
+import {rvEntry,useRv,enterCabin} from './rv-cabin.mjs';
 import {pickup,hasDeck,onRvRoof,ladderEntry,beginRvClimb,rearEntry,deckHeight,carryDeck} from './car-surface.mjs';
 import {carProject} from './car-projection.mjs';
 const previousPose=new WeakMap();
 import {onCourt} from './maple-court.mjs';
+import {crossTimeSpeed,sameCarEra} from './car-time.mjs';
+import {driveSpeed,handlingFor,steerCar} from './car-handling.mjs';
 import {mailboxLoot,openWorldChest} from './world-chest.mjs';
 import {groundVehicleSurface,vehicleWaterTarget,startVehicleSplash,tickVehicleWaterParticles} from './vehicle-water.mjs';
 import {waterAt,isShallow,propBase} from './environment.mjs';
@@ -31,16 +34,20 @@ export function openHouseChest(g,p){const chest=houseChestFor(g,p);if(!chest)ret
  chest.loot??=[];chest.opened=true;
  openWorldChest(g,p,{kind:'house',index:g.house.furniture.indexOf(chest)},chest.kind==='mailbox'?'Mailbox':'House chest');
  g.onSound?.('loot',chest);g.persist?.();return true;}
-export function vehicleForPoint(g,p){return (g.house?.vehicles||[]).find(v=>distance(p,v)<Math.max(72,(v.w||80)*.8)||distance(p,hoodPoint(v))<70)||null;}
+export function vehicleForPoint(g,p){return (g.house?.vehicles||[]).find(v=>sameCarEra(g,p,v)&&(distance(p,v)<Math.max(72,(v.w||80)*.8)||distance(p,hoodPoint(v))<70))||null;}
 // Door selection is shared by entry and its visible prompt. A point at the
 // car centre retains legacy entry for restored saves and scripted spawns.
-export function vehicleDoorPoint(v,seat){const a=v.heading||0,x=(seat.side==='left'?-1:1)*(v.w||96)*.54,y=seat.y*(v.h||144)/144;return {x:v.x+Math.cos(a)*x-Math.sin(a)*y,y:v.y+Math.sin(a)*x+Math.cos(a)*y};}
+export function vehicleDoorPoint(v,seat){if(v.kind==='rv')return carProject(v,(seat.side==='left'?-1:1)*(v.w||96)*.54,-51);const a=v.heading||0,x=(seat.side==='left'?-1:1)*(v.w||96)*.54,y=seat.y*(v.h||144)/144;return {x:v.x+Math.cos(a)*x-Math.sin(a)*y,y:v.y+Math.sin(a)*x+Math.cos(a)*y};}
 export function houseVehicleEntry(g,p){
  if(p.rvClimb)return null;
  const roof=g.house?.vehicles?.find(v=>onRvRoof(v,p));
  if(roof)return ladderEntry(roof,p)||null;
+ if(p.rvCabin){
+  const v=g.house.vehicles.find(v=>v.id===p.rvCabin);
+  return v?rvEntry(g,v,p):null;
+ }
  const candidates=[];
- for(const v of g.house?.vehicles||[]){if(v.occupiable===false||v.submerging||v.sink>0)continue;
+ for(const v of g.house?.vehicles||[]){if(!sameCarEra(g,p,v)||v.occupiable===false||v.submerging||v.sink>0)continue;
   if(v.iceCream){
    if(v.seats.driver==null&&v.stop){
     for(const side of [-1,1]){
@@ -52,6 +59,10 @@ export function houseVehicleEntry(g,p){
   }
   const ladder=ladderEntry(v,p);
   if(ladder){candidates.push(ladder);continue;}
+  if(v.kind==='rv'){
+   const door=rvEntry(g,v,p);if(door)candidates.push(door);
+   continue;
+  }
   const rear=rearEntry(v,p);
   if(rear){candidates.push(rear);continue;}
   const seats=hasDeck(v)||v.kind==='time-machine'?VEHICLE_SEATS.slice(0,2):VEHICLE_SEATS;
@@ -75,20 +86,22 @@ export function vehicleSeatForPlayer(v,p){return Object.entries(v.seats||{}).fin
 export function vehiclePassengers(g,v){return Object.entries(v.seats||{}).filter(([seat])=>seat!=='driver').map(([,id])=>g.players.find(p=>p.id===id)).filter(Boolean);}
 export function enterOrExitHouseVehicle(g,p){
  const current=houseVehicleForPlayer(g,p);
- if(current?.submerging){g.message('The car is going underâ€¦');return true;}
+ if(current?.submerging){g.message('The car is going under…');return true;}
  if(current){
   if(Math.abs(current.speed||0)>18){g.message('Stop the car before getting out.');return true;}
   const seat=VEHICLE_SEATS.find(s=>s.id===vehicleSeatForPlayer(current,p))||VEHICLE_SEATS[0],a=current.heading||0;
   const preferred=seat.side==='left'?-1:1;
-  const exit=[preferred,-preferred].map(side=>{const point=seatPoint(current,seat.id),x=side*((current.w||96)*.5+20);return {x:point.x+Math.cos(a)*(x-seat.x),y:point.y+Math.sin(a)*(x-seat.x)};}).find(q=>!g.blocked(q.x,q.y,10,false,false,false,14));
+  const exit=current.kind==='rv'?current:[preferred,-preferred].map(side=>{const point=seatPoint(current,seat.id),x=side*((current.w||96)*.5+20);return {x:point.x+Math.cos(a)*(x-seat.x),y:point.y+Math.sin(a)*(x-seat.x)};}).find(q=>!g.blocked(q.x,q.y,10,false,false,false,14));
   if(!exit){g.message('There is no room to get out here.');return true;}
   delete occupiedSeats(current)[seat.id];current.occupants={...current.seats};
   Object.assign(p,{vehicleId:null,vehicleSeat:null,x:exit.x,y:exit.y,moving:false,interactTime:0,interactUsed:true});
-  if(seat.id==='driver'&&(current.iceCream||hasDeck(current))){current.speed=0;current.throttle=0;current.moving=false;}
-  current.occupiedBy=occupiedSeats(current).driver||null;g.message('You got out of the car.');return true;
+  if(seat.id==='driver'){current.speed=0;current.throttle=0;current.moving=false;}
+  current.occupiedBy=occupiedSeats(current).driver||null;if(current.kind==='rv')enterCabin(current,p,true);else g.message('You got out of the car.');return true;
  }
  const entry=houseVehicleEntry(g,p);if(!entry)return false;
  const vehicle=entry.vehicle,seats=occupiedSeats(vehicle);
+ if(entry.cab&&vehicle.kind==='rv'&&Math.abs(vehicle.speed||0)>1){g.message?.('Stop the RV first.');return true;}
+ if(entry.rv)return useRv(g,p,entry);
  if(entry.ladder)return beginRvClimb(g,p,entry);
  if(entry.rear){
   const v=vehicle;
@@ -101,10 +114,11 @@ export function enterOrExitHouseVehicle(g,p){
  // The first explorer can take the wheel from either sidewalk.
  const seat=vehicle.courtCar&&seats.driver==null&&vehicle.occupiedBy==null?'driver':entry.seat.id;
  if(vehicle.iceCream)g.trainTest.finalGame.playerTruck=vehicle;
+ if(entry.cab)delete p.rvCabin;
  seats[seat]=p.id;p.vehicleId=vehicle.id;p.vehicleSeat=seat;p.x=vehicle.x;p.y=vehicle.y;p.moving=false;vehicle.occupiedBy=seats.driver||null;if(seat==='driver'){vehicle.hoodOpen=false;vehicle.engineOn=true;vehicle.engineWarning=false;vehicle.keyWarning=false;vehicle.engineStart=.35;g.onSound?.('engineStart',vehicle);}p.groundHeight=0;p.jumpHeight=0;p.jumpVelocity=0;p.jumpHeld=false;p.dashTime=0;p.dashRecovery=0;p.charge=0;p.bowAiming=false;p.swimming=false;delete p.queuedAttack;g.message(seat==='driver'?'You are driving. Stick left/right: steer. Bottom face: gas. Left face: reverse gas. Opposite pedal brakes before changing direction. Keyboard: W/S gas and brake/reverse; A/D steer.':'Passenger seat occupied. Aim and fire through the window.');return true;
 }
 export function toggleGarageDoor(g,p){const b=(g.house?.furniture||[]).find(f=>f.kind==='garage_button'&&distance(p,{x:f.x+f.w/2,y:f.y+f.h/2})<58);if(!b)return false;const d=(g.house?.doors||[]).find(d=>d.kind==='garage'&&!d.destroyed);if(!d)return false;setHouseDoorOpen(d,!d.open,g.time||0);g.message(d.open?'Garage door opened.':'Garage door closed.');g.onSound?.(d.open?'doorOpen':'doorClose',p);return true;}
-export function vehicleMotion(g,p,input,dt){
+export function vehicleMotion(g,p,input,dt,deferTravel=false){
  const v=houseVehicleForPlayer(g,p);if(!v||vehicleDriver(g,v)!==p)return {dx:0,dy:0};
  if(v.submerging){v.speed=0;v.engineOn=false;return {dx:0,dy:0};}
  const pad=p.device?.startsWith('pad:'),keyboard=clamp(-(input.y||0),-1,1);
@@ -123,17 +137,28 @@ export function vehicleMotion(g,p,input,dt){
  const opposing=power>0&&v.speed*targetSign<0;
  v.braking=both||opposing||(!pad&&reversing&&v.speed>0);v.throttle=power>0&&!v.braking?power:0;
  const oldSpeed=v.speed;
- if(both||opposing){
+ const wheelBase=v.wheelBase||((v.h||144)*.58),oldHeading=v.heading;
+ const profile=v.voidSkiff?null:handlingFor(v);
+ if(profile){
+  const braking=both?Math.max(gas,brake):opposing?power:0;
+  v.speed=driveSpeed(v,profile,targetSign,v.engineOn?power:0,braking,dt,wheelBase);
+ }else if(both||opposing){
   const strength=both?Math.max(gas,brake):power;
   v.speed=Math.sign(v.speed)*Math.max(0,Math.abs(v.speed)-(v.brakePower||270)*strength*dt);
  }else if(power>0&&v.engineOn){
-  v.speed=clamp(v.speed+targetSign*(reversing?(v.reverseAcceleration||95):(v.acceleration||150))*power*dt,-(v.reverseSpeed||105),v.maxSpeed||280);
+  const forward=v.acceleration||150;
+  const acceleration=reversing?(v.reverseAcceleration||95):forward;
+  v.speed=clamp(v.speed+targetSign*acceleration*power*dt,-(v.reverseSpeed||105),v.maxSpeed||280);
  }else v.speed*=Math.exp(-(v.coastDrag||1.8)*dt);
  if(Math.abs(v.speed)<.1)v.speed=0;
  if(!v.hover&&(shallow||deep))v.speed*=Math.exp(-(deep?3.5:1.8)*dt);
+ if(!deferTravel)crossTimeSpeed(g,p,v,oldSpeed);
  v.reverse=v.speed<-.1;
- const maxSteer=(v.maxSteer??.58)/(1+Math.abs(v.speed)/240);
- v.wheelAngle+=(steer*maxSteer-v.wheelAngle)*(1-Math.exp(-dt*(v.steeringResponse||8)));
+ if(profile)v.wheelAngle=steerCar(v,profile,wheelBase,steer,dt);
+ else{
+  const maxSteer=(v.maxSteer??.58)/(1+Math.abs(v.speed)/240);
+  v.wheelAngle+=(steer*maxSteer-v.wheelAngle)*(1-Math.exp(-dt*(v.steeringResponse||8)));
+ }
  // Front-wheel traction drives a bicycle model. Move the rear axle, then
  // reconstruct the body center: the rear follows the steered front wheels.
  if(hasDeck(v)){
@@ -150,7 +175,6 @@ export function vehicleMotion(g,p,input,dt){
    }
   }
  }
- const wheelBase=v.wheelBase||((v.h||144)*.58),oldHeading=v.heading;
  const travel=(oldSpeed+v.speed)*.5*Math.cos(v.wheelAngle)*dt;
  v.wheelRotation=(v.wheelRotation||0)+travel/(pickup(v)?14:10);
  const turn=travel/wheelBase*Math.tan(v.wheelAngle),mid=oldHeading+turn*.5;
@@ -202,7 +226,7 @@ export function tickVehicleEffects(g,v,dt){
  v.waterProbe=Math.max(0,(v.waterProbe||0)-dt);
  if(v.waterProbe===0&&v.occupiable!==false&&(v.submerging||groundVehicleSurface(g,v.x,v.y)==='water')){
   const target=vehicleWaterTarget(g,v);v.waterProbe=.3;if(target){v.waterEntry={fromX:v.x,fromY:v.y,fromHeading:v.heading||0,...target,progress:0};v.submerging=true;v.occupiable=false;v.engineOn=false;v.moving=false;}
-  if(v.submerging)g.message?.('The car is sinkingâ€¦');
+  if(v.submerging)g.message?.('The car is sinking…');
  }
  let sinkingDt=dt;
  if(v.waterEntry&&v.waterEntry.progress<1){const e=v.waterEntry,remaining=(1-e.progress)*.55;e.progress=Math.min(1,e.progress+dt/.55);const t=e.progress*e.progress*(3-2*e.progress);v.x=e.fromX+(e.x-e.fromX)*t;v.y=e.fromY+(e.y-e.fromY)*t;const turn=Math.atan2(Math.sin(e.heading-e.fromHeading),Math.cos(e.heading-e.fromHeading));v.heading=e.fromHeading+turn*t;for(const id of Object.values(v.seats||{})){const rider=g.players?.find(p=>p.id===id);if(rider){rider.x=v.x;rider.y=v.y;}}sinkingDt=Math.max(0,dt-remaining);if(e.progress===1){startVehicleSplash(v);g.onSound?.('splash',v);}}

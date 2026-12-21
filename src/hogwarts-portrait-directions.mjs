@@ -28,7 +28,7 @@ const destinations=[...namedDestinations,
 ];
 
 export const hogwartsDirectionGroups=()=>[...floors.map(id=>({id,name:hogwartsMap(id).name})),{id:towerGroup,name:'Towers and passages'}];
-export const hogwartsDirectionDestinations=group=>destinations.filter(room=>room.group===group).toSorted((a,b)=>a.name.localeCompare(b.name));
+export const hogwartsDirectionDestinations=group=>destinations.filter(room=>!group||room.group===group).toSorted((a,b)=>a.name.localeCompare(b.name));
 
 function clearLine(grid,from,to,radius=FOOT){
  const count=Math.max(1,Math.ceil(distance(from,to)/1.75));

@@ -263,7 +263,7 @@ function drawFineDryBank(c,d,x,y,originX,originY,scale){
   }
  }
 }
-function drawWildFloorFallback(c,d,x,y,span){
+function drawWildFloorFallback(c,d,x,y,span,bounds){
  const room=d.activeRoom||'surface';
  drawRailwayFloorFallback(c,d,x,y,span,span===512?32:64,(wx,wy)=>{
   const surface=wildLandsSurface(d,wx,wy);
@@ -279,7 +279,7 @@ function drawWildFloorFallback(c,d,x,y,span){
   if(kind==='desert')return desertSandTone(wx,wy);
   const palette=COLORS[kind]||COLORS.forest;
   return palette[Math.floor(wildHash(wx/32,wy/32)*3)];
- },room);
+ },room,bounds);
 }
 
 let castleBankFloor;
@@ -392,7 +392,7 @@ export function drawWildLandsFloor(c,t,bounds,overview=false,g=null,viewOwner=c)
     if(lowerTiles.has(key))continue;
     const base=far?null:stream.ready.get(key);
     if(base){c.imageSmoothingEnabled=false;c.drawImage(base,cx*2048,cy*2048,2048,2048);lowerTiles.add(key);}
-    else drawWildFloorFallback(c,d,x,y,chunkSize);
+    else drawWildFloorFallback(c,d,x,y,chunkSize,bounds);
    }
   }
   if(alpha>0){c.save();c.globalAlpha*=alpha;c.imageSmoothingEnabled=false;for(const q of tiles)if(q.image)c.drawImage(q.image,q.cx*chunkSize,q.cy*chunkSize,chunkSize,chunkSize);c.restore();}

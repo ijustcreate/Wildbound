@@ -184,6 +184,8 @@ function platformLanterns(d) {
   if(!p||Math.hypot(p.x-landing.x,p.y-landing.y)<70)continue;
   const inset={x:p.x+(sample.near.x-p.x)*.07,y:p.y+(sample.near.y-p.y)*.07};
   const local=stationPoint(d,inset,true);
+  // Keep the post and its hanging glass clear of the ticket seller.
+  if(s.visualId==='east'&&Math.abs(local.y-s.y-127)<24)local.y-=92;
   if(s.visualId==='ice'&&Math.abs(local.x-s.x)<220)continue;
   if(s.props.some(prop=>Math.hypot(prop.x-local.x,prop.y-local.y)<38))continue;
   const near=stationPoint(d,sample.near,true),dx=near.x-local.x,dy=near.y-local.y;

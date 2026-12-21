@@ -1,4 +1,4 @@
-import {FORTESCUE_ICE_CREAM_STOCK} from './fortescue-ice-cream.mjs';
+export const MAPLE_ICE_CREAM_STOCK=['maple_ice_cream_vanilla','maple_ice_cream_chocolate','maple_ice_cream_strawberry'];
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
 import {carProject} from './car-projection.mjs';
 export const maisie={id:'sundae-driver',name:'Maisie',kind:'player',sprite:'player',isPlayer:true,
@@ -7,7 +7,7 @@ export const maisie={id:'sundae-driver',name:'Maisie',kind:'player',sprite:'play
 export function courtSpeech(g,actor,text){
  const t=g.trainTest;
  if(!t?.finalGame)return true;
- (t.finalGame.speech??={})[actor.id||actor.name||'court']={text,x:actor.x,y:actor.y,until:t.time+4};
+ (t.finalGame.speech??={})[actor.id||actor.name||'court']={text,x:actor.x,y:actor.y,western:!!(actor.mapleWest||actor.job&&String(actor.id).startsWith('maple-1885-')),until:t.time+6};
  return true;
 }
 export function shopPosition(v,p){
@@ -134,9 +134,9 @@ export function useVisit(g,p,target){
   g.onSound?.('doorOpen',p);
   if(enter)courtSpeech(g,maisie,'Come on in! Ice cream is free today.');
  }else if(target.visit==='talk'){
-  f.scoopMerchant??={name:'Maisie',shopTitle:'MAPLE COURT ICE CREAM',trainTailor:true,sundae:true,
-   stock:FORTESCUE_ICE_CREAM_STOCK.map(([type])=>({item:{type,qty:1},price:0})),revision:0,
-   greeting:'Five flavors · Free scoops',visual:maisie};
+  if(!f.scoopMerchant||!f.scoopMerchant.stock.every(row=>MAPLE_ICE_CREAM_STOCK.includes(row.item?.type)))f.scoopMerchant={name:'Maisie',shopTitle:'MAPLE COURT ICE CREAM',trainTailor:true,sundae:true,
+   stock:MAPLE_ICE_CREAM_STOCK.map(type=>({item:{type,qty:1},price:0})),revision:0,
+   greeting:'Vanilla, Chocolate, Strawberry - Free scoops',visual:maisie};
   p.ui={shop:'merchant',sundae:true,panel:'stock',index:0,page:0,ownerDevice:p.device};
  }else if(target.visit==='eat'){
   delete p.cone;p.hp=Math.min(p.maxHp,p.hp+30);say(g,'Sweet relief! Restored up to 30 HP.');

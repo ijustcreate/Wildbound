@@ -6,6 +6,24 @@ import {finishUnattendedStop} from '../src/train-autostop.mjs';
 import {railwayStations,stationPoint,stationPlatformSamples} from '../src/railway-station.mjs';
 import {visibleTrainArrivalNotice} from '../src/train-arrival-notice.mjs';
 
+test('only a new stop during the night releases steam',()=>{
+ const t={time:12,distance:80},g={trainTest:t,players:[],sky:{}};
+ for(const elapsed of [120,299,300,449,450]){
+  g.sky.elapsed=elapsed;
+  t.autoStationStop={name:'Lakewood',distance:80};
+  assert.ok(finishUnattendedStop(g));
+  assert.equal(!!t.lastStationStop.nightArrival,elapsed===300||elapsed===449);
+  const stoppedAt=t.time;
+  t.time+=6;
+  assert.equal(finishUnattendedStop(g),false);
+  assert.equal(t.lastStationStop.at,stoppedAt);
+ }
+ g.sky.elapsed=350;
+ t.autoStationStop={id:'christmas-pickup',distance:80};
+ assert.ok(finishUnattendedStop(g));
+ assert.equal(t.lastStationStop.nightArrival,undefined);
+});
+
 test('passive stops show the train update from a station interior or platform',()=>{
  const game=new Game(()=>.45,{deferWorld:true}),p=game.addPlayer('keyboard','Station visitor');
  const remote=game.addPlayer('pad:1','Tunnel explorer');

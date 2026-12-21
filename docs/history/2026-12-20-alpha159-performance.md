@@ -1,0 +1,11 @@
+# Alpha159 desktop performance
+
+Open [the offline report](../performance/index.html) for scene comparisons, gameplay traces and the 13 follow-up questions. It contains local, sanitized measurement data and screenshots. No publication or save migration.
+
+BUG-00273 remains open. Three muted temporary-profile 360-frame Main Entry walks per package at 1762 × 938, zoom 1 with shadows, yielded 27.48 FPS on Alpha158 and 26.25 on Alpha159. Neither reproduced 2 FPS or matched the old 57.45 FPS sample. Zero unfocused samples or renderer errors. The six walks varied from 21.40 to 32.77 FPS. Drawing dominated simulation. Staff Dormitories offscreen p95 increased from 50.8 to 54.7 ms, triggering the 5% warning. Main Entry warmup peaked at 1729.4 ms in Alpha159 offscreen. No demonstrated gameplay speedup.
+
+The earlier 157 to 158 improvements held across four offscreen scenes. Three in-memory reversions pointed to the outline pass as a major contributor. An archived cold CPU profile identified polygon tests as a hotspot. The revised ray crossing skips X work on non-crossing edges. All 2,396,280 comparisons matched. Nine paired Node sweeps are in the report. 76 castle tests and two report tests passed. Full suite not run. Alpha159 passed muted lobby boot, package identity, castle module hash and three four-scene packaged checks. The package was created before the final reporting tools were finished. The report and tools live in the checkout.
+
+Use `node scripts/compare-desktop-areas.cjs 158 159` for new comparisons in test-output/direct-areas. The wrapper exits 2 on a median or p95 draw increase over 5%. The original measurements were collected with individual verify-direct-areas runs. The static report generator uses this machine's archived benchmark labels and screenshots. The report remains portable without them. Recheck room entry, map, crowds, combat, animation, profile-specific symptoms and 30–60 minute memory behavior before closure.
+
+Modified Wildbound_worlds source at f939494705ad9690376d286c447a5ebc510748e5. No commit or push. Standard profile shortcut `Wildbound (alphav0.159).lnk` targets `C:\Users\New User\Desktop\Wildbound\Play Wildbound.cmd` with `-BuildDirectory "dist\alphav0.159\Wildbound-win32-x64"`. Executable `dist/alphav0.159/Wildbound-win32-x64/Wildbound.exe`. No preview profile.

@@ -35,12 +35,15 @@ test('Five minute service, boarding, U-turn, five minutes away and a saved custo
  assert.ok(truckBlocks(t,v.x,v.y+49,7,{x:v.x,y:v.y+52}));
  t.time+=.2;assert.ok(currentTruck(t).walking);
 });
-test('Free Fortescue inventory at Maisie’s counter and gated hours',()=>{
+test('Maisie serves the three free Maple Court flavors during opening hours',()=>{
  const g={sky:{elapsed:110},players:[],trainTest:{time:110,finalGame:{}}};
  const v=truckAt(110),p={x:v.x-87,y:v.y+65,coins:0,inventory:Array(80).fill(null)};g.players.push(p);
  useVisit(g,p,visitTarget(g,p));assert.ok(p.scoopShop);
  useVisit(g,p,visitTarget(g,p));assert.ok(p.ui.sundae);
- const rows=merchantRows(g,p);assert.equal(rows.length,5);
+ const rows=merchantRows(g,p);
+ assert.deepEqual(rows.map(row=>row.item.type),[
+  'maple_ice_cream_vanilla','maple_ice_cream_chocolate','maple_ice_cream_strawberry',
+ ]);
  for(const row of rows){
   assert.equal(row.price,0);
   merchantAction(g,p,'select:'+row.index);merchantAction(g,p,'use');

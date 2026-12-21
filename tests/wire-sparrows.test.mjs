@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {X,Y,unit,poles} from '../src/maple-court.mjs';
+import {paintCables} from '../src/maple-power-art.mjs';
+import {sway} from '../src/maple-power.mjs';
+import {X,Y} from '../src/maple-court.mjs';
 import {advanceScenes,sceneFor} from '../src/field-scenes.mjs';
-import {wireBirds,wireBirdCasters,cableHeight} from '../src/wire-sparrows.mjs';
+import {wireBirds,wireBirdCasters} from '../src/wire-sparrows.mjs';
 
 function street(x=116,y=52,seed=0){
  const p={id:1,hp:30,x:X(x),y:Y(y)};
@@ -65,17 +67,18 @@ test('ground flock takes the free wire and a startled group circles if both are 
 
 test('diagonal and vertical spans use the same rounded samples as the wire painter',()=>{
  const pixels=new Set();
- for(let i=1;i<poles.length;i++){
-  const [a,b]=poles[i-1],[x,y]=poles[i],length=Math.hypot(x-a,y-b)*unit;
-  for(let j=0;j<=length;j++){
-   const t=j/length,px=Math.round(X(a+t*(x-a))/2)*2,py=Math.round((Y(b+t*(y-b))-cableHeight(length,t))/2)*2;
-   for(const side of [-25,25])pixels.add([px+side+1,py].join());
-  }
- }
+ const pen={save(){},restore(){},globalAlpha:1,fillRect(x,y,w,h){
+  for(let i=0;i<w;i++)for(let j=0;j<h;j++)pixels.add([x+i,y+j].join());
+ }};
  for(const [x,y,seed] of [[116,52,0],[176,74,2],[187,124,1],[70,266,1]]){
   const {g,step}=street(x,y,seed);step(4);
   assert.ok(wireBirds(g).length>=2);
-  for(const b of wireBirds(g))assert.ok(pixels.has([b.x,b.wireY].join()));
+  pixels.clear();
+  paintCables(pen,g,{left:0,right:20000,top:0,bottom:20000});
+  for(const b of wireBirds(g)){
+   const y=Math.round(b.y-b.z-sway(g.time,b.span,b.t,b.side));
+   assert.ok(pixels.has([b.x,y].join()));
+  }
  }
 });
 

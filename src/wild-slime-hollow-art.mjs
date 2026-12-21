@@ -63,6 +63,15 @@ function paintGround(c){
   c.fillRect(wx,wy,4,4);
  }
  c.globalAlpha=1;
+ // A worn apron connects the path to the checkpoint lamp.
+ const post=WILD_SLIME_HOLLOW.checkpoint;
+ for(let j=-4;j<=4;j++)for(let i=-6;i<=6;i++){
+  if(i*i/40+j*j/19>1)continue;
+  const a=post.x+i*10-18+(j%2)*4,b=post.y+j*6-2;
+  c.fillStyle='#504d36';c.fillRect(a,b,10,6);
+  c.fillStyle=treadColors[Math.abs(i+2*j)%5];c.fillRect(a,b,9,5);
+  if((i+j)%3===0){c.fillStyle='#b6a579';c.fillRect(a,b,6,2);}
+ }
  fernBeds.forEach(([dx,dy,dir],i)=>paintFern(c,x+dx,y+dy,dir,i));
  coatedRoots.forEach(([dx,dy,dir])=>paintCoatedRoot(c,x+dx,y+dy,dir));
 }

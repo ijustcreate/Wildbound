@@ -1,3 +1,4 @@
+import {poleBroken} from './maple-court.mjs';
 import {maisie} from './maple-visits.mjs';
 import {carProject} from './car-projection.mjs';
 import {drawHoneyCat} from './honey-cat.mjs';
@@ -50,6 +51,7 @@ function parlor(c,v,g,animator){
  });
  c.restore();
 }
+import {prairieWagon} from './maple-frontier.mjs';
 export function drawVisits(g,queue,visible,animator){
  const t=g.trainTest,v=currentTruck(t),cat=t.finalGame.lostCat;
  if(v&&visible(v.x,v.y,180)){
@@ -65,7 +67,8 @@ export function drawVisits(g,queue,visible,animator){
    };
   }
   queue(v.y+(cutaway?0:32),c=>{
-   drawCar(c,view,g);
+   if(t.finalGame.western&&!cutaway)prairieWagon(c,view);
+   else drawCar(c,view,g);
    if(cutaway){
     if(v.heading===Math.PI/2)parlor(c,v,g,animator);
     else{
@@ -91,7 +94,14 @@ export function drawVisits(g,queue,visible,animator){
   cone(c,x,y,scoops[p.cone.flavor]);
   if(p.cone.until-t.time<10)block(c,x+4,y+Math.floor(t.time*20)%20,2,4,scoops[p.cone.flavor]);
  });
- if(!cat?.found)for(const {x,y} of posters)if(visible(x,y,80))queue(y+1,c=>{
+ if(!cat?.found)for(const [i,{x,y:base}] of posters.entries())if(visible(x,base,80))queue(base+1,c=>{
+  const y=base;
+  if(poleBroken(g,i+1)){
+   block(c,x-22,y+3,26,15,'#53363b');block(c,x-21,y+4,24,12,'#ffeac2');
+   block(c,x-16,y+6,14,2,'#ad5337');block(c,x-13,y+9,8,5,'#ba6437');
+   for(const dx of [-13,-6])block(c,x+dx,y+9,1,2,'#382337');
+   return;
+  }
   block(c,x-16,y-49,32,38,'#53363b');block(c,x-15,y-48,30,35,'#fff2cb');
   drawPixelChatText(c,'LOST',x-12,y-45,'#a63743');
   block(c,x-8,y-31,16,11,'#ba6437');

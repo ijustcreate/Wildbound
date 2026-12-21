@@ -52,6 +52,10 @@ function paintMeadow(ctx){
    const green=Math.min(turf.length-1,Math.floor(cover*turf.length));
    // The broken band still has fully opaque terrain underneath. Its few
    // flattened squares end at the actual rim rather than widening the hole.
+   if(d<43){
+    ctx.globalAlpha=(1-d/43)*(.42+cover*.28);
+    fill(ctx,gx,gy,4,4,seed>.65?'#8e79cd':'#78549f');
+   }
    if(d<24){
     if(seed>.23+(d-8)*.03)continue;
     ctx.globalAlpha=.86;

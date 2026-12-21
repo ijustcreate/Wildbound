@@ -67,7 +67,7 @@ export class LobbyFireplaceBall {
     }
 
     const goal=LOBBY_FIREPLACE_GOAL;
-    if(dy<0&&this.y>goal.y){
+    if(this.fireplaceGoal!==false&&dy<0&&this.y>goal.y){
       const projectedX=this.x+(goal.y-this.y)*dx/dy;
       const offset=projectedX-goal.x;
       if(Math.abs(offset)<=goal.halfWidth+16){
@@ -106,7 +106,7 @@ export class LobbyFireplaceBall {
     for(let i=0;i<steps;i++){
       const nextX=this.x+this.vx*stepTime;
       const nextY=this.y+this.vy*stepTime;
-      if(this.y>=goal.y&&nextY<goal.y){
+      if(this.fireplaceGoal!==false&&this.y>=goal.y&&nextY<goal.y){
         const crossing=(this.y-goal.y)/(this.y-nextY);
         const goalX=this.x+(nextX-this.x)*crossing;
         if(Math.abs(goalX-goal.x)<=goal.halfWidth){

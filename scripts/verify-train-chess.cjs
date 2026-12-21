@@ -66,12 +66,20 @@ try{await w.loadFile(path.join(process.env.WILDBOUND_VERIFY_APP||root,'index.htm
  const match=localChessMatch(g);
  ok(match?.players.w===p.id&&match.players.b===guest.id,'visitor accepts Black');
  const wizard=[...board.querySelectorAll('button')].find(b=>b.textContent==='Wizard chess');
- ok(wizard.getClientRects().length && board.querySelector('.wb-chess-settings').hidden,'train shows Wizard chess for equipped wand with options closed');
+ ok(board.querySelector('.wb-teacher-options').hidden && board.querySelector('.wb-teacher').hidden,'local opponent has no solo teacher or rival speech');
+ ok(wizard.hidden,'shared match requires both players to carry a wand');
+ guest.inventory[0]={type:'starter_wand',qty:1};
+ const key=key=>board.querySelector('canvas').dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
+ key('ArrowLeft');key('ArrowRight');
+ ok(wizard.getClientRects().length && board.querySelector('.wb-chess-settings').hidden,'train shows Wizard chess with both wands present');
  wizard.click();
  ok(!board.querySelector('.wb-chess-outfits').hidden,'White can enable wizard mode');
- const key=key=>board.querySelector('canvas').dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
  key('Enter');key('ArrowUp');key('Enter');
  ok(board.dataset.ownerDevice===guest.device,'White move hands over to Black');
+ guest.inventory[0]=null;
+ g.update(.025,{});
+ const {placeWildboundChessOverlay}=await import('./src/wildbound-chess-ui.mjs');
+ placeWildboundChessOverlay(g,{dynamicShadows:false});
  ok(wizard.hidden && board.querySelector('.wb-chess-outfits').hidden,'Black cannot borrow White wand or storage');
  for(let i=0;i<5;i++)g.update(.025,{});
  ok(t.distance!==start&&p.trainRide&&guest.trainRide,'both riders travel during chess');
@@ -80,6 +88,7 @@ try{await w.loadFile(path.join(process.env.WILDBOUND_VERIFY_APP||root,'index.htm
  key('ArrowUp');key('Enter');
  ok(match.game.moves.length===1,'out of turn input ignored');
  ok(board.querySelector('.wb-chess-focus').textContent.startsWith('e7'),'Black starts on own pawn');
+ guest.inventory[0]={type:'starter_wand',qty:1};
  press(0);press(12);press(0);
  ok(board.dataset.ownerDevice==='keyboard','Black move hands back to White '+board.querySelector('.wb-chess-focus').textContent);
  ok(board.querySelector('.wb-chess-focus').textContent.startsWith('e3'),'White cursor restored');
@@ -105,7 +114,7 @@ try{await w.loadFile(path.join(process.env.WILDBOUND_VERIFY_APP||root,'index.htm
    const toggle=[...solo.querySelectorAll('button')].find(b=>b.textContent==='Wizard chess');
    ok(toggle.getClientRects().length && solo.querySelector('.wb-chess-settings').hidden,'park shows Wizard chess for backpack wand with options closed');
    const previous=toggle.getAttribute('aria-pressed');
-   for(const key of [4,4,0])for(const down of [true,false]){
+   for(const key of [4,14,0])for(const down of [true,false]){
     pad.buttons[key].pressed=down;
     solo.stepWildboundChessController(pad,[],{confirm:0,back:1});
    }

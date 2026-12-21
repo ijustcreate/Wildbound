@@ -43,6 +43,7 @@ export const SLOTS = [
 ];
 import {albumItems} from './album-gear.mjs';
 export const ITEMS = {
+  whale_fishing_pole:{name:'Marlow fishing pole',stack:1,supplyOnly:true,color:'#b99a69',sellPrice:7,description:'A salvaged fishing pole. Fish from the stern of the Wayfarer inside the whale.'},
   ...albumItems,
   ...BRINEBELL_ITEMS,
   phoenix_down_potion:{name:'Phoenix Down Potion',devOnly:true,stack:1,rarity:'unique',supplyOnly:true,questReward:true,color:'#ffa35e',description:'Revives a departed explorer. Available through developer tools.'},
@@ -401,6 +402,11 @@ export const ITEMS = {
     color: "#cbbc68",
     description: "T / D-pad down: toss to distract a biting plant.",
   },
+  maple_lemonade:{name:'Lemonade',base:'potion',food:true,heal:20,stack:10,color:'#efcd60',artColor:'#efcd60',supplyOnly:true,description:'Restores up to 20 health when used.'},
+  maple_hamburger:{name:'Hamburger',base:'potion',food:true,heal:25,stack:10,color:'#bb7136',artColor:'#bb7136',supplyOnly:true,description:'Restores up to 25 health when used.'},
+  maple_ice_cream_vanilla:{name:'Vanilla Ice Cream',base:'potion',food:true,heal:30,stack:10,color:'#f4e5bd',artColor:'#f4e5bd',supplyOnly:true,iceCream:true,description:'Restores up to 30 health when used.'},
+  maple_ice_cream_chocolate:{name:'Chocolate Ice Cream',base:'potion',food:true,heal:30,stack:10,color:'#976950',artColor:'#976950',supplyOnly:true,iceCream:true,description:'Restores up to 30 health when used.'},
+  maple_ice_cream_strawberry:{name:'Strawberry Ice Cream',base:'potion',food:true,heal:30,stack:10,color:'#ce9da3',artColor:'#ce9da3',supplyOnly:true,iceCream:true,description:'Restores up to 30 health when used.'},
   apple: {name:'Apple',food:true,stack:20,color:'#bc4e3c',description:'Eat from your backpack to restore 12 health. Fresh apples can be caught, carried and thrown.'},
   coconut: {
     name: "Coconut",

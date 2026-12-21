@@ -81,6 +81,10 @@ export function graveyardWorld(seed=0) {
     {x:694,y:1230,w:8,h:46},{x:898,y:1230,w:8,h:46}]});
   const mausoleumSites=graveyardHash(seed,17,5)<.5?[[496,386],[1104,386]]:[[496,386],[800,386],[1104,386]];
   for(const [x,y] of mausoleumSites) {
+    // Turn above the first row of plots, below the two yew trunks.
+    const row=Math.floor((y+30)/32);
+    for(let tx=Math.floor(Math.min(800,x)/32);tx<=Math.floor(Math.max(800,x)/32);tx++)
+      terrain[row*50+tx]='path';
     // The facade/cornice overhangs its nominal 128px body by 6px on both
     // sides. Keep the feet-plane solid footprint aligned to the visible stone.
     const p=prop('mausoleum',x,y,136,{width:128,depth:64,height:120,variant:graveyard.mausoleums.length,

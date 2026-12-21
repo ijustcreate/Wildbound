@@ -1,7 +1,13 @@
+import {ITEMS} from './items.mjs';
 import {REEDWATCH_OUTFITS} from './reedwatch-gear.mjs';
 import {REEDWATCH_CAST,REEDWATCH_WARDS} from './reedwatch-layout.mjs';
 
 export const dressed=p=>Object.entries(REEDWATCH_OUTFITS.ventress).every(([slot,id])=>p.equipment?.[slot]===id);
+const carriesBlade=item=>item&&(ITEMS[item.type]?.energyBlade||item.contents?.some(carriesBlade));
+export function canEnterTemple(p){
+ return Boolean(ITEMS[p.equipment?.hand1]?.energyBlade||ITEMS[p.equipment?.hand2]?.energyBlade||
+  p.inventory?.some(carriesBlade)||(p.npcQuests?.reedwatch?.opened&&dressed(p)));
+}
 export const altarDoor={x:13646,y:2349};
 export const progress=p=>((p.npcQuests??={}).reedwatch??={});
 const [west,mill,east]=REEDWATCH_WARDS;

@@ -79,6 +79,24 @@ test('saved cursor retains redo; replaying different legal move removes the old 
   assert.equal(restored.moves.length,1);
 });
 
+test('pass and play restores Black to move without changing old solo saves', () => {
+  const board = new WildboundChess({level:2});
+  move(board,'e2','e4');
+  const solo = board.save();
+  assert.equal(new WildboundChess(solo).passAndPlay,false);
+  assert.equal(new WildboundChess({...solo,passAndPlay:'false'}).passAndPlay,false);
+  board.passAndPlay = true;
+  const shared = new WildboundChess(JSON.parse(JSON.stringify(board.save())));
+  assert.equal(shared.passAndPlay,true);
+  assert.equal(shared.position.turn,'b');
+  assert.deepEqual(shared.save(),{...solo,passAndPlay:true});
+  move(shared,'d7','d5');
+  shared.undo();
+  assert.equal(new WildboundChess(shared.save()).position.turn,'b');
+  assert.ok(shared.redo());
+  assert.equal(shared.position.turn,'w');
+});
+
 test('threefold claims survive save and automatic fivefold ends play', () => {
   const board = new WildboundChess();
   const shuffle = [['g1','f3'],['g8','f6'],['f3','g1'],['f6','g8']];
@@ -137,7 +155,7 @@ test('wizard capture strikes, defeats and occupies, including en passant',async(
   const at=ms=>wizardFrame([0,52],[42,26],target,ms,motion);
   assert.equal(at(0).actor.x,0);
   assert.ok(at(motion.hit).victim.flash && at(motion.hit).actor.strike>.9);
-  assert.equal(at(motion.hit).actor.y,target[1]);
+  assert.ok(at(motion.hit).actor.y > 26 && at(motion.hit).actor.y < 52);
   assert.equal(at(motion.hit+100).victim.clip,'hurt');
   assert.equal(at(motion.hit+510).victim.clip,'death');
   assert.equal(at(motion.occupy).victim,null);
@@ -301,24 +319,67 @@ test('seats follow history and cheers continue for every winner',async()=>{
  assert.deepEqual(chessSpectators(new WildboundChess()),{w:[],b:[]});
 });
 
-test('captured armies walk offstage on opposite sides through turns without changing board coordinates',async()=>{
- const {railPose}=await import('../src/wildbound-chess-crowd.mjs');
+test('captured armies enter once and rest at visible rail anchors through every angle',async()=>{
+ const {railPose,spectatorsAt}=await import('../src/wildbound-chess-crowd.mjs');
  const {chessView}=await import('../src/wildbound-chess-view.mjs');
- for(const side of ['w','b'])for(let i=0;i<15;i++){
-  const sample=(angle,time)=>{
-   const view=chessView(angle),{x,y}=railPose(view,side,i,time,Infinity);
-   const [file,row]=view.cell(x,y-7);
-   assert.ok(x>0 && x<392 && y>28 && y<270);
-   assert.ok(side==='w'?file< -1&&file> -2.2:file>9&&file<10.2);
-   assert.ok(row>-.48&&row<8.48);
-   return row;
-  };
-  const path=Array.from({length:20},(_,t)=>sample(0,t*380));
-  assert.ok(Math.max(...path)-Math.min(...path)>.6);
-  for(let step=0;step<32;step++)for(const [t,row] of path.entries()){
-   assert.ok(Math.abs(sample(step*Math.PI/16,t*380)-row)<1e-6);
+ const bounds={left:2,right:390,top:0,bottom:255};
+ for(let step=0;step<32;step++)for(const side of ['w','b'])for(let i=0;i<15;i++){
+  const view=chessView(step*Math.PI/16);
+  const arrival=railPose(view,side,i,500,500,bounds);
+  const end=railPose(view,side,i,1300,1300,bounds);
+  const later=railPose(view,side,i,70000,Infinity,bounds);
+  assert.equal(arrival.moving,true);
+  assert.equal(end.moving,false);
+  assert.deepEqual([end.x,end.y],[later.x,later.y]);
+  for(const u of [arrival,end])assert.ok(u.x>=28&&u.x<=364&&u.y>=53&&u.y<=241);
+ }
+ const view=chessView(),pawn={capture:'P'},queen={capture:'Q'};
+ const fake={spectators:{w:[pawn,queen],b:[]},drawnView:view,arrivals:new Map(),railBounds:bounds,
+  vignette:{actors:[{id:pawn,emote:'sad',text:'Your Majesty.'},{id:queen,emote:'heart',text:'You did well.'}],id:'queen-comfort',move:'approach',started:1000,duration:2850}};
+ const baseline=railPose(view,'w',0,1000,Infinity,bounds);
+ const approaching=spectatorsAt(fake,1300,null)[0];
+ assert.ok(approaching.moving&&Math.hypot(approaching.x-baseline.x,approaching.y-baseline.y)>.1);
+ assert.equal(spectatorsAt(fake,1850,null)[0].scene.text,'Your Majesty.');
+ const atRest=spectatorsAt(fake,4000,null)[0];
+ assert.deepEqual([atRest.x,atRest.y],[baseline.x,baseline.y]);
+ assert.equal(atRest.moving,false);
+});
+
+test('pawn captures walk directly on their legal diagonal at every view, including en passant',async()=>{
+ const {wizardFrame,chessTiming}=await import('../src/wildbound-chess-armies.mjs');
+ const {chessView}=await import('../src/wildbound-chess-view.mjs');
+ for(const [fen,from,to] of [
+  ['4k3/8/3p4/4P3/8/8/8/4K3 w - - 0 1','e5','d6'],
+  ['4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1','e5','d6'],
+  ['4k3/8/8/8/4pP2/8/8/4K3 b - f3 0 1','e4','f3'],
+ ]){
+  const start=chessIndex(from),end=chessIndex(to);
+  const moves=legalChessMoves(chessPosition(fen),start);
+  const m=moves.find(m=>m.to===end&&m.capture);
+  assert.ok(m);
+  assert.equal(moves.some(m=>m.capture&&((m.from&7)===(m.to&7)||(m.from>>3)===(m.to>>3))),false);
+  const motion={...m,...chessTiming(m,true)};
+  for(let i=0;i<8;i++){
+   const v=chessView(i*Math.PI/4), center=id=>v.point((id&7)+.5,(id>>3)+.5);
+   const a=center(start),b=center(end),c=center(m.takeAt??end);
+   const dx=b[0]-a[0],dy=b[1]-a[1];
+   for(const ms of [0,motion.approach/2,motion.hit,motion.occupy-1,motion.occupy+20,motion.duration]){
+    const {actor,victim}=wizardFrame(a,b,c,ms,motion);
+    assert.ok(Math.abs((actor.x-a[0])*dy-(actor.y-a[1])*dx)<1e-6);
+    if(ms===motion.hit)assert.ok(victim?.flash);
+    if(ms===motion.duration)assert.ok(Math.hypot(actor.x-b[0],actor.y-b[1])<1e-6);
+   }
   }
  }
+});
+
+test('capture-source hints mark the attacker, count en passant and ignore an illegal pin',async()=>{
+ const {chessCaptureSources}=await import('../src/wildbound-chess.mjs');
+ const ep=chessPosition('4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1');
+ assert.deepEqual([...chessCaptureSources(ep)],[chessIndex('e5')]);
+ const pinned=chessPosition('k3r3/8/8/8/8/3p4/4P3/4K3 w - - 0 1');
+ assert.equal(chessCaptureSources(pinned).has(chessIndex('e2')),false);
+ assert.equal(chessCaptureSources(chessPosition()).size,0);
 });
 
 test('Wizard Chess accepts wands carried by the player and excludes storage',async()=>{

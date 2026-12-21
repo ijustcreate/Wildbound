@@ -1,0 +1,20 @@
+# iPhone chess scale, terrain and army artwork
+
+BUG-01005 through BUG-01010. Both phone photos showed an enlarged field. Zooming the page also cut off the lesson and dock. The portrait layout now fits just the canvas to the projected field and thin carved rim. The 390 × 844 reference measures 377.5 CSS pixels across the Meadow diamond and 334.8 across the straight board. At 375 × 667 those spans are 362.7 and 321.7. The page stays at 1×. Rendering, shadow projection and taps use the same board density, up to 3× on touch screens.
+
+The board uses a 1.30 multiplier about the feet of humanoids and mounted riders. Captured spectators, portraits, carvings, Wild Court and the riderless Monster wolf keep their scale. The adjustment covers shadows, selection, effects and vegetation cutaways. The shared build also contains the pass-and-play, Christmas and landscape changes from alphav0.163.
+
+The small gear maps and fractional paint transforms softened art before the final nearest-neighbor draw. Reviewed the photos, the shield and sword standard, the shield review and study 81. Replaced doubled details with single-pixel heraldry, faceplates, headgear and native weapons. Weapon pixels are sampled around the grip. Riders and mounts now scale together after rasterization. Revised Dusk Coven and Wild Court details. Kept all authored rigs intact.
+
+Review passes found an abrupt cut at the edge, overpowering outer squares, and soft horse, visor and weapon detail. The final Meadow uses a darker continuation of the same projected Endless grass and seeded grain with anchored props, a shallow turf lip and a soft outer fade. The inlays and seams rotate with the table, including on the wooden Endless rim. The playable 8 × 8 bounds and Endless pan controls are unchanged.
+
+## Checks
+
+- 84 chess and native-art tests passed. Regenerated and inspected the art audit. The layout sweep includes 256 angles each for Meadow and carved phone boards.
+- Muted, isolated Electron checks covered Wizard play and combat, scaled bounds for all seven armies, eight facings, cards, seven window sizes, Meadow surface and controller hints, corner inlays, king beacons, captures and wave reload.
+- Compared the 80 × 96 idle pose caches directly in WebKit at idle phase 0.25. Across both reference armies, six roles and eight directions, partially transparent pixels fell from 24,313 of 84,388 nontransparent pixels in alphav0.162 to 33 of 79,155 in alphav0.164. This measures edge blending before display scaling. It does not measure all perceived blur.
+- WebKit tested 390 × 844 and 375 × 667 in both orientations. The phone checks cover viewport zoom, stable panels, corner taps, e2 to e4, settings, shared turns and AI handoff. Tests wait for a completed turn before sampling the board.
+- Built dist/web-alphav0.164 with scripts/build-web.cjs --versioned from modified Wildbound_worlds at f939494705ad9690376d286c447a5ebc510748e5. The mobile landing test passed five layouts. Both staged URLs booted and the Electron web bundle check passed with no missing files or renderer errors.
+- Pages commit ea60f179d2d32fb84b4b21cd7c57ae29f7e473a3 contains the release and Alpha pointers. Workflow 50731640907 built the artifact, but GitHub rejected the accumulated archive at an estimated 11,055,558,656 tar bytes. The parallel BUG-01017 archive change 38d86a0b90bb4f92c78803e4623995607cf93313 retained the current release. GitHub Pages deployment 50738905429 succeeded. Both staged routes loaded the exact local bundle and showed the correct version in Input Settings.
+
+The shared iPhone WebKit release check reached Input Settings at https://ijustcreate.github.io/Wildbound/releases/alphav0.164/ after checking the live bundle against the local build. The stable link is https://ijustcreate.github.io/Wildbound/alpha/. Physical iPhone Safari, existing Home Screen installations and hardware controllers remain unverified. This web release leaves desktop builds, shortcuts, normal and preview profiles, and the source branch history untouched.

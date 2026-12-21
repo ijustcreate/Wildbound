@@ -1,0 +1,24 @@
+# Wizard Chess motion, meadow and captures
+
+Modified Wildbound_worlds source based on f9394947. No package, launcher, player profile or remote changes. Diagnostics were stale. All runs used muted Electron and temporary user data.
+
+Rotation rebuilt the timber, outer terrain and temporary surfaces for every intermediate angle. Keep one sized apron, reuse field pixels and the moving surface, and reserve the board cache for stopped views. Cache bounded idle and walk poses including separate court pawn masks. Distribute facing transitions and idle phases, and time marching from each departure. The former idle timer sampled everyone at 125 ms and opening steps shared a single clock.
+
+The first expanded rim clipped at the top and the second checker pattern competed with the legal field. Restored the fitted rim. Meadow tufts use the project painter with quieter contrast inspired by the local grass study 3 (no matching review pins). Project spectator feet onto solid grass before the timber fade. Reviewed the diamond and square-on views, both captured character ranks and small layouts. Checked all eight stops in verify-chess-meadow and 16 angles computationally.
+
+Regular Wizard victims use deterministic shards cut from the original 17-wide palette sprites, keyed to the existing hit and fall interval. Keep them out of the character seats and retain the captured-piece tray. First chips hid behind a close attacker. Spread them outward earlier, then add a one-pixel light edge to separate dark stone from grass. Inspected all twelve carvings and mixed e4xd5 in verify-chess-crumble. The regular-army check uses offscreen rendering because hidden windows sometimes delivered only one frame per second and timed out the opening. 73 chess tests passed. No physical controller or packaged game test.
+
+scripts/profile-chess.cjs uses one solo player, starting 32-piece meadow, dynamic shadows, no world simulation, 1440 x 900 offscreen at a 60 Hz target. Measured animation-frame intervals in ms (median / p95 / worst), including gaps between turns. Baseline to final run: idle 16.6 / 18.4 / 22.6 to 16.6 / 18 / 20.1, first rotation circuit 109.6 / 194.4 / 211.7 to 17.2 / 58 / 97.9, repeat circuit 128.2 / 190.9 / 207.3 to 16.6 / 33.4 / 51.9. Warm callback median 50.2 to 12.3 ms. Runs vary with load, and cold stalls remain. An intermittent GPU diagnostic after the capture harness exited was absent after closing the dialog before quitting.
+
+## Open meadow revision · BUG-00975
+
+The approved concept calls for grass to dissolve into the scene outside the seats. The old wood beneath the fade kept the entire oval opaque. Removed the timber, platform and CSS shadow for the 8×8 meadow only. Renamed the option Meadow while keeping its saved value. Kept camera, character sprites, rules and Endless terrain. Reused the native meadow painter and project trees and rocks. No matching review pins. The initial fringe was too regular and the tufts formed rows. Broke up the silhouette with deterministic clusters and varied flower group positions, then outlined coordinates for contrast.
+
+Muted Electron passed verify-chess-meadow, verify-chess-teacher and verify-chess-crumble. Checked both ranks visually and sampled opacity at all 30 seats and the four fading edges at each of eight stops in both aspect ratios. 73 chess tests passed. Source only, same base f9394947. No package, publication, physical controller or phone test.
+
+## Sway and shallow turf · BUG-00988 and BUG-00916
+
+The flat 8×8 checks needed height and the painted grass was still. The top stays registered with the existing camera and inputs. A three-pixel turf ledge and two-pixel contact shadow follow each column’s near edge. The transparent fringe and character seats remain on the lower meadow. The desktop grass study 3 and existing Endless tips informed density. No matching grass or wind pins.
+
+The first clumps repeated too evenly. Varied height, coverage and timing, then aligned the passing gust across both surfaces. A single 10 Hz overlay uses the shared vegetation wind and stops under reduced motion. Rendering each stamp separately made turns costly, so stamps now share a native pixel buffer. Offscreen Electron 1440×900 dynamic shadows, starting position, median / p95 / worst frame intervals in ms before and after: idle 16.7 / 18.2 / 46.1 to 16.7 / 17.8 / 24.5, repeat turns 16.7 / 29.8 / 76.9 to 16.6 / 36.2 / 46.3. Results vary with load. Some turns still exceed one frame. Isolated source only on f9394947 with local changes. No package or physical controller test.
+Final checks passed in verify-chess-meadow and all 73 chess tests. Verified motion at six timestamps, static fallback, registration, ledge depth, eight angles and three small layouts. Decoded a muted seven-second capture at 1, 3 and 6 seconds.

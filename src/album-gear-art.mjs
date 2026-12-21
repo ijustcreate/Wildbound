@@ -1,3 +1,5 @@
+import {guardianRavenPose} from './guardian-raven.mjs';
+import {drawRavenPose} from './raven-art.mjs';
 import {albumKits} from './album-gear.mjs';
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 
@@ -86,6 +88,18 @@ export function albumClothes(c,p,d,id,time){
   const edge=id==='snow_queen'?'#e9faff':id==='godmother'?'#d7bce9':'#bd3637';
   for(const sign of [-1,1])line(sign*5,top-1,center,top+2,edge,3);
  }else if(!rear&&cut!=='mail')box(center-1,top+1,2,2,trim);
+ if(id==='medivh'){
+  for(const f of [-1,1]){
+   for(let i=0;i<4;i++){
+    const u=f*(4+i),v=top-2;
+    poly('#100f19',[u,v],[u+f*3,v-1],[u+f*(2+i),v+7-i*2],[u,v+4]);
+    line(u,v+1,u+f*(1+i),v+5-i*2,'#36404c');
+   }
+   line(6*f,top-2,center,top+1,'#89613b',3);
+   line(6*f,top-2,center,top+1,trim);
+  }
+  if(!rear)gem(center,top+2,'#cc3036');
+ }
  if(cut==='jacket'&&rear)gem(0,top+3,trim);
 }
 
@@ -110,7 +124,31 @@ export function albumHead(c,h,d,id){
   if(!rear&&sign<1){box(x-3,-1,3,3,ink);line(x-4,-2,x+1,0,ink);}
   break;
  }
- case 'baba_yaga':case 'godmother':case 'veiled_guest':{
+ case 'medivh':{
+  for(const f of [-1,1]){
+   for(let j=0;j<3;j++){
+    const u=f*(7+j*2);
+    poly('#0b101b',[f*4,4],[u,4-j],[u+f*2,3-j],[u-f,10-j*2]);
+    line(f*6,5,u,5-j,'#374455');
+   }
+   line(f*7,4,f*2,7,'#946440',2);line(f*7,4,f*2,6,trim);
+  }
+  poly(ink,[-9,5],[-7,-6],[-1,-12],[5,-9],[8,-4],[9,5],[5,3],[3,-4],[0,-7],[-4,-3],[-5,4]);
+  poly(dark,[-8,4],[-6,-6],[-1,-11],[5,-8],[7,-3],[8,4],[6,2],[4,-4],[0,-8],[-5,-3],[-6,3]);
+  line(-7,1,-6,-5,cloth,2);line(-6,-5,-1,-10,'#bb5860');line(0,-10,5,-7,cloth);
+  if(!sign&&!rear){
+   // Shade the inside of the cowl and taper the beard over the clasp.
+   poly('#281922',[-5,-3],[0,-9],[5,-3]);
+   line(-4,-3,0,-4,'#503034');line(0,-4,4,-3,'#503034');
+   poly('#321f25',[-4,2],[-2,3],[2,3],[4,2],[3,5],[0,8],[-3,5]);
+   line(-3,3,-1,6,'#674037');line(2,4,1,6,'#523135');
+   box(-1,4,2,1,'#ab7056');
+  }
+  if(rear)box(-6,-5,13,10,cloth);
+  else {line(-5,-3,0,-8,'#c8845e');line(0,-8,5,-3,'#9b5441');}
+  break;
+ }
+ case 'baba_yaga':case 'godmother':{
   const hood=id==='baba_yaga'?'#a83f34':cloth;
   poly(ink,[-8,1],[-7,-7],[-1,-11],[5,-9],[8,-4],[8,1],[4,-3],[-4,-3]);
   poly(hood,[-7,-1],[-6,-7],[-1,-10],[5,-8],[7,-3],[4,-4],[-4,-4]);
@@ -119,7 +157,7 @@ export function albumHead(c,h,d,id){
    line(-6,-5,-7,1,trim,2);line(6,-5,7,1,trim,2);
    line(-2,-9,4,-9,'#be9bdf',2);
   }
-  if(rear||id==='veiled_guest'){box(-6,-5,13,10,id==='veiled_guest'&&!rear?'#181729':hood);line(-6,3,0,6,dark,2);line(0,6,6,3,dark,2);}
+  if(rear){box(-6,-5,13,10,hood);line(-6,3,0,6,dark,2);line(0,6,6,3,dark,2);}
   if(rear){line(-5,-4,-2,2,dark);line(-2,2,4,4,dark);box(1,-4,3,1,trim);}
   else if(id==='baba_yaga')for(const s of [-1,1])for(let i=0;i<5;i++)box(s*5+(i%2),1+i*2,2,2,i%2?'#b69e89':'#e4d4bb');
   break;
@@ -165,7 +203,7 @@ export function albumHead(c,h,d,id){
   break;
  }
 }
-export const mantles=new Set(['morgan_le_fay','snow_queen','prospero','faust','glinda','godmother','nimue','oberon','veiled_guest']);
+export const mantles=new Set(['morgan_le_fay','snow_queen','prospero','faust','glinda','godmother','nimue','oberon','medivh']);
 export function albumMantle(c,p,d,id,time){
  const {poly,line,box}=pen(c,p.chest),[,cut,dark,cloth,trim]=albumKits[id];
  const side=Math.abs(turn[d])===1,back=d>=3&&d<=5;
@@ -185,7 +223,7 @@ export function albumMantle(c,p,d,id,time){
   }else if(id==='snow_queen'||id==='godmother'){
    line(u-3,n-7,u+3,n-7,trim);line(u,n-10,u,n-4,trim);
    line(u-2,n-9,u+2,n-5,trim);line(u+2,n-9,u-2,n-5,trim);
-  }else if(id!=='veiled_guest'){
+  }else if(id!=='medivh'){
    line(u-2,n-7,u,n-5,trim);line(u,n-5,u+2,n-7,trim);box(u,n-9,1,3,trim);
   }
  }
@@ -196,6 +234,17 @@ export function albumTail(c,p,d,time){
   line(a,b,u,v,'#542735',3);line(a,b,u,v,'#bd6034');
  }
 }
+
+// Use the same articulated NPC as a wild raven. Its local ground plane
+// is the staff cap, so no second shadow or world altitude is applied.
+export function drawGuardianRaven(c,p,d,actor,time){
+ const cap={x:p.handR.x+staffLean(d),y:p.handR.y-19};
+ const pet=guardianRavenPose(actor.guardianFlight??{moving:!!actor.moving,amount:Number(!!actor.moving)},time,cap,
+  {...p.chest,faceX:actor.faceX,faceY:actor.faceY});
+ c.save();c.translate(Math.round(pet.x-pet.faceX),Math.round(pet.y));c.scale(.43,.43);
+ drawRavenPose(c,pet,time);c.restore();
+}
+const staffLean=d=>d===0?0:d>=1&&d<=4?-8:8;
 
 export function albumProp(c,hand,d,tool,time,icon=false){
  const {box,line,poly,gem}=pen(c,hand),s=d>=3&&d<=5?-1:1;
@@ -248,7 +297,15 @@ export function albumProp(c,hand,d,tool,time,icon=false){
   box(-2,-9,1,3,pale);box(2,-9,1,4,'#cd6429');break;
  case 'stick':
   box(-4,-4,9,4,ink);box(-4,-4,9,1,'#94a0b8');box(-2*s,-7,1,3,ink);gem(-2*s,-8,'#f13554');box(2*s,-5,2,1,'#ef4851');break;
- case 'seal':gem(0,-3,'#922d45');break;
+ case 'atiesh':{
+  const y=icon?-9:-19,tip=icon?0:staffLean(d);
+  const foot=icon?base:d===0?19:base;
+  line(0,foot,0,0,ink,3);line(0,0,tip,y,ink,3);
+  line(0,foot,0,0,'#87543d');line(0,0,tip,y,'#ab7151');
+  box(tip-3,y,7,2,ink);box(tip-2,y,5,1,gold);
+  gem(tip,y+3,'#238acf');box(tip-1,y+2,2,1,'#7feaff');box(tip+1,y+4,1,1,'#3250a8');box(tip-2,y+6,4,1,gold);
+  break;
+ }
  }
 }
 const darkWood='#734437';

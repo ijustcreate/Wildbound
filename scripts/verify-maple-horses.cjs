@@ -1,0 +1,38 @@
+const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process');
+// Reuse the isolated, muted heritage Electron harness.
+const source=fs.readFileSync(path.join(__dirname,'verify-maple-heritage.cjs'),'utf8');
+const start=source.indexOf(' p.mapleWest=true;t.finalGame.western=true;');
+const end=source.indexOf(' return {images,checks,failure:',start);
+if(start<0||end<0)throw Error('Heritage harness changed');
+const body=`
+ p.mapleWest=true;t.finalGame.western=true;
+ const {mapleTeamTarget,useMapleTeam,tickMapleTeam}=await import('./src/maple-horse-team.mjs');
+ mapleTeamTarget(g,p);
+ const {horses,wagons}=t.finalGame.mapleTeams,w=wagons[0],h=horses[0];
+ view('stable',X(117),Y(280));
+ Object.assign(p,{x:w.x,y:w.y});
+ check('needs horse',mapleTeamTarget(g,p)?.action==='need');
+ Object.assign(h,{x:w.x+105,y:w.y});
+ useMapleTeam(g,p,mapleTeamTarget(g,p));
+ check('hitched',w.horseId===h.id);
+ useMapleTeam(g,p,mapleTeamTarget(g,p));
+ const before=w.x;
+ for(let i=0;i<12;i++)tickMapleTeam(g,p,{y:-1,attack:i===0},{},.05);
+ check('driver moves wagon',w.x!==before);
+ shot('driving',{x:w.x+40,y:w.y,zoom:1.05});
+ useMapleTeam(g,p,{action:'leave',wagon:w});
+ useMapleTeam(g,p,{action:'mount',horse:h});
+ const next=w.x;
+ for(let i=0;i<12;i++)tickMapleTeam(g,p,{y:-1},{},.05);
+ check('rider moves wagon',w.x!==next);
+ shot('riding',{x:h.x-45,y:h.y,zoom:1.05});
+ useMapleTeam(g,p,{action:'dismount',horse:h});
+ useMapleTeam(g,p,{action:'unhitch',horse:h});
+ check('unhitched',!w.horseId);
+`;
+const generated=source.slice(0,start)+body+source.slice(end);
+const file=path.join(__dirname,'.maple-horse-harness.cjs');
+fs.writeFileSync(file,generated.replace("'maple-heritage'","'maple-horses'"));
+const result=cp.spawnSync(process.execPath,[file],{stdio:'inherit'});
+fs.unlinkSync(file);
+process.exit(result.status??1);

@@ -45,13 +45,23 @@ test("Seeded rivers and bridges are reproducible and span both banks", () => {
     c = generateWorld(54);
   assert.deepEqual(a, b);
   assert.notDeepEqual(a.scenery, c.scenery);
-  assert.equal(a.terrain.filter((t) => t === "bridge").length, 54);
-  for (const row of [8, 24, 40])
-    assert.equal(
-      a.terrain.slice(row * 50, row * 50 + 50).filter((t) => t === "water")
-        .length,
-      0,
-    );
+  // Curved channels need wider decks where consecutive rows shift.
+  // Check both crossings and both dry landings on every deck row.
+  for (let y = 0; y < 50; y++) {
+    const row = a.terrain.slice(y * 50, y * 50 + 50);
+    if (![8, 24, 40].some(center => Math.abs(center - y) <= 1)) {
+      assert.ok(!row.includes("bridge"));
+      continue;
+    }
+    assert.ok(!row.includes("water"));
+    for (const half of [row.slice(0, 25), row.slice(25)]) {
+      const first = half.indexOf("bridge"), last = half.lastIndexOf("bridge");
+      assert.ok(last - first >= 2);
+      assert.ok(half.slice(first, last + 1).every(tile => tile === "bridge"));
+      assert.equal(half[first - 1], "grass");
+      assert.equal(half[last + 1], "grass");
+    }
+  }
   assert.equal(a.terrain[25 * 50 + 25], "grass");
 });
 test("Water blocks movement but bridge deck is passable", () => {

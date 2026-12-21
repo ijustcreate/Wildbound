@@ -1,8 +1,13 @@
+import {tickCabin} from './rv-cabin.mjs';
+import {interactHouseVehicle,houseVehicleEntry,houseVehicleForPlayer} from './house-vehicles.mjs';
+import {observeFlooHearth} from './floo-travel.mjs';
+import {ALLEY_SHOP_HEARTH as DISCOVERY_SHOP} from './diagon-alley.mjs';
+import {tickWhaleOcean,whaleRoomStep} from './whale.mjs';
 import {equippedShield} from './items.mjs';
 import {tickMini} from './miniature-railway.mjs';
 import {COVE,tickCove,coveBlocked,pool} from './skull-cove.mjs';
 import {mushroomActive} from './strange-mushroom.mjs';
-import {tickRvClimb} from './car-surface.mjs';
+import {carBlocks,tickRvClimb} from './car-surface.mjs';
 import {cacheHint} from './regional-caches.mjs';
 import {COTTAGE,cottageBlocked} from './keeper-cottage.mjs';
 import {tickVisits,tickShop,truckBlocks} from './maple-visits.mjs';
@@ -57,7 +62,7 @@ import {interactWildHomestead,wildHomesteadPrompt,tickWildHomestead,tickWildHome
 import {checkHomesteadStocking,homesteadStockingPrompt} from './homestead-stockings.mjs';
 import {activeHouseSeat,tickHouseSeat,nearbyStationSeat,houseSeatPrompt,interactHouseSeat} from './house-chair-seating.mjs';
 import {tickBoardInvitation,homesteadBoardFollowPrompt,homesteadBoardHolds,tryFollowHomesteadBoard} from './homestead-board.mjs';
-import {wildHomestead,wildHomesteadAt,wildHomesteadPoolAt} from './wild-homestead-layout.mjs';
+import {wildHomestead,wildHomesteadAt,wildHomesteadPoolAt,withFrontierHome} from './wild-homestead-layout.mjs';
 import {clearsSmallRock} from './terrain-support.mjs';
 import {tickCinderWraithPursuit} from './cinder-wraith-pursuit.mjs';
 import {tickNightEnemyHazards} from './night-enemies.mjs';
@@ -130,6 +135,7 @@ import {greyhavenMimBlocked} from './greyhaven-mim.mjs';
 import {greyhavenDuelDeckAt,tickGreyhavenOutlawPlayer} from './greyhaven-outlaws.mjs';
 import {recoverEmbeddedHogwartsWalker} from './hogwarts-layout.mjs';
 import {tickFreeRide,freeRidePrompt,mountParkedHorse,horseSheltered} from './greyhaven-free-riding.mjs';
+import {tickMapleTeam} from './maple-horse-team.mjs';
 import {greyhavenStableBlocked,tickGreyhavenStablePlayer} from './greyhaven-stables.mjs';
 import {castleExteriorBlocked} from './wild-castle-site.mjs';
 import {castleLandscapeBlocked} from './wild-castle-landscape.mjs';
@@ -137,8 +143,9 @@ import {interactTideglass,tideglassPrompt} from './tideglass-quest.mjs';
 import {interactLagoonMermaid,lagoonMermaidPrompt} from './lagoon-mermaids.mjs';
 import {HOLLOW_ROOM,advanceMountainDescent,beginMountainDescent,mountainDescentCorridor,mountainDescentLaunch,mountainHeight,mountainLand,mountainTerrainBlocked,mountainTrail} from './wild-mountain-layout.mjs';
 import {tickMountainEncounters} from './wild-mountain-encounters.mjs';
-import {tickYard} from './maple-yard-play.mjs';
+import {tickYard,wildRideTarget,beginYard} from './maple-yard-play.mjs';
 import {courtTarget,interactCourt,tickCourtSeat} from './maple-court-life.mjs';
+import {shockContact} from './maple-power.mjs';
 import {onCourt,courtBlocked,courtWater} from './maple-court.mjs';
 import {updateFinalExploration,wardBlocks} from './final-expedition.mjs';
 import {tickWildBiomeSpawns,syncWildWebs} from './wild-biome-spawns.mjs';
@@ -440,6 +447,9 @@ function nearCompartmentDoor(aisle,c,r,door){
 }
 import {nearBartok,nearShrineLedger} from './shadow-reliquary-art.mjs';
 export function trainInteraction(g,p,cs=null){
+ if(p.rvCabin||p.vehicleId&&houseVehicleForPlayer(g,p)?.kind==='rv')return interactHouseVehicle(g,p);
+ const ride=wildRideTarget(g,p);
+ if(ride?.yard)return beginYard(g,p,ride.yard,[]);
  if(onCourt(g.trainTest))return useBathroom(g,p)||interactCourt(g,p)||checkHomesteadStocking(g,p)||interactWildHomestead(g,p)||toggleDoor(g,p);
  if(cutBundle(g,p))return true;
  if(useCemetery(g,p))return true;
@@ -486,10 +496,12 @@ export function trainInteraction(g,p,cs=null){
  if(!r&&(interactRedwoodQuest(g,p)||interactRedwoodClimb(g,p)||interactRedwoodLake(g,p)))return true;
  if(redwoodCanopyActive(t,p))return false;
  if(!r&&interactCastle(g,p,switchWildLandsLayer))return true;
- if(!r&&(checkHomesteadStocking(g,p)||interactFlooHearth(g,p)))return true;
+ if(!r&&checkHomesteadStocking(g,p))return true;
  if(!r&&interactBrinebell(g,p))return true;
  if(!r&&interactReedwatch(g,p))return true;
  if(!r&&interactGreyhavenCast(g,p))return true;
+ // Match the prompt order when a quest item shares the hearth's reach.
+ if(!r&&interactFlooHearth(g,p))return true;
  if(castleStory(t.design.activeRoom))return interactCastleResident(g,p);
  if(!r&&openTrainTicketDialogue(g,p))return true;
  if(!r&&interactHogsmeade(g,p))return true;
@@ -537,6 +549,12 @@ function nearTrainChess(t,c,r){
   &&Math.hypot(Math.max(0,Math.abs(o.x-r.x)-o.w/2),Math.max(0,Math.abs(o.y-r.y)-o.h/2))<16);
 }
 export function trainPrompt(g,p){
+ if(p.rvCabin||p.vehicleId&&houseVehicleForPlayer(g,p)?.kind==='rv'){
+  const label=p.vehicleId?'RETURN TO RV AISLE':houseVehicleEntry(g,p)?.seat.label.toUpperCase();
+  return label?actionInputLabel(g,p,'interact')+' · '+label:'';
+ }
+ const ride=wildRideTarget(g,p);
+ if(ride)return actionInputLabel(g,p,'interact')+' · '+ride.label;
  if(bundleTarget(g.trainTest,p)>=0)return actionInputLabel(g,p,'interact')+' · CUT THE SILK';
  const cemetery=cemeteryPrompt(g.trainTest,p);
  if(cemetery)return actionInputLabel(g,p,'interact')+' · '+cemetery;
@@ -708,6 +726,9 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
   const use=input.interact&&!old.interact&&!social,jump=input.jump&&!old.jump;
   if(social)input.interact=false;
   t.previous.set(p.id,{...input});
+  observeFlooHearth(g,p,DISCOVERY_SHOP);
+  tickWhaleOcean(g,p,dt);
+  if(whaleRoomStep(g,p,input,old,dt))return;
   if(atriumDropping||t.greyhavenAtriumDrop){p.moving=false;p.walking=false;p.charge=0;return;}
   if(input.inventory&&!old.inventory){if(p.ui)p.ui=null;else g.openInventory?.(p);}
   tickEnergyBlade(g,p,dt);
@@ -766,6 +787,7 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
    }
    return;
   }
+  if(tickMapleTeam(g,p,input,old,dt))return;
   if(tickFreeRide(g,p,input,old,dt))return;
   if(tickBrinebellBoatPlayer(g,p,input,old,dt))return;
   if(tickNothingDesktopPlayer(g,p,input,old,dt)||tickMoonwalk(g,p,dt))return;
@@ -777,10 +799,15 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
   if(tickRailwayStoragePlayer(g,p,input,old,dt))return;
   let r=p.trainRide,c=r?cs[r.car]:null;const locomotionStep=p.step||0,motionStart=r?{car:r.car,x:r.x,y:r.y,gangway:!!r.gangway}:{x:p.x,y:p.y};let mx=clamp(input.x||0,-1,1),my=clamp(input.y||0,-1,1);const norm=Math.max(1,Math.hypot(mx,my));
   if(tickRvClimb(g,p,dt))return;
+  if(p.rvCabin&&tickCabin(g,p,input,dt)){
+   if(use||jump&&p.rvRest)interactHouseVehicle(g,p);
+   return;
+  }
   if(tickShop(g,p,input,use,dt))return;
-  if(onCourt(t)&&tickYard(g,p,input,use,jump,dt,(x,y)=>trainWorldBlocked(g,x,y,8,false,false,0,false,p)))return;
+  if((onCourt(t)||t.finalGame?.homeRides?.length)&&tickYard(g,p,input,use,jump,dt,(x,y)=>trainWorldBlocked(g,x,y,8,false,false,0,false,p)))return;
   if(usingToilet(g,p)||tickCourtSeat(g,p,input,use,jump)||tickCampLog(g,p,input,use,jump)||tickGardenBench(g,p,input,use,jump)||tickDivinationSeat(g,p,input,use,jump)||tickHouseSeat(g,p,input,use,jump))return;
   if(p.hp<=0){p.moving=false;return;}
+  if(onCourt(t))shockContact(g,p);
   if(isCharmed(p)){tickCharmedPlayer(g,p,dt);return;}
   if(p.stun>0||p.frozen>0||p.sleeping>0){p.moving=false;return;}
   if(use&&!(p.jumpHeight>0)&&interactShadowGate(g,p))return true;
@@ -1017,7 +1044,7 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
  for(const p of g.players){
   const service=railServiceForPlayer(t,p,groups);
   if(withRailService(t,service,()=>{
-   const changedRoom=tickTrainExplorer(g,p,dt,inputs,groups?.[service]||cs,atriumDropping,dismissedBoardPlayer);
+   const changedRoom=withFrontierHome(t,p.mapleWest,()=>tickTrainExplorer(g,p,dt,inputs,groups?.[service]||cs,atriumDropping,dismissedBoardPlayer));
    markRailwayRide(t,p.trainRide,service);
    return changedRoom;
   }))return true;
@@ -1131,7 +1158,7 @@ export function updateTrainWater(t,p,previous=p){
  if(onCourt(t)){
   p.trainDeck=false;p.underBridge=false;p.trainGround=0;
   p.swimming=!(p.jumpHeight>0)&&!p.broomMount&&!p.wingHover&&!p.vehicleId&&!homesteadSpringboardSupport(t.design,p)&&
-   (wildHomesteadPoolAt(t.design,p.x,p.y)||courtWater(p.x,p.y)==='water');
+   (!p.mapleWest&&wildHomesteadPoolAt(t.design,p.x,p.y)||courtWater(p.x,p.y)==='water');
   if(!p.swimming)p.diveDepth=0;
   return;
  }
@@ -1170,7 +1197,7 @@ export function updateTrainWater(t,p,previous=p){
 export function trainWorldBlocked(g,x,y,radius=7,flying=false,ignoreWater=false,height=0,projectile=false,from=null){
  if(onCourt(g.trainTest)){
   const d=g.trainTest.design;
-  return truckBlocks(g.trainTest,x,y,radius,from)||standBlocked(g,x,y,radius)||courtBlocked(x,y,radius,g.house?.vehicles,from,g.trainTest.finalGame,height)||structureBlocked(g,x,y,radius,false,0,height,projectile,from,flying,wildHomestead(d));
+  return truckBlocks(g.trainTest,x,y,radius,from)||(!(from?.mapleWest??g.trainTest.finalGame.western)&&standBlocked(g,x,y,radius))||courtBlocked(x,y,radius,g.house?.vehicles,from,g.trainTest.finalGame,height)||structureBlocked(g,x,y,radius,false,0,height,projectile,from,flying,wildHomestead(d));
  }
  if(!projectile&&mushroomActive(from)&&!g.trainTest.design.activeRoom&&
     horseSheltered(g,x,y)&&!horseSheltered(g,from.x,from.y))return true;
@@ -1190,6 +1217,11 @@ export function trainWorldBlocked(g,x,y,radius=7,flying=false,ignoreWater=false,
  if(d.activeRoom===TWILIGHT_PYRAMID_ROOM)return voidPyramidChamberBlocked(x,y,radius);
  if(hogwartsMap(d.activeRoom))return hogwartsBlocked(d.activeRoom,x,y,radius,t.time,d);
  if(d.wildLands&&!d.activeRoom){
+  // The street fleet leaves with Maple Court. Retained vehicles keep their solid shells.
+  for(const v of t.finalGame?.homeCars||[]){
+   if(projectile&&from?.launchVehicle===v.id)continue;
+   if(Math.abs(v.x-x)<v.h+radius&&Math.abs(v.y-y)<v.h+radius&&carBlocks(v,x,y,radius,height,from))return true;
+  }
   if(!flying&&height<32&&!expeditionReality(g)&&tentBlocked(HOLLOW_TENTS,x,y,radius,from))return true;
   if(!flying&&height<30&&!expeditionReality(g)&&impactBlocked(t,x,y,radius,projectile?null:from))return true;
   if(!flying&&fossilHollowBlocked(x,y,radius,height,expeditionReality(g),projectile?null:from))return true;

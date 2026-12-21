@@ -4,9 +4,10 @@ import {courtBlocked,lots,makeCourtCars} from '../src/maple-court.mjs';
 import {courtTarget,interactCourt} from '../src/maple-court-life.mjs';
 import {advanceResidents,residents} from '../src/maple-court-people.mjs';
 import {activity,parking,tickYard,borrower} from '../src/maple-yard-play.mjs';
+import {BACKPACK_SLOTS} from '../src/items.mjs';
 
 function setup(f,dx=0,dy=0,time=90){
- const p={id:1,hp:40,maxHp:100,x:f.cx+dx,y:f.cy+dy};
+ const p={id:1,hp:40,maxHp:100,x:f.cx+dx,y:f.cy+dy,inventory:[]};
  const g={time,sky:{elapsed:time},players:[p],house:{furniture:[],vehicles:makeCourtCars()},
   trainTest:{design:{},finalGame:{neighborhood:true},time},message(m){this.last=m;}};
  const blocked=g.blocked=(x,y)=>courtBlocked(x,y,8,g.house.vehicles);
@@ -70,12 +71,25 @@ test('Both Parks return shots. Placement and timing score a match, missed shots 
  interactCourt(g,p);assert.equal(activity(g,p).opponent,undefined);
  step({},false,true);assert.equal(activity(g,p),undefined);
 });
-test('Cooking waits for both sides and cannot repeatedly heal the player',()=>{
+test('Cooking waits for both sides and gives one inventory hamburger per completed meal',()=>{
  const f=lots[0].props[0],{g,p,step}=setup(f,0,26);
  for(let meal=0;meal<2;meal++){
   interactCourt(g,p);step({},true);
   assert.ok(!activity(g,p).flipped);
   for(let i=0;i<2;i++){for(let k=0;k<31;k++)step();step({},true);}
-  assert.equal(p.hp,65);assert.equal(activity(g,p),undefined);
+  assert.equal(p.hp,40);assert.equal(activity(g,p),undefined);
+  assert.deepEqual(p.inventory,[{type:'maple_hamburger',qty:meal+1}]);
+  step({},true);assert.equal(p.inventory[0].qty,meal+1);
  }
+});
+test('A cooked hamburger waits on the grill until inventory has room',()=>{
+ const {g,p,step}=setup(lots[0].props[0],0,26);
+ p.inventory=Array.from({length:BACKPACK_SLOTS},()=>({type:'wood',qty:999}));
+ interactCourt(g,p);
+ for(let side=0;side<2;side++){for(let k=0;k<31;k++)step();step({},true);}
+ assert.ok(activity(g,p)?.flipped);assert.equal(p.inventory.length,BACKPACK_SLOTS);
+ p.inventory.pop();step({},true);
+ assert.equal(activity(g,p),undefined);
+ assert.deepEqual(p.inventory.at(-1),{type:'maple_hamburger',qty:1});
+ step({},true);assert.equal(p.inventory.at(-1).qty,1);
 });

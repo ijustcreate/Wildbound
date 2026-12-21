@@ -44,7 +44,7 @@ const sets=[
     ['Opinionated portrait easel','easel','blue',13,'paint'],['Airborne palette brush','quill','ruby',8,'float'],['Glaze mixing bowl','bowl','teal',10,'ripple'],
     ['Vermilion pigment grinder','weight','ruby',9],['Willow charcoal tin','tin','iron',10],['Indigo ink cake','crest','blue',7],
     ['Linen canvas roll','scroll','parchment',10],['Stone figure maquette','figure','stone',10],['Copper brush jug','brushjug','brass',9],
-    ['Carved printing block','panel','oak',10],['Oak painting stool','post','oak',9],['Stack of ceramic glaze tiles','rack','teal',11],['Yellow paint mixing palette','target','amber',9],
+    ['Carved printing block','panel','oak',10],['Oak painting stool','post','oak',9],['Stack of ceramic glaze tiles','rack','teal',11,null,[501,659,6]],['Yellow paint mixing palette','target','amber',9],
   ]],
   [floor2,'Music Room',[.20,-.19],['Play the small chimes','The chimes answer in three voices. The last note hums just long enough to hear the others fade.','bell',4.8],[
     ['Belfry practice chimes','chimes','brass',12,'ring'],['Copper pendulum metronome','pendulum','ruby',9,'tick'],['Self-playing lap harp','harp','oak',12,'pluck'],

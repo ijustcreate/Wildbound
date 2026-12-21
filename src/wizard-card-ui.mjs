@@ -1,3 +1,4 @@
+import {albumFlight} from './guardian-raven.mjs';
 import {paintItem} from './item-art.mjs';
 import {ITEMS} from './items.mjs';
 import {Animator} from './animation.mjs';
@@ -160,9 +161,11 @@ export function drawWizardCardPortrait(canvas,time){
  rect(7,111,118,1,'#c98d72');
  for(const [y,w,color] of [[130,92,ridge],[127,84,'#cea26b'],[121,82,'#514161'],[125,52,'#211d35']])
   rect(66-w/2,y,w,6,color);
- const actor=wizardCardActor(card,time);
- const size=card.id==='merlin'?80:ITEMS[card.equipment.chest]?.albumKit?102:92;
- (animator??=new Animator()).draw(c,{...actor,x:width/2,y:129},time,size);
+ const poseTime=card.id==='medivh'?Math.max(0,time-start):time;
+ const actor=wizardCardActor(card,poseTime);
+ if(card.id==='medivh')actor.guardianFlight=albumFlight(poseTime);
+ const size=card.id==='medivh'?94:card.id==='merlin'?80:ITEMS[card.equipment.chest]?.albumKit?102:92;
+ (animator??=new Animator()).draw(c,{...actor,x:width/2,y:129},poseTime,size);
  c.fillStyle='#e1c584';
  for(const [x,y] of [[8,8],[width-13,8],[8,height-13],[width-13,height-13]]){
   c.fillRect(x+2,y,1,5);c.fillRect(x,y+2,5,1);

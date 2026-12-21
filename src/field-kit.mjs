@@ -6,7 +6,7 @@ import { drawItem } from "./item-art.mjs";
 import { drawPlayer, directionVector } from "./player-motion.mjs";
 import {skillAvailable,trainSkill} from './field-skills.mjs';
 import {trainingPoints} from './training-points.mjs';
-import {hasSetSkill} from './items.mjs';
+import {hasSetSkill,setProgress} from './items.mjs';
 import {companionReserve,tamePet} from './hunter-pets.mjs';
 import {openPetCare} from './hunter-pet-ui.mjs';
 import { knownWeaponCombos, weaponComboCatalog } from './weapon-combo-discovery.mjs';
@@ -128,7 +128,7 @@ export class FieldKit {
       this.backupsFromField = this.backupsOpen = false;
       this.notice = "";
       this.render();
-      this.dialog.querySelector('[data-focus="backups"]')?.focus();
+      this.dialog.querySelector('[data-focus="close"]')?.focus();
       return;
     }
     this.backupsOpen = false;
@@ -213,10 +213,7 @@ export class FieldKit {
     const close = node("button", `Close · ${keyboard ? 'Esc' : names[back]}`);
     close.dataset.focus = "close";
     close.onclick = () => this.close();
-    const backup = node("button", "Save backups");
-    backup.dataset.focus = "backups";
-    backup.onclick = () => this.openBackups(this.dialog.dataset.ownerDevice);
-    header.append(backup, close);
+    header.append(close);
     this.dialog.append(header);
     const nav = node("nav");
     nav.setAttribute('aria-label', 'Field Kit sections');
@@ -257,10 +254,10 @@ export class FieldKit {
     const profile = this.profiles.data?.heroes?.find(hero => hero.id === player.profileId);
     const known = new Set(knownWeaponCombos(player, profile));
     const entries = Object.entries(weaponComboCatalog);
-    this.body.append(node('p', `${known.size} of ${entries.length} discovered`, 'field-combo-count'));
+    this.body.append(node('p', `${known.size} of ${entries.length} discovered${known.size?'':' · Try shooting an arrow through a lit campfire.'}`, 'field-combo-count'));
 
     const list = node('div', null, 'field-combo-list');
-    for (const [id, combo] of entries) {
+    for (const [number,[id, combo]] of entries.entries()) {
       const discovered = known.has(id);
       const entry = node('details', null, 'field-combo-entry');
       entry.dataset.combo = id;
@@ -275,7 +272,7 @@ export class FieldKit {
         drawItem(canvas.getContext('2d'), combo.icon, 12, 12, 24);
         icon.append(canvas);
       }
-      summary.append(icon, node('strong', discovered ? combo.name : 'Undiscovered'),
+      summary.append(icon, node('strong', discovered ? combo.name : 'Undiscovered #'+(number+1)),
         node('span', discovered ? 'Technique' : 'Hint', 'field-combo-label'));
       entry.append(summary, node('p', discovered ? combo.how : combo.hint));
       list.append(entry);
@@ -647,12 +644,13 @@ export class FieldKit {
         icon = node("canvas");
       icon.width = icon.height = 24;
       drawItem(icon.getContext("2d"), r.output, 12, 12, 24);
-      const materialsAvailable=Object.entries(r.ingredients).every(([type,qty])=>p.inventory.reduce((sum,item)=>sum+(item?.type===type?(item.qty||1):0),0)>=qty);
+      const missing=Object.entries(r.ingredients).find(([type,qty])=>p.inventory.reduce((sum,item)=>sum+(item?.type===type?(item.qty||1):0),0)<qty);
+      const materialsAvailable=!missing;
       const draft=structuredClone(p.inventory);
       if(materialsAvailable)for(const [type,qty] of Object.entries(r.ingredients))take(draft,type,qty);
       const outputFits=materialsAvailable&&give(draft,r.output,r.qty);
       card.classList.add(outputFits?'is-craftable':'is-unavailable');
-      const head=node('button',null,'field-card-select');head.setAttribute('aria-expanded','false');head.append(icon,node('span',r.name),node('small',outputFits?'Ready to craft':materialsAvailable?'Backpack full':'Needs materials',outputFits?'is-ready':'is-missing'));
+      const head=node('button',null,'field-card-select');head.setAttribute('aria-expanded','false');head.append(icon,node('span',r.name),node('small',outputFits?'Ready to craft':materialsAvailable?'Backpack full':'Needs '+(ITEMS[missing[0]]?.name||missing[0]),outputFits?'is-ready':'is-missing'));
       const detail=node('div',null,'field-expanded-detail');
       detail.append(node('p',`${ITEMS[r.output]?.description||r.name} · Makes ${r.qty} ${ITEMS[r.output]?.name||r.output}.`,'field-expanded-copy'));
       detail.append(node('p','Crafting consumes the listed ingredients from this backpack; the result is placed back into your inventory.','field-skill-instruction'));
@@ -687,7 +685,7 @@ export class FieldKit {
     const skillGrid=node('div',null,'field-bento-grid field-skill-grid');
     const ranger=node('article',null,'field-card field-bento-card field-skill-card is-expanded');
     const rangerHead=node('button',null,'field-card-select');rangerHead.setAttribute('aria-expanded','true');
-    const rangerIcon=node('span','♧','field-skill-icon');rangerHead.append(rangerIcon,node('span','Ranger · Tame companion'),node('small',hasSetSkill(p,'tame_pet')?'Unlocked':'Requires Ranger set',hasSetSkill(p,'tame_pet')?'is-ready':'is-missing'));
+    const rangerIcon=node('span','♧','field-skill-icon');rangerHead.append(rangerIcon,node('span','Ranger · Tame companion'),node('small',hasSetSkill(p,'tame_pet')?'Unlocked':'Ranger '+setProgress(p,'ranger').count+'/5 equipped',hasSetSkill(p,'tame_pet')?'is-ready':'is-missing'));
     const rangerDetail=node('div',null,'field-expanded-detail');rangerDetail.append(node('p','Wear all five Ranger pieces, approach a lion, wolf, bat, panther, or tiger, then press R / RB. Your one companion stays after removing the gear.','field-expanded-copy'));
     const tame=this.action('Tame nearby animal',()=>{if(g.remoteAuthoritative)return g.serverAction(p,'tamePet');tamePet(g,p);return 'Use R / RB while near a wild animal.';},rangerDetail);tame.disabled=!hasSetSkill(p,'tame_pet')||!!p.hunterPet;
     if(p.hunterPet||companionReserve(p).length)this.action('Companion care',()=>{openPetCare(g,p);return '';},rangerDetail);ranger.classList.remove('is-expanded');this.cardTooltipFor(ranger,rangerHead,rangerDetail,'skill:ranger');skillGrid.append(ranger);
@@ -704,11 +702,12 @@ export class FieldKit {
     experience.append(node('strong', `Level ${level}`), node('span', `${Math.max(0, target - xp)} XP to next level`), meter);
     overview.append(points, experience);
     this.body.append(overview);
-    const skillIcons={second_wind:'potion',long_jump:'boots',quick_revive:'potion',pack_mule:'crafting_bag',scavenger:'bone_shard',steady_hand:'arrow'};
+    const skillIcons={long_jump:'boots',quick_revive:'potion',pack_mule:'crafting_bag',scavenger:'bone_shard',steady_hand:'arrow'};
     for (const s of SKILLS) {
       const rank = f.skills?.[s.id] || 0;
-      const card = node("article", null, "field-card field-bento-card field-skill-card"),icon=node('canvas');icon.width=icon.height=32;drawItem(icon.getContext('2d'),skillIcons[s.id]||'potion',16,16,32);
-      const head=node('button',null,'field-card-select');head.setAttribute('aria-expanded','false');head.append(icon,node('span',s.name),node('small',`${rank}/${s.max} ranks`));
+      const card = node("article", null, "field-card field-bento-card field-skill-card"),icon=node('canvas');icon.width=icon.height=32;if(s.id!=='second_wind')drawItem(icon.getContext('2d'),skillIcons[s.id]||'potion',16,16,32);
+      if(s.id==='second_wind'){const c=icon.getContext('2d');c.clearRect(0,0,32,32);c.fillStyle='#6a3026';c.fillRect(8,2,16,28);c.fillRect(2,8,28,16);c.fillStyle='#fff6cc';c.fillRect(10,4,12,24);c.fillRect(4,10,24,12);c.fillStyle='#26704c';c.fillRect(13,9,6,14);c.fillRect(9,13,14,6);}
+      const head=node('button',null,'field-card-select');head.setAttribute('aria-expanded','false');head.append(icon,node('span',s.id==='pack_mule'?s.name+' · +4 stacks':s.name),node('small',`${rank}/${s.max} ranks`));
       const detail=node('div',null,'field-expanded-detail');detail.append(node('p',s.detail,'field-expanded-copy'));
       const unlocked=skillAvailable(p,s.id);
       detail.append(node('p',!unlocked?'Find this skill scroll on a defeated boss to unlock training.':rank>=s.max?'Fully mastered.':'Train to improve this skill; training spends one point.','field-skill-instruction'));

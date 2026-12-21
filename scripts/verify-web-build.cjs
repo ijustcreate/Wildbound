@@ -17,7 +17,8 @@ app.whenReady().then(async()=>{
   await w.loadURL(url+'?tools=1');await w.webContents.executeJavaScript('(async()=>{await window.wildboundBoot.ready;const raf=requestAnimationFrame.bind(window);window.requestAnimationFrame=()=>0;await new Promise(raf);return true;})()');
   const report=await w.webContents.executeJavaScript(`(async()=>{
    const checks=[],check=(v,m)=>{if(!v)throw Error(m);checks.push(m);},manifest=await (await fetch('./web-build.json')).json();
-   check(!window.desktop,'Browser build boots without Electron preload or desktop APIs');check(manifest.version==='${version}'&&document.title.includes('v${version}'),'Visible browser title and manifest have the release version');
+   check(!window.desktop,'Browser build boots without Electron preload or desktop APIs');
+   check(manifest.version==='${version}'&&document.title.includes('${version}'),'Visible browser title and manifest have the release version');
    const [{Game},{Assets},{HeroUI},{ITEMS,BACKPACK_SLOTS,unequip},{restoreSession,saveSession}]=await Promise.all([import('./src/core.mjs'),import('./src/assets.mjs'),import('./src/hero-ui.mjs'),import('./src/items.mjs'),import('./src/session.mjs')]);
    const assets=new Assets();await assets.load();check(!!assets.library&&!!assets.animationBank,'Versioned relative paths load sprites and animation library');
    const rigs=await fetch('./authored/rigs.json');check(rigs.ok,'Shared authored rigs are available in the web build');

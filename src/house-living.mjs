@@ -1,3 +1,4 @@
+import {yardBroken} from './maple-court.mjs';
 import {visitingCottage,onCourt,courtStructures,yardSeats} from './maple-court.mjs';
 import {backyardBall,stepBackyardBall} from './backyard-ball.mjs';
 import {give} from './items.mjs';
@@ -13,7 +14,7 @@ export function houseLivingTarget(g,p){
  const ball=backyardBall(g.house);if(ball?.canKick(p)&&!p.bedRest&&!p.swimming)return ball;
  const furniture=visitingCottage(g,p)?.furniture||g.house?.furniture||[];
  const target=(onCourt(g.trainTest)?furniture.concat(yardSeats):furniture).filter(f=>{
-  if(f.destroyed||distanceTo(p,f)>=44)return false;
+  if(f.destroyed||yardBroken(g,f)||distanceTo(p,f)>=44)return false;
   if(f.kind==='shovel_mount')return !f.opened;
   if(f.kind==='piano')return !f.broken&&!Object.values(f.sectionDamage||{}).some(part=>part.broken);
   if(f.kind==='chair'||f.kind==='sofa')return houseChairApproachable(g,p,f);

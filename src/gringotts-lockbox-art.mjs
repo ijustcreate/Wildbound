@@ -166,7 +166,12 @@ export function drawBankLockboxes(renderer,game,width,height,party){
   }
   for(const [i,[px,py]] of route.entries()){
     rect(context,px-19,py+11,38,7,'#312d36');
-    if(i%2){slab(context,px-11,py+18,22,30);rect(context,px-19,py+43,37,6,'#26252f');}
+    if(i%2){slab(context,px-11,py+18,22,30);
+      for(const y of [19,27,35]){
+        rect(context,px-10,py+y,20,1,'#393642');rect(context,px+(y===27?-5:3),py+y,1,8,'#393642');
+        rect(context,px-9,py+y+1,8,1,'#797485');
+      }
+      for(const sign of [-1,1])for(let i=0;i<11;i++)rect(context,px+sign*(16-i),py+17+i,3,3,'#695340');rect(context,px-19,py+43,37,6,'#26252f');}
   }
   track(context,route);
   bufferStop(context,route,game.time);

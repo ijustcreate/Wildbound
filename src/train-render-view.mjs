@@ -4,12 +4,25 @@ function intersects(view,left,top,right,bottom) {
  return right>=view.left&&left<=view.right&&bottom>=view.top&&top<=view.bottom;
 }
 
-export function trainCarsInView(cars,view) {
+export function trainCarsInView(cars,view,art) {
+ const hw=(view.right-view.left)/2,hh=(view.bottom-view.top)/2;
+ const cx=view.left+hw,cy=view.top+hh;
+ const custom=art&&Object.keys(art);
  return cars.filter(car=>{
-  const cos=Math.abs(Math.cos(car.a)),sin=Math.abs(Math.sin(car.a));
-  const halfX=(cos*car.length+sin*car.width)/2+24;
-  const halfY=(sin*car.length+cos*car.width)/2+150;
-  return intersects(view,car.x-halfX,car.y-halfY-(car.z||0)-116,car.x+halfX,car.y+halfY);
+  const foot=car.y-(car.z||0);
+  // Custom views are billboard sprites and can extend beyond the native hull.
+  if(custom?.some(key=>key.startsWith(car.kind+':'))&&
+     intersects(view,car.x-280,foot-210,car.x+280,foot+90))return true;
+  const c=Math.cos(car.a),s=Math.sin(car.a),ac=Math.abs(c),as=Math.abs(s);
+  // Extend the pane vertically for the projected roof and wheels. Leave
+  // room for couplers, the cowcatcher and the coarse 64-heading map view.
+  const u=car.length/2+24,v=car.width/2+10;
+  const pad=4+Math.ceil(Math.hypot(u,v)*Math.PI/64);
+  const above=car.kind==='tender'?70:car.kind==='seats'||car.kind==='compartments'?96:132;
+  const x=cx-car.x,y=cy+(above-10)/2-foot,w=hw+pad,h=hh+(above+10)/2+pad;
+  // A diagonal carriage can miss the pane even if both screen axes overlap.
+  return Math.abs(x)<=w+ac*u+as*v&&Math.abs(y)<=h+as*u+ac*v&&
+   Math.abs(c*x+s*y)<=u+ac*w+as*h&&Math.abs(c*y-s*x)<=v+as*w+ac*h;
  });
 }
 

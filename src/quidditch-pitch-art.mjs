@@ -205,6 +205,11 @@ function paintMarkings(c){
   line(c,soft,boxX,cy-300,end,cy-249,2);line(c,soft,boxX,cy+300,end,cy+249,2);
   line(c,white,end,cy-249,end,cy+249,2);line(c,white,boxX,cy-300,boxX,cy-145,2);
   line(c,white,boxX,cy+145,boxX,cy+300,2);chalkEllipse(c,boxX,cy,97,145,white,2);
+  for(let i=0;i<67;i++){
+   const a=i*2.4,x=Math.round(boxX+97*Math.cos(a)),y=Math.round(cy+145*Math.sin(a));
+   c.fillStyle=i%3?'#597838':'#779546';c.fillRect(x-1,y,3,2);
+   c.fillRect(x+i%3-1,y-2,1,2);
+  }
   for(const {x,y} of QUIDDITCH_HOOPS.filter(hoop=>hoop.team===team)){
    groundEllipse(c,x,y,23,15,team==='gold'?'#737e55':'#637566');chalkEllipse(c,x,y,29,19,pale,2);
    for(const dx of [-36,36])b(c,x+dx-2,y-1,5,2,pale);

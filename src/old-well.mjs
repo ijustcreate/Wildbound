@@ -567,12 +567,10 @@ function shaftFloorLight(c, exit, size, openAt) {
     for(let tx=Math.floor((exit.x-54)/size);tx<=Math.floor((exit.x+54)/size);tx++)
       if(openAt(tx,ty))c.rect(tx*size,ty*size,size,size);
   c.clip();
-  pixelDisc(c, exit.x, exit.y, 54, 42, '#bfa5720b');
-  pixelDisc(c, exit.x, exit.y, 48, 37, '#c9b17b18');
-  pixelDisc(c, exit.x, exit.y, 41, 31, '#d9c28a24');
-  pixelDisc(c, exit.x, exit.y, 34, 26, '#ebd09a34');
-  pixelDisc(c, exit.x, exit.y, 27, 21, '#ffe9b544');
-  pixelDisc(c, exit.x, exit.y, 19, 15, '#fff1c032');
+  for(let r=54;r>=2;r-=2){
+    const shift=Math.round((54-r)*.12);
+    pixelDisc(c,exit.x+shift,exit.y-Math.round(shift/2),r,Math.round(r*.78),r>38?'#d5ab7105':'#ffe9b50b');
+  }
   c.restore();
 }
 function shaft(c, exit, time) {

@@ -1,3 +1,5 @@
+import {businesses} from './maple-court.mjs';
+import {poleView,anchor,spans} from './maple-power.mjs';
 import {cols,rows,sectionRect} from './structure-sections.mjs';
 import {bells} from './maple-woodland.mjs';
 import {gates} from './maple-court-details.mjs';
@@ -6,7 +8,7 @@ import {residents,standOpen} from './maple-court-people.mjs';
 import {drawOutdoorSunShadows} from './outdoor-lighting.mjs';
 import {addPixelShadowPolygon} from './pixel-shadow.mjs';
 import {wildHomestead} from './wild-homestead-layout.mjs';
-import {X,Y,unit,poles,play,bridge,courtStructures,inCottage,doorNear} from './maple-court.mjs';
+import {poleBroken,yardBroken,X,Y,unit,poles,play,bridge,courtStructures,inCottage,doorNear} from './maple-court.mjs';
 import {borrower,parking} from './maple-yard-play.mjs';
 import {courtSeatPose,swingOffset} from './maple-court-life.mjs';
 
@@ -44,15 +46,18 @@ export function courtShadows(c,bounds,g,grove,flowers,plants,grassAt=()=>true){
   }
  }
  for(const sign of [-1,1])box(X(bridge[0]),Y(bridge[1]+sign*4),bridge[2]*unit,5,8,4);
- for(const [i,[a,b]] of poles.entries()){
+ if(!g.trainTest?.finalGame?.western)for(const [i,[a,b]] of poles.entries()){
   const x=X(a),y=Y(b);
-  box(x,y,15,12,147);box(x,y,72,9,140,130);box(x+17,y,21,16,118,83);
-  for(const side of [-25,25])box(x+side,y,10,10,151,138);
-  if(!i)continue;
+  if(poleBroken(g,i))continue;
+  const arm=poleView(i);
+  box(x,y,15,12,147);box(x+arm.x*.66,y+arm.y*.55,21,16,118,83);
+  lines.push([x-arm.x*1.23,y-arm.y*1.23,136,x+arm.x*1.23,y+arm.y*1.23,136,9]);
+  for(const side of [-1,1])box(x+side*arm.x,y+side*arm.y,10,10,151,138);
+  if(!i||poleBroken(g,i-1))continue;
   const [u,v]=poles[i-1],dx=x-X(u),dy=y-Y(v),length=Math.hypot(dx,dy);
   if(!visible(x-dx/2,y-dy/2,length/2+330))continue;
-  for(const side of [-25,25])for(let j=0;j<32;j++){
-   const point=t=>[X(u)+dx*t+side,Y(v)+dy*t,cableHeight(length,t)];
+  for(const side of [-1,1])for(let j=0;j<32;j++){
+   const point=t=>{const p=anchor(spans[i-1],t,side);return [p.x,p.y,cableHeight(length,t)];};
    lines.push([...point(j/32),...point((j+1)/32),2.5]);
   }
  }
@@ -66,11 +71,11 @@ export function courtShadows(c,bounds,g,grove,flowers,plants,grassAt=()=>true){
     box(x+w/2,y+h/2,w,h,22);
    }
   }
-  for(const f of l.props)if(f.z&&(f.kind!=='scooter'||!borrower(g,f)&&!parking(g).has(f)))box(f.cx,f.cy,f.w,f.h,f.z);
+  for(const f of l.props)if(!yardBroken(g,f)&&f.z&&(f.kind!=='scooter'||!borrower(g,f)&&!parking(g).has(f)))box(f.cx,f.cy,f.w,f.h,f.z);
   if(l.garage)for(const wall of l.garage.walls)asset(wall);
  }
 
- for(const b of model.cottages){
+ for(const b of g.trainTest.finalGame.western?businesses:model.cottages){
   if(!visible(b.cx,b.front-200,680))continue;
   const open=b.doors.some(d=>d.sectionDamage)||b.walls.some(w=>w.sectionDamage)||g.players.some(p=>!p.room&&(inCottage(b,p)||doorNear(b,p)));
   if(!open){

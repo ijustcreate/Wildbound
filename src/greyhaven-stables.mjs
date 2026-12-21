@@ -15,7 +15,7 @@ export const greyhavenStableProfiles = [
 ];
 
 const gate = {x: 17964, y: 2238};
-const mount = {x: 17977, y: 2209, faceX: -.8, faceY: .6};
+const mount = {x: 17954, y: 2221, faceX: -.8, faceY: .6};
 const ponyHome = {x: 17965, y: 2253};
 const ponyStart = {x: 18051, y: 2248};
 const dayChores = [

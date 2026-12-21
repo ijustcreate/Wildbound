@@ -83,7 +83,7 @@ function release(e) { const n=brain(e);delete n.captiveId;n.phase='recover';n.ti
 function equipHunter(e) {
   e.sprite='safari_hunter';
   if(brain(e).equipped)return;
-  e.equipment={...(items.SAFARI_HUNTER_GEAR||items.SAFARI_HUNTER_SET),...e.equipment,hand1:'rifle',hand2:'occupied'};
+  e.equipment={...items.SAFARI_HUNTER_SET,...e.equipment,hand1:'rifle',hand2:'occupied'};
   brain(e).equipped=true;
 }
 function retreat(g,e,p,dt) {

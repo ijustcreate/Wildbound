@@ -75,7 +75,7 @@ export function quidditchDialogueView(g,p){
   return {npc,text:`Use ${ballKey(p)} to catch the Snitch at any height. Fly level with an opposing carrier and use ${grab} to steal it. Bring it to your own stand and Interact to add three points and end the match. Use ${ballKey(p)} near a Bludger to knock it away.`,choices:[rulesChoice,closeChoice]};
  }
  if(actor===coach&&phase==='playing')return {npc,text:'The match is underway. If both teams need a fresh start, I can reset the field.',choices:[rulesChoice,finishChoice,...cupChoices(p),offerReset,closeChoice]};
- return {npc,text:'First time on the pitch? The broom rack is just to the south. Once you’re ready, open the ball chest at midfield.',choices:[rulesChoice,finishChoice,...(actor===coach?cupChoices(p):[]),closeChoice]};
+ return {npc,text:'First time on the pitch? The broom rack is beside the southwest touchline. Once you’re ready, open the ball chest at midfield.',choices:[rulesChoice,finishChoice,...(actor===coach?cupChoices(p):[]),closeChoice]};
 }
 
 export function quidditchDialogueAction(g,p,action){

@@ -1,3 +1,4 @@
+import {onCourt} from './maple-court.mjs';
 import {wildHomestead} from './wild-homestead-layout.mjs';
 import {brinebellBuildings} from './brinebell-layout.mjs';
 import {railwayStations,stationHouse} from './railway-station.mjs';
@@ -25,6 +26,10 @@ export function weatherShelters(g,bounds){
  if(d.activeRoom)return result;
  if(d.wildLands){
   collect(wildHomestead(d));
+  // Maple Court keeps the homestead but replaces the surrounding Wilds.
+  // The hidden station floor otherwise cuts a rectangle out of the dawn
+  // light and rain over the road beside the RV.
+  if(onCourt(g.trainTest))return result;
   for(const house of brinebellBuildings(d))collect(house,house.floors,house.apertures,house.brinebell?0:36);
   const opening=(x,y,w)=>({x:x-w/2,y:y-4,w,h:8,kind:'door',open:true});
   collect(hut,[hut],[opening(hut.cx,hut.front,hut.doorHalf*2)],54);

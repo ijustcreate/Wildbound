@@ -1,6 +1,6 @@
 import {swordIds,swordIcon} from './sword-art.mjs';
 import {shieldIds} from './shield-art.mjs';
-import {outlineIcon,outlineWidth} from './explorer-outline.mjs';
+import {outlineIcon,outlineWidth} from './item-outline.mjs';
 import {drawGoldenTicketIcon} from './train-conductor-art.mjs';
 import {drawCarvedBoneIcon,drawCarverCrown} from './bone-carver-art.mjs';
 import {drawChocolateFrogIcon} from './frog-art.mjs';

@@ -17,7 +17,7 @@ const torchSites = [
   [1065,448],[1143,460],[1380,273],[1500,311],[1481,507],[1659,574],
   [1740,448],[1817,400],[1940,367],[2022,321],[2083,288],
 ];
-const falls = [[842,414,19,581],[870,397,14,559],[976,401,14,588],[1070,511,24,639]];
+const falls = [[842,414,24,581],[872,397,8,559],[967,403,5,585],[976,401,17,588],[1070,511,24,639]];
 const roomLanterns = [[519,195,53,'144,109,207'],[694,204,49,'144,109,207'],
   [1008,160,80,'48,151,173'],[1087,206,104,'39,172,185'],[1134,264,102,'44,183,179'],
   [1541,199,106,'224,152,65'],[1584,521,65,'166,82,210']];
@@ -244,7 +244,7 @@ function paintWater(c, {gridWidth:w,gridHeight:h,left,step,cells,water,shallows}
   for (const [x,head,width,base] of falls) {
     glow(c,x+width*.5,base,57,'38,183,198',.4);
     const travel=base-head;
-    poly(c,[[x-2,head+9],[x+width*.8,head+8],[x+width*.95,head+travel*.61],
+    poly(c,[[x-2,head+9],[x+width*.8,head+8],[x+width*.71,head+travel*.3],[x+width*.89,head+travel*.61],
       [x+width+3,base-3],[x+width*.1,base+4],[x+1,head+travel*.62]],'#1c5264');
     poly(c,[[x+1,head+13],[x+width*.55,head+7],[x+width*.73,head+travel*.7],
       [x+width*.65,base-4],[x+width*.22,base-1]],'#34869a');

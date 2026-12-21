@@ -234,8 +234,32 @@ test('The Reedwatch cast uses the same registered gear players claim and equip',
 });
 
 import {lessons,altarDoor,dressed} from '../src/reedwatch-lessons.mjs';
-import {tickTrial,inTrial} from '../src/sister-trial.mjs';
+import {tickTrial,inTrial,travelTrial} from '../src/sister-trial.mjs';
 import {saberColors} from '../src/reedwatch-gear.mjs';
+
+test('Carried and equipped energy blades open the shrine before any lessons',()=>{
+ const g=expedition(),p=g.players[0],t=g.trainTest;
+ p.inventory=[];p.equipment={hand1:'iron_sword'};
+ place(p,altarDoor);
+ assert.equal(travelTrial(g,p,true),false);
+ for(const [type,item] of Object.entries(ITEMS)){
+  if(!item.energyBlade)continue;
+  p.inventory=[{type,qty:1}];place(p,altarDoor);tickReedwatch(g,.5);
+  assert.equal(t.reedwatch.parting,1,type);
+  assert.equal(trainWorldBlocked(g,p.x,p.y,7),false);
+  assert.match(trainPrompt(g,p),/ENTER NIGHTSISTER/,type);
+  assert.ok(trainInteraction(g,p)&&inTrial(g,p),type);
+  assert.equal(count(p,type),1);
+  assert.ok(trainInteraction(g,p)&&!inTrial(g,p));
+  p.inventory=[];p.equipment={[item.slot]:type};place(p,altarDoor);
+  assert.match(trainPrompt(g,p),/ENTER NIGHTSISTER/,type);
+  p.equipment={};
+  assert.doesNotMatch(trainPrompt(g,p),/ENTER NIGHTSISTER/);
+  assert.equal(travelTrial(g,p,true),false);
+ }
+ assert.ok(!p.npcQuests?.reedwatch?.opened);
+ tickReedwatch(g,.5);assert.equal(t.reedwatch.parting,0);
+});
 
 test('Each lesson unlocks one piece, wearing all five opens the door, and the crystal binds once',()=>{
  const g=expedition(),p=g.players[0],t=g.trainTest;

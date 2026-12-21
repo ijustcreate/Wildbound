@@ -1,3 +1,4 @@
+import {parking,borrower} from './maple-yard-play.mjs';
 import {caches} from './regional-caches.mjs';
 import {siteChest,worldChestFor,mailboxLoot,supplyLoot} from './world-chest.mjs';
 import {WILD_LANDS_SITES,wildSiteVisible} from './wild-lands-content.mjs';
@@ -21,7 +22,7 @@ const RASTER_PIXEL_LIMIT=4*1024*1024;let rasterPixels=0;
 export const wallBreakTimes=new WeakMap();
 const at=sectionRect;
 const material=(g,b)=>b.kind==='window'?'glass':b.kind==='fence'||b.destructionGroup==='doors'||b.destructionGroup==='furniture'?'wood':g.house?.temple?'stone':'plaster';
-const toughness=(g,b)=>b.kind==='fence'&&onCourt(g.trainTest)?40:({glass:1,wood:100,plaster:200,stone:200})[material(g,b)];
+const toughness=(g,b)=>b.fixture?(b.kind==='utilityPole'?60:20):b.kind==='fence'&&onCourt(g.trainTest)?40:({glass:1,wood:100,plaster:200,stone:200})[material(g,b)];
 const crackThreshold=(g,b)=>b.kind==='fence'&&onCourt(g.trainTest)?20:b.kind==='window'?Infinity:['fence','gate'].includes(b.kind)||['furniture','doors'].includes(b.destructionGroup)?40:60;
 const debrisPalette=b=>b.kind==='window'?['#95c8ca','#c9e4d8','#759da2']:b.kind==='bed'?['#527b60','#7d9b69','#895f3c','#6b4a31']:b.kind==='plant'?['#3f8752','#78a354','#895f3c','#65462f']:b.kind==='bookcase'?['#d6b874','#8e5143','#617d71','#895f3c']:b.kind==='chest'?['#895d38','#bc8b53','#d6b36d','#68472e']:['#895f3c','#6b4a31','#a77d4d'];
 function addDebris(b,r,n){b.debris||=[];const palette=debrisPalette(b);for(let i=0;i<5;i++){const seed=(Math.imul((n+1)*71+i*113,1103515245)+Math.round((b.x+b.y)*31))>>>0,a=(seed%628)/100,radius=4+(seed>>>8)%15;b.debris.push({x:r.x+r.w/2+Math.cos(a)*radius,y:r.y+r.h/2+Math.sin(a)*radius*.6,color:palette[(seed>>>16)%palette.length],w:1+seed%3,h:1+(seed>>>4)%2});}if(b.debris.length>80)b.debris.splice(0,b.debris.length-80);}
@@ -63,6 +64,18 @@ function query(g,x,y,r){
   const found=new Set();
   for(const source of sources)for(let cy=Math.floor((y-r)/CELL);cy<=Math.floor((y+r)/CELL);cy++)for(let cx=Math.floor((x-r)/CELL);cx<=Math.floor((x+r)/CELL);cx++)
     for(const b of source.buckets.get(cx+':'+cy)||[])if(!(b.destructionGroup==='doors'&&b.open)&&!b.destroyed&&rectDistance(b,x,y)<=r)found.add(b);
+  // A borrowed ride has left its rack. Hit a parked ride at its current location.
+  if(court){
+   const parked=parking(g);
+   for(const b of found)if(b.prop&&['bike','ball','scooter'].includes(b.kind)&&
+     (borrower(g,b.prop)||parked.has(b.prop)))found.delete(b);
+   for(const [prop,pos] of parked){
+    const body={x:pos.x-15,y:pos.y-8,w:30,h:16};
+    if(rectDistance(body,x,y)>r)continue;
+    const asset=court.furniture.find(b=>b.prop===prop);
+    if(asset&&!asset.destroyed)found.add({...body,leafOf:asset});
+   }
+  }
   // Open leaves swing away from the threshold and can cross index cells.
   for(const source of sources)for(const d of source.doors||[]){
    if(!d.open||d.destroyed||d.destructible===false||d.kind==='garage'||d.kind==='gate')continue;
@@ -90,13 +103,14 @@ function burst(g,r,b,dx,dy,broken){
 function damageCell(g,b,n,damage,dx=0,dy=0){
   const impact=b.leafOf?b:null;
   b=b.leafOf||b;
-  const whole=b.kind==='floo-hearth'||b.destructionGroup==='doors'&&Math.max(b.w,b.h)<80;
+  const whole=b.fixture||b.kind==='floo-hearth'||b.destructionGroup==='doors'&&Math.max(b.w,b.h)<80;
   if(whole)n=0;
   b.sectionDamage||={};const old=b.sectionDamage[n];if(old?.broken)return false;
   const max=toughness(g,b),value=Math.min(max,(old?.damage||0)+Math.max(0,damage));if(value===(old?.damage||0))return false;
   const broken=value>=max;b.sectionDamage[n]={damage:value,broken};b.destructionRevision=(b.destructionRevision||0)+1;
   state(g).dirty=true;
   if(broken){
+    if(b.fixture)b.brokenAt=g.time;
     if(b.kind==='wall')wallBreakTimes.set(b.sectionDamage[n],g.time||0);
     g.house.destructionRevision=(g.house.destructionRevision||0)+1;
     if(whole||Object.values(b.sectionDamage).filter(s=>s.broken).length===cols(b)*rows(b))b.destroyed=true;
@@ -175,7 +189,7 @@ export function damageStructureVehicle(g,bumper,speed,halfWidth){
    crushed=smashChest(g,chest,Infinity);
  }
  if(crushed)return true;
- if(!onCourt(g.trainTest)&&damageOverlookVehicle(g,bumper,damage,halfWidth))return true;
+ if(damageOverlookVehicle(g,bumper,damage,halfWidth))return true;
  if(!g.house)return false;
  for(let offset=-halfWidth;offset<=halfWidth;offset+=Math.max(8,halfWidth/3)){
   const p={x:bumper.x+side.x*offset,y:bumper.y+side.y*offset};let best=null;
@@ -260,6 +274,18 @@ function paintDamage(c,g,b,n,record,debris){
 }
 // One raster per asset, patched only in cells that changed. No full-building
 // redraw, framebuffer reads, physics bodies, canvas filters or particle lights.
+const rasterTop=b=>b.artTopPad??(b.kind==='christmas_tree'?80:48);
+const rasterSide=b=>b.artSidePad??8;
+const oversizedRaster=(b,top,side)=>(b.w+side*2)*(b.h+top+16)>512*1024;
+
+// Direct painters and debris can extend beyond the cached rectangle.
+export function breakableInView(b,view){
+ if(b.debris?.length||b.sectionDamage||typeof document==='undefined')return true;
+ const top=rasterTop(b),side=rasterSide(b);
+ if(oversizedRaster(b,top,side))return true;
+ return !(b.x+b.w+side<view.left-2||b.x-side>view.right+2||
+          b.y+b.h+16<view.top-2||b.y-top>view.bottom+2);
+}
 export function drawBreakable(c,g,b,painter,style='default',{debris=true}={}){
   // Raised rails extend above the collision strip. Repaint surviving spans
   // as a unit so a broken post never floats over a clear opening.
@@ -270,8 +296,8 @@ export function drawBreakable(c,g,b,painter,style='default',{debris=true}={}){
   }
   // Huge editor rectangles use one clipped draw instead of allocating giant
   // surfaces. Normal assets share a globally bounded LRU of paired rasters.
-  const topPad=b.artTopPad??(b.kind==='christmas_tree'?80:48),sidePad=b.artSidePad??8;
-  const oversized=(b.w+sidePad*2)*(b.h+topPad+16)>512*1024;
+  const topPad=rasterTop(b),sidePad=rasterSide(b);
+  const oversized=oversizedRaster(b,topPad,sidePad);
   const modelDamage=b.sectionDamage&&!oversized&&!b.locationKind&&houseFurnitureKinds.has(b.kind)
     ?Object.keys(b.sectionDamage).filter(n=>b.sectionDamage[n].broken):[];
   const clipModel=modelDamage.length>0;

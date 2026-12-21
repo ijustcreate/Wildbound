@@ -60,7 +60,7 @@ function bake(spans, {left, top, width, height}) {
 
 // Layers run from the ground up. Each rectangle is [left, top, width, depth, color].
 // Reuse a layers array to share a bake across placements with the same projection.
-function stackProjection(layers, {squash = 1, lift = 1, angle = 0} = {}) {
+function stackProjection(layers, {squash = 1, lift = 1, angle = 0, maxProjections = 12} = {}) {
  const key = `${squash},${lift},${angle}`;
  let projections = stacks.get(layers);
  if (!projections) stacks.set(layers, projections = new Map());
@@ -68,7 +68,7 @@ function stackProjection(layers, {squash = 1, lift = 1, angle = 0} = {}) {
   const spans = stackSpans(layers, squash, lift, angle);
   const bounds = spans.length ? measure(spans) : {left:0,top:0,width:0,height:0};
   const projection = {bounds,spans};
-  if (projections.size >= 12) projections.delete(projections.keys().next().value);
+  if (projections.size >= maxProjections) projections.delete(projections.keys().next().value);
   projections.set(key, projection);
  }
  return projections.get(key);

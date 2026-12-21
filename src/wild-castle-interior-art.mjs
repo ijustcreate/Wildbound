@@ -108,6 +108,12 @@ function lion(c,x,y,s,color){
   fill(c,color,xx,yy,s,s);
   if(s>=3&&forestHash(row,col)>.64)fill(c,'#5d3a2b37',xx+s-1,yy,1,s);
  }}));
+ if(s>=3){
+  const stitch=(a,b,w,h,col)=>fill(c,col,x+a*s,y+b*s,w,h);
+  stitch(3,-7,3,3,'#482523');stitch(5,-6,5,2,'#f1c682');stitch(6,-6,3,2,'#492829');
+  for(const foot of [-8,3])for(let i=0;i<3;i++)stitch(foot+i,8,2,3,'#e1af63');
+  for(let i=0;i<4;i++)stitch(0,-6+i,3,2,'#84512d');
+ }
 }
 function rug(c,{x,y,w,h,kind},dim=false){
  const [border,body,highlight,gold]=carpets[kind];
@@ -266,6 +272,11 @@ function paintFloor(c,plan){
  for(const r of plan.rugs)rug(c,r);
  if(plan.dais)throneDais(c,plan.dais);
  for(const doorway of plan.doorways)threshold(c,doorway);
+ if(plan.story===1){
+   fill(c,'#633f2d',252,348,45,13);
+   for(let x=254;x<295;x+=7)fill(c,'#926340',x,348,6,12);
+   fill(c,'#c2935e',252,348,45,1);
+ }
  if(plan.entrance)drawLanding(c,{x:431,y:698,w:98,h:24},true);
  if(plan.steps){
   const {x,y,w,h}=plan.steps;
@@ -433,7 +444,9 @@ export function castleWall(c,p){
 export function drawCastleWallSpan(c,{x,y,length,profile,angle,kind='inside'}){
  const thickness=kind==='outer'?9:7;
  const layers=kind==='rail'?railingLayers(length,6):wallLayers(length,thickness,kind,profile);
- drawCastleStack(c,x,y,layers,{angle});
+ // Round rooms can show over a dozen angles of the same short piece of
+ // masonry at once. Retain those tiny stamps across passes of the room.
+ drawCastleStack(c,x,y,layers,{angle,maxProjections:48});
 }
 
 function plate(c,x,y,r,type){
@@ -574,7 +587,8 @@ function roundTable(c,p,time){
  const {x,y,w,h}=p,cx=x+w/2,cy=y+h/2-4;
  if(w<=30){drawGreyhavenFixture(c,p,'stool');return;}
  drawGreyhavenFixture(c,p,'roundTable');
- plate(c,cx-5,cy+4,7,2);pitcher(c,cx+7,cy+4);candle(c,cx+7,cy-7,time,0);
+ if(w===56){plate(c,cx+13,cy,7,2);pitcher(c,cx-8,cy+3);candle(c,cx-3,cy-7,time,0);}
+ else{plate(c,cx-5,cy+4,7,2);pitcher(c,cx+7,cy+4);candle(c,cx+7,cy-7,time,0);}
 }
 function stores(c,{x,y,w,h,kind}){
  const cols=Math.max(1,Math.round(w/25)),rows=Math.max(1,Math.round(h/23)),cw=w/cols,ch=h/rows;
@@ -693,7 +707,15 @@ export function castleFurniture(c,p,time,bridgeRaised,flooGreen=false){
   case 'roundTable': roundTable(c,p,time);break;
   case 'chair': chair(c,p);break;
   case 'coffin': drawCoffin(c,p,time);break;
-  case 'greenBed': case 'redBed': drawGreyhavenFixture(c,p,'bed',Number(p.kind==='greenBed'));break;
+  case 'screen':
+   for(let y=p.y;y<p.y+p.h;y+=19){
+    fill(c,'#372724',p.x,y-20,9,39);fill(c,'#734236',p.x+1,y-19,7,35);
+    fill(c,'#a16746',p.x+2,y-19,2,34);fill(c,'#cc9957',p.x,y-20,9,2);
+   }break;
+  case 'greenBed': case 'redBed':
+   c.save();
+   if(p.inward){c.translate(p.x+p.w/2,p.y+p.h/2);c.rotate(p.inward*.12);c.translate(-p.x-p.w/2,-p.y-p.h/2);}
+   drawGreyhavenFixture(c,p,'bed',Number(p.kind==='greenBed'));c.restore();break;
   case 'bedsideChest': case 'copper': drawGreyhavenFixture(c,p,p.kind);break;
   case 'knight': drawGreyhavenFixture(c,p,'knight',Number(p.x>480));break;
   case 'lever': lever(c,p,bridgeRaised);break;

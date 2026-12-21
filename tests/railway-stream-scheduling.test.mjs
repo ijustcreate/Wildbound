@@ -1,5 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {worldUpdates} from '../src/railway-world-updates.mjs';
+test('worker sends each new terrain record once, then only its delayed collision update',()=>{
+ const updates=worldUpdates();
+ const records=Array.from({length:250},(_,i)=>({cx:i,cy:0,biome:'ice',props:[{id:i}],world:{seed:i,terrain:['snow'],scenery:['local only']}}));
+ records.forEach((r,i)=>updates.created('surface:ice:ice:'+i+':0',r));
+ const first=updates.drain();
+ assert.equal(first.length,250);
+ assert.equal(first[0][1].world.scenery,undefined);
+ assert.deepEqual(updates.drain(),[]);
+ const r=records[11];
+ r.accepted=[];r.prepared={cells:new Map()};
+ updates.prepared(r);
+ const second=updates.drain();
+ assert.equal(second.length,1);
+ assert.equal(second[0][0],first[11][0]);
+ assert.equal(second[0][1].props,r.accepted);
+ assert.equal(second[0][1].prepared,r.prepared);
+ assert.deepEqual(updates.drain(),[]);
+});
+test('terrain and collision completed in the same job share a single payload',()=>{
+ const updates=worldUpdates(),r={world:{seed:42},props:[]};
+ updates.created('surface:house:forest:2:4',r);
+ r.prepared={cells:new Map()};updates.prepared(r);
+ const payload=updates.drain();
+ assert.equal(payload.length,1);
+ assert.equal(payload[0][1].prepared,r.prepared);
+});
 test('visible props share a dispatch without duplicating active keys or displacing terrain',()=>setup((t,s)=>{
  s.request('region','start',{},220);
  for(let i=0;i<8;i++)s.request('prop','p'+i,{size:200,height:200},i===0?85:170);
@@ -168,6 +195,33 @@ test('a stream plan serves the current floor before adjacent region lookahead',(
  assert.ok([...s.queue.values()].some(j=>j.kind==='water'&&j.priority===175));
  assert.ok(s.pinned.size>0);
  assert.ok(s.pinned.size<[...s.queue.values()].filter(j=>j.kind==='floor').length);
+}));
+
+test('terrain follows the leading edge without demoting another train camera',()=>setup((t,s)=>{
+ railwayStarting(t,true);
+ s.request('region','busy',{},220);
+ const left={left:5150,right:5500,top:3100,bottom:3400};
+ const right={...left,left:5660,right:6010};
+ const key='floor:surface:512:10:6';
+ const water='water:surface:5120:3072';
+ prepareRailwayView(t,left,[],'tail');
+ prepareRailwayView(t,left,[],'engine');
+ s.request('floor',key,{},180);
+ const move=id=>{
+  const plan=s.views.get(id);
+  plan.nextPlan=0;
+  plan.lastView.time=performance.now()-250;
+  prepareRailwayView(t,right,[],id);
+ };
+ move('engine');
+ assert.equal(s.queue.get(key).priority,190);
+ assert.equal(s.queue.get(water).priority,175);
+ move('tail');
+ assert.equal(s.queue.get(key).priority,105);
+ assert.equal(s.queue.get(water).priority,95);
+ assert.equal(s.queue.get(key).args.prefetch,true);
+ assert.equal(s.queue.get('floor:surface:512:12:6').priority,168);
+ assert.equal(s.queue.get('floor:surface:512:11:6').priority,190);
 }));
 
 test('closing in from the far view prepares closer scenery',()=>setup((t,s)=>{

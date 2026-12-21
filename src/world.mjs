@@ -98,6 +98,8 @@ function generateWorldData(seed, environment,{authored=true,featuredTrees=true}=
       if(Math.hypot(x-25,y-25)>7&&patches.some(p=>{const dx=(x-p.x)/p.rx,dy=(y-p.y)/p.ry,a=Math.atan2(dy,dx);return Math.hypot(dx,dy)<1+.12*Math.sin(a*3+p.phase)+.06*Math.cos(a*5-p.phase);}))terrain[y*50+x]='quicksand';
       if (Math.hypot(x - 13, y - 14) < 3.2 || Math.hypot(x - 37, y - 34) < 2.6) terrain[y * 50 + x] = "shallow";
     }
+    // Remove one-cell spurs so the sinking area and its rim agree.
+    for(let i=51;i<2449;i++)if(terrain[i]==='quicksand'&&[-50,-1,1,50].filter(d=>terrain[i+d]==='quicksand').length===1)terrain[i]='sand';
     return { terrain, house:null, webs:[], scenery: createScenery(seed, environment).filter((p) => terrain[Math.floor(p.y / 32) * 50 + Math.floor(p.x / 32)] === "sand") };
   }
   for (let y = 0; y < 50; y++)
@@ -109,6 +111,13 @@ function generateWorldData(seed, environment,{authored=true,featuredTrees=true}=
       for (let dx = -1; dx <= 1; dx++)
         terrain[y * 50 + x + dx] = bridges ? "bridge" : "water";
     }
+  // A crossing spans the union of all three river rows.
+  if(environment==='forest')for(const cy of [8,24,40])for(const center of [11,38]){
+    for(let x=center-4;x<=center+4;x++){
+      if([-1,0,1].some(dy=>terrain[(cy+dy)*50+x]==='bridge'))
+        for(const dy of [-1,0,1])terrain[(cy+dy)*50+x]='bridge';
+    }
+  }
   // One wadeable bank tile on each side, with the existing deep river channel retained.
   const banks = terrain.slice();
   for (let y = 0; y < 50; y++)

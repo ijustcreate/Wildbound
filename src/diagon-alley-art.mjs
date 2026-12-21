@@ -115,6 +115,7 @@ export function drawAlleyGate(c,g,visible){const a=alleyGate(g);if(!a||visible&&
  if(!open&&g.players.some(p=>holdingWand(p)&&Math.hypot(p.x-a.x,p.y-a.y)<180)){for(let i=0;i<6;i++){const f=(t.time*.6+i/6)%1;rect(c,a.x-50+i*18,a.y-20-f*50,2,2,'#f1d48c');}}
  text(c,open?'Diagon Alley':'An ordinary brick wall?',a.x,a.y+54,11);
 }
+import {drawWorkshop} from './alley-workshops.mjs';
 const alleyFrontages=[...ALLEY_CLOSED_FRONTAGES,...NOCTURNE_EDGE_FRONTAGES];
 
 export function drawDiagonAlley(renderer,g,w,h,party=g.players.filter(p=>!p.room)){const c=renderer.ctx,t=g.trainTest,cam=renderer.camera;
@@ -159,6 +160,7 @@ export function drawDiagonAlley(renderer,g,w,h,party=g.players.filter(p=>!p.room
  queueDiagonEntryPlaza(c,visible,objects);
  for(const frontage of alleyFrontages){
   if(!visible(frontage.x,frontage.y,frontage.halfWidth+23,frontage.halfDepth+80))continue;
+  if(drawWorkshop(c,frontage,party,objects))continue;
   drawClosedFrontageGround(c,frontage);
   objects.push({depth:frontage.y+frontage.halfDepth,paint:()=>drawClosedFrontage(c,frontage)});
  }

@@ -72,8 +72,11 @@ function contains(shape, x, y) {
   let inside = false;
   const p = shape.points;
   for (let i = 0, j = p.length-1; i < p.length; j = i++) {
-    const [ax,ay] = p[i], [bx,by] = p[j];
-    if ((ay > y) !== (by > y) && x < ax + (y-ay)*(bx-ax)/(by-ay)) inside = !inside;
+    // Only edges crossing this scanline need an X intersection. Preserve
+    // the original half-open vertex rule and order of floating point operations.
+    const a=p[i], b=p[j], ay=a[1], by=b[1];
+    if ((ay > y) === (by > y)) continue;
+    if (x < a[0] + (y-ay)*(b[0]-a[0])/(by-ay)) inside = !inside;
   }
   return inside;
 }

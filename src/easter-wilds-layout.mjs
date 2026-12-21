@@ -6,7 +6,7 @@ export const EASTER_NPC_ANCHORS=Object.freeze({
 
 export const EASTER_INTERACTIVE_PROPS=Object.freeze([
  {id:'easter-orchard-basket',x:7727,y:5081},
- {id:'easter-chocolate-churn',x:8060,y:5079},
+ {id:'easter-chocolate-churn',x:8010,y:5061},
  {id:'easter-butterfly-bell',x:7971,y:4885},
 ]);
 export const EASTER_CROSSINGS=Object.freeze([7898,8131]);
@@ -18,7 +18,7 @@ export const EASTER_CREATIVE_TREES=Object.freeze([
  [7708,5258,'willow-lilac',1.04],[7801,5246,'golden-pear',.94],[8016,5260,'blossom-apple',1.12],
  [8166,5251,'willow-lilac',.92],[8252,5187,'blossom-apple',1.04],[8232,5092,'golden-pear',.91],
  [8258,4978,'willow-lilac',1.01],[8218,4884,'blossom-apple',.92],[7762,4859,'golden-pear',1.01],
- [8010,4851,'blossom-apple',.99],[8149,4921,'golden-pear',.91],[7820,5004,'blossom-apple',1.03],
+ [8010,4851,'blossom-apple',.99],[8064,4905,'golden-pear',.91],[7820,5004,'blossom-apple',1.03],
 ]);
 const sceneProps=[
  ['orchard-cottage',7700,5036,1],['cocoa-workshop',8080,5038,1],['butterfly-glasshouse',7900,4862,1],

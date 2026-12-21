@@ -3,6 +3,8 @@ import {ambientDelta} from './simulation-cadence.mjs';
 import {wildHomesteadPoolAt} from './wild-homestead-layout.mjs';
 import {palmFruitCount,palmStructure} from './forest-palm-art.mjs';
 import {wildLandsGround,wildLandsSurfaceAt} from './wild-lands-world.mjs';
+import {wildLandsPathAt} from './wild-lands-geography.mjs';
+import {drawGroundFootfall,groundFootfallMaterial,GROUND_FOOTFALL_LIFE} from './ground-footfalls.mjs';
 import {stationHardscapeHeightAt} from './railway-station.mjs';
 import {railwayTravelSurface} from './railway-water.mjs';
 import {overlookNorth} from './overlook-maze-layout.mjs';
@@ -185,7 +187,15 @@ export function tickTracks(g) {
   if(wildSnow&&g.trainTest.design.activeRoom)return;
   const snowOnly=wildSnow||g.generatedEnvironment==='ice';
   const world=wildSnow?g.trainTest:g;
-  const footprints=world.footprints=(world.footprints||[]).filter(f=>g.time-f.time<18);
+  const footprints=world.footprints=(world.footprints||[]).filter(f=>g.time-f.time<(f.foley?GROUND_FOOTFALL_LIFE:18));
+  const dry=!['monsoon','thunderstorm'].includes(g.weather?.type);
+  const footfall=(a,snow,sand,d,x,y)=>{
+    if(a.kind||snow)return null;
+    if(wildSnow&&stationHardscapeHeightAt(d,x,y))return null;
+    if(g.house?.floors?.some(f=>x>=f.x&&x<f.x+f.w&&y>=f.y&&y<f.y+f.h))return null;
+    const surface=wildSnow?wildLandsSurfaceAt(d,x,y):waterAt(g,x,y);
+    return groundFootfallMaterial(surface,{sand,trail:wildSnow&&surface==='grass'&&wildLandsPathAt(x,y)});
+  };
   const addTrack=mark=>{
     if(!mark.snow||snowPrintGroundAt(g,mark))footprints.push(mark);
   };
@@ -203,31 +213,38 @@ export function tickTracks(g) {
     const d=g.trainTest?.design,fy=a.y+feetOffset;
     const sand=wildSnow&&!snow&&['beach','desert'].includes(wildLandsGround(d,a.x,fy))&&
       wildLandsSurfaceAt(d,a.x,fy)==='grass'&&!stationHardscapeHeightAt(d,a.x,fy);
-    if(snowOnly&&!snow&&!sand||!snowOnly&&['water','shallow','floodbridge'].includes(waterAt(g,a.x,a.y+feetOffset))){delete a.trackImpulse;a.trackPosition={x:a.x,y:a.y};continue;}
-    if(wildSnow&&(a.trainRide||a.pirateRide||a.vehicleId||a.trainGround>0)){delete a.trackImpulse;a.trackPosition={x:a.x,y:a.y};continue;}
+    const softWildTrail=wildSnow&&!a.kind;
+    if(snowOnly&&!snow&&!sand&&!softWildTrail||!snowOnly&&['water','shallow','floodbridge'].includes(waterAt(g,a.x,a.y+feetOffset))){delete a.trackImpulse;a.trackPosition={x:a.x,y:a.y};continue;}
+    if(a.trainRide||a.pirateRide||a.vehicleId||a.broomMount||a.wingHover||a.swimming||
+      a.flyingMounted||wildSnow&&a.trainGround>0){delete a.trackImpulse;a.trackPosition={x:a.x,y:a.y};continue;}
     if(a.trackPosition&&!!a.trackPosition.wildSnow!==wildSnow)a.trackPosition=null;
     const position=wildSnow?{x:a.x,y:a.y,wildSnow}:{x:a.x,y:a.y};
     if(a.trackImpulse){
       const point=a.trackImpulse;
       delete a.trackImpulse;
       const angle=Math.atan2(a.faceY||0,a.faceX||1);
-      for(const side of [-1,1])addTrack({
+      const foley=footfall(a,snow,sand,d,point.x,point.y);
+      if(!softWildTrail||snow||sand||foley)for(const side of [-1,1])addTrack({
         x:point.x+Math.sin(angle)*side*3,y:point.y-Math.cos(angle)*side*3,angle,time:g.time,
         water:!snow&&isShallow(waterAt(g,point.x,point.y)),scale:1.45,impact:point.kind,...(snow?{snow:true}:sand?{sand:true}:{}),
+        ...(foley?{foley,side,running:true,dust:dry&&side===1}:{}),
       });
       a.trackPosition=position;
     }
     if(a.jumpHeight>0||a.groundHeight>0||a.swimming||a.flyingMounted){a.trackPosition=position;continue;}
     const last = a.trackPosition;
+    const travel=last?Math.hypot(a.x-last.x,a.y-last.y):0;
+    const stride=!softWildTrail||snow||sand?15:a.walking?17:22;
     if (
       last &&
-      Math.hypot(a.x - last.x, a.y - last.y) >= 15 &&
-      Math.hypot(a.x - last.x, a.y - last.y) < 100
+      travel >= stride &&
+      travel < 100
     ) {
       a.trackSide = -(a.trackSide || 1);
       const angle = Math.atan2(a.y - last.y, a.x - last.x),
         water = !snow&&isShallow(waterAt(g, a.x, a.y + feetOffset));
-      addTrack({
+      const foley=footfall(a,snow,sand,d,a.x,fy);
+      if(!softWildTrail||snow||sand||foley)addTrack({
         x: a.x + Math.sin(angle) * a.trackSide * 3,
         y: a.y + feetOffset - Math.cos(angle) * a.trackSide * 3,
         angle,
@@ -236,9 +253,10 @@ export function tickTracks(g) {
         ...(snow?{snow:true}:sand?{sand:true}:{}),
         animal: !!a.kind,
         purple: a.kind === 'necromancer' || !!a.summonFootprint,
+        ...(foley?{foley,side:a.trackSide,running:!a.walking,dust:dry&&(foley!=='grass'||!a.walking)}:{}),
       });
       a.trackPosition = position;
-    } else if (!last || Math.hypot(a.x - last.x, a.y - last.y) >= 100)
+    } else if (!last || travel >= 100)
       a.trackPosition = position;
   }
   if (footprints.length > 600)
@@ -260,6 +278,7 @@ export function drawTracks(c, g, visible=()=>true) {
       c.restore();
       continue;
     }
+    if(f.foley){drawGroundFootfall(c,f,t);continue;}
     if(!f.sand&&['water','shallow','floodbridge'].includes(waterAt(g,f.x,f.y)))continue;
     c.save();
     c.translate(f.x, f.y);

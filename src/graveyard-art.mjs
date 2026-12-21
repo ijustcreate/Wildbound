@@ -162,6 +162,17 @@ export function drawGraveyardGround(c,g,bounds,plotScale=1,wildOrigin=null) {
       pixel(c,x+12,y+23,3,2,'#887a60');pixel(c,x+13,y+22,1,1,'#b59b72');
     }
   }
+  if(!wildOrigin&&g.phase!=='won'&&(g.bloom>=3||endless)){
+    for(const m of g.graveyard.mausoleums||[]){
+      const steps=Math.ceil(Math.abs(m.x-800)/19);
+      for(let i=0;i<=steps;i++){
+        const t=steps?i/steps:0,x=Math.round(800+(m.x-800)*t),y=m.y+32-Math.round(3*Math.sin(t*Math.PI));
+        if(x<b.sx*32-12||x>b.ex*32+12||y<b.sy*32-10||y>b.ey*32+10)continue;
+        pixel(c,x-8,y-5,17,12,'#2f3837');pixel(c,x-8,y-6,16,10,i%3?'#64716c':'#74776c');
+        pixel(c,x-7,y-6,11,2,'#949883');pixel(c,x+5,y,3,3,'#485752');
+      }
+    }
+  }
   // Plots are floor art, not tall sprites or blockers. The marker is at their head.
   for(const plot of g.graveyard.plots || []) {
     if(!visibleRect(plot,b)||g.mapMode!=='boundless'&&Number.isFinite(g.bloom)&&g.bloom<3&&Math.hypot(plot.stoneX-800,plot.stoneY-800)>g.bloom*430||g.phase==='won')continue;

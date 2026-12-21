@@ -1,4 +1,5 @@
 import {yardPose,yardAction} from './maple-yard-art.mjs';
+import {pioneerDress} from './maple-trade-art.mjs';
 import {breadSign,lemonSign,bakeryMat} from './maple-court-trim.mjs';
 import {drawVisits} from './maple-visit-art.mjs';
 import {homeSpeech} from './maple-court-home.mjs';
@@ -45,14 +46,14 @@ export function drawMarket(bounds,g,objects,mini,animator){
  drawVisits(g,queue,visible,animator);
  const t=g.trainTest,lines=t?.finalGame?.speech||{};
  for(const [id,line] of Object.entries(lines)){
-  if(line.until<t.time)continue;
+  if(line.until<t.time||!!line.western!==!!t.finalGame.western)continue;
   const truck=id==='sundae-driver'?g.house?.vehicles?.find(v=>v.iceCream):null;
   const actor=truck||residents(g).find(a=>a.id===id)||line;
   if(visible(actor.x,actor.y,140))queue(Infinity,c=>drawWorldSpeech(c,{text:line.text,
    anchorX:actor.x-(truck?26:0),anchorY:actor.y-(truck?97:55),bounds,maxWidth:200}));
  }
  const x=X(76),y=Y(101);
- if(standOpen(g)&&visible(x,y,130)){
+ if(!t.finalGame.western&&standOpen(g)&&visible(x,y,130)){
   queue(y-23,c=>{fixture(c,g,'awning',x,y-10,105,90);lemonSign(c,x,y-80);});
   queue(y+7,c=>counter(c,g,x,y));
  }
@@ -63,10 +64,12 @@ export function drawMarket(bounds,g,objects,mini,animator){
   const home=yardPose(a,g.time)??homePose(a);
   const pose=home?.actor??(a.courtSeat?courtSeatPose(g,a,a.size):a);
   const seat=a.courtSeat&&seats.find(s=>s.id===a.courtSeat);
-  const speech=lines[a.id]?.until>=t.time?null:a.speech||homeSpeech(neighbors[i],a,actors,(g.sky?.elapsed||0)%480);
+  const speech=lines[a.id]?.until>=t.time||a.job?null:a.speech||homeSpeech(neighbors[i],a,actors,(g.sky?.elapsed||0)%480);
   queue(home?.depth??(seat?.swing?seat.base+7:a.y),c=>{
    const speaker=speech?{...pose,speechMouth:speechMouth(speech,g.time%3)}:pose;
-   c.save();paintResident(c,speaker,g.time,animator);yardAction(c,a,g.time);c.restore();
+   c.save();paintResident(c,speaker,g.time,animator);
+   if(a.job)pioneerDress(c,a);else yardAction(c,a,g.time);
+   c.restore();
   });
   if(speech)queue(Infinity,c=>{
    // Keep the bubble clear of the people across the table.

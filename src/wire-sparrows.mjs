@@ -1,20 +1,14 @@
 import {chirp,flutter} from './sparrow-sound.mjs';
 import {flockSize,running,nearbyFruit,groundThreat,feedingOffsets,eatFruit,stopFeeding,feedingPeck} from './sparrow-foraging.mjs';
-import {X,Y,poles,court,onCourt} from './maple-court.mjs';
+import {court,onCourt} from './maple-court.mjs';
 import {facingIndex} from './actor-projection.mjs';
 import {sparrowSpan,sparrowLighting,drawSparrow,sparrowPose,SPARROW_SCALE} from './sparrow-art.mjs';
 
-export const cableHeight=(length,t)=>147-4*Math.min(74,length*.075)*t*(1-t);
-const spans=poles.slice(1).map(([a,b],index)=>{
- const [u,v]=poles[index],x=X(u),y=Y(v),dx=X(a)-x,dy=Y(b)-y;
- return {x,y,dx,dy,length:Math.hypot(dx,dy)};
-});
-const round2=x=>Math.round(x/2)*2;
+import {anchor,sway,spans,cableHeight,severed} from './maple-power.mjs';
+export {cableHeight};
 function seat(span,along,side){
- const {x,y,dx,dy,length}=span,t=Math.round(along)/length;
- const ground=y+dy*t,height=cableHeight(length,t);
- // Match the two-pixel wire raster, including the insulator offset.
- return {x:round2(x+dx*t)+side+1,y:ground,z:height,wireY:round2(ground-height)};
+ const t=Math.round(along)/span.length,{x,y}=anchor(span,t,Math.sign(side)),z=cableHeight(span.length,t);
+ return {x:Math.round(x),y,z,t,side:Math.sign(side),span:span.index,wireY:Math.round(y-z)};
 }
 const layouts=new Map();
 function roosts(count){
@@ -93,10 +87,11 @@ export function tickWireFlocks(g,party,flocks,offsets,dt,threats=party,night=fal
   state={train:g.trainTest,groups:[],birds:[]};states.set(g,state);
  }
  const {groups}=state;
- const free=r=>!groups.some(group=>group.target.slot===r.slot||group.fruit&&group.home.slot===r.slot);
- const safe=(r,seats=r.seats)=>!threats.some(p=>seats.some(s=>startled(p,s)));
+ const free=r=>!severed(g,r.index)&&!groups.some(group=>group.target.slot===r.slot||group.fruit&&group.home.slot===r.slot);
+ const safe=(r,seats=r.seats)=>!severed(g,r.index)&&!threats.some(p=>seats.some(s=>startled(p,s)));
  for(let j=groups.length-1;j>=0;j--){
   const group=groups[j],r=group.target;
+  if(severed(g,r.index)){stopFeeding(group);groups.splice(j,1);continue;}
   group.elapsed+=dt;
   if(night)group.wake=null;
   else if(group.sleeping){
@@ -223,7 +218,7 @@ function drawSleepCue(c,age){
 }
 export function paintWireBirds(c,g,bounds,frame){
  for(const b of wireBirds(g)){
-  const y=b.wireY??Math.round(b.y-b.z);
+  const y=b.wireY==null?Math.round(b.y-b.z):Math.round(b.y-b.z-sway(g.time,b.span,b.t,b.side));
   if(b.x<bounds.left-32||b.x>bounds.right+32||y<bounds.top-20||y>bounds.bottom+36)continue;
   c.save();c.translate(Math.round(b.x),y);c.imageSmoothingEnabled=false;
   c.globalAlpha*=wireOpacity(g,b);

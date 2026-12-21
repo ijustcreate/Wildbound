@@ -93,8 +93,16 @@ function sign(c,x,y,label,side=1){
 }
 function groundRing(c,x,y,radius,lit,time){
  ellipse(c,x,y+4,radius+12,radius*.58+9,stone[1]);
- ellipse(c,x,y,radius+5,radius*.56+4,stone[4]);
+
  ellipse(c,x,y,radius,radius*.54,stone[2]);
+ // Dress each rim with separate voussoirs, leaving open mortar joints.
+ for(let j=0;j<32;j++){
+  const a=j*Math.PI/16,b=a+.18;
+  const rim=(u,r)=>[x+Math.cos(u)*r,y+Math.sin(u)*r*.56];
+  const outer=radius+7-j%3,inner=radius-6;
+  face(c,[rim(a,inner),rim(a,outer),rim(b,outer),rim(b,inner)],stone[j%5?3:4]);
+  face(c,[rim(a,inner),rim(a,inner+3),rim(b,inner+3),rim(b,inner)],stone[5]);
+ }
  ellipse(c,x,y,radius*.85,radius*.44,'#456664');
  for(let i=0;i<24;i++){
   const angle=i*Math.PI/12,x0=x+Math.cos(angle)*radius*.92,y0=y+Math.sin(angle)*radius*.49;
@@ -146,7 +154,7 @@ function saltLeaves(c,{x,y,tone,size,seed},time){
 }
 const sightSigns=[
  {x:15105,y:4760,text:'TIDEGLASS REACH'},
- {x:16355,y:4490,text:'STACKS / SOUTH SHORE'},
+ {x:16496,y:4483,text:'STACKS / SOUTH SHORE'},
  {x:16680,y:2335,text:'STORMWATCH'},
 ];
 

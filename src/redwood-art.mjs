@@ -1,6 +1,6 @@
 import {drawJungleFern} from './fern-art.mjs';
 import {drawForestAsset} from './forest-props.mjs';
-import {drawRedwoodForestFloor,redwoodUnderstory} from './redwood-forest-floor-art.mjs';
+import {drawRedwoodForestFloor,prepareRedwoodFloor,redwoodUnderstory} from './redwood-forest-floor-art.mjs';
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 import {drawWorldSpeech} from './pixel-chat.mjs';
 import {
@@ -88,6 +88,7 @@ function drawReeds(c,x,y,i,time){
 }
 
 export function drawRedwoodGround(c,g,bounds,party,owners,daylight){
+ prepareRedwoodFloor(bounds);
  if(!intersects(REDWOOD_SITE.bounds,bounds,78)&&!intersects(REDWOOD_LAKE_BOUNDS,bounds,38))return;
  const time=g.time,tier=tierViewer(g,party,owners);
  if(intersects(REDWOOD_SITE.bounds,bounds,54))drawRedwoodForestFloor(c,bounds,redwoodFocusTier(g,party,owners));

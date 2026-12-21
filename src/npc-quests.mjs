@@ -1,3 +1,4 @@
+import {whaleDialogueView,whaleDialogueAction} from './whale.mjs';
 import {emitGameplayFx} from './gameplay-fx.mjs';
 import {inTwilightReality} from './twilight-reality.mjs';
 import {openTwilightMumble,twilightMumbleAction,twilightMumbleView,twilightSpeaker,usesTwilightMumble} from './twilight-npc.mjs';
@@ -143,6 +144,7 @@ const carried=(p,item)=>(p.inventory||[]).reduce((n,s)=>n+(s?.type===item?s.qty|
 function progress(p,a){return a.contract.objective.type==='collect'?Math.min(a.contract.objective.count,carried(p,a.contract.objective.item)):a.progress||0;}
 function choicesForNode(config,node){const def=config.dialogue.nodes[node];return (def?.choices||[]).map(c=>({label:c.label,action:'node:'+c.next}));}
 export function npcDialogueView(g,p){
+  if(p.ui?.whale)return whaleDialogueView(g,p);
   if(p.ui?.voidMoonveil)return voidMoonveilDialogueView(g,p);
   if(p.ui?.twilightMumble)return twilightMumbleView(p);
   if(p.ui?.flooInvite)return flooInviteDialogueView(g,p);
@@ -232,6 +234,7 @@ function ordinaryDialogueView(g,p){
 function validTalk(g,p){const u=p.ui,npc=u?.npcId==='alan'?alanActor(g):(g.questNpcs||[]).find(n=>n.npcId===u?.npcId);return u?.shop==='npc-dialogue'&&u.ownerDevice===p.device&&g.players.filter(q=>q.device===p.device).length===1&&npc&&!npc.imperio&&!(npc.kind==='alan'&&npc.dialogueResolved)&&!npc.fled&&!p.room&&p.hp>0&&distance(npc,p)<=110;}
 import {dialogueChoice} from './dialogue-mouth.mjs';
 export function npcDialogueAction(g,p,action){
+  if(p.ui?.whale)return whaleDialogueAction(g,p,action);
   dialogueChoice(p,action);
   if(p.ui?.voidMoonveil)return voidMoonveilDialogueAction(g,p,action);
   if(action==='quidditch-cup:reaction'){p.ui.quidditchCupReaction=true;p.ui.notice='';return true;}

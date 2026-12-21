@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Game} from '../src/core.mjs';
+import {discoverFloo} from '../src/floo-knowledge.mjs';
 import {give} from '../src/items.mjs';
 import {enterWildLandsByFloo} from '../src/lobby-floo.mjs';
 import {trainPrompt,trainWorldBlocked} from '../src/train-test.mjs';
@@ -8,6 +9,7 @@ import {beaconDeck,brinebellSurface,brinebellBuildings,brinebellHearth,brinebell
 
 test('arrive by Floo, walk into the street and back inside the firebox',()=>{
  const g=new Game(()=>.42,{deferWorld:true}),p=g.addPlayer('keyboard');
+ discoverFloo(g,p,'brinebell-sedge-salve');
  give(p.inventory,'floo_powder',3);
  assert.ok(enterWildLandsByFloo(g,p,'brinebell-sedge-salve').ok);
  const d=g.trainTest.design,h=brinebellBuildings(d)[2],fire=brinebellHearth(d);
@@ -32,6 +34,7 @@ test('arrive by Floo, walk into the street and back inside the firebox',()=>{
 
 test('all fifteen doorways are walkable in both directions with the actual player collision path',()=>{
  const g=new Game(()=>.42,{deferWorld:true}),p=g.addPlayer('keyboard');
+ discoverFloo(g,p,'brinebell-sedge-salve');
  give(p.inventory,'floo_powder',1);
  assert.ok(enterWildLandsByFloo(g,p,'brinebell-sedge-salve').ok);
  for(const h of brinebellBuildings(g.trainTest.design)){
@@ -75,6 +78,7 @@ import {getPlacement,applyPlacement,placementOverride,restorePlacementOverrides}
 test('Edit selects the raised art, keeps rugs on the ground, and restores a moved spinning wheel',()=>{
  const open=()=>{
   const g=new Game(()=>.42,{deferWorld:true}),p=g.addPlayer('keyboard');
+  discoverFloo(g,p,'brinebell-sedge-salve');
   give(p.inventory,'floo_powder',1);assert.ok(enterWildLandsByFloo(g,p,'brinebell-sedge-salve').ok);
   return g;
  };

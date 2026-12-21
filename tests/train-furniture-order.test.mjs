@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {sortTrainFurniturePieces,trainFurniturePainter} from '../src/train-furniture-order.mjs';
+test('a deep stack releases tied trim in author order through all 256 turns',()=>{
+ const piece=(id,z)=>({id,bounds:{x0:-8,x1:8,y0:-8,y1:8,z0:z,z1:z+1}});
+ const stack=[piece('cap',3),piece('left',1),piece('right',1),piece('base',0),piece('rim',2)];
+ for(let i=0;i<256;i++){
+  const order=sortTrainFurniturePieces(stack,i*Math.PI/128).map(p=>p.id);
+  assert.deepEqual(order,['base','left','right','rim','cap']);
+ }
+});
 const seat={id:'seat',bounds:{x0:4.5,x1:26.5,y0:-39,y1:-5,z0:20,z1:27}};
 const top={id:'top',bounds:{x0:-7,x1:7,y0:-36,y1:-14,z0:31,z1:34}};
 for(let view=0;view<8;view++)test('raised tabletop covers the overlapping lower seat at heading '+view,()=>{const sorted=sortTrainFurniturePieces([top,seat],view*Math.PI/4);assert.deepEqual(sorted.map(p=>p.id),['seat','top']);});

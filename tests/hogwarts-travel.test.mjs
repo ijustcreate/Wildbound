@@ -8,6 +8,7 @@ import {HOGWARTS_FLOORS} from '../src/hogwarts-castle.mjs';
 import {HOGWARTS_GROUND_FLOOR,HOGWARTS_SECOND_FLOOR,HOGWARTS_TUNNEL_ROOM,hogwartsHearths,hogwartsMap,hogwartsWorldPoint} from '../src/hogwarts-layout.mjs';
 import {HOGWARTS_APPROACH} from '../src/wild-north-geography.mjs';
 import {HOMESTEAD_HEARTH,flooFireGreen} from '../src/floo-travel.mjs';
+import {discoverFloo} from '../src/floo-knowledge.mjs';
 import {useFlooPowder} from '../src/diagon-alley.mjs';
 import {give} from '../src/items.mjs';
 import {npcDialogueView} from '../src/npc-quests.mjs';
@@ -185,6 +186,7 @@ test('each Hogwarts hearth appears on the Floo network and spends one pinch per 
  const reading=hogwartsHearths().find(h=>h.room===HOGWARTS_SECOND_FLOOR);
  const observatory=hogwartsHearths().find(h=>h.room===HOGWARTS_OBSERVATORY_FLOOR);
  assert.ok(main&&reading&&observatory);
+ for(const hearth of [main,reading,observatory])discoverFloo(g,p,hearth.id);
  give(p.inventory,'floo_powder',4);
  function travel(from,to,left){
   Object.assign(p,from.approach||from);

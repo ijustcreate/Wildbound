@@ -34,7 +34,7 @@ export const shifts={
  scout:[52,[7900,4926,'survey'],[7780,4890,'survey'],[7760,4963]],
  'easter-bunny':[56,[7984,5190,'hide'],[7820,5020,'hide'],[7898,4955]],
  'easter-orchard-keeper':[35,[7727,5096,'sort'],[7717,5181,'water'],[7820,5019]],
- 'easter-chocolatier':[39,[8060,5094,'churn'],[8000,5185,'serve'],[8080,5088]],
+ 'easter-chocolatier':[39,[8010,5080,'churn'],[8000,5185,'serve'],[8080,5088]],
  'easter-butterfly-ranger':[47,[7971,4900,'butterflies'],[7900,4915,'water'],[7898,4970]],
 };
 

@@ -530,17 +530,20 @@
         <section id="settings-graphics" class="settings-panel" role="tabpanel" aria-labelledby="camp-tab-graphics" data-settings-panel="graphics" hidden>
           <div class="panel-title">GRAPHICS</div>
           <button id="fullscreen-button" class="camp-fullscreen" role="switch" aria-checked="false"><span class="switch-art" aria-hidden="true"></span>Toggle fullscreen</button>
-              <label class="field-label" for="outline-width">OUTLINE THICKNESS</label>
+              <label class="field-label" for="outline-width">ITEM ICON OUTLINES <canvas id="outline-sample" width="48" height="48" aria-label="Item icon outline preview"></canvas></label>
               <select id="outline-width"><option value="0">Off</option><option value="1">1 px</option><option value="1.5">1.5 px</option><option value="2" selected>2 px</option></select>
               <label class="check-row"><input id="cel-shading-toggle" type="checkbox" aria-describedby="cel-shading-help" /> Cel-shaded smoothing</label>
               <p id="cel-shading-help" class="subtle">Cutout shapes and smooth shared edges.</p>
               <label class="check-row"><input id="dynamic-shadows-toggle" type="checkbox" aria-describedby="dynamic-shadows-help" /> Dynamic world shadows</label>
               <p id="dynamic-shadows-help" class="subtle">Real-time shadows for simple blobs.</p>
+              <label class="check-row"><input id="adaptive-effects-toggle" type="checkbox" aria-describedby="adaptive-effects-help" /> Adaptive effects</label>
+              <p id="adaptive-effects-help" class="subtle">Simplify shadows and particles below 30 FPS.</p>
         </section>
         <section id="settings-audio" class="settings-panel" role="tabpanel" aria-labelledby="camp-tab-audio" data-settings-panel="audio" hidden>
             <div class="settings-card settings-audio-card">
               <div class="panel-title">AUDIO</div>
               <label class="check-row"><input id="sound-toggle" type="checkbox" checked /> Enable all audio</label>
+              <div id="master-mixer" class="audio-mixer-grid"></div>
               <label class="field-label" for="music-volume">MUSIC VOLUME</label>
               <input id="music-volume" type="range" min="0" max="1" step="0.01" value="0.45" />
               <label class="field-label" for="music-track">LEVEL MUSIC</label>
@@ -555,7 +558,7 @@
           <div class="panel-title">CONTROLS</div>
           <label class="field-label" for="controller-layout">CONTROLLER LAYOUT</label>
           <select id="controller-layout"><option value="default">Default</option><option value="alternate">Alternate</option><option value="custom">Custom</option></select>
-          <details class="camp-bindings"><summary>Button bindings &amp; player controls</summary><div id="player-mappings" aria-label="Controls by player"></div><p class="subtle">Changing a used button swaps the two actions.</p><div id="mapping-fields"></div></details>
+          <details class="camp-bindings camp-world-grid"><summary>Button bindings &amp; player controls</summary><div id="player-mappings" aria-label="Controls by player"></div><p class="subtle">Changing a used button swaps the two actions.</p><div id="mapping-fields"></div></details>
           <div id="touch-input-option" hidden>
             <label class="field-label" for="touch-input-mode">ON-SCREEN CONTROLS</label>
             <select id="touch-input-mode"><option value="auto">Automatic (touch screens)</option><option value="on">On</option><option value="off">Off</option></select>

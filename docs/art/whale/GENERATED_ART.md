@@ -1,0 +1,27 @@
+> Superseded: the user rejected these high-resolution pieces. They are retained as design studies only; no PNG from assets/whale is loaded by the whale runtime. See the native-art handoff for the replacement.
+
+# Whale belly: generated art, native integration and recording
+
+The user explicitly requested image generation, mist and particle lighting, then a boat that reads like Geppetto's stranded vessel. Created with the built-in image-generation tool; no external CLI/API model was selected. Originals remain in the Codex generated-images directory. Project assets are copied into `assets/whale/`; concepts are preserved here.
+
+The chosen boat has a pointed bow/bowsprit, long planked hull, a mast with furled patched sail, oars, rigging, a modest wooden cabin, workbench, fishing gear and a right-side ladder. It replaces the round houseboat silhouette. The background and transparent boat are separate plates. `src/whale-generated-art.mjs` composites their authored sources into the 960×600 gameplay layout, with animated low mist, moisture motes, lamp blooms, broken gold reflections and tidal wavelets. Actors remain native animated sprites. The whale breach has a separate transparent sprite; the circling shadow, motion, spray and transitions remain procedural.
+
+The collision/deck polygons, exterior cabin threshold, stern fishing point and ladder now follow the new artwork. Climbing moves vertically from the waterline onto the deck. Old exterior-deck saves migrate to the new ladder landing; cabin coordinates and per-character knowledge are retained. The cabin is a separate close view, preserving its interactive furnishings and existing sprite art.
+
+## Final prompt specifications
+
+**Boat concept (`geppetto-boat-concept.png`)**: Refine the belly concept while preserving the organic cavern, teal water, wet plum muscular folds, tiny swimmer scale, low mist and golden lantern light. Change the boat to Geppetto's old wooden sailing/fishing boat stranded inside a whale: long tapered hull, pointed raised bow toward upper left, visible curved planking and keel, squared stern lower right, wooden mast, furled patched ivory sail, rigging, bowsprit, oars, and a small low wooden cabin inside the aft hull. Keep open deck, a woodcarver's workbench and shavings, lantern, net, sea chest and a right-gunwale ladder. Elevated orthographic game camera, no UI/text, no circular bathtub hull, no giant metal roof, no motorboat. Keep right-side current and outflow.
+
+**Environment plate (`assets/whale/belly-background.png`)**: Extract the clean environment background from the chosen concept. Preserve framing, camera, organic folds, foreground rim and right outflow. Remove the entire boat, mast, ropes, ladder, objects and swimmer. Fill that space with continuous dark teal water, coherent restrained ripples and subtle mist; remove boat-specific gold reflections, retain organic amber glimmers on the wet walls. No objects or player in the water. Crisp authored pixel clusters for a 960×600 game view; no text/UI or new boat.
+
+**Boat plate (`assets/whale/wayfarer-boat.png`)**: Extract only the complete wooden sailing boat as a clean transparent PNG game sprite. Preserve projection, lighting, mast, furled sail, ropes, small cabin, chest, barrel, lanterns, oars and ladder. Remove walls, water, mist, reflections and swimmer. Genuine transparency outside the boat and in the rigging gaps, clean alpha, no opaque halo or floor shadow. The tool reframed the cutout; the in-game destination rectangle and collision geometry were adjusted to the resulting asset rather than assuming unchanged coordinates.
+
+**Whale breach (`assets/whale/whale-breach.png`)**: A complete transparent game creature sprite of an enormous storybook sperm whale, elevated three-quarter view, rounded square slate-blue forehead at top, flippers at sides and tail at bottom. Enormous open oval mouth with modeled pale lips, plum cavity, tongue and tapered ivory teeth. Small side eyes, scar, mottled skin, throat grooves, controlled light clusters, dark underside; fearsome ancient whale, not a shark, cute character or gore. Clear full silhouette for roughly 400px display. No water/splash/mist/reflections/boat/swimmer/background/text outside the body.
+
+## Review and checks
+
+Reviewed the generated concept, corrected the houseboat silhouette, separated the plates, then reviewed live Electron exterior, cabin, ladder and tide captures. Corrected the deck/ladder anchors and swimming collision, fishing line length, and old-save landing. Corrected recording startup to wait for streamed ocean terrain and widened the ocean camera to keep the circling whale in view.
+
+Twenty focused whale/Floo checks passed, including deck-to-cabin movement and old-save migration; three native-art tests passed. The muted Electron walkthrough exercises swallowing, actual room UI, timed ladder/fishing and lobby interactions. The recording uses scripted input/state stepping through the actual encounter, room logic and game renderer, at 20 encoded frames per second. It includes a labeled time cut from the quiet swimming period to the approaching tide. It is not a hardware performance measurement or a personal-save recording.
+
+Video: `test-output/whale-video/whale-encounter.mp4`. Its event report records swallowing at frame 359, tide cut at frame 478, ladder interaction at frame 539 and aboard at frame 557; 619 total frames, 30.95 seconds. Final desktop build identity is recorded in the task handoff.

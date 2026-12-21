@@ -433,13 +433,13 @@ function classTable(c,x,y,i,t,active){
  const p=i%fabric.length;
  oval(c,'#1c14276e',x+3,y+2,25,13);
  drawCastleStack(c,x,y,tables[p],{squash:.84,angle:(i%3-1)*.18});
- candle(c,x+(i===2?17:13),y-29,9,t,i);
+ if(i!==2)candle(c,x+13,y-29,9,t,i);
  if(i===2){
-  pendulum(c,x-11,y-37,t);
-  crystal(c,x+7,y-38,t,{r:7,seed:p,active});
-  cup(c,x-11,y-25,'#d1a1a8');cup(c,x-1,y-30,'#977696');
-  edge(c,'#735449',x-11,y-31,2,1);edge(c,'#8b614c',x-1,y-36,2,1);
-  steam(c,x-11,y-32,t,.32);
+  pendulum(c,x-13,y-40,t);
+  crystal(c,x+12,y-40,t,{r:7,seed:p,active});
+  cup(c,x-4,y-25,'#d1a1a8');
+  edge(c,'#735449',x-4,y-31,2,1);
+  steam(c,x-4,y-32,t,.32);
  }else if(i===5){
   crystal(c,x-4,y-37,t,{seed:p,active});
   edge(c,'#a47a6c',x-16,y-31,18,9);edge(c,'#dac49c',x-15,y-31,16,7);

@@ -11,7 +11,7 @@ const mountainRidges=[
  [[15350,6250],[16270,5710],[16560,6080],[16060,6950],[15690,7530]],
  [[15930,5940],[16600,5610],[16920,5900],[16690,6590],[15930,7290]],
  [[16710,5650],[17450,5690],[17150,6380],[16890,7110],[16450,7790],[16020,7920]],
- [[17350,5700],[18000,5840],[17770,6350],[17590,6990],[16720,8190],[16410,8120]],
+ [[17350,5700],[18000,5840],[17770,6350],[17590,6990],[16720,8190],[16410,8120],[17010,6570],[17081,6450],[17056,6438],[17114,6386],[17074,6368],[17143,6320],[17118,6282],[17175,6240],[17149,6204],[17214,6134]],
  [[17930,5890],[18530,6170],[18250,6730],[17720,7180],[17410,8070],[16920,8280]],
  [[18440,6190],[18820,6760],[18560,7340],[18140,7730],[17500,8220],[17260,8310]],
 ];
@@ -251,9 +251,37 @@ function mountainBase(c){
   if(n<.72)continue;
   slopeBoulder(c,px,py,w);
  }
+ for(let j=0;j<11;j++){
+  const y=6170+j*28,x=17350-(y-5700)*.39+(grain(j,24)-.5)*72;
+  slopeBoulder(c,x,y,21+grain(j,41)*43);
+ }
  paintMountainSlopeDetails(c);
  c.restore();
  paintTrail(c,MOUNTAIN_CAVE_TRAIL,false);paintTrail(c,lowerAscent,true);
+ // Carry the lower tread through both verge passes at the fork.
+ const junction=[[15660,7180],[15701,7262],[15746,7352],[15780,7420]];
+ c.save();c.lineCap='round';c.lineJoin='round';
+ c.lineCap='butt';
+ for(let k=0;k<9;k++){
+  c.globalAlpha=(k+1)/9;
+  const f=k/9;
+  const span=[[15660+41*f,7180+82*f],[15660+41*(f+.13),7180+82*(f+.13)]];
+  line(c,span,99,'#987654');
+  line(c,span,70,'#a98565');
+  line(c,span,48,'#ad8966');
+ }
+ const branch=junction.slice(1);
+ line(c,branch,99,'#987654');line(c,branch,70,'#a98565');line(c,branch,48,'#ad8966');
+ for(let j=0;j<120;j++){
+  const x=15660+j,y=7180+j*2;
+  const n=grain(j,42),dx=(grain(j,10)-.5)*80;
+  c.fillStyle=n<.5?'#73553666':'#e3c5a075';c.fillRect(x+dx,y,2+j%6,2);
+  if(j>32&&j%6===0)for(const side of [-1,1]){
+   const sx=x+side*(52+grain(j,1)*13);
+   box(c,sx,y,9,6,'#65554a');box(c,sx,y-2,8,5,'#8f806c');
+  }
+ }
+ c.restore();
  paintMountainPines(c,false);
  paintMountainTrailDetails(c,false);
  paintDescentMarks(c,false);

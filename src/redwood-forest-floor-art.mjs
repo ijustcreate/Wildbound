@@ -153,14 +153,50 @@ export const redwoodUnderstory=[
 }).filter(p=>inRedwood(REDWOOD_SITE,p.x,p.y)&&redwoodPathDistance(p.x,p.y)>26&&
  !REDWOOD_TREES.some(tree=>Math.hypot(p.x-tree.x,p.y-tree.y)<tree.rx*.64));
 
-export function drawRedwoodForestFloor(c,bounds,tier){
- if(!floor){
-  floor=typeof OffscreenCanvas==='function'?new OffscreenCanvas(Math.ceil(width/grainSize),Math.ceil(height/grainSize)):document.createElement('canvas');
-  floor.width=Math.ceil(width/grainSize);floor.height=Math.ceil(height/grainSize);paintForestFloor(floor.getContext('2d'));
+export function buildRedwoodFloor(){
+ const w=Math.ceil(width/grainSize),h=Math.ceil(height/grainSize);
+ const canvas=typeof OffscreenCanvas==='function'?new OffscreenCanvas(w,h):document.createElement('canvas');
+ canvas.width=w;canvas.height=h;
+ paintForestFloor(canvas.getContext('2d'));
+ return canvas;
+}
+
+// One static floor shared by every view. Start early enough for a moving
+// train, but leave workers idle while exploring other parts of the map.
+let requested=false,worker;
+export function prepareRedwoodFloor(bounds){
+ if(floor||requested||typeof Worker!=='function'||typeof OffscreenCanvas!=='function')return;
+ const lead=2400;
+ if(bounds.right<edge.left-lead||bounds.left>edge.right+lead||
+    bounds.bottom<edge.top-lead||bounds.top>edge.bottom+lead)return;
+ requested=true;
+ try{
+  const job=worker=new Worker(new URL('./redwood-floor-worker.mjs',import.meta.url),{type:'module'});
+  job.onmessage=({data})=>{
+   if(floor)data.close();
+   else floor=data;
+   job.terminate();
+   worker=null;
+  };
+  job.onerror=event=>{
+   event.preventDefault();
+   job.terminate();
+   worker=null;
+  };
+ }catch{
+  // Workers may be unavailable in an embedded viewer. Draw on demand.
  }
+}
+
+export function drawRedwoodForestFloor(c,bounds,tier){
  const l=Math.max(origin.x,Math.floor(bounds.left)),t=Math.max(origin.y,Math.floor(bounds.top));
  const r=Math.min(origin.x+width,Math.ceil(bounds.right)),b=Math.min(origin.y+height,Math.ceil(bounds.bottom));
  if(r<=l||b<=t)return;
+ if(!floor){
+  worker?.terminate();
+  worker=null;
+  floor=buildRedwoodFloor();
+ }
  c.save();c.globalAlpha*=tier?.92:1;c.imageSmoothingEnabled=false;
  drawRedwoodDepthImage(c,floor,origin.x,origin.y,floor.width*grainSize,floor.height*grainSize,tier);
  c.restore();

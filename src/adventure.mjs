@@ -1,3 +1,4 @@
+import {inWhale,whaleRoomStep,washAshore} from './whale.mjs';
 import {equippedShield} from './items.mjs';
 import {STRANGE_MUSHROOM,eatStrangeMushroom,tickGrowth} from './strange-mushroom.mjs';
 import {workshopAction} from './treasure-workshop.mjs';
@@ -204,7 +205,7 @@ function aimedDirection(g, p, origin, strength = 0.2) {
     if (e.hp <= 0 || e.room) continue;
     const dx = e.x - origin.x, dy = e.y - origin.y, d = Math.hypot(dx, dy) || 1;
     const dot = (dx * fx + dy * fy) / (d * fl);
-    if (d > 320 || dot < 0.55 || !clearShot(g, origin, e, 4)) continue;
+    if (d > 320 || dot < 0.55 || !clearShot(g, origin.deckShot?{...origin,...origin.deckShot}:origin, e, 4)) continue;
     const score = d * (1.35 - dot);
     if (!best || score < best.score) best = { x: dx / d, y: dy / d, score };
   }
@@ -723,6 +724,7 @@ export const adventureMethods = {
     return true;
   },
   leaveRoom(p, forced = false) {
+    if(inWhale(p)){if(forced&&p.hp<=0)return washAshore(this,p,true);this.message?.('Find Marlow aboard the boat to learn a way out.');return false;}
     const d = this.portals.find((d) => d.id === p.room);
     if (!d) return;
     if(p.room===CROWN&&!forced&&p.hp>0){descendCrown(this,p);return true;}
@@ -1278,6 +1280,7 @@ export const adventureMethods = {
         edge = (k) => !!i[k] && !old[k];
       if(p.broomReleaseLatch){if(!i.loot)delete p.broomReleaseLatch;else i.loot=false;}
       if(p.broomMount&&!p.ui){if(edge('loot')){dismountBroom(this,p);i.loot=false;}i.attack=i.jump=i.block=i.holdPosition=i.trap=i.controlCycle=i.interact=false;}
+      if(inWhale(p)){whaleRoomStep(this,p,i,old,dt);p.previousInput={...i};continue;}
       if(p.nativeCryptActive&&p.room&&!p.ui){
         if(edge('inventory'))this.openInventory(p);
         oldWellRoomStep(this,p,i,dt);p.previousInput={...i};p.consumeInput=true;continue;
@@ -1823,7 +1826,7 @@ export const adventureMethods = {
     if(p.hp>0)p.hp=Math.min(p.maxHp,p.hp+stat(p,'castHeal'));
     this.spells ||= [];
     const strength = Math.max(0, Math.min(1, charge / 1.2));
-    const origin=rangedLaunchOrigin(p,this.time,'magic',{slot,size:rangedRenderSize(this)});
+    const origin=rangedLaunchOrigin(p,this.time,'magic',{world:this,slot,size:rangedRenderSize(this)});
     const aim = aimedDirection(this, p, origin, 0.18);
     const damage=Math.round((def.damage+stat(p,'damageBonus')+stat(p,'spellDamage'))*(1+strength)*Math.max(.1,comboDamage||1));
     if(def.telequaryBatWand){
@@ -1832,7 +1835,7 @@ export const adventureMethods = {
       if(count>1)this.effects.push({x:center.x,y:center.y,radius:180,color:'#70f64b',life:.9,duration:.9,telequaryCircle:true});
       for(let i=0;i<count;i++){
         const angle=Math.atan2(aim.y,aim.x)+(count===1?0:(i/count)*Math.PI*2),radius=count===1?0:26;
-        this.spells.push({...weaponHitContext(p,slot),owner:p.id,slot,age:0,visualSeed:(p.id+1)*977+Math.round(this.time*1000)+i*61,
+        this.spells.push({...origin.deckShot,...weaponHitContext(p,slot),owner:p.id,slot,age:0,visualSeed:(p.id+1)*977+Math.round(this.time*1000)+i*61,
           x:origin.x+Math.cos(angle)*radius,y:origin.y+Math.sin(angle)*radius,
           vx:Math.cos(angle)*300,vy:Math.sin(angle)*300,life:count===1?3.1:3.5,remaining:360,
           size:9,damage:count===1?damage:Math.max(7,Math.round(damage*.48)),color:'#72f53e',glow:.22,telequaryBat:true,swarm:count>1,swarmIndex:i,
@@ -1846,7 +1849,7 @@ export const adventureMethods = {
     }
     if(launchImperio(this,p,slot,origin,chargedProjectileRange(charge),clearShot))return true;
     this.spells.push({
-      ...charmShot(p),
+      ...origin.deckShot,...charmShot(p),
       ...weaponHitContext(p,slot),owner:p.id,slot,age:0,visualSeed:(p.id+1)*977+Math.round(this.time*1000)+(slot==='hand2'?479:0),
       x: origin.x,
       y: origin.y,
@@ -1882,14 +1885,13 @@ export const adventureMethods = {
       angleJitter = (((shotId * 17) % 9) - 4) * 0.012,
       embedDepth = Math.max(5, Math.min(30, 6 + strength * 20 + (((shotId * 13) % 7) - 3) * 0.8)),
       speed = (rules.bowSpeed + strength * rules.bowBonusSpeed)*(1+stat(p,'arrowSpeed'));
-    const origin=rangedLaunchOrigin(p,this.time,'bow',{charge,size:rangedRenderSize(this)}),z=origin.z;
+    const origin=rangedLaunchOrigin(p,this.time,'bow',{world:this,charge,size:rangedRenderSize(this)}),z=origin.z;
     const aim = aimedDirection(this, p, origin, 0.2);
-    emitGameplayFx(this,'bow',{x:origin.x,y:origin.y-z},{angle:Math.atan2(aim.y,aim.x),life:.3});
+    emitGameplayFx(this,'bow',{x:origin.x,y:origin.y-z-(origin.deckShot?.launchHeight||0)},{angle:Math.atan2(aim.y,aim.x),life:.3});
     for(const spread of stat(p,'arrowVolley')>=2?[-.16,0,.16]:[0]){
     const angle=Math.atan2(aim.y,aim.x)+spread;
     this.arrows.push({
-      ...charmShot(p),
-      owner:p.id,
+      ...origin.deckShot,...charmShot(p),
       ammoType,shaftLength:24,
       ...bansheeArrowBonus(p),
       id: this.nextId++,
@@ -1899,8 +1901,8 @@ export const adventureMethods = {
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
       angle,
-      vz: 20 + strength * 70,
-      gravity:arrowFlightGravity(speed,charge,z),
+      vz: origin.deckShot?20:20 + strength * 70,
+      gravity:arrowFlightGravity(speed,charge,z,!!origin.deckShot),
       strength,
       embedDepth,
       angleJitter,

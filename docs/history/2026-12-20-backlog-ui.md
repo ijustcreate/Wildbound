@@ -1,0 +1,7 @@
+# December 20 · inventory, field kit and Camp
+
+BUG-00804 through BUG-00834 cover 31 interface reports. Fixed toast overlap, equipment and action readability, stack warning, full toy train limit and first-deposit focus. Short wide stashes now display both grids side by side. Occupancy reflects the number of allocated 24-slot pages. Fixed recipe, skill and combo guidance, moved backup access from crafting to Camp save controls and kept the party-menu entry. Separated character deletion from selection. Added recovery and restart explanations, master-first audio, sound feedback, outline preview and a dedicated help row.
+
+The first review exposed cramped stash icons, low Ranger contrast and clipped audio controls. Corrected those and isolated empty-stash focus in the UI so the existing transfer API still works. The pixel library query had no recovery matches. Used a simple green cross at the existing skill icon scale and the native sword for the live settings sample.
+
+Muted source Electron with isolated storage passed scripts/verify-backlog-ui.cjs. Checked 800 × 552 and 1152 × 720, with a one-pixel height variation in the additional simultaneous Xbox/Switch panel run. The initial 56 focused Node checks had one shared transfer failure. All seven chest cases passed after the fix. No hardware controllers, audible playback, live backup imports or user save changes. Modified f9394947 source only, no package or publication in this pass.

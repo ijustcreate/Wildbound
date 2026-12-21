@@ -40,10 +40,11 @@ const upholstery={
  'court-car-4':['#343d3d','#88938b','#455453','#98a59a','#546762','#c2cbba'],
 };
 export function drawCarInterior(c,v,g){
+ const project=(x,y,z=0)=>carProject(v,x,y,z+(v.kind==='rv'?20:0));
  const w=v.w||96,h=v.h||144,a=v.heading||0,queue=[];
  const trim=upholstery[v.id]||['#394a43','#82917b','#46594d','#8b9b83','#53665a','#a6b29a'];
  const depth=(x,y,z=0)=>Math.sin(a)*x+Math.cos(a)*y+z*.12;
- const face=(points,color)=>queue.push({depth:points.reduce((n,p)=>n+depth(...p),0)/points.length,draw(){paint(c,points.map(p=>carProject(v,...p)),color);}});
+ const face=(points,color)=>queue.push({depth:points.reduce((n,p)=>n+depth(...p),0)/points.length,draw(){paint(c,points.map(p=>project(...p)),color);}});
  const box=(x,y,ww,hh,z,top,base,light)=>{
   face([[x,y,top],[x+ww,y,top],[x+ww,y+hh,top],[x,y+hh,top]],light);
   const corners=[[x,y],[x+ww,y],[x+ww,y+hh],[x,y+hh]];

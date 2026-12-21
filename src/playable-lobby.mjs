@@ -1,3 +1,5 @@
+import {FLOO_WITCH,flooWitchActor,witchView,witchAction} from './lobby-floo-witch.mjs';
+import {discoverFloo,knowsFloo,drawFlooRune} from './floo-knowledge.mjs';
 import {getGamepads} from './gamepads.mjs';
 import {drawZombie} from './zombie-motion.mjs';
 import {difficultyUnlocked,drawHardcorePedestal,drawFateAura} from './hardcore-characters.mjs';
@@ -8,13 +10,14 @@ import {drawRealmSprite,REALM_COLORS} from './realm-art.mjs';
 import { buildCreationMenu } from './creation-menu.mjs';
 import {drawLobbyBackdrop} from './lobby-backdrop.mjs';
 import {drawLobbyCeilingWash,drawLobbyCastShadow,drawLobbyActorShadow} from './lobby-lighting.mjs';
-import {LOBBY_DESK_BELL,LOBBY_FLOOR} from './lobby-geometry.mjs';
+import {LOBBY_CHESS_TABLE,LOBBY_TARGET_LEVER,LOBBY_DESK_BELL,LOBBY_FLOOR} from './lobby-geometry.mjs';
 import {LOBBY_OUTSIDE,LOBBY_ROOM_ART_BOUNDS} from './lobby-room-art.mjs';
 import { Animator } from './animation.mjs';
 import {characterLightingFrame} from './character-lighting.mjs';
 import {resizeGameSurface,LOBBY_PLAYER_SIZE,LOBBY_WORLD_SCALE,playCameraZoom} from './render-settings.mjs';
 import {drawLobbyBoard} from './lobby-board.mjs';
-import {drawLobbyMapTable,drawLobbyDifficultyTotem,drawLobbyDiceTray,drawLobbyExplorerStation,drawLobbyTarget,drawLobbyTargetLever,drawLobbyDeskBell,drawLobbyFireplace,drawLobbyHopFurniture,drawLobbyHopFurnitureShadow,drawLobbyPlayBall} from './lobby-prop-art.mjs';
+import {openWildboundChess} from './wildbound-chess-ui.mjs';
+import {drawLobbyChessTable,drawLobbyMapTable,drawLobbyDifficultyTotem,drawLobbyDiceTray,drawLobbyExplorerStation,drawLobbyTarget,drawLobbyTargetLever,drawLobbyDeskBell,drawLobbyFireplace,drawLobbyHopFurniture,drawLobbyHopFurnitureShadow,drawLobbyPlayBall} from './lobby-prop-art.mjs';
 import {applyCelShading} from './cel-shading.mjs';
 import {drawBansheeSteps} from './banshee-steps.mjs';
 import {drawEmbeddedArrow,groupLodgedArrows,drawFlyingArrow,arrowVisualAngle,drawArrowTrail} from './embedded-arrow.mjs';
@@ -80,11 +83,12 @@ export const LOBBY_OBJECTS = [
   {id:'difficulty',name:'Difficulty totem',x:955,y:165},
   {id:'dice-count',name:'Dice tray',x:780,y:548},
   {id:'board',name:'Gameboard',x:770,y:375},
-  {id:'target-lever',name:'Target lever',x:465,y:548},
+  LOBBY_TARGET_LEVER,
   {id:'character-station',name:'Explorer station',x:635,y:165},
   {id:'television',name:'Arcade TV',x:785,y:165},
   {id:'starter-chest',name:'Starter chest',x:950,y:548},
   LOBBY_DESK_BELL,
+  LOBBY_CHESS_TABLE,
 ];
 const HOP_PROPS=LOBBY_HOP_FURNITURE.map(f=>({id:f.id,depth:f.y+f.h,furniture:f}));
 const FIREPLACE_PROP={id:'fireplace',depth:LOBBY_FIREPLACE_GOAL.y+2};
@@ -226,6 +230,8 @@ export class PlayableLobby {
   interactionFor(p){
     const s=this.state.members.get(p.id);
     const station=this.state.nearest(p,this.television?.controllers),ball=this.state.fireplaceBall;
+    if(s?.spawned&&lobbyObjectInReach(FLOO_WITCH,s))return FLOO_WITCH;
+    if(s?.spawned&&lobbyObjectInReach(FLOO_HEARTH,s)){discoverFloo(this.getGame(),p,'lobby');if(!this.canUseFloo(p))return {...FLOO_HEARTH,id:'tend-lobby-fire'};}
     if(this.canUseFloo(p))return FLOO_HEARTH;
     if(!s?.spawned||!ball.canKick(s))return station;
     const {x,y}=ball;
@@ -420,6 +426,21 @@ export class PlayableLobby {
     if(panel==='fireplace-ball'){
       const ball=this.state.fireplaceBall;
       if(ball.kick({...s,id:p.id}))this.sound?.('lobbyKick',ball);
+      return;
+    }
+    if(panel==='chess-table'){
+      if(p.room||p.lobbyDisconnected||!lobbyObjectInReach(LOBBY_CHESS_TABLE,s))return;
+      const sessions=this.chessPractice??=new WeakMap();
+      let guest=sessions.get(p);
+      if(!guest){
+        guest={id:p.id,name:p.name,hp:100,field:{chessArmies:{wizard:true}}};
+        sessions.set(p,guest);
+      }
+      // Keep practice history separate, but never invent an explorer's equipment.
+      Object.assign(guest,{device:p.device,x:s.x,y:s.y,inventory:p.inventory,equipment:p.equipment});
+      if(openWildboundChess({players:[guest],phase:'lobby',trainAudio:this.getGame()?.trainAudio},guest,'lobby:chess')){
+        this.state.invalidate(this.getGame().players);this.sound?.('ui');
+      }
       return;
     }
     if(panel==='board'){this.openBoardReadyMenu(p);return;}
@@ -627,9 +648,9 @@ export class PlayableLobby {
         if(!this.available(p).some(q=>q.id===h.id)){this.renderPanel(p);return;}
         this.profiles.assign(p,h);s.spawned=true;this.state.invalidate(this.getGame().players);this.close(p);this.refreshChoosers();this.onExplorerSelected(p);
       }).dataset.confirmExplorer='';
-      if(h)button('Delete',()=>{s.panel='confirm-delete';s.deleteHeroId=h.id;s.focus=0;this.renderPanel(p);});
       button('+ New character',()=>{s.panel='create';s.focus=0;this.renderPanel(p);}).classList.add('choice-new');
       button(s.spawned?'Close':'Back',()=>this.closeCharacterPicker(p)).classList.add('choice-close');
+      if(h)button('Delete',()=>{s.panel='confirm-delete';s.deleteHeroId=h.id;s.focus=0;this.renderPanel(p);});
       if(h&&s.spawned)button('Drop from game',()=>this.leave(p));
     }else if(s.panel==='confirm-delete'){
       const hero=this.profiles.data.heroes.find(h=>h.id===s.deleteHeroId);
@@ -660,8 +681,25 @@ export class PlayableLobby {
       panel.append(info);
       button(p.ready?'Cancel readiness':'Ready',()=>{p.ready=!p.ready;this.close(p);});
       button('Not yet',()=>this.close(p));
+    }else if(s.panel==='floo-witch'){
+      heading.textContent='Professor Ashwick';
+      const view=witchView(p),text=document.createElement('p');text.textContent=s.witchNotice||view.text;panel.append(text);
+      for(const choice of view.choices)button(choice.label,()=>{s.witchNotice=witchAction(this.getGame(),p,choice.action);this.renderPanel(p);});
+      button('Goodbye',()=>{delete s.witchNotice;this.close(p);});
+    }else if(s.panel==='tend-lobby-fire'){
+      heading.textContent='Lobby fireplace';
+      const text=document.createElement('p');text.textContent=s.fireNotice||'Warm your hands, or light the hearth with a stick and a torch.';panel.append(text);
+      button(this.state.fireplaceBall.lit?'Poke the fire':'Light fire',()=>{
+        const torch=p.inventory?.some(i=>i?.type==='torch'&&i.qty>0)||Object.values(p.equipment||{}).includes('torch');
+        if(this.state.fireplaceBall.lit){this.state.hearthPokeUntil=this.practice.time+1.4;s.fireNotice='You turn the coals. The flame leaps.';}
+        else if(torch&&take(p.inventory,'stick',1)){this.state.fireplaceBall.lit=true;this.state.hearthPokeUntil=this.practice.time+1.4;s.fireNotice='The kindling catches.';this.getGame().persist();}
+        else s.fireNotice='You need one stick and a torch in your inventory or equipped.';
+        this.renderPanel(p);
+      });
+      button('Leave',()=>this.close(p));
     }else if(s.panel==='floo-destinations'){
       heading.textContent='Floo Powder';
+      button('Tend the fireplace',()=>{s.panel='tend-lobby-fire';this.renderPanel(p);});
       const text=document.createElement('p');
       const locked=!wildsUnlocked(this.getGame());
       text.textContent=locked?wildsRequirement:'Choose a fireplace to start a fresh expedition in The Wilds. The trip uses one pinch of your Floo Powder.';
@@ -1142,6 +1180,20 @@ export class PlayableLobby {
     this.root?.classList.toggle('lobby-exploring',this.getGame().players.some(p=>this.state.members.get(p.id)?.spawned));
     const c=this.canvas.getContext('2d'),{w,h,scale}=resizeGameSurface(this.canvas,c);
     if(this.tvWildbound){this.tvWildbound.draw(c,w,h,this.animator);return;}
+    // A moving hero casts a shadow before the furniture and player pass.
+    // Both draws can use the same unlit pose for this frame.
+    const animator=this.animator;
+    animator.beginCrowd(this.practice,this);
+    animator.scenePass=true;
+    animator.poseHits=0;
+    try{this.drawLobbyScene(c,w,h,scale);}
+    finally{
+      animator.scenePass=false;
+      animator.localPose=null;
+      animator.scenePoses.clear();
+    }
+  }
+  drawLobbyScene(c,w,h,scale){
     // Fit the walls and interactive floor to the lobby canvas with a narrow outer gutter.
     this.view=this.playView(w*2,h*2);
     const view=this.view;this.labels=[];
@@ -1179,6 +1231,7 @@ export class PlayableLobby {
     const scene=[
       ...LOBBY_SCENE_PROPS.map(o=>({depth:lobbyPropDepth(o),object:o})),
       ...actorEntries,
+      {depth:FLOO_WITCH.y,witch:true},
       ...this.practice.targets.map(target=>({depth:target.y,target})),
       ...(this.state.fireplaceBall.respawnAge===null?[]:['back','front'].map((layer,i)=>({depth:LOBBY_BALL_SPAWN.y+3+2*i,ballLight:layer}))),
       {depth:this.state.fireplaceBall.y+4,ball:this.state.fireplaceBall},
@@ -1191,6 +1244,7 @@ export class PlayableLobby {
         c.restore();continue;
       }
       if(entry.ball){drawLobbyPlayBall(c,entry.ball);continue;}
+      if(entry.witch){this.animator.draw(c,flooWitchActor(),this.practice.time,LOBBY_PLAYER_SIZE);continue;}
       if(entry.actor){
         const actor=entry.actor,slot=this.television.players.get(actor.id)?.slot;
         if(slot!==undefined)drawSeatedLobbyPlayer(c,actor,slot);
@@ -1201,7 +1255,9 @@ export class PlayableLobby {
       if(o.furniture){drawLobbyHopFurniture(c,o.furniture,chairShadows.get(o.id)||[],this.practice.time,LOBBY_PLAYER_SIZE,this.animator);continue;}
       if(o.id==='fireplace'){
         const hearth=this.state.fireplaceBall;
-        drawLobbyFireplace(c,LOBBY_FIREPLACE_GOAL,hearth.goalTime,hearth.lit,this.practice.time);
+        drawLobbyFireplace(c,LOBBY_FIREPLACE_GOAL,hearth.goalTime,hearth.lit,this.practice.time,Math.max(0,(this.state.hearthPokeUntil||0)-this.practice.time));
+        const known=this.getGame().players.some(p=>this.state.members.get(p.id)?.spawned&&knowsFloo(p,'lobby'));
+        drawFlooRune(c,LOBBY_FIREPLACE_GOAL.x+28,LOBBY_FIREPLACE_GOAL.y-43,known);
         continue;
       }
       if(o.id==='starter-chest')drawLobbyCastShadow(c,o.x,o.y+12,112,22);
@@ -1209,6 +1265,8 @@ export class PlayableLobby {
         drawLobbyMapTable(c,o,this.mapPreviewEnvironment());
       }else if(o.id==='difficulty'){
         drawLobbyDifficultyTotem(c,o,document.getElementById('difficulty').value);
+      }else if(o.id==='chess-table'){
+        drawLobbyChessTable(c,o);
       }else if(o.id==='dice-count'){
         drawLobbyDiceTray(c,o,document.getElementById('dice-count').value);
       }else if(o.id==='starter-chest'){
@@ -1243,8 +1301,8 @@ export class PlayableLobby {
       const s=this.state.members.get(p.id);if(!s.spawned||p.room||s.panel||p.ui||p.lobbyDisconnected)continue;
       const o=this.interactionFor(p);if(!o)continue;
       const names=controllerButtonNames(p.controllerFamily||'generic'),interact=p.device==='keyboard'?'E':names[this.getGame().mapping?.interact??3];
-      const action=o.id==='fireplace-ball'?'kick':o.id==='desk-bell'?'ring':o===FLOO_HEARTH?'use Floo Powder':'interact';
-      const y=o.id==='fireplace-ball'?o.y-25:o===FLOO_HEARTH?o.y+22:lobbyLabelY(o)-18;
+      const action=o.id==='floo-witch'?'talk to Professor Ashwick':o.id==='tend-lobby-fire'?'tend fireplace':o.id==='chess-table'?'play chess':o.id==='fireplace-ball'?'kick':o.id==='desk-bell'?'ring':o===FLOO_HEARTH?'use Floo Powder':'interact';
+      const y=o.id==='fireplace-ball'?o.y-25:o===FLOO_HEARTH?o.y+22:o===FLOO_WITCH?o.y-106:lobbyLabelY(o)-18;
       this.label(this.television.players.has(p.id)?'Walk away · leave':`${interact} · ${action}`,o.x,y,12,p.color,650);
     }
     this.drawToyLabels(actors);
