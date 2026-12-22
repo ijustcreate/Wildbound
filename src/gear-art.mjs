@@ -5,6 +5,7 @@ import {bansheeShoulder,bansheeGearIcon} from './banshee-gear-art.mjs';
 import {detailedProcedural,materialIndex} from './humanoid-hd.mjs';
 import {drawArenaCostumeTrim} from './diagon-arena-wardrobe.mjs';
 import {drawReedwatchMantle} from './reedwatch-gear-art.mjs';
+import {drawRainwrightMantle,drawRainwrightLimb} from './rainwright-gear-art.mjs';
 
 // Shared material ramps for world sprites, fitted equipment and inventory art.
 export function mixGearColor(color, target, amount) {
@@ -23,6 +24,7 @@ export function gearPalette(id, dye) {
     light:mixGearColor(base,'#f7dfb7',metal?.38:.25), shine:'#f4e4bc', trim:def.trimColor||'#b18a51', leather:'#624735' };
   if(def.blankExplorer)Object.assign(result,{ink:'#414b4d',dark:'#697476',base:'#858f90',light:'#b1baba',shine:'#b1baba',trim:'#697476',leather:'#697476'});
   if(def.bansheeGear)Object.assign(result,{ink:'#24232e',dark:mixGearColor(base,'#202532',.5),light:mixGearColor(base,'#b7d2de',.34),shine:'#d0e8ed',trim:'#90aab9',leather:'#473344'});
+  if(id==='safari_cape')Object.assign(result,{trim:'#897251',light:mixGearColor(base,'#7d8280',.3)});
   if (ramps.size >= 512) ramps.clear();
   ramps.set(key, result);
   return result;
@@ -64,6 +66,7 @@ export function withBootPose(c, ankle, knee, paint, customSprite=false) {
 
 // Deliberately authored at character resolution: never resize inventory pairs.
 export function fittedGear(c, id, anchor, direction, side, dye) {
+  if(id==='rainwright_sandals'||id==='rainwright_bindings'){drawRainwrightLimb(c,id,anchor,direction,side);return;}
   if(atelierLimb(c,id,anchor,direction,side,dye)){
     if(ITEMS[id].slot==='feet'){
       const cuff=ITEMS[id].style==='tall'?-6:-4;
@@ -124,12 +127,23 @@ export function fittedGear(c, id, anchor, direction, side, dye) {
     if(c.__humanoidDetail)r(toeOffset-1.5,2,3.5,.5,p.dark);
     r(-1,-height+2,1,height-4,p.light);
     if(!rear)r(-1,-height+1,3,1,p.light);
-    if(!rear)r(-1,-1,2,1,p.trim);
-    if(!rear&&def.style!=='sandals')r(1,-2,1,1,p.shine);
+    if(!rear)r(-1,-1,2,1,def.style==='safari'?p.leather:p.trim);
+    if(!rear&&def.style!=='sandals'&&def.style!=='safari')r(1,-2,1,1,p.shine);
+    if(def.style==='safari'&&!rear){r(1,-height+2,1,1,p.trim);r(-1,-1,2,c.__humanoidDetail?.5:1,p.light);}
     if(def.style==='sandals') {r(-1,-4,3,4,'#b98e62');r(-1,-3,3,1,p.dark);r(-1,-1,3,1,p.base);}
     if(def.style==='flame') {r(1,-3,1,3,'#f2b66c');r(0,-2,1,2,p.shine);}
     if(def.style==='moon') r(0,-3,1,2,p.shine);
   } else if(kind==='shoulder_armor') {
+    if(id==='rainwright_plumage'){drawRainwrightMantle(c,anchor,direction,side);return;}
+    if(def.style==='safari'){
+      // Low cloth epaulettes leave room for the hunter's jaw and beard.
+      const width=profile?4:5;
+      r(-2,-1,width,2,p.dark);r(-2,-1,width-1,1,p.base);
+      const pixel=c.__humanoidDetail?.5:1;
+      r(-2,-1,2,pixel,p.light);r(-1,1,width-1,pixel,p.leather);
+      r(side==='L'?-1:1,-pixel,1,pixel,p.trim);
+      return;
+    }
     if(id==='reedwatch_talzin_mantle'){drawReedwatchMantle(c,anchor,direction,side,p);return;}
     if(id==='alan_leaf_mantle'){
       for(const [x,len] of [[-2,3],[0,5],[2,3]]){

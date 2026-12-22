@@ -1,4 +1,5 @@
 import {DEN_GATE} from './spider-den.mjs';
+import {WEB_CLEAR_SECONDS} from './spider-web-art.mjs';
 import {tickWildRoam,stopWildRoam} from './wild-roaming.mjs';
 import {wakeReedSharks,reedSharkTargets} from './reed-shark-encounters.mjs';
 import {reedShark} from './reed-shark-data.mjs';
@@ -29,9 +30,10 @@ import {mossbellSafePoint} from './wild-slime-hollow-site.mjs';
 import {moonveilSafePoint} from './wild-runic-sanctuary-site.mjs';
 import {hogwartsEstateAt,wildLandsTop} from './wild-north-geography.mjs';
 import {initializeAnaconda} from './anaconda-body.mjs';
+import {GREYHAVEN_FOX_PLANS,initializeVixenPresto} from './forest-fox-habitat.mjs';
 
 const biomeGroups={
- forest:[['wolf','wolf'],['boar'],['vine','snake'],['spider']],
+ forest:[['wolf','wolf'],['boar'],['vine','snake'],['spider'],['forest_fox','forest_fox']],
  jungle:[['tiger'],['monkey','snake'],['carnivorous_flower'],['spider'],['tarantula']],
  ice:[['frost_skeleton_mage','skeleton_unarmed'],['water_elemental'],['white_lion'],['wolf','wolf']],
  graveyard:[['skeleton','skeleton_unarmed'],['zombie','zombie'],['ghost'],['skeleton_wizard','skeleton_unarmed']],
@@ -175,6 +177,7 @@ function spawn(g,plan,member,point,record,healthScale=1){
   if(member.alpha){enemy.alpha=true;enemy.wildAlphaWolf=true;enemy.name='Alpha Wolf';}
  }
  if(healthScale!==1)enemy.hp=enemy.maxHp=Math.round(stats.hp*healthScale);
+ if(member.vixenPresto)initializeVixenPresto(enemy);
  if(kind==='zombie')equipBellkeeper(enemy);
  if(Number.isFinite(record?.hp))enemy.hp=Math.min(enemy.hp,Math.max(1,record.hp));
  if(kind==='anaconda')initializeAnaconda(enemy,g);
@@ -344,15 +347,30 @@ function placePack(g,t,plan,live,active,anchors,probe){
 }
 
 // The web belongs to the streamed brood. Reconstruct it from any survivor
-// after a room change or reload, and remove it when the brood sleeps.
+// after a room change or reload. Sleeping broods unload immediately; defeated
+// broods leave their silk in place for an inward dissolve.
 export function syncWildWebs(g){
  const nests=new Map();
  for(const e of g.enemies){
-  if(e.hp>0&&e.nestX!=null&&!nests.has(e.group))nests.set(e.group,e);
+  if(e.hp>0&&e.nestX!=null){if(!nests.has(e.group))nests.set(e.group,[]);nests.get(e.group).push(e);}
  }
  if(!nests.size&&!g.webs?.some(w=>w.wildNest))return;
+ const room=roomKey(g.trainTest?.design||{}),now=g.trainTest?.time??g.time??0;
+ const prior=new Map((g.webs||[]).filter(w=>w.wildNest).map(w=>[w.group,w]));
  const webs=(g.webs||[]).filter(w=>!w.wildNest);
- for(const [group,e] of nests)webs.push({x:e.nestX,y:e.nestY,radius:145,group,wildNest:true});
+ for(const [group,members] of nests){
+  const e=members[0],old=prior.get(group),w=old?.room===room?old:{x:e.nestX,y:e.nestY,radius:145,group,wildNest:true,room};
+  w.members=[...new Set([...(w.members||[]),...members.map(e=>e.wildSpawnKey).filter(Boolean)])];
+  delete w.clearStartedAt;delete w.clearProgress;webs.push(w);prior.delete(group);
+ }
+ for(const w of prior.values()){
+  if(w.room!==room)continue;
+  // Missing actors can be asleep, not dead. Require actual defeat evidence.
+  const defeated=w.members?.length&&w.members.every(key=>g.trainTest?.wildBiomeSpawns?.[key]?.defeatedAt!=null||g.enemies.some(e=>e.wildSpawnKey===key&&e.hp<=0));
+  if(w.clearStartedAt==null&&!defeated)continue;
+  w.clearStartedAt??=now;w.clearProgress=Math.max(0,(now-w.clearStartedAt)/WEB_CLEAR_SECONDS);
+  if(w.clearProgress<1)webs.push(w);
+ }
  g.webs=webs;
 }
 
@@ -391,6 +409,7 @@ export function tickWildBiomeSpawns(g){
  }
  let placed=0,tries=0;
  const plans=!d.activeRoom&&anchors.some(p=>distance(p,DEN_GATE)<WAKE_FAR)?[sentries]:[];
+ if(!d.activeRoom)plans.push(...GREYHAVEN_FOX_PLANS.filter(plan=>plan.members.some(member=>anchors.some(p=>distance(p,member.positions[0])<WAKE_FAR))));
  for(const cell of [...area.values()].sort((a,b)=>a.gap-b.gap)){
   if(!runtime.plans.has(cell.key))runtime.plans.set(cell.key,groupPlan(d,cell.x,cell.y,cell.key));
   const plan=runtime.plans.get(cell.key);

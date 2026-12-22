@@ -1,5 +1,6 @@
 // Half-unit pixels share the face trace's origin. Reflect the whole stamp, including trim.
 const paints={
+ safari_hat:'30282b 654532 b67b43 d6a66d c7a16e eed0a0',
  maple_straw_hat:'493027 785032 a6743a c8954e e5b866 f8db8a',
  maple_bowler_hat:'27232d 40333a 62464a 805c57 a68069 d5aa7c',
  marlow_hat:'302127 513326 795039 a57548 d3a565 f4cf87',
@@ -98,6 +99,23 @@ function tile(id,v,inside,swing,unlined){
     if(long){put(dx,dy-1,2);put(dx,dy,1);put(dx,dy+1,5);put(dx,dy+2,4)}
    }
   }
+ }else if(id==='safari_hat'){
+  const s=Math.round(-side*3),w=v===2?13:14;
+  shape(0,s-w,-10,s-w,-17,s-9,-23,s-3,-26,s+5,-25,s+11,-21,s+w,-15,s+w,-9);
+  shape(2,s-w+1,-11,s-w+1,-17,s-8,-22,s-3,-25,s+5,-24,s+10,-20,s+w-1,-15,s+w-1,-10);
+  shape(3,s-w+2,-16,s-8,-22,s-3,-24,s+2,-24,s+4,-20,s+3,-14);
+  shape(4,s-9,-21,s-3,-24,s+1,-24,s-4,-22);
+  shape(1,s-1,-24,s+1,-23,s+3,-17,s+3,-12,s+2,-12,s+1,-18);
+  shape(4,s-2,-24,s-1,-24,s+1,-18,s+1,-13,s,-13,s-1,-19);
+  shape(1,s-w+1,-13,s+w-1,-13,s+w,-10,s-w,-10);
+  shape(4,s-w+2,-13,s+w-2,-13,s+w-2,-12,s-w+2,-12);
+  const b=Math.round(-side*4);
+  shape(0,b-19,-11,b-14,-13,b+12,-13,b+19,-10,b+18,-7,b+10,-5,b-10,-5,b-19,-8);
+  shape(2,b-18,-10,b-13,-12,b+11,-12,b+18,-10,b+16,-8,b+9,-7,b-10,-7,b-17,-9);
+  shape(3,b-17,-10,b-12,-11,b+9,-11,b+14,-10,b+8,-9,b-10,-9);
+  shape(4,b-16,-10,b-11,-11,b+2,-11,b+4,-10,b-10,-10);
+  for(const x of [s-8,s-5]){put(x,-16,1);put(x,-15,3);}
+  if(!rear){const pin=s-Math.round(side*8);shape(4,pin-2,-13,pin+2,-13,pin+2,-10,pin-2,-10);put(pin,-12,5);put(pin,-11,1);}
  }else if(['marlow_hat','maple_straw_hat','maple_bowler_hat'].includes(id)){
   // A felt crown with a turned brim. The brim shifts forward in profile.
   const shift=Math.round(-side*5),width=v===2?10:12;

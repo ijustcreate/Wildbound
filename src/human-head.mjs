@@ -1,6 +1,7 @@
 import { mixGearColor } from './gear-art.mjs';
 import { shade, hairCoversEar } from './appearance.mjs';
 import {drawDetailedHead} from './humanoid-hd.mjs';
+import {drawSafariHunterFace} from './safari-hunter-art.mjs';
 
 const palettes = new Map();
 export function skinPalette(base) {
@@ -18,6 +19,7 @@ export function skinPalette(base) {
 
 // Two passes let hair cover the skull without burying the ear or profile nose.
 export function drawHumanHead(c, points, direction, skin, look, visible, foreground = false, outline = '#302b2b', parts = 'all') {
+  if(drawSafariHunterFace(c,points,direction,skin,look,visible,foreground,parts))return;
   if(drawDetailedHead(c,points,direction,skin,look,visible,foreground,parts))return;
   const h = points.head, p = skinPalette(skin);
   const r = (x, y, w, height, color) => {

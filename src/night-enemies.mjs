@@ -34,8 +34,10 @@ const specs = [
   ['squashling','The pumpkins have teeth',1,72,48,13],
   ['scorpion_boss','The dune matriarch',5,420,46,24],
   ['werewolf','The pack beneath the moon',3,115,85,17],
+  ['forest_fox','Red brushes in the fern',2,58,88,10],
 ];
 const warnings = {
+  forest_fox:['Red brushes part the fern and thorn.\nTwo narrow muzzles scent the morn.','Forest foxes brace before a committed bite. Sidestep their locked facing, then strike while they recover.'],
   scorpion_boss:['A crowned tail rises from the sand.\nSmall pincers answer its command.','The matriarch leads four desert scorpions. Leave the marked tail-strike circle, avoid the front pincers and attack during recovery.'],
   werewolf:['Claws wake where the shadows lie.\nThree rough voices split the sky.','Werewolves howl before leaping toward a locked position. Step aside, then strike while they recover.'],
   squashling:['A lantern grins beneath the moon.\nThe tangled roots will follow soon.','Some cemetery pumpkins awaken when gathered. Dodge their warned vine lashes, then strike while they recover.'],
@@ -50,6 +52,7 @@ const warnings = {
 };
 export const NIGHT_EVENTS = specs.map(([kind,name,count,hp,speed,damage]) => ({
   kind,name,type:'enemy',count,hp,speed,damage,weight:['elephant','zebra','pelican','squashling'].includes(kind)?0:kind==='hunter'?1:3,
+  ...(kind==='forest_fox'?{audioCue:'Copper tails in the undergrowth'}:{}),
   ...(kind==='hunter'?{}:{environments:kind==='scorpion_boss'?['desert']:kind==='werewolf'?['forest','temple','house','beach','graveyard','swamp','caverns','shadow']:kind==='squashling'?['graveyard']:kind==='burrower'?['forest','temple','desert']:kind==='night_stalker'?['forest','temple','house']:['forest','temple']}),
   times:['night_stalker','carrion_pack','burrower','mimic_vine'].includes(kind)?['night','dusk']:['day','dusk','night','dawn'],
   ...(kind==='scorpion_boss'?{role:'boss',squad:['scorpion_boss','scorpion','scorpion','scorpion','scorpion'],squadStats:{scorpion:{hp:34,speed:38,damage:10}}}:{}),
@@ -215,7 +218,10 @@ function stepNightEnemy(g,e,target,dt,werewolfStrike) {
   }
   n.timer-=dt;n.cooldown=Math.max(0,n.cooldown-dt);
   n.fire=Math.max(0,(n.fire||0)-dt);
-  if(e.hp>0&&(e.frozen>0||e.stun>0))return true;
+    if(e.hp>0&&(e.frozen>0||e.stun>0)){
+      if(e.kind==='forest_fox'){n.phase='recover';n.timer=n.duration=1.05;n.struck=true;}
+      return true;
+    }
   if(n.interrupted>0){n.interrupted=Math.max(0,n.interrupted-dt);if(n.interrupted===0)n.phase='idle';return true;}
   if(e.kind==='hunter') {hunter(g,e,target,dt);return true;}
   if(e.hp<=0){if(n.captiveId!=null)release(e);return true;}
@@ -337,6 +343,30 @@ function stepNightEnemy(g,e,target,dt,werewolfStrike) {
     if(n.wanderAge>2&&n.wander)move(g,e,n.wander,dt,26);n.lastHp=e.hp;return true;
   }
   if(e.kind==='fox'&&(!e.wildlife||e.aggro||e.hp<n.lastHp)){e.aggro=true;n.lastHp=e.hp;melee(g,e,p,dt,{range:32,warning:.6,recovery:1.1,speed:92});return true;}
+  if(e.kind==='forest_fox'){
+    const cfg=creatures.forest_fox,range=e.vixenPresto?56:cfg.edited?cfg.stats.attackRange:35;
+    if(!enabled(e,'melee')){n.phase='idle';if(p&&distance(e,p)>range)move(g,e,p,dt,e.speed||88);return true;}
+    if(n.phase==='windup'){
+      if(!p||p.id!==n.targetId){n.phase='recover';n.timer=n.duration=1.05;return true;}
+      if(n.timer<=0){n.phase='bite';n.timer=n.duration=1.5;n.struck=false;}
+      return true;
+    }
+    if(n.phase==='bite'){
+      // Presto commits to the warned facing. Collision still gates the lunge.
+      if(e.vixenPresto&&n.timer>n.duration-.32&&n.aim){const ahead=(n.aim.x-e.x)*e.faceX+(n.aim.y-e.y)*e.faceY;const step=Math.min(190*dt,Math.max(0,ahead-24));g.moveActor(e,e.faceX*step,e.faceY*step);}
+      // The donor's jaw snap occurs at 40% of its 1.5-second attack.
+      if(!n.struck&&n.timer<=n.duration*.6){n.struck=true;
+        if(p&&p.id===n.targetId&&distance(e,p)<=range){const dx=p.x-e.x,dy=p.y-e.y,len=Math.hypot(dx,dy)||1;
+          if((dx*e.faceX+dy*e.faceY)/len>.45)damage(g,p,e,e.damage||10);
+        }
+      }
+      if(n.timer<=0){n.phase='recover';n.timer=n.duration=e.vixenPresto?(e.hp<e.maxHp*.5?.85:1.4):cfg.edited?cfg.stats.recovery:1.05;}
+      return true;
+    }
+    if(n.phase==='recover'){if(n.timer<=0)n.phase='idle';return true;}
+    if(p){if(distance(e,p)<=(e.vixenPresto?100:range)&&visible(g,e,p))windup(g,e,p,e.vixenPresto?.85:cfg.edited?cfg.stats.windup:.5);else move(g,e,p,dt,e.speed||88);}
+    return true;
+  }
   if(e.kind==='squashling'){melee(g,e,p,dt,{range:58,warning:.7,recovery:1.1,speed:48});return true;}
   // Wildlife stays passive until provoked; zebra flees and pelican swoops.
   if(!e.aggro&&e.hp>=n.lastHp){n.lastHp=e.hp;return true;}
@@ -357,7 +387,7 @@ export function tickNightEnemy(g,e,target,dt,werewolfStrike) {
   e.underground=e.kind==='burrower'&&n.phase==='burrow';
   e.state=n.fire>0?'fire':({aim:'windup',grab:'windup',barbs:'windup',emerge:'windup',
     holding:'swallow',pounce:'charge',burrow:'underground',exposed:'bite',
-    windup:'windup',recover:'recover'})[n.phase]||(e.moving?'hunt':'idle');
+      windup:'windup',bite:'attack',recover:'recover'})[n.phase]||(e.moving?'hunt':'idle');
   e.motionDuration=n.phase==='aim'?1.15:n.phase==='emerge'?.85:n.phase==='grab'?.8:.7;
   // Core decrements attack/flash/cooldown before dispatch; the AI owns only night timers.
   e.timer=n.timer;
@@ -446,7 +476,7 @@ export function drawNightEnemyEffects(ctx,g) {
       ctx.strokeStyle='#181c19';ctx.strokeText(text,e.x,y);
       ctx.fillStyle='#ffe3a8';ctx.fillText(text,e.x,y);
     }
-    if(n.phase==='windup'&&n.aim&&['werewolf','scorpion_boss'].includes(e.kind)){
+    if(n.phase==='windup'&&n.aim&&(e.vixenPresto||['werewolf','scorpion_boss'].includes(e.kind))){
       ctx.strokeStyle=e.kind==='scorpion_boss'&&n.strike==='sting'?'#c2d475':'#e9ad7e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(e.x,e.y);ctx.lineTo(n.aim.x,n.aim.y);ctx.stroke();
       ctx.beginPath();ctx.arc(n.aim.x,n.aim.y,e.kind==='scorpion_boss'?34:22,0,Math.PI*2);ctx.stroke();
     }

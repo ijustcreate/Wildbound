@@ -16,4 +16,4 @@ export const saberPaths={
  Black:{name:'Eclipse Oath',title:'Nightwarden · Mystery',lore:'Carry the night without becoming it. Guard the door no one else will.',bonus:'Night wisdom: +4 spell damage',stats:{spellDamage:4}},
 };
 export const SABER_MATERIALS=['legendary_essence','shadow_kyber_core'];
-export const DISENCHANT_GUIDE='No Legendary Essence? Leave the temple and open your backpack. Select spare Legendary gear and hold Salvage until the ring fills. Release, then hold again within six seconds to confirm. Disenchanting destroys that item and drops 1 Legendary Essence plus relic dust at your feet. Pick up the essence! Unique gear gives Magic Essence instead. Keep anything you still need. Return here with the essence; your cleared chambers will wait.';
+export const DISENCHANT_GUIDE='A new flame needs old power, little spark. Disenchant a Legendary weapon or piece of armor you can bear to lose, then gather the Legendary Essence it leaves at your feet. Choose carefully—the old vessel is gone forever. Bring that ember to me, and we shall give it a new purpose.';

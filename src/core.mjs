@@ -49,6 +49,7 @@ import {tickTrainTest} from './train-test.mjs';
 import {tickGardenManaWards} from './diagon-garden-ward.mjs';
 import {BONE_CARVER_EVENT,spawnBoneCarver} from './bone-carver.mjs';
 import {broomDashCooldownMultiplier,broomDashCooldownReduction,broomFlightSpeed,isAstralSteed,tickBroomFlight} from './broom-mount.mjs';
+import {tickBroomTrails} from './broom-trail.mjs';
 import {vehicleRollsOver} from './vehicle-ground.mjs';
 import {DRAGON_EVENTS,dragonBreath} from './dragon-events.mjs';
 import {swordLoadout,swordTiming,swordChargeReach,swordChargeWidth,swordDashContact,tickSwordDash} from './sword-feel.mjs';
@@ -364,7 +365,7 @@ EVENTS.push(
   },
 );
 EVENTS.push(...HAZARD_EVENTS);
-EVENTS.push(...NIGHT_EVENTS.filter(e=>!['fox','squashling','scorpion_boss','werewolf'].includes(e.kind)));
+EVENTS.push(...NIGHT_EVENTS.filter(e=>!['fox','squashling','scorpion_boss','werewolf','forest_fox'].includes(e.kind)));
 EVENTS.push(...MYSTERY_EVENTS);
 EVENTS.push({name:'The Krampus comes down',kind:'krampus',environment:'ice',count:1,hp:260,speed:58,damage:26,weight:8,verse:'Bells beneath the frozen sky.\nA red shadow cracks its whip.',tip:"Keep outside the whip's long sweep, then strike between lashes."});
 EVENTS.push(
@@ -643,6 +644,9 @@ EVENTS.push(...categorizeEvents(structuredClone(COMBO_ENCOUNTERS)));
 EVENTS.push(...BIOME_MIXED_EVENTS.map(e=>structuredClone(e)));categorizeEvents(EVENTS.slice(-BIOME_MIXED_EVENTS.length));
 EVENTS.push({...SMOKE_MONSTER_EVENT});
 EVENTS.push(structuredClone(FLAME_SKULL_EVENT));
+// Append the new fox so existing saved encounter indices retain their meaning.
+EVENTS.push(...NIGHT_EVENTS.filter(e=>e.kind==='forest_fox').map(e=>structuredClone(e)));
+categorizeEvents([EVENTS.at(-1)]);
 polishDefaultEventCopy(EVENTS);
 const initializedEventStats=new Set();
 for (const event of EVENTS) {
@@ -1771,7 +1775,7 @@ export class Game {
       if(p.queuedAttack&&p.attack===0&&!(swordLoadout(p)&&p.dashTime>0)){const queued=p.queuedAttack;delete p.queuedAttack;if(queued.until>=this.time&&!p.room&&!p.ui&&p.hp>0)this.attack(p,queued.charge);}
       p.spin = Math.max(0, (p.spin || 0) - dt);
       p.stun = Math.max(0, (p.stun || 0) - dt);
-      p.dodge = Math.max(0, (Number.isFinite(p.dodge)?p.dodge:0) - dt);
+      p.dodge = Math.max(0, (Number.isFinite(p.dodge)?p.dodge:0) - dt*(1+stat(p,'dashRechargeBonus')));
       const previousDashTime=p.dashTime||0;
       p.dashTime = Math.max(0, previousDashTime - dt);
       if(previousDashTime>0&&p.dashTime===0){p.dashRecovery=p.dashRecoveryDuration||.18;}
@@ -2592,7 +2596,7 @@ export class Game {
     deliverStudentParcels(this);
     if(!this.trainTest&&!this.tvWorld&&!this.remoteAuthoritative)deliverTvRecovery(this);
     if(!this.trainTest&&['play','won'].includes(this.phase))tickChocolateFrogs(this,dt);
-    if(tickTrainTest(this,dt,inputs)){tickPatronuses(this,Math.max(0,Math.min(dt,.05)));return;}
+    if(tickTrainTest(this,dt,inputs)){tickPatronuses(this,Math.max(0,Math.min(dt,.05)));tickBroomTrails(this,dt);return;}
     if(['play','won'].includes(this.phase))tickStationOwls(this,dt);
     if(tickHouseWorldTravel(this,dt,inputs))return;
     if (this.phase === "sealing") {
@@ -2776,6 +2780,7 @@ export class Game {
     for (const p of this.pickups) p.life -= dt;
     this.pickups = this.pickups.filter((p) => !p.used && p.life > 0);
     expireEffects(this.effects,dt);
+    tickBroomTrails(this,dt);
     if (!this.players.some((p) => p.hp > 0)) {
       this.phase = "lost";
       this.persist();

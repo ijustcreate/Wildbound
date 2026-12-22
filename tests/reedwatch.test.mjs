@@ -205,7 +205,26 @@ test('Ventress telegraphs different attacks, misses a sidestep, and leaves an op
  assert.ok(boss.ventressRecovery>.4);
 });
 
-test('The Reedwatch cast uses the same registered gear players claim and equip',()=>{
+test('Sisters offer only quest rewards and reject legacy outfit claims without removing owned gear',()=>{
+ const g=expedition(),p=g.players[0];
+ p.inventory=[{type:'reedwatch_trooper_helmet',qty:1}];
+ p.equipment={chest:'reedwatch_talzin_robe'};
+ p.npcQuests={reedwatch:{gear:{reedwatch_trooper_helmet:true}}};
+ const before=JSON.stringify({inventory:p.inventory,equipment:p.equipment,quests:p.npcQuests});
+ for(const complete of [false,true]){
+  g.trainTest.reedwatch={wards:2,trail:true,complete,sparred:true};
+  for(const a of REEDWATCH_CAST.filter(a=>!complete||a.id!=='spirit')){
+   place(p,a);assert.ok(trainInteraction(g,p));
+   const view=npcDialogueView(g,p);
+   assert.equal(view.npc?.id,a.id);
+   assert.equal(view.choices.some(c=>c.action.startsWith('gear:')),false,a.id);
+   for(const id of Object.keys(REEDWATCH_GEAR))npcDialogueAction(g,p,'gear:'+id);
+   assert.equal(JSON.stringify({inventory:p.inventory,equipment:p.equipment,quests:p.npcQuests}),before);
+  }
+ }
+});
+
+test('The Reedwatch cast keeps registered outfits and players earn and equip the quest set',()=>{
  const g=expedition(),p=g.players[0],id='reedwatch_duel_coat';
  for(const outfit of Object.values(REEDWATCH_OUTFITS))for(const [slot,item] of Object.entries(outfit))
   assert.ok(fitsSlot(item,slot),item+' fits '+slot);
@@ -308,7 +327,7 @@ test('Each lesson unlocks one piece, Ventress gives the entry saber, and the for
   }
   if(i<2)assert.equal(trainWorldBlocked(g,800,y-240,7),false);
  }
- assert.match(npcDialogueView(g,p).text,/last word/);
+ assert.match(npcDialogueView(g,p).text,/Legendary Essence/);
  npcDialogueAction(g,p,'forge');
  for(const color of Object.keys(saberColors)){
   npcDialogueAction(g,p,'crystal:'+color);

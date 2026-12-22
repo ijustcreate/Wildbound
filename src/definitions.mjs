@@ -24,6 +24,7 @@ import {wolfMotion, validateWolfMotion, replaceWolfMotion} from './wolf-motion.m
 import {murkWolfMotion, validateMurkWolfMotion, replaceMurkWolfMotion} from './murk-wolf-motion.mjs';
 import {npcQuestConfig, validateNpcQuestConfig, replaceNpcQuestConfig} from './npc-quest-data.mjs';
 import {warlockMotion,validateWarlockMotion,replaceWarlockMotion} from './warlock-motion.mjs';
+import {rainwrightMotion,replaceRainwrightMotion} from './rainwright-motion.mjs';
 import {bansheeMotion,validateBansheeMotion,replaceBansheeMotion} from './banshee-motion.mjs';
 import {BANSHEE_SET} from './items.mjs';
 import {SUCCUBUS_DROPS} from './items.mjs';
@@ -190,6 +191,7 @@ const NIGHT_CREATURE_DEFAULTS = {
   chicken:{type:'winged',hp:22,speed:88,damage:0},
   squashling:{type:'humanoid',hp:72,speed:48,damage:13},
   fox: {type:'quadruped',hp:48,speed:92,damage:9},
+  forest_fox: {type:'quadruped',hp:58,speed:88,damage:10},
 };
 export function creatureDefaults(kind) {
   const night = NIGHT_CREATURE_DEFAULTS[kind];
@@ -254,9 +256,9 @@ export function creatureDefaults(kind) {
       speed: night?.speed ?? 60,
       damage: night?.damage ?? 12,
       detection: 600,
-      attackRange: 65,
-      windup: 0.65,
-      recovery: 0.8,
+      attackRange: kind==='forest_fox'?35:65,
+      windup: kind==='forest_fox'?0.5:0.65,
+      recovery: kind==='forest_fox'?1.05:0.8,
       dashCooldown: kind === "panther" ? 0.65 : 1.8,
       dashDistance: kind === "panther" ? 80 : 163,
       dashSpeed: 340,
@@ -719,6 +721,7 @@ export function applyDefinitions(d, events, items, { spriteOverrides = true } = 
   if(d.succubus&&!validateSuccubusMotion(d.succubus))throw Error('Invalid succubus animation');
   if(d.banshee&&!validateBansheeMotion(d.banshee))throw Error('Invalid Banshee Queen animation');
   if(d.warlock&&!validateWarlockMotion(d.warlock))throw Error('Invalid warlock animation');
+  if(d.rainwright&&!validatePlayerMotion(d.rainwright))throw Error('Invalid Rainwright humanoid animation');
   for (const [kind, model] of Object.entries(d.nightMotions || {}))
     if (!validateNightMotion(kind, model)) throw Error('Invalid night animation: ' + kind);
   for (const [k, m] of Object.entries(d.beastMotions || {}))
@@ -779,6 +782,7 @@ export function applyDefinitions(d, events, items, { spriteOverrides = true } = 
     replaceBeastMotion(k, m);
   if (d.player) replacePlayerMotion(d.player);
   if (d.warlock) replaceWarlockMotion(d.warlock);
+  if (d.rainwright) replaceRainwrightMotion(d.rainwright);
   if(d.banshee)replaceBansheeMotion(d.banshee);
   if(d.succubus)replaceSuccubusMotion(d.succubus);
   if(d.imp)replaceImpMotion(d.imp);
@@ -964,6 +968,7 @@ export function motionDefinitions() {
   return {
     player: playerMotion,
     warlock:warlockMotion,
+    rainwright:rainwrightMotion,
     banshee:bansheeMotion,
     succubus:succubusMotion,
     imp:impMotion,

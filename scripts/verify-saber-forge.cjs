@@ -18,9 +18,10 @@ app.whenReady().then(async()=>{
   await win.loadFile(path.join(root,'index.html'),{query:{tools:'1'}});
   const initial=await win.webContents.executeJavaScript(`(${setup})()`);
   const checks=[...initial];
-  for(const [name,width,height,mode] of [['missing',1200,820,'missing'],['ready',1200,820,'ready'],['small',640,480,'ready'],['phone',390,740,'ready'],['controller',1000,740,'controller'],['co-op',1200,820,'co-op']]){
+  for(const [name,width,height,mode] of [['advice',1200,820,'advice'],['advice-small',640,480,'advice'],['advice-phone',390,740,'advice'],['missing',1200,820,'missing'],['ready',1200,820,'ready'],['small',640,480,'ready'],['phone',390,740,'ready'],['controller',1000,740,'controller'],['co-op',1200,820,'co-op'],['four-player',1200,820,'four-player']]){
    win.setContentSize(width,height);
    checks.push(...await win.webContents.executeJavaScript(`forgeVerification(${JSON.stringify(mode)})`));
+   await win.webContents.executeJavaScript('forgePresented()');
    // Let the compositor present the final resized layout before capturePage.
    await new Promise(resolve=>setTimeout(resolve,150));
    fs.writeFileSync(path.join(output,name+'.png'),(await win.webContents.capturePage()).toPNG());
@@ -39,6 +40,7 @@ async function setup(){
  const load=name=>import('./src/'+name+'.mjs');
  const [{Game},{HeroUI},{Renderer},lands,trial,layout,items,npc,art]=await Promise.all(['core','hero-ui','render','wild-lands','sister-trial','reedwatch-layout','items','npc-quests','reedwatch-art'].map(load));
  const tools=wildboundPolishTest,frame=requestAnimationFrame;window.requestAnimationFrame=()=>0;await new Promise(resolve=>frame(resolve));window.Worker=undefined;
+ window.forgePresented=()=>new Promise(resolve=>frame(()=>frame(resolve)));
  const g=new Game(()=>.5,{deferWorld:true}),p=g.addPlayer('keyboard','Saber keeper');g.persist=g.onSound=()=>{};g.spriteLibrary=tools.assets.library;
  tools.game=g;tools.show('play');lands.enterWildLands(g,{persistent:true});g.trainTest.preparing=false;
  p.inventory=[];p.equipment={hand1:'old_acolyte_saber'};p.x=13646;p.y=2349;trial.travelTrial(g,p,true);
@@ -55,8 +57,19 @@ async function setup(){
  window.forgeVerification=async mode=>{
   const checks=[],expect=(ok,label)=>{if(!ok)throw Error(label);checks.push(label);};
   const click=action=>{const index=npc.npcDialogueView(g,p).choices.findIndex(c=>c.action===action);currentPanel.querySelector(`[data-action="npc-choice-${index}"]`).click();render();};
+  if(!p.ui.forge){g.inventoryAction(p,'use');render();}
+  if(mode==='advice'){
+   click('material:legendary_essence');
+   // Wait for the player's brief reply to finish so the capture shows Daka.
+   await new Promise(resolve=>setTimeout(resolve,1350));render();
+   expect(!currentPanel.querySelector('.saber-forge')&&!!currentPanel.querySelector('.npc-dialogue'),'Missing essence returns to normal Daka conversation');
+   expect(currentPanel.querySelector('.npc-dialogue-text').textContent.includes('little spark'),'Daka explains essence in character');
+   expect(currentPanel.querySelector('.npc-dialogue-choice.selected').textContent.includes('Return to my blade'),'Controller can return directly to the forge');
+   const body=currentPanel.querySelector('.npc-dialogue-body');
+   expect(body.scrollHeight<=body.clientHeight+2,'Daka advice and replies fit without scrolling');
+   return checks;
+  }
   if(mode==='ready'&&items.count(p,'legendary_essence')===0){
-   click('disenchant');expect(currentPanel.textContent.includes('within six seconds')&&currentPanel.textContent.includes('Pick up the essence'),'Daka explains confirmation and material pickup');
    items.give(p.inventory,'legendary_essence');items.give(p.inventory,'shadow_kyber_core');render();
    click('material:legendary_essence');click('material:shadow_kyber_core');
    for(const color of Object.keys((await load('reedwatch-gear')).saberColors)){
@@ -69,7 +82,23 @@ async function setup(){
    p.device='pad:0';p.controllerFamily='xbox';p.ui.ownerDevice=p.device;p.ui.revision++;render();
    const before=p.ui.index;g.inventoryAction(p,'right');render();expect(p.ui.index!==before,'Controller direction advances forge focus');
    click('name');await Promise.resolve();expect(!!document.querySelector('#controller-keyboard'),'Controller name keyboard opens');
-   document.querySelector('#controller-keyboard [data-keyboard-action="Cancel"]').click();render();
+   const {navigateControllerKeyboard}=await load('controller-keyboard');
+   const pad={index:0,id:'Xbox',buttons:Array.from({length:16},()=>({pressed:false}))};
+   const dialog=document.querySelector('#controller-keyboard');
+   navigateControllerKeyboard(dialog,{right:true},{...pad,index:1},[]);
+   expect(document.activeElement===dialog.querySelector('button'),'Other controller cannot navigate naming keyboard');
+   navigateControllerKeyboard(dialog,{accept:true},pad,[]);
+   pad.buttons[9].pressed=true;navigateControllerKeyboard(dialog,{},pad,[]);render();
+   expect(!document.querySelector('#controller-keyboard')&&p.ui.saberName==='Night Promise1','Controller types and accepts a blade name');
+   expect(npc.npcDialogueView(g,p).choices[p.ui.index].action==='name','Naming keeps forge focus on Rename');
+   click('name');await Promise.resolve();
+   navigateControllerKeyboard(document.querySelector('#controller-keyboard'),{back:true},pad,[]);render();
+   expect(!document.querySelector('#controller-keyboard')&&p.ui.saberName==='Night Promise1','Controller cancels naming without changes');
+   const input=currentPanel.querySelector('input');input.value='Night Promise';input.dispatchEvent(new Event('input',{bubbles:true}));
+   for(const [family,accept,back] of [['xbox','A','B'],['playstation','Cross','Circle'],['switch','B','A']]){
+    p.controllerFamily=family;p.ui.revision++;render();
+    expect(currentPanel.querySelector('.saber-controls').textContent.includes(accept+' · Select')&&currentPanel.querySelector('.saber-controls').textContent.includes(back+' · Close'),family+' controller hints match physical menu buttons');
+   }
   }
   if(mode==='co-op'){
    partner=g.addPlayer('pad:1','Second acolyte');partner.equipment={hand1:'old_acolyte_saber'};partner.inventory=[];partner.x=13646;partner.y=2349;
@@ -83,12 +112,29 @@ async function setup(){
    expect(second.querySelector('.saber-create').disabled&&!currentPanel.querySelector('.saber-create').disabled,'Partners have independent material requirements');
   }
   if(mode==='create'){
-   if(partner){npc.npcDialogueAction(g,partner,'close');g.players=g.players.filter(a=>a!==partner);render();}
-   click('bind');expect(items.count(p,'sister_saber_purple')===1,'Create button yields chosen saber');
+   if(partner){for(const other of g.players.filter(a=>a!==p))npc.npcDialogueAction(g,other,'close');g.players=[p];render();}
+   const index=npc.npcDialogueView(g,p).choices.findIndex(c=>c.action==='bind');
+   for(let n=0;p.ui.index!==index&&n<20;n++){g.inventoryAction(p,'next');render();}
+   g.inventoryAction(p,'use');render();expect(items.count(p,'sister_saber_purple')===1,'Controller Create yields chosen saber');
+   expect(p.ui.index===0,'Created confirmation has a valid controller selection');
    expect(items.count(p,'legendary_essence')===0&&items.count(p,'shadow_kyber_core')===0,'Create consumes exactly one of each material');
    expect(p.inventory.find(i=>i?.type==='sister_saber_purple').roll.customName==='Night Promise','Created item carries custom name');
    p.ui=null;g.openInventory(p);render();const itemIndex=p.inventory.findIndex(i=>i?.type==='sister_saber_purple');g.inventoryAction(p,'select:pack:'+itemIndex);render();
    expect(currentPanel.textContent.includes('Night Promise')||!!currentPanel.querySelector('[aria-label*="Night Promise"]'),'Inventory displays custom name');await new Promise(resolve=>setTimeout(resolve,100));return checks;
+  }
+  if(mode==='four-player'){
+   for(let i=2;i<4;i++){
+    const other=g.addPlayer('pad:'+i,'Acolyte '+(i+1));other.equipment={hand1:'old_acolyte_saber'};other.inventory=[];other.x=13646;other.y=2349;
+    trial.travelTrial(g,other,true);
+    Object.assign(g.trainTest.reedwatch.trials[g.trainTest.design.activeRoom],{stage:3,coreAwarded:true,daka:{...q.daka}});
+    other.x=800;other.y=270;other.ui={shop:'npc-dialogue',reedwatch:'daka',npcId:'reedwatch:daka',ownerDevice:other.device,index:0,color:0};
+    npc.npcDialogueAction(g,other,'forge');
+   }
+   render();
+   const panels=g.players.map(other=>ui.panels.get(other.id).getBoundingClientRect());
+   for(let i=0;i<panels.length;i++)for(let j=i+1;j<panels.length;j++){
+    const a=panels[i],b=panels[j];expect(a.right<=b.left||b.right<=a.left||a.bottom<=b.top||b.bottom<=a.top,'Four-player forge panels do not overlap');
+   }
   }
   render();await new Promise(resolve=>setTimeout(resolve,80));render();
   expect(currentPanel.querySelectorAll('.saber-swatch').length===11,'Eleven clothing-style color swatches');
@@ -97,11 +143,46 @@ async function setup(){
    expect(color.width>=24&&label.top>=color.bottom-1,'Color chip sits above its readable name');
   }
   expect(currentPanel.querySelectorAll('.saber-material').length===2,'Two chest-like recipe slots');
+  expect(!currentPanel.querySelector('.npc-dialogue-portrait,.saber-mentor,.saber-guide'),'Forge has no mentor header or separate guide');
+  expect(!currentPanel.textContent.includes('Getting essence'),'Forge has no separate essence guide action');
   const create=currentPanel.querySelector('.saber-create');expect(create.disabled===(mode==='missing'),'Create availability matches materials');
   const r=create.getBoundingClientRect(),panel=currentPanel.getBoundingClientRect();
   expect(r.width>100&&r.top>=panel.top&&r.bottom<=innerHeight&&r.right<=innerWidth,'Create button fits window');
   expect(currentPanel.scrollWidth<=currentPanel.clientWidth+2,'Panel has no horizontal overflow');
   expect(currentPanel.querySelector('.saber-forge-scroll').scrollWidth<=currentPanel.querySelector('.saber-forge-scroll').clientWidth+2,'Forge contents fit horizontally');
+  const preview=currentPanel.querySelector('.saber-preview').getBoundingClientRect();
+  expect(preview.top>=panel.top&&preview.bottom<=currentPanel.querySelector('.saber-forge-footer').getBoundingClientRect().top,'Complete blade preview stays above the footer');
+  const fitsAll=mode!=='co-op'&&mode!=='four-player';
+  if(fitsAll){
+   const scroll=currentPanel.querySelector('.saber-forge-scroll');
+   expect(scroll.scrollHeight<=scroll.clientHeight+2,mode+' '+innerWidth+'x'+innerHeight+' whole forge fits without scrolling ('+scroll.scrollHeight+'/'+scroll.clientHeight+')');
+   const area=scroll.getBoundingClientRect();
+   for(const control of scroll.querySelectorAll('button,input')){
+    const c=control.getBoundingClientRect();
+    expect(c.top>=area.top-1&&c.bottom<=area.bottom+1,mode+' entire control is visible: '+(control.getAttribute('aria-label')||control.textContent));
+   }
+  }
+  // Exercise actual Game -> NPC dialogue -> forge routing at every layout size.
+  const visited=new Set(),choices=npc.npcDialogueView(g,p).choices;
+  for(let i=0;i<choices.length;i++){
+   g.inventoryAction(p,'right');render();visited.add(p.ui.index);
+   const selected=currentPanel.querySelector('.npc-dialogue-choice.selected'),r=selected.getBoundingClientRect();
+   const scroll=selected.closest('.saber-forge-scroll'),visible=(scroll||currentPanel).getBoundingClientRect();
+   expect(r.top>=visible.top-1&&r.bottom<=visible.bottom+1&&r.left>=visible.left-1&&r.right<=visible.right+1,mode+' controller selection stays visible: '+choices[p.ui.index].action);
+   const blade=currentPanel.querySelector('.saber-preview').getBoundingClientRect();
+   expect(Math.abs(blade.top-preview.top)<1&&Math.abs(blade.bottom-preview.bottom)<1,mode+' controller navigation never scrolls the preview away');
+  }
+  expect(visited.size===choices.length,mode+' controller reaches every forge action');
+  const rows=p.ui.forgeRows;
+  p.ui.index=rows[0][0].index;render();g.inventoryAction(p,'down');render();
+  expect(rows[1].some(cell=>cell.index===p.ui.index),mode+' Down follows the next visible row');
+  g.inventoryAction(p,'up');render();expect(rows[0].some(cell=>cell.index===p.ui.index),mode+' Up returns to the previous visible row');
+  if(innerWidth>=1000&&mode!=='co-op'&&mode!=='four-player'){
+   const scroll=currentPanel.querySelector('.saber-forge-scroll');
+   expect(scroll.scrollHeight<=scroll.clientHeight+2,'All desktop forge controls fit without scrolling');
+  }
+  // Return the capture to its natural top, with the chosen crystal highlighted.
+  p.ui.index=choices.findIndex(c=>c.action==='crystal:Purple');if(p.ui.index<0)p.ui.index=0;render();
   if(mode==='missing')expect(currentPanel.textContent.includes('Missing: Legendary Essence'),'Missing essence is explicit');
   return checks;
  };

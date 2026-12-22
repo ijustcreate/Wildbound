@@ -1,15 +1,7 @@
 import {ARCHIVE,CROWN,archiveDesk,crownStairs} from './rainwheel-temple.mjs';
 
 import {stoneBand} from './rainwheel-masonry.mjs';
-
-const images=new Map();
-function art(file){
- if(typeof Image==='undefined')return null;
- if(!images.has(file)){
-  const image=new Image();image.src=new URL('../assets/rainwheel-temple/'+file,import.meta.url).href;images.set(file,image);
- }
- const image=images.get(file);return image.complete&&image.naturalWidth?image:null;
-}
+import {drawRainwrightRig} from './rainwright-motion.mjs';
 export function drawRainwrightSurge(c,b,lift=0){
  if(!(b.windup>0))return;
  c.save();c.translate(b.markX,b.markY-lift);
@@ -18,9 +10,10 @@ export function drawRainwrightSurge(c,b,lift=0){
  c.beginPath();c.arc(0,0,Math.max(2,b.radius*Math.min(1,b.windup)),0,Math.PI*2);c.stroke();c.restore();
 }
 export function drawRainwright(c,b,time,x=b.roomX,y=b.roomY){
- const sprite=art('rainwright.png');x=Math.round(x);y=Math.round(y);
- if(sprite)c.drawImage(sprite,x-23,y-49+Math.round(Math.sin(time*3)),46,50);
- c.fillStyle='#172732';c.fillRect(x-23,y-54,46,3);c.fillStyle='#e1ae5a';c.fillRect(x-22,y-53,44*Math.max(0,b.hp)/b.maxHp,1);
+ x=Math.round(x);y=Math.round(y);
+ if(!b.room){c.save();c.fillStyle='#152c3155';c.fillRect(x-8,y-1,16,3);c.fillRect(x-5,y-2,10,5);c.restore();}
+ c.save();c.translate(x,y);drawRainwrightRig(c,b,time);c.restore();
+ c.fillStyle='#172732';c.fillRect(x-23,y-62,46,3);c.fillStyle='#e1ae5a';c.fillRect(x-22,y-61,Math.round(44*Math.max(0,b.hp)/b.maxHp),1);
 }
 function caption(c,text,y){
  c.font='bold 8px sans-serif';c.textAlign='center';const w=c.measureText(text).width;

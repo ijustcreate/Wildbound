@@ -13,6 +13,8 @@ import { clearShot } from "./navigation.mjs";
 import { propBase } from "./environment.mjs";
 import { emitNoise } from "./night-cycle.mjs";
 import {drawTreeFire} from './tree-fire-art.mjs';
+import {wagonForRider} from './maple-wagon.mjs';
+import {shotLift} from './ranged-launch.mjs';
 
 // Parent hooks: attack BEFORE default combat; tick once per simulation step;
 // draw in world coordinates after actors; applyTorchHit after confirmed melee
@@ -38,12 +40,13 @@ export function tryEquipmentAttack(g, p, charge = 0) {
   p.rifleReload = cfg.cooldown;
   p.attack = p.attackDuration = 0.25;
   p.attackClip = "draw";
+  const wagon=wagonForRider(g,p),deckShot=wagon?{launchVehicle:wagon.id,launchX:p.x,launchY:p.y,launchHeight:p.groundHeight}:{};
   (g.rifleShots ||= []).push({ x: p.x, y: p.y, prevX: p.x, prevY: p.y,
-    ...charmShot(p),...weaponHitContext(p),
+    ...deckShot,...charmShot(p),...weaponHitContext(p),
     vx: x * cfg.speed, vy: y * cfg.speed, remaining: cfg.range,
     owner: p.id, playerOwned: !!g.players?.includes(p), damage: def.damage*shrinkingScale(p),
     aimed: Number.isFinite(charge) && charge >= cfg.aimTime });
-  emitGameplayFx(g,'muzzle',{x:p.x+x*25,y:p.y+y*15-20},{angle:Math.atan2(y,x),life:.25});
+  emitGameplayFx(g,'muzzle',{x:p.x+x*25,y:p.y+y*15-20-(deckShot.launchHeight||0)},{angle:Math.atan2(y,x),life:.25});
   emitNoise(g, p, "rifle", 700);
   g.onSound?.("rifle", p);
   g.persist?.();
@@ -146,8 +149,8 @@ export function tickNightEquipment(g, dt) {
     const targets = b.playerOwned ? playerCombatTargets(g,b) : players.filter(p=>!isCharmed(p));
     for (let i = 0; i < steps && b.remaining > 0; i++) {
       const next = { x: b.x + b.vx / speed * step, y: b.y + b.vy / speed * step };
-      if (g.projectileBlocked(next.x, next.y, 2, true)) { emitGameplayFx(g,'bullet',{x:next.x,y:next.y-16});b.remaining = 0; break; }
-      const previous = { x: b.x, y: b.y };
+      if (g.projectileBlocked(next.x, next.y, 2, true,b)) { emitGameplayFx(g,'bullet',{x:next.x,y:next.y-16-shotLift(b,next.x,next.y)});b.remaining = 0; break; }
+      const previous = { x: b.x, y: b.y,launchVehicle:b.launchVehicle };
       b.x = next.x; b.y = next.y; b.remaining -= step;
       const hit = targets.filter(t => t.hp > 0 && !t.room && Math.hypot(t.x - b.x, t.y - b.y) < (t.radius || t.r || 12) + 2 && clearShot(g, previous, t))
         .sort((a, z) => Math.hypot(a.x - previous.x, a.y - previous.y) - Math.hypot(z.x - previous.x, z.y - previous.y))[0];
@@ -166,7 +169,7 @@ export function drawNightEquipment(c, g) {
   c.save();
   c.strokeStyle = "#ffe7a0"; c.lineWidth = 2;
   for (const b of g.rifleShots || []) {
-    c.beginPath(); c.moveTo(b.prevX, b.prevY); c.lineTo(b.x, b.y); c.stroke();
+    c.beginPath(); c.moveTo(b.prevX, b.prevY-shotLift(b,b.prevX,b.prevY)); c.lineTo(b.x, b.y-shotLift(b)); c.stroke();
   }
   for (const s of g.scenery || []) {
     if (s.torchBurn > 0 || s.cryptBurn > 0) drawTreeFire(c,s,propBase(s),g.time||0);

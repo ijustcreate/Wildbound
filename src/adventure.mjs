@@ -25,6 +25,7 @@ import {useChocolateFrog} from './train-students.mjs';
 import {collectNocturneDarkWizardLoot,dropNocturneDarkWizardLoot} from './nocturne-dark-wizards.mjs';
 import {collectNocturneBossLoot,dropNocturneBossLoot} from './nocturne-boss.mjs';
 import {recordWildBiomeDefeat} from './wild-biome-spawns.mjs';
+import {dropVixenHide} from './forest-fox-habitat.mjs';
 import {quidditchBoardAction} from './quidditch-records.mjs';
 import {dropWildSlimeHollowLoot,recordWildSlimeHollowPickup} from './wild-slime-hollow.mjs';
 import {smokeMonsterProjectileHit} from './smoke-monster.mjs';
@@ -1966,6 +1967,7 @@ export const adventureMethods = {
     if(dropNocturneBossLoot(this,e))return;
     if(dropNocturneDarkWizardLoot(this,e))return;
     recordWildBiomeDefeat(this,e);
+    dropVixenHide(this,e);
     if(e.tickTockCrocodile&&this.trainTest&&!this.trainTest.tickTockDefeated){
       this.trainTest.tickTockDefeated=true;
       this.dropLoot(e.x-12,e.y,HOOK_SHRIVELED_HAND,1,'Tick-Tock',true);

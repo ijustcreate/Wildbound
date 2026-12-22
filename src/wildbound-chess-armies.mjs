@@ -149,12 +149,26 @@ export function wizardFrame(origin,destination,target,elapsed,motion,castleRook=
   if(hit===undefined)return {actor:walkFrame(origin,destination,ms/duration,ms,castleRook)};
   const [sx,sy]=origin,[vx,vy]=target;
   if(motion.role==='p') {
-    // Complete the diagonal step on the hit. En passant still targets the
-    // adjacent victim, while the feet land on the legal destination.
+    // A passing pawn is intercepted from the diagonal landing square, not
+    // by stepping sideways into the victim's tile.
     const dx=destination[0]-sx,dy=destination[1]-sy;
     const forward=facingIndex(dx,dy*1.6);
-    const offSquare=motion.takeAt!==undefined;
-    const attackFacing=offSquare?facingIndex(vx-destination[0],(vy-destination[1])*1.6):forward;
+    if(motion.takeAt!==undefined) {
+      const flankX=vx-destination[0],flankY=vy-destination[1];
+      const flank=facingIndex(flankX,flankY*1.6);
+      const victim=defeated((flank+4)%8,ms-hit);
+      if(ms<approach)return {actor:walkFrame(origin,destination,.58*ms/approach,ms),victim};
+      const lunge=clamp((ms-approach)/(hit-approach));
+      const travel=.58+.42*lunge*lunge;
+      const recovery=clamp((ms-hit)/185);
+      const turn=ms<hit?clamp((lunge-.2)/.8):1-recovery;
+      const cut=ms<hit?lunge:1-recovery;
+      const direction=facingIndex(dx*(1-turn)+flankX*turn,(dy*(1-turn)+flankY*turn)*1.6);
+      return {actor:{x:sx+dx*travel,y:sy+dy*travel,direction,
+        clip:recovery===1?'idle':'attack',phase:ms<hit?.5*lunge:.5+.5*recovery,
+        strike:cut,idle:recovery===1?0:undefined},victim};
+    }
+    const attackFacing=forward;
     const victim=defeated((attackFacing+4)%8,ms-hit);
     let actor;
     if(ms<approach)actor=walkFrame(origin,destination,.7*(ms/approach),ms);

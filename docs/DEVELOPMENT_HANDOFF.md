@@ -1,3 +1,11 @@
+# Mirror forge layout and controller access
+
+Numbered crafting sections, a dedicated blade preview, responsive co-op panels,
+visible controller focus and in-character essence advice in Daka's normal chat.
+Compact clipping corrected: all solo controls fit at 640 × 480 and portrait;
+co-op keeps the preview fixed while controls scroll. 523 native checks passed.
+[Source changes, checks and limits](history/2026-12-21-forge-layout-controller.md).
+
 # Nightsister mirror forge
 
 Repeat the temple in a new game, claim Ventress’s Old Acolyte Saber, and forge

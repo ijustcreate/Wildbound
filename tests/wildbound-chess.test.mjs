@@ -406,6 +406,27 @@ test('pawn captures land on the hit without a second forward step',async()=>{
  }
 });
 
+test('en passant flanks the passing pawn at impact then recovers on the landing square',async()=>{
+ const {chessTiming,wizardFrame}=await import('../src/wildbound-chess-armies.mjs');
+ const move=legalChessMoves(chessPosition('4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1'),chessIndex('e5')).find(m=>m.takeAt!==undefined);
+ const motion={...move,...chessTiming(move,true)};
+ const a=[20,30],b=[0,10],target=[0,30];
+ const before=wizardFrame(a,b,target,motion.approach-1,motion);
+ const wind=wizardFrame(a,b,target,motion.approach+50,motion);
+ const hit=wizardFrame(a,b,target,motion.hit,motion);
+ const settle=wizardFrame(a,b,target,motion.hit+185,motion);
+ assert.equal(before.actor.clip,'walk');
+ assert.equal(before.victim.fall,undefined);
+ assert.equal(wind.actor.clip,'attack');
+ assert.ok(wind.actor.strike>0 && wind.actor.strike<1);
+ assert.equal(hit.actor.strike,1);
+ assert.deepEqual([hit.actor.x,hit.actor.y],b);
+ assert.equal(hit.victim.clip,'hurt');
+ assert.equal(settle.actor.direction,before.actor.direction);
+ assert.equal(settle.actor.clip,'idle');
+ assert.deepEqual([settle.actor.x,settle.actor.y],b);
+});
+
 test('capture-source hints mark the attacker, count en passant and ignore an illegal pin',async()=>{
  const {chessCaptureSources}=await import('../src/wildbound-chess.mjs');
  const ep=chessPosition('4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1');

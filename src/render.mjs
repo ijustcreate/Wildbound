@@ -50,6 +50,7 @@ import {drawSpeedometer} from './car-time.mjs';
 import {drawTrainTest} from './train-test.mjs';
 import {drawMinimapPlayer} from './minimap-player.mjs';
 import './broom-passenger-art.mjs';
+import {broomTrailParticles,drawBroomTrailParticle} from './broom-trail.mjs';
 import {drawDragonBreath} from './dragon-events.mjs';
 import {drawForestSunlight} from './forest-sunlight.mjs';
 import {CemeteryFogRenderer} from './cemetery-fog.mjs';
@@ -825,6 +826,7 @@ export class Renderer {
     if(!sealCapture&&game.eventTestBoard&&boardVisible(game.eventTestBoard))this.boardBase(ctx,game,game.eventTestBoard);
     const actors = this.actorQueue;
     actors.length = 0;
+    if(!sealCapture)for(const q of broomTrailParticles(game))if(this.visible(q,w,h,12))actors.push({broomTrail:q,drawDepth:q.depth});
     if(game.trainTest?.digging?.lichChest&&!game.trainTest.digging.lichChest.opened&&this.visible(LICH_TREASURE,w,h,60))
       actors.push({lichChest:true,drawDepth:LICH_TREASURE.y});
     const pocket=pocketConsoleSubject(game,(actor,padding)=>this.visible(actor,w,h,padding));
@@ -944,6 +946,7 @@ export class Renderer {
       if(a.isPlayground){drawPlayground(ctx,a,game);continue;}
       if(a.isChocolateFrog){drawChocolateFrog(ctx,a,game.time);continue;}
       if(a.isDestructionFragment){drawDestructionFragment(ctx,a.particle);continue;}
+      if(a.broomTrail){drawBroomTrailParticle(ctx,a.broomTrail);continue;}
       if(a.isHouseVehicle){drawHouseCar(ctx,a,game);continue;}
       if(a.isAnacondaSegment){ctx.save();ctx.globalAlpha*=enemySightOpacity(game,a,rules.visionRadius)*Math.min(enemyVisibility(game,a.anacondaActor),nightEnemyOpacity(game,a.anacondaActor));
         const draw=pose=>{ctx.save();ctx.translate(0,pose.y-a.y);drawAnacondaShadow(ctx,a.anacondaActor,a.anacondaIndex);drawAnacondaSegment(ctx,a.anacondaActor,a.anacondaIndex,game.time);ctx.restore();};
@@ -1013,7 +1016,7 @@ export class Renderer {
         drawElephantGround(ctx,a,game.time,size,{...contact,alpha:contact.alpha*snowShadow},dynamicShadows?runtimeSun(game).azimuth:undefined,game.liveEditView?.shadows!==false);
       }else if(game.liveEditView?.shadows!==false&&!a.carriedBy&&!a.bedRest){
         const alpha=a.swimming||floating?0:contact.alpha*snowShadow*corpseOpacity(cleanupProgress)*(1-Math.min(1,(a.sink||0)/48));
-        if(alpha>0&&player&&!dense&&!groundLight(a)){
+        if(alpha>0&&(player||a.kind==='forest_fox'&&dynamicShadows)&&!dense&&!groundLight(a)){
           this.animator.drawPlayerShadow(ctx,a,game.time,size,{...contact,alpha},dynamicShadows?runtimeSun(game).azimuth:undefined);
         }else if(alpha>0)paintActorContact(ctx,contact,groundLight(a),alpha/contact.alpha);
       }

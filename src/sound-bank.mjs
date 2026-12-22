@@ -25,7 +25,7 @@ export const CUES={
  brinebellToll:{files:['assets/sfx/ambience/brinebell-toll.wav'],gain:.49,distance:650,fixedPitch:true,group:'harbor-bell',polyphony:3,priority:58,maxDuration:3.4},
  brinebellFiddle:{key:'brinebell-fiddle',files:['assets/sfx/ambience/brinebell-fiddle.wav'],bus:'ambience',group:'instrument',gain:.57,distance:235,maxDuration:10,fixedPitch:true,polyphony:1,priority:52},
  pianoArpeggio:{files:['assets/sfx/piano-arpeggio.wav'],gain:.62,group:'instrument',priority:52,polyphony:2,cooldown:380,distance:450},
- wildboundCall:{files:['assets/sfx/wildbound-call.wav'],gain:.55,group:'board-call',priority:85,polyphony:1,cooldown:1200,spatial:false},
+ wildboundCall:{files:['assets/sfx/wildbound-victory-shout.wav'],gain:.55,fixedPitch:true,maxDuration:2.5,group:'board-call',priority:85,polyphony:1,cooldown:1200,spatial:false},
  dieContact:{...impact('impactWood_light',.14),rate:1.65,maxDuration:.13},
  arenaLandingSoft:{...impact('footstep_concrete',.14),rate:.98},
  arenaLandingHeavy:{...impact('impactSoft_heavy',.25),rate:.8},
@@ -155,7 +155,7 @@ CUES.chestOpen={files:oga('item_wood_01,lock_01,lock_02'),bus:'sfx',gain:.24,gro
 CUES.woodBreak={files:oga('item_wood_01,wood_01'),bus:'sfx',gain:.3,group:'impact',priority:50,polyphony:5,cooldown:100,distance:620,maxDuration:.8};
 CUES.creatureStep={files:oga('creature_misc_01'),bus:'sfx',gain:.11,group:'footstep',priority:12,polyphony:4,cooldown:180,distance:360,maxDuration:.45};
 export const FAMILIES={gorilla:[9,.65],lion:[1,.75],tiger:[1,.7],white_lion:[1,.66],panther:[2,.85],snow_leopard:[2,.78],wolf:[3,1],crocodile:[4,.65],boar:[5,.9],snake:[6,1.5],bat:[7,1.9],beetle:[8,1.6],wasp:[8,2.2],bee:[8,2.3],vine:[6,.65],golem:[9,.5],monkey:[0,1],skeleton:[10,1.1],skeleton_unarmed:[10,1.2],skeleton_boss:[10,.65],archer:[10,1.05],skeleton_wizard:[10,.85],rhino:[5,.6],dragon:[9,.55],fire_elemental:[6,.65],spider:[8,1.25],baby_spider:[8,1.8],spider_egg:[8,.8]};
-Object.assign(FAMILIES,{fox:[3,1.6],shore_goblin:[6,1.35],dreadmane_lion:[1,.6],oathless_captain:[10,.8],grim_reaper:[10,.55],banshee_queen:[6,.72],succubus:[6,.9],imp:[0,1.45],zombie:[9,.8],tarantula:[8,.85],anaconda:[6,.5],tsetse:[8,2.5],water_elemental:[6,1.1],frost_skeleton_mage:[10,.8],hunter:[10,1],night_stalker:[2,.75],carrion_pack:[3,.85],burrower:[9,.65],mimic_vine:[6,.8],carnivorous_flower:[6,.7],poison_pod:[8,.7],elephant:[9,.45],zebra:[5,1.1],pelican:[7,1.1],bee_hive:[8,.65]});
+Object.assign(FAMILIES,{forest_fox:[3,1.4],fox:[3,1.6],shore_goblin:[6,1.35],dreadmane_lion:[1,.6],oathless_captain:[10,.8],grim_reaper:[10,.55],banshee_queen:[6,.72],succubus:[6,.9],imp:[0,1.45],zombie:[9,.8],tarantula:[8,.85],anaconda:[6,.5],tsetse:[8,2.5],water_elemental:[6,1.1],frost_skeleton_mage:[10,.8],hunter:[10,1],night_stalker:[2,.75],carrion_pack:[3,.85],burrower:[9,.65],mimic_vine:[6,.8],carnivorous_flower:[6,.7],poison_pod:[8,.7],elephant:[9,.45],zebra:[5,1.1],pelican:[7,1.1],bee_hive:[8,.65]});
 export function creatureCue(kind,action){
  const cue=creatureRecording(kind,action);
  const supplemental=action==='death'?oga('creature_die_01'):action==='hurt'?oga('creature_hurt_01,creature_hurt_02'):action==='spawn'?oga('creature_misc_01'):action==='attack'?oga('creature_monster_01'):[];

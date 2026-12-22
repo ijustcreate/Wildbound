@@ -13,6 +13,8 @@ import {drawDeathEaterMask} from './death-eater-masks.mjs';
 import {drawArenaCostumeTrim} from './diagon-arena-wardrobe.mjs';
 import {drawPirateCaptainHat,drawPirateCoatTrim,drawWillyEyepatch} from './pirate-captain-gear.mjs';
 import {drawReedwatchBodice} from './reedwatch-gear-art.mjs';
+import {drawRainwrightMask,drawRainwrightBodice} from './rainwright-gear-art.mjs';
+import {drawSafariVestDetails} from './safari-hunter-art.mjs';
 // Procedural pixel assets follow joint anchors and preserve eight-facing silhouettes.
 export function wearableDetails(c, p, gear, look, d, time, cosmetics = {}) {
   if(atelierBody(c,gear.chest||gear.pants,p,d,cosmetics.dye))return;
@@ -34,7 +36,9 @@ export function wearableDetails(c, p, gear, look, d, time, cosmetics = {}) {
     // The torso raster already supplies the clean outer contour and broad
     // light/shadow planes. Add only one identifying construction detail per
     // garment family instead of outlining every row of cloth.
-    if(ITEMS[gear.chest].reedwatchBodice){
+    if(gear.chest==='rainwright_vestment'){
+      drawRainwrightBodice(c,p,d);
+    }else if(ITEMS[gear.chest].reedwatchBodice){
       drawReedwatchBodice(c,p,d,ITEMS[gear.chest].reedwatchBodice,material);
     }else if(gear.chest==='pirate_captain_coat'){
       drawPirateCoatTrim(c,p,d,material);
@@ -48,10 +52,8 @@ export function wearableDetails(c, p, gear, look, d, time, cosmetics = {}) {
       const y=chest.y+2;
       rect(chest.x-2,y,5,1,material.dark);rect(chest.x-1,y+1,3,2,material.base);
       rect(chest.x-1,y+1,1,1,material.light);rect(chest.x,y+1,1,2,material.shine);
-    }else if(!back&&!side&&style==='safari'){
-      const y=chest.y+4;
-      rect(chest.x-3,y,2,2,material.dark);rect(chest.x-3,y,1,1,material.light);
-      rect(chest.x+2,y,2,2,material.dark);rect(chest.x+2,y,1,1,material.light);
+    }else if(style==='safari'){
+      drawSafariVestDetails(c,p,d,material);
     }else if(!back&&!side&&style==='arcanist'){
       const y=(chest.y+bottom.y)*.5;
       rect(chest.x-1,y-1,3,3,'#283148');rect(chest.x,y-1,1,2,'#70c7bf');rect(chest.x-1,y+1,2,1,'#bbcf9c');
@@ -110,6 +112,7 @@ export function directionalHelmet(c, id, h, d, cosmetics = {}, time = 0, witchMo
   if(atelierHead(c,id,h,d,cosmetics.dye))return true;
   const def=ITEMS[id];
   if(!def) return false;
+  if(id==='rainwright_mask')return drawRainwrightMask(c,h,d);
   if(id==='greyhaven_starwatch_hat')return drawMerlinHat(c,h,d,witchMotion);
   if(def.style==='witch')return drawWitchHat(c,h,d,id,witchMotion);
   if(id==='pirate_captain_hat')return drawPirateCaptainHat(c,h,d);

@@ -144,6 +144,12 @@ function buildBrim(plan, view, parts, kind) {
   if (kind === 'safari' && view < 3) {
     const buckle = [0,-2,-4][view];
     mark(buckle,-6,'trim');mark(buckle+1,-6,'shine');
+    const seam=[0,-2,-3][view];
+    for(let y=-10;y<-6;y++)mark(seam,y,'light');
+    mark(seam+2,-8,'leather');mark(seam+3,-8,'dark');
+    for(let x=-5;x<=4;x++)mark(x,-4,'base');
+  } else if(kind === 'safari') {
+    for(let y=-10;y<-6;y++)mark(view===4?0:2,y,'dark');
   } else if (kind === 'marlow' && view < 3) {
     const tuck = [2,-3,-4][view];
     mark(tuck,-5,'trim');

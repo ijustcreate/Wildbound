@@ -15,7 +15,7 @@ if(!process.versions.electron){
 }
 
 const {app,BrowserWindow}=require('electron');
-const output=path.join(root,'test-output','reedwatch',base===root?'source':'packaged');
+const output=path.join(root,'test-output','reedwatch',process.env.REEDWATCH_REWARDS_ONLY==='1'?'rewards':base===root?'source':'packaged');
 app.setPath('userData',fs.mkdtempSync(path.join(os.tmpdir(),'wildbound-reedwatch-')));
 app.commandLine.appendSwitch('mute-audio');
 const timeout=setTimeout(()=>app.exit(1),145000);
@@ -27,7 +27,7 @@ app.whenReady().then(async()=>{
  win.webContents.on('console-message',event=>{if(event.level==='error')errors.push(event.message);});
  try{
   await win.loadFile(path.join(base,'index.html'),{query:{tools:'1'}});
-  const {images,...verification}=await win.webContents.executeJavaScript(`(${survey})(${process.env.REEDWATCH_SWAMP_ONLY==='1'})`);
+  const {images,...verification}=await win.webContents.executeJavaScript(`(${survey})(${process.env.REEDWATCH_SWAMP_ONLY==='1'},${process.env.REEDWATCH_REWARDS_ONLY==='1'})`);
   fs.mkdirSync(output,{recursive:true});
   for(const [name,image] of Object.entries(images))fs.writeFileSync(path.join(output,name+'.png'),Buffer.from(image.split(',')[1],'base64'));
   const report={...verification,errors,muted:win.webContents.isAudioMuted(),output};
@@ -39,7 +39,7 @@ app.whenReady().then(async()=>{
  }finally{clearTimeout(timeout);}
 });
 
-async function survey(swampOnly){
+async function survey(swampOnly,rewardsOnly){
  await wildboundBoot.ready;
  const load=name=>import('./src/'+name+'.mjs');
  const [{Game},{Renderer},{enterWildLands},{wildLandsTravel,wildLandsSurface},rail,layout,art,quest,npc,combat,session,items,panel]=await Promise.all([
@@ -77,6 +77,43 @@ async function survey(swampOnly){
  try{
   await art.readyReedwatchCast();
   expect(enterWildLands(g,{persistent:true}).ok,'Start a fresh Wilds expedition');
+  if(rewardsOnly){
+   const t=g.trainTest;t.preparing=false;p.inventory=[];p.equipment={};
+   for(const complete of [false,true]){
+    t.reedwatch={wards:2,trail:true,complete,sparred:true};
+    for(const a of quest.reedwatchResidents(t)){
+     place(p,a.x,a.y);
+     expect(rail.trainInteraction(g,p)&&npc.npcDialogueView(g,p).npc?.id===a.id,'Open reward dialogue for '+a.name);
+     const view=npc.npcDialogueView(g,p),before=JSON.stringify(p.inventory);
+     expect(!view.choices.some(c=>c.action.startsWith('gear:')),a.name+' has no free outfit handouts');
+     const dialogue=document.createElement('div');
+     panel.npcDialoguePanel(dialogue,g,p,label=>Object.assign(document.createElement('button'),{textContent:label}));
+     expect(!/Take (Talzin|Night Trooper|Spirit lantern)/.test(dialogue.textContent),a.name+' renders no restricted gear choices');
+     npc.npcDialogueAction(g,p,'gear:reedwatch_talzin_hood');
+     npc.npcDialogueAction(g,p,'gear:reedwatch_trooper_helmet');
+     expect(JSON.stringify(p.inventory)===before,a.name+' rejects stale outfit claims');
+    }
+   }
+   talk(p,'talzin','claim');
+   expect(items.count(p,quest.REEDWATCH_REWARD)===1,'Talzin retains the ward lantern quest reward');
+   const {lessons}=await load('reedwatch-lessons');
+   talk(p,'ventress','seek');
+   for(const lesson of lessons){
+    talk(p,lesson.mentor.id,'lesson');
+    for(const step of lesson.steps){
+     place(p,step.x,step.y);expect(rail.trainInteraction(g,p),step.label);
+     if(lesson.mentor.id==='archer'){t.time+=4;expect(rail.trainInteraction(g,p),'Finish listening at the mill');}
+    }
+    talk(p,lesson.mentor.id,'earn');
+    expect(items.count(p,lesson.item)===1,'Earn exactly one '+lesson.item);
+   }
+   talk(p,'ventress','acolyte');
+   expect(items.count(p,'old_acolyte_saber')===1,'Ventress still awards the Old Acolyte Saber');
+   const trial=await load('sister-trial');
+   place(p,13646,2362);quest.tickReedwatch(g,.5);
+   expect(rail.trainInteraction(g,p)&&trial.inTrial(g,p),'Earned saber opens the Nightsister temple');
+   return {checks,images};
+  }
   if(!swampOnly){
    const scout=new Game(()=>.5,{deferWorld:true}),a=scout.addPlayer('keyboard','Legacy scout');
    scout.persist=scout.onSound=()=>{};

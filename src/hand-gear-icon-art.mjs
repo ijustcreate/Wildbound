@@ -2,6 +2,9 @@ import {guardianIcons} from './guardian-icons.mjs';
 import {shieldIcon,shieldIds} from './shield-art.mjs';
 import {snackPainters,paintSmallSnack} from './maple-snack-icons.mjs';
 import {paintFishingItem} from './fishing-item-art.mjs';
+import {rainwrightIcons} from './rainwright-icons.mjs';
+import {safariIcons} from './safari-hunter-icons.mjs';
+import {vixenIcons} from './vixen-cowl-art.mjs';
 // Brushed edges and material planes are drawn directly at the inventory's
 // 48 px resolution. The small silhouettes are kept sharp when scaled down.
 export const HAND_GEAR_ICON_SIZE = 48;
@@ -304,6 +307,9 @@ function paintWhip(c,rose){
 }
 
 const PAINTERS = {
+  ...vixenIcons,
+  ...safariIcons,
+  ...rainwrightIcons,
   ...guardianIcons,
   ...snackPainters,
   ...Object.fromEntries(Object.entries(BLADES).map(([id, style]) => [id, c => paintBlade(c, style)])),

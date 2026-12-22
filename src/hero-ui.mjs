@@ -18,6 +18,7 @@ import {drawWetDrips} from './wet-weather.mjs';
 import {drawBansheeSteps} from './banshee-steps.mjs';
 import {merchantPanel} from './merchant-ui.mjs';
 import {npcDialoguePanel,drawNpcDialoguePortraits} from './npc-dialogue-ui.mjs';
+import {measureForgeRows} from './saber-forge-navigation.mjs';
 import {getNpcQuestRevision} from './npc-quest-data.mjs';
 import {quiverType} from './quiver.mjs';
 import { bagAccepts, storeInBag, takeFromBag } from './inventory-containers.mjs';
@@ -500,7 +501,7 @@ export class HeroUI {
       if(p.ui?.shop==='npc-dialogue')drawNpcDialoguePortraits(panel,game,p,renderer?.animator||(this.roomAnimator||=new Animator()));
       if (focus&&(!p.ui?.wizardCards||focus.startsWith('wizard-card-')))
         panel
-          .querySelector('[data-action="' + focus + '"]')
+          .querySelector('[data-action="' + (p.ui?.forge&&p.device!=='keyboard'?'npc-choice-'+p.ui.index:focus) + '"]')
           ?.focus({ preventScroll: true });
     }
     for (const [id, panel] of this.panels)
@@ -549,7 +550,12 @@ export class HeroUI {
           else if(slot.top<viewport.top)scroll.scrollTop+=(slot.top-viewport.top)/scale-2;
         }
       }
-      if(panel.revealSelection&&(!panel.classList.contains('inventory-redesign')||panel.classList.contains('npc-dialogue-session')))selected?.scrollIntoView({block:'nearest',inline:'nearest',container:'nearest'});
+      if(panel.hero?.ui?.forge){
+        if(layoutChanged||panel.splitLayoutChanged||panel.revealSelection){
+          measureForgeRows(panel,panel.hero.ui);
+          selected?.scrollIntoView({block:'nearest',inline:'nearest',container:'nearest'});
+        }
+      }else if(panel.revealSelection&&(!panel.classList.contains('inventory-redesign')||panel.classList.contains('npc-dialogue-session')))selected?.scrollIntoView({block:'nearest',inline:'nearest',container:'nearest'});
       if(panel.revealSelection&&panel.classList.contains('inventory-workbench')){
         const grid=selected?.closest('.item-grid');if(grid&&grid.scrollHeight>grid.clientHeight+1)selected.scrollIntoView({block:'nearest',inline:'nearest',container:'nearest'});
       }
@@ -1229,14 +1235,19 @@ export class HeroUI {
       box={...box,width,height,x:box.x+(box.width-width)/2,y:box.y+(box.height-height)/2};
     }
     if(panel.classList.contains('npc-dialogue-session')&&p.ui?.forge){
-      box=layout.size===1?{...centeredPopupBox(bounds.width,bounds.height,680,720,12),side:'center'}:box;
+      if(layout.size===1)box={...centeredPopupBox(bounds.width,bounds.height,820,bounds.width<480?bounds.height-24:640,12),side:'center'};
+      else if(layout.size===2&&new Set([...layout.values()].map(b=>b.side)).size===2){
+        const height=Math.min(780,bounds.height-24);box={...box,height,y:(bounds.height-height)/2};
+      }
     }else if(panel.classList.contains('npc-dialogue-session')){
+      const essenceAdvice=!!panel.npcDialogueView?.essenceAdvice;
       if(layout.size===1){
         const width=Math.min(680,bounds.width-24);
-        const height=Math.min(224,Math.max(150,bounds.height*.42),bounds.height-24);
+        const height=essenceAdvice?Math.min(width<=420?380:280,bounds.height-24):
+          Math.min(224,Math.max(150,bounds.height*.42),bounds.height-24);
         box={x:(bounds.width-width)/2,y:bounds.height-height-12,width,height,side:'bottom'};
       }else{
-        const height=Math.min(box.height,250);
+        const height=Math.min(box.height,essenceAdvice?380:250);
         box={...box,y:box.y+box.height-height,height};
       }
     }

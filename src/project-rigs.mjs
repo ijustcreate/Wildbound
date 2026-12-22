@@ -12,6 +12,8 @@ export function rigPack(events, items) {
   const definitions = definitionPack(events, items);
   return structuredClone(Object.fromEntries([['version', 1], ...RIG_KEYS.map(key => [key, definitions[key]])]));
 }
+// New subject is opt-in on load: absent saved data retains its stock humanoid.
+RIG_KEYS.push('rainwright');
 
 export async function saveProjectRigs(events, items) {
   if (!globalThis.window?.desktop?.saveProjectRigs) return 'Saved on this computer. Use the desktop app to save to the project.';

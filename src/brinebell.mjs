@@ -240,6 +240,10 @@ export function brinebellDialogue(g,p){
       'See those ribs on the slips? She lost her planks in a squall. Help me repair her from the keel up, and I’ll sign her over to you.',
     tam:'Three landings today. Westhaven is on the other continent, Islebell is on the middle island, and Southbank is on the southern shore. I’ll sail you there and wait at the dock for your return.',
   }[key]||errand?.text||'Welcome to Brinebell.';
+  if(key==='nella'){
+    choices.push({label:'Ask about Vixen’s Cowl',action:'fox-cowl-info'});
+    if(count(p,'vixen_hide')>=1)choices.push({label:'Craft Vixen’s Cowl · 1 Vixen Hide',action:'fox-cowl-craft'});
+  }
   if(key==='fenna')choices.push({label:'May I have an apple?',action:'apple'},{label:'Take an apple to Pip',action:'crush'});
   if(key==='pip'){
     if(!q.lost&&!brinebellState(g).returned)choices.push({label:'I’ll recover your lost sheep',action:'lost'});
@@ -301,6 +305,11 @@ export function brinebellDialogueAction(g,p,action){
   if(!choices.some(c=>c.action===action))return true;
   const q=records(p),errand=BRINEBELL_ERRANDS[npc.brinebellSpec.key];
   delete ui.notice;
+  if(action==='fox-cowl-info')ui.notice='The Vixen’s Presto prowls the woods southwest of Castle Greyhaven. Bring me one Vixen Hide and I’ll sew a fox-head hood with a short cape: +20% running speed and twice-as-fast dash recharge.';
+  if(action==='fox-cowl-craft'&&reward(g,p,'vixen_cowl',1,{item:'vixen_hide',qty:1})){
+    q.foxCowlCrafted=true;ui.notice='Vixen’s Cowl is ready. Equip it in the head slot for Master Movement: +20% running speed and twice-as-fast dash recharge.';
+    g.onSound?.('loot',p);
+  }
   if(action==='household-story')ui.notice=householdStory(npc.brinebellSpec.key,q);
   if(action==='fiddle'){startFiddle(g,npc,brinebellState(g));p.ui=null;}
   if(action==='apple'&&reward(g,p,'apple',1))ui.notice='A fresh apple. Pip’s sheep love them.';

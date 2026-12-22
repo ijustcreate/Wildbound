@@ -1,6 +1,7 @@
 import {businessPlan} from './maple-businesses.mjs';
 import {makeLots,lotBlocked} from './maple-court-lots.mjs';
 import {carBlocks} from './car-surface.mjs';
+import {wagonBlocks} from './maple-wagon.mjs';
 import {cottagePlan} from './maple-court-cottage.mjs';
 import {sectionBlocked} from './structure-sections.mjs';
 import {WILD_HOMESTEAD as home} from './overlook-maze-layout.mjs';
@@ -115,8 +116,7 @@ export function courtBlocked(wx,wy,r=0,vehicles=parked,from=null,state=null,heig
   if(Math.abs(wx-stableX)<88+r&&wy>stableY-45-r&&wy<stableY+8+r)return true;
   if(state.mapleTeams.horses.some(h=>h.id!==from?.mapleHorseId&&
      !(h.wagonId&&h.wagonId===from?.mapleWagonId)&&near(h,12)))return true;
-  if(state.mapleTeams.wagons.some(w=>w.id!==from?.mapleWagonId&&
-     !(from?.mapleHorseId&&w.horseId===from.mapleHorseId)&&near(w,27)))return true;
+  if(state.mapleTeams.wagons.some(w=>wagonBlocks(w,wx,wy,r,height,from)))return true;
  }
  const x=(wx-home.x)/unit+141,y=(wy-home.y-854)/unit+64,p=r/unit;
  const inside=([a,b,w,h])=>Math.abs(x-a)<w/2+p&&Math.abs(y-b)<h/2+p;

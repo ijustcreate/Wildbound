@@ -377,13 +377,6 @@ relic_bag
 relic_dust
 river_stone
 rose
-safari_boots
-safari_cape
-safari_gloves
-safari_hat
-safari_pants
-safari_shoulders
-safari_vest
 sailor_pin
 sandals
 santa_boots

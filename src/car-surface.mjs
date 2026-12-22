@@ -1,4 +1,5 @@
 import {carProject,carForeshortening} from './car-projection.mjs';
+import {wagonSupport} from './maple-wagon.mjs';
 // Inverse of carProject, measured on the ground below the hood.
 const hood=24;
 export function local(v,x,y){
@@ -77,6 +78,7 @@ const overHood=(v,q)=>v.kind!=='rv'&&!v.hoodOpen&&!v.submerging&&!v.sink&&q.alon
 const gap=q=>Math.max(q.lateral,q.end);
 export function carSupport(g,p){
  if(p.vehicleId||p.trainRide||p.room)return 0;
+ const wagon=wagonSupport(g,p);if(wagon)return wagon;
  for(const v of g?.house?.vehicles||[]){
   if(Math.abs(p.x-v.x)>v.h||Math.abs(p.y-v.y)>v.h)continue;
   const q=local(v,p.x,p.y);

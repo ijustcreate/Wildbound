@@ -138,6 +138,8 @@ export function finishRainwright(g,b){
  g.persist?.();
 }
 export function tickRainwright(g,b,dt){
+ b.rainwrightRelease=Math.max(0,(b.rainwrightRelease||0)-dt);
+ b.rainwrightStagger=Math.max(0,(b.rainwrightStagger||0)-dt);
  if(b.hp<=0){finishRainwright(g,b);return;}
  const room=!!b.room,site=room?null:rainwheelSite(g.trainTest?.design);
  if(!room&&!site)return;
@@ -147,6 +149,7 @@ export function tickRainwright(g,b,dt){
  if(b.windup>0){
   b.windup=Math.max(0,b.windup-dt);
   if(!b.windup){
+   b.rainwrightRelease=.4;
    for(const p of players)if(Math.hypot(x(p)-b.markX,y(p)-b.markY)<b.radius&&!(p.invuln>0)){
     if(room){p.hp=Math.max(0,p.hp-b.damage);p.invuln=.65;g.onSound?.('hurt',p);}
     else g.hurt(p,b.damage,b);
@@ -158,12 +161,15 @@ export function tickRainwright(g,b,dt){
  b.cooldown-=dt;if(b.cooldown>0)return;
  const distance=p=>Math.hypot(x(p)-x(b),y(p)-y(b));
  const target=players.reduce((a,p)=>distance(a)<distance(p)?a:p);
+ const dx=x(target)-x(b),dy=y(target)-y(b),length=Math.hypot(dx,dy)||1;
+ b.faceX=dx/length;b.faceY=dy/length;
  b.markX=x(target);b.markY=y(target);b.radius=b.hp<b.maxHp/2?35:26;b.windup=1;b.clamped=false;
  g.onSound?.('magic',b);
 }
 export function brakeRainwright(g,p,b){
  if(!b.rainwright||!(b.windup>0))return;
  b.windup=0;b.cooldown=2.2;g.onSound?.('repairDone',p);
+ b.rainwrightStagger=.4;b.rainwrightRelease=0;
  templeNotice(g,p,'The jade blade catches a tooth. The surge breaks.');
 }
 function operateValve(g,p){

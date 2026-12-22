@@ -1,4 +1,5 @@
 import {whaleMotion,defaultWhaleMotion,replaceWhaleMotion,drawWhaleRig} from './whale-rig.mjs';
+import {rainwrightMotion,defaultRainwrightMotion,replaceRainwrightMotion,drawRainwrightRig} from './rainwright-motion.mjs';
 import {honeyCatMotion,defaultHoneyCat,replaceHoneyCat,drawHoneyCat} from './honey-cat.mjs';
 import {BRINEBELL_RIGS} from './brinebell-rigs.mjs';
 import {redwoodBearMotion,defaultRedwoodBearMotion,replaceRedwoodBearMotion,drawRedwoodBearRig} from './redwood-bear-motion.mjs';
@@ -93,6 +94,7 @@ let explorerTurnaround;
 const defaultWoWExplorer=()=>createWoWExplorerRebind(defaultExplorerTurnaround());
 let wowExplorer;
 export const RIG_SUBJECTS = {
+  rainwright:{name:'The Rainwright / equipped humanoid',data:rainwrightMotion,defaults:defaultRainwrightMotion,replace:replaceRainwrightMotion,draw:drawRainwrightRig,sprite:'rainwright',selected:'head',palette:['head','body','arms','legs'],tracks:['chest','head','handL','handR'],clip:'rain_channel',scale:5},
   ocean_whale:{name:'Ocean whale / eight-direction',data:whaleMotion,defaults:defaultWhaleMotion,replace:replaceWhaleMotion,draw:drawWhaleRig,sprite:'ocean_whale',selected:'body',palette:Object.keys(whaleMotion.palette),shapeKeys:['scale'],tracks:['body'],clip:'swim',scale:1},
   redwood_bear: {
     name: 'Redwood bear / quadruped',
@@ -130,7 +132,7 @@ export const RIG_SUBJECTS = {
   slime:{name:'Slime / WoW slime motion',data:slimeMotion,defaults:defaultSlimeMotion,replace:replaceSlimeMotion,draw:drawSlime,sprite:'slime',selected:'crest',palette:Object.keys(slimeMotion.palette),shapeKeys:Object.keys(slimeMotion.shape),tracks:['crest','eyeL','eyeR','rimL','rimR'],clip:'run',scale:6},
   murk_wolf:{name:'Murk Wolf / motion transfer test',data:murkWolfMotion,defaults:defaultMurkWolfMotion,replace:replaceMurkWolfMotion,draw:drawMurkWolf,sprite:'murk_wolf',selected:'head',palette:Object.keys(murkWolfMotion.palette),shapeKeys:Object.keys(murkWolfMotion.shape),tracks:['frontPawL','frontPawR','rearPawL','rearPawR','jawTip'],clip:'run',scale:6},
   zombie:{name:'Zombie / shambling humanoid',data:zombieMotion,defaults:defaultZombieMotion,replace:replaceZombieMotion,draw:drawZombie,sprite:'zombie',selected:'handR',palette:['head','body','arms','legs'],tracks:['handR','handL','footR','footL'],clip:'walk',scale:5},
-  safari_hunter:{name:'Safari Hunter / Oathless Captain rig',data:safariHunterMotion,defaults:defaultSafariHunterMotion,replace:replaceSafariHunterMotion,draw:drawSafariHunter,sprite:'safari_hunter',selected:'head',palette:['head','body','arms','legs'],shapeKeys:Object.keys(safariHunterMotion.shape),tracks:['handR','handL','footR','footL'],clip:'hunter_kneel_aim',scale:6},
+  safari_hunter:{name:'Safari Hunter / normal humanoid',data:safariHunterMotion,defaults:defaultSafariHunterMotion,replace:replaceSafariHunterMotion,draw:drawSafariHunter,sprite:'safari_hunter',selected:'head',palette:['head','body','arms','legs'],shapeKeys:Object.keys(safariHunterMotion.shape||{}),tracks:['handR','handL','footR','footL'],clip:'hunter_kneel_aim',scale:6},
   alan:{name:'Alan / Oathless Captain wilderness rig',data:alanMotion,defaults:defaultAlanMotion,replace:replaceAlanMotion,draw:drawAlan,sprite:'alan',selected:'head',palette:['head','body','arms','legs'],shapeKeys:Object.keys(alanMotion.shape),tracks:['handR','handL','footR','footL'],clip:'walk',scale:6},
   succubus:{name:'Succubus / winged humanoid',data:succubusMotion,defaults:defaultSuccubusMotion,replace:replaceSuccubusMotion,draw:drawSuccubus,sprite:'succubus',selected:'wingTipL',palette:['head','body','arms','legs'],tracks:['handL','handR','wingTipL','wingTipR','tailTip'],clip:'fly',scale:5},
   imp:{name:'Ember imp / small winged demon',data:impMotion,defaults:defaultImpMotion,replace:replaceImpMotion,draw:drawImp,sprite:'imp',selected:'wingTipL',palette:['head','body','arms','legs'],tracks:['handR','wingTipL','wingTipR','tailTip'],clip:'fly',scale:5},
@@ -138,12 +140,12 @@ export const RIG_SUBJECTS = {
   necromancer:{name:'Purple warlock / equipped humanoid',data:warlockMotion,defaults:defaultWarlockMotion,replace:replaceWarlockMotion,draw:drawWarlock,sprite:'necromancer',selected:'handR',palette:['head','body','arms','legs'],tracks:['handL','handR','footL','footR'],clip:'cast',scale:5},
   ...Object.fromEntries(NIGHT_KINDS.map(kind => {
     const data = nightMotions[kind];
-    const selected = { carnivorous_flower: 'jawTop', night_stalker: 'frontPawR', burrower: 'head', mimic_vine: 'tendril6', poison_pod: 'sacR', carrion_pack: 'jaw', hunter: 'rifleMuzzle', elephant: 'trunkTip', zebra: 'frontPawR', pelican: 'wingTipR',fox:'head',squashling:'head',chicken:'head',werewolf:'head',scorpion_boss:'tailTip' }[kind];
+    const selected = { carnivorous_flower: 'jawTop', night_stalker: 'frontPawR', burrower: 'head', mimic_vine: 'tendril6', poison_pod: 'sacR', carrion_pack: 'jaw', hunter: 'rifleMuzzle', elephant: 'trunkTip', zebra: 'frontPawR', pelican: 'wingTipR',fox:'head',forest_fox:'head',squashling:'head',chicken:'head',werewolf:'head',scorpion_boss:'tailTip' }[kind];
     return [kind, {
       name: nightRigLabels[kind], data, defaults: () => defaultNightMotion(kind),
       replace: model => replaceNightMotion(kind, model),
       draw: (c, actor, time, model = nightMotions[kind], pose) => drawNightRig(c, actor, time, model, pose),
-      sprite: kind, selected, palette: Object.keys(data.palette), shapeKeys: Object.keys(data.shape),
+      sprite: kind, selected: selected||'head', palette: Object.keys(data.palette), shapeKeys: Object.keys(data.shape),
       tracks: [selected, ...Object.keys(data.joints).filter(n => /^(foot|frontPaw|jaw|tendril|wingTip)/.test(n) && n !== selected)].slice(0, 5),
       clip: kind === 'carnivorous_flower' ? 'sway' : kind === 'mimic_vine' ? 'wrap' : 'run', scale: kind === 'elephant' ? 4 : 5,
     }];

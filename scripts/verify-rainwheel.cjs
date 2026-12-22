@@ -71,6 +71,8 @@ async function walkthrough(){
  ok(p.trainGround===24&&!p.room,'Central stairs climb onto the outdoor archive');
  ok(nearbyWildSite(g,p)?.id==='jade-court','Original courtyard supply cache remains reachable');
  use();ok(t.wildExploration.opened.has('jade-court'),'Courtyard supply cache still pays out');
+ // The site cache now opens the shared chest panel. Close it before walking.
+ p.ui=null;
  await walk(3300,2910);await walk(desk.x,2910);await walk(desk.x,desk.y+17);
  for(let i=0;i<4;i++)use();
  ok(p.rainwheelClamp&&p.rainwheelNote.includes('Data'),'Outdoor archive lectern teaches the clamp');

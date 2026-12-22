@@ -6,7 +6,7 @@ const sets=[null,
  ['82929b','484957','413943','465573','c3cbd0','f4e1aa','303342','ggggggg/gvvivvg/gvvivvg/.gvivg./.gvivg./..gig../...g...'],
  ['d69946','544155','573736','a23f2c','ffcc61','fff4af','663426','...h.../.g.g.g./..hhh../ghhihhg/..hhh../.g.g.g./...g...'],
  ['426650','534236','3b2c28','28443d','b87843','f0c576','222d2b','....hhg/...hggg/..hggg./.hggg../.ggg.../gg...../g......'],
- ['c7a56a','71644a','604235','7b633b','e6c481','fff0bb','473427','...g.../..gvg../.gwhvg./gvhhhvg/.gvhwg./..gvg../...g...'],
+ ['b67b43','71604a','49372d','785133','c7a16e','e8c68a','3b2d2a','...g.../..gvg../.gwhvg./gvhhhvg/.gvhwg./..gvg../...g...'],
  ['ac4236','543335','452633','691f33','f29231','ffe389','441f29','...g.../...hg../.g.hh../.hghhg./ghhhhig/.ghhig./..ggg..'],
  ['3c7583','494052','4b3127','e8d1a3','b36646','ffda83','263345','gg...gg/ghg.ghg/.ggggg./..ggg../...g.../...g.../..ggg..'],
  ['634775','383044','302939','39294c','af8ad0','82ebd6','251c34','...g.../..ghg../.ghvhg./ggvhvgg/.ghvhg./..ghg../...g...'],
@@ -99,6 +99,7 @@ export function clothTile(c,name,rows,palette,width,flip){
        }else if(n===4){
          if(a===0)ch='j';
          if(a>=2&&a<=5&&v>=7&&v<=12)ch=v===7?'g':v===8||v===12?'j':v===9&&a===3?'h':'s';
+         if(v>=2&&v<=5&&a===6-v)ch=u<0?'g':'v';
        }else {
          const line=u*(flip?-1:1)+(n===3?1:-1)*(v-7)*.83;
          if(Math.abs(line)<1.64)ch=Math.abs(line)<.95?'t':'i';

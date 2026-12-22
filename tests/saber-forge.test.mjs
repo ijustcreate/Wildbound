@@ -9,8 +9,9 @@ import {interactReedwatch} from '../src/reedwatch.mjs';
 import {REEDWATCH_CAST} from '../src/reedwatch-layout.mjs';
 import {npcDialogueAction as act,npcDialogueView as view} from '../src/npc-quests.mjs';
 import {ITEMS,give,count,equip,unequip,transfer,stat} from '../src/items.mjs';
-import {cleanSaberName,SABER_NAME_LIMIT,saberPaths,SABER_MATERIALS} from '../src/saber-forge-data.mjs';
+import {cleanSaberName,SABER_NAME_LIMIT,saberPaths,SABER_MATERIALS,DISENCHANT_GUIDE} from '../src/saber-forge-data.mjs';
 import {salvageYield} from '../src/salvage.mjs';
+import {npcPanelPadInput} from '../src/inventory-input.mjs';
 
 function forge({materials=true,legacy=false}={}){
  const g=new Game(()=>.5,{deferWorld:true}),p=g.addPlayer('keyboard','Acolyte');g.persist=()=>{};
@@ -25,6 +26,67 @@ function forge({materials=true,legacy=false}={}){
  act(g,p,'forge');return {g,p,q};
 }
 const place=(g,p)=>{for(const type of SABER_MATERIALS)act(g,p,'material:'+type);};
+
+test('Physical menu buttons place, remove, navigate and close through the adventure input loop',()=>{
+ const {g,p}=forge();p.device='pad:0';p.ui.ownerDevice=p.device;
+ const press=button=>{
+  const input=npcPanelPadInput({axes:[0,0],buttons:Array.from({length:16},(_,i)=>({pressed:i===button}))});
+  g.tickAdventure(.016,{[p.device]:input});g.tickAdventure(.016,{[p.device]:{}});
+ };
+ press(15);assert.equal(p.ui.index,1);
+ press(0);assert.ok(p.ui.placed.shadow_kyber_core);assert.equal(p.ui.index,1);
+ press(0);assert.ok(!p.ui.placed.shadow_kyber_core);
+ press(14);assert.equal(p.ui.index,0);
+ press(0);assert.ok(p.ui.placed.legendary_essence);
+ press(1);assert.equal(p.ui,null);
+ for(const type of SABER_MATERIALS)assert.equal(count(p,type),1);
+});
+
+test('Controller activation retains material focus and returning to Daka preserves the recipe',()=>{
+ const {g,p}=forge();
+ p.ui.index=1;g.inventoryAction(p,'use');
+ assert.equal(p.ui.index,1);assert.ok(p.ui.placed.shadow_kyber_core);
+ g.inventoryAction(p,'use');assert.equal(p.ui.index,1);assert.ok(!p.ui.placed.shadow_kyber_core);
+ place(g,p);act(g,p,'crystal:Teal');p.ui.saberName='River';
+ act(g,p,'name');assert.equal(view(g,p).choices[p.ui.index].action,'name');
+ act(g,p,'back');g.inventoryAction(p,'use');
+ assert.equal(view(g,p).forge.color,'Teal');assert.equal(view(g,p).forge.reason,'');
+ assert.equal(p.ui.saberName,'River');
+ for(const type of SABER_MATERIALS)assert.equal(count(p,type),1);
+ act(g,p,'back');assert.equal(p.ui.index,0);assert.ok(!p.ui.forge);
+ g.inventoryAction(p,'use');assert.ok(p.ui.forge);assert.equal(view(g,p).forge.reason,'');
+});
+
+test('Daka explains absent essence in conversation and the empty recipe slot returns to her without losing the blade',()=>{
+ const {g,p,q}=forge({materials:false});
+ act(g,p,'back');assert.equal(view(g,p).text,DISENCHANT_GUIDE);
+ assert.ok(!view(g,p).forge);
+ give(p.inventory,'legendary_essence');assert.notEqual(view(g,p).text,DISENCHANT_GUIDE);
+ p.inventory=[];give(p.inventory,'shadow_kyber_core');
+ act(g,p,'forge');act(g,p,'material:shadow_kyber_core');act(g,p,'crystal:Teal');p.ui.saberName='River';
+ assert.ok(!view(g,p).choices.some(c=>c.action==='disenchant'||c.action.startsWith('guide-')));
+ p.ui.index=0;g.inventoryAction(p,'use');
+ assert.ok(!p.ui.forge);assert.equal(view(g,p).text,DISENCHANT_GUIDE);
+ assert.equal(view(g,p).choices[p.ui.index].label,'Return to my blade');
+ g.inventoryAction(p,'use');assert.ok(p.ui.forge);
+ assert.equal(view(g,p).forge.color,'Teal');assert.equal(p.ui.saberName,'River');
+ assert.ok(p.ui.placed.shadow_kyber_core);assert.equal(count(p,'shadow_kyber_core'),1);
+ give(p.inventory,'legendary_essence');g.inventoryAction(p,'use');
+ assert.ok(p.ui.forge);assert.ok(p.ui.placed.legendary_essence);
+ p.inventory=p.inventory.filter(item=>item?.type!=='legendary_essence');
+ g.inventoryAction(p,'use');assert.ok(!p.ui.forge);assert.equal(view(g,p).text,DISENCHANT_GUIDE);
+ g.inventoryAction(p,'use');give(p.inventory,'legendary_essence');g.inventoryAction(p,'use');
+ act(g,p,'bind');assert.ok(q.forged);assert.notEqual(view(g,p).text,DISENCHANT_GUIDE);
+});
+
+test('An unavailable forge action consumes nothing and a mismatched owner cannot navigate or close it',()=>{
+ const {g,p}=forge({materials:false});
+ p.ui.index=view(g,p).choices.findIndex(c=>c.action==='bind');g.inventoryAction(p,'use');
+ assert.equal(p.inventory.length,0);assert.match(p.ui.notice,/Missing/);
+ const original=p.ui;p.ui.ownerDevice='pad:7';const before=p.ui.index;
+ for(const action of ['down','right','use','close'])g.inventoryAction(p,action);
+ assert.equal(p.ui,original);assert.equal(p.ui.index,before);assert.equal(p.inventory.length,0);
+});
 
 test('Recipe requires both deliberate placements, commits once and keeps custom names through equipment, storage and reload',()=>{
  const {g,p,q}=forge({legacy:true});

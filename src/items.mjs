@@ -51,6 +51,8 @@ export const ITEMS = {
   castaway_boot:{name:'Castaway boot',base:'boots',slot:'feet',singleBoot:true,shallowSpeed:true,stack:1,rarity:'rare',color:'#997047',artColor:'#997047',sellPrice:12,description:'One enchanted boot. Walk at normal speed in shallow water.'},
   ...albumItems,
   ...BRINEBELL_ITEMS,
+  vixen_hide:{name:'Vixen Hide',base:'cloth',material:true,stack:10,rarity:'rare',supplyOnly:true,questReward:true,sellPrice:0,color:'#c66e35',description:'Hide from The Vixen’s Presto in the woodland near Castle Greyhaven. Nella Kett at Brinebell’s Net Loft can turn one hide into Vixen’s Cowl.'},
+  vixen_cowl:{name:'Vixen’s Cowl',base:'hat',slot:'head',style:'hood',stack:1,rarity:'unique',supplyOnly:true,questReward:true,color:'#c66e35',artColor:'#c66e35',trimColor:'#ecdfc2',speedBonus:.2,dashRechargeBonus:1,description:'A fox-head hood with a short fur cape. Master Movement: +20% running speed and twice-as-fast dash recharge while equipped. Crafted by Nella Kett in Brinebell from Vixen Hide.'},
   phoenix_down_potion:{name:'Phoenix Down Potion',devOnly:true,stack:1,rarity:'unique',supplyOnly:true,questReward:true,color:'#ffa35e',description:'Revives a departed explorer. Available through developer tools.'},
   fallen_star_chunk:{name:'Fallen Star Chunk',stack:1,rarity:'unique',color:'#ffdb8d',questReward:true,supplyOnly:true,sellPrice:0,description:'A warm sliver of the star that fell on the north beach of Hogwarts.'},
   void_moonshard:{name:'Cinder Shard',stack:1,rarity:'unique',color:'#80dedb',artColor:'#75cfd0',questReward:true,supplyOnly:true,sellPrice:0,description:'A bright shard left when the Cinder Wraith fell inside the giant fossil. Return it to the living Moonveil Familiar in the Void.'},
@@ -1091,12 +1093,12 @@ for (const [slot, id] of Object.entries(SAFARI_HUNTER_SET)) {
       pants: "Safari cargo trousers", feet: "Safari field boots" }[slot],
     base, slot, stack: 1, armor: slot === "chest" ? 3 : 1,
     set: "safari_hunter", style: "safari", rarity: "rare", bossOnly:true,
-    color: {head:'#a3652d',shoulders:'#ad642a',chest:'#b56b30',cape:'#262629',gloves:'#71462b',pants:'#945b2d',feet:'#29282b'}[slot],
-    artColor: {head:'#a3652d',shoulders:'#ad642a',chest:'#b56b30',cape:'#262629',gloves:'#71462b',pants:'#945b2d',feet:'#29282b'}[slot],
+    color: {head:'#b67b43',shoulders:'#b67b43',chest:'#b67b43',cape:'#303438',gloves:'#543b30',pants:'#71604a',feet:'#49372d'}[slot],
+    artColor: {head:'#b67b43',shoulders:'#b67b43',chest:'#b67b43',cape:'#303438',gloves:'#543b30',pants:'#71604a',feet:'#49372d'}[slot],
     description: "Safari hunter set · individually equippable field gear.",
   };
 }
-ITEMS.safari_cape={...ITEMS.safari_cape,style:'safari',lining:'#8d252d',description:'Red-lined field cape · Safari hunter set.'};
+ITEMS.safari_cape={...ITEMS.safari_cape,style:'safari',lining:'#893f39',description:'Red-lined field cape · Safari hunter set.'};
 export const SAFARI_HUNTER_EQUIPMENT=SAFARI_HUNTER_SET;
 export const ALAN_EQUIPMENT=Object.freeze({head:'alan_turtle_helmet',shoulders:'alan_leaf_mantle',chest:'alan_tunic',cape:'alan_leaf_cape',gloves:'alan_wrappings',pants:'alan_trousers',feet:'alan_boots',neck:'alan_medallion',hand1:'alan_jungle_knife'});
 export const MARLOW_EQUIPMENT=Object.freeze({head:'marlow_hat',shoulders:'marlow_shoulders',chest:'marlow_vest',cape:'marlow_cape',gloves:'marlow_gloves',pants:'marlow_trousers',feet:'marlow_boots'});
@@ -1141,6 +1143,11 @@ ITEMS.reaper_scythe={...ITEMS.scythe,name:"Reaper's scythe",damage:34,rarity:'un
 for(const [id,name,base,slot,armor]of [['reaper_hood','Skullface cowl','hat','head',4],['reaper_chest','Reaper ribcage vestment','armor','chest',7],['reaper_gloves','Skeletal gloves','gloves','gloves',3],['reaper_skirt','Reaper robe skirt','pants','pants',5]])ITEMS[id]={name,base,slot,armor,stack:1,rarity:'unique',reaperGear:true,color:'#81858f',artColor:'#30323b',description:'Dark cloth and old ivory, fitted to the humanoid rig.'};
 export const REAPER_SET=Object.freeze(['reaper_hood','reaper_chest','reaper_gloves','reaper_skirt','deaths_shroud','reaper_scythe']);
 ITEMS.deaths_shroud={name:"Death's Shroud",base:'cape',slot:'cape',style:'tattered',armor:3,stack:1,rarity:'unique',reaperGear:true,color:'#81858f',artColor:'#30323b',description:'A dark flowing cape from the Grim Reaper set.'};
+export const RAINWRIGHT_EQUIPMENT=Object.freeze({head:'rainwright_mask',shoulders:'rainwright_plumage',chest:'rainwright_vestment',gloves:'rainwright_bindings',pants:'rainwright_wrap',feet:'rainwright_sandals',cape:'rainwright_cape',hand1:'rainwright_staff'});
+for(const [slot,id]of Object.entries(RAINWRIGHT_EQUIPMENT)){
+ const base={head:'hat',shoulders:'shoulder_armor',chest:'armor',gloves:'gloves',pants:'pants',feet:'boots',cape:'cape',hand1:'staff'}[slot];
+ ITEMS[id]={name:{head:'Rainwright bronze mask',shoulders:'Rainkeeper feather mantle',chest:'Rainwright woven vestment',gloves:'Rainwright brass bindings',pants:'Rainwright split wrap',feet:'Rainkeeper sandals',cape:'Rainkeeper teal cloak',hand1:'Rainwheel crozier'}[slot],base,slot,stack:1,npcOnly:true,rainwrightGear:true,rarity:'unique',color:'#d2a65e',trimColor:'#c49a56',artColor:{head:'#bc8a48',shoulders:'#377f7d',chest:'#356d73',gloves:'#b58a54',pants:'#294552',feet:'#826346',cape:'#285561',hand1:'#bd914e'}[slot],style:{head:'rainwright',chest:'robe',gloves:'wraps',feet:'sandals',cape:'tattered'}[slot],description:'Custom equipment fitted to the Rainwright humanoid rig. Not part of random loot.',...(slot==='hand1'?{magic:true,damage:20,manaCost:10}:{})};
+}
 export const WARLOCK_EQUIPMENT=Object.freeze({head:'warlock_hood',neck:'warlock_sigil',shoulders:'warlock_mantle',chest:'warlock_robe',gloves:'warlock_gloves',pants:'warlock_trousers',feet:'warlock_boots',cape:'warlock_cape',hand1:'warlock_staff'});
 for(const [slot,id]of Object.entries(WARLOCK_EQUIPMENT)){
  const base={head:'hat',neck:'charm',shoulders:'shoulder_armor',chest:'armor',gloves:'gloves',pants:'pants',feet:'boots',cape:'cape',hand1:'staff'}[slot];
@@ -1363,6 +1370,7 @@ export function itemStats(id) {
     i.manaRegen ? `Mana regen +${i.manaRegen}/sec` : '',
     i.hpRegen ? `Health regen +${i.hpRegen}/sec` : '',
     i.speedBonus ? `Move speed +${Math.round(i.speedBonus*100)}%` : '',
+    i.dashRechargeBonus ? `Dash recharge ${1+i.dashRechargeBonus}×` : '',
     socketCount(id) ? `${socketCount(id)} trinket socket${socketCount(id)>1?'s':''}` : '',
     i.punch ? `Fists +${i.punch}` : "",
     i.magnet ? `Loot reach +${i.magnet}` : "",

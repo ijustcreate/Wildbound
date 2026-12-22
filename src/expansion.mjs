@@ -156,7 +156,7 @@ const airborne=(a)=>!!(a?.flying||a?.flightHeight||a?.roostHeight||a?.impFlightH
   (a?.jumpHeight||0)>2||['bat','bee','wasp','tsetse','dragonfly','fairy','bird','pelican','raven','crow'].includes(a?.kind));
 export const webSlow=(g,a)=>{
  const owner=(g.players||[]).find(p=>p===a),controlled=owner?.controlledFollowerId?controlledFollower(g,owner):null;
- return !isSpider(a)&&!isSpider(controlled)&&!airborne(a)&&g.webs?.some(w=>Math.hypot(a.x-w.x,a.y-w.y)<w.radius);
+ return !isSpider(a)&&!isSpider(controlled)&&!airborne(a)&&g.webs?.some(w=>w.clearStartedAt==null&&Math.hypot(a.x-w.x,a.y-w.y)<w.radius);
 };
 const webMaintenance=new WeakMap();
 const webAnchorKind=kind=>['tree','palm','snow_tree','mangrove','old_cypress','grave_forest_tree','leafless_tree','gravestone','mausoleum','cemetery_fence','cemetery_gate'].includes(kind);

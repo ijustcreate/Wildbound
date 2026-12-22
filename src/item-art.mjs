@@ -1147,7 +1147,7 @@ export function detailedItemCanvas(type,dye=null){
   base=itemCanvas(type,dye);
  }
  const nativeShield=base.width===48&&shieldIds.includes(type);
- const out=outlineIcon(nativeShield||sword?base:detailRaster(base));
+ const out=outlineIcon(nativeShield||sword||ITEMS[type]?.rainwrightGear||ITEMS[type]?.style==='safari'?base:detailRaster(base));
  if(cache.size>=512)cache.delete(cache.keys().next().value);
  cache.set(key,out);return out;
 }

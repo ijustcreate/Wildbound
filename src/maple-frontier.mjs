@@ -2,6 +2,7 @@ import {drawPixelChatText,pixelChatTextWidth} from './pixel-chat-font.mjs';
 import {roads,trace} from './maple-ground.mjs';
 import {court,unit,X,Y} from './maple-court.mjs';
 import {carProject} from './car-projection.mjs';
+import {WAGON_COVER_FRONT,WAGON_FLOOR} from './maple-wagon.mjs';
 
 const dark='#392432',wood='#80402c',honey='#ce8745',gold='#ffd580';
 function box(c,color,x,y,w,h){
@@ -115,7 +116,7 @@ export function gasLamp(c){
 }
 
 // Use the street fleet's own heading, depth anchor and chassis footprint.
-export function prairieWagon(c,v){
+export function prairieWagon(c,v,{layer='all',occupied=false}={}){
  const point=(x,y,z)=>carProject(v,x,y,z);
  function plane(color,...points){
   c.beginPath();
@@ -125,6 +126,16 @@ export function prairieWagon(c,v){
   c.closePath();c.fillStyle=color;c.fill();
  }
  const side=Math.sin(v.heading)>0?1:-1,end=Math.cos(v.heading)>0?1:-1;
+ if(layer==='rim'){
+  const x=side*31;
+  for(let z=28;z<44;z+=7){
+   plane(dark,[x,WAGON_COVER_FRONT,z],[x,64,z],[x,64,Math.min(44,z+7)],[x,WAGON_COVER_FRONT,Math.min(44,z+7)]);
+   plane('#a7552c',[x,WAGON_COVER_FRONT,z+1],[x,64,z+1],[x,64,Math.min(44,z+6)],[x,WAGON_COVER_FRONT,Math.min(44,z+6)]);
+  }
+  plane(honey,[x-2,WAGON_COVER_FRONT,44],[x+2,WAGON_COVER_FRONT,44],[x+2,64,44],[x-2,64,44]);
+  if(end>0)plane(wood,[-31,64,26],[31,64,26],[31,64,29],[-31,64,29]);
+  return;
+ }
  function wheels(s){
   for(const y of [-43,43]){
    const center=point(s*34,y,20);
@@ -138,25 +149,47 @@ export function prairieWagon(c,v){
    box(c,gold,-4,-4,8,8);box(c,wood,-2,-2,4,4);c.restore();
   }
  }
- plane('#36202455',[-38,-67],[38,-67],[38,67],[-38,67]);
- wheels(-side);
- const x=side*31,y=end*64;
- for(let z=14;z<44;z+=7){
-  plane(dark,[x,-64,z],[x,64,z],[x,64,z+7],[x,-64,z+7]);
-  plane(z%2?wood:'#a7552c',[x,-64,z+1],[x,64,z+1],[x,64,z+7],[x,-64,z+7]);
-  plane('#844228',[-31,y,z],[31,y,z],[31,y,z+6],[-31,y,z+6]);
+ if(layer!=='cover'){
+  plane('#36202455',[-38,-67],[38,-67],[38,67],[-38,67]);
+  wheels(-side);
+  // The floor and far wall remain visible through the open ends and cutaway.
+  for(const s of [-side,side]){
+   if(s===side){
+    plane(dark,[-31,-64,WAGON_FLOOR],[31,-64,WAGON_FLOOR],[31,64,WAGON_FLOOR],[-31,64,WAGON_FLOOR]);
+    for(let y=-63;y<64;y+=8)plane(y%3?'#ad6537':'#be7840',[-29,y,26],[29,y,26],[29,y+7,26],[-29,y+7,26]);
+    // Two places on one front bench, entirely outside the shortened canvas.
+    plane(wood,[-29,-58,35],[29,-58,35],[29,-36,35],[-29,-36,35]);
+    plane(honey,[-28,-57,36],[28,-57,36],[28,-37,36],[-28,-37,36]);
+    plane(dark,[-29,-35,35],[29,-35,35],[29,-35,49],[-29,-35,49]);
+    plane(wood,[-27,-35,37],[27,-35,37],[27,-35,47],[-27,-35,47]);
+    plane(gold,[-29,-36,49],[29,-36,49],[29,-33,49],[-29,-33,49]);
+   }
+   const x=s*31;
+   for(let z=14;z<44;z+=7){
+    plane(dark,[x,-64,z],[x,64,z],[x,64,Math.min(44,z+7)],[x,-64,Math.min(44,z+7)]);
+    plane(s===side?'#a7552c':wood,[x,-64,z+1],[x,64,z+1],[x,64,Math.min(44,z+6)],[x,-64,Math.min(44,z+6)]);
+   }
+   plane(honey,[x-2,-64,44],[x+2,-64,44],[x+2,64,44],[x-2,64,44]);
+  }
+  // A low rear sill leaves a clear firing opening above the cargo floor.
+  const y=end*64,top=end>0?29:35;
+  plane(wood,[-31,y,14],[31,y,14],[31,y,top],[-31,y,top]);
+  plane(honey,[-30,y-2,top],[30,y-2,top],[30,y+2,top],[-30,y+2,top]);
+  wheels(side);
  }
+ if(layer==='body')return;
  const arch=[[-32,44],[-31,65],[-26,77],[-16,85],[0,88],[16,85],[26,77],[31,65],[32,44]];
- plane(dark,...arch.map(([u,z])=>[u,y,z]));
- plane(wood,[-26,y,44],[26,y,44],[26,y,49],[-26,y,49]);
  const shades=['#cb8c52','#ecc184','#ffe0a5','#fff0c5','#ffe1a3','#eab274','#c28348','#a46139'];
+ c.save();if(occupied)c.globalAlpha*=.22;
  for(let i=0;i<8;i++){
   const [a,b]=arch[i],[d,e]=arch[i+1];
   const strip=(u,v,color)=>plane(color,[a,u,b],[d,u,e],[d,v,e],[a,v,b]);
-  strip(-64,64,shades[i]);
-  for(let j=-64;j<=62;j+=31){strip(j,j+3,'#864929');strip(j+3,j+5,'#f6d59e');}
+  strip(WAGON_COVER_FRONT,64,shades[i]);
+  for(const j of [WAGON_COVER_FRONT,6,34,61]){
+   strip(j,j+2,'#864929');strip(j+2,j+3,'#f6d59e');
+  }
  }
- wheels(side);
+ c.restore();
 }
 
 const names=['MAPLE HOTEL','GENERAL STORE','SHERIFF','POST OFFICE','ASSAY OFFICE','BARBER','BANK','SALOON'];

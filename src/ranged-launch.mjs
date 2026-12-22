@@ -1,4 +1,5 @@
 import {pickup,ridingDeck,onRvRoof} from './car-surface.mjs';
+import {wagonForRider} from './maple-wagon.mjs';
 import {growthScale} from './strange-mushroom.mjs';
 import {bowHandleWorld,wandTipWorld,heldItemWorld} from './player-motion.mjs';
 import {PLAYER_RENDER_SIZE,LOBBY_PLAYER_SIZE} from './render-settings.mjs';
@@ -14,8 +15,8 @@ export function rangedLaunchOrigin(actor,time,kind,{world,slot='hand1',size=PLAY
  const tip=kind==='bow'?bowHandleWorld(ready,time,undefined,size):kind==='boomerang'?heldItemWorld({...actor,attack:0,bowAiming:true},slot,time,undefined,size):wandTipWorld(ready,slot,time,undefined,size);
  const z=kind==='bow'?18:16;
  // Keep hit tests on the ground plane. Only the drawn shot descends from the deck.
- const deck=actor.groundHeight&&kind!=='boomerang'&&world?.house?.vehicles?.find(v=>
-  onRvRoof(v,actor)||pickup(v)&&ridingDeck(v,actor));
+ const deck=actor.groundHeight&&kind!=='boomerang'&&(wagonForRider(world,actor)||world?.house?.vehicles?.find(v=>
+  onRvRoof(v,actor)||pickup(v)&&ridingDeck(v,actor)));
  if(deck){
   const x=tip.x,y=tip.y+z+actor.groundHeight;
   return {x,y,z,deckShot:{launchVehicle:deck.id,launchX:x,launchY:y,launchHeight:actor.groundHeight}};

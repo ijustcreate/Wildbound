@@ -1,0 +1,72 @@
+const {app,BrowserWindow}=require('electron');
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const root=path.resolve(__dirname,'..');
+app.setPath('userData',fs.mkdtempSync(path.join(os.tmpdir(),'wildbound-shout-check-')));
+app.commandLine.appendSwitch('mute-audio');
+app.commandLine.appendSwitch('autoplay-policy','no-user-gesture-required');
+async function verify(){
+ await window.wildboundBoot.ready;
+ const {GameAudio}=await import('./src/audio.mjs');
+ const {CUES}=await import('./src/sound-bank.mjs');
+ const {Game}=await import('./src/core.mjs');
+ const {enterWildLands}=await import('./src/wild-lands.mjs');
+ const {tickHomesteadBoard}=await import('./src/homestead-board.mjs');
+ const checks=[],check=(ok,label)=>{if(!ok)throw Error(label);checks.push(label);};
+ const audio=new GameAudio();audio.unlock();await audio.ctx.resume();
+ const cue=CUES.wildboundCall,buffer=await audio.buffer(cue.files[0]);
+ check(buffer&&buffer.duration>.5&&buffer.duration<1.5,'Bundled neural voice decodes at expected duration');
+ let peak=0;for(const v of buffer.getChannelData(0))peak=Math.max(peak,Math.abs(v));
+ check(peak>.5&&peak<=.8,'Voice has healthy level without clipping');
+ check(cue.maxDuration>=buffer.duration,'Full final consonant fits playback duration');
+ const voice=await audio.play('wildboundCall');
+ check(voice&&audio.voices.has(voice),'Voice starts through real Web Audio mixer');
+ check(voice.playbackRate.value===1,'Natural voice pitch and timing are preserved');
+ check(await audio.play('wildboundCall')===undefined,'Immediate duplicate is suppressed');
+ audio.stopVoice(voice);audio.last.clear();audio.settings.sfx=0;audio.apply();
+ check(await audio.play('wildboundCall')===undefined,'SFX mute suppresses voice');
+ audio.settings.sfx=.4;audio.settings.master=0;audio.apply();
+ check(await audio.play('wildboundCall')===undefined,'Master mute suppresses voice');
+ const targets={};
+ for(const [name,param] of [['sfx',audio.buses.sfx.gain],['master',audio.master.gain]]){
+  const set=param.setTargetAtTime.bind(param);
+  param.setTargetAtTime=(value,...args)=>{targets[name]=value;return set(value,...args);};
+ }
+ audio.settings.master=.8;audio.apply();
+ check(targets.sfx===.4,'SFX volume schedules gain on the real voice bus');
+ check(targets.master===.8,'Master volume schedules gain on the real voice bus');
+ audio.enabled=false;audio.apply();
+ check(await audio.play('wildboundCall')===undefined,'Global sound disable suppresses voice');
+ const game=new Game(()=>.1,{deferWorld:true}),hero=game.addPlayer('keyboard','Voice check');
+ game.persist=()=>{};game.phase='play';game.roll=null;
+ Object.assign(hero,{x:800,y:800,room:null,progress:47,hp:100,stun:0});
+ const sounds=[];game.onSound=(name)=>sounds.push(name);
+ // Call with the actual winner, first before and then at the final space.
+ check(game.beginSeal(hero)===false&&!sounds.includes('wildboundCall'),'Incomplete board does not shout');
+ hero.progress=48;
+ check(game.beginSeal(hero)===true,'Classic victory seal starts');
+ game.beginSeal(hero);
+ check(sounds.filter(n=>n==='wildboundCall').length===1,'Classic victory emits one shout');
+ const party=new Game(()=>.1,{deferWorld:true}),winner=party.addPlayer('keyboard','Board check');
+ party.persist=()=>{};party.onSound=()=>{};
+ check(enterWildLands(party,{persistent:true,homeStart:true}).ok,'Homestead scene initializes');
+ party.trainTest.homesteadBoard={pawns:[{id:winner.id,progress:48}],quests:[],finale:{owner:winner.id,age:0,hold:0,released:false}};
+ const calls=[];party.onSound=(name)=>calls.push(name);
+ tickHomesteadBoard(party,.5,{[winner.device]:{interact:true}});
+ check(!calls.includes('wildboundCall'),'Partial victory hold stays silent');
+ tickHomesteadBoard(party,.05,{});
+ check(party.trainTest.homesteadBoard.finale.hold===0,'Released victory hold resets');
+ for(let i=0;i<25;i++)tickHomesteadBoard(party,.05,{[winner.device]:{interact:true}});
+ check(calls.filter(n=>n==='wildboundCall').length===1,'Completed homestead victory emits one shout');
+ check(party.trainTest.homesteadBoard.winnerId===winner.id,'Homestead winner still receives victory');
+ await audio.ctx.close();
+ return {checks,duration:buffer.duration,peak,asset:cue.files[0]};
+}
+const timeout=setTimeout(()=>{console.error('Victory shout verification timed out');app.exit(1);},90000);
+app.whenReady().then(async()=>{
+ const win=new BrowserWindow({show:false});win.webContents.setAudioMuted(true);
+ await win.loadFile(path.join(root,'index.html'));
+ const result=await win.webContents.executeJavaScript('('+verify.toString()+')()');
+ fs.mkdirSync(path.join(root,'test-output/victory-shout'),{recursive:true});
+ fs.writeFileSync(path.join(root,'test-output/victory-shout/report.json'),JSON.stringify(result,null,2));
+ console.log(JSON.stringify(result,null,2));clearTimeout(timeout);app.exit(0);
+}).catch(error=>{console.error(error);clearTimeout(timeout);app.exit(1);});

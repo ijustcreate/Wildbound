@@ -1,12 +1,12 @@
 import {rejectGiantEntry} from './strange-mushroom.mjs';
 import {give,ITEMS} from './items.mjs';
 export {tickVentress} from './sister-combat.mjs';
-import {REEDWATCH_GEAR,REEDWATCH_OUTFITS} from './reedwatch-gear.mjs';
 import {REEDWATCH_CAST,REEDWATCH_CAMP,REEDWATCH_TROOPER,REEDWATCH_WARDS,inReedwatch,reedwatchActive,reedwatchArenaAt} from './reedwatch-layout.mjs';
 
 import {dressed,canEnterTemple,altarDoor,progress,nextLesson,lessonStep,stepMessage,performStep,joinReedwatchRun} from './reedwatch-lessons.mjs';
 import {travelTrial,trialDialogue,trialAction,inTrial} from './sister-trial.mjs';
 import {DISENCHANT_GUIDE} from './saber-forge-data.mjs';
+import {moveForgeFocus} from './saber-forge-navigation.mjs';
 const quest=g=>g.trainTest.reedwatch??={wards:0};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const availableOnFoot=p=>p.hp>0&&!p.room&&!p.swimming&&!p.underBridge&&!p.trainRide&&!p.vehicleId&&
@@ -149,29 +149,25 @@ export function reedwatchDialogue(g,p){
   }
   text='Nightsister. '+text;
  }
- const wardrobeUnlocked=npc.id!=='ventress'&&(q.complete||npc.id==='spirit'&&q.trail);
- const extra=npc.id==='talzin'?['trooper','spirit']:[];
- const claimed=p.npcQuests?.reedwatch?.gear||{};
- const gear=wardrobeUnlocked&&[npc.id,...extra].flatMap(id=>Object.values(REEDWATCH_OUTFITS[id]))
-  .find(id=>REEDWATCH_GEAR[id]&&!claimed[id]);
- const gift=gear?{label:'Take '+ITEMS[gear].name,action:'gear:'+gear}:null;
  if(ui.lesson==='disenchant'&&npc.id==='daka')text=DISENCHANT_GUIDE;
- return {npc,text,quest:card,choices:[lesson,choice,gift,npc.id==='daka'?{label:'Tell me about disenchanting',action:'disenchant'}:null,leave].filter(Boolean)};
+ return {npc,text,quest:card,choices:[lesson,choice,npc.id==='daka'?{label:'Tell me about disenchanting',action:'disenchant'}:null,leave].filter(Boolean)};
 }
 
 export function reedwatchDialogueAction(g,p,action){
  const ui=p.ui,view=reedwatchDialogue(g,p),choices=view.choices;
+ if(ui.ownerDevice!==p.device)return true;
  if(action==='use')action=choices[ui.index]?.action;
  if(action?.startsWith('choice:'))action=choices[Number(action.slice(7))]?.action;
  if(action==='close'||!view.npc){p.ui=null;p.consumeInput=true;return true;}
  if(['next','prev','down','up','left','right'].includes(action)){
+  if(view.forge){moveForgeFocus(ui,choices,action);return true;}
   ui.index=(ui.index+(['next','down','right'].includes(action)?1:-1)+choices.length)%choices.length;
   return true;
  }
  const pick=action?.startsWith('crystal:')&&Object.hasOwn(view.crystals||{},action.slice(8));
  if(!pick&&!choices.some(c=>c.action===action))return true;
  const q=quest(g);
- delete ui.notice;ui.index=0;ui.revision=(ui.revision||0)+1;
+ delete ui.notice;ui.index=view.forge?Math.max(0,choices.findIndex(c=>c.action===action)):0;ui.revision=(ui.revision||0)+1;
  if(inTrial(g,p))return trialAction(g,p,action);
  const s=progress(p),l=nextLesson(p);
  if(action==='disenchant'){ui.lesson='disenchant';return true;}
@@ -190,14 +186,6 @@ export function reedwatchDialogueAction(g,p,action){
    ui.notice=ITEMS[l.item].name+' earned. '+(nextLesson(p)?'Find '+nextLesson(p).mentor.name+'.':'Return to Ventress for your Old Acolyte Saber.');
   }
   update(g,ui.notice,'loot',p);return true;
- }
- if(action.startsWith('gear:')){
-  const id=action.slice(5);
-  if(!give(p.inventory,id)){ui.notice='Make room in your pack and come back.';return true;}
-  const progress=((p.npcQuests??={}).reedwatch??={});
-  (progress.gear??={})[id]=true;
-  update(g,'You received '+ITEMS[id].name+'.','loot',p);
-  return true;
  }
  switch(action){
   case 'start':q.started=true;update(g,title+' · Light the first ward.','loot',p);break;

@@ -41,6 +41,7 @@ import {retargetHumanoidClip,upgradeNativeHumanoid} from './native-humanoid-base
 import {clipFingerprint,NATIVE_STRIDE} from './native-locomotion.mjs';
 import {drawNativeArm,drawNativeLeg,drawNativeTorso,drawNativePelvis} from './native-humanoid-art.mjs';
 import {drawReedwatchSkirt} from './reedwatch-gear-art.mjs';
+import {drawRainwrightWrap,drawRainwrightStaff} from './rainwright-gear-art.mjs';
 import {costumeFor,drawAgeLines,drawReedwatchHead,drawReedwatchCloth,drawSpiritCape,drawSpiritHem} from './reedwatch-costume-art.mjs';
 import {drawDefaultExplorerArm,drawDefaultExplorerBoot,drawDefaultExplorerLeg,drawDefaultExplorerPelvis,drawDefaultExplorerTorso,humanoidBaseMaterials} from './default-explorer-art.mjs';
 import {defaultExplorerHeadFit,drawDefaultExplorerEyes,drawDefaultExplorerHair,drawDefaultExplorerSkull} from './default-explorer-head.mjs';
@@ -1483,6 +1484,8 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
   };
   const cosmetics = actor.field?.cosmetics || {};
   applyHumanoidCosmetics(gear,cosmetics);
+  // The attached shoulder cape is visual only: the head item grants stats once.
+  if(gear.head==='vixen_cowl')gear.cape='vixen_cowl';
   // In the relaxed diagonal stance the far wrist and ankle project into
   // the trunk. Keep the offsets local to the render pose, away from grips.
   if(model.gameplayScale&&(d===1||d===7)&&propAction==='idle'&&!actor.moving){
@@ -1770,7 +1773,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
       bottom = positions.pelvis;
     const left = projectPoint([top[0] - 4, top[1] - 3, top[2]], d),
       right = projectPoint([top[0] + 4, top[1] - 3, top[2]], d);
-    const capeStyle=coatLining?'lined':ITEMS[gear.cape]?.style;
+    const capeStyle=gear.cape==='vixen_cowl'?'short':coatLining?'lined':ITEMS[gear.cape]?.style;
     const bansheeCape=ITEMS[gear.cape]?.bansheeGear;
     const clothRows=capeRows(
       top,
@@ -1781,7 +1784,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
       {left:positions.shoulderL,right:positions.shoulderR},
       // The generic tattered cape is deliberately long; the Banshee cape is
       // fitted armor and should stop above the boots in every pose.
-      {direction:visualDirection??d,...(coatLining?{length:.8}:capeStyle==='nightcourt'?{length:.94}:bansheeCape?{length:.86}:gear.cape==='alan_leaf_cape'?{length:.54}:gear.cape==='alley_lantern_mantle'?{length:.68}:{})},
+      {direction:visualDirection??d,...(gear.cape==='vixen_cowl'?{length:.5}:coatLining?{length:.8}:capeStyle==='nightcourt'?{length:.94}:bansheeCape?{length:.86}:gear.cape==='alan_leaf_cape'?{length:.54}:gear.cape==='alley_lantern_mantle'?{length:.68}:{})},
     );
     if(gear.cape&&c.__motion)clearSleeves(clothRows,positions,c.__motion); const rows=(bansheeCape?widenBansheeCape(clothRows):clothRows).map(row=>({...row,left:projectPoint(row.left,d),right:projectPoint(row.right,d),segments:row.segments.map(s=>({...s,left:projectPoint(s.left,d),right:projectPoint(s.right,d)}))}));
     if(c.__motion&&(sleeping||actor.reviewFall)){
@@ -1855,6 +1858,15 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
                   row[j]==='o'?'#fff3a9':['#ffc651','#68c967','#9bc7e6'][index]);
               }
             });
+          }
+          if(gear.cape==='safari_cape'&&back){
+            // Broad folds follow the moving cloth rows, opening toward the hem.
+            for(let n=4;n<Math.min(22,rows.length-2);n++){
+              const row=rows[n],at=t=>({x:row.left.x+(row.right.x-row.left.x)*t,y:row.left.y+(row.right.y-row.left.y)*t});
+              const taper=(n-4)/18;
+              limb(c,at(.22-taper*.04),at(.29+taper*.015),1,cloth.light);
+              limb(c,at(.70),at(.75+taper*.04),1,cloth.dark);
+            }
           }
           if(capeStyle==='nightcourt'){
             for(const t of [.18,.52,.81]){
@@ -2193,7 +2205,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
             const across={x:p.handL.x-hand.x,y:p.handL.y-hand.y};
             if(safariReady&&Math.abs(across.x)<4){across.x=(d<4?-1:1)*12;across.y=0;}
             const butt = aimed?{x:p.shoulderR.x,y:p.shoulderR.y+1}:safariReady?{x:hand.x-across.x*.45,y:hand.y-across.y*.45+1}:{ x: hand.x - aim.x * 6, y: hand.y - aim.y * 3 };
-            const muzzle = hunterAimed?(Math.abs(p.handL.x-hand.x)<4?{x:hand.x+(d<4?-1:1)*23,y:hand.y-2}:{x:p.handL.x+(p.handL.x-hand.x)*.35,y:p.handL.y+(p.handL.y-hand.y)*.35}):aimed?{x:p.handL.x+(p.handL.x-hand.x)*1.5,y:p.handL.y+(p.handL.y-hand.y)*1.5}:safariReady?{x:p.handL.x+across.x*.65,y:p.handL.y+across.y*.65-1}:{ x: hand.x + aim.x * 21, y: hand.y + aim.y * 11 - 2 };
+            const muzzle = hunterAimed?{x:p.handL.x+(p.handL.x-hand.x)*1.5,y:p.handL.y+(p.handL.y-hand.y)*1.5}:aimed?{x:p.handL.x+(p.handL.x-hand.x)*1.5,y:p.handL.y+(p.handL.y-hand.y)*1.5}:safariReady?{x:p.handL.x+across.x,y:p.handL.y+across.y-1}:{ x: hand.x + aim.x * 21, y: hand.y + aim.y * 11 - 2 };
             if (!drawRefinedRifle(c,weaponId,{hand,butt,muzzle})) {
               limb(c,butt,hand,6,ink);limb(c,hand,muzzle,4,ink);
               limb(c, butt, hand, 4, "#916642");
@@ -2340,7 +2352,8 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
             const angle=carry?(side==='R'?1:-1)*.18*Math.cos(d*Math.PI/4):staffPitch*(d<4?-1:1),dx=Math.sin(angle),dy=-Math.cos(angle);
             const wizardOffset=model.type==='skeleton_wizard'?{x:d===2?-12:12,y:0}:{x:0,y:0};
             const tip={x:hand.x+dx*23+wizardOffset.x,y:hand.y+dy*23+wizardOffset.y},butt={x:hand.x-dx*7,y:hand.y-dy*7};
-            if(weaponId==='redwood_starfall_staff')drawRedwoodStaff(c,butt,tip);
+            if(weaponId==='rainwright_staff')drawRainwrightStaff(c,hand,butt,tip,d);
+            else if(weaponId==='redwood_starfall_staff')drawRedwoodStaff(c,butt,tip);
             else if(!drawRefinedStaff(c,weaponId,{hand,butt,tip})&&!keeperStaff(c,weaponId,hand,tip)){
             limb(c,butt,tip,3,material.ink);limb(c,butt,tip,1,material.base);
             if(ITEMS[weaponId]?.warlockGear){
@@ -2400,6 +2413,8 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
         anchors.push('Body and pelvis',upperId,'Leg R','Leg L');
       }
       queue.at(-1).attachmentOrder={anchors,behind};
+    }else if(heldKind==='rifle'&&model.safariHunterRevision===1&&!back){
+      queue.at(-1).attachmentOrder={anchors:[lowerId,splitArm?'Forearm L':'Arm L','Body and pelvis'],behind:false};
     }else if(carry&&d===0&&heldId&&!model.wearables?.[heldId]?.[d]){
       queue.at(-1).attachmentOrder={anchors:[lowerId,'Body and pelvis','Leg R','Leg L'],behind:false};
     }else if(heldKind==='shield'){
@@ -2632,6 +2647,10 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
   }
   if(gear.pants==='reaper_skirt'){
     add(p.pelvis.depth+.3,()=>wear('pants',p.pelvis,()=>reaperSkirt(c,p,d)),'Robe skirt',['pelvis','hipL','hipR','footL','footR']);
+    queue.at(-1).attachmentOrder={anchors:['Leg L','Leg R','Body and pelvis'],behind:false};
+  }
+  if(gear.pants==='rainwright_wrap'){
+    add(p.pelvis.depth+.3,()=>wear('pants',p.pelvis,()=>drawRainwrightWrap(c,p,d)),'Rainwright split wrap',['pelvis','hipL','hipR','kneeL','kneeR']);
     queue.at(-1).attachmentOrder={anchors:['Leg L','Leg R','Body and pelvis'],behind:false};
   }
   if(fullRobe){

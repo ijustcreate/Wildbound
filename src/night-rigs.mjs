@@ -19,6 +19,8 @@ import {ravenPelicanDefaults,upgradeRavenPelican} from './pelican-raven.mjs';
 import {drawPelicanPixels} from './pelican-pixels.mjs';
 import {requestedCreatureDefaults,upgradeRequestedCreature} from './requested-creature-transfer.mjs';
 import {drawFoxPixels} from './fox-pixels.mjs';
+import {defaultForestFoxMotion} from './forest-fox-rig.mjs';
+import {drawForestFoxPixels} from './forest-fox-pixels.mjs';
 import {humanoidBaseMaterials} from './default-explorer-art.mjs';
 import {drawTurnaroundArm,drawTurnaroundLeg,drawTurnaroundSkull,drawTurnaroundTorso} from './explorer-turnaround-art.mjs';
 
@@ -26,9 +28,10 @@ export const HUNTER_EQUIPMENT = Object.freeze({ ...SAFARI_HUNTER_SET, hand1: 'ri
 
 // Positions and key deltas are absolute, as in the Animation Studio pose format.
 // Every factory call owns its joints, clips, palette and optional sprite layers.
-export const NIGHT_KINDS = ['carnivorous_flower', 'night_stalker', 'burrower', 'mimic_vine', 'poison_pod', 'carrion_pack', 'hunter', 'elephant', 'zebra', 'pelican','fox','squashling','chicken','scorpion_boss','werewolf'];
+export const NIGHT_KINDS = ['carnivorous_flower', 'night_stalker', 'burrower', 'mimic_vine', 'poison_pod', 'carrion_pack', 'hunter', 'elephant', 'zebra', 'pelican','fox','squashling','chicken','scorpion_boss','werewolf','forest_fox'];
 export const STAMPEDE_KINDS = ['elephant', 'zebra', 'pelican'];
 export const nightRigLabels = {
+  forest_fox:'Forest fox / NPC 36512',
   carnivorous_flower: 'Carnivorous flower / rooted jaws', night_stalker: 'Night stalker / crouching predator',
   burrower: 'Burrower / segmented ambusher', mimic_vine: 'Mimic vine / grasping tendril',
   poison_pod: 'Poison pod / spore sacs', carrion_pack: 'Carrion pack / scavenger',
@@ -210,6 +213,7 @@ const requestedDefaults=(kind,model)=>{const requested=requestedCreatureDefaults
 const upgradeRequested=(kind,model)=>{const upgraded=upgradeRequestedCreature(model,legacyNightMotion(kind));return kind==='werewolf'?ensureWerewolfTail(upgraded):upgraded;};
 function originalNightMotion(kind){const model=legacyNightMotion(kind);return ['zebra','fox','squashling','chicken','scorpion_boss','werewolf'].includes(kind)?requestedDefaults(kind,model):kind==='carnivorous_flower'?flowerDefaults(model):kind==='pelican'?ravenPelicanDefaults(model):kind==='elephant'?applyWowCreatureMotion(model,'elephant'):model;}
 export function defaultNightMotion(kind){
+ if(kind==='forest_fox')return defaultForestFoxMotion();
  const model=originalNightMotion(kind);
  return kind==='elephant'||kind==='zebra'?fitHerdRig(model):model;
 }
@@ -238,6 +242,7 @@ export function nightAction(kind, actor = {}, model = nightMotions[kind]) {
   if (actor.hp <= 0 || actor.dead) return plantKinds.includes(kind) && model.clips.wilt ? 'wilt' : 'death';
   if (actor.hit > 0 || actor.flash > 0) return 'hit';
   if (actor.state === 'snared') return 'idle';
+  if(kind==='forest_fox')return actor.night?.phase==='windup'?'ready':actor.night?.phase==='bite'?'bite':actor.moving?'run':'idle';
   if(actor.faunaCombat){const phase=actor.faunaCombat.phase;if(kind==='zebra'&&phase==='windup')return valid('rear')||'idle';if(kind==='pelican')return valid(phase==='windup'?'flap':phase==='charge'?'charge':'fly')||'idle';}
   if(kind==='scorpion_boss'&&actor.night?.phase==='windup')return actor.night.strike==='sting'?'sting':'pincer';
   if(kind==='werewolf'&&actor.night?.phase==='windup')return 'pounce';
@@ -303,6 +308,7 @@ export function nightFrame(kind, actor, time, model = nightMotions[kind]) {
 export function drawNightRig(c, actor, time, model = nightMotions[actor.sprite] || nightMotions[actor.kind], suppliedPose = null) {
   const kind = model.type, d = facingIndex(actor.faceX, actor.faceY), pal = model.palette, s = model.shape;
   const pose = suppliedPose || poseAt(model, nightAction(kind, actor, model), nightFrame(kind, actor, time, model));
+  if(kind==='forest_fox')return drawForestFoxPixels(c,actor.vixenPresto?{...model,palette:{...model.palette,body:'#bb5735',light:'#d47743',shade:'#87402d',cream:'#f5dfbd'},shape:{...model.shape,tailWidth:model.shape.tailWidth*1.15,headRadius:model.shape.headRadius*1.08}}:model,pose,d);
   if(kind==='poison_pod')return drawPurpleBloom(c,model,pose,d);
   if(kind==='carnivorous_flower')return drawCarnivorous(c,actor,model,pose,d);
   if(kind==='zebra')return drawZebraPixels(c,model,pose,d);

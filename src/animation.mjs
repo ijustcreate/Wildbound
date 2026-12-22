@@ -820,7 +820,7 @@ export class Animator {
       }
       const humanoid=!!(subject.data?.joints?.handL&&subject.data?.joints?.footL&&!subject.data.skeleton&&!subject.data.robot);
       // Native articulated pixel parts use a bounded surface at detail resolution.
-      const detailed=humanoid||['murk_wolf','dreadmane_lion','slime'].includes(nameKey);
+      const detailed=humanoid||['murk_wolf','dreadmane_lion','slime','forest_fox'].includes(nameKey);
       let surface=detailed?this.humanoidSurface:this.rigSurface;
       if(detailed&&tallHat){
         if(!this.tallHumanoidSurface){

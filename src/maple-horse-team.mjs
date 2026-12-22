@@ -3,6 +3,7 @@ import {drawGreyhavenHorse} from './greyhaven-stable-art.mjs';
 import {prairieWagon} from './maple-frontier.mjs';
 import {carProject} from './car-projection.mjs';
 import {drawReedStable} from './maple-stable-art.mjs';
+import {WAGON_FLOOR,wagonLocal,wagonSeat,wagonForRider,underWagonCover,carryWagon} from './maple-wagon.mjs';
 
 // Ground anchors use the same heading convention as the street vehicles.
 const forward=a=>({x:Math.sin(a),y:-Math.cos(a)});
@@ -22,18 +23,23 @@ const west=(g,p)=>!!(p?.mapleWest??g.trainTest?.finalGame?.western)&&!!g.trainTe
 export function mapleTeamTarget(g,p){
  if(!west(g,p))return null;
  const s=state(g),wagon=s.wagons.find(w=>w.id===p.mapleWagonId);
- if(wagon)return {action:'leave',wagon,label:'LEAVE DRIVER SEAT'};
+ if(wagon)return {action:'leave',wagon,label:p.mapleWagonSeat==='passenger'?'LEAVE PASSENGER SEAT':'LEAVE DRIVER SEAT'};
+ const bed=wagonForRider(g,p);
+ if(bed)return {action:'rear',wagon:bed,riding:true,label:'STEP OUT OF WAGON'};
  const horse=s.horses.find(h=>h.id===p.mapleHorseId);
  if(horse)return {action:'dismount',horse,label:'DISMOUNT '+horse.name.toUpperCase()};
  if(p.ui||p.room||p.vehicleId||p.stableHorseId||p.hp<=0||p.jumpHeight)return null;
  const h=s.horses.filter(h=>h.rider==null&&dist(p,h)<36).sort((a,b)=>dist(a,p)-dist(b,p))[0];
- const w=s.wagons.find(w=>dist(w,p)<76);
+ const w=s.wagons.find(w=>dist(w,p)<100);
  if(h&&dist(p,h)<26)return {action:'mount',horse:h,label:'RIDE '+h.name.toUpperCase()};
  if(w){
+  const q=wagonLocal(w,p);
+  if(q.along>25&&Math.abs(q.side)<46)return {action:'rear',wagon:w,label:'RIDE IN WAGON BED'};
   if(w.horseId){
-   if(!w.driver&&dist(p,offset(w,w.heading,-48))<24)
+   if(w.driver==null&&q.side<-30&&Math.abs(q.along)<24)
     return {action:'unhitch',horse:s.horses.find(h=>h.id===w.horseId),label:'UNHITCH HORSE'};
-   return {action:'seat',wagon:w,label:w.driver?'DRIVER SEAT OCCUPIED':'SIT IN DRIVER SEAT'};
+   const passenger=q.side>0&&q.along<-21||w.driver!=null;
+   return {action:'seat',wagon:w,passenger,label:passenger?(w.passenger!=null?'PASSENGER SEAT OCCUPIED':'SIT IN PASSENGER SEAT'):'SIT IN DRIVER SEAT'};
   }
   const free=s.horses.find(h=>!h.wagonId&&!h.rider&&dist(h,offset(w,w.heading,105))<110);
   return {action:free?'hitch':'need',wagon:w,horse:free,label:free?'HITCH '+free.name.toUpperCase():'WAGON NEEDS A HORSE'};
@@ -59,24 +65,41 @@ export function useMapleTeam(g,p,t){
   const step=carProject({x:h.x,y:h.y,heading:h.heading},23,0);
   if(!g.blocked?.(step.x,step.y,8,false,false,false,0,0,false,p))Object.assign(p,step);
  }else if(t.action==='seat'){
-  if(w.driver!=null)return true;
-  w.driver=p.id;p.mapleWagonId=w.id;Object.assign(p,offset(w,w.heading,78));
+  const seat=t.passenger?'passenger':'driver';
+  if(w[seat]!=null)return true;
+  w[seat]=p.id;p.mapleWagonId=w.id;p.mapleWagonSeat=seat;
+  Object.assign(p,wagonSeat(w,t.passenger),{groundHeight:0,jumpHeight:0,jumpVelocity:0,moving:false,walking:false});
  }else if(t.action==='leave'){
-  delete w.driver;delete p.mapleWagonId;w.speed=0;
-  Object.assign(p,{x:w.x+45,y:w.y+15});
- }else if(t.action==='info')g.message?.('Stable notice · Mount a horse to ride. Hitch beside a wagon, then ride or take the driver seat. Attack to urge the team.');
+  const passenger=p.mapleWagonSeat==='passenger',point=carProject(w,passenger?51:-51,-47);
+  if(g.blocked?.(point.x,point.y,8,false,false,false,0,0,false,p)){g.message?.('There is no room to step out here.');return true;}
+  delete w[passenger?'passenger':'driver'];delete p.mapleWagonId;delete p.mapleWagonSeat;
+  if(!passenger)w.speed=0;
+  Object.assign(p,point,{groundHeight:0,moving:false,walking:false});
+ }else if(t.action==='rear'){
+  if(Math.abs(w.speed||0)>18){g.message?.('Stop the wagon to get in or out.');return true;}
+  const point=carProject(w,0,t.riding?88:43);
+  if(g.blocked?.(point.x,point.y,8,false,false,false,0,t.riding?0:WAGON_FLOOR,false,p))return true;
+  Object.assign(p,point,{groundHeight:t.riding?0:WAGON_FLOOR,jumpHeight:0,jumpVelocity:0,moving:false,walking:false});
+ }else if(t.action==='info')g.message?.('Stable notice · Hitch beside a wagon, then ride or take the driver seat. Attack urges the team. Board at the rear to walk, aim and fire from the covered bed.');
  else g.message?.('Hitch a horse before driving.');
  g.persist?.();return true;
 }
 export function tickMapleTeam(g,p,input,old,dt){
+ const bed=wagonForRider(g,p);
+ if(bed&&input.interact&&!old.interact)return useMapleTeam(g,p,{action:'rear',wagon:bed,riding:true});
  if(!p.mapleHorseId&&!p.mapleWagonId)return false;
  const s=state(g),h=s.horses.find(h=>h.id===p.mapleHorseId),w=s.wagons.find(w=>w.id===(p.mapleWagonId||h?.wagonId));
  if(!west(g,p)||p.hp<=0||(!h&&!w)){
-  if(h)delete h.rider;if(w)delete w.driver;
-  delete p.mapleHorseId;delete p.mapleWagonId;return false;
+  if(h)delete h.rider;if(w)delete w[p.mapleWagonSeat==='passenger'?'passenger':'driver'];
+  delete p.mapleHorseId;delete p.mapleWagonId;delete p.mapleWagonSeat;return false;
  }
  if(input.interact&&!old.interact){
   return useMapleTeam(g,p,{action:h?'dismount':'leave',horse:h,wagon:w});
+ }
+ if(w&&p.mapleWagonSeat==='passenger'){
+  const dir=forward(w.heading);
+  Object.assign(p,wagonSeat(w,true),{faceX:dir.x,faceY:dir.y,moving:false,walking:false});
+  return true;
  }
  const team=w?s.horses.find(q=>q.id===w.horseId):h;
  const gas=-(input.y||0),steer=input.x||0;
@@ -85,6 +108,7 @@ export function tickMapleTeam(g,p,input,old,dt){
  p.mapleSpur=Math.max(0,(p.mapleSpur||0)-dt);
  const mover=w||h;
  if(!mover)return true;
+ const previous={...mover};
  const max= p.mapleSpur?155:90;
  mover.speed??=0;
  const powered=!w||!!team;
@@ -100,8 +124,9 @@ export function tickMapleTeam(g,p,input,old,dt){
  if(w){
   w.wheelRotation=(w.wheelRotation||0)+mover.speed*dt/20;
   if(team)Object.assign(team,offset(w,w.heading,105),{heading:w.heading,speed:mover.speed});
+  carryWagon(g,w,previous);
  }
- const at=h||offset(w,w.heading,78);
+ const at=h||wagonSeat(w);
  Object.assign(p,{x:at.x,y:at.y,faceX:dir.x,faceY:dir.y,moving:Math.abs(mover.speed)>1,
   walking:false,moveSpeed:Math.abs(mover.speed),step:(p.step||0)+Math.abs(mover.speed)*dt*.12});
  return true;
@@ -110,7 +135,7 @@ export function drawMapleRider(c,g,p,animator){
  if(!p.mapleHorseId&&!p.mapleWagonId)return false;
  const s=state(g),w=s.wagons.find(w=>w.id===p.mapleWagonId);
  if(w){
-  c.save();c.translate(0,-43);
+  c.save();c.translate(0,-35);
   animator.draw(c,{...p,moving:false,walking:false,animationAction:p.mapleSpur?'attack':'broom_ride'},g.time,50);
   if(p.mapleSpur){
    const dx=p.faceX||0,dy=p.faceY||0;
@@ -143,6 +168,13 @@ export function drawMapleTeams(c,g,objects,bounds){
    const a=carProject(w,0,-64,24),b=offset(h,h.heading,-20);
    pen.strokeStyle='#704326';pen.lineWidth=4;pen.beginPath();pen.moveTo(a.x,a.y);pen.lineTo(b.x,b.y-25);pen.stroke();
   }
-  prairieWagon(pen,w);
+  prairieWagon(pen,w,{layer:'body'});
  });
+ for(const w of s.wagons)if(visible(w)){
+  objects.push({depth:w.y+.15,courtPaint:pen=>prairieWagon(pen,w,{layer:'rim'})});
+  objects.push({depth:w.y+.2,courtPaint:pen=>{
+  const occupied=(g.players||[]).some(p=>west(g,p)&&underWagonCover(w,p));
+  prairieWagon(pen,w,{layer:'cover',occupied});
+  }});
+ }
 }

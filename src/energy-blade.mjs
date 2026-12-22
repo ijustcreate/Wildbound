@@ -27,29 +27,37 @@ export function activateEnergyBlade(g,p,slot=energyBladeAt(p)){
 export function tickEnergyBlade(g,p,dt){
  const slot=energyBladeAt(p);
  if(!slot){
-  if(p.energyBladeItem){delete p.energyBladeItem;delete p.energyBladeIdle;delete p.energyBladeActive;delete p.energyBladeTip;}
+  if(p.energyBladeItem){delete p.energyBladeItem;delete p.energyBladeIdle;delete p.energyBladeActive;}
+  delete p.energyBladeTips;
   return;
  }
- if(p.hp<=0||p.room||p.swimming||p.ui){delete p.energyBladeTip;return;}
+ if(p.hp<=0||p.room||p.swimming||p.ui){delete p.energyBladeTips;return;}
  if(p.energyBladeItem!==p.equipment[slot])activateEnergyBlade(g,p,slot);
  p.energyBladeIdle=(p.energyBladeIdle||0)+dt;
- if(p.energyBladeIdle>=10){p.energyBladeActive=false;delete p.energyBladeTip;}
+ if(p.energyBladeIdle>=10){p.energyBladeActive=false;delete p.energyBladeTips;}
 }
 
 export function tickEnergyMotionTail(g,p,dt){
- const slot=energyBladeAt(p);
- if(!slot||!p.energyBladeActive||!p.moving||p.attack>0||p.ui||p.swimming||p.controlledFollowerId){delete p.energyBladeTip;return;}
+ if(!energyBladeAt(p)||!p.energyBladeActive||!p.moving||p.attack>0||p.hp<=0||p.room||p.ui||p.swimming||p.controlledFollowerId){delete p.energyBladeTips;return;}
+ const tips=p.energyBladeTips??={};
+ // Keep each blade's history separate, including two copies of the same saber.
+ // Invalidate equipment changes even between emission ticks.
+ for(const slot of hands)if(tips[slot]?.item!==p.equipment?.[slot]||!ITEMS[p.equipment?.[slot]]?.energyBlade)delete tips[slot];
  p.energyBladeTrailCooldown=Math.max(0,(p.energyBladeTrailCooldown||0)-dt);
  if(p.energyBladeTrailCooldown>0)return;
  p.energyBladeTrailCooldown=.065;
- const size=43*shrinkingScale(p)*growthScale(p),hand=heldItemWorld(p,slot,g.time,undefined,size),d=facingIndex(p.faceX,p.faceY),v=projectPoint([slot==='hand1'?3:-3,13,6],d);
- const to={x:hand.x+v.x*size/48,y:hand.y+v.y*size/48-(p.pirateVisualLift||p.trainVisualLift||0)};
- const layer=worldLayer(g),previous=p.energyBladeTip;
- p.energyBladeTip={...to,layer};
- if(previous?.layer!==layer)return;
- const distance=Math.hypot(to.x-previous.x,to.y-previous.y);
- if(distance<1||distance>36)return;
- g.effects.push({type:'energyMotionTail',from:previous,to,x:to.x,y:to.y,layer,color:ITEMS[p.equipment[slot]].bladeColor,life:ENERGY_TRAIL_LIFE,duration:ENERGY_TRAIL_LIFE});
+ const size=43*shrinkingScale(p)*growthScale(p),d=facingIndex(p.faceX,p.faceY),layer=worldLayer(g);
+ for(const slot of hands){
+  const item=p.equipment?.[slot],def=ITEMS[item];
+  if(!def?.energyBlade)continue;
+  const hand=heldItemWorld(p,slot,g.time,undefined,size),v=projectPoint([slot==='hand1'?3:-3,13,6],d);
+  const to={x:hand.x+v.x*size/48,y:hand.y+v.y*size/48-(p.pirateVisualLift||p.trainVisualLift||0)},previous=tips[slot];
+  tips[slot]={...to,layer,item};
+  if(previous?.layer!==layer)continue;
+  const distance=Math.hypot(to.x-previous.x,to.y-previous.y);
+  if(distance<1||distance>36)continue;
+  g.effects.push({type:'energyMotionTail',slot,from:previous,to,x:to.x,y:to.y,layer,color:def.bladeColor,life:ENERGY_TRAIL_LIFE,duration:ENERGY_TRAIL_LIFE});
+ }
 }
 
 function markGround(g,p,point){

@@ -36,3 +36,18 @@ The three variants per surface in `footsteps/` are CC0 recordings edited into in
 Original encounter, travel and seal compositions: [encounters/CREDITS.md](encounters/CREDITS.md). Scores and reproducible recipes are in encounters/manifest.json.
 
 The original `ui/level-up.wav` cue is an ascending C5, E5, G5, C6 mallet phrase with a soft E5 at the finish, synthesized from decaying sine partials for Wildbound.
+
+## Wildbound victory voice
+
+`wildbound-victory-shout.wav` is generated speech, not a CC0 library recording.
+Generated December 21, 2026 with Microsoft Edge neural speech through edge-tts
+7.4.2, stock `en-US-GuyNeural`, text `Wildbound!`, rate `+12%`, pitch `+4Hz`.
+No impersonation, voice cloning or external recording was used. The upstream
+service's terms apply to generated speech; the CC0 library statement above does
+not apply to this file.
+
+`scripts/prepare-victory-shout.cjs` decodes the supplied MP3 take, trims excess
+silence with 25 ms lead/100 ms tail padding, applies 6 ms endpoint fades and
+balances the peak to 0.78. The result is 24 kHz, mono, 16-bit PCM, 0.808 seconds.
+Runtime playback uses the SFX bus at fixed pitch, without random voice shifting.
+The earlier `wildbound-call.wav` is retained as the original asset.
