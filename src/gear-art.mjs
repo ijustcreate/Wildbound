@@ -66,7 +66,16 @@ export function withBootPose(c, ankle, knee, paint, customSprite=false) {
 
 // Deliberately authored at character resolution: never resize inventory pairs.
 export function fittedGear(c, id, anchor, direction, side, dye) {
-  if(id==='rainwright_sandals'||id==='rainwright_bindings'){drawRainwrightLimb(c,id,anchor,direction,side);return;}
+  if(id==='rainwright_sandals'||id==='rainwright_bindings'){
+    drawRainwrightLimb(c,id,anchor,direction,side);
+    if(id==='rainwright_sandals'){
+      // A thin, fitted ankle strap joins the open sandal to the rotating shin.
+      const r=gearPixels(c,anchor), p=gearPalette(id,dye);
+      r(-1,-4,3,2,p.ink);
+      r(0,-4,1,2,p.light);
+    }
+    return;
+  }
   if(atelierLimb(c,id,anchor,direction,side,dye)){
     if(ITEMS[id].slot==='feet'){
       const cuff=ITEMS[id].style==='tall'?-6:-4;

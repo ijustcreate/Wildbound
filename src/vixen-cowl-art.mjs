@@ -5,21 +5,21 @@ export function drawVixenCowl(c,h,d){
  let lining=true;
  const pen={set fillStyle(color){c.fillStyle=color},fillRect(x,y,w,height){for(let xx=x;xx<x+w;xx++){const localX=(xx-Math.round(h.x))*flip,localY=y-Math.round(h.y);const opening=!back&&localY>=-2&&localY<=3&&(side?localX<=0:Math.abs(localX-(view===1?-1.5:0))<3.3);if(!lining||!opening)c.fillRect(xx,y,1,height);}}};
  const shape=(color,points)=>poly(pen,color,points.map(([x,y])=>[Math.round(h.x)+x*flip,Math.round(h.y)+y]));
- shape(shade,[[-6,-4],[-7,-9],[-5,-12],[4,-12],[7,-9],[6,4],[3,6],[-4,5]]);
- shape(fur,[[-6,-4],[-6,-9],[-4,-12],[3,-12],[6,-9],[5,3],[2,5],[-4,3]]);
+ shape(shade,[[-6,-4],[-7,-9],[-5,-9],[4,-9],[7,-9],[6,4],[3,6],[-4,5]]);
+ shape(fur,[[-6,-4],[-6,-9],[-4,-9],[3,-9],[6,-9],[5,3],[2,5],[-4,3]]);
  lining=false;
  // Ears belong to the hood crown, with one farther ear in profile.
- for(const [x,top] of side?[[-1,-16],[4,-15]]:[[-5,-16],[4,-16]]){
-  shape(shade,[[x-2,-9],[x-1,top],[x+3,-10]]);
-  shape(light,[[x-1,-10],[x-1,top+1],[x+2,-10]]);
-  if(!back)shape(cream,[[x,-11],[x,top+3],[x+1,-11]]);
+ for(const [x,top] of side?[[-1,-12],[4,-11]]:[[-5,-12],[4,-12]]){
+  shape(shade,[[x-2,-8],[x-1,top],[x+3,-8]]);
+  shape(light,[[x-1,-8],[x-1,top+1],[x+2,-8]]);
+  if(!back)shape(cream,[[x,-8],[x,top+2],[x+1,-8]]);
  }
- if(back){shape(light,[[-4,-10],[0,-12],[3,-10],[3,-4],[-3,-1]]);shape(cream,[[-5,2],[-2,4],[1,3],[5,1],[3,5],[-3,5]]);return true;}
+ if(back){shape(light,[[-4,-8],[0,-9],[3,-8],[3,-4],[-3,-1]]);shape(cream,[[-5,2],[-2,4],[1,3],[5,1],[3,5],[-3,5]]);return true;}
  // Leave the explorer's face visible beneath the fox's muzzle.
  shape(cream,[[-6,-4],[-4,-3],[-3,3],[-1,5],[-5,4],[-6,1]]);
  if(!side)shape(cream,[[4,-4],[6,-3],[6,2],[3,5],[2,3],[4,0]]);
- shape(fur,[[shift-5,-10],[shift+3,-10],[shift+4,-6],[shift,-4],[shift-6,-6]]);
- shape(light,[[shift-4,-10],[shift+1,-11],[shift+2,-7],[shift-2,-6]]);
+ shape(fur,[[shift-5,-8],[shift+3,-8],[shift+4,-6],[shift,-4],[shift-6,-6]]);
+ shape(light,[[shift-4,-8],[shift+1,-9],[shift+2,-7],[shift-2,-6]]);
  shape(cream,[[shift-5,-7],[shift-1,-5],[shift+2,-7],[shift,-3],[shift-3,-3],[shift-6,-5]]);
  shape(ink,[[shift-2,-4],[shift,-4],[shift,-2],[shift-2,-2]]);
  shape(ink,[[shift-4,-8],[shift-2,-7],[shift-4,-6]]);
