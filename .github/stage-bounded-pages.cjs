@@ -1,0 +1,56 @@
+const fs=require('node:fs'),p=require('node:path'),{execFileSync:x}=require('node:child_process');
+const git=(...a)=>x('git',a,{encoding:'utf8',maxBuffer:128e6});
+const ref=process.argv[2]||'HEAD', out=p.resolve(process.argv[3]||'');
+if(!process.argv[3]||fs.existsSync(out))throw Error('Supply an unused staging path');
+const cur=JSON.parse(git('show',ref+':alpha/web-build.json')).version;
+if(!/^alphav0\.\d+$/.test(cur))throw Error('Unexpected Alpha version');
+const active='releases/'+cur, rollback='releases/alphav0.140';
+const entries=['.nojekyll','index.html','alpha','latest','feedback','playtest','original','releases/1.0.74','releases/1.2.189',rollback,active];
+const roots=[...new Set(entries)];
+const rows=git('ls-tree','-rl',ref,'--',...roots).trimEnd().split('\n').map(l=>{const m=/^(\d+) blob (\w+)\s+(\d+)\t(.+)$/.exec(l);if(!m||!/^100(?:644|755)$/.test(m[1])||m[4].startsWith('"'))throw Error('Unexpected file: '+l);return {hash:m[2],size:+m[3],file:m[4]};});
+fs.mkdirSync(out,{recursive:true});
+const tar=out+'.input.tar';const fd=fs.openSync(tar,'wx');
+try{x('git',['-c','core.autocrlf=false','archive','--format=tar',ref,'--',...roots],{stdio:['ignore',fd,'inherit']});}finally{fs.closeSync(fd);}
+x('tar',['-xf',tar,'-C',out],{stdio:'inherit'});fs.unlinkSync(tar);
+const dirs=new Map();
+for(const r of rows){
+ const m=/^((?:original|releases\/[^/]+)\/assets\/(music|sfx|humanoid-hd|ui|ui-parchment|particles|villagers|reaper|murk-wolf|tv-arena|astronomy|controller-ui|forest-understory|pixel-recipes))\/(.+)$/.exec(r.file);
+ if(!m||r.file.startsWith(active+'/'))continue;
+ let d=dirs.get(m[1]);if(!d){d={dir:m[1],kind:m[2],files:new Map()};dirs.set(m[1],d);}d.files.set(m[3],r.hash);
+}
+const owners=[],redirects=new Map(),used=new Set();
+for(const d of [...dirs.values()].sort((a,b)=>b.files.size-a.files.size)){
+ const owner=owners.find(o=>o.kind===d.kind&&[...d.files].every(([f,h])=>o.files.get(f)===h));
+ if(owner)redirects.set(d.dir+'/',owner.dir+'/');else owners.push(d);
+}
+for(const r of rows){
+ if(!/\.(m?js|html|css|json|webmanifest)$/i.test(r.file))continue;
+ const file=p.join(out,r.file), before=fs.readFileSync(file,'utf8');
+ const base=r.file.match(/^(?:original|releases\/[^/]+)\//)?.[0]||'';
+ let after=before;
+ if(!r.file.startsWith(active+'/'))after=before.replace(/(["'`(])(?:(?:\/Wildbound\/)?((?:original|releases\/[^/]+)\/)|(?:\.\.?\/)?)((?:assets\/)[\w-]+)\//g,(all,q,release,name)=>{
+  const key=(release||base)+name+'/';const target=redirects.get(key);
+  if(!target)return all;used.add(key);return q+'/Wildbound/'+target;
+ });
+ if(after!==before)fs.writeFileSync(file,after);
+ // Fixed direct versioned URLs must point at a staged release root.
+ for(const m of after.matchAll(/(?:\/Wildbound\/|\.\.\/|["'`])releases\/((?:alphav|\d)[\w.]+)\//gi))
+  if(!fs.existsSync(p.join(out,'releases',m[1])))throw Error('Missing version route '+m[1]+' referenced by '+r.file);
+}
+let culled=0;
+for(const r of rows){
+ if(r.file.startsWith(rollback+'/assets/concepts/')||[...used].some(prefix=>r.file.startsWith(prefix))){
+  fs.unlinkSync(p.join(out,r.file));culled+=r.size;
+ }
+}
+let bytes=0,files=0;
+function scan(dir){for(const e of fs.readdirSync(dir,{withFileTypes:true})){const f=p.join(dir,e.name);if(e.isDirectory())scan(f);else{const st=fs.lstatSync(f);if(!st.isFile()||st.nlink!==1)throw Error('Nonregular or hardlinked file '+f);bytes+=st.size;files++;}}}
+scan(out);
+const required=['alpha/index.html','alpha/web-build.json','alpha/wildbound.webmanifest','latest/index.html','feedback/index.html','original/index.html','playtest/index.html',...roots.filter(s=>s.startsWith('releases/')).map(s=>s+'/index.html'),active+'/web-build.json',active+'/assets/desktop-icons/golden-spiral.png',active+'/src/web-feedback.mjs',active+'/src/web-storage.js',active+'/src/wildbound.css',active+'/src/boot.js',active+'/app.mjs'];
+for(const r of required)if(!fs.existsSync(p.join(out,r)))throw Error('Missing required entry: '+r);
+const crypto=require('node:crypto');
+for(const r of rows.filter(r=>r.file.startsWith(active+'/'))){const data=fs.readFileSync(p.join(out,r.file));const h=crypto.createHash('sha1').update('blob '+data.length+'\0').update(data).digest('hex');if(h!==r.hash)throw Error('Active modified '+r.file);}
+const finalTar=out+'.check.tar';x('tar',['-cf',finalTar,'-C',out,'.'],{stdio:'inherit'});const tarBytes=fs.statSync(finalTar).size;fs.unlinkSync(finalTar);
+console.log(JSON.stringify({ref,cur,bytes,files,tarBytes,culled,redirects:[...used],out},null,2));
+if(bytes>970e6||tarBytes>995e6)throw Error('Pages budget exceeded');
+
