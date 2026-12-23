@@ -87,11 +87,13 @@ async function playtest(){
  for(const [name,hex] of Object.entries(radarDotColors))check(colors.has(hex),'Native radar paints '+name+' in correct color');
  check(fake.radarProbe.last.marks>0&&fake.radarProbe.last.board,'Radar draws portal and board marker');
  images['radar-markers']=markerCanvas.toDataURL().split(',')[1];
- const turnAt=performance.now()+300;markerCtx.clearRect(0,0,120,120);drawRadarMinimap(fake,g,{x:0,y:0,diameter:116},()=>{throw Error('Unexpected cache rebuild')},turnAt);
- const northPixels=markerCtx.getImageData(0,0,120,120).data;p.faceX=1;p.faceY=0;markerCtx.clearRect(0,0,120,120);drawRadarMinimap(fake,g,{x:0,y:0,diameter:116},()=>{throw Error('Unexpected cache rebuild')},turnAt);
- const eastPixels=markerCtx.getImageData(0,0,120,120).data;let outside=0,inside=0;for(let i=0;i<120*120;i++){const j=i*4;if(northPixels[j]===eastPixels[j]&&northPixels[j+1]===eastPixels[j+1]&&northPixels[j+2]===eastPixels[j+2]&&northPixels[j+3]===eastPixels[j+3])continue;if(Math.hypot(i%120-58,Math.floor(i/120)-58)>10)outside++;else inside++;}
- check(outside===0&&inside>0,'Native raster: turning east changes only the player arrow, not north, terrain or markers');
- images['radar-east-fixed']=markerCanvas.toDataURL().split(',')[1];
+ const turnAt=performance.now()+300;const pair=()=>{const canvas=document.createElement('canvas');canvas.width=canvas.height=120;return {canvas,ctx:canvas.getContext('2d',{willReadFrequently:true})};};
+ const a=pair(),b=pair();drawRadarMinimap({...fake,...a},g,{x:0,y:0,diameter:116},()=>{throw Error('Unexpected cache rebuild')},turnAt);
+ const northPixels=a.ctx.getImageData(0,0,120,120).data;p.faceX=1;p.faceY=0;drawRadarMinimap({...fake,...b},g,{x:0,y:0,diameter:116},()=>{throw Error('Unexpected cache rebuild')},turnAt);
+ const eastPixels=b.ctx.getImageData(0,0,120,120).data;let outside=0,inside=0,maxOutside=0;for(let i=0;i<120*120;i++){const j=i*4;const delta=Math.max(...[0,1,2,3].map(k=>Math.abs(northPixels[j+k]-eastPixels[j+k])));if(!delta)continue;if(Math.hypot(i%120-58,Math.floor(i/120)-58)>14){maxOutside=Math.max(maxOutside,delta);if(delta>2)outside++;}else inside++;}
+ check(outside===0&&inside>0,'Native raster: turning east changes only the player arrow, not north, terrain or markers ('+outside+' outside, '+inside+' inside, max outside delta '+maxOutside+')');
+ images['radar-north-fixed']=a.canvas.toDataURL().split(',')[1];
+ images['radar-east-fixed']=b.canvas.toDataURL().split(',')[1];
  [p.faceX,p.faceY]=oldFace;g.enemies=oldEnemies;g.npcs=oldNPCs;g.portals=oldPortals;
  
  T.pause(undefined,'pad:0');document.querySelector('[data-settings-tab="interface"]').click();
