@@ -2226,13 +2226,35 @@ function handleControllerDisconnect(index) {
     );
   }
 }
-// A browser can expose the first press with the connection event and report
-// neutral by the next frame. Only an actual button press may join the lobby.
+// Browser Gamepad API exposure begins with an actual controller gesture. Its
+// connection event can carry that first press even when the next animation
+// frame sees a neutral pad. This applies to desktop Chrome as well as mobile.
+// Electron must still use its multi-window controller claim path.
+let pendingBrowserLandingGesture=null;
+const browserLandingVisible=()=>!window.desktop&&document.visibilityState!=='hidden';
+function acceptBrowserLandingGesture(pad){
+  return browserLandingVisible()&&!!lobbyLanding?.active&&
+    lobbyLanding.activate("pad:"+pad.index,pad);
+}
 window.addEventListener("gamepadconnected", ({gamepad})=>{
-  if (!touchControls?.enabled() || !lobbyLanding?.active || !landingPadActive(gamepad)) return;
-  lobbyLanding.activate("pad:"+gamepad.index,gamepad);
+  if(!browserLandingVisible()||!landingPadActive(gamepad))return;
+  if(acceptBrowserLandingGesture(gamepad))return;
+  // Before the title is constructed, remember the button gesture, not a
+  // mutable browser Gamepad object. Validate the connected pad at title entry.
+  if(!ready)pendingBrowserLandingGesture={index:gamepad.index,id:gamepad.id};
 });
-window.addEventListener("gamepaddisconnected", e=>handleControllerDisconnect(e.gamepad.index));
+function pollBrowserLandingWarmup(){
+  if(!browserLandingVisible()){pendingBrowserLandingGesture=null;return;}
+  if(!lobbyLanding?.active){if(ready)pendingBrowserLandingGesture=null;return;}
+  if(!warming&&!pendingBrowserLandingGesture)return;
+  const pads=Array.from(getGamepads()||[]).filter(Boolean);
+  const remembered=pendingBrowserLandingGesture;
+  pendingBrowserLandingGesture=null;
+  const pad=pads.find(p=>remembered&&p.index===remembered.index&&p.id===remembered.id)||
+    pads.find(landingPadActive);
+  if(pad)acceptBrowserLandingGesture(pad);
+}
+window.addEventListener("gamepaddisconnected", e=>{if(pendingBrowserLandingGesture?.index===e.gamepad.index)pendingBrowserLandingGesture=null;handleControllerDisconnect(e.gamepad.index);});
 window.addEventListener("wildbound-native-gamepad-disconnected", e=>handleControllerDisconnect(e.detail));
 function lobbyController(pad, previous) { playableLobby?.controller(pad, previous); }
 const previousDialogAxes = new Map();
@@ -2418,6 +2440,7 @@ function dialogController(pad, previous) {
 const npcPanelPads=new Set();
 function inputFrame() {
   if(!pauseCheatActive())pauseCheat.reset();
+  if(!window.desktop&&document.visibilityState==='hidden'&&lobbyLanding?.active)return {};
   const inputs = {},
     pads = Array.from(getGamepads() || []).filter(Boolean);
   // Offscreen smoke tests supply synthetic pads, not real shared controllers.
@@ -2896,6 +2919,7 @@ function frame(now) {
     }
     if(paused)refreshSaveStatus();
     lobbyLanding?.sync();
+    pollBrowserLandingWarmup();
     liveEditor.tick();
     const preparingMotion = screen === 'play' && !!adventureMotionRequest;
     const wasBlocked = paused || preparingMotion || liveEditor.holding || !!document.querySelector('dialog[open]');
@@ -3082,7 +3106,7 @@ function frame(now) {
   performanceOverlay.tick(now,{game,screen,paused:paused||liveEditor.holding,renderer,canvas:renderer?.canvas,views:renderer?.splitViews?.length||1,memory:performance.memory,errors:diagnosticErrors,version:window.desktop?.version,isVisible:canSee});
   requestAnimationFrame(frame);
 }
-document.addEventListener('visibilitychange',()=>{last=performance.now();resetPlayClock();metrics.reset();setPageAudioActive(document.visibilityState!=='hidden');});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')pendingBrowserLandingGesture=null;last=performance.now();resetPlayClock();metrics.reset();setPageAudioActive(document.visibilityState!=='hidden');});
 window.addEventListener('pagehide',()=>setPageAudioActive(false));
 window.addEventListener('pageshow',()=>setPageAudioActive(true));
 requestAnimationFrame(frame);

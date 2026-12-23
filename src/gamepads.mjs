@@ -32,9 +32,16 @@ globalThis.desktop?.onNativeGamepads?.(pads => {
   }
 });
 
+export function readBrowserGamepads(navigator) {
+  // A denied Permissions Policy or disconnected browser input service must not
+  // terminate requestAnimationFrame and make the entire title unresponsive.
+  try { return navigator?.getGamepads?.() || []; }
+  catch { return []; }
+}
+
 export function getGamepads() {
   const navigator = globalThis.navigator;
-  const rawPads = navigator?.getGamepads?.();
+  const rawPads = readBrowserGamepads(navigator);
   const browserPads = isAppleMobile(navigator) && rawPads
     ? Array.from(rawPads, pad => pad ? normalizeAppleGamepad(pad, navigator) : pad)
     : rawPads;

@@ -1,6 +1,6 @@
 // Only an explicit join claims a device. Pointer motion and stick drift are ignored.
 export function landingPadActive(pad) {
-  return pad.buttons.some(button => button.pressed || button.value > .5);
+  return pad?.connected !== false && !!pad?.buttons?.some(button => button?.pressed || button?.value > .5);
 }
 
 export class LobbyLanding {

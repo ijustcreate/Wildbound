@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {planPlayerPanels, openPlayArea, centeredPopupBox,anchoredPopupBox} from '../src/player-panel-layout.mjs';
+import {planPlayerPanels, openPlayArea, centeredPopupBox,anchoredPopupBox,panelWidth} from '../src/player-panel-layout.mjs';
 
 test('totem popup stays next to its anchor and clamps inside resized viewports',()=>{
  for(const [width,height]of [[360,480],[1000,700],[1920,1080]]){
@@ -83,4 +83,14 @@ test('crowded layouts fit panels without overlap', () => {
       for (const b of layout) if (a !== b) assert.ok(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y);
     }
   }
+});
+
+test('regular player inventory uses the 472px reference width without shrinking shops or chest dialogs',()=>{
+ const one={id:0,ui:{panel:'gear'}},two={id:1,ui:{panel:'pack'}};
+ assert.equal(panelWidth(one),472);assert.equal(panelWidth(two),472);
+ assert.equal(panelWidth({ui:{panel:'pack',storage:0}}),520);
+ assert.equal(panelWidth({ui:{shop:'merchant'}}),560);
+ const layout=planPlayerPanels([one,two],[one,two],1440,720);
+ assert.equal(layout.get(one.id).width,472);assert.equal(layout.get(two.id).width,472);
+ assert.ok(layout.get(one.id).x+472<layout.get(two.id).x);
 });

@@ -1,0 +1,3 @@
+# Inventory reference proportions
+
+The side-by-side request specifies a narrower 472px native inventory shell (approximately 590px at 125% Windows display scaling), 26px outfit tabs, 28px action row, taller preview and gear wells, an inset equipment frame, and the 8x4 bag without the redundant visible heading. The accessible bag header remains; touch mode and shops keep their own layout. Native 1000x596, 1280x748, 960x600 and shallow 780x470 views were measured with actual rendered equipment, portrait and 32 item wells. The matched reference size verifies equipment and bag height ratios, native portrait aspect, action/tab heights, no overflow, live item/portrait pixels, and all eight toolbar actions. The actual user's save and physical controller were not used.
