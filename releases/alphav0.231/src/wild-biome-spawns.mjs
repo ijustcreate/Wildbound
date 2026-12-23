@@ -1,0 +1,641 @@
+import {wildNight,nightWildAggro,nightWildDamage} from './night-wildlife.mjs';
+import {DEN_GATE} from './spider-den.mjs';
+import {WEB_CLEAR_SECONDS} from './spider-web-art.mjs';
+import {tickWildRoam,stopWildRoam} from './wild-roaming.mjs';
+import {wakeReedSharks,reedSharkTargets} from './reed-shark-encounters.mjs';
+import {reedShark} from './reed-shark-data.mjs';
+import {creatures} from './definitions.mjs';
+import {actorRadius,clearShot} from './navigation.mjs';
+import {monsterFaction,rival} from './monster-factions.mjs';
+import {streamRegion} from './railway-stream.mjs';
+import {nearestTrainTrack} from './train-track.mjs';
+import {WILD_LANDS_EXIT,WILD_LANDS_GATES,WILD_LANDS_STOPS,wildHash,wildLandsGround,wildLandsSurfaceAt} from './wild-lands-world.mjs';
+import {WILD_LANDS_SITES} from './wild-lands-content.mjs';
+import {coastalSiteSurface} from './wild-coastal-sites.mjs';
+import {brinebellClearing} from './brinebell-layout.mjs';
+import {WILD_HOMESTEAD,WILDS_OVERLOOK,inOverlookGround} from './overlook-maze-layout.mjs';
+import {PIRATE_SHIP_BERTH} from './pirate-ship.mjs';
+import {wildLandsPathAt} from './wild-lands-geography.mjs';
+import {wildDesertQuicksandAt} from './wild-desert-quicksand.mjs';
+import {initializeImp} from './imps.mjs';
+import {initializeZombie} from './zombies.mjs';
+import {zombieRole,equipBellkeeper} from './zombie-roles.mjs';
+import {tideglassIntersects,tideglassSafePoint} from './tideglass-layout.mjs';
+import {stopCrabPincer} from './crab-pincer.mjs';
+import {wildHomesteadAt,wildHomesteadBackyardAt} from './wild-homestead-layout.mjs';
+import {inBayouGoblinHut} from './bayou-goblin-hut-layout.mjs';
+import {reedwatchSafePoint,reedwatchArenaAt,reedwatchSpawnAlternates} from './reedwatch-layout.mjs';
+import {MERLOCK_CAMP_AGGRO,MERLOCK_CAMP_WAKE,merlockCampGround,merlockCampOf,strollMerlockCamp,tickMerlockNightRest} from './wild-merlock-camps.mjs';
+import {effectiveMerlockCamps} from './live-edit-spawns.mjs';
+import {interruptShoreGoblin} from './shore-goblin-state.mjs';
+import {mossbellSafePoint} from './wild-slime-hollow-site.mjs';
+import {moonveilSafePoint} from './wild-runic-sanctuary-site.mjs';
+import {hogwartsEstateAt,wildLandsTop} from './wild-north-geography.mjs';
+import {initializeAnaconda} from './anaconda-body.mjs';
+import {GREYHAVEN_FOX_PLANS,initializeVixenPresto} from './forest-fox-habitat.mjs';
+import {FROSTMERE_FROZEN_LAKE,frostmereFrozenLakeDepthAt} from './frostmere-lake-layout.mjs';
+import {nativeWildTile,nativeWildIceCoverAt} from './wild-native-biomes.mjs';
+
+const biomeGroups={
+ forest:[['wolf','wolf'],['boar'],['vine','snake'],['spider'],['forest_fox','forest_fox']],
+ jungle:[['tiger'],['monkey','snake'],['carnivorous_flower'],['spider'],['tarantula']],
+ // The north desert supports ordinary scorpions, mostly solitary with occasional pairs.
+ desert:[['scorpion'],['scorpion'],['scorpion','scorpion']],
+ ice:[['frost_skeleton_mage','skeleton_unarmed'],['water_elemental'],['white_lion'],['wolf','wolf']],
+ graveyard:[['skeleton','skeleton_unarmed'],['zombie','zombie'],['ghost'],['skeleton_wizard','skeleton_unarmed']],
+ house:[['beetle'],['vine'],['imp'],['spider']],
+ beach:[['crab','crab'],['shore_goblin','shore_goblin'],['skeleton_deckhand'],['water_elemental']],
+ swamp:[['crocodile'],['spore','snake'],['zombie','water_elemental'],['tarantula']],
+ tideglass:[['water_elemental'],['shore_goblin','shore_goblin'],['arcane_eye'],['crab','crab']],
+ caverns:[['bat','bat'],['arcane_eye'],['cave_monster'],['crystal_golem','eye_tentacle']],
+ shadow:[['watcher'],['evil_hand','enchanted_book'],['ghost','ghost'],['forest_golem']],
+};
+const slimeHabitats={forest:'forest',jungle:'forest',ice:'ice',graveyard:'graveyard',beach:'beach',swamp:'graveyard',tideglass:'beach',caverns:'temple'};
+export const WILD_BIOME_GROUPS=Object.freeze(Object.fromEntries(Object.entries(biomeGroups).map(([biome,groups])=>[
+ biome,[...groups.map(group=>group[0]==='spider'?['spider','baby_spider','baby_spider','baby_spider','spider_egg']:group),...(slimeHabitats[biome]?[['slime']]:[]),...(biome==='swamp'?[['anaconda']]:[])],
+])));
+
+const CELL=512,WAKE_NEAR=490,WAKE_FAR=940,SLEEP_DISTANCE=1660;
+// Streaming makes a habitat available well before a resident notices an explorer.
+const NOTICE_RADIUS=128, PURSUIT_RADIUS=208, CHASE_RADIUS=365;
+const MAX_LIVE=24,MAX_LOCAL=12,REGROW_TIME=480;
+const BOARD_ENCOUNTER='homestead-board-encounter';
+const SWAMP_ANACONDA='swamp-anaconda';
+const ANACONDA_INTERVAL=20*60;
+const roomKey=d=>d.activeRoom||'surface';
+const enabled=d=>d?.wildLands&&(!d.activeRoom||d.activeRoom==='caverns'||d.activeRoom==='shadow');
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const activeExplorer=p=>p.hp>0&&!p.redwoodTier&&!p.brinebellBoat&&!p.room&&!p.trainRide&&!p.pirateRide&&!p.broomMount&&!p.wingHover&&
+ !p.disconnected&&!p.lobbyDisconnected&&!p.unavailable&&!p.spectator;
+const onFoot=p=>activeExplorer(p)&&!p.swimming;
+const shoreTarget=p=>activeExplorer(p)&&!p.vehicleId&&!(p.diveDepth>.12);
+const collisionNeighbors=[[42,0],[-42,0],[0,42],[0,-42]];
+const runtimes=new WeakMap();
+
+// Shore residents use the authored lake polygon, not arbitrary snow
+// coordinates. Outward samples leave room for trees, rail and footpaths;
+// the normal fixed-placement checks settle each persistent home.
+export const FROSTMERE_ELEMENTAL_PLANS=Object.freeze(
+ Array.from({length:4},(_,sector)=>{
+  const polygon=FROSTMERE_FROZEN_LAKE.outline,key='frostmere-bank-elemental:'+sector,positions=[];
+  for(const offset of [0,1,-1,2,-2,3,-3]){
+   const i=(sector*Math.floor(polygon.length/4)+4+offset+polygon.length)%polygon.length,[x,y]=polygon[i];
+   const dx=x-FROSTMERE_FROZEN_LAKE.x,dy=y-FROSTMERE_FROZEN_LAKE.y,len=Math.hypot(dx,dy);
+   for(const outward of [48,76,100]){
+    const point={x:Math.round(x+dx/len*outward),y:Math.round(y+dy/len*outward)};
+    const depth=frostmereFrozenLakeDepthAt(point.x,point.y);
+    if(depth<=-24&&depth>=-128)positions.push(point);
+   }
+  }
+  return {key,biome:'ice',members:[{kind:'water_elemental',key,positions,newArrival:true,iceBankOnly:true}]};
+ }));
+function frozenBank(t,x,y){
+ const tile=nativeWildTile(t,x,y);
+ if(tile!=='snow')return false;
+ const depth=frostmereFrozenLakeDepthAt(x,y);
+ if(depth<0&&depth>=-128)return true;
+ // Smaller procedural frozen ponds use the native solid-cover query, not
+ // the land mask. Probe neighbors only when a spawn candidate is due.
+ return [32,64,96].some(radius=>[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]].some(([dx,dy])=>
+  nativeWildIceCoverAt(t,x+dx*radius,y+dy*radius)));
+}
+
+// The forest sentries share ordinary defeat, hibernation and population limits.
+// Keep the doorway and return lane free of spawn points.
+const sentries={
+ key:'silkfall-sentries',biome:'forest',
+ members:[[-113,55],[132,46],[91,159]].map(([dx,dy],i)=>({
+  kind:'spider',key:'silkfall-sentry-'+i,newArrival:true,
+  positions:[0,28,-28].map(offset=>({x:DEN_GATE.x+dx,y:DEN_GATE.y+dy+offset})),
+ })),
+};
+
+export function wildBiomeSafe(t,x,y,spawnKey){
+ const d=t.design,point={x,y};
+ if(d.activeRoom)return distance(point,WILD_LANDS_EXIT)<285||
+  WILD_LANDS_SITES.some(s=>s.room===d.activeRoom&&distance(s,point)<145);
+ return (spawnKey!==BOARD_ENCOUNTER&&wildHomesteadBackyardAt(d,x,y))||
+  (d.wildStops||WILD_LANDS_STOPS).some(s=>Math.abs(x-s.x)<625&&Math.abs(y-(s.y-100))<420)||
+  WILD_LANDS_GATES.some(s=>distance(s,point)<285&&
+   !(s===DEN_GATE&&sentries.members.some(m=>m.key===spawnKey)))||
+  WILD_LANDS_SITES.some(s=>!s.room&&distance(s,point)<(s.id==='hearth'?450:170))||
+  brinebellClearing(x,y)||reedwatchSafePoint(x,y)||hogwartsEstateAt(x,y,300)||mossbellSafePoint(x,y)||moonveilSafePoint(x,y)||Boolean(coastalSiteSurface(x,y))||inOverlookGround(WILDS_OVERLOOK,x,y,100)||inBayouGoblinHut(x,y,235)||distance(PIRATE_SHIP_BERTH,point)<520||
+  wildLandsGround(d,x,y)==='mountain'||tideglassIntersects(x-1,y-1,x+1,y+1)&&tideglassSafePoint(x,y);
+}
+
+function groupPlan(d,cx,cy,key){
+ const seed=Number(d.seed)||Number(d.forestSeed)||0;
+ const biome=wildLandsGround(d,cx*CELL+CELL/2,cy*CELL+CELL/2),group=biomeGroups[biome];
+ if(!group)return null;
+ const roll=i=>wildHash(cx*79+i*241+seed,cy*137-seed+i*197);
+ const kinds=group[Math.floor(roll(1)*group.length)];
+ const positionsFor=index=>Array.from({length:7},(_,i)=>{
+   const offset=index*17+i+2;
+   return {x:Math.floor(cx*CELL+48+roll(offset)*416),y:Math.floor(cy*CELL+48+roll(offset+113)*416)};
+ });
+ if(kinds[0]==='spider'){
+  const brood=['spider','baby_spider','baby_spider','baby_spider','spider_egg'];
+  if(roll(209)<.5)brood.push('spider_egg');
+  const pack=brood.map((kind,i)=>{
+   const angle=roll(217)*Math.PI*2+(i-1)*Math.PI*2/5;
+   return {kind,key:key+':nest:'+i,offset:{x:i?Math.round(74*Math.cos(angle)):0,y:i?Math.round(74*Math.sin(angle)):0}};
+  });
+  return {key,biome,pack,nest:true,dens:positionsFor(0),members:[]};
+ }
+ const wolves=kinds[0]==='wolf'?Array.from({length:2+Math.floor(roll(209)*4)},(_,index)=>({
+  kind:'wolf',key:`${key}:${index}`,
+ })):null;
+ if(wolves){
+  const angle=roll(217)*Math.PI*2;
+  for(const [index,wolf] of wolves.entries()){
+   const bearing=angle+index*Math.PI*2/wolves.length;
+   wolf.offset={x:Math.round(67*Math.cos(bearing)),y:Math.round(67*Math.sin(bearing))};
+   wolf.packSize=wolves.length;wolf.alpha=index===4;
+  }
+ }
+ const members=wolves?[]:kinds.map((kind,index)=>{
+  const occasional = biome === 'swamp' && kind === 'water_elemental';
+  // A sleeping zombie keeps its role even if it wakes with a different actor ID.
+  if(kind==='zombie')return {kind,key:`${key}:${index}`,positions:positionsFor(index),newArrival:true,
+    zombieVariant:zombieRole(Math.floor(roll(231+index)*3),roll(237+index),biome==='graveyard'&&index===0)};
+  return {kind,key:`${key}:${index}`,positions:positionsFor(index),newArrival:!occasional||roll(181)<1/3,iceBankOnly:biome==='ice'&&kind==='water_elemental'};
+ });
+ const nightSpider=biome==='forest'&&kinds[0]!=='spider'&&roll(285)<.74?{kind:'spider',key:key+':night-spider',positions:positionsFor(15),newArrival:true,nocturnal:true}:null;
+ const slime=slimeHabitats[biome]&&{kind:'slime',key:`${key}:slime`,positions:positionsFor(11),newArrival:roll(195)<.47,
+  slimeBiome:slimeHabitats[biome],slimeVariant:Math.floor(roll(199)*3)};
+ return {key,biome,members,slime,nightSpider,pack:wolves,dens:wolves?positionsFor(0):null};
+}
+
+function fixedPlacement(g,t,plan,member,point,live,establishedHome=false){
+ const {x,y}=point,d=t.design,r=actorRadius(member);
+ if(x<32||y<wildLandsTop(d)+32||x>d.width-32||y>d.height-32||wildLandsGround(d,x,y)!==plan.biome||
+    wildLandsSurfaceAt(d,x,y)!=='grass'||wildBiomeSafe(t,x,y,member.key)||!d.activeRoom&&(wildLandsPathAt(x,y)||wildDesertQuicksandAt(x,y)))return false;
+ if(!d.activeRoom&&[t.route,...(t.otherRoutes||[])].some(route=>route&&nearestTrainTrack(route,x,y).distance<105))return false;
+ if(live.some(e=>distance(e,point)<54))return false;
+ if(!streamRegion(t,x,y,4))return null;
+ if(member.iceBankOnly&&!establishedHome){
+  // The four persistent homes replace incidental extra spawns on this lake.
+  // Smaller frozen pools can still spawn their own residents.
+  const signed=frostmereFrozenLakeDepthAt(x,y);
+  if(!member.key.startsWith('frostmere-bank-elemental:')&&signed>=-144)return false;
+  if(!frozenBank(t,x,y))return false;
+ }
+ if(g.blocked(x,y,r+6))return false;
+ return collisionNeighbors.some(([dx,dy])=>!g.blocked(x+dx,y+dy,r));
+}
+
+function spawn(g,plan,member,point,record,healthScale=1){
+ const {kind,key}=member,{x,y}=point,stats=creatures[kind]?.stats;
+ if(!stats)return null;
+ const enemy={
+  id:g.nextId++,kind,skin:kind,group:kind==='slime'?key:plan.key,x,y,homeX:x,homeY:y,
+  wildSpawnKey:key,wildSpawnBiome:plan.biome,wildSpawnRoom:roomKey(g.trainTest.design),
+  hp:Math.round(stats.hp*healthScale),maxHp:Math.round(stats.hp*healthScale),damage:stats.damage,speed:stats.speed,
+  state:'hunt',faceX:0,faceY:1,step:0,attack:0,cooldown:1.05,flash:0,dx:0,dy:0,timer:1,tacticTime:1.6,
+  orbit:1,temperament:'patient',
+ };
+ if(member.nocturnal)enemy.nocturnalForestSpider=true;
+ if(member.role){
+  enemy.name='Merlock';
+  enemy.merlockCamp=plan.key;enemy.merlockPost=member.index;
+  enemy.merlockCampCenter={x:plan.x,y:plan.y};
+  if(member.layout)enemy.wildSpawnLayout=member.layout;
+  enemy.shoreRole=member.role;enemy.shoreColor=member.role==='healer'?2:member.role==='spear'?1:0;
+  enemy.animationAction='idle';
+ }
+ if(kind==='imp')initializeImp(enemy);
+ if(kind==='zombie'){
+  enemy.zombieVariant=member.zombieVariant;
+  initializeZombie(enemy,enemy.id,member.zombieVariant?1:g.random());
+ }
+ if(kind==='slime'){enemy.slimeBiome=member.slimeBiome;enemy.slimeVariant=member.slimeVariant;}
+ g.configureCreature(enemy,false);
+ if(enemy.faction!=='enemy')return null;
+ if(kind==='water_elemental'&&plan.biome==='ice')enemy.name='Ice Elemental';
+ if(plan.nest){
+  if(kind==='spider_egg'&&!record?.hatched)Object.assign(enemy,{hatchSprite:'spider',hp:24,maxHp:24,speed:0,damage:0,hatchIn:record?.hatchIn??20,eggPhase:enemy.id*.71,state:'idle'});
+  else if(kind!=='spider')Object.assign(enemy,{kind:'baby_spider',sprite:'spider',hp:28,maxHp:28,speed:95,damage:5});
+ }
+ if(member.packSize){
+  enemy.wildWolfPackSize=member.packSize;
+  if(member.alpha){enemy.alpha=true;enemy.wildAlphaWolf=true;enemy.name='Alpha Wolf';}
+ }
+ if(healthScale!==1)enemy.hp=enemy.maxHp=Math.round(stats.hp*healthScale);
+ if(member.vixenPresto)initializeVixenPresto(enemy);
+ if(kind==='zombie')equipBellkeeper(enemy);
+ if(Number.isFinite(record?.hp))enemy.hp=Math.min(enemy.hp,Math.max(1,record.hp));
+ if(kind==='anaconda')initializeAnaconda(enemy,g);
+ g.enemies.push(enemy);
+ return enemy;
+}
+
+function wakeSwampAnaconda(g,t,anchors,live,active){
+ const d=t.design,saved=t.wildBiomeSpawns??={},record=saved[SWAMP_ANACONDA];
+ if(d.activeRoom||t.activeTwilightReality||g.enemies.some(e=>e.kind==='anaconda'&&e.hp>0)||live.length>=MAX_LIVE)return;
+ const last=Math.max(record?.spawnedAt??-Infinity,record?.defeatedAt??-Infinity);
+ if(!record?.home&&t.time-last<ANACONDA_INTERVAL)return;
+ const plan={key:SWAMP_ANACONDA,biome:'swamp'},member={kind:'anaconda',key:SWAMP_ANACONDA};
+ const positions=record?.home?[record.home]:anchors
+  .filter(p=>wildLandsGround(d,p.x,p.y)==='swamp')
+  .flatMap(anchor=>[540,700].flatMap(radius=>Array.from({length:12},(_,index)=>{
+   const angle=(index+wildHash(Math.round(anchor.x),Math.round(anchor.y)))*Math.PI/6;
+   return {x:Math.round(anchor.x+Math.cos(angle)*radius),y:Math.round(anchor.y+Math.sin(angle)*radius)};
+  })));
+ for(const point of positions){
+  if(!anchors.some(p=>distance(p,point)<WAKE_FAR)||g.players.some(p=>p.hp>0&&distance(p,point)<WAKE_NEAR)||
+     live.filter(e=>distance(e,point)<WAKE_FAR).length>=MAX_LOCAL)continue;
+  if(!fixedPlacement(g,t,plan,member,point,live))continue;
+  const enemy=spawn(g,plan,member,point,record);
+  if(!enemy)return;
+  saved[SWAMP_ANACONDA]={spawnedAt:record?.home?(record.spawnedAt??t.time):t.time};
+  active.add(SWAMP_ANACONDA);
+  live.push(enemy);
+  return;
+ }
+}
+
+function wakeMerlockCamps(g,t,anchors,live,active){
+ const d=t.design;
+ for(const camp of effectiveMerlockCamps(g)){
+  if(!anchors.some(p=>distance(p,camp)<MERLOCK_CAMP_WAKE))continue;
+  const nearby=live.filter(e=>distance(e,camp)<WAKE_FAR).length;
+  const pending=camp.members.filter(member=>{
+   const record=t.wildBiomeSpawns?.[member.key];
+   return !active.has(member.key)&&(record?.defeatedAt==null||t.time-record.defeatedAt>=REGROW_TIME);
+  });
+  if(!pending.length||pending.length+nearby>MAX_LOCAL||pending.length+live.length>MAX_LIVE)continue;
+  if(!merlockCampGround(d,camp)||!streamRegion(t,camp.x,camp.y,8))continue;
+  if([t.route,...(t.otherRoutes||[])].some(route=>route&&nearestTrainTrack(route,camp.x,camp.y).distance<200))continue;
+  const points=pending.map(member=>{
+   const record=t.wildBiomeSpawns?.[member.key];
+   return {member,record,point:record?.home&&record.layout===member.layout?record.home:member};
+  });
+  if(points.some(({point})=>{
+   return wildBiomeSafe(t,point.x,point.y)||g.blocked(point.x,point.y,13)||
+    anchors.some(p=>distance(p,point)<32)||live.some(e=>distance(e,point)<25);
+  }))continue;
+  for(const {member,record,point} of points){
+   const enemy=spawn(g,camp,member,point,record);
+   if(!enemy)continue;
+   if(record?.defeatedAt!=null)delete t.wildBiomeSpawns[member.key];
+   active.add(member.key);live.push(enemy);
+  }
+ }
+}
+
+export function spawnBoardCardActor(g,kind,point,group,index,zombieVariant){
+ const enemy=spawn(g,{key:group,biome:wildLandsGround(g.trainTest.design,point.x,point.y)},{kind,key:group+'-'+index,zombieVariant},point);
+ if(!enemy)return null;
+ delete enemy.wildSpawnKey;
+ if(kind==='shore_goblin'){enemy.shoreRole=['melee','spear','healer'][index%3];enemy.shoreColor=index%3;}
+ enemy.group=group;enemy.fromWildboundBoard=true;
+ return enemy;
+}
+
+export function spawnHomesteadBoardEncounter(g,rollerId){
+ const t=g.trainTest,d=t.design,board=t.homesteadBoard;
+ if(!board||board.encounter||g.enemies.some(e=>e.wildSpawnKey===BOARD_ENCOUNTER&&e.hp>0))return null;
+ const anchor=g.players.find(p=>p.id!==rollerId&&onFoot(p)&&distance(p,WILD_HOMESTEAD)<500);
+ if(!anchor)return null;
+ const kind=g.random()<.6?'wolf':'beetle',start=g.random()*Math.PI*2;
+ for(const radius of [500,600,700,800])for(let i=0;i<12;i++){
+  const angle=start+i*Math.PI/6,x=Math.round(WILD_HOMESTEAD.x+Math.cos(angle)*radius),y=Math.round(WILD_HOMESTEAD.y+Math.sin(angle)*radius);
+  if(distance(anchor,{x,y})>760||wildHomesteadAt(d,x,y,115)||g.players.some(p=>p.hp>0&&distance(p,{x,y})<210))continue;
+  const plan={key:BOARD_ENCOUNTER,biome:wildLandsGround(d,x,y)},member={kind,key:BOARD_ENCOUNTER};
+  if(!fixedPlacement(g,t,plan,member,{x,y},g.enemies.filter(e=>e.hp>0)))continue;
+  const enemy=spawn(g,plan,member,{x,y});
+  if(enemy){if(t.wildBiomeSpawns)delete t.wildBiomeSpawns[BOARD_ENCOUNTER];board.encounter={x,y,kind,biome:plan.biome};return enemy;}
+ }
+ return null;
+}
+
+export function retireLegacyBackyardSpawns(g){
+ const t=g.trainTest;
+ if(!t?.design.wildLands)return;
+ const surface={...t.design,activeRoom:null};
+ const obsolete=(key,x,y)=>typeof key==='string'&&key.startsWith('surface:')&&wildHomesteadBackyardAt(surface,x,y);
+ // The recorded birth anchor distinguishes these old population actors from
+ // a board encounter, a hand-placed actor, and a wilderness enemy in motion.
+ const layers=[t.design.activeRoom?null:g,t.expeditionRoomActors?.surface,
+  t.wildBiomeRoomActors?.surface,t.alleyActors,t.hollowSurfaceActors];
+ for(const layer of layers){
+  if(!layer?.enemies?.some(retired))continue;
+  layer.enemies=layer.enemies.filter(enemy=>!retired(enemy));
+ }
+ for(const [key,record] of Object.entries(t.wildBiomeSpawns||{})){
+  if(record?.home&&obsolete(key,record.home.x,record.home.y))delete record.home;
+ }
+ function retired(enemy){
+  return (enemy.faction==null||enemy.faction==='enemy')&&!enemy.allyOwner&&!enemy.ownerKey&&!enemy.controlledBy&&
+   obsolete(enemy.wildSpawnKey,enemy.homeX??enemy.x,enemy.homeY??enemy.y);
+ }
+}
+
+export function recordWildBiomeDefeat(g,enemy){
+ const t=g.trainTest;
+ if(!t||!enemy.wildSpawnKey)return;
+ const saved=t.wildBiomeSpawns??={};
+ const spawnedAt=enemy.wildSpawnKey===SWAMP_ANACONDA?saved[SWAMP_ANACONDA]?.spawnedAt:undefined;
+ saved[enemy.wildSpawnKey]={defeatedAt:t.time,...(spawnedAt==null?{}:{spawnedAt})};
+ if(enemy.wildSpawnKey===BOARD_ENCOUNTER&&t.homesteadBoard)delete t.homesteadBoard.encounter;
+}
+
+function hibernate(g,t,anchors){
+ const live=[];
+ let far=null;
+ for(const e of g.enemies){
+  if(!e.wildSpawnKey||e.hp<=0)continue;
+  if(e.wildSpawnRoom!==roomKey(t.design)||!anchors.some(p=>distance(p,e)<SLEEP_DISTANCE)||e.nocturnalForestSpider&&!wildNight(g)&&!anchors.some(p=>distance(p,e)<420)){
+   (far??=new Set()).add(e);
+   const progress=t.wildBiomeSpawns??={};
+   const spawnedAt=e.wildSpawnKey===SWAMP_ANACONDA?progress[SWAMP_ANACONDA]?.spawnedAt:undefined;
+   progress[e.wildSpawnKey]={home:{x:e.homeX,y:e.homeY},...(e.hp<e.maxHp?{hp:e.hp}:{}),
+    ...(spawnedAt==null?{}:{spawnedAt}),
+    ...(e.kind==='spider_egg'?{hatchIn:e.hatchIn}:e.kind==='baby_spider'?{hatched:true}:{}),
+    ...(e.wildWolfPackSize?{wolfPackSize:e.wildWolfPackSize}:{}),...(e.wildSpawnLayout?{layout:e.wildSpawnLayout}:{})};
+  }else live.push(e);
+ }
+ if(far)g.enemies=g.enemies.filter(e=>!far.has(e));
+ return live;
+}
+
+function placePack(g,t,plan,live,active,anchors,probe){
+ const saved=t.wildBiomeSpawns||{},present=live.filter(e=>e.group===plan.key);
+ const due=plan.pack.filter(w=>!active.has(w.key)&&!(saved[w.key]?.defeatedAt!=null&&t.time-saved[w.key].defeatedAt<REGROW_TIME));
+ if(!due.length||live.length+due.length>MAX_LIVE)return 0;
+ const savedMember=plan.pack.find(w=>saved[w.key]?.home||present.some(e=>e.wildSpawnKey===w.key));
+ const home=savedMember&&(present.find(e=>e.wildSpawnKey===savedMember.key)||saved[savedMember.key].home);
+ // Keep the den anchored across hibernation and reloads.
+ let dens=plan.dens;
+ if(home){
+  const anchored={x:(home.homeX??home.x)-savedMember.offset.x,y:(home.homeY??home.y)-savedMember.offset.y};
+  dens=plan.nest||present.length||saved[savedMember.key]?.wolfPackSize?[anchored]:[anchored,...plan.dens];
+ }
+ for(const den of dens){
+  const points=due.map(member=>({x:den.x+member.offset.x,y:den.y+member.offset.y}));
+  if(points.some(point=>!anchors.some(p=>distance(p,point)<WAKE_FAR)||g.players.some(p=>p.hp>0&&distance(p,point)<WAKE_NEAR)))continue;
+  if(points.some(point=>live.filter(e=>distance(e,point)<WAKE_FAR).length+points.length>MAX_LOCAL))continue;
+  if(!due.every((member,index)=>probe()&&fixedPlacement(g,t,plan,member,points[index],live)))continue;
+  if(!plan.nest)for(const e of present)e.wildWolfPackSize=plan.pack.length;
+  let placed=0;
+  for(const [index,member] of due.entries()){
+   const record=saved[member.key],enemy=spawn(g,plan,member,points[index],record);
+   if(plan.nest&&enemy)Object.assign(enemy,{nestX:den.x,nestY:den.y});
+   if(!enemy)continue;
+   if(record?.defeatedAt!=null)delete saved[member.key];
+   active.add(member.key);live.push(enemy);placed++;
+  }
+  return placed;
+ }
+ return 0;
+}
+
+// The web belongs to the streamed brood. Reconstruct it from any survivor
+// after a room change or reload. Sleeping broods unload immediately; defeated
+// broods leave their silk in place for an inward dissolve.
+export function syncWildWebs(g){
+ const nests=new Map();
+ for(const e of g.enemies){
+  if(e.hp>0&&e.nestX!=null){if(!nests.has(e.group))nests.set(e.group,[]);nests.get(e.group).push(e);}
+ }
+ if(!nests.size&&!g.webs?.some(w=>w.wildNest))return;
+ const room=roomKey(g.trainTest?.design||{}),now=g.trainTest?.time??g.time??0;
+ const prior=new Map((g.webs||[]).filter(w=>w.wildNest).map(w=>[w.group,w]));
+ const webs=(g.webs||[]).filter(w=>!w.wildNest);
+ for(const [group,members] of nests){
+  const e=members[0],old=prior.get(group),w=old?.room===room?old:{x:e.nestX,y:e.nestY,radius:145,group,wildNest:true,room};
+  w.members=[...new Set([...(w.members||[]),...members.map(e=>e.wildSpawnKey).filter(Boolean)])];
+  delete w.clearStartedAt;delete w.clearProgress;webs.push(w);prior.delete(group);
+ }
+ for(const w of prior.values()){
+  if(w.room!==room)continue;
+  // Missing actors can be asleep, not dead. Require actual defeat evidence.
+  const defeated=w.members?.length&&w.members.every(key=>g.trainTest?.wildBiomeSpawns?.[key]?.defeatedAt!=null||g.enemies.some(e=>e.wildSpawnKey===key&&e.hp<=0));
+  if(w.clearStartedAt==null&&!defeated)continue;
+  w.clearStartedAt??=now;w.clearProgress=Math.max(0,(now-w.clearStartedAt)/WEB_CLEAR_SECONDS);
+  if(w.clearProgress<1)webs.push(w);
+ }
+ g.webs=webs;
+}
+
+export function tickWildBiomeSpawns(g){
+ const t=g.trainTest,d=t?.design;
+ if(!enabled(d)||t.wildLandsOverview||d.activeRoom&&!t.expeditionRoomActors&&!t.wildBiomeRoomActors?.surface)return;
+ if(!runtimes.has(t))runtimes.set(t,new Map());
+ const scenes=runtimes.get(t),key=(t.activeTwilightReality?'twilight:':'')+roomKey(d);
+ if(!scenes.has(key))scenes.set(key,{next:t.time+.45,plans:new Map(),invalid:new Map()});
+ const runtime=scenes.get(key);
+ if(t.time<runtime.next)return;
+ runtime.next=t.time+.35;
+ const anchors=g.players.filter(onFoot);
+ const live=hibernate(g,t,g.players.filter(p=>p.hp>0&&!p.disconnected&&!p.lobbyDisconnected&&!p.spectator));
+ if(!anchors.length||live.length>=MAX_LIVE)return;
+ const boardEncounter=!d.activeRoom&&t.homesteadBoard?.encounter;
+ if(boardEncounter&&!live.some(e=>e.wildSpawnKey===BOARD_ENCOUNTER)&&anchors.some(p=>distance(p,boardEncounter)<WAKE_FAR)){
+  const {kind,biome}=boardEncounter,plan={key:BOARD_ENCOUNTER,biome},member={kind,key:BOARD_ENCOUNTER};
+  const record=t.wildBiomeSpawns?.[BOARD_ENCOUNTER];
+  if(fixedPlacement(g,t,plan,member,boardEncounter,live)){
+   const foe=spawn(g,plan,member,boardEncounter,record);
+   if(foe)live.push(foe);
+  }
+ }
+ const active=new Set(live.map(e=>e.wildSpawnKey)),area=new Map(),room=roomKey(d);
+ wakeSwampAnaconda(g,t,anchors,live,active);
+ wakeReedSharks(g,t,anchors,live,active,spawn,MAX_LIVE);
+ if(!d.activeRoom)wakeMerlockCamps(g,t,anchors,live,active);
+ if(live.length>=MAX_LIVE)return;
+ for(const p of anchors){
+  const cx=Math.floor(p.x/CELL),cy=Math.floor(p.y/CELL);
+  for(let y=cy-2;y<=cy+2;y++)for(let x=cx-2;x<=cx+2;x++){
+   const key=`${room}:${x}:${y}`,gap=Math.hypot((x+.5)*CELL-p.x,(y+.5)*CELL-p.y);
+   if(gap<WAKE_FAR+CELL/2&&gap<(area.get(key)?.gap??Infinity))area.set(key,{x,y,key,gap});
+  }
+ }
+ let placed=0,tries=0;
+ const plans=!d.activeRoom&&anchors.some(p=>distance(p,DEN_GATE)<WAKE_FAR)?[sentries]:[];
+ if(!d.activeRoom&&!t.activeTwilightReality)plans.push(...FROSTMERE_ELEMENTAL_PLANS.filter(plan=>plan.members.some(member=>member.positions.some(at=>anchors.some(p=>distance(p,at)<WAKE_FAR)))));
+ if(!d.activeRoom)plans.push(...GREYHAVEN_FOX_PLANS.filter(plan=>plan.members.some(member=>anchors.some(p=>distance(p,member.positions[0])<WAKE_FAR))));
+ for(const cell of [...area.values()].sort((a,b)=>a.gap-b.gap)){
+  if(!runtime.plans.has(cell.key))runtime.plans.set(cell.key,groupPlan(d,cell.x,cell.y,cell.key));
+  const plan=runtime.plans.get(cell.key);
+  if(plan)plans.push(plan);
+ }
+ const placeMember=(plan,member)=>{
+  const record=t.wildBiomeSpawns?.[member.key];
+  if(active.has(member.key)||record?.defeatedAt!=null&&t.time-record.defeatedAt<REGROW_TIME)return false;
+  if(!member.newArrival&&!record?.home)return false;
+  const invalid=runtime.invalid.get(member.key)||new Set();
+  runtime.invalid.set(member.key,invalid);
+  const sourcePositions=record?.home?[record.home]:member.positions;
+  const positions=d.activeRoom?sourcePositions:sourcePositions.flatMap(reedwatchSpawnAlternates);
+  for(const [index,point] of positions.entries()){
+   if(!record?.home&&invalid.has(index)||!anchors.some(p=>distance(p,point)<WAKE_FAR)||
+      g.players.some(p=>p.hp>0&&distance(p,point)<(plan===sentries?84:WAKE_NEAR)))continue;
+   if(live.filter(e=>distance(e,point)<WAKE_FAR).length>=MAX_LOCAL)continue;
+   if(++tries>18)return true;
+   const clear=fixedPlacement(g,t,plan,member,point,live,Boolean(record?.home));
+   if(clear===null)continue;
+   if(!clear){
+    if(!record?.home&&!live.some(e=>distance(e,point)<54))invalid.add(index);
+    continue;
+   }
+   const enemy=spawn(g,plan,member,point,record);
+   if(enemy){
+    if(record?.defeatedAt!=null)delete t.wildBiomeSpawns[member.key];
+    active.add(member.key);live.push(enemy);
+    return ++placed>=3||live.length>=MAX_LIVE;
+   }
+  }
+  return false;
+ };
+ // A modest extra roaming spider from selected non-nest forest cells; existing local and global caps still own population.
+ if(wildNight(g))for(const plan of plans){
+  if(live.filter(e=>e.nocturnalForestSpider).length>=4)break;
+  if(plan.nightSpider&&placeMember(plan,plan.nightSpider))return;
+ }
+ for(const plan of plans){
+  if(plan.pack){
+   placed+=placePack(g,t,plan,live,active,anchors,()=>++tries<=18);
+   if(placed>=3||tries>=18||live.length>=MAX_LIVE)return;
+  }
+  for(const member of plan.members)if(placeMember(plan,member))return;
+ }
+ for(const plan of plans)if(plan.slime&&placeMember(plan,plan.slime))return;
+}
+
+export function wildBiomeTargets(g,enemy,targets){
+ if(reedShark(enemy.kind))return reedSharkTargets(g,enemy,targets.filter(onFoot));
+ if(enemy.reedwatchFighter)return targets.filter(p=>onFoot(p)&&reedwatchArenaAt(p.x,p.y,16));
+ const tier=enemy.redwoodTier||0;
+ if(tier||targets.some(p=>p.redwoodTier>0))targets=targets.filter(p=>(p.redwoodTier||0)===tier);
+ if(!enemy.wildSpawnKey&&!enemy.wildMountain)return targets;
+ const t=g.trainTest,camp=merlockCampOf(enemy);
+ const shore=enemy.kind==='shore_goblin',eligible=shore?shoreTarget:onFoot,mult=nightWildAggro(g,enemy);
+ const retaliation=enemy.wildRetaliation;
+ if(retaliation){
+  const attacker=targets.find(p=>p.id===retaliation.owner&&eligible(p)&&distance(p,enemy)<CHASE_RADIUS*mult);
+  if(attacker&&retaliation.until>g.time&&(enemy.wildMountain||!wildBiomeSafe(t,attacker.x,attacker.y,enemy.wildSpawnKey)))return [attacker];
+  delete enemy.wildRetaliation;
+ }
+ const x=camp?.x??enemy.homeX,y=camp?.y??enemy.homeY,territory=camp?MERLOCK_CAMP_AGGRO:CHASE_RADIUS*mult;
+ const previous=enemy.wildAwareOf;
+ const visible=targets.filter(p=>{
+  const pursuing=shore&&previous?.includes(p.id);
+  if(!eligible(p)||Math.hypot(p.x-x,p.y-y)>=(pursuing?CHASE_RADIUS:territory))return false;
+  const radius=(previous?.includes(p.id)?PURSUIT_RADIUS:NOTICE_RADIUS)*mult;
+  return (p.x-enemy.x)**2+(p.y-enemy.y)**2<radius*radius&&(enemy.wildMountain||!wildBiomeSafe(t,p.x,p.y,enemy.wildSpawnKey));
+ });
+ // A pet or follower crossing the path should not screen an eligible player.
+ const players=visible.length>1&&monsterFaction(enemy)?visible.filter(p=>g.players.includes(p)):null;
+ const preferred=players?.length?players:visible;
+ if(preferred.length)enemy.wildAwareOf=preferred.map(p=>p.id);
+ else if(previous)delete enemy.wildAwareOf;
+ return preferred;
+}
+
+// Store only transient duels here. Never put an enemy in a player target list
+// or serialize references between actors in a streamed region.
+const duels=new WeakMap();
+function nearbyRival(g,e,previous){
+ const side=monsterFaction(e);
+ if(!side||e.stun>0||e.frozen>0||e.sleeping>0||e.merlockSleeping||e.state==='snared'||e.shoreAction||
+    e.returningToWildSpawn||e.tactics||e.speciesCombat||e.attack>0)return;
+ if(!g.players.some(p=>p.hp>0&&!p.room&&!p.disconnected&&!p.lobbyDisconnected&&!p.unavailable&&!p.spectator&&
+    (p.redwoodTier||0)===(e.redwoodTier||0)&&distance(p,e)<530))return;
+ let best,limit=68;
+ for(const other of g.enemies){
+  if(Math.abs(other.x-e.x)>92||Math.abs(other.y-e.y)>92||!rival(e,other,side))continue;
+  const d=distance(e,other);
+  if(d>=(other===previous?92:limit)||!clearShot(g,e,other))continue;
+  if(other===previous)return other;
+  best=other;limit=d;
+ }
+ return best;
+}
+
+export function tickWildSkirmish(g,e,dt,targets,damageEnemy){
+ let duel=duels.get(e);
+ const opponent=!targets.length&&nearbyRival(g,e,duel?.target);
+ if(duel&&duel.target!==opponent){
+  duels.delete(e);duel=null;
+  delete e.animationAction;delete e.poseTime;e.moving=false;
+  if(e.state==='idle')e.state='hunt';
+ }
+ if(!opponent)return false;
+ if(!duel){
+  stopWildRoam(e);
+  duel={target:opponent,cooldown:0,windup:0};
+  duels.set(e,duel);
+ }
+ e.flash=Math.max(0,(e.flash||0)-dt);
+ e.rooted=Math.max(0,(e.rooted||0)-dt);
+ e.shoreRecovery=Math.max(0,(e.shoreRecovery||0)-dt);
+ e.moving=false;e.state='idle';
+ const d=distance(e,opponent)||1;
+ e.faceX=(opponent.x-e.x)/d;e.faceY=(opponent.y-e.y)/d;
+ const stats=creatures[e.kind]?.stats,spear=e.shoreRole==='spear';
+ const reach=spear?68:Math.min(52,stats?.attackRange||40);
+ const duration=stats?.windup||.42;
+ duel.cooldown=Math.max(0,duel.cooldown-dt);
+ if(duel.cooldown>0){
+  e.animationAction='idle';delete e.poseTime;
+ }else if(d>reach){
+  duel.windup=0;delete e.poseTime;
+  const step=e.rooted?0:Math.min(d-reach+1,e.speed*dt);
+  e.moving=step>0&&g.moveActor(e,e.faceX*step,e.faceY*step)>0;
+  e.animationAction=e.moving?'walk':'idle';
+ }else{
+  duel.windup+=dt;
+  e.animationAction=spear?'spear':'attack';
+  e.poseTime=Math.min(1,duel.windup/duration);
+  if(duel.windup>=duration){
+   duel.windup=0;duel.cooldown=stats?.recovery||.95;
+   damageEnemy(opponent,e.damage*nightWildDamage(g,e),'physical',{g,secondary:true});
+   g.onSound?.('swing',e);
+  }
+ }
+ return true;
+}
+
+export function tickWildBiomeLeash(g,e,dt,targets){
+ if(!e.wildSpawnKey||e.hp<=0||e.stun>0||e.frozen>0||e.sleeping>0||e.state==='snared')return false;
+ const x=e.homeX-e.x,y=e.homeY-e.y,distance=Math.hypot(x,y);
+ const camp=merlockCampOf(e);
+ if(camp&&tickMerlockNightRest(g,e,dt,targets))return true;
+ const inRange=camp?Math.hypot(e.x-camp.x,e.y-camp.y)<(e.wildAwareOf?.length?CHASE_RADIUS:MERLOCK_CAMP_AGGRO):distance<CHASE_RADIUS*nightWildAggro(g,e);
+ if(targets.length)stopWildRoam(e);
+ if(targets.length&&(inRange||e.wildRetaliation)&&!e.returningToWildSpawn)return false;
+ if(camp&&!targets.length&&distance<21&&!e.attack&&!e.shoreAction){
+  delete e.returningToWildSpawn;
+  if(creatures[e.kind]?.behaviors.roam===false){e.moving=false;e.animationAction='idle';}
+  else strollMerlockCamp(g,e,dt);
+  return true;
+ }
+ if(e.kind==='crab'&&e.wildlifeBehaviorPhase)stopCrabPincer(e);
+ if(!camp&&!targets.length&&!e.returningToWildSpawn&&!e.attack&&!e.shoreAction&&
+    (distance<21||e.state==='idle'&&distance<150)&&!e.speciesCombat&&!e.tactics){
+  tickWildRoam(g,e,dt,creatures[e.kind],wildBiomeSafe);return true;
+ }
+ stopWildRoam(e);
+ if(!e.returningToWildSpawn){
+  e.returningToWildSpawn=true;e.attack=0;
+  if(camp&&e.shoreAction)interruptShoreGoblin(e);
+  delete e.speciesCombat;delete e.tactics;delete e.groupTurn;delete e.enemyCombatRead;
+  delete e.animationAction;delete e.poseTime;delete e.playerFrame;delete e.animationProgress;
+  e.state='idle';
+ }
+ e.moving=false;
+ if(distance<21){delete e.returningToWildSpawn;return !targets.length;}
+ if(e.speed<=0)return true;
+ const step=Math.min(e.speed*.68*dt,distance),dx=x/distance,dy=y/distance;
+ e.faceX=dx;e.faceY=dy;
+ if(e.kind==='shore_goblin'){e.animationAction='walk';delete e.poseTime;}
+ const moved=g.moveActor(e,dx*step,dy*step);
+
+ if(!moved){
+  const side=e.id%2?1:-1;
+  if(!g.moveActor(e,(dx-dy*side*.85)*step,(dy+dx*side*.85)*step))
+   g.moveActor(e,(dx+dy*side*.85)*step,(dy-dx*side*.85)*step);
+ }
+ return true;
+}

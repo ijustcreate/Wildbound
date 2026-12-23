@@ -1,0 +1,732 @@
+.wildbound-chess {
+  box-sizing: border-box;
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  font: 600 13px/1.35 system-ui, sans-serif;
+}
+.wildbound-chess [hidden] { display: none !important; }
+.wb-chess-header, .wb-chess-actions, .wb-chess-picker { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.wb-chess-header { justify-content: space-between; }
+.wb-chess-header h2 { margin: 0; font: 700 24px/1.26 Georgia, serif; }
+.wildbound-chess button { font: inherit; cursor: pointer; }
+.wildbound-chess button:disabled { opacity: .52; cursor: default; }
+.wb-chess-actions, .wb-chess-picker { justify-content: center; }
+.wb-chess-help { margin: 5px 0 1px; text-align: center; }
+
+.wb-chess-popup {
+  --chess-cream: #efdfb1;
+  --chess-rule: #a7865367;
+  position: fixed;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  width: min(690px, calc(100vw - 24px));
+  max-width: none;
+  padding: 4px;
+  border: 0;
+  color: var(--chess-cream);
+  background: transparent;
+  box-shadow: none;
+  text-shadow: 0 1px #101a18;
+  scrollbar-width: thin;
+  scrollbar-color: #ab8854 #233831;
+}
+.wb-chess-popup.wb-chess-anchored { transform: none; }
+.wb-chess-popup::backdrop { background: transparent; backdrop-filter: none; }
+.wb-chess-invite {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 2;
+  padding: 16px;
+}
+.wb-chess-dock[inert], .wb-chess-board[inert], .wb-teacher[inert] { opacity: .56; }
+.wb-chess-invite-card {
+  width: min(100%, 360px);
+  box-sizing: border-box;
+  padding: 19px 16px 14px;
+  border: 2px solid #a68a5b;
+  border-radius: 5px;
+  background: #233a32;
+  box-shadow: 0 7px 19px #0d1514b3;
+  text-align: center;
+}
+.wb-chess-invite-card h3 {
+  margin: 0;
+  color: #f3e0b4;
+  font: 700 19px/1.35 Georgia, serif;
+}
+.wb-chess-invite-card button { min-width: 74px; }
+.wb-chess-popup button:focus-visible {
+  outline: 2px solid #f3c878;
+  outline-offset: 2px;
+}
+.wb-chess-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: min(64dvh, 475px);
+  object-fit: contain;
+  image-rendering: pixelated;
+  touch-action: none;
+  outline: none;
+  filter: drop-shadow(0 6px 5px #0a141694);
+  cursor: pointer;
+}
+.wb-chess-rival { display: flex; align-items: center; gap: 6px; }
+.wb-chess-portrait {
+  flex-shrink: 0;
+  width: 24px;
+  height: 21px;
+  border: 1px solid var(--chess-rule);
+  border-radius: 3px;
+  background: linear-gradient(#364642, #263835);
+  image-rendering: pixelated;
+}
+.wb-chess-rival-details { display: grid; line-height: 1.2; }
+.wb-chess-rival-details strong { font: 700 13px/1.13 Georgia, serif; }
+.wb-chess-rival-details small { margin-top: 2px; color: #c3d4c5; font-size: 10px; }
+.wb-chess-captures { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 6px; margin: 0; font-size: 10px; color: #e6d4a9; }
+.wb-chess-captures span:first-child { grid-area: 1 / 1; }
+.wb-chess-captures span:nth-child(3) { grid-area: 1 / 2; }
+.wb-chess-captures canvas {
+  width: min(100%, 116px);
+  aspect-ratio: 116 / 22;
+  margin: 1px 0 0;
+  border: 1px solid #536252;
+  border-radius: 2px;
+  background: #101f1fc4;
+  image-rendering: pixelated;
+}
+.wb-chess-actions { padding: 5px 0 1px; }
+.wb-chess-rotation { display: flex; gap: 3px; align-items: center; padding-left: 6px; }
+.wb-chess-popup .wb-chess-rotation button { min-width: 28px; padding: 0 4px; font-size: 17px; line-height: 1; }
+.wb-chess-angle { min-width: 34px; color: #d8c69c; text-align: center; font: 11px ui-monospace, monospace; }
+.wb-chess-popup .wb-chess-help { color: #c6d7c8; font-size: 11px; }
+.wb-chess-picker { padding: 6px; }
+.wb-chess-popup .wb-chess-picker {
+  margin-top: 6px;
+  border: 1px solid var(--chess-rule);
+  border-radius: 3px;
+  background: #20332f;
+}
+.wb-chess-rivals { display: grid; justify-items: center; }
+.wb-chess-rivals h3 { margin: 2px 0; font: 700 14px/1.2 Georgia, serif; }
+.wb-chess-rival-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+.wb-chess-rival-choices button { display: flex; align-items: center; gap: 6px; min-width: 0; text-align: left; }
+.wb-chess-start-actions { display:flex; justify-content:center; gap:6px; }
+.wb-chess-popup .wb-chess-two-player { min-width:52px; }
+
+.pocket-arcade {
+  width: min(980px, calc(100vw - 26px));
+  padding: 15px 19px 12px;
+  color: #f4dfbb;
+  background: #2b2435;
+  border: 1px solid #ad8866;
+  border-radius: 9px;
+  box-shadow: 0 12px 50px #0a0c12c9, inset 0 0 0 3px #231f2c;
+}
+.pocket-arcade::backdrop { background: #111623c7; }
+.pocket-arcade .wb-chess-header { padding-bottom: 8px; border-bottom: 1px solid #665462; }
+.pocket-arcade .wb-chess-help { color: #c7adbc; font-size: 12px; }
+.pocket-arcade .wb-chess-picker { background: #201f2d; border-radius: 4px; }
+.pocket-arcade button {
+  min-height: 34px;
+  padding: 4px 12px;
+  color: inherit;
+  background: #493b50;
+  border: 1px solid #816981;
+  border-radius: 4px;
+}
+.pocket-arcade button:hover, .pocket-arcade button:focus-visible { background: #675269; }
+.pocket-arcade button:focus-visible { outline: 2px solid #f5cb80; outline-offset: 2px; }
+.pocket-arcade-canvas {
+  display: block;
+  width: 100%;
+  max-height: 73vh;
+  object-fit: contain;
+  background: #121a24;
+  image-rendering: pixelated;
+}
+
+@media (max-width: 840px), (max-height: 500px) {
+  .wb-chess-popup { width: min(540px, calc(100vw - 24px)); }
+  .wb-chess-canvas { max-height: min(56dvh, 365px); }
+  .wb-chess-rival-details small { font-size: 9px; }
+  .wb-chess-status { font-size: 11px; }
+  .wb-chess-popup .wb-chess-help { font-size: 10px; }
+  .wb-chess-rotation { padding-left: 2px; }
+  .wb-chess-rival-choices button { justify-content: center; flex-wrap: wrap; padding: 4px; gap: 3px; }
+}
+@media (max-width: 470px) { .pocket-arcade { padding: 8px 11px; } }
+
+/* Use the same carved frame and jade controls as the field kit. */
+/* Fit the same 392 x 270 playing surface in either mode. Only the painted
+   spectator apron extends past the layout box. Canvas bounds still map clicks. */
+.wb-chess-popup {
+  --dock-space: 228px;
+  --span: min(calc(100vw - 32px), max(130px, calc((100dvh - var(--dock-space)) * 392 / 270)));
+  --footer-width:650px;
+  width: min(calc(100vw - 24px), max(var(--footer-width), calc(var(--span) + 8px)));
+}
+.wb-chess-popup:has(.wb-chess-settings:not([hidden]), .wb-chess-picker:not([hidden])) {
+  --dock-space: 320px;
+}
+.wb-chess-popup.wb-chess-stage:not(.wb-endless-open) {
+  width: min(calc(100vw - 24px),max(var(--footer-width),calc(var(--span) * 536 / 392 + 8px)));
+}
+.wb-chess-stage .wb-chess-board {
+  overflow: clip;
+  /* Crop the oversized spectator canvas first, then cast the shadow from
+     the finished board. Its blur can extend beneath the neighboring UI. */
+  container-type: inline-size;
+  filter: drop-shadow(0 6px 5px #0a141694);
+  padding-block: clamp(0px, calc((100dvh - var(--dock-space) - var(--span) * 270 / 392) / 2), 70px) 0;
+}
+.wb-chess-popup.wb-chess-stage.wb-chess-fits { overflow:visible; }
+.wb-chess-stage .wb-chess-board .wb-chess-canvas { filter:none; }
+.wb-chess-surface {
+  position:relative;
+  margin-inline:auto;
+  width:min(100%,var(--span));
+  aspect-ratio:392/270;
+}
+/* Fade inside the surface on every axis, independently of the spectator apron. */
+.wb-chess-stage .wb-chess-surface::before {
+  content:"";
+  position:absolute;
+  pointer-events:none;
+  inset:0;
+  width:min(120%,100cqw);
+  left:50%;
+  transform:translateX(-50%);
+  background:radial-gradient(ellipse closest-side, #100e0cd6 0%, #100e0ca6 54%, #100e0c47 78%, #100e0c00 97%);
+}
+.wb-chess-popup .wb-chess-surface .wb-chess-canvas {
+  position:absolute;
+  left:50%; top:50%; transform:translate(-50%,-50%);
+  max-height:none; max-width:none;
+}
+.wb-chess-stage .wb-chess-surface .wb-chess-canvas { width:calc(100% * 536 / 392); }
+@media (max-height:650px) {
+  .wb-chess-popup:not(.wb-endless-open) { --dock-space:216px; }
+  .wb-chess-popup:has(.wb-chess-settings:not([hidden]),.wb-chess-picker:not([hidden])) { --dock-space:304px; }
+  .wb-chess-stage .wb-unit-card { height:50px; }
+  .wb-chess-stage .wb-unit-face { width:50px; height:50px; }
+  .wb-chess-stage .wb-unit-map { width:42px; height:42px; }
+}
+.wb-chess-popup .wb-chess-dock {
+  box-sizing: border-box;
+  width: min(100%, 642px);
+  margin: 3px auto 0;
+  border: 11px solid #704b31;
+  border-image: url('../assets/ui-parchment/panel.png') 28 fill stretch;
+  padding: 2px 9px 1px;
+  color: #372c22;
+  text-shadow: none;
+}
+.wb-chess-popup .wb-chess-header {
+  position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden;
+}
+.wb-chess-side {
+  display: flex; align-items: center; gap: 14px;
+  min-height: 38px; padding-bottom: 5px; border-bottom: 2px solid #98794c75;
+}
+.wb-chess-side > * { min-width: 0; overflow-wrap: anywhere; }
+.wb-chess-rival { flex: 0 1 132px; }
+.wb-chess-portrait { width: 35px; height: 31px; border: 2px solid #775332; }
+.wb-chess-rival-details strong { font-size: 16px; }
+.wb-chess-rival-details small { color: #574330; font-size: 11px; }
+.wb-chess-turn { flex: 1; padding-left: 13px; border-left: 2px solid #98794c75; }
+.wb-chess-status { margin: 0; font: bold 16px/1.1 Georgia,serif; color: #205439; }
+.wb-chess-status[data-state=check] { color: #982c1b; }
+.wb-chess-dyed-turn::before {
+  content:''; display:inline-block; vertical-align:baseline;
+  width:.62em; height:.62em; margin-right:.3em; border:1px solid #3e3026;
+  background:var(--turn-color); box-shadow:inset 1px 1px #fff6;
+}
+.wb-chess-focus, .wb-chess-moves { color: #58472d; font: 600 11px/1.4 monospace; }
+.wb-chess-moves { max-width: 32%; margin: 0; }
+.wb-chess-captures { color: #493725; flex: 0 1 215px; }
+.wb-chess-settings .wb-chess-moves { display: block; flex-basis: 100%; max-width: none; text-align: center; }
+.wb-chess-popup button {
+  background: transparent; min-height: 29px; border: 6px solid #305b43;
+  border-image: url('../assets/ui-parchment/button.png') 20 fill stretch;
+  padding: 0 8px; color: #11281c; font: 700 12px/1.2 system-ui;
+}
+.wb-chess-popup button:disabled { border-image-source: url('../assets/ui-parchment/button-disabled.png'); }
+.wb-chess-popup button:is([aria-expanded=true],[aria-pressed=true],:hover:not(:disabled)) {
+  border-image-source: url('../assets/ui-parchment/button-selected.png');
+}
+.wb-chess-popup button:focus-visible, .wb-chess-pad button:focus, .wb-chess-popup button.wb-chess-selected-control {
+  outline: 3px solid #fff4b0;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 7px #51341f, inset 0 0 0 2px #fff3ab;
+  filter: brightness(1.22);
+  position: relative;
+  z-index: 1;
+}
+.wb-chess-popup .wb-chess-navigation {
+  display:flex; flex-wrap:wrap; justify-content:center; align-items:center;
+  gap:3px 8px; margin:5px 0 6px; padding:4px 6px;
+  color:#fff1c3; background:#233e34; border:1px solid #6b5738;
+  font-size:11px; line-height:1.45;
+}
+.wb-chess-popup .wb-chess-navigation .wb-chess-help {
+  margin:0; color:#e3ecd8; font-size:10px; font-weight:500;
+}
+.wb-chess-popup .wb-chess-dock .wb-chess-actions { padding-bottom:5px; }
+.wb-chess-navigation strong { color:#ffda79; text-transform:uppercase; letter-spacing:.05em; }
+.wb-chess-shortcut { display:inline-flex; gap:5px; align-items:center; flex-wrap:wrap; justify-content:center; }
+.wb-chess-navigation kbd {
+  min-width:20px; padding:1px 4px; color:#251f16; background:#fff0be;
+  border:1px solid #fff9de; border-bottom:3px solid #b48f50; border-radius:3px;
+  font:bold 11px/1.2 system-ui,sans-serif; text-align:center;
+}
+.wb-chess-popup .wb-chess-close {
+  flex: none; width: 27px; min-height: 27px; border: 0;
+  background: url('../assets/ui-parchment/close.png') center / contain no-repeat;
+  font-size: 0; image-rendering: pixelated;
+}
+.wb-chess-popup .wb-chess-actions { gap: 6px; }
+.wb-chess-rotation { padding: 0 6px; }
+.wb-chess-angle { color: #553b22; font-weight: bold; }
+.wb-chess-popup .wb-chess-options::after {
+  content: ''; display: inline-block; border: 5px solid transparent;
+  border-top-color: currentColor; margin: 0 0 -3px 7px;
+}
+.wb-chess-options[aria-expanded=true]::after { transform: rotate(180deg) translateY(5px); }
+.wb-chess-settings, .wb-chess-team, .wb-chess-outfits {
+  display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap;
+}
+.wb-chess-settings { flex: 1 0 100%; border-top: 1px solid #98794c85; padding-top: 6px; }
+.wb-chess-outfits { flex-basis: 100%; gap: 14px; }
+.wb-chess-team { font-size: 12px; }
+.wb-chess-team button { min-width: 84px; }
+.wb-chess-actions button[aria-pressed]::before, .wb-chess-team button:last-child::before {
+  content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 5px;
+  background: var(--dye,#24352c); border: 1px solid #312316; vertical-align: -1px;
+}
+.wb-chess-actions button[aria-pressed=true]::before { background: #ffda66; box-shadow: inset 0 0 0 2px #15402e; }
+.wb-chess-popup .wb-chess-help { font-size: 11px; color: #56432d; margin: 4px 0 0; }
+.wb-chess-popup .wb-chess-picker { background: #b5976040; border-color: #916e47; }
+@media (max-width: 840px), (max-height: 500px) {
+  .wb-chess-popup .wb-chess-actions { gap: 4px; }
+  .wb-chess-popup .wb-chess-actions > button { padding-inline: 4px; font-size: 11px; }
+  .wb-chess-popup .wb-chess-rotation { padding: 0; }
+}
+@media (max-width: 650px) {
+  .wb-chess-popup:not(.wb-endless-open) { --dock-space: 224px; }
+  .wb-chess-popup:has(.wb-chess-settings:not([hidden]),.wb-chess-picker:not([hidden])) { --dock-space: 325px; }
+  .wb-chess-side { gap: 7px; flex-wrap: wrap; }
+  .wb-chess-turn { padding-left: 6px; }
+  .wb-chess-popup button { padding-inline: 4px; font-size: 11px; }
+  .wb-chess-side .wb-chess-close { font-size: 0; }
+  .wb-chess-outfits { gap: 5px; }
+  .wb-chess-captures { order: 1; flex-basis: 100%; justify-items: center; }
+  .wb-chess-moves { display: none; }
+}
+@media (max-height: 650px) {
+  .wb-chess-popup .wb-chess-canvas { max-height: max(150px, calc(100dvh - 171px)); }
+}
+
+/* The result stays in the dock so the whole final position remains visible. */
+.wb-chess-side:has(.wb-chess-result:not([hidden])) > :not(.wb-chess-result,.wb-chess-close) { display: none; }
+.wb-chess-result {
+  --felt: #164f3b;
+  flex: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  align-items: center;
+  column-gap: 13px;
+  padding: 0 14px;
+  box-sizing: border-box;
+  min-height: 38px;
+  color: #fff2cc;
+  background: linear-gradient(90deg,#0c121642,transparent 48%,#0c121642),var(--felt);
+  border: 2px solid #563420;
+  box-shadow: inset 0 0 0 1px #dbad5d;
+}
+.wb-chess-result[data-result=loss] { --felt: #7a3037; }
+.wb-chess-result[data-result=draw] { --felt: #3c4663; }
+.wb-chess-result strong { font: bold 21px/1.2 Georgia,serif; color: #ffdf88; }
+.wb-chess-result strong::before { content: "◆"; font-size: 12px; margin-right: 8px; vertical-align: 2px; }
+.wb-chess-result span { font-size: 12px; text-align: center; }
+.wb-chess-result b { font: bold 19px/1 Georgia,serif; white-space: nowrap; }
+@media (max-width: 560px) {
+  .wb-chess-result { grid-template-columns: 1fr auto; padding: 4px 10px; }
+  .wb-chess-result span { grid-row: 2; grid-column: 1 / -1; text-align: left; }
+}
+
+.wb-chess-popup.wb-endless-open {
+  width: min(calc(100vw - 24px),max(var(--footer-width),calc(var(--span) + 8px)));
+  overflow: visible;
+}
+.wb-endless-open > .wb-teacher { display:none; }
+/* Keep the inactive footer measurable when the window changes size in
+   Endless. It is inert, invisible and takes up no space in the layout. */
+.wb-endless-open > .wb-chess-footer {
+  position:absolute; inset:0 4px auto; visibility:hidden; pointer-events:none;
+}
+.wb-chess-popup .wb-endless .wb-chess-actions button[aria-label^=Rotate] {
+  font-size:17px; min-width:28px; line-height:1; padding:0 4px;
+}
+.wb-endless {
+  /* Give the rim the same footprint as the finite canvas. The sky above
+     the rim is transparent and does not need its own row of layout. */
+  padding-top:calc(var(--span) * (270 / 392 - 392 / 600));
+}
+.wb-endless-table {
+  position: relative;
+  margin: auto;
+  width: min(100%, var(--span));
+  aspect-ratio: 600 / 392;
+}
+.wb-endless .wb-endless-table .wb-chess-canvas {
+  position: absolute; bottom: 0; left: 0;
+  width: 100%; max-height: none; height: auto;
+  border: none; filter: drop-shadow(0 9px 6px #100e0b99); cursor: grab;
+}
+.wb-endless .wb-chess-canvas:active { cursor: grabbing; }
+.wb-endless .wb-chess-dock { margin-top: 10px; text-align: center; }
+.wb-endless-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 5px; color: #225339; }
+.wb-endless-info strong { font: bold 16px Georgia,serif; }
+.wb-endless [role=status] { display: block; margin: 4px 0; }
+.wb-endless [data-warning=true] { color: #922211; }
+
+/* Reserve a constant strip so an empty square never shifts the board under the pointer. */
+.wb-unit-slot { display:none; }
+.wb-chess-stage .wb-chess-footer .wb-unit-slot, .wb-endless .wb-unit-slot {
+  display:grid; grid-template-columns:minmax(0,1fr); place-items:center; height:68px; position:relative; width:100%;
+}
+.wb-endless .wb-unit-slot { margin:-6px auto -5px; }
+.wb-unit-card {
+  display:flex; align-items:center; gap:9px; box-sizing:border-box;
+  width:min(460px,calc(100% - 10px)); height:58px; padding:3px 7px 3px 0;
+  color:#fff0c3; background:linear-gradient(180deg,#22433d,#132b2b);
+  border:2px solid #e3b56e; border-radius:28px 7px 7px 28px;
+  box-shadow:0 0 0 2px #483123,0 4px 0 #34241e,inset 0 0 0 2px #101f21;
+  text-shadow:0 1px #101e20; text-align:left;
+}
+.wb-unit-card canvas { image-rendering:pixelated; flex:none; }
+.wb-unit-face {
+  width:62px; height:62px; margin-left:-3px; border-radius:50%;
+  background:radial-gradient(circle at 50% 62%,var(--unit-light),var(--unit-dark) 66%);
+  border:3px solid #efc781; box-shadow:0 0 0 2px #4c3320,inset 0 0 0 2px #172328;
+}
+.wb-unit-bio { flex:1; min-width:0; }
+.wb-unit-line strong { white-space:nowrap; }
+.wb-unit-line { display:flex; align-items:baseline; gap:9px; }
+.wb-unit-line strong { font:bold 18px Georgia,serif; color:#ffda89; }
+.wb-unit-line span { line-height:1.1; font-weight:700; color:var(--unit-light); font-size:12px; }
+.wb-unit-quote { font:italic 14px/1.2 Georgia,serif; margin-top:2px; }
+.wb-unit-map { width:46px; height:46px; background:#102323; border:1px solid #957a50; border-radius:4px; }
+.wb-unit-skill { display:grid; justify-items:center; gap:1px; min-width:48px; font-size:11px; color:#ffe59b; }
+.wb-unit-skill canvas { width:33px; height:27px; filter:drop-shadow(0 2px #583414); }
+.wb-unit-skill.spent { color:#e3e5df; }
+.wb-unit-skill.spent canvas { filter:grayscale(1) brightness(.65); }
+@media(max-width:510px),(max-height:650px){
+  .wb-unit-card { gap:5px; height:52px; }
+  .wb-unit-line strong { font-size:15px; }
+  .wb-unit-line span, .wb-unit-skill { font-size:10px; }
+  .wb-unit-quote { font-size:12px; }
+  .wb-unit-face { width:50px; height:50px; }
+  .wb-unit-map { width:40px; height:40px; }
+  .wb-unit-skill { min-width:40px; }
+  .wb-chess-stage .wb-chess-footer .wb-unit-slot,.wb-endless .wb-unit-slot { height:58px; }
+}
+
+/* Roomier desktop play: reclaim the oversized empty strip below the
+   table and keep the parchment dock and inspected-unit strip in view.
+   Short windows and phones retain their independent compact layouts. */
+@media (min-width: 1024px) and (min-height: 760px) {
+  .wb-chess-popup:not(.wb-endless-open) {
+    --dock-space: 199px;
+    max-height: calc(100dvh - 8px);
+  }
+  .wb-chess-popup:not(.wb-endless-open):has(.wb-chess-settings:not([hidden]),.wb-chess-picker:not([hidden])) { --dock-space: 294px; }
+  .wb-chess-popup .wb-chess-dock { padding-block: 0; }
+  .wb-chess-popup .wb-chess-help { margin-top: 1px; }
+  .wb-chess-popup.wb-endless-open { max-height: calc(100dvh - 8px); }
+}
+
+/* Phones: fit the carved rim edge to edge, not the transparent canvas.
+   The portrait envelope stays fixed so rotation doesn't move the dock. */
+@media (max-width: 650px) and (orientation: portrait) {
+  .wb-chess-popup:not(.wb-endless-open) .wb-chess-board { padding-block: 0; overflow: clip; }
+  .wb-chess-popup:not(.wb-endless-open) .wb-chess-surface .wb-chess-canvas { width: calc(100% * var(--portrait-board-scale, 1)); }
+  .wb-chess-popup.wb-chess-stage:not(.wb-endless-open) .wb-chess-surface .wb-chess-canvas { width: calc(100% * 536 / 392 * var(--portrait-board-scale, 1)); }
+  .wb-chess-popup:not(.wb-endless-open) .wb-chess-dock { width: calc(100% - 16px); }
+  .wb-endless-table { transform:scale(var(--portrait-board-scale,1)); }
+  .wb-endless-open > .wb-chess-footer { inset-inline:2px; }
+  .wb-endless-open > .wb-chess-footer .wb-chess-dock { width:calc(100% - 16px); }
+}
+
+.wb-chess-stage[data-chess-board="meadow"] .wb-chess-board { filter:none; }
+
+/* The meadow apron can extend beyond the board, just like spectators.
+   Only the playable area determines the size of a square. */
+.wb-chess-footer { grid-area:2 / 1 / 3 / -1; min-width:0; position:relative; }
+@media (min-width:816px) {
+  .wb-chess-popup { --footer-width:1128px; }
+  .wb-chess-footer {
+    display:flex; align-items:center; justify-content:center;
+    gap:12px; width:min(100%,1120px); margin-inline:auto;
+  }
+  .wb-chess-footer .wb-chess-dock { flex:0 0 min(642px,calc(100% - 280px)); margin-inline:0; }
+  .wb-chess-footer .wb-unit-slot { min-width:0; }
+}
+@media (min-width:816px) and (max-width:1059px) {
+  .wb-chess-footer .wb-unit-card { height:auto; min-height:78px; gap:4px; }
+  .wb-chess-footer .wb-unit-line { display:block; }
+  .wb-chess-footer .wb-unit-line strong { display:block; font-size:14px; }
+  .wb-chess-footer .wb-unit-line span { font-size:10px; }
+  .wb-chess-footer .wb-unit-quote { font-size:11px; }
+  .wb-chess-footer .wb-unit-face { width:44px; height:44px; }
+  .wb-chess-footer .wb-unit-map { width:38px; height:38px; }
+  .wb-chess-footer .wb-unit-skill { min-width:36px; }
+}
+@media (min-width:520px) and (max-width:650px), (min-width:816px) and (max-width:960px) {
+  .wb-chess-popup .wb-chess-side { flex-wrap:nowrap; gap:7px; }
+  .wb-chess-side .wb-chess-turn { padding-left:6px; }
+  .wb-chess-side .wb-chess-status { font-size:12px; line-height:1.05; }
+  .wb-chess-side .wb-chess-focus { font-size:10px; line-height:1.2; }
+  .wb-chess-side .wb-chess-captures { order:0; flex:0 1 168px; }
+  .wb-chess-popup .wb-chess-navigation { column-gap:5px; font-size:10px; }
+  .wb-chess-popup .wb-chess-actions { gap:4px; }
+  .wb-chess-popup .wb-chess-actions > button { padding-inline:3px; font-size:11px; }
+  .wb-chess-popup .wb-chess-rotation { padding:0; }
+}
+@media (max-height:650px), (max-width:650px) {
+  .wb-chess-popup .wb-chess-navigation { margin:3px 0 2px; padding:2px; }
+  .wb-chess-popup .wb-chess-dock .wb-chess-actions { padding-block:4px 2px; }
+  .wb-chess-popup .wb-chess-side { padding-bottom:2px; }
+}
+
+/* Reserve the side column only during solo lessons. The board sets its
+   height so different-length replies never displace the controls. */
+.wb-chess-popup.wb-chess-stage { --board-width:calc(var(--span) * 536 / 392); }
+.wb-chess-popup[open]:not(.wb-endless-open):has(> .wb-teacher:not([hidden])) {
+  --note-gap:clamp(18px,2vw,32px);
+  --note-width:clamp(184px,calc(100vw - 32px - var(--span) - var(--note-gap)),clamp(210px,21vw,288px));
+  display:grid;
+  grid-template-columns:minmax(0,1fr) var(--note-width);
+  column-gap:var(--note-gap);
+  width:min(calc(100vw - 24px),max(var(--footer-width),calc(var(--board-width,var(--span)) + var(--note-width) + var(--note-gap) + 8px)));
+}
+.wb-chess-board { grid-area:1 / 1; min-width:0; }
+.wb-teacher {
+  grid-area:1 / 2;
+  position:relative;
+  container-type:size;
+  display:flex;
+  align-items:center;
+  color:#f6ead0;
+  font:400 14px/1.45 system-ui,sans-serif;
+}
+.wb-teacher-card {
+  box-sizing:border-box;
+  width:100%;
+  max-height:100%;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  padding:16px;
+  border:1px solid #c69e62;
+  border-radius:6px;
+  background:#183431;
+  box-shadow:0 0 0 2px #35271e,0 4px 8px #101b1840;
+}
+.wb-teacher-heading { display:flex; flex-direction:column-reverse; gap:4px; }
+.wb-teacher-heading span { font-weight:700; font-size:12px; color:#ffdb94; }
+.wb-teacher-heading strong { font:bold 17px/1.2 Georgia,serif; color:#fff0c3; text-wrap:balance; }
+.wb-teacher p { margin:9px 0 0; text-wrap:pretty; }
+.wb-teacher b { font:bold 14px monospace; color:#8cf6e2; white-space:pre; }
+.wb-teacher-rival { color:#d3e9e1; }
+.wb-teacher p:not([hidden]) + .wb-teacher-rival { padding-top:9px; border-top:1px solid #e2c38a50; }
+.wb-teacher-rival strong { margin-right:4px; color:#ffdb94; font:bold 15px Georgia,serif; }
+.wb-teacher-options { display:grid; gap:7px; margin-bottom:12px; }
+.wb-chess-popup .wb-teacher .wb-teacher-options button {
+  text-align:left; text-shadow:none; border:1px solid #8caa95; border-radius:4px;
+  background:#254840; color:#fff0c3; padding:5px 8px;
+}
+.wb-chess-popup .wb-teacher .wb-teacher-options button:hover { background:#31564b; }
+.wb-teacher-options button[aria-pressed]::after { float:right; content:'Off'; color:#c4d3cb; }
+.wb-teacher-options button[aria-pressed=true]::after { content:'On'; color:#8cf6e2; }
+.wb-teacher-options button:last-child::after { float:right; content:'›'; }
+.wb-chess-settings:has(> [aria-controls=wb-chess-teacher]:not([hidden])) .wb-chess-outfits { flex-basis:auto; }
+@container (height < 380px) or (width < 245px) {
+  .wb-teacher-card { padding:10px; font-size:12px; line-height:1.35; }
+  .wb-teacher-heading strong { font-size:15px; }
+  .wb-teacher p { margin-top:6px; }
+  .wb-teacher p:not([hidden]) + .wb-teacher-rival { padding-top:6px; }
+  .wb-teacher-rival strong { font-size:13px; }
+}
+@container (height < 285px) {
+  .wb-teacher-options:not([hidden]) { margin-bottom:0; }
+  .wb-teacher-options:not([hidden]) + .wb-teacher-notes { display:none; }
+}
+@container (height < 127px) {
+  .wb-teacher-card { padding:6px 9px; line-height:1.24; }
+  .wb-teacher-heading:has(strong[hidden]) { display:none; }
+  .wb-teacher p { margin-top:0; }
+  .wb-teacher p:not([hidden]) + .wb-teacher-rival { margin-top:4px; padding-top:4px; }
+}
+@container (height < 115px) and (width < 240px) {
+  .wb-teacher-card { padding:4px 7px; line-height:1.15; }
+  .wb-teacher p:not([hidden]) + .wb-teacher-rival { margin-top:3px; padding-top:3px; }
+}
+
+/* Phone views use one scale for play, lessons and the menus. Keep a small
+   scrolling area for long menus instead of resizing the squares. */
+@media (max-width:650px) and (orientation:portrait), (min-width:560px) and (max-height:500px) and (orientation:landscape) {
+  #wildbound-chess[open] {
+    --space-x:max(4px,env(safe-area-inset-left),env(safe-area-inset-right));
+    --space-y:max(8px,env(safe-area-inset-top),env(safe-area-inset-bottom));
+    --room-x:calc(100dvw - 2 * var(--space-x));
+    --room-y:calc(100dvh - 2 * var(--space-y));
+    display:grid;
+    width:var(--room-x);
+    height:var(--room-y);
+    max-height:none; max-width:none;
+    padding:0;
+    gap:0;
+  }
+  #wildbound-chess .wb-endless { display:contents; }
+  /* Phone scale comes entirely from the viewport. The inactive dock can
+     leave layout altogether, including its scrollable overflow. */
+  #wildbound-chess.wb-endless-open > .wb-chess-footer { display:none; }
+  #wildbound-chess .wb-chess-board { align-self:center; padding:0; }
+  #wildbound-chess .wb-chess-footer {
+    display:flex; flex-direction:column; min-height:0; gap:4px;
+    align-items:center; justify-content:center;
+  }
+  #wildbound-chess .wb-chess-dock {
+    flex:0 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain;
+    margin:0; scrollbar-width:thin;
+  }
+  #wildbound-chess .wb-unit-slot { flex:none; }
+  #wildbound-chess .wb-chess-footer:has(.wb-chess-settings:not([hidden]),.wb-chess-picker:not([hidden])) .wb-unit-slot { display:none; }
+  #wildbound-chess .wb-teacher { width:calc(100% - 16px); justify-self:center; }
+  #wildbound-chess .wb-chess-board, #wildbound-chess .wb-endless-table { min-width:0; }
+  #wildbound-chess .wb-chess-settings { padding-bottom:4px; }
+  /* The picker already owns input. Give its cards the full phone dock. */
+  #wildbound-chess .wb-chess-dock:has(.wb-chess-rivals:not([hidden])) > :is(.wb-chess-side,.wb-chess-navigation,.wb-chess-actions) { display:none; }
+  #wildbound-chess .wb-chess-rivals { grid-template-columns:minmax(0,1fr); margin:0; padding:4px 0; gap:6px; }
+  #wildbound-chess .wb-chess-rivals h3 { text-align:center; }
+  #wildbound-chess .wb-chess-rival-choices { gap:3px; }
+  #wildbound-chess .wb-chess-rival-choices button {
+    flex-flow:column nowrap; justify-content:center; text-align:center;
+    gap:3px; padding:4px 0; min-width:0;
+  }
+  #wildbound-chess .wb-chess-rival-choices :is(strong,small) {
+    display:block; font-size:11px; line-height:1.2; overflow-wrap:anywhere;
+  }
+  #wildbound-chess .wb-chess-rival-choices small { font-size:10px; }
+  #wildbound-chess .wb-chess-start-actions { width:100%; gap:4px; }
+  #wildbound-chess .wb-chess-start-actions button { min-height:36px; padding-inline:4px; }
+  #wildbound-chess .wb-chess-pass-play { flex:1; }
+  #wildbound-chess .wb-chess-start-actions button:last-child { min-width:28%; }
+  #wildbound-chess .wb-chess-outfits { width:100%; gap:3px; }
+  #wildbound-chess .wb-chess-team {
+    display:grid; grid-template-columns:40px minmax(0,1.2fr) minmax(0,1fr);
+    width:min(100%,286px); gap:3px; align-items:center;
+  }
+  #wildbound-chess .wb-chess-team button { min-width:0; padding-inline:2px; }
+  @media (pointer:coarse) {
+    #wildbound-chess:not(.wb-chess-pad) .wb-chess-navigation { display:none; }
+    #wildbound-chess .wb-chess-confirm .wb-chess-actions { margin-top:8px; gap:12px; }
+    #wildbound-chess .wb-chess-confirm button { min-width:100px; min-height:44px; font-size:14px; }
+    #wildbound-chess:not(.wb-chess-pad) .wb-chess-dock:has(.wb-chess-settings:not([hidden])) .wb-chess-side,
+    #wildbound-chess:not(.wb-chess-pad) .wb-chess-actions:has(.wb-chess-settings:not([hidden])) > :not(.wb-chess-settings,.wb-chess-options,.wb-chess-wizard) { display:none; }
+    #wildbound-chess .wb-chess-actions:has(.wb-chess-settings:not([hidden])) { padding-top:0; gap:3px; }
+    #wildbound-chess .wb-chess-settings { gap:3px; padding-block:3px 0; }
+    #wildbound-chess .wb-chess-outfits { gap:3px; }
+    #wildbound-chess .wb-chess-settings button { padding-inline:3px; font-size:11px; }
+    #wildbound-chess .wb-chess-actions:has(.wb-chess-settings[hidden]) button { min-height:33px; }
+  }
+}
+@media (max-width:650px) and (orientation:portrait) {
+  #wildbound-chess[open] {
+    --tools:250px;
+    --span:min(var(--room-x),max(140px,calc((var(--room-y) - var(--tools) - 76px) * 392 / 350)));
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr) calc(var(--span) * 350 / 392) minmax(var(--tools),1fr);
+  }
+  @media (pointer:coarse) {
+    #wildbound-chess[open]:not(.wb-chess-pad) { --tools:clamp(208px,34dvh,224px); }
+  }
+  #wildbound-chess .wb-chess-surface { aspect-ratio:392 / 350; }
+  /* Include the scaled Endless table in the dialog bounds. */
+  #wildbound-chess[open].wb-endless-open { width:100dvw; }
+  #wildbound-chess .wb-endless .wb-chess-footer { width:var(--room-x); justify-self:center; }
+  #wildbound-chess .wb-endless-table { transform:none; width:min(100%,calc(var(--span) * var(--portrait-board-scale))); }
+  #wildbound-chess .wb-teacher { grid-area:1 / 1; }
+  #wildbound-chess .wb-chess-board, #wildbound-chess .wb-endless-table { grid-area:2 / 1; }
+  #wildbound-chess .wb-chess-footer { grid-area:3 / 1; }
+}
+@media (min-width:560px) and (max-height:500px) and (orientation:landscape) {
+  #wildbound-chess .wb-chess-rivals { padding:0; gap:3px; }
+  #wildbound-chess .wb-chess-rivals h3 { font-size:12px; }
+  #wildbound-chess .wb-chess-rival-choices { grid-template-columns:minmax(0,1fr); }
+  #wildbound-chess .wb-chess-rival-choices button {
+    flex-direction:row; justify-content:flex-start; padding:0 4px; gap:6px;
+  }
+  #wildbound-chess .wb-chess-rival-choices .wb-chess-portrait { width:24px; height:21px; }
+  #wildbound-chess .wb-chess-rival-choices .wb-chess-rival-details {
+    display:flex; justify-content:space-between; flex:1; align-items:center;
+  }
+  #wildbound-chess .wb-chess-rival-choices .wb-chess-rival-details strong { font-size:12px; }
+  #wildbound-chess .wb-chess-rival-choices .wb-chess-rival-details small { display:block; margin:0; }
+  #wildbound-chess[open] {
+    --rail:clamp(238px,34vw,320px);
+    --span:min(calc(var(--room-x) - var(--rail) - 16px),calc(var(--room-y) * 392 / 270));
+    grid-template-columns:minmax(0,1fr) var(--rail);
+    column-gap:16px;
+    grid-template-rows:minmax(0,1fr) auto;
+  }
+  #wildbound-chess .wb-chess-board, #wildbound-chess .wb-endless-table { grid-area:1 / 1 / -1; }
+  @media (pointer:coarse) {
+    #wildbound-chess[open]:not(.wb-endless-open) { --rail:clamp(238px,31vw,276px); column-gap:8px; }
+    #wildbound-chess .wb-chess-board { align-self:stretch; min-height:0; overflow:clip; }
+    #wildbound-chess .wb-chess-surface { width:100%; height:100%; aspect-ratio:auto; }
+  }
+  #wildbound-chess .wb-teacher { grid-area:1 / 2; margin-block:5px; }
+  #wildbound-chess .wb-chess-footer { grid-area:2 / 2; max-height:calc(var(--room-y) - 104px); }
+  #wildbound-chess:has(> .wb-teacher[hidden]) > .wb-chess-footer { max-height:var(--room-y); }
+  #wildbound-chess .wb-chess-dock { width:100%; padding-inline:2px; }
+  #wildbound-chess .wb-chess-side { flex-wrap:wrap; gap:4px; }
+  #wildbound-chess .wb-chess-rival { flex-basis:108px; }
+  #wildbound-chess .wb-chess-rival:has(.wb-chess-portrait[hidden]) { flex-basis:auto; }
+  #wildbound-chess .wb-chess-rival-details small { font-size:10px; }
+  #wildbound-chess .wb-chess-turn { padding-left:5px; }
+  #wildbound-chess .wb-chess-status { font-size:12px; }
+  #wildbound-chess .wb-chess-focus { font-size:10px; }
+  #wildbound-chess .wb-chess-moves { display:none; }
+  #wildbound-chess .wb-chess-captures { order:1; flex-basis:100%; }
+  #wildbound-chess .wb-chess-actions { gap:4px; }
+  #wildbound-chess .wb-chess-actions > button { padding-inline:4px; font-size:11px; }
+  #wildbound-chess .wb-chess-rotation { padding:0; }
+  #wildbound-chess .wb-unit-card { height:54px; min-height:0; gap:4px; }
+  #wildbound-chess .wb-unit-quote { font-size:11px; line-height:1.1; }
+  #wildbound-chess .wb-unit-line { display:flex; flex-wrap:wrap; gap:0 4px; }
+  #wildbound-chess .wb-unit-line strong { font-size:13px; }
+  #wildbound-chess .wb-unit-line span { font-size:10px; }
+  #wildbound-chess .wb-unit-face { width:40px; height:40px; }
+  #wildbound-chess .wb-unit-map { width:32px; height:32px; }
+  #wildbound-chess .wb-unit-skill { min-width:32px; }
+  @media (max-width:750px) {
+    #wildbound-chess .wb-chess-rival { flex-basis:84px; }
+    #wildbound-chess .wb-chess-rival-details strong { font-size:14px; }
+    #wildbound-chess .wb-chess-rival-details small { display:none; }
+    #wildbound-chess .wb-chess-team { gap:3px; }
+    #wildbound-chess .wb-chess-team button { min-width:70px; }
+  }
+}
