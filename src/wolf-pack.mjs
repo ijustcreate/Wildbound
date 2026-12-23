@@ -1,3 +1,4 @@
+import {damageDebug,traceCone} from './damage-range-debug.mjs';
 import {enemyPursuitGoal} from './enemy-systems.mjs';
 import {approachDelta} from './crowd-grid.mjs';
 import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
@@ -25,7 +26,7 @@ export function tickWolf(g,e,alive,dt) {
   if(e.state==='windup'){
     if(e.wolfAim){e.faceX=e.wolfAim.x;e.faceY=e.wolfAim.y;}
     e.timer-=dt;
-    if(e.timer<=0){if(d<57&&((target.x-e.x)*e.faceX+(target.y-e.y)*e.faceY)/d>.35&&clearShot(g,e,target))g.hurt(target,e.damage,e);e.attack=.34;e.state='recover';e.timer=.75;e.cooldown=1.8;g.onSound(creatureCue('wolf','attack'),e);}
+    if(e.timer<=0){if(damageDebug.enemy)traceCone(g,'enemy',e.x,e.y,57,e.faceX,e.faceY,.35,'Wolf bite',e);if(d<57&&((target.x-e.x)*e.faceX+(target.y-e.y)*e.faceY)/d>.35&&clearShot(g,e,target))g.hurt(target,e.damage,e);e.attack=.34;e.state='recover';e.timer=.75;e.cooldown=1.8;g.onSound(creatureCue('wolf','attack'),e);}
     return;
   }
   if(e.state==='recover'){e.timer-=dt;if(e.timer<=0)e.state='hunt';return;}

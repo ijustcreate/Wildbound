@@ -46,7 +46,7 @@ test('existing Wild Lands Bayou shrines enter the native Caverns and return to t
   for (const y of [4784, 4816]) {
     assert.equal(nativeWildTile(train, 8752, y), 'cave_floor');
     assert.equal(trainWorldBlocked(game, 8752, y, 8), false, 'The north passage opens across both terrain regions');
-    assert.equal(trainWorldBlocked(game, 8656, y, 8), true, 'The rock beside the passage stays solid');
+    assert.equal(trainWorldBlocked(game, 8656, y - 144, 8), true, 'The rock north of the new east connector stays solid');
   }
   const grotto = WILD_LANDS_SITES.find(site => site.id === 'grotto');
   assert.equal(nativeWildTile(train, grotto.x, grotto.y), 'cave_floor');

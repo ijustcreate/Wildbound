@@ -1,3 +1,4 @@
+import {damageDebug,traceLane,traceSector} from './damage-range-debug.mjs';
 import {clearShot,navigateEnemy} from './navigation.mjs';
 import {reedwatchArenaAt} from './reedwatch-layout.mjs';
 
@@ -108,6 +109,7 @@ function strike(g,e,party,dt){
  const progress=Math.min(1,(m.age-m.tell)/m.active),lunge=m.style==='lunge';
  const from=lunge?advanceLunge(g,e,m,progress):0;
  const to=(e.x-m.x)*m.fx+(e.y-m.y)*m.fy;
+ if(damageDebug.enemy){if(lunge)traceLane(g,'enemy',m.x,m.y,m.aim,Math.max(0,from-4),Math.min(m.reach,to+7),m.width,'Duel lunge • actual travelled slice',e);else traceSector(g,'enemy',m.x,m.y,m.reach,m.fx,m.fy,m.halfAngle*360/Math.PI,'Duel attack • center test',e);}
  for(const p of party){
   if(m.hits.includes(p.id)||(p.jumpHeight||0)>18)continue;
   const dx=p.x-m.x,dy=p.y-m.y,forward=dx*m.fx+dy*m.fy;

@@ -80,14 +80,15 @@ test('cars accelerate progressively, coast and brake according to vehicle class'
   Object.assign(v,{kind,iceCream:kind==='iceCream',speed:0,heading:0});
   let distance=0,steps=0;
   const gas=()=>vehicleMotion(g,p,{vehicleGas:1},.01);
-  while(carMph(v)<88&&steps<1800){
+  while(carMph(v)<88&&steps<2500){
    distance-=gas().dy;
    steps++;
   }
-  assert.ok(steps>lastRun&&steps<1800,kind);lastRun=steps;
-  if(kind==='time-machine')assert.ok(distance>560&&distance<600);
-  const speed=v.speed;gas();
-  assert.ok(v.speed-speed<speed/steps*.8,'acceleration tapers');
+  assert.ok(steps>lastRun&&steps<2500,kind);lastRun=steps;
+  if(kind==='time-machine')assert.ok(distance>1190&&distance<1250);
+  const speed=v.speed;gas();const highIncrement=v.speed-speed;
+  v.speed=150;gas();const midIncrement=v.speed-150;v.speed=speed;
+  assert.ok(highIncrement<midIncrement,'acceleration tapers above 60 mph');
   for(let i=0;i<900;i++)gas();
   assert.equal(carMph(v),112);
   v.speed=150;
@@ -98,8 +99,8 @@ test('cars accelerate progressively, coast and brake according to vehicle class'
   while(v.speed>0&&stop<500){vehicleMotion(g,p,{vehicleBrake:1},.01);stop++;}
   assert.ok(stop>lastStop&&stop<500);lastStop=stop;
   assert.equal(v.speed,0);
-  for(let i=0;i<1000;i++)vehicleMotion(g,p,{vehicleBrake:1},.01);
-  assert.equal(v.speed,-65);
+  for(let i=0;i<1400;i++)vehicleMotion(g,p,{vehicleBrake:1},.01);
+  assert.equal(v.speed,-84.5);
  }
 });
 

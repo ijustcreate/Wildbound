@@ -1,12 +1,15 @@
+import {damageDebug,traceCircle,traceCone} from './damage-range-debug.mjs';
 import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
 import {clearShot,navigateEnemy} from './navigation.mjs';
 import {ZOMBIE_VARIANTS,zombieRole,SLAM_RADIUS} from './zombie-roles.mjs';
 export {ZOMBIE_VARIANTS};
 export const ZOMBIE_EVENT=Object.freeze({name:'Footsteps without a heartbeat',kind:'zombie',count:3,hp:80,speed:32,damage:14,weight:6,verse:'Three ragged shadows drag their feet.\nThey follow footsteps, not a beat.',tip:'Footsteps draw zombies from every direction. Walkers turn slowly. Runners spin and charge. Dodge sideways when the claws rise.'});
 import {siegeWaypoint} from './horde-navigation.mjs';
+import {openRaidDoor,raidDoorWaypoint} from './zombie-house-raid.mjs';
 import {underLoad} from './simulation-cadence.mjs';
 const decisions=new WeakMap(),strides=new WeakMap();
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const distRaidTarget=(e,p)=>!e.raidBoard||distance(e.raidBoard,p)<185||distance(e,p)<100;
 export function initializeZombie(e,member=0,roll=1){e.zombieVariant??=zombieRole(member,roll);e.equipment??={};}
 export function zombieCanSee(g,e,p,stats={}){
  if(!g.players.includes(p)||p.hp<=0||p.room)return false;
@@ -35,6 +38,7 @@ export function zombieCanSee(g,e,p,stats={}){
 function cancel(e){e.zombieWindup=0;e.zombieAim=null;e.zombieTarget=null;}
 const clawCos=e=>e.zombieVariant==='runner'?.8:.55;
 function ringBell(g,e,targets){
+ if(damageDebug.enemy)traceCircle(g,'enemy',e.x,e.y,SLAM_RADIUS,'Bellkeeper slam • center/height test',e);
  for(const q of targets){
   if(!g.players.includes(q)||q.hp<=0||q.room||(q.jumpHeight||0)>=22||
      Math.abs((q.groundHeight||q.trainGround||0)-(e.groundHeight||e.trainGround||0))>=16)continue;
@@ -58,7 +62,7 @@ export function tickZombie(g,e,targets,dt,stats={},behaviors={}){
  if(period&&scan)decisions.set(e,{at:now,until:now+period*(prior?1:(1+e.id%13)/13)});
  let seen=null,best=Infinity,bestScore=Infinity;
  const visible=e.zombieWindup>0&&!boss?[]:null;
- if(scan)for(const q of targets)if(zombieCanSee(g,e,q,stats)){
+ if(scan)for(const q of targets)if((!e.houseRaid||distRaidTarget(e,q))&&zombieCanSee(g,e,q,stats)){
   visible?.push(q);
   const d2=(q.x-e.x)**2+(q.y-e.y)**2;
   // Finish turning when two players trade places at nearly equal range.
@@ -73,8 +77,9 @@ export function tickZombie(g,e,targets,dt,stats={},behaviors={}){
   m.remaining=runner||boss?6:Math.max(6,Math.sqrt(best)/Math.max(1,e.speed)+1);
   m.searchAngle=null;m.searchTime=0;
  }
+ if(e.houseRaid&&!seen&&e.raidGoal){const m=e.zombieLastSeen??={};if(!m.observed||m.remaining<=0||distance(m,e.raidBoard)>185)Object.assign(m,e.raidGoal,{remaining:45,observed:false,searchAngle:null,searchTime:0});}
  const memory=e.zombieLastSeen,remembered=memory?.remaining>0&&targets.find(q=>q.id===memory.id&&q.hp>0&&!q.room);
- const p=seen||(remembered?memory:null);
+ const p=seen||(remembered?memory:e.houseRaid?e.raidGoal:null);
  if(e.zombieWindup>0){
   e.zombieWindup=Math.max(0,e.zombieWindup-dt);e.moving=false;
   if(!boss&&!visible.some(p=>p.id===e.zombieTarget)){cancel(e);e.cooldown=.5;return;}
@@ -83,6 +88,7 @@ export function tickZombie(g,e,targets,dt,stats={},behaviors={}){
   e.cooldown=boss?(enraged?1.4:2.1):runner?1.55:stats.recovery||1.25;
   if(behaviors.melee===false||e.damage<=0)return;
   if(boss){ringBell(g,e,targets);return;}
+  if(damageDebug.enemy)traceCone(g,'enemy',e.x,e.y,aim.radius??(stats.attackRange||54)+6,aim.x,aim.y,clawCos(e),'Zombie claw • center test',e);
   for(const q of visible){
    const d=distance(e,q)||1;
    if(d<=(aim.radius??(stats.attackRange||54)+6)&&((q.x-e.x)*aim.x+(q.y-e.y)*aim.y)/d>clawCos(e)&&(q.jumpHeight||0)<22)g.hurt(q,e.damage,e);
@@ -125,6 +131,16 @@ export function tickZombie(g,e,targets,dt,stats={},behaviors={}){
  if(behaviors.hunt!==false&&d>stop){
   const pace=runner?3.25:enraged?1.65:boss?1.18:1;
   let step=Math.min(d-stop,e.speed*pace*(e.rooted>0?.45:1)*dt);
+  if(e.houseRaid&&!seen){
+   const doorway=raidDoorWaypoint(g,e,p);
+   if(doorway){
+    const x=doorway.x-e.x,y=doorway.y-e.y,len=Math.hypot(x,y);
+    if(len>.5){const stride=Math.min(step,len);e.faceX=x/len;e.faceY=y/len;
+     if(g.moveActor(e,e.faceX*stride,e.faceY*stride)<stride*.25)navigateEnemy(g,e,doorway,dt);
+    }else e.moving=false;
+    return;
+   }
+  }
   if(e.houseSiege&&nearest>105&&dt>0&&dt<=.05){
    // A shambler advances about half a pixel per tick. Accumulate at most
    // one native collision substep, with staggered phases and no lost travel.
@@ -137,7 +153,7 @@ export function tickZombie(g,e,targets,dt,stats={},behaviors={}){
    stride.pending+=step;
    if(++stride.ticks<2&&stride.pending+step<=3){e.moving=stride.moving;return;}
    step=Math.min(d-stop,stride.pending);stride.ticks=0;stride.pending=0;
-   const point=siegeWaypoint(g,e,p);
+   const point=siegeWaypoint(g,e,e.houseRaid?e.raidBoard||p:p);
    if(point){
     const x=point.x-e.x,y=point.y-e.y,m=Math.hypot(x,y)||1;
     e.faceX=x/m;e.faceY=y/m;
@@ -145,6 +161,7 @@ export function tickZombie(g,e,targets,dt,stats={},behaviors={}){
    const moved=g.moveActor(e,e.faceX*step,e.faceY*step);
    stride.stuck=moved<step*.3;
    if(stride.stuck){
+    if(e.houseRaid&&(openRaidDoor(g,e)||navigateEnemy(g,e,p,dt*2))){stride.moving=e.moving;return;}
     const sign=e.id%2?1:-1;
     const slid=g.moveActor(e,-e.faceY*step*sign,e.faceX*step*sign);
     if(moved+slid<.01){
@@ -155,7 +172,8 @@ export function tickZombie(g,e,targets,dt,stats={},behaviors={}){
   }
   const travel=g.moveActor(e,e.faceX*step,e.faceY*step);if(travel<step*.3){
    if(!e.houseSiege){navigateEnemy(g,e,p,dt);return;}
-   const point=siegeWaypoint(g,e,p);
+   if(e.houseRaid&&(openRaidDoor(g,e)||navigateEnemy(g,e,p,dt)))return;
+   const point=siegeWaypoint(g,e,e.houseRaid?e.raidBoard||p:p);
    if(point){
     const x=point.x-e.x,y=point.y-e.y,m=Math.hypot(x,y)||1;
     if(g.moveActor(e,x*step/m,y*step/m)>step*.2)return;

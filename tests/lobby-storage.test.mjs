@@ -4,6 +4,7 @@ import {Game} from '../src/core.mjs';
 import {PlayableLobby,LobbyState} from '../src/playable-lobby.mjs';
 import {LobbyPractice} from '../src/lobby-practice.mjs';
 import {count} from '../src/items.mjs';
+import {ROOM_STATIONS} from '../src/shops.mjs';
 import {lobbyPadInput} from '../src/controls.mjs';
 
 function setup(){
@@ -41,7 +42,7 @@ test('Lobby storage edits actual chest contents and dispensing completes without
   Object.assign(p,{roomX:60,roomY:115});tick({keyboard:{interact:true,lobbyInteract:true,use:true}});assert.equal(p.ui.storage,0);assert.equal(game.storageFor(p),p.chests[0]);assert.equal(count(p,'potion'),0,'opening chest must not activate its first slot');
   game.inventoryAction(p,'panel:chest');game.inventoryAction(p,'select:0');tick();tick({keyboard:{use:true}});
   assert.equal(count(p,'potion'),4);assert.ok(!p.chests[0].some(Boolean));game.inventoryAction(p,'close');tick();
-  Object.assign(p,{roomX:255,roomY:158,coins:100});tick({keyboard:{interact:true}});assert.equal(p.ui.shop,'vending');
+  Object.assign(p,{roomX:ROOM_STATIONS.vending.x,roomY:ROOM_STATIONS.vending.y+22,coins:100});tick({keyboard:{interact:true}});assert.equal(p.ui.shop,'vending');
   game.purchaseVending(p,0);for(let i=0;i<35;i++)tick();assert.equal(p.vendingOrders[0].ready,true);assert.ok(game.collectVending(p));assert.equal(count(p,'potion'),5);assert.equal(game.time,0);
 });
 test('Room Return UI restores the lobby position and storage access blocks ready countdown',()=>{

@@ -65,7 +65,11 @@ export function withBootPose(c, ankle, knee, paint, customSprite=false) {
 }
 
 // Deliberately authored at character resolution: never resize inventory pairs.
+import {drawFigureSkate} from './figure-skate-art.mjs';
+import {drawHockeySkate} from './hockey-gear-art.mjs';
 export function fittedGear(c, id, anchor, direction, side, dye) {
+  if(id==='white_figure_skates')return drawFigureSkate(c,anchor,direction,side);
+  if(ITEMS[id]?.hockeySkates)return drawHockeySkate(c,id,anchor,direction,side);
   if(id==='rainwright_sandals'||id==='rainwright_bindings'){
     drawRainwrightLimb(c,id,anchor,direction,side);
     if(id==='rainwright_sandals'){

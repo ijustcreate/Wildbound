@@ -40,22 +40,22 @@ app.whenReady().then(async () => {
       ctx.fillStyle = '#35434a'; ctx.fillRect(0,0,1080,480);
       const pet = {id:99,kind:'scooby_doo',name:'Scooby-Doo',owner:1,ownerProfileId:'scooby-owner',
         hp:100,maxHp:100,damage:16,speed:150,step:0,state:'idle',ownerIdle:15,faceX:0,faceY:-1,
-        moving:false,animationAction:'sit',equipment:{},inventory:[]};
-      const driver = {id:1,profileId:'scooby-owner',hp:100,color:'#79c79c',npcQuests:{scoobyPet:{active:true}},scoobyPet:pet};
+        moving:false,animationAction:'sit',equipment:{},inventory:[],mysteryMachineAboard:true};
+      const driver = {id:1,vehicleId:'mystery-machine-test',profileId:'scooby-owner',hp:100,color:'#79c79c',npcQuests:{scoobyPet:{active:true}},scoobyPet:pet};
       const game = {time:14,players:[driver]};
       const headings = [Math.PI,3*Math.PI/4,Math.PI/2];
       const centers = [180,540,900];
       headings.forEach((heading,i) => {
-        const vehicle = {x:centers[i],y:260,w:65,h:102,heading,seats:{driver:driver.id},occupiedBy:driver.id,
+        const vehicle = {id:driver.vehicleId,x:centers[i],y:260,w:65,h:102,heading,seats:{driver:driver.id},occupiedBy:driver.id,
           carryItem:'mystery_machine_key'};
         if(mysteryMachineScoobyPassenger(vehicle,game,'front')!==pet) throw Error('Scooby missing from front passenger seat');
         drawMysteryMachine(ctx,game,vehicle);
         ctx.fillStyle='#f1e7ca';ctx.font='14px sans-serif';ctx.textAlign='center';
         ctx.fillText(['front','front three-quarter','side'][i],centers[i],430);
       });
-      if(mysteryMachineScoobyPassenger({seats:{driver:1,front:2}},game,'front')!==null)
+      if(mysteryMachineScoobyPassenger({id:driver.vehicleId,seats:{driver:1,front:2}},game,'front')!==null)
         throw Error('Scooby overlaps an occupied passenger seat');
-      if(mysteryMachineScoobyPassenger({seats:{driver:2}},game,'front')!==null)
+      if(mysteryMachineScoobyPassenger({id:driver.vehicleId,seats:{driver:2}},game,'front')!==null)
         throw Error('Scooby rides with another driver');
       return {canvas:canvas.toDataURL('image/png'),checks:5};
     })()`);

@@ -1,3 +1,4 @@
+import {damageDebug,traceCircle,traceDiskIntersection} from './damage-range-debug.mjs';
 const chargedAt=.62;
 // A standing explorer takes about 35 by 35 world pixels with room
 // to swing. Radius 64 fits roughly ten such footprints by area.
@@ -64,6 +65,7 @@ export function tickStarfall(game,getTargets,hit){
     event.landed=true;
     const caster=game.players.find(player=>player.id===event.owner);
     if(!caster||caster.hp<=0||caster.room)continue;
+    if(damageDebug.player){if(event.zone)traceDiskIntersection(game,'player',event.x,event.y,event.radius,event.zone.x,event.zone.y,event.zone.radius,'Starfall impact • zone intersection',caster);else traceCircle(game,'player',event.x,event.y,event.radius,'Starfall impact • center radius',caster);}
     for(const actor of getTargets(game,caster)){
       if(actor.hp>0&&!actor.room&&actor.faction!=='ally'&&!actor.unattackable&&
         (!event.zone||Math.hypot(actor.x-event.zone.x,actor.y-event.zone.y)<=event.zone.radius)&&

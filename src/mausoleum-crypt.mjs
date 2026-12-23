@@ -1,3 +1,4 @@
+import {submergedEquipment} from './swim-equipment.mjs';
 import {deathDirection} from './humanoid-death.mjs';
 import {actionInputLabel} from './action-prompts.mjs';
 import {drawRoomInteraction} from './interaction-prompts.mjs';
@@ -465,8 +466,8 @@ export function mausoleumLights(g, d, candles=chamberCandles(d.well)) {
   for (const p of (g.players || []).filter(p => p.hp > 0 && p.room === d.id)) {
     lights.push({...point(p), radius: 35, intensity: .5});
     for (const slot of ['hand1', 'hand2']) {
-      const light = ITEMS[p.equipment?.[slot]]?.lightSource;
-      if (light) lights.push({...point(p), radius: Math.min(180, light.radius), intensity: light.intensity || 1});
+      const item=ITEMS[p.equipment?.[slot]],light = item?.lightSource;
+      if (light&&!(submergedEquipment(p)&&(item.fire||item.flamingSword||item.energyBlade))) lights.push({...point(p), radius: Math.min(180, light.radius), intensity: light.intensity || 1});
     }
   }
   for (const e of d.well.enemies) if (e.kind === CRYPT_BOSS_KIND && e.hp > 0 && e.state !== 'dormant')

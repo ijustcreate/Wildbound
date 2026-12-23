@@ -1,3 +1,4 @@
+import {observeBabblefishCritter} from './babblefish-emotes.mjs';
 import butterfly from '../assets/pixel-recipes/diagon-alley/moonvein-butterfly.pixel.json' with {type:'json'};
 import rat from '../assets/pixel-recipes/diagon-alley/gloamwhisker-rat.pixel.json' with {type:'json'};
 import spider from '../assets/pixel-recipes/diagon-alley/cobble-jumper.pixel.json' with {type:'json'};
@@ -15,13 +16,14 @@ function recipe(kind){
 }
 
 export function drawCritter(c,a,time){
+ observeBabblefishCritter(c,a,{offset:12+(a.altitude||0)});
  const {x,y}=a,air=a.kind.endsWith('_butterfly'),lift=a.altitude||0;
  c.save();c.translate(Math.round(x),Math.round(y));
  if(a.departure)c.globalAlpha*=a.opacity;
  if(!a.departure)paint(c,air?-4:-7,0,air?9:15,2,air?'#253b3c40':'#1e293b77');
  c.translate(0,-Math.round(lift));
  if(!air&&a.faceX<0)c.scale(-1,1);
- const clock=a.moving?(time+a.phase)*1000:air?137:0;
+ const clock=a.moving?(time+a.phase)*1000:a.siteId&&air?(time+a.phase)*500:air?137:0;
  drawPixelRecipe(c,recipe(a.kind),clock);
  if(air&&a.moving&&Math.sin(time*8+a.phase)>.6)paint(c,7,0,1,1,'#b0dfce8a');
  c.restore();

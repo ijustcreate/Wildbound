@@ -90,10 +90,12 @@ export const plantings=beds.flatMap(([u,v,count],i)=>Array.from({length:count},(
 export const lanterns=[[91,78],[100,78],[98,103],[106,103],[124,168],[132,168],
  [89,122],[108,130],[16,306],[41,306],
  ...[-1,1].flatMap(s=>[-1,1].map(t=>[bridge[0]+s*12.6,bridge[1]+t*4.25]))].map(([x,y])=>({x:X(x),y:Y(y)}));
+import {drawGrassProp} from './tall-grass.mjs';
 export function squareProps(c,bounds,g,objects,grass){
  const visible=p=>p.x>bounds.left-80&&p.x<bounds.right+80&&p.y>bounds.top-70&&p.y<bounds.bottom+120;
  for(const p of plantings)if(visible(p)&&grass(p.x,p.y,19)){
   objects.push({depth:p.y,courtPaint:pen=>{
+   if(g.trainTest?.finalGame?.western){drawGrassProp(pen,{...p,kind:'short_grass',rootY:p.y,size:30,grassPalette:'autumn',tuftSeed:p.seed},g.time,'autumn',g);return;}
    drawForestAsset(pen,p,g.time,g);
    if(p.seed%3!==0)drawGardenBed(pen,{...p,x:p.x+8,y:p.y+4,kind:p.bloom},g);
   }});

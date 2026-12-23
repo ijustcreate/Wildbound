@@ -1,3 +1,4 @@
+import {growthScale} from './strange-mushroom.mjs';
 // Native sword VFX: deliberately small pixel clusters, shared across all facings.
 // No textures, timers, random state or raster caches are created while drawing.
 const clamp = value => Math.max(0, Math.min(1, Number(value) || 0));
@@ -66,7 +67,7 @@ export function drawSwordChargeLane(c, p, time = 0) {
   const charge = Math.max(0, Number(p.charge) || 0);
   if (!charge) return;
   const palette = swordChargePalette(charge), ready = palette.power >= 1;
-  const requested = 32 + 148 * palette.power;
+  const scale=growthScale(p),halfWidth=15*scale,requested = (32 + 148 * palette.power)*scale;
   const length = Math.max(0, Math.min(requested, Number.isFinite(p.swordChargePreview?.length) ? p.swordChargePreview.length : requested));
   const blocked = !!p.swordChargePreview?.blocked;
   c.save();
@@ -77,19 +78,19 @@ export function drawSwordChargeLane(c, p, time = 0) {
     c.save();
     c.globalAlpha *= .045 + palette.power * .025;
     c.fillStyle = palette.edge;
-    c.fillRect(0, -15, length, 30);
+    c.fillRect(0, -halfWidth, length, halfWidth*2);
     c.restore();
     c.save();
     c.globalAlpha *= .52 + palette.power * .22;
     c.fillStyle = palette.edge;
-    c.fillRect(0, -15, length, 1);
-    c.fillRect(0, 14, length, 1);
+    c.fillRect(0, -halfWidth, length, 1);
+    c.fillRect(0, halfWidth-1, length, 1);
     c.restore();
   }
   // The end edge alone communicates full charge or an obstruction.
   c.globalAlpha *= blocked ? .9 : ready ? .9 : .65;
   c.fillStyle = blocked ? SWORD_CHARGE_THEME.blocked : ready ? palette.core : palette.edge;
-  c.fillRect(Math.max(0, pixel(length) - 1), -15, 1, 30);
+  c.fillRect(Math.max(0, pixel(length) - 1), -halfWidth, 1, halfWidth*2);
   c.restore();
 }
 

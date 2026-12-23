@@ -1,3 +1,4 @@
+import {retireLanternBoardState} from './wild-board-cards.mjs';
 import {createTrainRuntime} from './train-test.mjs';
 import {packTrainDesign, unpackTrainDesign, validateTrainDesign} from './train-design.mjs';
 import {RAIL_BRIDGE_SPAN,railBridgeSpanKey,railwayBridgeState} from './railway-bridge-support.mjs';
@@ -22,8 +23,8 @@ const TRAIN_PROGRESS=[
  'wildBiomeSpawns','wildBiomeRoomActors','diagonCritterState','nativeGravestoneDamage','pickedPumpkins','pickedRoses','tomorrowGraves','silkBundles','cemeteryStory','keeperHome','keeperAsleep','nocturneCemetery','hogsmeade','wrongTurnDoors',
  'pirateCrew','pirateWreckCrew','homesteadStockings',
  'arena','arenaSerial','wildCoastalCaught','alleyGroundLoot','arenaGroundLoot','pitchGroundLoot','pitchEntranceLoot','nocturneBoss','homesteadBoard','homeChest','treasureHistory','tickTockDefeated','hollowStalactites',
- 'borginMirrorFight','borginMirrorClaims','borginMirrorReturns','greyhavenBridgeRaised','vigilSlide','vigilStage','wildSlimeHollow','moonveilSanctuary','voidMoonveilQuest','fossilCamp','observatoryMeteors',
- 'expeditionRoomActors','activeTwilightReality','expeditionRealityProgress','holidaySeeded','twilightLighthouse','voidSkiff','pendingRoute',
+ 'borginMirrorFight','borginMirrorClaims','borginMirrorReturns','greyhavenBridgeRaised','vigilSlide','vigilStage','wildSlimeHollow','cavernSlimeBasin','moonveilSanctuary','voidMoonveilQuest','fossilCamp','observatoryMeteors',
+ 'wardrobeRoom','alienCave','expeditionRoomActors','activeTwilightReality','expeditionRealityProgress','holidaySeeded','twilightLighthouse','voidSkiff','pendingRoute',
 ];
 
 export function snapshotWildLands(train) {
@@ -120,6 +121,7 @@ export function restoreWildLands(record) {
  ensureNorthernRailStops(train);
  restoreWildHomestead(design,record.homestead);
  for(const key of TRAIN_PROGRESS)if(record.progress[key]!==undefined)train[key]=record.progress[key];
+ retireLanternBoardState(train.homesteadBoard);
  if(record.progress.desktopRips)train.desktopRips=sanitizeDesktopRips(record.progress.desktopRips);
  const order=train.railwayTicket||train.conductorDestination;
  const routes=[train.route,...train.otherRoutes],trail=Array.isArray(record.routeTrail)?record.routeTrail.flatMap(segment=>{

@@ -260,6 +260,19 @@
   border-radius: 4px !important;
   background: #1b2925 !important;
 }
+#lobby .expedition-menu button.expedition-map:disabled {
+  filter: grayscale(1);
+  opacity: .55;
+  cursor: not-allowed;
+}
+#lobby .expedition-menu button.expedition-map:disabled::after {
+  content: '\1F512';
+  position: absolute;
+  bottom: 4%;
+  right: 5%;
+  font: 700 var(--expedition-detail)/1 Georgia, serif;
+  text-shadow: 0 1px #000;
+}
 #lobby .expedition-menu .expedition-map .expedition-icon {
   display: block;
   width: 100% !important;

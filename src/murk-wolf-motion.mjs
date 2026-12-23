@@ -1,3 +1,4 @@
+import {paintWildEye} from './night-wildlife.mjs';
 import source from "./murk-wolf-data.mjs";
 import { drawMurkBody, drawMurkSkull } from "./murk-wolf-pixels.mjs";
 import {
@@ -210,7 +211,7 @@ export function drawMurkWolf(
         c.fillStyle = pal.eyes;
         c.fillRect(Math.round(a.x) - 1, Math.round(a.y) - 1, 2, 2);
         c.fillStyle = "#efffed";
-        c.fillRect(Math.round(a.x), Math.round(a.y) - 1, 1, 1);
+        c.fillRect(Math.round(a.x), Math.round(a.y) - 1, 1, 1);if(actor.nightWildEyes)paintWildEye(c,actor,a.x,a.y,pal.eyes);
       },
       p.head.depth + 12,
     );

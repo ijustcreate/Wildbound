@@ -75,9 +75,10 @@ export function useRv(g,p,{vehicle:v,rv:id}){
 }
 
 // Keep the walkable aisle in coach coordinates, even as another player steers.
+import {sameCarEra} from './car-time.mjs';
 export function tickCabin(g,p,input,dt){
  const v=g.house?.vehicles?.find(v=>v.id===p.rvCabin);
- if(!v||v.sink||v.submerging||p.room||p.hp<=0){
+ if(!v||!sameCarEra(g,p,v)||v.sink||v.submerging||p.room||p.hp<=0){
   delete p.rvCabin;delete p.rvRest;p.groundHeight=0;return false;
  }
  if(p.rvRest){

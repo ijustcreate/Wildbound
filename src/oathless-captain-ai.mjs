@@ -1,3 +1,4 @@
+import {damageDebug,traceCone} from './damage-range-debug.mjs';
 import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
 import { rules } from "./definitions.mjs";
 import { clearShot, navigateEnemy } from "./navigation.mjs";
@@ -56,6 +57,7 @@ function hit(g, e, p, mult) {
   return p.hp < before;
 }
 function swing(g, e, targets, range, mult, stagger = false) {
+  if(damageDebug.enemy)traceCone(g,'enemy',e.x,e.y,range,e.faceX,e.faceY,.35,'Captain swing',e);
   for (const p of targets) {
     const d = dist(e, p) || 1;
     if (d > range || ((p.x - e.x) * e.faceX + (p.y - e.y) * e.faceY) / d < 0.35)

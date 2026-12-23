@@ -4,6 +4,7 @@ import {carProject} from './car-projection.mjs';
 import {waterAt} from './environment.mjs';
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 import {drawPlayer,playerMotion} from './player-motion.mjs';
+import {drawVehicleWater} from './vehicle-water.mjs';
 import {drawMysteryMachine} from './mystery-machine-art.mjs';
 import {isMysteryMachine} from './mystery-machine.mjs';
 
@@ -181,7 +182,7 @@ function paintHovercar(c,g,v,lift){
 
 export function drawMuseumHovercar(c,g,v){
  if(v.voidSkiff)return drawVoidSkiff(c,g,v);
- if(isMysteryMachine(v))return drawMysteryMachine(c,g,v);
+ if(isMysteryMachine(v)){drawMysteryMachine(c,g,v);drawVehicleWater(c,v);return;}
  const lift=9+Math.sin((g.time||0)*3.15+v.x*.012)*1.45;
  const surface=waterAt(g,v.x,v.y),wet=surface==='water'||surface==='shallow';
  if(wet){

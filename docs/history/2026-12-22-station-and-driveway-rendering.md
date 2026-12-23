@@ -1,0 +1,9 @@
+# Station visibility and Maple Town paving (December 22)
+
+Reported: Eastvale train station disappears, leaving ground; Maple Town driveways look all white.
+
+Station: the actual Wild Lands renderer skipped the entire distant station when a worker bitmap was pending (zoom < .3). At the built-in East Forest stop, camera zoom .24 with a deliberately delayed worker reproduced zero station raster draws, with the station request queued. The fix reuses the already-existing bounded native-art raster fallback until a valid worker bitmap arrives, and a worker that cannot find the station now returns a non-image completion rather than a transparent image. No collision, track, platform or save changes. Regression: muted isolated Electron, cold frame visible (2,400 nontransparent pixels), next frame reuses raster, simulated unavailable worker response retains fallback, simulated ready bitmap replaces it, zero console errors. Exact Eastvale label/save and physical iPhone not checked. Run node scripts/verify-station-visibility.cjs.
+
+Maple: use darker native-pixel paving for driveways and pads, with a solid undercoat/fallback and no fractional CanvasPattern transform on those surfaces. Maintain geometry and joints. Muted isolated Electron verified 3 driveway samples (opaque, average grayscale 144.32, 144.01 and 157.53, contrasting texture), 8 cottage entrances and sword/vehicle clearance. Nine fleet/native art tests pass. The literal white phone symptom was not reproduced in desktop.
+
+Local feedback BUG-01083 and BUG-01084 are ready for test. Changes in src/train-world-art.mjs, src/railway-stream-worker.mjs, scripts/verify-station-visibility.cjs, src/maple-court-art.mjs and scripts/verify-maple-homes.cjs. Existing unrelated dirty source preserved. Source-only changes, not part of published Alpha 174 or desktop 176. No FPS claim.

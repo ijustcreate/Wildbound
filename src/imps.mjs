@@ -1,3 +1,4 @@
+import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 import {drawImpLob,drawImpScorch,drawImpWarning,IMP_LANDING_SECONDS} from './imp-fire-art.mjs';
 import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
 import {clearShot,navigateEnemy} from './navigation.mjs';
@@ -37,6 +38,7 @@ export function tickImp(g,e,targets,dt,stats={},behaviors={}){
 }
 function hitCircle(g,patch,amount,initial=false){
  if(!(amount>0))return;
+ if(damageDebug.enemy)traceCircle(g,'enemy',patch.x,patch.y,patch.radius,'Imp blast • height filtered',patch);
  for(const p of g.players)if(p.hp>0&&!p.room&&!isCharmed(p)&&(p.jumpHeight||0)<(initial?28:10)&&distance(p,patch)<=patch.radius&&clearShot(g,patch,p,1)){
   const hp=p.hp;g.hurt(p,amount,initial?patch:undefined);if(p.hp<hp)ignite(p,.8,2);
  }

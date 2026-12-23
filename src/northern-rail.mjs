@@ -9,7 +9,7 @@ import {markRailwayRide,onCurrentRailService} from './railway-dual-service.mjs';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const awake=p=>p.hp>0&&!p.room&&!p.ui&&!p.nothingDesktop;
 const aquariumCar=car=>car&&car.z<-18&&aquariumPoint(car);
-const aquariumSwimmer=p=>p.hp>0&&!p.trainRide&&p.swimming&&(aquariumPoint(p)||!!p.northernSquidLift);
+const aquariumSwimmer=p=>p.hp>0&&!p.trainRide&&p.swimming&&!!p.northernAquarium&&(aquariumPoint(p)||!!p.northernSquidLift);
 const surfaceNorth=t=>t?.design?.wildLands&&!t.design.activeRoom;
 const squidFrom=g=>g.enemies?.find(enemy=>enemy.northernSquid);
 const setNotice=(t,text)=>{t.notice=text;t.noticeUntil=t.time+5;};
@@ -34,9 +34,9 @@ export function requestNorthernService(g,p){
 
 export function railAquariumViewer(g,party,owners,cars){
  const t=g.trainTest;
- if(!surfaceNorth(t)||t.wildLandsOverview||t.derailed)return null;
+ if(!surfaceNorth(t)||t.wildLandsOverview)return null;
  const local=party.filter(p=>!owners?.length||owners.includes(p.id));
- return local.find(p=>p.trainRide?aquariumCar(cars[p.trainRide.car]):p.northernAquarium&&aquariumSwimmer(p))||null;
+ return local.find(p=>p.trainRide?!t.derailed&&aquariumCar(cars[p.trainRide.car]):(p.northernTunnel||p.northernAquarium&&aquariumSwimmer(p)))||null;
 }
 
 export function aquariumHatch(t,p,car){

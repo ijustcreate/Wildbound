@@ -30,5 +30,7 @@ test('Wilds access follows the winning hero across reloads and stale lobby choic
  friend.wildboundWon=true;
  assert.equal(lobbyWildsChoice(game),'wilds');
  game.wildsChoice=null;
+ assert.equal(lobbyWildsChoice(game),'final');
+ player.field.classicAreas=['forest'];game.environment='forest';
  assert.equal(lobbyWildsChoice(game),null);
 });

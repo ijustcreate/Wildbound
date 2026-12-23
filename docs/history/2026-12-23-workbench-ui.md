@@ -1,0 +1,5 @@
+# Garage workbench workflow redesign
+
+Separate Craft, Improve, and Salvage actions. Regional treasure collection and Compass progression remain separate and compact. Three material counts are visible on every bench screen. Eligible unequipped inventory gear is selected visually with item icons, rarity, slot and actual current stat; improvement detail shows the real current→next damage/armor from the existing gear and roll functions, existing recipes/ranks, exact cost and owned count. Insufficient materials, capacity and locked Field Kit items explain why they are unavailable. Salvage and awakening require a separate confirmation bound to the selected slot and item fingerprint, with Cancel selected by default; the old item is not destroyed until explicit confirmation. Recovered materials and socketed trinkets are displayed separately from costs. No changed crafting, rank limits, reroll effects or loot.
+
+Verified actual garage interaction and desktop controller/phone touch flows: 13/13 regional/bench tests and 30/30 native checks, 12 snapshots, then compact responsive sizing checked again. Existing victory prize UI is separate. No live save changes.

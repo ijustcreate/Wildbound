@@ -78,6 +78,7 @@ import {safariHunterMotion,defaultSafariHunterMotion,replaceSafariHunterMotion,d
 import {alanMotion,defaultAlanMotion,replaceAlanMotion,drawAlan} from './alan-motion.mjs';
 import {villagerMotion,defaultVillagerMotion,replaceVillagerMotion,drawVillager} from './villager-motion.mjs';
 import {alleyGoblinMotion,defaultAlleyGoblinMotion,replaceAlleyGoblinMotion,drawAlleyGoblin} from './alley-goblin-motion.mjs';
+import {wizardMouseMotion,defaultWizardMouseMotion,replaceWizardMouseMotion,drawWizardMouse} from './wizard-mouse-motion.mjs';
 import {gloamwhiskerMotion,defaultGloamwhiskerMotion,replaceGloamwhiskerMotion,drawGloamwhisker} from './gloamwhisker-motion.mjs';
 import {slimeMotion,defaultSlimeMotion,replaceSlimeMotion,drawSlime} from './slime-motion.mjs';
 import { CREATURE_PACK_SUBJECTS } from './creature-packs/index.mjs';
@@ -120,6 +121,7 @@ export const RIG_SUBJECTS = {
     palette:Object.keys(lagoonMermaidMotion.palette),shapeKeys:Object.keys(lagoonMermaidMotion.shape),
     tracks:['tailBase','tailMid','tailTip','flukeL','flukeR','handR'],clip:'brush',scale:6},
   alley_goblin:{name:'Alley goblin / short humanoid',data:alleyGoblinMotion,defaults:defaultAlleyGoblinMotion,replace:replaceAlleyGoblinMotion,draw:drawAlleyGoblin,sprite:'alley_goblin',selected:'head',palette:['legs'],shapeKeys:['bodyWidth'],tracks:['head','handL','handR','footL','footR'],clip:'idle',scale:7},
+  wizard_mouse:{name:'Field mouse / NPC 6271',data:wizardMouseMotion,defaults:defaultWizardMouseMotion,replace:replaceWizardMouseMotion,draw:drawWizardMouse,sprite:'wizard_mouse',selected:'head',palette:Object.keys(wizardMouseMotion.palette),shapeKeys:Object.keys(wizardMouseMotion.shape),tracks:['head','frontPawR','rearPawL','tailTip','hat'],clip:'walk',scale:8},
   gloamwhisker_rat:{name:'Gloamwhisker rat / Nocturne critter',data:gloamwhiskerMotion,defaults:defaultGloamwhiskerMotion,replace:replaceGloamwhiskerMotion,draw:drawGloamwhisker,sprite:'gloamwhisker_rat',selected:'head',palette:Object.keys(gloamwhiskerMotion.palette),shapeKeys:Object.keys(gloamwhiskerMotion.shape),tracks:['head','frontPawR','rearPawL','tailTip'],clip:'walk',scale:10},
  graveyard_cat:{name:'Cemetery cat / Honey rig',data:honeyCatMotion,defaults:defaultHoneyCat,replace:replaceHoneyCat,draw:drawHoneyCat,sprite:'graveyard_cat',selected:'head',palette:Object.keys(honeyCatMotion.palette),shapeKeys:Object.keys(honeyCatMotion.shape),tracks:['head','tailTip','frontPawL','rearPawR'],clip:'walk',scale:6},
  marsh_firefly:{name:'Marsh fireflies / drifting lights',data:fireflyMotion,defaults:defaultFireflyMotion,replace:replaceFireflyMotion,draw:drawFireflyRig,sprite:'marsh_firefly',selected:'lightA',palette:Object.keys(fireflyMotion.palette),shapeKeys:Object.keys(fireflyMotion.shape),tracks:['lightA','lightB','lightC'],clip:'fly',scale:6},

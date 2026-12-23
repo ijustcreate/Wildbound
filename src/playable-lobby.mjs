@@ -1,9 +1,13 @@
-import {FLOO_WITCH,flooWitchActor,witchView,witchAction} from './lobby-floo-witch.mjs';
+import {LOBBY_VICTORY_CHEST,LOBBY_VICTORY_FOOTPRINT} from './classic-victory-lobby.mjs';
+import {paintVictoryChest} from './victory-chest-art.mjs';
+import {FLOO_WITCH,witchView,witchAction} from './lobby-floo-witch.mjs';
+import {newFlooMouse,tickFlooMouse,flooMouseVisible,flooMouseInteraction,drawFlooMouse,drawFlooMouseHole,setMouseEmote} from './lobby-floo-mouse.mjs';
 import {discoverFloo,knowsFloo,drawFlooRune} from './floo-knowledge.mjs';
 import {getGamepads} from './gamepads.mjs';
 import {drawZombie} from './zombie-motion.mjs';
 import {difficultyUnlocked,drawHardcorePedestal,drawFateAura} from './hardcore-characters.mjs';
 import {buildExpeditionMenu,lobbyWildsChoice,wildsUnlocked,wildsRequirement} from './expedition-menu.mjs';
+import {classicRequirement,canStartClassic,partyClassicAreas} from './classic-discovery.mjs';
 import {drawDeathSteps} from './death-steps.mjs';
 import {drawTracks} from './environment.mjs';
 import {drawRealmSprite,REALM_COLORS} from './realm-art.mjs';
@@ -42,6 +46,7 @@ import {TvWildbound} from './tv-wildbound.mjs';
 import {deliverTvRecovery} from './tv-recovery.mjs';
 import {tickSalvage} from './salvage.mjs';
 import {tickLobbyStorage} from './lobby-storage.mjs';
+import {drawToys} from './miniature-railway.mjs';
 import {spatialMenuNeighbor} from './menu-navigation.mjs';
 import {planPlayerPanels,anchoredPopupBox} from './player-panel-layout.mjs';
 import {drawPortal} from './portal-art.mjs';
@@ -151,6 +156,7 @@ export class LobbyState {
   constructor(){
     this.members=new Map();this.countdown=null;this.started=false;
     this.fireplaceBall=new LobbyFireplaceBall();
+    this.flooMouse=newFlooMouse();
     this.furnitureStreaks=new LobbyFurnitureStreaks();
     this.bellRangAt=-Infinity;
   }
@@ -164,7 +170,7 @@ export class LobbyState {
     if(changed)this.invalidate(players);
   }
   invalidate(players){for(const p of players)p.ready=false;this.countdown=null;}
-  nearest(p,controllers){const s=this.members.get(p.id);return s?.spawned?LOBBY_OBJECTS.filter(o=>lobbyObjectInReach(o,s,controllers)).sort((a,b)=>Math.hypot(s.x-a.x,s.y-a.y)-Math.hypot(s.x-b.x,s.y-b.y))[0]:null;}
+  nearest(p,controllers,extra=[]){const s=this.members.get(p.id);return s?.spawned?[...LOBBY_OBJECTS,...extra].filter(o=>lobbyObjectInReach(o,s,controllers)).sort((a,b)=>Math.hypot(s.x-a.x,s.y-a.y)-Math.hypot(s.x-b.x,s.y-b.y))[0]:null;}
   tick(dt,players){
     const ready=players.length>0&&players.every(p=>p.ready&&p.profileId&&this.members.get(p.id)?.spawned&&!this.members.get(p.id)?.panel&&!p.ui&&!p.room&&!p.lobbyDisconnected);
     if(!ready){this.countdown=null;return false;}
@@ -223,14 +229,22 @@ export class PlayableLobby {
       const player=this.practice.players.find(actor=>actor.id===p.id);
       return player?{game:this.practice,player}:null;
     };
+    this.getGame().lobbyToyTrainTarget=p=>{
+      const game=this.getGame(),s=this.state.members.get(p.id);
+      if(game.phase!=='lobby'||!s?.spawned||s.panel||p.room||p.lobbyDisconnected||this.tvWildbound)return null;
+      // Owned inventory stays on the real explorer; the temporary train and
+      // collision coordinates belong only to the separate lobby simulation.
+      return {game:this.practice,player:{...p,x:s.x,y:s.y,faceX:s.faceX,faceY:s.faceY}};
+    };
     this.getGame().canDropLobbyItem=p=>!!this.state.members.get(p.id)?.spawned;
     this.getGame().dropLobbyItem=(p,type,qty,metadata)=>this.dropItem(p,type,qty,metadata);
   }
-  reset(){delete this.getGame().tvWorld;this.practice=new LobbyPractice();this.state=new LobbyState();this.configurePractice();this.television.reset();this.tvWildbound=null;this.starterChestArt=null;this.nodes.clear();this.panels.replaceChildren();const help=this.root?.querySelector('.party-help');if(help){help.classList.remove('tv-guide');help.textContent=this.defaultHelp;}}
+  reset(){delete this.getGame().tvWorld;this.practice=new LobbyPractice();this.state=new LobbyState();this.configurePractice();this.television.reset();this.tvWildbound=null;this.starterChestArt=null;this.lobbyVictoryArt=null;this.nodes.clear();this.panels.replaceChildren();const help=this.root?.querySelector('.party-help');if(help){help.classList.remove('tv-guide');help.textContent=this.defaultHelp;}}
   interactionFor(p){
     const s=this.state.members.get(p.id);
-    const station=this.state.nearest(p,this.television?.controllers),ball=this.state.fireplaceBall;
-    if(s?.spawned&&lobbyObjectInReach(FLOO_WITCH,s))return FLOO_WITCH;
+    const station=this.state.nearest(p,this.television?.controllers,this.getGame().lobbyVictoryChest?[LOBBY_VICTORY_CHEST]:[]),ball=this.state.fireplaceBall;
+    const mouse=flooMouseInteraction(this.state.flooMouse);
+    if(s?.spawned&&mouse&&lobbyObjectInReach(mouse,s))return mouse;
     if(s?.spawned&&lobbyObjectInReach(FLOO_HEARTH,s)){discoverFloo(this.getGame(),p,'lobby');if(!this.canUseFloo(p))return {...FLOO_HEARTH,id:'tend-lobby-fire'};}
     if(this.canUseFloo(p))return FLOO_HEARTH;
     if(!s?.spawned||!ball.canKick(s))return station;
@@ -322,11 +336,14 @@ export class PlayableLobby {
     }
   }
   sync(){
-    const players=this.getGame().players;this.state.sync(players);
+    const game=this.getGame(),players=game.players;this.state.sync(players);
+    const walls=this.practice.house.walls,index=walls.findIndex(w=>w.id==='victory-chest');
+    if(game.lobbyVictoryChest&&index<0)walls.push({...LOBBY_VICTORY_FOOTPRINT});
+    else if(!game.lobbyVictoryChest&&index>=0)walls.splice(index,1);
     for(const [id,node] of this.nodes)if(!players.some(p=>p.id===id)){node.remove();this.nodes.delete(id);}
     for(const p of players){
       const {panel}=this.state.members.get(p.id),node=this.nodes.get(p.id);
-      if(panel&&(!node||(panel==='environment'&&node.wildsLocked!==!wildsUnlocked(this.getGame()))))this.renderPanel(p);
+      if(panel&&(!node||(panel==='environment'&&(node.wildsLocked!==!wildsUnlocked(this.getGame())||node.classicKey!==partyClassicAreas(this.getGame().players).join(',')))))this.renderPanel(p);
     }
     if(this.boardReadyMenuOpen&&!this.boardReadyNode)this.renderBoardReadyMenu();
     if(this.boardReadyMenuOpen)this.syncBoardReadyMenu();
@@ -410,6 +427,7 @@ export class PlayableLobby {
   }
   open(p,panel){
     const s=this.state.members.get(p.id);if(!s?.spawned||p.ui)return;
+    if(panel==='floo-witch'){const mouse=flooMouseInteraction(this.state.flooMouse);if(!mouse||!lobbyObjectInReach(mouse,s))return;setMouseEmote(this.state.flooMouse,'!');delete s.witchNotice;delete s.mouseTradeMenu;}
     if(panel==='floo-destinations'){
       if(!this.canUseFloo(p))return;
       delete s.flooError;
@@ -451,6 +469,10 @@ export class PlayableLobby {
       if(this.television.join(p.id,requestedSlot)){const slot=this.television.players.get(p.id).slot;Object.assign(s,{x:785+(slot?62:-62),y:234,faceX:0,faceY:-1});const actor=this.practice.players.find(a=>a.id===p.id);if(actor)Object.assign(actor,{x:s.x,y:s.y,faceX:0,faceY:-1,jumpHeight:0,groundHeight:0,jumpVelocity:0,wingHover:false,dashTime:0,slideX:0,slideY:0,attack:0,charge:0,queuedAttack:null,bowAiming:false,blocking:false});this.sound?.('ui');}return;
     }
     if(panel==='character-station'){this.openCharacterStation(p);return;}
+    if(panel==='victory-chest'&&this.getGame().lobbyVictoryChest){
+      this.getGame().openInventory(p,'victory');
+      s.inventoryRelease=true;this.state.invalidate(this.getGame().players);return;
+    }
     if(panel==='starter-chest'){
       this.getGame().openInventory(p,'starter');
       s.inventoryRelease=true;this.state.invalidate(this.getGame().players);return;
@@ -682,10 +704,10 @@ export class PlayableLobby {
       button(p.ready?'Cancel readiness':'Ready',()=>{p.ready=!p.ready;this.close(p);});
       button('Not yet',()=>this.close(p));
     }else if(s.panel==='floo-witch'){
-      heading.textContent='Professor Ashwick';
-      const view=witchView(p),text=document.createElement('p');text.textContent=s.witchNotice||view.text;panel.append(text);
-      for(const choice of view.choices)button(choice.label,()=>{s.witchNotice=witchAction(this.getGame(),p,choice.action);this.renderPanel(p);});
-      button('Goodbye',()=>{delete s.witchNotice;this.close(p);});
+      heading.textContent='Professor Ashwick • Hearth Mouse';
+      const view=witchView(p,!!s.mouseTradeMenu),text=document.createElement('p');text.textContent=s.witchNotice||view.text;panel.append(text);
+      for(const choice of view.choices)button(choice.label,()=>{if(choice.action==='trade-menu'||choice.action==='trade-back'){s.mouseTradeMenu=choice.action==='trade-menu';delete s.witchNotice;}else{s.witchNotice=witchAction(this.getGame(),p,choice.action);setMouseEmote(this.state.flooMouse,choice.action==='teach'?'✦':'♪');}this.renderPanel(p);});
+      button('Goodbye',()=>{delete s.witchNotice;delete s.mouseTradeMenu;this.close(p);});
     }else if(s.panel==='tend-lobby-fire'){
       heading.textContent='Lobby fireplace';
       const text=document.createElement('p');text.textContent=s.fireNotice||'Warm your hands, or light the hearth with a stick and a torch.';panel.append(text);
@@ -730,6 +752,7 @@ export class PlayableLobby {
         const {adventureMode}=draft;
         const choice=adventureMode==='final'||adventureMode==='wilds'?adventureMode:null;
         if(choice==='wilds'&&!wildsUnlocked(game))return {ok:false,reason:wildsRequirement};
+        if(!choice&&!canStartClassic(game.players,draft.map))return {ok:false,reason:classicRequirement};
         if(game.wildsChoice!==choice)this.state.invalidate(game.players);
         game.wildsChoice=choice;
         if(choice){
@@ -1060,6 +1083,7 @@ export class PlayableLobby {
       practiceInputs[p.device]={x:input.walkX||0,y:input.walkY||0};
     }
     this.practice.stepPractice(dt,players,this.state.members,practiceInputs,blocked);
+    if(!blocked)tickFlooMouse(this.state.flooMouse,dt,players.filter(p=>!p.room&&!p.lobbyDisconnected&&this.state.members.get(p.id)?.spawned).map(p=>this.state.members.get(p.id)));
     if(!blocked){
       const ball=this.state.fireplaceBall,wasScored=ball.goalTime>0;
       const scorer=ball.step(dt,(x,y,radius)=>this.practice.blocked(x,y,radius));
@@ -1200,8 +1224,10 @@ export class PlayableLobby {
     c.fillStyle=LOBBY_OUTSIDE;c.fillRect(0,0,w,h);
     c.translate(w/2,h/2);c.scale(view.zoom/2,view.zoom/2);c.translate(-view.x,-view.y);
     this.drawBackdrop(c);
+    drawFlooMouseHole(c);
     drawLobbyCeilingWash(c,LOBBY_FLOOR);
     drawTracks(c,this.practice);
+    drawToys(c,this.practice);
     drawBansheeSteps(c,this.practice,{spacing:20});drawDeathSteps(c,this.practice,{spacing:20});
     c.textAlign='center';
     for(const t of this.practice.targets){
@@ -1230,8 +1256,9 @@ export class PlayableLobby {
     });
     const scene=[
       ...LOBBY_SCENE_PROPS.map(o=>({depth:lobbyPropDepth(o),object:o})),
+      ...(this.getGame().lobbyVictoryChest?[{depth:LOBBY_VICTORY_CHEST.depth,object:LOBBY_VICTORY_CHEST}]:[]),
       ...actorEntries,
-      {depth:FLOO_WITCH.y,witch:true},
+      ...(flooMouseVisible(this.state.flooMouse)?[{depth:this.state.flooMouse.y,witch:true}]:[]),
       ...this.practice.targets.map(target=>({depth:target.y,target})),
       ...(this.state.fireplaceBall.respawnAge===null?[]:['back','front'].map((layer,i)=>({depth:LOBBY_BALL_SPAWN.y+3+2*i,ballLight:layer}))),
       {depth:this.state.fireplaceBall.y+4,ball:this.state.fireplaceBall},
@@ -1244,7 +1271,7 @@ export class PlayableLobby {
         c.restore();continue;
       }
       if(entry.ball){drawLobbyPlayBall(c,entry.ball);continue;}
-      if(entry.witch){this.animator.draw(c,flooWitchActor(),this.practice.time,LOBBY_PLAYER_SIZE);continue;}
+      if(entry.witch){const mouse=this.state.flooMouse,talking=[...this.state.members.values()].some(p=>p.spawned&&p.panel==='floo-witch');drawFlooMouse(c,mouse,this.practice.time,talking);if(mouse.emoteTime>0&&mouse.stage==='active')this.label(mouse.emote,mouse.x,mouse.y-31,12,'#ebd7a5',750);continue;}
       if(entry.actor){
         const actor=entry.actor,slot=this.television.players.get(actor.id)?.slot;
         if(slot!==undefined)drawSeatedLobbyPlayer(c,actor,slot);
@@ -1258,6 +1285,13 @@ export class PlayableLobby {
         drawLobbyFireplace(c,LOBBY_FIREPLACE_GOAL,hearth.goalTime,hearth.lit,this.practice.time,Math.max(0,(this.state.hearthPokeUntil||0)-this.practice.time));
         const known=this.getGame().players.some(p=>this.state.members.get(p.id)?.spawned&&knowsFloo(p,'lobby'));
         drawFlooRune(c,LOBBY_FIREPLACE_GOAL.x+28,LOBBY_FIREPLACE_GOAL.y-43,known);
+        continue;
+      }
+      if(o.id==='victory-chest'){
+        const game=this.getGame(),art=this.lobbyVictoryArt||={lid:0,last:this.practice.time},open=game.players.some(p=>p.ui?.storage==='victory');
+        art.lid+=(Number(open)-art.lid)*(1-Math.exp(-10*Math.max(0,this.practice.time-art.last)));art.last=this.practice.time;
+        c.save();c.translate(o.x,o.y);c.scale(1.4,1.4);paintVictoryChest(c,art.lid,game.lobbyVictoryRewards.some(Boolean),this.practice.time,!game.lobbyVictoryChestOpened);c.restore();
+        if(lobbyObjectNearby(o,game.players,this.state.members,this.television.controllers))this.label(o.name,o.x,lobbyLabelY(o),15,'#f4efdc',650);
         continue;
       }
       if(o.id==='starter-chest')drawLobbyCastShadow(c,o.x,o.y+12,112,22);
@@ -1297,14 +1331,17 @@ export class PlayableLobby {
       const alpha=Math.min(1,hit.life/.12);
       this.label(String(Math.round(hit.amount)),target.x,target.y-above-hit.age*34-hit.offset,18,DAMAGE_COLORS[hit.type]||DAMAGE_COLORS.physical,700,alpha);
     }
+    const victoryPrompts=[];
     for(const p of this.getGame().players){
       const s=this.state.members.get(p.id);if(!s.spawned||p.room||s.panel||p.ui||p.lobbyDisconnected)continue;
       const o=this.interactionFor(p);if(!o)continue;
       const names=controllerButtonNames(p.controllerFamily||'generic'),interact=p.device==='keyboard'?'E':names[this.getGame().mapping?.interact??3];
+      if(o.id==='victory-chest'){victoryPrompts.push(interact);continue;}
       const action=o.id==='floo-witch'?'talk to Professor Ashwick':o.id==='tend-lobby-fire'?'tend fireplace':o.id==='chess-table'?'play chess':o.id==='fireplace-ball'?'kick':o.id==='desk-bell'?'ring':o===FLOO_HEARTH?'use Floo Powder':'interact';
-      const y=o.id==='fireplace-ball'?o.y-25:o===FLOO_HEARTH?o.y+22:o===FLOO_WITCH?o.y-106:lobbyLabelY(o)-18;
+      const y=o.id==='fireplace-ball'?o.y-25:o===FLOO_HEARTH?o.y+22:o.id==='floo-witch'?o.y-44:lobbyLabelY(o)-18;
       this.label(this.television.players.has(p.id)?'Walk away · leave':`${interact} · ${action}`,o.x,y,12,p.color,650);
     }
+    if(victoryPrompts.length)this.label([...new Set(victoryPrompts)].join(' / ')+' - interact',LOBBY_VICTORY_CHEST.x,lobbyLabelY(LOBBY_VICTORY_CHEST)-18,12,'#ffedba',650);
     this.drawToyLabels(actors);
     applyCelShading(c);
     // Typography is drawn at display resolution after scene shading, never pixel-scaled.

@@ -38,7 +38,7 @@ test('outer regions retain native assets and wildlife, and scenery stays bounded
     thicketsByRegion.set(key,count);
    }
   }
-  for(const kind of Object.keys(REALM_ASSETS[env]))assert.ok(found.has(kind),`${env} missing ${kind}`);
+  for(const kind of Object.keys(REALM_ASSETS[env]).filter(k=>!REALM_ASSETS[env][k].authoredOnly))assert.ok(found.has(kind),`${env} missing ${kind}`);
  }
 });
 test('harvest, one-shot ceiling hazards and wildlife survive unload, reload and session restore',()=>{for(const env of REALMS){const g=game(env),entry=travel(g,2,-1),prop=entry.scenery.find(p=>p.kind!=='ceiling_stalactite');prop.depleted=true;const animal=entry.realmState.animals[0];animal.phase=123;const hazard=entry.scenery.find(p=>p.kind==='ceiling_stalactite');if(hazard){Object.assign(g.players[0],{x:hazard.x,y:hazard.rootY});let damage=0;g.hurt=(_p,n)=>damage+=n;for(let i=0;i<22;i++)tickRealmHazards(g,.1);assert.equal(hazard.hazardState,'spent');assert.equal(damage,5);}

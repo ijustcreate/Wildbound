@@ -55,3 +55,46 @@
  #hero-overlays .hero-panel.shared-stash-session .storage-slots{--starter-cell:round(down,min((50cqw - 27px)/8,(100cqh - 39px)/4),1px)}
 }
 #hero-overlays .hero-panel.shared-stash-session>.storage-containers{position:relative}
+
+ /* SCRAP-9 native item inspection */
+#hero-overlays .hero-panel.scrap-shop.storage-shop .item-tooltip{box-sizing:border-box;max-height:calc(100% - 16px);}
+#hero-overlays .hero-panel.scrap-shop.storage-shop .item-tooltip.tooltip-compact>.item-tooltip-price{display:block;overflow:visible;-webkit-line-clamp:unset;font-weight:650;color:#ebd09b!important;}
+
+/* Eight-slot chest row, sold stock on top, complete pack below. */
+#hero-overlays .hero-panel.scrap-shop.storage-shop{display:grid!important;grid-template-columns:minmax(0,1fr);grid-template-rows:26px 16px 30px minmax(0,1fr) 32px auto auto!important;gap:5px!important;padding:9px!important;overflow:hidden!important;background:linear-gradient(130deg,#2f281e,#211d16)!important;border:2px solid #907044!important;border-radius:5px!important;container-type:size;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop>header{color:#fff0cf!important;font:700 17px/1.25 Georgia,serif!important;letter-spacing:.05em;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop>.shop-wallet{color:#f2d69a!important;line-height:16px;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop .robot-intro{display:flex;min-height:0;align-items:center;gap:7px;margin:0;padding:2px 5px;background:#30281e;border:1px solid #806542;border-radius:3px;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop .robot-portrait{width:32px;height:26px;flex:0 0 32px;max-width:32px;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop .robot-intro p{display:block!important;margin:0!important;color:#e7d5b1!important;font:11px/1.15 system-ui!important;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop .robot-chest-grids{min-width:0;min-height:0;display:flex;flex-direction:column;gap:5px;overflow:auto;container-type:size;--robot-cell:max(17px,round(down,min((100cqw - 39px)/8,(100cqh - 95px)/(var(--robot-rows,3) + 4)),1px));}
+#hero-overlays .hero-panel.scrap-shop.storage-shop .robot-chest-section{flex:none;display:flex;flex-direction:column;gap:3px;padding:4px;min-height:0;min-width:0;background:#32291e;border:1px solid #82623e;border-radius:3px;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop .robot-chest-section.active{border-color:#d7af65;box-shadow:inset 0 0 0 1px #b98f4c55;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop .robot-chest-section>header{display:flex;align-items:center;gap:5px;height:24px;min-height:24px;margin:0;color:#f3dfb6!important;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop :is(.robot-buyback>header>button,.robot-backpack>button){height:24px;min-height:24px!important;max-height:24px;border:0!important;border-bottom:1px solid #a58450!important;border-radius:2px!important;padding:3px 5px!important;background:#2a231b!important;color:#e7d6b8!important;font:700 12px/1.15 system-ui!important;white-space:nowrap;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop .robot-buyback>header>button{flex:1 1 auto;width:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop .robot-chest-section.active>button,#hero-overlays .hero-panel.scrap-shop.storage-shop .robot-chest-section.active>header>button{background:#4a3825!important;color:#fff0cb!important;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop .robot-buyback-pager{font:11px/1 system-ui;color:#ebd2a0;flex:0 0 auto;gap:3px;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop .robot-buyback-pager button{width:24px;height:22px;min-height:22px!important;color:#ffebc3!important;background:#4a3825!important;border:1px solid #9d7846!important;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop :is(.robot-buyback-slots,.robot-backpack-slots){flex:none;display:grid!important;width:100%;grid-template-columns:repeat(8,var(--robot-cell));grid-auto-rows:var(--robot-cell);align-content:center;justify-content:center;gap:3px;min-height:0;overflow:visible;padding:0;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop .robot-backpack-slots{grid-template-rows:repeat(4,var(--robot-cell));}
+#hero-overlays .hero-panel.scrap-shop.storage-shop button.robot-item-slot{position:relative;box-sizing:border-box!important;width:100%;height:100%;min-width:0!important;min-height:0!important;max-height:none!important;margin:0!important;padding:2px!important;border:1px solid #896942!important;border-radius:2px!important;background:linear-gradient(120deg,#3b3225,#28231b)!important;box-shadow:inset 0 0 0 1px #76603f!important;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop button.robot-item-slot.empty-slot{background:#251f18!important;border-color:#594830!important;opacity:1!important;box-shadow:none!important;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop button.robot-item-slot:is(.selected,:focus-visible){background:#4c412b!important;outline:2px solid #ffd56e!important;outline-offset:-2px!important;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop .robot-item-slot .item-icon{position:static;width:auto;height:100%;max-width:84%;max-height:90%;object-fit:contain;image-rendering:pixelated;aspect-ratio:1;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop .inventory-quantity{color:#fff0cb!important;font:700 10px/1 system-ui!important;right:2px!important;bottom:2px!important;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop .robot-actions{height:32px;gap:5px;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop .robot-actions button{background:#4d3924!important;color:#fff0c7!important;border-color:#916d42!important;min-height:0!important;font:700 11px/1.1 system-ui!important;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop .robot-actions button:disabled{opacity:.4;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop>.storage-notice{font:11px/1.2 system-ui;color:#eed8ad!important;max-height:26px;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop>small{color:#d2bd97!important;font:10px/1.2 system-ui;margin:0;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop .item-tooltip{background:#211c15f5!important;border-color:#b38c50!important;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop.inventory-tight{grid-template-rows:22px 12px 22px minmax(0,1fr) 28px auto auto!important;gap:3px!important;padding:6px!important;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop.inventory-tight .robot-intro .robot-portrait{width:24px;height:20px;flex-basis:24px;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop.inventory-tight .robot-intro p{font-size:9px!important;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop.inventory-tight .robot-actions{height:28px;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop.inventory-tight>small{font-size:9px;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop.inventory-tight .robot-chest-grids{gap:3px;--robot-cell:max(16px,round(down,min((100cqw - 31px)/8,(100cqh - 82px)/(var(--robot-rows,3) + 4)),1px));}
+#hero-overlays .hero-panel.scrap-shop.storage-shop.inventory-tight .robot-chest-section{padding:3px;gap:2px;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop.inventory-tight .robot-chest-section>header,#hero-overlays .hero-panel.scrap-shop.storage-shop.inventory-tight :is(.robot-buyback>header>button,.robot-backpack>button){height:20px;min-height:20px!important;max-height:20px;}
+#hero-overlays .hero-panel.scrap-shop.storage-shop.inventory-tight :is(.robot-buyback-slots,.robot-backpack-slots){gap:2px;}

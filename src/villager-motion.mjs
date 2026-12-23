@@ -261,7 +261,7 @@ export function replaceVillagerMotion(m) {
   Object.assign(villagerMotion, copy);
 }
 export const villagerAction = (a) =>
-  (a.pickupTime>0?"pickup":a.animationAction) || (a.swimming ? (a.moving ? "swim" : "swim_idle") : a.sitting ? "sit" : a.moving ? (a.walking ? "walk" : "run") : "idle");
+  (a.controlledBy!=null&&a.controlledAttack&&a.animationAction?a.animationAction:a.pickupTime>0?"pickup":a.animationAction) || (a.swimming ? (a.moving ? "swim" : "swim_idle") : a.sitting ? "sit" : a.moving ? (a.walking ? "walk" : "run") : "idle");
 export function drawVillager(c, a, t, m = villagerMotion, suppliedPose = null) {
   const original = villagerById(a.villagerId || "april"),
     spec =

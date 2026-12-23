@@ -10,12 +10,44 @@ const SNACK_DURATION=60,SNACK_LIMIT=3;
 
 const bond = p => p.npcQuests?.scoobyPet;
 export const ownsScooby = p => !!bond(p);
+export const canRecoverScooby = p => !!p.npcQuests?.lostScoobyWhistle;
+export const scoobyLikesExplorer = p => p.npcQuests?.scoobyFriendship===true&&!ownsScooby(p);
+const whistleChecks=new WeakMap();
+function containsWhistle(list){
+ return Array.isArray(list)&&list.some(item=>item&&(item.type===SCOOBY_WHISTLE&&(item.qty??1)>0||containsWhistle(item.contents)));
+}
+export function hasScoobyWhistle(g,p){
+ // Controlled followers temporarily swap the explorer's backpack. Pending
+ // delivery and persistent storage are owned, not lost. A discarded world
+ // drop is no longer in the explorer's possessions.
+ return [p.inventory,p.controlMainLoadout?.inventory,...(p.chests||[]),p.starterChest,
+  p.field?.overflow,p.npcQuests?.gringottsLockbox?.items,p.npcQuests?.train_students?.pending,g.sharedStash].some(containsWhistle);
+}
+export function reconcileScoobyWhistle(g,p,force=false){
+ if(!ownsScooby(p)||!Array.isArray(p.inventory)||g.generatedEnvironment==='lobby'&&g.phase==='play')return false;
+ const now=g.time||0,last=whistleChecks.get(p);
+ if(!force&&last!==undefined&&now>=last&&now-last<1)return false;
+ whistleChecks.set(p,now);
+ if(hasScoobyWhistle(g,p))return false;
+ const pet=ownedScoobyActor(p),saved=bond(p);
+ // Retain health and unexpired buff history across recovery. Losing a
+ // whistle must not become a free full-heal trick or a duplicate pet.
+ const recovery={hp:pet?.hp??saved.hp,snackBuffs:pet?.snackBuffs??saved.snackBuffs};
+ orders.delete(p);
+ p.npcQuests.lostScoobyWhistle=recovery;
+ delete p.npcQuests.scoobyFriendship;
+ delete p.npcQuests.scoobyPet;
+ delete p.scoobyPet;
+ tell(g,p,'Scooby went back to Mystery Inc. Talk to him for a replacement whistle.');
+ g.persist?.();
+ return true;
+}
 export const scoobyIsSummoned = scoobyUsesPetSlot;
 function ownedScoobyActor(p) {
   const pet = p.scoobyPet;
   return pet && pet.owner === p.id && pet.ownerProfileId === p.profileId ? pet : null;
 }
-export const activeScoobyPet = p => scoobyIsSummoned(p) ? ownedScoobyActor(p) : null;
+export const activeScoobyPet = p => { const pet=scoobyIsSummoned(p)?ownedScoobyActor(p):null; return pet&&!pet.mysteryMachineAboard?pet:null; };
 
 function tell(g,p,message) {
   if (p.ui) p.ui.notice = message;
@@ -145,10 +177,37 @@ function summon(g,p,point) {
   };
 }
 
+function isRidingMysteryMachine(g,p) {
+  return !!p.vehicleId && (g.relicHovercars||[]).some(v=>v.id===p.vehicleId&&v.carryItem==='mystery_machine_key'&&
+    (v.occupiedBy===p.id||Object.values(v.seats||{}).includes(p.id)));
+}
+
+// Retain the real companion for the van's window art, but remove it from
+// all world-companion lists and AI until a safe dismount is possible.
+export function boardMysteryMachineScooby(g,p) {
+  if(!scoobyIsSummoned(p))return;
+  const pet=ownedScoobyActor(p)||summon(g,p,{x:p.x,y:p.y});
+  if(!pet.mysteryMachineAboard)orders.delete(p);
+  Object.assign(pet,{mysteryMachineAboard:true,x:p.x,y:p.y,moving:false,moveX:0,moveY:0,
+    attack:0,animationAction:null,trainRide:null,trainDeck:false,trainGround:0,trainVisualLift:0,
+    swimming:false,underBridge:false,jumpHeight:0,jumpVelocity:0,groundHeight:0,pvpTarget:null});
+}
+export function releaseMysteryMachineScooby(g,p) {
+  const pet=ownedScoobyActor(p);
+  if(!pet?.mysteryMachineAboard||!scoobyIsSummoned(p))return;
+  const point=spawnPoint(g,p);
+  if(!point)return; // Retry on the next update; never drop him into a wall.
+  Object.assign(pet,point,{moving:false,swimming:!!p.swimming,underBridge:!!p.underBridge,
+    ownerX:p.x,ownerY:p.y,ownerIdle:0,faceX:p.faceX,faceY:p.faceY,revive:0});
+  delete pet.mysteryMachineAboard;
+}
 export function ensureScoobyPet(g,p) {
+  reconcileScoobyWhistle(g,p);
   if (!scoobyIsSummoned(p)) return null;
-  const live = activeScoobyPet(p);
-  if (live) return live;
+  if(isRidingMysteryMachine(g,p)){boardMysteryMachineScooby(g,p);return null;}
+  releaseMysteryMachineScooby(g,p);
+  const live=ownedScoobyActor(p);
+  if(live)return live.mysteryMachineAboard?null:live;
   const riding = p.trainRide && g.trainTest && !g.trainTest.derailed && !g.trainTest.design.activeRoom && p.hp > 0 && !p.room;
   const point = riding ? {} : spawnPoint(g,p);
   return point ? summon(g,p,point) : null;
@@ -162,12 +221,20 @@ export function dismissScooby(p) {
   delete p.scoobyPet;
 }
 
+export function befriendScooby(g,p) {
+  if(ownsScooby(p)||scoobyLikesExplorer(p)||!take(p.inventory,snack))return false;
+  (p.npcQuests??={}).scoobyFriendship=true;
+  g.persist?.();
+  return true;
+}
+
 export function recruitScooby(g,p) {
   if (ownsScooby(p)) return false;
   if(summonedSlotOccupied(g,p)){tell(g,p,'Return your active pet before calling Scooby.');return false;}
   const inventory = structuredClone(p.inventory);
-  if (!take(inventory,snack)) return false;
-  if (!inventory.some(item => item?.type === SCOOBY_WHISTLE) && !give(inventory,SCOOBY_WHISTLE)) {
+  const recovery=p.npcQuests?.lostScoobyWhistle;
+  if (!scoobyLikesExplorer(p)&&!take(inventory,snack)) return false;
+  if (!inventory.some(item => item?.type === SCOOBY_WHISTLE) && !(recovery&&hasScoobyWhistle(g,p)) && !give(inventory,SCOOBY_WHISTLE)) {
     tell(g,p,'Make room for the Scooby Whistle.');
     return false;
   }
@@ -178,7 +245,9 @@ export function recruitScooby(g,p) {
   }
 
   p.inventory = inventory;
-  (p.npcQuests ??= {}).scoobyPet = {active:true};
+  (p.npcQuests ??= {}).scoobyPet = {active:true,...(recovery||{})};
+  delete p.npcQuests.lostScoobyWhistle;
+  delete p.npcQuests.scoobyFriendship;
   const pet = summon(g,p,point);
   pet.heartTime = 3;
   g.onSound?.('heal',pet);
@@ -188,7 +257,7 @@ export function recruitScooby(g,p) {
 
 export function useScoobyWhistle(g,p) {
   if (!ownsScooby(p)) {
-    tell(g,p,'Offer Scooby a Scooby Snack first.');
+    tell(g,p,'Offer Scooby a Scooby Snack by Mystery Inc., then talk to Shaggy.');
     return;
   }
   if (bond(p).active) {
@@ -214,16 +283,25 @@ export function transferPreviewScooby(g,t) {
   for (const original of t.returnPlayers) {
     const preview = g.players.find(p => p.id === original.id);
     const learned = preview && bond(preview);
-    if (!learned) continue;
-    if (!ownsScooby(original)) {
-      take(original.inventory,snack);
-      if (!original.inventory.some(item => item?.type === SCOOBY_WHISTLE) && !give(original.inventory,SCOOBY_WHISTLE)) {
+    if (!learned) {
+      if(preview&&scoobyLikesExplorer(preview)&&!ownsScooby(original)&&!scoobyLikesExplorer(original)&&take(original.inventory,snack)){
+        (original.npcQuests??={}).scoobyFriendship=true;changed=true;
+      }
+      continue;
+    }
+    const originalStorage={sharedStash:t.returnWildState?.sharedStash??g.sharedStash};
+    const recovering=canRecoverScooby(original)||ownsScooby(original)&&!hasScoobyWhistle(originalStorage,original);
+    if (!ownsScooby(original)||recovering) {
+      if(!scoobyLikesExplorer(original))take(original.inventory,snack);
+      if (!original.inventory.some(item => item?.type === SCOOBY_WHISTLE) && !(recovering&&hasScoobyWhistle(originalStorage,original)) && !give(original.inventory,SCOOBY_WHISTLE)) {
         const quests = original.npcQuests ??= {};
         const deliveries = (quests.train_students ??= {received:{}}).pending ??= [];
         deliveries.push({type:SCOOBY_WHISTLE,qty:1});
       }
     } else if (scoobyIsSummoned(original) === scoobyIsSummoned(preview)) continue;
     (original.npcQuests ??= {}).scoobyPet = {...learned};
+    delete original.npcQuests.lostScoobyWhistle;
+    delete original.npcQuests.scoobyFriendship;
     delete original.scoobyPet;
     changed = true;
   }

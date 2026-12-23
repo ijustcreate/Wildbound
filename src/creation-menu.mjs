@@ -121,7 +121,7 @@ export function buildCreationMenu({panel,state:s,profiles,presets,player,onCreat
     const sample=document.createElement('canvas');sample.width=sample.height=28;sample.className='creation-choice-sample';sample.setAttribute('aria-hidden','true');
     b.append(copy,sample);
     const controls=document.createElement('div');controls.className='creation-style-carousel creation-inline-controls';controls.hidden=true;controls.setAttribute('role','group');controls.setAttribute('aria-label',label);group.append(controls);
-    const step=delta=>{const index=Math.max(0,options.findIndex(([value])=>value===(look[key]||fallback)));look[key]=options[(index+delta+options.length)%options.length][0];updateChoice();refresh();};
+    const step=delta=>{const index=Math.max(0,options.findIndex(([value])=>value===(look[key]||fallback)));const previous=look[key];look[key]=options[(index+delta+options.length)%options.length][0];if(key==='face'){const styles={beard:'fullbeard',stubble:'stubble',goatee:'goatee',long_beard:'longbeard'};if(styles[look.face])look.facialHair=styles[look.face];else if(styles[previous]===look.facialHair)look.facialHair='none';}updateChoice();refresh();};
     const previous=add('‹',()=>step(-1),controls);previous.setAttribute('aria-label','Previous '+label.toLowerCase());
     const count=document.createElement('small');count.className='creation-carousel-count';count.setAttribute('aria-live','polite');controls.append(count);
     const choiceName=document.createElement('span');choiceName.className='creation-carousel-name';

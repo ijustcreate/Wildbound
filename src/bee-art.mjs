@@ -1,3 +1,4 @@
+import {paintWildEye} from './night-wildlife.mjs';
 import {projectPoint,facingIndex} from './player-motion.mjs';
 const frames=new Map();
 const rect=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);};
@@ -26,7 +27,7 @@ export function drawBeePose(c,actor,time){
  volume(c,d,[0,-4,sting?7:9],6.5,9,4.5,true);volume(c,d,[0,6,10],5.5,5,4);
  const head=p([0,12,9]);volume(c,d,[0,12,9],4,3.5,3);
  for(const side of [-1,1]){
-  const eye=p([side*2.5,14,10]);rect(c,eye.x,eye.y,2,2,'#24252a');if(d!==4)rect(c,eye.x,eye.y,1,1,'#e9f0d4');
+  const eye=p([side*2.5,14,10]);rect(c,eye.x,eye.y,2,2,'#24252a');if(d!==4)rect(c,eye.x,eye.y,1,1,'#e9f0d4');if(actor.nightWildEyes&&d!==4)paintWildEye(c,actor,eye.x,eye.y);
   const base=p([side*2,14,10]),tip=p([side*5,19,11+(dead?-3:Math.sin(time*4+side))]);line(c,base,tip,'#39302c');rect(c,tip.x,tip.y,2,1,'#9c672f');
  }
  const tail=p([0,-12,7]),tip=p([0,-16,sting?2:6]);line(c,tail,tip,'#33282a',sting?2:1);
@@ -34,7 +35,7 @@ export function drawBeePose(c,actor,time){
  const collar=p([-2,6,14]);rect(c,collar.x,collar.y,3,1,'#f3d892');
 }
 export function drawBee(c,a,time,size=34){
- const d=facingIndex(a.faceX,a.faceY),flap=Math.floor((time*24+(a.id||0)*.17)%4),sting=a.attack>0||a.state==='sting',dead=a.hp<=0,key=[d,flap,sting,dead].join(':');let image=frames.get(key);
+ const d=facingIndex(a.faceX,a.faceY),flap=Math.floor((time*24+(a.id||0)*.17)%4),sting=a.attack>0||a.state==='sting',dead=a.hp<=0,key=[d,flap,sting,dead,!!a.nightWildEyes].join(':');let image=frames.get(key);
  if(!image&&globalThis.document){image=document.createElement('canvas');image.width=image.height=64;const ctx=image.getContext('2d');ctx.translate(32,32);drawBeePose(ctx,{...a,id:0},flap/24);if(frames.size>=128)frames.delete(frames.keys().next().value);frames.set(key,image);}
  const bob=dead?0:Math.round(Math.sin(time*7+(a.id||0))*1.5);
  c.save();c.imageSmoothingEnabled=false;

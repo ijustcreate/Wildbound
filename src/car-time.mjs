@@ -1,13 +1,13 @@
 import {drawPixelChatText} from './pixel-chat-font.mjs';
+import {CAR_SPEED_PER_MPH as speedPerMph,TIME_CROSSING_SPEED as threshold} from './car-time-speed.mjs';
 
 // Arcade scale shared by the instrument and the crossing detector.
-const speedPerMph=2.5;
-const threshold=88*speedPerMph;
 const flashes=new WeakMap();
 const wheelFires=new WeakMap(),paths=new WeakMap(),fires=new WeakMap();
 export const wheelFireAge=(v,time)=>time-(wheelFires.get(v)??-Infinity);
 export const mapleActive=g=>!!g.trainTest?.finalGame?.neighborhood&&!g.trainTest.finalGame.opened&&!g.trainTest.design?.activeRoom;
-export const sameCarEra=(g,p,v)=>v.kind!=='time-machine'||!mapleActive(g)||!!v.mapleWest===!!p.mapleWest;
+export const mapleWestActive=(g,p)=>mapleActive(g)&&!!(p?.mapleWest??g.trainTest.finalGame.western);
+export const sameCarEra=(g,p,v)=>!mapleActive(g)||(v.kind==='time-machine'?!!v.mapleWest===mapleWestActive(g,p):!mapleWestActive(g,p));
 
 // A pane may show the same coordinates at a different date.
 export function withMapleView(g,p,paint){
@@ -87,14 +87,18 @@ export function flashCar(c,v,g){
  c.restore();
 }
 
-export function drawSpeedometer(c,g,w,h,owners){
+export function drawSpeedometer(c,g,w,h,owners,paneAnchor=null){
  const shown=new Set();
  for(const p of g.players){
   if(!p.vehicleId||p.ui||p.room||owners?.length&&!owners.includes(p.id)||shown.has(p.vehicleId))continue;
   const v=g.house?.vehicles?.find(car=>car.id===p.vehicleId);
   if(!v)continue;
   const speed=carMph(v),text=String(speed);
-  c.save();c.translate(12,h-36-shown.size*29);
+  // The split renderer has a safe interior anchor for irregular diagonal panes.
+  // Keep the entire compact readout within that safe area rather than a clipped pane corner.
+  const x=paneAnchor?Math.max(10,Math.min(w-86,paneAnchor.x-38)):12;
+  const y=paneAnchor?Math.max(10,Math.min(h-36,paneAnchor.y+12))-shown.size*29:h-36-shown.size*29;
+  c.save();c.translate(x,y);
   c.fillStyle='#101c21dc';c.fillRect(0,0,76,24);
   const accent=v.kind==='time-machine'&&v.speed>=threshold?'#79efff':'#f3ca7e';
   c.fillStyle=accent;c.fillRect(0,0,2,24);

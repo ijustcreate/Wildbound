@@ -1,3 +1,4 @@
+import {paintWildEye} from './night-wildlife.mjs';
 import {poseAt,projectPoint,facingIndex,ellipse} from './player-motion.mjs';
 import {paintLayers} from './render-order.mjs';
 
@@ -158,7 +159,7 @@ export function drawBeetle(c,actor,time,model,suppliedPose=null){
   for(const side of sides){const sign=side==='L'?-1:1,eye=projectPoint([pose.head[0]+sign*3.5,pose.head[1]+1,pose.head[2]+1.7],d);
    // Far eyes are hidden in profile and from behind, not painted on the shell.
    if(d===3||d===4||d===5||(d===2&&side==='R')||(d===6&&side==='L'))continue;
-   c.fillStyle=pal.outline;c.fillRect(Math.round(eye.x)-1,Math.round(eye.y),3,2);c.fillStyle=pal.eye;c.fillRect(Math.round(eye.x),Math.round(eye.y),2,1);
+   c.fillStyle=pal.outline;c.fillRect(Math.round(eye.x)-1,Math.round(eye.y),3,2);paintWildEye(c,actor,eye.x,eye.y,pal.eye,2);
   }
  }});
  for(const side of sides){

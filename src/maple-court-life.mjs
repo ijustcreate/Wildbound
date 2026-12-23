@@ -25,7 +25,16 @@ function reconcileTimeCar(g,state,fleet){
   fleet.push(car);
  }
  if(!party?.length)return;
- for(const p of party)if(p.mapleWest==null)p.mapleWest=!!state.western;
+ for(const p of party){
+  if(p.mapleWest==null)p.mapleWest=!!state.western;
+  if(!p.mapleWest)continue;
+  for(const v of g.house.vehicles)if(v.kind!=='time-machine'){
+   if(p.vehicleId===v.id){p.vehicleId=null;p.vehicleSeat=null;p.groundHeight=0;}
+   for(const [seat,id] of Object.entries(v.seats||{}))if(id===p.id)delete v.seats[seat];
+   if(v.occupiedBy===p.id)v.occupiedBy=null;
+  }
+  if(p.rvCabin||p.rvClimb){delete p.rvCabin;delete p.rvClimb;delete p.rvRest;p.groundHeight=0;}
+ }
  car.seats??={};
  for(const [seat,id] of Object.entries(car.seats)){
   if(!party.some(p=>p.id===id&&p.vehicleId===car.id))delete car.seats[seat];
@@ -52,6 +61,26 @@ export function restoreTimeCar(car){
   submerging:false,waterEntry:null,ridersEjected:false,waterProbe:0,hoodOpen:false,effects:null});
 }
 
+ // The relocated Park parcel keeps its ordinal/asset IDs. Move a player
+ // standing in the old cottage and an untouched parked RV once; never reset
+ // any other vehicle, item, damage record or arbitrary outdoor player.
+export function migrateParkParcel(g,state,fleet){
+ if(state.northRiverLayout)return;
+ const rv=fleet.find(v=>v.id==='court-rv');
+ const oldParked=rv&&Math.hypot(rv.x-X(181),rv.y-Y(37))<2;
+ if(oldParked){rv.x=X(183.5);rv.y=Y(9.5);}
+ for(const p of g.players||[]){
+  if(p.room||p.disconnected||p.trainRide)continue;
+  if(oldParked&&p.vehicleId===rv.id){p.x=rv.x;p.y=rv.y;continue;}
+  if(p.vehicleId)continue;
+  if(p.x>X(204-15.5)&&p.x<X(204+15.5)&&p.y>Y(31-15.5)&&p.y<Y(31+15.5)){
+   p.x-=8*14;p.y-=48*14;
+  }else if(p.x>X(181-6.5)&&p.x<X(181+6.5)&&p.y>Y(37-9.5)&&p.y<Y(37+9.5)){
+   p.x+=2.5*14;p.y-=27.5*14;
+  }
+ }
+ state.northRiverLayout=1;
+}
 // Keep street traffic in this expedition, separate from the editable Villa.
 export function syncCourtCars(g){
  const t=g.trainTest,house=g.house;
@@ -59,6 +88,7 @@ export function syncCourtCars(g){
  const state=t.finalGame;
  if(onCourt(t)){
   const fleet=state.courtCars??=makeCourtCars();
+  migrateParkParcel(g,state,fleet);
   if(fleet.length===5){
    const additions=makeCourtCars().slice(5);
    fleet.push(...additions);
@@ -102,7 +132,7 @@ export function courtTarget(g,p){
  const team=mapleTeamTarget(g,p);
  if(team)return team;
  if(p.ui||p.room||p.vehicleId||p.broomMount||p.wingHover||p.hp<=0||p.jumpHeight>0)return null;
- if(activity(g,p))return yardTarget(g,p,[]);
+ if(!p.mapleWest&&activity(g,p))return yardTarget(g,p,[]);
  const island=islandTarget(g,p);if(island)return island;
  const door=cottages.find(b=>doorNear(b,p));
  if(door){

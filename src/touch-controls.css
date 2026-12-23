@@ -560,3 +560,8 @@ body.touch-input-enabled[data-screen="play"] #play { height: var(--mobile-viewpo
 @media (orientation: portrait) and (max-width: 1024px) {
   .has-touch-landing .landing-scene { width: 100%; }
 }
+#web-map-button[hidden]{display:none!important}
+.play-map-toggle {position:fixed;z-index:20;height:36px;padding:0;border:1px solid #b7a576;border-radius:6px;background:#14382eeb;color:#fff0cb;font:700 12px system-ui;cursor:pointer;touch-action:manipulation;white-space:nowrap}
+.play-map-toggle[aria-expanded="true"] {font-size:20px}
+.play-map-toggle:focus-visible {outline:2px solid #fff0cb;outline-offset:2px}
+body:has(dialog[open]) .play-map-toggle {display:none}

@@ -11,11 +11,20 @@ export const PORTAL_ISLAND=[[.88,.875],[.92,.855],[.965,.88],[.98,.935],[.95,.97
 export const REGION_SHAPES={
  jungle:[[.045,.06],[.23,.06],[.33,.045],[.43,.07],[.445,.23],[.42,.35],[.30,.375],[.19,.35],[.07,.38]],
  swamp:[[.70,.04],[.91,.055],[.965,.09],[.95,.29],[.90,.325],[.77,.32],[.71,.29]],
- ice:[[.46,.43],[.53,.405],[.60,.43],[.605,.49],[.655,.51],[.65,.64],[.60,.69],[.57,.665],[.49,.685],[.445,.635],[.45,.54],[.43,.50]],
+ // Frostmere extends north in rolling foothills, stopping short of the
+ // Desert shoulder. Keep the original southern rim and Homestead corridor;
+ // the existing meadow/forest transition pass blends these authored banks.
+ ice:[[.46,.43],[.438,.394],[.423,.343],[.451,.304],[.436,.263],[.456,.21],
+  [.485,.185],[.487,.154],[.516,.125],[.535,.108],[.559,.11],[.584,.13],
+  [.61,.172],[.622,.232],[.60,.28],[.635,.322],[.63,.359],[.61,.404],
+  [.60,.43],[.605,.49],[.655,.51],[.65,.64],[.60,.69],[.57,.665],[.49,.685],[.445,.635],[.45,.54],[.43,.50]],
  graveyard:[[.135,.527],[.23,.515],[.335,.545],[.36,.62],[.34,.82],[.26,.865],[.155,.845],
   [.126,.815],[.110,.778],[.107,.743],[.116,.706],[.123,.659],[.127,.603]],
  house:[[.43,.73],[.56,.72],[.615,.78],[.59,.88],[.44,.875],[.405,.81]]
 };
+ // Only this bounded region changed versus the baked minimap baseline. The
+ // apron includes the 256-world-unit biome blend around the new foothills.
+export const FROSTMERE_SNOW_EXPANSION_BOUNDS=Object.freeze({left:6400,top:704,right:10560,bottom:4512});
 const scale=points=>points.map(([x,y])=>[x*16000,y*9600]);
 // Round the western cape in the shared outline used by movement and surf.
 LAND_OUTLINE.splice(0,1,...[[434,1360],[467,1190],[455,1104],[480,1000],[522,934],

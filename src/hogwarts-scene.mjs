@@ -76,16 +76,14 @@ function mapImage(room,map,width,height,twilight){
 export function drawHogwartsMap(renderer,g,w,h){
  if(renderer.splitChild)return;
  const room=g.trainTest.design.activeRoom,map=hogwartsMap(room),ctx=renderer.ctx,twilight=g.trainTest.activeTwilightReality===true;
- const split=renderer.splitViews?.length>1;
- const mw=split?Math.min(100,Math.round(w*.2)):Math.min(118,Math.round(w*.24)),mh=Math.ceil(mw*map.height/map.width);
+ const mw=renderer.webPopupMap?Math.min(w*.8,(h-54)*map.width/map.height):Math.min(118,Math.round(w*.24)),mh=Math.ceil(mw*map.height/map.width);
  const party=g.players.filter(p=>!p.room),lead=party[0];
  const at=lead&&hogwartsLocalPoint(lead);
  const moving=movingStairsMap(room);
  const atPaw=room===HOGWARTS_TUNNEL_ROOM&&at&&Math.hypot(at.x-pawHub.platform.local.x,at.y-pawHub.platform.local.y)<185;
  const localName=atPaw?'Paw Chamber':room===HOGWARTS_DIVINATION_ROOM?DIVINATION_CLASSROOM:room!==HOGWARTS_TUNNEL_ROOM&&at?
   (moving?movingStairsRegionAt(room,at.x,at.y,g.trainTest.time):hogwartsCastleRoomDisplayName(room,at.x,at.y)):null;
- const {x,y}=split?{x:Math.round(w*(renderer.uiPlayArea?.x??.5)-mw/2),y:32}:
-  placePlayMap(renderer,w,h,mw,mh,{above:16,below:localName?16:3});
+ const {x,y}=placePlayMap(renderer,w,h,mw,mh,{above:16,below:localName?16:3});
  registerPlayMap(renderer,{x,y,w:mw,h:mw*map.height/map.width},
   {left:HOGWARTS_ORIGIN.x,top:HOGWARTS_ORIGIN.y,width:map.width,height:map.height},{room});
  ctx.save();
@@ -106,7 +104,7 @@ export function drawHogwartsMap(renderer,g,w,h){
  if(localName)ctx.fillText(localName,x+mw/2,y+mh+11,mw+2);
  for(let i=party.length-1;i>=0;i--){
   const p=party[i],pos=hogwartsLocalPoint(p);
-  drawMinimapPlayer(ctx,x+pos.x*mw/map.width,y+pos.y*mw/map.width,p,split?.85:1);
+  drawMinimapPlayer(ctx,x+pos.x*mw/map.width,y+pos.y*mw/map.width,p,1);
  }
  ctx.restore();
  if(twilight)drawTwilightMinimapFrame(ctx,x-3,y-16,mw+6,mh+19+(localName?13:0),g.trainTest.time);

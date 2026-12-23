@@ -29,9 +29,9 @@ test('warlock supports walk, cast, hurt and death without changing its gameplay 
   }assert.ok(rasters.size>1);
   const pack=structuredClone(definitionPack(EVENTS,ITEMS));assert.ok(validateWarlockMotion(pack.warlock));assert.doesNotThrow(()=>applyDefinitions(pack,EVENTS,ITEMS));
 });
-test('robot backpack navigation reaches every slot, including the partial final row',()=>{
+test('robot backpack navigation reaches every slot in four eight-column rows',()=>{
   const {g,p}=setup();p.room=1;g.portals=[{id:1,owner:p.id}];p.inventory=[null,{type:'potion',qty:7}];assert.ok(g.openShop(p,'robot'));assert.equal(p.ui.index,1);
-  g.inventoryAction(p,'down');assert.equal(p.ui.index,7);g.inventoryAction(p,'prev');assert.equal(p.ui.index,6);g.inventoryAction(p,'up');assert.equal(p.ui.index,0);
+  g.inventoryAction(p,'down');assert.equal(p.ui.index,9);g.inventoryAction(p,'prev');assert.equal(p.ui.index,8);g.inventoryAction(p,'up');assert.equal(p.ui.index,0);
   g.inventoryAction(p,'next');g.inventoryAction(p,'use');assert.equal(p.coins,21);assert.equal(p.inventory[1],undefined);assert.equal(p.ui.index,1);
   g.inventoryAction(p,'panel');assert.equal(p.ui.robotView,'buyback');g.inventoryAction(p,'use');assert.equal(p.coins,0);assert.equal(p.inventory[0].qty,7);assert.equal(p.robotStock.length,0);
   p.inventory[31]={type:'potion',qty:2};g.inventoryAction(p,'robotView:sell');
@@ -52,9 +52,9 @@ test('robot buyback is atomic, retains sockets and bags, and never duplicates a 
   p.inventory=[];owner.robotStock=[{type:'armor_bag',qty:1,contents:[{type:'hat',qty:1,sockets:['ruby']}]}];p.coins=100;const bag=structuredClone(owner.robotStock[0]);assert.match(buybackStack(p,owner,0),/Bought back/);assert.deepEqual(p.inventory[0],bag);
 });
 test('robot buyback pages expose all old sold items and preserve each players cursor',()=>{
-  const {g,p}=setup(),q=g.addPlayer('pad:1');q.inventory=[];p.room=q.room=1;g.portals=[{id:1,owner:p.id}];p.robotStock=Array.from({length:14},()=>({type:'hat',qty:1}));g.openShop(p,'robot');g.openShop(q,'robot');g.inventoryAction(q,'robotContinue');g.openShop(q,'robot');
-  g.inventoryAction(p,'panel');assert.equal(p.ui.robotIndex,13);g.inventoryAction(p,'robotPage:next');assert.equal(p.ui.robotIndex,7);g.inventoryAction(p,'robotPage:next');assert.equal(p.ui.robotIndex,1);
-  assert.equal(q.ui.robotView,'sell');assert.equal(q.ui.index,0);assert.equal(robotBuybackIndices(p).length,14);
+  const {g,p}=setup(),q=g.addPlayer('pad:1');q.inventory=[];p.room=q.room=1;g.portals=[{id:1,owner:p.id}];p.robotStock=Array.from({length:50},()=>({type:'hat',qty:1}));g.openShop(p,'robot');g.openShop(q,'robot');g.inventoryAction(q,'robotContinue');g.openShop(q,'robot');
+  g.inventoryAction(p,'panel');assert.equal(p.ui.robotIndex,49);g.inventoryAction(p,'down');assert.equal(p.ui.robotIndex,41);g.inventoryAction(p,'down');assert.equal(p.ui.robotIndex,33);g.inventoryAction(p,'down');assert.equal(p.ui.robotView,'sell');assert.equal(p.ui.index,0);g.inventoryAction(p,'up');assert.equal(p.ui.robotIndex,33);g.inventoryAction(p,'robotPage:next');assert.equal(p.ui.robotIndex,25);g.inventoryAction(p,'robotPage:next');assert.equal(p.ui.robotIndex,1);
+  assert.equal(q.ui.robotView,'sell');assert.equal(q.ui.index,0);assert.equal(robotBuybackIndices(p).length,50);
   p.coins=100;g.inventoryAction(p,'use');assert.equal(p.robotStock[1],null);assert.equal(q.inventory.length,0);
 });
 test('friendship conversion clears pinned frames and hostile phases for every tamable species',()=>{

@@ -1,3 +1,4 @@
+import {paintWildEye} from './night-wildlife.mjs';
 import {projectPoint} from './actor-projection.mjs';
 import {pixelVolume as rasterVolume} from './pixel-shapes.mjs';
 import {paintLayers} from './render-order.mjs';
@@ -39,7 +40,7 @@ function spindle(c,a,b,ra,rb,d,pal){
  pixelPolygon(c,[section(.05,lit*(ra-1),-1),section(.4,lit*(ra-1),-1),section(.85,lit*(rb-1),-1),section(.9,0,-1),section(.38,lit*.6,-1),section(.08,lit*.4,-1)],pal.light);
  pixelPolygon(c,[section(.05,-lit*(ra-1)),section(.4,-lit*(ra-1)),section(.85,-lit*(rb-1)),section(.9,-lit*.5),section(.4,-lit*Math.max(1,ra*.45)),section(.08,-lit*Math.max(1,ra*.45))],pal.shade);
 }
-export function drawForestFoxPixels(c,model,pose,d){
+export function drawForestFoxPixels(c,model,pose,d,actor={}){
  const previousDetail=c.__humanoidDetail;c.__humanoidDetail=true;
  try{
  const p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)])),q=[],pal=model.palette,s=model.shape;
@@ -84,7 +85,7 @@ export function drawForestFoxPixels(c,model,pose,d){
   if(normal[0]*Math.sin(angle)+normal[1]*Math.cos(angle)+normal[2]*.25<.25)continue;
   const center=add(add(pose['eye'+side],sideAxis,sign*(s.headRadius*.78-3.36)),up,.2),tangent=norm(add(sideAxis.map(v=>v*.6),forward,-sign*.85));
   p['eye'+side]=projectPoint(center,d);
-  layer('eye '+side,'eye'+side,()=>{const e=p['eye'+side];pixelPolygon(c,[[-1.25,0],[0,.8],[1.25,0],[0,-.6]].map(([x,z])=>projectPoint(add(add(center,tangent,x),up,z),d)),pal.nose);c.fillStyle=pal.eye;c.fillRect(Math.round(e.x*4)/4-.25,Math.round(e.y*4)/4-.25,.75,.75);c.fillStyle=pal.nose;c.fillRect(Math.round(e.x*4)/4,Math.round(e.y*4)/4-.25,.25,.75);},p.head.depth+.65);
+  layer('eye '+side,'eye'+side,()=>{const e=p['eye'+side];pixelPolygon(c,[[-1.25,0],[0,.8],[1.25,0],[0,-.6]].map(([x,z])=>projectPoint(add(add(center,tangent,x),up,z),d)),pal.nose);c.fillStyle=pal.eye;c.fillRect(Math.round(e.x*4)/4-.25,Math.round(e.y*4)/4-.25,.75,.75);c.fillStyle=pal.nose;c.fillRect(Math.round(e.x*4)/4,Math.round(e.y*4)/4-.25,.25,.75);if(actor.nightWildEyes)paintWildEye(c,actor,e.x,e.y,pal.eye);},p.head.depth+.65);
  }
  paintLayers(q,model,d,c,p);return p;
  }finally{c.__humanoidDetail=previousDetail;}

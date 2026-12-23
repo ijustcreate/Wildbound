@@ -1,3 +1,4 @@
+import {damageDebug,traceCone} from './damage-range-debug.mjs';
 import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
 import {clearShot,navigateEnemy} from './navigation.mjs';
 import {REAPER_EQUIPMENT} from './items.mjs';
@@ -61,6 +62,7 @@ export function tickReaper(g,e,players,dt,stats={},beh={}){
  const targets=players.filter(p=>p.hp>0&&!p.room),target=targets.sort((a,b)=>distance(e,a)-distance(e,b))[0];
  if(e.reaperAttack){
   const a=e.reaperAttack,before=a.age;a.age+=dt;e.poseTime=Math.min(1,a.age/.8);
+  if(before<.43&&a.age>=.43&&beh.melee!==false&&damageDebug.enemy)traceCone(g,'enemy',e.x,e.y,88,e.faceX,e.faceY,-.25,'Reaper scythe',e);
   if(before<.43&&a.age>=.43&&beh.melee!==false)for(const p of targets){const d=distance(e,p)||1;if(d<88&&((p.x-e.x)*e.faceX+(p.y-e.y)*e.faceY)/d>-.25&&clearShot(g,e,p))g.hurt(p,e.damage,e);}
   if(a.age>=.8){e.reaperAttack=null;e.cooldown=1.2;e.poseTime=null;e.animationAction='idle';}return;
  }

@@ -1,0 +1,6 @@
+# Expanded Frostmere hockey rink
+Alpha211 extends the rink from 512 × 288 to 1024 × 416 native world units, with actual ice at east/west goal footprints and markings clipped to intact ice. Base puck speed is 163 vs 268 (~39% slower), charged 228 vs 378, with long enough low-friction coast to score; a maximum of seven fading points over 0.28 seconds indicates motion.
+
+Coach Finn offers a native choose/decline dialogue, no setup before explicit confirmation. The five-minute timer is renewed on setup. Each goal samples its four independent physical ice supports. A failed support tips the goal, splashes once and sinks over .85s; goal score/collision disappears immediately and it does not reappear when ice freezes until coach setup. The marked ice surface excludes melting cells as before.
+
+The hockey blade's passive heel-to-toe ground footprint rotates with actual facing. Real displacement produces a modest physical push; stationary contact absorbs an approaching puck, no snap or magnetic attachment. Attacks use the existing strike arc and avoid immediate passive self-contact. Rear/opposite side cannot catch. Native actual movement, goals, sink, timer and reusable summoner checked; previous loot and saves unchanged.

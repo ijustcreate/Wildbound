@@ -1,0 +1,10 @@
+# Night wildlife, forest atmosphere and camp rest — Dec 22, 2026
+
+## Design
+- Surface Wilds hostile animal types get 15% outgoing damage and 10% notice/pursuit/chase range in the existing full-night phase (300–450 seconds of a 480-second cycle). Damage applies at the actual hurt boundary, not by mutating persisted stats. Day, dusk, and dawn use normal stats; allies, pets, controlled actors, practice targets and Merlocks remain unaffected.
+- Four additional streamed roaming spiders maximum, drawn from deterministic forest cells that do not already contain a spider nest; existing local/global population and spawn-placement budget, safety and hibernation still apply. At dawn the extra spiders disappear only when outside 420 units of the party, so no immediate visible pop.
+- Camp Merlocks gather ~30 units from the fire, one lowest valid living post keeps watch beyond the group; resting uses a native lowered seated pose, closed eyes, no carried weapon, small Z emote. A player approach or current threat wakes the group; daylight clears roles.
+- Red eye pixels are authored into visible projected rig eye layers, not fixed floating indicators. Main rig caches include the nocturnal variant. No permanent eyes field written to actors by gameplay, and no new light source allocations or per-frame world sweeps. Natural red skin/fin pigments are unchanged.
+
+## Evidence
+Dedicated units exercise true Game.hurt at day/night/dawn, eligible and excluded animals, actual Wilds notice/pursuit thresholds, streamed nighttime population cap and daytime retirement, camp role/recovery. Native isolated Electron art audit renders day/night all eight facings for 17 animal types plus Merlock, checks visible red pixel delta, actual spawned woodland extra spiders, actual live camp sleep/wake/dawn. 151 checks passed and no console errors on source. The existing forest-fox half-pixel contract failure is reproduced identically on exact Alpha196; not caused by this patch. Final merged package audit required before release. Actual player saves not used.

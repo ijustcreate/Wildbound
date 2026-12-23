@@ -195,7 +195,7 @@ function harborAtmosphere(c,room,t){
 export function drawScoobyCaseMap(renderer,g,w,h){
  const room=scoobyCase(g.trainTest?.design.activeRoom);
  if(!room||renderer.splitChild)return false;
- const c=renderer.ctx,p=pigments[room.theme],mw=Math.min(112,Math.round(w*.26)),scale=mw/room.width,mh=room.height*scale;
+ const c=renderer.ctx,p=pigments[room.theme],mw=renderer.webPopupMap?Math.min(w*.8,(h-64)*room.width/room.height):Math.min(112,Math.round(w*.26)),scale=mw/room.width,mh=room.height*scale;
  const twilight=g.trainTest.activeTwilightReality===true,ink=twilightMapColors;
  const {x,y}=placePlayMap(renderer,w,h,mw,mh,{above:17,below:23});
  const xAt=wx=>x+(wx-room.origin.x)*scale,yAt=wy=>y+(wy-room.origin.y)*scale;

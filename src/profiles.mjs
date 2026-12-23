@@ -1,3 +1,5 @@
+import {ensureOutfits} from './outfit-keeper.mjs';
+import {captureClassicVictory} from './classic-victory-lobby.mjs';
 import {broomProfileInventory} from './broom-mount.mjs';
 import {migrateEmporiumOwl,petRecord,restoreHunterPet} from './hunter-pets.mjs';
 import { BACKPACK_SLOTS, canonicalItemType, freshCharacter, ITEMS, migrateEquipment, migrateLegacySupplies, refreshVitals } from "./items.mjs";
@@ -5,6 +7,7 @@ import { DEFAULT_APPEARANCE } from "./appearance.mjs";
 import {migrateSavedStarterChest} from './starter-chest.mjs';
 import {restoreFollowerControl} from './follower-control.mjs';
 import {knownWeaponCombos} from './weapon-combo-discovery.mjs';
+import {knownClassicAreas,isClassicArea,unlockClassicArea} from './classic-discovery.mjs';
 
 const newerRevision = (...versions) => Math.max(Date.now(), ...versions.map(value => (value || 0) + 1));
 export const cleanCharacterName = (name) =>
@@ -76,7 +79,7 @@ export function prepareCharacterBackup(raw, current, { restoreStash = false } = 
       const tail = " " + suffix;
       hero.name = name.slice(0, 20 - tail.length) + tail;
     }
-    migrateEquipment(hero);
+    migrateEquipment(hero);if(!ensureOutfits(hero))throw Error("Invalid outfit storage in character backup.");
     hero.revision = newerRevision();
     data.heroes.push(hero);
     added++;
@@ -106,7 +109,7 @@ export class Profiles {
         if (raw.version !== 1 || !Array.isArray(raw.heroes) ||
             raw.heroes.some(hero => !hero?.id || !Array.isArray(hero.inventory) || !Array.isArray(hero.chests)) ||
             raw.sharedStash != null && !Array.isArray(raw.sharedStash)) throw Error("Invalid character save");
-        for (const hero of raw.heroes) migrateEquipment(hero);
+        for (const hero of raw.heroes) {migrateEquipment(hero);ensureOutfits(hero);}
         raw.sharedStash ??= [];
         migrateLegacySupplies(raw.sharedStash);
         this.data = raw;
@@ -146,6 +149,7 @@ export class Profiles {
       },
     );
     p.profileId = h.id;
+    p.radarMinimapEnabled=h.radarMinimapEnabled!==false;
     p.name = h.name;
     p.npcQuests = structuredClone(h.npcQuests || {});
     p.hunterPet=restoreHunterPet(h.hunterPet);
@@ -155,6 +159,7 @@ export class Profiles {
     p.equipment = { ...h.equipment };
     p.equipmentSockets=structuredClone(h.equipmentSockets||{});
     p.equipmentRolls=structuredClone(h.equipmentRolls||{});
+    ensureOutfits(h);p.outfits=structuredClone(h.outfits);p.activeOutfit=h.activeOutfit;
     p.chests = structuredClone(h.chests);
     // Starter supplies belong to this selection/session, never a previous user.
     p.starterChest = null;
@@ -196,7 +201,15 @@ export class Profiles {
     for (const player of g.players) {
       const hero = this.data.heroes.find(record => record.id === player.profileId);
       if (!hero) continue;
+      // Personal interface preferences belong to the profile, not an old world checkpoint.
+      const radarEnabled=hero.radarMinimapEnabled!==false;
+      if(player.radarMinimapEnabled!==radarEnabled){player.radarMinimapEnabled=radarEnabled;changed=true;}
       if (hero.wildboundWon && !player.wildboundWon) { player.wildboundWon = true; changed = true; }
+      // Union monotonic character travel discoveries even when loading an older checkpoint.
+      const areas=knownClassicAreas(player,hero),ported=player.field?.wildboundPorted===true||hero.field?.wildboundPorted===true;
+      if(areas.length>knownClassicAreas(player).length||ported&&!player.field?.wildboundPorted){
+        (player.field??={}).classicAreas=areas;if(ported)player.field.wildboundPorted=true;changed=true;
+      }
       const checkpointDiscoveries = knownWeaponCombos(player);
       const discoveries = knownWeaponCombos(player, hero);
       if ((hero.revision || 0) <= (saved.heroes?.[hero.id] ?? -1)) {
@@ -209,6 +222,7 @@ export class Profiles {
       }
       const { ready, hp, hunterPet, starterChest, inventory, equipment, equipmentSockets, equipmentRolls } = player;
       this.assign(player, structuredClone(hero), { preserveStarterChest: true });
+      player.field.classicAreas=areas;if(ported)player.field.wildboundPorted=true;
       if (discoveries.length) player.field.weaponCombos = discoveries;
       player.ready = ready;
       player.hp = Math.min(hp, player.maxHp);
@@ -278,6 +292,12 @@ export class Profiles {
       // Older expedition checkpoints can predate discoveries in the profile.
       if(h.field?.flooGift)(p.field??={}).flooGift=true;
       (p.field??={}).floo=[...new Set([...(h.field?.floo||[]),...(p.field.floo||[])])];
+      p.field.classicAreas=knownClassicAreas(p,h);
+      if(h.field?.wildboundPorted===true)p.field.wildboundPorted=true;
+      // An older Classic save itself is evidence that its participants visited
+      // that map; don't invent a full old travel history from gear or Floo lessons.
+      if(!g.trainTest&&!g.localWorld&&!g.houseWorldsEnabled&&['play','won'].includes(g.phase)&&isClassicArea(g.generatedEnvironment))
+        unlockClassicArea(p,g.generatedEnvironment);
       const discoveries = knownWeaponCombos(p, h);
       if (discoveries.length) {
         p.field ??= {};
@@ -306,6 +326,7 @@ export class Profiles {
         equipment: { ...(loadout.equipment||{}) },
         equipmentSockets:structuredClone(loadout.equipmentSockets||{}),
         equipmentRolls:structuredClone(loadout.equipmentRolls||{}),
+        outfits:structuredClone(p.outfits||h.outfits),activeOutfit:p.activeOutfit??h.activeOutfit,
         chests: structuredClone(p.chests),
         // Deposits are returned to this owner's overflow at next selection.
         starterChest: structuredClone(p.starterChest || null),
@@ -330,6 +351,7 @@ export class Profiles {
       this.data.sharedStash = structuredClone(g.sharedStash || []);
       this.data.stashRevision = newerRevision(this.data.stashRevision, previous?.stash);
     }
+    captureClassicVictory(this.data,g);
     g.profileRevisions = this.revisions;
     return this.save();
   }

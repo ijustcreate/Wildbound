@@ -1,0 +1,3 @@
+# Snapping vine visual polish
+
+Felix identified a green circular spot interrupting the cream jaw band, and an overly bare stem base. Screenshot color sampling matched the native snapping vine drawing: its side/back jaw overlay used the exact root greens. Removed only that overlay, keeping the original jaw geometry, cream band, pink/red palette, highlights, stem, and animation. Added a small staggered four-leaf basal rosette using the existing stem leaf rendering and root palette at the planted pelvis. This is art-only, so collider, hitbox, root anchor, rig and movement are unchanged. Check all eight views, idle and bite, plus the actual in-game villa scene at normal scale.

@@ -1,3 +1,4 @@
+import {observeBabblefishCritter} from './babblefish-emotes.mjs';
 import {drawBriar} from './cemetery-briar.mjs';
 import {vaultColors,vaultIndex} from './cemetery-vaults.mjs';
 import {drawCemeteryTree} from './regions/cemetery/cemetery-tree-art.mjs';
@@ -462,6 +463,7 @@ export function drawGraveyardProp(c,p,time=0,g) {
 
 export function drawGraveyardCritter(c,a,time=0) {
   if(!['grave_moth','crypt_beetle','graveyard_cat','runebound_cat'].includes(a?.kind))return false;
+  observeBabblefishCritter(c,a,{offset:a.kind.endsWith('cat')?29:16});
   if(a.kind==='graveyard_cat'||a.kind==='runebound_cat'){c.save();c.translate(Math.round(a.x),Math.round(a.y));drawHoneyCat(c,a,time);c.restore();return true;}
   c.save();c.translate(Math.round(a.x),Math.round(a.y));
   const phase=time+(a.phase || 0),stride=Math.sin(phase*12)>0?1:-1;

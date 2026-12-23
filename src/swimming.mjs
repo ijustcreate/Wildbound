@@ -1,3 +1,5 @@
+import {UNDER_ICE_CEILING_DEPTH} from './wild-ice-depth.mjs';
+import {emitGameplayFx} from './gameplay-fx.mjs';
 import {beachShore} from './beach-world.mjs';
 import {waterAt} from './environment.mjs';
 import {bridgeAt} from './terrain-support.mjs';
@@ -6,10 +8,16 @@ import {extinguishBurn} from './burn-status.mjs';
 import {twilightSwimRenderOffset,twilightVoidSwimmer} from './wildbound-twilight-edge.mjs';
 import {crossTwilightReality} from './twilight-reality.mjs';
 export const BREATH_SECONDS=20;
-export function splashOnWaterLanding(g,p){
- g.effects||=[];
- g.effects.push({particle:'jump-splash',x:p.x,y:p.y,life:1,duration:1,seed:p.id||0});
- g.onSound?.('splash',p);
+export function splashOnWaterLanding(g,p,depth=waterAt(g,p.x,p.y)){
+ const shallow=depth==='shallow',weight=Math.max(0,Math.min(1,p.landingWeight??.5));
+ const scale=(shallow?.34:.50)+weight*(shallow?.12:.20);
+ const waterImpact=(shallow?.58:.88)+weight*(shallow?.17:.24);
+ // Same native particle and sound, with the shared gameplay effect budget.
+ if(emitGameplayFx(g,'splash',p,{particle:'jump-splash',life:1,scale,waterImpact}))g.onSound?.('splash',p);
+}
+export function waterLandingDepth(g,p){
+ if(p.hp<=0||p.room||p.underWildIce||p.trainRide||p.trainDeck||p.pirateRide||p.vehicleId||p.playLogId||p.broomMount||p.wingHover||p.jumpHeight>0||p.groundHeight>0||p.trainGround>0||bridgeAt(g,p.x,p.y)&&!p.underBridge)return null;
+ const depth=waterAt(g,p.x,p.y);return depth==='water'||depth==='shallow'?depth:p.swimming?'water':null;
 }
 export function waterBelowBridge(g,x,y){if(!bridgeAt(g,x,y))return waterAt(g,x,y);if((g.generatedEnvironment||g.environment)==='beach'){const shore=beachShore(x,g.seed||0);return y<shore-62?'water':y<shore+18?'shallow':'sand';}for(let ring=1;ring<=4;ring++){const kinds=[[ring*32,0],[-ring*32,0],[0,ring*32],[0,-ring*32]].map(([dx,dy])=>waterAt(g,x+dx,y+dy)).filter(kind=>!['bridge','floodbridge','wood'].includes(kind));if(!kinds.length)continue;if(kinds.includes('shallow'))return 'shallow';const wet=kinds.filter(k=>'water'===k).length;if(wet===kinds.length)return 'water';if(wet)return 'shallow';return kinds[0];}return 'shallow';}
 export function inDeepWater(g,p){if(g.trainTest)return !p.trainRide&&!!p.swimming;return !p.room&&!reindeerFrostAt(g,p.x,p.y)&&(bridgeAt(g,p.x,p.y)?!!(p.underBridge||p.swimming)&&waterBelowBridge(g,p.x,p.y)==='water':waterAt(g,p.x,p.y)==='water');}
@@ -41,13 +49,13 @@ export function tickSwimBreath(g,p,input,dt){
  if(p.swimming){
   p.groundHeight=0;p.charge=0;
   const dive=!!input.attack&&!p.ui&&!p.consumeInput;
-  p.diveDepth=Math.max(0,Math.min(1,(p.diveDepth||0)+(dive?.6:-.85)*dt));
+  p.diveDepth=Math.max(p.underWildIce?UNDER_ICE_CEILING_DEPTH:0,Math.min(1,(p.diveDepth||0)+(dive?.6:-.85)*dt));
   if(p.diveDepth>.12){
    p.attack=0;delete p.queuedAttack;delete p.swordStrike;delete p.swordFacing;
    p.divedOnHold=true;
   }
- }else{p.diveDepth=0;delete p.divedOnHold;}
- const underwater=(p.swimming&&p.diveDepth>.12)||!!p.quicksandUnder;
+ }else{p.diveDepth=0;delete p.divedOnHold;delete p.underWildIce;}
+ const underwater=(p.swimming&&(p.underWildIce||p.diveDepth>.12))||!!p.quicksandUnder;
  if(underwater){
   const before=p.breath;p.breath=Math.max(0,p.breath-dt);p.breathVisible=1;
   if(p.breath===0){
@@ -60,7 +68,7 @@ export function tickSwimBreath(g,p,input,dt){
   p.breathVisible=p.breath<BREATH_SECONDS?1:Math.max(0,(p.breathVisible||0)-dt*3);
  }
  p.waterEmit=Math.max(0,(p.waterEmit||0)-dt);
- if(p.swimming&&p.waterEmit===0&&underwater){
+ if(p.swimming&&p.waterEmit===0&&underwater&&!p.northernAquarium){
   p.waterEmit=.52;g.effects||=[];
   g.effects.push({particle:'bubbles',swimDepth:p.diveDepth,x:p.x-(p.faceX||0)*3,y:p.y+2+twilightSwimRenderOffset(p),life:.56,duration:.56,seed:p.id||0});
  }

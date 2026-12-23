@@ -270,7 +270,7 @@ function paintFacePlate(state, id, palette) {
   }
 }
 
-function paintSkull(state) {
+function paintSkull(state, eyeColor) {
   const { view, turn, outline, plane, mark } = state;
   const shape = polygonPixels(turn(skullFaces[view]));
   outline(shape,bone);
@@ -283,6 +283,7 @@ function paintSkull(state) {
     mark(shape,x,-1,3,2,bone.ink);
     mark(shape,x+1,-2,2,1,bone.ink);
     mark(shape,x+1,1,2,1,bone.dark);
+    if(eyeColor){mark(shape,x+1,-1,1,2,eyeColor);mark(shape,x+1,-1,1,1,'#ffc0a5');}
   }
   const center = [0,-2,-4][view];
   mark(shape,center,1,1,2,bone.ink);
@@ -318,7 +319,7 @@ function renderPixels(id, direction, colors, icon) {
   const state = draft(direction);
   if (cowls[id]) paintCowl(state,id,p,direction,icon);
   else if (plates[id]) paintFacePlate(state,id,p);
-  else if (id === "skeleton_skull") paintSkull(state);
+  else if (id === "skeleton_skull") paintSkull(state,p.eyeColor);
   else paintRing(state,icon);
   const pixels = [...state.pixels].map(([cell,color]) => [...unpack(cell),color]);
   if (cache.size >= 160) cache.delete(cache.keys().next().value);

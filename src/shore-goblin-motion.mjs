@@ -36,13 +36,23 @@ export function shoreSwimPose(m,a,time){
  return pose;
 }
 
+// Fold the idle skeleton into a stable seated rest instead of showing a standing cower clip.
+function shoreSleepPose(m,a,t){
+ const p=poseAt(m,'idle',0),breath=Math.sin(t*1.7+(a.merlockPost||0))*.22;
+ for(const [name,v] of Object.entries(p)){
+  if(/^(hip|knee|ankle|foot)/.test(name)){v[2]=Math.max(.5,v[2]*.46);if(/^(knee|ankle|foot)/.test(name))v[1]+=5;}
+  else if(/^(shoulder|elbow|hand|grip|weaponTip)/.test(name)){v[2]=Math.max(1,v[2]-9);v[1]+=2;}
+  else{v[2]=Math.max(1,v[2]-10+breath);v[1]+=1;}
+ }
+ return p;
+}
 // One anatomical construction is projected into all eight facings. Native
 // joints, named layers and painted overrides remain the editing contract.
 export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
  const d=facingIndex(a.faceX,a.faceY),action=shoreGoblinAction(a),clip=m.clips[action]||m.clips.idle;
  const frame=Number.isFinite(a.playerFrame)?a.playerFrame:a.hp<=0?Math.min(clip.length-1,(a.deathTimer??a.deathTime??0)*clip.fps):Number.isFinite(a.poseTime)?a.poseTime*(clip.length-1):t*clip.fps;
  const paddle=a.swimming&&a.hp>0&&['idle','run','walk','guard','spell_prepare'].includes(action);
- const pose=suppliedPose||(paddle?shoreSwimPose(m,a,t):poseAt(m,action,frame)),p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)]));
+ const pose=suppliedPose||(a.merlockSleeping?shoreSleepPose(m,a,t):paddle?shoreSwimPose(m,a,t):poseAt(m,action,frame)),p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)]));
  const pal={...m.palette,...(a.shoreColor===undefined?{}:SHORE_COLORS[((a.shoreColor%3)+3)%3])},q=[],role=a.shoreRole||'spear';
  const add=(bone,id,bones,fn,depth=p[bone].depth,attachmentOrder)=>{if(m.visibility?.[bone]?.[d]!==false)q.push({bone,id,bones,depth,fn,attachmentOrder});};
  const normalize=v=>{const n=Math.hypot(...v)||1;return v.map(x=>x/n);},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],subtract=(a,b)=>a.map((v,i)=>v-b[i]);
@@ -139,7 +149,8 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
    polygon([[sign*.7,-.6,-1],[sign*3,-3.8,1.5],[sign*2,-2.5,-1],[sign*1.5,-3.4,-2]].map(fn),pal.fin);
   },p['fin'+s].depth+.2);
   const eye='eye'+s;add(eye,'Shore eye '+s,[eye],()=>{
-   const e=p[eye],visibleFar=(d===1&&s==='R')||(d===7&&s==='L'),width=visibleFar?2.2:3.2;
+   const e=p[eye];if(a.merlockSleeping){pixelLine(c,{x:e.x-2,y:e.y},{x:e.x+2,y:e.y},pal.shade,1.5);return;}
+   const visibleFar=(d===1&&s==='R')||(d===7&&s==='L'),width=visibleFar?2.2:3.2;
    ellipse(c,e.x,e.y,width+1,4.6,pal.shade);ellipse(c,e.x,e.y,width,3.7,pal.eye);
    pixelLine(c,{x:e.x+.5,y:e.y-2},{x:e.x+.5,y:e.y+1.8},pal.outline,1.5);
    c.fillStyle=pal.bone;c.fillRect(Math.round(e.x-1),Math.round(e.y-2),1,1);
@@ -165,7 +176,7 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
  // The native grip remains the pivot. Carried weapons lean outward from the
  // face; actual attack and cast clips keep the source attachment direction.
  const h=p.gripR,carried=['idle','walk','run','guard','spell_prepare','ready'].includes(action),tipWorld=pose.weaponTipR.map((v,i)=>v+(carried?-side[i]*5-forward[i]*4:0)),tip=projectPoint(tipWorld,d),dx=tip.x-h.x,dy=tip.y-h.y,n=Math.hypot(dx,dy)||1,ux=dx/n,uy=dy/n;
- add('gripR','Shore weapon',['handR','gripR','weaponTipR'],()=>{
+ if(!a.merlockSleeping)add('gripR','Shore weapon',['handR','gripR','weaponTipR'],()=>{
   const length=role==='melee'?.48:role==='healer'?.76:.92,end={x:h.x+dx*length,y:h.y+dy*length},base={x:h.x-dx*.22,y:h.y-dy*.22};
   pixelLine(c,base,end,pal.outline,3);pixelLine(c,base,end,pal.wood,1.7);
   const at=(x,y)=>({x:end.x-uy*x+ux*y,y:end.y+ux*x+uy*y});
@@ -183,7 +194,7 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
    for(const side of [-1,1])polygon([at(side*3,4),at(side*6,7),at(side*5,1),at(side*2,1)],pal.leaf);
   }
  },(p.gripR.depth+p.weaponTipR.depth)/2+.8);
- add('gripR','Shore grip R',['handR','gripR'],()=>{
+ if(!a.merlockSleeping)add('gripR','Shore grip R',['handR','gripR'],()=>{
   ellipse(c,h.x,h.y,3,2.8,pal.outline);ellipse(c,h.x,h.y,2.5,2.2,pal.fin);
   // The shaft passes between the thumb and curled fingers, rather than next
   // to a hanging open hand. Knuckles cross it in all projected views.
@@ -191,4 +202,8 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
   ellipse(c,h.x+uy*2,h.y-ux*2,1.2,1.4,pal.fin);
  },p.gripR.depth+3,{anchors:['Shore weapon'],behind:false});
  paintLayers(q,m,d,c,p);
+ if(a.merlockSleeping&&a.hp>0){
+  const x=Math.round(p.head.x+6),y=Math.round(p.head.y-12-Math.sin(t*2)*2);
+  c.fillStyle='#cadce8';c.fillRect(x,y,4,1);c.fillRect(x+2,y+1,1,1);c.fillRect(x+1,y+2,1,1);c.fillRect(x,y+3,4,1);
+ }
 }

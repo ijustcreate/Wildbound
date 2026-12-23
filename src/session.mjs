@@ -1,3 +1,5 @@
+import {ensureOutfits} from './outfit-keeper.mjs';
+import {hydrateHockeyChestLegacy} from './hockey-rink.mjs';
 import {restoreWildLands, snapshotWildLands} from './wild-lands-session.mjs';
 import {restoreCompartmentRiders} from './train-test.mjs';
 import {clearSwordPolish} from './sword-charge-state.mjs';
@@ -112,7 +114,7 @@ export function restoreSession(saved) {
     // jump values on newer saves.
     if (p.jumpImpulse === undefined || p.jumpImpulse === 125 || p.jumpImpulse === 180 || p.jumpImpulse === 205) p.jumpImpulse = 230;
     if (p.jumpGravity === undefined || p.jumpGravity === 360 || p.jumpGravity === 720) p.jumpGravity = 1200;
-    migrateEquipment(p);
+    migrateEquipment(p);ensureOutfits(p);
     migrateEmporiumOwl(p);
     if(p.field?.gardenManaWard!==undefined)refreshVitals(p);
     p.previousInput = {};
@@ -123,7 +125,7 @@ export function restoreSession(saved) {
     p.dashHeld = false;
   }
   if(saved.wilds){
-    g.trainTest=restoreWildLands(saved.wilds);
+    g.trainTest=restoreWildLands(saved.wilds);hydrateHockeyChestLegacy(g);
     focusExpeditionLayer(g);
     discardStalledWildLandsLobs(g);
     retireLegacyBackyardSpawns(g);

@@ -131,18 +131,18 @@ function garden(l){
   for(const sign of [-1,1])for(let k=0;k<10;k++){
    const v=52+k*1.23;
    if(k===4||k===5)continue;
-   beds.push({x:l.gate.x+sign*(52+Math.round(6*Math.cos(k))),y:Y(v),seed:301+k,kind:blooms[k%3]});
+   beds.push({x:l.gate.x+sign*(52+Math.round(6*Math.cos(k))),y:Y(v-48),seed:301+k,kind:blooms[k%3]});
   }
   // Keep the side garden clear of the garage and its approach.
-  for(const [u,v] of [[176,24],[177,23],[178,23],[179,24],[180,25],[181,25],[184,19],[185,18],[186,17],[186,15]]){
-   beds.push({x:X(u),y:Y(v),seed:u*37+v,kind:blooms[v%3]});
+  for(const [u,v] of [[178,-12],[179,-13],[180,-13],[181,-12],[182,-11],[183,-11],[186,-17],[187,-18],[188,-19],[188,-21]]){
+   beds.push({x:X(u),y:Y(v),seed:u*37+v,kind:blooms[(v%3+3)%3]});
   }
  }
  return beds;
 }
 const borders=lots.map(garden);
 export function drawLots(c,bounds,g,objects,mini){
- if(!mini)drawParked(c,g,objects);
+ if(!mini&&!g.trainTest?.finalGame?.western)drawParked(c,g,objects);
  const visible=(x,y,r)=>x>bounds.left-r&&x<bounds.right+r&&y>bounds.top-r&&y<bounds.bottom+r;
  const frontier=g.trainTest?.finalGame?.western;
  const queue=(depth,courtPaint)=>objects.push({depth,courtPaint});
@@ -175,7 +175,7 @@ export function drawLots(c,bounds,g,objects,mini){
 }
 
 // A wooded apron hides the playable boundary at normal camera zoom.
-import {paintClay,gasLamp} from './maple-frontier.mjs';
+import {paintClay,gasLamp,frontierTint} from './maple-frontier.mjs';
 const meadows=new Map(),extensions=[];
 export function drawWoodlandRim(c,bounds,g,objects,ground){
  if(bounds.left>court.left+36&&bounds.top>court.top+36&&bounds.right<court.right-36&&bounds.bottom<court.bottom-36)return;
@@ -186,8 +186,9 @@ export function drawWoodlandRim(c,bounds,g,objects,ground){
   if(x>bounds.right+128||y>bounds.bottom+280||x+256<bounds.left-120||y+256<bounds.top-100||
      x>=left&&x+256<=right&&y>=top&&y+256<=bottom)continue;
   const id=i*40+j;
-  if(!meadows.has(id))meadows.set(id,paintPixelMeadow({seed:42},x,y,()=>true));
-  c.drawImage(meadows.get(id),x,y,256,256);
+  const west=g.trainTest?.finalGame?.western,key=west?id+':west':id;
+  if(!meadows.has(key)){const native=paintPixelMeadow({seed:42},x,y,()=>true);meadows.set(key,west?frontierTint(native):native);}
+  c.drawImage(meadows.get(key),x,y,256,256);
   for(let k=0;k<10;k++){
    const px=x+256*forestHash(id,k),py=y+256*forestHash(k,id+7);
    if(px>left-20&&px<right+20&&py>top-16&&py<bottom+16||creekDistance(px,py)<115)continue;

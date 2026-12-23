@@ -1,6 +1,44 @@
 import {drawParticleEffect} from './particles.mjs';
 import {carProject} from './car-projection.mjs';
 import {burningTracks,wheelFireAge} from './car-time.mjs';
+// Tiny analytic pixel clusters follow the existing car projection. Their
+// positions are deterministic functions of the simulation phase; no spawned
+// object arrays, random state, or retained trails to update each frame.
+function star(c,x,y,large){
+ x=Math.round(x);y=Math.round(y);
+ c.fillStyle='#70dfff';c.fillRect(x-(large?2:1),y,large?5:3,1);
+ if(large)c.fillRect(x,y-2,1,5);
+ c.fillStyle='#f1fdff';c.fillRect(x,y,1,1);
+}
+export function drawTimeBarrierFront(c,v,g,fx,behind){
+ if(!fx?.heat||((Math.cos(v.heading||0)>=0)!==behind))return;
+ const count=3+Math.round(fx.heat*5),width=v.w||80,length=v.h||144;
+ c.save();
+ for(let i=0;i<count;i++){
+  const t=(fx.phase*.77+i*.368)%1,side=(i%2===0?1:-1),spread=.23+((i*13)%7)*.037;
+  const x=side*(width*spread+t*13),y=-length*.51-7-t*31,z=10+((i*11)%5)*5-t*5;
+  const p=carProject(v,x,y,z),q=carProject(v,x,y+5+t*3,z);
+  c.globalAlpha=fx.heat*(.38+.62*Math.sin(Math.PI*t));
+  c.strokeStyle='#53c5ff';c.lineWidth=1;c.beginPath();c.moveTo(Math.round(p.x),Math.round(p.y));c.lineTo(Math.round(q.x),Math.round(q.y));c.stroke();
+  star(c,p.x,p.y,i%3===0);
+ }
+ c.restore();
+}
+export function drawTimeBarrierSparks(c,v,g,fx){
+ if(!fx?.flux)return;
+ const side=Math.sin(v.heading||0)>=0?1:-1;
+ const count=3+Math.round(fx.flux*4);
+ c.save();
+ for(let i=0;i<count;i++){
+  const t=(fx.phase*.69+i*.281)%1,y=15+((i*17)%46)+5*t;
+  const x=side*(37+4+t*(5+i%3)),z=44-(y-16)*.23+14*t;
+  const p=carProject(v,x,y,z);
+  c.globalAlpha=Math.sqrt(fx.flux)*.96*Math.sin(Math.PI*t);
+  star(c,p.x,p.y,i%3===0);
+ }
+ c.restore();
+}
+
 
 function flame(c,p,time,seed,size){
  c.save();c.translate(Math.round(p.x),Math.round(p.y));c.scale(size,size);

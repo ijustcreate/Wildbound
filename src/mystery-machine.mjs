@@ -1,6 +1,7 @@
 import {groundVehicleSurface} from './vehicle-water.mjs';
 import {expeditionPlayers} from './expedition-player-layers.mjs';
 import {MYSTERY_MACHINE_KEY} from './mystery-machine-items.mjs';
+import {mapleVehicleScene,mapleOutdoor,portableSpawnPoints,mapleVehicleFree} from './portable-vehicle-ground.mjs';
 
 const turns=[0,-.7,.7,-Math.PI/2,Math.PI/2,Math.PI];
 const width=65,height=102,entryRange=77;
@@ -29,7 +30,7 @@ export function useMysteryMachineKey(g,p,index,scene,available){
   if(p.vehicleId?.startsWith?.('mystery-machine-')&&!cars.some(car=>car.id===p.vehicleId)){
     p.vehicleId=null;p.vehicleSeat=null;
   }
-  if(!available||p.swimming||p.vehicleId||p.nothingDesktop||p.trainDeck||(g.trainTest&&scene!=='wilds:surface')){
+  if(!available||p.swimming||p.vehicleId||p.nothingDesktop||p.trainDeck||(g.trainTest&&scene!=='wilds:surface'&&scene!=='maple:surface')||!mapleOutdoor(g,p.x,p.y)){
     notice('Find open ground outdoors to call the Mystery Machine.');return true;
   }
   const owner=p.profileId||p.id;
@@ -44,15 +45,12 @@ export function useMysteryMachineKey(g,p,index,scene,available){
     return true;
   }
   const heading=Math.atan2(p.faceX||0,-(p.faceY??1));
-  const point=turns.map(turn=>{
-    const angle=heading+turn;
-    return {x:p.x+Math.sin(angle)*70,y:p.y-Math.cos(angle)*70};
-  }).find(point=>freeGround(g,point,heading)&&!cars.some(car=>car!==van&&car.scene===scene&&
+  const point=portableSpawnPoints(g,p,heading,mapleVehicleScene(g)?[70,95,120]:[70],turns).find(point=>freeGround(g,point,heading)&&mapleVehicleFree(g,p,point,heading,width,height)&&!cars.some(car=>car!==van&&car.scene===scene&&
     Math.hypot(car.x-point.x,car.y-point.y)<(car.h+height)*.48));
   if(!point){notice('The van needs a clear, dry patch of ground.');return true;}
   const parked={...point,scene,heading,w:width,h:height,carryItem:MYSTERY_MACHINE_KEY,summonedBy:owner,
     speed:0,maxSpeed:228,acceleration:140,reverseSpeed:78,coastDrag:2.25,engineOn:false,occupiedBy:null,seats:{},
-    occupants:{},effects:null,wheelAngle:0,wheelRotation:0,braking:false};
+    occupants:{},effects:null,sink:0,submerging:false,occupiable:true,waterEntry:null,ridersEjected:false,waterProbe:0,waterEffectTime:0,wheelAngle:0,wheelRotation:0,braking:false};
   if(van)Object.assign(van,parked);
   else cars.push({...parked,id:'mystery-machine-'+g.nextId++});
   p.ui=null;p.consumeInput=true;

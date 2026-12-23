@@ -4,7 +4,7 @@ export const cleanSaberName=value=>Array.from(String(value??'').normalize('NFC')
  .replace(/[\p{Cc}\p{Cf}]/gu,'').replace(/\s+/g,' ').trim()).slice(0,SABER_NAME_LIMIT).join('');
 export const saberPaths={
  Red:{name:'Crimson Oath',title:'Sith · Resolve',lore:'Passion is a furnace. Command its heat, or become its fuel.',bonus:'Fury: +6 blade damage',stats:{damage:42}},
- Orange:{name:'Ember Pilgrim',title:'Wanderer · Courage',lore:'No council lights your road. Carry a flame for those who follow.',bonus:'Long flame: +12 melee reach',stats:{reach:102}},
+ Orange:{name:'Ember Pilgrim',title:'Wanderer · Courage',lore:'No council lights your road. Carry a flame for those who follow.',bonus:'Quick recovery: 12% shorter normal melee attack cycles (does not stack)',stats:{meleeRecovery:.12}},
  Yellow:{name:'Sentinel Dawn',title:'Sentinel · Vigilance',lore:'The watch ends only when the last traveller is safely home.',bonus:'Watchkeeper: +3 armor',stats:{armor:3}},
  Green:{name:'Grove Whisper',title:'Consular · Harmony',lore:'Listen before you strike. Even the oldest roots can find new water.',bonus:'Living current: +0.6 health/sec',stats:{hpRegen:.6}},
  Blue:{name:'Guardian Vow',title:'Jedi · Protection',lore:'Stand between the storm and someone who cannot stand alone.',bonus:'Steadfast: +18 maximum health',stats:{maxHp:18}},

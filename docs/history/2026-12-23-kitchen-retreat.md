@@ -1,0 +1,3 @@
+# Kitchen monkey retreat follow-up
+
+The full native 10-survivor stress run exposed one holdout: straight-line distance picked an adjacent hallway exit across the kitchen's solid partition. Choose the verified kitchen exterior door when a fleeing monkey is inside the kitchen zone; if another route stops progressing for two seconds, select an alternate actual unlocked exterior door and retry using existing collision. The prior banana placement avoids opening the board invitation on completion. Full native check passed 17/17 with all survivors leaving and no renderer errors. Earlier 214 stress had nine of ten exiting and one holdout; the follow-up corrects it. Native script: verify-kitchen-monkeys-all.cjs.

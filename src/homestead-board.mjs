@@ -1,3 +1,4 @@
+import {BOARD_FINALE_EVENT,boardFinaleHoldLabel} from './board-finale-art.mjs';
 import {awardHomeChest} from './treasure-workshop.mjs';
 import {onCourt} from './maple-court.mjs';
 import {syncCourtCars} from './maple-court-life.mjs';
@@ -10,6 +11,7 @@ import {spawnBoardCardActor,spawnHomesteadBoardEncounter} from './wild-biome-spa
 import {actionInputLabel} from './action-prompts.mjs';
 import {boardTableSupport} from './board-table.mjs';
 import {expeditionPlayers} from './expedition-player-layers.mjs';
+import {markWildboundPorted} from './classic-discovery.mjs';
 
 import {boardSites,drawWildBoardCard,wildBoardCards,wildBoardPortal} from './wild-board-cards.mjs';
 import {beginBoardEncounter,boardLanding,inBoardRoom,moveBoardTraveler,tickBoardEncounters} from './wild-board-encounters.mjs';
@@ -87,7 +89,7 @@ function nativeView(g,s){
   players:s.pawns,phase:'play',enemies:[],worldTravel:null,houseWorldsEnabled:false,
   diceCount:g.diceCount,eventDuration:g.eventDuration,random:()=>g.random(),
   message:text=>g.message?.(view.roll?.centerLanding?
-   'Center reached! Hold E / Xbox Y / Switch X to call WILDBOUND.':text),onSound:(cue,actor)=>g.onSound?.(cue,g.players.find(p=>p.id===actor?.id)||actor),
+   'Center reached! Hold E / Xbox Y / Switch X / Touch Interact to shout WILDBOUND!':text),onSound:(cue,actor)=>g.onSound?.(cue,g.players.find(p=>p.id===actor?.id)||actor),
   spawnEvent(){resolveLanding(g,s,this);},
  });
  return view;
@@ -144,13 +146,13 @@ export function homesteadBoardPrompt(g,p){
  const s=g.trainTest.homesteadBoard;
  if(onCourt(g.trainTest))return 'READ THE RULES · PLAY WILDBOUND';
  if(!s||!s.roll&&!s.portal&&restartable(g,s))return 'PLAY WILDBOUND';
- if(s.finale)return 'HOLD E / Y · CALL WILDBOUND';
+ if(s.finale){const owner=g.players.find(a=>a.id===s.finale.owner);return boardFinaleHoldLabel({players:[owner].filter(Boolean),finale:s.finale},globalThis.document?.body?.classList.contains('touch-input-enabled'))+' · SHOUT WILDBOUND!';}
  if(turnWarnings.get(p)>g.trainTest.time&&wrongTurn(s,p))return "It's not your turn.";
  if(s.portal)return '';
  if(s.follow)return '';
  if(s.roll)return 'WILDBOUND · DICE ROLLING';
  const fallen=fallenBoardRoller(g);if(fallen)return waitingFor(fallen);
- if(s.pawns.some(q=>q.id===p.id&&q.progress>=FINISH))return 'CALL WILDBOUND';
+ if(s.pawns.some(q=>q.id===p.id&&q.progress>=FINISH))return 'SHOUT WILDBOUND!';
  if(!canContinue(g,s))return 'WILDBOUND · A PAWN REACHED THE CENTER';
  const owner=whoseTurn(s);
  if(owner&&owner.id!==p.id)return 'WILDBOUND · '+owner.name.toUpperCase()+'’S TURN';
@@ -173,22 +175,49 @@ function invitePlayers(g,p){
  return true;
 }
 
+export function boardInvitationButtons(p,input={}){
+ return p.device==='keyboard'?{accept:!!(input.interact||input.use),cancel:!!(input.jump||input.close)}:
+  {accept:!!input.use,cancel:!!input.close};
+}
+function endInvitation(t,party){
+ t.boardInvitationRelease=new Set(party.map(q=>q.id));delete t.boardInvitation;
+}
+// Swallow gameplay input from the closing face buttons until each member
+// releases. This prevents A from jumping and B from looting on dismissal.
+export function releaseBoardInvitationInputs(g,inputs){
+ const t=g.trainTest,held=t?.boardInvitationRelease;
+ if(!held?.size||t.boardInvitation)return inputs;
+ const filtered={...inputs};
+ for(const p of g.players){
+  if(!held.has(p.id))continue;
+  const input=inputs[p.device]||{};
+  if(input.use||input.close||input.interact||input.jump||input.loot||input.attack)filtered[p.device]={};
+  else held.delete(p.id);
+ }
+ if(!held.size)delete t.boardInvitationRelease;
+ return filtered;
+}
 export function tickBoardInvitation(g,inputs){
  const t=g.trainTest,s=t?.boardInvitation;
  if(!s)return false;
  const party=expeditionPlayers(g).filter(q=>!q.spectator),owner=party.find(q=>q.id===s.owner);
  if(!owner||!access(g,owner)||s.players.length!==party.length||party.some(q=>!s.players.includes(q.id)||!insideHouse(g,q))){
-  delete t.boardInvitation;return true;
+  endInvitation(t,party);return true;
  }
+ let cancel=false;const pointer=s.pointer;delete s.pointer;
  for(const q of party){
-  const input=inputs[q.device]||{},old=t.previous.get(q.id)||{};
+  const input=inputs[q.device]||{};
   t.previous.set(q.id,{...input});
-  if(input.jump&&!old.jump){delete t.boardInvitation;return true;}
-  if(!input.interact)s.released.add(q.id);
-  if(input.interact&&s.released.delete(q.id))s.ready.add(q.id);
+  const buttons=boardInvitationButtons(q,input);
+  if(!buttons.accept&&!buttons.cancel)s.released.add(q.id);
+  if(pointer?.id===q.id){if(pointer.command==='cancel')cancel=true;else if(pointer.command==='accept')s.ready.add(q.id);}
+  if((buttons.accept||buttons.cancel)&&s.released.delete(q.id)){
+   if(buttons.cancel)cancel=true;else s.ready.add(q.id);
+  }
  }
+ if(cancel){endInvitation(t,party);return true;}
  if(party.every(q=>s.ready.has(q.id))){
-  delete t.boardInvitation;
+  endInvitation(t,party);
   t.finalGame.neighborhood=false;
   syncCourtCars(g);
   t.notice='The mist closes around the house.';t.noticeUntil=t.time+3;
@@ -315,7 +344,7 @@ function resolveLanding(g,s,view){
   }
  }
  const danger=['challenge','defeat','survive','mireheart'].includes(card.mode);
- view.event={emblem:danger?'danger':travel||card.mode==='trail'?'discovery':'ordinary',name:card.name,tip:card.hazard==='lightning'?'Stand by each lightning rod':card.steps[0],verse:card.verse,destination:travel?site.name:null,cardId:card.id};
+ view.event={emblem:danger?'danger':travel||card.mode==='trail'?'discovery':'ordinary',name:card.name,tip:card.hazard==='lightning'?'Carry one lightning rod outside and place it in the yard':card.steps[0],verse:card.verse,destination:travel?site.name:null,cardId:card.id};
  if(openingLion&&travel){
   view.event.name=lionCard.name;
   view.event.verse=lionCard.verse;
@@ -344,7 +373,8 @@ export function homesteadBoardView(g,closeup=false){
  const s=t.homesteadBoard;
  const roll=closeup&&(s?.portal&&t.time>=s.portal.startsAt||s?.roll?.teleported)?null:s?.roll||null;
  if(closeup&&!roll)return null;
- return {...s,players:s?.pawns||pawns(g),roll,time:g.time,generatedEnvironment:'forest'};
+ const owner=g.players.find(p=>p.id===s?.finale?.owner);
+ return {...s,...(s?.finale?{event:BOARD_FINALE_EVENT,finaleControlFamily:owner?.controllerFamily,finaleDevice:owner?.device}:{}),players:s?.pawns||pawns(g),roll,time:g.time,generatedEnvironment:'forest'};
 }
 
 export function dismissHomesteadBoardResult(g){
@@ -437,6 +467,7 @@ export function tickHomesteadBoard(g,dt,inputs={}){
    const landing=inBoardRoom(g,quest.room,()=>boardLanding(g,quest,32));
    if(landing){
     moveBoardTraveler(g,p,{...landing,room:quest.room});
+    if(g.trainTest.finalGame)markWildboundPorted(p);
     quest.travelers.push(p.id);
    }else g.message?.('No clear landing. The portal remains open.');
    return false;
@@ -476,7 +507,7 @@ export function tickHomesteadBoard(g,dt,inputs={}){
   tickBoardSequence(view,dt,controls);sync(s,view);
   if(oldRoll.centerLanding&&!wasResolved&&s.roll){
    s.finale={owner:oldRoll.playerId,age:0,hold:0,released:false};
-   s.event={name:'Call WILDBOUND',tip:'Hold E / Xbox Y / Switch X to call out.'};
+   s.event={...BOARD_FINALE_EVENT};
   }
   if(!s.roll){dismissedPlayerId=oldRoll.playerId;beginHomeResult(g,s,oldRoll);}
   if(wasResolved!==oldRoll.resolved||!s.roll)g.persist?.();
@@ -496,6 +527,7 @@ export function tickHomesteadBoard(g,dt,inputs={}){
     g.message?.('The garden mist breaks. The path home is yours to find.');
    }
    moveBoardTraveler(g,p,{...spot,room:portal.room});
+   if(final)markWildboundPorted(p);
    const q=inBoardRoom(g,portal.room,()=>beginBoardEncounter(g,s,portal.card,spot,p.id,portal.home));
    if(portal.card.id===firstHunt.id)inBoardRoom(g,null,()=>{
     for(let i=0;i<2;i++){

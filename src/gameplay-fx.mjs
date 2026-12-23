@@ -154,6 +154,12 @@ export function drawActorGameplayFx(c,g,a,size,layer='front'){
  drawReturnedHeartGlow(c,a,g.time,x,y,size,layer);
  for(const id of actorGameplayStatuses(a,g.time))drawGameplayFx(c,id,x,y,g.time,Number(a.id)||0,context);
  if(layer==='front')drawManaWardSparkles(c,a,g.time,x,y);
+ if(layer==='front'&&a.iceSpinSparkle>0&&a.hp>0){
+  // Five tiny deterministic glints, no screen-wide particle emitter.
+  const age=2-a.iceSpinSparkle,fade=Math.min(1,a.iceSpinSparkle/.4);c.save();c.globalAlpha*=fade;
+  for(let i=0;i<5;i++){const phase=(age*.9+i*.19)%1,angle=i*Math.PI*2/5+age*.8;const px=Math.round(x+Math.cos(angle)*(6+phase*13)),py=Math.round(y-3+Math.sin(angle)*(3+phase*5)-Math.sin(phase*Math.PI)*8);
+   c.fillStyle='#b4f3f4';c.fillRect(px-1,py,3,1);c.fillRect(px,py-1,1,3);if(phase<.5){c.fillStyle='#ffffff';c.fillRect(px,py,1,1);}}c.restore();
+ }
  if(layer==='front'&&a.moving&&['hand1','hand2'].some(slot=>ITEMS[a.equipment?.[slot]]?.quidditchCup))
   drawGameplayFx(c,'scooby-snack-sparkle',x,y-16,g.time,Number(a.id)||0);
  drawActorLevelUp(c,g,a,x,y,layer);

@@ -1,3 +1,5 @@
+import {iceSurfaceMotion} from './ice-skating.mjs';
+import {classicIceMeltDepthAt} from './ice-thermal.mjs';
 import {openWorldChest} from './world-chest.mjs';
 import {applyTreeFall} from './tree-fall.mjs';
 import {drawBiomeSprite} from './biome-sprites.mjs';
@@ -27,11 +29,12 @@ export function drawWinterTile(c,kind,x,y,size=32){
  c.strokeStyle='#5f91ad';c.beginPath();c.moveTo(x+size-3,y+4+r*5);c.lineTo(x+size-11,y+9+r*6);c.lineTo(x+size-15,y+8+r*4);c.stroke();
  c.fillStyle='#eefcff';c.fillRect(x+7+Math.floor(r*15),y+5+Math.floor(r*13),2,1);
 }
+export function winterLakeBasinMetric(px,py){return Math.min(((px-432)/224)**2+((py-448)/176)**2,((px-1200)/192)**2+((py-1120)/224)**2);}
 export function iceWorld(seed){
  const terrain=Array(2500).fill('snow'),scenery=[];
  for(let y=0;y<50;y++)for(let x=0;x<50;x++){
   const px=x*32+16,py=y*32+16,r=hash(x+seed*.07,y);
-  const lake=((px-432)/224)**2+((py-448)/176)**2<1||((px-1200)/192)**2+((py-1120)/224)**2<1;
+  const lake=winterLakeBasinMetric(px,py)<1;
   if(lake||(r>.88&&Math.hypot(px-800,py-800)>170))terrain[y*50+x]='ice';
   if(x>1&&x<48&&y>1&&y<48&&!lake&&Math.hypot(px-800,py-800)>205&&r>.82){
    const n=hash(y+seed,x),kind=n<.26?'snow_tree':n<.43?'ice_rock':n<.59?'snow_drift':n<.72?'frost_shrub':n<.84?'ice_spire':n<.985?'frozen_log':'winter_cache';
@@ -52,14 +55,8 @@ export function iceWorld(seed){
 export function snowAt(g,x,y){if(g.generatedEnvironment!=='ice')return 0;const depth=g.snowDepth||0;return Math.min(1,depth*(.75+hash(Math.floor(x/64),Math.floor(y/64))*.25));}
 export function snowCoverDepth(g,x,y){return snowAt(g,x,y)*18;}
 export function snowShadowFactor(g,x,y){return 1-snowAt(g,x,y)*.84;}
-export function iceMotion(g,p,mx,my,speed,dt){
- const tile=g.terrain?.[Math.floor(p.y/32)*50+Math.floor(p.x/32)];
- if(p.broomMount||g.generatedEnvironment!=='ice'||tile!=='ice'){p.slideX=p.slideY=0;return {dx:mx*speed*dt,dy:my*speed*dt};}
- const moving=Math.hypot(mx,my)>.05,snow=snowAt(g,p.x,p.y),grip=1-Math.exp(-dt*(moving?3.8+snow*9:1.7+snow*10));
- p.slideX=(p.slideX||0)+(mx*speed-(p.slideX||0))*grip;p.slideY=(p.slideY||0)+(my*speed-(p.slideY||0))*grip;
- if(Math.hypot(p.slideX,p.slideY)<1)p.slideX=p.slideY=0;
- return {dx:p.slideX*dt,dy:p.slideY*dt};
-}
+export function classicIceAt(g,x,y){return g.generatedEnvironment==='ice'&&g.terrain?.[Math.floor(y/32)*50+Math.floor(x/32)]==='ice'&&!classicIceMeltDepthAt(g,x,y);}
+export function iceMotion(g,p,mx,my,speed,dt){return iceSurfaceMotion(p,classicIceAt(g,p.x,p.y),snowAt(g,p.x,p.y),mx,my,speed,dt);}
 export function interactIce(g,p){
  if(g.generatedEnvironment!=='ice')return false;
  const prop=g.scenery.filter(s=>(!s.used||s.kind==='winter_cache')&&['frost_shrub','winter_cache'].includes(s.kind)).map(s=>({s,b:iceBase(s)})).filter(({b})=>Math.hypot(p.x-b.x,p.y+14-b.y)<48).sort((a,b)=>Math.hypot(p.x-a.b.x,p.y-a.b.y)-Math.hypot(p.x-b.b.x,p.y-b.b.y))[0]?.s;

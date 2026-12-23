@@ -30,7 +30,7 @@ const outside=p=>p.hp>0&&!p.room&&!p.trainRide&&!p.vehicleId;
 const clamp=x=>Math.max(0,Math.min(1,x));
 export const bossActor=e=>!!(e.boss||e.cryptBoss||e.denQueen||e.wildSlimeRole==='boss'||e.trialRole==='boss'||e.kind==='scorpion_boss'||encounterRole(e)==='boss');
 export const titleOf=key=>String(key||'Unknown').replace(/[_-]/g,' ').replace(/\b\w/g,s=>s.toUpperCase());
-export const actorName=e=>e.denQueen?'Silk Queen':e.wildSlimeRole==='boss'?'Mireheart':e.name||titleOf(e.kind);
+export const actorName=e=>e.denQueen?'Silk Queen':e.wildSlimeRole==='boss'?(e.name||'Mireheart'):e.name||titleOf(e.kind);
 export const sceneFor=g=>scenes.get(g);
 // Stable feeding grounds leave most of the landscape empty. Walking or waiting
 // nearby never rerolls the chance of encountering a flock.

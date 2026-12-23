@@ -1,3 +1,5 @@
+import {damageDebug,traceCone,traceCircle,traceRect} from './damage-range-debug.mjs';
+import {giantSceneryScale} from './strange-mushroom.mjs';
 import {parking,borrower} from './maple-yard-play.mjs';
 import {caches} from './regional-caches.mjs';
 import {siteChest,worldChestFor,mailboxLoot,supplyLoot} from './world-chest.mjs';
@@ -6,7 +8,7 @@ import {damageRailwayBridge} from './train-bridges.mjs';
 import {nearbyScenery} from './performance.mjs';
 import {setTreeFallDirection} from './tree-fall.mjs';
 import {propBase} from './environment.mjs';
-import {damageOverlookProjectile,damageOverlookVehicle} from './overlook-maze.mjs';
+import {damageOverlookProjectile,damageOverlookVehicle,damageOverlookVehicleContact} from './overlook-maze.mjs';
 import {houseFurnitureKinds} from './house-furniture-model.mjs';
 import {paintSofaDebris,sofaFragmentColors} from './house-sofa-debris.mjs';
 
@@ -127,11 +129,20 @@ function damageCell(g,b,n,damage,dx=0,dy=0){
   }
   burst(g,impact||at(b,n),b,dx,dy,broken);return true;
 }
+// Authored home invasion can burst only an eligible real, active furnishing.
+export function breakPlantEventFurniture(g,b){
+ const home=wildHomestead(g.trainTest?.design);
+ if(!home||!g.house||!home.furniture.includes(b)||b.destroyed||b.destructible===false||!['bed','desk','sofa','couch'].includes(b.kind))return false;
+ b.destructionGroup='furniture';
+ for(let n=0;n<cols(b)*rows(b);n++)damageCell(g,b,n,toughness(g,b));
+ return !!b.destroyed;
+}
 // A sword strike only reaches the nearest exposed section; it cannot damage
 // another room through an intact intervening wall.
-export function damageStructureMelee(g,p,damage,range,spin=false){
+export function damageStructureMelee(g,p,damage,range,spin=false,energyCut=false){
   if(!onCourt(g.trainTest)&&damageRailwayBridge(g,p,damage,range,spin))return true;
   if(!g.house||!(damage>0))return false;
+  if(damageDebug.player){if(spin)traceCircle(g,'player',p.x,p.y,range,'Structure melee • cell surface',p);else traceCone(g,'player',p.x,p.y,range,p.faceX||0,p.faceY||0,.35,'Structure melee • cell surface',p);}
   let best=null;
   for(const b of query(g,p.x,p.y,range))for(const cell of cells(b,p.x,p.y,range)){
     if(b.sectionDamage?.[cell.n]?.broken)continue;
@@ -140,7 +151,8 @@ export function damageStructureMelee(g,p,damage,range,spin=false){
     let clear=true;for(let n=1,steps=Math.ceil(d/5);n<steps;n++)if(g.projectileBlocked?.(p.x+dx*n/steps,p.y+dy*n/steps,.5)){clear=false;break;}
     if(clear&&(!best||d<best.d||Math.abs(d-best.d)<.01&&b.kind==='window'&&best.b.kind!=='window'))best={b,...cell,d};
   }
-  return !!best&&damageCell(g,best.b,best.n,best.b.kind==='window'?toughness(g,best.b):20,p.faceX||0,p.faceY||0);
+  if(best&&damageDebug.player)traceRect(g,'player',best.rect.x,best.rect.y,best.rect.w,best.rect.h,'Selected structural cell',p);
+  return !!best&&damageCell(g,best.b,best.n,best.b.kind==='window'?toughness(g,best.b):energyCut?Math.max(20*giantSceneryScale(p),damage):20*giantSceneryScale(p),p.faceX||0,p.faceY||0);
 }
 function nearbyChests(g,x,y,reach){
  if(onCourt(g.trainTest))return [];
@@ -201,6 +213,39 @@ export function damageStructureVehicle(g,bumper,speed,halfWidth,pushDt=0){
   if(best){let cells=hit.get(best.b);if(!cells)hit.set(best.b,cells=new Set());cells.add(best.n);}
  }
  let changed=false;for(const [b,cells]of hit)for(const n of cells)changed=damageCell(g,b,n,damage,bumper.faceX,bumper.faceY)||changed;
+ return changed;
+}
+// The movement solver supplies only circles that actually collided. Deduplicate
+// section IDs across axles, limit each pulse to exposed intersected cells,
+// and let sectionBlocked remain the sole authority for opening the breach.
+export function damageStructureVehicleContact(g,contacts,bumper,damage,player){
+ if(!(damage>0))return false;
+ const hit=new Map(),chests=new Set();
+ for(const probe of contacts){
+  if(!probe)continue;
+  const {x,y}=probe,r=Math.max(34,probe.r); // structureBlocked's real vehicle radius floor
+  if(damageDebug.player)traceCircle(g,'player',x,y,onCourt(g.trainTest)?probe.r:r,'Vehicle structure contact',player);
+  for(const chest of nearbyChests(g,x,y,r+24)){
+   if(Math.abs(chest.x-x)<r+21&&Math.abs(chest.y-y)<r+12)chests.add(chest);
+  }
+  for(const b of query(g,x,y,r)){
+   const asset=b.leafOf||b;
+   if(asset.destructible===false||asset.solid===false||asset.destroyed||asset.wallMounted||asset.kind==='rug')continue;
+   const radius=asset.courtKey?probe.r:r;
+   for(const cell of cells(b,x,y,radius)){
+    const n=asset.fixture||asset.kind==='floo-hearth'||asset.destructionGroup==='doors'&&Math.max(asset.w,asset.h)<80?0:cell.n;
+    if(asset.sectionDamage?.[n]?.broken||rectDistance(cell.rect,x,y)>=radius)continue;
+    let parts=hit.get(asset);if(!parts)hit.set(asset,parts=new Map());
+    if(!parts.has(n))parts.set(n,{b,rect:cell.rect});
+   }
+  }
+ }
+ let changed=damageOverlookVehicleContact(g,contacts,bumper,damage);
+ for(const chest of chests)changed=smashChest(g,chest,damage)||changed;
+ for(const parts of hit.values())for(const [n,{b,rect}] of parts){
+  if(damageDebug.player)traceRect(g,'player',rect.x,rect.y,rect.w,rect.h,'Vehicle damaged section',player);
+  changed=damageCell(g,b,n,damage,bumper.faceX,bumper.faceY)||changed;
+ }
  return changed;
 }
 export function damageStructureProjectile(g,bolt){

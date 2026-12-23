@@ -141,38 +141,53 @@ export function drawRoofChristmasLights(c,geometry){
  }c.restore();
 }
 export function houseRoofCacheStats(){return {surfaces:cache.size,pixels,limit:MAX_PIXELS};}
+// World-depth of a roof is its ground-level front wall, not its raised eave.
+export const houseRoofDepth=f=>f.y+f.h+.5;
+export function houseRoofSubjects(g,visible=()=>true){
+ return visibleRoofGeometry(g).filter(({floor})=>visible({x:floor.x+floor.w/2,y:floor.y+floor.h/2},Math.hypot(floor.w,floor.h)/2+120))
+  .map(geometry=>({geometry,depth:houseRoofDepth(geometry.floor)}));
+}
+export function drawHouseRoofGeometry(c,geometry,lights=false){
+ const {floor}=geometry;
+ const b=geometry.bounds,key=JSON.stringify([b,geometry.eaves,floor.roofColors]);let entry=cache.get(key);
+ if(!entry&&typeof document!=='undefined'&&b.w*b.h<=MAX_PIXELS){
+  const canvas=document.createElement('canvas');canvas.width=Math.ceil(b.w);canvas.height=Math.ceil(b.h);const p=canvas.getContext('2d');p.translate(-b.x,-b.y);paintRoof(p,geometry);entry={canvas,pixels:canvas.width*canvas.height};
+  while(cache.size&&(cache.size>=8||pixels+entry.pixels>MAX_PIXELS)){const first=cache.keys().next().value;pixels-=cache.get(first).pixels;cache.delete(first);}cache.set(key,entry);pixels+=entry.pixels;
+ }
+ c.save();clipRoofDamage(c,geometry);c.imageSmoothingEnabled=false;if(entry)c.drawImage(entry.canvas,b.x,b.y);else paintRoof(c,geometry);if(lights)drawRoofChristmasLights(c,geometry);c.restore();
+ paintBrokenEdges(c,geometry);
+}
+export function drawHouseRoofLightGeometry(c,g,geometry){
+ c.save();clipRoofDamage(c,geometry);
+ drawRoofChristmasLights(c,geometry);
+ const dusk=1-daylight(g);
+ if(dusk>0){
+  c.globalAlpha*=dusk;
+  dormers(geometry.floor,(x,y,wide)=>{
+   const count=wide?5:3;
+   for(let i=0;i<count;i++)for(let row=0;row<2;row++){
+    const a=x+i*12-count*6+1,b=y-29+row*11;
+    c.fillStyle='#e69a50';c.fillRect(a,b,10,9);
+    c.fillStyle='#ffdf8e';c.fillRect(a+1,b+2,8,6);
+    c.fillStyle='#fff4bd';c.fillRect(a+2,b+4,5,4);
+   }
+  });
+ }
+ c.restore();
+}
 export function drawHouseRoof(c,g,visible=()=>true,lights=true){
  drawRoofFragments(c,g,true,visible);
- for(const geometry of visibleRoofGeometry(g)){
-  const {floor}=geometry;
-  if(!visible({x:floor.x+floor.w/2,y:floor.y+floor.h/2},Math.hypot(floor.w,floor.h)/2+120))continue;
-  const b=geometry.bounds,key=JSON.stringify([b,geometry.eaves,floor.roofColors]);let entry=cache.get(key);
-  if(!entry&&typeof document!=='undefined'&&b.w*b.h<=MAX_PIXELS){
-   const canvas=document.createElement('canvas');canvas.width=Math.ceil(b.w);canvas.height=Math.ceil(b.h);const p=canvas.getContext('2d');p.translate(-b.x,-b.y);paintRoof(p,geometry);entry={canvas,pixels:canvas.width*canvas.height};
-   while(cache.size&&(cache.size>=8||pixels+entry.pixels>MAX_PIXELS)){const first=cache.keys().next().value;pixels-=cache.get(first).pixels;cache.delete(first);}cache.set(key,entry);pixels+=entry.pixels;
-  }
-  c.save();clipRoofDamage(c,geometry);c.imageSmoothingEnabled=false;if(entry)c.drawImage(entry.canvas,b.x,b.y);else paintRoof(c,geometry);if(lights)drawRoofChristmasLights(c,geometry);c.restore();
-  paintBrokenEdges(c,geometry);
- }
+ for(const {geometry} of houseRoofSubjects(g,visible))drawHouseRoofGeometry(c,geometry,lights);
 }
 export function drawHouseRoofLights(c,g,visible=()=>true){
- for(const geometry of visibleRoofGeometry(g)){
-  const {floor}=geometry;
-  if(visible({x:floor.x+floor.w/2,y:floor.y+floor.h/2},Math.hypot(floor.w,floor.h)/2+120)){c.save();clipRoofDamage(c,geometry);
-   drawRoofChristmasLights(c,geometry);
-   const dusk=1-daylight(g);
-   if(dusk>0){
-    c.globalAlpha*=dusk;
-    dormers(floor,(x,y,wide)=>{
-     const count=wide?5:3;
-     for(let i=0;i<count;i++)for(let row=0;row<2;row++){
-      const a=x+i*12-count*6+1,b=y-29+row*11;
-      c.fillStyle='#e69a50';c.fillRect(a,b,10,9);
-      c.fillStyle='#ffdf8e';c.fillRect(a+1,b+2,8,6);
-      c.fillStyle='#fff4bd';c.fillRect(a+2,b+4,5,4);
-     }
-    });
-   }
-   c.restore();}
+ for(const {geometry} of houseRoofSubjects(g,visible))drawHouseRoofLightGeometry(c,g,geometry);
+}
+// Exempt visible opaque roof surfaces from the interior exploration mask
+// without repainting them above foreground actors. Broken roof holes stay dark.
+export function maskHouseRoofFog(c,geometries){
+ for(const geometry of geometries){
+  c.save();clipRoofDamage(c,geometry);
+  poly(c,geometry.perimeter,'#000');
+  c.restore();
  }
 }

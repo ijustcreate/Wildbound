@@ -1,3 +1,4 @@
+import {drawGreyAlienHead} from './grey-alien-art.mjs';
 import {atelierBody,atelierHead} from './atelier-art.mjs';
 import {drawWitchHat} from './witch-hat-art.mjs';
 import {drawMerlinHat} from './merlin-hat-art.mjs';
@@ -15,6 +16,7 @@ import {drawPirateCaptainHat,drawPirateCoatTrim,drawWillyEyepatch} from './pirat
 import {drawReedwatchBodice} from './reedwatch-gear-art.mjs';
 import {drawRainwrightMask,drawRainwrightBodice} from './rainwright-gear-art.mjs';
 import {drawSafariVestDetails} from './safari-hunter-art.mjs';
+import {drawWardrobeJacketDetails} from './wardrobe-jacket-art.mjs';
 // Procedural pixel assets follow joint anchors and preserve eight-facing silhouettes.
 export function wearableDetails(c, p, gear, look, d, time, cosmetics = {}) {
   if(atelierBody(c,gear.chest||gear.pants,p,d,cosmetics.dye))return;
@@ -36,7 +38,9 @@ export function wearableDetails(c, p, gear, look, d, time, cosmetics = {}) {
     // The torso raster already supplies the clean outer contour and broad
     // light/shadow planes. Add only one identifying construction detail per
     // garment family instead of outlining every row of cloth.
-    if(gear.chest==='rainwright_vestment'){
+    if(ITEMS[gear.chest]?.wardrobeJacket){
+      drawWardrobeJacketDetails(c,p,d,gear.chest,material);
+    }else if(gear.chest==='rainwright_vestment'){
       drawRainwrightBodice(c,p,d);
     }else if(ITEMS[gear.chest].reedwatchBodice){
       drawReedwatchBodice(c,p,d,ITEMS[gear.chest].reedwatchBodice,material);
@@ -109,6 +113,7 @@ export function wearableDetails(c, p, gear, look, d, time, cosmetics = {}) {
   }
 }
 export function directionalHelmet(c, id, h, d, cosmetics = {}, time = 0, witchMotion) {
+  if(id==='grey_alien_head')return drawGreyAlienHead(c,h,d);
   if(atelierHead(c,id,h,d,cosmetics.dye))return true;
   const def=ITEMS[id];
   if(!def) return false;

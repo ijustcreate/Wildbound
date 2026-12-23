@@ -1,3 +1,4 @@
+import {paintWildEye} from './night-wildlife.mjs';
 import {dressSilkQueen} from './silk-queen-art.mjs';
 import {queenPose,queenSample} from './silk-queen-motion.mjs';
 import {poseAt,projectPoint,facingIndex} from './player-motion.mjs';
@@ -120,7 +121,7 @@ export function drawSpider(c,a,time,m,suppliedPose=null) {
  if(visible('chest'))layers.push({id:'Thorax',bone:'chest',bones:['chest'],depth:p.chest.depth,fn:()=>pixelVolume(c,pose.chest,s.headRadius+1,6,4.5,d,{...pal,body:pal.face})});
  if(visible('head'))layers.push({id:'Head',bone:'head',bones:['head'],depth:p.head.depth,fn:()=>{
   pixelVolume(c,pose.head,s.headRadius,4,3,d,{...pal,body:pal.face});
-  if(d!==3&&d!==4&&d!==5)for(const side of sides){if(d===2&&side==='R'||d===6&&side==='L')continue;const sign=side==='L'?-1:1,q=projectPoint([pose.head[0]+sign*3,pose.head[1]+2,pose.head[2]+2],d);c.fillStyle=pal.eye;c.fillRect(Math.round(q.x)-1,Math.round(q.y)-1,3,3);c.fillStyle=pal.outline;c.fillRect(Math.round(q.x),Math.round(q.y),2,2);}
+  if(d!==3&&d!==4&&d!==5)for(const side of sides){if(d===2&&side==='R'||d===6&&side==='L')continue;const sign=side==='L'?-1:1,q=projectPoint([pose.head[0]+sign*3,pose.head[1]+2,pose.head[2]+2],d);c.fillStyle=pal.eye;c.fillRect(Math.round(q.x)-1,Math.round(q.y)-1,3,3);c.fillStyle=pal.outline;c.fillRect(Math.round(q.x),Math.round(q.y),2,2);if(a.nightWildEyes)paintWildEye(c,a,q.x,q.y,pal.eye);}
  }});
  for(const side of sides){const jaw='jaw'+side,sign=side==='L'?-1:1;if(visible(jaw))layers.push({id:jaw,bone:'head',bones:['head',jaw],depth:p[jaw].depth,fn:()=>{
   const base=projectPoint([pose.head[0]+sign*2,pose.head[1]+2,pose.head[2]-1],d),tip={x:p[jaw].x-sign,y:p[jaw].y+2};

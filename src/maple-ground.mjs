@@ -2,6 +2,7 @@ import {yardPads} from './maple-yard-layout.mjs';
 import {X,Y,unit,cottages,lots,play,inCottage,onCourtBridge,courtWater} from './maple-court.mjs';
 import {WILD_HOMESTEAD} from './overlook-maze-layout.mjs';
 import {contains} from './maple-court-lots.mjs';
+import {mapleRiverBridgeAt} from './maple-north-river.mjs';
 
 // Each segment ends at its last pair. Earlier pairs are Bezier controls.
 export const roads=[[[23,-160],[23,64],[23,119,51,170,53,210],[62,238,62,350],[62,420]],[[-100,64],[122,64],[160,64,175,87,175,130],[175,185,143,210,97,210],[-100,210]],[[-100,321],[62,321]]];
@@ -15,13 +16,13 @@ export const trails=[
  [[62,297],[175,297],[187,284,201,292],[217,301,226,301],[236,283,227,269],[212,268,201,292]],
  [[201,292],[211,296]]
 ];
-export const drives=[[[181,46],[181,70]],[[157,69],[168,70,176,70],[215,70]],[[215,128],[175,128]],[[189,169],[164,169]],[[146,238],[146,202]],[[29,302],[29,321]]];
+export const drives=[[[183.5,19],[183.5,21],[189,25],[189,70]],[[157,69],[168,70,176,70],[215,70]],[[215,128],[175,128]],[[189,169],[164,169]],[[146,238],[146,202]],[[29,302],[29,321]]];
 
 export const pads=[[183,165,12,8],[140,219,12,8],
  [19,302,20,6],[111,39,10,25],[139,38,4,26]];
 export const walks=cottages.map(({entry:e},i)=>{
  const x=(e.x-X(0))/unit,y=(e.y-Y(0))/unit,street=[64,71,175,168,210,210,62,42][i];
- return {line:[[x,y],[e.nx?street:x,e.ny?street:y]],width:i?4.5:8};
+ return {line:i===1?[[x,y],[x,20],[189,24],[189,71]]:[[x,y],[e.nx?street:x,e.ny?street:y]],width:i?4.5:8};
 });
 export function trace(line){
  const p=new Path2D();
@@ -73,7 +74,7 @@ export function courtMeadowAt(x,y){
  return courtWater(x,y)==='grass'&&courtMaterial(x,y)==='grass';
 }
 export function courtMaterial(x,y){
- if(onCourtBridge(x,y))return 'wood';
+ if(onCourtBridge(x,y)||mapleRiverBridgeAt(x,y))return 'wood';
  for(const b of cottages){
   if(b.porch&&contains(b.porch,x,y))return 'wood';
   if(!inCottage(b,{x,y}))continue;

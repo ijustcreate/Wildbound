@@ -7,8 +7,15 @@ export function drawVineRoot(c,point){
  const x=Math.round(point.x),y=Math.round(point.y);
  pixelPolygon(c,[{x:x-13,y:y+1},{x:x-8,y:y-3},{x:x+8,y:y-3},{x:x+14,y:y+1},
   {x:x+9,y:y+4},{x:x-8,y:y+5}], '#1a352561');
- c.fillStyle='#47633c';c.fillRect(x-6,y-1,12,3);
- c.fillStyle='#769250';c.fillRect(x-4,y-2,8,2);
+ // A small basal rosette uses the stem's existing leaf palette. Four
+ // staggered tapered leaves sit over the root shadow, below the head.
+ // The attachment stays at the planted pelvis (no rig/collision change).
+ drawVineLeaf(c,{x:x-1,y:y-2},{x:x-11,y:y-5});
+ drawVineLeaf(c,{x:x+1,y:y-2},{x:x+13,y:y-4});
+ drawVineLeaf(c,{x:x-1,y:y+1},{x:x-16,y:y+2});
+ drawVineLeaf(c,{x:x+1,y:y+1},{x:x+14,y:y+4});
+ c.fillStyle='#47633c';c.fillRect(x-3,y-1,6,3);
+ c.fillStyle='#769250';c.fillRect(x-2,y-2,4,2);
 }
 
 export function drawVineStem(c,from,to,width){
@@ -57,9 +64,5 @@ export function drawVineJaws(c,p,d,shape,face){
    part('#ffe3a6',[[tx,-4+depth],[tx+2,-5+depth],[tx+3,-3],[tx+3,0],[tx,0]],lowerX,bottom);
   }
  }
- if(back||Math.abs(sideways)>.65){
-  part(ink,[[6,1],[10,-1],[12,2],[11,6],[7,7],[5,4]],upperX,top+2);
-  part(stem,[[7,2],[10,1],[11,3],[9,6],[7,5]],upperX,top+2);
-  part(stalkLight,[[8,2],[10,2],[9,4],[8,4]],upperX,top+2);
- }
+
 }

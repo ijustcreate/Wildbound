@@ -12,6 +12,8 @@ import {shrinkingScale} from './shrinking-candy.mjs';
 const hands=['hand1','hand2'];
 const worldLayer=g=>g.trainTest?'railway:'+(g.trainTest.design.activeRoom||'surface'):'classic';
 export const energyBladeAt=p=>hands.find(slot=>ITEMS[p.equipment?.[slot]]?.energyBlade);
+// A retracted hilt is not a cutter; a deliberate attack ignites it first.
+export const energyBladeCanCut=p=>!!(energyBladeAt(p)&&p.energyBladeActive!==false&&p.hp>0&&!p.room&&!p.ui&&!p.underWildIce&&!(p.swimming&&p.diveDepth>.12));
 export const ENERGY_SCORCH_LIMIT=72;
 export const ENERGY_SCORCH_LIFE=38;
 export const ENERGY_TRAIL_LIFE=.75;

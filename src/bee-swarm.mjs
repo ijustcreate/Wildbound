@@ -1,3 +1,4 @@
+import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 import {enemyCanSeeTarget} from './enemy-sight.mjs';
 import {clearShot} from './navigation.mjs';
 import {triggerEnemyTrap} from './enemy-traps.mjs';
@@ -76,6 +77,7 @@ export function tickBee(g,e,dt,targets){
  const moved=g.moveActor(e,e.buzzVX*dt,e.buzzVY*dt,true);e.moving=moved>.01;
  if(e.moving){const len=Math.hypot(e.buzzVX,e.buzzVY)||1;e.faceX=e.buzzVX/len;e.faceY=e.buzzVY/len;}
  if(d<32&&e.cooldown<=0&&clearShot(g,e,target)){
+  if(damageDebug.enemy)traceCircle(g,'enemy',e.x,e.y,32,'Bee sting',e);
   if(g.players.includes(target)||target.hunterPet||target.pet)g.hurt(target,e.damage,e);else {target.hp-=e.damage;target.flash=.2;}
   e.cooldown=1.05;e.attack=.22;e.state='sting';
  }

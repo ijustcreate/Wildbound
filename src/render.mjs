@@ -1,3 +1,5 @@
+import {beginBabblefishFrame,finishBabblefishFrame,cancelBabblefishFrame} from './babblefish-emotes.mjs';
+import {damageDebug,drawDamageDebug} from './damage-range-debug.mjs';
 import {shotLift} from './ranged-launch.mjs';
 import {drawFishingLine,drawFishingPrompt} from './water-fishing.mjs';
 import {fruitSize} from './sparrow-foraging.mjs';
@@ -12,7 +14,11 @@ import {drawResurrectionPrompt} from './resurrection-presentation.mjs';
 import {cameraParty} from './camera-party.mjs';
 import {groundLight,paintActorContact,lootHover} from './ground-contact-art.mjs';
 import {drawDepartedHeroes} from './hardcore-characters.mjs';
+import {hasIceSkateTracks,drawIceSkateTracks} from './ice-skating.mjs';
+import {classicIceAt} from './ice-world.mjs';
+import {nativeIceAt} from './wild-native-biomes.mjs';
 import {drawSlimeTrail} from './slime-motion.mjs';
+import {WILD_SLIME_BOSS_SCALE} from './wild-slime-boss-combat.mjs';
 import {renderedEnemyActors} from './editor-render-visibility.mjs';
 import {presentedActor,underLoad,limitShadows,reduceEffects} from './simulation-cadence.mjs';
 import {drawEnemyTelegraph} from './enemy-telegraphs.mjs';
@@ -32,7 +38,8 @@ import {paintSwordAfterimages} from './sword-charge-state.mjs';
 import {snapPortalCamera,drawPortalFlash} from './portal-transition.mjs';
 import {drawTwilightWorld,twilightActorView} from './twilight-reality-art.mjs';
 import {drawSnowyOwl} from './snowy-owl-art.mjs';
-import {drawHouseRoof,drawHouseRoofLights} from './house-roof.mjs';
+import {houseRoofSubjects,drawHouseRoofGeometry,drawHouseRoofLightGeometry} from './house-roof.mjs';
+import {drawRoofFragments} from './house-roof-damage.mjs';
 import {setPixelFxActorRenderer,setPixelFxPreviewActor} from './pixelfx-actor.mjs';
 import {WaterInteractionRenderer} from './water-interactions.mjs';
 import {escapedChocolateFrogs,drawChocolateFrog} from './chocolate-frogs.mjs';
@@ -116,7 +123,7 @@ import {drawSinking} from './quicksand.mjs';
 import {QuicksandSurface} from './quicksand-surface.mjs';
 import {drawSunriseLight} from './sunrise-light.mjs';
 import {drawNightLight, drawNightStatus, enemyVisibility,enemySightOpacity} from './night-cycle.mjs';
-import {drawPortraitWebMap,placePlayMap,registerPlayMap,touchMapDock} from './play-map-layout.mjs';
+import {beginMapHudFrame,drawVisiblePlayMap,placePlayMap,registerPlayMap,touchMapDock} from './play-map-layout.mjs';
 import {drawMysteryWorld,drawMysteryTracker} from './mysteries.mjs';
 import {drawHouseLights} from './house-lights.mjs';
 import {drawHouseCar,drawVehicleEffects,drawVehicleHood,drawVehicleWheels} from './house-render.mjs';
@@ -125,12 +132,15 @@ import {drawPavingTile} from './house-paving.mjs';
 import {vegetationBlocked} from './house-surfaces.mjs';
 import {drawLivingEcosystem} from './living-ecosystem.mjs';
 import {drawNightEnemyEffects, nightEnemyOpacity} from './night-enemies.mjs';
+import {drawHousePlantTendrils} from './house-plant-tendril-art.mjs';
 import {drawNightEquipment} from './night-equipment.mjs';
 import {NIGHT_KINDS} from './night-rigs.mjs';
 import {drawTemple} from './temple.mjs';
 import {drawDestruction,airborneDestruction,drawDestructionFragment} from './structure-destruction.mjs';
 import {drawHouseFenceBand,houseFenceBands,isVerticalHouseFence} from './house-architecture-art.mjs';
 import {drawIceHints,iceSolid,iceBase,clipSnow,snowRim,drawSnowGround,snowAt,snowShadowFactor,drawWinterTile} from './ice-world.mjs';
+import {classicIceRenderPatches} from './ice-thermal.mjs';
+import {drawClassicIceDamage,drawClassicIceBank,iceDamageBounds} from './wild-ice-lake-art.mjs';
 import {rainwheelHeight} from './rainwheel-site.mjs';
 import { drawFieldWorld } from "./field-art.mjs";
 import {drawExpansion,drawTreeWeb} from './expansion.mjs';
@@ -143,6 +153,7 @@ import {drawBansheeSteps} from './banshee-steps.mjs';
 import {drawChristmasGround,drawChristmasSpirit} from './christmas.mjs';
 import {drawReindeerFrost,reindeerFrostAt} from './reindeer-frost.mjs';
 import {drawStarfall} from './redwood-starfall.mjs';
+import {drawStormglass} from './stormglass-lightning.mjs';
 import {hovercarsFor} from './museum-hovercar.mjs';
 import {drawMuseumHovercar} from './museum-hovercar-art.mjs';
 import {drawSuccubusEffects} from './succubus-charm.mjs';
@@ -373,10 +384,14 @@ export class Renderer {
       this.waterInteractions.draw(ctx,game,this,w,h,paintWaterDonors);
     }
     for(const actor of renderedEnemyActors(game))if(actor.kind==='slime'&&!actor.room&&actor.oozeTrail?.length){
-      drawSlimeTrail(ctx,actor,game.time,p=>this.visible(p,w,h,18)&&(game.trainTest||canSee(game,p)));
+      const size=game.trainTest?43*(actor.voidFamiliar?.72:actor.wildSlimeRole==="boss"?WILD_SLIME_BOSS_SCALE:1):actorRenderSize(actor);
+      drawSlimeTrail(ctx,actor,game.time,(p,padding)=>this.visible(p,w,h,padding)&&(game.trainTest||canSee(game,p)),size);
     }
+    if(hasIceSkateTracks(game))drawIceSkateTracks(ctx,game,(p,pad)=>this.visible(p,w,h,pad),(x,y)=>game.trainTest?nativeIceAt(game.trainTest,x,y):classicIceAt(game,x,y));
     drawHoles(ctx,game);
+    drawHousePlantTendrils(ctx,game,(point,padding)=>this.visible(point,w,h,padding));
     drawStarfall(ctx,game,(point,padding)=>this.visible(point,w,h,padding));
+    drawStormglass(ctx,game,(point,padding)=>this.visible(point,w,h,padding));
     drawEnergyBladeMarks(ctx,game,(point,pad)=>this.visible(point,w,h,pad));
     drawFlamingFootprints(ctx,game,(point,pad)=>this.visible(point,w,h,pad));
     for(const fx of game.effects)if(fx.type==='energyMotionTail'&&energyEffectOnLayer(game,fx)&&this.visible(fx,w,h,55))drawEnergyMotionTail(ctx,fx);
@@ -514,6 +529,7 @@ export class Renderer {
   }
   drawCombatProjectiles(game,w,h,shown=()=>true){const ctx=this.ctx;
     drawStarfall(ctx,game,(point,padding)=>this.visible(point,w,h,padding),true);
+    drawStormglass(ctx,game,(point,padding)=>this.visible(point,w,h,padding),true);
     for (const bolt of game.spells || []) {
       if(!shown(bolt))continue;
       const lift=bolt.pirateVisualLift||shotLift(bolt);
@@ -608,6 +624,7 @@ export class Renderer {
       ctx.globalAlpha = 1;
     }
     drawImperioWords(ctx,game);
+    if(damageDebug.player||damageDebug.enemy)drawDamageDebug(this,game);
   }
   releaseSplitRenderer(child){
     for(const grass of child.sharedGrass?[]:[child.grassField,child.railwayGrass]){const gl=grass?.gl;grass?.dispose();gl?.getExtension('WEBGL_lose_context')?.loseContext();}
@@ -616,28 +633,35 @@ export class Renderer {
   clearSplitRenderers(){for(const child of this.splitRenderers?.values()||[])this.releaseSplitRenderer(child);this.splitRenderers?.clear();}
   drawMultiplayer(game,dt){return drawMultiplayerFrame(this,game,dt,Renderer);}
   draw(game, dt, {sealCapture=false, sharedWorldShadows}={}) {
+    // A solo outdoor Wilds frame is a complete redraw. Do not carry a stale
+    // clip, alpha, compositing mode or backing pixels from an earlier scene
+    // (including portal, room, shadow and split-camera draws). Never reset a
+    // shared pane or nested capture: split transitions use the previous frame.
+    if(game.trainTest?.design?.wildLands&&!game.trainTest.design.activeRoom&&game.players?.length===1&&!game.players[0].room&&!this.splitViews?.length&&!this.splitChild&&!sealCapture)this.ctx.reset?.();
     // Selection and prompts share a snapshot for this camera pass only.
     this.lootSelection=null;
     this.animator.liveHeadwearGame=game;
     if(!sealCapture)this.playHudBounds=[];
-    if(!this.splitChild&&!sealCapture)this.minimapTravelTargets=[];
+    if(!this.splitChild&&!sealCapture){this.minimapTravelTargets=[];beginMapHudFrame(this,game);}
     if(!this.splitChild&&!sealCapture)beginHeadwearFrame(game);
     if(!this.splitChild&&!sealCapture&&this.drawMultiplayer(game,dt))return;
+    beginBabblefishFrame(this,game,sealCapture);
     this.animator.beginCrowd(game,this);
     this.animator.twilightReality=twilightActorView(this,game);
     const fxHero=game.current||game.players?.[0];if(fxHero)setPixelFxPreviewActor(fxHero,game.time,PLAYER_RENDER_SIZE);
     if(game.trainTest){
       withFrontierHome(game.trainTest,game.trainTest.finalGame?.western,()=>drawTrainTest(this,game,dt));
       const {w,h}=this.viewport;
+      finishBabblefishFrame(this,game);
       if(!game.trainTest.wildLandsOverview)this.lootPrompts(game,w,h);
-      if(!sealCapture&&!game.trainTest.wildLandsOverview)drawSpeedometer(this.ctx,game,w,h,this.cameraOwnerIds);
+      if(!sealCapture&&!game.trainTest.wildLandsOverview)drawSpeedometer(this.ctx,game,w,h,this.cameraOwnerIds,this.hudAnchor);
       finishSharedCamera(this,game,w,h);
       return;
     }
-    if(game.worldTravel&&!sealCapture){drawWorldTravel(this,game,dt);return;}
+    if(game.worldTravel&&!sealCapture){cancelBabblefishFrame(this);drawWorldTravel(this,game,dt);return;}
     if(!sealCapture)warmWorldTravelArt(this,game);
     if(!sealCapture&&this.worldTravelArt)clearWorldTravelArt(this);
-    if(game.phase==='sealing'&&!sealCapture){this.drawSeal(game,dt);return;}
+    if(game.phase==='sealing'&&!sealCapture){cancelBabblefishFrame(this);this.drawSeal(game,dt);return;}
     const dense=this.animator.crowdIds?.size>=40;
     const adaptive=reduceEffects(game);
     const reduceFx=adaptive||dense&&underLoad(game);
@@ -658,7 +682,7 @@ export class Renderer {
       ctx = this.ctx;
     this.age += dt;
     const cryptParty=sharedRoomGroups(game);
-    if(cryptParty.length===1&&cryptParty[0].portal.mausoleum&&cameraParty(game.players).every(p=>p.room===cryptParty[0].id)){this.drawRoomWindows(ctx,game,w,h);applyCelShading(ctx);return;}
+    if(cryptParty.length===1&&cryptParty[0].portal.mausoleum&&cameraParty(game.players).every(p=>p.room===cryptParty[0].id)){this.drawRoomWindows(ctx,game,w,h);applyCelShading(ctx);finishBabblefishFrame(this,game);return;}
     const viewDecor=nearbyScenery(game.scenery||[],this.camera.x,this.camera.y,Math.hypot(w/this.camera.zoom/2,h/this.camera.zoom/2)+220);
     this.decor =
       (game.mapMode==='boundless'||game.bloom >= 3)
@@ -680,7 +704,7 @@ export class Renderer {
     if (game.phase === "play" && game.openingBoard)
       Object.assign(this.camera, target);
     snapPortalCamera(this,game,target);
-    const k = 1 - Math.exp(-dt * (this.cameraOverride?(this.cameraFollowSpeed??3):3));
+    const k = 1 - Math.exp(-dt * (target.roadCamera?Math.max(5.5,this.cameraFollowSpeed||0):this.cameraOverride?(this.cameraFollowSpeed??3):3));
     if(game.players.some(p=>!p.room)){
       this.camera.x+=(target.x-this.camera.x)*k;
       this.camera.y+=(target.y-this.camera.y)*k;
@@ -802,7 +826,7 @@ export class Renderer {
         ctx,
         { ...d, color: owner?.color || d.color },
         game.time,
-        d.shadowPassage?(d.passageSide==='shadow'?'TO SURFACE · INTERACT':'TO SHADOW FOREST · INTERACT'):d.forestTravel === 'outbound' ? 'HEARTWOOD PASSAGE' :
+        d.shadowPassage?(d.passageSide==='shadow'?'TO SURFACE Â· INTERACT':'TO SHADOW FOREST Â· INTERACT'):d.forestTravel === 'outbound' ? 'HEARTWOOD PASSAGE' :
           d.forestTravel === 'return' ? 'RETURN TO GAME' : 'PRIVATE STORAGE',
       );
     }
@@ -928,8 +952,11 @@ export class Renderer {
       for(const band of houseFenceBands(fence))if(this.visible({x,y:band.depth},w,h,36))
         actors.push({fence,band,drawDepth:band.depth});
     }
+    const roofSubjects=houseRoofSubjects(game,(a,margin)=>this.visible(a,w,h,margin));
+    for(const {geometry,depth} of roofSubjects)actors.push({houseRoof:geometry,drawDepth:depth});
     actors.sort((a, b) => a.drawDepth - b.drawDepth);
     for (const a of actors) {
+      if(a.houseRoof){drawHouseRoofGeometry(ctx,a.houseRoof,false);drawHouseRoofLightGeometry(ctx,game,a.houseRoof);continue;}
       if(a.campsite){drawCampsite(ctx,a.campsite,game.time,game,true,a.campPart,a.index);continue;}
       if(a.fence){drawHouseFenceBand(ctx,a.fence,a.band);continue;}
       if(a.pocketStation){drawPocketConsole(ctx,a.pocketStation);continue;}
@@ -1006,8 +1033,8 @@ export class Renderer {
       const cleanupProgress=corpseCleanupProgress(a);
       if(cleanupProgress>=1)continue;
       ctx.save();
-      ctx.globalAlpha *= player || a.isGhostActor ? (a.isGhostActor ? .78 : 1) : enemySightOpacity(game,a,rules.visionRadius)*Math.min(enemyVisibility(game, a), nightEnemyOpacity(game, a));
-      if(a.isGhostActor)ctx.filter='sepia(.6) hue-rotate(155deg) saturate(1.7)';
+      ctx.globalAlpha *= player || a.isGhostActor ? (a.isGhostActor&&!a.crownSkeleton ? .78 : 1) : enemySightOpacity(game,a,rules.visionRadius)*Math.min(enemyVisibility(game, a), nightEnemyOpacity(game, a));
+      if(a.isGhostActor&&!a.crownSkeleton)ctx.filter='sepia(.6) hue-rotate(155deg) saturate(1.7)';
       const rigged=player||!!rigSubject(a.kind)||!!(a.sprite&&rigSubject(a.sprite))||WILD_FAUNA_KINDS.includes(a.kind);
       const contact=actorContact(game,a,size,rigged);
       const floating=waterAt(game,a.x,a.y)==='water'&&!a.holidayReindeer&&!reindeerFrostAt(game,a.x,a.y)&&!(a.jumpHeight>0)&&!(a.groundHeight>0);
@@ -1061,7 +1088,7 @@ export class Renderer {
           );
           ctx.font = "7px monospace";
           ctx.textAlign = "center";
-          ctx.fillText("WILDBOUND…", a.x, a.y - 51);
+          ctx.fillText("WILDBOUNDâ€¦", a.x, a.y - 51);
         }
         if (a.charge > 0) {
           const aimTime=ITEMS[a.equipment?.hand1]?.shot?.aimTime || 1.2;
@@ -1267,7 +1294,7 @@ export class Renderer {
       if(!player&&a.kind==='alan'&&a.hp>0&&!a.dialogueResolved){
         ctx.save();ctx.textAlign='center';ctx.font='bold 10px sans-serif';ctx.fillStyle='#c9e4a4';
         ctx.fillText('ALAN',a.x,a.y-58-(a.jumpHeight||0));
-        ctx.font='9px sans-serif';ctx.fillStyle='#f0deb0';ctx.fillText('Interact · Talk',a.x,a.y+20);
+        ctx.font='9px sans-serif';ctx.fillStyle='#f0deb0';ctx.fillText('Interact Â· Talk',a.x,a.y+20);
         ctx.restore();
       }
       if (!player && a.hp > 0 && a.hp < a.maxHp) {
@@ -1351,26 +1378,26 @@ export class Renderer {
       // move/simulate a fake player in the actual world.
       const fogGame=Object.create(game);
       fogGame.players=game.players.every(p=>p.room)?game.players.map(p=>({...p,room:null})):game.players;
-      drawFog(ctx, fogGame, this.camera, w, h);
+      drawFog(ctx, fogGame, this.camera, w, h,roofSubjects.map(s=>s.geometry));
     }
-    // A visible exterior roof is not an unexplored room floor: draw it above the interior sight mask.
+    // Roof surfaces were depth-sorted above; fog now exempts their intact geometry.
     ctx.save();ctx.translate(w/2,h/2);ctx.scale(this.camera.zoom,this.camera.zoom);ctx.translate(-this.camera.x,-this.camera.y);
-    drawHouseRoof(ctx,game,(a,margin)=>this.visible(a,w,h,margin),false);
+    drawRoofFragments(ctx,game,true,(a,margin)=>this.visible(a,w,h,margin));
     if(game.house?.floors?.length&&game.liveEditView?.weather!==false)drawRain(ctx,game,this.camera,w,h,true);
     ctx.restore();
     drawNightLight(ctx, game, this.camera, w, h,null,{occluded:dynamicShadows});
     drawPortalFlash(ctx,game,w,h,this.cameraOwnerIds);
-    ctx.save();ctx.translate(w/2,h/2);ctx.scale(this.camera.zoom,this.camera.zoom);ctx.translate(-this.camera.x,-this.camera.y);drawHouseRoofLights(ctx,game,(a,margin)=>this.visible(a,w,h,margin));ctx.restore();
     drawMarshFireflyGlows(ctx,game,this.camera,w,h);
     if(['forest','beach','ice','desert','graveyard','swamp','house'].includes(game.generatedEnvironment)&&!this.animator.twilightReality)drawSunriseLight(ctx,game,this,w,h);
     drawTwilightWorld(this,game,w,h);
     if(sealCapture)return;
+    finishBabblefishFrame(this,game);
     if(game.liveEditView?.weather!==false)drawWeather(ctx, game, w, h);
     this.houseRoomTitle(ctx,game,w,h);
     drawMysteryTracker(ctx,game,w);
     this.lootPrompts(game, w, h);
     drawCarPrompts(ctx,game,this.camera,w,h,this.cameraOwnerIds);
-    drawSpeedometer(ctx,game,w,h,this.cameraOwnerIds);
+    drawSpeedometer(ctx,game,w,h,this.cameraOwnerIds,this.hudAnchor);
     drawActionFeedback(ctx,game,this.camera,w,h,this.cameraOwnerIds);
     const bx = w / 2 + (CENTER - this.camera.x) * this.camera.zoom,
       by = h / 2 + (CENTER - this.camera.y) * this.camera.zoom;
@@ -1433,10 +1460,10 @@ export class Renderer {
       ctx.fillStyle = "#ffe4a5";
       ctx.font = "7px monospace";
       ctx.textAlign = "center";
-      ctx.fillText(p.name + " · REVIVE", x, y + 14);
+      ctx.fillText(p.name + " Â· REVIVE", x, y + 14);
     }
     if(!this.splitChild){
-      if(!drawPortraitWebMap(this,(view,width,height)=>view.minimap(view.ctx,game,width,height)))this.minimap(ctx, game, w, h);
+      drawVisiblePlayMap(this,game,w,h,(r,mw,mh)=>r.minimap(r.ctx,game,mw,mh));
       drawNightStatus(ctx,game,w,h,this.playHudMap);
     }
     finishSharedCamera(this,game,w,h);
@@ -1451,7 +1478,7 @@ export class Renderer {
       const {portal,players,x,y,width,height}=box,p=players[0],header=18,footer=15,innerW=Math.max(1,width-8),innerH=Math.max(1,height-header-footer-8);
       ctx.save();ctx.fillStyle='#061510b8';ctx.fillRect(x+4,y+5,width,height);ctx.fillStyle='#142b25';ctx.fillRect(x,y,width,height);
       ctx.strokeStyle='#b8a16c';ctx.lineWidth=1;ctx.strokeRect(x,y,width,height);ctx.textAlign='left';ctx.font='bold 8px sans-serif';ctx.fillStyle='#f0dfad';
-      ctx.fillText(portal.temple?'TEMPLE · UPPER SANCTUM':portal.mausoleum?'MAUSOLEUM · LOWER CRYPT':'LOWER TUNNELS',x+7,y+12,width-14);
+      ctx.fillText(portal.temple?'TEMPLE Â· UPPER SANCTUM':portal.mausoleum?'MAUSOLEUM Â· LOWER CRYPT':'LOWER TUNNELS',x+7,y+12,width-14);
       ctx.save();ctx.beginPath();ctx.rect(x+4,y+header,innerW,innerH);ctx.clip();ctx.translate(x+4,y+header);
       const previous=this.animator.lighting;this.animator.lighting=characterLightingFrame(game,box.id);
       try{
@@ -1462,9 +1489,10 @@ export class Renderer {
           ctx.translate(innerW/2-room.x*room.zoom,innerH/2-room.y*room.zoom);
           ctx.scale(room.zoom,room.zoom);
           drawRoomScene(ctx,game,p,portal,this);
+          if(damageDebug.player||damageDebug.enemy)drawDamageDebug(this,game,{room:box.id,w:innerW,h:innerH,x:room.x,y:room.y,zoom:room.zoom});
         }
       }finally{this.animator.lighting=previous;}
-      ctx.restore();ctx.fillStyle='#d0c59e';ctx.font='7px sans-serif';ctx.fillText(players.map(q=>q.name||'Player').join(' · ')+'  |  Return at the stairs / exit',x+7,y+height-5,width-14);ctx.restore();
+      ctx.restore();ctx.fillStyle='#d0c59e';ctx.font='7px sans-serif';ctx.fillText(players.map(q=>q.name||'Player').join(' Â· ')+'  |  Return at the stairs / exit',x+7,y+height-5,width-14);ctx.restore();
     }
   }
   rememberSealScene(game,w,h){
@@ -1550,7 +1578,7 @@ export class Renderer {
       for(const a of party.sort((a,b)=>a.drawDepth-b.drawDepth)){
         if(a.isBoard){this.boardTop(c,game);continue;}
         if(a.hunterPet){const owner=game.players.find(hero=>hero.id===a.owner);if(owner){c.save();if(a.spiritGhost){c.globalAlpha=.78;c.filter='sepia(.6) hue-rotate(155deg) saturate(1.7)';}if(a.ritualPet)this.animator.draw(c,a,game.time,43);else drawHunterPet(c,a,owner,game.time,a.kind==='bat'?34:43);c.restore();}continue;}
-        c.save();if(a.isGhostActor){c.globalAlpha=.78;c.filter='sepia(.6) hue-rotate(155deg) saturate(1.7)';}
+        c.save();if(a.isGhostActor&&!a.crownSkeleton){c.globalAlpha=.78;c.filter='sepia(.6) hue-rotate(155deg) saturate(1.7)';}
         ellipse(c,a.x,a.y+2,16,5,'#17362d88');this.animator.draw(c,{...a,moving:false,attack:0,charge:0},game.time,PLAYER_RENDER_SIZE);
         c.restore();
       }
@@ -1656,11 +1684,11 @@ export class Renderer {
       if (sx < 0 || sx > w || sy < 0 || sy > h) continue;
       const name =
           (stolenHeartName(item)||ITEMS[item.type]?.name||item.type) +
-          (item.qty > 1 ? " ×" + item.qty : ""),
+          (item.qty > 1 ? " Ã—" + item.qty : ""),
         hint = !ITEMS[item.type]?.relic&&!ITEMS[item.type]?.skillScroll&&!canGive(p.inventory,item.type,item.qty,32,item)
-          ? 'Bag full · make space'
+          ? 'Bag full Â· make space'
           : actionInputLabel(game,p,game.trainTest?'loot':'interact')+
-            (!game.trainTest&&ITEMS[item.type]?.slot&&(ITEMS[item.type]?.stack||1)===1?': collect · hold: equip':': collect'),
+            (!game.trainTest&&ITEMS[item.type]?.slot&&(ITEMS[item.type]?.stack||1)===1?': collect Â· hold: equip':': collect'),
         source = item.source || "Ground loot",
         width = Math.min(
           w - 16,
@@ -1802,11 +1830,14 @@ export class Renderer {
     if(landscape&&sx<50&&sy<50&&ex>0&&ey>0)
       drawLandscapeGround(ctx,game,{sx:Math.max(0,sx),sy:Math.max(0,sy),ex:Math.min(50,ex),ey:Math.min(50,ey)});
     const waterLayer=landscape&&!boundless&&this.lod>0&&game.bloom>=3&&!game.house?.pools?.length?forestWaterLayer(game,{sx,sy,ex,ey}):null;
+    const iceBounds=game.generatedEnvironment==='ice'&&game.phase!=='won'?{left:sx*32,top:sy*32,right:ex*32,bottom:ey*32}:null;
+    const icePatches=iceBounds?classicIceRenderPatches(game,iceDamageBounds(iceBounds)):null;
     for (let y = sy; y < ey; y++)
       for (let x = sx; x < ex; x++) {
         const r = hash(x, y),
           d = Math.hypot(x - 24.5, y - 24.5);
-        const kind = waterAt(game, x * 32 + 16, y * 32 + 16);
+        const immutableIce=iceBounds&&x>=0&&x<50&&y>=0&&y<50&&game.terrain?.[y*50+x]==='ice';
+        const kind = immutableIce?'ice':waterAt(game, x * 32 + 16, y * 32 + 16);
         const streamed=boundless&&(x<0||y<0||x>=50||y>=50);
         if((game.phase==='won'&&!houseKeepsWorld(game))||(!boundless&&game.bloom<3&&Math.hypot(x*32+16-CENTER,y*32+16-CENTER)>game.bloom*430)){
           ctx.fillStyle='#888a8e';ctx.fillRect(x*32,y*32,32.5,32.5);continue;
@@ -1818,6 +1849,9 @@ export class Renderer {
         }
         // The cached base pass already paints outer grass in world coordinates.
         if(drawBiomeTile(ctx,game,kind,x*32,y*32))continue;
+        // A transient Classic hole is painted once by the same shared connected
+        // water pass as the Wilds. Keep an icy underlay beneath the rim.
+        if(immutableIce&&drawClassicIceBank(ctx,game,x*32,y*32))continue;
         if(['snow','ice'].includes(kind)){drawWinterTile(ctx,kind,x*32,y*32,32);continue;}
         if(['wood','path','temple_stone'].includes(kind)){
           if(kind==='path'){if(!(streamed&&landscape))drawPavingTile(ctx,game,x*32,y*32);continue;}
@@ -1912,6 +1946,7 @@ export class Renderer {
 
         }
       }
+    if(icePatches?.length)drawClassicIceDamage(ctx,game,iceBounds,icePatches);
     (this.quicksandSurface ||= new QuicksandSurface()).draw(ctx,game,{sx,sy,ex,ey});
     if(boundless){
       drawBoundlessRoutes(ctx,game,{sx,sy,ex,ey});
@@ -1947,7 +1982,7 @@ export class Renderer {
     this.boardTop(ctx,{...game,players:game.players.map(p=>({...p,progress:0,boardProgress:0})),roll:null,tableShake:0},b);
     ctx.save();ctx.strokeStyle='#7fe7ef';ctx.lineWidth=1.5;ctx.strokeRect(b.x,b.y-b.surfaceHeight,b.w,b.h);
     ctx.font='bold 8px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
-    const label='EVENT TEST · '+b.nextEvent+' / '+EVENTS.length,x=b.x+b.w/2,y=b.y-b.surfaceHeight-10;
+    const label='EVENT TEST Â· '+b.nextEvent+' / '+EVENTS.length,x=b.x+b.w/2,y=b.y-b.surfaceHeight-10;
     const width=ctx.measureText(label).width+12;ctx.fillStyle='#102b32ee';ctx.fillRect(x-width/2,y-7,width,14);
     ctx.fillStyle='#a9f5fa';ctx.fillText(label,x,y);ctx.restore();
   }
@@ -1982,15 +2017,15 @@ export class Renderer {
       for(const region of realmContexts(game))for(const n of region.realmState?.event?.nodes||[]){if(n.done||region.realmState.event.done)continue;const p=screen(n);if(p.x>=x&&p.x<=x+s&&p.y>=y&&p.y<=y+s){ctx.fillStyle='#d1b8e7';ctx.fillRect(p.x-1.5,p.y-1.5,3,3);}}
       // A local, player-centered map keeps this fast at any world coordinate.
       const center=screen({x:800,y:800});ctx.fillStyle='#d4ba72';ctx.fillRect(center.x-1.4,center.y-1.4,2.8,2.8);
-      for(const e of renderedEnemyActors(game))if(e.hp>0&&e.smokeMonsterRole!=='wisp'&&canSee(game,e)){const p=screen(e);if(p.x>=x&&p.x<=x+s&&p.y>=y&&p.y<=y+s){ctx.fillStyle='#ed9275';ctx.fillRect(p.x-1,p.y-1,2,2);}}
-      for(const item of game.loot)if(canSee(game,item)){const p=screen(item);if(p.x>=x&&p.x<=x+s&&p.y>=y&&p.y<=y+s){ctx.fillStyle='#ffe18c';ctx.fillRect(p.x-1,p.y-1,2,2);}}
+      if(!ctx.radarCapture)for(const e of renderedEnemyActors(game))if(e.hp>0&&e.smokeMonsterRole!=='wisp'&&canSee(game,e)){const p=screen(e);if(p.x>=x&&p.x<=x+s&&p.y>=y&&p.y<=y+s){ctx.fillStyle='#ed9275';ctx.fillRect(p.x-1,p.y-1,2,2);}}
+      if(!ctx.radarCapture)for(const item of game.loot)if(canSee(game,item)){const p=screen(item);if(p.x>=x&&p.x<=x+s&&p.y>=y&&p.y<=y+s){ctx.fillStyle='#ffe18c';ctx.fillRect(p.x-1,p.y-1,2,2);}}
       for(let i=game.players.length-1;i>=0;i--){
         const p=game.players[i],raw=screen(p),inset=4*markerScale;
         const mx=clamp(raw.x,x+inset,x+s-inset),my=clamp(raw.y,y+inset,y+s-inset);
         const outside=raw.x<x||raw.x>x+s||raw.y<y||raw.y>y+s;
         drawMinimapPlayer(ctx,mx,my,p,outside?markerScale*.8:markerScale);
       }
-      ctx.fillStyle='#a4b58e';ctx.font='4px monospace';ctx.textAlign='center';ctx.fillText('NEARBY · PARTY · VISIBLE THREATS',x+s/2,y+s+8);ctx.restore();return;
+      ctx.fillStyle='#a4b58e';ctx.font='4px monospace';ctx.textAlign='center';ctx.fillText('NEARBY Â· PARTY Â· VISIBLE THREATS',x+s/2,y+s+8);ctx.restore();return;
     }
     const north = overlookNorth(game), unit = s / (WORLD - north);
     const mapX = wx => x + (s - WORLD * unit) / 2 + wx * unit;
@@ -2019,7 +2054,7 @@ export class Renderer {
     if(maze)for(const part of maze.parts)if(!overlookPartBroken(maze,part)&&game.explored.has(Math.floor((part.y+part.h/2)/32)*50+Math.floor((part.x+part.w/2)/32))){
       ctx.fillStyle='#7f9a62';ctx.fillRect(mapX(part.x),mapY(part.y),unit*part.w+.08,unit*part.h+.08);
     }
-    for (const e of game.enemies) {
+    if(!ctx.radarCapture)for (const e of game.enemies) {
       if(e.smokeMonsterRole==='wisp')continue;
       if (
         !game.explored.has(Math.floor(e.y / 32) * 50 + Math.floor(e.x / 32)) &&
@@ -2034,7 +2069,7 @@ export class Renderer {
       ...game.loot,
       ...(game.phase === "won" ? [{ x: 800, y: 915 }] : []),
     ];
-    for (const t of treasures) {
+    if(!ctx.radarCapture)for (const t of treasures) {
       if (
         game.phase !== "won" &&
         !game.explored.has(Math.floor(t.y / 32) * 50 + Math.floor(t.x / 32))
@@ -2048,7 +2083,7 @@ export class Renderer {
     ctx.fillStyle = "#a4b58e";
     ctx.font = "4px monospace";
     ctx.textAlign = "center";
-    ctx.fillText("➤ PARTY · + DOWN · ◇ LOOT", x + s / 2, y + s + 8);
+    ctx.fillText("âž¤ PARTY Â· + DOWN Â· â—‡ LOOT", x + s / 2, y + s + 8);
     for (const door of game.portals) {
       ctx.strokeStyle =
         game.players.find((p) => p.id === door.owner)?.color || "#b987dd";

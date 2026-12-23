@@ -40,12 +40,14 @@
     <link rel="stylesheet" href="src/expedition-menu.css" />
     <link rel="stylesheet" href="src/lobby-entry.css" />
     <link rel="stylesheet" href="src/storage-refresh.css" />
+    <link rel="stylesheet" href="src/vending-cabinet-ui.css" />
     <link rel="stylesheet" href="src/inventory-tooltips.css" />
     <link rel="stylesheet" href="src/action-polish.css" />
     <link rel="stylesheet" href="src/live-edit.css" />
     <link rel="stylesheet" href="src/web-feedback.css" />
     <link rel="stylesheet" href="src/twilight-reality.css" />
     <link rel="stylesheet" href="src/touch-controls.css" />
+    <link rel="stylesheet" href="src/outfit-ui.css" />
   </head>
   <body>
     <div id="loading">
@@ -517,6 +519,9 @@
           <label class="field-label" for="event-duration">EVENT MESSAGES</label>
           <select id="event-duration"><option value="1">Instant · 1 second</option><option value="3">Quick · 3 seconds</option><option value="5" selected>Short · 5 seconds</option><option value="7">Brief · 7 seconds</option><option value="12">Comfortable · 12 seconds</option><option value="20">Extended · 20 seconds</option></select>
           <label class="check-row"><input id="board-marker-toggle" type="checkbox" checked /> Show direction to board</label>
+          <label class="field-label" for="radar-minimap-character">RADAR CHARACTER</label>
+          <select id="radar-minimap-character" aria-label="Character whose radar setting is changed"></select>
+          <label class="check-row"><input id="radar-minimap-toggle" type="checkbox" checked disabled /> Circular radar when map is minimized</label>
           <label class="field-label" for="controller-prompts">BUTTON PROMPTS</label>
           <select id="controller-prompts"><option value="auto">Automatic detection</option><option value="xbox">Xbox (A B X Y)</option><option value="switch">Nintendo (B A Y X)</option><option value="playstation">PlayStation</option></select>
             <details class="camp-world-grid" id="camp-world-grid">

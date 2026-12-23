@@ -136,7 +136,7 @@ export function drawSkeleton(
         : kind === "frost_skeleton_mage"
           ? { hand1: "ice_wand", cape: "cape", head: "moon_circlet" }
           : kind === "skeleton_boss"
-          ? { hand1: "sun_blade", hand2: "sun_shield", head: "horned_helm" }
+          ? { hand1: "sun_blade", hand2: "sun_shield", head: "horned_king_crown", cape: "nightcourt_cloak" }
           : kind === "krampus"
             ? { hand1: "krampus_whip", head: "santa_hat" }
           : kind === "skeleton"

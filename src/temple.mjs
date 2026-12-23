@@ -1,4 +1,6 @@
-import {charmSlotOccupied,summonedSlotOccupied} from './pet-limits.mjs';
+import {paintWildEye} from './night-wildlife.mjs';
+import {damageDebug,traceCircle} from './damage-range-debug.mjs';
+import {charmSlotOccupied,summonedSlotOccupied,ownedWorldPets} from './pet-limits.mjs';
 import {paintRoomContact} from './ground-contact-art.mjs';
 import {ARCHIVE,CROWN,archiveAction,descendCrown,finishRainwright,tickRainwright,useSummitValve} from './rainwheel-temple.mjs';
 import {drawRainwright,drawRainwrightSurge,drawTempleClues} from './rainwheel-art.mjs';
@@ -90,16 +92,53 @@ export function summonNecromancerPet(g,owner){
  const pet={id:g.nextId++,kind:'skeleton',owner:owner.id,pet:true,faction:'ally',ghost:true,hp:120,maxHp:120,life:Infinity,cooldown:0,damage:20,speed:78,state:'hunt',attack:0,x:owner.x-faceX*38,y:owner.y-faceY*38,faceX,faceY,equipment:{hand1:'sword'},moving:false,step:0};
  g.ghosts.push(pet);owner.necromancerCooldown=18;g.message('Raise Skeleton: your sword-wielding companion answers the call.');g.onSound('magic',pet);return true;
 }
+function crownRecord(owner){return owner?.npcQuests?.hornedKingSkeleton;}
+function makeCrownSkeleton(g,owner,hp=120){
+ const faceX=owner.faceX||1,faceY=owner.faceY||0;
+ const pet={id:g.nextId++,kind:'skeleton',name:'Royal Skeleton',owner:owner.id,pet:true,crownSkeleton:true,faction:'ally',ghost:true,hp:Math.min(120,hp),maxHp:120,life:Infinity,cooldown:0,damage:20,speed:78,state:'hunt',attack:0,x:owner.x-faceX*38,y:owner.y-faceY*38,faceX,faceY,equipment:{hand1:'sword'},moving:false,step:0};
+ (g.ghosts??=[]).push(pet);return pet;
+}
+export function syncCrownSkeletonDamage(g,actor){
+ if(!actor.crownSkeleton)return;
+ const owner=g.players.find(p=>p.id===actor.owner);if(!owner)return;
+ owner.npcQuests??={};
+ if(actor.hp>0){owner.npcQuests.hornedKingSkeleton={hp:actor.hp};return;}
+ delete owner.npcQuests.hornedKingSkeleton;actor.defeated=true;g.persist?.();
+}
+function reconcileCrownSkeletons(g){
+ // JSON checkpoints cannot retain Infinity. The living HP record is durable across
+ // profile selection and new expeditions; actual combat death alone clears it.
+ for(const pet of g.ghosts||[])if(pet.crownSkeleton&&pet.hp<=0&&!pet.defeated)syncCrownSkeletonDamage(g,pet);
+ for(const owner of g.players){
+  const record=crownRecord(owner);if(!(record?.hp>0)||owner.hp<=0||owner.room)continue;
+  const living=ownedWorldPets(g,owner).find(e=>e.actor.crownSkeleton);
+  if(!living){makeCrownSkeleton(g,owner,record.hp);continue;}
+  const actor=living.actor;actor.life=Infinity;
+  if(living.list!==g.ghosts){const i=living.list.indexOf(actor);if(i>=0)living.list.splice(i,1);
+   Object.assign(actor,{x:owner.x-38,y:owner.y,room:null,roomX:undefined,roomY:undefined,moving:false,state:'idle'});(g.ghosts??=[]).push(actor);
+  }
+  if(actor.hp!==record.hp)record.hp=actor.hp;
+ }
+}
 export function summonNecromancerOnKill(g,enemy){
  if(enemy.hp>0||enemy.practiceTarget||enemy.ghost||enemy.faction==='ally')return false;
  const owner=g.players.find(p=>p.id===enemy.killedBy);
- if(!owner||!hasSetSkill(owner,'necromancer_pet')||summonedSlotOccupied(g,owner))return false;
+ if(!owner||owner.hp<=0)return false;
+ for(const pet of g.ghosts||[])if(pet.crownSkeleton&&pet.owner===owner.id&&pet.hp<=0&&!pet.defeated)syncCrownSkeletonDamage(g,pet);
+ if(summonedSlotOccupied(g,owner))return false;
+ if(owner.equipment?.head==='horned_king_crown'&&!enemy.wasSnared&&enemy.state!=='snared'&&g.random()<.25){
+  (owner.npcQuests??={}).hornedKingSkeleton={hp:120};
+  const pet=owner.room?null:makeCrownSkeleton(g,owner);
+  g.message('The Horned King’s Crown raises a Royal Skeleton.');g.onSound('magic',pet||owner);g.persist?.();return true;
+ }
+ if(!hasSetSkill(owner,'necromancer_pet'))return false;
  return summonNecromancerPet(g,owner);
 }
 export function tickGhosts(g,dt){
+ reconcileCrownSkeletons(g);
  tickFear(g,dt);
  tickTempleBolts(g,dt);
- for(const a of g.ghosts||[]){if(a.rainwright){if(a.hp<=0)finishRainwright(g,a);else tickRainwright(g,a,dt);continue;}if(a.hp<=0)continue;a.hit=Math.max(0,(a.hit||0)-dt);a.invuln=Math.max(0,(a.invuln||0)-dt);a.life=a.wildTiger?Infinity:a.life-dt;a.cooldown=Math.max(0,a.cooldown-dt);a.attack=Math.max(0,(a.attack||0)-dt);tickJump(a,dt,g);
+ for(const a of g.ghosts||[]){if(a.rainwright){if(a.hp<=0)finishRainwright(g,a);else tickRainwright(g,a,dt);continue;}if(a.hp<=0)continue;a.hit=Math.max(0,(a.hit||0)-dt);a.invuln=Math.max(0,(a.invuln||0)-dt);a.life=a.wildTiger||a.crownSkeleton?Infinity:a.life-dt;a.cooldown=Math.max(0,a.cooldown-dt);a.attack=Math.max(0,(a.attack||0)-dt);tickJump(a,dt,g);
  if(a.wildTiger){
   if(a.ritualTiger&&!a.jaguarSkin){a.kind='werewolf';a.jaguarSkin=a.id%2?'nightglass':'sunspot';}
   const target=g.players.find(p=>p.id===a.targetPlayerId&&p.hp>0&&!p.underBridge&&!p.quicksandUnder&&!(p.swimming&&p.diveDepth>.12)),portal=g.portals.find(d=>d.temple);a.moving=false;
@@ -121,7 +160,7 @@ export function tickGhosts(g,dt){
    if(d>40){const step=Math.min(d-32,a.speed*dt);g.moveActor(a,a.faceX*step,a.faceY*step);}
   }
   const separation=target.room==='temple-upper'&&a.room==='temple-upper'?Math.hypot(target.roomX-a.roomX,target.roomY-a.roomY):!target.room&&!a.room?Math.hypot(target.x-a.x,target.y-a.y):Infinity;
-  if(separation<42&&a.cooldown<=0){a.cooldown=1.2;a.attack=.34;if(target.room){if(!(target.invuln>0)){target.hp=Math.max(0,target.hp-12);target.invuln=.7;}}else g.hurt(target,12,a);}
+  if(separation<42&&a.cooldown<=0){if(damageDebug.enemy)traceCircle(g,'enemy',a.room?a.roomX:a.x,a.room?a.roomY:a.y,42,'Temple creature strike',a);a.cooldown=1.2;a.attack=.34;if(target.room){if(!(target.invuln>0)){target.hp=Math.max(0,target.hp-12);target.invuln=.7;}}else g.hurt(target,12,a);}
   if(a.moving)a.step=(a.step||0)+a.speed*dt*.13;
   a.state='hunt';a.timer=a.attack;a.animationAction=a.attack>0?(a.jaguarSkin?'pounce':'bite'):null;continue;
  }
@@ -135,8 +174,8 @@ export function tickGhosts(g,dt){
    if(clearShot(g,a,goal))g.moveActor(a,a.faceX*Math.min(d,a.speed*dt),a.faceY*Math.min(d,a.speed*dt));
    if(!a.moving)navigateEnemy(g,a,goal,dt);
  }
- if(target&&d<60&&a.cooldown<=0&&clearShot(g,a,target)){damageEnemy(target,a.damage,'spectral');target.ritualKill=false;target.killedBy=null;target.flash=.2;a.attack=.3;a.cooldown=1;g.onSound('magic',a);}
- a.state=a.attack>0?'charge':'hunt';a.timer=a.attack;a.animationAction=a.attack>0?'attack':a.moving?'walk':'idle';
+ if(target&&d<60&&a.cooldown<=0&&clearShot(g,a,target)){if(damageDebug.player)traceCircle(g,'player',a.x,a.y,60,'Summoned skeleton attack',a);damageEnemy(target,a.damage,'spectral');target.ritualKill=false;target.killedBy=null;target.flash=.2;a.attack=.3;a.cooldown=1;g.onSound('magic',a);}
+ a.state=a.attack>0?'charge':'hunt';a.timer=a.attack;a.animationAction=a.attack>0?(a.crownSkeleton?'slash':'attack'):a.moving?'walk':'idle';
  }separateRoomEnemyBodies(g,'temple-upper',dt);g.ghosts=(g.ghosts||[]).filter(a=>a.life>0&&a.hp>0);
 }
 function scarePlayer(g,p,source){
@@ -158,11 +197,11 @@ export function tickGorilla(g,e,dt,visiblePlayers=g.players){
  if(e.kind!=='gorilla')return false;e.cooldown=Math.max(0,(e.cooldown||0)-dt);e.attack=Math.max(0,(e.attack||0)-dt);e.flash=Math.max(0,(e.flash||0)-dt);
  const p=visiblePlayers.filter(p=>p.hp>0&&!p.room).sort((a,b)=>Math.hypot(a.x-e.x,a.y-e.y)-Math.hypot(b.x-e.x,b.y-e.y))[0];if(!p){e.moving=false;return true;}
  const d=Math.hypot(p.x-e.x,p.y-e.y)||1;e.faceX=(p.x-e.x)/d;e.faceY=(p.y-e.y)/d;
- if(e.state==='windup'){e.timer-=dt;if(e.timer<=0){e.attack=.5;for(const q of visiblePlayers)if(g.players.includes(q)&&!q.room&&q.hp>0&&Math.hypot(q.x-e.x,q.y-e.y)<105&&clearShot(g,e,q))g.hurt(q,26,e);e.state='recover';e.timer=1.1;e.cooldown=2.5;g.onSound('hit',e);}return true;}
+ if(e.state==='windup'){e.timer-=dt;if(e.timer<=0){e.attack=.5;if(damageDebug.enemy)traceCircle(g,'enemy',e.x,e.y,105,'Gorilla slam',e);for(const q of visiblePlayers)if(g.players.includes(q)&&!q.room&&q.hp>0&&Math.hypot(q.x-e.x,q.y-e.y)<105&&clearShot(g,e,q))g.hurt(q,26,e);e.state='recover';e.timer=1.1;e.cooldown=2.5;g.onSound('hit',e);}return true;}
  if(e.state==='recover'){e.timer-=dt;if(e.timer<=0)e.state='hunt';return true;}
  if(d<100&&e.cooldown<=0&&clearShot(g,e,p)&&requestEnemyGroupTurn(g,e,p)){e.state='windup';e.timer=.85;e.moving=false;return true;}navigateEnemy(g,e,p,dt);return true;
 }
-export function drawGorilla(c,a,time){c.save();c.translate(a.x,a.y);const swing=a.moving?Math.sin(time*8)*5:0;c.fillStyle='#202b28';c.fillRect(-25,-50,50,42);c.fillRect(-38,-42+swing,17,44);c.fillRect(21,-42-swing,17,44);c.fillRect(-22,-10,17,23);c.fillRect(5,-10,17,23);c.fillStyle='#68716b';c.fillRect(-17,-39,34,28);c.fillStyle='#303c34';c.fillRect(-20,-65,40,30);c.fillStyle='#999681';c.fillRect(-14,-55,28,20);c.fillStyle='#161e19';c.fillRect(-10,-51,6,4);c.fillRect(4,-51,6,4);c.fillRect(-6,-41,12,4);c.fillStyle='#d6b651';c.fillRect(-22,-65,44,5);for(let x=-18;x<=18;x+=9)c.fillRect(x,-72,5,9);if(a.state==='windup'){c.strokeStyle='#f7b362';c.lineWidth=3;c.beginPath();c.arc(0,0,100,0,Math.PI*2);c.stroke();}c.restore();}
+export function drawGorilla(c,a,time){c.save();c.translate(a.x,a.y);const swing=a.moving?Math.sin(time*8)*5:0;c.fillStyle='#202b28';c.fillRect(-25,-50,50,42);c.fillRect(-38,-42+swing,17,44);c.fillRect(21,-42-swing,17,44);c.fillRect(-22,-10,17,23);c.fillRect(5,-10,17,23);c.fillStyle='#68716b';c.fillRect(-17,-39,34,28);c.fillStyle='#303c34';c.fillRect(-20,-65,40,30);c.fillStyle='#999681';c.fillRect(-14,-55,28,20);c.fillStyle='#161e19';c.fillRect(-10,-51,6,4);c.fillRect(4,-51,6,4);if(a.nightWildEyes){paintWildEye(c,a,-8,-50);paintWildEye(c,a,6,-50);}c.fillStyle="#161e19";c.fillRect(-6,-41,12,4);c.fillStyle='#d6b651';c.fillRect(-22,-65,44,5);for(let x=-18;x<=18;x+=9)c.fillRect(x,-72,5,9);if(a.state==='windup'){c.strokeStyle='#f7b362';c.lineWidth=3;c.beginPath();c.arc(0,0,100,0,Math.PI*2);c.stroke();}c.restore();}
 export function drawTemple(c,g,animator,{lightPaint=null}={}){
  if(g.generatedEnvironment==='temple'){
   c.save();
@@ -189,7 +228,7 @@ export function drawTempleRoom(c,g,p,animator){
  c.fillStyle='#e8e6b5';c.font='10px sans-serif';c.textAlign='center';
  if(!summit&&g.players.some(q=>q.room===p.room&&!q.ui&&Math.hypot(q.roomX-chest.x,q.roomY-chest.y)<68)){c.fillStyle='#ffe6a3';c.font='bold 8px sans-serif';c.fillText('INTERACT · RITUAL CHEST',chest.x,chest.y-28);}
  c.fillStyle='#f2d78e';c.font='9px sans-serif';c.fillText('↓ Return downstairs',160,236);
- const actors=[...(g.enemies||[]).filter(a=>a.holidayReindeer&&a.hp>0&&a.room===p.room).map(a=>({...a,x:a.roomX,y:a.roomY})),...(g.ghosts||[]).filter(a=>a.room===p.room).map(a=>({...a,x:a.roomX,y:a.roomY,spectral:!a.jaguarSkin&&!a.rainwright})),...g.players.filter(q=>q.room===p.room).map(q=>({...storageVisualActor(q),roomRenderSize:PLAYER_RENDER_SIZE,bowAiming:!!q.bowAiming,blocking:!!q.blocking}))];
+ const actors=[...(g.enemies||[]).filter(a=>a.holidayReindeer&&a.hp>0&&a.room===p.room).map(a=>({...a,x:a.roomX,y:a.roomY})),...(g.ghosts||[]).filter(a=>a.room===p.room).map(a=>({...a,x:a.roomX,y:a.roomY,spectral:!a.jaguarSkin&&!a.rainwright&&!a.crownSkeleton})),...g.players.filter(q=>q.room===p.room).map(q=>({...storageVisualActor(q),roomRenderSize:PLAYER_RENDER_SIZE,bowAiming:!!q.bowAiming,blocking:!!q.blocking}))];
  for(const a of actors.sort((a,b)=>a.y-b.y)){
   if(a.roomRenderSize){if(g.liveEditView?.shadows!==false)animator.drawPlayerShadow(c,a,g.time,a.roomRenderSize);}
   else paintRoomContact(c,a,a.spectral?36:a.roomRenderSize??40);if(a.rainwright){drawRainwright(c,a,g.time);continue;}c.save();if(a.spectral){c.globalAlpha=.78;c.filter='sepia(.6) hue-rotate(155deg) saturate(1.7)';}animator.draw(c,a,g.time,a.spectral?36:a.roomRenderSize??40);c.restore();if(a.scaredTime>0)drawFearFace(c,a.x,a.y-30);}

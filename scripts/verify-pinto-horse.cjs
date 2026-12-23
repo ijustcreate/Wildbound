@@ -29,6 +29,7 @@ app.whenReady().then(async()=>{
   };
   await snap('proof','eight-facing-proof.png');
   await snap('gaits','ground-gaits.png');
+  await snap('rearStride','rear-diagonal-strides.png');
   await snap('stable','stable-pinto.png');
   await snap('flight','mounted-flight.png');
   const report={source,muted:win.webContents.isAudioMuted(),errors,checks:await evaluate('pintoQa.checks')};
@@ -153,5 +154,26 @@ async function sample(){
    animationAction:'fly',playerFrame:3},.4,'pinto',rider,renderer.animator);
   c.restore();
  }
- window.pintoQa={checks,settle,proof,gaits,stable,flight};
+ // The reported Copper issue occurs at the northwest/rear diagonal.
+ // Inspect repeated frames there and the opposite rear diagonal, mounted
+ // and unmounted, rather than approving one lucky stride.
+ function rearStride(){
+  board?.remove();board=dim();const c=board.getContext('2d');
+  c.fillStyle='#263536';c.fillRect(0,0,1380,850);
+  c.fillStyle='#e8d2a2';c.font='bold 28px Georgia';c.fillText('Copper: full rear-diagonal stride sampling',50,53);
+  for(const [row,[direction,action,ridden]] of [[3,'walk',true],[3,'gallop',true],[5,'walk',false],[5,'gallop',false]].entries()){
+   const angle=direction*Math.PI/4,top=75+row*184;
+   c.fillStyle='#e8d2a2';c.font='16px Georgia';c.textAlign='left';
+   c.fillText(facings[direction]+' / '+action+' / '+(ridden?'mounted':'unmounted'),52,top+13);
+   for(let col=0;col<8;col++){
+    const center=120+col*165;
+    c.fillStyle='#364046';c.fillRect(center-73,top+23,147,147);
+    c.save();c.translate(center,top+130);c.scale(2,2);
+    drawGreyhavenHorse(c,{faceX:-Math.sin(angle),faceY:Math.cos(angle),moving:true,animationAction:action,
+      playerFrame:col*model.clips[action].length/8,x:0,y:0},.7,'pinto',ridden?rider:null,renderer.animator);
+    c.restore();
+   }
+  }
+ }
+ window.pintoQa={checks,settle,proof,gaits,stable,flight,rearStride};
 }

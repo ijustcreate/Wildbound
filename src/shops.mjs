@@ -1,12 +1,14 @@
 import { ITEMS, give, sellValue, take } from "./items.mjs";
 import {activeLocationDesign,locationMarker,locationFloorBlocked} from './location-designs.mjs';
-export const ROOM_STATIONS={get robot(){return {...locationMarker('storage','robot',{x:65,y:184}),r:12};},get vending(){return {...locationMarker('storage','vending',{x:255,y:158}),halfW:16,halfH:10};}};
+import {OUTFIT_BENCH} from './outfit-keeper-station.mjs';
+export const ROOM_STATIONS={get robot(){const m=locationMarker('storage','robot',{x:51,y:197});return {...(m.x===65&&m.y===184?{...m,x:51,y:197}:m),r:12};},get vending(){const m=locationMarker('storage','vending',{x:285,y:137});return {...((m.x===255&&m.y===158||(m.x===282||m.x===285)&&m.y===117)?{...m,x:285,y:137}:m),halfW:16,halfH:10};}};
 export const storageChestPoints=()=>{const all=activeLocationDesign('storage')?.markers?.filter(m=>m.role==='storage_chest')||[];return [60,160,260].map((x,index)=>all.find(m=>m.index===index)||{x,y:70,index});};
 export function roomBlocked(x, y) {
   if(locationFloorBlocked('storage',x,y))return true;
   return (
     Math.hypot(x - ROOM_STATIONS.robot.x, y - ROOM_STATIONS.robot.y) < 20 ||
     (Math.abs(x - ROOM_STATIONS.vending.x) < 24 && Math.abs(y - (ROOM_STATIONS.vending.y-2)) < 17) ||
+    (Math.abs(x-OUTFIT_BENCH.x)<OUTFIT_BENCH.halfW+4&&Math.abs(y-OUTFIT_BENCH.y)<OUTFIT_BENCH.halfH+4) ||
     storageChestPoints().some(p=>Math.abs(x-p.x)<17&&y>p.y-18&&y<p.y+3)
   );
 }

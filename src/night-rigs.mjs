@@ -1,3 +1,4 @@
+import {paintWildEye} from './night-wildlife.mjs';
 import {fitHerdRig} from './herd-motion.mjs';
 import {creatureRenderSize} from './render-settings.mjs';
 import {drawZebraPixels} from './herd-pixels.mjs';
@@ -19,6 +20,7 @@ import {ravenPelicanDefaults,upgradeRavenPelican} from './pelican-raven.mjs';
 import {drawPelicanPixels} from './pelican-pixels.mjs';
 import {requestedCreatureDefaults,upgradeRequestedCreature} from './requested-creature-transfer.mjs';
 import {drawFoxPixels} from './fox-pixels.mjs';
+import {ensureFoxSwipe,FOX_KINDS} from './fox-attack-motion.mjs';
 import {defaultForestFoxMotion} from './forest-fox-rig.mjs';
 import {drawForestFoxPixels} from './forest-fox-pixels.mjs';
 import {humanoidBaseMaterials} from './default-explorer-art.mjs';
@@ -215,7 +217,7 @@ function originalNightMotion(kind){const model=legacyNightMotion(kind);return ['
 export function defaultNightMotion(kind){
  if(kind==='forest_fox')return defaultForestFoxMotion();
  const model=originalNightMotion(kind);
- return kind==='elephant'||kind==='zebra'?fitHerdRig(model):model;
+ return kind==='fox'?ensureFoxSwipe(model):kind==='elephant'||kind==='zebra'?fitHerdRig(model):model;
 }
 export const nightMotions = Object.fromEntries(NIGHT_KINDS.map(k => [k, defaultNightMotion(k)]));
 export const nightMotionRevisions = Object.fromEntries(NIGHT_KINDS.map(k => [k, 0]));
@@ -224,6 +226,7 @@ export function validateNightMotion(kind, model) {
   if(kind==='pelican')model=upgradeRavenPelican(model,legacyNightMotion(kind));
   if(['zebra','fox','squashling','chicken','scorpion_boss','werewolf'].includes(kind))model=upgradeRequested(kind,model);
   if(kind==='carnivorous_flower'&&model.artGeneration!==2){if(!validateMotion(model,legacyNightMotion(kind)))return false;model=upgradeFlowerMotion(model,legacyNightMotion(kind));}
+  if(FOX_KINDS.has(kind))model=ensureFoxSwipe(structuredClone(model));
   const def = defaultNightMotion(kind);
   return validateMotion(model, def) && Object.keys(def.visibility).every(n => Array.isArray(model.visibility?.[n]) && model.visibility[n].length === 8 && model.visibility[n].every(v => typeof v === 'boolean'));
 }
@@ -231,6 +234,7 @@ export function replaceNightMotion(kind, model) {
   if (!validateNightMotion(kind, model)) throw Error('Invalid ' + kind + ' animation. Nothing imported.');
   const copy = ['zebra','fox','squashling','chicken','scorpion_boss','werewolf'].includes(kind)?upgradeRequested(kind,model):kind==='carnivorous_flower'?upgradeFlowerMotion(model,legacyNightMotion(kind)):kind==='pelican'?upgradeRavenPelican(model,legacyNightMotion(kind)):kind==='elephant'?upgradeWowCreatureMotion(model,legacyNightMotion(kind),originalNightMotion(kind)):structuredClone(model), target = nightMotions[kind];
   if(kind==='elephant'||kind==='zebra')fitHerdRig(copy,originalNightMotion(kind));
+  if(FOX_KINDS.has(kind))ensureFoxSwipe(copy);
   for (const key of Object.keys(target)) delete target[key];
   Object.assign(target, copy); nightMotionRevisions[kind]++;
 }
@@ -238,11 +242,18 @@ const attackAction = { carnivorous_flower: 'grab', night_stalker: 'pounce', burr
 export function nightAction(kind, actor = {}, model = nightMotions[kind]) {
   const valid = name => model?.clips[name] ? name : null;
   if(actor.kind==='squashling'&&actor.pumpkinAwaken>0)return 'awaken';
+  if(FOX_KINDS.has(kind)&&(actor.hp<=0||actor.dead))return 'death';
+  if(FOX_KINDS.has(kind)&&(actor.hit>0||actor.flash>0)&&!actor.controlledAttack)return 'hit';
   if (actor.animationAction) return valid(actor.animationAction) || 'idle';
   if (actor.hp <= 0 || actor.dead) return plantKinds.includes(kind) && model.clips.wilt ? 'wilt' : 'death';
   if (actor.hit > 0 || actor.flash > 0) return 'hit';
   if (actor.state === 'snared') return 'idle';
-  if(kind==='forest_fox')return actor.night?.phase==='windup'?'ready':actor.night?.phase==='bite'?'bite':actor.moving?'run':'idle';
+  if(kind==='forest_fox'||kind==='fox'){
+    const phase=actor.night?.phase;
+    if(phase==='windup')return valid('ready')||'idle';
+    if(phase==='bite'||phase==='swipe')return valid(phase)||'idle';
+    if(kind==='forest_fox')return actor.moving?'run':'idle';
+  }
   if(actor.faunaCombat){const phase=actor.faunaCombat.phase;if(kind==='zebra'&&phase==='windup')return valid('rear')||'idle';if(kind==='pelican')return valid(phase==='windup'?'flap':phase==='charge'?'charge':'fly')||'idle';}
   if(kind==='scorpion_boss'&&actor.night?.phase==='windup')return actor.night.strike==='sting'?'sting':'pincer';
   if(kind==='werewolf'&&actor.night?.phase==='windup')return 'pounce';
@@ -308,14 +319,14 @@ export function nightFrame(kind, actor, time, model = nightMotions[kind]) {
 export function drawNightRig(c, actor, time, model = nightMotions[actor.sprite] || nightMotions[actor.kind], suppliedPose = null) {
   const kind = model.type, d = facingIndex(actor.faceX, actor.faceY), pal = model.palette, s = model.shape;
   const pose = suppliedPose || poseAt(model, nightAction(kind, actor, model), nightFrame(kind, actor, time, model));
-  if(kind==='forest_fox')return drawForestFoxPixels(c,actor.vixenPresto?{...model,palette:{...model.palette,body:'#bb5735',light:'#d47743',shade:'#87402d',cream:'#f5dfbd'},shape:{...model.shape,tailWidth:model.shape.tailWidth*1.15,headRadius:model.shape.headRadius*1.08}}:model,pose,d);
+  if(kind==='forest_fox')return drawForestFoxPixels(c,actor.vixenPresto?{...model,palette:{...model.palette,body:'#bb5735',light:'#d47743',shade:'#87402d',cream:'#f5dfbd'},shape:{...model.shape,tailWidth:model.shape.tailWidth*1.15,headRadius:model.shape.headRadius*1.08}}:model,pose,d,actor);
   if(kind==='poison_pod')return drawPurpleBloom(c,model,pose,d);
   if(kind==='carnivorous_flower')return drawCarnivorous(c,actor,model,pose,d);
   if(kind==='zebra')return drawZebraPixels(c,model,pose,d);
-  if(kind==='elephant')return drawElephantPixels(c,model,pose,d);
+  if(kind==='elephant')return drawElephantPixels(c,model,pose,d,actor);
   if(kind==='pelican'&&model.pelicanRavenRevision===1)return drawPelicanPixels(c,model,pose,d);
   if(kind==='werewolf')return drawWerewolfPixels(c,model,pose,d,actor.jaguarSkin);
-  if(kind==='scorpion_boss')return drawScorpionBossPixels(c,model,pose,d);
+  if(kind==='scorpion_boss')return drawScorpionBossPixels(c,model,pose,d,actor);
   if(kind==='chicken'){
     if(actor.carriedFlap||actor.thrownFlutter&&actor.jumpHeight>0){
       const wingPose=Object.fromEntries(Object.entries(pose).map(([name,value])=>[name,Array.isArray(value)?value.slice():value]));
@@ -335,7 +346,7 @@ export function drawNightRig(c, actor, time, model = nightMotions[actor.sprite] 
     return drawChickenPixels(c,model,pose,d,actor.holidayTurkey);
   }
   if(kind==='squashling')return drawSquashlingPixels(c,model,pose,d,time);
-  if(kind==='fox')return drawFoxPixels(c,model,pose,d);
+  if(kind==='fox')return drawFoxPixels(c,model,pose,d,actor);
   const p = Object.fromEntries(Object.entries(pose).map(([n, v]) => [n, projectPoint(v, d)]));
   const queue = [], visible = n => model.visibility?.[n]?.[d] !== false;
   // Preview defaults use real equippable IDs. An explicit equipment object is
@@ -448,7 +459,7 @@ export function drawNightRig(c, actor, time, model = nightMotions[actor.sprite] 
   }
   for (const n of ['eyeL', 'eyeR']) if (visible(n) && (kind !== 'burrower' || pose.head[2] > 0)) add(n, [n, 'head'], () => {
     if (kind === 'mimic_vine') { ball(n, 2, 1, pal.body); return; }
-    ball(n, 1.7, 1.5, pal.outline); dot(n, 0, 0, 1, 1, pal.eye);
+    ball(n, 1.7, 1.5, pal.outline); if(actor.nightWildEyes)paintWildEye(c,actor,p[n].x,p[n].y,pal.eye);else dot(n, 0, 0, 1, 1, pal.eye);
   }, p.head.depth + 2);
   paintLayers(queue, model, d, c, p);
   return p;

@@ -2,6 +2,7 @@ import {hairLighting} from './explorer-hair-light.mjs';
 import {paintSpeechMouth} from './dialogue-mouth.mjs';
 import {drawHarborHair} from './brinebell-hairstyles.mjs';
 import {drawFaceStudy,drawHairStudy} from './humanoid-face-study.mjs';
+import {paintExplorerMarks,paintExplorerStubble} from './explorer-face-detail-art.mjs';
 // Approved compact hero faces and hair, fitted to the existing editable rig.
 import {facialHairStyle} from './hair-design.mjs';
 import {hairDrawing,hairWind,NATIVE_HAIR_REVISION} from './hero-hair-native.mjs';
@@ -56,14 +57,6 @@ export function drawNativeHead(c,p,d,skin,look,visible,front,parts='all'){
   }else{r(x-.5,dy+(covered?.5:-.5),1,covered?1:1.5,shadow);r(x-.5,dy+(covered?.5:-.5),.5,1,skin);}
  }
  if(back||parts==='ears')return r.flush();
- // The scar crosses the brow and cheek behind the eye rather than covering it.
- if(look.face==='scar'){
-  const eye=p[d===2?'eyeL':'eyeR'],x=eye.x-p.head.x,y=eye.y-p.head.y;
-  r(x+.5,y-2.5,1,1.5,mix(skin,'#9c5455',.68));
-  r(x,y-2.5,.5,1,light);
-  r(x+.5,y+1,1,2.5,mix(skin,'#9c5455',.68));
-  r(x+1.5,y+1.5,.5,1,light);
- }
  for(const name of ['eyeL','eyeR'])if(visible(name)){
   const q=p[name],far=(d===1&&name==='eyeL')||(d===7&&name==='eyeR');
   const diagonal=d===1||d===7;
@@ -83,7 +76,8 @@ export function drawNativeHead(c,p,d,skin,look,visible,front,parts='all'){
   else r(x-.5,y,profile?.5:1,.5,'#925c55');
  }
  const cheek=profile?[turn*2.5]:[-2.5,2.5];
- if(look.face==='freckles')for(const x of cheek){r(x-.5,1,.5,.5,shadow);r(x+.5,1.5,.5,.5,shadow);}
+ paintExplorerMarks(r,{x:0,y:0},d,look,{base:skin,shadow,light,blush},{front:d===0,profile,turn:turn===-1&&d===0?0:turn});
+ if(facialHairStyle(look)==='stubble'){const beard=look.facialHairColor||look.hairColor||'#593923';const bar=(x,y,w,h,color)=>r(turn>0?-x-w:x,y,w,h,color);paintExplorerStubble(bar,{base:skin},{shade:mix(beard,'#3b2825',.25),ink:mix(beard,'#2d2120',.55)},d===0,profile,profile?-2.25:d===0?0:-1);}
  if(look.face==='rosy_cheeks')for(const x of cheek)r(x-.5,1.5,1.5,.75,mix(skin,'#cf7f60',.72));
 
  if(look.face==='warpaint')for(const x of cheek)r(x-.5,1.5,1.5,.5,'#436880');

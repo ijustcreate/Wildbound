@@ -4,6 +4,7 @@ import {forestHash,forestNoise} from './forest-landscape.mjs';
 import {nearestTrainTrack} from './train-track.mjs';
 import {wildLandsSurface,wildLandsSurfaceAt} from './wild-lands-world.mjs';
 import {wildSandTone} from './wild-sand-art.mjs';
+import {wildDesertQuicksandAt} from './wild-desert-quicksand.mjs';
 import {desertSandTone,NORTH_DESERT_ART_SEED,NORTH_DESERT_BOUNDS,NORTH_DESERT_JOIN_BOUNDS,NORTH_PYRAMID,
  northDesertBeachWidth,northDesertBiome,northDesertMargin,northDesertWoodlandMargin} from './wildbound-north-desert.mjs';
 
@@ -114,7 +115,7 @@ export function drawNorthDesertTile(c,d,x,y,originX,originY,scale){
    if(px<x-14||px>x+46||py<y-14||py>y+46||Math.hypot(px-NORTH_PYRAMID.x,py-NORTH_PYRAMID.y)<116)continue;
    const edge=northDesertMargin(px,py,transition),margin=northDesertWoodlandMargin(px,py,transition);
    const biome=northDesertBiome(px,py,edge,margin);
-   if(!biome||biome==='forest'&&margin>84||chance<.54||wildLandsSurfaceAt(d,px,py)!=='grass')continue;
+   if(!biome||biome==='forest'&&margin>84||chance<.54||wildDesertQuicksandAt(px,py)||wildLandsSurfaceAt(d,px,py)!=='grass')continue;
    const grass=dryGrassRamp(px,py,margin);
    const kinds=biome==='beach'?['salt_crust','shale','dry_grass','thorn_branch']:
     grass>.25?['dry_grass','thorn_branch','red_shards']:DESERT_CLUTTER;
@@ -143,7 +144,7 @@ export function northDesertProps(t){
  const add=(kind,x,root,size,biome='desert')=>{
   const margin=northDesertMargin(x,root);
   const terrain=northDesertBiome(x,root);
-  if((biome==='forest'?terrain!=='forest':terrain==='forest'||margin<20)||wildLandsSurface(t.design,x,root)!=='grass')return;
+  if((biome==='forest'?terrain!=='forest':terrain==='forest'||margin<20)||wildDesertQuicksandAt(x,root)||wildLandsSurface(t.design,x,root)!=='grass')return;
   if(routes.some(route=>nearestTrainTrack(route,x,root).distance<150))return;
   const seed=Math.round(forestHash(x,root)*100001),y=root-size*.19;
   props.push({id:'north-desert:'+x+':'+root,kind,x,y,rootY:root,size,seed,variant:seed%4,

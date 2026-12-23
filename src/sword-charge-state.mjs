@@ -1,6 +1,7 @@
 
+import {growthScale} from './strange-mushroom.mjs';
 const clamp=v=>Math.max(0,Math.min(1,v));
-export const swordChargeReach=charge=>32+148*clamp(charge/1.2);
+export const swordChargeReach=(charge,actor)=> (32+148*clamp(charge/1.2))*growthScale(actor);
 export const swordChargeWidth=30;
 export const swordFloorLift=p=>p.trainRide?(p.trainVisualLift||20):(p.trainGround||p.groundHeight||0);
 const invalid=p=>p.hp<=0||p.ui||p.room||p.consumeInput||p.stun||p.frozen||p.sleeping||p.swimming||p.dashTime||p.heldChickenId;
@@ -25,7 +26,7 @@ export function clearSwordPolish(p){
 }
 
 export function traceSwordCharge(g,p,charge=p.charge){
- const requested=swordChargeReach(charge),n=Math.hypot(p.faceX,p.faceY)||1,dx=(p.faceX||0)/n,dy=(p.faceY||0)/n;
+ const requested=swordChargeReach(charge,p),n=Math.hypot(p.faceX,p.faceY)||1,dx=(p.faceX||0)/n,dy=(p.faceY||0)/n;
  // Only the native player can charge: its navigation collider is radius 8, foot offset 0.
  const elevation=(p.groundHeight||0)+(p.jumpHeight||0),radius=8,offset=0;
  let length=0;
@@ -44,7 +45,7 @@ export function updateSwordChargePolish(g,p,dt){
   if(previous?.phase!=='charge')p.swordPolish={phase:'charge',age:0,power:0,angle:Math.atan2(p.faceY,p.faceX),hand1:p.equipment?.hand1,hand2:p.equipment?.hand2};
   const state=p.swordPolish;state.power=clamp(p.charge/1.2);state.angle=Math.atan2(p.faceY,p.faceX);
   const preview=p.swordChargePreview,dx=p.faceX||0,dy=p.faceY||0;
-  if(!preview||Math.abs(preview.requested-swordChargeReach(p.charge))>2||Math.hypot(p.x-preview.x,p.y-preview.y)>.5||Math.hypot(dx-preview.dx,dy-preview.dy)>.015||(g.time||0)-preview.time>=.075)p.swordChargePreview=traceSwordCharge(g,p);
+  if(!preview||Math.abs(preview.requested-swordChargeReach(p.charge,p))>2||Math.hypot(p.x-preview.x,p.y-preview.y)>.5||Math.hypot(dx-preview.dx,dy-preview.dy)>.015||(g.time||0)-preview.time>=.075)p.swordChargePreview=traceSwordCharge(g,p);
   if(p.charge>=1.2&&p.swordChargeReadyTime==null){p.swordChargeReadyTime=g.time||0;emitSwordPolish(g,p,'ready',{power:1});}
  }else if(p.swordPolish?.phase==='charge'){
   if(p.charge>0||!p.attack)emitSwordPolish(g,p,'cancel',{power:p.swordPolish.power});

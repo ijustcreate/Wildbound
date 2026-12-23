@@ -1,7 +1,9 @@
+import {drawCarTireTracks} from './car-tire-tracks.mjs';
 import {drawBurningTracks} from './car-time-art.mjs';
 import {drawFarm} from './maple-trade-art.mjs';
 import {drawMapleTeams} from './maple-horse-team.mjs';
-import {frontierGround,gasLamp,windmill,prairieWagon} from './maple-frontier.mjs';
+import {sameCarEra} from './car-time.mjs';
+import {frontierGround,gasLamp,windmill} from './maple-frontier.mjs';
 import {poleBroken} from './maple-court.mjs';
 import {roads,trails,drives,pads,walks,trace,courtMeadowAt} from './maple-ground.mjs';
 import {drawPixelChatText,pixelChatTextWidth} from './pixel-chat-font.mjs';
@@ -19,7 +21,7 @@ import {courtShadows} from './maple-court-shadows.mjs';
 import {paintPole,paintCables} from './maple-power-art.mjs';
 import {paintWireBirds} from './wire-sparrows.mjs';
 import {forestNoise} from './forest-landscape.mjs';
-import {drawCourtCreek} from './maple-court-creek.mjs';
+import {drawCourtCreek,drawNorthRiver} from './maple-court-creek.mjs';
 import {drawBellwood} from './maple-bellwood.mjs';
 import {woodlandLife} from './maple-wildlife.mjs';
 import {grove,paintTree,shadeTree,paintCottage,openCottage,playground,flowerBed} from './maple-court-props.mjs';
@@ -57,6 +59,9 @@ function ground(c,extension=false){
  for(let y=0;y<256;y+=32)for(let x=0;x<256;x+=32)drawPavingTile(tilePen,{},x,y);
  const paving=c.createPattern(tiles,'repeat');
  paving.setTransform(new DOMMatrix().scale(1/unit));
+ const streetPath=new Path2D();for(const line of roads)streetPath.addPath(trace(line));
+ // A single stroke per material produces one continuous curb at junctions.
+ for(const [width,tint] of [[23.4,'#71844d'],[23,'#8a8267'],[22.7,paving],[16.4,'#efe0b8'],[16,'#958d80']])stroke(c,streetPath,tint,width);
  c.lineCap='butt';
  // Lay all edging before the pavers so connecting runs have no joint across them.
  for(const [widthExtra,ink] of [[.68,'#666e42'],[.4,'#b49972']]){
@@ -64,32 +69,46 @@ function ground(c,extension=false){
   for(const line of drives)stroke(c,trace(line),ink,10+widthExtra);
  }
  for(const {line,width} of walks)stroke(c,trace(line),paving,width);
- for(const line of drives)stroke(c,trace(line),paving,10);
+ // Driveways and parking pads are a distinct, slightly darker stone material.
+ // Paint in native world-pixel coordinates, not via a downscaled pattern
+ // transform. The texture keeps its joint spacing across the half-res map
+ // cache and browsers that rasterize fractional CanvasPattern transforms.
+ const driveTiles=document.createElement('canvas');
+ driveTiles.width=driveTiles.height=256;
+ const drivePen=driveTiles.getContext('2d');
+ drivePen.drawImage(tiles,0,0);
+ drivePen.fillStyle='#4d5048';
+ drivePen.globalAlpha=.24;
+ drivePen.fillRect(0,0,256,256);
+ const nativePaving=c.createPattern(driveTiles,'repeat')||'#838a74';
+ c.save();c.scale(1/unit,1/unit);
+ const toNative=new DOMMatrix().scale(unit);
+ for(const line of drives){
+  const nativePath=new Path2D();nativePath.addPath(trace(line),toNative);
+  stroke(c,nativePath,'#838a74',10*unit);
+  stroke(c,nativePath,nativePaving,10*unit);
+ }
  c.lineCap='round';
- for(const pad of pads)rect(c,paving,...pad);
+ for(const pad of pads){const r=pad.map(v=>v*unit);rect(c,'#838a74',...r);rect(c,nativePaving,...r);}
+ c.restore();c.lineCap='round';
  // Flush parking stops on the far curb, with a gap opposite the gate.
  for(const x of [190,196,207,212]){
   rect(c,'#665c49',x-1.65,74.15,3.5,.75);
   rect(c,'#ded1a8',x-1.7,74,3.5,.45);
   for(const k of [-1,1])rect(c,'#847864',x+k,74.1,.2,.2);
  }
- const road=roads.map(trace);
- for(const [w,tint] of [[23.4,'#71844d'],[23,'#8a8267'],[22.7,paving],[16.4,'#efe0b8'],[16,'#958d80'],[14.6,'#716f72'],[14,'#393940'],[13,'#484754']])
-  for(const p of road){
-   stroke(c,p,tint,w);
-   c.setLineDash([]);c.lineCap='round';
-  }
+ // Repaint asphalt once, over the approach ends alone. The driveway and
+ // walkway pavers cut clean openings in the outer curb; no road texture or
+ // edging is allowed to intrude onto the interior of the paved street.
+ c.lineCap='round';c.setLineDash([]);
+ for(const [width,tint] of [[14.6,'#716f72'],[14,'#393940'],[13,'#484754']])
+  stroke(c,streetPath,tint,width);
  c.save();c.beginPath();c.rect(-100,-100,500,600);
  for(const [x,y] of [[23,64],[53,210],[62,321]])c.rect(x-8,y-8,16,16);
  c.clip('evenodd');
- c.lineCap='butt';c.setLineDash([4,3]);for(const p of road)stroke(c,p,'#e5e3cd',.55);c.restore();
- {
-  for(const d of roads){
-   const p=trace(d);
-   c.save();c.clip(new Path2D('M0 -55 H245 V327 H0 Z'));
-   c.setLineDash([.09,5]);stroke(c,p,'#36384324',13);c.restore();
-  }
- }
+ c.lineCap='butt';c.setLineDash([4,3]);stroke(c,streetPath,'#e5e3cd',.55);c.restore();
+ c.save();c.clip(new Path2D('M0 -55 H245 V327 H0 Z'));
+ c.setLineDash([.09,5]);stroke(c,streetPath,'#36384324',13);c.restore();
  crossings(c);square(c);
  for(const [x,y,w] of play){
   const swing=w>7;
@@ -208,8 +227,8 @@ function drawTerrain(c,western){
   pen.restore();
  }
  c.save();c.imageSmoothingEnabled=false;
- rect(c,'#385f49',court.left-4000,court.top-4000,12000,14000);
- if(western) prairie??=frontierGround(pavement,grassAt);
+ rect(c,western?'#a17d40':'#385f49',court.left-4000,court.top-4000,12000,14000);
+ if(western) prairie??=frontierGround(pavement,grassAt,cover);
  c.drawImage(western?prairie:pavement,court.left,court.top,pavement.width*2,pavement.height*2);
  c.restore();
 }
@@ -249,23 +268,22 @@ function drawParkChess(c,objects){
  }});
 }
 function streetVehicle(c,v,g){
- if(g.trainTest.finalGame.western&&v.kind!=='time-machine'&&!v.sink&&!v.hoodOpen)return prairieWagon(c,v);
- drawHouseCar(c,v,g);
+ if(sameCarEra(g,null,v))drawHouseCar(c,v,g);
 }
 export function drawCourt(c,bounds,objects,mini=false,g={time:0,players:[]},animator,blades){
  const western=g.trainTest?.finalGame?.western;
  drawTerrain(c,western);
  if(!mini){
   if(!western&&!blades?.(grassAt))meadow(c,bounds,g);
-  else for(const plant of plants)if(plant.kind!=='short_grass'&&plant.x>bounds.left-40&&plant.x<bounds.right+40&&plant.y>bounds.top-40&&plant.y<bounds.bottom+40)drawForestAsset(c,plant,g.time,g);
-  for(const v of g.trainTest?.finalGame?.courtCars||[])objects.push({depth:v.y,courtPaint:pen=>streetVehicle(pen,v,g)});
+  else if(!western)for(const plant of plants)if(plant.kind!=='short_grass'&&plant.x>bounds.left-40&&plant.x<bounds.right+40&&plant.y>bounds.top-40&&plant.y<bounds.bottom+40)drawForestAsset(c,plant,g.time,g);
+  for(const v of g.trainTest?.finalGame?.courtCars||[])if(sameCarEra(g,null,v))objects.push({depth:v.y,courtPaint:pen=>streetVehicle(pen,v,g)});
  }
  if(!mini)drawWoodlandRim(c,bounds,g,objects,ground);
- drawCourtCreek(c,bounds,g,mini);
+ drawCourtCreek(c,bounds,g,mini);drawNorthRiver(c,bounds,g,mini);
  drawLots(c,bounds,g,objects,mini);
  drawFarm(c,g,objects,bounds);
  if(western)drawMapleTeams(c,g,objects,bounds);
- if(!mini)drawBurningTracks(c,g);
+ if(!mini){drawCarTireTracks(c,g,q=>q.x>=bounds.left-32&&q.x<=bounds.right+32&&q.y>=bounds.top-32&&q.y<=bounds.bottom+32);drawBurningTracks(c,g);}
  squareProps(c,bounds,g,objects,grassAt);
  drawParkChess(c,objects);
  drawMarket(bounds,g,objects,mini,animator);
@@ -277,6 +295,7 @@ export function drawCourt(c,bounds,objects,mini=false,g={time:0,players:[]},anim
    const [x,y,w,h]=item,depth=Y(y)+(type==='house'?h*unit/2:0);
    if(western&&type==='tree'&&Math.hypot(X(x)-X(117),Y(y)-Y(280))<125)continue;
    if(!mini&&(X(x)<bounds.left-410||X(x)>bounds.right+410||depth<bounds.top-170||depth>bounds.bottom+1100))continue;
+   if(type==='flowers'&&western)continue;
    if(type==='flowers'&&!grassAt(X(x),Y(y),w*.44))continue;
    if(type==='play'&&w>7)objects.push({depth:depth+21,courtPaint:pen=>{
     pen.save();pen.translate(X(x),Y(y));playground(pen,x,w*unit,g,true);pen.restore();
@@ -308,9 +327,9 @@ export function paintCourtMap(c,g,left,top,width,height){
  c.translate(left,top);c.scale(width/(court.right-court.left),height/(court.bottom-court.top));c.translate(-court.left,-court.top);
  c.save();clipCourtMap(c,g);
  c.drawImage(mapLayer.layer,court.left,court.top,court.right-court.left,court.bottom-court.top);
- for(const v of g.trainTest.finalGame.courtCars||[])streetVehicle(c,v,g);
+ if(!c.radarCapture)for(const v of g.trainTest.finalGame.courtCars||[])streetVehicle(c,v,g);
  c.restore();
- for(const p of g.players)if(!p.room&&!p.spectator){
+ if(!c.radarCapture)for(const p of g.players)if(!p.room&&!p.spectator){
   const r=Math.max(33,4*(court.right-court.left)/width);
   disc(c,'#203040',p.x,p.y,r);disc(c,p.color||'#ffcf49',p.x,p.y,r*.68);
  }
@@ -319,23 +338,4 @@ export function paintCourtMap(c,g,left,top,width,height){
 
 export function shadeCourt(c,bounds,g){
  courtShadows(c,bounds,g,grove,flowers,plants,grassAt);
-}
-
-// Fade the continued road artwork at the same four limits used by offCourt.
-export function drawCourtEdge(c,bounds){
- const {left,right,top,bottom}=court;
- c.save();
- for(const [x,y,angle,length,d] of [
-  [left,top,0,bottom-top,bounds.left-left],[right,bottom,Math.PI,bottom-top,right-bounds.right],
-  [right,top,Math.PI/2,right-left,bounds.top-top],[left,bottom,-Math.PI/2,right-left,bottom-bounds.bottom]]){
-  if(d>72)continue;
-  c.save();c.translate(x,y);c.rotate(angle);
-  const fog=c.createLinearGradient(-230,0,72,0);
-  fog.addColorStop(0,'#263749e8');fog.addColorStop(.62,'#526b7fa6');
-  fog.addColorStop(.76,'#cbdfdc85');fog.addColorStop(1,'#e1efed00');
-  c.fillStyle=fog;c.fillRect(-3000,-2000,3072,length+4000);
-  c.strokeStyle='#f4f4cecf';c.lineWidth=3;c.setLineDash([10,8]);
-  c.beginPath();c.moveTo(1,0);c.lineTo(1,length);c.stroke();c.restore();
- }
- c.restore();
 }

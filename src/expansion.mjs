@@ -1,3 +1,4 @@
+import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 import {mushroomActive} from './strange-mushroom.mjs';
 import {hearthBlocks} from './floo-footprint.mjs';
 import {decision} from './simulation-cadence.mjs';
@@ -140,7 +141,7 @@ export function structureBlocked(g,x,y,r=8,canOpenDoors=false,footOffset=14,elev
 }
 export function breakWindow(g,x,y,r=1){
  if(breakDamagedWindow(g,x,y,r))return true;
- const pane=g.house?.walls.find(w=>w.kind==='window'&&!w.broken&&Math.hypot(x-Math.max(w.x,Math.min(x,w.x+w.w)),y-Math.max(w.y,Math.min(y,w.y+w.h)))<r);
+ const pane=g.house?.walls.find(w=>w.kind==='window'&&w.destructible!==false&&!w.broken&&Math.hypot(x-Math.max(w.x,Math.min(x,w.x+w.w)),y-Math.max(w.y,Math.min(y,w.y+w.h)))<r);
  if(!pane)return false;pane.broken=true;g.onSound?.('glassBreak',{x,y});g.message?.('Glass shattered. Shoot or jump through the opening.');return true;
 }
 export function toggleDoor(g,p){
@@ -273,6 +274,7 @@ export function tickSpider(g,e,dt,visiblePlayers=g.players){
   if(g.house&&!lineClear(g,e,target)){navigateEnemy(g,e,target,dt);return true;}
   if(d>28){const moved=g.moveActor(e,e.faceX*e.speed*dt,e.faceY*e.speed*dt,insect&&e.kind!=='beetle');if(moved<e.speed*dt*.2){if(spider)navigateEnemy(g,e,target,dt);else g.moveActor(e,-e.faceY*e.speed*dt,e.faceX*e.speed*dt);}}
   if(d<42&&e.cooldown<=0&&lineClear(g,e,target)&&requestEnemyGroupTurn(g,e,target)){
+    if(damageDebug.enemy)traceCircle(g,'enemy',e.x,e.y,42,'Creature attack',e);
     if(g.players.includes(target))g.hurt(target,e.damage,e);else {target.hp-=e.damage;target.flash=.2;}
     e.cooldown=spider?.9:1.2;e.attack=.25;
   }

@@ -23,6 +23,7 @@ function drawTransitionIcon(ctx,x,y,kind,scale,twilight){
 }
 
 export function drawMinimapTransitionIcon(ctx,x,y,kind='door',scale=1,twilight=false){
+ if(ctx.radarCapture){ctx.radarMarks?.push({x,y,kind});return;}
  drawTransitionIcon(ctx,x,y,kind,kind==='door'?scale*.8:scale,twilight);
 }
 

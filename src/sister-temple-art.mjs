@@ -61,7 +61,7 @@ export function trialShadow(c,a,size){
  oval(c,Math.round(a.x),Math.round(a.y),Math.round(size*.21),Math.round(size*.075),'#100c1b90');
 }
 export function drawTrialMap(renderer,g,w,h){
- const c=renderer.ctx,mh=Math.min(148,Math.round(h*.47)),mw=Math.round(mh*.39);
+ const c=renderer.ctx,mh=renderer.webPopupMap?Math.min(h-54,w*.8/.39):Math.min(148,Math.round(h*.47)),mw=Math.round(mh*.39);
  const {x,y}=placePlayMap(renderer,w,h,mw,mh,{above:17});
  const bounds={left:480,top:18,width:640,height:1660};
  const t=g.trainTest,room=t.design.activeRoom,stage=t.reedwatch.trials[room].stage;

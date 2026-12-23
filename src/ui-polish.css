@@ -462,3 +462,44 @@ html,body,body * {scrollbar-width:none!important;scrollbar-gutter:auto!important
   /* Two 38px section headers with insets, 6px between sections, five 3px row gaps. */
   --starter-cell:max(16px,round(down,min((100cqw - 31px)/8,(100cqh - 97px - var(--page-space))/7),1px));
 }
+/* Victory loot is a compact stacked chest, not a scrollable wall of 24
+   empty reward cells. The pack stays visible below, including split/touch. */
+#hero-overlays .hero-panel.victory-chest-ui.chest-redesign>.storage-containers{
+ display:flex!important;flex-direction:column!important;gap:6px!important;overflow:auto!important;min-height:0!important;
+}
+#hero-overlays .hero-panel.victory-chest-ui .storage-container{flex:none!important;height:auto!important;gap:3px!important;padding:4px!important;overflow:visible!important;}
+#hero-overlays .hero-panel.victory-chest-ui .storage-container[data-container=chest] .storage-slots{
+ grid-template-columns:repeat(8,var(--starter-cell,36px))!important;
+ grid-template-rows:repeat(var(--victory-rows,1),var(--starter-cell,36px))!important;
+}
+#hero-overlays .hero-panel.victory-chest-ui .storage-container[data-container=pack] .storage-slots{
+ grid-template-columns:repeat(8,var(--starter-cell,36px))!important;
+ grid-template-rows:repeat(4,var(--starter-cell,36px))!important;
+}
+#hero-overlays .hero-panel.victory-chest-ui .storage-container-heading{min-height:25px!important;height:25px!important;max-height:25px!important;flex:0 0 25px!important;}
+#hero-overlays .hero-panel.victory-chest-ui .victory-item-detail{font-size:11px;line-height:14px;margin:0 2px;}
+#hero-overlays .hero-panel.victory-chest-ui .chest-menu-footer{gap:4px;padding-top:4px;}
+#hero-overlays .hero-panel.victory-chest-ui .loot-notice{max-height:26px!important;}
+#hero-overlays .hero-panel.victory-chest-ui .storage-help{font-size:10px!important;}
+/* Personal choice rewards preserve their own claim rules, with the same
+   stacked chest/inventory visual structure and a truthful 32-slot bag. */
+#hero-overlays .hero-panel.victory-prize-ui{gap:6px!important;padding:10px!important;}
+.victory-prize-ui .victory-prize-containers{display:flex;flex-direction:column;gap:6px;overflow:auto;min-height:0;flex:1;}
+.victory-prize-ui :is(.victory-prize-chest,.victory-prize-pack){padding:5px;border:1px solid #8f794a;background:#172a24;border-radius:3px;}
+.victory-prize-ui .victory-prize-heading{display:flex;justify-content:space-between;align-items:center;background:#395942;color:#f8e7bd;padding:4px 5px;font:700 13px/1.2 system-ui;gap:4px;}
+.victory-prize-ui .victory-prize-heading small{font:11px system-ui;}
+.victory-prize-ui .victory-prize-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding-top:5px;}
+#hero-overlays .victory-prize-ui :is(.victory-prize-slot,.victory-prize-pack-slot){border-image:none!important;border:1px solid #6d805e!important;background:#203b30!important;color:#f6e5bb!important;padding:2px!important;margin:0!important;border-radius:2px;position:relative;min-width:0;min-height:0;overflow:hidden;}
+#hero-overlays .victory-prize-ui .victory-prize-slot{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:58px;height:auto!important;white-space:normal!important;}
+#hero-overlays .victory-prize-ui .victory-prize-slot.selected{border-color:#ffd777!important;box-shadow:inset 0 0 0 2px #f2cf7a!important;background:#466245!important;}
+.victory-prize-slot canvas{width:36px;height:36px;image-rendering:pixelated;}
+.victory-prize-name{font:10px/1.15 system-ui;text-align:center;overflow-wrap:anywhere;}
+.victory-prize-detail,.victory-pack-detail{display:block;font:11px/14px system-ui;color:#dce8d1;margin:4px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.victory-prize-ui .victory-prize-pack-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;width:100%;max-width:280px;margin:5px auto 0;}
+#hero-overlays .victory-prize-ui .victory-prize-pack-slot{width:100%;height:auto!important;aspect-ratio:1;display:flex;align-items:center;justify-content:center;}
+#hero-overlays .victory-prize-ui .victory-prize-pack-slot.empty-slot{background:#152922!important;}
+.victory-prize-pack-slot canvas{width:86%;height:86%;image-rendering:pixelated;object-fit:contain;}
+.victory-prize-pack-slot .inventory-quantity{position:absolute;right:2px;bottom:1px;color:#fff5d7;background:#142319c9;font:10px system-ui;}
+.victory-prize-ui .prize-footer{display:flex;flex-direction:column;gap:3px;}
+#hero-overlays .victory-prize-ui [data-action=victory-claim]{width:100%;height:30px!important;min-height:30px!important;border-image:none!important;background:#395942!important;color:#fff0ca!important;border:1px solid #84956a!important;}
+#hero-overlays .hero-panel.victory-chest-ui .victory-item-detail{color:#382b1e!important;background:#e8d7a8!important;}

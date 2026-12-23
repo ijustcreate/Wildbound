@@ -1,0 +1,7 @@
+# 2026-12-22 — Narnia portal edge and woodland clearing
+
+The exterior wardrobe portal now uses the default storage rift mint palette, an animated square perimeter with traveling white highlights, gentle pulse, small edge distortions, deterministic sparkles and the shared portal floor shimmer. Its visible interior is unchanged; the central scene stays transparent to the rim raster. A single fixed-size 118×118 surface is updated only on its 20 Hz phase change, with no offscreen simulation. The portal light now shares the same hue; the lamppost remains warm.
+
+Moved the clearing as a group from (9584, 4832) to (9616, 4992), 211 world units from the authored path, with return at (9616, 5054). The original trail, protected rail layout, NPC and interaction geometry are unchanged except for the relocation. The portal and all nearby fixture positions are off-path snowy land; existing native terrain and rail checks confirm the arrival, south lane and fixture placement.
+
+Verified on the exact Alpha200 source overlay: 36 wardrobe regressions and 36 native gameplay/rendering checks, including centered transparent aperture, animated edge, bright square corners, both visual phases, day/night gating, real room entry and exact return, quest and coat loot. The native portal and storage comparison, daytime and nighttime screenshots were visually reviewed. Rim draw CPU measurement: median 0.0 ms in same-phase samples and 1.1 ms animating (p95 2.7 ms); this is a local subsystem sample, not a device FPS measurement. No live saves used.

@@ -1,4 +1,5 @@
 import {coachPixels} from './coach-pixels.mjs';
+import {timeBarrierVisual} from './car-time-speed.mjs';
 
 const ink=0x171f22,rubber=0x24292a,chrome=0xb9b9a7,steel=0x737b78,white=0xfff1ca,
  amber=0xff9c35,cream=0xf4daba,teal=0x16645a,gold=0xe99c32,cyan=0x53dce7;
@@ -11,7 +12,35 @@ const paints={
 };
 const circle=(n,f)=>Array.from({length:n},(_,i)=>f(i*Math.PI*2/n));
 
-function tire(p,v,x,y,r){
+// Same depth-tested native line renderer as the original conduits. A short
+// leading arc travels physically along the tube, rather than flashing the car.
+function mixColor(base,hot,t){const k=Math.max(0,Math.min(1,t));return (Math.round((base>>16&255)*(1-k)+(hot>>16&255)*k)<<16)|(Math.round((base>>8&255)*(1-k)+(hot>>8&255)*k)<<8)|Math.round((base&255)*(1-k)+(hot&255)*k);}
+function fluxPulse(line,path,fx,offset=0){
+ if(!fx?.flux)return;
+ let length=0;const lengths=[];
+ for(let i=1;i<path.length;i++){
+  const a=path[i-1],b=path[i],d=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]);
+  lengths.push(d);length+=d;
+ }
+ const head=((fx.phase+offset)%1)*length,width=Math.max(5,length*.14);
+ const color=mixColor(cyan,0xd5fdff,.38+.62*fx.flux);
+ // A wrapped tail travels continuously even at the cycle boundary.
+ let start=0;
+ for(let i=0;i<lengths.length;i++){
+  const span=lengths[i],a=path[i],b=path[i+1];if(span<=0)continue;
+  const at=t=>a.map((n,k)=>n+(b[k]-n)*t);
+  for(const lead of [head,head+length]){
+   const lo=Math.max(start,lead-width),hi=Math.min(start+span,lead);
+   if(hi<=lo)continue;
+   line([at((lo-start)/span),at((hi-start)/span)],color,2);
+   const tip=Math.max(lo,lead-width*.38);
+   if(hi>tip)line([at((tip-start)/span),at((hi-start)/span)],mixColor(color,0xffffff,.52*fx.flux),1);
+  }
+  start+=span;
+ }
+}
+
+function tire(p,v,x,y,r,heat=0){
  const steer=y<0?v.wheelAngle||0:0,c=Math.cos(steer),s=Math.sin(steer),sign=Math.sign(x);
  const at=(a,b,h)=>[x+sign*a*c-b*s,y+sign*a*s+b*c,h+r];
  const ring=(a,radius)=>circle(24,t=>at(a,radius*Math.sin(t),radius*Math.cos(t)));
@@ -20,9 +49,9 @@ function tire(p,v,x,y,r){
   const k=(i+1)%24;
   p.face([inner[i],outer[i],outer[k],inner[k]],i<6||i>=18?0x343938:ink,true);
  }
- p.face(outer,0x202628,true);
+ p.face(outer,heat?mixColor(0x202628,0x694129,heat*.72):0x202628,true);
  for(const [radius,color] of [[.85,0x303536],[.72,ink],[.61,0xc6c7b8],[.5,0xa8a996],[.32,0x858778],[.19,0xd6d3b8]]){
-  p.face(ring(5,r*radius),color,true);
+  p.face(ring(5,r*radius),heat&&(radius===.85||radius===.61)?mixColor(color,radius===.85?0x9b532c:0xefb16a,heat*.78):color,true);
  }
  for(let i=0;i<6;i++){
   const a=i*Math.PI/3-(v.wheelRotation||0);
@@ -33,13 +62,14 @@ function tire(p,v,x,y,r){
 export function drawCoach(c,v,g){
  const p=coachPixels(v),{s,e,face,box,top,side,end,line,label}=p;
  const rv=v.kind==='rv',time=v.kind==='time-machine',truck=!rv&&!time;
+ const flux=time?timeBarrierVisual(v):null;
  const [deep,shade,body,light,shine]=paints[v.kind];
  const w=v.w*.45,h=v.h*.48,r=truck?14:rv?13:12,axles=[-v.h*.3,v.h*.28];
  const belt=truck?36:rv?34:29,front=rv?-77:time?-41:-45,back=rv?-24:time?14:4;
  const roof=rv?64:time?46:55,a=rv?-64:time?-12:-20,b=back-(time?5:2),R=w-(time?7:4);
  const glass=time?0x1354652:0x14c6260,glint=time?0x14c5f6d:0x1687b70;
  const red=v.braking?0xff7652:0xcb3925;
- for(const y of axles)for(const sign of [-1,1])tire(p,v,sign*(w-4),y,r);
+ for(const y of axles)for(const sign of [-1,1])tire(p,v,sign*(w-4),y,r,flux?.heat||0);
  // The narrow subframe stays behind the wheels. The fender skins end
  // at the opening, leaving the full sidewalls and steering visible.
  box(5-w,6-h,9,w-5,h-6,19,deep,rubber);
@@ -215,12 +245,12 @@ export function drawCoach(c,v,g){
    end(h,8-w,16,w-8,belt-2,shade);end(h,9-w,17,w-9,belt-3,body);
    label(h,30,'TOYIAM',1.35,white);
   }
- }else if(time)machine(p,w,h,back,roof);
+ }else if(time)machine(p,w,h,back,roof,flux);
  else motorhome(p,w,h,v.cutaway,v.cooking);
  p.finish(c,g,rv?-51:time?-5:-16);
 }
 
-function machine(p,w,h,back,roof){
+function machine(p,w,h,back,roof,fx){
  const {s,e,box,top,side,end,line,face}=p;
  box(-w,back,24,w,h,30,0x363d40,0x7f8689,ink);
  for(let y=back+3;y<h-2;y+=5)top(3-w,y,w-3,y+2,31,0x52595a);
@@ -252,7 +282,7 @@ function machine(p,w,h,back,roof){
   face([[X,18,31],[k*34,18,41],[k*35,49,32]],0x293941);
   line([[X,15,29],[k*31,10,46],[k*33,66,34]],chrome,2);
   const tube=[[k*13,20,49],[k*26,14,47],[k*32,12,46],[k*37,16,44],[k*37,59,34],[k*37,66,32],[k*37,66,19]];
-  line(tube,ink,4);line(tube,cyan,2);
+  line(tube,ink,4);line(tube,cyan,2);fluxPulse(line,tube,fx,k===1?.15:0);
   line([[k*11,19,45],[k*16,24,41],[k*16,36,36],[k*22,45,40]],steel,5);
   line([[k*11,19,46],[k*16,24,42],[k*16,36,37],[k*22,45,41]],chrome);
   if(e>0){
@@ -261,7 +291,7 @@ function machine(p,w,h,back,roof){
   }
  }
  const pipe=[[s*w,-17,12],[s*w,16,12],[s*w,29,28],[s*w,57,28],[s*w,65,15]];
- line(pipe,ink,3);line(pipe,cyan);
+ line(pipe,ink,3);line(pipe,cyan);fluxPulse(line,pipe,fx,.35);
  // Stack the brass reaction chamber just behind the roof, clear of the vents.
  for(const [z,Z,r,col,lit] of [
   [30,42,15,0x343d40,steel],[42,47,16,0x785435,0xc49048],
@@ -275,7 +305,7 @@ function machine(p,w,h,back,roof){
    face([q,next,[next[0],next[1],z],[q[0],q[1],z]],i%5===0?lit:i%5===1?0x705331:col);
   });
   face(ring,lit);
-  if(Z===50)line([...ring,ring[0]],cyan);
+  if(Z===50){const loop=[...ring,ring[0]];line(loop,cyan);fluxPulse(line,loop,fx,.6);}
  }
  for(const x of [-29,26])top(x,-12,x+3,9,roof+3,steel);
  side(s*w,-h,16,-35,18,rubber);

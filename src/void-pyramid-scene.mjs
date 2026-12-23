@@ -16,7 +16,7 @@ import {drawVoidPyramidChamber,drawVoidPyramidChamberMap,voidPyramidChamberMapBo
 import {drawCastlePrompts,drawRailwayRoomNotice} from './wild-castle-scene.mjs';
 
 export function drawVoidPyramidRoomMap(renderer,g,w,h){
- const c=renderer.ctx,mw=Math.min(116,Math.max(36,Math.round(w*.25))),mh=Math.round(mw*.80);
+ const c=renderer.ctx,mw=renderer.webPopupMap?Math.min(w*.8,(h-54)/.8):Math.min(116,Math.max(36,Math.round(w*.25))),mh=Math.round(mw*.80);
  const {x,y}=placePlayMap(renderer,w,h,mw,mh,{above:17});
  const bounds=voidPyramidChamberMapBounds(mw,mh);
  const mapX=wx=>x+(wx-bounds.left)*mw/bounds.width,mapY=wy=>y+(wy-bounds.top)*mh/bounds.height;

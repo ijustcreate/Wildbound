@@ -1,3 +1,4 @@
+import {paintWildEye} from './night-wildlife.mjs';
 import {facingIndex,projectPoint} from './actor-projection.mjs';
 import {pixelPolygon,pixelVolume} from './pixel-shapes.mjs';
 import {paintLayers} from './render-order.mjs';
@@ -128,7 +129,7 @@ export function drawRedwoodBearRig(c,actor,time,model=redwoodBearMotion,supplied
    const q=projectPoint(pose[eye],direction);
    layers.push({id:eye,bones:[eye],depth:q.depth+8,fn:()=>{
     drawRect(c,q.x-1,q.y-1,3,3,palette.outline);
-    drawRect(c,q.x,q.y,2,1,palette.eye);drawRect(c,q.x,q.y,1,1,'#fff2c6');
+    drawRect(c,q.x,q.y,2,1,palette.eye);drawRect(c,q.x,q.y,1,1,'#fff2c6');if(actor.nightWildEyes)paintWildEye(c,actor,q.x,q.y,palette.eye);
    }});
   }
  }

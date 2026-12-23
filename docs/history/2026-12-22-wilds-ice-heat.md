@@ -1,0 +1,9 @@
+# Wilds surface ice: held heat and refreezing (BUG-01104)
+
+Felix requested the classic winter heat interaction in the Wilds, with quick refreezing after heat leaves. The classic 50×50 terrain array does not own streamed Wilds ice. Native-generated ice remains immutable; the new bounded, transient map tracks local 32px melt cells and temporary native ice-structure absence. Held fire items refresh their configured radius every 0.12 s; multiple heat holders union their coverage. Two seconds after the last source, ice returns, even if the character remains stationary. Ice props reform only after nearby occupants clear their footprint. No temporary state is persisted. Original classic winter behavior is unchanged.
+
+The local shallow-water query, native tile query, movement/sliding and ground overlay agree. Floor puddles wade rather than swim, like the original winter mode; water is shallow and no deep-water entrapment occurs. The projected overlay is after the immutable streamed floor and before reindeer frost. The visible seam is confined to patch boundaries, not each individual cell; dynamic water tone and glints are bounded by nearby heat sources. Clear route, station and other biome tiles are excluded.
+
+Source: wild-ice-heat.mjs, wild-native-biomes.mjs, environment.mjs, train-test.mjs, train-world-art.mjs, night-equipment.mjs. Test: tests/wild-ice-heat.test.mjs and scripts/verify-wild-ice-heat.cjs.
+
+Verification: 5 new + 8 classic equipment Node tests passed. Native muted Electron, disposable profile, 7 checks with no errors; actual frozen lake at (9200,5712), stationary torch equip/remove, wading/slide, rendering screenshots frozen/melted/refrozen, no blocked movement. Final refinement eliminated internal rectangular grid seams; rerun 5 Node and 7 Electron checks passed. No changes to actual user save or existing builds during source verification.

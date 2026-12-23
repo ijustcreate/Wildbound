@@ -1,5 +1,6 @@
+import {paintWildEye} from './night-wildlife.mjs';
 import {herdPainter} from './herd-pixels.mjs';
-export function drawElephantPixels(c,model,pose,d){
+export function drawElephantPixels(c,model,pose,d,actor={}){
  const {p,pal,ink,add,spot,line,poly,stroke,depth,forward,side,facing,mix,shift,finish}=herdPainter(c,model,pose,d);
  const h=p.head,slate='#697d85',deep='#394c58';
  // In profile the centerline joints have effectively identical depth.
@@ -62,11 +63,11 @@ export function drawElephantPixels(c,model,pose,d){
   if(farEye||p[eye].depth>=h.depth-.1)add('Elephant eye '+suffix,[eye,'head'],headDepth+4,()=>{
    const q=shift(p[eye],farEye?facing:0,farEye?2:1);
    if(farEye){
-    spot(q,1.3,1.5,ink);line(shift(q,-facing,0),shift(q,-facing,0),1,pal.eye);
+    spot(q,1.3,1.5,ink);line(shift(q,-facing,0),shift(q,-facing,0),1,pal.eye);if(actor.nightWildEyes)paintWildEye(c,actor,q.x,q.y,pal.eye);
     return;
    }
    line(shift(q,-2,-3),shift(q,2,-3),1,pal.shade);
-   spot(q,2,1.8,ink);line(q,q,1,pal.eye);line(shift(q,-1,-1),shift(q,-1,-1),1,'#fff9dc');
+   spot(q,2,1.8,ink);line(q,q,1,pal.eye);line(shift(q,-1,-1),shift(q,-1,-1),1,'#fff9dc');if(actor.nightWildEyes)paintWildEye(c,actor,q.x,q.y,pal.eye);
   });
   if(side===1||side===0&&near)add('Elephant tusk '+suffix,[tusk,'head'],headDepth+(side===1&&facing===sign?-1:3),()=>{
    const tip=shift(p[tusk],facing*2+side*sign*2,-3);

@@ -1,3 +1,4 @@
+import {observeBabblefishCritter} from './babblefish-emotes.mjs';
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 import {drawSnowyOwl} from './snowy-owl-art.mjs';
 import {REDWOOD_BEAR,REDWOOD_HEIGHTS,REDWOOD_OWL,redwoodPoint} from './redwood-layout.mjs';
@@ -10,6 +11,7 @@ const line=(c,color,x,y,a,b,width)=>pixelLine(c,{x,y},{x:a,y:b},color,width);
 const rect=(c,color,x,y,w,h)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);};
 
 export function drawRedwoodSquirrel(c,actor,time,size=.72){
+ observeBabblefishCritter(c,actor,{kind:'squirrel',offset:REDWOOD_HEIGHTS[actor.tier]+(actor.hop||0)+18});
  const moving=actor.moving,bend=moving?Math.sin(time*17):Math.sin(time*3+actor.x)*.18;
  const hop=actor.hop||0,face=actor.faceX<0?-1:1;
  c.save();c.translate(Math.round(actor.x),Math.round(actor.y-REDWOOD_HEIGHTS[actor.tier]));
@@ -196,6 +198,7 @@ export function drawRedwoodRaptorShadow(c,bird,daylight){
 
 export function drawRedwoodSkyBird(c,bird,time){
  const {x,y,height,angle,magical,bank}=bird,scale=magical?.59:1;
+ observeBabblefishCritter(c,bird,{kind:'bird',offset:height+10});
  const paint=birdPainter(c,x,y-height,angle,scale);
  const colors=magical?['#2a434a','#508284','#96c0a7','#ecde91']:
   ['#3c302e','#694737','#9b6849','#c49e70'];

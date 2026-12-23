@@ -1,3 +1,4 @@
+import {isLightningRodQuest,drawLightningRod} from './homestead-lightning-rod.mjs';
 import {boardMarkerEnabled} from './board-marker-setting.mjs';
 import {compilePixelRecipe} from './pixel-recipe.mjs';
 import {drawPixelRecipe} from './pixel-recipe-canvas.mjs';
@@ -144,8 +145,32 @@ export function drawHomesteadSuctionActor(c,renderer,p,portal,time,size){
  c.restore();
 }
 
+function drawDrySupply(c,point,labelOffset){
+ c.save();
+ if(point.carrier==null){
+  objectiveProp(c,'crate',point.x,point.y);
+  c.translate(Math.round(point.x),Math.round(point.y));
+  if(point.opened){
+   // Open lid and dark interior; the contents have already been claimed.
+   c.fillStyle='#35271f';c.fillRect(-8,-14,16,7);c.fillStyle='#a76f3e';c.fillRect(-9,-21,18,7);
+   c.fillStyle='#dec18b';c.fillRect(-8,-21,16,2);c.fillStyle='#593822';c.fillRect(-8,-16,16,2);
+  }else{
+   c.fillStyle=point.unlocked?'#b3efaa':'#dfc184';c.fillRect(-3,-11,6,6);
+   c.fillStyle='#42382d';c.fillRect(-1,-9,2,3);
+   c.strokeStyle=point.unlocked?'#b3efaa':'#dfc184';c.lineWidth=1;c.beginPath();c.arc(point.unlocked?3:0,-12,2,Math.PI,Math.PI*2);c.stroke();
+  }
+  c.translate(-Math.round(point.x),-Math.round(point.y));
+ }
+ // The carried crate is painted at the hero's native hand pose, never as a
+ // second floating prop. Keep this label above the head.
+ const label=point.label;c.translate(point.x,point.y-labelOffset-(point.carrier!=null?18:0));
+ c.font='bold 9px system-ui';c.textAlign='center';const w=Math.ceil(c.measureText(label).width/2)+5;
+ c.fillStyle='#142520f5';c.strokeStyle=point.unlocked?'#a1d18d':'#c99b53';c.lineWidth=1;c.beginPath();c.roundRect(-w,-36,w*2,13,3);c.fill();c.stroke();
+ c.fillStyle='#fff5d4';c.fillText(label,0,-27);c.restore();
+}
 export function drawBoardObjective(c,q,time,labelOffset=0,piece=null,first=true){
- if(q.done&&q.card.id==='final-first-hunt')return;
+ if(piece?.drySupply){drawDrySupply(c,piece,labelOffset);return;}
+ if(q.done&&(q.card.id==='final-first-hunt'||isLightningRodQuest(q)))return;
  const point=piece||boardQuestPoint(q),label=q.done?'Jump to return':point.label||q.card.steps[0];
  const hazard=first&&boardHazard(q);
  c.save();
@@ -168,7 +193,7 @@ export function drawBoardObjective(c,q,time,labelOffset=0,piece=null,first=true)
    const prop=q.card.id==='jade-tiger'&&q.index?'stairs':
     q.card.prop==='tracks'&&q.card.site==='ice'&&!q.index?'sled':
     q.card.prop==='bridge'&&q.index?'throne':q.card.prop;
-   objectiveProp(c,prop,point.x,point.y);
+   if(isLightningRodQuest(q))drawLightningRod(c,point,q.rod?.carrier!=null);else objectiveProp(c,prop,point.x,point.y);
   }
   if(q.carrier!=null&&q.heldAt)objectiveProp(c,q.card.prop,q.heldAt.x,q.heldAt.y-24,time);
  }

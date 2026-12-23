@@ -92,6 +92,8 @@ export class LobbyPractice extends Game {
   }
   stepPractice(dt,players,members,inputs,blocked=false){
     this.players=this.players.filter(a=>players.some(p=>p.id===a.id&&members.get(p.id)?.spawned&&p.profileId===a.profileId));
+    // A temporary train belongs to the selected lobby hero, not the reusable seat id.
+    if(this.toyTrains?.length)this.toyTrains=this.toyTrains.filter(t=>players.some(p=>p.id===t.owner&&p.profileId===t.lobbyProfile&&members.get(p.id)?.spawned));
     const commands={};
     for(const p of players){
       const s=members.get(p.id);if(!s?.spawned)continue;

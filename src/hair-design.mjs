@@ -5,10 +5,11 @@ import {drawNativeHair as drawApprovedHair} from './hero-approved-art.mjs';
 // Hood openings rise above the ordinary hat band in side/diagonal views.
 // Keep hair behind that opening; equipment is drawn afterward over the crown.
 import {hoodOpening} from './headwear-geometry.mjs';
+import {paintLongBeard} from './long-beard-art.mjs';
 export function coveredHairOpening(def={},direction=0){
  return ['hood','warlock','ghost','reaper','banshee'].includes(def.style)?hoodOpening(direction):[];
 }
-export const FACIAL_HAIR_STYLES={none:'Clean shaven',stubble:'Stubble',moustache:'Moustache',goatee:'Goatee',shortbeard:'Short beard',fullbeard:'Full beard',sideburns:'Sideburns'};
+export const FACIAL_HAIR_STYLES={none:'Clean shaven',stubble:'Stubble',moustache:'Moustache',goatee:'Goatee',shortbeard:'Short beard',fullbeard:'Full beard',sideburns:'Sideburns',longbeard:'Long beard'};
 // Every style uses the same crown / fringe / temples / nape / accessory grammar.
 export const HAIR_RECIPES={
  crop:{fringe:'swept',length:1,volume:0},bob:{fringe:'blunt',length:5,volume:0},
@@ -144,10 +145,11 @@ export function drawNativeHair(c,h,look,d,frame=0,action='idle',layer='all',scal
 }
 export function facialHairStyle(look={}){
  if(Object.hasOwn(FACIAL_HAIR_STYLES,look.facialHair))return look.facialHair;
- return {beard:'fullbeard',alan:'fullbeard',goatee:'goatee',stubble:'stubble'}[look.face]||'none';
+ return {beard:'fullbeard',alan:'fullbeard',goatee:'goatee',stubble:'stubble',long_beard:'longbeard'}[look.face]||'none';
 }
 export function drawFacialHair(c,h,look,d,scale=1){
  const style=facialHairStyle(look);if(style==='none'||d>=3&&d<=5)return;
+ if(style==='longbeard')return paintLongBeard(c,h,d,hairPalette(look.facialHairColor||look.hairColor));
  if(look.face==='alan'&&!look.facialHair){
   // Alan's cropped, squared beard leaves a clear mouth and cheek plane. Side
   // views have one jaw mass, rather than two frontal moustache halves.

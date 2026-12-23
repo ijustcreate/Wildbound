@@ -2,6 +2,7 @@ import {trainSideDoorSpans} from './train-design.mjs';
 import {nativeCompartmentAisle} from './train-interior.mjs';
 import {trainGangwayEnds,trainLocal,trainRiderWorld,trainWorld} from './train-track.mjs';
 import {navigateEnemy} from './navigation.mjs';
+import {beholderPetFlies} from './beholder-pet-flight.mjs';
 
 const SIZE=4;
 const navCache=new WeakMap(), routes=new WeakMap(), approaches=new WeakMap();
@@ -158,7 +159,7 @@ function enterCar(g,owner,pet,car,dt,possible,companions){
  const t=g.trainTest,local=trainLocal(car,pet),old=approaches.get(pet);
  // Favor a door on the pet's current side. Otherwise the exterior hull
  // becomes a shortcut to a door it could never reach on foot.
- const flying=pet.kind==='bat'||!!pet.owlVariant;
+ const flying=beholderPetFlies(pet)||pet.kind==='bat'||!!pet.owlVariant;
  const clear=possible.filter(d=>{
   const p=trainWorld(car,d.x,d.outside);
   return !g.blocked(p.x,p.y,7,flying,false,false,0);
@@ -213,7 +214,7 @@ function leaveCar(g,owner,pet,car,cars,dt,blocked,collider,companions){
  const landings=doors(car,(x,y)=>collider(car,x,y)).filter(door=>{
   return [0,.16,.32].every(time=>{
    const p=trainWorld(car,door.x+t.speed*time,door.outside);
-   return !g.blocked(p.x,p.y,7,false,false,false,0);
+   return !g.blocked(p.x,p.y,7,beholderPetFlies(pet),false,false,0);
   });
  });
  if(!landings.length){

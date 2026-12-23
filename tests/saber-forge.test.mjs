@@ -179,3 +179,27 @@ test('All eleven paths expose distinct working stats; acolyte grants entry witho
  assert.deepEqual(salvageYield(legendary).find(i=>i.type==='legendary_essence'),{type:'legendary_essence',qty:1});
  assert.ok(!salvageYield('sister_saber_red').some(i=>i.type==='legendary_essence'));
 });
+
+test('Forged orange blades keep normal reach and a capped 12% faster normal sword cycle',()=>{
+ const {g,p}=forge();place(g,p);act(g,p,'crystal:Orange');p.ui.saberName='Ember Tempo';
+ assert.match(view(g,p).forge.path.bonus,/12% shorter normal melee/);
+ act(g,p,'bind');p.ui=null;assert.ok(equip(p,p.inventory.findIndex(i=>i?.type==='sister_saber_orange')));
+ assert.equal(p.equipmentRolls.hand1.customName,'Ember Tempo');
+ assert.equal(ITEMS.sister_saber_orange.reach,ITEMS.sister_saber_blue.reach);
+ assert.equal(stat(p,'meleeRecovery'),.12);
+ assert.equal(ITEMS.sister_saber_orange.damage,ITEMS.sister_saber_blue.damage);
+ const cycle=(slots)=>{
+  g.enemies=[];g.phase='play';g.openingBoard=false;
+  Object.assign(p,{hp:100,room:null,ui:null,swimming:false,stun:0,frozen:0,sleeping:false,attack:0,dashTime:0,comboStep:0,comboTime:-100,equipment:slots});
+  delete p.comboId;delete p.comboIndex;delete p.comboUntil;delete p.swordDashRequested;
+  assert.ok(g.attack(p,0));assert.ok(p.swordStrike);
+  return {duration:p.attackDuration,reach:p.attackReach,arc:p.attackArc};
+ };
+ const b='sister_saber_blue',o='sister_saber_orange';
+ const blue=cycle({hand1:b}),orange=cycle({hand1:o});
+ assert.ok(Math.abs(orange.duration-blue.duration*.88)<1e-9);
+ assert.equal(orange.reach,blue.reach);assert.equal(orange.arc,blue.arc);
+ const dualBlue=cycle({hand1:b,hand2:b}),dualOrange=cycle({hand1:o,hand2:o});
+ assert.ok(Math.abs(dualOrange.duration-dualBlue.duration*.88)<1e-9);
+ const mixed=cycle({hand1:b,hand2:o});assert.equal(mixed.duration,dualOrange.duration);
+});

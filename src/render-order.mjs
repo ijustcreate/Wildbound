@@ -119,6 +119,13 @@ export function paintLayers(queue, model, direction, context, joints, posedDepth
       if(i>=0)sorted.push(...sorted.splice(i,1));
     }
   }
+  // Explicit local occlusion contracts are resolved after cape/scarf ordering,
+  // so a downstream cloak correction cannot put the held board over its back.
+  // Keep the complete board sprite: exposed pixels outside the silhouette remain.
+  for(const part of sorted.filter(p=>p.finalOccluders?.length)){
+    const from=sorted.indexOf(part),to=sorted.findIndex(p=>part.finalOccluders.includes(p.id));
+    if(to>=0&&from>to){sorted.splice(from,1);sorted.splice(to,0,part);}
+  }
   const finalOrder=sorted.map(p=>p.id);
   const views=layers.get(model)||{}; views[direction]=finalOrder; layers.set(model,views);
   onOrder?.(finalOrder);

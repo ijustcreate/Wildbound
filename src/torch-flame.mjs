@@ -1,8 +1,9 @@
 import {drawParticleEffect,effects} from './particles.mjs';
 import {itemKind} from './items.mjs';
+import {submergedEquipment} from './swim-equipment.mjs';
 
 export const hasHeldTorch = actor =>
-  itemKind(actor.equipment?.hand1) === 'torch' || itemKind(actor.equipment?.hand2) === 'torch';
+  !submergedEquipment(actor)&&(itemKind(actor.equipment?.hand1) === 'torch' || itemKind(actor.equipment?.hand2) === 'torch');
 
 // Keep the real fixture/held torch; the imported effect supplies only flame, smoke and embers.
 export function drawTorchFlame(c,x,y,time,seed=0,context){

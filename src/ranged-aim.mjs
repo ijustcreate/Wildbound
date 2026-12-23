@@ -9,7 +9,7 @@ export function aimStick(x=0,y=0,deadZone=.18){
  return {x:x/Math.max(1,length),y:y/Math.max(1,length)};
 }
 
-export const hasAimWeapon = actor => (!actor.glaiveInFlight&&!!equippedGlaiveSlot(actor)) ||
+export const hasAimWeapon = actor => !!ITEMS[actor.equipment?.hand1]?.hockeyStick || (!actor.glaiveInFlight&&!!equippedGlaiveSlot(actor)) ||
   actor.equipment?.hand1!=='glaive'&&['bow','boomerang'].includes(itemKind(actor.equipment?.hand1)) ||
   ['hand1','hand2'].some(slot => ITEMS[actor.equipment?.[slot]]?.magic);
 

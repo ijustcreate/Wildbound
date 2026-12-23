@@ -1,3 +1,4 @@
+import {damageDebug,traceContact} from './damage-range-debug.mjs';
 import {speciesOpeningDamage,reactSpeciesHit} from './enemy-combat-catalog.mjs';
 import {resolvedDamageFeedback} from './combat-feedback.mjs';
 import {recordEnemyPressure,enemyOpeningDamage} from './enemy-systems.mjs';
@@ -69,6 +70,10 @@ export function damageEnemy(target,amount,type='physical',context){
       target.fleeTime=Math.max(target.fleeTime||0,3.2);target.fleeFromX=source?.x??target.x-(target.faceX||0)*32;target.fleeFromY=source?.y??target.y-(target.faceY||1)*32;
     }
     interruptShoreGoblin(target);interruptReaper(target);if(target.kind==='ghost'){interruptGhost(target);if(target.state==='windup'){target.state='recover';target.timer=.4;target.cooldown=.5;}}target.hp=Math.max(0,target.hp-amount);
+    if(game&&(damageDebug.player||damageDebug.enemy)){
+      const side=context?.shot?.hostile||source?.faction==='enemy'&&!source?.allyOwner?'enemy':'player';
+      if(damageDebug[side])traceContact(game,side,target,context?.secondary?'Secondary damage contact':'Resolved damage contact');
+    }
     if(!target.hp&&source){
       const dx=target.x-source.x,dy=target.y-source.y;
       const fx=target.faceX||0,fy=target.faceY??1;
@@ -86,6 +91,7 @@ export function damageEnemy(target,amount,type='physical',context){
     return dealt;
   }
   showHit();
+  if(game&&damageDebug.player)traceContact(game,'player',target,'Practice hit contact');
   target.hits++;target.score+=amount;target.flash=Math.max(target.flash||0,.18);target.reportRemaining=63;
   target.combatText.unshift({amount,type,life:.5,age:0,offset:0});
   target.combatText.length=Math.min(8,target.combatText.length);

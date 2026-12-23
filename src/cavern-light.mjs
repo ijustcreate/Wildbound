@@ -5,6 +5,9 @@ const minerals={
   cave_crystal:{color:'98,218,224',radius:114,strength:.34},
   amber_crystal:{color:'248,181,106',radius:99,strength:.29},
   cave_mushroom:{color:'119,191,168',radius:47,strength:.16},
+ hollowdeep_crystal_arch:{color:'98,218,224',radius:82,strength:.23},
+ hollowdeep_split_geode:{color:'132,185,225',radius:62,strength:.19},
+ hollowdeep_glowcap_nest:{color:'119,191,168',radius:44,strength:.14},
 };
 const tileSize=32;
 const stone=(c,points,color)=>pixelPolygon(c,points.map(([x,y])=>({x,y})),color);

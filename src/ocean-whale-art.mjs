@@ -1,4 +1,5 @@
 import {drawWhaleRig} from './whale-rig.mjs';
+import {whaleShadowPose} from './whale.mjs';
 import {r,poly,line,oval,contour} from './whale-scene-art.mjs';
 const shape=(c,color,points)=>poly(c,color,contour(points));
 const curve=(c,color,points,w=1)=>{const v=contour(points,false);for(let i=1;i<v.length;i++)line(c,color,...v[i-1],...v[i],w);};
@@ -81,18 +82,19 @@ function bubbles(c,age,amount,depth,surfaced=false){
 }
 export function drawOceanWhale(c,g){
  for(const p of g.players||[]){
-  const hunt=p.whaleHunt,age=hunt?.age;if(!(age>=3)||p.room)continue;
-  const {rise,jaw}=whaleBreachPose(age),a=age*.57,scale=.58+age*.075;
+  const hunt=p.whaleHunt;if(!(hunt?.age>=3)||p.room||p.hp===0)continue;
+  const {age,depth,opacity,scale}=whaleShadowPose(hunt);if(opacity<.018)continue;
+  const {rise,jaw}=whaleBreachPose(age),a=age*.57;
   const radius=(1-rise)*115,x=hunt.x??p.x+Math.cos(a)*radius,y=hunt.y??p.y+Math.sin(a)*radius*.48;
   const angle=hunt.angle??(rise?-.15:a+Math.PI/2),near=Math.max(0,Math.min(1,(age-3)/10.5));
   const canvas=surface(c),pen=canvas.getContext('2d');pen.setTransform(1,0,0,1,0,0);pen.clearRect(0,0,320,320);pen.translate(160,150);
   c.save();c.imageSmoothingEnabled=false;c.translate(Math.round(x),Math.round(y));c.scale(scale,scale);
   if(rise===0){
    drawWhaleRig(pen,{faceX:Math.cos(angle),faceY:Math.sin(angle),moving:true,submerged:true,reveal:near*.25},age);
-   c.save();c.filter='blur('+(7-5.5*near).toFixed(2)+'px)';c.globalAlpha=.14+near*.48;c.drawImage(canvas,-160,-150);c.restore();
-   if(age>8)bubbles(c,age,14,(age-8)/6);
+   c.save();c.filter='blur('+(7-5.5*near+depth*3).toFixed(2)+'px)';c.globalAlpha=(.14+near*.48)*opacity;c.drawImage(canvas,-160,-150);c.restore();
+   if(age>8)bubbles(c,age,14,(age-8)/6*opacity);
   }else{
-   body(pen,age,rise,jaw);c.globalAlpha=Math.min(1,.5+rise*2);c.drawImage(canvas,-160,-150);c.globalAlpha=1;
+   body(pen,age,rise,jaw);c.globalAlpha=Math.min(1,.5+rise*2)*opacity;c.drawImage(canvas,-160,-150);c.globalAlpha=opacity;
    // Travelling spray fans peel away from the rising head, then fall back.
    for(const side of [-1,1])for(let j=0;j<3;j++){
     const t=(age*1.25+j*.33)%1,spread=18+t*34;
@@ -104,9 +106,9 @@ export function drawOceanWhale(c,g){
     const xx=side*(45+speed*t),yy=10-(42+i%5*9)*t+90*t*t;
     r(c,xx,yy,1+(i%3===0?1:0),2+(t<.3?3:0),i%3?'#9bcac5':'#e0e6cd');
    }
-   for(let j=0;j<3;j++){const t=(age*.65+j/3)%1;c.globalAlpha=(1-t)*.5;
+   for(let j=0;j<3;j++){const t=(age*.65+j/3)%1;c.globalAlpha=(1-t)*.5*opacity;
     for(const side of [-1,1])curve(c,'#a4d0c4',[[side*(75+t*20),35+t*27],[side*(47+t*15),57+t*25],[side*16,65+t*23]],1);
-   }c.globalAlpha=1;bubbles(c,age,20,.85,true);
+   }c.globalAlpha=1;bubbles(c,age,20,.85*opacity,true);
   }
   c.restore();
  }

@@ -1,3 +1,4 @@
+import {damageDebug,traceCone} from './damage-range-debug.mjs';
 import {clearShot} from './navigation.mjs';
 import {firePatch} from './hazards.mjs';
 export const DRAGON_EVENTS=[
@@ -8,6 +9,7 @@ export function dragonBreath(g,e,targets,cfg){
  const variant=e.dragonVariant||'red',reach=cfg.stats.flameRange||190,color=variant==='blue'?'#8edeea':variant==='bone'?'#ac69e3':'#ed7b39';
  g.effects.push({x:e.x,y:e.y,life:.65,duration:.65,color,dragonBreath:{x:e.faceX,y:e.faceY,reach,variant}});
  g.onSound?.('dragonBreath',e);
+ if(damageDebug.enemy)traceCone(g,'enemy',e.x,e.y,reach,e.faceX,e.faceY,.72,'Dragon breath • center test',e);
  for(const q of targets){const dx=q.x-e.x,dy=q.y-e.y,d=Math.hypot(dx,dy)||1;if(d>=reach||(dx*e.faceX+dy*e.faceY)/d<.72||!clearShot(g,e,q,3))continue;
   const hp=q.hp;g.hurt(q,e.damage,e);if(q.hp>=hp)continue;
   if(variant==='blue')q.frozen=Math.max(q.frozen||0,1.25);else{q.burning=Math.max(q.burning||0,2);q.burnDamage=cfg.stats.burnDamage;q.burnTick=.5;}

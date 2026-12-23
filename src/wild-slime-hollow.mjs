@@ -1,5 +1,6 @@
 import {count,give} from './items.mjs';
-import {MOSSBELL_TRAIL,WILD_SLIME_HOLLOW as hollow} from './wild-slime-hollow-site.mjs';
+import {waterAt} from './environment.mjs';
+import {MOSSBELL_TRAIL,WILD_SLIME_HOLLOW as hollow,CAVERN_SLIME_BASIN as basin,wildSlimeSite,wildSlimeScene} from './wild-slime-hollow-site.mjs';
 import {WILD_SLIME_ENTRY_TIME,isWildSlimeChallenger,wildSlimeInArena} from './wild-slime-boss-combat.mjs';
 
 const ADD_POSITIONS=[[-135,-74],[129,-67],[-148,74],[144,82]];
@@ -38,15 +39,15 @@ export function interactWildSlimeCheckpoint(g,p){
  return true;
 }
 
-function spawnSlime(g,{role,x,y,variant,index,readyAt,party}){
+function spawnSlime(g,{role,x,y,variant,index,readyAt,party,site=hollow}){
  const boss=role==='boss';
- const enemy={id:g.nextId++,kind:'slime',skin:'slime',group:hollow.id,x,y,homeX:hollow.x,homeY:hollow.y,
-  wildSlimeRole:role,wildSlimeReadyAt:readyAt,slimeBiome:boss?'temple':'forest',slimeVariant:variant,
+ const enemy={id:g.nextId++,kind:'slime',skin:'slime',group:site.id,x,y,homeX:site.x,homeY:site.y,
+  wildSlimeRole:role,wildSlimeReadyAt:readyAt,slimeBiome:site===basin?'graveyard':boss?'temple':'forest',slimeVariant:variant,
   boss,state:'hunt',cooldown:boss?0:.52+index*.18,attack:0,flash:0,step:0,faceX:0,faceY:1,orbit:index%2?1:-1};
  g.configureCreature(enemy,false);
  const hp=boss?290+Math.min(3,party-1)*75:38;
  Object.assign(enemy,{faction:'enemy',hp,maxHp:hp,speed:boss?49:43,damage:boss?26:8});
- if(boss)Object.assign(enemy,{name:'Mireheart',hitRadius:35,unattackable:true});
+ if(boss)Object.assign(enemy,{name:site.bossName||'Mireheart',hitRadius:35,unattackable:true});
  g.enemies.push(enemy);
 }
 
@@ -63,10 +64,38 @@ function resetAttempt(g,state){
  state.active=false;
  state.stockedPlayers=[];
  delete state.lastChallengedAt;
- g.enemies=g.enemies.filter(enemy=>!enemy.wildSlimeRole);
+ g.enemies=g.enemies.filter(enemy=>!enemy.wildSlimeRole||wildSlimeSite(enemy)!==hollow);
+}
+
+function tickCavernBasin(g){
+ if(!wildSlimeScene(g,basin))return;
+ const t=g.trainTest,state=t.cavernSlimeBasin;
+ if(state?.cleared)return;
+ const challengers=g.players.filter(p=>isWildSlimeChallenger(p)&&wildSlimeInArena(p,basin));
+ const members=g.enemies.filter(e=>e.group===basin.id&&e.wildSlimeRole);
+ if(state?.active&&members.length){
+  if(challengers.length)state.lastChallengedAt=g.time;
+  else if(g.time-(state.lastChallengedAt??g.time)>=RETREAT_GRACE){
+   state.active=false;delete state.lastChallengedAt;
+   g.enemies=g.enemies.filter(e=>e.group!==basin.id);
+   g.persist?.();
+  }
+  return;
+ }
+ if(!challengers.some(p=>inReach(p,basin,basin.radius-40)))return;
+ // Spawn only when the actual room geometry is dry, clear and fully available.
+ const positions=[[0,-106],[-120,-55],[120,-55],[-110,75],[110,75]].map(([x,y])=>({x:basin.x+x,y:basin.y+y}));
+ if(positions.some(({x,y},i)=>['water','shallow','quicksand'].includes(waterAt(g,x,y))||g.blocked(x,y,i===0?35:16,false,false,false,0,0)))return;
+ g.enemies=g.enemies.filter(e=>e.group!==basin.id);
+ t.cavernSlimeBasin={active:true,cleared:false,lastChallengedAt:g.time};
+ const readyAt=g.time+WILD_SLIME_ENTRY_TIME;
+ positions.forEach(({x,y},index)=>spawnSlime(g,{role:index?'add':'boss',x,y,variant:index%3,index,readyAt,party:challengers.length,site:basin}));
+ g.message('Echo Slime Basin - Gloamheart stirs.');
+ g.persist?.();
 }
 
 export function tickWildSlimeHollow(g){
+ if(wildSlimeScene(g,basin)){tickCavernBasin(g);return;}
  if(!inHollowScene(g))return;
  const t=g.trainTest,state=t.wildSlimeHollow;
  if(state?.cleared)return;
@@ -86,9 +115,22 @@ export function tickWildSlimeHollow(g){
 
 export function dropWildSlimeHollowLoot(g,enemy){
  if(!enemy.wildSlimeRole)return false;
+ if(wildSlimeSite(enemy)===basin){
+  const state=g.trainTest?.cavernSlimeBasin;
+  if(!state?.active||state.cleared)return true;
+  if(g.enemies.some(e=>e.group===basin.id&&e.wildSlimeRole&&!e.defeated&&e.hp>0)){
+   if(enemy.wildSlimeRole==='boss')g.message('Gloamheart fell. Clear the remaining slimes.');
+   return true;
+  }
+  state.active=false;state.cleared=true;delete state.lastChallengedAt;
+  state.reward=g.dropLoot(basin.x,basin.y,'cave_crystal_shard',18,'Echo Slime Basin reward',true);
+  g.message('Gloamheart defeated. Cave crystals glimmer in the basin.');
+  g.persist?.();
+  return true;
+ }
  const state=g.trainTest?.wildSlimeHollow;
  if(!state?.active||state.cleared)return true;
- if(g.enemies.some(e=>e.wildSlimeRole&&!e.defeated)){
+ if(g.enemies.some(e=>e.wildSlimeRole&&wildSlimeSite(e)===hollow&&!e.defeated)){
   if(enemy.wildSlimeRole==='boss'&&g.enemies.some(e=>e.wildSlimeRole==='add'&&e.hp>0))
    g.message('Mireheart fell. Clear the remaining slimes.');
   return true;
@@ -104,6 +146,8 @@ export function dropWildSlimeHollowLoot(g,enemy){
 
 export function recordWildSlimeHollowPickup(g,loot){
  const state=g.trainTest?.wildSlimeHollow;
+ const cave=g.trainTest?.cavernSlimeBasin;
+ if(loot.source==='Echo Slime Basin reward'&&cave?.reward?.id===loot.id)delete cave.reward;
  if(loot.source===REWARD_SOURCE&&state?.reward?.id===loot.id)delete state.reward;
 }
 

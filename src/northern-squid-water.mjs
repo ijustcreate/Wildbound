@@ -1,4 +1,4 @@
-import {aquariumPoint,NORTHERN_AQUARIUM,NORTH_RAIL_ROUTE} from './northern-rail-layout.mjs';
+import {aquariumPoint,NORTHERN_AQUARIUM,NORTH_RAIL_ROUTE,PEARLWATER_PORTAL,WEST_RAIL_PORTAL} from './northern-rail-layout.mjs';
 import {NORTHERN_REEF_SCENERY} from './northern-reef-layout.mjs';
 import {nearestTrainTrack,railwayWater,sampleTrainRoute,trainWorld} from './train-track.mjs';
 
@@ -24,14 +24,14 @@ export function northernAquariumRoute(t){
 export function northernAquariumTube(route){
  if(!route)return [];
  if(tubeCache.has(route))return tubeCache.get(route);
- const begin=nearestTrainTrack(route,NORTHERN_AQUARIUM.left,-4700).s;
- const end=nearestTrainTrack(route,NORTHERN_AQUARIUM.right,-4140).s;
+ const begin=nearestTrainTrack(route,WEST_RAIL_PORTAL.x,WEST_RAIL_PORTAL.y).s;
+ const end=nearestTrainTrack(route,PEARLWATER_PORTAL.x,PEARLWATER_PORTAL.y).s;
  const tube=[];
  for(let s=begin;s<=end;s+=30){
   const point=sampleTrainRoute(route,s);
-  if(aquariumPoint(point)&&point.z<=-8)tube.push(point);
+  tube.push(point);
  }
- tubeCache.set(route,tube);
+ tube.push(sampleTrainRoute(route,end));tubeCache.set(route,tube);
  return tube;
 }
 

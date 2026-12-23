@@ -11,7 +11,7 @@ import {enterShackTunnel} from '../src/hogwarts-travel.mjs';
 test('feeding waits for Scooby to reach his owner, stacks to 30%, and expires per snack',()=>{
  const game=new Game(()=>.4,{deferWorld:true}),p=game.addPlayer('keyboard','Snack player');
  game.time=5;game.persist=()=>{};game.onSound=()=>{};game.blocked=()=>false;
- p.npcQuests={scoobyPet:{active:true}};p.x=600;p.y=600;
+ p.npcQuests={scoobyPet:{active:true}};p.x=600;p.y=600;assert.ok(give(p.inventory,'scooby_whistle'));
  give(p.inventory,SCOOBY_SNACK,4);
  const dog=ensureScoobyPet(game,p),index=p.inventory.findIndex(item=>item?.type===SCOOBY_SNACK);
  assert.ok(dog);
@@ -44,7 +44,7 @@ test('the live companion runs to the bag owner and eats before the damage buff a
  game.trainTest.preparing=false;
  assert.ok(enterShackTunnel(game,p));
  Object.assign(p,SCOOBY_PAW_LAYOUT.returnStand.world);
- (p.npcQuests??={}).scoobyPet={active:true};
+ (p.npcQuests??={}).scoobyPet={active:true};assert.ok(give(p.inventory,'scooby_whistle'));
  const dog=ensureScoobyPet(game,p);
  Object.assign(dog,SCOOBY_PAW_LAYOUT.platform.world);
  give(p.inventory,SCOOBY_SNACK);

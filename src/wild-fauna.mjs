@@ -1,3 +1,5 @@
+import {nightWildAggro} from './night-wildlife.mjs';
+import {damageDebug,traceCone} from './damage-range-debug.mjs';
 import {drawAttackFootprint} from './enemy-telegraphs.mjs';
 import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
 import {chooseEnemyTarget} from './enemy-systems.mjs';
@@ -9,6 +11,7 @@ import {triggerEnemyTrap} from './enemy-traps.mjs';
 import {BOUNDLESS_SAFE_RADIUS} from './boundless-world.mjs';
 import {tickOtterForage,resetOtterForage} from './otter-foraging.mjs';
 import {waterAt} from './environment.mjs';
+import {FOX_ATTACKS,FOX_BITE_COOLDOWN} from './fox-attack-motion.mjs';
 import {PEACEFUL_FAUNA_KINDS,WILD_FAUNA_KINDS,WILD_FAUNA_LIMIT} from './wild-fauna-data.mjs';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const hash=(x,y)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n);};
@@ -72,10 +75,28 @@ export function tickWildFauna(g,e,dt,targets=[]){
  if(e.carriedBy){e.state='carried';e.moving=false;return true;}
  e.moving=false;if(e.kind==='river_otter'){e.swimCapable=true;e.swimming=waterAt(g,e.x,e.y)==='water';e.animationAction=e.swimming?'swim':null;}e.attack=Math.max(0,(e.attack||0)-dt);e.flash=Math.max(0,(e.flash||0)-dt);e.frozen=Math.max(0,(e.frozen||0)-dt);e.cooldown=Math.max(0,(e.cooldown||0)-dt);
  const injured=e.hp<(e.wildLastHp??e.hp);e.wildLastHp=e.hp;
+ if(e.kind==='arctic_fox'&&(e.frozen>0||e.stun>0||e.state==='snared')){
+  delete e.foxWildAttack;e.animationAction=null;e.poseTime=null;e.attack=0;
+  if(e.state!=='snared'){e.state='recover';e.timer=.5;}
+ }
  if(e.frozen>0)return true;
  if(e.state==='snared'){e.timer-=dt;if(e.timer<=0)e.hp=0;return true;}
  const trap=g.traps.find(t=>t.life>0&&distance(t,e)<27);
- if(trap&&trap.variant!=='slow'){triggerEnemyTrap(g,e,trap,2);e.pendingSting=false;return true;}
+ if(trap&&trap.variant!=='slow'){triggerEnemyTrap(g,e,trap,2);e.pendingSting=false;if(e.kind==='arctic_fox'){delete e.foxWildAttack;e.animationAction=null;e.poseTime=null;}return true;}
+ if(e.kind==='arctic_fox')e.foxBiteCooldown=Math.max(0,(e.foxBiteCooldown||0)-dt);
+ if(e.kind==='arctic_fox'&&e.foxWildAttack){
+  const a=e.foxWildAttack,spec=FOX_ATTACKS[a.action],duration=a.action==='bite'?1.1:spec.duration;
+  a.elapsed=Math.min(duration,a.elapsed+dt);e.animationAction=a.action;e.poseTime=a.elapsed/duration;e.faceX=e.attackX;e.faceY=e.attackY;e.state=a.hit?'recover':a.action;
+  if(!a.hit&&a.elapsed>=duration*spec.contact){
+   a.hit=true;e.state='recover';
+   if(damageDebug.enemy)traceCone(g,'enemy',e.x,e.y,40,e.attackX,e.attackY,.3,'Arctic fox '+a.action,e);
+   for(const p of targets){const dist=distance(e,p)||1;if(p.hp<=0||p.room||(p.jumpHeight||0)>18||dist>40||((p.x-e.x)*e.attackX+(p.y-e.y)*e.attackY)/dist<.3||!clearShot(g,e,p))continue;
+    g.hurt(p,a.action==='bite'?e.damage:Math.max(1,Math.round(e.damage*.78)),e);
+   }
+  }
+  if(a.elapsed>=duration){delete e.foxWildAttack;e.animationAction=null;e.poseTime=null;e.state='recover';e.timer=.45;e.cooldown=.45;}
+  return true;
+ }
  if(e.state==='recover'){e.timer-=dt;if(e.timer<=0)e.state='graze';return true;}
  if(PEACEFUL_FAUNA_KINDS.includes(e.kind)){
   if(e.releasePeck>0){
@@ -103,6 +124,7 @@ export function tickWildFauna(g,e,dt,targets=[]){
  if(e.state==='sting'||e.state==='bite'){
   e.timer-=dt;
   if(e.timer<=0){
+   if(damageDebug.enemy)traceCone(g,'enemy',e.x,e.y,range,e.attackX,e.attackY,.3,'Wild fauna strike',e);
    for(const p of targets){const dist=distance(e,p)||1;if(p.hp<=0||p.room||(p.jumpHeight||0)>18||dist>range||((p.x-e.x)*e.attackX+(p.y-e.y)*e.attackY)/dist<.3||!clearShot(g,e,p))continue;
     const hp=p.hp;g.hurt(p,e.damage,e);
     if(scorpion&&p.hp<hp&&p.hp>0){const resistance=Math.max(0,1-stat(p,'poisonResist'));p.poison=Math.max(p.poison||0,3*resistance);p.poisonDamage=1;p.poisonTick=1;}
@@ -111,15 +133,20 @@ export function tickWildFauna(g,e,dt,targets=[]){
   }return true;
  }
  if(target&&d<range&&e.cooldown<=0&&clearShot(g,e,target)&&requestEnemyGroupTurn(g,e,target)){
-  e.state=scorpion?'sting':'bite';e.timer=scorpion?.6:.45;e.attackX=(target.x-e.x)/(d||1);e.attackY=(target.y-e.y)/(d||1);e.faceX=e.attackX;e.faceY=e.attackY;return true;
+  e.state=scorpion?'sting':'bite';e.timer=scorpion?.6:.45;e.attackX=(target.x-e.x)/(d||1);e.attackY=(target.y-e.y)/(d||1);e.faceX=e.attackX;e.faceY=e.attackY;
+  if(e.kind==='arctic_fox'){
+   const action=e.foxBiteCooldown>0?'swipe':'bite';e.foxWildAttack={action,elapsed:0,hit:false};e.state=action;e.animationAction=action;e.poseTime=0;
+   if(action==='bite')e.foxBiteCooldown=FOX_BITE_COOLDOWN;
+  }
+  return true;
  }
  const provoked=(e.wildAggroUntil||0)>(g.time||0);
- if(target&&d<(scorpion?150:provoked?240:85)&&distance(e,{x:e.homeX??e.x,y:e.homeY??e.y})<260){e.state='hunt';move(g,e,target,dt,e.speed);}
+ if(target&&d<(scorpion?150:provoked?240:85)*nightWildAggro(g,e)&&distance(e,{x:e.homeX??e.x,y:e.homeY??e.y})<260){e.state='hunt';move(g,e,target,dt,e.speed);}
  else{e.state='graze';wander(g,e,dt,scorpion?9:19);}
  return true;
 }
 export function drawWildFaunaTells(c,g,visible){
- for(const e of g.enemies){if(e.hp<=0||!['sting','bite'].includes(e.state)||!WILD_FAUNA_KINDS.includes(e.kind)||!visible(e))continue;
+ for(const e of g.enemies){if(e.hp<=0||!['sting','bite','swipe'].includes(e.state)||!WILD_FAUNA_KINDS.includes(e.kind)||!visible(e))continue;
   drawAttackFootprint(c,{shape:'cone',x:e.x,y:e.y,angle:Math.atan2(e.attackY,e.attackX),range:e.kind==='scorpion'?44:40,arc:.72});
  }
 }

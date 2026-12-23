@@ -137,19 +137,44 @@ export function drawSlime(c, actor, time, model=slimeMotion, suppliedPose=null) 
   return p;
 }
 
-export function drawSlimeTrail(c,actor,time,visible){
+const TRAIL_SECONDS=6;
+// Slime's largest body ring is width × .78 in native rig units. The
+// ground follows the same projection as projectPoint and the animator
+// scales one native rig pixel to size/48 world units.
+export function slimeTrailFootprint(actor,size=43,model=slimeMotion){
+ const radius=(model.shape?.width||21)*size/48;
+ const angle=facingIndex(actor.faceX,actor.faceY)*Math.PI/4;
+ const cosine=Math.cos(angle),sine=Math.sin(angle);
+ return {rx:radius*Math.hypot(cosine,.78*sine),ry:radius*.5*Math.hypot(sine,.78*cosine)};
+}
+
+export function drawSlimeTrail(c,actor,time,visible,size=43){
+ const trail=actor.oozeTrail;
+ if(!trail?.length)return;
  const palette=palettes[actor.slimeBiome]||palettes.forest;
+ const {rx,ry}=slimeTrailFootprint(actor,size);
  c.save();
- const opacity=c.globalAlpha;
- for(const mark of actor.oozeTrail||[]){
-  const fade=1-Math.max(0,time-mark.time)/6;
-  if(!(fade>0)||!visible(mark))continue;
+ const opacity=c.globalAlpha,latest=trail.length-1;
+ for(let i=0;i<=latest;i++){
+  const mark=trail[i],fade=1-Math.max(0,time-mark.time)/TRAIL_SECONDS;
+  if(!(fade>0)||!visible(mark,Math.ceil(rx+4)))continue;
+  // Oldest ends at a narrow bead; newest touches the complete body width.
+  // Age also shrinks abandoned trails, so they fade in place after stopping.
+  const progress=latest?i/latest:1,taper=(.10+.90*progress)*Math.sqrt(fade);
+  const a=trail[Math.max(0,i-1)],b=trail[Math.min(latest,i+1)];
+  const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy)||1;
+  // Stamps are 7 world pixels apart. Retain tangent overlap at the thin
+  // tail without widening it across the direction of travel.
+  const w=Math.max(1,Math.round(rx*taper),Math.ceil(Math.abs(dx/length)*4));
+  const h=Math.max(1,Math.round(ry*taper),Math.ceil(Math.abs(dy/length)*4));
   const x=Math.round(mark.x),y=Math.round(mark.y)+2;
-  const w=7+Math.round(2*Math.sin(x*.4+y));
-  c.globalAlpha=opacity*fade*.48;
-  c.fillStyle=palette.shade;c.fillRect(x-w+2,y-3,w*2-4,7);c.fillRect(x-w,y-1,w*2,3);
-  c.fillStyle=palette.body;c.fillRect(x-w+2,y-2,w+3,3);
-  c.fillStyle=palette.highlight;c.fillRect(x-w+3,y-2,3,1);
+  c.globalAlpha=opacity*fade*.48*Math.min(1,12/rx);
+  const inset=Math.max(0,Math.min(w-1,Math.round(w*.22))),edge=Math.max(1,Math.round(h*.32));
+  // Three stepped bands keep the same native pixel edge at every zoom.
+  c.fillStyle=palette.shade;c.fillRect(x-w+inset,y-h,Math.max(1,2*(w-inset)),2*h);
+  c.fillRect(x-w,y-h+edge,2*w,Math.max(1,2*(h-edge)));
+  c.fillStyle=palette.body;c.fillRect(x-w+inset,y-h+edge,Math.max(1,w+Math.round(w*.25)),Math.max(1,h));
+  if(w>=4&&h>=2){c.fillStyle=palette.highlight;c.fillRect(x-w+inset+1,y-h+edge,Math.max(1,Math.min(5,Math.round(w*.25))),1);}
  }
  c.restore();
 }

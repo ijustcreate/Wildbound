@@ -1,3 +1,4 @@
+import {paintForestNightShade} from './night-forest-atmosphere.mjs';
 import {nearbyScenery} from './performance.mjs';
 import {BOARD_TABLE,boardLightVolumes} from './board-table-geometry.mjs';
 import {realmAsset} from './realm-layout.mjs';
@@ -176,10 +177,10 @@ export class WorldLightRenderer{
   while(this.groundSlots?.size>256||this.groundBytes>8*1024*1024){const key=this.groundSlots.keys().next().value;this.groundBytes-=this.groundSlots.get(key).bytes;this.groundSlots.delete(key);}
   ctx.restore();
  }
- drawNightVeil(ctx,frame,bounds,w,h,dark){
+ drawNightVeil(ctx,frame,bounds,w,h,dark,forestShade=null,forestWispHalos=null){
   const {left,top,right,bottom}=bounds,spanX=right-left,spanY=bottom-top;
   const color=`rgba(9,20,39,${dark*.48})`;
-  if(!frame?.sources.length){ctx.fillStyle=color;ctx.fillRect(left,top,spanX,spanY);return;}
+  if(!frame?.sources.length&&!forestWispHalos?.length){ctx.fillStyle=color;ctx.fillRect(left,top,spanX,spanY);paintForestNightShade(ctx,forestShade,dark);return;}
   // The screen-sized veil uses the same cached light envelopes as the ground.
   // A low-resolution surface is enough for the soft falloff in each camera.
   this.nightVeil??=document.createElement('canvas');
@@ -190,8 +191,19 @@ export class WorldLightRenderer{
   pen.fillStyle=color;pen.fillRect(0,0,width,height);
   const sx=width/spanX,sy=height/spanY;
   pen.setTransform(sx,0,0,sy,-left*sx,-top*sy);
+  paintForestNightShade(pen,forestShade,dark);
   pen.globalCompositeOperation='destination-out';
-  for(const source of frame.sources){
+  if(forestWispHalos?.length){
+   if(!this.forestWispVeilStamp){
+    const stamp=document.createElement('canvas');stamp.width=stamp.height=32;const p=stamp.getContext('2d'),g=p.createRadialGradient(16,16,0,16,16,16);
+    for(const [at,a] of [[0,.85],[.4,.55],[1,0]])g.addColorStop(at,`rgba(0,0,0,${a})`);
+    p.fillStyle=g;p.fillRect(0,0,32,32);this.forestWispVeilStamp=stamp;
+   }
+   pen.save();pen.imageSmoothingEnabled=true;
+   for(const head of forestWispHalos){pen.globalAlpha=head.alpha;pen.drawImage(this.forestWispVeilStamp,head.x-45,head.y-45,90,90);}
+   pen.restore();
+  }
+  for(const source of frame?.sources||[]){
    const glow=this.groundSlots?.get(groundLightSlot(source));
    if(glow)paintGroundLight(pen,source,glow.canvas,Math.min(500,source.radius||1),1);
   }

@@ -26,7 +26,7 @@ function finish({canvas,gl},program){
  gl.useProgram(program);
  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
  const location=gl.getAttribLocation(program,'position');gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,2,gl.FLOAT,false,0,0);
- const surface=document.createElement('canvas');surface.width=surface.height=400;return {canvas,surface,pen:surface.getContext('2d'),gl,time:gl.getUniformLocation(program,'time'),frame:-1,patterns:new WeakMap()};
+ const surface=document.createElement('canvas');surface.width=surface.height=400;return {canvas,surface,pen:surface.getContext('2d'),gl,time:gl.getUniformLocation(program,'time'),frame:-1,patterns:new WeakMap(),finePatterns:new WeakMap()};
 }
 export function prepareWaterSurface(){
  if(!renderer&&!failed)try{
@@ -41,12 +41,13 @@ export function drawWaterSurface(c,g,x,y,w,h,options={}){
  const t=g.time||0;
  if(renderer){
   const r=renderer,frame=beatFrame(t,beats.water);
-  if(frame!==r.frame){r.gl.uniform1f(r.time,frame/beats.water);r.gl.drawArrays(r.gl.TRIANGLE_STRIP,0,4);r.pen.drawImage(r.canvas,0,0);r.frame=frame;r.patterns=new WeakMap();}
-  let pattern=r.patterns.get(c);
+  if(frame!==r.frame){r.gl.uniform1f(r.time,frame/beats.water);r.gl.drawArrays(r.gl.TRIANGLE_STRIP,0,4);r.pen.drawImage(r.canvas,0,0);r.frame=frame;r.patterns=new WeakMap();r.finePatterns=new WeakMap();}
+  const fine=options.fineIce===true,patterns=fine?r.finePatterns:r.patterns;
+  let pattern=patterns.get(c);
   if(!pattern){
    pattern=c.createPattern(r.surface,'repeat');
-   pattern.setTransform({a:4,d:4});
-   r.patterns.set(c,pattern);
+   pattern.setTransform({a:fine?2:4,d:fine?2:4});
+   patterns.set(c,pattern);
   }
   c.save();c.imageSmoothingEnabled=false;c.fillStyle=pattern;c.fillRect(x,y,w,h);c.restore();
  }

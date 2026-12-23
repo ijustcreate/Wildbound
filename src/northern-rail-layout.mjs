@@ -11,11 +11,14 @@ export const NORTHERN_RAIL_SUSPENSION=Object.freeze({
  anchors:Object.freeze([[9160,-4344],[9570,-4477],[9980,-4625],[10390,-4751],[10800,-4907],[11210,-5026],[11620,-5217],[11920,-5456]].map(Object.freeze)),
 });
 export const NORTHERN_AQUARIUM=Object.freeze({left:6200,top:-4750,right:7920,bottom:-4030});
+// Castle Island mouth is on the stock route's east beach, rather than its inland descent.
+export const WEST_RAIL_PORTAL=Object.freeze({x:6657,y:-4451});
 export const PEARLWATER_PORTAL=Object.freeze({x:7770,y:-4145});
 // The final stretch is a cutting below grade on dry land.
 export function exposedRailSample(route,q){
- return q.z>=-4 || (route.id===NORTH_RAIL_ROUTE && q.x>=PEARLWATER_PORTAL.x &&
-  q.x<8100 && Math.abs(q.y-PEARLWATER_PORTAL.y)<100);
+ return q.z>=-4 || (route.id===NORTH_RAIL_ROUTE && (
+  (q.x>=PEARLWATER_PORTAL.x && q.x<8100 && Math.abs(q.y-PEARLWATER_PORTAL.y)<100) ||
+  (q.x>6100 && q.x<=WEST_RAIL_PORTAL.x && q.y<-4400 && q.y>-4770)));
 }
 export const SQUID_HOME=Object.freeze({x:7060,y:-4428});
 
@@ -36,13 +39,27 @@ const revisedBends=new Map([
  [0,[2640,1260]],[1,[2290,1050]],[2,[2175,725]],[3,[2270,215]],[33,[14800,-3860]],
 ]);
 
+// Bring the old inland descent up to the beach at the new west mouth.
+// Keep the max .14 grade and the deep aquarium stretch; only stock nodes
+// with their original x/y/z are migrated. Player-authored heights remain.
+const revisedElevations=new Map([[16,-4],[17,-20],[18,-55],[19,-72]]);
+function hasOriginalElevation(point,index){
+ const [x,y,z]=northernPoints[index];
+ return point?.x===x&&point.y===y&&point.z===z;
+}
+
+function canReviseNorthernElevations(find){
+ // Include neighbouring control points: never partially regrade an edited curve.
+ return [15,16,17,18,19,20,21].every(i=>hasOriginalElevation(find(i),i));
+}
+
 function hasOriginalBend(point,index){
  const [x,y]=northernPoints[index];
  return point?.x===x&&point.y===y;
 }
 
 export function hasOriginalNorthernBends(design){
- return [...revisedBends.keys()].some(index=>hasOriginalBend(design.nodes.find(n=>n.id===`north-rail-${index}`),index));
+ return [...revisedBends.keys()].some(index=>hasOriginalBend(design.nodes.find(n=>n.id===`north-rail-${index}`),index)) || canReviseNorthernElevations(i=>design.nodes.find(n=>n.id==='north-rail-'+i));
 }
 
 export const WILDS_JUNCTION_STOPS=Object.freeze([
@@ -80,11 +97,15 @@ export function ensureNorthernRailDesign(design){
   const point=byId.get(`north-rail-${index}`);
   if(hasOriginalBend(point,index))Object.assign(point,{x,y});
  }
+ if(canReviseNorthernElevations(i=>byId.get('north-rail-'+i))) for(const [index,z] of revisedElevations){
+  const point=byId.get('north-rail-'+index);
+  if(hasOriginalElevation(point,index))point.z=z;
+ }
  if(north&&north.nodes.every(id=>!mainlandIds.has(id)))return design;
  const nodes=northernPoints.map(([x,y,z],index)=>{
   const id=`north-rail-${index}`,existing=byId.get(id);
   const [newX,newY]=revisedBends.get(index)??[x,y];
-  if(!existing)design.nodes.push({id,x:newX,y:newY,z});
+  if(!existing)design.nodes.push({id,x:newX,y:newY,z:revisedElevations.get(index)??z});
   else if(oldBApproach[index]?.[0]===existing.x&&oldBApproach[index]?.[1]===existing.y)
     Object.assign(existing,{x:newX,y:newY,z});
   return id;

@@ -5,9 +5,11 @@ import {waterAt} from './environment.mjs';
 import {VEHICLE_SEATS,vehicleMotion,syncHouseVehicle,hitVehicleTree,resolveVehicleImpact,tickVehicleEffects} from './house-vehicles.mjs';
 import {currentExpeditionRoom} from './expedition-player-layers.mjs';
 import {isMysteryMachine,useMysteryMachineKey} from './mystery-machine.mjs';
+import {boardMysteryMachineScooby,releaseMysteryMachineScooby} from './scooby-pet.mjs';
+import {mapleVehicleScene,mapleOutdoor,portableSpawnPoints,mapleVehicleFree} from './portable-vehicle-ground.mjs';
 
 const fuelSeconds=30;
-const scene=g=>g.trainTest?'wilds:'+(currentExpeditionRoom(g)||'surface'):
+const scene=g=>mapleVehicleScene(g)?'maple:surface':g.trainTest?'wilds:'+(currentExpeditionRoom(g)||'surface'):
   (g.mapMode||'boundless')+':'+(g.generatedEnvironment||g.environment)+':'+g.seed;
 const ready=p=>p.hp>0&&!p.room&&!p.trainRide&&!p.pirateRide&&!p.broomMount&&!p.wingHover&&!p.jumpHeight;
 const seatOwner=(vehicle,id)=>vehicle.seats?.[id]??(id==='driver'?vehicle.occupiedBy:null);
@@ -22,7 +24,7 @@ export function hovercarsFor(g){
 
 export function nearHovercar(g,p){
   if(!ready(p)||p.vehicleId)return null;
-  return hovercarsFor(g).find(vehicle=>vehicle.fading==null&&Math.abs(vehicle.speed||0)<18&&freeSeat(vehicle)&&
+  return hovercarsFor(g).find(vehicle=>vehicle.fading==null&&!vehicle.submerging&&vehicle.occupiable!==false&&Math.abs(vehicle.speed||0)<18&&freeSeat(vehicle)&&
     Math.hypot(vehicle.x-p.x,vehicle.y-p.y)<(isMysteryMachine(vehicle)?77:58));
 }
 
@@ -44,12 +46,9 @@ export function useHoverBriefcase(g,p,index){
   if(item?.type!==HOVER_BRIEFCASE)return false;
   const notice=text=>{if(p.ui)p.ui.notice=text;else g.message?.(text);};
   if(!hasHoverFuel(p)){notice('Carry blue Magic Essence to power the case.');return true;}
-  if(!ready(p)||p.swimming||p.vehicleId||g.openingBoard){notice('Find solid ground before unfolding the case.');return true;}
+  if(!ready(p)||p.swimming||p.vehicleId||g.openingBoard||!mapleOutdoor(g,p.x,p.y)){notice('Find solid ground before unfolding the case.');return true;}
   const angle=Math.atan2(p.faceX||0,-(p.faceY??1));
-  const spawn=[0,.7,-.7,Math.PI].map(turn=>{
-    const a=angle+turn;
-    return {x:p.x+Math.sin(a)*39,y:p.y-Math.cos(a)*39};
-  }).find(point=>!g.blocked(point.x,point.y,26,false,true,false,0));
+  const spawn=portableSpawnPoints(g,p,angle,mapleVehicleScene(g)?[65,95,120]:[39],mapleVehicleScene(g)?[0,.7,-.7,Math.PI,-Math.PI/2,Math.PI/2]:[0,.7,-.7,Math.PI]).find(point=>!g.blocked(point.x,point.y,26,false,true,false,0)&&mapleVehicleFree(g,p,point,angle,60,84)&&(!mapleVehicleScene(g)||!hovercarsFor(g).some(v=>Math.hypot(v.x-point.x,v.y-point.y)<(v.h+84)*.48)));
   if(!spawn){notice('There is no room for the hover car here.');return true;}
   (g.relicHovercars??=[]).push({
     ...spawn,id:'hover-'+g.nextId++,hover:true,scene:scene(g),energyOwner:p.id,carryItem:HOVER_BRIEFCASE,
@@ -71,6 +70,7 @@ function dismount(g,p,vehicle,at){
   Object.assign(p,at,{vehicleId:null,vehicleSeat:null,moving:false,groundHeight:0,jumpHeight:0,jumpVelocity:0,
     trainDeck:false,trainGround:0,trainVisualLift:0,underBridge:false,swimming:waterAt(g,at.x,at.y)==='water',charge:0});
   if(vehicle.voidSkiff)releaseSkiffPets(p);
+  if(isMysteryMachine(vehicle))releaseMysteryMachineScooby(g,p);
   vehicle.seats??={};
   for(const seat of VEHICLE_SEATS)if(seatOwner(vehicle,seat.id)===p.id)delete vehicle.seats[seat.id];
   if(vehicle.occupiedBy===p.id)vehicle.occupiedBy=null;
@@ -153,10 +153,12 @@ export function tickHovercarPlayer(g,p,input,use,dt){
     Object.assign(p,{x:vehicle.x,y:vehicle.y,vehicleId:vehicle.id,vehicleSeat:seat.id,swimming:false,
       groundHeight:0,jumpHeight:0,dashTime:0,charge:0,consumeInput:true});
     if(vehicle.voidSkiff)boardSkiffPets(p);
+    if(isMysteryMachine(vehicle))boardMysteryMachineScooby(g,p);
     g.persist?.();
     return true;
   }
   const seat=VEHICLE_SEATS.find(seat=>seatOwner(ridden,seat.id)===p.id);
+  if(ridden.submerging){Object.assign(p,{x:ridden.x,y:ridden.y,moving:false});return true;}
   if(use){
     if(Math.abs(ridden.speed)>=18){g.message?.('Stop the '+portableVehicleName(ridden)+' to get out.');return true;}
     const exit=exitPoint(g,ridden,seat);
@@ -176,8 +178,9 @@ export function tickHovercarPlayer(g,p,input,use,dt){
   for(const {seat,player} of riders(g,ridden))if(seat.id!=='driver'){
     Object.assign(player,{x:ridden.x,y:ridden.y,faceX:p.faceX,faceY:p.faceY,moving:false,swimming:false});
   }
-  hitVehicleTree(g,p,oldX,oldY);
-  resolveVehicleImpact(g,p,oldX,oldY);
+  const requested=Math.hypot(motion.dx,motion.dy);
+  hitVehicleTree(g,p,oldX,oldY,dt,requested);
+  resolveVehicleImpact(g,p,oldX,oldY,dt,requested);
   ridden.damage=0;
   p.swimming=false;p.moving=false;p.bowAiming=false;
   return true;

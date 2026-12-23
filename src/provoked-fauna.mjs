@@ -1,3 +1,4 @@
+import {damageDebug,traceCircle,traceCone} from './damage-range-debug.mjs';
 import {clearShot,navigateEnemy,actorRadius,flies} from './navigation.mjs';
 import {creatures} from './definitions.mjs';
 import {triggerEnemyTrap} from './enemy-traps.mjs';
@@ -13,6 +14,7 @@ function walk(g,e,p,dt,speed){
 }
 function phase(e,s,name,time){s.phase=name;s.timer=time;e.state=name==='windup'?'windup':name==='charge'?'charge':name==='recover'?'recover':'hunt';e.attack=name==='windup'?time:0;}
 function hit(g,e,s,targets,range,backward=false){
+ if(damageDebug.enemy){if(backward)traceCone(g,'enemy',e.x,e.y,range,s.dx,s.dy,.55,'Provoked fauna kick',e);else traceCircle(g,'enemy',e.x,e.y,range,'Provoked fauna contact',e);}
  for(const p of targets){const d=distance(e,p)||1;if(!valid(e,p)||(p.jumpHeight||0)>(e.kind==='pelican'?42:20)||d>range||s.hits.includes(p.id)||!clearShot(g,e,p))continue;
   if(backward&&((p.x-e.x)*s.dx+(p.y-e.y)*s.dy)/d<.55)continue;
   s.hits.push(p.id);if(g.shieldBlocks?.(p,e))continue;g.hurt(p,e.damage||9,e,{shieldChecked:true});

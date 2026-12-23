@@ -1,0 +1,11 @@
+# Fine ice cells, connected cracks and shore layers (December 22, 2026)
+
+- Thermal and fatigue grid uses 16×16 world units rather than 32×32, keeping authored/saved terrain at its original 32-unit scale. Openings, cracks and warming records are transient sparse WeakMap state; no save schema, world layout or player data change is required.
+- Existing ten landing/ceiling strikes, one-second heat exposure, gradual crack repair and perimeter-first cooling remain. A single subcell opening does not remove its three former coarse-cell neighbors.
+- Adjacent cracks draw a shared endpoint using deterministic world coordinates, joining across touched cells. Fine chipped edges, ripple and frost stamps use cached pixel geometry; water remains connected and mixed-depth sediment fades to zero at its neighboring deep edge.
+- Native shore stencil clips dynamic water, frost, cracks and shader tint below the immutable snow/frost lip. Classic shoreline uses the same native rounded bank art cached per terrain tile, and always draws the immutable ice underlay even when the center fine cell is open. No full-world scan.
+- Integrated rail guard counts visible ice overlap within fine cells instead of requiring the center on ice, retaining tiny isolated frozen puddles.
+- Native actual inputs: quick crossing, gradual heat, ten strikes, shared two-player escape, surface occupancy, beneath-ceiling jump and ordinary skating all covered. 103-cell art fixture: warm median 1.1 ms, p95 2.0 ms; changing time median 1.8 ms, p95 5.9 ms; cold 2.9 ms in one sample. No presentation FPS claim.
+- Regression fixtures updated for the true 16-unit lattice rather than asserting old 32-unit hole boundaries; new exact shared seam and independent subcell checks. Physical device playtest remains pending.
+
+Alpha200 packaged verification: all 61 combined unit regressions and 172 native checks passed, zero renderer errors. Exact 280 modified runtime hashes, including all 13 scoped runtime paths. Station deck pixel delta 0, exposed lake delta 49.53; 12 under-rail jump inputs held cover and ten beyond it escaped. Elemental source/ground lights and four persistent Frostmere banks verified. Exact EXE boot and launcher check passed; no live saves touched. Concurrent art/other audits measured 103-cell warm median 1.9ms and p95 4.4ms (not FPS).

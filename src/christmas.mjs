@@ -93,19 +93,27 @@ export function useChristmasItem(g,p,index,action='use'){
   notice('Your reindeer answers the bell, leaving a trail of sparkles and ice.');g.onSound?.('magic',p);
  }
  if(type==='toy_train'){
-  if(p.room||g.phase!=='play'){notice('Place the train outside during an expedition.');return true;}
+  if(g.phase==='lobby'&&!p.room){
+   const target=g.lobbyToyTrainTarget?.(p);
+   if(target){const handled=useChristmasItem(target.game,target.player,index,action);g.uiRevision=(g.uiRevision||0)+1;return handled;}
+  }
+  if(p.room||g.phase!=='play'){notice('Find clear ground in the lobby or outdoors during an expedition.');return true;}
   const allowed=p.inventory.reduce((n,i)=>n+(i?.type===type?(i.qty||1):0),0);
   const active=(g.toyTrains||[]).filter(t=>t.owner===p.id&&t.remaining>0);
   if(active.length>=allowed){notice('Every train is already running.');return true;}
   const x=p.x+(p.faceX||0)*80,y=p.y+(p.faceY??1)*80;
+  if(g.generatedEnvironment==='lobby'&&g.blocked(x,y,16)){notice('Find a clear patch of ground for the track.');return true;}
   for(let i=0;i<32;i++){
    const a=i*Math.PI/16;
-   if(g.blocked(x+62*Math.cos(a),y+50*Math.sin(a),10)||active.some(t=>t.layer===layer(g)&&Math.hypot(t.x-x,t.y-y)<135)){
+   if(g.blocked(x+62*Math.cos(a),y+50*Math.sin(a),g.generatedEnvironment==='lobby'?16:10)||
+      (g.generatedEnvironment==='lobby'&&g.blocked(x+31*Math.cos(a),y+25*Math.sin(a),16))||
+      (g.generatedEnvironment==='lobby'?(g.toyTrains||[]).filter(t=>t.remaining>0):active).some(t=>t.layer===layer(g)&&Math.hypot(t.x-x,t.y-y)<(g.generatedEnvironment==='lobby'?145:135))){
     notice('Find a clear patch of ground for the track.');return true;
    }
   }
-  (g.toyTrains??=[]).push({id:g.nextId++,x,y,owner:p.id,angle:0,remaining:30,layer:layer(g)});
+  (g.toyTrains??=[]).push({id:g.nextId++,x,y,owner:p.id,angle:0,remaining:30,layer:layer(g),...(g.generatedEnvironment==='lobby'?{lobbyProfile:p.profileId}:{})});
   notice('Train running for 30 seconds. Jump onto the roof to ride.');
+  if(g.generatedEnvironment==='lobby'){g.uiRevision=(g.uiRevision||0)+1;return true;}
  }
  g.uiRevision=(g.uiRevision||0)+1;g.persist?.();return true;
 }

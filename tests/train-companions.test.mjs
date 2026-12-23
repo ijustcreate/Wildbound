@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Game} from '../src/core.mjs';
 import {restoreHunterPet} from '../src/hunter-pets.mjs';
-import {ensureScoobyPet} from '../src/scooby-pet.mjs';
+import {ensureScoobyPet,SCOOBY_WHISTLE} from '../src/scooby-pet.mjs';
+import {give} from '../src/items.mjs';
 import {enterTrainTest,leaveTrainCar,tickTrainTest,trainInteriorBlocked,tryBoardTrain} from '../src/train-test.mjs';
 import {trainSideDoorSpans} from '../src/train-design.mjs';
 import {trainCars,trainLocal,trainRiderWorld,trainWorld} from '../src/train-track.mjs';
@@ -20,7 +21,7 @@ function railway(){
 
 function scoobyOwner(game,owner){
  const explorer=game.addPlayer('pad:0','Scooby’s explorer');
- Object.assign(explorer,{x:owner.x,y:owner.y,npcQuests:{scoobyPet:{active:true}}});
+ Object.assign(explorer,{x:owner.x,y:owner.y,npcQuests:{scoobyPet:{active:true}}});assert.ok(give(explorer.inventory,SCOOBY_WHISTLE));
  return explorer;
 }
 
@@ -37,7 +38,7 @@ for(const side of [-1,1])for(const kind of ['ranger','Scooby']){
   let animal=pet;
   if(kind==='Scooby'){
    delete owner.hunterPet;
-   owner.npcQuests={scoobyPet:{active:true}};
+   owner.npcQuests={scoobyPet:{active:true}};assert.ok(give(owner.inventory,SCOOBY_WHISTLE));
    animal=ensureScoobyPet(game,owner);
   }
   assert.ok(animal);

@@ -1,3 +1,4 @@
+import {damageDebug,traceCone,traceCapsule} from './damage-range-debug.mjs';
 import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
 import { creatureCue } from './sound-bank.mjs';
 import {clearShot} from './navigation.mjs';
@@ -34,6 +35,7 @@ function clearAction(e) {
 function strike(game, e, target, kind) {
   if (!target || target.hp <= 0 || !clearShot(game,e,target)) return;
   const range = kind === 'swoop' ? 39 : kind === 'bite' ? 32 : 53;
+  if(damageDebug.enemy)traceCone(game,'enemy',e.x,e.y,range,e.faceX,e.faceY,kind==='swipe'?.15:.35,'Panther contact',e);
   const d = distance(e, target);
   if (d > range) return;
   const dot = ((target.x-e.x)*e.faceX+(target.y-e.y)*e.faceY)/(d||1);
@@ -74,6 +76,7 @@ export function tickPanther(game, e, target, dt, stats = {}) {
       const speed=340,oldX=e.x,oldY=e.y;game.moveActor(e,e.dx*speed*dt,e.dy*speed*dt);
       e.moving=true;
       if (!e.pantherHit && target?.hp>0) {
+        if(damageDebug.enemy)traceCapsule(game,'enemy',oldX,oldY,e.x,e.y,39,'Panther swoop • swept contact',e);
         const vx=e.x-oldX,vy=e.y-oldY,t=clamp(((target.x-oldX)*vx+(target.y-oldY)*vy)/(vx*vx+vy*vy||1),0,1);
         if(Math.hypot(target.x-(oldX+vx*t),target.y-(oldY+vy*t))<39){game.hurt(target,e.damage,e);e.pantherHit=true;}
       }

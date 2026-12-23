@@ -7,7 +7,7 @@ const homeViews=new WeakMap();
 export function westernHomeView(home){
  let view=homeViews.get(home);
  if(!view){
-  view={...home,floors:home.floors.map(f=>({...f,roofColors:westernRoofColors}))};
+  view={...home,floors:home.floors.map(f=>({...f,roofColors:westernRoofColors,material:'wood',garageBay:false})),floorZones:(home.floorZones||[]).map(f=>({...f,material:f.material==='checker'?'wood':f.material}))};
   homeViews.set(home,view);
  }
  return view;

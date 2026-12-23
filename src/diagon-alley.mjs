@@ -129,6 +129,8 @@ export const insideNocturne=(x,y)=>(x>=8610&&NOCTURNE_STREETS.some(area=>insideP
  ALLEY_SHOPS.some(shop=>shop.district==='nocturne'&&insidePath(alleyShopGround(shop),x,y,0));
 export const inDiagon=g=>g.trainTest?.design.activeRoom==='diagon';
 export const holdingWand=p=>[p.equipment?.hand1,p.equipment?.hand2].some(i=>itemKind(typeof i==='string'?i:i?.type)==='wand');
+const WISHING_PENNY='buried_wishing_penny';
+const canWish=p=>!p.room&&!p.ui&&!p.swimming&&Math.hypot(p.x-8000,p.y-4163)<=80&&p.inventory?.some(i=>i?.type===WISHING_PENNY&&i.qty>0);
 const nearMeridianChart=p=>Math.hypot(p.x-MERIDIAN_ARENA_ENTRANCE.x,p.y-MERIDIAN_ARENA_ENTRANCE.y)<=24;
 const nearMeridianClerk=p=>Math.abs(p.x-(meridianShop.x-61))<27&&p.y>=meridianShop.y-7&&p.y<meridianShop.y+45;
 function surfaceAlleyGate(design){const w=railwayStations(design)[0];if(!w)return null;return {x:w.station.x+w.station.w/2+80,y:w.station.y+35,station:w.station.name};}
@@ -146,6 +148,7 @@ export function alleyPrompt(g,p){
   if(cemetery)return cemetery.label;
   const bench=gardenBenchPrompt(g,p,(x,y,r)=>alleyBlocked(g,x,y,r));
   if(bench)return bench;
+  if(!empty&&canWish(p))return 'TOSS WISHING PENNY INTO FOUNTAIN';
   if(nearMeridianChart(p))return 'EXAMINE THE BROKEN MIRROR';
   if(!empty&&nearMeridianClerk(p))return 'TALK TO CELIA ORRERY';
   const wrongTurn=wrongTurnDoorPrompt(g,p);
@@ -226,6 +229,10 @@ export function interactAlley(g,p){if(p.hp<=0||p.trainRide)return false;const t=
   if(interactGringottsVault(g,p,ALLEY_BANK_VAULT))return true;
   if(interactNocturneCemetery(g,p))return true;
   if(interactGardenBench(g,p,(x,y,r)=>alleyBlocked(g,x,y,r)))return true;
+  if(!empty&&canWish(p)&&take(p.inventory,WISHING_PENNY,1)){
+   t.wishingStar={started:g.time};t.notice='Make a wish! A tiny star rises from the fountain.';t.noticeUntil=t.time+4;
+   g.uiRevision=(g.uiRevision||0)+1;g.onSound?.('magic',p);g.persist?.();return true;
+  }
   if(nearMeridianChart(p))return enterDiagonArena(g,p,MERIDIAN_ARENA_ENTRANCE.id);
   if(!empty&&nearMeridianClerk(p)){
    p.ui={shop:'npc-dialogue',meridianClerk:{...alleyMerchantActor(meridianShop),name:meridianShop.owner,title:'Meridian Hall'},ownerDevice:p.device,index:0,node:'intro'};

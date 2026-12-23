@@ -1,7 +1,7 @@
 import {HOLLOW_BOUNDS,HOLLOW_EXIT,HOLLOW_NAV,HOLLOW_OUTLINE,HOLLOW_ROCKS,HOLLOW_WATER,HOLLOW_GATE,MOUNTAIN_ASCENT,MOUNTAIN_BOUNDS,MOUNTAIN_CAVE_TRAIL,MOUNTAIN_DESCENTS,MOUNTAIN_OCEAN_DESCENT,MOUNTAIN_OUTLINE,MOUNTAIN_SUMMIT,MOUNTAIN_UPPER_HEIGHT,MOUNTAIN_UPPER_START,mountainHeight} from './wild-mountain-layout.mjs';
 import {drawMountainPennant,mountainPines,paintHollowPathDetails,paintMountainPines,paintMountainSlopeDetails,paintMountainTrailDetails,paintMountainTrailVerges} from './wild-mountain-details.mjs';
 import {railwayStream,streamImage} from './railway-stream.mjs';
-import {drawGreywakeShore,drawGreywakeShoreMap,GREYWAKE_SHORE_BOUNDS} from './wild-mountain-shore.mjs';
+import {drawGreywakeShore,drawGreywakeShoreMap,GREYWAKE_SHORE_BOUNDS,greywakeShoreProfile} from './wild-mountain-shore.mjs';
 import {twilightMapColors} from './twilight-minimap-style.mjs';
 
 const mountainStone=['#27353a','#34434a','#3f5054','#475a56','#526360','#5f6b66'];
@@ -164,6 +164,16 @@ function paintTrail(c,trail,high){
  paintMountainTrailVerges(c,trail,high);
 }
 function mountainFoot(c){
+ // The decorative toe of the rock face may extend beyond the mountain's
+ // base mesh, but it must not overpaint the shared swimmable shelf. This
+ // clip is built only during the cached lower mountain raster.
+ const shore=GREYWAKE_SHORE_BOUNDS,m=MOUNTAIN_BOUNDS;
+ c.save();c.beginPath();
+ c.rect(m.left,m.top,shore.left-m.left,m.bottom-m.top);
+ c.rect(shore.right,m.top,m.right-shore.right,m.bottom-m.top);
+ c.moveTo(shore.left,m.top);c.lineTo(shore.right,m.top);
+ for(let x=shore.right-.01;x>=shore.left;x-=2)c.lineTo(x,greywakeShoreProfile(x)[1]);
+ c.lineTo(shore.left,greywakeShoreProfile(shore.left)[1]);c.closePath();c.clip();
  const center=[17040,7000];
  for(const [i,a]of MOUNTAIN_OUTLINE.entries()){
   const b=MOUNTAIN_OUTLINE[(i+1)%MOUNTAIN_OUTLINE.length];
@@ -181,6 +191,7 @@ function mountainFoot(c){
    line(c,[[q[0]-w*.4,q[1]-12],[q[0]+w*.58,q[1]-19]],3,'#9a9980');
   }
  }
+ c.restore();
 }
 function paintDescentMarks(c,upper){
  for(const {launch:[x,y],landing:[lx,ly],water}of [...MOUNTAIN_DESCENTS,MOUNTAIN_OCEAN_DESCENT]){

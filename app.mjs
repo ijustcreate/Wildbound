@@ -12,9 +12,11 @@ import {seatOpeningParty} from './src/opening-board.mjs';
 import {mountCampSettings,shapeCampStick} from './src/settings-camp.mjs';
 import {mountFeedback} from './src/desktop-feedback.mjs';
 import {mountWebFeedback} from './src/web-feedback.mjs';
+import {isClassicVictory,startClassicVictoryRecord,restoreClassicLobbyChest,placeClassicVictoryParty} from './src/classic-victory-lobby.mjs';
 import {renderVictoryReport,scrollVictoryReport} from './src/victory-ui.mjs';
 import {continueAfterDefeat} from './src/defeat-flow.mjs';
 import {wildsUnlocked,wildsRequirement} from './src/expedition-menu.mjs';
+import {classicDestination,classicRequirement,unlockClassicParty,characterWildsUnlocked} from './src/classic-discovery.mjs';
 import {enterWildLands} from './src/wild-lands.mjs';
 import {enterWildLandsByFloo} from './src/lobby-floo.mjs';
 import {leaveTrainTest} from './src/train-test.mjs';
@@ -23,6 +25,7 @@ import {stopRailwayStream} from './src/railway-stream.mjs';
 import {captureTrainRenderStep,prepareTrainRenderFrame} from './src/train-render-motion.mjs';
 import {celShadingEnabled,setCelShading} from './src/cel-shading.mjs';
 import {worldGridSettings,setWorldGridSettings} from './src/world-grid.mjs';
+import {radarMinimapEnabled,setRadarMinimapEnabled} from './src/radar-minimap-setting.mjs';
 import {boardMarkerEnabled,setBoardMarkerEnabled} from './src/board-marker-setting.mjs';
 import {dynamicShadowsEnabled,setDynamicShadowsEnabled} from './src/shadow-settings.mjs';
 import {adaptiveEffectsEnabled,setAdaptiveEffects} from './src/simulation-cadence.mjs';
@@ -44,7 +47,7 @@ import { controlLabels, KEYS, PAD_NAMES, DEFAULT_MAPPING, KEYBOARD_ACTION_CODES,
 import { mountTouchControls } from "./src/touch-controls.mjs";
 import { mountWebUpdate } from "./src/web-update.mjs";
 import {observatoryPartnerCanMove,placeObservatoryOverlay} from './src/observatory-ui.mjs';
-import {minimapTravelPoint,syncPlayMapOffset} from './src/play-map-layout.mjs';
+import {minimapTravelPoint,syncPlayMapOffset,syncMapHudButtons,toggleMapHud} from './src/play-map-layout.mjs';
 import {inTwilightReality} from './src/twilight-reality.mjs';
 import {travelFromDevMinimap} from './src/dev-minimap-travel.mjs';
 import {placeWildboundChessOverlay,chessTablePartner,chessWorldCanSleep} from './src/wildbound-chess-ui.mjs';
@@ -80,7 +83,7 @@ import {eventDuration as boardRevealDuration} from "./src/board-sequence.mjs";
 import {boardSettings as boardMagicSettings} from "./src/board-settings.mjs";
 import {boardEmblem,drawBoardEmblem} from "./src/board-emblem.mjs";
 import { drawBoard } from "./src/board.mjs";
-import {drawBoardInvitation} from './src/board-invitation.mjs';
+import {drawBoardInvitation,boardInvitationPointer} from './src/board-invitation.mjs';
 import { dismissHomesteadBoardResult, homesteadBoardView } from "./src/homestead-board.mjs";
 import { Animator } from "./src/animation.mjs";
 import { ITEM_ART_TYPES, drawItem } from "./src/item-art.mjs";
@@ -611,6 +614,7 @@ function newLobby({ keepParty = false, progressFlushed = false } = {}) {
   boardPinned = false;
   boardDismissedRoll = null;
   game = new Game();
+  restoreClassicLobbyChest(profiles.data,game);
   // Each fresh game session starts in the connected Wildbound mode. Players
   // can still choose Classic for the current session from the expedition menu.
   game.houseWorldsEnabled=true;
@@ -929,10 +933,14 @@ function startGame() {
   }
   prepareAdventureMotion();
   game.spriteLibrary = assets.library;
-  game.environment = game.houseWorldsEnabled?'house':$("environment").value;
+  const choice=game.houseWorldsEnabled?'house':classicDestination(game.players,$("environment").value,game.seed);
+  if(!choice){game.wildsChoice='final';playableLobby.state.started=false;playableLobby.state.invalidate(game.players);game.message(classicRequirement);return;}
+  game.environment = choice;
   game.mapMode = game.houseWorldsEnabled?'bounded':$("map-mode").value || 'bounded';
   if(game.openingBoard)seatOpeningParty(game.players);
   if (!game.start()) return;
+  startClassicVictoryRecord(game);
+  if(!game.houseWorldsEnabled)unlockClassicParty(game,game.generatedEnvironment);
   game.difficulty = $("difficulty").value;
   game.diceCount = Number($("dice-count").value);
   profiles.capture(game);
@@ -1107,7 +1115,7 @@ function updateControlGuide(message){
   const signature=[...families,...Object.values(mapping)].join(':');
   if(controlGuideSignature===signature)return;
   controlGuideSignature=signature;
-  const actions=[['move','Move'],['attack','Attack'],['interact','Interact'],['jump','Jump'],['dodge','Dodge'],['inventory','Inventory'],['field','Field Kit']];
+  const actions=[['move','Move'],['attack','Attack'],['interact','Interact'],['jump','Jump'],['dodge','Dodge'],['inventory','Inventory'],['field','Field Kit'],['map','Map']];
   const groups=families.map(family=>{
     const keyboard=family==='keyboard',section=document.createElement('section'),name=document.createElement('h3'),list=document.createElement('dl');
     name.textContent=keyboard?'Keyboard & mouse':CONTROLLER_NAMES[family]||'Controller';
@@ -1133,7 +1141,7 @@ function updateHud() {
       const player=game.players.find(p=>p.id===id);
       const confirm=player?.device==='keyboard'?'Enter':controllerButtonNames(player?.controllerFamily||'generic')[0];
       $('turn-label').textContent=player?`${player.name}’s turn`:'Homestead Wildbound';
-      $('turn-caption').textContent=closeup?.roll.resolved&&!closeup.portal?`${confirm} to continue`:'';
+      $('turn-caption').textContent=closeup?.roll.resolved&&!closeup.portal&&!closeup.finale?`${confirm} to continue`:'';
       $('turn-dot').style.background=player?.color||'#d5ad64';
       $('turn-dot').style.color=player?.color||'#d5ad64';
     }else{
@@ -1238,10 +1246,10 @@ function disconnected() {
     (p) => p.device.startsWith("pad:") && !pads[Number(p.device.split(":")[1])],
   );
 }
-function showVictoryResults() {
+function showVictoryResults(completed=game) {
   keys.clear();mouse.down=false;
   const dialog = $("victory-results");
-  renderVictoryReport(dialog,game);
+  renderVictoryReport(dialog,completed);
   if (!dialog.open) dialog.showModal();
   $("victory-continue").focus({preventScroll:true});
 }
@@ -1400,7 +1408,7 @@ function openDropInCharacterSelect(player){
     profiles.capture(game);game.persist?.();persistSession().catch(()=>{});renderRoster();
   };
   const freeExplore=game.trainTest?.persistent&&!game.trainTest.finalGame;
-  for(const hero of available){const button=document.createElement('button');button.type='button';button.disabled=freeExplore&&!hero.wildboundWon;if(button.disabled)button.title=wildsRequirement;button.textContent=hero.name+' · Level '+(hero.level||1);button.onclick=()=>{profiles.assign(player,hero);finish();};choices.append(button);}
+  for(const hero of available){const button=document.createElement('button');button.type='button';button.disabled=freeExplore&&!characterWildsUnlocked(hero);if(button.disabled)button.title=wildsRequirement;button.textContent=hero.name+' · Level '+(hero.level||1);button.onclick=()=>{profiles.assign(player,hero);finish();};choices.append(button);}
   const create=document.createElement('button');create.type='button';create.disabled=!!freeExplore;create.textContent=freeExplore?wildsRequirement:'Create a new character';create.onclick=()=>{dialog.close();dialog.remove();nameNewCharacter(player,finish);};choices.append(create);
   const cancel=()=>{if(!dialog.isConnected)return;dialog.close();dialog.remove();paused=false;removeLocalPlayer(player);};
   dialog.querySelector('.drop-in-cancel').onclick=cancel;
@@ -1752,6 +1760,8 @@ const campHints={
  'board-size':'Choose how much of the board to show.',
  'event-duration':'Set how long messages stay on screen.',
  'board-marker-toggle':'Point toward the board while exploring.',
+ 'radar-minimap-toggle':'Saved for the selected character. Show nearby enemies, friends, doors and portals on a rotating radar when the full map is hidden.',
+ 'radar-minimap-character':'Choose the character whose radar preference to change. A shared radar follows its camera character.',
  'controller-prompts':'Choose which button symbols to show.',
  'fullscreen-button':'Switch between windowed and full screen.',
  'outline-width':'Adjust the edges painted on item icons.',
@@ -1826,6 +1836,7 @@ function openSettings(device = controllerDialogDevice || 'keyboard', fromPause =
   }else delete dialog.dataset.pauseMenu;
   $('close-settings').textContent=fromPause?'✓  BACK':'✓  DONE';
   dialog.dataset.ownerDevice = device;
+  refreshRadarCharacterSettings(owner);
   const pad = Array.from(getGamepads() || []).find(pad => pad && device === 'pad:' + pad.index);
   dialog.dataset.controllerFamily = pad ? controllerFamily(pad) : 'keyboard';
   updateCampBumperHints(dialog.dataset.controllerFamily);
@@ -1876,6 +1887,35 @@ $("ui-scale").value = localStorage.getItem("wildbound-ui-scale") || "1";
 $("ui-scale").onchange = e => { localStorage.setItem("wildbound-ui-scale", e.target.value); document.documentElement.style.setProperty("--ui-scale", e.target.value); };
 $("board-size").value = localStorage.getItem("wildbound-board-size") || "compact";
 $("board-size").onchange = e => { localStorage.setItem("wildbound-board-size", e.target.value); document.body.dataset.boardSize = e.target.value; };
+const radarCharacterSelect=$('radar-minimap-character'),radarToggle=$('radar-minimap-toggle');
+function refreshRadarCharacterSettings(owner){
+ const active=game.players.map(p=>profiles.data.heroes.find(h=>h.id===p.profileId)).filter(Boolean);
+ const choices=active.length?[...new Set(active)]:profiles.data.heroes;
+ radarCharacterSelect.replaceChildren(...choices.map(hero=>new Option(hero.name,hero.id)));
+ if(choices.some(hero=>hero.id===owner?.profileId))radarCharacterSelect.value=owner.profileId;
+ if(!choices.length)radarCharacterSelect.add(new Option('Select a character first',''));
+ radarCharacterSelect.disabled=choices.length<2;
+ refreshRadarToggle();
+}
+function refreshRadarToggle(){
+ const hero=profiles.data.heroes.find(h=>h.id===radarCharacterSelect.value);
+ radarToggle.disabled=!hero;
+ radarToggle.checked=radarMinimapEnabled(hero);
+}
+radarCharacterSelect.onchange=refreshRadarToggle;
+radarToggle.onchange=async e=>{
+ const hero=profiles.data.heroes.find(h=>h.id===radarCharacterSelect.value);
+ if(!hero){refreshRadarToggle();return;}
+ const prior=hero.radarMinimapEnabled;
+ setRadarMinimapEnabled(hero,e.target.checked);
+ for(const p of game.players)if(p.profileId===hero.id)setRadarMinimapEnabled(p,e.target.checked);
+ await profiles.save();
+ if(profiles.error&&hero.radarMinimapEnabled===e.target.checked){
+   if(prior===undefined)delete hero.radarMinimapEnabled;else hero.radarMinimapEnabled=prior;
+   for(const p of game.players)if(p.profileId===hero.id)p.radarMinimapEnabled=radarMinimapEnabled(hero);
+   refreshRadarToggle();
+ }
+};
 $("board-marker-toggle").checked = boardMarkerEnabled;
 $("board-marker-toggle").onchange = e => setBoardMarkerEnabled(e.target.checked);
 $("event-duration").value = localStorage.getItem("wildbound-event-duration") || "5";
@@ -1942,8 +1982,9 @@ for (const [action, value] of Object.entries(mapping)) {
   label.textContent = action==='controlCycle'?'Control creature':action[0].toUpperCase() + action.slice(1);
   const input = document.createElement("select");
   input.dataset.mapping = action;
-  for(let n=0;n<32;n++) input.append(new Option(`${PAD_NAMES[n] || 'Button'} · ${n}`, n));
+  for(let n=0;n<32;n++) {if(n===13&&action!=='map'||action==='map'&&n!==13)continue;input.append(new Option(`${PAD_NAMES[n] || 'Button'} · ${n}`, n));}
   input.value = value;
+  if(action==='map')input.disabled=true;
   input.onchange = () => {
     const old = mapping[action], next = Number(input.value);
     const other = Object.keys(mapping).find(k=>k!==action && mapping[k]===next);
@@ -1974,7 +2015,7 @@ const webLandscape=window.desktop?null:matchMedia('(orientation: landscape)');
 if(webLandscape){
   const map=$('web-map-dialog'),rotate=$('web-rotate');
   document.body.classList.toggle('portrait-web-game',!webLandscape.matches);
-  $('web-map-button').onclick=()=>{if(!webLandscape.matches&&!document.querySelector('dialog[open]'))map.showModal();};
+  $('web-map-button').hidden=true;
   const syncOrientation=()=>{
     rotate.hidden=true;
     document.body.classList.toggle('portrait-web-game',!webLandscape.matches);
@@ -1995,6 +2036,8 @@ window.addEventListener('keydown',e=>{
 },true);
 window.addEventListener("keydown", (e) => {
   const modal = [...document.querySelectorAll('dialog[open]')].at(-1);
+  if(screen==='play'&&!paused&&!modal&&game.trainTest?.boardInvitation&&['Enter','Escape'].includes(e.code)){keys.add(e.code);e.preventDefault();return;}
+  if(screen==='play'&&!paused&&!modal&&!liveEditor.active&&e.code===KEYBOARD_ACTION_CODES.map&&!e.repeat){const hero=game.players.find(p=>rooms.role==='client'?p.id===rooms.playerId:p.device==='keyboard');if(hero&&!hero.ui){toggleMapHud(renderer,game,hero.id);e.preventDefault();return;}}
   if(minimapCheatUnlocked&&screen==='play'&&!paused&&!modal&&!liveEditor.active&&rooms.role!=='client'&&
      e.ctrlKey&&e.shiftKey&&!e.altKey&&!e.metaKey&&(e.code==='KeyA'||keys.has('KeyA')||minimapTravelHeld)){
     minimapTravelHeld=true;keys.delete('KeyA');e.preventDefault();return;
@@ -2141,6 +2184,7 @@ $("game-canvas").addEventListener("pointermove", (e) => {
   mouse.active = true;
 });
 $("game-canvas").addEventListener("pointerdown", (e) => {
+  if(screen==="play"&&!paused&&!liveEditor.active&&game.trainTest?.boardInvitation){if(e.button===0)boardInvitationPointer(renderer,game,e.clientX,e.clientY);e.preventDefault();return;}
   if (e.pointerType === 'touch' && touchControls?.enabled() && !liveEditor.active) return;
   if(liveEditor.pointerDown(e)){e.preventDefault();return;}
   if(e.button===0&&minimapTravelHeld&&e.ctrlKey&&e.shiftKey&&!e.altKey&&!e.metaKey&&screen==='play'&&!paused&&!liveEditor.active&&
@@ -2589,7 +2633,7 @@ function inputFrame() {
         previousPads.set(pad.index,pad.buttons.map(button=>button.pressed));
         continue;
       }
-      inputs[device] = joinedNow || modal ? {} : {x:Math.abs(pad.axes[0]||0)>.18?pad.axes[0]:0,y:Math.abs(pad.axes[1]||0)>.18?pad.axes[1]:0,walkX:Math.abs(pad.axes[0]||0)>.18?pad.axes[0]:0,walkY:Math.abs(pad.axes[1]||0)>.18?pad.axes[1]:0,tvLeft:!!pad.buttons[14]?.pressed,tvRight:!!pad.buttons[15]?.pressed,tvA:!!pad.buttons[0]?.pressed,tvX:!!pad.buttons[2]?.pressed,lobbyInteract:pressed('interact'),summon:false,interact:pressed('interact'),attack:pressed('attack'),jump:pressed('jump'),dodge:pressed('dodge'),block:pressed('block'),trap:pressed('trap'),potion:pressed('potion'),bait:pressed('bait'),aimX:pad.axes[2]||0,aimY:pad.axes[3]||0,inventory:pressed('inventory'),next:!!pad.buttons[15]?.pressed||(pad.axes[0]||0)>.5,prev:!!pad.buttons[14]?.pressed||(pad.axes[0]||0)<-.5,up:!!pad.buttons[12]?.pressed||(pad.axes[1]||0)<-.5,down:!!pad.buttons[13]?.pressed||(pad.axes[1]||0)>.5,panel:!!pad.buttons[4]?.pressed||!!pad.buttons[5]?.pressed,use:!!pad.buttons[0]?.pressed,offhand:!!pad.buttons[3]?.pressed&&!pad.buttons[6]?.pressed,sockets:!!pad.buttons[3]?.pressed&&!!pad.buttons[6]?.pressed,close:!!pad.buttons[1]?.pressed};
+      inputs[device] = joinedNow || modal ? {} : {x:Math.abs(pad.axes[0]||0)>.18?pad.axes[0]:0,y:Math.abs(pad.axes[1]||0)>.18?pad.axes[1]:0,walkX:Math.abs(pad.axes[0]||0)>.18?pad.axes[0]:0,walkY:Math.abs(pad.axes[1]||0)>.18?pad.axes[1]:0,tvLeft:!!pad.buttons[14]?.pressed,tvRight:!!pad.buttons[15]?.pressed,tvA:!!pad.buttons[0]?.pressed,tvX:!!pad.buttons[2]?.pressed,lobbyInteract:pressed('interact'),summon:false,interact:pressed('interact'),attack:pressed('attack'),jump:pressed('jump'),dodge:pressed('dodge'),block:pressed('block'),trap:pressed('trap'),potion:pressed('potion'),bait:false,aimX:pad.axes[2]||0,aimY:pad.axes[3]||0,inventory:pressed('inventory'),next:!!pad.buttons[15]?.pressed||(pad.axes[0]||0)>.5,prev:!!pad.buttons[14]?.pressed||(pad.axes[0]||0)<-.5,up:!!pad.buttons[12]?.pressed||(pad.axes[1]||0)<-.5,down:!!pad.buttons[13]?.pressed||(pad.axes[1]||0)>.5,panel:!!pad.buttons[4]?.pressed||!!pad.buttons[5]?.pressed,use:!!pad.buttons[0]?.pressed,offhand:!!pad.buttons[3]?.pressed&&!pad.buttons[6]?.pressed,sockets:!!pad.buttons[3]?.pressed&&!!pad.buttons[6]?.pressed,close:!!pad.buttons[1]?.pressed};
       inputs[device].tvDown=!!pad.buttons[13]?.pressed;
       inputs[device].tvUp=!!pad.buttons[12]?.pressed;
       Object.assign(inputs[device],joinedNow||modal?{dodge:false,portal:false,potion:false}:lobbyPadInput(pad));
@@ -2612,6 +2656,7 @@ function inputFrame() {
       boardPinned = !boardPinned;
     const controllerPlayer = game.players.find((p) => p.device === device);
     const lootTogglePressed = directionPressed(15) && !previous[15];
+    if(screen==='play'&&!paused&&!modal&&!joinedNow&&controllerPlayer&&!controllerPlayer.ui&&!controllerPlayer.broomMount&&directionPressed(13)&&!previous[13])toggleMapHud(renderer,game,controllerPlayer.id);
     if (
       screen === "play" &&
       !playableLobby?.isPlayingTelevision(device) &&
@@ -2656,7 +2701,7 @@ function inputFrame() {
       holdPosition: pressed("block"),
       inventory: pressed("inventory"),
       portal: pressed("portal"),
-      bait: pressed("bait"),
+      bait: false,
       next: !inCab&&(directionPressed(15)||dead(pad.axes[0])>.5),
       prev: !inCab&&!(lootTogglePressed&&!controllerPlayer?.ui)&&(directionPressed(14)||dead(pad.axes[0])<-.5),
       up: !inCab&&(directionPressed(12)||dead(pad.axes[1])<-.5),
@@ -2749,6 +2794,7 @@ function inputFrame() {
     down: keys.has("ArrowDown"),
     panel: keys.has("Tab"),
     use: keys.has("Enter"),
+    close: !!game.trainTest?.boardInvitation&&keys.has("Escape"),
     store: keys.has("KeyR"),
     offhand: keys.has("Digit2"), sockets: keys.has("KeyT"),
     salvage: keys.has('KeyV'),
@@ -2923,6 +2969,18 @@ function frame(now) {
         persistSession().catch(()=>{});
         saveAge = 0;
       }
+      // The victory report belongs over the actual lobby. Handle restored won
+      // Classic checkpoints too, even if their old report was already dismissed.
+      if(isClassicVictory(game)&&rooms.role!=='client'&&!profiles.loadError){
+        const completed=game;
+        completed.victoryShown=true;boardPinned=false;
+        newLobby({keepParty:true});
+        placeClassicVictoryParty(playableLobby,game.players);
+        playableLobby.draw();
+        showVictoryResults({...completed,victoryRewards:game.lobbyVictoryRewards});
+        requestAnimationFrame(frame);
+        return;
+      }
       renderer.animator.metrics = metrics;
       if (paintChessBackground) {
         metrics.measure("world", () => {
@@ -2931,6 +2989,7 @@ function frame(now) {
           renderer.trainMotionFrame=prepareTrainRenderFrame(game,previousTrainRenderStep,fixedClock.remainder/fixedClock.step);
           renderer.draw(game, dt);
           syncPlayMapOffset($('play'),renderer);
+          syncMapHudButtons($('play'),renderer);
           placeObservatoryOverlay(game,renderer);
           placeWildboundChessOverlay(game,renderer);
           if(liveEditor.active)metrics.measure('liveEdit',()=>liveEditor.draw(renderer));
@@ -3108,6 +3167,7 @@ if (
   window.wildboundPolishTest={
     get game(){return game;},set game(value){game=value;wireGame();},
     get profiles(){return profiles;},get assets(){return assets;},get renderer(){return renderer;},set renderer(value){renderer=value;},
+    get playableLobby(){return playableLobby;},
     get screen(){return screen;},get paused(){return paused;},
     show,pause,resume,inputFrame,updateHud,persistSession,flushProgress,
     get heroUI(){return heroUI;},rememberSafePositions,recoverToSafety,

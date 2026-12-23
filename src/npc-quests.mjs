@@ -15,6 +15,7 @@ import {alanActor} from './alan-ally.mjs';
 import {openSantaDialogue,santaDialogueView,santaDialogueAction,drawSanta} from './christmas.mjs';
 import {holidayDialogueAction,holidayDialogueView} from './holiday-world.mjs';
 import {trainStudentGiftAction,trainStudentGiftView} from './train-students.mjs';
+import {hockeyCoachDialogueView,hockeyCoachDialogueAction} from './hockey-rink.mjs';
 import {trainConductorDialogueAction,trainConductorDialogueView} from './train-conductor.mjs';
 import {alleyResidentDialogueAction,alleyResidentDialogueView} from './diagon-residents.mjs';
 import {nocturneSpiderAction,nocturneSpiderView,validNocturneSpiderTalk} from './nocturne-spider-merchant.mjs';
@@ -143,6 +144,9 @@ export function openNpcDialogue(g,p){
 const carried=(p,item)=>(p.inventory||[]).reduce((n,s)=>n+(s?.type===item?s.qty||1:0),0);
 function progress(p,a){return a.contract.objective.type==='collect'?Math.min(a.contract.objective.count,carried(p,a.contract.objective.item)):a.progress||0;}
 function choicesForNode(config,node){const def=config.dialogue.nodes[node];return (def?.choices||[]).map(c=>({label:c.label,action:'node:'+c.next}));}
+import {alienCaveDialogueView,alienCaveDialogueAction} from './frozen-alien-cave.mjs';
+import {wardrobeLucyDialogueView,wardrobeLucyDialogueAction} from './wardrobe-lucy.mjs';
+import {wardrobeTumnusDialogueView,wardrobeTumnusDialogueAction} from './wardrobe-wilds-site.mjs';
 export function npcDialogueView(g,p){
   if(p.ui?.whale)return whaleDialogueView(g,p);
   if(p.ui?.voidMoonveil)return voidMoonveilDialogueView(g,p);
@@ -150,13 +154,16 @@ export function npcDialogueView(g,p){
   if(p.ui?.flooInvite)return flooInviteDialogueView(g,p);
   if(expeditionLayersActive(g)&&(expeditionRoom(g,p)!==currentExpeditionRoom(g)||inTwilightReality(g,p)!==inTwilightReality(g)))
     return withExpeditionPlayer(g,p,()=>npcDialogueView(g,p));
+  if(p.ui?.alienCaveVisitor)return alienCaveDialogueView(g,p);
+  if(p.ui?.wardrobeLucy)return wardrobeLucyDialogueView(g,p);
+  if(p.ui?.wardrobeTumnus)return wardrobeTumnusDialogueView(g,p);
   const view=ordinaryDialogueView(g,p);
   return quidditchCupReaction(p,usesTwilightMumble(g,p)?twilightMumbleView(p,view?.npc):view);
 }
 
-import {bartokDialogue} from './shadow-reliquary-art.mjs';
+import {shrineVisitorDialogue,shrineVisitorAction,validShrineVisitorDialogue} from './shadow-reliquary-art.mjs';
 function ordinaryDialogueView(g,p){
-  if(p.ui?.npcId==='bartok')return bartokDialogue(g,p);
+  if(p.ui?.shrineVisitor||['bartok','rasputin'].includes(p.ui?.npcId))return shrineVisitorDialogue(g,p);
   if(p.ui?.nothingIslandNpc)return nothingDialogueView(g,p);
   if(p.ui?.holidayNpc)return holidayDialogueView(g,p);
   if(p.ui?.shadowTracker)return shadowTrackerView(g,p);
@@ -184,6 +191,7 @@ function ordinaryDialogueView(g,p){
   if(p.ui?.arenaBar)return arenaBarView(g,p);
   if(p.ui?.hogwartsDuelMenu)return hogwartsDuelingMenuView(g,p);
   if(p.ui?.hogsmeadeNpc)return hogsmeadeDialogueView(g,p);
+  if(p.ui?.hockeyCoach)return hockeyCoachDialogueView(g,p);
   if(p.ui?.trainTicketStation)return trainTicketDialogueView(g,p);
   if(p.ui?.trainConductor)return trainConductorDialogueView(g,p);
   if(p.ui?.quidditchTalk)return quidditchDialogueView(g,p);
@@ -243,15 +251,12 @@ export function npcDialogueAction(g,p,action){
   if(p.ui?.shop==='npc-dialogue'&&p.ui.flooInvite)return flooInviteDialogueAction(g,p,action);
   if(p.ui?.shop==='npc-dialogue'&&expeditionRoom(g,p)!==currentExpeditionRoom(g))
     return withExpeditionPlayer(g,p,()=>npcDialogueAction(g,p,action));
+  if(p.ui?.alienCaveVisitor)return alienCaveDialogueAction(g,p,action);
+  if(p.ui?.wardrobeLucy)return wardrobeLucyDialogueAction(g,p,action);
+  if(p.ui?.wardrobeTumnus)return wardrobeTumnusDialogueAction(g,p,action);
   if(villagerDialogueAction(g,p,action))return true;
   const u=p.ui;if(u?.shop!=='npc-dialogue')return false;
-  if(u.npcId==='bartok'){
-    if(u.ownerDevice!==p.device)return false;
-    if(action==='close')p.ui=null;
-    else if(['mirror','master'].includes(action)){u.node=action;u.index=0;}
-    else return false;
-    return true;
-  }
+  if(u.shrineVisitor||['bartok','rasputin'].includes(u.npcId))return shrineVisitorAction(g,p,action);
   if(u.nothingIslandNpc)return nothingDialogueAction(g,p,action,give);
   if(u.holidayNpc)return holidayDialogueAction(g,p,action);
   if(u.shadowTracker)return shadowTrackerAction(g,p,action);
@@ -272,6 +277,7 @@ export function npcDialogueAction(g,p,action){
   if(u.tideglassSurveyor)return tideglassDialogueAction(g,p,action);
   if(u.bayouGoblin)return bayouGoblinDialogueAction(g,p,action);
   if(u.bellglassDivination)return bellglassDialogueAction(g,p,action);
+  if(u.hockeyCoach)return hockeyCoachDialogueAction(g,p,action);
   if(u.trainTicketStation)return trainTicketDialogueAction(g,p,action);
   if(u.trainConductor)return trainConductorDialogueAction(g,p,action);
   if(u.hogsmeadeNpc)return hogsmeadeDialogueAction(g,p,action,give);
@@ -380,7 +386,7 @@ export function tickNpcQuests(g,dt){
   }
   g.questNpcs=(g.questNpcs||[]).filter(n=>!n.fled);
   for(const p of g.players){if(p.ui?.shop==='npc-dialogue'&&!p.ui.villagerId){
-    const u=p.ui,valid=u.shadowTracker?validShadowTrackerDialogue:u.borginHeart?validBorginDialogue:u.lupin?lupinDialogueNpc:u.nocturneDarkWizard?validNocturneDarkWizardTalk:u.nocturneSpiderMerchant?validNocturneSpiderTalk:validTalk;
+    const u=p.ui,valid=(u.shrineVisitor||['bartok','rasputin'].includes(u.npcId))?validShrineVisitorDialogue:u.shadowTracker?validShadowTrackerDialogue:u.borginHeart?validBorginDialogue:u.lupin?lupinDialogueNpc:u.nocturneDarkWizard?validNocturneDarkWizardTalk:u.nocturneSpiderMerchant?validNocturneSpiderTalk:validTalk;
     if(!valid(g,p))p.ui=null;
   }
     for(const state of Object.values(p.npcQuests||{})){

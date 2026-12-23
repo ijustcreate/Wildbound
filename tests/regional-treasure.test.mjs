@@ -82,12 +82,12 @@ test('co-op offers stay personal, persist unclaimed, and cannot be consumed by f
 test('garage offers only confirmed salvage for a broom',()=>{
  const {g,p,press}=setup();
  p.inventory=[{type:'firebolt',qty:1},{type:'mounted_broom',qty:1}];openWorkshop(g,p);
- const rows=workshopRows(g,p);
- assert.deepEqual(rows.filter(r=>r.action==='craft').map(r=>r.slot),[0]);
- press('select:'+rows.findIndex(r=>r.action==='craft'));press('use');
- assert.deepEqual(workshopRows(g,p).map(r=>r.action),['salvage','back']);
- press('use');assert.equal(p.inventory[0].type,'firebolt');
- press('use');assert.equal(p.inventory[1].type,'mounted_broom');
+ const select=action=>{const i=workshopRows(g,p).findIndex(r=>r.action===action);assert.ok(i>=0,action);press('select:'+i);press('use');};
+ select('open-salvage');
+ assert.deepEqual(workshopRows(g,p).filter(r=>r.action==='gear').map(r=>r.slot),[0]);
+ select('gear');assert.deepEqual(workshopRows(g,p).map(r=>r.action),['salvage']);
+ select('salvage');assert.equal(p.inventory[0].type,'firebolt');assert.equal(workshopRows(g,p)[0].action,'cancel');
+ select('confirm');assert.equal(p.inventory[1].type,'mounted_broom');
  assert.deepEqual(p.inventory.filter(i=>i&&i.type!=='mounted_broom').map(i=>[i.type,i.qty]),[['relic_dust',4],['magic_essence',2]]);
 });
 test('garage spends only on success, rerolls one bonus, caps upgrades and confirms salvage',()=>{
@@ -98,20 +98,22 @@ test('garage spends only on success, rerolls one bonus, caps upgrades and confir
   const i=workshopRows(g,p).findIndex(r=>r.action===action);assert.ok(i>=0,action);
   press('select:'+i);press('use');
  };
- select('craft');select('temper');assert.deepEqual(p.inventory,[gear]);
+ select('open-improve');select('gear');select('temper');assert.deepEqual(p.inventory,[gear]);
  give(p.inventory,'relic_dust',18);give(p.inventory,'magic_essence',1);
  select('reroll');assert.equal(p.inventory[0].roll.affixes[1],gear.roll.affixes[1]);
  assert.notEqual(p.inventory[0].roll.affixes[0],gear.roll.affixes[0]);
  for(let i=0;i<3;i++)select('temper');
  assert.equal(rollStat(gear.type,p.inventory[0].roll,'damageBonus'),4);
  assert.ok(!workshopRows(g,p).some(r=>r.action==='temper'));
+ press('close');press('close');select('open-salvage');select('gear');
  select('salvage');assert.equal(p.inventory[0].type,gear.type);
- press('use');assert.ok(p.inventory.some(i=>i?.type==='starheart'));
+ select('confirm');assert.ok(p.inventory.some(i=>i?.type==='starheart'));
  assert.ok(!p.inventory.some(i=>i?.type===gear.type));
 });
 
 test('mythical compass requires both objectives and can be restored only once',()=>{
  const {g,t,p,press}=setup();openWorkshop(g,p);
+ press('select:'+workshopRows(g,p).findIndex(r=>r.action==='collection'));press('use');
  const slot=()=>workshopRows(g,p).findIndex(r=>r.action==='compass');
  t.wildExploration={opened:new Set(Object.keys(caches).slice(0,6)),discovered:new Set(),nextCheck:0};
  assert.equal(slot(),-1);awardHomeChest(g,[p]);assert.ok(slot()>=0);
@@ -140,8 +142,7 @@ test('living bow needs trees and stops at twelve arrows',()=>{
 });
 test('awakening replaces the ancient find once and consumes one legendary essence',()=>{
  const {g,p,press}=setup();p.inventory=[{type:'summit_crown',qty:1,roll:{type:'summit_crown',rank:3,affixes:[]}},{type:'legendary_essence',qty:1}];
- openWorkshop(g,p);press('select:2');press('use');
- const index=workshopRows(g,p).findIndex(r=>r.action==='awaken');assert.ok(index>=0);
- press('select:'+index);press('use');assert.equal(p.inventory[0].type,'summit_crown');
- press('use');assert.deepEqual(p.inventory.filter(Boolean),[{type:'gravekeeper_light',qty:1}]);
+ openWorkshop(g,p);const select=action=>{const index=workshopRows(g,p).findIndex(r=>r.action===action);assert.ok(index>=0);press('select:'+index);press('use');};
+ select('open-improve');select('gear');select('awaken');assert.equal(p.inventory[0].type,'summit_crown');
+ select('confirm');assert.deepEqual(p.inventory.filter(Boolean),[{type:'gravekeeper_light',qty:1}]);
 });

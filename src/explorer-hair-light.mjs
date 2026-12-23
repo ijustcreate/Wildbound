@@ -74,6 +74,45 @@ const curls={
  fiddler_curls:[[-10,-9],[-3,-10],[4,-9],[-13,-14],[-6,-15],[1,-14]],
  salt_ringlets:[[-11,-9],[3,-9],[-7,-14],[0,-13]],
 };
+// The approved crop reference uses four coherent planes, not isolated
+// highlight dabs: a small swept ridge, broad body and a shadowed rear
+// volume. Apply that volume only to brushed caps in the profile/back
+// views. Curly, spiky, and mohawk crowns retain their existing motifs;
+// separately rigged locks still own their own shading in the renderer.
+const roundedCaps=new Set(['bob','long','ponytail','sidepart','undercut','pixie',
+ 'waves','braids','locs','topknot','twinbraids','sideponytail','shag',
+ 'orchard_braid','pilot_coil','netmaker_plait','marsh_sweep']);
+const fallingCaps=new Set(['bob','long','waves','locs','shag','netmaker_plait','marsh_sweep']);
+function roundedCapTone(style,d,x,y){
+ const u=x,profile=d===2||d===6;
+ // Darken the far side progressively toward the nape. Pixel-aligned
+ // stepped contour follows the round skull instead of a flat vertical band.
+ const split=Math.round((profile?3.5:4)-.48*(y+9)+.055*(y+9)*(y+9)*(y< -9?1:0));
+ const shadow=u>=split;
+ if(fallingCaps.has(style)&&y>=1){
+  const curl=style==='waves'||style==='marsh_sweep';
+  const pitch=style==='locs'?4:6;
+  const bend=curl?1.35*Math.sin((y+u*.17)*.50):.75*Math.sin(y*.28+u*.16);
+  const t=u+bend+.07*y,lock=Math.round(t/pitch),edge=t-lock*pitch;
+  // Fine grooves belong to the falling ends; don't stripe the cranial cap.
+  if(edge<-pitch*.5+.85)return 1;
+  if(shadow){
+   const secondary=(style==='locs'||Math.abs(lock)%2===1)&&y>=2+Math.abs(lock%3)&&y<17;
+   return secondary&&edge>=-1.15&&edge<(y>11?.4:1.05)?2:1;
+  }
+  if(edge<-.4&&y<8&&u<-2)return 3;
+  return edge<1.7?2:1;
+ }
+ if(shadow)return 1;
+ const ridge=-11+Math.round(Math.abs(u+5)*.30);
+ if(u>=-12&&u<=1&&y>=ridge&&y<=ridge+1)return 3;
+ if(u>=-7&&u<=-1&&y===ridge-1&&(style==='sidepart'||style==='ponytail'||style==='braids'||style==='bob'))return 3;
+ const short=style==='pixie'||style==='shag'||style==='undercut';
+ const lowerRidge=-8+Math.round((u+10)*.3);
+ if(u>=-11&&u<=(short?-8:-6)&&y>=lowerRidge&&y<=lowerRidge+1)return 3;
+ return 2;
+}
+
 export function hairLighting(style,d){
  const width=40,marks=new Uint8Array(width*56);
  const stamp=(pattern,left,top,flip=false,dim=false)=>{
@@ -116,6 +155,8 @@ export function hairLighting(style,d){
  return (x,y,under)=>{
   const mark=marks[(y+24)*width+x+20];
   if(under)return 1;
+  // Preserve high buns, lifted tips and the untouched front-view art.
+  if(roundedCaps.has(style)&&d>=2&&d<=6&&y>=-16)return roundedCapTone(style,d,x,y);
   if(mark)return mark-1;
   if(long&&y>=-5){
    // Stagger the crests down the length instead of repeating a horizontal band.

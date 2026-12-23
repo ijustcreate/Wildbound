@@ -1,0 +1,44 @@
+const {spawnSync}=require('node:child_process'),path=require('node:path'),fs=require('node:fs'),os=require('node:os');
+const root=path.resolve(__dirname,'..');
+if(!process.versions.electron){const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;let r=spawnSync(require('electron'),[__filename,'--mute-audio'],{cwd:root,env,encoding:'utf8',timeout:150000});console.log(r.stdout,r.stderr);process.exit(r.status??1)}
+const {app,BrowserWindow}=require('electron');app.setPath('userData',fs.mkdtempSync(path.join(os.tmpdir(),'wb-maple-pets-')));app.commandLine.appendSwitch('mute-audio');
+const deadline=setTimeout(()=>app.exit(1),140000);
+app.whenReady().then(async()=>{const w=new BrowserWindow({show:false,width:900,height:650,webPreferences:{backgroundThrottling:false}});w.webContents.setAudioMuted(true);try{
+ await w.loadFile(path.join(root,'index.html'),{query:{tools:'1'}});await w.webContents.executeJavaScript('wildboundBoot.ready');
+ const r=await w.webContents.executeJavaScript(`(async()=>{window.requestAnimationFrame=()=>0;window.Worker=undefined;
+ const {Game}=await import('./src/core.mjs'),{Renderer}=await import('./src/render.mjs'),{enterWildLands}=await import('./src/wild-lands.mjs'),{X,Y,onCourt,cottages}=await import('./src/maple-court.mjs'),{petRecord,restoreHunterPet,switchHunterCompanion}=await import('./src/hunter-pets.mjs'),{dismountBroom}=await import('./src/broom-mount.mjs');
+ const {trainInteraction,trainPrompt}=await import('./src/train-test.mjs'),{horseSheltered}=await import('./src/greyhaven-free-riding.mjs'),{PIRATE_PARROT_CAGE,EMPORIUM_OWLS}=await import('./src/owl-emporium.mjs');
+ const g=new Game(()=>.5,{deferWorld:true});let p=g.addPlayer('keyboard','Companion test');g.persist=g.onSound=()=>{};g.spriteLibrary=wildboundPolishTest.assets.library;
+ const entered=enterWildLands(g,{persistent:true,homeStart:true,finalGame:true});if(!entered.ok)throw Error(entered.message);
+ p=g.players[0];const t=g.trainTest;
+ let spot;for(let y=100;y<250&&!spot;y+=2)for(let x=20;x<220&&!spot;x+=2){let wx=X(x),wy=Y(y);if([[-60,-40],[60,-40],[0,0],[60,40],[-60,40]].every(([dx,dy])=>!g.blocked(wx+dx,wy+dy,12,false,false,false,0)))spot={x:wx,y:wy};}
+ if(!spot)throw Error('no outdoor point');
+ Object.assign(p,spot,{room:null,trainRide:null,hp:100,faceX:1,faceY:0});t.preparing=false;
+  const {drawTrainTest}=await import('./src/train-world-art.mjs');
+ const c=document.createElement('canvas');c.style.cssText='position:fixed;width:900px;height:650px;inset:0';document.body.append(c);const renderer=new Renderer(c,wildboundPolishTest.assets);renderer.dynamicShadows=false;
+ const draw=()=>{renderer.trainScene=null;renderer.cameraOverride={x:spot.x,y:spot.y,zoom:1};drawTrainTest(renderer,g,0);return renderer.ctx.getImageData(0,0,c.width,c.height).data};
+ const changed=(remove,restore)=>{const a=draw();remove();const b=draw();restore();let delta=0;for(let i=0;i<a.length;i+=4)if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2])delta++;return delta};
+ const step=(i={})=>g.update(.05,{keyboard:i});const use=type=>{p.inventory[0]={type,qty:1};p.ui={panel:'pack',index:0};g.inventoryAction(p,'use');let msg=p.ui?.notice;p.ui=null;return msg};
+ let obs={maple:onCourt(t),spot,phase:g.phase,room:p.wildLandsRoom};
+ p.hunterPet=null;p.npcQuests={scoobyPet:{active:false}};obs.scoobyNotice=use('scooby_whistle');step();obs.scooby=!!p.scoobyPet;obs.scoobyPos=p.scoobyPet&&[p.scoobyPet.x,p.scoobyPet.y];const dog=p.scoobyPet;obs.dogPixels=changed(()=>{delete p.scoobyPet;p.npcQuests.scoobyPet.active=false},()=>{p.scoobyPet=dog;p.npcQuests.scoobyPet.active=true});use('scooby_whistle');
+ obs.bellNotice=use('christmas_bell');step();obs.reindeer=g.enemies.filter(e=>e.holidayReindeer&&e.allyOwner===p.id).map(e=>[e.x,e.y]);
+ const beforeDeer=g.enemies;obs.reindeerPixels=changed(()=>g.enemies=beforeDeer.filter(e=>!e.holidayReindeer),()=>g.enemies=beforeDeer);g.enemies=g.enemies.filter(e=>!e.holidayReindeer);
+ obs.astralNotice=use('astral_bridle');step();obs.astral=p.broomMount?.kind;let at=p.x;for(let i=0;i<10;i++)step({x:1});obs.astralMoved=p.x-at;dismountBroom(g,p);
+ obs.broomNotice=use('flying_broom');step();obs.broom=!!p.broomMount;dismountBroom(g,p);
+  p.hunterPet=restoreHunterPet({kind:'wolf',name:'Test wolf'});step();obs.wolf=p.hunterPet&&[p.hunterPet.x,p.hunterPet.y];
+ const owlType=Object.keys(EMPORIUM_OWLS)[0];obs.owlNotice=use(owlType);step();obs.owl=p.hunterPet?.kind==='great_owl'&&Number.isFinite(p.hunterPet.x);
+ obs.roster=(p.npcQuests.owl_emporium?.companions||[]).map(a=>a.kind);const wolfIndex=obs.roster.indexOf('wolf');obs.switchWolf=switchHunterCompanion(g,p,wolfIndex);step();obs.wolfRecalled=p.hunterPet?.kind==='wolf'&&Number.isFinite(p.hunterPet.x);
+ obs.parrotNotice=use(PIRATE_PARROT_CAGE);step();obs.parrot=p.hunterPet?.owlVariant==='parrot'&&Number.isFinite(p.hunterPet.x);const parrot=p.hunterPet;obs.parrotPixels=changed(()=>p.hunterPet=null,()=>p.hunterPet=parrot);
+ Object.assign(p,spot,{room:null,trainRide:null,jumpHeight:0,jumpVelocity:0,groundHeight:0,swimming:false,wingHover:false,broomMount:null,stableHorseId:null,ui:null});
+ const horseId='owned-maple-pinto',owner=String(p.characterId??p.profileId??p.id),h={id:horseId,owner,coat:'pinto',x:p.x+16,y:p.y,faceX:1,faceY:0};
+ t.greyhavenHorses={[horseId]:h};p.npcQuests.greyhavenStables={bestRace:10};obs.parkedHorsePixels=changed(()=>delete t.greyhavenHorses[horseId],()=>t.greyhavenHorses[horseId]=h);
+ obs.stablePrompt=trainPrompt(g,p);obs.stableMounted=trainInteraction(g,p)&&p.stableHorseId===horseId;
+ let before=p.x;for(let i=0;i<8;i++)step({x:1});obs.stableMoved=p.x-before;obs.riderPixels=changed(()=>{delete p.stableHorseId;delete t.greyhavenHorses[horseId]},()=>{p.stableHorseId=horseId;t.greyhavenHorses[horseId]=h});delete p.stableHorseId;
+ h.owner='different-owner';p.ui=null;trainInteraction(g,p);obs.otherHorseRejected=!p.stableHorseId;
+ const b=cottages[0],inside={x:(b.left+b.right)/2,y:(b.top+b.front)/2};Object.assign(p,inside,{jumpHeight:0,jumpVelocity:0,broomMount:null});obs.sheltered=horseSheltered(g,p.x,p.y);
+ obs.indoorAstralNotice=use('astral_bridle');obs.indoorAstralRejected=!p.broomMount;
+ p.room='test-interior';obs.indoorBroomNotice=use('flying_broom');obs.indoorBroomRejected=!p.broomMount;
+ Object.assign(p,spot,{room:null,jumpHeight:0,jumpVelocity:0,ui:null});
+ draw();
+ return obs;
+ })()`);console.log(JSON.stringify(r));clearTimeout(deadline);app.exit(r.maple&&r.scooby&&r.reindeer.length===1&&r.astral==='astral-steed'&&r.astralMoved>0&&r.broom&&r.wolf&&r.owl&&r.switchWolf&&r.wolfRecalled&&r.parrot&&r.stablePrompt.includes('Mount Stable Pinto')&&r.stableMounted&&r.stableMoved>0&&r.otherHorseRejected&&r.sheltered&&r.indoorAstralRejected&&r.indoorBroomRejected&&r.dogPixels>40&&r.reindeerPixels>40&&r.parrotPixels>40&&r.parkedHorsePixels>40&&r.riderPixels>40?0:1)}catch(e){console.error(e.stack);app.exit(1)}});

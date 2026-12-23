@@ -19,6 +19,7 @@ function dispatch(field){
  worker.postMessage({id,width:field.width,cells:field.cells,goal:field.goal,goals:field.goals});
 }
 const width=45,step=32,center=22,goal=center*width+center;
+const inside=(house,x,y)=>house.floors.some(b=>x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h);
 export function prepareSiege(g){
  const a=g.enemies.find(e=>e.houseSiege&&e.hp>0);
  if(!a)return;
@@ -28,14 +29,14 @@ export function prepareSiege(g){
  const revision=house.doors.map(d=>+!!d.open).join('')+':'+(house.destructionRevision||0);
  let f=fields.get(g);
  if(!f||f.group!==a.group||f.revision!==revision||f.house!==house){
-  f={group:a.group,revision,house,home,width,goal,cursor:0,cells:new Uint8Array(width*width)};
+  f={group:a.group,revision,house,home,width,goal,raid:!!a.houseRaid,cursor:0,cells:new Uint8Array(width*width)};
   fields.set(g,f);
  }
  // Spread native terrain queries across frames. Actual movement always checks
  // current collision, even while a new door or furniture layout is sampled.
  for(let n=0;n<24&&f.cursor<f.cells.length;n++){
   const i=f.cursor++,x=home.x+(i%width-center)*step,y=home.y+(Math.floor(i/width)-center)*step;
-  f.cells[i]=+!g.blocked(x,y,9,false,false,true,0);
+  f.cells[i]=+(!f.raid||!inside(house,x,y)) * +!g.blocked(x,y,9,false,false,true,0);
   if(f.cursor===f.cells.length){
    // An indoor target behind a closed wall is unreachable. Direct the
    // exterior crowd to the nearest porch, retaining real door collisions.
@@ -70,7 +71,18 @@ export function siegeWaypoint(g,e,target){
  const x=Math.round((e.x-f.home.x)/step)+center,y=Math.round((e.y-f.home.y)/step)+center;
  if(x<0||x>=width||y<0||y>=width)return;
  if(f.house.floors.some(b=>e.x>b.x&&e.x<b.x+b.w&&e.y>b.y&&e.y<b.y+b.h))return;
- const i=y*width+x,j=f.next[i];if(j<0)return;
+ const i=y*width+x,j=f.next[i];if(j<0){
+  if(f.raid){
+   let best=null,score=Infinity;
+   for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+    const u=x+dx,v=y+dy;if(u<0||u>=width||v<0||v>=width||f.next[v*width+u]<0)continue;
+    const p={x:f.home.x+(u-center)*step,y:f.home.y+(v-center)*step},d=Math.hypot(p.x-e.x,p.y-e.y);
+    if(d<score){best=p;score=d;}
+   }
+   if(best)return best;
+  }
+  return;
+ }
  const exit=f.exits.get(i);
  if(exit){
   const across=Math.abs((e.x-exit.x)*exit.dy+(e.y-exit.y)*exit.dx);

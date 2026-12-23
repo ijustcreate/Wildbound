@@ -1,6 +1,7 @@
+import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 import {clearShot} from './navigation.mjs';
 import {nearbyEnemyTrap,triggerEnemyTrap} from './enemy-traps.mjs';
-import {WILD_SLIME_HOLLOW} from './wild-slime-hollow-site.mjs';
+import {WILD_SLIME_HOLLOW,wildSlimeSite,wildSlimeScene} from './wild-slime-hollow-site.mjs';
 
 export const WILD_SLIME_ARENA_RADIUS = WILD_SLIME_HOLLOW.radius;
 export const WILD_SLIME_BOSS_SCALE = 2.55;
@@ -10,14 +11,15 @@ const SLAM_REACH = 215;
 const RECOVERY_TIME = 1.15;
 const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
 
-export const wildSlimeInArena = (point,arena=WILD_SLIME_HOLLOW) => distance(point,arena)<=WILD_SLIME_ARENA_RADIUS;
+export const wildSlimeInArena = (point,arena=WILD_SLIME_HOLLOW) => distance(point,arena)<=arena.radius;
 
 export const isWildSlimeChallenger = p => p.hp>0&&!p.room&&!p.spectator&&!p.disconnected&&!p.lobbyDisconnected&&
   !p.unavailable&&!p.trainRide&&!p.trainDeck&&!p.pirateRide&&!p.vehicleId&&!p.broomMount&&!p.wingHover;
 
-export function wildSlimeTargets(g,targets){
-  if(!g.trainTest?.design.wildLands||g.trainTest.design.activeRoom)return [];
-  return targets.filter(p=>g.players.includes(p)&&isWildSlimeChallenger(p)&&wildSlimeInArena(p));
+export function wildSlimeTargets(g,targets,actor){
+  const site=wildSlimeSite(actor);
+  if(!wildSlimeScene(g,site))return [];
+  return targets.filter(p=>g.players.includes(p)&&isWildSlimeChallenger(p)&&wildSlimeInArena(p,site));
 }
 
 function movePhase(boss,phase,duration,fields={}){
@@ -41,7 +43,7 @@ function leap(g,boss,move,progress,height){
 
 export function tickWildSlimeBoss(g,boss,dt,targets){
   if(boss.hp<=0){boss.jumpHeight=0;return;}
-  if(!g.trainTest?.design.wildLands||g.trainTest.design.activeRoom)return;
+  if(!wildSlimeScene(g,wildSlimeSite(boss)))return;
   boss.flash=Math.max(0,(boss.flash||0)-dt);
   const move=boss.wildSlimeMove??movePhase(boss,'entry',WILD_SLIME_ENTRY_TIME);
 
@@ -104,6 +106,7 @@ export function tickWildSlimeBoss(g,boss,dt,targets){
       boss.jumpHeight=0;
       const landed=distance(boss,move.target)<=12;
       const impact=landed?move.target:{x:boss.x,y:boss.y};
+      if(landed&&damageDebug.enemy)traceCircle(g,'enemy',impact.x,impact.y,move.radius,'Giant slime slam',boss);
       if(landed)for(const p of targets){
         if((p.jumpHeight||0)+(p.groundHeight||0)<16&&distance(impact,p)<=move.radius)g.hurt(p,boss.damage,boss);
       }

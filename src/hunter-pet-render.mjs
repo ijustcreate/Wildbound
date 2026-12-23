@@ -1,3 +1,4 @@
+import {observeBabblefishCritter} from './babblefish-emotes.mjs';
 import {rigSubject} from './rig-subjects.mjs';
 import {companionVisualActor} from './companion-locomotion.mjs';
 import {drawSnowyOwl,OWL_RENDER_SCALE} from './snowy-owl-art.mjs';
@@ -16,6 +17,7 @@ export function drawHunterPet(c,pet,owner,time,size=43,{portrait=false,reflectio
  c.save();
  if(!portrait&&!reflection&&!swimming){c.strokeStyle=owner.color||'#79c79c';c.lineWidth=1.5;c.beginPath();c.ellipse(pet.x,pet.y+2,markerSize*.34,markerSize*.14,0,0,Math.PI*2);c.stroke();}
  const height=pet.owlVariant?(pet.owlHeight||0):(pet.roostHeight||0)+(pet.jumpHeight||0)+(pet.groundHeight||0);
+ if(!portrait&&!reflection&&!pet.owlVariant)observeBabblefishCritter(c,pet,{offset:size*.6+height});
  if(pet.owlVariant)drawSnowyOwl(c,pet,time,size,{reflection:reflection||dynamicShadow});
  else if(scooby){
   c.translate(pet.x,pet.y-height);

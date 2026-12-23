@@ -12,7 +12,7 @@ import {activeScoobyPet,ensureScoobyPet,SCOOBY_SNACK} from '../src/scooby-pet.mj
 import {MYSTERY_MACHINE_KEY} from '../src/mystery-machine-items.mjs';
 import {trainInteraction,trainPrompt} from '../src/train-test.mjs';
 import {npcDialogueView} from '../src/npc-quests.mjs';
-import {BACKPACK_SLOTS,count} from '../src/items.mjs';
+import {BACKPACK_SLOTS,count,give} from '../src/items.mjs';
 import {restoreSession,saveSession} from '../src/session.mjs';
 
 function setup(){
@@ -45,7 +45,7 @@ test('Scooby opens the paw chamber and the three case rewards unlock in order ac
  const {platform,doors}=SCOOBY_PAW_LAYOUT;
  useAt(game,player,doors[0].approach.world);
  assert.deepEqual(scoobyPawVisualState(game).open,[false,false,false]);
- (player.npcQuests??={}).scoobyPet={active:true};
+ (player.npcQuests??={}).scoobyPet={active:true};assert.ok(give(player.inventory,'scooby_whistle'));
  const dog=ensureScoobyPet(game,player);
  assert.ok(dog);
  useAt(game,player,platform.world);
@@ -179,7 +179,7 @@ test('Scooby opens the paw chamber and the three case rewards unlock in order ac
 test('nine witness scenes earn case-specific assists without repeating prizes',()=>{
  let {game,player}=setup();
  const solved={};
- (player.npcQuests??={}).scoobyPet={active:true};
+ (player.npcQuests??={}).scoobyPet={active:true};assert.ok(give(player.inventory,'scooby_whistle'));
  ensureScoobyPet(game,player);
  player.npcQuests.scoobyTunnel={attuned:true,cases:solved};
  const answers={plate:0,grease:1,thread:0,manifest:1,hose:0,brass:1,wire:0,lens:1,mask:0};
@@ -252,7 +252,7 @@ function rescue(game,player){
 
 test('museum staff, real companion search, closet rescue and roof checkpoints survive reload',()=>{
  let {game,player}=setup();
- player.npcQuests={...player.npcQuests,scoobyPet:{active:true},scoobyTunnel:{attuned:true,cases:{}}};
+ player.npcQuests={...player.npcQuests,scoobyPet:{active:true},scoobyTunnel:{attuned:true,cases:{}}};assert.ok(give(player.inventory,'scooby_whistle'));
  ensureScoobyPet(game,player);
  const museum=Object.values(SCOOBY_CASES)[0];
  useAt(game,player,SCOOBY_PAW_LAYOUT.doors[0].approach.world);
@@ -283,7 +283,7 @@ test('museum staff, real companion search, closet rescue and roof checkpoints su
  visit('up');visit('closet');assert.ok(!scoobyCaseStage(game).rescue.closet);
  visit('down');visit('outside');reload();
  const inventory=player.inventory;
- player.inventory=Array.from({length:BACKPACK_SLOTS},()=>({type:'sword',qty:1}));
+ player.inventory=Array.from({length:BACKPACK_SLOTS},(_,slot)=>({type:slot===0?'scooby_whistle':'sword',qty:1}));
  visit('gardener');choose(game,player,'courage-pack');
  assert.match(player.ui.notice,/full/);choose(game,player,'close');
  player.inventory=inventory;

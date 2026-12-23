@@ -6,6 +6,14 @@ export const WILD_SLIME_HOLLOW=Object.freeze({
  approach:Object.freeze({x:12592,y:5056}),
 });
 
+export const CAVERN_SLIME_BASIN=Object.freeze({
+ id:'echo-slime-basin', name:'Echo Slime Basin', bossName:'Gloamheart',
+ x:8000,y:4800,radius:215,room:'caverns',stateKey:'cavernSlimeBasin'
+});
+export const wildSlimeSite=actor=>actor?.group===CAVERN_SLIME_BASIN.id?CAVERN_SLIME_BASIN:WILD_SLIME_HOLLOW;
+export const wildSlimeScene=(g,site)=>!!g.trainTest?.design?.wildLands&&!g.trainTest.wildLandsOverview&&
+ (g.trainTest.design.activeRoom||null)===(site.room||null)&&(!site.room||!g.trainTest.activeTwilightReality);
+
 const {id,x,y,radius,entrance,checkpoint,checkpointApproach,approach}=WILD_SLIME_HOLLOW;
 export const MOSSBELL_TRAIL=Object.freeze([
  approach,{x:12614,y:5008},{x:12630,y:4972},{x:12636,y:4940},checkpointApproach,

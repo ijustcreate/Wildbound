@@ -15,10 +15,11 @@ export function paintActorContact(ctx,contact,color,opacity=1){
  ctx.translate(x,y);
  ctx.scale(rx,ry);
  if(color){
-  ctx.scale(1.65,1.65);
+  const elemental=color===groundLights.fire_elemental||color===groundLights.water_elemental;
+  ctx.scale(elemental?2.5:1.65,elemental?2.15:1.65);
   const halo=ctx.createRadialGradient(0,0,0,0,0,1);
-  halo.addColorStop(0,color+'a8');
-  halo.addColorStop(.48,color+'66');
+  halo.addColorStop(0,color+(elemental?'d0':'a8'));
+  halo.addColorStop(.48,color+(elemental?'88':'66'));
   halo.addColorStop(1,color+'00');
   ctx.globalCompositeOperation='screen';
   ctx.fillStyle=halo;

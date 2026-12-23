@@ -1,4 +1,4 @@
-import {actionInputLabel} from './action-prompts.mjs';
+import {controllerButtonNames,controllerMenuButtons} from './controls.mjs';
 import {drawBoard} from './board.mjs';
 import {drawBoardEmblem} from './board-emblem.mjs';
 
@@ -45,18 +45,44 @@ function clearing(c,fill){
  }
 }
 
+// Keep the illustration and typography at their authored logical size but
+// reserve meaningful world space around the centered dialog.
+export function boardInvitationLayout(viewport,partyCount){
+ const {w,h}=viewport,compact=w/h<1.12,width=compact?308:494,height=242+partyCount*38;
+ const scale=Math.max(.1,Math.min(.95,(w-16)/width,(h-16)/height,w*(compact?.90:.72)/width,h*.73/height));
+ return {compact,width,height,scale,left:Math.round((w-width*scale)/2),top:Math.round((h-height*scale)/2)};
+}
+export function boardInvitationLabels(p){
+ if(p.device==='keyboard')return {accept:'E',cancel:'J'};
+ const names=controllerButtonNames(p.controllerFamily||'generic'),menu=controllerMenuButtons();
+ return {accept:names[menu.confirm],cancel:names[menu.back]};
+}
+export function boardInvitationPointer(renderer,g,clientX,clientY){
+ const s=g.trainTest?.boardInvitation;if(!s||!renderer?.viewport||!renderer.canvas)return false;
+ const rect=renderer.canvas.getBoundingClientRect(),v=renderer.viewport,L=boardInvitationLayout(v,s.players.length);
+ const x=((clientX-rect.left)*v.w/rect.width-L.left)/L.scale,y=((clientY-rect.top)*v.h/rect.height-L.top)/L.scale;
+ // Mouse/touch may control the local keyboard explorer, or the only
+ // participant in a solo session. Never consent on behalf of a second pad.
+ const players=s.players.map(id=>g.players.find(p=>p.id===id)).filter(Boolean);
+ const p=players.find(p=>p.device==='keyboard')||(players.length===1?players[0]:null);
+ if(!p)return false;
+ const row=234+players.indexOf(p)*38;
+ if(y<row+4||y>row+30)return false;
+ const command=x>=L.width-104&&x<=L.width-20?'cancel':x>=L.width-194&&x<=L.width-110?'accept':null;
+ if(!command||command==='accept'&&s.ready.has(p.id))return false;
+ s.pointer={id:p.id,command};return true;
+}
 export function drawBoardInvitation(renderer,g){
  const c=renderer.ctx,{w,h}=renderer.viewport,s=g.trainTest.boardInvitation;
  const party=s.players.map(id=>g.players.find(p=>p.id===id)).filter(Boolean);
- const compact=w/h<1.12,width=compact?308:494,height=242+party.length*38;
- const scale=Math.min(1.2,(w-16)/width,(h-16)/height);
+ const {compact,width,height,scale,left,top}=boardInvitationLayout({w,h},party.length);
  c.save();c.imageSmoothingEnabled=false;
  const fill=(color,x,y,a,b)=>{c.fillStyle=color;c.fillRect(x,y,a,b);};
  const text=(line,x,y,font,color=cream,limit=width,align='left')=>{
   c.font=font;c.textAlign=align;c.textBaseline='alphabetic';c.fillStyle=color;c.fillText(line,x,y,limit);
  };
- fill('#050d17cf',0,0,w,h);
- c.translate(Math.round((w-width*scale)/2),Math.round((h-height*scale)/2));c.scale(scale,scale);
+ fill('#050d1799',0,0,w,h);
+ c.translate(left,top);c.scale(scale,scale);
  fill('#050c10',-2,1,width+4,height+3);
  fill('#815336',0,0,width,height);fill(gold,0,0,width,height-3);
  fill('#122729',2,2,width-4,height-7);
@@ -84,15 +110,15 @@ export function drawBoardInvitation(renderer,g){
   fill(p.color||gold,14,y,3,34);
   text(p.name,25,y+22,'bold 14px system-ui',cream,width-228);
   const button=(action,label,left,primary)=>{
-   const key=actionInputLabel(g,p,action);
+   const key=boardInvitationLabels(p)[action];
    fill(primary?gold:'#304348',left,y+4,84,26);
-   fill(primary?'#55371e':ink,left+4,y+8,24,18);
-   text(key,left+16,y+21,small,cream,21,'center');
-   text(label,left+55,y+21,'bold 12px system-ui',primary?ink:cream,47,'center');
+   fill(primary?'#55371e':ink,left+4,y+8,30,18);
+   text(key,left+19,y+21,small,cream,27,'center');
+   text(label,left+58,y+21,'bold 12px system-ui',primary?ink:cream,45,'center');
   };
   if(ready)text('✓ Ready',width-188,y+22,'bold 13px system-ui','#96ecc2');
-  else button('interact','Play',width-194,true);
-  button('jump','Cancel',width-104,false);
+  else button('accept','Play',width-194,true);
+  button('cancel','Cancel',width-104,false);
  });
  c.restore();
 }

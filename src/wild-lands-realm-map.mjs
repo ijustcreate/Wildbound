@@ -1,3 +1,5 @@
+import {hollowdeepContourDistance} from './hollowdeep-contour.mjs';
+import {HOLLOWDEEP_CHAMBERS} from './hollowdeep-gallery.mjs';
 import {COTTAGE,cottageBounds,cottageBlocked,threshold} from './keeper-cottage.mjs';
 import {VAULTS,stairs,vaultBlocked,vaultOrigin,vaultFloor} from './cemetery-vaults.mjs';
 import {DEN,DEN_BOUNDS,denTile} from './spider-den.mjs';
@@ -62,7 +64,8 @@ function realmBitmap(t,room,palette,twilight,geometry){
  const key=twilight?`twilight:${room}`:room;
  const byRoom=maps.get(t),cached=byRoom.get(key),regions=roomRegions(t,room);
  if(cached&&(regions===COTTAGE||regions===VAULTS||!regions||[...regions].every(([key,region])=>region===cached.regions.get(key))))return cached;
- const bitmap=document.createElement('canvas');bitmap.width=bitmapWidth;bitmap.height=bitmapHeight;
+ const detail=room==='caverns'?3:1;
+ const bitmap=document.createElement('canvas');bitmap.width=bitmapWidth*detail;bitmap.height=bitmapHeight*detail;
  const pen=bitmap.getContext('2d'),tiles=[];
  for(let y=0;y<bitmapHeight;y++){
   const row=[];
@@ -79,7 +82,17 @@ function realmBitmap(t,room,palette,twilight,geometry){
    else if(tile==='shallow')ink=palette.shallow;
    else ink=north?palette.floor:palette.edge;
   }else if(tile&&adjacent)ink=palette.rock;
-  pen.fillStyle=ink;pen.fillRect(x,y,1,1);
+  if(room==='caverns'){
+   const open=(tx,ty)=>roomFloor(roomTile(regions,tx,ty));
+   for(let j=0;j<detail;j++)for(let i=0;i<detail;i++){
+    const wx=(tileX+x+(i+.5)/detail)*tileSize,wy=(tileY+y+(j+.5)/detail)*tileSize;
+    const distance=hollowdeepContourDistance(wx,wy,open);
+    let color=palette.void;
+    if(distance<0){color=tile==='water'?palette.water:tile==='shallow'?palette.shallow:distance> -6?palette.edge:palette.floor;}
+    else if(distance<10)color=palette.rock;
+    pen.fillStyle=color;pen.fillRect(x*detail+i,y*detail+j,1,1);
+   }
+  }else{pen.fillStyle=ink;pen.fillRect(x,y,1,1);}
  }
  const result={bitmap,regions};byRoom.set(key,result);return result;
 }
@@ -91,18 +104,24 @@ export function drawWildLandsRealmMap(renderer,g,w,h){
  const {left,top,width,height,tileX,tileY,bitmapWidth,bitmapHeight}=geometry;
  const palette=twilight?twilightPalette:normal;
  const showClock=g.phase==='play',finalClock=showClock&&t.finalGame;
- const mw=Math.min(renderer.splitChild?74:116,Math.round(w*.26),room===DEN?h*.42*width/height:Infinity),mh=mw*height/width;
+ const mw=renderer.webPopupMap?Math.min(w*.8,(h-62)*width/height):Math.min(renderer.splitChild?74:116,Math.round(w*.26),room===DEN?h*.42*width/height:Infinity),mh=mw*height/width;
  const {x,y}=placePlayMap(renderer,w,h,mw,mh,{above:17,below:finalClock?FINAL_CLOCK_SPACE+MAP_LABEL_SPACE:23});
  const ctx=renderer.ctx,{bitmap,regions}=realmBitmap(t,room,palette,twilight,geometry);
  const scale=mw/width,mapX=wx=>x+(wx-left)*scale,mapY=wy=>y+(wy-top)*scale;
  registerPlayMap(renderer,{x,y,w:mw,h:mh},{left,top,width,height},
-  {room,contains:(wx,wy)=>!!roomFloor(roomTile(regions,Math.floor(wx/tileSize),Math.floor(wy/tileSize)))});
+  {room,contains:(wx,wy)=>room==='caverns'?hollowdeepContourDistance(wx,wy,(a,b)=>roomFloor(roomTile(regions,a,b)))<0:!!roomFloor(roomTile(regions,Math.floor(wx/tileSize),Math.floor(wy/tileSize)))});
  ctx.save();ctx.fillStyle=palette.back;ctx.fillRect(x-3,y-16,mw+6,mh+19);
  ctx.fillStyle=palette.lip;ctx.fillRect(x-2,y-16,mw+4,1);
  ctx.font='600 9px system-ui';ctx.textAlign='center';ctx.fillStyle=twilight?palette.title:'#e4dac6';
  ctx.fillText(normal.title,x+mw/2,y-5,mw);
  ctx.beginPath();ctx.rect(x,y,mw,mh);ctx.clip();ctx.imageSmoothingEnabled=false;
  ctx.drawImage(bitmap,mapX(tileX*tileSize),mapY(tileY*tileSize),bitmapWidth*tileSize*scale,bitmapHeight*tileSize*scale);
+ // Larger player-open map can name the newly hand-carved destinations; the
+ // standard compact corner map stays uncluttered and shows geometry only.
+ if(room==='caverns'&&renderer.webPopupMap){
+  ctx.font='500 9px system-ui';ctx.textAlign='center';ctx.fillStyle='#c5ccc4';
+  for(const chamber of HOLLOWDEEP_CHAMBERS){const tx=mapX(chamber.x),ty=mapY(chamber.y);ctx.fillText(chamber.name,tx,ty,Math.max(30,chamber.rx*scale*1.8));}
+ }
  const party=g.players.filter(p=>!p.room).map(p=>({p,x:mapX(p.x),y:mapY(p.y)}));
  for(const exit of room===COTTAGE?[threshold]:room===VAULTS?stairs:[WILD_LANDS_EXIT]){
  const exitX=mapX(exit.x),exitY=mapY(exit.y);

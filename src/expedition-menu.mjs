@@ -1,16 +1,19 @@
+import {classicRequirement,canStartClassic,classicAreaStatus,partyClassicAreas,characterWildsUnlocked} from './classic-discovery.mjs';
+
 const MODE_LABELS = [
   ['final', 'Wildbound', 'Begin together at the Homestead', 'Start together at the Homestead and let the board open the Wilds.'],
   ['classic', 'Classic', 'A single destination', 'Start at the board in one destination.'],
   ['wilds', 'The Wilds', 'Explore on foot or by rail', 'Start a fresh expedition in the Homestead and explore on foot or by train.'],
 ];
 
-export const wildsRequirement = 'Each explorer must complete a Wildbound game first.';
+export const wildsRequirement = 'Each explorer must complete Wildbound or travel through its board portal first.';
 export function wildsUnlocked(game) {
-  return game.players.length > 0 && game.players.every(p => p.profileId && p.wildboundWon === true);
+  return game.players.length > 0 && game.players.every(p => p.profileId && characterWildsUnlocked(p));
 }
 
 export function lobbyWildsChoice(game) {
   if (game.wildsChoice === 'wilds' && !wildsUnlocked(game)) return 'final';
+  if (game.wildsChoice === null && !game.houseWorldsEnabled && !canStartClassic(game.players,game.environment)) return 'final';
   // Null is a saved Classic or Wildbound choice. Only an unset choice defaults.
   return game.wildsChoice === undefined ? 'final' : game.wildsChoice;
 }
@@ -74,6 +77,7 @@ export function buildExpeditionMenu({panel, member, player, game, select, mode, 
   };
   const locked = !wildsUnlocked(game);
   panel.wildsLocked = locked;
+  panel.classicKey=partyClassicAreas(game.players).join(',');
   if (locked && draft.adventureMode === 'wilds') draft.adventureMode = 'final';
   panel.replaceChildren();
   panel.classList.add('expedition-menu');
@@ -139,7 +143,7 @@ export function buildExpeditionMenu({panel, member, player, game, select, mode, 
     }
     if (kind === 'wilds' && locked) {
       control.disabled = true;
-      description = 'Complete Wildbound first';
+      description = 'Play Wildbound first';
       control.title = wildsRequirement;
       control.setAttribute('aria-label', label + '. Locked. ' + wildsRequirement);
     }
@@ -159,7 +163,7 @@ export function buildExpeditionMenu({panel, member, player, game, select, mode, 
   list.setAttribute('aria-label', 'Choose starting map');
   const preview = node('p', 'expedition-map-preview', '', starting);
   const optionName = option => option.value === 'random' ? 'Random' : option.text;
-  const describe = option => details?.[option.value] || (option.value === 'random' ? 'Choose a surprise destination.' : `Explore ${optionName(option)}.`);
+  const describe = option => classicAreaStatus(game.players,player,option.value) || details?.[option.value] || `Explore ${optionName(option)}.`;
   const selectedOption = () => options.find(option => option.value === draft.map);
   const showPreview = option => {
     previewName.textContent = option ? optionName(option) : '';
@@ -174,6 +178,9 @@ export function buildExpeditionMenu({panel, member, player, game, select, mode, 
       update();
     }, list);
     control.dataset.map = option.value;
+    control.disabled=!canStartClassic(game.players,option.value);
+    if(control.disabled){control.title=classicRequirement;control.setAttribute('aria-label',label+'. Locked. '+classicRequirement);}
+    else if(classicAreaStatus(game.players,player,option.value))control.title=classicAreaStatus(game.players,player,option.value);
     control.dataset.mapName = label;
     control.dataset.mapDetail = describe(option);
     const art = node('canvas', 'expedition-icon', '', control);
@@ -204,7 +211,7 @@ export function buildExpeditionMenu({panel, member, player, game, select, mode, 
     } catch (error) {
       status.textContent = error.message;
     } finally {
-      if (panel.isConnected) done.disabled = false;
+      if (panel.isConnected) done.disabled = draft.adventureMode==='classic'&&!canStartClassic(game.players,draft.map);
     }
   }, footer);
   done.textContent = '✓ OK';
@@ -214,6 +221,11 @@ export function buildExpeditionMenu({panel, member, player, game, select, mode, 
   function update() {
     const chosen = currentMode();
     const classic = draft.adventureMode === 'classic';
+    if(classic&&!canStartClassic(game.players,draft.map)){
+      draft.map=options.find(option=>canStartClassic(game.players,option.value))?.value||'';
+    }
+    done.disabled=classic&&!canStartClassic(game.players,draft.map);
+    status.textContent=done.disabled?classicRequirement:'';
     panel.classList.toggle('is-classic', classic);
     modeOptions.forEach(control => control.setAttribute('aria-pressed', String(control === chosen)));
     toggle.hidden = starting.hidden = !classic;
@@ -227,7 +239,7 @@ export function buildExpeditionMenu({panel, member, player, game, select, mode, 
   }
   panel.expeditionButtons = focusable;
   panel.expeditionNavigate = ({x = 0, y = 0, accept = false, back = false}) => {
-    if (back) { done.click(); return; }
+    if (back) { if(done.disabled)close();else done.click(); return; }
     const visible = focusable(), all = controls();
     let current = visible.includes(all[member.focus]) ? all[member.focus] : currentMode();
     if (x || y) {

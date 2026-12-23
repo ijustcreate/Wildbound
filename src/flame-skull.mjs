@@ -1,3 +1,4 @@
+import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 import {inscription} from './cemetery-vaults.mjs';
 import {wildCemeteryGraves} from './wild-cemetery-site.mjs';
 import {clearShot} from './navigation.mjs';
@@ -62,6 +63,7 @@ export function tickFlameSkull(g,e,targets,dt){
   e.state='windup';
   if(s.timer<=0){
    for(const point of s.points){
+    if(damageDebug.enemy)traceCircle(g,'enemy',point.x,point.y,point.r,'Flame skull blast',e);
     g.effects?.push({x:point.x,y:point.y,radius:point.r,color:'#77f54b',life:.45});
     for(const p of targets)if(p.hp>0&&!p.room&&Math.hypot(p.x-point.x,p.y-point.y)<point.r&&clearShot(g,point,p)&&!g.shieldBlocks?.(p,e))
       g.hurt(p,e.damage+(phase-1)*3,e,{shieldChecked:true});

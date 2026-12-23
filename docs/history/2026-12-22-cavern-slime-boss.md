@@ -1,0 +1,5 @@
+# Hollowdeep Caverns — Echo Slime Basin boss
+
+Gloamheart spawns in the central dry Echo Slime Basin at (8000,4800) when an on-foot challenger enters the inner arena in the ordinary caverns room. It shares the forest giant slime's 2.55× rig, invulnerable arrival, telegraphed leaps, slam collision, recovery, and four minions, with purple existing slime palette. The 215-unit encounter radius is within the authored dry clearing; each spawn position is checked against water and solid collision first. The encounter retreats after two seconds without eligible players in its arena and uses an independent persistent state. Once the boss and its adds are defeated, 18 cave crystals drop once. Forest Mireheart, its separate checkpoint and Amber reliquary remain unchanged.
+
+Verified on the merged cavern geometry: 5/5 gameplay regressions (2 cavern and 3 forest), 15/15 native Electron game/renderer checks including actual entry, dry spawn, immunity, telegraph, real landing damage, reward, persisted defeat and unchanged forest state. No renderer errors. Native audit: scripts/verify-cavern-slime-boss.cjs. No device frame-rate claim.

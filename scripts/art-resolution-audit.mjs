@@ -11,6 +11,10 @@ process.chdir(fileURLToPath(new URL('..',import.meta.url)));
 const out=process.env.WILDBOUND_ART_AUDIT_DIR||'art-audit';
 fs.mkdirSync(out,{recursive:true});
 const rows=[];
+add('Native','Character','Field mouse / hearth tutor','wizard-mouse','Native 36-joint articulated rodent','Nine model-reference motion clips with a tutorial talk loop, separately resolved round ears, muzzle, tapered segmented tail, and tiny wizard hat.','src/wizard-mouse-motion.mjs');
+add('Native','Character','SCRAP-9 directional head','scrap-head','12 x 18 native pixels','Eight directional CRT faces, muted rear vents, metal bevel, powered and unpowered variants.','src/scrap-head-art.mjs');
+add('Native','Character','Hemming pixie tailor','hemming-pixie','Native room-scale pixel clusters','Flying seamstress, depth-sorted dressed miniatures, glitter and animated thread.','src/outfit-keeper-art.mjs');
+add('Native','Effect','DeLorean time barrier flux and tyre heat','delorean-time-barrier','Native coach depth raster / 1-5 px sparks','The original cyan conduit paths carry depth-tested pulse segments; heading-aware forward sparks and subtly heated wheel rims fade with actual speed.','src/car-time-art.mjs');
 add('Native','Creature','Forest fox and Vixen boss','forest-fox','Quarter-unit grid / 33-joint rig','Rounded articulated contours, direction-aware eyes and curved cream tail boundary; exact NPC 36512 motion, eight facings, 46 editable clips. Visual acceptance pending.','src/forest-fox-pixels.mjs');
 add('Native','Equipped','Vixen’s Cowl','vixen-cowl','Native hood / 48 px icons','Fox-head hood with an open face and attached short fur cape; only the head item grants stats.','src/vixen-cowl-art.mjs');
 add('Native','Creature','Dreadmane lion','dreadmane-lion','1 px grid / 37-joint rig','Articulated muscle masses, layered mane locks, neck ruff, posed brows, split muzzle, shaped paws and claws. Eight facings and 49 clips; visual acceptance pending.','src/dreadmane-lion-pixels.mjs');
@@ -59,12 +63,13 @@ function add(status,group,name,id,grid,reason,source){
 const line=(file,text)=>file+':'+(fs.readFileSync(file,'utf8').split(/\r?\n/).findIndex(l=>l.includes(text))+1);
 const small=line('src/item-art.mjs','canvas.width = canvas.height = 24');
 for(const [id,item] of Object.entries(ITEMS)){
+ if(id==='babblefish'||id==='grey_alien_head'){add('Native','Inventory',item.name,id,'48 x 48','Original native fish icon and articulated alien head icon.','src/grey-alien-art.mjs');continue;}
  const custom=item.artPixels?.length===576;
  const sword=swordIds.includes(id),shield=shieldIds.includes(id);
- const native=!custom&&(pieces[id]||hasHandGearIcon(id)||sword);
- const src=sword?'src/sword-art.mjs':shield?'src/shield-faces.mjs':pieces[id]?'src/atelier-sets.mjs':'src/hand-gear-icon-art.mjs';
+ const native=!custom&&(id==='white_figure_skates'||pieces[id]||hasHandGearIcon(id)||sword);
+ const src=id==='white_figure_skates'?'src/figure-skate-art.mjs':sword?'src/sword-art.mjs':shield?'src/shield-faces.mjs':pieces[id]?'src/atelier-sets.mjs':'src/hand-gear-icon-art.mjs';
  add(native?'Native':'Redraw','Inventory',item.name,id,native?'48 × 48':'24 × 24',native?
-   (sword||shield?'Native 48px face shared with equipped art.':pieces[id]?'Atelier 48px painter.':'48px hand-gear painter before detail filter.'):
+   (id==='white_figure_skates'?'Native 48px figure skate pair and fitted eight-facing blade art.':sword||shield?'Native 48px face shared with equipped art.':pieces[id]?'Atelier 48px painter.':'48px hand-gear painter before detail filter.'):
    (custom?'Preserve authored pixels. Needs a separate 48px version.':'24px source enlarged for the inventory. Draw a dedicated 48px icon.'),native?src:small);
  if(item.slot&&!sword&&!shield)add('Review','Equipped',item.name,id,'Rig scale',
   'Check attachment, visible planes and silhouette against the icon. Slot '+item.slot+' · '+itemKind(id),'src/player-motion.mjs');

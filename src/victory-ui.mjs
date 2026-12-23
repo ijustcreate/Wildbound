@@ -1,3 +1,4 @@
+import {isClassicVictory} from './classic-victory-lobby.mjs';
 import {Animator} from './animation.mjs';
 import {drawVictoryChest} from './victory-chest.mjs';
 const node=(tag,text,cls)=>{const el=document.createElement(tag);el.textContent=text;if(cls)el.className=cls;return el;};
@@ -27,9 +28,10 @@ export function renderVictoryReport(dialog,game){
  if(!treasure){treasure=document.createElement('canvas');treasure.width=treasure.height=144;treasure.className='victory-treasure-art';treasure.setAttribute('aria-hidden','true');footer.prepend(treasure);}
  const pen=treasure.getContext('2d');pen.clearRect(0,0,144,144);pen.imageSmoothingEnabled=false;pen.save();pen.beginPath();pen.rect(0,0,144,128);pen.clip();pen.translate(72,102);pen.scale(1.8,1.8);pen.translate(-800,-919);drawVictoryChest(pen,{victoryChest:true,victoryRewards:game.victoryRewards||[],players:[],time:1,victoryChestOpened:false,victoryChestArt:{lid:.8,last:1}});pen.restore();
  const count=(game.victoryRewards||[]).filter(Boolean).length;
- const hint=dialog.querySelector('#victory-return-hint');hint.replaceChildren(node('strong',count?number(count)+' treasures waiting':'Your expedition is complete'),node('span',count?'Return to the board and open your victory chest. Your rewards are ready to claim.':'Return to the board to celebrate, explore, or start the next expedition.'));
+ const lobby=isClassicVictory(game);
+ const hint=dialog.querySelector('#victory-return-hint');hint.replaceChildren(node('strong',count?number(count)+' treasures waiting':'Your expedition is complete'),node('span',lobby?(count?'Your party and victory chest are waiting in the lobby. Claim your rewards there.':'Your party has returned to the lobby. Start another adventure when ready.'):(count?'Return to the board and open your victory chest. Your rewards are ready to claim.':'Return to the board to celebrate, explore, or start the next expedition.')));
  dialog.querySelector('#victory-title').textContent='The jungle remembers your names.';
- dialog.querySelector('#victory-continue').textContent=count?'Return to your treasure →':'Return to the board →';
+ dialog.querySelector('#victory-continue').textContent=lobby?'Return to lobby':count?'Return to your treasure →':'Return to the board →';
 
 }
 export function scrollVictoryReport(dialog,direction){dialog.querySelector('.victory-content')?.scrollBy({top:direction*100,behavior:'instant'});}

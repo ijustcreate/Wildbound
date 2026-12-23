@@ -155,6 +155,8 @@ export function npcDialoguePanel(panel, g, p, button) {
   panel.append(box);
 }
 
+import {drawWardrobeLucyPortrait} from './wardrobe-lucy.mjs';
+import {drawWardrobeTumnusPortrait} from './wardrobe-wilds-art.mjs';
 export function drawNpcDialoguePortraits(panel, g, p, animator) {
   if (p.ui?.shop !== 'npc-dialogue' || !animator) return;
   const npc = panel.npcDialogueView?.npc;
@@ -176,6 +178,8 @@ export function drawNpcDialoguePortraits(panel, g, p, animator) {
       c.save();c.imageSmoothingEnabled=false;c.translate(canvas.width/2,canvas.height-14);c.scale(3.3,3.3);
       drawFlooHearth(c,p.ui.flooInvite&&cameraSettings().reducedMotion?0:time,true);c.restore();continue;
     }
+    if(!player&&p.ui.wardrobeLucy&&drawWardrobeLucyPortrait(c,canvas.width,canvas.height))continue;
+    if(!player&&p.ui.wardrobeTumnus&&drawWardrobeTumnusPortrait(c,canvas.width,canvas.height))continue;
     if (!source) continue;
     if(!player&&p.ui.reedwatch){
       c.save();
@@ -194,6 +198,11 @@ export function drawNpcDialoguePortraits(panel, g, p, animator) {
       const animationAction=['greeting','recruited'].includes(p.ui.node)?'wag':'idle';
       drawMysteryDog(c,{...source,x:canvas.width/2,y:canvas.height-57,faceX:1,faceY:1,animationAction},time,176);
       continue;
+    }
+    if(!player&&source.sprite==='bartok'){
+      c.save();c.imageSmoothingEnabled=false;
+      animator.draw(c,{...source,x:canvas.width/2,y:canvas.height*.59,faceX:0,faceY:1,moving:true,animationAction:'fly'},time,100);
+      c.restore();continue;
     }
     if(!player&&p.ui.lagoonMermaid){
       drawLagoonMermaid(c,{...source,x:canvas.width/2,y:canvas.height*.43,faceX:0,faceY:1,size:218},time,{portrait:true});

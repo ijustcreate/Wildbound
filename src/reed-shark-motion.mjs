@@ -1,3 +1,4 @@
+import {paintWildEye} from './night-wildlife.mjs';
 import { facingIndex, limb, poseAt, projectPoint, validateMotion } from './player-motion.mjs';
 import { pixelPolygon } from './pixel-shapes.mjs';
 import { paintLayers } from './render-order.mjs';
@@ -263,7 +264,7 @@ export function drawReedShark(c,a,t,model=reedSharkMotions[a.kind||a.sprite],sup
    part(eye,'Reed Shark eye '+side,()=>{
     const {x,y}=screen[eye],lx=Math.round(x),ly=Math.round(y);
     c.fillStyle=p.outline;c.fillRect(lx-2,ly-2,5,4);
-    c.fillStyle=p.eye;c.fillRect(lx-1,ly-1,3,2);c.fillStyle=p.outline;c.fillRect(lx,ly-1,1,2);
+    c.fillStyle=p.eye;c.fillRect(lx-1,ly-1,3,2);c.fillStyle=p.outline;c.fillRect(lx,ly-1,1,2);if(a.nightWildEyes)paintWildEye(c,a,lx,ly,p.eye);
    },Math.max(screen.snout.depth,screen[eye].depth)+1);
   }
  }

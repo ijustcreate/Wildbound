@@ -1,0 +1,15 @@
+# Gradual ice thaw, inward freeze and off-ice skating - Dec 22, 2026
+
+## Shared mechanics
+- Held heat contributes one second of continuous local exposure in a sparse shared 32-unit ice cell field, sampled at most ~8.3 times per second. Overlapping players do not double heat; absent exposure cools the cell. Powered-down/carried blades and submerged heat cannot heat the surface. Direct heat contact uses the same sustained path rather than instantly deleting ice.
+- Ten jump/ceiling impacts still break a shared Wilds opening. Cracks repair one hit per three seconds after six seconds without another strike. Classic now uses the same fatigue state for landing hits; Classic melt remains shallow as before.
+- Heat removal begins cooling. After ten seconds, only exposed boundaries freeze, with rate proportional to exposed cardinal edges. Snapshot each sample; once a perimeter cell closes, the next inner cell can start refreezing. Occupied Wilds surface swimmer cells remain open until safe, and submerged swimmers still escape with ten ceiling hits or shared holes. Native depth remains unchanged.
+- Generated terrain is immutable; both Classic/Wilds cover is a disposable sparse runtime overlay; no extra save writes for ice cover. Classic ice scenery retains historical permanent melt after sustained heat; native Wilds solid scenery reforms after 18 seconds when unoccupied. Bounds: 4,096 openings, 2,048 warming cells, 512 cracks; no whole-map scans, empty-field fast path.
+- Figure skates slow ordinary ground movement off ice to 60% baseline. On-ice acceleration remains 150%, with prior skating pose and paired trail. Swimming, airborne movement, vehicles and charmed followers remain unaffected.
+
+## Source verification
+57/57 combined thermal, winter, old ice/saber/equipment/skate, new saber and skating tests. Real Wilds hot-tool crossing 45 input frames passed with no swimming. 50 Wilds native checks, 12 actual saber heat checks, 39 skating native checks; muted and zero renderer errors. Off-ice boots 53.20 units vs skates 31.92, exact 40% penalty, unequip restores distance. Existing on-ice 49.85 vs 82.08 units. Final art work and physical blade environment details have separate reports in this history. No physical controller or user saves used.
+## Alpha199 exact packaged verification
+- 57 combined unit checks plus independent reheating test (58 unique checks): one warmed edge reverses partial frost while the opposite perimeter closes; center follows later.
+- Exact packaged 277 modified runtime SHA256 paths match. Syntax checked 1,969 runtime modules and 8,430 imports. Exact EXE boot exit 0, lobby ready, muted, zero errors.
+- All six packaged native audits passed (50 Wilds ice, 12 lightsaber heat, 39 figure-skates, 15 visual water/refreeze, 14 previous shader/cover, 13 physical saber). Zero renderer errors. 30-cell art-only fixed-warm median .2 ms/p95 .5 ms, changing-time median .3 ms/p95 1.5 ms; no global FPS claim. Native scene used WebGL, and screenshot inspected. Actual wall/tree contacts 36/37.4, charged strike 55; no background idle damage. No live saves or earlier builds touched.

@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Game} from '../src/core.mjs';
+import {enterWildLands} from '../src/wild-lands.mjs';
+import {wildBoardCards} from '../src/wild-board-cards.mjs';
+import {beginBoardEncounter,tickBoardEncounters} from '../src/wild-board-encounters.mjs';
+import {wildHomestead} from '../src/wild-homestead-layout.mjs';
+import {saveSession,restoreSession} from '../src/session.mjs';
+import {breakPlantEventFurniture} from '../src/structure-destruction.mjs';
+function setup(){
+ const g=new Game(()=>.5,{deferWorld:true}),p=g.addPlayer('keyboard','Explorer');
+ g.persist=g.onSound=()=>{};
+ assert.ok(enterWildLands(g,{persistent:true,homeStart:true,finalGame:true}).ok);
+ g.trainTest.preparing=false;g.trainTest.finalGame.opened=true;
+ const s=g.trainTest.homesteadBoard={},home={x:p.x,y:p.y},card=wildBoardCards.find(c=>c.id==='wild-11');
+ const q=beginBoardEncounter(g,s,card,home,p.id,home),house=wildHomestead(g.trainTest.design);
+ const actors=()=>g.enemies.filter(e=>e.group===q.group);
+ return {g,p,s,q,house,actors};
+}
+test('Bloom invasion stages five distinct roots, breaking only an actual home furnishing',()=>{
+ const {g,s,q,house,actors}=setup();
+ assert.equal(actors().length,2);
+ assert.ok(actors().every(e=>e.boardPlantScale===1&&e.vineTendrilCount===1));
+ assert.notEqual(q.plantInvasion.births[0].room,q.plantInvasion.births[1].room);
+ const before=new Set(house.furniture.filter(f=>f.destroyed).map(f=>f.id));
+ tickBoardEncounters(g,s,2.1,{});
+ assert.equal(actors().length,3);
+ const giant=actors()[2],target=house.furniture.find(f=>f.id===q.plantInvasion.fixtureId);
+ assert.ok(target?.destroyed,JSON.stringify(q.plantInvasion));
+ assert.equal(giant.boardPlantScale,1.7);
+ assert.equal(giant.vineTendrilCount,3);
+ assert.ok(!q.plantInvasion.births.slice(0,2).some(b=>b.room===q.plantInvasion.births[2].room));
+ assert.deepEqual(house.furniture.filter(f=>f.destroyed&&!before.has(f.id)).map(f=>f.id),[target.id]);
+ assert.ok(!g.blocked(giant.x,giant.y,8,false,false,false,0));
+ const rug=house.furniture.find(f=>f.kind==='rug');assert.equal(breakPlantEventFurniture(g,rug),false);
+ tickBoardEncounters(g,s,3.1,{});tickBoardEncounters(g,s,.8,{});
+ assert.equal(actors().length,5);
+ assert.ok(actors().slice(3).every(e=>e.boardPlantScale===.68));
+ assert.equal(q.done,false);
+ const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
+ const rs=restored.trainTest.homesteadBoard,rq=rs.quests.find(x=>x.group===q.group);
+ assert.equal(rq.plantInvasion.sent,5);
+ assert.ok(wildHomestead(restored.trainTest.design).furniture.find(f=>f.id===target.id).destroyed);
+ tickBoardEncounters(restored,rs,3,{});assert.equal(restored.enemies.filter(e=>e.group===q.group).length,5);
+ for(const e of actors())e.hp=0;
+ tickBoardEncounters(g,s,.1,{});assert.equal(q.done,true);assert.equal(s.treasureMarks,1);
+ tickBoardEncounters(g,s,30,{});assert.equal(s.treasureMarks,1);assert.equal(actors().length,5);
+});
+test('Killing the first two blooms cannot complete or skip the pending waves',()=>{
+ const {g,s,q,actors}=setup();for(const e of actors())e.hp=0;
+ tickBoardEncounters(g,s,.1,{});assert.equal(q.done,false);
+ tickBoardEncounters(g,s,2,{});assert.equal(q.plantInvasion.sent,3);
+ assert.equal(q.done,false);
+});

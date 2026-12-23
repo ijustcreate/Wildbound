@@ -1,9 +1,12 @@
 import {drawInteractionPrompts} from './interaction-prompts.mjs';
-import {NORTHERN_RAIL_SUSPENSION,NORTH_RAIL_GATE,NORTH_RAIL_ROUTE,PEARLWATER_PORTAL} from './northern-rail-layout.mjs';
+import {NORTHERN_RAIL_SUSPENSION,NORTH_RAIL_GATE,NORTH_RAIL_ROUTE,PEARLWATER_PORTAL,WEST_RAIL_PORTAL} from './northern-rail-layout.mjs';
 import {nearestTrainTrack,sampleTrainRoute,trainWorld} from './train-track.mjs';
 import {trainActorDepth} from './train-visibility.mjs';
 import {drawTrainCar} from './train-art.mjs';
 import {drawBreath} from './swim-render.mjs';
+import {expeditionPartyRenderSize} from './expedition-render-size.mjs';
+import {controllerButtonNames} from './controls.mjs';
+import {onCurrentRailService} from './railway-dual-service.mjs';
 import {pixelPolygon,pixelLine} from './pixel-shapes.mjs';
 import {drawNorthernReefFloor,drawNorthernReefSubject,northernReefSubjects} from './northern-reef-art.mjs';
 import {northernReefBounds} from './northern-reef-assets.mjs';
@@ -11,6 +14,7 @@ import {drawNorthernSquid,northernSquidPose} from './northern-squid-art.mjs';
 import {northernAquariumTube,NORTHERN_TUBE_HALF_WIDTH} from './northern-squid-water.mjs';
 import {drawReefLife,drawReefWaterMotes} from './northern-reef-life.mjs';
 import {drawTwilightWorld} from './twilight-reality-art.mjs';
+import {drawNorthernRailPortal,northernPortalClipEdge} from './northern-rail-portal-art.mjs';
 
 
 const smooth=(c,points,fill)=>{c.fillStyle=fill;c.beginPath();points.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.closePath();c.fill();};
@@ -33,7 +37,7 @@ function geometry(t){
  const tube=northernAquariumTube(route);
  const gate=nearestTrainTrack(route,NORTH_RAIL_GATE.x,NORTH_RAIL_GATE.y);
  const shore=nearestTrainTrack(route,PEARLWATER_PORTAL.x,PEARLWATER_PORTAL.y);
- const west=nearestTrainTrack(route,6120,-4740);
+ const west=nearestTrainTrack(route,WEST_RAIL_PORTAL.x,WEST_RAIL_PORTAL.y);
  const result={towers,tube,gate,route,shore,west};compiled.set(route,result);return result;
 }
 
@@ -131,118 +135,6 @@ function veil(c,q,time){
  c.restore();
 }
 
-// Coordinates are measured from rail level. Positive u always faces the
-// approach, including at the west end where the whole face is mirrored.
-const jamb=57,skew=.86,spring=-79;
-const archPoint=(i,r=jamb)=>{
- const a=i*Math.PI/16,u=-Math.cos(a)*r;
- return [Math.round(u),Math.round(spring+u*skew-Math.sin(a)*r*1.16)];
-};
-function portalArch(c,t,q,sign){
- const [x,y]=point(q);
- c.save();c.translate(x,y);c.scale(sign,1);
- const hash=i=>Math.abs(Math.sin(i*53.43+sign*47)*1839)%1;
- const face=(u,h)=>[u,Math.round(h+u*skew)];
- const block=(u,h,w,d,shade,top)=>{
-  const p=[face(u,h+2),face(u+2,h),face(u+w-1,h),face(u+w,h+d-2),face(u+w-2,h+d),face(u,h+d)];
-  poly(c,p,shade);path(c,[p[1],p[2]],top,2);
-  path(c,[p[3],p[4],p[5]],'#332e31',2);
- };
- // Bedrock, worn strata, and broken moss patches around the tunnel lining.
- const spur=sign===1?122:184;
- poly(c,[[-spur,31],[-spur+9,-32],[-105,-92],[-90,-142],[-49,-181],[-9,-183],[63,-89],[74,57],[55,68],[-56,52]],'#263339');
- function rock(a,b,r,k){
-  const pt=(u,v)=>[Math.round(a+r*u),Math.round(b+v*r)];
-  const g=hash(k),cap=sign===1?'#84918b':'#848474';
-  const edge=[pt(-1,0),pt(-.84,-.64),pt(-.4,-.97),pt(.38,-.88),pt(.88,-.45),pt(.98,.08),pt(.38,.28),pt(-.49,.22)];
-  poly(c,edge,'#263139');
-  poly(c,[edge[0],edge[1],edge[2],edge[3],pt(.45,-.37),pt(.08,.12),pt(-.57,.13)],g>.5?'#505b5b':'#465257');
-  poly(c,[edge[1],edge[2],edge[3],pt(.66,-.61),pt(.08,-.5)],'#66736d');
-  path(c,[edge[1],edge[2],edge[3]],cap,2);
-  for(let j=0;j<r*.6;j++){
-   const [u,v]=pt(hash(k+j)*1.23-.7,hash(j*5+k)*.72-.66);
-   rect(c,u,v,2+Math.floor(hash(j)*5),2,j%3?'#20293544':'#a0ae943f');
-  }
-  if(k%4===1||k%7===0)for(let j=0;j<9;j++){
-   const [u,v]=pt(-.48+hash(j+k)*.72,-.84+hash(j*3)*.26);
-   rect(c,u,v,8,5,j%2?'#495c40':'#506547');rect(c,u+2,v,4,2,'#81905b');
-  }
- }
- for(let j=0;j<14;j++){
-  const f=j/13;
-  rock(-spur+22+f*(spur-54),30-f*151+Math.sin(f*6)*20,22+hash(j)*23,j);
- }
- for(let j=0;j<12;j++)rock(-spur+23+hash(j)*90,44-hash(j+9)*79,24+hash(j+17)*18,j+30);
- for(let k=0;k<4;k++)for(let j=0;j<10;j++){
-  const u=-spur+21+j*(spur+26)/10+hash(k*12+j)*14-7;
-  rock(u,Math.max(-30,Math.min(u*skew-8,5))+k*20+hash(j+4+21*k)*16,11+hash(j+k*15)*26,j+5+k*13);
- }
- for(let j=0;j<17;j++)rock(-spur+16+j*(spur+44)/17,56+hash(j*11)*28,9+hash(j+9)*16,j+18);
- rock(-43,-137,46,17);rock(0,-118,51,24);rock(37,-77,41,11);
- // Recessed throat, with the sleepers following the actual route tangent.
- const inner=Array.from({length:17},(_,i)=>archPoint(i));
- poly(c,[face(-jamb,1),...inner,face(jamb,1)],'#0d1821');
- for(let i=0;i<16;i++){
-  const [a,b]=inner[i],[d,e]=inner[i+1];
-  poly(c,[[a,b],[d,e],[d-16,e+8],[a-16,b+8]],i%2?'#283238':'#202a32');
- }
- const slope=Math.tan(q.a)*sign,half=t.design.gauge/2*Math.hypot(1,slope);
- const bed=(u,v)=>[u,Math.round(u*slope+v)];
- const end=v=>v/(skew-slope);
- c.save();c.beginPath();c.moveTo(...face(-jamb,0));
- for(const p of inner)c.lineTo(...p);
- c.lineTo(160,20);c.lineTo(160,140);c.lineTo(...face(jamb,0));c.closePath();c.clip();
- for(let u=-62;u<=105;u+=3){
-  c.globalAlpha=Math.min(1,(108-u)/38)*Math.min(1,(u+64)/92);
-  path(c,[bed(u,-half-12),bed(u,half+12)],(u+62)%15===0?'#79593c':'#393536',4);
- }
- c.restore();
- for(const v of [-half,half]){
-  const u=end(v)-1;
-  path(c,[bed(u,v),bed(102,v)],'#20292c',5);
-  path(c,[bed(u,v),bed(102,v)],'#827e6c',2);
-  path(c,[bed(u+32,v-1),bed(102,v-1)],'#c6bc98',1);
- }
- for(let k=0;k<4;k++){
-  const h=8+15*k;
-  poly(c,[face(-57,-h),face(57,-h),face(57,0),face(-57,0)],'#08182625');
- }
- const stone=['#776e61','#958773','#817768','#a1927a','#706a61'];
- for(const side of [-1,1]){
-  const u=side<0?-80:57;
-  poly(c,[face(u,-83),face(u+23,-83),face(u+23,8),face(u,8)],'#322f31');
-  for(let j=0;j<7;j++)block(u+1,-79+j*12,21,11,stone[(j*3+side+2)%5],'#b8ad94');
-  block(u-3,-84,29,9,'#ad9e81','#dac6a1');block(u-3,-4,29,11,'#67655a','#aea287');
- }
- // Broken highlights and inset iron ties on the spring blocks.
- for(const side of [-1,1]){
-  const [u,v]=face(side*68,-79);
-  rect(c,u-5,v-4,10,8,'#302e2b');rect(c,u-3,v-3,6,5,'#716351');
-  rect(c,u-2,v-3,3,2,'#c2a376');
- }
- // Separate wedge stones follow the same arch used by the train mask.
- for(let i=0;i<16;i++){
-  const r=i===7||i===8?85:79;
-  const a=archPoint(i),b=archPoint(i+1),d=archPoint(i+1,r),e=archPoint(i,r);
-  poly(c,[a,b,d,e],stone[(i*3)%5]);
-  path(c,[e,d],'#cabb9b',3);path(c,[e,a,b],'#3c3738',2);
-  const [u,v]=archPoint(i,71);
-  rect(c,u+2,v-1,3,2,'#d9ceb450');rect(c,u+4,v+3,2,2,'#3a342c80');
-  path(c,[archPoint(i,61),archPoint(i+1,61)],'#b5a586',2);
- }
- for(const side of [-1,1]){
-  const [u,v]=face(68*side,-50);
-  const glow=c.createRadialGradient(u,v,1,u,v,29);
-  glow.addColorStop(0,'#ffb44899');glow.addColorStop(1,'#ffae4800');
-  rect(c,u-30,v-30,60,60,glow);
-  rect(c,u-6,v-12,12,22,'#25282c');rect(c,u-8,v-10,16,3,'#4a392e');
-  rect(c,u-4,v-6,8,12,'#e1973e');rect(c,u-2,v-5,4,9,'#fff1a9');
-  rect(c,u-5,v+1,10,1,'#975529');rect(c,u-4,v+8,8,2,'#ae8650');
- }
- for(let j=0;j<9;j++)rock(42+j*6,67+hash(j)*16,9+hash(j+3)*15,j+17);
- c.restore();
-}
-
 // Remove the submerged span as one continuous silhouette. Screen shadows,
 // headlights, smoke, riders and cars all cross exactly the same masonry.
 export function clipPearlwaterTrain(c,t,bounds,actor){
@@ -256,13 +148,7 @@ export function clipPearlwaterTrain(c,t,bounds,actor){
   if(Math.abs(actor.x-q.x)>150||Math.abs(actor.y-q.y-(actor.x-q.x)*Math.tan(q.a))>59)return;
  }
  const top=-5630,bottom=-3520;
- const edge=(q,sign)=>{
-  const [x,y]=point(q);
-  const points=[[42,top-y]];
-  for(let i=8;i>=0;i--)points.push(archPoint(i));
-  points.push([-jamb,-Math.round(jamb*skew)],[jamb,Math.round(jamb*skew)],[80,72],[80,bottom-y]);
-  return points.map(([u,v])=>[x+sign*u,y+v]);
- };
+ const edge=(q,sign)=>northernPortalClipEdge(q,sign,top,bottom);
  const hidden=[...edge(west,-1),...edge(shore,1).reverse()];
  c.beginPath();c.rect(bounds.left-512,bounds.top-512,bounds.right-bounds.left+1024,bounds.bottom-bounds.top+1024);
  c.moveTo(...hidden[0]);for(const p of hidden.slice(1))c.lineTo(...p);
@@ -273,17 +159,17 @@ export function northernRailLandmarks(g,bounds){
  const t=g.trainTest;
  if(!t?.design.wildLands||t.design.activeRoom||t.wildLandsOverview)return [];
  const gate=NORTH_RAIL_GATE;
- const gateVisible=visible(bounds,gate.x,gate.y,170),mouthVisible=visible(bounds,6120,-4740,195);
+ const gateVisible=visible(bounds,gate.x,gate.y,170),mouthVisible=visible(bounds,WEST_RAIL_PORTAL.x,WEST_RAIL_PORTAL.y,260);
  const shoreVisible=visible(bounds,PEARLWATER_PORTAL.x,PEARLWATER_PORTAL.y,260);
  if(!gateVisible&&!mouthVisible&&!shoreVisible)return [];
  const mesh=geometry(t);if(!mesh)return [];
  const out=[];
  if(shoreVisible&&mesh.shore.distance<40){
   const q=mesh.shore;
-  out.push({depth:q.y-80,northernRailPaint:c=>portalArch(c,t,q,1)});
+  out.push({depth:q.y-80,northernRailPaint:c=>drawNorthernRailPortal(c,q,1,t.design.gauge)});
  }
  if(gateVisible)out.push({depth:mesh.gate.y+8,northernRailPaint:c=>veil(c,mesh.gate,t.time)});
- if(mouthVisible){const q=mesh.west;out.push({depth:q.y-80,northernRailPaint:c=>portalArch(c,t,q,-1)});}
+ if(mouthVisible){const q=mesh.west;out.push({depth:q.y-80,northernRailPaint:c=>drawNorthernRailPortal(c,q,-1,t.design.gauge)});}
  return out;
 }
 
@@ -402,7 +288,7 @@ function paintAquariumSwimmer(c,renderer,g,actor,time){
  const lift=actor.northernSquidLift?.height??0;
  c.save();c.globalAlpha*=.9;
  renderer.animator.draw(c,{...actor,y:actor.y+7-lift,animationAction:'swim',
-  equipment:{...actor.equipment,hand1:null,hand2:null,cape:null}},g.time,71);
+  equipment:{...actor.equipment,hand1:null,hand2:null,cape:null}},g.time,expeditionPartyRenderSize(actor));
  c.restore();drawBreath(c,actor);aquariumBubbles(c,{x:actor.x,y:actor.y-lift},time);
 }
 
@@ -418,8 +304,8 @@ function paintReefLayer(c,asset,swimmers,time,near){
 
 export function drawAquariumRailway(renderer,g,w,h,bounds,party,cars,prompt){
  const t=g.trainTest,c=renderer.ctx,time=t.time,tube=geometry(t)?.tube??[];
- const participants=party.filter(actor=>actor.swimming||actor.trainRide);
- const swimmers=participants.filter(actor=>actor.swimming&&!actor.trainRide);
+ const participants=party.filter(actor=>actor.northernAquarium||actor.northernTunnel||actor.trainRide&&onCurrentRailService(t,actor.trainRide)&&cars[actor.trainRide.car]?.z<-18);
+ const swimmers=participants.filter(actor=>actor.northernAquarium&&actor.swimming&&!actor.trainRide);
  const squidActor=g.enemies.find(actor=>actor.northernSquid);
  const gripTarget=squidActor&&swimmers.find(actor=>actor.id===(squidActor.lift?.id??squidActor.victim));
  const gripPose=gripTarget&&{x:gripTarget.x,y:gripTarget.y-(gripTarget.northernSquidLift?.height??0)};
@@ -432,6 +318,9 @@ export function drawAquariumRailway(renderer,g,w,h,bounds,party,cars,prompt){
  }
  for(const actor of swimmers){
   add(nearTube(tube,actor)?2:0,actor.y,()=>paintAquariumSwimmer(c,renderer,g,actor,time));
+ }
+ for(const actor of participants.filter(p=>p.northernTunnel)){
+  add(1,actor.y,()=>renderer.animator.draw(c,{...actor,y:actor.y-(actor.northernTunnelZ||0),swimming:false},g.time,expeditionPartyRenderSize(actor)));
  }
  if(pose&&visible(bounds,pose.x,pose.y,186)){
   const layer=nearTube(tube,squidActor)?2:0;
@@ -452,7 +341,7 @@ export function drawAquariumRailway(renderer,g,w,h,bounds,party,cars,prompt){
    drawTrainCar(c,t.design,car,{time,distance:t.distance,speed:t.speed,engine:t.engine,doors:t.doors,roofAlpha:riders.length?.05:.82});
    if(riders.length)paintAquariumCoachLights(c,car);
    for(const rider of riders)renderer.animator.draw(c,{...rider,y:rider.y-20-car.z,
-    animationAction:rider.trainRide.seat?'train_sit':rider.animationAction},g.time,71);
+    animationAction:rider.trainRide.seat?'train_sit':rider.animationAction},g.time,expeditionPartyRenderSize(rider));
   });
  }
  const paintLayer=layer=>{layer.sort((a,b)=>a.depth-b.depth);for(const entry of layer)entry.draw();};
@@ -473,7 +362,12 @@ export function drawAquariumRailway(renderer,g,w,h,bounds,party,cars,prompt){
  c.restore();
  drawTwilightWorld(renderer,g,w,h);
  rect(c,12,10,216,27,'#183346dc');c.fillStyle='#cae7df';c.font='bold 13px system-ui';c.textAlign='left';c.fillText('Pearlwater Aquarium Line',22,28);
- drawInteractionPrompts(c,renderer,w,h,participants.map(player=>({player,prompt:prompt(g,player)})));
+ const localSwimmer=swimmers.find(p=>!renderer.cameraOwnerIds?.length||renderer.cameraOwnerIds.includes(p.id));
+ if(localSwimmer){
+  const key=localSwimmer.device==='keyboard'?'J':controllerButtonNames(localSwimmer.controllerFamily||'generic')[0];
+  rect(c,12,40,146,19,'#183346dc');c.textAlign='left';c.fillStyle='#cae7df';c.font='10px system-ui';c.fillText(key+' - Swim to surface',22,53);
+ }
+ drawInteractionPrompts(c,renderer,w,h,participants.map(player=>({player,prompt:prompt(g,player)})).filter(entry=>!entry.prompt?.includes('Swim to surface')));
 }
 
 export function drawNorthernVeilFlash(c,g,w,h,owners){

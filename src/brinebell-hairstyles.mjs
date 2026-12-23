@@ -26,6 +26,9 @@ export function drawHarborExpression(c,h,look,d,skin){
   const pixels=pen.getImageData(0,0,96,64),data=pixels.data;
   const rgb=skin.slice(1).match(/../g).map(v=>parseInt(v,16));
   for(let i=0;i<data.length;i+=4){
+   // The broad-jaw expression atlas has partially transparent fringe pixels.
+   // Resolve those to the actual native pixel lattice before dyeing.
+   if(row===1)data[i+3]=data[i+3]>=128?255:0;
    if(data[i+3]!==255)continue;
    const shade=(data[i]-128)/184;
    for(let j=0;j<3;j++)data[i+j]=Math.round(shade>=0?rgb[j]+(255-rgb[j])*shade:rgb[j]*(1+shade*.84));

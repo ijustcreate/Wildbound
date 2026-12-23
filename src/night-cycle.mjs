@@ -1,8 +1,10 @@
 import {excaliburAway} from './excalibur.mjs';
+import {wardrobeWildsLights} from './wardrobe-wilds-site.mjs';
 import {SUNSTONE} from './fern-glade.mjs';
 import {advanceRoseGrowth} from './rose-growth.mjs';
 import {eventHasStartingAreas} from './starting-area.mjs';
 import { ITEMS } from './items.mjs';
+import {submergedEquipment} from './swim-equipment.mjs';
 import {houseLightSources} from './house-lights.mjs';
 import {cemeteryEvent} from './graveyard-events.mjs';
 import {rainwheelLights} from './rainwheel-site.mjs';
@@ -10,6 +12,7 @@ import {UPPER_TORCHES} from './temple-upper-art.mjs';
 import {worldLightField} from './world-lighting.mjs';
 import {pointLightVisibility} from './realtime-shadows.mjs';
 import {encounterLightSources} from './encounter-lights.mjs';
+import {elementalLightSources,elementalLightFrameKey} from './elemental-lights.mjs';
 import {winterLightSources,drawWinterNight} from './winter-night.mjs';
 import {WILD_SLIME_HOLLOW} from './wild-slime-hollow-site.mjs';
 import {MOONVEIL_CIRCLE} from './wild-runic-sanctuary-site.mjs';
@@ -38,15 +41,16 @@ export function daylight(g) {
   return (t - 450) / 30;
 }
 export function carriedLight(p, packedIntensity = .92) {
+  const submerged=submergedEquipment(p);
   const equipped=['hand1', 'hand2'].map(slot => {
     const item=ITEMS[p.equipment?.[slot]];
-    return !item?.lightSource||(item.energyBlade&&p.energyBladeActive===false)?null:
+    return !item?.lightSource||(item.energyBlade&&p.energyBladeActive===false)||(submerged&&(item.fire||item.flamingSword||item.energyBlade))?null:
       {...item.lightSource,radius:item.energyBlade?item.lightSource.radius:280,inventoryLight:true};
   }).filter(Boolean);
   // Merely carrying a lantern or torch improves visibility; combat effects are
   // deliberately checked against equipment slots in night-equipment.mjs.
   const packed=(p.inventory||[]).some(item=>item&&['torch','lantern'].includes(item.type));
-  if(packed)equipped.push({radius:280,intensity:packedIntensity,color:'#ffbd70',inventoryLight:true});
+  if(packed&&!submerged)equipped.push({radius:280,intensity:packedIntensity,color:'#ffbd70',inventoryLight:true});
   return equipped.sort((a, b) => b.radius - a.radius)[0] || null;
 }
 export function sightRadius(g, p, base = 280) {
@@ -54,20 +58,20 @@ export function sightRadius(g, p, base = 280) {
   return Math.max(ambient, carriedLight(p)?.radius || 0) * (g.weather?.type === 'monsoon' ? 0.8 : 1);
 }
 export function lightSources(g,room=null) {
-  const frameKey=`${g.time||0}:${g.sky?.elapsed||0}:${room||''}:${(g.players||[]).map(p=>[p.id,p.x,p.y,p.room,p.roomX,p.roomY,p.equipment?.hand1,p.equipment?.hand2,p.energyBladeActive,(p.inventory||[]).some(i=>i&&['torch','lantern'].includes(i.type)),p.controlPetPosition?.x,p.controlPetPosition?.y,p.controlMainLoadout?.equipment?.hand1,p.controlMainLoadout?.equipment?.hand2].join(',')).join(';')}:${(g.villageCampState?.fire?[g.villageCampState.fire.x,g.villageCampState.fire.y].join(','):'')}`;
+  const frameKey=`${g.time||0}:${g.sky?.elapsed||0}:${room||''}:${(g.players||[]).map(p=>[p.id,p.x,p.y,p.room,p.roomX,p.roomY,p.equipment?.hand1,p.equipment?.hand2,p.energyBladeActive,p.swimming,p.diveDepth,p.underWildIce,(p.inventory||[]).some(i=>i&&['torch','lantern'].includes(i.type)),p.controlPetPosition?.x,p.controlPetPosition?.y,p.controlPetPosition?.swimming,p.controlPetPosition?.diveDepth,p.controlPetPosition?.underWildIce,p.controlMainLoadout?.equipment?.hand1,p.controlMainLoadout?.equipment?.hand2].join(',')).join(';')}:${(g.villageCampState?.fire?[g.villageCampState.fire.x,g.villageCampState.fire.y].join(','):'')}`;
   const fireKey=[...(g.spells||[]).filter(b=>b.fire&&b.life>0),...(g.fireballs||[]).filter(b=>!b.ice&&!b.water&&b.life>0),...(g.effects||[]).filter(f=>f.particle==='cinder-trail'&&f.life>0)].map(f=>[f.x,f.y,f.life].join(',')).join(';');
   const packedIntensity=g.trainTest?.design?.wildLands ? .32 : .92;
-  const cacheKey=frameKey+':'+fireKey+':'+packedIntensity+':'+(g.uiRevision||0);
+  const cacheKey=frameKey+':'+fireKey+':'+packedIntensity+':'+(g.uiRevision||0)+elementalLightFrameKey(g);
   const cached=sourceFrames.get(g);if(cached?.key===cacheKey)return cached.sources;
   const sources = (g.players || []).filter(p => p.hp > 0 && (p.room||null)===room).flatMap(p => {
     const light = carriedLight(p,packedIntensity);
     return light ? [{ x: room?p.roomX:p.x, y: room?p.roomY:p.y, ...light, owner:`actor:${p.id}`, room, height:30+(p.jumpHeight||0)+(p.groundHeight||0) }] : [];
   });
-  sources.push(...encounterLightSources(g,room));
+  sources.push(...encounterLightSources(g,room),...elementalLightSources(g,room));
   // When the hero is controlling a companion, the active source follows that
   // companion while this second source stays on the displaced hero.
   if(!room)for(const p of g.players||[])if(p.hp>0&&p.controlMainLoadout&&p.controlPetPosition){
-    const hero={...p,...p.controlMainLoadout,equipment:p.controlMainLoadout.equipment,inventory:p.controlMainLoadout.inventory};
+    const hero={...p,...p.controlMainLoadout,...p.controlPetPosition,equipment:p.controlMainLoadout.equipment,inventory:p.controlMainLoadout.inventory};
     const light=carriedLight(hero,packedIntensity);if(light)sources.push({x:p.controlPetPosition.x,y:p.controlPetPosition.y,...light,owner:`actor:${p.id}:hero`,room:null,height:30+(p.controlPetPosition.jumpHeight||0)});
   }
   if(room){
@@ -102,6 +106,7 @@ export function lightSources(g,room=null) {
   sources.push(...winterLightSources(g));
   if(g.trainTest?.design.wildLands&&!g.trainTest.design.activeRoom){
     sources.push(...rainwheelLights(g.trainTest.design));
+    sources.push(...wardrobeWildsLights(g));
     if((g.players||[]).some(p=>Math.hypot(p.x-SUNSTONE.x,p.y-SUNSTONE.y)<950)&&!excaliburAway(g))
       sources.push({x:SUNSTONE.x,y:SUNSTONE.y,height:17,radius:58,intensity:.46,color:'#ffdb78',owner:'prop:fern-glade:sunstone'});
     const {x,y}=WILD_SLIME_HOLLOW.checkpoint;
@@ -193,7 +198,7 @@ export function lanternGlowStops(source,flicker=1){
  const rgba=(values,alpha)=>`rgba(${values.map(Math.round).join(',')},${alpha*level})`;
  const pale=rgb.map(v=>v+(255-v)*.5);
  const edge=rgb[0]>rgb[2]*1.3?[rgb[0],rgb[1]*.83,rgb[2]*.65]:rgb;
- return source.inventoryLight?[
+ return source.elementalAura?[[0,rgba(pale,.28)],[.28,rgba(rgb,.20)],[.68,rgba(rgb,.10)],[1,rgba(rgb,0)]]:source.inventoryLight?[
   [0,rgba(pale,.13)],[.38,rgba(rgb,.18)],[.72,rgba(edge,.26)],
   [.86,rgba(edge,.21)],[.95,rgba(edge,.08)],[1,rgba(edge,0)]
  ]:[[0,rgba(pale,.14)],[.62,rgba(rgb,.09)],[1,rgba(rgb,0)]];

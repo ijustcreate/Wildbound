@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "../src/core.mjs";
 import { ITEMS, count, sellStack } from "../src/items.mjs";
-import { roomBlocked, useStamina } from "../src/shops.mjs";
+import { roomBlocked, useStamina, ROOM_STATIONS } from "../src/shops.mjs";
 import { Profiles } from "../src/profiles.mjs";
 import { rules } from "../src/definitions.mjs";
 const setup = () => {
@@ -73,16 +73,16 @@ test("Robot stock and paid tray orders persist in character data", () => {
 });
 test("Robot and machine collision stop room movement at their footprints", () => {
   const { g, p } = setup();
-  assert.ok(roomBlocked(65, 184));
-  assert.ok(roomBlocked(255, 156));
-  p.roomX = 65;
-  p.roomY = 150;
+  assert.ok(roomBlocked(ROOM_STATIONS.robot.x, ROOM_STATIONS.robot.y));
+  assert.ok(roomBlocked(ROOM_STATIONS.vending.x, ROOM_STATIONS.vending.y-2));
+  p.roomX = ROOM_STATIONS.robot.x;
+  p.roomY = ROOM_STATIONS.robot.y-34;
   for (let i = 0; i < 20; i++) g.tickAdventure(0.05, { keyboard: { y: 1 } });
-  assert.ok(p.roomY <= 164);
-  p.roomX = 255;
-  p.roomY = 185;
+  assert.ok(p.roomY <= ROOM_STATIONS.robot.y-20);
+  p.roomX = ROOM_STATIONS.vending.x;
+  p.roomY = ROOM_STATIONS.vending.y+30;
   for (let i = 0; i < 20; i++) g.tickAdventure(0.05, { keyboard: { y: -1 } });
-  assert.ok(p.roomY >= 173);
+  assert.ok(p.roomY >= ROOM_STATIONS.vending.y+15);
 });
 test("Stamina potion halves dash cooldown for 30 seconds then restores it", () => {
   const { g, p } = setup();

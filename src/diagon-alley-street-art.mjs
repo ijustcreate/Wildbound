@@ -257,7 +257,7 @@ export function drawNocturnePaving(c,routes,bounds){
  c.restore();
 }
 
-export function drawAlleyFountain(c,time) {
+export function drawAlleyFountain(c,time,wishingStar) {
   const wet=[[-41,-13],[-34,-18],[34,-18],[41,-13],[41,5],[33,10],[-33,10],[-41,5]];
   c.save();c.translate(8000,4163);
   p(c,'#303d395d',[[-52,-8],[-42,-17],[42,-16],[58,-7],[57,13],[47,23],[-42,24],[-53,17]]);
@@ -316,6 +316,15 @@ export function drawAlleyFountain(c,time) {
     const age=(time*1.27+i/9)%1,reach=age*age*((i%3)+1)*3,sign=i%2?1:-1;
     const y=-45-age*(1-age)*(73+i%3*8);
     b(c,sign*reach,y,i%4===0?2:1,i%3===0?3:2,i%2?'#c8ebd4':'#90c5b9');
+  }
+  const age=time-wishingStar?.started;
+  if(age>=0&&age<2.5){
+    const f=age/2.5,x=Math.round(26+Math.sin(f*4)*5),y=Math.round(1-74*f);
+    c.save();c.globalAlpha=Math.min(1,age*9,(2.5-age)*3);
+    b(c,x-1,y-4,3,9,'#e9b45d');b(c,x-4,y-1,9,3,'#e9b45d');
+    b(c,x,y-3,1,7,'#fff5bd');b(c,x-3,y,7,1,'#fff5bd');
+    if(f>.35)b(c,x-5,y+6,1,1,'#fff5bd');
+    c.restore();
   }
   c.restore();
 }

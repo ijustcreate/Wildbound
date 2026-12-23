@@ -1,4 +1,5 @@
 import {railwaySurface} from './railway-water.mjs';
+import {onCourt,cottages,courtWater} from './maple-court.mjs';
 import {weatherShelters, contains} from './weather-shelter.mjs';
 import {startJump, releaseJump, tickJump, supportHeight} from './jumping.mjs';
 import {WING_HOVER_HEIGHT, WING_LIFT_SPEED} from './wing-flight.mjs';
@@ -43,7 +44,8 @@ export function takeStableHorse(g,p,action){
 
 export function nearbyStableHorse(g,p){
  if(p.ui||!canRide(p)||!outside(g,p)||!onFoot(p)||p.stableHorseId)return;
- return owned(g,p).filter(h=>distance(h,p)<=32).sort((a,b)=>distance(a,p)-distance(b,p))[0];
+ if(onCourt(g.trainTest)&&horseSheltered(g,p.x,p.y))return;
+ return owned(g,p).filter(h=>distance(h,p)<=32&&(!onCourt(g.trainTest)||safeGround(g,p,h.x,h.y))).sort((a,b)=>distance(a,p)-distance(b,p))[0];
 }
 export function mountParkedHorse(g,p){
  const h=nearbyStableHorse(g,p);
@@ -60,6 +62,8 @@ export function freeRidePrompt(g,p){
 const shelterCache=new WeakMap();
 export function horseSheltered(g,x,y){
  const d=g.trainTest.design,bx=Math.floor(x/96)*96,by=Math.floor(y/96)*96;
+ // The outdoor Maple map contains roofless/cutaway buildings. Their floor is still sheltered.
+ if(onCourt(g.trainTest)&&cottages.some(b=>x>=b.left&&x<b.right&&y>=b.top&&y<b.front))return true;
  let entry=shelterCache.get(d);
  if(!entry||entry.x!==bx||entry.y!==by||entry.revision!==d.revision){
   entry={x:bx,y:by,revision:d.revision,floors:weatherShelters(g,{left:bx-14,right:bx+110,top:by-14,bottom:by+110}).map(s=>s.floor)};
@@ -67,8 +71,9 @@ export function horseSheltered(g,x,y){
  }
  return entry.floors.some(f=>contains(f,x,y));
 }
+const rideSurface=(g,x,y)=>onCourt(g.trainTest)?courtWater(x,y):railwaySurface(g.trainTest.design,x,y);
 function safeGround(g,p,x,y){
- return !horseSheltered(g,x,y)&&railwaySurface(g.trainTest.design,x,y)!=='water'&&!g.blocked(x,y,8,false,false,false,0,0,false,p);
+ return !horseSheltered(g,x,y)&&rideSurface(g,x,y)!=='water'&&!g.blocked(x,y,8,false,false,false,0,0,false,p);
 }
 function dismount(g,p,h,relocate=true){
  if(relocate){
@@ -91,7 +96,7 @@ export function tickFreeRide(g,p,input,old,dt){
  if(held&&!old.jump)startJump(p);
  if(!held)releaseJump(p);
  p.jumpHeld=held;
- const overWater=railwaySurface(g.trainTest.design,p.x,p.y)==='water';
+ const overWater=rideSurface(g,p.x,p.y)==='water';
  if(h.coat==='astral'&&p.jumpHeight>0&&((held&&p.jumpAge>=.15)||(overWater&&p.horseFlight))){
   if(!p.horseFlight)g.onSound?.('flight',p);
   p.horseFlight=true;
@@ -105,7 +110,7 @@ export function tickFreeRide(g,p,input,old,dt){
  if(len>.10){
   const duration=speed*dt/Math.max(1,len),steps=Math.max(1,Math.ceil(len*duration/3));
   const dx=mx*duration/steps,dy=my*duration/steps;
-  const clear=(x,y)=>!horseSheltered(g,x,y)&&(p.horseFlight||railwaySurface(g.trainTest.design,x,y)!=='water')&&
+  const clear=(x,y)=>!horseSheltered(g,x,y)&&(p.horseFlight||rideSurface(g,x,y)!=='water')&&
    !g.blocked(x,y,9,false,!!p.horseFlight,false,0,p.jumpHeight||0,false,p);
   for(let i=0;i<steps;i++){
    if(dx&&clear(p.x+dx,p.y))p.x+=dx;

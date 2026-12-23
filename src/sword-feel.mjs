@@ -1,3 +1,5 @@
+import {growthScale} from './strange-mushroom.mjs';
+
 import {applyIK} from './ik.mjs';
 import {itemKind,ITEMS} from './items.mjs';
 import {drawSwordChargeLane,drawSwordBladeCharge,drawSwordChargeRibbon} from './sword-charge-art.mjs';
@@ -83,7 +85,7 @@ export function swordDashContact(actor,target){
  const sections=target.kind==='anaconda'&&!Number.isFinite(target.hitRadius)?anacondaMeleeSections(target).map(p=>({...p,hitRadius:p.radius})):[target];
  for(const body of sections){
   const dx=body.x-dash.originX,dy=body.y-dash.originY,along=dx*dash.x+dy*dash.y,across=-dx*dash.y+dy*dash.x;
-  const x=Math.max(lo,Math.min(hi,along)),y=Math.max(-swordChargeWidth/2,Math.min(swordChargeWidth/2,across));
+  const x=Math.max(lo,Math.min(hi,along)),halfWidth=(dash.width??swordChargeWidth*growthScale(actor))/2,y=Math.max(-halfWidth,Math.min(halfWidth,across));
   if(Math.hypot(along-x,across-y)<=meleeBodyRadius(body)+1e-7)return {x:dash.originX+dash.x*x-dash.y*y,y:dash.originY+dash.y*x+dash.x*y};
  }
  return null;
@@ -105,5 +107,10 @@ export function tickSwordDash(g,p){
   if(actual>1e-6){g.resolveMelee(p,p.swordStrike.charge,p.swordStrike.combo);swordDashWake(g,p,dash,{x,y});}
   if(actual<step*.5){dash.travelled=dash.length;dash.blocked=true;break;}
  }
- if(progress>=.62||!p.attack){finishSwordRelease(g,p,!!dash.blocked);delete p.swordStrike;delete p.swordDash;}
+ if(progress>=.62||!p.attack){
+  // The moving lane hits creatures once. Its terminal swipe can also
+  // strike nearby scenery once, even if a wall prevented displacement.
+  if(['hand1','hand2'].some(slot=>ITEMS[p.equipment?.[slot]]?.energyBlade)&&!dash.sceneryContact){dash.sceneryContact=true;g.resolveMelee(p,p.swordStrike.charge,p.swordStrike.combo,{environmentOnly:true});}
+  finishSwordRelease(g,p,!!dash.blocked);delete p.swordStrike;delete p.swordDash;
+ }
 }

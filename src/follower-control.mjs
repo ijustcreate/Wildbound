@@ -1,4 +1,5 @@
 import {waterAt} from './environment.mjs';
+import {isFox} from './fox-attack-motion.mjs';
 import {ensureSkeletonEquipment} from './skeleton-equipment.mjs';
 import {CONTROLLED_WATER_FIELDS} from './controlled-water.mjs';
 import {updateAnacondaBody} from './anaconda-body.mjs';
@@ -116,7 +117,21 @@ export function controlledFollower(game, player) {
   return null;
 }
 
+function finishControlledAprilAttack(follower) {
+  if ((follower?.villagerId !== 'april'&&!isFox(follower)) || !follower.controlledAttack) return;
+  // A controller handoff cancels an unfinished manual gesture. The autonomous
+  // villager must neither finish its old damage nor freeze in its old pose.
+  delete follower.controlledAttack;
+  delete follower.gestureAge;
+  delete follower.playerFrame;
+  follower.poseTime = null;
+  follower.animationAction = null;
+  follower.attack = 0;
+  follower.state = 'idle';
+}
 function beginControl(player, follower) {
+  finishControlledAprilAttack(follower);
+  if(isFox(follower)){delete follower.night;delete follower.foxAllyAttack;delete follower.foxWildAttack;follower.attack=0;follower.state='idle';follower.cooldown=0;}
   ensureSkeletonEquipment(follower);
   if (!player.controlMainPosition) {
     player.controlMainPosition = { x: player.x, y: player.y, room: player.room || null, roomX: player.roomX, roomY: player.roomY,
@@ -172,12 +187,12 @@ export function cycleFollowerControl(game, player) {
   if (!current && !roster.length) return null;
   const index = current ? roster.findIndex((a) => a.id === current.id) : -1;
   if (current && index === roster.length - 1) {
-    delete current.controlledBy;
+    finishControlledAprilAttack(current); delete current.controlledBy;
     restoreMain(player);
     game.message?.("Back to your character.");
     return null;
   }
-  if (current) delete current.controlledBy;
+  if (current) { finishControlledAprilAttack(current); delete current.controlledBy; }
   const next = roster.length ? roster[(index + 1) % roster.length] : null;
   if (!next) {
     restoreMain(player);

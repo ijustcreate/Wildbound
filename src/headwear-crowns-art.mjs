@@ -9,6 +9,7 @@ const MOONLIGHT = { stone: '#c7d8ec', stoneDark: '#7a91b7', stoneLight: '#eff8ef
 const SUNLIGHT = { ember: '#b96b34', gold: '#e1ac56', goldLight: '#fbde8b' };
 const ARTHUR_GOLD = {ink:'#463132',body:'#c59654',light:'#e0b96d',gold:'#95663e',rim:'#eed08a',
   recess:'#715040',stone:'#54869c',stoneShade:'#38566f',stoneLight:'#bed7cd'};
+const HORNED_KING_IRON={ink:'#18151e',body:'#302c37',light:'#575263',gold:'#25212c',rim:'#787188',recess:'#1e1924',stone:'#b82c42',stoneShade:'#68182e',stoneLight:'#f86d70'};
 const IMP_BONE = { body: '#b39164', dark: '#815e49', light: '#e9d3a1', collar: '#8c493b' };
 const SUCCUBUS_HORN = { body: '#963f59', dark: '#582b45', light: '#cf7181', collar: '#583344' };
 
@@ -350,6 +351,7 @@ const art = {
   moon_helm:{draw:moonHelm},
   sun_crown:{draw:sunCrown, accents:SUNLIGHT},
   arthur_crown:{draw:arthurCrown, accents:ARTHUR_GOLD},
+  horned_king_crown:{draw:arthurCrown,accents:HORNED_KING_IRON},
   arcanist_circlet:{draw:arcanistCirclet, accents:MOONLIGHT},
   imp_horns:{draw:impHorns, accents:IMP_BONE},
   succubus_horns:{draw:succubusHorns, accents:SUCCUBUS_HORN},

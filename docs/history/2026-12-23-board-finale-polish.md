@@ -1,0 +1,3 @@
+# Board finale: shout the name, and floating victory piece
+
+The existing homestead call-out has a clear two-line gold prompt, HOLD Y / E TO SHOUT “WILDBOUND!”, with device-specific Switch, PlayStation and touch labels. Footer retains the actual input alternatives. The winning selected piece is centered over the well, gently drifting and bobbing; it has a dark water contact, mirrored reflection and broken ripples instead of the solid mint ellipse. A brighter clipped central glow and bounded rim glints replace the previous wide 112-fleck orbit. Reduced motion is static. Existing 1.15-second hold, release reset, one shout/portal cue and victory flow remain unchanged.

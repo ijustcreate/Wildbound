@@ -1,16 +1,26 @@
+import {tickCarTireTracks} from './car-tire-tracks.mjs';
+import {damageDebug,traceCircle,traceContact} from './damage-range-debug.mjs';
 import {rvEntry,useRv,enterCabin} from './rv-cabin.mjs';
 import {pickup,hasDeck,onRvRoof,ladderEntry,beginRvClimb,rearEntry,deckHeight,carryDeck} from './car-surface.mjs';
 import {carProject} from './car-projection.mjs';
 const previousPose=new WeakMap();
 const pushScenery=new WeakMap();
+const contactFrames=new WeakMap(),ramPressure=new WeakMap();
+const RAM_INTERVAL=.12;
 import {onCourt} from './maple-court.mjs';
-import {crossTimeSpeed,sameCarEra} from './car-time.mjs';
+import {crossTimeSpeed,sameCarEra,mapleWestActive} from './car-time.mjs';
+import {tickTimeBarrierVisual} from './car-time-speed.mjs';
 import {driveSpeed,handlingFor,steerCar} from './car-handling.mjs';
 import {mailboxLoot,openWorldChest} from './world-chest.mjs';
+import {tickVehicleIceLoad} from './vehicle-ice-load.mjs';
+import {releaseMysteryMachineScooby} from './scooby-pet.mjs';
+import {isMysteryMachine} from './mystery-machine.mjs';
 import {groundVehicleSurface,vehicleWaterTarget,startVehicleSplash,tickVehicleWaterParticles} from './vehicle-water.mjs';
 import {waterAt,isShallow,propBase} from './environment.mjs';
 import {setTreeFallDirection} from './tree-fall.mjs';
-import {damageStructureVehicle} from './structure-destruction.mjs';
+import {damageStructureVehicle,damageStructureVehicleContact} from './structure-destruction.mjs';
+import {nearbyScenery} from './performance.mjs';
+import {footprintHit} from './world.mjs';
 import {damageEnemy} from './enemy-damage.mjs';
 import {stationaryCreature} from './stationary-creatures.mjs';
 import {mysteryMachineFootprintWet} from './mystery-machine.mjs';
@@ -42,10 +52,10 @@ export function vehicleForPoint(g,p){return (g.house?.vehicles||[]).find(v=>same
 export function vehicleDoorPoint(v,seat){if(v.kind==='rv')return carProject(v,(seat.side==='left'?-1:1)*(v.w||96)*.54,-51);const a=v.heading||0,x=(seat.side==='left'?-1:1)*(v.w||96)*.54,y=seat.y*(v.h||144)/144;return {x:v.x+Math.cos(a)*x-Math.sin(a)*y,y:v.y+Math.sin(a)*x+Math.cos(a)*y};}
 export function houseVehicleEntry(g,p){
  if(p.rvClimb)return null;
- const roof=g.house?.vehicles?.find(v=>onRvRoof(v,p));
+ const roof=g.house?.vehicles?.find(v=>sameCarEra(g,p,v)&&onRvRoof(v,p));
  if(roof)return ladderEntry(roof,p)||null;
  if(p.rvCabin){
-  const v=g.house.vehicles.find(v=>v.id===p.rvCabin);
+  const v=g.house.vehicles.find(v=>v.id===p.rvCabin&&sameCarEra(g,p,v));
   return v?rvEntry(g,v,p):null;
  }
  const candidates=[];
@@ -80,8 +90,8 @@ export function tryInstallVehiclePart(g,p,index){const item=p.inventory?.[index]
 export function houseVehicleForPlayer(g,p){
  const skiff=g.trainTest?.voidSkiff;
  if(skiff&&p.vehicleId===skiff.id&&Object.values(skiff.seats).includes(p.id))return skiff;
- return (g.house?.vehicles||[]).find(v=>Object.values(v.seats||{}).includes(p.id)||v.occupiedBy===p.id)||
-  (p.vehicleId&&(g.relicHovercars||[]).find(v=>v.id===p.vehicleId&&(v.occupiedBy===p.id||Object.values(v.seats||{}).includes(p.id))))||null;
+ return (g.house?.vehicles||[]).find(v=>sameCarEra(g,p,v)&&(Object.values(v.seats||{}).includes(p.id)||v.occupiedBy===p.id))||
+  (!mapleWestActive(g,p)&&p.vehicleId&&(g.relicHovercars||[]).find(v=>v.id===p.vehicleId&&(v.occupiedBy===p.id||Object.values(v.seats||{}).includes(p.id))))||null;
 }
 export function vehicleDriver(g,v){const id=occupiedSeats(v).driver||v.occupiedBy;return (g.players||[]).find(p=>p.id===id)||null;}
 export function vehicleSeatForPlayer(v,p){return Object.entries(v.seats||{}).find(([,id])=>id===p.id)?.[0]||null;}
@@ -119,10 +129,10 @@ export function enterOrExitHouseVehicle(g,p){
  if(entry.cab)delete p.rvCabin;
  seats[seat]=p.id;p.vehicleId=vehicle.id;p.vehicleSeat=seat;p.x=vehicle.x;p.y=vehicle.y;p.moving=false;vehicle.occupiedBy=seats.driver||null;if(seat==='driver'){vehicle.hoodOpen=false;vehicle.engineOn=true;vehicle.engineWarning=false;vehicle.keyWarning=false;vehicle.engineStart=.35;g.onSound?.('engineStart',vehicle);}p.groundHeight=0;p.jumpHeight=0;p.jumpVelocity=0;p.jumpHeld=false;p.dashTime=0;p.dashRecovery=0;p.charge=0;p.bowAiming=false;p.swimming=false;delete p.queuedAttack;g.message(seat==='driver'?'You are driving. Stick left/right: steer. Bottom face: gas. Left face: reverse gas. Opposite pedal brakes before changing direction. Keyboard: W/S gas and brake/reverse; A/D steer.':'Passenger seat occupied. Aim and fire through the window.');return true;
 }
-export function toggleGarageDoor(g,p){const b=(g.house?.furniture||[]).find(f=>f.kind==='garage_button'&&distance(p,{x:f.x+f.w/2,y:f.y+f.h/2})<58);if(!b)return false;const d=(g.house?.doors||[]).find(d=>d.kind==='garage'&&!d.destroyed);if(!d)return false;setHouseDoorOpen(d,!d.open,g.time||0);g.message(d.open?'Garage door opened.':'Garage door closed.');g.onSound?.(d.open?'doorOpen':'doorClose',p);return true;}
+export function toggleGarageDoor(g,p){if(mapleWestActive(g,p))return false;const b=(g.house?.furniture||[]).find(f=>f.kind==='garage_button'&&distance(p,{x:f.x+f.w/2,y:f.y+f.h/2})<58);if(!b)return false;const d=(g.house?.doors||[]).find(d=>d.kind==='garage'&&!d.destroyed);if(!d)return false;setHouseDoorOpen(d,!d.open,g.time||0);g.message(d.open?'Garage door opened.':'Garage door closed.');g.onSound?.(d.open?'doorOpen':'doorClose',p);return true;}
 export function vehicleMotion(g,p,input,dt,deferTravel=false){
  const v=houseVehicleForPlayer(g,p);if(!v||vehicleDriver(g,v)!==p)return {dx:0,dy:0};
- v.bodyContact=false;
+ v.bodyContact=false;contactFrames.delete(v);
  if(v.submerging){v.speed=0;v.engineOn=false;return {dx:0,dy:0};}
  const pad=p.device?.startsWith('pad:'),keyboard=clamp(-(input.y||0),-1,1);
  const gas=pad?clamp(input.vehicleGas||0,0,1):Math.max(0,keyboard);
@@ -153,7 +163,8 @@ export function vehicleMotion(g,p,input,dt,deferTravel=false){
   const acceleration=reversing?(v.reverseAcceleration||95):forward;
   v.speed=clamp(v.speed+targetSign*acceleration*power*dt,-(v.reverseSpeed||105),v.maxSpeed||280);
  }else v.speed*=Math.exp(-(v.coastDrag||1.8)*dt);
- if(Math.abs(v.speed)<.1)v.speed=0;
+ // Keep sub-tenth-unit propulsion at high refresh rates: light RV throttle can start below .1.
+ if(Math.abs(v.speed)<.1&&(v.braking||power<=0||!v.engineOn))v.speed=0;
  if(!v.hover&&(shallow||deep))v.speed*=Math.exp(-(deep?3.5:1.8)*dt);
  if(!deferTravel)crossTimeSpeed(g,p,v,oldSpeed);
  v.reverse=v.speed<-.1;
@@ -192,33 +203,65 @@ export function vehicleColliderBlocked(g,p,x,y){
  if(vehicleBodyBlocked(g,v,p,x,y)){v.bodyContact=true;return true;}
  const a=v.heading||0,r=(v.w||96)*.42,axle=(v.h||144)*.24;
  if(v.groundOnly&&mysteryMachineFootprintWet(g,x,y,a,v.w,v.h))return true;
- return [-axle,0,axle].some(offset=>g.blocked(x-Math.sin(a)*offset,y+Math.cos(a)*offset,r,false,true,false,0,0,false,p));
+ // Record only probes rejected by the authoritative collision predicate. Each
+ // axle contributes at most its latest failed substep; successful motion has no trace.
+ for(let i=0;i<3;i++){
+  const offset=(i-1)*axle,px=x-Math.sin(a)*offset,py=y+Math.cos(a)*offset;
+  if(!g.blocked(px,py,r,false,true,false,0,0,false,p))continue;
+  let contacts=contactFrames.get(v);
+  if(!contacts){contacts=[];contactFrames.set(v,contacts);}
+  contacts[i]={x:px,y:py,r};
+  return true;
+ }
+ return false;
 }
 export function hitVehicleTree(g,p,oldX,oldY,dt=0,requested=0){
  if(onCourt(g.trainTest))return false; // The court tests its own visible trunks in courtBlocked.
  const v=houseVehicleForPlayer(g,p),speed=Math.abs(v?.speed||0);if(!v)return false;
- const pushing=dt>0&&v.throttle&&requested>0&&Math.hypot(p.x-oldX,p.y-oldY)<requested*.55;
+ const contacts=contactFrames.get(v),pushing=dt>0&&v.throttle&&requested>0&&contacts?.length;
  if(!pushing)pushScenery.delete(v);
- if((speed<14&&!pushing)||v.effects?.hitCooldown>0)return false;
- const a=v.heading||0,c=Math.cos(a),s=Math.sin(a),collides=t=>{const b=propBase(t),dx=b.x-v.x,dy=b.y-v.y,r=Math.max(8,(t.size||64)*.1);return Math.abs(c*dx+s*dy)<(v.w||96)*.5+r+6&&Math.abs(-s*dx+c*dy)<(v.h||144)*.5+r+6;};
- const tree=(g.scenery||[]).find(t=>!t.falling&&!t.fallen&&!t.depleted&&['tree','snow_tree','palm','leafless_tree','grave_forest_tree'].includes(t.kind)&&collides(t));
- const rock=tree?null:(g.scenery||[]).find(t=>['rock','ice_rock','ice_spire'].includes(t.kind)&&!t.depleted&&collides(t));if(!tree&&!rock)return false;
+ if(v.bodyContact||dt>0&&!contacts?.length||(speed<14&&!pushing)||v.effects?.hitCooldown>0)return false;
+ const a=v.heading||0,c=Math.cos(a),s=Math.sin(a),collides=t=>{
+  if(t.destructible===false||t.beachCliff)return false;
+  if(dt>0)return contacts.some(q=>q&&footprintHit(t,g.trainTest?.spriteLibrary?.[t.kind]||g.spriteLibrary?.[t.kind],q.x,q.y,q.r,p,0));
+  const b=propBase(t),dx=b.x-v.x,dy=b.y-v.y,r=Math.max(8,(t.size||64)*.1);
+  return Math.abs(c*dx+s*dy)<(v.w||96)*.5+r+6&&Math.abs(-s*dx+c*dy)<(v.h||144)*.5+r+6;
+ };
+ // Native Wilds props can collide before they enter the current render list.
+ // Consult already-loaded collision buckets as well, without streaming new regions.
+ const candidates=nearbyScenery(g.scenery||[],v.x,v.y,Math.max(v.h||144,v.w||96));
+ if(dt>0&&g.trainTest?.nativeCollision)for(const q of contacts)if(q){
+  for(let cy=Math.floor((q.y-100)/256);cy<=Math.floor((q.y+100)/256);cy++)
+   for(let cx=Math.floor((q.x-160)/256);cx<=Math.floor((q.x+160)/256);cx++)
+    for(const prop of g.trainTest.nativeCollision.get(cx+':'+cy)||[])if(!candidates.includes(prop))candidates.push(prop);
+ }
+ const tree=candidates.find(t=>!t.falling&&!t.fallen&&!t.depleted&&['tree','snow_tree','palm','leafless_tree','grave_forest_tree'].includes(t.kind)&&collides(t));
+ const rock=tree?null:candidates.find(t=>['rock','ice_rock','ice_spire'].includes(t.kind)&&!t.depleted&&collides(t));if(!tree&&!rock){pushScenery.delete(v);return false;}
  const sign=Math.sign(v.speed)||1,dx=p.x-oldX||s*sign,dy=p.y-oldY||-c*sign;
  if(pushing&&speed<45){
-  const target=tree||rock,prior=pushScenery.get(v),elapsed=(prior?.target===target?prior.elapsed:0)+dt;
+  const target=tree||rock,prior=pushScenery.get(v),elapsed=(prior?.target===target?prior.elapsed:0)+dt*v.throttle;
   pushScenery.set(v,{target,elapsed});v.speed=sign*Math.min(speed,12.5);
-  if(elapsed<1)return true;
+  if(elapsed<RAM_INTERVAL)return true;
+  pushScenery.set(v,{target,elapsed:0});
+  // Use the existing harvest gauge so sustained pressure visibly chips the
+  // obstacle before it gives way. Retain earlier weapon/vehicle damage.
+  const max=tree?(tree.maxHarvest??=Math.max(1,Math.round((tree.size||64)*.85))):(rock.maxHarvest=36);
+  target.harvest=(target.harvest||0)+max*elapsed;target.hitAt=g.time;
+  if(damageDebug.player){for(const q of contacts)if(q)traceCircle(g,'player',q.x,q.y,q.r,'Vehicle scenery contact',p);traceContact(g,'player',propBase(target),'Vehicle scenery damaged');}
+  if(target.harvest<max){g.onSound?.(tree?'harvest':'mine',target);return true;}
   pushScenery.delete(v);
-  if(tree){tree.falling=.001;setTreeFallDirection(tree,dx,dy);tree.harvest=tree.maxHarvest||Math.round(tree.size*.85);tree.logCount=Math.max(2,Math.round(tree.size/32));tree.hitAt=g.time;g.onSound?.('treeBreak',tree);}
-  else {rock.chunks??=Math.max(2,Math.round((rock.size||48)/16));rock.chunks--;rock.chipped=(rock.chipped||0)+1;rock.hitAt=g.time;if(rock.chunks<=0)rock.depleted=true;g.dropLoot?.(rock.x,rock.y+12,['ice_rock','ice_spire'].includes(rock.kind)?'raw_ice':'stone',1,'Smashed by car',true);g.onSound?.('rockBreak',rock);g.persist?.();}
+  if(tree){tree.falling=.001;setTreeFallDirection(tree,dx,dy);tree.harvest=max;tree.logCount=Math.max(2,Math.round(tree.size/32));g.onSound?.('treeBreak',tree);}
+  else {rock.chunks??=Math.max(2,Math.round((rock.size||48)/16));rock.maxChunks??=rock.chunks;rock.chunks--;rock.chipped=(rock.chipped||0)+1;rock.harvest=0;if(rock.chunks<=0)rock.depleted=true;g.dropLoot?.(rock.x,rock.y+12,['ice_rock','ice_spire'].includes(rock.kind)?'raw_ice':'stone',1,'Smashed by car',true);g.onSound?.('rockBreak',rock);g.persist?.();}
   return true;
  }
+ if(damageDebug.player){if(contacts)for(const q of contacts)if(q)traceCircle(g,'player',q.x,q.y,q.r,'Vehicle scenery contact',p);if(rock||tree&&speed>110)traceContact(g,'player',propBase(tree||rock),'Vehicle scenery damaged');}
  if(tree&&speed>110){tree.falling=.001;setTreeFallDirection(tree,dx,dy);tree.harvest=tree.maxHarvest||Math.round(tree.size*.85);tree.logCount=Math.max(2,Math.round(tree.size/32));tree.hitAt=g.time;g.onSound?.('treeBreak',tree);}
  if(rock){rock.chunks??=Math.max(2,Math.round((rock.size||48)/16));const pieces=Math.min(rock.chunks,Math.max(1,Math.floor(speed/65)));rock.chunks-=pieces;rock.chipped=(rock.chipped||0)+pieces;rock.harvest=0;rock.hitAt=g.time;if(rock.chunks<=0)rock.depleted=true;g.dropLoot?.(rock.x,rock.y+12,['ice_rock','ice_spire'].includes(rock.kind)?'raw_ice':'stone',pieces,'Smashed by car',true);g.onSound?.('rockBreak',rock);g.persist?.();}
  v.effects??={tracks:[],splashes:[],hitCooldown:0};v.effects.hitCooldown=.45;v.damage=(v.damage||0)+speed*.025;v.speed*=-.12;g.onSound?.('carHit',v);return true;
 }
 export function syncHouseVehicle(g,p){const v=houseVehicleForPlayer(g,p);if(!v)return;v.x=p.x;v.y=p.y;if(previousPose.has(v)){carryDeck(g,v,previousPose.get(v));previousPose.delete(v);}v.moving=Math.abs(v.speed||0)>5;p.faceX=Math.sin(v.heading||0);p.faceY=-Math.cos(v.heading||0);v.occupants={...occupiedSeats(v)};}
 export function tickVehicleEffects(g,v,dt){
+ if(v.kind==='time-machine')tickTimeBarrierVisual(v,dt);
  if(hasDeck(v)&&v.seats?.driver==null){
   for(const key of ['pitch','roll']){
    v[key]=(v[key]||0)*Math.exp(-10*dt);
@@ -239,6 +282,12 @@ export function tickVehicleEffects(g,v,dt){
    v.exhaustWait=.29-.18*power;
   }
  }
+ const iceLoad=tickVehicleIceLoad(g,v,dt);
+ if(iceLoad==='water'&&!v.submerging){
+  v.waterEntry={fromX:v.x,fromY:v.y,fromHeading:v.heading||0,x:v.x,y:v.y,heading:v.heading||0,progress:0,ice:true};
+  v.submerging=true;v.occupiable=false;v.engineOn=false;v.moving=false;v.speed=0;
+  g.message?.('The ice broke beneath the vehicle!');
+ }
  v.waterProbe=Math.max(0,(v.waterProbe||0)-dt);
  if(v.waterProbe===0&&v.occupiable!==false&&(v.submerging||groundVehicleSurface(g,v.x,v.y)==='water')){
   const target=vehicleWaterTarget(g,v);v.waterProbe=.3;if(target){v.waterEntry={fromX:v.x,fromY:v.y,fromHeading:v.heading||0,...target,progress:0};v.submerging=true;v.occupiable=false;v.engineOn=false;v.moving=false;}
@@ -249,34 +298,50 @@ export function tickVehicleEffects(g,v,dt){
  if(v.submerging){v.sink=Math.min(1,(v.sink||0)+sinkingDt/3);v.speed=0;
   if(v.sink>=1&&!v.ridersEjected){
   const riders=Object.entries(v.seats||{});if(v.occupiedBy!=null&&!riders.some(([,id])=>id===v.occupiedBy))riders.push(['driver',v.occupiedBy]);
-  for(const [seat,id]of riders){const p=g.players?.find(p=>p.id===id);if(!p)continue;const exit=seatPoint(v,seat);Object.assign(p,{vehicleId:null,vehicleSeat:null,x:exit.x,y:exit.y,moving:false,jumpHeight:0,jumpVelocity:0,groundHeight:0,diving:false});p.swimming=waterAt(g,p.x,p.y)==='water';}
+  for(const [seat,id]of riders){const p=g.players?.find(p=>p.id===id);if(!p)continue;let exit=seatPoint(v,seat);if(v.waterEntry?.ice&&waterAt(g,exit.x,exit.y)!=='water'&&waterAt(g,v.x,v.y)==='water')exit={x:v.x,y:v.y};Object.assign(p,{vehicleId:null,vehicleSeat:null,x:exit.x,y:exit.y,moving:false,jumpHeight:0,jumpVelocity:0,groundHeight:0,diving:false,diveDepth:0,underWildIce:false});p.swimming=waterAt(g,p.x,p.y)==='water';if(isMysteryMachine(v))releaseMysteryMachineScooby(g,p);}
   v.seats={};v.occupants={};v.occupiedBy=null;g.message?.('The car has gone under. Swim to safety!');v.ridersEjected=true;
   }
  }
- v.effects??={tracks:[],splashes:[],hitCooldown:0};v.effects.hitCooldown=Math.max(0,v.effects.hitCooldown-dt);v.effects.structureCooldown=Math.max(0,(v.effects.structureCooldown||0)-dt);v.engineStart=Math.max(0,(v.engineStart||0)-dt);if(!v.submerging)v.sink=Math.max(0,(v.sink||0)-dt*.35);if(v.submerging&&v.sink<1){v.effects.sinkRipple=(v.effects.sinkRipple||0)-dt;if(v.effects.sinkRipple<=0){v.effects.sinkRipple=.3;v.effects.splashes.push({x:v.x,y:v.y,life:.6});}}const rear=(side)=>{const a=v.heading||0,lx=side*(v.w||96)*.40,ly=(v.h||144)*.28;return {x:v.x+Math.cos(a)*lx-Math.sin(a)*ly,y:v.y+(Math.sin(a)*lx+Math.cos(a)*ly)*.72};};const wheels=[rear(-1),rear(1)];v.effects.trackTimer=(v.effects.trackTimer||0)-dt;if(Math.abs(v.speed||0)>8&&!v.wet&&!v.submerging&&v.effects.trackTimer<=0){v.effects.trackTimer=.06;for(let i=0;i<2;i++){const now=wheels[i],old=v.effects.lastWheels?.[i];if(old&&distance(old,now)>1&&distance(old,now)<90)v.effects.tracks.push({x:old.x,y:old.y,x2:now.x,y2:now.y,angle:v.heading||0,life:6,skid:Math.abs(v.steer||0)>.55});}v.effects.lastWheels=wheels;}else if(Math.abs(v.speed||0)<=8||v.wet||v.submerging)v.effects.lastWheels=wheels;if(v.wet&&Math.abs(v.speed||0)>12){v.effects.splashTimer=(v.effects.splashTimer||0)-dt;if(v.effects.splashTimer<=0){v.effects.splashTimer=.12;v.effects.splashes.push({x:v.x,y:v.y,life:.6});}}for(const t of v.effects.tracks)t.life-=dt;v.effects.tracks=v.effects.tracks.filter(t=>t.life>0).slice(-480);tickVehicleWaterParticles(v,dt);for(const s of v.effects.splashes)s.life-=dt;v.effects.splashes=v.effects.splashes.filter(s=>s.life>0).slice(-60);}
+ v.effects??={tracks:[],splashes:[],hitCooldown:0};v.effects.hitCooldown=Math.max(0,v.effects.hitCooldown-dt);v.effects.structureCooldown=Math.max(0,(v.effects.structureCooldown||0)-dt);v.engineStart=Math.max(0,(v.engineStart||0)-dt);if(!v.submerging)v.sink=Math.max(0,(v.sink||0)-dt*.35);if(v.submerging&&v.sink<1){v.effects.sinkRipple=(v.effects.sinkRipple||0)-dt;if(v.effects.sinkRipple<=0){v.effects.sinkRipple=.3;v.effects.splashes.push({x:v.x,y:v.y,life:.6});}}tickCarTireTracks(g,v);if(v.effects.tracks?.length)v.effects.tracks=[];if(v.wet&&Math.abs(v.speed||0)>12){v.effects.splashTimer=(v.effects.splashTimer||0)-dt;if(v.effects.splashTimer<=0){v.effects.splashTimer=.12;v.effects.splashes.push({x:v.x,y:v.y,life:.6});}}tickVehicleWaterParticles(v,dt);for(const s of v.effects.splashes)s.life-=dt;v.effects.splashes=v.effects.splashes.filter(s=>s.life>0).slice(-60);}
 export function vehicleBumper(v,sign=Math.sign(v.speed)||1){
  const fx=Math.sin(v.heading||0)*sign,fy=-Math.cos(v.heading||0)*sign;
  return {x:v.x+fx*(v.h||144)*.5,y:v.y+fy*(v.h||144)*.5,faceX:fx,faceY:fy};
 }
 export function resolveVehicleImpact(g,p,oldX,oldY,dt=0,requested=0){
  const v=houseVehicleForPlayer(g,p);if(!v)return;const speed=Math.abs(v.speed||0);
- if(v.bodyContact){v.speed=speed>70?-Math.sign(v.speed)*speed*.08:0;v.bodyContact=false;return;}
- const stopped=dt>0&&requested>0&&Math.hypot(p.x-oldX,p.y-oldY)<requested*.55;
- if(stopped&&v.throttle&&speed<45){
-  const bumper=vehicleBumper(v);
-  if(damageStructureVehicle(g,bumper,speed,(v.w||96)*.47,dt)){
-   v.speed=Math.sign(v.speed||1)*Math.min(speed,12.5);return;
+ if(v.bodyContact){v.speed=speed>70?-Math.sign(v.speed)*speed*.08:0;ramPressure.delete(v);v.bodyContact=false;return;}
+ const contacts=contactFrames.get(v),touching=dt>0&&requested>0&&contacts?.length;
+ const stopped=touching&&Math.hypot(p.x-oldX,p.y-oldY)<requested*.55;
+ const bumper=vehicleBumper(v),fx=bumper.faceX,fy=bumper.faceY;
+ // Real driving: repeat a bounded, time-scaled contact pulse while power is
+ // applied, even if the last movement step was entirely rejected. No collision
+ // bypass, no damage to a distant object, and no work off contact.
+ if(touching){
+  if(v.throttle&&speed<45){
+   const pressure=(ramPressure.get(v)||0)+dt*v.throttle;
+   if(pressure>=RAM_INTERVAL){
+    ramPressure.set(v,0);
+    damageStructureVehicleContact(g,contacts,bumper,90*pressure,p);
+   }else ramPressure.set(v,pressure);
+   if(stopped)v.speed=Math.sign(v.speed||1)*Math.min(speed,12.5);
+  }else{
+   ramPressure.delete(v);
+   if(speed>=14&&(v.effects?.structureCooldown||0)<=0&&damageStructureVehicleContact(g,contacts,bumper,8+speed*.45+speed*speed*.006,p)){
+    v.effects??={tracks:[],splashes:[],hitCooldown:0};v.effects.structureCooldown=.18;
+    v.damage=(v.damage||0)+speed*.018;v.speed*=speed>160?.68:.35;g.onSound?.('carHit',v);
+   }
   }
- }
+ }else ramPressure.delete(v);
  if(speed<14)return;
  v.effects??={tracks:[],splashes:[],hitCooldown:0};
- const bumper=vehicleBumper(v),fx=bumper.faceX,fy=bumper.faceY;
- if((v.effects.structureCooldown||0)<=0&&damageStructureVehicle(g,bumper,speed,(v.w||96)*.47)){
+ // Retain explicit legacy bumper impact callers (editor/tests); live motion
+ // always supplies dt and uses the actual collision probes above.
+ if(!dt&&(v.effects.structureCooldown||0)<=0&&damageStructureVehicle(g,bumper,speed,(v.w||96)*.47)){
   v.effects.structureCooldown=.18;v.damage=(v.damage||0)+speed*.018;
-  // A hard impact slows the car without flipping its travel direction.
   v.speed*=speed>160?.68:.35;g.onSound?.('carHit',v);
  }
  if(v.effects.hitCooldown>0)return;
+ if(damageDebug.player){traceCircle(g,'player',bumper.x,bumper.y,(v.w||96)*.5+18,'Vehicle bumper',p,'sample');traceCircle(g,'player',p.x,p.y,(v.w||96)*.5,'Vehicle body',p,'sample');}
  const enemy=(g.enemies||[]).find(e=>e.hp>0&&!e.room&&Math.hypot(e.x-bumper.x,e.y-bumper.y)<(v.w||96)*.5+18||e.hp>0&&!e.room&&Math.hypot(e.x-p.x,e.y-p.y)<(v.w||96)*.5);
  if(enemy){v.effects.hitCooldown=.35;const amount=5+speed*.12+speed*speed*.002;
   damageEnemy(enemy,amount,'physical',{g,p});if(!stationaryCreature(enemy)){enemy.x+=fx*Math.min(70,speed*.22);enemy.y+=fy*Math.min(70,speed*.22);}enemy.stun=Math.max(enemy.stun||0,.15+speed/900);g.effects?.push({x:enemy.x,y:enemy.y,text:'CAR HIT',color:'#ffd58a',life:.5});g.onSound?.('carHit',v);

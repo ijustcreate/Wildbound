@@ -95,7 +95,7 @@ function setup(finalGame=false){
 function roll(g,device,d1,d2){
  if(onCourt(g.trainTest)){
   g.update(.05,{[device]:{interact:true}});g.update(.05,{});
-  for(const p of g.players)if(p.device!==device)g.update(.05,{[p.device]:{interact:true}});
+  for(const p of g.players)if(p.device!==device)g.update(.05,{[p.device]:p.device==='keyboard'?{interact:true}:{use:true}});
  }
  const seed=[(d1-.5)/6,(d2-.5)/6,.2,.15,.1,.16,.1,.1];
  g.random=()=>seed.shift()??.1;
@@ -198,7 +198,7 @@ test('Maple Court has a walkable bridge, survives saving and requires everyone i
  assert.equal(g.trainTest.boardInvitation.ready.size,0);
  step(g,1);step(g,1,{[p.device]:{interact:true}});
  assert.equal(g.trainTest.boardInvitation.ready.size,1);
- step(g,1,{[q.device]:{jump:true}});
+ step(g,1,{[q.device]:{close:true}});
  assert.ok(!g.trainTest.boardInvitation&&onCourt(g.trainTest));
  step(g,1);roll(g,p.device,1,2);
  assert.ok(!onCourt(g.trainTest));
@@ -334,7 +334,7 @@ test('A pawn at the center calls Wildbound at the table and may start a fresh lo
  s.locked=true;s.turn=0;s.turnOrder=[p.id,s.pawns[1].id];
  roll(g,p.device,1,2);step(g,85);
  assert.equal(s.pawns[0].progress,48);
- assert.match(trainPrompt(g,p),/CALL WILDBOUND/);
+ assert.match(trainPrompt(g,p),/SHOUT WILDBOUND!/);
  const before=position(p);
  step(g,10,{[p.device]:{interact:true}});step(g,2);
  assert.equal(s.finale.hold,0);

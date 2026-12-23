@@ -137,17 +137,17 @@ export class LocomotionHistory{
  sample(actor,time,action,frame){
   if(actor.id==null||actor.animationAction||actor.poseTime!==undefined||actor.rigOverride||actor.playerFrame!==undefined)return {};
   const key=actor.id,old=this.samples.get(key),dt=old?time-old.time:0;
-  if(old&&dt<=0&&dt>-.25)return old.presentation;
+  if(old&&dt<=0&&dt>-.25&&!actor.iceGlide)return old.presentation;
   const target=((Math.atan2(-(actor.faceX||0),actor.faceY??1)*4/Math.PI)%8+8)%8;
   const approach=(value,rate)=>{const delta=((target-value+12)%8)-4;return value+delta*(1-Math.exp(-Math.max(0,dt)*rate));};
   const valid=old&&dt>0&&dt<.25&&Math.hypot(actor.x-old.x,actor.y-old.y)<100;
-  const direction=valid?approach(old.direction,16):target,head=valid?approach(old.head,27):target;
-  const locomotion=['idle','walk','run'].includes(action);
+  const direction=valid&&!actor.iceGlide?approach(old.direction,16):target,head=valid&&!actor.iceGlide?approach(old.head,27):target;
+  const locomotion=!actor.iceGlide&&['idle','walk','run'].includes(action);
   let transition=valid?old.transition:null;
   if(!locomotion)transition=null;
   if(valid&&old.action!==action&&locomotion&&['idle','walk','run'].includes(old.action))transition={action:old.action,frame:old.frame,started:time};
   if(transition&&time-transition.started>=.11)transition=null;
-  const resting=action==='idle'&&!actor.moving&&!actor.swordChargeAim&&!(actor.charge>0)&&!(actor.attack>0)&&!actor.blocking&&!actor.bowAiming&&!actor.tvCrouch&&!(actor.hit>0)&&!actor.swordPolish&&!actor.tradeGesture&&!actor.shoulderBroom;
+  const resting=action==='idle'&&!actor.iceGlide&&!actor.moving&&!actor.swordChargeAim&&!(actor.charge>0)&&!(actor.attack>0)&&!actor.blocking&&!actor.bowAiming&&!actor.tvCrouch&&!(actor.hit>0)&&!actor.swordPolish&&!actor.tradeGesture&&!actor.shoulderBroom;
   const idleSince=resting&&valid&&old.idleSince!=null&&old.target===target&&Math.hypot(actor.x-old.x,actor.y-old.y)<.01?old.idleSince:resting?time:null;
   // Roll once per uninterrupted 30 seconds, independent of render rate.
   const idleSeconds=resting?time-idleSince:null;

@@ -99,6 +99,7 @@ export function category(type) {
 export function storageCapacity(g, p, list) {
   if(list===p.inventory)return 32;
   return list === g.victoryRewards ||
+    list === g.lobbyVictoryRewards ||
     list === g.sharedStash ||
     list === p.starterChest ||
     list === initializeField(p).overflow

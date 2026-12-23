@@ -70,7 +70,7 @@ export function hidingSpot(g,index){
  const car=g.trainTest.finalGame.courtCars?.[0]||parked[0];
  return [
   {x:car.x,y:car.y+32,hint:'under the car near the Park house'},
-  {x:X(181),y:Y(40),hint:'in the side garden west of the Park house'},
+  {x:X(180),y:Y(-12),hint:'in the side garden west of the Park house'},
   {x:X(82),y:Y(81),lift:48,hint:'up the tree north of the lemonade stand'}
  ][index];
 }

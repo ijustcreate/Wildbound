@@ -1,4 +1,4 @@
-import {whaleDeepWater,randomWhaleShore,isWhaleShore} from './whale-waters.mjs';
+import {whaleDeepWater,whaleWaterRegion,WHALE_WATERS,randomWhaleShore,isWhaleShore} from './whale-waters.mjs';
 import {whaleBoatBlocked,whaleWaterWalkable,whaleDeckWalkable,WHALE_LADDER,WHALE_DOOR,WHALE_FISHING} from './whale-layout.mjs';
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
 import {startFlooTravel} from './floo-travel.mjs';
@@ -33,7 +33,7 @@ export function whaleResidentActor(g,p){
 }
 export function oceanWhaleEligible(g,p){
  const d=g.trainTest?.design;
- return !!d?.wildLands&&!d.activeRoom&&!p.twilightReality&&!p.room&&p.hp>0&&p.swimming&&!p.trainRide&&!p.pirateRide&&!p.broomMount&&!p.vehicleId&&
+ return oceanWhaleScene(g,p)&&p.swimming&&!(p.jumpHeight>0)&&!p.wingHover&&!p.trainRide&&!p.pirateRide&&!p.broomMount&&!p.vehicleId&&
  whaleDeepWater(d,p.x,p.y);
 }
 function ensureRoom(g){
@@ -47,7 +47,7 @@ export function enterWhale(g,p,{visit=false,index=0}={}){
  Object.assign(p,{room:WHALE_ROOM,roomX:visit?420+index%4*28:180,roomY:visit?275+Math.floor(index/4)*13:350,whaleDeck:visit,whaleCabin:visit,ui:null,swimming:!visit,diveDepth:0,jumpHeight:0,groundHeight:0,charge:0,moving:false});
  p.whaleArtVersion=2;p.whaleFade=1;delete p.whaleHunt;g.persist?.();
 }
-export function washAshore(g,p,dead=false){
+export function washAshore(g,p,dead=false,{source='whale'}={}){
  // Death/outflow chooses a fresh random shore in the marked northern areas.
  // Living escape may reuse its shore, after collision and party checks.
  const cached=p.whaleShore;
@@ -62,28 +62,71 @@ export function washAshore(g,p,dead=false){
  if(g.trainTest)p.whaleShore={x:safe.x,y:safe.y};
  Object.assign(p,{room:null,ui:null,x:safe.x,y:safe.y,hp:Math.max(1,p.maxHp||100),swimming:false,diveDepth:0,breath:20,jumpHeight:0,groundHeight:0,trainGround:0,trainVisualLift:0,moving:false});
  p.whaleCooldown=clock(g)+60;p.whaleFade=1;
- if(dead)(p.field??={}).whaleWashouts=(p.field.whaleWashouts||0)+1;
+ if(dead){const key=source==='aquarium'?'aquariumWashouts':'whaleWashouts';(p.field??={})[key]=(p.field[key]||0)+1;}
  if(g.trainTest){
   if(g.trainTest.design.activeRoom&&expeditionPlayers(g).length>1)enableExpeditionLayers(g);
   withExpeditionTravellers(g,[p],()=>completeHearthTravel(g,{id:'whale-shore',name:'Washed ashore',room:null,...safe},p,[p],arrivals,{persist:false,powder:false}));
  }
  delete p.whaleFall;delete p.whaleEscapeSequence;delete p.whaleClimb;delete p.whaleFishing;delete p.waterFishing;delete p.whaleDeck;delete p.whaleCabin;delete p.whaleReturn;delete p.whaleHunt;
- g.message?.(dead?'The current takes you over the drop. You awaken washed up on shore.':'A tremendous sneeze! You tumble into the surf and reach shore alive.');g.persist?.();return true;
+ g.message?.(source==='aquarium'?'You run out of breath and awaken washed up on shore.':dead?'The current takes you over the drop. You awaken washed up on shore.':'A tremendous sneeze! You tumble into the surf and reach shore alive.');g.persist?.();return true;
 }
-export function tickWhaleOcean(g,p,dt){
- if(p.whaleFade>0)p.whaleFade=Math.max(0,p.whaleFade-dt*.7);
- if(inWhale(p))return;
+// A whale belongs to its ocean and player. A brief loss of water contact is
+// a dive, not a new creature. Retain its chase until the swimmer truly leaves
+// the local waters/plane, dies, or begins a different encounter.
+function oceanWhaleScene(g,p){
  const d=g.trainTest?.design;
- if(d?.wildLands&&!d.activeRoom&&!p.room&&!p.swimming&&!p.trainRide&&!p.pirateRide&&!p.broomMount&&p.hp>0&&!wildLandsOpenOcean(p.x,p.y)&&wildLandsCoastDistance(p.x,p.y)<220&&railwaySurface(d,p.x,p.y)==='grass')
+ return !!d?.wildLands&&!d.activeRoom&&!p.twilightReality&&!p.room&&p.hp>0;
+}
+function localWhaleHunt(p,hunt){
+ const r=WHALE_WATERS.find(w=>w.id===hunt.region);
+ return !!r&&p.x>=r.left-640&&p.x<=r.right+640&&p.y>=r.top-640&&p.y<=r.bottom+640&&Math.hypot(p.x-hunt.x,p.y-hunt.y)<1800;
+}
+const clamp01=v=>Math.max(0,Math.min(1,v));
+export function whaleShadowPose(hunt){
+ const depth=clamp01(Number(hunt?.depth)||0),age=Number(hunt?.age)||0;
+ // Rewind only the *visible* rise, never the hunt's progress. Deep water
+ // reduces contrast and apparent size; eased reversal is continuous.
+ const visibleAge=age-Math.max(0,age-3)*depth;
+ return {age:visibleAge,depth,opacity:1-depth,scale:(.58+visibleAge*.075)*(1-depth*.48)};
+}
+export function tickWhaleOcean(g,p,dt,{evade=false}={}){
+ const step=Math.max(0,Math.min(Number(dt)||0,.1));
+ if(p.whaleFade>0)p.whaleFade=Math.max(0,p.whaleFade-dt*.7);
+ const d=g.trainTest?.design;
+ if(!oceanWhaleScene(g,p)||clock(g)<(p.whaleCooldown||0)){delete p.whaleHunt;return;}
+ if(!p.swimming&&!p.trainRide&&!p.pirateRide&&!p.broomMount&&!wildLandsOpenOcean(p.x,p.y)&&wildLandsCoastDistance(p.x,p.y)<220&&railwaySurface(d,p.x,p.y)==='grass')
   p.whaleShore={x:p.x,y:p.y};
- if(!oceanWhaleEligible(g,p)||clock(g)<(p.whaleCooldown||0)){delete p.whaleHunt;return;}
+ const region=whaleWaterRegion(p.x,p.y),eligible=!evade&&oceanWhaleEligible(g,p);
+ let hunt=p.whaleHunt;
+ if(hunt){
+  // Old checkpoints had no region/depth; recover identity from the shadow itself.
+  hunt.region??=whaleWaterRegion(hunt.x,hunt.y)?.id||region?.id;
+  hunt.depth=clamp01(Number(hunt.depth)||0);
+  if(!localWhaleHunt(p,hunt)||(eligible&&region?.id!==hunt.region)){delete p.whaleHunt;hunt=null;}
+ }
+ if(!eligible){
+  if(hunt){
+   // Keep the same world position while disappearing below the surface. This
+   // also stops imminent swallows, spray and black screen fade when airborne.
+   hunt.depth=clamp01(hunt.depth+step*.83);
+   hunt.retreating=true;
+  }
+  return;
+ }
  // A shore return is captured before committing a swallow; no teleport into unknown terrain.
  if(!p.whaleShore||!isWhaleShore(d,p.whaleShore)){p.whaleShore=randomWhaleShore(g,p);if(!p.whaleShore)return;}
- const hunt=p.whaleHunt??={age:0,x:p.x+150,y:p.y,angle:0};hunt.age+=Math.min(dt,.1);
- const rise=Math.max(0,Math.min(1,(hunt.age-13.5)/4)),a=hunt.age*.57,radius=150*(1-rise);
- const follow=1-Math.exp(-dt*(rise?4:1.8));
+ hunt=p.whaleHunt??={age:0,x:p.x+150,y:p.y,angle:0,region:region.id,depth:0};
+ // On re-entry re-emerge from the same position/depth; only resume the timed
+ // attack after reaching the prior presentation, never a sudden lethal jump.
+ const reemerging=hunt.depth>0;
+ hunt.depth=clamp01(hunt.depth-step*.72);hunt.retreating=false;
+ if(!reemerging)hunt.age+=step;
+ const visible=whaleShadowPose(hunt);
+ const rise=Math.max(0,Math.min(1,(visible.age-13.5)/4)),a=hunt.age*.57,radius=150*(1-rise);
+ const follow=1-Math.exp(-step*(rise?4:1.8));
  hunt.x+=(p.x+Math.cos(a)*radius-hunt.x)*follow;hunt.y+=(p.y+Math.sin(a)*radius*.55-hunt.y)*follow;
- const target=rise?-.15:a+Math.PI/2;hunt.angle+=Math.atan2(Math.sin(target-hunt.angle),Math.cos(target-hunt.angle))*Math.min(1,dt*2.8);
+ const target=rise?-.15:a+Math.PI/2;hunt.angle+=Math.atan2(Math.sin(target-hunt.angle),Math.cos(target-hunt.angle))*Math.min(1,step*2.8);
+ if(reemerging)return;
  if(hunt.age>=5&&!hunt.warned){hunt.warned=true;g.message?.('Something enormous is circling below. Swim for the shallows!');}
  if(hunt.age>=13.5&&!hunt.breached){hunt.breached=true;g.onSound?.('splash',p);g.message?.('The shadow rises. Its jaws open beneath you!');}
  if(hunt.age>=18){g.onSound?.('splash',p);enterWhale(g,p);}

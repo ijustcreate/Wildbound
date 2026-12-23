@@ -1,3 +1,4 @@
+import {observeBabblefishCritter} from './babblefish-emotes.mjs';
 import {poleBroken} from './maple-court.mjs';
 import {maisie} from './maple-visits.mjs';
 import {carProject} from './car-projection.mjs';
@@ -115,6 +116,7 @@ export function drawVisits(g,queue,visible,animator){
  queue(a.y+75,c=>{
   c.save();c.translate(a.x+(run?(1.25-cat.until+t.time)*92:0),a.y-(a.lift||0));
   if(run)c.globalAlpha*=Math.min(1,(cat.until-t.time)*2);
+  observeBabblefishCritter(c,{x:0,y:0,kind:"cat"},{id:"maple-pudding",offset:16});
   drawHoneyCat(c,{catCoat:'ginger-tabby',faceX:1,faceY:0,moving:run,idle:run?'run':'sit',treatHearts:cat.found?2:0},t.time);
   c.restore();
  });

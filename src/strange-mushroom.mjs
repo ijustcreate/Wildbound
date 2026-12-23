@@ -9,6 +9,11 @@ export function growthScale(p){
  return 1+t*t*(3-2*t);
 }
 
+// Match the visual growth curve: twice the linear attack power and reach;
+// four times the contact force against ordinary destructible scenery at full size.
+export const giantDamageScale=p=>growthScale(p);
+export const giantSceneryScale=p=>growthScale(p)**2;
+
 export function eatStrangeMushroom(g,p,index){
  const item=p.inventory?.[index];
  if(p.hp<=0||item?.type!==STRANGE_MUSHROOM||!(item.qty>0))return false;
@@ -18,7 +23,7 @@ export function eatStrangeMushroom(g,p,index){
  }
  if(--item.qty===0)p.inventory[index]=null;
  (p.field??={}).mushroomRemaining=GROWTH_SECONDS;
- const notice='Double size and reach for 15 seconds. Use portals to get around.';
+ const notice='Double size, attack damage and reach; quadruple scenery impact at full growth. Lasts 15 seconds.';
  if(p.ui)p.ui.notice=notice;
  g.message?.(notice);g.onSound?.('magic',p);g.persist?.();
  return true;

@@ -51,7 +51,7 @@ export function recoverToSafety(g,p,{entrance=false}={}){
   if(!target)return {ok:false,message:entrance?'No recorded safe position is available here. Your progress is unchanged.':'No clear nearby ground. Try the confirmed recorded position option.'};
   if(p.room){p.roomX=target.x;p.roomY=target.y;p.roomJumpHeight=0;p.roomJumpVelocity=0;p.roomMoving=false;}
   else {p.x=target.x;p.y=target.y;}
-  for(const key of ['jumpHeight','jumpVelocity','groundHeight','dashTime','dashRecovery','charge','attack','interactTime','dx','dy','moving','swimming','diveDepth','wingHover','sink','quicksandUnder'])p[key]=0;
+  for(const key of ['jumpHeight','jumpVelocity','groundHeight','dashTime','dashRecovery','charge','attack','interactTime','dx','dy','moving','swimming','underWildIce','diveDepth','wingHover','sink','quicksandUnder'])p[key]=0;
   clearSwordPolish(p);p.previousInput={};p.interactUsed=false;p.ui=null;p.consumeInput=true;
   for(const key of ['swordDash','swordStrike','swordFacing','swordDashRequested'])delete p[key];
   p.dashGhosts=[];

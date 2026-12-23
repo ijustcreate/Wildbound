@@ -99,7 +99,7 @@ const school={red:'ruby',blue:'lake',yellow:'honey',green:'forest'};
 const ids=['chest','pants','feet','shoulders'].map((_,i)=>new Map(sets.flatMap((row,n)=>row[i+1]?[[row[i+1],n]]:[])));
 export function fittedEquipment(actor,model,items){
  const equipment={...actor.equipment},appearance={...actor.appearance};
- const native=id=>id&&!items[id]?.singleBoot&&!model.wearables?.[id]&&!actor.itemArtItems?.[id]&&!items[id]?.wornArt&&!actor.field?.cosmetics?.dye;
+ const native=id=>id&&id!=='white_figure_skates'&&!items[id]?.hockeySkates&&!items[id]?.singleBoot&&!model.wearables?.[id]&&!actor.itemArtItems?.[id]&&!items[id]?.wornArt&&!actor.field?.cosmetics?.dye;
  const resolve=(slot,i)=>{
   const id=equipment[slot],item=items[id];
   if(!item||!native(id)||item.blankExplorer||item.humanoidWings||id.startsWith('skeleton_')||item.spectralLegs)return 0;

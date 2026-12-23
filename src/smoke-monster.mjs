@@ -1,3 +1,4 @@
+import {damageDebug,traceCircle,traceCapsule} from './damage-range-debug.mjs';
 import {defeatTrialMember} from './expedition-trials.mjs';
 
 export const SMOKE_MONSTER_KIND = 'smoke_monster';
@@ -209,10 +210,12 @@ function damageThroughSmoke(g,core,players){
   for(const player of players){
     if((player.jumpHeight||0)>24||core.smokeMonsterContact[player.id]>g.time)continue;
     let origin=null;
+    if(damageDebug.enemy)traceCircle(g,'enemy',core.x,core.y,20*core.smokeMonsterScale+5,'Smoke core contact',core,'sample');
     if(distance(core,player)<20*core.smokeMonsterScale+5&&clearPath(g,player,core,LINK_RADIUS,true))origin=core;
     if(!origin)for(const part of core.smokeMonsterParts){
       if(!part.link||part.hidden||part.breakProgress)continue;
       for(let i=1;i<part.link.length;i++){
+        if(damageDebug.enemy)traceCapsule(g,'enemy',part.link[i-1].x,part.link[i-1].y,part.link[i].x,part.link[i].y,11,'Smoke link contact',core);
         const point=closestOnLink(player,part.link[i-1],part.link[i]);
         if(distance(point,player)<11&&clearPath(g,player,point,LINK_RADIUS,true)){origin=point;break;}
       }

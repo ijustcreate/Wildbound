@@ -1,3 +1,4 @@
+import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 import {biteTime,steerQueen,DROP_TIME,CLIMB_TIME,LAND_TIME} from './silk-queen-motion.mjs';
 import {realmHash} from './realm-layout.mjs';
 export const DEN='silkfall';
@@ -89,6 +90,7 @@ function hunt(g,e,players,dt){
   e.windup-=dt;
   if(e.windup<=0){
    e.attack=.32;e.drive=0;
+   if(damageDebug.enemy)traceCircle(g,'enemy',e.strike.x,e.strike.y,74,'Spider strike',e);
    for(const p of players)if(distance(p,e.strike)<74)g.hurt(p,e.damage,e);
    e.strike=null;e.cooldown=1.2-e.wave*.2;
   }
@@ -109,7 +111,7 @@ function hunt(g,e,players,dt){
   const speed=e.speed+e.wave*18;
   g.moveActor(e,e.faceX*speed*dt,e.faceY*speed*dt);
  }
- if(e.cooldown<=0&&d<35){g.hurt(target,e.damage,e);e.attack=.22;e.cooldown=1.45;}
+ if(e.cooldown<=0&&d<35){if(damageDebug.enemy)traceCircle(g,'enemy',e.x,e.y,35,'Spider bite',e);g.hurt(target,e.damage,e);e.attack=.22;e.cooldown=1.45;}
 }
 export const bundles=[1,3,5].map(i=>({x:islands[i][0]+42,y:islands[i][1]+22}));
 export function bundleTarget(t,p){
@@ -165,6 +167,7 @@ function tickRockfall(g,s,players,dt){
  // Cross each impact instant once, including on a long frame.
  for(const rock of hit.rocks||[]){
   if(previous>=rock.lands||hit.age<rock.lands)continue;
+  if(damageDebug.enemy)traceCircle(g,'enemy',rock.x,rock.y,rock.radius,'Falling rock impact',rock);
   for(const p of players)if(distance(p,rock)<=rock.radius)g.hurt(p,12,rock);
  }
  if(hit.age>2.7)s.impact=null;
@@ -231,6 +234,7 @@ export function tickDen(g,dt){
   q.faceX=0;q.faceY=1;q.moving=false;s.phase='drop';s.timer=0;
   g.message('Move out of her shadow!');
  }else if(s.phase==='drop'&&s.timer>=DROP_TIME){
+  if(damageDebug.enemy)traceCircle(g,'enemy',q.x,q.y,108,'Spider queen landing',q);
   for(const p of players)if(distance(p,q)<108)g.hurt(p,26,q);
   s.impact=queenImpact(q);
   q.cooldown=1.4;q.landing=LAND_TIME;q.drive=0;g.enemies.push(q);s.climber=null;s.phase='ground';

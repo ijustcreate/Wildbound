@@ -1,12 +1,12 @@
-import {onCourt,offCourt} from './maple-court.mjs';
+import {onCourt,offCourt,court} from './maple-court.mjs';
 import {WILD_HOMESTEAD as home} from './overlook-maze-layout.mjs';
 
 const CELL=112;
 const discoveryPaths=new WeakMap();
 const yard={left:home.x-512,top:home.y-688,right:home.x+512,bottom:home.y+720};
 export {yard as homesteadWard};
-export const firstHunt={id:'final-first-hunt',name:'Three Knocks at the Treeline',site:'well',mode:'defeat',actors:['wolf','wolf','wolf'],
- steps:['Survive the pack at Fern Glade','Find your way back to the house'],verse:'Survive the pack where shadows roam.\nThen find your own way back home.'};
+export const firstHunt={id:'final-first-hunt',name:'Three Knocks at the Treeline',site:'well',mode:'defeat',actors:['wolf','wolf','wolf','wolf'],
+ steps:['Defeat three wolves and the Fern Glade Alpha','Find your way back to the house'],verse:'Survive the pack where shadows roam.\nThen find your own way back home.'};
 export function revealFinalGround(state,x,y){
  revealCells(state.cells,x,y,!state.opened);
 }
@@ -106,8 +106,8 @@ export function clipExplored(c,s,mapX,mapY){
 }
 // Build the clear opening in world-aligned pixel steps. Nested silhouettes
 // give the ward a moving penumbra while keeping the distant landscape opaque.
-function wardOpening(path,inset,time){
- const {left,right,top,bottom}=yard,step=8;
+function wardOpening(path,region,inset,time){
+ const {left,right,top,bottom}=region,step=8;
  const wave=(along,phase)=>step*Math.round((ripple(along,phase)+4*Math.sin(time+along*.034+phase))/step);
  let previousY;
  function stepTo(x,y){
@@ -121,38 +121,70 @@ function wardOpening(path,inset,time){
  for(let y=bottom-40;y>=top+40;y-=step)stepTo(left+inset+wave(y,0),y);
  path.closePath();
 }
-// Treat the far lip as a standing curtain. Put it in the same depth queue as
-// the fence and actors. The other three sides still obscure the foreground.
-export function northernMistDepth(t,bounds){
- if(onCourt(t)||!t.finalGame||t.finalGame.opened||t.design.activeRoom)return null;
- return bounds.top<yard.top+52&&bounds.bottom>yard.top-128&&bounds.left<yard.right&&bounds.right>yard.left?yard.top:null;
+// Both starting wards share the original uneven fog silhouette. The Court's
+// larger perimeter is cached at eight animation samples/sec; its edge only
+// moves in eight-world-pixel steps, so no continuous per-frame tessellation
+// of the whole neighborhood is needed. Keep the small house ward unchanged.
+const courtMistPaths=new Map();
+let courtMistFrame=-1;
+function mistOpening(c,region,inset,time){
+ if(region!==court){wardOpening(c,region,inset,time);return null;}
+ const frame=Math.floor(time*8);
+ if(frame!==courtMistFrame){courtMistFrame=frame;courtMistPaths.clear();}
+ let path=courtMistPaths.get(inset);
+ if(!path){path=new Path2D();wardOpening(path,region,inset,frame/8);courtMistPaths.set(inset,path);}
+ return path;
 }
-function clipMistPass(c,{left,top,right,bottom},pass){
+const mistRegion=t=>onCourt(t)?court:yard;
+function mistRing(c,bounds,region,inset,time){
+ const {left,top,right,bottom}=bounds;
+ const x=Math.min(left,region.left-64),y=Math.min(top,region.top-64);
+ const w=Math.max(right,region.right+64)-x,h=Math.max(bottom,region.bottom+64)-y;
+ // A native cached Path2D avoids thousands of JS canvas commands per large
+ // Maple contour. Copy just the contour and add the viewport's outer ring.
+ if(region===court){
+  const path=new Path2D(mistOpening(c,region,inset,time));
+  path.rect(x,y,w,h);return path;
+ }
+ c.beginPath();c.rect(x,y,w,h);mistOpening(c,region,inset,time);return null;
+}
+// Treat the far lip of either ward as a standing curtain. Ground depth
+// determines which side of the fog an actor belongs on; the other three
+// borders still obscure the foreground.
+export function northernMistDepth(t,bounds){
+ if(!t.finalGame||t.finalGame.opened||t.design.activeRoom)return null;
+ const r=mistRegion(t);
+ return bounds.top<r.top+52&&bounds.bottom>r.top-128&&bounds.left<r.right&&bounds.right>r.left?r.top:null;
+}
+// At a north-only Maple camera, the sorted curtain covers every visible
+// fog pixel. Skip the empty foreground pass (including its texture tiles).
+function emptyCourtForeground(bounds,pass,region){
+ return region===court&&pass==='foreground'&&bounds.left>=region.left+48&&
+  bounds.right<=region.right-48&&bounds.bottom<region.bottom-48;
+}
+function clipMistPass(c,{left,top,right,bottom},pass,region){
  if(pass!=='all'){
   c.beginPath();
   if(pass==='foreground')c.rect(left,top,right-left,bottom-top);
-  const x=Math.max(left,yard.left+32),y=Math.max(top,yard.top-128);
-  const w=Math.min(right,yard.right-32)-x,h=Math.min(bottom,yard.top+52)-y;
+  const x=Math.max(left,region.left+32),y=region===court?top:Math.max(top,region.top-128);
+  const w=Math.min(right,region.right-32)-x,h=Math.min(bottom,region.top+52)-y;
   if(w>0&&h>0)c.rect(x,y,w,h);
   c.clip('evenodd');
  }
 }
 export function drawHouseMist(c,t,bounds,pass='all'){
  if(!t.finalGame||t.finalGame.opened||t.design.activeRoom)return;
- const {left,top,right,bottom}=bounds;
- if(left>yard.left+48&&right<yard.right-48&&top>yard.top+48&&bottom<yard.bottom-48)return;
+ const {left,top,right,bottom}=bounds,region=mistRegion(t);
+ if(emptyCourtForeground(bounds,pass,region)||left>region.left+48&&right<region.right-48&&top>region.top+48&&bottom<region.bottom-48)return;
  c.save();
- clipMistPass(c,bounds,pass);
- if(right<yard.left-64||left>yard.right+64||bottom<yard.top-64||top>yard.bottom+64){
+ clipMistPass(c,bounds,pass,region);
+ if(right<region.left-64||left>region.right+64||bottom<region.top-64||top>region.bottom+64){
   c.fillStyle='#121522';c.fillRect(left,top,right-left,bottom-top);c.restore();return;
  }
  for(const [inset,color] of [[24,'#34304548'],[12,'#27263d85'],[0,'#202032cc'],[-12,'#121522']]){
-  c.beginPath();
-  // Enclose both contours even when the camera only sees one side.
-  const x=Math.min(left, yard.left-64),y=Math.min(top,yard.top-64);
-  c.rect(x,y,Math.max(right,yard.right+64)-x,Math.max(bottom,yard.bottom+64)-y);
-  wardOpening(c,inset,t.time*.9);
-  c.fillStyle=color;c.fill('evenodd');
+  const ring=mistRing(c,bounds,region,inset,t.time*.9);
+  c.fillStyle=color;
+  if(ring)c.fill(ring,'evenodd');else c.fill('evenodd');
  }
  c.restore();
 }
@@ -172,13 +204,12 @@ function vaporTile(){
  pen.putImageData(pixels,0,0);return vapor;
 }
 export function drawMistDepth(c,t,bounds,pass='all'){
- const {left,top,right,bottom}=bounds;
- if(!t.finalGame||t.finalGame.opened||t.design.activeRoom||t.wildLandsOverview||
-   left>yard.left+40&&right<yard.right-40&&top>yard.top+40&&bottom<yard.bottom-40)return;
- c.save();clipMistPass(c,bounds,pass);c.imageSmoothingEnabled=false;
- c.beginPath();c.rect(Math.min(left,yard.left-64),Math.min(top,yard.top-64),
-  Math.max(right,yard.right+64)-Math.min(left,yard.left-64),Math.max(bottom,yard.bottom+64)-Math.min(top,yard.top-64));
- wardOpening(c,-4,t.time*.9);c.clip('evenodd');
+ const {left,top,right,bottom}=bounds,region=mistRegion(t);
+ if(!t.finalGame||t.finalGame.opened||t.design.activeRoom||t.wildLandsOverview||emptyCourtForeground(bounds,pass,region)||
+   left>region.left+40&&right<region.right-40&&top>region.top+40&&bottom<region.bottom-40)return;
+ c.save();clipMistPass(c,bounds,pass,region);c.imageSmoothingEnabled=false;
+ const ring=mistRing(c,bounds,region,-4,t.time*.9);
+ if(ring)c.clip(ring,'evenodd');else c.clip('evenodd');
  c.fillStyle='#10142587';c.fillRect(left,top,right-left,bottom-top);
  for(const [size,speed,opacity] of [[384,5,.84],[192,-3,.46]]){
   const ox=Math.floor(t.time*speed)%size,oy=Math.floor(t.time*speed*.4)%size;

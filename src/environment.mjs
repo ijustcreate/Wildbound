@@ -1,12 +1,19 @@
+import {drawCarTireTracks} from './car-tire-tracks.mjs';
+import {damageDebug,traceSector,traceContact} from './damage-range-debug.mjs';
 import {onCourt,courtWater} from './maple-court.mjs';
 import {ambientDelta} from './simulation-cadence.mjs';
 import {wildHomesteadPoolAt} from './wild-homestead-layout.mjs';
 import {palmFruitCount,palmStructure} from './forest-palm-art.mjs';
 import {wildLandsGround,wildLandsSurfaceAt} from './wild-lands-world.mjs';
 import {wildLandsPathAt} from './wild-lands-geography.mjs';
+import {isIceSkates} from "./ice-skating.mjs";
 import {drawGroundFootfall,groundFootfallMaterial,GROUND_FOOTFALL_LIFE} from './ground-footfalls.mjs';
 import {stationHardscapeHeightAt} from './railway-station.mjs';
 import {railwayTravelSurface} from './railway-water.mjs';
+import {wildIceMeltDepthAt} from './wild-ice-heat.mjs';
+import {nativeWarmIceWaterAt} from './wild-native-biomes.mjs';
+import {wildIceSurfaceProtectedAt} from './wild-ice-rail-cover.mjs';
+import {classicIceMeltDepthAt} from './ice-thermal.mjs';
 import {overlookNorth} from './overlook-maze-layout.mjs';
 import {vegetationBlocked} from './house-surfaces.mjs';
 import {setTreeFallDirection,treeFallVector,applyTreeFall} from './tree-fall.mjs';
@@ -39,6 +46,8 @@ import {flies} from './navigation.mjs';
 import {drawGrassProp,tickTallGrass} from './tall-grass.mjs';
 import {drawMossbellCheckpoint} from './wild-slime-hollow-site.mjs';
 import {voidPyramidQuicksandAt} from './twilight-pyramid-layout.mjs';
+import {wildDesertQuicksandAt} from './wild-desert-quicksand.mjs';
+import {ALIEN_CAVE_ROOM,alienCaveSurface} from './frozen-alien-cave.mjs';
 export const propBase = (p) => ['tree','snow_tree'].includes(p.kind)||p.kind==='leafless_tree'&&!p.graveyard?treeBase(p):p.kind==='palm'?palmBase(p):Number.isFinite(p.rootY)?{x:p.x,y:p.rootY}:ICE_PROPS.includes(p.kind)?iceBase(p):({
   x: p.x,
   y: p.y + p.size * (p.kind === "tree" ? 0.35 : 0.19),
@@ -46,8 +55,12 @@ export const propBase = (p) => ['tree','snow_tree'].includes(p.kind)||p.kind==='
 export function waterAt(g, x, y) {
   if(g.trainTest){
     const {design,activeTwilightReality}=g.trainTest;
+    if(design.activeRoom==='wardrobe-room')return 'grass';
+    if(design.activeRoom===ALIEN_CAVE_ROOM)return alienCaveSurface(x,y);
     if(onCourt(g.trainTest))return wildHomesteadPoolAt(design,x,y)?'water':courtWater(x,y);
     if(activeTwilightReality&&design.wildLands&&!design.activeRoom&&voidPyramidQuicksandAt(x,y))return 'quicksand';
+    if(!activeTwilightReality&&design.wildLands&&!design.activeRoom&&wildDesertQuicksandAt(x,y)&&railwayTravelSurface(design,x,y)==='grass')return 'quicksand';
+    const iceDepth=wildIceMeltDepthAt(g.trainTest,x,y)??nativeWarmIceWaterAt(g.trainTest,x,y);if(iceDepth&&!wildIceSurfaceProtectedAt(g.trainTest,x,y))return iceDepth;
     return railwayTravelSurface(design,x,y);
   }
   if (g.phase === "won"&&!houseKeepsWorld(g)) return "grass";
@@ -57,6 +70,7 @@ export function waterAt(g, x, y) {
   if(outside&&tx>=0&&tx<50&&ty<0&&ty*32>=overlookNorth(g))return 'grass';
   if(outside&&g.mapMode!=='boundless')return 'water';
   if(g.generatedEnvironment==='swamp')return swampSurface((tx,ty)=>realmTerrainAt(g,tx,ty),x,y).kind;
+  if(!outside&&g.generatedEnvironment==='ice'){const melt=classicIceMeltDepthAt(g,x,y);if(melt)return melt;}
   let base=outside?boundlessTerrainAt(g,tx,ty):g.terrain?.[ty*50+tx]||'grass';
   // Beach pier boards are bridge tiles: water routes remain traversable
   // underneath instead of becoming a solid dry collision strip.
@@ -86,10 +100,11 @@ export function waterAt(g, x, y) {
 }
 export const isShallow = (type) => type === "shallow" || type === "floodbridge" || type === 'mud';
 export const isQuicksand = (type) => type === "quicksand";
-export function harvest(g, p, damage, range, onHit) {
+export function harvest(g, p, damage, range, onHit,{animate=true,clear=false}={}) {
+  if(damageDebug.player)traceSector(g,'player',p.x,p.y+14,range,p.faceX,p.faceY,90,'Harvest • prop base test (+14 y)',p);
   const candidates = (g.scenery||[])
     .filter(
-      (s) => !s.falling && !s.depleted && (realmHarvestable(s)||["tree", "leafless_tree", "grave_forest_tree", "palm", "rock", "snow_tree", "ice_rock", "ice_spire", "frozen_log"].includes(s.kind)),
+      (s) => s.destructible!==false && !s.falling && !s.depleted && (realmHarvestable(s)||["tree", "leafless_tree", "grave_forest_tree", "palm", "rock", "snow_tree", "ice_rock", "ice_spire", "frozen_log"].includes(s.kind)),
     )
     .map((s) => ({ s, b: propBase(s) }))
     .filter(({ b }) => {
@@ -109,11 +124,20 @@ export function harvest(g, p, damage, range, onHit) {
         Math.hypot(a.b.x - p.x, a.b.y - p.y) -
         Math.hypot(b.b.x - p.x, b.b.y - p.y),
     );
-  const hit = candidates[0];
+  // Stop a saber at intervening scenery. Leave the target's own solid
+  // ground footprint out of the line check.
+  const hit = clear?candidates.find(({s,b})=>{
+    const dx=b.x-p.x,dy=b.y-(p.y+14),distance=Math.hypot(dx,dy),end=Math.max(0,distance-Math.min(24,(s.size||48)*.38));
+    for(let at=5;at<end;at+=5)if(g.projectileBlocked?.(p.x+dx*at/distance,p.y+14+dy*at/distance,.5))return false;
+    return true;
+  }):candidates[0];
   if (!hit) return false;
   const { s, b } = hit;
-  p.gatherAction = realmTree(s)||realmAsset(s.kind)?.type==='log'||["tree", "leafless_tree", "grave_forest_tree", "palm", "snow_tree", "frozen_log"].includes(s.kind) ? "woodcut" : "mine";
-  p.gatherTime = 0.55;
+  if(clear&&damageDebug.player)traceContact(g,'player',b,'Saber physical scenery contact');
+  if(animate){
+    p.gatherAction = realmTree(s)||realmAsset(s.kind)?.type==='log'||["tree", "leafless_tree", "grave_forest_tree", "palm", "snow_tree", "frozen_log"].includes(s.kind) ? "woodcut" : "mine";
+    p.gatherTime = 0.55;
+  }
   emitNoise(g, p, 'break', 300);
   g.onSound(["rock","ice_rock","ice_spire"].includes(s.kind)?"mine":"harvest",p);
   s.hitAt = g.time;
@@ -200,6 +224,8 @@ export function tickTracks(g) {
     if(!mark.snow||snowPrintGroundAt(g,mark))footprints.push(mark);
   };
   for (const a of [...g.players, ...g.enemies,...hunterPets(g),...releasedCritters(g)]) {
+    // A coasting player does not stamp walking prints; skates use the separate continuous blade tracks.
+    if(a.iceSurface&&(a.iceGlide||isIceSkates(a.equipment?.feet))){delete a.trackImpulse;a.trackPosition={x:a.x,y:a.y,wildSnow};continue;}
     if(a.kind==='slime'||flies(a)){delete a.trackImpulse;a.trackPosition={x:a.x,y:a.y};continue;}
     if (
       a.room ||
@@ -263,6 +289,7 @@ export function tickTracks(g) {
     footprints.splice(0, footprints.length - 600);
 }
 export function drawTracks(c, g, visible=()=>true) {
+  if(!onCourt(g.trainTest))drawCarTireTracks(c,g,visible);
   const wildSnow=!!g.trainTest?.design.wildLands;
   if(wildSnow&&g.trainTest.design.activeRoom)return;
   // An active Banshee Queen owns the ground-trail layer while she is alive.

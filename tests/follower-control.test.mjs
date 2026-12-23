@@ -384,3 +384,49 @@ test('April receives replaced equipment and bag containers immediately from inve
  assert.equal(controlledFollower(restored,rp).equipment.hand1,'wand');assert.equal(controlledFollower(restored,rp).equipment.head,null);
  cycleFollowerControl(restored,rp);cycleFollowerControl(restored,rp);assert.equal(rp.equipment.hand1,'wand');
 });
+
+test('real sword input starts April native attack, completes its pose and returns to locomotion',()=>{
+ const g=new Game(()=>.5),p=g.addPlayer('keyboard','Hero');g.start();g.openingBoard=false;
+ g.terrain.fill('grass');g.scenery=[];g.enemies=[];
+ p.profileId='april-input';p.aprilFriend={active:true,campId:'test'};p.equipment={hand1:'sword'};
+ const april={id:983,kind:'villager',sprite:'villager',villagerId:'april',ownerKey:p.profileId,name:'April',faction:'ally',
+  hp:80,maxHp:80,damage:9,x:500,y:500,faceX:1,faceY:0,inventory:[],equipment:{hand1:'april_blade'},equipmentSockets:{}};
+ g.villageFollowers=[april];cycleFollowerControl(g,p);p.faceX=1;p.faceY=0;
+ g.update(.04,{keyboard:{attack:true}});
+ assert.ok(p.charge>0,'the sword-bearing follower must accumulate input charge');
+ g.update(.04,{keyboard:{attack:false}});
+ assert.equal(april.animationAction,'jump_slash');
+ assert.equal(villagerAction(april),'jump_slash');
+ assert.ok(april.controlledAttack);
+ assert.equal(p.swordDashRequested,undefined);
+ assert.ok(!p.swordStrike,'hero sword motion must not leak into April native attack');
+ const first=april.controlledAttack;
+ g.update(.02,{keyboard:{attack:true}});g.update(.02,{keyboard:{attack:false}});
+ assert.equal(april.controlledAttack,first,'rapid presses cannot restart the attack before contact');
+ april.pickupTime=.3;
+ const poses=[];
+ for(let i=0;i<16;i++){g.update(.02,{keyboard:{attack:false}});if(april.controlledAttack){assert.equal(villagerAction(april),'jump_slash');poses.push(april.poseTime);}}
+ assert.ok(poses.some(v=>v>.8),'the attack must progress through visible recovery rather than freeze at contact');
+ assert.ok(poses.every((v,i)=>i===0||v>=poses[i-1]),'pose progress must not run backward');
+ for(let i=0;i<10;i++)g.update(.02,{keyboard:{attack:false}});
+ assert.equal(april.controlledAttack,undefined);
+ assert.equal(villagerAction(april),'idle');
+ cycleFollowerControl(g,p);
+ assert.equal(p.equipment.hand1,'sword','the hero receives their unchanged sword back');
+ g.update(.04,{keyboard:{attack:true}});g.update(.04,{keyboard:{attack:false}});
+ assert.ok(p.attack>0||p.swordStrike,'ordinary hero sword still attacks after control returns');
+});
+test('switching control away from April mid-swing cancels the manual attack and restores her AI pose clock',()=>{
+ const g=new Game(()=>.5),p=g.addPlayer('keyboard','Hero');g.start();g.openingBoard=false;g.terrain.fill('grass');g.scenery=[];
+ p.profileId='april-cancel';p.aprilFriend={active:true,campId:'test'};p.x=460;p.y=500;
+ const a={id:992,kind:'villager',sprite:'villager',villagerId:'april',ownerKey:p.profileId,name:'April',faction:'ally',
+   hp:80,maxHp:80,damage:9,x:500,y:500,faceX:1,faceY:0,equipment:{hand1:'april_blade'},inventory:[]};
+ g.enemies=[];g.villageFollowers=[a];cycleFollowerControl(g,p);p.faceX=1;p.faceY=0;
+ g.update(.04,{keyboard:{attack:true}});g.update(.04,{keyboard:{attack:false}});
+ assert.ok(a.controlledAttack,'manual attack starts');
+ cycleFollowerControl(g,p);assert.equal(a.controlledAttack,undefined);assert.equal(a.animationAction,null);
+ const enemy={id:993,kind:'skeleton',x:a.x+30,y:a.y,hp:100,maxHp:100,frozen:2,faction:'enemy',damage:1,state:'idle'};
+ g.enemies=[enemy];a.attackCooldown=0;g.update(.02,{keyboard:{attack:false}});
+ assert.equal(a.animationAction,'jump_slash','AI can select native attack after handoff');assert.ok(enemy.hp<100);
+ const age=a.gestureAge||0;g.update(.04,{keyboard:{attack:false}});assert.ok(a.gestureAge>age,'the independent AI clip clock advances');
+});

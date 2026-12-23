@@ -1,0 +1,6 @@
+# Kitchen monkey raid
+
+The home board card starts eight monkeys on eight distinct dry, collision-checked kitchen positions. Every five seconds as long as the three independent banana interactions remain unfinished, at most two new monkeys spawn outside an actual traversable exterior door, with a maximum of twelve living event monkeys. Reinforcements navigate through the door using real actor collision and open only regular unlocked homestead doors. Event monkeys retain native melee and jumping motion; visible telegraphed apples, bread rolls and bananas use bounded projectiles and real collision. Completion cancels ongoing event throws, stops reinforcement and sends surviving monkeys toward a safe exterior exit, with no reinforcement loot farming. Progress and actor state serialize through existing board session structures.
+
+Focused Game checks and original deck regression: 6/6 passed. Native audit: scripts/verify-kitchen-monkeys.cjs.
+Native Electron full audit: 16/16 checks, zero renderer errors, source screenshots in kitchen-monkeys-work/test-output/kitchen-monkeys/source. Combined Alpha214 39/39 regression tests passed, including dry supplies, lightning rod/wand, board finale and vine art.

@@ -1,3 +1,4 @@
+import {paintWildEye} from './night-wildlife.mjs';
 import source from "./dreadmane-lion-data.mjs";
 import {
   drawDreadmaneBody,
@@ -314,7 +315,7 @@ export function drawDreadmaneLion(
         );
         const iris = at(0, 0);
         c.fillStyle = pal.eyes;
-        c.fillRect(Math.round(iris.x), Math.round(iris.y), 1, 1);
+        paintWildEye(c,actor,iris.x,iris.y,pal.eyes);
       },
       p[eye].depth + 0.05,
     );

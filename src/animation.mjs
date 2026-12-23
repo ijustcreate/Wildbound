@@ -1,3 +1,5 @@
+import {observeBabblefishCritter,babblefishObserving} from './babblefish-emotes.mjs';
+import {nightWildAnimal} from './night-wildlife.mjs';
 import {guardianFlight} from './guardian-raven.mjs';
 import {drawFlameSkull} from './flame-skull-art.mjs';
 import {growthScale} from './strange-mushroom.mjs';
@@ -289,6 +291,8 @@ export class Animator {
     ctx.restore();
   }
   draw(ctx, actor, time, size = 48, shadow=false) {
+    if(!shadow&&babblefishObserving(ctx))observeBabblefishCritter(ctx,actor,{offset:size*.6,generic:true});
+    if(!actor.nightWildEyes&&nightWildAnimal(this.liveHeadwearGame,actor))actor={...actor,nightWildEyes:true};
     if(actor.equipment?.hand1==='album_medivh_relic'&&!actor.guardianFlight)
       actor={...actor,guardianFlight:guardianFlight(this.guardianFlights,actor,time)};
     if(!actor.fatePainted&&(actor.fate||actor.zombieBite)){
@@ -560,8 +564,8 @@ export class Animator {
         const frame=Math.floor((clip.loop?(raw%clip.length+clip.length)%clip.length:Math.max(0,Math.min(clip.length-1,raw)))*2)/2;
         const sample=spiderQueenSample(actor,time,action);
         const poseFrame=this.reduceGaits&&!sample&&clip.loop&&this.crowdIds.has(actor.id)?Math.floor(frame):frame;
-        const key=sample?[density,nameKey,beastMotionRevisions[nameKey],'queen',sample.direction,sample.mode,sample.t,sample.phase,sample.drive].join(':'):
-          [density,nameKey,beastMotionRevisions[nameKey],facingIndex(actor.faceX,actor.faceY),action,poseFrame,actor.kind==='baby_spider',!!actor.denQueen].join(':');
+        const key=sample?[density,nameKey,beastMotionRevisions[nameKey],'queen',sample.direction,sample.mode,sample.t,sample.phase,sample.drive,!!actor.nightWildEyes].join(':'):
+          [density,nameKey,beastMotionRevisions[nameKey],facingIndex(actor.faceX,actor.faceY),action,poseFrame,actor.kind==='baby_spider',!!actor.denQueen,!!actor.nightWildEyes].join(':');
         let surface=this.spiderFrames.get(key);
         if(!surface){surface=rigFrameSurface(64,density);const pen=surface.getContext('2d');rigSubject(nameKey).draw(pen,{...actor,playerFrame:poseFrame},time,model);rememberRigFrame(this.spiderFrames,key,surface,128*128*128);}
         ctx.imageSmoothingEnabled=false;ctx.drawImage(surface,Math.round(actor.x-size*4/3),Math.round(actor.y-size*4/3),size*8/3,size*8/3);return;
@@ -571,7 +575,7 @@ export class Animator {
         const model=beastMotions.beetle,action=beetleAction(actor),clip=model.clips[action]||model.clips.idle,raw=beetleFrame(actor,time,model);
         const frame=Math.floor((clip.loop?(raw%clip.length+clip.length)%clip.length:Math.max(0,Math.min(clip.length-1,raw)))*2)/2;
         const poseFrame=this.reduceGaits&&clip.loop&&this.crowdIds.has(actor.id)?Math.floor(frame):frame;
-        const key=[density,facingIndex(actor.faceX,actor.faceY),action,poseFrame].join(':');let surface=this.beetleFrames.get(key);
+        const key=[density,facingIndex(actor.faceX,actor.faceY),action,poseFrame,!!actor.nightWildEyes].join(':');let surface=this.beetleFrames.get(key);
         if(!surface){surface=rigFrameSurface(48,density);const c=surface.getContext('2d');rigSubject(nameKey).draw(c,{...actor,playerFrame:poseFrame},time,model);rememberRigFrame(this.beetleFrames,key,surface,128*96*96);}
         ctx.imageSmoothingEnabled=false;ctx.drawImage(surface,Math.round(actor.x-size),Math.round(actor.y-size),size*2,size*2);return;
       }
@@ -585,7 +589,7 @@ export class Animator {
         }
         const model = nightMotions[nameKey], action = nightAction(nameKey, actor, model), clip = model.clips[action];
         const raw = nightFrame(nameKey, actor, time, model), sample = Math.floor(((raw % clip.length + clip.length) % clip.length) * 2) / 2;
-        const key = [density, nameKey, facingIndex(actor.faceX, actor.faceY), action, sample].join(':');
+        const key = [density, nameKey, facingIndex(actor.faceX, actor.faceY), action, sample,!!actor.nightWildEyes].join(':');
         let surface = this.nightStampedeFrames.get(key);
         if (!surface) {
           surface = rigFrameSurface(128,density);
@@ -759,7 +763,7 @@ export class Animator {
           actor.skin || "", density,
           facingIndex(actor.faceX, actor.faceY),
           action,
-          frame,
+          frame,!!actor.nightWildEyes,
         ].join(":");
         let surface = this.catFrames.get(key);
         if (!surface) {
@@ -800,7 +804,7 @@ export class Animator {
           ? ((raw % clip.length) + clip.length) % clip.length
           : Math.max(0, Math.min(clip.length - 1, raw));
         const sample = Math.floor(frame * 4) / 4;
-        const key = density + ":" + facingIndex(actor.faceX, actor.faceY) + ":" + sample;
+        const key = density + ":" + facingIndex(actor.faceX, actor.faceY) + ":" + sample + ":" + !!actor.nightWildEyes;
         let surface = this.stampedeFrames.get(key);
         if (!surface) {
           surface = rigFrameSurface(128,density);
@@ -896,7 +900,7 @@ export class Animator {
           const raw=skeleton?playerFrame(actor,time,subject.data,action):cat?lionFrame(actor,time,subject.data):actor.moving?(actor.step||0)*8/13:time*clip.fps;
           const stride=this.reduceGaits&&action==='idle'&&clip.length>=6?2:1;
           const frame=Math.floor(((raw%clip.length+clip.length)%clip.length)/stride)*stride;
-          const key=[nameKey,actor.skin,actor.alpha,actor.wildAlphaWolf,actor.wildWolfPackSize,action,
+          const key=[nameKey,actor.skin,actor.alpha,actor.wildAlphaWolf,actor.wildWolfPackSize,!!actor.fernGladeAlpha,action,!!actor.nightWildEyes,
             skeleton&&JSON.stringify(actor.equipment),skeleton&&Object.values(actor.equipment||{}).map(id=>ITEMS[id]?.artRevision||0),
             frame,facingIndex(actor.faceX,actor.faceY),density,outlineWidth(),humanoidArtStatus().revision].join('/');
           const cache=this.sharedGaits??=new Map();
@@ -914,7 +918,7 @@ export class Animator {
       }
       if(crowd){
         const key=JSON.stringify([nameKey,actor.state,actor.moving,actor.animationAction,actor.tactics?.phase,
-          actor.speciesCombat?.phase,actor.equipment,actor.zombieVariant,actor.skin,actor.slimeVariant,
+          actor.speciesCombat?.phase,actor.equipment,actor.zombieVariant,actor.skin,actor.slimeVariant,!!actor.nightWildEyes,
           facingIndex(actor.faceX,actor.faceY),surface.width,outlineWidth()]);
         slot=this.crowdPoses.get(actor.id);
         if(slot?.key===key&&slot.model===subject.data&&time>=slot.time&&time-slot.time<1/12){

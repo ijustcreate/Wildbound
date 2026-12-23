@@ -1,3 +1,4 @@
+import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 import {tickHedgeFire} from './overlook-maze.mjs';
 import {fireproofTree} from './bush-fire.mjs';
 import {emitGameplayFx} from './gameplay-fx.mjs';
@@ -10,11 +11,16 @@ import {damageEnemy} from './enemy-damage.mjs';
 import { equipmentAttack } from "./equipment-runtime.mjs";
 import { ignite, firePatch } from "./hazards.mjs";
 import { clearShot } from "./navigation.mjs";
-import { propBase } from "./environment.mjs";
+import { propBase,waterAt } from "./environment.mjs";
+import {growthScale,giantDamageScale} from './strange-mushroom.mjs';
+import {submergedEquipment} from './swim-equipment.mjs';
 import { emitNoise } from "./night-cycle.mjs";
 import {drawTreeFire} from './tree-fire-art.mjs';
 import {wagonForRider} from './maple-wagon.mjs';
 import {shotLift} from './ranged-launch.mjs';
+import {holdWildIceProp} from './wild-ice-heat.mjs';
+import {equipmentIceHeatRadius} from './equipment-ice-heat.mjs';
+import {iceHeatEligible,tickClassicIceThermal} from './ice-thermal.mjs';
 
 // Parent hooks: attack BEFORE default combat; tick once per simulation step;
 // draw in world coordinates after actors; applyTorchHit after confirmed melee
@@ -43,8 +49,8 @@ export function tryEquipmentAttack(g, p, charge = 0) {
   const wagon=wagonForRider(g,p),deckShot=wagon?{launchVehicle:wagon.id,launchX:p.x,launchY:p.y,launchHeight:p.groundHeight}:{};
   (g.rifleShots ||= []).push({ x: p.x, y: p.y, prevX: p.x, prevY: p.y,
     ...deckShot,...charmShot(p),...weaponHitContext(p),
-    vx: x * cfg.speed, vy: y * cfg.speed, remaining: cfg.range,
-    owner: p.id, playerOwned: !!g.players?.includes(p), damage: def.damage*shrinkingScale(p),
+    vx: x * cfg.speed, vy: y * cfg.speed, remaining: cfg.range*growthScale(p),
+    owner: p.id, playerOwned: !!g.players?.includes(p), damage: def.damage*shrinkingScale(p)*giantDamageScale(p),
     aimed: Number.isFinite(charge) && charge >= cfg.aimTime });
   emitGameplayFx(g,'muzzle',{x:p.x+x*25,y:p.y+y*15-20-(deckShot.launchHeight||0)},{angle:Math.atan2(y,x),life:.25});
   emitNoise(g, p, "rifle", 700);
@@ -55,57 +61,41 @@ export function tryEquipmentAttack(g, p, charge = 0) {
 
 const trees = new Set(["tree", "palm", "snow_tree", "frozen_log"]);
 const iceProps = new Set(["ice_rock", "ice_spire", "snow_drift"]);
-export function meltEquipmentIce(g, point, radius = 48) {
-  let changed = (g.scenery || []).some(s => s.melted);
-  for (const s of g.scenery || []) {
-    if (s.depleted || !iceProps.has(s.kind)) continue;
-    const b = propBase(s);
-    if (Math.hypot(b.x - point.x, b.y - point.y) <= radius && clearShot(g, point, b)) {
-      s.depleted = true; s.melted = true; changed = true;
-    }
-  }
-  for (let ty = Math.max(0, Math.floor((point.y - radius) / 32)); ty <= Math.min(49, Math.floor((point.y + radius) / 32)); ty++) {
-    for (let tx = Math.max(0, Math.floor((point.x - radius) / 32)); tx <= Math.min(49, Math.floor((point.x + radius) / 32)); tx++) {
-      const b = { x: tx * 32 + 16, y: ty * 32 + 16 }, index = ty * 50 + tx;
-      if (g.terrain?.[index] === "ice" && Math.hypot(b.x - point.x, b.y - point.y) <= radius && clearShot(g, point, b)) {
-        g.terrain[index] = "shallow"; changed = true;
-      }
-    }
-  }
-  if (changed) {
-    g.scenery = (g.scenery || []).filter(s => !s.melted);
-    g.terrainRevision = (g.terrainRevision || 0) + 1;
-  }
-  return changed;
+export function meltEquipmentIce(g,point,radius=48){
+  // An instantaneous contact no longer melts a tile; sustained nearby
+  // equipment is sampled once per shared thermal tick below.
+  return false;
 }
-
 export function applyTorchHit(g, p, target) {
-  const id = [p.equipment?.hand1, p.equipment?.hand2].find(id => ITEMS[id]?.fire);
-  if (!id || !target || p.hp <= 0 || target.depleted) return false;
-  const cfg = ITEMS[id].fire;
+  const id = [p.equipment?.hand1, p.equipment?.hand2].find(id => ITEMS[id]?.fire?.meltRadius);
+  const radius=equipmentIceHeatRadius(p);
+  if (!radius || !target || p.hp <= 0 || target.depleted || submergedEquipment(p)) return false;
+  // Energy blades have their own native contact/burn behavior; their heat
+  // can melt ice without treating the boolean fire flag as torch stats.
+  const cfg = id && ITEMS[id].fire;
   if (g.scenery?.includes(target)) {
-    if (trees.has(target.kind) && !fireproofTree(target) && !target.falling) {
+    if (cfg && trees.has(target.kind) && !fireproofTree(target) && !target.falling) {
       target.torchBurn = Math.max(target.torchBurn || 0, cfg.duration);setTreeFallDirection(target,p.faceX,p.faceY);
       target.torchSource = p.id;
       return true;
     }
     if (iceProps.has(target.kind)) {
-      target.depleted = true; target.melted = true;
-      meltEquipmentIce(g, propBase(target), cfg.meltRadius);
-      g.persist?.(); return true;
+      if(g.trainTest?.design.wildLands)return holdWildIceProp(g.trainTest,target);
+      // A direct hit is handled by the same one-second nearby heat field.
+      return true;
     }
     return false;
   }
-  if (target.hp > 0) { ignite(target, cfg.duration, cfg.damage); return true; }
+  if (cfg && target.hp > 0) { ignite(target, cfg.duration, cfg.damage); return true; }
   return false;
 }
 
 export function lightTorchFire(g,p) {
-  if(g.phase!=='play'||p.hp<=0||p.room||p.ui||![p.equipment?.hand1,p.equipment?.hand2].includes('torch'))return false;
+  if(g.phase!=='play'||p.hp<=0||p.room||p.ui||submergedEquipment(p)||![p.equipment?.hand1,p.equipment?.hand2].includes('torch'))return false;
   const length=Math.hypot(p.faceX,p.faceY)||1;
   const x=p.x+p.faceX/length*56,y=p.y+p.faceY/length*56;
   if(g.projectileBlocked(x,y,3)||!clearShot(g,p,{x,y}))return false;
-  const kind=g.terrain?.[Math.floor(y/32)*50+Math.floor(x/32)];
+  const kind=g.trainTest?waterAt(g,x,y):g.terrain?.[Math.floor(y/32)*50+Math.floor(x/32)];
   if(['water','shallow','floodbridge'].includes(kind))return false;
   const fire=firePatch(g,x,y,7,2);
   fire.playerLit=true;fire.ownerId=p.id;
@@ -120,13 +110,13 @@ export function tickNightEquipment(g, dt) {
   if (dt === 0 || !["play", "won"].includes(g.phase)) return;
   const players = g.players || [], enemies = g.enemies || [];
   let changed = false;
+  const warm=[];
   for (const p of [...players, ...enemies]) {
     p.rifleReload = Math.max(0, (p.rifleReload || 0) - dt);
-    if (p.hp <= 0 || p.room) continue;
-    if ([p.equipment?.hand1, p.equipment?.hand2].some(id => ITEMS[id]?.fire)) {
-      changed = meltEquipmentIce(g, p, ITEMS.torch.fire.meltRadius) || changed;
-    }
+    if(g.trainTest||!iceHeatEligible(p)||submergedEquipment(p))continue;
+    const radius=equipmentIceHeatRadius(p);if(radius>0)warm.push([p,radius]);
   }
+  changed=tickClassicIceThermal(g,dt,warm,(p,b)=>clearShot(g,p,b),propBase,s=>iceProps.has(s.kind))||changed;
   for (const s of g.scenery || []) {
     if(trees.has(s.kind)&&!fireproofTree(s)&&!s.depleted&&!s.falling) {
       const base=propBase(s);
@@ -152,9 +142,11 @@ export function tickNightEquipment(g, dt) {
       if (g.projectileBlocked(next.x, next.y, 2, true,b)) { emitGameplayFx(g,'bullet',{x:next.x,y:next.y-16-shotLift(b,next.x,next.y)});b.remaining = 0; break; }
       const previous = { x: b.x, y: b.y,launchVehicle:b.launchVehicle };
       b.x = next.x; b.y = next.y; b.remaining -= step;
+      if(damageDebug[b.playerOwned?'player':'enemy'])traceCircle(g,b.playerOwned?'player':'enemy',b.x,b.y,14,'Rifle • standard target radius',b,'sample');
       const hit = targets.filter(t => t.hp > 0 && !t.room && Math.hypot(t.x - b.x, t.y - b.y) < (t.radius || t.r || 12) + 2 && clearShot(g, previous, t))
         .sort((a, z) => Math.hypot(a.x - previous.x, a.y - previous.y) - Math.hypot(z.x - previous.x, z.y - previous.y))[0];
       if (hit) {
+        if(damageDebug[b.playerOwned?'player':'enemy'])traceCircle(g,b.playerOwned?'player':'enemy',b.x,b.y,(hit.radius||hit.r||12)+2,'Rifle • resolved target radius',b,'sample');
         if (players.includes(hit)) g.hurt(hit, b.damage, b);
         else { damageEnemy(hit,b.damage,'physical',{g,p:g.players?.find(p=>p.id===b.owner),shot:b}); hit.killedBy = b.owner; hit.ritualKill = false; hit.aggro = true; hit.flash = 0.2; }
         b.remaining = 0; break;

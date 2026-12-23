@@ -1,3 +1,6 @@
+import {drawRadarMinimap} from './radar-minimap.mjs';
+import {radarMinimapEnabled} from './radar-minimap-setting.mjs';
+import {radarPlayer} from './radar-minimap.mjs';
 import {pointInCell} from './split-screen-motion.mjs';
 import {recordPlayHud,touchHudClearance} from './play-hud-bounds.mjs';
 
@@ -98,3 +101,110 @@ export function syncPlayMapOffset(play, renderer) {
     renderer.playHudMapDockBottom = dockBottom;
   }
 }
+
+const sharedMapScope='shared';
+const gHasClock=g=>!!g.trainTest?.design.wildLands&&g.phase==='play';
+function ensureMapState(root,game){
+  if(!root.mapHudState||root.mapHudState.game!==game){
+    root.mapHudState={game,sharedOpen:true,privateOpen:new Map(),owners:new Map(),separate:false};
+  }
+  return root.mapHudState;
+}
+export function beginMapHudFrame(root,game){
+  ensureMapState(root,game);
+  root.playHudMap=null; (root.mapHudButtons??=new Map()).clear();
+}
+export function configureMapHud(root,game,groups=null){
+  const state=ensureMapState(root,game),owners=new Map(),active=new Set();
+  if(groups?.length>1){
+    for(const group of groups){
+      active.add(group.key);
+      for(const id of group.ids)owners.set(id,group.key);
+      if(!state.privateOpen.has(group.key))state.privateOpen.set(group.key,false);
+    }
+    for(const key of state.privateOpen.keys())if(!active.has(key))state.privateOpen.delete(key);
+    state.separate=true;
+  }else{
+    for(const p of game.players||[])owners.set(p.id,sharedMapScope);
+    state.privateOpen.clear();
+    state.separate=false;
+  }
+  state.owners=owners;
+}
+export function toggleMapHud(root,game,playerId){
+  if(!root)return;
+  const state=ensureMapState(root,game);
+  const key=state.owners.get(playerId)||(!state.separate?sharedMapScope:null);
+  if(key)toggleMapScope(state,key);
+}
+function toggleMapScope(state,key){
+  if(key===sharedMapScope)state.sharedOpen=!state.sharedOpen;
+  else if(state.privateOpen.has(key))state.privateOpen.set(key,!state.privateOpen.get(key));
+}
+export function drawVisiblePlayMap(renderer,game,w,h,paint,hiddenPaint=null){
+  const root=renderer.mapHudRoot||renderer;
+  const state=ensureMapState(root,game),pane=renderer.mapHudPane;
+  if(renderer.splitChild&&!pane)return;
+  const key=pane?.key||sharedMapScope,visible=key===sharedMapScope?state.sharedOpen:!!state.privateOpen.get(key);
+  if(visible){
+    renderer.playHudMap=null;
+    paint(renderer,w,h);
+  }else{
+    renderer.playHudMap=null;
+    hiddenPaint?.();
+    if(radarMinimapEnabled(radarPlayer(game,renderer))){
+      const real=root.canvas?.getBoundingClientRect?.(),ratio=real?.width&&root.viewport?.w?real.width/root.viewport.w:2;
+      const dock=!pane&&touchMapDock(renderer,w,h),clearance=!pane?touchHudClearance(renderer,h):0;
+      const diameter=Math.max(24,Math.floor(Math.min(116/ratio,w*.31,h*.33,dock?.size??Infinity)));
+      const below=gHasClock(game)?26:8;
+      const x=Math.max(4,(dock?.right??w-edge)-diameter-2);
+      const y=dock?.top??Math.max(4,h-clearance-diameter-below-18);
+      if(drawRadarMinimap(renderer,game,{x,y,diameter},paint)){
+        renderer.playHudMap={left:x,right:x+diameter,top:y,bottom:y+diameter,docked:!!dock,radar:true};
+        recordPlayHud(renderer,x,y,diameter,diameter,'radar');
+      }
+    }
+  }
+  // Keep the full-map reveal control; the small radar is not a dev-travel map.
+  const bounds=renderer.playHudMap;
+  const dock=!pane&&touchMapDock(renderer,w,h);
+  const clearance=!pane?touchHudClearance(renderer,h):0;
+  const right=bounds?.right??dock?.right??w-6;
+  const top=bounds?(bounds.radar?bounds.bottom+2:bounds.top+1):dock?.top??Math.max(2,h-clearance-64);
+  const x=Math.max(4,Math.min(w-6,right)),y=Math.max(2,Math.min(h-18,top));
+  (root.mapHudButtons??=new Map()).set(key,{key,visible,radar:!!bounds?.radar,x:x+(pane?.x||0),y:y+(pane?.y||0),left:pane?.x||0,top:pane?.y||0,right:pane?(pane.x+w):w,bottom:pane?(pane.y+h):h,label:pane?.label||''});
+}
+export function syncMapHudButtons(play,renderer){
+  if(!play||!renderer?.viewport)return;
+  const descriptors=renderer.mapHudButtons||new Map(),canvas=renderer.canvas;
+  const view=canvas.getBoundingClientRect();
+  if(!view.width||!view.height)return;
+  const sx=view.width/renderer.viewport.w,sy=view.height/renderer.viewport.h,doc=play.ownerDocument;
+  if(!renderer.mapHudElements){
+    for(const stale of play.querySelectorAll('.play-map-toggle'))stale.remove();
+    renderer.mapHudElements=new Map();
+  }
+  const buttons=renderer.mapHudElements;
+  for(const [key,button] of buttons){
+    if(!descriptors.has(key)){button.remove();buttons.delete(key);}
+  }
+  for(const [key,d] of descriptors){
+    let button=buttons.get(key);
+    if(!button){
+      button=doc.createElement('button');button.type='button';button.className='play-map-toggle';
+      button.dataset.mapScope=key;
+      button.addEventListener('pointerdown',e=>e.stopPropagation());
+      // Let window pointerup clear any previously held world click.
+      button.addEventListener('click',e=>{e.stopPropagation();toggleMapScope(renderer.mapHudState,key);});
+      play.append(button);buttons.set(key,button);
+    }
+    const label=(d.visible?'Hide map':'Show map')+(d.label?' for '+d.label:'');
+    if(button.getAttribute('aria-label')!==label){button.setAttribute('aria-label',label);button.setAttribute('aria-expanded',String(d.visible));button.title=label+' (M / D-pad Down)';button.textContent=d.visible?'−':'Map';}
+    const touch=doc.body.classList.contains('touch-input-playing')||doc.body.classList.contains('portrait-web-game')||doc.defaultView?.matchMedia?.('(pointer: coarse)').matches;const width=d.visible?(touch?44:36):48,height=d.radar?(touch?30:25):touch?44:36;
+    const left=Math.max(view.left+d.left*sx+2,Math.min(view.left+d.x*sx-width,view.left+d.right*sx-width-2));
+    const top=Math.max(view.top+d.top*sy+2,Math.min(view.top+d.y*sy,view.top+d.bottom*sy-height-2));
+    const pos=Math.round(left)+':'+Math.round(top)+':'+width+':'+height;
+    if(button.dataset.pos!==pos){button.dataset.pos=pos;button.style.left=Math.round(left)+'px';button.style.top=Math.round(top)+'px';button.style.width=width+'px';button.style.height=height+'px';}
+  }
+}
+

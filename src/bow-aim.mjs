@@ -1,3 +1,4 @@
+import {growthScale} from './strange-mushroom.mjs';
 import {ITEMS,itemKind,stat} from './items.mjs';
 import {rangedLaunchOrigin,shotLift} from './ranged-launch.mjs';
 import {chargedProjectileRange,arrowFlightGravity,arrowBeyondWorld,chargedSpellDiameter} from './projectile-range.mjs';
@@ -7,10 +8,10 @@ import {boomerangDirection,boomerangRange,equippedGlaiveSlot,projectBoomerangTur
 import {drawBoomerangReturnGuide} from './boomerang.mjs';
 import {combatTuning} from './combat-workshop-settings.mjs';
 import {magicBoltColor} from './magic-bolt-render.mjs';
-export function projectedAimTrajectory(actor,{origin,direction,kind,slot='hand1',charge=0,world=null,maxDistance=560}={}){
+export function projectedAimTrajectory(actor,{origin,direction,kind,slot='hand1',charge=0,world=null,maxDistance=560*growthScale(actor)}={}){
  if(!origin||!direction||!['bow','magic','boomerang'].includes(kind))return [];
  if(kind==='boomerang'){
-  const range=Math.min(maxDistance,boomerangRange(ITEMS[actor.equipment?.[slot]],charge));
+  const range=Math.min(maxDistance,boomerangRange(ITEMS[actor.equipment?.[slot]],charge)*growthScale(actor));
   const blocked=world?.projectileBlocked?(x,y)=>world.projectileBlocked(x,y,1,false,actor):null;
   const turn=projectBoomerangTurn(origin,direction,range,blocked),heading=boomerangDirection(direction.x,direction.y);
   const distance=Math.hypot(turn.x-origin.x,turn.y-origin.y),z=16;
@@ -20,11 +21,11 @@ export function projectedAimTrajectory(actor,{origin,direction,kind,slot='hand1'
   return points;
  }
  const length=Math.hypot(direction.x,direction.y),dx=length?direction.x/length:0,dy=length?direction.y/length:1;
- const distance=Math.min(maxDistance,chargedProjectileRange(charge));
+ const distance=Math.min(maxDistance,chargedProjectileRange(charge,growthScale(actor)));
  const strength=Math.max(0,Math.min(1,charge/1.2));
- const speed=kind==='bow'?(rules.bowSpeed+strength*rules.bowBonusSpeed)*(1+stat(actor,'arrowSpeed')):260;
+ const speed=kind==='bow'?(rules.bowSpeed+strength*rules.bowBonusSpeed)*(1+stat(actor,'arrowSpeed'))*growthScale(actor):260;
  const height=kind==='bow'?(origin.z??18):16;
- const gravity=kind==='bow'?arrowFlightGravity(speed,charge,height,!!origin.deckShot):0;
+ const gravity=kind==='bow'?arrowFlightGravity(speed,charge,height,!!origin.deckShot,growthScale(actor)):0;
  const vz=kind==='bow'?20+(origin.deckShot?0:70*strength):0;
  const radius=kind==='magic'?chargedSpellDiameter(strength)/2:1;
  const step=kind==='magic'?4:2;

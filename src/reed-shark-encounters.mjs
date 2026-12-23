@@ -1,3 +1,5 @@
+import {nightWildAggro} from './night-wildlife.mjs';
+import {damageDebug,traceDiskIntersection,traceHalfDisk} from './damage-range-debug.mjs';
 import { REED_SHARK_HABITATS, reedShark, reedSharkHabitat } from './reed-shark-data.mjs';
 import { clearShot } from './navigation.mjs';
 import { nearbyEnemyTrap, triggerEnemyTrap } from './enemy-traps.mjs';
@@ -52,12 +54,12 @@ export function reedSharkTargets(g,e,targets){
  for(const id of [retaliating,e.reedSharkTarget]){
   if(id==null)continue;
   const p=targets.find(p=>p.id===id);
-  if(p&&withinLeash(p)&&gap(e,p)<pursuitDistance)return [p];
+  if(p&&withinLeash(p)&&gap(e,p)<pursuitDistance*nightWildAggro(g,e))return [p];
  }
  if(field&&e.reedSharkTarget!=null)return [];
  // An idle shark can notice someone on its verge. The longer leash only
  // applies after the shark notices a target or takes a hit.
- return targets.filter(p=>gap(e,p)<noticeDistance&&(!field||distanceBeyondField(field,p)<34));
+ return targets.filter(p=>gap(e,p)<noticeDistance*nightWildAggro(g,e)&&(!field||distanceBeyondField(field,p)<34));
 }
 
 function move(g,e,target,speed,dt,detour=false){
@@ -125,6 +127,7 @@ function tickPounce(g,e,targets,dt){
  e.timer=leap.recovery;
  e.cooldown=1.6;
  e.poseTime=0;
+ if(damageDebug.enemy)traceDiskIntersection(g,'enemy',leap.x,leap.y,leap.radius,e.x,e.y,leap.radius,'Shark leap • disk intersection',e);
  for(const target of targets){
   if(gap(leap,target)<=leap.radius&&gap(e,target)<=leap.radius&&
      (target.jumpHeight||0)<16&&clearShot(g,e,target)){
@@ -185,6 +188,7 @@ export function tickReedShark(g,e,targets,dt){
   e.timer-=dt;
   if(e.timer>0){e.poseTime=(1-e.timer/(e.reedBiteWindup||.48))*.48;return;}
   const p=targets.find(p=>p.id===e.reedBiteTarget);
+  if(damageDebug.enemy)traceHalfDisk(g,'enemy',e.x,e.y,reach+9,e.faceX,e.faceY,-2,'Shark bite',e);
   if(p&&gap(e,p)<reach+9&&((p.x-e.x)*e.faceX+(p.y-e.y)*e.faceY)>-2&&(p.jumpHeight||0)<16&&clearShot(g,e,p)){
    g.hurt(p,e.damage,e);
   }

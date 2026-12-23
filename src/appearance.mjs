@@ -28,7 +28,7 @@ export const HAIR_STYLES = {
   netmaker_plait: "Netmaker’s thick plait",
   marsh_sweep: "Windswept marsh cut",
 };
-export const FACE_STYLES={classic:'Classic',old:'Old',freckles:'Freckles',scar:'Scar',glasses:'Glasses',elf:'Elf ears',beard:'Full beard',stubble:'Stubble',goatee:'Goatee',warpaint:'War paint',rosy_cheeks:'Rosy cheeks',brinebell_soft:'Brinebell soft cheeks',brinebell_broad:'Brinebell broad jaw',brinebell_high:'Brinebell high cheekbones'};
+export const FACE_STYLES={classic:'Classic',old:'Old',freckles:'Freckles',scar:'Scar',glasses:'Glasses',elf:'Elf ears',beard:'Full beard',stubble:'Stubble',goatee:'Goatee',warpaint:'War paint',rosy_cheeks:'Rosy cheeks',brinebell_soft:'Brinebell soft cheeks',brinebell_broad:'Brinebell broad jaw',brinebell_high:'Brinebell high cheekbones',glasses_round:'Round glasses',glasses_rect:'Rectangular glasses',sunglasses:'Sunglasses',long_beard:'Long beard'};
 export const hairCoversEar=style=>['bob','long','curls','waves','afro','locs','shag','fiddler_curls','salt_ringlets','marsh_sweep'].includes(style);
 export const DEFAULT_APPEARANCE = {
   heightLevel: "3",
@@ -131,7 +131,7 @@ export function appearanceControls(root, value, changed, options = {}) {
       (v) => (value.hairColor = v),
     );
     addSelect('Face details',Object.entries(FACE_STYLES),value.face||'classic',v=>value.face=v);
-    addSelect('Facial hair',Object.entries(FACIAL_HAIR_STYLES),value.facialHair||({beard:'fullbeard',goatee:'goatee',stubble:'stubble'}[value.face])||'none',v=>value.facialHair=v);
+    addSelect('Facial hair',Object.entries(FACIAL_HAIR_STYLES),value.facialHair||({beard:'fullbeard',goatee:'goatee',stubble:'stubble',long_beard:'longbeard'}[value.face])||'none',v=>value.facialHair=v);
     root.append(grid);
     const note = document.createElement("p");
     note.className = "appearance-help";

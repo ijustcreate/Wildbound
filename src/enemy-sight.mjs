@@ -2,7 +2,7 @@
 export function enemyCanSeeTarget(enemy, target) {
   if(target.fate==='ghost')return false;
   if (!target || target.room || target.hp <= 0) return false;
-  if (target.underBridge || target.quicksandUnder) return false;
+  if (target.underBridge || target.underWildIce || target.quicksandUnder) return false;
   const submerged = target.swimming && (target.diveDepth || 0) > .12;
   return !submerged || ['crocodile', 'alligator'].includes(enemy.kind);
 }

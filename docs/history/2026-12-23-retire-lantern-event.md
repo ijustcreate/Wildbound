@@ -1,0 +1,5 @@
+# Retire incomplete Homestead lantern event
+
+The specific unfinished home card wild-7 ("The White Hush Comes Home", relight path/porch/door lantern) is removed from the authored deck and ignored when an old custom board pack supplies it. The separate Bayou lantern quest and decorative lanterns remain unchanged. A saved in-progress quest, pending home-card result, old forecast and associated hint are silently removed on restore; the pawn position, roll result, turn order, unrelated card history, existing victory marks, inventory and loot remain intact. Normal result dismissal and subsequent turns continue without spawning a replacement or granting an arbitrary reward. Repeated cleanup is idempotent.
+
+Verification: 6/6 focused and full-deck regression tests; 13/13 muted native game/renderer checks including two complete home deck cycles, actual native non-travel roll, legacy checkpoint restore before first frame, no old hint, no reward/mark change, normal dismissal, next actual roll. Zero renderer errors.

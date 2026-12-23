@@ -107,7 +107,7 @@ export function railServiceForPlayer(t,p,groups){
  if(!t.railServiceState)return t.railService??'A';
  const riding=railServiceOfRide(t,p.trainRide);
  if(riding)return riding;
- if(p.northernAquarium||p.northernSquidLift)return 'B';
+ if(p.northernAquarium||p.northernSquidLift||p.northernTunnel)return 'B';
  if(p.ui?.railService==='B'||p.ui?.railService==='A')return p.ui.railService;
  if(t.design.activeRoom)return 'A';
  groups??=railwayServiceCars(t);

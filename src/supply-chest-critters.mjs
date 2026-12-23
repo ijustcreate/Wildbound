@@ -1,3 +1,4 @@
+import {observeBabblefishCritter} from './babblefish-emotes.mjs';
 import {insideSparrowShelter} from './sparrow-habitat.mjs';
 // Saved, seeded perch visitors. Rendering never changes state or consumes RNG.
 export function ensureChestCritter(chest,environment,g){
@@ -24,6 +25,7 @@ export function tickChestCritters(g,dt){
 }
 export function drawChestCritter(c,chest,time){
   const a=chest.critter;if(!a||a.phase==='gone')return;
+  observeBabblefishCritter(c,a,{id:chest.id??chest.x+':'+chest.y,offset:9});
   c.save();c.translate(Math.round(a.x),Math.round(a.y));
   const flap=Math.floor(time*(a.phase==='fleeing'?18:3))%2;
   if(a.phase==='fleeing')c.globalAlpha=Math.min(1,(3.5-a.time)/.6);

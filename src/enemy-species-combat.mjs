@@ -1,3 +1,5 @@
+import {damageDebug,traceCircle,traceCone} from './damage-range-debug.mjs';
+import {hornedPriestCanHeal,hornedPriestHealAmount} from './horned-king-phase.mjs';
 import {boardTableSupport} from './board-table.mjs';
 import {rangedFootwork} from './ranged-footwork.mjs';
 import {requestEnemyGroupTurn,enemyGroupBusy,enemyGroupPosition} from './enemy-group-combat.mjs';
@@ -7,6 +9,7 @@ import {navigateEnemy,clearShot,collisionOffset} from './navigation.mjs';
 import {tickJump,startJump} from './jumping.mjs';
 import {enemyQuiver,retrieveEnemyArrows} from './arrow-supplies.mjs';
 import {nearbyEnemyTrap,triggerEnemyTrap} from './enemy-traps.mjs';
+import {navigateKitchenMonkey,tickKitchenDisposition} from './kitchen-monkeys.mjs';
 import {tickBananaAttack} from './enemy-banana.mjs';
 import {chargeContactRadius,chargeRecoveryTime,openChargeCounter} from './counterattack.mjs';
 import {forgetHiddenTarget} from './enemy-sight.mjs';
@@ -53,7 +56,7 @@ import {approachDelta} from './crowd-grid.mjs';
 import {decision} from './simulation-cadence.mjs';
 export function tickSpeciesCombat(g,e,dt,targets){
  let base=SPECIES_ATTACKS[e.kind];const cfg=creatures[e.kind];
- if(!base||e.combatRole||cfg?.edited&&!e.tickTockCrocodile||e.faction==='ally'||e.controlledBy||e.hunterPet||e.pet)return false;
+ if(!base||e.combatRole||cfg?.edited&&!e.tickTockCrocodile&&!e.hornedKingPriest||e.faction==='ally'||e.controlledBy||e.hunterPet||e.pet)return false;
  if(e.hp<=0)return true;
  if(e.tickTockCrocodile){
   if(e.tickTockSleeping||!g.trainTest?.design.wildLands||g.trainTest.design.activeRoom)return true;
@@ -96,6 +99,7 @@ export function tickSpeciesCombat(g,e,dt,targets){
   return true;
  }
  if(e.spawnReadyAt>g.time)return true;
+ if(tickKitchenDisposition(g,e,dt))return true;
  if(e.kind==='bat'&&e.holidayTown==='holiday-halloween'){
   targets=targets.filter(target=>target.y<batwoodLimit);
   // The belfry garden is a refuge. Keep the existing rush and windup in the woods.
@@ -161,9 +165,11 @@ export function tickSpeciesCombat(g,e,dt,targets){
    if(s.support){
     if(s.support==='heal'){
      const ally=g.enemies.find(a=>a.id===s.supportTarget&&a.hp>0&&a.group===e.group);
-     if(ally&&Math.hypot(ally.x-e.x,ally.y-e.y)<390&&clearShot(g,e,ally)&&(e.mana??12)>=12){
-      const heal=e.kind==='skeleton_wizard'?Math.max(18,ally.maxHp*.28):e.kind==='necromancer'?34:22;
-      ally.hp=Math.min(ally.maxHp,ally.hp+heal);if(e.maxMana)e.mana-=12;e.healCooldown=e.kind==='skeleton_wizard'?20:6;e.healEffect=.8;
+     if(ally&&hornedPriestCanHeal(e,ally)&&Math.hypot(ally.x-e.x,ally.y-e.y)<390&&clearShot(g,e,ally)&&(e.mana??12)>=12){
+      const heal=e.hornedKingPriest?hornedPriestHealAmount(ally):e.kind==='skeleton_wizard'?Math.max(18,ally.maxHp*.28):e.kind==='necromancer'?34:22;
+      const before=ally.hp;ally.hp=Math.min(ally.maxHp,ally.hp+heal);if(e.maxMana)e.mana-=12;
+      if(e.hornedKingPriest&&ally.hp>before){e.priestHealCharges--;g.onSound?.('heal',e);}
+      e.healCooldown=e.hornedKingPriest?7:e.kind==='skeleton_wizard'?20:6;e.healEffect=.8;
       g.effects?.push({x:ally.x,y:ally.y-28,text:'+',color:'#d4edaf',life:.6});
      }
     }else if(s.support==='summon'){g.summonNecromancerMinions?.(e);e.summonCooldown=Math.max(e.summonCooldown||0,4);}
@@ -195,7 +201,9 @@ export function tickSpeciesCombat(g,e,dt,targets){
    for(let k=0;k<steps&&!blocker;k++){
     const x=e.x,y=e.y;g.moveActor(e,s.dx*distance/steps,s.dy*distance/steps,base.fly);
     const stopped=Math.hypot(e.x-x,e.y-y)<distance/steps*.3;
+    if(damageDebug.enemy)traceCircle(g,'enemy',e.x,e.y,e.kind==='snake'?Math.max(base.width,26):base.width,'Rush center • shield +8',e,'sample');
     for(const q of targets)if(!s.hits.includes(q.id)&&Math.hypot(q.x-e.x,q.y-e.y)<chargeContactRadius(e,q,e.kind==='snake'?Math.max(base.width,26):base.width)&&clearShot(g,e,q)){
+     if(damageDebug.enemy)traceCircle(g,'enemy',e.x,e.y,chargeContactRadius(e,q,e.kind==='snake'?Math.max(base.width,26):base.width),'Rush • resolved contact radius',e,'sample');
      s.hits.push(q.id);const hp=q.hp,impact=g.hurt(q,e.damage,e,{charge:true});
      if(impact==='caught'){blocker=q;break;}
      if(impact==='hit'||impact==='blocked')s.rushContact=true;
@@ -208,6 +216,7 @@ export function tickSpeciesCombat(g,e,dt,targets){
    if(wall)e.speciesWallMiss=true;
   }else if(!s.struck&&1-s.remaining/Math.max(.01,s.duration)>=.3){
    s.struck=true;e.attack=base.active;
+   if(damageDebug.enemy)traceCone(g,'enemy',e.x,e.y,attack.range,s.dx,s.dy,base.arc??.3,'Species melee • center test',e);
    for(const q of targets){const x=q.x-e.x,y=q.y-e.y,r=Math.hypot(x,y);if(r>attack.range||(x*s.dx+y*s.dy)/Math.max(1,r)<(base.arc??.3)||!clearShot(g,e,q))continue;
     const hp=q.hp;g.hurt(q,e.damage*(finisher?1.25:1),e);
     if(e.kind==='monkey'&&beh.steal!==false&&q.hp<hp&&q.traps>0){q.traps--;e.speciesStolen=true;}
@@ -234,7 +243,7 @@ export function tickSpeciesCombat(g,e,dt,targets){
  e.faceX=dx;e.faceY=dy;
  if(beh.jump&&base.style!=='rush'&&d>65&&d<180&&!e.jumpHeight)startJump(e);
  if(base.style==='support'){
-  const ally=g.enemies.filter(a=>a!==e&&a.hp>0&&a.group===e.group&&a.hp<a.maxHp&&Math.hypot(a.x-e.x,a.y-e.y)<390).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp)[0];
+  const ally=g.enemies.filter(a=>a!==e&&a.hp>0&&a.group===e.group&&a.hp<a.maxHp&&hornedPriestCanHeal(e,a)&&Math.hypot(a.x-e.x,a.y-e.y)<390).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp)[0];
   const support=ally&&e.healCooldown<=0&&(e.mana??12)>=12?'heal':e.kind==='necromancer'&&e.summonCooldown<=0?'summon':e.kind==='skeleton_wizard'&&d<420&&e.cooldown<=0?'bolt':null;
   if(support&&(support==='summon'||clearShot(g,e,support==='heal'?ally:p))&&requestEnemyGroupTurn(g,e,p,{mode:support==='bolt'?'attack':'support',flightSpeed:support==='bolt'?210:0})){
    const next=speciesPhase(e,'windup',support==='summon'?1:base.windup);next.targetId=p.id;next.support=support;next.supportTarget=ally?.id;next.style='ranged';return true;
@@ -274,7 +283,7 @@ export function tickSpeciesCombat(g,e,dt,targets){
   }
   else if((backline||e.kind==='lion')&&!(targetVisible??decision(g,e,'rangedSight',d,
     ()=>({target:p,visible:clearShot(g,e,p)}),hint=>hint.target===p).visible))navigateEnemy(g,e,p,dt);
-  else if(occupied){if(!backline||d>180)navigateEnemy(g,e,enemyGroupPosition(g,e,p,{backline,range:attack.range}),dt);}
+  else if(occupied){if(!backline||d>180){if(e.kitchenMonkey)navigateKitchenMonkey(g,e,p,dt);else navigateEnemy(g,e,enemyGroupPosition(g,e,p,{backline,range:attack.range}),dt);}}
   else if(circling){
    const side=e.orbit||((Number(e.id)||0)%2?1:-1),radial=d<100?-.65:d>155?.5:0;
    const mx=dx*radial-dy*side,my=dy*radial+dx*side,length=Math.hypot(mx,my)||1;
@@ -283,7 +292,7 @@ export function tickSpeciesCombat(g,e,dt,targets){
    if(!e.moving)navigateEnemy(g,e,p,dt);
   }
   else if(backline&&!footwork.plant&&(d<145||allyInAttackLane(g,e,dx,dy,d,16))){const side=(Number(e.id)||0)%2?1:-1;navigateEnemy(g,e,{x:e.x-dx*55-dy*side*60,y:e.y-dy*55+dx*side*60},dt);}
-  else if(d>(backline?260:occupied?80:attack.range*.8))navigateEnemy(g,e,p,dt);
+  else if(d>(backline?260:occupied?80:attack.range*.8)){if(e.kitchenMonkey)navigateKitchenMonkey(g,e,p,dt);else navigateEnemy(g,e,p,dt);}
  }
  if(e.kind==='fire_elemental'&&beh.fireTrail&&Math.hypot(e.x-before.x,e.y-before.y)>.01&&g.time>=(e.speciesTrailAt||0)){
   g.firePatches??=[];if(g.firePatches.length<60)g.firePatches.push({x:Math.floor(e.x/32)*32,y:Math.floor(e.y/32)*32,life:1.6,damage:cfg.stats.burnDamage||3,tick:0});e.speciesTrailAt=g.time+.44;

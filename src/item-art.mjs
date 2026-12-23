@@ -1,3 +1,6 @@
+import {paintGreyAlienItem} from './grey-alien-art.mjs';
+import {paintBuriedTreasure,BURIED_TREASURE_ITEMS} from './buried-treasure-items.mjs';
+import {paintWardrobeItem,WARDROBE_ITEMS} from './wardrobe-items.mjs';
 import {swordIds,swordIcon} from './sword-art.mjs';
 import {shieldIds} from './shield-art.mjs';
 import {outlineIcon,outlineWidth} from './item-outline.mjs';
@@ -11,6 +14,8 @@ import {drawMerlinHatIcon} from './merlin-hat-art.mjs';
 import {drawMerlinRobeIcon,drawMerlinWand} from './merlin-outfit-art.mjs';
 import {paintSkeletonItem} from './skeleton-item-art.mjs';
 import {paintReaperItem} from './reaper-art.mjs';
+import {paintHockeyItem} from './hockey-gear-art.mjs';
+import {HOCKEY_ITEMS} from './hockey-items.mjs';
 import {paintChristmasItem} from './christmas-art.mjs';
 import {paintHolidayItem} from './holiday-items.mjs';
 import {paintGhostItem} from './ghost-art.mjs';
@@ -25,6 +30,7 @@ import {detailRaster} from './humanoid-hd.mjs';
 import {paintKeeperItem} from './keeper-gear-art.mjs';
 import {paintRoseItem} from './cemetery-briar.mjs';
 import {paintPumpkinItem} from './pumpkin-art.mjs';
+import {paintFigureSkates} from './figure-skate-art.mjs';
 import {paintCursedAxeIcon} from './cursed-axe-art.mjs';
 import {paintDarkLordWand} from './dark-lord-wand-art.mjs';
 import {drawRedwoodItem} from './redwood-items.mjs';
@@ -79,6 +85,8 @@ for (const id of Object.keys(ITEMS))
   if (!ITEM_ART_TYPES.includes(id)) ITEM_ART_TYPES.push(id);
 import {drawCountIcon} from './dracula-art.mjs';
 export function paintItem(c, type) {
+  if(paintGreyAlienItem(c,type,24))return;
+  if(paintBuriedTreasure(c,type,24)||paintWardrobeItem(c,type,24))return;
   const custom=ITEMS[type]?.artPixels;if(Array.isArray(custom)&&custom.length===576){custom.forEach((color,i)=>{if(typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color)){c.fillStyle=color;c.fillRect(i%24,Math.floor(i/24),1,1);}});return;}
   if(atelierIcon(c,type,24))return;
   if(type==='wildbound_compass'||type==='gravekeeper_light'){
@@ -147,6 +155,8 @@ export function paintItem(c, type) {
     const r=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
     r(8,2,8,7,'#414b4d');r(9,3,6,5,'#8b9596');r(5,9,14,8,'#414b4d');r(6,10,12,6,'#858f90');r(7,16,4,6,'#697476');r(13,16,4,6,'#697476');r(11,4,2,1,'#b7c0bf');r(12,5,1,1,'#b7c0bf');r(11,7,1,1,'#b7c0bf');return;
   }
+  if(paintHockeyItem(c,type,24))return;
+  if(type==='white_figure_skates')return paintFigureSkates(c,24);
   if(type==='cursed_axe')return paintCursedAxeIcon(c);
   if(type==='dark_lord_wand')return paintDarkLordWand(c,{x:8,y:17},{x:19,y:3});
   if(paintSkeletonItem(c,type))return;
@@ -1126,6 +1136,23 @@ export function detailedItemCanvas(type,dye=null){
  const key='detail:'+outlineWidth()+':'+type+':'+(dye||'');if(cache.has(key))return cache.get(key);
  const custom=ITEMS[type]?.artPixels;
  let base;
+ if(type==='babblefish'||type==='grey_alien_head'){
+  base=document.createElement('canvas');base.width=base.height=48;paintGreyAlienItem(base.getContext('2d'),type);
+  const out=outlineIcon(base);if(cache.size>=512)cache.delete(cache.keys().next().value);cache.set(key,out);return out;
+ }
+ if(Object.hasOwn(HOCKEY_ITEMS,type)){
+  base=document.createElement('canvas');base.width=base.height=48;paintHockeyItem(base.getContext('2d'),type);
+  const out=outlineIcon(base);if(cache.size>=512)cache.delete(cache.keys().next().value);cache.set(key,out);return out;
+ }
+ if(type==='white_figure_skates'){
+  base=document.createElement('canvas');base.width=base.height=48;paintFigureSkates(base.getContext('2d'));
+  const out=outlineIcon(base);if(cache.size>=512)cache.delete(cache.keys().next().value);cache.set(key,out);return out;
+ }
+ if(Object.hasOwn(BURIED_TREASURE_ITEMS,type)||Object.hasOwn(WARDROBE_ITEMS,type)){
+  base=document.createElement('canvas');base.width=base.height=48;
+  const ctx=base.getContext('2d');if(!paintBuriedTreasure(ctx,type))paintWardrobeItem(ctx,type);applyItemDye(ctx,dye,48);
+  const out=outlineIcon(base);if(cache.size>=512)cache.delete(cache.keys().next().value);cache.set(key,out);return out;
+ }
  if(atelierPieces[type]&&!(Array.isArray(custom)&&custom.length===576)){
   base=document.createElement('canvas');
   base.width=base.height=48;

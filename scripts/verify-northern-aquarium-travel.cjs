@@ -1,0 +1,71 @@
+const {app,BrowserWindow}=require('electron');
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const base=path.resolve(__dirname,'..',process.env.WILDBOUND_VERIFY_APP||'.');
+const output=path.resolve(__dirname,'../test-output',process.env.WILDBOUND_AQUARIUM_OUTPUT||'aquarium-travel');
+fs.mkdirSync(output,{recursive:true});
+app.setPath('userData',fs.mkdtempSync(path.join(os.tmpdir(),'wildbound-aquarium-')));
+app.commandLine.appendSwitch('mute-audio');
+app.whenReady().then(async()=>{
+ const win=new BrowserWindow({show:false,width:1170,height:756,useContentSize:true,webPreferences:{offscreen:true,backgroundThrottling:false}});
+ win.webContents.setAudioMuted(true);const errors=[];win.webContents.on('console-message',event=>{if(event.level==='error')errors.push(event.message);});
+ const timer=setTimeout(()=>app.exit(2),120000);
+ try{await win.loadFile(path.join(base,'index.html'),{query:{tools:'1'}});
+ const r=await win.webContents.executeJavaScript('('+playtest+')().catch(error=>({failure:error.stack}))');
+ if(r.failure)throw Error(r.failure);
+ for(const [name,data] of Object.entries(r.images))fs.writeFileSync(path.join(output,name+'.png'),Buffer.from(data,'base64'));
+ delete r.images;r.errors=errors;fs.writeFileSync(path.join(output,'report.json'),JSON.stringify(r,null,2));console.log(JSON.stringify(r));if(errors.length)throw Error(errors.join('\n'));app.exit(0);
+ }catch(error){console.error(error.stack,errors);app.exit(1);}finally{clearTimeout(timer);}
+});
+async function playtest(){
+ await wildboundBoot.ready;const frame=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=()=>0;await new Promise(resolve=>frame(resolve));
+ const {Game}=await import('./src/core.mjs'),{Renderer}=await import('./src/render.mjs'),{enterWildLands}=await import('./src/wild-lands.mjs');
+ const {northernAquariumRoute,northernAquariumTube,squidWaterBlocked}=await import('./src/northern-squid-water.mjs');
+ const {nearestReefSwimPoint,tunnelProjection}=await import('./src/northern-aquarium-travel.mjs');
+ const {trainWorld}=await import('./src/train-track.mjs'),{trainPrompt}=await import('./src/train-test.mjs');
+ const {saveSession,restoreSession}=await import('./src/session.mjs');
+ const Tools=wildboundPolishTest,g=new Game(()=>.37,{deferWorld:true}),p=g.addPlayer('keyboard','Reef Explorer');
+ g.start();g.persist=()=>{};g.onSound=()=>{};
+ const checks=[],images={},sizes=[];const check=(ok,name)=>{if(!ok)throw Error(name);checks.push(name);};
+ check(enterWildLands(g,{persistent:true}).ok,'Normal Wilds entry');
+ const t=g.trainTest;t.terrainStream?.worker.terminate();delete t.terrainStream;t.streamDisabled=true;t.preparing=false;g.sky.elapsed=160;Tools.game=g;Tools.show('play');
+ const renderer=new Renderer(document.querySelector('#game-canvas'),Tools.assets);Tools.renderer=renderer;
+ const drawActor=renderer.animator.draw.bind(renderer.animator);let actorDraws=[];
+ renderer.animator.draw=(c,a,time,size)=>{if(a.id===p.id)actorDraws.push({size,x:a.x,y:a.y,swimming:a.swimming});return drawActor(c,a,time,size);};
+ const draw=(name,actor=p)=>{actorDraws=[];renderer.cameraOwnerIds=[actor.id];renderer.cameraOverride={x:actor.x,y:actor.y,zoom:1};renderer.camera={...renderer.cameraOverride};renderer.trainScene=null;renderer.draw(g,.032,{sealCapture:true});images[name]=renderer.canvas.toDataURL().split(',')[1];sizes.push({name,actorDraws});return actorDraws;};
+ const tick=(n=1,input={})=>{for(let i=0;i<n;i++)g.update(.05,{keyboard:input});};
+ const place=q=>{Object.assign(p,q,{room:null,ui:null,swimming:false,trainDeck:false,underBridge:false,trainGround:0,groundHeight:0,jumpHeight:0,jumpVelocity:0,diveDepth:0,breath:20,charge:0,consumeInput:false});delete p.trainRide;delete p.northernAquarium;delete p.northernTunnel;};
+ const tube=northernAquariumTube(northernAquariumRoute(t));
+ for(const [q,sign,name] of [[tube[0],1,'west'],[tube.at(-1),-1,'east']]){
+  place(trainWorld(q,-sign*38,0));p.tunnelMouthAfter=0;tick(1);check(/Enter glass tunnel/.test(trainPrompt(g,p)),name+' surface entrance prompt');
+  let draws=draw(name+'-mouth');check(draws.some(d=>d.size===43),name+' surface actor size 43');
+  tick(1,{interact:true});check(p.northernTunnel&&!p.swimming,name+' actual interaction enters dry tunnel');
+  tick(7,{x:Math.cos(q.a)*sign,y:Math.sin(q.a)*sign});
+  check(p.northernTunnel&&tunnelProjection(t,p.x,p.y).distance<61,name+' walked within tube');
+  draws=draw(name+'-inside');check(draws.some(d=>d.size===43&&!d.swimming&&Math.abs(d.y-(p.y-p.northernTunnelZ))<1),name+' actor rendered inside with size 43 and rail elevation');
+  for(let i=0;i<40&&p.northernTunnel;i++)tick(1,{x:-Math.cos(q.a)*sign,y:-Math.sin(q.a)*sign});
+  check(!p.northernTunnel&&!p.swimming,name+' exited to shore');tick();
+ }
+ const start=nearestReefSwimPoint(t,{x:7080,y:-4610});place(start);tick(20);
+ check(p.swimming&&!p.northernAquarium&&p.breath===20,'Ordinary surface swimming with full breath');
+ check(draw('surface-swimming').some(d=>d.size===43),'Normal surface swimmer renders at size 43');
+ for(let i=0;i<130&&!p.northernAquarium;i++)tick(1,{attack:true});
+ check(p.northernAquarium&&Math.abs(p.breath-15)<.06,'Held dive enters reef with 75% breath');
+ check(Math.hypot(p.x-start.x,p.y-start.y)<1,'Reef retains world position exactly when clear');
+ check(draw('reef-swimming').some(d=>d.size===43&&d.swimming),'Reef swimmer rendered size 43');
+ const breath=p.breath;tick(20);check(p.northernAquarium&&p.breath<breath-.9,'Release dive underwater continues depleting breath');
+ const at={x:p.x,y:p.y};tick(10,{x:1});check(p.x>at.x&&!squidWaterBlocked(t,p.x,p.y,8),'Reef movement respects reef and glass collision');
+ const returnAt={x:p.x,y:p.y},remaining=p.breath;tick(1,{jump:true});
+ check(!p.northernAquarium&&p.swimming&&p.diveDepth===0&&p.breath===remaining&&Math.hypot(p.x-returnAt.x,p.y-returnAt.y)<1,'Jump returns to matching surface position with remaining breath');
+ draw('surfaced');tick(5);check(p.breath>remaining,'Breath refills only on surface');
+ for(let i=0;i<130&&!p.northernAquarium;i++)tick(1,{attack:true});check(p.northernAquarium,'Second controlled dive succeeds');
+ p.breath=.05;tick(2);check(!p.northernAquarium&&!p.swimming&&p.hp>0&&p.field.aquariumWashouts===1&&p.breath===20,'Death at zero breath washes character safely ashore');draw('washed-ashore');
+  const guest=g.addPlayer('gamepad0','Surface Guest',true);check(!!guest,'Added second party member to disposable test');
+ place(start);Object.assign(guest,{x:start.x+60,y:start.y,swimming:true,diveDepth:0,breath:20,trainGround:0,groundHeight:0,jumpHeight:0});
+ tick(5);for(let i=0;i<130&&!p.northernAquarium;i++)tick(1,{attack:true});
+ check(p.northernAquarium&&!guest.northernAquarium&&guest.breath===20,'Mixed party: only diver transferred, guest breath preserved');
+ renderer.cameraOverride=null;renderer.cameraOwnerIds=null;renderer.draw(g,.032);
+ const panes=renderer.splitViews||[];
+ check(panes.length===2&&panes.every(pane=>pane.players.length===1),'Mixed surface/reef party uses separate actual rendered panes');
+ images['mixed-surface-reef']=renderer.canvas.toDataURL().split(',')[1];
+ return {checks,images,sizes,title:document.title};
+}

@@ -1,3 +1,4 @@
+import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 import {damageEnemy} from './enemy-damage.mjs';
 import {clearShot,navigateEnemy} from './navigation.mjs';
 import {ALAN_EQUIPMENT} from './items.mjs';
@@ -52,6 +53,7 @@ export function tickAlan(g,e,dt){
   }
   if(target&&distance(e,target)<61&&e.cooldown<=0&&clearShot(g,e,target)){
     const reach=distance(e,target)||1;e.faceX=(target.x-e.x)/reach;e.faceY=(target.y-e.y)/reach;
+    if(damageDebug.player)traceCircle(g,'player',e.x,e.y,61,'Alan companion strike',e);
     damageEnemy(target,e.damage);target.killedBy=owner?.id??g.players[0]?.id;
     e.cooldown=.75;e.attack=.35;e.animationAction='attack';e.poseTime=0;
   }else if(e.attack>0){e.animationAction='slash';e.poseTime=1-e.attack/.35;}

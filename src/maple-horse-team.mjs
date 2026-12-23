@@ -1,9 +1,11 @@
-import {X,Y} from './maple-court.mjs';
+import {X,Y,businesses,courtWater,offCourt} from './maple-court.mjs';
+import {wildHomestead} from './wild-homestead-layout.mjs';
 import {drawGreyhavenHorse} from './greyhaven-stable-art.mjs';
 import {prairieWagon} from './maple-frontier.mjs';
 import {carProject} from './car-projection.mjs';
+import {startJump,releaseJump,tickJump} from './jumping.mjs';
 import {drawReedStable} from './maple-stable-art.mjs';
-import {WAGON_FLOOR,wagonLocal,wagonSeat,wagonForRider,underWagonCover,carryWagon} from './maple-wagon.mjs';
+import {WAGON_FLOOR,wagonLocal,wagonSeat,wagonForRider,underWagonCover,carryWagon,wagonBlocks} from './maple-wagon.mjs';
 
 // Ground anchors use the same heading convention as the street vehicles.
 const forward=a=>({x:Math.sin(a),y:-Math.cos(a)});
@@ -50,6 +52,34 @@ export function mapleTeamTarget(g,p){
  if(dist(p,stable)<68)return {action:'info',label:'READ STABLE NOTICE'};
  return null;
 }
+// A horse dismount is a short movement on the rider's current world layer,
+// not a teleport. Check the whole route and the detached walker's landing.
+function safeMapleDismount(g,p,h,s){
+ const floors=wildHomestead(g.trainTest.design)?.floors||[];
+ const inside=(x,y,pad=0)=>businesses.some(b=>x>b.left-pad&&x<b.right+pad&&y>b.top-pad&&y<b.front+pad)||
+  floors.some(f=>x>f.x-pad&&x<f.x+f.w+pad&&y>f.y-pad&&y<f.y+f.h+pad);
+ const radius=8;
+ if(inside(h.x,h.y))return null; // A horse already indoors must ride out.
+ const walker={...p,mapleHorseId:undefined,mapleWagonId:undefined,jumpHeight:0,groundHeight:0};
+ const stepClear=(x,y,last,padding=radius)=>!offCourt(x,y,radius)&&courtWater(x,y)==='grass'&&!inside(x,y,last?padding:0)&&
+  !g.blocked?.(x,y,radius,false,false,false,0,0,false,last?walker:p)&&
+  !s.wagons.some(w=>wagonBlocks(w,x,y,radius,0,walker));
+ // Prefer either side; diagonal/front/rear alternatives are tested only
+ // when blocked. A real horse footprint is 12; the dismounted player is 8.
+ // Nearby eaves can hide a physically valid rider. Prefer a visible
+ // patch beyond their overhang, but allow a smaller legal gap if needed.
+ for(const padding of [48,radius])for(const distance of [26,34,42]){
+  for(const direction of [0,4,1,7,3,5,2,6]){
+   const a=h.heading+direction*Math.PI/4,dx=Math.cos(a)*distance,dy=Math.sin(a)*distance;
+   const point={x:h.x+dx,y:h.y+dy},steps=Math.ceil(distance/3);
+   if(!stepClear(point.x,point.y,true,padding))continue;
+   let clear=true;
+   for(let i=1;i<steps;i++)if(!stepClear(h.x+dx*i/steps,h.y+dy*i/steps,false)){clear=false;break;}
+   if(clear)return point;
+  }
+ }
+ return null;
+}
 export function useMapleTeam(g,p,t){
  const s=state(g),{horse:h,wagon:w}=t;
  if(t.action==='hitch'){
@@ -59,11 +89,15 @@ export function useMapleTeam(g,p,t){
   if(wagon?.driver!=null||h.rider!=null){g.message?.('Dismount or leave the driver seat first.');return true;}
   if(wagon)delete wagon.horseId;delete h.wagonId;
  }else if(t.action==='mount'){
-  h.rider=p.id;p.mapleHorseId=h.id;Object.assign(p,{x:h.x,y:h.y});
+  h.rider=p.id;p.mapleHorseId=h.id;
+  const dir=forward(h.heading);Object.assign(p,{x:h.x,y:h.y,faceX:dir.x,faceY:dir.y,moving:false,walking:false,moveSpeed:0,mapleSpur:0});
  }else if(t.action==='dismount'){
-  delete h.rider;delete p.mapleHorseId;h.speed=0;
-  const step=carProject({x:h.x,y:h.y,heading:h.heading},23,0);
-  if(!g.blocked?.(step.x,step.y,8,false,false,false,0,0,false,p))Object.assign(p,step);
+  if(p.jumpHeight>0){g.message?.('Land before dismounting.');return true;}
+  const step=safeMapleDismount(g,p,h,s);
+  if(!step){h.speed=0;p.mapleSpur=0;Object.assign(p,{moving:false,walking:false,moveSpeed:0});
+   g.message?.('No room to dismount. Ride to clear ground.');g.onSound?.('menuError',p);return true;}
+  delete h.rider;delete p.mapleHorseId;h.speed=0;delete p.mapleSpur;
+  Object.assign(p,step,{moving:false,walking:false,moveSpeed:0,jumpHeld:false,jumpHeight:0,jumpVelocity:0,groundHeight:0});
  }else if(t.action==='seat'){
   const seat=t.passenger?'passenger':'driver';
   if(w[seat]!=null)return true;
@@ -84,6 +118,33 @@ export function useMapleTeam(g,p,t){
  else g.message?.('Hitch a horse before driving.');
  g.persist?.();return true;
 }
+// Unhitched mounts follow the movement stick, not the wagon's throttle
+// and steering. No reverse gear or turn-in-place delay.
+function tickFreeMapleHorse(g,p,h,input,old,dt){
+ const spur=input.horseSpur??input.attack,prev=old.horseSpur??old.attack;
+ p.mapleSpur=Math.max(0,(p.mapleSpur||0)-dt);
+ if(spur&&!prev)p.mapleSpur=1.3;
+ if(input.jump&&!old.jump)startJump(p);
+ if(!input.jump)releaseJump(p);
+ p.jumpHeld=!!input.jump;
+ tickJump(p,dt,g);
+ const mx=input.x||0,my=input.y||0,len=Math.hypot(mx,my),before={x:h.x,y:h.y};
+ if(len>.10){
+  const speed=p.mapleSpur?246:92,duration=speed*dt/Math.max(1,len);
+  const steps=Math.max(1,Math.ceil(len*duration/3)),dx=mx*duration/steps,dy=my*duration/steps;
+  const clear=(x,y)=>!g.blocked(x,y,12,false,false,false,0,p.jumpHeight||0,false,p);
+  for(let i=0;i<steps;i++){
+   if(dx&&clear(h.x+dx,h.y))h.x+=dx;
+   if(dy&&clear(h.x,h.y+dy))h.y+=dy;
+  }
+  h.heading=Math.atan2(mx,-my);
+ }
+ const moved=dist(h,before),dir=forward(h.heading);
+ h.speed=dt?moved/dt:0;
+ Object.assign(p,{x:h.x,y:h.y,faceX:dir.x,faceY:dir.y,moving:moved>.01,
+  walking:moved>.01&&!p.mapleSpur,moveSpeed:h.speed,step:(p.step||0)+moved*.13});
+ return true;
+}
 export function tickMapleTeam(g,p,input,old,dt){
  const bed=wagonForRider(g,p);
  if(bed&&input.interact&&!old.interact)return useMapleTeam(g,p,{action:'rear',wagon:bed,riding:true});
@@ -101,6 +162,7 @@ export function tickMapleTeam(g,p,input,old,dt){
   Object.assign(p,wagonSeat(w,true),{faceX:dir.x,faceY:dir.y,moving:false,walking:false});
   return true;
  }
+ if(h&&!w)return tickFreeMapleHorse(g,p,h,input,old,dt);
  const team=w?s.horses.find(q=>q.id===w.horseId):h;
  const gas=-(input.y||0),steer=input.x||0;
  const spur=input.horseSpur??input.attack,prev=old.horseSpur??old.attack;
@@ -149,7 +211,9 @@ export function drawMapleRider(c,g,p,animator){
  const h=s.horses.find(h=>h.id===p.mapleHorseId);
  if(!h)return false;
  drawGreyhavenHorse(c,{...h,faceX:p.faceX,faceY:p.faceY,moving:p.moving,
-  animationAction:p.moving?'walk':'idle'},g.time,h.coat,p,animator);
+  moveSpeed:p.moveSpeed,jumpHeight:p.jumpHeight||0,
+  animationAction:p.jumpHeight?'jump':p.moving?(p.mapleSpur?'gallop':'walk'):'idle',
+  poseTime:p.jumpHeight?Math.min(.99,(p.jumpAge||0)/.66):undefined},g.time,h.coat,p,animator);
  return true;
 }
 export function drawMapleTeams(c,g,objects,bounds){

@@ -55,12 +55,12 @@ export function drawCreationPreview(c,appearance,{width=240,height=160,mode='ful
  if(model.nativeHumanoidRevision===1)head.y++;
  // drawPlayer scales the rig about its feet before painting the head.
  const rigScale=model.gameplayScale??1;
- const close=mode!=='full',face=mode==='face';
+ const close=mode!=='full',face=mode==='face',longBeard=face&&(appearance.face==='long_beard'||appearance.facialHair==='longbeard');
  // Reserve vertical room for the highest crest and topknot in narrow panels.
  const scale=close
-  ?Math.max(1,Math.floor(Math.min((height-10)/(face?23:26),width/(face?19:22))/rigScale))
+  ?Math.max(1,Math.floor(Math.min((height-10)/(face?(longBeard?30:23):26),width/(face?19:22))/rigScale))
   :Math.max(1,Math.min(7,Math.floor((scene?height*.86:height-10)/(scene?45:48)),Math.floor(width/30)));
- const center=close?(head.y-4.5)*rigScale:-22;
+ const center=close?(head.y-(longBeard?1.25:4.5))*rigScale:-22;
  c.clearRect(0,0,width,height);c.save();c.imageSmoothingEnabled=false;
  if(c.clip){c.beginPath();c.rect(0,0,width,height);c.clip();}
  c.fillStyle='#102922';c.fillRect(0,0,width,height);

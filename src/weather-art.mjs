@@ -3,10 +3,11 @@ import { nearbyScenery } from "./performance.mjs";
 import {rainActive,weatherIntensity} from './wet-weather.mjs';
 import { sightRadius,daylight } from './night-cycle.mjs';
 import {houseLightSources} from './house-lights.mjs';
+import {maskHouseRoofFog} from './house-roof.mjs';
 import { rules } from "./definitions.mjs";
 import {overlookNorth} from './overlook-maze-layout.mjs';
 let fogCanvas, memoryCanvas, memoryKey, memorySet;
-export function drawFog(ctx, g, camera, w, h) {
+export function drawFog(ctx, g, camera, w, h, roofs=[]) {
   if (g.phase !== "play") return;
   // Fog is deliberately soft. A half-resolution mask preserves its world-space
   // footprint while reducing blur/compositing pixels by three quarters.
@@ -74,6 +75,10 @@ export function drawFog(ctx, g, camera, w, h) {
   for(const source of houseLightSources(g)){
     const radius=source.radius*camera.zoom,x=w/2+(source.x-camera.x)*camera.zoom,y=h/2+(source.y-camera.y)*camera.zoom;
     const glow=c.createRadialGradient(x,y,0,x,y,radius);glow.addColorStop(0,'#000');glow.addColorStop(.55,'#000c');glow.addColorStop(1,'#0000');c.fillStyle=glow;c.beginPath();c.arc(x,y,radius,0,Math.PI*2);c.fill();
+  }
+  if(roofs.length){
+    c.save();c.translate(w/2,h/2);c.scale(camera.zoom,camera.zoom);c.translate(-camera.x,-camera.y);
+    maskHouseRoofFog(c,roofs);c.restore();
   }
   c.globalCompositeOperation = "source-over";
   ctx.save();

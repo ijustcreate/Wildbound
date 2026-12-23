@@ -1,3 +1,4 @@
+import {wildNight,nightWildAggro,nightWildDamage} from './night-wildlife.mjs';
 import {DEN_GATE} from './spider-den.mjs';
 import {WEB_CLEAR_SECONDS} from './spider-web-art.mjs';
 import {tickWildRoam,stopWildRoam} from './wild-roaming.mjs';
@@ -15,6 +16,7 @@ import {brinebellClearing} from './brinebell-layout.mjs';
 import {WILD_HOMESTEAD,WILDS_OVERLOOK,inOverlookGround} from './overlook-maze-layout.mjs';
 import {PIRATE_SHIP_BERTH} from './pirate-ship.mjs';
 import {wildLandsPathAt} from './wild-lands-geography.mjs';
+import {wildDesertQuicksandAt} from './wild-desert-quicksand.mjs';
 import {initializeImp} from './imps.mjs';
 import {initializeZombie} from './zombies.mjs';
 import {zombieRole,equipBellkeeper} from './zombie-roles.mjs';
@@ -23,7 +25,7 @@ import {stopCrabPincer} from './crab-pincer.mjs';
 import {wildHomesteadAt,wildHomesteadBackyardAt} from './wild-homestead-layout.mjs';
 import {inBayouGoblinHut} from './bayou-goblin-hut-layout.mjs';
 import {reedwatchSafePoint,reedwatchArenaAt,reedwatchSpawnAlternates} from './reedwatch-layout.mjs';
-import {MERLOCK_CAMP_AGGRO,MERLOCK_CAMP_WAKE,merlockCampGround,merlockCampOf,strollMerlockCamp} from './wild-merlock-camps.mjs';
+import {MERLOCK_CAMP_AGGRO,MERLOCK_CAMP_WAKE,merlockCampGround,merlockCampOf,strollMerlockCamp,tickMerlockNightRest} from './wild-merlock-camps.mjs';
 import {effectiveMerlockCamps} from './live-edit-spawns.mjs';
 import {interruptShoreGoblin} from './shore-goblin-state.mjs';
 import {mossbellSafePoint} from './wild-slime-hollow-site.mjs';
@@ -31,10 +33,14 @@ import {moonveilSafePoint} from './wild-runic-sanctuary-site.mjs';
 import {hogwartsEstateAt,wildLandsTop} from './wild-north-geography.mjs';
 import {initializeAnaconda} from './anaconda-body.mjs';
 import {GREYHAVEN_FOX_PLANS,initializeVixenPresto} from './forest-fox-habitat.mjs';
+import {FROSTMERE_FROZEN_LAKE,frostmereFrozenLakeDepthAt} from './frostmere-lake-layout.mjs';
+import {nativeWildTile,nativeWildIceCoverAt} from './wild-native-biomes.mjs';
 
 const biomeGroups={
  forest:[['wolf','wolf'],['boar'],['vine','snake'],['spider'],['forest_fox','forest_fox']],
  jungle:[['tiger'],['monkey','snake'],['carnivorous_flower'],['spider'],['tarantula']],
+ // The north desert supports ordinary scorpions, mostly solitary with occasional pairs.
+ desert:[['scorpion'],['scorpion'],['scorpion','scorpion']],
  ice:[['frost_skeleton_mage','skeleton_unarmed'],['water_elemental'],['white_lion'],['wolf','wolf']],
  graveyard:[['skeleton','skeleton_unarmed'],['zombie','zombie'],['ghost'],['skeleton_wizard','skeleton_unarmed']],
  house:[['beetle'],['vine'],['imp'],['spider']],
@@ -65,6 +71,34 @@ const onFoot=p=>activeExplorer(p)&&!p.swimming;
 const shoreTarget=p=>activeExplorer(p)&&!p.vehicleId&&!(p.diveDepth>.12);
 const collisionNeighbors=[[42,0],[-42,0],[0,42],[0,-42]];
 const runtimes=new WeakMap();
+
+// Shore residents use the authored lake polygon, not arbitrary snow
+// coordinates. Outward samples leave room for trees, rail and footpaths;
+// the normal fixed-placement checks settle each persistent home.
+export const FROSTMERE_ELEMENTAL_PLANS=Object.freeze(
+ Array.from({length:4},(_,sector)=>{
+  const polygon=FROSTMERE_FROZEN_LAKE.outline,key='frostmere-bank-elemental:'+sector,positions=[];
+  for(const offset of [0,1,-1,2,-2,3,-3]){
+   const i=(sector*Math.floor(polygon.length/4)+4+offset+polygon.length)%polygon.length,[x,y]=polygon[i];
+   const dx=x-FROSTMERE_FROZEN_LAKE.x,dy=y-FROSTMERE_FROZEN_LAKE.y,len=Math.hypot(dx,dy);
+   for(const outward of [48,76,100]){
+    const point={x:Math.round(x+dx/len*outward),y:Math.round(y+dy/len*outward)};
+    const depth=frostmereFrozenLakeDepthAt(point.x,point.y);
+    if(depth<=-24&&depth>=-128)positions.push(point);
+   }
+  }
+  return {key,biome:'ice',members:[{kind:'water_elemental',key,positions,newArrival:true,iceBankOnly:true}]};
+ }));
+function frozenBank(t,x,y){
+ const tile=nativeWildTile(t,x,y);
+ if(tile!=='snow')return false;
+ const depth=frostmereFrozenLakeDepthAt(x,y);
+ if(depth<0&&depth>=-128)return true;
+ // Smaller procedural frozen ponds use the native solid-cover query, not
+ // the land mask. Probe neighbors only when a spawn candidate is due.
+ return [32,64,96].some(radius=>[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]].some(([dx,dy])=>
+  nativeWildIceCoverAt(t,x+dx*radius,y+dy*radius)));
+}
 
 // The forest sentries share ordinary defeat, hibernation and population limits.
 // Keep the doorway and return lane free of spawn points.
@@ -124,20 +158,28 @@ function groupPlan(d,cx,cy,key){
   // A sleeping zombie keeps its role even if it wakes with a different actor ID.
   if(kind==='zombie')return {kind,key:`${key}:${index}`,positions:positionsFor(index),newArrival:true,
     zombieVariant:zombieRole(Math.floor(roll(231+index)*3),roll(237+index),biome==='graveyard'&&index===0)};
-  return {kind,key:`${key}:${index}`,positions:positionsFor(index),newArrival:!occasional||roll(181)<1/3};
+  return {kind,key:`${key}:${index}`,positions:positionsFor(index),newArrival:!occasional||roll(181)<1/3,iceBankOnly:biome==='ice'&&kind==='water_elemental'};
  });
+ const nightSpider=biome==='forest'&&kinds[0]!=='spider'&&roll(285)<.74?{kind:'spider',key:key+':night-spider',positions:positionsFor(15),newArrival:true,nocturnal:true}:null;
  const slime=slimeHabitats[biome]&&{kind:'slime',key:`${key}:slime`,positions:positionsFor(11),newArrival:roll(195)<.47,
   slimeBiome:slimeHabitats[biome],slimeVariant:Math.floor(roll(199)*3)};
- return {key,biome,members,slime,pack:wolves,dens:wolves?positionsFor(0):null};
+ return {key,biome,members,slime,nightSpider,pack:wolves,dens:wolves?positionsFor(0):null};
 }
 
-function fixedPlacement(g,t,plan,member,point,live){
+function fixedPlacement(g,t,plan,member,point,live,establishedHome=false){
  const {x,y}=point,d=t.design,r=actorRadius(member);
  if(x<32||y<wildLandsTop(d)+32||x>d.width-32||y>d.height-32||wildLandsGround(d,x,y)!==plan.biome||
-    wildLandsSurfaceAt(d,x,y)!=='grass'||wildBiomeSafe(t,x,y,member.key)||!d.activeRoom&&wildLandsPathAt(x,y))return false;
+    wildLandsSurfaceAt(d,x,y)!=='grass'||wildBiomeSafe(t,x,y,member.key)||!d.activeRoom&&(wildLandsPathAt(x,y)||wildDesertQuicksandAt(x,y)))return false;
  if(!d.activeRoom&&[t.route,...(t.otherRoutes||[])].some(route=>route&&nearestTrainTrack(route,x,y).distance<105))return false;
  if(live.some(e=>distance(e,point)<54))return false;
  if(!streamRegion(t,x,y,4))return null;
+ if(member.iceBankOnly&&!establishedHome){
+  // The four persistent homes replace incidental extra spawns on this lake.
+  // Smaller frozen pools can still spawn their own residents.
+  const signed=frostmereFrozenLakeDepthAt(x,y);
+  if(!member.key.startsWith('frostmere-bank-elemental:')&&signed>=-144)return false;
+  if(!frozenBank(t,x,y))return false;
+ }
  if(g.blocked(x,y,r+6))return false;
  return collisionNeighbors.some(([dx,dy])=>!g.blocked(x+dx,y+dy,r));
 }
@@ -152,6 +194,7 @@ function spawn(g,plan,member,point,record,healthScale=1){
   state:'hunt',faceX:0,faceY:1,step:0,attack:0,cooldown:1.05,flash:0,dx:0,dy:0,timer:1,tacticTime:1.6,
   orbit:1,temperament:'patient',
  };
+ if(member.nocturnal)enemy.nocturnalForestSpider=true;
  if(member.role){
   enemy.name='Merlock';
   enemy.merlockCamp=plan.key;enemy.merlockPost=member.index;
@@ -168,6 +211,7 @@ function spawn(g,plan,member,point,record,healthScale=1){
  if(kind==='slime'){enemy.slimeBiome=member.slimeBiome;enemy.slimeVariant=member.slimeVariant;}
  g.configureCreature(enemy,false);
  if(enemy.faction!=='enemy')return null;
+ if(kind==='water_elemental'&&plan.biome==='ice')enemy.name='Ice Elemental';
  if(plan.nest){
   if(kind==='spider_egg'&&!record?.hatched)Object.assign(enemy,{hatchSprite:'spider',hp:24,maxHp:24,speed:0,damage:0,hatchIn:record?.hatchIn??20,eggPhase:enemy.id*.71,state:'idle'});
   else if(kind!=='spider')Object.assign(enemy,{kind:'baby_spider',sprite:'spider',hp:28,maxHp:28,speed:95,damage:5});
@@ -301,7 +345,7 @@ function hibernate(g,t,anchors){
  let far=null;
  for(const e of g.enemies){
   if(!e.wildSpawnKey||e.hp<=0)continue;
-  if(e.wildSpawnRoom!==roomKey(t.design)||!anchors.some(p=>distance(p,e)<SLEEP_DISTANCE)){
+  if(e.wildSpawnRoom!==roomKey(t.design)||!anchors.some(p=>distance(p,e)<SLEEP_DISTANCE)||e.nocturnalForestSpider&&!wildNight(g)&&!anchors.some(p=>distance(p,e)<420)){
    (far??=new Set()).add(e);
    const progress=t.wildBiomeSpawns??={};
    const spawnedAt=e.wildSpawnKey===SWAMP_ANACONDA?progress[SWAMP_ANACONDA]?.spawnedAt:undefined;
@@ -409,6 +453,7 @@ export function tickWildBiomeSpawns(g){
  }
  let placed=0,tries=0;
  const plans=!d.activeRoom&&anchors.some(p=>distance(p,DEN_GATE)<WAKE_FAR)?[sentries]:[];
+ if(!d.activeRoom&&!t.activeTwilightReality)plans.push(...FROSTMERE_ELEMENTAL_PLANS.filter(plan=>plan.members.some(member=>member.positions.some(at=>anchors.some(p=>distance(p,at)<WAKE_FAR)))));
  if(!d.activeRoom)plans.push(...GREYHAVEN_FOX_PLANS.filter(plan=>plan.members.some(member=>anchors.some(p=>distance(p,member.positions[0])<WAKE_FAR))));
  for(const cell of [...area.values()].sort((a,b)=>a.gap-b.gap)){
   if(!runtime.plans.has(cell.key))runtime.plans.set(cell.key,groupPlan(d,cell.x,cell.y,cell.key));
@@ -428,7 +473,7 @@ export function tickWildBiomeSpawns(g){
       g.players.some(p=>p.hp>0&&distance(p,point)<(plan===sentries?84:WAKE_NEAR)))continue;
    if(live.filter(e=>distance(e,point)<WAKE_FAR).length>=MAX_LOCAL)continue;
    if(++tries>18)return true;
-   const clear=fixedPlacement(g,t,plan,member,point,live);
+   const clear=fixedPlacement(g,t,plan,member,point,live,Boolean(record?.home));
    if(clear===null)continue;
    if(!clear){
     if(!record?.home&&!live.some(e=>distance(e,point)<54))invalid.add(index);
@@ -443,6 +488,11 @@ export function tickWildBiomeSpawns(g){
   }
   return false;
  };
+ // A modest extra roaming spider from selected non-nest forest cells; existing local and global caps still own population.
+ if(wildNight(g))for(const plan of plans){
+  if(live.filter(e=>e.nocturnalForestSpider).length>=4)break;
+  if(plan.nightSpider&&placeMember(plan,plan.nightSpider))return;
+ }
  for(const plan of plans){
   if(plan.pack){
    placed+=placePack(g,t,plan,live,active,anchors,()=>++tries<=18);
@@ -460,19 +510,19 @@ export function wildBiomeTargets(g,enemy,targets){
  if(tier||targets.some(p=>p.redwoodTier>0))targets=targets.filter(p=>(p.redwoodTier||0)===tier);
  if(!enemy.wildSpawnKey&&!enemy.wildMountain)return targets;
  const t=g.trainTest,camp=merlockCampOf(enemy);
- const shore=enemy.kind==='shore_goblin',eligible=shore?shoreTarget:onFoot;
+ const shore=enemy.kind==='shore_goblin',eligible=shore?shoreTarget:onFoot,mult=nightWildAggro(g,enemy);
  const retaliation=enemy.wildRetaliation;
  if(retaliation){
-  const attacker=targets.find(p=>p.id===retaliation.owner&&eligible(p)&&distance(p,enemy)<CHASE_RADIUS);
+  const attacker=targets.find(p=>p.id===retaliation.owner&&eligible(p)&&distance(p,enemy)<CHASE_RADIUS*mult);
   if(attacker&&retaliation.until>g.time&&(enemy.wildMountain||!wildBiomeSafe(t,attacker.x,attacker.y,enemy.wildSpawnKey)))return [attacker];
   delete enemy.wildRetaliation;
  }
- const x=camp?.x??enemy.homeX,y=camp?.y??enemy.homeY,territory=camp?MERLOCK_CAMP_AGGRO:CHASE_RADIUS;
+ const x=camp?.x??enemy.homeX,y=camp?.y??enemy.homeY,territory=camp?MERLOCK_CAMP_AGGRO:CHASE_RADIUS*mult;
  const previous=enemy.wildAwareOf;
  const visible=targets.filter(p=>{
   const pursuing=shore&&previous?.includes(p.id);
   if(!eligible(p)||Math.hypot(p.x-x,p.y-y)>=(pursuing?CHASE_RADIUS:territory))return false;
-  const radius=previous?.includes(p.id)?PURSUIT_RADIUS:NOTICE_RADIUS;
+  const radius=(previous?.includes(p.id)?PURSUIT_RADIUS:NOTICE_RADIUS)*mult;
   return (p.x-enemy.x)**2+(p.y-enemy.y)**2<radius*radius&&(enemy.wildMountain||!wildBiomeSafe(t,p.x,p.y,enemy.wildSpawnKey));
  });
  // A pet or follower crossing the path should not screen an eligible player.
@@ -488,7 +538,7 @@ export function wildBiomeTargets(g,enemy,targets){
 const duels=new WeakMap();
 function nearbyRival(g,e,previous){
  const side=monsterFaction(e);
- if(!side||e.stun>0||e.frozen>0||e.sleeping>0||e.state==='snared'||e.shoreAction||
+ if(!side||e.stun>0||e.frozen>0||e.sleeping>0||e.merlockSleeping||e.state==='snared'||e.shoreAction||
     e.returningToWildSpawn||e.tactics||e.speciesCombat||e.attack>0)return;
  if(!g.players.some(p=>p.hp>0&&!p.room&&!p.disconnected&&!p.lobbyDisconnected&&!p.unavailable&&!p.spectator&&
     (p.redwoodTier||0)===(e.redwoodTier||0)&&distance(p,e)<530))return;
@@ -540,7 +590,7 @@ export function tickWildSkirmish(g,e,dt,targets,damageEnemy){
   e.poseTime=Math.min(1,duel.windup/duration);
   if(duel.windup>=duration){
    duel.windup=0;duel.cooldown=stats?.recovery||.95;
-   damageEnemy(opponent,e.damage,'physical',{g,secondary:true});
+   damageEnemy(opponent,e.damage*nightWildDamage(g,e),'physical',{g,secondary:true});
    g.onSound?.('swing',e);
   }
  }
@@ -551,7 +601,8 @@ export function tickWildBiomeLeash(g,e,dt,targets){
  if(!e.wildSpawnKey||e.hp<=0||e.stun>0||e.frozen>0||e.sleeping>0||e.state==='snared')return false;
  const x=e.homeX-e.x,y=e.homeY-e.y,distance=Math.hypot(x,y);
  const camp=merlockCampOf(e);
- const inRange=camp?Math.hypot(e.x-camp.x,e.y-camp.y)<(e.wildAwareOf?.length?CHASE_RADIUS:MERLOCK_CAMP_AGGRO):distance<CHASE_RADIUS;
+ if(camp&&tickMerlockNightRest(g,e,dt,targets))return true;
+ const inRange=camp?Math.hypot(e.x-camp.x,e.y-camp.y)<(e.wildAwareOf?.length?CHASE_RADIUS:MERLOCK_CAMP_AGGRO):distance<CHASE_RADIUS*nightWildAggro(g,e);
  if(targets.length)stopWildRoam(e);
  if(targets.length&&(inRange||e.wildRetaliation)&&!e.returningToWildSpawn)return false;
  if(camp&&!targets.length&&distance<21&&!e.attack&&!e.shoreAction){

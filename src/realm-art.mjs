@@ -1,3 +1,4 @@
+import {makeHollowdeepPropSprite,drawHollowdeepProp} from './hollowdeep-prop-art.mjs';
 import {drawShadowWoodlandProp} from './shadow-woodland-props.mjs';
 import {drawShadowForestTree} from './shadow-moonveil-tree.mjs';
 import {paintBayouHabitat,paintBayouBridge,makeBayouLandmarkSprite,drawBayouWaterMotion} from './bayou-detail.mjs';
@@ -21,6 +22,7 @@ export function realmSpritePainter(){
  return {s,rect,poly,oval};
 }
 export function makeRealmSprite(kind){
+ const hollowdeep=makeHollowdeepPropSprite(kind);if(hollowdeep)return hollowdeep;
  const underworld=makeUnderworldSprite(kind);if(underworld)return underworld;
  if(['bayou_shrine','bayou_ruin','bayou_snag','bayou_landing'].includes(kind))return makeBayouLandmarkSprite(kind);
  if(kind==='mangrove'||kind==='old_cypress')return makeSwampTreeSprite(kind);
@@ -114,6 +116,7 @@ export function drawRealmProp(c,p,time,g={},renderOptions={}){
  if(p.kind==='ceiling_stalactite'&&!g.realmEditor)return true;
  const y=p.rootY??p.y+p.size*.19;
  const library=renderOptions.spriteLibrary||g.spriteLibrary;
+ if(drawHollowdeepProp(c,p,y,library))return true;
  const resourceType=realmAsset(p.kind)?.type,resourceScale=realmResourceScale(p);
  c.save();
  if(!p.distant&&!p.depleted&&['underworld_gate','underworld_ribs','soul_brazier','soul_candles','underworld_columns','underworld_bones','underworld_urn','underworld_rubble'].includes(p.kind)){c.fillStyle=renderOptions.dynamicShadows?'#050d192b':'#050d1955';c.beginPath();c.ellipse(p.x+3,y+2,p.size*.28,p.size*.055,0,0,Math.PI*2);c.fill();}

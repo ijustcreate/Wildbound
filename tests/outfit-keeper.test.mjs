@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Game} from '../src/core.mjs';
+import {Profiles,prepareCharacterBackup} from '../src/profiles.mjs';
+import {saveSession,restoreSession} from '../src/session.mjs';
+import {freshCharacter,ITEMS,SLOTS,refreshVitals,equip} from '../src/items.mjs';
+import {ensureOutfits,activateOutfit,outfitEdit,unlockOutfit,renameOutfit,outfitGear} from '../src/outfit-keeper.mjs';
+const newHero=()=>({...freshCharacter('hero-1','Tester'),hp:50,mana:31});
+const setup=()=>{const g=new Game(()=>.37),p=g.addPlayer('pad:0');g.start();g.openingBoard=false;g.scenery=[];g.terrain.fill('grass');p.x=p.y=400;g.portal(p);const door=g.portals.find(d=>d.owner===p.id);p.x=door.x;p.y=door.y;g.enterRoom(p,door);p.inventory=[{type:'legendary_essence',qty:2},{type:'sword',qty:1,sockets:['azure_bead'],roll:{damage:3}},{type:'rifle',qty:1}];return {g,p};};
+
+test('Legacy gear initializes the free set without a second copy; unlock costs exactly one essence each',()=>{
+ const p=newHero();p.equipment.hand1='sword';p.inventory=[{type:'legendary_essence',qty:2}];assert(ensureOutfits(p));assert.equal(p.activeOutfit,0);assert.equal(p.outfits[0].equipment.hand1,null);assert.equal(outfitGear(p,0).equipment.hand1,'sword');assert.equal(p.outfits[1].unlocked,false);assert(unlockOutfit(p,1));assert.equal(p.inventory[0].qty,1);assert.equal(unlockOutfit(p,1),false);assert(unlockOutfit(p,2));assert(!p.inventory[0]);assert.equal(p.equipment.hand1,'sword');
+});
+test('Inactive equipment retains sockets and rolls, and repeatedly switching never duplicates or consumes equipment or refills vitals',()=>{
+ const p=newHero();p.equipment.hand1='sword';p.equipmentSockets={hand1:['azure_bead']};p.equipmentRolls={hand1:{damage:7}};p.inventory=[{type:'legendary_essence',qty:1},{type:'rifle',qty:1,sockets:[],roll:{damage:2}}];assert(unlockOutfit(p,1));assert(outfitEdit(p,1,'store',1,'hand1'));assert.equal(p.equipment.hand1,'sword');assert.equal(p.outfits[1].equipment.hand1,'rifle');assert.equal(p.outfits[1].equipment.hand2,'occupied');assert(!p.inventory[1]);
+ for(let n=0;n<3;n++){assert(activateOutfit(p,1));assert.equal(p.equipment.hand1,'rifle');assert.equal(p.equipment.hand2,'occupied');assert.deepEqual(p.equipmentRolls.hand1,{damage:2});assert.equal(p.outfits[1].equipment.hand1,null);assert.equal(p.outfits[0].equipment.hand1,'sword');assert(activateOutfit(p,0));assert.equal(p.equipment.hand1,'sword');assert.deepEqual(p.equipmentSockets.hand1,['azure_bead']);assert.deepEqual(p.equipmentRolls.hand1,{damage:7});}
+ assert.equal(p.hp,50);assert.equal(p.mana,31);assert.equal(p.inventory.filter(Boolean).length,0);
+});
+test('Full backpack blocks withdrawal or two-hand replacement without partial edits',()=>{
+ const p=newHero();p.inventory=[{type:'legendary_essence',qty:1},{type:'rifle',qty:1}];assert(unlockOutfit(p,1));assert(outfitEdit(p,1,'store',1,'hand1'));p.inventory=Array.from({length:32},()=>({type:'hat',qty:1}));const before=JSON.stringify(p);assert.equal(outfitEdit(p,1,'withdraw',0,'hand2'),false);assert.equal(JSON.stringify(p),before);assert.equal(outfitEdit(p,1,'store',0,'feet'),false);assert.equal(JSON.stringify(p),before);
+});
+test('Normal inventory changes update the selected set without using an additional slot',()=>{
+ const p=newHero();p.inventory=[{type:'legendary_essence',qty:1},{type:'sword',qty:1,roll:{damage:1}}];assert(unlockOutfit(p,1));assert(activateOutfit(p,1));assert(equip(p,1));assert.equal(p.equipment.hand1,'sword');assert(activateOutfit(p,0));assert.equal(p.equipment.hand1,null);assert.equal(p.outfits[1].equipment.hand1,'sword');assert.equal(p.inventory.filter(Boolean).length,0);
+});
+test('NPC dialogue gates confirmation, rename, and edits; inventory quick switch cannot unlock or rename',()=>{
+ const {g,p}=setup();g.openInventory(p);g.inventoryAction(p,'outfitRename:No');g.inventoryAction(p,'outfitUnlock');g.inventoryAction(p,'outfitUnlockConfirm');assert.equal(p.outfits[0].name,'Set 1');assert(!p.outfits[1].unlocked);assert(g.openOutfitKeeper(p));assert.equal(p.ui.shop,'outfit-intro');g.inventoryAction(p,'outfitContinue');assert.equal(p.ui.shop,'outfit');g.inventoryAction(p,'outfitSelect:1');g.inventoryAction(p,'outfitUnlock');assert.equal(p.ui.outfitConfirm,1);g.inventoryAction(p,'outfitBack');assert(!p.outfits[1].unlocked);g.inventoryAction(p,'outfitUnlock');g.inventoryAction(p,'outfitUnlockConfirm');assert(p.outfits[1].unlocked);assert.equal(p.inventory[0].qty,1);g.inventoryAction(p,'outfitRename:Caster');assert.equal(p.outfits[1].name,'Caster');g.inventoryAction(p,'outfitPack:1');g.inventoryAction(p,'outfitStore');assert.equal(p.outfits[1].equipment.hand1,'sword');g.inventoryAction(p,'outfitEquip');assert.equal(p.activeOutfit,1);assert.equal(p.equipment.hand1,'sword');g.inventoryAction(p,'outfitBack');assert.equal(p.ui,null);g.openInventory(p);g.inventoryAction(p,'outfitSwitch:0');assert.equal(p.activeOutfit,0);assert.equal(p.outfits[1].equipment.hand1,'sword');
+});
+test('Controller can reach unlocked outfit tabs between head and Pets, choose and equip without altering backpack',()=>{
+ const {g,p}=setup();assert(unlockOutfit(p,1));g.openInventory(p);p.ui.panel='gear';p.ui.index=SLOTS.indexOf('head');const press=input=>{g.update(.05,{[p.device]:{}});g.update(.05,{[p.device]:input});g.update(.05,{[p.device]:{}});};press({up:true});assert(p.ui.outfitSwitchFocus);press({next:true});assert.equal(p.ui.outfitSwitchIndex,1);press({use:true});assert.equal(p.activeOutfit,1);press({up:true});assert(p.ui.petCareSelected);press({down:true});assert(p.ui.outfitSwitchFocus);assert.equal(p.ui.outfitSwitchIndex,1);press({down:true});assert.equal(p.ui.panel,'gear');assert.equal(SLOTS[p.ui.index],'head');assert(!p.ui.petCareSelected);
+});
+test('No swap while ghost, mounted, follower-controlled or dead; wrong device cannot change stored gear',()=>{
+ const {g,p}=setup();assert(unlockOutfit(p,1));g.openInventory(p);for (const [k,v] of [['fate','ghost'],['broomMount',{}],['controlMainLoadout',{}],['hp',0]]){const old=p[k];p[k]=v;g.inventoryAction(p,'outfitSwitch:1');assert.equal(p.activeOutfit,0);p[k]=old;}p.ui.ownerDevice='keyboard';g.inventoryAction(p,'outfitSwitch:1');assert.equal(p.activeOutfit,0);
+});
+test('Saved profile and expedition checkpoint preserve active index and inactive gear with metadata',async()=>{
+ const {g,p}=setup();const profiles=new Profiles();profiles.save=async()=>{};const h=freshCharacter(p.profileId,'Tester');profiles.data.heroes=[h];profiles.assign(p,h);p.inventory=[{type:'legendary_essence',qty:1},{type:'sword',qty:1,sockets:['azure_bead'],roll:{damage:7}}];assert(unlockOutfit(p,1));assert(outfitEdit(p,1,'store',1,'hand1'));assert(renameOutfit(p,1,'Caster'));assert(activateOutfit(p,1));await profiles.capture(g);assert.equal(h.activeOutfit,1);assert.equal(h.equipment.hand1,'sword');assert.equal(h.outfits[1].equipment.hand1,null);assert.equal(h.outfits[1].name,'Caster');const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g)))).players[0];assert.equal(restored.activeOutfit,1);assert.equal(restored.equipment.hand1,'sword');assert.deepEqual(restored.equipmentSockets.hand1,['azure_bead']);assert(activateOutfit(restored,0));assert.equal(restored.outfits[1].equipment.hand1,'sword');
+});
+test('Backup imports preserve valid outfit metadata and reject active duplicate or invalid equipped slot without changing current data',()=>{
+ const p=newHero();p.inventory=[{type:'legendary_essence',qty:1},{type:'sword',qty:1,roll:{damage:7}}];assert(unlockOutfit(p,1));assert(outfitEdit(p,1,'store',1,'hand1'));const current={version:1,heroes:[],sharedStash:[]};const raw={version:1,heroes:[p]};assert.equal(prepareCharacterBackup(raw,current).data.heroes[0].outfits[1].equipmentRolls.hand1.damage,7);
+ const bad=structuredClone(raw);bad.heroes[0].outfits[0].equipment.hand1='sword';assert.throws(()=>prepareCharacterBackup(bad,current),/Invalid outfit storage/);assert.deepEqual(current.heroes,[]);
+ const other=structuredClone(raw);other.heroes[0].outfits[1].equipment.head='sword';assert.throws(()=>prepareCharacterBackup(other,current),/Invalid outfit storage/);
+});
+test('Another player cannot manage the owner outfits or open the keeper in someone else’s storage',()=>{
+ const {g,p}=setup(),visitor=g.addPlayer('keyboard');visitor.room=p.room;visitor.inventory=[{type:'legendary_essence',qty:2}];assert.equal(g.openOutfitKeeper(visitor),false);assert.equal(visitor.ui,null);assert(g.openOutfitKeeper(p));g.inventoryAction(p,'outfitContinue');g.inventoryAction(p,'outfitSelect:1');g.inventoryAction(p,'outfitUnlock');const oldRoom=p.room;p.room='other';g.inventoryAction(p,'outfitUnlockConfirm');assert.equal(p.outfits[1].unlocked,false);p.room=oldRoom;
+});

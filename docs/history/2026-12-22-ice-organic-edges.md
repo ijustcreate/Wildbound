@@ -1,0 +1,7 @@
+# Alpha 202: Organic ice boundaries
+
+- Melt charge 2.1 seconds; no broad heat-preview checkerboard. Refreeze waits 16 seconds and advances from open perimeter (3.5–10 seconds depending on exposed edges). Surface players and swimming enemies keep occupied openings open; under-ice swimming, ten distinct jump contacts and local crack healing remain intact.
+- A cached, world-coherent facet profile rounds convex and concave pixel banks with narrow chips and a rippled waterline, inside the authoritative 16px collision cells. No new terrain scan each frame.
+- At forest-side ice edges the outer 16px of eligible native ice becomes permanent shallow water; protected terrain stays unchanged. Removes frozen-water from land-to-land gradient, preserves grass and snowy banks. Both simulation and art share the shoreline mask; underlying immutable map is not edited.
+- Native actual gameplay audit at Frostmere: 1 second heat safe, thaw around 2 seconds; shoreline at (9096,6056) wades and remains shallow after 45 seconds; neighbor (9080,6056) is ordinary grass, (9112,6056) is intact ice. Pixel silhouette height variation 2→9 with zero pixels outside logical cells; six distinct top-edge heights vs three before. 57 adjacent unit tests passed.
+- Enemy water integration separately proves wolves swim/escape and fight, skeletons sink/drown once, native bats retain flight. No live save or public web change.

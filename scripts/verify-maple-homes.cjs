@@ -117,6 +117,22 @@ async function survey() {
  };
  overhead('map',court.left,court.top,court.right-court.left,court.bottom-court.top,.25,(pen,objects)=>{
   drawCourt(pen,court,objects,true,{time:0,players:[]});
+  // Sample unobstructed driveway centers from the real baked court surface.
+  // Keep the average below pale concrete and ensure native stone joints survive.
+  for(const [u,v] of [[181,58],[146,228],[29,310]]){
+   const x=Math.round((X(u)-court.left)*.25),y=Math.round((Y(v)-court.top)*.25);
+   const pixels=pen.getImageData(x-7,y-7,15,15).data;
+   let total=0,lightest=0,darkest=255,opaque=0;
+   for(let i=0;i<pixels.length;i+=4){
+    const l=(pixels[i]+pixels[i+1]+pixels[i+2])/3;
+    total+=l;lightest=Math.max(lightest,l);darkest=Math.min(darkest,l);
+    if(pixels[i+3]===255)opaque++;
+   }
+   const average=total/(pixels.length/4);
+   const pass=average>=105&&average<=165&&lightest-darkest>=10&&opaque===225;
+   checks.push({driveway:[u,v],average,contrast:lightest-darkest,opaque,pass});
+   if(!pass)throw Error('Driveway lost its muted stone material: '+JSON.stringify(checks.at(-1)));
+  }
   drawHouseRoof(pen,{house,players:[]},undefined,false);
  });
  view('front',floor.x+floor.w/2,floor.y+floor.h+65);

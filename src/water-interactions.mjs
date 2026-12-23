@@ -1,3 +1,4 @@
+import {surfaceArmedSwim} from './swim-equipment.mjs';
 import {drawSnowyOwl} from './snowy-owl-art.mjs';
 import {stationHardscapeHeightAt,stationWaterBlocker} from './railway-station.mjs';
 import {railwaySurface} from './railway-water.mjs';
@@ -20,7 +21,8 @@ import {twilightSwimRenderOffset} from './wildbound-twilight-edge.mjs';
 import {playerHunterPets} from './hunter-pets.mjs';
 import {drawHunterPet} from './hunter-pet-render.mjs';
 import {wildHomestead} from './wild-homestead-layout.mjs';
-import {controlledUnitPresentation} from './controlled-unit.mjs';
+import {controlledUnit,controlledUnitPresentation} from './controlled-unit.mjs';
+import {beholderPetFlies} from './beholder-pet-flight.mjs';
 
 const RIPPLE_LIMIT=8,RIPPLE_SECONDS=.92,STEP_DISTANCE=30,ICE_SHELF_CACHE_LIMIT=768;
 
@@ -163,7 +165,7 @@ void main(){
 export class WaterInteractionRenderer{
  constructor(){
   this.frame=-1;this.failed=false;this.props=new DecorationCache(4*1024*1024);
-  this.contacts=new WeakMap();this.impactSlots=new Float64Array(RIPPLE_LIMIT*4);this.impactUniforms=new Float32Array(RIPPLE_LIMIT*4);
+  this.contacts=new WeakMap();this.seenSplashEffects=new WeakSet();this.impactSlots=new Float64Array(RIPPLE_LIMIT*4);this.impactUniforms=new Float32Array(RIPPLE_LIMIT*4);
   this.impactIndex=0;this.swimmerPositions=new Float32Array(32);this.swimmerHeadings=new Float32Array(32);
   this.iceShelves=new Map();
   this.stats={mode:'uninitialized',donors:0,swimmers:0};
@@ -175,9 +177,17 @@ export class WaterInteractionRenderer{
  }
  collectImpacts(g,visible){
   const now=g.time||0;
+  // Actual contact splash effects supply the water-surface impact even for a
+  // fall that does not use landTime. Effects are consumed once per renderer.
+  const effectList=g.effects||[];let collected=0;
+  for(let i=effectList.length-1;i>=Math.max(0,effectList.length-128)&&collected<RIPPLE_LIMIT;i--){
+   const p=effectList[i],age=(p.duration||1)-p.life;
+   if(p.particle!=='jump-splash'||age<0||age>=RIPPLE_SECONDS||this.seenSplashEffects.has(p)||!visible(p,58,34)||!wet(g,p.x,p.y))continue;
+   this.seenSplashEffects.add(p);this.addImpact(p.x,p.y,now-age,p.waterImpact??1);collected++;
+  }
   for(const a of g.players||[]){
    let previous=this.contacts.get(a);
-   const offFoot=a.room||a.hp<=0||a.vehicleId||a.trainRide||a.trainDeck||a.pirateRide||a.playLogId||a.broomMount||a.wingHover||
+   const offFoot=beholderPetFlies(a.controlledFollowerId!=null?controlledUnit(g,a):a)||a.room||a.hp<=0||a.vehicleId||a.trainRide||a.trainDeck||a.pirateRide||a.playLogId||a.broomMount||a.wingHover||
     a.groundHeight>0||a.trainGround>0||!g.trainTest&&bridgeAt(g,a.x,a.y)&&!a.underBridge;
    const grounded=!offFoot&&!(a.jumpHeight>0),wading=grounded&&!a.swimming;
    const landTime=a.landTime||0;
@@ -186,7 +196,7 @@ export class WaterInteractionRenderer{
     const splash=(g.effects||[]).findLast(p=>p.particle==='jump-splash'&&p.seed===(a.id||0)&&p.life>.72&&
      Math.hypot(p.x-a.x,p.y-a.y)<20);
     const x=splash?.x??a.x,y=splash?.y??a.y;
-    if(wet(g,x,y))this.addImpact(x,y,now-(splash?1-splash.life:Math.max(0,.22-landTime)),splash?.waterImpact??1);
+    if(!splash&&wet(g,x,y))this.addImpact(x,y,now-Math.max(0,.22-landTime),1);
    }
    let distance=0,side=previous?.side??1;
    if(wading&&previous?.wading&&!landing&&now-previous.time<.24){
@@ -211,7 +221,7 @@ export class WaterInteractionRenderer{
    const age=now-slots[i+2],strength=slots[i+3];
    if(!strength||age<0||age>=RIPPLE_SECONDS)continue;
    uniforms[next++]=slots[i];uniforms[next++]=slots[i+1];uniforms[next++]=age;uniforms[next++]=strength;
-   if(strength===1)landings++;else steps++;
+   if(strength!==.54)landings++;else steps++;
   }
   return {landings,steps};
  }
@@ -337,7 +347,7 @@ export class WaterInteractionRenderer{
     ...(g.enemies||[]).filter(actor=>actor.heroFollower)]);
    const actors=[...(g.players||[]),...(g.enemies||[])].filter(a=>
     !hunterCompanions.has(a)&&!sharedCompanions.has(a)&&!a.hunterPet&&!a.room&&a.hp>0&&visible(a,60,68)&&!twilightSwimRenderOffset(a));
-   for(const a of actors.slice(0,16))mirror(a,52,66,'actor',pen=>{const actor={...a,isPlayer:(g.players||[]).includes(a)},shown=a.swimming?{...actor,y:a.y+20,groundHeight:0,equipment:{...a.equipment,hand1:null,hand2:null,cape:null}}:actor;renderer.animator.draw(pen,shown,g.time,actorRenderSize(actor));});
+   for(const a of actors.slice(0,16))mirror(a,52,66,'actor',pen=>{const actor={...a,isPlayer:(g.players||[]).includes(a)},shown=a.swimming?{...actor,y:a.y+20,groundHeight:0,equipment:{...a.equipment,...(surfaceArmedSwim(actor)?{}:{hand1:null,hand2:null}),cape:null}}:actor;renderer.animator.draw(pen,shown,g.time,actorRenderSize(actor));});
    for(const pet of new Set([...hunterCompanions.keys(),...sharedCompanions])){
     if(!Number.isFinite(pet.x)||!Number.isFinite(pet.y)||pet.hp<=0||pet.room||pet.trainRide||
        pet.trainDeck||pet.pirateRide||twilightSwimRenderOffset(pet))continue;

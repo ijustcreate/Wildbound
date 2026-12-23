@@ -351,3 +351,151 @@ test('a ranger wolf, ritual tiger, and station owl have clear spots while Scooby
   }
 });
 
+
+test('stored, pending, and controller-swapped whistles preserve the correct Scooby bond',async()=>{
+ const {reconcileScoobyWhistle,hasScoobyWhistle}=await import('../src/scooby-pet.mjs');
+ for(const container of ['chest','shared','bank','overflow','pending','controlled','bag','stored-bag','starter']){
+  const {p,g}=fixture();assert.ok(recruitScooby(g,p));const item=p.inventory.find(i=>i?.type===whistle);p.inventory=p.inventory.filter(i=>i!==item);
+  if(container==='chest')p.chests=[[item]];
+  if(container==='shared')g.sharedStash=[item];
+  if(container==='bank')p.npcQuests.gringottsLockbox={items:[item]};
+  if(container==='overflow')p.field={overflow:[item]};
+  if(container==='pending')p.npcQuests.train_students={pending:[item]};
+  if(container==='controlled')p.controlMainLoadout={inventory:[item]};
+  if(container==='bag')p.inventory.push({type:'bag',qty:1,contents:[item]});
+  if(container==='stored-bag')p.chests=[[{type:'relic_bag',qty:1,contents:[item]}]];
+  if(container==='starter')p.starterChest=[item];
+  assert.equal(hasScoobyWhistle(g,p),true,container);assert.equal(reconcileScoobyWhistle(g,p,true),false,container);assert.equal(ownsScooby(p),true,container);
+ }
+});
+test('deleting a bound whistle returns Scooby, old saved characters befriend him again, and co-op stays isolated',async()=>{
+ const {canRecoverScooby,reconcileScoobyWhistle}=await import('../src/scooby-pet.mjs');
+ const {mysteryVisitors,interactMystery,mysteryDialogue,mysteryDialogueAction}=await import('../src/mystery-inc.mjs');
+ const {saveSession,restoreSession}=await import('../src/session.mjs');
+ const {trainPrompt,trainInteraction}=await import('../src/train-test.mjs');
+ const g=new Game(()=>.5,{deferWorld:true}),p=g.addPlayer('keyboard'),q=g.addPlayer('pad:0');g.start();g.persist=()=>{};
+ Object.assign(p,{profileId:'lost-whistle-test'});Object.assign(q,{profileId:'other-hero-test'});
+ enterWildLands(g,{persistent:true});g.trainTest.preparing=false;g.trainTest.streamDisabled=true;
+ give(p.inventory,snack);give(q.inventory,snack);
+ assert.ok(recruitScooby(g,p));assert.ok(recruitScooby(g,q));
+ const other=q.scoobyPet;assert.ok(!mysteryVisitors(g).some(a=>a.dog));
+ const index=p.inventory.findIndex(i=>i?.type===whistle);
+ g.openInventory(p);p.ui.panel='pack';p.ui.index=index;
+ g.inventoryAction(p,'drop');assert.ok(!ownsScooby(p)&&canRecoverScooby(p));assert.equal(p.scoobyPet,undefined);
+ assert.ok(!g.loot.some(i=>i.type===whistle),'bound whistle is returned, not duplicated as a world drop');
+ assert.ok(ownsScooby(q)&&q.scoobyPet===other&&has(q,whistle));
+ // Model Ember's older save, where the whistle is absent but an old bond flag survives.
+ p.npcQuests.scoobyPet={active:false,hp:79};delete p.npcQuests.lostScoobyWhistle;p.ui=null;
+ const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));restored.persist=()=>{};restored.trainTest.preparing=false;
+ const hero=restored.players.find(x=>x.profileId==='lost-whistle-test'),friend=restored.players.find(x=>x.profileId==='other-hero-test');
+ restored.trainTest.streamDisabled=true;restored.update(.016,{keyboard:{},'pad:0':{}});assert.ok(!ownsScooby(hero)&&canRecoverScooby(hero));
+ const dog=mysteryVisitors(restored).find(x=>x.dog);assert.ok(dog);Object.assign(hero,{x:dog.x,y:dog.y+19,ui:null,room:null,trainRide:null,jumpHeight:0});
+ assert.match(trainPrompt(restored,hero),/TALK TO SCOOBY/i);assert.ok(trainInteraction(restored,hero));
+ const view=mysteryDialogue(restored,hero);assert.ok(!view.choices.some(c=>c.action==='recover-scooby-whistle'||c.action==='give-scooby-snack'));
+ mysteryDialogueAction(restored,hero,'give-scooby-snack');assert.ok(!ownsScooby(hero));
+ give(hero.inventory,snack);assert.ok(mysteryDialogue(restored,hero).choices.some(c=>c.action==='give-scooby-snack'));
+ assert.ok(mysteryDialogueAction(restored,hero,'give-scooby-snack'));
+ assert.ok(!has(hero,snack)&&!has(hero,whistle)&&!ownsScooby(hero));
+ assert.match(mysteryDialogue(restored,hero).text,/friend/i);
+ mysteryDialogueAction(restored,hero,'give-scooby-snack');assert.ok(!has(hero,whistle));
+ mysteryDialogueAction(restored,hero,'close');
+ const shaggy=mysteryVisitors(restored).find(x=>x.id==='shaggy');Object.assign(hero,{x:shaggy.x,y:shaggy.y+15,ui:null});
+ assert.match(trainPrompt(restored,hero),/TALK TO SHAGGY/i);assert.ok(trainInteraction(restored,hero));
+ assert.match(mysteryDialogue(restored,hero).text,/really likes you/i);
+ assert.ok(mysteryDialogueAction(restored,hero,'accept-scooby-whistle'));
+ assert.ok(ownsScooby(hero));assert.ok(!canRecoverScooby(hero));assert.equal(hero.inventory.filter(i=>i?.type===whistle).length,1);
+ assert.ok(!has(hero,snack));assert.equal(hero.scoobyPet.hp,79);assert.ok(ownsScooby(friend));
+ assert.ok(mysteryDialogueAction(restored,hero,'accept-scooby-whistle'));assert.equal(hero.inventory.filter(i=>i?.type===whistle).length,1);
+ const again=restoreSession(JSON.parse(JSON.stringify(saveSession(restored))));again.persist=()=>{};again.trainTest.preparing=false;again.trainTest.streamDisabled=true;
+ const reloaded=again.players.find(x=>x.profileId==='lost-whistle-test');again.update(.016,{keyboard:{},'pad:0':{}});
+ assert.ok(ownsScooby(reloaded)&&!canRecoverScooby(reloaded));assert.equal(reloaded.inventory.filter(i=>i?.type===whistle).length,1);
+});
+
+test('Mystery Machine boards one Scooby, suspends ground AI, and restores the same pet on exit',async()=>{
+ const {tickHovercarPlayer,usePortableVanKey,hovercarsFor}=await import('../src/museum-hovercar.mjs');
+ const {mysteryMachineScoobyPassenger}=await import('../src/mystery-machine-art.mjs');
+ const {activeScoobyPet,ensureScoobyPet}=await import('../src/scooby-pet.mjs');
+ const {X,Y}=await import('../src/maple-court.mjs');
+ const g=new Game(()=>.5,{deferWorld:true}),p=g.addPlayer('keyboard'),q=g.addPlayer('pad:0');
+ g.start();g.persist=()=>{};g.onSound=()=>{};
+ Object.assign(p,{profileId:'driver-dog'});Object.assign(q,{profileId:'witness-dog'});
+ assert.ok(enterWildLands(g,{persistent:true,homeStart:true,finalGame:true}).ok);
+ g.trainTest.preparing=false;g.trainTest.streamDisabled=true;
+ Object.assign(p,{x:X(100),y:Y(70),faceX:1,faceY:0,room:null,trainRide:null,jumpHeight:0,swimming:false});
+ Object.assign(q,{x:p.x-40,y:p.y});
+ give(p.inventory,snack);give(q.inventory,snack);assert.ok(recruitScooby(g,p));assert.ok(recruitScooby(g,q));
+ const pet=p.scoobyPet,other=q.scoobyPet;pet.hp=73;pet.snackBuffs=[g.time+30];pet.lastFight=g.time;
+ give(p.inventory,'mystery_machine_key');assert.ok(usePortableVanKey(g,p,p.inventory.findIndex(i=>i?.type==='mystery_machine_key')));
+ const van=hovercarsFor(g).find(v=>v.carryItem==='mystery_machine_key');assert.ok(van);
+ Object.assign(p,{x:van.x+20,y:van.y});assert.ok(tickHovercarPlayer(g,p,{},true,0));
+ assert.equal(p.vehicleId,van.id);assert.equal(p.scoobyPet,pet);
+ assert.equal(activeScoobyPet(p),null);assert.equal(mysteryMachineScoobyPassenger(van,g,'front'),pet);
+ assert.ok(!hunterPets(g).includes(pet));assert.ok(hunterPets(g).includes(other));
+ // A second owner may board without creating a duplicate or stealing a human seat.
+ Object.assign(q,{x:van.x+20,y:van.y});assert.ok(tickHovercarPlayer(g,q,{},true,0));
+ assert.equal(q.vehicleSeat,'front');assert.equal(mysteryMachineScoobyPassenger(van,g,'front'),null);
+ assert.equal(mysteryMachineScoobyPassenger(van,g,'rear-left'),pet);
+ assert.equal(mysteryMachineScoobyPassenger(van,g,'rear-right'),other);
+ assert.ok(!hunterPets(g).includes(other));assert.ok(tickHovercarPlayer(g,q,{},true,0));
+ assert.equal(activeScoobyPet(q),other);assert.equal(mysteryMachineScoobyPassenger(van,g,'front'),pet);
+ q.x+=500;q.y+=500;other.x=q.x;other.y=q.y;const hp=pet.hp,foe={id:999999,kind:'skeleton',faction:'enemy',x:van.x,y:van.y,hp:100};
+ g.enemies.push(foe);for(let i=0;i<4;i++){tickHovercarPlayer(g,p,{x:0,y:-1,attack:true},false,.016);tickHunterPets(g,.016);ensureScoobyPet(g,p);}
+ assert.equal(pet.hp,hp);assert.equal(pet.attack,0);assert.equal(foe.hp,100);assert.ok(!hunterPets(g).includes(pet));
+ van.speed=0;assert.ok(tickHovercarPlayer(g,p,{},true,0));assert.equal(p.vehicleId,null);
+ assert.equal(activeScoobyPet(p),pet);assert.equal(pet.hp,hp);assert.deepEqual(pet.snackBuffs,[g.time+30]);
+ assert.ok(Math.hypot(pet.x-p.x,pet.y-p.y)<=40.01);assert.ok(!g.blocked(pet.x,pet.y,8,false,false,false,0));
+ assert.equal(mysteryMachineScoobyPassenger(van,g,'front'),null);
+ assert.ok(hunterPets(g).includes(pet));assert.ok(hunterPets(g).includes(other));
+ // A dismissed pet must stay dismissed, not be created on boarding or exit.
+ useScoobyWhistle(g,p);Object.assign(p,{x:van.x+20,y:van.y});
+ assert.ok(tickHovercarPlayer(g,p,{},true,0));assert.equal(p.scoobyPet,undefined);
+ assert.equal(mysteryMachineScoobyPassenger(van,g,'front'),null);
+ van.speed=0;assert.ok(tickHovercarPlayer(g,p,{},true,0));assert.equal(activeScoobyPet(p),null);
+});
+
+test('first encounter requires a snack and Shaggy gives the whistle after friendship survives a reload',async()=>{
+ const {mysteryVisitors,mysteryDialogue,mysteryDialogueAction}=await import('../src/mystery-inc.mjs');
+ const {scoobyLikesExplorer}=await import('../src/scooby-pet.mjs');
+ const {saveSession,restoreSession}=await import('../src/session.mjs');
+ const {trainInteraction}=await import('../src/train-test.mjs');
+ let g=new Game(()=>.5,{deferWorld:true}),p=g.addPlayer('keyboard');g.start();g.persist=()=>{};
+ enterWildLands(g,{persistent:true});g.trainTest.preparing=false;g.trainTest.streamDisabled=true;
+ const gang=mysteryVisitors(g),dog=gang.find(x=>x.dog),shaggy=gang.find(x=>x.id==='shaggy');
+ Object.assign(p,{x:shaggy.x,y:shaggy.y+15,ui:null});assert.ok(trainInteraction(g,p));
+ assert.ok(!mysteryDialogue(g,p).choices.some(c=>c.action==='accept-scooby-whistle'));mysteryDialogueAction(g,p,'close');
+ give(p.inventory,snack,2);Object.assign(p,{x:dog.x,y:dog.y+15,ui:null});assert.ok(trainInteraction(g,p));
+ mysteryDialogueAction(g,p,'give-scooby-snack');assert.ok(scoobyLikesExplorer(p));assert.ok(!ownsScooby(p));assert.equal(p.inventory.find(i=>i?.type===snack).qty,1);
+ mysteryDialogueAction(g,p,'give-scooby-snack');assert.equal(p.inventory.find(i=>i?.type===snack).qty,1);mysteryDialogueAction(g,p,'close');
+ g=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));g.persist=()=>{};g.trainTest.preparing=false;g.trainTest.streamDisabled=true;p=g.players[0];
+ assert.ok(scoobyLikesExplorer(p));Object.assign(p,{x:shaggy.x,y:shaggy.y+15,ui:null});assert.ok(trainInteraction(g,p));
+ const bag=p.inventory;p.inventory=Array.from({length:BACKPACK_SLOTS},(_,i)=>bag[i]??{type:'stick',qty:1});
+ mysteryDialogueAction(g,p,'accept-scooby-whistle');assert.ok(!ownsScooby(p)&&scoobyLikesExplorer(p));assert.match(p.ui.notice,/make room/i);
+ p.inventory=bag;mysteryDialogueAction(g,p,'accept-scooby-whistle');assert.ok(ownsScooby(p)&&!scoobyLikesExplorer(p)&&has(p,whistle));
+ assert.equal(p.inventory.find(i=>i?.type===snack).qty,1);
+});
+
+test('Scooby approaches Shaggy, emotes once per visit, then returns to following',async()=>{
+ const {mysteryVisitors,scoobyShaggyReunion}=await import('../src/mystery-inc.mjs');
+ const g=new Game(()=>.5,{deferWorld:true}),p=g.addPlayer('keyboard');g.start();g.persist=()=>{};g.onSound=()=>{};
+ enterWildLands(g,{persistent:true});g.trainTest.preparing=false;g.trainTest.streamDisabled=true;g.enemies=[];
+ const shaggy=mysteryVisitors(g).find(x=>x.id==='shaggy');
+ Object.assign(p,{x:shaggy.x-92,y:shaggy.y,ui:null,room:null,faceX:1,faceY:0});
+ give(p.inventory,snack);assert.ok(recruitScooby(g,p));const pet=p.scoobyPet;pet.heartTime=0;
+ const distanceBefore=Math.hypot(pet.x-shaggy.x,pet.y-shaggy.y);let hearts=0,wasHeart=false;
+ for(let i=0;i<250;i++){g.time+=.02;tickHunterPets(g,.02);const active=pet.heartTime>0;if(active&&!wasHeart)hearts++;wasHeart=active;}
+ assert.equal(hearts,1);assert.ok(distanceBefore>60);assert.equal(pet.heartTime,0);
+ assert.ok(Math.hypot(pet.x-p.x,pet.y-p.y)<70);
+ Object.assign(p,{x:shaggy.x-220,y:shaggy.y});g.time+=.02;tickHunterPets(g,.02);assert.equal(scoobyShaggyReunion(g,p,pet),null);
+ Object.assign(p,{x:shaggy.x-90,y:shaggy.y});Object.assign(pet,{x:p.x-25,y:p.y});
+ for(let i=0;i<180;i++){g.time+=.02;tickHunterPets(g,.02);if(pet.heartTime>0){hearts++;break;}}
+ assert.equal(hearts,2);
+});
+test('preview friendship transfers snack cost exactly once even before Shaggy offers the whistle',async()=>{
+ const {befriendScooby,scoobyLikesExplorer}=await import('../src/scooby-pet.mjs');
+ const {p,g}=fixture();give(p.inventory,snack);
+ const original=structuredClone(p),t={returnPlayers:[original]};
+ assert.ok(befriendScooby(g,p));assert.ok(transferPreviewScooby(g,t));assert.ok(scoobyLikesExplorer(original));assert.equal(original.inventory.find(i=>i?.type===snack).qty,1);
+ assert.equal(transferPreviewScooby(g,t),false);assert.ok(recruitScooby(g,p));assert.ok(transferPreviewScooby(g,t));
+ assert.ok(ownsScooby(original));assert.equal(original.inventory.find(i=>i?.type===snack).qty,1);assert.equal(original.inventory.filter(i=>i?.type===whistle).length,1);
+ assert.equal(transferPreviewScooby(g,t),false);
+});

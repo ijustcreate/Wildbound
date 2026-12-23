@@ -17,7 +17,7 @@ export const palmBase=p=>({x:p.x,y:Number.isFinite(p.rootY)?p.rootY:p.y+p.size*.
 export function drawPalmTrunk(c,p){drawPalmWood(c,p,drawTreeRoots);}
 export const treeType=p=>TREE_TYPES.includes(p.treeType)?p.treeType:p.kind==='snow_tree'?'pine':standardTreeTypes[Math.floor(hash(p.artSourceX??p.x,p.artSourceY??p.y)*standardTreeTypes.length)];
 export const treeBase=p=>({x:p.x,y:Number.isFinite(p.rootY)?p.rootY:p.y+p.size*.35});
-export function treeSeason(p,g={}){return p.season|| (forestSettings.season==='auto'?(g.generatedEnvironment==='ice'||p.kind==='snow_tree'?'winter':p.autumnAccent||p.treeType==='maple'?'autumn':'summer'):forestSettings.season);}
+export function treeSeason(p,g={}){if(g.trainTest?.finalGame?.neighborhood&&!g.trainTest.finalGame.opened&&!g.trainTest.design?.activeRoom&&g.trainTest.finalGame.western){return treeType(p)==='pine'?'summer':hash(p.seed??p.x,p.y)<.30?'winter':'autumn';}return p.season|| (forestSettings.season==='auto'?(g.generatedEnvironment==='ice'||p.kind==='snow_tree'?'winter':p.autumnAccent||p.treeType==='maple'?'autumn':'summer'):forestSettings.season);}
 export const leafHabit=p=>p.leafHabit||(p.treeType==='maple'?'deciduous':forestSettings[treeType(p)]);
 const structureCache=new WeakMap(),formCache=new WeakMap();
 export function treeStructure(p){

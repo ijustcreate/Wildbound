@@ -16,7 +16,7 @@ function advance(g,dt){
 }
 test('custom homes still have Wild Lands clues and patrols fit within shovel reach',()=>{
  const g=world(),sites=treasureSites(g),markers=advance(g,.1);
- assert.equal(markers.size,16);
+ assert.equal(markers.size,22);
  for(const s of sites){
   assert.ok(ITEMS[s.item]);
   for(const [x,y] of markers.get(s.id).stops){
@@ -116,8 +116,43 @@ test('court and wilds share Villa discovery while outdoor coordinates stay separ
  t.digging={holes:[],found:{'garden-oaks':true}};
  t.finalGame.opened=true;
  const wild=advance(g,.1);
- assert.equal(wild.size,16);
+ assert.equal(wild.size,22);
  assert.ok(!wild.has('garden-oaks'));
  t.design.activeRoom='diagon';
  assert.equal(advance(g,.1).size,0);
+});
+
+test('six new Wild Lands treasure IDs and the seed-random penny remain stable across save and discovery',async()=>{
+ const {Game}=await import('../src/core.mjs'),{enterWildLands}=await import('../src/wild-lands.mjs');
+ const {saveSession,restoreSession}=await import('../src/session.mjs');
+ const {tickDig}=await import('../src/digging.mjs');
+ const {footstepMaterial}=await import('../src/audio.mjs');
+ const g=new Game(()=>.5,{deferWorld:true});g.addPlayer('keyboard');g.start();g.persist=()=>{};assert.ok(enterWildLands(g,{persistent:true}).ok);
+ g.trainTest.preparing=false;g.trainTest.streamDisabled=true;
+ const p=g.players[0];p.equipment.hand1='shovel';
+ const sites=treasureSites(g).filter(s=>s.item.startsWith('buried_'));assert.equal(sites.length,6);
+ const ids=sites.map(s=>s.id);assert.equal(new Set(ids).size,6);
+ const penny=sites.find(s=>s.item==='buried_wishing_penny');
+ assert.equal(treasureSites(g).find(s=>s.id===penny.id),penny);
+ const randomPositions=new Set(Array.from({length:30},(_,seed)=>treasureSites({...g,seed}).find(s=>s.id===penny.id)).map(s=>s.x+','+s.y));
+ assert.ok(randomPositions.size>2);
+ for(const site of sites){
+  const dig=()=>{Object.assign(p,{x:site.x,y:site.y+21,faceX:0,faceY:-1,attack:0,stun:0,swimming:false,jumpHeight:0,groundHeight:0,bedRest:null,trainRide:null,room:null,vehicleId:null,broomMount:null,pirateRide:null});
+   assert.ok(!g.blocked(p.x,p.y,5)&&!g.blocked(site.x,site.y,5),site.id+' is reachable');
+   assert.ok(['grass','dirt','mud','sand'].includes(footstepMaterial(g,p)),site.id+' is on diggable ground');
+   g.attack(p);assert.ok(p.digTarget,site.id+' starts real shovel swing');p.attack=.29;tickDig(g,p);
+  };
+  g.trainTest.time+=1.1;tickDiagonCritters(g,.016);
+  let marker;visitDiagonCritters(g,a=>{if(a.siteId===site.id)marker=a},a=>Math.hypot(a.x-site.x,a.y-site.y)<80);
+  assert.equal(marker?.kind,'monarch_butterfly',site.id+' clue');
+  assert.ok(marker.stops.every(([x,y])=>!g.blocked(x,y,3)));
+  const count=()=>g.loot.filter(l=>l.type===site.item).length;const before=count();
+  dig();assert.equal(count(),before+1,site.id+' drops exactly one treasure');assert.ok(g.trainTest.digging.found[site.id]);
+  dig();assert.equal(count(),before+1,site.id+' cannot duplicate');
+  g.trainTest.time+=2.1;tickDiagonCritters(g,2.1);marker=null;visitDiagonCritters(g,a=>{if(a.siteId===site.id)marker=a},a=>Math.hypot(a.x-site.x,a.y-site.y)<80);assert.equal(marker,null,site.id+' monarch departs');
+ }
+ const saved=JSON.parse(JSON.stringify(saveSession(g))),restored=restoreSession(saved);
+ assert.deepEqual(treasureSites(restored).find(s=>s.id===penny.id),penny);
+ assert.ok(ids.every(id=>restored.trainTest.digging.found[id]));
+ assert.ok(sites.every(s=>restored.loot.some(l=>l.type===s.item)));
 });

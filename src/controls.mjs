@@ -17,7 +17,7 @@ export const PAD_NAMES = [
   "D-left",
   "D-right",
 ];
-export const DEFAULT_MAPPING = {attack:2,jump:0,dodge:7,loot:1,trap:10,interact:3,pause:9,board:14,potion:4,block:6,controlCycle:5,inventory:8,portal:12,bait:13,field:11};
+export const DEFAULT_MAPPING = {attack:2,jump:0,dodge:7,loot:1,trap:10,interact:3,pause:9,board:14,potion:4,block:6,controlCycle:5,inventory:8,portal:12,map:13,field:11};
 const TRAIN_CAB_ACTIONS=['jump','attack','dodge','interact','pause'];
 export const isDpadButton=index=>index>=12&&index<=15;
 
@@ -40,8 +40,8 @@ export function trainCabThrottleY(pad,stickY){
   const up=!!pad.buttons[12]?.pressed,down=!!pad.buttons[13]?.pressed;
   return up||down?Number(down)-Number(up):stickY;
 }
-const MAPPING_VERSION = 1;
-export const KEYBOARD_ACTION_CODES = {bait:'KeyT'};
+const MAPPING_VERSION = 2;
+export const KEYBOARD_ACTION_CODES = {bait:'KeyT',map:'KeyM'};
 const PREVIOUS_MAPPING = {...DEFAULT_MAPPING,dodge:7,board:4,potion:5,block:6};
 // Driving uses physical face positions, independently of combat remapping.
 export function vehiclePadInput(pad) {
@@ -101,8 +101,9 @@ export function normalizeMapping({mappingVersion, ...saved} = {}) {
     if(!Number.isInteger(saved.controlCycle)||[4,6].includes(saved.board)||(saved.dodge===5&&saved.block===4))
       Object.assign(saved,{dodge:7,block:6,board:14,potion:4,portal:12,controlCycle:5});
   }
-  const result = {}, used = new Set();
+  const result = {}, used = new Set([13]);
   for (const [action, fallback] of Object.entries(DEFAULT_MAPPING)) {
+    if(action==='map'){result.map=13;continue;}
     const value = saved[action];
     const candidate = Number.isInteger(value) && value >= 0 && value <= 31 && !used.has(value) ? value :
       !used.has(fallback) ? fallback : Array.from({length:32},(_,i)=>i).find(i=>!used.has(i));
@@ -174,6 +175,7 @@ export const KEYS = {
   board: "B",
   pause: "Esc",
   bait: KEYBOARD_ACTION_CODES.bait.slice(3),
+  map: KEYBOARD_ACTION_CODES.map.slice(3),
   field: "G",
   summon: "R · set skill: Tame / Raise Skeleton",
 };

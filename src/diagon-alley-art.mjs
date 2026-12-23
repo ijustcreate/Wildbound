@@ -145,7 +145,7 @@ export function drawDiagonAlley(renderer,g,w,h,party=g.players.filter(p=>!p.room
  queueDiagonCritters(c,g,visible,objects);
  const alleyCat=nocturneCatFor(g);
  if(alleyCat&&visible(alleyCat.x,alleyCat.y,35,48))objects.push({depth:alleyCat.y,player:alleyCat,size:36});
- if(visible(8000,4163,90,115))objects.push({depth:4183,paint:()=>drawAlleyFountain(c,g.time)});
+ if(visible(8000,4163,90,115))objects.push({depth:4183,paint:()=>drawAlleyFountain(c,g.time,t.wishingStar)});
  queueAlleyStreetProps(c,g.time,visible,objects);
  queueNocturneSpiderStall(c,g,visible,objects,staffed);
  for(const companion of expeditionCompanionSubjects(g,actor=>visible(actor.x,actor.y,80,100))){

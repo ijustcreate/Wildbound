@@ -1,0 +1,7 @@
+# Horned King shield occlusion
+
+Base: exact Alpha 212 source. The king's sun shield appeared painted over the back of his nightcourt cloak in rear views. The ordinary held-item attachment was resolved before the specialized cloak pass; the later cloak/arm reordering left the shield in front of the body, cape and collar in all 21 sampled rear poses.
+
+Native correction: only the unmodified skeleton boss wearing the nightcourt cloak requests final body/cape/leg/collar occlusion for a held shield in the three rear directions. The existing compositor processes that explicit contract after its cloak/scarf pass. No shield shape, grip, crown, cloak palette, asset, animation clip, combat logic, authored rig or other shield actor is changed. Parts of the board outside the opaque silhouette remain visible. No extra raster surface or particle effects are allocated.
+
+Native audit: actual spawned boss, real renderer with 8 directions and 7 poses (idle, walk, four slash points and block); 113 checks, 0 console errors, 21/21 rear occlusion regressions corrected. Before/after native screenshots inspected; all 35 front/profile cells pixel-identical. Twenty of the 21 rear cells changed, and one already had no overlapping visible shield area, retaining identical pixels. Screenshots in test-output/horned-king-shield/{before,after}/shield.png. Run node scripts/verify-horned-king-shield.cjs. No changes to live saves or package in this isolated stage.

@@ -1,3 +1,4 @@
+import {damageDebug,traceRing,traceCross} from './damage-range-debug.mjs';
 export const VIGIL_ROOM='castle-greyhaven-4';
 export const sentries=[[480,308,36,18,'warden'],[420,326,22,16,'watch'],[540,326,22,16,'watch']];
 const bossName='Aldren, the Last Warden';
@@ -65,6 +66,7 @@ export function tickWarden(g,e,dt,targets,phase){
   e.timer=s.remaining-=dt;
   if(e.timer>0)return true;
   g.onSound?.('arenaLandingHeavy',e);
+  if(damageDebug.enemy){if(z.shape==='cross')traceCross(g,'enemy',z.x,z.y,z.radius,z.width,z.diagonal?Math.PI/4:0,'Warden cross',e);else traceRing(g,'enemy',z.x,z.y,z.radius,z.inner,'Warden ring',e);}
   for(const p of targets)if(p.hp>0&&!p.room&&vigilHit(z,p))g.hurt(p,z.shape==='cross'?16:19,e);
   if(z.follow){
    const next=z.shape==='cross'?{...z,diagonal:true}:{...z,inner:z.radius,radius:156};

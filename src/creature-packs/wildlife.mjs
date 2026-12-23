@@ -1,3 +1,4 @@
+import {paintWildEye} from '../night-wildlife.mjs';
 import {requestEnemyGroupTurn} from '../enemy-group-combat.mjs';
 import {chooseEnemyTarget} from '../enemy-systems.mjs';
 import {otterMotion,defaultOtterMotion,replaceOtterMotion,drawOtterRig} from '../otter-motion.mjs';
@@ -388,7 +389,7 @@ function paintWildlife(c,actor,time,model,suppliedPose){
         pixelLine(c,p.head,eye,pal.outline,2);
         pixelLine(c,p.head,eye,pal.body,1);
         c.fillStyle=pal.outline;c.fillRect(Math.round(eye.x)-2,Math.round(eye.y)-2,4,4);
-        c.fillStyle=pal.eye;c.fillRect(Math.round(eye.x)-1,Math.round(eye.y)-1,2,2);
+        c.fillStyle=pal.eye;c.fillRect(Math.round(eye.x)-1,Math.round(eye.y)-1,2,2);if(actor.nightWildEyes)paintWildEye(c,actor,eye.x,eye.y,pal.eye,2);
       }});
     }
   }else if(s.form==='crab'){
@@ -424,7 +425,7 @@ function paintWildlife(c,actor,time,model,suppliedPose){
         pixelLine(c,p.head,eye,pal.outline,2);
         pixelLine(c,p.head,eye,pal.body,1);
         c.fillStyle=pal.outline;c.fillRect(Math.round(eye.x)-2,Math.round(eye.y)-2,4,4);
-        c.fillStyle=pal.eye;c.fillRect(Math.round(eye.x)-1,Math.round(eye.y)-1,2,2);
+        c.fillStyle=pal.eye;c.fillRect(Math.round(eye.x)-1,Math.round(eye.y)-1,2,2);if(actor.nightWildEyes)paintWildEye(c,actor,eye.x,eye.y,pal.eye,2);
       }});
     }
     volume('carapace','chest',shape.bodyWidth,shape.bodyLength,shape.bodyHeight);
@@ -735,6 +736,7 @@ function defaultFor(kind){return()=>clone(models[kind]);}
 function replaceFor(kind){return model=>{
   if(!validateModel(kind,model))throw Error('Invalid wildlife rig: '+kind);
   const authored = clone(model), current = models[kind];
+  if(kind==='fox_kit'&&!authored.clips.swipe)authored.clips.swipe=clone(existingFox.clips.swipe);
   editedMotion.add(kind);
   for(const key of Object.keys(current))delete current[key];
   Object.assign(current,authored);

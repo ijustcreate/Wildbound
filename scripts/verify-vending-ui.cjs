@@ -21,6 +21,19 @@ app.whenReady().then(async()=>{
    win.setContentSize(width+4,height+4);await new Promise(r=>setTimeout(r,120));win.setContentSize(width,height);await new Promise(r=>setTimeout(r,150));
    fs.writeFileSync(path.join(out,`vending-${width}.png`),(await win.webContents.capturePage()).toPNG());
   }
-  fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({packaged:base!==root,controls,views,errors},null,2));if(errors.length)throw Error(errors.join('\n'));console.log(JSON.stringify({out,controls,views,errors}));app.exit(0);
+  const pointer=await win.webContents.executeJavaScript(`(()=>{
+   const {panel,draw,g,p}=vendingUIQA;const assert=(v,m)=>{if(!v)throw Error(m);};
+   const products=Array.from(panel.querySelectorAll('.vending-machine .vending-slots button'));assert(products.length===12,'Missing physical product bays');
+   assert(products.every(b=>b.querySelector('.vending-label .vending-item-name')&&b.querySelector('.vending-label .vending-price')),'Missing shelf labels');
+   products[0].dispatchEvent(new PointerEvent('pointerenter'));const tip=panel.querySelector('.item-tooltip');
+   assert(tip&&!tip.hidden&&tip.textContent.includes('Health potion')&&tip.textContent.includes('gold'),'Missing product tooltip');
+   products[0].dispatchEvent(new PointerEvent('pointerleave'));
+   const oldGold=p.coins;products[0].click();assert(p.coins<oldGold,'Physical product not interactive');p.vendingOrders.forEach(o=>o.ready=true);draw();
+   const oldOrders=p.vendingOrders.length;assert(oldOrders>=2,'Need at least two ready orders');panel.querySelector('.vending-tray button').click();draw();
+   assert(p.vendingOrders.length===oldOrders-1,'Single tray click collected wrong quantity');
+   panel.querySelector('.vending-collect-all').click();draw();assert(p.vendingOrders.length===0,'Collect all failed');
+   return '12 cabinet bays and shelf labels; mouse hover item details; click purchase, collect one of two ready orders, then collect all';
+  })()`);
+  fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({packaged:base!==root,controls,views,pointer,errors},null,2));if(errors.length)throw Error(errors.join('\n'));console.log(JSON.stringify({out,controls,views,errors}));app.exit(0);
  }catch(e){console.error(e.stack,errors);app.exit(1);}
 });

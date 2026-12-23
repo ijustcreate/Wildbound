@@ -239,7 +239,7 @@ function recruit(g,p,v){
 }
 function animate(v, dt) {
   v.villagerClock = (v.villagerClock || 0) + dt;
-  if (v.animationAction) {
+  if (v.animationAction && !(v.controlledBy != null && v.controlledAttack)) {
     v.gestureAge = (v.gestureAge || 0) + dt;
     const c = villagerMotion.clips[v.animationAction];
     if (!c || v.gestureAge > c.length / c.fps) {

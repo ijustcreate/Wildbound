@@ -4,8 +4,8 @@ const cache=new Map(),PIXEL=2,SIZE=56;
 const palette={outline:'#263d2a',dark:'#3c532f',olive:'#657b3d',light:'#8fa550',belly:'#c4b46c',spot:'#25372b',eye:'#f1c66a',mouth:'#552c31',fang:'#e8dfb2'};
 export const anacondaArtCacheSize=()=>cache.size;
 
-function bitmap(radius,direction,head,mouth){
-  const key=[radius,direction,head,mouth].join(':');
+function bitmap(radius,direction,head,mouth,red=false){
+  const key=[radius,direction,head,mouth,!!(head&&red)].join(':');
   if(cache.has(key))return cache.get(key);
   const canvas=document.createElement('canvas');canvas.width=canvas.height=SIZE;
   const ctx=canvas.getContext('2d'),angle=direction*Math.PI/4,c=Math.cos(angle),s=Math.sin(angle);
@@ -21,8 +21,8 @@ function bitmap(radius,direction,head,mouth){
       else if((Math.floor(along/4)+Math.floor(across/4))%3===0)color=palette.dark;
     }
     if(head){
-      if(along>5&&along<11&&Math.abs(across)>7&&Math.abs(across)<12)color=palette.eye;
-      if(along>7&&along<10&&Math.abs(across)>8&&Math.abs(across)<11)color=palette.spot;
+      if(along>5&&along<11&&Math.abs(across)>7&&Math.abs(across)<12)color=red?"#ff263e":palette.eye;
+      if(along>7&&along<10&&Math.abs(across)>8&&Math.abs(across)<11)color=red?"#ff9b89":palette.spot;
       if(along>12&&Math.abs(across)<(mouth?10:5))color=mouth?palette.mouth:palette.dark;
       if(mouth&&along>13&&along<19&&Math.abs(across)>5&&Math.abs(across)<8)color=palette.fang;
       if(along<-3&&Math.abs(across)<5)color=palette.dark;
@@ -56,7 +56,7 @@ export function drawAnacondaSegment(ctx,e,index,time=0){
     for(let d=16;d<=144;d+=8)for(const side of [-1,1])ctx.fillRect(Math.round(p.x+dx*d-dy*24*side)-2,Math.round(p.y+dy*d+dx*24*side)-2,4,4);
     ctx.fillRect(Math.round(p.x+dx*144)-3,Math.round(p.y+dy*144)-3,6,6);
   }
-  ctx.drawImage(bitmap(Math.max(2,Math.round(p.radius)),direction,head,mouth),Math.round(p.x-SIZE/2),Math.round(p.y-SIZE/2-rise));
+  ctx.drawImage(bitmap(Math.max(2,Math.round(p.radius)),direction,head,mouth,e.nightWildEyes),Math.round(p.x-SIZE/2),Math.round(p.y-SIZE/2-rise));
   if(head&&e.hp>0&&e.state==='windup'){
     ctx.fillStyle='#ffcf77';ctx.fillRect(Math.round(p.x-2),Math.round(p.y-32),4,7);ctx.fillRect(Math.round(p.x-2),Math.round(p.y-23),4,3);
   }

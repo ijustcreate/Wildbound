@@ -42,12 +42,21 @@ export const SLOTS = [
   "hand2",
 ];
 import {albumItems} from './album-gear.mjs';
+import {BURIED_TREASURE_ITEMS} from './buried-treasure-items.mjs';
+import {WARDROBE_ITEMS} from './wardrobe-items.mjs';
+import {HOCKEY_ITEMS} from './hockey-items.mjs';
+import {BABBLEFISH_ITEMS} from './babblefish-items.mjs';
 export const ITEMS = {
+  ...BABBLEFISH_ITEMS,
+  ...BURIED_TREASURE_ITEMS,
+  ...WARDROBE_ITEMS,
+  ...HOCKEY_ITEMS,
   shadow_kyber_core:{name:'Shadow Kyber Core',base:'dark_essence',stack:999,material:true,supplyOnly:true,questReward:true,sellPrice:0,color:'#b98bf2',description:'The silent heart of your mirror-self’s saber. Combine with 1 Legendary Essence at Old Daka’s temple forge.'},
   whale_fishing_pole:{name:'Marlow fishing pole',slot:'hand1',eitherHand:true,stack:1,supplyOnly:true,color:'#b99a69',sellPrice:7,description:'Equip in either hand. Face water and interact to cast. Press jump or interact when the float dips.'},
   silverfin:{name:'Silverfin',stack:10,color:'#a7c4bf',sellPrice:6,description:'A slender silver fish with a forked tail.'},
   amber_perch:{name:'Amber perch',stack:10,color:'#d6a14d',sellPrice:8,description:'A golden fish with dark bars and a spiny dorsal fin.'},
   blue_darter:{name:'Blue darter',stack:10,color:'#66b7d0',sellPrice:10,description:'A small blue fish with a bright lateral stripe.'},
+  white_figure_skates:{name:'White Figure Skates',base:'boots',slot:'feet',stack:1,supplyOnly:true,rarity:'rare',color:'#e5f1f1',artColor:'#e5f1f1',sellPrice:30,description:'White leather figure skates with steel blades. Gain speed, smooth turns and longer glides on intact ice; leave twin blade trails. Found in the Overlook Maze chest.'},
   castaway_boot:{name:'Castaway boot',base:'boots',slot:'feet',singleBoot:true,shallowSpeed:true,stack:1,rarity:'rare',color:'#997047',artColor:'#997047',sellPrice:12,description:'One enchanted boot. Walk at normal speed in shallow water.'},
   ...albumItems,
   ...BRINEBELL_ITEMS,
@@ -78,6 +87,7 @@ export const ITEMS = {
     description:`${cup.line} Carry it for +${Math.round(cup.speed*100)}% broom speed and ${cup.dash.toFixed(2)} seconds less broom dash cooldown. Trophy bonuses add together. Hold it to sparkle; attacks stay unarmed.`,
   }])),
   golden_train_ticket:{name:'Golden Train Ticket',base:'treasure',stack:1,rarity:'rare',sellPrice:0,supplyOnly:true,description:'A gift from the train conductor. Gain 10% more experience while this ticket is in your backpack. Extra tickets do not stack.'},
+  horned_king_crown:{name:'Horned King’s Crown',base:'hat',slot:'head',style:'crown',coversHair:false,stack:1,rarity:'legendary',supplyOnly:true,color:'#302c37',artColor:'#302c37',trimColor:'#c33748',curseEyeColor:'#f64256',description:'Blackened royal iron set with blood-red gems. Wear it to turn your eyes red. Each enemy you defeat has a 25% chance to raise a red-eyed skeleton companion, if your summoned companion slot is free. It stays until slain.'},
   cursed_axe:{name:'Cursed Axe',base:'sword',slot:'hand1',stack:1,damage:29,reach:84,rarity:'unique',supplyOnly:true,color:'#a64655',artColor:'#68767e',curseEyeColor:'#f64256',description:'An iron axe from the heart of the Overlook Maze. Its crimson inlay turns your eyes red while you hold it.'},
   energy_blade_red:{name:'Red energy blade',base:'sword',slot:'hand1',stack:1,damage:34,reach:90,rarity:'unique',color:'#ff3949',artColor:'#ff263f',fire:true,energyBlade:true,supplyOnly:true,bladeColor:'#ff263f',lightSource:{radius:140,intensity:.72,color:'#ff263f'},description:'A humming red energy sword. Burns targets and casts a red glow; the blade powers down after ten seconds without an attack.'},
   energy_blade_blue:{name:'Blue energy blade',base:'sword',slot:'hand1',stack:1,damage:34,reach:90,rarity:'unique',color:'#43bfff',artColor:'#238dff',fire:true,energyBlade:true,supplyOnly:true,bladeColor:'#238dff',lightSource:{radius:140,intensity:.72,color:'#238dff'},description:'A humming blue energy sword. Burns targets and casts a blue glow; the blade powers down after ten seconds without an attack.'},
@@ -95,7 +105,7 @@ export const ITEMS = {
   rose:{name:'Rose',stack:30,color:'#d83c55',material:true,sellPrice:1,description:'A fragrant red rose from the cemetery garden.'},
   pumpkin:{name:'Pumpkin',stack:12,color:'#ed962f',material:true,sellPrice:1,description:'Picked from a cemetery pumpkin patch. Equip a knife in either hand to reveal Carve in your backpack.'},
   jack_o_lantern:{name:'Jack-o’-lantern',base:'hat',slot:'head',stack:1,armor:2,sockets:0,supplyOnly:true,color:'#ed962f',artColor:'#ed962f',style:'pumpkin',description:'A carved pumpkin helmet with flickering fiery eyes. Armor +2. Drop it to decorate the ground.'},
-  unknown_mushroom:{name:'Strange mushroom',stack:999,rarity:'unique',color:'#c58bfa',sellPrice:0,description:'Grow to double size and melee reach for 15 seconds. Too big to enter doors, but portals still work. Does not stack.'},
+  unknown_mushroom:{name:'Strange mushroom',stack:999,rarity:'unique',color:'#c58bfa',sellPrice:0,description:'Grow to double size, attack damage and reach, and 4x destructible scenery impact at full growth for 15 seconds. Use portals for small doorways. Does not stack.'},
   dark_essence:{name:'Dark Essence',stack:999,color:'#a269cb',material:true,trinket:true,maxMana:0,weaponOnly:true,description:'Socket in a weapon: heal 20% of damage dealt, up to 8 health per hit. Each healing hit consumes one essence; your backpack refills the socket when stocked. Extracted from captured creatures.'},
   [STOLEN_HEART]:{name:'Stolen Heart',stack:1,color:'#b94e64',rarity:'unique',questReward:true,supplyOnly:true,
     description:'A heart stolen by Borgin’s mirror. Mr. Borgin will only buy it from the explorer it belongs to.'},
@@ -407,7 +417,7 @@ export const ITEMS = {
     name: "Sweet fruit",
     stack: 20,
     color: "#cbbc68",
-    description: "T / D-pad down: toss to distract a biting plant.",
+    description: "Use from the backpack or press T to toss as plant bait.",
   },
   maple_lemonade:{name:'Lemonade',base:'potion',food:true,heal:20,stack:10,color:'#efcd60',artColor:'#efcd60',supplyOnly:true,description:'Restores up to 20 health when used.'},
   maple_hamburger:{name:'Hamburger',base:'potion',food:true,heal:25,stack:10,color:'#bb7136',artColor:'#bb7136',supplyOnly:true,description:'Restores up to 25 health when used.'},
@@ -425,7 +435,7 @@ export const ITEMS = {
     name: "Raw meat",
     stack: 20,
     color: "#d98d73",
-    description: "Plant bait. Meat is used before fruit.",
+    description: "Use from the backpack to toss as plant bait.",
   },
   sword: {
     name: "Keeper sword",
@@ -675,7 +685,7 @@ const gearVariants = [
     "wand",
     "rare",
     "#80dfea",
-    { damage: 32, manaCost: 15 },
+    { damage: 32, manaCost: 15, stormglass:true, spellColor:'#80dfea', description:'Charged bolts may arc to two nearby enemies. Hold aim to mark a circle, then hold cast to call repeated lightning down on enemies inside.' },
     "crystal",
   ],
   [
@@ -1080,6 +1090,7 @@ for (const [id, name, base, rarity, artColor, stats, style] of gearVariants)
     description: "",
     variant: gearVariants.findIndex((v) => v[0] === id) + 1,
   };
+ITEMS.storm_wand.description='Charged bolts may arc to two nearby enemies. Aim to mark a circle, then hold cast to call lightning down on enemies inside.';
 export const SAFARI_HUNTER_SET = Object.freeze({
   head: "safari_hat", shoulders: "safari_shoulders", chest: "safari_vest", cape: "safari_cape",
   gloves: "safari_gloves", pants: "safari_pants", feet: "safari_boots",
@@ -1347,6 +1358,7 @@ export function itemStats(id) {
     i.damage !== undefined ? `Damage ${i.damage}` : "",
     i.damageBonus ? `Attack damage +${i.damageBonus}` : '',
     i.reach ? `Melee reach ${i.reach}` : "",
+    i.meleeRecovery ? `Normal melee attack cycle -${Math.round(i.meleeRecovery*100)}% (does not stack)` : "",
     i.lightSource ? `Light radius ${i.lightSource.radius}` : "",
     i.fire ? "Ignites enemies and trees · melts ice" : "",
     i.meleeBurn ? `Burn ${i.meleeBurn.damage} / 0.5 sec for ${i.meleeBurn.duration} sec · ignites struck trees` : "",

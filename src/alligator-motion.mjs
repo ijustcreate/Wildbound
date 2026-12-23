@@ -1,3 +1,4 @@
+import {paintWildEye} from './night-wildlife.mjs';
 import { paintLayers } from "./render-order.mjs";
 import {pixelVolume,pixelPolygon,pixelLine} from './pixel-shapes.mjs';
 import { defaultLionMotion, lionFrame, lionAction } from "./lion-motion.mjs";
@@ -181,7 +182,7 @@ export function drawAlligator(
         const spot=projectPoint([brow[0]+sign*.95,brow[1]+1.35,brow[2]+.2],d);
         const x=Math.round(spot.x),y=Math.round(spot.y);
         c.fillStyle=ink;c.fillRect(x-1,y-1,4,3);
-        c.fillStyle=pal.eyes;c.fillRect(x,y,2,1);
+        paintWildEye(c,a,x,y,pal.eyes,2);
         c.fillStyle=pal.light;c.fillRect(x-1,y-2,3,1);
       }
   }, "Head", "head", ["head", "neck"]);

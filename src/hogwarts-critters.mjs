@@ -5,11 +5,13 @@ import {hogwartsShiftPoint,hogwartsSight} from './hogwarts-cast.mjs';
 import {hogwartsLocalPoint,hogwartsMap,hogwartsWorldPoint,HOGWARTS_TUNNEL_ROOM} from './hogwarts-layout.mjs';
 
 const F1='hogwarts-floor-1',F2='hogwarts-floor-2',F3='hogwarts-floor-3',B1='hogwarts-b1',B2='hogwarts-b2';
-const cat='graveyard_cat',rat='gloamwhisker_rat',spider='cobble_jumper',butterfly='moonvein_butterfly';
+const cat='graveyard_cat',rat='gloamwhisker_rat',mouse='wizard_mouse',spider='cobble_jumper',butterfly='moonvein_butterfly';
+const rodent=kind=>kind===rat||kind===mouse;
 const wildlife = [
   {id:'mrs-norris',name:'Mrs. Norris',kind:cat,floor:F2,room:'Upper Gallery',x:610,y:518,inspect:'Mrs. Norris sniffs your hand and sits where she can see both ends of the gallery.'},
   {id:'soot',name:'Soot',kind:cat,floor:F1,room:'Main Entry',x:691,y:643,inspect:'Soot leans into your hand, then settles beside the warm stones.'},
   {id:'thimble',name:'Thimble',kind:cat,floor:F2,room:'Reading Room',x:920,y:512,inspect:'Thimble interrupts a very long nap to investigate the edge of your sleeve.'},
+  {id:'kitchen-field-mouse',name:'Little field mouse',kind:mouse,floor:B1,room:'Kitchen',x:440,y:666,inspect:'The little mouse pauses to wash its whiskers, then scurries towards the crumbs.'},
   {id:'oat-rat',name:'Kitchen rat',kind:rat,floor:B1,room:'Kitchen',x:415,y:666,inspect:'A well-fed little rat slips away from the bread tray.'},
   {id:'pantry-rat',name:'Pantry rat',kind:rat,floor:B2,room:'Pantry',x:685,y:543,inspect:'The pantry rat leaves a crumb behind as it darts out of reach.'},
   {id:'archive-rat',name:'Archive rat',kind:rat,floor:B2,room:'Lower Archives',x:459,y:260,inspect:'A rat noses a loose corner of a label and scampers away.'},
@@ -57,7 +59,7 @@ function moveAnimal(a,dt,time,design) {
   const target=a.target;
   if (!target) return;
   const run=(a.startledUntil||0)>time;
-  const pace=(a.kind===rat?37:a.kind===cat?22:a.kind===spider?19:26)*(run?1.6:1);
+  const pace=(rodent(a.kind)?37:a.kind===cat?22:a.kind===spider?19:26)*(run?1.6:1);
   const gap=dist(a,target),step=Math.min(gap,dt*pace);
   if (gap>0) {
     const dx=(target.x-a.x)/gap, dy=(target.y-a.y)/gap;
@@ -73,7 +75,7 @@ function moveAnimal(a,dt,time,design) {
 export function tickHogwartsCritters(g,dt) {
   const {time,design}=g.trainTest;
   for (const a of animals(g)) {
-    if (a.kind===rat && g.players.some(p=>p.hp>0 && !p.room && dist(a,hogwartsLocalPoint(p))<27)) a.startledUntil=time+1;
+    if (rodent(a.kind) && g.players.some(p=>p.hp>0 && !p.room && dist(a,hogwartsLocalPoint(p))<27)) a.startledUntil=time+1;
     const owner=a.treatFollow&&g.players.find(p=>p.id===a.treatFollow.owner&&p.hp>0&&!p.room);
     if(!followCatTreat(a,owner&&hogwartsLocalPoint(owner),dt,g.time,(x,y)=>hogwartsCastleBlocked(a.floor,x,y,5,design)))moveAnimal(a,dt,time,design);
     if (a.kind===butterfly) a.altitude=(a.moving?18:7)+Math.sin(time*4+a.phase)*4;
@@ -83,9 +85,9 @@ export function tickHogwartsCritters(g,dt) {
 export function hogwartsCritterSubjects(g,view,animator) {
   return animals(g).filter(a=>a.x>=view.left-25 && a.x<=view.right+25 && a.y>=view.top-26 && a.y<=view.bottom+26).map(a=>({
     depth:a.y,paint:c=>{
-      if (a.kind===cat || a.kind===rat) {
+      if (a.kind===cat || rodent(a.kind)) {
         c.fillStyle='#17202266';c.fillRect(Math.round(a.x-6),Math.round(a.y),12,2);
-        animator.draw(c,{...a,stationCatId:a.id,sprite:a.kind},g.time,a.kind===cat?35:43);
+        animator.draw(c,{...a,stationCatId:a.id,sprite:a.kind,startled:rodent(a.kind)&&(a.startledUntil||0)>g.trainTest.time},g.time,a.kind===cat?35:a.kind===mouse?29:43);
       } else drawCritter(c,a,g.time);
     },
   }));
@@ -104,6 +106,6 @@ export function interactHogwartsCritter(g,a,p) {
     if(p&&offerCatTreat(g,p,a,hogwartsLocalPoint(p)))return a.name+' accepts the treat.';
     a.wait=3;a.moving=false;a.target=null;a.idle='sit';
     g.onSound?.('hogwartsCat',hogwartsWorldPoint(a));
-  } else if (a.kind===rat) {a.wait=0;a.startledUntil=time+1.4;}
+  } else if (rodent(a.kind)) {a.wait=0;a.startledUntil=time+1.4;}
   return a.inspect;
 }

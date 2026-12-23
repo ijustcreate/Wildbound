@@ -59,20 +59,39 @@ function bodyPaint(c,pose,d,material,shape,pal,coat){
   pixelVolume(c,trunk,shape.bodyWidth,17.7,shape.bodyHeight,d,material,markings);
 }
 
+// A projected hock can fold back over the hip or fetlock in rear-diagonal
+// views. A single offset strip self-intersects there. Union short tapered
+// segments and rounded joints, painting every outline before any fill.
+function limbShape(c,color,points,radii){
+  for(let i=0;i<points.length;i++){
+    const p=points[i],r=radii[i],q=r*.64;
+    poly(c,color,[align(p,-q,-r),align(p,q,-r),align(p,r,-q),align(p,r,q),
+      align(p,q,r),align(p,-q,r),align(p,-r,q),align(p,-r,-q)]);
+    if(i+1>=points.length)continue;
+    const end=points[i+1],n=radii[i+1],dx=end.x-p.x,dy=end.y-p.y,len=Math.hypot(dx,dy);
+    if(len<.1)continue;
+    const x=dy/len,y=-dx/len;
+    poly(c,color,[align(p,x*r,y*r),align(end,x*n,y*n),align(end,-x*n,-y*n),align(p,-x*r,-y*r)]);
+  }
+}
+
 function legPaint(c,p,names,shape,pal,material,near,stocking,front){
   const chain=names.map(id=>p[id]);
-  const widths=front?[4.15,2.35,1.48,1.5]:[4.85,3.8,2.24,1.48,1.5];
+  // Keep the first attachment tucked inside the shoulder/rump silhouette.
+  // The fuller bulge belongs at the thigh/stifle, not a cap above the body.
+  chain[0]=align(chain[0],(chain[1].x-chain[0].x)*.1,(chain[1].y-chain[0].y)*.1);
+  const widths=front?[2.7,2.35,1.65,1.5]:[3.25,3.85,2.45,1.75,1.55];
   const scale=shape.legWidth/2.2;
   const base=near?material.body:material.shade;
-  stretch(c,pal.outline,chain,widths.map(n=>n*scale+.76));
-  stretch(c,base,chain,widths.map(n=>n*scale));
+  limbShape(c,pal.outline,chain,widths.map(n=>n*scale+.73));
+  limbShape(c,base,chain,widths.map(n=>n*scale));
   const top=chain.slice(0,front?2:3);
-  stretch(c,near?material.light:material.body,top.map(point=>align(point,-1,0)),top.map((_,i)=>[1.9,1.22,.7][i]*scale));
+  limbShape(c,near?material.light:material.body,top.map(point=>align(point,-.65,-.25)),
+    top.map((_,i)=>[1.9,1.25,.75][i]*scale));
   if(stocking){
     const joint=chain.at(-3),hoof=chain.at(-1),ankle=chain.at(-2);
     const edge={x:joint.x+(ankle.x-joint.x)*stocking,y:joint.y+(ankle.y-joint.y)*stocking};
-    stretch(c,near?pal.white:pal.whiteShade,[edge,ankle,hoof],[1.48,1.47,1.28]);
-    if(near)line(c,pal.whiteLight,align(edge,-.5,1),align(hoof,-.5,-1));
+    limbShape(c,near?pal.white:pal.whiteShade,[edge,ankle,hoof],[1.38,1.38,1.27]);
   }
   const end=chain.at(-1);
   poly(c,pal.outline,[align(end,-2.1,-.8),align(end,.7,-1.3),align(end,2.7,-.05),align(end,2.1,1.15),align(end,-2.1,1.15)]);
@@ -273,10 +292,13 @@ export function drawPintoHorse(c,horse,time,model=pintoHorseMotion,suppliedPose=
     const fore=['shoulder','elbow','frontFetlock','frontHoof'].map(id=>id+side);
     const rear=['hip','stifle','hock','rearFetlock','rearHoof'].map(id=>id+side);
     const near=(p[fore[0]].depth-p['shoulder'+(side==='L'?'R':'L')].depth)>0;
-    const depth=p[fore[0]].depth+(near?.36:-.36);
+    const legDepth=raw=>bodyDepth+1.85*Math.tanh((raw-bodyDepth)/5);
+    const depth=legDepth(p[fore[0]].depth+(near?.36:-.36));
+    const rearNear=p[rear[0]].depth>p['hip'+(side==='L'?'R':'L')].depth;
+    const rearDepth=legDepth(p[rear[0]].depth+(rearNear?.36:-.36));
     draw('Foreleg '+side,fore[0],fore,depth,()=>legPaint(c,p,fore,shape,pal,material,near,coat==='pinto'?(side==='L'?.46:.18):0,true));
-    draw('Hind leg '+side,rear[0],rear,p[rear[0]].depth+(near?.36:-.36),
-      ()=>legPaint(c,p,rear,shape,pal,material,near,coat==='pinto'?(side==='L'?.2:.64):0,false));
+    draw('Hind leg '+side,rear[0],rear,rearDepth,
+      ()=>legPaint(c,p,rear,shape,pal,material,rearNear,coat==='pinto'?(side==='L'?.2:.64):0,false));
     if(coat==='pack')draw('Canvas saddlebag '+side,'seat',['seat','chest','pelvis'],bodyDepth+(near?1.55:-1.55),()=>saddleBags(c,pose,d,side));
     const wingBones=['wingRoot','wingElbow','wingWrist','wingTip'].map(id=>id+side);
     if(winged){

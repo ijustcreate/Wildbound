@@ -1,4 +1,5 @@
 import {applyIK} from './ik.mjs';
+import {addHockeyClips} from './hockey-motion.mjs';
 const legacyScythe=new Set(['9204:2617838756:2977235602','9531:857134317:4077486811','13762:1287894670:3296479666','14027:1365908038:2412315010']);
 export function scytheClipSignature(clip){const text=JSON.stringify(clip);let a=2166136261,b=5381;for(let i=0;i<text.length;i++){a=Math.imul(a^text.charCodeAt(i),16777619);b=Math.imul(b,33)^text.charCodeAt(i);}return [text.length,a>>>0,b>>>0].join(':');}
 function scytheKey(model,rest,name,t){
@@ -43,5 +44,5 @@ export function addReaperClips(model){
   model.clips[name]={length,fps:loop?12:name==='reaper_raise'?24:24,loop,keys};
   if(!channel)model.scytheRevision=2;
  }
- return model;
+ return addHockeyClips(model);
 }

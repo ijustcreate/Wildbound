@@ -1,5 +1,5 @@
 const layerActors=['enemies','loot','pickups','baits','spells','arrows','traps','effects','xpOrbs','ghosts',
-  'villageFollowers','boomerangs','rifleShots','fireballs','scenery','firePatches','arrowIcePatches','succubusKisses','impBombs','impFireCircles','barricades'];
+  'villageFollowers','bananas','boomerangs','rifleShots','fireballs','scenery','firePatches','arrowIcePatches','succubusKisses','impBombs','impFireCircles','barricades'];
 const scopes=new WeakMap();
 const stationAssets=new WeakMap();
 const planeProgress=['wildBiomeSpawns','spiderDen','hollowEncounter','mountainEncounter'];
@@ -83,6 +83,14 @@ export function withExpeditionPlayer(g,p,callback){
   const twilight=expeditionReality(g,p);
   return room===currentExpeditionRoom(g)&&twilight===expeditionReality(g)&&g.players.includes(p)
     ?callback():withExpeditionLayer(g,room,callback,twilight);
+}
+
+// Read the house snapshot for any current camera group without activating a
+// different scene or swapping its world actors just to find a vehicle.
+export function expeditionHouseFor(g,p){
+  const room=expeditionRoom(g,p),twilight=expeditionReality(g,p);
+  if(!expeditionLayersActive(g)||room===currentExpeditionRoom(g)&&twilight===expeditionReality(g))return g.house;
+  return stationAssets.get(g.trainTest)?.get(expeditionSceneKey(room,twilight))?.house||null;
 }
 
 export function expeditionActorsFor(g,room){

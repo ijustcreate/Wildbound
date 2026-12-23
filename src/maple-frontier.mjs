@@ -1,6 +1,7 @@
 import {drawPixelChatText,pixelChatTextWidth} from './pixel-chat-font.mjs';
 import {roads,trace} from './maple-ground.mjs';
 import {court,unit,X,Y} from './maple-court.mjs';
+import {drawGrassProp} from './tall-grass.mjs';
 import {carProject} from './car-projection.mjs';
 import {WAGON_COVER_FRONT,WAGON_FLOOR} from './maple-wagon.mjs';
 
@@ -10,7 +11,7 @@ function box(c,color,x,y,w,h){
 }
 
 // Retain the native paving and meadow clusters. Only the static ground is cached.
-export function frontierGround(source,grassAt){
+export function frontierTint(source){
  const canvas=document.createElement('canvas');
  canvas.width=source.width;canvas.height=source.height;
  const c=canvas.getContext('2d');
@@ -23,6 +24,10 @@ export function frontierGround(source,grassAt){
   d[i+2]*=.69;
  }
  c.putImageData(im,0,0);
+ return canvas;
+}
+export function frontierGround(source,grassAt,cover=[]){
+ const canvas=frontierTint(source),c=canvas.getContext('2d');
  c.scale(unit/2,unit/2);c.translate((X(0)-court.left)/unit,(Y(0)-court.top)/unit);
  paintClay(c);
  c.resetTransform();
@@ -39,35 +44,27 @@ export function frontierGround(source,grassAt){
    for(let j=0;j<n*4;j++)data[i+j]+=shade;
   }
  }
- // Place clumps only in prairie pixels. Bake the shadows and flowers once per map.
  c.putImageData(clay,0,0);
- const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
- for(let i=0;i<16500;i++){
-  const x=Math.floor(random()*canvas.width),y=Math.floor(random()*canvas.height);
-  const at=(y*canvas.width+x)*4;
-  if(!grassAt(court.left+x*2+14,court.top+y*2,17)||data[at+1]<117||data[at+2]>89||data[at]<data[at+1]*1.18)continue;
-  const bloom=random()<.11;
-  for(let j=0;j<5;j++){
-   const u=x+Math.floor(random()*15),v=y+Math.floor(random()*7),h=2+Math.floor(random()*4);
-   box(c,'#63372063',u-2,v,6,1);box(c,'#796723',u,v-h,2,h);
-   box(c,'#d6af43',u-1,v-h,1,h-1);box(c,'#fccc67',u-1,v-h,1,1);
-   if(bloom&&j%2){box(c,'#984529',u-1,v-h-1,3,2);box(c,j===1?'#ffeea3':'#f3a381',u,v-h-2,2,2);}
-  }
+ // Bake the genuine Wilds blades in the native autumn palette, at the existing ground-cover positions.
+ c.save();c.scale(.5,.5);c.translate(-court.left,-court.top);
+ for(const p of cover){if(p.seed%3===0||!grassAt(p.x,p.y,14))continue;
+  drawGrassProp(c,{kind:'short_grass',x:p.x,y:p.y,rootY:p.y,size:22+p.seed%13,tuftSeed:p.seed,grassPalette:'autumn',grassShade:.93+(p.seed%7)*.027},0,'autumn');
  }
+ c.restore();
  return canvas;
 }
 export function paintClay(c){
  c.lineJoin=c.lineCap='round';
- const paths=roads.map(trace);
+ const path=new Path2D();for(const line of roads)path.addPath(trace(line));
  for(const [width,color] of [[16.6,'#865032'],[16,'#ecad68'],[15.3,'#b06b40'],[14.8,'#88472e'],[14,'#a76037'],[12,'#ad673b']]){
   c.lineWidth=width;c.strokeStyle=color;
-  for(const p of paths)c.stroke(p);
+  c.stroke(path);
  }
  // Follow the road curves with paired wheel ruts and worn, broken edges.
- for(const p of paths){
-  for(const [width,color] of [[11,'#78382265'],[10.5,'#c37c47'],[10,'#975032'],[9.4,'#ad673b'],[5,'#884126'],[4.4,'#ca8049'],[4,'#a25b36']]){
-   c.lineWidth=width;c.strokeStyle=color;c.stroke(p);
-  }
+ // Draw each rut/material across the joined road as one stroke: intersections
+ // no longer acquire the darker doubled cross of two translucent passes.
+ for(const [width,color] of [[11,'#78382265'],[10.5,'#c37c47'],[10,'#975032'],[9.4,'#ad673b'],[5,'#884126'],[4.4,'#ca8049'],[4,'#a25b36']]){
+  c.lineWidth=width;c.strokeStyle=color;c.stroke(path);
  }
  for(const [x,y,vertical] of [[95,64,false],[174,111,true],[62,297,true]]){
   c.save();c.translate(x,y);if(vertical)c.rotate(Math.PI/2);c.scale(1/unit,1/unit);

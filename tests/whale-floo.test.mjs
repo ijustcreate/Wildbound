@@ -12,11 +12,11 @@ import {lobbyFlooDestinations,enterWildLandsByFloo} from '../src/lobby-floo.mjs'
 import {startFlooTravel,flooDialogueView,HOMESTEAD_HEARTH,flooDialogueAction,tickFlooTravel} from '../src/floo-travel.mjs';
 import {ALLEY_SHOP_HEARTH} from '../src/diagon-alley.mjs';
 function setup(){const g=new Game(()=>.5,{deferWorld:true}),p=g.addPlayer('keyboard');g.persist=()=>{};p.whaleShore={x:1200,y:-800};return {g,p};}
-test('witch offers only a chest hint without a wand; gifts once and charges only successful buys',()=>{
- const {g,p}=setup();assert.equal(witchView(p).choices.length,0);witchAction(g,p,'teach');assert.equal(knowsFloo(p,'homestead'),false);
+test('mouse offers a lesson with wand, gifts once and trades food rather than selling',()=>{
+ const {g,p}=setup();assert.equal(witchView(p).choices.length,1);assert.equal(witchView(p).choices[0].action,'trade-menu');witchAction(g,p,'teach');assert.equal(knowsFloo(p,'homestead'),false);
  give(p.inventory,'starter_wand');assert.equal(witchView(p).choices.length,3);witchAction(g,p,'teach');assert.ok(knowsFloo(p,'homestead'));
  witchAction(g,p,'gift');witchAction(g,p,'gift');assert.equal(p.inventory.find(i=>i?.type==='floo_powder').qty,3);
- p.coins=9;witchAction(g,p,'buy');assert.equal(p.coins,9);p.coins=10;witchAction(g,p,'buy');assert.equal(p.coins,0);
+ p.coins=10;witchAction(g,p,'buy');assert.equal(p.coins,10);give(p.inventory,'apple');witchAction(g,p,'trade:apple');assert.equal(p.coins,10);assert.equal(p.inventory.find(i=>i?.type==='floo_powder').qty,4);assert.ok(!p.inventory.some(i=>i?.type==='apple'));
 });
 test('unknown destinations are hidden and cannot be forged into lobby travel',()=>{
  const {g,p}=setup();give(p.inventory,'floo_powder',2);assert.deepEqual(lobbyFlooDestinations(p),[]);
@@ -63,10 +63,10 @@ test('stomach checkpoint preserves location and knowledge; shore landing is walk
  const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));assert.equal(restored.players[0].room,WHALE_ROOM);assert.ok(knowsFloo(restored.players[0],'whale-boat'));
  assert.ok(washAshore(g,traveler,true));assert.equal(traveler.room,null);assert.equal(trainWorldBlocked(g,traveler.x,traveler.y,8),false);
 });
-test('leaving deep ocean cancels pursuit and inventory cannot freeze a surge',()=>{
+test('leaving whale waters clears pursuit and inventory cannot freeze a surge',()=>{
  const {g,p}=setup();enterWildLands(g,{persistent:true});const q=g.players[0];Object.assign(q,{x:500,y:-2000,swimming:true,whaleShore:{x:1200,y:-800}});
  for(let i=0;i<60;i++)tickWhaleOcean(g,q,.1);assert.ok(q.whaleHunt?.age>5);
- q.swimming=false;tickWhaleOcean(g,q,.1);assert.equal(q.whaleHunt,undefined);
+ q.swimming=false;q.x=19000;q.y=6000;tickWhaleOcean(g,q,.1);assert.equal(q.whaleHunt,undefined);
  enterWhale(g,q);q.roomX=800;q.roomY=350;q.ui={panel:'pack'};g.trainTest.time=31;
  whaleRoomStep(g,q,{}, {},.1);assert.ok(q.roomX>810);
 });

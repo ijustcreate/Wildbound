@@ -9,17 +9,38 @@ const coast=[
 ];
 export const GREYWAKE_SHORE_BOUNDS={left:15030,top:7294,right:18660,bottom:8532};
 
-function coastAt(x){
- const index=coast.findIndex(point=>point[0]>x);
- const a=coast[index-1],b=coast[index],u=(x-a[0])/(b[0]-a[0]);
- const ripple=7*Math.sin(x*.051)+5*Math.sin(x*.119)+3*Math.sin(x*.213);
- const taper=Math.min(1,(GREYWAKE_SHORE_BOUNDS.right-x)/40);
- return [
-  a[1]+(b[1]-a[1])*u+Math.round(ripple*.72*taper),
-  a[2]+(b[2]-a[2])*u+Math.round(ripple*taper),
-  a[3]+(b[3]-a[3])*u+Math.round(ripple*1.1*taper),
- ];
+
+function coastSlope(index,axis){
+ if(index===0)return (coast[1][axis]-coast[0][axis])/(coast[1][0]-coast[0][0]);
+ if(index===coast.length-1)return (coast[index][axis]-coast[index-1][axis])/(coast[index][0]-coast[index-1][0]);
+ const a=coast[index-1],b=coast[index],c=coast[index+1];
+ const before=(b[axis]-a[axis])/(b[0]-a[0]),after=(c[axis]-b[axis])/(c[0]-b[0]);
+ return before*after<=0?0:2*before*after/(before+after);
 }
+const slopes=coast.map((_,i)=>[1,2,3].map(axis=>coastSlope(i,axis)));
+function interpolate(a,b,m0,m1,u,span){
+ const u2=u*u,u3=u2*u;
+ return (2*u3-3*u2+1)*a+(u3-2*u2+u)*span*m0+(-2*u3+3*u2)*b+(u3-u2)*span*m1;
+}
+// World-locked banks are sampled once, and reused by collision, sand and
+// shallow-water shading. Long, uneven inlets replace the old short sine teeth.
+const profile=new Float32Array((GREYWAKE_SHORE_BOUNDS.right-GREYWAKE_SHORE_BOUNDS.left+1)*3);
+let segment=0;
+for(let x=GREYWAKE_SHORE_BOUNDS.left;x<=GREYWAKE_SHORE_BOUNDS.right;x++){
+ while(segment<coast.length-2&&coast[segment+1][0]<x)segment++;
+ const a=coast[segment],b=coast[segment+1],span=b[0]-a[0],u=(x-a[0])/span;
+ const ripple=8.5*Math.sin(x*.012+.6*Math.sin(x*.007))+3*Math.sin(x*.031+1.3*Math.sin(x*.004))+.7*Math.sin(x*.085);
+ const taper=Math.min(1,(GREYWAKE_SHORE_BOUNDS.right-x)/80,(x-GREYWAKE_SHORE_BOUNDS.left)/40);
+ const i=(x-GREYWAKE_SHORE_BOUNDS.left)*3;
+ for(let axis=0;axis<3;axis++)profile[i+axis]=interpolate(a[axis+1],b[axis+1],slopes[segment][axis],slopes[segment+1][axis],u,span)
+  +ripple*taper*(axis===0?.54:axis===2?1.09:1);
+}
+export function greywakeShoreProfile(x){
+ if(x<GREYWAKE_SHORE_BOUNDS.left||x>=GREYWAKE_SHORE_BOUNDS.right)return null;
+ const offset=x-GREYWAKE_SHORE_BOUNDS.left,index=Math.floor(offset),u=offset-index,i=index*3;
+ return [profile[i]+(profile[i+3]-profile[i])*u,profile[i+1]+(profile[i+4]-profile[i+1])*u,profile[i+2]+(profile[i+5]-profile[i+2])*u];
+}
+const coastAt=greywakeShoreProfile;
 
 export function greywakeShoreAt(x,y){
  const b=GREYWAKE_SHORE_BOUNDS;
@@ -36,8 +57,9 @@ export function greywakeShoreDepth(x,y){
  return Math.max(0,(y-water)/Math.max(1,reef-water));
 }
 
-const dry=['#bfa476','#c3a879','#c9ad7c','#cfb483','#d3b889'];
-const damp=['#a18d68','#a9926d','#af986f','#b59d73'];
+const dry=['#bfa77d','#c7ae82','#ceb58a','#d5bb91','#dec49a'];
+const damp=['#aa956f','#b7a17a','#c1aa80','#c9b287','#d0b98b'];
+const toe=['#807962','#9a896a','#b3a079','#c0a779'];
 const tileSize=512,rasterScale=2,tiles=new Map();
 
 function sandGrain(x,y){
@@ -69,12 +91,18 @@ function buildShoreTile(left,top){
   filled=true;
   for(let row=begin;row<end;){
    const y=top+row*rasterScale+rasterScale/2;
-   const dune=sandNoise(x*.015,y*.026)*.67+sandNoise((x+100)*.037,y*.055)*.33;
-   const wash=Math.sin(x*.049)*4+Math.sin(x*.17)*2;
-   const band=water-y<24+wash?damp:dry;
-   const tone=Math.round(dune*(band.length-1));
-   const count=y>water-36||y<cliff+14?1:Math.min(3-(top/rasterScale+row)%3,end-row);
-   c.fillStyle=y<cliff+8?'#877b60':band[tone];
+   const broad=sandNoise(x*.019,y*.028),fine=sandNoise(x*.083,y*.097);
+   const grain=sandGrain(Math.floor(x/4),Math.floor(y/4));
+   const dune=broad*.67+fine*.27+grain*.06;
+   const tone=Math.min(4,Math.max(0,Math.round(dune*4)));
+   const fromWater=water-y,fromCliff=y-cliff;
+   const skirt=13+4*Math.sin(x*.026+y*.009)+3*(fine-.5);
+   const moisture=Math.max(0,Math.min(1,(skirt+10-fromWater)/13));
+   const blend=Math.max(0,Math.min(1,moisture+(grain-.5)*.18));
+   // A dithered, gradually drying edge (never a broad brown scallop).
+   const band=blend>grain?damp:dry;
+   const count=fromWater<34||fromCliff<22||grain>.85?1:Math.min(2-(top/rasterScale+row)%2,end-row);
+   c.fillStyle=fromCliff<14&&grain>Math.max(0,fromCliff/14-.10)?toe[Math.min(3,Math.floor(fromCliff/4))]:band[tone];
    c.fillRect(col,row,1,count);
    row+=count;
   }
@@ -83,8 +111,17 @@ function buildShoreTile(left,top){
  for(let y=top+4;y<top+tileSize;y+=8)for(let x=left+4;x<left+tileSize;x+=8){
   const n=sandGrain(x,y);
   if(n>.12||greywakeShoreAt(x,y)!=='sand'||greywakeShoreAt(x+3,y)!=='sand')continue;
-  c.fillStyle=n<.017?'#e7cc9e':n<.05?'#9c815e66':'#b6986d74';
+  const [,water]=coastAt(x);
+  const margin=water-y;
+  // Individual shell fragments and tide-sorted pebbles stay subtle at the
+  // actual world scale; their positions and silhouettes are stable per tile.
+  c.fillStyle=n<.017?'#e7d1a6':n<.05?'#a38a655f':'#c2a47c7f';
   c.fillRect((x-left)/rasterScale,(y-top)/rasterScale,n<.017?2:1,1);
+  if(margin>19&&margin<102&&n<.006&&greywakeShoreAt(x+5,y+3)==='sand'){
+   const px=(x-left)/rasterScale,py=(y-top)/rasterScale;
+   c.fillStyle='#9c896b';c.fillRect(px,py+1,3,1);
+   c.fillStyle=n<.003?'#ebe0bc':'#aba18a';c.fillRect(px+1,py,2,1);
+  }
  }
  return tile;
 }
@@ -104,8 +141,10 @@ export function drawGreywakeShore(c,bounds){
 }
 
 export function drawGreywakeShoreMap(c){
- c.beginPath();
- for(const [i,[x,y]] of coast.entries())if(i)c.lineTo(x,y);else c.moveTo(x,y);
- for(let i=coast.length-1;i>=0;i--)c.lineTo(coast[i][0],coast[i][2]);
- c.closePath();c.fillStyle='#baa071';c.fill();
+ const {left,right}=GREYWAKE_SHORE_BOUNDS;
+ c.beginPath();c.moveTo(left,coastAt(left)[0]);
+ for(let x=left+8;x<right;x+=8)c.lineTo(x,coastAt(x)[0]);
+ c.lineTo(right-.01,coastAt(right-.01)[0]);c.lineTo(right-.01,coastAt(right-.01)[1]);
+ for(let x=right-8;x>left;x-=8)c.lineTo(x,coastAt(x)[1]);
+ c.lineTo(left,coastAt(left)[1]);c.closePath();c.fillStyle='#baa071';c.fill();
 }

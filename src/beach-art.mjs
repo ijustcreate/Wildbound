@@ -1,3 +1,4 @@
+import {observeBabblefishCritter} from './babblefish-emotes.mjs';
 import {beachShore,BEACH_PIER} from './beach-world.mjs';
 import {waterAt} from './environment.mjs';
 import {drawNativeBeachProp} from './beach-props.mjs';
@@ -108,5 +109,6 @@ export function drawBeachGulls(c,g,visible){
  }
 }
 export function drawBeachGull(c,{x,y},time,phase=0){
+ observeBabblefishCritter(c,{x,y,kind:"gull",phase},{offset:8});
  const flap=Math.round(Math.sin(time*4+phase)*3);rect(c,x-5,y-flap,4,1,'#fff8e4');rect(c,x-2,y,4,2,'#f5f4df');rect(c,x+3,y-flap,4,1,'#fff8e4');rect(c,x,y+2,2,1,'#6d94a0');
 }

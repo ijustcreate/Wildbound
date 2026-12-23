@@ -1,3 +1,4 @@
+import {damageDebug,traceCapsule} from './damage-range-debug.mjs';
 import {rangedLaunchOrigin,rangedRenderSize} from './ranged-launch.mjs';
 import {weaponHitContext} from './dark-essence.mjs';
 import {ITEMS,stat} from './items.mjs';
@@ -10,6 +11,7 @@ import {emitGameplayFx} from './gameplay-fx.mjs';
 import {recordWeaponCombo} from './weapon-combo-discovery.mjs';
 import {drawFlyingGlaive} from './glaive-art.mjs';
 import {samePirateCombatFloor} from './pirate-combat-floor.mjs';
+import {growthScale,giantDamageScale} from './strange-mushroom.mjs';
 import {shrinkingScale} from './shrinking-candy.mjs';
 
 const HIT_RADIUS = 22;
@@ -28,10 +30,10 @@ export function throwBoomerang(g,p,{slot='hand1',charge=0}={}){
  const origin=rangedLaunchOrigin(p,g.time,'boomerang',{slot,size:rangedRenderSize(g)});
  const direction=boomerangDirection(p.faceX??0,p.faceY??1);
  const power=weapon.glaive?glaiveCharge(charge):0;
- const speed=weapon.speed*(1+.62*power),range=boomerangRange(weapon,charge);
+ const speed=weapon.speed*(1+.62*power),range=boomerangRange(weapon,charge)*growthScale(p);
  active.push({...charmShot(p),...weaponHitContext(p),owner:p.id,type:id,slot,x:origin.x,y:origin.y,
   vx:direction.x*speed,vy:direction.y*speed,age:0,travel:0,returning:false,hits:[],guardedHits:[],
-  damage:(weapon.damage+stat(p,'damageBonus'))*shrinkingScale(p),...(weapon.glaive?{power,speed,range,maxTargets:3+Math.round(power*2),heading:direction}:{}),
+  damage:(weapon.damage+stat(p,'damageBonus'))*shrinkingScale(p)*giantDamageScale(p),range,launchSize:growthScale(p),...(weapon.glaive?{power,speed,maxTargets:3+Math.round(power*2),heading:direction}:{}),
  });
  if(weapon.glaive){p.glaiveInFlight=true;p.glaiveThrowSlot=slot;}
  else delete p.glaiveThrowSlot;
@@ -69,6 +71,7 @@ function guardingFromRear(target, blade) {
 }
 
 function hitAlongPath(g,p,b,targets,from,to) {
+ if(damageDebug.player)traceCapsule(g,'player',from.x,from.y,to.x,to.y,HIT_RADIUS,'Returning blade • swept contact',b);
  const guarded=b.guardedHits??=[];
  for(const target of targets){
   if(target.hp<=0||target.room||b.hits.includes(target.id))continue;
@@ -124,7 +127,7 @@ export function tickBoomerangs(g,dt){
   const p=g.players.find(p=>p.id===b.owner),weapon=ITEMS[b.type];
   if(!p||p.hp<=0||p.room||!weapon?.boomerang){b.remove=true;continue;}
   if(weapon.glaive&&!samePirateCombatFloor(b,p)){b.remove=true;continue;}
-  b.age+=dt;if(b.age>MAX_AGE){b.remove=true;continue;}
+  b.age+=dt;if(b.age>MAX_AGE*(b.launchSize||1)){b.remove=true;continue;}
   const hand=rangedLaunchOrigin(p,g.time,'boomerang',{slot:b.slot,size:rangedRenderSize(g)});
   const targets=playerCombatTargets(g,b);
   const aim=weapon.glaive&&b.heading?seekGlaiveTarget(g,b,targets):null;

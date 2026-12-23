@@ -1,5 +1,6 @@
 import {flashCar} from './car-time.mjs';
-import {wheelFlames} from './car-time-art.mjs';
+import {wheelFlames,drawTimeBarrierFront,drawTimeBarrierSparks} from './car-time-art.mjs';
+import {timeBarrierVisual} from './car-time-speed.mjs';
 import {drawCoach} from './vehicle-coach.mjs';
 import {hasDeck,pickup,ridingDeck,onRvRoof,RV_ROOF} from './car-surface.mjs';
 import {drawSundaeBody} from './sundae-body.mjs';
@@ -34,10 +35,11 @@ export function drawCar(c,v,g){
   const seats=Object.values(v.seats||v.occupants||{driver:v.occupiedBy}),occupied=g?.players?.some(p=>seats.includes(p.id));
   // Effect timers and tracks change while parked; only shell inputs invalidate it.
   if(v.kind==='rv')v={...v,cooking:v.rvMealAt==null?null:g.time>=v.rvMealAt?'ready':'hot',cutaway:g?.players?.some(p=>ridingDeck(v,p))};
-  const cacheKey=occupied||v.iceCream&&!v.stop?null:JSON.stringify([v.kind,v.roll,v.pitch,v.cutaway,v.cooking,v.courtCar?v.id:null,v.x,v.y,v.w,v.h,v.heading,v.hoodOpen,v.braking,v.sink,v.wheelAngle,v.wheelRotation,vehicleReflectionColors(v,g)]);
-  if(v.kind==='time-machine')wheelFlames(c,v,g,true);
+  const timeFx=v.kind==='time-machine'?timeBarrierVisual(v):null;
+  const cacheKey=occupied||v.iceCream&&!v.stop||timeFx?.flux||timeFx?.heat?null:JSON.stringify([v.kind,v.roll,v.pitch,v.cutaway,v.cooking,v.courtCar?v.id:null,v.x,v.y,v.w,v.h,v.heading,v.hoodOpen,v.braking,v.sink,v.wheelAngle,v.wheelRotation,vehicleReflectionColors(v,g)]);
+  if(v.kind==='time-machine'){wheelFlames(c,v,g,true);drawTimeBarrierFront(c,v,g,timeFx,true);}
   drawPixelShadedCar(c,v,g,drawCarShell,{cacheKey});
-  if(v.kind==='time-machine'){flashCar(c,v,g);wheelFlames(c,v,g,false);}
+  if(v.kind==='time-machine'){drawTimeBarrierFront(c,v,g,timeFx,false);drawTimeBarrierSparks(c,v,g,timeFx);flashCar(c,v,g);wheelFlames(c,v,g,false);}
   if(v.kind==='rv'){
    const riders=g?.players?.filter(p=>onRvRoof(v,p))||[];
    if(v.cutaway&&riders.length){

@@ -1,5 +1,5 @@
 import {wildHomestead} from './wild-homestead-layout.mjs';
-import {ITEMS,give,take,count,forgeRoll,traitNames,rollText,refreshVitals} from './items.mjs';
+import {ITEMS,give,take,count,forgeRoll,traitNames,rollText,refreshVitals,rollStat,gearStat} from './items.mjs';
 import {caches} from './regional-caches.mjs';
 import {salvageYield} from './salvage.mjs';
 import {lootStageForParty,rollProgressionGear} from './loot-progression.mjs';
@@ -57,16 +57,66 @@ export function openWorkshop(g,p,prizes=false){
   g.openInventory(p,'home-victory');return;
  }
  g.openInventory(p);
- Object.assign(p.ui,{shop:'treasure',panel:'treasure',index:0,mode:prizes?'prizes':'workshop',cursor:0});
+ Object.assign(p.ui,{shop:'treasure',panel:'treasure',index:0,mode:prizes?'prizes':'workshop',cursor:0,slot:null,gearKey:null,confirm:null,rootIndex:0,gearIndex:0});
  if(prizes)t.homeChest.victoryChestOpened=true;
 }
 const dormant=type=>({summit_crown:'gravekeeper_light',smuggler_coat:'wanderer_steps'})[type];
 const compassReady=(t,p)=>openedRegions(t).length>=6&&t.treasureHistory?.wins&&
- !t.treasureHistory.restored.includes(owner(p))&&!owns(p,'wildbound_compass');
+ !t.treasureHistory.restored?.includes(owner(p))&&!owns(p,'wildbound_compass');
 function describe(item){
  const def=ITEMS[item.type],base=def.damage?def.damage+' damage':def.armor?def.armor+' armor':'';
  return [base,rollText(item)||def.description].filter(Boolean).join(' · ');
 }
+// The bench only works on individual inventory gear, never equipped or
+// reserved/dev items. Lock state and the actual backpack slot are rechecked
+// before any mutation, so a stale UI cannot salvage another item.
+export const workshopGearKey=item=>item?JSON.stringify(item):null;
+export function workshopGearEligible(item,mode){
+ const d=ITEMS[item?.type];
+ if(!d||!(d.slot||d.mount)||d.devOnly||d.gmOnly||d.rarity==='mythical'||item.qty!==1||d.stack>1||item.starterStock||d.mountReservation||d.npcOnly)return false;
+ return mode==='improve'?!!d.slot:mode==='salvage'?salvageYield(item.type,item).length>0:true;
+}
+const locked=(p,item)=>p.field?.favorites?.includes(item?.type)?'Unlock this item in Field Kit first.':'';
+const cost=(type,qty)=>[{type,qty}];
+const fmt=items=>items.map(i=>i.qty+' '+ITEMS[i.type].name).join(' + ');
+const costsMissing=(p,items)=>items.filter(i=>count(p,i.type)<i.qty).map(i=>'Need '+i.qty+' '+ITEMS[i.type].name+' (have '+count(p,i.type)+')').join(' · ');
+const capacity=(p,remove,consume,produce)=>{
+ const bag=structuredClone(p.inventory);if(remove!=null)bag[remove]=null;
+ if(!consume.every(i=>take(bag,i.type,i.qty)))return false;
+ return produce.every(i=>give(bag,i.type,i.qty));
+};
+const gearRank=item=>Math.min(3,item?.roll?.rank||0);
+export function workshopGearStats(item){
+ if(!item)return null;const d=ITEMS[item.type];if(!d)return null;
+ const rank=gearRank(item),key=d.damage?'damageBonus':'armor';
+ const current=(d.damage?Number(d.damage)||0:0)+gearStat(item.type,item.sockets,key)+rollStat(item.type,item.roll,key);
+ return {label:d.mount?'Mount':d.damage?'Damage':'Armor',current:d.mount?null:current,next:d.mount||rank>=3?null:current+1,rank,affixes:rollText(item),rarity:d.rarity||'common'};
+}
+export function workshopSalvageOutput(item){
+ const output=[...salvageYield(item.type,item),...(item.sockets||[]).map(type=>({type,qty:1}))],group=new Map();
+ for(const i of output)group.set(i.type,(group.get(i.type)||0)+i.qty);
+ return [...group].map(([type,qty])=>({type,qty}));
+}
+const selectedGear=p=>{const u=p.ui,item=p.inventory[u.slot];return workshopGearKey(item)===u.gearKey?item:null;};
+export const workshopSelectedGear=p=>selectedGear(p);
+const choose=(p,mode)=>p.inventory.flatMap((item,slot)=>workshopGearEligible(item,mode)?[{item,slot,label:ITEMS[item.type].name,action:'gear',reason:locked(p,item),stat:workshopGearStats(item)}]:[]);
+const details=(p,u,item)=>{
+ if(!item||!workshopGearEligible(item,u.mode==='improve-detail'?'improve':'salvage'))return [{label:'Return to gear',action:'back',detail:'The selected item is no longer available.'}];
+ const d=ITEMS[item.type],rank=gearRank(item),blocked=locked(p,item),rows=[];
+ const add=(row)=>rows.push({...row,reason:blocked||row.reason||costsMissing(p,row.cost||[])});
+ if(u.mode==='salvage-detail'){
+  const output=workshopSalvageOutput(item);add({label:'Salvage '+d.name,detail:'Destroy this item and recover its materials.',action:'salvage',output,
+   reason:capacity(p,u.slot,[],output)?'':'Make room for recovered materials.'});
+ }else{
+  if(rank<3)add({label:'Temper +'+(rank+1),action:'temper',cost:cost('relic_dust',(rank+1)*3),detail:'+1 '+(d.damage?'damage':'armor'),stat:workshopGearStats(item)});
+  else rows.push({label:'Fully tempered +3',action:'noop',reason:'Maximum temper rank reached.',stat:workshopGearStats(item)});
+  for(const trait of item.roll?.affixes||[])add({label:'Reroll '+trait,action:'reroll',trait,cost:cost('magic_essence',1),
+   detail:'Replace '+(rollText({type:item.type,roll:{type:item.type,rank:0,affixes:[trait]}})||trait)+' with a random unused bonus.'});
+  if(rank===3&&dormant(item.type))add({label:'Awaken '+ITEMS[dormant(item.type)].name,action:'awaken',cost:cost('legendary_essence',1),item:{type:dormant(item.type)},
+   detail:'Permanently replace this item with the legendary.',reason:item.sockets?.length?'Remove trinkets first.':''});
+ }
+ return rows;
+};
 export function workshopRows(g,p){
  const t=g.trainTest,u=p.ui,rows=[];
  if(u.mode==='prizes'){
@@ -76,99 +126,112 @@ export function workshopRows(g,p){
  }
  if(u.mode==='collection'){
   const opened=openedRegions(t);
+  if(compassReady(t,p))rows.push({item:{type:'wildbound_compass'},label:'Restore the Wildbound Compass',detail:'One per explorer in this world',action:'compass'});
   for(const [id,[tier,place,type]] of Object.entries(caches)){
-   rows.push({item:{type},label:(opened.includes(id)?'✓ ':'◇ ')+place,detail:tier+' · '+ITEMS[type].name,action:'back'});
+   rows.push({item:{type},label:(opened.includes(id)?'✓ ':'? ')+place,detail:tier+' · '+ITEMS[type].name,action:'collection-entry'});
   }
   return rows;
  }
  if(u.mode==='craft'){
-  const item=p.inventory[u.slot],roll=item?.roll;
-  if(!item)return [];
-  const equipment=ITEMS[item.type]?.slot;
-  const rank=roll?.rank||0;
-  if(equipment&&rank<3)rows.push({label:'Temper +'+(rank+1),detail:(rank+1)*3+' relic dust · +1 '+(ITEMS[item.type].damage?'damage':'armor'),action:'temper'});
-  if(equipment)for(const trait of roll?.affixes||[])rows.push({label:'Reroll '+trait,detail:'1 magic essence · replace only this bonus',action:'reroll',trait});
-  const yields=salvageYield(item.type,item);
-  if(yields.length)rows.push({label:'Salvage',detail:yields.map(i=>i.qty+' '+ITEMS[i.type].name).join(' + '),action:'salvage'});
-  if(rank===3&&dormant(item.type))rows.push({label:'Awaken '+ITEMS[dormant(item.type)].name,detail:'Replace this item · 1 legendary essence',action:'awaken'});
-  rows.push({label:'Back to gear',action:'back'});
-  return rows;
+  const consume=cost('relic_dust',2),produce=cost('arrow',6);
+  return [{item:{type:'arrow'},label:'Craft 6 arrows',action:'arrows',cost:consume,output:produce,detail:'Make ammunition for your bow.',reason:costsMissing(p,consume)||(capacity(p,null,consume,produce)?'':'Make room for arrows.')}];
  }
- rows.push({label:'Regional collection · '+openedRegions(t).length+'/'+Object.keys(caches).length,detail:'Restore the Compass with six discoveries and one victory',action:'collection'});
- if(compassReady(t,p))rows.push({item:{type:'wildbound_compass'},label:'Restore the Wildbound Compass',detail:'One per explorer in this world',action:'compass'});
- rows.push({label:'Craft 6 arrows',detail:'2 relic dust',action:'arrows'});
- for(const [slot,item] of p.inventory.entries()){
-  const d=ITEMS[item?.type];
-  if(!(d?.slot||d?.mount)||d.devOnly||d.gmOnly||d.rarity==='mythical'||item.qty!==1||d.stack>1||item.starterStock||d.mountReservation||d.npcOnly)continue;
-  rows.push({item,slot,label:d.name,detail:d.mount?'Salvage only':describe(item),action:'craft'});
+ if(u.mode==='improve'||u.mode==='salvage'){
+  return choose(p,u.mode);
  }
- return rows;
+ if(u.mode==='improve-detail'||u.mode==='salvage-detail'){
+  const item=selectedGear(p),actions=details(p,u,item);
+  if(!u.confirm)return actions;
+  const row=actions.find(r=>r.action===u.confirm.kind);
+  return [{label:'Cancel',action:'cancel',detail:'Keep this item.'},
+   {label:u.confirm.kind==='salvage'?'Confirm salvage':'Confirm awakening',action:'confirm',detail:u.confirm.kind==='salvage'?'Destroy the selected item':'Replace the selected item',cost:row?.cost,output:row?.output,reason:row?.reason||(!row?'The selected item changed. Cancel and choose again.':'')}];
+ }
+ return [
+  {item:{type:'arrow'},label:'Craft',detail:'Make ammunition from materials',action:'open-craft'},
+  {item:{type:'iron_sword'},label:'Improve',detail:'Temper, reroll or awaken gear',action:'open-improve'},
+  {item:{type:'relic_dust'},label:'Salvage',detail:'Break down gear to reclaim materials',action:'open-salvage'},
+  {item:{type:'wildbound_compass'},label:'Regional collection · '+openedRegions(t).length+'/'+Object.keys(caches).length,detail:'Compass: 6 discoveries + 1 victory',action:'collection',progression:true}
+ ];
 }
+
 export function workshopAction(g,p,action){
  const u=p.ui,t=g.trainTest,rows=workshopRows(g,p);
- const back=()=>{Object.assign(u,{mode:'workshop',index:u.cursor||0,confirm:null});};
- if(action==='close'){
-  if(u.confirm)u.confirm=null;
-  else if(['craft','collection'].includes(u.mode))back();
+ const set=(mode,index=0)=>Object.assign(u,{mode,index,confirm:null,notice:''});
+ const back=()=>{
+  if(u.confirm){u.confirm=null;u.index=0;u.notice='';return;}
+  if(['improve-detail','salvage-detail'].includes(u.mode)){const mode=u.mode.split('-')[0];set(mode,u.gearIndex||0);u.slot=null;u.gearKey=null;}
+  else if(u.mode!=='workshop'&&u.mode!=='prizes')set('workshop',u.rootIndex||0);
   else p.ui=null;
-  return;
- }
+ };
+ if(action==='close'){back();return;}
  if(!rows.length)return;
- if(u.index>=rows.length)u.index=0;
+ if(u.index>=rows.length||u.index<0)u.index=0;
  if(action.startsWith('select:')||['prev','next','up','down'].includes(action)){
   const n=action.startsWith('select:')?Number(action.slice(7)):u.index+(['prev','up'].includes(action)?-1:1);
-  u.index=(n+rows.length)%rows.length;u.confirm=null;u.notice='';return;
+  if(Number.isInteger(n)){u.index=(n+rows.length)%rows.length;u.notice='';}return;
  }
  if(action!=='use'||p.hp<=0||p.fate==='ghost')return;
  const row=rows[u.index];if(!row)return;
  const {item,slot,action:kind}=row;
  u.notice='';
- if(kind==='back'){back();return;}
- if(['craft','collection'].includes(kind)){
-  Object.assign(u,{mode:kind,cursor:u.index,slot,index:0});return;
- }
  const fail=msg=>{u.notice=msg;};
+ if(row.reason)return fail(row.reason);
+ if(kind==='back'){back();return;}
+ if(kind==='cancel'){u.confirm=null;u.index=0;return;}
+ if(kind==='collection-entry')return;
+ if(kind.startsWith('open-')||kind==='collection'){
+  u.rootIndex=u.index;set(kind==='collection'?'collection':kind.slice(5));return;
+ }
+ if(kind==='gear'){
+  const selected=p.inventory[slot];if(!workshopGearEligible(selected,u.mode))return fail('Choose eligible gear from your backpack.');
+  u.gearIndex=u.index;u.slot=slot;u.gearKey=workshopGearKey(selected);set(u.mode+'-detail');return;
+ }
  const bag=structuredClone(p.inventory);
  if(kind==='claim'||kind==='bonus'||kind==='compass'){
   if(!give(bag,item.type,1,undefined,item))return fail('Make space in your backpack first.');
   if(kind==='claim'){
-   const offer=offerFor(t,p);
-   p.coins=(p.coins||0)+offer.coins;
+   const offer=offerFor(t,p);p.coins=(p.coins||0)+offer.coins;
    t.homeChest.offers.splice(t.homeChest.offers.indexOf(offer),1);
    u.notice='Claimed '+ITEMS[item.type].name+' and '+offer.coins+' gold.';
   }else if(kind==='bonus'){t.homeChest.bonus--;u.notice='Shared essence collected.';}
-  else{t.treasureHistory.restored.push(owner(p));u.notice='Compass restored. Equip it to find treasure.';}
+  else{(t.treasureHistory.restored??=[]).push(owner(p));u.notice='Compass restored. Equip it to find treasure.';}
   u.index=0;
  }else if(kind==='arrows'){
   if(!take(bag,'relic_dust',2))return fail('Need 2 relic dust.');
   if(!give(bag,'arrow',6))return fail('Make room for arrows.');
   u.notice='Crafted 6 arrows.';
  }else{
-  const gear=bag[u.slot],d=ITEMS[gear?.type];
-  if(!(d?.slot||kind==='salvage'&&d?.mount)||gear.qty!==1)return fail('Select gear or a broom.');
-  if(p.field?.favorites?.includes(gear.type))return fail('Unlock this item in Field Kit first.');
+  const selected=selectedGear(p),gear=bag[u.slot],d=ITEMS[gear?.type];
+  if(!selected||!workshopGearEligible(selected,u.mode==='improve-detail'?'improve':'salvage'))return fail('The selected gear changed. Go back and select it again.');
+  if(locked(p,gear))return fail(locked(p,gear));
   const roll=gear.roll??={type:gear.type,rank:0,affixes:[]};
-  if(kind==='salvage'){
-   if(u.confirm!==kind+gear.type){u.confirm=kind+gear.type;return fail('Destroy '+d.name+'? Confirm again or go back.');}
-   bag[u.slot]=null;
-   const output=[...salvageYield(gear.type,gear),...(gear.sockets||[]).map(type=>({type,qty:1}))];
-   if(!output.every(i=>give(bag,i.type,i.qty)))return fail('Make room for recovered materials.');
-   back();u.index=0;u.notice='Materials and trinkets recovered.';
-  }else if(kind==='awaken'){
-   if(gear.sockets?.length)return fail('Remove trinkets first.');
-   if(u.confirm!==kind+gear.type){u.confirm=kind+gear.type;return fail('Replace '+d.name+' with the legendary? Confirm again.');}
-   if(!take(bag,'legendary_essence',1))return fail('Need 1 legendary essence.');
-   bag[u.slot]={type:dormant(gear.type),qty:1};
-   back();u.notice='Ancient treasure awakened.';
+  if(kind==='salvage'||kind==='awaken'){
+   // Default selection is Cancel. Confirmation binds to the exact current
+   // slot and item fingerprint, not merely its type or the next button press.
+   u.confirm={kind,slot:u.slot,key:u.gearKey};u.index=0;return;
+  }
+  if(kind==='confirm'){
+   const confirm=u.confirm;
+   if(!confirm||confirm.slot!==u.slot||confirm.key!==u.gearKey)return fail('The selected gear changed. Cancel and select it again.');
+   if(confirm.kind==='salvage'){
+    const output=workshopSalvageOutput(gear);bag[u.slot]=null;
+    if(!output.every(i=>give(bag,i.type,i.qty)))return fail('Make room for recovered materials.');
+    set('salvage');u.notice='Recovered '+fmt(output)+'.';
+   }else if(confirm.kind==='awaken'){
+    if(gear.sockets?.length)return fail('Remove trinkets first.');
+    if(gearRank(gear)!==3||!dormant(gear.type)||!take(bag,'legendary_essence',1))return fail('Requires +3 temper and 1 legendary essence.');
+    bag[u.slot]={type:dormant(gear.type),qty:1};set('improve');u.notice='Ancient treasure awakened.';
+   }else return;
+   u.gearKey=null;u.slot=null;
   }else if(kind==='temper'){
-   if(!take(bag,'relic_dust',(roll.rank+1)*3))return fail('Not enough relic dust.');
-   roll.rank++;u.notice='Tempered to +'+roll.rank;u.index=0;
+   if(gearRank(gear)>=3||!take(bag,'relic_dust',(gearRank(gear)+1)*3))return fail('Cannot temper: insufficient materials or maximum rank.');
+   roll.rank=gearRank(gear)+1;u.notice='Tempered to +'+roll.rank;u.index=0;u.gearKey=workshopGearKey(gear);
   }else if(kind==='reroll'){
    if(!take(bag,'magic_essence',1))return fail('Need 1 magic essence.');
-   const pool=traitNames.filter(n=>!roll.affixes.includes(n));
-   roll.affixes[roll.affixes.indexOf(row.trait)]=pool[Math.floor(g.random()*pool.length)];
-   u.notice='Replaced '+row.trait+'.';
-  }
+   const i=roll.affixes.indexOf(row.trait),pool=traitNames.filter(n=>!roll.affixes.includes(n));
+   if(i<0||!pool.length)return fail('This bonus cannot be rerolled.');
+   roll.affixes[i]=pool[Math.floor(g.random()*pool.length)];u.notice='Replaced '+row.trait+'.';u.gearKey=workshopGearKey(gear);
+  }else return;
  }
  p.inventory=bag;refreshVitals(p);g.uiRevision=(g.uiRevision||0)+1;
  g.onSound?.('magic',p);g.persist?.();

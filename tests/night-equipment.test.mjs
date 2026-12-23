@@ -1,3 +1,4 @@
+import {classicIceMeltDepthAt} from '../src/ice-thermal.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ITEMS, SAFARI_HUNTER_SET, freshCharacter, give, equip, fitsSlot, count, itemStats } from "../src/items.mjs";
@@ -68,9 +69,9 @@ test("torch burns enemies and scenery, fells trees, and melts ice", () => {
   assert.ok(applyTorchHit(g, p, tree));
   const ice = { x: 300, y: 100, kind: "ice_spire", size: 32 }; g.scenery.push(ice);
   const tile = 3 * 50 + 3; g.terrain[tile] = "ice";
-  tickNightEquipment(g, 3); assert.ok(tree.falling); assert.equal(g.terrain[tile], "shallow");
-  assert.ok(applyTorchHit(g, p, ice)); assert.ok(ice.melted); assert.equal(ice.depleted, true);
-  assert.equal(g.scenery.includes(ice), false); assert.ok(g.terrainRevision > 0);
+  for(let i=0;i<60;i++)tickNightEquipment(g,.05); assert.ok(tree.falling); assert.equal(g.terrain[tile], "ice");assert.equal(classicIceMeltDepthAt(g,112,112),"shallow");
+  p.x=300; p.y=100; assert.ok(applyTorchHit(g, p, ice)); assert.equal(ice.melted,undefined); for(let i=0;i<48;i++)tickNightEquipment(g,.05);assert.ok(ice.melted); assert.equal(ice.depleted, true);
+  assert.equal(g.scenery.includes(ice), false); assert.equal(g.terrain[tile],"ice");
   assert.equal(ITEMS.torch.damage < ITEMS.dagger.damage, true);
   assert.throws(() => tickNightEquipment(g, NaN), RangeError);
 });

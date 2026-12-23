@@ -3,7 +3,9 @@ import {wildCemeteryGraves} from './wild-cemetery-site.mjs';
 import {COTTAGE,cottageTarget,lodge,threshold} from './keeper-cottage.mjs';
 import {cemeteryPerson,cemeteryConversation} from './cemetery-residents.mjs';
 import {harvestRoses} from './rose-growth.mjs';
-import {give} from './items.mjs';
+import {give,take} from './items.mjs';
+const WEDDING_RING='buried_wedding_ring';
+const hasWeddingRing=p=>p.hp>0&&p.inventory?.some(i=>i?.type===WEDDING_RING&&i.qty>0);
 import {enableExpeditionLayers,switchPartitionedExpeditionLayer,withExpeditionTravellers} from './expedition-player-layers.mjs';
 
 import {cemeteryDoors} from './regions/cemetery/cemetery-doors.mjs';
@@ -98,7 +100,10 @@ export function cemeteryTarget(t,p){
    }
  if((nearest?.bush&&range<=26)||(nearest?.i!=null&&range<=32))return nearest;
  const talk=cemeteryPerson(t,p,cemeteryDoors);
- if(talk&&(!nearest||Math.hypot(talk.person.x-p.x,talk.person.y-p.y)<range))return talk;
+ if(talk&&(!nearest||Math.hypot(talk.person.x-p.x,talk.person.y-p.y)<range)){
+  if(talk.person.id===2&&hasWeddingRing(p))return {...talk,returnRing:true,label:'RETURN LOST WEDDING RING TO BRAM'};
+  return talk;
+ }
  return nearest;
 }
 export const tomorrowStone=wildCemeteryGraves()[5];
@@ -144,6 +149,12 @@ export function useCemetery(g,p){
  if(readTomorrow(g,p,target))return true;
  if(target.basket){
   t.notice='PIP  -  If found, follow him home. He knows the way.';t.noticeUntil=t.time+6;return true;
+ }
+ if(target.returnRing&&hasWeddingRing(p)&&take(p.inventory,WEDDING_RING,1)){
+  p.coins=(p.coins||0)+26;
+  t.notice='Bram: The ring I chose for Nell! I thought I had lost it forever. Thank you for bringing it home. +26 coins';
+  t.noticeUntil=t.time+9;g.uiRevision=(g.uiRevision||0)+1;
+  g.onSound?.('harvest',p);g.persist?.();return true;
  }
  if(target.locked||target.shell||target.person){
   if(target.shell)t.cemeteryStory.shell=2;

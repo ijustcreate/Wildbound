@@ -14,7 +14,7 @@ import {drawHouseInteriorWalls} from './house-interior-art.mjs';
 import {drawFurniture,drawWindow,drawHouseCar,drawVehicleEffects} from './house-render.mjs';
 import {drawHouseAppliances} from './house-living.mjs';
 import {drawHouseLampLight,houseLightSources} from './house-lights.mjs';
-import {drawHouseRoof,drawHouseRoofLights} from './house-roof.mjs';
+import {houseRoofSubjects,drawHouseRoofGeometry,drawHouseRoofLightGeometry} from './house-roof.mjs';
 import {drawPavingTile} from './house-paving.mjs';
 import {visibleSurfaceItems} from './house-surfaces.mjs';
 import {drawHousePool} from './expansion.mjs';
@@ -26,7 +26,6 @@ import {drawHomesteadStockings} from './homestead-stockings-art.mjs';
 import {wildHomestead,wildHomesteadAt} from './wild-homestead-layout.mjs';
 import {frontierHome} from './wild-homestead-layout.mjs';
 import {frontierYard,tradeProp} from './maple-trade-art.mjs';
-import {visibleRoofGeometry} from './house-roof.mjs';
 import {wildHomesteadDivingBoard} from './wild-homestead-pool-board.mjs';
 import {drawDivingBoard,drawDivingBoardShadow} from './wild-homestead-pool-art.mjs';
 import {inHogsmeade} from './hogsmeade-layout.mjs';
@@ -48,7 +47,7 @@ export function inWildLandmark(d,x,y,padding=0){
  return false;
 }
 const paving=new WeakMap();
-function drawHomesteadPaths(c,house){
+function drawHomesteadPaths(c,house,western=false){
  let yard=paving.get(house);
  if(!yard){
   const dx=WILD_HOMESTEAD.x-800,dy=WILD_HOMESTEAD.y-800,terrain=Array(2500).fill('grass'),tiles=[];
@@ -61,7 +60,11 @@ function drawHomesteadPaths(c,house){
   yard={terrain,tiles,dx,dy};paving.set(house,yard);
  }
  c.save();c.translate(yard.dx,yard.dy);
- for(const {x,y} of yard.tiles)drawPavingTile(c,yard,x,y);
+ for(const {x,y} of yard.tiles){
+  if(!western){drawPavingTile(c,yard,x,y);continue;}
+  c.fillStyle=['#ae7747','#b27a48','#ab7444'][((x+y*3)/32)%3];c.fillRect(x,y,32,32);
+  c.fillStyle='#91613d';c.fillRect(x+((x+y)%13)+4,y+7,5,2);c.fillStyle='#c99153';c.fillRect(x+16,y+22,7,2);
+ }
  c.restore();
 }
 
@@ -83,7 +86,8 @@ export function drawWildBuildingGround(c,d,bounds=null,g=null){
   if(![...h.floors,...h.paths,...h.pools].some(f=>visible({x:f.x+f.w/2,y:f.y+f.h/2},Math.max(f.w,f.h)/2+40)))continue;
   if(h.temple)drawSurfaceTempleGround(c,h,g?.time||0);
   else{
-   if(!h.brinebell)drawHomesteadPaths(c,h);drawHouseFloor(c,h);
+   const west=frontierHome(d)&&h.id==='homestead';
+   if(!h.brinebell)drawHomesteadPaths(c,h,west);drawHouseFloor(c,west?westernHomeView(h):h);
    for(const pool of h.pools)if(visible({x:pool.x+pool.w/2,y:pool.y+pool.h/2},Math.max(pool.w,pool.h)/2+18)){
     if(frontierHome(d)&&h.id==='homestead')frontierYard(c,pool);
     else drawHousePool(c,g||{},pool);
@@ -99,7 +103,7 @@ export function drawWildBuildingGround(c,d,bounds=null,g=null){
   for(const asset of [...h.walls,...h.doors,...h.furniture])if((asset.debris?.length||asset.sectionDamage)&&assetVisible(asset,24)){
    drawStructureDebris(c,{house:h},asset,{brokenCells:true});
   }
-  if(!h.temple)for(const v of h.vehicles)if(visible(v,140))drawVehicleEffects(c,v);
+  if(!h.temple)for(const v of h.vehicles)if((!frontierHome(d)||v.kind==='time-machine'&&v.mapleWest)&&visible(v,140))drawVehicleEffects(c,v);
 
  }
 }
@@ -122,7 +126,7 @@ export function wildBuildingSubjects(d,bounds=null,revision=0){
  const subjects=[];
  for(const h of wildLandmarkBuildings(d)){
   if(!bounds||buildingInView(h,bounds,revision))for(const asset of [...h.walls,...h.doors,...h.furniture.filter(f=>h.temple?f.rainPart!=='stair':f.kind!=='rug'&&!f.ground)]){
-   if(asset.kind==='floo-hearth')continue;
+   if(asset.kind==='floo-hearth'||frontierHome(d)&&asset.kind==='garage_button')continue;
    if(isVerticalHouseFence(asset)){
     for(const band of houseFenceBands(asset))subjects.push({wildBuildingAsset:asset,fenceBand:band,depth:band.depth,x:asset.x+asset.w/2,y:band.depth});
     continue;
@@ -132,10 +136,10 @@ export function wildBuildingSubjects(d,bounds=null,revision=0){
    ...(asset.kind==='wall_clock'?{clockHouse:h}:{}),
    depth:asset.y+asset.h-(asset.brinebellPart==='witchHearth'?16:0),x:asset.x+asset.w/2,y:asset.y+asset.h});
   }
-  for(const vehicle of h.vehicles)subjects.push({wildBuildingAsset:vehicle,wildBuildingVehicle:true,x:vehicle.x,y:vehicle.y,depth:vehicle.y});
-  const bench=h.id==='homestead'&&garageBench(h);
+  for(const vehicle of h.vehicles)if(!frontierHome(d)||vehicle.kind==='time-machine'&&vehicle.mapleWest)subjects.push({wildBuildingAsset:vehicle,wildBuildingVehicle:true,x:vehicle.x,y:vehicle.y,depth:vehicle.y});
+  const bench=!frontierHome(d)&&h.id==='homestead'&&garageBench(h);
   if(bench)subjects.push({...bench,wildBuildingAsset:{kind:'garage-bench'},depth:bench.y+4});
-  const ball=backyardBall(h);
+  const ball=!frontierHome(d)&&backyardBall(h);
   if(ball)subjects.push({wildBuildingAsset:ball,x:ball.x,y:ball.y,depth:ball.y+4});
   if(h.hearth&&!h.hearth.destroyed){const {x,y}=h.hearth;subjects.push({wildBuildingAsset:{kind:'floo-hearth'},x,y,depth:y-16});}
  }
@@ -198,6 +202,21 @@ export function drawWildBuildingSubject(c,g,o){
  drawHouseLampLight(c,g,b);
 }
 
+// The roof (including attic trim and lights) belongs in the same painter
+// queue as the house walls, vehicles, actors and nearby scenery.
+export function wildHomesteadRoofSubjects(g,visible){
+ const d=g.trainTest?.design;if(d?.activeRoom||g.liveEditView?.mapZoom)return [];
+ const home=wildHomestead(d);if(!home||!visible(WILD_HOMESTEAD,930))return [];
+ const west=frontierHome(d),view={house:west?westernHomeView(home):home,players:g.players,sky:g.sky,time:g.time};
+ return houseRoofSubjects(view,visible).map(({geometry,depth})=>({
+  x:geometry.floor.x+geometry.floor.w/2,y:depth,depth,
+  courtPaint:c=>{
+   drawHouseRoofGeometry(c,geometry,false);
+   if(west)westernHomeTrim(c,geometry.floor);
+   else drawHouseRoofLightGeometry(c,view,geometry);
+  },
+ }));
+}
 export function drawWildHomesteadDetails(c,g,visible,lightPass=false){
  const d=g.trainTest?.design;if(d?.activeRoom)return;
  const home=wildHomestead(d);if(!home||!visible(WILD_HOMESTEAD,930))return;
@@ -207,8 +226,7 @@ export function drawWildHomesteadDetails(c,g,visible,lightPass=false){
  if(!lightPass){
   if(!west)drawHouseAppliances(c,view,false);
   if(!g.liveEditView?.mapZoom){
-   drawHouseRoof(c,view,visible,false);
-   if(west)for(const {floor} of visibleRoofGeometry(view))westernHomeTrim(c,floor);
+   drawRoofFragments(c,view,true,visible);
   }
   return;
  }
@@ -223,5 +241,4 @@ export function drawWildHomesteadDetails(c,g,visible,lightPass=false){
   }
 
  }
- if(!west&&!g.liveEditView?.mapZoom)drawHouseRoofLights(c,view,visible);
 }

@@ -1,6 +1,6 @@
 // Half-unit silhouette drawings: S, SW, W, NW, N. Only symmetric cuts mirror.
 // Locks and tails are separate head-bound pieces, never baked character frames.
-export const NATIVE_HAIR_REVISION=13;
+export const NATIVE_HAIR_REVISION=14;
 const v=(...views)=>views;
 export const HAIR_CONTOURS={
  crop:v(
@@ -153,14 +153,77 @@ const windswept=new Set(['pixie','shag','marsh_sweep','sidepart','sideponytail']
 
 // Close the gap between the styled crown and the projected skull. The
 // temple narrows towards the visible ear, leaving the cheek and brow open.
+// Cranial cap silhouettes traced to the approved crop's rounded forehead,
+// crown and occiput.  These live on the fitted head plane, not the tapered
+// hairstyle dimensions.  Profiles have a generous rear arc tucked into the
+// nape; back diagonals retain a real turning dome instead of a flat side slab.
 const hairRoots=[
- [[-5.5,0],[-5.75,-3],[-4,-5.5],[0,-6],[4,-5.5],[5.75,-3],[5.5,0],[4.5,-.5],[4,-2.2],[2,-2.9],[-1,-3.2],[-4,-2.3],[-4.5,-.5]],
- [[-5.5,-2],[-5,-4],[-3,-5.5],[2,-6],[5,-4.5],[6.25,-2.5],[6,1.5],[4,2],[2.5,0],[2,-2.5],[-3,-2.5]],
- [[-5,-2.5],[-4,-4.5],[-1,-6],[3,-5.5],[5.5,-4],[6.25,-2.5],[6,2],[4,3],[2,2],[.5,-1.5],[-1,-2.5]],
- [[-5.5,-1],[-5.5,-3],[-4,-5],[0,-6],[4,-5.5],[6.25,-3],[6,1.5],[4.5,3],[1,3.5],[-2,2.5],[-3,0]],
- [[-5.75,1],[-5.75,-3],[-4,-5],[0,-6],[4,-5],[5.75,-3],[5.75,1],[4,2.5],[2,3.5],[-2,3.5],[-4,2.5]],
+ [[-5.6,-.3],[-6.1,-2.3],[-5.8,-4.3],[-4.5,-5.9],[-2.4,-7.1],[0,-7.5],
+  [2.6,-7.0],[4.7,-5.7],[5.9,-4.0],[6.15,-2.2],[5.7,-.3],[4.7,-.8],
+  [4,-2.5],[1.8,-2.9],[0,-3.1],[-2.1,-2.8],[-4,-2.4],[-4.7,-.8]],
+ [[-5.7,-1.9],[-5.7,-3.8],[-4.8,-5.7],[-2.7,-6.9],[-.5,-7.45],
+  [2.2,-7.35],[4.5,-6.3],[6,-4.8],[6.75,-2.8],[6.8,-.75],[6.25,1.1],
+  [5.1,2.4],[3.5,2.8],[2.65,.7],[2.0,-2.45],[-1,-3.0],[-3.6,-2.35],[-5,-1.55]],
+ [[-5.55,-1.95],[-5.75,-3.6],[-4.65,-5.35],[-2.7,-6.8],[-.25,-7.45],
+  [2.15,-7.35],[4.45,-6.35],[6,-4.7],[6.85,-2.6],[7.0,-.5],
+  [6.45,1.35],[5.25,2.75],[3.65,3.4],[2.15,2.65],[1.45,.8],[1.35,-1.7],
+  [-.4,-2.75],[-3.0,-2.95],[-4.7,-2.45]],
+ [[-5.6,-1.15],[-5.85,-3.1],[-5.0,-5.0],[-3.4,-6.5],[-1.2,-7.3],
+  [1.35,-7.45],[3.7,-6.85],[5.55,-5.5],[6.8,-3.55],[7,-1.2],
+  [6.65,.9],[5.45,2.6],[3.6,3.6],[1.5,3.9],[-.6,3.4],[-2.3,2.5],[-3.3,.7]],
+ [[-5.8,.5],[-6.4,-1.8],[-6.25,-3.7],[-5.3,-5.5],[-3.25,-6.8],[-.9,-7.45],
+  [1.3,-7.45],[3.6,-6.75],[5.45,-5.35],[6.3,-3.6],[6.4,-1.6],[5.8,.8],
+  [4.7,2.55],[2.9,3.55],[.5,3.9],[-2.1,3.65],[-4.2,2.6],[-5.4,1.4]],
 ];
+// Individual cuts have sculpted volume and nape lengths; tied hair should be
+// snug at the scalp, while waves, shag and textured curls sit farther out.
+// [extra crown rise, rear fullness, nape taper] in head units.
+const capFit={
+ crop:[.05,.12,0],bob:[.16,.3,-.1],long:[.05,.25,-.15],ponytail:[-.12,.15,-.05],
+ curls:[.23,.2,-.15],sidepart:[.08,.05,-.2],pixie:[0,-.1,-.22],waves:[.14,.35,0],
+ afro:[.25,.7,.0],braids:[-.2,.08,-.12],locs:[.12,.24,-.07],topknot:[-.27,-.05,-.3],
+ twinbraids:[-.2,.08,-.12],sideponytail:[-.15,.1,-.08],shag:[.12,.22,.03],
+ spikes:[.04,-.03,-.12],orchard_braid:[-.14,.12,-.06],fiddler_curls:[.23,.4,-.1],
+ salt_ringlets:[.16,.38,.06],pilot_coil:[-.18,.12,-.15],netmaker_plait:[-.05,.24,.01],
+ marsh_sweep:[.18,.24,.02]
+};
+function fittedCranialCap(style,d){
+ const [rise,rear,nape]=capFit[style]||[0,0,0];
+ const view=Math.min(d,8-d),mirror=d>4?-1:1;
+ return hairRoots[view].map(([x,y])=>{
+  const top=Math.max(0,Math.min(1,(-y-3.5)/3.5));
+  const side=view===0||view===4?Math.sign(x):1;
+  const backness=view===0||view===4?Math.min(1,Math.abs(x)/5):Math.max(0,Math.min(1,(x-1)/4.5));
+  const arc=Math.max(0,1-Math.abs(y+2.6)/5.3);
+  return [mirror*(x+side*rear*backness*arc),y-rise*top+nape*Math.max(0,y)/4];
+ });
+}
 
+// Shaved temples expose the skull, but the top must still follow its
+// rounded crown. The swept edge has a deliberate nape taper, not a flat
+// disconnected visor leaving a bump of bare skin above it.
+const fittedUndercut=[
+ [[-5.55,-1.15],[-6,-3.0],[-5.5,-4.7],[-4.05,-6.15],[-1.7,-7.45],
+  [.8,-7.7],[3.2,-6.9],[5.05,-5.65],[6.05,-3.8],[5.65,-1.25],[4.1,-1.55],
+  [3.0,-2.75],[.6,-3.1],[-1.65,-2.7],[-3.8,-1.85]],
+ [[-5.55,-1.45],[-5.85,-3.4],[-4.8,-5.4],[-2.55,-6.95],[0,-7.55],
+  [2.55,-7.35],[4.85,-6.05],[6.2,-4.25],[6.55,-2.65],[5.85,-1.45],
+  [4.2,-1.1],[2.75,-2.45],[.25,-3.15],[-2.9,-2.4],[-4.65,-1.75]],
+ [[-5.6,-1.7],[-5.5,-3.75],[-4.45,-5.5],[-2.5,-6.9],[-.2,-7.55],
+  [2.1,-7.45],[4.45,-6.5],[5.9,-5.1],[6.75,-3.25],[6.8,-2.25],[5.7,-1.15],
+  [3.8,-1.2],[2.3,-1.85],[1,-2.85],[-2.6,-2.7],[-4.65,-1.95]],
+ [[-5.65,-1.4],[-5.75,-3.6],[-4.6,-5.55],[-2.2,-7],[.35,-7.5],
+  [2.8,-7.2],[4.95,-6],[6.2,-4.25],[6.45,-2.3],[5.8,-.35],[4.8,.3],
+  [3.35,.8],[1.35,1.1],[-.7,.5],[-2.65,-.55],[-4.3,-1.55]],
+ [[-5.8,-.6],[-6.15,-3],[-5.35,-5.05],[-3.1,-6.8],[-.9,-7.5],
+  [1.5,-7.5],[3.7,-6.65],[5.45,-5.05],[6.15,-3.1],[5.8,-.6],[4.15,.4],
+  [2.15,1.2],[-.1,1.25],[-2.3,.95],[-4.15,.2]],
+];
+function shavedCap(d){
+ const view=Math.min(d,8-d),m=d>4?-1:1;
+ // Slightly asymmetric part lines retain the original handed sweep.
+ return fittedUndercut[view].map(([x,y])=>[x*m+(d>4&&view<3&&y< -4?.24:0),y]);
+}
 function fitExplorerDrawing(style,d,drawing){
  const [width,lift,fringe,fall]=explorerHairFit[style];
  const back=d>=3&&d<=5,profile=d===2||d===6;
@@ -178,15 +241,17 @@ function fitExplorerDrawing(style,d,drawing){
   const drop=Math.max(0,Math.min(1,y/9));
   return [x*width+away*drop*(profile?.94:.5),y*fall-.56];
  };
- const crown=drawing.crown.map(points=>points.map(cap));
+ const crown=style==='undercut'?[shavedCap(d)]:drawing.crown.map(points=>points.map(cap));
  const tied=['ponytail','sideponytail','braids','twinbraids','netmaker_plait','orchard_braid'].includes(style);
  const textured=['curls','afro','fiddler_curls'].includes(style);
  if(style!=='mohawk'){
   for(const side of [-1,1]){
    if(!back&&d!==0&&side!==away)continue;
-   const bottom=tied?1.35:coverBack.has(style)?2.1:style==='undercut'?-1.4:.35;
-   const out=profile?6.12:5.62;
-   crown.push([[3.3,-5],[out-.6,-4],[out,-2],[out-.22,bottom],[out-1,bottom-.8],[out-1.5,bottom-.55],[3.8,-2.2]].map(([x,y])=>[side*x,y]));
+   if(style==='undercut')continue; // expose the rounded shaved cranium
+   const bottom=tied?1.1:coverBack.has(style)?2.0:.15;
+   const out=profile?6.5:5.8;
+   crown.push([[3.55,-4.9],[out-.85,-3.8],[out,-2.1],[out-.12,-.55],
+     [out-.75,bottom],[out-1.6,bottom-.6],[3.8,-2.2]].map(([x,y])=>[side*x,y]));
   }
   if(back&&!coverBack.has(style)&&style!=='undercut'){
    crown.push([[-4,-2],[-3,2.25],[-2,2],[-1,3.25],[0,2.75],[1.5,3.5],[2,2.25],[3.5,2],[4,-3]]);
@@ -250,15 +315,15 @@ function fitExplorerDrawing(style,d,drawing){
   }
  }
  if(style!=='mohawk'&&style!=='undercut'){
-  crown.push(hairRoots[Math.min(d,8-d)].map(([x,y])=>[d>4?-x:x,y]));
+  crown.push(fittedCranialCap(style,d));
  }
  if(style==='long'||style==='bob'||style==='locs'||style==='salt_ringlets'){
   // Taper the outer locks separately from the inner curtain.
   const length={long:9.5,bob:4,locs:6,salt_ringlets:8}[style];
   for(const side of [-1,1]){
    if(!back&&d!==0&&side===(d<4?-1:1))continue;
-   crown.push([[4,-4],[5.5,-3.5],[6.25,-1],[6.5,1.5],[6,length-1],
-     [5.25,length+.5],[4.75,length-1.5],[4.5,1],[4,-1]].map(([x,y])=>[side*x,y]));
+   crown.push([[4,-4],[5.5,-3.5],[6.25,-1],[6.45,.55],[6.25,2.1],[6,length-1],
+     [5.25,length+.5],[4.65,length-1.5],[4.45,1],[4,-1]].map(([x,y])=>[side*x,y]));
   }
  }
  return {

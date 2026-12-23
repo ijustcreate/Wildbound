@@ -1,3 +1,4 @@
+import {observeBabblefishCritter} from './babblefish-emotes.mjs';
 import {characterLightingAt,shadeCharacterSurface} from './character-lighting.mjs';
 
 export function sparrowLighting(frame,x,y,lift){
@@ -189,6 +190,7 @@ export function drawFlockBird(c,f,dx,dy,i,time,frame){
  const run=flight*flight/(flight+.09);
  const x=f.x+dx+Math.cos(angle)*run*166,y=f.y+dy+Math.sin(angle)*run*103;
  const height=f.hop?Math.sin(f.hop.t*Math.PI)*4:flight*103+Math.sin(flight*13)*2;
+ observeBabblefishCritter(c,{x,y,kind:"sparrow"},{id:(f.id??f.x+":"+f.y)+":"+i,offset:height+8});
  c.save();c.imageSmoothingEnabled=false;
  c.globalAlpha*=Math.min(1,(1.8-t)*2);
  c.translate(Math.round(x),Math.round(y));

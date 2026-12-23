@@ -16,7 +16,9 @@ export const broomDashCooldownReduction=p=>p.broomMount?carriedCupBonus(p,'broom
 export function summonAstralSteed(g,p,itemType){
  if(isAstralSteed(p))return dismountBroom(g,p);
  const outdoors=g.trainTest?.design.wildLands&&!g.trainTest.design.activeRoom&&!p.wildLandsRoom;
- if(!outdoors||p.hp<=0||p.room||p.nothingDesktop||p.trainRide||p.pirateRide||p.broomMount||p.swimming||p.underBridge||
+ const maple=g.trainTest?.finalGame?.neighborhood&&!g.trainTest.finalGame.opened;
+ const mountObstructed=maple&&g.blocked?.(p.x,p.y,8,false,false,false,0,0,false,{...p,broomMount:{kind:'astral-steed'}});
+ if(!outdoors||mountObstructed||p.hp<=0||p.room||p.nothingDesktop||p.trainRide||p.pirateRide||p.broomMount||p.swimming||p.underBridge||
     p.vehicleId||p.stableHorseId||p.controlledFollowerId||p.redwoodTier>0||g.openingBoard){
   const notice='Use the Astral Bridle on foot in the open Wild Lands.';
   if(p.ui)p.ui.notice=notice;

@@ -2,6 +2,7 @@ import {bodyStepClear,relieveRoomOverlap,roomContacts} from './enemy-separation.
 import {locationMarker} from './location-designs.mjs';
 import {catchChocolateFrog} from './chocolate-frogs.mjs';
 import {roomBlocked,ROOM_STATIONS,storageChestPoints} from './shops.mjs';
+import {nearOutfitKeeper} from './outfit-keeper-station.mjs';
 import {tickRobotRepair,storageOwner,robotOnline,nearStorageRobot,openRobotIntroduction} from './storage-repair.mjs';
 import {storageRoomLoot} from './room-loot-data.mjs';
 import {collectRoomLoot,nearbyRoomLoot} from './room-loot.mjs';
@@ -68,6 +69,7 @@ export function tickStorageRoom(game,p,input,dt,interact=false,loot=input.loot&&
     if(robotOnline(storageOwner(game,p)))game.openShop(p,'robot');
     else game.message('SCRAP-9 is offline. Hold Interact nearby to repair it.');
   }
+  else if(nearOutfitKeeper(p)){if(storageOwner(game,p)===p)game.openOutfitKeeper(p);else game.message('Hemming manages outfits in your own storage room.');}
   else if(Math.hypot(p.roomX-ROOM_STATIONS.vending.x,p.roomY-ROOM_STATIONS.vending.y)<35)game.openShop(p,'vending');
   else{
     const n=nearbyStorageChest(p);

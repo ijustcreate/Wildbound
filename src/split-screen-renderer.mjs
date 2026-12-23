@@ -2,6 +2,7 @@ import {drawSpeedometer,mapleActive,withMapleView} from './car-time.mjs';
 import {cameraParty} from './camera-party.mjs';
 import {celShadingEnabled} from './cel-shading.mjs';
 import {MultiplayerCamera,cameraSettings,cameraFit} from './multiplayer-camera.mjs';
+import {drivingCameraTarget} from './driving-camera.mjs';
 import {SplitScreenMotion,drawSplitSeams,smooth,pointInCell} from './split-screen-motion.mjs';
 import {DecorationCache,ActorPoseCache} from './render-lod.mjs';
 import {GrassFieldRenderer} from './grass-field.mjs';
@@ -9,13 +10,15 @@ import {drawNightStatus} from './night-cycle.mjs';
 import {snapPortalCamera,portalCutOpacity} from './portal-transition.mjs';
 import {drawTrainTestMap} from './train-world-art.mjs';
 import {recordPlayHud} from './play-hud-bounds.mjs';
+import {configureMapHud,drawVisiblePlayMap} from './play-map-layout.mjs';
 import {drawTrainToast} from './train-toast.mjs';
 import {visibleTrainArrivalNotice,visibleTrainNotice} from './train-arrival-notice.mjs';
 import {presentTrainActor} from './train-render-motion.mjs';
 import {twilightRippleActive} from './twilight-reality-art.mjs';
-import {expeditionLayersActive,expeditionRoom,expeditionReality,expeditionSceneFor,withExpeditionLayer} from './expedition-player-layers.mjs';
+import {expeditionLayersActive,expeditionRoom,expeditionReality,expeditionSceneFor,withExpeditionLayer,withExpeditionTravellers} from './expedition-player-layers.mjs';
 import {drawWhaleRoom} from './whale-art.mjs';
 import {WHALE_ROOM} from './whale.mjs';
+import {aquariumPoint} from './northern-rail-layout.mjs';
 import {isSharedWorldRoom} from './room-windows.mjs';
 const blend=(a,b,t)=>a+(b-a)*t;
 function globalToCell(camera,cell,w,h){return {x:camera.x+(cell.x+cell.w/2-w/2)/camera.zoom,y:camera.y+(cell.y+cell.h/2-h/2)/camera.zoom,zoom:camera.zoom};}
@@ -37,18 +40,27 @@ export function drawMultiplayerFrame(root,game,dt,Renderer){
  const cameraPlayers=cameraParty(game.players);
  const whaleScene=p=>p.room===WHALE_ROOM?'whale:'+(p.whaleCabin?'cabin':'belly'):null;
  const whalePlayers=cameraPlayers.filter(whaleScene);
- const whaleOnly=cameraPlayers.every(p=>whaleScene(p)||p.room&&!isSharedWorldRoom(game,p))&&whalePlayers.every(p=>whaleScene(p)===whaleScene(whalePlayers[0]));
+ const whaleScenesOnly=whalePlayers.length&&cameraPlayers.every(p=>whaleScene(p)||p.room&&!isSharedWorldRoom(game,p));
+ // A cold lobby Floo visit (or a restored whale checkpoint) can enter a
+ // self-contained whale scene before any outdoor terrain is rendered. Don't
+ // wait for outdoor terrain: that view isn't being drawn, and its startup
+ // gate would indefinitely pause the room simulation and arrival fade.
+ if(whaleScenesOnly&&game.phase==='play'&&game.trainTest?.preparing)game.trainTest.preparing=false;
+ const whaleOnly=whaleScenesOnly&&whalePlayers.every(p=>whaleScene(p)===whaleScene(whalePlayers[0]));
  if(whaleOnly&&whalePlayers.length&&game.phase==='play'){
+  configureMapHud(root,game);
   root.splitViews=null;root.cameraOverride=null;root.cameraOwnerIds=whalePlayers.map(p=>p.id);root.clearSplitRenderers();
   const {w,h}=root.resize();drawWhaleRoom(root.ctx,game,whalePlayers[0],root.animator,{width:w,height:h,fullScreen:true});return true;
  }
  const whaleMixed=whalePlayers.length>0;
+ const aquariumView=p=>!!(p.northernAquarium||p.northernTunnel||p.trainRide&&p.trainVisualLift<2&&aquariumPoint(p));
+ const aquariumMixed=cameraPlayers.some(aquariumView)&&cameraPlayers.some(p=>!aquariumView(p));
  const players=cameraPlayers.filter(p=>!p.room||whaleScene(p)||whaleMixed&&isSharedWorldRoom(game,p)).map(p=>p.room?{...p,x:p.roomX,y:p.roomY}:presentTrainActor(trainMotion,p));
  const maple=mapleActive(game);
  const partitioned=expeditionLayersActive(game)||maple&&players.some(p=>!!p.mapleWest!==!!players[0].mapleWest);
- const roomFor=p=>whaleScene(p)||(whaleMixed&&p.room?'room:'+p.room:expeditionSceneFor(game,p)+(maple&&p.mapleWest?':west':''));
+ const roomFor=p=>whaleScene(p)||(whaleMixed&&p.room?'room:'+p.room:expeditionSceneFor(game,p)+(maple&&p.mapleWest?':west':'')+(aquariumView(p)?':aquarium':''));
  const maps=new Map(game.players.map(p=>[p.id,roomFor(p)]));
- const differentMaps=(partitioned||whaleMixed)&&new Set(players.map(p=>maps.get(p.id))).size>1;
+ const differentMaps=(partitioned||whaleMixed||aquariumMixed)&&new Set(players.map(p=>maps.get(p.id))).size>1;
  // Coordinates on different maps have no bearing on the pane divider.
  const saved=cameraSettings();
  const s={...saved,enabled:saved.enabled||differentMaps,gameplayScale:true,dynamicSplit:saved.dynamicSplit&&!differentMaps,reducedMotion:saved.reducedMotion||!!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches};
@@ -64,17 +76,23 @@ export function drawMultiplayerFrame(root,game,dt,Renderer){
  const rooms=cameraPlayers.map(p=>`${p.id}:${p.room||'world'}`).join('|'),roomChanged=changedMaps.length>0||root.cameraRooms!==undefined&&root.cameraRooms!==rooms;root.cameraRooms=rooms;
  if(!differentMaps&&(!s.enabled||players.length<2||game.trainTest?.wildLandsOverview)||game.phase!=='play'||game.openingBoard||game.worldTravel||game.realm){
   if(root.splitViews?.length&&game.phase==='play'){root.fadingSeams={lines:root.splitSeams||[],alpha:root.seamAlpha||0,at:root.splitMotion.time};const previous=root.splitViews.find(v=>v.players.some(p=>players.some(q=>q.id===p.id)));if(roomChanged&&previous&&players.length===1){root.camera={x:players[0].x,y:players[0].y,zoom:previous.camera.zoom};root.portalActors=null;}}
+  configureMapHud(root,game);
   root.splitViews=null;root.cameraOverride=null;root.cameraOwnerIds=players.map(p=>p.id);root.multiplayerPolicy=new MultiplayerCamera();root.clearSplitRenderers();root.splitBirth=null;root.topologyFrame=null;
   return drawSharedLayer(root,game,dt,players[0],partitioned&&players.length>0);
  }
  const {w,h}=root.resize(),area=root.uiPlayArea;
  s.sharedWidth=w*Math.max(.15,area.width);
- const shared=cameraFit(players,s.sharedWidth,h,s);
+ const sharedFit=cameraFit(players,s.sharedWidth,h,s);
+ const roadShared=!differentMaps&&players.some(p=>p.vehicleId)?
+  drivingCameraTarget(game,players,sharedFit,s.sharedWidth,h,{minZoom:s.minZoom}):null;
+ const shared=roadShared||sharedFit;
  shared.x-=(area.x-.5)*w/shared.zoom;
- const raw=root.multiplayerPolicy.update(players,w,h,dt,s,partitioned||whaleMixed?roomFor:()=>null);
+ const raw=root.multiplayerPolicy.update(players,w,h,dt,s,partitioned||whaleMixed||aquariumMixed?roomFor:()=>null);
  root.cameraFollowSpeed=s.followSpeed;root.cameraZoomFloor=s.minZoom;root.cameraOwnerIds=players.map(p=>p.id);
- if(raw.length<2){const wasSplit=!!root.splitViews;if(wasSplit)root.fadingSeams={lines:root.splitSeams||[],alpha:root.seamAlpha||0,at:root.splitMotion.time};root.splitViews=null;root.cameraOverride=shared;if(wasSplit)root.camera={...root.cameraOverride};root.clearSplitRenderers();root.splitBirth=null;root.topologyFrame=null;root.multiplayerPolicy.availableBounds=null;return drawSharedLayer(root,game,dt,players[0],partitioned);}
- const {cells,seams}=root.splitMotion.layout(raw,w,h,dt,s);root.multiplayerPolicy.availableBounds=s.dynamicSplit?new Map(cells.map(c=>[c.key,{w:c.safe,h:c.safe}])):null;
+ if(raw.length<2){configureMapHud(root,game);const wasSplit=!!root.splitViews;if(wasSplit)root.fadingSeams={lines:root.splitSeams||[],alpha:root.seamAlpha||0,at:root.splitMotion.time};root.splitViews=null;root.cameraOverride=shared;if(wasSplit)root.camera={...root.cameraOverride};root.clearSplitRenderers();root.splitBirth=null;root.topologyFrame=null;root.multiplayerPolicy.availableBounds=null;return drawSharedLayer(root,game,dt,players[0],partitioned);}
+ const {cells,seams}=root.splitMotion.layout(raw,w,h,dt,s);
+ const paneKey=cell=>'pane:'+cell.players.map(p=>p.id).sort().join(',')+':'+maps.get(cell.players[0].id);
+ configureMapHud(root,game,differentMaps?cells.map(cell=>({key:paneKey(cell),ids:cell.players.map(p=>p.id)})):null);root.multiplayerPolicy.availableBounds=s.dynamicSplit?new Map(cells.map(c=>[c.key,{w:c.safe,h:c.safe}])):null;
  const oldKeys=root.splitViews?.map(v=>v.key).join('|'),newKeys=cells.map(v=>v.key).join('|');if(oldKeys&&oldKeys!==newKeys&&!roomChanged&&!root.splitMotion.cuts.size){const canvas=document.createElement('canvas');canvas.width=root.canvas.width;canvas.height=root.canvas.height;canvas.getContext('2d').drawImage(root.canvas,0,0);root.topologyFrame={canvas,at:root.splitMotion.time};}else if(roomChanged||root.splitMotion.cuts.size)root.topologyFrame=null;
  const starting=!root.splitViews?.length;if(starting){root.splitBirth=root.splitMotion.time;root.splitFrom=!differentMaps&&root.sharedFrame?.game===game?{...root.sharedFrame.camera}:null;}
  if(differentMaps)root.splitFrom=null;
@@ -91,7 +109,14 @@ export function drawMultiplayerFrame(root,game,dt,Renderer){
  for(const cell of cells){
   let child=root.splitRenderers.get(cell.key),created=false;
   if(!child){const canvas=document.createElement('canvas');canvas.getContext('2d',{alpha:false});child=new Renderer(canvas,root.assets);child.splitChild=true;child.skipRoomWindows=true;child.portalEpoch=game.portalTransition?.serial||0;child.portalActors=new Map(game.players.map(p=>[p.id,{x:p.x,y:p.y,room:p.room||null}]));root.splitRenderers.set(cell.key,child);created=true;}
-  let target={...cell.camera};if(root.splitFrom&&(reveal<1||zoomReveal<1)){const from=globalToCell(root.splitFrom,cell,w,h);target.x=blend(from.x,target.x,reveal);target.y=blend(from.y,target.y,reveal);target.zoom=blend(from.zoom,target.zoom,zoomReveal);}
+  let target={...cell.camera};
+  if(cell.players.some(p=>p.vehicleId)){
+   const width=s.dynamicSplit?cell.safe:cell.w,height=s.dynamicSplit?cell.safe:cell.h;
+   const base=cameraFit(cell.players,width,height,s);
+   const road=drivingCameraTarget(game,cell.players,base,width,height,{minZoom:s.minZoom});
+   if(road)target={...road,x:road.x+(cell.x+cell.w/2-cell.centroid.x)/road.zoom,y:road.y+(cell.y+cell.h/2-cell.centroid.y)/road.zoom};
+  }
+  if(root.splitFrom&&(reveal<1||zoomReveal<1)){const from=globalToCell(root.splitFrom,cell,w,h);target.x=blend(from.x,target.x,reveal);target.y=blend(from.y,target.y,reveal);target.zoom=blend(from.zoom,target.zoom,zoomReveal);}
   if(merge>0){const joined=globalToCell(shared,cell,w,h);for(const k of ['x','y','zoom'])target[k]=blend(target[k],joined[k],merge);}
   const cut=cell.players.some(p=>root.splitMotion.cuts.has(p.id)),ownerIds=cell.players.map(p=>p.id);
 
@@ -99,7 +124,7 @@ export function drawMultiplayerFrame(root,game,dt,Renderer){
   child.trainRenderFrame=trainRenderFrame;
   child.trainMotionFrame=trainMotion;
   child.nothingScreen=nothingScreen;
-  child.frameSerial=root.frameSerial;child.cell={x:cell.x,y:cell.y,w:cell.w,h:cell.h,poly:cell.poly};child.sharedGrass=true;child.dynamicCell=s.dynamicSplit;child.cameraOwnerIds=ownerIds;child.grassField=root.grassField;child.railwayGrass=root.railwayGrass;child.setDynamicShadows(root.dynamicShadows);child.decorationCache=root.decorationCache;child.actorPoseCache=root.actorPoseCache;child.groundChunks=root.groundChunks;child.cacheWorld=root.cacheWorld;child.cameraViewId=cell.key;child.showLootDetails=root.showLootDetails;child.cameraOverride=target;child.cameraFollowSpeed=merge>0||reveal<1?9:s.followSpeed;child.cameraZoomFloor=s.minZoom;
+  child.frameSerial=root.frameSerial;child.cell={x:cell.x,y:cell.y,w:cell.w,h:cell.h,poly:cell.poly};child.sharedGrass=true;child.dynamicCell=s.dynamicSplit;child.cameraOwnerIds=ownerIds;child.grassField=root.grassField;child.railwayGrass=root.railwayGrass;child.setDynamicShadows(root.dynamicShadows);child.decorationCache=root.decorationCache;child.actorPoseCache=root.actorPoseCache;child.groundChunks=root.groundChunks;child.cacheWorld=root.cacheWorld;child.cameraViewId=cell.key;child.showLootDetails=root.showLootDetails;child.cameraOverride=target;child.cameraFollowSpeed=merge>0||reveal<1?9:target.roadCamera?Math.max(8,s.followSpeed):s.followSpeed;child.cameraZoomFloor=s.minZoom;
   const radius=(cell.safe||Math.min(cell.w,cell.h))/.99;child.hudAnchor=s.dynamicSplit?{x:cell.centroid.x-cell.x+radius*.16,y:cell.centroid.y-cell.y+radius*.2}:null;
   // Direct clipped rendering avoids a GPU synchronization/copy for every pane.
   // Cel shading and Twilight refraction sample an isolated pane.
@@ -118,17 +143,17 @@ export function drawMultiplayerFrame(root,game,dt,Renderer){
    child.terrainReady=!stream||stream.failed||!plan||[...plan.wanted].filter(k=>k.startsWith('forest:')||k.startsWith('floor:')).every(k=>stream.ready.has(k));
    if(differentMaps&&!whalePlayer&&!(whaleMixed&&cell.players[0].room)){
     child.resize();
-    // Separate panes each get the normal minimap for their own scene.
-    if(whaleMixed&&!game.trainTest){child.minimap(child.ctx,game,cell.w,cell.h);return;}
-    const mapRenderer={ctx:child.ctx,splitChild:false,trainMotionFrame:trainMotion};
-    drawTrainTestMap(mapRenderer,game,cell.w,cell.h);
+    // Each independently located party starts minimized. Opening its map uses a centered popup in that pane only.
+    const pane={key:paneKey(cell),x:cell.x,y:cell.y,label:cell.players.map(p=>p.name||'Player '+p.id).join(' + ')};
+    const mapRenderer=Object.assign(Object.create(child),{ctx:child.ctx,splitChild:false,webPopupMap:true,hudAnchor:null,playHudMap:null,playHudBounds:[],minimapTravelTargets:[],mapHudRoot:root,mapHudPane:pane,trainMotionFrame:trainMotion});
+    const owners=game.players.filter(p=>ownerIds.includes(p.id));
+    withExpeditionTravellers(game,owners,()=>{
+      if(whaleMixed&&!game.trainTest)drawVisiblePlayMap(mapRenderer,game,cell.w,cell.h,(r,mw,mh)=>r.minimap(r.ctx,game,mw,mh));
+      else drawTrainTestMap(mapRenderer,game,cell.w,cell.h);
+    });
     for(const {x,y,width,height,kind} of mapRenderer.playHudBounds||[])recordPlayHud(child,x,y,width,height,kind);
     for(const map of mapRenderer.minimapTravelTargets||[]){
      (root.minimapTravelTargets??=[]).push({...map,x:map.x+cell.x,y:map.y+cell.y,clip:cell.poly});
-    }
-    if(mapRenderer.playHudMap&&cell.x+cell.w>=w-1&&cell.y+cell.h>=h-1){
-     const {left,right,top}=mapRenderer.playHudMap;
-     root.playHudMap={left:cell.x+left,right:cell.x+right,top:cell.y+top};
     }
    }
   };
@@ -139,13 +164,13 @@ export function drawMultiplayerFrame(root,game,dt,Renderer){
   for(const {x,y,width,height,kind} of child.playHudBounds||[])recordPlayHud(root,x+cell.x,y+cell.y,width,height,kind);
   ctx.save();path(ctx,cell.poly);ctx.clip();if(!direct)ctx.drawImage(child.canvas,0,0,cell.w*density,cell.h*density,cell.x,cell.y,cell.w,cell.h);
   if(child.cutFrame){const opacity=portalCutOpacity(child.cutFrame,root.splitMotion.time,child.terrainReady,s.reducedMotion);if(opacity>.001){ctx.globalAlpha=opacity;const scale=Math.max(cell.w/child.cutFrame.w,cell.h/child.cutFrame.h),cw=child.cutFrame.w*scale,ch=child.cutFrame.h*scale;ctx.drawImage(child.cutFrame.canvas,cell.x+(cell.w-cw)/2,cell.y+(cell.h-ch)/2,cw,ch);ctx.globalAlpha=1;if(child.cutFrame.readyAt===undefined){ctx.fillStyle='#10272455';ctx.fillRect(cell.x,cell.y,cell.w,cell.h);ctx.fillStyle='#d2e4db';ctx.font='7px monospace';ctx.textAlign='center';ctx.fillText('Traveling...',cell.centroid.x,cell.centroid.y+24);ctx.textAlign='start';}}else{child.cutFrame.canvas.width=child.cutFrame.canvas.height=1;child.cutFrame=null;}}
-  ctx.font='bold 7px monospace';const label=cell.players.map(p=>p.name||'Player '+p.id).join(' + '),textWidth=ctx.measureText(label).width,labelWidth=Math.min(cell.w-12,textWidth+14),lx=cell.centroid.x-labelWidth/2,ly=cell.centroid.y-Math.min(cell.safe*.5,cell.h*.35);ctx.font='bold 7px monospace';ctx.textBaseline='middle';ctx.fillStyle=expeditionReality(game,cell.players[0])?'#251c38e6':'#10271fd9';ctx.fillRect(lx,ly,labelWidth,13);ctx.fillStyle=cell.players[0].color||'#c9f4df';ctx.fillText(label,lx+7,ly+7);ctx.restore();
+  ctx.font='bold 7px monospace';const label=cell.players.map(p=>p.name||'Player '+p.id).join(' + '),textWidth=ctx.measureText(label).width,labelWidth=Math.min(cell.w-12,textWidth+14),lx=cell.centroid.x-labelWidth/2,ly=differentMaps&&root.mapHudButtons?.get(paneKey(cell))?.visible?cell.y+3:cell.centroid.y-Math.min(cell.safe*.5,cell.h*.35);ctx.font='bold 7px monospace';ctx.textBaseline='middle';ctx.fillStyle=expeditionReality(game,cell.players[0])?'#251c38e6':'#10271fd9';ctx.fillRect(lx,ly,labelWidth,13);ctx.fillStyle=cell.players[0].color||'#c9f4df';ctx.fillText(label,lx+7,ly+7);ctx.restore();
   recordPlayHud(root,lx,ly,Math.max(labelWidth,textWidth+7),13);
   cell.camera={...child.camera};
  }
  for(const key of root.splitRenderers.keys())if(!keep.has(key)){root.releaseSplitRenderer(root.splitRenderers.get(key));root.splitRenderers.delete(key);}
  root.splitViews=cells;root.splitSeams=seams;root.seamAlpha=(1-merge)*reveal;root.camera={...cells[0].camera};root.age+=dt;if(root.topologyFrame){const duration=s.reducedMotion?.1:.24,age=root.splitMotion.time-root.topologyFrame.at;if(age<duration){ctx.save();ctx.globalAlpha=1-smooth(age/duration);ctx.drawImage(root.topologyFrame.canvas,0,0,w,h);ctx.restore();}else root.topologyFrame=null;}drawSplitSeams(ctx,seams,root.splitMotion.time,root.seamAlpha,s);
- if(!game.trainTest&&!whaleMixed){root.minimap(ctx,game,w,h);drawNightStatus(ctx,game,w,h,root.playHudMap);}else if(game.trainTest&&!differentMaps){
+ if(!game.trainTest&&!whaleMixed){drawVisiblePlayMap(root,game,w,h,(r,mw,mh)=>r.minimap(r.ctx,game,mw,mh));drawNightStatus(ctx,game,w,h,root.playHudMap);}else if(game.trainTest&&!differentMaps){
   const paint=()=>drawTrainTestMap(root,game,w,h);
   if(partitioned)withPlayerScene(game,players[0],paint);
   else paint();

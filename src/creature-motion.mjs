@@ -1,3 +1,4 @@
+import {paintWildEye} from './night-wildlife.mjs';
 import {requestedCreatureDefaults,upgradeRequestedCreature} from './requested-creature-transfer.mjs';
 import {drawDragonPixels} from './dragon-pixels.mjs';
 import {drawVineJaws,drawVineLeaf,drawVineRoot,drawVineStem} from './vine-pixel-art.mjs';
@@ -1213,7 +1214,7 @@ export function drawCreature(
   for (const n of ["eyeL", "eyeR"])
     if (p[n] && visible(n))
       add(p.head.depth + 1, () => {
-        ball(n, kind === "golem" ? 1.7 : 1, pal.eye);
+        actor.nightWildEyes?paintWildEye(c,actor,p[n].x,p[n].y,pal.eye):ball(n, kind === "golem" ? 1.7 : 1, pal.eye);
       });
   paintLayers(queue, model, d, c, p);
   return p;

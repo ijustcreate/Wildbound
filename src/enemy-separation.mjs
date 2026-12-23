@@ -19,6 +19,8 @@ function sharedPassage(game){
  return room===MOVING_GALLERY||room===HOGWARTS_TUNNEL_ROOM;
 }
 function differentHeight(a,b){
+  // Intact ice separates the swim layer from surface feet.
+  if(a.underWildIce&&(!b.swimming||(b.diveDepth||0)<=.12)||b.underWildIce&&(!a.swimming||(a.diveDepth||0)<=.12))return true;
   const height=p=>(p.groundHeight||0)+(p.room?p.roomJumpHeight||0:p.jumpHeight||0)+(p.impFlightHeight||p.succubusFlightHeight||0);
   return Math.abs(height(a)-height(b))>26;
 }

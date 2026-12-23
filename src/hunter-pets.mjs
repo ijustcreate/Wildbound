@@ -1,3 +1,4 @@
+import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 import {hasSetSkill,take} from './items.mjs';
 import {creatures} from './definitions.mjs';
 import {navigateEnemy,clearShot,collisionOffset} from './navigation.mjs';
@@ -10,6 +11,7 @@ import {BIRD_CAGES,emporiumOwlVariant} from './owl-emporium.mjs';
 import {waterAt} from './environment.mjs';
 import {activeScoobyPet,dismissScooby,ensureScoobyPet,scoobyArrivalPoint,scoobyFollowPoint,scoobyIsSummoned,scoobyOrderTarget,scoobySnackDamage,tickScoobySnackSparkles} from './scooby-pet.mjs';
 import {samePirateCombatFloor} from './pirate-combat-floor.mjs';
+import {scoobyShaggyReunion} from './mystery-inc.mjs';
 import {updateSwimSurface} from './swimming.mjs';
 import {hasCharmedFollower,summonedSlotOccupied} from './pet-limits.mjs';
 import {recallCompanion,tickPetRoster} from './pet-roster.mjs';
@@ -268,6 +270,7 @@ export function tickHunterPets(g,dt,inputs={},followTrain,updateWater=updateSwim
    const scoobyInReach=scooby&&d<=38&&clearShot(g,pet,target);
    if(!scoobyInReach&&(d>28||scooby)){if(flies)g.moveActor(pet,pet.faceX*pet.speed*dt,pet.faceY*pet.speed*dt,true);else navigateEnemy(g,pet,target,dt);}
    if(d<42&&pet.cooldown===0&&(scoobyInReach||clearShot(g,pet,target))){
+    if(damageDebug.player)traceCircle(g,'player',pet.x,pet.y,42,'Pet attack',pet);
     const damage=scooby?scoobySnackDamage(pet,g.time):pet.damage;
     if(g.players.includes(target))g.hurt(target,damage,pet);
     else {damageEnemy(target,damage);target.killedBy=p.id;target.aggro=true;}
@@ -279,7 +282,8 @@ export function tickHunterPets(g,dt,inputs={},followTrain,updateWater=updateSwim
    const idle=pet.ownerIdle>=30,face=Math.hypot(p.faceX||0,p.faceY||0)||1,fx=(p.faceX||0)/face,fy=(p.faceY??1)/face;
    const behind=idle?24:42;
    const trail=pet.kind==='bat'?{x:p.x-fx*18+12,y:p.y-fy*18}:{x:p.x-fx*behind+fy*20,y:p.y-fy*behind-fx*20};
-   const spot=scooby?scoobyFollowPoint(g,p,pet,trail):trail;
+   const reunion=scooby?scoobyShaggyReunion(g,p,pet):null;
+   const spot=reunion?.point||(scooby?scoobyFollowPoint(g,p,pet,trail):trail);
    if(pet.kind==='bat'&&idle){
     pet.roostScan=(pet.roostScan||0)-dt;
     if(pet.roostScan<=0){pet.roostPoint=nearbyRoost(g,p,120);pet.roostScan=.5;}
@@ -289,7 +293,7 @@ export function tickHunterPets(g,dt,inputs={},followTrain,updateWater=updateSwim
    if(d>7){
     if(flies){pet.faceX=(spot.x-pet.x)/d;pet.faceY=(spot.y-pet.y)/d;g.moveActor(pet,pet.faceX*Math.min(d,pet.speed*dt),pet.faceY*Math.min(d,pet.speed*dt),true);}
     else navigateEnemy(g,pet,spot,dt*Math.min(1,d/28));
-   }else{pet.faceX=p.x-pet.x;pet.faceY=p.y-pet.y;pet.animationAction=idle&&pet.kind!=='bat'?'sit':null;}
+   }else{const faceTarget=reunion?.shaggy||p;pet.faceX=faceTarget.x-pet.x;pet.faceY=faceTarget.y-pet.y;pet.animationAction=reunion?.greeted?'wag':idle&&pet.kind!=='bat'?'sit':null;}
    pet.happyClock=(pet.happyClock||0)+dt;
    if(pet.happyClock>=9){pet.happyClock=0;g.effects.push({x:pet.x,y:pet.y-36,text:'☺',color:'#ffe9a1',life:1.5});}
   }
@@ -337,7 +341,7 @@ export function tickRitualPets(g,dt,followTrain){
   const goal=target||trail,d=distance(pet,goal)||1;
   pet.moving=false;pet.faceX=(goal.x-pet.x)/d;pet.faceY=(goal.y-pet.y)/d;
   if(d>(target?30:8))navigateEnemy(g,pet,goal,dt);
-  if(target&&d<45&&pet.cooldown<=0&&clearShot(g,pet,target)){damageEnemy(target,pet.damage,'spectral');target.killedBy=p.id;pet.attack=.34;pet.cooldown=.85;g.onSound('hit',target);}
+  if(target&&d<45&&pet.cooldown<=0&&clearShot(g,pet,target)){if(damageDebug.player)traceCircle(g,'player',pet.x,pet.y,45,'Summoned pet attack',pet);damageEnemy(target,pet.damage,'spectral');target.killedBy=p.id;pet.attack=.34;pet.cooldown=.85;g.onSound('hit',target);}
   pet.state='hunt';pet.timer=pet.attack;pet.animationAction=pet.attack>0?'bite':null;
   }finally{finish?.();}
  }

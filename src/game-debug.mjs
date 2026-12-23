@@ -1,3 +1,4 @@
+import {damageDebug,setDamageDebug} from './damage-range-debug.mjs';
 import {startHouseHorde} from './homestead-board.mjs';
 import {siegeSizes} from './zombie-horde.mjs';
 import {showJournal} from './journal-reader.mjs';
@@ -79,6 +80,13 @@ export function createGameDebug({getGame,events,items,metrics,onPerformanceChang
    journal.dataset.debug='journal';
    journal.onclick=()=>showJournal(root,getGame());
    diagnostics.append(journal);
+   for(const [side,name] of [['player','Player damage areas'],['enemy','Enemy / hazard damage areas']]){
+    const b=el('button');b.dataset.debug='damage-'+side;
+    b.onclick=()=>{setDamageDebug(side,!damageDebug[side]);b.textContent=name+': '+(damageDebug[side]?'ON':'OFF');b.setAttribute('aria-pressed',String(damageDebug[side]));};
+    b.textContent=name+': '+(damageDebug[side]?'ON':'OFF');b.setAttribute('aria-pressed',String(damageDebug[side]));diagnostics.append(b);
+   }
+   diagnostics.append(el('p','Turquoise: player attack tests. Coral: enemy / hazard tests. Solid outlines show combat predicates, dashed outlines show scenery checks, crosses indicate actual damage contact (including status damage). Cover, height, defenses and target filters may still reject hits.'));
+
    feedbackControls(diagnostics);
    if(metrics){
     const perf=el('button');perf.dataset.debug='performance';
@@ -131,6 +139,7 @@ export function createGameDebug({getGame,events,items,metrics,onPerformanceChang
   root.querySelector('.debug-body').style.display='';
   target.textContent=owner?'Explorer: '+owner.name+' · board and item target':'No player selected. Reopen this menu from your explorer.';
   const perf=root.querySelector('[data-debug="performance"]');if(perf){perf.textContent='On-screen FPS + diagnostics: '+(metrics.enabled?'ON':'OFF');perf.setAttribute('aria-pressed',String(metrics.enabled));}
+  for(const [side,name] of [['player','Player damage areas'],['enemy','Enemy / hazard damage areas']]){const b=root.querySelector('[data-debug="damage-'+side+'"]');if(b){b.textContent=name+': '+(damageDebug[side]?'ON':'OFF');b.setAttribute('aria-pressed',String(damageDebug[side]));}}
   status.textContent='Ready.';status.dataset.error='false';
   host.append(root);
   root.querySelector('[data-debug-tab]').click();

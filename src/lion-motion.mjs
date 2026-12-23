@@ -1,3 +1,4 @@
+import {paintWildEye} from './night-wildlife.mjs';
 import {withCompanionClips} from './companion-motion.mjs';
 import { paintLayers } from "./render-order.mjs";
 import {pixelVolume,pixelPolygon,pixelLine} from './pixel-shapes.mjs';
@@ -511,6 +512,7 @@ export function drawLion(
       if (visible(name)) {
         c.fillStyle = pal.outline;
         c.fillRect(Math.round(p[name].x), Math.round(p[name].y), 1, 1);
+        if(actor.nightWildEyes){paintWildEye(c,actor,p[name].x,p[name].y);continue;}
         if(!tiger&&!panther){c.fillStyle='#f6d480';c.fillRect(Math.round(p[name].x)-1,Math.round(p[name].y),1,1);pixelLine(c,{x:p[name].x-2,y:p[name].y-2},{x:p[name].x+1,y:p[name].y-1},pal.headShade);}
       }
     const nose = p.nose;

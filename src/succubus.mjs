@@ -1,3 +1,4 @@
+import {damageDebug,traceCone} from './damage-range-debug.mjs';
 import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
 import {SUCCUBUS_EQUIPMENT} from './items.mjs';
 import {clearShot,navigateEnemy} from './navigation.mjs';
@@ -33,6 +34,7 @@ export function tickSuccubus(g,e,targets,dt,stats={},behaviors={}){
     const kisses=(g.succubusKisses||=[]);if(kisses.length<CHARM_KISS_LIMIT)kisses.push({owner:e.id,x:e.x+aim.x*14,y:e.y+aim.y*14,vx:aim.x*165,vy:aim.y*165,life:2.1});
    }
   }else if(behaviors.melee!==false&&e.damage>0){
+   if(damageDebug.enemy)traceCone(g,'enemy',e.x,e.y,(stats.attackRange||112)+8,aim.x,aim.y,.76,'Succubus melee',e);
    for(const q of visible){const dx=q.x-e.x,dy=q.y-e.y,n=Math.hypot(dx,dy)||1;if(n<=(stats.attackRange||112)+8&&(dx*aim.x+dy*aim.y)/n>.76&&(q.jumpHeight||0)<24&&clearShot(g,e,q))g.hurt(q,e.damage,e);}
   }
   return;

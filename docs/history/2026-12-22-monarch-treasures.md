@@ -1,0 +1,9 @@
+# Six monarch treasures (December 22)
+
+Six selected treasures use existing monarch and digging tables: Pirate's Purse near Hook's ship; Royal Signet near Greyhaven; Mermaid's Pearl at Mermaid Lagoon; Jeweled Scarab near northern pyramid; Lost Wedding Ring at cemetery; Wishing Penny at one of seven checked pockets selected from persistent expedition seed. Each spot checked for open natural ground and patrol offsets. The same found ID prevents repeat drops and sends the associated butterfly away. Resting clues flutter slowly using the native pixel recipe. Existing garden/wild dig sites preserved.
+
+Six original native 48px inventory and 24px loot icons; sale values 24, 48, 36, 64, 18; penny keepsake. Bram returns 26 coins for ring or sell normally. Diagon Alley fountain consumes penny and releases tiny 2.5s golden star. Optional interactions preview-local, persistent mode uses native persist.
+
+Eight monarch/dig/save tests pass (all six exact drops, one-time dig, departure, saved seed/location and found flags). Isolated muted 390x720 actual renderer ran all six locations, orange monarch art and real shovel loot, zero errors. Icon renderer checks at native sizes passed; ring/penny real interaction and effect tested with 15 focused regressions plus muted Electron. BUG-01089 and BUG-01091 ready for test. Source only; physical phone/current packages not verified.
+
+Files: src/treasure-sites.mjs, src/diagon-critter-art.mjs, src/buried-treasure-items.mjs, src/items.mjs, src/item-art.mjs, src/cemetery-vaults.mjs, src/diagon-alley.mjs, src/diagon-alley-art.mjs, src/diagon-alley-street-art.mjs, tests/monarch-treasure.test.mjs, tests/buried-treasure-flavor.test.mjs, scripts/verify-buried-monarchs.cjs, scripts/verify-buried-treasure-items.cjs. Preserve parallel source changes. No personal saves or public build changed.

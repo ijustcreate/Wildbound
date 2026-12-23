@@ -2,21 +2,22 @@ import {mixGearColor} from '../../gear-art.mjs';
 import {paintExplorerEye} from './explorer-eye.mjs';
 import {paintSpeechMouth} from '../../dialogue-mouth.mjs';
 
-// Bald is drawn on a shared 9-cell / 4-unit grid. The half-open spans
-// start at the crown (row -12). The right turns reflect the left turns.
+// Bald uses the stock Explorer 9-cell / 4-unit grid, with a fuller rounded
+// cranium matching the marked Short Crop underlying head mass. Only the
+// upper skull extends: the feature, jaw, neck and ear anchors stay fixed.
+// Half-open spans start at crown row -14; right turns reflect left turns.
 const contours=[
-  [[-5,5],[-8,8],[-10,10],[-11,11],[-12,12],[-12,12],
-   ...Array(10).fill([-13,13]),[-12,12],[-11,11],[-10,10],[-9,9],[-8,8],[-7,7],[-5,5]],
-  [[-5,5],[-8,8],[-10,10],[-11,11],[-12,12],[-12,12],
-   ...Array(10).fill([-13,13]),[-13,12],[-12,11],[-12,10],[-11,9],[-10,7],[-9,5],[-7,3]],
-  [[-4,6],[-7,9],[-9,11],[-10,12],[-11,13],[-11,13],
-   ...Array(9).fill([-12,14]),[-12,13],[-12,13],[-12,12],[-12,11],[-11,10],[-11,8],[-10,6],[-8,3]],
-  [[-3,6],[-6,9],[-8,11],[-10,12],[-11,13],[-12,13],
-   ...Array(9).fill([-13,14]),[-13,13],[-12,12],[-12,11],[-11,10],[-11,8],[-10,6],[-9,3],[-7,-2]],
-  [[-5,5],[-8,8],[-10,10],[-11,11],[-12,12],[-12,12],
-   ...Array(10).fill([-13,13]),[-12,12],[-12,12],[-11,11],[-10,10],[-8,8],[-6,6],[-4,4]],
+  [[-5,5],[-8,8],[-10,10],[-11,11],[-12,12],[-13,13],
+   ...Array(12).fill([-13,13]),[-12,12],[-11,11],[-10,10],[-9,9],[-8,8],[-7,7],[-5,5]],
+  [[-5,5],[-8,8],[-10,10],[-11,12],[-12,13],[-13,14],
+   ...Array(7).fill([-13,14]),...Array(5).fill([-13,13]),[-13,12],[-12,11],[-12,10],[-11,9],[-10,7],[-9,5],[-7,3]],
+  [[-4,7],[-7,10],[-9,12],[-10,13],[-11,14],[-12,14],
+   ...Array(5).fill([-13,15]),...Array(6).fill([-12,15]),[-12,14],[-12,14],[-12,13],[-12,12],[-11,10],[-11,8],[-10,6],[-8,3]],
+  [[-3,7],[-7,10],[-9,12],[-11,13],[-12,14],[-13,14],
+   ...Array(7).fill([-13,15]),...Array(4).fill([-13,14]),[-13,13],[-12,12],[-12,11],[-11,10],[-11,8],[-10,6],[-9,3],[-7,-2]],
+  [[-5,5],[-8,8],[-10,10],[-11,11],[-12,12],[-13,13],
+   ...Array(7).fill([-14,14]),...Array(5).fill([-13,13]),[-12,12],[-12,12],[-11,11],[-10,10],[-8,8],[-6,6],[-4,4]],
 ];
-
 
 const ears=[
   ['.kkkkk.','kllllbk','kbssbbk','kbsbsbb','kbbsbbb','kbbssbb','.kbbbb.','..kkkk.'],
@@ -63,12 +64,12 @@ export function baldSkull(c,h,d,t){
   paint(offset+1-neck,bottom-2,neck*2-2,1,t.base);
   paint(offset+1-neck,bottom-1,neck*2-2,1,t.ink);
   const screen=brush(c,h,false);
-  for(const [i,[a,b]] of rows.entries()){
-    const y=i-12;
+  for(const [row,[a,b]] of rows.entries()){
+    const y=row-14,i=row-2;
     paint(a,y,b-a,1,t.ink);
-    if(!i||i===rows.length-1)continue;
-    const left=Math.max(a+1,rows[i-1][0],rows[i+1][0]);
-    const right=Math.min(b-1,rows[i-1][1],rows[i+1][1]);
+    if(!row||row===rows.length-1)continue;
+    const left=Math.max(a+1,rows[row-1][0],rows[row+1][0]);
+    const right=Math.min(b-1,rows[row-1][1],rows[row+1][1]);
     // The light stays at screen left when the pose is reflected.
 
     const lo=d>4?-right:left,hi=d>4?-left:right;
@@ -77,10 +78,10 @@ export function baldSkull(c,h,d,t){
       if(end>x)screen(x,y,end-x,1,color);
     };
     fill(lo,hi,t.base);
-    if(i<=6){
-      fill(lo,hi,i<3?t.light:t.base);
-      const glint=[[-5,0],[-8,0],[-10,-1],[-11,-3],[-12,-5],[-12,-7],[-12,-9]];
-      fill(...glint[i],t.sun);
+    if(row<=8){
+      fill(lo,hi,row<4?t.light:t.base);
+      const glint=[[-5,0],[-8,1],[-10,0],[-12,-1],[-13,-3],[-13,-5],[-13,-7],[-13,-9],[-13,-11]];
+      fill(...glint[row],t.sun);
     }
     if(v===0||v===1){
       if(i>=5&&i<=13)fill(11,hi,t.shadow);

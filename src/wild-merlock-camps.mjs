@@ -1,3 +1,5 @@
+import {wildNight} from './night-wildlife.mjs';
+import {interruptShoreGoblin} from './shore-goblin-state.mjs';
 import {avoidRivals} from './monster-factions.mjs';
 import {wildLandsGround,wildLandsSurfaceAt} from './wild-lands-world.mjs';
 import {wildLandsPathAt} from './wild-lands-geography.mjs';
@@ -77,4 +79,50 @@ export function strollMerlockCamp(g,enemy,dt){
  if(!moved){enemy.restLeg=leg;return;}
  enemy.faceX=motion.x/(distance*step);enemy.faceY=motion.y/(distance*step);
  enemy.moving=true;enemy.animationAction='walk';
+}
+
+// Cache the camp's live members once per simulation tick, not once per actor.
+const watchFrames=new WeakMap();
+function nightWatches(g){
+ let f=watchFrames.get(g);if(f?.time===g.time&&f.enemies===g.enemies)return f.camps;
+ const camps=new Map();
+ for(const e of g.enemies||[]){
+  if(!e.merlockCamp||e.hp<=0||e.faction!=='enemy'||e.controlledBy)continue;
+  const camp=merlockCampOf(e);
+  if(!camp)continue;
+  let state=camps.get(e.merlockCamp);
+  if(!state){state={watcher:e,alert:false};camps.set(e.merlockCamp,state);}
+  if((e.merlockPost??99)<(state.watcher.merlockPost??99))state.watcher=e;
+  if(e.flash>0||e.wildRetaliation?.until>g.time||e.shoreAction||e.attack>0||e.wildAwareOf?.length)state.alert=true;
+  if(!state.alert&&g.players.some(p=>p.hp>0&&!p.room&&!p.trainRide&&!p.disconnected&&!p.spectator&&!(p.diveDepth>.12)&&Math.hypot(p.x-camp.x,p.y-camp.y)<116))state.alert=true;
+ }
+ watchFrames.set(g,{time:g.time,enemies:g.enemies,camps});return camps;
+}
+function wakeMerlock(e){
+ if(e.merlockSleeping||e.merlockLookout){delete e.merlockSleeping;delete e.merlockLookout;e.animationAction='idle';delete e.poseTime;}
+}
+export function tickMerlockNightRest(g,e,dt,targets){
+ const camp=merlockCampOf(e);
+ if(!camp||!wildNight(g)||targets.length){wakeMerlock(e);return false;}
+ const state=nightWatches(g).get(e.merlockCamp);
+ if(!state||state.alert){wakeMerlock(e);return false;}
+ if(e.shoreAction)interruptShoreGoblin(e);
+ const lookout=state.watcher===e,dx=e.homeX-camp.x,dy=e.homeY-camp.y,d=Math.hypot(dx,dy)||1;
+ const radius=lookout?Math.min(75,d+7):30;
+ const destX=camp.x+dx/d*radius,destY=camp.y+dy/d*radius;
+ const vx=destX-e.x,vy=destY-e.y,dist=Math.hypot(vx,vy);
+ e.merlockLookout=lookout;e.merlockSleeping=false;e.moving=false;e.state='idle';
+ delete e.returningToWildSpawn;delete e.poseTime;
+ if(dist>4){
+  const step=Math.min(dist,e.speed*.42*dt),mx=vx/dist,my=vy/dist;
+  e.faceX=mx;e.faceY=my;e.moving=g.moveActor(e,mx*step,my*step)>0;e.animationAction=e.moving?'walk':'idle';
+  return true;
+ }
+ if(lookout){
+  const angle=Math.atan2(dx,dy)+Math.sin((g.time+(e.merlockPost||0))*1.2)*.48;
+  e.faceX=Math.sin(angle);e.faceY=Math.cos(angle);e.animationAction='guard';
+ }else{
+  e.faceX=-dx/d;e.faceY=-dy/d;e.merlockSleeping=true;e.animationAction='cower';e.poseTime=.6;
+ }
+ return true;
 }

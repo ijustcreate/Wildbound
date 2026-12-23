@@ -326,3 +326,66 @@
 #hero-overlays .hero-panel.treasure-window .prize-row strong small{font-size:11px;letter-spacing:.04em;text-transform:uppercase}
 #hero-overlays .hero-panel.treasure-window .prize-row canvas{flex:none}
 #hero-overlays .hero-panel.treasure-window .prize-row>span{min-width:0;overflow-wrap:anywhere}
+
+
+/* Garage workbench: native dark inventory surfaces with gold focus, compact
+   material strip and separate irreversible confirmation. Prizes are unchanged. */
+#hero-overlays .hero-panel.treasure-window.workbench-window {
+ background:linear-gradient(145deg,#283e34,#101e20 77%)!important;
+ border:2px solid #b99760!important;box-shadow:inset 0 0 0 3px #1a2925,0 14px 26px #0009!important;
+ color:#ffe7b5!important;padding:12px!important;gap:8px!important;overflow:hidden;display:flex!important;flex-direction:column!important;
+}
+.workbench-window .bench-header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px 5px;border-bottom:1px solid #796a49}
+.workbench-window .bench-heading{display:flex;flex-direction:column;min-width:0;gap:2px;line-height:1.2}
+.workbench-window .bench-heading strong{font-size:19px;letter-spacing:.015em}
+.workbench-window .bench-heading small{font-size:11px;color:#b0c8b6}
+#hero-overlays .workbench-window button.bench-back{flex:none;min-width:42px!important;width:42px!important;min-height:34px!important;padding:0!important;font-size:23px!important;line-height:1!important;border:1px solid #9e895d!important;border-image:none!important;background:#20352f!important;color:#ffe6ad!important;text-shadow:none!important;box-shadow:none!important}
+.workbench-window .bench-materials{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.workbench-window .bench-material{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px;border:1px solid #496256;background:#0f2424;padding:5px 6px;min-width:0;font-size:10px;line-height:1.15;color:#c9ddcf}
+.workbench-window .bench-material b{font-size:13px;color:#ffe6ad}
+.workbench-window .bench-icon{flex:none;image-rendering:pixelated}
+.workbench-window .bench-body{min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:7px;padding:1px 2px 3px;overscroll-behavior:contain;scrollbar-gutter:stable}
+.workbench-window .bench-list{display:grid;grid-template-columns:1fr;gap:6px;min-height:0;flex:none}
+.workbench-window .bench-gear{grid-template-columns:repeat(2,minmax(0,1fr))}
+#hero-overlays .workbench-window button.bench-row{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:4px;text-align:left;min-width:0;min-height:45px;width:100%;height:auto!important;padding:8px 10px!important;border:1px solid #64776b!important;border-image:none!important;box-shadow:inset 0 1px #354b47!important;background:#162a2a!important;color:#ffe2aa!important;white-space:normal!important;text-shadow:none!important}
+#hero-overlays .workbench-window button.bench-row:is(.selected,:focus-visible,:hover){border-color:#ffce71!important;box-shadow:inset 3px 0 #ffce71!important;background:#2b4b3b!important}
+#hero-overlays .workbench-window button.bench-row.unavailable{border-color:#5a6a60!important;color:#c4c6b0!important;background:#242d29!important}
+#hero-overlays .workbench-window button.bench-row.danger{border-color:#c67b65!important;background:#52322a!important}
+#hero-overlays .workbench-window button.bench-row.danger.selected{border-color:#ffd182!important;box-shadow:inset 3px 0 #ffd182!important}
+.workbench-window .bench-row-main{display:flex;gap:8px;align-items:center;min-width:0}
+.workbench-window .bench-row-text{display:flex;min-width:0;flex:1;flex-direction:column;gap:3px;overflow-wrap:anywhere}
+.workbench-window .bench-row strong{font-size:14px;line-height:1.2}
+.workbench-window .bench-row small{font-size:11px;font-weight:500;color:#cbdccf;line-height:1.25}
+.workbench-window .bench-home button.bench-row{min-height:58px}
+.workbench-window .bench-home button.bench-row.progression{min-height:39px;border-style:dashed!important;background:#242e28!important;padding:4px 8px!important}
+.workbench-window .bench-home button.bench-row.progression strong{font-size:12px}
+.workbench-window .bench-chevron{color:#e2c68a;font-size:22px;line-height:1;flex:none}
+.workbench-window .bench-readout{display:flex;flex-direction:column;gap:5px;padding:8px;border:1px solid #887757;background:#193431;box-shadow:inset 0 1px #3e5750}
+.workbench-window .bench-item-title{display:flex;gap:9px;align-items:center}
+.workbench-window .bench-item-title div{display:flex;flex-direction:column;min-width:0;gap:3px}
+.workbench-window .bench-item-title strong{font-size:16px}
+.workbench-window .bench-item-title small,.workbench-window .bench-affixes{font-size:11px;color:#d0e2d3;line-height:1.2}
+.workbench-window .bench-stat{display:flex;align-items:center;gap:8px;color:#c8e0d0;font-size:12px;background:#102725;padding:5px 8px}
+.workbench-window .bench-stat strong{color:#ffecba;font-size:16px}
+.workbench-window .bench-stat .bench-increase,.workbench-window .bench-arrow{color:#91e0a6}
+.workbench-window .bench-resource-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:3px}
+.workbench-window .bench-label{font-size:10px;font-weight:700;letter-spacing:.03em;color:#f4dba1;text-transform:uppercase;min-width:54px}
+.workbench-window .bench-token{display:inline-flex;align-items:center;gap:3px;padding:2px 5px;background:#102322;border:1px solid #52715c;color:#b9e7c6;font-size:11px;line-height:1.1}
+.workbench-window .bench-token.short{color:#ffbcab;border-color:#9c695c;background:#442c28}
+.workbench-window .bench-reason{display:block;color:#ffbfad!important;padding-top:3px}
+.workbench-window .bench-warning{background:#442723;border:1px solid #c7846d;padding:9px;display:flex;flex-direction:column;gap:4px;color:#ffe0bb}
+.workbench-window .bench-warning small{font-size:12px;color:#efc8b5;line-height:1.25}
+.workbench-window .bench-hint,.workbench-window .bench-empty{font-size:12px;color:#c1d5c5;line-height:1.35;margin:0}
+.workbench-window .bench-footer{margin-top:auto;display:flex;flex-direction:column;gap:3px;padding-top:6px;border-top:1px solid #776748;min-height:0}
+.workbench-window .bench-footer small{font-size:11px;color:#c9ddcd;line-height:1.25}
+.workbench-window .bench-notice{font-size:12px;color:#ffe3a8;line-height:1.25}
+@media(max-width:520px){#hero-overlays .hero-panel.treasure-window.workbench-window{padding:9px!important;gap:6px!important}
+.workbench-window .bench-material{grid-template-columns:auto 1fr;gap:3px;padding:3px}
+.workbench-window .bench-material b{grid-column:2;font-size:12px}
+.workbench-window .bench-heading strong{font-size:17px}
+.workbench-window .bench-gear{grid-template-columns:1fr}
+.workbench-window .bench-row strong{font-size:13px}
+}
+
+#hero-overlays .workbench-window button.bench-row.progression{min-height:37px!important;padding:4px 8px!important;border-style:dashed!important;background:#25332c!important;}
+#hero-overlays .workbench-window button.bench-row.progression.selected{background:#2b4b3b!important;}

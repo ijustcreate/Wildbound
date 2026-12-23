@@ -14,7 +14,7 @@ import {drawHouseWall,drawHouseDoor,drawHouseFloor} from './house-architecture-a
 import {drawWindow,drawFurniture} from './house-render.mjs';
 import {drawHouseRoof} from './house-roof.mjs';
 import {drawGardenBed,drawGardenBench,drawGardenLamp} from './diagon-mage-garden.mjs';
-import {drawForestTree,drawLeafShade} from './forest-tree-art.mjs';
+import {drawForestTree,drawLeafShade,treeSeason} from './forest-tree-art.mjs';
 import {swingOffset} from './maple-court-life.mjs';
 import {X,Y,unit,trees,homes,courtStructures,inCottage,doorNear} from './maple-court.mjs';
 
@@ -23,12 +23,13 @@ export const grove=new Map(trees.map(([x,y,height,species],i)=>[trees[i],{
  x:X(x),y:Y(y),rootY:Y(y),size:height||102+(i*17%48),seed:901+i*73,
 }]));
 export function shadeTree(c,item,g){
- drawLeafShade(c,grove.get(item),g.time,g.sky?.elapsed);
+ const p=grove.get(item);drawLeafShade(c,g.trainTest?.finalGame?.western?{...p,season:treeSeason(p,g)}:p,g.time,g.sky?.elapsed);
 }
 export function paintTree(c,item,g){
  const p=grove.get(item);
  if(g.players?.some(a=>!a.room&&Math.abs(a.x-p.x)<p.size*.72&&a.y<=p.y&&a.y>p.y-2*p.size))c.globalAlpha*=.43;
  drawForestTree(c,p,g.time,g);
+ if(g.trainTest?.finalGame?.western)return;
  for(const side of [-1,1]){
   const x=p.x+side*29,y=p.y+8;
   drawForestAsset(c,{x,y,rootY:y,size:50,kind:side===1?'forest_moss_rock_pair':p.seed%3?'forest_round_shrub_small':'forest_fly_agaric_pair'},g.time,g);

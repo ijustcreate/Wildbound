@@ -1,3 +1,4 @@
+import {paintWildEye} from './night-wildlife.mjs';
 import {withCompanionClips} from './companion-motion.mjs';
 import { paintLayers } from "./render-order.mjs";
 import {
@@ -320,7 +321,7 @@ export function drawBat(
     );
     for (const n of ["eyeL", "eyeR"])
       if (visible(n)) {
-        ellipse(c, p[n].x, p[n].y, 1.3, 1.4, pal.eyes);
+        actor.nightWildEyes?paintWildEye(c,actor,p[n].x,p[n].y,pal.eyes):ellipse(c, p[n].x, p[n].y, 1.3, 1.4, pal.eyes);
         c.fillStyle = pal.outline;
         c.fillRect(Math.round(p[n].x), Math.round(p[n].y), 1, 1);
       }

@@ -7,8 +7,8 @@ test('One backpack reaches all 32 stable slots and ignores old categories',()=>{
  const g=new Game(()=>.5),p=g.addPlayer('pad:0');g.phase='play';g.openInventory(p);
  p.inventory=[{type:'sword',qty:1},{type:'stone',qty:1},{type:'potion',qty:1}];
  p.ui.tab='crafting';p.ui.index=0;
- const seen=new Set();for(let i=0;i<32;i++){seen.add(p.ui.index);g.inventoryAction(p,'next');}
- assert.equal(seen.size,32);assert.equal(p.ui.index,0);assert.equal(p.ui.tab,undefined);
+ const seen=new Set();for(let row=0;row<4;row++){for(let col=0;col<8;col++){seen.add(p.ui.index);g.inventoryAction(p,'next');}assert.equal(p.ui.index,row*8+7);if(row<3){g.inventoryAction(p,'down');for(let col=0;col<7;col++)g.inventoryAction(p,'prev');}}
+ assert.equal(seen.size,32);assert.equal(p.ui.index,31);g.inventoryAction(p,'down');assert.equal(p.ui.index,31);g.inventoryAction(p,'select:0');assert.equal(p.ui.tab,undefined);
  g.inventoryAction(p,'down');assert.equal(p.ui.index,8);
  g.inventoryAction(p,'up');assert.equal(p.ui.index,0);
  g.inventoryAction(p,'up');assert.equal(p.ui.panel,'gear');

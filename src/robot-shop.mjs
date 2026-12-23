@@ -3,7 +3,12 @@ import {robotOnline} from './storage-repair.mjs';
 
 export const robotBuybackIndices=owner=>(owner?.robotStock||[]).flatMap((item,index)=>item?[index]:[]).reverse();
 export const robotBuying=u=>u.robotView==='buyback'||u.robotView==='stock';
-export const ROBOT_COLUMNS=6;
+export const ROBOT_COLUMNS=8,ROBOT_PAGE_SIZE=24;
+export function robotStockPage(indices,index){
+ const at=Math.max(0,indices.indexOf(index)),pages=Math.max(1,Math.ceil(indices.length/ROBOT_PAGE_SIZE));
+ const page=Math.min(pages-1,Math.floor(at/ROBOT_PAGE_SIZE)),start=page*ROBOT_PAGE_SIZE,count=Math.min(ROBOT_PAGE_SIZE,indices.length-start);
+ return {at,page,pages,start,count,rows:Math.max(1,Math.ceil(count/ROBOT_COLUMNS))};
+}
 const backpackRows=Math.ceil(BACKPACK_SLOTS/ROBOT_COLUMNS);
 function packSlot(row,column){return Math.min(BACKPACK_SLOTS-1,row*ROBOT_COLUMNS+column);}
 export function buybackStack(p,owner,index){
@@ -33,17 +38,19 @@ export function robotShopAction(g,p,action){
     return true;
   }
   if(action.startsWith('robotPage:')){
-    const page=Math.floor(Math.max(0,indices.indexOf(u.robotIndex))/ROBOT_COLUMNS),pages=Math.max(1,Math.ceil(indices.length/ROBOT_COLUMNS));
-    changeView('buyback');u.robotIndex=indices[((page+(action.endsWith('next')?1:-1)+pages)%pages)*ROBOT_COLUMNS]??0;return true;
+    const {page,pages}=robotStockPage(indices,u.robotIndex);
+    changeView('buyback');u.robotIndex=indices[((page+(action.endsWith('next')?1:-1)+pages)%pages)*ROBOT_PAGE_SIZE]??0;return true;
   }
   if(['next','prev','down','up'].includes(action)){
     if(robotBuying(u)){
-      const at=Math.max(0,indices.indexOf(u.robotIndex));
-      if(action==='down'){changeView('sell');u.index=at%ROBOT_COLUMNS;}
-      else if(action==='up'){changeView('sell');u.index=packSlot(backpackRows-1,at%ROBOT_COLUMNS);}
-      else u.robotIndex=indices[(at+(action==='next'?1:-1)+indices.length)%indices.length]??0;
+      const {at,start,count,rows}=robotStockPage(indices,u.robotIndex),within=at-start,column=within%ROBOT_COLUMNS,row=Math.floor(within/ROBOT_COLUMNS);
+      if(action==='down'&&indices.length&&row<rows-1)u.robotIndex=indices[start+Math.min(count-1,within+ROBOT_COLUMNS)];
+      else if(action==='up'&&row>0)u.robotIndex=indices[at-ROBOT_COLUMNS];
+      else if(action==='down'){changeView('sell');u.index=column;}
+      else if(action==='up'){changeView('sell');u.index=packSlot(backpackRows-1,column);}
+      else if(indices.length)u.robotIndex=indices[(at+(action==='next'?1:-1)+indices.length)%indices.length]??0;
     }else if(action==='up'&&u.index<ROBOT_COLUMNS&&indices.length){
-      const column=u.index;changeView('buyback');u.robotIndex=indices[Math.min(column,indices.length-1)];
+      const column=u.index,{start,count,rows}=robotStockPage(indices,u.robotIndex);changeView('buyback');u.robotIndex=indices[start+Math.min(count-1,(rows-1)*ROBOT_COLUMNS+column)];
     }else if(action==='up'||action==='down'){
       const row=Math.floor(u.index/ROBOT_COLUMNS)+(action==='down'?1:-1);
       u.index=packSlot((row+backpackRows)%backpackRows,u.index%ROBOT_COLUMNS);

@@ -42,14 +42,15 @@ test("Earned low-level victory rewards guarantee a rare", () => {
   assert.deepEqual(g.loot, []);
   assert.deepEqual(g.victoryRewards, rewards);
   assert.equal(g.current, null);
-});test("Ordinary loot and boss equipment never award legendary items", () => {
+});test("Ordinary gear excludes legendaries; the Horned King may drop its signature crown", () => {
   for (let n = 0; n < 100; n++)
     assert.notEqual(ITEMS[rollGear(() => n / 100)].rarity, "legendary");
   const g = setup();
   g.random = () => 0; // Force rare item rolls to exercise their rarity rules.
   g.enemyLoot({ kind: "skeleton_boss", x: 400, y: 400, id: 70 });
   assert.ok(g.loot.length);
-  assert.ok(g.loot.every((l) => ITEMS[l.type].rarity !== "legendary"));
+  assert.ok(g.loot.some(l=>l.type==="horned_king_crown"));
+  assert.ok(g.loot.every(l=>ITEMS[l.type].rarity!=="legendary"||l.type==="horned_king_crown"));
 });
 test("Melee rejects targets behind or outside the facing cone even at close range", () => {
   const g = setup(),

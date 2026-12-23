@@ -11,6 +11,7 @@ import {villagerMotion,defaultVillagerMotion,validateVillagerMotion,replaceVilla
 import {lagoonMermaidMotion,validateLagoonMermaidMotion,replaceLagoonMermaidMotion} from './lagoon-mermaid-rig.mjs';
 import {pintoHorseMotion,validatePintoHorseMotion,replacePintoHorseMotion} from './pinto-horse-rig.mjs';
 import {alleyGoblinMotion,validateAlleyGoblinMotion,replaceAlleyGoblinMotion} from './alley-goblin-motion.mjs';
+import {wizardMouseMotion,validateWizardMouseMotion,replaceWizardMouseMotion} from './wizard-mouse-motion.mjs';
 import {gloamwhiskerMotion,validateGloamwhiskerMotion,replaceGloamwhiskerMotion} from './gloamwhisker-motion.mjs';
 import {reaperMotion,validateReaperMotion,replaceReaperMotion} from './reaper-motion.mjs';
 import {safariHunterMotion,validateSafariHunterMotion,replaceSafariHunterMotion} from './safari-hunter-motion.mjs';
@@ -745,6 +746,7 @@ export function applyDefinitions(d, events, items, { spriteOverrides = true } = 
   if (d.lagoon_mermaid && !validateLagoonMermaidMotion(d.lagoon_mermaid)) throw Error('Invalid lagoon mermaid animation');
   if (d.pinto_horse && !validatePintoHorseMotion(d.pinto_horse)) throw Error('Invalid pinto horse animation');
   if (d.alley_goblin && !validateAlleyGoblinMotion(d.alley_goblin)) throw Error('Invalid alley goblin animation');
+  if (d.wizard_mouse && !validateWizardMouseMotion(d.wizard_mouse)) throw Error('Invalid mouse animation');
   if (d.gloamwhisker_rat && !validateGloamwhiskerMotion(d.gloamwhisker_rat)) throw Error('Invalid Gloamwhisker rat animation');
   if (d.oathless_captain && !validateOathlessCaptainMotion(d.oathless_captain)) throw Error('Invalid Oathless Captain animation');
   if (d.shore_goblin && !validateShoreGoblinMotion(d.shore_goblin)) throw Error('Invalid shore goblin animation');
@@ -801,6 +803,7 @@ export function applyDefinitions(d, events, items, { spriteOverrides = true } = 
   if (d.lagoon_mermaid) replaceLagoonMermaidMotion(d.lagoon_mermaid);
   if (d.pinto_horse) replacePintoHorseMotion(d.pinto_horse);
   if (d.alley_goblin) replaceAlleyGoblinMotion(d.alley_goblin);
+  if (d.wizard_mouse) replaceWizardMouseMotion(d.wizard_mouse);
   if (d.gloamwhisker_rat) replaceGloamwhiskerMotion(d.gloamwhisker_rat);
   if (d.oathless_captain) replaceOathlessCaptainMotion(d.oathless_captain);
   if(d.grim_reaper)replaceReaperMotion(d.grim_reaper);
@@ -839,6 +842,7 @@ export function applyDefinitions(d, events, items, { spriteOverrides = true } = 
     lagoon_mermaid: lagoonMermaidMotion,
     pinto_horse: pintoHorseMotion,
     alley_goblin: alleyGoblinMotion,
+    wizard_mouse: wizardMouseMotion,
     gloamwhisker_rat: gloamwhiskerMotion,
     grim_reaper: reaperMotion,
     safari_hunter: safariHunterMotion,
@@ -985,6 +989,7 @@ export function motionDefinitions() {
     lagoon_mermaid: lagoonMermaidMotion,
     pinto_horse: pintoHorseMotion,
     alley_goblin: alleyGoblinMotion,
+    wizard_mouse: wizardMouseMotion,
     gloamwhisker_rat: gloamwhiskerMotion,
     grim_reaper: reaperMotion,
     safari_hunter: safariHunterMotion,

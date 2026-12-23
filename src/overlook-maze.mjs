@@ -1,4 +1,5 @@
 import {openWorldChest} from './world-chest.mjs';
+import {damageDebug,traceCone,traceCircle,traceRect} from './damage-range-debug.mjs';
 import {give, ITEMS} from './items.mjs';
 import {emitGameplayFx} from './gameplay-fx.mjs';
 import {OVERLOOK_AXE, OVERLOOK_BUCKET, VILLA_OVERLOOK, WILDS_OVERLOOK, overlookNorth} from './overlook-maze-layout.mjs';
@@ -90,9 +91,11 @@ export function tickHedgeFire(game,dt){
  }
  if(!Object.keys(state.burning).length)delete state.burning;
 }
-export function damageOverlookMelee(game, player, damage, range, spin = false, fire=false) {
+export function damageOverlookMelee(game, player, damage, range, spin = false, fire=false, energyCut=false) {
   const maze = overlookMazeFor(game);
   if (!maze || !(damage > 0) || player.room || player.trainRide) return false;
+  if(player.x+range<maze.x||player.x-range>maze.x+maze.w||player.y+range<maze.y||player.y-range>maze.y+maze.h)return false;
+  if(damageDebug.player){if(spin)traceCircle(game,'player',player.x,player.y,range,'Hedge melee - part surface',player);else traceCone(game,'player',player.x,player.y,range,player.faceX||0,player.faceY||0,.4,'Hedge melee - part surface',player);}
   let best;
   for (const part of nearbyOverlookParts(maze, player.x, player.y, range)) {
     if (overlookPartBroken(maze, part)) continue;
@@ -105,7 +108,15 @@ export function damageOverlookMelee(game, player, damage, range, spin = false, f
     for (let d = 5; d < distance - 1; d += 5) if (game.projectileBlocked?.(player.x + dx * d / distance, player.y + dy * d / distance, .5)) { clear = false; break; }
     if (clear) best = {part, distance, edge};
   }
-  return !!best && (fire?igniteHedge(maze,best.part):cutHedge(game, maze, best.part, Math.max(14, damage),player));
+  if(!best)return false;
+  if(damageDebug.player)traceRect(game,'player',best.part.x,best.part.y,best.part.w,best.part.h,'Selected hedge part',player);
+  // Sabers cut immediately; fire can finish the damaged remainder later.
+  if(energyCut){
+    cutHedge(game,maze,best.part,Math.max(14,damage),player);
+    if(fire&&!overlookPartBroken(maze,best.part))igniteHedge(maze,best.part);
+    return true;
+  }
+  return fire?igniteHedge(maze,best.part):cutHedge(game, maze, best.part, Math.max(14, damage),player);
 }
 
 export function damageOverlookProjectile(game, bolt, radius) {
@@ -138,6 +149,23 @@ export function damageOverlookVehicle(game,bumper,damage,halfWidth){
   return hit.size>0;
 }
 
+// Vehicle collision uses the same circle/rectangle predicate as overlookBlocked.
+export function damageOverlookVehicleContact(game,contacts,bumper,damage){
+ const maze=overlookMazeFor(game);if(!maze)return false;
+ const hit=new Set();
+ for(const probe of contacts){
+  if(!probe)continue;const {x,y}=probe,r=Math.max(probe.r,34);
+  if(x+r<maze.x||x-r>maze.x+maze.w||y+r<maze.y||y-r>maze.y+maze.h)continue;
+  for(const part of nearbyOverlookParts(maze,x,y,r)){
+   if(overlookPartBroken(maze,part))continue;
+   const q=pointOnPart(part,x,y);
+   if(Math.hypot(x-q.x,y-q.y)<r)hit.add(part);
+  }
+ }
+ for(const part of hit)cutHedge(game,maze,part,damage,bumper);
+ if(hit.size)game.persist?.();
+ return hit.size>0;
+}
 export function nearOverlookChest(game, player) {
   const maze = overlookMazeFor(game);
   if (!maze || player.hp <= 0 || player.room || player.trainRide || player.vehicleId ||
@@ -153,6 +181,8 @@ export function interactOverlookChest(game, player) {
     else game.message?.(text);
   };
   maze.state.loot??=maze.state.opened?[]:[{type:OVERLOOK_AXE,qty:1}];
+  // A one-time addition for existing worlds, including chests whose axe was already claimed.
+  if(!maze.state.figureSkatesAdded){if(!maze.state.loot.some(item=>item?.type==='white_figure_skates'))maze.state.loot.push({type:'white_figure_skates',qty:1});maze.state.figureSkatesAdded=true;}
   openWorldChest(game,player,{kind:'maze'},'Overlook chest');
   maze.state.opened = true;
   game.onSound?.('chestOpen', maze.chest);

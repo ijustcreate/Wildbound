@@ -1,3 +1,4 @@
+import {mapleWestActive} from './car-time.mjs';
 import {yardBroken} from './maple-court.mjs';
 import {give} from './items.mjs';
 import {lots,onCourt} from './maple-court.mjs';
@@ -33,7 +34,7 @@ export function transferYardRides(g,inside){
 }
 export function wildRideTarget(g,p){
  const t=g.trainTest;
- if(!t.finalGame?.homeRides?.length||t.design.activeRoom||p.ui||p.room||p.hp<=0||p.vehicleId||p.broomMount||p.trainRide||p.pirateRide||p.swimming||p.jumpHeight>0)return;
+ if(mapleWestActive(g,p)||!t.finalGame?.homeRides?.length||t.design.activeRoom||p.ui||p.room||p.hp<=0||p.vehicleId||p.broomMount||p.trainRide||p.pirateRide||p.swimming||p.jumpHeight>0)return;
  if(activity(g,p))return {label:'DISMOUNT'};
  let best=32,target;
  for(const [yard,d] of parking(g)){

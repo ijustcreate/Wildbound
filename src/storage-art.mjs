@@ -20,17 +20,14 @@ function paintBackdrop(c){
  for(const x of [31,270]){
    rect(c,x,48,15,2,'#818577');rect(c,x,51,11,1,'#a29d81');
  }
- rect(c,285,95,17,64,'#272c27');for(const y of [98,125,152])rect(c,284,y,18,3,'#858572');rect(c,289,109,5,15,'#b6a46b');rect(c,296,115,4,9,'#55736b');
  // Lean the ash handle against the west wall. Leave gaps between the cotton loops.
  const prop=(x,y,rows,palette)=>rows.forEach((row,j)=>[...row].forEach((ink,i)=>{if(palette[ink])rect(c,x+i,y+j,1,1,palette[ink]);}));
- for(let y=0;y<40;y++){const x=24+Math.floor(y/6);rect(c,x,92+y,3,1,'#493d31');rect(c,x+1,92+y,1,1,'#be9962');}
- prop(24,131,['......bbb....','.....cbbb....','....hcchcc...','...hcchccdc..','..hcchdcchdc.','.hchddchcdcdc','..hc.dch.dc.d','..d...d...d..'],
+ for(let y=0;y<40;y++){const x=24+Math.floor(y/6);rect(c,x,64+y,3,1,'#493d31');rect(c,x+1,64+y,1,1,'#be9962');}
+ prop(24,103,['......bbb....','.....cbbb....','....hcchcc...','...hcchccdc..','..hcchdcchdc.','.hchddchcdcdc','..hc.dch.dc.d','..d...d...d..'],
    {b:'#717e79',h:'#ded8bd',c:'#aaa990',d:'#656e61'});
- prop(22,140,['....wwwww....','...w.....w...','..w.......w..','.w.........w.','ehhhhhhhhhhhb','biiiiiiiiiiib','bhhhhhhhhhhhb','.clllllllldd.','.chllllllldd.','.chllllllldd.','..chllllldd..','..ccllllldd..','...ccccccc...'],
+ prop(22,112,['....wwwww....','...w.....w...','..w.......w..','.w.........w.','ehhhhhhhhhhhb','biiiiiiiiiiib','bhhhhhhhhhhhb','.clllllllldd.','.chllllllldd.','.chllllllldd.','..chllllldd..','..ccllllldd..','...ccccccc...'],
    {w:'#abae9c',e:'#8d9d8e',h:'#c1c7af',b:'#475c54',i:'#384841',c:'#788e80',l:'#647d70',d:'#4c635b'});
- // Stow the folded stool against the east shelving.
- for(let y=0;y<13;y++){const step=Math.floor(y/5);rect(c,284-step,164+y,2,1,'#b29b70');rect(c,290+step,164+y,2,1,'#76694d');}
- rect(c,281,162,14,2,'#cebb89');rect(c,282,164,12,2,'#746449');rect(c,283,171,10,2,'#9a8862');
+
 }
 export function drawStorageBackdrop(c,design=undefined){
  if(drawDesignedRoom(c,'storage',design))return;

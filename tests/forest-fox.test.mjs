@@ -12,7 +12,7 @@ import {initializeVixenPresto} from '../src/forest-fox-habitat.mjs';
 function setup(){const p={id:1,x:125,y:100,hp:100,equipment:{},invuln:0},e={...NIGHT_EVENTS.find(e=>e.kind==='forest_fox'),id:2,x:100,y:100,maxHp:58,state:'hunt',faceX:1,faceY:0};const g={phase:'play',time:0,players:[p],enemies:[e],traps:[],blocked:()=>false,projectileBlocked:()=>false,shieldBlocks:()=>false,moveActor(a,dx,dy){a.x+=dx;a.y+=dy;a.moving=true;},hurt(p,n){p.hp-=n}};return{g,e,p,tick(dt=.05){g.time+=dt;return tickNightEnemy(g,e,p,dt);}};}
 test('exact fox donor preserves timing and loops without duplicated terminal samples',()=>{
  assert.equal(data.provenance.npc,36512);assert.equal(data.provenance.model,321131);assert.equal(data.provenance.sourceAnimations,44);assert.equal(data.provenance.distinctSequences,37);assert.equal(data.provenance.externalAnimations.length,6);
- const m=defaultNightMotion('forest_fox');assert.equal(Object.keys(m.joints).length,33);assert.equal(Object.keys(m.clips).length,46);
+ const m=defaultNightMotion('forest_fox');assert.equal(Object.keys(m.joints).length,33);assert.equal(Object.keys(m.clips).length,47);
  for(const s of data.provenance.inventory){const clip=m.clips[s.name];assert.ok(Math.abs((clip.length-(clip.loop?0:1))/clip.fps-s.duration/1000)<1e-8);for(let f=0;f<clip.length;f+=.5)assert.ok(Object.values(poseAt(m,s.name,f)).flat().every(Number.isFinite));if(clip.loop)assert.deepEqual(poseAt(m,s.name,clip.length),poseAt(m,s.name,0));}
  assert.match(defaultNightMotion('fox').provenance.url,/171702/);
 });

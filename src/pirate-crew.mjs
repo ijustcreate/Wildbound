@@ -1,3 +1,4 @@
+import {damageDebug,traceCone,traceCircle} from './damage-range-debug.mjs';
 import {sampledUnitRoute} from './unit-route-spline.mjs';
 import {HOOK_LOOT,HOOK_SNACK,PARROT_CAGE,PARROT_CAGE_CHANCE,PIRATE_CREW} from './pirate-crew-data.mjs';
 import {rollEnemySetGear} from './enemy-gear-rewards.mjs';
@@ -278,6 +279,7 @@ export function tickPirateFighter(g,e,dt){
   delete e.pirateWindup;
   const target=targets.find(p=>p.id===windup.id);
   const d=target?distance(e,target):Infinity;
+  if(damageDebug.enemy){traceCone(g,'enemy',e.x,e.y,range+6,e.faceX,e.faceY,.44,'Pirate strike',e);if(d<1)traceCircle(g,'enemy',e.x,e.y,1,'Pirate near contact',e);}
   if(target&&d<=range+6&&(d<1||((target.x-e.x)*e.faceX+(target.y-e.y)*e.faceY)/d>.44)&&clearShot(g,e,target,1)){
    if(!g.shieldBlocks?.(target,e))g.hurt(target,e.damage,e,{shieldChecked:true});
   }

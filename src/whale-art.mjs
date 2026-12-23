@@ -1,6 +1,6 @@
 import {nativeLadder,nativeBelly,nativeBoat,nativeCabin,nativeBoatFront} from './whale-native-area.mjs';
 import {bellyWaterEffects,bellyLightParticles} from './whale-generated-art.mjs';
-import {whaleTide,whalePrompt,WHALE_ROOM,whaleResidentActor,whaleTime} from './whale.mjs';
+import {whaleTide,whalePrompt,WHALE_ROOM,whaleResidentActor,whaleTime,whaleShadowPose} from './whale.mjs';
 import {r,line,oval} from './whale-scene-art.mjs';
 import {drawSwimmer} from './swim-render.mjs';
 import {actionInputLabel} from './action-prompts.mjs';
@@ -87,6 +87,6 @@ export function drawWhaleRoom(out,g,p,animator,view={width:640,height:480}){
 }
 export function drawWhaleTransition(c,g,w,h,ownerIds){
  const players=(g.players||[]).filter(p=>!ownerIds?.length||ownerIds.includes(p.id));
- const alpha=Math.max(0,...players.map(p=>p.room?0:Math.max(p.whaleFade||0,Math.min(1,((p.whaleHunt?.age||0)-17)*1.1))));
+ const alpha=Math.max(0,...players.map(p=>p.room?0:Math.max(p.whaleFade||0,Math.min(1,(whaleShadowPose(p.whaleHunt).age-17)*1.1))));
  if(alpha>0){c.save();c.globalAlpha=alpha;r(c,0,0,w,h,'#090f18');c.restore();}
 }

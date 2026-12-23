@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {radarPoint,radarHeading,radarActorCategory,RADAR_RADIUS,RADAR_MAX_DOTS,radarDotColors} from '../src/radar-minimap.mjs';
+import {radarMinimapEnabled,setRadarMinimapEnabled} from '../src/radar-minimap-setting.mjs';
+
+test('all eight headings put facing-direction features ahead, world north on compass, preserving distance',()=>{
+ for(let i=0;i<8;i++){
+  const theta=i*Math.PI/4,p={x:700,y:400,faceX:Math.sin(theta),faceY:-Math.cos(theta)},front={x:p.x+p.faceX*200,y:p.y+p.faceY*200};
+  const f=radarPoint(p,front,400,60);assert.ok(Math.abs(f.x)<1e-8);assert.ok(Math.abs(f.y+30)<1e-8);
+  const north=radarPoint(p,{x:p.x,y:p.y-200},400,60);assert.ok(Math.abs(Math.hypot(north.x,north.y)-30)<1e-8);
+  assert.ok(Number.isFinite(radarHeading(p)));
+ }
+});
+test('far board directional hint clamps to circular rim; far actors do not appear on radar',()=>{
+ const p={x:0,y:0,faceX:0,faceY:-1},a={x:200,y:-200};
+ assert.equal(radarPoint(p,a,100,60),null);
+ const board=radarPoint(p,a,100,60,true);assert.ok(Math.abs(Math.hypot(board.x,board.y)-60)<1e-8);
+ assert.ok(board.x>0&&board.y<0);
+});
+test('distinct hostile, friendly creature, NPC and player marker colors follow live faction',()=>{
+ assert.equal(radarActorCategory({id:1,kind:'wolf',hp:5}),'enemy');
+ assert.equal(radarActorCategory({id:2,kind:'wolf',hp:5,faction:'neutral'}),'neutral');
+ assert.equal(radarActorCategory({id:3,kind:'wolf',hp:5,pet:true}),'neutral');
+ assert.equal(radarActorCategory({id:4,kind:'npc',hp:5}),'npc');
+ assert.equal(radarActorCategory({id:5,kind:'player'},'player'),'player');
+ assert.equal(new Set(Object.values(radarDotColors)).size,4);
+ assert.equal(RADAR_MAX_DOTS,64);assert.equal(RADAR_RADIUS,580);
+});
+test('radar defaults on independently for each character, including old records',()=>{
+ const old={},a={id:'hero-a'},b={id:'hero-b'};
+ assert.equal(radarMinimapEnabled(old),true);
+ setRadarMinimapEnabled(a,false);assert.equal(radarMinimapEnabled(a),false);
+ assert.equal(radarMinimapEnabled(b),true);
+ assert.equal(radarMinimapEnabled(JSON.parse(JSON.stringify(a))),false);
+ setRadarMinimapEnabled(a,true);assert.equal(radarMinimapEnabled(a),true);
+});

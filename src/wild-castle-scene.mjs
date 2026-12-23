@@ -54,10 +54,8 @@ export function drawCastleResident(c, renderer, actor, time) {
 export function drawCastleMap(c,renderer,story,party,w,h,twilight=false,time=0){
  if(renderer.splitChild)return;
  const {width,height}=CASTLE_INTERIOR_SIZE,plan=castleInteriorPlan(story);
- const split=renderer.splitViews?.length>1;
- const mapWidth=split?Math.min(84,Math.max(60,Math.round(w*.083))):98,mapHeight=Math.ceil(height*mapWidth/width);
- const {x,y}=split?{x:Math.round(w*(renderer.uiPlayArea?.x??.5)-mapWidth/2),y:32}:
-  placePlayMap(renderer,w,h,mapWidth,mapHeight,{above:17});
+ const mapWidth=renderer.webPopupMap?Math.min(w*.8,(h-54)*width/height):Math.min(98,w*.25),mapHeight=Math.ceil(height*mapWidth/width);
+ const {x,y}=placePlayMap(renderer,w,h,mapWidth,mapHeight,{above:17});
  registerPlayMap(renderer,{x,y,w:mapWidth,h:mapWidth*height/width},
   {left:CASTLE_INTERIOR_ORIGIN.x,top:CASTLE_INTERIOR_ORIGIN.y,width,height},{room:`castle-greyhaven-${story}`});
  c.save();
@@ -85,7 +83,7 @@ export function drawCastleMap(c,renderer,story,party,w,h,twilight=false,time=0){
  for(let i=party.length-1;i>=0;i--){
   const p=party[i];
   const mx=x+(p.x-CASTLE_INTERIOR_ORIGIN.x)*scale,my=y+(p.y-CASTLE_INTERIOR_ORIGIN.y)*scale;
-  drawMinimapPlayer(c,mx,my,p,split ? .85 : 1);
+  drawMinimapPlayer(c,mx,my,p,1);
  }
  c.restore();
  if(twilight)drawTwilightMinimapFrame(c,x-3,y-17,mapWidth+6,mapHeight+20,time);
@@ -142,7 +140,7 @@ export function drawCastleScene(renderer,g,w,h,story,party,promptFor,followingHe
  ctx.restore();
  drawTwilightWorld(renderer,g,w,h);
  drawVigilHealth(ctx,warden,w);
- drawCastleMap(ctx,renderer,story,people.map(q=>q.actor),w,h,g.trainTest.activeTwilightReality===true,g.trainTest.time);
+ // The shared map HUD is drawn by drawTrainTest after the scene.
  drawInteractionPrompts(ctx,renderer,w,h,people.map(({player,actor})=>({player:actor,prompt:promptFor(g,player)})));
  drawRailwayRoomNotice(ctx,renderer,g.trainTest,w,h);
  drawPortalFlash(ctx,g,w,h,renderer.cameraOwnerIds);

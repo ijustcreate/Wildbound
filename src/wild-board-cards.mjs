@@ -16,15 +16,14 @@ export const wildBoardCards=[
   {"id":"wild-1","name":"The Dreadmane at the Door","classic":"The Dreadmane wakes","site":"home","actors":["dreadmane_lion"],"mode":"defeat","steps":["Defeat the Dreadmane"],"verse":"A golden mane darkens the door.\nBring Dreadmane down before the roar.","prop":"tracks"},
   {"id":"wild-2","name":"The Hunter Counts to 120","classic":"The longest two minutes","site":"home","actors":["hunter"],"mode":"survive","steps":["Survive the Hunter for 120 seconds"],"verse":"The hunter marks the hour in red.\nLast two minutes. Stay ahead.","prop":"trap","limit":120},
   {"id":"wild-3","name":"The Pond Has a War Drum","classic":"The kelpguard shore goblins","site":"home","actors":["shore_goblin","shore_goblin","shore_goblin"],"mode":"defeat","steps":["Break the pond raid"],"verse":"Three raiders rise where lilies sway.\nDefend the pond. Drive them away.","prop":"drum","formation":"pond"},
-  {"id":"wild-4","name":"Someone Knocked from Underground","classic":"The graves answer","site":"home","actors":["zombie","zombie","zombie"],"mode":"defeat","steps":["Repel the zombies"],"verse":"Three cold hands knock beneath the floor.\nLay them to rest and bar the door.","prop":"seal"},
+  {"id":"wild-4","name":"Someone Knocked from Underground","classic":"The graves answer","site":"home","actors":["zombie","zombie","zombie"],"mode":"defeat","steps":["Defend the board — 20 zombies"],"houseRaid":true,"verse":"Three cold hands knock beneath the floor.\nLay them to rest and bar the door.","prop":"seal","tip":"Zombies emerge inside and outside. Defend the board, then face the Bellkeeper and four runners."},
   {"id":"wild-5","name":"The Horned King Wants His Chair","classic":"The horned king","site":"home","actors":["skeleton_boss"],"mode":"defeat","steps":["Defeat the Horned King"],"verse":"A crown of horns has claimed a throne.\nStrike down the king of hollow bone.","prop":"throne"},
-  {"id":"wild-6","weather":"rain","name":"Rain Inside the House","classic":"The roof remembers rain","site":"home","actors":[],"mode":"carry","steps":["Pick up dry supplies","Shelter the supplies","Collect the second crate","Shelter the second crate","Collect the last crate","Shelter the last crate"],"verse":"The roof lets in a hungry tide.\nGet three dry crates safe inside.","prop":"crate","hazard":"leaks"},
-  {"id":"wild-7","weather":"snow","name":"The White Hush Comes Home","classic":"The white hush","site":"home","actors":[],"mode":"trail","steps":["Relight the path lantern","Relight the porch lantern","Relight the door lantern"],"verse":"Snow swallows every step from sight.\nGive three dark lanterns back their light.","prop":"lantern","hazard":"whiteout"},
-  {"id":"wild-8","weather":"thunder","name":"Count Between the Flashes","classic":"A knock from the sky","site":"home","actors":[],"mode":"trail","steps":["Ground the first strike","Ground the second strike","Ground the last strike"],"verse":"The sky takes aim with forks of white.\nStand by three rods to ground its bite.","prop":"rod","hazard":"lightning"},
+  {"id":"wild-6","weather":"rain","name":"Rain on the Supplies","classic":"The roof remembers rain","site":"home","actors":[],"mode":"carry","steps":["Bring the three crates indoors","Open the sheltered crates"],"verse":"The clouds let loose a hungry tide.\nCarry three dry crates safe inside.","prop":"crate","mechanic":"dry-supplies"},
+  {"id":"wild-8","weather":"thunder","name":"Count Between the Flashes","classic":"A knock from the sky","site":"home","actors":[],"mode":"trail","steps":["Carry the rod outside and place it in the yard"],"verse":"The sky takes aim with forks of white.\nTake one rod outside to ground its bite.","prop":"rod","hazard":"lightning"},
   {"id":"wild-9","name":"The House Takes Root","classic":"The room takes root","site":"home","actors":["vine","vine","vine"],"mode":"defeat","steps":["Cut the three flowering knots"],"verse":"Three knotted blooms have split the floor.\nCut every vine to free the door.","prop":"vine"},
   {"id":"wild-10","name":"Don't Pick the Red Ones","classic":"A bristling garden","site":"home","actors":["poison_pod","poison_pod","poison_pod"],"mode":"defeat","steps":["Clear a lane through the pods"],"verse":"Red pods swell with poison breath.\nClear a path through seeds of death.","prop":"pod","hazard":"poison"},
-  {"id":"wild-11","name":"A Mouth in the Flower Bed","classic":"A hungry bloom","site":"home","actors":["carnivorous_flower"],"mode":"defeat","steps":["Recover the stolen die"],"verse":"A stolen die lies out of sight.\nCut down the bloom that took a bite.","prop":"flower"},
-  {"id":"wild-12","name":"The Porch Owes Bananas","classic":"A debt of bananas","site":"home","actors":["monkey","monkey"],"mode":"trail","steps":["Find the first throw","Follow the dice cup","Catch the cup"],"verse":"A silver cup flies through the air.\nCatch it in the monkeys’ lair.","prop":"banana","mechanic":"toss"},
+  {"id":"wild-11","name":"A Mouth in the Flower Bed","classic":"A hungry bloom","site":"home","actors":["carnivorous_flower","carnivorous_flower"],"mode":"defeat","steps":["Uproot the invading blooms (0/5)"],"verse":"Two hungry blooms creep through the hall.\nA greater root may break the wall.","prop":"flower"},
+  {"id":"wild-12","name":"The Kitchen Owes Bananas","classic":"A debt of bananas","site":"home","actors":["monkey","monkey","monkey","monkey","monkey","monkey","monkey","monkey"],"mode":"trail","steps":["Find the kitchen banana","Find the study banana","Find the living room banana"],"verse":"Eight monkeys raid the kitchen floor.\nFind three bananas; they raid no more.","prop":"banana","mechanic":"kitchen-monkeys"},
   {"id":"wild-13","name":"A Thousand Guests for Supper","classic":"A thousand little wings","site":"home","actors":["bee","bee","bee"],"mode":"defeat","steps":["Drive off the swarm"],"verse":"The hive has sent its golden storm.\nStand your ground and break the swarm.","prop":"hive"},
   {"id":"wild-14","name":"Twenty Thunders Down the Drive","classic":"Twenty thunders","site":"home","actors":[],"mode":"survive","steps":["Stand clear of the piano. Only animals you hit will fight back."],"verse":"Hooves will thunder through the hall.\nStep aside and strike none at all.","hazard":"stampede"},
   {"id":"wild-15","name":"The Spring Lamb Is a Wolf","classic":"The wolf pack","site":"home","actors":["wolf","wolf"],"mode":"defeat","steps":["Defeat the wolves"],"verse":"Two fleeces hide two sets of teeth.\nDefeat the wolves that lurk beneath.","prop":"sheep"},
@@ -57,11 +56,28 @@ export const wildBoardCards=[
   {id:'mireheart',prop:'mireheart',name:'The Hollow Rings Once',classic:'The green that moved',site:'mossbell',actors:[],mode:'mireheart',steps:['Defeat Mireheart in Mossbell Hollow'],verse:'One bell wakes the roots below.\nDefeat Mireheart where mosses grow.'},
   {id:'jade-tiger',prop:'tracks',name:'Stripes across the Stair',classic:'Stripes in the sanctum',site:'jungle',actors:['tiger'],mode:'trail',steps:['Find the tiger tracks','Reach the ruined stair'],verse:'Follow stripes through jungle air.\nFind the prints, then climb the stair.'},
 ];
+// Retired incomplete home lantern objective, not ordinary lantern art or
+// the separate Bayou lantern quest. Older custom packs may still contain it.
+export const isRetiredLanternCard=card=>card?.id==='wild-7';
+export function retireLanternBoardState(s){
+ if(!s)return false;
+ let changed=false;
+ if(s.quests?.some(q=>isRetiredLanternCard(q.card))){
+  s.quests=s.quests.filter(q=>!isRetiredLanternCard(q.card));changed=true;
+ }
+ if(isRetiredLanternCard(s.forecast)){delete s.forecast;changed=true;}
+ if(isRetiredLanternCard(s.roll?.homeCard?.card)){delete s.roll.homeCard;changed=true;}
+ if(s.event?.cardId==='wild-7'||s.event?.name==='The White Hush Comes Home'){
+  s.event=null;changed=true;
+ }
+ if(s.cardHistory?.includes('wild-7')){s.cardHistory=s.cardHistory.filter(id=>id!=='wild-7');changed=true;}
+ return changed;
+}
 export function canStampede(t){
  return !!t.finalGame&&!t.finalGame.opened&&!t.design?.activeRoom;
 }
 export function drawWildBoardCard(g,s,travel){
- const eligible=wildBoardCards.filter(c=>c.id!=='wild-17'&&(travel||c.hazard!=='stampede'||canStampede(g.trainTest))&&(c.site!=='home')===travel&&!(c.mode==='mireheart'&&g.trainTest.wildSlimeHollow?.cleared));
+ const eligible=wildBoardCards.filter(c=>!isRetiredLanternCard(c)&&c.id!=='wild-17'&&!(c.id==='wild-4'&&s.quests?.some(q=>q.card.id==='wild-4'&&!q.done))&&(travel||c.hazard!=='stampede'||canStampede(g.trainTest))&&(c.site!=='home')===travel&&!(c.mode==='mireheart'&&g.trainTest.wildSlimeHollow?.cleared));
  const used=s.cardHistory??=[];
  let deck=eligible.filter(c=>!used.includes(c.id));
  if(!deck.length){const ids=new Set(eligible.map(c=>c.id));s.cardHistory=used.filter(id=>!ids.has(id));deck=eligible;}
@@ -81,14 +97,14 @@ export function applyWildBoardPack(pack){
   if(typeof c.id!=='string'||!c.id||ids.has(c.id)||typeof c.name!=='string'||!c.name||!Object.hasOwn(pack.sites,c.site)||!['trail','carry','challenge','defeat','survive','rest','mireheart'].includes(c.mode)||!Array.isArray(c.actors)||!c.actors.every(k=>typeof k==='string')||!Array.isArray(c.steps)||!c.steps.length||!c.steps.every(v=>typeof v==='string'&&v.trim()))throw Error('Invalid card '+(c?.id||''));
   ids.add(c.id);
  }
- if(!pack.cards.some(c=>c.site==='home')||!pack.cards.some(c=>c.site!=='home'&&c.mode!=='mireheart'))throw Error('Include Homestead and travel cards.');
+ if(!pack.cards.some(c=>c.site==='home'&&!isRetiredLanternCard(c))||!pack.cards.some(c=>c.site!=='home'&&c.mode!=='mireheart'))throw Error('Include Homestead and travel cards.');
  if(pack.portal){
   for(const k of ['followSeconds','revealSeconds','suctionSeconds'])if(!Number.isFinite(pack.portal[k])||pack.portal[k]<=0||pack.portal[k]>180)throw Error('Invalid portal timing '+k);
   if(!Array.isArray(pack.portal.travelTotals)||!pack.portal.travelTotals.length||!pack.portal.travelTotals.every(v=>Number.isInteger(v)&&v>=1&&v<=12))throw Error('Use die totals from 1 through 12.');
  }
  const copy=structuredClone(pack);
  if(copy.portal)Object.assign(wildBoardPortal,copy.portal);
- wildBoardCards.splice(0,wildBoardCards.length,...copy.cards);
+ wildBoardCards.splice(0,wildBoardCards.length,...copy.cards.filter(c=>!isRetiredLanternCard(c)));
  for(const id of Object.keys(boardSites))delete boardSites[id];
  Object.assign(boardSites,copy.sites);
 }

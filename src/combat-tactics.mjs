@@ -1,3 +1,4 @@
+import {damageDebug,traceCircle,traceCone} from './damage-range-debug.mjs';
 import {rangedFootwork} from './ranged-footwork.mjs';
 import {requestEnemyGroupTurn,enemyGroupBusy,enemyGroupPosition} from './enemy-group-combat.mjs';
 import {navigateEnemy,clearShot} from './navigation.mjs';
@@ -84,6 +85,7 @@ export function tickTacticalEnemy(g,e,dt,targets){
       for(let k=0;k<n&&!blocker;k++){
         const x=e.x,y=e.y;g.moveActor(e,s.dx*distance/n,s.dy*distance/n);
         if(Math.hypot(e.x-x,e.y-y)<distance/n*.5){blocked=true;break;}
+        if(damageDebug.enemy)traceCircle(g,'enemy',e.x,e.y,28,'Tactical rush',e,'sample');
         for(const q of targets){
           if(s.hitIds.includes(q.id)||Math.hypot(q.x-e.x,q.y-e.y)>=28)continue;
           s.hitIds.push(q.id);
@@ -95,6 +97,7 @@ export function tickTacticalEnemy(g,e,dt,targets){
       e.moving=!blocked;if(blocked){s.remaining=0;m.lastRush='wall';}
     }else if(!s.struck&&(!s.melee||1-s.remaining/s.duration>=.3)){
       s.struck=true;e.attack=.24;
+      if(damageDebug.enemy)traceCone(g,'enemy',e.x,e.y,55,s.dx,s.dy,.25,'Tactical melee',e);
       for(const q of targets){const x=q.x-e.x,y=q.y-e.y,r=Math.hypot(x,y);if(r<55&&(x*s.dx+y*s.dy)/Math.max(1,r)>.25)g.hurt(q,e.damage,e);}
     }
     s.remaining-=dt;e.timer=s.remaining;

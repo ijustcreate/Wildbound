@@ -1,3 +1,4 @@
+import {observeBabblefishCritter} from './babblefish-emotes.mjs';
 import {projectPoint,facingIndex} from './actor-projection.mjs';
 import {pixelLine,pixelPolygon,pixelVolume} from './pixel-shapes.mjs';
 import {ravenPose,drawRavenWing} from './raven-art.mjs';
@@ -14,6 +15,7 @@ const owlLooks={
   disk:'#d5ad78',feet:'#957555',eye:'#ecab4b',mark:'#583e32',beak:'#584435',horns:true,size:1},
 };
 export function drawSnowyOwl(c,a,time=0,size=38,{reflection=false}={}){
+ observeBabblefishCritter(c,a,{kind:a.owlVariant==='parrot'?'parrot':'snowy_owl',offset:size*.62+(a.owlHeight||0)});
  if(a.owlVariant==='parrot')return drawPirateParrot(c,a,time,size,{reflection});
  size*=OWL_RENDER_SCALE;
  const d=facingIndex(a.faceX||0,a.faceY??1),pose=ravenPose({...a,id:Number(a.visualSeed)||Number(a.id)||1,faction:null,hunterPet:false,raven:{phase:a.owlPhase||'perch',phaseTime:a.owlPhaseTime||0}},time),p=v=>projectPoint(v,d),near=d<=3?-1:1;

@@ -29,7 +29,7 @@ export function ownedWorldPets(g,p){
 }
 
 export function summonedSlotOccupied(g,p){
- return Boolean(p.hunterPet||scoobyUsesPetSlot(p)||ownedWorldPets(g,p).some(entry=>entry.kind==='summoned'));
+ return Boolean(p.hunterPet||scoobyUsesPetSlot(p)||p.npcQuests?.hornedKingSkeleton?.hp>0||ownedWorldPets(g,p).some(entry=>entry.kind==='summoned'));
 }
 
 export const hasCharmedFollower=(g,p)=>ownedWorldPets(g,p).some(entry=>entry.kind==='charm');

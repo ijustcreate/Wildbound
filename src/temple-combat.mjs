@@ -1,3 +1,4 @@
+import {damageDebug,traceCircle,traceCone} from './damage-range-debug.mjs';
 import {heightReach} from './player-height.mjs';
 import {catchChocolateFrog} from './chocolate-frogs.mjs';
 import {brakeRainwright} from './rainwheel-temple.mjs';
@@ -38,9 +39,12 @@ export function templeCombatInput(g,p,input,dt){
       if((p.mana||0)<cost){g.message('Not enough mana.');continue;}p.mana-=cost;
       const bolt={room:p.room,owner:p.id,x:p.roomX,y:p.roomY,vx:aim.x*190,vy:aim.y*190,life:1.5,damage,magic:!!weapon.magic,visualScale:weapon.magic?phylacteryBonus(p):1,color:weapon.color||'#c7abef',size:6,age:0};
       const list=g.templeBolts||=[];list.push(bolt);if(list.length>64)list.shift();
-    }else for(const e of targets(g,p.room)){
+    }else {
+      if(damageDebug.player){traceCone(g,'player',p.roomX,p.roomY,Math.min(68,Math.max(38,(weapon?.reach||54)*.75))+heightReach(p.appearance),aim.x,aim.y,.1,'Temple melee',p);traceCircle(g,'player',p.roomX,p.roomY,12,'Temple close contact',p);}
+      for(const e of targets(g,p.room)){
       const dx=e.roomX-p.roomX,dy=e.roomY-p.roomY,d=Math.hypot(dx,dy);
       if(d<Math.min(68,Math.max(38,(weapon?.reach||54)*.75))+heightReach(p.appearance)&&(d<12||(dx*aim.x+dy*aim.y)/d>.1))hit(g,p,e,damage,p.equipment?.[slot]);
+      }
     }
     const kind=itemKind(p.equipment?.[slot]);
     p.attackClip=kind==='scythe'?((p.templeCombo=(p.templeCombo||0)+1)%2?'scythe_sweep':'scythe_reap'):weapon?.magic?'cast':weapon?.ranged||['bow','rifle'].includes(kind)?'ranged':weapon?'swipe_one':'punch';
@@ -54,6 +58,7 @@ export function tickTempleBolts(g,dt){
       b.x+=b.vx*dt/steps;b.y+=b.vy*dt/steps;
       if(b.x<25||b.x>295||b.y<40||b.y>218){b.life=0;break;}
       if(b.healing){const a=spellHealingTargets(g,b).find(a=>a.room===b.room&&Math.hypot(spellHealingPoint(a).x-b.x,spellHealingPoint(a).y-b.y)<16);if(a&&hitHealingBolt(g,b,a))b.life=0;continue;}
+      if(damageDebug.player)traceCircle(g,'player',b.x,b.y,15,'Temple projectile',b,'sample');
       const e=targets(g,b.room).find(e=>Math.hypot(e.roomX-b.x,e.roomY-b.y)<15),p=g.players.find(p=>p.id===b.owner);
       if(e&&p){hit(g,p,e,b.damage);b.life=0;}
     }

@@ -1,3 +1,4 @@
+import {damageDebug,traceCircle,traceCapsule} from './damage-range-debug.mjs';
 import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
 import {anacondaBody,anacondaContact,updateAnacondaBody,ANACONDA_CLEARANCE} from './anaconda-body.mjs';
 import {nearbyScenery} from './performance.mjs';
@@ -36,6 +37,7 @@ function treeRoute(g,e,target,dt){
 function strike(g,e,targets,old){
   e.anacondaBiteHits ||= [];
   const dx=e.x-old.x,dy=e.y-old.y;
+  if(damageDebug.enemy)traceCapsule(g,'enemy',old.x,old.y,e.x,e.y,29,'Anaconda bite • swept contact',e);
   for(const p of targets){
     if(e.anacondaBiteHits.includes(p.id)||Math.max(p.jumpHeight||0,p.groundHeight||0,p.roostHeight||0)>=28)continue;
     const t=clamp(((p.x-old.x)*dx+(p.y-old.y)*dy)/(dx*dx+dy*dy||1),0,1);
@@ -49,6 +51,7 @@ function bodyContact(g,e,targets){
   for(const p of targets){
     if(flies(p)||Math.max(p.jumpHeight||0,p.groundHeight||0)>=ANACONDA_CLEARANCE||distance(e,p)<32||e.anacondaContacts.some(t=>t.id===p.id))continue;
     if(anacondaContact(e,p,7).penetration<=0)continue;
+    if(damageDebug.enemy){const hit=anacondaContact(e,p,7);traceCircle(g,'enemy',hit.x,hit.y,hit.radius+7,'Anaconda body • resolved section (+7)',e);}
     if(e.anacondaContacts.length>=16)e.anacondaContacts.shift();
     e.anacondaContacts.push({id:p.id,until:g.time+.9});const amount=Math.max(0,Math.round(e.damage*.25));if(amount)g.hurt(p,amount,e);
   }

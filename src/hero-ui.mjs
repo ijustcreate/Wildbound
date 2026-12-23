@@ -1,3 +1,5 @@
+import {isVictoryStorage,victoryGridPage} from './victory-chest-ui.mjs';
+import {outfitTabs,outfitPreview,drawOutfitDialogue,drawOutfitEditor} from './outfit-ui.mjs';
 import {drawWhaleRoom} from './whale-art.mjs';
 import {gazettePrint} from './quidditch-gazette.mjs';
 import {drawTreasurePanel} from './treasure-panel.mjs';
@@ -9,6 +11,8 @@ import {inTwilightReality} from './twilight-reality.mjs';
 import {drawActorGameplayFx} from './gameplay-fx.mjs';
 import {beginParticleFrame} from './particles.mjs';
 import {drawRoomVending} from './vending-art.mjs';
+import {drawOutfitKeeper} from './outfit-keeper-art.mjs';
+import {OUTFIT_BENCH} from './outfit-keeper-station.mjs';
 import {locationMarker} from './location-designs.mjs';
 import {drawRoomVillagerFollowers} from './villager-followers-render.mjs';
 import {drawDeathSteps} from './death-steps.mjs';
@@ -54,6 +58,7 @@ import {privateStorageRoom,storageRoomRepresentative,storagePanelBox,storageRoom
 import {robotOnline,nearStorageRobot,ROBOT_REPAIR_SECONDS} from './storage-repair.mjs';
 import { drawPortal } from "./portal-art.mjs";
 import { shopPanel, drawVending } from "./shop-ui.mjs";
+import {robotBuybackIndices,robotStockPage} from "./robot-shop.mjs";
 import { defaultPlayerMotion, drawPlayer } from "./player-motion.mjs";
 import { ITEMS, SLOTS, count, itemKind, itemStats, sellValue } from "./items.mjs";
 import { drawItem } from "./item-art.mjs";
@@ -83,6 +88,22 @@ function liveControllerFamily(player) {
   }
   return player?.controllerFamily || 'generic';
 }
+// The SCRAP-9 merchant uses its own six-column slot grid rather than the
+// inventory storage sheet. Its selected item is an inspection target even in
+// the private storage scene, and scrolled-away items must not leave stale tips.
+const robotSelectedItem=panel=>panel.querySelector('.robot-item-slot.selected');
+function hideRobotTooltip(panel){
+  const tip=panel.querySelector('.item-tooltip');if(tip)tip.hidden=true;
+  panel.tooltipAnchor?.removeAttribute('aria-describedby');panel.tooltipAnchor=null;
+}
+function robotTooltipSlotVisible(panel,button){
+  if(!panel.contains(button))return false;
+  const r=button.getBoundingClientRect(),p=panel.getBoundingClientRect();
+  const grid=button.closest('.robot-backpack-slots,.robot-buyback-slots');
+  const q=grid?.getBoundingClientRect()||p;
+  return Math.min(r.right,p.right,q.right)>Math.max(r.left,p.left,q.left)&&
+    Math.min(r.bottom,p.bottom,q.bottom)>Math.max(r.top,p.top,q.top);
+}
 export class HeroUI {
   constructor(root) {
     this.root = root;
@@ -96,7 +117,8 @@ export class HeroUI {
       if(!root.isConnected)return;
       const panels=[...this.panels.values()].filter(panel=>panel.hero?.ui);
       if(event.key==='Alt'&&!event.repeat){
-        const panel=panels.find(panel=>panel.contains(panel.tooltipHover))||panels.find(panel=>panel.contains(panel.tooltipFocus));
+        const panel=panels.find(panel=>panel.contains(panel.tooltipHover))||panels.find(panel=>panel.contains(panel.tooltipFocus))||
+          panels.find(panel=>panel.classList.contains('scrap-shop')&&panel.contains(panel.tooltipAnchor));
         if(!panel)return;
         event.preventDefault();event.stopImmediatePropagation();this.tooltipAlt=true;this.tooltipAltOwner=panel.hero.id;refreshTips();
       }
@@ -112,13 +134,23 @@ export class HeroUI {
     // slot still gets its hover details even if pointerenter had no new target.
     root.addEventListener('pointermove',event=>{
       if(event.pointerType==='touch')return;
-      const button=event.target.closest?.('.hero-panel.chest-redesign .storage-slots button[data-mode],.hero-panel.inventory-workbench button[data-mode]');
+      const button=event.target.closest?.('.hero-panel.chest-redesign .storage-slots button[data-mode],.hero-panel.inventory-workbench button[data-mode],.hero-panel.scrap-shop .robot-item-slot[data-mode]');
       if(!button?.showItemTooltip)return;
       const panel=button.closest('.hero-panel');
       if(panel.tooltipHover===button&&!panel.querySelector('.item-tooltip')?.hidden)return;
       panel.tooltipHover=button;
       button.showItemTooltip?.();
     },{passive:true});
+    // A compact robot backpack can scroll independently of the shop. Track the
+    // visible slot rather than keeping a detached tooltip at its old position.
+    root.addEventListener('scroll',event=>{
+      const target=event.target;if(target.closest?.('.item-tooltip'))return;
+      const panel=target.closest?.('.hero-panel.scrap-shop');
+      if(!panel||!panel.hero?.ui||panel.hero.ui.split)return;
+      const anchor=[panel.tooltipHover,panel.tooltipFocus,robotSelectedItem(panel)]
+        .find(slot=>slot?.showItemTooltip&&robotTooltipSlotVisible(panel,slot));
+      if(anchor)anchor.showItemTooltip();else hideRobotTooltip(panel);
+    },{capture:true,passive:true});
   }
   controllerText(game, p) {
     if (p.device === 'keyboard') return { accept:'Enter', collect:'2', close:'Esc', select:'Arrows', tabs:'Tab' };
@@ -129,6 +161,11 @@ export class HeroUI {
     const def = ITEMS[item?.type];
     if (!def) return;
     const show = () => {
+      const robot=panel.classList.contains('scrap-shop');
+      if(robot&&!robotTooltipSlotVisible(panel,button)){
+        panel.tooltipOffscreen=button;hideRobotTooltip(panel);return;
+      }
+      if(robot)panel.tooltipOffscreen=null;
       let tip = panel.querySelector('.item-tooltip');
       if (!tip) { tip = el('div', null, 'item-tooltip'); panel.append(tip); }
       if(p.ui?.carry||(p.ui?.socket||p.ui?.bag||p.ui?.split||p.ui?.wizardCards)&&!button.closest('.inventory-popover')){tip.hidden=true;panel.tooltipExpanded=false;if(this.tooltipAltOwner===p.id)this.tooltipAlt=false;return;}
@@ -175,28 +212,39 @@ export class HeroUI {
         checklist.append(el('p', 'Complete · ' + set.fullText, set.complete ? 'set-active' : 'set-missing'));
         tip.append(checklist);tip.append(el('small',set.name+' · '+set.count+'/'+set.checks.length+' pieces','item-tooltip-set-summary'));
       }
-      tip.append(el('small',expanded?'Escape / Less: compact view':'Details'+(p.device==='keyboard'?' · hold Alt':''),'item-tooltip-hint'));
+      // SCRAP-9 has no inventory Details toggle. Keep the keyboard hold-Alt
+      // hint, but don't advertise a non-existent action on touch/controller.
+      if(!robot||expanded||p.device==='keyboard'&&!document.body.classList.contains('touch-input-enabled'))
+        tip.append(el('small',expanded?(robot?'Escape: compact view':'Escape / Less: compact view'):robot?'Hold Alt for details':'Details'+(p.device==='keyboard'?' · hold Alt':''),'item-tooltip-hint'));
       tip.hidden = false;
       const r = button.getBoundingClientRect(), pr = panel.getBoundingClientRect();
       const scale=pr.width/panel.offsetWidth||1;
       const panelWidth=panel.clientWidth,panelHeight=panel.clientHeight;
       const local=rect=>({x:(rect.left-pr.left)/scale-panel.clientLeft,y:(rect.top-pr.top)/scale-panel.clientTop,w:rect.width/scale,h:rect.height/scale});
       const anchor=local(r);
-      const protectedSelector=panel.classList.contains('inventory-workbench')
-        ?'.inventory-progress-row,.inventory-selection,.current-inventory-actions,.inventory-help'
-        :'.item-grid,.paper-doll,.inventory-character,.current-inventory-actions,.storage-popup-actions';
+      const protectedSelector=robot
+        ?'.robot-actions,:scope>header,.shop-wallet,.robot-intro,.robot-backpack>button,.robot-buyback>header,.robot-item-slot:not(.empty-slot),button[data-action="close"]'
+        :panel.classList.contains('inventory-workbench')
+          ?'.inventory-progress-row,.inventory-selection,.current-inventory-actions,.inventory-help'
+          :'.item-grid,.paper-doll,.inventory-character,.current-inventory-actions,.storage-popup-actions';
       const protectedAreas=[...panel.querySelectorAll(protectedSelector)].map(node=>({
-        ...local(node.getBoundingClientRect()),weight:node.matches('.current-inventory-actions,.inventory-progress-row')?4:1,
+        ...local(node.getBoundingClientRect()),weight:robot?(node.matches('.robot-actions,button[data-action="close"]')?16:node.matches(':scope>header,.shop-wallet,header')&&!node.closest('.robot-buyback')?12:node.matches('.robot-backpack>button,.robot-buyback>header')?6:node.matches('.robot-item-slot')?3:1):node.matches('.current-inventory-actions,.inventory-progress-row')?4:1,
       }));
-      const placement=tooltipPlacement({width:panelWidth,height:panelHeight,tipWidth:tip.offsetWidth,tipHeight:tip.offsetHeight,anchor,protectedAreas});
-      tip.style.left=placement.x+'px';tip.style.top=placement.y+'px';
+      // Keep the merchant's title and balance available even when the
+      // backpack is crowded. Score positions in the space beneath the header.
+      const topReserve=robot?Math.max(0,...[...panel.querySelectorAll(':scope>header,.shop-wallet')].map(node=>{const box=local(node.getBoundingClientRect());return box.y+box.h+4;})):0;
+      const reserved=topReserve<panelHeight-80?topReserve:0;
+      const placement=tooltipPlacement({width:panelWidth,height:panelHeight-reserved,tipWidth:tip.offsetWidth,tipHeight:tip.offsetHeight,anchor:{...anchor,y:anchor.y-reserved},protectedAreas:protectedAreas.map(box=>({...box,y:box.y-reserved}))});
+      placement.y+=reserved;
+      tip.style.left=(placement.x+(robot?panel.scrollLeft:0))+'px';
+      tip.style.top=(placement.y+(robot?panel.scrollTop:0))+'px';
       tip.classList.toggle('tooltip-above',placement.side==='top');
       tip.dataset.side=placement.side;
       tip.style.setProperty('--tether-x',Math.max(4,Math.min(placement.w-4,anchor.x+anchor.w/2-placement.x))+'px');
       tip.style.setProperty('--tether-y',Math.max(4,Math.min(placement.h-4,anchor.y+anchor.h/2-placement.y))+'px');
     };
     const reconcile = () => {
-      const selected=p.device!=='keyboard'&&panel.querySelector('.storage-sheet.active .selected');
+      const selected=panel.classList.contains('scrap-shop')?robotSelectedItem(panel):p.device!=='keyboard'&&panel.querySelector('.storage-sheet.active .selected');
       const anchor=panel.contains(panel.tooltipHover)?panel.tooltipHover:panel.contains(panel.tooltipFocus)?panel.tooltipFocus:(panel.tooltipExpanded||(this.tooltipAlt&&this.tooltipAltOwner===panel.hero?.id))&&panel.contains(panel.lastTooltipAnchor)?panel.lastTooltipAnchor:selected;
       if(anchor?.showItemTooltip)anchor.showItemTooltip();
       else {const tip=panel.querySelector('.item-tooltip');if(tip)tip.hidden=true;panel.tooltipAnchor?.removeAttribute('aria-describedby');panel.tooltipAnchor=null;}
@@ -247,7 +295,7 @@ export class HeroUI {
       const ownStorage=touchStorage&&(lobbyStorage?game.portals.filter(door=>door.lobby):storagePortalsInScene(game)).some(door=>door.owner===p.id&&door.closing==null);
       panel.classList.toggle('private-storage-room',!!(p.room&&!p.ui&&portal&&!portal.oldWell&&!portal.temple&&!portal.whale));
       const owner = game.players.find((q) => q.id === portal?.owner);
-      const controlled=controlledUnit(game,p);
+      const controlled=p.ui?.shop==='outfit'?null:controlledUnit(game,p);
       if(p.ui&&game.storageFor(p)&&!p.ui.loot){
         const first=game.storageFor(p).findIndex(Boolean);
         const carried=p.ui.storage==='shared'&&first<0?p.inventory.findIndex(Boolean):-1;
@@ -271,8 +319,9 @@ export class HeroUI {
         touchStorage,ownStorage,
         p.ui?.storage,p.ui?.chestTitle,JSON.stringify(p.ui?.worldChest||null),
         p.ui&&game.storageFor(p)?JSON.stringify([p.inventory,game.storageFor(p),canAccess(game,p,true),canAccess(game,p,false)]):'',
+        p.activeOutfit,p.outfits?.map(o=>[o.name,o.unlocked]).flat().join("|"),p.ui?.outfitIndex,p.ui?.outfitFocus,p.ui?.outfitGearIndex,p.ui?.outfitPackIndex,p.ui?.outfitActionIndex,p.ui?.outfitConfirm,p.ui?.outfitRenaming,p.ui?.outfitSwitchFocus,p.ui?.outfitSwitchIndex,p.outfitVisualRevision,
         p.ui?.shop,
-        p.ui?.shop==='treasure'?JSON.stringify([p.ui.mode,p.ui.confirm,p.inventory,game.trainTest?.homeChest]):'',
+        p.ui?.shop==='treasure'?JSON.stringify([p.ui.mode,p.ui.confirm,p.ui.slot,p.ui.gearKey,p.inventory,p.field?.favorites,game.trainTest?.homeChest,game.trainTest?.wildExploration?.opened?.size,game.trainTest?.treasureHistory?.wins]):'',
         p.ui?.shop==='npc-dialogue'?JSON.stringify([getNpcQuestRevision(),p.ui.npcId,p.ui.node,p.ui.offerBranch,p.ui.revision,p.npcQuests,p.inventory,p.equipment,p.appearance]):'',
         p.ui?.robotView,p.ui?.robotIndex,
         p.ui?.vendingView,p.ui?.vendingOrderId,
@@ -312,7 +361,8 @@ export class HeroUI {
         continue;
       }
       panel.uiSignature = signature;
-      const selectionKey=p.ui?`${p.ui.panel}:${p.ui.index}:${p.ui.vendingView}:${p.ui.vendingOrderId}:${!!p.ui.petCareSelected}`:'';
+      const robotSelection=p.ui?.shop==='robot'?':'+p.ui.robotView+':'+p.ui.robotIndex:'';
+      const selectionKey=p.ui?`${p.ui.panel}:${p.ui.index}:${p.ui.vendingView}:${p.ui.vendingOrderId}:${!!p.ui.petCareSelected}${robotSelection}:${p.ui.outfitFocus}:${p.ui.outfitIndex}:${p.ui.outfitGearIndex}:${p.ui.outfitPackIndex}:${p.ui.outfitActionIndex}:${p.ui.outfitSwitchFocus}:${p.ui.outfitSwitchIndex}`:'';
       panel.revealSelection=panel.selectionKey!==undefined&&panel.selectionKey!==selectionKey;
       panel.selectionKey=selectionKey;
       layoutChanged = true;
@@ -329,6 +379,8 @@ export class HeroUI {
       panel.classList.toggle('saber-forge-session',p.ui?.shop==='npc-dialogue'&&!!p.ui.forge);
       panel.classList.toggle('inventory-redesign', !!p.ui && !p.ui.quidditchBoard && !p.ui.shop);
       panel.classList.toggle('victory-loot-session', p.ui?.storage === 'victory');
+      panel.classList.toggle('victory-chest-ui',isVictoryStorage(p.ui?.storage));
+      panel.classList.toggle('victory-prize-ui',p.ui?.shop==='treasure'&&p.ui?.mode==='prizes');
       panel.classList.toggle('tv-victory-loot',p.ui?.storage==='tv-victory');
       panel.classList.toggle('shared-stash-session',p.ui?.storage==='shared');
       panel.classList.toggle('starter-chest-session',p.ui?.storage==='starter');
@@ -339,6 +391,8 @@ export class HeroUI {
       panel.classList.toggle('scrap-shop',p.ui?.shop==='robot');
       panel.classList.toggle('storage-shop',!!(privateStorageRoom(game,p)&&['robot','robot-intro','vending'].includes(p.ui?.shop)));
       panel.classList.toggle('robot-intro-session',p.ui?.shop==='robot-intro');
+      panel.classList.toggle('outfit-keeper',p.ui?.shop==='outfit'||p.ui?.shop==='outfit-intro');
+      panel.classList.toggle('outfit-dialogue-stage',p.ui?.shop==='outfit-intro');
       panel.classList.toggle('vending-refresh',p.ui?.shop==='vending');
       panel.classList.toggle('quidditch-board-session',!!p.ui?.quidditchBoard);
       // Selection changes rebuild the inventory contents. Keep the close
@@ -365,6 +419,7 @@ export class HeroUI {
       progressRow.append(el('span',(p.coins||0)+' GOLD','coin-balance'),xp);
       if(panel.classList.contains('private-storage-room')){head.textContent=p.name+' · STORAGE';addHeader(head);}
       else if(['robot','robot-intro','vending'].includes(p.ui?.shop)){head.textContent=p.ui.shop==='vending'?'BETWEEN-MART':'SCRAP-9';addHeader(head);if(p.ui.shop!=='robot-intro')addHeader(el('span',(p.coins||0)+' GOLD','shop-wallet'));}
+      else if(p.ui?.shop==='outfit'||p.ui?.shop==='outfit-intro'){head.textContent='HEMMING · OUTFIT KEEPER';addHeader(head);}
       else if(p.ui?.quidditchBoard){head.textContent='HOGWARTS  ✦  SPORT';addHeader(head);}
       else if(p.ui?.shop!=='merchant')addHeader(head,progressRow);
       const button = (text, action, fn) => {
@@ -400,7 +455,8 @@ export class HeroUI {
       close.disabled=false;
       close.removeAttribute('title');
       close.onclick=()=>{
-        if (p.ui?.socket)game.inventoryAction(p,'close');
+        if (p.ui?.shop==='outfit'||p.ui?.shop==='outfit-intro')game.inventoryAction(p,'outfitBack');
+        else if (p.ui?.socket)game.inventoryAction(p,'close');
         else if (p.ui) p.ui = null;
         else if (p.room) game.leaveRoom(p);
       };
@@ -484,6 +540,10 @@ export class HeroUI {
       } else if(p.ui?.shop==='npc-dialogue'){
         panel.npcDialogueControls=this.controllerText(game,p);
         npcDialoguePanel(panel,game,p,button);
+      } else if(p.ui?.shop==='outfit-intro'){
+        drawOutfitDialogue(panel,game,p,button,this.controllerText(game,p));
+      } else if(p.ui?.shop==='outfit'){
+        drawOutfitEditor(panel,game,p,button,this.controllerText(game,p),(node,item)=>this.itemTooltip(panel,node,game,p,item));
       } else if(p.ui?.shop==='robot-intro'){
         const greeting=el('div','','robot-first-meeting');greeting.setAttribute('role','dialog');greeting.setAttribute('aria-label','Meet SCRAP-9');
         const portrait=el('canvas','','robot-portrait');portrait.width=96;portrait.height=80;drawRobotPortrait(portrait,game.time);
@@ -494,6 +554,7 @@ export class HeroUI {
       } else if (p.ui?.shop) {
         shopPanel(panel, game, p, button,(node,item)=>this.itemTooltip(panel,node,game,p,item));
       } else if (p.ui && !p.ui.shop) {
+        if(panel.classList.contains("inventory-workbench")&&!controlled)panel.append(outfitTabs(game,p,button));
         this.storagePanels(panel, game, p, button);
       }
       this.preview(panel, p, game.time,game);
@@ -540,7 +601,7 @@ export class HeroUI {
       if(panel.hero?.ui&&(panel.hero.ui.carry||(panel.hero.ui.socket||panel.hero.ui.bag||panel.hero.ui.split)&&!panel.tooltipAnchor?.closest('.inventory-popover'))){
         panel.tooltipExpanded=false;if(this.tooltipAltOwner===panel.hero.id)this.tooltipAlt=false;const tip=panel.querySelector('.item-tooltip');if(tip)tip.hidden=true;
       }
-      const selected=panel.querySelector('.storage-sheet.active .selected,.robot-item-slot.selected,.npc-dialogue-choice.selected,.merchant-row.selected,.vending-slots .selected,.vending-tray .selected,.vending-collect-all.selected');
+      const selected=panel.querySelector('.storage-sheet.active .selected,.robot-item-slot.selected,.npc-dialogue-choice.selected,.merchant-row.selected,.vending-slots .selected,.vending-tray .selected,.vending-collect-all.selected,.outfit-item.selected,.outfit-tab.selected,.outfit-actions .selected');
       if((layoutChanged||panel.splitLayoutChanged)&&selected&&panel.classList.contains('starter-chest-session')){
         const scroll=panel.querySelector('.storage-containers');
         if(scroll.scrollHeight>scroll.clientHeight){
@@ -560,13 +621,18 @@ export class HeroUI {
         const grid=selected?.closest('.item-grid');if(grid&&grid.scrollHeight>grid.clientHeight+1)selected.scrollIntoView({block:'nearest',inline:'nearest',container:'nearest'});
       }
       if(!panel.hero?.ui?.socket&&!panel.hero?.ui?.bag&&!panel.hero?.ui?.split){
-        if(panel.revealSelection){panel.tooltipHover=null;panel.tooltipFocus=null;}
+        const robot=panel.classList.contains('scrap-shop');
+        if(panel.revealSelection){panel.tooltipHover=null;panel.tooltipFocus=null;panel.tooltipOffscreen=null;}
         // A hovered/focused item can differ from the controller's selected
         // slot. Keep its tooltip until the pointer/focus leaves that item.
         const hovered=panel.contains(panel.tooltipHover)?panel.tooltipHover:null;
         const focused=panel.contains(panel.tooltipFocus)?panel.tooltipFocus:null;
-        const anchor=hovered||focused||((panel.tooltipExpanded||(this.tooltipAlt&&this.tooltipAltOwner===panel.hero?.id))&&panel.contains(panel.lastTooltipAnchor)?panel.lastTooltipAnchor:null)||(!panel.classList.contains('storage-shop')&&(panel.hero?.device!=='keyboard'||panel.revealSelection)?selected:null);
-        if(anchor?.showItemTooltip){if(panel.tooltipAnchor!==anchor||layoutChanged||panel.splitLayoutChanged||panel.querySelector('.item-tooltip')?.hidden)anchor.showItemTooltip();}
+        const anchor=hovered||focused||((panel.tooltipExpanded||(this.tooltipAlt&&this.tooltipAltOwner===panel.hero?.id))&&panel.contains(panel.lastTooltipAnchor)?panel.lastTooltipAnchor:null)||(robot?robotSelectedItem(panel):!panel.classList.contains('storage-shop')&&(panel.hero?.device!=='keyboard'||panel.revealSelection)?selected:null);
+        if(anchor?.showItemTooltip){
+          if((!robot||panel.tooltipOffscreen!==anchor||layoutChanged||panel.splitLayoutChanged)&&
+            (panel.tooltipAnchor!==anchor||layoutChanged||panel.splitLayoutChanged||panel.querySelector('.item-tooltip')?.hidden))anchor.showItemTooltip();
+        }
+        else if(robot){hideRobotTooltip(panel);panel.tooltipOffscreen=null;}
         else if(panel.classList.contains('chest-redesign')||panel.hero?.device!=='keyboard'||panel.revealSelection){const tip=panel.querySelector('.item-tooltip');if(tip)tip.hidden=true;}
       }
       panel.revealSelection=false;
@@ -575,11 +641,11 @@ export class HeroUI {
   }
   storagePopup(panel,game,p,button){
     const u=p.ui,storage=game.storageFor(p),reusable=Number.isInteger(u.storage)||u.storage==='shared'||u.storage==='starter'||u.storage==='bank-lockbox';
-    const starter=u.storage==='starter';
+    const starter=u.storage==='starter',victory=isVictoryStorage(u.storage);
     u.loot=true;
     panel.classList.add('loot-popup');panel.classList.toggle('chest-transfer',reusable);
     const door=game.portals.find(d=>d.id===p.room),owner=game.players.find(q=>q.id===door?.owner);
-    const title=u.chestTitle|| (reusable?(u.storage==='starter'?'Starter chest':u.storage==='shared'?'Shared stash':u.storage==='bank-lockbox'?'Gringotts lockbox':chestName(owner||p,u.storage)):u.storage==='old-well'?(wellForPlayer(game,p)?.mausoleum?'Crypt lantern chest':'Buried well treasure'):u.storage==='temple'?'Ritual chest':'Victory spoils');
+    const title=u.chestTitle|| (victory?'Victory chest':reusable?(u.storage==='starter'?'Starter chest':u.storage==='shared'?'Shared stash':u.storage==='bank-lockbox'?'Gringotts lockbox':chestName(owner||p,u.storage)):u.storage==='old-well'?(wellForPlayer(game,p)?.mausoleum?'Crypt lantern chest':'Buried well treasure'):u.storage==='temple'?'Ritual chest':'Victory spoils');
     const controls=this.controllerText(game,p);
     const header=panel.querySelector('header');header.replaceChildren(
       ...(starter?[]:[el('strong',title,'chest-menu-title')]),
@@ -593,11 +659,14 @@ export class HeroUI {
       const section=el('section',null,'storage-container storage-sheet');section.classList.toggle('active',active);section.dataset.container=mode;
       const heading=deposit?'Your inventory':title;
       const head=button(heading,'storage-'+mode,()=>switchTo(mode));
-      head.className='storage-container-heading';head.append(el('span',list.filter(Boolean).length+(deposit?' / 32':' / '+Math.max(24,Math.ceil(list.length/24)*24)),'storage-capacity'));head.setAttribute('aria-pressed',String(active));section.append(head);
+      head.className='storage-container-heading';head.append(el('span',list.filter(Boolean).length+(deposit?' / 32':victory?' items':' / '+Math.max(24,Math.ceil(list.length/24)*24)),'storage-capacity'));head.setAttribute('aria-pressed',String(active));section.append(head);
       const grid=el('div',null,'storage-slots');grid.dataset.container=mode;
       const fullPack=deposit;
-      const page=fullPack?0:active?Math.floor(u.index/24):(u.storagePages?.[mode]||0);(u.storagePages||={})[mode]=page;
-      const end=fullPack?32:Math.min(page*24+24,deposit?32:Infinity);
+      const currentIndex=active?u.index:(u.storagePages?.[mode]||0)*24;
+      const compact=victory&&!deposit?victoryGridPage(list,currentIndex):null;
+      const page=fullPack?0:compact?compact.page:active?Math.floor(u.index/24):(u.storagePages?.[mode]||0);(u.storagePages||={})[mode]=page;
+      const end=fullPack?32:compact?compact.end:Math.min(page*24+24,deposit?32:Infinity);
+      if(compact)grid.style.setProperty('--victory-rows',compact.rows);
       for(let index=page*24;index<end;index++){
         const item=list[index],def=ITEMS[item?.type],b=button('',mode+'-slot-'+index,()=>switchTo(mode,index));
         b.dataset.index=index;b.dataset.mode=mode;b.dataset.rarity=def?.rarity||'common';
@@ -607,7 +676,6 @@ export class HeroUI {
         if(item){
           const icon=el('canvas');icon.width=icon.height=48;icon.className='item-icon';drawItem(icon.getContext('2d'),item.type,24,24,48);b.append(icon);
           if(item.qty>1)b.append(el('span',String(item.qty),'inventory-quantity'));
-          if(u.storage==='victory')b.append(el('span',`${itemDisplayName(item,def)}${item.qty>1?' ×'+item.qty:''}`,'victory-item-label'));
           if(def)this.itemTooltip(panel,b,game,p,item);else b.title=item.type;
           b.ondblclick=()=>{switchTo(mode,index);game.inventoryAction(p,'use');};
           if(!canAccess(game,p,!deposit)||(deposit&&protectedItem(p,item.type)))b.classList.add('locked-item');
@@ -615,12 +683,12 @@ export class HeroUI {
         grid.append(b);
       }
       section.append(grid);
-      if(u.storage==='victory'){
+      if(victory&&active&&!deposit){
         const selectedItem=list[u.index],selectedDef=ITEMS[selectedItem?.type];
         section.append(el('p',selectedItem&&selectedDef?`${selectedDef.name}${selectedItem.qty>1?' ×'+selectedItem.qty:''} · ${selectedDef.description||'Reward item'}`:'Select a reward to see its details.','victory-item-detail'));
       }
       if(!fullPack&&(deposit||list.length>24)){
-        const pages=Math.ceil((deposit?32:list.length)/24),nav=el('nav',null,'storage-pages');
+        const pages=compact?compact.pages:Math.ceil((deposit?32:list.length)/24),nav=el('nav',null,'storage-pages');
         const previous=button('‹','storage-page-'+mode+'-prev',()=>switchTo(mode,Math.max(0,page-1)*24));previous.disabled=page===0;
         const next=button('›','storage-page-'+mode+'-next',()=>switchTo(mode,Math.min(pages-1,page+1)*24));next.disabled=page>=pages-1;
         nav.append(previous,el('span',(page+1)+' / '+pages),next);section.append(nav);
@@ -642,8 +710,8 @@ export class HeroUI {
     if(notice)footer.append(notice);
     footer.append(el('small',reusable?`${controls.select}: select · ${controls.accept}: transfer · ${controls.close}: close`:`${controls.select}: select · ${controls.accept}: take · ${controls.close}: close`,'storage-help'));
     panel.append(footer);
-    if(u.storage==='victory'&&game.expeditionDebrief){const d=game.expeditionDebrief;footer.append(el('p',`${d.cleared} trials cleared · ${d.skipped} unresolved · ${d.score} reward marks`,'expedition-debrief'));}
-    if(u.storage==='victory'){const nav=el('nav',null,'victory-loot-actions');for(const [text,action]of [['Restart this level','restart'],['Return to lobby','lobby']])nav.append(button(text,'victory-'+action,()=>panel.dispatchEvent(new CustomEvent('victory-action',{bubbles:true,detail:action}))));footer.append(nav);}
+    if(u.storage==='victory'&&game.phase!=='lobby'&&game.expeditionDebrief){const d=game.expeditionDebrief;footer.append(el('p',`${d.cleared} trials cleared · ${d.skipped} unresolved · ${d.score} reward marks`,'expedition-debrief'));}
+    if(u.storage==='victory'&&game.phase!=='lobby'){const nav=el('nav',null,'victory-loot-actions');for(const [text,action]of [['Restart this level','restart'],['Return to lobby','lobby']])nav.append(button(text,'victory-'+action,()=>panel.dispatchEvent(new CustomEvent('victory-action',{bubbles:true,detail:action}))));footer.append(nav);}
     if(u.storage==='tv-victory'){
       const nav=el('nav',null,'victory-loot-actions'),back=button(controls.accept+' · Return to lobby','tvReturn',()=>game.inventoryAction(p,'tvReturn'));
       back.disabled=storage.some(Boolean);nav.append(back);footer.append(nav);
@@ -841,7 +909,7 @@ export class HeroUI {
           action,
           () => { select(mode, n); if (def?.bag&&!def.wizardCardCollection) u.bag = {mode, index:n, selected:0}; },
         );
-        b.classList.toggle("selected", active && n === index && !u.petCareSelected);
+        b.classList.toggle("selected", active && n === index && !u.petCareSelected && !u.outfitSwitchFocus);
         b.classList.toggle('carried-source',!!u.carry&&u.carry.from.mode===mode&&(gear?u.carry.from.slot===item.slot:u.carry.from.index===n));
         b.classList.toggle('carry-target',!!u.carry&&active&&n===index);
         b.dataset.index = n;
@@ -945,7 +1013,7 @@ export class HeroUI {
     }
     panel.append(layout);
     this.inventoryToolbar(panel,game,p,button);
-    if(victoryStorage){
+    if(victoryStorage&&game.phase!=='lobby'){
       const endActions=el('nav',null,'victory-loot-actions');
       const restart=button('Restart this level','victory-restart',()=>panel.dispatchEvent(new CustomEvent('victory-action',{bubbles:true,detail:'restart'})));
       const lobby=button('Return to lobby','victory-lobby',()=>panel.dispatchEvent(new CustomEvent('victory-action',{bubbles:true,detail:'lobby'})));
@@ -955,8 +1023,9 @@ export class HeroUI {
     const detectedFamily = liveControllerFamily(p);
     const family = p.device === 'keyboard' ? 'Keyboard + mouse' : CONTROLLER_NAMES[detectedFamily] || 'Game controller';
     const help=u.carry?`Moving ${u.carry.name} · ${p.device==='keyboard'?'M / Enter':'LS / A'}: place · ${controls.close}: cancel`:
-      u.petCareSelected?`${controls.accept}: open Pets · ↓: return to items · ${controls.close}: close`:
-      `${controls.select}: select · ${controls.tabs}: equipment / bag · ↑ above Head: Pets · ${controls.close}: close`;
+      u.outfitSwitchFocus?`${controls.select}: choose outfit · ${controls.accept}: equip · ↑: Pets · ↓: equipment`:
+      u.petCareSelected?`${controls.accept}: open Pets · ↓: outfit sets · ${controls.close}: close`:
+      `${controls.select}: select · ${controls.tabs}: equipment / bag · ↑ above Head: outfit sets · ${controls.close}: close`;
     panel.append(el('small',help,'inventory-help'));
     this.inventoryPopovers(panel, game, p, button);
   }
@@ -1104,7 +1173,7 @@ export class HeroUI {
     c.save();
     c.translate(canvas.width / 2, canvas.height-14);
     c.scale(4.1, 4.1);
-    const controlled=controlledUnit(game,p);
+    const controlled=p.ui?.shop==='outfit'?null:controlledUnit(game,p);
     if(controlled){
       const unit={...controlled,x:0,y:0,faceX:Math.sin((p.ui?.previewDirection||0)*Math.PI/4),faceY:Math.cos((p.ui?.previewDirection||0)*Math.PI/4),animationAction:'idle',moving:false,attack:0,charge:0,flash:0,hit:0,playerFrame:undefined,poseTime:undefined};
       (this.roomAnimator||=new Animator()).draw(c,unit,time,creatureRenderSize(unit.kind));
@@ -1113,6 +1182,7 @@ export class HeroUI {
       c,
       {
         ...p,
+        ...(p.ui?.shop==='outfit'?outfitPreview(p):{}),
         faceX: Math.sin((p.ui?.previewDirection||0)*Math.PI/4),
         faceY: Math.cos((p.ui?.previewDirection||0)*Math.PI/4),
         animationAction: 'idle',
@@ -1133,7 +1203,7 @@ export class HeroUI {
       let panel=this.storageBackdrops.get(p.room);
       if(!panel){panel=el('section',null,'hero-panel private-storage-room storage-room-backdrop');const canvas=el('canvas',null,'room-view');canvas.setAttribute('aria-label','Storage room behind shop');panel.append(el('header','STORAGE'),canvas,el('p','Storage remains open'));this.root.prepend(panel);this.storageBackdrops.set(p.room,panel);}
       panel.classList.toggle('twilight-reality-panel',inTwilightReality(game,p));
-      const box=storagePanelBox(game,p,bounds,{width:420,height:bounds.height-36,side:'left'});
+      const box=storagePanelBox(game,p,bounds,{width:420,height:bounds.height-36,side:p.ui?.shop==='outfit'||p.ui?.shop==='outfit-intro'?'right':'left'});
       Object.assign(panel.style,{position:'absolute',left:box.x+'px',top:box.y+'px',width:box.width+'px',height:box.height+'px',zIndex:'0',pointerEvents:'none'});
       this.room(panel.querySelector('canvas'),game,p,game.portals.find(d=>d.id===p.room),renderer);
     }
@@ -1217,10 +1287,35 @@ export class HeroUI {
     let box = layout.get(p.id);
     // Storage is a focused task, not a side rail. Give chest transfers and the
     // private storeroom map a stable centered dialog footprint, even in lobby.
-    if(layout?.size===1&&panel.classList.contains('quidditch-board-session'))
+    if(panel.classList.contains('outfit-keeper')){
+      const intro=p.ui.shop==='outfit-intro',locked=!!panel.querySelector('.outfit-locked-body'),compact=intro||locked;
+      if(compact){
+        const maxWidth=intro?430:470, narrow=bounds.width<500;
+        const wanted=intro?(narrow?268:218):(narrow?350:310);
+        if(layout.size===1){
+          const width=Math.max(1,Math.min(maxWidth,bounds.width-24)),height=Math.max(1,Math.min(wanted,bounds.height-24));
+          box={x:narrow?(bounds.width-width)/2:12,y:Math.max(12,bounds.height-height-70),width,height,side:narrow?'center':'left'};
+        }else{
+          const width=Math.min(maxWidth,box.width),height=Math.min(wanted,box.height);
+          box={...box,width,height,x:box.x+(box.width-width)/2,y:box.y+box.height-height};
+        }
+      }else if(layout.size===1){
+        const portrait=bounds.width<720,width=Math.max(1,Math.min(640,portrait?bounds.width-16:bounds.width*.52)),height=Math.max(1,Math.min(bounds.height-(portrait?44:20),900));
+        box={x:portrait?(bounds.width-width)/2:12,y:portrait?Math.max(36,(bounds.height-height)/2):(bounds.height-height)/2,width,height,side:portrait?'center':'left'};
+      }
+    }
+    else if(layout?.size===1&&panel.classList.contains('quidditch-board-session'))
       box={...centeredPopupBox(bounds.width,bounds.height,600,665,12),side:'center'};
-    else if(layout?.size===1&&panel.classList.contains('victory-loot-session'))
-      box={...centeredPopupBox(bounds.width,bounds.height,440,520,18),side:'center'};
+    else if(layout?.size===1&&panel.classList.contains('scrap-shop')){
+      const {rows}=robotStockPage(robotBuybackIndices(game.shopOwner(p)),p.ui.robotIndex);
+      const width=Math.min(520,bounds.width-28),cell=Math.min(56,Math.floor((width-38)/8));
+      box={...centeredPopupBox(bounds.width,bounds.height,520,Math.max(350,180+(rows+4)*(cell+3)),14),side:'center'};
+    }
+    else if(layout?.size===1&&panel.classList.contains('victory-chest-ui')){
+      const rows=victoryGridPage(game.storageFor(p),p.ui.panel==='chest'?p.ui.index:(p.ui.storagePages?.chest||0)*24).rows;
+      box={...centeredPopupBox(bounds.width,bounds.height,440,480+(rows-1)*42,14),side:'center'};
+    }else if(layout?.size===1&&panel.classList.contains('victory-prize-ui'))
+      box={...centeredPopupBox(bounds.width,bounds.height,450,510,14),side:'center'};
     else if(panel.classList.contains('starter-chest-session')){
       if(layout?.size===1)box={...centeredPopupBox(bounds.width,bounds.height,382,520,18),side:'center'};
       else{
@@ -1230,9 +1325,13 @@ export class HeroUI {
     }
     else if(layout?.size===1&&panel.classList.contains('chest-redesign'))
       box={...centeredPopupBox(bounds.width,bounds.height,520,620,18),side:'center'};
-    if(panel.classList.contains('treasure-window')&&layout.size===1){
-      const width=Math.min(box.width,510),height=Math.min(box.height,p.ui.mode==='prizes'?470:520);
-      box={...box,width,height,x:box.x+(box.width-width)/2,y:box.y+(box.height-height)/2};
+    if(panel.classList.contains('treasure-window')&&!panel.classList.contains('victory-prize-ui')&&layout.size===1){
+      const sections=['.bench-header','.bench-materials','.bench-body','.bench-footer'].map(selector=>panel.querySelector(selector));
+        const measured=sections.reduce((n,node,i)=>n+(node?(i===2?node.scrollHeight:node.offsetHeight):0),0);
+        // Fit the actual panel contents instead of leaving an empty 535px
+        // slab when there is only one recipe or upgrade. Long lists scroll.
+        const wanted=Math.max(260,Math.min(535,measured+58));
+        box={...centeredPopupBox(bounds.width,bounds.height,560,wanted,12),side:'center'};
     }
     if(panel.classList.contains('npc-dialogue-session')&&p.ui?.forge){
       if(layout.size===1)box={...centeredPopupBox(bounds.width,bounds.height,820,bounds.width<480?bounds.height-24:640,12),side:'center'};
@@ -1297,7 +1396,9 @@ export class HeroUI {
       if(!starter){
         const overflow=game.storageFor(p)?.length>24?25:0;
         const notice=p.ui.notice?16:0;
-        const size=Math.max(32,Math.floor(Math.min((width-58)/8,(height-185-overflow-notice)/7)));
+        const victory=panel.classList.contains('victory-chest-ui');
+        const rows=victory?victoryGridPage(game.storageFor(p),p.ui.panel==='chest'?p.ui.index:(p.ui.storagePages?.chest||0)*24).rows+4:7;
+        const size=victory?Math.min(43,Math.max(18,Math.floor(Math.min((width-66)/8,(height-270-overflow-notice)/rows)))):Math.max(32,Math.floor(Math.min((width-58)/8,(height-185-overflow-notice)/7)));
         panel.style.setProperty('--starter-cell',`${size}px`);
       }
     }
@@ -1390,13 +1491,10 @@ export class HeroUI {
     );
     if(!online){c.fillStyle='#d5bd7a';c.font='6px monospace';c.fillText('OFFLINE · REPAIR',robot.x,robot.y+19);}
     if(p.robotRepair?.progress>0){c.fillStyle='#263d35';c.fillRect(robot.x-23,robot.y-54,46,5);c.fillStyle='#d9c081';c.fillRect(robot.x-22,robot.y-53,Math.max(1,Math.round(44*p.robotRepair.progress/ROBOT_REPAIR_SECONDS)),3);}
+    c.font = "7px monospace";c.textAlign="center";c.fillStyle="#ebd9b3";c.fillText("SCRAP-9",robot.x,robot.y+10);
     c.save();
-    c.translate(ROOM_STATIONS.vending.x-255,23+ROOM_STATIONS.vending.y-158);
+    c.translate(ROOM_STATIONS.vending.x-255,ROOM_STATIONS.vending.y-141);
     drawRoomVending(c,255,141,roomTime);
-    c.font = "7px monospace";
-    c.textAlign = "center";
-    c.fillStyle = "#ebd9b3";
-    c.fillText("SCRAP-9", robot.x-(ROOM_STATIONS.vending.x-255), robot.y-13-(ROOM_STATIONS.vending.y-158));
     const nearMachine = Math.hypot(p.roomX - ROOM_STATIONS.vending.x, p.roomY - ROOM_STATIONS.vending.y) < 35;
     c.fillStyle = nearMachine ? "#f0d383" : "#bed7d6";
     c.fillRect(239, 82, 32, 12);
@@ -1409,11 +1507,13 @@ export class HeroUI {
       90,
     );
     c.restore();
+    let keeperPainted=false;const paintKeeper=()=>{if(!keeperPainted){drawOutfitKeeper(c,owner,owner===p?p:null,performance.now()/1000,p.device==='keyboard'?'E':controllerButtonNames(liveControllerFamily(p))[3]);keeperPainted=true;}};
     const floorItems=storageRoomLoot(g,d);
     for(const item of floorItems)drawRoomLootItem(c,item,12,g.time);
     for (const q of g.players
       .filter((q) => q.room === d.id)
       .sort((a, b) => a.roomY - b.roomY)) {
+      if(q.roomY>=OUTFIT_BENCH.y)paintKeeper();
       c.fillStyle = "#091c1680";
       c.beginPath();
       c.ellipse(q.roomX, q.roomY + 1, 43 * 0.31, 9, 0, 0, Math.PI * 2);
@@ -1441,6 +1541,7 @@ export class HeroUI {
       for(const pet of [q.hunterPet,q.ritualPet].filter(pet=>pet?.room===d.id))
         drawHunterPet(c,{...pet,x:pet.roomX??q.roomX+24,y:pet.roomY??q.roomY+12},q,roomTime,43);
     }
+    paintKeeper();
     drawRoomVillagerFollowers(c,g,d.id,animator);
     for(const q of g.players.filter(q=>q.room===d.id)){
       const item=nearbyRoomLoot(floorItems,q);

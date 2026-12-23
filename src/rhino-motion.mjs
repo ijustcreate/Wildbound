@@ -1,3 +1,4 @@
+import {paintWildEye} from './night-wildlife.mjs';
 import { paintLayers } from "./render-order.mjs";
 import { defaultLionMotion } from "./lion-motion.mjs";
 import {pixelVolume,pixelLine,pixelPolygon} from './pixel-shapes.mjs';
@@ -231,7 +232,7 @@ export function drawRhino(
     for (const n of ["eyeL", "eyeR"])
       if (visible(n)) {
         c.fillStyle = pal.eye;
-        c.fillRect(Math.round(p[n].x)-1, Math.round(p[n].y), 2, 1);
+        paintWildEye(c,a,p[n].x-1,p[n].y,pal.eye,2);
         pixelLine(c,{x:p[n].x-2,y:p[n].y-2},{x:p[n].x+1,y:p[n].y-1},pal.shade);
       }
   });

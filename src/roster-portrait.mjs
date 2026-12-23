@@ -31,7 +31,7 @@ export class RosterPortraits {
         // A 40-segment snake needs a head portrait, not a miniature whole coil.
         let head=null;const rig=rigSubject(unit.sprite||unit.kind);
         pen.save();
-        if(unit.ghost||unit.spiritGhost)pen.filter='sepia(.6) hue-rotate(155deg) saturate(1.7)';
+        if((unit.ghost||unit.spiritGhost)&&!unit.crownSkeleton)pen.filter='sepia(.6) hue-rotate(155deg) saturate(1.7)';
         if(unit.kind==='anaconda'){actor.anacondaBody=undefined;drawAnacondaSegment(pen,actor,0,0);}
         else if(rig?.draw){pen.translate(192,240);pen.scale(2,2);const pose=rig.draw(pen,actor,0,rig.data);if(pose?.head&&(rig.data?.joints?.handL||['lion','tiger','panther','white_lion','snow_leopard'].includes(unit.kind)))head={x:192+pose.head.x*2,y:240+pose.head.y*2};}
         else this.animator.draw(pen,actor,0,96);

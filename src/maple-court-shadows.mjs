@@ -25,13 +25,13 @@ export function courtShadows(c,bounds,g,grove,flowers,plants,grassAt=()=>true){
  const props=[{kind:'structure',lightGeometry:{volumes}}];
  for(const tree of [...grove.values(),...(g.house.trees||[])])if(visible(tree.x,tree.y,550)){
   props.push(tree);
-  if(!tree.id)for(const side of [-1,1])box(tree.x+side*29,tree.y+8,24,12,12,0,'round');
+  if(!g.trainTest?.finalGame?.western&&!tree.id)for(const side of [-1,1])box(tree.x+side*29,tree.y+8,24,12,12,0,'round');
  }
  for(const [u,v,,i] of bells)box(X(u),Y(v),i===3?42:31,15,i===3?24:51);
  for(const p of [...lanterns,...gates])box(p.x,p.y,8,8,59);
  for(const p of plantings)if(grassAt(p.x,p.y,19))box(p.x,p.y,28,18,16,0,'round');
- for(const p of plants)if(visible(p.x,p.y,50))box(p.x,p.y,10,5,p.kind==='short_grass'?6:14,0,'round');
- for(const [x,y,w] of flowers)if(grassAt(X(x),Y(y),w*.44))box(X(x),Y(y),w,w*.53,19,0,'round');
+ if(!g.trainTest?.finalGame?.western)for(const p of plants)if(visible(p.x,p.y,50))box(p.x,p.y,10,5,p.kind==='short_grass'?6:14,0,'round');
+ if(!g.trainTest?.finalGame?.western)for(const [x,y,w] of flowers)if(grassAt(X(x),Y(y),w*.44))box(X(x),Y(y),w,w*.53,19,0,'round');
  for(const [a,b,w] of play){
   const x=X(a),y=Y(b),span=w*unit/2-16;
   if(w<7){box(x,y,w*unit,15,18);box(x,y-7,w*unit,4,34,16);continue;}

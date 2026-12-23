@@ -1,3 +1,4 @@
+import {observeBabblefishCritter} from './babblefish-emotes.mjs';
 import {footprintIndex} from './footprint-index.mjs';
 import {REALMS,realmHash,realmVoidBlocked,realmFootprint,realmTerrainAt,realmContexts,realmEventContext} from './realm-world.mjs';
 import {drawRealmSprite} from './realm-art.mjs';
@@ -186,6 +187,7 @@ function drawRegionLife(c,g,layer,only=null){
   if(a.kind==='marsh_firefly'){drawMarshFirefly(c,a,g.time);continue;}
   const large=['nutria','olm','pale_hart','shadow_stag'].includes(a.kind),size=realmAnimalSize(a),view=(Math.round(Math.atan2(a.faceX,a.faceY)/(Math.PI/4))+8)%8;
   const bounce=air?6+Math.sin(g.time*5+a.phase)*2:a.moving?Math.sin(g.time*12+a.phase):0;
+  observeBabblefishCritter(c,a,{offset:size*.55+bounce});
   c.save();c.fillStyle='#090e172f';c.beginPath();c.ellipse(a.x,a.y,size*.25,size*.07,0,0,Math.PI*2);c.fill();
   if(a.kind==='shadow_stag'){
    drawWildFauna(c,{...a,kind:'shadow_stag',id:a.id,step:g.time*9,state:'graze'},g.time,size);c.restore();continue;

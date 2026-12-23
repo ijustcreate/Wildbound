@@ -1,9 +1,10 @@
 import {drawVendingCabinet} from './vending-art.mjs';
+import {vendingPose} from './vending-motion.mjs';
 import { drawRobotPortrait } from "./robot-art.mjs";
 import { BACKPACK_SLOTS, ITEMS, sellValue } from "./items.mjs";
 import { drawItem } from "./item-art.mjs";
 import { controllerButtonNames } from "./controls.mjs";
-import {ROBOT_COLUMNS,robotBuybackIndices,robotBuying} from './robot-shop.mjs';
+import {ROBOT_COLUMNS,robotStockPage,robotBuybackIndices,robotBuying} from './robot-shop.mjs';
 import {ensureVendingStock} from './shops.mjs';
 const node = (tag, text, cls) => {
   const e = document.createElement(tag);
@@ -28,22 +29,23 @@ export function shopPanel(panel, game, p, button,tooltip) {
     panel.classList.add('scrap-shop');
     const intro=node('div',null,'robot-intro'),portrait=node('canvas',null,'robot-portrait');
     portrait.width=96;portrait.height=80;portrait.setAttribute('aria-label','SCRAP-9 portrait');drawRobotPortrait(portrait,game.time);
-    const greeting=node('div');greeting.append(node('strong','SCRAP-9'),node('p','Sell your finds. Buy them back for the same gold.'));intro.append(portrait,greeting);panel.append(intro);
-    const page=Math.floor(Math.max(0,indices.indexOf(u.robotIndex))/ROBOT_COLUMNS),pages=Math.max(1,Math.ceil(indices.length/ROBOT_COLUMNS));
-    const slot=(view,index,item,selected)=>{
-      const def=ITEMS[item?.type],b=button('','robot-'+view+'-'+index,()=>game.inventoryAction(p,'robotSelect:'+view+':'+index));
+    const greeting=node('div');greeting.append(node('p','Sold items stay here. Buy back at the same price.'));intro.append(portrait,greeting);panel.append(intro);
+    const {page,pages,start,rows}=robotStockPage(indices,u.robotIndex);
+    const chest=node('div',null,'robot-chest-grids');chest.style.setProperty('--robot-rows',rows);
+    const slot=(view,index,item,selected,ordinal=index)=>{
+      const def=ITEMS[item?.type],b=button('','robot-'+view+'-'+(index<0?'empty-'+ordinal:index),()=>game.inventoryAction(p,'robotSelect:'+view+':'+index));
       b.className='robot-item-slot';b.dataset.index=index;b.dataset.view=view;b.classList.toggle('selected',selected);b.classList.toggle('empty-slot',!item);
-      b.setAttribute('aria-pressed',String(selected));b.setAttribute('aria-label',(view==='sell'?'Backpack':'Buyback')+' slot '+(index+1)+': '+(def?.name||'Empty')+(item?' ×'+item.qty+' · '+sellValue(item.type)*item.qty+' gold':''));
+      b.setAttribute('aria-pressed',String(selected));b.setAttribute('aria-label',(view==='sell'?'Backpack':'Sold stock')+' slot '+(ordinal+1)+': '+(def?.name||'Empty')+(item?' ×'+item.qty+' · '+sellValue(item.type)*item.qty+' gold':''));
       if(item){const c=icon(item.type);c.width=c.height=48;drawItem(c.getContext('2d'),item.type,24,24,42);b.append(c);if(item.qty>1)b.append(node('span',String(item.qty),'inventory-quantity'));b.style.setProperty('--rarity',def?.color||'#82917b');b.dataset.mode='shop';b.dataset.tooltipExtra='Stack ×'+item.qty+' · '+sellValue(item.type)*item.qty+' gold '+(view==='sell'?'to sell':'to buy back');if(tooltip)tooltip(b,item);else b.title=def?.name||item.type;}
       return b;
     };
-    const buyback=node('section',null,'robot-buyback'),buybackHead=node('header');
-    const chooseBuyback=button('Buyback · '+indices.length,'robot-view-buyback',()=>game.inventoryAction(p,'robotView:buyback'));chooseBuyback.setAttribute('aria-pressed',String(purchased));buybackHead.append(chooseBuyback);
+    const buyback=node('section',null,'robot-buyback robot-chest-section'),buybackHead=node('header');buyback.classList.toggle('active',purchased);buyback.setAttribute('aria-label','Sold items available for buyback');
+    const chooseBuyback=button('Sold items · '+indices.length,'robot-view-buyback',()=>game.inventoryAction(p,'robotView:buyback'));chooseBuyback.setAttribute('aria-pressed',String(purchased));buybackHead.append(chooseBuyback);
     if(pages>1){const pager=node('nav',null,'robot-buyback-pager');for(const [label,direction]of [['‹','prev'],['›','next']]){const b=button(label,'robot-page-'+direction,()=>game.inventoryAction(p,'robotPage:'+direction));b.setAttribute('aria-label',direction+' buyback page');pager.append(b);}pager.prepend(node('span',(page+1)+' / '+pages));buybackHead.append(pager);}
     buyback.append(buybackHead);const strip=node('div',null,'robot-buyback-slots');
-    for(let n=0;n<ROBOT_COLUMNS;n++){const index=indices[page*ROBOT_COLUMNS+n],item=owner.robotStock[index];const b=slot('buyback',index??-1,item,purchased&&(u.robotIndex===index||!indices.length&&n===0));b.disabled=!item;strip.append(b);}buyback.append(strip);panel.append(buyback);
-    const backpack=node('section',null,'robot-backpack'),packHead=button('Your backpack','robot-view-sell',()=>game.inventoryAction(p,'robotView:sell'));packHead.append(node('span',p.inventory.filter(Boolean).length+' / '+BACKPACK_SLOTS));packHead.setAttribute('aria-pressed',String(!purchased));backpack.append(packHead);
-    const grid=node('div',null,'robot-backpack-slots');grid.style.setProperty('--robot-columns',ROBOT_COLUMNS);for(let i=0;i<BACKPACK_SLOTS;i++)grid.append(slot('sell',i,p.inventory[i],!purchased&&u.index===i));backpack.append(grid);panel.append(backpack);
+    for(let n=0;n<rows*ROBOT_COLUMNS;n++){const index=indices[start+n],item=owner.robotStock[index];const b=slot('buyback',index??-1,item,purchased&&(u.robotIndex===index||!indices.length&&n===0),start+n);b.disabled=!item;strip.append(b);}buyback.append(strip);chest.append(buyback);
+    const backpack=node('section',null,'robot-backpack robot-chest-section');backpack.classList.toggle('active',!purchased);backpack.setAttribute('aria-label','Your inventory');const packHead=button('Your inventory','robot-view-sell',()=>game.inventoryAction(p,'robotView:sell'));packHead.append(node('span',p.inventory.filter(Boolean).length+' / '+BACKPACK_SLOTS));packHead.setAttribute('aria-pressed',String(!purchased));backpack.append(packHead);
+    const grid=node('div',null,'robot-backpack-slots');grid.style.setProperty('--robot-columns',ROBOT_COLUMNS);for(let i=0;i<BACKPACK_SLOTS;i++)grid.append(slot('sell',i,p.inventory[i],!purchased&&u.index===i));backpack.append(grid);chest.append(backpack);panel.append(chest);
     const item=purchased?owner.robotStock[u.robotIndex]:p.inventory[u.index],price=item?sellValue(item.type)*item.qty:0;
     const actions=node('footer',null,'robot-actions'),n=controllerButtonNames(p.controllerFamily||'generic'),accept=p.device==='keyboard'?'Enter':n[0],splitKey=p.device==='keyboard'?'2':n[3];
     const sell=button((!purchased?accept+' · ':'')+'Sell'+(!purchased&&item?' · '+price+'g':''),'robotSell',()=>game.inventoryAction(p,'robotSell'));sell.disabled=purchased||!item||p.field?.favorites?.includes(item.type);
@@ -68,7 +70,7 @@ export function shopPanel(panel, game, p, button,tooltip) {
         "vend-" + i,
         () => game.purchaseVending(p, i),
       );
-      b.append(icon(item.type),node('strong',ITEMS[item.type].name+(item.bundle>1?' ×'+item.bundle:''),'vending-item-name'),node('span',item.price+' gold','vending-price'),node('small',item.qty?'Stock: '+item.qty:'Sold out','vending-stock'));
+      const label=node('div',null,'vending-label');label.append(node('strong',ITEMS[item.type].name+(item.bundle>1?' x'+item.bundle:''),'vending-item-name'),node('span',item.price+' gold','vending-price'),node('small',item.qty?'x'+item.qty:'Sold out','vending-stock'));b.append(icon(item.type),label);b.classList.toggle('vending-sold-out',!item.qty);
       b.classList.toggle("selected", (!u.vendingView||u.vendingView==='catalog') && u.index === i);
       b.setAttribute('aria-disabled',String(!item.qty||(p.coins||0)<item.price));
       b.setAttribute('aria-label',ITEMS[item.type].name+' · '+item.price+' gold · '+item.qty+' in stock');
@@ -76,7 +78,7 @@ export function shopPanel(panel, game, p, button,tooltip) {
       tooltip?.(b,{type:item.type,qty:item.bundle||1});
       slots.append(b);
     });
-    const display=node('div',null,'vending-display');display.append(machine);catalog.append(display,slots);
+    machine.append(slots);catalog.append(machine);
     const tray = node("div", null, "vending-tray");
     const orders = (p.vendingOrders || []).filter(
       (o) => o.owner === (owner.profileId || owner.id),
@@ -85,7 +87,7 @@ export function shopPanel(panel, game, p, button,tooltip) {
       const b = button("Collect", "collect-" + order.id, () =>
         game.collectVending(p, order.id),
       );
-      b.prepend(icon(order.type));b.dataset.mode='shop';tooltip?.(b,{type:order.type,qty:order.qty});
+      b.prepend(icon(order.type));if(order.qty>1)b.append(node("span","x"+order.qty,"vending-order-qty"));b.dataset.mode='shop';tooltip?.(b,{type:order.type,qty:order.qty});
       b.classList.toggle('selected',u.vendingView==='tray'&&u.vendingOrderId===order.id);
       b.setAttribute('aria-pressed',String(u.vendingView==='tray'&&u.vendingOrderId===order.id));
       b.setAttribute('aria-label','Collect '+ITEMS[order.type].name+(order.qty>1?' ×'+order.qty:''));
@@ -100,7 +102,7 @@ export function shopPanel(panel, game, p, button,tooltip) {
     falling.width = 360;
     falling.height = 520;
     machine.append(falling);
-    display.append(tray);
+    machine.append(tray);
     const collectAll=button('Collect all','vending-collect-all',()=>game.inventoryAction(p,'collectAll'));
     collectAll.className='vending-collect-all';collectAll.classList.toggle('selected',u.vendingView==='collectAll');
     collectAll.setAttribute('aria-disabled',String(!orders.some(o=>o.ready)));
@@ -134,8 +136,8 @@ export function drawVending(canvas, game, p) {
   if (!owner) return;
   c.imageSmoothingEnabled = false;
   c.clearRect(0,0,360,520);
-  drawVendingCabinet(c,ensureVendingStock(owner),game.time);
-  const orders=(p.vendingOrders||[]).filter(o=>o.owner===(owner.profileId||owner.id));
+  const orders=(p.vendingOrders||[]).filter(o=>!o.ready&&o.owner===(owner.profileId||owner.id));
+  drawVendingCabinet(c,ensureVendingStock(owner),game.time,true,orders);
   drawFalling(canvas, orders);
 }
 
@@ -147,16 +149,16 @@ function drawFalling(canvas, orders) {
   c.imageSmoothingEnabled = false;
   for (const order of orders) {
     if (order.ready) continue;
-    const t = order.elapsed,
-      fall = Math.max(0, (t - 0.55) / 1.05),
-      x = 65 + (order.slot % 3) * 92,
-      y = 90 + Math.floor(order.slot / 3) * 83;
-    drawItem(
-      c,
-      order.type,
-      x + (155 - x) * fall,
-      y + (466 - y) * fall * fall,
-      30,
-    );
+    const pose=vendingPose(order.slot,order.elapsed);
+    if(pose.stage==='push'||pose.stage==='chute')continue;
+    c.save();
+    // Falling behind the gold shelf trim, then appearing in the collection tray.
+    c.beginPath();
+    if(pose.stage==='fall')c.rect(30,58,269,342);
+    else c.rect(36,430,283,45);
+    c.clip();c.globalAlpha=pose.alpha??1;
+    c.translate(Math.round(pose.x),Math.round(pose.y));c.rotate(pose.angle);
+    drawItem(c,order.type,0,0,Math.round(30*pose.scale));
+    c.restore();
   }
 }

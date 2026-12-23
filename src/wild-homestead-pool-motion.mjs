@@ -49,13 +49,14 @@ export function finishHomesteadDive(g,p,previous){
  if(!dive){
   if(previous?.jumpHeight>0&&!p.jumpHeight&&p.swimming&&wildHomesteadPoolAt(g.trainTest.design,p.x,p.y)){
    emitGameplayFx(g,'splash',p,{particle:'jump-splash',life:1,scale:.73,waterImpact:.68});
+   g.onSound?.('splash',p);return true;
   }
-  return;
+  return false;
  }
  const t=g.trainTest;
  if(t.time-dive.startedAt<3&&p.jumpHeight>0&&!p.vehicleId&&!t.design.activeRoom)return;
  dives.delete(p);
  if(p.jumpHeight>0||!p.swimming||!withinPool(dive.board.pool,p))return;
  emitGameplayFx(g,'splash',p,{particle:'jump-splash',life:1,scale:.9*(1.53+dive.strength*.28),waterImpact:.9*(1.34+dive.strength*.33)});
- g.onSound?.('poolDiveSplash',p);
+ g.onSound?.('poolDiveSplash',p);return true;
 }

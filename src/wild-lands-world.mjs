@@ -1,3 +1,4 @@
+import {hollowdeepContourDistance} from './hollowdeep-contour.mjs';
 import {COVE,ladder,covePrompt,coveBlocked,pool,near,releaseSword} from './skull-cove.mjs';
 import {COTTAGE,cottageBlocked} from './keeper-cottage.mjs';
 import {DEN,DEN_GATE,denBlocked} from './spider-den.mjs';
@@ -12,7 +13,7 @@ import {WILD_LANDS_SITES} from './wild-lands-content.mjs';
 import {EAST_WILDS_WIDTH,HOLLOW_ROOM,HOLLOW_GATE,HOLLOW_EXIT,HOLLOW_ARRIVAL,hollowSurface,mountainLand,mountainSurface,mountainTerrainBlocked} from './wild-mountain-layout.mjs';
 import {greywakeShoreAt} from './wild-mountain-shore.mjs';
 import {eastWoodlandTerrain,sketchBiome,sketchGround,sketchSurface,sketchSurfaceAt} from './wild-lands-geography.mjs';
-import {WILDS_OVERLOOK,inOverlookGround} from './overlook-maze-layout.mjs';
+import {WILDS_OVERLOOK,inOverlookGround,inOverlookNorthApron} from './overlook-maze-layout.mjs';
 import {clearPirateRide} from './pirate-ship.mjs';
 import {brinebellSurface,brinebellBlocked} from './brinebell-layout.mjs';
 import {reedwatchSurface} from './reedwatch-layout.mjs';
@@ -110,6 +111,7 @@ export function wildLandsGround(d,x,y){
  if(d.activeRoom)return d.activeRoom==='shadow'?'shadow':'caverns';
  if(greywakeShoreAt(x,y)==='sand')return 'beach';
  if(mountainLand(x,y))return 'mountain';
+ if(d.wildLands&&inOverlookNorthApron(WILDS_OVERLOOK,x,y))return 'ice';
  if(d.wildLands&&(inOverlookGround(WILDS_OVERLOOK,x,y)||wildHomesteadAt(d,x,y)))return 'house';
  const coastal=coastalSiteGround(x,y);
  if(coastal)return coastal;
@@ -258,5 +260,11 @@ export function wildLandsBlocked(d,x,y,t=null,radius=0,overSmallRock=false,overF
  if(!d.activeRoom&&coastalSiteBlocked(x,y,radius,overSmallRock))return true;
  if(!d.activeRoom&&x>15520&&x<17200&&TIDEGLASS_BLOCKERS.some(s=>((x-s.x)/(s.rx+radius))**2+((y-s.y)/(s.ry+radius))**2<1))return true;
  if(d.activeRoom===HOLLOW_ROOM||!d.activeRoom)return mountainTerrainBlocked(d,x,y,radius);
- return x<6530||x>9470||y<3930||y>5870||!!(t&&nativeWildTile(t,x,y)?.endsWith('_void'));
+ if(x<6530||x>9470||y<3930||y>5870)return true;
+ if(d.activeRoom==='caverns'&&t){
+  return hollowdeepContourDistance(x,y,(a,b)=>{
+   const tile=nativeWildTile(t,a*32+16,b*32+16);return !!tile&&!tile.endsWith('_void');
+  })>=0;
+ }
+ return !!(t&&nativeWildTile(t,x,y)?.endsWith('_void'));
 }

@@ -3,7 +3,7 @@ import {drawHarborExpression} from './brinebell-hairstyles.mjs';
 // clusters survive the engine's four-pixel humanoid working surface.
 const mix=(a,b,t)=>'#'+a.slice(1).match(/../g).map((v,i)=>Math.round(parseInt(v,16)*(1-t)+parseInt(b.slice(1+i*2,3+i*2),16)*t).toString(16).padStart(2,'0')).join('');
 import {pixelPolygon} from './pixel-shapes.mjs';
-function pen(c,h){return (x,y,w,height,color)=>{c.fillStyle=color;c.fillRect(Math.round((h.x+x)*4)/4,Math.round((h.y+y)*4)/4,w,height);};}
+function pen(c,h){return (x,y,w,height,color)=>{c.fillStyle=color;const l=Math.round((h.x+x)*4)/4,t=Math.round((h.y+y)*4)/4,r=Math.round((h.x+x+w)*4)/4,b=Math.round((h.y+y+height)*4)/4;c.fillRect(l,t,r-l,b-t);};}
 function renderFace(c,p,d,skin,look,visible,front,parts){
   if(!look?.faceStudy&&!look?.face?.startsWith('brinebell_'))return false;
   const broad=look.face==='brinebell_broad',high=look.face==='brinebell_high';

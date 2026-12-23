@@ -1,4 +1,9 @@
+import {FERN_GLADE_HUNT,isFernGladeHunt,summonFernGladePack,fernGladeActors,fernGladePackReady} from './fern-glade-pack.mjs';
+import {isLightningRodQuest,ensureLightningRod,lightningRodPoint,interactLightningRod,tickLightningRod} from './homestead-lightning-rod.mjs';
 import {enableExpeditionLayers,withExpeditionLayer} from './expedition-player-layers.mjs';
+import {KITCHEN_MONKEY_CARD,kitchenBananaSpots,spawnKitchenMonkeys,tickKitchenMonkeys,finishKitchenMonkeys} from './kitchen-monkeys.mjs';
+import {isDrySupplyQuest,initializeDrySupplies,tickDrySupplies,drySupplyPieces} from './dry-supply-event.mjs';
+import {PLANT_INVASION_CARD,spawnPlantInvasion,tickPlantInvasion} from './plant-invasion.mjs';
 import {spawnBoardCardActor} from './wild-biome-spawns.mjs';
 import {wildLandsSurfaceAt} from './wild-lands-world.mjs';
 import {startNightEvent} from './night-enemies.mjs';
@@ -9,7 +14,7 @@ import {spawnBoneCarver} from './bone-carver.mjs';
 import {wildHomestead} from './wild-homestead-layout.mjs';
 import {homesteadWard} from './final-expedition.mjs';
 import {HAZARD_EVENTS,startHazard} from './hazards.mjs';
-import {canStampede,drawWildBoardCard} from './wild-board-cards.mjs';
+import {canStampede,drawWildBoardCard,isRetiredLanternCard,retireLanternBoardState} from './wild-board-cards.mjs';
 
 const near=(a,b,r)=>Math.hypot(a.x-b.x,a.y-b.y)<=r;
 export function boardLanding(g,origin,minRadius=0,accept=null){
@@ -23,8 +28,13 @@ export function boardLanding(g,origin,minRadius=0,accept=null){
  return null;
 }
 import {releaseZombies} from './zombie-horde.mjs';
+import {initializeHouseRaid,tickHouseRaid} from './zombie-house-raid.mjs';
 function summon(g,quest){
+ if(quest.card.id===PLANT_INVASION_CARD){spawnPlantInvasion(g,quest);return;}
+ if(isFernGladeHunt(quest)){summonFernGladePack(g,quest,boardLanding,true);return;}
+ if(quest.card.id===KITCHEN_MONKEY_CARD){spawnKitchenMonkeys(g,quest);return;}
  if(quest.card.siege){quest.horde=quest.card.siege;delete quest.card.siege;releaseZombies(g,quest);return;}
+ if(quest.card.id==='wild-4'){initializeHouseRaid(g,quest);return;}
  for(const [i,kind] of quest.card.actors.entries()){
   const angle=i*2.4,pool=quest.card.formation==='pond'&&wildHomestead(g.trainTest.design)?.pools[0];
   const origin=pool?{x:pool.x+pool.w/2,y:pool.y+pool.h+20}:quest;
@@ -80,6 +90,7 @@ function objectiveLayout(g,s,card,origin){
   ?[-92,0,92].map((x,i)=>place(at(x,i===1?132:108,choiceOrigin))):null;
  const harvest=card.mechanic==='harvest'?[-82,0,82].map(x=>({...place(at(x,108)),claimed:false})):null;
  const steps=[];
+ const bananas=card.id===KITCHEN_MONKEY_CARD?kitchenBananaSpots(g):[];
  for(const [i,label] of card.steps.entries()){
   let target;
   if(card.offsets?.[i])target=at(...card.offsets[i]);
@@ -91,13 +102,17 @@ function objectiveLayout(g,s,card,origin){
   else if(card.prop==='rope')target=at(i?140:-100,80);
   else if(card.prop==='ward')target=at(i%2?65:-65,-85-i*64);
   else target=at((i-(card.steps.length-1)/2)*112,i%2?-158:-90);
-  const point=choices&&(i===0||card.mechanic==='melody')?choices[card.pattern?.[i]??1]
-   :harvest?harvest[1]:card.prop==='crate'&&i>1&&i%2?steps[1]:place(target);
+  const point=bananas[i]|| (choices&&(i===0||card.mechanic==='melody')?choices[card.pattern?.[i]??1]
+   :harvest?harvest[1]:card.prop==='crate'&&i>1&&i%2?steps[1]:place(target));
   steps.push({x:point.x,y:point.y,label});
  }
  return {steps,choices,harvest};
 }
 export function beginBoardEncounter(g,s,card,origin,playerId,home){
+ if(isRetiredLanternCard(card))return null;
+ if(card.id===FERN_GLADE_HUNT){const existing=s.quests?.find(isFernGladeHunt);if(existing){if(!existing.travelers.includes(playerId))existing.travelers.push(playerId);return existing;}}
+ if(card.id==='wild-4'&&!card.siege){const existing=s.quests?.find(q=>q.card.id==='wild-4'&&!q.done&&!q.horde);if(existing)return existing;}
+ if(card.id==='wild-8'){const existing=s.quests?.find(q=>isLightningRodQuest(q)&&!q.done);if(existing)return existing;}
  if(card.site==='home'&&card.hazard==='stampede'){
   const t=g.trainTest;
   if(!canStampede(t))return null;
@@ -110,14 +125,16 @@ export function beginBoardEncounter(g,s,card,origin,playerId,home){
   });
   return null;
  }
- const group=g.nextId++,{steps,choices,harvest}=objectiveLayout(g,s,card,origin);
+ const group=g.nextId++,{steps,choices,harvest}=card.id==='wild-6'?{steps:[{...origin,label:card.steps[0]}],choices:null,harvest:null}:objectiveLayout(g,s,card,origin);
  const quest={room:g.trainTest.design.activeRoom||null,group,card,steps,index:0,...origin,home,travelers:[playerId],time:0,done:false};
  if(choices){
   quest.choices=choices;
   quest.answer=Math.floor(g.random()*3);
  }
  if(harvest)quest.harvest=harvest;
+ if(isDrySupplyQuest(quest))initializeDrySupplies(g,s,quest,boardLanding);
  (s.quests??=[]).push(quest);
+ if(isLightningRodQuest(quest))ensureLightningRod(g,quest);
  if(card.mode!=='challenge')summon(g,quest);
  return quest;
 }
@@ -125,14 +142,17 @@ export function beginBoardEncounter(g,s,card,origin,playerId,home){
 function independentCount(q){
  if(q.done)return 0;
  if(q.card.mechanic==='mirrors')return q.index<2?2:0;
- return q.card.mechanic==='carriers'||['wild-7','wild-24'].includes(q.card.id)?q.steps.length:0;
+ if(q.card.id===KITCHEN_MONKEY_CARD)return q.steps.length;
+ return q.card.mechanic==='carriers'||q.card.id==='wild-24'?q.steps.length:0;
 }
 export function availablePieces(q){
+ if(isDrySupplyQuest(q))return q.done?[]:drySupplyPieces(q);
  const n=independentCount(q);
  if(!n)return null;
  return q.steps.slice(0,n).filter((pt,i)=>q.claimedPieces?!q.claimedPieces.includes(i):i>=q.index);
 }
 export function boardQuestPoint(q){
+ if(isLightningRodQuest(q)&&!q.done)return lightningRodPoint(q);
  const pieces=availablePieces(q);
  if(pieces?.length)return pieces[0];
  if(q.done)return q;
@@ -144,7 +164,7 @@ export function boardQuestPoint(q){
  return goal;
 }
 export function boardHazard(q){
- if(!q.card.hazard||q.done)return null;
+ if(!q.card.hazard||q.done||isLightningRodQuest(q))return null;
  const cycle=Math.floor(q.time/3),phase=q.time/3-cycle;
  const base=q.steps[cycle%q.steps.length],spread=q.card.hazard==='lightning'?0:18;
  return {x:base.x+Math.sin(cycle*2.4)*spread,y:base.y+Math.cos(cycle*2.4)*spread,phase,cycle};
@@ -152,6 +172,7 @@ export function boardHazard(q){
 function complete(g,q){
  if(q.done)return;
  q.done=true;
+ if(q.card.id===KITCHEN_MONKEY_CARD)finishKitchenMonkeys(g,q);
  const board=g.trainTest?.homesteadBoard;
  if(board&&(board.treasureMarks||0)<5){
   board.treasureMarks=(board.treasureMarks||0)+1;
@@ -160,6 +181,7 @@ function complete(g,q){
  g.message?.(q.card.id==='final-first-hunt'?'The pack falls silent. Find your own way home.':q.card.name+(q.card.site==='home'?' · Event complete.':' · Jump into the return ring.'));
  g.onSound?.('magic',q);g.persist?.();
 }
+export function interactBoardLightningRod(g,p){return interactLightningRod(g,p,complete);}
 function objectiveAction(g,q,p){
  const c=q.card;
  if(q.dropped){delete q.dropped;q.carrier=p.id;return false;}
@@ -189,6 +211,7 @@ export function moveBoardTraveler(g,p,spot){
  spellTransition(g,[p.id],{effect:'portkey'});
 }
 export function tickBoardEncounters(g,s,dt,inputs){
+ if(retireLanternBoardState(s))g.persist?.();
  if(!s.quests)return;
  // Retire saved gate objectives without launching a surprise herd on load.
  if(!g.trainTest.design.activeRoom&&s.quests.some(q=>q.card.id==='wild-14'&&q.card.mode==='trail')){
@@ -213,13 +236,15 @@ export function tickBoardEncounters(g,s,dt,inputs){
    continue;
   }
   q.time+=dt;
+  if(isLightningRodQuest(q)){tickLightningRod(g,q);continue;}
+  if(q.card.id===KITCHEN_MONKEY_CARD)tickKitchenMonkeys(g,q);
+  if(q.card.id===PLANT_INVASION_CARD){if(tickPlantInvasion(g,q))complete(g,q);continue;}
+  if(isDrySupplyQuest(q)){if(tickDrySupplies(g,s,q,boardLanding))complete(g,q);continue;}
   const hazard=boardHazard(q);
   if(hazard&&hazard.phase>.78&&q.lastStrike!==hazard.cycle){
    q.lastStrike=hazard.cycle;
    for(const p of g.players)if(p.hp>0&&near(p,hazard,26))g.hurt?.(p,3,hazard);
-   if(q.card.hazard==='lightning'&&near(hazard,boardQuestPoint(q),24)&&g.players.some(p=>near(p,hazard,45))){
-    q.index++;g.onSound?.('magic',hazard);if(q.index>=q.steps.length)complete(g,q);
-   }
+
   }
   if(q.done)continue;
   const carrier=g.players.find(p=>p.id===q.carrier);
@@ -227,7 +252,9 @@ export function tickBoardEncounters(g,s,dt,inputs){
    if(!carrier||carrier.hp<=0||inputs[carrier.device]?.dodge){q.dropped=carrier?{x:carrier.x,y:carrier.y}:{x:q.x,y:q.y};delete q.carrier;}
    else q.heldAt={x:carrier.x,y:carrier.y};
   }
-  const actors=g.enemies.filter(e=>e.group===q.group&&e.hp>0),enemies=actors.length>0;
+  if(q.homeRaid){if(tickHouseRaid(g,q))complete(g,q);continue;}
+  if(isFernGladeHunt(q)&&summonFernGladePack(g,q,boardLanding))g.persist?.();
+  const actors=isFernGladeHunt(q)?fernGladeActors(g,q):g.enemies.filter(e=>e.group===q.group&&e.hp>0),enemies=actors.length>0;
   if(q.horde){
    const h=q.horde;
    if(h.sent<h.total&&(q.time>=h.next||!h.retry&&!enemies&&h.sent===h.size*h.wave)){
@@ -253,7 +280,7 @@ export function tickBoardEncounters(g,s,dt,inputs){
    g.onSound?.('hit',point);
   }
   if(mech==='offering'&&!enemies){complete(g,q);continue;}
-  if(mech==='toss'&&q.card.site==='home'){
+  if(mech==='toss'&&q.card.site==='home'&&q.card.id!==KITCHEN_MONKEY_CARD){
    const trader=active.find(p=>count(p,'fruit')>0&&actors.some(e=>near(e,p,32))&&inputs[p.device]?.interact);
    if(trader&&take(trader.inventory,'fruit',1)){complete(g,q);continue;}
   }
@@ -273,6 +300,7 @@ export function tickBoardEncounters(g,s,dt,inputs){
    q.index++;g.onSound?.('magic',q.home);g.message?.('The winch turns from the Homestead.');g.persist?.();
   }
   if(mode==='defeat'||mode==='survive'||mode==='challenge'&&q.index){
+   if(isFernGladeHunt(q)&&!fernGladePackReady(q))continue;
    if(!enemies||mode==='survive'&&q.time>=(q.card.limit||120)){
     if(mode==='survive')for(const actor of actors)actor.hp=0;
     complete(g,q);
@@ -280,7 +308,7 @@ export function tickBoardEncounters(g,s,dt,inputs){
    continue;
   }
   if(mode==='mireheart'){if(g.trainTest.wildSlimeHollow?.cleared)complete(g,q);continue;}
-  if(q.card.hazard==='lightning')continue;
+
   const pieces=availablePieces(q);
   if(pieces){
    for(const p of active){

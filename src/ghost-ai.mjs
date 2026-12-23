@@ -1,3 +1,4 @@
+import {damageDebug,traceCone} from './damage-range-debug.mjs';
 import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
 import {clearShot,navigateEnemy} from './navigation.mjs';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -23,6 +24,7 @@ export function tickGhost(g,e,targets,dt,stats={},behaviors={}){
   e.moving=false;e.ghostWindup=Math.max(0,e.ghostWindup-dt);
   if(e.ghostWindup>0)return;
   const aim=e.ghostAim;interruptGhost(e);e.attack=.4;e.cooldown=stats.recovery||1.2;
+  if(damageDebug.enemy&&behaviors.melee!==false)traceCone(g,'enemy',e.x,e.y,(stats.attackRange||56)+5,aim.x,aim.y,.5,'Ghost melee',e);
   for(const q of targets){const d=distance(e,q)||1;if(q.hp>0&&!q.room&&behaviors.melee!==false&&d<=(stats.attackRange||56)+5&&((q.x-e.x)*aim.x+(q.y-e.y)*aim.y)/d>.5&&(q.jumpHeight||0)<22&&clearShot(g,e,q))g.hurt(q,e.damage,e);}
   g.onSound?.('swing',e);return;
  }

@@ -1,3 +1,4 @@
+import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 import {dropTempleLoot} from './temple-loot-data.mjs';
 import {rainwheelSite,inTempleTier,rainwheelOpen,templeFoot} from './rainwheel-site.mjs';
 
@@ -150,6 +151,7 @@ export function tickRainwright(g,b,dt){
   b.windup=Math.max(0,b.windup-dt);
   if(!b.windup){
    b.rainwrightRelease=.4;
+   if(damageDebug.enemy)traceCircle(g,'enemy',b.markX,b.markY,b.radius,'Rainwright blast',b);
    for(const p of players)if(Math.hypot(x(p)-b.markX,y(p)-b.markY)<b.radius&&!(p.invuln>0)){
     if(room){p.hp=Math.max(0,p.hp-b.damage);p.invuln=.65;g.onSound?.('hurt',p);}
     else g.hurt(p,b.damage,b);

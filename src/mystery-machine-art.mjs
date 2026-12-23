@@ -31,12 +31,21 @@ const faceClip=(c,points)=>{
 };
 
 export function mysteryMachineScoobyPassenger(v,g,seat){
-  if(seat!=='front'||v.seats?.front!=null)return null;
-  const driverId=v.seats?.driver??v.occupiedBy;
-  const driver=(g.players||[]).find(p=>p.id===driverId&&p.hp>0);
-  const pet=driver?.scoobyPet;
-  return driver?.npcQuests?.scoobyPet?.active===true&&pet?.kind==='scooby_doo'&&
-    pet.owner===driver.id&&pet.ownerProfileId===driver.profileId?pet:null;
+  // Humans keep their chosen seats. Each boarded dog can appear in at most
+  // one remaining seat, preferring the front passenger window.
+  const passengerSeats=['front','rear-left','rear-right'];
+  const index=passengerSeats.filter(id=>v.seats?.[id]==null).indexOf(seat);
+  if(index<0)return null;
+  const occupied=[v.seats?.driver??v.occupiedBy,...passengerSeats.map(id=>v.seats?.[id])];
+  const pets=[];
+  for(const id of new Set(occupied)){
+    if(id==null)continue;
+    const rider=(g.players||[]).find(p=>p.id===id&&p.hp>0&&p.vehicleId===v.id);
+    const pet=rider?.scoobyPet;
+    if(rider?.npcQuests?.scoobyPet?.active===true&&pet?.mysteryMachineAboard&&pet.kind==='scooby_doo'&&
+       pet.owner===rider.id&&pet.ownerProfileId===rider.profileId)pets.push(pet);
+  }
+  return pets[index]||null;
 }
 
 const petals=[[-7,-1],[-9,1],[-9,4],[-6,5],[-3,4],[-2,7],[0,9],[3,8],[4,5],
@@ -212,7 +221,19 @@ function paintVanEnd(c,g,v,at,raised,front,w,preferredSide){
   }
 }
 
+// Match the ordinary car waterline: submerge the shell, then leave only
+// the existing water FX and the released riders above water.
 export function drawMysteryMachine(c,g,v){
+ const sink=v.sink||0;if(sink>=1)return;
+ if(sink<=0)return paintMysteryMachine(c,g,v);
+ const a=v.heading||0,extent=(Math.abs(Math.sin(a))*v.w+Math.abs(Math.cos(a))*v.h)*.36;
+ const fall=Math.min(1,sink/.18),depth=8*fall*fall+12*sink*sink;
+ const waterline=v.y+extent-(extent*2+65)*Math.max(0,(sink-.08)/.92);
+ c.save();c.beginPath();c.rect(v.x-220,v.y-240,440,Math.max(0,waterline-v.y+240));c.clip();
+ c.translate(v.x,v.y+depth);c.scale(1-.04*fall,1-.12*fall);c.translate(-v.x,-v.y);
+ paintMysteryMachine(c,g,v);c.restore();
+}
+function paintMysteryMachine(c,g,v){
   const a=v.heading||0,w=v.w,h=v.h;
   const at=(x,y,z=0)=>carProject(v,x,y,z);
   // Both ends and the roof use the same cross-sections so the raked glass

@@ -1,3 +1,4 @@
+import {observeBabblefishCritter} from './babblefish-emotes.mjs';
 import {give,take} from './items.mjs';
 import {trainCars,trainWorld} from './train-track.mjs';
 import {trainInterior} from './train-design.mjs';
@@ -30,5 +31,5 @@ export function catchChocolateFrog(g,p){
  if(!give(copy,'caught_chocolate_frog',1,32,{captureContainer:'empty_jar'})){g.message?.('Make space for the bottled Chocolate Frog.');return true;}
  p.inventory=copy;g.chocolateFrogs=g.chocolateFrogs.filter(f=>f!==a);if(g.trainTest){const r=((g.trainTest.studentFrogs??={})[p.id]??={deltas:{},healed:0});r.deltas.caught_chocolate_frog=(r.deltas.caught_chocolate_frog||0)+1;r.deltas.empty_jar=(r.deltas.empty_jar||0)-1;}p.attack=p.attackDuration=.34;p.attackClip='punch';g.message?.('Caught the Chocolate Frog! Use the bottle to try again.');g.onSound?.('pickup',p);g.persist?.();return true;
 }
-export function drawChocolateFrog(c,a,time=0){c.save();if(!a.room){c.globalAlpha=.2;c.fillStyle='#30271f';c.fillRect(Math.round(a.x)-5,Math.round(a.y)+2,10,2);c.globalAlpha=1;}drawNativeFrog(c,a,time);c.restore();}
+export function drawChocolateFrog(c,a,time=0){observeBabblefishCritter(c,a,{kind:"chocolate_frog",offset:12+(a.hopHeight||0)});c.save();if(!a.room){c.globalAlpha=.2;c.fillStyle='#30271f';c.fillRect(Math.round(a.x)-5,Math.round(a.y)+2,10,2);c.globalAlpha=1;}drawNativeFrog(c,a,time);c.restore();}
 export function drawRoomChocolateFrogs(c,g,room){for(const a of g.chocolateFrogs||[])if(a.room===room)drawChocolateFrog(c,a,g.time);}

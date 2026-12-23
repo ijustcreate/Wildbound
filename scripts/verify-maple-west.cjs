@@ -116,7 +116,7 @@ async function survey(movie) {
  const focus={x:X(68),y:Y(41),zoom:.7};
  if(!movie){shot('before',focus);place(X(94),Y(73));shot('normal');}
  if(movie)t.time=15;
- Object.assign(car,{x:X(88),y:Y(61),heading:-Math.PI/2});
+ Object.assign(car,{x:X(movie?115:88),y:Y(61),heading:-Math.PI/2});
  const q=vehicleDoorPoint(car,VEHICLE_SEATS[0]);
  place(q.x,q.y);
  check(interactHouseVehicle(g,p)&&p.vehicleId===car.id,'driver entry');
@@ -139,9 +139,9 @@ async function survey(movie) {
     images['frame'+String(frame++).padStart(4,'0')]=canvas.toDataURL();
    }
   };
-  record(10,0);record(105,-1);
+  record(10,0);record(146,-1);
   check(p.mapleWest&&!other.mapleWest&&renderer.splitViews?.length===2,'western and present');
-  record(8,1);record(22,-1);
+  record(1,1);record(18,-1);
   check(!p.mapleWest&&!other.mapleWest,'present');
   record(18,1);
   g.players.splice(g.players.indexOf(other),1);
@@ -164,13 +164,13 @@ async function survey(movie) {
  const move=g.moveActor;
  try{
   g.moveActor=()=>{};
-  car.speed=219;tick({y:-1});
+  car.speed=219.99;tick({y:-1});
   check(!p.mapleWest&&car.speed===0,'blocked car cannot jump');
  }finally{g.moveActor=move;}
  let steps=0;
- while(steps<110&&!t.finalGame.western){tick({y:-1});steps++;}
+ while(steps<190&&!t.finalGame.western){tick({y:-1});steps++;}
  const distance=Math.round(startX-car.x);
- check(steps>=96&&steps<=99&&Math.abs(distance-581)<=12,'run to 88: '+steps+' ticks of 50 ms, '+distance+' world units');
+ check(steps>=144&&steps<=149&&Math.abs(distance-1089)<=15,'run to 88: '+steps+' ticks of 50 ms, '+distance+' world units');
  check(t.finalGame.western&&carMph(car)>=88,'accelerate to 88 on Maple Lane');
  shot('flash');
  for(let i=0;i<11;i++)tick({y:-1});
@@ -182,9 +182,12 @@ async function survey(movie) {
  shot('wagon',{x:X(189),y:Y(168),zoom:.85});
  shot('street',{x:X(57),y:Y(49),zoom:.48});
  for(let cycle=0;cycle<3;cycle++){
+  // Independent brake/re-engagement fixtures use the same lane; the new
+  // longer runway must not run beyond the town edge during repeated audits.
+  Object.assign(car,{x:X(88),y:Y(61),speed:220.3});place(car.x,car.y);
   for(let i=0;i<20&&carMph(car)>=88;i++)tick({y:1});
   check(carMph(car)<88,'brake '+cycle);
-  for(let i=0;i<10&&carMph(car)<88;i++)tick({y:-1});
+  for(let i=0;i<50&&carMph(car)<88;i++)tick({y:-1});
   check(!!t.finalGame.western===Boolean(cycle%2),'repeat '+cycle);
  }
  shot('return');
@@ -210,7 +213,7 @@ async function survey(movie) {
  const start=vehicleDoorPoint(car,VEHICLE_SEATS[0]);place(start.x,start.y);
  Object.assign(other,{x:X(59),y:Y(55),hp:100,invuln:999});
  check(interactHouseVehicle(g,p)&&p.vehicleId===car.id,'driver alone');
- for(let i=0;i<106;i++)tick({y:-1});
+ for(let i=0;i<146;i++)tick({y:-1});
  check(p.mapleWest&&!other.mapleWest,'witness stays in present');
  for(let j=0;j<11;j++)renderer.draw(g,.05);
  shot('split');
@@ -218,15 +221,15 @@ async function survey(movie) {
  const {houseVehicleEntry}=await import('./src/house-vehicles.mjs');
  Object.assign(other,vehicleDoorPoint(car,VEHICLE_SEATS[1]));
  check(!houseVehicleEntry(g,other),'no cross-era entry');
- car.speed=219;vehicleMotion(g,p,{y:-1},.05);
+ car.speed=219.99;vehicleMotion(g,p,{y:-1},.05);
  check(!p.mapleWest,'return to witness');
  car.speed=0;
  check(interactHouseVehicle(g,other)&&other.vehicleId===car.id,'passenger enters');
- car.speed=219;vehicleMotion(g,p,{y:-1},.05);
+ car.speed=219.99;vehicleMotion(g,p,{y:-1},.05);
  check(p.mapleWest&&other.mapleWest,'passenger travels');
  for(let j=0;j<24;j++)renderer.draw(g,.05);
  shot('passenger');
- car.speed=219;vehicleMotion(g,p,{y:-1},.05);
+ car.speed=219.99;vehicleMotion(g,p,{y:-1},.05);
  check(!p.mapleWest&&!other.mapleWest,'both return');
  car.speed=0;
  interactHouseVehicle(g,other);interactHouseVehicle(g,p);
@@ -239,7 +242,7 @@ async function survey(movie) {
  check(g.house.vehicles.includes(car),'retained Wilds car');
  g.time+=1;shot('wildsBefore');
  const x=car.x,y=car.y;
- car.speed=219;vehicleMotion(g,p,{y:-1},.05);
+ car.speed=219.99;vehicleMotion(g,p,{y:-1},.05);
  check(!t.finalGame.western&&car.x===x&&car.y===y,'no Wilds jump');
  shot('wilds');
  g.time+=.55;shot('wheels');

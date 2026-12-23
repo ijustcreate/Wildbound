@@ -1,3 +1,4 @@
+import {observeBabblefishCritter} from './babblefish-emotes.mjs';
 import {perchReleasedCritter} from './broom-pets.mjs';
 import {drawFireflyRig} from './firefly-motion.mjs';
 // Small nocturnal wildlife, not another world-light/shadow system.
@@ -44,7 +45,7 @@ export function tickMarshFirefly(g,a,dt){
   const x=a.x+dx/len*step,y=a.y+dy/len*step;
   if(marshFireflyHabitat(g,x,y)){a.x=x;a.y=y;a.faceX=dx/len;a.faceY=dy/len;a.moving=step>.01;}
 }
-export function drawMarshFirefly(c,a,time=0){if(a.broomPerched)return;c.save();c.translate(Math.round(a.x),Math.round(a.y));drawFireflyRig(c,a,time);c.restore();}
+export function drawMarshFirefly(c,a,time=0){if(a.broomPerched)return;observeBabblefishCritter(c,a,{offset:12});c.save();c.translate(Math.round(a.x),Math.round(a.y));drawFireflyRig(c,a,time);c.restore();}
 // Small emissive pixels survive the night tint without punching holes in fog.
 // This pass is camera/visibility culled and adds ZERO world-light sources.
 export function drawMarshFireflyGlows(c,g,camera,w,h){

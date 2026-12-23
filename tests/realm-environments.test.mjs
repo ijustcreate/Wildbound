@@ -18,7 +18,7 @@ test('older shadow expeditions gain candle dressing once without moving their sc
 test('fixed authored shadow scenery opts out of the automatic dressing upgrade',()=>{
  const g=game('shadow'),prop=realmProp('wither_tree',420,480,'authored',{size:173}),world=realmWorld(42,'shadow',{layout:{scenery:[prop],tiles:{0:'shadow_soil'}}});Object.assign(g,world);const before=structuredClone(g.scenery);tickRealmLife(g,.02);assert.deepEqual(g.scenery,before);assert.equal(g.terrain[0],'shadow_soil');
 });
-test('native realm catalogs and articulated fauna are valid editable indexed sprites',()=>{for(const [k,s]of Object.entries({...REALM_SPRITES,...FAUNA_SPRITES})){assert.ok(validateSprite(s),k);assert.ok(s.pixels.some(Boolean),k);}for(const env of REALMS)assert.equal(Object.keys(REALM_ASSETS[env]).length,env==='swamp'?12:env==='shadow'?24:8);});
+test('native realm catalogs and articulated fauna are valid editable indexed sprites',()=>{for(const [k,s]of Object.entries({...REALM_SPRITES,...FAUNA_SPRITES})){assert.ok(validateSprite(s),k);assert.ok(s.pixels.some(Boolean),k);}for(const env of REALMS)assert.equal(Object.keys(REALM_ASSETS[env]).length,env==='swamp'?12:env==='shadow'?24:19);});
 test('nutria uses eight readable native views and separate animated paws instead of the boxy placeholder',()=>{
  const views=Array.from({length:8},(_,view)=>FAUNA_SPRITES['nutria_body_'+view]);
  assert.ok(views.every(validateSprite));assert.ok(views.every(sprite=>sprite.palette.includes('#d4b88c')));

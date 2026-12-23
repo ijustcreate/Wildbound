@@ -1,3 +1,4 @@
+import {damageDebug,traceCircle,traceRect} from './damage-range-debug.mjs';
 import {tickSnow,drawBlizzard} from './ice-world.mjs';
 import {tickWetWeather,clearWetWeather,weatherIntensity} from './wet-weather.mjs';
 import {spawnMerchant,tickMerchant} from './traveling-merchant.mjs';
@@ -172,12 +173,14 @@ export function tickElementalFireballs(g,dt,duelOnly=false) {
       else g.fireParticles.push({ x: b.x, y: b.y, life: 0.5, smoke: false });
     }
     if(b.friendly){
+      if(damageDebug.player&&b.life>0)traceCircle(g,'player',b.x,b.y,20,'Friendly elemental bolt',b,'sample');
       const target=(g.enemies||[]).filter(e=>e.hp>0&&!e.defeated&&e.faction!=='ally'&&e.faction!=='neutral'&&
         Math.hypot(e.x-b.x,e.y-b.y)<20&&clearShot(g,b,e)).sort((a,c)=>Math.hypot(a.x-b.x,a.y-b.y)-Math.hypot(c.x-b.x,c.y-b.y))[0];
       if(target){const ice=!!(b.ice||b.water);damageEnemy(target,b.damage,ice?'ice':'fire',{g,p:g.players.find(p=>p.id===b.controllerOwner)});target.killedBy=b.controllerOwner;target.aggro=true;if(!ice)ignite(target,2,b.burnDamage||4);g.effects.push({x:b.x,y:b.y,life:.3,radius:14,color:ice?'#a7edff':'#ff8c36'});b.life=0;}
       if(b.life>0&&g.projectileBlocked(b.x,b.y,5,true))b.life=0;
       continue;
     }
+    if(damageDebug.enemy&&b.life>0)traceCircle(g,'enemy',b.x,b.y,18,'Hostile elemental bolt',b,'sample');
     for (const p of g.players)
       if (
         b.life > 0 &&
@@ -229,6 +232,8 @@ export function tickHazards(g, dt) {
     f.tick -= dt;
     if (f.life <= 0 || f.tick > 0) continue;
     f.tick = 0.5;
+    if(damageDebug.enemy)traceRect(g,'enemy',f.x,f.y,32,32,'Fire patch • player center',f);
+    if(f.playerLit&&damageDebug.player)traceRect(g,'player',f.x,f.y,32,32,'Fire patch • enemy center',f);
     for (const p of g.players)
       if (
         !p.room &&
@@ -310,12 +315,13 @@ export function tickHazards(g, dt) {
           p.y >= c.y &&
           p.y < c.y + 32
         )
-          g.hurt(p, c.damage);
+          {if(damageDebug.enemy)traceRect(g,'enemy',c.x,c.y,32,32,'Lava • player center',c);g.hurt(p,c.damage);}
   }
   g.lava = g.lava.filter((c) => c.life > -30);
   for (const b of g.poisonShots || []) {
     if(!advanceShot(g,b,dt,3))continue;
     b.life -= dt;
+    if(damageDebug.enemy&&b.life>0)traceCircle(g,'enemy',b.x,b.y,18,'Poison projectile',b,'sample');
     for (const p of g.players)
       if (
         b.life > 0 &&
@@ -341,6 +347,7 @@ export function tickHazards(g, dt) {
     b.z += b.vz * dt;
     b.vz -= 180 * dt;
     b.life -= dt;
+    if(damageDebug.enemy&&b.z<30)traceCircle(g,'enemy',b.x,b.y,18,'Banana • z < 30',b,'sample');
     for (const p of g.players)
       if (
         !isCharmed(p) &&
@@ -375,6 +382,7 @@ export function tickStampede(g,dt) {
       e.step += crossingSpeed * dt * 0.13;
       e.moving = true;
       stampedeDestruction(g,e,from);
+      if(damageDebug.enemy)traceCircle(g,'enemy',e.x,e.y,28,'Stampede contact',e,'sample');
       for (const p of g.players)
         if (!p.room && Math.hypot(e.x - p.x, e.y - p.y) < 28)
           g.hurt(p, e.damage, e);

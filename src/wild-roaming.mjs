@@ -8,7 +8,7 @@ export const wildRoutines={
  pack:['wolf',85,.49,2.3],
  stalk:['tiger white_lion',67,.31,3.6],
  forage:['boar monkey cave_monster',49,.43,2],
- scuttle:['beetle spider baby_spider tarantula crab imp',35,.65,2.4],
+ scuttle:['beetle spider baby_spider tarantula crab imp scorpion',35,.65,2.4],
  glide:['ghost water_elemental arcane_eye bat enchanted_book watcher evil_hand',56,.38,.85],
  slither:['snake anaconda crocodile',54,.32,3.1],
  ooze:['slime spore',25,.35,2],

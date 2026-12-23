@@ -305,18 +305,22 @@ export function ranchTrim(c,f){
  }
  star(c,0,-131);c.restore();
 }
-export function harvestRows(c,x,y,w,h,time){
- const sway=Math.round(Math.sin(time*2+y)*2);
- for(let i=0;i<w;i+=4){
-  const hash=Math.imul((i+x)*1531+y*37,0x45d9f3b);const seed=(hash^(hash>>>13))&255;
-  const u=x+i+(seed%3),v=y+(seed%6),rise=h-(seed%12);
-  r(c,'#8f5422',u,v-rise,3,rise);r(c,'#deb042',u,v-rise,1,rise);
-  for(let j=0;j<6;j++){
-   const bend=Math.round((sway+seed%5-2)*j/5);
-   r(c,j>3?(seed&8?'#ffe78b':'#f7ca58'):(seed&8?'#e9b53d':'#c77e28'),u+bend+(j%2?1:-1),v-rise+8-j*2,3,3);
-   r(c,'#fff5b2',u+bend,v-rise-3,1,4);
+// Use the existing cached Wilds wheat silhouette and wind, not a second crop renderer.
+import {drawGrassProp} from './tall-grass.mjs';
+import {forestHash} from './forest-landscape.mjs';
+const westernWheatRows=new Map();
+export function harvestRows(c,x,y,w,h,time,g){
+ const key=[x,y,w,h].join(',');let tufts=westernWheatRows.get(key);
+ if(!tufts){
+  tufts=[];const count=Math.max(1,Math.round(w/38));
+  for(let j=0;j<count;j++){
+   const seed=Math.round(forestHash(x+j,y)*1e8),size=43+Math.round(forestHash(y,j)*7);
+   const px=x+w*(j+.5)/count,rootY=y+Math.round((forestHash(seed,2)-.5)*7);
+   tufts.push({kind:'tall_grass',grassVariant:'wheat',x:px,y:rootY-size*.4,rootY,size,tuftSeed:seed,grassShade:.92+forestHash(seed,3)*.13});
   }
+  westernWheatRows.set(key,tufts);
  }
+ for(const p of tufts)drawGrassProp(c,p,time,'forest',g);
 }
 export function drawFarm(c,g,objects,bounds){
  const queue=(x,y,painter)=>{if(x>bounds.left-380&&x<bounds.right+380&&y>bounds.top-160&&y<bounds.bottom+270)objects.push({depth:y,courtPaint:painter});};
@@ -333,7 +337,7 @@ export function drawFarm(c,g,objects,bounds){
    if(j===3||j===4||j===7||j===8)continue;
    const v=y+j*16+11;
    r(c,'#6a3c20',left+4,v,186,6);
-   queue(left+96,v,pen=>harvestRows(pen,left+6,v,182,26,g.time));
+   queue(left+96,v,pen=>harvestRows(pen,left+6,v,182,26,g.time,g));
   }
  }
  queue(x-26,y+26,pen=>{pen.save();pen.translate(x-26,y+26);windmill(pen,g.time);pen.restore();});

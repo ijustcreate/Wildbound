@@ -1,4 +1,5 @@
 import {carProject,carForeshortening} from './car-projection.mjs';
+import {sameCarEra} from './car-time.mjs';
 import {wagonSupport} from './maple-wagon.mjs';
 // Inverse of carProject, measured on the ground below the hood.
 const hood=24;
@@ -43,7 +44,7 @@ export function tickRvClimb(g,p,dt){
  const climb=p.rvClimb;
  if(!climb)return false;
  const v=g.house?.vehicles?.find(v=>v.id===climb.id&&v.kind==='rv');
- if(!v||v.sink||v.submerging||p.hp<=0||p.room||p.vehicleId||p.trainRide){
+ if(!v||!sameCarEra(g,p,v)||v.sink||v.submerging||p.hp<=0||p.room||p.vehicleId||p.trainRide){
   delete p.rvClimb;p.groundHeight=0;p.walking=p.moving=false;return false;
  }
  climb.progress=Math.min(1,climb.progress+dt/1.25);
@@ -69,7 +70,7 @@ export function rearEntry(v,p){
 }
 export function carryDeck(g,v,old){
  if(!hasDeck(v))return;
- for(const p of g.players||[])if(ridingDeck(old,p)||onRvRoof(old,p)){
+ for(const p of g.players||[])if(sameCarEra(g,p,v)&&(ridingDeck(old,p)||onRvRoof(old,p))){
   const q=local(old,p.x,p.y);
   Object.assign(p,carProject(v,q.side,q.along));
  }
@@ -80,7 +81,7 @@ export function carSupport(g,p){
  if(p.vehicleId||p.trainRide||p.room)return 0;
  const wagon=wagonSupport(g,p);if(wagon)return wagon;
  for(const v of g?.house?.vehicles||[]){
-  if(Math.abs(p.x-v.x)>v.h||Math.abs(p.y-v.y)>v.h)continue;
+  if(!sameCarEra(g,p,v)||Math.abs(p.x-v.x)>v.h||Math.abs(p.y-v.y)>v.h)continue;
   const q=local(v,p.x,p.y);
   if(overRoof(v,q)&&(p.groundHeight===RV_ROOF||p.jumpHeight>=RV_ROOF))return RV_ROOF;
   if(onDeck(v,q)&&(pickup(v)||p.rvCabin===v.id))return deckHeight(v);
@@ -105,9 +106,9 @@ export function carBlocks(v,x,y,r,height,from){
  }
  return true;
 }
-export function carActorDepth(vehicles,p,depth){
+export function carActorDepth(vehicles,p,depth,g){
  for(const v of vehicles||[]){
-  if(v.sink>=1||p.vehicleId||Math.abs(p.x-v.x)>v.h||Math.abs(p.y-v.y)>v.h)continue;
+  if(g&&!sameCarEra(g,p,v)||v.sink>=1||p.vehicleId||Math.abs(p.x-v.x)>v.h||Math.abs(p.y-v.y)>v.h)continue;
   const q=local(v,p.x,p.y);
   if(v.kind==='rv'&&(p.rvClimb?.id===v.id||((p.jumpHeight||p.groundHeight||0)>=RV_ROOF&&gap(q)<45)))return Math.max(depth,v.y+.2);
   if(v.iceCream&&p.scoopShop)return v.y+.2;

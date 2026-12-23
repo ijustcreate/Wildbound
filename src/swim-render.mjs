@@ -1,12 +1,13 @@
 import {BREATH_SECONDS} from './swimming.mjs';
+import {submergedEquipment} from './swim-equipment.mjs';
 export function drawSwimmer(c,a,time,draw){
- const depth=a.diveDepth||0;
+ const depth=a.underWildIce?Math.max(.65,a.diveDepth||0):a.diveDepth||0;
  if(a.kind==='scooby_doo'&&depth<=.12){draw(a);return;}
  c.save();
- if(depth>.12){c.fillStyle=`rgba(4,29,38,${.56-depth*.2})`;c.beginPath();c.ellipse(a.x,a.y,13-depth*7,6-depth*3,0,0,Math.PI*2);c.fill();}
+ if(depth>.12||submergedEquipment(a)){c.fillStyle=`rgba(4,29,38,${.56-depth*.2})`;c.beginPath();c.ellipse(a.x,a.y,13-depth*7,6-depth*3,0,0,Math.PI*2);c.fill();}
  else{c.beginPath();c.rect(a.x-70,a.y-90,140,91);c.clip();const striking=a.attack>0;
   draw({...a,swimming:!striking,y:a.y+(striking?16:20)+Math.sin(time*3)*.6,
-   equipment:{...a.equipment,...(striking?{}:{hand1:null,hand2:null}),cape:null},groundHeight:0});}
+   equipment:{...a.equipment,cape:null},groundHeight:0});}
  c.restore();
 }
 export function drawBreath(c,a){

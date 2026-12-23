@@ -1,4 +1,5 @@
 import {pickup} from './car-surface.mjs';
+import {CAR_SPEED_PER_MPH,timeBarrierForce} from './car-time-speed.mjs';
 import {MYSTERY_MACHINE_KEY} from './mystery-machine-items.mjs';
 
 // World units per second squared. Grip limits lateral acceleration, while
@@ -30,12 +31,19 @@ export function driveSpeed(v,profile,direction,pedal,brake,dt,wheelBase){
   return Math.sign(v.speed)*Math.max(0,speed-deceleration*dt);
  }
  const reverse=direction<0;
- const limit=reverse?Math.min(v.reverseSpeed||105,65):v.maxSpeed||280;
+ const limit=reverse?Math.min(v.reverseSpeed||105,65)*1.30:v.maxSpeed||280;
  const drive=reverse?Math.min(23,profile.drive*.7)*(v.reverseAcceleration||95)/95:profile.drive*(v.acceleration||150)/150;
  // Less tractive force at high speed. Feathering the throttle can hold
  // a cruising speed instead of accelerating indefinitely.
  const launch=v.kind==='time-machine'?1:1+.45*Math.max(0,1-speed/150)**2;
- const force=drive*(1-.68*(speed/limit)**2)*launch;
+ // The previous full 0-60 sprint is now approximately the 0-30 sprint.
+ // Blend smoothly back to the original power by 60 mph, leaving the
+ // time barrier, high-speed handling and braking exactly as before.
+ const mph=speed/CAR_SPEED_PER_MPH;
+ const low=v.kind==='time-machine'?.475:.425;
+ const u=Math.max(0,Math.min(1,(mph-30)/30));
+ const lowSpeedDrive=reverse?1:low+(1-low)*u*u*(3-2*u);
+ const force=drive*(1-.68*(speed/limit)**2)*launch*lowSpeedDrive*(v.kind==='time-machine'&&!reverse?timeBarrierForce(speed):1);
  const acceleration=pedal*force-(1-pedal)*Math.min(resistance,speed*2)-scrub;
  return direction*Math.min(limit,Math.max(0,speed+acceleration*dt));
 }

@@ -1,3 +1,4 @@
+import {beholderPetFlies} from './beholder-pet-flight.mjs';
 import {growthScale} from './strange-mushroom.mjs';
 import {drawWaterline} from './swim-render.mjs';
 import {beachVisualWaterDepth} from './beach-art.mjs';
@@ -7,6 +8,7 @@ import {shrinkingScale} from './shrinking-candy.mjs';
 import {waterBelowBridge} from './swimming.mjs';
 import {bridgeAt} from './terrain-support.mjs';
 import {wildLandsSurfaceAt} from './wild-lands-world.mjs';
+import {wildIceMeltDepthAt} from './wild-ice-heat.mjs';
 import {reindeerFrostAt} from './reindeer-frost.mjs';
 
 const flyingKinds=new Set(['bat','cave_bat','wasp','bee','tsetse','pelican','sparrow','raven','crow','snowy_owl']);
@@ -26,7 +28,7 @@ function forestBankSurface(g,x,y,kind){
 export function actorWaterDepth(g,actor,{footOffset=0,supported=false}={}){
   if(actor.room||actor.carriedBy||actor.vehicleId||actor.trainRide||actor.trainDeck||actor.pirateRide||
     actor.bedRest||actor.wingHover||actor.jumpHeight>0||actor.groundHeight>0||actor.roostHeight>0||
-    actor.flightHeight>0||actor.succubusFlightHeight>0||flyingKinds.has(actor.kind)||
+    actor.flightHeight>0||actor.succubusFlightHeight>0||beholderPetFlies(actor)||flyingKinds.has(actor.kind)||
     (actor.kind==='imp'&&(actor.impFlightHeight??20)>0))return 0;
   const design=g.trainTest?.design;
   const {x}=actor,y=actor.y+footOffset;
@@ -40,7 +42,7 @@ export function actorWaterDepth(g,actor,{footOffset=0,supported=false}={}){
     if(depth!==null)return depth&&!supportedHere()?depth:0;
   }
   const surface=(px,py)=>{
-    if(design?.wildLands)return wildLandsSurfaceAt(design,px,py);
+    if(design?.wildLands)return wildIceMeltDepthAt(g.trainTest,px,py)||wildLandsSurfaceAt(design,px,py);
     if(!design&&actor.underBridge&&bridgeAt(g,px,py))return waterBelowBridge(g,px,py);
     const kind=waterAt(g,px,py);
     return !design&&g.generatedEnvironment==='forest'&&!g.house?forestBankSurface(g,px,py,kind):kind;
@@ -55,6 +57,15 @@ export function actorWaterDepth(g,actor,{footOffset=0,supported=false}={}){
 
 export function drawWaterActor(c,g,actor,size,draw,options){
   const depth=actorWaterDepth(g,actor,options);
+  const iceState=actor.iceEnemyWater;
+  if(iceState?.mode==='drowned'||iceState?.mode==='swim'&&actor.underBridge)return true;
+  if(iceState?.mode==='sink'||iceState?.mode==='swim'){
+    const scale=Math.max(24,Math.min(128,size||48))*shrinkingScale(actor)*growthScale(actor);
+    const sink=iceState.mode==='sink'?Math.min(1,actor.diveDepth||0):0;
+    const shift=scale*(iceState.mode==='sink'?.28+sink*.9:.42);
+    drawWaterline(c,actor,g.time,draw,{shift,radius:Math.max(8,scale*.28),bob:iceState.mode==='swim'?1.5:.5});
+    return true;
+  }
   if(!depth){draw(actor);return false;}
   const footY=actor.y+(options?.footOffset??0);
   const scale=Math.max(24,Math.min(128,size||48))*shrinkingScale(actor)*growthScale(actor);

@@ -1,7 +1,8 @@
+import {paintWildEye} from './night-wildlife.mjs';
 import {projectPoint} from './player-motion.mjs';
 import {pixelLine,pixelPolygon,pixelVolume} from './pixel-shapes.mjs';
 import {paintLayers} from './render-order.mjs';
-export function drawFoxPixels(c,model,pose,d){
+export function drawFoxPixels(c,model,pose,d,actor={}){
  const p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)])),q=[],pal=model.palette;
  const fur={body:pal.body,shade:pal.shade,light:pal.light,outline:pal.outline},cream={...fur,body:'#eee0bd',light:'#fff0cf',shade:'#bea77e'};
  const add=(id,bone,fn,depth=p[bone].depth)=>{if(model.visibility[bone]?.[d]!==false)q.push({id,bone,bones:[bone],depth,fn});};
@@ -25,6 +26,6 @@ export function drawFoxPixels(c,model,pose,d){
  add('Fox head','head',()=>pixelVolume(c,pose.head,7,6,7,d,fur));
  for(const side of['L','R'])add('Fox tall ear '+side,'ear'+side,()=>{const e=pose['ear'+side];shape([[e[0]-3,e[1],e[2]-8],[e[0],e[1]-1,e[2]+3],[e[0]+3,e[1],e[2]-8]],pal.outline);shape([[e[0]-2,e[1]+.3,e[2]-7],[e[0],e[1],e[2]+1],[e[0]+2,e[1]+.3,e[2]-7]],pal.light);shape([[e[0]-1,e[1]+.6,e[2]-6],[e[0],e[1]+.5,e[2]-1],[e[0]+1,e[1]+.6,e[2]-6]],'#aa6655');});
  add('Fox cream muzzle','jaw',()=>{pixelVolume(c,pose.jaw,4,4,2.4,d,cream);const n=projectPoint([pose.jaw[0],pose.jaw[1]+3,pose.jaw[2]+1],d);c.fillStyle=pal.outline;c.fillRect(Math.round(n.x)-1,Math.round(n.y)-1,3,2);});
- for(const side of['L','R'])add('Fox eye '+side,'eye'+side,()=>{const e=p['eye'+side];c.fillStyle='#25392d';c.fillRect(Math.round(e.x)-2,Math.round(e.y)-1,4,3);c.fillStyle='#86ba58';c.fillRect(Math.round(e.x)-1,Math.round(e.y),2,2);c.fillStyle='#fff0ce';c.fillRect(Math.round(e.x),Math.round(e.y)-1,1,1);},p.head.depth+.7);
+ for(const side of['L','R'])add('Fox eye '+side,'eye'+side,()=>{const e=p['eye'+side];c.fillStyle='#25392d';c.fillRect(Math.round(e.x)-2,Math.round(e.y)-1,4,3);c.fillStyle='#86ba58';c.fillRect(Math.round(e.x)-1,Math.round(e.y),2,2);c.fillStyle='#fff0ce';c.fillRect(Math.round(e.x),Math.round(e.y)-1,1,1);if(actor.nightWildEyes)paintWildEye(c,actor,e.x,e.y);},p.head.depth+.7);
  paintLayers(q,model,d,c,p);return p;
 }

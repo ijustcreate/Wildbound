@@ -1,3 +1,4 @@
+import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 import {spawnProtected} from './combat-fairness.mjs';
 import {encounterRole} from './expedition-trials.mjs';
 import {emitGameplayFx} from './gameplay-fx.mjs';
@@ -104,6 +105,7 @@ function burstFrostShatter(game, source, target, bonus, damageEnemy) {
   emitGameplayFx(game, 'ice-break', {x, y, id: target.id}, {room, life: 0.5, duration: 0.65, scale: 0.9});
   game.onSound?.('glassBreak', target);
   const range = combatTuning.shatterRange;
+  if(damageDebug.player)traceCircle(game,'player',target.x,target.y,range,'Frost shatter • secondary blast',target);
 
   // Stay in the current room and at the struck actor's elevation. Geometry
   // checks are limited to nearby candidates, closest first.

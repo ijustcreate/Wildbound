@@ -1,3 +1,4 @@
+import {damageDebug,traceCircle,traceCone} from './damage-range-debug.mjs';
 import {enemyPursuitGoal} from './enemy-systems.mjs';
 import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
 import {defeatTrialMember} from './expedition-trials.mjs';
@@ -8,6 +9,8 @@ import * as items from './items.mjs';
 import { rules, creatures } from './definitions.mjs';
 import { lightAt, emitNoise, loudestNoise } from './night-cycle.mjs';
 import { creatureCue } from './sound-bank.mjs';
+import {FOX_BITE_COOLDOWN,FOX_ATTACKS} from './fox-attack-motion.mjs';
+import {isHouseTendrilPlant,tickHousePlantTendrils} from './house-plant-tendrils.mjs';
 const {stat}=items;
 
 /** Integration: dispatch before generic AI; tick hazards once per simulation frame.
@@ -112,7 +115,7 @@ function melee(g,e,p,dt,{range=42,warning=.6,recovery=1,speed=e.speed||60}={}) {
   const n=brain(e);
   if(!enabled(e,'melee')){n.phase='idle';if(valid(e,p)&&distance(e,p)>range)move(g,e,p,dt,speed);return;}
   if(n.phase==='windup') {
-    if(n.timer<=0){if(valid(e,p)&&p.id===n.targetId&&distance(e,p)<=range&&visible(g,e,p))damage(g,p,e,e.damage||10);n.phase='recover';n.timer=recovery;}
+    if(n.timer<=0){if(damageDebug.enemy)traceCircle(g,'enemy',e.x,e.y,range,'Night creature melee',e);if(valid(e,p)&&p.id===n.targetId&&distance(e,p)<=range&&visible(g,e,p))damage(g,p,e,e.damage||10);n.phase='recover';n.timer=recovery;}
     return;
   }
   if(n.phase==='recover'){if(n.timer<=0)n.phase='idle';return;}
@@ -219,7 +222,7 @@ function stepNightEnemy(g,e,target,dt,werewolfStrike) {
   n.timer-=dt;n.cooldown=Math.max(0,n.cooldown-dt);
   n.fire=Math.max(0,(n.fire||0)-dt);
     if(e.hp>0&&(e.frozen>0||e.stun>0)){
-      if(e.kind==='forest_fox'){n.phase='recover';n.timer=n.duration=1.05;n.struck=true;}
+      if(e.kind==='forest_fox'||e.kind==='fox'){n.phase='recover';n.timer=n.duration=1.05;n.struck=true;}
       return true;
     }
   if(n.interrupted>0){n.interrupted=Math.max(0,n.interrupted-dt);if(n.interrupted===0)n.phase='idle';return true;}
@@ -236,6 +239,7 @@ function stepNightEnemy(g,e,target,dt,werewolfStrike) {
     }
     if(n.phase==='pounce'){
       if(n.aim)move(g,e,n.aim,dt,225);e.jumpHeight=Math.max(0,Math.sin((1-n.timer/.42)*Math.PI)*12);
+      if(damageDebug.enemy)traceCircle(g,'enemy',e.x,e.y,38,'Werewolf pounce',e,'sample');
       if(p&&distance(e,p)<38&&(werewolfStrike?visible(g,e,p)&&werewolfStrike(p,e,e.damage||17):damage(g,p,e,e.damage||17))){
         n.phase='recover';n.timer=n.duration=1.2;e.jumpHeight=0;
       }
@@ -275,6 +279,7 @@ function stepNightEnemy(g,e,target,dt,werewolfStrike) {
     melee(g,e,p,dt);return true;
   }
   if(e.kind==='carnivorous_flower'||e.kind==='mimic_vine') {
+    if(isHouseTendrilPlant(e)){tickHousePlantTendrils(g,e,dt);n.phase=e.houseVines?.some(v=>v.phase==='holding')?'holding':'idle';n.lastHp=e.hp;return true;}
     if(!enabled(e,'melee')){if(n.captiveId!=null||n.phase==='grab')release(e);n.lastHp=e.hp;return true;}
     if(n.phase==='recover'&&n.cooldown<=0)n.phase='idle';
     if(n.captiveId!=null){
@@ -308,6 +313,7 @@ function stepNightEnemy(g,e,target,dt,werewolfStrike) {
       if(p)move(g,e,p,dt);
       if(enabled(e,'melee')&&n.timer<=0&&p&&distance(e,p)<80&&visible(g,e,p))windup(g,e,p,.85,'emerge');
     }else if(n.phase==='emerge'&&n.timer<=0){
+      if(enabled(e,'melee')&&damageDebug.enemy)traceCircle(g,'enemy',e.x,e.y,48,'Burrow emerge',e);
       if(enabled(e,'melee')&&p&&distance(e,p)<48)damage(g,p,e,e.damage||18);
       n.phase='exposed';n.timer=1;
     }else if(n.phase==='exposed'&&n.timer<=0){n.phase='burrow';n.timer=1.5;}
@@ -326,6 +332,7 @@ function stepNightEnemy(g,e,target,dt,werewolfStrike) {
     n.memory=Math.max(0,(n.memory||0)-dt);
     if(n.phase==='pounce'){
       move(g,e,n.aim,dt,260);
+      if(damageDebug.enemy)traceCircle(g,'enemy',e.x,e.y,34,'Night pounce',e,'sample');
       if(p&&distance(e,p)<34&&damage(g,p,e,e.damage||16)){n.phase='recover';n.timer=1.5;}
       else if(n.timer<=0){n.phase='recover';n.timer=1.5;}
     }else if(n.phase==='windup'){
@@ -342,29 +349,38 @@ function stepNightEnemy(g,e,target,dt,werewolfStrike) {
     if(n.wanderAge<=0){const angle=(g.time||0)*.37+e.id*2.4;n.wander={x:e.homeX+Math.cos(angle)*65,y:e.homeY+Math.sin(angle)*50};n.wanderAge=5;}
     if(n.wanderAge>2&&n.wander)move(g,e,n.wander,dt,26);n.lastHp=e.hp;return true;
   }
-  if(e.kind==='fox'&&(!e.wildlife||e.aggro||e.hp<n.lastHp)){e.aggro=true;n.lastHp=e.hp;melee(g,e,p,dt,{range:32,warning:.6,recovery:1.1,speed:92});return true;}
-  if(e.kind==='forest_fox'){
-    const cfg=creatures.forest_fox,range=e.vixenPresto?56:cfg.edited?cfg.stats.attackRange:35;
+  if(e.kind==='fox'||e.kind==='forest_fox'){
+    const forest=e.kind==='forest_fox',cfg=creatures[e.kind],range=e.vixenPresto?56:forest&&cfg.edited?cfg.stats.attackRange:forest?35:32;
+    if(!forest){e.aggro=true;n.lastHp=e.hp;}
+    n.biteCooldown=Math.max(0,(n.biteCooldown||0)-dt);
     if(!enabled(e,'melee')){n.phase='idle';if(p&&distance(e,p)>range)move(g,e,p,dt,e.speed||88);return true;}
     if(n.phase==='windup'){
       if(!p||p.id!==n.targetId){n.phase='recover';n.timer=n.duration=1.05;return true;}
-      if(n.timer<=0){n.phase='bite';n.timer=n.duration=1.5;n.struck=false;}
+      if(n.timer<=0){n.phase=n.strike==='swipe'?'swipe':'bite';n.timer=n.duration=FOX_ATTACKS[n.phase].duration;n.struck=false;if(n.phase==='bite')n.biteCooldown=FOX_BITE_COOLDOWN;}
       return true;
     }
-    if(n.phase==='bite'){
+    if(n.phase==='bite'||n.phase==='swipe'){
+      const bite=n.phase==='bite';
       // Presto commits to the warned facing. Collision still gates the lunge.
-      if(e.vixenPresto&&n.timer>n.duration-.32&&n.aim){const ahead=(n.aim.x-e.x)*e.faceX+(n.aim.y-e.y)*e.faceY;const step=Math.min(190*dt,Math.max(0,ahead-24));g.moveActor(e,e.faceX*step,e.faceY*step);}
-      // The donor's jaw snap occurs at 40% of its 1.5-second attack.
-      if(!n.struck&&n.timer<=n.duration*.6){n.struck=true;
+      if(e.vixenPresto&&bite&&n.timer>n.duration-.32&&n.aim){const ahead=(n.aim.x-e.x)*e.faceX+(n.aim.y-e.y)*e.faceY;const step=Math.min(190*dt,Math.max(0,ahead-24));g.moveActor(e,e.faceX*step,e.faceY*step);}
+      const contact=FOX_ATTACKS[n.phase].contact,cosine=bite?.45:.15;
+      if(!n.struck&&n.timer<=n.duration*(1-contact)){n.struck=true;
+        if(damageDebug.enemy)traceCone(g,'enemy',e.x,e.y,range,e.faceX,e.faceY,cosine,bite?'Fox bite':'Fox paw swipe',e);
         if(p&&p.id===n.targetId&&distance(e,p)<=range){const dx=p.x-e.x,dy=p.y-e.y,len=Math.hypot(dx,dy)||1;
-          if((dx*e.faceX+dy*e.faceY)/len>.45)damage(g,p,e,e.damage||10);
+          if((dx*e.faceX+dy*e.faceY)/len>cosine)damage(g,p,e,bite?(e.damage||10):Math.max(1,Math.round((e.damage||10)*.78)));
         }
       }
-      if(n.timer<=0){n.phase='recover';n.timer=n.duration=e.vixenPresto?(e.hp<e.maxHp*.5?.85:1.4):cfg.edited?cfg.stats.recovery:1.05;}
+      if(n.timer<=0){n.phase='recover';n.timer=n.duration=e.vixenPresto?(e.hp<e.maxHp*.5?.85:1.4):bite?(forest&&cfg.edited?cfg.stats.recovery:1.05):.48;}
       return true;
     }
     if(n.phase==='recover'){if(n.timer<=0)n.phase='idle';return true;}
-    if(p){if(distance(e,p)<=(e.vixenPresto?100:range)&&visible(g,e,p))windup(g,e,p,e.vixenPresto?.85:cfg.edited?cfg.stats.windup:.5);else move(g,e,p,dt,e.speed||88);}
+    if(p){
+      const strike=(n.biteCooldown<=0)?'bite':'swipe';
+      if(distance(e,p)<=(e.vixenPresto&&strike==='bite'?100:range)&&visible(g,e,p)){
+        windup(g,e,p,e.vixenPresto?.85:forest&&cfg.edited?cfg.stats.windup:strike==='bite'?.5:.27);
+        if(n.phase==='windup')n.strike=strike;
+      }else move(g,e,p,dt,e.speed||88);
+    }
     return true;
   }
   if(e.kind==='squashling'){melee(g,e,p,dt,{range:58,warning:.7,recovery:1.1,speed:48});return true;}
@@ -387,7 +403,7 @@ export function tickNightEnemy(g,e,target,dt,werewolfStrike) {
   e.underground=e.kind==='burrower'&&n.phase==='burrow';
   e.state=n.fire>0?'fire':({aim:'windup',grab:'windup',barbs:'windup',emerge:'windup',
     holding:'swallow',pounce:'charge',burrow:'underground',exposed:'bite',
-      windup:'windup',bite:'attack',recover:'recover'})[n.phase]||(e.moving?'hunt':'idle');
+      windup:'windup',bite:'attack',swipe:'attack',recover:'recover'})[n.phase]||(e.moving?'hunt':'idle');
   e.motionDuration=n.phase==='aim'?1.15:n.phase==='emerge'?.85:n.phase==='grab'?.8:.7;
   // Core decrements attack/flash/cooldown before dispatch; the AI owns only night timers.
   e.timer=n.timer;
@@ -417,6 +433,7 @@ export function tickNightEnemyHazards(g,dt) {
       const x=b.x+b.vx/(speed||1)*travel/steps,y=b.y+b.vy/(speed||1)*travel/steps;
       if(g.projectileBlocked(x,y,3)){b.life=0;break;}
       b.x=x;b.y=y;b.remaining-=travel/steps;
+      if(damageDebug.enemy)traceCircle(g,'enemy',b.x,b.y,14,'Night projectile',b,'sample');
       for(const p of g.players||[])if(valid(b,p)&&distance(b,p)<14&&visible(g,b,p)){
         if(damage(g,p,b,b.damage)&&b.kind==='barb'){
           const resist=Math.max(0,1-stat(p,'poisonResist'));
@@ -430,6 +447,7 @@ export function tickNightEnemyHazards(g,dt) {
   s.shots=s.shots.filter(b=>b.life>0&&b.remaining>1e-8);
   for(const t of s.traps){
     t.life-=dt;t.arm-=dt;if(t.life<=0||t.arm>0)continue;
+    if(damageDebug.enemy)traceCircle(g,'enemy',t.x,t.y,20,'Night trap',t,'sample');
     for(const p of g.players||[])if(valid(t,p)&&distance(t,p)<20&&visible(g,t,p)){
       if(damage(g,p,t,t.damage)){p.stun=Math.max(p.stun||0,.8);t.life=0;break;}
     }

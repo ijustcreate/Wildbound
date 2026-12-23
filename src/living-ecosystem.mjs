@@ -1,3 +1,4 @@
+import {observeBabblefishCritter} from './babblefish-emotes.mjs';
 import {perchReleasedCritter} from './broom-pets.mjs';
 import {drawNativeFrog} from './frog-art.mjs';
 import {catchStationOwl,releaseStationOwl} from './station-owls.mjs';
@@ -319,7 +320,7 @@ export function releaseCritter(g,p,index){
 
 
 
-export function drawLivingAnimal(c,a,time=0){const pixel=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);};
+export function drawLivingAnimal(c,a,time=0){observeBabblefishCritter(c,a,{offset:12+(a.hopHeight||0)});const pixel=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);};
     if(['crab','fish'].includes(a.kind)){drawCoastalCritter(c,a,time);return;}
     const x=Math.round(a.x),y=Math.round(a.y-(a.hopHeight||0)),flap=Math.sin(time*16+a.phase)>0?2:-1;
     if(!a.broomPerched)pixel(x-3,y+2,7,2,'#20352b55');

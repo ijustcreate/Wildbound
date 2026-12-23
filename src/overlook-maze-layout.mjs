@@ -172,8 +172,16 @@ export function inOverlookGround(maze, x, y, pad = 0) {
     y >= maze.y - 73 - pad && y < maze.gate.y + 8 + pad;
 }
 
+// The north frontage is shared with the Frostmere station's snowy ground.
+// One extra terrain-cell overlap hides the underlying house reservation at
+// the hedge face without changing the authored path or hedge collision.
+export function inOverlookNorthApron(maze,x,y){
+ return x>=maze.x-76&&x<maze.x+maze.w+54&&y>=maze.y-73&&y<maze.y+32;
+}
+
 export function overlookSnowCoverage(maze, x, y) {
   if(!maze)return 0;
+  if(maze.gate?.x===WILD_HOMESTEAD.x&&inOverlookNorthApron(maze,x,y))return 1;
   const px=x-maze.x,py=y-maze.y;
   const front=maze.h*.5+Math.sin(px*.009)*46+Math.cos(px*.024+1)*18+Math.sin(px*.052)*7;
   const lip=Math.max(0,-px,px-maze.w,-py);

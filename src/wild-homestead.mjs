@@ -1,3 +1,6 @@
+import {lightningRodPrompt} from './homestead-lightning-rod.mjs';
+import {interactBoardLightningRod} from './wild-board-encounters.mjs';
+import {mapleWestActive} from './car-time.mjs';
 import {nearBench,openWorkshop} from './treasure-workshop.mjs';
 import {homeChestAt} from './victory-chest.mjs';
 import {tickBathroom} from './maple-court-bathroom.mjs';
@@ -16,6 +19,7 @@ import {
 } from './house-vehicles.mjs';
 import {wildHomesteadAt,wildHomesteadBackyardAt} from './wild-homestead-layout.mjs';
 import {homesteadBoardPrompt,interactHomesteadBoard,tickHomesteadBoard} from './homestead-board.mjs';
+import {interactDrySupplies,drySupplyPrompt,reconcileDrySupplyCarry} from './dry-supply-event.mjs';
 
 const available=g=>g.trainTest?.design.wildLands&&!g.trainTest.design.activeRoom;
 const nearby=(p,b,radius=60)=>Math.hypot(p.x-b.x-b.w/2,p.y-b.y-b.h/2)<radius;
@@ -34,8 +38,10 @@ export function interactWildHomestead(g,p){
  if(!available(g))return false;
  if(p.vehicleId)return interactHouseVehicle(g,p);
  if(!onFoot(p))return false;
+ if(interactDrySupplies(g,p))return true;
+ if(interactBoardLightningRod(g,p))return true;
  const nearHome=canUseHome(g,p);
- if(nearHome&&nearBench(g,p)){openWorkshop(g,p);return true;}
+ if(nearHome&&!mapleWestActive(g,p)&&nearBench(g,p)){openWorkshop(g,p);return true;}
  if(nearHome&&houseLivingTarget(g,p)?.kind==='shovel_mount')return interactHouseLiving(g,p);
  if(nearHome&&toggleGarageDoor(g,p))return true;
  if(houseVehicleEntry(g,p))return interactHouseVehicle(g,p);
@@ -50,11 +56,13 @@ export function wildHomesteadPrompt(g,p){
  if(p.vehicleId||p.bedRest)return '';
  if(activeHouseSeat(g,p))return 'STAND UP';
  if(!onFoot(p))return '';
+ const crate=drySupplyPrompt(g,p);if(crate)return crate;
+ const rod=lightningRodPrompt(g,p);if(rod)return rod;
  const nearHome=canUseHome(g,p);
  const furniture=g.house?.furniture||[],doors=g.house?.doors||[];
- if(nearHome&&nearBench(g,p))return 'GARAGE WORKBENCH';
+ if(nearHome&&!mapleWestActive(g,p)&&nearBench(g,p))return 'GARAGE WORKBENCH';
  if(nearHome&&houseLivingTarget(g,p)?.kind==='shovel_mount')return 'TAKE SHOVEL';
- if(nearHome&&furniture.some(f=>f.kind==='garage_button'&&nearby(p,f,58)))return 'GARAGE DOOR';
+ if(nearHome&&!mapleWestActive(g,p)&&furniture.some(f=>f.kind==='garage_button'&&nearby(p,f,58)))return 'GARAGE DOOR';
  const entry=houseVehicleEntry(g,p);if(entry)return entry.ladder||entry.rv||entry.cab?entry.seat.label.toUpperCase():entry.rear?(entry.riding&&Math.abs(entry.vehicle.speed)>18?'STOP TO EXIT':entry.seat.label.toUpperCase()):'ENTER CAR';
  if(!nearHome)return '';
  if(nearPrize(g,p))return 'OPEN VICTORY CHEST';
@@ -77,6 +85,7 @@ export function wildHomesteadPrompt(g,p){
 }
 
 export function tickWildHomestead(g,dt,inputs){
+ reconcileDrySupplyCarry(g);
  tickBathroom(g,dt);
  if(!available(g)){if(g.trainTest?.design.wildLands)tickHomesteadBoard(g,dt,inputs);return;}
  const dismissedPlayerId=tickHomesteadBoard(g,dt,inputs);
@@ -88,6 +97,7 @@ export function tickWildHomestead(g,dt,inputs){
 }
 
 import {crossTimeSpeed,sampleTires} from './car-time.mjs';
+import {TIME_CROSSING_SPEED} from './car-time-speed.mjs';
 export function tickWildHomesteadVehicle(g,p,input,old,dt,use){
  if(!p.vehicleId||!available(g))return false;
  const vehicle=houseVehicleForPlayer(g,p);
@@ -99,9 +109,15 @@ export function tickWildHomesteadVehicle(g,p,input,old,dt,use){
  }
  const previous=vehicle.speed||0;
  const x=p.x,y=p.y,{dx,dy}=vehicleMotion(g,p,input,dt,true);
- g.moveActor(p,dx,dy);syncHouseVehicle(g,p);hitVehicleTree(g,p,x,y);resolveVehicleImpact(g,p,x,y);
- if(Math.hypot(p.x-x,p.y-y)<Math.hypot(dx,dy)*.5)vehicle.speed=0;
+ g.moveActor(p,dx,dy);syncHouseVehicle(g,p);const requested=Math.hypot(dx,dy);
+ hitVehicleTree(g,p,x,y,dt,requested);resolveVehicleImpact(g,p,x,y,dt,requested);
  if(vehicle.kind==='time-machine'){
+  // The barrier requires actual forward travel, not a spinning drivetrain
+  // pressed into a solid map edge or obstacle. Only the crossing frame needs this guard.
+  if(previous<TIME_CROSSING_SPEED&&vehicle.speed>=TIME_CROSSING_SPEED&&requested>0){
+   const traveled=Math.hypot(p.x-x,p.y-y);
+   if(traveled<requested*.8)vehicle.speed=Math.min(vehicle.speed,traveled/dt);
+  }
   sampleTires(g,vehicle);
   crossTimeSpeed(g,p,vehicle,previous);
  }

@@ -1,4 +1,5 @@
 export function drawMinimapPlayer(ctx, x, y, player, scale = 1) {
+  if(ctx.radarCapture)return;
   const {faceX = 0, faceY = 0} = player;
   const angle = faceX || faceY ? Math.atan2(faceY, faceX) : Math.PI / 2;
 
@@ -30,6 +31,7 @@ export function drawMinimapPlayer(ctx, x, y, player, scale = 1) {
 }
 
 export function drawMinimapTurnPulse(ctx,x,y,player,time){
+  if(ctx.radarCapture)return;
   const phase=(time%1.15)/1.15;
   ctx.save();
   ctx.globalAlpha=1-phase*.8;

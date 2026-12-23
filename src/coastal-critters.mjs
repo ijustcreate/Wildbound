@@ -1,3 +1,4 @@
+import {observeBabblefishCritter} from './babblefish-emotes.mjs';
 import {waterAt} from './environment.mjs';
 import {footprintHit,terrainHash} from './world.mjs';
 import {nearbyScenery} from './performance.mjs';
@@ -50,6 +51,7 @@ export function nearbyFishWater(g,p){
   return spots.sort((a,b)=>a.d-b.d)[0];
 }
 export function drawCoastalCritter(c,a,time){
+ observeBabblefishCritter(c,a,{offset:9});
   c.save();c.translate(Math.round(a.x),Math.round(a.y));
   const r=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
   const phase=time*(a.moving?15:3)+(a.phase||0),stride=Math.sin(phase)>0?1:-1;

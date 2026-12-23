@@ -1,3 +1,4 @@
+import {damageDebug,traceCone,traceCapsule} from './damage-range-debug.mjs';
 import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
 import { rules } from "./definitions.mjs";
 import { clearShot, navigateEnemy } from "./navigation.mjs";
@@ -53,6 +54,7 @@ function damage(g, e, p, mult = 1) {
 }
 function swing(g, e, targets, stats) {
   const reach = stats.attackRange || 72;
+  if(damageDebug.enemy)traceCone(g,'enemy',e.x,e.y,reach,e.faceX,e.faceY,.4,'Dreadmane claw',e);
   for (const p of targets) {
     const d = distance(e, p) || 1;
     if (d <= reach && ((p.x - e.x) * e.faceX + (p.y - e.y) * e.faceY) / d > 0.4)
@@ -74,6 +76,7 @@ function pounceStep(g, e, targets, from, to, stats) {
     const moved = g.moveActor(e, e.faceX * step, e.faceY * step);
     remaining -= step;
     e.moving = moved > 0;
+    if(damageDebug.enemy)traceCapsule(g,'enemy',x,y,e.x,e.y,34,'Dreadmane pounce • swept contact',e);
     for (const p of targets) {
       const dx = e.x - x,
         dy = e.y - y,
