@@ -1,0 +1,166 @@
+{
+  "subject": "Lucy-inspired original NPC artwork",
+  "status": "standalone draft atlas; not wired to Wildbound rig",
+  "cell": [
+    48,
+    60
+  ],
+  "direction_order": [
+    "S",
+    "SW",
+    "W",
+    "NW",
+    "N",
+    "NE",
+    "E",
+    "SE"
+  ],
+  "anchor": [
+    24,
+    55
+  ],
+  "scaleSuggestion": "48x60 source pixels; visible height about 49\u201351 source pixels; render at target visible height 30\u201332 logical world pixels (scale about 0.61); map native rig pivots to artwork before attaching",
+  "assembled": {
+    "file": "lucy-idle-walk.png",
+    "rows": [
+      "idle",
+      "walk0",
+      "walk1",
+      "walk2",
+      "walk3",
+      "walk4",
+      "walk5",
+      "walk6",
+      "walk7"
+    ],
+    "fps_walk": 7,
+    "rect_convention": "[direction*48, row*60, 48, 60]"
+  },
+  "parts": {
+    "file": "lucy-rig-parts.png",
+    "rows": [
+      "hair_back",
+      "head",
+      "hair_front",
+      "torso",
+      "arm_L",
+      "arm_R",
+      "leg_L",
+      "leg_R"
+    ],
+    "rect_convention": "[direction*48, row*60, 48, 60]",
+    "shared_anchor": [
+      24,
+      55
+    ],
+    "joint_positions_cell": {
+      "head": [
+        24,
+        24
+      ],
+      "chest": [
+        24,
+        34
+      ],
+      "shoulderL": [
+        16,
+        32
+      ],
+      "shoulderR": [
+        32,
+        32
+      ],
+      "hipL": [
+        20,
+        44
+      ],
+      "hipR": [
+        28,
+        44
+      ]
+    },
+    "layer_order": {
+      "S": [
+        "leg_R",
+        "leg_L",
+        "arm_R",
+        "hair_back",
+        "torso",
+        "head",
+        "hair_front",
+        "arm_L"
+      ],
+      "SW": [
+        "leg_R",
+        "leg_L",
+        "arm_R",
+        "hair_back",
+        "torso",
+        "head",
+        "hair_front",
+        "arm_L"
+      ],
+      "W": [
+        "leg_R",
+        "leg_L",
+        "arm_R",
+        "hair_back",
+        "torso",
+        "head",
+        "hair_front",
+        "arm_L"
+      ],
+      "NW": [
+        "leg_L",
+        "leg_R",
+        "arm_L",
+        "torso",
+        "arm_R",
+        "head",
+        "hair_back",
+        "hair_front"
+      ],
+      "N": [
+        "leg_L",
+        "leg_R",
+        "arm_L",
+        "torso",
+        "arm_R",
+        "head",
+        "hair_back",
+        "hair_front"
+      ],
+      "NE": [
+        "leg_R",
+        "leg_L",
+        "arm_R",
+        "torso",
+        "arm_L",
+        "head",
+        "hair_back",
+        "hair_front"
+      ],
+      "E": [
+        "leg_L",
+        "leg_R",
+        "arm_L",
+        "hair_back",
+        "torso",
+        "head",
+        "hair_front",
+        "arm_R"
+      ],
+      "SE": [
+        "leg_L",
+        "leg_R",
+        "arm_L",
+        "hair_back",
+        "torso",
+        "head",
+        "hair_front",
+        "arm_R"
+      ]
+    },
+    "note": "Full-cell registered parts for 2D pivot rigging; side views need native joint adapters. Left/right are reassigned in mirrored directions."
+  }
+}

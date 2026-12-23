@@ -1,18 +1,20 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <base href="../releases/alphav0.174/">
+    <base href="../releases/alphav0.230/">
     <script src="src/web-storage.js"></script>
-    <meta name="wildbound-playtest-feedback" content="https://wildbound-playtest-feedback.felix13.chatgpt.site/api/feedback" data-version="alphav0.174">
-    <meta name="wildbound-web-build" content="alphav0.174" data-alpha-url="./">
+    <meta name="wildbound-playtest-feedback" content="https://wildbound-playtest-feedback.felix13.chatgpt.site/api/feedback" data-version="alphav0.230">
+    <meta name="wildbound-web-build" content="alphav0.230" data-alpha-url="./">
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://wildbound-playtest-feedback.felix13.chatgpt.site; object-src 'none'; base-uri 'self'"
     />
-    <title>Wildbound — The Living Board · alphav0.174</title>
+    <title>Wildbound — The Living Board · alphav0.230</title>
     <link rel="stylesheet" href="src/wildbound.css">
+    
+    
     
     
     
@@ -525,6 +527,9 @@
           <label class="field-label" for="event-duration">EVENT MESSAGES</label>
           <select id="event-duration"><option value="1">Instant · 1 second</option><option value="3">Quick · 3 seconds</option><option value="5" selected>Short · 5 seconds</option><option value="7">Brief · 7 seconds</option><option value="12">Comfortable · 12 seconds</option><option value="20">Extended · 20 seconds</option></select>
           <label class="check-row"><input id="board-marker-toggle" type="checkbox" checked /> Show direction to board</label>
+          <label class="field-label" for="radar-minimap-character">RADAR CHARACTER</label>
+          <select id="radar-minimap-character" aria-label="Character whose radar setting is changed"></select>
+          <label class="check-row"><input id="radar-minimap-toggle" type="checkbox" checked disabled /> Circular radar when map is minimized</label>
           <label class="field-label" for="controller-prompts">BUTTON PROMPTS</label>
           <select id="controller-prompts"><option value="auto">Automatic detection</option><option value="xbox">Xbox (A B X Y)</option><option value="switch">Nintendo (B A Y X)</option><option value="playstation">PlayStation</option></select>
             <details class="camp-world-grid" id="camp-world-grid">
