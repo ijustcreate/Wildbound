@@ -2,7 +2,7 @@
 
 A pixel adventure for one to four local players. Gather your party, roll the living board, explore connected worlds and create your own characters, creatures and places.
 
-**[Play Wildbound Alpha](https://ijustcreate.github.io/Wildbound/alpha/)** · [Numbered Alpha alphav0.2](https://ijustcreate.github.io/Wildbound/releases/alphav0.2/) · [Project presentation](https://wildbound-worlds-pitch.felix13.chatgpt.site/) · [Browse web editions](https://ijustcreate.github.io/Wildbound/) · [Play the preserved original](https://ijustcreate.github.io/Wildbound/original/) · [Share a bug or idea](https://ijustcreate.github.io/Wildbound/feedback/)
+**[Play Wildbound Alpha](https://ijustcreate.github.io/Wildbound/alpha/)** · [Historical build archive (GitHub)](https://github.com/ijustcreate/Wildbound/tree/gh-pages/releases) · [Project presentation](https://wildbound-worlds-pitch.felix13.chatgpt.site/) · [Browse web editions](https://ijustcreate.github.io/Wildbound/) · [Play the preserved original](https://ijustcreate.github.io/Wildbound/original/) · [Share a bug or idea](https://ijustcreate.github.io/Wildbound/feedback/)
 
 ## Getting started and local co-op
 
@@ -84,7 +84,7 @@ node scripts/check-syntax.cjs
 node scripts/build-web.cjs --versioned
 ```
 
-The game source lives on [`Wildbound_worlds`](https://github.com/ijustcreate/Wildbound/tree/Wildbound_worlds). GitHub Pages publishes from `gh-pages`, and the version chooser links to `latest/`, the original and permanent snapshots. Keep the original and previous releases intact when publishing. Generated packages, dependencies and personal profiles stay out of source control. [Publishing workflow](https://github.com/ijustcreate/Wildbound/blob/Wildbound_worlds/BROWSER-PLAY.md)
+The game source lives on [`Wildbound_worlds`](https://github.com/ijustcreate/Wildbound/tree/Wildbound_worlds). GitHub Pages publishes from `gh-pages`, and the version chooser links to `latest/`, the original and retained playable snapshots; the Git archive retains older snapshots. Keep the original and previous releases intact when publishing. Generated packages, dependencies and personal profiles stay out of source control. [Publishing workflow](https://github.com/ijustcreate/Wildbound/blob/Wildbound_worlds/BROWSER-PLAY.md)
 
 ### Early development on the original Windows PC
 
