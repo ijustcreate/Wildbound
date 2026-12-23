@@ -54,7 +54,7 @@ async function playtest(){
  const initialProbe=renderer.radarProbe;check(Boolean(initialProbe?.last?.cached&&initialProbe.last.terrain&&initialProbe.last.diameter>20&&initialProbe.last.board),'Round radar paints the current area and aims at board, no travel targets');
  const captures=initialProbe.captures;const initialHeading=initialProbe.last.heading;
  p.faceX=1;p.faceY=0;draw('radar-east');
- check(renderer.radarProbe.last.heading!==initialHeading&&renderer.radarProbe.captures===captures,'Turn rotates same cached terrain without rebuilding');
+ check(renderer.radarProbe.last.heading!==initialHeading&&renderer.radarProbe.last.mapRotation===0&&renderer.radarProbe.last.north.x===0&&renderer.radarProbe.last.north.y<0&&renderer.radarProbe.captures===captures,'Turn rotates only arrow, north remains fixed and terrain cache stays warm');
  const before=performance.now();for(let i=0;i<30;i++)drawRadarMinimap(renderer,g,{x:5,y:5,diameter:56},()=>{throw Error('Unexpected map recapture')},performance.now());
  const radarMs=(performance.now()-before)/30;
  check(renderer.radarProbe.captures===captures,'Thirty consecutive radar draws reuse one terrain cache');
@@ -87,6 +87,11 @@ async function playtest(){
  for(const [name,hex] of Object.entries(radarDotColors))check(colors.has(hex),'Native radar paints '+name+' in correct color');
  check(fake.radarProbe.last.marks>0&&fake.radarProbe.last.board,'Radar draws portal and board marker');
  images['radar-markers']=markerCanvas.toDataURL().split(',')[1];
+ const turnAt=performance.now()+300;markerCtx.clearRect(0,0,120,120);drawRadarMinimap(fake,g,{x:0,y:0,diameter:116},()=>{throw Error('Unexpected cache rebuild')},turnAt);
+ const northPixels=markerCtx.getImageData(0,0,120,120).data;p.faceX=1;p.faceY=0;markerCtx.clearRect(0,0,120,120);drawRadarMinimap(fake,g,{x:0,y:0,diameter:116},()=>{throw Error('Unexpected cache rebuild')},turnAt);
+ const eastPixels=markerCtx.getImageData(0,0,120,120).data;let outside=0,inside=0;for(let i=0;i<120*120;i++){const j=i*4;if(northPixels[j]===eastPixels[j]&&northPixels[j+1]===eastPixels[j+1]&&northPixels[j+2]===eastPixels[j+2]&&northPixels[j+3]===eastPixels[j+3])continue;if(Math.hypot(i%120-58,Math.floor(i/120)-58)>10)outside++;else inside++;}
+ check(outside===0&&inside>0,'Native raster: turning east changes only the player arrow, not north, terrain or markers');
+ images['radar-east-fixed']=markerCanvas.toDataURL().split(',')[1];
  [p.faceX,p.faceY]=oldFace;g.enemies=oldEnemies;g.npcs=oldNPCs;g.portals=oldPortals;
  
  T.pause(undefined,'pad:0');document.querySelector('[data-settings-tab="interface"]').click();

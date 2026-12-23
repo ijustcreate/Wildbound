@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import {radarPoint,radarHeading,radarActorCategory,RADAR_RADIUS,RADAR_MAX_DOTS,radarDotColors} from '../src/radar-minimap.mjs';
 import {radarMinimapEnabled,setRadarMinimapEnabled} from '../src/radar-minimap-setting.mjs';
 
-test('all eight headings put facing-direction features ahead, world north on compass, preserving distance',()=>{
+test('all eight headings preserve north-up landmarks and rotate the heading arrow',()=>{
  for(let i=0;i<8;i++){
   const theta=i*Math.PI/4,p={x:700,y:400,faceX:Math.sin(theta),faceY:-Math.cos(theta)},front={x:p.x+p.faceX*200,y:p.y+p.faceY*200};
-  const f=radarPoint(p,front,400,60);assert.ok(Math.abs(f.x)<1e-8);assert.ok(Math.abs(f.y+30)<1e-8);
-  const north=radarPoint(p,{x:p.x,y:p.y-200},400,60);assert.ok(Math.abs(Math.hypot(north.x,north.y)-30)<1e-8);
-  assert.ok(Number.isFinite(radarHeading(p)));
+  const f=radarPoint(p,front,400,60);assert.ok(Math.abs(f.x-30*Math.sin(theta))<1e-8);assert.ok(Math.abs(f.y+30*Math.cos(theta))<1e-8);
+  const north=radarPoint(p,{x:p.x,y:p.y-200},400,60);assert.equal(north.x,0);assert.equal(north.y,-30);
+  assert.ok(Math.abs(Math.sin(radarHeading(p))-Math.sin(theta))<1e-8);assert.ok(Math.abs(Math.cos(radarHeading(p))-Math.cos(theta))<1e-8);
  }
 });
 test('far board directional hint clamps to circular rim; far actors do not appear on radar',()=>{

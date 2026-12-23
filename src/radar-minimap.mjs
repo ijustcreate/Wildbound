@@ -25,10 +25,10 @@ const byGame=new WeakMap();
 const WORLD_CELLS=32;
 const valid=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y);
 const sameScene=(g,p,a)=>!a.room&&(!a.wildLandsRoom||a.wildLandsRoom===expeditionRoom(g,p))&&(a.twilightReality===undefined||a.twilightReality===expeditionReality(g,p));
-export const radarHeading=p=>(p?.faceX||p?.faceY)?-Math.atan2(p.faceX,-p.faceY):0;
+export const radarHeading=p=>(p?.faceX||p?.faceY)?Math.atan2(p.faceX,-p.faceY):0;
 export function radarPoint(p,a,radius=RADAR_RADIUS,r=1,clampToRim=false){
- const theta=radarHeading(p),cos=Math.cos(theta),sin=Math.sin(theta),dx=a.x-p.x,dy=a.y-p.y,scale=r/radius;
- let x=(dx*cos-dy*sin)*scale,y=(dx*sin+dy*cos)*scale;
+ const dx=a.x-p.x,dy=a.y-p.y,scale=r/radius;
+ let x=dx*scale,y=dy*scale;
  const length=Math.hypot(x,y);
  if(length>r){if(!clampToRim)return null;x*=r/length;y*=r/length;}
  return {x,y};
@@ -213,12 +213,12 @@ export function drawRadarMinimap(r,g,box,paint,now=performance.now()){
  c.save();c.translate(centerX,centerY);
  c.fillStyle='#10272e';c.beginPath();c.arc(0,0,rad,0,6.283);c.fill();
  c.save();c.beginPath();c.arc(0,0,inner,0,6.283);c.clip();
- c.save();c.rotate(theta);c.imageSmoothingEnabled=false;
+ c.save();c.imageSmoothingEnabled=false;
  const {world}=entry;const local=localTerrain(g,p,entry,now);
  c.drawImage(entry.canvas,entry.x,entry.y,entry.w,entry.h,(world.left-p.x)*zoom,(world.top-p.y)*zoom,world.width*zoom,world.height*zoom);
  if(local?.tiles){c.globalAlpha=.7;c.drawImage(local.canvas,(local.left-p.x)*zoom,(local.top-p.y)*zoom,local.span*zoom,local.span*zoom);c.globalAlpha=1;}
  c.restore();
- // Markers stay readable/upright as the terrain itself turns.
+ // Terrain and markers stay fixed north-up.
  const dots=collectDots(g,p,entry,now,r);
  for(const {a,category} of dots){const q=radarPoint(p,a,range,inner-3);if(!q)continue;
   const dr=Math.max(1.35,2.35*scale);c.fillStyle='#101820';c.beginPath();c.arc(q.x,q.y,dr+.65,0,6.283);c.fill();c.fillStyle=radarDotColors[category];c.beginPath();c.arc(q.x,q.y,dr,0,6.283);c.fill();
@@ -228,13 +228,13 @@ export function drawRadarMinimap(r,g,box,paint,now=performance.now()){
  const board=boardMarkerEnabled?boardPoint(g):null;if(board&&valid(board)){const q=radarPoint(p,board,range,inner-6,true);if(q)marker(c,q.x,q.y,'board',Math.max(.75,scale));}
  c.restore();
  c.strokeStyle='#f9efda';c.lineWidth=Math.max(1.4,2*scale);c.beginPath();c.arc(0,0,rad-1,0,6.283);c.stroke();
- // Fixed heading pointer; north moves around the rim opposite heading.
- const nX=Math.sin(theta)*(inner-6*scale),nY=-Math.cos(theta)*(inner-6*scale);
+ // North always stays at the top; only the player arrow turns.
+ const nX=0,nY=-(inner-6*scale);
  c.fillStyle='#15242b';c.beginPath();c.arc(nX,nY,Math.max(4,6*scale),0,6.283);c.fill();c.font='bold '+Math.max(6,9*scale)+'px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#eee4d4';c.fillText('N',nX,nY);
- c.fillStyle='#73e5ec';c.strokeStyle='#f1ffff';c.lineWidth=Math.max(.75,scale);c.beginPath();const arrow=Math.max(4,6*scale);c.moveTo(0,-arrow);c.lineTo(arrow*.7,arrow*.66);c.lineTo(0,arrow*.23);c.lineTo(-arrow*.7,arrow*.66);c.closePath();c.fill();c.stroke();
+ c.save();c.rotate(theta);c.fillStyle='#73e5ec';c.strokeStyle='#f1ffff';c.lineWidth=Math.max(.75,scale);c.beginPath();const arrow=Math.max(4,6*scale);c.moveTo(0,-arrow);c.lineTo(arrow*.7,arrow*.66);c.lineTo(0,arrow*.23);c.lineTo(-arrow*.7,arrow*.66);c.closePath();c.fill();c.stroke();c.restore();
  c.restore();
  const root=r.mapHudRoot||r;const probe=root.radarProbe??={captures:0,frames:0,markers:0};
  if(entry.reported!==true){probe.captures++;probe.lastCaptureMs=entry.cost;entry.reported=true;}
- probe.frames++;probe.markers=dots.length+marks;probe.last={player:p.id,room:g.trainTest?.design.activeRoom||null,heading:theta,diameter,title:titleFor(g),cached:true,localTiles:entry.local?.tiles||0,terrain:entry.world,board:!!board,marks,categories:dots.reduce((out,d)=>{out[d.category]=(out[d.category]||0)+1;return out;},{})};
+ probe.frames++;probe.markers=dots.length+marks;probe.last={player:p.id,room:g.trainTest?.design.activeRoom||null,heading:theta,mapRotation:0,north:{x:nX,y:nY},diameter,title:titleFor(g),cached:true,localTiles:entry.local?.tiles||0,terrain:entry.world,board:!!board,marks,categories:dots.reduce((out,d)=>{out[d.category]=(out[d.category]||0)+1;return out;},{})};
  return true;
 }

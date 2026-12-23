@@ -1760,7 +1760,7 @@ const campHints={
  'board-size':'Choose how much of the board to show.',
  'event-duration':'Set how long messages stay on screen.',
  'board-marker-toggle':'Point toward the board while exploring.',
- 'radar-minimap-toggle':'Saved for the selected character. Show nearby enemies, friends, doors and portals on a rotating radar when the full map is hidden.',
+ 'radar-minimap-toggle':'Saved for the selected character. Show nearby enemies, friends, doors and portals on a north-up circular radar when the full map is hidden.',
  'radar-minimap-character':'Choose the character whose radar preference to change. A shared radar follows its camera character.',
  'controller-prompts':'Choose which button symbols to show.',
  'fullscreen-button':'Switch between windowed and full screen.',
