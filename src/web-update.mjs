@@ -17,7 +17,14 @@ export function mountWebUpdate({panel, save}) {
   const button = panel.querySelector('[data-web-update-check]');
   const versionLabel = panel.querySelector('[data-web-update-version]');
   const status = panel.querySelector('[data-web-update-status]');
-  let available = null;
+  let available = null, busy = false;
+  // Keep the focused button in the controller's navigation order while a
+  // network request is pending. The busy guard prevents duplicate actions.
+  const setBusy = value => {
+    busy = value;
+    button.setAttribute('aria-disabled', String(value));
+    button.setAttribute('aria-busy', String(value));
+  };
 
   versionLabel.textContent = 'Web build ' + current;
   panel.hidden = false;
@@ -27,15 +34,16 @@ export function mountWebUpdate({panel, save}) {
   };
 
   button.onclick = async () => {
-    button.disabled = true;
+    if (busy) return;
+    setBusy(true);
     if (available) {
       try {
         const offline=await window.wildboundOfflineStatus?.();
         if(offline&&newerVersion(available,offline.version)){
-          announce('Offline '+offline.version+' is installed. Download '+available+' in Gameplay Settings before switching.');
-          available=null;button.textContent='Check for update';button.disabled=false;return;
+          announce('Offline '+offline.version+' is installed. Download '+available+' using Offline Play below before switching.');
+          available=null;button.textContent='Check for updates';window.dispatchEvent(new Event('wildbound-web-update-found'));setBusy(false);return;
         }
-      }catch{announce('Could not check the offline installation. Reopen Gameplay Settings and retry.');button.disabled=false;return;}
+      }catch{announce('Could not check the offline installation. Reopen Gameplay Settings and retry.');setBusy(false);return;}
       announce('Saving before loading the new build…');
       try {
         await save();
@@ -45,7 +53,7 @@ export function mountWebUpdate({panel, save}) {
         location.replace(launch.href);
       } catch {
         announce('Could not save progress. Wildbound is still open. Try again.');
-        button.disabled = false;
+        setBusy(false);
       }
       return;
     }
@@ -63,11 +71,11 @@ export function mountWebUpdate({panel, save}) {
       if (newerVersion(version, current)) {
         const offline=await window.wildboundOfflineStatus?.();
         if(offline&&newerVersion(version,offline.version)){
-          announce('Offline '+offline.version+' is installed. Download '+version+' in Gameplay Settings before switching.');
-          available=null;button.textContent='Check for update';return;
+          announce('Offline '+offline.version+' is installed. Download '+version+' using Offline Play below before switching.');
+          available=null;button.textContent='Check for updates';window.dispatchEvent(new Event('wildbound-web-update-found'));return;
         }
         available = version;
-        button.textContent = 'Save and load ' + version;
+        button.textContent = 'Save and update Wildbound';
         announce('Alpha ' + version + ' is available.');
       } else if (version === current) {
         announce('You have the latest Alpha build.');
@@ -78,7 +86,7 @@ export function mountWebUpdate({panel, save}) {
       announce('Could not check for updates. Try again.');
     } finally {
       clearTimeout(timeout);
-      button.disabled = false;
+      setBusy(false);
     }
   };
 }

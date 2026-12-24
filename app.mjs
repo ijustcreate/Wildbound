@@ -1842,7 +1842,7 @@ function openSettings(device = controllerDialogDevice || 'keyboard', fromPause =
   dialog.classList.toggle('twilight-reality-dialog',screen==='play'&&inTwilightReality(game,owner));
   $('camp-tab-camp').hidden=!fromPause;
   $('pause-dev').hidden=!fromPause;
-  $('camp-extras').hidden=fromPause && $('web-update').hidden;
+  $('camp-extras').hidden=fromPause;
   if(fromPause){
     dialog.dataset.pauseMenu='true';
     playerActions.hidden=$('pause-drop-out').hidden && $('reassign-button').classList.contains('hidden');

@@ -167,7 +167,11 @@ export function observeSky({date=new Date(),latitude=OBSERVATORY_REFERENCE_SITE.
     const eq=EquatorFromVector(RotateVector(toEquatorial,line));
     return Constellation(eq.ra,eq.dec);
   };
-  const horizontalFromICRS=v=>rotatedHorizontal(v,rot).direction;
+  const horizontalFromICRS=v=>{
+    const point=rotatedHorizontal(v,rot);if(!apparent)return point.direction;
+    const alt=point.alt+Refraction('normal',point.alt),radius=cos(alt);
+    return {x:sin(point.az)*radius,y:cos(point.az)*radius,z:sin(alt)};
+  };
   return {regionAt,horizontalFromICRS,date:instant,latitude,longitude,height,stars,starById,constellations,bodies,sun,moon,
     siderealAngle:cycle(SiderealTime(time)*15+longitude),
     daylight:clamp((sun.alt+18)/24,0,1)};

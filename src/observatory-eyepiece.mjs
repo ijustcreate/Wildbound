@@ -43,8 +43,12 @@ export function makeEyepieceProjection(az, alt, fov) {
     const zenith = forward.z - vertical * up.z;
     return {az: (Math.atan2(east, north) / DEG + 360) % 360, alt: Math.atan2(zenith, Math.hypot(east, north)) / DEG};
   }
+  const ray=(x,y)=>{
+    const lateral=x*tangent,vertical=y*tangent,length=Math.hypot(1,lateral,vertical);
+    return {x:(forward.x+lateral*right.x-vertical*up.x)/length,y:(forward.y+lateral*right.y-vertical*up.y)/length,z:(forward.z+lateral*right.z-vertical*up.z)/length};
+  };
   return {
-    point, unproject, az, alt,
+    point, unproject, ray, az, alt,
     project: ({az, alt}) => point(direction(az, alt)),
     depth: vector => dot(vector, forward),
     // The fixed horizontal circle meets the eye's plane at tan(pitch).
@@ -62,7 +66,7 @@ function random(seed) {
 
 function celestialGeometry(sky) {
   if (scenes.has(sky)) return scenes.get(sky);
-  const stars = sky.stars || [];
+  const stars = (sky.stars || []).slice().sort((a,b)=>a.mag-b.mag);
   const byId = sky.starById || new Map(stars.map(star => [star.id, star]));
   const chartStars = new Map();
   const chartStar = id => {
@@ -133,6 +137,51 @@ function atmosphere(c, m, rad, camera, sunAlt, sunAz, viewAz) {
   return {day, night: 1 - smoothstep(-14, 0, sunAlt)};
 }
 
+
+function skyRay(camera,x,y) {
+  return camera.ray(x,y);
+}
+function galacticVeil(c,sky,camera,m,r,tone) {
+  if(!sky?.horizontalFromICRS||tone.night<.13)return;
+  // Galactic latitude is defined by the fixed ICRS North Galactic Pole.
+  // This restrained procedural glow is illustrative diffuse light, not
+  // additional made-up point sources or a claimed photometric dust survey.
+  const eq=(ra,dec)=>[Math.cos(dec*DEG)*Math.cos(ra*DEG),Math.cos(dec*DEG)*Math.sin(ra*DEG),Math.sin(dec*DEG)];
+  const N=sky.horizontalFromICRS(eq(192.85948,27.12825));
+  const C=sky.horizontalFromICRS(eq(266.4051,-28.936175));
+  const T={x:N.y*C.z-N.z*C.y,y:N.z*C.x-N.x*C.z,z:N.x*C.y-N.y*C.x};
+  const step=Math.max(4,Math.floor(r/37));
+  for(let y=0;y<m*2;y+=step)for(let x=0;x<m*2;x+=step){
+    const nx=(x+step*.5-m)/r,ny=(y+step*.5-m)/r;
+    if(nx*nx+ny*ny>1)continue;
+    const point=skyRay(camera,nx,ny);
+    if(point.z<0)continue;
+    const lat=Math.asin(clamp(dot(point,N),-1,1));
+    if(Math.abs(lat)>.37)continue;
+    const lon=Math.atan2(dot(point,T),dot(point,C));
+    const ridge=.025*Math.sin(lon*5)+.016*Math.sin(lon*11+.8);
+    const width=.105+.075*Math.max(0,Math.cos(lon));
+    const haze=Math.exp(-(((lat-ridge)/width)**2));
+    const dust=Math.exp(-(((lat-ridge*.65)/.023)**2))*(.30+.23*Math.sin(lon*7+.5));
+    const fiber=.78+.12*Math.sin(lon*23+lat*28)+.10*Math.sin(lon*40-lat*44);
+    const brightness=haze*(1-dust)*fiber*(.52+.48*Math.max(0,Math.cos(lon)));
+    const alpha=tone.night*brightness*(.14+.07*Math.max(0,Math.cos(lon)))*smoothstep(0,.16,point.z);
+    if(alpha<.008)continue;
+    c.globalAlpha=alpha;
+    px(c,x,y,step,step,'#7893b8');
+  }
+  c.globalAlpha=1;
+}
+function pixelFor(camera,vector,m,r) {
+  const p=camera.point(vector);
+  if(!p||p.x*p.x+p.y*p.y>=1)return null;
+  return {x:Math.round(m+p.x*r),y:Math.round(m+p.y*r),p};
+}
+export function rotatedLensPoint(x,y,roll=0) {
+  const a=roll*DEG,co=Math.cos(a),si=Math.sin(a);
+  return {x:x*co-y*si,y:x*si+y*co};
+}
+
 function clipSkyPlane(a, b, aDistance, bDistance) {
   if (aDistance >= 0 && bDistance >= 0) return [a, b];
   if (aDistance < 0 && bDistance < 0) return null;
@@ -156,88 +205,96 @@ export function clipEyepieceSegment(a, b) {
 function drawConstellations(c, scene, camera, m, rad, night, showLines) {
   if (night <= .035) return null;
   let nearest = null, nearestDistance = .53;
-  c.lineCap = 'round';
-  for (const {constellation, pairs, members, mean} of scene.constellations) {
+  const nodes=new Map();
+  for (const chart of scene.constellations) {
+    const {constellation,pairs,members,mean}=chart;
     const center = camera.point(mean);
     const gap = center ? Math.hypot(center.x, center.y) : Infinity;
-    const centered = 1 - smoothstep(.04, .91, gap);
+    const centered = 1 - smoothstep(.04, .95, gap);
     let rendered = 0;
     if (!showLines && gap >= nearestDistance) continue;
     for (const [starA, starB] of pairs) {
       const aboveHorizon = clipSkyPlane(starA.v, starB.v, starA.v.z, starB.v.z);
       if (!aboveHorizon) continue;
-      const [a3, b3] = aboveHorizon;
-      const viewable = clipSkyPlane(a3, b3, camera.depth(a3) - .001, camera.depth(b3) - .001);
-      if (!viewable) continue;
-      const [from, to] = viewable.map(camera.point);
-      if (!from || !to) continue;
-      const clipped = clipEyepieceSegment(from, to);
-      if (!clipped) continue;
+      const [a3,b3]=aboveHorizon;
+      const viewable=clipSkyPlane(a3,b3,camera.depth(a3)-.001,camera.depth(b3)-.001);
+      if(!viewable)continue;
+      const [from,to]=viewable.map(camera.point);
+      if(!from||!to)continue;
+      const clipped=clipEyepieceSegment(from,to);
+      if(!clipped)continue;
       rendered++;
-      if (!showLines) continue;
-      const [a, b] = clipped.map(p => ({x: m + p.x * rad, y: m + p.y * rad}));
-      c.beginPath();c.moveTo(Math.round(a.x) + .5, Math.round(a.y) + .5);
-      c.lineTo(Math.round(b.x) + .5, Math.round(b.y) + .5);
-      c.lineWidth = 3.6;c.strokeStyle = constellation.zodiac ? '#e0a961' : '#5fadd5';
-      c.globalAlpha = night * (.035 + centered * .15);c.stroke();
-      c.lineWidth = 1.1;c.strokeStyle = constellation.zodiac ? '#f4c67b' : '#9fdaea';
-      c.globalAlpha = night * (.095 + centered * .71);c.stroke();
-    }
-    if (showLines && rendered && centered > .27) {
-      c.globalAlpha = night * centered * .40;
-      for (const star of members) {
-        if (star.alt < 0) continue;
-        const p = camera.point(star.v);
-        if (!p || p.x * p.x + p.y * p.y >= 1) continue;
-        px(c, m + p.x * rad - 1, m + p.y * rad - 1, 3, 3, star.color);
+      if(!showLines)continue;
+      const [a,b]=clipped.map(p=>({x:Math.round(m+p.x*rad),y:Math.round(m+p.y*rad)}));
+      // Rasterized stars and paths share this exact rounded optical position.
+      c.globalAlpha=night*(.08+centered*.16);
+      pixelLine(c,a,b,constellation.zodiac?'#c99655':'#527f9e',2);
+      c.globalAlpha=night*(.2+centered*.6);
+      pixelLine(c,a,b,constellation.zodiac?'#eac786':'#91c8dc',1);
+      for(const star of [starA,starB]){
+        if(star.alt<0)continue;
+        const at=pixelFor(camera,star.v,m,rad);if(!at)continue;
+        const prior=nodes.get(star.id);
+        if(!prior||prior.centered<centered)nodes.set(star.id,{star,at,centered,zodiac:constellation.zodiac});
       }
     }
-    if (rendered > 0 && gap < nearestDistance) {
-      nearest = constellation;
-      nearestDistance = gap;
-    }
+    if(rendered>0&&gap<nearestDistance){nearest=constellation;nearestDistance=gap;}
   }
-  c.globalAlpha = 1;
+  c.globalAlpha=1;
+  // Draw the chart's star markers at the real catalog position even when
+  // a dim member falls below the optical magnitude cut. Hollow markers
+  // mean a chart anchor; the measured-star pass paints the actual light.
+  for(const {star,at,centered,zodiac} of nodes.values()){
+    const {x,y}=at,tint=zodiac?'#d8b77c':'#88b8cf';
+    c.globalAlpha=night*(.18+centered*.62);
+    if(centered>.25){
+      px(c,x-2,y,1,1,tint);px(c,x+2,y,1,1,tint);
+      px(c,x,y-2,1,1,tint);px(c,x,y+2,1,1,tint);
+    }
+    px(c,x,y,1,1,star.color||tint);
+  }
+  c.globalAlpha=1;
   return nearest;
 }
 
 function drawMeasuredStars(c, stars, camera, m, rad, night, fov, time, reducedMotion) {
-  if (night <= .02) return null;
-  const gain = clamp((84 - fov) / 70);
-  const magnitudeLimit = lerp(5.85, 8.2, gain) - (1 - night) * 4.5;
-  let target = null, nearest = 2.4 / rad;
-  for (const star of stars) {
-    if (star.alt < 0 || star.mag > magnitudeLimit) continue;
-    const vector = star.direction || direction(star.az, star.alt);
-    const screen = camera.point(vector);
-    if (!screen) continue;
-    const radial = screen.x * screen.x + screen.y * screen.y;
-    if (radial >= 1) continue;
-    // Kasten & Young (1989) optical air mass, with a clear-site V extinction
-    // estimate of .18 mag per air mass beyond the zenith.
-    const airMass = 1 / (vector.z + .50572 * (star.alt + 6.07995) ** -1.6364);
-    const magnitude = star.mag + Math.max(0, airMass - 1) * .18;
-    if (magnitude > magnitudeLimit) continue;
-    if (radial < nearest * nearest) {
-      nearest = Math.sqrt(radial);
-      target = {...star, name: star.name || `HIP ${star.id}`, screen};
+  if(night<=.02)return null;
+  const gain=clamp((84-fov)/70);
+  const magnitudeLimit=lerp(5.85,8.2,gain)-(1-night)*4.5;
+  let target=null,nearest=3.1/rad;
+  for(const star of stars){
+    if(star.mag>magnitudeLimit)break; // catalog stars are magnitude-ordered
+    if(star.alt<0)continue;
+    const vector=star.direction||direction(star.az,star.alt);
+    const at=pixelFor(camera,vector,m,rad);if(!at)continue;
+    const {x,y,p:screen}=at,radial=screen.x*screen.x+screen.y*screen.y;
+    const airMass=1/(vector.z+.50572*(star.alt+6.07995)**-1.6364);
+    const magnitude=star.mag+Math.max(0,airMass-1)*.18;
+    if(magnitude>magnitudeLimit)continue;
+    if(radial<nearest*nearest){nearest=Math.sqrt(radial);target={...star,name:star.name||'HIP '+star.id,screen};}
+    const shade=star.color||'#e4efff';
+    // A compressed photometric curve preserves magnitude order while
+    // making faint catalogued stars visible at the game's pixel scale.
+    const flux=10**(-.4*magnitude);
+    const flicker=reducedMotion?1:1+.035*(1-vector.z)*Math.sin(star.id*2.399+time*2.5);
+    const intensity=night*clamp((1.2+.48*gain)*flux**.32)*flicker;
+    if(magnitude<1.25){
+      const halo=magnitude<-.2?3:2;
+      c.globalAlpha=intensity*.18;
+      px(c,x-halo,y,halo*2+1,1,shade);px(c,x,y-halo,1,halo*2+1,shade);
+      c.globalAlpha=intensity*.35;
+      px(c,x-1,y-1,3,3,shade);
     }
-    const x = m + screen.x * rad, y = m + screen.y * rad;
-    const shade = star.color || '#e4efff';
-    const visualFlux = 10 ** (-.4 * magnitude);
-    const flicker = reducedMotion ? 1 : 1 + .04 * (1 - vector.z) * Math.sin(star.id * 2.399 + time * 3.2);
-    const intensity = night * clamp((1.17 + .54 * gain) * visualFlux ** .43) * flicker;
-    c.globalAlpha = clamp(intensity);
-    if (magnitude < .75) {
-      c.globalAlpha = intensity * .34;
-      px(c, x - 2, y, 5, 1, shade);
-      px(c, x, y - 2, 1, 5, shade);
-      c.globalAlpha = clamp(intensity);
+    c.globalAlpha=clamp(intensity);
+    px(c,x,y,1,1,shade);
+    if(magnitude<1.8){
+      c.globalAlpha=intensity*.64;
+      px(c,x-1,y,1,1,shade);px(c,x+1,y,1,1,shade);
+      px(c,x,y-1,1,1,shade);px(c,x,y+1,1,1,shade);
+      c.globalAlpha=clamp(intensity);px(c,x,y,1,1,'#fff9e6');
     }
-    const size = magnitude < 2.18 ? 2 : 1;
-    px(c, x - (size - 1) / 2, y - (size - 1) / 2, size, size, shade);
   }
-  c.globalAlpha = 1;
+  c.globalAlpha=1;
   return target;
 }
 
@@ -345,7 +402,7 @@ function dial(c, m, r, bearing, illustratedBezel) {
 }
 
 export function renderObservatoryEyepiece(canvas, sky, {
-  az = 180, alt = 32, fov = 76, time = 0, showLines = true, reducedMotion = false, illustratedBezel = false, atlasOpacity = 0, meteor = null,
+  az = 180, alt = 32, fov = 76, time = 0, showLines = true, reducedMotion = false, illustratedBezel = false, atlasOpacity = 0, meteor = null, roll = 0,
 } = {}) {
   const targetContext = canvas.getContext('2d');
   const diameter = Math.min(canvas.width, canvas.height);
@@ -361,7 +418,9 @@ export function renderObservatoryEyepiece(canvas, sky, {
   c.beginPath();
   c.arc(m, m, rad + 1, 0, TAU);
   c.clip();
+  if(roll){c.translate(m,m);c.rotate(roll*DEG);c.translate(-m,-m);}
   const tone = atmosphere(c, m, rad, camera, sky?.sun?.alt ?? -27, sky?.sun?.az ?? az, az);
+  galacticVeil(c,sky,camera,m,rad,tone);
   let target = null, constellation = null;
   let impact=false;
   const region=sky?.regionAt?.(az,alt);
@@ -375,7 +434,8 @@ export function renderObservatoryEyepiece(canvas, sky, {
   paintObservatoryHorizon(c, camera, m, rad, tone.day, sky);
   // Count the finale only when its flash survives the painted foreground.
   if(impact){
-    const hit=camera.project(meteor);
+    const projected=camera.project(meteor);
+    const hit=rotatedLensPoint(projected.x,projected.y,roll);
     const pixels=c.getImageData(Math.round(m+rad*hit.x)-3,Math.round(m+rad*hit.y)-3,7,7).data;
     impact=false;
     for(let i=0;i<pixels.length;i+=4)if(pixels[i]===255&&pixels[i+1]===232&&pixels[i+2]===177){impact=true;break;}

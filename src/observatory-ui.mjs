@@ -5,7 +5,8 @@ import {controllerButtonNames} from './controls.mjs';
 import {openControllerKeyboard} from './controller-keyboard.mjs';
 import {expeditionPlayers,expeditionRoom} from './expedition-player-layers.mjs';
 import {OBSERVATORY_REFERENCE_SITE,observeSky,visibleSkyLessons} from './observatory-sky.mjs';
-import {renderObservatoryEyepiece,makeEyepieceProjection} from './observatory-eyepiece.mjs';
+import {renderObservatoryEyepiece,makeEyepieceProjection,rotatedLensPoint} from './observatory-eyepiece.mjs';
+import {deviceSkyOrientation,motionOffsets,motionAim,smoothMotionAim,shortestAngle} from './observatory-motion-view.mjs';
 import {OBSERVATORY_LOCATIONS} from './observatory-locations.mjs';
 import {observatoryLocalDate,observatoryPreviewInstant} from './observatory-clock.mjs';
 
@@ -112,9 +113,101 @@ function initialView(state) {
  return sky;
 }
 
+
+function motionScreenAngle() {
+ return Number(window.screen?.orientation?.angle??window.orientation??0)||0;
+}
+function motionStatus(state,message) {
+ if(message.startsWith('Motion')&&state.motion&&(state.previewInstant!==null||state.offset!==0))message+=' · preview sky';
+ if(state.motionStatus.textContent!==message)state.motionStatus.textContent=message;
+}
+function stopMotion(state,message='Manual view') {
+ const motion=state.motion;
+ if(motion?.listener) {
+  window.removeEventListener('deviceorientation',motion.listener);
+  window.removeEventListener('deviceorientationabsolute',motion.listener);
+  clearTimeout(motion.timeout);
+ }
+ state.motion=null;state.roll=0;state.lastPaint=-Infinity;
+ state.motionButton?.setAttribute('aria-pressed','false');
+ if(state.motionButton)state.motionButton.textContent='Motion View';
+ if(state.motionCalibrate)state.motionCalibrate.hidden=true;
+ if(state.motionStatus)motionStatus(state,message);
+}
+async function startMotion(state) {
+ if(state.motion){stopMotion(state);return;}
+ const Orientation=window.DeviceOrientationEvent;
+ if(!Orientation){motionStatus(state,'Motion sensors unavailable. Drag to look.');return;}
+ if(!state.dialog.open)return;
+ const motion={sample:null,offset:null,anchor:{az:state.az,alt:state.alt},last:0,absoluteAt:0};
+ state.motion=motion;state.motionButton.setAttribute('aria-pressed','true');state.motionButton.textContent='Turn motion off';
+ motionStatus(state,'Waiting for phone orientation…');
+ try {
+  if(typeof Orientation.requestPermission==='function') {
+   const permission=await Orientation.requestPermission(true);
+   if(state.motion!==motion||!state.dialog.open)return;
+   if(permission!=='granted'){stopMotion(state,'Motion permission denied. Drag to look.');return;}
+  }
+ } catch {
+  if(state.motion===motion)stopMotion(state,'Motion permission unavailable. Drag to look.');
+  return;
+ }
+ if(state.motion!==motion||!state.dialog.open)return;
+ motion.listener=event=>{
+  if(state.motion!==motion||!state.dialog.open)return;
+  const now=performance.now();
+  const sample=deviceSkyOrientation(event,motionScreenAngle(),motion.sample?.az??state.az);
+  if(!sample)return;
+  if(!sample.absolute&&now-motion.absoluteAt<850&&motion.absoluteAt>0)return;
+  if(sample.absolute)motion.absoluteAt=now;
+  if(!motion.sample||motion.sample.absolute!==sample.absolute) {
+   motion.offset=motionOffsets(sample,motion.sample?{az:state.az,alt:state.alt}:motion.anchor);
+   if(!motion.sample)Object.assign(state,motionAim(sample,motion.offset));
+  }
+  motion.sample=sample;motion.last=now;
+  state.motionCalibrate.hidden=false;
+  const quality=sample.accuracy!==null?' · ±'+Math.round(sample.accuracy)+'° compass':'';
+  motionStatus(state,sample.absolute?(motion.calibrated?'Motion · manually calibrated': 'Motion · '+sample.source+' (approx.)'+quality):
+    'Motion · relative heading; drag to align a known star');
+ };
+ window.addEventListener('deviceorientation',motion.listener);
+ window.addEventListener('deviceorientationabsolute',motion.listener);
+ motion.timeout=setTimeout(()=>{
+  if(state.motion===motion&&!motion.sample)stopMotion(state,'No motion readings. Drag to look.');
+ },3000);
+}
+function calibrateMotion(state) {
+ const motion=state.motion;
+ if(!motion?.sample)return;
+ // Reset the manually applied offsets to the native sensor heading. For a
+ // relative-only sensor retain its established heading but restore tilt.
+ motion.offset=motionOffsets(motion.sample,{az:state.az,alt:state.alt});
+ motion.calibrated=false;
+ Object.assign(state,motionAim(motion.sample,motion.offset));
+ motionStatus(state,motion.sample.absolute?'Motion · compass recentered (approx.)':'Motion · heading held, tilt recentered; drag to align');
+ state.lastPaint=-Infinity;
+}
+function tickMotion(state,dt,now) {
+ const motion=state.motion;
+ if(!motion?.sample)return;
+ if(now-motion.last>2800){
+  stopMotion(state,'Motion signal lost. Drag to look or retry.');return;
+ }
+ if(state.settings.hidden&&state.guide.hidden)
+  Object.assign(state,smoothMotionAim({az:state.az,alt:state.alt,roll:state.roll||0},motionAim(motion.sample,motion.offset),dt));
+}
+function adjustMotion(state,az,alt) {
+ if(!state.motion?.sample)return;
+ const motion=state.motion;
+ motion.offset={az:shortestAngle(motion.sample.az,az),alt:alt-motion.sample.alt};
+ motion.calibrated=true;
+ motionStatus(state,motion.sample.absolute?'Motion · manually calibrated':'Motion · relative heading calibrated');
+}
+
 function pan(state,horizontal,vertical) {
  state.az=wrap(state.az+horizontal);
  state.alt=clamp(state.alt+vertical,0,90);
+ if(horizontal||vertical)adjustMotion(state,state.az,state.alt);
 }
 
 function zoom(state,steps) {
@@ -132,6 +225,7 @@ function frame(state,now) {
  const sy=+(armed.has('ArrowUp')||armed.has('KeyW'))-+(armed.has('ArrowDown')||armed.has('KeyS'));
  const rate=state.fov*.85;
  pan(state,sx*dt*rate,sy*dt*rate);
+ tickMotion(state,dt,now);
  if(now-state.lastPaint>=30){
   state.lastPaint=now;
   const sky=getSky(state.site,observingInstant(state));
@@ -143,7 +237,7 @@ function frame(state,now) {
   const {target,constellation,impact}=renderObservatoryEyepiece(state.canvas,sky,{
    az:state.az,alt:state.alt,fov:state.fov,time:now/1000,showLines:state.lines,reducedMotion:cameraSettings().reducedMotion,
    meteor:weatherVisible?meteorFrame(state.game.trainTest,sky):null,atlasOpacity:state.atlasOpacity,
-   illustratedBezel:state.bezel.complete&&state.bezel.naturalWidth>0,
+   illustratedBezel:state.bezel.complete&&state.bezel.naturalWidth>0,roll:state.roll||0,
   });
   if(impact&&weatherVisible)witnessMeteor(state.game,state.owner);
   const preview=state.previewInstant!==null||state.offset!==0;
@@ -255,9 +349,10 @@ function pointer(state) {
   const radius=diameter*(state.bezel.naturalWidth?Math.round(raster*.426):raster/2-9)/raster;
   const x=(event.clientX-box.left-box.width/2)/radius,y=(event.clientY-box.top-box.height/2)/radius;
   if(x*x+y*y>=1)return;
-  const point=makeEyepieceProjection(state.az,state.alt,state.fov).unproject(x,y);
+  const unrolled=rotatedLensPoint(x,y,-(state.roll||0));
+  const point=makeEyepieceProjection(state.az,state.alt,state.fov).unproject(unrolled.x,unrolled.y);
   if(point.alt<0)return;
-  state.az=point.az;state.alt=point.alt;state.lastPaint=-Infinity;
+  state.az=point.az;state.alt=point.alt;adjustMotion(state,state.az,state.alt);state.lastPaint=-Infinity;
   requestAnimationFrame(()=>{if(state.dialog.open)openGuide(state);});
  });
  const stop=()=>{drag=null;};
@@ -304,7 +399,7 @@ function controller(state,pad,previous,menuButtons) {
  if(newly(4)||newly(6))zoom(state,1);
  if(newly(5)||newly(7))zoom(state,-1);
  const dir=newly(13)||newly(15)?1:newly(12)||newly(14)?-1:0;
- const controls=[canvas,...dialog.querySelectorAll('button:not(:disabled),input')].filter(node=>!node.closest('[hidden]'));
+ const controls=[canvas,...dialog.querySelectorAll('button:not(:disabled),input')].filter(node=>!node.closest('[hidden]')&&node.getClientRects().length);
  if(dir){
   const index=Math.max(0,controls.indexOf(document.activeElement));
   controls[(index+dir+controls.length)%controls.length]?.focus({preventScroll:false});
@@ -387,6 +482,7 @@ function updateHelp(state) {
 }
 
 function showPicker(state) {
+ if(state.motion)stopMotion(state);
  state.locationRequest=null;
  state.dialog.dataset.mode='location';
  state.title.textContent='Where are you observing?';
@@ -507,6 +603,14 @@ export function openObservatory(g,p) {
  state.view.title='Azimuth, altitude and angular field measured from the geometric horizon';
  reading.append(state.target,state.view);
  const tools=el('div','observatory-controls');
+ const motionDock=el('div','observatory-motion-dock');
+ state.motionButton=button('motion','Motion View',()=>startMotion(state),'Use phone orientation as a sky viewport at the chosen site and date');
+ state.motionButton.setAttribute('aria-pressed','false');
+ state.motionCalibrate=button('motion-calibrate','Recenter',()=>calibrateMotion(state),'Reset manual alignment to the phone compass');
+ state.motionCalibrate.hidden=true;
+ state.motionStatus=el('span','observatory-motion-status','Manual view');
+ state.motionStatus.setAttribute('role','status');
+ motionDock.append(state.motionButton,state.motionCalibrate,state.motionStatus);
  const lines=button('lines','Constellation lines',()=>{
   state.lines=!state.lines;lines.setAttribute('aria-pressed',String(state.lines));
  });lines.setAttribute('aria-pressed','true');
@@ -544,11 +648,12 @@ export function openObservatory(g,p) {
  keyboard(state);pointer(state);
  const viewPanel=state.viewPanel=el('div','observatory-view-panel');
  state.guide=el('section','observatory-guide');state.guide.hidden=true;state.guide.setAttribute('aria-label','Telescope field guide');
- viewPanel.append(lens,dock,state.settings,state.guide);
+ viewPanel.append(lens,dock,motionDock,state.settings,state.guide);
  state.picker=locationPicker(state);
  dialog.append(caption,viewPanel,state.picker,state.help);
  dialog.addEventListener('cancel',event=>{event.preventDefault();goBack(state);});
  dialog.addEventListener('close',()=>{
+  stopMotion(state);
   cancelAnimationFrame(state.frame);
   if(active===state)active=null;
   dialog.remove();

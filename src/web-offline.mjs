@@ -67,7 +67,7 @@
         } catch {} finally {clearTimeout(timeout);}
         plan=await request('plan',{version:candidate});
       }
-      let hint=ready?'Ready for offline launch. Your characters stay on this device.':'Download once on Wi-Fi; keep Wildbound open until it finishes.';
+      let hint=ready?'Ready for offline launch. Your characters stay on this device.':'Keep Wildbound open on Wi-Fi until downloaded.';
       if(!navigator.onLine)hint=ready?'Offline mode — your completed download is available.':'Connect to the internet to download.';
       if(ready&&candidate!==ready.version&&Number(candidate.slice(8))>Number(ready.version.slice(8)))hint='Download the update when convenient; the current offline copy stays usable until the new one is complete.';
       line(hint);
@@ -89,7 +89,7 @@
         progress.max=p.totalBytes||1;progress.value=p.bytes;
         line(Math.round(100*p.bytes/(p.totalBytes||1))+'% · '+size(p.bytes)+' of '+size(p.totalBytes)+' · '+p.files+' / '+p.totalFiles+' files. Keep Wildbound open.');
       });
-      line('Offline download complete. '+(ready.version!==current?'Use the existing Save and load update option, or relaunch Wildbound, to switch safely.':'You can now close and reopen the game without an internet connection.'));
+      line('Offline download complete. '+(ready.version!==current?'Use Check for updates above, then Save and update Wildbound, or relaunch to switch safely.':'You can now close and reopen the game without an internet connection.'));
       plan=await request('plan',{version:ready.version}).catch(()=>plan);
     }catch(error){errorText=error.message+' Open Settings to retry. Any completed download was kept.';line(errorText);}
     finally{busy=false;workerDownloadStarted=false;cancel.disabled=true;progress.hidden=true;render();}
@@ -102,6 +102,7 @@
   const observe=new MutationObserver(()=>{if(dialog?.open&&!gameplay?.hidden)refresh();});
   if(dialog)observe.observe(dialog,{attributes:true,attributeFilter:['open']});
   if(gameplay)observe.observe(gameplay,{attributes:true,attributeFilter:['hidden']});
+  addEventListener('wildbound-web-update-found',()=>refresh());
   addEventListener('online',()=>refresh());
   addEventListener('offline',()=>{if(!busy)refresh();});
   window.wildboundOfflineStatus=async()=>registration?.active?request('status'):null;

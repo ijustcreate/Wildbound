@@ -330,3 +330,27 @@ body:has(> #observatory-dialog[open][data-mode=sky]) #play .game-title {
 .observatory-guide ol {padding-left:1.3rem}
 .observatory-guide li+li {margin-top:.4rem}
 .observatory-guide small {display:block;color:#cfbea1;margin-bottom:.7rem}
+
+/* The optional phone viewport is a compact instrument control, not a full-screen
+   sensor prompt. It remains accessible even when the chart is in one co-op pane. */
+.observatory-motion-dock {
+  display:none;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 7px;
+  max-width: min(100%, 440px);margin:4px auto 0;
+}
+.observatory-motion-dock button { min-height:28px;background:#20332e;border-color:#c39a5d; }
+.observatory-motion-dock button[hidden] { display:none; }
+.observatory-motion-dock button[aria-pressed=true] {background:#285747;border-color:#97d7ae;color:#e2f3cf;}
+.observatory-motion-status {
+  max-width: 240px; padding:3px 6px; background:#101923e8;color:#cbdccb;
+  border-radius:3px;font-size:10px;text-align:center;line-height:1.25;
+}
+
+@media (pointer:coarse), (max-width: 520px) {
+  .observatory-motion-dock { display:flex; }
+  .observatory-motion-dock button { min-height:44px; }
+  .observatory-dialog[data-mode=sky] { --scope: min(640px,var(--view-width),max(100px,calc(var(--view-height) - 110px))); }
+}
+.observatory-motion-dock:has([aria-pressed=true]) { display:flex; }
+.observatory-dialog[data-mode=sky]:has(.observatory-motion-dock [aria-pressed=true]):not(:has(.observatory-settings:not([hidden]))) {
+  --scope:min(640px,var(--view-width),max(100px,calc(var(--view-height) - 110px)));
+}

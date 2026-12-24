@@ -160,12 +160,45 @@ function mirroredSprite(source) {
   p.translate(source.width,0);p.scale(-1,1);p.drawImage(source,0,0);return surface;
 }
 
-function assembledCover(board,binding) {
+// Form a solid, flexible leather joint from the same tinted material as the
+// boards. The previous pre-painted open-spine oval was a disconnected,
+// oversized hole, even when the page block leaned over one of its edges.
+// Keep the original quilt texture inside the joint, but carry the board's
+// actual seam pixels across the head and tail. The spine is a continuous
+// rounded leather strip, with a subdued stitched shoulder at either side.
+function boundJoint(board,binding) {
+  const w=SPINE_END-BOARD_SEAM,h=565,strip=spriteSurface(w,h),p=strip.getContext('2d');
+  const edge=spriteSurface(48,h),e=edge.getContext('2d');
+  e.imageSmoothingEnabled=false;e.drawImage(board,board.width-48,0,48,board.height,0,0,48,h);
+  const seam=e.getImageData(0,0,48,h).data;
+  const lining=spriteSurface(w,h),l=lining.getContext('2d');
+  l.imageSmoothingEnabled=false;
+  l.drawImage(binding,4,77,binding.width-8,385,0,65,w,420);
+  const fabric=l.getImageData(0,0,w,h).data,frame=p.createImageData(w,h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const u=x/(w-1),d=Math.min(x,w-1-x),t=smooth(d/13);
+    // The center is rounded and fractionally darker; the exact outermost
+    // pixels remain identical to each adjacent board, including alpha.
+    const bx=47-Math.min(38,Math.floor(d*.76)),j=(y*48+bx)*4,k=(y*w+x)*4;
+    const inner=t*smooth((y-55)/18)*smooth((489-y)/24)*(fabric[k+3]/255);
+    const crown=1-.10*Math.sin(Math.PI*u)+.18*Math.exp(-Math.pow((u-.32)/.24,2));
+    const stitch=d>=5&&d<=7&&y>61&&y<484&&y%13<5;
+    for(let c=0;c<3;c++){
+      const material=mix(seam[j+c],fabric[k+c],inner*.84);
+      frame.data[k+c]=clamp(material*mix(1,crown,t)+(stitch?[35,24,12][c]:0),0,255);
+    }
+    frame.data[k+3]=seam[j+3];
+  }
+  p.putImageData(frame,0,0);
+  return strip;
+}
+function assembledCover(board,binding,hardwareOnly=false) {
   const surface=spriteSurface(1024,565),p=surface.getContext('2d');
   p.imageSmoothingEnabled=false;
   p.drawImage(board,0,0,BOARD_SEAM,565);
-  p.drawImage(binding,BOARD_SEAM,0,SPINE_END-BOARD_SEAM,565);
-  p.drawImage(mirroredSprite(board),SPINE_END,0,1024-SPINE_END,565);return surface;
+  if(!hardwareOnly)p.drawImage(boundJoint(board,binding),BOARD_SEAM,0);
+  p.drawImage(mirroredSprite(board),SPINE_END,0,1024-SPINE_END,565);
+  return surface;
 }
 
 function coverMaterialMask(source,kind,data) {
@@ -221,10 +254,23 @@ function tintCoverSprite(source,kind,palette,hardwareOnly=false) {
   if(cache.size>=12)cache.delete(cache.keys().next().value);cache.set(key,surface);return surface;
 }
 
+const softenedStackCache=new WeakMap();
+function softenedStack(source) {
+  if(softenedStackCache.has(source))return softenedStackCache.get(source);
+  const surface=spriteSurface(source.width,source.height),p=surface.getContext('2d');
+  p.drawImage(source,0,0);const image=p.getImageData(0,0,source.width,source.height),data=image.data;
+  for(let i=0;i<data.length;i+=4){
+    if(!data[i+3])continue;
+    const light=.28*data[i]+.59*data[i+1]+.13*data[i+2],tone=clamp(155+(light-155)*.76,0,255);
+    data[i]=mix(data[i],tone*1.16,.55);data[i+1]=mix(data[i+1],tone*1.025,.55);data[i+2]=mix(data[i+2],tone*.78,.61);
+  }
+  p.putImageData(image,0,0);softenedStackCache.set(source,surface);return surface;
+}
 let appliedPaletteKey='';
 function applyBookPalette(redraw=true) {
   if(!baseAssets.board)return;
   const palette=bookContent.palette;appliedPaletteKey=JSON.stringify(palette);
+  assets.stack=softenedStack(baseAssets.stack);
   assets.board=tintCoverSprite(baseAssets.board,'board',palette);
   assets.binding=tintCoverSprite(baseAssets.binding,'binding',palette);
   assets.frame=assembledCover(assets.board,assets.binding);
@@ -233,7 +279,7 @@ function applyBookPalette(redraw=true) {
   assets.closedSpine=tintCoverSprite(baseAssets.closedSpine,'leather',palette);
   // Paper edges keep their warm natural color when the covers are recolored.
   const guards=tintCoverSprite(baseAssets.board,'board',palette,true);
-  const empty=spriteSurface(128,565);assets.hardware=assembledCover(guards,empty);
+  const empty=spriteSurface(128,565);assets.hardware=assembledCover(guards,empty,true);
   textures.clear();shadedTextures.clear();
   if(redraw)draw();
 }
@@ -293,7 +339,7 @@ const pageBlockDepth=amount=>{
   const leaves=pageCount/2;
   // The displayed top leaf is not a stack beneath itself. One landed leaf
   // has no underlying block; the second leaf introduces the first layer.
-  return 34*clamp((clamp(amount)*leaves-1)/(leaves-1))*pageThickness();
+  return 27*clamp((clamp(amount)*leaves-1)/Math.max(1,leaves-1))*pageThickness();
 };
 const bindingRoll=amount=>.10+.55*smooth(clamp(amount)/.25)+.35*smooth((clamp(amount)-.70)/.30);
 const bindingFlex=()=>clamp(Math.sqrt(pageThickness()),.2,1);
@@ -464,7 +510,7 @@ function project(point,v,state=bookState(),widthScale=bookWidthScale()) {
   return projectSheetPoint({x:point.x,y:v*TURN_HEIGHT,z:point.z},state,widthScale);
 }
 
-const openSpineScale=()=>clamp(ClosedBooks3D.thickness(physicalPageCount(bookContent))/ClosedBooks3D.thickness(320),.2,2);
+const openSpineScale=()=>clamp(.30+.70*ClosedBooks3D.thickness(physicalPageCount(bookContent))/ClosedBooks3D.thickness(320),.42,1.32);
 function bookState() {
   const fraction=clamp((spread+turningDistance()*sine(motion?.progress||0))/(spreadCount()-1));
   const coverShift=Math.sin((fraction-.5)*Math.PI)*7;
@@ -486,7 +532,7 @@ function coverPoint(x,y) {
     // slope at either seam, so neither end tears away from the cover edge.
     const u=(x-BOARD_SEAM)/(SPINE_END-BOARD_SEAM),v=y/565,bow=16*u*u*(1-u)*(1-u);
     point.x+=(1-2*s.fraction)*7*bow*Math.sin(Math.PI*v);
-    point.y+=bow*(2+smooth((v-.75)/.25)*(5+pageThickness()*3));
+    point.y+=bow*(1.4+smooth((v-.82)/.18)*2.8);
   }
   return point;
 }
@@ -494,12 +540,13 @@ function coverPoint(x,y) {
 function cover(rect={x:0,y:0,w:1024,h:565},texture=assets.frame) {
   ctx.save();
   const outline=[];
-  for(let i=0;i<=30;i++)outline.push(coverPoint(rect.x+rect.w*i/30,rect.y));
-  for(let i=30;i>=0;i--)outline.push(coverPoint(rect.x+rect.w*i/30,rect.y+rect.h));
+  const cuts=[...new Set([...Array.from({length:31},(_,i)=>rect.x+rect.w*i/30),...Array.from({length:9},(_,i)=>mix(BOARD_SEAM,SPINE_END,i/8)).filter(x=>x>rect.x&&x<rect.x+rect.w)])].sort((a,b)=>a-b);
+  for(const x of cuts)outline.push(coverPoint(x,rect.y));
+  for(const x of cuts.slice().reverse())outline.push(coverPoint(x,rect.y+rect.h));
   path(outline);ctx.clip();
   const rows=rect.h>100&&rect.x<SPINE_END&&rect.x+rect.w>BOARD_SEAM?8:1;
-  for(let row=0;row<rows;row++)for(let i=0;i<30;i++) {
-    const x0=rect.x+rect.w*i/30,x1=rect.x+rect.w*(i+1)/30;
+  for(let row=0;row<rows;row++)for(let i=0;i<cuts.length-1;i++) {
+    const x0=cuts[i],x1=cuts[i+1];
     const y0=rect.y+rect.h*row/rows,y1=rect.y+rect.h*(row+1)/rows;
     quad(texture,[{x:x0,y:y0},{x:x1,y:y0},{x:x1,y:y1},{x:x0,y:y1}],
       [coverPoint(x0,y0),coverPoint(x1,y0),coverPoint(x1,y1),coverPoint(x0,y1)]);
@@ -507,6 +554,28 @@ function cover(rect={x:0,y:0,w:1024,h:565},texture=assets.frame) {
   ctx.restore();
 }
 
+// The woven endbands sit inside the leather case at the head and tail of
+// the sewn book block. They move with the flexible case, not with the free
+// corner of a page. The actual page meshes occlude them naturally.
+function paintBindingEndbands() {
+  const width=SPINE_END-BOARD_SEAM,span=width*(.34+.18*clamp(pageThickness()));
+  const center=clamp(mix(BOARD_SEAM,SPINE_END,bookState().fraction),BOARD_SEAM+span/2,SPINE_END-span/2);
+  const left=center-span/2,right=center+span/2;
+  for(const [y0,y1] of [[34,41],[477,486]]) {
+    const endCurve=x=>2.7*Math.sin(Math.PI*clamp((x-left)/span));
+    const q=(x,y)=>coverPoint(x,y+endCurve(x));
+    const strip=(a,b,c,d,color)=>{
+      ctx.fillStyle=color;path([q(a,c),q(b,c),q(b,d),q(a,d)]);ctx.fill();
+    };
+    const count=18;
+    for(let i=0;i<count;i++){
+      const a=mix(left,right,i/count),b=mix(left,right,(i+1)/count);
+      strip(a,b,y0-1,y1,coverInk(.48));
+      strip(a,b,y0+1,y1-1,i%4===0?'#a37b59':i%4===1?'#c9ac80':i%4===2?'#ad8b62':'#bd9d71');
+      strip(a,b,y0,y0+1,'#d7bd92');
+    }
+  }
+}
 function path(points) {
   ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);
   points.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));ctx.closePath();
@@ -733,7 +802,7 @@ function drawCoverScene() {
   ctx.save();ctx.translate((CX-closedCenter)*amount,-closedLift);
   ctx.save();ctx.globalAlpha=1-smooth((amount-.95)/.05);
   cover({x:receiving<0?0:512,y:0,w:512,h:565});drawInside(receiving);
-  cover({x:BOARD_SEAM,y:0,w:SPINE_END-BOARD_SEAM,h:565});
+  cover({x:BOARD_SEAM,y:0,w:SPINE_END-BOARD_SEAM,h:565});paintBindingEndbands();
   const coverPage=edge==='front'?-1:pageCount;
   const chain=resting(receiving,1),number=edge==='front'?0:pageCount-1;
   stacks(chain,receiving,1);mesh(chain,litViewport(number,chain,receiving),receiving);
@@ -961,7 +1030,7 @@ function updateManualPageTurn(pointer){
    const half=focused?leafFrame(focusSideFor()):null;
    ctx.beginPath();ctx.ellipse(half?half.cx:500,594,half?half.width*.44:(closedEdge?220:430)*bookWidthScale(),23,0,0,Math.PI*2);ctx.fill();ctx.restore();
    if(coverMotion||closedEdge){drawCoverScene();ctx.restore();notifyView();return;}
-   cover();
+   cover();paintBindingEndbands();
    const p=motion?motion.progress:0,fractional=spread+turningDistance()*sine(p);
    const left=resting(-1,clamp(fractional/(spreadCount()-1))),right=resting(1,clamp(1-fractional/(spreadCount()-1)));
    let leftNumber=spread*2-1,rightNumber=spread*2;
@@ -978,7 +1047,7 @@ function updateManualPageTurn(pointer){
       mesh(chain,viewport(front),motion.direction,0,viewport(back));
       if(paperSurfaceFrame){const renderer=paperRenderer();renderer.composite(ctx);lastRender={...renderer.stats,turns:lastRender.turns||0};paperSurfaceFrame=false;}
    }
-   if(leftNumber<0)cover({x:512,y:530,w:512,h:35});else if(rightNumber>=pageCount)cover({x:0,y:530,w:512,h:35});else cover({x:0,y:530,w:1024,h:35});
+   // The board is already behind the page block. Do not repaint its lower rim across the sewn paper edge.
    if(leftNumber<0)redrawInsideCorner(-1);if(rightNumber>=pageCount)redrawInsideCorner(1);
    if(!motion&&!focusShift){
      const mark=Number.isInteger(edgeBookmark)?edgeBookmark:bookmarkPage;
@@ -996,7 +1065,7 @@ function updateManualPageTurn(pointer){
    }
    ctx.restore();notifyView();
  }
- function state(){return {page:bookmarkPage,visibleStart:Math.min(Math.max(0,readingPageCount()-1),Math.max(0,spread*2-1)),visibleEnd:Math.min(readingPageCount()-1,spread*2),atStart:spread===0,atEnd:spread>=spreadCount()-1,closed:closedEdge,trimWidth:Math.min(.98,(coverPoint(1024,565).x-coverPoint(0,565).x)/1000+.04),turning:!!motion||!!coverMotion||!!focusShift,spread,focusBounds:focusBounds(),wholeBounds:wholeBounds(),focusMode,edgeBookmark,ribbonHit,progress:motion?.progress??focusShift?.progress??0,stats:{...lastRender}};}
+ function state(){return {page:bookmarkPage,visibleStart:Math.min(Math.max(0,readingPageCount()-1),Math.max(0,spread*2-1)),visibleEnd:Math.min(readingPageCount()-1,spread*2),atStart:spread===0,atEnd:spread>=spreadCount()-1,closed:closedEdge,trimWidth:Math.min(.98,(coverPoint(1024,565).x-coverPoint(0,565).x)/1000+.04),turning:!!motion||!!coverMotion||!!focusShift,spread,focusBounds:focusBounds(),wholeBounds:wholeBounds(),focusMode,progress:motion?.progress??focusShift?.progress??0,stats:{...lastRender}};}
  function publish(){onState?.(state());}
  function finish(commit){
    if(!motion)return;

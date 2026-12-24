@@ -27,15 +27,15 @@ function figure(id){
  const xs=projected.map(p=>p[0]),ys=projected.map(p=>p[1]);
  const left=Math.min(...xs),top=Math.max(...ys),width=Math.max(...xs)-left,height=top-Math.min(...ys);
  const artWidth=Math.max(.035,width,height*.58)*1.24,artHeight=Math.max(.035,height,width*.58)*1.24;
- const grid=[];
- for(let y=0;y<=4;y++)for(let x=0;x<=4;x++){
-  const u=x/4,v=y/4;
+ const steps=figurePins[id]?.length>4?6:4;const grid=[];
+ for(let y=0;y<=steps;y++)for(let x=0;x<=steps;x++){
+  const u=x/steps,v=y/steps;
   grid.push(surface(left+(u-.5)*artWidth+width*.5,top-(v-.5)*artHeight-height*.5));
  }
- const uv=grid.map((_,i)=>[i%5/4,Math.floor(i/5)/4]);
+ const uv=grid.map((_,i)=>[i%(steps+1)/steps,Math.floor(i/(steps+1))/steps]);
  const triangles=[];
- for(let y=0;y<4;y++)for(let x=0;x<4;x++){
-  const i=y*5+x;triangles.push([i,i+1,i+6],[i,i+6,i+5]);
+ for(let y=0;y<steps;y++)for(let x=0;x<steps;x++){
+  const i=y*(steps+1)+x;triangles.push([i,i+1,i+steps+2],[i,i+steps+2,i+steps+1]);
  }
  const hipAt=new Map();
  const pins=figurePins[id];
@@ -47,12 +47,21 @@ function figure(id){
   // at each authored landmark. Each pin projects exactly onto its own star.
   const avg=key=>measured.reduce((n,p)=>n+p[key],0)/measured.length;
   const cx=avg('x'),cy=avg('y'),cs=avg('s'),ct=avg('t');
-  const sign=(a,b,c,k,l)=>Math.sign((b[k]-a[k])*(c[l]-a[l])-(b[l]-a[l])*(c[k]-a[k]));
-  const [a,b,c]=measured,hand=sign(a,b,c,'x','y')*sign(a,b,c,'s','t')||1;
-  let cosine=0,sine=0,den=0;
-  for(const p of measured){const x=p.x-cx,y=(p.y-cy)*hand;den+=x*x+y*y;cosine+=x*(p.s-cs)+y*(p.t-ct);sine+=x*(p.t-ct)-y*(p.s-cs);}
-  cosine/=den;sine/=den;
-  const fitted=(x,y)=>[cs+(x-cx)*cosine-(y-cy)*hand*sine,ct+(x-cx)*sine+(y-cy)*hand*cosine];
+  // Choose the orientation from every landmark, not the sign of one noisy
+  // three-point triangle (e.g. the nearly collinear stars of Aries).
+  const candidate=hand=>{
+    let cosine=0,sine=0,den=0;
+    for(const p of measured){
+      const x=p.x-cx,y=(p.y-cy)*hand;den+=x*x+y*y;
+      cosine+=x*(p.s-cs)+y*(p.t-ct);sine+=x*(p.t-ct)-y*(p.s-cs);
+    }
+    cosine/=den;sine/=den;
+    const fitted=(x,y)=>[cs+(x-cx)*cosine-(y-cy)*hand*sine,ct+(x-cx)*sine+(y-cy)*hand*cosine];
+    const error=measured.reduce((sum,p)=>{const [s,t]=fitted(p.x,p.y);return sum+(s-p.s)**2+(t-p.t)**2;},0);
+    return {error,fitted};
+  };
+  const fits=[candidate(1),candidate(-1)].sort((a,b)=>a.error-b.error);
+  const {fitted}=fits[0];
   for(let i=0;i<uv.length;i++){
    const [x,y]=uv[i],[s,t]=fitted(x,y);
    let ds=0,dt=0,total=0;
@@ -66,7 +75,7 @@ function figure(id){
    const x=px/128,y=py/128,k=uv.length;
    const contains=([a,b,c])=>[[a,b],[b,c],[c,a]].every(([j,h])=>(uv[h][0]-uv[j][0])*(y-uv[j][1])-(uv[h][1]-uv[j][1])*(x-uv[j][0])>=-1e-10);
    const existing=uv.findIndex(([u,v])=>Math.abs(u-x)+Math.abs(v-y)<1e-9);
-   if(existing>=0){hipAt.set(existing,hip);continue;}
+   if(existing>=0){grid[existing]=positions.get(hip);hipAt.set(existing,hip);continue;}
    const which=triangles.findIndex(contains);if(which<0)continue;
    const [a,b,c]=triangles[which];uv.push([x,y]);grid.push(positions.get(hip));
    hipAt.set(k,hip);triangles.splice(which,1,[a,b,k],[b,c,k],[c,a,k]);
@@ -87,6 +96,10 @@ function figure(id){
  }
  for(const tri of triangles)split(...tri);
  const result={grid,index,uv,triangles:fine,hipAt};figures.set(id,result);return result;
+}
+export function figureLandmarkPositions(sky,id,camera){
+ const f=figure(id);if(!f)return [];
+ return [...f.hipAt].map(([i,hip])=>({hip,uv:f.uv[i],screen:camera.point(sky.starById.get(hip)?.direction||sky.horizontalFromICRS(f.grid[i]))}));
 }
 function projectedFigure(sky,id,camera,m,r){
  if(!id||!sky.horizontalFromICRS||typeof Image==='undefined')return;

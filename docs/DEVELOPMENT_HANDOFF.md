@@ -1,3 +1,11 @@
+# Telescope chart polish and phone Motion View
+
+Measured Hipparcos nodes, more accurate zodiac engraving registration, sky shading and optional phone aiming. [Handoff](history/2026-12-24-observatory-polish-motion.md).
+
+# Book binding and Gameplay update actions
+
+Continuous woven leather joint and compact update controls beside Offline Play. [Handoff](history/2026-12-24-binding-and-updates.md).
+
 # Larger physical and portrait book view
 
 Full safe viewport and two dock sections, physical single-page portrait swipes and pinch-to-zoom. [Handoff](history/2026-12-24-larger-portrait-book.md).
