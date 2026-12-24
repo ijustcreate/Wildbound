@@ -49,7 +49,7 @@ export function drawMultiplayerFrame(root,game,dt,Renderer){
  const whaleOnly=whaleScenesOnly&&whalePlayers.every(p=>whaleScene(p)===whaleScene(whalePlayers[0]));
  if(whaleOnly&&whalePlayers.length&&game.phase==='play'){
   configureMapHud(root,game);
-  root.splitViews=null;root.cameraOverride=null;root.cameraOwnerIds=whalePlayers.map(p=>p.id);root.clearSplitRenderers();
+  root.splitViews=null;root.cameraOverride=null;root.cameraOwnerIds=whalePlayers.map(p=>p.id);root.clearSplitRenderers();root.splitMotion?.clearPanePositions();
   const {w,h}=root.resize();drawWhaleRoom(root.ctx,game,whalePlayers[0],root.animator,{width:w,height:h,fullScreen:true});return true;
  }
  const whaleMixed=whalePlayers.length>0;
@@ -63,7 +63,7 @@ export function drawMultiplayerFrame(root,game,dt,Renderer){
  const differentMaps=(partitioned||whaleMixed||aquariumMixed)&&new Set(players.map(p=>maps.get(p.id))).size>1;
  // Coordinates on different maps have no bearing on the pane divider.
  const saved=cameraSettings();
- const s={...saved,enabled:saved.enabled||differentMaps,gameplayScale:true,dynamicSplit:saved.dynamicSplit&&!differentMaps,reducedMotion:saved.reducedMotion||!!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches};
+ const s={...saved,enabled:saved.enabled||differentMaps,gameplayScale:true,dynamicSplit:saved.dynamicSplit&&!differentMaps,disconnectedMaps:differentMaps,reducedMotion:saved.reducedMotion||!!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches};
  root.frameSerial=(root.frameSerial||0)+1;
  root.multiplayerPolicy ||= new MultiplayerCamera();root.splitMotion ||= new SplitScreenMotion();
  root.splitMotion.tick(cameraPlayers,dt,s.reducedMotion);
@@ -77,7 +77,7 @@ export function drawMultiplayerFrame(root,game,dt,Renderer){
  if(!differentMaps&&(!s.enabled||players.length<2||game.trainTest?.wildLandsOverview)||game.phase!=='play'||game.openingBoard||game.worldTravel||game.realm){
   if(root.splitViews?.length&&game.phase==='play'){root.fadingSeams={lines:root.splitSeams||[],alpha:root.seamAlpha||0,at:root.splitMotion.time};const previous=root.splitViews.find(v=>v.players.some(p=>players.some(q=>q.id===p.id)));if(roomChanged&&previous&&players.length===1){root.camera={x:players[0].x,y:players[0].y,zoom:previous.camera.zoom};root.portalActors=null;}}
   configureMapHud(root,game);
-  root.splitViews=null;root.cameraOverride=null;root.cameraOwnerIds=players.map(p=>p.id);root.multiplayerPolicy=new MultiplayerCamera();root.clearSplitRenderers();root.splitBirth=null;root.topologyFrame=null;
+  root.splitViews=null;root.cameraOverride=null;root.cameraOwnerIds=players.map(p=>p.id);root.multiplayerPolicy=new MultiplayerCamera();root.clearSplitRenderers();root.splitMotion.clearPanePositions();root.splitBirth=null;root.topologyFrame=null;
   return drawSharedLayer(root,game,dt,players[0],partitioned&&players.length>0);
  }
  const {w,h}=root.resize(),area=root.uiPlayArea;
@@ -89,7 +89,7 @@ export function drawMultiplayerFrame(root,game,dt,Renderer){
  shared.x-=(area.x-.5)*w/shared.zoom;
  const raw=root.multiplayerPolicy.update(players,w,h,dt,s,partitioned||whaleMixed||aquariumMixed?roomFor:()=>null);
  root.cameraFollowSpeed=s.followSpeed;root.cameraZoomFloor=s.minZoom;root.cameraOwnerIds=players.map(p=>p.id);
- if(raw.length<2){configureMapHud(root,game);const wasSplit=!!root.splitViews;if(wasSplit)root.fadingSeams={lines:root.splitSeams||[],alpha:root.seamAlpha||0,at:root.splitMotion.time};root.splitViews=null;root.cameraOverride=shared;if(wasSplit)root.camera={...root.cameraOverride};root.clearSplitRenderers();root.splitBirth=null;root.topologyFrame=null;root.multiplayerPolicy.availableBounds=null;return drawSharedLayer(root,game,dt,players[0],partitioned);}
+ if(raw.length<2){configureMapHud(root,game);const wasSplit=!!root.splitViews;if(wasSplit)root.fadingSeams={lines:root.splitSeams||[],alpha:root.seamAlpha||0,at:root.splitMotion.time};root.splitViews=null;root.cameraOverride=shared;if(wasSplit)root.camera={...root.cameraOverride};root.clearSplitRenderers();root.splitMotion.clearPanePositions();root.splitBirth=null;root.topologyFrame=null;root.multiplayerPolicy.availableBounds=null;return drawSharedLayer(root,game,dt,players[0],partitioned);}
  const {cells,seams}=root.splitMotion.layout(raw,w,h,dt,s);
  const paneKey=cell=>'pane:'+cell.players.map(p=>p.id).sort().join(',')+':'+maps.get(cell.players[0].id);
  configureMapHud(root,game,differentMaps?cells.map(cell=>({key:paneKey(cell),ids:cell.players.map(p=>p.id)})):null);root.multiplayerPolicy.availableBounds=s.dynamicSplit?new Map(cells.map(c=>[c.key,{w:c.safe,h:c.safe}])):null;

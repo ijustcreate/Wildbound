@@ -224,7 +224,7 @@ async function checkPassPlay(page,width,height,button,measure,fullyVisible){
     assert.equal((await saved()).cursor,cursor,'played '+from+to);
   };
   const options=()=>button('Options').tap();
-  const prompt=()=>button('2P').tap();
+  const prompt=()=>button('2P · One controller').tap();
   const confirm=()=>button('Confirm').tap();
   const flip=button('Flip each turn');
   await reopen(true);

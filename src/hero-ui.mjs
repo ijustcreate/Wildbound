@@ -1203,7 +1203,13 @@ export class HeroUI {
       let panel=this.storageBackdrops.get(p.room);
       if(!panel){panel=el('section',null,'hero-panel private-storage-room storage-room-backdrop');const canvas=el('canvas',null,'room-view');canvas.setAttribute('aria-label','Storage room behind shop');panel.append(el('header','STORAGE'),canvas,el('p','Storage remains open'));this.root.prepend(panel);this.storageBackdrops.set(p.room,panel);}
       panel.classList.toggle('twilight-reality-panel',inTwilightReality(game,p));
-      const box=storagePanelBox(game,p,bounds,{width:420,height:bounds.height-36,side:p.ui?.shop==='outfit'||p.ui?.shop==='outfit-intro'?'right':'left'});
+      const hemming=p.ui?.shop==='outfit'||p.ui?.shop==='outfit-intro';
+      const compact=p.ui?.shop==='outfit-intro'||(hemming&&!p.outfits?.[p.ui.outfitIndex]?.unlocked);
+      const editorWidth=compact?(p.ui?.shop==='outfit-intro'?430:470):Math.min(640,bounds.width*.52);
+      const split=game.phase==='play'&&renderer?.canvas?.parentElement===this.root.parentElement&&renderer?.splitViews?.length;
+      const onlyShop=game.players.every(q=>q===p||!q.ui&&!q.room);
+      const besideHemming=hemming&&onlyShop&&!split&&(compact||bounds.width>=720)&&bounds.width-editorWidth>=320;
+      const box=storagePanelBox(game,p,bounds,{width:besideHemming?bounds.width-editorWidth-42:420,height:bounds.height-36,side:besideHemming?'left':hemming?'right':'left',rightEdge:bounds.width-editorWidth-24},besideHemming);
       Object.assign(panel.style,{position:'absolute',left:box.x+'px',top:box.y+'px',width:box.width+'px',height:box.height+'px',zIndex:'0',pointerEvents:'none'});
       this.room(panel.querySelector('canvas'),game,p,game.portals.find(d=>d.id===p.room),renderer);
     }
@@ -1289,19 +1295,22 @@ export class HeroUI {
     // private storeroom map a stable centered dialog footprint, even in lobby.
     if(panel.classList.contains('outfit-keeper')){
       const intro=p.ui.shop==='outfit-intro',locked=!!panel.querySelector('.outfit-locked-body'),compact=intro||locked;
+      // Hemming's bench is on the right of private storage. On a solo display
+      // dock beside it; with multiple players retain their existing owning rail.
+      const side=layout.size===1?'right':box.side;
       if(compact){
         const maxWidth=intro?430:470, narrow=bounds.width<500;
         const wanted=intro?(narrow?268:218):(narrow?350:310);
         if(layout.size===1){
           const width=Math.max(1,Math.min(maxWidth,bounds.width-24)),height=Math.max(1,Math.min(wanted,bounds.height-24));
-          box={x:narrow?(bounds.width-width)/2:12,y:Math.max(12,bounds.height-height-70),width,height,side:narrow?'center':'left'};
+          box={x:narrow?(bounds.width-width)/2:side==='right'?bounds.width-width-12:12,y:Math.max(12,bounds.height-height-70),width,height,side:narrow?'center':side};
         }else{
           const width=Math.min(maxWidth,box.width),height=Math.min(wanted,box.height);
           box={...box,width,height,x:box.x+(box.width-width)/2,y:box.y+box.height-height};
         }
       }else if(layout.size===1){
         const portrait=bounds.width<720,width=Math.max(1,Math.min(640,portrait?bounds.width-16:bounds.width*.52)),height=Math.max(1,Math.min(bounds.height-(portrait?44:20),900));
-        box={x:portrait?(bounds.width-width)/2:12,y:portrait?Math.max(36,(bounds.height-height)/2):(bounds.height-height)/2,width,height,side:portrait?'center':'left'};
+        box={x:portrait?(bounds.width-width)/2:side==='right'?bounds.width-width-12:12,y:portrait?Math.max(36,(bounds.height-height)/2):(bounds.height-height)/2,width,height,side:portrait?'center':side};
       }
     }
     else if(layout?.size===1&&panel.classList.contains('quidditch-board-session'))
@@ -1359,7 +1368,7 @@ export class HeroUI {
     if(touchPanel){
       const landscape=bounds.width>bounds.height;
       const wide=landscape&&panel.matches('.inventory-workbench,.chest-redesign,.storage-shop');
-      if(!panel.classList.contains('npc-dialogue-session')){
+      if(!panel.classList.contains('npc-dialogue-session')&&!panel.classList.contains('outfit-keeper')){
         const maxWidth=wide?(panel.classList.contains('inventory-workbench')?800:700):box.width;
         box={...centeredPopupBox(bounds.width,bounds.height,maxWidth,box.height+16,8),side:'center'};
       }

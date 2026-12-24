@@ -1,0 +1,6 @@
+# Preserve split-screen sides on disconnected travel (BUG-01205)
+
+- The renderer previously switched from spatial cells to roster-index rectangles on entry to a disconnected scene, which could swap left/right or top/bottom ownership even though players never crossed.
+- Remember each active pane owner's normalized screen-space centroid. When multiple disconnected maps are drawn, match the static rectangles to previous screen positions (new owners fill remaining slots). In Auto mode keep the prior two-player split axis; explicit orientation settings still apply. Shared camera reunions clear the saved positions and connected scenes resume spatial split behavior.
+- The layout check is bounded by local player count; no new canvas snapshots, assets, world queries, or render passes.
+- Focused Node camera tests: 29/29; reversed ownership, top/bottom, explicit settings, viewport resize, four-owner quadrant placement, and changing group counts. Native verification script exercises actual whale entry, cabin changes, shared-world reunion, and wardrobe portal entry and return (15/15 native checks, zero renderer console errors). Native run uses a hidden, muted Electron window and a disposable save profile.

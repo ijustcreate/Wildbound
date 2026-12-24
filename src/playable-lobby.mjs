@@ -364,7 +364,8 @@ export class PlayableLobby {
     const viewportKey=[bounds.width,bounds.height,canvasBounds.left-bounds.left,canvasBounds.top-bounds.top,canvasBounds.width,canvasBounds.height].join('|');
     const resized=viewportKey!==this.panelViewportKey;
     const shortExpedition=p=>this.nodes.get(p.id)?.matches('.expedition-menu:not(.is-classic)');
-    const key=[viewportKey,players.length,view.x,view.y,view.zoom,...open.map(p=>`${p.id}:${this.state.members.get(p.id)?.panel}:${shortExpedition(p)}`)].join('|');
+    const mouse=open.some(p=>this.state.members.get(p.id)?.panel==='floo-witch')?flooMouseInteraction(this.state.flooMouse):null;
+    const key=[viewportKey,players.length,view.x,view.y,view.zoom,mouse?.x,mouse?.y,...open.map(p=>`${p.id}:${this.state.members.get(p.id)?.panel}:${shortExpedition(p)}`)].join('|');
     if(key===this.panelLayoutKey)return;
     this.panelViewportKey=viewportKey;
     const expeditionGrid=open.length>1&&open.every(p=>this.state.members.get(p.id)?.panel==='environment');
@@ -404,6 +405,15 @@ export class PlayableLobby {
         box.x=(bounds.width-box.width)/2;box.y=(bounds.height-box.height)/2;
       }
       if(this.state.members.get(p.id)?.panel==='environment'&&players.length===1){box.x=(bounds.width-box.width)/2;box.y=(bounds.height-box.height)/2;}
+      const mouseDialogue=this.state.members.get(p.id)?.panel==='floo-witch'&&mouse;
+      if(mouseDialogue&&open.length===1){
+        // Project the live tutor's position (not its original fireplace spawn) through the lobby camera.
+        const x=canvasBounds.left-bounds.left+canvasBounds.width/2+(mouse.x-view.x)*view.zoom;
+        const y=canvasBounds.top-bounds.top+canvasBounds.height/2+(mouse.y-16-view.y)*view.zoom;
+        Object.assign(box,anchoredPopupBox(bounds.width,bounds.height,box.width,box.height,x,y));
+        // Prefer an unobstructed side of the tiny NPC rather than covering it at the left edge.
+        if(x-box.width-12<8&&x+12+box.width<=bounds.width-8)box.x=x+12;
+      }
       if(['difficulty','dice-count'].includes(this.state.members.get(p.id)?.panel)){
         panel.style.transition='none';
         const menu=this.state.members.get(p.id)?.panel;
@@ -418,7 +428,7 @@ export class PlayableLobby {
       }
       panel.style.position='absolute';panel.style.boxSizing='border-box';
       // A viewport resize must be immediate; party joins may still animate docks.
-      if(resized||expeditionGrid||pairedCreators)panel.style.transition='none';else panel.style.removeProperty('transition');
+      if(resized||expeditionGrid||pairedCreators||mouseDialogue)panel.style.transition='none';else panel.style.removeProperty('transition');
       panel.style.zoom=String(scale);
       panel.style.left=box.x/scale+'px';panel.style.top=box.y/scale+'px';
       panel.style.width=box.width/scale+'px';panel.style.height=box.height/scale+'px';panel.style.maxHeight=box.height/scale+'px';
@@ -449,14 +459,18 @@ export class PlayableLobby {
     if(panel==='chess-table'){
       if(p.room||p.lobbyDisconnected||!lobbyObjectInReach(LOBBY_CHESS_TABLE,s))return;
       const sessions=this.chessPractice??=new WeakMap();
-      let guest=sessions.get(p);
-      if(!guest){
-        guest={id:p.id,name:p.name,hp:100,field:{chessArmies:{wizard:true}}};
-        sessions.set(p,guest);
-      }
-      // Keep practice history separate, but never invent an explorer's equipment.
-      Object.assign(guest,{device:p.device,x:s.x,y:s.y,inventory:p.inventory,equipment:p.equipment});
-      if(openWildboundChess({players:[guest],phase:'lobby',trainAudio:this.getGame()?.trainAudio},guest,'lobby:chess')){
+      // Practice chess is isolated from character saves, but every actual lobby
+      // explorer can be offered a seat. Unassigned controllers can join as
+      // temporary chess guests without creating a new adventure character.
+      const guests=this.getGame().players.filter(q=>q.id===p.id||(!q.room&&!q.lobbyDisconnected&&this.state.members.get(q.id)?.spawned)).map(q=>{
+        let guest=sessions.get(q);
+        if(!guest){guest={id:q.id,hp:100,field:{chessArmies:{wizard:true}}};sessions.set(q,guest);}
+        const member=this.state.members.get(q.id);
+        Object.assign(guest,{name:q.name,device:q.device,controllerFamily:q.controllerFamily,x:member?.x,y:member?.y,inventory:q.inventory,equipment:q.equipment});
+        return guest;
+      });
+      const guest=guests.find(q=>q.id===p.id);
+      if(openWildboundChess({players:guests,phase:'lobby',chessGuestControllers:true,trainAudio:this.getGame()?.trainAudio},guest,'lobby:chess')){
         this.state.invalidate(this.getGame().players);this.sound?.('ui');
       }
       return;

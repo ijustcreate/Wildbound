@@ -16,7 +16,7 @@ import {dynamicShadowsEnabled} from './shadow-settings.mjs';
 import {runtimeSun} from './realtime-shadows.mjs';
 import {ITEMS,itemKind} from './items.mjs';
 import {boardUnitScale, soldierScale, armyDirection, chessIdle, teamColors, drawSoldier, chessTiming, wizardFrame, pawnSpeech, captureWitnesses, drawDefeat, drawReaction} from './wildbound-chess-armies.mjs';
-import {controllerButtonNames,controllerMenuButtons} from './controls.mjs';
+import {controllerButtonNames,controllerMenuButtons,controllerFamily} from './controls.mjs';
 import {expeditionPlayers,expeditionReality,expeditionRoom} from './expedition-player-layers.mjs';
 import {rectangle,polygon,pixelEdge,chessTile,chessOutlines,kingBadge} from './wildbound-chess-highlights.mjs';
 import {CHESS_RIVALS, WildboundChess, chessCheckers, chessIndex, chessMoveHints, chessCaptureSources, chessSquare, chessThreatenedSquares, chooseChessMove, legalChessMoves} from './wildbound-chess.mjs';
@@ -520,6 +520,16 @@ function rotateBoard(state, step, delay=0) {
   animateBoard(state);
 }
 
+// Manual turns are independent of piece-selection locks. Keep every fresh
+// rotation press, retarget from the currently interpolated angle, and preserve
+// an automatic handoff that is waiting for a Wizard Chess piece to finish.
+function manualRotateBoard(state, step) {
+  if (!state.invite.hidden || !state.picker.hidden || state.promotionMoves) return false;
+  const delay = Math.max(0, (state.rotation?.started ?? 0) - performance.now());
+  rotateBoard(state,step,delay);
+  return true;
+}
+
 // Keep the manually chosen angle as White's view. On mate there is no handoff.
 function blackView(game, flipTurns) {
   if (!game.passAndPlay || !flipTurns) return false;
@@ -650,8 +660,9 @@ function update(state) {
     }
     state.captureSources=state.captureCandidates;
   }else state.captureSources=null;
-  state.challenge.hidden = local || localChessOpponents(state.world,state.hero).length !== 1;
+  state.challenge.hidden = local || (!state.world.chessGuestControllers && localChessOpponents(state.world,state.hero).length !== 1);
   state.twoPlayer.hidden = local;
+  state.separatePlay.hidden = !state.world.chessGuestControllers && localChessOpponents(state.world,state.hero).length !== 1;
   state.twoPlayer.disabled = !!state.promotionMoves;
   state.twoPlayer.setAttribute('aria-pressed',String(game.passAndPlay));
   state.flipToggle.hidden = !game.passAndPlay;
@@ -874,8 +885,9 @@ function chooseRival(state, open) {
 function showChessPrompt(state, message) {
   state.invite.hidden = !message;
   state.invite.classList.toggle('wb-chess-confirm',!!state.confirming);
+  state.inviteYes.hidden = !!state.waitingForPad;
   state.inviteYes.textContent = state.confirming ? 'Confirm' : 'Yes';
-  state.inviteNo.textContent = state.confirming ? 'Cancel' : 'No';
+  state.inviteNo.textContent = state.confirming || state.waitingForPad ? 'Cancel' : 'No';
   for (const node of [state.board,state.dock,state.teacher.panel]) node.inert = !!message;
   refreshChessOwner(state);
   if (message) {
@@ -890,6 +902,56 @@ function setOffer(state, offer, recipient) {
   showChessPrompt(state,offer && `${state.hero.name || 'Another explorer'} has challenged you to chess. Would you like to play?`);
 }
 
+function beginSeparateGame(state) {
+  if (state.match || state.promotionMoves || !state.invite.hidden) return;
+  chooseRival(state,false);
+  toggleOptions(state,false);
+  if (state.world.chessGuestControllers) {
+    cancelRival(state);
+    state.waitingForPad=true;
+    showChessPrompt(state,'Separate controllers: press the bottom face button on controller 2 to join as Black.');
+    return;
+  }
+  const recipient=localChessOpponents(state.world,state.hero)[0];
+  const offer=recipient&&requestLocalChess(state.world,state.hero,recipient);
+  if(offer)setOffer(state,offer,recipient);
+}
+
+function chessJoinGesture(state,pad,previous,mapping) {
+  // An unrelated controller cannot play the current player's turn. A fresh
+  // confirm / interact from another pad may only claim a vacant lobby seat.
+  return !!state.world.chessGuestControllers && !state.match && !state.endless && !state.confirming && !state.offer && !state.promotionMoves &&
+    state.hero.device!==`pad:${pad.index}` && pad.connected!==false &&
+    (state.waitingForPad || (!state.game.passAndPlay && state.invite.hidden)) &&
+    [mapping.confirm,3].some(index=>pad.buttons[index]?.pressed&&!previous[index]);
+}
+
+function joinLobbyChess(state,pad,previous,mapping) {
+  if(!chessJoinGesture(state,pad,previous,mapping))return false;
+  const device=`pad:${pad.index}`;
+  let guest=state.world.players.find(p=>p.device===device);
+  if(!guest){
+    guest={id:`chess-guest:${pad.index}`,name:'Player 2',device,hp:100,inventory:[],equipment:{},field:{}};
+    state.world.players.push(guest);
+  }
+  guest.controllerFamily=controllerFamily(pad);
+  const offer=requestLocalChess(state.world,state.hero,guest);
+  if(!offer)return false;
+  const waiting=!!state.waitingForPad;
+  state.waitingForPad=false;
+  if(waiting){
+    const {match}=answerLocalChess(state.world,guest,offer.id,true);
+    showChessPrompt(state,null);
+    if(match)startLocalMatch(state,match);
+    else queueRival(state);
+  }else{
+    chooseRival(state,false);
+    setOffer(state,offer,guest);
+    state.inviteText.textContent=`${guest.name}, join ${state.hero.name||'Player 1'} as Black?`;
+    state.inviteYes.focus({preventScroll:true});
+  }
+  return true;
+}
 function confirmTwoPlayer(state) {
   if (state.match || state.promotionMoves || !state.invite.hidden) return;
   cancelRival(state);
@@ -900,6 +962,11 @@ function confirmTwoPlayer(state) {
 }
 
 function answerChessPrompt(state, accept) {
+  if(state.waitingForPad){
+    state.waitingForPad=false;
+    showChessPrompt(state,null);
+    update(state);queueRival(state);return;
+  }
   if (!state.confirming) return respondToOffer(state,accept);
   state.confirming = false;
   showChessPrompt(state,null);
@@ -923,6 +990,8 @@ function answerChessPrompt(state, accept) {
 }
 
 function startLocalMatch(state, match) {
+  chooseRival(state,false);
+  toggleOptions(state,false);
   state.solo = {wizardRequested:state.wizardRequested,boardType:state.boardType,teams:structuredClone(state.teams),focus:state.focus,game:state.game,angle:angleAt(state,performance.now()),detent:state.detent};
   cancelRival(state);
   Object.assign(state,{match,game:match.game,angle:0,detent:0,rotation:null,motion:null,
@@ -932,6 +1001,7 @@ function startLocalMatch(state, match) {
   refreshChessOwner(state);
   resetChessPresentation(state);
   update(state);
+  state.canvas.focus({preventScroll:true});
 }
 
 function respondToOffer(state, accept) {
@@ -982,9 +1052,9 @@ function controller(state, pad, previous, mapping) {
     else dismiss(state);
     return;
   }
-  if(twoPlayers(state) && state.rotation && boardTurning(state))return;
   const turn = Number(!!edge(7)) - Number(!!edge(6));
-  if(turn&&state.invite.hidden&&state.picker.hidden)rotateBoard(state,turn);
+  if(turn&&manualRotateBoard(state,turn))return;
+  if(twoPlayers(state) && state.rotation && boardTurning(state))return;
   const now = performance.now();
   const x = pad.axes[0] || 0, y = pad.axes[1] || 0;
   const direction = pad.buttons[14]?.pressed ? [-1,0] : pad.buttons[15]?.pressed ? [1,0] : pad.buttons[12]?.pressed ? [0,-1] : pad.buttons[13]?.pressed ? [0,1] :
@@ -1100,7 +1170,7 @@ export function openWildboundChess(world, hero, table=null) {
   };
   const close = button('Close', () => dialog.close());
   close.className = 'wb-chess-close';
-  close.title = 'Close chess';
+  close.title = 'Close chess and return to your character';
   header.append(label);
   const side = create('aside', 'wb-chess-side');
   const rivalry = create('div', 'wb-chess-rival');
@@ -1184,19 +1254,19 @@ export function openWildboundChess(world, hero, table=null) {
     choice.setAttribute('aria-label', `${rival.name}, ${rival.title}. Start a new game`);
     choices.append(choice);
   });
-  const passPlay = button('2 players · Pass & play', () => newGame({passAndPlay:true}));
+  const passPlay = button('2P · One controller', () => newGame({passAndPlay:true}));
   passPlay.className='wb-chess-pass-play';
   const startActions = create('div','wb-chess-start-actions');
-  startActions.append(passPlay,button('Cancel', () => dismiss(state)));
+  const separatePlay=state.separatePlay=button('2P · Separate controllers',()=>beginSeparateGame(state));
+  separatePlay.className='wb-chess-separate-play';
+  startActions.append(passPlay,separatePlay,button('Cancel', () => dismiss(state)));
   picker.append(pickerTitle, choices, startActions);
   const restart = state.restart = button('New game', () => chooseRival(state, true));
   restart.setAttribute('aria-controls', picker.id);
   restart.setAttribute('aria-expanded', 'false');
   const rotations = create('div', 'wb-chess-rotation');
   rotations.setAttribute('aria-label','Rotate chessboard');
-  const turnBy = step => {
-    if (!twoPlayers(state) || !boardTurning(state)) rotateBoard(state,step);
-  };
+  const turnBy = step => manualRotateBoard(state,step);
   const turnLeft=button('↶',()=>turnBy(-1)),turnRight=button('↷',()=>turnBy(1));
   turnLeft.title='Rotate left (Q)';turnRight.title='Rotate right (E)';
   turnLeft.setAttribute('aria-label','Rotate board left');turnRight.setAttribute('aria-label','Rotate board right');
@@ -1331,11 +1401,8 @@ export function openWildboundChess(world, hero, table=null) {
     outfits.append(group);
   }
   state.threatToggle.title = 'Mark your pieces that could be legally captured';
-  state.challenge = button('Challenge player', () => {
-    const recipient = localChessOpponents(world,hero)[0];
-    const offer = recipient && requestLocalChess(world,hero,recipient);
-    if (offer) setOffer(state,offer,recipient);
-  });
+  state.challenge = button(world.chessGuestControllers?'2P · Separate controllers':'Challenge player',()=>beginSeparateGame(state));
+  state.challenge.title='Each player controls their own side with their own controller';
   const settings=state.settings=create('section','wb-chess-settings');
   settings.id='wb-chess-options';
   settings.hidden=true;
@@ -1358,7 +1425,7 @@ export function openWildboundChess(world, hero, table=null) {
     queueRival(state);
     update(state);
   });
-  state.twoPlayer=button('2P',()=>confirmTwoPlayer(state));
+  state.twoPlayer=button('2P · One controller',()=>confirmTwoPlayer(state));
   state.twoPlayer.className='wb-chess-two-player';
   state.twoPlayer.title='Take turns on this device or let the computer play Black';
   state.flipToggle=button('Flip each turn',()=>{
@@ -1398,7 +1465,12 @@ export function openWildboundChess(world, hero, table=null) {
   const arrows = {ArrowLeft: [-1,0], ArrowRight: [1,0], ArrowUp: [0,-1], ArrowDown: [0,1]};
   const isOtherDevice = () => (table || state.match || state.offer) && dialog.dataset.ownerDevice !== 'keyboard' && !state.routingController;
   for (const input of ['keydown','click','pointerdown','cancel']) dialog.addEventListener(input,event=>{
-    if(isOtherDevice()) { event.preventDefault(); event.stopImmediatePropagation(); }
+    if(!isOtherDevice())return;
+    // Closing is not a chess move. Mouse/touch Close and Escape must always
+    // work, even when the active turn belongs to a controller.
+    if((input==='click'||input==='pointerdown')&&close.contains(event.target))return;
+    event.preventDefault();event.stopImmediatePropagation();
+    if(input==='cancel'||(input==='keydown'&&event.key==='Escape'))dialog.close();
   },true);
   dialog.addEventListener('keydown',event=>{
     if(state.endless)return;
@@ -1414,9 +1486,9 @@ export function openWildboundChess(world, hero, table=null) {
       controls.find(button=>button!==document.activeElement)?.focus();
       return;
     }
-    if(!state.invite.hidden||!['KeyQ','KeyE'].includes(event.code)||!state.picker.hidden||boardTurning(state))return;
+    if(!state.invite.hidden||!['KeyQ','KeyE'].includes(event.code)||!state.picker.hidden||state.promotionMoves)return;
     event.preventDefault();
-    if(!event.repeat)rotateBoard(state,event.code==='KeyQ'?-1:1);
+    if(!event.repeat)manualRotateBoard(state,event.code==='KeyQ'?-1:1);
   });
   canvas.addEventListener('keydown', event => {
     if(boardTurning(state)) { event.preventDefault(); return; }
@@ -1489,6 +1561,7 @@ export function openWildboundChess(world, hero, table=null) {
     state.portraitBoardMedia?.removeEventListener('change', refitBoard);
     state.landscapeBoardMedia?.removeEventListener('change', refitBoard);
     state.touchBoardMedia?.removeEventListener('change', refitBoard);
+    clearInterval(state.lobbySeatTimer);
     if (state.match) finishLocalChess(world,state.match);
     if (state.offer) cancelLocalChess(world,hero);
     clearTimeout(state.rivalTimer);
@@ -1537,6 +1610,16 @@ export function openWildboundChess(world, hero, table=null) {
   };
   dialog.addEventListener('focusin',()=>state.refreshNavigation());
   refreshChessOwner(state);
+  dialog.wildboundChessJoinGesture=(pad,previous,mapping)=>chessJoinGesture(state,pad,previous,mapping);
+  dialog.stepWildboundChessJoin=(pad,previous,mapping)=>joinLobbyChess(state,pad,previous,mapping);
+  // Turn ownership governs moves, not a participant's ability to leave chess.
+  dialog.stepWildboundChessExit=(pad,previous,mapping)=>{
+    if(!state.match||!pad.buttons[mapping.back]?.pressed||previous[mapping.back])return false;
+    const actor=world.players.find(p=>p.device==='pad:'+pad.index);
+    if(!actor||![state.match.players.w,state.match.players.b].includes(actor.id))return false;
+    dialog.close();
+    return true;
+  };
   dialog.stepWildboundChessController = (pad, previous, mapping) => {
     if ((table||state.match||state.offer)&&dialog.dataset.ownerDevice!==`pad:${pad.index}`) return;
     state.routingController=true;
@@ -1583,6 +1666,11 @@ export function openWildboundChess(world, hero, table=null) {
   document.body.append(dialog);
   Object.assign(state, {canvas, game});
   activeChess = state;
+  if(world.chessGuestControllers)state.lobbySeatTimer=setInterval(()=>{
+    if(!dialog.open)return;
+    if(state.offer&&!localChessChallenge(world)){setOffer(state,null,null);update(state);queueRival(state);}
+    if(state.match&&localChessMatch(world)!==state.match)restoreSoloChess(state);
+  },250);
   hero.ui = null;
   hero.consumeInput = true;
   resetChessPresentation(state);

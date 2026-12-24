@@ -14,3 +14,29 @@ test('static three-way divider uses exact shared segments at its T junction',()=
 test('relative-speed signal reverses smoothly and suppresses teleport impulses',()=>{const p={id:1,x:0,y:0},q={id:2,x:800,y:0},m=new SplitScreenMotion(),run=step=>{q.x+=step;m.tick([p,q],1/60);return m.layout(cameraRects(2,800,500).map((r,i)=>({...r,key:String(i),players:[i?q:p]})),800,500,1/60,S).seams[0];};for(let i=0;i<60;i++)run(2);assert.ok(run(2).speed>100);for(let i=0;i<60;i++)run(-2);assert.ok(run(-2).speed < -100);assert.equal(run(2000).speed,0);});
 
 test('travel fade waits for local terrain, then completes, with a bounded failure timeout',()=>{const f={at:0};assert.equal(portalCutOpacity(f,2,false),1);assert.equal(portalCutOpacity(f,3,true),1);assert.ok(portalCutOpacity(f,3.11,true)>.4);assert.equal(portalCutOpacity(f,3.3,true),0);const stalled={at:0};assert.equal(portalCutOpacity(stalled,6.1,false),1);assert.equal(portalCutOpacity(stalled,6.4,false),0);});
+
+test('disconnected scenes keep reversed left/right ownership through travel and reunion',()=>{
+ const m=new SplitScreenMotion(),players=[{id:1,x:1500,y:0},{id:2,x:0,y:0}],w=800,h=500;
+ const run=(disconnected=false,settings={})=>{m.tick(players,1/60);const views=cameraRects(2,w,h).map((r,i)=>({...r,key:String(i+1),players:[players[i]]}));return m.layout(views,w,h,1/60,{...S,dynamicSplit:!disconnected,disconnectedMaps:disconnected,...settings}).cells;};
+ let cells=run();assert.ok(cells[0].centroid.x>cells[1].centroid.x);
+ players[0].x=-9000;players[0].y=9000;cells=run(true);assert.ok(cells[0].centroid.x>cells[1].centroid.x);
+ players[0].x=9000;for(let i=0;i<30;i++)cells=run(true);assert.ok(cells[0].centroid.x>cells[1].centroid.x);
+ players[0].x=-1500;players[0].y=0;for(let i=0;i<120;i++)cells=run();assert.ok(cells[0].centroid.x<cells[1].centroid.x,'connected geometry resumes on reunion');
+});
+test('disconnected auto layout keeps prior top/bottom sides; explicit orientation still works',()=>{
+ const m=new SplitScreenMotion(),p=[{id:1,x:0,y:1500},{id:2,x:0,y:0}];
+ const run=(w,h,s)=>{m.tick(p,.016);return m.layout(cameraRects(2,w,h).map((r,i)=>({...r,key:String(i+1),players:[p[i]]})),w,h,.016,s).cells;};
+ let cells=run(800,500,S);assert.ok(cells[0].centroid.y>cells[1].centroid.y);
+ p[0].x=-5000;p[0].y=-5000;cells=run(800,500,{...S,dynamicSplit:false,disconnectedMaps:true});assert.ok(cells[0].y>cells[1].y);
+ cells=run(600,400,{...S,dynamicSplit:false,disconnectedMaps:true});assert.ok(cells[0].y>cells[1].y);
+ cells=run(600,400,{...S,dynamicSplit:false,disconnectedMaps:true,twoLayout:'vertical'});assert.ok(cells.every(c=>c.y===0&&c.h===400));
+});
+test('four disconnected players retain each prior quadrant and all owners survive a group split',()=>{
+ const m=new SplitScreenMotion(),ps=[{id:1,x:1500,y:1500},{id:2,x:0,y:0},{id:3,x:0,y:1500},{id:4,x:1500,y:0}];
+ const run=(groups,s)=>{m.tick(ps,.016);return m.layout(cameraRects(groups.length,800,500).map((r,i)=>({...r,key:groups[i].map(p=>p.id).join(','),players:groups[i]})),800,500,.016,s).cells;};
+ const side=c=>[c.centroid.x>400,c.centroid.y>250];const previous=run(ps.map(p=>[p]),S).map(side);
+ for(const [i,p] of ps.entries()){p.x=i*10000;p.y=0;}
+ const s={...S,dynamicSplit:false,disconnectedMaps:true};let cells=run(ps.map(p=>[p]),s);assert.deepEqual(cells.map(side),previous);
+ cells=run([[ps[0],ps[1]],[ps[2]],[ps[3]]],s);assert.equal(cells.length,3);assert.equal(new Set(cells.flatMap(c=>c.players.map(p=>p.id))).size,4);assert.equal(cells.reduce((n,c)=>n+area(c.poly),0),400000);
+ cells=run(ps.map(p=>[p]),s);assert.equal(new Set(cells.flatMap(c=>c.players.map(p=>p.id))).size,4);assert.equal(cells.reduce((n,c)=>n+area(c.poly),0),400000);
+});

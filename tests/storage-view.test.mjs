@@ -18,3 +18,9 @@ test('storage keeps the incoming world scale while framing the actor within the 
   assert.ok(Math.abs(p.roomY-camera.y)*zoom<=height/2);
  }
 });
+
+test('Hemming backdrop reserves the right-hand space for its owner-facing UI',()=>{
+ const p={id:1,room:9},g={players:[p]},bounds={width:1240,height:780},rail={width:564,height:744,side:'left'};
+ const room=storagePanelBox(g,p,bounds,rail,true);assert.equal(room.side,'left');assert.equal(room.x,18);assert.ok(room.x+room.width<=588);
+ assert.equal(storagePanelBox(g,p,bounds,rail).side,'center');
+});

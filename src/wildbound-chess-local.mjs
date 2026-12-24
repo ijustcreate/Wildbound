@@ -14,7 +14,7 @@ function availablePlayers(world) {
     if (player.device === 'keyboard') return true;
     if (!/^pad:\d+$/.test(player.device ?? '')) return false;
     const index = Number(player.device.slice(4));
-    return !pads || Boolean(pads[index] && pads[index].connected !== false);
+    return (!globalThis.navigator?.getGamepads && !globalThis.desktop?.onNativeGamepads) || Boolean(pads[index] && pads[index].connected !== false);
   });
 }
 

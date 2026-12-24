@@ -730,3 +730,8 @@
     #wildbound-chess .wb-chess-team button { min-width:70px; }
   }
 }
+
+/* Two local control modes remain readable in the narrow chess chooser. */
+.wb-chess-start-actions { flex-wrap:wrap; }
+.wb-chess-start-actions :is(.wb-chess-pass-play,.wb-chess-separate-play) { flex:1 1 42%; }
+.wb-chess-start-actions button:last-child { flex:0 1 auto; }

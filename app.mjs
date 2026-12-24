@@ -203,18 +203,20 @@ function feedDebugCode(token,device='keyboard'){
     $('pause-dev').click();
   }
 }
-function requestControllerClaim(pad, key, joinRequested = false, settingsRequested = false) {
+function requestControllerClaim(pad, key, joinRequested = false, settingsRequested = false, afterClaim = null) {
   if (!window.desktop?.claimController) return;
   const pending = pendingControllerClaims.get(key);
   if (pending) {
+    if(afterClaim)pending.afterClaim=afterClaim;
     if (settingsRequested) Object.assign(pending, { settingsRequested: true, joinRequested: false, requestedScreen: screen });
     return;
   }
-  const request = { joinRequested, settingsRequested, requestedScreen: screen };
+  const request = { joinRequested, settingsRequested, requestedScreen: screen, afterClaim };
   pendingControllerClaims.set(key, request);
   window.desktop.claimController(key).then((claimed) => {
     if (claimed) {
       controllerClaims.set(pad.index, key);
+      request.afterClaim?.();
       if(request.joinRequested && screen==='lobby')pendingControllerJoins.add(key);
       if(request.settingsRequested && screen===request.requestedScreen && !document.querySelector('dialog[open]'))
         pendingControllerSettings.add(key);
@@ -2218,6 +2220,7 @@ function handleControllerDisconnect(index) {
   previousPads.delete(index);
   lobbyLanding?.releasePads.delete(index);
   modalControllerHeld.delete(index);
+  chessExitHeld.delete(index);
   const player=game.players.find(p=>p.device==='pad:'+index);
   if (screen === "play" && player) {
     releasePocketController(game,player.id);
@@ -2260,11 +2263,17 @@ function lobbyController(pad, previous) { playableLobby?.controller(pad, previou
 const previousDialogAxes = new Map();
 const settingsDirectionRepeat = new Map();
 const modalControllerHeld = new Set();
+// Chess is a shared modal. Release only the buttons held when it closes,
+// not the entire controller (sticks can be already moving or drifting).
+const chessExitHeld = new Map();
 function dialogController(pad, previous) {
   const dialog = [...document.querySelectorAll("dialog[open]")].at(-1);
   if (!dialog) return;
-  if(dialog.dataset.ownerDevice && dialog.dataset.ownerDevice!=='pad:'+pad.index)return;
   const menuButtons=controllerMenuButtons(pad);
+  if(dialog.dataset.ownerDevice && dialog.dataset.ownerDevice!=='pad:'+pad.index){
+    if(!dialog.stepWildboundChessExit?.(pad,previous,menuButtons))dialog.stepWildboundChessJoin?.(pad,previous,menuButtons);
+    return;
+  }
   dialog.updateControllerFamily?.(controllerFamily(pad),menuButtons);
   if(dialog.id==='settings-dialog'){
     const family=controllerFamily(pad);
@@ -2446,11 +2455,26 @@ function inputFrame() {
   // Offscreen smoke tests supply synthetic pads, not real shared controllers.
   const now = performance.now(), claimSupported = !!window.desktop?.claimController && !window.desktop?.testMode;
   const seenControllerClaims = new Set();
-  for (const pad of pads) {
+  // Snapshot every pad before dispatch: player one can close chess while player
+  // two is still waiting to be processed in this same input frame.
+  const chessWasOpen = document.querySelector('#wildbound-chess[open]');
+  if(chessWasOpen)for(const pad of pads){
+    chessExitHeld.set(pad.index,new Set(Array.from(pad.buttons).flatMap((b,i)=>b.pressed?[i]:[])));
+    modalControllerHeld.delete(pad.index);
+  }
+  for (const rawPad of pads) {
+    let pad=rawPad;
     let previous = previousPads.get(pad.index) || [];
     const openDialog = [...document.querySelectorAll("dialog[open]")].at(-1),
-      modal = !!openDialog,
-      rising = pad.buttons.some((b, i) => b.pressed && !previous[i]);
+      modal = !!openDialog;
+    const held=chessExitHeld.get(pad.index);
+    if(!modal&&held){
+      for(const index of held)if(!pad.buttons[index]?.pressed)held.delete(index);
+      if(!held.size)chessExitHeld.delete(pad.index);
+      else pad={...pad,index:pad.index,id:pad.id,mapping:pad.mapping,connected:pad.connected,axes:pad.axes,
+        buttons:Array.from(pad.buttons,(button,index)=>held.has(index)?{pressed:false,value:0}:button)};
+    }
+    const rising = pad.buttons.some((b, i) => b.pressed && !previous[i]);
     let joinedNow = false;
     // Reclaim an existing explorer before considering drop-in character creation.
     // Solo mouse-started expeditions should work as soon as a controller is used.
@@ -2489,15 +2513,20 @@ function inputFrame() {
     if (ownedKey === claimKey) {
       seenControllerClaims.add(claimKey);
     } else if (claimSupported) {
-      if (active && document.hasFocus()) requestControllerClaim(pad, claimKey,
-        screen==='lobby' && !modal && (lobbyLanding?.active ? active : rising && !pad.buttons[9]?.pressed),
-        !lobbyLanding?.active && !!pad.buttons[9]?.pressed && !previous[9] && ['home','lobby'].includes(screen) && !modal);
+      if (active && document.hasFocus()) {
+        const chessTap=openDialog?.wildboundChessJoinGesture?.(pad,previous,controllerMenuButtons(pad));
+        const snapshot=chessTap?{...pad,index:pad.index,id:pad.id,connected:pad.connected,axes:Array.from(pad.axes),buttons:Array.from(pad.buttons,b=>({pressed:b.pressed,value:b.value}))}:null;
+        requestControllerClaim(pad, claimKey,
+          screen==='lobby' && !modal && (lobbyLanding?.active ? active : rising && !pad.buttons[9]?.pressed),
+          !lobbyLanding?.active && !!pad.buttons[9]?.pressed && !previous[9] && ['home','lobby'].includes(screen) && !modal,
+          snapshot?()=>{if(openDialog.open&&document.querySelector('dialog[open]')===openDialog)dialogController(snapshot,previous);}:null);
+      }
       previousPads.set(pad.index, pad.buttons.map((b) => b.pressed));
       continue;
     }
     if(lobbyLanding?.waitingForRelease(pad)){inputs[device]={};previousPads.set(pad.index,pad.buttons.map(b=>b.pressed));continue;}
     if(lobbyLanding?.active&&!modal&&(active||pendingControllerJoins.has(claimKey))&&lobbyLanding.activate(device,pad)){pendingControllerJoins.delete(claimKey);pendingControllerSettings.delete(claimKey);inputs[device]={};previousPads.set(pad.index,pad.buttons.map(b=>b.pressed));continue;}
-    if(modal)modalControllerHeld.add(pad.index);
+    if(modal&&openDialog.id!=='wildbound-chess')modalControllerHeld.add(pad.index);
     if(!modal&&modalControllerHeld.has(pad.index)){
       if(pad.buttons.some(b=>b.pressed)||pad.axes.some(v=>Math.abs(v)>.35)){inputs[device]={};previousPads.set(pad.index,pad.buttons.map(b=>b.pressed));continue;}
       modalControllerHeld.delete(pad.index);
