@@ -1,0 +1,31 @@
+/* Native Wildbound universal-dialogue choice rows house miniature book icons. */
+.npc-dialogue-choice.library-book-choice{display:grid!important;grid-template-columns:auto 28px minmax(0,1fr);align-items:center;text-align:left;column-gap:5px;min-height:43px}
+.library-choice-icon{width:28px;height:28px;image-rendering:pixelated;background:#2a2923;border:1px solid #8b734a;border-radius:2px;grid-column:2;grid-row:1/span 2}
+.library-book-choice strong{grid-column:3;grid-row:1;white-space:normal}
+.library-book-choice .npc-dialogue-choice-detail{grid-column:3;grid-row:2}
+.library-book-choice .npc-dialogue-choice-key{grid-row:1/span 2}
+.hero-panel.portable-library-session{display:flex!important;flex-direction:column;padding:7px;gap:0;overflow:hidden}
+.portable-library-session>header,.portable-library-session>.inventory-progress-row,.portable-library-session>[data-action="close"]{display:none!important}
+.portable-library-mount{display:flex;flex:1;min-height:0;min-width:0;overflow:hidden}
+.portable-library-mount>.plr-reader{flex:1;width:100%;height:100%;min-height:0;min-width:0}
+
+/* Outrank the shared dialogue's generic full-width button and canvas rules. */
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-choices button.library-book-choice,#lobby .universal-dialogue-panel .ud-choices button.library-book-choice{display:grid!important;grid-template-columns:32px minmax(0,1fr)!important;grid-template-rows:auto auto!important;gap:1px 7px!important;align-items:center!important;min-height:44px!important}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-choices button.library-book-choice .library-choice-icon,#lobby .universal-dialogue-panel .ud-choices button.library-book-choice .library-choice-icon{grid-column:1!important;grid-row:1/span 2!important;width:32px!important;height:32px!important;min-width:32px!important;max-width:32px!important;max-height:32px!important;object-fit:contain!important;display:block!important;align-self:center!important;justify-self:center!important}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-choices button.library-book-choice strong,#lobby .universal-dialogue-panel .ud-choices button.library-book-choice strong{grid-column:2!important;grid-row:1!important}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-choices button.library-book-choice small,#lobby .universal-dialogue-panel .ud-choices button.library-book-choice small{grid-column:2!important;grid-row:2!important}
+#hero-overlays .hero-panel.portable-library-session .plr-leaf .plr-page-body,#hero-overlays .hero-panel.portable-library-session .plr-leaf .plr-page-body p,#hero-overlays .hero-panel.portable-library-session .plr-leaf .plr-verse{color:#39291e!important;text-shadow:none!important}
+.hero-panel.portable-library-session .plr-page-body{padding-inline:16px!important}
+.hero-panel.portable-library-session .plr-one-page .plr-page-body{padding-inline:13px!important}
+
+#hero-overlays .hero-panel.portable-library-session .plr-leaf :is(h3,.plr-chapter,.plr-author,.plr-title-ornament){color:#674421!important;text-shadow:none!important}
+
+/* Like Wizard Chess, the actual physical object floats above the live world. */
+#hero-overlays .hero-panel.physical-library-session,#lobby .hero-panel.physical-library-session{background:transparent!important;background-image:none!important;border:0!important;box-shadow:none!important;outline:0!important;padding:3px!important;overflow:hidden!important}
+#hero-overlays .hero-panel.physical-library-session .plr-reader,#lobby .hero-panel.physical-library-session .plr-reader{background:transparent!important;background-image:none!important;border:0!important;box-shadow:none!important;outline:none!important;padding:4px!important}
+
+/* Physical book presentation uses the full safe gameplay viewport, unlike inventory rails. */
+#hero-overlays.physical-reader-expanded{position:fixed!important;inset:max(5px,env(safe-area-inset-top)) max(5px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left))!important;z-index:48!important;overflow:hidden!important}
+#hero-overlays .hero-panel.physical-library-session .plr-reader{height:100%!important;max-height:none!important;min-height:0!important}
+#hero-overlays.physical-reader-expanded .hero-panel.physical-library-session{padding:1px!important}
+body.touch-input-enabled:has(#hero-overlays.physical-reader-expanded) .touch-controls{visibility:hidden!important;pointer-events:none!important}
