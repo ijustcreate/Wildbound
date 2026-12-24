@@ -181,3 +181,6 @@
 #settings-dialog .pause-actions #restart-help{color:#ffdfaa!important;font:3.2cqw/1.2 Georgia,serif!important;text-align:center;grid-column:1/-1}
 #settings-dialog #settings-audio .audio-mixer-grid{margin:0}
 #settings-dialog #settings-audio .audio-mixer-grid .field-label{margin:.7cqw 0}
+
+#settings-dialog #camp-tab-gameplay{flex:1.4}
+#settings-dialog .settings-tabs button{font-size:clamp(8px,2.75cqw,16px)}

@@ -1,3 +1,4 @@
+import {multiplayerViewMode,setMultiplayerViewMode} from './src/multiplayer-view-setting.mjs';
 import {outlineWidth,setOutlineWidth} from './src/item-outline.mjs';
 import {reservesResurrectionButton} from './src/resurrection.mjs';
 import {getGamepads} from './src/gamepads.mjs';
@@ -1760,6 +1761,7 @@ const campHints={
  'quit-button':'Save this checkpoint and return together.',
  'ui-scale':'Resize menus and on-screen prompts.',
  'board-size':'Choose how much of the board to show.',
+ 'multiplayer-view-mode':'Dynamic split, fixed left/right or top/bottom for two players, or a shared screen that keeps the party together.',
  'event-duration':'Set how long messages stay on screen.',
  'board-marker-toggle':'Point toward the board while exploring.',
  'radar-minimap-toggle':'Saved for the selected character. Show nearby enemies, friends, doors and portals on a north-up circular radar when the full map is hidden.',
@@ -1839,6 +1841,7 @@ function openSettings(device = controllerDialogDevice || 'keyboard', fromPause =
   $('close-settings').textContent=fromPause?'✓  BACK':'✓  DONE';
   dialog.dataset.ownerDevice = device;
   refreshRadarCharacterSettings(owner);
+  refreshMultiplayerViewMode();
   const pad = Array.from(getGamepads() || []).find(pad => pad && device === 'pad:' + pad.index);
   dialog.dataset.controllerFamily = pad ? controllerFamily(pad) : 'keyboard';
   updateCampBumperHints(dialog.dataset.controllerFamily);
@@ -1889,6 +1892,11 @@ $("ui-scale").value = localStorage.getItem("wildbound-ui-scale") || "1";
 $("ui-scale").onchange = e => { localStorage.setItem("wildbound-ui-scale", e.target.value); document.documentElement.style.setProperty("--ui-scale", e.target.value); };
 $("board-size").value = localStorage.getItem("wildbound-board-size") || "compact";
 $("board-size").onchange = e => { localStorage.setItem("wildbound-board-size", e.target.value); document.body.dataset.boardSize = e.target.value; };
+const multiplayerViewSelect=$('multiplayer-view-mode');
+const multiplayerViewDescriptions={dynamic:'Dynamic: split and merge as players move apart and come together.',vertical:'Two players: Player 1 left, Player 2 right. Always split.',horizontal:'Two players: Player 1 top, Player 2 bottom. Always split.',together:'Stay together on one screen. Movement stops at the edge; party travel requires everyone to agree.'};
+function refreshMultiplayerViewMode(){const mode=multiplayerViewMode();multiplayerViewSelect.value=mode;$('multiplayer-view-help').textContent=multiplayerViewDescriptions[mode];}
+multiplayerViewSelect.onchange=()=>{const next=multiplayerViewSelect.value;if(next==='together'&&game.players.length>1){const scene=p=>[p.room||'',p.wildLandsRoom||'',!!p.twilightReality,!!p.mapleWest,!!p.trainRide,p.pirateRide?.level||'',!!p.whaleCabin,!!p.northernAquarium,!!p.northernTunnel].join('|');if(new Set(game.players.filter(p=>p.hp>0).map(scene)).size>1){refreshMultiplayerViewMode();$('multiplayer-view-help').textContent='Reunite your party in the same area before switching to Shared screen only.';return;}}setMultiplayerViewMode(next);refreshMultiplayerViewMode();};
+refreshMultiplayerViewMode();
 const radarCharacterSelect=$('radar-minimap-character'),radarToggle=$('radar-minimap-toggle');
 function refreshRadarCharacterSettings(owner){
  const active=game.players.map(p=>profiles.data.heroes.find(h=>h.id===p.profileId)).filter(Boolean);

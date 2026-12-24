@@ -10,6 +10,8 @@ import {onCourt} from './maple-court.mjs';
 import {startDig,tickDig} from './digging.mjs';
 import {tickPartyResurrections} from './resurrection.mjs';
 import {cameraParty} from './camera-party.mjs';
+import {partyTetherLimits,tetherCoordinate,withPartyTether} from './party-tether.mjs';
+import {tickPartyTravel} from './party-travel.mjs';
 import {heightReach} from './player-height.mjs';
 import {fiddleHappy} from './brinebell-fiddle.mjs';
 import {tickCampSleep} from './camp-sleep.mjs';
@@ -826,6 +828,8 @@ export class Game {
     );
   }
   moveActor(actor, dx, dy, flying = false) {
+    const tether=this.players.includes(actor)?partyTetherLimits(this,actor):null;
+    if(tether){dx=tetherCoordinate(tether,'x',actor.x+dx)-actor.x;dy=tetherCoordinate(tether,'y',actor.y+dy)-actor.y;}
     if(actor.tickTockCrocodile)return moveTickTock(this,actor,dx,dy);
     if(this.trainTest&&actor.pirateRide)return movePirateShipPlayer(this,actor,dx,dy);
     if(this.trainTest&&actor.trainRide)return moveTrainRider(this,actor,dx,dy);
@@ -865,7 +869,7 @@ export class Game {
     const stepClear=(x,y)=>bodyStepClear(bodies,actor,x,y)&&(!leader||
       Math.hypot(x-leader.x,y-leader.y)>=Math.min(actor.leaderClearance,Math.hypot(actor.x-leader.x,actor.y-leader.y))-.0001);
     for (let i = 0; i < steps; i++) {
-      const x = this.mapMode==='boundless'?actor.x+dx/steps:clamp(actor.x + dx / steps, 24, WORLD - 24);
+      const x = tetherCoordinate(tether,'x',this.mapMode==='boundless'?actor.x+dx/steps:clamp(actor.x + dx / steps, 24, WORLD - 24));
       // Trial coordinates overlap the overworld sanctuary. Inside the temple
       // the chamber walls, well, pillars and seals own collision.
       const hostile = this.mapMode==='boundless' && !(actor.trialRole&&trialRoom(this.trainTest?.design.activeRoom)) &&
@@ -874,7 +878,7 @@ export class Game {
       // Test the clamped coordinate. Even a zero input can move an out-of-bounds
       // actor, but an identical coordinate cannot change the sliding result.
       if (x!==actor.x && stepClear(x,actor.y) && (!hostile||outsideSanctuary) && !(actor.vehicleId?vehicleColliderBlocked(this,actor,x,actor.y):this.blocked(x, actor.y, actorRadius(collider), flying,crossesWater,false,collisionOffset(this,collider),(actor.groundHeight||0)+(actor.jumpHeight||0),false,actor))) actor.x = x;
-      const y = this.mapMode==='boundless'?actor.y+dy/steps:clamp(actor.y + dy / steps, north + 24, WORLD - 24);
+      const y = tetherCoordinate(tether,'y',this.mapMode==='boundless'?actor.y+dy/steps:clamp(actor.y + dy / steps, north + 24, WORLD - 24));
       const outsideSanctuaryY = (actor.x - CENTER) ** 2 + (y - CENTER) ** 2 >= BOUNDLESS_SAFE_RADIUS ** 2;
       if (y!==actor.y && stepClear(actor.x,y) && (!hostile||outsideSanctuaryY) && !(actor.vehicleId?vehicleColliderBlocked(this,actor,actor.x,y):this.blocked(actor.x, y, actorRadius(collider), flying,crossesWater,false,collisionOffset(this,collider),(actor.groundHeight||0)+(actor.jumpHeight||0),false,actor))) actor.y = y;
     }
@@ -2616,6 +2620,10 @@ export class Game {
     tickCharmStatuses(this,0); // Owner death/friendship breaks the spell this frame.
   }
   update(dt, inputs = {}) {
+    tickPartyTravel(this);
+    return withPartyTether(this,()=>this.updateUntethered(dt,inputs));
+  }
+  updateUntethered(dt, inputs = {}) {
     tickPocketClocks(this);
     for(const p of this.players)if(p.npcQuests?.brinebell?.happyUntil||p.fiddleHappy)p.fiddleHappy=fiddleHappy(this,p);
     inputs=tickCharacterFates(this,Math.max(0,Math.min(dt,.05)),inputs);

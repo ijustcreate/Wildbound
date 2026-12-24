@@ -143,7 +143,8 @@ export function cemeteryPrompt(t,p){
  if(target?.stone&&reading?.id===target.stone.id&&reading.until>t.time)return 'IN MEMORY OF '+inscription(reading.id).toUpperCase();
  return target?.label;
 }
-export function useCemetery(g,p){
+import {requestPartyTravel} from './party-travel.mjs';
+export function useCemetery(g,p,agreed=false){
  const t=g.trainTest,target=cemeteryTarget(t,p);
  if(!target)return false;
  if(readTomorrow(g,p,target))return true;
@@ -192,9 +193,11 @@ export function useCemetery(g,p){
  const room=target.cottage?COTTAGE:VAULTS,exit=t.design.activeRoom===room;
  if(!exit&&rejectGiantEntry(g,p))return true;
  const dest=target.cottage?(exit?lodge:threshold):(exit?cemeteryDoors[target.i]:stairs[target.i]);
+ if(!agreed&&requestPartyTravel(g,p,'cemetery:'+room+':'+exit,exit?'exit the cemetery building':'enter the cemetery building',()=>useCemetery(g,p,true)))return true;
+ const travellers=agreed?g.players:[p];
  enableExpeditionLayers(g);
- withExpeditionTravellers(g,[p],()=>switchPartitionedExpeditionLayer(g,exit?null:room));
- Object.assign(p,{x:dest.x,y:dest.y+(exit?28:-28),moving:false,jumpHeight:0,jumpVelocity:0,trainDeck:false,
+ withExpeditionTravellers(g,travellers,()=>switchPartitionedExpeditionLayer(g,exit?null:room));
+ for(const [i,q] of travellers.entries())Object.assign(q,{x:dest.x+i*16,y:dest.y+(exit?28:-28),moving:false,jumpHeight:0,jumpVelocity:0,trainDeck:false,
   trainGround:0,trainVisualLift:0,groundHeight:0,underBridge:false,dashTime:0,slideX:0,slideY:0});
  t.previous?.clear();
  g.persist?.();

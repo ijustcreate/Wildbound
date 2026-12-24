@@ -30,9 +30,11 @@ export function wrongTurnDoorPrompt(g,p){
  return hasKey(p)?'UNLOCK THE '+door.name.toUpperCase():'MYSTERY KEY REQUIRED · '+door.name.toUpperCase();
 }
 
+import {togetherParty} from './party-travel.mjs';
 export function interactWrongTurnDoor(g,p,onSpend){
  const door=nearbyDoor(g,p);
  if(!door)return false;
+ if(togetherParty(g)){note(g,"The Wrong Turn Door cannot be used while playing on one shared screen.");return true;}
  const t=g.trainTest,open=t.wrongTurnDoors??={};
  if(open[door.id])return true;
  if(!take(p.inventory,WRONG_TURN_KEY,1)){
@@ -51,11 +53,13 @@ export function interactWrongTurnDoor(g,p,onSpend){
 
 export function wrongTurnDoorBlocked(g,x,y,radius=7){
  if(Math.abs(x-rowX)>=LOCKSMITH_DOOR_ROW.halfWidth+radius||Math.abs(y-(rowY-4))>=4+radius)return false;
+ if(togetherParty(g))return true;
  const open=g.trainTest.wrongTurnDoors;
  return !LOCKSMITH_DOORS.some(door=>open?.[door.id]&&insideDoor(door,x,radius));
 }
 
 export function tickWrongTurnDoors(g,travel){
+ if(togetherParty(g))return false;
  const t=g.trainTest,open=t.wrongTurnDoors;
  if(!enabled(g)||!open||!LOCKSMITH_DOORS.some(door=>open[door.id])){previousPositions.delete(t);return false;}
  const previous=previousPositions.get(t)||new Map(),now=new Map();

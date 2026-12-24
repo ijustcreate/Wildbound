@@ -2,6 +2,11 @@ import {cameraFit,cameraRects} from './multiplayer-camera.mjs';
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export const smooth=v=>{v=clamp(v);return v*v*(3-2*v);};
 const center=players=>({x:players.reduce((n,p)=>n+p.x,0)/players.length,y:players.reduce((n,p)=>n+p.y,0)/players.length});
+// Only two individual local panes receive the wider play framing. Keep group,
+// merged, and three/four-player scales unchanged.
+export function splitViewZoomFactor(views){
+ return views.length===2&&views.every(v=>v.players.length===1)?.75:1;
+}
 const cameraFocus=(players,actors,ahead=28)=>{const c=center(players);let x=0,y=0,count=0;for(const p of players){const a=actors.get(p.id);if(!a||!Number.isFinite(a.lookX+a.lookY))continue;x+=a.lookX;y+=a.lookY;count++;}return count?{x:c.x+x/count*ahead,y:c.y+y/count*ahead}:c;};
 export function spring(state,key,target,dt,frequency=13){const velocity=key+'Velocity';for(let left=Math.min(.1,Math.max(0,dt));left>0;){const h=Math.min(left,1/120),v=state[velocity]||0;state[velocity]=v+(frequency*frequency*(target-state[key])-2*.92*frequency*v)*h;state[key]+=state[velocity]*h;left-=h;}return state[key];}
 function clip(poly,nx,ny,c){const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=a.x*nx+a.y*ny-c,db=b.x*nx+b.y*ny-c;if(da<=.0001)out.push(a);if((da<0)!==(db<0)){const t=da/(da-db);out.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});}}return out;}
@@ -44,7 +49,7 @@ export class SplitScreenMotion{
   // Coincident groups only occur just before a merge; keep their last spatial ownership.
   for(let i=0;i<seeds.length;i++)for(let j=0;j<i;j++)if(Math.hypot(seeds[i].x-seeds[j].x,seeds[i].y-seeds[j].y)<2){const a=i*Math.PI*2/seeds.length;seeds[i]={x:w/2+Math.cos(a)*w*.2,y:h/2+Math.sin(a)*h*.2};}
   const geometry=s.dynamicSplit?partitionCells(seeds,w,h):rects.map(v=>({x:v.x,y:v.y,w:v.w,h:v.h,centroid:{x:v.x+v.w/2,y:v.y+v.h/2},poly:[{x:v.x,y:v.y},{x:v.x+v.w,y:v.y},{x:v.x+v.w,y:v.y+v.h},{x:v.x,y:v.y+v.h}],safe:Math.min(v.w,v.h)}));
-  const cells=views.map((v,i)=>{const g=geometry[i],fit=cameraFit(v.players,s.dynamicSplit?g.safe:g.w,s.dynamicSplit?g.safe:g.h,s),zoom=s.gameplayScale?fit.zoom:Math.max(s.minZoom,fit.zoom*.92),ahead=Math.min(28,Math.min(g.w,g.h)*.06/zoom),focus=cameraFocus(v.players,this.actors,ahead);return {...v,...g,focus:centers[i],cameraFocus:focus,camera:{x:fit.x+focus.x-centers[i].x+(g.x+g.w/2-g.centroid.x)/zoom,y:fit.y+focus.y-centers[i].y+(g.y+g.h/2-g.centroid.y)/zoom,zoom},needed:fit.needed};});
+  const cells=views.map((v,i)=>{const g=geometry[i],fit=cameraFit(v.players,s.dynamicSplit?g.safe:g.w,s.dynamicSplit?g.safe:g.h,s),zoom=(s.gameplayScale?fit.zoom:Math.max(s.minZoom,fit.zoom*.92))*splitViewZoomFactor(views),ahead=Math.min(28,Math.min(g.w,g.h)*.06/zoom),focus=cameraFocus(v.players,this.actors,ahead);return {...v,...g,focus:centers[i],cameraFocus:focus,camera:{x:fit.x+focus.x-centers[i].x+(g.x+g.w/2-g.centroid.x)/zoom,y:fit.y+focus.y-centers[i].y+(g.y+g.h/2-g.centroid.y)/zoom,zoom},needed:fit.needed};});
   this.panePositions.clear();for(const cell of cells)for(const p of cell.players)this.panePositions.set(p.id,{x:cell.centroid.x/w,y:cell.centroid.y/h});
   const seams=[];for(let i=0;i<cells.length;i++)for(let j=i+1;j<cells.length;j++){const a=cells[i],b=cells[j],nx=seeds[j].x-seeds[i].x,ny=seeds[j].y-seeds[i].y,c=(seeds[j].x**2+seeds[j].y**2-seeds[i].x**2-seeds[i].y**2)/2;let ends=null;
    for(let k=0;k<a.poly.length;k++){const p=a.poly[k],q=a.poly[(k+1)%a.poly.length];if(s.dynamicSplit?Math.abs(p.x*nx+p.y*ny-c)<.1&&Math.abs(q.x*nx+q.y*ny-c)<.1:pointInCell((p.x+q.x)/2,(p.y+q.y)/2,b.poly)&&Math.hypot(p.x-q.x,p.y-q.y)>1){ends=[p,q];break;}}

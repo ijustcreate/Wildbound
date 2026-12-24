@@ -32,7 +32,9 @@ function resetVoidSwim(player){
     jumpHeight:0,jumpVelocity:0,groundHeight:0,underBridge:false,charge:0,attack:0});
 }
 
+import {togetherParty} from './party-travel.mjs';
 export function enterTwilightReality(game,player){
+ if(togetherParty(game))return false;
   if(!game.trainTest?.design.wildLands||expeditionRoom(game,player)||inTwilightReality(game,player)||
     player.hp<=0||!twilightVoidSwimmer(game,player))return false;
   resetVoidSwim(player);
@@ -40,6 +42,7 @@ export function enterTwilightReality(game,player){
 }
 
 export function leaveTwilightReality(game,player){
+ if(togetherParty(game))return false;
   if(!inTwilightReality(game,player))return false;
   clearTwilightVoidSwim(player);
   Object.assign(player,{hp:player.maxHp,breath:20,drownClock:0,breathVisible:0});

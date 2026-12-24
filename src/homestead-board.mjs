@@ -1,3 +1,4 @@
+import {requestPartyTravel,togetherParty} from './party-travel.mjs';
 import {BOARD_FINALE_EVENT,boardFinaleHoldLabel} from './board-finale-art.mjs';
 import {awardHomeChest} from './treasure-workshop.mjs';
 import {onCourt} from './maple-court.mjs';
@@ -55,6 +56,7 @@ function nearBoard(g,p,b=wildHomesteadBoardTable(g.trainTest?.design)){
 const access=(g,p)=>nearBoard(g,p)&&!(p.jumpHeight>2);
 
 function followableRing(g,p){
+ if(togetherParty(g))return null;
  const t=g.trainTest,s=t?.homesteadBoard,ring=s?.follow;
  if(!ring||t.time>=ring.until||p.ui||!nearBoard(g,p)||ring.pulls?.some(pull=>pull.playerId===p.id))return null;
  const quest=s.quests?.find(q=>q.group===ring.group);
@@ -457,6 +459,7 @@ export function tickHomesteadBoard(g,dt,inputs={}){
  }
  tickBoardEncounters(g,s,dt,inputs);
  if(s.burst&&s.burst.until<=t.time)delete s.burst;
+ if(togetherParty(g)&&s.follow?.pulls?.length)delete s.follow.pulls;
  if(s.follow?.pulls?.length&&!t.design.activeRoom){
   const ring=s.follow,quest=s.quests?.find(q=>q.group===ring.group);
   const count=ring.pulls.length;
@@ -515,20 +518,33 @@ export function tickHomesteadBoard(g,dt,inputs={}){
  const portal=s.portal;
  if(portal?.card&&t.time>=portal.startsAt&&!portal.sounded){portal.sounded=true;g.onSound?.(portal.timing?.sound||'portal',portal.home);}
  if(!portal||t.time-portal.startsAt<(portal.timing?.suctionSeconds||SUCTION_SECONDS))return dismissedPlayerId;
+ const p=g.players.find(q=>q.id===portal.playerId&&available(q));
+ if(p&&togetherParty(g)){
+  if(p.ui)return dismissedPlayerId;
+  requestPartyTravel(g,p,'homestead-board:'+portal.playerId,`enter ${portal.name||'the board portal'}`,party=>resolveHomesteadPortal(g,s,portal,p,dismissedPlayerId,party),{auto:true,canJoin:q=>available(q)&&!q.room&&!q.vehicleId&&!q.trainRide&&!q.pirateRide&&!q.broomMount&&!q.wingHover,onCancel:()=>{
+    if(s.portal===portal){s.portal=null;if(s.roll){const view=nativeView(g,s);dismissBoardResult(view);sync(s,view);}g.persist?.();}
+  }});
+  return dismissedPlayerId;
+ }
+ return resolveHomesteadPortal(g,s,portal,p,dismissedPlayerId,p?[p]:[]);
+}
+function resolveHomesteadPortal(g,s,portal,p,dismissedPlayerId,party){
+ if(s.portal!==portal)return dismissedPlayerId;
+ const t=g.trainTest;
  s.portal=null;
  if(s.roll)s.roll.teleported=true;
- const p=g.players.find(q=>q.id===portal.playerId&&available(q));
  if(p&&portal.card){
   const spot=inBoardRoom(g,portal.room,()=>boardLanding(g,portal));
-  if(spot){
+  const landings=spot&&inBoardRoom(g,portal.room,()=>party.reduce((arr,q,i)=>{if(!arr)return null;const pos=i===0?spot:boardLanding(g,spot,32,at=>arr.every(other=>distance(other,at)>=22));return pos?[...arr,pos]:null;},[]));
+  if(spot&&landings){
    const final=g.trainTest.finalGame;
    if(final&&!final.opened){
     final.opened=true;final.boardArrival={x:spot.x,y:spot.y};revealFinalGround(final,spot.x,spot.y);
     g.message?.('The garden mist breaks. The path home is yours to find.');
    }
-   moveBoardTraveler(g,p,{...spot,room:portal.room});
-   if(final)markWildboundPorted(p);
+   party.forEach((hero,i)=>{moveBoardTraveler(g,hero,{...landings[i],room:portal.room});if(final)markWildboundPorted(hero);});
    const q=inBoardRoom(g,portal.room,()=>beginBoardEncounter(g,s,portal.card,spot,p.id,portal.home));
+   q.travelers=[...new Set([...q.travelers,...party.map(hero=>hero.id)])];
    if(portal.card.id===firstHunt.id)inBoardRoom(g,null,()=>{
     for(let i=0;i<2;i++){
      const at=boardLanding(g,{x:portal.home.x+80*(i?1:-1),y:portal.home.y+125});
@@ -536,17 +552,18 @@ export function tickHomesteadBoard(g,dt,inputs={}){
     }
    });
    const site=portal.site||boardSites[portal.card.site]||{color:'#82e6b4',closing:'sparks'};
-   s.follow={group:q.group,site:portal.card.site,name:portal.name,color:site.color,closing:site.closing,until:t.time+(portal.timing?.followSeconds||20)};
+   if(party.length===1)s.follow={group:q.group,site:portal.card.site,name:portal.name,color:site.color,closing:site.closing,until:t.time+(portal.timing?.followSeconds||20)};else delete s.follow;
    if(s.roll){const view=nativeView(g,s);dismissBoardResult(view);sync(s,view);}
-   g.message?.(portal.name+' · '+portal.card.steps[0]+'. Use Follow near the board or jump onto it.');
+   g.message?.(portal.name+' · '+portal.card.steps[0]+(party.length===1?'. Use Follow near the board or jump onto it.':'. Your party arrived together.'));
   }
   g.persist?.();return dismissedPlayerId;
  }
  const spot=p&&(safeDestination(g,portal.x,portal.y)?portal:findDestination(g));
- if(spot){
-  Object.assign(p,{x:spot.x,y:spot.y,room:null,swimming:false,underBridge:false,trainDeck:false,trainGround:0,trainVisualLift:0,
+ const positions=spot&&party.reduce((arr,q,i)=>{if(!arr)return null;const pos=i===0?spot:boardLanding(g,spot,32,at=>arr.every(other=>distance(other,at)>=22));return pos?[...arr,pos]:null;},[]);
+ if(spot&&positions){
+  for(const [i,q] of party.entries())Object.assign(q,{x:positions[i].x,y:positions[i].y,room:null,swimming:false,underBridge:false,trainDeck:false,trainGround:0,trainVisualLift:0,
    jumpHeight:0,jumpVelocity:0,groundHeight:0,moving:false,walking:false,moveSpeed:0,diveDepth:0,ui:null});
-  spellTransition(g,[p.id],{effect:'portkey'});
+  spellTransition(g,party,{effect:'portkey'});
   const encounter=portal.encounter&&spawnHomesteadBoardEncounter(g,p.id);
   g.message?.(`${p.name} landed near ${spot.name}. Return to the Homestead board for your next roll.${encounter?` A ${encounter.kind} was drawn to the Homestead trail.`:''}`);
  }else if(p)g.message?.('The portal closed without finding a clear landing.');

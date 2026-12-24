@@ -221,7 +221,8 @@ function travel(g,room,point,travellers=g.players,effect){
  if(castlePassage){syncStationAssets(g);g.scenery=[];}
  spellTransition(g,effect?travellers:null,{effect});
 }
-export function interactAlley(g,p){if(p.hp<=0||p.trainRide)return false;const t=g.trainTest;if(!t?.design.wildLands)return false;
+import {requestPartyTravel} from './party-travel.mjs';
+export function interactAlley(g,p,agreed=false){if(p.hp<=0||p.trainRide)return false;const t=g.trainTest;if(!t?.design.wildLands)return false;
  if(startFlooTravel(g,p,ALLEY_SHOP_HEARTH))return true;
  if(inDiagon(g)){
   const empty=inTwilightReality(g,p);
@@ -246,6 +247,7 @@ export function interactAlley(g,p){if(p.hp<=0||p.trainRide)return false;const t=
   if(!empty&&(openQuidditchKitShop(g,p,portkeyShop)||openNocturneSpiderMerchant(g,p)))return true;
   if(Math.hypot(p.x-ALLEY.entry.x,p.y-ALLEY.entry.y)<80){
    if(g.players.some(q=>q.room)){g.message('Everyone must leave storage before returning to the station.');return true;}
+   if(!agreed&&requestPartyTravel(g,p,"leave-diagon","return to the station",()=>interactAlley(g,p,true)))return true;
    travel(g,null,t.alleyReturn);return true;
   }
   if(empty)return false;
@@ -267,6 +269,7 @@ export function interactAlley(g,p){if(p.hp<=0||p.trainRide)return false;const t=
  if(!t.alleyOpened){if(!holdingWand(p)){g.message('The old bricks stir. Hold a wand to reveal the passage.');return true;}t.alleyOpened=true;t.alleyOpenedAt=t.time;prepareDiagonArrival(ALLEY);g.onSound?.('magic',p);g.message('The bricks fold away… Diagon Alley awaits.');return true;}
  if(t.time-t.alleyOpenedAt<.65)return true;
  if(g.players.some(q=>q.trainRide||q.room)){g.message('Everyone must leave the train or storage before entering Diagon Alley.');return true;}
+ if(!agreed&&requestPartyTravel(g,p,'enter-diagon','enter Diagon Alley',()=>interactAlley(g,p,true)))return true;
  t.alleyReturn={x:gate.x,y:gate.y+65};travel(g,'diagon',{x:8000,y:5560});return true;
 }
 export function nearbyAlleyShop(g,p){

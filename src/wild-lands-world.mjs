@@ -195,11 +195,13 @@ export function switchWildLandsLayer(g,room){
  else if(room===COVE||room===DEN||room==='caverns'||room==='shadow'||castleStory(room)||hogwartsMap(room))crossBiomeRoom(g,t,room,true);
  t.design.activeRoom=room||undefined;
 }
-export function interactShadowGate(g,p){
+import {requestPartyTravel} from './party-travel.mjs';
+export function interactShadowGate(g,p,agreed=false){
  const gate=nearbyShadowGate(g,p);
  if(!gate)return false;
  const leaving=gate===WILD_LANDS_EXIT;
- const travelers=[p,...g.players.filter(q=>q!==p&&nearbyShadowGate(g,q)===gate&&!q.ui)];
+ if(!agreed&&requestPartyTravel(g,p,'shadow-gate:'+leaving,leaving?'leave the Shadow Realm':'enter the Shadow Realm',()=>interactShadowGate(g,p,true)))return true;
+ const travelers=agreed?[...g.players]:[p,...g.players.filter(q=>q!==p&&nearbyShadowGate(g,q)===gate&&!q.ui)];
  enableExpeditionLayers(g);
  withExpeditionTravellers(g,travelers,()=>switchPartitionedExpeditionLayer(g,leaving?null:'shadow'));
  const arrival=leaving?{x:SHADOW_GATE.x,y:SHADOW_GATE.y+180}:{x:8000,y:5450};
@@ -216,12 +218,13 @@ export function interactShadowGate(g,p){
  return true;
 }
 
-export function wildLandsInteract(g,p){
+export function wildLandsInteract(g,p,agreed=false){
  if(releaseSword(g,p))return true;
  if(g.trainTest?.design.activeRoom===COVE&&!near(p,WILD_LANDS_EXIT,65))return false;
  if(interactShadowGate(g,p))return true;
  const gate=nearbyWildGate(g,p);
  if(!gate)return false;
+ if(!agreed&&requestPartyTravel(g,p,'wild-gate:'+gate.id,'travel through the portal',()=>wildLandsInteract(g,p,true)))return true;
  const t=g.trainTest;
  if(gate===WILD_LANDS_EXIT||gate===HOLLOW_EXIT){
   const outside=t.wildLandsReturn;

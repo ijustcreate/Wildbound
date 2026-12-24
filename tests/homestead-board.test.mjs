@@ -506,3 +506,16 @@ test('normal board rejects a second opening roll and honors repeat turns',()=>{
  assert.equal(g.log[0],"It's not your turn.");
  assert.equal(g.hitTable(p),true);
 });
+
+import {setMultiplayerViewMode} from '../src/multiplayer-view-setting.mjs';
+test('Shared-screen board portal waits for unanimous choice, then moves all explorers to one destination',()=>{
+ const map=new Map(),old=globalThis.localStorage;globalThis.localStorage={getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)};setMultiplayerViewMode('together');
+ try{
+  for(const accept of [false,true]){
+   const {g,p,q}=setup();roll(g,p.device,2,3);const s=g.trainTest.homesteadBoard;Object.assign(s.pawns[0],{progress:9,boardProgress:9});Object.assign(s.roll,{startProgress:9,targetProgress:14});
+   const prior=[position(p),position(q)];step(g,125);assert.ok(p.ui?.partyTravel&&q.ui?.partyTravel,'travel vote should open');assert.deepEqual([position(p),position(q)],prior);
+   g.inventoryAction(q,accept?'choice:0':'choice:1');
+   if(accept){assert.ok(s.quests.some(quest=>quest.travelers.includes(p.id)&&quest.travelers.includes(q.id)));assert.ok(Math.hypot(p.x-q.x,p.y-q.y)<220);assert.ok(Math.hypot(p.x-prior[0].x,p.y-prior[0].y)>200);}else{assert.deepEqual([position(p),position(q)],prior);assert.ok(!s.portal);}
+  }
+ }finally{if(old===undefined)delete globalThis.localStorage;else globalThis.localStorage=old;}
+});

@@ -1,3 +1,4 @@
+import {togetherParty} from './party-travel.mjs';
 import {startJump} from './jumping.mjs';
 import {castleStory,toCastleWorld} from './wild-castle.mjs';
 import {castleInteriorPlan} from './wild-castle-interior.mjs';
@@ -10,6 +11,7 @@ const fallHeight=85;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 
 export function beginCastleAtriumDrop(g,p,mx,my,jump){
+ if(togetherParty(g))return false;
  const t=g.trainTest;
  if(castleStory(t.design.activeRoom)!==2||t.greyhavenAtriumDrop||
     !jump&&(!(p.jumpHeight>=13)||p.jumpVelocity<=0||Math.hypot(mx,my)<.3))return false;
@@ -47,6 +49,7 @@ export function castleAtriumPose(actor,g){
 export function tickCastleAtriumDrop(g){
  const t=g.trainTest,drop=t.greyhavenAtriumDrop;
  if(!drop)return false;
+ if(!drop.crossed&&togetherParty(g)){const hero=g.players.find(p=>p.id===drop.id);if(hero)Object.assign(hero,{jumpHeight:0,jumpVelocity:0,jumpHeld:false});delete t.greyhavenAtriumDrop;return false;}
  const jumper=g.players.find(p=>p.id===drop.id);
  if(!jumper||jumper.hp<=0||t.design.activeRoom!==(drop.crossed?greatHall:'castle-greyhaven-2')){
   if(jumper)Object.assign(jumper,{jumpHeight:0,jumpVelocity:0,jumpHeld:false});

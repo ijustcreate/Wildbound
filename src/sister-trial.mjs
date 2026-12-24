@@ -1,4 +1,5 @@
 import {enableExpeditionLayers,expeditionRoom,withExpeditionPlayer,withExpeditionTravellers,switchPartitionedExpeditionLayer} from './expedition-player-layers.mjs';
+import {togetherParty} from './party-travel.mjs';
 import {REEDWATCH_CAST} from './reedwatch-layout.mjs';
 import {trialRoom,halls,axis,door,trialBlocked} from './sister-layout.mjs';
 import {canEnterTemple,progress,altarDoor,joinReedwatchRun} from './reedwatch-lessons.mjs';
@@ -10,6 +11,7 @@ export const inTrial=(g,p)=>trialRoom(expeditionRoom(g,p));
 const near=(p,a,r)=>Math.hypot(p.x-a.x,p.y-a.y)<=r;
 const trial=(g,p)=>g.trainTest.reedwatch?.trials?.[expeditionRoom(g,p)];
 export function travelTrial(g,p,enter){
+ if(enter&&togetherParty(g)){g.message?.('This is a private trial. Switch from Shared screen only to enter alone.');return true;}
  if(enter)joinReedwatchRun(g,p);
  if(enter&&(!canEnterTemple(p)||!near(p,altarDoor,21)))return false;
  if(!enter&&(!inTrial(g,p)||!near(p,door,34)))return false;

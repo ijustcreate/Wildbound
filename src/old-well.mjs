@@ -239,9 +239,13 @@ export function ensureOldWells(g) {
     }
   }
 }
-export function enterOldWell(g, p, d) {
+import {requestPartyTravel} from './party-travel.mjs';
+export function enterOldWell(g, p, d, agreed=false) {
   const reach=d?.mausoleum?64:74;
   if (!d?.oldWell || !g.portals.includes(d) || p.room || p.ui || p.hp <= 0 || distance(p, d) > reach) return false;
+  if(!agreed&&requestPartyTravel(g,p,'well:'+d.id,'enter the underground passage',party=>{
+    for(const [i,q] of party.entries()){q.x=d.x+i*13;q.y=d.y;enterOldWell(g,q,d,true);q.roomX+=i*12;}
+  }))return true;
   ensureOldWells(g);
   p.wellReturn = {portalId: d.id, x: p.x, y: p.y, environment: g.generatedEnvironment};
   const entry = wellArrival(d.well);
@@ -268,8 +272,9 @@ export function interactOldWell(g, p) {
     .sort((a, b) => distance(p, a) - distance(p, b))[0];
   return !!d && enterOldWell(g, p, d);
 }
-export function leaveOldWell(g, p) {
+export function leaveOldWell(g, p, agreed=false) {
   const d = wellForPlayer(g, p); if (!d) return false;
+  if(!agreed&&requestPartyTravel(g,p,'leave-well:'+d.id,'return from the underground passage',party=>{for(const q of party)leaveOldWell(g,q,true);}))return true;
   const anchor = p.wellReturn?.portalId === d.id ? p.wellReturn : {x: d.x, y: d.y + 50};
   const candidates = [anchor, {x: d.x, y: d.y + 50}];
   for (let radius = 48; radius <= 112; radius += 16) for (let n = 0; n < 12; n++)

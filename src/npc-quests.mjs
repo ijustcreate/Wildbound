@@ -147,7 +147,9 @@ function choicesForNode(config,node){const def=config.dialogue.nodes[node];retur
 import {alienCaveDialogueView,alienCaveDialogueAction} from './frozen-alien-cave.mjs';
 import {wardrobeLucyDialogueView,wardrobeLucyDialogueAction} from './wardrobe-lucy.mjs';
 import {wardrobeTumnusDialogueView,wardrobeTumnusDialogueAction} from './wardrobe-wilds-site.mjs';
+import {partyTravelView,partyTravelAction} from "./party-travel.mjs";
 export function npcDialogueView(g,p){
+  if(p.ui?.partyTravel)return partyTravelView(g,p);
   if(p.ui?.whale)return whaleDialogueView(g,p);
   if(p.ui?.voidMoonveil)return voidMoonveilDialogueView(g,p);
   if(p.ui?.twilightMumble)return twilightMumbleView(p);
@@ -242,6 +244,7 @@ function ordinaryDialogueView(g,p){
 function validTalk(g,p){const u=p.ui,npc=u?.npcId==='alan'?alanActor(g):(g.questNpcs||[]).find(n=>n.npcId===u?.npcId);return u?.shop==='npc-dialogue'&&u.ownerDevice===p.device&&g.players.filter(q=>q.device===p.device).length===1&&npc&&!npc.imperio&&!(npc.kind==='alan'&&npc.dialogueResolved)&&!npc.fled&&!p.room&&p.hp>0&&distance(npc,p)<=110;}
 import {dialogueChoice} from './dialogue-mouth.mjs';
 export function npcDialogueAction(g,p,action){
+  if(p.ui?.partyTravel)return partyTravelAction(g,p,action);
   if(p.ui?.whale)return whaleDialogueAction(g,p,action);
   dialogueChoice(p,action);
   if(p.ui?.voidMoonveil)return voidMoonveilDialogueAction(g,p,action);
@@ -385,7 +388,7 @@ export function tickNpcQuests(g,dt){
     npc.moving=false;if(talk){const d=distance(talk,npc)||1;npc.faceX=(talk.x-npc.x)/d;npc.faceY=(talk.y-npc.y)/d;}
   }
   g.questNpcs=(g.questNpcs||[]).filter(n=>!n.fled);
-  for(const p of g.players){if(p.ui?.shop==='npc-dialogue'&&!p.ui.villagerId){
+  for(const p of g.players){if(p.ui?.shop==='npc-dialogue'&&!p.ui.villagerId&&!p.ui.partyTravel){
     const u=p.ui,valid=(u.shrineVisitor||['bartok','rasputin'].includes(u.npcId))?validShrineVisitorDialogue:u.shadowTracker?validShadowTrackerDialogue:u.borginHeart?validBorginDialogue:u.lupin?lupinDialogueNpc:u.nocturneDarkWizard?validNocturneDarkWizardTalk:u.nocturneSpiderMerchant?validNocturneSpiderTalk:validTalk;
     if(!valid(g,p))p.ui=null;
   }

@@ -1,9 +1,10 @@
 import {drawSpeedometer,mapleActive,withMapleView} from './car-time.mjs';
 import {cameraParty} from './camera-party.mjs';
 import {celShadingEnabled} from './cel-shading.mjs';
+import {multiplayerViewMode,effectiveMultiplayerViewMode} from './multiplayer-view-setting.mjs';
 import {MultiplayerCamera,cameraSettings,cameraFit} from './multiplayer-camera.mjs';
 import {drivingCameraTarget} from './driving-camera.mjs';
-import {SplitScreenMotion,drawSplitSeams,smooth,pointInCell} from './split-screen-motion.mjs';
+import {SplitScreenMotion,drawSplitSeams,smooth,pointInCell,splitViewZoomFactor} from './split-screen-motion.mjs';
 import {DecorationCache,ActorPoseCache} from './render-lod.mjs';
 import {GrassFieldRenderer} from './grass-field.mjs';
 import {drawNightStatus} from './night-cycle.mjs';
@@ -62,8 +63,13 @@ export function drawMultiplayerFrame(root,game,dt,Renderer){
  const maps=new Map(game.players.map(p=>[p.id,roomFor(p)]));
  const differentMaps=(partitioned||whaleMixed||aquariumMixed)&&new Set(players.map(p=>maps.get(p.id))).size>1;
  // Coordinates on different maps have no bearing on the pane divider.
- const saved=cameraSettings();
- const s={...saved,enabled:saved.enabled||differentMaps,gameplayScale:true,dynamicSplit:saved.dynamicSplit&&!differentMaps,disconnectedMaps:differentMaps,reducedMotion:saved.reducedMotion||!!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches};
+ const saved=cameraSettings(),mode=effectiveMultiplayerViewMode(multiplayerViewMode(),game.players.length),fixedParty=(mode==='vertical'||mode==='horizontal')&&players.length===2;
+ const together=mode==='together'&&!differentMaps;
+ if(mode==='together'&&differentMaps&&!game.sharedViewReunionNotice){game.sharedViewReunionNotice=true;game.message?.('Reunite your party to restore Shared screen only. Existing separate areas stay visible until then.');}
+ else if(!differentMaps&&game.sharedViewReunionNotice)delete game.sharedViewReunionNotice;
+ const s={...saved,enabled:fixedParty||together||saved.enabled||differentMaps,gameplayScale:true,fixedParty,
+  twoLayout:fixedParty?mode:saved.twoLayout,dynamicSplit:!fixedParty&&saved.dynamicSplit&&!differentMaps,disconnectedMaps:differentMaps&&!fixedParty,reducedMotion:saved.reducedMotion||!!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches};
+ const dimensions=root.resize();game.multiplayerViewBounds={w:dimensions.w,h:dimensions.h};
  root.frameSerial=(root.frameSerial||0)+1;
  root.multiplayerPolicy ||= new MultiplayerCamera();root.splitMotion ||= new SplitScreenMotion();
  root.splitMotion.tick(cameraPlayers,dt,s.reducedMotion);
@@ -85,9 +91,14 @@ export function drawMultiplayerFrame(root,game,dt,Renderer){
  const sharedFit=cameraFit(players,s.sharedWidth,h,s);
  const roadShared=!differentMaps&&players.some(p=>p.vehicleId)?
   drivingCameraTarget(game,players,sharedFit,s.sharedWidth,h,{minZoom:s.minZoom}):null;
- const shared=roadShared||sharedFit;
+ const shared={...(roadShared||sharedFit)};
  shared.x-=(area.x-.5)*w/shared.zoom;
- const raw=root.multiplayerPolicy.update(players,w,h,dt,s,partitioned||whaleMixed||aquariumMixed?roomFor:()=>null);
+ const raw=together?[]:root.multiplayerPolicy.update(players,w,h,dt,s,partitioned||whaleMixed||aquariumMixed?roomFor:()=>null);
+ if(together){root.multiplayerPolicy=new MultiplayerCamera();if(!game.players.some(p=>p.room)){
+  // Follow the whole party immediately, so camera lag cannot leave a member behind.
+  shared.zoom=Math.min(sharedFit.zoom,shared.zoom,sharedFit.needed);shared.x=sharedFit.x-(area.x-.5)*w/shared.zoom;shared.y=sharedFit.y-(area.y-.5)*h/shared.zoom;
+  root.camera={...shared};
+ }}
  root.cameraFollowSpeed=s.followSpeed;root.cameraZoomFloor=s.minZoom;root.cameraOwnerIds=players.map(p=>p.id);
  if(raw.length<2){configureMapHud(root,game);const wasSplit=!!root.splitViews;if(wasSplit)root.fadingSeams={lines:root.splitSeams||[],alpha:root.seamAlpha||0,at:root.splitMotion.time};root.splitViews=null;root.cameraOverride=shared;if(wasSplit)root.camera={...root.cameraOverride};root.clearSplitRenderers();root.splitMotion.clearPanePositions();root.splitBirth=null;root.topologyFrame=null;root.multiplayerPolicy.availableBounds=null;return drawSharedLayer(root,game,dt,players[0],partitioned);}
  const {cells,seams}=root.splitMotion.layout(raw,w,h,dt,s);
@@ -114,7 +125,7 @@ export function drawMultiplayerFrame(root,game,dt,Renderer){
    const width=s.dynamicSplit?cell.safe:cell.w,height=s.dynamicSplit?cell.safe:cell.h;
    const base=cameraFit(cell.players,width,height,s);
    const road=drivingCameraTarget(game,cell.players,base,width,height,{minZoom:s.minZoom});
-   if(road)target={...road,x:road.x+(cell.x+cell.w/2-cell.centroid.x)/road.zoom,y:road.y+(cell.y+cell.h/2-cell.centroid.y)/road.zoom};
+   if(road){const zoom=road.zoom*splitViewZoomFactor(cells);target={...road,zoom,x:road.x+(cell.x+cell.w/2-cell.centroid.x)/zoom,y:road.y+(cell.y+cell.h/2-cell.centroid.y)/zoom};}
   }
   if(root.splitFrom&&(reveal<1||zoomReveal<1)){const from=globalToCell(root.splitFrom,cell,w,h);target.x=blend(from.x,target.x,reveal);target.y=blend(from.y,target.y,reveal);target.zoom=blend(from.zoom,target.zoom,zoomReveal);}
   if(merge>0){const joined=globalToCell(shared,cell,w,h);for(const k of ['x','y','zoom'])target[k]=blend(target[k],joined[k],merge);}

@@ -35,7 +35,8 @@ function settle(p,point,row=0){
   x:point.x+((row%3)-1)*14,y:point.y+Math.floor(row/3)*16});
 }
 
-export function enterDiagonArena(g,p,entranceId){
+import {requestPartyTravel} from './party-travel.mjs';
+export function enterDiagonArena(g,p,entranceId,agreed=false){
  const t=g.trainTest,door=ARENA_ENTRANCES[entranceId];
  if(!door||t?.design.activeRoom!=='diagon'||p.hp<=0||p.room||!within(p,door,24))return false;
  if(g.players.some(q=>q.room||q.trainRide||q.pirateRide||q.vehicleId||q.controlledFollowerId)){
@@ -44,6 +45,7 @@ export function enterDiagonArena(g,p,entranceId){
  if(g.players.some(q=>q.broomMount&&!q.inventory?.some(slot=>slot?.type==='mounted_broom'))){
   g.message?.('Make room for the mounted broom before entering the vault.');return true;
  }
+ if(!agreed&&requestPartyTravel(g,p,'arena:'+entranceId,'enter the vault arena',()=>enterDiagonArena(g,p,entranceId,true)))return true;
  for(const q of g.players)if(q.broomMount)dismountBroom(g,q);
  clearGardenCats(g);
  const partitioned=expeditionLayersActive(g);
@@ -70,9 +72,10 @@ export function enterDiagonArena(g,p,entranceId){
  return true;
 }
 
-export function leaveDiagonArena(g){
+export function leaveDiagonArena(g,p=g.players[0],agreed=false){
  const t=g.trainTest,state=t?.arena,door=state&&ARENA_ENTRANCES[state.entranceId];
  if(!inDiagonArena(g)||!door)return false;
+ if(!agreed&&requestPartyTravel(g,p,'exit-arena','leave the vault arena',()=>leaveDiagonArena(g,p,true)))return true;
  if(!switchPartitionedExpeditionLayer(g,'diagon')){
   t.arenaGroundLoot=g.loot;
   Object.assign(g,state.actors,{house:state.house});
@@ -182,7 +185,7 @@ export function diagonArenaPrompt(g,p){
 }
 export function interactDiagonArena(g,p){
  if(!inDiagonArena(g)||p.hp<=0||p.ui||p.jumpHeight>0)return false;
- if(within(p,ARENA_STAIRS,28))return leaveDiagonArena(g);
+ if(within(p,ARENA_STAIRS,28))return leaveDiagonArena(g,p);
  const guest=nearbyGuest(p);
  if(!guest)return false;
  if(openTwilightMumble(g,p,guest))return true;

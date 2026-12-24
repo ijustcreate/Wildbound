@@ -1,3 +1,4 @@
+import {togetherParty} from './party-travel.mjs';
 import {LobbyTelevision} from './lobby-tv.mjs';
 import {TvWildbound} from './tv-wildbound.mjs';
 import {give} from './items.mjs';
@@ -65,6 +66,7 @@ export function pocketGamePrompt(g,p){
 
 function startReservedPocketGame(g,station,start){
  delete station.readyAt;
+ if(togetherParty(g)&&expeditionPlayers(g).some(q=>!station.players.has(q.id))){g.message?.('Every explorer must reserve a controller before playing together.');return;}
  if(start()===false&&station.players.size){
   g.message?.('Pocket Console is paused. Use your controller to retry, or step away to cancel.');
  }
@@ -73,6 +75,7 @@ function startReservedPocketGame(g,station,start){
 export function joinPocketConsole(g,p,start){
  const controller=controllerNearby(g,p);
  if(!controller||p.ui||p.consumeInput||p.groundHeight>12)return false;
+ if(togetherParty(g)&&expeditionPlayers(g).length>2){g.message?.('This pocket console has only two controllers. Turn Dynamic on for a solo or two-player game.');return true;}
  const station=g.pocketConsole;
  const reservations=pocketReservations(g,station),reservation=reservations.get(p.id);
  if(reservation){

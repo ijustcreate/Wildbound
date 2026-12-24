@@ -61,7 +61,13 @@ function doorState(g,open){
  s.doorMotion={from:s.doorsOpen?1:0,to:open?1:0,startedAt:g.trainTest.time,duration:.25};
  s.doorsOpen=open;
 }
-function relocate(g,p,room,location){
+import {requestPartyTravel} from './party-travel.mjs';
+function relocate(g,p,room,location,agreed=false){
+ if(!agreed&&requestPartyTravel(g,p,'wardrobe:'+room,room?'enter the wardrobe room':'go through the wardrobe portal',party=>{
+   for(const [i,q] of party.entries())relocate(g,q,room,i===0&&q===p?location:room?arrivalForRoom(g,q):{x:location.x+i*20,y:location.y+15},true);
+ }))return;
+
+ if(room===WARDROBE_ROOM){const s=wardrobeRoomState(g);doorState(g,true);s.visited=true;}
  enableExpeditionLayers(g);
  // Move the interacting player only, preserving the other players' rooms
  // and all actor layers. The existing co-op scene partition handles view and
@@ -72,6 +78,7 @@ function relocate(g,p,room,location){
   jumpHeight:0,jumpVelocity:0,wingHover:false,charge:0,attack:0,moving:false,walking:false,
   slideX:0,slideY:0,dashTime:0,dashRecovery:0,quicksandUnder:false,sink:0});
  for(const k of ['trainRide','pirateRide','mountainDescent','peakFlight','redwoodTier','redwoodFall','trainPetHop','divingBoardSupport'])delete p[k];
+ if(!room)g.message?.('Cold air and snow greet you at the lamppost.');
  g.trainTest.wildLandsOverview=false;spellTransition(g,p);g.onSound?.('door',p);g.persist?.();
 }
 function arrivalForRoom(g,p){
@@ -88,7 +95,7 @@ export function interactWardrobePortal(g,p){
   const s=wardrobeRoomState(g),target=roomTarget(g,p);
   if(target==='Go through the wardrobe'){
    const loc=WARDROBE_WILDS_SITE.arrival;
-   relocate(g,p,null,loc);g.message?.('Cold air and snow greet you at the lamppost.');return true;
+   relocate(g,p,null,loc);return true;
   }
   if(target==='Try south door'){
    s.southRattleAt=g.trainTest.time;g.message?.('Locked.');g.onSound?.('door',p);emoteWardrobeLucyLockedDoor(g,p);return true;
@@ -113,7 +120,7 @@ export function interactWardrobePortal(g,p){
   return interactWardrobeLucy(g,p);
  }
  if(wardrobeWildsPortalNear(g,p)){
-  const s=wardrobeRoomState(g);doorState(g,true);s.visited=true;
+
   // Keep the return gate safe on all visits, including first entry outside
   // the room's 13:00–15:00 window. The test switch is always available.
   relocate(g,p,WARDROBE_ROOM,arrivalForRoom(g,p));return true;

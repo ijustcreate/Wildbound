@@ -164,7 +164,7 @@ function collectDots(g,p,entry,now,r){
  for(const a of g.realmState?.animals||[])add(a,'neutral');
  return dots;
 }
-function transitionPoints(g,p,entry){
+export function transitionPoints(g,p,entry){
  const result=entry.markers;
  const points=result.slice(),room=g.trainTest?.design?.activeRoom;
  if(room?.startsWith('hogwarts')){
@@ -172,11 +172,11 @@ function transitionPoints(g,p,entry){
   for(const a of map?.hearths||[])points.push({x:HOGWARTS_ORIGIN.x+a.x,y:HOGWARTS_ORIGIN.y+a.y,kind:'portal'});
  }
  if(room===ALIEN_CAVE_ROOM){return [{...ALIEN_CAVE_RETURN,kind:'portal'}];}
- if(room==='wardrobe-room'){points.push({...WARDROBE_ROOM_LAYOUT.threshold,kind:'portal'},{...WARDROBE_ROOM_LAYOUT.southDoor,kind:'door'});}
- if(room==='diagon'){for(const a of ALLEY_SHOPS)points.push({x:a.x,y:a.y,kind:'door'});points.push({...ALLEY_SHOP_HEARTH,kind:'portal'},{...ALLEY_PITCH_PORTKEY,kind:'portal'});}
+ if(room==='wardrobe-room')points.push({...WARDROBE_ROOM_LAYOUT.threshold,kind:'portal'});
+ if(room==='diagon')points.push({...ALLEY_SHOP_HEARTH,kind:'portal'},{...ALLEY_PITCH_PORTKEY,kind:'portal'});
  if(wardrobeWildsPortalVisible(g))points.push({...WARDROBE_WILDS_SITE,kind:'portal'});
  for(const a of g.portals||[])if(valid(a)&&!a.closing&&sameScene(g,p,a))points.push({...a,kind:'portal'});
- for(const a of g.house?.doors||[])if(valid(a))points.push({x:a.x+(a.w||0)/2,y:a.y+(a.h||0)/2,kind:'door'});
+ // Ordinary house/interior/shop doors are not navigation landmarks. Keep authored area transitions and portals.
  return points;
 }
 function boardPoint(g){

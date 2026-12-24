@@ -174,15 +174,16 @@ function relocate(g,p,room,location){
  g.persist?.();
 }
 
-export function interactHoliday(g,p){
+import {requestPartyTravel} from './party-travel.mjs';
+export function interactHoliday(g,p,agreed=false){
  if(p.hp<=0||p.ui||p.room||p.consumeInput)return false;
  const door=nearDoor(g,p);
  if(door){
   if(door.room){
    if(rejectGiantEntry(g,p))return true;
+   if(!agreed&&requestPartyTravel(g,p,'holiday:'+door.id,'enter the seasonal world',()=>interactHoliday(g,p,true)))return true;
    g.trainTest.holidayDoorMotion={id:door.id,until:g.trainTest.time+.85};
-   p.holidayDoor=door.id;
-   relocate(g,p,door.room,holidayWorldPoint(door.room,HOLIDAY_ARRIVAL));
+   for(const [i,q] of (agreed?g.players:[p]).entries()){q.holidayDoor=door.id;const point=holidayWorldPoint(door.room,HOLIDAY_ARRIVAL);relocate(g,q,door.room,{...point,x:point.x+i*16});}
    withExpeditionLayer(g,door.room,()=>tickHolidayRoom(g,0));
   }else g.message?.('This old hollow is sealed.');
   return true;
@@ -191,9 +192,8 @@ export function interactHoliday(g,p){
  if(object?.return){
   const returnDoor=HOLIDAY_DOORS.find(entry=>entry.id===p.holidayDoor)||HOLIDAY_DOORS.find(entry=>entry.room===roomFor(g)?.id);
   if(!returnDoor)return false;
-  if(p.heldChickenId)interactChicken(g,p);
-  delete p.holidayDoor;
-  relocate(g,p,null,holidayDoorArrival(returnDoor));
+  if(!agreed&&requestPartyTravel(g,p,'return-holiday:'+returnDoor.id,'return from the seasonal world',()=>interactHoliday(g,p,true)))return true;
+  for(const [i,q] of (agreed?g.players:[p]).entries()){if(q.heldChickenId)interactChicken(g,q);delete q.holidayDoor;const point=holidayDoorArrival(returnDoor);relocate(g,q,null,{...point,x:point.x+i*16});}
   return true;
  }
  if(object?.turkey){

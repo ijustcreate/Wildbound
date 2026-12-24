@@ -123,7 +123,14 @@ function arrival(g,p){
  }
  return ALIEN_CAVE_RETURN;
 }
-function relocate(g,p,room,loc){
+import {requestPartyTravel} from './party-travel.mjs';
+function relocate(g,p,room,loc,agreed=false){
+ if(!agreed&&requestPartyTravel(g,p,'alien-cave:'+room,room?'swim through the hidden passage':'swim back through the passage',party=>{
+   if(room)alienCaveState(g);
+   for(const [i,q] of party.entries())relocate(g,q,room,q===p?loc:room?arrival(g,q):{x:loc.x+i*16,y:loc.y},true);
+ },{canJoin:q=>q.swimming}))return;
+
+ if(room)alienCaveState(g);
  const breath=Number.isFinite(p.breath)?p.breath:BREATH_SECONDS,dive=Math.max(.65,p.diveDepth||0);
  enableExpeditionLayers(g);withExpeditionTravellers(g,[p],()=>switchPartitionedExpeditionLayer(g,room));
  Object.assign(p,{...loc,faceX:0,faceY:-1,ui:null,consumeInput:true,interactUsed:true,swimming:true,diveDepth:dive,breath,breathVisible:1,
@@ -134,7 +141,7 @@ function relocate(g,p,room,loc){
 }
 export function interactAlienCave(g,p){
  const prompt=alienCavePrompt(g,p);if(!prompt)return false;
- if(prompt==='Enter hidden underwater passage'){alienCaveState(g);relocate(g,p,ALIEN_CAVE_ROOM,arrival(g,p));return true;}
+ if(prompt==='Enter hidden underwater passage'){relocate(g,p,ALIEN_CAVE_ROOM,arrival(g,p));return true;}
  if(prompt==='Swim back through passage'){relocate(g,p,null,ALIEN_CAVE_ENTRY);return true;}
  if(prompt==='Open frozen supplies chest'){
   // Provide a real heat source in this room, even for explorers who arrive

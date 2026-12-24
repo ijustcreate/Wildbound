@@ -38,6 +38,7 @@ function clearSquidLift(g,p){
 }
 function transfer(g,p){p.consumeInput=true;spellTransition(g,[p],{effect:'aquarium'});}
 export function tryAquariumDive(g,p){
+ if(togetherParty(g))return false;
  const t=g.trainTest;
  if(!surface(t)||!canTransfer(p)||p.northernAquarium||p.northernTunnel||!p.swimming||p.diveDepth<=.12||p.breath>DIVE_THRESHOLD||
   !aquariumPoint(p)||t.time<(p.reefDiveAfter||0)||controlledFollower(g,p))return false;
@@ -72,7 +73,9 @@ export function tunnelEntrancePrompt(g,p){
  }
  return aquariumPoint(p)&&nearbyMouth(t,p)?'Enter glass tunnel':'';
 }
+import {togetherParty} from './party-travel.mjs';
 export function tryEnterNorthernTunnel(g,p,input,explicit=false){
+ if(togetherParty(g))return false;
  const t=g.trainTest;
  if(p.northernTunnel||p.northernAquarium||!aquariumPoint(p))return false;
  const mouth=nearbyMouth(t,p);

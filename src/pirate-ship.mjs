@@ -203,7 +203,9 @@ export function pirateShipPrompt(g,p){
  return ({deck:'RETURN TO MAIN DECK',hold:'GO BELOW DECK',up:'CLIMB ROPE',down:'CLIMB DOWN',reverse:'REVERSE CLIMB',cannon:'FIRE CANNON',reloading:'CANNON RELOADING'})[action?.kind]||'';
 }
 
-export function interactPirateShip(g,p){
+import {requestPartyTravel} from './party-travel.mjs';
+import {partyTetherLimits,tetherCoordinate} from './party-tether.mjs';
+export function interactPirateShip(g,p,agreed=false){
  const ship=pirateShip(g),r=p.pirateRide;
  if(!ship||!r||p.hp<=0||p.ui)return false;
  if(inspectWreckTreasure(g,p))return true;
@@ -216,8 +218,8 @@ export function interactPirateShip(g,p){
   ship.shots.push({id:ship.nextShot++,cannonId:c.id,x:c.x,y:c.y+c.side*25,z:layout.deckZ+14,side:c.side,age:0});
   g.onSound?.('pirateCannon',p);
  }else if(action.kind==='hold'||action.kind==='deck'){
-  resetRiderPose(p);
-  p.pirateRide={shipId:ship.id,level:action.kind,x:layout.hatch.x,y:layout.hatch.y+17};
+  if(!agreed&&requestPartyTravel(g,p,'ship:'+action.kind,action.kind==='hold'?'go below deck':'return to the deck',()=>interactPirateShip(g,p,true),{canJoin:q=>q.pirateRide?.shipId===ship.id}))return true;
+  for(const [i,q] of (agreed?g.players:[p]).entries()){resetRiderPose(q);q.pirateRide={shipId:ship.id,level:action.kind,x:layout.hatch.x+i*16,y:layout.hatch.y+17};syncPirateShipPlayer(g,q);}
   g.onSound?.('doorOpen',p);
  }else if(action.kind==='up'||action.kind==='down'){
   const nest=action.nest||layout.nests.find(n=>n.id===r.nest);
@@ -259,7 +261,8 @@ function walkRider(g,p,ship,dx,dy){
 export function movePirateShipPlayer(g,p,dx,dy){
  const ship=pirateShip(g),r=p.pirateRide;
  if(!ship||!r||r.level==='rope')return 0;
- const x=r.x,y=r.y,c=Math.cos(ship.a),s=Math.sin(ship.a);
+ const x=r.x,y=r.y,c=Math.cos(ship.a),s=Math.sin(ship.a),bounds=partyTetherLimits(g,p);
+ dx=tetherCoordinate(bounds,'x',p.x+dx)-p.x;dy=tetherCoordinate(bounds,'y',p.y+dy)-p.y;
  walkRider(g,p,ship,dx*c+dy*s,-dx*s+dy*c);
  return Math.hypot(r.x-x,r.y-y);
 }

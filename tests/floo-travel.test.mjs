@@ -233,3 +233,17 @@ test('Greyhaven kitchen connects both ways and keeps each interior on its own la
  assert.ok(g.loot.includes(surfaceLoot));
  assert.equal(powder(p),0);
 });
+test('together-mode Floo decline or timeout leaves both explorers and their powder where they started; unanimous Yes travels',()=>{
+ const storage=new Map(),old=globalThis.localStorage;globalThis.localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
+ storage.set('wildbound-multiplayer-view-mode','together');
+ try{
+  const {g,p}=setup(true);const q=g.addPlayer('gamepad-0','Visitor');
+  Object.assign(q,{x:THREE_BROOMSTICKS_HEARTH.x+55,y:THREE_BROOMSTICKS_HEARTH.y+19});
+  give(p.inventory,'floo_powder',3);Object.assign(p,{x:THREE_BROOMSTICKS_HEARTH.x,y:THREE_BROOMSTICKS_HEARTH.y+19});
+  const use=()=>{p.ui={panel:'pack',index:p.inventory.findIndex(i=>i?.type==='floo_powder')};g.inventoryAction(p,'use');select(g,p,'nocturne-curios');};
+  use();const origin=[p.x,p.y,q.x,q.y];g.inventoryAction(q,'floo-decline');waitForFlame(g);assert.equal(powder(p),3);assert.equal(inDiagon(g),false);assert.deepEqual([p.x,p.y,q.x,q.y],origin);
+  use();g.trainTest.time+=15;waitForFlame(g);assert.equal(powder(p),3);assert.equal(inDiagon(g),false);
+  use();g.players=g.players.filter(r=>r!==q);waitForFlame(g);assert.equal(powder(p),3);assert.equal(inDiagon(g),false);assert.equal(g.trainTest.flooTransfer,undefined);g.players.push(q);q.ui=null;
+  use();g.inventoryAction(q,'floo-join');waitForFlame(g);assert.equal(powder(p),2);assert.equal(inDiagon(g),true);
+ }finally{if(old===undefined)delete globalThis.localStorage;else globalThis.localStorage=old;}
+});

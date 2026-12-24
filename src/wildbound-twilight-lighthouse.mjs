@@ -120,7 +120,8 @@ function availableTarget(game, p) {
 
 export const lighthousePrompt = (game, player) => availableTarget(game, player)?.label.toUpperCase() || '';
 
-export function interactLighthouse(game, p) {
+import {requestPartyTravel} from './party-travel.mjs';
+export function interactLighthouse(game, p, agreed=false) {
   const target = availableTarget(game, p);
   if (!target) return false;
   if (target.person) {
@@ -141,12 +142,14 @@ export function interactLighthouse(game, p) {
   } else {
     const old = roomAt(game);
     if(old===-1&&rejectGiantEntry(game,p))return true;
+    if(!agreed&&requestPartyTravel(game,p,'lighthouse:'+target.to,target.label?.toLowerCase()||'use the lighthouse passage',()=>interactLighthouse(game,p,true)))return true;
+    const travellers=agreed?game.players:[p];
     enableExpeditionLayers(game);
-    withExpeditionTravellers(game, [p], () => switchPartitionedExpeditionLayer(game, ROOM[target.to] || null));
+    withExpeditionTravellers(game, travellers, () => switchPartitionedExpeditionLayer(game, ROOM[target.to] || null));
     const arrival = target.to === -1 ? { x: DOOR.x, y: DOOR.y + 32 } : old === -1 ? { x: DOOR.x, y: DOOR.y - 17 }
       : target.to > old ? { x: DOWN.x + 22, y: DOWN.y - 3 } : { x: UP.x - 22, y: UP.y + 5 };
-    Object.assign(p, arrival, { jumpHeight: 0, jumpVelocity: 0, swimming: false, moveSpeed: 0, moving: false });
-    spellTransition(game, p);
+    for(const [i,q] of travellers.entries())Object.assign(q, arrival, {x:arrival.x+i*16, jumpHeight: 0, jumpVelocity: 0, swimming: false, moveSpeed: 0, moving: false });
+    spellTransition(game, travellers);
   }
   game.persist?.();
   return true;

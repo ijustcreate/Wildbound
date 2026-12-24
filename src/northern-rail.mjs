@@ -5,6 +5,7 @@ import {canSquidReach,tickPearlwaterSquid} from './northern-squid.mjs';
 import {squidWaterBlocked} from './northern-squid-water.mjs';
 import {tickReefSchools} from './northern-reef-life.mjs';
 import {markRailwayRide,onCurrentRailService} from './railway-dual-service.mjs';
+import {requestPartyTravel,togetherParty} from './party-travel.mjs';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const awake=p=>p.hp>0&&!p.room&&!p.ui&&!p.nothingDesktop;
@@ -45,9 +46,10 @@ export function aquariumHatch(t,p,car){
  return Math.abs(ride.y)>car.width*.22&&Math.abs(ride.x)<car.length/2-25;
 }
 
-export function enterAquariumWater(g,p,car,side=Math.sign(p.trainRide?.y||1)){
+export function enterAquariumWater(g,p,car,side=Math.sign(p.trainRide?.y||1),agreed=false){
  const t=g.trainTest;
  if(!surfaceNorth(t)||!aquariumCar(car))return false;
+ if(!agreed&&requestPartyTravel(g,p,'aquarium-hatch','swim beside the aquarium',party=>{for(const q of party)enterAquariumWater(g,q,car,side,true);},{canJoin:q=>q.trainRide?.car===car.index&&onCurrentRailService(t,q.trainRide)&&!q.trainRide?.seat&&!q.trainRide?.driving&&!q.trainRide?.gangway}))return true;
  const x=p.trainRide?.x||0;
  const exits=[0,22,-22,44,-44].map(dx=>trainWorld(car,x+dx,(side||1)*(car.width/2+39)));
  const q=exits.find(point=>aquariumPoint(point)&&!squidWaterBlocked(t,point.x,point.y,4))||
@@ -83,6 +85,7 @@ export function aquariumInteraction(g,p,cars,interiorBlocked){
  if(aquariumHatch(t,p,car))return enterAquariumWater(g,p,car);
  const squid=squidFrom(g);
  if(!p.northernAquarium||!aquariumSwimmer(p)||!squid||!canSquidReach(t,squid,p))return false;
+ if(togetherParty(g)){setNotice(t,'The squid can carry only one swimmer at a time. Shared screen only prevents splitting the party.');return true;}
  if(squid.anger?.id===p.id||squid.victim){setNotice(t,'The squid recoils. Give it space.');return true;}
  if(squid.lift){
   if(squid.lift.id!==p.id)setNotice(t,'The squid is helping another swimmer.');
@@ -139,6 +142,7 @@ export function tickNorthernSwimmer(g,p,cars,dt){
  const squid=squidFrom(g);
  const lift=squid?.lift;
  if(lift?.id!==p.id){delete p.northernSquidLift;return false;}
+ if(togetherParty(g)){delete squid.lift;delete p.northernSquidLift;return false;}
  const destination=cars[lift.car];
  if(!destination||t.derailed){delete squid.lift;delete p.northernSquidLift;return false;}
  lift.elapsed+=dt;

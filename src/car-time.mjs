@@ -52,8 +52,10 @@ export function sampleTires(g,v){
 }
 export const carMph=v=>Math.floor(Math.abs(v.speed||0)/speedPerMph);
 
+import {togetherParty} from './party-travel.mjs';
 export function crossTimeSpeed(g,p,v,previous){
  if(v.kind!=='time-machine'||previous>=threshold||v.speed<threshold)return;
+ if(togetherParty(g)&&mapleActive(g)){g.message?.('Time travel is unavailable while playing on one shared screen.');return;}
  flashes.set(v,g.time);
  const t=g.trainTest,state=t?.finalGame;
  if(mapleActive(g)){

@@ -1,3 +1,4 @@
+import {requestPartyTravel,togetherParty} from './party-travel.mjs';
 import {whaleDeepWater,whaleWaterRegion,WHALE_WATERS,randomWhaleShore,isWhaleShore} from './whale-waters.mjs';
 import {whaleBoatBlocked,whaleWaterWalkable,whaleDeckWalkable,WHALE_LADDER,WHALE_DOOR,WHALE_FISHING} from './whale-layout.mjs';
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
@@ -22,7 +23,7 @@ function driftWhileOccupied(g,p,dt){
  const flow=whaleCurrent(p.roomX,p.roomY,whaleTime(g));
  const pos=moveWhaleSwimmer(p.roomX,p.roomY,flow.x*dt,flow.y*dt,whaleTime(g));
  p.roomX=pos.x;p.roomY=pos.y;
- if(pos.x>WHALE_LAYOUT.drop){p.whaleFall={age:0};p.ui=null;g.onSound?.('splash',p);}
+ if(pos.x>WHALE_LAYOUT.drop){if(togetherParty(g))p.roomX=WHALE_LAYOUT.drop-2;else{p.whaleFall={age:0};p.ui=null;g.onSound?.('splash',p);}}
 }
 export const inWhale=p=>p.room===WHALE_ROOM;
 const clock=g=>g.trainTest?.time??g.time??0;
@@ -47,12 +48,12 @@ export function enterWhale(g,p,{visit=false,index=0}={}){
  Object.assign(p,{room:WHALE_ROOM,roomX:visit?420+index%4*28:180,roomY:visit?275+Math.floor(index/4)*13:350,whaleDeck:visit,whaleCabin:visit,ui:null,swimming:!visit,diveDepth:0,jumpHeight:0,groundHeight:0,charge:0,moving:false});
  p.whaleArtVersion=2;p.whaleFade=1;delete p.whaleHunt;g.persist?.();
 }
-export function washAshore(g,p,dead=false,{source='whale'}={}){
+export function washAshore(g,p,dead=false,{source='whale',safeOverride=null,persist=true}={}){
  // Death/outflow chooses a fresh random shore in the marked northern areas.
  // Living escape may reuse its shore, after collision and party checks.
  const cached=p.whaleShore;
- let safe=cached;
- if(g.trainTest){
+ let safe=safeOverride||cached;
+ if(!safeOverride&&g.trainTest){
   safe=dead?randomWhaleShore(g,p):cached&&Number.isFinite(cached.x)&&Number.isFinite(cached.y)
    ?planWildGroundArrivals(g,null,cached,[p],160)?.[0]:null;
   if(!safe)safe=randomWhaleShore(g,p);
@@ -68,7 +69,7 @@ export function washAshore(g,p,dead=false,{source='whale'}={}){
   withExpeditionTravellers(g,[p],()=>completeHearthTravel(g,{id:'whale-shore',name:'Washed ashore',room:null,...safe},p,[p],arrivals,{persist:false,powder:false}));
  }
  delete p.whaleFall;delete p.whaleEscapeSequence;delete p.whaleClimb;delete p.whaleFishing;delete p.waterFishing;delete p.whaleDeck;delete p.whaleCabin;delete p.whaleReturn;delete p.whaleHunt;
- g.message?.(source==='aquarium'?'You run out of breath and awaken washed up on shore.':dead?'The current takes you over the drop. You awaken washed up on shore.':'A tremendous sneeze! You tumble into the surf and reach shore alive.');g.persist?.();return true;
+ g.message?.(source==='aquarium'?'You run out of breath and awaken washed up on shore.':dead?'The current takes you over the drop. You awaken washed up on shore.':'A tremendous sneeze! You tumble into the surf and reach shore alive.');if(persist)g.persist?.();return true;
 }
 // A whale belongs to its ocean and player. A brief loss of water contact is
 // a dive, not a new creature. Retain its chase until the swimmer truly leaves
@@ -129,7 +130,10 @@ export function tickWhaleOcean(g,p,dt,{evade=false}={}){
  if(reemerging)return;
  if(hunt.age>=5&&!hunt.warned){hunt.warned=true;g.message?.('Something enormous is circling below. Swim for the shallows!');}
  if(hunt.age>=13.5&&!hunt.breached){hunt.breached=true;g.onSound?.('splash',p);g.message?.('The shadow rises. Its jaws open beneath you!');}
- if(hunt.age>=18){g.onSound?.('splash',p);enterWhale(g,p);}
+ if(hunt.age>=18){
+  if(togetherParty(g)){delete p.whaleHunt;p.whaleCooldown=clock(g)+20;g.message?.('The whale slips into deep water. The party stays together.');}
+  else{g.onSound?.('splash',p);enterWhale(g,p);}
+ }
 }
 export function whalePrompt(p){
  if(p.whaleCabin){
@@ -154,7 +158,15 @@ export function whaleRoomStep(g,p,input,old,dt){
  p.whaleFade=Math.max(0,(p.whaleFade||0)-dt*.7);
  if(p.whaleFall){p.whaleFall.age+=dt;p.roomX+=dt*24;p.moving=false;if(p.whaleFall.age>=1.25)washAshore(g,p,true);return true;}
  if(p.hp<=0){p.whaleFall={age:0};p.ui=null;return true;}
- if(p.whaleEscapeSequence){p.whaleEscapeSequence.age+=dt;p.moving=false;if(p.whaleEscapeSequence.age>=3){g.onSound?.('splash',p);washAshore(g,p);}return true;}
+ if(p.whaleEscapeSequence){p.whaleEscapeSequence.age+=dt;p.moving=false;if(p.whaleEscapeSequence.age>=3){
+  g.onSound?.('splash',p);const transfer=p.whaleEscapeSequence;
+  if(transfer.party){
+   const group=expeditionPlayers(g).filter(q=>q.whaleEscapeSequence?.party===transfer.party&&inWhale(q));
+   for(const q of group)delete q.whaleEscapeSequence;
+   for(const [i,q] of group.entries())washAshore(g,q,false,{safeOverride:transfer.arrivals?.[q.id],persist:false});
+   g.persist?.();
+  }else washAshore(g,p);
+ }return true;}
  if(p.whaleClimb){
   const climb=p.whaleClimb;climb.age+=dt;const k=Math.min(1,climb.age/.85),f=k*k*(3-2*k);
   p.roomX=climb.x+(climb.up?WHALE_LADDER.deckX-climb.x:WHALE_LADDER.x-climb.x)*f;p.roomY=climb.y+((climb.up?WHALE_LADDER.deckY:WHALE_LADDER.y)-climb.y)*f-Math.sin(k*Math.PI)*8;p.moving=true;p.swimming=false;
@@ -169,10 +181,15 @@ export function whaleRoomStep(g,p,input,old,dt){
  if(input.inventory&&!old.inventory){g.openInventory?.(p);driftWhileOccupied(g,p,dt);return true;}
  if(input.interact&&!old.interact){
   const prompt=whalePrompt(p);
-  if(prompt==='CLIMB LADDER'){p.whaleClimb={up:true,age:0,x:p.roomX,y:p.roomY};p.swimming=false;return true;}
-  else if(prompt==='CLIMB DOWN'){p.whaleClimb={up:false,age:0,x:p.roomX,y:p.roomY};return true;}
-  else if(prompt==='ENTER CABIN'){p.whaleCabin=true;p.roomX=455;p.roomY=282;discoverFloo(g,p,WHALE_HEARTH.id);}
-  else if(prompt==='LEAVE CABIN'){p.whaleCabin=false;p.roomX=WHALE_DOOR.x;p.roomY=WHALE_DOOR.y;}
+  if(['CLIMB LADDER','CLIMB DOWN','ENTER CABIN','LEAVE CABIN'].includes(prompt)){
+   const climb=prompt==='CLIMB LADDER'||prompt==='CLIMB DOWN',up=prompt==='CLIMB LADDER',cabin=prompt==='ENTER CABIN';
+   const commit=party=>{for(const [i,q] of party.entries()){
+    if(climb){q.whaleClimb={up,age:0,x:q.roomX,y:q.roomY};if(up)q.swimming=false;}
+    else{q.whaleCabin=cabin;q.roomX=(cabin?455:WHALE_DOOR.x)+i*8;q.roomY=cabin?282:WHALE_DOOR.y;if(cabin)discoverFloo(g,q,WHALE_HEARTH.id);}
+   }};
+   if(requestPartyTravel(g,p,'whale:'+prompt,prompt.toLowerCase(),commit,{canJoin:q=>inWhale(q)&&!!q.whaleDeck===!!p.whaleDeck&&!!q.whaleCabin===!!p.whaleCabin&&!q.whaleClimb&&!q.whaleFall&&!q.whaleEscapeSequence}))return true;
+   commit([p]);if(climb)return true;
+  }
   else if(prompt==='FISH FROM STERN'){
    const rod=fishingPole(p);
    if(!rod)g.message?.('Equip a fishing pole in either hand.');
@@ -192,7 +209,7 @@ export function whaleRoomStep(g,p,input,old,dt){
  else{({x,y}=moveWhaleSwimmer(p.roomX,p.roomY,x-p.roomX,y-p.roomY,whaleTime(g)));}
  Object.assign(p,{roomX:x,roomY:y,moving:!!(nx||ny),walking:!!(nx||ny),swimming:!p.whaleDeck});
  if(nx||ny){p.faceX=nx/n;p.faceY=ny/n;p.step=(p.step||0)+dt*6;}
- if(x>WHALE_LAYOUT.drop){p.whaleFall={age:0};p.ui=null;p.moving=false;g.onSound?.('splash',p);}
+ if(x>WHALE_LAYOUT.drop){if(togetherParty(g)){p.roomX=WHALE_LAYOUT.drop-2;p.moving=false;}else{p.whaleFall={age:0};p.ui=null;p.moving=false;g.onSound?.('splash',p);}}
  return true;
 }
 export function whaleDialogueView(g,p){
@@ -230,7 +247,18 @@ export function whaleDialogueAction(g,p,action){
   else if(torch&&take(p.inventory,'stick',1)){(p.field??={}).whaleFire=true;p.whalePoke=whaleTime(g);u.notice='The kindling catches.';}
   else u.notice='You need one stick and a torch in your inventory or equipped.';
  }
- if(action==='pepper'){if(p.field?.whaleFire){p.whaleEscapeSequence={age:0};p.ui=null;p.moving=false;}else u.notice='Light the stove first, then add the pepper from the shelf.';}
+ if(action==='pepper'){if(p.field?.whaleFire){
+  if(togetherParty(g)){
+   // Plan all distinct dry landing positions before requesting agreement. No
+   // player leaves the whale if the party cannot be placed together safely.
+   const group=expeditionPlayers(g),safe=p.whaleShore||randomWhaleShore(g,p)||p.whaleReturn;
+   const points=safe&&(g.trainTest?planWildGroundArrivals(g,null,safe,group,160):group.map((q,i)=>({x:safe.x+i*20,y:safe.y})));
+   if(!points){u.notice='The current is too rough for everyone to reach shore safely.';return true;}
+   const arrivals=Object.fromEntries(group.map((q,i)=>[q.id,points[i]])),key='whale-escape:'+p.id+':'+clock(g);p.ui=null;
+   return requestPartyTravel(g,p,'whale-escape','escape the whale',players=>{for(const q of players){q.whaleEscapeSequence={age:0,party:key,arrivals};q.moving=false;}},{canJoin:q=>inWhale(q)&&q.whaleCabin&&!q.whaleFall&&!q.whaleClimb,onCancel:()=>{p.ui=u;}});
+  }
+  p.whaleEscapeSequence={age:0};p.ui=null;p.moving=false;
+ }else u.notice='Light the stove first, then add the pepper from the shelf.';}
  if(action==='floo'){p.ui=null;startFlooTravel(g,p,ALLEY_SHOP_HEARTH);}
  g.persist?.();return true;
 }

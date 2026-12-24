@@ -1,3 +1,4 @@
+import {togetherParty} from './party-travel.mjs';
 import {hogwartsBalconyDrop} from './hogwarts-balcony-drop.mjs';
 import {currentExpeditionRoom,enableExpeditionLayers,expeditionActorsFor,expeditionLayersActive,expeditionPlayers,expeditionRoom,
  withExpeditionLayer,withExpeditionTravellers} from './expedition-player-layers.mjs';
@@ -45,7 +46,9 @@ export function beginHogwartsBalconyDrop(g,p,mx,my,jump){
  if(p.jumpHeight>0?!airborne:!jump)return false;
  const dx=steering?mx:p.faceX,dy=steering?my:p.faceY;
  const route=hogwartsBalconyDrop(room,p,dx,dy,actorRadius(p),clearLanding(g,p,HOGWARTS_GROUND_FLOOR));
- if(!route||!(p.jumpHeight>0||startJump(p)))return false;
+ if(!route)return false;
+ if(togetherParty(g))return false;
+ if(!(p.jumpHeight>0||startJump(p)))return false;
  const startedAt=g.trainTest.time;
  flights.set(p,{...route,runtime:g.trainTest,from:room,startedAt,at:startedAt,initialHeight:p.jumpHeight,dx,dy,crossed:false});
  Object.assign(p,{faceX:route.faceX,faceY:route.faceY});
@@ -80,6 +83,7 @@ function crossOpening(g,p,flight,landing){
 export function tickHogwartsBalconyDrop(g,p){
  const flight=activeFlight(g,p);
  if(!flight)return false;
+ if(!flight.crossed&&togetherParty(g)){setDown(g,p);return true;}
  if(p.hp<=0||currentExpeditionRoom(g)!==(flight.crossed?flight.to:flight.from)){
   setDown(g,p);
   return false;

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SplitScreenMotion,partitionCells,polygonCenter,pointInCell,spring} from '../src/split-screen-motion.mjs';
-import {CAMERA_DEFAULTS as S,cameraRects} from '../src/multiplayer-camera.mjs';
+import {SplitScreenMotion,partitionCells,polygonCenter,pointInCell,spring,splitViewZoomFactor} from '../src/split-screen-motion.mjs';
+import {CAMERA_DEFAULTS as S,cameraRects,cameraFit} from '../src/multiplayer-camera.mjs';
 import {spellTransition,snapPortalCamera,drawPortalFlash,portalCutOpacity} from '../src/portal-transition.mjs';
 const area=poly=>Math.abs(poly.reduce((n,a,i)=>{const b=poly[(i+1)%poly.length];return n+a.x*b.y-b.x*a.y;},0)/2);
 test('two, three and four spatial cells cover the viewport without gaps or overlap',()=>{for(const seeds of [[{x:100,y:150},{x:600,y:350}],[{x:100,y:100},{x:600,y:100},{x:400,y:400}],[{x:100,y:100},{x:600,y:100},{x:100,y:400},{x:600,y:400}]]){const cells=partitionCells(seeds,800,500);assert.ok(Math.abs(cells.reduce((n,c)=>n+area(c.poly),0)-400000)<.01);for(const c of cells){assert.ok(c.w>0&&c.h>0&&c.safe>0);assert.ok(pointInCell(c.centroid.x,c.centroid.y,c.poly));}for(let y=3.73;y<500;y+=13.17)for(let x=4.13;x<800;x+=11.91)assert.equal(cells.filter(c=>pointInCell(x,y,c.poly)).length,1);}});
@@ -39,4 +39,22 @@ test('four disconnected players retain each prior quadrant and all owners surviv
  const s={...S,dynamicSplit:false,disconnectedMaps:true};let cells=run(ps.map(p=>[p]),s);assert.deepEqual(cells.map(side),previous);
  cells=run([[ps[0],ps[1]],[ps[2]],[ps[3]]],s);assert.equal(cells.length,3);assert.equal(new Set(cells.flatMap(c=>c.players.map(p=>p.id))).size,4);assert.equal(cells.reduce((n,c)=>n+area(c.poly),0),400000);
  cells=run(ps.map(p=>[p]),s);assert.equal(new Set(cells.flatMap(c=>c.players.map(p=>p.id))).size,4);assert.equal(cells.reduce((n,c)=>n+area(c.poly),0),400000);
+});
+
+test('only two individual split views zoom out to 75% of their original settled scale',()=>{
+ for(const dynamicSplit of [true,false])for(const gameplayScale of [true,false]){
+  const settings={...S,dynamicSplit,gameplayScale};
+  const players=[{id:1,x:0,y:0},{id:2,x:1500,y:900},{id:3,x:4500,y:0}];
+  const layout=(groups)=>{
+   const m=new SplitScreenMotion();m.tick(groups.flat(),.016);
+   const views=cameraRects(groups.length,800,500,settings).map((r,i)=>({...r,key:String(i),players:groups[i]}));
+   return m.layout(views,800,500,.016,settings).cells;
+  };
+  const prior=c=>{const f=cameraFit(c.players,dynamicSplit?c.safe:c.w,dynamicSplit?c.safe:c.h,settings);return gameplayScale?f.zoom:Math.max(settings.minZoom,f.zoom*.92);};
+  const pair=layout([[players[0]],[players[1]]]);
+  assert.equal(splitViewZoomFactor(pair),.75);for(const c of pair)assert.ok(Math.abs(c.camera.zoom-prior(c)*.75)<1e-10);
+  const groups=layout([[players[0],players[1]],[players[2]]]);assert.equal(splitViewZoomFactor(groups),1);
+  for(const c of groups)assert.ok(Math.abs(c.camera.zoom-prior(c))<1e-10);
+  const three=layout(players.map(p=>[p]));assert.equal(splitViewZoomFactor(three),1);for(const c of three)assert.ok(Math.abs(c.camera.zoom-prior(c))<1e-10);
+ }
 });

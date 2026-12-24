@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {radarPoint,radarHeading,radarActorCategory,RADAR_RADIUS,RADAR_MAX_DOTS,radarDotColors} from '../src/radar-minimap.mjs';
+import {radarPoint,radarHeading,radarActorCategory,RADAR_RADIUS,RADAR_MAX_DOTS,radarDotColors,transitionPoints} from '../src/radar-minimap.mjs';
 import {radarMinimapEnabled,setRadarMinimapEnabled} from '../src/radar-minimap-setting.mjs';
 
 test('all eight headings preserve north-up landmarks and rotate the heading arrow',()=>{
@@ -33,4 +33,9 @@ test('radar defaults on independently for each character, including old records'
  assert.equal(radarMinimapEnabled(b),true);
  assert.equal(radarMinimapEnabled(JSON.parse(JSON.stringify(a))),false);
  setRadarMinimapEnabled(a,true);assert.equal(radarMinimapEnabled(a),true);
+});
+
+test('circular radar omits ordinary house doors but keeps authored special entrances and portals',()=>{
+ const p={id:1,x:0,y:0};const game={players:[p],house:{doors:[{x:100,y:100,w:20,h:10}]},portals:[{id:2,x:180,y:240}]};const special={kind:'door',x:22,y:48};const marks=transitionPoints(game,p,{markers:[special]});
+ assert.deepEqual(marks.map(m=>[m.kind,m.x,m.y]),[['door',22,48],['portal',180,240]]);
 });

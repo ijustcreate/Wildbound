@@ -34,8 +34,8 @@ function rewardText(value) {
 export function npcDialoguePanel(panel, g, p, button) {
   const u = p.ui, view = npcDialogueView(g, p);
   panel.classList.toggle('saber-forge-session',!!view?.forge);
-  const invite=!!u.flooInvite;
-  const inviteTitle=invite?(view?.title||'Travel by Floo Powder'):null;
+  const party=!!u.partyTravel,invite=!!u.flooInvite;
+  const inviteTitle=party?'Travel together?':invite?(view?.title||'Travel by Floo Powder'):null;
   panel.npcDialogueView = view;
   dialogueTurn(p,view);
   const names = controllerButtonNames(p.controllerFamily || 'generic');
@@ -44,10 +44,10 @@ export function npcDialoguePanel(panel, g, p, button) {
     : {accept: names[0], close: names[1], select: 'D-pad'});
   const npc = view?.npc;
   const head = panel.querySelector('header');
-  if (head) head.textContent = `${p.name} · ${invite?'Floo Invitation':u.hogwartsCrystal?'Crystal Reading':view?.twilightMumble?'Twilight':'Conversation'}`;
+  if (head) head.textContent = `${p.name} · ${party?'Party travel':invite?'Floo Invitation':u.hogwartsCrystal?'Crystal Reading':view?.twilightMumble?'Twilight':'Conversation'}`;
   const close = panel.querySelector('[data-action="close"]');
   if (close) {
-    const closeLabel=invite?'Decline Floo invitation':'End conversation';
+    const closeLabel=party?'Decline party travel':invite?'Decline Floo invitation':'End conversation';
     close.setAttribute('aria-label', `${closeLabel} · ${controls.close}`);
     close.title = `${controls.close} · ${closeLabel}`;
     close.textContent='×';
@@ -55,12 +55,13 @@ export function npcDialoguePanel(panel, g, p, button) {
   }
   if(view?.forge){if(head)head.textContent=p.name+' · Mirror forge';saberForgePanel(panel,g,p,view,button);return;}
   const box = el('section', '', 'npc-dialogue');
-  box.classList.toggle('floo-invite-dialogue',invite);
+  box.classList.toggle('floo-invite-dialogue',invite||party);
   box.classList.toggle('twilight-mumble-dialogue',!!view?.twilightMumble);
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-label', invite?`${inviteTitle} · Invitation for ${p.name}`:
     u.flooHearth?'Choose a fireplace':u.hogwartsCrystal?'Crystal reading':`Conversation with ${npc?.name || 'a friend'}`);
   const cast = el('div', '', 'npc-dialogue-cast');
+  if(party)cast.style.display='none';
   for (const [side, actor] of [
     ['npc', npc],
   ]) {
@@ -75,7 +76,7 @@ export function npcDialoguePanel(panel, g, p, button) {
   const body = el('div', '', 'npc-dialogue-body');
   const heading = el('div', '', 'npc-dialogue-heading');
   heading.append(el('h2',inviteTitle||npc?.name||'A friendly face'));
-  const subtitle=invite?`For ${p.name}`:view?.title||npc?.title;
+  const subtitle=party?'For '+p.name:invite?`For ${p.name}`:view?.title||npc?.title;
   if(subtitle)heading.append(el('small',subtitle,'npc-dialogue-subtitle'));
   const description=el('p',view?.text||(invite?'This Floo invitation has expired.':
     'Our friend has stepped away. You can close this conversation.'),'npc-dialogue-text');
@@ -149,7 +150,7 @@ export function npcDialoguePanel(panel, g, p, button) {
   const notice = el('p', view?.notice || u.notice || '', 'npc-dialogue-notice');
   notice.setAttribute('role', 'status'); notice.hidden = !notice.textContent;
   body.append(notice);
-  const help=invite?`${controls.select} to choose · ${controls.accept} to confirm · ${controls.close} to decline`:
+  const help=(invite||party)?`${controls.select} to choose · ${controls.accept} to confirm · ${controls.close} to decline`:
     `${controls.select}: Choose · ${controls.accept}: ${u.flooHearth?'Travel':u.hogwartsCrystal?'Confirm':'Reply'} · ${controls.close}: Close`;
   box.append(cast,body,el('small',help,'npc-dialogue-help'));
   panel.append(box);

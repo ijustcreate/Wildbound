@@ -77,12 +77,14 @@ function placeParty(g,point){
   Object.assign(p,{bowAiming:false,bowAimBlend:undefined,blocking:false,holdingPosition:false,queuedAttack:null});
  }
 }
-export function visitQuidditchPitch(g,p,returnPoint){
+import {requestPartyTravel} from './party-travel.mjs';
+export function visitQuidditchPitch(g,p,returnPoint,agreed=false){
  const t=g.trainTest;
  if(t?.design.activeRoom!=='diagon'||p.hp<=0)return false;
  if(g.players.some(q=>q.room||q.trainRide||q.pirateRide||q.vehicleId)){
   g.message?.('Meet at the Portkey on foot before visiting the pitch.');return true;
  }
+ if(!agreed&&requestPartyTravel(g,p,'pitch','visit the pitch',()=>visitQuidditchPitch(g,p,returnPoint,true)))return true;
  for(const q of g.players)if(!land(g,q))return false;
  clearGardenCats(g);
  t.quidditchReturn={x:returnPoint.x,y:returnPoint.y+12};
@@ -98,9 +100,10 @@ export function visitQuidditchPitch(g,p,returnPoint){
  return true;
 }
 
-export function leaveQuidditchPitch(g){
+export function leaveQuidditchPitch(g,p=g.players[0],agreed=false){
  const t=g.trainTest;
  if(!t.quidditchReturn)return false;
+ if(!agreed&&requestPartyTravel(g,p,"leave-pitch","return to Diagon Alley",()=>leaveQuidditchPitch(g,p,true)))return true;
  for(const p of g.players)if(!land(g,p))return false;
  if(!switchPartitionedExpeditionLayer(g,'diagon')){
   enterPitchLoot(g);
@@ -133,7 +136,7 @@ export function interactQuidditchScene(g,p){
   p.ui={quidditchBoard:true,tab:'record',selection:0,ownerDevice:p.device};p.consumeInput=true;
   return true;
  }
- if((p.jumpHeight||0)<52&&nearby(p,QUIDDITCH_RETURN,41))return leaveQuidditchPitch(g);
+ if((p.jumpHeight||0)<52&&nearby(p,QUIDDITCH_RETURN,41))return leaveQuidditchPitch(g,p);
  if(!p.broomMount&&nearby(p,QUIDDITCH_RACK,48)){
   p.broomMount={item:{type:'flying_broom',qty:1},time:0};p.quidditchLoaner=true;
   p.quidditchAltitude=42;g.onSound?.('mount',p);

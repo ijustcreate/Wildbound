@@ -1,0 +1,8 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {MULTIPLAYER_VIEW_KEY,multiplayerViewMode,setMultiplayerViewMode,effectiveMultiplayerViewMode} from '../src/multiplayer-view-setting.mjs';
+import {MultiplayerCamera,CAMERA_DEFAULTS} from '../src/multiplayer-camera.mjs';
+const p=(id,x=100,y=100)=>({id,x,y});
+test('view preference default, persistence and invalid fallback',()=>{const map=new Map(),storage={getItem:key=>map.get(key),setItem:(key,value)=>map.set(key,value)};assert.equal(multiplayerViewMode(storage),'dynamic');for(const mode of ['vertical','horizontal','together','dynamic']){setMultiplayerViewMode(mode,storage);assert.equal(multiplayerViewMode(storage),mode);}map.set(MULTIPLAYER_VIEW_KEY,'junk');assert.equal(multiplayerViewMode(storage),'dynamic');});
+test('fixed split always observes roster slots regardless of the actors world ordering',()=>{const players=[p(1,600,500),p(2,601,501)],w=700,h=400;for(const mode of ['vertical','horizontal']){const c=new MultiplayerCamera(),s={...CAMERA_DEFAULTS,fixedParty:true,twoLayout:mode};for(let i=0;i<15;i++){const views=c.update(players,w,h,.1,s);assert.deepEqual(views.map(v=>v.players.map(a=>a.id)),[[1],[2]]);assert.ok(mode==='vertical'?views[0].x<views[1].x:views[0].y<views[1].y);players.reverse();players.reverse();[players[0].x,players[1].x]=[players[1].x+1,players[0].x-1];}}});
+test('fixed modes apply only to two players; together remains active for three/four',()=>{for(const count of [1,3,4])for(const fixed of ['vertical','horizontal'])assert.equal(effectiveMultiplayerViewMode(fixed,count),'dynamic');for(const count of [2,3,4])assert.equal(effectiveMultiplayerViewMode('together',count),'together');});

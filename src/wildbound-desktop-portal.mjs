@@ -1,4 +1,5 @@
 import {desktopExplorerScale} from './wildbound-desktop-platforms.mjs';
+import {togetherParty} from './party-travel.mjs';
 import {prepareNothingBackdrop} from './wildbound-nothing-backdrop.mjs';
 import { enableExpeditionLayers, expeditionLayersActive, expeditionPlayers, expeditionReality, expeditionRoom, withExpeditionPlayer } from './expedition-player-layers.mjs';
 import { spellTransition } from './portal-transition.mjs';
@@ -172,6 +173,7 @@ export function beginNothingRiftDrop(game,player,previous) {
      player.jumpHeight>8||game.time<(returnGrace.get(player)||0))return false;
   const rift=desktopWorldRiftAt(game.trainTest,player.x,player.y);
   if(!rift||desktopWorldRiftAt(game.trainTest,previous.x,previous.y)===rift)return false;
+  if(togetherParty(game)){player.x=previous.x;player.y=previous.y;player.moving=false;return true;}
   const view=playerView(game,player);
   if(!view)return false;
   const [localX,localY]=view.project(rift.x,rift.y);
@@ -207,6 +209,7 @@ export function beginNothingDrop(game, player, previous) {
       player.trainRide || player.vehicleId || player.pirateRide || player.hp <= 0 ||
       !nothingHoleAt(player.x, player.y) || !(player.jumpHeight > 0 || previous.jumpHeight > 0) ||
       player.jumpHeight > 8 || !(player.jumpVelocity <= 0)) return false;
+  if(togetherParty(game)){player.jumpHeight=0;player.jumpVelocity=0;player.moving=false;return true;}
   // The world contour decides the landing. A HUD card or camera movement
   // between this simulation tick and the last draw must not cancel a fall.
   if (geometry?.supported && geometry.displays.length && desktopPlayer(player)) {

@@ -1,3 +1,4 @@
+import {togetherParty} from './party-travel.mjs';
 import {drawFlooFlame} from './floo-art.mjs';
 import {WHALE_HEARTH,inWhale,enterWhale} from './whale.mjs';
 import {discoverFloo,knowsFloo,drawFlooRune} from './floo-knowledge.mjs';
@@ -113,7 +114,7 @@ export function flooDialogueAction(g,p,shop,action){
   .map(other=>({id:other.id,answer:null,shown:false}));
  t.flooInviteSerial=(t.flooInviteSerial||0)+1;
  t.flooTransfer={id:t.flooInviteSerial,player:p.id,from:hearth,to,nearby:ui.flooFromPack,twilight,
-  at:t.time+.28,deadline:t.time+15,invites,travelerName:p.name||'An explorer',destinationName:hearthName(to)};
+  at:t.time+.28,deadline:t.time+15,invites,unanimousIds:togetherParty(g)?expeditionPlayers(g).map(q=>q.id):null,travelerName:p.name||'An explorer',destinationName:hearthName(to)};
  p.ui=null;p.consumeInput=true;
  offerFlooInvites(g,t.flooTransfer);
  if(invites.length){t.notice='Waiting for Floo replies. Stay by the fireplace.';t.noticeUntil=t.flooTransfer.deadline;}
@@ -172,15 +173,18 @@ export function tickFlooTravel(g,shop,plan,complete){
  const t=g.trainTest,transfer=t?.flooTransfer;
  if(!transfer)return false;
  const party=expeditionPlayers(g),player=party.find(p=>p.id===transfer.player);
+ if(transfer.unanimousIds&&(transfer.unanimousIds.length!==party.length||transfer.unanimousIds.some(id=>!party.some(p=>p.id===id)))){clearFlooTransfer(g,transfer);g.message?.('Floo travel canceled: the party changed. Your powder is safe.');return false;}
  if(!player||(inWhale(player)?WHALE_HEARTH.room:expeditionRoom(g,player))!==transfer.from.room||expeditionReality(g,player)!==transfer.twilight){clearFlooTransfer(g,transfer);return false;}
  if(!inWhale(player)&&(t.design.activeRoom||null)!==transfer.from.room||expeditionReality(g)!==transfer.twilight)return false;
  if(reachableHearth(g,player,shop,transfer.nearby)?.id!==transfer.from.id||player.ui||
    !hasPowder(player)||!hearthLit(g,player,transfer.from)||needsWand(transfer.to,player)){clearFlooTransfer(g,transfer);return false;}
  offerFlooInvites(g,transfer);
+ if((transfer.unanimousIds||togetherParty(g))&&transfer.invites.some(i=>i.answer===false)){clearFlooTransfer(g,transfer);g.message?.('Floo travel canceled: everyone must agree. Your powder is safe.');return false;}
  if(t.time<transfer.at||t.time<transfer.deadline&&transfer.invites.some(invite=>invite.answer===null))return false;
  const joined=transfer.invites.filter(invite=>invite.answer===true).map(invite=>party.find(p=>p.id===invite.id))
   .filter(p=>p&&expeditionReality(g,p)===transfer.twilight&&canJoin(p)&&!p.ui&&!needsWand(transfer.to,p));
  const travellers=[player,...joined];
+ if((transfer.unanimousIds||togetherParty(g))&&travellers.length!==party.length){clearFlooTransfer(g,transfer);g.message?.('Floo travel canceled: everyone must agree. Your powder is safe.');return false;}
  clearFlooTransfer(g,transfer);
  const landing=transfer.to.id===WHALE_HEARTH.id?travellers.map((p,i)=>({x:440+i*20,y:275})):plan(transfer.to,travellers);
  if(!landing){

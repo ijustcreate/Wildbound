@@ -70,9 +70,11 @@ export function bankCarriagePrompt(g,p){
     'TAKE THE LOCKBOX MINECART':'';
 }
 
+import {togetherParty} from './party-travel.mjs';
 export function interactBankCarriage(g,p){
  if(p.fate)return false;
   if(!bankCarriagePrompt(g,p))return false;
+  if(togetherParty(g)){g.message?.("The minecart cannot split the party in shared-screen mode.");return true;}
   if(!hasKey(p)){g.message?.('Ask Griphook for a character lockbox key first.');return true;}
   if(state(g).trip){g.message?.('The driver is still on the track.');return true;}
   if(expeditionPlayers(g).some(guest=>guest.wildLandsRoom===BANK_LOCKBOX_ROOM)){

@@ -114,11 +114,13 @@ export function planPlayerPanels(players, open, width, height, sizing = {}) {
 }
 
 export function openPlayArea(layout, width, height) {
-  let left = 0, right = width;
+  let left = 0, right = width, top=0, bottom=height;
   for (const box of layout.values()) {
     if (box.side === 'left') left = Math.max(left, box.x + box.width);
+    else if(box.side==='top')top=Math.max(top,height/2,box.y+box.height);
+    else if(box.side==='bottom')bottom=Math.min(bottom,height/2,box.y);
     else right = Math.min(right, box.x);
   }
   if (right - left < 120) return {x: width / 2, y: height / 2, width};
-  return {x: (left + right) / 2, y: height / 2, width: right - left};
+  return {x: (left + right) / 2, y: bottom-top>=80?(top+bottom)/2:height/2, width: right - left};
 }

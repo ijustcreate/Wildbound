@@ -67,7 +67,8 @@ function say(g,notice){
  g.message?.(notice);
 }
 
-function crossPassage(g,p,port){
+import {requestPartyTravel} from './party-travel.mjs';
+function crossPassage(g,p,port,agreed=false){
  p.consumeInput=true;
  if(g.players.some(q=>!onFoot(q))){
   say(g,'Gather the explorers on foot before using the passage.');
@@ -81,6 +82,7 @@ function crossPassage(g,p,port){
   say(g,'Gather everyone on this landing before using the doorway.');
   return true;
  }
+ if(!agreed&&requestPartyTravel(g,p,'hogwarts:'+port.to,'use the passage together',()=>crossPassage(g,p,port,true)))return true;
  const dest=describeArrival(port),travellers=[p,...g.players.filter(q=>q!==p)];
  const arrivals=dest&&planWildGroundArrivals(g,dest.room,dest.anchor,travellers,96);
  if(!arrivals){

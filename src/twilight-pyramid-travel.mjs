@@ -45,15 +45,19 @@ export function placeTwilightPyramidTraveler(p, point) {
   });
 }
 
-export function interactTwilightPyramid(g, p) {
+import {requestPartyTravel} from './party-travel.mjs';
+export function interactTwilightPyramid(g, p, agreed=false) {
   const leaving = expeditionRoom(g, p) === TWILIGHT_PYRAMID_ROOM;
   if (leaving ? !twilightPyramidPrompt(g, p) : !twilightPyramidCanEnter(g, p)) return false;
+  if(!agreed&&requestPartyTravel(g,p,'pyramid:'+leaving,leaving?'leave the Void Pyramid':'enter the Void Pyramid',()=>interactTwilightPyramid(g,p,true),{canJoin:q=>!q.broomMount||q===p}))return true;
   if (p.broomMount && !dismountBroom(g, p)) return true;
   enableExpeditionLayers(g);
-  withExpeditionPlayer(g, p, () => withExpeditionTravellers(g, [p], () =>
+  const travellers=agreed?g.players:[p];
+  withExpeditionPlayer(g, p, () => withExpeditionTravellers(g, travellers, () =>
     switchPartitionedExpeditionLayer(g, leaving ? null : TWILIGHT_PYRAMID_ROOM)));
-  placeTwilightPyramidTraveler(p, leaving ? TWILIGHT_PYRAMID_RETURN : TWILIGHT_PYRAMID_ARRIVAL);
-  spellTransition(g, p);
+  const anchor=leaving?TWILIGHT_PYRAMID_RETURN:TWILIGHT_PYRAMID_ARRIVAL;
+  for(const [i,q] of travellers.entries())placeTwilightPyramidTraveler(q,i?{...anchor,x:anchor.x+i*16}:anchor);
+  spellTransition(g, travellers);
   g.persist?.();
   return true;
 }

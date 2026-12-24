@@ -500,6 +500,7 @@
       <nav class="settings-tabs" role="tablist" aria-label="Camp settings sections">
         <button type="button" role="tab" id="camp-tab-camp" aria-selected="false" tabindex="-1" aria-controls="settings-camp" data-settings-tab="camp">Camp</button>
         <button type="button" role="tab" id="camp-tab-interface" aria-selected="true" aria-controls="settings-interface" data-settings-tab="interface">Interface</button>
+        <button type="button" role="tab" id="camp-tab-gameplay" aria-selected="false" tabindex="-1" aria-controls="settings-gameplay" data-settings-tab="gameplay">Gameplay</button>
         <button type="button" role="tab" id="camp-tab-graphics" aria-selected="false" tabindex="-1" aria-controls="settings-graphics" data-settings-tab="graphics">Graphics</button>
         <button type="button" role="tab" id="camp-tab-audio" aria-selected="false" tabindex="-1" aria-controls="settings-audio" data-settings-tab="audio">Audio</button>
         <button type="button" role="tab" id="camp-tab-controls" aria-selected="false" tabindex="-1" aria-controls="settings-controls" data-settings-tab="controls">Controls</button>
@@ -533,6 +534,13 @@
               <label class="field-label" for="world-grid-opacity">GRID OPACITY</label>
               <input id="world-grid-opacity" type="range" min="0" max="1" step="0.05" value="0.18" aria-label="Grid opacity" />
             </details>
+        </section>
+        <section id="settings-gameplay" class="settings-panel" role="tabpanel" aria-labelledby="camp-tab-gameplay" data-settings-panel="gameplay" hidden>
+          <div class="panel-title">GAMEPLAY</div>
+          <label class="field-label" for="multiplayer-view-mode">MULTIPLAYER SCREEN</label>
+          <select id="multiplayer-view-mode" aria-describedby="multiplayer-view-help"><option value="dynamic">Dynamic (default)</option><option value="vertical">Always split: left / right</option><option value="horizontal">Always split: top / bottom</option><option value="together">Shared screen only</option></select>
+          <p id="multiplayer-view-help" class="subtle" role="status">Dynamic: split and merge as players move apart and come together.</p>
+          <p class="subtle">Fixed layouts apply to exactly two players. Three or four players use Dynamic, or Shared screen only if selected.</p>
         </section>
         <section id="settings-graphics" class="settings-panel" role="tabpanel" aria-labelledby="camp-tab-graphics" data-settings-panel="graphics" hidden>
           <div class="panel-title">GRAPHICS</div>

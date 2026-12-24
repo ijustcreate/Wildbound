@@ -1,3 +1,4 @@
+import {multiplayerViewMode} from './multiplayer-view-setting.mjs';
 import {isVictoryStorage,victoryGridPage} from './victory-chest-ui.mjs';
 import {outfitTabs,outfitPreview,drawOutfitDialogue,drawOutfitEditor} from './outfit-ui.mjs';
 import {drawWhaleRoom} from './whale-art.mjs';
@@ -577,14 +578,20 @@ export class HeroUI {
     const docked = split ? open.filter(p => !split.has(p.id)) : open;
     const layout = planPlayerPanels(game.players, docked, bounds.width, bounds.height);
     const touch = !window.desktop && document.body.classList.contains('touch-input-enabled');
-    const layoutKey = [bounds.width, bounds.height, touch, ...docked.map(p => p.id), ...game.players.map(p => p.id + ':' + p.room)].join('|');
+    const layoutKey = [bounds.width, bounds.height, touch, multiplayerViewMode(), ...docked.map(p => p.id), ...game.players.map(p => p.id + ':' + p.room)].join('|');
     layoutChanged ||= layoutKey !== this.layoutKey;
     if (layoutChanged) {
       for (const p of docked) this.place(this.panels.get(p.id), p, game, bounds, layout, touch);
       this.layoutKey = layoutKey;
     }
     if(renderer) {
-      const area=openPlayArea(layout,bounds.width,bounds.height);
+      const playLayout=new Map(layout);
+      // Fit the remaining world view around the actual enlarged room, not the
+      // generic (often oversized) side-rail placeholder.
+      if(game.players.length===2)for(const p of docked)if(!p.ui&&privateStorageRoom(game,p)&&game.players.some(q=>q.room!==p.room)){
+        playLayout.set(p.id,storagePanelBox(game,p,bounds,layout.get(p.id)));
+      }
+      const area=openPlayArea(playLayout,bounds.width,bounds.height);
       renderer.uiPlayArea={x:area.x/Math.max(1,bounds.width),y:area.y/Math.max(1,bounds.height),width:area.width/Math.max(1,bounds.width)};
       const invites = open.filter(p => p.ui?.flooInvite);
       if (layoutChanged || invites.length !== renderer.flooPanelBounds?.length ||

@@ -1,3 +1,4 @@
+import {requestPartyTravel,togetherParty} from './party-travel.mjs';
 import {ensureOutfits,openOutfitKeeper,outfitInventoryAction} from './outfit-keeper.mjs';
 import {isVictoryStorage,victoryGridNavigation} from './victory-chest-ui.mjs';
 import {hockeyPuckUse} from './hockey-items.mjs';
@@ -710,7 +711,18 @@ export const adventureMethods = {
     }
     this.persist();
   },
-  enterRoom(p, door) {
+  enterRoom(p, door, agreed=false) {
+    if(!agreed&&togetherParty(this)&&door&&!door.oldWell&&!door.forestTravel&&!door.bankVault&&p.hp>0&&!p.room&&dist(p,door)<=26){
+      return requestPartyTravel(this,p,'room:'+door.id,'enter the storage room',party=>{
+        if(!this.portals.includes(door)||dist(p,door)>26||party.some(q=>q.room||q.hp<=0))return;
+        for(const [i,q] of party.entries()){
+          q.x=door.x;q.y=door.y;
+          this.enterRoom(q,door,true);q.roomX+=((i%2)*2-1)*16;q.roomY+=Math.floor(i/2)*24;
+        }
+      },{onCancel:()=>{door.entryReady=(door.entryReady||[]).filter(id=>id!==p.id);}});
+    }
+    if(!agreed&&togetherParty(this)&&door?.bankVault){this.message?.('This entrance cannot be used while playing together.');return false;}
+
     if(door?.oldWell)return enterOldWell(this,p,door);
     if(door?.forestTravel)return false; // Legacy journey portals are retired.
     if(door?.bankVault&&door.owner!==p.id)return false;
@@ -736,7 +748,15 @@ export const adventureMethods = {
     this.persist();
     return true;
   },
-  leaveRoom(p, forced = false) {
+  leaveRoom(p, forced = false, agreed=false) {
+    if(!forced&&!agreed&&togetherParty(this)&&p.room&&!inWhale(p)){
+      const door=this.portals.find(d=>d.id===p.room);
+      if(door&&!door.oldWell&&p.room!==CROWN)return requestPartyTravel(this,p,'leave:'+door.id,'leave the room',party=>{
+        if(!this.portals.includes(door)||party.some(q=>q.room!==door.id))return;
+        for(const [i,q] of party.entries()){this.leaveRoom(q,false,true);q.x+=i*18;}
+      });
+    }
+
     if(inWhale(p)){if(forced&&p.hp<=0)return washAshore(this,p,true);this.message?.('Find Marlow aboard the boat to learn a way out.');return false;}
     const d = this.portals.find((d) => d.id === p.room);
     if (!d) return;

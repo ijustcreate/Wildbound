@@ -1,3 +1,4 @@
+import {togetherParty} from './party-travel.mjs';
 import {validRecoveryPoint} from './safe-recovery.mjs';
 import {clearPirateRide} from './pirate-ship.mjs';
 import {wakeFromBed} from './house-living.mjs';
@@ -35,6 +36,7 @@ function placeGroundTraveler(player,position){
 }
 
 export function travelFromDevMinimap(game,target){
+ if(togetherParty(game)){game.message?.('Switch to Dynamic before developer teleporting.');return false;}
   const party=expeditionPlayers(game),train=game.trainTest;
   if(game.remoteAuthoritative||!party.length||!['play','won'].includes(game.phase))return false;
   if(party.some(p=>p.ui?.carry||p.vehicleId||p.broomMount||p.controlledFollowerId)){

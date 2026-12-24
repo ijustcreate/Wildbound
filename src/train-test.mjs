@@ -421,7 +421,9 @@ function guideTrainApproach(g,t,p,cars,motion,dt){
  return motion;
 }
 
+import {togetherParty} from './party-travel.mjs';
 export function tryBoardTrain(g,p,cs=null,previous=null){
+ if(togetherParty(g))return false;
  const t=g.trainTest;
  if(t.railServiceState){
   if(t.design.activeRoom)return false;
@@ -445,7 +447,7 @@ export function tryBoardTrain(g,p,cs=null,previous=null){
  }
  return false;
 }
-export function leaveTrainCar(g,p,c,r){const t=g.trainTest,side=Math.sign(r.y||1);if(enterAquariumWater(g,p,c,side))return;const q=trainWorld(c,r.x,side*Math.max(Math.abs(r.y),c.width/2+8));delete p.trainRide;Object.assign(p,{x:q.x,y:q.y,trainGround:0,trainDeck:false,groundHeight:0,swimming:false,underBridge:false,jumpHeight:20+c.z+(p.jumpHeight||p.groundHeight||0),jumpVelocity:Math.max(0,p.jumpVelocity||0),jumpHeld:!!p.jumpHeld,trainBoardAfter:t.time+.6});cue(g,'door',p);notice(t,'Left the train. Jump onto the raised floor to board again.');}
+export function leaveTrainCar(g,p,c,r){if(togetherParty(g)){r.y=Math.max(-c.width/2+8,Math.min(c.width/2-8,r.y));p.moving=false;return;}const t=g.trainTest,side=Math.sign(r.y||1);if(enterAquariumWater(g,p,c,side))return;const q=trainWorld(c,r.x,side*Math.max(Math.abs(r.y),c.width/2+8));delete p.trainRide;Object.assign(p,{x:q.x,y:q.y,trainGround:0,trainDeck:false,groundHeight:0,swimming:false,underBridge:false,jumpHeight:20+c.z+(p.jumpHeight||p.groundHeight||0),jumpVelocity:Math.max(0,p.jumpVelocity||0),jumpHeld:!!p.jumpHeld,trainBoardAfter:t.time+.6});cue(g,'door',p);notice(t,'Left the train. Jump onto the raised floor to board again.');}
 function stand(t,c,r){
  const seat=trainInterior(t.design,c).find(o=>c.id+':'+o.id===r.seat);
  if(!seat){delete r.seat;return true;}

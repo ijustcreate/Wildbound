@@ -1,3 +1,4 @@
+import {requestPartyTravel,togetherParty} from './party-travel.mjs';
 import {FERN_GLADE_HUNT,isFernGladeHunt,summonFernGladePack,fernGladeActors,fernGladePackReady} from './fern-glade-pack.mjs';
 import {isLightningRodQuest,ensureLightningRod,lightningRodPoint,interactLightningRod,tickLightningRod} from './homestead-lightning-rod.mjs';
 import {enableExpeditionLayers,withExpeditionLayer} from './expedition-player-layers.mjs';
@@ -231,6 +232,14 @@ export function tickBoardEncounters(g,s,dt,inputs){
    if(travel)for(const p of g.players){
     if(!q.travelers.includes(p.id)||p.hp<=0||!near(p,q,40)||!inputs[p.device]?.jump)continue;
     const dest=inBoardRoom(g,null,()=>boardLanding(g,q.home));if(!dest)continue;
+    if(togetherParty(g)){
+     if(p.ui)continue;
+     requestPartyTravel(g,p,'board-return:'+q.group,'return to the Homestead',party=>{
+      const positions=inBoardRoom(g,null,()=>party.reduce((arr,hero,i)=>{if(!arr)return null;const pos=i===0?dest:boardLanding(g,dest,32,at=>arr.every(other=>!near(other,at,22)));return pos?[...arr,pos]:null;},[]));
+      if(!positions)return;
+      party.forEach((hero,i)=>moveBoardTraveler(g,hero,{...positions[i],room:null}));q.travelers=q.travelers.filter(id=>!party.some(hero=>hero.id===id));g.persist?.();
+     },{auto:true});continue;
+    }
     moveBoardTraveler(g,p,{...dest,room:null});q.travelers=q.travelers.filter(id=>id!==p.id);g.persist?.();
    }
    continue;

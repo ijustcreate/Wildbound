@@ -1,3 +1,4 @@
+import {togetherParty} from './party-travel.mjs';
 import {stationNear,stationPrompt,useStation,tunnelTrail} from './tunnel-secrets.mjs';
 import {completed} from './case-circuits.mjs';
 import {scentReached,actMuseum,museumSites,museumStaff,museumTalk,museumGoal,planOpen,courageGift,tickMuseumSearch,cancelMuseumOrder} from './museum-rescue.mjs';
@@ -79,6 +80,7 @@ function board(p){
  return {npc:activeScoobyPet(p),title:'Paw Chamber',text,choices:[...choices,close]};
 }
 function enterGate(g,p,i){
+ if(togetherParty(g)){say(g,p,"This mystery gateway is unavailable in Shared screen only.");return true;}
  if(!validScooby(p)||!progress(p)?.attuned){say(g,p,'Bring your companion to the paw print first.');return true;}
  if(!available(p,i)){say(g,p,'Solve '+gateNames[i-1]+' to unlock '+gateNames[i]+'.');return true;}
  const room=SCOOBY_CASES[ids[i]];
@@ -257,6 +259,7 @@ export function interactScoobyTunnel(g,p){
  const owner=leader(g,room),stage=ensureEntry(owner,room.id),target=nearestCase(p,room,stage,g.trainTest.time);
  if(!target)return false;
  if(target.id.startsWith('museum-')){
+  if(togetherParty(g)){say(g,p,'Museum travel is unavailable in Shared screen only.');return true;}
   actMuseum(g,p,room,stage,owner,target,{say,travel:link=>{
    const destination=scoobyCase(link.to);
    const landing=destination.sites.find(site=>site.id==='museum-'+link.landing);
@@ -269,6 +272,7 @@ export function interactScoobyTunnel(g,p){
   return true;
  }
  if(target.id==='return'){
+  if(togetherParty(g)){say(g,p,'Turn Dynamic back on to use this mystery gateway.');return true;}
   if(moveParty(g,p,hub.room,hub.returnStand.world)){
    sniffRequests.delete(owner);
    for(const player of g.players)delete player.scoobyCaseLeader;

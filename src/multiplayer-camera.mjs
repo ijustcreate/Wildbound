@@ -60,6 +60,10 @@ export class MultiplayerCamera {
   const ids=players.map(p=>p.id).join(',');
   if(this.ids!==ids){this.ids=ids;this.groups=players.length?[[...players]]:[];this.mergeAge=0;}
   const order=new Map(players.map((p,i)=>[p.id,i]));const current=new Map(players.map(p=>[p.id,p]));this.groups=this.groups.map(g=>g.map(p=>current.get(p.id)));
+  if(s.fixedParty&&players.length===2){
+   this.groups=players.map(p=>[p]);this.mergeTarget=null;this.mergeAge=0;this.mergeKey='';this.mergeReady='';this.mergeProgress=0;
+   return this.layout(w,h,s);
+  }
   const maps=Map.groupBy(players,roomFor);
   if(maps.size>1){
    const groups=[...maps.values()].flatMap(group=>s.enabled?(separateViewLayers(group)||[group]):[group]);
