@@ -1,19 +1,40 @@
 import {PORTABLE_LIBRARY_BOOKS,portableLibraryBook} from './portable-library-catalog.mjs';
-import {libraryDialogueIdentity} from './hogwarts-library.mjs';
-import {libraryState,currentLibraryLoans,borrowLibraryBook,returnLibraryBook,readLibraryLoan,libraryPage,LIBRARY_LOAN_LIMIT} from './library-loans.mjs';
+import {libraryDialogueIdentity,libraryLibrarianReading} from './hogwarts-library.mjs';
+import {libraryVisitorDialogueView,libraryVisitorDialogueAction} from './library-visitors.mjs';
+import {libraryDiscussionOffer,takeLibraryDiscussionQuestion,libraryDiscussionQuestion} from './library-discussion.mjs';
+import {libraryState,currentLibraryLoans,borrowLibraryBook,returnLibraryBook,readLibraryLoan,libraryPage,libraryReadProgress,LIBRARY_LOAN_LIMIT} from './library-loans.mjs';
 const titles={gothic:'Gothic & strange tales',wonder:'Wonder & adventure',letters:'Plays & letters',poetry:'Epic & illustrated poetry'};
 const choice=(label,action,detail='',itemType)=>({label,action,detail,itemType});
 const back=()=>choice('Back to the librarian','library:greeting');
 const loanCount=p=>currentLibraryLoans(p).length;
 const bookmark=(p,b)=>'Bookmark: page '+(libraryPage(p,b.id)+1)+' / '+b.pageCount;
 const suffix=p=>loanCount(p)+' / '+LIBRARY_LOAN_LIMIT+' books checked out';
+// Mention only the title the living librarian is actually holding or reading.
+// Unread titles get an invitation, never a plot question or an answer check.
+export function libraryReadingInvitation(p,b){
+ if(!b)return {text:'',choices:[]};
+ const read=libraryReadProgress(p,b.id),title=b.title;
+ if(read.finished)return {text:`I've been reading ${title}. You've finished it, too! We needn't worry about spoiling the ending.`,choices:[]};
+ if(read.started)return {text:`I've been reading ${title}. I see you've started it; no rush, we can keep to the pages you've reached.`,choices:[]};
+ return {text:`I've been reading ${title}. Would you like a copy to try?`,choices:[choice('Tell me about this book','library:book:'+b.id,b.author,b.itemId)]};
+}
+
 export function libraryDialogueView(g,p){
- const u=p.ui,identity=libraryDialogueIdentity(g,p),s=libraryState(p);let text,choices=[];
+ const u=p.ui;
+ if(u?.libraryVisitor)return libraryVisitorDialogueView(g,p);
+ const identity=libraryDialogueIdentity(g,p),s=libraryState(p);let text,choices=[];
  if(!identity)return {npc:null,title:'Library',text:'The librarian is elsewhere.',choices:[choice('Leave','close')]};
  const {npc,title,greeting,lore=[]}=identity;
  if(u.node==='greeting'){
   text=greeting+' '+(u.notice?u.notice+' ':'')+(s.card?'Your card is welcome here. You may borrow two books at a time.':'A free library card is needed for borrowing.');
-  choices=[choice('Browse the shelves','library:browse'),choice('My books / return a book','library:loans',suffix(p)),...lore.map((l,i)=>choice(l.question,'library:lore:'+i)),choice('Goodbye','close')];
+  const reading=u.libraryShelfOnly?null:libraryLibrarianReading(g,p),invitation=libraryReadingInvitation(p,reading),discussion=libraryDiscussionOffer(p,reading);
+  if(invitation.text)text+=' '+invitation.text;
+  choices=[choice('Browse the shelves','library:browse'),choice('My books / return a book','library:loans',suffix(p)),...invitation.choices,
+   ...(discussion?[choice('Discuss '+discussion.title,'library:discuss:'+discussion.id,'One thought to ponder; no test')]:[]),...lore.map((l,i)=>choice(l.question,'library:lore:'+i)),choice('Goodbye','close')];
+ }else if(u.node==='discussion'){
+  const q=libraryDiscussionQuestion(p),book=portableLibraryBook(u.libraryDiscussionBook);
+  text=q&&book?`A little thought about ${book.title}: ${q.text}`:'Take your time. There is always more to discover in a good book.';
+  choices=[choice('Something to think about.','library:greeting'),choice('Goodbye','close')];
  }else if(u.node==='browse'){
   text='Which shelf would you like to explore? '+suffix(p)+'.';
   choices=[...Object.entries(titles).map(([id,label])=>choice(label,'library:shelf:'+id,PORTABLE_LIBRARY_BOOKS.filter(b=>b.shelf===id).length+' volumes')),back()];
@@ -35,8 +56,11 @@ export function libraryDialogueView(g,p){
 }
 export function libraryDialogueAction(g,p,action){
  const u=p.ui;if(!u?.librarySite)return false;
+ if(u.ownerDevice!==p.device)return false;
+ if(u.libraryVisitor)return libraryVisitorDialogueAction(g,p,action);
  const v=libraryDialogueView(g,p);if(['next','down','prev','up'].includes(action)){u.index=((u.index||0)+(['next','down'].includes(action)?1:-1)+v.choices.length)%v.choices.length;return true;}
  if(action==='use')action=v.choices[u.index||0]?.action;
+ if(typeof action==='string'&&action.startsWith('choice:'))action=v.choices[Number(action.slice(7))]?.action;
  if(action==='close'){p.ui=null;return true;}
  if(typeof action!=='string'||!action.startsWith('library:')||!v.choices.some(c=>c.action===action&&!c.disabled))return true;
  const [,verb,id]=action.split(':');u.index=0;delete u.notice;
@@ -46,6 +70,7 @@ export function libraryDialogueAction(g,p,action){
  case 'shelf':if(Object.hasOwn(titles,id)){u.node='shelf';u.libraryShelf=id;}break;
  case 'book':if(portableLibraryBook(id)){u.node='book';u.librarySelected=id;}break;
  case 'loans':u.node='loans';break;
+ case 'discuss':if(takeLibraryDiscussionQuestion(g,p,id))u.node='discussion';break;
  case 'lore':u.node='lore';u.libraryLore=Number(id);break;
  case 'borrow':{const r=borrowLibraryBook(g,p,id);u.notice=r.notice;break;}
  case 'return':if(returnLibraryBook(g,p,id)){u.notice='Thank you for returning the book in person.';u.node='loans';}break;

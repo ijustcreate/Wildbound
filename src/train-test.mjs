@@ -129,6 +129,9 @@ import {beginHogwartsBalconyDrop,isHogwartsBalconyDropping,tickHogwartsBalconyDr
 import {tickFlooCompanion} from './floo-companions.mjs';
 import {tickPetRoster} from './pet-roster.mjs';
 import {activeDivinationSeat,tickDivinationSeat,validDivinationCrystalReading} from './hogwarts-divination-interactions.mjs';
+import {activeLibrarySeat,tickLibrarySeat} from './hogwarts-library-life.mjs';
+import {tickTunnelLibrary} from './hogwarts-library.mjs';
+import {updateLibraryVisitors} from './library-visitors.mjs';
 import {expeditionLayersActive,expeditionReality,expeditionRoom,expeditionSceneFor,focusExpeditionLayer,withExpeditionLayer,withExpeditionTravellers} from './expedition-player-layers.mjs';
 import {tickTwilightConsumption} from './twilight-reality.mjs';
 import {hogwartsPrompt,interactHogwarts} from './hogwarts-travel.mjs';
@@ -510,7 +513,7 @@ export function trainInteraction(g,p,cs=null){
  if(holidayRoom(t.design.activeRoom))return false;
  if(!r&&interactScoobyTunnel(g,p))return true;
  if(scoobyCase(t.design.activeRoom))return false;
- if(inHogwarts(g))return activeDivinationSeat(g,p)?interactHogwartsLife(g,p):
+ if(inHogwarts(g))return (activeDivinationSeat(g,p)||activeLibrarySeat(g,p))?interactHogwartsLife(g,p):
   interactMuseum(g,p)||interactFlooHearth(g,p)||interactHogwarts(g,p)||interactHogwartsDuelling(g,p)||interactHogwartsLife(g,p);
  if(!r&&interactHogwarts(g,p))return true;
  if(!r&&interactLighthouse(g,p))return true;
@@ -646,7 +649,7 @@ function worldTrainPrompt(g,p){
  if(scoobyCase(t.design.activeRoom))return '';
  const hogwarts=hogwartsPrompt(g,p);
  if(inHogwarts(g)){
-  const prompt=activeDivinationSeat(g,p)?hogwartsLifePrompt(g,p):alleyFlooPrompt(g,p)||hogwarts||hogwartsDuellingPrompt(g,p)||hogwartsLifePrompt(g,p);
+  const prompt=(activeDivinationSeat(g,p)||activeLibrarySeat(g,p))?hogwartsLifePrompt(g,p):alleyFlooPrompt(g,p)||hogwarts||hogwartsDuellingPrompt(g,p)||hogwartsLifePrompt(g,p);
   return prompt?key+' · '+prompt:movingStairHint(g,p);
  }
  if(hogwarts)return key+' · '+hogwarts;
@@ -928,7 +931,7 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
   }
   if(tickShop(g,p,input,use,dt))return;
   if((onCourt(t)||t.finalGame?.homeRides?.length)&&tickYard(g,p,input,use,jump,dt,(x,y)=>trainWorldBlocked(g,x,y,8,false,false,0,false,p)))return;
-  if(usingToilet(g,p)||tickCourtSeat(g,p,input,use,jump)||tickCampLog(g,p,input,use,jump)||tickGardenBench(g,p,input,use,jump)||tickDivinationSeat(g,p,input,use,jump)||tickHouseSeat(g,p,input,use,jump))return;
+  if(usingToilet(g,p)||tickCourtSeat(g,p,input,use,jump)||tickCampLog(g,p,input,use,jump)||tickGardenBench(g,p,input,use,jump)||tickDivinationSeat(g,p,input,use,jump)||tickLibrarySeat(g,p,input,use,jump)||tickHouseSeat(g,p,input,use,jump))return;
   if(p.hp<=0){p.moving=false;return;}
   if(onCourt(t))shockContact(g,p);
   if(isCharmed(p)){tickCharmedPlayer(g,p,dt);return;}
@@ -1067,7 +1070,7 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
     }
    }
   }
-  if(p.courtSeat||p.gardenBench||activeDivinationSeat(g,p)||activeHouseSeat(g,p))return;
+  if(p.courtSeat||p.gardenBench||activeDivinationSeat(g,p)||activeLibrarySeat(g,p)||activeHouseSeat(g,p))return;
   if(!p.trainRide&&!p.pirateRide){p.trainVisualLift=p.trainGround||0;if(tickSwimBreath(g,p,input,dt))return true;if(tryAquariumDive(g,p))return;}
   g.tickMeleeContact?.(p);syncControlledFollower(g,p,dt);if(controlled){tickFollowerAttack(g,controlled,dt);controlled.jumpHeight=p.jumpHeight;controlled.jumpVelocity=p.jumpVelocity;if(controlled.kind==='scooby_doo')controlled.jumpAge=p.jumpAge;}if(!p.ui)g.tickAutomaticLoot?.(p);
   if(!aboardShip&&!p.pirateRide){const end=p.trainRide,travel=end?(motionStart.car===end.car?Math.hypot(end.x-motionStart.x,end.y-motionStart.y):0):motionStart.car===undefined?Math.hypot(p.x-motionStart.x,p.y-motionStart.y):0;p.moving=(end?.gangway?Math.hypot(mx,my)>.1:travel>.02)&&!end?.seat&&!end?.driving&&!p.iceCoastingThisTick;if(p.iceCoastingThisTick)p.walking=false;p.step=p.iceCoastingThisTick?locomotionStep:locomotionStep+(end?.gangway||motionStart.gangway?Math.hypot(mx,my)*moveScale*dt:travel)*.13;p.moveSpeed=dt>0?travel/dt:0;p.movementGait=p.moving?(p.walking?'walk':'run'):'idle';p.locomotionTransition=null;delete p.playerFrame;delete p.poseTime;}
@@ -1167,7 +1170,7 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
  const atriumDropping=tickCastleAtriumDrop(g);
  if(movingStairsMap(d.activeRoom))tickMovingStairs(g,dt,hunterPets(g));
  if(castleStory(d.activeRoom))tickCastleResidents(g,dt);
- if(inHogwarts(g)){tickHogwartsCast(g,dt);tickHogwartsCritters(g,dt);tickMuseum(g,dt);tickHogwartsGreenhouse(g);}
+ if(inHogwarts(g)){updateLibraryVisitors(g,dt);tickTunnelLibrary(g,dt);tickHogwartsCast(g,dt);tickHogwartsCritters(g,dt);tickMuseum(g,dt);tickHogwartsGreenhouse(g);}
  tickBrinebell(g,dt);tickReedwatch(g,dt);tickTrial(g,dt);tickGreyhavenCast(g,dt);tickSurfaceTemple(g);
  tickLupin(g);tickClassicWildLandsDiscovery(g,{ground:wildLandsGround,surface:wildLandsSurfaceAt});tickWildLandsContent(g);
  if(t.design.wildLands&&!t.design.activeRoom)tickCastleGargoyles(g,dt);

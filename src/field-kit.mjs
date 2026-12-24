@@ -1,3 +1,4 @@
+import {libraryTransferAllowed} from './library-loans.mjs';
 import {boardMarkerEnabled,setBoardMarkerEnabled} from './board-marker-setting.mjs';
 import {getGamepads} from './gamepads.mjs';
 import { PAD_NAMES, renderPlayerMappings, controllerButtonNames, controllerMenuButtons } from "./controls.mjs";
@@ -525,6 +526,7 @@ export class FieldKit {
             row.list !== c.list &&
             row.list.includes(row.item) &&
             !protectedItem(p, row.item.type) &&
+            libraryTransferAllowed(p,row.item,row.list,c.list) &&
             give(c.list, row.item.type, row.item.qty, c.capacity,row.item)
           ) {
             row.list[row.list.indexOf(row.item)] = null;

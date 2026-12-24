@@ -1,4 +1,5 @@
 import {emitGameplayFx} from './gameplay-fx.mjs';
+import {libraryTransferAllowed} from './library-loans.mjs';
 import { ITEMS, SLOTS, give, take, equip, stat, itemKind,refreshVitals,clearSlot,gearStat,rollStat } from "./items.mjs";
 import {ensureRescueExplorer,completeRescueExplorer} from './npc-quests.mjs';
 
@@ -161,7 +162,7 @@ export function transferBatch(
   let moved = 0,
     left = 0;
   from.forEach((item, index) => {
-    if (!item || protectedItem(p, item.type) || !predicate(item)) return;
+    if (!item || protectedItem(p, item.type) || !predicate(item)) return; if(!libraryTransferAllowed(p,item,from,to)){left++;return;}
     const desktopRecovery=from===p.field?.overflow&&item.desktopDropRecovery;
     if (desktopRecovery?takeExactDesktopRecovery(to,item,capacity):give(to, item.type, item.qty, capacity,item)) {
       from[index] = null;

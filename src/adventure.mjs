@@ -93,8 +93,8 @@ import {anacondaProjectileHit,anacondaBody,anacondaContact} from './anaconda-bod
 import {interactMystery} from './mysteries.mjs';
 import {toggleWorldLight} from './house-lights.mjs';
 import {inventoryCarryAction} from './inventory-carry.mjs';
-import {useLibraryInventory,closeLibraryReader} from './library-loans.mjs';
-import {libraryItem} from './library-items.mjs';
+import {useLibraryInventory,closeLibraryReader,cardStorageOwnedBy} from './library-loans.mjs';
+import {LIBRARY_CARD,libraryBookItem,libraryItem} from './library-items.mjs';
 import {inventoryPetCareAction,playerInput} from './inventory-input.mjs';
 import {magicBoltColor,magicBoltGlow} from './magic-bolt-render.mjs';
 import {heatGround} from './terrain-fire.mjs';
@@ -845,8 +845,18 @@ export const adventureMethods = {
     const movingType =
       from.mode === "pack" ? p.inventory[from.index]?.type : null;
     const chestType=from.mode==='chest'?this.storageFor(p)?.[from.index]?.type:null;
-    if(libraryItem(movingType)&&to.mode==='chest'){p.ui.notice='Return library items directly to the librarian.';return false;}
-    if(to.mode==='pack'&&from.mode==='chest'&&libraryItem(p.inventory[to.index]?.type)){p.ui.notice='Library items must stay in your backpack.';return false;}
+    const ownedLibraryStorage=cardStorageOwnedBy(this,p);
+    const destinationType=to.mode==='chest'?this.storageFor(p)?.[to.index]?.type:to.mode==='pack'?p.inventory[to.index]?.type:null;
+    // Moving into an occupied slot can swap the item, so protect both sides.
+    if(to.mode==='chest'&&from.mode==='pack'&&(libraryBookItem(movingType)||movingType===LIBRARY_CARD&&!ownedLibraryStorage)){
+      p.ui.notice='Keep library books in your backpack and your card in your own private storage.';return false;
+    }
+    if(to.mode==='pack'&&from.mode==='chest'&&(libraryBookItem(destinationType)||destinationType===LIBRARY_CARD&&!ownedLibraryStorage)){
+      p.ui.notice='Keep library books in your backpack and your card in your own private storage.';return false;
+    }
+    if(!ownedLibraryStorage&&((from.mode==='chest'&&libraryItem(chestType))||(to.mode==='chest'&&libraryItem(destinationType)))){
+      p.ui.notice='Library items belong to the reader who checked them out.';return false;
+    }
     if (movingType && protectedItem(p, movingType) && to.mode === "chest")
       return false;
     const ok = moveInventoryItem(

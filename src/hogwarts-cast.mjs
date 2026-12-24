@@ -12,6 +12,7 @@ import {DIVINATION_LESSON_STOPS,DIVINATION_READINGS,DIVINATION_WALK_UP_OMENS,HOG
 import {HOGWARTS_OBSERVATORY_TEACHER,observatoryLessonText} from './hogwarts-observatory-room.mjs';
 import {meteorStage,observatoryWeather} from './observatory-meteors.mjs';
 import {observatoryLessonState} from './observatory-ui.mjs';
+import {tickLibraryLibrarian} from './hogwarts-library-life.mjs';
 
 const cards = new Map(WIZARD_CARDS.map(card => [card.id,card]));
 const runtimes = new WeakMap();
@@ -262,6 +263,7 @@ export function tickHogwartsCast(g,dt) {
       actor.campMorning=g.sky.campMorning;
     }
     const talker = g.players.find(p => (p.ui?.hogwartsResident===actor.residentId||p.ui?.librarySite==='castle'&&p.ui?.npcId===actor.id&&!p.ui?.libraryShelf) && inReach(g,p,actor,100));
+    if(actor.residentId==='madam_pince'){if(floor===actor.story)tickLibraryLibrarian(g,'castle',actor,dt);continue;}
     if (actor.residentId===TRELAWNEY_ID) {
       teachDivination(g,group,actor,dt,time,talker);
       animate(actor,time,Boolean(talker||group.divination.reading));

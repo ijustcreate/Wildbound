@@ -5,6 +5,9 @@ import {hogwartsTunnelWalkable} from './hogwarts-tunnel.mjs';
 import {hogwartsCastActors} from './hogwarts-cast.mjs';
 import {expeditionRoom} from './expedition-player-layers.mjs';
 import {prepareLibraryVisit} from './library-loans.mjs';
+import {libraryFurnitureAtWorld,nearbyLibraryFurniture,validateLibraryFurniture,interactLibrarySeat,libraryTunnelActor,tickLibraryLibrarian,librarySeatedSubject} from './hogwarts-library-life.mjs';
+export {libraryLibrarianReading} from './hogwarts-library-life.mjs';
+import {libraryVisitorActors,nearbyLibraryVisitor,libraryVisitorAtWorld,openLibraryVisitor} from './library-visitors.mjs';
 
 export const LIBRARY_SHELF_KEYS=Object.freeze(['gothic','wonder','letters','poetry']);
 export const LIBRARY_SHELF_LABELS=Object.freeze({gothic:'Gothic tales',wonder:'Wonder & adventure',letters:'Letters & plays',poetry:'Epic poetry'});
@@ -95,7 +98,7 @@ function shelfDistance(g,p,s){
  return approach?distance(at,approach):Infinity;
 }
 function keeperFor(g,site){
- if(site==='tunnel')return tunnelKeeper;
+ if(site==='tunnel')return libraryTunnelActor(g,tunnelKeeper);
  if(g.trainTest?.design.activeRoom===HOGWARTS_GROUND_FLOOR){
   const live=hogwartsCastActors(g).find(a=>a.residentId==='madam_pince');
   if(live)return {...live,...hogwartsLocalPoint(live)};
@@ -110,8 +113,10 @@ function librarianTarget(g,p,room){
  if(site==='tunnel'&&!libraryRoomName(room,at))return null;
  const keeper=keeperFor(g,site),gap=distance(at,keeper);
  if(gap>49||!canSee(room,at,keeper,g.trainTest?.design))return null;
+ const visual=keeper.librarySeatId?librarySeatedSubject(g,{...keeper,...hogwartsWorldPoint(keeper)})?.actor:null;
+ const bodyAt=visual?hogwartsLocalPoint(visual):keeper;
  return {kind:'librarian',room,site,id:keeper.id,key:null,label:'Talk to '+keeper.name,x:keeper.x,y:keeper.y,distance:gap,
-  body:{left:keeper.x-17,top:keeper.y-44,right:keeper.x+17,bottom:keeper.y+4}};
+  body:{left:bodyAt.x-17,top:bodyAt.y-44,right:bodyAt.x+17,bottom:bodyAt.y+4}};
 }
 function reachableShelves(g,p,room){
  if(!visitor(p))return [];
@@ -125,11 +130,15 @@ function reachableShelves(g,p,room){
 export function nearbyLibraryTarget(g,p){
  const room=roomFor(g,p);
  if(!siteFor(room)||!visitor(p))return null;
+ const furnishing=nearbyLibraryFurniture(g,p);
+ if(furnishing?.kind==='stand')return furnishing;
  const keeper=librarianTarget(g,p,room);
  // Standing beside a librarian takes priority over the edge of a nearby shelf.
  if(keeper&&keeper.distance<=23)return keeper;
  const choices=reachableShelves(g,p,room);
  if(keeper)choices.push(keeper);
+ if(furnishing)choices.push(furnishing);
+ const otherReader=nearbyLibraryVisitor(g,p);if(otherReader)choices.push(otherReader);
  return choices.sort((a,b)=>a.distance-b.distance)[0]||null;
 }
 export function libraryTargetAtWorld(g,p,worldX,worldY){
@@ -138,17 +147,21 @@ export function libraryTargetAtWorld(g,p,worldX,worldY){
  const at=hogwartsLocalPoint({x:worldX,y:worldY}),keeper=librarianTarget(g,p,room);
  const hit=t=>at.x>=t.body.left&&at.x<=t.body.right&&at.y>=t.body.top&&at.y<=t.body.bottom;
  if(keeper&&hit(keeper))return keeper;
+ const otherReader=libraryVisitorAtWorld(g,p,worldX,worldY);if(otherReader)return otherReader;
+ const furnishing=libraryFurnitureAtWorld(g,p,worldX,worldY);if(furnishing)return furnishing;
  return reachableShelves(g,p,room).filter(hit).sort((a,b)=>Math.abs(at.y-a.y)-Math.abs(at.y-b.y))[0]||null;
 }
 export function openLibraryTarget(g,p,target){
  if(!target||!visitor(p)||roomFor(g,p)!==target.room)return false;
+ if(target.kind==='visitor')return openLibraryVisitor(g,p,target);
  const room=target.room;
- const found=target.kind==='librarian'?librarianTarget(g,p,room):reachableShelves(g,p,room).find(s=>s.id===target.id);
+ const found=target.kind==='librarian'?librarianTarget(g,p,room):['chair','stand','featured'].includes(target.kind)?validateLibraryFurniture(g,p,target):reachableShelves(g,p,room).find(s=>s.id===target.id);
  if(!found||found.id!==target.id)return false;
+ if(found.kind==='chair'||found.kind==='stand')return interactLibrarySeat(g,p,found);
  const site=found.site,keeper=keeperFor(g,site);
  const notice=prepareLibraryVisit(g,p,site,found.kind==='librarian');
  p.ui={shop:'npc-dialogue',ownerDevice:p.device,librarySite:site,libraryShelf:found.key,
-  node:found.kind==='librarian'?'greeting':'shelf',libraryShelfOnly:found.kind==='shelf',npcId:keeper.id,index:0,notice:notice||undefined};
+  node:found.kind==='librarian'?'greeting':found.kind==='featured'?'book':'shelf',librarySelected:found.bookId,libraryShelfOnly:found.kind!=='librarian',npcId:keeper.id,index:0,notice:notice||undefined};
  p.consumeInput=true;g.onSound?.('ui',p);
  return true;
 }
@@ -158,15 +171,16 @@ export function libraryDialogueIdentity(g,p){
  const keeper=keeperFor(g,site);
  return {site,name:keeper.name,npc:{...keeper,...hogwartsWorldPoint(keeper)},...identities[site]};
 }
+export function tickTunnelLibrary(g,dt){
+ if(g.trainTest?.design.activeRoom===HOGWARTS_TUNNEL_ROOM)tickLibraryLibrarian(g,'tunnel',libraryTunnelActor(g,tunnelKeeper),dt);
+}
 export function libraryWorldActors(g){
- if(g.trainTest?.design.activeRoom!==HOGWARTS_TUNNEL_ROOM)return [];
- const time=g.time??g.trainTest?.time??0;
- const actor={...tunnelKeeper,...hogwartsWorldPoint(tunnelKeeper)};
+ if(g.trainTest?.design.activeRoom!==HOGWARTS_TUNNEL_ROOM)return libraryVisitorActors(g);
+ const resident=libraryTunnelActor(g,tunnelKeeper),actor={...resident,...hogwartsWorldPoint(resident)};
  const visitor=g.players?.find(p=>roomFor(g,p)===HOGWARTS_TUNNEL_ROOM&&p.ui?.librarySite==='tunnel'&&distance(p,actor)<100);
  const target=visitor||g.players?.find(p=>roomFor(g,p)===HOGWARTS_TUNNEL_ROOM&&!p.room&&distance(p,actor)<78);
- if(target){const d=distance(target,actor);if(d>1){actor.faceX=(target.x-actor.x)/d;actor.faceY=(target.y-actor.y)/d;}}
- if(!visitor){actor.animationAction='carry';actor.poseTime=.36+Math.sin(time*3)*.055;actor.interactionArt=openBook;}
- return [actor];
+ if(target&&!actor.moving&&!actor.librarySeatId){const d=distance(target,actor);if(d>1){actor.faceX=(target.x-actor.x)/d;actor.faceY=(target.y-actor.y)/d;}}
+ return [actor,...libraryVisitorActors(g)];
 }
 export function libraryRoomName(room,local){
  if(room!==HOGWARTS_TUNNEL_ROOM||!local)return null;

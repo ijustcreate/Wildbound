@@ -915,6 +915,15 @@ export function playerPose(actor,time,model=playerMotion){
  model=playerModelFor(actor,model);
  const pose=basePlayerPose(actor,time,model);
  const action=playerAction(actor);
+ // A librarian carrying a volume keeps the two-hand carry grip above a proper walking gait.
+ if(actor.libraryReadingId&&actor.moving&&action==='carry'){
+  const walk=basePlayerPose({...actor,carryingItem:undefined,animationAction:'walk',poseTime:undefined},time,model);
+  const delta=(walk.pelvis||pose.pelvis).map((v,i)=>v-pose.pelvis[i]);
+  for(const id of Object.keys(pose)){
+   if(/^(pelvis|hip|knee|foot|toe|ankle)/i.test(id)&&walk[id])pose[id]=[...walk[id]];
+   else pose[id]=pose[id].map((v,i)=>v+delta[i]);
+  }
+ }
  const explorer=actor.device!=null||actor.profileId||actor.stockExplorerPreview||actor.kind==null;
  // A held sword uses the idle clip underneath its solved combat pose.
  // Applying relaxed arm stretch here would shorten the grip on release.
@@ -3157,7 +3166,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     queue.at(-1).attachmentOrder={anchors:['Arm R lower','Arm R'],behind:false};
   }
 
-  if(sculpted&&!actor.heldChickenId&&['mine','woodcut','carry','pickup','found_unique'].includes(propAction))add((p.handL.depth+p.handR.depth)/2+.3,()=>{
+  if(sculpted&&!actor.heldChickenId&&(['mine','woodcut','carry','pickup','found_unique'].includes(propAction)||(propAction==='train_sit'&&actor.interactionArt==='openBook')))add((p.handL.depth+p.handR.depth)/2+.3,()=>{
     const a=p.handR,b=p.handL,mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
     if(propAction==='mine'||propAction==='woodcut'){
       const length=Math.hypot(b.x-a.x,b.y-a.y)||1,ux=(b.x-a.x)/length,uy=(b.y-a.y)/length;

@@ -50,6 +50,7 @@ import {SCOOBY_PAW_LAYOUT as pawHub} from './scooby-paw-layout.mjs';
 import {pawChamberView} from './scooby-tunnel-cases.mjs';
 import {drawElementalFireballs} from './hazards.mjs';
 import {libraryWorldActors,libraryShelfSubjects,libraryRoomName} from './hogwarts-library.mjs';
+import {libraryFurnitureSubjects,librarySeatedSubject} from './hogwarts-library-life.mjs';
 import {tunnelLibraryHearthSubject} from './tunnel-library-hearth.mjs';
 
 const minimaps=new Map();
@@ -151,7 +152,7 @@ export function drawHogwartsScene(renderer,g,w,h,bounds,party,promptFor,followin
   ...hogwartsCastleSubjects(room,g.time,id=>flooFireGreen(g,id),view,id=>hogwartsPropActive(g,id),g.trainTest.design),
   ...hogwartsCritterSubjects(g,view,renderer.animator),
  ];
- props.push(...libraryShelfSubjects(room,view,g.trainTest.design));
+ props.push(...libraryShelfSubjects(room,view,g.trainTest.design),...libraryFurnitureSubjects(g,room,view));
  if(tunnel)props.push(...tunnelLibraryHearthSubject(g,view));
  const galleryEntrance=map.ports?.find(port=>port.id==='moving-gallery');
  if(galleryEntrance)props.push(movingGalleryEntranceSubject(galleryEntrance,g.time));
@@ -165,6 +166,7 @@ export function drawHogwartsScene(renderer,g,w,h,bounds,party,promptFor,followin
  const subjects=[...props,...pets,...hovercarsFor(g).filter(visible).map(hovercar=>({hovercar,depth:hovercar.y-y})),...actors.filter(actor=>visible(actor)&&!actor.vehicleId).map(actor=>{
   const seat=divination&&activeDivinationSeat(g,actor);
   if(seat)return divinationSeatedSubject(actor,seat);
+  const librarySeat=librarySeatedSubject(g,actor);if(librarySeat)return librarySeat;
   const pose=hogwartsBalconyPose(g,actor);
   return {actor:pose,depth:pose.y-y,overOpening:pose!==actor};
  })].sort((a,b)=>a.depth-b.depth);
@@ -211,7 +213,7 @@ export function drawHogwartsScene(renderer,g,w,h,bounds,party,promptFor,followin
  }
  drawCastlePrompts(ctx,renderer,w,h,party.filter(player=>player!==observer).map(player=>{
   const seat=divination&&activeDivinationSeat(g,player);
-  return {player:seat?divinationSeatedSubject(player,seat).actor:player,prompt:promptFor(g,player)};
+  return {player:seat?divinationSeatedSubject(player,seat).actor:librarySeatedSubject(g,player)?.actor||player,prompt:promptFor(g,player)};
  }));
  if(!viewing)drawRailwayRoomNotice(ctx,renderer,g.trainTest,w,h);
  if(!viewing){

@@ -4,6 +4,7 @@ import {movingStairsMap,movingStairsWalkable} from './hogwarts-moving-stairs.mjs
 import {DIVINATION_TOWER_MAP,HOGWARTS_DIVINATION_ROOM,divinationTowerWalkable} from './hogwarts-divination-room.mjs';
 import {hogwartsLocalPoint,hogwartsWorldPoint} from './hogwarts-coordinates.mjs';
 import {hearthBlocks} from './floo-footprint.mjs';
+import {libraryFurnitureBlocked} from './hogwarts-library-life.mjs';
 import {museumBlocked} from './museum-exhibits.mjs';
 import {greenhouseWalkable,hogwartsGreenhouseMap} from './hogwarts-greenhouses.mjs';
 export {HOGWARTS_ORIGIN,hogwartsLocalPoint,hogwartsWorldPoint} from './hogwarts-coordinates.mjs';
@@ -25,7 +26,7 @@ export function hogwartsBlocked(room,x,y,radius,time=0,design){
  const point=hogwartsLocalPoint({x,y});
  const greenhouse=hogwartsGreenhouseMap(room);
  if(greenhouse)return !greenhouseWalkable(greenhouse,point.x,point.y,radius);
- if(museumBlocked(room,x,y,radius))return true;
+ if(museumBlocked(room,x,y,radius)||libraryFurnitureBlocked(room,point.x,point.y,radius))return true;
  if(room===HOGWARTS_DIVINATION_ROOM)return !divinationTowerWalkable(point.x,point.y,radius);
  if(movingStairsMap(room))return !movingStairsWalkable(room,point.x,point.y,radius,time);
  return room===HOGWARTS_TUNNEL_ROOM?(!hogwartsTunnelWalkable(point.x,point.y,radius)||HOGWARTS_TUNNEL.hearths.some(hearth=>hearthBlocks(hearth,point.x,point.y,radius))):
