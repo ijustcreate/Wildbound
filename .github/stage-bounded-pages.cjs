@@ -6,6 +6,8 @@ const cur=JSON.parse(git('show',ref+':alpha/web-build.json')).version;
 if(!/^alphav0\.\d+$/.test(cur))throw Error('Unexpected Alpha version');
 const active='releases/'+cur, rollback='releases/alphav0.140';
 const entries=['.nojekyll','index.html','alpha','latest','feedback','playtest','original','releases/1.0.74','releases/1.2.189',rollback,active];
+const offline=!!git('ls-tree',ref,'--','offline-worker.js').trim();
+if(offline)entries.push('offline-worker.js');
 const roots=[...new Set(entries)];
 const rows=git('ls-tree','-rl',ref,'--',...roots).trimEnd().split('\n').map(l=>{const m=/^(\d+) blob (\w+)\s+(\d+)\t(.+)$/.exec(l);if(!m||!/^100(?:644|755)$/.test(m[1])||m[4].startsWith('"'))throw Error('Unexpected file: '+l);return {hash:m[2],size:+m[3],file:m[4]};});
 fs.mkdirSync(out,{recursive:true});
@@ -47,10 +49,27 @@ let bytes=0,files=0;
 function scan(dir){for(const e of fs.readdirSync(dir,{withFileTypes:true})){const f=p.join(dir,e.name);if(e.isDirectory())scan(f);else{const st=fs.lstatSync(f);if(!st.isFile()||st.nlink!==1)throw Error('Nonregular or hardlinked file '+f);bytes+=st.size;files++;}}}
 scan(out);
 const required=['alpha/index.html','alpha/web-build.json','alpha/wildbound.webmanifest','latest/index.html','feedback/index.html','original/index.html','playtest/index.html',...roots.filter(s=>s.startsWith('releases/')).map(s=>s+'/index.html'),active+'/web-build.json',active+'/assets/desktop-icons/golden-spiral.png',active+'/src/web-feedback.mjs',active+'/src/web-storage.js',active+'/src/wildbound.css',active+'/src/boot.js',active+'/app.mjs'];
+if(offline)required.push('offline-worker.js',active+'/offline-files.json',active+'/offline-shell.html',active+'/offline.webmanifest');
 for(const r of required)if(!fs.existsSync(p.join(out,r)))throw Error('Missing required entry: '+r);
 const crypto=require('node:crypto');
 for(const r of rows.filter(r=>r.file.startsWith(active+'/'))){const data=fs.readFileSync(p.join(out,r.file));const h=crypto.createHash('sha1').update('blob '+data.length+'\0').update(data).digest('hex');if(h!==r.hash)throw Error('Active modified '+r.file);}
+if(offline){
+ const manifestPath=p.join(out,active,'offline-files.json'),manifest=JSON.parse(fs.readFileSync(manifestPath,'utf8'));
+ if(manifest.schema!==1||manifest.version!==cur||!Array.isArray(manifest.files))throw Error('Invalid offline manifest');
+ const seen=new Set();let total=0;
+ for(const f of manifest.files){
+   if(typeof f.path!=='string'||f.path.startsWith('/')||f.path.split('/').some(t=>t==='..'||!t)||seen.has(f.path)||f.path.startsWith('assets/sfx/dragon2/'))throw Error('Invalid offline file '+f.path);
+   seen.add(f.path);const file=p.join(out,active,f.path),data=fs.readFileSync(file);
+   if(data.length!==f.bytes||crypto.createHash('sha256').update(data).digest('hex')!==f.sha256)throw Error('Offline file integrity mismatch '+f.path);
+   total+=data.length;
+ }
+ if(total!==manifest.bytes)throw Error('Offline byte count mismatch');
+ for(const alias of [['alpha/index.html','offline-shell.html'],['alpha/wildbound.webmanifest','offline.webmanifest'],['alpha/web-build.json','web-build.json']]){
+   if(!fs.readFileSync(p.join(out,alias[0])).equals(fs.readFileSync(p.join(out,active,alias[1]))))throw Error('Offline/stable alias mismatch '+alias[0]);
+ }
+ const actual=rows.filter(r=>r.file.startsWith(active+'/')).map(r=>r.file.slice(active.length+1)).filter(r=>r!=='.nojekyll'&&r!=='offline-files.json');
+ if(actual.length!==seen.size||actual.some(r=>!seen.has(r)))throw Error('Offline manifest does not include all active files');
+}
 const finalTar=out+'.check.tar';x('tar',['-cf',finalTar,'-C',out,'.'],{stdio:'inherit'});const tarBytes=fs.statSync(finalTar).size;fs.unlinkSync(finalTar);
 console.log(JSON.stringify({ref,cur,bytes,files,tarBytes,culled,redirects:[...used],out},null,2));
 if(bytes>970e6||tarBytes>995e6)throw Error('Pages budget exceeded');
-

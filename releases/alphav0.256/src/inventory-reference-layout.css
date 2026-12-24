@@ -1,0 +1,72 @@
+/* Player inventory proportions from the approved side-by-side reference.
+   Scope to the regular desktop inventory: storage, Hemming, shops and touch
+   layouts retain their own measured controls and scrolling. */
+#hero-overlays .hero-panel.inventory-redesign.inventory-workbench:not(.touch-hero-panel) {
+  --inventory-action-height:28px;
+  padding:10px!important; gap:5px;
+}
+#hero-overlays .hero-panel.inventory-redesign.inventory-workbench:not(.touch-hero-panel)>header.inventory-header {
+  min-height:32px;height:32px;padding-right:35px;gap:6px;margin:0;
+  font:700 19px/1.1 Georgia,serif!important;
+}
+#hero-overlays .hero-panel.inventory-workbench:not(.touch-hero-panel)>header .inventory-pet-launch {
+  height:31px;min-height:31px;padding:2px 8px!important;font-size:12px!important;
+}
+#hero-overlays .hero-panel.inventory-redesign.inventory-workbench:not(.touch-hero-panel)>button[data-action="close"] {
+  width:31px;height:31px;min-width:31px;min-height:31px;top:8px;right:8px;
+}
+#hero-overlays .hero-panel.inventory-workbench:not(.touch-hero-panel)>.inventory-progress-row {
+  min-height:22px;height:22px;gap:12px;margin:0;
+}
+#hero-overlays .hero-panel.inventory-workbench:not(.touch-hero-panel) .inventory-progress-row .inventory-details-toggle {
+  min-height:22px!important;height:22px!important;max-height:22px!important;padding:1px 7px!important;line-height:1.05!important;
+}
+#hero-overlays .hero-panel.inventory-workbench:not(.touch-hero-panel) .inventory-xp {height:17px;}
+#hero-overlays .hero-panel.inventory-workbench:not(.touch-hero-panel)>.outfit-tabs {height:26px;gap:4px;}
+#hero-overlays .hero-panel.inventory-workbench:not(.touch-hero-panel)>.outfit-tabs button.outfit-tab {padding:1px 3px!important;gap:4px;}
+#hero-overlays .hero-panel.inventory-workbench:not(.touch-hero-panel)>.outfit-tabs .outfit-tab-icon {width:20px;height:20px;}
+#hero-overlays .hero-panel.inventory-workbench:not(.touch-hero-panel)>.outfit-tabs .outfit-tab-label {gap:1px;}
+#hero-overlays .hero-panel.inventory-workbench:not(.touch-hero-panel)>.outfit-tabs .outfit-tab-label b {font:700 9px/1.1 system-ui;}
+#hero-overlays .hero-panel.inventory-workbench:not(.touch-hero-panel)>.outfit-tabs .outfit-tab-label small {font:500 8px/1.05 system-ui;}
+#hero-overlays .hero-panel.inventory-redesign.inventory-workbench:not(.touch-hero-panel)>.storage-layout {
+  grid-template-rows:minmax(0,1.1fr) minmax(0,1fr)!important;gap:9px;min-height:0;
+}
+#hero-overlays .hero-panel.inventory-redesign.inventory-workbench:not(.touch-hero-panel) .equipment-window {
+  grid-template-columns:minmax(0,1.08fr) minmax(0,1fr)!important;
+  padding:6px 8px;gap:9px;margin-inline:7px;width:calc(100% - 14px)!important;
+}
+#hero-overlays .hero-panel.inventory-redesign.inventory-workbench:not(.touch-hero-panel) .equipment-window .paper-doll {
+  padding:6px 4px;gap:7px 4px;min-height:0;
+}
+#hero-overlays .hero-panel.inventory-workbench:not(.touch-hero-panel) .paper-doll .equipment-slot-label {font:650 10px/1.1 system-ui!important;}
+#hero-overlays .hero-panel.inventory-workbench:not(.touch-hero-panel) .inventory-character .preview-turn {width:21px;height:44px;min-height:0;}
+/* The reference places the bag cells directly under the equipment sheet,
+   without a redundant visible Inventory bar. Keep its semantic heading. */
+#hero-overlays .hero-panel.inventory-redesign.inventory-workbench:not(.touch-hero-panel) .inventory-window {
+  grid-template-rows:minmax(0,1fr)!important;grid-template-areas:"slots";gap:0;
+  position:relative;
+}
+#hero-overlays .hero-panel.inventory-workbench:not(.touch-hero-panel) .inventory-window>header {
+  position:absolute!important;width:1px;height:1px;padding:0!important;margin:0!important;border:0!important;clip-path:inset(50%);overflow:hidden;
+}
+#hero-overlays .hero-panel.inventory-redesign.inventory-workbench:not(.touch-hero-panel) .inventory-window .item-grid {
+  grid-template-rows:repeat(4,minmax(0,1fr))!important;grid-template-columns:repeat(8,minmax(0,1fr))!important;
+  gap:5px;padding:4px;
+}
+#hero-overlays .hero-panel.inventory-redesign.inventory-workbench:not(.touch-hero-panel)>.current-inventory-actions {
+  grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:minmax(0,1fr);height:var(--inventory-action-height)!important;gap:4px;overflow:hidden;
+}
+#hero-overlays .hero-panel.inventory-redesign.inventory-workbench:not(.touch-hero-panel)>.current-inventory-actions button {
+  min-height:0!important;height:100%!important;padding:2px!important;gap:1px;font:600 8px/1.05 system-ui!important;
+}
+#hero-overlays .hero-panel.inventory-workbench:not(.touch-hero-panel) .inventory-key {font:700 8px/1 system-ui;padding:1px 3px;}
+#hero-overlays .hero-panel.inventory-workbench:not(.touch-hero-panel) .inventory-action-label {line-height:9px;}
+#hero-overlays .hero-panel.inventory-workbench:not(.touch-hero-panel)>.inventory-help {min-height:14px;line-height:14px!important;font-size:10px!important;padding-top:4px;margin:0;}
+@container inventory (max-width:380px) {
+  #hero-overlays .hero-panel.inventory-redesign.inventory-workbench:not(.touch-hero-panel) .equipment-window {gap:5px;padding:4px;margin-inline:0;width:100%!important;}
+  #hero-overlays .hero-panel.inventory-redesign.inventory-workbench:not(.touch-hero-panel) .equipment-window .paper-doll {gap:4px 3px;padding:3px 1px;}
+  #hero-overlays .hero-panel.inventory-workbench:not(.touch-hero-panel) .paper-doll .equipment-slot-label {font-size:8px!important;}
+  #hero-overlays .hero-panel.inventory-redesign.inventory-workbench:not(.touch-hero-panel) .inventory-window .item-grid {gap:3px;padding:3px;}
+  #hero-overlays .hero-panel.inventory-redesign.inventory-workbench:not(.touch-hero-panel)>.current-inventory-actions {gap:2px;}
+  #hero-overlays .hero-panel.inventory-redesign.inventory-workbench:not(.touch-hero-panel)>.current-inventory-actions button {font-size:7px!important;padding:1px!important;}
+}

@@ -1,17 +1,17 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <base href="../releases/alphav0.254/">
+    <base href="../releases/alphav0.256/">
     <script src="src/web-storage.js"></script>
-    <meta name="wildbound-playtest-feedback" content="https://wildbound-playtest-feedback.felix13.chatgpt.site/api/feedback" data-version="alphav0.254">
-    <meta name="wildbound-web-build" content="alphav0.254" data-alpha-url="./">
+    <meta name="wildbound-playtest-feedback" content="https://wildbound-playtest-feedback.felix13.chatgpt.site/api/feedback" data-version="alphav0.256">
+    <meta name="wildbound-web-build" content="alphav0.256" data-alpha-url="./">
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://wildbound-playtest-feedback.felix13.chatgpt.site; object-src 'none'; base-uri 'self'"
     />
-    <title>Wildbound — The Living Board · alphav0.254</title>
+    <title>Wildbound — The Living Board · alphav0.256</title>
     <link rel="stylesheet" href="src/wildbound.css">
     
     
@@ -60,6 +60,7 @@
     <link rel="apple-touch-icon" sizes="64x64" href="assets/desktop-icons/golden-spiral.png">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Wildbound">
+      <script type="module" src="src/web-offline.mjs"></script>
   </head>
   <body>
     <div id="loading">
@@ -552,6 +553,14 @@
           <select id="multiplayer-view-mode" aria-describedby="multiplayer-view-help"><option value="dynamic">Dynamic (default)</option><option value="vertical">Always split: left / right</option><option value="horizontal">Always split: top / bottom</option><option value="together">Shared screen only</option></select>
           <p id="multiplayer-view-help" class="subtle" role="status">Dynamic: split and merge as players move apart and come together.</p>
           <p class="subtle">Fixed layouts apply to exactly two players. Three or four players use Dynamic, or Shared screen only if selected.</p>
+        <div id="web-offline" aria-labelledby="offline-label">
+            <div id="offline-label" class="field-label">OFFLINE PLAY</div>
+            <p class="subtle" data-offline-summary>Checking offline availability…</p>
+            <button class="small-button full" type="button" data-offline-download disabled>Download for offline play</button>
+            <button class="small-button full" type="button" data-offline-cancel hidden>Cancel download</button>
+            <progress aria-label="Offline download progress" hidden max="1" value="0" style="width:100%"></progress>
+            <p class="subtle" data-offline-status role="status" aria-live="polite">Download once on Wi-Fi.</p>
+          </div>
         </section>
         <section id="settings-graphics" class="settings-panel" role="tabpanel" aria-labelledby="camp-tab-graphics" data-settings-panel="graphics" hidden>
           <div class="panel-title">GRAPHICS</div>
