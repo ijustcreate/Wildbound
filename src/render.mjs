@@ -1982,7 +1982,7 @@ export class Renderer {
     this.boardTop(ctx,{...game,players:game.players.map(p=>({...p,progress:0,boardProgress:0})),roll:null,tableShake:0},b);
     ctx.save();ctx.strokeStyle='#7fe7ef';ctx.lineWidth=1.5;ctx.strokeRect(b.x,b.y-b.surfaceHeight,b.w,b.h);
     ctx.font='bold 8px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
-    const label='EVENT TEST Â· '+b.nextEvent+' / '+EVENTS.length,x=b.x+b.w/2,y=b.y-b.surfaceHeight-10;
+    const label='EVENT TEST - '+b.nextEvent+' / '+EVENTS.length,x=b.x+b.w/2,y=b.y-b.surfaceHeight-10;
     const width=ctx.measureText(label).width+12;ctx.fillStyle='#102b32ee';ctx.fillRect(x-width/2,y-7,width,14);
     ctx.fillStyle='#a9f5fa';ctx.fillText(label,x,y);ctx.restore();
   }

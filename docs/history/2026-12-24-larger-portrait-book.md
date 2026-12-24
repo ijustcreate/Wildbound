@@ -1,0 +1,8 @@
+# Larger physical reader and portrait page focus
+- The physical Book view expands to the safe full gameplay viewport in solo reading, with a slim title/mode/close header and one consolidated bottom control dock. It no longer consumes the inventory side-rail height or leaves a separate tool bar floating over the right of the world.
+- Desktop/landscape uses actual opaque page and cover union bounds for the physical fit. The original material curl, leather, stack, spine, bookmark ribbon and optional E-reader still use the same source edition and page.
+- Narrow portrait physical mode focuses the exact bookmarked leaf. Swipe/Previous/Next traverses one source page at a time: within a visible spread, focus moves to its facing page; across a spread, the real sheet curls. Zoom/pan and vertical movement do not accidentally turn a page. Pinch works with native touch events, and the lower dock has touch-sized controls. Returning to landscape or the E-reader preserves the exact source bookmark.
+- The viewer is character-owned; no shared reading vote. Other player input stays independent.
+- User asked for normal-profile desktop shortcut plus GitHub and Web Alpha publication after testing; no user profile data is included. Existing original/rollback/historical public routes are retained per bounded Pages policy.
+
+Public web-only distribution note: omit the older reference-only dragon2 recorded audio folder from new browser snapshots and use existing CC0 RPG/creature clips for its web cues. The local desktop build and historic Git snapshots are unchanged. Portable books contain only existing attributed bundled editions, page materials and figures, no private shelf, fonts or narration.

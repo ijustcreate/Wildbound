@@ -4,7 +4,8 @@ import {castleInteriorBlocked, castleStory, toCastleWorld} from './wild-castle.m
 import {greyhavenCastLook} from './greyhaven-cast-art.mjs';
 import {drawGreyhavenHorse, drawGreyhavenStable, drawStableChore, drawStormLantern, drawRaceFlag, drawRaceHurdle} from './greyhaven-stable-art.mjs';
 
-import {stableRidingChoices,parkedHorseSubjects,drawFreeRide} from './greyhaven-free-riding.mjs';
+import {stableRidingChoices,takeStableHorse,ownsStablePinto,parkedHorseSubjects,drawFreeRide} from './greyhaven-free-riding.mjs';
+import {hasStableAccess} from './greyhaven-stable-access.mjs';
 import {startJump,releaseJump,tickJump} from './jumping.mjs';
 
 const ECTOR = 'greyhaven-ector';
@@ -21,7 +22,7 @@ const ponyStart = {x: 18051, y: 2248};
 const dayChores = [
   {story: 1, x: 236, y: 227, kind: 'bucket', prompt: 'TAKE THE WATER BUCKET', result: 'Take the bucket to the trough right of the castle bridge.'},
   {story: 0, x: 17898, y: 2194, kind: 'trough', prompt: 'WATER THE HORSES', result: 'The trough is full. Set out the hay east of the stable.'},
-  {story: 0, x: 18027, y: 2221, kind: 'hay', prompt: 'SET OUT THE HAY', result: 'The stable hands leave the key with you. Take the stable gate or go challenge Kay.'},
+  {story: 0, x: 18027, y: 2221, kind: 'hay', prompt: 'SET OUT THE HAY', result: 'The stable hands leave the key with you. You can ride the pinto now, or challenge Kay.'},
 ];
 const nightChores = [
   {story: 0, x: 17929, y: 2231, kind: 'lantern', prompt: 'TAKE ECTOR’S STORM LANTERN', result: 'Wet hoofprints flash in the lantern light just to the southwest.'},
@@ -49,6 +50,8 @@ const firstPrize = 20;
 const recordFor = p => p.npcQuests?.greyhavenStables || {};
 const saveRecord = p => ((p.npcQuests ??= {}).greyhavenStables ??= {});
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+// Shared scenery opens for the party; the checkout/mount permission remains personal.
+const stableGateOpen=g=>g.players.some(p=>!p.spectator&&!p.disconnected&&hasStableAccess(p));
 const surface = g => g.trainTest?.design?.wildLands && !g.trainTest.design.activeRoom;
 const visitor = p => !p.stableHorseId && p.hp > 0 && !p.room && !p.trainRide && !p.pirateRide && !p.vehicleId &&
   !p.broomMount && !p.wingHover && !p.swimming && !p.controlledFollowerId;
@@ -57,7 +60,7 @@ const runtimes = new WeakMap();
 function runtime(g, create = false) {
   const t = g.trainTest;
   if (!t?.design?.wildLands) return null;
-  if (create && !runtimes.has(t)) runtimes.set(t, {gateOpen: false, ponies: new Map(), race: null});
+  if (create && !runtimes.has(t)) runtimes.set(t, {ponies: new Map(), race: null});
   return runtimes.get(t);
 }
 
@@ -67,7 +70,7 @@ function stepFor(record, sequence) {
 
 function choreFor(p) {
   const record = recordFor(p);
-  if (!record.stableUnlocked) return dayChores[record.dayStep];
+  if (!hasStableAccess(p)) return dayChores[record.dayStep];
   if (!record.nightDone) return nightChores[record.nightStep];
   return null;
 }
@@ -83,7 +86,7 @@ function playNotice(g, p, text, key = 'ui') {
 export function greyhavenStableDialogue(g, p, id) {
   const record = recordFor(p);
   if (id === KAY) {
-    if (!record.stableUnlocked) return {text: 'Ask my father for a stable key. I’m happy to beat you as soon as he lets you near a horse.', choices: []};
+    if (!hasStableAccess(p)) return {text: 'Ask my father for a stable key. I’m happy to beat you as soon as he lets you near a horse.', choices: []};
     if (runtime(g)?.race) return {text: 'Someone is already out on the course. The gate will be clear when they come round.', choices: []};
     const personal = record.bestRace ? ` Your best winning time is ${record.bestRace.toFixed(1)} seconds.` : '';
     return {text: `One lap round the flags. Steer to each gold flag in order, and use Attack to ask your horse for a burst of speed. I know every shortcut in this field.${personal}`,
@@ -91,7 +94,7 @@ export function greyhavenStableDialogue(g, p, id) {
   }
   if (id !== ECTOR) return null;
   const afterDark = timeOfDay(g) === 'night';
-  const sequence = record.stableUnlocked ? nightChores : dayChores;
+  const sequence = hasStableAccess(p) ? nightChores : dayChores;
   const progress = stepFor(record, sequence);
   if (sequence === nightChores && record.nightDone) return {text: 'Bracken is asleep with his nose in the hay. The younger horses settle faster with him back in his stall.', choices: []};
   if (Number.isInteger(progress) && progress < sequence.length) {
@@ -99,16 +102,16 @@ export function greyhavenStableDialogue(g, p, id) {
     return {text: sequence === dayChores ? 'The horses are waiting on you.' : 'Keep your ears open around the yard.', choices: [],
       quest: {title: sequence === dayChores ? 'The stable key' : 'Bracken after dark', description: chore.prompt[0] + chore.prompt.slice(1).toLowerCase(), progress, target: sequence.length}};
   }
-  if (!record.stableUnlocked) return {text: 'Take the kitchen bucket out to the horse trough, then set out the hay. A hand with those jobs would earn you a stable key.',
+  if (!hasStableAccess(p)) return {text: 'Take the kitchen bucket out to the horse trough, then set out the hay. A hand with those jobs would earn you a stable key.',
     choices: [{action: 'start', label: 'Take on the stable chores'}]};
   if (afterDark) return {text: 'Bracken slipped his tether. Take my storm lantern off the stable post and look for his wet hoofprints. Walk him back when you find him.',
     choices: [{action: 'start', label: 'Find Bracken after dark'}]};
-  return {text: 'You’ve earned your key. Kay is waiting by the yard. Come find me after dark and I’ll show you what changes on a night watch.', choices: []};
+  return {text: 'You’ve earned your key. The pinto is yours to ride. Kay is waiting by the yard. Come find me after dark and I’ll show you what changes on a night watch.', choices: []};
 }
 
 function startRace(g, p) {
   const stable = runtime(g, true);
-  if (stable.race || !surface(g) || !visitor(p) || !recordFor(p).stableUnlocked) return false;
+  if (stable.race || !surface(g) || !visitor(p) || !hasStableAccess(p)) return false;
   stable.race = {owner: p, elapsed: -3, next: 0, boost: 0, retryBoost: 0,
     kay: {x: raceStart.x - 2, y: raceStart.y - 20, faceX: 1, faceY: 0, next: 0, pause: 0, shortcuts: new Set()}};
   Object.assign(p, raceStart, {faceX: 1, faceY: 0, moving: false, walking: false, attack: 0, charge: 0,
@@ -127,7 +130,7 @@ export function startGreyhavenStable(g, p, id) {
     return true;
   }
   const record = saveRecord(p);
-  if (record.stableUnlocked) record.nightStep = 0;
+  if (hasStableAccess(p)) record.nightStep = 0;
   else record.dayStep = 0;
   const first = choreFor(p);
   Object.assign(p, {ui: null, consumeInput: true});
@@ -141,7 +144,7 @@ function actionFor(g, p) {
   if (!d?.wildLands || p.ui || !visitor(p)) return null;
   const story = castleStory(d.activeRoom);
   if (d.activeRoom && !story) return null;
-  const stables = runtime(g), record = recordFor(p), chore = choreFor(p);
+  const stables = runtime(g), chore = choreFor(p);
   if (surface(g) && stables?.race?.owner === p) return {type: 'dismount', prompt: 'DISMOUNT'};
   if (chore?.story === story) {
     const point = story ? toCastleWorld(chore) : chore;
@@ -151,9 +154,10 @@ function actionFor(g, p) {
         (!story || !castleInteriorBlocked(story, (p.x + point.x) / 2, (p.y + point.y) / 2, 0))) return {type: 'chore', chore, prompt: chore.prompt};
   }
   if (story || distance(p, gate) > 26) return null;
-  if(record.bestRace&&stableRidingChoices(g,p).some(c=>!c.disabled))return {type:'saddle',prompt:'CHOOSE A HORSE FOR A RIDE'};
-  if (!record.stableUnlocked) return {type: 'locked', prompt: 'CHECK THE LOCKED STABLE GATE'};
-  return stables?.gateOpen ? null : {type: 'gate', prompt: 'UNLOCK THE STABLE GATE'};
+  if (!hasStableAccess(p)) return {type: 'locked', prompt: stableGateOpen(g)?'ASK ABOUT A STABLE KEY':'CHECK THE LOCKED STABLE GATE'};
+  const available=stableRidingChoices(g,p).filter(c=>!c.disabled);
+  const ride=available.find(c=>c.action==='ride-pinto')||available[0];
+  return ride?{type:'mount',ride:ride.action,prompt:ride.action==='ride-pinto'?'MOUNT STABLE PINTO':'MOUNT ASTRAL STEED'}:null;
 }
 
 export function greyhavenStablePrompt(g, p) {
@@ -186,16 +190,12 @@ function finishChore(g, p, chore) {
 export function interactGreyhavenStable(g, p) {
   const action = actionFor(g, p);
   if (!action) return false;
-  if(action.type==='saddle'){
-    p.ui={shop:'npc-dialogue',greyhavenCast:KAY,npcId:KAY,ownerDevice:p.device,node:'greeting',index:1};
+  if(action.type==='mount'){
+    if(!takeStableHorse(g,p,action.ride))return false;
     p.consumeInput=true;p.interactUsed=true;
   }
   if (action.type === 'chore') finishChore(g, p, action.chore);
-  if (action.type === 'gate') {
-    runtime(g, true).gateOpen = true;
-    playNotice(g, p, 'You turn Ector’s key and open the stable gate.', 'door');
-  }
-  if (action.type === 'locked') playNotice(g, p, 'The stable gate is locked. Ask Sir Ector in the Great Hall for the key.');
+  if (action.type === 'locked') playNotice(g, p, 'You need your own stable key. Ask Sir Ector in the Great Hall.');
   if (action.type === 'dismount') finishRace(g, runtime(g).race, 'You brought the horse back. Kay will run the course again.');
   return true;
 }
@@ -205,7 +205,7 @@ export function greyhavenStableBlocked(g, x, y, radius = 0, from = null) {
   const hit = (left, top, right, bottom) => x + radius > left && x - radius < right && y + radius > top && y - radius < bottom;
   if (hit(17922, 2186, 18006, 2195) || hit(17922, 2195, 17930, 2238) || hit(17998, 2195, 18006, 2238) ||
       hit(17922, 2232, 17945, 2239) || hit(17983, 2232, 18006, 2239)) return true;
-  if (runtime(g)?.gateOpen || from && from.y < gate.y + radius && y > from.y) return false;
+  if (stableGateOpen(g) || from && from.y < gate.y + radius && y > from.y) return false;
   return hit(17945, 2233, 17983, 2239);
 }
 
@@ -323,7 +323,7 @@ export function tickGreyhavenStablePlayer(g, p, input, old, dt) {
     race.next++;
     if (race.next === course.length) {
       race.won = race.kay.next !== course.length;
-      finishRace(g, race, race.won ? `You beat Kay in ${race.elapsed.toFixed(1)} seconds. “My horse hates shortcuts,” he mutters. The stable is yours to ride from now on.` : 'Kay finished first. Ask him at the stable to race again.');
+      finishRace(g, race, race.won ? `You beat Kay in ${race.elapsed.toFixed(1)} seconds. “My horse hates shortcuts,” he mutters. Your winning time is recorded.` : 'Kay finished first. Ask him at the stable to race again.');
       return true;
     }
   }
@@ -380,13 +380,15 @@ export function greyhavenStableSubjects(g, story, animator, actorFor) {
   if (story) return subjects;
   subjects.push(...parkedHorseSubjects(g));
   const stable = {x: gate.x, y: 2193};
-  subjects.push(subject(stable, c => drawGreyhavenStable(c, !!state?.gateOpen, false, t)));
-  subjects.push(subject(gate, c => drawGreyhavenStable(c, !!state?.gateOpen, true, t)));
+  subjects.push(subject(stable, c => drawGreyhavenStable(c, stableGateOpen(g), false, t)));
+  subjects.push(subject(gate, c => drawGreyhavenStable(c, stableGateOpen(g), true, t)));
   for (const chore of [dayChores[1], dayChores[2], nightChores[0], nightChores[5]]) {
     const full = g.players.some(p => recordFor(p).dayStep > (chore.kind === 'trough' ? 1 : 2));
     subjects.push(subject(chore, c => drawStableChore(c, chore, t, jobs.has(chore), full)));
   }
-  if (!state?.race&&!Object.values(g.trainTest.greyhavenHorses||{}).some(h=>h.coat==='pinto')) subjects.push(subject(mount, c => drawGreyhavenHorse(c, mount, t, 'pinto')));
+  const checkedOut=Object.values(g.trainTest.greyhavenHorses||{}).some(h=>h.coat==='pinto');
+  const riderNeedsPinto=g.players.some(p=>hasStableAccess(p)&&!ownsStablePinto(g,p));
+  if (!state?.race&&(!checkedOut||riderNeedsPinto)) subjects.push(subject(mount, c => drawGreyhavenHorse(c, mount, t, 'pinto')));
   if (jobs.has(nightChores[4])) subjects.push(subject(ponyStart, c => drawGreyhavenHorse(c, {...ponyStart, faceX: -.5, faceY: 1}, t, 'pony')));
   for (const p of g.players || []) {
     const record = recordFor(p);

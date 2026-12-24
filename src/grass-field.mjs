@@ -151,6 +151,22 @@ export function grassFieldInstances(g,bounds={sx:0,sy:0,ex:1600,ey:1600},patches
  rows.sort((a,b)=>a[1]-b[1]);return new Float32Array(rows.flat());
 }
 
+// A sparse, world-aligned native blade preview while the detail worker is
+// catching up to a moving camera. Test the same meadow mask at a padded tuft
+// center, so railway ballast, buildings and shorelines stay clear. This is
+// cached until the actual worker chunk arrives; no full geometry or readback.
+export function railwayGrassPreview(g,x,y){
+ const rows=[],spacing=32;
+ for(let yy=y+8;yy<y+256;yy+=spacing)for(let xx=x+8;xx<x+256;xx+=spacing){
+  const n=forestHash(xx+(g.seed||42),yy);
+  if(n>.82||!meadowAllowed(g,xx,yy,8))continue;
+  meadowTuft(xx,yy,n,(px,py,h,w,lean)=>{
+   if(px>=x&&px<x+256&&py>=y&&py<y+256)rows.push([px,py,h,w,lean,.9,0,0]);
+  },7);
+ }
+ rows.sort((a,b)=>a[1]-b[1]);return new Float32Array(rows.flat());
+}
+
 export class GrassFieldRenderer{
  constructor(){this.failed=false;this.active=false;this.instances=0;}
  init(){
@@ -249,8 +265,13 @@ export class GrassFieldRenderer{
       else prepared=streamImage(g.trainTest,'grass','grass:'+terrainKey+':'+geometryKey,{x,y,local,slots:local.map(slot),seed:g.seed||42,geometryOnly},160);
       if(!prepared){
        if(g.trainTest.streamCoverage)g.trainTest.streamCoverage.grassPending++;
-       if(!entry&&base)prepared={data:base,base:true};
-       else if(!entry||entry.terrainKey!==terrainKey){if(g.trainTest.streamCoverage)g.trainTest.streamCoverage.grassHoles++;continue;}
+       if((!entry||entry.geometryKey==='preview')&&base)prepared={data:base,base:true};
+       else if(!entry||entry.terrainKey!==terrainKey){
+         if(geometryOnly&&!g.trainTest.design.activeRoom){
+          prepared={data:railwayGrassPreview(g,x,y),preview:true};
+          if(g.trainTest.streamCoverage)g.trainTest.streamCoverage.grassPreview=(g.trainTest.streamCoverage.grassPreview||0)+1;
+         }else{if(g.trainTest.streamCoverage)g.trainTest.streamCoverage.grassHoles++;continue;}
+        }
       }else if(prepared.ground){
        const ground=document.createElement('canvas');ground.width=ground.height=128;
        ground.getContext('2d').drawImage(prepared.ground,0,0);prepared={...prepared,ground};
@@ -260,7 +281,7 @@ export class GrassFieldRenderer{
      if(entry){gl.deleteBuffer(entry.buffer);this.gpuBytes-=entry.bytes;}
      const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
      this.gpuBytes+=data.byteLength;this.uploads++;
-     entry={x,y,buffer,bytes:data.byteLength,count:data.length/8,terrainKey,geometryKey:prepared?.base&&geometryKey?'base':geometryKey,ground:g.lawnMask?null:prepared?.ground||(entry?.terrainKey===terrainKey?entry.ground:geometryOnly&&stream?null:paintPixelMeadow(g,x,y))};}
+     entry={x,y,buffer,bytes:data.byteLength,count:data.length/8,terrainKey,geometryKey:prepared?.preview?'preview':prepared?.base&&geometryKey?'base':geometryKey,ground:g.lawnMask?null:prepared?.ground||(entry?.terrainKey===terrainKey?entry.ground:geometryOnly&&stream?null:paintPixelMeadow(g,x,y))};}
     }
     this.chunks.delete(key);this.chunks.set(key,entry);this.visibleBatches.push(entry);this.instances+=entry.count;
     c.save();c.imageSmoothingEnabled=false;

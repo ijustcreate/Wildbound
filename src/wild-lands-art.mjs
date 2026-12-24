@@ -1,3 +1,4 @@
+import {railwayRaster,railwayRasterReady,railwayFloorDetailAlpha} from './railway-raster-health.mjs';
 import {hollowdeepInBounds} from './hollowdeep-gallery.mjs';
 import {caches,drawCache} from './regional-caches.mjs';
 import {FERN_GLADE} from './fern-glade.mjs';
@@ -390,8 +391,9 @@ export function drawWildLandsFloor(c,t,bounds,overview=false,g=null,viewOwner=c)
  if(stream){
   const tiles=[];for(let cy=minRow;cy<=Math.min(Math.ceil(d.height/chunkSize)-1,Math.floor(bounds.bottom/chunkSize));cy++)for(let cx=Math.max(0,Math.floor(bounds.left/chunkSize));cx<=Math.min(Math.ceil(d.width/chunkSize)-1,Math.floor(bounds.right/chunkSize));cx++){const key='floor:'+ [d.activeRoom||'surface',chunkSize,cx,cy].join(':');stream.pinned.add(key);const args={x:cx*chunkSize,y:cy*chunkSize,span:chunkSize,far,seed:t.grassSeed||42},image=streamImage(t,'floor',key,args,180),valid=image?.width>0&&image?.height>0;if(image&&!valid){stream.ready.delete(key);streamImage(t,'floor',key,args,180);}tiles.push({cx,cy,image:valid?image:null});}
   const missing=tiles.filter(q=>!q.image).length;if(t.streamCoverage){t.streamCoverage.groundPending+=missing;t.streamCoverage.groundReady=true;}
-  let lod=t.floorLod;if(!lod||lod.room!==(d.activeRoom||'surface'))lod=t.floorLod={room:d.activeRoom||'surface',far,transition:false};if(!far&&lod.far){lod.transition=true;delete lod.start;}lod.far=far;
-  let alpha=1;if(!far&&lod.transition){if(!missing)lod.start??=performance.now();alpha=lod.start===undefined?0:Math.min(1,(performance.now()-lod.start)/300);if(alpha===1)lod.transition=false;}lod.detailAlpha=far?0:alpha;
+  let lod=t.floorLod;if(!lod||lod.room!==(d.activeRoom||'surface'))lod=t.floorLod={room:d.activeRoom||'surface',far,transition:false};
+  const detailAlpha=railwayFloorDetailAlpha(lod,far,performance.now()),alpha=far?1:detailAlpha;
+  lod.detailAlpha=detailAlpha;
   if(missing||alpha<1){
    refineBank=true;
    const lowerTiles=new Set(),room=d.activeRoom||'surface';
@@ -409,7 +411,8 @@ export function drawWildLandsFloor(c,t,bounds,overview=false,g=null,viewOwner=c)
  }else{
  for(let cy=minRow;cy<=Math.min(Math.ceil(d.height/chunkSize)-1,Math.floor(bounds.bottom/chunkSize));cy++)for(let cx=Math.max(0,Math.floor(bounds.left/chunkSize));cx<=Math.min(Math.ceil(d.width/chunkSize)-1,Math.floor(bounds.right/chunkSize));cx++){
   const key=[d.activeRoom||'surface',chunkSize,cx,cy].join(':');let canvas=t.wildFloorChunks.get(key);
-  if(!canvas){canvas=document.createElement('canvas');canvas.width=canvas.height=256;const pen=canvas.getContext('2d');
+  if(!railwayRasterReady(canvas)){const raster=railwayRaster(256,256,'floor-tile');canvas=raster.canvas;const pen=raster.context;
+   if(!railwayRasterReady(canvas)){drawWildFloorFallback(c,d,cx*chunkSize,cy*chunkSize,chunkSize,bounds);continue;}
    for(let y=0;y<chunkSize;y+=tile)for(let x=0;x<chunkSize;x+=tile){const wx=cx*chunkSize+x,wy=cy*chunkSize+y,kind=far&&d.activeRoom==='caverns'?nativeWildTile(t,wx+tile/2,wy+tile/2):null,color=kind==='cave_void'?'#101923':kind==='cave_floor'?'#526268':kind==='water'?'#294d60':kind==='shallow'?'#4d7780':floorColor(d,wx+tile/2,wy+tile/2,!far);rect(pen,x/scale,y/scale,tile/scale,tile/scale,color);const n=wildHash(wx,wy);pen.globalAlpha=.18;for(let i=0;i<(far?2:1);i++)rect(pen,x/scale+Math.floor(wildHash(wx+i,wy)*Math.max(1,tile/scale-2)),y/scale+Math.floor(wildHash(wx,wy+i)*Math.max(1,tile/scale-2)),2,1,n>.5?'#ced29e':'#152d31');pen.globalAlpha=1;}
    if(far&&cy<0&&!d.activeRoom){
     const x0=cx*chunkSize,y0=cy*chunkSize;

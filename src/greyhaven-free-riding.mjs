@@ -5,14 +5,16 @@ import {startJump, releaseJump, tickJump, supportHeight} from './jumping.mjs';
 import {WING_HOVER_HEIGHT, WING_LIFT_SPEED} from './wing-flight.mjs';
 import {ASTRAL_BRIDLE} from './museum-relic-items.mjs';
 import {drawGreyhavenHorse} from './greyhaven-stable-art.mjs';
+import {hasStableAccess} from './greyhaven-stable-access.mjs';
 
 const yard={x:17965,y:2250};
 const names={pinto:'Stable Pinto',astral:'Astral Steed'};
-const canRide=p=>!!p.npcQuests?.greyhavenStables?.bestRace;
+const canRide=hasStableAccess;
 const outside=(g,p)=>!!g.trainTest?.design.wildLands&&!g.trainTest.design.activeRoom&&!g.trainTest.activeTwilightReality&&!p.wildLandsRoom&&!p.room;
-const onFoot=p=>p.hp>0&&!p.broomMount&&!p.vehicleId&&!p.trainRide&&!p.pirateRide&&!p.controlledFollowerId&&!p.swimming&&!p.wingHover&&!p.jumpHeight;
+const onFoot=p=>p.hp>0&&!p.spectator&&!p.disconnected&&!p.broomMount&&!p.vehicleId&&!p.trainRide&&!p.pirateRide&&!p.controlledFollowerId&&!p.swimming&&!p.wingHover&&!p.jumpHeight;
 const owner=p=>String(p.characterId??p.profileId??p.id);
 const owned=(g,p)=>Object.values(g.trainTest?.greyhavenHorses||{}).filter(h=>h.owner===owner(p));
+export const ownsStablePinto=(g,p)=>owned(g,p).some(h=>h.coat==='pinto');
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export const riddenHorse=(g,p)=>g.trainTest?.greyhavenHorses?.[p.stableHorseId];
 const hasBridle=p=>p.inventory?.some(item=>item?.type===ASTRAL_BRIDLE);
@@ -26,7 +28,7 @@ export function stableRidingChoices(g,p){
 }
 
 function mountHorse(g,p,h){
- if(!canRide(p)||!onFoot(p)||!outside(g,p)||p.stableHorseId||h.owner!==owner(p))return false;
+ if(!canRide(p)||!onFoot(p)||!outside(g,p)||p.stableHorseId||h.owner!==owner(p)||g.players.some(other=>other!==p&&other.stableHorseId===h.id))return false;
  Object.assign(p,{stableHorseId:h.id,x:h.x,y:h.y,faceX:h.faceX,faceY:h.faceY,ui:null,moving:false,walking:false,moveSpeed:0,
   attack:0,charge:0,dashTime:0,dashRecovery:0,blocking:false,bowAiming:false,horseBoost:0,horseSpurWait:0,horseFlight:false});
  g.onSound?.('mount',p);g.message?.(names[h.coat]+' saddled. Left face button or F to gallop. Jump to leap. Interact to dismount.');
@@ -38,14 +40,16 @@ export function takeStableHorse(g,p,action){
  if(!choice||distance(p,yard)>80||!onFoot(p))return false;
  const coat=action.slice(5),id=owner(p)+'/'+coat;
  const corral=g.trainTest.greyhavenHorses??={};
- const horse=corral[id]??={id,owner:owner(p),coat,x:yard.x+(coat==='astral'?10:0),y:yard.y,faceX:0,faceY:1};
+ const horse=corral[id]??{id,owner:owner(p),coat,x:yard.x+(coat==='astral'?10:0),y:yard.y,faceX:0,faceY:1};
+ if(!safeGround(g,p,horse.x,horse.y))return false;
+ corral[id]=horse;
  return mountHorse(g,p,horse);
 }
 
 export function nearbyStableHorse(g,p){
  if(p.ui||!canRide(p)||!outside(g,p)||!onFoot(p)||p.stableHorseId)return;
  if(onCourt(g.trainTest)&&horseSheltered(g,p.x,p.y))return;
- return owned(g,p).filter(h=>distance(h,p)<=32&&(!onCourt(g.trainTest)||safeGround(g,p,h.x,h.y))).sort((a,b)=>distance(a,p)-distance(b,p))[0];
+ return owned(g,p).filter(h=>distance(h,p)<=32&&safeGround(g,p,h.x,h.y)).sort((a,b)=>distance(a,p)-distance(b,p))[0];
 }
 export function mountParkedHorse(g,p){
  const h=nearbyStableHorse(g,p);

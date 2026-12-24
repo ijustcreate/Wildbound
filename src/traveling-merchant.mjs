@@ -65,6 +65,7 @@ export function merchantAction(g,p,action){
  else if(action==='use'){
   if(u.panel==='pack'){
    const item=p.inventory[u.index];if(!item)return true;
+   if(ITEMS[item.type]?.libraryBook||ITEMS[item.type]?.libraryCard){u.notice='Return library items directly to the librarian.';return true;}
    if(protectedItem(p,item.type)){u.notice='Unlock this item in Field Kit first.';return true;}
    const price=sellValue(item.type)*item.qty;m.stock.push({item:structuredClone(item),price,seller:p.profileId||p.id});p.inventory[u.index]=null;p.coins=(p.coins||0)+price;u.notice=`Sold for ${price} gold. Buy it back for exactly ${price}.`;
    if(m.alleyShop&&ITEMS[item.type]?.owlCage){

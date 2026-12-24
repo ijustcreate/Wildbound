@@ -49,6 +49,8 @@ import {drawHogwartsDirectionTrails,drawHogwartsRoomBanner} from './hogwarts-por
 import {SCOOBY_PAW_LAYOUT as pawHub} from './scooby-paw-layout.mjs';
 import {pawChamberView} from './scooby-tunnel-cases.mjs';
 import {drawElementalFireballs} from './hazards.mjs';
+import {libraryWorldActors,libraryShelfSubjects,libraryRoomName} from './hogwarts-library.mjs';
+import {tunnelLibraryHearthSubject} from './tunnel-library-hearth.mjs';
 
 const minimaps=new Map();
 function mapImage(room,map,width,height,twilight){
@@ -81,8 +83,8 @@ export function drawHogwartsMap(renderer,g,w,h){
  const at=lead&&hogwartsLocalPoint(lead);
  const moving=movingStairsMap(room);
  const atPaw=room===HOGWARTS_TUNNEL_ROOM&&at&&Math.hypot(at.x-pawHub.platform.local.x,at.y-pawHub.platform.local.y)<185;
- const localName=atPaw?'Paw Chamber':room===HOGWARTS_DIVINATION_ROOM?DIVINATION_CLASSROOM:room!==HOGWARTS_TUNNEL_ROOM&&at?
-  (moving?movingStairsRegionAt(room,at.x,at.y,g.trainTest.time):hogwartsCastleRoomDisplayName(room,at.x,at.y)):null;
+ const localName=atPaw?'Paw Chamber':libraryRoomName(room,at)||(room===HOGWARTS_DIVINATION_ROOM?DIVINATION_CLASSROOM:room!==HOGWARTS_TUNNEL_ROOM&&at?
+  (moving?movingStairsRegionAt(room,at.x,at.y,g.trainTest.time):hogwartsCastleRoomDisplayName(room,at.x,at.y)):null);
  const {x,y}=placePlayMap(renderer,w,h,mw,mh,{above:16,below:localName?16:3});
  registerPlayMap(renderer,{x,y,w:mw,h:mw*map.height/map.width},
   {left:HOGWARTS_ORIGIN.x,top:HOGWARTS_ORIGIN.y,width:map.width,height:map.height},{room});
@@ -131,7 +133,7 @@ export function drawHogwartsScene(renderer,g,w,h,bounds,party,promptFor,followin
  ctx.restore();
  renderer.drawWorldLoot(g,w,h);
  renderer.drawCombatGround(g,w,h);
- const actors=[...party,...followingHeroes,...renderedEnemyActors(g),...(g.villageFollowers||[]),...(g.ghosts||[]),...hogwartsCastActors(g),...hogwartsDuellingActors(g)];
+ const actors=[...party,...followingHeroes,...renderedEnemyActors(g),...(g.villageFollowers||[]),...(g.ghosts||[]),...hogwartsCastActors(g),...hogwartsDuellingActors(g),...libraryWorldActors(g)];
  const museum=museumPresentation(g);
  if(museum)actors.push(museum.attendant);
  const visible=actor=>!actor.room&&(!actor.controlledBy||actor.isPlayer)&&actor.x>=bounds.left-96&&actor.x<=bounds.right+96&&
@@ -149,6 +151,8 @@ export function drawHogwartsScene(renderer,g,w,h,bounds,party,promptFor,followin
   ...hogwartsCastleSubjects(room,g.time,id=>flooFireGreen(g,id),view,id=>hogwartsPropActive(g,id),g.trainTest.design),
   ...hogwartsCritterSubjects(g,view,renderer.animator),
  ];
+ props.push(...libraryShelfSubjects(room,view,g.trainTest.design));
+ if(tunnel)props.push(...tunnelLibraryHearthSubject(g,view));
  const galleryEntrance=map.ports?.find(port=>port.id==='moving-gallery');
  if(galleryEntrance)props.push(movingGalleryEntranceSubject(galleryEntrance,g.time));
  const divinationEntrance=map.ports?.find(port=>port.id==='divination-up');
@@ -214,7 +218,7 @@ export function drawHogwartsScene(renderer,g,w,h,bounds,party,promptFor,followin
   const hero=party.find(p=>!p.room&&(!renderer.cameraOwnerIds?.length||renderer.cameraOwnerIds.includes(p.id)));
   if(hero){
    const position=hogwartsLocalPoint(hero);
-   const reading=greenhouse?.name||(divination?DIVINATION_CLASSROOM:tunnel?(Math.hypot(hero.x-pawHub.platform.world.x,hero.y-pawHub.platform.world.y)<185?'Paw Chamber':'Secret Passage'):moving?
+   const reading=greenhouse?.name||(divination?DIVINATION_CLASSROOM:tunnel?(Math.hypot(hero.x-pawHub.platform.world.x,hero.y-pawHub.platform.world.y)<185?'Paw Chamber':libraryRoomName(room,position)||'Secret Passage'):moving?
     movingStairsRegionAt(room,position.x,position.y,g.trainTest.time):hogwartsCastleRoomDisplayName(room,position.x,position.y));
    drawHogwartsRoomBanner(ctx,g,hero,reading||map.name,w);
   }

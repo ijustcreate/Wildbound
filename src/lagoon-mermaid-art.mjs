@@ -226,14 +226,22 @@ function mermaidFrame(npc,time,clip){
 function placeSprite(c,npc,scale){
  c.save();c.imageSmoothingEnabled=false;c.translate(Math.round(npc.x||0),Math.round(npc.y||0));c.scale(scale,scale);
 }
-function paintPortrait(c,p,d,style,frame,scale,npc){
- c.translate(-p.head.x,-p.head.y);
- hairPart(c,p.head,d,style,frame,true,scale);
- drawFace(c,p,d,style,frame,scale,npc);
- hairPart(c,p.head,d,style,frame,false,scale);
+// The dialogue presents the real, complete rig rather than a cropped head.
+// Use a relaxed seated pose for the swimmer and lounger so both flukes read
+// against the portrait background, and retain the comb and harp for the others.
+export function drawLagoonMermaidPortrait(c,npc,time,width,height){
+ const style=Number.isInteger(npc.mermaidStyle)?npc.mermaidStyle:0;
+ const action=style===0?'brush':style===1?'harp':'sit';
+ // Front-facing clip envelopes include moving hands, hair ornaments and both
+ // flukes. Keep a small breathing margin at all phases of the idle animation.
+ const left=style===1?-31:-20,right=38,top=-46,bottom=16;
+ const scale=Math.max(.1,Math.min((width-12)/(right-left),(height-12)/(bottom-top)));
+ const x=width/2-(left+right)*scale/2,y=height/2-(top+bottom)*scale/2;
+ drawLagoonMermaid(c,{...npc,x,y,size:48*scale,faceX:0,faceY:1,moving:false,
+  animationAction:action,playerFrame:undefined,talking:true},time,{portrait:true});
 }
-// In the world x/y is the pelvis contact point; for portraits it is the center
-// of the skull. All dimensions are in native 48-unit rig space.
+// The pelvis is the contact point in world and portrait rendering; the
+// portrait option only suppresses the underwater watermark/alpha split.
 export function drawLagoonMermaid(c,npc,time=0,{portrait=false,model=lagoonMermaidMotion,pose=null}={}){
  const d=facingIndex(npc.faceX??(portrait?0:.55),npc.faceY??1);
  const action=actionFor(npc,model),style=mermaidStyle(npc,model),clip=model.clips[action];
@@ -242,7 +250,6 @@ export function drawLagoonMermaid(c,npc,time=0,{portrait=false,model=lagoonMerma
  const p=Object.fromEntries(Object.entries(bones).map(([name,pos])=>[name,projectPoint(pos,d)]));
  const s=model.shape;
  placeSprite(c,npc,(npc.size||48)/48);
- if(portrait){paintPortrait(c,p,d,style,frame,s.headScale,npc);c.restore();return;}
  const parts=[];
  function add(id,bone,bones,depth,draw){
   if(model.visibility?.[bone]?.[d]!==false)parts.push({id,bone,bones,depth,draw});

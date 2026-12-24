@@ -1,3 +1,4 @@
+import {mountUniversalDialogue,dialogueFooter,dialoguePanelBox,dialogueDimensions,universalDialoguePanel} from './universal-dialogue.mjs';
 import {multiplayerViewMode} from './multiplayer-view-setting.mjs';
 import {isVictoryStorage,victoryGridPage} from './victory-chest-ui.mjs';
 import {outfitTabs,outfitPreview,drawOutfitDialogue,drawOutfitEditor} from './outfit-ui.mjs';
@@ -23,6 +24,8 @@ import {drawWetDrips} from './wet-weather.mjs';
 import {drawBansheeSteps} from './banshee-steps.mjs';
 import {merchantPanel} from './merchant-ui.mjs';
 import {npcDialoguePanel,drawNpcDialoguePortraits} from './npc-dialogue-ui.mjs';
+import {createPortableLibraryReader} from './portable-library-reader.mjs';
+import {libraryPage,libraryReadingMode,closeLibraryReader} from './library-loans.mjs';
 import {measureForgeRows} from './saber-forge-navigation.mjs';
 import {getNpcQuestRevision} from './npc-quest-data.mjs';
 import {quiverType} from './quiver.mjs';
@@ -258,6 +261,9 @@ export class HeroUI {
   }
   draw(game, renderer, onlyId = null) {
     const wanted = new Set();
+    // Physical reading is a hand-held object, not an inventory rail. Use the entire safe viewport only for the solo reader.
+    const soloPhysical=game.players.length===1&&game.players[0]?.ui?.shop==='library-read'&&game.players[0]?.ui?.libraryMode!=='ereader';
+    this.root.classList.toggle('physical-reader-expanded',soloPhysical);
     this.drawStorageBackdrops(game,renderer,onlyId);
     // Rooms are rendered by the main game canvas now. HeroUI only owns actual
     // inventory/shop panels, so underground spaces no longer become a small
@@ -323,7 +329,7 @@ export class HeroUI {
         p.activeOutfit,p.outfits?.map(o=>[o.name,o.unlocked]).flat().join("|"),p.ui?.outfitIndex,p.ui?.outfitFocus,p.ui?.outfitGearIndex,p.ui?.outfitPackIndex,p.ui?.outfitActionIndex,p.ui?.outfitConfirm,p.ui?.outfitRenaming,p.ui?.outfitSwitchFocus,p.ui?.outfitSwitchIndex,p.outfitVisualRevision,
         p.ui?.shop,
         p.ui?.shop==='treasure'?JSON.stringify([p.ui.mode,p.ui.confirm,p.ui.slot,p.ui.gearKey,p.inventory,p.field?.favorites,game.trainTest?.homeChest,game.trainTest?.wildExploration?.opened?.size,game.trainTest?.treasureHistory?.wins]):'',
-        p.ui?.shop==='npc-dialogue'?JSON.stringify([getNpcQuestRevision(),p.ui.npcId,p.ui.node,p.ui.offerBranch,p.ui.revision,p.npcQuests,p.inventory,p.equipment,p.appearance]):'',
+        p.ui?.shop==='npc-dialogue'?JSON.stringify([getNpcQuestRevision(),p.ui.npcId,p.ui.node,p.ui.offerBranch,p.ui.revision,p.ui.libraryShelf,p.ui.librarySelected,p.ui.libraryLore,p.npcQuests,p.inventory,p.equipment,p.appearance]):'',
         p.ui?.robotView,p.ui?.robotIndex,
         p.ui?.vendingView,p.ui?.vendingOrderId,
         p.ui?.shop==='robot'?JSON.stringify([p.inventory,owner?.robotStock]):'',
@@ -351,7 +357,7 @@ export class HeroUI {
       panel.querySelectorAll('.salvage-ring').forEach(r=>{const progress=salvageProgress(p);r.style.setProperty('--salvage-fill',progress*360+'deg');r.setAttribute('aria-valuenow',String(Math.round(progress*100)));});
       // Keep interactive nodes alive between pointerdown and pointerup.
       // Recreating buttons every animation frame prevents native clicks.
-      if (panel.uiSignature === signature && panel.hero === p) {
+      if ((p.ui?.shop==='library-read'?panel.portableReaderUi===p.ui&&panel.portableReader?.active:panel.uiSignature===signature) && panel.hero === p) {
         const canvas = panel.querySelector("canvas.room-view");
         if (canvas) this.room(canvas, game, p, portal, renderer);
         if (p.ui?.shop === "vending")
@@ -361,6 +367,7 @@ export class HeroUI {
         if(p.ui?.shop==='npc-dialogue')drawNpcDialoguePortraits(panel,game,p,renderer?.animator||(this.roomAnimator||=new Animator()));
         continue;
       }
+      if(panel.portableReader&&panel.portableReaderUi!==p.ui){panel.portableReader.destroy();delete panel.portableReader;delete panel.portableReaderUi;}
       panel.uiSignature = signature;
       const robotSelection=p.ui?.shop==='robot'?':'+p.ui.robotView+':'+p.ui.robotIndex:'';
       const selectionKey=p.ui?`${p.ui.panel}:${p.ui.index}:${p.ui.vendingView}:${p.ui.vendingOrderId}:${!!p.ui.petCareSelected}${robotSelection}:${p.ui.outfitFocus}:${p.ui.outfitIndex}:${p.ui.outfitGearIndex}:${p.ui.outfitPackIndex}:${p.ui.outfitActionIndex}:${p.ui.outfitSwitchFocus}:${p.ui.outfitSwitchIndex}`:'';
@@ -376,7 +383,10 @@ export class HeroUI {
       panel.classList.toggle("vending-panel", p.ui?.shop === "vending");
       panel.classList.toggle('treasure-window',p.ui?.shop==='treasure');
       panel.classList.toggle("merchant-session", p.ui?.shop === "merchant");
+      panel.classList.remove('universal-dialogue-panel','ud-rich','ud-travel','ud-twilight','ud-narrow','ud-touch','ud-measuring');
       panel.classList.toggle('npc-dialogue-session',p.ui?.shop==='npc-dialogue');
+      panel.classList.toggle('portable-library-session',p.ui?.shop==='library-read');
+      panel.classList.toggle('physical-library-session',p.ui?.shop==='library-read'&&p.ui.libraryMode!=='ereader');
       panel.classList.toggle('saber-forge-session',p.ui?.shop==='npc-dialogue'&&!!p.ui.forge);
       panel.classList.toggle('inventory-redesign', !!p.ui && !p.ui.quidditchBoard && !p.ui.shop);
       panel.classList.toggle('victory-loot-session', p.ui?.storage === 'victory');
@@ -457,6 +467,7 @@ export class HeroUI {
       close.removeAttribute('title');
       close.onclick=()=>{
         if (p.ui?.shop==='outfit'||p.ui?.shop==='outfit-intro')game.inventoryAction(p,'outfitBack');
+        else if(p.ui?.shop==='library-read')closeLibraryReader(p);
         else if (p.ui?.socket)game.inventoryAction(p,'close');
         else if (p.ui) p.ui = null;
         else if (p.room) game.leaveRoom(p);
@@ -538,6 +549,13 @@ export class HeroUI {
         const names=controllerButtonNames(liveControllerFamily(p));
         root.append(el('p',`${p.device==='keyboard'?'↑ / ↓ switch page · Enter select · Esc close':'D-pad ↑ / ↓ switch page · '+names[0]+' select · '+names[1]+' close'}`,'quidditch-board-help'));
         panel.append(root);
+      } else if(p.ui?.shop==='library-read'){
+        const ui=p.ui;head.textContent=p.name+' · READING';
+        const mount=el('div','','portable-library-mount');panel.append(mount);
+        panel.portableReaderUi=ui;
+        panel.portableReader=createPortableLibraryReader({container:mount,focusOnOpen:p.device==='keyboard'});
+        ui.libraryMode=libraryReadingMode(p);
+        panel.portableReader.open(ui.libraryBook,{mode:ui.libraryMode,page:libraryPage(p,ui.libraryBook),onPageChange:(page,book)=>{if(p.ui===ui&&Number.isInteger(page)&&page!==libraryPage(p,ui.libraryBook)){libraryPage(p,ui.libraryBook,page);game.persist?.();}},onModeChange:mode=>{if(p.ui===ui&&(mode==='book'||mode==='ereader')){const old=libraryReadingMode(p);ui.libraryMode=libraryReadingMode(p,mode);panel.classList.toggle('physical-library-session',mode==='book');this.layoutKey=null;for(const pane of this.splitPanes.values())pane.layoutKey=null;if(old!==mode)game.persist?.();}},onClose:()=>{if(p.ui===ui)closeLibraryReader(p);}});
       } else if(p.ui?.shop==='npc-dialogue'){
         panel.npcDialogueControls=this.controllerText(game,p);
         npcDialoguePanel(panel,game,p,button);
@@ -546,10 +564,12 @@ export class HeroUI {
       } else if(p.ui?.shop==='outfit'){
         drawOutfitEditor(panel,game,p,button,this.controllerText(game,p),(node,item)=>this.itemTooltip(panel,node,game,p,item));
       } else if(p.ui?.shop==='robot-intro'){
-        const greeting=el('div','','robot-first-meeting');greeting.setAttribute('role','dialog');greeting.setAttribute('aria-label','Meet SCRAP-9');
         const portrait=el('canvas','','robot-portrait');portrait.width=96;portrait.height=80;drawRobotPortrait(portrait,game.time);
-        greeting.append(portrait,el('h2','SCRAP-9'),el('p',p.ui.robotIntroBroken?'“Bzzzt… SCRAP-9, at your service. My circuits need a hand. Hold Interact beside me to repair them—no parts needed. Once fixed, I stay fixed for this character.”':'“SCRAP-9, at your service. Welcome to the storeroom!”'),el('p','“I buy your unwanted items for gold. Changed your mind? My Buy back shelf keeps sold items at the same price. Your chests keep gear safe between expeditions.”'));
-        const next=button((p.device==='keyboard'?'Enter':controllerButtonNames(liveControllerFamily(p))[0])+' · Got it','robotContinue',()=>game.inventoryAction(p,'robotContinue'));next.classList.add('selected');greeting.append(next);panel.append(greeting);
+        const cast=el('div','','robot-first-meeting-portrait');cast.append(portrait);
+        const heading=el('h2','SCRAP-9'),line=el('p',p.ui.robotIntroBroken?'"Bzzzt. SCRAP-9, at your service. My circuits need a hand. Hold Interact beside me to repair them-no parts needed. Once fixed, I stay fixed for this character."':'"SCRAP-9, at your service. Welcome to the storeroom!"');
+        const body=el('div'),choices=el('nav');body.append(el('p','"I buy unwanted items for gold. My Buy back shelf keeps sold items at the same price. Your chests keep gear safe between expeditions."'));
+        const next=button('Got it','robotContinue',()=>game.inventoryAction(p,'robotContinue'));next.classList.add('selected');choices.append(next);
+        mountUniversalDialogue(panel,{portrait:cast,heading,line,body,choices,footer:dialogueFooter(this.controllerText(game,p)),close:panel.querySelector('[data-action="close"]')});
       } else if(p.ui?.shop==='merchant'){
         merchantPanel(panel,game,p,button,renderer?.animator||(this.roomAnimator||=new Animator()),this.controllerText(game,p));
       } else if (p.ui?.shop) {
@@ -568,7 +588,7 @@ export class HeroUI {
     }
     for (const [id, panel] of this.panels)
       if (!wanted.has(id)) {
-        panel.remove();
+        panel.portableReader?.destroy();panel.remove();
         this.panels.delete(id);
       }
     // Content caching must not freeze a neighbour's position when a panel opens,
@@ -578,7 +598,7 @@ export class HeroUI {
     const docked = split ? open.filter(p => !split.has(p.id)) : open;
     const layout = planPlayerPanels(game.players, docked, bounds.width, bounds.height);
     const touch = !window.desktop && document.body.classList.contains('touch-input-enabled');
-    const layoutKey = [bounds.width, bounds.height, touch, multiplayerViewMode(), ...docked.map(p => p.id), ...game.players.map(p => p.id + ':' + p.room)].join('|');
+    const layoutKey = [bounds.width, bounds.height, touch, multiplayerViewMode(), ...docked.map(p => p.id+':'+(p.ui?.shop==='library-read'?p.ui.libraryMode||'book':'')), ...game.players.map(p => p.id + ':' + p.room)].join('|');
     layoutChanged ||= layoutKey !== this.layoutKey;
     if (layoutChanged) {
       for (const p of docked) this.place(this.panels.get(p.id), p, game, bounds, layout, touch);
@@ -586,6 +606,8 @@ export class HeroUI {
     }
     if(renderer) {
       const playLayout=new Map(layout);
+      // Reading is an object layered over play, not a side inventory rail: don't shove the world camera aside.
+      for(const p of docked)if(p.ui?.shop==='library-read')playLayout.delete(p.id);
       // Fit the remaining world view around the actual enlarged room, not the
       // generic (often oversized) side-rail placeholder.
       if(game.players.length===2)for(const p of docked)if(!p.ui&&privateStorageRoom(game,p)&&game.players.some(q=>q.room!==p.room)){
@@ -1212,7 +1234,7 @@ export class HeroUI {
       panel.classList.toggle('twilight-reality-panel',inTwilightReality(game,p));
       const hemming=p.ui?.shop==='outfit'||p.ui?.shop==='outfit-intro';
       const compact=p.ui?.shop==='outfit-intro'||(hemming&&!p.outfits?.[p.ui.outfitIndex]?.unlocked);
-      const editorWidth=compact?(p.ui?.shop==='outfit-intro'?430:470):Math.min(640,bounds.width*.52);
+      const editorWidth=compact?(p.ui?.shop==='outfit-intro'?330:470):Math.min(640,bounds.width*.52);
       const split=game.phase==='play'&&renderer?.canvas?.parentElement===this.root.parentElement&&renderer?.splitViews?.length;
       const onlyShop=game.players.every(q=>q===p||!q.ui&&!q.room);
       const besideHemming=hemming&&onlyShop&&!split&&(compact||bounds.width>=720)&&bounds.width-editorWidth>=320;
@@ -1249,7 +1271,7 @@ export class HeroUI {
         const width = view.w * sx, height = view.h * sy;
         const polygon = view.poly.map(p => ({x: (p.x - view.x) * sx, y: (p.y - view.y) * sy}));
         const points = polygon.map(p => `${p.x.toFixed(2)}px ${p.y.toFixed(2)}px`).join(', ');
-        const key = [...[x, y, width, height, bounds.width, bounds.height].map(n => n.toFixed(2)), points, ...owners.map(p => p.id)].join('|');
+        const key = [...[x, y, width, height, bounds.width, bounds.height].map(n => n.toFixed(2)), points, ...owners.map(p=>p.id+':'+(p.ui?.shop==='library-read'?p.ui.libraryMode||'book':''))].join('|');
         if (!contentChanged && key === pane.layoutKey) continue;
         pane.layoutKey = key;
         Object.assign(pane.style, {left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px`, clipPath: `polygon(${points})`});
@@ -1270,6 +1292,18 @@ export class HeroUI {
         const menuWidth = box.width / columns, menuHeight = box.height / rows;
         menus.forEach(({p, panel, box: native}, i) => {
           const gap = Math.min(8, menuWidth / 4, menuHeight / 4);
+          if(p.ui?.shop==='library-read'){
+            const width=Math.max(1,menuWidth-2*gap),height=Math.max(1,menuHeight-2*gap),x=box.x+i%columns*menuWidth+gap,y=box.y+Math.floor(i/columns)*menuHeight+gap;
+            this.applyPanelBox(panel,p,game,{...native,width,height,x,y,side:'center'},true,false);panel.splitLayoutChanged=true;return;
+          }
+          if(universalDialoguePanel(panel)){
+            const width=Math.max(1,menuWidth-2*gap),height=Math.max(1,menuHeight-2*gap),portrait=width<500&&height>width;
+            const size=dialogueDimensions(panel,{width,height,portrait,touch:p.device==='keyboard'&&document.body.classList.contains('touch-input-enabled')});
+            const x=box.x+i%columns*menuWidth+(menuWidth-size.width)/2;
+            const y=box.y+Math.floor(i/columns)*menuHeight+menuHeight-size.height-gap;
+            this.applyPanelBox(panel,p,game,{...native,...size,x,y,side:'bottom'},true,false);
+            panel.splitLayoutChanged=true;return;
+          }
           const scale = Math.min(1, (menuWidth - 2 * gap) / native.width, (menuHeight - 2 * gap) / native.height);
           const x = box.x + i % columns * menuWidth + (menuWidth - native.width * scale) / 2;
           const spareHeight = menuHeight - native.height * scale;
@@ -1298,6 +1332,15 @@ export class HeroUI {
   }
   panelBox(panel, p, game, bounds, layout) {
     let box = layout.get(p.id);
+    if(p.ui?.shop==='library-read'){
+      const physical=p.ui.libraryMode!=='ereader',solo=game.players.length===1,maxW=physical?Infinity:975,maxH=physical?Infinity:735,margin=physical?0:28;
+      const width=Math.max(1,Math.min(maxW,solo?bounds.width-margin:box.width)),height=Math.max(1,Math.min(maxH,solo?bounds.height-margin:box.height));
+      return {...box,width,height,x:solo?(bounds.width-width)/2:box.x+(box.width-width)/2,y:solo?(bounds.height-height)/2:box.y+(box.height-height)/2,side:'center'};
+    }
+    if(universalDialoguePanel(panel)){
+      const touch=p.device==='keyboard'&&document.body.classList.contains('touch-input-enabled');
+      return dialoguePanelBox(panel,bounds,box,{solo:layout.size===1,touch,dock:p.ui?.shop==='outfit-intro'?'right':'bottom'});
+    }
     // Storage is a focused task, not a side rail. Give chest transfers and the
     // private storeroom map a stable centered dialog footprint, even in lobby.
     if(panel.classList.contains('outfit-keeper')){
@@ -1375,7 +1418,7 @@ export class HeroUI {
     if(touchPanel){
       const landscape=bounds.width>bounds.height;
       const wide=landscape&&panel.matches('.inventory-workbench,.chest-redesign,.storage-shop');
-      if(!panel.classList.contains('npc-dialogue-session')&&!panel.classList.contains('outfit-keeper')){
+      if(!universalDialoguePanel(panel)&&!panel.classList.contains('npc-dialogue-session')&&!panel.classList.contains('outfit-keeper')&&!panel.classList.contains('portable-library-session')){
         const maxWidth=wide?(panel.classList.contains('inventory-workbench')?800:700):box.width;
         box={...centeredPopupBox(bounds.width,bounds.height,maxWidth,box.height+16,8),side:'center'};
       }

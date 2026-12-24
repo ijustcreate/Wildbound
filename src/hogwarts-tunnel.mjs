@@ -1,4 +1,5 @@
 import { drawHogwartsTunnelArtwork, drawTunnelSubjects } from './hogwarts-tunnel-art.mjs';
+import {TUNNEL_LIBRARY_HEARTH} from './tunnel-library-hearth.mjs';
 
 const LEFT = 144;
 const RIGHT = 2160;
@@ -17,6 +18,7 @@ const entrance = (x, y, sx, sy) => Object.freeze({...toWorld(x, y), spawn: toWor
 export const HOGWARTS_TUNNEL = Object.freeze({
   width: (RIGHT - LEFT) * SCALE,
   height: BOTTOM * SCALE,
+  hearths: Object.freeze([TUNNEL_LIBRARY_HEARTH]),
   entrances: Object.freeze({
     shack: entrance(279, 232, 301, 272),
     castle: entrance(2076, 309, 2038, 370),

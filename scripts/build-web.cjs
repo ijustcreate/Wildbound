@@ -43,7 +43,8 @@ fs.writeFileSync(path.join(output, 'wildbound.webmanifest'), JSON.stringify({
   background_color: '#142820',
   icons: [homeIcon],
 }, null, 2) + '\n');
-for (const folder of ['src', 'assets', 'worlds', 'vendor/claude-pxl']) fs.cpSync(path.join(root, folder), path.join(output, folder), {recursive: true});
+const excludedReferenceSoundFolder=path.join(root,'assets','sfx','dragon2');
+for (const folder of ['src', 'assets', 'worlds', 'vendor/claude-pxl']) fs.cpSync(path.join(root, folder), path.join(output, folder), {recursive: true,filter:source=>source!==excludedReferenceSoundFolder&&!source.startsWith(excludedReferenceSoundFolder+path.sep)});
 fs.mkdirSync(path.join(output, 'authored'));
 if (fs.existsSync(path.join(root, 'authored', 'rigs.json'))) fs.copyFileSync(path.join(root, 'authored', 'rigs.json'), path.join(output, 'authored', 'rigs.json'));
 fs.writeFileSync(path.join(output, '.nojekyll'), '');

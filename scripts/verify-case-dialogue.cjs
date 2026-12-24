@@ -35,12 +35,13 @@ app.whenReady().then(async () => {
       const {SCOOBY_CASES}=await import('./src/scooby-case-layout.mjs');
       const {witnesses}=await import('./src/case-discoveries.mjs');
       const {npcDialoguePanel}=await import('./src/npc-dialogue-ui.mjs');
+      const {dialogueDimensions}=await import('./src/universal-dialogue.mjs');
       const {controllerButtonNames}=await import('./src/controls.mjs');
       const {interactScoobyTunnel,scoobyMysteryAction}=await import('./src/scooby-tunnel-cases.mjs');
       const g=new Game(()=>.42,{deferWorld:true}),p=g.addPlayer('keyboard','Tester');
       g.persist=()=>{};
       const host=document.createElement('div');host.id='hero-overlays';
-      document.body.replaceChildren(host);
+      document.getElementById('hero-overlays')?.removeAttribute('id');host.style.cssText='position:fixed;inset:0;z-index:99999;background:#203629';document.body.append(host);
       const button=(_,id,fn)=>{const b=document.createElement('button');b.onclick=fn;b.dataset.action=id;return b;};
       let checks=0;
       for(const room of Object.values(SCOOBY_CASES)){
@@ -58,6 +59,7 @@ app.whenReady().then(async () => {
           const render=()=>{
             panel.replaceChildren();
             npcDialoguePanel(panel,g,p,button);
+            const box=dialogueDimensions(panel,{width,height:200});panel.style.width=box.width+'px';panel.style.height=box.height+'px';panel.style.maxHeight=box.height+'px';
             const body=panel.querySelector('.npc-dialogue-body');
             if(!body.clientHeight||body.scrollWidth>body.clientWidth+2)throw Error('Overflow '+family+' '+body.scrollWidth+'/'+body.clientWidth);
             if(family!=='keyboard'&&!panel.querySelector('.npc-dialogue-help').textContent.includes(controllerButtonNames(family)[0]))throw Error('Controls '+family);

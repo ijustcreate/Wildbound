@@ -1,14 +1,16 @@
+import {mountUniversalDialogue} from './universal-dialogue.mjs';
 import {npcDialogueView, npcDialogueAction} from './npc-quests.mjs';
 import {dialogueTurn} from './dialogue-mouth.mjs';
 import {drawReedwatchActor} from './reedwatch-art.mjs';
 import {drawMysteryDog} from './mystery-inc-art.mjs';
 import {drawFlooHearth} from './floo-art.mjs';
-import {drawLagoonMermaid} from './lagoon-mermaid-art.mjs';
+import {drawLagoonMermaidPortrait} from './lagoon-mermaid-art.mjs';
 import {DIAGON_VISITING_CREATURE_BOUNDS,drawDiagonVisitingCreature} from './diagon-visiting-creature-art.mjs';
 import {paintDiagonVisitorForm} from './diagon-visitor-render.mjs';
 import {drawHolidayCast} from './holiday-cast-art.mjs';
 import {controllerButtonNames} from './controls.mjs';
 import {ITEMS} from './items.mjs';
+import {drawItem} from './item-art.mjs';
 import {drawDivinationCrystalPortrait} from './hogwarts-divination-art.mjs';
 import {cameraSettings} from './multiplayer-camera.mjs';
 import {drawHoneyCat} from './honey-cat.mjs';
@@ -53,7 +55,7 @@ export function npcDialoguePanel(panel, g, p, button) {
     close.textContent='×';
     close.onclick = () => { if (p.ui === u) npcDialogueAction(g, p, 'close'); };
   }
-  if(view?.forge){if(head)head.textContent=p.name+' · Mirror forge';saberForgePanel(panel,g,p,view,button);return;}
+  if(view?.forge){panel.classList.remove('universal-dialogue-panel','ud-rich','ud-travel','ud-twilight','ud-narrow','ud-touch');if(head)head.textContent=p.name+' · Mirror forge';saberForgePanel(panel,g,p,view,button);return;}
   const box = el('section', '', 'npc-dialogue');
   box.classList.toggle('floo-invite-dialogue',invite||party);
   box.classList.toggle('twilight-mumble-dialogue',!!view?.twilightMumble);
@@ -137,6 +139,7 @@ export function npcDialoguePanel(panel, g, p, button) {
     b.setAttribute('aria-current', String(selected));
     b.append(el('span', selected ? '›' : view?.roomDirectory ? '·' : `${index + 1}`, 'npc-dialogue-choice-key'),
       el('strong', choice.label));
+    if(choice.itemType){const icon=el('canvas','','library-choice-icon');icon.width=icon.height=32;drawItem(icon.getContext('2d'),choice.itemType,16,16,32);b.classList.add('library-book-choice');b.insertBefore(icon,b.querySelector('strong'));}
     if(choice.swatch){
       const chip=el('span','');
       chip.style.cssText='display:inline-block;width:3em;height:7px;border-radius:5px;background:'+choice.swatch+';box-shadow:0 0 0 2px '+(choice.swatch==='#090611'?'#bc88ff':'#eee');
@@ -152,8 +155,9 @@ export function npcDialoguePanel(panel, g, p, button) {
   body.append(notice);
   const help=(invite||party)?`${controls.select} to choose · ${controls.accept} to confirm · ${controls.close} to decline`:
     `${controls.select}: Choose · ${controls.accept}: ${u.flooHearth?'Travel':u.hogwartsCrystal?'Confirm':'Reply'} · ${controls.close}: Close`;
-  box.append(cast,body,el('small',help,'npc-dialogue-help'));
-  panel.append(box);
+  mountUniversalDialogue(panel,{box,portrait:party?null:cast,heading,line:description,body,choices,notice,footer:el('small',help,'npc-dialogue-help'),close,
+    theme:invite||party?'travel':view?.twilightMumble?'twilight':'',rich:!!(view?.quest||view?.essenceAdvice||view?.roomDirectory||view?.crystals||u.flooHearth||(view?.choices?.length||0)>5)});
+
 }
 
 import {drawWardrobeLucyPortrait} from './wardrobe-lucy.mjs';
@@ -206,7 +210,7 @@ export function drawNpcDialoguePortraits(panel, g, p, animator) {
       c.restore();continue;
     }
     if(!player&&p.ui.lagoonMermaid){
-      drawLagoonMermaid(c,{...source,x:canvas.width/2,y:canvas.height*.43,faceX:0,faceY:1,size:218},time,{portrait:true});
+      drawLagoonMermaidPortrait(c,source,cameraSettings().reducedMotion?0:time,canvas.width,canvas.height);
       continue;
     }
     if(!player&&p.ui.holidayNpc&&source.holidayCast){
@@ -242,6 +246,7 @@ export function drawNpcDialoguePortraits(panel, g, p, animator) {
       equipment: source.equipment || {},
       step: undefined, dx: 0, dy: 0, direction: undefined,
     };
+    if(p.ui.librarySite&&!player){portrait.y=canvas.height-13;c.translate(canvas.width/2,canvas.height/2);c.scale(1.32,1.32);c.translate(-canvas.width/2,-canvas.height/2);}
     const size=source.carolKind?146:tallHat?166:260;
     paintDiagonVisitorForm(c,portrait,time,size,(actor,scale)=>animator.draw(c,actor,time,scale),true,player?undefined:p.ui,g.time,animator);
     c.restore();

@@ -1,3 +1,4 @@
+import {railwayRaster,railwayRasterReady} from './railway-raster-health.mjs';
 import {paintCoachSides,paintTrainFrame,paintTrainDeckEdge,paintTrainEndFrames,paintTrainRoofEnd,trainEngineProfile} from './train-construction.mjs';
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 import {opaqueLine} from './rendering/railway/opaque-line.mjs';
@@ -267,7 +268,7 @@ export function drawTrainPart(ctx,d,car,part,{time=0,distance=0,speed=0,engine=f
 function paintCoalFallback(p,car,time,speed){for(const q of coalClusters(car)){const jitter=speed>0?Math.round(Math.sin(time*19+q.seed)*Math.min(1,speed/35)):0;p.box(q.x+jitter,q.y,q.z,q.r*2,q.r*1.5,4,'#3d484e',true);p.box(q.x+jitter-1,q.y-1,q.z+4,q.r,2,1,'#687078');}}
 export function drawTrainCoalFallback(ctx,car,time=0,speed=0,options={}){paintCoalFallback(painter(ctx,car,options),car,time,speed);}
 const spriteCanvases=new WeakMap();
-export function drawTrainPixelSprite(ctx,s,x,y){let canvas=spriteCanvases.get(s);if(!canvas){canvas=document.createElement('canvas');canvas.width=s.width;canvas.height=s.height;const c=canvas.getContext('2d'),image=c.createImageData(s.width,s.height);for(let i=0;i<s.pixels.length;i++){const hex=s.palette[s.pixels[i]];if(!hex||hex==='transparent')continue;image.data[i*4]=parseInt(hex.slice(1,3),16);image.data[i*4+1]=parseInt(hex.slice(3,5),16);image.data[i*4+2]=parseInt(hex.slice(5,7),16);image.data[i*4+3]=hex.length===9?parseInt(hex.slice(7,9),16):255;}c.putImageData(image,0,0);spriteCanvases.set(s,canvas);}ctx.drawImage(canvas,x,y);}
+export function drawTrainPixelSprite(ctx,s,x,y){let canvas=spriteCanvases.get(s);if(!railwayRasterReady(canvas)){const raster=railwayRaster(s.width,s.height,'custom-train-art');canvas=raster.canvas;const c=raster.context,image=c.createImageData(s.width,s.height);for(let i=0;i<s.pixels.length;i++){const hex=s.palette[s.pixels[i]];if(!hex||hex==='transparent')continue;image.data[i*4]=parseInt(hex.slice(1,3),16);image.data[i*4+1]=parseInt(hex.slice(3,5),16);image.data[i*4+2]=parseInt(hex.slice(5,7),16);image.data[i*4+3]=hex.length===9?parseInt(hex.slice(7,9),16):255;}c.putImageData(image,0,0);spriteCanvases.set(s,canvas);}ctx.drawImage(canvas,x,y);}
 export function trainPartSprite(d,car,part,view){const existing=d.art[car.kind+':'+part+':'+view];if(existing)return structuredClone(existing);const s=TRAIN_ART_SIZE,canvas=document.createElement('canvas');canvas.width=s.width;canvas.height=s.height;const c=canvas.getContext('2d');c.translate(s.x,s.y);drawTrainPart(c,d,{...car,a:trainViewAngle(view)},part,{painted:false,staticArt:true});const rgba=c.getImageData(0,0,s.width,s.height).data,palette=['transparent'],map=new Map(),pixels=[];for(let i=0;i<rgba.length;i+=4){if(rgba[i+3]<128){pixels.push(0);continue;}const hex='#'+[rgba[i],rgba[i+1],rgba[i+2]].map(v=>(Math.round(v/8)*8>255?255:Math.round(v/8)*8).toString(16).padStart(2,'0')).join('');if(!map.has(hex)){map.set(hex,palette.length);palette.push(hex);}pixels.push(map.get(hex));}return{width:s.width,height:s.height,palette,pixels};}
 const livePartCaches=new WeakMap();
 const signatureContext={save(){},restore(){},globalAlpha:1};
@@ -361,6 +362,7 @@ function livePart(ctx,d,car,part,options,lookup=false){
  const cups=furniture&&!options.occlusionOnly?[...(options.cocoaTaken||[])].filter(k=>k.startsWith(car.id+':')).join(','):'';
  const key=[d.trackRevision||0,car.id,part,angle,car.length,car.width,phase,furniture&&!options.occlusionOnly&&car.kind==='engine'&&options.engine?1:0,options.occlusionOnly?1:0,options.exteriorFront?1:0,walls,doors,cups,part==='wheels'?options.wheelPass:'',part==='body'&&!options.occlusionOnly&&car.kind==='tender'&&options.speed>0?1:0,livery].join('|');
  let cache=livePartCaches.get(d);if(!cache){cache={images:new Map(),pixels:0};livePartCaches.set(d,cache);}let image=cache.images.get(key);
+ if(image&&!railwayRasterReady(image.canvas)){cache.images.delete(key);cache.pixels-=image.pixels;image=null;}
  if(!image){
   const {half,top,width,height}=raster;
   // Evict before allocating. The rider mask can still reference a roof
@@ -369,14 +371,12 @@ function livePart(ctx,d,car,part,options,lookup=false){
   while(cache.pixels+width*height>12*1024*1024&&cache.images.size){
    const [first,old]=cache.images.entries().next().value;
    cache.pixels-=old.pixels;cache.images.delete(first);
-   if(!old.roof)canvas??=old.canvas;
+   if(!old.roof&&railwayRasterReady(old.canvas))canvas??=old.canvas;
   }
-  canvas??=document.createElement('canvas');
-  // Reset the transform, drawing state and transparent pixels even on a
-  // same-sized reuse. Resize only once when the other dimension matches.
-  canvas.width=width;
-  if(canvas.height!==height)canvas.height=height;
-  const ctx2d=canvas.getContext('2d');ctx2d.translate(half,top);
+  const rasterCanvas=railwayRaster(width,height,'train-part',canvas);
+  canvas=rasterCanvas.canvas;const ctx2d=rasterCanvas.context;
+  if(!railwayRasterReady(canvas)){if(!lookup)drawTrainPart(ctx,d,car,part,options);return;}
+  ctx2d.translate(half,top);
   // Furniture starts with opaque spans. solidPart hands off to the
   // original Canvas when the first translucent steam wisp is reached.
   const solid=part!=='body'&&!(part==='furniture'&&options.occlusionOnly)&&
@@ -385,6 +385,7 @@ function livePart(ctx,d,car,part,options,lookup=false){
   drawTrainPart(pen,d,posed,part,part==='wheels'?{...options,staticArt:true}:options);
   if(solid)solid.finish();
   image={canvas,half,top,pixels:width*height,roof:part==='roof'};
+  if(!railwayRasterReady(canvas)){if(!lookup)drawTrainPart(ctx,d,car,part,options);return;}
   cache.images.set(key,image);cache.pixels+=image.pixels;
  }
  else{cache.images.delete(key);cache.images.set(key,image);}if(lookup)return image;ctx.imageSmoothingEnabled=false;ctx.drawImage(image.canvas,-image.half,-image.top);

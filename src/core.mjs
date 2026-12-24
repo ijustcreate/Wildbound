@@ -139,7 +139,7 @@ import {houseKeepsWorld} from './house-victory.mjs';
 import {tickQuicksand,tickQuicksandLoot} from './quicksand.mjs';
 import {tickBoardSequence} from './board-sequence.mjs';
 import {skipFinishedBoardTurns} from './board-turns.mjs';
-import {canHitEventTestBoard,hitEventTestBoard} from './event-test-board.mjs';
+import {canHitEventTestBoard,hitEventTestBoard,tickEventTestBoardPresentation} from './event-test-board.mjs';
 import {tickWolf, wolfPack} from './wolf-pack.mjs';
 import {ensureTemple,tickGorilla,tickGhosts,summonGhost,summonNecromancerPet,summonNecromancerOnKill,syncCrownSkeletonDamage} from './temple.mjs';
 import { creatureCue } from './sound-bank.mjs';
@@ -2637,6 +2637,7 @@ export class Game {
     deliverStudentParcels(this);
     if(!this.trainTest&&!this.tvWorld&&!this.remoteAuthoritative)deliverTvRecovery(this);
     if(!this.trainTest&&['play','won'].includes(this.phase))tickChocolateFrogs(this,dt);
+    tickEventTestBoardPresentation(this,dt);
     if(tickTrainTest(this,dt,inputs)){tickPatronuses(this,Math.max(0,Math.min(dt,.05)));tickBroomTrails(this,dt);return;}
     if(['play','won'].includes(this.phase))tickStationOwls(this,dt);
     if(tickHouseWorldTravel(this,dt,inputs))return;

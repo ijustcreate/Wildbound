@@ -1,0 +1,40 @@
+const {app,BrowserWindow}=require('electron'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const root=path.resolve(__dirname,'..'),base=process.env.WILDBOUND_VERIFY_APP||root,out=path.join(root,'test-output','house-event-test-board-'+Date.now());
+fs.mkdirSync(out,{recursive:true});app.setPath('userData',fs.mkdtempSync(path.join(os.tmpdir(),'wildbound-house-event-')));app.disableHardwareAcceleration();
+app.whenReady().then(async()=>{
+ const w=new BrowserWindow({show:false,width:1280,height:850,useContentSize:true,webPreferences:{offscreen:true,backgroundThrottling:false}});w.webContents.setAudioMuted(true);const errors=[];w.webContents.on('console-message',e=>{if(e.level==='error')errors.push(e.message)});const timeout=setTimeout(()=>app.exit(2),160000);
+ const run=async s=>{const r=await w.webContents.executeJavaScript(`(async()=>{try{return await (${s});}catch(e){return {error:e.stack}}})()`);if(r?.error)throw Error(r.error);return r;};
+ const cap=async name=>{await new Promise(r=>setTimeout(r,240));fs.writeFileSync(path.join(out,name+'.png'),(await w.webContents.capturePage()).toPNG());};
+ try{
+ await w.loadFile(path.join(base,'index.html'),{query:{tools:'1'}});
+ await run('wildboundBoot.ready');
+ await run(`(async()=>{const raf=requestAnimationFrame.bind(window);window.requestAnimationFrame=()=>0;await new Promise(raf);window.Worker=undefined;
+ const api=wildboundPolishTest,{Game,EVENTS}=await import('./src/core.mjs'),{Renderer}=await import('./src/render.mjs'),{enterWildLands}=await import('./src/wild-lands.mjs'),{wildHomesteadBoardTable}=await import('./src/wild-homestead-layout.mjs'),{stopRailwayStream}=await import('./src/railway-stream.mjs'),{ITEMS}=await import('./src/items.mjs'),{createGameDebug}=await import('./src/game-debug.mjs'),{eventTestPopup}=await import('./src/event-test-board.mjs'),{eventTestBoardInScene}=await import('./src/event-test-scene.mjs');
+ const checks=[],check=(v,label)=>{if(!v)throw Error(label);checks.push(label)};
+ const g=new Game(()=>.45,{deferWorld:true}),p=g.addPlayer('keyboard','DEBUG EXPLORER'),canvas=document.getElementById('game-canvas'),r=new Renderer(canvas,api.assets);
+ g.persist=g.onSound=()=>{};g.spriteLibrary=api.assets.library;api.game=g;api.renderer=r;api.show('play');if(api.paused)api.resume();g.persist=()=>{};
+ check(enterWildLands(g,{persistent:true,homeStart:true,finalGame:true}).ok,'Actual Wildbound home start');
+ const t=g.trainTest;t.preparing=false;t.streamDisabled=true;stopRailwayStream(t);
+ const native=wildHomesteadBoardTable(t.design);Object.assign(p,{x:native.x+100,y:native.y+42,faceX:0,faceY:1,hp:100,invincible:true,room:null,groundHeight:0});
+ let rendered=0;const paint=r.eventTestBoard.bind(r);r.eventTestBoard=(c,g)=>{rendered++;return paint(c,g);};
+ const draw=()=>{r.cameraOverride={x:p.x,y:p.y,zoom:1.8};r.draw(g,.016);api.updateHud();};
+ const dialog=document.getElementById('pause-dialog'),menu=createGameDebug({getGame:()=>g,events:EVENTS,items:ITEMS});
+ menu.open(dialog,p);dialog.querySelector('[data-debug="test-board"]').click();dialog.close();
+ check(g.eventTestBoard&&g.eventTestBoard.nextEvent===0,'Spawn from actual Developer menu');
+ const board=g.eventTestBoard;check(board.x+board.w/2===p.x&&board.y+board.h/2===p.y,'Table centered at explorer');
+ draw();check(rendered>0,'Table drawn in actual starting house renderer');check(!g.roll,'Normal board not rolled');
+ window.eventQA={g,p,t,r,api,check,checks,draw,board,EVENTS,menu,dialog,eventTestPopup,eventTestBoardInScene,get rendered(){return rendered}};
+ return true;})()`);
+ await cap('01-debug-board-in-house');
+ await run(`(()=>{const {g,p,t,check,draw,EVENTS,board,eventTestPopup}=eventQA;g.eventDuration=3;const before=JSON.stringify([p.progress,p.boardProgress,p.rolls,t.homesteadBoard?.turn,t.homesteadBoard?.round]);check(g.attack(p)===true&&board.nextEvent===1,'First native attack fires one sequential event');check(g.enemies.length>0,'Event enemies spawned');check(eventTestPopup(g)?.event.name===EVENTS[0].name,'Correct first event snapshot');
+ draw();const card=document.getElementById('event-card');check(!card.classList.contains('hidden')&&document.getElementById('event-name').textContent===EVENTS[0].name,'Real HUD event card visible in house');check(document.getElementById('event-verse').textContent===(EVENTS[0].verse||''),'Event verse matches');check(document.getElementById('event-tip').textContent===(EVENTS[0].tip||''),'Event tip matches');check(!g.roll&&JSON.stringify([p.progress,p.boardProgress,p.rolls,t.homesteadBoard?.turn,t.homesteadBoard?.round])===before,'Normal pawn and turn unchanged');})()`);
+ await cap('02-house-first-event-popup');
+ await run(`(()=>{const {g,p,t,check,draw,EVENTS,board,eventTestPopup}=eventQA;const remaining=board.popup.remaining;for(let i=0;i<12;i++)g.update(.05,{});check(eventTestPopup(g).remaining<remaining&&eventTestPopup(g).remaining>0,'House update decreases popup timer');g.enemies=[];p.attack=0;Object.assign(p,{x:board.x+32,y:board.y+16,faceX:0,faceY:1,room:null});check(g.attack(p)===true&&board.nextEvent===2,'Second strike advances exactly one step');draw();check(!document.getElementById('event-card').classList.contains('hidden')&&document.getElementById('event-name').textContent===EVENTS[1].name,'Second hit replaces card with next event');check(board.popup.remaining===3,'New card resets full duration');})()`);
+ await cap('03-house-second-event-popup');
+ await run(`(()=>{const {g,p,check,draw,board,dialog,menu,eventTestBoardInScene,eventTestPopup}=eventQA;for(let i=0;i<65;i++)g.update(.05,{});draw();check(eventTestPopup(g)===null&&document.getElementById('event-card').classList.contains('hidden'),'Popup expires and hides naturally in house');
+ const old=p.wildLandsRoom;p.wildLandsRoom='shadow';if(g.trainTest.expeditionRoomActors)check(!eventTestBoardInScene(g,p),'Different expedition scene cannot strike the table');p.wildLandsRoom=old;
+ menu.open(dialog,p);dialog.querySelector('[data-debug="remove-test-board"]').click();dialog.close();const prev=eventQA.rendered;draw();check(g.eventTestBoard===null&&eventQA.rendered===prev,'Remove clears table and render');return true;})()`);
+ await cap('04-removed');
+ const checks=await run('eventQA.checks');fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({checks,errors,base},null,2));console.log(JSON.stringify({out,checks,errors}));clearTimeout(timeout);app.exit(errors.length?1:0);
+ }catch(e){console.error(e.stack,errors);fs.writeFileSync(path.join(out,'error.txt'),String(e.stack));clearTimeout(timeout);app.exit(1);}
+});

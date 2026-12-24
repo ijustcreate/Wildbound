@@ -1,4 +1,5 @@
 import {ensureOutfits} from './outfit-keeper.mjs';
+import {mergeStableAccess} from './greyhaven-stable-access.mjs';
 import {captureClassicVictory} from './classic-victory-lobby.mjs';
 import {broomProfileInventory} from './broom-mount.mjs';
 import {migrateEmporiumOwl,petRecord,restoreHunterPet} from './hunter-pets.mjs';
@@ -152,6 +153,7 @@ export class Profiles {
     p.radarMinimapEnabled=h.radarMinimapEnabled!==false;
     p.name = h.name;
     p.npcQuests = structuredClone(h.npcQuests || {});
+    mergeStableAccess(p,h);
     p.hunterPet=restoreHunterPet(h.hunterPet);
     p.appearance = structuredClone(h.appearance || null);
     p.inventory = structuredClone(h.inventory);
@@ -210,6 +212,8 @@ export class Profiles {
       if(areas.length>knownClassicAreas(player).length||ported&&!player.field?.wildboundPorted){
         (player.field??={}).classicAreas=areas;if(ported)player.field.wildboundPorted=true;changed=true;
       }
+      if(mergeStableAccess(player,hero))changed=true;
+      const checkpointStable={npcQuests:{greyhavenStables:player.npcQuests?.greyhavenStables}};
       const checkpointDiscoveries = knownWeaponCombos(player);
       const discoveries = knownWeaponCombos(player, hero);
       if ((hero.revision || 0) <= (saved.heroes?.[hero.id] ?? -1)) {
@@ -222,6 +226,7 @@ export class Profiles {
       }
       const { ready, hp, hunterPet, starterChest, inventory, equipment, equipmentSockets, equipmentRolls } = player;
       this.assign(player, structuredClone(hero), { preserveStarterChest: true });
+      mergeStableAccess(player,checkpointStable);
       player.field.classicAreas=areas;if(ported)player.field.wildboundPorted=true;
       if (discoveries.length) player.field.weaponCombos = discoveries;
       player.ready = ready;
@@ -290,6 +295,7 @@ export class Profiles {
       let h = this.data.heroes.find((h) => h.id === p.profileId);
       if (!h) continue; // New local heroes must pass the name dialog first.
       // Older expedition checkpoints can predate discoveries in the profile.
+      mergeStableAccess(p,h);
       if(h.field?.flooGift)(p.field??={}).flooGift=true;
       (p.field??={}).floo=[...new Set([...(h.field?.floo||[]),...(p.field.floo||[])])];
       p.field.classicAreas=knownClassicAreas(p,h);

@@ -261,7 +261,7 @@ export function tickHogwartsCast(g,dt) {
       if(point)Object.assign(actor,point,{shift,moving:false,walking:false});
       actor.campMorning=g.sky.campMorning;
     }
-    const talker = g.players.find(p => p.ui?.hogwartsResident===actor.residentId && inReach(g,p,actor,100));
+    const talker = g.players.find(p => (p.ui?.hogwartsResident===actor.residentId||p.ui?.librarySite==='castle'&&p.ui?.npcId===actor.id&&!p.ui?.libraryShelf) && inReach(g,p,actor,100));
     if (actor.residentId===TRELAWNEY_ID) {
       teachDivination(g,group,actor,dt,time,talker);
       animate(actor,time,Boolean(talker||group.divination.reading));

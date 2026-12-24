@@ -1,3 +1,4 @@
+import {mountUniversalDialogue,dialogueFooter} from './universal-dialogue.mjs';
 import {ITEMS,SLOTS,BACKPACK_SLOTS,count} from './items.mjs';
 import {drawItem} from './item-art.mjs';
 import {drawHemmingPortrait} from './outfit-keeper-art.mjs';
@@ -55,12 +56,15 @@ function editorSlot(game,p,button,tooltip,mode,index,item,slot){
   return b;
 }
 export function drawOutfitDialogue(panel,game,p,button,controls){
-  const body=el('section','','outfit-dialogue');const portrait=el('canvas','','outfit-dialogue-portrait');
+  const portrait=el('canvas','','outfit-dialogue-portrait');
   portrait.width=96;portrait.height=96;portrait.setAttribute('aria-label','Hemming, the goblin fairy tailor');drawHemmingPortrait(portrait,game.time);
-  const speech=el('div','','outfit-dialogue-speech');
-  speech.append(el('h2','Hemming'),el('p','“Oh, darling. One outfit for every adventure! Let me keep your equipment pressed, polished, and ready.”'),el('p','Your first set is free. Unlock two more for one Legendary Essence each.'));
-  const next=actionButton(button,'outfitContinue',controls.accept+' · Manage outfits',game,p,true);
-  const actions=el('div','','outfit-dialogue-actions');actions.append(next,actionButton(button,'outfitBack',controls.close+' · Not now',game,p));body.append(portrait,speech,actions);panel.append(body);
+  const cast=el('div');cast.append(portrait);
+  const heading=el('h2','Hemming'),line=el('p','"Oh, darling. One outfit for every adventure! Let me keep your equipment pressed, polished, and ready."');
+  const body=el('div');body.append(el('p','Your first set is free. Unlock two more for one Legendary Essence each.'));
+  const next=actionButton(button,'outfitContinue','Manage outfits',game,p,true);
+  const choices=el('nav','','outfit-dialogue-actions');choices.append(next,actionButton(button,'outfitBack','Not now',game,p));
+  const box=el('section','','outfit-dialogue');
+  mountUniversalDialogue(panel,{box,portrait:cast,heading,line,body,choices,footer:dialogueFooter(controls),close:panel.querySelector('[data-action="close"]')});
 }
 export function drawOutfitEditor(panel,game,p,button,controls,tooltip){
   const u=p.ui,index=outfitSelection(p),set=outfitRecord(p,index),preview=outfitPreview(p,index),locked=!set.unlocked;

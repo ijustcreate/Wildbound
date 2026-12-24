@@ -148,7 +148,9 @@ import {alienCaveDialogueView,alienCaveDialogueAction} from './frozen-alien-cave
 import {wardrobeLucyDialogueView,wardrobeLucyDialogueAction} from './wardrobe-lucy.mjs';
 import {wardrobeTumnusDialogueView,wardrobeTumnusDialogueAction} from './wardrobe-wilds-site.mjs';
 import {partyTravelView,partyTravelAction} from "./party-travel.mjs";
+import {libraryDialogueView,libraryDialogueAction} from './library-dialogue.mjs';
 export function npcDialogueView(g,p){
+  if(p.ui?.librarySite)return libraryDialogueView(g,p);
   if(p.ui?.partyTravel)return partyTravelView(g,p);
   if(p.ui?.whale)return whaleDialogueView(g,p);
   if(p.ui?.voidMoonveil)return voidMoonveilDialogueView(g,p);
@@ -244,6 +246,7 @@ function ordinaryDialogueView(g,p){
 function validTalk(g,p){const u=p.ui,npc=u?.npcId==='alan'?alanActor(g):(g.questNpcs||[]).find(n=>n.npcId===u?.npcId);return u?.shop==='npc-dialogue'&&u.ownerDevice===p.device&&g.players.filter(q=>q.device===p.device).length===1&&npc&&!npc.imperio&&!(npc.kind==='alan'&&npc.dialogueResolved)&&!npc.fled&&!p.room&&p.hp>0&&distance(npc,p)<=110;}
 import {dialogueChoice} from './dialogue-mouth.mjs';
 export function npcDialogueAction(g,p,action){
+  if(p.ui?.librarySite)return libraryDialogueAction(g,p,action);
   if(p.ui?.partyTravel)return partyTravelAction(g,p,action);
   if(p.ui?.whale)return whaleDialogueAction(g,p,action);
   dialogueChoice(p,action);

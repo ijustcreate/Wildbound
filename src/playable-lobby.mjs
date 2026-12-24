@@ -1,5 +1,8 @@
+import {mountUniversalDialogue,dialogueFooter,dialogueDimensions,universalDialoguePanel} from './universal-dialogue.mjs';
+import {drawFlooHearth} from './floo-art.mjs';
 import {LOBBY_VICTORY_CHEST,LOBBY_VICTORY_FOOTPRINT} from './classic-victory-lobby.mjs';
 import {paintVictoryChest} from './victory-chest-art.mjs';
+import {drawWizardMouse} from './wizard-mouse-motion.mjs';
 import {FLOO_WITCH,witchView,witchAction} from './lobby-floo-witch.mjs';
 import {newFlooMouse,tickFlooMouse,flooMouseVisible,flooMouseInteraction,drawFlooMouse,drawFlooMouseHole,setMouseEmote} from './lobby-floo-mouse.mjs';
 import {discoverFloo,knowsFloo,drawFlooRune} from './floo-knowledge.mjs';
@@ -374,8 +377,8 @@ export class PlayableLobby {
     const chooserSize=p=>this.nodes.get(p.id).classList.contains('empty-chooser')?emptyChooserSize:savedChooserSize;
     this.panels.classList.toggle('expedition-grid',expeditionGrid);
     const layout=planPlayerPanels(players,open,bounds.width,bounds.height,{
-      width:p=>this.state.members.get(p.id)?.panel==='environment'?440:this.state.members.get(p.id)?.panel==='board'?300:['choose','confirm-delete'].includes(this.state.members.get(p.id)?.panel)?chooserSize(p).width:this.state.members.get(p.id)?.panel==='create'?540:280,
-      height:p=>this.state.members.get(p.id)?.panel==='dice-count'?280:this.state.members.get(p.id)?.panel==='difficulty'?430:this.state.members.get(p.id)?.panel==='environment'?780:this.state.members.get(p.id)?.panel==='board'?310:this.state.members.get(p.id)?.panel==='create'?560:['choose','confirm-delete'].includes(this.state.members.get(p.id)?.panel)?chooserSize(p).height:390,
+      width:p=>universalDialoguePanel(this.nodes.get(p.id))?(this.nodes.get(p.id).classList.contains('ud-rich')?400:330):this.state.members.get(p.id)?.panel==='environment'?440:this.state.members.get(p.id)?.panel==='board'?300:['choose','confirm-delete'].includes(this.state.members.get(p.id)?.panel)?chooserSize(p).width:this.state.members.get(p.id)?.panel==='create'?540:280,
+      height:p=>universalDialoguePanel(this.nodes.get(p.id))?440:this.state.members.get(p.id)?.panel==='dice-count'?280:this.state.members.get(p.id)?.panel==='difficulty'?430:this.state.members.get(p.id)?.panel==='environment'?780:this.state.members.get(p.id)?.panel==='board'?310:this.state.members.get(p.id)?.panel==='create'?560:['choose','confirm-delete'].includes(this.state.members.get(p.id)?.panel)?chooserSize(p).height:390,
     });
     if(expeditionGrid){
       const columns=bounds.width>=720?2:1,rows=Math.ceil(open.length/columns),gap=10,rosterHeight=78;
@@ -405,14 +408,29 @@ export class PlayableLobby {
         box.x=(bounds.width-box.width)/2;box.y=(bounds.height-box.height)/2;
       }
       if(this.state.members.get(p.id)?.panel==='environment'&&players.length===1){box.x=(bounds.width-box.width)/2;box.y=(bounds.height-box.height)/2;}
-      const mouseDialogue=this.state.members.get(p.id)?.panel==='floo-witch'&&mouse;
-      if(mouseDialogue&&open.length===1){
+      const isDialogue=universalDialoguePanel(panel),mouseDialogue=this.state.members.get(p.id)?.panel==='floo-witch'&&mouse;
+      const phoneDialogue=isDialogue&&open.length===1&&bounds.width<500&&bounds.height>bounds.width;
+      if(isDialogue){
+        const maxWidth=open.length===1?bounds.width-16:box.width;
+        const maxHeight=open.length===1?bounds.height-32:box.height;
+        const size=dialogueDimensions(panel,{width:maxWidth,height:maxHeight,portrait:phoneDialogue,touch:p.device==='keyboard'&&document.body.classList.contains('touch-input-enabled')||phoneDialogue});
+        if(box.side==='right')box.x+=box.width-size.width;
+        box.width=size.width;box.height=size.height;
+        if(phoneDialogue){box.x=(bounds.width-box.width)/2;box.y=Math.max(8,bounds.height-box.height-18);}
+      }
+      if(mouseDialogue&&open.length===1&&!phoneDialogue){
         // Project the live tutor's position (not its original fireplace spawn) through the lobby camera.
         const x=canvasBounds.left-bounds.left+canvasBounds.width/2+(mouse.x-view.x)*view.zoom;
         const y=canvasBounds.top-bounds.top+canvasBounds.height/2+(mouse.y-16-view.y)*view.zoom;
         Object.assign(box,anchoredPopupBox(bounds.width,bounds.height,box.width,box.height,x,y));
         // Prefer an unobstructed side of the tiny NPC rather than covering it at the left edge.
-        if(x-box.width-12<8&&x+12+box.width<=bounds.width-8)box.x=x+12;
+        if(x+12+box.width<=bounds.width-8)box.x=x+12;
+      }
+      if(isDialogue&&!mouseDialogue&&open.length===1&&!phoneDialogue){
+        const x=canvasBounds.left-bounds.left+canvasBounds.width/2+(LOBBY_FIREPLACE_GOAL.x-view.x)*view.zoom;
+        const y=canvasBounds.top-bounds.top+canvasBounds.height/2+(LOBBY_FIREPLACE_GOAL.y-28-view.y)*view.zoom;
+        Object.assign(box,anchoredPopupBox(bounds.width,bounds.height,box.width,box.height,x,y));
+        if(x+12+box.width<=bounds.width-8)box.x=x+12;
       }
       if(['difficulty','dice-count'].includes(this.state.members.get(p.id)?.panel)){
         panel.style.transition='none';
@@ -428,7 +446,7 @@ export class PlayableLobby {
       }
       panel.style.position='absolute';panel.style.boxSizing='border-box';
       // A viewport resize must be immediate; party joins may still animate docks.
-      if(resized||expeditionGrid||pairedCreators||mouseDialogue)panel.style.transition='none';else panel.style.removeProperty('transition');
+      if(resized||expeditionGrid||pairedCreators||isDialogue)panel.style.transition='none';else panel.style.removeProperty('transition');
       panel.style.zoom=String(scale);
       panel.style.left=box.x/scale+'px';panel.style.top=box.y/scale+'px';
       panel.style.width=box.width/scale+'px';panel.style.height=box.height/scale+'px';panel.style.maxHeight=box.height/scale+'px';
@@ -718,10 +736,22 @@ export class PlayableLobby {
       button(p.ready?'Cancel readiness':'Ready',()=>{p.ready=!p.ready;this.close(p);});
       button('Not yet',()=>this.close(p));
     }else if(s.panel==='floo-witch'){
-      heading.textContent='Professor Ashwick • Hearth Mouse';
-      const view=witchView(p,!!s.mouseTradeMenu),text=document.createElement('p');text.textContent=s.witchNotice||view.text;panel.append(text);
-      for(const choice of view.choices)button(choice.label,()=>{if(choice.action==='trade-menu'||choice.action==='trade-back'){s.mouseTradeMenu=choice.action==='trade-menu';delete s.witchNotice;}else{s.witchNotice=witchAction(this.getGame(),p,choice.action);setMouseEmote(this.state.flooMouse,choice.action==='teach'?'✦':'♪');}this.renderPanel(p);});
-      button('Goodbye',()=>{delete s.witchNotice;delete s.mouseTradeMenu;this.close(p);});
+      panel.classList.add('hearth-mouse-dialogue');
+      tag.remove();heading.remove();
+      const portrait=document.createElement('div');portrait.className='hearth-mouse-portrait';
+      const art=document.createElement('canvas');art.width=40;art.height=40;art.setAttribute('aria-label','Professor Ashwick in his pointed wizard hat');
+      const c=art.getContext('2d');c.imageSmoothingEnabled=false;c.translate(22,33);
+      c.fillStyle='#1c191690';c.fillRect(-12,1,24,3);
+      drawWizardMouse(c,{faceX:1,faceY:1,animationAction:'talk',playerFrame:5,hp:1,equipment:{head:'witch_hat_slate'}},0);
+      portrait.append(art);
+      const title=document.createElement('small');title.textContent='HEARTH MOUSE';portrait.append(title);
+      const content=document.createElement('div');content.className='hearth-mouse-content';
+      heading.textContent='Professor Ashwick';content.append(heading);
+      const view=witchView(p,!!s.mouseTradeMenu),text=document.createElement('p');text.className='hearth-mouse-line';text.textContent=s.witchNotice||view.text;content.append(text);
+      const choices=document.createElement('div');choices.className='hearth-mouse-choices'+(s.mouseTradeMenu?' is-trade':' is-chat');content.append(choices);
+      for(const choice of view.choices){const b=button(choice.label,()=>{if(choice.action==='trade-menu'||choice.action==='trade-back'){s.mouseTradeMenu=choice.action==='trade-menu';delete s.witchNotice;s.focus=0;}else{s.witchNotice=witchAction(this.getGame(),p,choice.action);setMouseEmote(this.state.flooMouse,choice.action==='teach'?'?':'♥');}this.renderPanel(p);},choices);b.dataset.mouseChoice=choice.action;}
+      button('Goodbye',()=>{delete s.witchNotice;delete s.mouseTradeMenu;this.close(p);},choices).dataset.mouseChoice='goodbye';
+      panel.append(portrait,content);
     }else if(s.panel==='tend-lobby-fire'){
       heading.textContent='Lobby fireplace';
       const text=document.createElement('p');text.textContent=s.fireNotice||'Warm your hands, or light the hearth with a stick and a torch.';panel.append(text);
@@ -870,7 +900,29 @@ export class PlayableLobby {
       }else b.textContent=(select.value===option.value?'✓ ':'')+option.text;}
       button('Close',()=>this.close(p)).classList.toggle('map-menu-close',s.panel==='environment');
     }
-    panel.append(error);
+    const isDialogue=['floo-witch','tend-lobby-fire','floo-destinations','floo-vote','floo-wait'].includes(s.panel);
+    if(isDialogue){
+      const mouse=s.panel==='floo-witch';
+      const cast=mouse?panel.querySelector('.hearth-mouse-portrait'):document.createElement('div');
+      if(!mouse){
+        const canvas=document.createElement('canvas');canvas.width=60;canvas.height=60;canvas.setAttribute('aria-label','Fireplace');
+        const c=canvas.getContext('2d');c.imageSmoothingEnabled=false;c.translate(30,52);drawFlooHearth(c,0,s.panel!=='tend-lobby-fire',false,this.state.fireplaceBall.lit);cast.append(canvas);
+      }
+      const line=mouse?panel.querySelector('.hearth-mouse-line'):panel.querySelector(':scope>p');
+      const choices=mouse?panel.querySelector('.hearth-mouse-choices'):document.createElement('nav');
+      if(!mouse)for(const b of [...panel.querySelectorAll(':scope>button')]){
+        if(b.title){const detail=document.createElement('small');detail.textContent=b.title;b.append(detail);}
+        choices.append(b);
+      }
+      const body=document.createElement('div');
+      // Existing buttons and their handlers are preserved exactly.
+      const close=document.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label','End conversation');
+      close.onclick=()=>{if(s.panel==='floo-vote'||s.panel==='floo-wait')this.voteFlooTrip(p,false);else this.close(p);};
+      const names=controllerButtonNames(p.controllerFamily||'generic'),controls=p.device==='keyboard'?{accept:'Enter',close:'Esc',select:'Arrows'}:{accept:names[0],close:names[1],select:'D-pad'};
+      tag.remove();heading.remove();for(const child of [...panel.children])child.remove();
+      panel.append(close);
+      mountUniversalDialogue(panel,{portrait:cast,heading,line,body,choices,notice:error.textContent?error:null,close,footer:dialogueFooter(controls,s.panel==='floo-vote'?'Confirm':'Reply',s.panel==='floo-vote'?'Decline':'Close'),theme:mouse?'':'travel',rich:s.panel==='floo-destinations'||(mouse&&s.mouseTradeMenu&&choices.children.length>5)});
+    }else panel.append(error);
     if(previousPanel?.isConnected)previousPanel.replaceWith(panel);
     else this.panels.append(panel);
     this.nodes.set(p.id,panel);this.panelLayoutKey=null;this.positionPanels();this.highlight(p);
@@ -889,13 +941,14 @@ export class PlayableLobby {
   highlight(p){
     const s=this.state.members.get(p.id),panel=this.nodes.get(p.id);
     if(panel?.highlightCreation){panel.highlightCreation();return;}
-    const buttons=[...panel?.querySelectorAll('button')||[]];
-    s.focus=Math.max(0,Math.min(s.focus,buttons.length-1));buttons.forEach((b,i)=>b.classList.toggle('lobby-focus',i===s.focus));
+    const buttons=[...panel?.querySelectorAll('button:not(.ud-close)')||[]];
+    s.focus=Math.max(0,Math.min(s.focus,buttons.length-1));
+    if(universalDialoguePanel(panel)&&buttons[s.focus]?.disabled){const i=buttons.findIndex(b=>!b.disabled);if(i>=0)s.focus=i;}buttons.forEach((b,i)=>b.classList.toggle('lobby-focus',i===s.focus));
     // Reveal the owner's current choice without scrolling or moving another
     // player's panel. Native scrollbar chrome is hidden throughout the UI.
     const selected=buttons[s.focus];
     if(s.panel==='environment'&&!panel?.classList.contains('expedition-menu'))this.mapTooltip(panel,selected);
-    const scroller=selected?.closest('.map-choices')||panel;
+    const scroller=selected?.closest('.ud-content,.map-choices,.hearth-mouse-choices')||panel;
     if(selected&&scroller.scrollHeight>scroller.clientHeight){
       const box=scroller.getBoundingClientRect(),choice=selected.getBoundingClientRect();
       const scale=scroller.offsetHeight?box.height/scroller.offsetHeight:1;
@@ -922,13 +975,13 @@ export class PlayableLobby {
       else this.close(p);
       return;
     }
-    const buttons=[...panel.querySelectorAll('button')];
+    const buttons=[...panel.querySelectorAll('button:not(.ud-close)')];
     const focused=buttons[s.focus];
     if(x&&s.panel==='choose'&&focused?.matches('[data-cycle="character"],[data-confirm-explorer]')){s.choice+=x;this.renderPanel(p);return;}
     if(x||y){
       const oldFocus=s.focus;
-      if(s.panel==='environment'){
-        const next=spatialMenuNeighbor(buttons,buttons[s.focus],x,y);
+      if(s.panel==='environment'||universalDialoguePanel(panel)){
+        const next=spatialMenuNeighbor(universalDialoguePanel(panel)?buttons.filter(b=>!b.disabled):buttons,buttons[s.focus],x,y);
         s.focus=Math.max(0,buttons.indexOf(next));
       }else s.focus=(s.focus+(y||x)+buttons.length)%buttons.length;
       this.highlight(p);if(s.focus!==oldFocus)this.sound?.('focus');

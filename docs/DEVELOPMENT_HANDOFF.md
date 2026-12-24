@@ -1,3 +1,15 @@
+# Larger physical and portrait book view
+
+Full safe viewport and two dock sections, physical single-page portrait swipes and pinch-to-zoom. [Handoff](history/2026-12-24-larger-portrait-book.md).
+
+# Physical Pixel Book viewer
+
+Default animated physical book overlays play, optional E-reader and per-title bookmarks. [Handoff](history/2026-12-24-physical-books.md).
+
+# Hollow Archive & Hogwarts lending libraries
+
+Two shared libraries, free card, two portable loans, ten real Pixel Book editions with bookmarks, and tunnel Floo fireplace. [Handoff](history/2026-12-24-hollow-archive.md).
+
 # Mirror forge layout and controller access
 
 Numbered crafting sections, a dedicated blade preview, responsive co-op panels,

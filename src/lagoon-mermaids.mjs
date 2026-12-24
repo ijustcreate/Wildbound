@@ -20,6 +20,50 @@ const [brush,harp,lounger,swimmer]=cast;
 export {cast as LAGOON_MERMAID_PROFILES};
 const leave={label:'Leave her to it.',action:'close'};
 
+// Each sister has three topics and a further reply on each topic. Keep the
+// choices short for the compact conversation panel, with a clear way back.
+const ask=(label,action)=>({label,action});
+const back=ask('Ask something else.','greeting');
+const branch=(text,choices=[])=>({text,choices});
+const stories={
+ vespera:{
+  topics:[ask('Do you say that to everyone?','answer'),ask('Tell me about that comb.','comb'),ask('What do mermaids think of pirates?','pirates')],
+  answer:branch("Only the ones who interrupt. The quiet ones can stay until I finish. You seem a little less tiresome than most visitors.",[ask('What makes a welcome guest?','welcome')]),
+  welcome:branch("Someone who listens, doesn't splash my hair, and knows when to leave. Mind you, I haven't found anyone who does all three."),
+  comb:branch("It's a bit of shell I found after a storm. It was much larger then. I rubbed it smooth against the stones myself. No, you may not borrow it.",[ask('Do all four of you collect shells?','shells')]),
+  shells:branch("Luma wants shells that ring, Coralie wants ones she can nap against, and Neri pockets every pretty thing she can carry. I have taste."),
+  pirates:branch("They make a dreadful noise about treasure, then sail right over the prettiest things. Give me a pearl over a chest of their gold any day.",[ask('Have you ever kept a pirate treasure?','pearl')]),
+  pearl:branch("A cracked mirror once. I saw the sky reflected in it and decided the sea was a far better mirror. The sea never cracks."),
+ },
+ luma:{
+  topics:[ask('What are you playing?','answer'),ask('How do you hear under water?','sound'),ask('Do the others ever sing with you?','sisters')],
+  answer:branch("A song for shipwrecks. It sounds better beneath the water. I play it slowly because the sea remembers things slowly.",[ask('Is it a sad song?','memory')]),
+  memory:branch("A little. Not every ship that disappears is lost. Some come to rest where fish and little crabs can live inside them. That's the ending I like."),
+  sound:branch("The water carries every little sound. When rain strikes the lagoon, it sounds like a thousand tiny drums. When a boat passes, I can feel it in my teeth.",[ask('What is your favourite sound?','favorite')]),
+  favorite:branch("That moment just after the wind falls quiet. Nothing but bubbles, the waterfall, and a note still trembling on a string."),
+  sisters:branch("Neri tries. She joins in far too early! Coralie hums when she's almost asleep. Vespera says she doesn't sing, but I know she does when she brushes her hair.",[ask('Would you teach someone?','teach')]),
+  teach:branch("Perhaps. First lesson: leave room for someone else to answer your music. That's harder than playing quickly. You can start by sitting quietly with us."),
+ },
+ coralie:{
+  topics:[ask('Is there room for another?','answer'),ask('Why never leave your rock?','sun'),ask('What is Neri waiting for?','neri')],
+  answer:branch("On the little stone by the waterfall, perhaps. It goes cold well before mine. There is an art to finding exactly the right sun-warmed rock.",[ask('What makes a perfect rock?','perfect')]),
+  perfect:branch("Smooth enough for scales, high enough for the foam to miss, and low enough to slide back into the sea. Oh, and absolutely no barnacles."),
+  sun:branch("You landfolk can wrap yourselves in things when the wind grows cold. I have sunlight and a very fine stone. When its warmth sinks into my tail, all my troubles disappear.",[ask('Do you ever swim at night?','night')]),
+  night:branch("Sometimes, when the lagoon is silver and the others are quiet. I take one long swim, then return before anyone can steal my spot."),
+  neri:branch("For me. She wants to race to the waterfall. I told her I'd go when my rock cooled, but there's another lovely patch of sunshine.",[ask('You really should swim with her.','promise')]),
+  promise:branch("You're starting to sound like Neri. Very well, after this nap. And if she wins, she can tell everyone it was because I was sleepy."),
+ },
+ neri:{
+  topics:[ask('Are you waiting for Coralie?','answer'),ask('What is there to see in the lagoon?','explore'),ask('Are you afraid of anything?','brave')],
+  answer:branch("She said she'd come swimming when the rock cooled. She said that yesterday, too. I can swim three laps before she even opens her eyes!",[ask('What game would you play together?','race')]),
+  race:branch("One of us picks a rock and the other races there without touching the bottom. Then we swap. I nearly always win, which is why I pick the rocks."),
+  explore:branch("Look at the little fish near the rocks and the changing colours under the waterfall. I like following a drifting log until the current turns it around.",[ask('What have you found underwater?','finds')]),
+  finds:branch("Shells, pebbles as round as moons, and bits of wood polished smooth by the water. The best things aren't always the biggest ones."),
+  brave:branch("The dark water beyond the rocks, sometimes. I pretend I don't mind. But Luma says being brave doesn't mean swimming into every shadow you see.",[ask('What do you do when you are scared?','courage')]),
+  courage:branch("I go where I can see my sisters. Or I start talking until the silence doesn't feel so big. See? You're helping already."),
+ },
+};
+
 export function lagoonMermaids(t){
  if(!t?.design?.wildLands||t.design.activeRoom||t.wildLandsOverview)return [];
  const drift=(t.time||0)*.55+swimmer.mermaidPhase;
@@ -59,13 +103,13 @@ export function interactLagoonMermaid(g,p){
 
 export function lagoonMermaidDialogue(g,p){
  const ui=p.ui;
- const actor=lagoonMermaids(g.trainTest).find(npc=>npc.id===ui.lagoonMermaid);
- if(!actor||ui.ownerDevice!==p.device||!(p.hp>0)||talkDistance(actor,p)>88){
+ const actor=lagoonMermaids(g.trainTest).find(npc=>npc.id===ui?.lagoonMermaid);
+ if(!actor||ui?.ownerDevice!==p.device||!(p.hp>0)||talkDistance(actor,p)>88){
   return {text:'Only the water answers.',choices:[leave]};
  }
- const followup=ui.node==='answer';
- return {npc:actor,title:actor.title,text:followup?actor.answer:actor.greeting,
-  choices:followup?[leave]:[{label:actor.question,action:'answer'},leave]};
+ const story=stories[actor.id],node=story[ui.node];
+ if(!node||ui.node==='greeting')return {npc:actor,title:actor.title,text:actor.greeting,choices:[...story.topics,leave]};
+ return {npc:actor,title:actor.title,text:node.text,choices:[...node.choices,back,leave]};
 }
 
 export function lagoonMermaidDialogueAction(g,p,action){
@@ -76,8 +120,8 @@ export function lagoonMermaidDialogueAction(g,p,action){
  else if(['up','prev','down','next'].includes(action)){
   const step=action==='down'||action==='next'?1:-1;
   ui.index=(ui.index+choices.length+step)%choices.length;
- }else if(action==='answer'&&ui.node==='greeting'){
-  ui.node='answer';ui.index=0;
+ }else if(choices.some(choice=>choice.action===action&&!choice.disabled)){
+  ui.node=action;ui.index=0;
  }
  return true;
 }

@@ -42,6 +42,8 @@ export function inventoryToolbar(game,p,pad){
     option('dropOne','Drop one',keyboard?'Shift+Del':pad[6]+'+'+pad[2],'dropOne',!pack?'Select an item in your backpack.':dropReason),
     option('drop',gear?'Drop gear':item?.qty>1?'Drop stack':'Drop',keyboard?'Del':pad[2],'drop',dropReason),
   ];
+  if(pack&&!u.shop&&def?.libraryBook){options[0]=option('use','Read',keyboard?'Enter':pad[0],'use');options[6]=option('dropOne','Return',keyboard?'Shift+Del':pad[6]+'+'+pad[2],'dropOne');options[7]=option('drop','Return',keyboard?'Del':pad[2],'drop');}
+  if(pack&&!u.shop&&def?.libraryCard)options[0]=option('use','Library membership',keyboard?'Enter':pad[0],'use');
   if(pack&&!u.shop&&['meat','fruit'].includes(type))options[0]=option('use','Toss as bait',keyboard?'Enter':pad[0],'use',canTossBait(game,p)?'':'Bait can only be tossed on expedition ground.');
   if(holidayUse)options[0]=option('use',holidayUse,keyboard?'Enter':pad[0],'use');
   if(pack&&!u.shop&&type==='tick_tock_clock')options[0]=option('use','Wind',keyboard?'Enter':pad[0],'use');

@@ -8,6 +8,7 @@ import {nearbyHogwartsPortrait,openHogwartsPortrait} from './hogwarts-portraits.
 import {interactDivinationFixture,nearbyDivinationFixture} from './hogwarts-divination-interactions.mjs';
 import {POTIONS_CLASSROOM} from './hogwarts-potions-classroom.mjs';
 import {craft,protectedItem,RECIPES} from './field-systems.mjs';
+import {nearbyLibraryTarget,openLibraryTarget} from './hogwarts-library.mjs';
 
 const cues={bell:'hogwartsChime',page:'hogwartsPage',ratchet:'hogwartsMechanism',shimmer:'hogwartsSpark',steam:'hogwartsKettle',brew:'hogwartsVial'};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -21,9 +22,11 @@ function nearestFeature(g,p) {
   const critter=nearbyHogwartsCritter(g,p);
   const portrait=nearbyHogwartsPortrait(g,p);
   const features=[];
+  const library=nearbyLibraryTarget(g,p);
+  if(library)features.push({library,label:library.label,distance:library.distance});
   const divination=nearbyDivinationFixture(g,p);
   if (divination) features.push({divination,label:divination.label,distance:divination.distance});
-  if (actor) features.push({actor,label:actor.visitorCreature?`Observe ${actor.name}`:`Talk to ${actor.name}`,distance:distance(actor,at)});
+  if (actor&&actor.residentId!=='madam_pince') features.push({actor,label:actor.visitorCreature?`Observe ${actor.name}`:`Talk to ${actor.name}`,distance:distance(actor,at)});
   if (critter) features.push({critter,label:hogwartsCritterLabel(critter,p),distance:distance(critter,at)});
   if (portrait) features.push({portrait,label:portrait.label,distance:portrait.distance});
   if(floor===POTIONS_CLASSROOM.floor)for(const station of POTIONS_CLASSROOM.stations){
@@ -64,6 +67,7 @@ function usePotionsStation(g,p,station){
 export function interactHogwartsLife(g,p) {
   const feature=nearestFeature(g,p);
   if (!feature) return false;
+  if (feature.library) return openLibraryTarget(g,p,feature.library);
   if (feature.divination) return interactDivinationFixture(g,p,feature.divination);
   if (feature.actor) return openHogwartsResident(g,p,feature.actor);
   if (feature.portrait) return openHogwartsPortrait(g,p,feature.portrait);

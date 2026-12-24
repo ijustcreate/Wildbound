@@ -1,3 +1,5 @@
+import {railwayRaster,railwayRasterReady,driverControlLines} from './railway-raster-health.mjs';
+import {eventTestBoardInScene} from './event-test-scene.mjs';
 import {activeRodStrike,drawLightningRodStrike} from './homestead-lightning-rod.mjs';
 import {drawHockeyRinkGround,drawHockeyAim,hockeyDrawables,drawHockeyNet,drawHockeyPuck} from './hockey-rink.mjs';
 import {forestNightActive,forestNightField,prepareForestNightWisps} from './night-forest-atmosphere.mjs';
@@ -596,7 +598,7 @@ function drawDistantStations(ctx,t,g,renderer,visible){
  if(railwayStream(t)&&!(g.house?.destructionRevision)){const image=streamImage(t,'station',key,{size:160,origin,inside,minute:Math.floor(Date.now()/60000)},50);if(image?.width&&image?.height){ctx.imageSmoothingEnabled=false;ctx.drawImage(image,origin.x-800,origin.y-800,1600,1600);continue;}}
  // A pending or unavailable worker bitmap must not hide an entire station.
  // Rasterize the same native art once, then reuse it until the worker is ready.
- if(!sprite){sprite=document.createElement('canvas');sprite.width=sprite.height=160;const pen=sprite.getContext('2d');pen.translate(80,80);pen.scale(.1,.1);pen.translate(-origin.x,-origin.y);drawStationGround(pen,world,t.time);for(const o of stationSubjects(world,t.time,t.stationCats))if(!o.stationCat)drawStationSubject(pen,world,o,t.time,renderer,g.players,g);if(t.distantStations.size>=32)t.distantStations.delete(t.distantStations.keys().next().value);t.distantStations.set(key,sprite);}
+ if(!railwayRasterReady(sprite)){const raster=railwayRaster(160,160,'station');sprite=raster.canvas;const pen=raster.context;if(!railwayRasterReady(sprite)){drawStationGround(ctx,world,t.time);for(const o of stationSubjects(world,t.time,t.stationCats))if(!o.stationCat)drawStationSubject(ctx,world,o,t.time,renderer,g.players,g);continue;}pen.translate(80,80);pen.scale(.1,.1);pen.translate(-origin.x,-origin.y);drawStationGround(pen,world,t.time);for(const o of stationSubjects(world,t.time,t.stationCats))if(!o.stationCat)drawStationSubject(pen,world,o,t.time,renderer,g.players,g);if(t.distantStations.size>=32)t.distantStations.delete(t.distantStations.keys().next().value);t.distantStations.set(key,sprite);}
  ctx.imageSmoothingEnabled=false;ctx.drawImage(sprite,origin.x-800,origin.y-800,1600,1600);
  }
 }
@@ -604,8 +606,9 @@ function drawDistantStations(ctx,t,g,renderer,visible){
 // as an exterior raster; live articulated artwork resumes at normal distance.
 function drawDistantTrain(ctx,t,d,car,roofAlpha){
  t.distantTrain??=new Map();const angle=Math.round(car.a/(Math.PI*2)*64),roof=Math.round(roofAlpha*4),key=[d.trackRevision||0,car.id,angle,roof,t.engine?1:0,trainLiveryKey(d,car),Object.entries(t.doors).filter(([k])=>k.startsWith(car.id+':')).map(([k,v])=>k+'='+v).join(',')].join(':');let sprite=t.distantTrain.get(key);
- if(railwayStream(t)){const image=streamImage(t,'car','car:'+key,{size:160,car:{...car,x:0,y:0,z:0,a:angle/64*Math.PI*2},roof:roof/4,engine:t.engine,doors:t.doors,paint:d.paint,revision:d.trackRevision||0},50);if(image){ctx.imageSmoothingEnabled=false;ctx.drawImage(image,car.x-320,car.y-car.z-400,640,640);}return;}
- if(!sprite){sprite=document.createElement('canvas');sprite.width=sprite.height=160;const pen=sprite.getContext('2d');pen.translate(80,100);pen.scale(.25,.25);drawTrainCar(pen,d,{...car,x:0,y:0,z:0,a:angle/64*Math.PI*2},{time:0,distance:0,speed:0,engine:t.engine,doors:t.doors,roofAlpha:roof/4,staticArt:true});if(t.distantTrain.size>=64)t.distantTrain.delete(t.distantTrain.keys().next().value);t.distantTrain.set(key,sprite);}
+ if(railwayStream(t)){const image=streamImage(t,'car','car:'+key,{size:160,car:{...car,x:0,y:0,z:0,a:angle/64*Math.PI*2},roof:roof/4,engine:t.engine,doors:t.doors,paint:d.paint,revision:d.trackRevision||0},50);if(image?.width>0&&image?.height>0){ctx.imageSmoothingEnabled=false;ctx.drawImage(image,car.x-320,car.y-car.z-400,640,640);return;}}
+ // Never hide the live train while the terrain worker catches up.
+ if(!railwayRasterReady(sprite)){const raster=railwayRaster(160,160,'distant-train');sprite=raster.canvas;const pen=raster.context;if(!railwayRasterReady(sprite)){drawTrainCar(ctx,d,car,{time:0,distance:0,speed:0,engine:t.engine,doors:t.doors,roofAlpha:roofAlpha,staticArt:true});return;}pen.translate(80,100);pen.scale(.25,.25);drawTrainCar(pen,d,{...car,x:0,y:0,z:0,a:angle/64*Math.PI*2},{time:0,distance:0,speed:0,engine:t.engine,doors:t.doors,roofAlpha:roof/4,staticArt:true});if(t.distantTrain.size>=64)t.distantTrain.delete(t.distantTrain.keys().next().value);t.distantTrain.set(key,sprite);}
  ctx.imageSmoothingEnabled=false;ctx.drawImage(sprite,car.x-320,car.y-car.z-400,640,640);
 
 }
@@ -633,19 +636,22 @@ export function drawRailwayTrack(ctx,d,route,bounds={left:0,top:0,right:d.width,
  for(let cy=minY;cy<=maxY;cy++)for(let cx=minX;cx<=maxX;cx++){
   const key=cx+':'+cy,x=cx*size,y=cy*size;
   const version=edits?.get(key)||0,cached=saved.chunks.get(key);
-  let canvas=cached?.version===version?cached.canvas:null;
+  let canvas=cached?.version===version&&railwayRasterReady(cached.canvas)?cached.canvas:null;
   if(canvas)saved.chunks.delete(key);
   else{
    const tile={left:x,top:y,right:x+size,bottom:y+size};
    const ranges=trackRangesInView(route,tile);
    if(!ranges.length)continue;
-   canvas=document.createElement('canvas');
-   canvas.width=canvas.height=size/3;
-   // These tiny retained track tiles are CPU-backed so an evicted GPU
-   // surface cannot leave a permanent blank segment in the railway cache.
-   const pen=canvas.getContext('2d',{willReadFrequently:true});
+   const raster=railwayRaster(size/3,size/3,'track');canvas=raster.canvas;
+   const pen=raster.context;
+   if(!railwayRasterReady(canvas)){ctx.save();ctx.beginPath();ctx.rect(tile.left,tile.top,size,size);ctx.clip();drawRailwayTrackNative(ctx,d,route,tile,false,ranges);ctx.restore();continue;}
    pen.scale(1/3,1/3);pen.translate(-x,-y);
    drawRailwayTrackNative(pen,d,route,tile,false,ranges);
+   if(!railwayRasterReady(canvas)){
+    // During a context restoration, paint the same native geometry directly.
+    ctx.save();ctx.beginPath();ctx.rect(tile.left,tile.top,size,size);ctx.clip();
+    drawRailwayTrackNative(ctx,d,route,tile,false,ranges);ctx.restore();continue;
+   }
   }
   saved.chunks.set(key,{canvas,version});
   if(saved.chunks.size>TRACK_CACHE_LIMIT)saved.chunks.delete(saved.chunks.keys().next().value);
@@ -1562,7 +1568,8 @@ function drawTrainScene(renderer,g,dt){
  if(visitors.length||eastern.length||veilChest){objects.push(...eastern);objects.sort((a,b)=>a.depth-b.depth);}
  const sageHut=!starting&&!t.wildLandsOverview?bayouGoblinHutSubjects(g,party,visible):[];
  if(sageHut.length){objects.push(...sageHut.map(o=>({depth:o.depth,sageHut:o})));objects.sort((a,b)=>a.depth-b.depth);}
- const homeBoard=wildHomesteadBoardTable(d),boardPortal=homesteadBoardSuction(g);
+ const homeBoard=wildHomesteadBoardTable(d),boardPortal=homesteadBoardSuction(g),testBoard=eventTestBoardInScene(g);
+ const testVisible=!!testBoard&&visible(testBoard,100)&&!t.wildLandsOverview;
  const rodStrike=activeRodStrike(g);if(rodStrike&&visible(rodStrike,190))objects.push({rodStrike,depth:rodStrike.y+6});
  const objectiveLabels=[];
  for(const quest of t.homesteadBoard?.quests||[]){
@@ -1577,14 +1584,15 @@ function drawTrainScene(renderer,g,dt){
  }
  const prize=homeChestAt(t);
  if(prize&&visible(prize,60))objects.push({depth:prize.y+10,homePrize:prize});
- if(homeBoard&&visible(homeBoard,80)){
-  const depth=boardTableDepth(homeBoard);
+ if(homeBoard&&visible(homeBoard,80)||testVisible){
   for(const o of objects){
    if(o.player)o.depth=boardActorDepth(g,o.player,o.depth);
    if(o.enemy)o.depth=boardActorDepth(g,o.enemy,o.depth);
    if(o.enemy?.pianoPerch)o.depth=Math.max(o.depth,o.enemy.pianoPerch.y+65);
   }
-  objects.push({homeBoard,depth});objects.sort((a,b)=>a.depth-b.depth);
+  if(homeBoard&&visible(homeBoard,80))objects.push({homeBoard,depth:boardTableDepth(homeBoard)});
+  if(testVisible)objects.push({testBoard,depth:boardTableDepth(testBoard)});
+  objects.sort((a,b)=>a.depth-b.depth);
  }
 if(d.activeRoom==='shadow'){
  for(const prop of shrineProps)objects.push({depth:prop.y,shrineProp:prop});
@@ -1597,7 +1605,7 @@ if(d.activeRoom==='shadow'){
    const o=objects[i];
    const a=o.enemy||o.owl;
    const ownCompanion=!!a&&g.players.some(p=>(o.owl||a.hunterPet)&&a.owner===p.id||a.faction==='ally'&&a.allyOwner===p.id||a.pet&&a.owner===p.id);
-   if(o.wildBuildingVehicle&&o.wildBuildingAsset.courtCar||!o.player&&!ownCompanion&&!o.gardenCritter&&!o.homeBoard&&!o.homePrize&&!o.wildBuildingAsset&&!o.tree&&!o.overlookSubject&&!o.hovercar&&!o.northMist)objects.splice(i,1);
+   if(o.wildBuildingVehicle&&o.wildBuildingAsset.courtCar||!o.player&&!ownCompanion&&!o.gardenCritter&&!o.homeBoard&&!o.testBoard&&!o.homePrize&&!o.wildBuildingAsset&&!o.tree&&!o.overlookSubject&&!o.hovercar&&!o.northMist)objects.splice(i,1);
   }
   objects.push(...courtObjects,...parkedHorseSubjects(g).filter(h=>visible(h,120)).map(h=>({depth:h.depth,courtPaint:h.paint})));
   // The court replaces the railway water layer. Sort swimmers with the
@@ -1719,6 +1727,7 @@ if(d.activeRoom==='shadow'){
   drawVictoryChest(ctx,{...chest,time:g.time,players:g.players,homePrompt:true});
   ctx.restore();continue;
  }
+ if(o.testBoard){renderer.boardBase(ctx,g,o.testBoard);renderer.eventTestBoard(ctx,g);continue;}
  if(o.homeBoard){const view=homesteadBoardView(g);renderer.boardBase(ctx,{...view,openingBoard:true},o.homeBoard);renderer.boardTop(ctx,view,o.homeBoard);if(boardPortal)drawHomesteadBoardPortal(ctx,boardPortal,g.time);continue;}
  if(o.tideglass){const {paint,actor}=o.tideglass;if(actor){if(editView?.shadows!==false)drawRailPlayerContact(ctx,d,actor,PLAYER_RENDER_SIZE);paintWaterActor(ctx,actor,PLAYER_RENDER_SIZE);}else paint(ctx);continue;}
  if(o.riverCattail){drawRiverCattails(ctx,o.riverCattail,g.time,shoreWind);continue;}
@@ -2061,7 +2070,7 @@ if(d.activeRoom==='shadow'){
    speakers.push({player:anchor===p?p:{...p,x:anchor.x,y:anchor.y},prompt:text,lift:surfaceLift(d,p)});
    continue;
   }
-  const parts=text.split(' Ãƒâ€šÃ‚Â· '),lines=[parts[0],parts[1],parts.slice(2).join(' Ãƒâ€šÃ‚Â· ')];
+  const lines=driverControlLines(text);
   const spacing=14,x=Math.round(w/2),y=Math.round(Math.max(52,Math.min(90,h*.19)));
   ctx.save();ctx.font='650 12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=3;ctx.strokeStyle='#10231fe8';ctx.fillStyle=p.color||'#ffe7a9';
   for(const [index,line] of lines.entries()){

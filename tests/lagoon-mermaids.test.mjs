@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Game} from '../src/core.mjs';
 import {npcDialogueAction,npcDialogueView} from '../src/npc-quests.mjs';
-import {lagoonMermaids} from '../src/lagoon-mermaids.mjs';
+import {lagoonMermaids,interactLagoonMermaid} from '../src/lagoon-mermaids.mjs';
 import {trainPrompt,trainWorldBlocked} from '../src/train-test.mjs';
 import {enterWildLands} from '../src/wild-lands.mjs';
 import {mermaidLagoonSurface} from '../src/wild-mermaid-lagoon.mjs';
@@ -26,9 +26,31 @@ test('all four lagoon conversations are accessible from the water and stay local
   assert.equal(first.npc.name,name);
   assert.equal(first.npc.mermaidPose,pose);
   assert.match(first.text,/\bdrown(?:ing)? you\b/i);
-  assert.ok(npcDialogueAction(g,p,'use'));
-  assert.notEqual(npcDialogueView(g,p).text,first.text);
-  assert.ok(npcDialogueAction(g,p,'use'));
+  assert.equal(first.choices.length,4,'three starter topics plus goodbye');
+  assert.ok(npcDialogueAction(g,p,'up'));
+  assert.equal(p.ui.index,3,'D-pad wraps backward to goodbye');
+  assert.ok(npcDialogueAction(g,p,'down'));
+  assert.equal(p.ui.index,0);
+  const replies=new Set([first.text]);
+  for(const [index,topic] of first.choices.slice(0,-1).entries()){
+   assert.ok(npcDialogueAction(g,p,'choice:'+index));
+   const reply=npcDialogueView(g,p);
+   assert.equal(p.ui.index,0);
+   assert.notEqual(reply.text,first.text);
+   assert.ok(reply.choices.some(c=>c.action==='greeting'));
+   replies.add(reply.text);
+   assert.ok(npcDialogueAction(g,p,'not-a-real-choice'));
+   assert.equal(npcDialogueView(g,p).text,reply.text,'rejects unavailable actions');
+   assert.ok(npcDialogueAction(g,p,'use'),'face button selects first follow-up');
+   const further=npcDialogueView(g,p);
+   assert.notEqual(further.text,reply.text);
+   replies.add(further.text);
+   assert.ok(npcDialogueAction(g,p,'greeting'));
+   assert.equal(npcDialogueView(g,p).text,first.text);
+   assert.equal(p.ui.index,0);
+  }
+  assert.equal(replies.size,7,'each mermaid has seven distinct authored lines');
+  assert.ok(npcDialogueAction(g,p,'close'));
   assert.equal(p.ui,null);
  }
  const [, ,friend,first]=lagoonMermaids(t);
@@ -42,4 +64,21 @@ test('all four lagoon conversations are accessible from the water and stay local
  }
  t.design.activeRoom='castle-greyhaven-1';
  assert.equal(lagoonMermaids(t).length,0);
+});
+
+
+test('mermaid sessions reject another device, expire on leaving the lagoon, and retain valid selection on reopen',()=>{
+ const g=new Game(()=>.5,{deferWorld:true});const p=g.addPlayer('keyboard');
+ assert.ok(enterWildLands(g).ok);
+ Object.assign(p,{x:17345,y:5424});
+ assert.ok(interactLagoonMermaid(g,p));
+ assert.equal(npcDialogueView(g,p).npc.name,'Vespera');
+ const initial=npcDialogueView(g,p).text;
+ p.ui.ownerDevice='gamepad0';assert.equal(npcDialogueView(g,p).npc,undefined);
+ assert.ok(npcDialogueAction(g,p,'use'));assert.equal(p.ui,null);
+ assert.ok(interactLagoonMermaid(g,p));
+ assert.equal(npcDialogueView(g,p).text,initial);assert.equal(p.ui.index,0);
+ Object.assign(p,{x:1000,y:1000});
+ assert.match(npcDialogueView(g,p).text,/Only the water answers/);
+ assert.ok(npcDialogueAction(g,p,'close'));assert.equal(p.ui,null);
 });

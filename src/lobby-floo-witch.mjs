@@ -14,10 +14,10 @@ export function mouseFood(type){const def=ITEMS[type];return !!def&&!def.slot&&(
 export function foodOffers(p){return [...new Set((p.inventory||[]).filter(i=>i?.qty>0&&mouseFood(i.type)).map(i=>i.type))];}
 export function witchView(p,tradeMenu=false){
  const wand=carriesInnWand(p),food=foodOffers(p);
- if(tradeMenu)return {text:food.length?'What a lovely assortment! A single morsel for a single pinch of powder, if you please.':'Not a morsel today? No matter. Come back when you have a little something to spare.',
+ if(tradeMenu)return {text:food.length?"Splendid! A morsel of your choice for a pinch of Floo Powder.":"Oh dear, no food? Bring me a spare morsel, and I'll gladly trade it for a pinch of Floo Powder.",
  choices:[...food.map(type=>({label:'Swap 1 '+ITEMS[type].name+' for Floo Powder',action:'trade:'+type})),{label:'Back to our chat',action:'trade-back'}]};
- return {text:"Oh, hello there! Did you know witches and wizards can use fireplaces to travel? "+(wand?"I can show you the linked hearths. If you've a spare morsel, I'd be delighted to swap it for a pinch of Floo Powder.":"You’ll need a wand for the lesson; there is one in the chest here in the lobby. If you've a spare morsel, I'd gladly swap it for a pinch of powder."),
- choices:[...(wand?[{label:'Teach me all Floo locations',action:'teach'},...(!p.field?.flooGift?[{label:'May I have some Floo powder?',action:'gift'}]:[])]:[]),{label:'Trade a spare morsel',action:'trade-menu'}]};
+ return {text:"Psst! Over here, dear friend. Did you know we can travel by fireplace? "+(wand?"I can show you how.":"Find a wand in the lobby chest and I'll show you."),
+ choices:[{label:'Trade for Floo Powder',action:'trade-menu'},...(wand?[{label:'Teach me all Floo locations',action:'teach'},...(!p.field?.flooGift?[{label:'A little starter powder?',action:'gift'}]:[])]:[])]};
 }
 export function exchangeMouseFood(g,p,type){
  if(!mouseFood(type))return "Oh dear, that isn't a morsel I can eat.";
@@ -33,7 +33,7 @@ export function witchAction(g,p,action){
  if(!carriesInnWand(p))return witchView(p).text;
  if(action==='teach'){
   for(const h of flooHearths(null,ALLEY_SHOP_HEARTH))discoverFloo(null,p,h.id);
-  discoverFloo(null,p,'lobby');g.persist?.();return '*He straightens his tiny hat.* All the linked fireplaces are in your journal. Look for the little green rune beneath each mantel, and speak your destination clearly.';
+  discoverFloo(null,p,'lobby');g.persist?.();return 'The linked hearths are in your journal, dear friend. Look for the little green rune and speak your destination clearly.';
  }
  if(action==='gift'&&!p.field?.flooGift){
   if(!give(p.inventory,'floo_powder',3))return 'A little room in your backpack first, if you please.';

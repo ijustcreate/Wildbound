@@ -1,3 +1,4 @@
+import {railwayRaster,railwayRasterReady} from './railway-raster-health.mjs';
 const caches = new WeakMap();
 const LIMIT = 36;
 
@@ -9,10 +10,9 @@ export function drawRailwayFloorFallback(context, design, x, y, span, sample, co
   const key = `${layer}:${span}:${sample}:${x}:${y}:${texture?1:0}`;
   const size = Math.ceil(span / sample), density=texture?4:1;
   let entry = cache.get(key);
-  if (entry) cache.delete(key);
+  if (entry&&railwayRasterReady(entry.canvas)) cache.delete(key);
   else {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = size*density;
+    const {canvas}=railwayRaster(size*density,size*density,'floor-preview');
     entry = {canvas, filled: new Uint8Array(size * size), remaining: size * size};
   }
   const {canvas, filled} = entry;

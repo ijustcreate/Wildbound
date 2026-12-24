@@ -1,3 +1,4 @@
+import {eventTestBoardInScene} from './event-test-scene.mjs';
 import {ALIEN_CAVE_ROOM,ALIEN_CAVE_BOUNDS,ALIEN_CAVE_RETURN,ALIEN_CAVE_ALIEN} from './frozen-alien-cave.mjs';
 import {drawAlienCaveGround} from './frozen-alien-cave-art.mjs';
 import {activeHostile} from './adaptive-music-threat.mjs';
@@ -181,7 +182,7 @@ export function transitionPoints(g,p,entry){
 }
 function boardPoint(g){
  if(g.trainTest?.design?.activeRoom===ALIEN_CAVE_ROOM||!hasBoardTable(g))return null;
- const b=g.eventTestBoard||(g.trainTest?wildHomesteadBoardTable(g.trainTest.design):BOARD_TABLE);
+ const b=eventTestBoardInScene(g)||(g.trainTest?wildHomesteadBoardTable(g.trainTest.design):BOARD_TABLE);
  return b?{x:b.x+b.w/2,y:b.y+b.h/2,kind:'board'}:null;
 }
 function marker(c,x,y,kind,s=1){

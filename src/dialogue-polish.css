@@ -43,7 +43,6 @@
 @container npc-dialogue (max-width:400px){.hero-panel.npc-dialogue-session:not(.saber-forge-session) .npc-dialogue{grid-template-columns:50px minmax(0,1fr);gap:4px 8px}.hero-panel.npc-dialogue-session:not(.saber-forge-session) .npc-dialogue-heading h2{font-size:16px}.hero-panel.npc-dialogue-session:not(.saber-forge-session) .npc-dialogue-text{font-size:13px}}
 
 #hero-overlays .hero-panel.npc-dialogue-session:not(.saber-forge-session):has(>.floo-invite-dialogue) {
-  height:auto!important;
   container:floo-invite / inline-size;
   background:linear-gradient(145deg,#1e4234d9,#132825eb 72%),url('../assets/settings-wood.png') center/cover!important;
   border-color:#18241b!important;

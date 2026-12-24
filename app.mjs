@@ -1,3 +1,4 @@
+import {eventTestPopup} from './src/event-test-board.mjs';
 import {multiplayerViewMode,setMultiplayerViewMode} from './src/multiplayer-view-setting.mjs';
 import {outlineWidth,setOutlineWidth} from './src/item-outline.mjs';
 import {reservesResurrectionButton} from './src/resurrection.mjs';
@@ -22,6 +23,8 @@ import {enterWildLands} from './src/wild-lands.mjs';
 import {enterWildLandsByFloo} from './src/lobby-floo.mjs';
 import {leaveTrainTest} from './src/train-test.mjs';
 import {shackTrapdoorClick} from './src/hogsmeade-boggart.mjs';
+import {libraryTargetAtWorld,openLibraryTarget} from './src/hogwarts-library.mjs';
+import {pointInCell} from './src/split-screen-renderer.mjs';
 import {stopRailwayStream} from './src/railway-stream.mjs';
 import {captureTrainRenderStep,prepareTrainRenderFrame} from './src/train-render-motion.mjs';
 import {celShadingEnabled,setCelShading} from './src/cel-shading.mjs';
@@ -1134,6 +1137,34 @@ function updateControlGuide(message){
   });
   $('game-control-groups').replaceChildren(...groups);
 }
+function renderEncounterCard(event,remaining=0,duration=5,hidden=false){
+  $("event-card").classList.toggle(
+    "hidden",
+    hidden || !event || remaining <= 0,
+  );
+  if (event) {
+    $("event-card").style.opacity=duration<=3?'1':String(Math.max(0,Math.min(1,(duration-remaining)/.3,remaining/.4)));
+    setHudText('event-name',event.name||'');
+    setHudText('event-verse',event.verse||'');
+    setHudText('event-tip',event.tip||'');
+    if(remaining>0){
+      for(const entry of ['last-encounter','pause-last-encounter']){
+        setHudText(entry+'-name',event.name||'');
+        setHudText(entry+'-tip',event.tip||'');
+        $(entry).hidden=false;
+      }
+    }
+    $('event-progress').style.transform='scaleX('+Math.max(0,remaining/duration)+')';
+    const portraitKey=[event.name,event.kind,event.count].join('|');
+    if($('event-portrait').dataset.event!==portraitKey){
+      const canvas=$('event-portrait'),c=canvas.getContext('2d');canvas.dataset.event=portraitKey;c.clearRect(0,0,144,144);c.imageSmoothingEnabled=false;
+      c.strokeStyle='#c6ad6560';c.lineWidth=1;c.beginPath();c.arc(72,72,62,0,Math.PI*2);c.stroke();
+      if(creatures[event.kind])lobbyAnimator.draw(c,{kind:event.kind,x:72,y:83,faceX:-1,faceY:1,state:'idle',hp:100,step:0},0,82);
+      else {c.fillStyle='#dbc48a';c.font='64px Georgia';c.textAlign='center';c.fillText('✦',72,96);}
+      $('event-count').textContent=event.count?event.count+' CREATURE'+(event.count===1?'':'S'):'WORLD EVENT';
+    }
+  }
+}
 function updateHud() {
   const localPlayers=game.players.filter(player=>!player.device?.startsWith('net:'));
   document.body.classList.toggle('twilight-reality-ui',screen==='play'&&localPlayers.length>0&&localPlayers.every(player=>inTwilightReality(game,player)));
@@ -1153,7 +1184,9 @@ function updateHud() {
     }
     $('round-label').textContent=t.design.wildLands?'THE WILD LANDS':'DEV RAILWAY';$('threat-label').textContent=Math.round(t.speed)+' px/s';
     updateControlGuide(t.persistent?'Jump at a raised door to board. Camp preserves your Wilds checkpoint.':'Jump at a raised door to board. Use Developer tools to return to your expedition.');
-    for(const id of ['event-card','dice-result','game-toast'])$(id)?.classList.add('hidden');renderRoster();return;
+    const debugPopup=eventTestPopup(game);
+    renderEncounterCard(debugPopup?.event,debugPopup?.remaining,debugPopup?.duration,!!closeup);
+    for(const id of ['dice-result','game-toast'])$(id)?.classList.add('hidden');renderRoster();return;
   }
   game.controlLabels = controlLabels(mapping);
   updateControlGuide(game.realm
@@ -1207,32 +1240,9 @@ function updateHud() {
     toast.classList.toggle('hidden',victoryLootOpen||!!(game.event&&game.eventTime>0&&!profiles.error&&(game.log[0]||'').startsWith(game.event.name)));
     if(profiles.error||game.saveError){toast.textContent='Save failed · '+(game.saveError||profiles.error)+' · Open pause to retry';toast.classList.remove('hidden');}
   }
-  $("event-card").classList.toggle(
-    "hidden",
-    !!game.roll || !!game.eventOnBoard || !game.event || game.eventTime <= 0,
-  );
-  if (game.event) {
-    const duration=game.eventDuration||5;
-    $("event-card").style.opacity=duration<=3?'1':String(Math.max(0,Math.min(1,(duration-game.eventTime)/.3,game.eventTime/.4)));
-    setHudText('event-name',game.event.name||'');
-    setHudText('event-verse',game.event.verse||'');
-    setHudText('event-tip',game.event.tip||'');
-    if(game.eventTime>0){
-      for(const entry of ['last-encounter','pause-last-encounter']){
-        setHudText(entry+'-name',game.event.name||'');
-        setHudText(entry+'-tip',game.event.tip||'');
-        $(entry).hidden=false;
-      }
-    }
-    $('event-progress').style.transform='scaleX('+Math.max(0,game.eventTime/(game.eventDuration||5))+')';
-    if($('event-portrait').dataset.event!==game.event.name){
-      const canvas=$('event-portrait'),c=canvas.getContext('2d');canvas.dataset.event=game.event.name;c.clearRect(0,0,144,144);c.imageSmoothingEnabled=false;
-      c.strokeStyle='#c6ad6560';c.lineWidth=1;c.beginPath();c.arc(72,72,62,0,Math.PI*2);c.stroke();
-      if(creatures[game.event.kind])lobbyAnimator.draw(c,{kind:game.event.kind,x:72,y:83,faceX:-1,faceY:1,state:'idle',hp:100,step:0},0,82);
-      else {c.fillStyle='#dbc48a';c.font='64px Georgia';c.textAlign='center';c.fillText('✦',72,96);}
-      $('event-count').textContent=game.event.count?game.event.count+' CREATURE'+(game.event.count===1?'':'S'):'WORLD EVENT';
-    }
-  }
+  const debugPopup=eventTestPopup(game);
+  if(debugPopup)renderEncounterCard(debugPopup.event,debugPopup.remaining,debugPopup.duration,!!game.roll);
+  else renderEncounterCard(game.event,game.eventTime,game.eventDuration||5,!!game.roll||!!game.eventOnBoard);
   $("dice-result").classList.toggle(
     "hidden",
     !game.roll || game.roll.elapsed < 1.6,
@@ -2195,6 +2205,14 @@ $("game-canvas").addEventListener("pointermove", (e) => {
 });
 $("game-canvas").addEventListener("pointerdown", (e) => {
   if(screen==="play"&&!paused&&!liveEditor.active&&game.trainTest?.boardInvitation){if(e.button===0)boardInvitationPointer(renderer,game,e.clientX,e.clientY);e.preventDefault();return;}
+  if(e.button===0&&screen==='play'&&!paused&&!liveEditor.active&&renderer?.viewport&&!document.querySelector('dialog[open]')){
+    const point=renderer.screenToWorld(e.clientX,e.clientY);
+    const rect=renderer.canvas.getBoundingClientRect(),sx=(e.clientX-rect.left)/rect.width*renderer.viewport.w,sy=(e.clientY-rect.top)/rect.height*renderer.viewport.h;
+    const view=renderer.splitViews?.find(v=>v.poly?pointInCell(sx,sy,v.poly):sx>=v.x&&sx<=v.x+v.w&&sy>=v.y&&sy<=v.y+v.h);
+    const owners=view?new Set(view.players.map(p=>p.id)):null;
+    const candidates=game.players.filter(p=>!p.ui&&(!owners||owners.has(p.id))).sort((a,b)=>Math.hypot(a.x-point.x,a.y-point.y)-Math.hypot(b.x-point.x,b.y-point.y));
+    for(const p of candidates){const target=libraryTargetAtWorld(game,p,point.x,point.y);if(target&&openLibraryTarget(game,p,target)){e.preventDefault();mouse.down=false;return;}}
+  }
   if (e.pointerType === 'touch' && touchControls?.enabled() && !liveEditor.active) return;
   if(liveEditor.pointerDown(e)){e.preventDefault();return;}
   if(e.button===0&&minimapTravelHeld&&e.ctrlKey&&e.shiftKey&&!e.altKey&&!e.metaKey&&screen==='play'&&!paused&&!liveEditor.active&&
@@ -2605,6 +2623,10 @@ function inputFrame() {
       }
       previousPads.set(pad.index,pad.buttons.map(button=>button.pressed));
       continue;
+    }
+    if(playerForPad?.ui?.shop==='library-read'){
+      npcPanelPads.add(pad.index);heroUI.panels.get(playerForPad.id)?.portableReader?.controller(pad,previous);
+      inputs[device]={};previousPads.set(pad.index,pad.buttons.map(button=>button.pressed));continue;
     }
     if(screen==='play'&&playerForPad?.ui?.shop){
       // Reserve controller directions before gameplay bindings and shortcuts.

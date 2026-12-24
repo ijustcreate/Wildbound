@@ -93,6 +93,8 @@ import {anacondaProjectileHit,anacondaBody,anacondaContact} from './anaconda-bod
 import {interactMystery} from './mysteries.mjs';
 import {toggleWorldLight} from './house-lights.mjs';
 import {inventoryCarryAction} from './inventory-carry.mjs';
+import {useLibraryInventory,closeLibraryReader} from './library-loans.mjs';
+import {libraryItem} from './library-items.mjs';
 import {inventoryPetCareAction,playerInput} from './inventory-input.mjs';
 import {magicBoltColor,magicBoltGlow} from './magic-bolt-render.mjs';
 import {heatGround} from './terrain-fire.mjs';
@@ -843,6 +845,8 @@ export const adventureMethods = {
     const movingType =
       from.mode === "pack" ? p.inventory[from.index]?.type : null;
     const chestType=from.mode==='chest'?this.storageFor(p)?.[from.index]?.type:null;
+    if(libraryItem(movingType)&&to.mode==='chest'){p.ui.notice='Return library items directly to the librarian.';return false;}
+    if(to.mode==='pack'&&from.mode==='chest'&&libraryItem(p.inventory[to.index]?.type)){p.ui.notice='Library items must stay in your backpack.';return false;}
     if (movingType && protectedItem(p, movingType) && to.mode === "chest")
       return false;
     const ok = moveInventoryItem(
@@ -865,6 +869,8 @@ export const adventureMethods = {
     });
   },
   performInventoryAction(p, action) {
+    if(p.ui?.shop==='library-read'){if(action==='close')closeLibraryReader(p);return;}
+    if(p.fate!=='ghost'&&useLibraryInventory(this,p,action))return;
     if(outfitInventoryAction(this,p,action))return;
     if(p.ui?.shop==='treasure')return workshopAction(this,p,action);
     if((action==='use'||action==='equip')&&p.ui?.panel==='pack'&&p.inventory[p.ui.index]?.type==='phoenix_down_potion'){

@@ -88,3 +88,20 @@ test('Normal event spawning retains biome and starting-area restrictions',()=>{
  const {g}=field();assert.equal(g.spawnEvent(EVENTS.findIndex(e=>e.environment==='ice')),false);
  assert.equal(g.spawnEvent(EVENTS.findIndex(e=>e.kind==='crocodile')),false);assert.equal(g.enemies.length,0);
 });
+
+test('House-mode debug popup is a timed snapshot, and never becomes a real board roll',async()=>{
+ const {enterWildLands}=await import('../src/wild-lands.mjs'),{wildHomesteadBoardTable}=await import('../src/wild-homestead-layout.mjs'),{stopRailwayStream}=await import('../src/railway-stream.mjs');
+ const {eventTestPopup,removeEventTestBoard}=await import('../src/event-test-board.mjs'),{eventTestBoardInScene}=await import('../src/event-test-scene.mjs');
+ const g=new Game(()=>.45,{deferWorld:true}),p=g.addPlayer('keyboard','Tester');g.start();g.persist=()=>{};g.onSound=()=>{};
+ assert.equal(enterWildLands(g,{persistent:true,homeStart:true,finalGame:true}).ok,true);
+ const t=g.trainTest;t.preparing=false;t.streamDisabled=true;stopRailwayStream(t);const home=wildHomesteadBoardTable(t.design);
+ Object.assign(p,{x:home.x+100,y:home.y+50,invincible:true,faceX:0,faceY:1});
+ g.eventDuration=1;assert.equal(spawnEventTestBoard(g,p.id).ok,true);const b=g.eventTestBoard;assert.equal(eventTestBoardInScene(g,p),b);
+ assert.equal(g.attack(p),true);assert.equal(b.nextEvent,1);assert.equal(eventTestPopup(g).event.name,EVENTS[0].name);assert.equal(g.roll,null);
+ const before=eventTestPopup(g).remaining;g.update(.05,{});assert.ok(eventTestPopup(g).remaining<before,'rail path ticks popup once');
+ // Short-lived popups must expire even if the normal classic update never runs.
+ for(let i=0;i<22;i++)g.update(.05,{});
+ assert.equal(eventTestPopup(g),null);assert.equal(b.nextEvent,1);
+ const old=p.wildLandsRoom;p.wildLandsRoom='shadow';if(t.expeditionRoomActors){assert.equal(eventTestBoardInScene(g,p),null);assert.equal(canHitEventTestBoard(g,p),false);}p.wildLandsRoom=old;
+ removeEventTestBoard(g);assert.equal(g.eventTestBoard,null);assert.equal(eventTestPopup(g),null);
+});

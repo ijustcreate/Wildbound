@@ -46,7 +46,9 @@ import {BURIED_TREASURE_ITEMS} from './buried-treasure-items.mjs';
 import {WARDROBE_ITEMS} from './wardrobe-items.mjs';
 import {HOCKEY_ITEMS} from './hockey-items.mjs';
 import {BABBLEFISH_ITEMS} from './babblefish-items.mjs';
+import {LIBRARY_ITEMS} from './library-items.mjs';
 export const ITEMS = {
+  ...LIBRARY_ITEMS,
   ...BABBLEFISH_ITEMS,
   ...BURIED_TREASURE_ITEMS,
   ...WARDROBE_ITEMS,
@@ -1636,7 +1638,7 @@ export function splitStack(list, index, amount, slots = BACKPACK_SLOTS) {
   return true;
 }
 export function sellStack(p, index, stock = (p.robotStock ||= [])) {
-  if(ITEMS[p.inventory[index]?.type]?.mountReservation)return false;
+  if(ITEMS[p.inventory[index]?.type]?.mountReservation||ITEMS[p.inventory[index]?.type]?.libraryBook||ITEMS[p.inventory[index]?.type]?.libraryCard)return false;
   const item = p.inventory[index];
   if (!item || item.type===STOLEN_HEART || p.field?.favorites?.includes(item.type)) return false;
   if (!give(stock, item.type, item.qty, 120,item)) return false;

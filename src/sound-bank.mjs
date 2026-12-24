@@ -2,6 +2,8 @@ import {ENCOUNTER_CUES} from './encounter-cues.mjs';
 // Recorded CC0 sources; provenance and transformations: assets/sfx/CREDITS.md.
 const files=(dir,names)=>names.split(',').map(n=>`assets/sfx/${dir}/${n}.ogg`);
 const oga=(names)=>names.split(',').map(n=>`assets/sfx/oga-rpg/${n}.ogg`);
+// The local native edition retains the supplied reference recordings. New public web snapshots do not redistribute those files; use the existing CC0 clips there.
+const localDragonReferenceAudio=typeof window==='undefined'||!!globalThis.desktop;
 const ui=(names)=>({files:files('ui',names),bus:'ui',gain:.18,priority:70,group:'ui',polyphony:4,cooldown:70,maxDuration:1.6,spatial:false});
 const rpg=(names,gain=.28)=>({files:files('rpg',names),gain,priority:45,group:'action',polyphony:8,cooldown:110,distance:650});
 const impact=(name,gain=.26)=>({files:files('impact',`${name}_000,${name}_001,${name}_002`),gain,priority:50,group:'impact',polyphony:6,cooldown:110,distance:620});
@@ -103,7 +105,7 @@ CUES.ui=CUES.click;
 CUES.confirm=ui('confirmation_001,confirmation_002');
 CUES.cancel=CUES.back;
 CUES.menuError=CUES.error;
-CUES.flight={files:['assets/sfx/dragon2/flap.ogg'],bus:'sfx',gain:.12,rate:.72,maxDuration:.65,group:'movement',priority:25,polyphony:2,cooldown:260,distance:420};
+CUES.flight={files:localDragonReferenceAudio?['assets/sfx/dragon2/flap.ogg']:files('rpg','cloth3,cloth4'),bus:'sfx',gain:.12,rate:.72,maxDuration:.65,group:'movement',priority:25,polyphony:2,cooldown:260,distance:420};
 CUES.broomFlight={files:files('rpg','cloth3,cloth4'),bus:'sfx',gain:.08,rate:.62,maxDuration:.32,group:'movement',priority:24,polyphony:2,cooldown:520,distance:420};
 CUES.vault=CUES.jump;
 CUES.climb=rpg('cloth1,cloth2',.16);
@@ -136,7 +138,7 @@ Object.assign(CUES.jump,{group:'movement',priority:35,cooldown:200,maxDuration:.
 Object.assign(CUES.land,{group:'movement',priority:40,cooldown:220,maxDuration:.45});
 Object.assign(CUES.repair,{group:'repair',priority:30,cooldown:420,maxDuration:.35,distance:220});
 Object.assign(CUES,ENCOUNTER_CUES);
-CUES.dragonBreath={files:['assets/sfx/dragon2/breath.ogg'],gain:.3,priority:65,cooldown:400,distance:750};
+CUES.dragonBreath={files:localDragonReferenceAudio?['assets/sfx/dragon2/breath.ogg']:oga('spell_fire_01'),gain:.3,priority:65,cooldown:400,distance:750};
 CUES.swing=CUES.attack;
 // Twenty-three newly integrated CC0 clips add material and creature variation.
 CUES.attack.files.push(...oga('blade_01,blade_02,blade_03'));
@@ -167,7 +169,7 @@ export function creatureCue(kind,action){
    polyphony:action==='death'?6:4,cooldown:action==='spawn'?1800:action==='hurt'?240:360,distance:action==='spawn'?420:620,key:`creature:${kind}:${action}`};
 }
 function creatureRecording(kind,action){
- if(kind==='dragon')return {files:['assets/sfx/dragon2/'+(action==='spawn'?'flap':action==='hurt'?'hurt':action==='death'?'death':'attack')+'.ogg'],rate:1,gain:.28,maxDuration:action==='death'?4:2};
+ if(kind==='dragon')return {files:localDragonReferenceAudio?['assets/sfx/dragon2/'+(action==='spawn'?'flap':action==='hurt'?'hurt':action==='death'?'death':'attack')+'.ogg']:action==='spawn'?files('rpg','cloth3,cloth4'):action==='hurt'?oga('creature_hurt_01,creature_hurt_02'):action==='death'?oga('creature_die_01'):oga('creature_monster_01'),rate:1,gain:.28,maxDuration:action==='death'?4:2};
  if(kind==='wolf')return {files:[`assets/sfx/wolf/${action==='spawn'?'howl':action==='death'?'whimper':action==='hurt'?'yelp':'snarl'}.wav`],rate:1,gain:action==='spawn'?.23:.28,maxDuration:action==='spawn'?2.4:1};
  if(kind==='panther'){
   const panther={

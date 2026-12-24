@@ -43,7 +43,10 @@ async function verify(){
  const {drawGreyhavenHorse}=await import('./src/greyhaven-stable-art.mjs');
  const {directionVector}=await import('./src/player-motion.mjs');
  const {ASTRAL_BRIDLE}=await import('./src/museum-relic-items.mjs');
- const {give}=await import('./src/items.mjs');
+ const {give,freshCharacter}=await import('./src/items.mjs');
+ const {Profiles}=await import('./src/profiles.mjs');
+ const {hasStableAccess}=await import('./src/greyhaven-stable-access.mjs');
+ const {greyhavenStableBlocked}=await import('./src/greyhaven-stables.mjs');
  const {saveSession,restoreSession}=await import('./src/session.mjs');
  const checks=[],images={},positions={};
  const check=(condition,label)=>{if(!condition)throw Error(label);checks.push(label);};
@@ -87,9 +90,9 @@ async function verify(){
  step(1);
 
  place(17994,2258);trainInteraction(g,p);
- check(!greyhavenCastDialogue(g,p).choices.some(c=>c.action==='ride-pinto'),'Free riding is locked before a win.');
- p.npcQuests.greyhavenStables.bestRace=6.2;
- check(greyhavenCastDialogueAction(g,p,'ride-pinto')&&p.stableHorseId,'An existing winning record unlocks stable checkout.');
+ check(greyhavenCastDialogue(g,p).choices.some(c=>c.action==='ride-pinto'),'A stable key unlocks riding before a race win.');
+ p.ui=null;place(17964,2254);
+ check(/MOUNT STABLE PINTO/.test(trainPrompt(g,p))&&trainInteraction(g,p)&&p.stableHorseId,'Interact directly saddles the pinto without winning the race.');
  step(1);const begin=pose();step(8,{y:1});const walk=pose();
  check(walk.speed>85&&walk.speed<100&&distance(walk,begin)>30,'The pinto walks at full stick displacement.');
  draw('07-free-ride-walk');
@@ -221,5 +224,27 @@ async function verify(){
   }
  }
  images['07-all-native-horse-views']=lineup.toDataURL().split(',')[1];
+ // Character storage uses an isolated real profile in this muted test process.
+ const profiles=new Profiles();profiles.save=async()=>{};
+ profiles.data.heroes=[freshCharacter('stable-key-test','Keyed'),freshCharacter('stable-locked-test','Locked')];
+ const oldGame=new Game(()=>.5,{deferWorld:true}),oldPlayer=oldGame.addPlayer('keyboard','Keyed');
+ profiles.assign(oldPlayer,profiles.data.heroes[0]);oldPlayer.npcQuests.greyhavenStables={stableUnlocked:true,dayStep:3};
+ await profiles.capture(oldGame);
+ const newer=new Game(()=>.5,{deferWorld:true}),keyed=newer.addPlayer('keyboard','Keyed'),locked=newer.addPlayer('gamepad-0','Locked');
+ profiles.assign(keyed,profiles.data.heroes[0]);profiles.assign(locked,profiles.data.heroes[1]);
+ check(enterWildLands(newer,{persistent:true}).ok,'A new expedition starts with separately selected characters.');
+ newer.trainTest.terrainStream?.worker.terminate();delete newer.trainTest.terrainStream;newer.trainTest.streamDisabled=true;newer.trainTest.preparing=false;
+ keyed.invuln=locked.invuln=999;
+ check(hasStableAccess(keyed)&&!hasStableAccess(locked)&&!greyhavenStableBlocked(newer,17964,2236,6),'The key and open gate survive new expeditions without unlocking another character.');
+ Object.assign(keyed,{x:17964,y:2254,jumpHeight:0,swimming:false,ui:null});
+ Object.assign(locked,{x:17969,y:2254,jumpHeight:0,swimming:false,ui:null});
+ check(!/MOUNT STABLE PINTO/i.test(trainPrompt(newer,locked)),'An unkeyed co-op player cannot mount the available pinto.');
+ check(/MOUNT STABLE PINTO/i.test(trainPrompt(newer,keyed))&&trainInteraction(newer,keyed)&&keyed.stableHorseId,'A newly loaded keyed character mounts before racing Kay.');
+ for(let i=0;i<86;i++)newer.update(.05,{keyboard:{y:1,horseSpur:i%38===0}});
+ check(keyed.y>2543,'Free riding crosses the old race-course boundary using ordinary movement.');
+ newer.update(.05,{keyboard:{interact:true}});
+ check(!keyed.stableHorseId,'Dismount returns the keyed explorer to outdoor movement.');
+ const roundTrip=restoreSession(JSON.parse(JSON.stringify(saveSession(newer))));
+ check(hasStableAccess(roundTrip.players.find(q=>q.profileId==='stable-key-test'))&&!hasStableAccess(roundTrip.players.find(q=>q.profileId==='stable-locked-test')),'Checkpoint restore keeps each character’s own key.');
  return {checks,images,positions};
 }

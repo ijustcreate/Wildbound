@@ -8,7 +8,7 @@ import {WILD_LANDS_SITES} from './wild-lands-content.mjs';
 import {WILD_LANDS_STOPS,WILD_LANDS_GATES,WILD_LANDS_REDWOOD_DESTINATIONS,wildLandsTravel} from './wild-lands-world.mjs';
 import {openTrainEditor,requestTrainRoute,repairTrain} from './train-test.mjs';
 import {ITEMS,give as giveItem} from './items.mjs';
-import {spawnEventTestBoard} from './event-test-board.mjs';
+import {spawnEventTestBoard,removeEventTestBoard} from './event-test-board.mjs';
 
 export function spawnDebugItem(game,ownerId,type,amount,destination='inventory') {
  const p=game.players.find(p=>String(p.id)===String(ownerId));
@@ -114,7 +114,7 @@ export function createGameDebug({getGame,events,items,metrics,onPerformanceChang
    start.onclick=()=>say(startHouseHorde(getGame(),ownerId,Number(sizes.value)));
    const boardActions=el('div',null,'debug-tools');
    const board=el('button','Spawn / restart test board');board.dataset.debug='test-board';board.onclick=()=>say(spawnEventTestBoard(getGame(),ownerId));boardActions.append(board);
-   const remove=el('button','Remove test board');remove.dataset.debug='remove-test-board';remove.onclick=()=>{getGame().eventTestBoard=null;getGame().persist();say({ok:true,message:'Event test board removed.'});};boardActions.append(remove);eventsGroup.append(boardActions,el('p','Hit the test board to spawn events in order. Players keep their current turn.'));
+   const remove=el('button','Remove test board');remove.dataset.debug='remove-test-board';remove.onclick=()=>{removeEventTestBoard(getGame());getGame().persist();say({ok:true,message:'Event test board removed.'});};boardActions.append(remove);eventsGroup.append(boardActions,el('p','Hit the test board to spawn events in order. Players keep their current turn.'));
    const itemsGroup=group('Items');
    const itemLabel=el('label','Item'),item=el('select');item.dataset.debug='item';
    Object.entries(items).filter(([,v])=>v).sort((a,b)=>(a[1].name||a[0]).localeCompare(b[1].name||b[0])).forEach(([id,v])=>{const o=el('option',`${v.name||id} (${id})`);o.value=id;item.append(o);});itemLabel.append(item);itemsGroup.append(itemLabel);

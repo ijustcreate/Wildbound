@@ -34,10 +34,10 @@ test('multiple players keep tutor available and open conversation defers departu
 });
 test('friendly mouse teaches wand users; direct buy unavailable; free gift once; trade food not gold',()=>{
  const p={inventory:[{type:'apple',qty:2}],equipment:{},coins:10,field:{}},g={persist(){}};
- assert.match(witchView(p).text,/Oh, hello there!/);assert.ok(!witchView(p).choices.some(c=>c.action==='buy'));
+ assert.match(witchView(p).text,/Psst! Over here, dear friend/);assert.ok(!witchView(p).choices.some(c=>c.action==='buy'||c.action==='teach'));assert.ok(witchView(p).choices.some(c=>c.action==='trade-menu'));const empty={inventory:[],equipment:{},field:{}};assert.ok(witchView(empty).choices.some(c=>c.action==='trade-menu'));assert.match(witchView(empty,true).text,/Bring me a spare morsel/);assert.ok(!witchView(empty,true).choices.some(c=>c.action.startsWith('trade:')));
  assert.equal(witchAction(g,p,'buy'),witchView(p).text);assert.equal(p.coins,10);
  assert.equal(witchView(p,true).choices[0].action,'trade:apple');witchAction(g,p,'trade:apple');assert.equal(count(p,'apple'),1);assert.equal(count(p,'floo_powder'),1);assert.equal(p.coins,10);
- give(p.inventory,'starter_wand');witchAction(g,p,'teach');assert.ok(knowsFloo(p,'homestead'));
+ give(p.inventory,'starter_wand');assert.ok(witchView(p).choices.some(c=>c.action==='teach'));witchAction(g,p,'teach');assert.ok(knowsFloo(p,'homestead'));
  witchAction(g,p,'gift');witchAction(g,p,'gift');assert.equal(count(p,'floo_powder'),4);
 });
 test('food classification and full pack exchange is atomic; stale choices cannot consume or grant',()=>{
