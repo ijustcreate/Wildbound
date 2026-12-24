@@ -34,3 +34,6 @@ body.touch-input-enabled:has(#hero-overlays.physical-reader-expanded) .touch-con
 #hero-overlays.physical-reader-expanded:has(.plr-page-focus){background:#172920!important;background-image:none!important}
 #hero-overlays .hero-panel.physical-library-session:has(.plr-page-focus) .plr-reader{background:#172920!important;background-image:none!important}
 #hero-overlays.physical-reader-expanded:has(.plr-page-focus){inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)!important}
+
+/* The game mobile HUD must not shrink or wrap reader touch labels. */
+#hero-overlays .hero-panel.portable-library-session .plr-reader.plr-page-focus .plr-footer button{min-height:44px!important;min-width:44px!important;font:600 12px/1.1 Georgia,serif!important;white-space:nowrap!important;padding:5px 4px!important}
