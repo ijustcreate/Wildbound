@@ -4,6 +4,7 @@ const { execFileSync } = require('node:child_process');
 const {checkSyntax} = require('./check-syntax.cjs');
 const { reserveBuildVersion } = require('./build-version.cjs');
 const { bundleWeb } = require('./bundle-web.cjs');
+const {addOfflineSettings,generateOfflineRelease}=require('./offline-release.cjs');
 const {selectedBuildIcon}=require('../desktop-release.cjs');
 const root = path.resolve(__dirname, '..');
 // Publish only game files. Never include desktop saves, credentials, or tooling.
@@ -48,7 +49,7 @@ for (const folder of ['src', 'assets', 'worlds', 'vendor/claude-pxl']) fs.cpSync
 fs.mkdirSync(path.join(output, 'authored'));
 if (fs.existsSync(path.join(root, 'authored', 'rigs.json'))) fs.copyFileSync(path.join(root, 'authored', 'rigs.json'), path.join(output, 'authored', 'rigs.json'));
 fs.writeFileSync(path.join(output, '.nojekyll'), '');
-bundleWeb(root, output, html).then(bundledHtml => {
+bundleWeb(root, output, versioned ? addOfflineSettings(html) : html).then(bundledHtml => {
   if (git('rev-parse', 'HEAD') !== sourceCommit) throw Error('The checkout commit changed during packaging. Rebuild from the intended revision.');
   fs.writeFileSync(webIndex, bundledHtml);
   const manifest = {
@@ -60,6 +61,7 @@ bundleWeb(root, output, html).then(bundledHtml => {
     path: versioned ? `releases/${version}/` : null,
   };
   fs.writeFileSync(path.join(output, 'web-build.json'), JSON.stringify(manifest, null, 2) + '\n');
+  if(versioned) console.log('Offline release',generateOfflineRelease(output,version));
   console.log(output);
 }).catch(error => {
   console.error(error);

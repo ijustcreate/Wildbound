@@ -29,6 +29,13 @@ export function mountWebUpdate({panel, save}) {
   button.onclick = async () => {
     button.disabled = true;
     if (available) {
+      try {
+        const offline=await window.wildboundOfflineStatus?.();
+        if(offline&&newerVersion(available,offline.version)){
+          announce('Offline '+offline.version+' is installed. Download '+available+' in Gameplay Settings before switching.');
+          available=null;button.textContent='Check for update';button.disabled=false;return;
+        }
+      }catch{announce('Could not check the offline installation. Reopen Gameplay Settings and retry.');button.disabled=false;return;}
       announce('Saving before loading the new build…');
       try {
         await save();
@@ -54,6 +61,11 @@ export function mountWebUpdate({panel, save}) {
       const {version} = await response.json();
       if (typeof version !== 'string' || !releaseVersion.test(version)) throw Error('Invalid release version');
       if (newerVersion(version, current)) {
+        const offline=await window.wildboundOfflineStatus?.();
+        if(offline&&newerVersion(version,offline.version)){
+          announce('Offline '+offline.version+' is installed. Download '+version+' in Gameplay Settings before switching.');
+          available=null;button.textContent='Check for update';return;
+        }
         available = version;
         button.textContent = 'Save and load ' + version;
         announce('Alpha ' + version + ' is available.');

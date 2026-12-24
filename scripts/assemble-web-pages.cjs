@@ -37,6 +37,13 @@ alphaManifest.icons = alphaManifest.icons.map(icon => ({...icon, src: target + i
 fs.writeFileSync(path.join(alpha, 'index.html'), alphaHtml);
 fs.writeFileSync(path.join(alpha, 'wildbound.webmanifest'), JSON.stringify(alphaManifest, null, 2) + '\n');
 fs.copyFileSync(path.join(build, 'web-build.json'), path.join(alpha, 'web-build.json'));
+// The stable offline shell is generated from the exact same release HTML and
+// manifest; publish it verbatim so foreground download and online launch agree.
+if (fs.existsSync(path.join(build,'offline-files.json'))) {
+  fs.copyFileSync(path.join(build,'offline-shell.html'),path.join(alpha,'index.html'));
+  fs.copyFileSync(path.join(build,'offline.webmanifest'),path.join(alpha,'wildbound.webmanifest'));
+  fs.copyFileSync(path.join(build,'src/offline-worker.js'),path.join(pages,'offline-worker.js'));
+}
 const feedback = path.join(pages, 'feedback');
 fs.mkdirSync(feedback,{recursive:true});
 const feedbackPage=fs.readFileSync(path.join(root,'docs/web-feedback.html'),'utf8');
