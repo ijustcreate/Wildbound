@@ -111,7 +111,7 @@ export function createPortableLibraryReader({container=document.body,onClose,onP
   const help=element('div','plr-help','Left / Right · Turn page  •  Up / Down · Read  •  Contents · Y / X  •  Back · Close');
   root.append(header,stage,footer,help);container.append(root);
   let active=false,record=null,selected=null,index=0,single=false,tocOpen=false,chapterCursor=0,request=0;
-  let localPageChange,localClose,localModeChange,axisX=0,axisY=0,priorButtons=[],blurResize,resizeTimer;
+  let localPageChange,localClose,localModeChange,localBookmarkChange,markedPage=null,markButton,returnMarkButton,axisX=0,axisY=0,priorButtons=[],blurResize,resizeTimer;
   let mode=initialMode==='ereader'?'ereader':'book',physical=null,zoom=1,panOn=false,panDrag=null,physicalToken=0,pageFocus=false,focusPanX=0,focusPanY=0,focusScale=0,focusZoom=1,gesture=null,pinch=null;
   const pointers=new Map();
   const readerHelp=help.textContent,physicalHelp='Drag a page corner · L / R turn · LT / RT zoom · Right stick pan · View mode · B close';
@@ -225,7 +225,7 @@ export function createPortableLibraryReader({container=document.body,onClose,onP
       if(event==='pointercancel'||!current||current.id!==e.pointerId||current.pan||zoom!==1)return;
       const dx=e.clientX-current.x,dy=e.clientY-current.y;
       if(Math.abs(dx)>=36&&Math.abs(dx)>Math.abs(dy)*1.25){move(dx<0?1:-1);return;}
-      if(Math.hypot(dx,dy)<8&&physical?.state()?.closed)physical.turnPage(1);
+      if(Math.hypot(dx,dy)<8){if(physical?.activateBookmark(e))return;if(physical?.state()?.closed)physical.turnPage(1);}
       return;
     }
     if(panDrag?.id===e.pointerId){panDrag=null;gesturesCapture(e);}
@@ -242,7 +242,7 @@ export function createPortableLibraryReader({container=document.body,onClose,onP
       onPageChange:page=>{if(token!==physicalToken||!active||mode!=='book')return;index=page;(localPageChange||onPageChange)?.(page,selected);},
       onDraw:state=>{if(token!==physicalToken||!active||mode!=='book'||(!pageFocus&&zoom>1))return;fitPhysical(false,state);},
       onState:state=>{if(token!==physicalToken||!record)return;labelPhysical(state);fitPhysical();},onError:message=>{if(token!==physicalToken||!active)return;status.hidden=false;status.textContent=message+' • ';status.append(button('Read in E-reader',()=>setMode('ereader'),'plr-control'));}});
-    physical.setFocusMode(pageFocus);const ok=await physical.open(record,index);if(!active||token!==physicalToken||mode!=='book')return false;if(ok){status.hidden=true;syncContents();syncPageFocus();fitPhysical();labelPhysical(physical.state());return true;}return false;
+    physical.setFocusMode(pageFocus);const ok=await physical.open(record,index);if(!active||token!==physicalToken||mode!=='book')return false;if(ok){physical.setBookmark(markedPage);status.hidden=true;syncContents();syncPageFocus();fitPhysical();labelPhysical(physical.state());return true;}return false;
   }
   async function setMode(value){const nextMode=value==='ereader'?'ereader':'book';if(!active)return false;if(mode===nextMode&&record)return true;mode=nextMode;tocOpen=false;syncModeClass();(localModeChange||onModeChange)?.(mode);return record?displayMode():true;}
   function jump(page,direction=0,notify=true) {
@@ -265,7 +265,7 @@ export function createPortableLibraryReader({container=document.body,onClose,onP
     contentsPane.hidden=!tocOpen;
     toc.setAttribute('aria-expanded',String(tocOpen));
     if(!tocOpen)return;
-    const rows=[...contentsPane.querySelectorAll('.plr-contents-choice')];
+    const rows=[...contentsPane.querySelectorAll('.plr-contents-choice')];if(markButton)markButton.textContent=markedPage===index?'Bookmark set on this page':'Place bookmark on page '+(index+1);if(returnMarkButton){returnMarkButton.textContent=Number.isInteger(markedPage)?'Return to bookmark · page '+(markedPage+1):'No fixed bookmark yet';returnMarkButton.disabled=!Number.isInteger(markedPage);}
     rows.forEach((b,i)=>{b.classList.toggle('plr-selected',i===chapterCursor);if(i===chapterCursor)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');});
     if(focus){const chosen=rows[chapterCursor];chosen?.scrollIntoView({block:'nearest',inline:'nearest'});}
   }
@@ -273,8 +273,8 @@ export function createPortableLibraryReader({container=document.body,onClose,onP
     if(!record)return false;
     tocOpen=!!value;
     if(tocOpen) {
-      chapterCursor=Math.max(0,record.contents.findLastIndex(c=>c.page<=index)+1);
-      chapterCursor=clamp(chapterCursor,0,record.contents.length);
+      chapterCursor=Math.max(0,record.contents.findLastIndex(c=>c.page<=index)+1);if(chapterCursor>0)chapterCursor+=2;
+      chapterCursor=clamp(chapterCursor,0,record.contents.length+2);
     }
     syncContents(tocOpen);
     return tocOpen;
@@ -297,7 +297,7 @@ export function createPortableLibraryReader({container=document.body,onClose,onP
     const meta=portableLibraryBook(bookId);
     if(!meta)return false;
     const token=++request;active=true;selected=meta;record=null;tocOpen=false;index=0;
-    stopPhysical();localClose=options.onClose;localPageChange=options.onPageChange;localModeChange=options.onModeChange;mode=(options.mode??initialMode)==='ereader'?'ereader':'book';syncModeClass();
+    stopPhysical();localClose=options.onClose;localPageChange=options.onPageChange;localModeChange=options.onModeChange;localBookmarkChange=options.onBookmarkChange;markedPage=Number.isInteger(options.bookmark)?options.bookmark:null;mode=(options.mode??initialMode)==='ereader'?'ereader':'book';syncModeClass();
     root.hidden=false;
     root.style.setProperty('--plr-cover',meta.coverColor);
     title.textContent=meta.title;author.textContent=meta.author;cover.textContent=glyphs[meta.motif]||'✦';
@@ -312,6 +312,7 @@ export function createPortableLibraryReader({container=document.body,onClose,onP
       contentsPane.replaceChildren(element('h3','','Contents'));
       const list=element('div','plr-contents-list');
       list.append(button('First page',()=>jump(0),'plr-contents-choice'));
+      markButton=button('Place bookmark',()=>{markedPage=index;physical?.setBookmark(index);localBookmarkChange?.(index,selected);toggleContents(false);},'plr-contents-choice');returnMarkButton=button('Return to bookmark',()=>{if(Number.isInteger(markedPage))jump(markedPage);},'plr-contents-choice');list.append(markButton,returnMarkButton);
       for(const entry of record.contents||[])list.append(button(entry.label,()=>jump(entry.page),'plr-contents-choice'));
       contentsPane.append(list,button('Return to book',()=>toggleContents(false),'plr-control'));
       const ok=await displayMode();if(!ok||!active||token!==request)return false;if(options.focusOnOpen??focusOnOpen)root.focus({preventScroll:true});return true;
@@ -339,11 +340,10 @@ export function createPortableLibraryReader({container=document.body,onClose,onP
     body?.scrollBy({top:direction*Math.max(62,body.clientHeight*.24),behavior:'auto'});
   }
   function chapterStep(direction){
-    chapterCursor=clamp(chapterCursor+direction,0,record?.contents?.length||0);syncContents(true);
+    chapterCursor=clamp(chapterCursor+direction,0,(record?.contents?.length||0)+2);syncContents(true);
   }
   function chooseChapter(){
-    const target=chapterCursor===0?0:record?.contents?.[chapterCursor-1]?.page;
-    if(target!==undefined)jump(target);
+    const row=contentsPane.querySelectorAll('.plr-contents-choice')[chapterCursor];if(row&&!row.disabled)row.click();
   }
   root.addEventListener('keydown',e=>{
     if(!active)return;

@@ -25,7 +25,7 @@ import {drawBansheeSteps} from './banshee-steps.mjs';
 import {merchantPanel} from './merchant-ui.mjs';
 import {npcDialoguePanel,drawNpcDialoguePortraits} from './npc-dialogue-ui.mjs';
 import {createPortableLibraryReader} from './portable-library-reader.mjs';
-import {libraryPage,libraryReadingMode,closeLibraryReader} from './library-loans.mjs';
+import {libraryPage,libraryBookmark,libraryReadingMode,closeLibraryReader} from './library-loans.mjs';
 import {measureForgeRows} from './saber-forge-navigation.mjs';
 import {getNpcQuestRevision} from './npc-quest-data.mjs';
 import {quiverType} from './quiver.mjs';
@@ -555,7 +555,7 @@ export class HeroUI {
         panel.portableReaderUi=ui;
         panel.portableReader=createPortableLibraryReader({container:mount,focusOnOpen:p.device==='keyboard'});
         ui.libraryMode=libraryReadingMode(p);
-        panel.portableReader.open(ui.libraryBook,{mode:ui.libraryMode,page:libraryPage(p,ui.libraryBook),onPageChange:(page,book)=>{if(p.ui===ui&&Number.isInteger(page)&&page!==libraryPage(p,ui.libraryBook)){libraryPage(p,ui.libraryBook,page);game.persist?.();}},onModeChange:mode=>{if(p.ui===ui&&(mode==='book'||mode==='ereader')){const old=libraryReadingMode(p);ui.libraryMode=libraryReadingMode(p,mode);panel.classList.toggle('physical-library-session',mode==='book');this.layoutKey=null;for(const pane of this.splitPanes.values())pane.layoutKey=null;if(old!==mode)game.persist?.();}},onClose:()=>{if(p.ui===ui)closeLibraryReader(p);}});
+        panel.portableReader.open(ui.libraryBook,{mode:ui.libraryMode,page:libraryPage(p,ui.libraryBook),bookmark:libraryBookmark(p,ui.libraryBook),onBookmarkChange:(page,book)=>{if(p.ui===ui&&Number.isInteger(page)){libraryBookmark(p,ui.libraryBook,page);game.persist?.();}},onPageChange:(page,book)=>{if(p.ui===ui&&Number.isInteger(page)&&page!==libraryPage(p,ui.libraryBook)){libraryPage(p,ui.libraryBook,page);game.persist?.();}},onModeChange:mode=>{if(p.ui===ui&&(mode==='book'||mode==='ereader')){const old=libraryReadingMode(p);ui.libraryMode=libraryReadingMode(p,mode);panel.classList.toggle('physical-library-session',mode==='book');this.layoutKey=null;for(const pane of this.splitPanes.values())pane.layoutKey=null;if(old!==mode)game.persist?.();}},onClose:()=>{if(p.ui===ui)closeLibraryReader(p);}});
       } else if(p.ui?.shop==='npc-dialogue'){
         panel.npcDialogueControls=this.controllerText(game,p);
         npcDialoguePanel(panel,game,p,button);

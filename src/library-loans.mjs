@@ -40,6 +40,7 @@ export function returnLibraryBook(g,p,id,discard=false){
  if(discard&&known)s.manners=true;
  g.persist?.();return true;
 }
+export function libraryBookmark(p,id,page){const b=portableLibraryBook(id);if(!b)return null;const s=libraryState(p);s.bookmarks??={};const clampPage=n=>Math.max(0,Math.min(b.pageCount-1,n));if(Number.isInteger(page))s.bookmarks[b.id]=clampPage(page);return Number.isInteger(s.bookmarks[b.id])?clampPage(s.bookmarks[b.id]):null;}
 export function libraryPage(p,id,page){const b=portableLibraryBook(id);if(!b)return 0;const s=libraryState(p);const clampPage=n=>Number.isInteger(n)?Math.max(0,Math.min(b.pageCount-1,n)):0;if(Number.isInteger(page))s.pages[b.id]=clampPage(page);return clampPage(s.pages[b.id]);}
 // Default for all new characters is the physical book. Optional easy-reading preference belongs to the character, never the console.
 export function libraryReadingMode(p,mode){const s=libraryState(p);if(mode==='book'||mode==='ereader')s.readingMode=mode;return s.readingMode==='ereader'?'ereader':'book';}

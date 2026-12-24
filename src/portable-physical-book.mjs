@@ -26,7 +26,7 @@ export function createPhysicalBook({canvas,onPageChange,onDraw,onState,onError}=
  const automaticFolio=n=>n+1;
  const coverContent=edge=>edge==='front'?{title:record?.title||'',font:'serif',placement:'center'}:{};
  const images=new Map();let lastRender={triangles:0,backend:'idle',turns:0};
- let bookmarkPage=0,coverReturnPage=null,focusMode=false,focusShift=null;
+ let bookmarkPage=0,coverReturnPage=null,focusMode=false,focusShift=null,edgeBookmark=null,ribbonHit=null;
  const userPage=()=>Math.min(Math.max(0,spread*2-1),Math.max(0,readingPageCount()-1));
  function assetImage(src){
    let entry=images.get(src);
@@ -890,12 +890,12 @@ function updateManualPageTurn(pointer){
  function focusSideFor(page=bookmarkPage,atSpread=spread){return page===atSpread*2?1:-1;}
  function leafFrame(side){
    const amount=side<0?spread/(spreadCount()-1):1-spread/(spreadCount()-1),chain=resting(side,clamp(amount));
-   const outer=side<0?0:1024,seam=side<0?BOARD_SEAM:SPINE_END;
+   const outer=side<0?0:1024,seam=side<0?SPINE_END:BOARD_SEAM;
    const pts=[coverPoint(outer,0),coverPoint(outer,565),coverPoint(seam,0),coverPoint(seam,565),
      ...chain.map(q=>project(q,0)),...chain.map(q=>project(q,1))];
    const xs=pts.map(q=>q.x),ys=pts.map(q=>q.y);
    // Keep the bevel, paper block and a small margin around the selected leaf.
-   const left=Math.min(...xs)-(side>0?15:6),right=Math.max(...xs)+(side<0?15:6),top=Math.min(...ys)+12,bottom=Math.max(...ys)-2;
+   const left=Math.min(...xs)-7,right=Math.max(...xs)+7,top=Math.min(...ys)-3,bottom=Math.max(...ys)+20;
    return {x:left,y:top,width:right-left,height:bottom-top,cx:(left+right)/2,cy:(top+bottom)/2,side};
  }
  function focusBounds(){
@@ -914,7 +914,7 @@ function updateManualPageTurn(pointer){
    let left=Math.min(a.x,b.x),right=Math.max(a.x+a.width,b.x+b.width);
    // The opaque cover/paper occupies a tighter, known region than the
    // transparent 1000x680 material canvas. Keep a small shadow margin.
-   let top=Math.min(a.y,b.y)+9,bottom=Math.max(a.y+a.height,b.y+b.height)-7;
+   let top=Math.min(a.y,b.y)+5,bottom=Math.max(a.y+a.height,b.y+b.height)-9;
    if(coverMotion||closedEdge){const width=(a.width+b.width)*.5;left=CX-width*.66;right=CX+width*.66;top-=15;bottom+=20;}
    if(motion){const chain=turnChain(motion.direction,motion.progress);
      for(let u=0;u<=16;u++)for(let v=0;v<=8;v++){
@@ -925,20 +925,33 @@ function updateManualPageTurn(pointer){
    return {x:left,y:top,width:right-left,height:bottom-top,cx:(left+right)/2,cy:(top+bottom)/2};
  }
  function clipFocusedLeaf(){
-   // Idle portrait camera shows only this sewn half; on a real turn the
-   // complete mesh remains visible and the camera follows the moving fold.
-   const side=focusSideFor(),anchor=[];
-   for(let i=0;i<=16;i++){const p=pageBindingAnchor(i/16);anchor.push({x:p.x-side*(10+9*smooth((i/16-.84)/.16)),y:p.y});}
-   const first=anchor[0],last=anchor.at(-1),edge=side>0?W+100:-100;
-   path([{x:first.x,y:-100},...anchor,{x:last.x-side*4,y:625},{x:last.x-side*4,y:H+100},{x:edge,y:H+100},{x:edge,y:-100}]);ctx.clip();
+   // Include the complete selected board and flexible spine. The boundary
+   // now falls at the opposite board joint, not across the selected leaf.
+   const side=focusSideFor(),seam=side<0?SPINE_END:BOARD_SEAM;
+   const top=coverPoint(seam,0),bottom=coverPoint(seam,565),edge=side>0?W+100:-100;
+   path([{x:top.x,y:-100},top,bottom,{x:bottom.x,y:H+100},{x:edge,y:H+100},{x:edge,y:-100}]);ctx.clip();
  }
+ function paintRibbon(chain,side,hidden=false){
+   // Same material-coordinate edge mount used for Pixel Book inserts. A
+   // hidden mark follows its real depth in the stack, not screen position.
+   const u=.24,wide=.045,v=hidden?1.005:.925;
+   const a=project(sampleChain(chain,u),v),c=project(sampleChain(chain,u+wide),v);
+   const b={x:a.x+side*1.5,y:a.y+(hidden?22:50)},d={x:c.x+side*1.5,y:c.y+(hidden?22:50)};
+   const tip={x:(b.x+d.x)/2,y:(b.y+d.y)/2-5},g=ctx.createLinearGradient(a.x,a.y,c.x,c.y);
+   g.addColorStop(0,'#4c1e2d');g.addColorStop(.32,'#a6424d');g.addColorStop(.70,'#84303e');g.addColorStop(1,'#4e1a29');
+   ctx.save();ctx.shadowColor='#21141588';ctx.shadowOffsetY=2;ctx.shadowBlur=2;ctx.fillStyle=g;path([a,c,d,tip,b]);ctx.fill();ctx.shadowBlur=0;ctx.shadowOffsetY=0;ctx.strokeStyle='#d1a24f';ctx.lineWidth=.75;ctx.stroke();
+   ctx.strokeStyle='#ecbf70';ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(mix(a.x,c.x,.22),mix(a.y,c.y,.22)+2);ctx.lineTo(mix(b.x,d.x,.22),mix(b.y,d.y,.22)-5);ctx.moveTo(mix(a.x,c.x,.78),mix(a.y,c.y,.78)+2);ctx.lineTo(mix(b.x,d.x,.78),mix(b.y,d.y,.78)-5);ctx.stroke();ctx.restore();
+   const xs=[a.x,c.x,b.x,d.x],ys=[a.y,c.y,b.y,d.y];ribbonHit={x:Math.min(...xs)-5,y:Math.min(...ys)-4,w:Math.max(...xs)-Math.min(...xs)+10,h:Math.max(...ys)-Math.min(...ys)+8};
+ }
+ function ribbonAt(event){if(!ribbonHit||motion||coverMotion||focusShift)return false;const p=grabPoint(event),b=ribbonHit;return p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h;}
+ function activateBookmark(event){if(!ribbonAt(event))return false;if(Number.isInteger(edgeBookmark)&&edgeBookmark!==bookmarkPage)jump(edgeBookmark);return true;}
  function notifyView(){
    onDraw?.({turning:!!motion||!!focusShift||!!coverMotion,progress:motion?.progress??focusShift?.progress??0,spread,
      focusBounds:focusBounds(),wholeBounds:wholeBounds(),backend:lastRender.backend,triangles:lastRender.triangles});
  }
  function draw(){
    if(!loaded||!active)return;
-   tocHitAreas=[];paperSurfaceFrame=false;
+   tocHitAreas=[];ribbonHit=null;paperSurfaceFrame=false;
    ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
    ctx.clearRect(0,0,W,H);ctx.imageSmoothingEnabled=false;
    if(appliedPaletteKey!==JSON.stringify(bookContent.palette))applyBookPalette(false);
@@ -954,10 +967,10 @@ function updateManualPageTurn(pointer){
    let leftNumber=spread*2-1,rightNumber=spread*2;
    if(motion){if(motion.direction===1)rightNumber=turnDestination()*2;else leftNumber=turnDestination()*2-1;}
    if(leftNumber<0)drawInside(-1);if(rightNumber>=pageCount)drawInside(1);
-   if(leftNumber>=0)stacks(left,-1,clamp(fractional/(spreadCount()-1)),leftNumber);
-   if(rightNumber<pageCount)stacks(right,1,clamp(1-fractional/(spreadCount()-1)),rightNumber);
-   if(leftNumber>=0){mesh(left,litViewport(leftNumber,left,-1),-1);registerReadOnlyContents(leftNumber,left,-1);}
-   if(rightNumber<pageCount){mesh(right,litViewport(rightNumber,right,1),1);registerReadOnlyContents(rightNumber,right,1);}
+   if(leftNumber>=0&&(!focused||focusSideFor()<0))stacks(left,-1,clamp(fractional/(spreadCount()-1)),leftNumber);
+   if(rightNumber<pageCount&&(!focused||focusSideFor()>0))stacks(right,1,clamp(1-fractional/(spreadCount()-1)),rightNumber);
+   if(leftNumber>=0&&(!focused||focusSideFor()<0)){mesh(left,litViewport(leftNumber,left,-1),-1);registerReadOnlyContents(leftNumber,left,-1);}
+   if(rightNumber<pageCount&&(!focused||focusSideFor()>0)){mesh(right,litViewport(rightNumber,right,1),1);registerReadOnlyContents(rightNumber,right,1);}
    if(motion){
       const chain=turnChain(motion.direction,motion.progress);
       castShadowFallback(chain,left);castShadowFallback(chain,right);
@@ -967,11 +980,18 @@ function updateManualPageTurn(pointer){
    }
    if(leftNumber<0)cover({x:512,y:530,w:512,h:35});else if(rightNumber>=pageCount)cover({x:0,y:530,w:512,h:35});else cover({x:0,y:530,w:1024,h:35});
    if(leftNumber<0)redrawInsideCorner(-1);if(rightNumber>=pageCount)redrawInsideCorner(1);
-   if(!motion){
-     const side=bookmarkPage===spread*2&&rightNumber<pageCount?1:-1,chain=side>0?right:left;
-     if(side>0&&rightNumber<readingPageCount()||side<0&&leftNumber>=0&&leftNumber<readingPageCount()){
-       const a=project(sampleChain(chain,.17),.88),b=project(sampleChain(chain,.17),1.12),d=project(sampleChain(chain,.205),1.12),c=project(sampleChain(chain,.205),.88);
-       ctx.save();ctx.fillStyle='#8e3537';path([a,c,d,{x:(b.x+d.x)/2,y:Math.min(b.y,d.y)-5},b]);ctx.fill();ctx.strokeStyle='#d5a76a';ctx.lineWidth=.9;ctx.stroke();ctx.restore();
+   if(!motion&&!focusShift){
+     const mark=Number.isInteger(edgeBookmark)?edgeBookmark:bookmarkPage;
+     const markedSide=mark===leftNumber?-1:mark===rightNumber?1:mark<spread*2?-1:1;
+     const side=focused?focusSideFor():markedSide;
+     const top=side<0?left:right,visible=mark===(side<0?leftNumber:rightNumber);
+     if(visible)paintRibbon(top,side);
+     else if(Number.isInteger(edgeBookmark)){
+       const load=side<0?fractional/(spreadCount()-1):1-fractional/(spreadCount()-1),leaf=Math.floor(mark/2),leaves=pageCount/2;
+       const fraction=side<0?clamp((leaf+.5)/Math.max(1,spread)):clamp((leaves-leaf-.5)/Math.max(1,leaves-spread));
+       const depth=pageBlockDepth(load),book=bookState(),fore=side*(depth*.30+Math.max(0,side*(book.coverShift-book.shift)));
+       const chain=top.map(p=>({...p,x:p.x+fore*(1-fraction)*p.u,z:elevationZ(pageElevation(p.z)-layerDepth(load,p.u)*(1-fraction))}));
+       paintRibbon(chain,side,true);
      }
    }
    ctx.restore();notifyView();
@@ -1025,6 +1045,7 @@ function updateManualPageTurn(pointer){
    if(!loaded||!active||focusMode||e.button!==0)return;
    if(closedEdge){animateCover(closedEdge,false);e.preventDefault();return;}
    if(motion||coverMotion)return;
+   if(activateBookmark(e)){e.preventDefault();return;}
    const p=grabPoint(e),toc=tocHitAreas.find(a=>p.x>=a.x&&p.x<=a.x+a.w&&p.y>=a.y&&p.y<=a.y+a.h);
    if(toc){jump(toc.target);e.preventDefault();return;}
    const leaf=pageAt(p);if(!leaf||Math.abs(p.x-pageBindingAnchor(.5).x)<65)return;
@@ -1085,5 +1106,5 @@ function updateManualPageTurn(pointer){
    };
    raf=requestAnimationFrame(frame);return true;
  }
- return {open,jump,turn:begin,turnPage,setFocusMode,destroy,state,draw,showCover(){if(!loaded||motion||coverMotion||focusShift||closedEdge)return false;coverReturnPage=bookmarkPage;spread=0;return animateCover('front',true);}};
+ return {open,jump,turn:begin,turnPage,setFocusMode,destroy,state,draw,activateBookmark,setBookmark(page){edgeBookmark=Number.isInteger(page)?clamp(page,0,readingPageCount()-1):null;draw();},showCover(){if(!loaded||motion||coverMotion||focusShift||closedEdge)return false;coverReturnPage=bookmarkPage;spread=0;return animateCover('front',true);}};
 }
