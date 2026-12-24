@@ -1,0 +1,2 @@
+export const OUTFIT_BENCH=Object.freeze({x:255,y:214,halfW:31,halfH:3,scale:.7});
+export const nearOutfitKeeper=p=>Math.hypot((p?.roomX??Infinity)-OUTFIT_BENCH.x,(p?.roomY??Infinity)-OUTFIT_BENCH.y)<26;
