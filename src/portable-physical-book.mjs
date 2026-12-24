@@ -996,7 +996,7 @@ function updateManualPageTurn(pointer){
    }
    ctx.restore();notifyView();
  }
- function state(){return {page:bookmarkPage,visibleStart:Math.min(Math.max(0,readingPageCount()-1),Math.max(0,spread*2-1)),visibleEnd:Math.min(readingPageCount()-1,spread*2),atStart:spread===0,atEnd:spread>=spreadCount()-1,closed:closedEdge,trimWidth:Math.min(.98,(coverPoint(1024,565).x-coverPoint(0,565).x)/1000+.04),turning:!!motion||!!coverMotion||!!focusShift,spread,focusBounds:focusBounds(),wholeBounds:wholeBounds(),focusMode,progress:motion?.progress??focusShift?.progress??0,stats:{...lastRender}};}
+ function state(){return {page:bookmarkPage,visibleStart:Math.min(Math.max(0,readingPageCount()-1),Math.max(0,spread*2-1)),visibleEnd:Math.min(readingPageCount()-1,spread*2),atStart:spread===0,atEnd:spread>=spreadCount()-1,closed:closedEdge,trimWidth:Math.min(.98,(coverPoint(1024,565).x-coverPoint(0,565).x)/1000+.04),turning:!!motion||!!coverMotion||!!focusShift,spread,focusBounds:focusBounds(),wholeBounds:wholeBounds(),focusMode,edgeBookmark,ribbonHit,progress:motion?.progress??focusShift?.progress??0,stats:{...lastRender}};}
  function publish(){onState?.(state());}
  function finish(commit){
    if(!motion)return;

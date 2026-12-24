@@ -116,3 +116,7 @@
 .plr-physical-mode.plr-page-focus .plr-footer{padding:3px;gap:3px}
 .plr-physical-mode.plr-page-focus .plr-footer .plr-physical-tools{gap:3px}
 .plr-physical-mode.plr-page-focus .plr-footer .plr-help{display:none}
+
+/* Portrait uses a clean dark leather-toned surface rather than a patterned stage. */
+.plr-physical-mode.plr-page-focus.plr-reader{background:#172920!important;background-image:none!important}
+.plr-physical-mode.plr-page-focus .plr-footer>.plr-control,.plr-physical-mode.plr-page-focus .plr-footer .plr-physical-tools button{min-height:44px!important;min-width:44px!important}
