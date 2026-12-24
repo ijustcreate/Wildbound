@@ -452,10 +452,10 @@ function projectSheetPoint(p,state=bookState(),widthScale=bookWidthScale()) {
   const v=p.y/TURN_HEIGHT,perspective=pagePerspective(v),anchor=pageBindingAnchor(v);
   const elevation=pageElevation(p.z)-bindingHingeDepth(state.fraction);
   return{x:anchor.x+p.x*perspective.scale*widthScale,
-    y:anchor.y-elevation*(.55+.45*perspective.vertical)};
+    y:anchor.y-elevation*(.40+.24*perspective.vertical)};
 }
 function pagePerspective(v) {
-  const depth=1/.87-1,scale=1/(1+depth*(1-v));
+  const depth=1/.95-1,scale=1/(1+depth*(1-v));
   return {scale,vertical:v*scale,hinge:scale*(1+depth*.5)};
 }
 
@@ -480,7 +480,7 @@ function coverPoint(x,y) {
   // This is shared by artwork, hardware, cover hinges and inside inserts.
   const mapped=Math.abs(relative)<=half?relative*scale:Math.sign(relative)*(half*scale+(Math.abs(relative)-half)*bookWidthScale());
   const dx=mapped/1024*940;
-  const point={x:CX+dx*(1-.05*(1-y/565))+s.coverShift*nearSpine,y:134+y/565*490-s.rise*nearSpine};
+  const point={x:CX+dx*(1-.025*(1-y/565))+s.coverShift*nearSpine,y:134+y/565*490-s.rise*nearSpine};
   if(x>BOARD_SEAM&&x<SPINE_END) {
     // A flexible spine between two rigid boards. The cubic bow has zero
     // slope at either seam, so neither end tears away from the cover edge.
@@ -605,7 +605,7 @@ function stacks(chain,side,amount,number=side>0?0:1) {
   const upper=(p,v)=>project(p,v*paperBottomV(number,side,p.u));
   const lower=(p,v)=>{
     const edgeV=v*paperBottomV(number,side,p.u),point=upper(p,v),perspective=pagePerspective(edgeV);
-    return {x:point.x+foreEdge*p.u*perspective.scale,y:point.y+layerDepth(load,p.profileU??p.u)*mix(.55,1,perspective.vertical)};
+    return {x:point.x+foreEdge*p.u*perspective.scale,y:point.y+layerDepth(load,p.profileU??p.u)*mix(.40,.64,perspective.vertical)};
   };
   // Surface leaves are contained inside the common block, not painted across
   // its front face. All layers use the same projected depth and outer corner.

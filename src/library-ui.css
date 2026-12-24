@@ -29,3 +29,8 @@
 #hero-overlays .hero-panel.physical-library-session .plr-reader{height:100%!important;max-height:none!important;min-height:0!important}
 #hero-overlays.physical-reader-expanded .hero-panel.physical-library-session{padding:1px!important}
 body.touch-input-enabled:has(#hero-overlays.physical-reader-expanded) .touch-controls{visibility:hidden!important;pointer-events:none!important}
+
+/* No striped fallback/game canvas behind the portrait reader. */
+#hero-overlays.physical-reader-expanded:has(.plr-page-focus){background:#172920!important;background-image:none!important}
+#hero-overlays .hero-panel.physical-library-session:has(.plr-page-focus) .plr-reader{background:#172920!important;background-image:none!important}
+#hero-overlays.physical-reader-expanded:has(.plr-page-focus){inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)!important}

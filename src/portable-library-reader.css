@@ -99,3 +99,20 @@
 
 .plr-physical-mode .plr-physical-view.plr-fit-whole{position:relative;overflow:hidden}
 .plr-physical-mode .plr-physical-view.plr-fit-whole .plr-physical-inner{position:absolute;margin:0!important}
+
+/* Reading-first layout: one slim toolbar on wide screens, comfortable touch on phones. */
+.plr-physical-mode:not(.plr-page-focus) .plr-head{padding:2px 5px;gap:5px;grid-template-columns:24px minmax(0,1fr) auto 28px}
+.plr-physical-mode:not(.plr-page-focus) .plr-head .plr-cover-medallion{width:24px;font-size:15px}
+.plr-physical-mode:not(.plr-page-focus) .plr-head h2{font-size:19px;line-height:1.05}
+.plr-physical-mode:not(.plr-page-focus) .plr-subtitle{font-size:11px;line-height:1.1}
+.plr-physical-mode:not(.plr-page-focus) .plr-head button{min-height:28px;padding:3px 7px;font-size:13px}
+@media(min-width:760px){
+ .plr-physical-mode:not(.plr-page-focus) .plr-footer{width:min(100%,960px);grid-template-columns:1fr auto auto 1fr minmax(210px,2fr);gap:3px;padding:3px}
+ .plr-physical-mode:not(.plr-page-focus) .plr-footer>.plr-control,.plr-physical-mode:not(.plr-page-focus) .plr-footer .plr-physical-tools button{min-height:27px;padding:3px 6px;font-size:12px;line-height:1.1}
+ .plr-physical-mode:not(.plr-page-focus) .plr-footer .plr-physical-tools{grid-column:5;grid-row:1;gap:3px;grid-template-columns:1fr .45fr .45fr 1fr 1fr}
+ .plr-physical-mode:not(.plr-page-focus) .plr-footer .plr-help{display:none}
+}
+.plr-physical-mode.plr-page-focus .plr-head{padding:3px 5px;gap:4px}
+.plr-physical-mode.plr-page-focus .plr-footer{padding:3px;gap:3px}
+.plr-physical-mode.plr-page-focus .plr-footer .plr-physical-tools{gap:3px}
+.plr-physical-mode.plr-page-focus .plr-footer .plr-help{display:none}
