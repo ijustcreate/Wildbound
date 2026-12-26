@@ -106,7 +106,7 @@ import {equipmentAction} from './equipment-actions.mjs';
 import {seedSupplyChests,openSupplyChest} from './supply-chests.mjs';
 import {ticketExperience} from './train-ticket.mjs';
 import {xpBurst,tickXPOrbs} from './xp-orbs.mjs';
-import {equipmentNeighbor,gridNeighbor,defaultFeetPackColumn} from './equipment-navigation.mjs';
+import {equipmentNeighbor,gridNeighbor,defaultFeetPackColumn,inventoryPackColumns} from './equipment-navigation.mjs';
 import {tickStorageRoom,resetStorageJump} from './storage-room.mjs';
 import {railwayStorageScene,storagePortalsInScene,tickPortalClosures,walkIntoPortal} from './storage-portals.mjs';
 import {cancelRobotRepair,robotOnline,openRobotIntroduction} from './storage-repair.mjs';
@@ -1190,10 +1190,11 @@ export const adventureMethods = {
               : BACKPACK_SLOTS,
       stride = u.shop === "vending" || u.panel === "gear" ? 3 : 6;
     if(u.panel==='pack'&&!u.shop&&['next','prev','down','up'].includes(action)){
-      if(action==='up'&&u.index<8){u.packEntryColumn=u.index;switchPanel('gear');u.index=SLOTS.indexOf('feet');}
-      else u.index=gridNeighbor(u.index,action,8,BACKPACK_SLOTS);
+      const columns=inventoryPackColumns(u);
+      if(action==='up'&&u.index<columns){u.packEntryColumn=u.index;switchPanel('gear');u.index=SLOTS.indexOf('feet');}
+      else u.index=gridNeighbor(u.index,action,columns,BACKPACK_SLOTS);
     }else if(u.panel==='gear'&&['next','prev','down','up'].includes(action)){
-      if(action==='down'&&SLOTS[u.index]==='feet'){switchPanel('pack');u.index=u.packEntryColumn??defaultFeetPackColumn;}
+      if(action==='down'&&SLOTS[u.index]==='feet'){switchPanel('pack');const columns=inventoryPackColumns(u);u.index=Math.min(columns-1,u.packEntryColumn??(columns===6?4:defaultFeetPackColumn));}
       else u.index=SLOTS.indexOf(equipmentNeighbor(SLOTS[u.index],action));
     }else{
       if (action === "next") u.index = (u.index + 1) % limit;

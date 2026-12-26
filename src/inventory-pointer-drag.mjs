@@ -43,7 +43,7 @@ export function installInventoryPointerDrag(root){
   const hit=document.elementFromPoint(event.clientX,event.clientY)?.closest(slotSelector);
   drag.target=hit?.closest('.hero-panel')===drag.panel?hit:null;
   drag.target?.classList.add('drop-target');
-  const scroll=drag.panel.querySelector('.storage-containers')||hit?.closest('.item-grid');
+  const scroll=drag.panel.querySelector('.storage-containers')||(drag.panel.classList.contains('portrait-inventory')?drag.panel.querySelector('.storage-layout'):hit?.closest('.item-grid'));
   drag.scroll=scroll;drag.pointerY=event.clientY;
   if(scroll){const box=scroll.getBoundingClientRect();if(event.clientY<box.top+24||event.clientY>box.bottom-24)drag.edgeSince??=Date.now();else delete drag.edgeSince;}
  },{passive:false});

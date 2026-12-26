@@ -149,6 +149,12 @@ export class HeroUI {
     // visible slot rather than keeping a detached tooltip at its old position.
     root.addEventListener('scroll',event=>{
       const target=event.target;if(target.closest?.('.item-tooltip'))return;
+      const phone=target.closest?.('.hero-panel.portrait-inventory');
+      if(phone&&target.matches('.storage-layout')){
+        const anchor=phone.tooltipAnchor,tip=phone.querySelector('.item-tooltip');
+        if(anchor&&tip&&!tip.hidden&&phone.contains(anchor)){const r=anchor.getBoundingClientRect(),v=target.getBoundingClientRect();if(r.top<v.top||r.bottom>v.bottom)tip.hidden=true;else anchor.showItemTooltip?.();}
+        return;
+      }
       const panel=target.closest?.('.hero-panel.scrap-shop');
       if(!panel||!panel.hero?.ui||panel.hero.ui.split)return;
       const anchor=[panel.tooltipHover,panel.tooltipFocus,robotSelectedItem(panel)]
@@ -409,6 +415,7 @@ export class HeroUI {
       // Selection changes rebuild the inventory contents. Keep the close
       // control attached so a touch in progress still reaches the same button.
       const existingClose=panel.closeButton;
+      const oldInventoryScroll=panel.classList.contains('portrait-inventory')?(panel.querySelector('.storage-layout')?.scrollTop||0):0;
       for(const child of Array.from(panel.childNodes))if(child!==existingClose)child.remove();
       const addHeader=(...nodes)=>existingClose?existingClose.before(...nodes):panel.append(...nodes);
       panel.style.borderColor = p.color;
@@ -442,7 +449,7 @@ export class HeroUI {
       };
       if(panel.classList.contains('inventory-workbench')){
         head.classList.add('inventory-header');
-        const title=el('span',head.textContent,'inventory-heading-text');
+        const title=el('span',head.textContent,'inventory-heading-text');title.title=title.textContent;
         const pets=button('','pet-care',()=>game.inventoryAction(p,'pet-care'));
         pets.type='button';pets.className='inventory-pet-launch';pets.setAttribute('aria-label','Open Companion care');
         pets.setAttribute('aria-haspopup','dialog');pets.disabled=!inventoryPetCareAvailable(p.ui);
@@ -577,6 +584,7 @@ export class HeroUI {
       } else if (p.ui && !p.ui.shop) {
         if(panel.classList.contains("inventory-workbench")&&!controlled)panel.append(outfitTabs(game,p,button));
         this.storagePanels(panel, game, p, button);
+        if(oldInventoryScroll&&panel.classList.contains('inventory-workbench')){const scroll=panel.querySelector('.storage-layout');if(scroll)scroll.scrollTop=oldInventoryScroll;}
       }
       this.preview(panel, p, game.time,game);
       if(p.ui?.quidditchBoard)drawQuidditchBoardPortrait(panel.querySelector('.quidditch-board-portrait'),game,p,renderer?.animator||(this.roomAnimator||=new Animator()));
@@ -598,7 +606,7 @@ export class HeroUI {
     const docked = split ? open.filter(p => !split.has(p.id)) : open;
     const layout = planPlayerPanels(game.players, docked, bounds.width, bounds.height);
     const touch = !window.desktop && document.body.classList.contains('touch-input-enabled');
-    const layoutKey = [bounds.width, bounds.height, touch, multiplayerViewMode(), ...docked.map(p => p.id+':'+(p.ui?.shop==='library-read'?p.ui.libraryMode||'book':'')), ...game.players.map(p => p.id + ':' + p.room)].join('|');
+    const layoutKey = [bounds.width, bounds.height, touch, document.body.classList.contains('portrait-web-game'), multiplayerViewMode(), ...docked.map(p => p.id+':'+(p.ui?.shop==='library-read'?p.ui.libraryMode||'book':'')), ...game.players.map(p => p.id + ':' + p.room)].join('|');
     layoutChanged ||= layoutKey !== this.layoutKey;
     if (layoutChanged) {
       for (const p of docked) this.place(this.panels.get(p.id), p, game, bounds, layout, touch);
@@ -647,7 +655,12 @@ export class HeroUI {
         }
       }else if(panel.revealSelection&&(!panel.classList.contains('inventory-redesign')||panel.classList.contains('npc-dialogue-session')))selected?.scrollIntoView({block:'nearest',inline:'nearest',container:'nearest'});
       if(panel.revealSelection&&panel.classList.contains('inventory-workbench')){
-        const grid=selected?.closest('.item-grid');if(grid&&grid.scrollHeight>grid.clientHeight+1)selected.scrollIntoView({block:'nearest',inline:'nearest',container:'nearest'});
+        const grid=selected?.closest('.item-grid');
+        if(grid&&panel.classList.contains('portrait-inventory')){
+          const scroll=grid.closest('.storage-layout'),slot=selected.getBoundingClientRect(),view=scroll?.getBoundingClientRect();
+          if(view&&slot.bottom>view.bottom-3)scroll.scrollTop+=slot.bottom-view.bottom+3;
+          else if(view&&slot.top<view.top+3)scroll.scrollTop+=slot.top-view.top-3;
+        }else if(grid&&grid.scrollHeight>grid.clientHeight+1)selected.scrollIntoView({block:'nearest',inline:'nearest',container:'nearest'});
       }
       if(!panel.hero?.ui?.socket&&!panel.hero?.ui?.bag&&!panel.hero?.ui?.split){
         const robot=panel.classList.contains('scrap-shop');
@@ -1415,7 +1428,10 @@ export class HeroUI {
   place(panel, p, game, bounds, layout, touch = false) {
     let box = this.panelBox(panel, p, game, bounds, layout);
     const touchPanel=touch&&layout?.size===1&&p.device==='keyboard'&&!!p.ui;
-    if(touchPanel){
+    const portraitInventory=panel.classList.contains('inventory-workbench')&&game.players.length===1&&layout?.size===1&&!window.desktop&&document.body.classList.contains('portrait-web-game')&&bounds.width<=520;
+    if(portraitInventory){
+      box={...centeredPopupBox(bounds.width,bounds.height,480,bounds.height,6),side:'center'};
+    }else if(touchPanel){
       const landscape=bounds.width>bounds.height;
       const wide=landscape&&panel.matches('.inventory-workbench,.chest-redesign,.storage-shop');
       if(!universalDialoguePanel(panel)&&!panel.classList.contains('npc-dialogue-session')&&!panel.classList.contains('outfit-keeper')&&!panel.classList.contains('portable-library-session')){
@@ -1426,8 +1442,13 @@ export class HeroUI {
     this.applyPanelBox(panel, p, game, box, layout.size > 1, touchPanel);
   }
   applyPanelBox(panel, p, game, box, partyPanel, touchPanel, scale = 1) {
+    // One phone portrait inventory has fixed chrome and a vertically scrollable
+    // contents pane. This also covers a paired controller, not just touch input.
+    const portraitInventory=panel.classList.contains('inventory-workbench')&&!partyPanel&&game.players.length===1&&!window.desktop&&document.body.classList.contains('portrait-web-game')&&box.width<=520;
+    panel.classList.toggle('portrait-inventory',portraitInventory);
+    if(panel.classList.contains('inventory-workbench')&&p.ui)p.ui.inventoryColumns=portraitInventory?6:8;
     // Keep the entire bag and portrait together in shallow desktop panes.
-    if(panel.classList.contains('inventory-workbench') && !touchPanel && box.height < 560){
+    if(panel.classList.contains('inventory-workbench') && !touchPanel && !portraitInventory && box.height < 560){
       const fit=box.height/560;
       const width=Math.min(600,box.width/fit);
       const spare=(box.width-width*fit)*scale;

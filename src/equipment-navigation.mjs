@@ -44,3 +44,7 @@ export function gridNeighbor(index,direction,columns,count){
 // The game places the gear grid on the right half of the full-width bag.
 // When entering the bag for the first time, start beneath the feet.
 export const defaultFeetPackColumn=5;
+
+// Only the solo portrait inventory varies the backpack grid; save data stays in its
+// original 32-slot order and the desktop/co-op default remains eight columns.
+export const inventoryPackColumns=ui=>ui?.inventoryColumns===6?6:8;
