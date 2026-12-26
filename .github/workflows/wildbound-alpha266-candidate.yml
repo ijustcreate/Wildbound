@@ -1,0 +1,115 @@
+name: Build Wildbound arcade movement candidate
+on:
+  push:
+    branches: [wildbound-alpha266-stage]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /app.mjs
+            /index.html
+            /package.json
+            /src/
+            /vendor/claude-pxl/
+            /scripts/bundle-web.cjs
+            /scripts/offline-release.cjs
+            /docs/web-index.html
+            /docs/web-feedback.html
+            /docs/FELIX-*
+            /docs/licenses/
+            /docs/third-party/
+            /docs/air-hockey-upstream-LICENSE.txt
+            /docs/history/
+            /docs/arcade-rally-tools/
+            /assets/felix-arcade/
+            /staging/
+            /assets/astronomy/guide-objects.json
+            /assets/astronomy/sky-catalog.json
+            /assets/pixel-recipes/diagon-alley/battle-charms.pixel.json
+            /assets/pixel-recipes/diagon-alley/brass-bound-barrel.pixel.json
+            /assets/pixel-recipes/diagon-alley/brass-fingerpost.pixel.json
+            /assets/pixel-recipes/diagon-alley/broom-stand.pixel.json
+            /assets/pixel-recipes/diagon-alley/caged-owl-perch.pixel.json
+            /assets/pixel-recipes/diagon-alley/chained-book-stack.pixel.json
+            /assets/pixel-recipes/diagon-alley/cobble-jumper.pixel.json
+            /assets/pixel-recipes/diagon-alley/copper-kettle-cart.pixel.json
+            /assets/pixel-recipes/diagon-alley/efficient-casting.pixel.json
+            /assets/pixel-recipes/diagon-alley/firebolt-icon.pixel.json
+            /assets/pixel-recipes/diagon-alley/folded-cloth-stand.pixel.json
+            /assets/pixel-recipes/diagon-alley/garden-ward-flourish.pixel.json
+            /assets/pixel-recipes/diagon-alley/gloamwhisker-rat.pixel.json
+            /assets/pixel-recipes/diagon-alley/healing-charms.pixel.json
+            /assets/pixel-recipes/diagon-alley/herb-planter.pixel.json
+            /assets/pixel-recipes/diagon-alley/iron-bench.pixel.json
+            /assets/pixel-recipes/diagon-alley/iron-brazier.pixel.json
+            /assets/pixel-recipes/diagon-alley/mana-runes.pixel.json
+            /assets/pixel-recipes/diagon-alley/moonvein-butterfly.pixel.json
+            /assets/pixel-recipes/diagon-alley/owl-post-letterbox.pixel.json
+            /assets/pixel-recipes/diagon-alley/stone-drinking-basin.pixel.json
+            /assets/pixel-recipes/diagon-alley/street-clock.pixel.json
+            /assets/pixel-recipes/diagon-garden/bronze-armillary.pixel.json
+            /assets/pixel-recipes/diagon-garden/carved-birdbath.pixel.json
+            /assets/pixel-recipes/diagon-garden/copper-hive-skep.pixel.json
+            /assets/pixel-recipes/diagon-garden/copper-sword-fern.pixel.json
+            /assets/pixel-recipes/diagon-garden/copper-watering-kit.pixel.json
+            /assets/pixel-recipes/diagon-garden/curb-amethyst-blooms.pixel.json
+            /assets/pixel-recipes/diagon-garden/dusk-lilies.pixel.json
+            /assets/pixel-recipes/diagon-garden/garden-tea-table.pixel.json
+            /assets/pixel-recipes/diagon-garden/glass-cold-frame.pixel.json
+            /assets/pixel-recipes/diagon-garden/gold-aurelia-urn.pixel.json
+            /assets/pixel-recipes/diagon-garden/mistglass-terrarium.pixel.json
+            /assets/pixel-recipes/diagon-garden/mosaic-cat-shelter.pixel.json
+            /assets/pixel-recipes/diagon-garden/nocturne-inkcaps.pixel.json
+            /assets/pixel-recipes/diagon-garden/seed-cabinet.pixel.json
+            /assets/pixel-recipes/diagon-garden/silver-thorn-pot.pixel.json
+            /assets/pixel-recipes/diagon-garden/slate-field-lectern.pixel.json
+            /assets/pixel-recipes/diagon-garden/vine-chime-arbor.pixel.json
+            /assets/pixel-recipes/diagon-garden/violet-foxglove-urn.pixel.json
+            /assets/pixel-recipes/flaming-footprints.pixel.json
+            /assets/pixel-recipes/gringotts-vault-door.pixel.json
+            /assets/pixel-recipes/gringotts-vault-housing.pixel.json
+            /assets/pixel-recipes/museum-armor-display.pixel.json
+            /assets/pixel-recipes/nocturne-sirius-black.pixel.json
+            /assets/pixel-recipes/quidditch/bludger.pixel.json
+            /assets/pixel-recipes/quidditch/brass-whistle-portkey.pixel.json
+            /assets/pixel-recipes/quidditch/bulletin-board-concept.pixel.json
+            /assets/pixel-recipes/quidditch/golden-snitch.pixel.json
+            /assets/pixel-recipes/quidditch/match-trunk-closed.pixel.json
+            /assets/pixel-recipes/quidditch/quaffle.pixel.json
+            /assets/pixel-recipes/scooby-snack.pixel.json
+            /assets/pixel-recipes/scooby-whistle.pixel.json
+            /assets/pixel-recipes/vigil-lion.pixel.json
+            /assets/pixel-recipes/void-crystal.pixel.json
+            /assets/pixel-recipes/void-moonshard.pixel.json
+            /assets/pixel-recipes/winter-lantern.pixel.json
+            /assets/pixel-recipes/zonko-firework.pixel.json
+            /assets/wild-lands-minimap-base.json
+            /assets/wild-lands-minimap-preview.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install only the pinned official bundler
+        run: npm install --prefix /tmp/wildbound-esbuild --no-audit --no-fund --ignore-scripts esbuild@0.28.2
+      - name: Retrieve immutable Pages tree metadata only
+        run: |
+          git fetch --depth=1 --filter=blob:none origin gh-pages
+          test "$(git rev-parse FETCH_HEAD)" = 74292e2ed82dfa77829e7f4fe7cdc4fd42b19d01
+          git show FETCH_HEAD:releases/alphav0.265/wildbound.webmanifest > manifest-base.json
+      - name: Generate official web bundle
+        run: |
+          export NODE_PATH=/tmp/wildbound-esbuild/node_modules
+          mkdir -p web/src
+          node staging/bundle.cjs
+      - name: Stage immutable release and unchanged asset references
+        run: |
+          git config user.name 'Wildbound release automation'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python staging/assemble.py

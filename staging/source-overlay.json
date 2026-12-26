@@ -1,0 +1,38 @@
+[
+  {
+    "path": "docs/history/2026-12-26-arcade-world-controls.md",
+    "bytes": 1808,
+    "sha": "11815d6e37bca4a8f8250458afc36a64cdb1b8ef",
+    "old": null
+  },
+  {
+    "path": "src/core.mjs",
+    "bytes": 141514,
+    "sha": "ffd83610015c93194a45ad41db662ae0c596f989",
+    "old": "ec40f039e0585491de00b40ca90b231170428179"
+  },
+  {
+    "path": "src/felix-arcade-room-scene.mjs",
+    "bytes": 3074,
+    "sha": "19c4f4a6276e41c560e9ec4d0036812c7f9bdcdb",
+    "old": "4360b16522089f641311ef9ea5f05783b440277a"
+  },
+  {
+    "path": "src/succubus-charm.mjs",
+    "bytes": 7187,
+    "sha": "568e0dee53ee19a2ca30bb2bb200e3cea3c76484",
+    "old": "ce3f0e2909033c6ce8185ae79966f80d276d8f1a"
+  },
+  {
+    "path": "src/train-test.mjs",
+    "bytes": 113127,
+    "sha": "70f60e00d180be21cbfdbc7426bf3e5ab5cbcd6e",
+    "old": "7cb0566ca7a013eb4fa27461d74f69d600b32b6b"
+  },
+  {
+    "path": "tests/felix-arcade-world-controls.test.mjs",
+    "bytes": 4712,
+    "sha": "36959c3dbb36302d35eb9995305790eb03f26836",
+    "old": null
+  }
+]
