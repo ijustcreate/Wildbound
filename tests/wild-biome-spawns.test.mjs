@@ -4,9 +4,9 @@ import {expeditionActorsFor} from '../src/expedition-player-layers.mjs';
 import {Game} from '../src/core.mjs';
 import {creatures} from '../src/definitions.mjs';
 import {enterWildLands} from '../src/wild-lands.mjs';
-import {WILD_LANDS_GATES,WILD_LANDS_EXIT,wildLandsInteract,wildLandsSurfaceAt} from '../src/wild-lands-world.mjs';
+import {WILD_LANDS_GATES,WILD_LANDS_EXIT,wildLandsInteract,wildLandsSurfaceAt,wildLandsGround} from '../src/wild-lands-world.mjs';
 import {nearestTrainTrack} from '../src/train-track.mjs';
-import {WILD_BIOME_GROUPS,recordWildBiomeDefeat,tickWildBiomeSpawns,wildBiomeSafe,wildBiomeTargets} from '../src/wild-biome-spawns.mjs';
+import {WILD_BIOME_GROUPS,rareForestSkunkCell,MAX_WILD_SKUNKS,recordWildBiomeDefeat,tickWildBiomeSpawns,wildBiomeSafe,wildBiomeTargets} from '../src/wild-biome-spawns.mjs';
 import {saveSession,restoreSession} from '../src/session.mjs';
 import {wildHomesteadBackyardAt} from '../src/wild-homestead-layout.mjs';
 
@@ -35,7 +35,7 @@ test('surface habitat populations wake around explorers on valid ground, away fr
   assert.ok(local.length,biome+' has active native monsters');
   for(const e of local){
    assert.ok(WILD_BIOME_GROUPS[biome].some(group=>group.includes(e.kind)));
-   assert.equal(creatures[e.kind].faction,'enemy');
+   assert.equal(creatures[e.kind].faction,e.kind==='skunk'?'neutral':'enemy');
    assert.equal(wildLandsSurfaceAt(t.design,e.homeX,e.homeY),'grass');
    assert.ok(nearestTrainTrack(t.route,e.homeX,e.homeY).distance>=105);
    assert.ok(!wildBiomeSafe(t,e.homeX,e.homeY));
@@ -284,4 +284,49 @@ test('Silkfall guards occupy grass off the road, respect defeats and can notice 
  victim.hp=0;recordWildBiomeDefeat(g,victim);
  wakeAt(g,p,x,y);
  assert.equal(guards().length,2);
+});
+
+
+test('rare neutral skunks use deterministic forest plans, real population limits and hibernation',()=>{
+ const {g,p,t}=fixture(),d=t.design,forest=[];
+ for(let y=1;y<Math.floor(d.height/512);y++)for(let x=1;x<Math.floor(d.width/512);x++){
+  if(wildLandsGround(d,(x+.5)*512,(y+.5)*512)==='forest')forest.push([x,y]);
+  else assert.equal(rareForestSkunkCell(d,x,y),false);
+ }
+ const selected=forest.filter(([x,y])=>rareForestSkunkCell(d,x,y));
+ assert.ok(selected.length>0&&selected.length<forest.length*.23,'rare minority of woodland cells');
+ assert.deepEqual(selected,forest.filter(([x,y])=>rareForestSkunkCell({...d},x,y)));
+ assert.equal(rareForestSkunkCell({...d,activeRoom:'caverns'},...selected[0]),false);
+ let skunk;
+ for(const [x,y]of selected){
+  wakeAt(g,p,(x+.5)*512,(y+.5)*512-670);
+  const live=active(g).filter(e=>e.kind==='skunk');
+  assert.ok(live.length<=MAX_WILD_SKUNKS);
+  skunk=live[0];if(skunk)break;
+ }
+ assert.ok(skunk,'at least one natural skunk wakes from a selected woodland cell');
+ assert.equal(skunk.faction,'neutral');assert.equal(skunk.damage,0);
+ assert.equal(skunk.group,skunk.wildSpawnKey,'solitary wildlife is not added to the wolf/spider combat pack');
+ assert.equal(wildLandsGround(d,skunk.homeX,skunk.homeY),'forest');
+ assert.ok(!wildBiomeSafe(t,skunk.homeX,skunk.homeY));
+ const key=skunk.wildSpawnKey,home={x:skunk.homeX,y:skunk.homeY};
+ wakeAt(g,p,home.x>8000?1000:13500,home.y>4500?1500:8000);
+ assert.ok(!active(g).some(e=>e.wildSpawnKey===key),'hibernated out of range');
+ assert.deepEqual(t.wildBiomeSpawns[key]?.home,home);
+ wakeAt(g,p,home.x,home.y-650);
+ const revived=active(g).find(e=>e.wildSpawnKey===key);
+ assert.ok(revived);assert.deepEqual({x:revived.homeX,y:revived.homeY},home);
+});
+
+test('a streamed neutral skunk flees a predator through Game combat update before the ordinary home leash',()=>{
+ const {g,p}=fixture();
+ p.x=5000;p.y=5000;
+ const skunk={id:g.nextId++,kind:'skunk',x:5600,y:5000,homeX:5600,homeY:5000,wildSpawnKey:'surface:test:skunk',wildSpawnRoom:'surface',hp:40,maxHp:40,speed:54,faction:'neutral',damage:0,flash:0,faceX:0,faceY:1};
+ const wolf={id:g.nextId++,kind:'wolf',x:5680,y:5000,homeX:5680,homeY:5000,hp:40,maxHp:40,speed:54,faction:'enemy',damage:0,flash:0,faceX:0,faceY:1,practiceTarget:true};
+ g.enemies=[skunk,wolf];
+ g.moveActor=(actor,dx,dy)=>{actor.x+=dx;actor.y+=dy;return Math.hypot(dx,dy);};
+ g.tickCombatActors(.1);
+ assert.ok(skunk.x<5600,'flees wolf even though there are no close player targets');
+ assert.equal(skunk.animationAction,'scurry');assert.equal(skunk.faction,'neutral');
+ assert.equal(skunk.attack,0);assert.equal(skunk.skunkCloud,undefined);
 });

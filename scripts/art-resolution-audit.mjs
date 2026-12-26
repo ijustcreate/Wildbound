@@ -12,6 +12,7 @@ const out=process.env.WILDBOUND_ART_AUDIT_DIR||'art-audit';
 fs.mkdirSync(out,{recursive:true});
 const rows=[];
 add('Native','Character','Field mouse / hearth tutor','wizard-mouse','Native 36-joint articulated rodent','Nine model-reference motion clips with a tutorial talk loop, separately resolved round ears, muzzle, tapered segmented tail, and tiny wizard hat.','src/wizard-mouse-motion.mjs');
+add('Native','Creature','Squirrel / Hearth Mouse rig','squirrel-mouse','Native 36-joint articulated rodent','Hearth Mouse NPC 6271 motion and pose routing, short muzzle, russet coat, raised articulated brush tail, eight facings.','src/squirrel-mouse-motion.mjs');
 add('Native','Character','SCRAP-9 directional head','scrap-head','12 x 18 native pixels','Eight directional CRT faces, muted rear vents, metal bevel, powered and unpowered variants.','src/scrap-head-art.mjs');
 add('Native','Character','Hemming pixie tailor','hemming-pixie','Native room-scale pixel clusters','Flying seamstress, depth-sorted dressed miniatures, glitter and animated thread.','src/outfit-keeper-art.mjs');
 add('Native','Effect','DeLorean time barrier flux and tyre heat','delorean-time-barrier','Native coach depth raster / 1-5 px sparks','The original cyan conduit paths carry depth-tested pulse segments; heading-aware forward sparks and subtly heated wheel rims fade with actual speed.','src/car-time-art.mjs');
@@ -23,6 +24,14 @@ add('Native','Character','Safari Hunter normal humanoid and field gear','safari-
 add('Native','Effect','Broom stardust trails','broom-trails','1–7 px native clusters','Three broom palettes, bristle anchors, world-space fading stars and scene depth sorting.','src/broom-trail.mjs');
 add('Native','Environment','Covered wagon open bench and cargo bed','covered-wagon','64 × 128 world footprint / 88 high','Native projected wood planks, open front third, rear opening and occupied canvas fade.','src/maple-frontier.mjs');
 add('Native','Environment','Victory reward chest','victory-chest','50 px body / 48 × 22 world footprint','Native walnut and brass planes, hinged lined lid, visible treasure and shared board, homestead, TV and report painter.','src/victory-chest-art.mjs');
+add('Native','Environment','Ironwood Siege fantasy stage scenery','ironwood-siege-stage','384 x 216 native cabinet','Four original integer-pixel layered parallax landscapes, consistent horizon and combat belt.','src/felix-arcade-ironwood-art.mjs');
+add('Native','Interface','Ironwood Siege original title cover','ironwood-siege-cover','384 x 216 indexed PNG','AI-generated original heroic composition, deliberately palette-reduced for native arcade presentation.','assets/felix-arcade/ironwood-siege-cover.png');
+add('Native','Creature','Ironwood Siege enemy anticipation keys','ironwood-enemy-motion','Native enemy pixel silhouettes','Distinct crouch/rear/leap/recovery wolf keys and timer-driven enemy strike poses; no ground warning lines.','src/felix-arcade-ironwood-enemy-animation.mjs');
+add('Native','Environment','Wildbound Rally animated scenery and track effects','rally-environment','Native track plus 384 x 216 cabinet view','Physical perimeter fence, rooted trees, rounded mud, road boost strips and short fading tyre marks.','src/felix-arcade-rally-environment.mjs');
+add('Native','Interface','Rally full-resolution showroom turnarounds','rally-preview','160 x 160 frames / 64 native headings per car','Native car renderer baked directly at shared world scale, 832 verified unique frames; no normalized car footprints.','src/felix-arcade-rally-preview.mjs');
+add('Native','Environment','Frog Crossing vehicle sprite set','frog-crossing-traffic','Native top-down cabinet sprites','Original miniature Wildbound vehicle designs including diesel trailer; distinct proportions and small exhaust.','src/felix-arcade-frog-car-art.mjs');
+add('Native','Interface','Prize Claw layered prize and glass chute art','prize-claw-art','Native cabinet scene','Layered extruded prizes, physically recessed glass-lip chute, visible claim pocket.','src/felix-arcade-claw-art.mjs');
+add('Native','Character','Ironwood Siege three heroes','ironwood-siege-hero','Native 384 x 216 cabinet / 40-52 px character silhouettes','Original integer raster side-view Barbarian, Archer and Wizard; mirrored gait, idle, light, special, evade and hurt poses, attached weapons and class spell cues.','src/felix-arcade-ironwood-heroes.mjs');
 add('Native','Environment','Felix’s Arcade and directional cabinets','felix-arcade-room','520 × 320 world room / 58 × 71 native art pixels','Original integer pixel room, seven livery variants with eight projected cabinet headings, independent hearth and native floor-anchor depth.','src/felix-arcade-room-art.mjs');
 add('Review','Creature','Whale articulated study','whale-study','320 x 320 native rig surface','Unapproved style replacement: eleven editable joints, eight views, four clips and native part captures.','src/whale-study-rig.mjs');
 add('Native','Environment','Whale belly and sailing boat','whale-stomach','960 × 600 layout','Native chamber and boat with animated water, fish, inflow and breathing.','src/whale-native-area.mjs');
@@ -64,6 +73,7 @@ function add(status,group,name,id,grid,reason,source){
 const line=(file,text)=>file+':'+(fs.readFileSync(file,'utf8').split(/\r?\n/).findIndex(l=>l.includes(text))+1);
 const small=line('src/item-art.mjs','canvas.width = canvas.height = 24');
 for(const [id,item] of Object.entries(ITEMS)){
+ if(id==='anaconda_fang'){add('Native','Inventory',item.name,id,'48 x 48','Native curved enamel fang and separate 24px ground pickup.','src/anaconda-fang-art.mjs');continue;}
  if(id==='babblefish'||id==='grey_alien_head'){add('Native','Inventory',item.name,id,'48 x 48','Original native fish icon and articulated alien head icon.','src/grey-alien-art.mjs');continue;}
  const custom=item.artPixels?.length===576;
  const sword=swordIds.includes(id),shield=shieldIds.includes(id);

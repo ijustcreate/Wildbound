@@ -13,7 +13,8 @@ import {houseClockMount} from './wall-clock.mjs';
 import {realmFootprint} from './realm-world.mjs';
 import {houseFurnitureKinds} from './house-furniture-model.mjs';
 import {houseFurnitureTurn,furnitureSelectionBounds} from './furniture-art.mjs';
-import {wildHomesteadYardAt} from './wild-homestead-layout.mjs';
+import {wildHomesteadYardAt,wildHomestead} from './wild-homestead-layout.mjs';
+import {retiredOverlookTree} from './overlook-maze-layout.mjs';
 import {wildLandmarkBuildings} from './wild-landmark-buildings.mjs';
 import {updateNativePropPlacement} from './wild-native-biomes.mjs';
 import {isRailwayTree,railwayTreeClear} from './railway-tree-clearance.mjs';
@@ -393,6 +394,17 @@ export function restorePlacementOverrides(game,edits){
   const parent=edit.relativeTo?getPlacement(game,edit.relativeTo):null;
   if(edit.relativeTo&&!parent)continue;
   const point=parent?{...edit,x:parent.x+edit.x,y:parent.y+edit.y}:edit;
+  // Preserve a genuine user Live Edit moving a former border tree elsewhere.
+  // Default/stale records at its removed location must not restore the row.
+  const legacyPrefix='house-tree:homestead:';
+  if(t?.design.wildLands&&!t.design.activeRoom&&id.startsWith(legacyPrefix)){
+   const house=wildHomestead(t.design),tree=retiredOverlookTree(house,id.slice(legacyPrefix.length));
+   if(tree&&!house.trees.includes(tree)&&(point.x!==tree.x||point.y!==tree.y)&&validDestination(game,id,point)&&railwayTreeClear(t,tree,point)){
+    house.trees.push(tree);
+    if(applyPlacement(game,id,point))continue;
+    house.trees=house.trees.filter(item=>item!==tree);
+   }
+  }
   if(applyPlacement(game,id,point))continue;
   if(t&&id.startsWith(nativePrefix)&&validDestination(game,id,point)){
    (t.liveEditNativePlacements??={})[id.slice(nativePrefix.length)]={...point};

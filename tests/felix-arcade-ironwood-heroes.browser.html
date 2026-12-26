@@ -1,0 +1,47 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="../src/felix-arcade-cabinet.css"><style>body{margin:0;background:#23343a;color:#f9e2b7}canvas.review{image-rendering:pixelated;background:#536966}</style></head><body><script type="module">
+import {drawIronwoodHero,IRONWOOD_HEROES} from '../src/felix-arcade-ironwood-heroes.mjs';
+import {createIronwoodSiegeGame} from '../src/felix-arcade-ironwood-siege.mjs';
+import {openFelixArcadeCabinet,closeFelixArcadeCabinet,tickFelixArcadeCabinet} from '../src/felix-arcade-cabinet.mjs';
+import {readArcadeSave} from '../src/felix-arcade-persistence.mjs';
+const checks=[],images={},ok=(m,v)=>{if(!v)throw Error(m);checks.push(m)};
+const capture=(name,canvas)=>images[name]=canvas.toDataURL('image/png');
+const hash=(c)=>{const data=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let h=2166136261;for(let i=0;i<data.length;i++){h^=data[i];h=Math.imul(h,16777619);}return h>>>0};
+async function run(){
+ const sheet=document.createElement('canvas');sheet.width=80*8;sheet.height=76*3*6*2;sheet.className='review';document.body.append(sheet);
+ const pen=sheet.getContext('2d');pen.fillStyle='#384d4e';pen.fillRect(0,0,sheet.width,sheet.height);
+ const scratch=document.createElement('canvas');scratch.width=80;scratch.height=76;
+ for(const [i,h] of IRONWOOD_HEROES.entries()) for(let dir of [1,-1]) {
+  const types=['idle','walk','light','heavy','dodge','hurt'],doff=dir===1?0:18;
+  for(const [row,type] of types.entries()){
+   const hashes=new Set(),n=type==='walk'?8:type==='idle'?4:type==='hurt'?1:6;
+   for(let f=0;f<n;f++){
+    const a={heroClass:h.id,dir,moving:type==='walk',walkPhase:f,anim:type==='idle'?f*.7:f/8,hurt:type==='hurt'?.27:0,attack:['light','heavy','dodge'].includes(type)?{kind:type,elapsed:f/6+.01,time:1}:null};
+    scratch.getContext('2d').clearRect(0,0,80,76);drawIronwoodHero(scratch.getContext('2d'),a,39,65,1);
+    hashes.add(hash(scratch));pen.drawImage(scratch,f*80,(doff+i*6+row)*76);
+   }
+   ok(h.id+' '+dir+' '+type+' visible native frames',hashes.size>=(type==='hurt'?1:type==='idle'?2:type==='walk'?6:3));
+  }
+ }
+ capture('motion-sheet',sheet);
+ const c=document.createElement('canvas');const engine=createIronwoodSiegeGame({canvas:c,seed:42});await engine.assetsReady;engine.confirmStart();engine.draw();capture('hero-selection',c);
+ for(const h of IRONWOOD_HEROES){engine.selectHero(h.id);engine.confirmStart();engine.draw();capture(h.id+'-scene',c);engine.update(.016,{fire:true});for(let n=0;n<12;n++)engine.update(.016,{});engine.draw();capture(h.id+'-attack',c);engine.returnToTitle();}
+ engine.dispose();
+ const player=(id,device)=>({id,device,name:'Hero '+id,profileId:'ironwood-qa-'+id,hp:100,wildLandsRoom:'felix-arcade'});
+ const a=player(1,'keyboard'),b=player(2,'pad:0'),game={phase:'play',players:[a,b],trainTest:{design:{wildLands:true,activeRoom:'felix-arcade'},expeditionRoomActors:{}}};
+ const d=()=>document.querySelector('#felix-arcade-cabinet[open]'),tick=(n=1)=>{for(let i=0;i<n;i++)tickFelixArcadeCabinet(game,null,1/60)},pad=(buttons=[],axes=[0,0])=>({index:0,axes,buttons:Array.from({length:16},(_,i)=>({pressed:buttons.includes(i)}))}),stepPad=(buttons=[],axes=[0,0],prev=[])=>d().stepFelixArcadeController(pad(buttons,axes),prev),key=(code,up=false)=>d().dispatchEvent(new KeyboardEvent(up?'keyup':'keydown',{code,bubbles:true,cancelable:true}));
+ ok('actual cabinet opens',openFelixArcadeCabinet({game,playerId:1,gameId:'ironwood-siege',seed:42}));stepPad();stepPad([0]);stepPad();
+ ok('party accepted own independent board',!!d().querySelector('.cab-party-board'));
+ d().querySelector('.cab-start').click();ok('owner first start opens selector',d().dataset.heroChoosing==='true'&&d().dataset.phase==='title');
+ key('ArrowRight');tick();key('ArrowRight',true);tick();ok('keyboard cycles to Archer',d().dataset.heroClass==='archer');
+ const bpanel=d().querySelector('.cab-party-board');stepPad([0]);stepPad();tick();ok('party first A opens selector',bpanel.dataset.heroChoosing==='true');
+ stepPad([],[1,0]);tick();stepPad();tick();stepPad([2]);tick();stepPad();tick();ok('party gamepad independently selects Wizard',bpanel.dataset.heroClass==='wizard');
+ d().querySelector('.cab-start').click();stepPad([0]);stepPad();tick();ok('both selected classes start independently',d().dataset.phase==='playing'&&bpanel.querySelector('.cab-party-menu').hidden&&d().dataset.heroClass==='archer'&&bpanel.dataset.heroClass==='wizard');
+ key('KeyZ');tick(40);key('KeyZ',true);stepPad([0]);tick(35);stepPad();tick();
+ capture('native-owner-playing',d().querySelector('canvas.cab-game-screen'));capture('native-party-playing',bpanel.querySelector('canvas'));
+ closeFelixArcadeCabinet();const sa=readArcadeSave('ironwood-siege',a),sb=readArcadeSave('ironwood-siege',b);ok('owner and party retain separate class saves',sa?.player?.heroClass==='archer'&&sb?.player?.heroClass==='wizard');
+ ok('saved owner reopens',openFelixArcadeCabinet({game,playerId:1,gameId:'ironwood-siege',seed:42}));ok('owner resumes selected Archer',d().dataset.phase==='paused'&&d().dataset.heroClass==='archer');closeFelixArcadeCabinet();
+ const touch=player(3,'keyboard');game.players=[touch];ok('new touch cabinet opens',openFelixArcadeCabinet({game,playerId:3,gameId:'ironwood-siege',seed:7}));d().querySelector('.cab-start').click();const canvas=d().querySelector('canvas.cab-game-screen'),r=canvas.getBoundingClientRect();canvas.dispatchEvent(new MouseEvent('click',{clientX:r.left+r.width*310/384,clientY:r.top+r.height*95/216,bubbles:true}));ok('touch card independently selects Wizard',d().dataset.heroClass==='wizard');d().querySelector('.cab-start').click();ok('touch confirmation launches chosen hero',d().dataset.phase==='playing'&&d().dataset.heroClass==='wizard');closeFelixArcadeCabinet();
+ return {checks,images};
+}
+run().then(v=>window.receipt=v).catch(e=>window.receipt={checks,images,error:e.stack});
+</script></body></html>

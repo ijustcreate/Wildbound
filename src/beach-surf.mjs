@@ -1,4 +1,5 @@
 import {beachSandColor,drawBeachSandFlecks} from './beach-sand.mjs';
+import {shoreStarfishAt,drawShoreStarfish} from './shore-starfish-art.mjs';
 
 const fieldStep=4, pixel=2, padding=136;
 const clamp=(value,min=0,max=1)=>Math.max(min,Math.min(max,value));
@@ -136,6 +137,13 @@ export function createBeachSurfChunk(x0,y0,size,kindAt,seed=0,nativeCoast){
   groundContext.drawImage(material,0,0,size,size);
   drawBeachSandFlecks(groundContext,x0,y0,(x,y)=>field.distanceAt(x,y)>26&&field.landAt(x,y)!=='grass',seed);
   if(!hasSurface)return {x0,y0,ground};
+  for(let y=y0;y<y0+size;y+=32)for(let x=x0;x<x0+size;x+=32){
+    const star=shoreStarfishAt(x,y,seed,(px,py)=>{
+      const d=field.distanceAt(px,py);
+      return d<-15&&d>-64&&field.landAt(px,py)==='shallow'&&field.depthAt(px,py)<.5;
+    });
+    if(star)drawShoreStarfish(groundContext,{...star,x:star.x-x0,y:star.y-y0});
+  }
   const surface=canvas(resolution),pen=surface.getContext('2d');
   return {x0,y0,ground,surface,pen,frame:pen.createImageData(resolution,resolution),coastDistance,oceanDepth,texture};
 }

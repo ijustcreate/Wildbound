@@ -25,9 +25,21 @@ SOFTWARE.
    The adventure owns timing/gamepad polling. No private RAF, audio, network or save mutations. */
 import {expeditionPlayers,expeditionRoom,expeditionReality} from './expedition-player-layers.mjs';
 import {stationaryChess} from './chess-suspension.mjs';
+import {readArcadeSave,writeArcadeSave,recordArcadeScore,readArcadeBest,arcadeProfileKey} from './felix-arcade-persistence.mjs';
+import {drawHockeyStick,drawHockeySkate} from './hockey-gear-art.mjs';
 import {FELIX_ARCADE_DIALOG,cabinetPadVector,cabinetMenuDirection,cabinetVector} from './felix-arcade-cabinet-input.mjs';
 
-export const AIR_HOCKEY=Object.freeze({width:640,height:360,goal:122,puckRadius:8,malletRadius:21,win:7,substep:1/240,maxPuckSpeed:970,maxMalletSpeed:620});
+export const AIR_HOCKEY=Object.freeze({width:640,height:360,goal:122,puckRadius:16,malletRadius:21,win:7,substep:1/240,maxPuckSpeed:727.5,maxMalletSpeed:465});
+export const HOCKEY_DIFFICULTIES=Object.freeze([
+ Object.freeze({id:'rookie',name:'ROOKIE',speed:240,react:.16,accuracy:.58,serve:165,desc:'Practise the angles'}),
+ Object.freeze({id:'classic',name:'CLASSIC',speed:315,react:.065,accuracy:.88,serve:195,desc:'Quick counters and banks'}),
+ Object.freeze({id:'ace',name:'ACE',speed:416.25,react:.022,accuracy:.98,serve:236.25,desc:'Tournament-speed returns'})
+]);
+const appearanceOf=id=>id==='skaters'?'skaters':'mallets';
+const appearanceKey=hero=>'wildbound-air-hockey-appearance-v1:'+encodeURIComponent(arcadeProfileKey(hero)||'local');
+export function readHockeyAppearance(hero){try{return appearanceOf(globalThis.localStorage?.getItem(appearanceKey(hero)));}catch{return 'mallets';}}
+export function writeHockeyAppearance(hero,value){try{globalThis.localStorage?.setItem(appearanceKey(hero),appearanceOf(value));}catch{}}
+const difficultyOf=id=>HOCKEY_DIFFICULTIES.find(d=>d.id===id)||HOCKEY_DIFFICULTIES[1];
 const C=AIR_HOCKEY,W=C.width,H=C.height,R=C.puckRadius,M=C.malletRadius,CX=W/2,CY=H/2,G0=CY-C.goal/2,G1=CY+C.goal/2;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)); const finite=v=>Number.isFinite(v)?v:0;
 const hypot=Math.hypot, unit=(x,y)=>{const d=hypot(x,y)||1;return {x:x/d,y:y/d};};
@@ -49,42 +61,44 @@ export function sweptCircle(p,v,center,centerV,r,dt){
 }
 export function createFelixAirHockeyEngine({seed=2026}={}){
   let rng=Number(seed)>>>0; const rand=()=>((rng=(Math.imul(rng,1664525)+1013904223)>>>0)/4294967296);
-  let state={mode:'lobby',match:'solo',scores:[0,0],puck:{x:CX,y:CY,vx:0,vy:0},mallets:[paddle(0),paddle(1)],serve:0,serveTo:0,goalSide:null,winner:null,time:0,rally:0,bestRally:0,lastHit:null,impact:null,pausedFrom:'playing',stuck:0};
-  let stuckRefX=CX,stuckRefY=CY,stuckFrames=0;
+  let state={mode:'lobby',match:'solo',appearance:'mallets',scores:[0,0],puck:{x:CX,y:CY,vx:0,vy:0},mallets:[paddle(0),paddle(1)],serve:0,serveTo:0,goalSide:null,winner:null,time:0,rally:0,bestRally:0,lastHit:null,impact:null,pausedFrom:'playing',stuck:0,difficulty:'classic',bankShots:[0,0],fastestShot:0,spin:0};
+  let stuckRefX=CX,stuckRefY=CY,stuckFrames=0,aiClock=0,aiAim=null;
   const targets=[null,null],vectors=[{x:0,y:0},{x:0,y:0}],effects=[];
   const clearControls=()=>{targets[0]=targets[1]=null;vectors[0]=vectors[1]={x:0,y:0};};
   function resetPuck(to=0){
     state.puck={x:CX,y:CY,vx:0,vy:0};state.serve=1.05;state.serveTo=to;
-    state.mallets=[paddle(0),paddle(1)];state.lastHit=null;state.rally=0;state.stuck=0;state.goalSide=null;stuckRefX=CX;stuckRefY=CY;stuckFrames=0;
+    state.mallets=[paddle(0),paddle(1)];state.lastHit=null;state.rally=0;state.stuck=0;state.spin=0;aiClock=0;aiAim=null;state.goalSide=null;stuckRefX=CX;stuckRefY=CY;stuckFrames=0;
     clearControls();
   }
-  function start(match='solo'){state={...state,mode:'playing',match:match==='duo'?'duo':'solo',scores:[0,0],winner:null,time:0,bestRally:0,impact:null,pausedFrom:'playing'};effects.length=0;resetPuck(rand()>.5?1:0);}
+  function start(match='solo',difficulty=state.difficulty){state={...state,mode:'playing',match:match==='duo'?'duo':'solo',difficulty:match==='duo'?'classic':difficultyOf(difficulty).id,scores:[0,0],winner:null,time:0,bestRally:0,bankShots:[0,0],fastestShot:0,spin:0,impact:null,pausedFrom:'playing'};effects.length=0;resetPuck(rand()>.5?1:0);}
   function menu(){state.mode='lobby';clearControls();}
   function pause(){if(state.mode==='playing'){state.pausedFrom='playing';state.mode='paused';clearControls();return true;}return false;}
   function resume(){if(state.mode==='paused'){state.mode=state.pausedFrom;clearControls();return true;}return false;}
+  const setAppearance=value=>{state.appearance=appearanceOf(value);return state.appearance;};
   const setTarget=(side,x,y)=>{if(side===0||side===1)targets[side]=safeTarget(side,x,y);};
   const releaseTarget=side=>{if(side===0||side===1)targets[side]=null;};
   const setVector=(side,x,y)=>{if(side===0||side===1)vectors[side]=cabinetVector(x,y);};
   function aiTarget(){
     const p=state.puck,m=state.mallets[1];let x=W*.88,y=CY;
     if(state.serve>0)return {x,y};
-    if(p.x>CX+12&&p.vx<420&&p.x<W-32){
+    if(p.x>CX+12&&p.vx<315&&p.x<W-32){
       // Get behind the puck; a low or returning strike can be intercepted.
-      x=Math.min(W-M-4,p.x+26);
+      x=Math.min(W-M-4,p.x+R+M+3);
       y=p.y+Math.sin(state.time*2.5)*18;
-      if(Math.abs(m.y-p.y)<38&&m.x>p.x+4){x=p.x-25;y=p.y;}
+      if(Math.abs(m.y-p.y)<38&&m.x>p.x+4){x=p.x-R-M-2;y=p.y;}
     }else if(p.vx>25){
       const t=clamp((W*.85-p.x)/p.vx,0,1.05),period=2*(H-2*R);
       const raw=((p.y+p.vy*t-R)%period+period)%period;
       y=R+(raw>H-2*R?period-raw:raw);
-      y=CY+(y-CY)*.88; x=W*.88;
-    }else if(p.x>CX){x=clamp(p.x+23,CX+M+3,W-M-3);y=p.y;}
+      y=CY+(y-CY)*difficultyOf(state.difficulty).accuracy; x=W*.88;
+    }else if(p.x>CX){x=clamp(p.x+R+M+2,CX+M+3,W-M-3);y=p.y;}
     else y=CY+Math.sin(state.time*1.7)*28;
     return safeTarget(1,x,y);
   }
   function nextMallet(i,dt){
-    const m=state.mallets[i],target=i===1&&state.match==='solo'?aiTarget():targets[i],vec=vectors[i];
-    const speed=i===1&&state.match==='solo'?420:C.maxMalletSpeed;
+    const m=state.mallets[i],cpu=i===1&&state.match==='solo',difficulty=difficultyOf(state.difficulty),vec=vectors[i];
+    if(cpu){aiClock-=dt;if(!aiAim||aiClock<=0){aiAim=aiTarget();aiClock=difficulty.react;}}
+    const target=cpu?aiAim:targets[i],speed=cpu?difficulty.speed:target?620:C.maxMalletSpeed;
     let nx=m.x,ny=m.y;
     if(target){const dx=target.x-m.x,dy=target.y-m.y,len=hypot(dx,dy),f=len?Math.min(1,speed*dt/len):0;nx+=dx*f;ny+=dy*f;}
     else{nx+=vec.x*speed*dt;ny+=vec.y*speed*dt;}
@@ -103,7 +117,7 @@ export function createFelixAirHockeyEngine({seed=2026}={}){
       if(side!==null){
         // Only a small tangential transfer, so fast drag does not create infinite acceleration.
         const tx=-normal.y,ty=normal.x,transfer=(mv.x*tx+mv.y*ty)*.13;
-        v.x+=tx*transfer;v.y+=ty*transfer;
+        v.x+=tx*transfer;v.y+=ty*transfer;state.spin=clamp(transfer*.10,-8,8);state.fastestShot=Math.max(state.fastestShot,Math.min(C.maxPuckSpeed,hypot(v.x,v.y)));
         if(state.lastHit!==side){state.rally++;state.bestRally=Math.max(state.bestRally,state.rally);}
         state.lastHit=side;
         if(hypot(v.x,v.y)>115){state.impact={x:p.x,y:p.y,side,t:.16};effects.push({x:p.x,y:p.y,t:.18,side});if(effects.length>8)effects.shift();}
@@ -117,16 +131,20 @@ export function createFelixAirHockeyEngine({seed=2026}={}){
     resetPuck(1-who);state.goalSide=who;state.serve=1.4;
   }
   function integrate(dt){
-    const p=state.puck,old=state.mallets,next=[nextMallet(0,dt),nextMallet(1,dt)];
+    const p=state.puck;limit(p,C.maxPuckSpeed);const old=state.mallets,next=[nextMallet(0,dt),nextMallet(1,dt)];
     state.mallets=next;
     if(state.serve>0){
       state.serve=Math.max(0,state.serve-dt);
       if(state.serve===0){
-        const angle=(rand()-.5)*.82;p.vx=(state.serveTo===0?-1:1)*260*Math.cos(angle);p.vy=260*Math.sin(angle);state.goalSide=null;
+        const angle=(rand()-.5)*.82,speed=state.match==='solo'?difficultyOf(state.difficulty).serve:195;p.vx=(state.serveTo===0?-1:1)*speed*Math.cos(angle);p.vy=speed*Math.sin(angle);state.goalSide=null;
       }
       return;
     }
-    const v={x:p.vx,y:p.vy};let left=dt,elapsed=0;
+    // Slight brush spin transfers sideways over time; it is deliberately
+    // weaker than the controlled impact so a straight drive remains straight.
+    const magn=hypot(p.vx,p.vy),turn=state.spin*dt*.045,cs=Math.cos(turn),sn=Math.sin(turn);
+    const v={x:p.vx*cs-p.vy*sn,y:p.vx*sn+p.vy*cs};state.spin*=Math.exp(-2.4*dt);
+    let left=dt,elapsed=0;
     const posts=[{x:0,y:G0},{x:0,y:G1},{x:W,y:G0},{x:W,y:G1}];
     for(let iter=0;iter<6&&left>1e-7;iter++){
       let best=left+1,coll=null;
@@ -146,9 +164,9 @@ export function createFelixAirHockeyEngine({seed=2026}={}){
       if(best<1e-6){const eps=Math.min(left,.00001);p.x+=v.x*eps;p.y+=v.y*eps;elapsed+=eps;left-=eps;}
     }
     if(left>0){p.x+=v.x*left;p.y+=v.y*left;}
-    if(p.y<R){p.y=R;if(v.y<0)v.y*=-.94;}if(p.y>H-R){p.y=H-R;if(v.y>0)v.y*=-.94;}
+    if(p.y<R||p.y>H-R){const top=p.y<R;p.y=top?R:H-R;if(top?v.y<0:v.y>0){v.y*=-.94;state.spin*=-.7;if(state.lastHit!=null)state.bankShots[state.lastHit]++;if(magn>260){effects.push({x:p.x,y:p.y,t:.16,side:state.lastHit??0,bank:true});if(effects.length>8)effects.shift();}}}
     // Rails stop the disc outside the real goal mouth; posts cover corner glances.
-    const mouth=p.y>G0+R*.65&&p.y<G1-R*.65;
+    const mouth=p.y>=G0+R+5&&p.y<=G1-R-5;
     if(!mouth&&p.x<R){p.x=R;if(v.x<0)v.x*=-.93;}
     if(!mouth&&p.x>W-R){p.x=W-R;if(v.x>0)v.x*=-.93;}
     if(mouth&&p.x<-R){score(1);return;}if(mouth&&p.x>W+R){score(0);return;}
@@ -159,9 +177,9 @@ export function createFelixAirHockeyEngine({seed=2026}={}){
     const nearWall=p.x-R<M||p.x+R>W-M||p.y-R<M||p.y+R>H-M;
     if(nearWall&&movedDx*movedDx+movedDy*movedDy<60*60){
       stuckFrames+=dt;
-      if(stuckFrames>1.15){const d=unit(CX-p.x,CY-p.y);p.vx=d.x*235;p.vy=d.y*235;stuckFrames=0;stuckRefX=p.x;stuckRefY=p.y;}
+      if(stuckFrames>1.15){const d=unit(CX-p.x,CY-p.y);p.vx=d.x*176.25;p.vy=d.y*176.25;stuckFrames=0;stuckRefX=p.x;stuckRefY=p.y;}
     }else{stuckFrames=0;stuckRefX=p.x;stuckRefY=p.y;}
-    if(hypot(p.vx,p.vy)<22){state.stuck+=dt;if(state.stuck>2.25){p.vx=(p.x<CX?1:-1)*105;p.vy=(rand()-.5)*65;state.stuck=0;}}
+    if(hypot(p.vx,p.vy)<22){state.stuck+=dt;if(state.stuck>2.25){p.vx=(p.x<CX?1:-1)*78.75;p.vy=(rand()-.5)*48.75;state.stuck=0;}}
     else state.stuck=0;
   }
   function tick(seconds){
@@ -172,7 +190,27 @@ export function createFelixAirHockeyEngine({seed=2026}={}){
     if(state.impact)state.impact.t=Math.max(0,state.impact.t-dt);
     for(let i=effects.length-1;i>=0;i--){effects[i].t-=dt;if(effects[i].t<=0)effects.splice(i,1);}
   }
-  return {start,menu,pause,resume,restart:()=>start(state.match),tick,setTarget,releaseTarget,setVector,clearControls,getState:()=>state,getEffects:()=>effects};
+  function exportSave(){
+    return {version:2,kind:'air-hockey',state:JSON.parse(JSON.stringify(state)),rng: rng>>>0,stuckRefX,stuckRefY,stuckFrames,aiClock,
+      aiAim:aiAim?{...aiAim}:null};
+  }
+  function importSave(data){
+    const m=data?.state,legacy=data?.version===1,maxSpeed=legacy?970:C.maxPuckSpeed,within=(n,a,b)=>Number.isFinite(n)&&n>=a&&n<=b;
+    if(![1,2].includes(data?.version)||data.kind!=='air-hockey'||!m||!['playing','paused','won'].includes(m.mode)||!['solo','duo'].includes(m.match)||!HOCKEY_DIFFICULTIES.some(d=>d.id===m.difficulty)||
+      !Array.isArray(m.scores)||m.scores.length!==2||!m.scores.every(v=>Number.isInteger(v)&&within(v,0,C.win))||!Array.isArray(m.bankShots)||m.bankShots.length!==2||!m.bankShots.every(v=>Number.isInteger(v)&&within(v,0,1000000))||
+      ![m.time,m.rally,m.bestRally,m.fastestShot,m.spin,m.serve,m.stuck].every(Number.isFinite)||!within(m.time,0,360000)||!within(m.spin,-8,8)||!within(m.serve,0,2)||!within(m.rally,0,1000000)||!within(m.bestRally,m.rally,1000000)||!within(m.fastestShot,0,maxSpeed+.001)||!within(m.stuck,0,3)||
+      ![null,0,1].includes(m.winner)||![null,0,1].includes(m.lastHit)||![null,0,1].includes(m.goalSide)||![0,1].includes(m.serveTo)||!Number.isInteger(data.rng)||!within(data.rng,0,0xffffffff))return false;
+    if(m.mode==='won'?(m.winner===null||m.scores[m.winner]!==C.win):(m.winner!==null||m.scores.some(s=>s===C.win)))return false;
+    const body=(p,x0,x1,y0,y1)=>p&&within(p.x,x0,x1)&&within(p.y,y0,y1)&&within(p.vx,-maxSpeed,maxSpeed)&&within(p.vy,-maxSpeed,maxSpeed)?{x:p.x,y:p.y,vx:p.vx,vy:p.vy}:null;
+    const puck=body(m.puck,-R-6,W+R+6,-R,H+R),mallets=Array.isArray(m.mallets)&&m.mallets.length===2?m.mallets.map((p,i)=>body(p,...sideBounds(i),M+3,H-M-3)):null;
+    if(!puck||!mallets||mallets.some(p=>!p))return false;
+    if(legacy){puck.vx*=.75;puck.vy*=.75;limit(puck,C.maxPuckSpeed);puck.y=clamp(puck.y,R,H-R);const inMouth=puck.y>=G0+R+5&&puck.y<=G1-R-5;if(!inMouth)puck.x=clamp(puck.x,R,W-R);for(const b of mallets){b.vx*=.75;b.vy*=.75;const dx=puck.x-b.x,dy=puck.y-b.y;if(hypot(dx,dy)<R+M+.1){const n=unit(dx||1,dy);puck.x=b.x+n.x*(R+M+.1);puck.y=clamp(b.y+n.y*(R+M+.1),R,H-R);}}if(!inMouth)puck.x=clamp(puck.x,R,W-R);if(mallets.some(b=>hypot(puck.x-b.x,puck.y-b.y)<R+M)){const original={x:puck.x,y:puck.y};let best=null,dist=Infinity;for(const b of mallets)for(let i=0;i<32;i++){const a=i*Math.PI/16,x=clamp(b.x+Math.cos(a)*(R+M+.5),R,W-R),y=clamp(b.y+Math.sin(a)*(R+M+.5),R,H-R);if(mallets.some(m=>hypot(x-m.x,y-m.y)<R+M))continue;const d=hypot(x-original.x,y-original.y);if(d<dist){dist=d;best={x,y};}}if(best)Object.assign(puck,best);}}
+    state={mode:m.mode==='playing'?'paused':m.mode,match:m.match,difficulty:m.difficulty,appearance:appearanceOf(m.appearance),scores:[...m.scores],puck,mallets,serve:m.serve,serveTo:m.serveTo,goalSide:m.goalSide,winner:m.winner,time:m.time,rally:m.rally,bestRally:m.bestRally,lastHit:m.lastHit,impact:null,pausedFrom:'playing',stuck:m.stuck,bankShots:[...m.bankShots],fastestShot:legacy?Math.min(C.maxPuckSpeed,m.fastestShot*.75):m.fastestShot,spin:legacy?m.spin*.75:m.spin};
+    rng=data.rng>>>0;stuckRefX=within(data.stuckRefX,-20,W+20)?data.stuckRefX:puck.x;stuckRefY=within(data.stuckRefY,-20,H+20)?data.stuckRefY:puck.y;stuckFrames=within(data.stuckFrames,0,2)?data.stuckFrames:0;
+    aiClock=within(data.aiClock,-1,.2)?data.aiClock:0;aiAim=data.aiAim&&Number.isFinite(data.aiAim.x)&&Number.isFinite(data.aiAim.y)?safeTarget(1,data.aiAim.x,data.aiAim.y):null;
+    effects.length=0;clearControls();return true;
+  }
+  return {start,menu,pause,resume,restart:()=>start(state.match),tick,setAppearance,setTarget,releaseTarget,setVector,clearControls,getState:()=>state,getEffects:()=>effects,exportSave,importSave};
 }
 
 // World-to-panel transform. Logical player 1 is left, shown at bottom in portrait.
@@ -193,26 +231,68 @@ function rect(ctx,x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.rou
 const surfaceCache=new WeakMap();
 function makeSurface(canvas){
  const art=document.createElement('canvas');art.width=W;art.height=H;const ctx=art.getContext('2d');
- rect(ctx,0,0,W,H,'#dbebe4');
+ rect(ctx,0,0,W,H,'#d8ede5');
+ // Mint enamel deck, beveled brushed-alloy channels and an art-deco
+ // pinstripe made of coherent stepped pixel clusters instead of noise.
+ for(let y=0;y<H;y+=12){rect(ctx,0,y,W,12,y%24?'#d9ebe3':'#d5e9e2');}
+ for(const side of [0,1]){
+  const x=side?W-114:0;
+  rect(ctx,x,0,114,H,side?'#c6e0dd':'#e1d8d6');
+  rect(ctx,side?W-116:114,0,2,H,side?'#aacccf':'#d1b8bd');
+ }
  // Subtle ice geometry with crisp perforated air holes; no expensive effects per animation frame.
  for(let y=0;y<H;y+=8){rect(ctx,0,y,W,1,y%32===0?'#c4ddd8':'#d1e5df');}
  for(let y=6;y<H;y+=12)for(let x=6;x<W;x+=12)rect(ctx,x+(y%24?0:2),y,1,1,'#b9d5d2');
- rect(ctx,0,0,W,2,'#8ebbb8');rect(ctx,0,H-2,W,2,'#9dbdb7');
+ for(const yy of [0,H-9]){
+   rect(ctx,0,yy,W,9,'#769493');rect(ctx,0,yy+1,W,2,'#b6d3c9');rect(ctx,0,yy+4,W,2,'#405f68');rect(ctx,0,yy+7,W,1,'#f1f7df');
+   for(let i=20;i<W-20;i+=33)rect(ctx,i,yy+3,4,3,'#263f4b');
+ }
+ // Playfield edge guides; center and circles share a restrained teal.
+ rect(ctx,1,9,1,H-18,'#83a2a0');rect(ctx,W-2,9,1,H-18,'#83a2a0');
  rect(ctx,CX-1,0,3,H,'#66b6bd');const hLine=(x,y,r,col,w)=>{ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke();};
- hLine(CX,CY,53,'#6db7bb',3);hLine(CX,CY,43,'#b3d6d4',1);
+ hLine(CX,CY,53,'#6db7bb',3);hLine(CX,CY,43,'#b3d6d4',1);hLine(CX,CY,63,'#b4d5d0',1);
  polyCircle(ctx,CX,CY,5,'#6cabb1',12);
  for(const side of [0,1]){
    const x=side===0?0:W;const col=side===0?'#d16781':'#3599a8';ctx.strokeStyle=col;ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,CY,75,side===0?-Math.PI/2:Math.PI/2,side===0?Math.PI/2:3*Math.PI/2);ctx.stroke();
-   rect(ctx,side===0?0:W-8,G0,8,C.goal,side===0?'#91415c':'#166c7f');rect(ctx,side===0?0:W-4,G0+3,4,C.goal-6,'#152f40');
-   for(let y=G0+7;y<G1-4;y+=9)rect(ctx,side===0?0:W-4,y,4,2,col);
-   for(const yy of [G0,G1])polyCircle(ctx,x,yy,5,'#304f5a',12);
+   const gx=side===0?0:W-18,lip=side===0?17:W-18,inside=side===0?0:W-12;
+   rect(ctx,gx,G0-5,18,C.goal+10,side===0?'#6b334c':'#245e70');
+   rect(ctx,gx,G0-3,18,3,col);rect(ctx,gx,G1,18,3,col);
+   rect(ctx,inside,G0+4,12,C.goal-8,'#102533');
+   rect(ctx,side===0?0:W-8,G0+8,8,C.goal-16,'#091724');
+   rect(ctx,lip,G0+5,1,C.goal-10,'#8eafb0');
+   for(let i=0;i<5;i++){const yy=G0+13+i*24;rect(ctx,side===0?2:W-6,yy,4,3,col);rect(ctx,side===0?3:W-5,yy,2,1,'#e9dfc4');}
+   for(const yy of [G0-5,G1]){rect(ctx,gx,yy,18,5,'#304f5a');rect(ctx,gx,yy,18,1,'#e6f1df');rect(ctx,side===0?13:W-17,yy+1,4,3,col);}
+   for(const yy of [G0,G1]){polyCircle(ctx,x,yy,5,'#304f5a',12);polyCircle(ctx,x,yy-1,3,'#c5ded7',12);}
    // 80s tabletop chevrons and service dots are printed below the air holes.
    const sx=side===0?W*.23:W*.77;
    for(const yy of [CY-95,CY+95]){hLine(sx,yy,12,col,2);polyCircle(ctx,sx,yy,3,col,12);}
  }
  // Lettering is decorative only; readable scores and interaction text are physical HUD.
- ctx.textAlign='center';ctx.font='bold 15px monospace';ctx.fillStyle='#7ba9a8';ctx.fillText('FELIX',CX,CY-16);ctx.font='bold 10px monospace';ctx.fillText('AIR / 1986',CX,CY+25);
+ 
+ // Symmetrical checker crests are screen-printed into the deck, deliberately
+ // desaturated so neither a puck nor a mallet gets lost.
+ for(const y of [CY-62,CY+59]){for(let i=0;i<8;i++)for(let j=0;j<2;j++)if((i+j)%2===0)rect(ctx,CX-24+i*6,y+j*4,6,4,'#a3c5c3');}
+ for(const side of [0,1]){const x=side?W-44:44;
+  for(let j=-1;j<=1;j++){const yy=CY+26*j;line(ctx,x,yy,x+(side?-5:5),yy-4,side?'#8dbbc1':'#caa0a8',2);line(ctx,x+(side?-5:5),yy-4,x+(side?-10:10),yy,side?'#8dbbc1':'#caa0a8',2);}
+ }
  surfaceCache.set(canvas,art);return art;
+}
+function drawHockeySkater(ctx,m,i,s){
+ // Same exact mallet footprint; visual player stays on the circular contact
+ // plate and uses the existing native Wildbound skate/stick equipment painters.
+ const moving=hypot(m.vx,m.vy)>16,speed=clamp(hypot(m.vx,m.vy)/465,0,1);
+ const theta=moving?Math.atan2(m.vy,m.vx)+Math.PI/2:i===0?Math.PI/2:-Math.PI/2;
+ ctx.save();ctx.globalAlpha=.45;polyCircle(ctx,m.x+2,m.y+4,M+1,'#87a9aa',20);polyCircle(ctx,m.x,m.y,M,dark[i],24);polyCircle(ctx,m.x,m.y,M-2,i===0?'#e0c3c9':'#b4d9d8',24);ctx.restore();
+ ctx.save();ctx.translate(m.x,m.y);ctx.rotate(theta);ctx.scale(1.13,1.13);
+ const stride=moving?Math.sin(s.time*12)*3.2*speed:0,lean=moving?-2*speed:0,skate=i===0?'hockey_skates_pink':'hockey_skates_teal',stick=i===0?'hockey_stick_pink':'hockey_stick_blue';
+ rect(ctx,-8,5+stride,6,9,'#2a303d');rect(ctx,2,5-stride,6,9,'#2a303d');
+ drawHockeySkate(ctx,skate,{x:-6,y:11+stride},4,-1);drawHockeySkate(ctx,skate,{x:6,y:11-stride},4,1);
+ polyCircle(ctx,0,lean+1,10,dark[i],12);rect(ctx,-10,lean-4,20,9,palette[i]);rect(ctx,-8,lean-4,16,2,bright[i]);
+ rect(ctx,-11,lean-3,4,8,palette[i]);rect(ctx,7,lean-3,4,8,palette[i]);rect(ctx,-10,lean+2,3,3,'#25313b');rect(ctx,7,lean+2,3,3,'#25313b');
+ rect(ctx,-5,lean+4,10,2,'#ece1d0');rect(ctx,-1,lean,2,3,'#ece1d0');
+ polyCircle(ctx,0,lean-8,7,'#222f3a',16);polyCircle(ctx,0,lean-10,6,bright[i],16);rect(ctx,-4,lean-13,8,2,palette[i]);rect(ctx,-5,lean-6,10,2,'#adc0c4');
+ drawHockeyStick(ctx,stick,{x:8,y:lean+2},4,(v)=>({x:v[0]*.5+v[2]*.3,y:-v[1]*.45+v[2]*.43}),[.17,-.29,.942],false,14);
+ ctx.restore();
 }
 export function drawFelixAirHockey(canvas,engine,portrait=false){
  const s=engine.getState(),ctx=canvas.getContext('2d'),w=portrait?H:W,h=portrait?W:H;
@@ -220,18 +300,22 @@ export function drawFelixAirHockey(canvas,engine,portrait=false){
  ctx.imageSmoothingEnabled=false;ctx.clearRect(0,0,w,h);ctx.save();
  if(portrait){ctx.translate(0,W);ctx.rotate(-Math.PI/2);}
  ctx.drawImage(surfaceCache.get(canvas)||makeSurface(canvas),0,0);
+ ctx.save();ctx.translate(CX,CY);if(portrait)ctx.rotate(Math.PI/2);ctx.textAlign='center';ctx.font='bold 15px monospace';ctx.fillStyle='#658f91';ctx.fillText('AIR',0,-18);ctx.font='bold 14px monospace';ctx.fillText('HOCKEY',0,29);ctx.restore();
  const p=s.puck;
+ // Real goal-side lamps and rail glow. Never move or obscure the playfield.
+ if(s.goalSide!=null&&s.serve>0.85){const goal=s.goalSide===0?W-7:7,t=clamp((s.serve-.85)/.55,0,1),u=1-t,col=bright[s.goalSide];ctx.save();ctx.globalAlpha=t*.8;rect(ctx,goal-5,G0+7,10,C.goal-14,col);for(const sign of [-1,1]){const yy=CY+sign*(10+u*45);line(ctx,goal-4,yy,goal+4,yy,'#fff1c5',2);}ctx.globalAlpha=t*.65;for(let j=0;j<10;j++){const yy=G0+12+j*11;rect(ctx,goal+(s.goalSide===0?-1:1)*(12+u*20+(j%3)*4),yy,3,2,col);}ctx.restore();ctx.save();ctx.translate(s.goalSide===0?W-64:64,CY);if(portrait)ctx.rotate(Math.PI/2);ctx.globalAlpha=t;ctx.fillStyle='#263a46';ctx.font='bold 16px monospace';ctx.textAlign='center';ctx.fillText('GOAL!',0,0);ctx.restore();}
+ if(s.rally>=5&&s.mode==='playing'&&!s.serve){ctx.fillStyle='#486d70';ctx.font='bold 13px monospace';ctx.textAlign='center';ctx.fillText('RALLY '+s.rally,CX,CY+78);}
  if(s.mode==='playing'&&!s.serve&&hypot(p.vx,p.vy)>340){
-  const u=unit(p.vx,p.vy);for(let z=3;z>=1;z--){const n=z*8;polyCircle(ctx,p.x-u.x*n,p.y-u.y*n,Math.max(2,6-z),'#87b5b5',12);}
+  const u=unit(p.vx,p.vy);for(let z=5;z>=1;z--){const n=z*8;ctx.globalAlpha=(6-z)*.12;polyCircle(ctx,p.x-u.x*n,p.y-u.y*n,Math.max(2,7-z),s.lastHit!=null?palette[s.lastHit]:'#87b5b5',12);}ctx.globalAlpha=1;
  }
  if(s.mode!=='lobby'){
-   polyCircle(ctx,p.x+2,p.y+3,R+1,'#87aeb0',16);polyCircle(ctx,p.x,p.y,R,'#1e303c',16);polyCircle(ctx,p.x,p.y-1,R-2,'#344c54',16);line(ctx,p.x-3,p.y-3,p.x+2,p.y-3,'#9fc5c2',1);
+   polyCircle(ctx,p.x+2,p.y+3,R+1,'#87aeb0',16);polyCircle(ctx,p.x,p.y+1,R,'#162936',16);polyCircle(ctx,p.x,p.y-1,R-1,'#253e48',16);polyCircle(ctx,p.x,p.y-2,R-4,'#40616b',12);polyCircle(ctx,p.x,p.y-2,R-8,'#344a55',16);line(ctx,p.x-7,p.y-7,p.x+5,p.y-7,'#9fc5c2',2);line(ctx,p.x-5,p.y-5,p.x+4,p.y-5,'#6b8b92',1);if(s.lastHit!=null)rect(ctx,p.x-5,p.y+7,10,2,palette[s.lastHit]);
  }
  for(let i=0;i<2;i++){
-  const m=s.mallets[i];polyCircle(ctx,m.x+2,m.y+4,M+1,'#93b5b5');
+  const m=s.mallets[i];if(s.appearance==='skaters'){drawHockeySkater(ctx,m,i,s);continue;}polyCircle(ctx,m.x+2,m.y+5,M+2,'#93b5b5');polyCircle(ctx,m.x+1,m.y+3,M+1,'#709a9f');
   polyCircle(ctx,m.x,m.y,M,dark[i]);polyCircle(ctx,m.x,m.y-2,M-2,palette[i]);
   polyCircle(ctx,m.x,m.y-4,M-6,bright[i]);polyCircle(ctx,m.x,m.y-4,M-8,palette[i]);
-  polyCircle(ctx,m.x,m.y-5,10,dark[i]);polyCircle(ctx,m.x,m.y-6,8,palette[i]);line(ctx,m.x-4,m.y-10,m.x+4,m.y-10,bright[i],2);
+  polyCircle(ctx,m.x,m.y-5,10,dark[i]);polyCircle(ctx,m.x,m.y-6,8,palette[i]);line(ctx,m.x-4,m.y-10,m.x+4,m.y-10,bright[i],2);for(let q=-1;q<=1;q++)rect(ctx,m.x-3+q*5,m.y+M-5,3,2,bright[i]);
  }
  for(const e of engine.getEffects()){const q=(.18-e.t)*125;ctx.globalAlpha=clamp(e.t/.18,0,1);for(let i=0;i<6;i++){const a=i*Math.PI/3;rect(ctx,e.x+Math.cos(a)*(q+6),e.y+Math.sin(a)*(q+6),3,3,bright[e.side]);}ctx.globalAlpha=1;}
  ctx.restore();
@@ -255,9 +339,30 @@ function clearInput(s){
   const ids=[...s.pointers.keys()];s.pointers.clear();
   for(const id of ids)try{if(s.canvas.hasPointerCapture?.(id))s.canvas.releasePointerCapture(id);}catch{}
 }
-function pauseState(s){if(s.engine.pause()){clearInput(s);sync(s,true);}}
+// Solo saves belong to the selected Explorer profile. Couch matches do
+// not leak a second player's state into that profile. Only an identified
+// winner can earn a two-player local result.
+export function hockeyRankScore(m){
+ if(m.mode!=='won'||m.winner==null)return 0;const margin=m.scores[m.winner]-m.scores[1-m.winner];
+ const base=m.match==='solo'?(HOCKEY_DIFFICULTIES.findIndex(d=>d.id===m.difficulty)+1)*1000:600;
+ return base+margin*100+Math.min(99,Math.max(0,m.bestRally));
+}
+function persistHockey(s,force=false){
+ const m=s.engine.getState();
+ if(m.mode==='won'&&s.finalState!==m){
+   s.finalState=m;
+   const partner=s.secondHero,identified=partner&&expeditionPlayers(s.world).includes(partner)&&!partner.spectator&&partner.hp>0&&expeditionRoom(s.world,partner)===s.room&&expeditionReality(s.world,partner)===s.reality&&(partner.device===s.secondDevice||s.padSlots[1]!=null&&partner.device==='pad:'+s.padSlots[1]);
+   const winner=m.winner===0?s.hero:m.match==='duo'&&identified?partner:null;
+   if(winner)recordArcadeScore('air-hockey',winner,hockeyRankScore(m));
+ }
+ if(m.match!=='solo'||!['playing','paused','won'].includes(m.mode))return;
+ if(force||s.savedMode!==m.mode||Math.abs(m.time-s.savedTime)>1.25){
+   if(writeArcadeSave('air-hockey',s.hero,s.engine.exportSave())){s.savedTime=m.time;s.savedMode=m.mode;}
+ }
+}
+function pauseState(s){if(s.engine.pause()){clearInput(s);persistHockey(s,true);sync(s,true);}}
 function closeState(s,why){
-  if(s.closed)return;s.closed=true;clearInput(s);s.abort.abort();if(active===s)active=null;
+  if(s.closed)return;persistHockey(s,true);s.closed=true;clearInput(s);s.abort.abort();if(active===s)active=null;
   for(const p of expeditionPlayers(s.world))if(!p.spectator&&!p.device?.startsWith('net:')){
     p.consumeInput=true;p.interactUsed=true;p.moving=false;p.charge=0;p.previousInput={};
   }
@@ -286,25 +391,28 @@ function modeButton(s,cls,title,desc,cb){
  b.addEventListener('focus',()=>{const i=s.menuButtons.indexOf(b);if(i>=0){s.selected=i;s.menuButtons.forEach((v,k)=>v.classList.toggle('ah-selected',i===k));}});
  s.menuButtons.push(b);s.menu.append(b);return b;
 }
-function transition(s,fn){clearInput(s);fn();sync(s,true);}
+function clearSecondPlayer(s){s.secondHero=null;s.secondDevice=null;const pad=s.padSlots[1];s.padRelease.delete(pad);s.padSlots[1]=null;}
+function transition(s,fn){persistHockey(s,true);clearInput(s);fn();persistHockey(s,true);sync(s,true);}
 function answerInvite(s,yes){
  const invited=s.invite;if(!invited)return;
  s.invite=null;clearInput(s);
  if(yes){
-   s.secondDevice=invited.device;
+   s.secondDevice=invited.device;s.secondHero=invited;
    const pad=invited.device?.startsWith('pad:')?Number(invited.device.slice(4)):null;
    s.padSlots[1]=pad;if(pad!=null)s.padRelease.add(pad);
    s.engine.start('duo');
- }else{s.secondDevice=null;s.padSlots[1]=null;s.engine.start('solo');}
- sync(s,true);
+ }else{s.secondDevice=null;s.secondHero=null;s.padSlots[1]=null;s.engine.start('solo',s.difficulty);}
+ persistHockey(s,true);sync(s,true);
 }
 function sync(s,force=false){
- const m=s.engine.getState(),phase=m.mode+'|'+m.match+'|'+m.winner+'|'+(s.invite?.id??'');
+ const m=s.engine.getState(),phase=m.mode+'|'+m.match+'|'+m.winner+'|'+(s.invite?.id??'')+'|'+s.difficulty+'|'+m.appearance;
+ s.dialog.dataset.match=m.mode==='lobby'?'lobby':m.match;
+ s.tag.textContent=(m.match==='duo'&&m.mode!=='lobby'?'VERSUS':difficultyOf(m.mode==='lobby'?s.difficulty:m.difficulty).name)+' · 7';
  s.scoreEls[0].textContent=String(m.scores[0]);s.scoreEls[1].textContent=String(m.scores[1]);
  s.nameEls[1].textContent=m.match==='solo'&&m.mode!=='lobby'?'CPU':'PLAYER 2';
  s.sideHints[0].textContent='P1  •  DRAG TO MOVE';s.sideHints[1].textContent=m.match==='solo'&&m.mode!=='lobby'?'CPU OPPONENT':'P2  •  DRAG TO MOVE';
  const serve=m.mode==='playing'&&m.serve>0;
- s.banner.hidden=!serve;s.banner.textContent=m.goalSide!=null?'GOAL!  '+(m.goalSide===0?'P1':m.match==='solo'?'CPU':'P2'):'READY...';
+ s.banner.hidden=!serve;s.banner.textContent=m.goalSide!=null&&m.serve>.85?'GOAL!  '+(m.goalSide===0?'P1':m.match==='solo'?'CPU':'P2'):'SERVE '+Math.max(1,Math.ceil(m.serve*2));
  s.pauseBtn.disabled=m.mode==='lobby'||m.mode==='won';s.pauseBtn.textContent=m.mode==='paused'?'▶ RESUME':'Ⅱ PAUSE';
  if(phase!==s.phase){
    s.phase=phase;if(m.match==='solo'&&m.mode!=='lobby'){s.padRelease.delete(s.padSlots[1]);s.padSlots[1]=null;}s.menu.replaceChildren();s.menuButtons=[];s.selected=0;s.menu.hidden=m.mode==='playing';s.stage.dataset.phase=m.mode;
@@ -315,18 +423,23 @@ function sync(s,force=false){
      modeButton(s,'ah-red',name+' — DECLINE','Player 1 plays against CPU',()=>answerInvite(s,false));
      s.menu.append(el('p','ah-card-tip',s.invite.device?.startsWith('pad:')?'Invited player: A join · B decline':'Invited player: Enter join · N decline'));
    }else if(m.mode==='lobby'){
-     s.menu.append(el('span','ah-card-kicker','FELIX’S ARCADE / TABLE 02'),el('h2','ah-card-title','AIR HOCKEY'),el('p','ah-card-sub','First to seven goals wins. Choose your opponent.'));
-     modeButton(s,'ah-red','1 PLAYER','Challenge the CPU',()=>transition(s,()=>s.engine.start('solo')));
-     modeButton(s,'ah-blue','2 PLAYERS','Same screen • each side',()=>transition(s,()=>s.engine.start('duo')));
-     s.menu.append(el('p','ah-card-tip','Drag your mallet • WASD / arrows • two controllers'));
+     const saved=readArcadeSave('air-hockey',s.hero),ongoing=saved?.state?.match==='solo'&&['playing','paused'].includes(saved.state.mode);
+     s.menu.append(el('span','ah-card-kicker','FELIX’S ARCADE / TABLE 02'),el('h2','ah-card-title','AIR HOCKEY'),el('p','ah-card-sub','First to seven goals wins · Best '+readArcadeBest('air-hockey',s.hero)));
+     if(ongoing)modeButton(s,'ah-gold','CONTINUE '+saved.state.scores.join(' : '),'Saved '+difficultyOf(saved.state.difficulty).name+' match',()=>transition(s,()=>{if(s.engine.importSave(saved)){s.difficulty=saved.state.difficulty;writeHockeyAppearance(s.hero,s.engine.getState().appearance);s.engine.resume();}else{writeArcadeSave('air-hockey',s.hero,null);s.phase='';}}));
+     modeButton(s,'ah-red','1 PLAYER','Challenge '+difficultyOf(s.difficulty).name,()=>transition(s,()=>{clearSecondPlayer(s);s.engine.start('solo',s.difficulty);}));
+     modeButton(s,'ah-blue','2 PLAYERS','Same screen • each side',()=>transition(s,()=>{clearSecondPlayer(s);s.engine.start('duo');}));
+     modeButton(s,'','CPU: '+difficultyOf(s.difficulty).name,difficultyOf(s.difficulty).desc,()=>{const i=HOCKEY_DIFFICULTIES.findIndex(d=>d.id===s.difficulty);s.difficulty=HOCKEY_DIFFICULTIES[(i+1)%3].id;sync(s,true);select(s,s.menuButtons.length-2);});
+     modeButton(s,'','STRIKERS: '+(m.appearance==='skaters'?'SKATERS':'MALLETS'),m.appearance==='skaters'?'Miniature skates and hockey stick':'Traditional red and blue mallets',()=>{const v=s.engine.setAppearance(m.appearance==='skaters'?'mallets':'skaters');writeHockeyAppearance(s.hero,v);sync(s,true);select(s,s.menuButtons.length-1);});
+     s.menu.append(el('p','ah-card-tip','Drag your striker • WASD / arrows • two controllers'));
    }else if(m.mode==='paused'){
      s.menu.append(el('span','ah-card-kicker','MATCH PAUSED'),el('h2','ah-card-title','TAKE A BREATHER'));
      modeButton(s,'ah-blue','RESUME','Return to the table',()=>transition(s,()=>s.engine.resume()));
      modeButton(s,'ah-red','RESTART','Reset both scores',()=>transition(s,()=>s.engine.restart()));
      modeButton(s,'','CHANGE MODE','Back to opponent selection',()=>transition(s,()=>s.engine.menu()));
    }else if(m.mode==='won'){
-     s.menu.append(el('span','ah-card-kicker','FINAL SCORE '+m.scores.join(' : ')),el('h2','ah-card-title',m.winner===0?'PLAYER 1 WINS':m.match==='solo'?'CPU WINS':'PLAYER 2 WINS'),el('p','ah-card-sub','Best rally: '+m.bestRally+' exchanges'));
+     s.menu.append(el('span','ah-card-kicker','FINAL SCORE '+m.scores.join(' : ')),el('h2','ah-card-title',m.winner===0?'PLAYER 1 WINS':m.match==='solo'?'CPU WINS':'PLAYER 2 WINS'),el('p','ah-card-sub','Rally '+m.bestRally+' • Banks '+m.bankShots.join(' / ')+' • '+(m.winner!==null?'Rank '+hockeyRankScore(m):'')));
      modeButton(s,'ah-blue','PLAY AGAIN','Same opponent',()=>transition(s,()=>s.engine.restart()));
+     if(m.match==='solo'&&m.winner===0&&m.difficulty!=='ace')modeButton(s,'ah-gold','NEXT LEVEL','Face a faster opponent',()=>transition(s,()=>{s.difficulty=HOCKEY_DIFFICULTIES[HOCKEY_DIFFICULTIES.findIndex(d=>d.id===m.difficulty)+1].id;s.engine.start('solo',s.difficulty);}));
      modeButton(s,'','CHANGE MODE','Choose solo or versus',()=>transition(s,()=>s.engine.menu()));
    }
    if(s.menu.hidden)s.canvas.focus({preventScroll:true});else select(s,0);
@@ -349,6 +462,7 @@ function canUsePad(s,pad,previous,mapping){
    else return -1;
    // An initial join press is not an accidental Start/exit.
    s.padRelease.add(pad.index);
+   if(slot===1){s.secondHero=expeditionPlayers(s.world).find(p=>p!==s.hero&&p.device==='pad:'+pad.index&&p.profileId&&!p.spectator&&p.hp>0&&expeditionRoom(s.world,p)===s.room&&expeditionReality(s.world,p)===s.reality)||null;}
  }
  return slot;
 }
@@ -451,14 +565,14 @@ export function openFelixAirHockey({game,playerId,controllerIndex,onClose,seed,m
  const invite=match==='lobby'?expeditionPlayers(game).filter(p=>p!==hero&&p.hp>0&&!p.spectator&&p.device&&!p.device.startsWith('net:')&&expeditionRoom(game,p)===room&&expeditionReality(game,p)===reality&&hypot((p.x??0)-(hero.x??0),(p.y??0)-(hero.y??0))<180).sort((a,b)=>hypot(a.x-hero.x,a.y-hero.y)-hypot(b.x-hero.x,b.y-hero.y))[0]:null;
  const invitedPad=invite?.device?.startsWith('pad:')?Number(invite.device.slice(4)):null;
  const secondary=secondControllerIndex??(secondDevice?.startsWith('pad:')?Number(secondDevice.slice(4)):null);
- const s={world:game,hero,room:expeditionRoom(game,hero),reality:expeditionReality(game,hero),ownerDevice,secondDevice,invite,onClose,dialog:d,canvas,menu,stage,banner,sideHints,scoreEls,nameEls,controlEls,pauseBtn,status,prevFocus,
+ const s={world:game,hero,room:expeditionRoom(game,hero),reality:expeditionReality(game,hero),ownerDevice,secondDevice,invite,onClose,dialog:d,canvas,menu,stage,banner,sideHints,scoreEls,nameEls,controlEls,pauseBtn,status,prevFocus,tag:label,difficulty:difficultyOf(readArcadeSave('air-hockey',hero)?.state?.difficulty).id,secondHero:expeditionPlayers(game).find(p=>p!==hero&&p.device&&(p.device===secondDevice||secondary!=null&&p.device==='pad:'+secondary)&&p.profileId)||null,savedTime:-2,savedMode:'',finalState:null,
   engine:createFelixAirHockeyEngine({seed:seed??Math.floor(Math.random()*0x7fffffff)}),keys:new Set(),pointers:new Map(),padSlots:[primary,invite?invitedPad:match==='duo'&&secondary!==primary?secondary:null],padVectors:[{x:0,y:0},{x:0,y:0}],padRelease:new Set([primary,invite?invitedPad:match==='duo'?secondary:null].filter(v=>v!=null)),padDirection:new Map(),menuButtons:[],selected:0,phase:'',portrait:false,layout:'',abort:new AbortController(),closed:false};
- active=s;
+ active=s;s.engine.setAppearance(readHockeyAppearance(hero));
  d.addEventListener('close',()=>closeState(s,'native-close'),{once:true});
  try{
   inputSetup(s);
   for(const p of expeditionPlayers(game))if(!p.spectator&&!p.device?.startsWith('net:')){p.consumeInput=true;p.moving=false;p.interactUsed=true;p.charge=0;}
-  d.showModal();place(s);if(match==='solo'||match==='duo')s.engine.start(match);sync(s,true);return true;
+  d.showModal();place(s);if(match==='solo'||match==='duo')s.engine.start(match);persistHockey(s,true);sync(s,true);return true;
  }catch(e){console.error('Air hockey could not start',e);closeState(s,'open-failed');return false;}
 }
 export function tickFelixAirHockey(game,renderer,dt=0){
@@ -481,5 +595,5 @@ export function tickFelixAirHockey(game,renderer,dt=0){
    }
    s.engine.tick(dt);
  }
- sync(s);drawFelixAirHockey(s.canvas,s.engine,s.portrait);return true;
+ persistHockey(s);sync(s);drawFelixAirHockey(s.canvas,s.engine,s.portrait);return true;
 }

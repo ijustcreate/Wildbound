@@ -26,3 +26,11 @@ test('Loot sinks into quicksand, stays interactable for one second after vanishi
  const missed={id:992,x:300,y:300,type:'sword',qty:1};g.loot.push(missed);tickQuicksandLoot(g,1);assert.equal(missed.quicksandHidden,true);
  tickQuicksandLoot(g,.99);assert.ok(g.loot.includes(missed));tickQuicksandLoot(g,.02);assert.ok(!g.loot.includes(missed));
 });
+
+test('connected classic sand gently pulls an idle player inward; outward struggle and jump remain effective',()=>{
+ const {g,p}=setup();g.terrain.fill('grass');for(let y=9;y<=13;y++)for(let x=9;x<=13;x++)g.terrain[y*50+x]='quicksand';
+ p.x=9*32+9;p.y=11*32+16;p.sink=0;const start=p.x;
+ for(let i=0;i<40;i++)tickQuicksand(g,p,{},.05);
+ assert.ok(p.x>start+6&&p.x<start+22,`${start} -> ${p.x}`);assert.equal(p.moving,undefined);
+ const before=p.x;for(let i=0;i<20;i++)g.update(.05,{keyboard:{x:-1}});assert.ok(p.x<before-5,`${before} -> ${p.x}`);
+});

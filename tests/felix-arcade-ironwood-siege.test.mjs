@@ -23,9 +23,9 @@ test('A held repeats light combo, action is alias; X neutral sweep and moving do
  g.restart();g.update(1/60,{secondary:true,x:1});assert.equal(g.snapshot().player.attack.kind,'dodge');assert.ok(g.snapshot().player.inv>0);const x=g.snapshot().player.x;tick(g,10,{x:1,secondary:true});assert.ok(g.snapshot().player.x>x+10);
 });
 function play(g,maxFrames=60*240){
- let frame=0,bossSeen=false,damaged=false,stageSeen=new Set(),gates=0,previousGate=false,prevHP=100,rageSeen=false,hitstopSeen=false;
+ let frame=0,bossSeen=false,damaged=false,stageSeen=new Set(),gates=0,previousGate=false,prevHP=100,rageSeen=false,finalPhaseSeen=false,hitstopSeen=false;
  for(;frame<maxFrames&&g.getState().mode==='playing';frame++){
-  const {state,player:p,enemies,drops,hitStop}=g.snapshot();stageSeen.add(state.stage);bossSeen ||= state.bossMaxHp>0;rageSeen ||= state.bossMaxHp>0&&state.bossHp>0&&state.bossHp<state.bossMaxHp*.46;damaged ||= p.hp<prevHP;prevHP=p.hp;hitstopSeen ||= hitStop>0;if(state.gateOpen&&!previousGate)gates++;previousGate=state.gateOpen;
+  const {state,player:p,enemies,drops,hitStop}=g.snapshot();stageSeen.add(state.stage);bossSeen ||= state.bossMaxHp>0;rageSeen ||= state.bossMaxHp>0&&state.bossHp>0&&state.bossHp<state.bossMaxHp*.46;finalPhaseSeen ||= state.bossPhase===3;damaged ||= p.hp<prevHP;prevHP=p.hp;hitstopSeen ||= hitStop>0;if(state.gateOpen&&!previousGate)gates++;previousGate=state.gateOpen;
   let x=0,y=0,fire=false,secondary=false;
   const cand=enemies.sort((a,b)=>Math.hypot(a.x-p.x,(a.y-p.y)*1.5)-Math.hypot(b.x-p.x,(b.y-p.y)*1.5))[0],heal=drops.find(d=>d.kind==='heal');
   if(state.gateOpen){x=1;if(heal&&p.hp<90&&Math.abs(p.x-heal.x)<70)y=Math.sign(heal.y-p.y);}
@@ -39,11 +39,11 @@ function play(g,maxFrames=60*240){
   }
   g.update(1/60,{x,y,fire,secondary});
  }
- return {frame,bossSeen,rageSeen,damaged,stageSeen,gates,hitstopSeen};
+ return {frame,bossSeen,rageSeen,finalPhaseSeen,damaged,stageSeen,gates,hitstopSeen};
 }
 test('complete four-stage run uses all 8 waves, gates, all 22 actual enemies, boss rage and win',()=>{
  let callback=null;const g=createIronwoodSiegeGame({seed:42,highScore:100,onHighScore:s=>callback=s});g.start();
- const r=play(g);assert.equal(g.getState().mode,'won',JSON.stringify({r,state:g.getState()}));assert.equal(g.getState().kills,22);assert.equal(r.stageSeen.size,4);assert.equal(r.gates,3);assert.ok(r.bossSeen&&r.rageSeen&&r.hitstopSeen&&r.damaged);assert.ok(callback?.won&&g.getState().highScore===g.getState().score);assert.ok(g.getState().score>1000);
+ const r=play(g);assert.equal(g.getState().mode,'won',JSON.stringify({r,state:g.getState()}));assert.equal(g.getState().kills,22);assert.equal(r.stageSeen.size,4);assert.equal(r.gates,3);assert.ok(r.bossSeen&&r.rageSeen&&r.finalPhaseSeen&&r.hitstopSeen&&r.damaged);assert.ok(callback?.won&&g.getState().highScore===g.getState().score);assert.ok(g.getState().score>1000);
 });
 test('idle player eventually loses, high score retained across restart',()=>{
  const g=createIronwoodSiegeGame({highScore:4321});g.start();tick(g,60*180);
@@ -55,4 +55,14 @@ test('locked gates cannot be skipped; draw safe with no canvas',()=>{
 test('seeded inputs are deterministic; all 13 native enemy ids are represented',()=>{
  const ids=new Set(IRONWOOD_STAGES.flatMap(s=>s.waves.flat()));assert.equal(ids.size,13);
  const a=createIronwoodSiegeGame({seed:7}),b=createIronwoodSiegeGame({seed:7});a.start();b.start();for(let i=0;i<700;i++){const v={x:i%90<45?1:-1,y:i%120<60?-.4:.4,fire:i%3!==0,secondary:i%31===0};a.update(1/60,v);b.update(1/60,v);}assert.deepEqual(a.snapshot(),b.snapshot());
+});
+test('breakable stage cache rewards stamina; serialized in-flight combat resumes exactly',()=>{
+ const g=createIronwoodSiegeGame({seed:42});g.start();const initial=g.exportSave();
+ assert.equal(g.snapshot().props.length,8);
+ // Reach the first cache using real movement, then break it with a light swing.
+ tick(g,33,{x:1,y:1});tick(g,26,{fire:true});
+ const broken=g.snapshot().props.find(p=>p.id===-1);assert.ok(broken.hp<=0);assert.ok(g.snapshot().drops.some(d=>d.kind==='stamina')||g.getState().score>=30);
+ const snapshot=JSON.parse(JSON.stringify(g.exportSave())),other=createIronwoodSiegeGame({seed:42});assert.ok(other.importSave(snapshot));assert.deepEqual(other.snapshot(),g.snapshot());
+ for(let i=0;i<250;i++){const v={x:Math.sin(i/10),y:Math.cos(i/20),fire:i%5!==0,secondary:i%31===0};g.update(1/60,v);other.update(1/60,v);}assert.deepEqual(other.snapshot(),g.snapshot());
+ assert.equal(other.importSave({...initial,stage:-1}),false);
 });

@@ -1,3 +1,4 @@
+import {heatGround} from './terrain-fire.mjs';
 import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 import {drawImpLob,drawImpScorch,drawImpWarning,IMP_LANDING_SECONDS} from './imp-fire-art.mjs';
 import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
@@ -47,6 +48,7 @@ export function explodeImpBomb(g,b){
  if(b.exploded)return false;b.exploded=true;
  const wet=['water','shallow','floodbridge'].includes(waterAt(g,b.x,b.y));
  if(wet){spawnParticleEffect(g,'arrow-splash',b.x,b.y,b.id||0);return false;}
+ heatGround(g,b.x,b.y,{radius:26,room:b.room||null,vegetationOnly:true});
  const effects=g.effects||=[];
  if(effects.filter(fx=>fx.impLanding).length<IMP_BOMB_LIMIT)effects.push({impLanding:true,x:b.x,y:b.y,seed:b.id||0,life:IMP_LANDING_SECONDS,duration:IMP_LANDING_SECONDS});
  const fires=(g.impFireCircles||=[]);if(fires.length>=IMP_FIRE_LIMIT)return false;

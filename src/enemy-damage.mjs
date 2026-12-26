@@ -1,3 +1,4 @@
+import {anacondaContact} from './anaconda-body.mjs';
 import {damageDebug,traceContact} from './damage-range-debug.mjs';
 import {speciesOpeningDamage,reactSpeciesHit} from './enemy-combat-catalog.mjs';
 import {resolvedDamageFeedback} from './combat-feedback.mjs';
@@ -58,6 +59,12 @@ export function damageEnemy(target,amount,type='physical',context){
     }
     if(target.denQueen)amount=Math.min(amount,Math.max(0,target.hp-target.maxHp*(2-target.wave)/3));
     const dealt=Math.min(Math.max(0,target.hp),amount);if(!dealt)return 0;
+    if(target.kind==='anaconda'){
+      const point=context?.contact||context?.shot||source||target,hit=anacondaContact(target,point,0);
+      target.anacondaHitSection=hit?.index??0;
+      const dx=(point.x??target.x)-(hit?.x??target.x),dy=(point.y??target.y)-(hit?.y??target.y);
+      target.anacondaHitSide=Math.sign(dx*(target.faceY||0)-dy*(target.faceX||1))||1;
+    }
     if((target.wildMountain||target.wildSpawnKey||target.returningToWildSpawn||target.wildRetaliation)&&source&&game?.players?.some(p=>p.id===source.id)){
       delete target.returningToWildSpawn;
       target.wildRetaliation={owner:source.id,until:game.time+8};

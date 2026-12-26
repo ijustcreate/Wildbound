@@ -88,12 +88,12 @@ function setup(persistent){
 
 function walkInto(g,p,hearth){
  Object.assign(p,{x:hearth.x,y:hearth.y+19});
- assert.ok(!trainWorldBlocked(g,hearth.x,hearth.y-6,8),'open hearth center');
+ assert.ok(trainWorldBlocked(g,hearth.x,hearth.y-6,8),'solid hearth center');
  assert.ok(trainWorldBlocked(g,hearth.x+20,hearth.y-6,8),'solid jamb');
  assert.ok(trainWorldBlocked(g,hearth.x,hearth.y-24,8),'solid rear');
  assert.ok(!trainPrompt(g,p).includes('FLOO'),'standing outside does not offer travel');
  g.moveActor(p,0,-25);
- assert.ok(p.y<=hearth.y,'explorer actually walked into the hearth');
+ assert.ok(p.y>=hearth.y+8&&p.y<=hearth.y+16,'explorer stops just outside the hearth');
 }
 
 test('Floo travel spends one purchased pinch per direction and immediate save records the destination',()=>{

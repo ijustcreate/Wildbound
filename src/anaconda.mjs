@@ -85,7 +85,7 @@ export function tickAnaconda(g,e,targets,dt,stats={},behaviors={}){
     }else if(behaviors.hunt!==false&&d>36&&(stats.detection==null||d<stats.detection)){
       if(g.house&&!clearShot(g,e,target))navigateEnemy(g,e,target,dt);
       else{
-        const route=treeRoute(g,e,target,dt),sway=Math.sin(anacondaBody(e).distance/24+(e.id||0))*.48;
+        const route=treeRoute(g,e,target,dt),sway=Math.sin(anacondaBody(e).distance/19+(e.id||0))*.64;
         const vx=route?.x??dx-dy*sway,vy=route?.y??dy+dx*sway;
         const desired=Math.atan2(vy,vx),heading=e.anacondaHeading??Math.atan2(e.faceY??0,e.faceX??1);
         const delta=Math.atan2(Math.sin(desired-heading),Math.cos(desired-heading));

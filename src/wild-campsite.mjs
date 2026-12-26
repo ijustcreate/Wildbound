@@ -8,6 +8,22 @@ import {PLAYER_RENDER_SIZE} from './render-settings.mjs';
 const tents=[[-54,-44,.92],[0,-76,1],[53,-52,.95]];
 const logs=[[-43,21,28,17],[15,40,38,-9]];
 const firePokes=new WeakMap();
+// This surveyed native clearing just east of the Homestead had its northern
+// tent over the southern wheat bed. Keep the original campsite identity and
+// all attached state; only shift its exact authored/generated default.
+export const HOMESTEAD_WHEAT_CAMP=Object.freeze({
+ id:'wild-native:surface:house:forest:5:4:wildbound:little-camp',
+ sourceId:'wildbound:little-camp',cx:5,cy:4,x:9134.739459504548,y:7215.505745406364,south:64
+});
+export function moveHomesteadWheatCamp(props,{surface,biome,env,cx,cy}={}){
+ const c=HOMESTEAD_WHEAT_CAMP;
+ if(!surface||biome!=='house'||env!=='forest'||cx!==c.cx||cy!==c.cy)return false;
+ const camp=props.find(p=>p.kind==='wild_campsite'&&p.id===c.sourceId&&
+  Math.abs(p.x+cx*1600-c.x)<.001&&Math.abs(p.y+cy*1600-c.y)<.001);
+ if(!camp)return false;
+ camp.y+=c.south;if(Number.isFinite(camp.rootY))camp.rootY+=c.south;
+ return true;
+}
 const logSeats=new WeakMap();
 function canSit(p){return p.hp>0&&!p.room&&!p.trainRide&&!p.pirateRide&&!p.vehicleId&&!p.broomMount&&!p.swimming&&!p.wingHover&&!p.controlledFollowerId&&!(p.jumpHeight>0)&&!(p.dashTime>0)&&!(p.stun>0)&&!(p.frozen>0)&&!(p.sleeping>0);}
 export function activeCampLog(g,p){

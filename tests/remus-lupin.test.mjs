@@ -4,6 +4,8 @@ import {Game} from '../src/core.mjs';
 import {enterWildLands} from '../src/wild-lands.mjs';
 import {saveSession,restoreSession} from '../src/session.mjs';
 import {damageEnemy} from '../src/enemy-damage.mjs';
+import {nightAction,nightFrame,nightMotions} from '../src/night-rigs.mjs';
+import {poseAt} from '../src/player-motion.mjs';
 import {hogsmeadePrompt,interactHogsmeade} from '../src/hogsmeade.mjs';
 import {HOGSMEADE_SHACK,hogsmeadeDoor} from '../src/hogsmeade-layout.mjs';
 import {LUPIN_DAWN,LUPIN_MIDNIGHT,LUPIN_OUTSIDE,lupinDialogueNpc,lupinNpc,lupinWolf,nearbyLupin} from '../src/remus-lupin.mjs';
@@ -88,21 +90,40 @@ test('beating the werewolf leaves Lupin injured and saves the result without awa
  assert.equal(lupinWolf(resumed),null,'continuing the same night does not respawn the defeated wolf');
 });
 
-test('dawn sends the unchallenged wolf back into the Shack without changing the boarded door',()=>{
- const {g}=town(),wolf=midnight(g);
- tick(g,80);
- const fromDoor=Math.hypot(wolf.x-door.x,wolf.y-door.y);
- g.sky.elapsed=LUPIN_DAWN;
- tick(g,22);
- assert.equal(g.trainTest.hogsmeade.remusLupin.form,'returning');
- assert.ok(Math.hypot(wolf.x-door.x,wolf.y-door.y)<fromDoor);
- tick(g,60);
- assert.equal(lupinNpc(g)?.building,HOGSMEADE_SHACK.id);
- assert.equal(g.trainTest.hogsmeade[HOGSMEADE_SHACK.id],undefined);
- assert.ok(!g.enemies.some(e=>e.lupinWerewolf));
- g.sky.elapsed=480;
- g.time+=14;
- tick(g);
- assert.equal(lupinNpc(g)?.building,undefined);
- assert.equal(lupinNpc(g)?.x,LUPIN_OUTSIDE.x);
+test('dawn stages visible claw impacts, destroys only boards, opens intact door and walks physically inside',()=>{
+ const {g}=town(),wolf=midnight(g);tick(g,80);const fromDoor=Math.hypot(wolf.x-door.x,wolf.y-door.y);
+ g.sky.elapsed=LUPIN_DAWN;tick(g,22);assert.equal(g.trainTest.hogsmeade.remusLupin.form,'returning');assert.ok(Math.hypot(wolf.x-door.x,wolf.y-door.y)<fromDoor);
+ let sawAttack=false,boardDamage=[],sawEntry=false;
+ for(let i=0;i<200&&g.trainTest.hogsmeade.remusLupin.form==='returning';i++){
+  tick(g);const status=g.trainTest.hogsmeade[HOGSMEADE_SHACK.id]||{};
+  if(wolf.hp>0&&nightAction('werewolf',wolf)==='attack'){sawAttack=true;assert.ok(wolf.faceY<0);}
+  if(status.boardDamage&&boardDamage.at(-1)!==status.boardDamage)boardDamage.push(status.boardDamage);
+  if(!status.unboarded)assert.ok(wolf.y>=door.y,'wolf cannot enter through the wooden barricade');
+  if(wolf.y<door.y){sawEntry=true;assert.ok(status.unboarded&&status.open&&!status.broken);}
+ }
+ assert.ok(sawAttack&&sawEntry);assert.deepEqual(boardDamage,[17,34,51]);assert.deepEqual(g.trainTest.hogsmeade[HOGSMEADE_SHACK.id],{boardDamage:51,unboarded:true,open:true});
+ assert.equal(lupinNpc(g)?.building,HOGSMEADE_SHACK.id);assert.ok(!g.enemies.some(e=>e.lupinWerewolf));
+ g.sky.elapsed=480;g.time+=14;tick(g);assert.equal(lupinNpc(g)?.building,undefined);assert.equal(lupinNpc(g)?.x,LUPIN_OUTSIDE.x);
+});
+test('already unboarded door is opened without more damage or attack',()=>{
+ const {g}=town(),wolf=midnight(g);tick(g,80);const status=g.trainTest.hogsmeade[HOGSMEADE_SHACK.id]={unboarded:true,boardDamage:42,doorDamage:19};g.sky.elapsed=LUPIN_DAWN;
+ let attack=false;for(let i=0;i<220&&g.trainTest.hogsmeade.remusLupin.form!=='sheltered';i++){tick(g);attack||=wolf.animationAction==='attack';}
+ assert.equal(attack,false);assert.equal(status.boardDamage,42);assert.equal(status.doorDamage,19);assert.equal(status.open,true);assert.ok(!status.broken);assert.ok(wolf.y<door.y);assert.equal(lupinNpc(g)?.building,HOGSMEADE_SHACK.id);
+});
+test('actual transformed patrol has native distance-driven walk rather than idle when moving',()=>{
+ const {g}=town(),wolf=midnight(g),model=nightMotions.werewolf;let moving=0,poseChanges=0,prev=null;
+ for(let i=0;i<100;i++){const x=wolf.x,y=wolf.y;tick(g);if(Math.hypot(wolf.x-x,wolf.y-y)>.04){moving++;assert.equal(nightAction('werewolf',wolf,model),'walk');const f=nightFrame('werewolf',wolf,g.time,model),pose=poseAt(model,'walk',f);if(prev&&JSON.stringify(pose.footL)!==JSON.stringify(prev.footL))poseChanges++;prev=pose;}}
+ assert.ok(moving>40&&poseChanges>35);assert.equal(nightAction('werewolf',{kind:'werewolf',hp:100,night:{phase:'idle'},moving:true,state:'hunt',speed:85}),'run');
+ assert.equal(nightAction('werewolf',{kind:'werewolf',hp:100,night:{phase:'idle'},moving:false,state:'idle'}),'idle');assert.equal(nightAction('werewolf',{kind:'werewolf',hp:100,night:{phase:'howl'},moving:false}),'howl');assert.equal(nightAction('werewolf',{kind:'werewolf',hp:100,night:{phase:'pounce'},moving:true}),'pounce');
+ const q={...wolf,state:'hunt',night:{phase:'idle'},moving:true,movementGait:'walk'};assert.equal(nightFrame('werewolf',q,0,model),nightFrame('werewolf',q,200,model),'same travel yields same gait frame regardless of wall clock');
+});
+
+
+test('a board repaired after morning door opening still blocks entry until the wolf breaks it',()=>{
+ const {g}=town(),wolf=midnight(g);tick(g,80);const status=g.trainTest.hogsmeade[HOGSMEADE_SHACK.id]={unboarded:true,boardDamage:42};g.sky.elapsed=LUPIN_DAWN;
+ let repair=false,sawAttack=false;for(let i=0;i<260&&g.trainTest.hogsmeade.remusLupin.form!=='sheltered';i++){
+  tick(g);if(!repair&&wolf.lupinDoorEntered&&wolf.y>=door.y+6){Object.assign(status,{unboarded:false,boardDamage:0,open:false});repair=true;}
+  if(repair) {sawAttack||=wolf.animationAction==='attack';if(!status.unboarded)assert.ok(wolf.y>=door.y);}
+ }
+ assert.ok(repair&&sawAttack);assert.ok(status.boardDamage>=42&&status.unboarded&&status.open&&!status.broken);assert.ok(wolf.y<door.y);assert.equal(lupinNpc(g)?.building,HOGSMEADE_SHACK.id);
 });

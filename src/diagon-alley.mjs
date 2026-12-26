@@ -320,7 +320,7 @@ function stationaryWizardNear(g,p){
 export function alleyBlocked(g,x,y,r=7,from=null,height=0){if(!inDiagon(g)){
   const t=g.trainTest;
   if(t?.design.wildLands&&!t.design.activeRoom&&
-    (hearthBlocks(THREE_BROOMSTICKS_HEARTH,x,y,r)||hearthBlocks(wildHomesteadHearth(t.design),x,y,r)))return true;
+    (hearthBlocks(THREE_BROOMSTICKS_HEARTH,x,y,r,from,{halfWidth:21,back:36,front:1})||hearthBlocks(wildHomesteadHearth(t.design),x,y,r,from)))return true;
   const gate=alleyGate(g);
   return !!gate&&!t.alleyOpened&&Math.abs(x-gate.x)<60+r&&Math.abs(y-gate.y)<12+r;
  }
@@ -334,7 +334,7 @@ export function alleyBlocked(g,x,y,r=7,from=null,height=0){if(!inDiagon(g)){
  if(nocturneGraveBlocked(g,x,y,r))return true;
  if(mushroomActive(from)&&ALLEY_SHOPS.some(shop=>shopCutawayOpen(shop,[{x,y}])&&!shopCutawayOpen(shop,[from])))return true;
  if(wrongTurnDoorBlocked(g,x,y,r))return true;
- if(hearthBlocks(ALLEY_SHOP_HEARTH,x,y,r))return true;
+ if(hearthBlocks(ALLEY_SHOP_HEARTH,x,y,r,from))return true;
  // Shop floors connect to the street through wide open fronts. Back, sides,
  // counters and displays are solid; the open central aisle remains walkable.
  return ALLEY_CLOSED_FRONTAGES.some(s=>Math.abs(x-s.x)<s.halfWidth+r&&Math.abs(y-s.y)<s.halfDepth+r&&workshopBlocked(s,x,y,r))||

@@ -250,13 +250,13 @@ export function wildLandsInteract(g,p,agreed=false){
  return true;
 }
 
-export function wildLandsBlocked(d,x,y,t=null,radius=0,overSmallRock=false,overFence=false){
+export function wildLandsBlocked(d,x,y,t=null,radius=0,overSmallRock=false,overFence=false,from=null){
  if(d.activeRoom===COTTAGE)return cottageBlocked(x,y,radius);
  if(d.activeRoom===VAULTS)return vaultBlocked(x,y,radius);
  if(d.activeRoom===COVE)return coveBlocked(x,y,radius);
  if(d.activeRoom===DEN)return denBlocked(x,y,radius);
  if(!d.activeRoom&&Math.hypot(x-DEN_GATE.x,(y-DEN_GATE.y+35)*2)<85+radius)return true;
- if(!d.activeRoom&&brinebellBlocked(d,x,y,radius,overFence))return true;
+ if(!d.activeRoom&&brinebellBlocked(d,x,y,radius,overFence,from))return true;
  if(trialRoom(d.activeRoom))return trialBlocked(t,x,y,radius);
  if(d.activeRoom===TWILIGHT_PYRAMID_ROOM)return voidPyramidChamberBlocked(x,y,radius);
  if(scoobyCase(d.activeRoom))return scoobyCaseBlocked(d.activeRoom,x,y,radius);

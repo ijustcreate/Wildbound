@@ -178,12 +178,12 @@ function walls(h){
 }
 const witchFire=surveyPoint(690,75);
 export const SEDGE_HEARTH={id:'brinebell-sedge-salve',room:null,name:'Brinebell · Sedge & Salve',...witchFire,
- approach:{x:witchFire.x,y:witchFire.y+1},landing:{x:witchFire.x,y:witchFire.y+32}};
+ approach:{x:witchFire.x,y:witchFire.y+11},landing:{x:witchFire.x,y:witchFire.y+32}};
 export function brinebellHearth(design){
  const item=design?.wildLands&&!design.activeRoom&&brinebellBuildings(design).find(h=>h.key==='herbs')?.furniture.find(f=>f.brinebellPart==='witchHearth');
  if(!item)return SEDGE_HEARTH;
  const x=item.x+item.w/2,y=item.y+item.h;
- return {...SEDGE_HEARTH,x,y,approach:{x,y:y+1},landing:{x,y:y+32}};
+ return {...SEDGE_HEARTH,x,y,approach:{x,y:y+11},landing:{x,y:y+32}};
 }
 const cache=new WeakMap();
 export function brinebellBuildings(design){
@@ -261,8 +261,8 @@ export function brinebellBuildings(design){
  };
  addFitting('herbs','lavenderRunner',671,111,37,85,0,true);
  addFitting('herbs','witchHearth',690,75,50,10,43);
- // The Floo opening remains walkable. Its rear and jambs use the shared
- // fireplace test, including when the witch moves her hearth in Live Edit.
+ // The Floo body uses the shared fireplace footprint through the front lip.
+ // This follows the witch's hearth when moved in Live Edit.
  const herbs=houses.find(h=>h.key==='herbs');
  const fitting=k=>herbs.furniture.find(f=>f.brinebellPart===k);
  Object.assign(fitting('witchHearth'),{solid:false,h:36,y:witchFire.y-36,artLift:17});
@@ -343,24 +343,24 @@ function brinebellCollisionBucket(design,x,y){
  }
  return buckets.get(Math.floor(x/bin)+','+Math.floor(y/bin))||[];
 }
-function itemBlocks(item,x,y,r){
+function itemBlocks(item,x,y,r,from){
  if(item.destroyed)return false;
  if(item.brinebellPart==='awning')return [10,item.w-10].some(dx=>Math.abs(item.x+dx-x)<4+r&&Math.abs(item.y+item.h-5-y)<5+r);
- if(item.brinebellPart==='witchHearth')return hearthBlocks({x:item.x+item.w/2,y:item.y+item.h},x,y,r);
+ if(item.brinebellPart==='witchHearth')return hearthBlocks({x:item.x+item.w/2,y:item.y+item.h},x,y,r,from);
  return item.solid&&inRect(item,x,y,r);
 }
-export function brinebellBlocked(design,x,y,r=0,overFence=false){
+export function brinebellBlocked(design,x,y,r=0,overFence=false,from=null){
  if(!brinebellClearing(x,y)&&!design?.liveEditPlacements)return false;
  if(design?.wildLands&&!design.activeRoom&&!design.liveEditPlacements&&r<=indexedPadding){
   for(const {shape,kind} of brinebellCollisionBucket(design,x,y)){
    if(kind==='tree'){
     if(!shape.depleted&&Math.hypot(shape.x-x,shape.rootY-y)<13+r)return true;
-   }else if(kind==='item'?itemBlocks(shape,x,y,r):!shape.destroyed&&inRect(shape,x,y,r))return true;
+   }else if(kind==='item'?itemBlocks(shape,x,y,r,from):!shape.destroyed&&inRect(shape,x,y,r))return true;
   }
  }else{
   for(const h of brinebellBuildings(design)){
    for(const b of h.walls)if(!b.destroyed&&inRect(b,x,y,r))return true;
-   for(const b of h.furniture)if(itemBlocks(b,x,y,r))return true;
+   for(const b of h.furniture)if(itemBlocks(b,x,y,r,from))return true;
    for(const tree of h.trees)if(!tree.harborPlant&&!tree.depleted&&Math.hypot(tree.x-x,tree.rootY-y)<13+r)return true;
   }
  }

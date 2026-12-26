@@ -1,21 +1,23 @@
-// Midnight Hunt — the local, host-driven cabinet game for Felix's Arcade.
+// Midnight Hunt â€” the local, host-driven cabinet game for Felix's Arcade.
 // Broad phase and pool classes vendored under MIT; weapon level scaling /
 // spread and chain-hit algorithms adapted from upstream weapons.js. Provenance:
 // https://github.com/ricardo-foundry/canvas-vampire-survivors/tree/e616704889e57efc9c1f49098786a95c364008d3
 // See docs/licenses/FELIX-ARCADE-SURVIVOR-MIT.txt and FELIX-ARCADE-SURVIVOR.md.
 import {SpatialHash,Pool} from './felix-arcade-survivor-broadphase.mjs';
 import * as art from './felix-arcade-sprite-art.mjs';
+import {drawSurvivorIcon} from './felix-arcade-survivor-icons.mjs';
+import {survivorLayout,survivorPathAt} from './felix-arcade-survivor-layout.mjs';
 
 export const SURVIVOR_WIDTH=384, SURVIVOR_HEIGHT=216;
 export const SURVIVOR_WAVE_SECONDS=40, SURVIVOR_TOTAL_WAVES=13;
-const WW=1120,WH=704,CAP=176,GEM_CAP=180,PROJECTILE_CAP=150,FX_CAP=108,MAX_STEP=1/60;
+const WW=1120,WH=704,CAP=176,GEM_CAP=180,PROJECTILE_CAP=150,FX_CAP=108,MAX_STEP=1/60,DASH_COOLDOWN=3.2;
 const TAU=Math.PI*2, clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const fmtTime=t=>Math.floor(t/60).toString().padStart(2,'0')+':'+Math.floor(t%60).toString().padStart(2,'0');
 const px=x=>Math.round(x);
 function rng(seed){
  let n=(Number(seed)||0x53a7d249)>>>0;
- return ()=>{n=(n+0x6d2b79f5)>>>0; let t=n;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296};
+ const next=()=>{n=(n+0x6d2b79f5)>>>0; let t=n;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296};next.state=()=>n;next.restore=v=>{n=v>>>0};return next;
 }
 // 0=S, 1=SW, ... 7=SE; independent of the world game's controller bindings.
 export function survivorDirection(x,y,fallback=0){return Math.hypot(x,y)<.03?fallback:((Math.round(Math.atan2(-x,y)/(Math.PI/4))%8)+8)%8;}
@@ -40,15 +42,46 @@ export const SURVIVOR_ENEMIES=Object.freeze([
  {id:'golem',title:'Stone March',hp:96,speed:14,damage:16,xp:6,r:10,behavior:'stomp'},
  {id:'beholder',title:'The Midnight Eye',hp:4500,speed:25,damage:16,xp:24,r:15,behavior:'boss'},
 ].map(Object.freeze));
-const WEAPONS=Object.freeze({
+// Every region occupies a permanent place in the Wilds; time-of-night
+// lighting progresses as waves advance, but the collision map never jumps.
+const REGIONS=[
+ {id:'hollow',name:'THE HOLLOW',ground:['grass','grass2','grass3'],path:'path',shade:'#112c25'},
+ {id:'grave',name:'OLD GRAVES',ground:['grass3','grass2','grass4'],path:'stone_path',shade:'#2e344b'},
+ {id:'marsh',name:'MOON MARSH',ground:['grass2','grass3','grass4'],path:'path',shade:'#113939'},
+ {id:'ruin',name:'FALLEN ABBEY',ground:['grass4','grass3','grass'],path:'paving',shade:'#393746'},
+ {id:'frost',name:'FROST GROVE',ground:['grass4','grass3','grass2'],path:'stone_path',shade:'#243b57'},
+];
+const WAVE_STORIES=[
+ 'BONES RISE FROM THE OLD GRAVES','GRAVE WALKERS SHAMBLE IN','WATCH THE HOPPING OOZE',
+ 'BAT SWARMS CIRCLE WIDE','THE PALE WALK THROUGH SHADOWS','SILK TRAPS FLASH BEFORE THE DASH',
+ 'KEEP CLEAR OF THE WOLF POUNCE','THE HOWLING PACK FLANKS',
+ 'EMBERS FIRE FROM A DISTANCE','HEXED MAGES CAST THREE BOLTS','BRIAR CIRCLES WARN OF THORNS',
+ 'GOLEMS RUMBLE BEFORE THEY STOMP','BREAK THE MIDNIGHT EYE'
+];
+function regionAt(x,y){
+ if(x<WW*.33&&y<WH*.43)return REGIONS[1];
+ if(x<WW*.33&&y>WH*.55)return REGIONS[2];
+ if(x>WW*.69&&y>WH*.52)return REGIONS[3];
+ if(x>WW*.69&&y<WH*.48)return REGIONS[4];
+ return REGIONS[0];
+}
+const LANDMARKS=[{x:200,y:150,kind:'grave'},{x:171,y:540,kind:'marsh'},{x:927,y:538,kind:'ruin'},{x:914,y:156,kind:'frost'},{x:WW/2,y:WH/2,kind:'shrine'}];
+export const WEAPONS=Object.freeze({
  wand:{id:'wand',title:'Thorn Wand',description:'Fires enchanted bolts at the nearest foe.',kind:'bolt',baseDamage:18,baseCooldown:.82,baseRange:135,color:'#91e6c3',count:1},
  sword:{id:'sword',title:'Wayfarer Blade',description:'Sweeps steel in a close arc around you.',kind:'sword',baseDamage:16,baseCooldown:1.35,baseRange:36,color:'#f8d484',count:1},
  charms:{id:'charms',title:'Warding Charms',description:'Protective charms orbit and strike nearby monsters.',kind:'orbit',baseDamage:10,baseCooldown:.35,baseRange:27,color:'#dcb3f4',count:2},
  frost:{id:'frost',title:'Frost Rune',description:'A freezing pulse slows and damages nearby foes.',kind:'nova',baseDamage:14,baseCooldown:3.1,baseRange:52,color:'#8cdbf4',count:1},
  spark:{id:'spark',title:'Storm Lantern',description:'Lightning leaps between clustered enemies.',kind:'chain',baseDamage:24,baseCooldown:2.3,baseRange:125,color:'#fff09a',count:2},
  arrows:{id:'arrows',title:'Rowan Bow',description:'Launches a spread of piercing rowan arrows.',kind:'bolt',baseDamage:17,baseCooldown:1.2,baseRange:154,color:'#f6c2a0',count:2,pierce:true},
+ fire:{id:'fire',title:'Ember Flask',description:'Lob embers that burst in a burning circle.',kind:'burst',baseDamage:31,baseCooldown:2.25,baseRange:126,color:'#fa9256',count:1},
+ boomerang:{id:'boomerang',title:'Ashwood Crescent',description:'Returning crescent strikes on both passes.',kind:'return',baseDamage:20,baseCooldown:1.65,baseRange:140,color:'#e2b181',count:1},
+ comet:{id:'comet',title:'Comet Sigil',description:'Call falling stars upon distant targets.',kind:'meteor',baseDamage:38,baseCooldown:3.4,baseRange:170,color:'#c1aff8',count:1},
+ roots:{id:'roots',title:'Bramble Seed',description:'Roots sprout at the nearest enemy and hold foes.',kind:'trap',baseDamage:17,baseCooldown:2.8,baseRange:104,color:'#92cd69',count:1},
+ pulse:{id:'pulse',title:'Silver Bell',description:'A wide expanding shockwave repels the horde.',kind:'repel',baseDamage:17,baseCooldown:2.2,baseRange:58,color:'#d7dfec',count:1},
+ cross:{id:'cross',title:'Compass Needles',description:'Four piercing needles fire in cardinal directions.',kind:'cardinal',baseDamage:17,baseCooldown:1.4,baseRange:126,color:'#fadb9c',count:4},
+ moon:{id:'moon',title:'Moon Sickle',description:'Piercing crescent cuts through a narrow line.',kind:'beam',baseDamage:22,baseCooldown:1.65,baseRange:135,color:'#a5a0ed',count:1},
 });
-const PASSIVES=Object.freeze({
+export const PASSIVES=Object.freeze({
  might:{title:'Iron Resolve',description:'+15% weapon damage',max:6},
  haste:{title:'Quick Hands',description:'10% shorter attack cooldowns',max:6},
  range:{title:'Star Silver',description:'+12% weapon range and area',max:5},
@@ -56,9 +89,13 @@ const PASSIVES=Object.freeze({
  magnet:{title:'Amber Amulet',description:'+18% gem magnet radius',max:5},
  heart:{title:'Campfire Heart',description:'+18 maximum HP and restore 18 HP',max:5},
  guard:{title:'Oakguard Talisman',description:'Reduce contact and projectile damage by 8%',max:5},
+ harvest:{title:'Sage Pouch',description:'+12% experience from gems',max:5},
+ regen:{title:'Dewdrop Brooch',description:'Recover 1 HP every 4 seconds per rank',max:4},
+ fortune:{title:'Lucky Moon Coin',description:'+12% score from monsters and chests',max:4},
 });
+const EVOLUTIONS={wand:'Twin thorn bolts burst into a wide fan.',sword:'Full circle sweep cuts every nearby enemy.',charms:'Two extra orbiting talismans guard the circle.',frost:'Longer freezes and a wider ice pulse.',spark:'Lightning jumps to two extra targets.',arrows:'More arrows pierce four extra enemies.',fire:'Three flasks explode in larger circles.',boomerang:'Three crescents sweep out and return.',comet:'Three falling stars strike a broad area.',roots:'Three root patches slow enemy groups.',pulse:'Stronger shockwave pushes the horde back.',cross:'Eight needles pierce five extra foes.',moon:'Wider crescent slices through the enemy line.'};
 const UPSTREAM_STAT_NOTE='MIT upstream weapons.js getDamage/getCooldown/getRange and projectile spread + chain strategy adapted';
-// Small hand-authored 5×7 glyphs avoid fuzzy web-font rasterization on a 384×216 screen.
+// Small hand-authored 5Ã—7 glyphs avoid fuzzy web-font rasterization on a 384Ã—216 screen.
 const GLYPHS={
  'A':['01110','10001','10001','11111','10001','10001','10001'],'B':['11110','10001','10001','11110','10001','10001','11110'],
  'C':['01111','10000','10000','10000','10000','10000','01111'],'D':['11110','10001','10001','10001','10001','10001','11110'],
@@ -90,7 +127,7 @@ function pixText(ctx,str,x,y,color='#f2eccb',size=1,align='left'){
 function weaponStats(w,p){
  const def=WEAPONS[w.id],l=w.level-1,evolved=w.level>=5;
  // Adapted from the exact MIT upstream Weapon scaling functions.
- return {damage:def.baseDamage*(1+l*.2)*(1+(p.passives.might||0)*.15)*(evolved?1.35:1),
+ return {damage:def.baseDamage*(1+l*.2)*(1+(p.passives.might||0)*.15+(p.focus||0))*(evolved?1.35:1),
  cooldown:def.baseCooldown*Math.pow(.92,l)*Math.pow(.90,p.passives.haste||0)*(evolved?.83:1),
  range:def.baseRange*(1+l*.1)*(1+(p.passives.range||0)*.12),
  evolved};
@@ -101,7 +138,11 @@ function makeTerrain(seed){
    let t=r();if(t<.18) decor.push({x:x+Math.floor(r()*9)-4,y:y+Math.floor(r()*7)-3,k:Math.floor(r()*5),variant:Math.floor(r()*4)});
  }
  // Larger visual landmarks scattered deterministically in a haunted Wilds clearing.
- for(let i=0;i<35;i++)decor.push({x:28+r()*(WW-56),y:27+r()*(WH-54),k:5+Math.floor(r()*3),variant:Math.floor(r()*3)});
+ const layout=survivorLayout(seed);
+ for(let i=0;i<310;i++){const x=28+r()*(WW-56),y=27+r()*(WH-54);
+  if(survivorPathAt(layout,x,y)||LANDMARKS.some(l=>dist(l,{x,y})<55)||layout.ruins.some(l=>dist(l,{x,y})<30)||decor.some(l=>l.k>=5&&dist(l,{x,y})<22))continue;
+  decor.push({x,y,k:r()<.76?6:5+Math.floor(r()*3),variant:Math.floor(r()*3)});}
+ for(const l of layout.ruins)if(!LANDMARKS.some(a=>dist(a,l)<65))decor.push({...l,k:8});
  return decor;
 }
 
@@ -118,20 +159,20 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
  if(!terrainAtlas&&canvas&&typeof art.loadArcadeTerrainAtlas==='function')pending.push(Promise.resolve(art.loadArcadeTerrainAtlas()).then(a=>{if(!disposed){terrainAtlas=a;groundCache=null}}).catch(()=>{}));
  const assetsReady=Promise.allSettled(pending);
  let high=Math.max(0,Math.floor(Number(highScore)||0)), best=Math.max(0,Number(bestTime)||0);
- let random=rng(readySeed), terrain=makeTerrain(readySeed),attractTime=0;
+ let runSeed=readySeed,random=rng(readySeed), terrain=makeTerrain(readySeed),attractTime=0;
  const spatial=new SpatialHash(28);
  // Exact upstream free-list class handles high-churn effects and projectiles.
  const projPool=new Pool(()=>({}), (p,o)=>Object.assign(p,o), {maxSize:PROJECTILE_CAP,prealloc:50});
  const fxPool=new Pool(()=>({}), (p,o)=>Object.assign(p,o), {maxSize:FX_CAP,prealloc:32});
  let mode='title', resumeMode='playing',p=null,time=0,level=1,xp=0,wave=1,score=0,kills=0,spawnClock=0,burstClock=0,clock=0,uid=0,bossSpawned=false,bossDead=false;
- let enemies=[],gems=[],projectiles=[],hazards=[],fx=[],deaths=[],choices=[],stateSig='',waveBanner=0;
+ let enemies=[],gems=[],projectiles=[],hazards=[],fx=[],deaths=[],choices=[],stateSig='',waveBanner=0,shrines=[],objectives=[],trails=[],friendlyZones=[],miniWaves=[],regenClock=0;
  const available=()=>!disposed;
- const xpNeeded=()=>Math.round(6+(level-1)*2.85+Math.pow(level-1,1.42)*1.6);
+ const xpNeeded=()=>Math.round(6+(level-1)*2.25+Math.pow(level-1,1.37)*1.3);
  function getState(){
    const boss=enemies.find(e=>e.id==='beholder'&&!e.dead);
    return {title:'MIDNIGHT HUNT',mode,score,highScore:high,bestTime:best,time,wave,waveName:SURVIVOR_ENEMIES[wave-1]?.title||'The Midnight Eye',totalWaves:13,
     level,xp,xpNeeded:xpNeeded(),hp:p?.hp??100,maxHp:p?.maxHp??100,kills,bossHp:boss?Math.max(0,boss.hp):0,bossMaxHp:boss?.maxHp||0,
-    choices:choices.map(c=>({...c})),weapons:(p?.weapons||[]).map(w=>({id:w.id,title:WEAPONS[w.id].title,level:w.level})),passives:{...(p?.passives||{})}};
+    region:p?regionAt(p.x,p.y).name:'THE HOLLOW',moonSigils:shrines.filter(s=>s.claimed).length,totalSigils:4,layoutId:survivorLayout(runSeed).id,objectives:objectives.map(o=>({...o})),dashReady:!p||p.dashCd<=0,dashCooldown:p?.dashCd||0,choices:choices.map(c=>({...c})),weapons:(p?.weapons||[]).map(w=>({id:w.id,title:WEAPONS[w.id].title,level:w.level})),passives:{...(p?.passives||{})}};
  }
  function notify(force=false){
    if(!available()||!onStateChange)return;const s=getState();
@@ -140,10 +181,10 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
  }
  function recycle(){for(const e of projectiles)projPool.release(e);for(const e of fx)fxPool.release(e);}
  function start(newSeed=readySeed){
-  if(!available())return false;recycle();random=rng(newSeed);terrain=makeTerrain(newSeed);groundCache=null;
+  if(!available())return false;recycle();runSeed=Number(newSeed)||readySeed;random=rng(runSeed);terrain=makeTerrain(runSeed);groundCache=null;
   mode='playing';resumeMode='playing';time=score=kills=xp=clock=uid=0;wave=level=1;spawnClock=.14;burstClock=9;bossSpawned=bossDead=false;
-  p={x:WW/2,y:WH/2,hp:100,maxHp:100,dir:0,moving:false,inv:0,attack:0,passives:{},weapons:[{id:'wand',level:1,cd:0},{id:'sword',level:1,cd:.2}]};
-  enemies=[];gems=[];projectiles=[];hazards=[];fx=[];deaths=[];choices=[];spatial.clear();waveBanner=3.2;stateSig='';
+  p={x:WW/2,y:WH/2,hp:100,maxHp:100,dir:0,moving:false,inv:0,attack:0,dashCd:0,dash:0,dashX:0,dashY:0,lastSecondary:false,passives:{},weapons:[{id:'wand',level:1,cd:0},{id:'sword',level:1,cd:.2}]};
+  enemies=[];gems=[];projectiles=[];hazards=[];fx=[];deaths=[];choices=[];spatial.clear();waveBanner=3.2;stateSig='';shrines=LANDMARKS.filter(l=>l.kind!=='shrine').map(l=>({x:l.x,y:l.y,kind:l.kind,claimed:false}));objectives=[];trails=[];friendlyZones=[];miniWaves=[];regenClock=0;
   // A small, approachable initial group on the four surrounding sides.
   for(let n=0;n<10;n++)spawnEnemy(0,true);
   notify(true);return true;
@@ -161,17 +202,16 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
   choices=[];notify(true);
  }
  function upgradeChoices(){
-   const all=[];for(const def of Object.values(WEAPONS)){const w=p.weapons.find(q=>q.id===def.id);if(w?.level>=5)continue;
-     if(!w&&p.weapons.length>=5)continue;
-     all.push({id:'w:'+def.id,title:w?def.title+' '+(w.level+1):def.title,description:w?(w.level===4?'Evolve! Greater power and new attack pattern.':'Increase damage, fire rate and range.') : def.description});
-   }
-   for(const [id,v] of Object.entries(PASSIVES))if((p.passives[id]||0)<v.max)all.push({id:'p:'+id,title:v.title,description:v.description});
-   all.push({id:'heal',title:'Wildberry Tonic',description:'Restore 40 HP and gain 30 score.'});
-   // Fisher–Yates driven by run seed; no repeating cards or reliance on Math.random.
-   for(let i=all.length-1;i>0;i--){let j=Math.floor(random()*(i+1));[all[i],all[j]]=[all[j],all[i]];}
-   // First upgrades always offer one weapon choice when available.
-   const first=all.find(v=>v.id.startsWith('w:'));
-   return first?[first,...all.filter(v=>v!==first).slice(0,2)]:all.slice(0,3);
+   const owned=new Set(p.weapons.map(w=>w.id)),pick=a=>a[Math.floor(random()*a.length)];
+   const skill=pick(Object.values(WEAPONS).filter(d=>!owned.has(d.id)));
+   const replace=p.weapons.length>=5?[...p.weapons].sort((a,b)=>a.level-b.level)[0]:null;
+   const skills={id:'w:'+skill.id,category:'SKILL',icon:skill.id,title:skill.title,description:replace?'Swap '+WEAPONS[replace.id].title+'. '+skill.description:skill.description};
+   const upgrades=p.weapons.filter(w=>w.level<5),u=upgrades.length?pick(upgrades):null;
+   const upgrade=u?{id:'w:'+u.id,category:'UPGRADE',icon:u.id,title:WEAPONS[u.id].title+' '+(u.level+1),description:u.level===4?EVOLUTIONS[u.id]:'More damage, attack rate and range.'}:{id:'u:focus',category:'UPGRADE',icon:'might',title:'Veteran Focus',description:'Gain +3% permanent weapon damage.'};
+   const items=Object.entries(PASSIVES).filter(([id,v])=>(p.passives[id]||0)<v.max).map(([id,v])=>({id:'p:'+id,icon:id,title:v.title,description:v.description}));
+   if(p.hp<p.maxHp-15||!items.length)items.push({id:'heal',icon:'tonic',title:'Wildberry Tonic',description:'Restore 40 HP and gain 30 score.'});
+   items.push({id:'i:cache',icon:'cache',title:'Moonstone Cache',description:'Collect 12 XP and 80 score instantly.'});
+   return [skills,upgrade,{...pick(items),category:'ITEM'}];
  }
  function enterUpgrade(){
   if(mode!=='playing'||xp<xpNeeded())return false;xp-=xpNeeded();level++;choices=upgradeChoices();mode='upgrade';notify(true);return true;
@@ -179,22 +219,30 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
  function chooseUpgrade(index){
   if(!available()||mode!=='upgrade')return false;const choice=typeof index==='number'?choices[index]:choices.find(c=>c.id===index);
   if(!choice)return false;const id=choice.id;
-  if(id.startsWith('w:')){const key=id.slice(2), w=p.weapons.find(v=>v.id===key);if(w)w.level=Math.min(5,w.level+1);else p.weapons.push({id:key,level:1,cd:0});}
+  if(id.startsWith('w:')){const key=id.slice(2), w=p.weapons.find(v=>v.id===key);if(w)w.level=Math.min(5,w.level+1);else {if(p.weapons.length>=5){const replace=[...p.weapons].sort((a,b)=>a.level-b.level)[0];p.weapons=p.weapons.filter(v=>v!==replace);}p.weapons.push({id:key,level:1,cd:0});}}
   else if(id.startsWith('p:')){const key=id.slice(2);p.passives[key]=Math.min(PASSIVES[key].max,(p.passives[key]||0)+1);if(key==='heart'){p.maxHp+=18;p.hp=Math.min(p.maxHp,p.hp+18)}}
   else if(id==='heal'){p.hp=Math.min(p.maxHp,p.hp+40);score+=30;}
+   else if(id==='i:cache'){xp+=12;score+=80;}else if(id==='u:focus'){p.focus=(p.focus||0)+.03;}
   // Small recovery keeps an arcade-length run forgiving, while enemies scale up.
-  p.hp=Math.min(p.maxHp,p.hp+6);choices=[];mode='playing';p.inv=Math.max(.52,p.inv);enterUpgrade();notify(true);return true;
+  p.hp=Math.min(p.maxHp,p.hp+10);choices=[];mode='playing';p.inv=Math.max(.52,p.inv);enterUpgrade();notify(true);return true;
  }
  function addFx(o){if(fx.length>=FX_CAP)return;fx.push(fxPool.acquire({kind:'spark',t:.36,max:.36,x:0,y:0,color:'#f4ddb3',...o}));}
- function addBolt(o){if(projectiles.length>=PROJECTILE_CAP)return false;projectiles.push(projPool.acquire({uid:++uid,age:0,life:3,r:3,hostile:false,damage:1,pierce:0,color:'#b5e4bb',hit:new Set(),...o}));return true;}
+ function addBolt(o){if(projectiles.length>=PROJECTILE_CAP)return false;projectiles.push(projPool.acquire({uid:++uid,age:0,life:3,r:3,hostile:false,damage:1,pierce:0,color:'#b5e4bb',hit:new Set(),style:'bolt',returned:false,blast:0,...o}));return true;}
  function spawnEnemy(index,close=false,placement=null){
   const def=SURVIVOR_ENEMIES[index];if(!def||!p||enemies.length>=CAP||(index===12&&bossSpawned))return false;
-  const angle=placement?.angle??random()*TAU, radius=placement?.radius??(close?80+random()*36:128+random()*72);
-  let x=clamp(p.x+Math.cos(angle)*radius,12,WW-12), y=clamp(p.y+Math.sin(angle)*radius*.85,16,WH-12);
-  // At corners, clamping can land a spawn directly on a player. Choose an inward angle instead.
-  if(Math.hypot(x-p.x,y-p.y)<55){const a=Math.atan2(WH/2-p.y,WW/2-p.x)+(random()-.5)*1.1;x=clamp(p.x+Math.cos(a)*radius,12,WW-12);y=clamp(p.y+Math.sin(a)*radius,12,WH-12);}
-  const hp=Math.round(def.hp*(index===12?1:1+(wave-1)*.06+Math.max(0,wave-7)*.035));
-  enemies.push({id:def.id,uid:++uid,def,x,y,hp,maxHp:hp,age:0,phase:random()*TAU,dir:survivorDirection(p.x-x,p.y-y),dead:false,slow:0,hit:0,cast:2.3+random()*2.3,attack:0,warning:0,bossPhase:0});
+  const cx=clamp(p.x-SURVIVOR_WIDTH*.5,0,WW-SURVIVOR_WIDTH),cy=clamp(p.y-SURVIVOR_HEIGHT*.5,0,WH-SURVIVOR_HEIGHT);
+   const outside=(x,y)=>x<cx-17||x>cx+SURVIVOR_WIDTH+17||y<cy-22||y>cy+SURVIVOR_HEIGHT+17;
+   let x,y,found=false;const gap=def.r+5,base=placement?.angle??random()*TAU;
+   for(let n=0;n<40&&!found;n++){const angle=base+(n===0?0:(n%2?1:-1)*Math.ceil(n/2)*.23);
+     const reach=Math.max(placement?.radius??150,Math.min((SURVIVOR_WIDTH*.5+36)/Math.max(.01,Math.abs(Math.cos(angle))),(SURVIVOR_HEIGHT*.5+40)/Math.max(.01,Math.abs(Math.sin(angle)))))+random()*24;
+     x=clamp(p.x+Math.cos(angle)*reach,12,WW-12);y=clamp(p.y+Math.sin(angle)*reach,16,WH-12);
+     found=outside(x,y)&&!enemies.some(e=>!e.dead&&dist(e,{x,y})<gap+e.def.r);
+   }
+   if(!found)for(let n=0;n<80&&!found;n++){x=20+random()*(WW-40);y=20+random()*(WH-40);found=outside(x,y)&&!enemies.some(e=>!e.dead&&dist(e,{x,y})<gap+e.def.r);}
+   if(!found)return false;
+   const mini=!!placement?.mini;
+   const hp=Math.round(def.hp*(index===12?1:1+(wave-1)*.06+Math.max(0,wave-7)*.035)*(mini?5:1));
+  enemies.push({id:def.id,uid:++uid,def,x,y,mini,hp,maxHp:hp,age:0,phase:random()*TAU,dir:survivorDirection(p.x-x,p.y-y),dead:false,slow:0,hit:0,cast:2.3+random()*2.3,attack:0,warning:0,bossPhase:0});
   if(index===12){bossSpawned=true;waveBanner=4.7;addFx({kind:'ring',x,y,color:'#ea9df5',range:50,t:.65,max:.65});}
   return true;
  }
@@ -217,7 +265,8 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
   if((kills%18===0||random()<.016)&&gems.length<GEM_CAP)gems.push({x:e.x+4,y:e.y-2,kind:'health',xp:0,age:0});
  }
  function killEnemy(e){
-  if(e.dead)return; e.dead=true;kills++;score+=Math.max(10,Math.round(e.def.xp*12))+(e.id==='beholder'?1500:0);
+  if(e.dead)return; e.dead=true;kills++;score+=Math.round((Math.max(10,e.def.xp*12)+(e.id==='beholder'?1500:e.mini?250:0))*(1+(p.passives.fortune||0)*.12));
+   if(e.mini)spawnTreasure(e.x,e.y,'mini:'+e.uid);
   if(deaths.length<36)deaths.push({id:e.id,x:e.x,y:e.y,dir:e.dir,t:.42});
   dropGem(e);addFx({kind:'burst',x:e.x,y:e.y-7,color:e.id==='beholder'?'#e6a1ef':'#d4bb98',t:.32,max:.32});
   if(e.id==='beholder'){bossDead=true;finish(true);}
@@ -243,15 +292,34 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
     return;
   }
   if(w.cd>0)return;
-  const target=nearestEnemy(p.x,p.y,a.range);if(!target){w.cd=.12;return;}
+  const target=nearestEnemy(p.x,p.y,a.range);if(!target&&def.kind!=='cardinal'){w.cd=.12;return;}
   w.cd=a.cooldown;
   switch(def.kind){
-   case 'bolt':{
+   case 'burst':case 'return':{
+      const angle=Math.atan2(target.y-p.y,target.x-p.x),returning=def.kind==='return',count=a.evolved?3:1;
+      for(let i=0;i<count;i++){const t=angle+(i-(count-1)/2)*.24;addBolt({x:p.x,y:p.y-6,vx:Math.cos(t)*(returning?105:94),vy:Math.sin(t)*(returning?105:94),life:returning?2.2:Math.min(1.2,dist(target,p)/94+.1),r:4,damage:a.damage,color:def.color,pierce:returning?8:0,style:returning?'return':'fire',blast:returning?0:(a.evolved?33:23)});}break;
+    }
+    case 'meteor':case 'trap':{
+      const count=a.evolved?3:1;for(let j=0;j<count&&friendlyZones.length<20;j++)friendlyZones.push({x:clamp(target.x+(j-(count-1)/2)*24,12,WW-12),y:target.y,r:def.kind==='meteor'?30:24,t:def.kind==='meteor'?.52:.30,damage:a.damage,color:def.color,kind:def.kind,slow:def.kind==='trap'?2.8:0});break;
+    }
+    case 'repel':{
+      for(const e of spatial.queryRect(p.x,p.y,a.range))if(!e.dead&&dist(p,e)<a.range+e.def.r){damageEnemy(e,a.damage,.9);if(!e.mini&&e.id!=='beholder'){let d=dist(p,e)||1;moveActor(e,(e.x-p.x)/d*90,(e.y-p.y)/d*90,a.evolved?.32:.21)}}
+      addFx({kind:'ring',x:p.x,y:p.y,range:a.range,color:def.color,t:.45,max:.45});break;
+    }
+    case 'cardinal':{
+      const n=a.evolved?8:4;for(let i=0;i<n;i++){const ang=i*TAU/n;addBolt({x:p.x,y:p.y-6,vx:Math.cos(ang)*130,vy:Math.sin(ang)*130,life:1.8,r:2,damage:a.damage,color:def.color,pierce:a.evolved?5:2,style:'needle'});}break;
+    }
+    case 'beam':{
+      const ang=Math.atan2(target.y-p.y,target.x-p.x),dx=Math.cos(ang),dy=Math.sin(ang),wide=a.evolved?18:9;
+      for(const e of spatial.queryRect(p.x,p.y,a.range))if(!e.dead){const x=e.x-p.x,y=e.y-p.y;if(x*dx+y*dy>0&&x*dx+y*dy<a.range&&Math.abs(x*dy-y*dx)<wide+e.def.r)damageEnemy(e,a.damage)}
+      addFx({kind:'lightning',x:p.x,y:p.y-5,x2:p.x+dx*a.range,y2:p.y-5+dy*a.range,color:def.color,t:.24,max:.24});break;
+    }
+    case 'bolt':{
     // Adapted _fireProjectile(): closest aim + symmetrical level-scaled spread.
     const count=def.count+Math.floor((w.level-1)/2)+(a.evolved?1:0),ang=Math.atan2(target.y-p.y,target.x-p.x);
     const spread=(a.evolved?19:13)*Math.PI/180;
     for(let i=0;i<count;i++){
-      let t=ang+(i-(count-1)/2)*spread;addBolt({x:p.x,y:p.y-6,vx:Math.cos(t)*126,vy:Math.sin(t)*126,life:1.8,r:def.pierce?2:3,damage:a.damage,color:def.color,pierce:def.pierce?(a.evolved?4:2):0});
+      let t=ang+(i-(count-1)/2)*spread;addBolt({x:p.x,y:p.y-6,vx:Math.cos(t)*126,vy:Math.sin(t)*126,life:1.8,r:def.pierce?2:3,damage:a.damage,color:def.color,pierce:def.pierce?(a.evolved?4:2):0,style:def.pierce?'needle':'bolt'});
     }
     p.attack=.21;p.dir=survivorDirection(target.x-p.x,target.y-p.y,p.dir);break;
    }
@@ -290,14 +358,15 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
    case 'sway':{const a=Math.sin(beat*5)*.88;mx=Math.cos(angle+a);my=Math.sin(angle+a);break;}
    case 'phase': speed*=.62+.7*Math.abs(Math.sin(beat*1.7));break;
    case 'dash':{
-     if(e.warning>0){e.warning-=dt;speed=0;if(e.warning<=0){e.charge=.44;e.angle=angle;e.attack=.44;}}
+     if(e.warning>0){e.warning-=dt;speed=0;if(e.warning<=0){e.charge=.44;e.attack=.44;}}
      else if(e.charge>0){e.charge-=dt;speed*=2.6;mx=Math.cos(e.angle);my=Math.sin(e.angle);}
-     else if(d<77&&e.cast<=0){e.cast=3.2+random();e.warning=.48;speed=0;}
+     else if(d<77&&e.cast<=0){e.cast=3.2+random();e.warning=.48;e.angle=angle;speed=0;}
      break;
    }
    case 'pounce':{
-     if(d<70&&e.cast<=0){e.cast=2.8;e.pounce=.38;e.angle=angle;e.attack=.38;}
-     if(e.pounce>0){e.pounce-=dt;mx=Math.cos(e.angle);my=Math.sin(e.angle);speed=82;} break;
+     if(e.warning>0){e.warning-=dt;speed=0;if(e.warning<=0){e.pounce=.38;e.attack=.38;}}
+     else if(d<70&&e.cast<=0){e.cast=2.8;e.warning=.24;e.angle=angle;speed=0;}
+     if(e.pounce>0){e.pounce-=dt;mx=Math.cos(e.angle);my=Math.sin(e.angle);speed=82;}break;
    }
    case 'flank':{let a=.54*Math.sin(beat*.8)+(e.uid%2?+.39:-.39);if(d<29)a*=.25;mx=Math.cos(angle+a);my=Math.sin(angle+a);speed*=1.05;break;}
    case 'archer':case 'mage':{
@@ -324,40 +393,79 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
      }break;
    }
   }
-  // Light separation keeps hordes readable without O(n²). Reused uniform grid.
+  // Light separation keeps hordes readable without O(nÂ²). Reused uniform grid.
   // Query subset bounded by a low local cap to keep dense late waves stable.
   let n=0,ax=0,ay=0;for(const s of spatial.queryRect(e.x,e.y,e.def.r+8)){
     if(s===e||s.dead||n>=6)continue;const sx=e.x-s.x,sy=e.y-s.y,dd=Math.hypot(sx,sy)||.1,r=e.def.r+s.def.r;
-    if(dd<r){ax+=sx/dd*(r-dd)/r;ay+=sy/dd*(r-dd)/r;n++;}
+    if(dd<r){const theta=(e.uid*1.618+s.uid*.31)%TAU;ax+=(dd<.11?Math.cos(theta):sx/dd)*(r-dd)/r;ay+=(dd<.11?Math.sin(theta):sy/dd)*(r-dd)/r;n++;}
   }
-  if(move){const vvX=mx*speed+ax*16,vvY=my*speed+ay*16;moveActor(e,vvX,vvY,dt);if(Math.hypot(vvX,vvY)>.2)e.dir=survivorDirection(vvX,vvY,e.dir);e.moving=Math.hypot(vvX,vvY)>2;}
+  if(e.id==='slime'&&e.age>.2&&(!e.trailX||Math.hypot(e.x-e.trailX,e.y-e.trailY)>8)){e.trailX=e.x;e.trailY=e.y;if(trails.length<126)trails.push({x:e.x,y:e.y,t:.8});}
+   if(move){const vvX=mx*speed+ax*16,vvY=my*speed+ay*16;moveActor(e,vvX,vvY,dt);if(Math.hypot(vvX,vvY)>.2)e.dir=survivorDirection(vvX,vvY,e.dir);e.moving=Math.hypot(vvX,vvY)>2;}
   if(dist(e,p)<e.def.r+6){if(damagePlayer(e.def.damage))e.attack=.26;}
  }
  function updateProjectiles(dt){
-   for(let i=projectiles.length-1;i>=0;i--){const b=projectiles[i];b.age+=dt;b.x+=b.vx*dt;b.y+=b.vy*dt;
+   for(let i=projectiles.length-1;i>=0;i--){const b=projectiles[i];b.age+=dt;if(b.style==='return'&&b.age>=.72){if(!b.returned){b.hit=new Set();b.returned=true;}const dx=p.x-b.x,dy=p.y-6-b.y,n=Math.hypot(dx,dy)||1;b.vx=dx/n*140;b.vy=dy/n*140;if(n<9)b.age=b.life;}b.x+=b.vx*dt;b.y+=b.vy*dt;
     let remove=b.age>=b.life||b.x<0||b.y<0||b.x>WW||b.y>WH;
     if(!remove&&b.hostile){if(Math.hypot(p.x-b.x,p.y-6-b.y)<b.r+5){damagePlayer(b.damage);remove=true;}}
     if(!remove&&!b.hostile)for(const e of spatial.queryRect(b.x,b.y,21)){if(e.dead||b.hit.has(e.uid))continue;
        if(Math.hypot(e.x-b.x,e.y-6-b.y)<e.def.r+b.r){b.hit.add(e.uid);damageEnemy(e,b.damage);addFx({kind:'burst',x:b.x,y:b.y,color:b.color,t:.17,max:.17});if(b.pierce<=0){remove=true;break}b.pierce--;}
     }
-    if(remove){projectiles.splice(i,1);projPool.release(b);}
+    if(remove){if(b.blast>0){for(const e of spatial.queryRect(b.x,b.y,b.blast))if(!e.dead&&dist(e,b)<b.blast+e.def.r)damageEnemy(e,b.damage*.75);addFx({kind:'ring',x:b.x,y:b.y,range:b.blast,color:b.color,t:.4,max:.4});}projectiles.splice(i,1);projPool.release(b);}
    }
  }
  function collectGems(dt){
-  const magnet=38*(1+(p.passives.magnet||0)*.18);
+  const magnet=52*(1+(p.passives.magnet||0)*.18);
   for(let i=gems.length-1;i>=0;i--){const g=gems[i];g.age+=dt;
    const d=dist(g,p);if(d<magnet){const t=Math.min(1,dt*(g.age<.4?5:8));g.x+=(p.x-g.x)*t;g.y+=(p.y-g.y)*t;}
    if(d<8){
-     if(g.kind==='xp'){xp+=g.xp;score+=g.xp;}
+     if(g.kind==='xp'){p.harvestCarry=(p.harvestCarry||0)+g.xp*(p.passives.harvest||0)*.12;const bonus=Math.floor(p.harvestCarry);p.harvestCarry-=bonus;xp+=g.xp+bonus;score+=g.xp;}
      else{p.hp=Math.min(p.maxHp,p.hp+18);addFx({kind:'float',x:p.x,y:p.y-19,text:'+18',color:'#abe995',t:.6,max:.6});}
      gems.splice(i,1);
    }
   }
  }
- function step(dt,move){
+ function beginDash(move){
+  if(p.dashCd>0||p.dash>0)return false;
+  const mag=Math.hypot(move.x,move.y);
+  if(mag>.12){p.dashX=move.x/mag;p.dashY=move.y/mag;}
+  else {p.dashX=-Math.sin(p.dir*Math.PI/4);p.dashY=Math.cos(p.dir*Math.PI/4);}
+  p.dash=.23;p.dashCd=DASH_COOLDOWN;p.inv=Math.max(p.inv,.29);
+  addFx({kind:'ring',x:p.x,y:p.y,color:'#96dbd5',range:20,t:.28,max:.28});
+  return true;
+ }
+ function collectSigils(){
+   // Explore the four named areas. Each shrine can be claimed only once
+   // per run. No random item drops or inaccessible one-time traps.
+   for(const shrine of shrines){
+     if(shrine.claimed||Math.hypot(shrine.x-p.x,shrine.y-p.y)>13)continue;
+     shrine.claimed=true;score+=350;p.hp=Math.min(p.maxHp,p.hp+20);p.dashCd=0;
+     addFx({kind:'ring',x:p.x,y:p.y,range:48,color:'#c9efd3',t:.5,max:.5});
+     addFx({kind:'float',x:p.x,y:p.y-24,text:'SIGIL +350',color:'#e5f3bd',t:1.25,max:1.25});
+   }
+ }
+ function spawnTreasure(x,y,id){
+    if(objectives.some(o=>o.id===id)||objectives.length>=24)return;
+    objectives.push({id,kind:'chest',x:clamp(x,20,WW-20),y:clamp(y,20,WH-20),progress:0,done:false});
+ }
+ function startObjective(w){
+   const sites=LANDMARKS.filter(l=>l.kind!=='shrine'),site=sites[(w+Math.floor(random()*sites.length))%sites.length],offset=((w>>1)%3-1)*19;
+   if(w>=2&&w<=12&&w%2===0)spawnTreasure(site.x+24+offset,site.y-10+offset,'wave:'+w);
+   if(w>=3&&w<=11&&w%2===1)objectives.push({id:'zone:'+w,kind:'zone',x:site.x-25+offset,y:site.y+18-offset,progress:0,done:false});
+ }
+ function updateObjectives(dt){
+   for(const o of objectives){if(o.done)continue;
+     if(o.kind==='zone'){if(dist(o,p)<=31)o.progress=Math.min(7,o.progress+dt);else o.progress=Math.max(0,o.progress-dt*.35);if(o.progress>=7){o.done=true;score+=400;xp+=10;p.hp=Math.min(p.maxHp,p.hp+15);addFx({kind:'ring',x:o.x,y:o.y,range:50,color:'#c6ecb0',t:.65,max:.65});spawnTreasure(o.x,o.y,'reward:'+o.id)}}
+     else if(dist(o,p)<15){o.done=true;score+=Math.round(220*(1+(p.passives.fortune||0)*.12));xp+=8;p.hp=Math.min(p.maxHp,p.hp+25);p.dashCd=0;addFx({kind:'float',x:o.x,y:o.y-19,color:'#fbe4a0',text:'TREASURE',t:1,max:1});}
+   }
+ }
+ function step(dt,move,secondary=false){
   if(mode!=='playing')return;time+=dt;waveBanner=Math.max(0,waveBanner-dt);p.inv=Math.max(0,p.inv-dt);p.attack=Math.max(0,p.attack-dt);
+  p.dashCd=Math.max(0,p.dashCd-dt);
+  if(secondary&&!p.lastSecondary)beginDash(move);
+  p.lastSecondary=secondary;
+  p.dash=Math.max(0,p.dash-dt);
   let desired=Math.min(13,Math.floor(time/waveSeconds)+1);
-  if(desired>wave){wave=desired;waveBanner=3.3;score+=wave*30;
+  if(desired>wave){wave=desired;waveBanner=3.3;score+=wave*30;startObjective(wave);
     if(wave===13){
       // Guarantee the final boss even if normal foes reached cap: retire the
       // most distant regular enemy (without XP or score) to free one slot.
@@ -368,7 +476,13 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
     }
   }
   if(wave===13&&!bossSpawned&&enemies.length<CAP)spawnEnemy(12,true);
-  const speed=69*(1+(p.passives.swift||0)*.08);moveActor(p,move.x*speed,move.y*speed,dt);p.moving=Math.hypot(move.x,move.y)>.12;if(p.moving)p.dir=survivorDirection(move.x,move.y,p.dir);
+ if(wave>=3&&wave<13&&wave%3===0&&!miniWaves.includes(wave)&&time%waveSeconds>Math.min(12,waveSeconds*.3)&&spawnEnemy(wave-1,false,{mini:true})){miniWaves.push(wave);waveBanner=Math.max(waveBanner,1.7);}
+ regenClock+=dt;if(regenClock>=4){regenClock-=4;p.hp=Math.min(p.maxHp,p.hp+(p.passives.regen||0));}
+  const speed=69*(1+(p.passives.swift||0)*.08),dashing=p.dash>0;
+  const mx=dashing?p.dashX:move.x,my=dashing?p.dashY:move.y;
+  if(dashing&&Math.floor(time*45)%2===0)addFx({kind:'dash',x:p.x,y:p.y,color:'#83c4bc',t:.20,max:.20,dir:p.dir});
+  moveActor(p,mx*speed*(dashing?2.6:1),my*speed*(dashing?2.6:1),dt);p.moving=Math.hypot(mx,my)>.12;if(p.moving)p.dir=survivorDirection(mx,my,p.dir);
+
   spawnClock-=dt;
   if(spawnClock<=0&&enemies.length<CAP){
     // Escalating spawn density, with named type introduced each wave and older
@@ -387,10 +501,10 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
   burstClock-=dt;
   if(burstClock<=0){
     const count=Math.min(CAP-enemies.length,wave===13?12:Math.min(24,4+Math.floor(wave*1.55)));
-    const a=random()*TAU, ring=wave>=4&&random()<.68;
+    const a=random()*TAU, pattern=wave%4;
     for(let i=0;i<count;i++){
-      const angle=ring?a+i*TAU/count+(random()-.5)*.12:a+(i-(count-1)/2)*.18;
-      const radius=(ring?108:145)+random()*37;
+      const angle=pattern===0?a+i*TAU/count:pattern===1?a+(i-(count-1)/2)*.13:pattern===2?a+(i%2)*Math.PI+(Math.floor(i/2)-count/4)*.19:a+(i%3)*TAU/3+(Math.floor(i/3)-count/6)*.16;
+      const radius=185+random()*37;
       const kind=wave===13?(random()<.52?0:random()<.7?8:Math.floor(random()*12)):random()<.65?wave-1:Math.floor(random()*wave);
       spawnEnemy(kind,false,{angle,radius});
     }
@@ -403,11 +517,13 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
   for(const w of p.weapons){if(mode!=='playing')break;weaponAttack(w,dt);}
   if(mode!=='playing')return;
   updateProjectiles(dt);
+ for(let i=friendlyZones.length-1;i>=0;i--){const z=friendlyZones[i];z.t-=dt;if(z.t<=0){for(const e of spatial.queryRect(z.x,z.y,z.r))if(!e.dead&&dist(e,z)<z.r+e.def.r)damageEnemy(e,z.damage,z.slow);addFx({kind:'ring',x:z.x,y:z.y,range:z.r,color:z.color,t:.38,max:.38});friendlyZones.splice(i,1);}}
+ for(const t of trails)t.t-=dt;trails=trails.filter(t=>t.t>0);
   if(mode!=='playing')return;
   for(let i=hazards.length-1;i>=0;i--){const h=hazards[i];h.t-=dt;if(!h.active&&h.t<=0){h.active=true;h.t=.27;h.max=.27;if(dist(h,p)<h.r)damagePlayer(h.damage);}else if(h.active&&h.t<=0)hazards.splice(i,1);}
   if(mode!=='playing')return;
   enemies=enemies.filter(e=>!e.dead);
-  collectGems(dt);
+  collectGems(dt);collectSigils();updateObjectives(dt);
   // A continuous trickle of score rewards survival rather than only kills.
   clock+=dt;while(clock>=1){clock-=1;score+=1;}
   for(let i=fx.length-1;i>=0;i--){const f=fx[i];f.t-=dt;if(f.kind==='float')f.y-=12*dt;if(f.t<=0){fx.splice(i,1);fxPool.release(f)}}
@@ -420,26 +536,59 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
   if(mode==='title'){attractTime+=delta;return getState();}
   if(mode!=='playing'||!p)return getState();
   let t=delta, move=survivorMoveInput(input);
-  while(t>1e-7&&mode==='playing'){const h=Math.min(t,MAX_STEP);step(h,move);t-=h}
+  while(t>1e-7&&mode==='playing'){const h=Math.min(t,MAX_STEP);step(h,move,!!input.secondary);t-=h}
   notify();return getState();
  }
  function drawTile(c,id,x,y,scale=1){if(!terrainAtlas||typeof art.drawArcadeTile!=='function')return false;return art.drawArcadeTile(c,terrainAtlas,{id,x,y,scale});}
  function groundTile(c,x,y,xx,yy){
-   const noise=((x*17+y*23)^((x+y)*31))>>>0;
+   const ix=x/16|0,iy=y/16|0,noise=(Math.imul(ix+19,0x45d9f3b)^Math.imul(iy+37,0x119de1f3))>>>0;
    // A winding crossing recalls the Wild Lands; a weathered shrine at its
    // centre and three small crypt pockets break up the forest floor.
-   const roadA=Math.abs(y-(WH*.48+Math.sin(x*.015)*42))<17;
-   const roadB=Math.abs(x-(WW*.49+Math.sin(y*.019)*34))<13;
+   const layout=survivorLayout(runSeed);const roadA=survivorPathAt(layout,x+8,y+8);
+   const roadB=false;
    const chapel=Math.hypot(x-WW*.50,y-WH*.50)<59;
-   const grv=(x<225&&y<160)||(x>WW-225&&y<160)||(x>WW-250&&y>WH-170);
-   let id=chapel?(noise%3?'paving':'paving2'):(roadA||roadB?'path':['grass','grass2','grass3'][noise%3]);
-   if(drawTile(c,id,xx,yy)){if(grv&&noise%5===0)drawTile(c,'moss_stones',xx,yy);return;}
+
+   const region=regionAt(x,y);
+   const local=LANDMARKS.find(l=>l.kind!=='shrine'&&Math.hypot(x-l.x,y-l.y)<48);
+   let id=chapel?(noise%3?'paving':'paving2'):(roadA||roadB?region.path:region.ground[noise%3]);
+   if(local&&local.kind==='ruin'||layout.ruins.some(l=>Math.abs(x+8-l.x)<33&&Math.abs(y+8-l.y)<30))id=noise%2?'paving':'paving2';
+   const shallow=region.id==='marsh'&&!roadA&&!roadB&&
+    Math.sin(x*.038)+Math.cos(y*.052)+Math.sin((x+y)*.023)>1.15;
+   if(shallow)id='water'; // walkable cosmetic shallows, no collision surprises
+   if(region.id==='frost'&&!roadA&&noise%3===0)id='paving2';
+   if(region.id==='ruin'&&!roadA&&noise%5===0)id='paving';
+   if(local&&local.kind==='grave'&&noise%3===1)id='stone_path';
+   if(drawTile(c,id,xx,yy)){
+    if(region.id!=='hollow'){
+      c.globalAlpha=region.id==='frost'?.31:region.id==='grave'?.25:.29;
+      c.fillStyle=region.shade;c.fillRect(px(xx),px(yy),16,16);c.globalAlpha=1;
+    }
+    if(shallow){
+      c.fillStyle='#416b70';c.fillRect(px(xx+2),px(yy+6),7,1);c.fillRect(px(xx+10),px(yy+11),4,1);
+      if(noise%9===0){c.fillStyle='#567e69';c.fillRect(px(xx+5),px(yy+11),5,2);c.fillStyle='#92a181';c.fillRect(px(xx+7),px(yy+10),2,1);}
+    }
+    if(region.id==='frost'&&!roadA&&!roadB&&!chapel&&noise%4===0){
+      c.fillStyle='#647d84';c.fillRect(px(xx+1),px(yy+4),8,2);c.fillRect(px(xx+4),px(yy+2),5,2);c.fillRect(px(xx+6),px(yy+6),7,2);
+      c.fillStyle='#91a7a3';c.fillRect(px(xx+2),px(yy+3),4,1);c.fillRect(px(xx+9),px(yy+6),3,1);
+    }
+    if(region.id==='grave'&&noise%11===0)drawTile(c,'moss_stones',xx,yy);
+    if(region.id==='ruin'&&noise%9===0)drawTile(c,'moss_stones',xx,yy);
+    if(roadA||roadB){
+      if(noise%5===0){c.fillStyle='#586052';c.fillRect(px(xx+2),px(yy+12),3,1);}
+      const edgeA=!survivorPathAt(layout,x+8,y-4)||!survivorPathAt(layout,x+8,y+20),edgeB=false;
+      if(roadA&&edgeA||roadB&&edgeB){
+        c.fillStyle='#34463d';c.fillRect(px(xx+2),px(yy+(noise%2?2:13)),4,1);c.fillRect(px(xx+10),px(yy+(noise%2?3:12)),3,1);
+      }
+    }else if(chapel&&noise%4===0){c.fillStyle='#72817a';c.fillRect(px(xx+1),px(yy+2),4,1);}
+
+    return;
+   }
    c.fillStyle=chapel?'#38463f':roadA||roadB?'#465442':['#18292b','#223b32','#233d35','#203a31'][noise%4];c.fillRect(px(xx),px(yy),16,16);
    if(noise%6===0){c.fillStyle='#304a3c';c.fillRect(px(xx+3),px(yy+11),2,1);}
  }
  function createGroundCache(){
    // Cache opaque native 16px terrain once per run and atlas arrival; the
-   // cabinet redraws only the 384×216 crop. No browser globals at module import.
+   // cabinet redraws only the 384Ã—216 crop. No browser globals at module import.
    let off;
    try{if(typeof OffscreenCanvas!=='undefined')off=new OffscreenCanvas(WW,WH);else if(canvas?.ownerDocument?.createElement){off=canvas.ownerDocument.createElement('canvas');off.width=WW;off.height=WH}}
    catch{return null}
@@ -449,6 +598,33 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
    // explicitly authored green Wildbound turf, blue stones and tan trails.
    cc.fillStyle='rgba(22,31,37,.16)';cc.fillRect(0,0,WW,WH);
    return off;
+ }
+ function landmark(c,l,cx,cy){
+   const x=px(l.x-cx),y=px(l.y-cy);
+   if(l.kind==='grave'){
+     for(const [dx,dy] of [[-34,-15],[10,-17],[-35,17],[15,15]]){drawTile(c,'gravestone',x+dx,y+dy,1.5);drawTile(c,'moss_stones',x+dx+2,y+dy+16);}
+   }else if(l.kind==='marsh'){
+     for(const [dx,dy] of [[-20,-11],[1,-8],[-8,7],[17,12]])drawTile(c,'fern',x+dx,y+dy);
+     c.fillStyle='#60857c';for(let i=0;i<5;i++)c.fillRect(x-20+i*9,y+8+(i%2)*4,4,1);
+   }else if(l.kind==='ruin'){
+     // Plinths and fallen wall faces, warm edge highlights and long contact shadows.
+     for(const [dx,dy,height] of [[-30,-15,17],[-8,-20,25],[17,-17,13],[27,17,18],[-23,17,9]]){
+       c.fillStyle='#171e24';c.fillRect(x+dx,y+dy+4,17,5);c.fillStyle='#565c5d';c.fillRect(x+dx,y+dy-height,12,height+4);
+       c.fillStyle='#363d49';c.fillRect(x+dx+8,y+dy-height,4,height+4);c.fillStyle='#84887d';c.fillRect(x+dx-1,y+dy-height-2,13,3);
+       c.fillStyle='#353b42';for(let b=5;b<height;b+=5)c.fillRect(x+dx,y+dy-height+b,12,1);
+       drawTile(c,'moss_stones',x+dx-2,y+dy+2);
+     }
+   }else if(l.kind==='frost'){
+     for(const [dx,dy] of [[-26,-10],[19,-16],[-14,15],[20,13]])drawTile(c,'snow_pine',x+dx,y+dy-17,2);
+     drawTile(c,'ice_crystal',x-8,y-10,1.5);drawTile(c,'ice_crystal',x+5,y+7);
+   }else{
+     // Courtyard with a stepped moon shrine and matching four watch lanterns.
+     for(const [dx,dy] of [[-39,-26],[32,-26],[-39,23],[32,23]]){drawTile(c,'lantern',x+dx,y+dy);c.globalAlpha=.12;c.fillStyle='#f2c783';c.fillRect(x+dx-3,y+dy+8,20,14);c.globalAlpha=1;}
+     c.fillStyle='#1d2b32';c.fillRect(x-16,y+8,33,6);c.fillStyle='#687576';c.fillRect(x-15,y+4,31,6);c.fillStyle='#a2a49a';c.fillRect(x-13,y+3,27,1);
+     drawTile(c,'shrine',x-12,y-17,1.5);drawTile(c,'runes',x-8,y+12);
+     // Grounded low monastery walls frame the sanctuary, but stay passable.
+     for(const [xx,yy] of [[-47,-34],[35,-34],[-47,31],[35,31]]){c.fillStyle='#263b3f';c.fillRect(x+xx,y+yy+3,15,5);c.fillStyle='#5f726b';c.fillRect(x+xx,y+yy-1,14,5);c.fillStyle='#829487';c.fillRect(x+xx+1,y+yy-2,12,2);}
+   }
  }
  function background(c,cx,cy){
    c.fillStyle='#17262b';c.fillRect(0,0,SURVIVOR_WIDTH,SURVIVOR_HEIGHT);
@@ -462,19 +638,34 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
    // background landmarks rather than collision traps; solid map edge only.
    for(const v of terrain){if(v.x<cx-28||v.x>cx+SURVIVOR_WIDTH+28||v.y<cy-28||v.y>cy+SURVIVOR_HEIGHT+28)continue;
     const x=px(v.x-cx),y=px(v.y-cy);
-    if(v.k<5){
+    if(v.k===8){
+      c.fillStyle='#15282c';c.fillRect(x-18,y-7,37,15);c.fillStyle='#263337';c.fillRect(x-17,y-11,35,18);c.fillStyle='#535d59';c.fillRect(x-16,y-9,32,14);
+      c.fillStyle='#4c5c67';c.fillRect(x-17,y-23,15,11);c.fillRect(x-14,y-26,11,4);c.fillStyle='#84918e';c.fillRect(x-16,y-24,11,3);c.fillStyle='#313f43';c.fillRect(x-15,y-19,12,2);c.fillStyle='#627570';c.fillRect(x-15,y-16,4,3);
+      c.fillStyle='#90958a';c.fillRect(x-16,y-13,32,3);c.fillRect(x-16,y-13,4,18);c.fillRect(x+12,y-13,4,18);
+      c.fillStyle='#717d73';c.fillRect(x-15,y-10,3,13);c.fillRect(x+13,y-10,2,13);
+      c.fillStyle='#b1b3a0';c.fillRect(x-15,y-13,3,2);c.fillRect(x+12,y-13,3,2);
+      for(const [dx,dy] of [[-12,-8],[4,-8],[11,2],[-16,2]])drawTile(c,'moss_stones',x+dx,y+dy);
+    }else if(v.k<5){
       if(v.k<=2&&drawTile(c,v.k===2?'flowers':'sprigs',x-7,y-11))continue;
       c.fillStyle=v.k===0?'#305047':v.k===1?'#293f3a':v.k===2?'#526548':'#263936';c.fillRect(x,y,2,1);if(v.k<3){c.fillRect(x+1,y-2,1,2);c.fillRect(x-1,y-1,1,1);}
     }else {
-      const id=v.k===5?'gravestone':v.k===6?(v.variant%2===0?'pine':'tree'):'crystal';
-      if(id==='tree'||id==='pine'){
-        if(drawTile(c,id,x-16,y-29,2)||drawTile(c,'tree',x-16,y-29,2))continue;
+      const region=regionAt(v.x,v.y);
+      const id=region.id==='frost'?(v.k===6?'snow_pine':v.k===7?'ice_crystal':'moss_stones'):
+        region.id==='marsh'?(v.k===6?'tree':v.k===7?'fern':'bush'):
+        v.k===5?'gravestone':v.k===6?(v.variant%2===0?'pine':'tree'):'crystal';
+      if(id==='tree'||id==='pine'||id==='snow_pine'){
+        const scale=v.variant===0?1.5:2; if(drawTile(c,id,x-8*scale,y-14.5*scale,scale)||drawTile(c,'tree',x-8*scale,y-14.5*scale,scale))continue;
       }else if(drawTile(c,id,x-8,y-10)||drawTile(c,v.k===7?'shrine':'gravestone',x-8,y-10))continue;
       if(v.k===5){c.fillStyle='#253638';c.fillRect(x-3,y-9,7,9);c.fillRect(x-2,y-10,5,2);c.fillStyle='#36494a';c.fillRect(x-2,y-7,5,1);c.fillRect(x-1,y-5,3,1);}
       else{c.fillStyle='#283e38';c.fillRect(x-4,y-4,9,4);c.fillRect(x-2,y-7,5,3);c.fillStyle='#34483e';c.fillRect(x-2,y-5,2,2);}
     }
    }
-   if(cx<WW/2&&cx+SURVIVOR_WIDTH>WW/2&&cy<WH/2&&cy+SURVIVOR_HEIGHT>WH/2)drawTile(c,'shrine',WW/2-cx-8,WH/2-cy-8);
+   for(const l of LANDMARKS)if(l.x>cx-70&&l.x<cx+SURVIVOR_WIDTH+70&&l.y>cy-70&&l.y<cy+SURVIVOR_HEIGHT+70)landmark(c,l,cx,cy);
+   // Progressive night-to-dawn palette; deliberately shade only the floor so
+   // sprites, gems and attack telegraphs retain their high contrast.
+   c.globalAlpha=wave>=11?.10:wave>=8?.13:wave>=4?.08:.04;
+   c.fillStyle=wave>=11?'#e4bc79':wave>=8?'#5d486f':wave>=4?'#3b5577':'#1d3144';
+   c.fillRect(0,0,SURVIVOR_WIDTH,SURVIVOR_HEIGHT);c.globalAlpha=1;
    c.strokeStyle='#5a6050';c.lineWidth=2;c.strokeRect(px(-cx)+2,px(-cy)+2,WW-4,WH-4);
  }
  function fallbackSprite(c,id,x,y,flash){
@@ -486,38 +677,59 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
    if(atlas&&typeof art.drawArcadeSprite==='function'&&art.drawArcadeSprite(c,atlas,{id,x:px(x),y:px(y),direction:dir,action,frame,scale,flash}))return;
    fallbackSprite(c,id,x,y,flash);
  }
- function ring(c,x,y,r,color,width=1){
-   c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.ellipse(px(x),px(y),Math.max(1,r),Math.max(1,r*.76),0,0,TAU);c.stroke();
+ function ring(c,x,y,r,color,width=1,aspect=.76){
+   c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.ellipse(px(x),px(y),Math.max(1,r),Math.max(1,r*aspect),0,0,TAU);c.stroke();
  }
  function drawGame(c){
   if(!p)return;const cx=px(clamp(p.x-SURVIVOR_WIDTH*.5,0,WW-SURVIVOR_WIDTH)),cy=px(clamp(p.y-SURVIVOR_HEIGHT*.5,0,WH-SURVIVOR_HEIGHT));
   background(c,cx,cy);
   const onscreen=(o,m=40)=>o.x>=cx-m&&o.x<=cx+SURVIVOR_WIDTH+m&&o.y>=cy-m&&o.y<=cy+SURVIVOR_HEIGHT+m;
-  for(const h of hazards){if(!onscreen(h,50))continue;ring(c,h.x-cx,h.y-cy,h.r,h.active?'#f9cd8b':Math.floor(time*8)%2?'#c87970':'#774548',h.active?3:1);}
+  for(const shrine of shrines){if(!onscreen(shrine,18))continue;
+    const x=px(shrine.x-cx),y=px(shrine.y-cy),lift=shrine.claimed?0:Math.round(Math.sin(time*3)*2);
+    c.fillStyle='#14272e';c.fillRect(x-10,y-3,20,6);c.fillStyle='#627879';c.fillRect(x-7,y-3,14,4);c.fillStyle='#8ca19a';c.fillRect(x-5,y-4,10,2);
+    if(!shrine.claimed){ring(c,x,y,13,'#a2bb9c',1);const b=y-9+lift;
+      c.fillStyle='#46777c';c.fillRect(x-4,b-2,9,5);c.fillRect(x-2,b-4,5,9);c.fillStyle='#b7efe4';c.fillRect(x-3,b-2,7,4);c.fillRect(x-1,b-4,3,8);c.fillStyle='#f7ffdc';c.fillRect(x-1,b-2,2,3);
+    }else{c.fillStyle='#41514f';c.fillRect(x-3,y-6,7,3);}
+   }
+   for(const o of objectives){if(o.done||!onscreen(o,45))continue;const x=px(o.x-cx),y=px(o.y-cy);
+    if(o.kind==='zone'){ring(c,x,y,31,'#badc99',2,1);ring(c,x,y,28,'#52766b',1,1);bar(c,x-19,y-35,38,3,o.progress/7,'#d0e99c','#304e46');}
+    else{c.fillStyle='#34282e';c.fillRect(x-7,y-6,15,11);c.fillStyle='#b27b50';c.fillRect(x-6,y-5,13,8);c.fillStyle='#f1d283';c.fillRect(x-5,y-6,11,2);c.fillRect(x-1,y-4,3,5);c.fillStyle='#f8ecc2';c.fillRect(x,y-2,1,2);}
+  }
+  for(const t of trails){if(!onscreen(t,8))continue;const x=px(t.x-cx),y=px(t.y-cy),r=Math.ceil(t.t/.19);c.globalAlpha=Math.min(.65,t.t);c.fillStyle='#99bd60';c.fillRect(x-r,y-2,r*2+1,3);c.fillStyle='#bbd47e';c.fillRect(x-r+1,y-2,Math.max(1,r*2-1),1);c.globalAlpha=1;}
+  for(const z of friendlyZones){if(onscreen(z,45)){ring(c,z.x-cx,z.y-cy,z.r,z.color,1,1);if(z.kind==='meteor'){c.fillStyle=z.color;c.fillRect(px(z.x-cx)-1,px(z.y-cy-z.t*50),3,7);}}}
+  for(const h of hazards){if(!onscreen(h,50))continue;ring(c,h.x-cx,h.y-cy,h.r,h.active?'#f9cd8b':Math.floor(time*8)%2?'#c87970':'#774548',h.active?3:1,1);}
   for(const g of gems){if(!onscreen(g,8))continue;const x=px(g.x-cx),y=px(g.y-cy);if(g.kind==='xp'){
      c.fillStyle=g.xp>=5?'#d4a5ed':'#6fcbbb';c.fillRect(x-1,y-3,3,6);c.fillRect(x-2,y-2,5,4);c.fillStyle='#effac7';c.fillRect(x-1,y-3,1,2);
    }else{c.fillStyle='#d48c71';c.fillRect(x-2,y-3,5,6);c.fillStyle='#f9dcaf';c.fillRect(x-1,y-1,3,1);c.fillRect(x,y-2,1,3);}
   }
   for(const w of p.weapons)if(WEAPONS[w.id].kind==='orbit'){
     const a=weaponStats(w,p),n=Math.min(10,WEAPONS[w.id].count+Math.floor((w.level-1)/2)+(a.evolved?2:0));
-    for(let i=0;i<n;i++){const an=time*2.5+i*TAU/n,x=px(p.x-cx+Math.cos(an)*a.range),y=px(p.y-cy+Math.sin(an)*a.range*.72);c.fillStyle='#6a487d';c.fillRect(x-3,y-3,7,7);c.fillStyle='#e4baf3';c.fillRect(x-2,y-2,5,5);c.fillStyle='#fff3cb';c.fillRect(x-1,y-2,2,2);}
+    for(let i=0;i<n;i++){const an=time*2.5+i*TAU/n,x=px(p.x-cx+Math.cos(an)*a.range),y=px(p.y-cy+Math.sin(an)*a.range*.72);for(let t=3;t>=1;t--){const b=an-t*.18;c.globalAlpha=.15+.11*(4-t);c.fillStyle='#d9a1ec';c.fillRect(px(p.x-cx+Math.cos(b)*a.range)-1,px(p.y-cy+Math.sin(b)*a.range*.72)-1,3-t%2,3-t%2);}c.globalAlpha=1;c.fillStyle='#6a487d';c.fillRect(x-3,y-3,7,7);c.fillStyle='#e4baf3';c.fillRect(x-2,y-2,5,5);c.fillStyle='#fff3cb';c.fillRect(x-1,y-2,2,2);}
   }
   for(const d of deaths)if(onscreen(d))drawSprite(c,d.id,d.x-cx,d.y-cy,d.dir,'death',clamp(Math.floor((.42-d.t)/.105),0,3),d.id==='beholder'?2:1);
   const actors=[...enemies.filter(e=>!e.dead&&onscreen(e)),{...p,id:'hero',hero:true}].sort((a,b)=>a.y-b.y);
   for(const e of actors){
     const x=e.x-cx,y=e.y-cy; const boss=e.id==='beholder';
-    if(e.warning>0){ring(c,x,y,e.def?.r+8||18,'#e6a476',1);}
+    if(e.mini){ring(c,x,y,11,'#e4c17b',1);pixText(c,'ELITE',x,y-34,'#f6cf8d',1,'center');}
+    if(e.warning>0){ring(c,x,y,e.def?.r+8||18,'#e6a476',1);
+      if(['dash','pounce'].includes(e.def?.behavior)&&Number.isFinite(e.angle)){
+       c.fillStyle='#e7ad7e';const range=e.def.behavior==='dash'?32:25;
+       for(let j=11;j<=range;j+=5)c.fillRect(px(x+Math.cos(e.angle)*j),px(y+Math.sin(e.angle)*j)-1,2,2);
+      }
+    }
     if(!e.hero){const appear=clamp(e.age/.32,0.22,1);c.globalAlpha=appear*(e.id==='ghost'?.63+.28*Math.abs(Math.sin(e.age*2+e.phase)):1);if(e.age<.32)ring(c,x,y,e.def.r+3+e.age*7,'#78988b',1);}
     if(e.hero&&p.inv>0&&Math.floor(time*12)%2)c.globalAlpha=.45;
     c.fillStyle='#101c20';c.fillRect(px(x)-(boss?9:5),px(y)-1,boss?19:11,boss?3:2);
+    if(e.hero){c.fillStyle='#9bc1a1';c.fillRect(px(x)-5,px(y)+2,2,1);c.fillRect(px(x)+4,px(y)+2,2,1);}
     const action=e.attack>0?'attack':e.moving?'walk':'idle',frame=Math.floor(time*(action==='idle'?3:8)+(e.phase||0))%4;
-    drawSprite(c,e.id,x,y,e.dir,action,frame,boss?2:1,e.hit>0);
+    drawSprite(c,e.id,x,y,e.dir,action,frame,boss?2:e.mini?1.5:1,e.hit>0);
     c.globalAlpha=1;
-    if(!e.hero&&!boss&&e.hp<e.maxHp&&e.hit>0){c.fillStyle='#38232a';c.fillRect(px(x)-7,px(y)-23,14,2);c.fillStyle='#d5a08a';c.fillRect(px(x)-7,px(y)-23,Math.max(1,Math.floor(14*e.hp/e.maxHp)),2);}
+    if(!e.hero&&!boss&&(e.mini||e.hp<e.maxHp&&e.hit>0)){c.fillStyle='#38232a';c.fillRect(px(x)-7,px(y)-23,14,2);c.fillStyle='#d5a08a';c.fillRect(px(x)-7,px(y)-23,Math.max(1,Math.floor(14*e.hp/e.maxHp)),2);}
   }
-  for(const b of projectiles){if(!onscreen(b,8))continue;const x=px(b.x-cx),y=px(b.y-cy);c.fillStyle=b.color;c.fillRect(x-2,y-1,5,3);c.fillRect(x-1,y-2,3,5);c.fillStyle='#fff3ca';c.fillRect(x,y,1,1);}
+  for(const b of projectiles){if(!onscreen(b,8))continue;const x=px(b.x-cx),y=px(b.y-cy);if(!b.hostile){c.globalAlpha=.32;c.fillStyle=b.color;c.fillRect(px(x-b.vx*.03),px(y-b.vy*.03),2,2);c.globalAlpha=1;}c.fillStyle=b.color;c.fillRect(x-2,y-1,5,3);c.fillRect(x-1,y-2,3,5);c.fillStyle='#fff3ca';c.fillRect(x,y,1,1);}
   for(const f of fx){if(!onscreen(f,140))continue;const x=f.x-cx,y=f.y-cy,progress=1-f.t/f.max;c.globalAlpha=Math.min(1,f.t/f.max*2);c.strokeStyle=f.color;c.fillStyle=f.color;
     if(f.kind==='float'){pixText(c,f.text,x,y,f.color,1,'center');}
+    else if(f.kind==='dash'){drawSprite(c,'hero',x,y,f.dir||0,'walk',0,1,false);}
     else if(f.kind==='ring'){ring(c,x,y,f.range*(.3+.7*progress),f.color,2);}
     else if(f.kind==='slash'){c.lineWidth=3;c.beginPath();c.arc(x,y,f.range*.86,f.angle-f.wide*.5,f.angle+f.wide*.5);c.stroke();c.lineWidth=1;}
     else if(f.kind==='lightning'){c.lineWidth=2;c.beginPath();c.moveTo(px(x),px(y));c.lineTo(px((x+f.x2-cx)/2+6),px((y+f.y2-cy)/2-7));c.lineTo(px(f.x2-cx),px(f.y2-cy));c.stroke();}
@@ -531,18 +743,34 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
  }
  function bar(c,x,y,w,h,ratio,fg,bg){c.fillStyle=bg;c.fillRect(x,y,w,h);c.fillStyle=fg;c.fillRect(x,y,Math.max(0,Math.floor(w*clamp(ratio,0,1))),h);}
  function hud(c){
-  c.fillStyle='#111e24';c.fillRect(0,0,SURVIVOR_WIDTH,31);
+  c.fillStyle='#101e29';c.fillRect(0,0,SURVIVOR_WIDTH,31);c.fillStyle='#4b6160';c.fillRect(0,30,SURVIVOR_WIDTH,1);
+   c.fillStyle='#334548';c.fillRect(4,3,150,11);c.fillRect(4,15,152,11);
   pixText(c,'HP',7,5,'#f0b1aa');bar(c,21,5,63,7,p.hp/p.maxHp,'#dc827c','#50363b');pixText(c,Math.ceil(p.hp)+'/'+p.maxHp,91,5,'#f9e0cd');
   pixText(c,fmtTime(time),SURVIVOR_WIDTH/2,3,'#f0d59d',2,'center');
   pixText(c,'WAVE '+String(wave).padStart(2,'0')+'/13',SURVIVOR_WIDTH-7,5,'#dfcba0',1,'right');
   pixText(c,'LV '+level,7,17,'#bddfb1');bar(c,43,17,113,6,xp/xpNeeded(),'#96d6ac','#2d4c45');pixText(c,'XP '+xp+'/'+xpNeeded(),162,17,'#b6ceac');
   pixText(c,'SCORE '+score,SURVIVOR_WIDTH-7,17,'#f0d59d',1,'right');
+  if(wave<13){const progress=(time%waveSeconds)/waveSeconds;
+    bar(c,271,25,106,2,progress,'#c5a16e','#3a3b41');
+  }
   if(wave===13){const boss=enemies.find(e=>e.id==='beholder'&&!e.dead);if(boss){bar(c,54,24,276,3,boss.hp/boss.maxHp,'#ca88e0','#3f304a');}}
   c.fillStyle='#111e24';c.fillRect(0,SURVIVOR_HEIGHT-12,SURVIVOR_WIDTH,12);
-  let x=6;for(const w of p.weapons){const d=WEAPONS[w.id];c.fillStyle=d.color;c.fillRect(x,205,5,6);pixText(c,w.id.toUpperCase().slice(0,3)+' '+w.level,x+7,207,d.color);x+=48;}
-  pixText(c,'KILLS '+kills,SURVIVOR_WIDTH-6,207,'#9fbda7',1,'right');
+  let x=6;for(const w of p.weapons){const d=WEAPONS[w.id];drawSurvivorIcon(c,w.id,x,204,1);pixText(c,String(w.level),x+13,207,d.color);x+=29;}
+  let itemX=150;for(const [id,count] of Object.entries(p.passives).slice(0,6)){drawSurvivorIcon(c,id,itemX,204,1);itemX+=15;}
+  pixText(c,'DASH',246,207,p.dashCd>0?'#a8b4bb':'#a4ead7');
+   bar(c,273,208,24,3,1-p.dashCd/DASH_COOLDOWN,'#91d4c6','#3b5157');
+   pixText(c,'KILLS '+kills,SURVIVOR_WIDTH-6,207,'#9fbda7',1,'right');
+   // A small region placard gives exploration a spatial identity.
+   const name=regionAt(p.x,p.y).name;
+   panel(c,5,33,Math.max(80,name.length*6+9),11,'#17272b','#405555');pixText(c,name,9,35,'#b2cdb3');
+   const remaining=shrines.filter(v=>!v.claimed),goal=objectives.filter(o=>!o.done).sort((a,b)=>dist(a,p)-dist(b,p))[0],next=goal||remaining.sort((a,b)=>dist(a,p)-dist(b,p))[0];
+   panel(c,283,33,96,12,'#17272b','#405555');pixText(c,goal?(goal.kind==='chest'?'TREASURE':'HOLD '+Math.ceil(7-goal.progress)+'S'):'SIGIL '+(4-remaining.length)+'/4',288,35,'#cddab2');
+   if(next){const ang=Math.atan2(next.y-p.y,next.x-p.x),cx=369,cy=39;
+    c.fillStyle='#b7e3cd';for(let i=0;i<5;i++)c.fillRect(px(cx+Math.cos(ang)*i),px(cy+Math.sin(ang)*i),1,1);
+    for(const a of [-.75,.75])for(let i=0;i<3;i++)c.fillRect(px(cx+Math.cos(ang)*4-Math.cos(ang+a)*i),px(cy+Math.sin(ang)*4-Math.sin(ang+a)*i),1,1);
+   }
   if(waveBanner>0&&mode==='playing'){
-   c.globalAlpha=Math.min(1,waveBanner/.45);panel(c,58,43,268,20,'#17232b','#b49c6a');pixText(c,(wave===13?'BOSS: ':'WAVE '+wave+': ')+SURVIVOR_ENEMIES[wave-1].title,192,49,'#f2d69c',1,'center');c.globalAlpha=1;
+   c.globalAlpha=Math.min(1,waveBanner/.45);panel(c,35,49,314,30,'#17232b','#b49c6a');pixText(c,(wave===13?'BOSS: ':'WAVE '+wave+': ')+SURVIVOR_ENEMIES[wave-1].title,192,54,'#f2d69c',1,'center');pixText(c,WAVE_STORIES[wave-1],192,66,'#b8d6ca',1,'center');c.globalAlpha=1;
   }
  }
  function drawAttract(c){
@@ -554,7 +782,7 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
    pixText(c,'MIDNIGHT',192,39,'#ffdfa0',3,'center');pixText(c,'HUNT',192,66,'#f1b8a0',3,'center');
    drawSprite(c,'skeleton',84,122,6,'idle',t,2);drawSprite(c,'hero',192,125,0,'idle',t,2);drawSprite(c,'beholder',303,122,2,'idle',t,2);
    pixText(c,'13 WAVES - SURVIVE UNTIL DAWN',192,137,'#d8e6bc',1,'center');
-   pixText(c,'MOVE - WEAPONS ATTACK AUTOMATICALLY',192,150,'#a4c6c0',1,'center');
+   pixText(c,'AUTO ATTACK - X TO DASH',192,150,'#a4c6c0',1,'center');
    pixText(c,'PRESS START',192,168,Math.floor(attractTime*2)%2?'#c78a64':'#ffc77f',2,'center');
    pixText(c,'HIGH SCORE '+high,192,190,'#ddceac',1,'center');
    if(spriteError)pixText(c,'SPRITE LOAD FAILED',192,208,'#e9a899',1,'center');
@@ -570,7 +798,7 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
        // Actual selectable cards are also accessible from the cabinet DOM.
        panel(c,13,43,358,145,'#16242d','#88b6a3');
        pixText(c,'LEVEL '+level+' - CHOOSE YOUR GIFT',192,50,'#f6e1b6',1,'center');
-       choices.forEach((choice,i)=>{panel(c,25,65+i*37,334,31,'#21363b','#4e776d');pixText(c,(i+1)+'. '+choice.title,32,70+i*37,'#f4d89e');
+       choices.forEach((choice,i)=>{panel(c,25,65+i*37,334,31,'#21363b','#4e776d');drawSurvivorIcon(c,choice.icon||'tonic',29,68+i*37,1);pixText(c,(choice.category||'GIFT')+' '+choice.title,46,70+i*37,'#f4d89e');
          const line=choice.description.toUpperCase();const split=line.length>50?line.lastIndexOf(' ',50):line.length;
          pixText(c,line.slice(0,split),32,81+i*37,'#c0dcbd');if(split<line.length)pixText(c,line.slice(split+1),32,89+i*37,'#c0dcbd');});
      }else{
@@ -584,10 +812,50 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
    }
    return true;
  }
- function dispose(){if(disposed)return false;disposed=true;recycle();enemies=[];gems=[];projectiles=[];hazards=[];fx=[];deaths=[];choices=[];spatial.clear();projPool.clear();fxPool.clear();ctx=null;atlas=null;terrainAtlas=null;groundCache=null;return true;}
+ function exportSave(){
+   if(!available()||!p||!['playing','paused','upgrade'].includes(mode))return null;
+   const compactEnemies=enemies.map(({def,...e})=>e);
+   const compactShots=projectiles.map(b=>({...b,hit:[...b.hit]}));
+   return JSON.parse(JSON.stringify({version:1,game:'midnight-hunt',waveSeconds,runSeed,prng:random.state(),mode,resumeMode,p,time,level,xp,wave,score,kills,spawnClock,burstClock,clock,uid,bossSpawned,bossDead,waveBanner,enemies:compactEnemies,gems,projectiles:compactShots,hazards,fx,deaths,choices,shrines,objectives,trails,friendlyZones,miniWaves,regenClock}));
+ }
+ function importSave(raw){
+   if(!available()||!raw||raw.version!==1||raw.game!=='midnight-hunt'||raw.waveSeconds!==waveSeconds||!['playing','paused','upgrade'].includes(raw.mode))return false;
+   let d;try{d=JSON.parse(JSON.stringify(raw));}catch{return false;}
+   const finite=(o,keys)=>!!o&&keys.every(k=>Number.isFinite(o[k]));
+   const within=(a,cap,check)=>Array.isArray(a)&&a.length<=cap&&a.every(check);
+   const defMap=new Map(SURVIVOR_ENEMIES.map(def=>[def.id,def]));
+   const choiceId=id=>['heal','i:cache','u:focus'].includes(id)||typeof id==='string'&&((id.startsWith('w:')&&Object.hasOwn(WEAPONS,id.slice(2)))||(id.startsWith('p:')&&Object.hasOwn(PASSIVES,id.slice(2))));
+   if(!finite(d,['runSeed','prng','time','level','xp','wave','score','kills','spawnClock','burstClock','clock','uid','waveBanner'])||
+      !Number.isInteger(d.wave)||d.wave<1||d.wave>13||d.level<1||d.score<0||d.time<0||d.resumeMode!=='playing'||typeof d.bossSpawned!=='boolean'||typeof d.bossDead!=='boolean'||
+      !finite(d.p,['x','y','hp','maxHp','dir','inv','attack','dashCd','dash','dashX','dashY'])||d.p.hp<1||d.p.hp>d.p.maxHp||d.p.x<9||d.p.x>WW-9||d.p.y<12||d.p.y>WH-8||
+      !d.p.passives||typeof d.p.passives!=='object'||!Object.entries(d.p.passives).every(([k,v])=>Object.hasOwn(PASSIVES,k)&&Number.isInteger(v)&&v>=0&&v<=PASSIVES[k].max)||
+      !within(d.p.weapons,5,w=>Object.hasOwn(WEAPONS,w.id)&&finite(w,['level','cd'])&&Number.isInteger(w.level)&&w.level>=1&&w.level<=5)||d.p.weapons.length<1||
+      !within(d.enemies,CAP,e=>finite(e,['uid','x','y','hp','maxHp','age','phase','dir','slow','hit','cast','attack','warning','bossPhase'])&&defMap.has(e.id))||
+      !within(d.gems,GEM_CAP,g=>finite(g,['x','y','age','xp'])&&['xp','health'].includes(g.kind))||
+      !within(d.projectiles,PROJECTILE_CAP,b=>finite(b,['uid','x','y','vx','vy','age','life','r','damage','pierce'])&&within(b.hit,CAP,v=>Number.isFinite(v))&&typeof b.color==='string')||
+      !within(d.hazards,25,h=>finite(h,['x','y','r','damage','t','max'])&&h.r>0&&h.max>0&&typeof h.active==='boolean')||
+      !within(d.fx,FX_CAP,f=>finite(f,['x','y','t','max'])&&f.max>0&&typeof f.kind==='string'&&typeof f.color==='string'&&
+        (f.kind==='ring'?Number.isFinite(f.range):f.kind==='slash'?finite(f,['range','angle','wide']):f.kind==='lightning'?finite(f,['x2','y2']):true))||
+      !within(d.shrines,4,v=>finite(v,['x','y'])&&LANDMARKS.some(l=>l.kind===v.kind&&l.x===v.x&&l.y===v.y)&&typeof v.claimed==='boolean')||d.shrines.length!==4||
+      !within(d.deaths,36,a=>finite(a,['x','y','t','dir'])&&defMap.has(a.id))||
+      !within(d.choices,3,c=>choiceId(c.id)&&typeof c.title==='string'&&typeof c.description==='string')||
+      (d.mode==='upgrade'&&d.choices.length!==3))return false;
+   for(const k of ['objectives','trails','friendlyZones','miniWaves'])d[k]??=[];
+   d.regenClock??=0;
+   if(!within(d.objectives,24,o=>finite(o,['x','y','progress'])&&['zone','chest'].includes(o.kind)&&typeof o.id==='string'&&typeof o.done==='boolean')||
+     !within(d.trails,126,t=>finite(t,['x','y','t']))||
+     !within(d.friendlyZones,20,z=>finite(z,['x','y','r','t','damage','slow'])&&['meteor','trap'].includes(z.kind)&&typeof z.color==='string')||
+     !within(d.miniWaves,4,n=>[3,6,9,12].includes(n))||!Number.isFinite(d.regenClock)||d.p.focus!==undefined&&(!Number.isFinite(d.p.focus)||d.p.focus<0)||d.p.harvestCarry!==undefined&&(!Number.isFinite(d.p.harvestCarry)||d.p.harvestCarry<0||d.p.harvestCarry>=1))return false;
+   recycle();({runSeed,mode,resumeMode,p,time,level,xp,wave,score,kills,spawnClock,burstClock,clock,uid,bossSpawned,bossDead,waveBanner,gems,hazards,deaths,choices,shrines,objectives,trails,friendlyZones,miniWaves,regenClock}=d);
+   random=rng(runSeed);random.restore(d.prng);terrain=makeTerrain(runSeed);groundCache=null;
+   p.lastSecondary=false;
+   enemies=d.enemies.map(e=>({...e,def:defMap.get(e.id)}));projectiles=d.projectiles.map(b=>projPool.acquire({style:'bolt',returned:false,blast:0,...b,hit:new Set(b.hit)}));fx=d.fx.map(f=>fxPool.acquire(f));
+   spatial.insertAll(enemies);stateSig='';notify(true);return true;
+ }
+ function dispose(){if(disposed)return false;disposed=true;recycle();enemies=[];gems=[];projectiles=[];hazards=[];fx=[];deaths=[];choices=[];shrines=[];objectives=[];trails=[];friendlyZones=[];miniWaves=[];spatial.clear();projPool.clear();fxPool.clear();ctx=null;atlas=null;terrainAtlas=null;groundCache=null;return true;}
  // Copy-only diagnostic snapshot helps deterministic gameplay tests and does
  // not allow the cabinet or tests to mutate physics internals.
- function inspect(){return {state:getState(),player:p?{x:p.x,y:p.y,moving:p.moving,dir:p.dir,inv:p.inv}:null,enemies:enemies.filter(e=>!e.dead).map(e=>({id:e.id,uid:e.uid,x:e.x,y:e.y,hp:e.hp,maxHp:e.maxHp,behavior:e.def.behavior})),gems:gems.map(g=>({...g})),projectiles:projectiles.map(b=>({x:b.x,y:b.y,vx:b.vx,vy:b.vy,hostile:b.hostile})),hazards:hazards.map(h=>({...h})),counts:{enemies:enemies.length,gems:gems.length,projectiles:projectiles.length,hazards:hazards.length,effects:fx.length},waveSeconds,disposed,assets:{sprites:!!atlas,terrain:!!terrainAtlas},upstream:UPSTREAM_STAT_NOTE};}
+ function inspect(){return {state:getState(),player:p?{x:p.x,y:p.y,moving:p.moving,dir:p.dir,inv:p.inv}:null,enemies:enemies.filter(e=>!e.dead).map(e=>({id:e.id,uid:e.uid,x:e.x,y:e.y,hp:e.hp,maxHp:e.maxHp,behavior:e.def.behavior,mini:!!e.mini,age:e.age})),objectives:objectives.map(o=>({...o})),trails:trails.map(t=>({...t})),friendlyZones:friendlyZones.map(z=>({...z})),gems:gems.map(g=>({...g})),projectiles:projectiles.map(b=>({x:b.x,y:b.y,vx:b.vx,vy:b.vy,hostile:b.hostile})),hazards:hazards.map(h=>({...h})),counts:{enemies:enemies.length,gems:gems.length,projectiles:projectiles.length,hazards:hazards.length,effects:fx.length},waveSeconds,disposed,assets:{sprites:!!atlas,terrain:!!terrainAtlas},upstream:UPSTREAM_STAT_NOTE};}
  notify(true);
- return Object.freeze({update,draw,start,restart,chooseUpgrade,setPaused,dispose,getState,inspect,assetsReady});
+ return Object.freeze({update,draw,start,restart,chooseUpgrade,setPaused,dispose,getState,inspect,assetsReady,exportSave,importSave});
 }

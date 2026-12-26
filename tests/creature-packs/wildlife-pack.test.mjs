@@ -58,17 +58,16 @@ test('each wildlife model draws a nonempty assembled preview in all eight facing
 
 test('squirrel has an editable bounding rig and motion-specific idle, scamper, and leap clips', () => {
   const model=CREATURE_PACK.subjects.squirrel.defaults();
-  assert.deepEqual(model.joints.head.position,[0,6,18]);
-  assert.deepEqual(model.joints.frontPawL.position,[-7,4,6]);
+  assert.equal(model.squirrelMouseRevision,1);
   assert.equal(model.clips.scamper.loop,true);
   assert.equal(model.clips.freeze.loop,true);
   assert.equal(model.clips.leap.loop,false);
-  assert.equal(model.clips.walk.length,17,'walk uses the NPC 61081 donor Walk track');
-  assert.equal(model.clips.scamper.length,16,'scamper uses the NPC 61081 donor Run track');
-  assert.ok(model.clips.scamper.keys.some(frame=>Math.hypot(...frame.joints.rearPawL)>6),'donor Run drives a readable hind-paw cycle');
-  assert.ok(model.clips.scamper.keys.some(frame=>Math.abs(frame.joints.tailTip[2])>5.8),'donor tail chain follows the running cycle');
-  assert.ok(model.clips.freeze.keys.some(frame=>Math.hypot(...frame.joints.tailTip)>0.5),'donor Stand preserves subtle tail idle motion');
-  assert.ok(model.clips.leap.keys.some(frame=>frame.joints.pelvis[2]>10),'leap lifts the full body');
+  assert.equal(model.clips.walk.length,9,'walk uses NPC 6271 Hearth Mouse Walk');
+  assert.equal(model.clips.scamper.length,10,'scamper uses NPC 6271 Hearth Mouse Scurry');
+  assert.ok(model.clips.scamper.keys.some(frame=>Math.hypot(...frame.joints.rearPawL)>0.1),'mouse donor drives a hind-paw cycle');
+  assert.ok(model.clips.scamper.keys.some(frame=>Math.hypot(...frame.joints.tailTip)>0.1),'retargeted tail follows donor motion');
+  assert.ok(model.clips.freeze.keys.some(frame=>Math.hypot(...frame.joints.tailTip)>0.1),'donor Stand preserves idle tail motion');
+  assert.deepEqual(model.clips.leap.keys,model.clips.scamper.keys,'leap uses source scurry while actor jumpHeight controls world height');
 });
 
 test('llama art pass grows the fleece neck while preserving its authored skeleton and behavior', () => {

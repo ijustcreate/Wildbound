@@ -4,7 +4,7 @@ import {nightWildDamage} from './night-wildlife.mjs';
 import {damageDebug,traceCircle,traceSector,traceCone,traceSwordDash,traceContact} from './damage-range-debug.mjs';
 import {equippedShield} from './items.mjs';
 import {growthScale,giantDamageScale,giantSceneryScale} from './strange-mushroom.mjs';
-import {tickRvClimb} from './car-surface.mjs';
+import {tickRvClimb,groundVehiclesBlocked} from './car-surface.mjs';
 import {wildWeatherAt} from './wild-weather.mjs';
 import {deathDirection} from './humanoid-death.mjs';
 import {onCourt} from './maple-court.mjs';
@@ -114,7 +114,7 @@ import {IMP_EVENT,initializeImp,tickImp,tickImpHazards} from './imps.mjs';
 import {ZOMBIE_EVENT,initializeZombie,tickZombie} from './zombies.mjs';
 import {isCharmed,clearCharm,tickCharmStatuses,charmInputs,tickCharmedPlayer,charmCanTarget,playerCombatTargets,charmShot} from './succubus-charm.mjs';
 import {EXCALIBUR} from './museum-relic-items.mjs';
-import {tickHovercars,tickHovercarPlayer} from './museum-hovercar.mjs';
+import {tickHovercars,tickHovercarPlayer,hovercarsFor} from './museum-hovercar.mjs';
 import {tickMoonwalk} from './wildbound-desktop-moonwalk.mjs';
 import {arenaCanFight,arenaFighter,arenaPlayerSource,inDiagonArena} from './diagon-arena-layout.mjs';
 import {arenaKnockout} from './diagon-arena.mjs';
@@ -124,6 +124,8 @@ import {scoobyCaseKnockout} from './scooby-tunnel-cases.mjs';
 import {championPower} from './arena-drink-state.mjs';
 import {shrinkingScale} from './shrinking-candy.mjs';
 import {seedWildFauna,tickWildFauna} from './wild-fauna.mjs';
+import {tickSquirrelPopulation,tickSquirrelTree,clearSquirrelCanopy} from './squirrel-canopy.mjs';
+import {nativeWildBiome as squirrelNativeBiome} from './wild-native-biomes.mjs';
 import {throwHeldChicken,tickChickenCarry} from './chicken-carry.mjs';
 import {WILD_FAUNA_KINDS} from './wild-fauna-data.mjs';
 import {initializeAnaconda,updateAnacondaBody,anacondaBlocks} from './anaconda-body.mjs';
@@ -717,6 +719,7 @@ export function expeditionCameraTarget(game, w, h) {
   return (focusPlayers.some(p=>p.vehicleId)&&drivingCameraTarget(game,focusPlayers,target,w,height,{bounds}))||target;
 }
 export class Game {
+  squirrelBiomeAt(x,y){const d=this.trainTest?.design;return d?.wildLands&&!d.activeRoom?squirrelNativeBiome(d,x,y):null;}
   navigateCreature(actor,target,dt){return navigateEnemy(this,actor,target,dt);}
   constructor(random = Math.random, {deferWorld=false} = {}) {
     initAdventure(this);
@@ -757,6 +760,7 @@ export class Game {
   blocked(x, y, radius = 8, flying = false, ignoreWater = false, canOpenDoors = false, footOffset = 14, elevation = 0, projectile = false, from = null) {
     if(!flying&&!projectile&&!['ally','neutral'].includes(creatures.anaconda?.faction)&&anacondaBlocks(this,x,y,radius,elevation,from))return true;
     if(this.trainTest)return trainWorldBlocked(this,x,y,radius,flying,ignoreWater,elevation,projectile,from);
+    if(!flying&&!projectile&&!from?.vehicleId&&(groundVehiclesBlocked(this,this.house?.vehicles,x,y,radius,elevation,from)||groundVehiclesBlocked(this,this.relicHovercars?.length?hovercarsFor(this):null,x,y,radius,elevation,from)))return true;
     if(!flying&&elevation<32&&sceneryCamps(this.scenery).some(c=>tentBlocked(c,x,y,radius,from)))return true;
     if(!flying&&this.playground?.props){
       const offset=from&&!from.kind?0:footOffset;
@@ -1314,7 +1318,7 @@ export class Game {
         const heavy = !!p.swordDash || p.attackClip === 'swipe_big' || charge >= .9;
         const chargedSlot=hands.find(({slot,item},index)=>(index===0||!item.magic)&&p.equipmentSockets?.[slot]?.includes('dark_essence'))?.slot;
         const cut=swordLoadout(p)||(!ITEMS[p.equipment.hand1]?.hockeyStick&&p.attackClip?.startsWith('scythe'));
-        const dealtDamage=damageEnemy(e,appliedDamage,'physical',{g:this,p,heavy,melee:true,cut,glancing:guard,shot:chargedSlot?weaponHitContext(p,chargedSlot):undefined});
+        const dealtDamage=damageEnemy(e,appliedDamage,'physical',{g:this,p,heavy,melee:true,cut,glancing:guard,contact:struckSection,shot:chargedSlot?weaponHitContext(p,chargedSlot):undefined});
         if(dealtDamage>0&&p.equipment.hand1==='stormcaller_blade'){
           p.stormStrikes=((p.stormStrikes||0)+1)%5;
           if(!p.stormStrikes&&e.hp>0){
@@ -1882,6 +1886,7 @@ export class Game {
       return lanternAssigned;
   }
   tickCombatActors(dt){
+    tickSquirrelPopulation(this,dt);
     const tick=()=>withStructureCollisionQueries(this,()=>{
       if(this.trainTest)prepareSiege(this);
       return duringCrowd(this,this.enemies,spacingRadius,grid=>this.updateCombatActors(dt,grid));
@@ -1908,7 +1913,9 @@ export class Game {
         continue;
       }
       if(e.kind==='skeleton_boss'&&tickHornedKingPhase(this,e,dt,speciesPhase))continue;
+      if(e.kind==='squirrel'&&(e.hp<=0||e.faction==='ally'||e.allyOwner!=null||e.controlledBy!=null))clearSquirrelCanopy(this,e);
       if(launched?.has(e))continue;
+      if(e.kind==='squirrel'&&tickSquirrelTree(this,e,dt,targets))continue;
       if(tickEnemyIceWater(this,e,dt))continue;
       if(e.cryptBoss||e.denSpider)continue;
       if(e.smokeMonsterRole){tickSmokeMonster(this,e,dt);continue;}
@@ -1921,6 +1928,8 @@ export class Game {
       if(e.graveEmergence)continue;
       if(e.hp>0&&tickRaven(this,e,dt))continue;
       if(e.kind==='spider_egg'&&e.wildSpawnKey){tickSpider(this,e,dt);continue;}
+      // Skunks flee local players and predators before enemy leash/tactics can take control.
+      if(e.kind==='skunk'&&e.hp>0&&!e.frozen&&!e.stun&&tickCreaturePackActor(this,e,dt,targets))continue;
       const lupinTarget=lupinTargetForEnemy(lupin,e);
       const eligible=e.duellingClubMatch?targets.filter(p=>hogwartsDuelTargetRule(this,e,p)===true):e.borginReflection?borginReflectionTargets(this,targets,BORGIN_MIRROR_STORE):
         e.shackBoggart?shackBoggartTargets(targets):lupinTarget?[...targets,lupinTarget]:targets;
@@ -2835,4 +2844,5 @@ export class Game {
   }
 }
 Object.assign(Game.prototype, adventureMethods, healingAdventureMethods(adventureMethods));
+
 

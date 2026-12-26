@@ -6,6 +6,7 @@ import {restoreHunterPet,petRecord} from './hunter-pets.mjs';
 import {LOBBY_CHESS_TABLE,LOBBY_TARGET_LEVER,LOBBY_DESK_BELL,LOBBY_FLOOR,LOBBY_TV} from './lobby-geometry.mjs';
 import {LOBBY_FIREPLACE_GOAL,LOBBY_FIREPLACE_BODY_HALF_WIDTH,LOBBY_FIREPLACE_FRONT,LOBBY_FIREPLACE_RECESS} from './lobby-fireplace-ball.mjs';
 import {LOBBY_HOP_FURNITURE} from './lobby-furniture-streak.mjs';
+import {hearthBlocks} from './floo-footprint.mjs';
 
 export const LOBBY_FURNITURE=[
  // Match the visible lower-row tables; the old footprints were on the top wall.
@@ -40,7 +41,7 @@ export class LobbyPractice extends Game {
     for(const t of this.targets)Object.assign(t,{id:this.nextId++,kind:'practice_target',practiceTarget:true,hp:1e9,maxHp:1e9,combatText:[],state:'idle',speed:0,damage:0});
     this.enemies=this.targets;
   }
-  blocked(x,y,radius=8,_flying=false,_water=false,_doors=false,offset=0,elevation=0,projectile=false,from=null){return x-radius<LOBBY_FLOOR.left||x+radius>LOBBY_FLOOR.right||y-radius<LOBBY_FLOOR.top||y+radius>LOBBY_FLOOR.bottom||structureBlocked(this,x,y,radius,false,offset,elevation,projectile,from);}
+  blocked(x,y,radius=8,_flying=false,_water=false,_doors=false,offset=0,elevation=0,projectile=false,from=null){return x-radius<LOBBY_FLOOR.left||x+radius>LOBBY_FLOOR.right||y-radius<LOBBY_FLOOR.top||y+radius>LOBBY_FLOOR.bottom||(!projectile&&from&&hearthBlocks(LOBBY_FIREPLACE_GOAL,x,y+offset,radius,{x:from.x,y:from.y+offset},{halfWidth:LOBBY_FIREPLACE_BODY_HALF_WIDTH,back:LOBBY_FIREPLACE_GOAL.y-LOBBY_FLOOR.top,front:LOBBY_FIREPLACE_FRONT}))||structureBlocked(this,x,y,radius,false,offset,elevation,projectile,from);}
   projectileBlocked(x,y,radius=1,impact=false){
     if(x-radius<LOBBY_FLOOR.left||x+radius>LOBBY_FLOOR.right||y-radius<LOBBY_FLOOR.top||y+radius>LOBBY_FLOOR.bottom||structureBlocked(this,x,y,radius,false,0,0,true))return true;
     return false;

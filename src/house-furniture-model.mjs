@@ -38,7 +38,7 @@ export function houseSofaBackAndArms(w,d){
 export const housePlantPotRadius=(w,d)=>Math.min(w,d)*.34;
 
 export const rugPatterns=['Amber diamonds','Pine stars','Tide medallion','Woven checks','Rose lattice'];
-export function houseFurnitureModel(kind,w,d,opened,rugPattern=0){
+export function houseFurnitureModel(kind,w,d,opened,rugPattern=0,picnicTable=false){
   const layers = [];
   function pixel(z,x,y,width,depth,color){
     if(width>0&&depth>0)(layers[z]??=[]).push([x-w/2,y-d/2,width,depth,color]);
@@ -130,7 +130,7 @@ export function houseFurnitureModel(kind,w,d,opened,rugPattern=0){
       box(2,2,w-4,d-4,rise-3,3,frame);
       box(0,0,w,d,rise,4,wood);
       grain(rise+3);
-      if(kind==='bench'){
+      if(kind==='bench'&&!picnicTable){
         for(const x of [2,w-6])box(x,2,4,4,rise,15,wood);
         box(1,1,w-2,4,rise+8,4,wood);
         box(0,1,w,5,rise+13,3,wood);

@@ -1,5 +1,35 @@
 import {waterAt} from './environment.mjs';
 import {isAstralSteed} from './broom-mount.mjs';
+import {WILD_DESERT_QUICKSAND,wildQuicksandRadius} from './wild-desert-quicksand.mjs';
+import {TWILIGHT_PYRAMID_RING} from './twilight-pyramid-layout.mjs';
+import {buildQuicksandTopology} from './quicksand-surface.mjs';
+const sandTopologies=new WeakMap();
+function pullCenter(g,x,y){
+ if(g.trainTest?.activeTwilightReality){
+  const r=TWILIGHT_PYRAMID_RING,angle=Math.atan2((y-r.y)/((r.outerY+r.innerY)/2),(x-r.x)/((r.outerX+r.innerX)/2));
+  return {x:r.x+Math.cos(angle)*(r.outerX+r.innerX)/2,y:r.y+Math.sin(angle)*(r.outerY+r.innerY)/2};
+ }
+ if(g.trainTest)return WILD_DESERT_QUICKSAND.find(r=>wildQuicksandRadius(r,x,y)<1);
+ const terrain=g.terrain;if(!terrain)return null;
+ const tx=Math.floor(x/32),ty=Math.floor(y/32);if(tx<0||ty<0||tx>=50||ty>=50)return null;
+ let sampled=sandTopologies.get(g);
+ if(!sampled||sampled.terrain!==terrain||sampled.seed!==g.seed||sampled.rev!==g.quicksandVisualRevision||sampled.topology.labels[ty*50+tx]<0){
+  sampled={terrain,seed:g.seed,rev:g.quicksandVisualRevision,topology:buildQuicksandTopology(terrain)};sandTopologies.set(g,sampled);
+ }
+ return sampled.topology.patches[sampled.topology.labels[ty*50+tx]];
+}
+function tugInward(g,p,depth,struggling,dt){
+ if(depth<=0||p.trainRide||p.trainDeck||p.pirateRide||p.vehicleId||p.broomMount||p.wingHover||p.swimming||!g.players?.includes(p)||!g.moveActor)return;
+ const center=pullCenter(g,p.x,p.y);if(!center)return;
+ const dx=center.x-p.x,dy=center.y-p.y,d=Math.hypot(dx,dy);if(d<=2)return;
+ // Gradually stronger inward drift, reduced by actively struggling. moveActor applies the existing 0.32 sand speed and solid collision.
+ const step=Math.min(d,dt*(12+depth*.9)*(struggling?.22:1));
+ const vx=dx/d*step,vy=dy/d*step;
+ if(waterAt(g,p.x+vx,p.y+vy)!=='quicksand')return;
+ const moving=p.moving,walk=p.walking,stride=p.step;
+ g.moveActor(p,vx,vy);p.moving=moving;p.walking=walk;p.step=stride;
+}
+
 export const SAND_HEAD_DEPTH=38,MAX_SAND_DEPTH=48;
 export const QUICKSAND_LOOT_HIDE_DEPTH=24,QUICKSAND_LOOT_GRACE=1;
 /** Loot sinks below the sand surface, but remains interactable for one second. */
@@ -28,6 +58,7 @@ export function tickQuicksand(g,p,input,dt){
  else{
   const struggling=!p.ui&&!p.consumeInput&&p.moving&&Math.hypot(input.x||0,input.y||0)>.15;
   depth=Math.max(0,Math.min(MAX_SAND_DEPTH,depth+(struggling?-8:5)*dt));
+  tugInward(g,p,depth,struggling,dt);
  }
  p.sink=depth;p.quicksandUnder=sand&&depth>=SAND_HEAD_DEPTH&&!(p.jumpHeight>0)&&p.hp>0;
 }

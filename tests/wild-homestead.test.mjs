@@ -5,11 +5,11 @@ import {defaultHouse,HOUSE_KEY,HOUSE_STATE_KEY} from '../src/house-design.mjs';
 import publishedVilla from '../src/published-garden-villa.mjs';
 import {insideHouse} from '../src/expansion.mjs';
 import {waterAt} from '../src/environment.mjs';
-import {WILD_HOMESTEAD,WILDS_OVERLOOK} from '../src/overlook-maze-layout.mjs';
+import {WILD_HOMESTEAD,WILDS_OVERLOOK,VILLA_OVERLOOK,alignOverlookGate,removeOverlookBorderTrees,hasOverlookGarden} from '../src/overlook-maze-layout.mjs';
 import {trainInteraction,trainPrompt} from '../src/train-test.mjs';
 import {enterWildLands,wildLandsDesign} from '../src/wild-lands.mjs';
 import {restoreWildLands,snapshotWildLands} from '../src/wild-lands-session.mjs';
-import {HOMESTEAD_HEARTH,wildHomestead} from '../src/wild-homestead-layout.mjs';
+import {HOMESTEAD_HEARTH,wildHomestead,snapshotWildHomestead,restoreWildHomestead} from '../src/wild-homestead-layout.mjs';
 import {wildLandsGround,wildLandsSurface} from '../src/wild-lands-world.mjs';
 import {nativeWildBiome,nativeWildIceMotion,nativeWildTile} from '../src/wild-native-biomes.mjs';
 import {supportHeight} from '../src/jumping.mjs';
@@ -173,4 +173,44 @@ test('Wilds uses the main house appliances, bed, chests, garage car, and checkpo
  assert.equal(saved.furniture.find(f=>f.id===sink.id).applianceOn,true);
  assert.equal(saved.furniture.find(f=>f.id===chest.id).opened,true);
  assert.equal(saved.vehicles[0].y,car.y);
+});
+
+
+test('Overlook stock and published garden gate aligns with stone landing and old gap is fenced, six border trees only',()=>{
+ const dx=WILD_HOMESTEAD.x-800,dy=WILD_HOMESTEAD.y-800;
+ for(const source of [defaultHouse(),structuredClone(publishedVilla)]){
+  const before=structuredClone(source),design={wildLands:true,wildHomesteadSource:source},home=wildHomestead(design);
+  const raw=source.doors.find(d=>d.kind==='gate'&&d.y===144),gate=home.doors.find(d=>d.kind==='gate'&&d.y===144+dy);
+  assert.equal(gate.x+gate.w/2,WILDS_OVERLOOK.southEntrance.x);
+  assert.equal(gate.id,'homestead:gate:'+raw.x+':144');
+  assert.ok(home.walls.some(w=>w.kind==='fence'&&w.y===gate.y&&w.x<=raw.x+raw.w/2+dx&&w.x+w.w>raw.x+raw.w/2+dx));
+  const top=home.walls.filter(w=>w.y===gate.y&&w.h===16);
+  for(let x=320+dx;x<1280+dx;x++)assert.equal(top.some(w=>x>=w.x&&x<w.x+w.w),!(x>=gate.x&&x<gate.x+gate.w));
+  const row=source.trees.filter(t=>t.y===64&&t.size===96);
+  assert.equal(home.trees.length,source.trees.length-(row.length===6?6:0));
+  assert.deepEqual(home.trees.map(t=>t.id),source.trees.filter(t=>!(row.length===6&&row.includes(t))).map(t=>'homestead:tree:'+(t.x===232&&t.y===1248?400:t.x)+':'+t.y));
+  gate.open=true;const saved=snapshotWildHomestead(design),fresh={wildLands:true,wildHomesteadSource:structuredClone(source)};
+  restoreWildHomestead(fresh,saved);assert.equal(wildHomestead(fresh).doors.find(d=>d.id===gate.id).open,true);
+  assert.deepEqual(source,before,'editor source must not change');
+ }
+});
+
+test('edited fence placements and altered tree row are not overwritten',()=>{
+ const source=structuredClone(publishedVilla);
+ source.walls.find(w=>w.x===320&&w.y===144).w-=8;
+ source.trees.find(t=>t.x===368&&t.y===64).x+=10;
+ const home=wildHomestead({wildLands:true,wildHomesteadSource:source});
+ assert.notEqual(home.doors.find(d=>d.kind==='gate'&&d.y===WILDS_OVERLOOK.gate.y).x+26,WILDS_OVERLOOK.gate.x);
+ assert.equal(home.trees.length,source.trees.length);
+});
+
+test('Overlook closed gate blocks, open gate walks into the maze, old slot stays closed',()=>{
+ const {game,player,home}=start(),gate=home.doors.find(d=>d.kind==='gate'&&d.y===WILDS_OVERLOOK.gate.y),center=gate.x+gate.w/2;
+ player.x=center;player.y=gate.y+47;player.room=null;player.jumpHeight=0;
+ gate.open=false;for(let n=0;n<16;n++)game.moveActor(player,0,-7);
+ assert.ok(player.y>gate.y,'closed gate physically blocks traversal');
+ gate.open=true;for(let n=0;n<16;n++)game.moveActor(player,0,-7);
+ assert.ok(player.y<WILDS_OVERLOOK.southOpening.y-8,'open gate enters the first maze lane '+player.y);
+ player.x=WILD_HOMESTEAD.x;player.y=gate.y+38;for(let n=0;n<16;n++)game.moveActor(player,0,-7);
+ assert.ok(player.y>gate.y,'old opening is physically fenced');
 });

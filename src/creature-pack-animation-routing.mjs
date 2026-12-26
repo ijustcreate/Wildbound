@@ -1,4 +1,5 @@
 import {CRAB_PINCER_PHASES} from './crab-pincer.mjs';
+import {crabMotionVisual} from './crab-scuttle.mjs';
 
 const gaitActions=Object.freeze({
   snail:{walk:'crawl',run:'crawl'},
@@ -34,6 +35,9 @@ export function creaturePackVisualActor(actor){
         return {...actor,animationAction:phase.clip,poseTime};
       }
       if(actor.animationAction==='attack')return {...actor,animationAction:'pinch'};
+      if(!Number.isFinite(actor.poseTime)&&['walk','run','scuttle','idle',null,undefined].includes(actor.animationAction)){
+        return actor.moving?crabMotionVisual(actor):{...actor,animationAction:'idle',poseTime:0};
+      }
     }
     // The eldritch AI sets a clip when it winds up, then relies on actor.state
     // to return to locomotion. Keep those native actions aligned with valid

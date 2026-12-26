@@ -7,9 +7,16 @@ import {vegetationWind,vegetationWindStrength} from './vegetation-motion.mjs';
 import {paintWheatPatch,isTallCrop} from './wheat-grass.mjs';
 export function grassRootBurned(p,x,y){return (p.grassBurnMarks||[]).some(m=>Math.hypot(x-m.x,y-m.y)<m.radius);}
 export function drawGrassBurnMarks(c,p){
- for(const m of p.grassBurnMarks||[])for(let i=0;i<12;i++){
-  const angle=forestHash(i,m.x+m.y)*Math.PI*2,r=Math.sqrt(forestHash(m.y,i))*m.radius;
-  c.fillStyle=i%3?'#393b2bee':'#17251eaa';c.fillRect(Math.round(m.x+Math.cos(angle)*r),Math.round(m.y+Math.sin(angle)*r*.7),2+i%2,1+i%2);
+ for(const m of p.grassBurnMarks||[]){
+  const count=Math.max(12,Math.round(m.radius*m.radius*.09));
+  // Broken soot clusters and occasional burnt stubble; no artificial circular border.
+  for(let i=0;i<count;i++){
+   const angle=forestHash(i,m.x+m.y)*Math.PI*2,r=Math.sqrt(forestHash(m.y,i))*m.radius;
+   const x=Math.round(m.x+Math.cos(angle)*r),y=Math.round(m.y+Math.sin(angle)*r);
+   c.fillStyle=i%5===0?'#82704cbb':i%3?'#393527dc':'#242a21e8';
+   c.fillRect(x,y,2+i%3,1+i%2);
+   if(i%6===0){c.fillStyle='#25271fe8';c.fillRect(x,y-2,1,3);}
+  }
  }
 }
 
@@ -208,7 +215,27 @@ export function burnTallGrass(p,time=.6,depth=0){
  return true;
 }
 
+// Local fire leaves the unhit roots intact, including dense crop rows.
+export function scorchGrassAt(g,x,y,{trail=false,radius=trail?9:20,room=null}={}){
+ if(!Number.isFinite(x)||!Number.isFinite(y))return false;
+ radius=Math.max(6,Math.min(28,Number(radius)||20));
+ let changed=false;
+ for(const p of nearbyScenery(g.scenery||[],x,y,64)){
+  if(p.kind!=='tall_grass'||p.cut||p.charred||(p.room!=null&&p.room!==(room||null)))continue;
+  const root=p.rootY??p.y+p.size*.4,s=p.size/80;
+  const dx=Math.max(0,Math.abs(x-p.x)-40*s),dy=Math.max(0,Math.abs(y-root)-13*s);
+  if(Math.hypot(dx,dy)>=radius)continue;
+  const marks=p.grassBurnMarks||=[];
+  // Each mark is a world-space footprint, bounded in size and count.
+  if(marks.some(m=>Math.hypot(m.x-x,m.y-y)+radius<=m.radius+4)||marks.length>=32)continue;
+  marks.push({x,y,radius});p.grassBurnRevision=(p.grassBurnRevision||0)+1;changed=true;
+ }
+ if(changed){spawnParticleEffect(g,'cinder-trail',x,y,Math.floor(x+y));g.grassBurnDirty=true;}
+ return changed;
+}
+
 export function igniteTallGrassAt(g,x,y,{trail=false}={}){
+
  if(trail){
   let changed=false;
   for(const p of nearbyScenery(g.scenery||[],x,y,64)){

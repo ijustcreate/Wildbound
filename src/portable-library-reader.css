@@ -120,3 +120,17 @@
 /* Portrait uses a clean dark leather-toned surface rather than a patterned stage. */
 .plr-physical-mode.plr-page-focus.plr-reader{background:#172920!important;background-image:none!important}
 .plr-physical-mode.plr-page-focus .plr-footer>.plr-control,.plr-physical-mode.plr-page-focus .plr-footer .plr-physical-tools button{min-height:44px!important;min-width:44px!important}
+
+/* Reading tools remain in the existing compact contents surface. */
+.plr-jump-box{position:absolute;inset:auto 12px 12px;z-index:10;background:#192a24;border:1px solid #c3a367;box-shadow:0 4px 16px #000b;padding:10px;display:grid;grid-template-columns:1fr 1fr 2fr 1fr 1fr;gap:6px;align-items:center}
+.plr-jump-box label{grid-column:1/-1;text-align:center}
+.plr-jump-box input{width:100%;min-height:40px;text-align:center;font:700 16px Georgia,serif;color:#33261c;background:#f8e4b5;border:1px solid #a3824e}
+.plr-jump-box button{min-height:40px;padding:4px}
+.plr-jump-box button:nth-last-child(2){grid-column:1/4}
+.plr-jump-box button:last-child{grid-column:4/-1}
+@media(pointer:coarse){.plr-contents-list button,.plr-jump-box button{min-height:44px}}
+
+/* Real book proportions, with scrollable type instead of stretching the leaf. */
+.plr-reader:not(.plr-physical-mode) .plr-spread{max-width:100%;max-height:100%;align-self:center;justify-self:center}
+.plr-reader:not(.plr-physical-mode) .plr-leaf{min-width:0;min-height:0}
+.plr-reader:not(.plr-physical-mode) .plr-stage{grid-template-rows:minmax(0,1fr)}

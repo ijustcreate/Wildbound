@@ -1,6 +1,6 @@
 import {nightWildAggro} from './night-wildlife.mjs';
 import {damageDebug,traceDiskIntersection,traceHalfDisk} from './damage-range-debug.mjs';
-import { REED_SHARK_HABITATS, reedShark, reedSharkHabitat } from './reed-shark-data.mjs';
+import { REED_SHARK_HABITATS, REED_SHARKS_ENABLED, reedShark, reedSharkHabitat } from './reed-shark-data.mjs';
 import { clearShot } from './navigation.mjs';
 import { nearbyEnemyTrap, triggerEnemyTrap } from './enemy-traps.mjs';
 import { wildLandsSurfaceAt } from './wild-lands-world.mjs';
@@ -12,6 +12,7 @@ const noticeDistance = 94, pursuitDistance = 215, leashBeyondField = 176;
 const gap = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
 
 export function wakeReedSharks(g,t,anchors,live,active,spawn,maxLive){
+ if(!REED_SHARKS_ENABLED)return;
  const room=t.design.activeRoom||null;
  for(const field of REED_SHARK_HABITATS){
   if(field.room!==room||!anchors.some(p=>gap(p,field)<wakeDistance))continue;

@@ -1,0 +1,23 @@
+<!doctype html><html><body><script type="module">
+import {drawCar} from '../../src/car-art.mjs';
+import {drawMuseumHovercar} from '../../src/museum-hovercar-art.mjs';
+import {RALLY_CARS} from '../../src/felix-arcade-rally-car-art.mjs';
+const H=64,C=160,stage=document.createElement('canvas'),sheet=document.createElement('canvas');stage.width=stage.height=512;sheet.width=sheet.height=C*8;
+const ctx=stage.getContext('2d',{willReadFrequently:true}),out=sheet.getContext('2d',{willReadFrequently:true});
+const g={time:0,players:[],scenery:[],terrain:Array(2500).fill('grass'),sky:{elapsed:30},mapMode:'boundless',generatedEnvironment:'forest'};
+window.ids=RALLY_CARS.map(c=>c.id);
+window.bake=id=>{
+ const c=RALLY_CARS.find(c=>c.id===id); if(!c)throw Error('Unknown car');
+ const bounds=[],hashes=[];out.clearRect(0,0,sheet.width,sheet.height);out.imageSmoothingEnabled=false;
+ for(let f=0;f<H;f++){
+  const n=c.native,v={...n,x:256,y:300,heading:f/H*Math.PI*2,wheelAngle:0,wheelRotation:0,braking:false,sink:0,seats:{},speed:0};
+  ctx.clearRect(0,0,512,512);
+  if(v.hover||v.carryItem)drawMuseumHovercar(ctx,g,v);else drawCar(ctx,v,g);
+  const x=f%8*C,y=Math.floor(f/8)*C;out.drawImage(stage,56,20,400,400,x,y,C,C);
+  const {data}=out.getImageData(x,y,C,C);let minX=C,minY=C,maxX=-1,maxY=-1,hash=2166136261;
+  for(let i=0;i<data.length;i+=4){if(data[i+3]>16){const px=i/4%C,py=Math.floor(i/4/C);minX=Math.min(minX,px);minY=Math.min(minY,py);maxX=Math.max(maxX,px);maxY=Math.max(maxY,py);}for(let k=0;k<4;k++){hash^=data[i+k];hash=Math.imul(hash,16777619);}}
+  bounds.push([minX,minY,maxX,maxY]);hashes.push(hash>>>0);
+ }
+ return {id,width:sheet.width,height:sheet.height,bounds,distinct:new Set(hashes).size,encoded:sheet.toDataURL('image/png')};
+};window.ready=true;
+</script></body></html>

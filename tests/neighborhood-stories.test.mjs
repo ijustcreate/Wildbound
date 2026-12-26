@@ -32,7 +32,7 @@ test('Five minute service, boarding, U-turn, five minutes away and a saved custo
  const t=JSON.parse(JSON.stringify(g.trainTest)),v=currentTruck(t);
  assert.ok(v.stop&&truckBlocks(t,v.x,v.y,7));
  assert.ok(!truckBlocks(t,v.x,v.y+3,7,{x:v.x,y:v.y}));
- assert.ok(truckBlocks(t,v.x,v.y+49,7,{x:v.x,y:v.y+52}));
+ assert.ok(truckBlocks(t,v.x,v.y+34,7,{x:v.x,y:v.y+40})); // projected chassis, not the old oversized bay box
  t.time+=.2;assert.ok(currentTruck(t).walking);
 });
 test('Maisie serves the three free Maple Court flavors during opening hours',()=>{

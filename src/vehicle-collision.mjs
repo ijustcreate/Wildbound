@@ -1,12 +1,7 @@
-import {carProject} from './car-projection.mjs';
+import {vehicleGroundCorners as corners} from './vehicle-ground-footprint.mjs';
 import {sameCarEra} from './car-time.mjs';
 import {currentTruck} from './maple-visits.mjs';
 
-// Ground-plane body polygons follow the same projection as the visible shells.
-function corners(v,x=v.x,y=v.y){
- const pose={...v,x,y},w=(v.w||96)*.43,h=(v.h||144)*.44;
- return [[-w,-h],[w,-h],[w,h],[-w,h]].map(([a,b])=>carProject(pose,a,b));
-}
 function penetration(a,b){
  let depth=Infinity;
  for(const shape of [a,b])for(let i=0;i<2;i++){

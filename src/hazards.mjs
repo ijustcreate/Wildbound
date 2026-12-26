@@ -76,7 +76,8 @@ export function initHazards(g) {
   g.fireParticles = [];
   g.impBombs=[];g.impFireCircles=[];
 }
-export function firePatch(g, x, y, life = 2.6, damage = 3) {
+export function firePatch(g, x, y, life = 2.6, damage = 3, scorch=true) {
+  if(scorch)heatGround(g,x,y,{radius:17,vegetationOnly:true});
   meltSnowAt(g,x,y,16);
   const tx = Math.floor(x / 32) * 32,
     ty = Math.floor(y / 32) * 32;
@@ -160,8 +161,13 @@ export function tickElementalFireballs(g,dt,duelOnly=false) {
     const sparring=b.owner!=null&&g.trainTest?.hogwartsDuellingClub?.match?.opponentId===b.owner;
     if(duelOnly&&!sparring)continue;
     const fromX=b.x,fromY=b.y;
-    if(!advanceShot(g,b,dt,3))continue;
-    if(!sparring&&!b.ice&&!b.water){const steps=Math.max(1,Math.ceil(Math.hypot(b.x-fromX,b.y-fromY)/8));for(let i=0;i<=steps;i++)heatGround(g,fromX+(b.x-fromX)*i/steps,fromY+(b.y-fromY)*i/steps);}
+    const advanced=advanceShot(g,b,dt,3);
+    if(!sparring&&!b.ice&&!b.water){
+      const steps=Math.max(1,Math.ceil(Math.hypot(b.x-fromX,b.y-fromY)/10));
+      for(let i=0;i<=steps;i++)heatGround(g,fromX+(b.x-fromX)*i/steps,fromY+(b.y-fromY)*i/steps,{trail:true,room:b.room||null,igniteBush:true});
+      if(!advanced)heatGround(g,b.x,b.y,{radius:20,room:b.room||null});
+    }
+    if(!advanced)continue;
     b.life -= dt;
     b.trail -= dt;
     const cold=!!(b.ice||b.water);
@@ -178,6 +184,7 @@ export function tickElementalFireballs(g,dt,duelOnly=false) {
         Math.hypot(e.x-b.x,e.y-b.y)<20&&clearShot(g,b,e)).sort((a,c)=>Math.hypot(a.x-b.x,a.y-b.y)-Math.hypot(c.x-b.x,c.y-b.y))[0];
       if(target){const ice=!!(b.ice||b.water);damageEnemy(target,b.damage,ice?'ice':'fire',{g,p:g.players.find(p=>p.id===b.controllerOwner)});target.killedBy=b.controllerOwner;target.aggro=true;if(!ice)ignite(target,2,b.burnDamage||4);g.effects.push({x:b.x,y:b.y,life:.3,radius:14,color:ice?'#a7edff':'#ff8c36'});b.life=0;}
       if(b.life>0&&g.projectileBlocked(b.x,b.y,5,true))b.life=0;
+      if(!cold&&!sparring&&b.life<=0)heatGround(g,b.x,b.y,{radius:20,room:b.room||null});
       continue;
     }
     if(damageDebug.enemy&&b.life>0)traceCircle(g,'enemy',b.x,b.y,18,'Hostile elemental bolt',b,'sample');
@@ -201,6 +208,7 @@ export function tickElementalFireballs(g,dt,duelOnly=false) {
       if(!sparring&&!cold)firePatch(g, b.x, b.y, 2, b.burnDamage);
       b.life = 0;
     }
+    if(!cold&&!sparring&&b.life<=0)heatGround(g,b.x,b.y,{radius:20,room:b.room||null});
   }
   g.fireballs = (g.fireballs || []).filter((b) => b.life > 0);
 }

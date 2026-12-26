@@ -63,3 +63,22 @@ test('The backyard raft can be jumped onto from the existing dry pool edge',()=>
  }
  assert.ok(floatingRider(t,p),JSON.stringify({p:[p.x,p.y],f:[f.x,f.y],swimming:p.swimming}));
 });
+
+test('Pool float wake emits broken changing hull arcs in water-only clipped bounds',async()=>{
+ const {drawPoolFloatWake}=await import('../src/floating-platform-art.mjs');
+ const {g,t}=game(true),f=floatingPlatforms(t)[0],pool=wildHomestead(t.design).pools.find(p=>f.x>=p.x&&f.x<p.x+p.w);
+ const calls=[],ctx={save(){calls.push('save')},restore(){calls.push('restore')},beginPath(){},rect(...r){calls.push(['clip',...r])},clip(){},ellipse(...r){calls.push(r)},stroke(){calls.push('stroke')},fillRect(...r){calls.push(r)}};
+ t.time=.2;drawPoolFloatWake(ctx,g,f,8,pool);const before=JSON.stringify(calls);
+ assert.deepEqual(calls[1],['clip',pool.x+6,pool.y+6,pool.w-12,pool.h-12]);assert.ok(calls.length<=48);assert.equal(calls.at(-1),'restore');
+ calls.length=0;t.time=.9;drawPoolFloatWake(ctx,g,f,4,pool);assert.notEqual(JSON.stringify(calls),before);
+ calls.length=0;drawPoolFloatWake(ctx,g,{...f,vx:32,vy:6},4,pool);assert.ok(calls.length>10&&calls.length<=48);
+});
+test('Only known Garden Villa patio bench is given a clean flat picnic tabletop',async()=>{
+ const {houseFurnitureModel}=await import('../src/house-furniture-model.mjs');
+ const {t}=game(true),h=wildHomestead(t.design),table=h.furniture.find(f=>f.picnicTable);
+ assert.ok(table&&table.kind==='bench'&&table.surfaceHeight===8);
+ const picnic=houseFurnitureModel('bench',table.w,table.h,false,0,true),regular=houseFurnitureModel('bench',table.w,table.h,false);
+ assert.equal(picnic.length,12);assert.ok(regular.length>picnic.length);
+ for(let z=0;z<picnic.length;z++)assert.deepEqual(picnic[z],regular[z].slice(0,picnic[z].length));
+ assert.ok(!h.furniture.filter(f=>f.kind!=='bench').some(f=>f.picnicTable));
+});

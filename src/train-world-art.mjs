@@ -179,6 +179,8 @@ import {drawOverlookGarden,overlookSubjects,drawOverlookSubject,drawOverlookClip
 import {drawDestruction,breakableInView} from './structure-destruction.mjs';
 import {drawTrackShoulder,trackRangesInView,trackSampleDistances,duneDeckCover,crossingPanelsAt} from './train-track-art.mjs';
 import {trainActorDepth,trainCarDepth} from './train-visibility.mjs';
+import {squirrelCanopyDepth} from './squirrel-canopy.mjs';
+import {drawSquirrelCanopyOverlap} from './squirrel-canopy-art.mjs';
 import {expeditionPlayerPresentation,followingHeroPresentation} from './controlled-unit.mjs';
 import {hunterPets} from './hunter-pets.mjs';
 import {drawHunterPet} from './hunter-pet-render.mjs';
@@ -1485,7 +1487,7 @@ function drawTrainScene(renderer,g,dt){
   const lift=mountainActorLift(d,actor)||rainwheelHeight(d,actor.x,actor.y);
   const pose=presentedActor(g,actor);
   const enemy=lift?{...pose,y:pose.y-lift}:pose;
-  if(visible(enemy,actor.tickTockCrocodile||actor.wildSlimeRole==='boss'?240:undefined))enemies.push({depth:castleGargoyleDepth(actor,trainActorDepth(actor,cs)),enemy,lift});
+  if(visible(actor.kind==='squirrel'&&actor.squirrelTree?{...enemy,y:enemy.y-(actor.groundHeight||0)}:enemy,actor.tickTockCrocodile||actor.wildSlimeRole==='boss'?240:undefined))enemies.push({depth:squirrelCanopyDepth(actor,castleGargoyleDepth(actor,trainActorDepth(actor,cs))),enemy,lift});
  }
  const cacheSubject=detailZoom>=.3?frozenExplorerCacheSubject(t,visible):null;
  const owls=(hollow?[]:g.stationOwls||[]).filter(a=>!a.hidden&&!a.controlledBy&&g.players.some(p=>p.id===a.owner)&&
@@ -1770,7 +1772,7 @@ if(d.activeRoom==='shadow'){
    const slimeBoss=enemy.wildSlimeRole==='boss',size=expeditionCreatureRenderSize(enemy);
    const wetPet=enemy.hunterPet&&!enemy.trainDeck&&!enemy.trainRide&&['water','shallow'].includes(railwayTravelSurface(d,enemy.x,enemy.y));
    if(enemy.kind==='elephant')drawRailPlayerContact(pen,d,enemy,size,renderer,g,editView?.shadows!==false);
-   else if(!wetPet&&editView?.shadows!==false&&enemy.hp!==0){
+   else if(!wetPet&&editView?.shadows!==false&&enemy.hp!==0&&!(enemy.kind==='squirrel'&&enemy.squirrelTree&&enemy.groundHeight>0)){
     if(renderer.dynamicShadows&&(enemy.kind==='forest_fox'||enemy.hunterPet||den&&enemy.denSpider))drawRailPlayerContact(pen,d,enemy,size,renderer,g);
     else if(!(enemy.hunterPet&&enemy.owlVariant)&&(!renderer.dynamicShadows||!outdoorSunShadows||groundLight(enemy)))drawRailPlayerContact(pen,d,enemy,size);
    }
@@ -1788,6 +1790,7 @@ if(d.activeRoom==='shadow'){
    else if(enemy.corpseCleanup)drawCorpseCleanup(pen,enemy,{x:enemy.x,y:enemy.y-(enemy.groundHeight||0)},size,
     ()=>paintWaterActor(pen,enemy,size,options));
    else paintWaterActor(pen,enemy,size,options);
+   if(detailZoom>=.3)drawSquirrelCanopyOverlap(pen,g,enemy,size,t.time);
    drawActorGameplayFx(pen,g,enemy,size,'front');
    drawEnemyHealth(pen,enemy,size);
   }));
@@ -2121,3 +2124,4 @@ if(d.activeRoom==='shadow'){
   ctx.strokeText(message,w/2,h-18);ctx.fillText(message,w/2,h-18);ctx.restore();
  }
 }
+

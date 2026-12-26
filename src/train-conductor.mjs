@@ -11,12 +11,12 @@ const coaches=cs=>cs.filter(c=>['compartments','seats','caboose'].includes(c.kin
 const aisle=c=>c.kind==='compartments'?c.width/2-13:0;
 const closeChoice={label:'Back to the carriage',action:'close'};
 const services={
- A:{name:'Conductor Avery Flint',line:'Mainland loop',junction:'jungle',greeting:'Avery Flint, Track A. I can take you around the mainland or arrange a transfer at Wilds Junction.',
-  look:{hair:'sidepart',hairColor:'#67523d',skin:'#dbb08a',shirt:'#293c55',pants:'#26364b',shoes:'#282a32'}},
- B:{name:'Conductor Iona Reed',line:'Northern islands',junction:'wilds-junction-b',greeting:'Iona Reed, Track B. Island stops and the aquarium are my run. The mainland is a quick transfer at Wilds Junction.',
+ A:{name:'Conductor Iona Reed',line:'Mainland loop',junction:'jungle',greeting:'Iona Reed, Track A, aboard the blue mainland train. We serve the southern loop; change trains at Wilds Junction for the northern islands.',
   look:{hair:'locs',hairColor:'#2f2428',skin:'#a57453',shirt:'#633b4b',pants:'#453744',shoes:'#312a34',eyeColor:'#8f6e54'}},
+ B:{name:'Conductor Avery Flint',line:'Northern islands',junction:'wilds-junction-b',greeting:'Avery Flint, Track B, aboard the scarlet train. The islands, Castle Island and the aquarium are my run. Change at Wilds Junction for the mainland.',
+  look:{hair:'sidepart',hairColor:'#67523d',skin:'#dbb08a',shirt:'#293c55',pants:'#26364b',shoes:'#282a32'}},
 };
-const conductorSpeech=(t,text)=>{t.conductorSpeech={text,started:t.time,until:t.time+7};};
+const conductorSpeech=(t,text)=>{t.conductorSpeech={text,started:t.time,until:t.time+Math.max(7,Math.ceil(text.length/65)*2.7+1)};};
 function conductorReach(t,p,n){
  const r=p.trainRide;
  return n&&onCurrentRailService(t,r)&&p.hp>0&&!r.seat&&!r.driving&&!r.gangway&&!n.gangway&&r.car===n.car&&Math.hypot(r.x-n.x,r.y-n.y)<30;
@@ -36,7 +36,7 @@ export function tickTrainConductor(g,cs,dt,blocked){
 export function trainConductor(g,cs){
  const t=g.trainTest;if(!t||t.derailed)return null;const n=state(g,cs);if(!n||!cs[n.car])return null;const car=cs[n.car],q=trainRiderWorld(cs,n),local={x:n.x,y:n.y};
  const service=t.railServiceState?t.railService:null,character=services[service];
- const actor={id:'train-conductor'+(service?'-'+service:''),name:character?.name||'The Conductor',sprite:'player',kind:'player',hp:1,invincible:true,unattackable:true,x:q.x,y:q.y-20-q.z,faceX:n.faceX,faceY:n.faceY,moving:n.moving,walking:true,step:n.step,moveSpeed:n.moving?26:0,equipment:{},appearance:{...DEFAULT_APPEARANCE,...(character??services.A).look,trainConductor:service||true}};
+ const actor={id:'train-conductor'+(service?'-'+service:''),name:character?.name||'The Conductor',sprite:'player',kind:'player',hp:1,invincible:true,unattackable:true,x:q.x,y:q.y-20-q.z,faceX:n.faceX,faceY:n.faceY,moving:n.moving,walking:true,step:n.step,moveSpeed:n.moving?26:0,equipment:{},appearance:{...DEFAULT_APPEARANCE,...(character??services.B).look,trainConductor:service||true}};
  return {id:service?'conductor-'+service:'conductor',name:actor.name,car,local,ride:{car:n.car,x:n.x,y:n.y,...(n.gangway?{gangway:{...n.gangway}}:{})},actor};
 }
 export function nearbyTrainConductor(g,p,cs){const n=trainConductor(g,cs);return conductorReach(g.trainTest,p,n?.ride)?n:null;}
@@ -73,6 +73,7 @@ function trackStops(t,service){return withRailService(t,service,()=>trainRouteSt
 function trackDirectory(t,p,npc){
  const u=p.ui,service=t.railService,destination=t.conductorDestination,transfer=destination?.transfer;
  const title='Track '+service+' · '+services[service].line;
+ if(u.node==='transfer-arranged')return {npc,title:'Transfer at Wilds Junction',text:u.confirmation,choices:[closeChoice,{label:'All destinations',action:'stations'}]};
  if(u.node.startsWith('stations:')){
   const asked=u.node.slice(9),onThisTrain=asked===service,other=services[asked];
   if(!other)return {npc,title,text:u.greeting,choices:[{label:'All destinations',action:'stations'},closeChoice]};
@@ -85,27 +86,28 @@ function trackDirectory(t,p,npc){
   choices:Object.entries(services).map(([id,entry])=>({label:'Track '+id+' · '+entry.line,action:'stations:'+id,detail:id===service?'This train':'Transfer at Wilds Junction'})).concat([{label:'Back to the conductor',action:'greeting'},closeChoice])};
  const current=trainRouteStations(t).find(stop=>stop.id===destination?.stationId);
  const follow=p.railTransfer?.service===service&&trainRouteStations(t).find(stop=>stop.id===p.railTransfer.stationId);
- return {npc,title,text:transfer?'We’ll stop at Wilds Junction. Change to Track '+transfer.service+' for '+transfer.name+'.':current?'We are taking the train to '+current.name+'.':u.greeting,
+ return {npc,title,text:transfer?'We’ll stop at Wilds Junction. Change to Track '+transfer.service+' for '+transfer.name+'. Ask that conductor for the remaining journey time.':current?'We are taking the train to '+current.name+'.':u.greeting,
   choices:[...(follow?[{label:'Continue to '+follow.name,action:`station:${service}:${follow.id}`}]:[]),{label:'All destinations',action:'stations'},closeChoice]};
 }
 
 function routeTrackDestination(g,p,action){
- const t=g.trainTest,service=t.railService,[,requested,id]=action.split(':'),station=trackStops(t,requested).find(stop=>stop.id===id);
+ const t=g.trainTest,service=t.railService,[,requested,id]=action.split(':'),station=services[requested]&&trackStops(t,requested).find(stop=>stop.id===id);
  if(!station)return {ok:false,message:'That platform is unavailable.'};
  if(requested===service){
+  const previous=p.railTransfer;delete p.railTransfer;
   const result=requestConductorDestination(g,p,id);
-  if(result.ok)delete p.railTransfer;
+  if(!result.ok&&previous)p.railTransfer=previous;
   return result;
  }
  const transfer={service:requested,stationId:id,name:station.name},junction=trainRouteStations(t).find(stop=>stop.id===services[service].junction);
  if(!junction)return {ok:false,message:'Wilds Junction is unavailable on this track.'};
  const position=t.distance+(t.routeSegments?.at(-1)?.offset||0),delta=position-junction.s;
  const atTransfer=t.speed<.05&&Math.abs(delta-Math.round(delta/t.route.length)*t.route.length)<2.5;
+ const previous=p.railTransfer;p.railTransfer=transfer;
  const result=atTransfer?{ok:true}:requestConductorDestination(g,p,junction.id,{transfer});
- if(!result.ok)return result;
- p.railTransfer=transfer;
- g.persist?.();
- return {ok:true,message:(atTransfer?'You’re at Wilds Junction.':result.message)+' Change to Track '+requested+' for '+station.name+'.'};
+ if(!result.ok){if(previous)p.railTransfer=previous;else delete p.railTransfer;return result;}
+ if(atTransfer)g.persist?.();
+ return {ok:true,transfer:true,message:"That's on the other line. "+(atTransfer?"We're at Wilds Junction now.":"I'll take you to Wilds Junction. "+result.message)+' Switch to Track '+requested+' for '+station.name+'. Its conductor can tell you how long the rest of the journey will take.'};
 }
 
 export function trainConductorDialogueView(g,p){
@@ -140,7 +142,9 @@ function conductorAction(g,p,action){
  if(action==='stations'||action==='greeting'||action.startsWith('stations:')){u.node=action;u.index=0;delete u.notice;return true;}
  const result=t.railServiceState?routeTrackDestination(g,p,action):action==='north-rail-service'?requestNorthernService(g,p):requestConductorDestination(g,p,action.slice('station:'.length));
  if(!result.ok){u.notice=result.message;return true;}
- conductorSpeech(t,result.message);p.ui=null;p.consumeInput=true;
+ conductorSpeech(t,result.message);p.consumeInput=true;
+ if(result.transfer){u.node='transfer-arranged';u.confirmation=result.message;u.index=0;delete u.notice;return true;}
+ p.ui=null;
  return true;
 }
 

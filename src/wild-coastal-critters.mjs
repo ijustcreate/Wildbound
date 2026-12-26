@@ -1,6 +1,7 @@
 import {MAPLE_NORTH_RIVER} from './maple-north-river.mjs';
 import {onCourt,courtWater,X,Y} from './maple-court.mjs';
 import {drawBeachGull} from './beach-art.mjs';
+import {tickPelicanFlight,pelicanShadow} from './pelican-flight.mjs';
 import {drawCoastalCritter,tickCoastalCritter} from './coastal-critters.mjs';
 import {LAND_OUTLINE,PORTAL_ISLAND,wildLandsCoastDistance,wildLandsOpenOcean,wildLandsPathAt} from './wild-lands-geography.mjs';
 import {TIDEGLASS_COASTLINES,tideglassEdge,tideglassIntersects,tideglassOcean,tideglassPathDistance} from './tideglass-layout.mjs';
@@ -141,6 +142,15 @@ export function tickWildCoastalCritters(g,dt){
   field.refreshAt=t.time+.6;
   refresh(t,field,(g.players||[]).filter(p=>p.hp>0&&!p.room));
  }
+ // Flight uses the normal simulation tick, not the crab/fish cadence.
+ const flyers=field.animals.filter(a=>a.kind==='pelican');
+ if(flyers.length){
+  if(field.perchSource!==t.visibleForest){field.perchSource=t.visibleForest;field.perches=(t.visibleForest||[]).filter(r=>r.kind==='rock'&&r.coastal&&r.size>=125);}
+  for(const a of flyers){
+   const reserved=new Set(flyers.filter(b=>b!==a&&b.pelicanFlight?.rock).map(b=>b.pelicanFlight.rock.id));
+   tickPelicanFlight(a,dt,(field.perches||[]).filter(r=>!reserved.has(r.id)));
+  }
+ }
  field.elapsed+=dt;
  if(field.elapsed<MOVE_STEP)return;
  const step=Math.min(.1,field.elapsed);
@@ -152,7 +162,8 @@ export function tickWildCoastalCritters(g,dt){
    if(a.mapleFish&&onCourt(t)&&mapleFishHabitat(a.homeX,a.homeY))Object.assign(a,{x:a.homeX,y:a.homeY,moving:false});
    else continue;
   }
-  if(a.kind==='gull'||a.kind==='pelican'){moveBird(a,t.time);continue;}
+  if(a.kind==='pelican')continue;
+  if(a.kind==='gull'){moveBird(a,t.time);continue;}
   const owner=a.releasedOwner==null?null:g.players.find(p=>p.id===a.releasedOwner&&!p.room&&p.hp>0);
   const target=owner&&Math.hypot(owner.x-a.x,owner.y-a.y)>25?owner:null;
   tickCoastalCritter(g,a,step,t.time,target,(_,kind,x,y)=>
@@ -168,9 +179,9 @@ export function wildCoastalAnimals(g){
 export function drawWildCoastalCritters(c,g,visible,animator=null){
  for(const a of wildCoastalAnimals(g)){
   const bird=a.kind==='gull'||a.kind==='pelican';
-  if(bird!==!!animator||!visible(a,bird?55:16))continue;
+  if(bird!==!!animator||!visible(a,a.kind==='pelican'?145:bird?55:16))continue;
   if(a.kind==='gull')drawBeachGull(c,{x:a.x,y:a.y-(a.flightHeight||36)},g.time,a.phase);
-  else if(a.kind==='pelican')animator.draw(c,{...a,y:a.y-(a.flightHeight||24)},g.time,35);
+  else if(a.kind==='pelican'){pelicanShadow(c,a);animator.draw(c,{...a,y:a.y-(a.flightHeight||24)},g.time,35);}
   else drawCoastalCritter(c,a,g.time);
  }
 }
@@ -212,3 +223,7 @@ export function releaseWildCoastalCritter(g,p,kind,{x,y}){
  const id=`released-coastal-${g.nextId++}`;
  fieldFor(g.trainTest).releases.push({...animal(kind,id,x,y,wildHash(x,y)),releasedOwner:p.id,...(kind==='fish'&&onCourt(g.trainTest)?{mapleFish:true}:{})});
 }
+
+
+
+

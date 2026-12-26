@@ -97,7 +97,7 @@ export function lightTorchFire(g,p) {
   if(g.projectileBlocked(x,y,3)||!clearShot(g,p,{x,y}))return false;
   const kind=g.trainTest?waterAt(g,x,y):g.terrain?.[Math.floor(y/32)*50+Math.floor(x/32)];
   if(['water','shallow','floodbridge'].includes(kind))return false;
-  const fire=firePatch(g,x,y,7,2);
+  const fire=firePatch(g,x,y,7,2,false);
   fire.playerLit=true;fire.ownerId=p.id;
   emitNoise(g,p,'fire',90);
   g.message?.('Torch fire lit. Keep clear of the flames.');g.persist?.();

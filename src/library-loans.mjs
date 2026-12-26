@@ -1,3 +1,4 @@
+import {READING_PAGE_MAP} from './portable-reading-map.mjs';
 import {LIBRARY_CARD,libraryBookItem,libraryItem} from './library-items.mjs';
 import {PORTABLE_LIBRARY_BOOKS,portableLibraryBook} from './portable-library-catalog.mjs';
 import {give,take} from './items.mjs';
@@ -57,7 +58,7 @@ export function libraryReadProgress(p,id){
  const b=portableLibraryBook(id);if(!b)return {page:0,finished:false,started:false};const s=libraryState(p);
  const page=Math.max(0,Math.min(b.pageCount-1,Math.max(Number.isInteger(s.pages[b.id])?s.pages[b.id]:0,Number.isInteger(s.readHighwater[b.id])?s.readHighwater[b.id]:0)));
  const started=Number.isInteger(s.pages[b.id])||Number.isInteger(s.readHighwater[b.id]);
- return {page,finished:started&&page>=b.pageCount-1,started};
+ const high=s.readingHighwaterLeaves?.[b.id],count=READING_PAGE_MAP[b.id]?.count;const finished=started&&(Number.isInteger(high)&&count?high>=count-1:page>=b.pageCount-1);return {page,finished,started};
 }
 export function libraryPage(p,id,page){
  const b=portableLibraryBook(id);if(!b)return 0;const s=libraryState(p);

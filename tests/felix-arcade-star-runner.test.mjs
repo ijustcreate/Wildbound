@@ -86,3 +86,51 @@ test('canvas contract draws all available modes and safe disposal',()=>{
  assert.equal(g.draw(),true);assert.ok(calls>0);g.start();update(g,90,{fire:true});g.draw();g.setPaused();g.draw();
  assert.equal(ctx.imageSmoothingEnabled,false);g.dispose();assert.equal(g.draw(),false);
 });
+
+test('defensive pulse is directional, edge-triggered and has a real cooldown',()=>{
+ const g=createStarRunnerGame();g.start();const initial=g.inspect().player.x;
+ g.update(.1,{x:1,secondary:true});let s=g.inspect();
+ assert(s.player.pulse>0&&s.state.pulseCooldown>7.8&&s.player.inv>.5);assert(s.player.x-initial>18);
+ update(g,600,{secondary:true,fire:true});
+ assert.equal(g.getState().pulseReady,true);assert.equal(g.inspect().player.pulse,0,'holding secondary must not auto-repeat');
+ g.update(1/60,{});g.update(1/60,{secondary:true});assert(g.getState().pulseCooldown>7.9);
+});
+
+test('checkpoint serializes a real run exactly, rejects malformed saves and preserves PRNG progression',()=>{
+ const a=createStarRunnerGame({seed:197}),b=createStarRunnerGame({seed:7});
+ assert.equal(a.exportSave(),null);a.start();update(a,120,{x:.5,fire:true});a.setPaused();
+ const save=JSON.parse(JSON.stringify(a.exportSave()));assert.equal(save.mode,'paused');
+ const invalid={...save,stage:99};assert.equal(b.importSave(invalid),false);assert.equal(b.getState().mode,'title');
+ assert.equal(b.importSave(save),true);assert.equal(b.getState().mode,'paused');
+ assert.equal(b.getState().score,a.getState().score);assert.deepEqual(b.inspect().enemies,a.inspect().enemies);
+ a.setPaused(false);b.setPaused(false);
+ for(let i=0;i<720;i++){const input={x:Math.cos(i*.05),fire:true,secondary:i===78};a.update(1/60,input);b.update(1/60,input)}
+ assert.deepEqual(a.inspect(),b.inspect());
+});
+
+test('wave entrance is staggered, commanders occupy a distinct row, and dives exit below screen',()=>{
+ const g=createStarRunnerGame({seed:44});g.start();let s=g.inspect();
+ assert.equal(s.enemies.length,26);assert.equal(s.enemies.filter(e=>e.id==='captor').length,2);
+ assert.equal(new Set(s.enemies.map(e=>e.delay)).size,26);
+ update(g,90);s=g.inspect();assert.ok(s.enemies.some(e=>e.x>0&&e.x<384&&e.y>0));assert.ok(s.enemies.some(e=>e.x<0||e.x>384||e.y<0));
+ update(g,420);s=g.inspect();for(const e of s.enemies.filter(e=>e.id==='captor'&&e.phase==='formation'))for(const f of s.enemies.filter(f=>f.uid!==e.uid&&f.phase==='formation'))assert.ok(Math.hypot(e.x-f.x,e.y-f.y)>19);
+ const base=g.exportSave();const c=base.enemies.find(e=>e.id==='captor');Object.assign(c,{phase:'dive',age:0,sx:165,sy:50,aim:210,side:1,dur:1.9,fired:true,x:165,y:50});base.enemies=[c];base.p.inv=999;base.phase='fleet';base.shotClock=999;base.diveClock=999;assert(g.importSave(base));
+ let previous=null,ended=false;
+ for(let i=0;i<150;i++){g.update(1/60,{});const e=g.inspect().enemies[0];if(previous&&previous.y<203&&e.y<203)assert.ok(Math.abs(e.x-previous.x)<9);if(previous?.phase==='dive'&&e.phase==='return'){assert(e.y>216);ended=true;}previous=e;}
+ assert(ended);
+});
+test('tractor beam capture consumes a reserve, saves mid-capture, rescue in flight earns two real barrels and wing damage',()=>{
+ const g=createStarRunnerGame({seed:12});g.start();let d=g.exportSave(),c=d.enemies.find(e=>e.id==='captor');
+ Object.assign(c,{phase:'beam',age:.65,x:192,y:97,beamDwell:0,cast:0});d.enemies=[c];d.p.inv=999;d.phase='fleet';d.shotClock=999;d.diveClock=999;
+ assert(g.importSave(d));update(g,21);assert.ok(g.inspect().player.capture);const mid=g.exportSave(),b=createStarRunnerGame();assert(b.importSave(mid));update(b,60);
+ assert.equal(b.getState().lives,2);assert.equal(b.inspect().player.capture,null);assert.ok(b.inspect().enemies[0].captured);
+ d=b.exportSave();c=d.enemies[0];Object.assign(c,{phase:'dive',age:0,sx:192,sy:80,x:192,y:80,aim:192,side:1,dur:100,fired:true,hp:2});d.p.respawn=0;d.p.inv=999;d.p.x=192;d.p.reload=0;d.bolts=[{x:192,y:89,vx:0,vy:-252},{x:192,y:89,vx:0,vy:-252}];assert(b.importSave(d));update(b,1);assert.ok(b.inspect().player.rescue);update(b,56);assert.ok(b.getState().dualFighter);update(b,115);assert.equal(b.getState().stage,2);b.update(1/60,{fire:true});const shots=b.inspect().bolts;assert.equal(shots.length,2);assert.equal(Math.round(shots[1].x-shots[0].x),16);
+ d=b.exportSave();d.p.inv=0;d.p.respawn=0;d.hostiles=[{x:d.p.x-8,y:186,vx:0,vy:90,color:'#ff8844'}];assert(b.importSave(d));let before=b.getState().lives;b.update(1/60,{});assert.equal(b.getState().dualFighter,false);assert.equal(b.getState().lives,before);
+});
+test('challenging stage emits five groups of eight nonattacking distinct routes',()=>{
+ const g=createStarRunnerGame();g.start();const d=g.exportSave();d.stage=3;d.phase='clear';d.phaseTimer=.001;assert(g.importSave(d));g.update(1/60,{});
+ let s=g.inspect();assert.equal(s.state.stage,4);assert.equal(s.enemies.length,40);for(let i=0;i<5;i++)assert.equal(s.enemies.filter(e=>e.row===i).length,8);
+ const lives=s.state.lives;for(let i=0;i<60*25&&g.getState().stage===4;i++){g.update(1/60,{});assert.equal(g.inspect().counts.hostiles,0);}
+ assert.equal(g.getState().lives,lives);assert.equal(g.getState().stage,5);
+});
+

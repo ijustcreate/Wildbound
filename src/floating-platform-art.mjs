@@ -1,5 +1,6 @@
 import {pixelPolygon,pixelLine} from './pixel-shapes.mjs';
 import {floatingPlatformHeight} from './floating-platforms.mjs';
+import {wildHomestead} from './wild-homestead-layout.mjs';
 
 // Native-pixel props: short rounded bark cylinders, lighter upper-left cut
 // grain and shaded waterline; the solid pool disc has a teal-and-cream rim
@@ -53,13 +54,47 @@ function sprite(f){
  image=document.createElement('canvas');image.width=f.rx*2+6;image.height=f.ry*2+12;
  const c=image.getContext('2d');c.translate(f.rx+3,f.ry+4);(f.kind==='log'?log:raft)(c,f);sprites.set(key,image);return image;
 }
+const wakeArcs=[[.13,1.06],[1.48,2.73],[3.16,4.13],[4.68,5.95]];
+// Draw in the actual water plane, before the lifted float sprite. The raft
+// is currently anchored; bobbing/weight generates concentric hull arcs. The
+// offset also supports a future or authored moving raft without simulation.
+export function drawPoolFloatWake(c,g,f,height,pool){
+ if(!pool)return;
+ const time=g.trainTest.time||0,x=f.x,y=f.y,weight=Math.max(0,8-height);
+ const vx=Number(f.vx)||0,vy=Number(f.vy)||0,speed=Math.hypot(vx,vy);
+ const drag=Math.min(6,speed*.1),tx=speed?-vx/speed*drag:0,ty=speed?-vy/speed*drag:0;
+ c.save();c.beginPath();c.rect(pool.x+6,pool.y+6,pool.w-12,pool.h-12);c.clip();
+ // Broken thin arcs, not a bright white outline. Inner trough is deeper
+ // blue-green; the crest is a narrow translucent reflection moving outward.
+ for(let ring=0;ring<2;ring++){
+  const progress=(time*.65+ring*.5)%1;
+  const rx=f.rx+3+progress*13+weight*.35,ry=f.ry+1+progress*7+weight*.25;
+  const centerX=x+tx*(ring+1)*.5,centerY=y+ty*(ring+1)*.5;
+  c.strokeStyle=ring?'#91ced5':'#a5dce0';c.globalAlpha=(1-progress)*(.42-ring*.08)+.09;c.lineWidth=1;
+  // Four flowing contour fragments. Unlike isolated bright pixels, these
+  // trace the disc's hull; small gaps keep the surface looking like water.
+  for(const [from,to] of wakeArcs){
+   const shift=ring*.23+progress*.17;
+   c.beginPath();c.ellipse(Math.round(centerX),Math.round(centerY),Math.round(rx),Math.round(ry),0,from+shift,to+shift);
+   c.stroke();
+  }
+ }
+ c.globalAlpha=.20;c.fillStyle='#214d59';
+ c.fillRect(Math.round(x-f.rx*.45),Math.round(y+f.ry),Math.round(f.rx*.9),1);
+ c.restore();
+}
 export function drawFloatingPlatform(c,g,f){
  const height=Math.round(floatingPlatformHeight(g,f)),x=Math.round(f.x),y=Math.round(f.y);
  c.save();c.imageSmoothingEnabled=false;
  // Short low-opacity waterline strokes give contact without particle churn.
+ if(f.kind==='raft'){
+  const pool=wildHomestead(g.trainTest.design)?.pools.find(p=>f.x>=p.x&&f.x<p.x+p.w&&f.y>=p.y&&f.y<p.y+p.h);
+  drawPoolFloatWake(c,g,f,height,pool);
+ }else{
  const step=Math.floor((g.trainTest.time||0)*3)%3;
  c.fillStyle='#b8e5dc66';c.fillRect(x-f.rx-5-step,y+f.ry-2,11,1);c.fillRect(x+f.rx-5+step,y+f.ry+1,12,1);
  c.fillStyle='#315c6260';c.fillRect(x-Math.round(f.rx*.46),y+f.ry+2,Math.round(f.rx*.92),2);
+ }
  c.drawImage(sprite(f),x-f.rx-3,y-height-f.ry-4);
  c.restore();
 }

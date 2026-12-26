@@ -1,0 +1,9 @@
+# December 26 combined world polish
+
+- Forest night spiders own stable home-centered web patches, using existing tree/ground strands and timed clearing after the encounter ends. Removes current Reed Shark populations from new and restored gameplay without granting defeat rewards.
+- Quicksand now gently drifts grounded, on-foot explorers inward as they sink, with weaker pull when they actively struggle. Uses existing physical movement and sand speed, corrects toward the current basin or within the Twilight ring; does not pull train/vehicle riders or airborne explorers. Classic topology is built only when needed and cached per map/revision. Existing breath, jump and loot logic remains unchanged.
+- Focused spider, tall-grass, Floo, homestead, garage, canopy, pelican, shoreline, werewolf and all arcade tests ran together: 337 passing, zero failures. Reptile, elemental and final train-configuration checks follow separately.
+- The reproduced East Forest hardware canvas layer-loss remains an open investigation; no global renderer change was made. Historical alpha releases are retained.
+- Train cast, actual cocoa placement, new furnace-side engine controls and gray stool: integrated native eight-heading cab/coach inspection and 14 train assertions. Crab side gait, actual werewolf movement, boarded/reboarded door, and train tests ran together: 26/26.
+- Anaconda native pattern/head and sinuous trajectory, localized recoil, damped death motion, roughly one-third fang material drop with real inventory pickup; expanded alligator scutes and motion. Final 23/23 focused tests, native 320 alligator angle/action frames and 12 snake death samples.
+- Fire, water, Frostmere ice and Blaise share articulated floating elemental motion with separate native palettes/silhouettes; 27 focused regression assertions and 3,072 native animation-frame samples verified. Combat damage and saved custom rig edits are preserved.

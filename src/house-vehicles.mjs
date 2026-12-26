@@ -26,6 +26,7 @@ import {stationaryCreature} from './stationary-creatures.mjs';
 import {mysteryMachineFootprintWet} from './mystery-machine.mjs';
 import {setHouseDoorOpen} from './house-door-motion.mjs';
 import {vehicleBodyBlocked} from './vehicle-collision.mjs';
+import {vehicleGroundIntrusion} from './vehicle-ground-footprint.mjs';
 
 export const VEHICLE_SEATS=Object.freeze([
  {id:'driver',label:'Driver',side:'left',x:-22,y:-34},
@@ -49,7 +50,7 @@ export function openHouseChest(g,p){const chest=houseChestFor(g,p);if(!chest)ret
 export function vehicleForPoint(g,p){return (g.house?.vehicles||[]).find(v=>sameCarEra(g,p,v)&&(distance(p,v)<Math.max(72,(v.w||80)*.8)||distance(p,hoodPoint(v))<70))||null;}
 // Door selection is shared by entry and its visible prompt. A point at the
 // car centre retains legacy entry for restored saves and scripted spawns.
-export function vehicleDoorPoint(v,seat){if(v.kind==='rv')return carProject(v,(seat.side==='left'?-1:1)*(v.w||96)*.54,-51);const a=v.heading||0,x=(seat.side==='left'?-1:1)*(v.w||96)*.54,y=seat.y*(v.h||144)/144;return {x:v.x+Math.cos(a)*x-Math.sin(a)*y,y:v.y+Math.sin(a)*x+Math.cos(a)*y};}
+export function vehicleDoorPoint(v,seat){return carProject(v,(seat.side==='left'?-1:1)*(v.w||96)*.54,v.kind==='rv'?-51:seat.y*(v.h||144)/144);}
 export function houseVehicleEntry(g,p){
  if(p.rvClimb)return null;
  const roof=g.house?.vehicles?.find(v=>sameCarEra(g,p,v)&&onRvRoof(v,p));
@@ -103,7 +104,7 @@ export function enterOrExitHouseVehicle(g,p){
   if(Math.abs(current.speed||0)>18){g.message('Stop the car before getting out.');return true;}
   const seat=VEHICLE_SEATS.find(s=>s.id===vehicleSeatForPlayer(current,p))||VEHICLE_SEATS[0],a=current.heading||0;
   const preferred=seat.side==='left'?-1:1;
-  const exit=current.kind==='rv'?current:[preferred,-preferred].map(side=>{const point=seatPoint(current,seat.id),x=side*((current.w||96)*.5+20);return {x:point.x+Math.cos(a)*(x-seat.x),y:point.y+Math.sin(a)*(x-seat.x)};}).find(q=>!g.blocked(q.x,q.y,10,false,false,false,14));
+  const exit=current.kind==='rv'?current:[preferred,-preferred].map(side=>[20,30,40].map(extra=>carProject(current,side*((current.w||96)*.5+extra),seat.y*(current.h||144)/144)).find(q=>vehicleGroundIntrusion(current,q.x,q.y,10)<=1e-6)).find(q=>q&&!g.blocked(q.x,q.y,10,false,false,false,0));
   if(!exit){g.message('There is no room to get out here.');return true;}
   delete occupiedSeats(current)[seat.id];current.occupants={...current.seats};
   Object.assign(p,{vehicleId:null,vehicleSeat:null,x:exit.x,y:exit.y,moving:false,interactTime:0,interactUsed:true});

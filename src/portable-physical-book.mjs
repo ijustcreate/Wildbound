@@ -5,7 +5,8 @@ import {PaperSurfaceRenderer,CanvasPaperSurfaceRenderer} from './journal-paper.m
 const assetsBase=new URL('../assets/portable-library/',import.meta.url);
 const W=1000,H=680,SEGMENTS=30,PAGE_W=400,PAGE_H=350,CX=500,TOP=168,BOTTOM=560,BOARD_SEAM=464,SPINE_END=560;
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,smooth=t=>{t=clamp(t);return t*t*(3-2*t);},sine=t=>(1-Math.cos(Math.PI*clamp(t)))/2;
-let materialsPromise;const globalBookBodySizes=new Map();
+let materialsPromise,printFontPromise;
+function loadPrintFont(){return printFontPromise??=(async()=>{const face=new FontFace("PixelBookAlagard", "url("+new URL("physical/alagard.ttf",assetsBase)+")");document.fonts.add(face);await face.load();})();}const globalBookBodySizes=new Map();
 function loadMaterials(){
  if(materialsPromise)return materialsPromise;
  const refs={board:'physical/inside-board-v3.png',binding:'physical/open-spine-v3.png',stack:'physical/page-stack-v2.png',a:'page-a-v2.png',b:'page-b-v2.png',c:'physical/page-c-v2.png',front:'physical/outside-board-v3.png',closedSpine:'physical/closed-spine-v3.png'};
@@ -17,7 +18,7 @@ export function createPhysicalBook({canvas,onPageChange,onDraw,onState,onError}=
  const ctx=canvas.getContext('2d'),assets={},baseAssets={},textures=new Map(),shadedTextures=new Map();
  let record=null,bookContent={palette:{outside:'#9b382d',inside:'#b59b62',metal:'gold'}},pageCount=2,spread=0,motion=null,raf=0,drag=null,loaded=false,active=true,closedEdge=null,coverMotion=null,closedFlipMotion=null,queuedTurns=[],tocHitAreas=[],request=0;
  const spreadCount=()=>pageCount/2+1,turnDestination=()=>motion?.toSpread??spread+(motion?.direction||0),turningDistance=()=>motion?turnDestination()-spread:0;
- const physicalPageCount=()=>record?.pages?.length||pageCount;
+ const physicalPageCount=()=>record?.sourcePageCount||record?.pages?.length||pageCount;
  const ClosedBooks3D={thickness:pages=>12+Math.min(200,Math.max(0,Number(pages)||28)*.12)};
  const bookWidthScale=()=>clamp((record?.format?.widthPt||612)/(record?.format?.heightPt||792),.55,1.2)/(400/392);
  const bookPage=n=>record?.pages?.[n]||{};
@@ -104,7 +105,13 @@ function layoutNovelText(text,p,preserveLines=false,height=282,fixedSize=null,co
    const p=surface.getContext('2d');adaptPageTextContext(p);p.scale(3,3);p.imageSmoothingEnabled=false;p.drawImage(paperSurface(number),0,0);
    const page=bookPage(number),body=contentBody(page).body;
    if(number>=readingPageCount()){textures.set(number,surface);return surface;}
-   if(page.titlePage){
+   if(page.print){
+     for(const [i,slot] of (page.figureSlots||[]).entries()){const f=page.sourceFigures?.[i],img=f&&assetImage(f.src);if(img)p.drawImage(img,slot.x,slot.y,slot.w,slot.h);}
+     for(const command of page.print){
+       if(command[0]==='text'){const [,str,x,y,size,color,align,max]=command;p.font=size+'px "PixelBookAlagard",Georgia,serif';p.fillStyle=color;p.textAlign=align;p.textBaseline='top';if(max==null)p.fillText(str,x,y);else p.fillText(str,x,y,max);}
+       else if(command[0]==='rect'){const [,x,y,w,h,color]=command;p.fillStyle=color;p.fillRect(x,y,w,h);}
+     }
+   }else if(page.titlePage){
      const title=wrap(p,page.titlePage.title,30,315),authors=String(page.titlePage.author||record.author).split(/\n/);
      let y=106-title.length*12;title.forEach((line,i)=>text(p,line,200,y+i*34,30,'#553720','center',320));y+=title.length*34+18;
      ornament(p,y);authors.forEach((line,i)=>text(p,line,200,y+30+i*19,14,'#76532f','center',320));
@@ -789,6 +796,37 @@ function closedBookLayers(points,amount) {
   return {visibility,depth,farBoard,paper:[left,right,{x:right.x,y:right.y+depth},{x:left.x,y:left.y+depth}]};
 }
 
+// The visible leather is governed by the source book's physical thickness,
+// not the expanded readable leaf count. The rounded back wraps over the
+// actual front/back boards: no separate floating cylinder.
+function closedSpineWidth(depth){return clamp(9+depth*.53,13,46);}
+function drawClosedBinding(points,layers,side,amount){
+ const visibility=smooth((amount-.5)/.5);if(visibility<=0)return;
+ const top=points[0],bottom=points[3],depth=layers.depth,farDepth=depth+5*layers.visibility;
+ const width=closedSpineWidth(12+22*pageThickness())*visibility,overlap=Math.min(6,width*.32),cap=Math.min(5,width*.24);
+ const x=(base,n)=>base+side*n;
+ ctx.save();
+ // A continuous leather joint below the board and textured spine: its
+ // far end meets the back board and hides any page block gap.
+ const shape=[{x:x(top.x,-overlap),y:top.y},
+  {x:x(top.x,width-cap),y:top.y+1},{x:x(top.x,width),y:top.y+cap+1},
+  {x:x(bottom.x,width),y:bottom.y+farDepth-cap},
+  {x:x(bottom.x,width-cap),y:bottom.y+farDepth},
+  {x:x(bottom.x,-overlap),y:bottom.y+farDepth},
+  {x:x(bottom.x,-overlap),y:bottom.y}];
+ const gradient=ctx.createLinearGradient(x(top.x,width),top.y,x(top.x,-overlap),top.y);
+ gradient.addColorStop(0,coverInk(.39));gradient.addColorStop(.27,coverInk(.78));gradient.addColorStop(.66,coverInk(.91));gradient.addColorStop(1,coverInk(.52));
+ ctx.fillStyle=gradient;path(shape);ctx.fill();ctx.strokeStyle=coverInk(.34);ctx.lineWidth=1.4;ctx.stroke();
+ const spine=assets.closedSpine,b=opaqueBounds(spine),u0=side<0?b.left:b.right,u1=side<0?b.right:b.left;
+ const pts=[{x:x(top.x,width),y:top.y+1},{x:x(top.x,-overlap),y:top.y+1},
+  {x:x(bottom.x,-overlap),y:bottom.y+farDepth-1},{x:x(bottom.x,width),y:bottom.y+farDepth-1}];
+ quad(spine,[{x:u0,y:b.top},{x:u1,y:b.top},{x:u1,y:b.bottom},{x:u0,y:b.bottom}],pts);
+ // A very narrow raised hinge visually runs into the cover rather than
+ // leaving a black vertical gutter between two unrelated sprites.
+ quad(assets.front,[{x:0,y:20},{x:14,y:20},{x:14,y:assets.front.height-20},{x:0,y:assets.front.height-20}],
+  [{x:x(top.x,3),y:top.y+4},{x:x(top.x,-overlap),y:top.y+4},{x:x(bottom.x,-overlap),y:bottom.y+farDepth-4},{x:x(bottom.x,3),y:bottom.y+farDepth-4}]);
+ ctx.restore();
+}
 function drawCoverScene() {
   const edge=coverMotion?coverMotion.edge:closedFlipMotion?(closedFlipMotion.progress<.5?closedFlipMotion.from:closedFlipMotion.to):closedEdge;
   const amount=coverMotion?coverMotion.amount:1;
@@ -832,13 +870,7 @@ function drawCoverScene() {
   const bounds=outside?opaqueBounds(image):{left:0,top:0,right:image.width,bottom:image.height};
   const minU=bounds.left,maxU=bounds.right;
   const u0=faceSide<0?maxU:minU,u1=faceSide<0?minU:maxU;
-  if(outside) {
-    const width=(10+pageCount*.15)*smooth((amount-.5)/.5),spine=assets.closedSpine;
-    const top={x:points[0].x+side*width,y:points[0].y},bottom={x:points[3].x+side*width,y:points[3].y};
-    quad(spine,[{x:side<0?0:spine.width,y:0},{x:side<0?spine.width:0,y:0},
-      {x:side<0?spine.width:0,y:spine.height},{x:side<0?0:spine.width,y:spine.height}],
-      [top,points[0],points[3],bottom]);
-  }
+  if(outside)drawClosedBinding(points,layers,side,amount);
   quad(image,[{x:u0,y:bounds.top},{x:u1,y:bounds.top},{x:u1,y:bounds.bottom},{x:u0,y:bounds.bottom}],points);
   if(outside)paintCoverCustomization(edge,points);
   ctx.restore();
@@ -947,11 +979,11 @@ function updateManualPageTurn(pointer){
 }
 
  function registerReadOnlyContents(n,chain,side){
-   const rows=bookPage(n).tocRows;if(!rows?.length)return;
+   const data=bookPage(n),rows=data.tocLayout||data.tocRows;if(!rows?.length)return;
    const step=Math.min(19,254/rows.length);
    rows.forEach((row,i)=>{
-      const x=38+(row.depth||0)*10,y=76+i*step;
-      const pts=[[x,y],[361,y],[361,y+step],[x,y+step]].map(([a,b])=>project(sampleChain(chain,side<0?1-a/PAGE_W:a/PAGE_W),b/PAGE_H));
+      const x=row.x??38+(row.depth||0)*10,y=row.y??76+i*step,w=row.w??(361-x),h=row.h??step;
+      const pts=[[x,y],[x+w,y],[x+w,y+h],[x,y+h]].map(([a,b])=>project(sampleChain(chain,side<0?1-a/PAGE_W:a/PAGE_W),b/PAGE_H));
       const xs=pts.map(q=>q.x),ys=pts.map(q=>q.y);tocHitAreas.push({target:row.target,x:Math.min(...xs),y:Math.min(...ys),w:Math.max(...xs)-Math.min(...xs),h:Math.max(...ys)-Math.min(...ys)});
    });
  }
@@ -969,8 +1001,8 @@ function updateManualPageTurn(pointer){
  }
  function focusBounds(){
    if(coverMotion||closedEdge){
-     const b=leafFrame(1),width=b.width,height=b.height;
-     return {x:CX-width/2,y:b.y,width,height,cx:CX,cy:b.cy,side:0};
+     const b=leafFrame(1),depth=12+22*pageThickness(),width=b.width+closedSpineWidth(depth)+12,height=b.height+depth+12;
+     return {x:CX-width/2,y:b.y-15,width,height,cx:CX,cy:b.y-15+height/2,side:0};
    }
    const side=focusSideFor(),a=leafFrame(side);
    if(!motion&&!focusShift)return a;
@@ -984,7 +1016,7 @@ function updateManualPageTurn(pointer){
    // The opaque cover/paper occupies a tighter, known region than the
    // transparent 1000x680 material canvas. Keep a small shadow margin.
    let top=Math.min(a.y,b.y)+5,bottom=Math.max(a.y+a.height,b.y+b.height)-9;
-   if(coverMotion||closedEdge){const width=(a.width+b.width)*.5;left=CX-width*.66;right=CX+width*.66;top-=15;bottom+=20;}
+   if(coverMotion||closedEdge){const depth=12+22*pageThickness(),width=(a.width+b.width)*.5+closedSpineWidth(depth)+16;left=CX-width*.59;right=CX+width*.59;top-=20;bottom+=depth+10;}
    if(motion){const chain=turnChain(motion.direction,motion.progress);
      for(let u=0;u<=16;u++)for(let v=0;v<=8;v++){
        const q=project(sampleChain(chain,u/16),v/8);
@@ -1132,7 +1164,7 @@ function updateManualPageTurn(pointer){
  async function open(data,page=0){
     const token=++request;active=true;loaded=false;record=data;
     pageCount=Math.max(2,Math.ceil(data.pages.length/2)*2);bookmarkPage=clamp(Math.floor(Number(page)||0),0,data.pages.length-1);spread=clamp(Math.ceil(page/2),0,spreadCount()-1);bookContent={palette:{outside:data.coverColor||'#9b382d',inside:'#b59b62',metal:'gold'}};
-    try{Object.assign(baseAssets,await loadMaterials());if(!active||token!==request)return false;
+    try{if(data.layoutVersion)await loadPrintFont();Object.assign(baseAssets,await loadMaterials());if(!active||token!==request)return false;
        Object.assign(assets,baseAssets);
        canvas.width=1500;canvas.height=1020;
        loaded=true;applyBookPalette(false);draw();publish();return true;

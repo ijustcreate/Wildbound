@@ -1,7 +1,7 @@
 import {syncHockeyChestProp} from './hockey-rink.mjs';
 import {fernGladeClearsScenery,sunstoneBlocked} from './fern-glade.mjs';
 import {syncRoseGrowth} from './rose-growth.mjs';
-import {tentBlocked} from './wild-campsite.mjs';
+import {tentBlocked,moveHomesteadWheatCamp} from './wild-campsite.mjs';
 import {brinebellClearing,outlyingPierAt} from './brinebell-layout.mjs';
 import {reedwatchClearsScenery} from './reedwatch-layout.mjs';
 import {railwayStream,streamRegion} from './railway-stream.mjs';
@@ -123,6 +123,7 @@ export function nativeWildWorld(t,x,y,biome=nativeWildBiome(t.design,x,y)){
  if(t.design.activeRoom===HOLLOW_ROOM||biome==='mountain'||biome==='tideglass'||biome==='desert')return null;
  const cx=Math.floor(x/1600),cy=Math.floor(y/1600),env=biome==='jungle'?'temple':biome==='house'?'forest':biome,key=[t.design.activeRoom||'surface',biome,env,cx,cy].join(':');t.wildNativeWorlds??=new Map();let record=t.wildNativeWorlds.get(key);if(record)return record;if(railwayStream(t)){streamRegion(t,x,y);return null;}
  const seed=42+cx*71+cy*179,world=generateWorld(seed,env,{authored:false,featuredTrees:false});Object.assign(world,{seed,environment:env,generatedEnvironment:env,mapMode:'classic',phase:'play',bloom:3,time:0,players:[],enemies:[],spriteLibrary:{}});
+ moveHomesteadWheatCamp(world.scenery,{surface:t.design.wildLands&&!t.design.activeRoom,biome,env,cx,cy});
  // The large world's river/coast stays authoritative; native dry ground fills its land.
  if(env==='beach')world.terrain=world.terrain.map(k=>['water','shallow','wood','bridge'].includes(k)?'sand':k);
  if(env==='swamp')world.terrain=world.terrain.map(k=>['water','shallow','bridge'].includes(k)?'mud':k);

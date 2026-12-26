@@ -1,3 +1,4 @@
+import {READING_PAGE_MAP} from './portable-reading-map.mjs';
 import {PORTABLE_LIBRARY_BOOKS,portableLibraryBook} from './portable-library-catalog.mjs';
 import {libraryDialogueIdentity,libraryLibrarianReading} from './hogwarts-library.mjs';
 import {libraryVisitorDialogueView,libraryVisitorDialogueAction} from './library-visitors.mjs';
@@ -7,7 +8,7 @@ const titles={gothic:'Gothic & strange tales',wonder:'Wonder & adventure',letter
 const choice=(label,action,detail='',itemType)=>({label,action,detail,itemType});
 const back=()=>choice('Back to the librarian','library:greeting');
 const loanCount=p=>currentLibraryLoans(p).length;
-const bookmark=(p,b)=>'Bookmark: page '+(libraryPage(p,b.id)+1)+' / '+b.pageCount;
+const bookmark=(p,b)=>{const map=READING_PAGE_MAP[b.id],leaf=libraryState(p).readingLeaves?.[b.id]??map?.first[libraryPage(p,b.id)]??libraryPage(p,b.id);return 'Bookmark: page '+(leaf+1)+' / '+(map?.count??b.pageCount);};
 const suffix=p=>loanCount(p)+' / '+LIBRARY_LOAN_LIMIT+' books checked out';
 // Mention only the title the living librarian is actually holding or reading.
 // Unread titles get an invitation, never a plot question or an answer check.

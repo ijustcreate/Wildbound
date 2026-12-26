@@ -8,7 +8,7 @@ const overlaps=(o,x,y,r=0)=>Math.abs(x-o.x)<o.w/2+r&&Math.abs(y-o.y)<o.h/2+r;
 export function trainFurnitureBlocks(o,x,y,height=0,r=7){
  if(o.kind==='lamp')return false;
  if(o.kind==='table')return height<TRAIN_TABLE_HEIGHT-.01&&overlaps(o,x,y,r);
- if(o.kind==='seat')return height<TRAIN_SEAT_HEIGHT-.01&&overlaps(o,x,y,r)||height<19-.01&&overlaps(trainSeatBack(o),x,y,r);
+ if(o.kind==='seat')return height<TRAIN_SEAT_HEIGHT-.01&&overlaps(o,x,y,r)||!o.stool&&height<19-.01&&overlaps(trainSeatBack(o),x,y,r);
  return overlaps(o,x,y,r);
 }
 export function trainSupportHeight(g,a){
@@ -20,7 +20,7 @@ export function trainSupportHeight(g,a){
  // A small sole footprint can still contact the lip of a narrow tabletop.
  for(const o of trainInterior(g.trainTest.design,car))if(overlaps(o,ride.x,ride.y,3)){
   if(o.kind==='table')support=Math.max(support,TRAIN_TABLE_HEIGHT);
-  if(o.kind==='seat')support=Math.max(support,overlaps(trainSeatBack(o),ride.x,ride.y,3)?19:TRAIN_SEAT_HEIGHT);
+  if(o.kind==='seat')support=Math.max(support,!o.stool&&overlaps(trainSeatBack(o),ride.x,ride.y,3)?19:TRAIN_SEAT_HEIGHT);
  }
  return support;
 }

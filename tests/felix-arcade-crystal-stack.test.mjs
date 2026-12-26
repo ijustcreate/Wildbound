@@ -11,14 +11,14 @@ function playPlacement(g,p){
  if(p.hold)press(g,{secondary:true});
  const v=g.inspect().active;
  if(!v)return false;
- for(let i=0;i<(p.rotation-v.rotation+4)%4;i++)press(g,{action:true});
+ for(let i=0;i<(p.rotation-v.rotation+4)%4;i++)press(g,{y:-1});
  let steps=0;
  while(g.inspect().active&&g.inspect().active.x!==p.x&&steps++<20){
   const a=g.inspect().active,dx=Math.sign(p.x-a.x);press(g,{x:dx});
   if(g.inspect().active?.x===a.x)break;
  }
  if(!g.inspect().active||g.inspect().active.x!==p.x||g.inspect().active.rotation!==p.rotation)return false;
- press(g,{y:-1});settle(g);return true;
+ press(g,{action:true});settle(g);return true;
 }
 function options(board,type,hold=false){
  const can=(cells,x,y)=>cells.every(([cx,cy])=>cx+x>=0&&cx+x<C&&cy+y<R&&cy+y>=-4&&(cy+y<0||board[cy+y][cx+x]===0));
@@ -75,7 +75,7 @@ test('left/right edge and autorepeat, collision and wall kicks',()=>{
  tick(g,.65,{x:-1});release(g);
  const b=g.inspect().active;assert.ok(b.cells.every(([x])=>x>=0&&x<C));
  assert.ok(b.x<=a.x-2);
- press(g,{action:true});const d=g.inspect().active;assert.ok(d.cells.every(([x])=>x>=0&&x<C));
+ press(g,{y:-1});const d=g.inspect().active;assert.ok(d.cells.every(([x])=>x>=0&&x<C));
  if(d.type!=='O')assert.notEqual(d.rotation,b.rotation);
  tick(g,.65,{x:1});release(g);const right=g.inspect().active;
  assert.ok(right.cells.every(([x])=>x>=0&&x<C));
@@ -83,12 +83,12 @@ test('left/right edge and autorepeat, collision and wall kicks',()=>{
 });
 test('edge rotation and hold cannot retrigger from a held button',()=>{
  const g=createCrystalStackGame({seed:8});g.start();let a=g.inspect().active;
- tick(g,.06,{action:true});assert.equal(g.inspect().active.rotation,a.type==='O'?0:1);
+ tick(g,.06,{y:-1});assert.equal(g.inspect().active.rotation,a.type==='O'?0:1);
  release(g);press(g,{fire:true});assert.equal(g.inspect().active.rotation,0);
  const type=g.inspect().active.type,next=g.getState().next[0];press(g,{secondary:true});
  let s=g.inspect();assert.equal(s.held,type);assert.equal(s.active.type,next);assert.equal(s.holdUsed,true);
  press(g,{secondary:true});assert.equal(g.inspect().active.type,next);
- press(g,{y:-1});settle(g);assert.equal(g.inspect().holdUsed,false);
+ press(g,{action:true});settle(g);assert.equal(g.inspect().holdUsed,false);
  const newType=g.inspect().active.type;press(g,{secondary:true});assert.equal(g.inspect().active.type,type);assert.equal(g.inspect().held,newType);
 });
 test('soft/gravity drop and lock delay; hard drop locks exactly once per press',()=>{
@@ -96,9 +96,9 @@ test('soft/gravity drop and lock delay; hard drop locks exactly once per press',
  assert.ok(g.inspect().active.y>=a.y+3);assert.ok(g.getState().score>=3);release(g);
  const before=g.inspect().active.y;tick(g,.9);assert.ok(g.inspect().active.y>before);
  const p=g.inspect().ghost,dist=p.y-g.inspect().active.y,beforeScore=g.getState().score;
- g.update(0,{y:-1});assert.equal(g.getState().pieces,1);assert.equal(g.getState().score,beforeScore+2*dist);
- assert.equal(occupancy(g),4);tick(g,.17,{y:-1});assert.equal(g.getState().pieces,1);
- release(g);press(g,{y:-1});assert.equal(g.getState().pieces,2);assert.equal(occupancy(g),8);
+ g.update(0,{action:true});assert.equal(g.getState().pieces,1);assert.equal(g.getState().score,beforeScore+2*dist);
+ assert.equal(occupancy(g),4);tick(g,.17,{action:true});assert.equal(g.getState().pieces,1);
+ release(g);press(g,{action:true});assert.equal(g.getState().pieces,2);assert.equal(occupancy(g),8);
  const h=createCrystalStackGame({seed:8});h.start();
  // soft to the bottom, then stop: piece waits on surface for lock delay.
  for(let i=0;i<240&&h.inspect().active.y!==h.inspect().ghost.y;i++)h.update(.01,{y:1});
@@ -107,7 +107,7 @@ test('soft/gravity drop and lock delay; hard drop locks exactly once per press',
 });
 test('pause freezes board and time; restart retains high score; dispose safe',()=>{
  const reports=[],g=createCrystalStackGame({seed:8,highScore:123,onStateChange:m=>reports.push(m)});
- g.start();press(g,{y:-1});const before=g.inspect(),best=g.getState().highScore;
+ g.start();press(g,{action:true});const before=g.inspect(),best=g.getState().highScore;
  assert.ok(g.setPaused(true));tick(g,1.2,{x:1,y:-1,action:true,secondary:true});assert.deepEqual(g.inspect().board,before.board);
  assert.equal(g.getState().time,before.state.time);
  assert.ok(g.setPaused(false));release(g);assert.ok(g.restart());assert.equal(g.getState().score,0);assert.equal(g.getState().highScore,best);
@@ -121,12 +121,62 @@ test('real input-only player clears many rows, increases levels, and wins',()=>{
 });
 test('normal play tops out, preserves score, and restarts',()=>{
  const g=createCrystalStackGame({seed:11});g.start();
- for(let n=0;n<100&&g.getState().mode==='playing';n++){press(g,{y:-1});settle(g);}
+ for(let n=0;n<100&&g.getState().mode==='playing';n++){press(g,{action:true});settle(g);}
  assert.equal(g.getState().mode,'lost');const score=g.getState().highScore;assert.ok(score>0);assert.ok(g.restart());assert.equal(g.getState().mode,'playing');assert.equal(occupancy(g),0);assert.equal(g.getState().highScore,score);
 });
 test('inspect is a copy, and callbacks are bounded to meaningful state changes',()=>{
  const calls=[],g=createCrystalStackGame({seed:2,onStateChange:s=>calls.push(s)});
  g.start();const i=g.inspect();i.board[0][0]=5;i.queue[0]='bad';i.active.x=99;
  assert.equal(g.inspect().board[0][0],0);assert.notEqual(g.inspect().queue[0],'bad');assert.notEqual(g.inspect().active.x,99);
- const count=calls.length;tick(g,.2);assert.equal(calls.length,count);press(g,{y:-1});assert.ok(calls.length>count);
+ const count=calls.length;tick(g,.2);assert.equal(calls.length,count);press(g,{action:true});assert.ok(calls.length>count);
+});
+
+test('skill scoring: a true four-line prism, back-to-back prism chain, and perfect clear',()=>{
+ const g=createCrystalStackGame({seed:44});g.start();let snap=g.exportSave();
+ const well=()=>Array.from({length:R},(_,y)=>Array.from({length:C},(_,x)=>y>=R-4&&x!==4?1:0));
+ // The exact same legal public engine input as usual, with a constructed
+ // checkpoint to isolate one rare four-line clear.
+ Object.assign(snap,{board:well(),active:{type:'I',rotation:1,x:2,y:0},pendingRows:[]});
+ assert.ok(g.importSave(snap));assert.ok(g.setPaused(false));press(g,{action:true});settle(g);
+ assert.equal(g.getState().quads,1);assert.equal(g.getState().perfectClears,1);assert.equal(g.getState().streak,1);
+ snap=g.exportSave();Object.assign(snap,{board:well(),active:{type:'I',rotation:1,x:2,y:0},pendingRows:[]});
+ assert.ok(g.importSave(snap));g.setPaused(false);press(g,{action:true});settle(g);assert.equal(g.getState().streak,2);assert.equal(g.getState().perfectClears,2);
+});
+test('versioned save restores precise board, bag stream and time, rejects malformed checkpoint',()=>{
+ const g=createCrystalStackGame({seed:17});g.start();for(let i=0;i<15;i++)assert.ok(autoTurn(g));
+ const snap=JSON.parse(JSON.stringify(g.exportSave())),h=createCrystalStackGame({seed:900,highScore:999999});
+ assert.ok(h.importSave(snap));assert.equal(h.getState().mode,'paused');assert.equal(h.getState().highScore,999999);
+ assert.deepEqual(g.inspect().board,h.inspect().board);assert.deepEqual(g.inspect().queue,h.inspect().queue);
+ assert.ok(h.setPaused(false));for(let i=0;i<35;i++){assert.ok(autoTurn(g));assert.ok(autoTurn(h));}
+ assert.deepEqual(g.inspect().board,h.inspect().board);assert.deepEqual(g.inspect().queue,h.inspect().queue);assert.equal(g.getState().score,h.getState().score);assert.equal(g.getState().time,h.getState().time);
+ const before=h.exportSave();snap.board[0][0]=99;assert.equal(h.importSave(snap),false);assert.deepEqual(h.exportSave(),before);
+});
+test('depth theme changes on progression milestones without disrupting the board',()=>{
+ const g=createCrystalStackGame({seed:12});g.start();assert.equal(g.getState().stratum,'MOSS VAULT');
+ for(let n=0;n<250&&g.getState().lines<20;n++)assert.ok(autoTurn(g));
+ assert.ok(g.getState().lines>=20);assert.equal(g.getState().stratum,'AMBER MINE');
+});
+
+test('three-corner T rotation earns a spin clear, but the same unrotated placement does not',()=>{
+ const g=createCrystalStackGame();g.start();const save=g.exportSave();
+ save.board=Array.from({length:R},()=>Array(C).fill(0));save.board[18]=Array(C).fill(1);for(const x of [3,4,5])save.board[18][x]=0;
+ save.board[17][3]=1;save.board[17][5]=1;save.board[19][3]=1;save.board[19][5]=1;
+ save.active={type:'T',rotation:0,x:3,y:17};save.rotatedLast=true;
+ assert.ok(g.importSave(save));g.setPaused(false);press(g,{action:true});settle(g);assert.equal(g.getState().spinClears,1);const score=g.getState().score;
+ save.rotatedLast=false;const h=createCrystalStackGame();assert.ok(h.importSave(save));h.setPaused(false);press(h,{action:true});settle(h);assert.equal(h.getState().spinClears,0);assert.ok(score>h.getState().score);
+});
+
+test('up turns and never drops; dedicated action impact preserves logical board and expires',()=>{
+ const g=createCrystalStackGame({seed:8});g.start();const before=g.inspect();
+ press(g,{y:-1});assert.equal(g.getState().pieces,0);assert.equal(occupancy(g),0);
+ press(g,{action:true});assert.equal(g.getState().pieces,1);assert.equal(occupancy(g),4);assert.equal(g.inspect().effects.impact.locked,true);
+ const grid=g.inspect().board;tick(g,.2);assert.equal(g.inspect().effects.impact,null);assert.deepEqual(g.inspect().board,grid);
+});
+test('hold label changes to swap, stays swap across saved checkpoints and clears on restart',()=>{
+ const g=createCrystalStackGame({seed:8});g.start();assert.equal(g.getState().holdLabel,'HOLD');press(g,{secondary:true});assert.equal(g.getState().holdLabel,'SWAP');
+ const h=createCrystalStackGame();assert.ok(h.importSave(g.exportSave()));assert.equal(h.getState().holdLabel,'SWAP');h.restart();assert.equal(h.getState().holdLabel,'HOLD');
+});
+test('four-line clear gets a distinct long prism burst with more shards than single',()=>{
+ const run=n=>{const g=createCrystalStackGame();g.start();const s=g.exportSave();s.board=Array.from({length:R},(_,y)=>Array.from({length:C},(_,x)=>y>=R-n&&x!==4?1:0));s.active={type:'I',rotation:1,x:2,y:0};assert.ok(g.importSave(s));g.setPaused(false);press(g,{action:true});settle(g);return g;};
+ const small=run(1),big=run(4);assert.equal(small.inspect().effects.burst.quad,false);assert.equal(big.inspect().effects.burst.quad,true);assert.ok(big.inspect().effects.shards>small.inspect().effects.shards*2);tick(small,.4);tick(big,.4);assert.equal(small.inspect().effects.burst,null);assert.equal(big.inspect().effects.burst.quad,true);tick(big,.3);assert.equal(big.inspect().effects.burst,null);
 });

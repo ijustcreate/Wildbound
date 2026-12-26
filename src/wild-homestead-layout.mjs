@@ -1,7 +1,7 @@
 import {activeHouse,faceHouseTableChairs,hasGardenVillaFloorplan,isPublishedGardenVilla} from './house-design.mjs';
 import {houseFloorZones} from './house-surfaces.mjs';
 import {fitGardenVilla} from './house-scale.mjs';
-import {WILD_HOMESTEAD} from './overlook-maze-layout.mjs';
+import {WILD_HOMESTEAD,alignOverlookGate,removeOverlookBorderTrees} from './overlook-maze-layout.mjs';
 import {BOARD_TABLE} from './board-table-geometry.mjs';
 
 const size=800;
@@ -97,6 +97,8 @@ export function wildHomestead(design){
    rooms:source.rooms.map(b=>move(b)),
   };
   fitGardenVilla(house,dx,dy);
+  alignOverlookGate(house,dx,dy);
+  removeOverlookBorderTrees(house,dx,dy);
   faceHouseTableChairs(house);
   // The original bay is only clear on the door axis. Keep the save identity
   // derived from the authored position while placing this legacy parked car.

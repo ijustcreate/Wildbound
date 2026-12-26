@@ -99,3 +99,80 @@ test('optional canvas dimensions and title/game/pause/upgrade draw do not requir
  assert(g.draw());assert(draws>100);const d=draws;g.start();g.update(.1,{x:1,y:-1});assert(g.draw());assert(draws>d);g.setPaused();assert(g.draw());g.dispose();
  assert(!g.draw());
 });
+
+test('dash sprints in the chosen direction and cannot repeat by holding X',()=>{
+ const g=createSurvivorGame({seed:82});g.start();const initial=g.inspect().player;
+ g.update(.1,{x:1,secondary:true});const moved=g.inspect();
+ assert(moved.player.x-initial.x>16);assert(moved.state.dashCooldown>3.0);assert(moved.player.inv>0);
+ for(let i=0;i<240;i++){if(g.getState().mode==='upgrade')g.chooseUpgrade(0);else g.update(1/60,{x:1,secondary:true})}
+ assert.equal(g.getState().dashReady,true);
+ if(g.getState().mode==='upgrade')g.chooseUpgrade(0);
+ g.update(1/60,{});g.update(1/60,{y:-1,secondary:true});assert(g.getState().dashCooldown>3.1);
+});
+test('moon sigils are optional single claims, preserved in a checkpoint, reset on a new game',()=>{
+ const g=createSurvivorGame({seed:17});g.start();const target={x:927,y:538};
+ for(let i=0;i<600&&g.getState().moonSigils===0;i++){
+  const state=g.getState();if(state.mode==='upgrade'){g.chooseUpgrade(0);continue;}
+  const p=g.inspect().player,dx=target.x-p.x,dy=target.y-p.y,mag=Math.hypot(dx,dy)||1;g.update(1/30,{x:dx/mag,y:dy/mag,secondary:i%110===0});
+ }
+ assert.equal(g.getState().moonSigils,1);assert.equal(g.getState().region,'FALLEN ABBEY');assert(g.getState().score>=350);
+ const saved=JSON.parse(JSON.stringify(g.exportSave())),restored=createSurvivorGame();assert(restored.importSave(saved));assert.equal(restored.getState().moonSigils,1);
+ for(let i=0;i<30;i++)restored.update(1/60,{});assert.equal(restored.getState().moonSigils,1);
+ restored.restart();assert.equal(restored.getState().moonSigils,0);
+});
+test('checkpoint stores projectile hit history, upgrade choice and RNG; invalid saves leave engine unchanged',()=>{
+ const a=createSurvivorGame({seed:70}),b=createSurvivorGame({seed:1});a.start();
+ for(let i=0;i<5000;i++){const s=a.inspect();if(s.state.mode==='upgrade')break;a.update(1/30,pilot(s,s.state.time))}
+ assert.equal(a.getState().mode,'upgrade');
+ let saved=JSON.parse(JSON.stringify(a.exportSave()));
+ assert.equal(b.importSave({...saved,wave:999}),false);assert.equal(b.getState().mode,'title');
+ assert.equal(b.importSave(saved),true);assert.deepEqual(b.getState(),a.getState());
+ const idx=choose(a.getState().choices);a.chooseUpgrade(idx);b.chooseUpgrade(idx);
+ for(let i=0;i<240;i++){
+   const s=a.inspect();if(s.state.mode==='upgrade'){const j=choose(s.state.choices);a.chooseUpgrade(j);b.chooseUpgrade(j);}
+   else{const m=pilot(s,s.state.time);a.update(1/30,m);b.update(1/30,m);}
+ }
+ assert.deepEqual(a.inspect(),b.inspect());
+ assert(a.setPaused());const paused=a.exportSave();assert(b.importSave(paused));assert.equal(b.getState().mode,'paused');
+});
+
+test('expanded native power catalog has icon for every active and passive ability; all cards have exact categories',async()=>{
+ const {WEAPONS,PASSIVES}=await import('../src/felix-arcade-survivor.mjs');
+ const {SURVIVOR_ICON_IDS,drawSurvivorIcon}=await import('../src/felix-arcade-survivor-icons.mjs');
+ assert.equal(Object.keys(WEAPONS).length,13);assert.equal(Object.keys(PASSIVES).length,10);
+ for(const id of [...Object.keys(WEAPONS),...Object.keys(PASSIVES),'tonic','cache']){assert(SURVIVOR_ICON_IDS.includes(id));let pixels=0;drawSurvivorIcon({fillRect(){pixels++}},id,0,0);assert(pixels>10);}
+ for(const seed of [9,102,722]){const g=createSurvivorGame({seed});g.start();for(let i=0;i<5000;i++){const s=g.inspect();if(s.state.mode==='upgrade'){assert.deepEqual(s.state.choices.map(c=>c.category),['SKILL','UPGRADE','ITEM']);assert(s.state.choices.every(c=>SURVIVOR_ICON_IDS.includes(c.icon)));assert(g.chooseUpgrade(1));break}g.update(1/30,pilot(s,s.state.time))}}
+});
+test('ten path layouts have reciprocal boundaries and full connectivity, vary by seed',async()=>{
+ const {SURVIVOR_LAYOUTS,survivorLayout,survivorPathAt}=await import('../src/felix-arcade-survivor-layout.mjs');assert.equal(SURVIVOR_LAYOUTS.length,10);
+ assert.equal(new Set(SURVIVOR_LAYOUTS.map(l=>l.masks.join(','))).size,10);
+ for(let k=0;k<10;k++){const l=survivorLayout(k),seen=new Set([0]),q=[0];while(q.length){const a=q.pop(),x=a%10,y=Math.floor(a/10);
+ for(let d=0;d<4;d++){if(!(l.masks[a]&(1<<d)))continue;const xx=x+[0,1,0,-1][d],yy=y+[-1,0,1,0][d];assert(xx>=0&&xx<10&&yy>=0&&yy<6);const b=yy*10+xx;assert(l.masks[b]&(1<<((d+2)%4)));if(!seen.has(b)){seen.add(b);q.push(b);}}
+ assert(survivorPathAt(l,x*112+56,y*112+56));}assert.equal(seen.size,60);assert(l.ruins.length>5);}
+});
+test('new enemies start beyond camera, separated, and walk inward; objectives and trails restore safely',()=>{
+ const g=createSurvivorGame({seed:17,rules:{waveSeconds:4}});g.start();let a=g.inspect();const cx=a.player.x-192,cy=a.player.y-108;
+ assert(a.enemies.every(e=>e.x<cx-17||e.x>cx+384+17||e.y<cy-22||e.y>cy+216+17));
+ for(let i=0;i<a.enemies.length;i++)for(let j=0;j<i;j++)assert(Math.hypot(a.enemies[i].x-a.enemies[j].x,a.enemies[i].y-a.enemies[j].y)>=19);
+ const e=a.enemies[0],d0=Math.hypot(e.x-a.player.x,e.y-a.player.y);for(let i=0;i<30;i++)g.update(1/30,{});a=g.inspect();const moved=a.enemies.find(v=>v.uid===e.uid);assert(moved&&Math.hypot(moved.x-a.player.x,moved.y-a.player.y)<d0-8);
+ let zone=false,chest=false,mini=false,slimeTrail=false;
+ for(let i=0;i<1200;i++){let s=g.inspect();if(s.state.mode==='upgrade'){g.chooseUpgrade(1);continue}if(s.state.mode!=='playing')break;zone||=s.objectives.some(o=>o.kind==='zone');chest||=s.objectives.some(o=>o.kind==='chest');mini||=s.enemies.some(e=>e.mini);slimeTrail||=s.trails.length>0;assert(s.trails.length<=126&&s.trails.every(t=>t.t>0&&t.t<=.8));if(zone&&chest&&mini&&slimeTrail)break;g.update(1/30,pilot(s,s.state.time))}
+ assert(zone&&chest&&mini&&slimeTrail,{zone,chest,mini,slimeTrail});
+ const saved=g.exportSave(),b=createSurvivorGame({rules:{waveSeconds:4}});assert(b.importSave(saved));assert.deepEqual(b.inspect().trails,g.inspect().trails);assert.deepEqual(b.getState().objectives,g.getState().objectives);assert.equal(b.getState().layoutId,g.getState().layoutId);
+ const legacy={...saved};for(const k of ['objectives','trails','friendlyZones','miniWaves','regenClock'])delete legacy[k];assert(b.importSave(legacy));assert.equal(b.inspect().trails.length,0);
+});
+
+test('all seven added skill archetypes inflict damage with their own pattern; zone and chest award once',()=>{
+ for(const id of ['fire','boomerang','comet','roots','pulse','cross','moon']){
+   const g=createSurvivorGame({seed:19});g.start();const snap=g.exportSave();snap.p.weapons=[{id,level:5,cd:0}];snap.enemies=snap.enemies.slice(0,1);
+   const e=snap.enemies[0];e.x=snap.p.x+32;e.y=snap.p.y;e.hp=e.maxHp=600;e.age=1;snap.spawnClock=99;snap.burstClock=99;
+   assert(g.importSave(snap));let shot=false,zone=false;
+   for(let i=0;i<120;i++){g.update(1/60,{});shot||=g.inspect().projectiles.some(p=>!p.hostile);zone||=g.inspect().friendlyZones.length>0;}
+   assert((g.inspect().enemies[0]?.hp??0)<600,id+' damage');if(['fire','boomerang','cross'].includes(id))assert(shot,id+' projectile');if(['comet','roots'].includes(id))assert(zone,id+' delayed zone');
+ }
+ const g=createSurvivorGame({seed:18});g.start();const snap=g.exportSave();snap.enemies=[];snap.spawnClock=99;snap.burstClock=99;
+ snap.objectives=[{id:'zone:test',kind:'zone',x:snap.p.x,y:snap.p.y,progress:0,done:false}];assert(g.importSave(snap));
+ for(let i=0;i<500;i++){if(g.getState().mode==='upgrade')g.chooseUpgrade(1);else g.update(1/60,{})}
+ assert(g.getState().objectives.every(o=>o.done));assert.equal(g.getState().objectives.length,2);assert(g.getState().score>=620);
+ const earned=g.getState().score;for(let i=0;i<60;i++)g.update(1/60,{});assert(g.getState().score<=earned+2);
+});

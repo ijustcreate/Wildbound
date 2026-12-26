@@ -1,0 +1,23 @@
+<!doctype html><html><body style="margin:0;background:#203432"><canvas id="all" width="480" height="432"></canvas><script type="module">
+import {RALLY_CARS,drawRallyCar,loadRallyCarAtlas} from '../src/felix-arcade-rally-car-art.mjs';
+import {RALLY_PREVIEW,loadRallyPreview,drawRallyPreview} from '../src/felix-arcade-rally-preview.mjs';
+const c=document.getElementById('all'),ctx=c.getContext('2d',{willReadFrequently:true});
+const cap=c=>c.toDataURL('image/png');const num=n=>(n+1).toString().padStart(2,'0');
+window.runQA=async()=>{
+ const atlas=await loadRallyCarAtlas(),observed=[];ctx.fillStyle='#233c35';ctx.fillRect(0,0,c.width,c.height);
+ const turn=document.createElement('canvas');turn.width=384;turn.height=216;const p=turn.getContext('2d',{willReadFrequently:true});
+ const samples={};
+ for(const [i,car] of RALLY_CARS.entries()){
+  const img=await loadRallyPreview(car.id);if(!img)throw Error('Asset load failed: '+car.id);
+  const x=60+(i%4)*120,y=94+Math.floor(i/4)*108;
+  ctx.fillStyle='#2b493f';ctx.fillRect(x-58,y-94,116,104);ctx.fillStyle='#f4dba2';ctx.font='bold 9px monospace';ctx.textAlign='center';ctx.fillText(num(i)+' '+car.name,x,y-82);
+  const drawn=drawRallyPreview(ctx,{id:car.id,x,y:y-28,heading:Math.PI*.23,scale:.83});observed.push({id:car.id,drawn,size:[img.width,img.height]});
+  if([0,6,8,9,10,11,12].includes(i)){
+   p.clearRect(0,0,384,216);p.fillStyle='#233c35';p.fillRect(0,0,384,216);p.fillStyle='#f4dba2';p.font='bold 9px monospace';p.textAlign='center';p.fillText(car.name,192,12);
+   for(let f=0;f<8;f++){const x=48+(f%4)*96,y=96+Math.floor(f/4)*100;drawRallyPreview(p,{id:car.id,x,y,heading:f*Math.PI/4,scale:.83});}
+   samples[car.id]=cap(turn);
+  }
+ }
+ return {observed,contact:cap(c),samples,missingRejected:drawRallyPreview(ctx,{id:'invalid',x:0,y:0})===false};
+};window.ready=true;
+</script></body></html>

@@ -3,7 +3,7 @@ import {paintCoachSides,paintTrainFrame,paintTrainDeckEdge,paintTrainEndFrames,p
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 import {opaqueLine} from './rendering/railway/opaque-line.mjs';
 import {solidPart} from './rendering/railway/solid-part.mjs';
-import {paintTrainSeat,paintTrainTable,paintTrainMachinery,paintTrainCoachPanels,paintTrainCoachLining,paintTrainAisleCloth,paintTrainRoofDetails,paintTrainPartition,paintTrainPartitionSill,paintTrainCabWindows,paintTrainControls,paintTrainFirebox,paintTrainWallLining} from './train-craft.mjs';
+import {paintTrainSeat,paintTrainTable,paintTrainMachinery,paintTrainCoachPanels,paintTrainCoachLining,paintTrainAisleCloth,paintTrainRoofDetails,paintTrainPartition,paintTrainPartitionSill,paintTrainCabWindows,paintTrainControls,paintTrainFirebox,paintTrainWallLining,paintTrainCabFloor} from './train-craft.mjs';
 import {clipTrainFace,clipTrainLine} from './train-depth-clip.mjs';
 import {drawTrainWreath} from './holiday-decor.mjs';
 import {trainFurniturePainter} from './train-furniture-order.mjs';
@@ -133,7 +133,40 @@ function painter(ctx,car,{riders=[],world=null,occlusionOnly=false,exteriorFront
   visibilityBits?.push(fade?1:0);
   return fade;
  };
- const wallBox=(x,y,z,w,h,depth,color,outline=false)=>{const fade=obscures(x,y,z,w,h,depth);if(signatureOnly)return;if(occlusionOnly&&!fade&&!exteriorFront)return;if(exteriorFront&&sa*x+ca*y<0)return;if(fade&&!occlusionOnly&&!riderClip&&!occlusionCapture)return;wallDrawing=true;if(!fade)box(x,y,z,w,h,depth,color,outline);else{ctx.save();for(let dz=0;dz<depth;dz+=3){const height=z+dz;ctx.globalAlpha=height<27?1:Math.max(.12,.7-.57*((height-20)/45));box(x,y,height,w,h,Math.min(3,depth-dz),color,dz===0&&height<27?outline:false);}ctx.restore();}wallDrawing=false;};
+ // The front cab bulkhead sits behind the boiler in front-facing headings.
+ // It must fade in its original layer, not be replayed over the cylinder.
+ const wallBox=(x,y,z,w,h,depth,color,outline=false)=>{
+  const engineCab=car.kind==='engine',frontWall=engineCab&&Math.abs(x+car.length*.07)<car.length*.026&&h>w*2,
+   beneathBoiler=frontWall&&sa>1e-6;
+  const fade=obscures(x,y,z,w,h,depth);if(signatureOnly&&!engineCab)return;
+  if(engineCab&&fade){
+   const alongX=w>h,span=alongX?w:h,count=span>=34?3:1;
+   for(let i=0;i<count;i++){
+    const offset=(i+.5)*span/count-span/2,xx=x+(alongX?offset:0),yy=y+(alongX?0:offset),ww=alongX?w/count:w,hh=alongX?h:h/count;
+    const localFade=count===1?fade:obscures(xx,yy,z,ww,hh,depth);
+    if(signatureOnly)continue;
+    if(occlusionOnly){if(beneathBoiler||!localFade&&!exteriorFront)continue;}
+    else if(localFade&&!beneathBoiler&&!riderClip&&!occlusionCapture)continue;
+    if(exteriorFront&&sa*xx+ca*yy<0)continue;
+    wallDrawing=true;
+    if(!localFade)box(xx,yy,z,ww,hh,depth,color,count===1&&outline);
+    else{ctx.save();const sill=Math.min(depth,Math.max(0,24-z));if(sill)box(xx,yy,z,ww,hh,sill,color,count===1&&outline);
+     const remaining=depth-sill,steps=Math.ceil(remaining/6);
+     for(let j=0;j<steps;j++){const height=z+sill+j*6;ctx.globalAlpha=Math.max(.14,.54-.34*Math.max(0,height-24)/40);box(xx,yy,height,ww,hh,Math.min(6,z+depth-height),color);}
+     ctx.restore();}
+    wallDrawing=false;
+   }
+   return;
+  }
+  if(signatureOnly)return;
+  if(occlusionOnly&&(!fade&&!exteriorFront||beneathBoiler))return;
+  if(exteriorFront&&sa*x+ca*y<0)return;
+  if(fade&&!occlusionOnly&&!riderClip&&!occlusionCapture)return;
+  wallDrawing=true;
+  if(!fade)box(x,y,z,w,h,depth,color,outline);
+  else{ctx.save();for(let dz=0;dz<depth;dz+=3){const height=z+dz;ctx.globalAlpha=height<27?1:Math.max(.12,.7-.57*((height-20)/45));box(x,y,height,w,h,Math.min(3,depth-dz),color,dz===0&&height<27?outline:false);}ctx.restore();}
+  wallDrawing=false;
+ };
  const windowPane=(x,y,z,w,h)=>{if(outsideBox(x,y,z,w,2,h))return;const fade=obscures(x,y,z,w,2,h);if(signatureOnly)return;if(occlusionOnly&&!fade&&!exteriorFront||fade&&!occlusionOnly&&!riderClip&&!occlusionCapture)return;if(exteriorFront&&sa*x+ca*y<0)return;wallDrawing=true;ctx.save();ctx.globalAlpha*=fade?.2:.65;poly([[x-w/2,y,z],[x+w/2,y,z],[x+w/2,y,z+h],[x-w/2,y,z+h]],'#457881');const colors=vehicleReflectionColors(car,world||{time:0,scenery:[]});ctx.globalAlpha*=.4;for(let row=0;row<3;row++)for(let col=0;col<5;col++){const x0=x-w/2+w*col/5,x1=x-w/2+w*(col+1)/5,z0=z+h*row/3,z1=z+h*(row+1)/3;poly([[x0,y,z0],[x1,y,z0],[x1,y,z1],[x0,y,z1]],colors[(2-row)*8+Math.floor(col*8/5)]);}ctx.globalAlpha=fade?.2:1;
   for(const side of[-1,1]){const edge=x+side*(w/2-1);poly([[edge-.7,y,z],[edge+.7,y,z],[edge+.7,y,z+h],[edge-.7,y,z+h]],'#736347');}
   line([[x-w/2+1,y,z+h],[x+w/2-1,y,z+h]],'#c6b184',1);line([[x-w/2+1,y,z+1],[x+w/2-1,y,z+1]],'#344f53',1);
@@ -202,6 +235,7 @@ export function drawTrainPart(ctx,d,car,part,{time=0,distance=0,speed=0,engine=f
    for(const wall of bunkerWalls.filter(near))paintWall(wall);
 
   }else if(car.kind==='engine'){
+   if(details&&!occlusionOnly)paintTrainCabFloor(p,car,P);
    paintTrainEndFrames(p,car,P);
    // Cab ends stay open at the footboards; doors match the boarding geometry.
    for(const y of[-W/2+3,W/2-3]){const doorway=trainSideDoorSpans(car)[0],front=-L*.12,rear=doorway.max;p.wallBox((rear+front)/2,y,19,front-rear,6,18,P.body,true);p.wallBox((rear+front)/2,y,48,front-rear,5,5,P.lining);for(const x of[doorway.min-2,doorway.max+2,-L*.15])p.wallBox(x,y,36,4,6,28,P.body);p.windowPane((rear+front)/2,y,39,Math.max(12,front-rear-10),10);}
@@ -226,15 +260,16 @@ export function drawTrainPart(ctx,d,car,part,{time=0,distance=0,speed=0,engine=f
    visibilityBits?.push(Number(cutaway));
    for(const o of interior){
     if(isAislePanel(o))continue;
-    if(o.kind==='wall')p.wallBox(o.x,o.y,20,o.w,o.h,27,'#51433e',true);
+    if(o.kind==='wall'&&!(car.kind==='engine'&&o.id==='cab-bulkhead'&&!d.interiors?.[car.id]))p.wallBox(o.x,o.y,20,o.w,o.h,27,'#51433e',true);
     else if(o.kind==='door'){const panel=trainDoorGeometry(o,doors[car.id+':'+o.id]??o.open);p.wallBox(panel.x,panel.y,20,o.w,o.h,25,'#6f4d3c',true);}
    }
+   if(car.kind==='engine')paintTrainCabWindows(p,car,P);
    return;
   }
   const furniture=actorMask||maskFaces?p:trainFurniturePainter(p,car),cups=trainCocoaCups(car,interior).sort((a,b)=>Math.sin(car.a)*(a.x-b.x)+Math.cos(car.a)*(a.y-b.y)),objects=interior.filter(o=>o.id!==omitFurnitureId&&(!tablesOnly||o.kind==='table')&&(!furnitureForeground||['table','seat','console','firebox'].includes(o.kind))).slice().sort((a,b)=>Math.sin(car.a)*(a.x-b.x)+Math.cos(car.a)*(a.y-b.y));
   for(const o of objects){const {x,y,w,h}=o;
    if(isAislePanel(o)){paintTrainPartitionSill(furniture,o,P,doors[car.id+':'+o.id]??o.open);continue;}
-   if(o.kind==='wall'){if(car.kind==='engine')furniture.wallBox(x,y,20,w,h,27,shade(P.body,.82),true);else paintTrainPartition(furniture,o,P,details);}
+   if(o.kind==='wall'){if(car.kind==='engine'){if(o.id!=='cab-bulkhead'||d.interiors?.[car.id])furniture.wallBox(x,y,20,w,h,27,shade(P.body,.82),true);}else paintTrainPartition(furniture,o,P,details);}
    if(o.kind==='door'){const open=doors[car.id+':'+o.id]??o.open,panel=trainDoorGeometry(o,open);furniture.wallBox(panel.x,panel.y,20,w,h,25,'#6f4d3c',true);furniture.box(panel.x+w*.3,y,34,3,4,3,P.lining);}
    if(o.kind==='table'){paintTrainTable(furniture,o,P,isTrainChessTable(car,o));for(const {table,id,x,y,scale} of cups){if(table!==o||cocoaTaken.has(car.id+':'+id))continue;const ring=(radius,z)=>Array.from({length:12},(_,i)=>{const a=i*Math.PI/6;return[x+Math.cos(a)*radius*scale,y+Math.sin(a)*radius*scale,z];});furniture.poly(ring(6,34.5),'#d9c49c',true);furniture.poly(ring(4.5,35),'#eee1bf');const low=ring(3.4,35),high=ring(3.8,41);for(let i=0;i<12;i++){const j=(i+1)%12;furniture.poly([low[i],low[j],high[j],high[i]],i<6?'#c1b18f':'#eee4c7');}furniture.poly(ring(3.8,41),'#fff2cf',true);furniture.poly(ring(2.8,41.5),'#754532');furniture.poly([[x-1.5,y-1,41.7],[x+.5,y-1,41.7],[x+1,y,41.7],[x-1,y+.4,41.7]],'#b27d50');const handle=Array.from({length:10},(_,i)=>{const a=i*Math.PI*2/9;return[x+(4.7+Math.cos(a)*2.2)*scale,y,38+Math.sin(a)*2.5];});furniture.line(handle,'#f2e4c4',1.6);for(let i=0;i<2;i++){const drift=Math.sin(time*2+i)*1.5;furniture.line([[x-1+i*2,y,43],[x+drift-1+i*2,y,46],[x-drift+i*2,y,49]],'#d8e5d16a',1);}}}
 
@@ -245,7 +280,7 @@ export function drawTrainPart(ctx,d,car,part,{time=0,distance=0,speed=0,engine=f
    if(o.kind==='firebox')paintTrainFirebox(furniture,o,engine,Math.sin(car.a)<=1e-6);
    if(o.kind==='lamp'){furniture.box(x,y,20,3,3,24,'#bda05d');furniture.box(x,y,44,9,9,7,'#e9cd87');}
   }
-  if(details&&car.kind==='engine')paintTrainCabWindows(furniture,car,P);
+  if(car.kind==='engine')paintTrainCabWindows(furniture,car,P);
   furniture.flush?.();
  }
  if(part==='machinery'&&car.kind==='engine'){
@@ -360,7 +395,7 @@ function livePart(ctx,d,car,part,options,lookup=false){
  const phase=staticForeground||parkedCoal?0:trainPartPhase(car,part,options.time||0);
  const doors=furniture?Object.entries(options.doors||{}).filter(([k])=>k.startsWith(car.id+':')).map(([k,v])=>k+':'+v).join(','):'';
  const cups=furniture&&!options.occlusionOnly?[...(options.cocoaTaken||[])].filter(k=>k.startsWith(car.id+':')).join(','):'';
- const key=[d.trackRevision||0,car.id,part,angle,car.length,car.width,phase,furniture&&!options.occlusionOnly&&car.kind==='engine'&&options.engine?1:0,options.occlusionOnly?1:0,options.exteriorFront?1:0,walls,doors,cups,part==='wheels'?options.wheelPass:'',part==='body'&&!options.occlusionOnly&&car.kind==='tender'&&options.speed>0?1:0,livery].join('|');
+ const key=[d.trackRevision||0,car.id,part,angle,car.length,car.width,phase,furniture&&!options.occlusionOnly&&car.kind==='engine'&&options.engine?1:0,options.occlusionOnly?1:0,options.exteriorFront?1:0,walls,doors,cups,part==='wheels'?options.wheelPass:'',furniture?car.service:'',part==='body'&&!options.occlusionOnly&&car.kind==='tender'&&options.speed>0?1:0,livery].join('|');
  let cache=livePartCaches.get(d);if(!cache){cache={images:new Map(),pixels:0};livePartCaches.set(d,cache);}let image=cache.images.get(key);
  if(image&&!railwayRasterReady(image.canvas)){cache.images.delete(key);cache.pixels-=image.pixels;image=null;}
  if(!image){

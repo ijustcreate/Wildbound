@@ -4,12 +4,15 @@ import {Game,EVENTS} from '../src/core.mjs';
 import {creatures,applyDefinitions} from '../src/definitions.mjs';
 import {ANACONDA_EVENT,tickAnaconda} from '../src/anaconda.mjs';
 import {ANACONDA_SEGMENTS,ANACONDA_TRAIL_LIMIT,ANACONDA_CLEARANCE,initializeAnaconda,anacondaBody,updateAnacondaBody,anacondaContact,anacondaBounds,anacondaProjectileHit} from '../src/anaconda-body.mjs';
-import {anacondaRenderParts,ANACONDA_ART_CACHE_LIMIT} from '../src/anaconda-art.mjs';
+import {anacondaRenderParts,anacondaVisualPose,ANACONDA_ART_CACHE_LIMIT} from '../src/anaconda-art.mjs';
 import {meleeCanHit} from '../src/melee-geometry.mjs';
 import {startJump,tickJump} from '../src/jumping.mjs';
 import {footprintHit} from '../src/world.mjs';
 import {saveSession,restoreSession} from '../src/session.mjs';
 import {befriendCreature} from '../src/friendly-creatures.mjs';
+import {damageEnemy} from '../src/enemy-damage.mjs';
+import {ITEMS,give} from '../src/items.mjs';
+import {paintAnacondaFang} from '../src/anaconda-fang-art.mjs';
 
 function field(){
   const g=new Game(()=>.42);g.phase='play';g.openingBoard=false;g.terrain.fill('grass');g.scenery=[];g.house=null;g.enemies=[];
@@ -140,3 +143,37 @@ test('editor hunt/melee switches and zero damage are honored by the custom AI',(
   Object.assign(e,{damage:26,speed:46,cooldown:0,state:'windup',timer:.1});const x=e.x,y=e.y;
   tickAnaconda(g,e,[p],.05,creatures.anaconda.stats,{hunt:false,melee:false});assert.equal(e.state,'hunt');assert.equal(e.x,x);assert.equal(e.y,y);assert.equal(hits.length,0);
 });
+
+
+test('anaconda hit recoil targets struck coil and death twitch settles without moving collision segments',()=>{
+ const g=field(),e=snake(g),body=anacondaBody(e),coil=body.segments[20],before=JSON.stringify(body.segments);
+ const p=g.players[0];Object.assign(p,{x:coil.x,y:coil.y+28});
+ assert.ok(damageEnemy(e,12,'physical',{g,p,melee:true,contact:{x:coil.x,y:coil.y}})>0);
+ assert.ok(Math.abs(e.anacondaHitSection-20)<=1);
+ const recoil=anacondaVisualPose(e,20);assert.ok(Math.hypot(recoil.x-coil.x,recoil.y-coil.y)>1);
+ assert.equal(JSON.stringify(body.segments),before);
+ e.flash=0;const settled=anacondaVisualPose(e,20);assert.equal(settled.x,coil.x);assert.equal(settled.y,coil.y);
+ e.hp=0;e.deathTimer=.13;const twitch=anacondaVisualPose(e,20);
+ e.deathTimer=.6;const fading=anacondaVisualPose(e,20);
+ assert.ok(Math.hypot(twitch.x-coil.x,twitch.y-coil.y)>Math.hypot(fading.x-coil.x,fading.y-coil.y));
+ e.deathTimer=1.2;const still=anacondaVisualPose(e,20);e.deathTimer=2.4;assert.deepEqual(anacondaVisualPose(e,20),still);
+ assert.equal(still.x,coil.x);assert.equal(still.y,coil.y);assert.equal(JSON.stringify(body.segments),before);
+});
+
+test('anaconda fang roll one third, pickup stack and native ground/inventory pixel art',()=>{
+ assert.equal(ITEMS.anaconda_fang.name,'Anaconda Fang');assert.ok(ITEMS.anaconda_fang.stack>=99);
+ for(const roll of [.32,.34]){
+  const g=field(),e=snake(g),p=g.players[0];g.random=()=>roll;g.persist=()=>{};
+  e.hp=0;g.update(.05,{});const fangs=g.loot.filter(l=>l.type==='anaconda_fang');
+  assert.equal(fangs.length,Number(roll<1/3));g.update(.05,{});assert.equal(g.loot.filter(l=>l.type==='anaconda_fang').length,fangs.length);
+  if(fangs.length){
+   give(p.inventory,'anaconda_fang',2);Object.assign(p,{x:fangs[0].x,y:fangs[0].y});assert.ok(g.collect(p,fangs[0]));
+   assert.equal(p.inventory.find(i=>i?.type==='anaconda_fang').qty,3);assert.ok(!g.loot.includes(fangs[0]));
+  }
+ }
+ for(const size of [24,48]){
+  const pixels=[],colors=new Set();paintAnacondaFang({fillStyle:'',fillRect(x,y,w,h){assert.ok(Number.isInteger(x)&&Number.isInteger(y)&&w===1&&h===1&&x>=0&&y>=0&&x<size&&y<size);pixels.push([x,y]);colors.add(this.fillStyle);}},size);
+  assert.ok(pixels.length>size*size*.1&&pixels.length<size*size*.4);assert.ok(colors.size>=4);
+ }
+});
+

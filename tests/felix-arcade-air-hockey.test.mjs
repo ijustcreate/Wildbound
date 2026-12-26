@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {AIR_HOCKEY as C,createFelixAirHockeyEngine as make,sweptCircle,hockeyPanelToWorld,hockeyPanelVector} from '../src/felix-arcade-air-hockey.mjs';
+import {AIR_HOCKEY as C,createFelixAirHockeyEngine as make,sweptCircle,hockeyPanelToWorld,hockeyPanelVector,hockeyRankScore} from '../src/felix-arcade-air-hockey.mjs';
 const frame=(e,num=1)=>{for(let i=0;i<num;i++)e.tick(1/60);};
 function ready(match='duo',seed=10){const e=make({seed});e.start(match);frame(e,64);return e;}
 test('directed cabin engine starts, pauses, restarts and returns to lobby',()=>{
@@ -48,4 +48,50 @@ test('portrait panel transforms top to P2 and bottom to P1, preserving playable 
  assert.deepEqual(hockeyPanelToWorld(190,20,rect,true),{x:640,y:180});
  assert.deepEqual(hockeyPanelToWorld(190,660,rect,true),{x:0,y:180});
  assert.deepEqual(hockeyPanelVector(0,-1,true),{x:1,y:0});
+});
+
+test('three solo circuit difficulty presets change serve speed and CPU intercept; versus stays balanced',()=>{
+ const rookie=make({seed:77}),ace=make({seed:77});rookie.start('solo','rookie');ace.start('solo','ace');frame(rookie,64);frame(ace,64);
+ assert.equal(rookie.getState().difficulty,'rookie');assert.equal(ace.getState().difficulty,'ace');
+ assert.ok(Math.hypot(ace.getState().puck.vx,ace.getState().puck.vy)>Math.hypot(rookie.getState().puck.vx,rookie.getState().puck.vy)+60);
+ ace.start('duo','ace');assert.equal(ace.getState().difficulty,'classic');
+});
+test('solo match serializes scores, puck and exact CPU trajectory in paused state, with corruption rejected',()=>{
+ const a=make({seed:32}),b=make({seed:9});a.start('solo','ace');frame(a,200);a.setVector(0,.5,-.8);frame(a,35);
+ const saved=JSON.parse(JSON.stringify(a.exportSave()));
+ assert.equal(b.importSave(saved),true);assert.equal(b.getState().mode,'paused');assert.deepEqual(a.getState().puck,b.getState().puck);
+ b.resume();
+ for(let i=0;i<800;i++){const x=Math.sin(i/80),y=Math.cos(i/70);for(const e of [a,b]){e.setVector(0,x,y);e.tick(1/60);}}
+ for(const k of ['puck','mallets','time','scores','bankShots','bestRally','spin','fastestShot'])assert.deepEqual(a.getState()[k],b.getState()[k],k);
+ assert.equal(b.importSave({...saved,state:{...saved.state,scores:[7,7]}}),false);
+});
+
+test('completed hockey wins score by CPU difficulty, margin and rally; unfinished matches have no rank',()=>{
+ const s={mode:'won',winner:0,scores:[7,3],difficulty:'classic',match:'solo',bestRally:8};
+ assert.equal(hockeyRankScore(s),2408);assert.ok(hockeyRankScore({...s,difficulty:'ace'})>hockeyRankScore(s));
+ assert.equal(hockeyRankScore({...s,mode:'playing'}),0);assert.equal(hockeyRankScore({...s,match:'duo'}),1008);
+});
+
+test('rebalanced speed and puck sizes; touch target remains responsive',()=>{
+ assert.equal(C.puckRadius,16);assert.equal(C.malletRadius,21);assert.equal(C.maxPuckSpeed,727.5);assert.equal(C.maxMalletSpeed,465);
+ const a=ready(),b=ready();const x=a.getState().mallets[0].x;a.setVector(0,1,0);b.setTarget(0,290,180);frame(a,1);frame(b,1);
+ assert.ok(Math.abs(a.getState().mallets[0].x-x-C.maxMalletSpeed/60)<.01);assert.ok(b.getState().mallets[0].x-a.getState().mallets[0].x>1);
+});
+test('larger disc scores in either mouth but cannot slip through the edge beside a post',()=>{
+ for(const side of [0,1]){const e=ready(),p=e.getState().puck,dir=side?1:-1;
+ Object.assign(p,{x:side?C.width-20:20,y:C.height/2-C.goal/2+4,vx:dir*650,vy:0});frame(e,8);assert.deepEqual(e.getState().scores,[0,0]);assert.ok(p.x>=C.puckRadius-1&&p.x<=C.width-C.puckRadius+1);
+ Object.assign(p,{x:side?C.width-10:10,y:C.height/2,vx:dir*650,vy:0});frame(e,5);assert.deepEqual(e.getState().scores,side?[1,0]:[0,1]);}
+});
+test('legacy small-puck checkpoint migrates velocity, rail and mallet clearances; v2 remains exact',()=>{
+ const a=ready(),old=a.exportSave();old.version=1;Object.assign(old.state.puck,{x:10,y:10,vx:960,vy:0});old.state.fastestShot=950;
+ const b=make();assert.ok(b.importSave(old));assert.equal(b.getState().puck.vx,720);assert.equal(b.getState().puck.x,C.puckRadius);assert.equal(b.getState().puck.y,C.puckRadius);assert.equal(b.getState().fastestShot,712.5);
+ const old2=a.exportSave();old2.version=1;const m=old2.state.mallets[0];Object.assign(old2.state.puck,{x:m.x,y:m.y-29,vx:0,vy:0});assert.ok(b.importSave(old2));assert.ok(Math.hypot(b.getState().puck.x-m.x,b.getState().puck.y-m.y)>=C.puckRadius+C.malletRadius);
+ const c=make();assert.ok(c.importSave(b.exportSave()));assert.deepEqual(c.getState().puck,b.getState().puck);
+});
+test('skater appearance is cosmetic only and persisted across restart/save; legacy defaults mallets',()=>{
+ const a=ready('duo',54),b=ready('duo',54);b.setAppearance('skaters');
+ for(let i=0;i<300;i++){const x=Math.sin(i/36),y=Math.cos(i/39);for(const e of [a,b]){e.setVector(0,x,y);e.setVector(1,-x,-y);e.tick(1/60);}}
+ const {appearance:aa,...as}=a.getState(),{appearance:ba,...bs}=b.getState();assert.equal(aa,'mallets');assert.equal(ba,'skaters');assert.deepEqual(as,bs);
+ const c=make();assert.ok(c.importSave(b.exportSave()));assert.equal(c.getState().appearance,'skaters');c.restart();assert.equal(c.getState().appearance,'skaters');
+ const old=a.exportSave();old.version=1;delete old.state.appearance;assert.ok(c.importSave(old));assert.equal(c.getState().appearance,'mallets');
 });

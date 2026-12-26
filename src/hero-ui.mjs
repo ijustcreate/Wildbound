@@ -25,7 +25,7 @@ import {drawBansheeSteps} from './banshee-steps.mjs';
 import {merchantPanel} from './merchant-ui.mjs';
 import {npcDialoguePanel,drawNpcDialoguePortraits} from './npc-dialogue-ui.mjs';
 import {createPortableLibraryReader} from './portable-library-reader.mjs';
-import {libraryPage,libraryBookmark,libraryReadingMode,closeLibraryReader} from './library-loans.mjs';
+import {libraryPage,libraryBookmark,libraryReadingMode,closeLibraryReader,libraryState} from './library-loans.mjs';
 import {measureForgeRows} from './saber-forge-navigation.mjs';
 import {getNpcQuestRevision} from './npc-quest-data.mjs';
 import {quiverType} from './quiver.mjs';
@@ -561,8 +561,8 @@ export class HeroUI {
         const mount=el('div','','portable-library-mount');panel.append(mount);
         panel.portableReaderUi=ui;
         panel.portableReader=createPortableLibraryReader({container:mount,focusOnOpen:p.device==='keyboard'});
-        ui.libraryMode=libraryReadingMode(p);
-        panel.portableReader.open(ui.libraryBook,{mode:ui.libraryMode,page:libraryPage(p,ui.libraryBook),bookmark:libraryBookmark(p,ui.libraryBook),onBookmarkChange:(page,book)=>{if(p.ui===ui&&Number.isInteger(page)){libraryBookmark(p,ui.libraryBook,page);game.persist?.();}},onPageChange:(page,book)=>{if(p.ui===ui&&Number.isInteger(page)&&page!==libraryPage(p,ui.libraryBook)){libraryPage(p,ui.libraryBook,page);game.persist?.();}},onModeChange:mode=>{if(p.ui===ui&&(mode==='book'||mode==='ereader')){const old=libraryReadingMode(p);ui.libraryMode=libraryReadingMode(p,mode);panel.classList.toggle('physical-library-session',mode==='book');this.layoutKey=null;for(const pane of this.splitPanes.values())pane.layoutKey=null;if(old!==mode)game.persist?.();}},onClose:()=>{if(p.ui===ui)closeLibraryReader(p);}});
+        ui.libraryMode=libraryReadingMode(p);const readingState=libraryState(p);readingState.readingLeaves??={};readingState.bookmarkLeaves??={};readingState.readingHighwaterLeaves??={};
+        panel.portableReader.open(ui.libraryBook,{mode:ui.libraryMode,page:libraryPage(p,ui.libraryBook),bookmark:libraryBookmark(p,ui.libraryBook),leaf:readingState.readingLeaves[ui.libraryBook],bookmarkLeaf:readingState.bookmarkLeaves[ui.libraryBook],onBookmarkChange:(page,book,where)=>{if(p.ui===ui&&Number.isInteger(page)){libraryBookmark(p,ui.libraryBook,page);readingState.bookmarkLeaves[ui.libraryBook]=where?.leaf;game.persist?.();}},onPageChange:(page,book,where)=>{if(p.ui===ui&&Number.isInteger(page)&&(page!==libraryPage(p,ui.libraryBook)||readingState.readingLeaves[ui.libraryBook]!==where?.leaf)){const id=ui.libraryBook;const prior=libraryPage(p,id);libraryPage(p,id,page);readingState.readingLeaves[id]=where?.leaf;if(Number.isInteger(where?.visible))readingState.readingHighwaterLeaves[id]=Math.max(readingState.readingHighwaterLeaves[id]??-1,where.visible);if(Number.isInteger(where?.seenSource))readingState.readHighwater[id]=Math.max(readingState.readHighwater[id]??prior,where.seenSource);game.persist?.();}},onModeChange:mode=>{if(p.ui===ui&&(mode==='book'||mode==='ereader')){const old=libraryReadingMode(p);ui.libraryMode=libraryReadingMode(p,mode);panel.classList.toggle('physical-library-session',mode==='book');this.layoutKey=null;for(const pane of this.splitPanes.values())pane.layoutKey=null;if(old!==mode)game.persist?.();}},onClose:()=>{if(p.ui===ui)closeLibraryReader(p);}});
       } else if(p.ui?.shop==='npc-dialogue'){
         panel.npcDialogueControls=this.controllerText(game,p);
         npcDialoguePanel(panel,game,p,button);

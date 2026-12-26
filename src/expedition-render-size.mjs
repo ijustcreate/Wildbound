@@ -11,7 +11,7 @@ export function expeditionCreatureRenderSize(actor){
  if(actor.denQueen)return 156;
  if(actor.spiderling)return 15;
  if(reedShark(actor.kind))return reedSharkScale(actor);
- if(actor.kind==='carnivorous_flower'&&actor.boardPlantScale)return PLAYER_RENDER_SIZE*actor.boardPlantScale;
+ if(actor.kind==='carnivorous_flower'&&(actor.plantScale||actor.boardPlantScale))return PLAYER_RENDER_SIZE*(actor.plantScale||actor.boardPlantScale);
  const base=['elephant','zebra','forest_fox'].includes(actor.kind)?creatureRenderSize(actor.kind):PLAYER_RENDER_SIZE;
  return base*(actor.vixenPresto?1.65:actor.voidFamiliar?.72:actor.wildSlimeRole==='boss'?WILD_SLIME_BOSS_SCALE:actor.holidayReindeer?REINDEER_RENDER_SCALE:1);
 }

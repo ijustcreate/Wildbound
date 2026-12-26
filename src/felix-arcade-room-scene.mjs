@@ -1,21 +1,32 @@
-import {FELIX_ARCADE_NAME,FELIX_ARCADE_CABINETS,FELIX_ARCADE_FURNITURE,FELIX_ARCADE_HEARTH,arcadeCabinetFootprint} from './felix-arcade-layout.mjs';
-import {drawArcadeGround,drawArcadeContactShadows,drawArcadeCabinet,drawArcadeCabinetMarquee,drawArcadeFurniture,drawArcadeHearth} from './felix-arcade-room-art.mjs';
+import {FELIX_ARCADE_NAME,FELIX_ARCADE_CABINETS,FELIX_ARCADE_FURNITURE,FELIX_ARCADE_HEARTH,arcadeCabinetFootprint,nearestArcadeCabinet,nearArcadeAirHockey,FELIX_ARCADE_AIR_HOCKEY} from './felix-arcade-layout.mjs';
+import {drawArcadeAttract,drawArcadeAmbient,drawArcadeGround,drawArcadeContactShadows,drawArcadeCabinet,drawArcadeCabinetMarquee,drawArcadeFurniture,drawArcadeHearth} from './felix-arcade-room-art.mjs';
 import {drawInteractionPrompts} from './interaction-prompts.mjs';
 import {drawPortalFlash} from './portal-transition.mjs';
 import {flooFireGreen} from './floo-travel.mjs';
 import {PLAYER_RENDER_SIZE,creatureRenderSize} from './render-settings.mjs';
 import {expeditionCompanionsFor} from './expedition-companions.mjs';
 import {drawActorGameplayFx} from './gameplay-fx.mjs';
+import {readArcadeLeaderboard} from './felix-arcade-persistence.mjs';
 import {tickFlooCompanion} from './floo-companions.mjs';
+
+let rowCache=null,rowCacheUntil=0;
+function readBoardRows(){
+ const now=globalThis.performance?.now?.()??Date.now();
+ if(rowCache===null||now>=rowCacheUntil){rowCache=readArcadeLeaderboard();rowCacheUntil=now+400;}
+ return rowCache;
+}
 
 export function drawFelixArcadeScene(renderer,g,w,h,bounds,party,promptFor){
  const c=renderer.ctx,t=g.trainTest;
+ const time=t?.time||0;
  drawArcadeGround(c);drawArcadeContactShadows(c);renderer.drawWorldLoot(g,w,h);
+ const owners=Array.from(renderer.cameraOwnerIds||[]);
+ const nearby=new Set(party.filter(p=>!owners?.length||owners.includes(p.id)).map(p=>nearArcadeAirHockey(p)?'air-hockey':nearestArcadeCabinet(p)?.id).filter(Boolean));
  const entries=[
   ...FELIX_ARCADE_CABINETS.map(o=>({depth:o.y+arcadeCabinetFootprint(o).hy,paint:()=>{
-   drawArcadeCabinet(c,o);if(o.playable)drawArcadeCabinetMarquee(c,o);
+   drawArcadeCabinet(c,o,time);drawArcadeAttract(c,o,time);if(nearby.has(o.id))drawArcadeCabinetMarquee(c,o);
   }})),
-  ...FELIX_ARCADE_FURNITURE.map(o=>({depth:o.y+o.hy,paint:()=>drawArcadeFurniture(c,o)})),
+  ...FELIX_ARCADE_FURNITURE.map(o=>({depth:o.y+o.hy,paint:()=>{drawArcadeFurniture(c,o,o.kind==='leaderboard'?readBoardRows():undefined);if(o.kind==='cocktail')drawArcadeAttract(c,o,time);if(nearby.has(o.id))drawArcadeCabinetMarquee(c,o.kind==='air-hockey'?{...o,title:'Air Hockey',theme:'ice'}:o);}})),
   {depth:FELIX_ARCADE_HEARTH.y+2,paint:()=>drawArcadeHearth(c,t?.time||0,{lit:t?.hearthLit?.[FELIX_ARCADE_HEARTH.id]!==false,travel:flooFireGreen(g,FELIX_ARCADE_HEARTH.id)})}
  ];
  const seen=new Set();
@@ -40,7 +51,7 @@ export function drawFelixArcadeScene(renderer,g,w,h,bounds,party,promptFor){
   drawActorGameplayFx(c,g,p,PLAYER_RENDER_SIZE,'front');
  }});
  entries.sort((a,b)=>a.depth-b.depth);for(const e of entries)e.paint();
- renderer.drawCombatProjectiles(g,w,h);renderer.drawCombatEffects(g);
+ drawArcadeAmbient(c,time,actors);renderer.drawCombatProjectiles(g,w,h);renderer.drawCombatEffects(g);
  c.restore();drawPortalFlash(c,g,w,h,renderer.cameraOwnerIds);
  c.save();c.fillStyle='#202232ed';c.fillRect(12,11,139,26);c.fillStyle='#e9dfc2';c.font='bold 12px system-ui';c.textAlign='left';c.textBaseline='alphabetic';c.fillText(FELIX_ARCADE_NAME,20,28);c.restore();
  drawInteractionPrompts(c,renderer,w,h,party.map(player=>({player,prompt:promptFor(g,player)})));

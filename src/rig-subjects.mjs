@@ -336,11 +336,10 @@ export const RIG_SUBJECTS = {
             "head",
             "handL",
             "handR",
-            "footL",
-            "footR",
+            "trailMid", "trailTip",
             "flameCrown",
           ],
-          water_elemental: ["head", "handL", "handR", "footL", "footR", "crest"],
+          water_elemental: ["head", "handL", "handR", "trailMid", "trailTip", "crest"],
           dragon: ["wingTipL", "wingTipR", "frontPawL", "frontPawR", "tailTip"],
           snake: ["segment2", "segment5", "tailTip", "jaw"],
           monkey: ["handL", "handR", "footL", "footR", "tailTip"],
@@ -396,3 +395,4 @@ for(const [kind,info] of Object.entries(REED_SHARKS)){
 }
 export const rigSubject = (name) =>
   RIG_SUBJECTS[name?.startsWith("explorer") ? "player" : name==='baby_spider'?'spider':name==='tsetse'?'tsetse':name];
+

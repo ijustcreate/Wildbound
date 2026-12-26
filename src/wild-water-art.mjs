@@ -1,4 +1,5 @@
 import {beats} from './pixel-beats.mjs';
+import {drawShoreStarfish} from './shore-starfish-art.mjs';
 import {fillStrips,washColors,oceanWashPaths} from './ocean-wash.mjs';
 import {bankRibbon,prepareBankRun,paintBankRun,touchesBlock,bankViewport} from './rendering/railway/bank-geometry.mjs';
 import {brinebellAt,harborDepth} from './brinebell-layout.mjs';
@@ -76,7 +77,7 @@ export function brackishWaterBands(x,y,mask){
   freshShore:mask.shore.filter(([x,y])=>!wildOceanAt(x,y))};
 }
 
-function coastalDepth(x,y){
+export function coastalDepth(x,y){
  const harbor=harborDepth(x,y);
  if(harbor!==null)return harbor;
  const skull=skullRockShoreDepth(x,y);
@@ -440,7 +441,7 @@ function drawWaterBottom(c,mask,bounds,tone){
  c.restore();
 }
 
-export function drawWildWater(c,g,area,{wet,ocean,inland,lake,lagoon,coastalShallows,freshShallows,shelf,coastalBanks,freshBanks,brackish=[]}){
+export function drawWildWater(c,g,area,{wet,ocean,inland,lake,lagoon,coastalShallows,freshShallows,shelf,coastalBanks,freshBanks,brackish=[],starfish=[]}){
  const {left,top,width,height}=area,time=g.time||0;
  c.save();
  c.clip(wet);
@@ -473,6 +474,7 @@ export function drawWildWater(c,g,area,{wet,ocean,inland,lake,lagoon,coastalShal
   c.save();
   c.clip(coastalShallows);
   drawShelf(c,area,shelf);
+  for(const star of starfish)drawShoreStarfish(c,star);
   drawCoastalCaustics(c,area,time);
   c.restore();
  }

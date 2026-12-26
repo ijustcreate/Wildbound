@@ -1,3 +1,4 @@
+import {retireReedSharks} from './reed-shark-data.mjs';
 import {ensureOutfits} from './outfit-keeper.mjs';
 import {hydrateHockeyChestLegacy} from './hockey-rink.mjs';
 import {restoreWildLands, snapshotWildLands} from './wild-lands-session.mjs';
@@ -11,6 +12,7 @@ import { snapshot } from "./rooms.mjs";
 import { generateWorld } from "./world.mjs";
 import { initHero } from "./adventure.mjs";
 import {upgradeHouseFeatures} from './house-design.mjs';
+import {alignOverlookGate,removeOverlookBorderTrees} from './overlook-maze-layout.mjs';
 import {initLivingEcosystem} from './living-ecosystem.mjs';
 import {restoreForestLandscape} from './forest-landscape.mjs';
 import {cancelRobotRepair} from './storage-repair.mjs';
@@ -104,6 +106,14 @@ export function restoreSession(saved) {
     g.phase === "won"&&!houseKeepsWorld(g)
       ? []
       : saved.state.scenery || generateWorld(g.seed).scenery;
+  if(!saved.wilds&&g.house&&!g.house.temple){
+    alignOverlookGate(g.house);
+    const oldTrees=g.house.trees?.slice()||[],removed=removeOverlookBorderTrees(g.house);
+    if(removed.length){
+      const gone=new Set(removed.map(t=>'yard:'+oldTrees.indexOf(t)));
+      g.scenery=g.scenery.filter(t=>!gone.has(t.id)||!removed.some(r=>r.x===t.x&&r.y===t.y&&r.size===t.size));
+    }
+  }
   if(!saved.wilds&&(g.phase!=='won'||houseKeepsWorld(g)))restoreForestLandscape(g,saved.state.forestLandscapeVersion??0);
   for (const p of g.players) {
     const data = structuredClone(p);
@@ -139,5 +149,6 @@ export function restoreSession(saved) {
   initLivingEcosystem(g);
   tickCharmStatuses(g,0);
   if(!saved.wilds){ensureOldWells(g);upgradeCemeteryFeatures(g);}
+  retireReedSharks(g,true);
   return g;
 }

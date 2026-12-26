@@ -1,0 +1,53 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="../src/felix-arcade-cabinet.css"><style>body{margin:0;background:#21383a;color:#f5dfb5}canvas{image-rendering:pixelated}</style></head><body><script type="module">
+import {createWildboundRallyGame,RALLY_TRACKS,RALLY_CARS,rallyPoint,rallySurface} from '../src/felix-arcade-rally.mjs';
+import {rallyLandscape,rallyChassis,RALLY_WORLD} from '../src/felix-arcade-rally-environment.mjs';
+import {nearestSample} from '../src/felix-arcade-rally-geometry.mjs';
+import {openFelixArcadeCabinet,closeFelixArcadeCabinet,tickFelixArcadeCabinet} from '../src/felix-arcade-cabinet.mjs';
+import {readArcadeSave} from '../src/felix-arcade-persistence.mjs';
+const checks=[],images={},ok=(m,v)=>{if(!v)throw Error(m);checks.push(m)};
+const capture=(name,c)=>images[name]=c.toDataURL('image/png'),signed=p=>p.vx*Math.sin(p.heading)-p.vy*Math.cos(p.heading);
+const tick=(g,n,input={})=>{for(let i=0;i<n;i++)g.update(1/60,input)};
+function point(tr,u,lane=0,speed=70){const p=rallyPoint(tr,u),x=p.x+p.normalX*lane,y=p.y+p.normalY*lane,n=nearestSample(tr,{x,y});return {x,y,heading:p.angle+Math.PI/2,vx:p.tangentX? p.tangentX*speed:Math.cos(p.angle)*speed,vy:Math.sin(p.angle)*speed,speed,hint:n.index,lastDistance:n.sample.distance};}
+function place(g,p,{finished=false,time=5}={}){const d=g.exportSave();d.mode='playing';d.countdown=0;d.time=time;d.camX=p.x;d.camY=p.y;Object.assign(d.player,{finishTime:null,finishPosition:0,...p});
+ for(const [i,r] of d.rivals.entries()){r.finishTime=finished?time-i*.5:null;r.laps=finished?3:0;r.earnedGate=finished?12:0;r.x=80+i*16;r.y=400+i*16;}
+ d.finishers=finished?d.rivals.map(r=>r.driver):[];
+ if(!g.importSave(d))throw Error('Test checkpoint failed');g.setPaused(false);return d;
+}
+async function run(){
+ for(let i=0;i<3;i++){
+  const tr=RALLY_TRACKS[i],c=document.createElement('canvas'),g=createWildboundRallyGame({canvas:c,seed:42});await g.assetsReady;g.selectTrack(i);g.start();
+  // The actual fence plane, native player and neighboring landscaping.
+  const h=RALLY_CARS[0],q=rallyChassis(h,Math.PI/2),x=RALLY_WORLD.right-q.extentX-2,y=300,n=nearestSample(tr,{x,y});
+  place(g,{x,y,heading:Math.PI/2,vx:60,vy:0,speed:60,hint:n.index,lastDistance:n.sample.distance});g.draw();capture(tr.id+'-outer-fence',c);tick(g,5,{fire:true});ok(tr.id+' actual boundary impact',g.getState().collisions>0);
+  g.start();
+  const boost=[.095,.06,.103][i];place(g,point(tr,boost*tr.totalLength,0,65));g.draw();capture(tr.id+'-boost-strip',c);tick(g,1,{});ok(tr.id+' strip applies velocity boost',g.getState().boost>0);g.draw();capture(tr.id+'-boost-active',c);
+  const mu=[.43,.33,.22][i],side=i===2?-1:1;
+  g.start();place(g,point(tr,mu*tr.totalLength,side*tr.width*.31,65));tick(g,2,{fire:true});ok(tr.id+' physical rounded mud patch',g.getState().surface==='mud');g.draw();capture(tr.id+'-mud',c);
+  g.start();const layout=rallyLandscape(tr,42),tree=layout.trees.find(t=>t.x>RALLY_WORLD.left+50&&t.x<RALLY_WORLD.right-40&&t.y>RALLY_WORLD.top+35&&t.y<RALLY_WORLD.bottom-35&&nearestSample(tr,t).distance>tr.width*.5+49&&layout.trees.every(o=>o===t||Math.hypot(o.x-(t.x-q.halfLength-t.radius-1),o.y-t.y)>25));ok(tr.id+' valid offroad tree',!!tree);
+  const tx=tree.x-q.halfLength-tree.radius-.6,ty=tree.y,nt=nearestSample(tr,{x:tx,y:ty});
+  place(g,{x:tx,y:ty,heading:Math.PI/2,vx:88,vy:0,speed:88,hint:nt.index,lastDistance:nt.sample.distance});
+  g.draw();capture(tr.id+'-standing-tree',c);tick(g,5,{fire:true});ok(tr.id+' actual tree fell',g.snapshot().fallenTrees.some(f=>f.id===tree.id));g.draw();capture(tr.id+'-tree-falling',c);
+  tick(g,35,{secondary:true});g.draw();capture(tr.id+'-fallen-tree',c);g.dispose();
+ }
+ const tr=RALLY_TRACKS[0],c=document.createElement('canvas'),g=createWildboundRallyGame({canvas:c,seed:42});await g.assetsReady;g.start();
+ let d=place(g,point(tr,40,0,170));const ai=d.rivals[0];Object.assign(ai,point(tr,330,0,220));const q=rallyPoint(tr,330);ai.vx=Math.cos(q.angle)*135+q.normalX*77;ai.vy=Math.sin(q.angle)*135+q.normalY*77;
+ d.camX=d.player.x;d.camY=d.player.y;g.importSave(d);g.setPaused(false);tick(g,12,{secondary:true});ok('player hard brake makes native marks',g.getSkidMarks().some(m=>m.driver==='YOU'));ok('CPU drift makes marks too',g.getSkidMarks().some(m=>m.driver===ai.driver));g.draw();capture('hard-brake-tire-marks',c);
+ g.start();place(g,{...point(tr,tr.totalLength-14,0,70),laps:2,nextGate:4,earnedGate:11,penalty:25,progress:tr.totalLength*3-14},{finished:true,time:50});g.draw();capture('rivals-finished-alerts',c);
+ for(let i=0;i<34&&g.getState().mode==='playing';i++)g.update(1/60,{fire:true});ok('last-place player result appears at valid third lap immediately',g.getState().lap===3&&g.getState().mode==='lost'&&g.getState().finishTime>g.getState().time+20);g.draw();capture('immediate-final-result',c);
+ g.dispose();
+ // Real native cabinet ownership routes: keep X held across host frames.
+ const make=(id,device)=>({id,device,name:'Road QA '+id,profileId:'road-qa-'+id,hp:100,wildLandsRoom:'felix-arcade'});
+ const player=make(555,'keyboard'),game={phase:'play',players:[player],trainTest:{design:{activeRoom:'felix-arcade',wildLands:true},expeditionRoomActors:{}}};
+ const modal=()=>document.querySelector('#felix-arcade-cabinet[open]'),frames=n=>{for(let i=0;i<n;i++)tickFelixArcadeCabinet(game,null,1/60);};
+ ok('native Rally keyboard host opens',openFelixArcadeCabinet({game,playerId:555,gameId:'wildbound-rally',seed:42}));modal().querySelector('.cab-start').click();frames(200);
+ modal().dispatchEvent(new KeyboardEvent('keydown',{code:'KeyX',bubbles:true,cancelable:true}));frames(30);closeFelixArcadeCabinet();
+ ok('native keyboard held X stores negative physical velocity',signed(readArcadeSave('wildbound-rally',player).player)<-2);
+ const touch=make(556,'keyboard');game.players=[touch];ok('native Rally touch host opens',openFelixArcadeCabinet({game,playerId:556,gameId:'wildbound-rally',seed:42}));modal().querySelector('.cab-start').click();frames(200);
+ modal().querySelector('.cab-secondary').dispatchEvent(new PointerEvent('pointerdown',{pointerId:44,button:0,bubbles:true,cancelable:true}));frames(30);closeFelixArcadeCabinet();
+ ok('native touch brake button hold stores reverse',signed(readArcadeSave('wildbound-rally',touch).player)<-2);
+ const padPlayer=make(557,'pad:0');game.players=[padPlayer];ok('native Rally gamepad owner opens',openFelixArcadeCabinet({game,playerId:557,controllerIndex:0,gameId:'wildbound-rally',seed:42}));const pad=(held=[],prev=[])=>modal().stepFelixArcadeController({index:0,axes:[0,0],buttons:Array.from({length:16},(_,i)=>({pressed:held.includes(i)}))},prev);pad();pad([0]);pad();frames(200);pad([2]);frames(30);closeFelixArcadeCabinet();
+ ok('native gamepad X hold stores reverse',signed(readArcadeSave('wildbound-rally',padPlayer).player)<-2);
+ return {checks,images};
+}
+run().then(v=>window.receipt=v).catch(e=>window.receipt={checks,images,error:e.stack});
+</script></body></html>

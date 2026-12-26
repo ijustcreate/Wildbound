@@ -16,3 +16,18 @@ export const REED_SHARK_HABITATS = [
 ];
 export const reedSharkHabitat = id => REED_SHARK_HABITATS.find(field=>field.id===id);
 
+
+// Retired from gameplay at Felix's request. Keep the original art, rigs and
+// authored planting fields available without reviving the old encounters.
+export const REED_SHARKS_ENABLED=false;
+export function retireReedSharks(game,deep=false){
+ if(REED_SHARKS_ENABLED||!game)return 0;
+ const t=game.trainTest,groups=[game];
+ if(deep){groups.push(...Object.values(game.houseWorlds?.worlds||{}),...Object.values(t?.expeditionRoomActors||{}),...Object.values(t?.wildBiomeRoomActors||{}),t?.hollowActors,t?.hollowSurfaceActors);}
+ let removed=0;const visited=new Set();
+ for(const layer of groups){if(!layer||visited.has(layer)||!Array.isArray(layer.enemies))continue;visited.add(layer);
+  const n=layer.enemies.length;if(layer.enemies.some(e=>reedShark(e?.kind)))layer.enemies=layer.enemies.filter(e=>!reedShark(e?.kind));removed+=n-layer.enemies.length;
+ }
+ if(deep&&t?.wildBiomeSpawns)for(const key of Object.keys(t.wildBiomeSpawns))if(key.startsWith('reed-shark:'))delete t.wildBiomeSpawns[key];
+ return removed;
+}

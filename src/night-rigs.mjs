@@ -256,7 +256,15 @@ export function nightAction(kind, actor = {}, model = nightMotions[kind]) {
   }
   if(actor.faunaCombat){const phase=actor.faunaCombat.phase;if(kind==='zebra'&&phase==='windup')return valid('rear')||'idle';if(kind==='pelican')return valid(phase==='windup'?'flap':phase==='charge'?'charge':'fly')||'idle';}
   if(kind==='scorpion_boss'&&actor.night?.phase==='windup')return actor.night.strike==='sting'?'sting':'pincer';
-  if(kind==='werewolf'&&actor.night?.phase==='windup')return 'pounce';
+  if(kind==='werewolf'){
+    const phase=actor.night?.phase;
+    if(phase==='howl')return valid('howl')||'idle';
+    if(phase==='windup'||phase==='pounce'||actor.state==='charge'||actor.state==='attack')return 'pounce';
+    if(phase==='recover'&&!actor.moving)return 'idle';
+    // Idle is the brain's ordinary locomotion phase, not an animation. Real
+    // travel must beat both night.phase and the stale actor.state fallback.
+    if(actor.moving||Math.hypot(actor.vx||0,actor.vy||0)>2)return valid(actor.movementGait==='walk'?'walk':'run')||'walk';
+  }
   if(kind==='fox'&&actor.night?.phase==='windup')return 'bite';
   if(kind==='squashling'&&actor.night?.phase==='windup')return 'attack';
   if (actor.night?.phase && actor.state !== 'stampede') {
@@ -297,6 +305,13 @@ export function nightFrame(kind, actor, time, model = nightMotions[kind]) {
   // countdowns, finish the collapse once, then hold until corpse removal.
   if (['death', 'wilt'].includes(action) && Number.isFinite(actor.deathTimer))
     return Math.min(clip.length - 1, Math.max(0, actor.deathTimer) * clip.fps);
+  if(kind==='werewolf'&&actor.moving&&['walk','run'].includes(action)&&Number.isFinite(actor.step)){
+    // Core moveActor increments step by actual displacement * .13. The
+    // imported contact motions have approximately 48/60 model-unit strides.
+    // Scale to the real 47-world-unit native body; repeat distance, not time.
+    const stride=(clip.stride|| (action==='walk'?48:60))*creatureRenderSize(kind)/48;
+    return actor.step/.13*(clip.length-1)/stride+(actor.id||0)*.73;
+  }
   if(actor.state==='stampede'&&clip.stride&&Number.isFinite(actor.step)){
     const distance=actor.step/.13;
     return distance*clip.length*48/(clip.stride*creatureRenderSize(kind))+(actor.id||0)*.73;

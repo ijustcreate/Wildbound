@@ -41,7 +41,9 @@ function reachableHearth(g,p,shop,nearby=false){
  const room=train.design.activeRoom||null;
  return network(g,shop).find(hearth=>{
   const {x,y}=hearth.approach||hearth;
-  return hearth.room===room&&Math.abs(p.x-x)<=(nearby?32:11)&&p.y>=y-13&&p.y<=y+(nearby?38:1);
+  // Prompt on the exterior threshold. Custom off-centre approaches (Greyhaven) stay valid.
+  const front=Math.max(y,hearth.y+11);
+  return hearth.room===room&&Math.abs(p.x-x)<=(nearby?32:11)&&p.y>=y-13&&p.y<=front+(nearby?38:6);
  });
 }
 

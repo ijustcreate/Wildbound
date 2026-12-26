@@ -1,45 +1,56 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { markSkunkAttacked } from '../src/skunk-state.mjs';
-import { tickSkunkActor, tickSkunkClouds } from '../src/skunk-behavior.mjs';
+import {markSkunkAttacked} from '../src/skunk-state.mjs';
+import {tickSkunkActor,tickSkunkClouds} from '../src/skunk-behavior.mjs';
+import {duringCrowd} from '../src/crowd-grid.mjs';
 
-function arena() {
-  const player={id:1,x:40,y:0,hp:100,invuln:0};
-  const skunk={id:2,kind:'skunk',x:0,y:0,hp:40,speed:54,faceX:1,faceY:0};
-  const foe={id:3,kind:'test_target',x:25,y:0,hp:100};
-  const game={time:0,players:[player],enemies:[skunk,foe],effects:[],moveActor(a,dx,dy){a.x+=dx;a.y+=dy;return Math.hypot(dx,dy);},hurt(p,amount){p.hp=Math.max(0,p.hp-amount);this.effects.push({x:p.x,y:p.y-25,text:`−${amount}`,color:'#ff9c86',life:.8});}};
-  return {game,player,skunk,foe};
+function arena(){
+ const skunk={id:2,kind:'skunk',x:0,y:0,hp:40,speed:54,faceX:1,faceY:0};
+ const player={id:1,x:40,y:0,hp:100};
+ const game={time:0,players:[player],enemies:[skunk],effects:[],moveActor(a,dx,dy){a.x+=dx;a.y+=dy;return Math.hypot(dx,dy);}};
+ return {game,skunk,player};
 }
-
-test('skunk normally flees, but only an actual hit starts its tail-origin spray',()=>{
-  const {game,player,skunk}=arena();
-  assert.equal(tickSkunkActor(game,skunk,.1,[player]),true);
-  assert.ok(skunk.x<0,'moves away from the nearby player');
-  assert.equal(skunk.skunkCloud,undefined);
-  skunk.x=0;markSkunkAttacked(game,skunk,player);
-  assert.equal(tickSkunkActor(game,skunk,.1,[player]),true);
-  assert.ok(skunk.skunkCloud);
-  assert.ok(skunk.skunkCloud.x>skunk.x,'cloud originates behind the facing direction at the tail');
-  assert.equal(skunk.skunkSprayReadyAt,60);
+test('skunk flees players and even a direct hit never attacks or creates poison',()=>{
+ const {game,player,skunk}=arena();
+ assert.equal(tickSkunkActor(game,skunk,.1,[player]),true);
+ assert.ok(skunk.x<0);assert.equal(skunk.animationAction,'scurry');
+ skunk.x=0;markSkunkAttacked(game,skunk,player);
+ tickSkunkActor(game,skunk,.1,[player]);
+ assert.ok(skunk.x<0);assert.equal(skunk.state,'flee');
+ assert.equal(skunk.faction,'neutral');assert.equal(skunk.damage,0);assert.equal(skunk.aggro,false);
+ assert.equal(skunk.skunkCloud,undefined);assert.equal(game.effects.length,0);assert.equal(player.hp,100);
 });
-
-test('skunk cloud ticks once per two seconds inside radius, adds green numbers, expires, and cooldown is one minute',()=>{
-  const {game,player,skunk,foe}=arena();
-  markSkunkAttacked(game,skunk,player);tickSkunkActor(game,skunk,.01,[player]);
-  const cloud=skunk.skunkCloud;
-  const poison=(target,amount)=>{const dealt=Math.min(target.hp,amount);target.hp-=dealt;return dealt;};
-  tickSkunkClouds(game,1.99,poison);assert.equal(player.hp,100);assert.equal(foe.hp,100);
-  tickSkunkClouds(game,.01,poison);assert.equal(player.hp,98);assert.equal(foe.hp,98);
-  assert.equal(game.effects.find(fx=>fx.text)?.color,'#ade96e');
-  tickSkunkClouds(game,1.99,poison);assert.equal(player.hp,98);
-  tickSkunkClouds(game,.01,poison);assert.equal(player.hp,96);assert.equal(foe.hp,96);
-  const outside={id:3,x:500,y:500,hp:100};game.players.push(outside);
-  tickSkunkClouds(game,8,poison);assert.equal(player.hp,90);assert.equal(foe.hp,90);assert.equal(outside.hp,100);
-  assert.equal(skunk.skunkCloud,null);
-  assert.equal(game.effects.some(fx=>fx.skunkCloud),false);
-  tickSkunkActor(game,skunk,.5,[player]);
-  game.time=30;markSkunkAttacked(game,skunk,player);tickSkunkActor(game,skunk,.01,[player]);assert.equal(skunk.skunkCloud,null);
-  game.time=60;tickSkunkActor(game,skunk,.01,[player]);assert.ok(skunk.skunkCloud);
-  assert.equal(cloud.pulse,5,'the expired cloud recorded its five scheduled pulses');
-  assert.equal(skunk.skunkCloud.pulse,0,'new spray begins a fresh cloud cadence');
+test('fox, wolf and spider variants are independently avoided, even without a nearby player',()=>{
+ for(const kind of ['fox','forest_fox','fox_kit','arctic_fox','wolf','murk_wolf','werewolf','spider','baby_spider','jumping_spider','tarantula','den_spider']){
+  const {game,skunk,player}=arena();player.x=500;
+  game.enemies.push({kind,hp:50,x:0,y:75});
+  tickSkunkActor(game,skunk,.1,[]);
+  assert.ok(skunk.y<0,kind+' should trigger fleeing');
+ }
+});
+test('the live crowd grid detects nearby predators without considering unrelated creatures, hidden tiers or vehicle passengers',()=>{
+ const {game,skunk,player}=arena();player.trainRide={};
+ game.enemies.push({kind:'boar',x:40,y:0,hp:80},{kind:'wolf',x:20,y:0,hp:30,redwoodTier:1});
+ for(let i=0;i<30;i++)game.enemies.push({kind:'forest_fox',hp:30,x:500+i,y:0});
+ duringCrowd(game,game.enemies,()=>8,()=>tickSkunkActor(game,skunk,.1,[]));
+ assert.equal(skunk.animationAction,'freeze');assert.equal(skunk.x,0);
+ const fox={kind:'forest_fox',hp:50,x:0,y:90};game.enemies.push(fox);
+ duringCrowd(game,game.enemies,()=>8,()=>tickSkunkActor(game,skunk,.1,[]));
+ assert.ok(skunk.y<0);assert.equal(skunk.animationAction,'scurry');
+});
+test('a blocked straight escape tries lateral paths; at exact overlap no NaN; old poison is retired harmlessly',()=>{
+ const {game,skunk,player}=arena();let moves=0;
+ game.moveActor=(a,dx,dy)=>{moves++;if(Math.abs(dy)>.1){a.x+=dx;a.y+=dy;}};
+ tickSkunkActor(game,skunk,.1,[player]);assert.ok(moves>1);assert.ok(skunk.x<0);
+ player.x=skunk.x;player.y=skunk.y;tickSkunkActor(game,skunk,.1,[player]);
+ assert.ok(Number.isFinite(skunk.x)&&Number.isFinite(skunk.y));
+ skunk.skunkCloud={age:0};game.effects=[{skunkCloud:true},{text:'keep'}];
+ tickSkunkClouds(game,5,()=>{throw Error('no poison allowed');});
+ assert.equal(skunk.skunkCloud,null);assert.deepEqual(game.effects,[{text:'keep'}]);assert.equal(player.hp,100);
+});
+test('bonded and controlled skunks keep their existing player-controlled companion route',()=>{
+ for(const fields of [{faction:'ally'},{allyOwner:'test'},{controlledBy:1}]){
+  const {game,skunk}=arena();Object.assign(skunk,fields);
+  assert.equal(tickSkunkActor(game,skunk,.1),false);assert.equal(skunk.x,0);
+ }
 });

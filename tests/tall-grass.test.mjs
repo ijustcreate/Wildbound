@@ -4,7 +4,7 @@ import {generateWorld} from '../src/world.mjs';
 import {Game} from '../src/core.mjs';
 import {saveSession,restoreSession} from '../src/session.mjs';
 import {clearingDistance,restoreForestLandscape,routeDistance} from '../src/forest-landscape.mjs';
-import {burnTallGrass,createHouseShortGrass,createForestTallGrass,drawGrassProp,grassPalette,igniteTallGrassAt,tickTallGrass} from '../src/tall-grass.mjs';
+import {burnTallGrass,grassRootBurned,createHouseShortGrass,createForestTallGrass,drawGrassProp,grassPalette,igniteTallGrassAt,tickTallGrass} from '../src/tall-grass.mjs';
 import {lightTorchFire} from '../src/night-equipment.mjs';
 import {tickHazards} from '../src/hazards.mjs';
 
@@ -70,10 +70,36 @@ test('a travelling world fireball chars the clumps along its visible flight path
  const {g}=field(),patches=[tuft(500),tuft(548),tuft(596)];g.scenery=patches;
  g.fireballs=[{x:480,y:514,vx:480,vy:0,life:2,trail:.2,damage:1,burnDamage:1}];
  tickHazards(g,.1);
- assert.ok(patches.some(p=>p.charred));
+ assert.ok(patches.some(p=>p.grassBurnMarks?.length));
+ assert.ok(patches.every(p=>!p.charred&&!p.cut));
+ assert.equal(patches[2].grassBurnMarks,undefined);
 });
 
 test('grass palettes support authored tint and shade overrides without changing gameplay scale',()=>{
  const natural=grassPalette({grassPalette:'forest'},'forest'),gold=grassPalette({grassPalette:'forest',grassTint:'#d69945',grassShade:.72},'forest');
  assert.equal(natural.length,4);assert.equal(gold.length,4);assert.notDeepEqual(gold,natural);
+});
+
+
+test('player fire bolt and enemy projectiles scorch bounded grass and wheat roots but leave neighboring rows intact',()=>{
+ for(const kind of ['grass','wheat'])for(const source of ['player','enemy','ice']){
+  const {g,p}=field();p.x=300;p.y=300;
+  g.projectileBlocked=(x)=>x>=525;g.house=null;g.weather=null;
+  const near={...tuft(510),size:80,grassVariant:kind==='wheat'?'wheat':undefined};
+  const adjacent={...tuft(595),size:80,grassVariant:near.grassVariant},row={...tuft(510),rootY:575,y:543,id:'other-row',size:80,grassVariant:near.grassVariant};
+  g.scenery=[near,adjacent,row];
+  if(source==='player')g.spells=[{x:490,y:514,vx:260,vy:0,life:2,remaining:200,damage:1,owner:p.id,size:6,fire:true}];
+  else g.fireballs=[{x:490,y:514,vx:260,vy:0,life:2,trail:.2,damage:1,burnDamage:1,ice:source==='ice'}];
+  if(source==='player')g.tickProjectiles(.2);else tickHazards(g,.2);
+  if(source==='ice'){assert.equal(near.grassBurnMarks,undefined);continue;}
+  assert.ok(near.grassBurnMarks?.length,kind+' '+source);
+  assert.ok(grassRootBurned(near,515,514));assert.equal(grassRootBurned(near,510,549),false);
+  assert.ok(!near.cut&&!near.charred);
+  assert.equal(adjacent.grassBurnMarks,undefined);assert.equal(row.grassBurnMarks,undefined);
+  for(let i=0;i<20;i++)tickTallGrass(g,.1);
+  assert.ok(!near.cut&&!near.charred&&!adjacent.cut&&!row.cut);
+  assert.equal(adjacent.grassBurnMarks,undefined);assert.equal(row.grassBurnMarks,undefined);
+  const state=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
+  assert.ok(state.scenery.find(s=>s.id===near.id)?.grassBurnMarks?.length);
+ }
 });

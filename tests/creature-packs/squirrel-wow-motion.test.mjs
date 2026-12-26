@@ -39,13 +39,13 @@ test('squirrel Stand, Walk and Run become cloned finite native clips at source t
   assert.equal(SQUIRREL_WOW_MOTION.provenance.sourceClips.scamper.donorAnimation, 'Run');
 });
 
-test('squirrel native rig uses donor idle/walk/run while retaining its custom jump', () => {
+test('current squirrel native rig uses Hearth Mouse motion; historical donor data remains intact', () => {
   const subject = CREATURE_PACK.subjects.squirrel;
   const model = subject.defaults();
-  assert.deepEqual(model.joints.head.position, [0, 6, 18]);
-  assert.equal(model.clips.freeze.length, 48);
-  assert.equal(model.clips.walk.length, 17);
-  assert.equal(model.clips.scamper.length, 16);
+  assert.equal(model.squirrelMouseRevision, 1);
+  assert.equal(model.clips.freeze.length, 54);
+  assert.equal(model.clips.walk.length, 9);
+  assert.equal(model.clips.scamper.length, 10);
   assert.equal(model.clips.leap.length, 10);
   assert.equal(model.clips.leap.loop, false);
   assert.deepEqual(model.palette, subject.defaults().palette);

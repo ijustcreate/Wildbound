@@ -3,6 +3,7 @@ import {whaleDeepWater,whaleWaterRegion,WHALE_WATERS,randomWhaleShore,isWhaleSho
 import {whaleBoatBlocked,whaleWaterWalkable,whaleDeckWalkable,WHALE_LADDER,WHALE_DOOR,WHALE_FISHING} from './whale-layout.mjs';
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
 import {startFlooTravel} from './floo-travel.mjs';
+import {hearthBlocks} from './floo-footprint.mjs';
 import {ALLEY_SHOP_HEARTH,completeHearthTravel} from './diagon-alley.mjs';
 import {planWildGroundArrivals} from './wrong-turn-travel.mjs';
 import {enableExpeditionLayers,expeditionPlayers,withExpeditionTravellers} from './expedition-player-layers.mjs';
@@ -203,7 +204,7 @@ export function whaleRoomStep(g,p,input,old,dt){
  let x=p.roomX+nx/n*speed*dt,y=p.roomY+ny/n*speed*dt;
  if(!p.whaleDeck){const current=whaleCurrent(p.roomX,p.roomY,whaleTime(g));x+=current.x*dt;y+=current.y*dt;}
  if(p.whaleCabin){x=Math.max(365,Math.min(540,x));y=Math.max(220,Math.min(290,y));
-  if(x<412&&y>218||x>414&&x<465&&y<255||x>503&&y>232&&y<273){x=p.roomX;y=p.roomY;}
+  if(x<412&&y>218||x>503&&y>232&&y<273||hearthBlocks(WHALE_HEARTH,x,y,8,{x:p.roomX,y:p.roomY})){x=p.roomX;y=p.roomY;}
  }
  else if(p.whaleDeck){if(!whaleDeckWalkable(x,y)){if(whaleDeckWalkable(p.roomX,y))x=p.roomX;else if(whaleDeckWalkable(x,p.roomY))y=p.roomY;else{x=p.roomX;y=p.roomY;}}}
  else{({x,y}=moveWhaleSwimmer(p.roomX,p.roomY,x-p.roomX,y-p.roomY,whaleTime(g)));}

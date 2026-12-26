@@ -2,12 +2,14 @@ export const DEFAULT_TRAIN_PAINT=Object.freeze({
  body:'#9b3546',lining:'#d8b66e',roof:'#34424b',wood:'#ad8055',seats:'#a44250',glass:'#9dc7c6',
 });
 
-const TRACK_B_BODY='#314d72';
+export const BLUE_TRAIN_SERVICE='A';
+export const SCARLET_TRAIN_SERVICE='B';
+const BLUE_TRAIN_BODY='#314d72';
 
 function trainBodyPaint(design,car){
  const {body}=design.paint;
  // The two Wild Lands services share an authored palette, including in older saves.
- return design.wildLands&&car.service==='B'&&body.toLowerCase()===DEFAULT_TRAIN_PAINT.body?TRACK_B_BODY:body;
+ return design.wildLands&&car.service===BLUE_TRAIN_SERVICE&&body.toLowerCase()===DEFAULT_TRAIN_PAINT.body?BLUE_TRAIN_BODY:body;
 }
 
 export function trainLiveryPaint(design,car){

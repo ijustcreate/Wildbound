@@ -2154,6 +2154,8 @@ export const adventureMethods = {
       material(e.x, e.y + 8, "web_silk", 1, "Spider silk");
     if (["lion", "tiger", "panther", "white_lion", "snow_leopard", "wolf", "boar"].includes(e.kind))
       material(e.x, e.y + 8, "beast_fang", 1, "Beast remains");
+    if(e.kind==='anaconda'&&this.random()<1/3)
+      this.dropLoot(e.x,e.y+8,'anaconda_fang',1,'Anaconda remains');
     if (e.lanternBearer)
       this.dropLoot(e.x, e.y - 18, "lantern", 1, "Skeleton lantern", true);
     if (!gearDropped&&e.kind==='archer'&&this.random()<.025) {

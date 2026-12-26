@@ -66,3 +66,10 @@ test('dropped loot sinks in normal Wilds and the hidden flag uses classic grace'
  assert.equal(g.loot[0].quicksandHidden,true);assert.equal(g.loot[1].quicksandSink,undefined);
  tickQuicksandLoot(g,1,wildDesertQuicksandAt);assert.deepEqual(g.loot.map(l=>l.id),[2]);
 });
+
+test('edge of a Wilds basin draws the stationary player toward its center without overriding movement',()=>{
+ const {g,p}=setup(),f=WILD_DESERT_QUICKSAND[0];place(p,f.x+f.rx*.7,f.y);const start=p.x;
+ tick(g,{},40);assert.ok(p.x<start-6&&p.x>f.x,`${start} -> ${p.x}`);assert.ok(p.sink>5);
+ const before=p.x;tick(g,{x:1},12);assert.ok(p.x>before+4);const sink=p.sink;
+ tick(g,{jump:true,x:1},5);assert.ok(p.sink<sink);
+});

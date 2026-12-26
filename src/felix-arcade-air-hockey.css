@@ -78,3 +78,16 @@ dialog#felix-arcade-cabinet.wb-felix-air-hockey{
 #felix-arcade-cabinet[data-portrait=true] .ah-deck{grid-row:5;}
 #felix-arcade-cabinet[data-portrait=true] .ah-score{padding:2px 7px;}
 #felix-arcade-cabinet[data-portrait=true] .ah-side-hint{font-size:9px;}
+/* Raised machine fascia, milled rail and restrained tournament accents. */
+#felix-arcade-cabinet .ah-shell{background:repeating-linear-gradient(105deg,#232f35 0,#232f35 10px,#28383c 10px,#28383c 11px);border-left-color:#b87875;box-shadow:0 0 0 2px #081017,0 8px 0 4px #132129,0 23px 62px #000b,inset 0 1px #d5af80}
+#felix-arcade-cabinet .ah-frame{background:#263e48;box-shadow:inset 0 2px #d9e5d8,inset 0 -2px #09191e,0 1px #09161c}
+#felix-arcade-cabinet .ah-choice.ah-gold{border-color:#e9bf83;background:#594537}
+#felix-arcade-cabinet .ah-menu{justify-content:safe center;background:#122c39d9}
+#felix-arcade-cabinet .ah-choice{flex-shrink:0}
+#felix-arcade-cabinet[data-compact=true][data-portrait=false] .ah-menu{gap:3px;padding:5px;justify-content:flex-start}
+#felix-arcade-cabinet[data-compact=true][data-portrait=false] .ah-card-title{font-size:16px}
+#felix-arcade-cabinet[data-compact=true][data-portrait=false] .ah-choice{min-height:34px;padding:2px 6px;gap:1px}
+/* Face-to-face only when the second human is actually playing. */
+#felix-arcade-cabinet[data-portrait=true][data-match=solo] .ah-team1,
+#felix-arcade-cabinet[data-portrait=true][data-match=lobby] .ah-team1{transform:none}
+#felix-arcade-cabinet[data-portrait=true][data-match=solo] .ah-side2{transform:translateX(-50%)}

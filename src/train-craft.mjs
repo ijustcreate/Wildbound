@@ -34,6 +34,15 @@ export function paintTrainTable(p,o,P,chess=false){
 }
 export function paintTrainSeat(p,o,kind,P,details=true){
  const {x,y,w,h}=o,a=(o.facing??0)*Math.PI/2,dx=Math.round(Math.cos(a)),dy=Math.round(Math.sin(a)),bx=x-dx*w*.38,by=y-dy*h*.38,bw=dx?5:w,bh=dy?5:h;
+ if(o.stool){
+  // Low gray steel stool: four stubby legs and a single padded seat,
+  // with no chair back to occlude the driver or obstruct the walkway.
+  for(const sx of [-1,1])for(const sy of [-1,1])
+   p.box(x+sx*(w/2-4),y+sy*(h/2-4),20,3,3,5,'#454d50',false,o.id);
+  p.box(x,y,25,w,h,2,'#5f686c',true,o.id);
+  p.box(x,y,27,w-2,h-2,1,'#8d989c',false,o.id);
+  return;
+ }
  const cloth=kind==='seats'?'#7d8565':P.seats,wood='#614238';
  for(const sx of[-1,1])for(const sy of[-1,1])p.box(x+sx*(w/2-3),y+sy*(h/2-3),20,4,4,4,'#46372f',false,o.id);
  p.box(x,y,24,w,h,2,wood,true,o.id);
@@ -203,13 +212,45 @@ export function paintTrainPartitionSill(p,object,P,open=false){
  p.line([[x-w/2+1,y,23],[x+w/2-1,y,23]],'#95734f',1);
  if(kind==='door')p.box(x,y,23,4,h-1,1,P.lining);
 }
-export function paintTrainCabWindows(p,car,P){
- const x=-car.length*.06+3.5;
+
+export function paintTrainCabFloor(p,car,P){
+ const {length:L,width:W}=car,{cabFront}=trainEngineProfile(car),left=-L/2+7,right=cabFront-5,half=W/2-7,z=19.5;
+ // Warm, worn steel tread, horizontal details without actor occlusion.
+ const tile=(x0,y0,x1,y1,color)=>p.poly([[x0,y0,z],[x1,y0,z],[x1,y1,z],[x0,y1,z]],color);
+ tile(left,-half,right,half,'#545d58');
+ for(let x=left+3,i=0;x<right-2;x+=18,i++){
+  const end=Math.min(right-1,x+16);
+  tile(x,-half+3,end,half-3,i%2?'#606760':'#59635c');
+  p.line([[x,-half+3,z+.1],[x,half-3,z+.1]],'#3e4846',1);
+ }
  for(const side of[-1,1]){
-  p.wallBox(x,side*car.width*.24,39,1,20,15,'#372e2c');
-  p.wallBox(x+.5,side*car.width*.24,41,1,16,11,'#638b8b');
-  p.wallBox(x+.7,side*car.width*.24-4,43,1,5,8,'#98b6a8');
-  p.wallBox(x+1,side*car.width*.24,54,1,21,1,P.lining);
+  const y=side*(half-3);
+  p.line([[left+3,y,z+.2],[right-2,y,z+.2]],shade(P.lining,.74),1.5);
+ }
+ const center=right-20;
+ tile(center-10,-21,center+10,21,'#3e4947');
+ for(let y=-16;y<=16;y+=8){
+  p.line([[center-7,y,z+.3],[center+7,y,z+.3]],'#89908a',1);
+  p.line([[center-6,y+2,z+.3],[center+6,y+2,z+.3]],'#283737',1);
+ }
+ for(const yy of[-17,17])for(const xx of[center-8,center+8])tile(xx-1,yy-1,xx+1,yy+1,'#a08c62');
+ for(let x=left+9;x<right-8;x+=18)for(const y of[-half+6,half-6]){tile(x-1,y-1,x+1,y+1,'#3a4543');tile(x-1,y-1,x,y,'#a0a394');}
+}
+export function paintTrainCabWindows(p,car,P){
+ // Register the cab-facing front detail on the back of the real bulkhead,
+ // not a second overlapping rectangular wall. On the forward view the
+ // cylinder is nearer; do not paint these details over its curved skin.
+ if(Math.sin(car.a)>=-1e-6)return;
+ const x=trainEngineProfile(car).cabFront-5.1,W=car.width;
+ for(const side of[-1,1]){
+  const y=side*W*.26;
+  p.wallBox(x,y,39,1,19,15,'#392e2b');
+  p.wallBox(x-.4,y,41,.8,15,11,'#527274');
+  p.wallBox(x-.9,y-3,43,.6,4,8,'#9bb4a5');
+  p.wallBox(x-1,y,54,.6,20,1,shade(P.lining,.84));
+  p.wallBox(x-1,y,39,.6,20,1,shade(P.lining,.66));
+  p.wallBox(x-.5,side*W*.39,23,.8,2,13,shade(P.lining,.73));
+  p.wallBox(x-.8,side*W*.39,35,.8,4,2,P.lining);
  }
 }
 export function paintTrainControls(p,o,P,running,details=true){

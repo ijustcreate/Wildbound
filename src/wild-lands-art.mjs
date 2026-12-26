@@ -19,7 +19,8 @@ import {drawStarterChest} from './starter-chest.mjs';
 import {drawIceChest} from './ice-chest-art.mjs';
 import {drawVeilkeeperChest} from './glaive-art.mjs';
 import {forestGroundTone} from './forest-art.mjs';
-import {brackishWaterBands,drawWildWater,wildCoastShelf,wildOceanAt} from './wild-water-art.mjs';
+import {brackishWaterBands,drawWildWater,wildCoastShelf,wildOceanAt,coastalDepth} from './wild-water-art.mjs';
+import {shoreStarfishAt} from './shore-starfish-art.mjs';
 import {drawCastleBeachEdge,drawWildSandTile,wildSandTone} from './wild-sand-art.mjs';
 import {drawRailwayFloorFallback} from './railway-floor-fallback.mjs';
 import {wildHash,wildLandsGround,wildLandsSurface,wildLandsSurfaceAt,WILD_LANDS_STOPS,WILD_LANDS_GATES,WILD_LANDS_EXIT} from './wild-lands-world.mjs';
@@ -450,7 +451,7 @@ export function drawWildLandsFloor(c,t,bounds,overview=false,g=null,viewOwner=c)
   const left=Math.floor(bounds.left/32)*32-pad,top=Math.floor(bounds.top/32)*32-pad;
   const width=Math.ceil(bounds.right/32)*32+pad-left,height=Math.ceil(bounds.bottom/32)*32+pad-top;
   let wet=null,ocean=null,inland=null,lake=null,lagoon=null,coastalShallows=null;
-  const freshShallows=new Path2D(),shelf=[],brackish=[];
+  const freshShallows=new Path2D(),shelf=[],brackish=[],starfish=[];
   for(let y=top;y<top+height;y+=32)for(let x=left;x<left+width;x+=32){
    const mask=wildWaterTileMask(x,y,d,t,requestedChunks);
    if(!mask)continue;
@@ -502,6 +503,14 @@ export function drawWildLandsFloor(c,t,bounds,overview=false,g=null,viewOwner=c)
     (ocean??=new WaterCoverage()).addRuns(mask.wetRuns);
     if(mask.shore.length)coastalBanks.push(mask.shore);
     if(!mask.hasShallow)continue;
+    // Cache an accepted bed decoration along with actual native shallow runs.
+    if(mask.starfishSeed!==g.seed||mask.starfish===undefined){
+     mask.starfishSeed=g.seed;
+     mask.starfish=shoreStarfishAt(x,y,g.seed,(px,py)=>
+      mask.shallowRuns.some(([u,v,w,h])=>px>=u&&px<u+w&&py>=v&&py<v+h)&&
+      wildOceanAt(px,py)&&coastalDepth(px,py)>.13&&coastalDepth(px,py)<.67);
+    }
+    if(mask.starfish)starfish.push(mask.starfish);
     (coastalShallows??=new WaterCoverage()).addRuns(mask.shallowRuns);
     (mask.shelf??=wildCoastShelf(x,y)).forEach((band,index)=>(shelf[index]??=new Path2D()).addPath(band));
    }else{
@@ -512,7 +521,7 @@ export function drawWildLandsFloor(c,t,bounds,overview=false,g=null,viewOwner=c)
   }
   wet=wet?.finish();ocean=ocean?.finish();coastalShallows=coastalShallows?.finish();
   const area={left,top,width,height};
-  const layers={wet,ocean,inland,lake,lagoon,coastalShallows,freshShallows,shelf,coastalBanks,freshBanks,brackish};
+  const layers={wet,ocean,inland,lake,lagoon,coastalShallows,freshShallows,shelf,coastalBanks,freshBanks,brackish,starfish};
   waterViews.set(viewOwner,{design:d,...area,area,layers});
   if(wet)return ()=>drawWildWater(c,g,area,layers);
  }

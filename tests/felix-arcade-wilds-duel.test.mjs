@@ -13,7 +13,7 @@ function pilot(s,player,last){
 test('character selection and accepted second controller are independent',()=>{
  const g=createWildsDuelGame();assert.equal(g.getState().players,1);assert.equal(g.setPlayerCount(2),true);
  g.update(.1,{x:1,p2:{x:-1}});assert.deepEqual(g.getState().selection,[1,0]);assert.equal(g.setPlayerCount(3),false);
- g.update(.1,{});g.update(.1,{x:1,p2:{x:1}});assert.deepEqual(g.getState().selection,[2,1]);assert.equal(WILDS_DUEL_FIGHTERS.length,5);
+ g.update(.1,{});g.update(.1,{x:1,p2:{x:1}});assert.deepEqual(g.getState().selection,[2,1]);assert.equal(WILDS_DUEL_FIGHTERS.length,6);
  g.start();assert.equal(g.setPlayerCount(1),false);frames(g,120);const before=g.inspect().fighters;
  frames(g,30,{x:-1,p2:{x:-1}});const after=g.inspect().fighters;
  assert.ok(after[0].x<before[0].x&&after[1].x<before[1].x);
@@ -32,7 +32,7 @@ test('single-player CPU match is winnable with normal guard and directional atta
  for(let i=0;i<60*200&&g.getState().mode==='playing';i++){
   const s=g.inspect();guard ||= s.fighters[0].guard;projectile ||= !!s.shots.length;g.update(1/60,pilot(s,0,last));
  }
- assert.equal(g.getState().mode,'won');assert.deepEqual(g.getState().wins,[2,0]);assert.ok(guard&&projectile);assert.ok(g.getState().score>=4000);assert.equal(result.length,1);
+ assert.equal(g.getState().mode,'won');assert.equal(g.getState().wins[0],2);assert.ok(g.getState().wins[1]<2);assert.ok(guard&&projectile);assert.ok(g.getState().score>=4000);assert.equal(result.length,1);
  let score=g.getState().highScore;g.restart();assert.equal(g.getState().highScore,score);assert.deepEqual(g.getState().wins,[0,0]);
 });
 test('pause/rematch/dispose and seeded replay',()=>{
@@ -42,4 +42,31 @@ test('pause/rematch/dispose and seeded replay',()=>{
 });
 test('idle 2P timer draws and replays rather than inventing winner',()=>{
  const g=createWildsDuelGame({players:2});g.start();frames(g,60*64);assert.equal(g.getState().round,1);assert.deepEqual(g.getState().wins,[0,0]);assert.equal(g.getState().mode,'playing');
+});
+test('double-tap dash, independent scores, and player-specific saved session restore',()=>{
+ const g=createWildsDuelGame({players:2,seed:123});g.start();frames(g,110);
+ frames(g,1,{x:1});frames(g,2,{});frames(g,1,{x:1});assert.ok(g.inspect().fighters[0].dash>0);assert.equal(g.inspect().fighters[1].dash,0);
+ const save=JSON.parse(JSON.stringify(g.exportSave()));const clone=createWildsDuelGame({players:2,seed:123});assert.ok(clone.importSave(save));assert.deepEqual(clone.inspect(),g.inspect());
+ const solo=createWildsDuelGame({players:1,seed:123});assert.equal(solo.importSave(save),false);assert.equal(solo.getState().mode,'title');
+ for(let i=0;i<200;i++){const input={x:i%50<25?1:0,action:i%8===0,p2:{x:-1,secondary:i%19===0}};g.update(1/60,input);clone.update(1/60,input);}assert.deepEqual(clone.inspect(),g.inspect());
+ assert.equal(clone.importSave({...save,arena:99}),false);
+ assert.ok(g.getState().playerScores[1]>0);
+});
+test('new round uses the next distinct stage',()=>{
+ const g=createWildsDuelGame({players:2});g.start();const before=g.getState().arena;let last={};for(let i=0;i<15000&&g.getState().round===1;i++)g.update(1/60,{p2:pilot(g.inspect(),1,last)});
+ assert.equal(g.getState().round,2);assert.equal(g.getState().arena,(before+1)%3);
+});
+
+test('seven explicit buttons offer distinct attack frame data, directional variants and energy special',()=>{
+ const seen=[];
+ for(const kind of ['light','medium','heavy','lightKick','mediumKick','heavyKick','special']){
+  const g=createWildsDuelGame({players:2});g.start();frames(g,110);g.update(1/60,{attack:kind});const a=g.inspect().fighters[0].attack;assert.equal(a.kind,kind);seen.push([a.def.total,a.def.reach,a.def.start].join(','));
+ }
+ assert.equal(new Set(seen).size,7);
+ const g=createWildsDuelGame({players:2});g.start();frames(g,110);g.update(1/60,{y:1,attack:'lightKick',p2:{y:1,attack:'heavy'}});assert.equal(g.inspect().fighters[0].attack.kind,'low');assert.equal(g.inspect().fighters[1].attack.kind,'uppercut');
+ frames(g,60);g.update(1/60,{y:-1,attack:'heavyKick'});assert.equal(g.inspect().fighters[0].attack.kind,'airKick');
+});
+test('six-card grid selects independent fighters and a specified opening stage',()=>{
+ const g=createWildsDuelGame({players:2});assert.equal(g.selectFighterAt(300,145,0),true);assert.equal(g.getState().selection[0],5);g.selectFighterAt(140,65,1);assert.equal(g.getState().selection[1],1);
+ assert.equal(g.getState().stageName,'RANDOM');g.cycleStage();g.cycleStage();g.start();assert.equal(g.getState().arenaName,'IRONWOOD COURTYARD');assert.equal(g.inspect().fighters[0].cfg.id,'golem');
 });

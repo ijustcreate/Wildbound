@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {LOBBY_FLOOR} from '../src/lobby-geometry.mjs';
-import {FELIX_ARCADE_ROOM,FELIX_ARCADE_NAME,FELIX_ARCADE_SCALE,FELIX_ARCADE_FLOOR,FELIX_ARCADE_BOUNDS,FELIX_ARCADE_HEARTH,FELIX_ARCADE_PRIMARY,FELIX_ARCADE_CABINETS,FELIX_ARCADE_FURNITURE,arcadeCabinetAccess,arcadeCabinetFootprint,felixArcadeBlocked,nearestArcadeCabinet,nearArcadeAirHockey,FELIX_ARCADE_AIR_HOCKEY} from '../src/felix-arcade-layout.mjs';
+import {FELIX_ARCADE_ROOM,FELIX_ARCADE_NAME,FELIX_ARCADE_SCALE,FELIX_ARCADE_FLOOR,FELIX_ARCADE_BOUNDS,FELIX_ARCADE_HEARTH,FELIX_ARCADE_PRIMARY,FELIX_ARCADE_CABINETS,FELIX_ARCADE_FURNITURE,arcadeCabinetAccess,arcadeCabinetFootprint,felixArcadeBlocked,nearestArcadeCabinet,nearArcadeAirHockey,FELIX_ARCADE_AIR_HOCKEY,FELIX_ARCADE_LEADERBOARD,nearArcadeLeaderboard,FELIX_ARCADE_GAME_TITLES,FELIX_ARCADE_GHOST_MAZE} from '../src/felix-arcade-layout.mjs';
 import {CABINET_SPRITE_SIZE,CABINET_SPRITE_ROWS} from '../src/felix-arcade-cabinet-pixels.mjs';
 test('the separate arcade uses exact normalized lobby dimensions',()=>{
  assert.equal(FELIX_ARCADE_ROOM,'felix-arcade');assert.equal(FELIX_ARCADE_NAME,'Felix’s Arcade');
@@ -11,8 +11,8 @@ test('the separate arcade uses exact normalized lobby dimensions',()=>{
  assert.deepEqual(FELIX_ARCADE_CABINETS.filter(c=>c.playable).map(c=>c.id),['star-runner','midnight-hunt','crystal-stack','ironwood-siege','burrow-blitz','bubble-burrow','underhold','frog-crossing','wilds-duel','wildbound-rally','prize-claw']);
  assert.equal(FELIX_ARCADE_PRIMARY.id,'midnight-hunt');
 });
-test('all seven cabinet designs have eight distinct, nonempty transparent-clipped pixel directions',()=>{
- const {w,h,x,y}=CABINET_SPRITE_SIZE;assert.equal(Object.keys(CABINET_SPRITE_ROWS).length,7);
+test('all twelve retained cabinet designs have eight distinct, nonempty transparent-clipped pixel directions',()=>{
+ const {w,h,x,y}=CABINET_SPRITE_SIZE;assert.equal(Object.keys(CABINET_SPRITE_ROWS).length,12);assert.equal(new Set(FELIX_ARCADE_CABINETS.map(c=>c.theme)).size,11);assert.ok(FELIX_ARCADE_CABINETS.every(o=>CABINET_SPRITE_ROWS[o.theme]));
  for(const dirs of Object.values(CABINET_SPRITE_ROWS)){
   assert.equal(dirs.length,8);assert.equal(new Set(dirs.map(a=>JSON.stringify(a))).size,8);
   for(const [colors,rows] of dirs){
@@ -52,6 +52,8 @@ test('six native Floo arrivals, hearth approach, no room boundary escape, and co
  }
  for(const c of FELIX_ARCADE_CABINETS){const a=arcadeCabinetAccess(c);assert.ok(queue.some(([x,y])=>Math.hypot(x-a.x,y-a.y)<6),c.id);}
  assert.ok(queue.some(([x,y])=>Math.hypot(x-h.approach.x,y-h.approach.y)<7));
+ const board=FELIX_ARCADE_LEADERBOARD;
+ for(const face of [board.y+19])assert.ok(queue.some(([x,y])=>Math.hypot(x-board.x,y-face)<7),'leaderboard side '+face);
 });
 test('stale actor can separate from a fixture but cannot enter a new body',()=>{
  const o=FELIX_ARCADE_PRIMARY;
@@ -79,4 +81,42 @@ test('native radar/base capture draws every playable marquee and special fixture
  const c={fillRect(){calls++},save(){},restore(){},beginPath(){},rect(){},clip(){},drawImage(){calls++}};
  assert.doesNotThrow(()=>drawArcadeMapFixtures(c));
  assert.ok(calls>1000);
+});
+
+test('the physical leaderboard has a solid support, clear readable sides and all 13 games',()=>{
+ const board=FELIX_ARCADE_LEADERBOARD;
+ assert.equal(Object.keys(FELIX_ARCADE_GAME_TITLES).length,13);
+ assert.equal(felixArcadeBlocked(board.x,board.y,7),true);
+ for(const side of [1]){
+  const hero={x:board.x,y:board.y+side*19,hp:100};
+  assert.equal(felixArcadeBlocked(hero.x,hero.y,7),false);
+  assert.equal(nearArcadeLeaderboard(hero),true);
+  assert.equal(nearArcadeLeaderboard({...hero,jumpHeight:5}),false);
+  assert.equal(nearArcadeLeaderboard({...hero,device:'net:0'}),false);
+ }
+ for(const cabinet of FELIX_ARCADE_CABINETS)assert.equal(nearArcadeLeaderboard({...arcadeCabinetAccess(cabinet),hp:100}),false,cabinet.id);
+ assert.equal(nearArcadeLeaderboard({x:20,y:50,hp:100}),false);
+});
+test('all thirteen local high score rows draw without malformed user names or giant score overflow',async()=>{
+ const {drawArcadeLeaderboard}=await import('../src/felix-arcade-room-art.mjs');const board=FELIX_ARCADE_LEADERBOARD;
+ let calls=0,left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+ const c={fillRect(x,y,w,h){assert.ok(Number.isFinite(x+y+w+h));calls++;left=Math.min(left,x);right=Math.max(right,x+w);top=Math.min(top,y);bottom=Math.max(bottom,y+h)}};
+ const rows=Object.entries(FELIX_ARCADE_GAME_TITLES).map(([gameId,title],i)=>({gameId,title,playerName:'<💚Test😀 VERY LONG NAME '+i+' !!!>',score:9999999999999999-i}));
+ drawArcadeLeaderboard(c,board,rows);
+ assert.ok(calls>1000);
+ assert.ok(left>=board.x-67&&right<=board.x+67);
+ assert.ok(top>=0&&bottom<=70);
+});
+
+test('Ghost Maze tabletop is reachable from both seats and routes to its own game',()=>{const o=FELIX_ARCADE_GHOST_MAZE;for(const y of [o.y-o.hy-12,o.y+o.hy+12]){assert.equal(felixArcadeBlocked(o.x,y,7),false);assert.equal(nearestArcadeCabinet({x:o.x,y,hp:100})?.id,'ghost-maze');}assert.equal(felixArcadeBlocked(o.x,o.y,7),true);});
+
+test('projected attract pixels animate with bounded paint calls and ambient dust has no idle footfall allocation',async()=>{
+ const {drawArcadeAttract,drawArcadeAmbient}=await import('../src/felix-arcade-room-art.mjs');
+ const calls=[],ctx={fillRect(...args){calls.push(args)},save(){},restore(){}};
+ const cab=FELIX_ARCADE_CABINETS.find(c=>c.id==='star-runner');
+ drawArcadeAttract(ctx,cab,0);const a=JSON.stringify(calls);assert.ok(calls.length<=4);calls.length=0;
+ drawArcadeAttract(ctx,cab,1);assert.notEqual(JSON.stringify(calls),a);assert.ok(calls.length<=4);
+ calls.length=0;drawArcadeAttract(ctx,{...cab,dir:4},1);assert.equal(calls.length,0);
+ calls.length=0;drawArcadeAmbient(ctx,1,[{x:10,y:10,hp:100,moving:false}]);assert.equal(calls.length,16);
+ calls.length=0;drawArcadeAmbient(ctx,1,[{x:10,y:10,hp:100,moving:true}]);assert.equal(calls.length,19);
 });

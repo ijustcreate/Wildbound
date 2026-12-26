@@ -31,10 +31,21 @@ import {drawArcadeSprite,drawArcadeTile,loadArcadeSpriteAtlas,loadArcadeTerrainA
 
 export const BUBBLE_BURROW_WIDTH=384,BUBBLE_BURROW_HEIGHT=216;
 const W=BUBBLE_BURROW_WIDTH,H=BUBBLE_BURROW_HEIGHT,LEFT=17,RIGHT=367,TOP=29,BOTTOM=208;
-const SPEED=115,GRAVITY=725,JUMP=-274,SHOT_SPEED=208,SHOT_LENGTH=.34,BUBBLE_TIMER=14,GRACE=.20,STEP=1/120;
+const SPEED=102,ENEMY_SPEED=.88,GRAVITY=725,JUMP=-260,SHOT_SPEED=208,SHOT_LENGTH=.34,EMPTY_BUBBLE_TIMER=3.4,BUBBLE_TIMER=5.4,GRACE=.20,STEP=1/120;
 const MAX_BUBBLES=32,TAU=Math.PI*2,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),finite=x=>Number.isFinite(Number(x))?Number(x):0;
 const sign=(n,fallback=1)=>Math.sign(n)||fallback;
-function rng(seed){let n=seed>>>0;return()=>{n=(n+0x6d2b79f5)>>>0;let t=n;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;}}
+/** Stick and D-pad share an eight-way sector. Releasing directional input
+ * shoots horizontally in the remembered facing; Up itself never jumps. */
+export function bubbleBurrowAim(input={},facing=1){
+ const x=clamp(finite(input.x),-1,1),y=clamp(finite(input.y),-1,1);
+ if(Math.hypot(x,y)<.32)return {x:sign(facing),y:0};
+ const oct=((Math.round(Math.atan2(y,x)/(Math.PI/4))%8)+8)%8;
+ const d=Math.SQRT1_2;
+ return [{x:1,y:0},{x:d,y:d},{x:0,y:1},{x:-d,y:d},{x:-1,y:0},{x:-d,y:-d},{x:0,y:-1},{x:d,y:-d}][oct];
+}
+const jumping=input=>!!(input.secondary||input.jump);
+const shooting=input=>!!(input.action||input.fire||input.shoot);
+function rng(seed){let n=seed>>>0;const f=()=>{n=(n+0x6d2b79f5)>>>0;let t=n;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};f.state=()=>n;return f;}
 const pal=[
  {sky:'#141f37',wall:'#263953',edging:'#66ae9b',grass:'#73c4ae',deep:'#20354a',accent:'#acded0',tile:'moss_stones',flower:'#eae0b4'},
  {sky:'#19233b',wall:'#344064',edging:'#9a83c0',grass:'#c5ace2',deep:'#29364d',accent:'#d8c1ec',tile:'paving2',flower:'#e9cd9d'},
@@ -45,7 +56,7 @@ const pal=[
 ];
 const P=(x1,x2,y)=>({x:x1,w:x2-x1,y});
 const E=(id,x,y,dir=1)=>({id,x,y,dir});
-const levels=[
+const rawLevels=[
  {name:'MOSSY ENTRY',platforms:[P(17,154,199),P(176,367,199),P(46,150,163),P(231,337,163),P(126,258,125),P(37,136,87),P(248,347,87),P(136,246,54)],enemies:[E('slime',98,199,1),E('skeleton',283,199,-1),E('slime',270,163,-1)]},
  {name:'LANTERN STAIRS',platforms:[P(17,166,199),P(195,367,199),P(78,223,162),P(247,367,148),P(18,104,123),P(142,282,108),P(247,360,67),P(54,161,72)],enemies:[E('skeleton',291,199,-1),E('slime',133,162,1),E('spider',297,148,-1),E('bat',92,97,1)]},
  {name:'ROOT BRIDGES',platforms:[P(17,145,199),P(175,367,199),P(48,133,159),P(162,260,168),P(290,367,153),P(17,103,120),P(117,232,121),P(253,347,106),P(58,157,70),P(199,310,65)],enemies:[E('slime',94,199,1),E('spider',308,199,-1),E('skeleton',210,168,-1),E('bat',100,112,1),E('slime',287,106,1)]},
@@ -53,8 +64,17 @@ const levels=[
  {name:'FROST GALLERY',platforms:[P(17,143,199),P(171,367,199),P(54,149,164),P(209,310,162),P(17,92,126),P(118,245,124),P(269,367,119),P(55,154,84),P(181,285,81),P(301,367,53)],enemies:[E('golem',255,199,-1),E('skeleton',78,164,1),E('spider',267,162,-1),E('bat',324,88,-1),E('imp',129,93,1),E('slime',285,119,1)]},
  {name:'PEARLKEEPER',platforms:[P(17,160,199),P(185,367,199),P(32,142,159),P(242,352,159),P(139,247,123),P(39,146,87),P(238,345,87),P(140,247,52)],enemies:[E('beholder',250,132,-1),E('golem',289,199,-1),E('spider',112,199,1),E('imp',86,88,1)]},
 ];
+const levels=rawLevels.map(l=>({...l,platforms:l.platforms.flatMap(p=>{
+ if(p.y!==199||p.x+p.w<=284||p.x>=308)return [p];
+ const out=[];
+ if(p.x<284)out.push(P(p.x,284,p.y));
+ if(p.x+p.w>308)out.push(P(308,p.x+p.w,p.y));
+ return out;
+})}));
 export const BUBBLE_BURROW_LEVELS=Object.freeze(levels.map(l=>Object.freeze({name:l.name,platforms:l.platforms.map(p=>Object.freeze({...p})),enemies:l.enemies.map(e=>Object.freeze({...e}))})));
 const specs={slime:{speed:26,jump:-184,h:11,hw:6},skeleton:{speed:33,jump:-215,h:17,hw:7},spider:{speed:45,jump:-216,h:9,hw:8},bat:{speed:39,fly:true,h:11,hw:7},imp:{speed:43,fly:true,h:15,hw:7},golem:{speed:29,jump:-195,h:19,hw:8,armor:2},beholder:{speed:35,fly:true,h:20,hw:11,armor:4,boss:true}};
+const STAGE_CURRENT=[0,-4,7,-8,3,7];
+const STAGE_HINT=['STOMP CAPTIVE BUBBLES','BUBBLES DRIFT WEST','BUBBLES DRIFT EAST','HOT AIR RISES FAST','SLOW COLD BUBBLES','BREAK FOUR WARDS'];
 const fruitColors=['#ffc47f','#ef8fbc','#8bdcc2','#dba3ff','#fff0a7'];
 const fmt=n=>String(Math.max(0,Math.floor(n))).padStart(6,'0');
 const letters={A:'01110/10001/10001/11111/10001/10001/10001',B:'11110/10001/10001/11110/10001/10001/11110',C:'01111/10000/10000/10000/10000/10000/01111',D:'11110/10001/10001/10001/10001/10001/11110',E:'11111/10000/10000/11110/10000/10000/11111',F:'11111/10000/10000/11110/10000/10000/10000',G:'01111/10000/10000/10111/10001/10001/01111',H:'10001/10001/10001/11111/10001/10001/10001',I:'111/010/010/010/010/010/111',J:'00111/00010/00010/00010/10010/10010/01100',K:'10001/10010/10100/11000/10100/10010/10001',L:'10000/10000/10000/10000/10000/10000/11111',M:'10001/11011/10101/10101/10001/10001/10001',N:'10001/11001/10101/10011/10001/10001/10001',O:'01110/10001/10001/10001/10001/10001/01110',P:'11110/10001/10001/11110/10000/10000/10000',Q:'01110/10001/10001/10001/10101/10010/01101',R:'11110/10001/10001/11110/10100/10010/10001',S:'01111/10000/10000/01110/00001/00001/11110',T:'11111/00100/00100/00100/00100/00100/00100',U:'10001/10001/10001/10001/10001/10001/01110',V:'10001/10001/10001/10001/10001/01010/00100',W:'10001/10001/10001/10101/10101/11011/10001',X:'10001/10001/01010/00100/01010/10001/10001',Y:'10001/10001/01010/00100/00100/00100/00100',Z:'11111/00001/00010/00100/01000/10000/11111','0':'01110/10001/10011/10101/11001/10001/01110','1':'010/110/010/010/010/010/111','2':'01110/10001/00001/00010/00100/01000/11111','3':'11110/00001/00001/01110/00001/00001/11110','4':'00010/00110/01010/10010/11111/00010/00010','5':'11111/10000/10000/11110/00001/00001/11110','6':'01110/10000/10000/11110/10001/10001/01110','7':'11111/00001/00010/00100/01000/01000/01000','8':'01110/10001/10001/01110/10001/10001/01110','9':'01110/10001/10001/01111/00001/00001/01110',':':'0/1/1/0/1/1/0','/':'00001/00001/00010/00100/01000/10000/10000','-':'000/000/000/111/000/000/000','+':'000/010/010/111/010/010/000','!':'1/1/1/1/1/0/1','.':'0/0/0/0/0/1/1',"'":'1/1/0/0/0/0/0','?':'11110/00001/00010/00100/00100/00000/00100',' ':'000/000/000/000/000/000/000'};
@@ -72,31 +92,35 @@ function addWrap(o){
  if(o.x>RIGHT+7)o.x=LEFT-5;else if(o.x<LEFT-7)o.x=RIGHT+5;
  if(o.y>BOTTOM+13)o.y=TOP+2;else if(o.y<TOP-18)o.y=BOTTOM-10;
 }
-function bottomSurface(x,hw,from,to,platforms){
- let best=Infinity;for(const p of platforms)if(from<=p.y+.1&&to>=p.y&&inPlatform(x,hw,p))best=Math.min(best,p.y);
+function bottomSurface(x,hw,from,to,platforms,ignoreY=null){
+ let best=Infinity;for(const p of platforms)if(p.y!==ignoreY&&from<=p.y+.1&&to>=p.y&&inPlatform(x,hw,p))best=Math.min(best,p.y);
  return Number.isFinite(best)?best:null;
 }
 function footMove(o,dt,platforms){
  const was=o.y;o.vy=Math.min(285,o.vy+GRAVITY*dt);o.y+=o.vy*dt;
- let landed=false;if(o.vy>=0){const y=bottomSurface(o.x,o.hw,was,o.y,platforms);if(y!==null){o.y=y;o.vy=0;landed=true;}}
+ let landed=false;if(o.vy>=0){const y=bottomSurface(o.x,o.hw,was,o.y,platforms,o.dropY??null);if(y!==null){o.y=y;o.vy=0;landed=true;}}
+ if(o.dropY!=null&&o.y>o.dropY+3)o.dropY=null;
  o.grounded=landed;addWrap(o);return landed;
 }
 function bubbleSprite(c,b,clock,atlas){
  const x=Math.round(b.x),y=Math.round(b.y),r=b.r,filled=!!b.enemy;
  let border=filled?'#91f6d6':'#89d8eb',dark=filled?'#386f7d':'#315e8a';
- if(filled&&b.life<2.2){border=Math.floor(clock*12)%2?'#ffe1a4':'#9cead6';dark='#795d79';}
+ if(filled&&b.life<1.6){border=Math.floor(clock*12)%2?'#ffe1a4':'#9cead6';dark='#795d79';}
  // stepped octagonal bubble; hollow centre preserves the actual trapped sprite.
  const d=Math.max(2,Math.floor(r*.48)),pts=[[x-d,y-r],[x+d,y-r],[x+r,y-d],[x+r,y+d],[x+d,y+r],[x-d,y+r],[x-r,y+d],[x-r,y-d]];
  c.globalAlpha=filled?.30:.18;poly(c,pts,filled?'#73e4b4':'#6ddafb');c.globalAlpha=1;
  for(let i=0;i<pts.length;i++){const a=pts[i],q=pts[(i+1)%pts.length];c.beginPath();c.strokeStyle=i<3?border:dark;c.lineWidth=1;c.moveTo(a[0]+.5,a[1]+.5);c.lineTo(q[0]+.5,q[1]+.5);c.stroke();}
  if(filled){
   const e=b.enemy;
-  if(!drawArcadeSprite(c,atlas,{id:e.id,x,y:y+Math.min(r-2,e.h*.4),direction:e.dir>0?6:2,scale:e.id==='beholder'?.68:.72,action:'idle',frame:0})){
-   rect(c,x-4,y-4,8,7,'#adc7a2');rect(c,x-2,y-2,2,1,'#233c48');rect(c,x+1,y-2,2,1,'#233c48');
+  const urgency=b.life<1.6?2:1,wiggle=Math.round(Math.sin(clock*19+(b.uid||0)*1.7)*urgency),bob=Math.round(Math.sin(clock*25+(b.uid||0))*.8);
+  if(!drawArcadeSprite(c,atlas,{id:e.id,x:x+wiggle,y:y+Math.min(r-2,e.h*.4)+bob,direction:e.dir>0?6:2,scale:e.id==='beholder'?.68:.72,action:'walk',frame:Math.floor(clock*11+(b.uid||0))})){
+   rect(c,x+wiggle-4,y+bob-4,8,7,'#adc7a2');rect(c,x+wiggle-2,y+bob-2,2,1,'#233c48');rect(c,x+wiggle+1,y+bob-2,2,1,'#233c48');
   }
  }
  rect(c,x-d,y-r+2,Math.max(2,d),1,'#efffff');rect(c,x-r+2,y-d,1,2,'#c6f6fa');
  rect(c,x+d-1,y+r-2,2,1,'#cab9e9');
+ if(filled){const width=Math.max(1,Math.round((r*1.3)*clamp(b.life/BUBBLE_TIMER,0,1)));rect(c,x-Math.round(r*.65),y+r+2,Math.round(r*1.3),1,'#203d4f');rect(c,x-Math.round(r*.65),y+r+2,width,1,b.life<1.6?'#f5ad92':'#85dfc1');}
+
 }
 function drawHeart(c,x,y,active){poly(c,[[x,y+1],[x+2,y],[x+4,y+2],[x+6,y],[x+8,y+1],[x+8,y+4],[x+4,y+8],[x,y+4]],active?'#ef8e9f':'#526074');if(active)rect(c,x+1,y+1,2,1,'#ffccd0');}
 function fallback(c,a,hero=false){const x=Math.round(a.x),y=Math.round(a.y),h=a.h||15;let color=hero?'#7bb49a':'#a2c2a0';rect(c,x-5,y-h+3,10,h-6,color);rect(c,x-4,y-h,8,6,hero?'#b37355':'#7e8890');rect(c,x-2,y-h+3,2,2,'#f2d6a7');rect(c,x+2,y-h+3,1,1,'#18283e');rect(c,x-4,y-4,3,4,'#b48c73');rect(c,x+1,y-4,3,4,'#aab4aa');}
@@ -108,7 +132,13 @@ function platformArt(c,terrain,t,p){
   c.globalAlpha=.38;rect(c,p.x,p.y,p.w,h,t.wall);c.globalAlpha=1;
  }
  rect(c,p.x,p.y,p.w,2,t.edging);rect(c,p.x+1,p.y,p.w-2,1,t.grass);rect(c,p.x,p.y+h-1,p.w,1,t.deep);
- for(let x=p.x+5;x<p.x+p.w-5;x+=23){rect(c,x,p.y+3,3,1,t.edging);rect(c,x+3,p.y+7,6,1,t.deep);}
+ for(let x=p.x+5;x<p.x+p.w-5;x+=23){
+  rect(c,x,p.y+3,3,1,t.edging);rect(c,x+3,p.y+7,6,1,t.deep);
+  // Texture follows the visible ledge thickness, not the collision edge.
+  if(t.tile==='moss_stones'){rect(c,x+1,p.y+1,8,2,t.grass);rect(c,x+3,p.y+3,2,3,t.edging);}
+  else if(t.tile==='stone_path'){rect(c,x+5,p.y+2,3,5,t.edging);rect(c,x+6,p.y+7,1,2,t.grass);}
+  else{rect(c,x+2,p.y+5,7,1,t.wall);rect(c,x+8,p.y+5,1,3,t.deep);}
+ }
 }
 export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,onStateChange=null,assets=null,rules={}}={}){
  const initialSeed=finite(seed)>>>0;
@@ -127,8 +157,24 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
   time:elapsed,stageTime,enemies:alive().length,remaining:alive().length,trapped:enemies.filter(e=>e.status==='trapped').length,cleared,combo,bestCombo,bounces,hp:lives,maxHp:5,roundClearing:roundClear>0,hurried:stageTime>42};}
  function notify(force=false){if(disposed||!onStateChange)return;const s=getState(),key=JSON.stringify([s.mode,s.score,s.highScore,s.lives,s.stage,s.remaining,s.trapped,s.combo,s.bestCombo,s.roundClearing,s.hurried,Math.floor(s.time)]);if(force||key!==sig){sig=key;onStateChange(s);}}
  function addScore(n){score+=n;high=Math.max(high,score);while(score>=extraAt){if(lives<5){lives++;banner='EXTRA LIFE';bannerTime=1.4;}extraAt+=5000;}}
- function initPlayer(inv=1.7){player={x:42,y:199,hw:6,h:17,vx:0,vy:0,grounded:true,dir:1,inv,coyote:.10,jumpBuffer:0,attack:0,walk:0};shotCooldown=0;}
- function spawnEnemy(desc){const def=specs[desc.id];return {...desc,uid:++uid,status:'active',h:def.h,hw:def.hw,vy:0,vx:0,grounded:!def.fly,move:0,angry:false,armor:def.armor||1,flash:0,stun:0,jumpWait:1+random()*.9,phase:random()*TAU};}
+ function initPlayer(inv=1.7,center=false){
+  let x=42,y=199;
+  if(center){
+   const midX=W/2,midY=(TOP+BOTTOM)/2;
+   const ledge=platformList.filter(p=>p.y<199).sort((a,b)=>{
+    const dist=p=>Math.abs(p.y-midY)+Math.abs(clamp(midX,p.x+7,p.x+p.w-7)-midX)*1.4;
+    return dist(a)-dist(b)
+   })[0];
+   if(ledge){
+    y=ledge.y;const cx=clamp(midX,ledge.x+8,ledge.x+ledge.w-8);
+    const candidates=[cx,cx-16,cx+16,cx-32,cx+32].map(q=>clamp(q,ledge.x+8,ledge.x+ledge.w-8));
+    const safety=q=>Math.min(32,...enemies.filter(e=>e.status==='active').map(e=>Math.hypot(e.x-q,(e.y-y)*1.4)))-Math.abs(q-midX)*.18;
+    x=candidates.sort((a,b)=>safety(b)-safety(a))[0];
+   }
+  }
+  player={x,y,hw:6,h:17,vx:0,vy:0,grounded:true,dir:1,inv,coyote:.10,jumpBuffer:0,attack:0,walk:0};shotCooldown=0;
+ }
+ function spawnEnemy(desc){const def=specs[desc.id],ground=desc.y===199&&!def.fly?platformList.filter(p=>p.y===199).map(p=>clamp(desc.x,p.x+def.hw,p.x+p.w-def.hw)).sort((a,b)=>Math.abs(a-desc.x)-Math.abs(b-desc.x))[0]:desc.x;return {...desc,x:ground??desc.x,uid:++uid,status:'active',h:def.h,hw:def.hw,vy:0,vx:0,grounded:!def.fly,move:0,angry:false,armor:def.armor||1,flash:0,stun:0,jumpWait:1+random()*.9,phase:random()*TAU};}
  function startStage(n){
   stage=n;stageTime=roundClear=combo=comboTime=0;bubbles=[];fruits=[];fx=[];platformList=levels[n-1].platforms;
   enemies=levels[n-1].enemies.map(spawnEnemy);initPlayer(1.9);banner=levels[n-1].name;bannerTime=1.35;prevJump=false;notify(true);
@@ -144,12 +190,12 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
   if(player.inv>0||roundClear>0||mode!=='playing')return;
   lives--;combo=comboTime=0;spark(player.x,player.y-9,'#ee9aab',14);
   if(lives<=0){mode='lost';show('OUT OF LIVES',2);notify(true);return;}
-  initPlayer(2.2);show('TRY AGAIN',.8);notify(true);
+  initPlayer(2.2,true);show('TRY AGAIN',.8);notify(true);
  }
  function shot(input={}){
   if(bubbles.length>=MAX_BUBBLES||roundClear>0)return;
-  const aim=finite(input.y),vertical=Math.abs(aim)>.55,dy=vertical?Math.sign(aim):0;
-  const b={uid:++uid,x:player.x+(vertical?0:player.dir*6),y:player.y-9+(vertical?dy*6:0),vx:vertical?0:player.dir*SHOT_SPEED,vy:vertical?dy*SHOT_SPEED:0,r:5,life:SHOT_LENGTH,grace:GRACE,phase:'shot',side:player.dir,enemy:null,dead:false};
+  const aim=bubbleBurrowAim(input,player.dir),dx=aim.x,dy=aim.y;
+  const b={uid:++uid,x:player.x+dx*6,y:player.y-9+dy*6,vx:dx*SHOT_SPEED,vy:dy*SHOT_SPEED,r:5,life:SHOT_LENGTH,grace:GRACE,phase:'shot',side:player.dir,enemy:null,dead:false};
   bubbles.push(b);player.attack=.15;shotCooldown=.20;
   // A point-blank puff can catch a foe before body damage is resolved.
   for(const e of enemies)if(e.status==='active'&&Math.abs(e.x-b.x)<e.hw+b.r+2&&b.y>e.y-e.h-b.r&&b.y<e.y+b.r){if(trap(b,e))break;}
@@ -157,7 +203,7 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
  function intoBubble(b,e=null){
   // Rogue Rogue small-bubble projectile becomes a large bubble on hit,
   // wall or lifetime expiry; new large bubble starts buoyant/invulnerable.
-  b.phase='float';b.r=e?.id==='beholder'?13:9;b.life=BUBBLE_TIMER;b.vx=0;b.vy=-24;b.grace=GRACE;b.enemy=e;b.side=random()<.5?-1:1;
+  b.phase='float';b.r=e?.id==='beholder'?13:9;b.life=e?BUBBLE_TIMER:EMPTY_BUBBLE_TIMER;b.vx=0;b.vy=-24;b.grace=GRACE;b.enemy=e;b.side=random()<.5?-1:1;
   if(e){e.status='trapped';e.x=b.x;e.y=b.y+e.h*.5;show('TRAPPED!',.45);}
  }
  function trap(b,e){
@@ -166,9 +212,37 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
   if(e.armor>1){e.armor--;e.flash=.28;e.stun=.32;e.vy=-65;spark(e.x,e.y-e.h/2,'#f0cf8c',7);intoBubble(b);return true;}
   intoBubble(b,e);return true;
  }
+ function planEscapeLanding(e){
+  const options=platformList.filter(p=>p.y>=e.y-.3);
+  const candidates=options.length?options:platformList.filter(p=>p.y===199);
+  let best=null,cost=Infinity;
+  for(const p of candidates){
+   const x=clamp(e.x,p.x+Math.min(e.hw,p.w/2),p.x+p.w-Math.min(e.hw,p.w/2));
+   const d=Math.max(0,p.y-e.y)+Math.abs(x-e.x)*2.2;
+   if(d<cost){best={x,y:p.y};cost=d}
+  }
+  return best||{x:clamp(e.x,LEFT+8,RIGHT-8),y:199};
+ }
  function release(b){
-  if(b.enemy){const e=b.enemy;e.status='active';e.angry=true;e.x=clamp(b.x,LEFT+10,RIGHT-10);e.y=clamp(b.y+e.h*.5,TOP+15,BOTTOM-4);e.vy=20;e.flash=.35;e.stun=.30;e.grounded=false;show('ESCAPED!',.8);}
-  b.dead=true;spark(b.x,b.y,'#a8d6f2',6);
+  if(b.enemy){
+   const e=b.enemy;e.status='active';e.angry=true;e.x=b.x;
+   // Release at the captive's visible location, not its original spawn.
+   // Land on an actual ledge; if above a floor gap, steer toward its edge.
+   e.y=Math.min(198.9,b.y+e.h*.45);e.vy=30;e.flash=.22;e.stun=.24;e.grounded=false;
+   e.escapeFall=true;e.escapeLanding=planEscapeLanding(e);show('BURST - ESCAPED!',1);
+   spark(b.x,b.y,'#e7ae78',13);spark(b.x,b.y,'#b9d8e2',8);
+  }else spark(b.x,b.y,'#a8d6f2',5);
+  b.dead=true;
+ }
+ function fallEscaped(e,dt){
+  const landing=e.escapeLanding||planEscapeLanding(e);
+  e.x+=clamp(landing.x-e.x,-72*dt,72*dt);e.vy=Math.min(245,e.vy+GRAVITY*dt);e.y+=e.vy*dt;
+  if(e.y>=landing.y){
+   e.y=landing.y;
+   if(Math.abs(e.x-landing.x)<.6){
+    e.vy=0;e.grounded=!specs[e.id].fly;e.escapeFall=false;delete e.escapeLanding;e.stun=Math.max(e.stun,.12);
+   }
+  }
  }
  function pop(b,allowChain=true){
   if(b.dead||b.phase!=='float'||b.grace>0)return false;
@@ -190,6 +264,9 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
   p.x+=p.vx*dt;p.walk+=Math.abs(p.vx)*dt*.12;
   if(p.grounded)p.coyote=.105;
   if(jumpEdge)p.jumpBuffer=.12;
+  if(jumpEdge&&jumping(input)&&finite(input.y)>.55&&p.grounded&&p.y<198){
+   p.dropY=p.y;p.y+=1;p.vy=64;p.grounded=false;p.coyote=p.jumpBuffer=0;show('DROP THROUGH',.55);spark(p.x,p.y,'#9bc9ba',5);
+  }
   if(p.jumpBuffer>0&&p.coyote>0){p.vy=JUMP;p.grounded=false;p.coyote=p.jumpBuffer=0;}
   // Every jump edge completes a full arc even when the cabinet deck emits a
   // brief touch pulse. Holding the button is only needed for a bubble bounce.
@@ -201,21 +278,27 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
     p.y=b.y-b.r;p.vy=JUMP*.78;p.coyote=0;b.grace=.12;bounces++;
    }else if(nearBubble(p,b)&&!(jumpHeld&&p.vy<0))pop(b);
   }
-  shotCooldown=Math.max(0,shotCooldown-dt);if((input.action||input.fire)&&shotCooldown<=0)shot(input);
+  shotCooldown=Math.max(0,shotCooldown-dt);if(shooting(input)&&shotCooldown<=0)shot(input);
  }
  function moveEnemy(e,dt){
-  if(e.status!=='active')return;const def=specs[e.id],p=player;
+  if(e.status!=='active')return;const def=specs[e.id],p=player;e.tell=e.charge=false;
   e.flash=Math.max(0,e.flash-dt);e.stun=Math.max(0,e.stun-dt);e.jumpWait-=dt;
   if(stageTime>42)e.angry=true;
+  if(e.escapeFall){fallEscaped(e,dt);return;}
   if(e.stun<=0){
    let delta=p.x-e.x;
    if(Math.abs(delta)>((RIGHT-LEFT)/2))delta-=sign(delta)*(RIGHT-LEFT+13);
    if(Math.abs(delta)>5)e.dir=sign(delta,e.dir);
-   const speed=def.speed*(e.angry?1.56:1);
+   // The Pearlkeeper alternates a visible charging tell with a short
+   // pursuit lunge. Its armor and bubble capture remain the win conditions.
+   const cycle=def.boss?(stageTime+1.35)%5:0;
+   const telegraph=def.boss&&cycle>3.6&&cycle<4.2,charge=def.boss&&cycle>=4.2;
+   e.tell=!!telegraph;e.charge=!!charge;
+   const speed=def.speed*ENEMY_SPEED*(e.angry?1.56:1)*(telegraph?.35:charge?1.25:1);
    e.x+=e.dir*speed*dt;
    if(def.fly){
     const targetY=clamp(p.y-e.h*.15,TOP+20,BOTTOM-17);e.phase+=dt*3.2;
-    e.y+=clamp((targetY-e.y)*1.45,-speed*.76,speed*.76)*dt+Math.sin(e.phase)*11*dt;
+    e.y+=clamp((targetY-e.y)*1.45,-speed*.76,speed*.76)*dt+Math.sin(e.phase)*11*ENEMY_SPEED*dt;
     e.grounded=false;addWrap(e);
    }else{
     if(e.grounded&&e.jumpWait<=0&&(p.y<e.y-11||Math.abs(delta)<30)){e.vy=def.jump;e.grounded=false;e.jumpWait=.9+random()*1.1;}
@@ -235,13 +318,13 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
    if(b.life<=0){release(b);return;}
    // From Rogue Rogue largeBubble onLogic: buoyant rise; when meeting
    // a ceiling/platform, travel laterally and flip side on boundary impact.
-   const oldY=b.y,nextY=b.y-24*dt;let ceiling=null;
+   const rise=stage===4?29:stage===5?20:24,oldY=b.y,nextY=b.y-rise*dt;let ceiling=null;
    for(const p of platformList){
     if(b.x+b.r*.6>p.x&&b.x-b.r*.6<p.x+p.w&&oldY-b.r>=p.y+10-.2&&nextY-b.r<=p.y+10+.2)ceiling=Math.max(ceiling??-Infinity,p.y+10+b.r);
    }
    if(nextY-b.r< TOP+3)ceiling=TOP+b.r+3;
    if(ceiling!==null){b.y=ceiling;b.vx=b.side*26;b.x+=b.vx*dt;if(b.x<LEFT+b.r||b.x>RIGHT-b.r){b.x=clamp(b.x,LEFT+b.r,RIGHT-b.r);b.side=-b.side;}}
-   else{b.y=nextY;b.vx=0;b.x+=Math.sin(b.life*4+b.uid*.7)*6*dt;}
+   else{b.y=nextY;b.vx=STAGE_CURRENT[stage-1];b.x=clamp(b.x+(Math.sin(b.life*4+b.uid*.7)*6+b.vx)*dt,LEFT+b.r,RIGHT-b.r);}
    if(b.enemy){b.enemy.x=b.x;b.enemy.y=b.y+b.enemy.h*.45;}
   }
  }
@@ -251,7 +334,7 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
   movePlayer(dt,input,jumpEdge,jumpHeld);
   if(!roundClear)for(const e of enemies)moveEnemy(e,dt);
   for(const b of bubbles)moveBubble(b,dt);
-  if(!roundClear)for(const e of enemies)if(e.status==='active'&&e.stun<=0&&overlaps(player,e,-2))takeHit();
+  if(!roundClear)for(const e of enemies)if(e.status==='active'&&!e.escapeFall&&e.stun<=0&&overlaps(player,e,-2))takeHit();
   if(mode!=='playing')return;
   // Re-check after motion; projectile capture grace prevents immediate pops.
   for(const b of bubbles)if(!b.dead&&b.phase==='float'&&!jumpHeld&&b.grace<=0&&nearBubble(player,b))pop(b);
@@ -269,30 +352,49 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
  }
  function update(delta=0,input={}){
   if(disposed)return false;const dt=clamp(finite(delta),0,.25);clock+=dt;
-  const jumpHeld=!!input.secondary||finite(input.y)<-.55,jumpEdge=jumpHeld&&!prevJump;prevJump=jumpHeld;
+  const jumpHeld=jumping(input),jumpEdge=jumpHeld&&!prevJump;prevJump=jumpHeld;
   if(mode!=='playing')return true;
   let remaining=dt,edge=jumpEdge;
   // A release-separated pulse with dt=0 still registers the jump buffer.
   if(jumpEdge&&dt===0&&player)player.jumpBuffer=.12;
-  if((input.action||input.fire)&&dt===0&&shotCooldown<=0&&player)shot(input);
+  if(shooting(input)&&dt===0&&shotCooldown<=0&&player)shot(input);
   while(remaining>1e-7&&mode==='playing'){const s=Math.min(STEP,remaining);step(s,input,edge,jumpHeld);edge=false;remaining-=s;}
   notify();return true;
  }
  function drawArena(){
   const t=pal[stage-1]||pal[0];rect(ctx,0,0,W,H,t.sky);
   rect(ctx,0,24,W,192,t.deep);rect(ctx,LEFT,TOP,RIGHT-LEFT,BOTTOM-TOP,t.sky);
-  // Cave recesses and glints, native assets unobtrusively integrated on platforms.
-  for(let y=TOP+7;y<BOTTOM;y+=22)for(let x=LEFT+6;x<RIGHT;x+=30){
-   const bx=x+(Math.floor(y/22)%2)*8;if(bx<RIGHT-4){rect(ctx,bx,y,3,1,t.wall);rect(ctx,bx+2,y+3,1,2,t.deep);}
+  // Recessed perspective: distant vaulted wall, layered formations, then
+  // crisp collision platforms. Each level has its own recognizable material.
+  for(let i=0;i<5;i++){
+   const x=LEFT+15+i*76,base=BOTTOM-9;
+   poly(ctx,[[x-9,base],[x-9,TOP+35],[x,TOP+19],[x+24,TOP+7],[x+48,TOP+18],[x+57,TOP+35],[x+57,base]],t.deep);
+   poly(ctx,[[x-5,base],[x-5,TOP+37],[x+4,TOP+23],[x+24,TOP+13],[x+43,TOP+23],[x+52,TOP+37],[x+52,base]],t.sky);
+   rect(ctx,x-9,TOP+38,2,base-TOP-38,t.wall);
   }
-  // Faint carved cave formations and subdued crystal silhouettes. They sit
-  // behind the playfield (never resemble live platforms or collectible fruit).
   for(let i=0;i<7;i++){
-   const x=30+i*51+((stage*13+i*9)%15-7),a=12+((stage+i*7)%13);
-   poly(ctx,[[x-11,TOP],[x+10,TOP],[x+3,TOP+a],[x-2,TOP+a+5],[x-5,TOP+5]],t.deep);
-   const y=198-((i*stage*3)%7);
-   poly(ctx,[[x-5,y],[x-2,y-10-i%3*4],[x+1,y-14-i%3*4],[x+6,y-6],[x+9,y]],t.deep);
-   rect(ctx,x-1,y-8,1,4,t.wall);
+   const x=29+i*53+((stage*11+i*9)%11-5),top=TOP+i%3*4,y=198-((i*stage*3)%7);
+   const a=8+(stage*7+i*11)%20;
+   poly(ctx,[[x-11,top],[x+11,top],[x+6,top+6],[x+3,top+a],[x-1,top+a+5],[x-4,top+9]],t.deep);
+   rect(ctx,x+1,top+2,2,Math.max(3,a-3),t.wall);
+   if(stage===3){for(let j=0;j<4;j++){rect(ctx,x-3+j*2,y-24-j*3,3,10,t.deep);rect(ctx,x-2+j*2,y-24-j*3,1,6,t.wall);}}
+   else if(stage===2||stage===4){rect(ctx,x-3,y-21,6,19,t.deep);rect(ctx,x-1,y-16,2,14,t.wall);rect(ctx,x-3,y-23,6,2,t.edging);rect(ctx,x-1,y-22,2,4,t.accent);}
+   else{
+    poly(ctx,[[x-8,y],[x-7,y-8],[x-2,y-21],[x+3,y-17],[x+6,y-5],[x+9,y]],t.deep);
+    poly(ctx,[[x-6,y-4],[x-2,y-18],[x+1,y-15],[x-1,y-5]],t.wall);
+   }
+  }
+  // Inset architectural friezes and atmospheric depth, deliberately
+  // darker than the platforms and bubble silhouettes.
+  for(let j=0;j<6;j++){
+   const x=LEFT+14+j*59,y=TOP+41+(j%2)*48;
+   rect(ctx,x,y,11,20,t.deep);rect(ctx,x+1,y+1,9,1,t.wall);rect(ctx,x+1,y+18,9,1,t.wall);
+   if(stage===1||stage===3){rect(ctx,x+5,y+1,1,16,t.wall);rect(ctx,x+3,y+4,4,2,t.wall);rect(ctx,x+6,y+8,3,2,t.wall);rect(ctx,x+2,y+11,4,2,t.wall);}
+   else if(stage===2||stage===4){rect(ctx,x+3,y+3,5,14,t.wall);rect(ctx,x+4,y+5,3,6,t.deep);rect(ctx,x+5,y+8,1,3,t.edging);}
+   else{poly(ctx,[[x+2,y+15],[x+4,y+6],[x+6,y+3],[x+9,y+9],[x+8,y+15]],t.wall);rect(ctx,x+5,y+7,1,6,t.deep);}
+  }
+  for(let j=0;j<16;j++){const x=LEFT+6+(j*43+stage*17)%335,y=TOP+12+(j*29+stage*7)%156;
+   rect(ctx,x,y,3,1,t.wall);rect(ctx,x+2,y+2,2,1,t.deep);
   }
   for(let x of [4,W-13]){
    rect(ctx,x,29,9,179,t.wall);for(let y=34;y<209;y+=14){rect(ctx,x+1,y,7,2,t.deep);rect(ctx,x+1,y+3,3,1,t.edging);}
@@ -305,6 +407,8 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
   for(const f of fruits){const blink=f.t<1.25&&Math.floor(clock*12)%2;if(blink)continue;const x=Math.round(f.x),y=Math.round(f.y);rect(ctx,x-3,y-6,6,5,'#55445b');rect(ctx,x-2,y-7,4,5,f.color);rect(ctx,x-1,y-7,2,1,'#fff4ce');rect(ctx,x,y-9,1,2,'#85c19b');}
   for(const e of enemies)if(e.status==='active'){
    if(e.angry){rect(ctx,e.x-8,e.y-e.h-4,3,1,'#ec8b96');rect(ctx,e.x+5,e.y-e.h-4,3,1,'#ec8b96');}
+   if(e.tell){const x=e.x,y=e.y-e.h*.6;rect(ctx,x-12,y-5,2,11,'#eac18c');rect(ctx,x+10,y-5,2,11,'#eac18c');rect(ctx,x-8,y-13,16,1,'#eac18c');}
+   if(e.charge){const q=e.dir>0?-1:1;for(let i=0;i<3;i++)rect(ctx,e.x+q*(13+i*5),e.y-7+i%2*3,3,1,'#b8a2d0');}
    if(e.armor>1){for(let i=0;i<e.armor;i++)rect(ctx,e.x-(e.armor*3)/2+i*3,e.y-e.h-2,2,1,'#f5d78f');}
    const drawn=drawArcadeSprite(ctx,atlas,{id:e.id,x:e.x,y:e.y,direction:e.dir>0?6:2,action:e.stun>0?'idle':'walk',frame:Math.floor(e.move),scale:e.id==='beholder'?1.18:1,flash:e.flash>0});if(!drawn)fallback(ctx,e);
   }
@@ -323,10 +427,10 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
   for(const e of fx){ctx.globalAlpha=clamp(e.t*4,0,1);rect(ctx,e.x,e.y,e.t>.25?2:1,1,e.color);}ctx.globalAlpha=1;
   rect(ctx,0,0,W,24,'#101c2d');rect(ctx,0,23,W,1,t.edging);
   text(ctx,'SCORE '+fmt(score),10,5,'#d7f5d8',1);text(ctx,'BEST '+fmt(high),10,15,'#8ba8b0',1);
-  text(ctx,'BURROW '+stage+'/'+limit,192,5,t.accent,1,'center');text(ctx,bannerTime>0?banner:stageTime>42?'HURRY!':levels[stage-1].name,192,15,stageTime>42?'#f4a39a':'#b1cad2',1,'center');
+  text(ctx,'BURROW '+stage+'/'+limit,192,5,t.accent,1,'center');text(ctx,bannerTime>0?banner:stageTime>42?'HURRY!':stageTime<4?STAGE_HINT[stage-1]:levels[stage-1].name,192,15,stageTime>42?'#f4a39a':'#b1cad2',1,'center');
   for(let i=0;i<5;i++)drawHeart(ctx,303+i*13,4,i<lives);
   text(ctx,'FOES '+alive().length,374,15,'#d7f5d8',1,'right');
-  rect(ctx,0,210,W,6,'#102238');text(ctx,'A BUBBLE   X JUMP   UP/DOWN AIM',192,209,'#d1e6cf',1,'center');
+  rect(ctx,0,210,W,6,'#102238');text(ctx,'DIR+A BUBBLE / X JUMP / DOWN+X DROP',192,209,'#d1e6cf',1,'center');
  }
  function drawTitle(){
   const t=pal[0];rect(ctx,0,0,W,H,t.sky);
@@ -341,7 +445,7 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
   text(ctx,'BURROW',193,84,'#203f57',4,'center');text(ctx,'BURROW',192,82,'#c5d8ff',4,'center');
   text(ctx,'TRAP. POP. EXPLORE.',192,120,'#c4dfd9',1,'center');
   rect(ctx,117,139,150,24,'#679caa');rect(ctx,119,141,146,20,'#233c56');text(ctx,'PRESS START',192,145,'#fff1c7',2,'center');
-  text(ctx,'BEST '+fmt(high),192,177,'#a5bac5',1,'center');text(ctx,limit+' BURROWS - A BUBBLE - X JUMP',192,200,'#b9d5d0',1,'center');
+  text(ctx,'BEST '+fmt(high),192,177,'#a5bac5',1,'center');text(ctx,limit+' BURROWS - DIR+A BUBBLE - X JUMP',192,200,'#b9d5d0',1,'center');
  }
  function draw(){
   if(disposed||!ctx)return false;
@@ -357,7 +461,21 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
   }
   return true;
  }
+ function exportSave(){
+  return JSON.parse(JSON.stringify({version:1,game:'bubble-burrow',mode,stage,score,lives,high,clock,elapsed,stageTime,combo,bestCombo,comboTime,cleared,bounces,extraAt,uid,roundClear,shotCooldown,banner,bannerTime,rng:random.state(),player,enemies,bubbles:bubbles.map(({enemy,...b})=>({...b,enemyUid:enemy?.uid??null})),fruits}));
+ }
+ function importSave(v){
+  const nums=['stage','score','lives','high','clock','elapsed','stageTime','combo','bestCombo','comboTime','cleared','bounces','extraAt','uid','roundClear','shotCooldown','bannerTime','rng'];
+  const vec=(o,keys)=>o&&keys.every(k=>Number.isFinite(o[k]));
+  if(disposed||!v||v.version!==1||v.game!=='bubble-burrow'||!['playing','paused','won','lost'].includes(v.mode)||nums.some(k=>!Number.isFinite(v[k]))||!Number.isInteger(v.stage)||v.stage<1||v.stage>limit||v.lives<0||v.lives>5||v.extraAt<5000||!vec(v.player,['x','y','hw','h','vx','vy','dir','inv','coyote','jumpBuffer','attack','walk'])||!Array.isArray(v.enemies)||v.enemies.length>8||!v.enemies.every(e=>vec(e,['x','y','uid','hw','h','vx','vy','dir','armor','flash','stun','jumpWait','phase','move'])&&Object.hasOwn(specs,e.id)&&['active','trapped','dead'].includes(e.status))||new Set(v.enemies.map(e=>e.uid)).size!==v.enemies.length||!Array.isArray(v.bubbles)||v.bubbles.length>MAX_BUBBLES||!v.bubbles.every(b=>vec(b,['uid','x','y','vx','vy','r','life','grace','side'])&&['shot','float'].includes(b.phase)&&(b.enemyUid===null||v.enemies.some(e=>e.uid===b.enemyUid)))||!Array.isArray(v.fruits)||v.fruits.length>20||!v.fruits.every(f=>vec(f,['x','y','vy','hw','h','t','value'])))return false;
+  const copy=JSON.parse(JSON.stringify(v));({mode,stage,score,lives,clock,elapsed,stageTime,combo,bestCombo,comboTime,cleared,bounces,extraAt,uid,roundClear,shotCooldown,bannerTime,player,enemies,fruits}=copy);
+  high=Math.max(high,score,v.high);random=rng(v.rng);platformList=levels[stage-1].platforms;banner=typeof v.banner==='string'?v.banner.slice(0,40):'';
+  bubbles=copy.bubbles.map(({enemyUid,...b})=>({...b,life:b.phase==='float'?Math.min(b.life,enemyUid===null?EMPTY_BUBBLE_TIMER:BUBBLE_TIMER):b.life,enemy:enemyUid===null?null:enemies.find(e=>e.uid===enemyUid)}));for(const e of enemies)if(e.escapeFall&&(!e.escapeLanding||!Number.isFinite(e.escapeLanding.x)||!Number.isFinite(e.escapeLanding.y)))e.escapeLanding=planEscapeLanding(e);fx=[];prevJump=false;notify(true);return true;
+ }
  function inspect(){return {state:getState(),player:player?{...player}:null,platforms:platformList.map(p=>({...p})),enemies:enemies.map(e=>({...e})),bubbles:bubbles.map(b=>({...b,enemy:b.enemy?{...b.enemy}:null})),fruits:fruits.map(f=>({...f})),disposed,assets:{sprites:!!atlas,terrain:!!terrain}};}
  function dispose(){if(disposed)return false;disposed=true;ctx=atlas=terrain=null;player=null;enemies=bubbles=fruits=fx=[];return true;}
- notify(true);return Object.freeze({getState,start,restart,setPaused,update,draw,dispose,inspect,assetsReady});
+ notify(true);return Object.freeze({getState,start,restart,setPaused,update,draw,dispose,inspect,assetsReady,exportSave,importSave});
 }
+
+
+

@@ -4,14 +4,15 @@ import {DEFAULT_APPEARANCE} from './appearance.mjs';
 import {BACKPACK_SLOTS,ITEMS,clearSlot,give,take} from './items.mjs';
 import {trainInterior} from './train-design.mjs';
 import {nativeCompartmentAisle} from './train-interior.mjs';
-import {trainCars,trainWorld} from './train-track.mjs';
+import {trainWorld} from './train-track.mjs';
 import {TRAIN_SEAT_HEIGHT} from './train-surfaces.mjs';
 import {TRAIN_SEATED_PELVIS_HEIGHT} from './train-clips.mjs';
 import {spawnChocolateFrog,CHOCOLATE_FROG_LIMIT} from './chocolate-frogs.mjs';
 import {WIZARD_CARDS} from './wizard-album.mjs';
 import {WIZARD_CARD_COLLECTION,mergeWizardCardCollection,wizardCardIds} from './wizard-card-collection.mjs';
 import {northernCabooseCast} from './train-northern-passengers.mjs';
-import {railServiceForRoute,railServiceOfRide} from './railway-dual-service.mjs';
+import {railServiceOfRide,trainCarsForService,withRailService} from './railway-dual-service.mjs';
+import {BLUE_TRAIN_SERVICE} from './train-livery.mjs';
 
 export const TRAIN_STUDENT_RENDER_SIZE=52;
 export const TRAIN_STUDENTS=Object.freeze([
@@ -38,8 +39,8 @@ function passengerCompartments(t,cs,limit=1){
 export const studentCompartment=(t,cs)=>passengerCompartments(t,cs)[0]??null;
 export function trainStudents(g,cs){
  const t=g.trainTest;if(!t||t.derailed)return [];
- const northern=(cs[0]?.service??t.railService??railServiceForRoute(t.route))==='B';
- if(northern)return northernCabooseCast(g,cs);
+ const blue=t.railServiceState&&(cs[0]?.service??t.railService)===BLUE_TRAIN_SERVICE;
+ if(blue)return northernCabooseCast(g,cs);
  const rooms=passengerCompartments(t,cs,1),first=rooms[0];
  if(!first)return [];
  const [left,right]=first.seats;
@@ -113,14 +114,22 @@ const giftChoices=Object.freeze([
 ]);
 function offeredStudent(g,p){
  if(!g.trainTest||g.trainTest.derailed)return null;
- return reachableStudents(g,p,trainCars(g.trainTest))?.find(n=>n.id===p.ui.trainStudentGift);
+ return reachableStudents(g,p,trainCarsForService(g.trainTest,railServiceOfRide(g.trainTest,p.trainRide)))?.find(n=>n.id===p.ui.trainStudentGift);
 }
 export function trainStudentGiftView(g,p){
+ const t=g.trainTest;
+ return withRailService(t,railServiceOfRide(t,p.trainRide),()=>studentGiftView(g,p));
+}
+function studentGiftView(g,p){
  const npc=offeredStudent(g,p);
  return npc?{npc:npc.actor,text:npc.offer,choices:giftChoices,notice:p.ui.notice||''}
   :{text:'The conversation has ended.',choices:[{label:'Close',action:'close'}]};
 }
 export function trainStudentGiftAction(g,p,action){
+ const t=g.trainTest;
+ return withRailService(t,railServiceOfRide(t,p.trainRide),()=>studentGiftAction(g,p,action));
+}
+function studentGiftAction(g,p,action){
  const u=p.ui;
  const close=()=>{p.ui=null;p.consumeInput=true;return true;};
  if(action==='close'||u.ownerDevice!==p.device||g.players.filter(q=>q.device===p.device).length!==1)return close();

@@ -1,6 +1,7 @@
 import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 import {mushroomActive} from './strange-mushroom.mjs';
 import {hearthBlocks} from './floo-footprint.mjs';
+import {garageBenchBlocked} from './garage-bench-layout.mjs';
 import {decision} from './simulation-cadence.mjs';
 import {approachDelta} from './crowd-grid.mjs';
 import {backyardBall} from './backyard-ball.mjs';
@@ -22,6 +23,7 @@ import {raisedSurfaceBlocked} from './terrain-support.mjs';
 import {drawWaterSurface} from './water-surface.mjs';
 import {activeHouse, contains, furnitureHeight} from './house-design.mjs';
 import {fitGardenVilla} from './house-scale.mjs';
+import {alignOverlookGate,removeOverlookBorderTrees} from './overlook-maze-layout.mjs';
 import {houseSofaSurfaces,indoorPlantBlocked} from './house-furniture-collision.mjs';
 import {navigateEnemy} from './navigation.mjs';
 import {triggerEnemyTrap} from './enemy-traps.mjs';
@@ -32,7 +34,7 @@ import {overlookBlocked} from './overlook-maze.mjs';
 export const ENVIRONMENTS=['forest','desert','ice','house','temple','beach','graveyard','swamp','caverns','shadow'];
 export const resolveEnvironment=(choice,seed)=>choice==='random'?ENVIRONMENTS[Math.abs(seed)%ENVIRONMENTS.length]:choice;
 export const insideHouse=(x,y,h=null)=>h?.floors?h.floors.some(r=>contains(r,x,y)):x>480&&x<1120&&y>480&&y<1120;
-export const makeHouse=()=>fitGardenVilla(activeHouse());
+export const makeHouse=()=>{const house=fitGardenVilla(activeHouse());alignOverlookGate(house);removeOverlookBorderTrees(house);return house;};
 const structureQueryScopes = new WeakMap();
 const structureQuerySize = 128;
 const structureQueryPadding = 48;
@@ -118,6 +120,7 @@ export function structureBlocked(g,x,y,r=8,canOpenDoors=false,footOffset=14,elev
  r=from?.vehicleId?Math.max(r,34):r;
  if(!projectile&&boardTableBlocked(g,x,y,r,elevation,from))return true;
  y+=footOffset;
+ if(!projectile&&elevation<16&&!(from?.mapleWest??g.trainTest?.finalGame?.western)&&garageBenchBlocked(house,x,y,r,from,footOffset))return true;
  if(overlookBlocked(g,x,y,r,elevation,projectile))return true;
  const clearsFence=!projectile&&(flying||from?.wingHover&&elevation>=32);
  if(!projectile&&mushroomActive(from)&&house?.doors?.length&&insideHouse(x,y,house)&&
@@ -127,8 +130,8 @@ export function structureBlocked(g,x,y,r=8,canOpenDoors=false,footOffset=14,elev
  if(!canOpenDoors&&candidates?.doors?.some(d=>!d.open&&sectionBlocked(d,x,y,r)&&!(clearsFence&&d.kind==='gate')))return true;
  return !!candidates?.furniture?.some(f=>{
   // Brinebell registers props for damage and editing. Its walkable decor
-  // and open Floo arch must not gain a second, solid rectangle here.
-  if(f.kind==='floo-hearth')return !f.destroyed&&hearthBlocks(house.hearth||{id:'homestead',x:f.x+24,y:f.y+36},x,y,r);
+  // and Floo arch must use their specific footprints rather than a second rectangle.
+  if(f.kind==='floo-hearth')return !f.destroyed&&hearthBlocks(house.hearth||{id:'homestead',x:f.x+24,y:f.y+36},x,y,r,from&&{x:from.x,y:from.y+footOffset});
   if(!sectionBlocked(f,x,y,r)||f.brinebellPart&&f.solid===false)return false;
   if(f.wallMounted||f.kind==='rug'||f.kind==='wall_clock')return false;
   if(f.kind==='plant')return indoorPlantBlocked(house,f,x,y,r);

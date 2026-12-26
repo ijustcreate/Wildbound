@@ -89,8 +89,9 @@ async function playtest(){
  npcDialogueAction(game,hero,'stations');
  check(npcDialogueView(game,hero).choices.some(choice=>choice.action==='stations:B'),'The conductor offers a destination directory for the other track.');
  npcDialogueAction(game,hero,'stations:B');npcDialogueAction(game,hero,'station:B:north-school');
- check(!hero.ui&&hero.railTransfer?.service==='B'&&t.conductorDestination?.stationId==='jungle',
+ check(hero.ui?.node==='transfer-arranged'&&hero.railTransfer?.service==='B'&&t.conductorDestination?.stationId==='jungle',
   'Choosing Castle Island on Train A requests its own Wilds Junction platform and a real train change.');
+ npcDialogueAction(game,hero,'close');
  for(let i=0;i<90&&t.conductorDestination;i++)game.update(.05,{keyboard:{}});
  check(t.route.id!==NORTH_RAIL_ROUTE&&t.lastStationStop?.id==='jungle'&&Math.abs(t.distance-start.s)<.05,
   'Train A arrives on its own track and keeps its mainland route fixed.');

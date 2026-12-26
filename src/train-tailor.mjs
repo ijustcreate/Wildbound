@@ -3,9 +3,10 @@ import {give} from './items.mjs';
 import {trainInterior} from './train-design.mjs';
 import {nativeCompartmentAisle} from './train-interior.mjs';
 import {trainWorld} from './train-track.mjs';
+import {SCARLET_TRAIN_SERVICE} from './train-livery.mjs';
 export const HOGWARTS_CATALOG=[['hogwarts_student_robes',45],['hogwarts_trousers',25],['hogwarts_shoes',25],['hogwarts_cuffs',20],...['yellow','green','red','blue'].map(color=>['hogwarts_scarf_'+color,20])];
 export function trainTailor(g,cs){
- const t=g.trainTest,car=cs.find(c=>c.kind==='compartments');if(!t||!car||t.derailed)return null;const objects=trainInterior(t.design,car),tables=objects.filter(o=>o.kind==='table').sort((a,b)=>a.x-b.x),table=tables[1];if(!table)return null;
+ const t=g.trainTest,car=cs.find(c=>c.kind==='compartments');if(!t||!car||t.derailed||t.railServiceState&&(car.service??t.railService)!==SCARLET_TRAIN_SERVICE)return null;const objects=trainInterior(t.design,car),tables=objects.filter(o=>o.kind==='table').sort((a,b)=>a.x-b.x),table=tables[1];if(!table)return null;
  const seat=objects.filter(o=>o.kind==='seat').sort((a,b)=>Math.hypot(a.x-table.x,a.y-table.y)-Math.hypot(b.x-table.x,b.y-table.y))[0];if(!seat)return null;
  const local={x:seat.x,y:seat.y},q=trainWorld(car,local.x,local.y),angle=car.a+(seat.facing||0)*Math.PI/2;
  const shop=t.tailor??={name:'Agnes Threadwell',trainTailor:true,stock:HOGWARTS_CATALOG.map(([type,price])=>({item:{type,qty:1},price})),revision:0,greeting:'Hogwarts robes and four house scarves. Everything fitted for the journey.'};Object.assign(shop,{x:q.x,y:q.y,car:car.index,local});

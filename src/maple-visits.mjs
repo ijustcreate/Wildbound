@@ -1,6 +1,7 @@
 export const MAPLE_ICE_CREAM_STOCK=['maple_ice_cream_vanilla','maple_ice_cream_chocolate','maple_ice_cream_strawberry'];
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
 import {carProject} from './car-projection.mjs';
+import {vehicleGroundIntrusion} from './vehicle-ground-footprint.mjs';
 export const maisie={id:'sundae-driver',name:'Maisie',kind:'player',sprite:'player',isPlayer:true,
  hp:1,maxHp:1,size:43,equipment:{},appearance:{...DEFAULT_APPEARANCE,skin:'#b46b47',hair:'bob',
  hairColor:'#56303a',shirt:'#df4964',pants:'#305466',face:'freckles'}};
@@ -40,12 +41,10 @@ export function currentTruck(t){
  return t?.finalGame?.playerTruck||truckAt((t?.time||0)-(t?.finalGame?.truckDelay||0));
 }
 export function truckBlocks(t,x,y,r,from){
- if(t.finalGame?.playerTruck||from?.vehicleId)return false;
- // Keep the lane clear for a player already standing in the bay at arrival.
- if(Math.abs(x-stopX)>=100+r||Math.abs(y-stopY)>=43+r)return false;
- if(from&&Math.abs(from.x-stopX)<100+r&&Math.abs(from.y-stopY)<43+r)return false;
- const v=currentTruck(t);
- return !!v&&(v.stop||v.walking);
+ if(t.finalGame?.playerTruck||from?.vehicleId||from?.scoopShop)return false;
+ const v=currentTruck(t);if(!v)return false;
+ const next=vehicleGroundIntrusion(v,x,y,r);
+ return next>1e-6&&(!from||next>=vehicleGroundIntrusion(v,from.x,from.y,r)-1e-6);
 }
 export function tickShop(g,p,input,use,dt){
  if(!p.scoopShop)return false;

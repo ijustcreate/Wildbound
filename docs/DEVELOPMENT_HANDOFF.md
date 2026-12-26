@@ -1,3 +1,7 @@
+# December 26 playtest follow-up: arcade and world polish
+
+Felix's Arcade now contains thirteen playable activities with individual polish, a new tabletop Ghost Maze, clearer walkways, proximity cabinet labels, attract animations, and a back-wall records board. [Arcade overview](history/2026-12-26-felix-arcade-second-pass.md). The world changes cover safer fireplaces, wildlife/shoreline behavior, localized plant fire, corrected homestead/garage movement, train cast and cab refinements, and improved creature animation. [World checks](history/2026-12-26-world-polish-combined.md). Prior alphas and saved profiles are preserved; the intermittent East Forest accelerated-canvas visibility bug is still open.
+
 # Telescope chart polish and phone Motion View
 
 Measured Hipparcos nodes, more accurate zodiac engraving registration, sky shading and optional phone aiming. [Handoff](history/2026-12-24-observatory-polish-motion.md).

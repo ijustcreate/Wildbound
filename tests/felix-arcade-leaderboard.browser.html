@@ -1,0 +1,79 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Muted native arcade leaderboard QA</title>
+<link rel="stylesheet" href="../src/style.css">
+<link rel="stylesheet" href="../src/felix-arcade-cabinet.css">
+<link rel="stylesheet" href="../src/felix-arcade-leaderboard.css">
+<style>html,body{margin:0;background:#191725;width:100%;height:100%;overflow:hidden}#room{width:min(100vw,1040px);height:auto;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);image-rendering:pixelated}#result{display:none}</style>
+<body><canvas id="room" width="520" height="320"></canvas><pre id="result"></pre><script type="module">
+import {openFelixArcadeLeaderboard,isFelixArcadeLeaderboardOpen} from '../src/felix-arcade-leaderboard.mjs';
+import {FELIX_ARCADE_LEADERBOARD as board,FELIX_ARCADE_FURNITURE,FELIX_ARCADE_HEARTH,FELIX_ARCADE_CABINETS,arcadeCabinetFootprint} from '../src/felix-arcade-layout.mjs';
+import {drawArcadeGround,drawArcadeContactShadows,drawArcadeFurniture,drawArcadeCabinet,drawArcadeCabinetMarquee,drawArcadeHearth} from '../src/felix-arcade-room-art.mjs';
+import {felixArcadePrompt,interactFelixArcade} from '../src/felix-arcade-room.mjs';
+import {readArcadeLeaderboard,recordArcadeScore,ARCADE_GAMES} from '../src/felix-arcade-persistence.mjs';
+// The actual host's public proxies, not a second input implementation.
+import {isFelixArcadeOpen,closeFelixArcadeCabinet,felixArcadeOwnsPad,felixArcadePartnerCanMove,felixArcadeWorldCanSleep,tickFelixArcadeCabinet,handleFelixArcadePadDisconnect} from '../src/felix-arcade-cabinet.mjs';
+if(!['localhost','127.0.0.1'].includes(location.hostname))throw Error('Use an isolated localhost QA profile only.');
+const hero=(id,device,name)=>({id,profileId:'qa-player-'+id,device,hp:100,name,x:board.x,y:board.y+19,wildLandsRoom:'felix-arcade'});
+const world=(...players)=>({phase:'play',players,trainTest:{design:{activeRoom:'felix-arcade',wildLands:true}}});
+let g,completed=[],renderer=null;
+const el=sel=>document.querySelector(sel),D=()=>el('#felix-arcade-cabinet');
+const pad=(index=0,axes=[0,0],held=[])=>({index,axes,buttons:Array.from({length:16},(_,i)=>({pressed:held.includes(i)}))});
+const padStep=(p,previous=[])=>D()?.stepFelixArcadeController(p,previous,{confirm:0,back:1});
+function open(device='keyboard',two=false){
+  const a=hero(1,device,'Astral QA'),b=hero(2,'pad:1','Ember QA');
+  g=two?world(a,b):world(a);completed=[];renderer=null;
+  return openFelixArcadeLeaderboard({game:g,playerId:1,controllerIndex:device==='pad:0'?0:undefined,onClose:r=>completed.push(r)})
+}
+function paint(){
+ const c=el('#room').getContext('2d');c.imageSmoothingEnabled=false;drawArcadeGround(c);drawArcadeContactShadows(c);
+ const list=[...FELIX_ARCADE_CABINETS.map(o=>({...o,depth:o.y+arcadeCabinetFootprint(o).hy})),...FELIX_ARCADE_FURNITURE.map(o=>({...o,depth:o.y+o.hy}))].sort((a,b)=>a.depth-b.depth);
+ for(const o of list){if(o.kind==='cabinet'){drawArcadeCabinet(c,o,0);}else drawArcadeFurniture(c,o,o.kind==='leaderboard'?readArcadeLeaderboard():undefined);}
+ drawArcadeHearth(c,0,{lit:true});
+}
+function scores(){
+ const a=hero(1,'keyboard','Astral QA'),b=hero(2,'pad:1','Ember QA');
+ for(const [i,game] of ARCADE_GAMES.entries()){if(i!==6&&i!==10){recordArcadeScore(game.gameId,a,1230+i*553);if(i%3===0)recordArcadeScore(game.gameId,b,2520+i*950);}}
+ localStorage.setItem('wildbound-felix-arcade-star-runner-high-score-v1','5412');
+}
+const checks=[];
+function check(name,condition,detail=''){checks.push({name,ok:!!condition,detail});if(!condition)throw Error(name+' '+detail);}
+function geometry(){
+ const r=D().getBoundingClientRect(),b=el('.slate-body').getBoundingClientRect(),f=el('.slate-footer').getBoundingClientRect();
+ return {width:r.width,height:r.height,left:r.left,top:r.top,right:r.right,bottom:r.bottom,bodyH:b.height,footerBottom:f.bottom,scrollH:el('.slate-body').scrollHeight,clientH:el('.slate-body').clientHeight,columns:getComputedStyle(el('.slate-grid')||el('.slate-body')).gridTemplateColumns};
+}
+function fullChecks(){
+ check('native 13 games',D()?.querySelectorAll('.slate-game').length===13);
+ check('input owner and solo clock',isFelixArcadeOpen(1)&&felixArcadeWorldCanSleep(g,D())&&!isFelixArcadeOpen(2));
+ check('persistent local best',el('[data-game-id=midnight-hunt]').textContent.includes('Ember QA')&&el('[data-game-id=midnight-hunt]').textContent.includes('2,520'));
+ check('legacy score unassigned',el('[data-game-id=star-runner]').textContent.includes('Legacy'));
+ check('empty game has no invented best',el('[data-game-id=burrow-blitz]').textContent.includes('No records'));
+ const r=geometry();check('responsive board frame',r.left>=-1&&r.top>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&r.footerBottom<=innerHeight+1,JSON.stringify(r));
+ check('keyboard focus initial card',document.activeElement?.dataset.gameId==='midnight-hunt');
+ const first=document.activeElement;first.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,cancelable:true,code:'ArrowDown'}));
+ check('keyboard direction selects another game',document.activeElement!==first&&document.activeElement?.dataset.gameId);
+ el('[data-game-id=midnight-hunt]').click();check('details show two players',D().dataset.phase==='rankings'&&el('.slate-ranks').children.length===2);
+ check('rank order and exact scores',el('.slate-rank').textContent.includes('Ember QA')&&el('.slate-rank').textContent.includes('2,520'));
+ D().dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,cancelable:true,code:'Escape'}));
+ check('back restores exact card focus',D().dataset.phase==='overview'&&document.activeElement?.dataset.gameId==='midnight-hunt');
+ D().dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,cancelable:true,code:'Escape'}));
+ check('close returns world controls',!isFelixArcadeOpen()&&g.players[0].consumeInput&&completed.length===1);
+ check('second close no-op',closeFelixArcadeCabinet()===false);
+ check('controller owner opens',open('pad:0',true));
+ check('co-op partner not captured',felixArcadeOwnsPad(0)&&!felixArcadeOwnsPad(1)&&felixArcadePartnerCanMove(g,D(),'pad:1')&&!felixArcadePartnerCanMove(g,D(),'pad:0')&&!felixArcadeWorldCanSleep(g,D()));
+ check('other pad cannot select',padStep(pad(1,[0,0],[0]))===false&&D().dataset.phase==='overview');
+ padStep(pad(0,[0,0],[0]));check('held confirm does not select',D().dataset.phase==='overview');
+ padStep(pad());padStep(pad(0,[0,0],[0]));check('released confirm selects record',D().dataset.phase==='rankings');
+ padStep(pad(0,[0,0],[1]));check('B returns to board',D().dataset.phase==='overview');
+ check('disconnect closes only owner',handleFelixArcadePadDisconnect(1)===false&&D()?.open);
+ check('owner disconnect closes board',handleFelixArcadePadDisconnect(0)&&!isFelixArcadeLeaderboardOpen());
+ check('reopen for world-change check',open());const old=g;g=world(hero(5,'keyboard','New'));
+ tickFelixArcadeCabinet(g,renderer,.016);check('world switch closes',!D()&&old.players[0].consumeInput&&completed.includes('world-changed'));
+ check('normal room interaction prompt',felixArcadePrompt(g,g.players[0])==='READ LOCAL HIGH SCORES');
+ check('normal interact opens the slate',interactFelixArcade(g,g.players[0])&&isFelixArcadeLeaderboardOpen(g.players[0].id));
+ closeFelixArcadeCabinet();
+ check('normal room exits slate',!isFelixArcadeOpen());
+ return checks;
+}
+scores();paint();window.arcadeQA={open,fullChecks,geometry,paint,checks,padStep,pad,
+ close:()=>closeFelixArcadeCabinet(),rank:id=>el('[data-game-id='+id+']')?.click(),
+ pane:(w,h)=>{renderer={viewport:{w:innerWidth,h:innerHeight},canvas:{getBoundingClientRect:()=>({left:0,top:0,width:innerWidth,height:innerHeight})},splitViews:[{x:0,y:0,w,h,centroid:{x:w/2,y:h/2},players:[{id:1}]}]};tickFelixArcadeCabinet(g,renderer,.016);return geometry();}};
+</script></body></html>

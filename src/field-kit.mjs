@@ -1,7 +1,7 @@
 import {libraryTransferAllowed} from './library-loans.mjs';
 import {boardMarkerEnabled,setBoardMarkerEnabled} from './board-marker-setting.mjs';
 import {getGamepads} from './gamepads.mjs';
-import { PAD_NAMES, renderPlayerMappings, controllerButtonNames, controllerMenuButtons } from "./controls.mjs";
+import { PAD_NAMES, KEYS, CONTROLLER_NAMES, renderPlayerMappings, controllerButtonNames, controllerMenuButtons } from "./controls.mjs";
 import { ITEMS, SLOTS, give, take, equip, itemStats } from "./items.mjs";
 import { drawItem } from "./item-art.mjs";
 import { drawPlayer, directionVector } from "./player-motion.mjs";
@@ -37,7 +37,13 @@ const node = (tag, text, cls) => {
   if (cls) n.className = cls;
   return n;
 };
-const FIELD_TABS = ["Craft", "Skills", "Combos"];
+const FIELD_TABS = ["Craft", "Skills", "Combos", "Controls"];
+const FIELD_CHAPTERS = {
+  Craft: ["I", "Crafting", "Turn the things you find into useful supplies and equipment."],
+  Skills: ["II", "Skills", "Practice the arts of survival, exploration and combat."],
+  Combos: ["III", "Combos", "Record discoveries and uncover unexpected techniques."],
+  Controls: ["IV", "Controls", "A traveler’s reference for moving, adventuring and managing gear."],
+};
 export class FieldKit {
   constructor({ game, profiles, metrics, mapping, onPause, onResume }) {
     Object.assign(this, {
@@ -79,12 +85,12 @@ export class FieldKit {
     });
     this.button = node("button", null, "field-open");
     this.button.type = 'button';
-    this.button.title = 'Field Kit · G / R3';
-    this.button.setAttribute('aria-label', 'Field Kit');
+    this.button.title = 'Field Guide · G / R3';
+    this.button.setAttribute('aria-label', 'Field Guide');
     this.button.setAttribute('aria-keyshortcuts', 'G');
     this.button.setAttribute('aria-haspopup', 'dialog');
     this.button.setAttribute('aria-controls', 'field-kit-dialog');
-    this.button.append(playControlIcon('kit'));
+    this.button.append(playControlIcon('journal'));
     this.button.onclick = () => this.open();
     document.getElementById("play").append(this.button);
     this.status = node("div", null, "field-status");
@@ -190,6 +196,7 @@ export class FieldKit {
     return s;
   }
   render() {
+    this.dialog.classList.toggle("field-guide-book", !this.backupsOpen);
     this.dialog.classList.toggle("skills-open", this.tab === "Skills" && !this.backupsOpen);
     if (this.backupsOpen) {
       this.renderBackups();
@@ -206,7 +213,7 @@ export class FieldKit {
     this.dialog.replaceChildren();
     const header = node("header");
     header.append(
-      node("span", "FIELD KIT", "eyebrow"),
+      node("span", "FIELD GUIDE", "eyebrow"),
       node("h2", p.name),
     );
     const pad = Array.from(getGamepads() || []).find(pad => pad && p.device === 'pad:' + pad.index);
@@ -217,9 +224,10 @@ export class FieldKit {
     header.append(close);
     this.dialog.append(header);
     const nav = node("nav");
-    nav.setAttribute('aria-label', 'Field Kit sections');
+    nav.setAttribute('aria-label', 'Field Guide chapters');
     for (const tab of FIELD_TABS) {
-      const b = node("button", tab);
+      const b = node("button");
+      b.append(node("span", FIELD_CHAPTERS[tab][0] + " · ", "field-guide-roman"), node("span", tab));
       b.dataset.focus = "tab:" + tab;
       b.classList.toggle("active", tab === this.tab);
       b.classList.toggle("selected", tab === this.tab);
@@ -227,12 +235,24 @@ export class FieldKit {
       b.onclick = () => this.selectTab(tab);
       nav.append(b);
     }
-    this.dialog.append(nav);
+    const spread = node("div", null, "field-guide-spread");
+    const leaf = node("aside", null, "field-guide-index");
+    const [roman, title, description] = FIELD_CHAPTERS[this.tab];
+    const emblem = node("div", null, "field-guide-emblem");
+    emblem.append(playControlIcon("journal"));
+    leaf.append(emblem, node("span", "THE LIVING BOARD", "field-guide-imprint"),
+      node("h2", "Field Guide", "field-guide-title"), node("p", "For " + p.name, "field-guide-owner"),
+      nav, node("p", description, "field-guide-description"));
+    const page = node("article", null, "field-guide-page");
+    page.append(node("span", "CHAPTER " + roman, "field-guide-chapter"), node("h2", title, "field-guide-heading"));
     this.body = node("section", null, "field-body");
-    this.dialog.append(this.body);
+    page.append(this.body);
+    spread.append(leaf, page);
+    this.dialog.append(spread);
     if (this.tab === "Craft") this.crafting(g, p, f);
     if (this.tab === "Skills") this.skills(g, p, f);
     if (this.tab === "Combos") this.comboGuide(p);
+    if (this.tab === "Controls") this.controlGuide();
     const footer = node("footer");
     const help = keyboard
       ? '↑ / ↓: focus · Enter: select · Esc: close'
@@ -250,6 +270,31 @@ export class FieldKit {
       [...this.dialog.querySelectorAll("[data-focus]")]
         .find((b) => b.dataset.focus === focused)
         ?.focus({ preventScroll: true });
+  }
+  controlGuide() {
+    const source = document.getElementById("game-hint");
+    if (!source) return;
+    const content = source.cloneNode(true);
+    content.className = "field-guide-controls";
+    content.removeAttribute("id");
+    for (const item of content.querySelectorAll("[id]")) {
+      item.classList.add(item.id); item.removeAttribute("id"); item.removeAttribute("aria-labelledby");
+    }
+    const groups = content.querySelector(".game-control-groups");
+    groups?.replaceChildren();
+    const families = [...new Set(this.game().players.map(p => p.device === "keyboard" ? "keyboard" : p.controllerFamily || "generic"))];
+    const actions = [["move","Move"],["aim","Aim"],["attack","Attack"],["interact","Interact"],["jump","Jump"],["dodge","Dodge"],["inventory","Inventory"],["field","Field Guide"],["board","Board"],["map","Map"]];
+    for (const family of families) {
+      const keyboard = family === "keyboard", section = node("section"), list = node("dl");
+      section.append(node("h3", keyboard ? "Keyboard & mouse" : CONTROLLER_NAMES[family] || "Controller"), list);
+      const names = controllerButtonNames(family);
+      for (const [action,label] of actions) {
+        const binding = action === "move" ? (keyboard ? "WASD / arrows" : "Left stick") : action === "aim" ? (keyboard ? "Mouse" : "Right stick") : keyboard ? KEYS[action] : names[this.mapping[action]] || "Button " + this.mapping[action];
+        list.append(node("dt",label),node("dd",binding));
+      }
+      groups?.append(section);
+    }
+    this.body.append(content);
   }
   comboGuide(player) {
     const profile = this.profiles.data?.heroes?.find(hero => hero.id === player.profileId);

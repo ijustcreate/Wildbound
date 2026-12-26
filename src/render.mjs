@@ -114,6 +114,8 @@ import {drawWaterSurface} from './water-surface.mjs';
 import {drawBridges} from './bridges.mjs';
 import {vehicleSceneryDepth} from './vehicle-ground.mjs';
 import {terrainActorDepth} from './terrain-support.mjs';
+import {squirrelCanopyDepth} from './squirrel-canopy.mjs';
+import {drawSquirrelCanopyOverlap} from './squirrel-canopy-art.mjs';
 import {drawSwimmer,drawBreath,drawSwimBubbles,drawWaterline} from './swim-render.mjs';
 import {drawWaterActor} from './actor-water-art.mjs';
 import {drawOtterWater} from './otter-water.mjs';
@@ -913,7 +915,7 @@ export class Renderer {
         const shown=controlledPresentation(presentedActor(game,actor));
         actors.push({
           ...shown,
-          drawDepth: terrainActorDepth(game,actor,boardActorDepth(game,actor,actor.y + (rigSubject(e.kind)||WILD_FAUNA_KINDS.includes(e.kind) ? 0 : 14))),
+          drawDepth: squirrelCanopyDepth(actor,terrainActorDepth(game,actor,boardActorDepth(game,actor,actor.y + (rigSubject(e.kind)||WILD_FAUNA_KINDS.includes(e.kind) ? 0 : 14)))),
         });
       }
     }
@@ -1041,7 +1043,7 @@ export class Renderer {
       const snowShadow=snowShadowFactor(game,a.x,a.y);
       if(a.kind==='elephant'&&!floating){
         drawElephantGround(ctx,a,game.time,size,{...contact,alpha:contact.alpha*snowShadow},dynamicShadows?runtimeSun(game).azimuth:undefined,game.liveEditView?.shadows!==false);
-      }else if(game.liveEditView?.shadows!==false&&!a.carriedBy&&!a.bedRest){
+      }else if(game.liveEditView?.shadows!==false&&!a.carriedBy&&!a.bedRest&&!(a.kind==='squirrel'&&a.squirrelTree&&a.groundHeight>0)){
         const alpha=a.swimming||floating?0:contact.alpha*snowShadow*corpseOpacity(cleanupProgress)*(1-Math.min(1,(a.sink||0)/48));
         if(alpha>0&&(player||a.kind==='forest_fox'&&dynamicShadows)&&!dense&&!groundLight(a)){
           this.animator.drawPlayerShadow(ctx,a,game.time,size,{...contact,alpha},dynamicShadows?runtimeSun(game).azimuth:undefined);
@@ -1178,6 +1180,7 @@ export class Renderer {
           (c,pose,time)=>this.animator.draw(c,pose,time,size));
         if(a.sink)paint({...a,y:a.y+a.sink});
         else drawWaterActor(ctx,game,a,size,paint,{footOffset:rigged?0:14});
+        drawSquirrelCanopyOverlap(ctx,game,a,size,game.time);
         drawChristmasSpirit(ctx,a,game.time);
       }
       ctx.restore();
@@ -2301,5 +2304,6 @@ export function drawMenu(canvas, assets, time) {
   c.fillStyle = vignette;
   c.fillRect(0, 0, w, h);
 }
+
 
 

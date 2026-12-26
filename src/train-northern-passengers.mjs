@@ -5,17 +5,17 @@ import {TRAIN_SEATED_PELVIS_HEIGHT} from './train-clips.mjs';
 import {NORTHERN_AQUARIUM,NORTHERN_RAIL_SUSPENSION} from './northern-rail-layout.mjs';
 
 export const NORTHERN_CABOOSE_PASSENGERS=Object.freeze([
- {id:'jasper',name:'Jasper Vale',style:'jasper',seat:0,
+ {id:'jasper',name:'Dimitri',style:'jasper',seat:0,
   appearance:{skin:'#d9a879',hair:'waves',hairColor:'#70452d',shirt:'#eee1c9',pants:'#514237',shoes:'#403831',eyeColor:'#596b60'},
-  lines:{rolling:['The rails sing a different note past each island.','I saved you the window seat with the best view.'],bridge:['That bridge is longer than it looked from the platform.','The cables sway, but the track feels steady beneath us.'],reef:['There—silver fish just under the glass!','I have never seen a whole reef pass by from a train.'],stop:['I could sit here all afternoon and watch the harbor.','A little stop is welcome. My legs needed a stretch.']}},
- {id:'anya',name:'Anastasia “Anya”',style:'anya',seat:0,
+  lines:{rolling:['The rails sing a different note through every woodland.','I saved you the window seat with the best view.'],bridge:['That bridge is longer than it looked from the platform.','The cables sway, but the track feels steady beneath us.'],reef:['There—silver fish just under the glass!','I have never seen a whole reef pass by from a train.'],stop:['I could sit here all afternoon and watch the travelers.','A little stop is welcome. My legs needed a stretch.']}},
+ {id:'anya',name:'Anya',style:'anya',seat:0,
   appearance:{skin:'#f0c29a',hair:'waves',hairColor:'#a34224',shirt:'#e8b83d',pants:'#7c542c',shoes:'#70452e',eyeColor:'#638070'},
-  lines:{rolling:['Pip, stay close while the train is moving.','The next station has a lovely view of the water.'],bridge:['Look how the bridge cables frame the mountains.','Pip, sit. We are guests aboard.'],reef:['The whole sea is glowing blue down here.','Stay beside me, Pip. The fish are not toys.'],stop:['Let us wait until the train is still before we move.','I think Pip has made a friend of everyone in this caboose.']}},
- {id:'pip',name:'Pip',kind:'puppy',seat:null,
-  lines:{rolling:['Yip! I can smell the sea!','Woof! Is that our next stop?'],bridge:['Ruff! The bridge goes all the way across!','Yip-yip! I like the wind up here!'],reef:['Arf! Fish! So many fish!','Ruff? They are on the other side of the glass!'],stop:['Sniff, sniff. New platform!','Woof! Are we going for a walk?']}},
- {id:'brindle',name:'Mr. Brindle',style:'brindle',seat:1,
+  lines:{rolling:['Pooka, stay close while the train is moving.','The next station looks lovely through these windows.'],bridge:['Look how the bridge cables frame the mountains.','Pooka, sit. We are guests aboard.'],reef:['The whole sea is glowing blue down here.','Stay beside me, Pooka. The fish are not toys.'],stop:['Let us wait until the train is still before we move.','I think Pooka has made a friend of everyone in this caboose.']}},
+ {id:'pip',name:'Pooka',kind:'puppy',seat:null,
+  lines:{rolling:['Yip! I can smell the woods!','Woof! Is that our next stop?'],bridge:['Ruff! The bridge goes all the way across!','Yip-yip! I like the wind up here!'],reef:['Arf! Fish! So many fish!','Ruff? They are on the other side of the glass!'],stop:['Sniff, sniff. New platform!','Woof! Are we going for a walk?']}},
+ {id:'brindle',name:'Vlad',style:'brindle',seat:1,
   appearance:{skin:'#d4a477',hair:'crop',hairColor:'#665044',shirt:'#bd8a35',pants:'#534052',shoes:'#41372f',eyeColor:'#526c65'},
-  lines:{rolling:['A proper caboose makes every mile feel civilized.','The timetable says Northwind Harbor is our next call.'],bridge:['The old stone piers are beautifully made.','A fine bridge should be admired from a comfortable seat.'],reef:['I shall never get used to a railway under the sea.','Those lanterns make the glass tunnel look like a ballroom.'],stop:['Time for tea before we set off again.','A short pause, then onward to the harbor.']}}
+  lines:{rolling:['A proper caboose makes every mile feel civilized.','I wonder which mainland station is our next call.'],bridge:['The old stone piers are beautifully made.','A fine bridge should be admired from a comfortable seat.'],reef:['I shall never get used to a railway under the sea.','Those lanterns make the glass tunnel look like a ballroom.'],stop:['Time for tea before we set off again.','A short pause, then onward through the Wild Lands.']}}
 ]);
 
 export function northernTrainBehavior(t,car){

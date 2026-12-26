@@ -3,12 +3,12 @@ import {interactLupin,nearbyLupin} from './remus-lupin.mjs';
 import {interactShackFixture,shackFixturePrompt} from './hogsmeade-boggart.mjs';
 import {itemKind} from './items.mjs';
 import {SHRINKING_CANDY} from './shrinking-candy.mjs';
+import {hogsmeadeDoors,hitHogsmeadeDoor} from './hogsmeade-door-damage.mjs';
+export {hogsmeadeDoors,hitHogsmeadeDoor};
 
 const roomActive=g=>g.trainTest?.design?.wildLands&&!g.trainTest.design.activeRoom;
 const state=g=>g.trainTest.hogsmeade??={};
 const doorOpen=(g,b)=>!!g.trainTest.hogsmeade?.[b.id]?.open||!!g.trainTest.hogsmeade?.[b.id]?.broken;
-export const hogsmeadeDoors=(g,b)=>g.trainTest.hogsmeade?.[b.id]||{};
-const boardsHealth=42,shackHealth=58;
 const innId='three-broomsticks';
 const shackRumor='The Shack’s been boarded for years. Some nights I hear a howl. Others it’s something rattling inside a wardrobe. If you go looking, keep your wand close.';
 const stocks={
@@ -124,19 +124,3 @@ export function hogsmeadeBlocked(g,x,y,r,height=0){
  return HOGSMEADE_PROPS.some(p=>p.solid&&Math.abs(x-p.building.x-p.x)<p.w/2+r&&Math.abs(y-p.building.y-p.y)<6+r);
 }
 
-export function hitHogsmeadeDoor(g,p,damage,range){
- if(!available(g,p)||p.ui||p.faceY>=.65&&p.y>hogsmeadeDoor(HOGSMEADE_SHACK).y)return false;
- const door=hogsmeadeDoor(HOGSMEADE_SHACK),dx=door.x-p.x,dy=door.y-p.y;
- const d=Math.hypot(dx,dy);
- if(d>range||d&&(dx*(p.faceX||0)+dy*(p.faceY||0))/d<.66)return false;
- const status=state(g)[HOGSMEADE_SHACK.id]??={};
- if(status.broken||status.open)return false;
- if(!status.unboarded){
-  status.boardDamage=(status.boardDamage||0)+damage;
-  if(status.boardDamage>=boardsHealth){status.unboarded=true;say(g,'The planks give way. Open the door or break the rotten wood.');}
- }else{
-  status.doorDamage=(status.doorDamage||0)+damage;
-  if(status.doorDamage>=shackHealth){status.broken=true;say(g,'The Shack door splinters inward.');}
- }
- g.onSound?.('wood',p);g.persist?.();return true;
-}

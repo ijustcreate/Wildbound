@@ -1,4 +1,4 @@
-const hudContainers = '.game-top, .game-top-right, #roster, #hero-overlays, #game-controls-help';
+const hudContainers = '.game-top, .game-top-right, #roster, #hero-overlays';
 const floatingHud = 'dialog[open], :popover-open, [role="tooltip"], .item-tooltip, .field-card-tooltip, .wizard-card-popover';
 
 export function recordPlayHud(renderer, x, y, width, height, kind) {
@@ -52,7 +52,7 @@ export function collectPlayHudBounds(renderer, canvas = renderer.canvas.getBound
   const play = document.getElementById('play');
   const measured = new Set();
   function addElement(element) {
-    if (element === renderer.canvas || element.hidden || measured.has(element)) return;
+    if (element === renderer.canvas || element.id === 'crt-screen-effect' || element.hidden || measured.has(element)) return;
     measured.add(element);
     if (element.matches(hudContainers)) {
       for (const child of element.children) addElement(child);

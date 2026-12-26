@@ -52,7 +52,9 @@ async function verify(){
  check(knowsFloo(p,h.id),'discover from actual visit');
  check(!trainWorldBlocked(g,h.approach.x,h.approach.y,8),'walkable interaction');
  check(trainWorldBlocked(g,h.x+20,h.y-6,8)&&trainWorldBlocked(g,h.x,h.y-24,8),'solid jamb and rear');
- check(!trainWorldBlocked(g,h.x,h.y-6,8),'walkable fire opening');
+ check(trainWorldBlocked(g,h.x,h.y-6,8),'solid fire opening');
+ for(let i=0;i<10;i++)g.moveActor(p,0,-3);
+ check(p.y>=h.y+11&&p.y<=h.y+15,'walking stops at exterior threshold');
  check(trainPrompt(g,p).includes('FLOO'),'native interaction prompt');
  capture('library-hearth');
  step({interact:true});
@@ -70,6 +72,32 @@ async function verify(){
  check(g.trainTest.design.activeRoom===h.room,'arrive back in hidden library');
  check(Math.hypot(p.x-h.landing.x,p.y-h.landing.y)<72&&!trainWorldBlocked(g,p.x,p.y,8),'safe landing');
  check(count(p,'floo_powder')===0,'second powder spent');
- capture('library-arrival');return {ok:true,log,shots};
+ capture('library-arrival');
+ const {FELIX_ARCADE_HEARTH:arcade}=await import('./src/felix-arcade-layout.mjs');
+ const {drawFelixArcadeScene}=await import('./src/felix-arcade-room-scene.mjs');
+ const {LobbyPractice}=await import('./src/lobby-practice.mjs');
+ const {LOBBY_FIREPLACE_GOAL:goal}=await import('./src/lobby-fireplace-ball.mjs');
+ const {drawLobbyFireplace}=await import('./src/lobby-prop-art.mjs');
+ give(p.inventory,'floo_powder',1);Object.assign(p,h.approach);step();step({interact:true});
+ check(p.ui?.flooHearth===h.id,'library threshold remains interactive after return');
+ g.inventoryAction(p,'floo:'+arcade.id);wait(15);
+ check(g.trainTest.design.activeRoom===arcade.room,'native travel to arcade');
+ Object.assign(p,{x:arcade.x,y:arcade.y+28});for(let i=0;i<20;i++)g.moveActor(p,0,-2);
+ check(p.y>=arcade.y+13&&p.y<=arcade.y+16&&!trainWorldBlocked(g,p.x,p.y,8),'arcade exterior stop');
+ check(trainPrompt(g,p).includes('FLOO'),'arcade exterior prompt');
+ canvas.width=900;canvas.height=570;const cx=150,cy=95,z=2.2;r.camera={x:cx,y:cy,zoom:z};
+ r.ctx.save();r.ctx.translate(450,285);r.ctx.scale(z,z);r.ctx.translate(-cx,-cy);
+ drawFelixArcadeScene(r,g,900,570,{left:-55,top:-35,right:355,bottom:225},[p],trainPrompt);r.ctx.restore();
+ shots['arcade-hearth']=canvas.toDataURL();
+ step({interact:true});check(p.ui?.flooHearth===arcade.id,'arcade opens free-return dialogue');g.inventoryAction(p,'floo:homestead');wait(15);
+ check(!g.trainTest.design.activeRoom,'native arcade free return');
+ const lobby=new LobbyPractice(),hero=lobby.addPlayer('keyboard');Object.assign(hero,{x:goal.x,y:goal.y+32});
+ for(let i=0;i<25;i++)lobby.moveActor(hero,0,-2);
+ check(hero.y>=goal.y+10&&hero.y<=goal.y+13&&!lobby.blocked(goal.x,goal.y,4),'native lobby exterior stop retains ball slot');
+ canvas.width=440;canvas.height=300;r.ctx.fillStyle='#5b544c';r.ctx.fillRect(0,0,440,300);
+ r.ctx.save();r.ctx.translate(220,150);r.ctx.scale(3,3);r.ctx.translate(-goal.x,-goal.y);
+ drawLobbyFireplace(r.ctx,goal,0,true,2);r.animator.draw(r.ctx,hero,2,48);r.ctx.restore();
+ shots['lobby-hearth']=canvas.toDataURL();
+ return {ok:true,log,shots};
  }catch(error){return {ok:false,log,shots,error:error.stack,room:g.trainTest?.design.activeRoom,hero:{x:p.x,y:p.y},ui:p.ui,notice:g.trainTest.notice,powder:count(p,'floo_powder'),transfer:g.trainTest.flooTransfer};}
 }

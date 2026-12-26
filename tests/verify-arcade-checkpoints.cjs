@@ -1,0 +1,55 @@
+// Run against a local source server. This intentionally uses a disposable
+// browser context, never a real user's profile or saved world.
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const dir=process.env.WILDBOUND_QA_DIR||'/tmp/wb-arcade-checkpoints';
+const base=process.env.WILDBOUND_QA_URL||'http://127.0.0.1:8865';
+const cases=[];
+function check(label,condition,detail){cases.push({label,ok:!!condition,detail});assert.ok(condition,label+' '+JSON.stringify(detail??''));}
+const games=['midnight-hunt','star-runner','crystal-stack','ironwood-siege','underhold','burrow-blitz','bubble-burrow','frog-crossing','wilds-duel','wildbound-rally','prize-claw','ghost-maze'];
+(async()=>{
+ fs.mkdirSync(dir,{recursive:true});
+ const browser=await chromium.launch({headless:true,...(process.env.WILDBOUND_CHROMIUM?{executablePath:process.env.WILDBOUND_CHROMIUM}:{}),args:['--no-sandbox','--mute-audio','--disable-dev-shm-usage']});
+ try{
+  for(const viewport of [{width:390,height:844},{width:1280,height:720}]){
+   const context=await browser.newContext({viewport,hasTouch:true});const errors=[];
+   await context.route('**/*',r=>/\.(wav|mp3|ogg|flac|m4a|aac|mid|midi|opus|aif|aiff|oga|weba|wma)(\?|$)/i.test(r.request().url())?r.abort():r.continue());
+   let p=await context.newPage();p.on('pageerror',e=>errors.push(String(e)));
+   await p.goto(base+'/tests/felix-arcade-checkpoints.browser.html');await p.waitForFunction(()=>window.qa);
+   for(const id of games){
+    const start=await p.evaluate(id=>{const q=window.qa;return q.open(id)},id);check(viewport.width+' '+id+' opens',start);
+    const before=await p.evaluate(()=>qa.mode());check(id+' initial title',before==='title',before);
+    const d=p.locator('#felix-arcade-cabinet');
+    const r=await d.evaluate(el=>{const c=el.querySelector('canvas').getBoundingClientRect(),shell=el.querySelector('.cab-shell').getBoundingClientRect(),footer=el.querySelector('.cab-footer').getBoundingClientRect(),deck=el.querySelector('.cab-control-deck').getBoundingClientRect();return {aspect:c.width/c.height,footer:footer.bottom<=shell.bottom+1,deck:deck.bottom<=shell.bottom+1,w:shell.width,h:shell.height}});
+    check(id+' fits physical cabinet',Math.abs(r.aspect-16/9)<.04&&r.footer&&r.deck&&r.w<=viewport.width&&r.h<=viewport.height,r);
+    await p.evaluate(()=>{qa.click('.cab-start');qa.advance(160);if(qa.mode()==='upgrade'){qa.click('.cab-choice');qa.advance(4)}});
+    check(id+' plays',await p.evaluate(()=>qa.mode())==='playing',await p.evaluate(()=>qa.mode()));
+    await p.evaluate(()=>{qa.click('.cab-coin');qa.advance(2)});
+    check(id+' pauses',await p.evaluate(()=>qa.mode())==='paused');
+    await p.screenshot({path:dir+'/'+viewport.width+'-'+id+'.png'});
+    await p.evaluate(()=>qa.close());
+    const saved=await p.evaluate(id=>qa.save(id),id);
+    check(id+' saves to owner',!!saved);
+    check(id+' other account is isolated',await p.evaluate(id=>qa.save(id,qa.guest),id)===null);
+    await p.reload();await p.waitForFunction(()=>window.qa);
+    check(id+' reload preserved snapshot',!!await p.evaluate(id=>qa.save(id),id));
+    await p.evaluate(id=>qa.open(id),id);
+    if(id==='wilds-duel')await p.evaluate(()=>qa.click('.cab-start'));
+    check(id+' restored paused',await p.evaluate(()=>qa.mode())==='paused',await p.evaluate(()=>qa.mode()));
+    await p.evaluate(()=>{qa.click('.cab-start');if(qa.mode()==='upgrade')qa.click('.cab-choice');qa.advance(5);qa.close()});
+    check(id+' restored and exited',await p.evaluate(()=>!qa.isOpen()));
+   }
+   // A real second local player accepts the cabinet invitation. Each board
+   // has an independent engine and checkpoint keyed by the selected character.
+   await p.evaluate(()=>{qa.write('crystal-stack',qa.hero,null);qa.write('crystal-stack',qa.guest,null);qa.open('crystal-stack',qa.hero,true);qa.click('.cab-invite-yes');qa.click('.cab-start');qa.click('.cab-party-confirm');qa.advance(200);qa.close();});
+   check('co-op owner receives own save',!!await p.evaluate(()=>qa.save('crystal-stack',qa.hero)));
+   check('co-op guest receives own save',!!await p.evaluate(()=>qa.save('crystal-stack',qa.guest)));
+   await p.evaluate(()=>qa.open('crystal-stack',qa.guest));check('guest reopens own run',await p.evaluate(()=>qa.mode())==='paused');await p.evaluate(()=>qa.close());
+   await p.evaluate(()=>{qa.record('star-runner',qa.hero,700);qa.record('star-runner',qa.guest,950);});
+   check('leaderboard ranks named account',await p.evaluate(()=>qa.leaderboard().find(r=>r.gameId==='star-runner').playerName)==='Hero B');
+   check('no renderer errors at '+viewport.width,errors.length===0,errors);
+   await context.close();
+  }
+ }finally{await browser.close();fs.writeFileSync(dir+'/receipt.json',JSON.stringify(cases,null,2));console.log(JSON.stringify({passed:cases.filter(c=>c.ok).length,total:cases.length,failed:cases.filter(c=>!c.ok)},null,2));}
+})().catch(e=>{console.error(e);process.exitCode=1});

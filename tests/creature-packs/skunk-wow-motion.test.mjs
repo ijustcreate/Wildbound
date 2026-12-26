@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SKUNK_WOW_MOTION } from '../../src/skunk-wow-motion-data.mjs';
 import { skunkWowClip, skunkWowMotionProvenance } from '../../src/skunk-wow-motion.mjs';
+import { defaultHoneyCat } from '../../src/honey-cat.mjs';
+import { SKUNK_CAT_SCALE, SKUNK_CAT_ORIGIN, defaultCatSkunk } from '../../src/skunk-cat-rig.mjs';
 import { CREATURE_PACK } from '../../src/creature-packs/wildlife.mjs';
 import { creaturePackVisualActor } from '../../src/creature-pack-animation-routing.mjs';
 import { markSkunkAttacked } from '../../src/skunk-state.mjs';
@@ -32,25 +34,44 @@ test('Skunk donor provenance uses its directly weighted M2 bone map and distinct
   assert.match(skunkWowMotionProvenance.mappingCaveats, /Bone 44 is only a positional facial proxy/);
 });
 
-test('transferred Skunk clips are finite editable joint keys and preserve native spray actions', () => {
-  const model = CREATURE_PACK.subjects.skunk.defaults();
-  for (const action of ['freeze', 'amble', 'scurry', 'attack', 'hurt', 'death']) {
-    const clip = model.clips[action];
-    assert.ok(clip, `${action} exists`);
-    assert.equal(clip.fps, 24);
-    assert.equal(clip.length, skunkWowMotionProvenance.sourceClips[action].frameCount);
-    assert.ok(clip.keys.every(key => Object.values(key.joints).every(delta => delta.length === 3 && delta.every(Number.isFinite))));
-    assert.ok(clip.keys.some(key => Object.values(key.joints).some(delta => Math.hypot(...delta) > .1)), `${action} contains sampled motion`);
+test('stock Skunk retains the actual editable Honey cat hierarchy and locomotion samples', () => {
+  const model = CREATURE_PACK.subjects.skunk.defaults(), cat=defaultHoneyCat();
+  assert.equal(model.catRigRevision,1);
+  assert.deepEqual(Object.keys(model.joints),Object.keys(cat.joints));
+  for(const [name,joint] of Object.entries(cat.joints)){
+    assert.equal(model.joints[name].parent,joint.parent);
+    if(!['jaw','earL','earR','tailMid','tailTip'].includes(name)) {
+      assert.deepEqual(model.joints[name].position,joint.position.map((v,i)=>v*SKUNK_CAT_SCALE[i]+SKUNK_CAT_ORIGIN[i]));
+    }
   }
-  assert.ok(model.clips['raise-tail']);
-  assert.ok(model.clips['spray-warning']);
-  assert.equal(model.clips.walk.length, model.clips.amble.length, 'standard walk resolves to donor Walk');
-  assert.equal(model.clips.run.length, model.clips.scurry.length, 'standard run resolves to donor Run');
-  const first = skunkWowClip('amble'), second = skunkWowClip('amble');
-  first.keys[1].joints.pelvis[0] = 999;
-  assert.notEqual(second.keys[1].joints.pelvis[0], 999, 'clip instances do not share mutable arrays');
-  assert.equal(skunkWowClip('spray-warning'), null, 'spray remains an authored native action');
-  assert.equal(SKUNK_WOW_MOTION.provenance.preservedNativeActions.includes('spray cloud behavior'), true);
+  for(const [action,clip] of Object.entries(cat.clips)){
+    const actual=model.clips[action];
+    assert.deepEqual([actual.fps,actual.length,actual.loop],[clip.fps,clip.length,clip.loop]);
+    assert.equal(actual.keys.length,clip.keys.length);
+    for(const [i,key] of clip.keys.entries()){
+      assert.equal(actual.keys[i].frame,key.frame);
+      for(const [name,delta] of Object.entries(key.joints)){
+        assert.ok(actual.keys[i].joints[name].every(Number.isFinite));
+        if(!['tailMid','tailTip'].includes(name))assert.deepEqual(actual.keys[i].joints[name],delta.map((v,j)=>v*SKUNK_CAT_SCALE[j]));
+      }
+    }
+  }
+  for(const [alias,action]of [['freeze','idle'],['amble','walk'],['scurry','run']]){
+    assert.deepEqual(model.clips[alias],model.clips[action]);
+    assert.notEqual(model.clips[alias],model.clips[action]);
+  }
+  assert.ok(model.joints.tailTip.position[2]>model.joints.tailMid.position[2]);
+  assert.ok(Math.abs(1.38*SKUNK_CAT_SCALE[2]+SKUNK_CAT_ORIGIN[2]-1.38)<.01,'planted paw stays at ground level');
+  assert.ok(SKUNK_CAT_SCALE[2]<1);
+  for(const action of ['raise-tail','spray-warning']){
+    assert.deepEqual([model.clips[action].length,model.clips[action].fps,model.clips[action].loop],[6,16,false]);
+    assert.ok(model.clips[action].keys[3].joints.tailTip[2]>model.clips[action].keys[0].joints.tailTip[2]);
+  }
+  const independent=defaultCatSkunk();
+  model.clips.amble.keys[1].joints.pelvis[0]=999;
+  assert.notEqual(independent.clips.amble.keys[1].joints.pelvis[0],999);
+  assert.equal(skunkWowClip('spray-warning'),null,'archived original spray remains native');
+  assert.equal(SKUNK_WOW_MOTION.provenance.preservedNativeActions.includes('spray cloud behavior'),true);
 });
 
 test('Skunk AI, controlled gaits and the native spray warning select species-appropriate clips', () => {
@@ -68,7 +89,7 @@ test('Skunk AI, controlled gaits and the native spray warning select species-app
   skunk.x=-200;tickSkunkActor(game,skunk,.1,[player]);
   assert.equal(skunk.animationAction,'freeze');
   skunk.x=0;markSkunkAttacked(game,skunk,player);tickSkunkActor(game,skunk,.1,[player]);
-  assert.equal(skunk.animationAction,'spray-warning');
-  assert.ok(skunk.skunkCloud);
-  assert.ok(model.clips[skunk.animationAction], 'native spray warning still resolves to a clip');
+  assert.equal(skunk.animationAction,'scurry');
+  assert.equal(skunk.skunkCloud,undefined);
+  assert.ok(model.clips[skunk.animationAction], 'native fleeing resolves to the cat run clip');
 });

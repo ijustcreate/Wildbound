@@ -9,7 +9,7 @@ import {
   validateMotion,
 } from "./player-motion.mjs";
 
-const ink='#202e29', belly='#91754a', deepBelly='#55482f';
+const ink='#263229', belly='#ad9462', deepBelly='#594f36';
 const blend=(a,b,t)=>a.map((n,i)=>n+(b[i]-n)*t);
 
 function skinStrip(c,ribs,d,palette){
@@ -47,9 +47,9 @@ export function defaultAlligatorMotion() {
   m.type = "crocodile";
   m.name = "Alligator";
   m.palette = {
-    body: "#646b3e",
+    body: "#65794a",
     shade: "#3d503b",
-    light: "#929951",
+    light: "#a3ac67",
     mouth: "#e1d1a3",
     eyes: "#e4ac52",
   };
@@ -101,15 +101,25 @@ export function drawAlligator(
   suppliedPose = null,
 ) {
   const action =
-    a.animationAction || (a.state === "charge" ? "lunge" : lionAction(a));
+    a.animationAction || (a.hp<=0?'death':a.state === "charge" ? "lunge" : lionAction(a));
   const frame = Number.isFinite(a.playerFrame)
     ? a.playerFrame
-    : action === "lunge"
+    : action === "death" ? Math.min(1,(a.deathTimer||0)/.72)*((m.clips.death?.length||8)-1) : action === "lunge"
       ? Math.max(0, 1 - (a.timer || 0) / (a.motionDuration || 0.48)) * 7
       : lionFrame({ ...a, animationAction: action }, time, m);
-  const d = facingIndex(a.faceX, a.faceY),
-    pose = suppliedPose || poseAt(m, action, frame),
-    p = Object.fromEntries(
+  const d=facingIndex(a.faceX,a.faceY);
+  const pose=suppliedPose||poseAt(m,action,frame);
+  // Real low-slung gait: a restrained lateral spine wave transfers from hip
+  // through the heavy tail, without changing editable authored poses.
+  if(!suppliedPose&&['walk','run'].includes(action)){
+    const phase=frame*Math.PI*2/(m.clips[action]?.length||8),amount=action==='run'?1.25:.8;
+    pose.pelvis=[...pose.pelvis];pose.chest=[...pose.chest];
+    pose.pelvis[0]+=Math.sin(phase)*amount;pose.chest[0]-=Math.sin(phase)*amount*.65;
+    for(const [n,strength,lag] of [['tailBase',1,.45],['tailMid',2.6,.9],['tailTip',4.0,1.45]]){
+      pose[n]=[...pose[n]];pose[n][0]+=Math.sin(phase-lag)*strength*amount;
+    }
+  }
+  const p = Object.fromEntries(
       Object.entries(pose).map(([n, v]) => [n, projectPoint(v, d)]),
     );
   const s = m.shape,
@@ -125,41 +135,52 @@ export function drawAlligator(
       const names = chain.map((n) => n + side),
         x = names[0],
         z = names.at(-1);
-      add((p[x].depth + p[z].depth) / 2, () => roundedLeg(c,pose,names,side,s.legWidth*.87,d,pal),
+      add((p[x].depth + p[z].depth) / 2, () => roundedLeg(c,pose,names,side,s.legWidth*1.02,d,pal),
         (chain[0] === "shoulder" ? "Front leg " : "Rear leg ") + side, x, names);
     }
   for (const [x, y, w] of [
-    ["tailBase", "tailMid", s.tailWidth],
-    ["tailMid", "tailTip", s.tailWidth * 0.5],
+    ["tailBase", "tailMid", s.tailWidth*1.18],
+    ["tailMid", "tailTip", s.tailWidth * 0.62],
   ])
     add((p[x].depth + p[y].depth) / 2, () => {
       const tip=y==='tailTip',ribs=[0,.25,.5,.75,1].map(t=>({
         v:blend(pose[x],pose[y],t),w:Math.max(.55,w*.57*(1-t*(tip?.9:.5))),z:Math.max(.6,w*.38*(1-t*.65)),
       }));
       skinStrip(c,ribs,d,pal);
-      for(const {v,w,z} of ribs.slice(1,-1))pixelVolume(c,[v[0],v[1],v[2]+z-.15],w*.48,1.5,Math.max(.55,w*.28),d,pal);
+      for(const {v,w,z} of ribs.slice(1,-1)){
+        for(const sign of [-1,1]){
+          const center=[v[0]+sign*w*.27,v[1],v[2]+z-.15];
+          pixelVolume(c,center,Math.max(.7,w*.34),1.65,Math.max(.75,w*.30),d,{...pal,outline:ink});
+        }
+      }
     }, y === "tailTip" ? "Tail tip" : "Tail base", x, [x, y]);
   add((p.pelvis.depth + p.chest.depth) / 2, () => {
-    const width=s.bodyWidth,skin={...pal,outline:ink};
+    const width=s.bodyWidth*1.19,skin={...pal,outline:ink};
     const rump=blend(pose.tailBase,pose.pelvis,.52),neck=blend(pose.chest,pose.head,.58);
     const ribs=[{v:rump,w:width*.38,z:2},{v:pose.pelvis,w:width*.63,z:4},
       {v:blend(pose.pelvis,pose.chest,.48),w:width*.69,z:4.7},
       {v:pose.chest,w:width*.59,z:4.1},{v:neck,w:width*.4,z:2.3}];
     pixelVolume(c,blend(pose.pelvis,pose.chest,.48),width*.66,12,3.8,d,{...skin,body:belly,shade:deepBelly});
     skinStrip(c,ribs,d,skin);
+    // Paired raised osteoderms along the true dorsal silhouette, with a
+    // quieter staggered flank row under the same native light.
     for(const side of [-1,1])for(let i=0;i<6;i++){
-      const v=blend(rump,neck,(i+.28+(side===1?.24:0))/6);
-      v[0]+=side*width*.24;v[2]+=4.1;
-      pixelVolume(c,v,2.4,1.85,1.1,d,pal);
+      const v=blend(rump,neck,(i+.35+(side===1?.12:0))/6);
+      v[0]+=side*width*.25;v[2]+=4.8;
+      pixelVolume(c,v,2.7,2.18,1.55,d,{...pal,outline:ink});
+      if(i>0&&i<5&&i%2===0){
+        const flank=[v[0]+side*width*.24,v[1],v[2]-2.3];
+        pixelVolume(c,flank,1.9,1.5,.9,d,{...pal,body:pal.shade,light:pal.body,outline:ink});
+      }
     }
   }, "Body", "chest", ["pelvis", "chest"]);
   add(p.head.depth, () => {
-    const skin={...pal,outline:ink},w=s.headWidth;
+    const skin={...pal,outline:ink},w=s.headWidth*1.30;
     pixelVolume(c,blend(pose.chest,pose.head,.8),w*1.21,6,3.7,d,skin);
     if (visible("muzzle")) {
       const open=['bite','lunge','windup'].includes(action)?(action==='windup'?2:3+Math.sin(Math.min(1,frame/7)*Math.PI)*3):0;
-      const ribs=[{v:pose.head,w:w*1.12,z:3.7},{v:pose.face,w:w*.96,z:2.8},
-        {v:pose.muzzle,w:w*.87,z:2.2},{v:pose.nose,w:w*.68,z:1.7}];
+      const ribs=[{v:pose.head,w:w*1.14,z:3.9},{v:pose.face,w:w*1.03,z:3.0},
+        {v:pose.muzzle,w:w*.98,z:2.5},{v:pose.nose,w:w*.75,z:1.9}];
       const lower=ribs.map(({v,w,z},i)=>({v:[v[0],v[1],v[2]-2-open*i/3],w:w*.97,z:z*.31}));
       skinStrip(c,lower,d,{body:belly,shade:deepBelly,light:'#ac9060'});
       skinStrip(c,ribs,d,skin);
@@ -170,20 +191,21 @@ export function drawAlligator(
         pixelLine(c,spot,{x:spot.x,y:spot.y+1.8},pal.mouth,1);
       }
       if(visible('nose')&&d!==4)for(const sign of [-1,1]){
-        const spot=projectPoint([pose.nose[0]+sign*w*.34,pose.nose[1]-.8,pose.nose[2]+1.4],d);
+        const spot=projectPoint([pose.nose[0]+sign*w*.36,pose.nose[1]-.8,pose.nose[2]+1.7],d);
         c.fillStyle=ink;c.fillRect(Math.round(spot.x),Math.round(spot.y),1,1);
       }
     }
     for (const n of ["eyeL", "eyeR"])
       if (visible(n)){
         const eye=pose[n],sign=n==='eyeL'?-1:1;
-        const brow=[eye[0]+sign*1.1,eye[1],eye[2]];
-        pixelVolume(c,brow,2.7,3.3,2,d,skin);
+        const brow=[eye[0]+sign*1.5,eye[1],eye[2]+.35];
+        pixelVolume(c,brow,3.1,3.4,2.35,d,skin);
         const spot=projectPoint([brow[0]+sign*.95,brow[1]+1.35,brow[2]+.2],d);
         const x=Math.round(spot.x),y=Math.round(spot.y);
         c.fillStyle=ink;c.fillRect(x-1,y-1,4,3);
         paintWildEye(c,a,x,y,pal.eyes,2);
         c.fillStyle=pal.light;c.fillRect(x-1,y-2,3,1);
+        if(!a.nightWildEyes){c.fillStyle=ink;c.fillRect(x+1,y,1,2);}
       }
   }, "Head", "head", ["head", "neck"]);
   paintLayers(q, m, d, c, p);

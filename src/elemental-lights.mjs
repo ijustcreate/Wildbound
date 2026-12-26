@@ -1,11 +1,14 @@
+import {elementalVariant} from './elemental-spirit-motion.mjs';
 const palette=Object.freeze({
  fire_elemental:{color:'#ffae63',radius:168,intensity:.95},
  water_elemental:{color:'#78dcff',radius:152,intensity:.90},
+ ice:{color:'#b3e5ff',radius:152,intensity:.90},
+ blaise:{color:'#ffce75',radius:168,intensity:.95},
 });
 export const ELEMENTAL_LIGHT_LIMIT=4;
 // Same-tick combat/room changes must invalidate the existing source cache.
 export function elementalLightFrameKey(g){
- let key='';for(const e of g.enemies||[])if(palette[e.kind])key+='|'+[e.id,e.kind,e.x,e.y,e.room,e.roomX,e.roomY,e.hp>0,e.faction,e.allyOwner,e.controlledBy,e.ownerKey,e.jumpHeight,e.groundHeight].join(',');
+ let key='';for(const e of g.enemies||[])if(palette[e.kind])key+='|'+[e.id,elementalVariant(e,e.kind),e.x,e.y,e.room,e.roomX,e.roomY,e.hp>0,e.faction,e.allyOwner,e.controlledBy,e.ownerKey,e.jumpHeight,e.groundHeight].join(',');
  return key;
 }
 export function elementalLightSources(g,room=null){
@@ -15,7 +18,7 @@ export function elementalLightSources(g,room=null){
  if(!players.length)return [];
  const nearest=[];
  for(const e of g.enemies||[]){
-  const style=palette[e.kind];
+  const style=palette[elementalVariant(e,e.kind)];
   if(!style||!(e.hp>0)||(e.room||null)!==room||e.faction&&e.faction!=='enemy'||e.allyOwner||e.controlledBy||e.ownerKey)continue;
   const x=room?(e.roomX??e.x):e.x,y=room?(e.roomY??e.y):e.y;
   if(!Number.isFinite(x+y))continue;
@@ -37,3 +40,4 @@ export function elementalLightSources(g,room=null){
   elementalAura:true,flicker:.94+.06*Math.sin((g.time||0)*4+(Number(e.id)||0)*.71),
  }));
 }
+

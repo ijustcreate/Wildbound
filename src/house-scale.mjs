@@ -86,7 +86,9 @@ export function fitGardenVilla(house,dx=0,dy=0){
   Object.assign(f,fit,{x:fit.x+dx,y:fit.y+dy});
   if(f.kind==='desk'&&fit.x===1076)f.artTurn=1;
   if(f.kind==='chair'&&fit.x===1044)Object.assign(f,{artTurn:3,chairFacing:'east',faceX:1,faceY:0});
-  // The patio uses a bench as its picnic table.
+  // The patio uses a bench footprint and seat-height as its picnic table.
+  // The authored table never needs a bench backrest (the extra raised edge).
+  if(f.kind==='bench'&&fit.y<400)f.picnicTable=true;
   if(f.kind==='chair'&&fit.y<400&&!Number.isInteger(f.artTurn)&&!f.facing)
    f.chairFacing=fit.y<272?'south':'north';
  }

@@ -18,7 +18,7 @@ import {equippedShield} from './items.mjs';
 import {tickMini} from './miniature-railway.mjs';
 import {COVE,tickCove,coveBlocked,pool} from './skull-cove.mjs';
 import {mushroomActive} from './strange-mushroom.mjs';
-import {carBlocks,tickRvClimb} from './car-surface.mjs';
+import {carBlocks,tickRvClimb,groundVehiclesBlocked} from './car-surface.mjs';
 import {cacheHint} from './regional-caches.mjs';
 import {COTTAGE,cottageBlocked} from './keeper-cottage.mjs';
 import {tickVisits,tickShop,truckBlocks} from './maple-visits.mjs';
@@ -322,8 +322,26 @@ export function restoreCompartmentRiders(t,players,scoped=false){
  const cars=trainCars(t);
  for(const p of players){
   const ride=p.trainRide,height=p.jumpHeight||p.groundHeight||0;
-  if(!ride||ride.seat||ride.driving||ride.gangway)continue;
+  if(!ride||ride.gangway)continue;
   const car=cars[ride.car],aisle=car&&nativeCompartmentAisle(t.design,car);
+  // Native cab furniture moved, but the saved seat ID remains stable.
+  // Realign only the driver/sitter or a rider physically inside the new fixture.
+  if(car?.kind==='engine'&&!t.design.interiors?.[car.id]){
+   const fixtures=trainInterior(t.design,car),stool=fixtures.find(o=>o.stool),controls=fixtures.find(o=>o.kind==='console');
+   let position;
+   if(ride.seat===car.id+':'+stool?.id)position={x:stool.x,y:stool.y,facing:stool.facing*Math.PI/2};
+   else if(ride.driving&&controls&&Math.hypot(ride.x-controls.x,ride.y-controls.y)>29)
+    position={x:controls.x,y:controls.y+controls.h/2+8};
+   else if(!ride.seat&&!ride.driving&&[stool,controls].some(o=>o&&trainFurnitureBlocks(o,ride.x,ride.y,height,7))){
+    const candidates=[];
+    for(let dy=-24;dy<=24;dy+=4)for(let dx=-24;dx<=24;dx+=4)candidates.push({x:ride.x+dx,y:ride.y+dy,distance:dx*dx+dy*dy});
+    candidates.sort((a,b)=>a.distance-b.distance);
+    const near=candidates.find(q=>!trainInteriorBlocked(t,car,q.x,q.y,null,height));
+    if(near)position={x:near.x,y:near.y};
+   }
+   if(position){Object.assign(ride,position);const q=trainRiderWorld(cars,ride);p.x=q.x;p.y=q.y;}
+  }
+  if(ride.seat||ride.driving)continue;
   if(!aisle||!trainInteriorBlocked(t,car,ride.x,ride.y,null,height))continue;
   // Older coaches left the last booth open to the boarding platform.
   const end=trainInterior(t.design,car).find(o=>o.id==='partition-4');
@@ -1472,6 +1490,7 @@ export function updateTrainWater(t,p,previous=p,activeActor=p){
 }
 
 export function trainWorldBlocked(g,x,y,radius=7,flying=false,ignoreWater=false,height=0,projectile=false,from=null){
+ if(!flying&&!projectile&&!from?.vehicleId&&g.relicHovercars?.length&&groundVehiclesBlocked(g,hovercarsFor(g),x,y,radius,height,from))return true;
  if(g.trainTest?.design.activeRoom===FELIX_ARCADE_ROOM)return felixArcadeBlocked(x,y,radius,from);
  if(g.trainTest?.design.activeRoom===ALIEN_CAVE_ROOM)return alienCaveBlocked(g,x,y,radius,from);
  if(g.trainTest?.design.activeRoom===WARDROBE_ROOM)return wardrobeRoomBlocked(x,y,radius,wardrobeRoomState(g),from);
@@ -1508,11 +1527,13 @@ export function trainWorldBlocked(g,x,y,radius=7,flying=false,ignoreWater=false,
  if(hogwartsMap(d.activeRoom))return hogwartsBlocked(d.activeRoom,x,y,radius,t.time,d);
  if(d.wildLands&&!d.activeRoom){
   if(!flying&&!projectile&&hockeyNetBlocked(g,x,y,radius,height,from))return true;
-  // The street fleet leaves with Maple Court. Retained vehicles keep their solid shells.
-  for(const v of t.finalGame?.homeCars||[]){
-   if(projectile&&from?.launchVehicle===v.id)continue;
-   if(Math.abs(v.x-x)<v.h+radius&&Math.abs(v.y-y)<v.h+radius&&carBlocks(v,x,y,radius,height,from))return true;
-  }
+  // Include the actual homestead/station inventory and retained street fleet.
+  // The driver uses the separate car/car collision path.
+  if(!flying&&!projectile&&!from?.vehicleId&&(
+   groundVehiclesBlocked(g,g.house?.vehicles,x,y,radius,height,from)||
+   groundVehiclesBlocked(g,t.finalGame?.homeCars,x,y,radius,height,from)||
+   (wildHomesteadAt(d,x,y,radius+80)&&groundVehiclesBlocked(g,wildHomestead(d)?.vehicles,x,y,radius,height,from))))return true;
+  if(projectile)for(const v of t.finalGame?.homeCars||[])if(from?.launchVehicle!==v.id&&carBlocks(v,x,y,radius,height,from))return true;
   if(!flying&&height<32&&!expeditionReality(g)&&tentBlocked(HOLLOW_TENTS,x,y,radius,from))return true;
   if(!flying&&height<30&&!expeditionReality(g)&&impactBlocked(t,x,y,radius,projectile?null:from))return true;
   if(!flying&&fossilHollowBlocked(x,y,radius,height,expeditionReality(g),projectile?null:from))return true;
@@ -1537,7 +1558,7 @@ export function trainWorldBlocked(g,x,y,radius=7,flying=false,ignoreWater=false,
  if(d.wildLands&&!d.activeRoom&&!duelDeck&&castleExteriorBlocked(x,y,radius,castleBridgeIsRaised(t),from))return true;
  if(inDiagon(g))return alleyBlocked(g,x,y,radius,projectile?null:from,height);
  const boundary=d.wildLands&&!d.activeRoom?TWILIGHT_MAP_BOUNDS:{left:0,top:wildLandsTop(d),right:d.width,bottom:d.height};
- if(alleyBlocked(g,x,y,radius)||x<boundary.left+radius||y<boundary.top+radius||x>boundary.right-radius||y>boundary.bottom-radius)return true;
+ if(alleyBlocked(g,x,y,radius,projectile?null:from)||x<boundary.left+radius||y<boundary.top+radius||x>boundary.right-radius||y>boundary.bottom-radius)return true;
  if(d.wildLands&&!d.activeRoom&&height<120&&hogwartsExteriorBlocked(x,y,radius,d))return true;
  if(hogsmeadeBlocked(g,x,y,radius,height))return true;
  if(bayouGoblinHutBlocked(d,x,y,radius,height,from,projectile,flying))return true;
@@ -1565,7 +1586,7 @@ export function trainWorldBlocked(g,x,y,radius=7,flying=false,ignoreWater=false,
   if(override!==undefined)return override;
  }
  const overSmallRock=!projectile&&clearsSmallRock(from,height);
- if(d.wildLands&&!descent&&wildLandsBlocked(d,x,y,t,radius,overSmallRock,overSmallRock&&from.jumpHeight>=32))return true;
+ if(d.wildLands&&!descent&&wildLandsBlocked(d,x,y,t,radius,overSmallRock,overSmallRock&&from.jumpHeight>=32,projectile?null:from))return true;
  const authored=d.wildLands&&(d.activeRoom===HOLLOW_ROOM||!d.activeRoom&&(mountainLand(x,y)||mountainTrail(x,y)));
  const house=wildHomesteadAt(d,x,y,radius+8)?wildHomestead(d):g.house;
  return !!(stationBlocked(d,x,y,radius,height)||structureBlocked(g,x,y,radius,false,0,height,projectile,from,flying,house)||!authored&&!descent&&railwayForestBlocked(t,x,y,projectile?null:from,overSmallRock));

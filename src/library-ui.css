@@ -37,3 +37,6 @@ body.touch-input-enabled:has(#hero-overlays.physical-reader-expanded) .touch-con
 
 /* The game mobile HUD must not shrink or wrap reader touch labels. */
 #hero-overlays .hero-panel.portable-library-session .plr-reader.plr-page-focus .plr-footer button{min-height:44px!important;min-width:44px!important;font:600 12px/1.1 Georgia,serif!important;white-space:nowrap!important;padding:5px 4px!important}
+
+/* Keep the live scene gently visible but let the book own the contrast. Only the solo overlay dims the whole scene. */
+#hero-overlays.physical-reader-expanded:not(:has(.plr-page-focus)){background:rgba(10,13,15,.56)!important;background-image:none!important}

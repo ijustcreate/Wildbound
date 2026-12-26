@@ -2,11 +2,15 @@ import {paintWildEye} from '../night-wildlife.mjs';
 import {requestEnemyGroupTurn} from '../enemy-group-combat.mjs';
 import {chooseEnemyTarget} from '../enemy-systems.mjs';
 import {otterMotion,defaultOtterMotion,replaceOtterMotion,drawOtterRig} from '../otter-motion.mjs';
+import {defaultSquirrelMouseMotion,drawSquirrelMouse} from '../squirrel-mouse-motion.mjs';
+import {isNaturalSquirrel,squirrelSnowHabitat} from '../squirrel-canopy.mjs';
+import {defaultCatSkunk,drawCatSkunk} from '../skunk-cat-rig.mjs';
 // Native, editable wildlife additions. Most clips are authored Wildbound
 // motion; selected species use mapped donor M2 tracks on editable parts. The
 // turkey uses donor Stand and retains its native grounded strut/actions.
 import { poseAt, projectPoint, facingIndex } from '../player-motion.mjs';
 import {CRAB_PINCER_PHASES,stopCrabPincer} from '../crab-pincer.mjs';
+import {crabScuttleClip,upgradeCrabGait,crabBodyFacing} from '../crab-scuttle.mjs';
 import { pixelLine, pixelPolygon, pixelVolume } from '../pixel-shapes.mjs';
 import { paintLayers } from '../render-order.mjs';
 import { defaultSpiderMotion, drawSpider } from '../spider-motion.mjs';
@@ -31,7 +35,7 @@ const specs = {
   penguin: { name:'Flipper / ice penguin', form:'penguin', palette:{body:'#364656',shade:'#202c37',light:'#5c7180',face:'#edf0d9',eye:'#43bfc7',outline:'#17212b',beak:'#df9c45',feet:'#cb8140',belly:'#f2ead1'}, shape:{bodyWidth:10,bodyHeight:12,headRadius:4.5,legWidth:2,flipperLength:7}, clips:['waddle','slide','dive'], stats:[38,56,0], faction:'neutral', habitat:'ice-water-edge', behavior:'waddle-dive-flee' },
   crab: { name:'Freshwater pincher crab', form:'crab', palette:{body:'#936d91',shade:'#59445e',light:'#c5a0c1',face:'#98758f',eye:'#5ed4cc',outline:'#342b3d',claw:'#b782ae',belly:'#bda7b8'}, shape:{bodyWidth:10,bodyLength:9,bodyHeight:5,headRadius:4,legWidth:2,clawWidth:4}, clips:['scuttle','pinch','raise-claws','recover'], stats:[52,55,13], faction:'enemy', habitat:'beach', behavior:'side-scuttle-pincher' },
   golden_retriever: { name:'Golden retriever', form:'quadruped', palette:{body:'#c78b43',shade:'#875832',light:'#efc971',face:'#d99f56',eye:'#2c221b',outline:'#50372a',muzzle:'#f1dab0',muzzleShade:'#c6a47a',mane:'#e5b75e',nose:'#352827',ear:'#a36b45'}, shape:{bodyWidth:8.5,bodyLength:14,bodyHeight:7.5,headRadius:5,legWidth:3,tailLength:10,tailWidth:4,earLength:4}, clips:['trot','sit','wag','fetch'], stats:[60,82,0], faction:'neutral', habitat:'house', behavior:'bond-with-bone-follow' },
-  skunk: { name:'Highlands skunk', form:'quadruped', palette:{body:'#343640',shade:'#20222b',light:'#666775',face:'#41444c',eye:'#f6df9c',outline:'#181a22',muzzle:'#d0c4ad',stripe:'#f2ebd9',tail:'#30323d'}, shape:{bodyWidth:7.6,bodyLength:12.5,bodyHeight:6.8,headRadius:4.8,legWidth:2,tailLength:15,tailWidth:10.5}, clips:['amble','raise-tail','spray-warning'], stats:[40,54,4], faction:'neutral', habitat:'forest', behavior:'warning-spray-then-flee' },
+  skunk: { name:'Highlands skunk', form:'quadruped', palette:{body:'#343640',shade:'#20222b',light:'#666775',face:'#41444c',eye:'#f6df9c',outline:'#181a22',muzzle:'#d0c4ad',stripe:'#f2ebd9',tail:'#30323d'}, shape:{bodyWidth:7.6,bodyLength:12.5,bodyHeight:6.8,headRadius:4.8,legWidth:2,tailLength:15,tailWidth:10.5}, clips:['amble','raise-tail','spray-warning'], stats:[40,54,0], faction:'neutral', habitat:'forest', behavior:'startle-and-flee' },
   river_otter: { name:'River otter', form:'otter', stats:[44,82,0], faction:'neutral', habitat:'swamp', behavior:'shoreline-swimmer' },
   triceratops: { name:'Jammer / triceratops', form:'quadruped', palette:{body:'#896747',shade:'#583d36',light:'#c79d67',face:'#98704e',eye:'#201d20',outline:'#342a2c',horn:'#eee0c5',frill:'#76564d'}, shape:{bodyWidth:12,bodyLength:16,bodyHeight:9,headRadius:7,legWidth:4,frillWidth:11,hornLength:8}, clips:['heavy-walk','warn','charge','headbutt'], stats:[220,44,26], faction:'neutral', habitat:'forest', behavior:'territorial-telegraphed-charge' },
   sheep: { name:'Sheep', form:'quadruped', palette:{body:'#dfd7bf',shade:'#a69e8b',light:'#f3eddc',face:'#51443e',eye:'#24201f',outline:'#4f4a45',muzzle:'#d4b596',wool:'#f0e7d2'}, shape:{bodyWidth:9.5,bodyLength:12.5,bodyHeight:8,headRadius:4.5,legWidth:3.2,woolPuffs:6}, clips:['graze','bleat','bound'], stats:[46,48,0], faction:'neutral', habitat:'forest', behavior:'flock-flee' },
@@ -220,6 +224,7 @@ function crabJawOpening(action,frame,clip){
 
 function clipFor(model,action){
   if(model.type==='crab'&&crabClawTimeline(action))return crabClawClip(action);
+  if(model.type==='crab'&&['walk','run','scuttle'].includes(action))return crabScuttleClip();
   if(model.type==='squirrel'&&action==='leap')return squirrelClipFor(model,action);
   const names=Object.keys(model.joints),frames=action==='idle'||action==='strut'||action==='flap-run'?8:action==='flap-attack'?10:action==='walk'||action==='run'||action==='graze'?8:6;
   const loop=['idle','walk','run','graze','trot','waddle','scuttle','amble','strut','scamper','crawl','clamber','heavy-walk','quick-walk','flap-run'].includes(action);
@@ -281,6 +286,8 @@ function makeRig(kind,spec){
 
 function paintWildlife(c,actor,time,model,suppliedPose){
   const kind=model.type,s=specs[kind];if(!s)return null;
+  if(kind==='squirrel'&&model.squirrelMouseRevision===1)return drawSquirrelMouse(c,actor,time,model,suppliedPose);
+  if(kind==='skunk'&&model.catRigRevision===1)return drawCatSkunk(c,actor,time,model,suppliedPose);
   if(kind==='sheep'&&actor.woolGrowth!=null)actor={...actor,woolGrowth:Math.round(Math.max(0,Math.min(1,actor.woolGrowth))*24)/24};
   if(kind==='jumping_spider')return drawSpider(c,{...actor,kind:'spider'},time,model,suppliedPose);
   if(kind==='fox_kit')return drawNightRig(c,{...actor,kind:'fox',sprite:'fox'},time,{...model,type:'fox'},suppliedPose);
@@ -676,7 +683,7 @@ existingFox.renderOrder=Array.from({length:8},()=>['Fox bushy tail','Fox rear le
 const spider=clone(defaultSpiderMotion('jumping_spider'));spider.type='jumping_spider';spider.name='Bouncer / native pounce over Bouncer Wowhead locomotion';spider.palette={...spider.palette,body:'#6b5141',face:'#86634b',light:'#bd9777',eye:'#e9dca7',band:'#a88061'};
 spider.clips.pounce=clipFor(spider,'pounce');
 const models=Object.fromEntries(Object.entries(specs).map(([kind,s])=>[
-  kind,kind==='river_otter'?otterMotion:kind==='fox_kit'?existingFox:kind==='jumping_spider'?spider:makeRig(kind,s),
+  kind,kind==='river_otter'?otterMotion:kind==='fox_kit'?existingFox:kind==='jumping_spider'?spider:kind==='squirrel'?defaultSquirrelMouseMotion():kind==='skunk'?defaultCatSkunk():makeRig(kind,s),
 ]));
 const editedMotion = new Set();
 function applyDonor(model, getClip, aliases = {}) {
@@ -687,17 +694,12 @@ function applyDonor(model, getClip, aliases = {}) {
   }
 }
 export const wildlifeMotionLoading = creatureMotionLoader({
-  async squirrel() {
-    const { squirrelWowClip } = await import('../squirrel-wow-motion.mjs');
-    applyDonor(models.squirrel, squirrelWowClip);
-  },
+  // The squirrel ships the shared Hearth Mouse tracks synchronously. Do not
+  // lazy-replace those clips with the former squirrel donor.
+
   async sheep() {
     const { sheepWowClip } = await import('../sheep-wow-motion.mjs');
     applyDonor(models.sheep, sheepWowClip);
-  },
-  async skunk() {
-    const { skunkWowClip } = await import('../skunk-wow-motion.mjs');
-    applyDonor(models.skunk, skunkWowClip, { idle: 'freeze', walk: 'amble', run: 'scurry' });
   },
   async llama() {
     const { llamaWowClip } = await import('../llama-wow-motion.mjs');
@@ -731,11 +733,12 @@ export const wildlifeMotionLoading = creatureMotionLoader({
 if (typeof WILDBOUND_WEB_BUNDLE === 'undefined' && !globalThis.window?.wildboundBoot) {
   await Promise.all(wildlifeMotionLoading.all());
 }
-function validateModel(kind,m){const baseline=models[kind];if(!baseline||m?.type!==kind||!m.joints||!m.palette||!m.shape||!m.clips)return false;for(const [name,j]of Object.entries(baseline.joints))if(!m.joints[name]||!Array.isArray(m.joints[name].position)||m.joints[name].position.length!==3||m.joints[name].position.some(v=>!Number.isFinite(v)))return false;return Object.values(m.visibility||{}).every(v=>Array.isArray(v)&&v.length===8&&v.every(x=>typeof x==='boolean'));}
-function defaultFor(kind){return()=>clone(models[kind]);}
+function validateModel(kind,m){const baseline=kind==='squirrel'?(m?.squirrelMouseRevision===1?defaultSquirrelMouseMotion():makeRig(kind,specs[kind])):kind==='skunk'?(m?.catRigRevision?defaultCatSkunk():makeRig(kind,specs[kind])):models[kind];if(!baseline||m?.type!==kind||!m.joints||!m.palette||!m.shape||!m.clips)return false;for(const [name,j]of Object.entries(baseline.joints))if(!m.joints[name]||!Array.isArray(m.joints[name].position)||m.joints[name].position.length!==3||m.joints[name].position.some(v=>!Number.isFinite(v)))return false;return Object.values(m.visibility||{}).every(v=>Array.isArray(v)&&v.length===8&&v.every(x=>typeof x==='boolean'));}
+function defaultFor(kind){return()=>kind==='skunk'?defaultCatSkunk():clone(models[kind]);}
 function replaceFor(kind){return model=>{
   if(!validateModel(kind,model))throw Error('Invalid wildlife rig: '+kind);
   const authored = clone(model), current = models[kind];
+  if(kind==='crab')upgradeCrabGait(authored);
   if(kind==='fox_kit'&&!authored.clips.swipe)authored.clips.swipe=clone(existingFox.clips.swipe);
   editedMotion.add(kind);
   for(const key of Object.keys(current))delete current[key];
@@ -760,7 +763,7 @@ const eventFlavor={
   penguin:['Small tracks cross the frozen shore.','A curious bird waddles beside open water.'],
   crab:['Claws stir at the tide line.','The pincher waits for room to wind up.'],
   golden_retriever:['A friendly nose sniffs around the house.','A bone could turn this visitor into family.'],
-  skunk:['A black-and-white tail lifts in warning.','Give the skunk space before it sprays.'],
+  skunk:['A black-and-white tail disappears into the brush.','The shy skunk scurries away from footsteps and predators.'],
   triceratops:['Heavy steps shake the forest floor.','The lowered frill warns of a straight charge.'],
   sheep:['A woolly visitor grazes in the clearing.','The flock scatters when danger draws near.'],
   squirrel:['A russet tail flashes up a nearby tree.','The small forager freezes, then darts away.'],
@@ -773,12 +776,21 @@ const events=Object.entries(specs).map(([kind,s])=>({name:s.behavior==='bond-wit
 function nearestLiving(game,actor,targets){return chooseEnemyTarget(game,actor,targets);}
 function moveActor(game,actor,dx,dy,dt,speedScale=1){
   const distance=Math.hypot(dx,dy)||1,speed=Math.max(0,Number(actor.speed)||40)*speedScale;
-  const step=Math.min(distance,speed*dt),mx=dx/distance*step,my=dy/distance*step;
+  const step=Math.min(distance,speed*dt);let mx=dx/distance*step,my=dy/distance*step;
+  if(isNaturalSquirrel(actor)&&squirrelSnowHabitat(game,actor.x+mx,actor.y+my)){
+    // Woodland critters turn at snow boundaries; other species are unchanged.
+    const angle=Math.atan2(my,mx);let next=null;
+    for(const turn of [.8,-.8,1.6,-1.6,Math.PI]){
+      const x=Math.cos(angle+turn)*step,y=Math.sin(angle+turn)*step;
+      if(!squirrelSnowHabitat(game,actor.x+x,actor.y+y)){next={x,y};break}
+    }
+    mx=next?.x||0;my=next?.y||0;actor.wildlifeWanderTime=0;
+  }
   const ox=actor.x,oy=actor.y;
   if(game.moveActor)game.moveActor(actor,mx,my);else {actor.x+=mx;actor.y+=my;}
   const moved=Math.hypot(actor.x-ox,actor.y-oy);
   actor.moving=moved>0.1;
-  if(moved>0.1){actor.faceX=(actor.x-ox)/moved;actor.faceY=(actor.y-oy)/moved;}
+  if(moved>0.1){actor.faceX=(actor.x-ox)/moved;actor.faceY=(actor.y-oy)/moved;if(actor.kind==='crab'){const f=crabBodyFacing(actor);actor.crabBodyFaceX=f.faceX;actor.crabBodyFaceY=f.faceY;}}
   return moved;
 }
 function roam(game,actor,dt,rate=.18){
@@ -909,5 +921,8 @@ export const CREATURE_PACK={subjects,defaults,events,tickActor:tickWildlifeActor
 export const WILDLIFE_DONOR_NOTES={
   fox_kit:{requestedReference:'https://www.wowhead.com/npc=171702/copperfur-kit#modelviewer',transfer:'Exact selected Copperfur M2 motion already converted into fox-donor-data.mjs and reused here with the original editable fox art.',verifiedLocally:true},
   jumping_spider:{requestedReference:'https://www.wowhead.com/npc=222532/bouncer#modelviewer',transfer:'Exact Bouncer NPC 222532 Stand/Walk/Run bone tracks drive the editable eight-leg spider rig. Native pounce/windup/recovery remain unchanged; webs remain disabled.',verifiedForRequestedDonor:true,displayId:119179,fileDataId:5752188},
+  squirrel:{transfer:'Hearth Mouse NPC 6271 motion and 36-joint rig reused with shortened muzzle, native squirrel plume and existing nonhostile behavior.',derivedFrom:'wizard_mouse'},
+  skunk:{transfer:'Stock Honey cat hierarchy and donor clip samples retargeted to shorter legs, native skunk plume and twin stripes; existing wildlife behavior remains.',derivedFrom:'honey_cat'},
   otherSpecies:{transfer:'No exact Wowhead animation exports were found in this pack. Their included idle/locomotion/attack motions are native Wildbound approximations pending donor-specific M2 availability and mapping.'},
 };
+

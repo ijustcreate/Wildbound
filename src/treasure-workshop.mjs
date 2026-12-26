@@ -1,4 +1,6 @@
 import {wildHomestead} from './wild-homestead-layout.mjs';
+import {garageBench,atGarageBench} from './garage-bench-layout.mjs';
+export {garageBench} from './garage-bench-layout.mjs';
 import {ITEMS,give,take,count,forgeRoll,traitNames,rollText,refreshVitals,rollStat,gearStat} from './items.mjs';
 import {caches} from './regional-caches.mjs';
 import {salvageYield} from './salvage.mjs';
@@ -42,14 +44,9 @@ export function awardHomeChest(g,party){
  chest.bonus=(prior?.bonus||0)+1;
 }
 
-export function garageBench(h){
- const door=h?.doors?.find(d=>d.kind==='garage');
- const floor=h?.floors?.find(f=>f.garageBay)||door&&h.floors.find(f=>f.x<=door.x+door.w/2&&f.x+f.w>=door.x+door.w/2&&Math.abs(f.y+f.h-door.y)<40);
- return floor&&{x:floor.x+39,y:floor.y+100};
-}
 export function nearBench(g,p){
  const b=garageBench(wildHomestead(g.trainTest.design));
- return b&&Math.hypot(p.x-b.x,p.y-b.y)<43;
+ return atGarageBench(b,p);
 }
 export function openWorkshop(g,p,prizes=false){
  const t=g.trainTest;

@@ -68,7 +68,7 @@ body #pause-dialog.twilight-reality-dialog button:is(.menu-focus,:focus-visible)
 }
 
 #play > #roster .roster-card.twilight-reality-card,
-body.twilight-reality-ui #play :is(.field-status,#game-hint,#game-toast,#game-controls-help>summary,.game-top-right>button) {
+body.twilight-reality-ui #play :is(.field-status,#game-hint,#game-toast,#board-button,.field-open,.game-top-right>button) {
   background:linear-gradient(135deg,#251d36ec,#1a263eea);
   border-color:#927ebf;
   color:#eee6ff;

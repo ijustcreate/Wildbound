@@ -27,6 +27,7 @@ import {pointInCell} from './src/split-screen-renderer.mjs';
 import {stopRailwayStream} from './src/railway-stream.mjs';
 import {captureTrainRenderStep,prepareTrainRenderFrame} from './src/train-render-motion.mjs';
 import {celShadingEnabled,setCelShading} from './src/cel-shading.mjs';
+import {bindCrtFilter} from './src/crt-filter.mjs';
 import {worldGridSettings,setWorldGridSettings} from './src/world-grid.mjs';
 import {radarMinimapEnabled,setRadarMinimapEnabled} from './src/radar-minimap-setting.mjs';
 import {boardMarkerEnabled,setBoardMarkerEnabled} from './src/board-marker-setting.mjs';
@@ -44,6 +45,7 @@ import {loadHouseStorage} from './src/house-design.mjs';
 import {loadLocationStorage,activeLocationDesign,applyDungeonDesign} from './src/location-designs.mjs';
 import {applyActiveHouse,applyChangedHouse} from './src/apply-house.mjs';
 import { GameAudio } from './src/audio.mjs';
+import { bindRallyAudioMixer } from './src/felix-arcade-rally-audio.mjs';
 import { creatureCue } from './src/sound-bank.mjs';
 import { openCharacterGallery } from "./src/character-gallery.mjs";
 import { controlLabels, KEYS, PAD_NAMES, DEFAULT_MAPPING, KEYBOARD_ACTION_CODES, normalizeMapping, serializeMapping, renderPlayerMappings, controllerFamily, controllerMenuButtons, controllerButtonNames, CONTROLLER_NAMES, vehiclePadInput, lobbyPadInput, isDpadButton, trainCabButtons, trainCabThrottleY } from "./src/controls.mjs";
@@ -239,7 +241,7 @@ function releaseControllerClaim(key) {
 }
 let soundEnabled = localStorage.getItem('wildbound-sound') !== 'off';
 let musicVolume = Number(localStorage.getItem('wildbound-music-volume') ?? .45);
-const audio = new GameAudio(); audio.enabled=soundEnabled;
+const audio = new GameAudio(); audio.enabled=soundEnabled; bindRallyAudioMixer(audio);
 let selectedMusic = musicTrack('curious-groove'), levelMusicKey=null, sceneMusicLevel=null, musicIntensity=0;
 const music = new AdaptiveMusic(),musicThreat=new CombatMusicThreat();
 music.setPair(levelMusicPair('lobby'));
@@ -1631,7 +1633,6 @@ $('pause-drop-out').onclick=()=>dropOutPlayer(Number($('pause-drop-out').dataset
 $('pause-dev').onclick=()=>{gameDebug ||= createGameDebug({getGame:()=>game,events:EVENTS,items:ITEMS,metrics,onTrainEnter:enterTrainScreen,onPerformanceChange:enabled=>performanceOverlay.panel.hidden=!enabled});gameDebug.open(pauseMenuHost(),$('pause-dialog').dataset.debugOwnerId);if(rooms.role!=='client')minimapCheatUnlocked=true;};
 $("board-button").onclick = () => (boardPinned = !boardPinned);
 $('board-button').append(playControlIcon('board'));
-$('game-controls-help').querySelector('summary').append(playControlIcon('journal'));
 $("close-board").onclick = () => {
   if(homesteadBoardView(game,true)?.roll){
     if(rooms.role!=='client'&&dismissHomesteadBoardResult(game))boardPinned=false;
@@ -1784,6 +1785,7 @@ const campHints={
  'controller-prompts':'Choose which button symbols to show.',
  'fullscreen-button':'Switch between windowed and full screen.',
  'cel-shading-toggle':'Smooth shared edges on cutout shapes.',
+ 'crt-filter-toggle':'Give the world a gentle retro CRT look while keeping the interface crisp.',
  'dynamic-shadows-toggle':'Use real-time shadows in the world.',
  'adaptive-effects-toggle':'Temporarily simplify shadows and particles below 30 FPS.',
  'sound-toggle':'Turn music and all sound effects on or off.',
@@ -1946,6 +1948,7 @@ $("event-duration").value = localStorage.getItem("wildbound-event-duration") || 
 $("event-duration").onchange = e => { localStorage.setItem("wildbound-event-duration", e.target.value); game.eventDuration = Number(e.target.value); };
 $("cel-shading-toggle").checked = celShadingEnabled();
 $("cel-shading-toggle").onchange = e => setCelShading(e.target.checked);
+bindCrtFilter($("crt-filter-toggle"),$("crt-screen-effect"));
 const initialGrid=worldGridSettings();
 $('world-grid-toggle').checked=initialGrid.enabled;$('world-grid-style').value=initialGrid.style;$('world-grid-opacity').value=initialGrid.opacity;
 $('world-grid-toggle').onchange=e=>setWorldGridSettings({enabled:e.target.checked});

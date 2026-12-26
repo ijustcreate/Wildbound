@@ -1,0 +1,20 @@
+# Felix's Arcade refinement — Crystal Stack and Underhold
+
+Source baseline: public Alpha 267, f088c80875b68eecc9c730e56d24952f873b5519. Original cabinet controls and the MIT source notices remain intact. No external audio or visual material was fetched. The user's approved Alpine sprites/terrain remain the Underhold actor art.
+
+## Crystal Stack
+- Rotation-specific control checks for the long block and three-wide pieces; standard clockwise and counterclockwise turns, native seven-bag, hold, soft and hard drop preserved.
+- Meaningful extra skill rewards for corner-enclosed T spins, back-to-back prism clears and perfectly empty wells. Five distinct depth strata switch every 20 cleared lines, with a named, tinted temple quarry, marks and five progress bars. Hard-drop streaks and grounded lock countdown provide immediate feedback without motion blur or moving the grid.
+- First visual read (native 384×216, nearest 2×) identified large panels hiding the cavern surround. Correction: carve a side-wall silhouette and gem clusters; final refinement: level-colored beveled panels with recessed shading, stalactites, segmented depth markers, sparkles and readable chain counter. Gameplay remains one clear 10×20 vertical well.
+- Full versioned checkpoint stores the board, current piece, exact RNG cursor, next bag stream, hold, pending clear, timings and scoring. Resume begins paused, no input gets latched and no high score is lowered. Invalid state is rejected without mutating the current game.
+
+## Underhold
+- Three dungeon depths: Gatekeep, Bone Warrens (S-bend), Ash Vault (dual-route). Each has 5 distinct raids: fast scouts, shield vanguard, ranged hexers, heart-breaking siege units, champion. Distinct routes and increasing stats/tighter raid spacing provide progression; Start after each victory leads to the next depth. Existing base map and build commands are retained.
+- Mend tool heals the Heart on its tile; target claimed floor to rally guards at a chokepoint, target it again to dismiss. No gold is spent on rallying. Connected farms improve output/capacity; routing, guard survival and trap charges remain functional.
+- Visual read of old version revealed uniform wall/floor colors and tiny characters. First correction gave walls visible front bevels and side-contact shadows; final refinement uses distinct material planes for each room, enlarged anchored actors and stronger enemy insignias/cast effects, raid names/progress, roster and rally flag. Existing 18×9 grid and exact pointer hit areas are unchanged.
+- Checkpoint includes dungeon depth and a campaign seed, tile edits, workers' paths/jobs/cargo, guard training and hunger, all live invaders, rally, gold/food/heart, RNG and timers. Import validates dimensions, kinds, path cells, bounded counters and actor roles; resume begins paused and retains larger prior high score. A victory at depth one or two saves the unlocked next chapter so reopening begins there paused; final victory clears the active run.
+
+## Verification
+- 14 Crystal Stack + 11 Underhold tests pass. These include original public controls, 100-line real input-only completion, deterministic checkpoints with 35 further placements, spin vs unrotated scoring, back-to-back and perfect clears, invalid save rejection without mutation; native first-depth 20-kill victory, all three depth victories, tactical raids, rally/cancel, mine/haul/training/recruitment and full deterministic live-invader save continuation.
+- Direct actual Canvas 2D rendering (native code and native Alpine assets, @napi-rs/canvas test-only install outside source) reviewed at 384×216 and nearest 2×, before/after and refinement screenshots. System Chromium wrapper target absent and direct Playwright binary download denied; parent supplied a working temporary headless Chromium, so final native browser canvases were also rendered at 768×432. Electron, physical controller and phone hardware not verified here. Parent integration must additionally verify cabinet host, portrait and persistence.
+- Checkpoint host owns local device/character identity, storage and save lifecycle. No profile edits or deployment from this task.

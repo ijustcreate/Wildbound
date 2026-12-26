@@ -7,12 +7,13 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),clamp=(v,a,b)=>Math.max(a,Math.min
 const point=(a)=>({x:a.x,y:a.y}),mix=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
 const alive=(a)=>a?.hp>0&&!a.controlledBy&&!['ally','neutral'].includes(a.faction);
 const sameRoom=(a,b)=>(a.room||null)===(b.room||null);
-export const isHouseTendrilPlant=e=>e?.kind==='carnivorous_flower'&&!!e.boardPlantRole;
-const config=e=>e.boardPlantRole==='giant'?{length:440,reach:13,speed:82,width:9}:e.boardPlantRole==='sprout'?{length:185,reach:10,speed:68,width:5}:{length:290,reach:11,speed:75,width:7};
+const role=e=>e.wildPlantRole||e.boardPlantRole;
+export const isHouseTendrilPlant=e=>e?.kind==='carnivorous_flower'&&!!role(e);
+const config=e=>role(e)==='giant'?{length:e.wildPlantRole?250:440,reach:13,speed:82,width:9}:role(e)==='sprout'?{length:e.wildPlantRole?145:185,reach:10,speed:68,width:5}:{length:e.wildPlantRole?180:290,reach:11,speed:75,width:7};
 const blocked=(g,e,x,y)=>g.blocked?.(x,y,ROOT_RADIUS,false,false,false,0,0,false,e)||false;
 const open=(g,e,a,b)=>segmentOpen(a,b,(x,y)=>blocked(g,e,x,y),SAMPLE);
 const routeLength=path=>path.reduce((n,p,i)=>n+(i?dist(path[i-1],p):0),0);
-const targets=(g,e)=>(g.players||[]).filter(p=>p.hp>0&&sameRoom(e,p)&&!isCharmed(p)&&!p.room).sort((a,b)=>dist(e,a)-dist(e,b));
+const targets=(g,e,eligible)=>(g.players||[]).filter(p=>!eligible||eligible.includes(p)).filter(p=>p.hp>0&&sameRoom(e,p)&&!isCharmed(p)&&!p.room).sort((a,b)=>dist(e,a)-dist(e,b));
 const time=g=>Number(g.time)||0;
 const pathBudgets=new WeakMap();
 function canPlan(g){const now=time(g);if(pathBudgets.get(g)===now)return false;pathBudgets.set(g,now);return true;}
@@ -57,33 +58,35 @@ export function findHouseTendrilPath(g,e,from,goal,maxLength){
 function makeState(e){return Array.from({length:clamp(Math.floor(e.vineTendrilCount||1),1,3)},(_,id)=>({id,phase:'rest',wait:.3+id*.55,path:[point(e)],goal:null,length:0,fragment:null,cycle:0}));}
 function reset(e,v){v.path=[point(e)];v.length=0;v.goal=null;v.phase='rest';v.wait=1.1+v.id*.35;v.targetId=null;v.hold=0;}
 function retract(v){v.phase='retract';v.targetId=null;v.hold=0;v.goal=null;}
-function candidate(g,e,v){
- const players=targets(g,e);
+function candidate(g,e,v,eligible){
+ const players=targets(g,e,eligible);
  const p=players[(v.id+v.cycle)%Math.max(1,players.length)];
- if(p&&dist(e,p)<config(e).length+48&&v.cycle%3!==2){
+ if(p&&dist(e,p)<config(e).length+48&&(e.wildPlantRole||v.cycle%3!==2)){
   // Three giant tips flank rather than stack on exactly one centerline.
-  if(e.boardPlantRole==='giant'&&v.id){const d=dist(e,p)||1,side=v.id===1?1:-1;return {x:p.x-side*(p.y-e.y)/d*13,y:p.y+side*(p.x-e.x)/d*13};}
+  if(role(e)==='giant'&&v.id){const d=dist(e,p)||1,side=v.id===1?1:-1;return {x:p.x-side*(p.y-e.y)/d*13,y:p.y+side*(p.x-e.x)/d*13};}
   return p;
  }
  const a=e.id*.97+v.id*2.094+v.cycle*1.87,r=config(e).length*(.58+(v.cycle%2)*.25);
  return {x:e.x+Math.cos(a)*r,y:e.y+Math.sin(a)*r};
 }
 function updateFragment(v,dt){if(v.fragment){v.fragment.age+=dt;if(v.fragment.age>=1.25)v.fragment=null;}}
-function tipDamage(g,e,v,cfg){
- const tip=v.path.at(-1),p=targets(g,e).find(p=>dist(tip,p)<cfg.reach+5&&(p.jumpHeight||0)<12);
+function tipDamage(g,e,v,cfg,eligible){
+ const tip=v.path.at(-1),p=targets(g,e,eligible).find(p=>dist(tip,p)<cfg.reach+5&&(p.jumpHeight||0)<12);
  if(damageDebug.enemy)traceCircle(g,'enemy',tip.x,tip.y,cfg.reach+5,'House plant grasp',e,'sample');
  if(!p||p.invuln>0||!clearShot(g,{...tip,room:e.room},p,2)||g.shieldBlocks?.(p,{...e,x:tip.x,y:tip.y}))return false;
  v.targetId=p.id;v.phase='holding';v.hold=2.6;v.hit=false;
  return true;
 }
-export function tickHousePlantTendrils(g,e,dt){
+export function tickHousePlantTendrils(g,e,dt,eligible){
  if(!isHouseTendrilPlant(e))return false;
  if(!alive(e)||e.hp<=0){delete e.houseVines;return false;}
  const t=time(g),cfg=config(e);
+ if(e.wildPlantRole&&!eligible?.length&&!e.houseVines){e.moving=false;e.state='idle';return true;}
  e.houseVines??=makeState(e);
  const hurt=e.vinePreviousHp!=null&&e.hp<e.vinePreviousHp;e.vinePreviousHp=e.hp;
  for(const v of e.houseVines){
   updateFragment(v,dt);
+  if(e.wildPlantRole&&!eligible?.length){if(v.phase!=='rest'&&v.phase!=='retract')retract(v);if(v.phase==='rest')continue;}
   if(e.frozen>0||e.stun>0){if(v.phase==='holding')retract(v);continue;}
   if(hurt&&v.phase==='holding')retract(v);
   // A closing door may obstruct the body, not just its growing tip.
@@ -97,8 +100,8 @@ export function tickHousePlantTendrils(g,e,dt){
   if(v.phase==='rest'){
    v.wait-=dt;if(v.wait>0||v.fragment)continue;
    if(!canPlan(g)){v.wait=.12;continue;}
-   v.cycle++;const target=candidate(g,e,v);let start=e;
-   if(e.boardPlantRole==='giant'&&v.id){
+   v.cycle++;const target=candidate(g,e,v,eligible);let start=e;
+   if(role(e)==='giant'&&v.id){
     const d=dist(e,target)||1,side=v.id===1?1:-1,branch={x:e.x-(target.y-e.y)/d*side*20,y:e.y+(target.x-e.x)/d*side*20};
     if(open(g,e,e,branch))start=branch;
    }
@@ -110,14 +113,14 @@ export function tickHousePlantTendrils(g,e,dt){
    // Door closes/furniture moves: stop before obstruction and retract.
    if(!open(g,e,v.path.at(-1),path.at(-1))){retract(v);continue;}
    v.length=nextLength;v.path=path;
-   if(tipDamage(g,e,v,cfg))continue;
+   if(tipDamage(g,e,v,cfg,eligible))continue;
    if(v.length>=routeLength(v.goal)-.01){v.phase='probe';v.wait=.8;}
   }else if(v.phase==='probe'){
-   if(tipDamage(g,e,v,cfg))continue;
+   if(tipDamage(g,e,v,cfg,eligible))continue;
    v.wait-=dt;if(v.wait<=0)retract(v);
   }else if(v.phase==='holding'){
    const p=(g.players||[]).find(a=>a.id===v.targetId),tip=v.path.at(-1);
-   if(!p||p.hp<=0||p.invuln>0||!sameRoom(p,e)||dist(p,tip)>24||v.hold<=0){retract(v);continue;}
+   if(!p||p.hp<=0||p.invuln>0||(e.wildPlantRole&&!eligible?.includes(p))||!sameRoom(p,e)||dist(p,tip)>24||v.hold<=0){retract(v);continue;}
    v.hold-=dt;
    if(!v.hit&&v.hold<2.25){g.hurt?.(p,e.damage||14,{...e,x:tip.x,y:tip.y},{shieldChecked:true});v.hit=true;g.effects?.push({x:tip.x,y:tip.y,text:'GRASP!',color:'#b8dc7a',life:.6});}
    const nextLen=Math.max(0,routeLength(v.path)-34*dt),next=truncate(v.path,nextLen),end=next.at(-1);

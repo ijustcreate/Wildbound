@@ -65,7 +65,7 @@ export function trainFurnitureForegroundFaces(table,angle,rider){
  const {x,y}=table,faces=[],elevation=rider.height||rider.groundHeight||0;
  const box=(o,z,top)=>{if(elevation>=top-20-.01)return;const x0=o.x-o.w/2,x1=o.x+o.w/2,y0=o.y-o.h/2,y1=o.y+o.h/2;faces.push([[x0,y0,top],[x1,y0,top],[x1,y1,top],[x0,y1,top]],[[x0,y0,z],[x1,y0,z],[x1,y0,top],[x0,y0,top]],[[x0,y1,z],[x1,y1,z],[x1,y1,top],[x0,y1,top]],[[x0,y0,z],[x0,y1,z],[x0,y1,top],[x0,y0,top]],[[x1,y0,z],[x1,y1,z],[x1,y1,top],[x1,y0,top]]);};
  if(!table.kind||table.kind==='table'){box(table,31,34);box({...table,w:4,h:4},20,31);}
- if(table.kind==='seat'){box(table,20,28);box(trainSeatBack(table),25,39);}
+ if(table.kind==='seat'){box(table,20,28);if(!table.stool)box(trainSeatBack(table),25,39);}
  if(table.kind==='console')box(table,20,41);
  if(table.kind==='firebox')box(table,20,45);
  // The saucer/cup and its steam have their own raised occlusion footprint.

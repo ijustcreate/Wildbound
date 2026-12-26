@@ -138,7 +138,7 @@ function makeMaze(dx, dy) {
   }
   const entrance = {x: Math.round(mapX(220)), y: y - 28};
   const chest = {x: Math.round(mapX(226)), y: Math.round(mapY(385))};
-  const gate = {x: 800 + dx, y: 144 + dy};
+  const gate = {x: Math.round((southOpening.left+southOpening.right)/2), y: 144 + dy};
   const outerX = x - 46, outerY = y - 43, southY = y + h + 18;
   const southEntrance={x:Math.round((southOpening.left+southOpening.right)/2),y:southOpening.y+29};
   const walk = [gate, {x:gate.x,y:southY}, {x:outerX,y:southY}, {x:outerX,y:outerY},
@@ -151,13 +151,46 @@ function makeMaze(dx, dy) {
 
 export const VILLA_OVERLOOK = makeMaze(0, 0);
 export const WILDS_OVERLOOK = makeMaze(WILD_HOMESTEAD.x - 800, WILD_HOMESTEAD.y - 800);
+// Only the two shipped, exact fence runs are eligible for this gameplay
+// migration. No change to authored source, edited layouts or durable IDs.
+export function alignOverlookGate(house,dx=0,dy=0){
+ if(house?.name!=='The Garden Villa'||house.floorplanVersion!==3)return false;
+ const y=144+dy,gate=house.doors?.find(d=>d.kind==='gate'&&d.y===y&&d.h===16&&d.w===52&&(d.x===774+dx||d.x===758+dx));
+ if(!gate)return false;
+ const lane=house.walls.filter(w=>w.y===y&&w.h===16&&w.x>=320+dx&&w.x+w.w<=1280+dx);
+ const find=(x,w)=>lane.find(b=>b.kind==='fence'&&b.x===x+dx&&b.w===w&&b.h===16);
+ const stock=gate.x===774+dx,before=find(320,stock?454:438),after=find(stock?826:864,stock?454:416),stub=stock?null:find(810,54);
+ if(!before||!after||!stock&&!stub||lane.length!==(stock?2:3))return false;
+ const center=VILLA_OVERLOOK.gate.x+dx,left=center-gate.w/2,right=center+gate.w/2;
+ before.w=left-before.x;
+ after.w=after.x+after.w-right;after.x=right;
+ gate.x=left;
+ if(stub)house.walls=house.walls.filter(w=>w!==stub);
+ return true;
+}
+
+const borderTrees=[368,512,672,912,1040,1200],retiredBorderTrees=new WeakMap();
+export const retiredOverlookTree=(house,id)=>retiredBorderTrees.get(house)?.find(t=>t.id===id)||null;
+export function removeOverlookBorderTrees(house,dx=0,dy=0){
+ if(house?.name!=='The Garden Villa'||house.floorplanVersion!==3)return [];
+ const trees=house.trees||[],matches=borderTrees.map(x=>trees.find(t=>t.x===x+dx&&t.y===64+dy&&t.size===96));
+ if(matches.some(t=>!t))return [];
+ // Retain the source index on Classic yard trees; Wilds already assigned the
+ // location-based save identity before this filter.
+ const removed=new Set(matches);
+ house.trees=trees.filter(t=>!removed.has(t));
+ if(dx||dy)retiredBorderTrees.set(house,matches);
+ if(!dx&&!dy)for(const t of house.trees)t.overlookOriginalTreeIndex??=trees.indexOf(t);
+ return matches;
+}
+
 const villaAccess = new WeakMap();
 
 export function hasOverlookGarden(house) {
   if (!house || !(house.floorplanVersion >= 3)) return false;
   let hasGarden = villaAccess.get(house);
   if (hasGarden === undefined) {
-    hasGarden = !!house.doors?.some(door => door.kind === 'gate' && door.y === 144 && door.x <= 800 && door.x + door.w >= 800);
+    hasGarden = !!house.doors?.some(door => door.kind === 'gate' && door.y === 144 && ([800,VILLA_OVERLOOK.gate.x].some(x=>door.x<=x&&door.x+door.w>=x)));
     villaAccess.set(house, hasGarden);
   }
   return hasGarden;
@@ -181,7 +214,7 @@ export function inOverlookNorthApron(maze,x,y){
 
 export function overlookSnowCoverage(maze, x, y) {
   if(!maze)return 0;
-  if(maze.gate?.x===WILD_HOMESTEAD.x&&inOverlookNorthApron(maze,x,y))return 1;
+  if(maze.gate?.y===WILD_HOMESTEAD.y-800+144&&inOverlookNorthApron(maze,x,y))return 1;
   const px=x-maze.x,py=y-maze.y;
   const front=maze.h*.5+Math.sin(px*.009)*46+Math.cos(px*.024+1)*18+Math.sin(px*.052)*7;
   const lip=Math.max(0,-px,px-maze.w,-py);

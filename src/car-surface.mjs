@@ -1,6 +1,7 @@
 import {carProject,carForeshortening} from './car-projection.mjs';
 import {sameCarEra} from './car-time.mjs';
 import {wagonSupport} from './maple-wagon.mjs';
+import {vehicleGroundIntrusion} from './vehicle-ground-footprint.mjs';
 // Inverse of carProject, measured on the ground below the hood.
 const hood=24;
 export function local(v,x,y){
@@ -91,7 +92,7 @@ export function carSupport(g,p){
 }
 export function carBlocks(v,x,y,r,height,from){
  // Driven vehicles use the body-to-body collision check in vehicleMotion.
- if(from?.vehicleId||v.sink>=1)return false;
+ if(from?.vehicleId||v.sink>=1||v.fading!=null||v.voidSkiff)return false;
  const q=local(v,x,y);
  // Stop walking at the roof rail. A jump releases the rider immediately.
  if(v.kind==='rv'&&from&&onRvRoof(v,from))return !overRoof(v,q);
@@ -99,12 +100,20 @@ export function carBlocks(v,x,y,r,height,from){
  if(v.kind==='rv'&&from&&ridingDeck(v,from))return !onDeck(v,q)||Math.abs(q.side)>22||q.along>92||q.along<7;
  if(pickup(v)&&height>=deckHeight(v)&&onDeck(v,q))return false;
  if(pickup(v)&&height>=deckHeight(v)&&q.along>=4)return false;
- if(gap(q)>=r||height>=hood&&overHood(v,q))return false;
- if(from&&!from.vehicleId){
-  const old=gap(local(v,from.x,from.y));
-  if(old>=0&&gap(q)>old)return false;
- }
+ if(height>=hood&&overHood(v,q))return false;
+ const next=vehicleGroundIntrusion(v,x,y,r);
+ if(next<=1e-6)return false;
+ // Permit separating steps even from a moving car or legacy embedded save.
+ if(from&&Number.isFinite(from.x+from.y)&&next<vehicleGroundIntrusion(v,from.x,from.y,r)-1e-6)return false;
  return true;
+}
+export function groundVehiclesBlocked(g,vehicles,x,y,r,height,from){
+ if(from?.vehicleId||from?.rvClimb||from?.scoopShop)return false;
+ for(const v of vehicles||[]){
+  if(!sameCarEra(g,from,v)||from?.launchVehicle===v.id&&v.id!=null||Math.abs(x-v.x)>(v.w||96)+(v.h||144)+r||Math.abs(y-v.y)>(v.w||96)+(v.h||144)+r)continue;
+  if(carBlocks(v,x,y,r,height,from))return true;
+ }
+ return false;
 }
 export function carActorDepth(vehicles,p,depth,g){
  for(const v of vehicles||[]){

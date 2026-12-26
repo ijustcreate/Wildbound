@@ -28,7 +28,37 @@ THEMES={
 'moss':('#3d504c','#98e899','#f5d47f','#59887a','FOREST'),
 'race':('#59444b','#f37c76','#ffe1a0','#ac6553','RALLY'),
 'treasure':('#605537','#d69f47','#ffdf8a','#92834d','GOLD'),
-'ice':('#38435c','#87a9ee','#f6f6d7','#606f91','ICE')}
+'ice':('#38435c','#87a9ee','#f6f6d7','#606f91','ICE'),
+'burrow':('#5a3c31','#e89d59','#ffe5a3','#a4714b','BURROW'),
+'bubble':('#4b355f','#b395f6','#d8f6fe','#7766a4','BUBBLE'),
+'frog':('#2d5244','#8cdb7f','#e8f7a7','#518b79','FROG'),
+'duel':('#583741','#ee737e','#ffe0b5','#a55f57','DUEL'),
+'claw':('#34475d','#79ccd9','#f7d398','#64859d','CLAW')}
+# Each bespoke cabinet carries its own original five-pixel-high attract icon.
+ICON={
+'BURROW':('0011100','0111110','0101010','1111111','0110110'),
+'BUBBLE':('0011100','0100010','1000101','1000001','0111110'),
+'FROG':  ('0100010','1110111','1111111','0111110','1100011'),
+'DUEL':  ('1000001','0100010','0010100','0001000','0111110'),
+}
+def icon_at(word,x,z):
+    row=37-z
+    return word in ICON and 0<=row<5 and -3<=x<=3 and ICON[word][row][x+3]=='1'
+def glass_panel(horizontal,z):
+    # Cabinet glass and visible prizes drawn into each projected face, so the
+    # machine still reads as a prize claw from a rear three-quarter angle.
+    if z in (23,43): return rgb('#a4c3bf')
+    if abs(horizontal)>=8:return rgb('#6595a0')
+    if z>=41:return rgb('#406573')
+    if z==39:return rgb('#91aca9')
+    if horizontal==0 and 34<=z<=39:return rgb('#e7e8d5')
+    if z in (33,34) and abs(horizontal)<=2:return rgb('#cad2c5')
+    if z in (30,31,32) and abs(horizontal)==3:return rgb('#b9d8d7')
+    if z==29 and abs(horizontal)==2:return rgb('#d7e6ce')
+    if 25<=z<=27:
+        return rgb('#eea2b4' if horizontal<-2 else '#9cdda2' if horizontal<3 else '#f6c470')
+    if horizontal==-6 and 34<=z<=38:return rgb('#a3bec7')
+    return rgb('#2c4a5c' if z%4 else '#34566a')
 def rgb(s):return tuple(int(s[i:i+2],16) for i in [1,3,5])
 def shade(c,v):return tuple(max(0,min(255,round(x*v))) for x in c)
 def mix(c,d,t):return tuple(round(x+(y-x)*t) for x,y in zip(c,d))
@@ -77,6 +107,12 @@ def color(x,y,z,n,k,themed):
     if k=='stick':return rgb('#c8b7c4')
     if k=='ball':return rgb('#ff9b9c') if n[2] else rgb('#b74861')
     if k.startswith('button'):return light if k=='button2' else shade(accent,1.14)
+    # Newly distinct glass cabinet forms. The outer frame carries exactly
+    # the same native volume and collision dimensions as the inherited body.
+    if word=='CLAW' and not n[2]:
+        h=x if n[1] else y
+        if 23<=z<=43 and abs(h)<=9:
+            return glass_panel(h,z)
     if n[1]==1:
         if z<3:return shade(dark,.72)
         if z<=18:
@@ -98,6 +134,7 @@ def color(x,y,z,n,k,themed):
             # Tiny original attract panel. Blue-black screen with stars, mini slash/moon/sprites.
             if z in (30,40):return shade(mid,.72)
             if 32<=z<=38:
+                if icon_at(word,x,z):return light if (x+z)%3 else accent
                 if word=='HUNTR':
                     if (x+4)**2+(z-36)**2<=12 and not ((x+2)**2+(z-37)**2<=8):return rgb('#f9dc96')
                     if abs(x-4)<=1 and z in (33,34,35):return accent
@@ -139,6 +176,7 @@ def color(x,y,z,n,k,themed):
     if z<3:return dark
     if y<=-8 or z>=50:return mid
     if z in (24,25,43,44) and y>=-5:return accent
+    if z in (8,9) and -6<=y<=5:return shade(mid,.9)
     if 7<=z<=42 and -6<=y<=5:
         if word=='HUNTR':
             # diagonal slash and crescent, integrated into cabinet livery
@@ -158,6 +196,20 @@ def color(x,y,z,n,k,themed):
             if abs(y)+abs(z-29)/1.8<5:return light if abs(y)+abs(z-29)/1.8<2 else accent
         elif word=='ICE':
             if abs(y*1.6)==abs(z-30) or y==0 or z==30:return accent
+        elif word=='BURROW':
+            # Terraced burrow tunnels and a little sunburst pick.
+            if z in (18,19,28,29,39) or (y in (-4,-3) and 20<=z<=29) or (y in (2,3) and 29<=z<=39):return accent
+            if abs(y-1)+abs(z-15)<=3:return light
+        elif word=='BUBBLE':
+            if any(5<=(y-a)**2+(z-b)**2<=12 for a,b in [(-3,16),(2,26),(-2,36)]):return accent
+            if (y+3)**2+(z-37)**2<=3:return light
+        elif word=='FROG':
+            if abs(y)<=4 and abs(z-29)<=4 or abs(y-3)==1 and z in (33,34,35):return accent
+            if (y-3)**2+(z-34)**2<=2 or (y+3)**2+(z-34)**2<=2:return light
+            if z in (15,16,20) and abs(y)<=5:return mid
+        elif word=='DUEL':
+            if abs(y-(z-27)*.39)<1.1 or abs(y+(z-27)*.39)<1.1:return accent if z<28 else light
+            if z in (16,17) and abs(y)<5:return mid
     return shell
 def sprite(theme,d):
     im=Image.new('RGBA',(W,H)); dr=ImageDraw.Draw(im)
@@ -182,7 +234,7 @@ def sprite(theme,d):
     # Marquee characters are deliberately placed on the projected top facade
     # rather than overdrawn voxel faces, preserving crisp labels at S and
     # readable banded shapes at the two quarter-turns.
-    label={'HUNTR':'HUNT','STAR':'STAR','ROBOT':'BOTS','FOREST':'WOOD','RALLY':'RACE','GOLD':'GOLD','ICE':'ICE'}[THEMES[theme][4]]
+    label={'HUNTR':'HUNT','STAR':'STAR','ROBOT':'STACK','FOREST':'SIEGE','RALLY':'RACE','GOLD':'GOLD','ICE':'ICE','BURROW':'DIG','BUBBLE':'POP','FROG':'HOP','DUEL':'DUEL','CLAW':'PRIZE'}[THEMES[theme][4]]
     if co>.5:
         # Screen glass reflections and chamfered bezel: one broad sweep,
         # never noise or antialiased lines.

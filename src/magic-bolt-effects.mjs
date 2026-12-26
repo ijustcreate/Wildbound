@@ -1,3 +1,4 @@
+import {heatGround} from './terrain-fire.mjs';
 import {drawFriendshipHeart} from './friendship-hearts.mjs';
 import {emitGameplayFx} from './gameplay-fx.mjs';
 import {magicChargePalette} from './magic-bolt-render.mjs';
@@ -15,6 +16,7 @@ export function wandImpactProfile(damage=0){
 export function finishMagicBolt(g,bolt,hit=false,dealt=0){
  if(bolt.finished)return;bolt.finished=true;
  const utility=bolt.friendship||bolt.healing||bolt.imperioTarget!==undefined;
+ if(hit&&bolt.fire&&!bolt.ice&&!bolt.water&&!utility)heatGround(g,bolt.x,bolt.y,{radius:Math.max(16,Math.min(26,12+(bolt.size||6)/2)),room:bolt.room||null,vegetationOnly:true});
  if(hit&&bolt.hostile&&!utility)emitGameplayFx(g,'magic',{x:bolt.x,y:bolt.y-16,room:bolt.room||null},
   {pxOptions:{palette:magicChargePalette(bolt.color||'#ace3ff')}});
  const impact=hit&&!bolt.hostile&&!utility?wandImpactProfile(dealt):null;

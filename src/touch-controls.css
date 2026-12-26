@@ -211,11 +211,7 @@ body.touch-input-playing #play {
 body.touch-input-playing[data-screen="play"] .game-top-right {
   bottom: calc(var(--touch-combat-bottom) + var(--touch-primary) + var(--touch-step));
 }
-body.touch-input-playing #play #board-button {
-  position: fixed;
-  top: var(--touch-top);
-  right: calc(var(--touch-right) + var(--touch-shortcut-step));
-}
+
 body.touch-input-playing[data-screen="play"] #pvp-safe-indicator {
   top: var(--touch-top);
   right: var(--touch-right);
@@ -228,18 +224,16 @@ body.touch-input-playing #play #game-toast {
   bottom: auto;
   width: min(44dvw, 480px);
 }
-body.touch-input-playing[data-screen="play"] #play :is(.field-open, #game-controls-help) {
+body.touch-input-playing[data-screen="play"] #play :is(.field-open, #board-button) {
   bottom: var(--touch-rail-bottom);
 }
 body.touch-input-playing[data-screen="play"] #play .field-open {
   left: var(--touch-rail-left);
 }
-body.touch-input-playing #play #game-controls-help {
+body.touch-input-playing #play #board-button {
   left: calc(var(--touch-rail-left) + var(--hud-icon-size) + var(--hud-icon-gap));
 }
-body.touch-input-playing #game-controls-help[open] > #game-hint {
-  width: min(540px, calc(100dvw - var(--touch-rail-left) - var(--touch-right)));
-}
+
 @media (max-width: 520px) {
   body.touch-input-enabled {
     --touch-move-left: calc(var(--touch-left) + 12px);
@@ -306,11 +300,7 @@ body.touch-input-playing #game-canvas { touch-action: none; }
   touch-action: pan-x pan-y;
 }
 
-@media (orientation: portrait) {
-  body.touch-input-enabled[data-screen="play"] #play :is(.field-open, #game-controls-help) {
-    display: none;
-  }
-}
+
 .touch-actions [data-touch-action="dodge"] { right: calc(var(--touch-primary) + var(--touch-gap) + var(--touch-step)); bottom: calc(var(--touch-step) / 2); }
 .touch-utilities { position: absolute; inset: var(--touch-top) var(--touch-right) auto var(--touch-left); }
 .touch-utilities button[data-touch-action] { top: 0; width: 44px; height: 44px; }
@@ -333,7 +323,7 @@ body.touch-input-enabled #hero-overlays {
   overscroll-behavior: contain;
   touch-action: pan-y;
 }
-body.touch-input-enabled[data-screen="play"]:has(.touch-hero-panel) :is(#game-toast, .live-edit-toggle, #pvp-safe-indicator, .field-open, #game-controls-help, .game-top-right, #play [data-web-feedback-open]) {
+body.touch-input-enabled[data-screen="play"]:has(.touch-hero-panel) :is(#game-toast, .live-edit-toggle, #pvp-safe-indicator, .field-open, #board-button, .game-top-right, #play [data-web-feedback-open]) {
   visibility: hidden;
 }
 .touch-hero-panel > [data-action="close"] { min-width: 44px; min-height: 44px; }
@@ -506,16 +496,14 @@ body.touch-input-enabled #settings-dialog #close-settings {
 @media (orientation: portrait) and (max-width: 360px) {
   body.touch-input-playing[data-screen="lobby"] .touch-utilities { top: calc(var(--touch-top) + 90px); }
 }
-body.touch-input-playing[data-screen="play"] :is(.game-top-right, .field-open, #game-controls-help) {
+body.touch-input-playing[data-screen="play"] :is(.game-top-right, .field-open, #board-button) {
   bottom: calc(max(12px, env(safe-area-inset-bottom)) + 152px);
 }
 body.touch-input-playing[data-screen="play"] #game-toast {
   bottom: calc(max(12px, env(safe-area-inset-bottom)) + 194px);
   padding: 6px 10px;
 }
-body.touch-input-playing #game-controls-help[open] > #game-hint {
-  max-height: max(100px, calc(100dvh - 224px));
-}
+
 body.touch-input-enabled[data-screen="play"] #play { --hud-icon-size: 40px; }
 body.touch-input-enabled #board-panel:not(.board-sequence) {
   left: 50%;

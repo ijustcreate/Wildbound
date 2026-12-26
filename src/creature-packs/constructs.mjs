@@ -3,7 +3,9 @@ import {requestEnemyGroupTurn} from '../enemy-group-combat.mjs';
 // Native, editor-editable construct and humanoid creature pack.
 // Motion in this pack is Wildbound-authored; it is not presented as a verified
 // Wowhead animation transfer. See motionNotes below for each source limitation.
-import { defaultCreatureMotion } from '../creature-motion.mjs';
+import { defaultCreatureMotion,legacyCreatureMotion } from '../creature-motion.mjs';
+import {elementalSpiritDefaults,upgradeElementalSpiritRig} from '../elemental-spirit-motion.mjs';
+import {drawElementalSpirit} from '../elemental-spirit-art.mjs';
 import { defaultSkeletonMotion } from '../skeleton-motion.mjs';
 import { defaultSuccubusMotion } from '../succubus-motion.mjs';
 import { poseAt, projectPoint, facingIndex, ellipse } from '../player-motion.mjs';
@@ -95,9 +97,9 @@ function customClip(model,action,phaseFn,{loop=false,fps=10}={}){
   });
   model.clips[action]={length:9,fps,loop,keys};
 }
-function buildMotion(kind){
+function buildMotion(kind,legacy=false){
   const s=specs[kind];
-  let model=s.baseKind==='skeleton'?defaultSkeletonMotion('skeleton'):s.baseKind==='succubus'?defaultSuccubusMotion():defaultCreatureMotion(s.baseKind);
+  let model=s.baseKind==='skeleton'?defaultSkeletonMotion('skeleton'):s.baseKind==='succubus'?defaultSuccubusMotion():kind==='blaise'?legacyCreatureMotion(s.baseKind):defaultCreatureMotion(s.baseKind);
   model=clone(model);model.type=kind;model.name=s.name;model.palette={...model.palette,...palettes[kind]};
   model.shape={...(model.shape||{}),bodyWidth:kind==='jimothy'?18:kind==='mana_golem'?14:kind==='crystal_golem'?16:kind==='voodoo_doll'?14:kind==='gargoyle'?17:s.form==='heavy'?19:s.form==='broom'?5:14,headRadius:kind==='mindflayer'?8:kind==='mana_golem'?7:kind==='voodoo_doll'||kind==='jimothy'||kind==='gargoyle'?7:s.form==='heavy'?8:s.form==='book'?4:6,limbWidth:kind==='mana_golem'?5:kind==='crystal_golem'?5:kind==='voodoo_doll'?3:kind==='gargoyle'?5:kind==='blaise'?5:s.form==='heavy'?7:4,tailWidth:kind==='forest_golem'?5:kind==='jimothy'?7:3};
   model.artRevision=1;model.pixelPartRenderer='constructs-native-v1';
@@ -216,7 +218,7 @@ function buildMotion(kind){
     if(joints.coverR)joints.coverR[0]=-8*t;
     if(joints.handleTip)joints.handleTip[2]=-6*t;
   });
-  return model;
+  return kind==='blaise'&&!legacy?elementalSpiritDefaults(model,kind):model;
 }
 
 const models=Object.fromEntries(Object.keys(specs).map(kind=>[kind,buildMotion(kind)]));
@@ -226,6 +228,20 @@ function drawConstruct(c,actor,time,model,providedPose=null){
   const kind=model?.type||actor.kind||actor.sprite,s=specs[kind];if(!s)return null;
   const d=facingIndex(actor.faceX,actor.faceY),clip=actor.animationAction||((actor.attack||0)>0?'attack':actor.moving?'walk':'idle');
   const frame=actor.poseFrame??actor.playerFrame??time*(model.clips[clip]?.fps||10),pose=providedPose||poseAt(model,clip,frame);
+  if(kind==='blaise'&&model.elementalSpiritRevision){
+    // Align pose to existing construct combat clocks: anticipation before
+    // damage, immediate forward reach on recovery, then drifting neutral.
+    const ai=actor.constructAI,explicit=Number.isFinite(actor.poseFrame)||Number.isFinite(actor.playerFrame)||Number.isFinite(actor.poseTime);
+    let action=clip,frameAt=actor.poseFrame??actor.playerFrame;
+    if(!explicit&&ai&&['windup','specialWindup','recover'].includes(ai.phase)){
+      action=ai.phase==='recover'?'cast':'windup';
+      const duration=ai.phase==='recover'?s.stats.recovery:(ai.aim?.duration||s.stats.windup);
+      frameAt=Math.max(0,Math.min(1,1-ai.timer/Math.max(.01,duration)))*(model.clips[action].length-1);
+    }
+    const actionClip=model.clips[action]||model.clips.idle;
+    frameAt??=Number.isFinite(actor.poseTime)?actor.poseTime*(actionClip.length-1):time*actionClip.fps;
+    return drawElementalSpirit(c,actor,time,model,providedPose||poseAt(model,action,frameAt),d);
+  }
   const p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)])),pal=model.palette,form=s.form,q=[];
   const add=(id,bone,fn,depth=p[bone]?.depth??0,bones=[bone])=>{if(p[bone]&&model.visibility[bone]?.[d]!==false)q.push({id,bone,bones,depth,fn});};
   const line=(a,b,w,color)=>{if(p[a]&&p[b])pixelLine(c,p[a],p[b],color,w);};
@@ -855,14 +871,15 @@ const defaults=Object.fromEntries(specList.map(([kind,name,baseKind,form,stats,b
   motionSource:'native approximation; supplied Wowhead donor animation data not imported or verified',
 }]));
 const stockDeckhandRig=JSON.stringify(models.skeleton_deckhand);
+const legacyBlaise=buildMotion('blaise',true),stockBlaise=clone(models.blaise);
 let authoredDeckhandRig=false;
 const subjects=Object.fromEntries(Object.keys(specs).map(kind=>{
   const data=models[kind],s=specs[kind],selected={blaise:'core',voodoo_doll:'needle',enchanted_book:'pages',gargoyle:'wingTipL',crystal_golem:'crystalCore',skeleton_deckhand:'cutlassTip',ogre:'clubTip',jimothy:'nose',mindflayer:'eyeThird',succubus_2:'wingTipL',mana_golem:'core',enchanted_broom:'bristles',forest_golem:'mossCore'}[kind];
   return [kind,{name:s.name,data,defaults:()=>clone(models[kind]),replace:m=>{
     if(kind==='skeleton_deckhand')authoredDeckhandRig=JSON.stringify(m)!==stockDeckhandRig;
-    Object.assign(models[kind],clone(m));
+    Object.assign(models[kind],kind==='blaise'?upgradeElementalSpiritRig(m,legacyBlaise,stockBlaise):clone(m));
   },get hasAuthoredAppearance(){return kind==='skeleton_deckhand'&&authoredDeckhandRig;},
-  draw:(c,a,t,m=models[kind],p)=>drawConstruct(c,a,t,m,p),sprite:kind,selected,palette:Object.keys(data.palette),shapeKeys:Object.keys(data.shape),tracks:[selected,...Object.keys(data.joints).filter(n=>/^(foot|hand|wing|crystal|tentacle|root|core)/.test(n)&&n!==selected)].slice(0,5),clip:kind==='enchanted_book'?'special':kind==='gargoyle'||kind==='succubus_2'?'walk':kind==='enchanted_broom'?'run':'attack',scale:s.form==='heavy'?4:5}];
+  draw:(c,a,t,m=models[kind],p)=>drawConstruct(c,a,t,m,p),sprite:kind,selected,palette:Object.keys(data.palette),shapeKeys:Object.keys(data.shape),tracks:kind==='blaise'?['core','handL','handR','trailMid','trailTip']:[selected,...Object.keys(data.joints).filter(n=>/^(foot|hand|wing|crystal|tentacle|root|core)/.test(n)&&n!==selected)].slice(0,5),clip:kind==='enchanted_book'?'special':kind==='gargoyle'||kind==='succubus_2'?'walk':kind==='enchanted_broom'?'run':'attack',scale:s.form==='heavy'?4:5}];
 }));
 
 export const CREATURE_PACK=Object.freeze({
@@ -871,3 +888,5 @@ export const CREATURE_PACK=Object.freeze({
   onSpawn(_game,event,groupActors){if(event?.pack!=='constructs')return false;for(const actor of groupActors||[])if(specs[actor.kind])actor.constructAI={phase:'idle',timer:0,cooldown:.5,specialCooldown:1.6,attacks:0};return true;},
   motionNotes:Object.freeze(Object.fromEntries(Object.keys(specs).map(kind=>[kind,models[kind].motionNotes]))),
 });
+
+

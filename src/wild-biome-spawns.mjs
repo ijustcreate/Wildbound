@@ -1,8 +1,11 @@
+import {WILD_PLANT_ROLES, WILD_PLANT_LAYOUT, isWildPlant, initializeWildPlant, woodlandPlantPack, woodlandPlantEdge, woodlandPlantViewClear, upgradeLegacyWildPlants} from './wild-plant-colonies.mjs';
+import {tickHousePlantTendrils} from './house-plant-tendrils.mjs';
 import {wildNight,nightWildAggro,nightWildDamage} from './night-wildlife.mjs';
 import {DEN_GATE} from './spider-den.mjs';
 import {WEB_CLEAR_SECONDS} from './spider-web-art.mjs';
 import {tickWildRoam,stopWildRoam} from './wild-roaming.mjs';
 import {wakeReedSharks,reedSharkTargets} from './reed-shark-encounters.mjs';
+import {retireReedSharks} from './reed-shark-data.mjs';
 import {reedShark} from './reed-shark-data.mjs';
 import {creatures} from './definitions.mjs';
 import {actorRadius,clearShot} from './navigation.mjs';
@@ -52,13 +55,19 @@ const biomeGroups={
 };
 const slimeHabitats={forest:'forest',jungle:'forest',ice:'ice',graveyard:'graveyard',beach:'beach',swamp:'graveyard',tideglass:'beach',caverns:'temple'};
 export const WILD_BIOME_GROUPS=Object.freeze(Object.fromEntries(Object.entries(biomeGroups).map(([biome,groups])=>[
- biome,[...groups.map(group=>group[0]==='spider'?['spider','baby_spider','baby_spider','baby_spider','spider_egg']:group),...(slimeHabitats[biome]?[['slime']]:[]),...(biome==='swamp'?[['anaconda']]:[])],
+ biome,[...groups.map(group=>group[0]==='spider'?['spider','baby_spider','baby_spider','baby_spider','spider_egg']:group.map(kind=>kind==='vine'?'carnivorous_flower':kind)),...(slimeHabitats[biome]?[['slime']]:[]),...(biome==='swamp'?[['anaconda']]:[]),...(biome==='forest'?[['skunk']]:[])],
 ])));
 
 const CELL=512,WAKE_NEAR=490,WAKE_FAR=940,SLEEP_DISTANCE=1660;
 // Streaming makes a habitat available well before a resident notices an explorer.
 const NOTICE_RADIUS=128, PURSUIT_RADIUS=208, CHASE_RADIUS=365;
 const MAX_LIVE=24,MAX_LOCAL=12,REGROW_TIME=480;
+export const SKUNK_FOREST_CHANCE=.095, MAX_WILD_SKUNKS=2;
+export function rareForestSkunkCell(d,cx,cy){
+ const seed=Number(d.seed)||Number(d.forestSeed)||0;
+ return !d.activeRoom&&wildLandsGround(d,cx*CELL+CELL/2,cy*CELL+CELL/2)==='forest'&&
+  wildHash(cx*79+431*241+seed,cy*137-seed+431*197)<SKUNK_FOREST_CHANCE;
+}
 const BOARD_ENCOUNTER='homestead-board-encounter';
 const SWAMP_ANACONDA='swamp-anaconda';
 const ANACONDA_INTERVAL=20*60;
@@ -129,10 +138,18 @@ function groupPlan(d,cx,cy,key){
  if(!group)return null;
  const roll=i=>wildHash(cx*79+i*241+seed,cy*137-seed+i*197);
  const kinds=group[Math.floor(roll(1)*group.length)];
- const positionsFor=index=>Array.from({length:7},(_,i)=>{
+ const positionsFor=(index,count=7)=>Array.from({length:count},(_,i)=>{
    const offset=index*17+i+2;
    return {x:Math.floor(cx*CELL+48+roll(offset)*416),y:Math.floor(cy*CELL+48+roll(offset+113)*416)};
  });
+ // Separate deterministic solitary skunk population, independent of combat group selection.
+ const skunk=biome==='forest'&&rareForestSkunkCell(d,cx,cy)?
+  {kind:'skunk',key:key+':skunk',positions:positionsFor(21),newArrival:true}:null;
+ if(!d.activeRoom&&['forest','jungle'].includes(biome)&&['vine','carnivorous_flower'].includes(kinds[0])){
+  const pack=woodlandPlantPack(key,roll(217)*Math.PI*2,2+Number(roll(209)<.33));
+  const members=kinds.slice(1).map((kind,index)=>({kind,key:key+':'+(index+1),positions:positionsFor(index+1),newArrival:true}));
+  return {key,biome,pack,plantColony:true,dens:positionsFor(0,14),members,skunk};
+ }
  if(kinds[0]==='spider'){
   const brood=['spider','baby_spider','baby_spider','baby_spider','spider_egg'];
   if(roll(209)<.5)brood.push('spider_egg');
@@ -140,7 +157,7 @@ function groupPlan(d,cx,cy,key){
    const angle=roll(217)*Math.PI*2+(i-1)*Math.PI*2/5;
    return {kind,key:key+':nest:'+i,offset:{x:i?Math.round(74*Math.cos(angle)):0,y:i?Math.round(74*Math.sin(angle)):0}};
   });
-  return {key,biome,pack,nest:true,dens:positionsFor(0),members:[]};
+  return {key,biome,pack,nest:true,dens:positionsFor(0),members:[],skunk};
  }
  const wolves=kinds[0]==='wolf'?Array.from({length:2+Math.floor(roll(209)*4)},(_,index)=>({
   kind:'wolf',key:`${key}:${index}`,
@@ -158,16 +175,16 @@ function groupPlan(d,cx,cy,key){
   // A sleeping zombie keeps its role even if it wakes with a different actor ID.
   if(kind==='zombie')return {kind,key:`${key}:${index}`,positions:positionsFor(index),newArrival:true,
     zombieVariant:zombieRole(Math.floor(roll(231+index)*3),roll(237+index),biome==='graveyard'&&index===0)};
-  return {kind,key:`${key}:${index}`,positions:positionsFor(index),newArrival:!occasional||roll(181)<1/3,iceBankOnly:biome==='ice'&&kind==='water_elemental'};
+  return {kind:kind==='vine'?'carnivorous_flower':kind,...(kind==='vine'?{wildPlantRole:'root'}:{}),key:`${key}:${index}`,positions:positionsFor(index),newArrival:!occasional||roll(181)<1/3,iceBankOnly:biome==='ice'&&kind==='water_elemental'};
  });
  const nightSpider=biome==='forest'&&kinds[0]!=='spider'&&roll(285)<.74?{kind:'spider',key:key+':night-spider',positions:positionsFor(15),newArrival:true,nocturnal:true}:null;
  const slime=slimeHabitats[biome]&&{kind:'slime',key:`${key}:slime`,positions:positionsFor(11),newArrival:roll(195)<.47,
   slimeBiome:slimeHabitats[biome],slimeVariant:Math.floor(roll(199)*3)};
- return {key,biome,members,slime,nightSpider,pack:wolves,dens:wolves?positionsFor(0):null};
+ return {key,biome,members,slime,skunk,nightSpider,pack:wolves,dens:wolves?positionsFor(0):null};
 }
 
 function fixedPlacement(g,t,plan,member,point,live,establishedHome=false){
- const {x,y}=point,d=t.design,r=actorRadius(member);
+ const {x,y}=point,d=t.design,r=member.wildPlantRole==='giant'?18:member.wildPlantRole==='sprout'?9:actorRadius(member);
  if(x<32||y<wildLandsTop(d)+32||x>d.width-32||y>d.height-32||wildLandsGround(d,x,y)!==plan.biome||
     wildLandsSurfaceAt(d,x,y)!=='grass'||wildBiomeSafe(t,x,y,member.key)||!d.activeRoom&&(wildLandsPathAt(x,y)||wildDesertQuicksandAt(x,y)))return false;
  if(!d.activeRoom&&[t.route,...(t.otherRoutes||[])].some(route=>route&&nearestTrainTrack(route,x,y).distance<105))return false;
@@ -188,7 +205,7 @@ function spawn(g,plan,member,point,record,healthScale=1){
  const {kind,key}=member,{x,y}=point,stats=creatures[kind]?.stats;
  if(!stats)return null;
  const enemy={
-  id:g.nextId++,kind,skin:kind,group:kind==='slime'?key:plan.key,x,y,homeX:x,homeY:y,
+  id:g.nextId++,kind,skin:kind,group:kind==='slime'||kind==='skunk'?key:plan.key,x,y,homeX:x,homeY:y,
   wildSpawnKey:key,wildSpawnBiome:plan.biome,wildSpawnRoom:roomKey(g.trainTest.design),
   hp:Math.round(stats.hp*healthScale),maxHp:Math.round(stats.hp*healthScale),damage:stats.damage,speed:stats.speed,
   state:'hunt',faceX:0,faceY:1,step:0,attack:0,cooldown:1.05,flash:0,dx:0,dy:0,timer:1,tacticTime:1.6,
@@ -210,7 +227,9 @@ function spawn(g,plan,member,point,record,healthScale=1){
  }
  if(kind==='slime'){enemy.slimeBiome=member.slimeBiome;enemy.slimeVariant=member.slimeVariant;}
  g.configureCreature(enemy,false);
- if(enemy.faction!=='enemy')return null;
+ if(enemy.faction!=='enemy'&&!(kind==='skunk'&&enemy.faction==='neutral'))return null;
+ if(kind==='skunk')Object.assign(enemy,{state:'idle',animationAction:'freeze',faction:'neutral',damage:0});
+ if(member.wildPlantRole)initializeWildPlant(enemy,member.wildPlantRole);
  if(kind==='water_elemental'&&plan.biome==='ice')enemy.name='Ice Elemental';
  if(plan.nest){
   if(kind==='spider_egg'&&!record?.hatched)Object.assign(enemy,{hatchSprite:'spider',hp:24,maxHp:24,speed:0,damage:0,hatchIn:record?.hatchIn??20,eggPhase:enemy.id*.71,state:'idle'});
@@ -363,20 +382,27 @@ function placePack(g,t,plan,live,active,anchors,probe){
  const saved=t.wildBiomeSpawns||{},present=live.filter(e=>e.group===plan.key);
  const due=plan.pack.filter(w=>!active.has(w.key)&&!(saved[w.key]?.defeatedAt!=null&&t.time-saved[w.key].defeatedAt<REGROW_TIME));
  if(!due.length||live.length+due.length>MAX_LIVE)return 0;
- const savedMember=plan.pack.find(w=>saved[w.key]?.home||present.some(e=>e.wildSpawnKey===w.key));
+ if(plan.plantColony&&live.filter(isWildPlant).length+due.length>8)return 0;
+ const savedMember=plan.pack.find(w=>saved[w.key]?.home&&(!plan.plantColony||saved[w.key].layout===WILD_PLANT_LAYOUT)||present.some(e=>e.wildSpawnKey===w.key));
  const home=savedMember&&(present.find(e=>e.wildSpawnKey===savedMember.key)||saved[savedMember.key].home);
+ if(plan.plantColony&&!home&&!anchors.some(p=>wildLandsGround(t.design,p.x,p.y)===plan.biome))return 0;
  // Keep the den anchored across hibernation and reloads.
  let dens=plan.dens;
  if(home){
   const anchored={x:(home.homeX??home.x)-savedMember.offset.x,y:(home.homeY??home.y)-savedMember.offset.y};
-  dens=plan.nest||present.length||saved[savedMember.key]?.wolfPackSize?[anchored]:[anchored,...plan.dens];
+  dens=plan.nest||plan.plantColony||present.length||saved[savedMember.key]?.wolfPackSize?[anchored]:[anchored,...plan.dens];
  }
  for(const den of dens){
+  // A colony reserves only one woodland population slot in a locality; leave room for wolf packs and other residents.
+  if(plan.plantColony&&!home&&live.some(e=>isWildPlant(e)&&e.group!==plan.key&&distance(e,den)<1100))continue;
   const points=due.map(member=>({x:den.x+member.offset.x,y:den.y+member.offset.y}));
   if(points.some(point=>!anchors.some(p=>distance(p,point)<WAKE_FAR)||g.players.some(p=>p.hp>0&&distance(p,point)<WAKE_NEAR)))continue;
   if(points.some(point=>live.filter(e=>distance(e,point)<WAKE_FAR).length+points.length>MAX_LOCAL))continue;
-  if(!due.every((member,index)=>probe()&&fixedPlacement(g,t,plan,member,points[index],live)))continue;
-  if(!plan.nest)for(const e of present)e.wildWolfPackSize=plan.pack.length;
+  if(plan.plantColony&&!home){
+   if(!probe()||!fixedPlacement(g,t,plan,plan.pack[0],den,live)||!woodlandPlantEdge(t,den)||!woodlandPlantViewClear(t,den,'giant'))continue;
+   if(!due.every((member,index)=>member.wildPlantRole==='giant'||probe()&&fixedPlacement(g,t,plan,member,points[index],live)&&woodlandPlantViewClear(t,points[index],member.wildPlantRole)))continue;
+  }else if(!due.every((member,index)=>probe()&&fixedPlacement(g,t,plan,member,points[index],live)))continue;
+  if(!plan.nest&&!plan.plantColony)for(const e of present)e.wildWolfPackSize=plan.pack.length;
   let placed=0;
   for(const [index,member] of due.entries()){
    const record=saved[member.key],enemy=spawn(g,plan,member,points[index],record);
@@ -396,14 +422,20 @@ function placePack(g,t,plan,live,active,anchors,probe){
 export function syncWildWebs(g){
  const nests=new Map();
  for(const e of g.enemies){
-  if(e.hp>0&&e.nestX!=null){if(!nests.has(e.group))nests.set(e.group,[]);nests.get(e.group).push(e);}
+  if(e.hp<=0||e.faction==='ally')continue;
+  // The nocturnal roaming black spider has no brood, but it still owns a
+  // small web-dressed territory around its original forest spawn.
+  const roaming=e.nocturnalForestSpider&&e.kind==='spider'&&Number.isFinite(e.homeX)&&Number.isFinite(e.homeY);
+  if(e.nestX!=null||roaming){const group=roaming?'roaming-web:'+(e.wildSpawnKey||e.id):e.group;
+    if(!nests.has(group))nests.set(group,[]);nests.get(group).push(e);}
+
  }
  if(!nests.size&&!g.webs?.some(w=>w.wildNest))return;
  const room=roomKey(g.trainTest?.design||{}),now=g.trainTest?.time??g.time??0;
  const prior=new Map((g.webs||[]).filter(w=>w.wildNest).map(w=>[w.group,w]));
  const webs=(g.webs||[]).filter(w=>!w.wildNest);
  for(const [group,members] of nests){
-  const e=members[0],old=prior.get(group),w=old?.room===room?old:{x:e.nestX,y:e.nestY,radius:145,group,wildNest:true,room};
+  const e=members[0],old=prior.get(group),roaming=String(group).startsWith('roaming-web:'),w=old?.room===room?old:{x:roaming?e.homeX:e.nestX,y:roaming?e.homeY:e.nestY,radius:roaming?114:145,group,wildNest:true,room};
   w.members=[...new Set([...(w.members||[]),...members.map(e=>e.wildSpawnKey).filter(Boolean)])];
   delete w.clearStartedAt;delete w.clearProgress;webs.push(w);prior.delete(group);
  }
@@ -427,6 +459,8 @@ export function tickWildBiomeSpawns(g){
  const runtime=scenes.get(key);
  if(t.time<runtime.next)return;
  runtime.next=t.time+.35;
+ retireReedSharks(g);
+ if(!d.activeRoom)upgradeLegacyWildPlants(g);
  const anchors=g.players.filter(onFoot);
  const live=hibernate(g,t,g.players.filter(p=>p.hp>0&&!p.disconnected&&!p.lobbyDisconnected&&!p.spectator));
  if(!anchors.length||live.length>=MAX_LIVE)return;
@@ -488,6 +522,28 @@ export function tickWildBiomeSpawns(g){
   }
   return false;
  };
+ // Rare solitary skunks still obey normal placement, wake budgets and population caps.
+ if(!d.activeRoom&&!t.activeTwilightReality)for(const plan of plans){
+  if(live.filter(e=>e.kind==='skunk').length>=MAX_WILD_SKUNKS)break;
+  if(plan.skunk&&placeMember(plan,plan.skunk))return;
+ }
+ // Established roaming packs get their ordinary placement opportunity before
+ // filling the clearing with static sprouts. Bounded separate probe budget.
+ const explorerBiomes=new Set(anchors.map(p=>wildLandsGround(d,p.x,p.y)));
+ if([...explorerBiomes].some(b=>b==='forest'||b==='jungle')&&plans.some(plan=>plan.plantColony)&&new Set(live.filter(e=>e.wildWolfPackSize&&anchors.some(p=>distance(p,e)<WAKE_FAR)).map(e=>e.group)).size<2){
+  let wolfTries=0;
+  for(const plan of plans){if(plan.pack?.[0]?.kind!=='wolf')continue;placed+=placePack(g,t,plan,live,active,anchors,()=>++wolfTries<=12);if(placed>=3||live.length>=MAX_LIVE)return;if(wolfTries>=12)break;}
+ }
+ // A colony is several bodies where a single vine once was. Reserve one
+ // ordinary slime slot after the first few native residents have settled, so
+ // the new sprouts cannot crowd the smaller wildlife out of the local ecology.
+ if(live.length>=6&&live.length<MAX_LIVE){
+  const localSlimeBiomes=[...explorerBiomes].filter(b=>['forest','jungle','beach'].includes(b));
+  for(const biome of localSlimeBiomes){
+   if(live.some(e=>e.kind==='slime'&&e.wildSpawnBiome===biome&&anchors.some(p=>distance(p,e)<WAKE_FAR)))continue;
+   for(const plan of plans){if(plan.biome!==biome||!plan.slime)continue;const before=placed;if(placeMember(plan,plan.slime))return;if(placed>before)break;}
+  }
+ }
  // A modest extra roaming spider from selected non-nest forest cells; existing local and global caps still own population.
  if(wildNight(g))for(const plan of plans){
   if(live.filter(e=>e.nocturnalForestSpider).length>=4)break;
@@ -554,6 +610,7 @@ function nearbyRival(g,e,previous){
 }
 
 export function tickWildSkirmish(g,e,dt,targets,damageEnemy){
+ if(isWildPlant(e))return false;
  let duel=duels.get(e);
  const opponent=!targets.length&&nearbyRival(g,e,duel?.target);
  if(duel&&duel.target!==opponent){
@@ -598,6 +655,11 @@ export function tickWildSkirmish(g,e,dt,targets,damageEnemy){
 }
 
 export function tickWildBiomeLeash(g,e,dt,targets){
+ if(isWildPlant(e)&&e.hp>0&&e.faction==='enemy'&&!e.controlledBy){
+  e.flash=Math.max(0,(e.flash||0)-dt);e.frozen=Math.max(0,(e.frozen||0)-dt);e.stun=Math.max(0,(e.stun||0)-dt);
+  if(e.state==='snared'||e.sleeping>0){e.houseVines=undefined;e.moving=false;return true;}
+  tickHousePlantTendrils(g,e,dt,targets.filter(p=>g.players.includes(p)));return true;
+ }
  if(!e.wildSpawnKey||e.hp<=0||e.stun>0||e.frozen>0||e.sleeping>0||e.state==='snared')return false;
  const x=e.homeX-e.x,y=e.homeY-e.y,distance=Math.hypot(x,y);
  const camp=merlockCampOf(e);

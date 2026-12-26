@@ -1,4 +1,5 @@
 import {paintGreyAlienItem} from './grey-alien-art.mjs';
+import {paintAnacondaFang} from './anaconda-fang-art.mjs';
 import {paintBuriedTreasure,BURIED_TREASURE_ITEMS} from './buried-treasure-items.mjs';
 import {paintWardrobeItem,WARDROBE_ITEMS} from './wardrobe-items.mjs';
 import {swordIds,swordIcon} from './sword-art.mjs';
@@ -85,6 +86,7 @@ for (const id of Object.keys(ITEMS))
   if (!ITEM_ART_TYPES.includes(id)) ITEM_ART_TYPES.push(id);
 import {drawCountIcon} from './dracula-art.mjs';
 export function paintItem(c, type) {
+  if(type==='anaconda_fang')return paintAnacondaFang(c,24);
   if(paintGreyAlienItem(c,type,24))return;
   if(paintBuriedTreasure(c,type,24)||paintWardrobeItem(c,type,24))return;
   const custom=ITEMS[type]?.artPixels;if(Array.isArray(custom)&&custom.length===576){custom.forEach((color,i)=>{if(typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color)){c.fillStyle=color;c.fillRect(i%24,Math.floor(i/24),1,1);}});return;}
@@ -1136,6 +1138,10 @@ export function detailedItemCanvas(type,dye=null){
  const key='detail:'+outlineWidth()+':'+type+':'+(dye||'');if(cache.has(key))return cache.get(key);
  const custom=ITEMS[type]?.artPixels;
  let base;
+ if(type==='anaconda_fang'){
+  base=document.createElement('canvas');base.width=base.height=48;paintAnacondaFang(base.getContext('2d'),48);
+  const out=outlineIcon(base);if(cache.size>=512)cache.delete(cache.keys().next().value);cache.set(key,out);return out;
+ }
  if(type==='babblefish'||type==='grey_alien_head'){
   base=document.createElement('canvas');base.width=base.height=48;paintGreyAlienItem(base.getContext('2d'),type);
   const out=outlineIcon(base);if(cache.size>=512)cache.delete(cache.keys().next().value);cache.set(key,out);return out;

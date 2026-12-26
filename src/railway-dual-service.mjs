@@ -13,6 +13,14 @@ const SERVICE_FIELDS=[
 const SAVE_FIELDS=SERVICE_FIELDS.filter(key=>!['route','otherRoutes','routeSegments','pendingRoute','stationStopCache','autoStationStop',
  'audioEngine','nextChuff','nextClack','nextBrakeFx','nextSmoke','nextSteam','nextSpark','whistleUntil','impactCooldown','nextSceneryImpact','particles','cocoaTaken'].includes(key));
 const cachedCars=new WeakMap();
+// Service letters and vehicle indices are geographic and never change.
+// Release 270+ swaps their train identities only. Old speech/conversation
+// anchors refer to the previous cast; rewards, rider positions and all
+// physical operating state remain intact.
+const CONSIST_REVISION=2;
+function clearOldCastChatter(state){
+ delete state.studentSpeech;delete state.studentConversations;delete state.conductorSpeech;
+}
 
 export function railServiceForRoute(route){
  const id=typeof route==='string'?route:route?.id;
@@ -75,6 +83,7 @@ export function initializeRailwayServices(t,{legacy=false}={}){
  const services={A:freshService(t,'A',main,routes),B:freshService(t,'B',north,routes)};
  const departure=services[active].serviceDepartAt;
  writeFields(t,services[active]);
+ if(legacy)clearOldCastChatter(services[active]);
  delete services[active].pendingRoute;
  if(!t.engine&&!t.derailed&&!t.emergencyBrake)services[active].serviceDepartAt=departure;
  t.railServiceState=services;
@@ -134,7 +143,7 @@ export function snapshotRailwayServices(t){
   const state=railStateFor(t,id);
   const progress=Object.fromEntries(SAVE_FIELDS.filter(key=>state[key]!==undefined).map(key=>[key,state[key]]));
   const trail=state.routeSegments.map(({at,route,offset})=>({at:Number.isFinite(at)?at:null,id:route.id,offset}));
-  return [id,{progress,trail,cocoaTaken:[...state.cocoaTaken]}];
+  return [id,{consistRevision:CONSIST_REVISION,progress,trail,cocoaTaken:[...state.cocoaTaken]}];
  }));
 }
 
@@ -156,6 +165,7 @@ export function restoreRailwayServices(t,record){
   }):[];
   if(trail.at(-1)?.route===t.route&&trail.every((segment,index)=>!index||segment.at>trail[index-1].at))t.routeSegments=trail;
   t.cocoaTaken=new Set(saved.cocoaTaken||[]);
+  if(saved.consistRevision!==CONSIST_REVISION)clearOldCastChatter(t);
  });
  return services;
 }

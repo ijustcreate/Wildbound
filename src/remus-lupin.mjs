@@ -4,12 +4,13 @@ import {DAY_LENGTH} from './night-cycle.mjs';
 import {tickNightEnemy} from './night-enemies.mjs';
 import {clearShot} from './navigation.mjs';
 import {hostileEnemy,tickEnemyFlinch} from './enemy-systems.mjs';
+import {hitHogsmeadeDoor,hogsmeadeDoors} from './hogsmeade-door-damage.mjs';
 
 export const LUPIN_MIDNIGHT=375;
 export const LUPIN_DAWN=450;
 const door=hogsmeadeDoor(HOGSMEADE_SHACK);
 export const LUPIN_OUTSIDE=Object.freeze({x:door.x+39,y:door.y+31});
-const threshold={x:door.x,y:door.y+16},inside={x:door.x,y:door.y-29};
+const threshold={x:door.x,y:door.y+25},inside={x:door.x,y:door.y-29};
 const patrol=[
  {x:door.x+70,y:door.y+51},{x:door.x+91,y:door.y+93},
  {x:door.x-5,y:door.y+111},{x:door.x-103,y:door.y+91},{x:door.x-66,y:door.y+38},
@@ -135,7 +136,9 @@ function walkTo(g,wolf,point,dt,speed){
  if(length<.1)return false;
  wolf.faceX=dx/length;wolf.faceY=dy/length;
  const travel=Math.min(length,speed*dt);
- return g.moveActor(wolf,wolf.faceX*travel,wolf.faceY*travel)>.04;
+ const moved=g.moveActor(wolf,wolf.faceX*travel,wolf.faceY*travel)>.04;
+ if(moved){wolf.movementGait='walk';wolf.state='hunt';}
+ return moved;
 }
 
 function retireWolf(g,wolf,state){
@@ -168,18 +171,41 @@ export function tickLupinWerewolf(g,wolf,dt,damageEnemy){
  }
  if(tickEnemyFlinch(g,wolf,dt)||wolf.sleeping>0)return;
  if(state.form==='returning'){
-  if(!g.players.some(nearShack)||dist(wolf,threshold)<7){retireWolf(g,wolf,state);return;}
+  if(wolf.frozen>0||wolf.stun>0||wolf.sleeping>0){delete wolf.animationAction;delete wolf.animationProgress;return;}
+  const status=hogsmeadeDoors(g,HOGSMEADE_SHACK),boarded=!status.unboarded&&!status.broken;
+  // A player repair before the wolf has crossed the actual threshold must
+  // be respected, even if a prior strike had already opened the door.
+  if(boarded&&wolf.y>=door.y)wolf.lupinDoorEntered=false;
+  if(wolf.lupinBoardStrike){
+   const swing=wolf.lupinBoardStrike;wolf.moving=false;wolf.state='attack';wolf.animationAction='attack';
+   swing.elapsed+=dt;wolf.animationProgress=Math.min(1,swing.elapsed/.80);
+   if(!swing.hit&&swing.elapsed>=.43){swing.hit=true;hitHogsmeadeDoor(g,wolf,wolf.damage||17,40,{boardsOnly:true});}
+   if(swing.elapsed>=.80){delete wolf.lupinBoardStrike;delete wolf.animationAction;delete wolf.animationProgress;wolf.state='idle';}
+   return;
+  }
+  const near=dist(wolf,threshold)<5;
+  if(boarded&&near&&!wolf.lupinDoorEntered){
+   const len=dist(wolf,door)||1;wolf.faceX=(door.x-wolf.x)/len;wolf.faceY=(door.y-wolf.y)/len;
+   wolf.lupinBoardStrike={elapsed:0,hit:false};wolf.animationAction='attack';wolf.animationProgress=0;wolf.state='attack';
+   g.onSound?.('growl',wolf);return;
+  }
   const cameFromWest=wolf.x<threshold.x;
-  const waypoint=wolf.y<door.y+29&&Math.abs(wolf.x-threshold.x)>24?
-   {x:threshold.x+(cameFromWest?-29:29),y:door.y+33}:threshold;
-  if(!walkTo(g,wolf,waypoint,dt,62)){
-   wolf.returnStalled=(wolf.returnStalled||0)+dt;
-   if(wolf.returnStalled>2.8)retireWolf(g,wolf,state);
-  }else wolf.returnStalled=0;
-  return;
+  const approach=wolf.y<door.y+29&&Math.abs(wolf.x-threshold.x)>24?{x:threshold.x+(cameFromWest?-29:29),y:door.y+33}:threshold;
+  if(!wolf.lupinDoorEntered&&(boarded||!near)){
+   if(!walkTo(g,wolf,approach,dt,62)){
+    const old=wolf.speed;wolf.speed=62;g.navigateEnemy?.(wolf,approach,dt);wolf.speed=old;if(wolf.moving){wolf.movementGait='walk';wolf.state='hunt';}
+   }
+   return;
+  }
+  // Open the intact door, not destroy it; permanent door and world collision
+  // remain authoritative. Retire only once actually inside the Shack.
+  if(wolf.y>=door.y&&!status.broken&&!status.open){const actual=(g.trainTest.hogsmeade??={})[HOGSMEADE_SHACK.id]??={};actual.open=true;g.onSound?.('door',wolf);g.persist?.();}
+  wolf.lupinDoorEntered=true;
+  if(dist(wolf,inside)<7){retireWolf(g,wolf,state);return;}
+  if(!walkTo(g,wolf,inside,dt,62)){const old=wolf.speed;wolf.speed=62;g.navigateEnemy?.(wolf,inside,dt);wolf.speed=old;if(wolf.moving){wolf.movementGait='walk';wolf.state='hunt';}}return;
  }
  if(!g.players.some(nearShack)){
-  if(!moonUp(g))retireWolf(g,wolf,state);
+  if(!moonUp(g)){state.form='returning';wolf.jumpHeight=wolf.attack=0;delete wolf.night;delete wolf.groupTurn;}
   return;
  }
  const target=targetFor(g,wolf);
@@ -196,6 +222,7 @@ export function tickLupinWerewolf(g,wolf,dt,damageEnemy){
   }
   return damageEnemy(victim,amount,'physical',{g,p:source,secondary:true})>0;
  };
+ wolf.movementGait=target?'run':'walk';
  tickNightEnemy(g,wolf,target,dt,strike);
  if(target||wolf.night?.phase!=='idle'||wolf.frozen>0||wolf.stun>0||wolf.state==='snared')return;
  const point=patrol[wolf.patrolIndex%patrol.length];

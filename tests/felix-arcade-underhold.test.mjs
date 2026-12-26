@@ -45,3 +45,86 @@ test('unmanaged dungeon is naturally destroyed, score retained after restart, po
 });
 
 test('MIT Reborn room output/upgrade rules: repeat room build upgrades existing tile without duplicate capacity counts',()=>{const g=createUnderholdGame({seed:12});g.start();const {build}=input(g);assert.equal(underholdRoomOutput(2),1.6);assert.equal(underholdUpgradeCost(32,1),45);build(1,3,3);const bank=g.getState().gold;build(1,3,3);const s=g.getState();assert.equal(s.rooms.lair,1);assert.equal(s.tiles[cell(3,3)].level,2);assert.equal(s.gold,bank-45);});
+
+test('keeper can rally guards on claimed floor and cancel without spending gold',()=>{
+ const g=createUnderholdGame({seed:7});g.start();const {build}=input(g);
+ build(1,3,3);build(2,5,3);advance(g,12);assert.ok(g.getState().creatures>=1);
+ const gold=g.getState().gold;build(6,8,4);assert.deepEqual(g.getState().rally,[8,4]);assert.equal(g.getState().gold,gold);
+ build(6,8,4);assert.equal(g.getState().rally,null);assert.equal(g.getState().gold,gold);
+});
+test('raid tactics expose unique scouts, shield vanguard and hexer classes',()=>{
+ const g=createUnderholdGame({seed:1234});g.start();const {tool,tile,build}=input(g);
+ build(1,3,3);build(1,3,5);build(2,5,3);build(3,5,5);build(4,4,3);
+ tool(0);for(const p of [[2,1],[3,1],[5,1],[6,1],[1,3],[1,5],[2,7],[5,7],[8,3],[10,3],[12,5],[14,3]])tile(...p);
+ const roles=new Set(),names=new Set();
+ for(let i=0;i<1800&&g.getState().mode==='playing';i++){
+  const s=g.update(.1,{});for(const a of s.invaders)roles.add(a.role);names.add(s.raidName);
+  if(s.gold>55&&s.rooms.trap<3)for(const x of [10,12,14])if(s.tiles[cell(x,4)].kind==='floor'){build(5,x,4);break}
+  if(s.heart<65&&s.gold>22)build(6,4,4);
+ }
+ assert.ok(['scout','shield','hexer','siege','champion'].every(r=>roles.has(r)));assert.equal(names.size,5);assert.equal(g.getState().mode,'won');
+});
+test('checkpoint resumes dungeon simulation and random stream including jobs and live enemies',()=>{
+ const g=createUnderholdGame({seed:1234});g.start();const {tool,tile,build}=input(g);build(1,3,3);build(2,5,3);build(3,5,5);tool(0);tile(2,1);tile(3,1);advance(g,29);
+ const save=JSON.parse(JSON.stringify(g.exportSave())),h=createUnderholdGame({seed:987});
+ assert.ok(h.importSave(save));assert.equal(h.getState().mode,'paused');assert.deepEqual(g.getState().tiles,h.getState().tiles);
+ assert.ok(h.setPaused(false));advance(g,12);advance(h,12);
+ assert.deepEqual(g.getState(),h.getState());assert.deepEqual(g.exportSave(),h.exportSave());
+ const before=h.exportSave();save.tiles[0].kind='unknown';assert.equal(h.importSave(save),false);assert.deepEqual(h.exportSave(),before);
+});
+
+test('three campaign depths use distinct traversable dungeon plans and save unlock in active run',()=>{
+ const g=createUnderholdGame({seed:1234});g.start();
+ const plans=[];
+ for(let d=1;d<=3;d++){
+  const snap=g.getState();assert.equal(snap.depth,d);assert.ok(underholdPath(snap.tiles,cell(16,4),cell(4,4)).length);
+  plans.push(snap.tiles.map(t=>t.kind).join(','));
+  const {tool,tile,build}=input(g);
+  build(1,3,3);build(1,3,5);build(2,5,3);build(3,5,5);build(4,4,3);
+  tool(0);for(let y=1;y<R-1;y++)for(let x=1;x<C-1;x++)if(g.getState().tiles[cell(x,y)].seen&&g.getState().tiles[cell(x,y)].kind==='ore')tile(x,y);
+  const path=underholdPath(snap.tiles,cell(16,4),cell(4,4)).slice(1,-1);
+  for(let i=0;i<2600&&g.getState().mode==='playing';i++){
+   const s=g.update(.1,{});if(s.gold>55&&s.rooms.trap<3)for(const j of path)if(s.tiles[j].kind==='floor'){build(5,j%C,Math.floor(j/C));break}
+   if(s.heart<80&&s.gold>22)build(6,4,4);
+   if(s.gold>100&&s.creatures>=3&&s.rooms.food===1)build(2,5,2);
+  }
+  assert.equal(g.getState().mode,'won','depth '+d);assert.equal(g.getState().kills,20);
+  if(d<3){
+   const winSave=JSON.parse(JSON.stringify(g.exportSave())),reopened=createUnderholdGame({seed:999});assert.ok(reopened.importSave(winSave));assert.equal(reopened.getState().mode,'paused');assert.equal(reopened.getState().depth,d+1);
+   g.restart();assert.deepEqual(reopened.getState().tiles,g.getState().tiles);
+  }else assert.equal(g.exportSave().nextDepth,4);
+ }
+ assert.equal(new Set(plans).size,3);
+});
+
+test('academy inspection selects unlocked recruits and upgrades stronger tech with cost',()=>{
+ const g=createUnderholdGame({seed:8});g.start();const {build,tile,tap}=input(g);
+ build(1,3,3);build(2,5,3);build(3,5,5);assert.equal(g.getState().recruitType,'skeleton');
+ tile(5,5);assert.equal(g.getState().unitMenu.kind,'ACADEMY');tap(192,35+5*19+8);assert.equal(g.getState().recruitType,'skeleton');
+ tile(5,5);tap(192,35+2*19+8);assert.equal(g.getState().recruitType,'wolf');advance(g,14);assert.ok(g.getState().roster.some(x=>x.id==='wolf'));
+});
+test('unit menu picks up an imp, forbids walls, drops on unoccupied ground, saves safe release',()=>{
+ const g=createUnderholdGame();g.start();const {tap,tile}=input(g);tap(355,160);assert.equal(g.getState().tool,'interact');
+ tile(3,3);assert.equal(g.getState().unitMenu.kind,'IMP ORDERS');tap(192,43);assert.ok(g.getState().carried);
+ tile(0,0);assert.ok(g.getState().carried);assert.equal(g.getState().message,'DROP ON CLEAR FLOOR');
+ const s=g.exportSave(),h=createUnderholdGame();assert.ok(h.importSave(s));assert.equal(h.getState().carried,null);
+ tile(3,4);assert.equal(g.getState().carried,null);assert.ok(g.getState().imps.some(a=>a.x===3&&a.y===4));
+});
+test('original second map zooms and pans, new depths are larger, connected and save accurately',()=>{
+ const g=createUnderholdGame();for(const [d,cols,rows] of [[2,18,9],[4,24,13],[5,30,17]]){
+ assert.ok(g.importSave({v:1,kind:'underhold',campaignSeed:1234,nextDepth:d,high:10,score:10}));g.setPaused(false);
+ const s=g.getState();assert.equal(s.cols,cols);assert.equal(s.rows,rows);assert.ok(underholdPath(s.tiles,4*cols+(d<=3?16:cols-2),4*cols+4).length);
+ const {tap}=input(g);tap(355,132);assert.equal(g.getState().zoomed,true);
+ for(let i=0;i<50;i++){g.update(.1,{x:1});g.update(0,{});}assert.ok(g.getState().view[0]>0);assert.equal(g.getState().cursor[0],cols-1);
+ const h=createUnderholdGame();assert.ok(h.importSave(g.exportSave()));assert.equal(h.getState().zoomed,true);assert.deepEqual(h.getState().tiles,g.getState().tiles);assert.deepEqual(h.getState().cursor,g.getState().cursor);
+ }
+});
+test('larger depths are winnable through real input with five raids each',()=>{
+ for(const depth of [4,5]){const g=createUnderholdGame();assert.ok(g.importSave({v:1,kind:'underhold',campaignSeed:1234,nextDepth:depth,high:0,score:0}));g.setPaused(false);
+ const {cols,rows}=g.getState(),{build,tile,tool}=input(g);build(1,3,3);build(1,3,5);build(2,5,3);build(3,5,5);build(4,4,3);
+ tool(0);for(let y=1;y<8;y++)for(let x=1;x<17;x++)if(g.getState().tiles[y*cols+x].seen&&g.getState().tiles[y*cols+x].kind==='ore')tile(x,y);
+ const path=underholdPath(g.getState().tiles,4*cols+cols-2,4*cols+4).slice(1,-1).reverse().filter(i=>i%cols<18&&Math.floor(i/cols)<9);
+ for(let i=0;i<3400&&g.getState().mode==='playing';i++){const s=g.update(.1,{});if(s.gold>55&&s.rooms.trap<4)for(const j of path)if(s.tiles[j].kind==='floor'){build(5,j%cols,Math.floor(j/cols));break;}if(s.heart<80&&s.gold>22)build(6,4,4);if(s.gold>70&&s.rooms.food===1)build(2,5,2);if(s.gold>65&&s.rooms.lair===2)build(1,2,3);if(s.gold>65&&s.rooms.lair===3)build(1,2,5);}
+ assert.equal(g.getState().mode,'won','depth '+depth);assert.equal(g.getState().kills,20);assert.equal(g.exportSave()?.nextDepth??null,depth===4?5:null);
+ }
+});

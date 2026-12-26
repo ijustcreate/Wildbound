@@ -3,6 +3,8 @@ import {requestedCreatureDefaults,upgradeRequestedCreature} from './requested-cr
 import {drawDragonPixels} from './dragon-pixels.mjs';
 import {drawVineJaws,drawVineLeaf,drawVineRoot,drawVineStem} from './vine-pixel-art.mjs';
 import { paintLayers } from "./render-order.mjs";
+import {isElementalSpirit,elementalSpiritDefaults,upgradeElementalSpiritRig} from "./elemental-spirit-motion.mjs";
+import {drawElementalSpirit} from "./elemental-spirit-art.mjs";
 import {
   poseAt,
   projectPoint,
@@ -593,12 +595,12 @@ export function legacyCreatureMotion(kind) {
     ),
   };
 }
-export function defaultCreatureMotion(kind){const m=legacyCreatureMotion(kind);return kind==='dragon'?requestedCreatureDefaults(m):m;}
+export function defaultCreatureMotion(kind){const m=legacyCreatureMotion(kind);return kind==='dragon'?requestedCreatureDefaults(m):isElementalSpirit(kind)?elementalSpiritDefaults(m,kind):m;}
 export const creatureMotions = Object.fromEntries(
   Object.keys(skeletons).map((k) => [k, defaultCreatureMotion(k)]),
 );
 export function upgradeCreatureMotion(kind, model) {
-  const m = kind==='dragon'?upgradeRequestedCreature(model,legacyCreatureMotion(kind)):structuredClone(model);
+  const m = kind==='dragon'?upgradeRequestedCreature(model,legacyCreatureMotion(kind)):isElementalSpirit(kind)?upgradeElementalSpiritRig(model,legacyCreatureMotion(kind),defaultCreatureMotion(kind)):structuredClone(model);
   if(kind==='beholder'&&m?.joints&&!m.artRevision){
     const defaults=defaultCreatureMotion(kind),old=[[-12,-7,24,-8,-8,35],[-14,0,25,-12,-1,34],[-10,8,24,-8,10,34],[12,-7,24,8,-8,35],[14,0,25,12,-1,34],[10,8,24,8,10,34]];
     for(let i=0;i<6;i++)for(const [name,position] of [[`stalk${i}`,old[i].slice(0,3)],[`stalk${i}Tip`,old[i].slice(3)]]){
@@ -664,7 +666,10 @@ export function creatureAction(kind, a) {
   if (["fire_elemental", "water_elemental"].includes(kind)) {
     if (a.animationAction)
       return a.animationAction === "attack" ? "cast" : a.animationAction;
+    if (a.hp<=0||a.state==="death") return "death";
     if (a.fireballsAttack > 0) return "cast";
+    if(a.frozen>0||a.state==="snared")return "snared";
+    if(!a.moving&&a.fireCooldown>0&&a.fireCooldown<.18)return "windup";
     if (a.flash > 0) return "hurt";
     return a.moving ? "run" : "idle";
   }
@@ -718,6 +723,14 @@ export function creatureFrame(kind, a, time, model = creatureMotions[kind]) {
     clip = model.clips[action] || model.clips.idle;
   if (Number.isFinite(a.playerFrame)) return a.playerFrame;
   if (Number.isFinite(a.poseTime)) return a.poseTime * (clip.length - 1);
+  if(isElementalSpirit(kind)&&model.elementalSpiritRevision){
+    const phase=(v,d)=>Math.max(0,Math.min(1,1-v/d))*(clip.length-1);
+    if(action==='cast'&&a.fireballsAttack>0)return phase(a.fireballsAttack,.45);
+    if(action==='windup'&&a.fireCooldown>0)return phase(a.fireCooldown,.18);
+    if(action==='hurt'&&a.flash>0)return phase(a.flash,.2);
+    if(['run','walk'].includes(action)&&Number.isFinite(a.step))return a.step/11.44*clip.length;
+    return time*clip.fps+(clip.loop?(a.id||0)*.73:0);
+  }
   if (kind === "trap" && ["snap", "arm"].includes(action))
     return Math.min(7, ((a.age || 0) / 0.5) * 7);
   if (kind === "vine" && a.spitTime > 0)
@@ -796,6 +809,7 @@ export function drawCreature(
         creatureAction(kind, actor),
         creatureFrame(kind, actor, time, model),
       );
+  if(isElementalSpirit(kind)&&model.elementalSpiritRevision)return drawElementalSpirit(c,actor,time,model,pose,d);
   if(kind==='dragon'&&model.motionDonorRevision===1)return drawDragonPixels(c,actor,model,pose,d);
   if (kind === "beholder" || kind === "lesser_beholder")
     return drawBeholder(c, actor, time, model, pose, d);
@@ -1336,3 +1350,4 @@ function drawBeholder(c, actor, time, model, pose, d) {
   return p;
 }
 export const creatureRigLabels = labels;
+

@@ -272,6 +272,13 @@ export const ITEMS = {
     color: "#e7d9b5",
     description: "A sharp fang from a predator. Adds scent to bait.",
   },
+  anaconda_fang: {
+    name: "Anaconda Fang",
+    stack: 99,
+    color: "#e6d5a5",
+    sellPrice: 3,
+    description: "A long, curved ivory fang shed by a giant anaconda. A rare crafting material.",
+  },
   frost_berry: {
     name: "Frost berry",
     stack: 20,

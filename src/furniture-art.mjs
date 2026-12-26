@@ -68,10 +68,10 @@ function furnitureLayersInsideSections(layers,f,{turn,scaleX,scaleY}){
 
 function furnitureModel(f,{w,d}){
   const opened=(f.kind==='chest'||f.kind==='wrapped_gift')&&!!f.opened;
-  const key=[f.kind,w,d,opened,f.rugPattern].join('/');
+  const key=[f.kind,w,d,opened,f.rugPattern,!!f.picnicTable].join('/');
   if(!models.has(key)){
     if(models.size>=96)models.delete(models.keys().next().value);
-    models.set(key,houseFurnitureModel(f.kind,w,d,opened,f.rugPattern));
+    models.set(key,houseFurnitureModel(f.kind,w,d,opened,f.rugPattern,!!f.picnicTable));
   }
   return models.get(key);
 }

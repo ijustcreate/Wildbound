@@ -88,7 +88,7 @@ function generateWorldData(seed, environment,{authored=true,featuredTrees=true}=
     const garden=hasOverlookGarden(house);
     const scenery=createScenery(seed).filter(p=>!(p.x>288&&p.x<1312&&p.y>112&&p.y<1520)&&!(garden&&inOverlookGround(VILLA_OVERLOOK,p.x,p.y,28)));
     scenery.push(...createHouseShortGrass(seed,terrain,house));
-    scenery.push(...house.trees.map((t,i)=>({...t,id:'yard:'+i,kind:'tree',procedural:true})));
+    scenery.push(...house.trees.map((t,i)=>({...t,id:'yard:'+(t.overlookOriginalTreeIndex??i),kind:'tree',procedural:true})));
     return {terrain,house,webs:[],scenery};
   }
   if (environment === "desert") {

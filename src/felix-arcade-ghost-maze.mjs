@@ -1,0 +1,250 @@
+// Ghost Maze - original Wildbound crypt chase. Original maze generation,
+// native Alpine explorer and ghost atlas. Gameplay reference: official
+// Bandai Namco character descriptions (no imported layout, imagery or audio).
+import {drawArcadeSprite,loadArcadeSpriteAtlas} from './felix-arcade-sprite-art.mjs';
+export const GHOST_MAZE_WIDTH=384,GHOST_MAZE_HEIGHT=216,MAZE_COLS=27,MAZE_ROWS=21;
+const W=MAZE_COLS,H=MAZE_ROWS,T=10,OX=57,OY=3,N=W*H,HOME=10*W+13,GATE=8*W+13,EXIT=7*W+13,START=15*W+13,TUNNEL_Y=9;
+export const MAZE_NEUTRAL=-1;
+export const MAZE_DIRS=Object.freeze([{x:0,y:-1},{x:-1,y:0},{x:0,y:1},{x:1,y:0}].map(Object.freeze));
+const opposite=d=>d<0?-1:(d+2)%4,idx=(x,y)=>y*W+x,coord=c=>({x:c%W,y:Math.floor(c/W)}),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function rng(seed){let n=Number(seed)>>>0;const next=()=>{n=(n+0x6d2b79f5)>>>0;let z=n;z=Math.imul(z^z>>>15,z|1);z^=z+Math.imul(z^z>>>7,z|61);return ((z^z>>>14)>>>0)/4294967296};next.state=()=>n;return next;}
+const penArea=(x,y)=>x>=10&&x<=16&&y>=8&&y<=12;
+const POWER_CELLS=Object.freeze([idx(1,1),idx(W-2,1),idx(1,H-2),idx(W-2,H-2)]);
+function buildMaze(seed){
+ const r=rng(seed), cells=Array(N).fill('#'),nodes=[],degree=new Map(),edges=[];
+ for(let y=1;y<H-1;y+=2)for(let x=1;x<W-1;x+=2)if(!penArea(x,y)){const i=idx(x,y);nodes.push(i);degree.set(i,0);cells[i]='.';}
+ const set=new Set(nodes);
+ for(const a of nodes){const {x,y}=coord(a);for(const d of [2,3]){const v=MAZE_DIRS[d],b=idx(x+v.x*2,y+v.y*2),m=idx(x+v.x,y+v.y);
+   if(x+v.x*2<W-1&&y+v.y*2<H-1&&set.has(b)&&!penArea(x+v.x,y+v.y))edges.push({a,b,m,key:r()});}}
+ // Kruskal spanning tree guarantees connected corridors. Collapse remaining
+ // links into loops, then remove every dead end which has an available edge.
+ const parents=new Map(nodes.map(n=>[n,n]));
+ const find=n=>{while(parents.get(n)!==n){parents.set(n,parents.get(parents.get(n)));n=parents.get(n);}return n};
+ const add=e=>{if(cells[e.m]==='.')return;cells[e.m]='.';degree.set(e.a,degree.get(e.a)+1);degree.set(e.b,degree.get(e.b)+1);};
+ edges.sort((a,b)=>a.key-b.key);
+ for(const e of edges){const a=find(e.a),b=find(e.b);if(a!==b){parents.set(a,b);add(e)}}
+ for(const a of nodes){if(degree.get(a)>=2)continue;for(const e of edges){if((e.a===a||e.b===a)&&cells[e.m]!=='#')continue;if(e.a===a||e.b===a){add(e);break;}}}
+ for(const e of edges)if(cells[e.m]==='#'&&r()<.27)add(e);
+ // Two original side portals form a single wrap tunnel. Central ghost pen is
+ // separate from player paths: only returning/releasing ghosts use its gate.
+ cells[idx(0,TUNNEL_Y)]='.';cells[idx(W-1,TUNNEL_Y)]='.';
+ for(let y=9;y<=11;y++)for(let x=11;x<=15;x++)cells[idx(x,y)]='P';
+ cells[GATE]='G';cells[EXIT]='.';
+ return Object.freeze({id:seed,cells:cells.join(''),powers:POWER_CELLS,pelletCells:Object.freeze(cells.flatMap((v,i)=>v==='.'&&i!==START?[i]:[]))});
+}
+export const GHOST_MAZES=Object.freeze([buildMaze(0x46a913),buildMaze(0x80ee23),buildMaze(0x3be71f)]);
+export function mazeNeighbor(maze,cell,dir,allowPen=false){
+ if(!maze||!Number.isInteger(cell)||cell<0||cell>=N||!Number.isInteger(dir)||dir<0||dir>3)return -1;
+ let {x,y}=coord(cell);const d=MAZE_DIRS[dir];x+=d.x;y+=d.y;
+ if(y===TUNNEL_Y){if(x<0)x=W-1;else if(x>=W)x=0;}
+ if(x<0||x>=W||y<0||y>=H)return -1;
+ const next=idx(x,y),v=maze.cells[next];return v==='.'||allowPen&&['G','P'].includes(v)?next:-1;
+}
+export function mazeDirections(maze,cell,allowPen=false){return [0,1,2,3].filter(d=>mazeNeighbor(maze,cell,d,allowPen)>=0);}
+function distanceMap(maze,target,allowPen=false){
+ const q=[target],d=new Int16Array(N).fill(-1);d[target]=0;
+ for(let n=0;n<q.length;n++){const c=q[n];for(let a=0;a<4;a++){const v=mazeNeighbor(maze,c,a,allowPen);if(v>=0&&d[v]===-1){d[v]=d[c]+1;q.push(v)}}}return d;
+}
+const PATH_MAPS=GHOST_MAZES.map(m=>({home:distanceMap(m,HOME,true),exit:distanceMap(m,EXIT,true)}));
+export const GHOST_PROFILES=Object.freeze([
+ {id:'ember',name:'EMBER',role:'DIRECT',color:'#e9a174',hue:330,corner:{x:25,y:1},release:0,pellets:0,home:HOME},
+ {id:'velvet',name:'VELVET',role:'AMBUSH',color:'#e7b1ec',hue:252,corner:{x:1,y:1},release:4,pellets:15,home:idx(11,10)},
+ {id:'mist',name:'MIST',role:'VECTOR',color:'#a0e5ea',hue:135,corner:{x:25,y:19},release:9,pellets:32,home:idx(15,10)},
+ {id:'marigold',name:'MARIGOLD',role:'RETREAT',color:'#f0d28e',hue:15,corner:{x:1,y:19},release:14,pellets:55,home:idx(13,11)},
+].map(Object.freeze));
+export function mazeGhostTarget(i,player,direct,{phase='chase'}={}){
+ const profile=GHOST_PROFILES[i]||GHOST_PROFILES[0],v=MAZE_DIRS[player.dir]||MAZE_DIRS[3];
+ if(phase==='scatter')return {...profile.corner};
+ if(i===1)return {x:player.x+v.x*4,y:player.y+v.y*4};
+ if(i===2){const pivot={x:player.x+v.x*2,y:player.y+v.y*2};return {x:2*pivot.x-direct.x,y:2*pivot.y-direct.y};}
+ return {x:player.x,y:player.y};
+}
+export function mazeRetreatTarget(player,ghost){return Math.hypot(player.x-ghost.x,player.y-ghost.y)<8?{...GHOST_PROFILES[3].corner}:{x:player.x,y:player.y};}
+function position(a){const p=coord(a.cell),d=MAZE_DIRS[a.dir];if(a.next>=0&&d){p.x+=d.x*a.progress;p.y+=d.y*a.progress;}p.x=(p.x+W)%W;p.dir=a.dir;return p;}
+function reverse(a){if(a.dir<0)return;if(a.next>=0){[a.cell,a.next]=[a.next,a.cell];a.progress=1-a.progress;a.dir=opposite(a.dir);}else{a.dir=opposite(a.dir);a.force=true;}}
+function actor(cell,dir=-1){return {cell,dir,next:-1,progress:0,force:false};}
+function moveActor(a,maze,dt,speed,choose,arrive,allowPen=false){
+ let distance=dt*speed,n=0;
+ while(distance>1e-8&&n++<5){
+   if(a.next<0){const dir=choose(a),next=mazeNeighbor(maze,a.cell,dir,allowPen);if(next<0)return;a.dir=dir;a.next=next;a.progress=0;}
+   const travel=Math.min(1-a.progress,distance);a.progress+=travel;distance-=travel;
+   if(a.progress>=1-1e-8){a.cell=a.next;a.next=-1;a.progress=0;if(arrive?.(a)===false)return;}
+ }
+}
+const inputDirection=(input={})=>{const x=Number(input.x)||0,y=Number(input.y)||0;if(!Number.isFinite(x)||!Number.isFinite(y))return -1;if(Math.max(Math.abs(x),Math.abs(y))<.32)return -1;return Math.abs(x)>Math.abs(y)?x<0?1:3:y<0?0:2;};
+const phaseSchedule=level=>[7,20,7,20,level>1?3:5,20,3,1e9];
+const phaseName=i=>i%2?'chase':'scatter';
+const wrapDistance=(a,b)=>{let dx=Math.abs(a.x-b.x);if(Math.abs(a.y-TUNNEL_Y)<.7&&Math.abs(b.y-TUNNEL_Y)<.7)dx=Math.min(dx,W-dx);return Math.hypot(dx,a.y-b.y);};
+const nativeDirs=[4,2,0,6],maxLives=5;
+export function createGhostMazeGame({canvas=null,seed=0x46a913,highScore=0,onStateChange=null,assets=null}={}){
+ let c=canvas?.getContext?.('2d')||null;if(canvas){canvas.width=384;canvas.height=216;}
+ let atlas=assets?.atlas||assets?.sprites||null,disposed=false,terrainCache=null,terrainId=null;
+ const assetsReady=canvas&&!atlas?loadArcadeSpriteAtlas().then(a=>{if(!disposed)atlas=a;}):Promise.resolve(atlas);
+ const baseSeed=Number(seed)||0x46a913;
+ let random=rng(baseSeed),mode='title',maze=GHOST_MAZES[0],level=1,score=0,high=Math.max(0,Number(highScore)||0),lives=3,extraLife=false,pellets=new Set(maze.pelletCells),p=actor(START,1),ghosts=[],queued=-1,phaseIndex=0,phaseClock=0,fright=0,chain=0,lifeTime=0,lifePellets=0,totalTime=0,freeze=0,transition='',fruit=null,fruitMilestones=[],popups=[],sig='';
+ function state(){return {title:'GHOST MAZE',mode,score,highScore:Math.max(high,score),level,lives,totalPellets:maze.pelletCells.length,pelletsRemaining:pellets.size,frightened:fright,ghostChain:chain,phase:phaseName(phaseIndex),notice:transition==='clear'?'MAZE CLEARED':transition==='death'?'SPIRIT CAUGHT':transition==='ready'?'READY':'',layoutId:maze.id};}
+ function emit(force=false){const s=state(),key=[s.mode,s.score,s.level,s.lives,s.pelletsRemaining,s.phase,s.notice,Math.ceil(s.frightened*2)].join('|');if(force||key!==sig){sig=key;onStateChange?.(s);}}
+ function addScore(v){score+=v;high=Math.max(high,score);if(score>=10000&&!extraLife){extraLife=true;lives=Math.min(maxLives,lives+1);}}
+ function resetActors(){p=actor(START,1);queued=-1;phaseIndex=0;phaseClock=0;fright=0;chain=0;lifeTime=0;lifePellets=0;
+   ghosts=GHOST_PROFILES.map((profile,i)=>({...actor(i===0?EXIT:profile.home,i===0?1:0),id:profile.id,index:i,mode:i===0?'chase':'pen',wait:0,recovered:false}));}
+ function setupLevel(){maze=GHOST_MAZES[(level-1)%GHOST_MAZES.length];pellets=new Set(maze.pelletCells);fruit=null;fruitMilestones=[];popups=[];resetActors();freeze=.85;transition='ready';}
+ function start(newSeed=baseSeed){if(disposed)return false;random=rng(newSeed);level=1;score=0;lives=3;extraLife=false;totalTime=0;mode='playing';setupLevel();emit(true);return true;}
+ function restart(){return start(baseSeed)}
+ function setPaused(v=true){if(disposed)return false;if(v&&mode==='playing'){mode='paused';emit(true);return true}if(!v&&mode==='paused'){mode='playing';emit(true);return true}return false;}
+ function release(g){g.mode='release';g.wait=0;g.force=false;}
+ function frightened(){fright=Math.max(1.75,7.8-(level-1)*.75);chain=0;
+  for(const g of ghosts){g.recovered=false;if(g.mode==='chase'||g.mode==='frightened'){g.mode='frightened';reverse(g);}}
+ }
+ function collectCell(cell){
+  if(pellets.delete(cell)){lifePellets++;const isPower=maze.powers.includes(cell);addScore(isPower?50:10);if(isPower)frightened();
+    const eaten=maze.pelletCells.length-pellets.size;
+    for(const n of [Math.floor(maze.pelletCells.length*.32),Math.floor(maze.pelletCells.length*.68)])if(eaten>=n&&!fruitMilestones.includes(n)){fruitMilestones.push(n);fruit={cell:START,time:8,value:Math.min(1500,100+level*100)};}
+  }
+  if(fruit&&fruit.cell===cell){addScore(fruit.value);popups.push({cell,value:fruit.value,t:.9});fruit=null;}
+  if(!pellets.size){freeze=1.05;transition='clear';emit(true);return false;}return true;
+ }
+ function playerChoose(a){const dirs=mazeDirections(maze,a.cell);if(queued>=0&&dirs.includes(queued)){a.force=false;return queued}if(dirs.includes(a.dir))return a.dir;return -1;}
+ function chooseGhost(g){
+  const allowed=g.mode==='release'||g.mode==='return';
+  let dirs=mazeDirections(maze,g.cell,allowed);
+  if(!dirs.length)return -1;
+  if(allowed){const maps=PATH_MAPS[(level-1)%3],dm=g.mode==='return'?maps.home:maps.exit;return dirs.reduce((best,d)=>dm[mazeNeighbor(maze,g.cell,d,true)]<dm[mazeNeighbor(maze,g.cell,best,true)]?d:best,dirs[0]);}
+  if(g.force&&dirs.includes(g.dir)){g.force=false;return g.dir}g.force=false;
+  if(dirs.length>1)dirs=dirs.filter(d=>d!==opposite(g.dir));
+  if(g.mode==='frightened')return dirs[Math.floor(random()*dirs.length)];
+  const player=position(p),direct=position(ghosts[0]),here=position(g),phase=phaseName(phaseIndex);
+  const target=g.index===3&&phase==='chase'?mazeRetreatTarget(player,here):mazeGhostTarget(g.index,player,direct,{phase});
+  const metric=d=>{const q=coord(mazeNeighbor(maze,g.cell,d));return (q.x-target.x)**2+(q.y-target.y)**2;};
+  return dirs.reduce((best,d)=>metric(d)<metric(best)?d:best,dirs[0]);
+ }
+ function arrivedGhost(g){
+  if(g.mode==='return'&&g.cell===HOME){g.mode='pen';g.wait=1.4;g.dir=0;return false;}
+  if(g.mode==='release'&&g.cell===EXIT){g.mode=fright>0&&!g.recovered?'frightened':'chase';g.dir=0;return false;}
+  return true;
+ }
+ function die(){if(transition)return;lives--;fright=0;chain=0;fruit=null;freeze=.8;transition='death';if(lives<=0)mode='lost';emit(true);}
+ function checkCollision(){
+  const pp=position(p);
+  for(const g of ghosts){if(['pen','release','return'].includes(g.mode)||wrapDistance(pp,position(g))>.62)continue;
+    if(g.mode==='frightened'){const value=200*2**Math.min(3,chain);chain=Math.min(4,chain+1);addScore(value);popups.push({cell:g.cell,value,t:1});g.mode='return';g.recovered=true;g.force=false;}
+    else {die();return false;}
+  }return true;
+ }
+ function step(dt,input){
+  totalTime+=dt;
+  const d=inputDirection(input);if(d>=0){queued=d;if(p.next>=0&&d===opposite(p.dir))reverse(p);}
+  popups=popups.filter(a=>(a.t-=dt)>0);
+  if(freeze>0){freeze=Math.max(0,freeze-dt);if(freeze<=0){const t=transition;transition='';if(t==='death'){const next=queued;resetActors();queued=next;freeze=.55;transition='ready';}else if(t==='clear'){level++;setupLevel();}}return;}
+  lifeTime+=dt;
+  if(fruit&&(fruit.time-=dt)<=0)fruit=null;
+  if(fright>0){fright=Math.max(0,fright-dt);if(fright===0)for(const g of ghosts)if(g.mode==='frightened')g.mode='chase';}
+  else {phaseClock+=dt;const schedule=phaseSchedule(level);if(phaseClock>=schedule[phaseIndex]&&phaseIndex<schedule.length-1){phaseClock-=schedule[phaseIndex++];for(const g of ghosts)if(g.mode==='chase')reverse(g);}}
+  const playerSpeed=6.35+Math.min(.7,(level-1)*.12);
+  moveActor(p,maze,dt,playerSpeed,playerChoose,a=>collectCell(a.cell),false);
+  if(p.next>=0&&p.progress>=.5&&!transition)collectCell(p.next);
+  if(transition)return;
+  for(const g of ghosts){
+    const profile=GHOST_PROFILES[g.index];
+    if(g.mode==='pen'){if(g.wait>0){g.wait=Math.max(0,g.wait-dt);if(g.wait===0)release(g);}else if(lifeTime>=profile.release||lifePellets>=profile.pellets)release(g);continue;}
+    const pos=position(g),slowTunnel=Math.abs(pos.y-TUNNEL_Y)<.1&&(pos.x<3||pos.x>W-4),speed=g.mode==='return'?10.4:g.mode==='release'?4.2:g.mode==='frightened'?3.7:Math.min(6.85,5.25+(level-1)*.245+(g.index===0?.18:0));
+    moveActor(g,maze,dt,speed*(slowTunnel&&g.mode!=='return'?.61:1),chooseGhost,arrivedGhost,g.mode==='return'||g.mode==='release');
+  }
+  checkCollision();
+ }
+ function update(dt,input={}){if(disposed||mode!=='playing')return state();let t=clamp(Number(dt)||0,0,.14);while(t>1e-7&&mode==='playing'){const h=Math.min(t,1/120);step(h,input);t-=h;}emit();return state();}
+ function rect(x,y,w,h,fill){c.fillStyle=fill;c.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)));}
+ function text(value,x,y,color='#e3ddbb',size=8,align='left'){c.fillStyle=color;c.font='bold '+size+'px monospace';c.textAlign=align;c.textBaseline='top';c.fillText(String(value),Math.round(x),Math.round(y));}
+ function box(x,y,w,h,fill='#1a3037',edge='#637f78'){rect(x,y,w,h,edge);rect(x+1,y+1,w-2,h-2,fill);}
+ function pixelShape(shape,palette,x,y){for(let j=0;j<shape.length;j++)for(let i=0;i<shape[j].length;i++){const col=palette[shape[j][i]];if(col)rect(x+i,y+j,1,1,col);}}
+ function terrain(){
+  rect(0,0,384,216,'#12232d');box(OX-3,OY-3,W*T+6,H*T+6,'#152b31','#799885');
+  for(let i=0;i<N;i++){const cell=maze.cells[i],{x,y}=coord(i),xx=OX+x*T,yy=OY+y*T;
+   if(cell==='#'){
+    const hash=(x*19+y*13+maze.id)%7;
+    rect(xx,yy,T,T,hash<2?'#34474c':'#2f4247');
+    if(y===0||maze.cells[i-W]!=='#'){rect(xx,yy,T,2,'#627a71');rect(xx+1,yy+2,T-2,1,'#4c6863');}
+    if(x===0||maze.cells[i-1]!=='#')rect(xx,yy+2,1,T-2,'#5c756e');
+    if(y===H-1||maze.cells[i+W]!=='#')rect(xx,yy+T-1,T,1,'#1c3338');
+    if(x===W-1||maze.cells[i+1]!=='#')rect(xx+T-1,yy+2,1,T-2,'#21363c');
+    if(hash===1){rect(xx+2,yy+4,4,1,'#657466');rect(xx+3,yy+3,1,3,'#5b705e');}
+   }else if(cell==='P'){rect(xx,yy,T,T,'#24303c');if((x+y)%2===0)rect(xx+1,yy+1,T-2,T-2,'#2e3a46');}
+   else if(cell==='G'){rect(xx,yy,T,T,'#1b2b34');rect(xx,yy+4,T,2,'#b79d76');rect(xx+2,yy+3,1,4,'#efce97');rect(xx+6,yy+3,1,4,'#efce97');}
+   else {rect(xx,yy,T,T,(x*7+y*13)%6===1?'#193139':'#192c34');}
+  }
+  for(const x of [0,W-1]){const xx=OX+x*T,yy=OY+TUNNEL_Y*T;rect(x===0?OX-3:OX+W*T,yy,3,T,'#1a3038');
+    rect(xx+(x===0?0:T-2),yy,2,T,'#477b83');rect(xx+(x===0?0:T-2),yy+1,2,3,'#b7e0da');rect(xx+(x===0?0:T-2),yy+T-4,2,3,'#8cc8c7');}
+ }
+ function board(){
+  if(terrainId!==maze.id){terrainCache=null;terrainId=maze.id;
+    try{const stage=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(384,216):canvas?.ownerDocument?.createElement('canvas');if(stage){stage.width=384;stage.height=216;const target=stage.getContext('2d');if(target){const old=c;c=target;try{terrain()}finally{c=old;}terrainCache=stage;}}}catch{terrainCache=null;}
+  }
+  if(terrainCache)c.drawImage(terrainCache,0,0);else terrain();
+  for(const i of pellets){const {x,y}=coord(i),xx=OX+x*T+Math.floor(T/2)-1,yy=OY+y*T+Math.floor(T/2)-1;
+   if(maze.powers.includes(i)){rect(xx-2,yy-1,5,3,'#d6f1b5');rect(xx-1,yy-2,3,5,'#b5da8d');rect(xx-1,yy-1,3,3,'#f6e6aa');rect(xx,yy,1,1,'#fff8ce');}
+   else {rect(xx,yy,2,2,'#d0b675');rect(xx,yy,1,1,'#f7df9f');}
+  }
+  if(fruit){const {x,y}=coord(fruit.cell),xx=OX+x*T+1,yy=OY+y*T+1;pixelShape(['..ll...','.lL....','..pppp.','.pPppp.','.pPppp.','..ppp..','...p...'],{l:'#75a660',L:'#c4dda0',p:'#a270ae',P:'#e0b0da'},xx,yy);}
+ }
+ function screenPos(a){const q=position(a);return {x:OX+q.x*T+T/2,y:OY+q.y*T+T/2};}
+ function playerDraw(){const q=screenPos(p),drawAt=x=>{
+   rect(x-4,q.y+4,9,2,'#53452c');rect(x-3,q.y+4,7,1,'#e8c47d');
+   const drawn=atlas&&drawArcadeSprite(c,atlas,{id:'hero',x,y:q.y+6,direction:nativeDirs[p.dir<0?1:p.dir],action:p.next>=0?'walk':'idle',frame:Math.floor(totalTime*9)%4,scale:.78});
+   if(!drawn)pixelShape(['..hhh..','.hHHHh.','..ffF..','.ggggg.','.gGGg..','..ttt..','.tt.tt.'],{h:'#4f3840',H:'#b46d47',f:'#c2906c',F:'#ffdb9d',g:'#4e886c',G:'#99ca83',t:'#8e684c'},x-3,q.y-4);
+   rect(x+3,q.y,2,3,'#efb968');rect(x+3,q.y,1,2,'#fff4bd');
+  };drawAt(q.x);if(q.x<OX+5)drawAt(q.x+W*T);if(q.x>OX+W*T-5)drawAt(q.x-W*T);}
+ function ghostDraw(g){
+  const q=screenPos(g),profile=GHOST_PROFILES[g.index],weak=g.mode==='frightened',returning=g.mode==='return',flashing=weak&&fright<2&&Math.floor(totalTime*7)%2===0;
+  const color=weak?(flashing?'#ecf2e2':'#829fd0'):profile.color;
+  const drawAt=x=>{
+   if(returning){pixelShape(['ww.ww','wb.wb'],{w:'#dce9e9',b:'#5187b6'},x-2,q.y-1);return;}
+   rect(x-4,q.y+4,9,1,color);rect(x-3,q.y+5,7,1,color);if(atlas){c.save();c.filter=weak?(flashing?'grayscale(1) brightness(1.6)':'sepia(1) saturate(2) hue-rotate(170deg)'):'sepia(1) saturate(2.2) hue-rotate('+profile.hue+'deg)';
+    drawArcadeSprite(c,atlas,{id:'ghost',x,y:q.y+6,direction:nativeDirs[g.dir<0?2:g.dir],action:'walk',frame:Math.floor(totalTime*7+g.index)%4,scale:.78});c.restore();
+   }else pixelShape(['..cc...','.cccc..','.cwcw..','cccccc.','.cccc..','..cc.c.','...c...'],{c:color,w:'#eff6d0'},x-3,q.y-4);
+  };drawAt(q.x);if(q.x<OX+5)drawAt(q.x+W*T);if(q.x>OX+W*T-5)drawAt(q.x-W*T);
+ }
+ function drawHUD(){
+  const x=3,w=48,r=333;
+  box(x,5,w,59);text('SCORE',x+4,9,'#a8c9ab',7);text(score,x+4,20,'#f6d698',score>999999?7:10);text('BEST',x+4,38,'#a8c9ab',7);text(Math.max(high,score),x+4,49,'#f3d9a0',8);
+  box(x,69,w,57);text('LV '+level,x+4,74,'#c5daaa',8);text('LIVES '+lives,x+4,91,'#e3b192',8);text('DOTS '+pellets.size,x+4,108,'#e3d499',7);
+  box(x,132,w,79);text('WARD',x+w/2,137,'#d6e6af',7,'center');rect(x+21,148,5,3,'#b5da8d');rect(x+22,147,3,5,'#f6e6aa');text('STONES',x+w/2,157,'#abc9b4',7,'center');
+  text('CHASE',x+w/2,170,'#a6c6c6',7,'center');text('GHOSTS',x+w/2,178,'#a6c6c6',7,'center');text('TUNNELS',x+w/2,198,'#8ac4ca',7,'center');
+  box(r,5,w,121);
+  for(let i=0;i<4;i++){const profile=GHOST_PROFILES[i],g=ghosts[i];rect(r+4,12+i*28,4,4,profile.color);text(profile.name,r+10,10+i*28,'#d8dfcd',7);text(g?.mode==='return'?'RETURN':g?.mode==='pen'?'REST':g?.mode==='frightened'?'FLEE':g?.mode==='release'?'EXIT':profile.role,r+4,22+i*28,'#9db4b8',7);}
+  box(r,132,w,79);text(fright>0?'WARD':phaseName(phaseIndex).toUpperCase(),r+w/2,141,'#d7e6c4',8,'center');
+  rect(r+5,154,w-10,4,'#2c4353');if(fright>0)rect(r+5,154,(w-10)*clamp(fright/7.8,0,1),4,'#9dd0e9');
+  text('CLEAR',r+w/2,169,'#cdbf9e',8,'center');text('THE DOTS',r+w/2,181,'#cdbf9e',7,'center');text('4 SPIRITS',r+w/2,198,'#a4bfbe',7,'center');
+ }
+ function draw(){
+  if(disposed||!c)return false;c.imageSmoothingEnabled=false;board();
+  c.save();c.beginPath();c.rect(OX,OY,W*T,H*T);c.clip();
+  for(const g of ghosts)ghostDraw(g);
+  if(transition!=='death')playerDraw();
+  for(const f of popups){const q=coord(f.cell);text('+'+f.value,OX+q.x*T+4,OY+q.y*T-4-(1-f.t)*8,'#f6da91',8,'center');}
+  c.restore();drawHUD();
+  if(transition&&mode==='playing'){box(124,101,136,22,'#182b32','#b49a78');text(state().notice,192,108,'#f3d9a0',9,'center');}
+  if(mode!=='playing'){
+   rect(OX,OY,W*T,H*T,'rgba(8,18,27,.6)');box(78,55,228,99,'#1d343b','#9bac80');
+   text(mode==='title'?'GHOST MAZE':mode==='paused'?'PAUSED':'THE CRYPT WINS',192,66,'#f3d9a0',17,'center');
+   text(mode==='title'?'CLEAR THE DOTS - AVOID THE SPIRITS':mode==='paused'?'YOUR RUN IS SAVED':'SCORE '+score,192,95,'#c6dcbb',8,'center');
+   text(mode==='title'?'WARD STONES MAKE THE GHOSTS FLEE':'BEST '+Math.max(high,score),192,109,'#9abfc2',8,'center');
+   text(mode==='paused'?'START TO RESUME':mode==='title'?'PRESS START':'START TO TRY AGAIN',192,132,'#f5d596',10,'center');
+  }return true;
+ }
+ function exportSave(){if(disposed||mode==='title'||mode==='lost')return null;return JSON.parse(JSON.stringify({version:1,game:'ghost-maze',mode,level,score,high,lives,extraLife,p,ghosts,queued,phaseIndex,phaseClock,fright,chain,lifeTime,lifePellets,totalTime,freeze,transition,fruit,fruitMilestones,pellets:[...pellets],rng:random.state()}));}
+ function importSave(raw){
+   if(disposed||!raw||raw.version!==1||raw.game!=='ghost-maze'||!['playing','paused'].includes(raw.mode))return false;let s;try{s=JSON.parse(JSON.stringify(raw));}catch{return false;}
+   const finite=(n,a,b)=>Number.isFinite(n)&&n>=a&&n<=b,integer=(n,a,b)=>Number.isInteger(n)&&finite(n,a,b);
+   if(!integer(s.level,1,9999)||!integer(s.score,0,1e12)||!integer(s.high,0,1e12)||!integer(s.lives,1,maxLives)||typeof s.extraLife!=='boolean'||!integer(s.queued,-1,3)||!integer(s.phaseIndex,0,7)||!finite(s.phaseClock,0,1e9)||!finite(s.fright,0,8)||!integer(s.chain,0,4)||!finite(s.lifeTime,0,1e9)||!integer(s.lifePellets,0,N)||!finite(s.totalTime,0,1e9)||!finite(s.freeze,0,2)||!['','ready','death','clear'].includes(s.transition)||!integer(s.rng,0,4294967295))return false;
+   const nextMaze=GHOST_MAZES[(s.level-1)%3],legal=new Set(nextMaze.pelletCells);
+   if(!Array.isArray(s.pellets)||s.pellets.length>legal.size||new Set(s.pellets).size!==s.pellets.length||s.pellets.some(i=>!legal.has(i)))return false;
+   const aOK=(a,allow)=>a&&integer(a.cell,0,N-1)&&['.',...(allow?['P','G']:[])].includes(nextMaze.cells[a.cell])&&integer(a.dir,-1,3)&&integer(a.next,-1,N-1)&&finite(a.progress,0,1)&&typeof a.force==='boolean'&&(a.next<0?a.progress===0:mazeNeighbor(nextMaze,a.cell,a.dir,allow)===a.next);
+   if(!aOK(s.p,false)||!Array.isArray(s.ghosts)||s.ghosts.length!==4||s.ghosts.some((g,i)=>g.index!==i||g.id!==GHOST_PROFILES[i].id||!['chase','frightened','return','release','pen'].includes(g.mode)||!finite(g.wait,0,2)||typeof g.recovered!=='boolean'||!aOK(g,['return','release','pen'].includes(g.mode))))return false;
+   if(s.fruit!==null&&(!s.fruit||s.fruit.cell!==START||!finite(s.fruit.time,0,8)||!integer(s.fruit.value,100,1500)))return false;
+   const milestones=[Math.floor(nextMaze.pelletCells.length*.32),Math.floor(nextMaze.pelletCells.length*.68)];
+   if(!Array.isArray(s.fruitMilestones)||s.fruitMilestones.length>2||new Set(s.fruitMilestones).size!==s.fruitMilestones.length||s.fruitMilestones.some(n=>!milestones.includes(n)))return false;
+   ({mode,level,score,lives,extraLife,p,ghosts,queued,phaseIndex,phaseClock,fright,chain,lifeTime,lifePellets,totalTime,freeze,transition,fruit,fruitMilestones}=s);maze=nextMaze;pellets=new Set(s.pellets);random=rng(s.rng);high=Math.max(high,s.high,score);popups=[];emit(true);return true;
+ }
+ function dispose(){if(disposed)return false;disposed=true;c=atlas=terrainCache=null;pellets.clear();ghosts=[];popups=[];return true;}
+ resetActors();emit(true);
+ return Object.freeze({getState:state,start,restart,setPaused,update,draw,dispose,assetsReady,exportSave,importSave,inspect:()=>({state:state(),maze,p:{...p,...position(p)},ghosts:ghosts.map(g=>({...g,...position(g)})),pellets:[...pellets],queued,phaseIndex,phaseClock,lifeTime,lifePellets,totalTime,freeze,transition,fruit:fruit?{...fruit}:null,fruitMilestones:[...fruitMilestones]})});
+}
