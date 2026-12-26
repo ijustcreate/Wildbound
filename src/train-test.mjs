@@ -764,15 +764,22 @@ function tickFelixArcadeExplorer(g,p,dt,inputs){
  const use=input.interact&&!old.interact;
  t.previous.set(p.id,{...input});
  if(p.hp<=0||p.lobbyDisconnected||arcadeExplorerOccupied(p)){
-  p.moving=false;p.walking=false;p.moveSpeed=0;p.charge=0;p.attack=0;return;
+  p.moving=false;p.walking=false;p.moveSpeed=0;p.charge=0;p.attack=0;
+  p.blocking=false;p.bowAiming=false;p.holdingPosition=false;p.swordChargeAim=false;
+  delete p.queuedAttack;delete p.swordDash;delete p.swordStrike;delete p.swordFacing;
+  clearSwordPolish(p);
+  return;
  }
  observeFlooHearth(g,p,DISCOVERY_SHOP);
  if(input.inventory&&!old.inventory){if(p.ui)p.ui=null;else g.openInventory?.(p);}
- p.consumeInput=!!p.ui;p.charge=0;p.attack=0;p.swimming=false;delete p.underWildIce;
+ p.consumeInput=!!p.ui;p.swimming=false;delete p.underWildIce;
  p.groundHeight=0;p.trainGround=0;p.trainVisualLift=0;
- g.tickPlayerCombatTimers?.(p,dt);g.tickHeroVitals?.(p,dt);
+ p.iceCoastingThisTick=false;p.iceGlide=false;p.iceSkating=false;p.iceSurface=false;
+ tickEnergyBlade(g,p,dt);
+ const swordPause=g.tickPlayerCombatTimers?.(p,dt)||0;
+ g.tickHeroVitals?.(p,dt);
  if(p.ui){
-  p.moving=false;p.walking=false;
+  p.charge=0;p.moving=false;p.walking=false;p.moveSpeed=0;
   if((p.ui.flooHearth||p.ui.flooInvite)&&use&&!input.close)input.use=true;
   for(const action of ['close','next','prev','down','up','panel','use','offhand','sockets','store','drop','dropOne','pick','split']){
    if(!p.ui)break;
@@ -780,17 +787,42 @@ function tickFelixArcadeExplorer(g,p,dt,inputs){
   }
   return;
  }
+ if(p.stun>0||p.frozen>0||p.sleeping>0){p.moving=false;p.walking=false;p.moveSpeed=0;return;}
  if(use&&interactFelixArcade(g,p))return;
+ if((input.loot&&!old.loot)||use)collectNearbyWorldLoot(g,p);
+ if(input.controlCycle&&!old.controlCycle)cycleFollowerControl(g,p);
+ const controlled=controlledFollower(g,p);
+ // Same press/hold/release, aim and guard routines used by the ordinary Wild
+ // Lands explorer. The arcade remains a safe, non-hostile practice room.
+ updateAimFacing(p,input);
+ p.bowAiming=!!(input.block&&hasAimWeapon(p));p.holdingPosition=!!input.holdPosition;
+ updateBowAimBlend(p,input,dt);p.blocking=!!input.block&&!hasAimWeapon(p)&&!!equippedShield(p);
+ g.tickWeaponInput?.(p,input,old,dt);
+ if(input.potion&&!old.potion)g.usePotion?.(p);
+ if(input.summon&&!old.summon)g.raiseSkeleton?.(p);
+ if(input.trap)g.trap?.(p);
  const mx=clamp(input.x||0,-1,1),my=clamp(input.y||0,-1,1),norm=Math.max(1,Math.hypot(mx,my));
  p.walking=Math.hypot(mx,my)>0&&Math.hypot(mx,my)<.75;
- const motion=g.playerDashMotion?.(p,input,dt,mx/norm,my/norm)||{x:mx/norm,y:my/norm,speed:133};
- if(input.jump&&!old.jump)startJump(p);if(!input.jump)releaseJump(p);p.jumpHeld=!!input.jump;tickJump(p,dt,g);
- const stride=!p.dashTime&&!p.dashRecovery?jumpMotion(p,motion.x,motion.y,motion.speed,dt):null;
- const before={x:p.x,y:p.y};g.moveActor(p,stride?.dx??motion.x*motion.speed*dt,stride?.dy??motion.y*motion.speed*dt);
+ const motion=g.playerDashMotion?.(p,input,dt,mx/norm,my/norm,controlled)||{x:mx/norm,y:my/norm,speed:133};
+ let speed=(p.bowAiming||p.holdingPosition||p.swordChargeAim||p.swordDash)?0:motion.speed;
+ if(p.equipment?.feet==='wanderer_steps'&&t.time<p.explorerRushUntil)speed*=1.18;
+ const swordProgress=1-(p.attack||0)/(p.attackDuration||.34);
+ if(p.swordFacing&&p.attack>0){p.faceX=p.swordFacing.x;p.faceY=p.swordFacing.y;speed*=swordPause>0?0:swordProgress<.48?.48:.85;}
+ if(input.jump&&!old.jump&&(!p.broomMount||isAstralSteed(p)))startJump(p);
+ if(!input.jump)releaseJump(p);p.jumpHeld=!!input.jump;
+ if(!tickBroomFlight(g,p,dt,BROOM_HOVER_HEIGHT)&&(isAstralSteed(p)||!tickWingFlight(g,p,input,dt,0)))tickJump(p,dt,g);
+ const stride=speed>0&&!p.dashTime&&!p.dashRecovery?jumpMotion(p,motion.x,motion.y,speed,dt):null;
+ const before={x:p.x,y:p.y},stepBefore=p.step||0;
+ g.moveActor(p,stride?.dx??motion.x*speed*dt,stride?.dy??motion.y*speed*dt);
+ if(Math.hypot(motion.x,motion.y)>.1&&!p.swordFacing&&!input.aimX&&!input.aimY){p.faceX=motion.x/Math.hypot(motion.x,motion.y);p.faceY=motion.y/Math.hypot(motion.x,motion.y);}
+ g.tickMeleeContact?.(p);syncControlledFollower(g,p,dt);
+ if(controlled){tickFollowerAttack(g,controlled,dt);controlled.jumpHeight=p.jumpHeight;controlled.jumpVelocity=p.jumpVelocity;}
  const moved=Math.hypot(p.x-before.x,p.y-before.y);
- p.moving=moved>.02;p.moveSpeed=dt>0?moved/dt:0;p.movementGait=p.moving?(p.walking?'walk':'run'):'idle';p.step=(p.step||0)+moved*.13;
+ p.moving=moved>.02;p.moveSpeed=dt>0?moved/dt:0;p.movementGait=p.moving?(p.walking?'walk':'run'):'idle';
+ // moveActor advances the gait clock already. Use the original step here to
+ // avoid the old double-stride animation in the arcade.
+ p.step=stepBefore+moved*.13;
  p.locomotionTransition=null;delete p.playerFrame;delete p.poseTime;
- if(Math.hypot(mx,my)>.1){p.faceX=mx/Math.hypot(mx,my);p.faceY=my/Math.hypot(mx,my);}
  if(!p.ui)g.tickAutomaticLoot?.(p);
 }
 
@@ -1195,10 +1227,18 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
   // Standard Floo transfer/invites still advance inside the otherwise
   // isolated arcade. Do not run wild encounters or surface terrain here.
   if(tickAlley(g,dt))return true;
+  tickCharmStatuses(g,dt);g.tickWorldLoot?.(dt);
   for(const p of g.players){if(inFelixArcade(g,p))tickFelixArcadeExplorer(g,p,dt,inputs);if(d.activeRoom!==FELIX_ARCADE_ROOM)break;}
   if(d.activeRoom===FELIX_ARCADE_ROOM){
    const follow=(owner,pet)=>!!tickFlooCompanion(g,owner,pet);
-   tickPetRoster(g);tickHunterPets(g,dt,inputs,follow);tickStationOwls(g,dt,follow);
+   tickPetRoster(g);tickGhosts(g,dt);tickHunterPets(g,dt,inputs,follow);tickStationOwls(g,dt,follow);
+   // Only locally authored shots and their transient visual state advance;
+   // do not run the overworld encounter/spawn or destructible terrain loops.
+   g.tickProjectiles?.(dt);
+   g.effects=expireEffects(g.effects||[],dt);
+   for(const trap of g.traps||[])trap.life-=dt;
+   g.traps=(g.traps||[]).filter(f=>f.life>0);
+   tickRailwaySalvage(g,dt,inputs);
   }
   return true;
  }
