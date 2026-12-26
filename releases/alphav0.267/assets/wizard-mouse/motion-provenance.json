@@ -1,0 +1,317 @@
+{
+  "url": "https://www.wowhead.com/npc=6271/mouse#modelviewer",
+  "npc": 6271,
+  "display": [
+    4959,
+    4960
+  ],
+  "displayEvidence": "AzerothCore creature_template_model historical records 6271 rows 0 and 1; both public Wowhead Live metadata link model 1141018. Direct page HTML returned HTTP 202; current display not independently confirmed.",
+  "model": 1141018,
+  "sha256": "b310a443a291a86255f8cebab105cb65ebd44d44d4c70c9e59a3a559b0fd8064",
+  "scale": 38,
+  "coordinate": "[-Y,X,Z], donor root 0 horizontal offset removed; local body elevation retained",
+  "mapping": {
+    "pelvis": [
+      5,
+      ""
+    ],
+    "spine": [
+      2,
+      "pelvis"
+    ],
+    "chest": [
+      3,
+      "spine"
+    ],
+    "neck": [
+      6,
+      "chest"
+    ],
+    "head": [
+      12,
+      "neck"
+    ],
+    "muzzle": [
+      18,
+      "head",
+      [
+        0.296,
+        0,
+        0.103
+      ]
+    ],
+    "nose": [
+      18,
+      "muzzle",
+      [
+        0.35,
+        0,
+        0.084
+      ]
+    ],
+    "hat": [
+      12,
+      "head",
+      [
+        0.204,
+        0,
+        0.23
+      ]
+    ],
+    "headTop": [
+      12,
+      "head",
+      [
+        0.21,
+        0,
+        0.28
+      ]
+    ],
+    "headSide": [
+      12,
+      "head",
+      [
+        0.21,
+        -0.095,
+        0.145
+      ]
+    ],
+    "earL": [
+      12,
+      "head",
+      [
+        0.18,
+        0.103,
+        0.223
+      ]
+    ],
+    "earR": [
+      12,
+      "head",
+      [
+        0.18,
+        -0.103,
+        0.223
+      ]
+    ],
+    "eyeL": [
+      12,
+      "head",
+      [
+        0.246,
+        0.071,
+        0.158
+      ]
+    ],
+    "eyeR": [
+      12,
+      "head",
+      [
+        0.246,
+        -0.071,
+        0.158
+      ]
+    ],
+    "jaw": [
+      18,
+      "head",
+      [
+        0.32,
+        0,
+        0.058
+      ]
+    ],
+    "tailBase": [
+      4,
+      "pelvis"
+    ],
+    "tailA": [
+      7,
+      "tailBase"
+    ],
+    "tailMid": [
+      13,
+      "tailA"
+    ],
+    "tailB": [
+      19,
+      "tailMid"
+    ],
+    "tailTip": [
+      24,
+      "tailB"
+    ],
+    "shoulderL": [
+      10,
+      "chest"
+    ],
+    "elbowL": [
+      16,
+      "shoulderL"
+    ],
+    "forefootL": [
+      22,
+      "elbowL"
+    ],
+    "frontPawL": [
+      27,
+      "forefootL"
+    ],
+    "hipL": [
+      8,
+      "pelvis"
+    ],
+    "kneeL": [
+      14,
+      "hipL"
+    ],
+    "hockL": [
+      20,
+      "kneeL"
+    ],
+    "rearPawL": [
+      25,
+      "hockL"
+    ],
+    "shoulderR": [
+      11,
+      "chest"
+    ],
+    "elbowR": [
+      17,
+      "shoulderR"
+    ],
+    "forefootR": [
+      23,
+      "elbowR"
+    ],
+    "frontPawR": [
+      28,
+      "forefootR"
+    ],
+    "hipR": [
+      9,
+      "pelvis"
+    ],
+    "kneeR": [
+      15,
+      "hipR"
+    ],
+    "hockR": [
+      21,
+      "kneeR"
+    ],
+    "rearPawR": [
+      26,
+      "hockR"
+    ]
+  },
+  "derived": [
+    "muzzle",
+    "nose",
+    "hat",
+    "headTop",
+    "headSide",
+    "earL",
+    "earR",
+    "eyeL",
+    "eyeR",
+    "jaw"
+  ],
+  "sourceAnimations": 9,
+  "bones": 53,
+  "inventory": [
+    {
+      "index": 0,
+      "id": 0,
+      "variant": 0,
+      "duration": 3334,
+      "flags": 32,
+      "alias": 0,
+      "name": "idle",
+      "loop": true
+    },
+    {
+      "index": 1,
+      "id": 0,
+      "variant": 1,
+      "duration": 6667,
+      "flags": 32,
+      "alias": 1,
+      "name": "idle_groom",
+      "loop": true
+    },
+    {
+      "index": 2,
+      "id": 4,
+      "variant": 0,
+      "duration": 533,
+      "flags": 32,
+      "alias": 2,
+      "name": "walk",
+      "loop": true
+    },
+    {
+      "index": 3,
+      "id": 5,
+      "variant": 0,
+      "duration": 400,
+      "flags": 32,
+      "alias": 3,
+      "name": "run",
+      "loop": true
+    },
+    {
+      "index": 4,
+      "id": 5,
+      "variant": 1,
+      "duration": 566,
+      "flags": 32,
+      "alias": 4,
+      "name": "scurry",
+      "loop": true
+    },
+    {
+      "index": 5,
+      "id": 8,
+      "variant": 0,
+      "duration": 1000,
+      "flags": 161,
+      "alias": 5,
+      "name": "attack",
+      "loop": false
+    },
+    {
+      "index": 6,
+      "id": 1,
+      "variant": 0,
+      "duration": 2334,
+      "flags": 163,
+      "alias": 6,
+      "name": "death",
+      "loop": false
+    },
+    {
+      "index": 7,
+      "id": 16,
+      "variant": 0,
+      "duration": 1000,
+      "flags": 161,
+      "alias": 7,
+      "name": "hurt",
+      "loop": false
+    },
+    {
+      "index": 8,
+      "id": 16,
+      "variant": 1,
+      "duration": 1000,
+      "flags": 161,
+      "alias": 8,
+      "name": "hurt_rear",
+      "loop": false
+    }
+  ],
+  "talk": "Native tutorial loop sampled from upright region (0.5 to 2.167 s) of source idle sequence 0",
+  "art": "Original Wildbound pixel art; raw donor model and textures excluded from runtime, no license assertion."
+}

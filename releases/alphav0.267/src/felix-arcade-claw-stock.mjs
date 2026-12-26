@@ -1,0 +1,113 @@
+// Durable, shared adventure-scoped stock for Felix's Arcade Prize Claw.
+// Inventory transfers use the native stack/capacity-aware pickup API only.
+import {ITEMS} from './items.mjs';
+import {givePickup} from './inventory-containers.mjs';
+import {expeditionPlayers} from './expedition-player-layers.mjs';
+
+const VERSION=1,MAX_STOCK=20;
+export const CLAW_SUPPLIES=Object.freeze(['potion','stamina_potion','honeycomb','arrow','empty_jar','fruit','cave_crystal_shard']);
+export const CLAW_WEAPONS=Object.freeze(['sword','starter_sword','stick','torch','bow','boomerang','shield','critter_net','cinder_wand']);
+export const CLAW_JARS=Object.freeze(['caught_frog','caught_dragonfly','caught_marsh_firefly','caught_grave_moth','caught_crypt_beetle','caught_fairy']);
+const ESSENCES=Object.freeze(['magic_essence','dark_essence','legendary_essence']);
+const ALLOWED=new Set([...CLAW_SUPPLIES,...CLAW_WEAPONS,...CLAW_JARS,...ESSENCES].filter(type=>ITEMS[type]));
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const validOwner=value=>typeof value==='string'&&value.length>0&&value.length<=180;
+const validRun=value=>typeof value==='string'&&/^claw-[a-z0-9-]{1,70}$/i.test(value);
+export function clawRandom(seed){let s=(Number(seed)||0x7af3391)>>>0;return()=>{s=(s+0x6d2b79f5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296}}
+const choose=(r,list)=>list.filter(t=>ALLOWED.has(t))[Math.floor(r()*list.filter(t=>ALLOWED.has(t)).length)]||'potion';
+export function clawPrizeDef(type){
+ if(ESSENCES.includes(type))return {kind:'essence',radius:3.8,grip:1.8,mass:.62,size:20,rare:type==='legendary_essence'};
+ if(CLAW_WEAPONS.includes(type))return {kind:'weapon',radius:5.8,grip:2.6,mass:1.18,size:29,rare:false};
+ if(CLAW_JARS.includes(type))return {kind:'jar',radius:5.1,grip:3.2,mass:.92,size:25,rare:type==='caught_fairy'};
+ return {kind:'supply',radius:5.1,grip:3.8,mass:.73,size:24,rare:false}
+}
+function quantity(type,r){
+ if(['arrow','cave_crystal_shard'].includes(type))return 3+Math.floor(r()*3);
+ if(['potion','stamina_potion','honeycomb','fruit','empty_jar','magic_essence','dark_essence'].includes(type))return 1+(r()<.36?1:0);
+ return 1
+}
+function shuffle(list,r){for(let i=list.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[list[i],list[j]]=[list[j],list[i]]}return list}
+export function createClawStock(seed,runId){
+ const key=(Number(seed)||1)>>>0,r=clawRandom(key),id=validRun(runId)?runId:'claw-'+key.toString(16);
+ const types=['potion','potion','potion','stamina_potion','magic_essence','dark_essence',choose(r,CLAW_WEAPONS),choose(r,CLAW_WEAPONS),choose(r,CLAW_WEAPONS),choose(r,CLAW_WEAPONS),choose(r,CLAW_JARS),choose(r,CLAW_JARS),choose(r,CLAW_JARS),choose(r,CLAW_SUPPLIES),choose(r,CLAW_SUPPLIES),choose(r,CLAW_SUPPLIES),choose(r,CLAW_SUPPLIES),r()<.32?'legendary_essence':choose(r,CLAW_SUPPLIES)].map(t=>ALLOWED.has(t)?t:'potion');
+ shuffle(types,r);
+ const positions=shuffle(Array.from({length:MAX_STOCK},(_,i)=>({x:11+(i%5)*17.5+(r()-.5)*4,z:8+Math.floor(i/5)*15.5+(r()-.5)*3})),r);
+ const entries=types.map((type,i)=>({id:'prize-'+i,type,qty:quantity(type,r),x:clamp(positions[i].x,7,93),z:clamp(positions[i].z,6,58),status:'stock'}));
+ return {version:VERSION,runId:id,seed:key,entries}
+}
+/** Sanitize saved records. A malformed/empty existing record never restocks. */
+export function sanitizeClawStock(record){
+ if(!record||typeof record!=='object')return null;
+ const seed=(Number(record.seed)||1)>>>0,runId=validRun(record.runId)?record.runId:'claw-invalid-'+seed.toString(16),entries=[],seen=new Set();
+ for(const p of Array.isArray(record.entries)?record.entries.slice(0,MAX_STOCK):[]){
+  if(!p||!/^prize-(?:[0-9]|1[0-9])$/.test(p.id)||seen.has(p.id)||!ALLOWED.has(p.type))continue;seen.add(p.id);
+  const qty=Number(p.qty);if(!Number.isSafeInteger(qty)||qty<=0||qty>5||qty>(ITEMS[p.type]?.stack||1))continue;
+  if(!Number.isFinite(p.x)||!Number.isFinite(p.z))continue;
+  // Unknown statuses are quarantined, not made collectible.
+  let status=['stock','held','claimed'].includes(p.status)?p.status:'claimed';
+  if(status==='held'&&!validOwner(p.owner))status='claimed';
+  entries.push({id:p.id,type:p.type,qty,x:clamp(p.x,7,93),z:clamp(p.z,6,58),status,...(status!=='stock'&&validOwner(p.owner)?{owner:p.owner}:{})});
+ }
+ return {version:VERSION,runId,seed,entries}
+}
+const ownerKey=p=>validOwner(String(p?.profileId??p?.id??''))?String(p.profileId??p.id):null;
+const bitFor=entry=>1<<Number(entry.id.slice(6));
+const claimMask=(p,record)=>(Number(p?.field?.felixArcadeClawClaims?.[record.runId])||0)>>>0;
+const hasReceipt=(p,record,entry)=>!!(claimMask(p,record)&bitFor(entry));
+function recordClaim(p,record,entry){
+ const ledger=(p.field??={}).felixArcadeClawClaims;
+ const map=ledger&&typeof ledger==='object'&&!Array.isArray(ledger)?ledger:{};
+ map[record.runId]=(claimMask(p,record)|bitFor(entry))>>>0;
+ p.field.felixArcadeClawClaims=map
+}
+export function reconcileClawClaims(game,record){
+ let changed=false;for(const p of expeditionPlayers(game)||[]){
+  const mask=claimMask(p,record);if(!mask)continue;
+  for(const entry of record.entries)if(entry.status!=='claimed'&&(mask&bitFor(entry))){entry.status='claimed';entry.owner=ownerKey(p)||'';changed=true}
+ }
+ return changed
+}
+/** Called exactly once by the fresh Wild Lands constructor; never by restore. */
+export function initializeClawStock(game,options={}){
+ const t=game?.trainTest;if(!t)return null;
+ if(t.felixArcadeClaw)return t.felixArcadeClaw;
+ const randomSeed=()=>{try{return globalThis.crypto.getRandomValues(new Uint32Array(1))[0]}catch{return Math.floor(Math.random()*0x100000000)}};
+ const seed=Number.isFinite(options.seed)?options.seed>>>0:((Number(game.seed)||0)^randomSeed()^0x5a124bc9)>>>0;
+ const runId=options.runId||'claw-'+(Number(game.seed)||0).toString(16)+'-'+seed.toString(16);
+ return t.felixArcadeClaw=createClawStock(seed,runId)
+}
+/** Resumed pre-claw checkpoints lazily get deterministic legacy stock once.
+ * Never draw a new random stock merely for rerender/reopen/restore. */
+export function ensureClawStock(game,{seed}={}){
+ const t=game?.trainTest;if(!t)return null;
+ if(!t.felixArcadeClaw){const oldSeed=Number.isFinite(seed)?seed>>>0:((Number(game.seed)||1)^0x71fa239d)>>>0;
+  t.felixArcadeClaw=createClawStock(oldSeed,'claw-legacy-'+(Number(game.seed)||0).toString(16)+'-'+oldSeed.toString(16));game.persist?.()
+ }else if(t.felixArcadeClaw.version!==VERSION)t.felixArcadeClaw=sanitizeClawStock(t.felixArcadeClaw)||{version:VERSION,runId:'claw-invalid',seed:1,entries:[]};
+ const stock=t.felixArcadeClaw;if(reconcileClawClaims(game,stock))game.persist?.();return stock
+}
+function eligible(game,p){
+ return !!p&&p.hp>0&&p.fate!=='ghost'&&!p.spectator&&!p.controlMainLoadout&&!p.device?.startsWith('net:')&&Array.isArray(p.inventory)&&expeditionPlayers(game).includes(p)
+}
+/** Physics game calls this only once after the grab reaches its discharge chute.
+ * Grant and claim ID are synchronous, followed by native session/profile save.
+ * The reserved/claimed state cannot be reset by cabinet restart/close. */
+export function awardClawPrize(game,p,record,id){
+ if(!game||game.trainTest?.felixArcadeClaw!==record)return {ok:false,reason:'stale'};
+ const item=record.entries.find(x=>x.id===id),owner=ownerKey(p);
+ if(!item||!owner||!eligible(game,p))return {ok:false,reason:'unavailable'};
+ reconcileClawClaims(game,record);
+ if(item.status==='claimed'||hasReceipt(p,record,item))return {ok:false,reason:'claimed'};
+ if(item.status==='held'&&item.owner!==owner)return {ok:false,reason:'other-owner'};
+ const reward={type:item.type,qty:item.qty};
+ if(item.type.startsWith('caught_'))reward.captureContainer='empty_jar';
+ if(!givePickup(p,reward)){item.status='held';item.owner=owner;game.persist?.();return {ok:false,reason:'full',item:{...reward},owner}}
+ item.status='claimed';item.owner=owner;recordClaim(p,record,item);
+ game.uiRevision=(game.uiRevision||0)+1;game.onSound?.('loot',p);game.persist?.();
+ return {ok:true,item:{...reward},owner}
+}
+/** Only the original winner can claim an overflow prize. Failure leaves it held. */
+export function claimHeldClawPrize(game,p,record){
+ const owner=ownerKey(p),held=record?.entries?.find(x=>x.status==='held'&&x.owner===owner);
+ if(!held)return {ok:false,reason:'none'};return awardClawPrize(game,p,record,held.id)
+}
+export const clawOwnerKey=ownerKey;
