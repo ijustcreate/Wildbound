@@ -1,6 +1,5 @@
 import {eventTestPopup} from './src/event-test-board.mjs';
 import {multiplayerViewMode,setMultiplayerViewMode} from './src/multiplayer-view-setting.mjs';
-import {outlineWidth,setOutlineWidth} from './src/item-outline.mjs';
 import {reservesResurrectionButton} from './src/resurrection.mjs';
 import {getGamepads} from './src/gamepads.mjs';
 import {drawCampSleep} from './src/camp-sleep.mjs';
@@ -1784,7 +1783,6 @@ const campHints={
  'radar-minimap-character':'Choose the character whose radar preference to change. A shared radar follows its camera character.',
  'controller-prompts':'Choose which button symbols to show.',
  'fullscreen-button':'Switch between windowed and full screen.',
- 'outline-width':'Adjust the edges painted on item icons.',
  'cel-shading-toggle':'Smooth shared edges on cutout shapes.',
  'dynamic-shadows-toggle':'Use real-time shadows in the world.',
  'adaptive-effects-toggle':'Temporarily simplify shadows and particles below 30 FPS.',
@@ -1953,14 +1951,6 @@ $('world-grid-toggle').checked=initialGrid.enabled;$('world-grid-style').value=i
 $('world-grid-toggle').onchange=e=>setWorldGridSettings({enabled:e.target.checked});
 $('world-grid-style').onchange=e=>setWorldGridSettings({style:e.target.value});
 $('world-grid-opacity').addEventListener('input',e=>setWorldGridSettings({opacity:Number(e.target.value)}));
-$("outline-width").value=String(outlineWidth());
-function previewOutline(){
- const canvas=$('outline-sample'),c=canvas.getContext('2d');
- c.clearRect(0,0,48,48);
- drawItem(c,'sword',24,24,48);
-}
-previewOutline();
-$("outline-width").onchange=e=>{setOutlineWidth(Number(e.target.value));previewOutline();};
 $("dynamic-shadows-toggle").checked=dynamicShadowsEnabled();
 $("adaptive-effects-toggle").checked=adaptiveEffectsEnabled();
 $("adaptive-effects-toggle").onchange=e=>setAdaptiveEffects(e.target.checked);

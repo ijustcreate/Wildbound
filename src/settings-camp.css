@@ -175,8 +175,6 @@
 #settings-dialog .settings-panels{bottom:21%}
 #settings-dialog #camp-help{bottom:14.5%;height:5.7%;display:grid!important;align-content:center;font-size:3.15cqw;line-height:1.12}
 #settings-dialog #music-status{font-size:max(11px,3.45cqw);max-height:none;line-height:1.2}
-#settings-dialog label[for="outline-width"]{display:flex;align-items:center;gap:3cqw}
-#settings-dialog #outline-sample{width:12cqw;height:12cqw;image-rendering:pixelated;background:#d4bc8b;border:1px solid #946a3e}
 
 #settings-dialog .pause-actions #restart-help{color:#ffdfaa!important;font:3.2cqw/1.2 Georgia,serif!important;text-align:center;grid-column:1/-1}
 #settings-dialog #settings-audio .audio-mixer-grid{margin:0}
