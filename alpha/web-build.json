@@ -1,8 +1,8 @@
 {
-  "version": "alphav0.262",
+  "version": "alphav0.263",
   "sourceVersion": "1.2.118",
-  "sourceCommit": "7ddff13bf72f9747d1a9cf09c303c4de398b407b",
+  "sourceCommit": "c76343eb6b48a664cf278afa272287161297a51e",
   "sourceDirty": false,
-  "builtAt": "2026-12-26T08:16:50.364Z",
-  "path": "releases/alphav0.262/"
+  "builtAt": "2026-12-26T08:32:57.589Z",
+  "path": "releases/alphav0.263/"
 }
