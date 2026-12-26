@@ -1,0 +1,80 @@
+/* Original physical cocktail-style 1980s table. Scope overrides to shared modal ID. */
+dialog#felix-arcade-cabinet.wb-felix-air-hockey{
+  --ah-table-w:min(900px,80vw);
+  width:calc(var(--ah-table-w) + 22px);max-height:none;max-width:none;
+  background:transparent;position:fixed;inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);
+  border:0;margin:0;padding:0;overflow:visible;color:#f3e8ce;font:700 12px/1.2 system-ui,sans-serif;
+}
+#felix-arcade-cabinet.wb-felix-air-hockey::backdrop{background:#061016b8;}
+#felix-arcade-cabinet .ah-shell{
+  position:relative;display:grid;grid-template-rows:auto auto auto auto;gap:3px;padding:4px 6px 5px;
+  border:5px solid #472b3c;border-top-color:#b87568;border-left-color:#925365;border-right-color:#64364f;border-bottom-color:#221c2a;
+  border-radius:7px;background:#202b31;box-shadow:0 0 0 2px #081017,0 7px 0 4px #111922,0 25px 60px #000b,inset 0 1px #ba8c78;
+}
+#felix-arcade-cabinet .ah-head{display:flex;align-items:center;justify-content:space-between;padding:2px 5px 4px;border-bottom:2px solid #11181f;background:linear-gradient(100deg,#5c374c,#302a3b 58%,#213b42);}
+#felix-arcade-cabinet .ah-brand{display:flex;align-items:baseline;gap:10px;isolation:isolate;}
+#felix-arcade-cabinet .ah-brand span{font:800 10px/1 "Courier New",monospace;color:#e6b696;letter-spacing:.13em;}
+#felix-arcade-cabinet .ah-brand strong{font:900 clamp(17px,3vw,26px)/1.1 "Arial Black",sans-serif;color:#fff3c8;text-shadow:2px 2px #825064;letter-spacing:.06em;}
+#felix-arcade-cabinet .ah-tag{font:800 10px/1 monospace;color:#87dac2;border:1px solid #426c69;padding:4px 6px;background:#1a3034;white-space:nowrap;}
+#felix-arcade-cabinet .ah-scorebar{display:grid;grid-template-columns:1fr 1fr;gap:5px;}
+#felix-arcade-cabinet .ah-score{
+  --team:#e06f86;display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;padding:3px 7px;
+  background:#101b22;border:2px solid #72515b;box-shadow:inset 0 -2px #090e13;
+}
+#felix-arcade-cabinet .ah-score.ah-team1{--team:#48c7c9;border-color:#416e71;flex-direction:row-reverse;text-align:right;}
+#felix-arcade-cabinet .ah-player{display:grid;gap:1px;min-width:0;font-family:monospace;}
+#felix-arcade-cabinet .ah-player strong{color:var(--team);font-weight:800;font-size:12px;letter-spacing:.09em;white-space:nowrap;}
+#felix-arcade-cabinet .ah-player small{color:#aebdbc;font-weight:700;font-size:9px;white-space:nowrap;}
+#felix-arcade-cabinet .ah-digits{display:block;min-width:30px;text-align:center;padding:1px 5px;background:#040b11;border:1px solid #394d53;color:var(--team);font:900 26px/.95 monospace;text-shadow:0 0 8px var(--team);}
+#felix-arcade-cabinet .ah-frame{padding:5px;background:#122c36;border:2px solid #70919b;border-top-color:#b2c4c2;border-right-color:#3c5361;border-bottom-color:#304a56;box-shadow:inset 0 2px #d9e5d8,inset 0 -2px #09191e;position:relative;}
+#felix-arcade-cabinet .ah-frame::before,#felix-arcade-cabinet .ah-frame::after{content:"";position:absolute;top:1px;width:3px;height:3px;background:#c9d2bc;box-shadow:1px 1px #33494d;pointer-events:none;}
+#felix-arcade-cabinet .ah-frame::before{left:2px}#felix-arcade-cabinet .ah-frame::after{right:2px}
+#felix-arcade-cabinet .ah-stage{position:relative;width:100%;aspect-ratio:16/9;background:#dbeae5;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;}
+#felix-arcade-cabinet .ah-table{display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;touch-action:none;user-select:none;-webkit-user-select:none;outline:none;}
+#felix-arcade-cabinet .ah-table:focus-visible{outline:2px solid #f4c76b;outline-offset:-2px}
+#felix-arcade-cabinet .ah-side-hint{position:absolute;z-index:1;color:#64364f;font:800 clamp(7px,1.4vw,10px)/1 monospace;letter-spacing:.06em;pointer-events:none;opacity:.8;}
+#felix-arcade-cabinet .ah-side1{left:2%;bottom:3%;}
+#felix-arcade-cabinet .ah-side2{right:2%;top:3%;color:#17616d;}
+#felix-arcade-cabinet .ah-stage[data-phase=lobby] .ah-side-hint{opacity:.3}
+#felix-arcade-cabinet .ah-banner{position:absolute;pointer-events:none;z-index:2;left:50%;top:50%;transform:translate(-50%,-50%);padding:7px 14px;border:2px solid #edbd72;background:#152b37e8;color:#fff0c4;font:900 clamp(14px,3vw,28px)/1 monospace;letter-spacing:.08em;white-space:nowrap;box-shadow:2px 3px #375563;}
+#felix-arcade-cabinet .ah-menu{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center;background:#0d2331bd;z-index:3;overflow:auto;padding:4px;}
+#felix-arcade-cabinet .ah-menu[hidden],#felix-arcade-cabinet .ah-banner[hidden]{display:none}
+#felix-arcade-cabinet .ah-card-kicker{font:900 10px/1 monospace;color:#b0e0da;letter-spacing:.16em;}
+#felix-arcade-cabinet .ah-card-title{font:900 clamp(19px,4.8vw,42px)/1 "Arial Black",sans-serif;color:#fff0c2;text-shadow:3px 3px #7c3f5b;margin:4px 0;letter-spacing:.05em;}
+#felix-arcade-cabinet .ah-card-sub{font:700 12px/1.2 system-ui,sans-serif;color:#e6e1cc;margin:0 0 5px;}
+#felix-arcade-cabinet .ah-card-tip{font:700 10px/1.2 monospace;color:#a3d5cc;margin:3px 8px 0;}
+#felix-arcade-cabinet .ah-choice{display:grid;gap:3px;min-height:44px;width:min(290px,87%);padding:5px 11px;text-align:center;cursor:pointer;background:#1d303b;color:#fff0d4;border:2px solid #536e77;border-radius:3px;box-shadow:0 2px #08141b;touch-action:manipulation;}
+#felix-arcade-cabinet .ah-choice.ah-red{border-color:#d7788d;background:#63394e;}
+#felix-arcade-cabinet .ah-choice.ah-blue{border-color:#66c6c4;background:#225765;}
+#felix-arcade-cabinet .ah-choice strong{font:900 clamp(15px,2.6vw,20px)/1.1 monospace;letter-spacing:.06em;}
+#felix-arcade-cabinet .ah-choice small{font:650 10px/1.2 system-ui,sans-serif;color:#dedbd0}
+#felix-arcade-cabinet .ah-choice.ah-selected,#felix-arcade-cabinet .ah-choice:focus-visible{outline:2px solid #fff3b6;outline-offset:2px;box-shadow:0 0 8px #f1c87588;}
+#felix-arcade-cabinet .ah-deck{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;padding:2px 1px 0;}
+#felix-arcade-cabinet .ah-small-button{min-height:37px;border:2px solid #75888e;border-bottom-color:#303c45;border-radius:3px;background:#3d515b;color:#f2e4c6;font:900 11px/1 monospace;letter-spacing:.05em;cursor:pointer;touch-action:manipulation;}
+#felix-arcade-cabinet .ah-small-button.ah-exit{background:#633d4d;border-color:#b87b82;border-bottom-color:#492b3c;}
+#felix-arcade-cabinet .ah-small-button:disabled{opacity:.45;cursor:default;}
+#felix-arcade-cabinet .ah-small-button:focus-visible{outline:2px solid #ffe5a1;outline-offset:1px}
+#felix-arcade-cabinet .ah-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+#felix-arcade-cabinet[data-portrait=true] .ah-stage{aspect-ratio:9/16;}
+#felix-arcade-cabinet[data-portrait=true] .ah-brand{gap:2px;display:grid;}
+#felix-arcade-cabinet[data-portrait=true] .ah-brand span{font-size:8px;}
+#felix-arcade-cabinet[data-portrait=true] .ah-side1{left:50%;bottom:2%;transform:translateX(-50%);white-space:nowrap;}
+#felix-arcade-cabinet[data-portrait=true] .ah-side2{left:50%;right:auto;top:2%;transform:translateX(-50%) rotate(180deg);white-space:nowrap;}
+#felix-arcade-cabinet[data-portrait=true] .ah-small-button{min-height:44px;}
+#felix-arcade-cabinet[data-compact=true] .ah-shell{gap:2px;padding:3px 4px;}
+#felix-arcade-cabinet[data-compact=true] .ah-head{padding:2px 4px;}
+#felix-arcade-cabinet[data-compact=true] .ah-brand strong{font-size:17px;}
+#felix-arcade-cabinet[data-compact=true] .ah-card-title{font-size:20px;margin:1px 0;}
+#felix-arcade-cabinet[data-compact=true] .ah-card-kicker{font-size:8px;}
+#felix-arcade-cabinet[data-compact=true] .ah-card-sub,#felix-arcade-cabinet[data-compact=true] .ah-card-tip{font-size:9px;margin:0;}
+/* Face-to-face portrait: actual score plates belong to the respective ends.
+   The far player's plate is rotated to be readable by the player facing you. */
+#felix-arcade-cabinet[data-portrait=true] .ah-shell{grid-template-rows:auto auto auto auto auto;}
+#felix-arcade-cabinet[data-portrait=true] .ah-scorebar{display:contents;}
+#felix-arcade-cabinet[data-portrait=true] .ah-head{grid-row:1;}
+#felix-arcade-cabinet[data-portrait=true] .ah-team1{grid-row:2;transform:rotate(180deg);}
+#felix-arcade-cabinet[data-portrait=true] .ah-frame{grid-row:3;}
+#felix-arcade-cabinet[data-portrait=true] .ah-team0{grid-row:4;}
+#felix-arcade-cabinet[data-portrait=true] .ah-deck{grid-row:5;}
+#felix-arcade-cabinet[data-portrait=true] .ah-score{padding:2px 7px;}
+#felix-arcade-cabinet[data-portrait=true] .ah-side-hint{font-size:9px;}
