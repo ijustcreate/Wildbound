@@ -1,0 +1,434 @@
+[
+  {
+    "path": "app.mjs",
+    "bytes": 183522,
+    "sha": "cfc8c0b51148b65264c8b93ab0e10caec25de93f",
+    "old": "d5d4ab6e896f24fc3ae5c4640573ac3dcbf5f32e"
+  },
+  {
+    "path": "assets/felix-arcade/rally-native-cars.png",
+    "bytes": 636423,
+    "sha": "5a92b807e89cf6d23d7e53c497d3ec2bb5945e83",
+    "old": null
+  },
+  {
+    "path": "docs/FELIX-AIR-HOCKEY-HANDOFF.md",
+    "bytes": 5251,
+    "sha": "b05fbafc6c6535d1ea337c0be78f3ac77032889d",
+    "old": null
+  },
+  {
+    "path": "docs/FELIX-ARCADE-BUBBLE-BURROW.md",
+    "bytes": 4275,
+    "sha": "87d291d9569ee99d41269d53d2fb75c7ce67b033",
+    "old": null
+  },
+  {
+    "path": "docs/FELIX-ARCADE-BURROW-BLITZ.md",
+    "bytes": 4179,
+    "sha": "1d81542696d640a50993d2bd66560da6b3f23970",
+    "old": null
+  },
+  {
+    "path": "docs/FELIX-ARCADE-CRYSTAL-STACK.md",
+    "bytes": 3925,
+    "sha": "e401523469aa3984bd20f127b89b65084d1894d4",
+    "old": null
+  },
+  {
+    "path": "docs/FELIX-ARCADE-FROG-CROSSING.md",
+    "bytes": 1136,
+    "sha": "a535ba15636035583929591a44254b1081d1d51d",
+    "old": null
+  },
+  {
+    "path": "docs/FELIX-ARCADE-IRONWOOD-SIEGE.md",
+    "bytes": 5668,
+    "sha": "ff07a2bc83e514577a5247d9e074cc5cb536ef0e",
+    "old": null
+  },
+  {
+    "path": "docs/FELIX-ARCADE-RALLY.md",
+    "bytes": 8656,
+    "sha": "4147ce8055a39f895d8e28a526af6c4cd6ad840c",
+    "old": null
+  },
+  {
+    "path": "docs/FELIX-ARCADE-STAR-RUNNER.md",
+    "bytes": 4748,
+    "sha": "48982e08af3250848c503cc5c570e6225826cadb",
+    "old": null
+  },
+  {
+    "path": "docs/FELIX-ARCADE-WILDS-DUEL.md",
+    "bytes": 3624,
+    "sha": "b24ad7e29208d972e57440db027558060bc8a99e",
+    "old": null
+  },
+  {
+    "path": "docs/air-hockey-upstream-LICENSE.txt",
+    "bytes": 1075,
+    "sha": "f2f023b06b3592fe7f7ec452c0801720073dc1ae",
+    "old": null
+  },
+  {
+    "path": "docs/arcade-rally-tools/bake-native-cars.html",
+    "bytes": 1455,
+    "sha": "21473cb1e143aefbe5e5db66e09c11213e099a06",
+    "old": null
+  },
+  {
+    "path": "docs/arcade-rally-tools/native-car-audit.json",
+    "bytes": 4605,
+    "sha": "274c0f1a9f331cc0b9181d653a9d65235ac9eb97",
+    "old": null
+  },
+  {
+    "path": "docs/history/2026-12-26-arcade-expansion-host.md",
+    "bytes": 2112,
+    "sha": "034935cef05120e69bffe72dd4a237157ce7a1fb",
+    "old": null
+  },
+  {
+    "path": "docs/history/2026-12-26-felix-arcade-claw.md",
+    "bytes": 3205,
+    "sha": "4c4a13968cfaa19559b416b2a9e90b03ff93e859",
+    "old": null
+  },
+  {
+    "path": "docs/history/2026-12-26-felix-arcade-underhold.md",
+    "bytes": 4830,
+    "sha": "927abebd229bf8900d9a3fd95449616b05744b07",
+    "old": null
+  },
+  {
+    "path": "docs/licenses/FELIX-ARCADE-BUBBLE-BURROW-MIT.txt",
+    "bytes": 1084,
+    "sha": "609019c6e6dc3db1656c7e4c98767c4105ef8b58",
+    "old": null
+  },
+  {
+    "path": "docs/licenses/FELIX-ARCADE-BURROW-MIT.txt",
+    "bytes": 1066,
+    "sha": "fc687975f0a7bfe5d49e30f59edcbfbb9b748926",
+    "old": null
+  },
+  {
+    "path": "docs/licenses/FELIX-ARCADE-CLAW-MIT.txt",
+    "bytes": 1062,
+    "sha": "fb7b2a25d5a9b4f912f4b90d64f1d44f0a5e9a47",
+    "old": null
+  },
+  {
+    "path": "docs/licenses/FELIX-ARCADE-CRYSTAL-STACK-MIT.txt",
+    "bytes": 1103,
+    "sha": "7d4b906480031cbdaae7f730966a3bb0b0b5031d",
+    "old": null
+  },
+  {
+    "path": "docs/licenses/FELIX-ARCADE-IRONWOOD-SIEGE-MIT.txt",
+    "bytes": 1069,
+    "sha": "dc76e3540f8ecae305017df5240e559a3f9f896b",
+    "old": null
+  },
+  {
+    "path": "docs/licenses/FELIX-ARCADE-RALLY-MIT.txt",
+    "bytes": 1070,
+    "sha": "52ccef9ac50e4a9713fa8dd312d0ff3c788e25dc",
+    "old": null
+  },
+  {
+    "path": "docs/licenses/FELIX-ARCADE-STAR-RUNNER-MIT.txt",
+    "bytes": 1076,
+    "sha": "4f0d274a8f20e32a20935a26cf4a1f116b38e6fe",
+    "old": null
+  },
+  {
+    "path": "docs/licenses/FELIX-ARCADE-UNDERHOLD-PATHFINDING-MIT.txt",
+    "bytes": 1246,
+    "sha": "b393f391b7e63c21b67ea06b5313b8d916e08117",
+    "old": null
+  },
+  {
+    "path": "docs/licenses/FELIX-ARCADE-UNDERHOLD-REBORN-MIT.txt",
+    "bytes": 1341,
+    "sha": "7b8bcca15f5f76f68789b91adc803cdc8d97353a",
+    "old": null
+  },
+  {
+    "path": "docs/licenses/FELIX-ARCADE-WILDS-DUEL-MIT.txt",
+    "bytes": 1069,
+    "sha": "dc76e3540f8ecae305017df5240e559a3f9f896b",
+    "old": null
+  },
+  {
+    "path": "docs/third-party/frog-crossing-kubow-license.md",
+    "bytes": 1179,
+    "sha": "c288d8106d30d858482f0dcfa64b24b94f129739",
+    "old": null
+  },
+  {
+    "path": "index.html",
+    "bytes": 37493,
+    "sha": "15195502340e774cbecc08df3d5cb70289fc2584",
+    "old": "f17d2fab14eacae452099a25eeff9a9b79285d9d"
+  },
+  {
+    "path": "src/felix-arcade-air-hockey.css",
+    "bytes": 8559,
+    "sha": "e9435175225ec0c2638836d3aa25034b92b495dd",
+    "old": null
+  },
+  {
+    "path": "src/felix-arcade-air-hockey.mjs",
+    "bytes": 34299,
+    "sha": "23ea8bf204132fec6dcbbdf54c6c74a9bb8307b0",
+    "old": null
+  },
+  {
+    "path": "src/felix-arcade-bubble-burrow.mjs",
+    "bytes": 29281,
+    "sha": "90780d0c967e80e6522b490d001209047f54f58b",
+    "old": null
+  },
+  {
+    "path": "src/felix-arcade-burrow-blitz.mjs",
+    "bytes": 23067,
+    "sha": "2509892c73d117355b9827d23ae17027dba5a4ce",
+    "old": null
+  },
+  {
+    "path": "src/felix-arcade-cabinet.css",
+    "bytes": 28397,
+    "sha": "111b2a6673dc6f70a005b71629698f961e0e0864",
+    "old": "eac2c1c1bc2196fb7205efb0ec7a72f876880af2"
+  },
+  {
+    "path": "src/felix-arcade-cabinet.mjs",
+    "bytes": 34104,
+    "sha": "467a24d3032fa5149ea9f71323c7100f90014c3e",
+    "old": "4e935658856561d478089a00c321c79395ae5559"
+  },
+  {
+    "path": "src/felix-arcade-claw-stock.mjs",
+    "bytes": 8381,
+    "sha": "72e85d24c11c0e1128f71aaec4574a7682c14fb6",
+    "old": null
+  },
+  {
+    "path": "src/felix-arcade-claw.mjs",
+    "bytes": 21315,
+    "sha": "294402f10a5128000a5a8f0d30cbb450c0b7a8c8",
+    "old": null
+  },
+  {
+    "path": "src/felix-arcade-crystal-stack.mjs",
+    "bytes": 23804,
+    "sha": "0d88bda4807f8e95a3077a3c22740410f4cee0b5",
+    "old": null
+  },
+  {
+    "path": "src/felix-arcade-frog-crossing.mjs",
+    "bytes": 9783,
+    "sha": "802d3f4cd573031c940ddb475dc39e37a6f7ea0f",
+    "old": null
+  },
+  {
+    "path": "src/felix-arcade-ironwood-siege.mjs",
+    "bytes": 35390,
+    "sha": "71d551aff7d9e7060bb4ac49502ef04b45a9ade5",
+    "old": null
+  },
+  {
+    "path": "src/felix-arcade-layout.mjs",
+    "bytes": 5819,
+    "sha": "7f53050a666b494160c0827a147a23d2b134d04d",
+    "old": "3dea7e366807cd0e7ff497683a6ea488484c5a17"
+  },
+  {
+    "path": "src/felix-arcade-party.mjs",
+    "bytes": 12870,
+    "sha": "cfa311c1720530a9b03ea41e749f3134e0835a65",
+    "old": null
+  },
+  {
+    "path": "src/felix-arcade-rally-car-art.mjs",
+    "bytes": 4093,
+    "sha": "e472ed1388442b36594f5832b654caa456d93c02",
+    "old": null
+  },
+  {
+    "path": "src/felix-arcade-rally-geometry.mjs",
+    "bytes": 5633,
+    "sha": "91d8e8e4d23bdadbd955284345ee71e83fc774e1",
+    "old": null
+  },
+  {
+    "path": "src/felix-arcade-rally.mjs",
+    "bytes": 32502,
+    "sha": "ab63548997669686a68d7a6dbb13e5b94e28a312",
+    "old": null
+  },
+  {
+    "path": "src/felix-arcade-room-art.mjs",
+    "bytes": 16960,
+    "sha": "51308b560a798698fec9de4bca4bc401ec35b987",
+    "old": "8ce661c7637c20b281ed2b9c8b947ec8f6589437"
+  },
+  {
+    "path": "src/felix-arcade-room-scene.mjs",
+    "bytes": 2436,
+    "sha": "4360b16522089f641311ef9ea5f05783b440277a",
+    "old": "ead05eafc3ce5d506369e489a315201f1aaa24ef"
+  },
+  {
+    "path": "src/felix-arcade-room.mjs",
+    "bytes": 1995,
+    "sha": "6a9aebe95ae91bd10cca75e3026371a0215de6b7",
+    "old": "7da564c049153b9bf9bccbe05d1974906115f895"
+  },
+  {
+    "path": "src/felix-arcade-star-runner.mjs",
+    "bytes": 32093,
+    "sha": "8a9e1d12b9991dac9ef1f3a88c0788b477caac32",
+    "old": null
+  },
+  {
+    "path": "src/felix-arcade-underhold.mjs",
+    "bytes": 29891,
+    "sha": "2f9e943bf912f4232e6641ce5d097a904eab1566",
+    "old": null
+  },
+  {
+    "path": "src/felix-arcade-wilds-duel.mjs",
+    "bytes": 20995,
+    "sha": "268b08621b186b85977b9cc1da1ef973887baa04",
+    "old": null
+  },
+  {
+    "path": "src/wild-lands-session.mjs",
+    "bytes": 10607,
+    "sha": "af34f4c6132eb64d7f2b53b28106e39fa9cb9950",
+    "old": "2d54a6337a150be8b8a1e7c97a0c411628649ca3"
+  },
+  {
+    "path": "src/wild-lands.mjs",
+    "bytes": 4904,
+    "sha": "2892e6b40fd2eaf138687def6bef851eab3f80f8",
+    "old": "03cdcd1f964fecf63a985d8c9c687bd5e86fd010"
+  },
+  {
+    "path": "tests/bubble-burrow-bot.mjs",
+    "bytes": 1728,
+    "sha": "c2f36b0d7a86aec2c55950d757903efd9252fa7a",
+    "old": null
+  },
+  {
+    "path": "tests/felix-arcade-air-hockey.browser.html",
+    "bytes": 2563,
+    "sha": "1a52435236dca62fd04812aa95e89faab55af4d2",
+    "old": null
+  },
+  {
+    "path": "tests/felix-arcade-air-hockey.test.mjs",
+    "bytes": 3640,
+    "sha": "0a2afd664984865287b7b51e641d97172175b1c6",
+    "old": null
+  },
+  {
+    "path": "tests/felix-arcade-bubble-burrow.test.mjs",
+    "bytes": 6036,
+    "sha": "eb465f53a6bf58a4e719398a0da8e4632e1be67f",
+    "old": null
+  },
+  {
+    "path": "tests/felix-arcade-burrow-blitz.test.mjs",
+    "bytes": 4632,
+    "sha": "f7e5eb4b9e99799569f8cef0450fc9b3e534363c",
+    "old": null
+  },
+  {
+    "path": "tests/felix-arcade-cabinet.browser.html",
+    "bytes": 7936,
+    "sha": "8eee9bb8661477c462d45e5c948ec02afb65362e",
+    "old": "12ee1c479f0db00bfa0a005a079d6d986af604ac"
+  },
+  {
+    "path": "tests/felix-arcade-claw.test.mjs",
+    "bytes": 7401,
+    "sha": "51fd8c39bc8c10e1eba11120a6006097f34107b1",
+    "old": null
+  },
+  {
+    "path": "tests/felix-arcade-crystal-stack.test.mjs",
+    "bytes": 8636,
+    "sha": "40e343967c88c94895294bf6282076619721cf84",
+    "old": null
+  },
+  {
+    "path": "tests/felix-arcade-frog-crossing.test.mjs",
+    "bytes": 4382,
+    "sha": "1fb7a8fd5ebabc9fb57d1df3eac8fb593aae44d5",
+    "old": null
+  },
+  {
+    "path": "tests/felix-arcade-ironwood-siege.test.mjs",
+    "bytes": 5507,
+    "sha": "088af153d2aa1350125871b74073ad2366df3ad6",
+    "old": null
+  },
+  {
+    "path": "tests/felix-arcade-party.browser.html",
+    "bytes": 6467,
+    "sha": "39480448433d7941292674decdfcb6e1e4a62979",
+    "old": null
+  },
+  {
+    "path": "tests/felix-arcade-party.test.mjs",
+    "bytes": 1077,
+    "sha": "1482882e6b74738e82dd3b333a63c1ba0e464d59",
+    "old": null
+  },
+  {
+    "path": "tests/felix-arcade-rally.test.mjs",
+    "bytes": 7008,
+    "sha": "ae49b4f4a01e3ec8f4d578abb4051bcf1b1a8ea3",
+    "old": null
+  },
+  {
+    "path": "tests/felix-arcade-room.test.mjs",
+    "bytes": 5714,
+    "sha": "39cb8522196f8504d11c3cce956a7b8a7931ebf4",
+    "old": "1b5036bd7f386682fce3777db779c2b61fc6e9e9"
+  },
+  {
+    "path": "tests/felix-arcade-star-runner.test.mjs",
+    "bytes": 5737,
+    "sha": "10c68dff29898b7528d5f2fead1d549327815287",
+    "old": null
+  },
+  {
+    "path": "tests/felix-arcade-underhold.test.mjs",
+    "bytes": 5239,
+    "sha": "aeeed1a03d3241dcfcd9aa6ea5fbb1cc0c23c225",
+    "old": null
+  },
+  {
+    "path": "tests/felix-arcade-wilds-duel.test.mjs",
+    "bytes": 3555,
+    "sha": "8637d58b5a94bff99c42b3f0b85c06e5d43232ed",
+    "old": null
+  },
+  {
+    "path": "tests/verify-air-hockey-webkit.cjs",
+    "bytes": 6965,
+    "sha": "9b06103f2a2a31c93394b570ac201f453fc5ebc7",
+    "old": null
+  },
+  {
+    "path": "tests/verify-arcade-expansion-webkit.cjs",
+    "bytes": 11227,
+    "sha": "350cfe663ab5ee9f5ae74893bb22bb531855795b",
+    "old": null
+  }
+]
