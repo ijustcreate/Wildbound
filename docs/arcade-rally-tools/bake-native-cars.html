@@ -1,0 +1,21 @@
+<!doctype html><html><body><canvas id="atlas"></canvas><script type="module">
+import {drawCar} from '../../src/car-art.mjs';
+import {drawMuseumHovercar} from '../../src/museum-hovercar-art.mjs';
+import {handlingFor} from '../../src/car-handling.mjs';
+import {makeCourtCars} from '../../src/maple-court.mjs';
+import {RALLY_CARS,RALLY_CAR_ATLAS} from '../../src/felix-arcade-rally-car-art.mjs';
+const sheet=document.querySelector('#atlas'),out=sheet.getContext('2d'),stage=document.createElement('canvas');
+sheet.width=RALLY_CAR_ATLAS.width;sheet.height=RALLY_CAR_ATLAS.height;stage.width=384;stage.height=384;
+const ctx=stage.getContext('2d');const stats=[];
+const g={time:0,players:[],scenery:[],terrain:Array(2500).fill('grass'),sky:{elapsed:30},mapMode:'boundless',generatedEnvironment:'forest'};
+for(const [row,car] of RALLY_CARS.entries()){
+ const n=car.native;stats.push({id:car.id,native:n,handling:handlingFor(n)});
+ for(let frame=0;frame<32;frame++){
+  const v={...n,x:192,y:220,heading:frame/32*Math.PI*2,wheelAngle:0,wheelRotation:0,braking:false,sink:0,seats:{},speed:0};
+  ctx.clearRect(0,0,384,384);
+  if(v.hover||v.carryItem)drawMuseumHovercar(ctx,g,v);else drawCar(ctx,v,g);
+  out.imageSmoothingEnabled=false;out.drawImage(stage,32,20,320,320,frame*80,row*80,80,80);
+ }
+}
+window.result={encoded:sheet.toDataURL('image/png'),stats,court:makeCourtCars().map(v=>({id:v.id,kind:v.kind,w:v.w,h:v.h}))};window.ready=true;
+</script></body></html>

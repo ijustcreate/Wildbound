@@ -315,3 +315,97 @@ dialog#felix-arcade-cabinet {
     repeating-linear-gradient(0deg,#0000 0 2px,#07161a12 2px 3px);
   box-shadow:inset 0 0 4px #050d11;
 }
+/* Each original machine retains its own colorway and native 16:9 CRT. */
+#felix-arcade-cabinet[data-game=star-runner] .cab-marquee{background:linear-gradient(110deg,#1e354d,#224d61 53%,#212c49)}
+#felix-arcade-cabinet[data-game=star-runner] .cab-marquee-name{color:#d2fffc;text-shadow:2px 2px #197d90,3px 4px #18282d}
+#felix-arcade-cabinet[data-game=crystal-stack] .cab-marquee{background:linear-gradient(110deg,#402e65,#523c72 53%,#2e354d)}
+#felix-arcade-cabinet[data-game=crystal-stack] .cab-marquee-name{color:#ffe5ff;text-shadow:2px 2px #954ea6,3px 4px #18282d}
+#felix-arcade-cabinet .cab-secondary{background:linear-gradient(#e5ca80 0 35%,#aa883c 37% 72%,#75541e 74%)}
+#felix-arcade-cabinet .cab-face.cab-held{transform:translateY(3px);box-shadow:0 1px #0c151c,inset 1px 1px #fff3c777}
+#felix-arcade-cabinet[data-action=true] .cab-start{touch-action:none}
+#felix-arcade-cabinet[data-secondary=true] .cab-control-deck{grid-template-columns:minmax(56px,1fr) minmax(42px,.8fr) minmax(146px,1.7fr)}
+#felix-arcade-cabinet[data-secondary=true] .cab-face-buttons{gap:clamp(5px,1.4vw,14px)}
+#felix-arcade-cabinet[data-secondary=true] .cab-control-caption{letter-spacing:0}
+#felix-arcade-cabinet[data-secondary=true][data-compact=true] .cab-control-deck{padding-inline:4px;grid-template-columns:minmax(57px,1fr) minmax(39px,.65fr) minmax(142px,1.6fr)}
+#felix-arcade-cabinet[data-secondary=true][data-tiny=true] .cab-control-deck{grid-template-columns:minmax(49px,1fr) minmax(34px,.65fr) minmax(108px,1.6fr);gap:2px}
+#felix-arcade-cabinet[data-secondary=true][data-tiny=true] .cab-face-buttons{gap:3px}
+#felix-arcade-cabinet[data-secondary=true][data-tiny=true] .cab-face{width:34px}
+#felix-arcade-cabinet[data-secondary=true][data-tiny=true] .cab-joystick{width:49px}
+#felix-arcade-cabinet[data-secondary=true][data-tiny=true] .cab-coin{width:34px}
+#felix-arcade-cabinet[data-action=true] .cab-hint{overflow:hidden;text-overflow:ellipsis;min-width:0}
+#felix-arcade-cabinet[data-game=ironwood-siege] .cab-marquee{background:linear-gradient(110deg,#283e35,#435f47 53%,#3b4035)}
+#felix-arcade-cabinet[data-game=ironwood-siege] .cab-marquee-name{color:#eaf3c5;text-shadow:2px 2px #618450,3px 4px #18282d}
+#felix-arcade-cabinet[data-game=underhold] .cab-marquee{background:linear-gradient(110deg,#3d3032,#6b4a33 53%,#342c3b)}
+#felix-arcade-cabinet[data-game=underhold] .cab-marquee-name{color:#ffdd91;text-shadow:2px 2px #a5743c,3px 4px #18282d}
+#felix-arcade-cabinet[data-game=underhold] .cab-game-screen{cursor:crosshair}
+#felix-arcade-cabinet[data-game=burrow-blitz] .cab-marquee{background:linear-gradient(110deg,#46302a,#764a2e 53%,#4a3750)}
+#felix-arcade-cabinet[data-game=burrow-blitz] .cab-marquee-name{color:#fff0a9;text-shadow:2px 2px #9b5638,3px 4px #18282d}
+#felix-arcade-cabinet[data-game=bubble-burrow] .cab-marquee{background:linear-gradient(110deg,#244a55,#356879 53%,#3e496b)}
+#felix-arcade-cabinet[data-game=bubble-burrow] .cab-marquee-name{color:#dbffe6;text-shadow:2px 2px #419dad,3px 4px #18282d}
+#felix-arcade-cabinet[data-game=frog-crossing] .cab-marquee{background:linear-gradient(110deg,#293f32,#527348 53%,#283c48)}
+#felix-arcade-cabinet[data-game=frog-crossing] .cab-marquee-name{color:#e5ffc2;text-shadow:2px 2px #4a9860,3px 4px #18282d}
+#felix-arcade-cabinet[data-game=wilds-duel] .cab-marquee{background:linear-gradient(110deg,#374561,#59384c 53%,#473641)}
+#felix-arcade-cabinet[data-game=wilds-duel] .cab-marquee-name{color:#fff0c5;text-shadow:2px 2px #9e5367,3px 4px #18282d}
+#felix-arcade-cabinet[data-game=wildbound-rally] .cab-marquee{background:linear-gradient(110deg,#403135,#7c4130 53%,#344c55)}
+#felix-arcade-cabinet[data-game=wildbound-rally] .cab-marquee-name{color:#fff0a9;text-shadow:2px 2px #ac6136,3px 4px #18282d}
+/* Invitations reserve input only until the named player answers/timeout;
+   each accepted score-race board has its own actual engine and controls. */
+#felix-arcade-cabinet .cab-invites[hidden]{display:none}
+#felix-arcade-cabinet .cab-invites{display:grid;gap:3px;padding:4px 8px;background:#21353a;max-height:128px;overflow:auto;border-bottom:1px solid #798779}
+#felix-arcade-cabinet .cab-invite-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:4px;color:#ffdbad;font-size:11px}
+#felix-arcade-cabinet .cab-invite-row strong{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#felix-arcade-cabinet .cab-invite-row button{min-height:34px;padding:4px 8px;font-weight:800}
+#felix-arcade-cabinet .cab-invite-yes{background:#387d6e}
+#felix-arcade-cabinet .cab-invite-no{background:#76435c}
+#felix-arcade-cabinet .cab-owner-header{display:none}
+#felix-arcade-cabinet[data-race-count]:not([data-race-count="1"]) .cab-race-stage{display:grid;grid-template-columns:repeat(var(--race-cols,2),minmax(0,1fr));align-items:start;gap:5px;padding:5px;background:#111c24;max-height:calc(var(--cab-height) - 168px);overflow:auto;overscroll-behavior:contain}
+#felix-arcade-cabinet[data-race-columns="1"] .cab-race-stage{--race-cols:1}
+#felix-arcade-cabinet[data-race-count]:not([data-race-count="1"]) .cab-owner-header{display:flex}
+#felix-arcade-cabinet[data-race-count]:not([data-race-count="1"]) .cab-primary-board .cab-bezel{padding:3px;border:1px solid #43565a}
+#felix-arcade-cabinet[data-race-count]:not([data-race-count="1"]) .cab-primary-board .cab-tube-frame{padding:3px}
+#felix-arcade-cabinet .cab-party-board{min-width:0;background:#172731;border:1px solid #526c72;display:grid;gap:3px;padding:3px}
+#felix-arcade-cabinet .cab-party-header{min-width:0;background:#30484b;color:#ffdfa7;justify-content:space-between;align-items:center;gap:4px;padding:4px 5px;font:800 10px/1.1 "Courier New",monospace}
+#felix-arcade-cabinet .cab-party-board .cab-party-header{display:flex}
+#felix-arcade-cabinet .cab-party-header strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#felix-arcade-cabinet .cab-party-score{color:#b9e5cf;white-space:nowrap}
+#felix-arcade-cabinet .cab-party-viewport{position:relative;aspect-ratio:16/9;background:#101b21;overflow:hidden;border:2px solid #465e62;border-radius:4px}
+#felix-arcade-cabinet .cab-party-screen{display:block;width:100%;height:100%;image-rendering:pixelated;touch-action:none}
+#felix-arcade-cabinet .cab-party-menu{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;padding:4px;overflow:auto}
+#felix-arcade-cabinet .cab-party-menu[hidden]{display:none}
+#felix-arcade-cabinet .cab-party-menu button{padding:3px 8px;min-height:28px;background:#25434b;color:#fde6ad;border:1px solid #7b9b92;font-size:10px;font-weight:800}
+#felix-arcade-cabinet .cab-party-choice.cab-selected{border-color:#ffe0a0;background:#617064}
+#felix-arcade-cabinet .cab-party-deck{display:flex;gap:3px;justify-content:center;align-items:center;flex-wrap:wrap}
+#felix-arcade-cabinet .cab-party-deck button{height:36px;min-width:32px;padding:3px 5px;font:800 10px/1 "Courier New",monospace}
+#felix-arcade-cabinet .cab-party-deck .cab-party-stick{touch-action:none;min-width:40px;background:#435c62;font-size:22px}
+#felix-arcade-cabinet .cab-party-action{background:#347b6a}
+#felix-arcade-cabinet .cab-party-leave{background:#8b455d}
+#felix-arcade-cabinet[data-race-count]:not([data-race-count="1"]) .cab-control-deck{padding-block:4px;min-height:0}
+#felix-arcade-cabinet[data-race-count]:not([data-race-count="1"]) .cab-footer{font-size:9px}
+#felix-arcade-cabinet[data-game=prize-claw] .cab-marquee{background:linear-gradient(110deg,#483352,#855674 53%,#35566a)}
+#felix-arcade-cabinet[data-game=prize-claw] .cab-marquee-name{color:#fff6d6;text-shadow:2px 2px #a65c8e,3px 4px #18282d}
+#felix-arcade-cabinet .cab-party-action,#felix-arcade-cabinet .cab-party-secondary,#felix-arcade-cabinet[data-game=wildbound-rally] .cab-secondary,#felix-arcade-cabinet[data-game=bubble-burrow] .cab-secondary{touch-action:none}
+/* Aspect ratio belongs to canvas, not the bordered glass enclosure. */
+#felix-arcade-cabinet .cab-party-viewport{aspect-ratio:auto}
+#felix-arcade-cabinet .cab-party-screen{height:auto;aspect-ratio:16/9;object-fit:contain}
+/* On short landscape and compact portrait, stage flexes/scrolls rather than
+   clipping the fixed physical deck and B exit below the cabinet enclosure. */
+#felix-arcade-cabinet[data-race-count]:not([data-race-count="1"]) .cab-shell,
+#felix-arcade-cabinet[data-inviting=true] .cab-shell{display:flex;flex-direction:column;max-height:var(--cab-height)}
+#felix-arcade-cabinet[data-race-count]:not([data-race-count="1"]) .cab-marquee,
+#felix-arcade-cabinet[data-race-count]:not([data-race-count="1"]) .cab-invites,
+#felix-arcade-cabinet[data-race-count]:not([data-race-count="1"]) .cab-control-deck,
+#felix-arcade-cabinet[data-race-count]:not([data-race-count="1"]) .cab-footer,
+#felix-arcade-cabinet[data-inviting=true] .cab-marquee,
+#felix-arcade-cabinet[data-inviting=true] .cab-invites,
+#felix-arcade-cabinet[data-inviting=true] .cab-control-deck,
+#felix-arcade-cabinet[data-inviting=true] .cab-footer{flex-shrink:0}
+#felix-arcade-cabinet[data-race-count]:not([data-race-count="1"]) .cab-race-stage,
+#felix-arcade-cabinet[data-inviting=true] .cab-race-stage{min-height:0;max-height:none;flex:1 1 auto;overflow:auto;overscroll-behavior:contain}
+#felix-arcade-cabinet[data-race-columns="3"] .cab-race-stage{--race-cols:3}
+#felix-arcade-cabinet[data-race-columns="4"] .cab-race-stage{--race-cols:4}
+#felix-arcade-cabinet[data-race-count="3"] .cab-party-deck,
+#felix-arcade-cabinet[data-race-count="4"] .cab-party-deck{gap:2px}
+#felix-arcade-cabinet[data-race-count="3"] .cab-party-deck button,
+#felix-arcade-cabinet[data-race-count="4"] .cab-party-deck button{height:34px;min-width:25px;padding-inline:3px;font-size:9px}
+#felix-arcade-cabinet[data-race-count="3"] .cab-party-deck .cab-party-stick,
+#felix-arcade-cabinet[data-race-count="4"] .cab-party-deck .cab-party-stick{min-width:29px;font-size:18px}

@@ -1,3 +1,4 @@
+import {initializeClawStock} from './felix-arcade-claw-stock.mjs';
 import {updateFinalExploration} from './final-expedition.mjs';
 import {joinReedwatchRun} from './reedwatch-lessons.mjs';
 import {readTrainDesign} from './train-design.mjs';
@@ -65,6 +66,8 @@ export function enterWildLands(g,{persistent=false,homeStart=false,design,finalG
   // A new world repeats the sisters' lessons; saved-world restoration bypasses
   // this constructor. Gear and all unrelated character quests stay intact.
   t.reedwatch={wards:0,runOwners:[]};
+  // Fresh persistent adventure only: the arcade's finite prize stock is not rerolled on reopen or restore.
+  if(persistent)initializeClawStock(g);
   for(const p of g.players)joinReedwatchRun(g,p);
   g.templeChest=null;g.templeTigersSummoned=false;g.templeLoot=[];g.rainwheelTemple=null;
   ensureNorthernRailStops(t);

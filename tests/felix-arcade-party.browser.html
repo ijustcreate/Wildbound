@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Arcade party QA</title><link rel="stylesheet" href="../src/felix-arcade-cabinet.css"><link rel="stylesheet" href="../src/felix-arcade-air-hockey.css"><style>body{margin:0;background:#243335;color:#ffedc7;font:14px system-ui}#result{white-space:pre-wrap;max-height:30vh;overflow:auto}</style></head><body><pre id="result"></pre><script type="module">
+import {openFelixArcadeCabinet,closeFelixArcadeCabinet,isFelixArcadeOpen,handleFelixArcadePadDisconnect,felixArcadeOwnsPad,felixArcadePartnerCanMove,tickFelixArcadeCabinet} from '../src/felix-arcade-cabinet.mjs';
+const results=[];const check=(name,ok,detail)=>{results.push({name,ok:!!ok,detail});if(!ok)throw Error(name);};
+const hero=(id,device)=>({id,device,name:'Player '+id,hp:100,wildLandsRoom:'felix-arcade'});
+const p=[hero(1,'keyboard'),hero(2,'pad:0'),hero(3,'pad:1'),hero(4,'pad:2'),hero(5,'pad:3')];
+const game={phase:'play',players:p,trainTest:{design:{activeRoom:'felix-arcade',wildLands:true},expeditionRoomActors:{}}};
+const pad=(index,held=[],axes=[0,0])=>({index,axes,buttons:Array.from({length:16},(_,i)=>({pressed:held.includes(i)}))});
+const modal=()=>document.querySelector('#felix-arcade-cabinet[open]'),step=(...args)=>modal().stepFelixArcadeController(...args),tick=(n=1)=>{for(let i=0;i<n;i++)tickFelixArcadeCabinet(game,null,1/60);};
+const run=async()=>{try{
+ check('native owner opens actual Star Runner',openFelixArcadeCabinet({game,playerId:1,gameId:'star-runner',seed:3}));
+ check('at most 3 invitations',modal().querySelectorAll('.cab-invite-row').length===3);
+ check('fourth extra player not captured',!isFelixArcadeOpen(5)&&felixArcadePartnerCanMove(game,modal(),'pad:3'));
+ step(pad(0,[0]));check('held A cannot consent until released',modal().querySelectorAll('.cab-party-board').length===0);
+ step(pad(0));step(pad(0,[0]));check('fresh controller A explicitly accepts',modal().querySelectorAll('.cab-party-board').length===1&&isFelixArcadeOpen(2)&&felixArcadeOwnsPad(0));
+ step(pad(1));step(pad(1,[1]));check('B declines own invite and restores player',!isFelixArcadeOpen(3)&&p[2].consumeInput&&felixArcadePartnerCanMove(game,modal(),'pad:1'));
+ step(pad(2));step(pad(2,[0]));check('second acceptance distinct board',modal().querySelectorAll('.cab-party-board').length===2);
+ step(pad(0));step(pad(2));modal().querySelector('.cab-start').click();step(pad(0,[0]));step(pad(2,[0]));tick(2);
+ const board=[...modal().querySelectorAll('.cab-party-screen')];
+ check('all three start independently',modal().querySelector('.cab-screen-menu').hidden&&[...modal().querySelectorAll('.cab-party-menu')].every(x=>x.hidden));
+ const a=board[0].toDataURL(),b=board[1].toDataURL();
+ step(pad(0,[0],[1,0]));step(pad(2,[],[-1,0]));tick(28);
+ check('independent directions and fire change own engines',a!==board[0].toDataURL()&&b!==board[1].toDataURL()&&board[0].toDataURL()!==board[1].toDataURL());
+ step(pad(0,[9]));tick(1);check('one board pauses without pausing the other',!modal().querySelectorAll('.cab-party-menu')[0].hidden&&modal().querySelectorAll('.cab-party-menu')[1].hidden);
+ step(pad(0,[1]));check('participant B releases own board only',!isFelixArcadeOpen(2)&&isFelixArcadeOpen(1)&&isFelixArcadeOpen(4)&&p[1].consumeInput);
+ tick(1);
+ const shell=modal().querySelector('.cab-shell').getBoundingClientRect(),deck=modal().querySelector('.cab-control-deck').getBoundingClientRect();
+ check('portrait/desktop physical owner deck remains on screen',deck.bottom<=shell.bottom+1&&shell.top>=0&&shell.bottom<=innerHeight+1,{shell:shell.toJSON(),deck:deck.toJSON()});
+ closeFelixArcadeCabinet();check('owner exit releases consenting participant and owner',!modal()&&p[0].consumeInput&&p[3].consumeInput);
+ // Touch-visible named decisions and all four independent boards.
+ check('four-player party reopens without stale invitation',openFelixArcadeCabinet({game,playerId:1,gameId:'star-runner',seed:5}));
+ const yes=[...modal().querySelectorAll('.cab-invite-yes')];yes.forEach(b=>b.click());tick(1);
+ check('three named accepts create four-board cap, never a fifth',modal().querySelectorAll('.cab-party-board').length===3&&isFelixArcadeOpen(4)&&!isFelixArcadeOpen(5));
+ const allShell=modal().querySelector('.cab-shell').getBoundingClientRect(),allDeck=modal().querySelector('.cab-control-deck').getBoundingClientRect(),allFooter=modal().querySelector('.cab-footer').getBoundingClientRect(),allB=modal().querySelector('.cab-exit').getBoundingClientRect();
+ check('four players retain owner B and footer inside the cabinet',allDeck.bottom<=allShell.bottom+1&&allFooter.bottom<=allShell.bottom+1&&allB.right<=allShell.right+1&&allShell.bottom<=innerHeight+1,{allShell:allShell.toJSON(),allDeck:allDeck.toJSON(),allFooter:allFooter.toJSON()});
+ const panes=[...modal().querySelectorAll('canvas')].map(c=>({ratio:c.getBoundingClientRect().width/c.getBoundingClientRect().height}));
+ check('all four boards preserve native pixel aspect',panes.length===4&&panes.every(x=>Math.abs(x.ratio-16/9)<.04),panes);
+ handleFelixArcadePadDisconnect(1);check('guest disconnect releases only guest board',isFelixArcadeOpen(1)&&isFelixArcadeOpen(2)&&!isFelixArcadeOpen(3)&&isFelixArcadeOpen(4));
+ closeFelixArcadeCabinet();
+ check('four-player close restores every consenting player',p.slice(0,4).every(x=>x.consumeInput)&&!modal());
+ // Versus means one shared fighting engine; never portray an independent board as PvP.
+ p.splice(2);check('Wilds Duel opens with named second player invite',openFelixArcadeCabinet({game,playerId:1,gameId:'wilds-duel',seed:3}));
+ step(pad(0));step(pad(0,[0]));step(pad(0));check('versus acceptance uses one shared screen',isFelixArcadeOpen(2)&&modal().querySelectorAll('canvas').length===1);
+ modal().querySelector('.cab-start').click();tick(2);check('versus round starts after accepted invite',modal().querySelector('.cab-screen-menu').hidden);
+ step(pad(0,[0],[-1,0]));tick(24);step(pad(0,[1]));check('on versus player exit both return safely',!modal()&&p[0].consumeInput&&p[1].consumeInput);
+ }catch(e){results.push({ok:false,error:String(e),stack:e.stack});}
+ closeFelixArcadeCabinet();document.querySelector('#result').textContent=JSON.stringify({passed:results.filter(x=>x.ok).length,total:results.length,results},null,2);document.title='Party '+(results.every(x=>x.ok)?'PASS':'FAIL');
+};run();
+</script></body></html>

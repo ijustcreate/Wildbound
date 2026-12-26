@@ -48,6 +48,7 @@ async function run(){
   pass('second close is harmless',closeFelixArcadeCabinet()===false);
   renderer=null;
   pass('controller owner opens',open(world(mkHero(1,'pad:0'),mkHero(2,'keyboard')),0));
+  click('.cab-invite-no');
   pass('co-op partner continues movement; owner blocked',felixArcadePartnerCanMove(g,D(),'keyboard')&&!felixArcadePartnerCanMove(g,D(),'pad:0')&&!felixArcadeWorldCanSleep(g,D()));
   pass('other pad cannot navigate cabinet',padStep(pad(1,[0,0],[0]))===false&&gameMode()==='title');
   padStep(pad(0,[0,0],[0]),[]);

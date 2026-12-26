@@ -1,4 +1,4 @@
-import {FELIX_ARCADE_BOUNDS as B,FELIX_ARCADE_FLOOR as F,FELIX_ARCADE_CABINETS as CABINETS,FELIX_ARCADE_FURNITURE as FURNITURE,FELIX_ARCADE_HEARTH as HEARTH,FELIX_ARCADE_PRIMARY as PRIMARY,arcadeCabinetFootprint} from './felix-arcade-layout.mjs';
+import {FELIX_ARCADE_BOUNDS as B,FELIX_ARCADE_FLOOR as F,FELIX_ARCADE_CABINETS as CABINETS,FELIX_ARCADE_FURNITURE as FURNITURE,FELIX_ARCADE_HEARTH as HEARTH,arcadeCabinetFootprint,arcadeCabinetAccess} from './felix-arcade-layout.mjs';
 import {CABINET_SPRITE_SIZE as SPRITE,CABINET_SPRITE_ROWS as ROWS} from './felix-arcade-cabinet-pixels.mjs';
 
 const px=(c,col,x,y,w=1,h=1)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));};
@@ -44,6 +44,30 @@ export function drawArcadeCabinet(c,o){
  if(!img){img=newCanvas(SPRITE.w,SPRITE.h);if(img){const pen=img.getContext('2d');pen.imageSmoothingEnabled=false;paintCabinetRows(pen,o.theme,o.dir,0,0);sprites.set(key,img)}}
  const x=Math.round(o.x-SPRITE.x),y=Math.round(o.y-SPRITE.y);
  if(img)c.drawImage(img,x,y);else paintCabinetRows(c,o.theme,o.dir,x,y);
+ if(o.id==='crystal-stack'&&o.dir===0){
+  px(c,'#432c57',o.x-14,o.y-46,28,9);px(c,'#a668b4',o.x-14,o.y-46,28,1);
+  pixelText(c,'STACK',o.x,o.y-44,1,'#fff1ce',true);
+ }
+ if(o.id==='prize-claw'){
+  const X=o.x,Y=o.y,r=(col,a,b,w,h)=>px(c,col,X+a,Y+b,w,h);
+  // Clear glass chamber, visible side pane and transparent-looking highlights.
+  r('#111c29',-14,-53,29,34);r('#5d7f89',-13,-52,27,32);r('#284752',-11,-50,23,28);
+  r('#48757f',-11,-50,2,28);r('#86b3ba',-12,-51,1,30);
+  r('#406674',10,-50,3,28);r('#94ccd0',12,-50,1,28);
+  r('#345766',-9,-49,18,24);r('#416d78',-8,-48,16,2);
+  r('#142a39',-10,-26,21,5);r('#d7b983',-10,-25,20,2);
+  // Metal rail and recognizable three-pronged claw suspended over prizes.
+  r('#829a9d',-8,-47,17,2);r('#dae1c9',-7,-47,14,1);
+  r('#b7bca9',0,-46,1,8);r('#263540',-3,-39,7,3);r('#d4d5ba',-2,-39,5,2);
+  r('#b6c9ba',-4,-36,2,4);r('#b6c9ba',3,-36,2,4);r('#d9ddcb',-3,-32,2,1);r('#d9ddcb',2,-32,2,1);
+  // Distinct prizes read at native zoom; ruby, soft green charm, golden chest.
+  r('#aa4c79',-9,-30,6,4);r('#f3a1b7',-8,-31,4,2);r('#75ad81',-1,-29,5,3);r('#bbedd0',0,-30,3,2);
+  r('#956136',6,-31,5,5);r('#e9bf6d',6,-31,5,1);r('#f6dda2',8,-29,1,2);
+  r('#c7f0e8',-9,-48,1,6);r('#82adbc',-8,-47,1,3);
+  r('#633d5c',-14,-55,29,4);r('#cc88af',-13,-54,27,1);r('#f5d0ae',-5,-53,11,1);
+  r('#4c324a',-14,-22,29,4);r('#d9949d',-13,-22,27,1);
+ }
+
 }
 function carpet(c,x,y,w,h){
  px(c,'#202035',x-2,y-2,w+4,h+4);
@@ -107,10 +131,12 @@ function paintFloor(c){
  // Distinct cabinet gallery lane and centered main attract rug. Distances
  // leave an actor-sized aisle between the rugs and every furniture footprint.
  carpet(c,88,97,350,43);carpet(c,226,139,68,88);carpet(c,83,227,355,27);
- // Central focus at the single playable cabinet. Pixel brass inlay instead of
- // a bright large UI overlay; the real interact prompt appears on approach.
- px(c,'#392748',239,98,42,30);px(c,'#bd8c62',239,98,42,1);px(c,'#70c2c2',239,127,42,1);
- pixelText(c,'PLAY',260,119,1,'#f6d093',true);
+ // Three playable cabinets use matching brass-edged inlays.
+ for(const cabinet of CABINETS.filter(o=>o.playable)){
+  const a=arcadeCabinetAccess(cabinet),f={x:a.x-cabinet.x,y:a.y-cabinet.y};const norm=Math.hypot(f.x,f.y)||1;const x=cabinet.dir?a.x+f.x/norm*8:cabinet.x,y=cabinet.dir?a.y+f.y/norm*8-9:cabinet.y;const color=cabinet.theme==='star'?'#70c2c2':cabinet.theme==='circuit'?'#db81b6':cabinet.theme==='moss'?'#8ec69c':'#f6d093';
+  const h=cabinet.dir?18:30;px(c,'#392748',x-21,y,42,h);px(c,'#bd8c62',x-21,y,42,1);px(c,color,x-21,y+h-1,42,1);
+  pixelText(c,'PLAY',x,y+(cabinet.dir?7:21),1,color,true);
+ }
  // Raised counter brick facing and room exits are purely scenery; hearth has
  // the room's own reachable network exit.
 }
@@ -140,6 +166,28 @@ export function drawArcadeFurniture(c,o){
  if(o.kind==='stool'){
   r('#272331',-8,-3,16,6);r('#484357',-6,-2,3,8);r('#7b7286',4,-2,2,8);
   r('#433147',-9,-12,18,10);r('#a44d70',-8,-13,16,10);r('#db80a3',-7,-12,14,2);r('#632f50',-7,-4,14,2);
+ }else if(o.kind==='air-hockey'){
+  // Original native cabinet: wide projected ice-blue table with metal edge,
+  // red center line, recessed goal mouths, puck and two distinct mallets.
+  r('#171825',-29,1,58,6);r('#293344',-26,-9,6,17);r('#57646b',-24,1,2,7);
+  r('#293344',20,-9,6,17);r('#57646b',22,1,2,7);
+  r('#30283d',-30,-30,60,30);r('#60405e',-29,-29,58,29);
+  r('#b16b88',-28,-28,56,3);r('#342b4a',-28,-3,56,3);
+  r('#1c243b',-27,-25,54,24);r('#5f8296',-25,-24,50,21);
+  r('#b6e2dd',-23,-23,46,18);r('#e0ede0',-21,-22,42,16);
+  r('#a7d2d4',-21,-22,42,2);r('#719fb0',-23,-5,46,1);
+  r('#bd536f',0,-22,1,17);
+  r('#82adb7',-7,-19,14,1);r('#82adb7',-7,-9,14,1);
+  r('#82adb7',-8,-18,1,9);r('#82adb7',7,-18,1,9);
+  for(const d of [-1,1]){
+   const gx=d*22;r('#192c40',gx-1,-17,3,7);r('#488ea9',gx-2,-18,5,1);
+   const mx=d*14,rim=d<0?'#a94c69':'#397fa4',light=d<0?'#f7a2aa':'#80dcdf';
+   r(rim,mx-3,-16,7,6);r(light,mx-2,-16,5,2);r(rim,mx-1,-17,3,4);
+  }
+  r('#26374a',2,-15,4,3);r('#51616a',2,-15,3,1);
+  for(let i=-22;i<=22;i+=8)r('#e9989d',i,-2,5,1);
+  r('#281e32',-29,-37,58,9);r('#738296',-28,-36,56,1);
+  pixelText(c,'AIR HOCKEY',x,y-35,1,'#e9e7a3',true);
  }else if(o.kind==='cocktail'){
   r('#181923',-17,0,34,5);for(let i=0;i<2;i++){r('#4d4358',-15+i*25,-15,4,18);r('#8e818e',-14+i*25,-14,1,15)}
   r('#181a25',-21,-28,42,22);r('#524568',-20,-29,40,21);r('#6f6083',-18,-28,36,2);
@@ -166,12 +214,13 @@ export function drawArcadeFurniture(c,o){
   r('#6a3656',-22,-5,44,2);for(const a of [-8,8])r('#a35780',a,-12,1,7);
  }
 }
-export function drawArcadeCabinetMarquee(c){
+export function drawArcadeCabinetMarquee(c,cabinet){
  // Above the playable cabinet, a clear custom sign; other machines do not
  // masquerade as the available arcade game. Drawn in fixture depth pass.
- const x=PRIMARY.x,y=PRIMARY.y-61;
- px(c,'#1b1928',x-40,y-1,80,11);px(c,'#814165',x-39,y,78,9);
- px(c,'#332236',x-37,y+1,74,7);pixelText(c,'MIDNIGHT HUNT',x,y+2,1,'#ffd891',true);
+ const x=Math.max(43,Math.min(477,cabinet.x+(cabinet.id==='crystal-stack'?-6:cabinet.id==='ironwood-siege'?6:0))),y=cabinet.y-61,title=cabinet.title.toUpperCase();
+ const half=Math.ceil((textWidth(title)+6)/2);
+ px(c,'#1b1928',x-half,y-1,half*2,11);px(c,'#814165',x-half+1,y,half*2-2,9);
+ px(c,'#332236',x-half+2,y+1,half*2-4,7);pixelText(c,title,x,y+2,1,cabinet.theme==='star'?'#98dff0':cabinet.theme==='circuit'?'#ffb9ec':cabinet.theme==='moss'?'#b6ecab':'#ffd891',true);
 }
 export function drawArcadeHearth(c,time=0,{lit=true,travel=false}={}){
  // Solid native stone footprint, fitted arcade surround, readable magical
@@ -218,6 +267,6 @@ export function drawArcadeMapFixtures(c){
  drawArcadeGround(c);drawArcadeContactShadows(c);
  const list=[...CABINETS.map(c=>({...c,depth:c.y+arcadeCabinetFootprint(c).hy})),...FURNITURE.map(f=>({...f,depth:f.y+f.hy}))].sort((a,b)=>a.depth-b.depth);
  for(const o of list)o.kind==='cabinet'?drawArcadeCabinet(c,o):drawArcadeFurniture(c,o);
- drawArcadeCabinetMarquee(c);
+ for(const cabinet of CABINETS)if(cabinet.playable)drawArcadeCabinetMarquee(c,cabinet);
  drawArcadeHearth(c,0,{lit:true});
 }

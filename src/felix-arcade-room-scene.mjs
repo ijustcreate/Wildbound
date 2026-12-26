@@ -12,7 +12,7 @@ export function drawFelixArcadeScene(renderer,g,w,h,bounds,party,promptFor){
  drawArcadeGround(c);drawArcadeContactShadows(c);
  const entries=[
   ...FELIX_ARCADE_CABINETS.map(o=>({depth:o.y+arcadeCabinetFootprint(o).hy,paint:()=>{
-   drawArcadeCabinet(c,o);if(o.playable)drawArcadeCabinetMarquee(c);
+   drawArcadeCabinet(c,o);if(o.playable)drawArcadeCabinetMarquee(c,o);
   }})),
   ...FELIX_ARCADE_FURNITURE.map(o=>({depth:o.y+o.hy,paint:()=>drawArcadeFurniture(c,o)})),
   {depth:FELIX_ARCADE_HEARTH.y+2,paint:()=>drawArcadeHearth(c,t?.time||0,{lit:t?.hearthLit?.[FELIX_ARCADE_HEARTH.id]!==false,travel:flooFireGreen(g,FELIX_ARCADE_HEARTH.id)})}

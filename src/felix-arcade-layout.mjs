@@ -13,21 +13,22 @@ export const FELIX_ARCADE_FLOOR=Object.freeze(Object.fromEntries(Object.entries(
 export const FELIX_ARCADE_HEARTH=Object.freeze({id:FELIX_ARCADE_ROOM,room:FELIX_ARCADE_ROOM,name:FELIX_ARCADE_NAME,
  x:68,y:57,lit:true,approach:Object.freeze({x:68,y:62}),landing:Object.freeze({x:68,y:88})});
 
-const cab=(id,theme,x,y,dir=0,playable=false)=>Object.freeze({kind:'cabinet',id,theme,x,y,dir,playable});
+export const FELIX_ARCADE_GAME_TITLES=Object.freeze({'midnight-hunt':'Midnight Hunt','star-runner':'Star Runner','crystal-stack':'Crystal Stack','ironwood-siege':'Ironwood Siege','underhold':'Underhold','burrow-blitz':'Burrow Blitz','bubble-burrow':'Bubble Burrow','frog-crossing':'Frog Crossing','wilds-duel':'Wilds Duel','wildbound-rally':'Wildbound Rally','prize-claw':'Prize Claw'});
+const cab=(id,theme,x,y,dir=0,playable=false)=>Object.freeze({kind:'cabinet',id,theme,x,y,dir,playable,title:FELIX_ARCADE_GAME_TITLES[id]});
 export const FELIX_ARCADE_CABINETS=Object.freeze([
- cab('star-runner','star',157,79),
+ cab('star-runner','star',157,79,0,true),
  cab('midnight-hunt','night',260,98,0,true),
- cab('robot-rush','circuit',360,79),cab('forest-raid','moss',432,79),
- cab('rally-west','race',37,150,7),cab('ice-west','ice',35,212,6),
- cab('gold-east','treasure',481,146,1),cab('star-east','star',485,213,2),
- cab('forest-south','moss',136,274,5),cab('rally-south','race',208,274,4),cab('ice-south','ice',379,274,3),
+ cab('crystal-stack','circuit',360,79,0,true),cab('ironwood-siege','moss',432,79,0,true),
+ cab('burrow-blitz','race',37,150,7,true),cab('bubble-burrow','ice',35,212,6,true),
+ cab('underhold','treasure',481,146,1,true),cab('frog-crossing','moss',485,213,2,true),
+ cab('wilds-duel','moss',136,274,5,true),cab('wildbound-rally','race',208,274,4,true),cab('prize-claw','ice',379,274,3,true),
 ]);
-export const FELIX_ARCADE_PRIMARY=FELIX_ARCADE_CABINETS.find(c=>c.playable);
+export const FELIX_ARCADE_PRIMARY=FELIX_ARCADE_CABINETS.find(c=>c.id==='midnight-hunt');
 export const FELIX_ARCADE_FURNITURE=Object.freeze([
  {id:'counter',kind:'counter',x:428,y:270,hx:28,hy:10},
  {id:'counter-stool',kind:'stool',x:428,y:292,hx:7,hy:5},
- {id:'left-table',kind:'cocktail',x:140,y:180,hx:20,hy:12},
- {id:'left-chair',kind:'stool',x:111,y:180,hx:7,hy:5},
+ {id:'air-hockey',kind:'air-hockey',x:140,y:180,hx:29,hy:14},
+ {id:'left-chair',kind:'stool',x:100,y:216,hx:7,hy:5},
  {id:'right-table',kind:'cocktail',x:370,y:186,hx:20,hy:12},
  {id:'right-chair',kind:'stool',x:401,y:186,hx:7,hy:5},
  {id:'vending',kind:'vending',x:474,y:69,hx:11,hy:8},
@@ -83,4 +84,13 @@ export function nearestArcadeCabinet(p,{range=32}={}){
   if(d<bestDistance&&dot>=12){best=c;bestDistance=d;}
  }
  return best;
+}
+
+export const FELIX_ARCADE_AIR_HOCKEY=FELIX_ARCADE_FURNITURE.find(o=>o.id==='air-hockey');
+export function nearArcadeAirHockey(p){
+ const t=FELIX_ARCADE_AIR_HOCKEY;
+ if(!p||p.hp<=0||p.room||p.ui||p.lobbyDisconnected||p.jumpHeight>3)return false;
+ const dx=Math.abs(p.x-t.x),dy=Math.abs(p.y-t.y);
+ // Edge clearance: accessible from either end or from front/back.
+ return Math.hypot(Math.max(0,dx-t.hx),Math.max(0,dy-t.hy))<=18 && (dx>=t.hx||dy>=t.hy);
 }

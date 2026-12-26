@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Muted Air Hockey QA</title><link rel="stylesheet" href="../src/felix-arcade-cabinet.css"><link rel="stylesheet" href="../src/felix-arcade-air-hockey.css"><style>*{box-sizing:border-box}body{margin:0;background:#12252c;min-height:100vh;color:white}#open{position:absolute;left:20px;top:20px}</style></head><body><button id="open">Open Air Hockey</button><script type="module">
+import {openFelixAirHockey,closeFelixAirHockey,tickFelixAirHockey,isFelixAirHockeyOpen,felixAirHockeyOwnsPad,felixAirHockeyPartnerCanMove,felixAirHockeyWorldCanSleep} from '../src/felix-arcade-air-hockey.mjs';
+const mkHero=(id,device)=>({id,device,hp:100,x:140,y:180,wildLandsRoom:'felix-arcade'});
+let world,closed=[];
+const dialog=()=>document.querySelector('#felix-arcade-cabinet');
+const canvas=()=>dialog()?.querySelector('canvas');
+const open=(mode='keyboard',coop=false,options={})=>{world={phase:'play',players:[mkHero(1,mode),...(coop?[mkHero(2,'pad:1')]:[])],trainTest:{design:{activeRoom:'felix-arcade',wildLands:true}}};return openFelixAirHockey({game:world,playerId:1,controllerIndex:mode.startsWith('pad:')?Number(mode.slice(4)):undefined,onClose:why=>closed.push(why),seed:123,...options});};
+const tick=(n=1)=>{for(let i=0;i<n;i++)tickFelixAirHockey(world,null,1/60);};
+const pad=(index,axes=[0,0],pressed=[],prev=[])=>dialog().stepFelixArcadeController({index,axes,buttons:Array.from({length:16},(_,i)=>({pressed:pressed.includes(i)}))},Array.from({length:16},(_,i)=>prev.includes(i)),{confirm:0,back:1});
+const point=(type,id,x,y)=>{const c=canvas(),r=c.getBoundingClientRect();c.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerType:'touch',pointerId:id,isPrimary:id===11,button:0,clientX:r.left+x*r.width,clientY:r.top+y*r.height}));};
+const centroid=(side)=>{const c=canvas(),a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;const col=side?[72,199,201]:[224,111,134];let x=0,y=0,n=0;for(let i=0;i<a.length;i+=4)if(a[i]===col[0]&&a[i+1]===col[1]&&a[i+2]===col[2]){const p=i/4;x+=p%c.width;y+=Math.floor(p/c.width);n++;}return {x:x/n,y:y/n,n};};
+window.qa={open,tick,pad,point,centroid,close:closeFelixAirHockey,world:()=>world,closed:()=>closed,owns:felixAirHockeyOwnsPad,isOpen:isFelixAirHockeyOpen,partner:()=>felixAirHockeyPartnerCanMove(world,dialog(),'pad:1'),sleep:()=>felixAirHockeyWorldCanSleep(world,dialog())};
+document.querySelector('#open').onclick=()=>open();
+</script></body></html>

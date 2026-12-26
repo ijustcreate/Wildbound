@@ -56,7 +56,7 @@ import {travelFromDevMinimap} from './src/dev-minimap-travel.mjs';
 import {placeWildboundChessOverlay,chessTablePartner,chessWorldCanSleep} from './src/wildbound-chess-ui.mjs';
 import {ChessBackdrop} from './src/chess-suspension.mjs';
 import {joinPocketConsole,openPocketGame,placePocketConsole,pocketArcadeActive,pocketGamePrompt,releasePocketController,startReadyPocketGame} from './src/holiday-pocket-game.mjs';
-import {closeFelixArcadeCabinet,felixArcadeOwnsPad,felixArcadePartnerCanMove,felixArcadeWorldCanSleep,tickFelixArcadeCabinet} from './src/felix-arcade-cabinet.mjs';
+import {closeFelixArcadeCabinet,handleFelixArcadePadDisconnect,felixArcadeOwnsPad,felixArcadePartnerCanMove,felixArcadeWorldCanSleep,tickFelixArcadeCabinet} from './src/felix-arcade-cabinet.mjs';
 import {syncNothingDesktopFrame} from './src/wildbound-desktop-portal.mjs';
 import { controllerGlyph } from './src/controller-glyphs.mjs';
 import { openControllerKeyboard, navigateControllerKeyboard } from "./src/controller-keyboard.mjs";
@@ -2253,7 +2253,7 @@ function handleControllerDisconnect(index) {
   lobbyLanding?.releasePads.delete(index);
   modalControllerHeld.delete(index);
   chessExitHeld.delete(index);
-  if(felixArcadeOwnsPad(index))closeFelixArcadeCabinet('controller-disconnected');
+  handleFelixArcadePadDisconnect(index);
   const player=game.players.find(p=>p.device==='pad:'+index);
   if (screen === "play" && player) {
     releasePocketController(game,player.id);
@@ -2303,7 +2303,7 @@ function dialogController(pad, previous) {
   const dialog = [...document.querySelectorAll("dialog[open]")].at(-1);
   if (!dialog) return;
   const menuButtons=controllerMenuButtons(pad);
-  if(dialog.dataset.ownerDevice && dialog.dataset.ownerDevice!=='pad:'+pad.index){
+  if(dialog.dataset.ownerDevice && dialog.dataset.ownerDevice!=='pad:'+pad.index&&!dialog.acceptsFelixArcadePad?.(pad.index)){
     if(!dialog.stepWildboundChessExit?.(pad,previous,menuButtons))dialog.stepWildboundChessJoin?.(pad,previous,menuButtons);
     return;
   }
@@ -2493,7 +2493,7 @@ function inputFrame() {
   // two is still waiting to be processed in this same input frame.
   const chessWasOpen = document.querySelector('#wildbound-chess[open]');
   const arcadeWasOpen = document.querySelector('#felix-arcade-cabinet[open]');
-  if(arcadeWasOpen?.dataset.ownerDevice==='keyboard'){
+  if(arcadeWasOpen&&!felixArcadePartnerCanMove(game,arcadeWasOpen,'keyboard')){
     for(const key of keys)arcadeKeyboardRelease.add(key);
     keys.clear();mouse.down=false;mouse.dash=false;
   }
@@ -2501,7 +2501,7 @@ function inputFrame() {
     chessExitHeld.set(pad.index,new Set(Array.from(pad.buttons).flatMap((b,i)=>b.pressed?[i]:[])));
     // Chess and the visiting explorer retain movement. Only cabinet owner's
     // stick must return to neutral before gameplay can resume underneath.
-    if(chessWasOpen||arcadeWasOpen.dataset.ownerDevice!=='pad:'+pad.index)modalControllerHeld.delete(pad.index);
+    if(chessWasOpen||arcadeWasOpen.dataset.game!=='air-hockey'&&!felixArcadeOwnsPad(pad.index))modalControllerHeld.delete(pad.index);
   }
   for (const rawPad of pads) {
     let pad=rawPad;
@@ -2555,7 +2555,7 @@ function inputFrame() {
       seenControllerClaims.add(claimKey);
     } else if (claimSupported) {
       if (active && document.hasFocus()) {
-        const chessTap=openDialog?.wildboundChessJoinGesture?.(pad,previous,controllerMenuButtons(pad));
+        const chessTap=openDialog?.wildboundChessJoinGesture?.(pad,previous,controllerMenuButtons(pad))||openDialog?.felixAirHockeyJoinGesture?.(pad,previous,controllerMenuButtons(pad))||(openDialog?.acceptsFelixArcadePad?.(pad.index)&&!!pad.buttons[controllerMenuButtons(pad).confirm]?.pressed);
         const snapshot=chessTap?{...pad,index:pad.index,id:pad.id,connected:pad.connected,axes:Array.from(pad.axes),buttons:Array.from(pad.buttons,b=>({pressed:b.pressed,value:b.value}))}:null;
         requestControllerClaim(pad, claimKey,
           screen==='lobby' && !modal && (lobbyLanding?.active ? active : rising && !pad.buttons[9]?.pressed),
@@ -2568,7 +2568,7 @@ function inputFrame() {
     if(lobbyLanding?.waitingForRelease(pad)){inputs[device]={};previousPads.set(pad.index,pad.buttons.map(b=>b.pressed));continue;}
     if(lobbyLanding?.active&&!modal&&(active||pendingControllerJoins.has(claimKey))&&lobbyLanding.activate(device,pad)){pendingControllerJoins.delete(claimKey);pendingControllerSettings.delete(claimKey);inputs[device]={};previousPads.set(pad.index,pad.buttons.map(b=>b.pressed));continue;}
     if(modal&&openDialog.id!=='wildbound-chess'&&
-      (openDialog.id!=='felix-arcade-cabinet'||openDialog.dataset.ownerDevice===device))modalControllerHeld.add(pad.index);
+      (openDialog.id!=='felix-arcade-cabinet'||openDialog.dataset.game==='air-hockey'||felixArcadeOwnsPad(pad.index)))modalControllerHeld.add(pad.index);
     if(!modal&&modalControllerHeld.has(pad.index)){
       if(pad.buttons.some(b=>b.pressed)||pad.axes.some(v=>Math.abs(v)>.35)){inputs[device]={};previousPads.set(pad.index,pad.buttons.map(b=>b.pressed));continue;}
       modalControllerHeld.delete(pad.index);

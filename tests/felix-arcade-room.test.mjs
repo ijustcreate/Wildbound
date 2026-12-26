@@ -1,14 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {LOBBY_FLOOR} from '../src/lobby-geometry.mjs';
-import {FELIX_ARCADE_ROOM,FELIX_ARCADE_NAME,FELIX_ARCADE_SCALE,FELIX_ARCADE_FLOOR,FELIX_ARCADE_BOUNDS,FELIX_ARCADE_HEARTH,FELIX_ARCADE_PRIMARY,FELIX_ARCADE_CABINETS,FELIX_ARCADE_FURNITURE,arcadeCabinetAccess,arcadeCabinetFootprint,felixArcadeBlocked,nearestArcadeCabinet} from '../src/felix-arcade-layout.mjs';
+import {FELIX_ARCADE_ROOM,FELIX_ARCADE_NAME,FELIX_ARCADE_SCALE,FELIX_ARCADE_FLOOR,FELIX_ARCADE_BOUNDS,FELIX_ARCADE_HEARTH,FELIX_ARCADE_PRIMARY,FELIX_ARCADE_CABINETS,FELIX_ARCADE_FURNITURE,arcadeCabinetAccess,arcadeCabinetFootprint,felixArcadeBlocked,nearestArcadeCabinet,nearArcadeAirHockey,FELIX_ARCADE_AIR_HOCKEY} from '../src/felix-arcade-layout.mjs';
 import {CABINET_SPRITE_SIZE,CABINET_SPRITE_ROWS} from '../src/felix-arcade-cabinet-pixels.mjs';
 test('the separate arcade uses exact normalized lobby dimensions',()=>{
  assert.equal(FELIX_ARCADE_ROOM,'felix-arcade');assert.equal(FELIX_ARCADE_NAME,'Felix’s Arcade');
  assert.deepEqual(FELIX_ARCADE_FLOOR,Object.fromEntries(Object.entries(LOBBY_FLOOR).map(([k,v])=>[k,v*FELIX_ARCADE_SCALE])));
  assert.equal(FELIX_ARCADE_BOUNDS.w,520);assert.equal(FELIX_ARCADE_BOUNDS.h,320);
  assert.equal(FELIX_ARCADE_CABINETS.length,11);
- assert.equal(FELIX_ARCADE_CABINETS.filter(c=>c.playable).length,1);
+ assert.deepEqual(FELIX_ARCADE_CABINETS.filter(c=>c.playable).map(c=>c.id),['star-runner','midnight-hunt','crystal-stack','ironwood-siege','burrow-blitz','bubble-burrow','underhold','frog-crossing','wilds-duel','wildbound-rally','prize-claw']);
+ assert.equal(FELIX_ARCADE_PRIMARY.id,'midnight-hunt');
 });
 test('all seven cabinet designs have eight distinct, nonempty transparent-clipped pixel directions',()=>{
  const {w,h,x,y}=CABINET_SPRITE_SIZE;assert.equal(Object.keys(CABINET_SPRITE_ROWS).length,7);
@@ -22,7 +23,7 @@ test('all seven cabinet designs have eight distinct, nonempty transparent-clippe
   }
  }
 });
-test('cabinet bodies collide, control approaches are accessible, and only Midnight Hunt is playable',()=>{
+test('cabinet bodies collide, control approaches are accessible, and each approach activates its own cabinet',()=>{
  for(const c of FELIX_ARCADE_CABINETS){
   const f=arcadeCabinetFootprint(c),a=arcadeCabinetAccess(c);
   assert.ok(f.hx>0&&f.hy>0);assert.equal(felixArcadeBlocked(c.x,c.y,7),true,c.id);
@@ -59,4 +60,23 @@ test('stale actor can separate from a fixture but cannot enter a new body',()=>{
  assert.equal(felixArcadeBlocked(a.x,a.y,8),true);
  assert.equal(felixArcadeBlocked(b.x,b.y,8,a),false);
  assert.equal(felixArcadeBlocked(a.x,a.y,8,b),true);
+});
+
+test('air hockey table has solid body and independently reachable interaction edges',()=>{
+ const t=FELIX_ARCADE_AIR_HOCKEY;
+ assert.equal(t.kind,'air-hockey');
+ assert.equal(felixArcadeBlocked(t.x,t.y,7),true);
+ for(const a of [{x:t.x-t.hx-12,y:t.y},{x:t.x+t.hx+12,y:t.y},{x:t.x,y:t.y-t.hy-12},{x:t.x,y:t.y+t.hy+12}]){
+   assert.equal(felixArcadeBlocked(a.x,a.y,7),false);
+   assert.equal(nearArcadeAirHockey({...a,hp:100}),true);
+ }
+ assert.equal(nearArcadeAirHockey({x:260,y:103,hp:100}),false);
+});
+
+test('native radar/base capture draws every playable marquee and special fixture without exception',async()=>{
+ const {drawArcadeMapFixtures}=await import('../src/felix-arcade-room-art.mjs');
+ let calls=0;
+ const c={fillRect(){calls++},save(){},restore(){},beginPath(){},rect(){},clip(){},drawImage(){calls++}};
+ assert.doesNotThrow(()=>drawArcadeMapFixtures(c));
+ assert.ok(calls>1000);
 });

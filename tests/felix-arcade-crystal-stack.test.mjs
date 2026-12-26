@@ -1,0 +1,132 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createCrystalStackGame,crystalStackCells,crystalStackBag,CRYSTAL_STACK_COLS as C,CRYSTAL_STACK_ROWS as R} from '../src/felix-arcade-crystal-stack.mjs';
+const release=g=>g.update(0,{});
+function press(g,input,dt=0){release(g);g.update(dt,input);release(g);}
+function tick(g,seconds,input={}){for(let i=0;i<Math.ceil(seconds*120);i++)g.update(1/120,input);}
+function settle(g){tick(g,.16);}
+const occupancy=g=>g.inspect().board.flat().filter(Boolean).length;
+function playPlacement(g,p){
+ const s=g.inspect();
+ if(p.hold)press(g,{secondary:true});
+ const v=g.inspect().active;
+ if(!v)return false;
+ for(let i=0;i<(p.rotation-v.rotation+4)%4;i++)press(g,{action:true});
+ let steps=0;
+ while(g.inspect().active&&g.inspect().active.x!==p.x&&steps++<20){
+  const a=g.inspect().active,dx=Math.sign(p.x-a.x);press(g,{x:dx});
+  if(g.inspect().active?.x===a.x)break;
+ }
+ if(!g.inspect().active||g.inspect().active.x!==p.x||g.inspect().active.rotation!==p.rotation)return false;
+ press(g,{y:-1});settle(g);return true;
+}
+function options(board,type,hold=false){
+ const can=(cells,x,y)=>cells.every(([cx,cy])=>cx+x>=0&&cx+x<C&&cy+y<R&&cy+y>=-4&&(cy+y<0||board[cy+y][cx+x]===0));
+ const out=[];
+ for(let n=0;n<4;n++){
+  if(type==='O'&&n)continue;
+  const cells=crystalStackCells(type,n);
+  for(let x=-3;x<C;x++){
+   let y=-1;if(!can(cells,x,y))continue;
+   while(can(cells,x,y+1))y++;
+   if(cells.some(([,cy])=>cy+y<0))continue;
+   let b=board.map(r=>r.slice());for(const [cx,cy] of cells)b[cy+y][cx+x]=1;
+   const oldHeight=b.length;b=b.filter(r=>r.some(v=>!v));const cleared=oldHeight-b.length;
+   while(b.length<R)b.unshift(new Array(C).fill(0));
+   let heights=[],holes=0,wells=0;
+   for(let xx=0;xx<C;xx++){
+    let top=b.findIndex(row=>row[xx]);if(top<0){heights.push(0);continue;}
+    heights.push(R-top);for(let yy=top;yy<R;yy++)if(!b[yy][xx])holes++;
+   }
+   const agg=heights.reduce((a,v)=>a+v,0),bump=heights.slice(1).reduce((a,h,i)=>a+Math.abs(h-heights[i]),0),max=Math.max(...heights);
+   for(let xx=0;xx<C;xx++)wells+=Math.max(0,Math.min(heights[xx-1]??R,heights[xx+1]??R)-heights[xx]-2);
+   out.push({rotation:n,x,hold,rating:cleared*4-agg*.51-holes*4.2-bump*.45-max*.15-wells*.35-(hold?.04:0)});
+  }
+ }
+ return out;
+}
+function autoTurn(g){
+ const s=g.inspect();if(!s.active)return false;
+ let choices=options(s.board,s.active.type);
+ if(!s.holdUsed){const h=s.held||s.queue[0];choices=choices.concat(options(s.board,h,true));}
+ choices.sort((a,b)=>b.rating-a.rating);
+ // We never mutate engine state; public input-only progression.
+ const p=choices[0];return p&&playPlacement(g,p);
+}
+test('licensed bitmask shape data covers exactly four distinct cells in every rotation',()=>{
+ for(const type of ['I','J','L','O','S','T','Z'])for(let r=0;r<4;r++){
+  const cells=crystalStackCells(type,r);assert.equal(cells.length,4);assert.equal(new Set(cells.map(v=>v.join(','))).size,4);assert.ok(cells.every(([x,y])=>x>=0&&x<4&&y>=0&&y<4));
+ }
+});
+test('seven-bag fair and deterministic',()=>{
+ for(let seed=0;seed<50;seed++){const a=crystalStackBag(seed);assert.equal(new Set(a).size,7);assert.deepEqual(a,crystalStackBag(seed));}
+ assert.notDeepEqual(crystalStackBag(1),crystalStackBag(2));
+});
+test('title/start, next preview and seeded bag stream',()=>{
+ const g=createCrystalStackGame({seed:39}),h=createCrystalStackGame({seed:39});
+ assert.equal(g.getState().mode,'title');assert.ok(g.start());assert.ok(h.start());
+ assert.deepEqual(g.inspect(),h.inspect());assert.equal(g.getState().next.length,3);
+ const s=g.inspect();assert.equal(new Set([s.active.type,...s.queue.slice(0,6)]).size,7);
+ assert.equal(s.board.length,R);assert.ok(s.board.every(row=>row.length===C));
+});
+test('left/right edge and autorepeat, collision and wall kicks',()=>{
+ const g=createCrystalStackGame({seed:8});g.start();const a=g.inspect().active;
+ press(g,{x:-1});assert.equal(g.inspect().active.x,a.x-1);
+ tick(g,.65,{x:-1});release(g);
+ const b=g.inspect().active;assert.ok(b.cells.every(([x])=>x>=0&&x<C));
+ assert.ok(b.x<=a.x-2);
+ press(g,{action:true});const d=g.inspect().active;assert.ok(d.cells.every(([x])=>x>=0&&x<C));
+ if(d.type!=='O')assert.notEqual(d.rotation,b.rotation);
+ tick(g,.65,{x:1});release(g);const right=g.inspect().active;
+ assert.ok(right.cells.every(([x])=>x>=0&&x<C));
+ press(g,{fire:true});assert.ok(g.inspect().active.cells.every(([x])=>x>=0&&x<C));
+});
+test('edge rotation and hold cannot retrigger from a held button',()=>{
+ const g=createCrystalStackGame({seed:8});g.start();let a=g.inspect().active;
+ tick(g,.06,{action:true});assert.equal(g.inspect().active.rotation,a.type==='O'?0:1);
+ release(g);press(g,{fire:true});assert.equal(g.inspect().active.rotation,0);
+ const type=g.inspect().active.type,next=g.getState().next[0];press(g,{secondary:true});
+ let s=g.inspect();assert.equal(s.held,type);assert.equal(s.active.type,next);assert.equal(s.holdUsed,true);
+ press(g,{secondary:true});assert.equal(g.inspect().active.type,next);
+ press(g,{y:-1});settle(g);assert.equal(g.inspect().holdUsed,false);
+ const newType=g.inspect().active.type;press(g,{secondary:true});assert.equal(g.inspect().active.type,type);assert.equal(g.inspect().held,newType);
+});
+test('soft/gravity drop and lock delay; hard drop locks exactly once per press',()=>{
+ const g=createCrystalStackGame({seed:8});g.start();const a=g.inspect().active;tick(g,.22,{y:1});
+ assert.ok(g.inspect().active.y>=a.y+3);assert.ok(g.getState().score>=3);release(g);
+ const before=g.inspect().active.y;tick(g,.9);assert.ok(g.inspect().active.y>before);
+ const p=g.inspect().ghost,dist=p.y-g.inspect().active.y,beforeScore=g.getState().score;
+ g.update(0,{y:-1});assert.equal(g.getState().pieces,1);assert.equal(g.getState().score,beforeScore+2*dist);
+ assert.equal(occupancy(g),4);tick(g,.17,{y:-1});assert.equal(g.getState().pieces,1);
+ release(g);press(g,{y:-1});assert.equal(g.getState().pieces,2);assert.equal(occupancy(g),8);
+ const h=createCrystalStackGame({seed:8});h.start();
+ // soft to the bottom, then stop: piece waits on surface for lock delay.
+ for(let i=0;i<240&&h.inspect().active.y!==h.inspect().ghost.y;i++)h.update(.01,{y:1});
+ assert.equal(h.inspect().active.y,h.inspect().ghost.y);assert.equal(h.getState().pieces,0);
+ release(h);tick(h,.2);assert.equal(h.getState().pieces,0);tick(h,.26);assert.equal(h.getState().pieces,1);
+});
+test('pause freezes board and time; restart retains high score; dispose safe',()=>{
+ const reports=[],g=createCrystalStackGame({seed:8,highScore:123,onStateChange:m=>reports.push(m)});
+ g.start();press(g,{y:-1});const before=g.inspect(),best=g.getState().highScore;
+ assert.ok(g.setPaused(true));tick(g,1.2,{x:1,y:-1,action:true,secondary:true});assert.deepEqual(g.inspect().board,before.board);
+ assert.equal(g.getState().time,before.state.time);
+ assert.ok(g.setPaused(false));release(g);assert.ok(g.restart());assert.equal(g.getState().score,0);assert.equal(g.getState().highScore,best);
+ assert.equal(g.getState().lines,0);assert.ok(reports.some(r=>r.mode==='paused'));assert.ok(g.dispose());assert.equal(g.update(.1,{y:1}),false);assert.equal(g.restart(),false);assert.equal(g.draw(),false);
+});
+test('real input-only player clears many rows, increases levels, and wins',()=>{
+ const g=createCrystalStackGame({seed:12,rules:{targetLines:100}});g.start();
+ for(let n=0;n<900&&g.getState().mode==='playing';n++){assert.ok(autoTurn(g),'placement '+n+' '+JSON.stringify(g.getState()));}
+ const s=g.getState();assert.equal(s.mode,'won');assert.ok(s.lines>=100);assert.ok(s.level>=11);assert.ok(s.score>3000);assert.equal(s.highScore,s.score);
+ assert.ok(g.inspect().board.every(row=>row.some(v=>!v)));
+});
+test('normal play tops out, preserves score, and restarts',()=>{
+ const g=createCrystalStackGame({seed:11});g.start();
+ for(let n=0;n<100&&g.getState().mode==='playing';n++){press(g,{y:-1});settle(g);}
+ assert.equal(g.getState().mode,'lost');const score=g.getState().highScore;assert.ok(score>0);assert.ok(g.restart());assert.equal(g.getState().mode,'playing');assert.equal(occupancy(g),0);assert.equal(g.getState().highScore,score);
+});
+test('inspect is a copy, and callbacks are bounded to meaningful state changes',()=>{
+ const calls=[],g=createCrystalStackGame({seed:2,onStateChange:s=>calls.push(s)});
+ g.start();const i=g.inspect();i.board[0][0]=5;i.queue[0]='bad';i.active.x=99;
+ assert.equal(g.inspect().board[0][0],0);assert.notEqual(g.inspect().queue[0],'bad');assert.notEqual(g.inspect().active.x,99);
+ const count=calls.length;tick(g,.2);assert.equal(calls.length,count);press(g,{y:-1});assert.ok(calls.length>count);
+});

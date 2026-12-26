@@ -1,3 +1,4 @@
+import {sanitizeClawStock} from './felix-arcade-claw-stock.mjs';
 import {retireLanternBoardState} from './wild-board-cards.mjs';
 import {createTrainRuntime} from './train-test.mjs';
 import {packTrainDesign, unpackTrainDesign, validateTrainDesign} from './train-design.mjs';
@@ -14,7 +15,7 @@ import {HOGWARTS_DUELLING_CLUB} from './hogwarts-duelling-club-layout.mjs';
 import {sanitizeDesktopRips} from './wildbound-desktop-rifts.mjs';
 
 const TRAIN_PROGRESS=[
- 'whaleStartedAt','hearthLit',
+ 'whaleStartedAt','hearthLit','felixArcadeClaw',
  'cove','digging','brinebell','cutHarborPlants','liveBrinebellRoutes','greyhavenHorses','reedwatch',
  'distance','speed','throttle','engine','time','driver','doors','roof','derailed','emergencyBrake','homeStart','finalGame',
  'autoStationStop','requestedStop','lastArrivalKey','lastStationStop','passengerRest','conductor','railwayTicket','conductorDestination','conductorWhistles',
@@ -121,6 +122,7 @@ export function restoreWildLands(record) {
  ensureNorthernRailStops(train);
  restoreWildHomestead(design,record.homestead);
  for(const key of TRAIN_PROGRESS)if(record.progress[key]!==undefined)train[key]=record.progress[key];
+ if(record.progress.felixArcadeClaw!==undefined)train.felixArcadeClaw=sanitizeClawStock(record.progress.felixArcadeClaw)??{version:1,runId:'claw-invalid',seed:1,entries:[]};
  retireLanternBoardState(train.homesteadBoard);
  if(record.progress.desktopRips)train.desktopRips=sanitizeDesktopRips(record.progress.desktopRips);
  const order=train.railwayTicket||train.conductorDestination;
