@@ -1,0 +1,3440 @@
+{
+  "name": "Mr Tumnus-inspired Woodland Faun",
+  "kind": "native-style pixel-art prototype, not imported",
+  "dimensions": [
+    48,
+    48
+  ],
+  "directions": [
+    "S",
+    "SW",
+    "W",
+    "NW",
+    "N",
+    "NE",
+    "E",
+    "SE"
+  ],
+  "origin": [
+    24,
+    43
+  ],
+  "animation_rows": [
+    "idle",
+    "walk_left_contact",
+    "walk_pass_a",
+    "walk_right_contact",
+    "walk_pass_b"
+  ],
+  "parts_rows": [
+    "tail",
+    "far_arm",
+    "far_thigh",
+    "far_shin",
+    "far_hoof",
+    "near_thigh",
+    "near_shin",
+    "near_hoof",
+    "torso",
+    "head",
+    "hair",
+    "horns",
+    "scarf",
+    "near_arm",
+    "umbrella"
+  ],
+  "layers": {
+    "S": {
+      "back_to_front": [
+        "tail",
+        "far_arm",
+        "far_thigh",
+        "far_shin",
+        "far_hoof",
+        "near_thigh",
+        "near_shin",
+        "near_hoof",
+        "torso",
+        "head",
+        "hair",
+        "horns",
+        "scarf",
+        "umbrella",
+        "near_arm"
+      ],
+      "pivots": {
+        "origin": [
+          24,
+          43
+        ],
+        "head": [
+          24,
+          15
+        ],
+        "neck": [
+          24,
+          17
+        ],
+        "pelvis": [
+          24,
+          26
+        ],
+        "hands": {
+          "far": [
+            15.5,
+            28
+          ],
+          "near": [
+            31.5,
+            27
+          ]
+        },
+        "legs": {
+          "far": {
+            "hip": [
+              20,
+              26
+            ],
+            "knee": [
+              18.5,
+              33
+            ],
+            "hock": [
+              19.5,
+              39
+            ],
+            "hoof": [
+              19.5,
+              41
+            ]
+          },
+          "near": {
+            "hip": [
+              28,
+              26
+            ],
+            "knee": [
+              28.5,
+              33
+            ],
+            "hock": [
+              27.5,
+              39
+            ],
+            "hoof": [
+              27.5,
+              41
+            ]
+          }
+        }
+      }
+    },
+    "SW": {
+      "back_to_front": [
+        "tail",
+        "far_arm",
+        "far_thigh",
+        "far_shin",
+        "far_hoof",
+        "near_thigh",
+        "near_shin",
+        "near_hoof",
+        "torso",
+        "head",
+        "hair",
+        "horns",
+        "scarf",
+        "umbrella",
+        "near_arm"
+      ],
+      "pivots": {
+        "origin": [
+          24,
+          43
+        ],
+        "head": [
+          22,
+          15
+        ],
+        "neck": [
+          24,
+          17
+        ],
+        "pelvis": [
+          24,
+          26
+        ],
+        "hands": {
+          "far": [
+            29.5,
+            28
+          ],
+          "near": [
+            14.5,
+            27
+          ]
+        },
+        "legs": {
+          "far": {
+            "hip": [
+              26,
+              26
+            ],
+            "knee": [
+              25.5,
+              33
+            ],
+            "hock": [
+              26.5,
+              39
+            ],
+            "hoof": [
+              25.5,
+              41
+            ]
+          },
+          "near": {
+            "hip": [
+              20,
+              26
+            ],
+            "knee": [
+              19.5,
+              33
+            ],
+            "hock": [
+              20.5,
+              40
+            ],
+            "hoof": [
+              19.5,
+              42
+            ]
+          }
+        }
+      }
+    },
+    "W": {
+      "back_to_front": [
+        "tail",
+        "far_arm",
+        "far_thigh",
+        "far_shin",
+        "far_hoof",
+        "near_thigh",
+        "near_shin",
+        "near_hoof",
+        "torso",
+        "head",
+        "hair",
+        "horns",
+        "scarf",
+        "umbrella",
+        "near_arm"
+      ],
+      "pivots": {
+        "origin": [
+          24,
+          43
+        ],
+        "head": [
+          20,
+          15
+        ],
+        "neck": [
+          22,
+          17
+        ],
+        "pelvis": [
+          22,
+          26
+        ],
+        "hands": {
+          "far": [
+            24.5,
+            28
+          ],
+          "near": [
+            15.5,
+            27
+          ]
+        },
+        "legs": {
+          "far": {
+            "hip": [
+              24,
+              26
+            ],
+            "knee": [
+              22.5,
+              33
+            ],
+            "hock": [
+              24.5,
+              39
+            ],
+            "hoof": [
+              22.5,
+              41
+            ]
+          },
+          "near": {
+            "hip": [
+              20,
+              26
+            ],
+            "knee": [
+              18.5,
+              33
+            ],
+            "hock": [
+              20.5,
+              40
+            ],
+            "hoof": [
+              18.5,
+              42
+            ]
+          }
+        }
+      }
+    },
+    "NW": {
+      "back_to_front": [
+        "tail",
+        "far_arm",
+        "far_thigh",
+        "far_shin",
+        "far_hoof",
+        "near_thigh",
+        "near_shin",
+        "near_hoof",
+        "torso",
+        "scarf",
+        "head",
+        "horns",
+        "hair",
+        "umbrella",
+        "near_arm"
+      ],
+      "pivots": {
+        "origin": [
+          24,
+          43
+        ],
+        "head": [
+          22,
+          15
+        ],
+        "neck": [
+          24,
+          17
+        ],
+        "pelvis": [
+          24,
+          26
+        ],
+        "hands": {
+          "far": [
+            29.5,
+            28
+          ],
+          "near": [
+            14.5,
+            27
+          ]
+        },
+        "legs": {
+          "far": {
+            "hip": [
+              26,
+              26
+            ],
+            "knee": [
+              25.5,
+              33
+            ],
+            "hock": [
+              26.5,
+              39
+            ],
+            "hoof": [
+              25.5,
+              41
+            ]
+          },
+          "near": {
+            "hip": [
+              20,
+              26
+            ],
+            "knee": [
+              19.5,
+              33
+            ],
+            "hock": [
+              20.5,
+              40
+            ],
+            "hoof": [
+              19.5,
+              42
+            ]
+          }
+        }
+      }
+    },
+    "N": {
+      "back_to_front": [
+        "tail",
+        "far_arm",
+        "far_thigh",
+        "far_shin",
+        "far_hoof",
+        "near_thigh",
+        "near_shin",
+        "near_hoof",
+        "torso",
+        "scarf",
+        "head",
+        "horns",
+        "hair",
+        "umbrella",
+        "near_arm"
+      ],
+      "pivots": {
+        "origin": [
+          24,
+          43
+        ],
+        "head": [
+          24,
+          15
+        ],
+        "neck": [
+          24,
+          17
+        ],
+        "pelvis": [
+          24,
+          26
+        ],
+        "hands": {
+          "far": [
+            31.5,
+            28
+          ],
+          "near": [
+            15.5,
+            27
+          ]
+        },
+        "legs": {
+          "far": {
+            "hip": [
+              28,
+              26
+            ],
+            "knee": [
+              26.5,
+              33
+            ],
+            "hock": [
+              27.5,
+              39
+            ],
+            "hoof": [
+              27.5,
+              41
+            ]
+          },
+          "near": {
+            "hip": [
+              20,
+              26
+            ],
+            "knee": [
+              20.5,
+              33
+            ],
+            "hock": [
+              19.5,
+              39
+            ],
+            "hoof": [
+              19.5,
+              41
+            ]
+          }
+        }
+      }
+    },
+    "NE": {
+      "back_to_front": [
+        "tail",
+        "far_arm",
+        "far_thigh",
+        "far_shin",
+        "far_hoof",
+        "near_thigh",
+        "near_shin",
+        "near_hoof",
+        "torso",
+        "scarf",
+        "head",
+        "horns",
+        "hair",
+        "umbrella",
+        "near_arm"
+      ],
+      "pivots": {
+        "origin": [
+          24,
+          43
+        ],
+        "head": [
+          24,
+          15
+        ],
+        "neck": [
+          24,
+          17
+        ],
+        "pelvis": [
+          24,
+          26
+        ],
+        "hands": {
+          "far": [
+            17.5,
+            28
+          ],
+          "near": [
+            32.5,
+            27
+          ]
+        },
+        "legs": {
+          "far": {
+            "hip": [
+              20,
+              26
+            ],
+            "knee": [
+              21.5,
+              33
+            ],
+            "hock": [
+              20.5,
+              39
+            ],
+            "hoof": [
+              21.5,
+              41
+            ]
+          },
+          "near": {
+            "hip": [
+              26,
+              26
+            ],
+            "knee": [
+              27.5,
+              33
+            ],
+            "hock": [
+              26.5,
+              40
+            ],
+            "hoof": [
+              27.5,
+              42
+            ]
+          }
+        }
+      }
+    },
+    "E": {
+      "back_to_front": [
+        "tail",
+        "far_arm",
+        "far_thigh",
+        "far_shin",
+        "far_hoof",
+        "near_thigh",
+        "near_shin",
+        "near_hoof",
+        "torso",
+        "head",
+        "hair",
+        "horns",
+        "scarf",
+        "umbrella",
+        "near_arm"
+      ],
+      "pivots": {
+        "origin": [
+          24,
+          43
+        ],
+        "head": [
+          26,
+          15
+        ],
+        "neck": [
+          24,
+          17
+        ],
+        "pelvis": [
+          24,
+          26
+        ],
+        "hands": {
+          "far": [
+            22.5,
+            28
+          ],
+          "near": [
+            31.5,
+            27
+          ]
+        },
+        "legs": {
+          "far": {
+            "hip": [
+              22,
+              26
+            ],
+            "knee": [
+              24.5,
+              33
+            ],
+            "hock": [
+              22.5,
+              39
+            ],
+            "hoof": [
+              24.5,
+              41
+            ]
+          },
+          "near": {
+            "hip": [
+              26,
+              26
+            ],
+            "knee": [
+              28.5,
+              33
+            ],
+            "hock": [
+              26.5,
+              40
+            ],
+            "hoof": [
+              28.5,
+              42
+            ]
+          }
+        }
+      }
+    },
+    "SE": {
+      "back_to_front": [
+        "tail",
+        "far_arm",
+        "far_thigh",
+        "far_shin",
+        "far_hoof",
+        "near_thigh",
+        "near_shin",
+        "near_hoof",
+        "torso",
+        "head",
+        "hair",
+        "horns",
+        "scarf",
+        "umbrella",
+        "near_arm"
+      ],
+      "pivots": {
+        "origin": [
+          24,
+          43
+        ],
+        "head": [
+          24,
+          15
+        ],
+        "neck": [
+          24,
+          17
+        ],
+        "pelvis": [
+          24,
+          26
+        ],
+        "hands": {
+          "far": [
+            17.5,
+            28
+          ],
+          "near": [
+            32.5,
+            27
+          ]
+        },
+        "legs": {
+          "far": {
+            "hip": [
+              20,
+              26
+            ],
+            "knee": [
+              21.5,
+              33
+            ],
+            "hock": [
+              20.5,
+              39
+            ],
+            "hoof": [
+              21.5,
+              41
+            ]
+          },
+          "near": {
+            "hip": [
+              26,
+              26
+            ],
+            "knee": [
+              27.5,
+              33
+            ],
+            "hock": [
+              26.5,
+              40
+            ],
+            "hoof": [
+              27.5,
+              42
+            ]
+          }
+        }
+      }
+    }
+  },
+  "cells": {
+    "assembled": [
+      {
+        "direction": "S",
+        "animation": "idle",
+        "rect": [
+          0,
+          0,
+          48,
+          48
+        ],
+        "bounds": [
+          12,
+          2,
+          39,
+          43
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "S",
+        "animation": "walk_left_contact",
+        "rect": [
+          0,
+          48,
+          48,
+          48
+        ],
+        "bounds": [
+          12,
+          1,
+          39,
+          43
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "S",
+        "animation": "walk_pass_a",
+        "rect": [
+          0,
+          96,
+          48,
+          48
+        ],
+        "bounds": [
+          12,
+          2,
+          39,
+          43
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "S",
+        "animation": "walk_right_contact",
+        "rect": [
+          0,
+          144,
+          48,
+          48
+        ],
+        "bounds": [
+          12,
+          1,
+          39,
+          43
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "S",
+        "animation": "walk_pass_b",
+        "rect": [
+          0,
+          192,
+          48,
+          48
+        ],
+        "bounds": [
+          12,
+          2,
+          39,
+          43
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "SW",
+        "animation": "idle",
+        "rect": [
+          48,
+          0,
+          48,
+          48
+        ],
+        "bounds": [
+          8,
+          2,
+          35,
+          44
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "SW",
+        "animation": "walk_left_contact",
+        "rect": [
+          48,
+          48,
+          48,
+          48
+        ],
+        "bounds": [
+          8,
+          1,
+          35,
+          43
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "SW",
+        "animation": "walk_pass_a",
+        "rect": [
+          48,
+          96,
+          48,
+          48
+        ],
+        "bounds": [
+          8,
+          2,
+          35,
+          44
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "SW",
+        "animation": "walk_right_contact",
+        "rect": [
+          48,
+          144,
+          48,
+          48
+        ],
+        "bounds": [
+          6,
+          1,
+          35,
+          44
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "SW",
+        "animation": "walk_pass_b",
+        "rect": [
+          48,
+          192,
+          48,
+          48
+        ],
+        "bounds": [
+          8,
+          2,
+          35,
+          44
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "W",
+        "animation": "idle",
+        "rect": [
+          96,
+          0,
+          48,
+          48
+        ],
+        "bounds": [
+          8,
+          2,
+          31,
+          44
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "W",
+        "animation": "walk_left_contact",
+        "rect": [
+          96,
+          48,
+          48,
+          48
+        ],
+        "bounds": [
+          10,
+          1,
+          31,
+          43
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "W",
+        "animation": "walk_pass_a",
+        "rect": [
+          96,
+          96,
+          48,
+          48
+        ],
+        "bounds": [
+          8,
+          2,
+          31,
+          44
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "W",
+        "animation": "walk_right_contact",
+        "rect": [
+          96,
+          144,
+          48,
+          48
+        ],
+        "bounds": [
+          8,
+          1,
+          31,
+          44
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "W",
+        "animation": "walk_pass_b",
+        "rect": [
+          96,
+          192,
+          48,
+          48
+        ],
+        "bounds": [
+          8,
+          2,
+          31,
+          44
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "NW",
+        "animation": "idle",
+        "rect": [
+          144,
+          0,
+          48,
+          48
+        ],
+        "bounds": [
+          8,
+          2,
+          35,
+          44
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "NW",
+        "animation": "walk_left_contact",
+        "rect": [
+          144,
+          48,
+          48,
+          48
+        ],
+        "bounds": [
+          8,
+          1,
+          35,
+          43
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "NW",
+        "animation": "walk_pass_a",
+        "rect": [
+          144,
+          96,
+          48,
+          48
+        ],
+        "bounds": [
+          8,
+          2,
+          35,
+          44
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "NW",
+        "animation": "walk_right_contact",
+        "rect": [
+          144,
+          144,
+          48,
+          48
+        ],
+        "bounds": [
+          6,
+          1,
+          35,
+          44
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "NW",
+        "animation": "walk_pass_b",
+        "rect": [
+          144,
+          192,
+          48,
+          48
+        ],
+        "bounds": [
+          8,
+          2,
+          35,
+          44
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "N",
+        "animation": "idle",
+        "rect": [
+          192,
+          0,
+          48,
+          48
+        ],
+        "bounds": [
+          8,
+          2,
+          37,
+          43
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "N",
+        "animation": "walk_left_contact",
+        "rect": [
+          192,
+          48,
+          48,
+          48
+        ],
+        "bounds": [
+          8,
+          1,
+          37,
+          43
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "N",
+        "animation": "walk_pass_a",
+        "rect": [
+          192,
+          96,
+          48,
+          48
+        ],
+        "bounds": [
+          8,
+          2,
+          37,
+          43
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "N",
+        "animation": "walk_right_contact",
+        "rect": [
+          192,
+          144,
+          48,
+          48
+        ],
+        "bounds": [
+          8,
+          1,
+          37,
+          43
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "N",
+        "animation": "walk_pass_b",
+        "rect": [
+          192,
+          192,
+          48,
+          48
+        ],
+        "bounds": [
+          8,
+          2,
+          37,
+          43
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "NE",
+        "animation": "idle",
+        "rect": [
+          240,
+          0,
+          48,
+          48
+        ],
+        "bounds": [
+          14,
+          2,
+          41,
+          44
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "NE",
+        "animation": "walk_left_contact",
+        "rect": [
+          240,
+          48,
+          48,
+          48
+        ],
+        "bounds": [
+          14,
+          1,
+          39,
+          43
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "NE",
+        "animation": "walk_pass_a",
+        "rect": [
+          240,
+          96,
+          48,
+          48
+        ],
+        "bounds": [
+          14,
+          2,
+          41,
+          44
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "NE",
+        "animation": "walk_right_contact",
+        "rect": [
+          240,
+          144,
+          48,
+          48
+        ],
+        "bounds": [
+          14,
+          1,
+          41,
+          44
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "NE",
+        "animation": "walk_pass_b",
+        "rect": [
+          240,
+          192,
+          48,
+          48
+        ],
+        "bounds": [
+          14,
+          2,
+          41,
+          44
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "E",
+        "animation": "idle",
+        "rect": [
+          288,
+          0,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          2,
+          39,
+          44
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "E",
+        "animation": "walk_left_contact",
+        "rect": [
+          288,
+          48,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          1,
+          39,
+          43
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "E",
+        "animation": "walk_pass_a",
+        "rect": [
+          288,
+          96,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          2,
+          39,
+          44
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "E",
+        "animation": "walk_right_contact",
+        "rect": [
+          288,
+          144,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          1,
+          41,
+          44
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "E",
+        "animation": "walk_pass_b",
+        "rect": [
+          288,
+          192,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          2,
+          39,
+          44
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "SE",
+        "animation": "idle",
+        "rect": [
+          336,
+          0,
+          48,
+          48
+        ],
+        "bounds": [
+          14,
+          2,
+          41,
+          44
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "SE",
+        "animation": "walk_left_contact",
+        "rect": [
+          336,
+          48,
+          48,
+          48
+        ],
+        "bounds": [
+          14,
+          1,
+          39,
+          43
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "SE",
+        "animation": "walk_pass_a",
+        "rect": [
+          336,
+          96,
+          48,
+          48
+        ],
+        "bounds": [
+          14,
+          2,
+          41,
+          44
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "SE",
+        "animation": "walk_right_contact",
+        "rect": [
+          336,
+          144,
+          48,
+          48
+        ],
+        "bounds": [
+          14,
+          1,
+          41,
+          44
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      },
+      {
+        "direction": "SE",
+        "animation": "walk_pass_b",
+        "rect": [
+          336,
+          192,
+          48,
+          48
+        ],
+        "bounds": [
+          14,
+          2,
+          41,
+          44
+        ],
+        "origin": [
+          24,
+          43
+        ]
+      }
+    ],
+    "parts": [
+      {
+        "part": "tail",
+        "direction": "S",
+        "rect": [
+          0,
+          0,
+          48,
+          48
+        ],
+        "bounds": null
+      },
+      {
+        "part": "far_arm",
+        "direction": "S",
+        "rect": [
+          0,
+          48,
+          48,
+          48
+        ],
+        "bounds": [
+          14,
+          18,
+          21,
+          31
+        ]
+      },
+      {
+        "part": "far_thigh",
+        "direction": "S",
+        "rect": [
+          0,
+          96,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          25,
+          25,
+          36
+        ]
+      },
+      {
+        "part": "far_shin",
+        "direction": "S",
+        "rect": [
+          0,
+          144,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          32,
+          23,
+          42
+        ]
+      },
+      {
+        "part": "far_hoof",
+        "direction": "S",
+        "rect": [
+          0,
+          192,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          38,
+          23,
+          43
+        ]
+      },
+      {
+        "part": "near_thigh",
+        "direction": "S",
+        "rect": [
+          0,
+          240,
+          48,
+          48
+        ],
+        "bounds": [
+          24,
+          25,
+          33,
+          36
+        ]
+      },
+      {
+        "part": "near_shin",
+        "direction": "S",
+        "rect": [
+          0,
+          288,
+          48,
+          48
+        ],
+        "bounds": [
+          24,
+          32,
+          33,
+          42
+        ]
+      },
+      {
+        "part": "near_hoof",
+        "direction": "S",
+        "rect": [
+          0,
+          336,
+          48,
+          48
+        ],
+        "bounds": [
+          24,
+          38,
+          31,
+          43
+        ]
+      },
+      {
+        "part": "torso",
+        "direction": "S",
+        "rect": [
+          0,
+          384,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          16,
+          31,
+          30
+        ]
+      },
+      {
+        "part": "head",
+        "direction": "S",
+        "rect": [
+          0,
+          432,
+          48,
+          48
+        ],
+        "bounds": [
+          12,
+          5,
+          37,
+          21
+        ]
+      },
+      {
+        "part": "hair",
+        "direction": "S",
+        "rect": [
+          0,
+          480,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          3,
+          33,
+          13
+        ]
+      },
+      {
+        "part": "horns",
+        "direction": "S",
+        "rect": [
+          0,
+          528,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          2,
+          31,
+          8
+        ]
+      },
+      {
+        "part": "scarf",
+        "direction": "S",
+        "rect": [
+          0,
+          576,
+          48,
+          48
+        ],
+        "bounds": [
+          18,
+          17,
+          29,
+          30
+        ]
+      },
+      {
+        "part": "near_arm",
+        "direction": "S",
+        "rect": [
+          0,
+          624,
+          48,
+          48
+        ],
+        "bounds": [
+          26,
+          18,
+          35,
+          30
+        ]
+      },
+      {
+        "part": "umbrella",
+        "direction": "S",
+        "rect": [
+          0,
+          672,
+          48,
+          48
+        ],
+        "bounds": [
+          31,
+          22,
+          39,
+          40
+        ]
+      },
+      {
+        "part": "tail",
+        "direction": "SW",
+        "rect": [
+          48,
+          0,
+          48,
+          48
+        ],
+        "bounds": null
+      },
+      {
+        "part": "far_arm",
+        "direction": "SW",
+        "rect": [
+          48,
+          48,
+          48,
+          48
+        ],
+        "bounds": [
+          26,
+          18,
+          33,
+          31
+        ]
+      },
+      {
+        "part": "far_thigh",
+        "direction": "SW",
+        "rect": [
+          48,
+          96,
+          48,
+          48
+        ],
+        "bounds": [
+          22,
+          25,
+          31,
+          36
+        ]
+      },
+      {
+        "part": "far_shin",
+        "direction": "SW",
+        "rect": [
+          48,
+          144,
+          48,
+          48
+        ],
+        "bounds": [
+          24,
+          32,
+          29,
+          42
+        ]
+      },
+      {
+        "part": "far_hoof",
+        "direction": "SW",
+        "rect": [
+          48,
+          192,
+          48,
+          48
+        ],
+        "bounds": [
+          22,
+          38,
+          29,
+          43
+        ]
+      },
+      {
+        "part": "near_thigh",
+        "direction": "SW",
+        "rect": [
+          48,
+          240,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          25,
+          25,
+          36
+        ]
+      },
+      {
+        "part": "near_shin",
+        "direction": "SW",
+        "rect": [
+          48,
+          288,
+          48,
+          48
+        ],
+        "bounds": [
+          18,
+          32,
+          23,
+          43
+        ]
+      },
+      {
+        "part": "near_hoof",
+        "direction": "SW",
+        "rect": [
+          48,
+          336,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          39,
+          23,
+          44
+        ]
+      },
+      {
+        "part": "torso",
+        "direction": "SW",
+        "rect": [
+          48,
+          384,
+          48,
+          48
+        ],
+        "bounds": [
+          18,
+          16,
+          31,
+          30
+        ]
+      },
+      {
+        "part": "head",
+        "direction": "SW",
+        "rect": [
+          48,
+          432,
+          48,
+          48
+        ],
+        "bounds": [
+          12,
+          5,
+          35,
+          21
+        ]
+      },
+      {
+        "part": "hair",
+        "direction": "SW",
+        "rect": [
+          48,
+          480,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          3,
+          31,
+          17
+        ]
+      },
+      {
+        "part": "horns",
+        "direction": "SW",
+        "rect": [
+          48,
+          528,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          2,
+          31,
+          8
+        ]
+      },
+      {
+        "part": "scarf",
+        "direction": "SW",
+        "rect": [
+          48,
+          576,
+          48,
+          48
+        ],
+        "bounds": [
+          18,
+          17,
+          29,
+          30
+        ]
+      },
+      {
+        "part": "near_arm",
+        "direction": "SW",
+        "rect": [
+          48,
+          624,
+          48,
+          48
+        ],
+        "bounds": [
+          12,
+          18,
+          23,
+          30
+        ]
+      },
+      {
+        "part": "umbrella",
+        "direction": "SW",
+        "rect": [
+          48,
+          672,
+          48,
+          48
+        ],
+        "bounds": [
+          8,
+          21,
+          15,
+          40
+        ]
+      },
+      {
+        "part": "tail",
+        "direction": "W",
+        "rect": [
+          96,
+          0,
+          48,
+          48
+        ],
+        "bounds": [
+          24,
+          24,
+          31,
+          32
+        ]
+      },
+      {
+        "part": "far_arm",
+        "direction": "W",
+        "rect": [
+          96,
+          48,
+          48,
+          48
+        ],
+        "bounds": [
+          22,
+          18,
+          29,
+          31
+        ]
+      },
+      {
+        "part": "far_thigh",
+        "direction": "W",
+        "rect": [
+          96,
+          96,
+          48,
+          48
+        ],
+        "bounds": [
+          20,
+          25,
+          29,
+          36
+        ]
+      },
+      {
+        "part": "far_shin",
+        "direction": "W",
+        "rect": [
+          96,
+          144,
+          48,
+          48
+        ],
+        "bounds": [
+          20,
+          32,
+          27,
+          42
+        ]
+      },
+      {
+        "part": "far_hoof",
+        "direction": "W",
+        "rect": [
+          96,
+          192,
+          48,
+          48
+        ],
+        "bounds": [
+          20,
+          38,
+          27,
+          43
+        ]
+      },
+      {
+        "part": "near_thigh",
+        "direction": "W",
+        "rect": [
+          96,
+          240,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          25,
+          25,
+          36
+        ]
+      },
+      {
+        "part": "near_shin",
+        "direction": "W",
+        "rect": [
+          96,
+          288,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          32,
+          23,
+          43
+        ]
+      },
+      {
+        "part": "near_hoof",
+        "direction": "W",
+        "rect": [
+          96,
+          336,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          39,
+          23,
+          44
+        ]
+      },
+      {
+        "part": "torso",
+        "direction": "W",
+        "rect": [
+          96,
+          384,
+          48,
+          48
+        ],
+        "bounds": [
+          18,
+          16,
+          29,
+          30
+        ]
+      },
+      {
+        "part": "head",
+        "direction": "W",
+        "rect": [
+          96,
+          432,
+          48,
+          48
+        ],
+        "bounds": [
+          14,
+          5,
+          31,
+          21
+        ]
+      },
+      {
+        "part": "hair",
+        "direction": "W",
+        "rect": [
+          96,
+          480,
+          48,
+          48
+        ],
+        "bounds": [
+          14,
+          3,
+          29,
+          17
+        ]
+      },
+      {
+        "part": "horns",
+        "direction": "W",
+        "rect": [
+          96,
+          528,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          2,
+          29,
+          9
+        ]
+      },
+      {
+        "part": "scarf",
+        "direction": "W",
+        "rect": [
+          96,
+          576,
+          48,
+          48
+        ],
+        "bounds": [
+          18,
+          17,
+          29,
+          30
+        ]
+      },
+      {
+        "part": "near_arm",
+        "direction": "W",
+        "rect": [
+          96,
+          624,
+          48,
+          48
+        ],
+        "bounds": [
+          14,
+          18,
+          23,
+          30
+        ]
+      },
+      {
+        "part": "umbrella",
+        "direction": "W",
+        "rect": [
+          96,
+          672,
+          48,
+          48
+        ],
+        "bounds": [
+          8,
+          21,
+          16,
+          40
+        ]
+      },
+      {
+        "part": "tail",
+        "direction": "NW",
+        "rect": [
+          144,
+          0,
+          48,
+          48
+        ],
+        "bounds": [
+          18,
+          24,
+          25,
+          32
+        ]
+      },
+      {
+        "part": "far_arm",
+        "direction": "NW",
+        "rect": [
+          144,
+          48,
+          48,
+          48
+        ],
+        "bounds": [
+          26,
+          18,
+          33,
+          31
+        ]
+      },
+      {
+        "part": "far_thigh",
+        "direction": "NW",
+        "rect": [
+          144,
+          96,
+          48,
+          48
+        ],
+        "bounds": [
+          22,
+          25,
+          31,
+          36
+        ]
+      },
+      {
+        "part": "far_shin",
+        "direction": "NW",
+        "rect": [
+          144,
+          144,
+          48,
+          48
+        ],
+        "bounds": [
+          24,
+          32,
+          29,
+          42
+        ]
+      },
+      {
+        "part": "far_hoof",
+        "direction": "NW",
+        "rect": [
+          144,
+          192,
+          48,
+          48
+        ],
+        "bounds": [
+          22,
+          38,
+          29,
+          43
+        ]
+      },
+      {
+        "part": "near_thigh",
+        "direction": "NW",
+        "rect": [
+          144,
+          240,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          25,
+          25,
+          36
+        ]
+      },
+      {
+        "part": "near_shin",
+        "direction": "NW",
+        "rect": [
+          144,
+          288,
+          48,
+          48
+        ],
+        "bounds": [
+          18,
+          32,
+          23,
+          43
+        ]
+      },
+      {
+        "part": "near_hoof",
+        "direction": "NW",
+        "rect": [
+          144,
+          336,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          39,
+          23,
+          44
+        ]
+      },
+      {
+        "part": "torso",
+        "direction": "NW",
+        "rect": [
+          144,
+          384,
+          48,
+          48
+        ],
+        "bounds": [
+          18,
+          16,
+          31,
+          30
+        ]
+      },
+      {
+        "part": "head",
+        "direction": "NW",
+        "rect": [
+          144,
+          432,
+          48,
+          48
+        ],
+        "bounds": [
+          12,
+          5,
+          35,
+          20
+        ]
+      },
+      {
+        "part": "hair",
+        "direction": "NW",
+        "rect": [
+          144,
+          480,
+          48,
+          48
+        ],
+        "bounds": [
+          14,
+          3,
+          31,
+          19
+        ]
+      },
+      {
+        "part": "horns",
+        "direction": "NW",
+        "rect": [
+          144,
+          528,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          2,
+          31,
+          8
+        ]
+      },
+      {
+        "part": "scarf",
+        "direction": "NW",
+        "rect": [
+          144,
+          576,
+          48,
+          48
+        ],
+        "bounds": [
+          18,
+          17,
+          29,
+          31
+        ]
+      },
+      {
+        "part": "near_arm",
+        "direction": "NW",
+        "rect": [
+          144,
+          624,
+          48,
+          48
+        ],
+        "bounds": [
+          12,
+          18,
+          23,
+          30
+        ]
+      },
+      {
+        "part": "umbrella",
+        "direction": "NW",
+        "rect": [
+          144,
+          672,
+          48,
+          48
+        ],
+        "bounds": [
+          8,
+          21,
+          15,
+          40
+        ]
+      },
+      {
+        "part": "tail",
+        "direction": "N",
+        "rect": [
+          192,
+          0,
+          48,
+          48
+        ],
+        "bounds": [
+          18,
+          24,
+          25,
+          32
+        ]
+      },
+      {
+        "part": "far_arm",
+        "direction": "N",
+        "rect": [
+          192,
+          48,
+          48,
+          48
+        ],
+        "bounds": [
+          26,
+          18,
+          35,
+          31
+        ]
+      },
+      {
+        "part": "far_thigh",
+        "direction": "N",
+        "rect": [
+          192,
+          96,
+          48,
+          48
+        ],
+        "bounds": [
+          24,
+          25,
+          33,
+          36
+        ]
+      },
+      {
+        "part": "far_shin",
+        "direction": "N",
+        "rect": [
+          192,
+          144,
+          48,
+          48
+        ],
+        "bounds": [
+          24,
+          32,
+          31,
+          42
+        ]
+      },
+      {
+        "part": "far_hoof",
+        "direction": "N",
+        "rect": [
+          192,
+          192,
+          48,
+          48
+        ],
+        "bounds": [
+          24,
+          38,
+          31,
+          43
+        ]
+      },
+      {
+        "part": "near_thigh",
+        "direction": "N",
+        "rect": [
+          192,
+          240,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          25,
+          25,
+          36
+        ]
+      },
+      {
+        "part": "near_shin",
+        "direction": "N",
+        "rect": [
+          192,
+          288,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          32,
+          25,
+          42
+        ]
+      },
+      {
+        "part": "near_hoof",
+        "direction": "N",
+        "rect": [
+          192,
+          336,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          38,
+          23,
+          43
+        ]
+      },
+      {
+        "part": "torso",
+        "direction": "N",
+        "rect": [
+          192,
+          384,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          16,
+          31,
+          30
+        ]
+      },
+      {
+        "part": "head",
+        "direction": "N",
+        "rect": [
+          192,
+          432,
+          48,
+          48
+        ],
+        "bounds": [
+          12,
+          5,
+          37,
+          20
+        ]
+      },
+      {
+        "part": "hair",
+        "direction": "N",
+        "rect": [
+          192,
+          480,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          3,
+          33,
+          19
+        ]
+      },
+      {
+        "part": "horns",
+        "direction": "N",
+        "rect": [
+          192,
+          528,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          2,
+          31,
+          8
+        ]
+      },
+      {
+        "part": "scarf",
+        "direction": "N",
+        "rect": [
+          192,
+          576,
+          48,
+          48
+        ],
+        "bounds": [
+          18,
+          17,
+          29,
+          31
+        ]
+      },
+      {
+        "part": "near_arm",
+        "direction": "N",
+        "rect": [
+          192,
+          624,
+          48,
+          48
+        ],
+        "bounds": [
+          14,
+          18,
+          21,
+          30
+        ]
+      },
+      {
+        "part": "umbrella",
+        "direction": "N",
+        "rect": [
+          192,
+          672,
+          48,
+          48
+        ],
+        "bounds": [
+          8,
+          21,
+          16,
+          40
+        ]
+      },
+      {
+        "part": "tail",
+        "direction": "NE",
+        "rect": [
+          240,
+          0,
+          48,
+          48
+        ],
+        "bounds": [
+          18,
+          24,
+          25,
+          32
+        ]
+      },
+      {
+        "part": "far_arm",
+        "direction": "NE",
+        "rect": [
+          240,
+          48,
+          48,
+          48
+        ],
+        "bounds": [
+          14,
+          18,
+          23,
+          31
+        ]
+      },
+      {
+        "part": "far_thigh",
+        "direction": "NE",
+        "rect": [
+          240,
+          96,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          25,
+          25,
+          36
+        ]
+      },
+      {
+        "part": "far_shin",
+        "direction": "NE",
+        "rect": [
+          240,
+          144,
+          48,
+          48
+        ],
+        "bounds": [
+          18,
+          32,
+          25,
+          42
+        ]
+      },
+      {
+        "part": "far_hoof",
+        "direction": "NE",
+        "rect": [
+          240,
+          192,
+          48,
+          48
+        ],
+        "bounds": [
+          18,
+          38,
+          25,
+          43
+        ]
+      },
+      {
+        "part": "near_thigh",
+        "direction": "NE",
+        "rect": [
+          240,
+          240,
+          48,
+          48
+        ],
+        "bounds": [
+          22,
+          25,
+          31,
+          36
+        ]
+      },
+      {
+        "part": "near_shin",
+        "direction": "NE",
+        "rect": [
+          240,
+          288,
+          48,
+          48
+        ],
+        "bounds": [
+          24,
+          32,
+          31,
+          43
+        ]
+      },
+      {
+        "part": "near_hoof",
+        "direction": "NE",
+        "rect": [
+          240,
+          336,
+          48,
+          48
+        ],
+        "bounds": [
+          24,
+          39,
+          31,
+          44
+        ]
+      },
+      {
+        "part": "torso",
+        "direction": "NE",
+        "rect": [
+          240,
+          384,
+          48,
+          48
+        ],
+        "bounds": [
+          18,
+          16,
+          31,
+          30
+        ]
+      },
+      {
+        "part": "head",
+        "direction": "NE",
+        "rect": [
+          240,
+          432,
+          48,
+          48
+        ],
+        "bounds": [
+          14,
+          5,
+          37,
+          20
+        ]
+      },
+      {
+        "part": "hair",
+        "direction": "NE",
+        "rect": [
+          240,
+          480,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          3,
+          33,
+          19
+        ]
+      },
+      {
+        "part": "horns",
+        "direction": "NE",
+        "rect": [
+          240,
+          528,
+          48,
+          48
+        ],
+        "bounds": [
+          18,
+          2,
+          33,
+          8
+        ]
+      },
+      {
+        "part": "scarf",
+        "direction": "NE",
+        "rect": [
+          240,
+          576,
+          48,
+          48
+        ],
+        "bounds": [
+          18,
+          17,
+          29,
+          31
+        ]
+      },
+      {
+        "part": "near_arm",
+        "direction": "NE",
+        "rect": [
+          240,
+          624,
+          48,
+          48
+        ],
+        "bounds": [
+          26,
+          18,
+          35,
+          30
+        ]
+      },
+      {
+        "part": "umbrella",
+        "direction": "NE",
+        "rect": [
+          240,
+          672,
+          48,
+          48
+        ],
+        "bounds": [
+          33,
+          22,
+          41,
+          40
+        ]
+      },
+      {
+        "part": "tail",
+        "direction": "E",
+        "rect": [
+          288,
+          0,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          24,
+          23,
+          32
+        ]
+      },
+      {
+        "part": "far_arm",
+        "direction": "E",
+        "rect": [
+          288,
+          48,
+          48,
+          48
+        ],
+        "bounds": [
+          18,
+          18,
+          25,
+          31
+        ]
+      },
+      {
+        "part": "far_thigh",
+        "direction": "E",
+        "rect": [
+          288,
+          96,
+          48,
+          48
+        ],
+        "bounds": [
+          18,
+          25,
+          29,
+          36
+        ]
+      },
+      {
+        "part": "far_shin",
+        "direction": "E",
+        "rect": [
+          288,
+          144,
+          48,
+          48
+        ],
+        "bounds": [
+          20,
+          32,
+          29,
+          42
+        ]
+      },
+      {
+        "part": "far_hoof",
+        "direction": "E",
+        "rect": [
+          288,
+          192,
+          48,
+          48
+        ],
+        "bounds": [
+          20,
+          38,
+          29,
+          43
+        ]
+      },
+      {
+        "part": "near_thigh",
+        "direction": "E",
+        "rect": [
+          288,
+          240,
+          48,
+          48
+        ],
+        "bounds": [
+          22,
+          25,
+          33,
+          36
+        ]
+      },
+      {
+        "part": "near_shin",
+        "direction": "E",
+        "rect": [
+          288,
+          288,
+          48,
+          48
+        ],
+        "bounds": [
+          24,
+          32,
+          33,
+          43
+        ]
+      },
+      {
+        "part": "near_hoof",
+        "direction": "E",
+        "rect": [
+          288,
+          336,
+          48,
+          48
+        ],
+        "bounds": [
+          24,
+          39,
+          33,
+          44
+        ]
+      },
+      {
+        "part": "torso",
+        "direction": "E",
+        "rect": [
+          288,
+          384,
+          48,
+          48
+        ],
+        "bounds": [
+          20,
+          16,
+          31,
+          30
+        ]
+      },
+      {
+        "part": "head",
+        "direction": "E",
+        "rect": [
+          288,
+          432,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          5,
+          35,
+          21
+        ]
+      },
+      {
+        "part": "hair",
+        "direction": "E",
+        "rect": [
+          288,
+          480,
+          48,
+          48
+        ],
+        "bounds": [
+          18,
+          3,
+          33,
+          17
+        ]
+      },
+      {
+        "part": "horns",
+        "direction": "E",
+        "rect": [
+          288,
+          528,
+          48,
+          48
+        ],
+        "bounds": [
+          20,
+          2,
+          33,
+          9
+        ]
+      },
+      {
+        "part": "scarf",
+        "direction": "E",
+        "rect": [
+          288,
+          576,
+          48,
+          48
+        ],
+        "bounds": [
+          20,
+          17,
+          31,
+          30
+        ]
+      },
+      {
+        "part": "near_arm",
+        "direction": "E",
+        "rect": [
+          288,
+          624,
+          48,
+          48
+        ],
+        "bounds": [
+          24,
+          18,
+          35,
+          30
+        ]
+      },
+      {
+        "part": "umbrella",
+        "direction": "E",
+        "rect": [
+          288,
+          672,
+          48,
+          48
+        ],
+        "bounds": [
+          31,
+          22,
+          39,
+          40
+        ]
+      },
+      {
+        "part": "tail",
+        "direction": "SE",
+        "rect": [
+          336,
+          0,
+          48,
+          48
+        ],
+        "bounds": null
+      },
+      {
+        "part": "far_arm",
+        "direction": "SE",
+        "rect": [
+          336,
+          48,
+          48,
+          48
+        ],
+        "bounds": [
+          14,
+          18,
+          23,
+          31
+        ]
+      },
+      {
+        "part": "far_thigh",
+        "direction": "SE",
+        "rect": [
+          336,
+          96,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          25,
+          25,
+          36
+        ]
+      },
+      {
+        "part": "far_shin",
+        "direction": "SE",
+        "rect": [
+          336,
+          144,
+          48,
+          48
+        ],
+        "bounds": [
+          18,
+          32,
+          25,
+          42
+        ]
+      },
+      {
+        "part": "far_hoof",
+        "direction": "SE",
+        "rect": [
+          336,
+          192,
+          48,
+          48
+        ],
+        "bounds": [
+          18,
+          38,
+          25,
+          43
+        ]
+      },
+      {
+        "part": "near_thigh",
+        "direction": "SE",
+        "rect": [
+          336,
+          240,
+          48,
+          48
+        ],
+        "bounds": [
+          22,
+          25,
+          31,
+          36
+        ]
+      },
+      {
+        "part": "near_shin",
+        "direction": "SE",
+        "rect": [
+          336,
+          288,
+          48,
+          48
+        ],
+        "bounds": [
+          24,
+          32,
+          31,
+          43
+        ]
+      },
+      {
+        "part": "near_hoof",
+        "direction": "SE",
+        "rect": [
+          336,
+          336,
+          48,
+          48
+        ],
+        "bounds": [
+          24,
+          39,
+          31,
+          44
+        ]
+      },
+      {
+        "part": "torso",
+        "direction": "SE",
+        "rect": [
+          336,
+          384,
+          48,
+          48
+        ],
+        "bounds": [
+          18,
+          16,
+          31,
+          30
+        ]
+      },
+      {
+        "part": "head",
+        "direction": "SE",
+        "rect": [
+          336,
+          432,
+          48,
+          48
+        ],
+        "bounds": [
+          14,
+          5,
+          37,
+          21
+        ]
+      },
+      {
+        "part": "hair",
+        "direction": "SE",
+        "rect": [
+          336,
+          480,
+          48,
+          48
+        ],
+        "bounds": [
+          16,
+          3,
+          33,
+          17
+        ]
+      },
+      {
+        "part": "horns",
+        "direction": "SE",
+        "rect": [
+          336,
+          528,
+          48,
+          48
+        ],
+        "bounds": [
+          18,
+          2,
+          33,
+          8
+        ]
+      },
+      {
+        "part": "scarf",
+        "direction": "SE",
+        "rect": [
+          336,
+          576,
+          48,
+          48
+        ],
+        "bounds": [
+          18,
+          17,
+          29,
+          30
+        ]
+      },
+      {
+        "part": "near_arm",
+        "direction": "SE",
+        "rect": [
+          336,
+          624,
+          48,
+          48
+        ],
+        "bounds": [
+          26,
+          18,
+          35,
+          30
+        ]
+      },
+      {
+        "part": "umbrella",
+        "direction": "SE",
+        "rect": [
+          336,
+          672,
+          48,
+          48
+        ],
+        "bounds": [
+          33,
+          22,
+          41,
+          40
+        ]
+      }
+    ]
+  },
+  "notes": "Idle and walk use native 48px transparent cells. Preserve anchor; full-layer planes in idle parts are already in assembled coordinates. Pivot data intentionally supplied as reviewable placement guide, not native Wildbound rig schema."
+}
