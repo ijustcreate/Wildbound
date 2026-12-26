@@ -108,7 +108,7 @@ test('owner tray survives session reload and a full pack without auto-claiming',
  a.inventory[31]=null;claim(owner);assert.equal(owner.getState().reserved,0);assert.equal(a.inventory[31].type,item.type);assert.equal(a.inventory[31].captureContainer,'empty_jar');
 });
 test('claw starts and parks over physical shaft; closing jaws gently nudge neighbouring loose stock',()=>{
- const {g,p}=newNative();const stock=ensureClawStock(g);
+ const {g,p}=newNative();const stock=g.trainTest.felixArcadeClaw=createClawStock(17,'claw-nudge-17');
  const entries=stock.entries;for(let i=0;i<entries.length;i++)entries[i].status='claimed';
  const grabbed=entries[0],neighbor=entries[1];Object.assign(grabbed,{type:'potion',qty:1,x:54,z:30,status:'stock'});Object.assign(neighbor,{type:'potion',qty:1,x:64.4,z:30,status:'stock'});
  const machine=createClawGame({game:g,hero:p});machine.start();
