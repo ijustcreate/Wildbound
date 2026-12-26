@@ -6,6 +6,8 @@ import {forestNightActive,forestNightField,prepareForestNightWisps} from './nigh
 import {carProject as projectRvBed} from './car-projection.mjs';
 import {broomTrailParticles,drawBroomTrailParticle} from './broom-trail.mjs';
 import {WARDROBE_ROOM,WARDROBE_ROOM_BOUNDS} from './wardrobe-room-layout.mjs';
+import {FELIX_ARCADE_ROOM,FELIX_ARCADE_BOUNDS} from './felix-arcade-layout.mjs';
+import {drawFelixArcadeScene} from './felix-arcade-room-scene.mjs';
 import {ALIEN_CAVE_ROOM,ALIEN_CAVE_BOUNDS} from './frozen-alien-cave.mjs';
 import {drawAlienCaveScene,drawAlienExteriorPassage} from './frozen-alien-cave-art.mjs';
 import {drawWardrobeScene} from './wardrobe-room-scene.mjs';
@@ -762,7 +764,7 @@ function paintTrainTestMap(renderer,g,w,h){
  if(d.activeRoom===TWILIGHT_PYRAMID_ROOM){drawVoidPyramidRoomMap(renderer,g,w,h);return;}
  if(inHogwarts(g)){drawHogwartsMap(renderer,g,w,h);return;}
  if(drawScoobyCaseMap(renderer,g,w,h))return;
- if(inDiagon(g)||d.activeRoom===WARDROBE_ROOM||d.activeRoom===ALIEN_CAVE_ROOM){drawSupplementalAreaMap(renderer,g,w,h);return;}
+ if(inDiagon(g)||d.activeRoom===WARDROBE_ROOM||d.activeRoom===ALIEN_CAVE_ROOM||d.activeRoom===FELIX_ARCADE_ROOM){drawSupplementalAreaMap(renderer,g,w,h);return;}
  if(drawWildLandsRealmMap(renderer,g,w,h))return;
  const hollow=d.activeRoom===HOLLOW_ROOM,ship=pirateShip(g),party=g.players.filter(p=>!p.room);
  const story=castleStory(d.activeRoom);
@@ -919,7 +921,7 @@ function drawTrainScene(renderer,g,dt){
  const costs={},start=performance.now();let last=start;const mark=name=>{const now=performance.now();costs[name]=now-last;last=now;};
  syncStationAssets(g);
  const t=g.trainTest,d=t.design,{w,h}=renderer.resize(),ctx=renderer.ctx,hollow=d.activeRoom===HOLLOW_ROOM,pitch=inQuidditch(g),arena=inDiagonArena(g);
- const cottage=d.activeRoom===COTTAGE,vault=d.activeRoom===VAULTS,den=d.activeRoom===DEN,cove=d.activeRoom===COVE,caverns=cove||cottage||vault||d.activeRoom==='caverns',pyramidRoom=d.activeRoom===TWILIGHT_PYRAMID_ROOM||trialRoom(d.activeRoom),showRailway=!onCourt(t)&&!den&&!hollow&&!caverns&&!pyramidRoom;
+ const cottage=d.activeRoom===COTTAGE,vault=d.activeRoom===VAULTS,den=d.activeRoom===DEN,cove=d.activeRoom===COVE,caverns=cove||cottage||vault||d.activeRoom==='caverns',pyramidRoom=d.activeRoom===TWILIGHT_PYRAMID_ROOM||trialRoom(d.activeRoom),showRailway=d.activeRoom!==FELIX_ARCADE_ROOM&&!onCourt(t)&&!den&&!hollow&&!caverns&&!pyramidRoom;
  const motion=renderer.trainMotionFrame?.train===t?renderer.trainMotionFrame:null;
  const party=g.players.filter(p=>!p.room).map(p=>presentTrainActor(motion,greyhavenOutlawActor(g,expeditionPlayerPresentation(g,p))));
  const timing=t.profileTravel?travelProfile(costs,party):null;
@@ -1013,8 +1015,8 @@ function drawTrainScene(renderer,g,dt){
 
  // Follow at the same native zoom as the surface; keep an enclosed room in
  // view instead of panning into empty black beyond its exterior walls.
- if((d.activeRoom===WARDROBE_ROOM||d.activeRoom===ALIEN_CAVE_ROOM)&&!renderer.cameraOverride){
-  const room=d.activeRoom===ALIEN_CAVE_ROOM?ALIEN_CAVE_BOUNDS:WARDROBE_ROOM_BOUNDS,hx=w/(2*zoom),hy=h/(2*zoom);
+ if((d.activeRoom===WARDROBE_ROOM||d.activeRoom===ALIEN_CAVE_ROOM||d.activeRoom===FELIX_ARCADE_ROOM)&&!renderer.cameraOverride){
+  const room=d.activeRoom===FELIX_ARCADE_ROOM?FELIX_ARCADE_BOUNDS:d.activeRoom===ALIEN_CAVE_ROOM?ALIEN_CAVE_BOUNDS:WARDROBE_ROOM_BOUNDS,hx=w/(2*zoom),hy=h/(2*zoom);
   focus.x=hx*2>=room.w?room.left+room.w/2:clamp(focus.x,room.left+hx,room.right-hx);
   focus.y=hy*2>=room.h?room.top+room.h/2:clamp(focus.y,room.top+hy,room.bottom-hy);
  }
@@ -1046,7 +1048,8 @@ function drawTrainScene(renderer,g,dt){
   withRailService(t,viewService,()=>observeRailwayTicketView(t,bounds,renderer.cameraOwnerIds));
  const showShip=ship&&!t.wildLandsOverview&&visible(ship,490);
  const showVoidPyramid=d.wildLands&&!d.activeRoom&&t.activeTwilightReality&&visible(NORTH_PYRAMID,400);
- ctx.fillStyle=d.activeRoom===WARDROBE_ROOM?'#181a1d':pyramidRoom?'#100c1b':lockboxes?'#171822':story||hogwarts||mystery?'#161820':d.wildLands?'#235765':'#31553b';ctx.fillRect(0,0,w,h);ctx.save();applyWorldCamera(ctx,camera,w,h);
+ ctx.fillStyle=d.activeRoom===FELIX_ARCADE_ROOM?'#13151f':d.activeRoom===WARDROBE_ROOM?'#181a1d':pyramidRoom?'#100c1b':lockboxes?'#171822':story||hogwarts||mystery?'#161820':d.wildLands?'#235765':'#31553b';ctx.fillRect(0,0,w,h);ctx.save();applyWorldCamera(ctx,camera,w,h);
+ if(d.activeRoom===FELIX_ARCADE_ROOM){t.preparing=false;g.scenery=[];drawFelixArcadeScene(renderer,g,w,h,bounds,party,trainPrompt);return;}
  if(d.activeRoom===ALIEN_CAVE_ROOM){t.preparing=false;g.scenery=[];drawAlienCaveScene(renderer,g,w,h,bounds,party,trainPrompt);return;}
  if(d.activeRoom===WARDROBE_ROOM){t.preparing=false;g.scenery=[];drawWardrobeScene(renderer,g,w,h,bounds,party,trainPrompt);return;}
  if(pyramidRoom){drawVoidPyramidRoomScene(renderer,g,w,h,bounds,party,followingHeroes,trainPrompt);return;}

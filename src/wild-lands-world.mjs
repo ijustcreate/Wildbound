@@ -52,7 +52,9 @@ export const WILD_LANDS_REDWOOD_DESTINATIONS=[REDWOOD_SITE,{...REDWOOD_LAKE,appr
 export const WILD_LANDS_EXIT={x:8000,y:5600};
 export const wildHash=(x,y)=>{let n=Math.imul(x|0,374761393)^Math.imul(y|0,668265263);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;};
 export const wildLandsBiome=sketchBiome;
+import {FELIX_ARCADE_ROOM} from './felix-arcade-layout.mjs';
 function resolveWildLandsSurface(d,x,y,sketch){
+ if(d.activeRoom===FELIX_ARCADE_ROOM)return 'grass';
  if(d.activeRoom===COVE)return pool(x,y)<1?'water':'grass';
  if(d.activeRoom===COTTAGE||d.activeRoom===VAULTS||d.activeRoom===DEN||scoobyCase(d.activeRoom))return 'grass';
  if(isLighthouseRoom(d))return 'grass';
@@ -148,7 +150,7 @@ export function nearbyShadowGate(g,p){
 function nearbyWildGate(g,p){
  const shadow=nearbyShadowGate(g,p);if(shadow)return shadow;
  const t=g.trainTest,d=t?.design;
- if(!d?.wildLands||d.activeRoom===COTTAGE||d.activeRoom===VAULTS||p.trainRide||p.pirateRide||inDiagon(g)||castleStory(d.activeRoom)||hogwartsMap(d.activeRoom))return null;
+ if(!d?.wildLands||d.activeRoom===FELIX_ARCADE_ROOM||d.activeRoom===COTTAGE||d.activeRoom===VAULTS||p.trainRide||p.pirateRide||inDiagon(g)||castleStory(d.activeRoom)||hogwartsMap(d.activeRoom))return null;
  if(d.activeRoom){
   if(d.activeRoom==='shadow')return null;
   const exit=d.activeRoom===HOLLOW_ROOM?HOLLOW_EXIT:WILD_LANDS_EXIT;

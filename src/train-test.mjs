@@ -1,4 +1,6 @@
 import {hockeyPrompt,interactFrostmereHockey,tickHockeyRink,tickHockeyCoachDialogue,hockeyNetBlocked} from './hockey-rink.mjs';
+import {FELIX_ARCADE_ROOM,felixArcadeBlocked} from './felix-arcade-layout.mjs';
+import {inFelixArcade,felixArcadePrompt,interactFelixArcade,arcadeExplorerOccupied} from './felix-arcade-room.mjs';
 import {beholderPetFlies} from './beholder-pet-flight.mjs';
 import {releaseStaleWardrobeLucyDialogue} from './wardrobe-lucy.mjs';
 import {ALIEN_CAVE_ROOM,inAlienCave,alienCaveState,alienCaveSurface,alienCaveBlocked,alienCavePrompt,interactAlienCave,tickAlienCaveThaw,nearAlienEntrance} from './frozen-alien-cave.mjs';
@@ -574,6 +576,7 @@ function nearTrainChess(t,c,r){
   &&Math.hypot(Math.max(0,Math.abs(o.x-r.x)-o.w/2),Math.max(0,Math.abs(o.y-r.y)-o.h/2))<16);
 }
 export function trainPrompt(g,p){
+ if(inFelixArcade(g,p)){const prompt=felixArcadePrompt(g,p);return prompt?actionInputLabel(g,p,'interact')+' · '+prompt:'';}
  const alienPrompt=alienCavePrompt(g,p);
  if(inAlienCave(g,p)||alienPrompt)return alienPrompt?actionInputLabel(g,p,'interact')+' · '+alienPrompt:'';
  const wardrobePrompt=wardrobePortalPrompt(g,p);
@@ -754,6 +757,41 @@ export function tickTrainTest(g,dt,inputs){
  tickCinderWraithPursuit(g,elapsed,new Set(scenes.keys()));
  if(['play','won'].includes(g.phase)&&!g.players.some(p=>p.hp>0))g.phase='lost';
  return true;
+}
+
+function tickFelixArcadeExplorer(g,p,dt,inputs){
+ const t=g.trainTest,old=t.previous.get(p.id)||{},input=trainPlayerInput(g,p,inputs,old);
+ const use=input.interact&&!old.interact;
+ t.previous.set(p.id,{...input});
+ if(p.hp<=0||p.lobbyDisconnected||arcadeExplorerOccupied(p)){
+  p.moving=false;p.walking=false;p.moveSpeed=0;p.charge=0;p.attack=0;return;
+ }
+ observeFlooHearth(g,p,DISCOVERY_SHOP);
+ if(input.inventory&&!old.inventory){if(p.ui)p.ui=null;else g.openInventory?.(p);}
+ p.consumeInput=!!p.ui;p.charge=0;p.attack=0;p.swimming=false;delete p.underWildIce;
+ p.groundHeight=0;p.trainGround=0;p.trainVisualLift=0;
+ g.tickPlayerCombatTimers?.(p,dt);g.tickHeroVitals?.(p,dt);
+ if(p.ui){
+  p.moving=false;p.walking=false;
+  if((p.ui.flooHearth||p.ui.flooInvite)&&use&&!input.close)input.use=true;
+  for(const action of ['close','next','prev','down','up','panel','use','offhand','sockets','store','drop','dropOne','pick','split']){
+   if(!p.ui)break;
+   if(input[action]&&!old[action])g.inventoryAction?.(p,action);
+  }
+  return;
+ }
+ if(use&&interactFelixArcade(g,p))return;
+ const mx=clamp(input.x||0,-1,1),my=clamp(input.y||0,-1,1),norm=Math.max(1,Math.hypot(mx,my));
+ p.walking=Math.hypot(mx,my)>0&&Math.hypot(mx,my)<.75;
+ const motion=g.playerDashMotion?.(p,input,dt,mx/norm,my/norm)||{x:mx/norm,y:my/norm,speed:133};
+ if(input.jump&&!old.jump)startJump(p);if(!input.jump)releaseJump(p);p.jumpHeld=!!input.jump;tickJump(p,dt,g);
+ const stride=!p.dashTime&&!p.dashRecovery?jumpMotion(p,motion.x,motion.y,motion.speed,dt):null;
+ const before={x:p.x,y:p.y};g.moveActor(p,stride?.dx??motion.x*motion.speed*dt,stride?.dy??motion.y*motion.speed*dt);
+ const moved=Math.hypot(p.x-before.x,p.y-before.y);
+ p.moving=moved>.02;p.moveSpeed=dt>0?moved/dt:0;p.movementGait=p.moving?(p.walking?'walk':'run'):'idle';p.step=(p.step||0)+moved*.13;
+ p.locomotionTransition=null;delete p.playerFrame;delete p.poseTime;
+ if(Math.hypot(mx,my)>.1){p.faceX=mx/Math.hypot(mx,my);p.faceY=my/Math.hypot(mx,my);}
+ if(!p.ui)g.tickAutomaticLoot?.(p);
 }
 
 function tickWardrobeExplorer(g,p,dt,inputs){
@@ -1151,6 +1189,19 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
  if(primary&&onCourt(t))tickVisits(g,dt);
  if(primary&&onCourt(t))advanceResidents(g,(x,y)=>trainWorldBlocked(g,x,y,7));
  const d=t.design;
+ if(d.activeRoom===FELIX_ARCADE_ROOM){
+  g.scenery=[];g.house=null;
+  if(primary&&t.railServiceState)advanceNativeTrainServices(g,dt);
+  // Standard Floo transfer/invites still advance inside the otherwise
+  // isolated arcade. Do not run wild encounters or surface terrain here.
+  if(tickAlley(g,dt))return true;
+  for(const p of g.players){if(inFelixArcade(g,p))tickFelixArcadeExplorer(g,p,dt,inputs);if(d.activeRoom!==FELIX_ARCADE_ROOM)break;}
+  if(d.activeRoom===FELIX_ARCADE_ROOM){
+   const follow=(owner,pet)=>!!tickFlooCompanion(g,owner,pet);
+   tickPetRoster(g);tickHunterPets(g,dt,inputs,follow);tickStationOwls(g,dt,follow);
+  }
+  return true;
+ }
  if(d.activeRoom===ALIEN_CAVE_ROOM){
   alienCaveState(g);g.scenery=[];g.house=null;
   if(primary&&t.railServiceState)advanceNativeTrainServices(g,dt);
@@ -1381,6 +1432,7 @@ export function updateTrainWater(t,p,previous=p,activeActor=p){
 }
 
 export function trainWorldBlocked(g,x,y,radius=7,flying=false,ignoreWater=false,height=0,projectile=false,from=null){
+ if(g.trainTest?.design.activeRoom===FELIX_ARCADE_ROOM)return felixArcadeBlocked(x,y,radius,from);
  if(g.trainTest?.design.activeRoom===ALIEN_CAVE_ROOM)return alienCaveBlocked(g,x,y,radius,from);
  if(g.trainTest?.design.activeRoom===WARDROBE_ROOM)return wardrobeRoomBlocked(x,y,radius,wardrobeRoomState(g),from);
  if(wardrobeWildsSiteActive(g)&&wardrobeWildsSiteBlocked(x,y,radius,from))return true;

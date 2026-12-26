@@ -57,6 +57,7 @@ import {travelFromDevMinimap} from './src/dev-minimap-travel.mjs';
 import {placeWildboundChessOverlay,chessTablePartner,chessWorldCanSleep} from './src/wildbound-chess-ui.mjs';
 import {ChessBackdrop} from './src/chess-suspension.mjs';
 import {joinPocketConsole,openPocketGame,placePocketConsole,pocketArcadeActive,pocketGamePrompt,releasePocketController,startReadyPocketGame} from './src/holiday-pocket-game.mjs';
+import {closeFelixArcadeCabinet,felixArcadeOwnsPad,felixArcadePartnerCanMove,felixArcadeWorldCanSleep,tickFelixArcadeCabinet} from './src/felix-arcade-cabinet.mjs';
 import {syncNothingDesktopFrame} from './src/wildbound-desktop-portal.mjs';
 import { controllerGlyph } from './src/controller-glyphs.mjs';
 import { openControllerKeyboard, navigateControllerKeyboard } from "./src/controller-keyboard.mjs";
@@ -177,6 +178,7 @@ try {
   }
 } catch {}
 const keys = new Set(),
+  arcadeKeyboardRelease = new Set(),
   mouse = { x: 0, y: 0, down: false, active: false },
   previousPads = new Map(),
   cabDpadRelease = new Map(),
@@ -581,6 +583,7 @@ function prepareAdventureMotion() {
   });
 }
 function show(next) {
+  if(next!=='play')closeFelixArcadeCabinet('screen-changed');
   if (warming && warming.screen !== next) finishWarmup();
   if (next === 'play' && screen !== 'play' && game.trainTest?.design?.wildLands &&
       !wildsWarmed && !rooms.role) beginWarmup('play');
@@ -1436,6 +1439,9 @@ function beginDropIn(device,pad){
   paused=true;openDropInCharacterSelect(player);sound('join');return true;
 }
 function pause(reason,device) {
+  // The adventure pause supersedes the physical cabinet. Its own Pause button
+  // does not use this route, and must never expose gameplay input underneath.
+  closeFelixArcadeCabinet('adventure-pause');
   // A completed expedition still leaves the player in the house/world so the
   // normal pause menu must remain available for restart/lobby actions.
   // Defeat has its own modal and should continue to block the pause dialog.
@@ -2056,6 +2062,14 @@ window.addEventListener('keydown',e=>{
 },true);
 window.addEventListener("keydown", (e) => {
   const modal = [...document.querySelectorAll('dialog[open]')].at(-1);
+  if(modal?.id==='felix-arcade-cabinet'){
+    const arcadeVisitor=felixArcadePartnerCanMove(game,modal,'keyboard');
+    const direction=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].includes(e.code);
+    if(!arcadeVisitor||!direction){arcadeKeyboardRelease.add(e.code);keys.delete(e.code);}
+  }else if(arcadeKeyboardRelease.has(e.code)){
+    // A held cabinet button cannot become a hotkey or movement on exit.
+    e.preventDefault();return;
+  }
   if(screen==='play'&&!paused&&!modal&&game.trainTest?.boardInvitation&&['Enter','Escape'].includes(e.code)){keys.add(e.code);e.preventDefault();return;}
   if(screen==='play'&&!paused&&!modal&&!liveEditor.active&&e.code===KEYBOARD_ACTION_CODES.map&&!e.repeat){const hero=game.players.find(p=>rooms.role==='client'?p.id===rooms.playerId:p.device==='keyboard');if(hero&&!hero.ui){toggleMapHud(renderer,game,hero.id);e.preventDefault();return;}}
   if(minimapCheatUnlocked&&screen==='play'&&!paused&&!modal&&!liveEditor.active&&rooms.role!=='client'&&
@@ -2097,7 +2111,7 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if(modal){
-    if(screen==='play'&&observatoryPartnerCanMove(game,modal,'keyboard')&&
+    if(screen==='play'&&(observatoryPartnerCanMove(game,modal,'keyboard')||felixArcadePartnerCanMove(game,modal,'keyboard'))&&
       ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].includes(e.code)&&
       !e.target.matches?.('input,textarea,select,[contenteditable=true]')){
       e.preventDefault();e.stopPropagation();keys.add(e.code);
@@ -2185,11 +2199,13 @@ window.addEventListener("keydown", (e) => {
   }
 }, true);
 window.addEventListener("keyup", (e) => {
+  arcadeKeyboardRelease.delete(e.code);
   if(e.code==='KeyA'||!e.ctrlKey||!e.shiftKey)minimapTravelHeld=false;
   keys.delete(e.code);
 },true);
 window.addEventListener("blur", () => {
   keys.clear();
+  arcadeKeyboardRelease.clear();
   minimapTravelHeld=false;
   mouse.down = false;
   mouse.dash = false;
@@ -2247,6 +2263,7 @@ function handleControllerDisconnect(index) {
   lobbyLanding?.releasePads.delete(index);
   modalControllerHeld.delete(index);
   chessExitHeld.delete(index);
+  if(felixArcadeOwnsPad(index))closeFelixArcadeCabinet('controller-disconnected');
   const player=game.players.find(p=>p.device==='pad:'+index);
   if (screen === "play" && player) {
     releasePocketController(game,player.id);
@@ -2308,6 +2325,7 @@ function dialogController(pad, previous) {
   if(dialog.stepObservatoryController){dialog.stepObservatoryController(pad,previous,menuButtons);return;}
   if(dialog.stepWildboundChessController){dialog.stepWildboundChessController(pad,previous,menuButtons);return;}
   if(dialog.stepPocketArcadeController){dialog.stepPocketArcadeController(pad,previous,menuButtons);return;}
+  if(dialog.stepFelixArcadeController){dialog.stepFelixArcadeController(pad,previous,menuButtons);return;}
   if(dialog===pauseMenuHost()&&pad.buttons[mapping.pause]?.pressed&&!previous[mapping.pause]){
     if(campPauseOpen())closeSettings();else resume();
     return;
@@ -2484,9 +2502,16 @@ function inputFrame() {
   // Snapshot every pad before dispatch: player one can close chess while player
   // two is still waiting to be processed in this same input frame.
   const chessWasOpen = document.querySelector('#wildbound-chess[open]');
-  if(chessWasOpen)for(const pad of pads){
+  const arcadeWasOpen = document.querySelector('#felix-arcade-cabinet[open]');
+  if(arcadeWasOpen?.dataset.ownerDevice==='keyboard'){
+    for(const key of keys)arcadeKeyboardRelease.add(key);
+    keys.clear();mouse.down=false;mouse.dash=false;
+  }
+  if(chessWasOpen||arcadeWasOpen)for(const pad of pads){
     chessExitHeld.set(pad.index,new Set(Array.from(pad.buttons).flatMap((b,i)=>b.pressed?[i]:[])));
-    modalControllerHeld.delete(pad.index);
+    // Chess and the visiting explorer retain movement. Only cabinet owner's
+    // stick must return to neutral before gameplay can resume underneath.
+    if(chessWasOpen||arcadeWasOpen.dataset.ownerDevice!=='pad:'+pad.index)modalControllerHeld.delete(pad.index);
   }
   for (const rawPad of pads) {
     let pad=rawPad;
@@ -2552,7 +2577,8 @@ function inputFrame() {
     }
     if(lobbyLanding?.waitingForRelease(pad)){inputs[device]={};previousPads.set(pad.index,pad.buttons.map(b=>b.pressed));continue;}
     if(lobbyLanding?.active&&!modal&&(active||pendingControllerJoins.has(claimKey))&&lobbyLanding.activate(device,pad)){pendingControllerJoins.delete(claimKey);pendingControllerSettings.delete(claimKey);inputs[device]={};previousPads.set(pad.index,pad.buttons.map(b=>b.pressed));continue;}
-    if(modal&&openDialog.id!=='wildbound-chess')modalControllerHeld.add(pad.index);
+    if(modal&&openDialog.id!=='wildbound-chess'&&
+      (openDialog.id!=='felix-arcade-cabinet'||openDialog.dataset.ownerDevice===device))modalControllerHeld.add(pad.index);
     if(!modal&&modalControllerHeld.has(pad.index)){
       if(pad.buttons.some(b=>b.pressed)||pad.axes.some(v=>Math.abs(v)>.35)){inputs[device]={};previousPads.set(pad.index,pad.buttons.map(b=>b.pressed));continue;}
       modalControllerHeld.delete(pad.index);
@@ -2612,7 +2638,7 @@ function inputFrame() {
       if(screen==='play'&&chessTablePartner(game,openDialog,device)){
         const [x=0,y=0]=pad.axes;
         inputs[device]={x:Math.abs(x)>.18?x:0,y:Math.abs(y)>.18?y:0,interact:pressed('interact')};
-      }else if(screen==='play'&&observatoryPartnerCanMove(game,openDialog,device)){
+      }else if(screen==='play'&&(observatoryPartnerCanMove(game,openDialog,device)||felixArcadePartnerCanMove(game,openDialog,device))){
         const [x=0,y=0]=pad.axes;
         inputs[device]={x:Math.abs(x)>.18?x:0,y:Math.abs(y)>.18?y:0};
       }else{
@@ -2901,12 +2927,12 @@ function inputFrame() {
     if (x || y) Object.assign(inputs.keyboard, {x, y, walkX: x, walkY: y});
     if (aimX || aimY) Object.assign(inputs.keyboard, {aimX, aimY});
   }
-  if(document.querySelector('#observatory-dialog[open]')){
+  if(document.querySelector('#observatory-dialog[open],#felix-arcade-cabinet[open]')){
     const modal=[...document.querySelectorAll('dialog[open]')].at(-1);
     const keyboard=inputs.keyboard;
     // Keep button values for the modal release latch. Only the partner's movement can pass through.
     Object.assign(keyboard,{walkX:0,walkY:0,aimX:0,aimY:0});
-    if(screen!=='play'||!observatoryPartnerCanMove(game,modal,'keyboard'))Object.assign(keyboard,{x:0,y:0});
+    if(screen!=='play'||(!observatoryPartnerCanMove(game,modal,'keyboard')&&!felixArcadePartnerCanMove(game,modal,'keyboard')))Object.assign(keyboard,{x:0,y:0});
   }
   mouse.shackInteract=false;
   return inputs;
@@ -2983,6 +3009,7 @@ function frame(now) {
     const preparingMotion = screen === 'play' && !!adventureMotionRequest;
     const wasBlocked = paused || preparingMotion || liveEditor.holding || !!document.querySelector('dialog[open]');
     const inputs = warming ? {} : inputFrame();
+    if(screen==='play')tickFelixArcadeCabinet(game,renderer,dt);
     diagnosticAge+=dt;
     if(diagnosticAge>=.5&&window.desktop?.reportDiagnostics){
       diagnosticAge=0;
@@ -2994,16 +3021,20 @@ function frame(now) {
         settings:{map:$('environment').value,difficulty:$('difficulty').value,dice:Number($('dice-count').value)},errors:diagnosticErrors});
     }
     const modal=document.querySelector('dialog[open]');
-    const sleepChess = screen==='play' && !warming && !preparingMotion && !paused &&
-      !liveEditor.active && !rooms.role && chessWorldCanSleep(game,modal);
-    if (sleepChess !== chessSuspended) resetPlayClock();
-    chessSuspended = sleepChess;
-    const paintChessBackground = chessBackdrop.update(sleepChess,game,game.players[0],
+    // A stationary local solo cabinet owns the same retained backdrop and
+    // world clock as chess. Co-op partners keep their own simulation.
+    const sleepMinigame = screen==='play' && !warming && !preparingMotion && !paused &&
+      !liveEditor.active && !rooms.role && (chessWorldCanSleep(game,modal)||felixArcadeWorldCanSleep(game,modal));
+    if (sleepMinigame !== chessSuspended) resetPlayClock();
+    chessSuspended = sleepMinigame;
+    const paintChessBackground = chessBackdrop.update(sleepMinigame,game,game.players[0],
       innerWidth,innerHeight,window.devicePixelRatio,now);
     const blocked = !!warming || wasBlocked || paused || !!modal;
     for(const [device,input] of Object.entries(inputs)) {
       const visitor=screen==='play'&&!paused&&!preparingMotion&&!liveEditor.holding&&chessTablePartner(game,modal,device);
-      if(modal?.id==='wildbound-chess'&&!visitor)Object.assign(input,{x:0,y:0,walkX:0,walkY:0,aimX:0,aimY:0});
+      if(modal?.id==='wildbound-chess'&&!visitor||
+         modal?.id==='felix-arcade-cabinet'&&!felixArcadePartnerCanMove(game,modal,device))
+        Object.assign(input,{x:0,y:0,walkX:0,walkY:0,aimX:0,aimY:0});
       const held=menuHeldInputs.get(device)||new Set();
       for(const [key,value] of Object.entries(input)) if(typeof value==='boolean') {
         const suppress=blocked&&!(visitor&&key==='interact');

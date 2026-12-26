@@ -37,7 +37,8 @@ import {interactWrongTurnDoor,tickWrongTurnDoors,wrongTurnDoorBlocked,wrongTurnD
 import {placeWildTraveler,planWildGroundArrivals,travelThroughWrongTurn} from './wrong-turn-travel.mjs';
 import {switchWildLandsLayer} from './wild-lands-world.mjs';
 import {hogwartsMap} from './hogwarts-layout.mjs';
-import {expeditionLayersActive,switchPartitionedExpeditionLayer} from './expedition-player-layers.mjs';
+import {expeditionLayersActive,switchPartitionedExpeditionLayer,enableExpeditionLayers} from './expedition-player-layers.mjs';
+import {FELIX_ARCADE_ROOM} from './felix-arcade-layout.mjs';
 import {EMPORIUM_OWL_STOCK} from './owl-emporium.mjs';
 import {transferPreviewCompanions} from './hunter-pets.mjs';
 import {NOCTURNE_REAR_AREAS,nocturneGraveBlocked,nocturneCemeteryInteraction,interactNocturneCemetery,restoreNocturneCemeteryGhosts} from './diagon-nocturne-rear.mjs';
@@ -195,7 +196,7 @@ export function switchAlleyLayer(g,room){
 }
 function travel(g,room,point,travellers=g.players,effect){
  const t=g.trainTest,source=t.design.activeRoom||null;
- const castlePassage=hogwartsMap(source)||hogwartsMap(room);
+ const castlePassage=hogwartsMap(source)||hogwartsMap(room),arcadePassage=source===FELIX_ARCADE_ROOM||room===FELIX_ARCADE_ROOM;
  if(source!==(room||null)){
   if(expeditionLayersActive(g)){
    if(room==='diagon')switchAlleyLayer(g,room);
@@ -212,7 +213,7 @@ function travel(g,room,point,travellers=g.players,effect){
  t.noticeUntil=t.time+4;
  for(const [i,p]of travellers.entries()){
   const arrival=point.arrivals?.[i]||{x:point.x+i*28,y:point.y};
-  if(castlePassage){placeWildTraveler(g,p,{position:arrival});continue;}
+  if(castlePassage||arcadePassage){placeWildTraveler(g,p,{position:arrival});continue;}
   delete p.trainRide;
   delete p.gardenBench;
   Object.assign(p,{...arrival,room:null,ui:null,swimming:false,trainGround:0,trainVisualLift:0,trainDeck:false,
@@ -358,6 +359,7 @@ export function completeHearthTravel(g,hearth,p,travellers,arrivals,{persist=tru
   if(gate)t.alleyReturn={x:gate.x,y:gate.y+65};
  }
  const companions=captureFlooCompanions(g,travellers);
+ if(hearth.room===FELIX_ARCADE_ROOM||t.design.activeRoom===FELIX_ARCADE_ROOM)enableExpeditionLayers(g);
  travel(g,hearth.room,{arrivals},travellers,'floo');
  releaseFlooCompanions(g,hearth,companions);
  t.notice=hearth.name||(hearth.id==='three-broomsticks'?'The Three Broomsticks':hearth.room==='diagon'?'Nocturne Curios':'Wilds Homestead');

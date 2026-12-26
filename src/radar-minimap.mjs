@@ -1,5 +1,7 @@
 import {eventTestBoardInScene} from './event-test-scene.mjs';
 import {ALIEN_CAVE_ROOM,ALIEN_CAVE_BOUNDS,ALIEN_CAVE_RETURN,ALIEN_CAVE_ALIEN} from './frozen-alien-cave.mjs';
+import {FELIX_ARCADE_ROOM,FELIX_ARCADE_NAME,FELIX_ARCADE_BOUNDS,FELIX_ARCADE_HEARTH} from './felix-arcade-layout.mjs';
+import {drawArcadeMapFixtures} from './felix-arcade-room-art.mjs';
 import {drawAlienCaveGround} from './frozen-alien-cave-art.mjs';
 import {activeHostile} from './adaptive-music-threat.mjs';
 import {renderedEnemyActors} from './editor-render-visibility.mjs';
@@ -55,6 +57,11 @@ function getCache(g){
 const colorForSurface=v=>({water:'#23546d',shallow:'#4a8b93',ice:'#a3c9d2',bridge:'#af9262',sand:'#bca46c',road:'#676765',path:'#a18a69',snow:'#d5e3e9',caverns:'#66747a',cave_void:'#253038'})[v]||'#526d49';
 export function fallbackCapture(g,p,canvas,pen){
  const room=g.trainTest?.design.activeRoom;
+ if(room===FELIX_ARCADE_ROOM){
+  const b=FELIX_ARCADE_BOUNDS;pen.save();pen.scale(size/b.w,size/b.h);pen.translate(-b.x,-b.y);
+  drawArcadeMapFixtures(pen);pen.restore();
+  return {left:b.x,top:b.y,width:b.w,height:b.h,x:0,y:0,w:size,h:size};
+ }
  if(room===ALIEN_CAVE_ROOM){
   const b=ALIEN_CAVE_BOUNDS;pen.save();pen.scale(size/b.w,size/b.h);pen.translate(-b.x,-b.y);
   drawAlienCaveGround(pen,{time:0});
@@ -99,7 +106,7 @@ function staticMap(g,r,p,paint,now){
  const room=g.trainTest?.design.activeRoom;
  // Known rooms with no full map have their own native fallback. A generic
  // surface miniature isn't an interior map.
- if(room==='wardrobe-room'||room==='diagon'||room===ALIEN_CAVE_ROOM||!target){
+ if(room==='wardrobe-room'||room==='diagon'||room===ALIEN_CAVE_ROOM||room===FELIX_ARCADE_ROOM||!target){
   pen.clearRect(0,0,size,size);pen.radarMarks.length=0;
   const map=fallbackCapture(g,p,canvas,pen);target={x:map.x,y:map.y,w:map.w,h:map.h,world:{left:map.left,top:map.top,width:map.width,height:map.height}};
  }
@@ -172,6 +179,7 @@ export function transitionPoints(g,p,entry){
   const map=hogwartsMap(room);for(const a of map?.ports||[])points.push({x:HOGWARTS_ORIGIN.x+a.x,y:HOGWARTS_ORIGIN.y+a.y,kind:'door'});
   for(const a of map?.hearths||[])points.push({x:HOGWARTS_ORIGIN.x+a.x,y:HOGWARTS_ORIGIN.y+a.y,kind:'portal'});
  }
+ if(room===FELIX_ARCADE_ROOM)return [{...FELIX_ARCADE_HEARTH,kind:'portal'}];
  if(room===ALIEN_CAVE_ROOM){return [{...ALIEN_CAVE_RETURN,kind:'portal'}];}
  if(room==='wardrobe-room')points.push({...WARDROBE_ROOM_LAYOUT.threshold,kind:'portal'});
  if(room==='diagon')points.push({...ALLEY_SHOP_HEARTH,kind:'portal'},{...ALLEY_PITCH_PORTKEY,kind:'portal'});
@@ -181,7 +189,7 @@ export function transitionPoints(g,p,entry){
  return points;
 }
 function boardPoint(g){
- if(g.trainTest?.design?.activeRoom===ALIEN_CAVE_ROOM||!hasBoardTable(g))return null;
+ if(g.trainTest?.design?.activeRoom===FELIX_ARCADE_ROOM||g.trainTest?.design?.activeRoom===ALIEN_CAVE_ROOM||!hasBoardTable(g))return null;
  const b=eventTestBoardInScene(g)||(g.trainTest?wildHomesteadBoardTable(g.trainTest.design):BOARD_TABLE);
  return b?{x:b.x+b.w/2,y:b.y+b.h/2,kind:'board'}:null;
 }
@@ -200,6 +208,7 @@ function marker(c,x,y,kind,s=1){
 export function titleFor(g){
  const t=g.trainTest,room=t?.design.activeRoom;
  if(onCourt(t))return t.finalGame?.western?'Maple Town · 1885':'Maple Town';
+ if(room===FELIX_ARCADE_ROOM)return FELIX_ARCADE_NAME;
  if(room==='wardrobe-room')return 'Wardrobe room';
  if(room===ALIEN_CAVE_ROOM)return 'Secret ice cavern';
  if(room)return room.replace(/[-_]/g,' ').replace(/\b\w/g,m=>m.toUpperCase());
@@ -210,7 +219,7 @@ export function titleFor(g){
 export function drawRadarMinimap(r,g,box,paint,now=performance.now()){
  const p=radarPlayer(g,r);if(!valid(p))return false;
  const c=r.ctx,{x,y,diameter}=box,rad=diameter/2,centerX=x+rad,centerY=y+rad,inner=rad-2;
- const entry=staticMap(g,r,p,paint,now),theta=radarHeading(p),range=g.trainTest?.design?.activeRoom===ALIEN_CAVE_ROOM?240:RADAR_RADIUS,zoom=inner/range,scale=diameter/112;
+ const entry=staticMap(g,r,p,paint,now),theta=radarHeading(p),range=[FELIX_ARCADE_ROOM,ALIEN_CAVE_ROOM].includes(g.trainTest?.design?.activeRoom)?240:RADAR_RADIUS,zoom=inner/range,scale=diameter/112;
  c.save();c.translate(centerX,centerY);
  c.fillStyle='#10272e';c.beginPath();c.arc(0,0,rad,0,6.283);c.fill();
  c.save();c.beginPath();c.arc(0,0,inner,0,6.283);c.clip();

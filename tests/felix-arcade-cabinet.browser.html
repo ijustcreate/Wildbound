@@ -1,0 +1,82 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Local muted Felix’s Arcade QA</title><link rel="stylesheet" href="../src/felix-arcade-cabinet.css"><style>*{box-sizing:border-box}html,body{margin:0;background:#17222c;color:#efa77a;font:14px system-ui}body{height:100vh;background:#151b28}#receipt{position:absolute;top:15px;left:15px;max-width:95%;white-space:pre-wrap;background:#111d2bea;padding:10px;color:#d7efdb;z-index:99;max-height:84vh;overflow:auto}#room-controls{position:absolute;right:14px;bottom:14px;display:grid;gap:6px}#room-controls button{padding:6px;background:#263e47;color:#e8d7bd;border:1px solid #a27369;cursor:pointer}</style></head>
+<body><div id="room-controls"><button id="open">Open arcade cabinet</button><button id="run">Run local QA</button></div><pre id="receipt"></pre><script type="module">
+import {openFelixArcadeCabinet,closeFelixArcadeCabinet,isFelixArcadeOpen,tickFelixArcadeCabinet,felixArcadePartnerCanMove,felixArcadeWorldCanSleep} from '../src/felix-arcade-cabinet.mjs';
+const receipt=document.querySelector('#receipt'),qs=new URLSearchParams(location.search),cases=[];
+const $=q=>document.querySelector(q),D=()=>$('#felix-arcade-cabinet'),canvas=()=>D()?.querySelector('canvas');
+const mkHero=(id,device)=>({id,device,hp:100,name:'Explorer',x:260,y:103,wildLandsRoom:'felix-arcade'});
+const world=(...players)=>({phase:'play',players,trainTest:{design:{activeRoom:'felix-arcade',wildLands:true}}});
+let g=world(mkHero(1,'keyboard')),renderer=null,closed=[];
+function open(testWorld=g,idx=undefined){g=testWorld;return openFelixArcadeCabinet({game:g,playerId:g.players[0].id,controllerIndex:idx,onClose:reason=>closed.push(reason),seed:12345})}
+function tick(dt=.0167){return tickFelixArcadeCabinet(g,renderer,dt)}
+function key(code,type='keydown',target=canvas()){target?.dispatchEvent(new KeyboardEvent(type,{bubbles:true,cancelable:true,code,key:code==='Escape'?'Escape':code==='Enter'?'Enter':''}));}
+function click(q){D()?.querySelector(q)?.click()}
+function vecCSS(axis){return Number(D()?.querySelector('.cab-joystick').style.getPropertyValue('--stick-'+axis))}
+const pad=(index=0,axes=[0,0],held=[])=>({index,axes,buttons:Array.from({length:16},(_,i)=>({pressed:held.includes(i)}))});
+function padStep(p,previous=[]){return D()?.stepFelixArcadeController(p,previous,{confirm:0,back:1})}
+function pass(name,found,detail=''){cases.push({name,ok:!!found,detail});if(!found)throw Error(name+' '+detail);}
+function gameMode(){return D()?.querySelector('.cab-screen-menu').className.split('cab-mode-').at(-1)}
+function geometry(width,height){
+ const cells=[{x:0,y:0,w:width,h:height,centroid:{x:width/2,y:height/2},players:[{id:1}]}];
+ return {viewport:{w:width,h:height},canvas:{getBoundingClientRect:()=>({left:0,top:0,width,height})},splitViews:cells};
+}
+function checkGeometry(width,height){
+ renderer=geometry(width,height);tick();
+ const d=D(),shell=d.querySelector('.cab-shell'),r=shell.getBoundingClientRect(),deck=d.querySelector('.cab-control-deck').getBoundingClientRect(),screen=canvas().getBoundingClientRect(),footer=d.querySelector('.cab-footer').getBoundingClientRect();
+ const clip=footer.bottom-r.bottom,aspect=screen.width/screen.height,marquee=shell.querySelector('.cab-marquee').getBoundingClientRect(),brand=shell.querySelector('.cab-brand').getBoundingClientRect();
+ pass('16:9 screen / deck visible at '+width+'×'+height,Math.abs(aspect-16/9)<.02&&clip<=1&&deck.bottom<=r.bottom+1&&r.width<=width&&r.height<=height&&shell.scrollTop===0&&marquee.top>=r.top&&brand.top>=marquee.top-1&&brand.bottom<=marquee.bottom+1,JSON.stringify({shell:[r.width,r.height],scrollTop:shell.scrollTop,marqueeY:marquee.top,brandY:brand.top,deckBottom:deck.bottom,footerBottom:footer.bottom,shellBottom:r.bottom,aspect,clip}));
+}
+async function run(){
+ cases.length=0;closeFelixArcadeCabinet();renderer=null;closed=[];
+ try{
+  pass('open local owner',open(world(mkHero(1,'keyboard'))));
+  pass('native modal ownership',D()?.open&&D().dataset.ownerDevice==='keyboard');
+  pass('solo room suspends world clock',felixArcadeWorldCanSleep(g,D()));
+  pass('native attract mode shown',gameMode()==='title'&&canvas().width===384&&canvas().height===216);
+  await new Promise(r=>setTimeout(r,120));
+  click('.cab-start');tick();
+  pass('actual engine starts from A deck',gameMode()==='playing'&&D().querySelector('.cab-screen-menu').hidden);
+  key('KeyD');tick();pass('keyboard movement moves joystick',vecCSS('x')>.9);
+  key('KeyD','keyup');tick();pass('keyup returns joystick to neutral',vecCSS('x')===0);
+  key('KeyP');tick();pass('P pause opens native pause',gameMode()==='paused');
+  click('.cab-coin');tick();pass('coin button resumes',gameMode()==='playing');
+  const j=D().querySelector('.cab-joystick'),r=j.getBoundingClientRect();
+  j.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:123,pointerType:'touch',button:0,clientX:r.right-3,clientY:r.top+r.height/2}));
+  tick();pass('touch pointer drives joystick',vecCSS('x')>.8);
+  j.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:123,pointerType:'touch',button:0,clientX:r.right-3,clientY:r.top+r.height/2}));
+  tick();pass('pointer release returns to neutral',vecCSS('x')===0);
+  key('Escape');pass('Escape closes and restores hero',!isFelixArcadeOpen()&&g.players[0].consumeInput&&closed.includes('keyboard-exit'));
+  pass('second close is harmless',closeFelixArcadeCabinet()===false);
+  renderer=null;
+  pass('controller owner opens',open(world(mkHero(1,'pad:0'),mkHero(2,'keyboard')),0));
+  pass('co-op partner continues movement; owner blocked',felixArcadePartnerCanMove(g,D(),'keyboard')&&!felixArcadePartnerCanMove(g,D(),'pad:0')&&!felixArcadeWorldCanSleep(g,D()));
+  pass('other pad cannot navigate cabinet',padStep(pad(1,[0,0],[0]))===false&&gameMode()==='title');
+  padStep(pad(0,[0,0],[0]),[]);
+  pass('opening held confirm cannot start',gameMode()==='title');
+  padStep(pad());padStep(pad(0,[0,0],[0]),[]);
+  tick();pass('fresh A starts after release',gameMode()==='playing');
+  padStep(pad(0,[0,0],[12,15]),[]);tick();
+  pass('D-pad diagonal steers owner joystick',vecCSS('x')>.65&&vecCSS('y')<-.65);
+  padStep(pad(0,[0,0],[9]),[]);tick();pass('Start pauses',gameMode()==='paused');
+  padStep(pad(0,[0,0],[0]),[]);tick();pass('A resumes',gameMode()==='playing');
+  for(const [w,h] of [[1280,720],[390,844],[844,390],[640,360],[320,480],[520,280]])checkGeometry(w,h);
+  padStep(pad(0,[0,0],[1]),[]);pass('B closes and restores intended owner',!D()&&closed.includes('controller-exit'));
+  renderer=null;
+  open(world(mkHero(1,'keyboard')));const old=g;g=world(mkHero(7,'keyboard'));tick();
+  pass('world switch closes and restores old owner',!D()&&old.players[0].consumeInput&&closed.includes('world-changed'));
+ }catch(e){cases.push({ok:false,error:String(e),stack:e.stack});}
+ closeFelixArcadeCabinet();receipt.textContent=JSON.stringify({passed:cases.filter(c=>c.ok).length,total:cases.length,ok:cases.every(c=>c.ok),cases},null,2);
+ document.title='Cabinet QA '+(cases.every(c=>c.ok)?'PASS':'FAIL')+' '+cases.filter(c=>c.ok).length+'/'+cases.length;
+}
+let loop=false;
+function visual(){
+ closeFelixArcadeCabinet();receipt.hidden=true;closed=[];
+ if(qs.has('pane')){
+  const [w,h]=qs.get('pane').split('x').map(Number);renderer=geometry(w,h);g=world(mkHero(1,'keyboard'),mkHero(2,'pad:1'));
+ }else{renderer=null;g=world(mkHero(1,'keyboard'));}
+ open(g);
+ if(qs.get('view')==='play'){click('.cab-start');let time=0;for(let i=0;i<360;i++){key('KeyD');tick(1/60);time+=1/60;}key('KeyD','keyup');tick();}
+ if(loop)return;loop=true;requestAnimationFrame(function frame(){tick();requestAnimationFrame(frame)});
+}
+$('#open').addEventListener('click',visual);$('#run').addEventListener('click',()=>{loop=false;run()});
+if(qs.get('view'))visual();else run();
+</script></body></html>
