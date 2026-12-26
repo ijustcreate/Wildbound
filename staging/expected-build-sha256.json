@@ -1,0 +1,11 @@
+{
+  "index.html": "cdcf0234db9c4849c41e69e0600dda7960f51a896f8a03c8ceb36892608cdda6",
+  "offline-shell.html": "566f74d4fd19807b996ad2f68afa39a244d1217eea9c757f1fcda8de4c2bbf2b",
+  "wildbound.webmanifest": "582105d738222f03a0246490e68411d1504c14d4ce34e2b5edd5c1c888b9c222",
+  "offline.webmanifest": "26057934ffbdbddfde1317bd162b3251872ef8d2da54d614577edf0c42009dc5",
+  "app.mjs": "93c44d88537c10d10daf74b3d5b4f73a8f1f25b42ecfa930fdaab450048b9cc3",
+  "src/wildbound-chess-worker.mjs": "d27f16cff76e33f8cfc23c4331cd23908f69214d7ac8fe8e41008a0266f69e39",
+  "src/railway-stream-worker.mjs": "098a268e2ce96b8c911b3ed4c303624c716b65b4915e91a587379f0f7607b951",
+  "src/wildbound.css": "62199941cf2316fe0beb8a4e55e63f6eaa7708c7b91b33658a9dfc0a6bf4e672",
+  "src/wildbound-world-worker.mjs": "39d40eb972296e0afbf5b09aadf346206a9d9b8d3d7c5610fd68ff5b3939d10d"
+}
