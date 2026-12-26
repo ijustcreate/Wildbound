@@ -1,0 +1,228 @@
+import {readArcadeLeaderboard,readArcadeRankings} from './felix-arcade-persistence.mjs';
+import {FELIX_ARCADE_ROOM,nearArcadeLeaderboard} from './felix-arcade-layout.mjs';
+import {expeditionPlayers,expeditionRoom,expeditionReality} from './expedition-player-layers.mjs';
+import {FELIX_ARCADE_DIALOG,cabinetOwnerPane,cabinetPadVector} from './felix-arcade-cabinet-input.mjs';
+import {stationaryChess} from './chess-suspension.mjs';
+
+// Native owner-scoped modal, deliberately routed via the cabinet's existing
+// controller/touch isolation, held-button latch, and retained solo backdrop.
+// There is never a second gamepad poll or asynchronous gameplay loop here.
+let active;
+const isOpen=state=>!!state?.dialog?.open&&!state.closed;
+const element=(tag,name='',text='')=>{
+ const el=document.createElement(tag);if(name)el.className=name;if(text)el.textContent=text;return el;
+};
+function button(name,label,fn){
+ const el=element('button',name,label);el.type='button';el.addEventListener('click',fn);return el;
+}
+const scoreText=score=>score==null?'—':new Intl.NumberFormat().format(Math.floor(score));
+export function isFelixArcadeLeaderboardOpen(playerId){
+ return isOpen(active)&&(playerId==null||active.hero.id===playerId);
+}
+export function felixLeaderboardOwnsPad(index){
+ return isOpen(active)&&active.ownerDevice==='pad:'+index;
+}
+export function felixLeaderboardPartnerCanMove(world,dialog,device){
+ return isOpen(active)&&active.world===world&&dialog===active.dialog&&device!==active.ownerDevice&&
+ expeditionPlayers(world).some(p=>p.device===device&&!p.spectator&&p.hp>0);
+}
+export function felixLeaderboardWorldCanSleep(world,dialog){
+ return isOpen(active)&&active.world===world&&dialog===active.dialog&&
+ expeditionRoom(world,active.hero)===active.room&&expeditionReality(world,active.hero)===active.reality&&
+ stationaryChess(world,active.hero,'felix-arcade-leaderboard');
+}
+function place(state,renderer){
+ const viewport=globalThis.visualViewport,visible={left:viewport?.offsetLeft||0,top:viewport?.offsetTop||0,
+ width:viewport?.width||globalThis.innerWidth||640,height:viewport?.height||globalThis.innerHeight||480};
+ const pane=cabinetOwnerPane(renderer,state.hero.id,visible),margin=pane.w<480||pane.h<520?7:14;
+ const width=Math.max(180,Math.min(840,Math.floor(pane.w-margin*2)));
+ const height=Math.max(180,Math.floor(pane.h-margin*2));
+ const cx=Math.round(pane.x+pane.w/2),cy=Math.round(pane.y+pane.h/2);
+ const key=[width,height,cx,cy,pane.split].join('|');
+ if(key===state.placement)return;state.placement=key;
+ state.dialog.style.setProperty('--cab-width',width+'px');
+ state.dialog.style.setProperty('--cab-height',height+'px');
+ state.dialog.style.left=cx+'px';state.dialog.style.top=cy+'px';
+ state.dialog.dataset.slateCompact=String(width<670);
+ state.dialog.dataset.slateTiny=String(width<350);
+ state.dialog.dataset.slateShort=String(height<430);
+ state.dialog.dataset.coop=String(expeditionPlayers(state.world).filter(p=>!p.spectator&&p.hp>0).length>1);
+}
+function focus(el){
+ el?.focus({preventScroll:true});
+ el?.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+function showOverview(state,returnFocus){
+ state.mode='overview';
+ state.detailGame=null;
+ state.heading.textContent='High Scores';
+ state.subheading.textContent='Best score on this device for each machine';
+ state.body.classList.remove('slate-detail');
+ const grid=element('div','slate-grid');
+ const rows=readArcadeLeaderboard();
+ for(const [index,record] of rows.entries()){
+  const item=button('slate-game','',()=>showRankings(state,record.gameId));
+  item.dataset.gameId=record.gameId;
+  item.setAttribute('aria-label',record.title+': '+(record.score==null?'No scores recorded.':record.playerName+', '+scoreText(record.score))+' View local rankings');
+  item.append(element('span','slate-num',String(index+1).padStart(2,'0')),element('strong','slate-title',record.title));
+  const line=element('span','slate-record');
+  line.append(element('span','slate-name',record.score==null?'No records':record.playerName),element('strong','slate-score',scoreText(record.score)));
+  item.append(line);
+  grid.append(item);
+ }
+ state.body.replaceChildren(grid);
+ state.back.hidden=true;
+ state.close.textContent='Close';
+ state.hint.textContent='Select a game for all local ranks · B / Esc or Close';
+ state.dialog.dataset.phase='overview';
+ // A newly earned score is immediately visible on reopening. When returning
+ // from a detail panel, restore focus to the exact card instead of the first.
+ focus([...grid.children].find(el=>el.dataset.gameId===returnFocus)||grid.firstElementChild);
+}
+function showRankings(state,gameId){
+ const game=readArcadeLeaderboard().find(r=>r.gameId===gameId);if(!game)return;
+ state.mode='rankings';state.detailGame=gameId;
+ state.heading.textContent=game.title;state.subheading.textContent='Local player records';
+ state.body.classList.add('slate-detail');
+ const ranks=readArcadeRankings(gameId);
+ if(!ranks.length){
+  const empty=element('div','slate-empty');
+  empty.append(element('strong','','The slate is clear.'),element('span','','Play this machine to put your name on the board.'));
+  state.body.replaceChildren(empty);
+ }else{
+  const list=element('ol','slate-ranks');
+  for(const [index,record] of ranks.entries()){
+   const entry=element('li','slate-rank');
+   const rank=element('span','slate-rank-index',String(index+1).padStart(2,'0'));
+   const name=element('span','slate-rank-name',record.playerName);
+   if(record.legacy)name.append(element('small','','Older shared-device record'));
+   entry.append(rank,name,element('strong','slate-rank-score',scoreText(record.score)));
+   list.append(entry);
+  }
+  state.body.replaceChildren(list);
+  state.body.scrollTop=0;
+ }
+ state.back.hidden=false;state.close.textContent='Close';
+ state.hint.textContent='Stick / D-pad to scroll · B / Esc to return';
+ state.dialog.dataset.phase='rankings';
+ focus(state.back);
+}
+function goBack(state){
+ if(state.mode==='rankings')showOverview(state,state.detailGame);
+ else closeFelixArcadeLeaderboard('back');
+}
+function navigate(state,vector){
+ if(state.mode==='rankings'){
+  if(Math.abs(vector.y)>=Math.abs(vector.x))state.body.scrollBy({top:Math.sign(vector.y)*85,behavior:'auto'});
+  else focus(vector.x<0?state.back:state.close);
+  return;
+ }
+ const controls=[...state.body.querySelectorAll('button')],current=document.activeElement;
+ if(!controls.length)return;
+ if(current===state.close){
+  if(vector.y<0||vector.x<0)focus(controls.at(-1));
+  return;
+ }
+ if(!controls.includes(current)){focus(controls[0]);return;}
+ const r=current.getBoundingClientRect(),cx=r.x+r.width/2,cy=r.y+r.height/2;
+ const horiz=Math.abs(vector.x)>Math.abs(vector.y),signed=Math.sign(horiz?vector.x:vector.y);
+ let best=null,metric=Infinity;
+ for(const node of controls){
+  if(node===current)continue;
+  const d=node.getBoundingClientRect(),dx=d.x+d.width/2-cx,dy=d.y+d.height/2-cy;
+  const forward=(horiz?dx:dy)*signed,across=Math.abs(horiz?dy:dx);
+  if(forward<1)continue;
+  const score=forward+across*3;
+  if(score<metric){best=node;metric=score;}
+ }
+ if(best)focus(best);
+ else if(vector.y>0||!best&&vector.x>0&&current===controls.at(-1))focus(state.close);
+}
+export function closeFelixArcadeLeaderboard(reason='leave'){
+ const state=active;if(!state)return false;
+ state.finish(reason);
+ if(state.dialog.open)state.dialog.close();
+ state.dialog.remove();return true;
+}
+export function openFelixArcadeLeaderboard({game,playerId,controllerIndex,onClose}={}){
+ if(typeof document==='undefined'||!game||game.phase!=='play'||isOpen(active)||document.querySelector('dialog[open]'))return false;
+ const hero=expeditionPlayers(game)?.find(p=>p.id===playerId);
+ if(!hero||hero.hp<=0||hero.spectator||hero.device?.startsWith('net:')||!nearArcadeLeaderboard(hero)||expeditionRoom(game,hero)!==FELIX_ARCADE_ROOM)return false;
+ const ownerDevice=hero.device||'keyboard';
+ if(controllerIndex!=null&&ownerDevice!=='pad:'+controllerIndex)return false;
+ const dialog=element('dialog','wb-felix-arcade-cabinet wb-felix-leaderboard');dialog.id=FELIX_ARCADE_DIALOG;
+ dialog.dataset.game='leaderboard';dialog.dataset.ownerDevice=ownerDevice;dialog.dataset.action='false';dialog.dataset.secondary='false';
+ dialog.setAttribute('aria-labelledby','felix-arcade-slate-title');
+ const frame=element('div','slate-frame'),slate=element('div','slate-surface');
+ const heading=element('h2','slate-heading','High Scores');heading.id='felix-arcade-slate-title';
+ const subheading=element('p','slate-desc'),head=element('header','slate-header');
+ const close=button('slate-close','Close',()=>closeFelixArcadeLeaderboard('button-close'));
+ close.setAttribute('aria-label','Close local arcade leaderboard');
+ const back=button('slate-back','‹ All games',()=>goBack(state));back.hidden=true;
+ const closeGroup=element('div','slate-nav');closeGroup.append(back,close);
+ const titleGroup=element('div','slate-title-group');titleGroup.append(element('small','slate-kicker','FELIX’S ARCADE'),heading,subheading);
+ head.append(titleGroup,closeGroup);
+ const body=element('div','slate-body');body.setAttribute('aria-label','Local arcade records');
+ const footer=element('footer','slate-footer');const hint=element('span','slate-hint');
+ footer.append(element('span','slate-chalk-sticks'),hint,element('span','slate-eraser'));
+ slate.append(head,body,footer);frame.append(slate);dialog.append(frame);
+ const previousFocus=document.activeElement;
+ const state={world:game,hero,ownerDevice,room:expeditionRoom(game,hero),reality:expeditionReality(game,hero),dialog,heading,subheading,body,back,close,hint,previousFocus,onClose,closed:false,mode:'overview',detailGame:null,padDir:'',padRepeat:0,padNeedsRelease:ownerDevice.startsWith('pad:'),abort:new AbortController()};
+ active=state;const signal=state.abort.signal;
+ state.finish=(reason)=>{
+  if(state.closed)return;state.closed=true;if(active===state)active=undefined;
+  state.abort.abort();hero.consumeInput=true;hero.interactUsed=true;hero.moving=false;hero.walking=false;hero.charge=0;hero.previousInput={};
+  try{onClose?.(reason);}finally{
+   if(previousFocus?.isConnected&&previousFocus!==document.body&&!document.querySelector('dialog[open]'))previousFocus.focus?.({preventScroll:true});
+  }
+ };
+ dialog.addEventListener('cancel',e=>{e.preventDefault();goBack(state);},{signal});
+ dialog.addEventListener('close',()=>{state.finish('native-close');dialog.remove();},{once:true});
+ dialog.addEventListener('keydown',e=>{
+  if(e.code==='Escape'||e.code==='Backspace'){
+   e.preventDefault();e.stopPropagation();if(!e.repeat)goBack(state);return;
+  }
+  if(state.ownerDevice!=='keyboard')return;
+  const v={ArrowLeft:{x:-1,y:0},ArrowRight:{x:1,y:0},ArrowUp:{x:0,y:-1},ArrowDown:{x:0,y:1},KeyW:{x:0,y:-1},KeyS:{x:0,y:1},KeyA:{x:-1,y:0},KeyD:{x:1,y:0}}[e.code];
+  if(v){e.preventDefault();e.stopPropagation();navigate(state,v);}
+  // Let native focused buttons handle Enter / Space. Stop propagation so a
+  // held arcade selection never leaks to the expedition keyboard.
+  if(['Enter','Space'].includes(e.code))e.stopPropagation();
+ },{signal});
+ dialog.requestClose=()=>goBack(state);
+ dialog.acceptsFelixArcadePad=index=>ownerDevice==='pad:'+index;
+ dialog.stepFelixArcadeController=(pad,previous=[],mapping={confirm:0,back:1})=>{
+  if(!isOpen(state)||state.ownerDevice!=='pad:'+pad.index)return false;
+  const edge=index=>!!pad.buttons[index]?.pressed&&!previous[index],vector=cabinetPadVector(pad);
+  if(state.padNeedsRelease){
+   if(!pad.buttons.some(b=>b.pressed)&&Math.hypot(vector.x,vector.y)<.24)state.padNeedsRelease=false;
+   else return true;
+  }
+  if(edge(mapping.back??1)){goBack(state);return true;}
+  if(edge(mapping.confirm??0)){document.activeElement?.click?.();return true;}
+  let dir='';
+  if(Math.hypot(vector.x,vector.y)>.4)dir=Math.abs(vector.x)>Math.abs(vector.y)?'x'+Math.sign(vector.x):'y'+Math.sign(vector.y);
+  const now=performance.now();
+  if(dir&&(dir!==state.padDir||now>=state.padRepeat)){
+   navigate(state,vector);state.padRepeat=now+(dir===state.padDir?130:340);
+  }
+  state.padDir=dir;
+  return true;
+ };
+ try{
+  document.body.append(dialog);hero.moving=false;hero.walking=false;hero.charge=0;hero.consumeInput=true;hero.interactUsed=true;
+  dialog.showModal();place(state,null);showOverview(state);return true;
+ }catch(error){
+  state.finish('open-failed');if(dialog.open)dialog.close();dialog.remove();
+  return false;
+ }
+}
+export function tickFelixArcadeLeaderboard(game,renderer,_dt=0){
+ const state=active;if(!state)return false;
+ const hero=state.hero;
+ if(!isOpen(state)||state.world!==game||game.phase!=='play'||!expeditionPlayers(game).includes(hero)||hero.hp<=0||hero.spectator||hero.lobbyDisconnected||
+ hero.device!==state.ownerDevice||expeditionRoom(game,hero)!==state.room||expeditionReality(game,hero)!==state.reality){
+  closeFelixArcadeLeaderboard('world-changed');return false;
+ }
+ place(state,renderer);return true;
+}
