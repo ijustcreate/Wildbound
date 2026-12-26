@@ -1,0 +1,189 @@
+{
+  "version": 1,
+  "subject": "ocean_whale",
+  "pixelDensity": 2,
+  "parts": [
+    {
+      "id": "whale-body",
+      "joint": "body",
+      "views": [
+        {
+          "direction": 0,
+          "file": "whale-directions.png",
+          "rect": [
+            0,
+            0,
+            443,
+            443
+          ],
+          "pivot": [
+            221.5,
+            221.5
+          ],
+          "size": [
+            220,
+            220
+          ],
+          "offset": [
+            0,
+            0
+          ]
+        },
+        {
+          "direction": 1,
+          "file": "whale-directions.png",
+          "rect": [
+            443,
+            0,
+            444,
+            443
+          ],
+          "pivot": [
+            222,
+            221.5
+          ],
+          "size": [
+            220,
+            220
+          ],
+          "offset": [
+            0,
+            0
+          ]
+        },
+        {
+          "direction": 2,
+          "file": "whale-directions.png",
+          "rect": [
+            887,
+            0,
+            443,
+            443
+          ],
+          "pivot": [
+            221.5,
+            221.5
+          ],
+          "size": [
+            220,
+            220
+          ],
+          "offset": [
+            0,
+            0
+          ]
+        },
+        {
+          "direction": 3,
+          "file": "whale-directions.png",
+          "rect": [
+            1330,
+            0,
+            444,
+            443
+          ],
+          "pivot": [
+            222,
+            221.5
+          ],
+          "size": [
+            220,
+            220
+          ],
+          "offset": [
+            0,
+            0
+          ]
+        },
+        {
+          "direction": 4,
+          "file": "whale-directions.png",
+          "rect": [
+            0,
+            443,
+            443,
+            444
+          ],
+          "pivot": [
+            221.5,
+            222
+          ],
+          "size": [
+            220,
+            220
+          ],
+          "offset": [
+            0,
+            0
+          ]
+        },
+        {
+          "direction": 5,
+          "file": "whale-directions.png",
+          "rect": [
+            443,
+            443,
+            444,
+            444
+          ],
+          "pivot": [
+            222,
+            222
+          ],
+          "size": [
+            220,
+            220
+          ],
+          "offset": [
+            0,
+            0
+          ]
+        },
+        {
+          "direction": 6,
+          "file": "whale-directions.png",
+          "rect": [
+            887,
+            443,
+            443,
+            444
+          ],
+          "pivot": [
+            221.5,
+            222
+          ],
+          "size": [
+            220,
+            220
+          ],
+          "offset": [
+            0,
+            0
+          ]
+        },
+        {
+          "direction": 7,
+          "file": "whale-directions.png",
+          "rect": [
+            1330,
+            443,
+            444,
+            444
+          ],
+          "pivot": [
+            222,
+            222
+          ],
+          "size": [
+            220,
+            220
+          ],
+          "offset": [
+            0,
+            0
+          ]
+        }
+      ]
+    }
+  ]
+}

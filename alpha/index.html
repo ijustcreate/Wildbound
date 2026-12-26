@@ -1,18 +1,21 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <base href="../releases/alphav0.267/">
+    <base href="../releases/alphav0.272/">
     <script src="src/web-storage.js"></script>
-    <meta name="wildbound-playtest-feedback" content="https://wildbound-playtest-feedback.felix13.chatgpt.site/api/feedback" data-version="alphav0.267">
-    <meta name="wildbound-web-build" content="alphav0.267" data-alpha-url="./">
+    <meta name="wildbound-playtest-feedback" content="https://wildbound-playtest-feedback.felix13.chatgpt.site/api/feedback" data-version="alphav0.272">
+    <meta name="wildbound-web-build" content="alphav0.272" data-alpha-url="./">
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://wildbound-playtest-feedback.felix13.chatgpt.site; object-src 'none'; base-uri 'self'"
     />
-    <title>Wildbound — The Living Board · alphav0.267</title>
+    <title>Wildbound — The Living Board · alphav0.272</title>
     <link rel="stylesheet" href="src/wildbound.css">
+    
+    
+    
     
     
     
@@ -154,6 +157,7 @@
     </main>
     <main id="play" class="screen">
       <canvas id="game-canvas"></canvas>
+      <div id="crt-screen-effect" aria-hidden="true" hidden></div>
       <button id="web-map-button" type="button" aria-haspopup="dialog" aria-controls="web-map-dialog">Map</button>
       <p id="creature-motion-loading" role="status" hidden>Preparing creature animations…</p>
       <div class="game-top">
@@ -164,7 +168,7 @@
         <div class="game-top-right">
           <button id="world-status-button" class="small-button" hidden>LOCAL WORLD</button>
           <span id="threat-label">0 CREATURES</span>
-          <button id="board-button" class="small-button" type="button" aria-label="Board" aria-controls="board-panel" aria-keyshortcuts="B" title="Board · B"></button>
+
           <button id="pause-button" class="small-button" hidden>Ⅱ PAUSE</button>
         </div>
       </div>
@@ -175,13 +179,14 @@
         <div class="encounter-tactic"><span aria-hidden="true">◆</span><small id="event-tip"></small></div></div><div class="encounter-progress" aria-hidden="true"><i id="event-progress"></i></div>
       </div>
       <div id="dice-result" class="hidden"></div>
-      <details id="game-controls-help"><summary aria-label="Controls and journal" title="Controls and journal"></summary><div id="game-hint">
+      <button id="board-button" class="small-button" type="button" aria-label="Board" aria-controls="board-panel" aria-keyshortcuts="B" title="Board · B"></button>
+      <div id="field-guide-help-source" hidden><div id="game-hint">
         <p id="game-help-context"></p><div id="game-control-groups"></div>
         <section id="last-encounter" hidden aria-labelledby="last-encounter-title">
           <h3 id="last-encounter-title">Last encounter</h3><strong id="last-encounter-name"></strong><p id="last-encounter-tip"></p>
         </section>
       </div>
-      </details><div id="roster"></div>
+      </div><div id="roster"></div>
       <div id="game-toast" aria-live="polite"></div>
       <div id="board-panel" class="hidden">
         <div class="board-status">
@@ -576,6 +581,8 @@
           <button id="fullscreen-button" class="camp-fullscreen" role="switch" aria-checked="false"><span class="switch-art" aria-hidden="true"></span>Toggle fullscreen</button>
               <label class="check-row"><input id="cel-shading-toggle" type="checkbox" aria-describedby="cel-shading-help" /> Cel-shaded smoothing</label>
               <p id="cel-shading-help" class="subtle">Cutout shapes and smooth shared edges.</p>
+            <label class="check-row"><input id="crt-filter-toggle" type="checkbox" aria-describedby="crt-filter-help" /> CRT display filter</label>
+            <p id="crt-filter-help" class="subtle">Gentle scanlines, phosphor glow and curved-screen shading.</p>
               <label class="check-row"><input id="dynamic-shadows-toggle" type="checkbox" aria-describedby="dynamic-shadows-help" /> Dynamic world shadows</label>
               <p id="dynamic-shadows-help" class="subtle">Real-time shadows for simple blobs.</p>
               <label class="check-row"><input id="adaptive-effects-toggle" type="checkbox" aria-describedby="adaptive-effects-help" /> Adaptive effects</label>
@@ -653,4 +660,3 @@
     </dialog>
   </body>
 </html>
-

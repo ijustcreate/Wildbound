@@ -1,0 +1,27 @@
+.designer-dialog .clearing{color:#dce8d9;line-height:1.45;overflow-wrap:anywhere}
+.clearing .cp-home{margin:3vh auto;max-width:690px;padding:24px;background:linear-gradient(145deg,#213e36,#15292b);border:1px solid #476655;border-radius:10px}
+.clearing .cp-home h2{font:600 30px Georgia,serif;color:#ffe3a0;margin:6px 0}
+.clearing small{display:block;color:#a5d6c3;font:bold 11px/1.5 system-ui;letter-spacing:.075em}
+.clearing .cp-bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.clearing .cp-bar strong{margin-right:auto}
+.clearing .cp-bar [role=status]{max-width:370px;letter-spacing:normal}
+.clearing .cp-grid{display:grid;grid-template-columns:minmax(133px,16%) minmax(0,1fr) 255px;gap:12px;align-items:start;margin-top:12px}
+.clearing .cp-grid.cp-play{grid-template-columns:minmax(0,1fr) 245px}
+.clearing :is(.cp-left,.cp-side){display:grid;gap:8px;padding:12px;border:1px solid #36564c;border-radius:8px;background:#182d2f;max-height:60vh;overflow:auto;grid-template-columns:minmax(0,1fr)}
+.clearing .cp-home>button{display:block;margin:6px 0;text-align:left;width:100%}
+.clearing .cp-grid button{padding:5px 8px;white-space:normal}
+.clearing button[aria-pressed=true],.clearing .cp-home .cp-bar button:first-child{background:#dabe7c;color:#182923;font-weight:700}
+.clearing :is(.cp-left,.cp-side) :is(h3,p){margin:3px 0}
+.clearing .cp-stage canvas{display:block;width:100%;height:auto;image-rendering:pixelated;touch-action:none;outline:1px solid #526c51;border-radius:5px}
+.clearing .cp-stage p{margin:7px 0;color:#adc8bd}
+.clearing .cp-stage .cp-warning{color:#f1c887}
+.clearing .cp-side label{display:block;font-size:12px;color:#b8d4c5}
+.clearing .cp-side :is(input:not([type=checkbox]),textarea,select){display:block;width:100%;min-width:0;margin-top:3px}
+.clearing .cp-side textarea{min-height:60px;resize:vertical}
+@media(max-width:940px){
+  .clearing .cp-grid{grid-template-columns:minmax(0,1fr) 228px}
+  .clearing .cp-left{grid-column:1/-1;display:flex;max-height:110px;flex-wrap:wrap;align-items:center}
+}
+@media(max-width:660px){
+  .clearing .cp-grid,.clearing .cp-grid.cp-play{grid-template-columns:minmax(0,1fr)}
+}
