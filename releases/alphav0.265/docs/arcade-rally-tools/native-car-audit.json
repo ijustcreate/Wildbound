@@ -1,0 +1,262 @@
+{
+  "stats": [
+    {
+      "id": "villa-car",
+      "native": {
+        "id": "villa-car",
+        "kind": "car",
+        "w": 80,
+        "h": 128
+      },
+      "handling": {
+        "drive": 30,
+        "brake": 61,
+        "grip": 139,
+        "response": 7
+      }
+    },
+    {
+      "id": "court-car-0",
+      "native": {
+        "id": "court-car-0",
+        "courtCar": true,
+        "w": 72,
+        "h": 144
+      },
+      "handling": {
+        "drive": 30,
+        "brake": 61,
+        "grip": 139,
+        "response": 7
+      }
+    },
+    {
+      "id": "court-car-1",
+      "native": {
+        "id": "court-car-1",
+        "courtCar": true,
+        "w": 72,
+        "h": 144
+      },
+      "handling": {
+        "drive": 30,
+        "brake": 61,
+        "grip": 139,
+        "response": 7
+      }
+    },
+    {
+      "id": "court-car-2",
+      "native": {
+        "id": "court-car-2",
+        "courtCar": true,
+        "w": 72,
+        "h": 144
+      },
+      "handling": {
+        "drive": 30,
+        "brake": 61,
+        "grip": 139,
+        "response": 7
+      }
+    },
+    {
+      "id": "court-car-3",
+      "native": {
+        "id": "court-car-3",
+        "courtCar": true,
+        "w": 72,
+        "h": 144
+      },
+      "handling": {
+        "drive": 30,
+        "brake": 61,
+        "grip": 139,
+        "response": 7
+      }
+    },
+    {
+      "id": "court-car-4",
+      "native": {
+        "id": "court-car-4",
+        "courtCar": true,
+        "w": 72,
+        "h": 144
+      },
+      "handling": {
+        "drive": 30,
+        "brake": 61,
+        "grip": 139,
+        "response": 7
+      }
+    },
+    {
+      "id": "pickup",
+      "native": {
+        "id": "court-pickup",
+        "kind": "pickup",
+        "courtCar": true,
+        "w": 80,
+        "h": 160
+      },
+      "handling": {
+        "drive": 26,
+        "brake": 55,
+        "grip": 122,
+        "response": 6
+      }
+    },
+    {
+      "id": "pickup-red",
+      "native": {
+        "id": "court-pickup-red",
+        "kind": "pickup-red",
+        "courtCar": true,
+        "w": 80,
+        "h": 160
+      },
+      "handling": {
+        "drive": 26,
+        "brake": 55,
+        "grip": 122,
+        "response": 6
+      }
+    },
+    {
+      "id": "time-machine",
+      "native": {
+        "id": "court-time-machine",
+        "kind": "time-machine",
+        "courtCar": true,
+        "w": 80,
+        "h": 144
+      },
+      "handling": {
+        "drive": 54,
+        "brake": 72,
+        "grip": 165,
+        "response": 8
+      }
+    },
+    {
+      "id": "rv",
+      "native": {
+        "id": "court-rv",
+        "kind": "rv",
+        "courtCar": true,
+        "w": 96,
+        "h": 208
+      },
+      "handling": {
+        "drive": 19,
+        "brake": 44,
+        "grip": 98,
+        "response": 5
+      }
+    },
+    {
+      "id": "maple-sundae",
+      "native": {
+        "id": "maple-sundae",
+        "iceCream": true,
+        "courtCar": true,
+        "w": 96,
+        "h": 208
+      },
+      "handling": {
+        "drive": 23,
+        "brake": 50,
+        "grip": 113,
+        "response": 5.6
+      }
+    },
+    {
+      "id": "mystery-machine",
+      "native": {
+        "id": "mystery-machine-arcade",
+        "carryItem": "mystery_machine_key",
+        "w": 65,
+        "h": 102
+      },
+      "handling": {
+        "drive": 23,
+        "brake": 50,
+        "grip": 113,
+        "response": 5.6
+      }
+    },
+    {
+      "id": "hover-car",
+      "native": {
+        "id": "hover-arcade",
+        "hover": true,
+        "carryItem": "futuristic_briefcase",
+        "w": 60,
+        "h": 84,
+        "engineOn": false
+      },
+      "handling": {
+        "drive": 78,
+        "brake": 82,
+        "grip": 156,
+        "response": 7
+      }
+    }
+  ],
+  "court": [
+    {
+      "id": "court-car-0",
+      "kind": null,
+      "w": 72,
+      "h": 144
+    },
+    {
+      "id": "court-car-1",
+      "kind": null,
+      "w": 72,
+      "h": 144
+    },
+    {
+      "id": "court-car-2",
+      "kind": null,
+      "w": 72,
+      "h": 144
+    },
+    {
+      "id": "court-car-3",
+      "kind": null,
+      "w": 72,
+      "h": 144
+    },
+    {
+      "id": "court-car-4",
+      "kind": null,
+      "w": 72,
+      "h": 144
+    },
+    {
+      "id": "court-pickup",
+      "kind": "pickup",
+      "w": 80,
+      "h": 160
+    },
+    {
+      "id": "court-pickup-red",
+      "kind": "pickup-red",
+      "w": 80,
+      "h": 160
+    },
+    {
+      "id": "court-time-machine",
+      "kind": "time-machine",
+      "w": 80,
+      "h": 144
+    },
+    {
+      "id": "court-rv",
+      "kind": "rv",
+      "w": 96,
+      "h": 208
+    }
+  ]
+}

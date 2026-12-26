@@ -1,0 +1,26 @@
+# Felix’s Arcade — Air Hockey (Alpha264 source addition)
+
+## Provenance and license
+Best fit among the evaluated permissively licensed repositories was [Harish K R Agarwal's AirHockey](https://github.com/harishkragarwal/AirHockey/tree/354cf3c7dd8938edf88b45482156b16400bcb699) (MIT, self-contained JavaScript, local two-player multi-touch, solo CPU, momentum/friction). Exact revision confirmed by Git HEAD and [revision-specific LICENSE](https://github.com/harishkragarwal/AirHockey/blob/354cf3c7dd8938edf88b45482156b16400bcb699/LICENSE). Full raw LICENSE saved in `docs/air-hockey-upstream-LICENSE.txt` and retained as a legal comment in the new module. Relative-normal collision momentum, corner/stall recovery and independent pointer mapping were adapted from source. Replaced discrete overlap-only collisions with continuous swept-circle hit timing, frame-rate-independent bounded substeps, post/rail goal collisions, deterministic capped motion, predictive CPU and native Wildbound modal bridge. Original new table artwork, controls and interface; no upstream sound, music, images, branding, power-ups, or storage/history copied.
+
+## Integration
+Copy only the listed new files:
+- `src/felix-arcade-air-hockey.mjs`
+- `src/felix-arcade-air-hockey.css`
+- `tests/felix-arcade-air-hockey.test.mjs`
+- `tests/felix-arcade-air-hockey.browser.html`
+- `tests/verify-air-hockey-webkit.cjs`
+- this handoff plus `docs/air-hockey-upstream-LICENSE.txt`.
+
+Existing shared dependencies in scratch are copied fixtures, not modifications. Cabinet/room/app/index routing belongs to the integration owner. Module shares existing dialog id `felix-arcade-cabinet` and sets `data-game="air-hockey"`, no owner-device field. Existing host frame calls `tickFelixAirHockey(game,renderer,dt)`, and shared app controller route calls `dialog.stepFelixArcadeController(pad,previous,mapping)`. To admit a second independent pad on native desktop, controller claim gesture should include `dialog.felixAirHockeyJoinGesture(pad,previous,mapping)` alongside chess. Mark all pads held during the shared Air Hockey modal for existing input-release guard. Default lobby detects a living same-room/reality local adventurer within 180 units and offers named opt-in; only invited pad A/B, invited keyboard or named touch clicks may answer; approved 2P and declined CPU start automatically. Explicit external invitation routing options: accepted invite may pass match:"duo" plus secondDevice and secondControllerIndex; declined invite may pass match:"solo"; omitted match shows normal manual lobby for one-avatar same-device play. CSS must be linked after existing cabinet CSS. No extra native RAF, gamepad poll, save or network dependency.
+
+## Gameplay
+- Solo against predictive CPU or local 2P, first to seven goals, serve countdown and pause/resume/rematch/change mode/exit.
+- Physical tabletop rendered with original crisp pixel geometry; frame and scoreplates fit portrait and landscape. On portrait P1 bottom, P2 top, far scoreplate/drag guidance rotates so the opposite player can read it. Multi-touch maps pointer ID to the initial side; independent captures and cancellation, no crossing center. Desktop supports mouse, WASD P1, arrows P2; two independent pads use sticks/d-pad with screen-relative axes; first pad assigned P1, second P2, no need for second adventure player. A/select, Start pause, B exit (P2 pauses). Opening/reclaim held input is release-gated.
+- No audio emitted. Game closes if world/owner moves away or disconnect routed by host. Both active local adventurers stay input suspended during shared table, solo stationary world may suspend clock, never sleeps multiplayer physics.
+
+## Verification
+- Node deterministic tests: 8/8 passed. Tested swept hit and moving mallet, max speed and rally, rails/goals, first to seven, restart, deterministic solo AI, independent mallet and half bounds, portrait transform.
+- WebKit fixture using real WebKit PointerEvent handling, two simultaneous synthetic touch pointers, 390×844 and 320×568: both independently move, clamp at midline, releasing one leaves other active. 1280×720 desktop: simultaneous keyboard movement. Tested mock independent Gamepad objects in actual dialog route with only one adventure avatar, neutral opening release gating, pause, disconnect close, and reopen. Seven grouped WebKit checks passed, including invited-pad opt-in and decline, and owner Enter unable to accept on behalf of the guest. The test also asserts viewport containment, aspect ratio, touch-action:none, pause/resume/exit, no renderer errors. Screenshots of each viewport under review/.
+- Design correction pass: compact 320×568 initially clipped 7px vertically. Revised viewport allocation and physical scoreplates layout; final tests passed. Portrait far score plate rotates and near plate lives below table, which physically corresponds to player positions. Touch control deck buttons ≥44 px.
+- This module was verified in isolated exact-source harness, not yet in integrated adventure room. Real iPhone hardware touch/physical Gamepad, native controller claim routing and actual world interaction require integration owner's end-to-end test. WebKit test is synthetic pointer/device routing, not physical hardware.
