@@ -1,3 +1,4 @@
+import {expeditionRoom} from './expedition-player-layers.mjs';
 import {strikeHockeyPuck} from './hockey-rink.mjs';
 import {nightWildDamage} from './night-wildlife.mjs';
 import {damageDebug,traceCircle,traceSector,traceCone,traceSwordDash,traceContact} from './damage-range-debug.mjs';
@@ -1018,6 +1019,7 @@ export class Game {
     this.log = this.log.slice(0, 5);
   }
   hurt(p, amount, source, {charge = false,shieldChecked=false,reportBlock=false,unmitigated=false} = {}) {
+    if(expeditionRoom(this,p)==='felix-arcade')return; // Safe practice room, even when PvP is enabled.
     if(p.fate==='ghost'||source?.fate==='ghost')return;
     if(hogwartsDuelTargetRule(this,source,p)===false)return;
     if(p.lupinWerewolf){

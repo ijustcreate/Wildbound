@@ -45,6 +45,7 @@ export function charmCanTarget(g,source,target){
  return true;
 }
 export function playerCombatTargets(g,source,enemies=g.enemies){
+ if(g.trainTest?.design?.activeRoom==='felix-arcade')return []; // Friendly practice only.
  const owner=source?.owner??source?.id;
   return [...(enemies||[]),...(g.ghosts||[]).filter(a=>(a.wildTiger||a.rainwright)&&a.faction==='hostile'&&!a.room&&a.hp>0),...(g.players||[]).filter(p=>p.id!==owner&&!p.room&&
    (hogwartsDuelTargetRule(g,source,p)??(inDiagonArena(g)?arenaCanFight(g,source,p):friendlyIceTarget(g,source,p)||g.pvp||isCharmed(p)||source?.charmShot||isCharmed(source))))].filter(e=>
