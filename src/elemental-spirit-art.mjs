@@ -93,7 +93,8 @@ export function drawElementalSpirit(c,actor,time,model,pose,d){
  const kind=model.type,variant=elementalVariant(actor,kind),pal={...ELEMENTAL_SPIRIT_PALETTES[kind],...model.palette,...(variant==='ice'?ELEMENTAL_SPIRIT_PALETTES.ice:{})};
  const p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)])),q=[];
  const phase=time*5+(Number(actor.id)||0)*.27;
- const alive=!(actor.hp<=0||actor.dead),charging=alive&&(actor.fireballsAttack>0||['cast','attack','special','windup'].includes(actor.animationAction)||actor.constructAI?.phase==='windup');
+ const enlargement=kind==='blaise'?1:1.3;c.save();c.scale(enlargement,enlargement);
+ const alive=!(actor.hp<=0||actor.dead),charging=alive&&(actor.fireballsAttack>0||['cast','attack','special','windup'].includes(actor.animationAction)||actor.constructAI?.phase==='windup'||['windup','active'].includes(actor.speciesCombat?.phase));
  const add=(id,bone,bones,fn,depth=p[bone]?.depth||0)=>{if(model.visibility?.[bone]?.[d]!==false)q.push({id,bone,bones,depth,fn})};
  const base=p.trailBase||p.pelvis,mid=p.trailMid||{x:base.x+Math.sin(phase)*2,y:base.y+9},tip=p.trailTip||{x:base.x+Math.sin(phase-.7)*4,y:base.y+16};
  add('Elemental spirit floating trail','trailBase',['pelvis','trailBase','trailMid','trailTip'],()=>{
@@ -128,7 +129,19 @@ export function drawElementalSpirit(c,actor,time,model,pose,d){
    segment(c,a,b,r,r*.55,pal.shade);segment(c,b,h,r*.52,r*.59,pal.body);
    segment(c,{x:a.x-.9,y:a.y-.6},{x:b.x-.7,y:b.y-.4},r*.55,r*.22,pal.body);
    segment(c,{x:b.x-.6,y:b.y-.5},{x:h.x-.6,y:h.y-.6},r*.25,r*.26,pal.light);
+   if(variant==='water_elemental'){
+    // Joined shoulder-to-wrist flowing ribbons; hair/crest art is deliberately untouched.
+    segment(c,a,b,r*.75,r*.46,pal.body);segment(c,b,h,r*.46,r*.37,pal.body);
+    const u=((phase*.28+(side==='L'?0:.4))%1+1)%1;
+    const start=mix(a,b,Math.min(1,u)),end=mix(b,h,u);
+    segment(c,start,b,1.5,1,pal.face);segment(c,b,end,1,1.2,pal.light);
+   }
    fist(c,h,pal,variant,charging&&(side==='R'||actor.animationAction==='special'));
+   if(alive&&kind!=='blaise')for(let i=0;i<3;i++){
+    const u=((phase*.19+i*.33+(side==='L'?.3:0))%1+1)%1,pt=u<.5?mix(a,b,u*2):mix(b,h,(u-.5)*2),dx=Math.sin(phase+i*2)*2;
+    const dy=variant==='water_elemental'?u*5:-u*4;
+    box(c,pt.x+dx,pt.y+dy,i===0?2:1,variant==='water_elemental'?2:1,i===0?pal.face:pal.light);
+   }
   },(a.depth+b.depth+h.depth)/3);
  }
  add('Elemental spirit torso','chest',['chest','pelvis','shoulderL','shoulderR','core'],()=>torso(c,p,model,d,pal,variant),p.chest.depth);
@@ -140,5 +153,6 @@ export function drawElementalSpirit(c,actor,time,model,pose,d){
   if(variant==='ice')glowPoint(c,crown.x+5,crown.y-2-a*4,pal.face);
   else{box(c,crown.x-4+Math.sin(phase)*2,crown.y-2-a*5,1,2,pal.light);box(c,crown.x+5,crown.y-1-a*3,1,1,pal.face)}
  }
- return p;
+ c.restore();
+ return Object.fromEntries(Object.entries(p).map(([name,v])=>[name,{...v,x:v.x*enlargement,y:v.y*enlargement}]));
 }

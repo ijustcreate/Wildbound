@@ -1,0 +1,18 @@
+const {app,BrowserWindow}=require('electron'),fs=require('fs'),path=require('path');const root=process.cwd(),out=path.join(root,'test-output','rally-five-courses');fs.mkdirSync(out,{recursive:true});app.setPath('userData',fs.mkdtempSync(path.join(out,'profile-')));
+app.whenReady().then(async()=>{const w=new BrowserWindow({show:false,width:1040,height:700,webPreferences:{backgroundThrottling:false}});w.webContents.setAudioMuted(true);const errors=[],checks=[];w.webContents.on('console-message',e=>{if(e.level==='error')errors.push(e.message)});
+ try{await w.loadFile(path.join(root,'tests/felix-arcade-checkpoints.browser.html'));await w.webContents.executeJavaScript(`(async()=>{
+ const {createWildboundRallyGame,RALLY_TRACKS,rallyPoint}=await import('../src/felix-arcade-rally.mjs');
+ const c=document.createElement('canvas');document.body.append(c);c.style.cssText='display:block;width:min(96vw,960px);height:auto;image-rendering:pixelated;margin:20px auto';
+ const g=createWildboundRallyGame({canvas:c,seed:42});await g.assetsReady;window.rallyQA={g,c,tracks:RALLY_TRACKS};
+ window.titleCourse=i=>{g.returnToTitle();g.selectTrack(i);g.draw();return g.getState();};
+ window.raceCourse=(i,u)=>{g.returnToTitle();g.selectTrack(i);g.start();const d=g.exportSave(),t=RALLY_TRACKS[i],q=rallyPoint(t,u*t.totalLength);Object.assign(d.player,{x:q.x,y:q.y,hint:q.index,lastDistance:u*t.totalLength,progress:u*t.totalLength,heading:q.angle+Math.PI/2});d.countdown=0;d.camX=q.x;d.camY=q.y;d.time=1;d.mode='playing';if(!g.importSave(d))throw Error('save failed');g.setPaused(false);g.draw();return g.getState();};
+ window.bridgeView=upper=>{g.returnToTitle();g.selectTrack(3);g.start();const d=g.exportSave(),t=RALLY_TRACKS[3],a=t.samples[(upper?2:8)*34],b=t.samples[(upper?8:2)*34];for(const [r,q] of [[d.player,a],[d.rivals[0],b]])Object.assign(r,{x:q.x,y:q.y,hint:q.index,lastDistance:q.distance,progress:q.distance,heading:q.angle+Math.PI/2});d.countdown=0;d.camX=a.x;d.camY=a.y;d.time=1;d.mode='playing';if(!g.importSave(d))throw Error('bridge save');g.setPaused(false);g.draw();return g.getState();};
+ })()`);
+ async function capture(name){await new Promise(r=>setTimeout(r,150));const png=await w.webContents.executeJavaScript('rallyQA.c.toDataURL()');fs.writeFileSync(path.join(out,name+'-canvas.png'),Buffer.from(png.split(',')[1],'base64'));fs.writeFileSync(path.join(out,name+'.png'),(await w.webContents.capturePage()).toPNG());}
+ for(const [i,name,u] of [[0,'forest',.57],[1,'beach',.23],[2,'desert',.52],[3,'shadow',.35],[4,'sky',.13]]){let s=await w.webContents.executeJavaScript(`titleCourse(${i})`);if(s.trackIndex!==i)throw Error('course selection');await capture(name+'-title');s=await w.webContents.executeJavaScript(`raceCourse(${i},${u})`);if(s.mode!=='playing')throw Error('course mode');await capture(name+'-race');checks.push(name+' native title/race');}
+ await w.webContents.executeJavaScript('bridgeView(false)');await capture('under-bridge');await w.webContents.executeJavaScript('bridgeView(true)');await capture('over-bridge');checks.push('same crossing on both grade-separated levels');
+ w.setContentSize(390,844);await w.webContents.executeJavaScript('raceCourse(4,.13)');await capture('sky-portrait');checks.push('portrait skyway');
+ await w.webContents.executeJavaScript('titleCourse(5)');await capture('cup-portrait');checks.push('five race cup portrait title');
+ if(errors.length)throw Error(errors.join('\n'));fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({checks,errors},null,2));console.log({checks,errors});app.exit(0);
+ }catch(e){console.error(e,errors);app.exit(1)}
+});

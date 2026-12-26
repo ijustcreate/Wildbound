@@ -1,0 +1,48 @@
+<!doctype html><html><body style="background:#141c20;color:white;margin:0;overflow:hidden"><canvas id="c" width="1100" height="720"></canvas><script type="module">
+import {Game} from '../src/core.mjs';
+import {harvest,tickEnvironment} from '../src/environment.mjs';
+import {drawForestTree} from '../src/forest-tree-art.mjs';
+import {drawGraveyardProp} from '../src/graveyard-art.mjs';
+import {paintCemeteryProp} from '../src/cemetery-lighting.mjs';
+import {drawNativeBeachProp} from '../src/beach-props.mjs';
+import {treeFractureProfile} from '../src/tree-fall.mjs';
+import {drawGroundWeb,groundWebMotion,webRasterStats} from '../src/spider-web-art.mjs';
+import {drawTreeWeb} from '../src/spider-tree-web-art.mjs';
+import {drawGrassProp} from '../src/tall-grass.mjs';
+const c=document.getElementById('c'),ctx=c.getContext('2d');ctx.imageSmoothingEnabled=false;
+const cases=[],check=(name,ok,detail)=>cases.push({name,ok:!!ok,detail});
+const root={x:100,y:135,rootY:135,size:100,kind:'tree',procedural:true,treeType:'oak',seed:24,maxHarvest:30};
+function actualFall(flags){const p={...root,...flags},g=new Game(()=>.5,{deferWorld:true}),hero=g.addPlayer('keyboard');g.scenery=[p];g.persist=()=>{};g.onSound=()=>{};hero.x=65;hero.y=121;hero.faceX=1;hero.faceY=0;
+ check(p.kind+' axe triggers native falling',harvest(g,hero,100,150)&&p.falling>0,p.falling);return {g,p};}
+const raw=(p,pen)=>p.graveyard?drawGraveyardProp(pen,p,0,{}):p.coastal?drawNativeBeachProp(pen,p,0):drawForestTree(pen,p,0,{});
+const sky={x:.8,y:.6,strength:1,moon:true,dark:.42};
+const lit=(p,pen)=>p.graveyard?paintCemeteryProp(pen,p,{sources:[]},sky,null,q=>raw(p,q),null,null,0):raw(p,pen);
+function pixels(p,fn){const q=document.createElement('canvas');q.width=300;q.height=270;fn({...p,x:145,y:150,rootY:150},q.getContext('2d'));return q.getContext('2d').getImageData(0,0,300,270).data;}
+function countDiff(a,b){let n=0;for(let i=0;i<a.length;i+=4)if(a[i+3]&&b[i+3]&&(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2]))n++;return n;}
+const profile=treeFractureProfile(root,-9,12);
+check('native jagged cut has 4+ distinct heights',new Set(profile.map(x=>x[1])).size>=4,profile);
+ctx.fillStyle='#17202a';ctx.fillRect(0,0,c.width,c.height);
+for(const [r,flags] of [{treeType:'oak'},{kind:'leafless_tree',graveyard:true,variant:2},{coastal:true}].entries()){
+ const {g,p}=actualFall(flags);const start={...p,falling:0};
+ for(const [i,state] of [start,{...p,falling:.57},{...p,falling:1.05},{...p,falling:0,fallen:true,depleted:true}].entries()){
+  ctx.save();ctx.translate(15+i*270,r*240);ctx.fillStyle='#b6c6cc';ctx.font='13px monospace';ctx.fillText((r===0?'FOREST':r===1?'CEMETERY':'BEACH')+' / '+['INTACT','FALLING','NEAR GROUND','STUMP'][i],4,19);lit({...state,x:100,y:175,rootY:175},ctx);ctx.restore();
+  if(state.graveyard)check('moonlight remains '+i,countDiff(pixels(state,raw),pixels(state,lit))>12,countDiff(pixels(state,raw),pixels(state,lit)));
+ }
+}
+const variants=[17,36,81].map(seed=>pixels({...root,coastal:true,seed},raw));
+check('three beach cypresses differ at equal anchor and size',countDiff(variants[0],variants[1])>100&&countDiff(variants[1],variants[2])>100);
+const wp={x:140,y:135,radius:88},wt={...root,x:140,y:135,rootY:135,webbed:true},grasses=[];
+for(let y=105;y<=160;y+=28)for(let x=75;x<=205;x+=37)grasses.push({kind:'tall_grass',x,y:y-24,rootY:y,size:62,tuftSeed:x+y});
+const wcanvas=document.createElement('canvas');wcanvas.width=300;wcanvas.height=240;const wc=wcanvas.getContext('2d');
+const webFrame=(t,grass)=>{wc.clearRect(0,0,300,240);drawGroundWeb(wc,wp,t,{});if(grass)for(const grass of grasses)drawGrassProp(wc,grass,t,'forest',{});return wc.getImageData(0,0,300,240).data;};
+const g0=webFrame(0,false),g1=webFrame(1,false),g2=webFrame(1,true);
+let hidden=0,retained=0;for(let i=0;i<g1.length;i+=4)if(g1[i+3]){if(g2[i]!==g1[i]||g2[i+1]!==g1[i+1]||g2[i+2]!==g1[i+2])hidden++;else retained++;}
+check('real blades visually cover only part of native ground silk',hidden>80&&retained>80,{hidden,retained});
+check('silk breathes across time with stable model',countDiff(g0,g1)>10||g0.some((v,i)=>v!==g1[i]),groundWebMotion(wp,1));
+check('one cached silk raster only',webRasterStats().entries===1,webRasterStats());
+const treeWebFrame=t=>{wc.clearRect(0,0,300,240);drawTreeWeb(wc,wt,t,{});return wc.getImageData(0,0,300,240).data;};
+const tw0=treeWebFrame(0);let motion=false;for(let i=1;i<=10;i++){const next=treeWebFrame(i*.4);if(tw0.some((v,n)=>v!==next[n])){motion=true;break;}}check('host foliage motion flexes attached silk',motion);
+wc.clearRect(0,0,300,240);drawTreeWeb(wc,{...wt,fallen:true},1,{});check('fallen host cannot display floating spider web',!wc.getImageData(0,0,300,240).data.some(v=>v));
+webFrame(1,true);const panel=document.createElement('canvas');panel.width=600;panel.height=240;panel.style.display='block';document.body.append(panel);const pc=panel.getContext('2d');pc.fillStyle='#536441';pc.fillRect(0,0,600,240);pc.drawImage(wcanvas,0,0);wc.clearRect(0,0,300,240);drawForestTree(wc,wt,1,{});drawTreeWeb(wc,wt,1,{});pc.drawImage(wcanvas,300,0);
+window.qa={cases};
+</script></body></html>

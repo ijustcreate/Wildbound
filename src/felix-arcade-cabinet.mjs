@@ -1,7 +1,9 @@
 import {closeFelixAirHockey,isFelixAirHockeyOpen,felixAirHockeyOwnsPad,felixAirHockeyPartnerCanMove,felixAirHockeyWorldCanSleep,tickFelixAirHockey} from './felix-arcade-air-hockey.mjs';
-import {readArcadeSave,writeArcadeSave,readArcadeBest,recordArcadeScore} from './felix-arcade-persistence.mjs';
+import {initialArcadeProfile,showArcadeProfileEditor} from './felix-arcade-profile.mjs';
+import {readArcadeSave,writeArcadeSave,readArcadeBest,recordArcadeScore,displayArcadeSlot} from './felix-arcade-persistence.mjs';
 import {closeFelixArcadeLeaderboard,isFelixArcadeLeaderboardOpen,felixLeaderboardOwnsPad,felixLeaderboardPartnerCanMove,felixLeaderboardWorldCanSleep,tickFelixArcadeLeaderboard} from './felix-arcade-leaderboard.mjs';
 import {createSurvivorGame} from './felix-arcade-survivor.mjs';
+import {playMidnightEffect,stopMidnightEffects,playFrogEffect,updateFrogAmbience,stopFrogEffects} from './felix-arcade-audio.mjs';
 import {drawSurvivorIcon} from './felix-arcade-survivor-icons.mjs';
 import {createStarRunnerGame} from './felix-arcade-star-runner.mjs';
 import {createCrystalStackGame} from './felix-arcade-crystal-stack.mjs';
@@ -10,12 +12,14 @@ import {createUnderholdGame} from './felix-arcade-underhold.mjs';
 import {createBurrowBlitzGame} from './felix-arcade-burrow-blitz.mjs';
 import {createBubbleBurrowGame} from './felix-arcade-bubble-burrow.mjs';
 import {createFrogCrossingGame} from './felix-arcade-frog-crossing.mjs';
+import {frogCheckpointAvailable,markFrogExit,consumeFrogReentry} from './felix-arcade-frog-reentry.mjs';
 import {createGhostMazeGame} from './felix-arcade-ghost-maze.mjs';
 import {createWildsDuelGame,WILDS_DUEL_ATTACKS} from './felix-arcade-wilds-duel.mjs';
 import {createWildboundRallyGame} from './felix-arcade-rally.mjs';
 import {createClawGame} from './felix-arcade-claw.mjs';
 import {expeditionPlayers,expeditionRoom,expeditionReality} from './expedition-player-layers.mjs';
 import {createArcadeParty} from './felix-arcade-party.mjs';
+import {paidArcadeStart,arcadeGold} from './felix-arcade-credit.mjs';
 import {stationaryChess} from './chess-suspension.mjs';
 import {
   FELIX_ARCADE_DIALOG,FELIX_ARCADE_MOVE_KEYS,
@@ -24,14 +28,14 @@ import {
 } from './felix-arcade-cabinet-input.mjs';
 
 const GAMES=Object.freeze({
-  'midnight-hunt':{title:'Midnight Hunt',serial:'013',factory:createSurvivorGame,move:'8-WAY MOVE',secondary:'DASH'},
+  'midnight-hunt':{title:'Midnight Hunt',serial:'013',factory:createSurvivorGame,move:'8-WAY MOVE',secondary:'DASH',titleResume:true,localProfiles:true},
   'star-runner':{title:'Star Runner',serial:'014',factory:createStarRunnerGame,move:'LEFT / RIGHT',action:'FIRE',fire:true,secondary:'PULSE'},
-  'crystal-stack':{title:'Crystal Stack',serial:'015',factory:createCrystalStackGame,move:'UP TURN / DOWN SOFT',action:'HARD DROP',secondary:'HOLD'},
-  'ironwood-siege':{title:'Ironwood Siege',serial:'016',factory:createIronwoodSiegeGame,move:'8-WAY MOVE',action:'ATTACK',fire:true,secondary:'SPELL',secondaryHelp:'X class spell / directional dodge',titleSelect:true},
-  'underhold':{title:'Underhold',serial:'017',factory:createUnderholdGame,move:'CURSOR',action:'USE',secondary:'TOOL',canvasPointer:true},
-  'burrow-blitz':{title:'Burrow Blitz',serial:'018',factory:createBurrowBlitzGame,move:'4-WAY MOVE',action:'PUMP',fire:true,secondary:'SHOCK'},
+  'crystal-stack':{title:'Crystal Stack',serial:'015',factory:createCrystalStackGame,move:'UP SLOW / DOWN SOFT',action:'ROTATE',secondary:'HOLD',hardDrop:true,titleResume:true},
+  'ironwood-siege':{title:'Ironwood Siege',serial:'016',factory:createIronwoodSiegeGame,move:'8-WAY MOVE',action:'ATTACK',fire:true,secondary:'SPELL',secondaryHelp:'X class spell / directional dodge',titleSelect:true,titleResume:true,localProfiles:true,wordProfile:true},
+  'underhold':{title:'Underhold',serial:'017',factory:createUnderholdGame,move:'CURSOR',action:'USE',secondary:'TOOL',canvasPointer:true,titleResume:true,localProfiles:true},
+  'burrow-blitz':{title:'Burrow Blitz',serial:'018',factory:createBurrowBlitzGame,move:'4-WAY MOVE',action:'PUMP',fire:true,secondary:'LADDER',secondaryHeld:true},
   'bubble-burrow':{title:'Bubble Burrow',serial:'019',factory:createBubbleBurrowGame,move:'MOVE / AIM',action:'BUBBLE',fire:true,secondary:'JUMP',secondaryHeld:true},
-  'frog-crossing':{title:'Frog Crossing',serial:'020',factory:createFrogCrossingGame,move:'4-WAY HOP',action:'TONGUE'},
+  'frog-crossing':{title:'Frog Crossing',serial:'020',factory:createFrogCrossingGame,move:'4-WAY HOP',action:'TONGUE',titleResume:true},
   'wilds-duel':{title:'Wilds Duel',serial:'021',factory:createWildsDuelGame,move:'MOVE / GUARD',action:'LIGHT KICK',secondary:'LIGHT PUNCH',versus:true,duel:true},
   'wildbound-rally':{title:'Wildbound Rally',serial:'022',factory:createWildboundRallyGame,move:'STEER',action:'GAS',fire:true,secondary:'BRAKE/REV',secondaryHelp:'Hold X to brake, then reverse',secondaryHeld:true,titleSelect:true},
   'ghost-maze':{title:'Ghost Maze',serial:'024',factory:createGhostMazeGame,move:'4-WAY MOVE'},
@@ -148,8 +152,9 @@ function updateJoystick(state,vector){
   state.joystick.dataset.active=String(Math.hypot(x,y)>3);
 }
 function selectedButton(state){return state.choiceButtons[state.selection];}
-function navigateMenu(state,direction){
-  const model=state.engine?.getState();if(model?.mode!=='upgrade'||!state.choiceButtons.length)return;
+function navigateMenu(state,direction,vector){
+  if(state.profileEditor&&state.engine?.getState()?.mode==='title'){state.profileEditor.navigate(direction,vector);return;}
+  const model=state.engine?.getState();if(!(model?.mode==='upgrade'||model?.mode==='title'&&state.config.titleResume)||!state.choiceButtons.length)return;
   state.selection=(state.selection+direction+state.choiceButtons.length)%state.choiceButtons.length;
   state.choiceButtons.forEach((b,i)=>{
     b.classList.toggle('cab-selected',i===state.selection);
@@ -161,26 +166,64 @@ function restoreCheckpoint(state,saved){
   if(!saved||typeof state.engine?.importSave!=='function')return false;
   try{if(!state.engine.importSave(saved))return false;if(state.engine.getState().mode==='playing')state.engine.setPaused(true);return true;}catch{return false;}
 }
+function startCredit(state,begin){
+ if(state.config.single)return begin()!==false; // Prize Claw pays per actual drop.
+ return paidArcadeStart(state.world,state.hero,begin,{onDenied:message=>{
+   state.creditDenied=true;state.coin.querySelector('.cab-coin-light').textContent='NEED 1G';
+   state.saveStatus.textContent='NEED 1 GOLD';state.screenAccess.textContent=message;
+ },onPaid:()=>{state.creditDenied=false;state.coin.querySelector('.cab-coin-light').textContent='1 GOLD';state.saveStatus.textContent='SAVE · LOCAL';}});
+}
+function startEngine(state){
+ const m=state.engine.getState();
+ // Entering Ironwood's hero picker is not a run; confirmation is.
+ if(state.engine.confirmStart&&!m.heroChoosing)return state.engine.confirmStart()!==false;
+ return startCredit(state,()=>state.engine.confirmStart?state.engine.confirmStart():state.engine.start());
+}
+function continueDuel(state){
+  if(!state.config.duel||state.engine.getState().mode!=='title'||state.engine.getState().players!==1||state.party?.count()||state.party?.pendingCount()||!state.pendingSoloSave||!['playing','paused'].includes(state.pendingSoloSave.mode))return false;
+  if(!restoreCheckpoint(state,state.pendingSoloSave)){state.saveStatus.textContent='SAVE NOT READABLE';return false;}
+  state.pendingSoloSave=null;if(state.engine.getState().mode==='paused')state.engine.setPaused(false);state.sync(true);checkpoint(state);return true;
+}
 function confirm(state){
   const mode=state.engine?.getState()?.mode;
   if(state.config.versus&&mode==='title'&&state.party?.pendingCount())return;
   switch(mode){
     case 'title':
-      if(state.pendingSoloSave&&!state.party?.count()){
-        const saved=state.pendingSoloSave;state.pendingSoloSave=null;
-        if(!restoreCheckpoint(state,saved))state.engine.start();
-      }else if(state.engine.confirmStart)state.engine.confirmStart();else state.engine.start();
+      if(state.config.duel){if(!startEngine(state))return;state.pendingSoloSave=null;checkpoint(state);}
+      else if(state.config.wordProfile&&state.engine.getState().heroChoosing){
+        if(!startEngine(state))return;
+        if(state.engine.getState().mode==='playing'){state.pendingSoloSave=null;checkpoint(state);}
+      }else if(state.config.titleResume){
+        if(state.profileEditing){state.profileEditor?.activate();return;}
+        if(state.profileNewConfirm){if(state.selection===0){state.profileNewConfirm=false;state.lastMenuKey='';state.sync(true);return;}state.profileNewConfirm=false;}
+        else if(state.selection===state.profileChangeIndex){state.profileEditing=true;state.lastMenuKey='';state.sync(true);return;}
+        else if(state.config.localProfiles&&state.profileSlot!=='legacy'&&state.pendingSoloSave&&state.selection===1){state.profileNewConfirm=true;state.lastMenuKey='';state.sync(true);return;}
+        if(state.pendingSoloSave&&state.selection===0){
+          if(!restoreCheckpoint(state,state.pendingSoloSave)){state.saveStatus.textContent='SAVE NOT READABLE';return;}
+          state.pendingSoloSave=null;
+          if(state.engine.getState().mode==='paused')state.engine.setPaused(false);
+        }else{
+          if(state.config.wordProfile){if(!startEngine(state))return;if(state.engine.getState().mode==='playing'){state.pendingSoloSave=null;checkpoint(state);}}
+          else{if(!startCredit(state,()=>state.engine.start()))return;state.pendingSoloSave=null;checkpoint(state);}
+        }
+      }else if(state.pendingSoloSave&&!state.party?.count()){
+        const saved=state.pendingSoloSave;
+        if(restoreCheckpoint(state,saved))state.pendingSoloSave=null;else{if(!startEngine(state))return;state.pendingSoloSave=null;}
+      }else if(!startEngine(state))return;
       break;
     case 'paused':state.engine.setPaused(false);break;
     case 'upgrade':state.engine.chooseUpgrade(state.selection);break;
-    case 'lost':case 'won':state.engine.restart();break;
+    case 'map':if(!state.engine.confirmMap?.())return;checkpoint(state);break;
+    case 'won':if(state.engine.getState().campaignWon&&state.engine.returnToMap){state.engine.returnToMap();checkpoint(state);break;}
+    case 'lost':if(!startCredit(state,()=>state.engine.restart()))return;break;
     default:return;
   }
   state.sync(true);
+  if(['title','lost','won'].includes(mode)&&state.engine.getState().mode==='playing')checkpoint(state);
 }
 function pauseOrStart(state){
   const mode=state.engine?.getState()?.mode;
-  if(mode==='title'||mode==='lost'||mode==='won')return confirm(state);
+  if(mode==='title'||mode==='lost'||mode==='won'||mode==='map')return confirm(state);
   if(mode==='playing'||mode==='paused'){
     state.engine.setPaused(mode==='playing');state.sync(true);
   }
@@ -194,7 +237,7 @@ function setAction(state,source,held){
   state.start.classList.toggle('cab-held',state.actionHeld.size>0);
 }
 function clearActions(state){state.pendingDuelAttack=null;if(state.duelTouch){state.duelTouch.attack=null;state.duelTouch.vector={x:0,y:0};}
-  state.actionHeld.clear();state.secondaryHeld.clear();state.pendingAction=false;state.pendingSecondary=false;state.pendingPointer=null;
+  state.actionHeld.clear();state.secondaryHeld.clear();state.pendingAction=false;state.pendingDrop=false;state.pendingSecondary=false;state.pendingPointer=null;
   state.start.classList.remove('cab-held');
 }
 function clearMotion(state){
@@ -223,13 +266,13 @@ function checkpoint(state){
     if(typeof state.engine.exportSave!=='function')return;
     if(model.mode==='title'&&!state.config.single)return;
     const snapshot=state.engine.exportSave();
-    if(snapshot!=null||['won','lost'].includes(model.mode))state.saveOK=writeArcadeSave(state.gameId,state.hero,snapshot);
-    if(state.saveStatus)state.saveStatus.textContent=state.saveOK?'SAVE · LOCAL':'SAVE UNAVAILABLE';
+    if(snapshot!=null||['won','lost'].includes(model.mode))state.saveOK=writeArcadeSave(state.gameId,state.hero,snapshot,state.profileSlot??'legacy');
+    if(state.saveStatus&&!state.creditDenied)state.saveStatus.textContent=state.saveOK?'GOLD '+arcadeGold(state.hero)+' · SAVED':'SAVE UNAVAILABLE';
   }catch{if(state.saveStatus)state.saveStatus.textContent='SAVE UNAVAILABLE';}
 }
 function newRun(state){
   if(state.engine.getState().mode!=='paused')return;
-  state.engine.restart();state.sync(true);checkpoint(state);
+  if(!startCredit(state,()=>state.engine.restart()))return;state.sync(true);checkpoint(state);
 }
 function checkVisibility(state){
   if(!modalOpen(state))return;
@@ -244,8 +287,8 @@ function menuSignature(model){
 function makeMenu(state,model){
   const {menu,screenAccess,dialog}=state;
   menu.replaceChildren();menu.style.pointerEvents='';
-  state.choiceButtons=[];state.selection=0;
-  menu.hidden=model.mode==='playing';
+  state.choiceButtons=[];state.selection=0;state.profileEditor=null;state.profileChangeIndex=-1;
+  menu.hidden=model.mode==='playing'||model.mode==='map';
   menu.className='cab-screen-menu cab-mode-'+model.mode;
   screenAccess.textContent='';
   if(menu.hidden){
@@ -282,10 +325,31 @@ function makeMenu(state,model){
   // by the game. A transparent DOM hit target makes the pixel-art "Press
   // Start" action accessible without replacing the native Alpine artwork.
   if(model.mode==='title'){
-    if(state.config.duel){menu.style.pointerEvents='none';screenAccess.textContent='Select one of six fighters, then stage and Start.';return;}
+    if(state.config.titleResume&&!model.heroChoosing){
+      menu.classList.add('cab-title-resume');
+      if(state.profileEditing){
+        state.profileEditor=showArcadeProfileEditor({container:menu,gameId:state.gameId,hero:state.hero,current:state.profileSlot,onChoose:slot=>{
+          state.profileSlot=slot;state.pendingSoloSave=readArcadeSave(state.gameId,state.hero,slot);state.profileEditing=false;state.lastMenuKey='';state.sync(true);
+        },onBack:()=>{state.profileEditing=false;state.lastMenuKey='';state.sync(true);}});
+        screenAccess.textContent=state.config.wordProfile?'Choose three words for a local save code. Type words with Space between them, or use arrows and A.':'Choose three initials for a local save. Use arrows and A or type letters.';return;
+      }
+      if(state.config.localProfiles){const profile=element('div','cab-profile-tag',state.profileNewConfirm?'Replace saved '+displayArcadeSlot(state.profileSlot)+' adventure?':'SAVE: '+displayArcadeSlot(state.profileSlot));menu.append(profile);}
+      const choices=element('div','cab-start-choices');
+      const labels=state.profileNewConfirm?['Cancel','Replace']:state.pendingSoloSave?['Continue','New Game']:['New Game'];
+      for(const [i,label] of labels.entries()){
+        const b=button('cab-start-choice',label,label+' '+state.config.title,()=>{state.selection=i;confirm(state);});
+        b.classList.toggle('cab-selected',i===0);b.setAttribute('aria-current',String(i===0));
+        b.addEventListener('focus',()=>{state.selection=i;state.choiceButtons.forEach((v,k)=>{v.classList.toggle('cab-selected',i===k);v.setAttribute('aria-current',String(i===k));});});
+        state.choiceButtons.push(b);choices.append(b);
+      }
+      if(state.config.localProfiles&&!state.profileNewConfirm){const change=button('cab-profile-change',state.config.wordProfile?'Code':'Initials',state.config.wordProfile?'Change local three-word code':'Change local save initials',()=>{state.selection=state.profileChangeIndex;confirm(state);});state.profileChangeIndex=state.choiceButtons.length;state.choiceButtons.push(change);choices.append(change);change.addEventListener('focus',()=>{state.selection=state.profileChangeIndex;state.choiceButtons.forEach((v,k)=>v.classList.toggle('cab-selected',k===state.selection));});}
+      menu.append(choices);selectedButton(state)?.focus({preventScroll:true});
+      screenAccess.textContent=state.pendingSoloSave?'Choose Continue or New Game.':'Choose New Game.';return;
+    }
+    if(state.config.duel){menu.style.pointerEvents='none';screenAccess.textContent='Select either fighter, then stage and Start New. Continue saved match is a separate choice.';return;}
     menu.append(element('h2','cab-sr-only',state.config.title.toUpperCase()));
     menu.append(button('cab-menu-confirm',model.heroChoosing?'BEGIN':'PLAY',model.heroChoosing?'Begin adventure with selected hero':'Start '+state.config.title,()=>confirm(state)));
-    if(state.pendingSoloSave){menu.append(button('cab-new-run','SAVED SOLO · A TO RESUME','Resume saved solo game',()=>confirm(state)));}
+    if(state.pendingSoloSave&&!model.heroChoosing){menu.append(button('cab-new-run','SAVED SOLO · A TO RESUME','Resume saved solo game',()=>confirm(state)));}
   }else if(model.mode==='paused'){
     menu.append(element('h2','cab-sr-only','PAUSED'));
     menu.append(button('cab-menu-confirm','RESUME','Resume '+state.config.title,()=>confirm(state)));
@@ -305,6 +369,7 @@ function setupInput(state){
     if(state.ownerDevice!=='keyboard'&&state.party?.routeKey(e))return;
     if(e.code==='Escape'||e.code==='Backspace'){
       e.preventDefault();e.stopPropagation();
+      if(!e.repeat&&state.profileEditor?.back())return;
       if(!e.repeat)closeFelixArcadeCabinet('keyboard-exit');
       return;
     }
@@ -312,20 +377,23 @@ function setupInput(state){
     // deliberate cabinet controls; Escape remains an emergency exit.
     if(state.ownerDevice!=='keyboard')return;
     const move=FELIX_ARCADE_MOVE_KEYS[e.code],mode=state.engine.getState()?.mode;
-    if(state.config.duel){const attack=WILDS_DUEL_ATTACKS.find(a=>a.key===e.code);if(mode==='playing'&&attack){e.preventDefault();e.stopPropagation();if(!e.repeat)state.pendingDuelAttack=attack.id;return;}if(mode==='title'&&e.code==='KeyX'){e.preventDefault();e.stopPropagation();if(!e.repeat){state.engine.cycleStage();state.sync(true);}return;}}
+    if(state.profileEditor&&mode==='title'&&/^Key[A-Z]$/.test(e.code)){e.preventDefault();e.stopPropagation();if(!e.repeat)state.profileEditor.type(e.code.slice(3));return;}
+    if(state.config.duel){const attack=WILDS_DUEL_ATTACKS.find(a=>a.key===e.code);if(mode==='playing'&&attack){e.preventDefault();e.stopPropagation();if(!e.repeat)state.pendingDuelAttack=attack.id;return;}if(mode==='title'&&e.code==='KeyX'){e.preventDefault();e.stopPropagation();if(!e.repeat){state.engine.cycleStage();state.sync(true);}return;}if(mode==='title'&&['KeyV','KeyC'].includes(e.code)){e.preventDefault();e.stopPropagation();if(!e.repeat){if(e.code==='KeyV')continueDuel(state);else{state.duelSelectSide=state.duelSelectSide?0:1;state.sync(true);}}return;}}
     if(move){
       e.preventDefault();e.stopPropagation();
-      if(mode==='upgrade'){
-        if(!e.repeat)navigateMenu(state,move[1]||move[0]);
-      }else if(mode==='playing'||(mode==='title'&&(state.config.versus||state.config.titleSelect)))state.keys.add(e.code);
+      if(mode==='upgrade'||mode==='title'&&state.config.titleResume&&!state.engine.getState()?.heroChoosing){
+        if(!e.repeat)navigateMenu(state,move[1]||move[0],{x:move[0],y:move[1]});
+      }else if(mode==='playing'||mode==='map'||(mode==='title'&&(state.config.versus||state.config.titleSelect)))state.keys.add(e.code);
       return;
     }
+    if(state.config.hardDrop&&e.code==='Space'&&mode==='playing'){e.preventDefault();e.stopPropagation();if(!e.repeat)state.pendingDrop=true;return;}
     if(['Enter','KeyZ','Space'].includes(e.code)){
+      if(state.profileEditor&&['Enter','Space'].includes(e.code)&&!e.repeat&&state.profileEditor.keyboardNext(e.code==='Enter')){e.preventDefault();e.stopPropagation();return;}
       if(mode!=='playing'&&e.target?.matches?.('button')&&['Enter','Space'].includes(e.code)&&!state.menu.contains(e.target))return;
       e.preventDefault();e.stopPropagation();
       if(mode==='playing'&&state.config.action){if(!e.repeat){if(state.config.duel)state.pendingDuelAttack='lightKick';else setAction(state,e.code,true);}return;}
       if(!e.repeat){
-        if(mode==='upgrade'&&state.choiceButtons.includes(e.target))state.selection=state.choiceButtons.indexOf(e.target);
+        if((mode==='upgrade'||mode==='title'&&state.config.titleResume)&&state.choiceButtons.includes(e.target))state.selection=state.choiceButtons.indexOf(e.target);
         confirm(state);
       }
     }else if(e.code==='KeyX'&&mode==='paused'&&!state.config.single&&state.engine.exportSave){e.preventDefault();e.stopPropagation();if(!e.repeat)newRun(state);
@@ -337,6 +405,7 @@ function setupInput(state){
   }
   state.canvas.addEventListener('click',e=>{
     const mode=state.engine.getState()?.mode;
+    if(mode==='map'&&state.engine.mapAt){const r=state.canvas.getBoundingClientRect();if(r.width&&r.height&&state.engine.mapAt((e.clientX-r.left)*384/r.width,(e.clientY-r.top)*216/r.height)){state.sync(true);checkpoint(state);}return;}
     if(mode==='title'&&state.config.duel){const r=state.canvas.getBoundingClientRect();if(state.engine.selectFighterAt((e.clientX-r.left)*384/r.width,(e.clientY-r.top)*216/r.height,state.duelSelectSide||0))state.sync(true);return;}
     if(mode==='title'&&state.engine.getState().heroChoosing&&state.engine.selectHeroAt){const r=state.canvas.getBoundingClientRect();if(r.width&&r.height&&state.engine.selectHeroAt((e.clientX-r.left)*384/r.width,(e.clientY-r.top)*216/r.height)){state.sync(true);return;}}if(['title','paused','lost','won'].includes(mode)){confirm(state);return;}
     if(mode==='playing'&&state.config.canvasPointer){
@@ -360,9 +429,9 @@ function setupInput(state){
     e.preventDefault();
     const vector=cabinetJoystickVector(e.clientX,e.clientY,joystick.getBoundingClientRect());
     state.pointerVector=vector;updateJoystick(state,ownInputs(state));
-    if(state.engine.getState()?.mode==='upgrade'){
+    if(state.engine.getState()?.mode==='upgrade'||state.engine.getState()?.mode==='title'&&state.config.titleResume){
       const direction=cabinetMenuDirection(vector);
-      if(direction&&direction!==state.pointerDirection)navigateMenu(state,direction);
+      if(direction&&direction!==state.pointerDirection)navigateMenu(state,direction,vector);
       state.pointerDirection=direction;
     }
   }
@@ -419,17 +488,20 @@ function setupInput(state){
     state.padVector=vector;
     const mode=state.engine.getState()?.mode;
     if(state.config.duel&&mode==='playing'){if(edge(8)){closeFelixArcadeCabinet('controller-exit');return true;}if(edge(9)){pauseOrStart(state);return true;}const attack=WILDS_DUEL_ATTACKS.find(a=>edge(a.pad));if(attack)state.pendingDuelAttack=attack.id;updateJoystick(state,ownInputs(state));return true;}
-    if(edge(mapping.back??1)||state.config.duel&&edge(8)){closeFelixArcadeCabinet('controller-exit');return true;}
+    if(edge(mapping.back??1)||state.config.duel&&edge(8)){if(state.profileEditor?.back())return true;closeFelixArcadeCabinet('controller-exit');return true;}
     if(state.config.duel&&mode==='title'&&edge(2)){state.engine.cycleStage();state.sync(true);return true;}
+    if(state.config.duel&&mode==='title'&&edge(3)){continueDuel(state);return true;}
+    if(state.config.duel&&mode==='title'&&edge(4)){state.duelSelectSide=state.duelSelectSide?0:1;state.sync(true);return true;}
     if(edge(9)){pauseOrStart(state);return true;}
-    if(mode==='upgrade'){
+    if(mode==='upgrade'||mode==='title'&&state.config.titleResume){
       const dir=cabinetMenuDirection(vector);
-      if(dir&&dir!==state.padDirection)navigateMenu(state,dir);
+      if(dir&&dir!==state.padDirection)navigateMenu(state,dir,vector);
       state.padDirection=dir;
     }
     const confirmIndex=mapping.confirm??0;
     if(mode==='playing'){
       setAction(state,'pad',!!pad.buttons[confirmIndex]?.pressed);
+      if(state.config.hardDrop&&edge(3))state.pendingDrop=true;
       // X is button index 2 on standard browser gamepads.
       if(state.config.secondary&&edge(2))state.pendingSecondary=true;
       if(state.config.secondaryHeld){if(pad.buttons[2]?.pressed)state.secondaryHeld.add('pad');else state.secondaryHeld.delete('pad');}
@@ -481,8 +553,8 @@ export function openFelixArcadeCabinet({game,playerId,controllerIndex,onClose,se
   left.append(joystick,element('span','cab-control-caption',config.move));
 
   const center=element('div','cab-coin-column');
-  const coin=button('cab-coin','', 'Insert coin / pause',()=>pauseOrStart(state));
-  coin.append(element('span','cab-coin-light','1 CREDIT'));
+  const coin=button('cab-coin','', 'One gold per credit; pause or start',()=>pauseOrStart(state));
+  coin.append(element('span','cab-coin-light',config.single?'1G / DROP':'1 GOLD'));
   center.append(coin,element('span','cab-control-caption','COIN / PAUSE'));
 
   const right=element('div','cab-face-buttons');
@@ -502,15 +574,18 @@ export function openFelixArcadeCabinet({game,playerId,controllerIndex,onClose,se
     secondary=button('cab-face cab-secondary','X',config.secondaryHelp||config.secondary,e=>{const mode=state.engine.getState().mode;if(mode==='playing'&&config.secondaryHeld&&e.detail!==0)return;if(config.titleSelect&&['won','lost'].includes(mode)){state.engine.returnToTitle?.();state.sync(true);}else if(mode==='playing'||mode==='title'&&config.titleSelect)state.pendingSecondary=true;});
     secondaryCaption=element('span','cab-control-caption',config.secondary);column.append(secondary,secondaryCaption);right.append(column);
   }
+  let dropButton=null;
+  if(config.hardDrop){const column=element('div','cab-face-column');dropButton=button('cab-face cab-hard-drop','Y','Hard drop',()=>{if(state.engine.getState().mode==='playing')state.pendingDrop=true;});column.append(dropButton,element('span','cab-control-caption','DROP'));right.append(column);}
   right.append(exitCol);deck.append(left,center,right);
-  let duelControls=null,duelTouchDeck=null,duelTouchToggle=null,duelPickToggle=null;
+  let duelControls=null,duelTouchDeck=null,duelTouchToggle=null,duelPickToggle=null,duelContinue=null;
   if(config.duel){
     const makeAttacks=(side)=>{const grid=element('div','cab-duel-attacks');for(const a of WILDS_DUEL_ATTACKS){const b=button('cab-duel-attack',a.label,a.name,()=>{if(state.engine.getState().mode!=='playing')return;if(side===0)state.pendingDuelAttack=a.id;else state.duelTouch.attack=a.id;});b.dataset.attack=a.id;b.dataset.side=String(side);grid.append(b);}return grid;};
     duelControls=makeAttacks(0);right.append(duelControls);
     duelTouchToggle=button('cab-duel-option','2P TOUCH','Enable second touch player',()=>{if(state.engine.getState().mode!=='title'||state.party?.count())return;state.duelTouch.enabled=!state.duelTouch.enabled;state.engine.setPlayerCount(state.duelTouch.enabled?2:1);state.duelSelectSide=state.duelTouch.enabled?1:0;state.sync(true);});
     duelPickToggle=button('cab-duel-option','SELECT P2 / CPU','Choose which fighter to select by tapping',()=>{state.duelSelectSide=state.duelSelectSide?0:1;state.sync(true);});
     const stageToggle=button('cab-duel-option','STAGE','Cycle stage',()=>{state.engine.cycleStage();state.sync(true);});
-    const titleTools=element('div','cab-duel-title-tools');titleTools.append(duelTouchToggle,duelPickToggle,stageToggle);center.append(titleTools);
+    duelContinue=button('cab-duel-option','CONTINUE','Continue saved solo match without spending gold',()=>continueDuel(state));duelContinue.hidden=true;
+    const titleTools=element('div','cab-duel-title-tools');titleTools.append(duelTouchToggle,duelPickToggle,stageToggle,duelContinue);center.append(titleTools);
     duelTouchDeck=element('div','cab-duel-touch2');const p2Stick=element('div','cab-duel-stick','P2 ↔');p2Stick.setAttribute('role','group');p2Stick.setAttribute('aria-label','Player two movement');let id=null;
     const move=e=>{if(id!==e.pointerId)return;e.preventDefault();state.duelTouch.vector=cabinetJoystickVector(e.clientX,e.clientY,p2Stick.getBoundingClientRect());};
     p2Stick.addEventListener('pointerdown',e=>{if(id!=null)return;id=e.pointerId;try{p2Stick.setPointerCapture(id);}catch{}move(e);});p2Stick.addEventListener('pointermove',move);
@@ -522,7 +597,7 @@ export function openFelixArcadeCabinet({game,playerId,controllerIndex,onClose,se
   const hint=element('span','cab-hint','WASD / arrows · Enter · P · Esc');
   const high=element('strong','cab-high','BEST '+labelScore(readArcadeBest(gameId,hero)));
   const leg=element('span','cab-footer-badge','1 PLAYER');
-  const saveStatus=element('span','cab-save-status','LOCAL SAVE');saveStatus.setAttribute('aria-label','Local character save status');
+  const saveStatus=element('span','cab-save-status','GOLD '+arcadeGold(hero));saveStatus.setAttribute('aria-label','Local character save status');
   footer.append(leg,hint,high,saveStatus);
   const screenAccess=element('p','cab-sr-only');screenAccess.setAttribute('aria-live','polite');
   const invites=element('div','cab-invites');invites.hidden=true;
@@ -532,16 +607,17 @@ export function openFelixArcadeCabinet({game,playerId,controllerIndex,onClose,se
   const previousFocus=document.activeElement;
   const state={
     world:game,hero,room:expeditionRoom(game,hero),reality:expeditionReality(game,hero),ownerDevice,
-    dialog,canvas,menu,screenAccess,joystick,coin,start,secondary,exit,hint,high,saveStatus,saveClock:0,saveOK:true,onClose,previousFocus,config,gameId,actionCaption,actionHeld:new Set(),secondaryHeld:new Set(),pendingAction:false,pendingSecondary:false,pendingPointer:null,pendingDuelAttack:null,duelTouch:config.duel?{enabled:false,attack:null,vector:{x:0,y:0}}:null,duelSelectSide:0,
+    dialog,canvas,menu,screenAccess,joystick,coin,start,secondary,exit,hint,high,saveStatus,saveClock:0,saveOK:true,onClose,previousFocus,config,gameId,actionCaption,actionHeld:new Set(),secondaryHeld:new Set(),pendingAction:false,pendingDrop:false,pendingSecondary:false,pendingPointer:null,pendingDuelAttack:null,duelTouch:config.duel?{enabled:false,attack:null,vector:{x:0,y:0}}:null,duelSelectSide:0,
     keys:new Set(),padVector:{x:0,y:0},pointerVector:{x:0,y:0},padDirection:0,pointerDirection:0,pointerId:null,
     padNeedsRelease:ownerDevice.startsWith('pad:'),choiceButtons:[],selection:0,abort:new AbortController(),
     lastMenuKey:'',best:readArcadeBest(gameId,hero),closed:false,engine:null,
   };
+  if(config.localProfiles){state.profileSlot=initialArcadeProfile(gameId,hero);state.profileEditing=state.profileSlot==null;}
   activeCabinet=state;
   state.finish=reason=>{
     if(state.closed)return;state.closed=true;
     if(activeCabinet===state)activeCabinet=null;
-    checkpoint(state);clearMotion(state);state.party?.dispose();state.abort.abort();
+    checkpoint(state);if(state.gameId==='frog-crossing'&&state.engine&&state.saveOK)markFrogExit(state.hero,state.engine.getState().mode);clearMotion(state);state.party?.dispose();state.abort.abort();if(state.gameId==='midnight-hunt')stopMidnightEffects();if(state.gameId==='frog-crossing')stopFrogEffects();
     state.engine?.dispose?.();
     hero.consumeInput=true;hero.interactUsed=true;hero.moving=false;hero.charge=0;
     hero.previousInput={};
@@ -570,13 +646,14 @@ export function openFelixArcadeCabinet({game,playerId,controllerIndex,onClose,se
       // in keyboard/touch; a stick remains physically held by its owner.
       state.keys.clear();clearActions(state);
       makeMenu(state,model);
-      if(['paused','upgrade','won','lost'].includes(model.mode))checkpoint(state);
+      if(['paused','upgrade','won','lost','map'].includes(model.mode))checkpoint(state);
     }
-    const canSelect=['title','upgrade','paused','won','lost'].includes(model.mode);
+    const canSelect=['title','upgrade','paused','won','lost','map'].includes(model.mode);if(model.mode==='map')screenAccess.textContent='Journey map. '+model.mapStageName+'. '+model.mapStory+'. Move direction and press A to enter.';
     start.disabled=!canSelect&&!config.action;
     const playing=model.mode==='playing';
-    if(config.duel){dialog.dataset.duelP1Attack=model.attackKinds?.[0]||'';dialog.dataset.duelP2Attack=model.attackKinds?.[1]||'';dialog.dataset.duelSelection=model.selection?.join(',')||'';dialog.dataset.duelStage=model.stageName||'';duelControls.hidden=!playing;startCol.hidden=playing;secondary?.parentElement&&(secondary.parentElement.hidden=playing);duelTouchDeck.hidden=!playing||model.players!==2;dialog.dataset.duelTwo=String(model.players===2);duelTouchToggle.textContent=state.duelTouch.enabled?'2P TOUCH ON':'2P TOUCH';duelPickToggle.textContent=state.duelSelectSide?'TAP: P2/CPU':'TAP: P1';duelTouchToggle.disabled=!!state.party?.count();}
-    actionCaption.textContent=playing&&config.action?config.action:'START / OK';
+    if(dropButton)dropButton.disabled=!playing;
+    if(config.duel){dialog.dataset.duelP1Attack=model.attackKinds?.[0]||'';dialog.dataset.duelP2Attack=model.attackKinds?.[1]||'';dialog.dataset.duelSelection=model.selection?.join(',')||'';dialog.dataset.duelStage=model.stageName||'';duelControls.hidden=!playing;startCol.hidden=playing;secondary?.parentElement&&(secondary.parentElement.hidden=playing);duelTouchDeck.hidden=!playing||model.players!==2;dialog.dataset.duelTwo=String(model.players===2);duelTouchToggle.textContent=state.duelTouch.enabled?'2P TOUCH ON':'2P TOUCH';duelPickToggle.textContent=state.duelSelectSide?'TAP: P2/CPU':'TAP: P1';duelTouchToggle.disabled=!!state.party?.count();duelContinue.hidden=model.mode!=='title'||model.players!==1||!!state.party?.count()||!['playing','paused'].includes(state.pendingSoloSave?.mode);leg.textContent=model.players===2?'2P VERSUS':'1 PLAYER';if(model.mode==='title'){actionCaption.textContent='START NEW';hint.textContent=ownerDevice.startsWith('pad:')?'Stick select / LB side / X stage / Y continue / A new':'Arrows select / C side / X stage / V continue / Enter new';}else if(playing){hint.textContent='Back guard / Up jump / Down crouch / D, DF, F + hit / LB special';}}
+    actionCaption.textContent=playing&&config.action?config.action:config.duel&&model.mode==='title'?'START NEW':'START / OK';
     start.setAttribute('aria-label',playing&&config.action?config.action:'Start or select');
     if(secondary){const label=model.holdLabel|| (config.titleSelect&&model.mode==='title'?'NEXT CAR':config.titleSelect&&['won','lost'].includes(model.mode)?'GARAGE':config.secondary);secondary.disabled=!playing&&!(config.titleSelect&&['title','won','lost'].includes(model.mode));secondaryCaption.textContent=label;secondary.setAttribute('aria-label',label===config.secondary?(config.secondaryHelp||label):label);}
     coin.disabled=model.mode==='upgrade';
@@ -586,13 +663,17 @@ export function openFelixArcadeCabinet({game,playerId,controllerIndex,onClose,se
   dialog.addEventListener('close',()=>{state.finish('native-close');dialog.remove();},{once:true});
   try{
     const gameSeed=seed??Math.floor(Math.random()*0x7fffffff);
-    state.engine=config.factory({canvas,seed:gameSeed,highScore:state.best,...(config.single?{game,hero}:{}),onStateChange:()=>state.sync()});
-    const saved=readArcadeSave(gameId,hero);
-    if(saved&&config.versus){state.pendingSoloSave=saved;saveStatus.textContent='SOLO SAVE';}
+    state.engine=config.factory({canvas,seed:gameSeed,highScore:state.best,...(config.single?{game,hero}:{}),...(gameId==='midnight-hunt'?{onSound:playMidnightEffect}:gameId==='frog-crossing'?{onSound:playFrogEffect,onAmbience:updateFrogAmbience}:{}),onStateChange:()=>state.sync()});
+    const saved=readArcadeSave(gameId,hero,state.profileSlot??'legacy');
+    if(gameId==='frog-crossing'){
+      const quick=consumeFrogReentry(hero,saved);
+      if(quick){saveStatus.textContent=restoreCheckpoint(state,saved)?'SAVED RUN':'SAVE NOT READABLE';}
+      else if(frogCheckpointAvailable(saved)){state.pendingSoloSave=saved;saveStatus.textContent='SAVED RUN';}
+    }else if(saved&&(config.versus||config.titleResume)&&(!state.engine.validateSave||state.engine.validateSave(saved))){state.pendingSoloSave=saved;saveStatus.textContent=config.titleResume?'SAVED RUN':'SOLO SAVE';}
     else if(saved){saveStatus.textContent=restoreCheckpoint(state,saved)?'SAVED RUN':'SAVE NOT READABLE';}
-    state.party=createArcadeParty({world:game,hero,dialog,stage,invites,config,gameId,ownerEngine:()=>state.engine,ownerConfirm:()=>confirm(state),onVersusLeave:()=>closeFelixArcadeCabinet('versus-player-left'),changed:()=>{state.placementKey='';const n=Number(dialog.dataset.playerCount)||1;leg.textContent=n===1?'1 PLAYER':config.versus?'2P VERSUS':n+'P RACE';},readScore:player=>readArcadeBest(gameId,player),writeScore:(player,value)=>recordArcadeScore(gameId,player,value),readSave:player=>readArcadeSave(gameId,player),writeSave:(player,snapshot)=>writeArcadeSave(gameId,player,snapshot),seed:gameSeed});
+    state.party=createArcadeParty({world:game,hero,dialog,stage,invites,config,gameId,ownerEngine:()=>state.engine,ownerConfirm:()=>confirm(state),onVersusLeave:()=>closeFelixArcadeCabinet('versus-player-left'),changed:()=>{state.placementKey='';const n=Number(dialog.dataset.playerCount)||1;leg.textContent=n===1?'1 PLAYER':config.versus?'2P VERSUS':n+'P RACE';},readScore:player=>readArcadeBest(gameId,player),writeScore:(player,value)=>recordArcadeScore(gameId,player,value),readSave:(player,slot)=>readArcadeSave(gameId,player,slot),writeSave:(player,snapshot,slot)=>writeArcadeSave(gameId,player,snapshot,slot),seed:gameSeed});
     setupInput(state);
-    hint.textContent=config.action?(ownerDevice.startsWith('pad:')?'Stick · A '+config.action.toLowerCase()+(config.secondary?' · X '+(state.engine.getState()?.holdLabel||config.secondary).toLowerCase():'')+' · Start · B exit':'Arrows · Z '+config.action.toLowerCase()+(config.secondary?' · X '+(state.engine.getState()?.holdLabel||config.secondary).toLowerCase():'')+' · P · Esc'):(ownerDevice.startsWith('pad:')?'Stick / D-pad · A select'+(config.secondary?' · X '+(state.engine.getState()?.holdLabel||config.secondary).toLowerCase():'')+' · Start pause · B exit':'WASD / arrows · Enter'+(config.secondary?' · X '+(state.engine.getState()?.holdLabel||config.secondary).toLowerCase():'')+' · P pause · Esc');
+    hint.textContent=config.hardDrop?(ownerDevice.startsWith('pad:')?'Up slow / Down soft / A rotate / Y drop / X hold / B exit':'Up slow / Down soft / Z rotate / Space drop / X hold / Esc'):config.action?(ownerDevice.startsWith('pad:')?'Stick · A '+config.action.toLowerCase()+(config.secondary?' · X '+(state.engine.getState()?.holdLabel||config.secondary).toLowerCase():'')+' · Start · B exit':'Arrows · Z '+config.action.toLowerCase()+(config.secondary?' · X '+(state.engine.getState()?.holdLabel||config.secondary).toLowerCase():'')+' · P · Esc'):(ownerDevice.startsWith('pad:')?'Stick / D-pad · A select'+(config.secondary?' · X '+(state.engine.getState()?.holdLabel||config.secondary).toLowerCase():'')+' · Start pause · B exit':'WASD / arrows · Enter'+(config.secondary?' · X '+(state.engine.getState()?.holdLabel||config.secondary).toLowerCase():'')+' · P pause · Esc');
     hero.consumeInput=true;hero.moving=false;hero.interactUsed=true;hero.charge=0;
     dialog.showModal();place(state,null);state.sync(true);
     return true;
@@ -623,12 +704,14 @@ export function tickFelixArcadeCabinet(game,renderer,dt=0){
   let p2=state.party?.tick(Math.min(.05,Math.max(0,Number(dt)||0)));
   if(state.closed)return false;
   if(state.config.duel&&state.engine.getState().players===2){const touch=state.duelTouch,hasMove=Math.hypot(touch.vector.x,touch.vector.y)>.01;p2={...(p2||{x:0,y:0}),...(hasMove?touch.vector:{}),attack:touch.attack||p2?.attack||null};touch.attack=null;}
-  const input={...vector,...(p2?{p2}:{}),fire:state.config.fire&&(state.actionHeld.size>0||state.pendingAction),attack:state.pendingDuelAttack,action:state.pendingAction,secondary:state.pendingSecondary||state.secondaryHeld.size>0,...(state.pendingPointer||{})};
-  state.pendingAction=false;state.pendingSecondary=false;state.pendingPointer=null;state.pendingDuelAttack=null;
+  const profileTitle=state.config.wordProfile&&state.engine.getState().mode==='title'&&!state.engine.getState().heroChoosing;
+  const input={...(profileTitle?{x:0,y:0}:vector),...(p2?{p2}:{}),...(state.config.duel?{selectSide:state.duelSelectSide}:{}),fire:state.config.fire&&(state.actionHeld.size>0||state.pendingAction),attack:state.pendingDuelAttack,action:state.pendingAction,drop:state.pendingDrop,secondary:state.pendingSecondary||state.secondaryHeld.size>0,...(state.pendingPointer||{})};
+  if(profileTitle){input.fire=false;input.action=false;input.secondary=false;input.pointerTap=false;}
+  state.pendingAction=false;state.pendingDrop=false;state.pendingSecondary=false;state.pendingPointer=null;state.pendingDuelAttack=null;
   state.engine.update(Math.min(.05,Math.max(0,Number(dt)||0)),input);
   state.sync();state.engine.draw();
   state.saveClock+=Math.min(.05,Math.max(0,Number(dt)||0));
-  if(state.saveClock>=5){state.saveClock=0;if(state.engine.getState().mode==='playing')checkpoint(state);}
+  if(state.saveClock>=5){state.saveClock=0;if(['playing','map'].includes(state.engine.getState().mode))checkpoint(state);}
   return true;
 }
 

@@ -23,29 +23,30 @@ const games=['midnight-hunt','star-runner','crystal-stack','ironwood-siege','und
     const d=p.locator('#felix-arcade-cabinet');
     const r=await d.evaluate(el=>{const c=el.querySelector('canvas').getBoundingClientRect(),shell=el.querySelector('.cab-shell').getBoundingClientRect(),footer=el.querySelector('.cab-footer').getBoundingClientRect(),deck=el.querySelector('.cab-control-deck').getBoundingClientRect();return {aspect:c.width/c.height,footer:footer.bottom<=shell.bottom+1,deck:deck.bottom<=shell.bottom+1,w:shell.width,h:shell.height}});
     check(id+' fits physical cabinet',Math.abs(r.aspect-16/9)<.04&&r.footer&&r.deck&&r.w<=viewport.width&&r.h<=viewport.height,r);
-    await p.evaluate(()=>{qa.click('.cab-start');qa.advance(160);if(qa.mode()==='upgrade'){qa.click('.cab-choice');qa.advance(4)}});
+    await p.evaluate(()=>{if(qa.dialog().querySelector('.cab-profile-use'))qa.click('.cab-profile-use');qa.click('.cab-start');if(qa.mode()==='title'&&qa.dialog().dataset.heroChoosing==='true')qa.click('.cab-start');qa.advance(160);if(qa.mode()==='upgrade'){qa.click('.cab-choice');qa.advance(4)}});
     check(id+' plays',await p.evaluate(()=>qa.mode())==='playing',await p.evaluate(()=>qa.mode()));
     await p.evaluate(()=>{qa.click('.cab-coin');qa.advance(2)});
     check(id+' pauses',await p.evaluate(()=>qa.mode())==='paused');
     await p.screenshot({path:dir+'/'+viewport.width+'-'+id+'.png'});
     await p.evaluate(()=>qa.close());
-    const saved=await p.evaluate(id=>qa.save(id),id);
+    const saved=await p.evaluate(id=>qa.save(id,qa.hero,id==='ironwood-siege'?'ASH-FOX-OAK':['midnight-hunt','underhold'].includes(id)?'AAA':undefined),id);
     check(id+' saves to owner',!!saved);
-    check(id+' other account is isolated',await p.evaluate(id=>qa.save(id,qa.guest),id)===null);
+    check(id+' other account is isolated',await p.evaluate(id=>qa.save(id,qa.guest,id==='ironwood-siege'?'ASH-FOX-OAK':['midnight-hunt','underhold'].includes(id)?'AAA':undefined),id)===null);
     await p.reload();await p.waitForFunction(()=>window.qa);
-    check(id+' reload preserved snapshot',!!await p.evaluate(id=>qa.save(id),id));
+    check(id+' reload preserved snapshot',!!await p.evaluate(id=>qa.save(id,qa.hero,id==='ironwood-siege'?'ASH-FOX-OAK':['midnight-hunt','underhold'].includes(id)?'AAA':undefined),id));
     await p.evaluate(id=>qa.open(id),id);
     if(id==='wilds-duel')await p.evaluate(()=>qa.click('.cab-start'));
-    check(id+' restored paused',await p.evaluate(()=>qa.mode())==='paused',await p.evaluate(()=>qa.mode()));
-    await p.evaluate(()=>{qa.click('.cab-start');if(qa.mode()==='upgrade')qa.click('.cab-choice');qa.advance(5);qa.close()});
+    if(['midnight-hunt','underhold','crystal-stack','ironwood-siege','frog-crossing'].includes(id)){check(id+' opens title offering Continue and New Game',await p.evaluate(()=>qa.mode()==='title'&&[...qa.dialog().querySelectorAll('.cab-start-choice')].map(b=>b.textContent).join(',')==='Continue,New Game'));await p.evaluate(()=>qa.click('.cab-start-choice'));}
+    check(id+' restored run',await p.evaluate(()=>qa.mode())===(['midnight-hunt','underhold','crystal-stack','ironwood-siege','frog-crossing'].includes(id)?'playing':'paused'),await p.evaluate(()=>qa.mode()));
+    await p.evaluate(id=>{if(!['midnight-hunt','underhold','crystal-stack','ironwood-siege','frog-crossing'].includes(id))qa.click('.cab-start');if(qa.mode()==='upgrade')qa.click('.cab-choice');qa.advance(5);qa.close()},id);
     check(id+' restored and exited',await p.evaluate(()=>!qa.isOpen()));
    }
    // A real second local player accepts the cabinet invitation. Each board
    // has an independent engine and checkpoint keyed by the selected character.
-   await p.evaluate(()=>{qa.write('crystal-stack',qa.hero,null);qa.write('crystal-stack',qa.guest,null);qa.open('crystal-stack',qa.hero,true);qa.click('.cab-invite-yes');qa.click('.cab-start');qa.click('.cab-party-confirm');qa.advance(200);qa.close();});
+   await p.evaluate(()=>{qa.write('crystal-stack',qa.hero,null);qa.write('crystal-stack',qa.guest,null);qa.open('crystal-stack',qa.hero,true);qa.click('.cab-invite-yes');qa.click('.cab-start');qa.click('.cab-party-start-choice');qa.advance(200);qa.close();});
    check('co-op owner receives own save',!!await p.evaluate(()=>qa.save('crystal-stack',qa.hero)));
    check('co-op guest receives own save',!!await p.evaluate(()=>qa.save('crystal-stack',qa.guest)));
-   await p.evaluate(()=>qa.open('crystal-stack',qa.guest));check('guest reopens own run',await p.evaluate(()=>qa.mode())==='paused');await p.evaluate(()=>qa.close());
+   await p.evaluate(()=>qa.open('crystal-stack',qa.guest));check('guest reopens own title',await p.evaluate(()=>qa.mode())==='title');await p.evaluate(()=>qa.click('.cab-start-choice'));check('guest explicitly continues own run',await p.evaluate(()=>qa.mode())==='playing');await p.evaluate(()=>qa.close());
    await p.evaluate(()=>{qa.record('star-runner',qa.hero,700);qa.record('star-runner',qa.guest,950);});
    check('leaderboard ranks named account',await p.evaluate(()=>qa.leaderboard().find(r=>r.gameId==='star-runner').playerName)==='Hero B');
    check('no renderer errors at '+viewport.width,errors.length===0,errors);

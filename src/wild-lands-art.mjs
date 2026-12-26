@@ -1,5 +1,6 @@
 import {railwayRaster,railwayRasterReady,railwayFloorDetailAlpha} from './railway-raster-health.mjs';
-import {hollowdeepInBounds} from './hollowdeep-gallery.mjs';
+import {hollowdeepInBounds,HOLLOWDEEP_BOUNDS} from './hollowdeep-gallery.mjs';
+import {hollowdeepContourDistance} from './hollowdeep-contour.mjs';
 import {caches,drawCache} from './regional-caches.mjs';
 import {FERN_GLADE} from './fern-glade.mjs';
 import {drawFernGladeGround,drawSunstone} from './fern-glade-art.mjs';
@@ -60,6 +61,7 @@ const rect=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.r
 const nativePlan={seed:42,routes:[],landmarks:[],routeField:new Float32Array(10000).fill(200),paving:{cells:Array(576).fill(0)}};
 const waterMasks=new WeakMap();
 const waterViews=new WeakMap();
+export function cachedWildWaterShadowPaths(view,d,bounds){const record=waterViews.get(view);if(record?.design!==d||!record.layers.wet||bounds&&(bounds.left<record.left||bounds.top<record.top||bounds.right>record.left+record.width||bounds.bottom>record.top+record.height))return null;if(record.shadowPaths)return record.shadowPaths;const shallow=record.layers.shadowShallows||null;const deep=new Path2D(record.layers.wet);if(shallow)deep.addPath(shallow);return record.shadowPaths={wet:record.layers.wet,shallow,deep};}
 const coastDirections=[[-1,0],[1,0],[0,-1],[0,1]];
 const wetCell=(at,col,row)=>Number(at(col,row)!==1);
 
@@ -268,6 +270,46 @@ function drawFineDryBank(c,d,x,y,originX,originY,scale){
   }
  }
 }
+// Crisp 32-unit native topology while the worker prepares the full textured
+// 512-unit chunk. No generic grass or missing wall is ever displayed on entry.
+// Prepare local native detail only while the shared worker is busy. One
+// small time slice per render, preserving surface jobs and input latency.
+// The worker's image always wins and the scratch cache is strictly bounded.
+function advanceCaveFinePreview(t,tiles,span){
+ if(span!==512||tiles.every(q=>q.image))return;
+ t.caveFinePreview??=new Map();const cache=t.caveFinePreview,start=performance.now();
+ for(const q of tiles){
+  const x=q.cx*span,y=q.cy*span,key=`${x}:${y}`;let existing=cache.get(key);if(existing&&!railwayRasterReady(existing.canvas)){cache.delete(key);existing=null;}
+  if(q.image){if(existing)cache.delete(key);continue;}
+  if(existing?.done){q.image=existing.canvas;continue;}
+  if(performance.now()-start>3.5)continue;
+  let r=existing;if(!r){
+   const raster=railwayRaster(256,256,'cave-fine-warm');if(!railwayRasterReady(raster.canvas))continue;
+   r={canvas:raster.canvas,pen:raster.context,index:0,done:false};r.pen.fillStyle='#101923';r.pen.fillRect(0,0,256,256);
+   if(cache.size>=32)cache.delete(cache.keys().next().value);cache.set(key,r);
+  }
+  // The native painter is identical to the detailed worker floor path.
+  while(r.index<256){const ix=r.index%16,iy=Math.floor(r.index/16);r.index++;
+   drawNativeWildTile(r.pen,t,x+ix*32,y+iy*32,x,y,2);
+   if(performance.now()-start>3.5)break;
+  }
+  if(r.index===256){r.done=true;q.image=r.canvas;}
+ }
+}
+function drawImmediateCaveFloor(c,t,x,y,span,bounds){
+ t.caveFloorPreview??=new Map();const key=`${x}:${y}:${span}`;let image=t.caveFloorPreview.get(key);
+ if(!image){const step=span===512?8:32,side=span/step,canvas=document.createElement('canvas');canvas.width=canvas.height=side;const pen=canvas.getContext('2d'),cells=new Map();
+  const kindAt=(tx,ty)=>{const id=tx+':'+ty;let kind=cells.get(id);if(!kind){kind=nativeWildTile(t,tx*32+16,ty*32+16);cells.set(id,kind);}return kind;};
+  const open=(tx,ty)=>kindAt(tx,ty)!=='cave_void';
+  for(let j=0;j<side;j++)for(let i=0;i<side;i++){
+   const wx=x+i*step+step/2,wy=y+j*step+step/2,tx=Math.floor(wx/32),ty=Math.floor(wy/32),kind=kindAt(tx,ty);
+   const d=step===8?hollowdeepContourDistance(wx,wy,open):(kind==='cave_void'?16:-16);
+   const edge=d>=0&&[[-1,0],[1,0],[0,-1],[0,1]].some(([dx,dy])=>open(tx+dx,ty+dy));
+   pen.fillStyle=d<0?(kind==='water'?'#294d60':kind==='shallow'?'#4d7780':d>-6?'#43585e':wildHash(wx,wy)>.62?'#607178':'#586970'):d<7&&edge?'#71817d':edge?'#44555e':'#101923';pen.fillRect(i,j,1,1);
+  }image=canvas;if(t.caveFloorPreview.size>=48)t.caveFloorPreview.delete(t.caveFloorPreview.keys().next().value);t.caveFloorPreview.set(key,image);
+ }
+ c.imageSmoothingEnabled=false;c.drawImage(image,x,y,span,span);
+}
 function drawWildFloorFallback(c,d,x,y,span,bounds){
  const room=d.activeRoom||'surface';
  drawRailwayFloorFallback(c,d,x,y,span,span===512?32:64,(wx,wy)=>{
@@ -369,6 +411,11 @@ function overviewLayer(t,g){
 }
 export function drawWildLandsFloor(c,t,bounds,overview=false,g=null,viewOwner=c){
  const d=t.design,top=wildLandsTop(d);
+ if(d.activeRoom==='caverns'){
+  c.fillStyle='#101923';c.fillRect(bounds.left,bounds.top,bounds.right-bounds.left,bounds.bottom-bounds.top);
+  const b=HOLLOWDEEP_BOUNDS;bounds={left:Math.max(bounds.left,b.left-64),right:Math.min(bounds.right,b.right+64),top:Math.max(bounds.top,b.top-64),bottom:Math.min(bounds.bottom,b.bottom+64)};
+  if(bounds.left>=bounds.right||bounds.top>=bounds.bottom)return;
+ }
  if(g&&d.wildLands&&!d.activeRoom){
   if(overview)drawWildOceanMapApron(c,d);
   else drawWildOceanApron(c,d,bounds,(t.viewZoom||1)<.3);
@@ -391,6 +438,7 @@ export function drawWildLandsFloor(c,t,bounds,overview=false,g=null,viewOwner=c)
  const stream=railwayStream(t);
  if(stream){
   const tiles=[];for(let cy=minRow;cy<=Math.min(Math.ceil(d.height/chunkSize)-1,Math.floor(bounds.bottom/chunkSize));cy++)for(let cx=Math.max(0,Math.floor(bounds.left/chunkSize));cx<=Math.min(Math.ceil(d.width/chunkSize)-1,Math.floor(bounds.right/chunkSize));cx++){const key='floor:'+ [d.activeRoom||'surface',chunkSize,cx,cy].join(':');stream.pinned.add(key);const args={x:cx*chunkSize,y:cy*chunkSize,span:chunkSize,far,seed:t.grassSeed||42},image=streamImage(t,'floor',key,args,180),valid=image?.width>0&&image?.height>0;if(image&&!valid){stream.ready.delete(key);streamImage(t,'floor',key,args,180);}tiles.push({cx,cy,image:valid?image:null});}
+  if(d.activeRoom==='caverns')advanceCaveFinePreview(t,tiles,chunkSize);
   const missing=tiles.filter(q=>!q.image).length;if(t.streamCoverage){t.streamCoverage.groundPending+=missing;t.streamCoverage.groundReady=true;}
   let lod=t.floorLod;if(!lod||lod.room!==(d.activeRoom||'surface'))lod=t.floorLod={room:d.activeRoom||'surface',far,transition:false};
   const detailAlpha=railwayFloorDetailAlpha(lod,far,performance.now()),alpha=far?1:detailAlpha;
@@ -405,13 +453,14 @@ export function drawWildLandsFloor(c,t,bounds,overview=false,g=null,viewOwner=c)
     if(lowerTiles.has(key))continue;
     const base=far?null:stream.ready.get(key);
     if(base?.width>0&&base?.height>0){c.imageSmoothingEnabled=false;c.drawImage(base,cx*2048,cy*2048,2048,2048);lowerTiles.add(key);}
+    else if(room==='caverns')drawImmediateCaveFloor(c,t,x,y,chunkSize,bounds);
     else drawWildFloorFallback(c,d,x,y,chunkSize,bounds);
    }
   }
   if(alpha>0){c.save();c.globalAlpha*=alpha;c.imageSmoothingEnabled=false;for(const q of tiles)if(q.image)c.drawImage(q.image,q.cx*chunkSize,q.cy*chunkSize,chunkSize,chunkSize);c.restore();}
  }else{
  for(let cy=minRow;cy<=Math.min(Math.ceil(d.height/chunkSize)-1,Math.floor(bounds.bottom/chunkSize));cy++)for(let cx=Math.max(0,Math.floor(bounds.left/chunkSize));cx<=Math.min(Math.ceil(d.width/chunkSize)-1,Math.floor(bounds.right/chunkSize));cx++){
-  const key=[d.activeRoom||'surface',chunkSize,cx,cy].join(':');let canvas=t.wildFloorChunks.get(key);
+  const key=[d.activeRoom||'surface',chunkSize,cx,cy].join(':');let canvas=t.wildFloorChunks.get(key);const local=d.activeRoom==='caverns'&&chunkSize===512?t.caveFinePreview?.get((cx*chunkSize)+':'+(cy*chunkSize)):null;if(!railwayRasterReady(canvas)&&local?.done&&railwayRasterReady(local.canvas))canvas=local.canvas;
   if(!railwayRasterReady(canvas)){const raster=railwayRaster(256,256,'floor-tile');canvas=raster.canvas;const pen=raster.context;
    if(!railwayRasterReady(canvas)){drawWildFloorFallback(c,d,cx*chunkSize,cy*chunkSize,chunkSize,bounds);continue;}
    for(let y=0;y<chunkSize;y+=tile)for(let x=0;x<chunkSize;x+=tile){const wx=cx*chunkSize+x,wy=cy*chunkSize+y,kind=far&&d.activeRoom==='caverns'?nativeWildTile(t,wx+tile/2,wy+tile/2):null,color=kind==='cave_void'?'#101923':kind==='cave_floor'?'#526268':kind==='water'?'#294d60':kind==='shallow'?'#4d7780':floorColor(d,wx+tile/2,wy+tile/2,!far);rect(pen,x/scale,y/scale,tile/scale,tile/scale,color);const n=wildHash(wx,wy);pen.globalAlpha=.18;for(let i=0;i<(far?2:1);i++)rect(pen,x/scale+Math.floor(wildHash(wx+i,wy)*Math.max(1,tile/scale-2)),y/scale+Math.floor(wildHash(wx,wy+i)*Math.max(1,tile/scale-2)),2,1,n>.5?'#ced29e':'#152d31');pen.globalAlpha=1;}
@@ -450,12 +499,13 @@ export function drawWildLandsFloor(c,t,bounds,overview=false,g=null,viewOwner=c)
   const pad=(t.viewZoom||1)>=.75?128:32;
   const left=Math.floor(bounds.left/32)*32-pad,top=Math.floor(bounds.top/32)*32-pad;
   const width=Math.ceil(bounds.right/32)*32+pad-left,height=Math.ceil(bounds.bottom/32)*32+pad-top;
-  let wet=null,ocean=null,inland=null,lake=null,lagoon=null,coastalShallows=null;
+  let wet=null,ocean=null,inland=null,lake=null,lagoon=null,coastalShallows=null,shadowShallows=null;
   const freshShallows=new Path2D(),shelf=[],brackish=[],starfish=[];
   for(let y=top;y<top+height;y+=32)for(let x=left;x<left+width;x+=32){
    const mask=wildWaterTileMask(x,y,d,t,requestedChunks);
    if(!mask)continue;
    (wet??=new WaterCoverage()).addRuns(mask.wetRuns);
+   if(mask.hasShallow)(shadowShallows??=new WaterCoverage()).addRuns(mask.shallowRuns);
    mask.lagoon??=Boolean(mermaidLagoonWaterTone(mask.sampleX,mask.sampleY));
    if(mask.lagoon){
     (lagoon??=new Path2D()).addPath(mask.wet);
@@ -519,9 +569,9 @@ export function drawWildLandsFloor(c,t,bounds,overview=false,g=null,viewOwner=c)
     if(mask.hasShallow)freshShallows.addPath(mask.shallow);
    }
   }
-  wet=wet?.finish();ocean=ocean?.finish();coastalShallows=coastalShallows?.finish();
+  wet=wet?.finish();ocean=ocean?.finish();coastalShallows=coastalShallows?.finish();shadowShallows=shadowShallows?.finish();
   const area={left,top,width,height};
-  const layers={wet,ocean,inland,lake,lagoon,coastalShallows,freshShallows,shelf,coastalBanks,freshBanks,brackish,starfish};
+  const layers={wet,ocean,inland,lake,lagoon,coastalShallows,freshShallows,shelf,coastalBanks,freshBanks,brackish,starfish,shadowShallows};
   waterViews.set(viewOwner,{design:d,...area,area,layers});
   if(wet)return ()=>drawWildWater(c,g,area,layers);
  }
@@ -671,7 +721,7 @@ function drawExplorationSites(c,t,bounds,depthSortedCache=false,g=null){
   }else if(site.id==='driftwood'){
    drawCampsite(c,{x:x-68,y:y-4,seed:42},t.time,{},false,'tent',1);
    drawCampsite(c,{x:x-68,y:y-4,seed:42},t.time,{},false,'log',0);
-  }else if(site.kind==='camp'){rect(c,x-110,y-85,80,55,'#4d6041');for(let i=0;i<4;i++)rect(c,x-105+i*18,y-90-i%2*8,20,12,'#a49970');rect(c,x+100,y-15,100,18,'#6f553b');rect(c,x+112,y-12,85,3,'#ad8b59');}
+  }else if(site.kind==='camp'){const cx=site.campX??x,cy=site.campY??y;rect(c,cx-110,cy-85,80,55,'#4d6041');for(let i=0;i<4;i++)rect(c,cx-105+i*18,cy-90-i%2*8,20,12,'#a49970');rect(c,cx+100,cy-15,100,18,'#6f553b');rect(c,cx+112,cy-12,85,3,'#ad8b59');}
   if(site===frozenExplorerCache){if(!depthSortedCache)drawFrozenExplorerCache(c,t);continue;}
   if(site===VEIL_GLAIVE_CHEST){if(!depthSortedCache)drawVeilGlaiveChest(c,t);continue;}
   if(site.kind==='reedwatch'&&depthSortedCache&&!t.activeTwilightReality)continue;

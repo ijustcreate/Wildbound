@@ -3,7 +3,7 @@ import {requestEnemyGroupTurn} from '../enemy-group-combat.mjs';
 import {chooseEnemyTarget} from '../enemy-systems.mjs';
 import {otterMotion,defaultOtterMotion,replaceOtterMotion,drawOtterRig} from '../otter-motion.mjs';
 import {defaultSquirrelMouseMotion,drawSquirrelMouse} from '../squirrel-mouse-motion.mjs';
-import {isNaturalSquirrel,squirrelSnowHabitat} from '../squirrel-canopy.mjs';
+import {isNaturalSquirrel,squirrelGroundStep,squirrelDryGround} from '../squirrel-canopy.mjs';
 import {defaultCatSkunk,drawCatSkunk} from '../skunk-cat-rig.mjs';
 // Native, editable wildlife additions. Most clips are authored Wildbound
 // motion; selected species use mapped donor M2 tracks on editable parts. The
@@ -777,13 +777,14 @@ function nearestLiving(game,actor,targets){return chooseEnemyTarget(game,actor,t
 function moveActor(game,actor,dx,dy,dt,speedScale=1){
   const distance=Math.hypot(dx,dy)||1,speed=Math.max(0,Number(actor.speed)||40)*speedScale;
   const step=Math.min(distance,speed*dt);let mx=dx/distance*step,my=dy/distance*step;
-  if(isNaturalSquirrel(actor)&&squirrelSnowHabitat(game,actor.x+mx,actor.y+my)){
+  if(isNaturalSquirrel(actor)&&!squirrelGroundStep(game,actor,actor.x+mx,actor.y+my)){
     // Woodland critters turn at snow boundaries; other species are unchanged.
     const angle=Math.atan2(my,mx);let next=null;
     for(const turn of [.8,-.8,1.6,-1.6,Math.PI]){
       const x=Math.cos(angle+turn)*step,y=Math.sin(angle+turn)*step;
-      if(!squirrelSnowHabitat(game,actor.x+x,actor.y+y)){next={x,y};break}
+      if(squirrelGroundStep(game,actor,actor.x+x,actor.y+y)){next={x,y};break}
     }
+    if(!next&&actor.wildlifeBehaviorPhase==='flee'&&squirrelGroundStep(game,actor,actor.x+mx,actor.y+my,true))next={x:mx,y:my};
     mx=next?.x||0;my=next?.y||0;actor.wildlifeWanderTime=0;
   }
   const ox=actor.x,oy=actor.y;
@@ -797,6 +798,10 @@ function roam(game,actor,dt,rate=.18){
   actor.homeX??=actor.x;actor.homeY??=actor.y;
   actor.wildlifeWanderTime=(actor.wildlifeWanderTime||0)-dt;
   if(actor.wildlifeWanderTime<=0){const seed=(Math.abs(actor.id||1)*.137+(game.time||0)*.071)%1,a=seed*Math.PI*2;actor.wildlifeWanderTarget={x:actor.homeX+Math.cos(a)*66,y:actor.homeY+Math.sin(a)*48};actor.wildlifeWanderTime=3+seed*3;}
+  if(isNaturalSquirrel(actor)&&actor.wildlifeWanderTarget&&!squirrelDryGround(game,actor.wildlifeWanderTarget.x,actor.wildlifeWanderTarget.y)){
+    const target=actor.wildlifeWanderTarget;for(const factor of [.75,.45,.2,0]){const x=actor.homeX+(target.x-actor.homeX)*factor,y=actor.homeY+(target.y-actor.homeY)*factor;if(squirrelDryGround(game,x,y)){actor.wildlifeWanderTarget={x,y};break;}}
+    if(!squirrelDryGround(game,actor.wildlifeWanderTarget.x,actor.wildlifeWanderTarget.y))actor.wildlifeWanderTarget={x:actor.x,y:actor.y};
+  }
   const target=actor.wildlifeWanderTarget||actor;
   if(Math.hypot(target.x-actor.x,target.y-actor.y)>6){moveActor(game,actor,target.x-actor.x,target.y-actor.y,dt,rate);actor.animationAction=actor.speed>75?'walk':'walk';actor.state='wander';}
   else {actor.moving=false;actor.animationAction='idle';actor.state='idle';}

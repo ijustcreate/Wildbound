@@ -41,6 +41,20 @@ export function drawSquirrelTail(c,p,pal,shape){
   const glints=upper.map((v,i)=>side(v,lit*v.r*(.58+.08*Math.sin(i*Math.PI/10))));
   const inner=upper.slice().reverse().map((v,i)=>side(v,lit*v.r*(.12+.08*Math.cos(i))));
   pixelPolygon(c,[...glints,...inner],pal.tailLight);
+  // The lower curl has a pale ventral coat distinct from the lighting ramp.
+  // Derive its side from the projected anatomical root, not the screen
+  // facing or a painted-on stripe. It follows all five donor hinges, with a
+  // tapered start/end and the previous silhouette/dark edge unchanged.
+  const root=nodes[0],bend=path[8];
+  const inward=bend.nx*(root.x-bend.pos.x)+bend.ny*(root.y-bend.pos.y);
+  const under=Math.abs(inward)>.2?Math.sign(inward):(bend.ny>=0?1:-1);
+  const lower=path.slice(3,13);
+  const band=(outer,inner)=>[
+    ...lower.map((v,i)=>side(v,under*v.r*(inner+(outer-inner)*Math.sin(Math.PI*i/(lower.length-1))))),
+    ...lower.slice().reverse().map(v=>side(v,under*v.r*inner))
+  ];
+  pixelPolygon(c,band(.76,.18),pal.tailUnderShade??pal.bellyShade??'#c6aa8c');
+  pixelPolygon(c,band(.61,.25),pal.tailUnder??'#f1e4cd');
   // Two restrained, short coat locks follow the curve, never randomized.
   for(const i of [7,10,13]){
     const a=path[i],b=path[i+2],pa=side(a,lit*a.r*.50),pb=side(b,lit*b.r*.37);

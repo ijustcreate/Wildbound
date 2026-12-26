@@ -45,7 +45,7 @@ test('both side gates and the rear gate have real walkable gaps with solid posts
  }
 });
 test('pumpkin picking is one-time, range checked and preserves crops when backpack is full',()=>{
- const {g,p}=setup(),c=g.scenery.find(s=>s.kind==='pumpkin_crop');assert.equal(g.scenery.filter(s=>s.kind==='pumpkin_crop').length,12);
+ const {g,p}=setup(),c=g.scenery.find(s=>s.kind==='pumpkin_crop');assert.equal(g.scenery.filter(s=>s.kind==='pumpkin_crop').length,24);
  assert.equal(pickPumpkin(g,p),false);Object.assign(p,{x:c.x,y:c.y-14});p.inventory=Array.from({length:32},()=>({type:'sword',qty:1}));
  assert.equal(pickPumpkin(g,p),true);assert.equal(c.picked,false);p.inventory[0]=null;assert.equal(pickPumpkin(g,p),true);
  assert.equal(c.picked,true);assert.equal(count(p,'pumpkin'),1);
@@ -90,7 +90,7 @@ test('old expedition upgrade preserves opened crypts and harvested crops through
  const old={...graveyardWorld(2),generatedEnvironment:'graveyard',phase:'play'};delete old.graveyard.featuresVersion;
  old.scenery=old.scenery.filter(s=>!s.small&&s.kind!=='pumpkin_crop');old.scenery.find(s=>s.kind==='mausoleum').doorOpen=true;
  const oldMausoleum=old.scenery.find(s=>s.kind==='mausoleum');oldMausoleum.graveyardFootprint={x:oldMausoleum.x-64,y:oldMausoleum.y-64,w:128,h:64};
- assert.equal(upgradeCemeteryFeatures(old),true);assert.equal(old.scenery.filter(s=>s.small).length,3);assert.equal(old.scenery.filter(s=>s.kind==='pumpkin_crop').length,12);assert.ok(old.scenery.find(s=>s.kind==='mausoleum').doorOpen);
+ assert.equal(upgradeCemeteryFeatures(old),true);assert.equal(old.scenery.filter(s=>s.small).length,3);assert.equal(old.scenery.filter(s=>s.kind==='pumpkin_crop').length,24);assert.ok(old.scenery.find(s=>s.kind==='mausoleum').doorOpen);
  assert.deepEqual(oldMausoleum.graveyardFootprint,{x:oldMausoleum.x-70,y:oldMausoleum.y-64,w:140,h:64});
  assert.equal(upgradeCemeteryFeatures(old),false);
 });

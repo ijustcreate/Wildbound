@@ -6,10 +6,14 @@
  * No upstream graphics, audio, branding or other assets included.
  */
 import * as art from './felix-arcade-sprite-art.mjs';
-import {loadIronwoodCover,drawIronwoodTitle,drawIronwoodStageBackdrop} from './felix-arcade-ironwood-art.mjs';
+import {IRONWOOD_ROUTE,IRONWOOD_OLD_STAGE_MAP,IRONWOOD_OLD_SIX_STAGE_MAP,ironwoodStageId,ironwoodNodes,ironwoodUnlocked,ironwoodMapDirection,drawIronwoodMap} from './felix-arcade-ironwood-route.mjs';
+import {loadIronwoodCover,drawIronwoodTitle,drawIronwoodStageBackdrop,ironwoodGateCue} from './felix-arcade-ironwood-art.mjs';
+import {makeIronwoodFragments,stepIronwoodFragment,drawIronwoodFragment,drawIronwoodBrokenProp} from './felix-arcade-ironwood-environment.mjs';
 import {IRONWOOD_HEROES,ironwoodHero,drawIronwoodHero,drawIronwoodHeart} from './felix-arcade-ironwood-heroes.mjs';
 export {IRONWOOD_HEROES} from './felix-arcade-ironwood-heroes.mjs';
 import {drawIronwoodEnemyAction} from './felix-arcade-ironwood-enemy-animation.mjs';
+import {drawIronwoodEntryPortal,drawIronwoodSkeletonRise} from './felix-arcade-ironwood-entry.mjs';
+import {drawIronwoodKing} from './felix-arcade-ironwood-king-art.mjs';
 export const IRONWOOD_WIDTH=384, IRONWOOD_HEIGHT=216;
 const W=384,H=216,MIN_Y=128,MAX_Y=194,ARENA=448,MAX_STEP=1/60;
 const clamp=(n,a,b)=>Math.max(a,Math.min(n,b)),px=Math.round;
@@ -61,12 +65,7 @@ const ENEMIES={
  golem:{name:'IRONWOOD KING',hp:660,speed:25,dmg:21,wind:.95,reach:38,score:1500,scale:2.9,style:'boss'},
  beholder:{name:'GATEKEEPER',hp:120,speed:24,dmg:15,wind:.75,reach:80,score:450,scale:2,style:'ranged'},
 };
-export const IRONWOOD_STAGES=Object.freeze([
- {title:'01  BRAMBLE ROAD',sub:'Break the bone patrol',palette:['#223c38','#335546','#53745a','#2b4539','#7d7850','#a18a5a'],waves:[['skeleton','skeleton','slime'],['zombie','skeleton','bat']]},
- {title:'02  RUINED CROSSING',sub:'Clear the cursed ruins',palette:['#293640','#47565b','#70756c','#354447','#89806b','#b19a73'],waves:[['spider','wolf','ghost'],['imp','zombie','wolf']]},
- {title:'03  ROOTS OF NIGHT',sub:'Cut through the wardens',palette:['#252c3e','#414158','#5f5366','#383940','#76665e','#99846c'],waves:[['werewolf','skeleton_wizard','skeleton'],['tree_ent','ghost','spider']]},
- {title:'04  IRONWOOD KEEP',sub:'Defeat the Ironwood King',palette:['#33283c','#534052','#80605c','#4c3a40','#8b6f5f','#c39a6a'],waves:[['beholder','werewolf','imp'],['golem']]},
-].map(Object.freeze));
+export const IRONWOOD_STAGES=IRONWOOD_ROUTE;
 const ATTACKS=[
  {time:.29,active:.105,damage:18,reach:37,depth:18,knock:37},
  {time:.32,active:.12,damage:22,reach:42,depth:19,knock:50},
@@ -96,6 +95,8 @@ export function createIronwoodSiegeGame({canvas=null,seed=0x14c72038,highScore=0
  const stageData=rules.stages||IRONWOOD_STAGES;
  let random=rng(initialSeed),runSeed=initialSeed,mode='title',player=null,enemies=[],drops=[],bolts=[],fx=[],corpses=[],props=[],time=0,score=0,kills=0,high=Math.max(0,Math.floor(Number(highScore)||0)),stage=0,wave=0,gateOpen=false,waveClock=0,camera=0,shake=0,hitStop=0,uid=0,banner=0,attract=0,stateSig='',wasX=false,buffer=0,pendingX=0;
  let selectedHero='barbarian',choosingHero=false,menuX=0,menuSecondary=false;
+ let completed=new Set(),ratings={},mapSelected=0,mapAxis=0,campaignWon=false,replay=null,stageStats={started:0,damage:0};
+ const routeNodes=ironwoodNodes(stageData),stageId=i=>ironwoodStageId(stageData[i],i),unlocked=()=>ironwoodUnlocked(stageData,completed);
  let terrain=[];function buildProps(){
   // Two optional breakables per stage. Fixed world coordinates and IDs make
   // attacks, art and save/resume agree. They don't obstruct the combat belt.
@@ -109,15 +110,20 @@ export function createIronwoodSiegeGame({canvas=null,seed=0x14c72038,highScore=0
   });
  }buildTerrain();
  function getState(){
-  const boss=enemies.find(e=>e.type==='golem');
-  return {title:'IRONWOOD SIEGE',mode,score,highScore:high,time,kills,stage:stage+1,totalStages:stageData.length,wave:wave+1,totalWaves:stageData[stage]?.waves.length||2,waveName:stageData[stage]?.title||'IRONWOOD KEEP',hp:player?.hp??100,maxHp:100,heroClass:player?.heroClass||selectedHero,heroChoosing:choosingHero,mana:Math.round(player?.mana??100),holdLabel:mode==='title'?(choosingHero?'NEXT HERO':'CHOOSE HERO'):['won','lost'].includes(mode)?'CHOOSE HERO':ironwoodHero(player?.heroClass).special,gateOpen,bossHp:boss?.hp||0,bossMaxHp:boss?.maxHp||0,energy:player?Math.round(player.stamina):100,level:stage+1,chain:player?.chain??0,bossPhase:boss?boss.hp<boss.maxHp*.25?3:boss.hp<boss.maxHp*.46?2:1:0};
+  const boss=enemies.find(e=>e.stageBoss||e.type==='golem');
+  return {title:'IRONWOOD SIEGE',mode,score:replay?.score??score,highScore:replay?.high??high,time,kills:replay?.kills??kills,stage:stage+1,totalStages:stageData.length,wave:wave+1,totalWaves:stageData[stage]?.waves.length||2,waveName:stageData[stage]?.title||'IRONWOOD KEEP',hp:player?.hp??100,maxHp:100,heroClass:player?.heroClass||selectedHero,heroChoosing:choosingHero,mana:Math.round(player?.mana??100),holdLabel:mode==='title'?(choosingHero?'NEXT HERO':'CHOOSE HERO'):['won','lost'].includes(mode)?'CHOOSE HERO':ironwoodHero(player?.heroClass).special,gateOpen,bossHp:boss?.hp||0,bossMaxHp:boss?.maxHp||0,energy:player?Math.round(player.stamina):100,level:stage+1,chain:player?.chain??0,bossName:boss?.stageBoss||'IRONWOOD KING',bossPhase:boss?boss.hp<boss.maxHp*.25?3:boss.hp<boss.maxHp*.46?2:1:0,mapSelected,mapUnlocked:unlocked(),completedStages:[...completed],stars:{...ratings},campaignWon,resultTitle:mode==='won'?'SIEGE BROKEN':mode==='lost'?'FALLEN':null,resultAction:mode==='won'&&campaignWon?'JOURNEY MAP':null,replaying:!!replay,mapStory:stageData[mapSelected]?.story||'',mapStageName:stageData[mapSelected]?.title||''};
  }
  function snapshot(){return {state:getState(),player:player?{...player,attack:player.attack?{...player.attack,hit:[...player.attack.hit]}:null}:null,enemies:enemies.map(e=>({...e})),drops:drops.map(e=>({...e})),camera,hitStop,bolts:bolts.map(e=>({...e})),props:props.map(e=>({...e}))};}
- function notify(force=false){if(disposed||!onStateChange)return;const s=getState(),sig=JSON.stringify([s.mode,s.stage,s.wave,s.score,s.hp,s.kills,s.gateOpen,s.bossHp,Math.floor(s.time),s.energy,s.mana,s.heroClass,s.heroChoosing]);if(force||sig!==stateSig){stateSig=sig;onStateChange(s);}}
+ function notify(force=false){if(disposed||!onStateChange)return;const s=getState(),sig=JSON.stringify([s.mode,s.stage,s.wave,s.score,s.hp,s.kills,s.gateOpen,s.bossHp,Math.floor(s.time),s.energy,s.mana,s.heroClass,s.heroChoosing,s.mapSelected,s.completedStages,s.stars,s.campaignWon]);if(force||sig!==stateSig){stateSig=sig;onStateChange(s);}}
  function spawn(type,index,count){
-  const d=ENEMIES[type]||ENEMIES.skeleton,start=stage*ARENA;
-  const fromLeft=wave>0&&index===0&&type!=='golem';const x=fromLeft?start+27:Math.min(start+ARENA-26,player.x+135+index*32);
-  enemies.push({id:++uid,type,x,y:MIN_Y+12+(index*23+Math.floor(random()*10))%(MAX_Y-MIN_Y-12),radius:10*d.scale/1.5,hp:d.hp,maxHp:d.hp,dir:fromLeft?1:-1,slot:fromLeft?-1:1,phase:'approach',timer:.5+index*.31,cd:.6+index*.34,flash:0,stun:0,kx:0,ky:0,moving:false,anim:random()*2,attackHit:false});
+  const d=ENEMIES[type]||ENEMIES.skeleton,start=stage*ARENA,right=(stage+1)*ARENA-26;
+  const risen=type==='skeleton'||type==='skeleton_wizard',fromLeft=wave>0&&index===0&&type!=='golem'&&camera>start+50;
+  const desired=fromLeft?start+25:Math.min(right,Math.max(camera+W+10,player.x+125)+index*12);
+  const x=risen?clamp(player.x+(index%2?1:-1)*(82+index*15),start+27,right):desired;
+  const y=MIN_Y+12+(index*23+Math.floor(random()*10))%(MAX_Y-MIN_Y-12);
+  const info=stageData[stage].boss,isBoss=info&&wave===stageData[stage].waves.length-1&&type===info.type;
+  const hp=isBoss?info.hp:d.hp,visible=x>=camera-20&&x<=camera+W+20;
+  enemies.push({id:++uid,type,x,y,radius:10*d.scale/1.5,hp,maxHp:hp,stageBoss:isBoss?info.name:null,dir:fromLeft||x<player.x?1:-1,slot:fromLeft||x<player.x?-1:1,phase:'approach',timer:.5+index*.31,cd:.6+index*.34,flash:0,stun:0,kx:0,ky:0,moving:false,anim:random()*2,attackHit:false,emerge:risen?.55:0,emergeMax:.55,entryPortal:!risen&&visible?.55:0,entryPortalMax:.55});
  }
  function spawnWave(){const list=stageData[stage].waves[wave];enemies=[];for(let i=0;i<list.length;i++)spawn(list[i],i,list.length);waveClock=0;banner=1.8;}
  function selectHero(id){
@@ -130,17 +136,34 @@ export function createIronwoodSiegeGame({canvas=null,seed=0x14c72038,highScore=0
  function returnToTitle(){if(disposed)return false;mode='title';player=null;choosingHero=true;menuX=0;menuSecondary=false;enemies=[];bolts=[];drops=[];fx=[];corpses=[];notify(true);return true;}
  function start(newSeed=initialSeed,heroId=selectedHero){
   if(disposed)return false;runSeed=Number(newSeed)||initialSeed;random=rng(runSeed);buildTerrain();mode='playing';selectedHero=ironwoodHero(heroId).id;choosingHero=false;menuX=0;menuSecondary=false;player={id:0,heroClass:selectedHero,mana:100,walkPhase:0,x:55,y:166,radius:11,hp:100,dir:1,stamina:100,inv:0,attack:null,combo:0,comboWindow:0,chain:0,chainTime:0,riposte:0,direction:6,heavyCd:0,dodgeCd:0,hurt:0,moving:false,anim:0,kx:0,ky:0};
-  enemies=[];drops=[];bolts=[];fx=[];corpses=[];time=score=kills=stage=wave=camera=hitStop=shake=buffer=pendingX=uid=0;gateOpen=false;waveClock=0;wasX=false;banner=2.6;buildProps();spawnWave();notify(true);return true;
+  enemies=[];drops=[];bolts=[];fx=[];corpses=[];time=score=kills=stage=wave=camera=hitStop=shake=buffer=pendingX=uid=0;gateOpen=false;waveClock=0;wasX=false;banner=2.6;completed=new Set();ratings={};mapSelected=mapAxis=0;campaignWon=false;replay=null;stageStats={started:0,damage:0};buildProps();spawnWave();notify(true);return true;
  }
  function restart(){return start(initialSeed);}
  function setPaused(v=true){if(disposed)return false;if(v&&mode==='playing'){mode='paused';notify(true);return true;}if(!v&&mode==='paused'){mode='playing';wasX=false;notify(true);return true;}return false;}
- function finish(win){if(mode==='won'||mode==='lost')return;mode=win?'won':'lost';if(win)score+=1000+Math.round(player.hp)*10;high=Math.max(high,score);onHighScore?.({score,highScore:high,won:win,time});notify(true);}
+ function restoreReplay(){if(!replay)return;const b=replay;score=b.score;kills=b.kills;high=b.high;time=b.time;player.hp=b.hp;player.mana=b.mana;player.stamina=b.stamina;random.restore(b.random);replay=null;}
+ function returnToMap(){if(disposed||!player||!(mode==='won'||gateOpen||replay))return false;const wasReplay=!!replay;restoreReplay();mode='map';mapSelected=wasReplay?stage:unlocked();mapAxis=0;gateOpen=false;enemies=[];bolts=[];drops=[];fx=[];corpses=[];player.attack=null;player.kx=player.ky=0;player.moving=false;notify(true);return true;}
+ function recordStageClear(){const id=stageId(stage),def=stageData[stage],first=!completed.has(id),elapsed=time-stageStats.started;
+  const stars=1+(elapsed<=(def.timeGoal||60)?1:0)+(stageStats.damage<=(def.damageGoal||35)?1:0);
+  ratings[id]=Math.max(ratings[id]||0,stars);completed.add(id);
+  if(first&&!replay){score+=300;high=Math.max(high,score);}
+ }
+ function chooseMap(index){if(mode!=='map'||!Number.isInteger(index)||index<0||index>unlocked())return false;mapSelected=index;notify(true);return true;}
+ function mapAt(x,y){if(mode!=='map')return false;let n=routeNodes.find(v=>v.chapter===routeNodes[mapSelected]?.chapter&&Math.hypot(x-v.x,y-v.y)<23);return n?chooseMap(n.index):false;}
+ function confirmMap(){if(mode==='won'&&campaignWon)return returnToMap();if(mode!=='map'||mapSelected>unlocked())return false;
+  const next=mapSelected,id=stageId(next);if(completed.has(id)){replay={score,kills,high,time,hp:player.hp,mana:player.mana,stamina:player.stamina,random:random.state()};player.hp=player.mana=player.stamina=100;}
+  stage=next;wave=0;gateOpen=false;mode='playing';mapAxis=0;player.x=stage*ARENA+45;player.y=166;player.attack=null;player.hurt=0;player.inv=.35;player.kx=player.ky=0;player.chain=player.combo=0;player.comboWindow=0;player.dodgeCd=player.heavyCd=0;buffer=pendingX=hitStop=shake=0;wasX=false;camera=stage*ARENA;bolts=[];corpses=[];drops=[];fx=[];
+  // Replays use the same arena but no progression/score or supplies can escape.
+  if(replay)for(const p of props.filter(v=>Math.floor(v.x/ARENA)===stage))p.hp=0;
+  stageStats={started:time,damage:0};spawnWave();banner=2.5;notify(true);return true;
+ }
+ function finish(win){if(mode==='won'||mode==='lost')return;if(replay){returnToMap();return;}mode=win?'won':'lost';if(win&&!campaignWon){campaignWon=true;score+=1000+Math.round(player.hp)*10;}high=Math.max(high,score);onHighScore?.({score,highScore:high,won:win,time});notify(true);}
  function effect(x,y,c,count=8,kind='spark'){
   for(let i=0;i<count&&fx.length<120;i++){const angle=random()*Math.PI*2,speed=32+random()*95;fx.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:.18+random()*.24,max:.45,c,kind});}
  }
+ function scatterProp(d,dir){fx.push(...makeIronwoodFragments(d,dir,Math.max(0,120-fx.length)));}
  function floating(x,y,value,c){if(fx.length<120)fx.push({x,y,vx:0,vy:-30,life:.7,max:.7,c,kind:'text',value:String(value)});}
  function hitEnemy(e,move){
-  if(e.hp<=0||move.hit.has(e.id))return;move.hit.add(e.id);
+  if(e.hp<=0||move.hit.has(e.id)||e.emerge>0||e.entryPortal>0)return;move.hit.add(e.id);
   const d=ENEMIES[e.type],amount=move.damage,boss=e.type==='golem';e.hp=Math.max(0,e.hp-amount);e.stun=boss?0:.22;e.flash=.18;
   const dir=Math.sign(e.x-player.x)||player.dir;e.kx=dir*move.knock*(e.type==='golem'?.18:1);e.ky=Math.sign(e.y-player.y)*move.knock*.19;if(!boss){e.phase='approach';e.cd=Math.max(e.cd,.34);e.timer=.12;}
   player.chain=Math.min(12,player.chain+1);player.chainTime=1.4;
@@ -159,7 +182,7 @@ export function createIronwoodSiegeGame({canvas=null,seed=0x14c72038,highScore=0
  }
  function hurt(amount,sourceX){
   if(mode!=='playing')return false;
-  if(player.inv>0){if(player.attack?.kind==='dodge'&&player.riposte<=0){player.riposte=.8;player.stamina=Math.min(100,player.stamina+12);floating(player.x,player.y-48,'EVADE','#bdebc1');}return false;}player.hp=Math.max(0,player.hp-amount);player.inv=.82;player.hurt=.27;player.attack=null;player.combo=0;player.chain=0;player.chainTime=0;player.kx=(Math.sign(player.x-sourceX)||-player.dir)*72;shake=4;hitStop=.065;effect(player.x,player.y-18,'#fd9580',10);floating(player.x,player.y-48,'OOF!','#ffd0a0');floating(player.x,player.y-36,'-'+amount,'#ffc2a3');if(player.hp<=0)finish(false);return true;
+  if(player.inv>0){if(player.attack?.kind==='dodge'&&player.riposte<=0){player.riposte=.8;player.stamina=Math.min(100,player.stamina+12);floating(player.x,player.y-48,'EVADE','#bdebc1');}return false;}stageStats.damage+=Math.min(player.hp,amount);player.hp=Math.max(0,player.hp-amount);player.inv=.82;player.hurt=.27;player.attack=null;player.combo=0;player.chain=0;player.chainTime=0;player.kx=(Math.sign(player.x-sourceX)||-player.dir)*72;shake=4;hitStop=.065;effect(player.x,player.y-18,'#fd9580',10);floating(player.x,player.y-48,'OOF!','#ffd0a0');floating(player.x,player.y-36,'-'+amount,'#ffc2a3');if(player.hp<=0)finish(false);return true;
  }
  function startAttack(kind,v){
   const p=player,hero=ironwoodHero(p.heroClass);if(p.attack||p.hurt>0)return false;
@@ -188,7 +211,7 @@ export function createIronwoodSiegeGame({canvas=null,seed=0x14c72038,highScore=0
   for(const d of props){if(d.hp<=0||move.hit.has(d.id))continue;
    const dx=d.x-player.x,dy=Math.abs(d.y-player.y);
    if((move.kind!=='light'||dx*player.dir>=-8)&&Math.abs(dx)<=move.reach+6&&dy<=move.depth+3){move.hit.add(d.id);d.hp-=move.kind==='heavy'?2:1;effect(d.x,d.y-8,'#d5b681',8,'dust');
-    if(d.hp<=0){drops.push({x:d.x,y:d.y,kind:d.reward,life:24});floating(d.x,d.y-17,d.reward==='heal'?'TONIC':'STAMINA','#cce4ae');score+=30;high=Math.max(high,score);}}
+    if(d.hp<=0){scatterProp(d,player.dir);drops.push({x:d.x,y:d.y,kind:d.reward,life:24});floating(d.x,d.y-17,d.reward==='heal'?'TONIC':'STAMINA','#cce4ae');score+=30;high=Math.max(high,score);}}
   }
   for(const e of enemies){
    if(e.hp<=0)continue;const dx=e.x-player.x,dy=Math.abs(e.y-player.y);
@@ -225,7 +248,7 @@ export function createIronwoodSiegeGame({canvas=null,seed=0x14c72038,highScore=0
   const contact=ironwoodContacts([p,...enemies.filter(e=>e.hp>0)]);
   for(const e of enemies){
    if(e.hp<=0)continue;
-   const d=ENEMIES[e.type];e.anim+=dt;e.flash=Math.max(0,e.flash-dt);e.cd=Math.max(0,e.cd-dt);e.stun=Math.max(0,e.stun-dt);e.moving=false;
+   const d=ENEMIES[e.type];e.anim+=dt;if((e.emerge||0)>0||(e.entryPortal||0)>0){e.emerge=Math.max(0,(e.emerge||0)-dt);e.entryPortal=Math.max(0,(e.entryPortal||0)-dt);e.moving=false;continue;}e.flash=Math.max(0,e.flash-dt);e.cd=Math.max(0,e.cd-dt);e.stun=Math.max(0,e.stun-dt);e.moving=false;
    e.x+=e.kx*dt;e.y+=e.ky*dt;e.kx*=Math.max(0,1-dt*8);e.ky*=Math.max(0,1-dt*8);
    if(e.stun<=0){
     const dx=p.x-e.x,dy=p.y-e.y,dist=Math.hypot(dx,dy*1.65);
@@ -240,7 +263,7 @@ export function createIronwoodSiegeGame({canvas=null,seed=0x14c72038,highScore=0
      e.timer-=dt;
      if(e.timer<=0){
       e.phase='strike';e.timer=d.style==='pounce'?.23:d.style==='boss'?.27:.14;
-      if(d.style==='ranged'){const angle=Math.atan2((e.targetY-e.y)*1.4,e.targetX-e.x);bolts.push({x:e.x,y:e.y,vx:Math.cos(angle)*97,vy:Math.sin(angle)*69,life:1.65,damage:d.dmg,color:e.type==='imp'?'#ff9662':'#d0adfc'});e.attackHit=true;}
+      if(d.style==='ranged'){const angle=Math.atan2((e.targetY-e.y)*1.4,e.targetX-e.x),spread=e.stageBoss?[-.25,0,.25]:[0];for(const a of spread)bolts.push({x:e.x,y:e.y,vx:Math.cos(angle+a)*97,vy:Math.sin(angle+a)*69,life:1.65,damage:d.dmg,color:e.type==='imp'?'#ff9662':'#d0adfc'});e.attackHit=true;}
       else if(d.style==='boss'){effect(e.x,e.y,'#e7b677',24,'dust');
        if(e.hp<e.maxHp*.25){const ddx=e.targetX-e.x,ddy=e.targetY-e.y;const len=Math.hypot(ddx,ddy*1.45)||1;e.rushX=ddx/len*88;e.rushY=ddy/len*88;e.timer=.44;}
        shake=4;if(e.hp<e.maxHp*.46){const aim=Math.sign(e.targetX-e.x)||e.dir;for(const lane of [-1,0,1])bolts.push({x:e.x,y:e.y+lane*10,vx:aim*115,vy:lane*18,life:1.2,damage:13,color:'#f7ae71'});}}
@@ -265,23 +288,23 @@ export function createIronwoodSiegeGame({canvas=null,seed=0x14c72038,highScore=0
      if(target){const move={hit:new Set(),damage:b.damage,knock:b.knock,kind:b.kind,combo:b.combo};hitEnemy(target,move);
       if(b.splash)for(const near of enemies)if(near!==target&&near.hp>0&&Math.hypot(near.x-target.x,(near.y-target.y)*1.7)<b.splash)hitEnemy(near,{...move,damage:Math.ceil(b.damage*.65)});
       b.life=0;effect(b.x,b.y-12,b.color,b.style==='orb'?13:5);
-     }else if(cache){cache.hp-=b.kind==='heavy'?2:1;b.life=0;effect(cache.x,cache.y-8,'#d5b681',7,'dust');if(cache.hp<=0){drops.push({x:cache.x,y:cache.y,kind:cache.reward,life:24});score+=30;high=Math.max(high,score);}}
+     }else if(cache){cache.hp-=b.kind==='heavy'?2:1;b.life=0;effect(cache.x,cache.y-8,'#d5b681',7,'dust');if(cache.hp<=0){scatterProp(cache,Math.sign(b.vx)||p.dir);drops.push({x:cache.x,y:cache.y,kind:cache.reward,life:24});score+=30;high=Math.max(high,score);}}
     }else if(Math.abs(b.x-p.x)<10&&Math.abs(b.y-p.y)<10){hurt(b.damage,b.x-b.vx*.1);b.life=0;effect(b.x,b.y-8,b.color,5);}
    }
   bolts=bolts.filter(b=>b.life>0&&b.x>left&&b.x<right&&b.y>MIN_Y-5&&b.y<MAX_Y+5);
   for(const d of drops){d.life-=dt;if(Math.abs(d.x-p.x)<17&&Math.abs(d.y-p.y)<13){d.life=0;if(d.kind==='heal'||d.kind==='heart'){const amount=Math.min(100-p.hp,d.kind==='heart'?10:d.hearts===5?50:30);p.hp+=amount;floating(p.x,p.y-32,'+'+Math.round(amount)+' HP','#b7f2b0');}else if(d.kind==='mana'){p.mana=Math.min(100,p.mana+65);floating(p.x,p.y-32,'+ MANA','#bac8ff');}else if(d.kind==='stamina'){p.stamina=Math.min(100,p.stamina+40);floating(p.x,p.y-32,'+40 STAMINA','#b4e9dc');}else{score+=45;high=Math.max(high,score);floating(p.x,p.y-30,'+45','#ffdd8d');}effect(d.x,d.y-3,'#e8d78e',7);}}
   drops=drops.filter(d=>d.life>0);
-  for(const f of fx){f.life-=dt;f.x+=f.vx*dt;f.y+=f.vy*dt;if(f.kind!=='text')f.vy+=65*dt;}fx=fx.filter(f=>f.life>0);for(const c of corpses)c.life-=dt;corpses=corpses.filter(c=>c.life>0);
+  for(const f of fx){f.life-=dt;if(f.kind==='prop-fragment')stepIronwoodFragment(f,dt);else{f.x+=f.vx*dt;f.y+=f.vy*dt;if(f.kind!=='text')f.vy+=65*dt;}}fx=fx.filter(f=>f.life>0);for(const c of corpses)c.life-=dt;corpses=corpses.filter(c=>c.life>0);
   shake=Math.max(0,shake-dt*18);banner=Math.max(0,banner-dt);
   if(mode!=='playing')return;
   if(enemies.length===0&&!gateOpen){
    waveClock+=dt;
    if(waveClock>1.1){if(wave+1<stageData[stage].waves.length){wave++;spawnWave();}
-    else if(stage===stageData.length-1){finish(true);}
-    else{gateOpen=true;bolts=[];drops.push({x:right-20,y:166,kind:'heal',hearts:5,life:50});banner=2.5;}}
+    else if(stage===stageData.length-1){recordStageClear();finish(true);}
+    else{recordStageClear();gateOpen=true;bolts=[];drops.push({x:right-20,y:166,kind:'heal',hearts:5,life:50});banner=2.5;}}
   }
   if(gateOpen&&mode==='playing'&&p.x>=right+27&&stage+1<stageData.length){
-   stage++;wave=0;gateOpen=false;p.x=stage*ARENA+45;bolts=[];corpses=[];drops=[];spawnWave();banner=2.5;score+=300;high=Math.max(high,score);
+   returnToMap();return;
   }
   const worldMax=stageData.length*ARENA-W;
   const desired=clamp(p.x-145,0,Math.max(0,worldMax));camera+=(desired-camera)*Math.min(1,dt*6);
@@ -294,7 +317,7 @@ export function createIronwoodSiegeGame({canvas=null,seed=0x14c72038,highScore=0
     menuX=axis;menuSecondary=s;
     if(input.pointerTap)selectHeroAt(input.pointerX,input.pointerY);
     return true;
-   }if(mode!=='playing')return false;
+   }if(mode==='map'){const v=ironwoodMove(input),axis=Math.abs(v.x)>=Math.abs(v.y)?Math.sign(v.x):Math.sign(v.y);if(Math.hypot(v.x,v.y)>.45&&axis!==mapAxis)chooseMap(ironwoodMapDirection(routeNodes,mapSelected,unlocked(),v.x,v.y));mapAxis=Math.hypot(v.x,v.y)>.45?axis:0;if(input.pointerTap)mapAt(input.pointerX,input.pointerY);return true;}if(mode!=='playing')return false;
   // Host can call at any refresh rate; never step combat by more than 1/60s.
   // X edge kept through all substeps; A hold may naturally buffer the combo.
   const X=!!input.secondary;if(X&&!wasX)pendingX=.18;wasX=X;
@@ -350,11 +373,11 @@ function pixText(ctx,str,x,y,color='#f2eccb',size=1,align='left'){
   rect(ctx,x+2*s,y-50*s,3*s,47*s,light);for(let v=0;v<5;v++){rect(ctx,x+5*s,y-8*s-v*9*s,22*s,1*s,light);rect(ctx,x+10*s+(v%2)*8*s,y-8*s-v*9*s,1*s,8*s,light);}
  }
  function background(cam,st){
-  return drawIronwoodStageBackdrop(ctx,cam,st,{arena:ARENA,stageCount:stageData.length,gateOpen,tiles,drawTile:art.drawArcadeTile,text:pixText});
+  return drawIronwoodStageBackdrop(ctx,cam,st,{arena:ARENA,stageCount:stageData.length,biome:stageData[st]?.biome??st,variant:stageData[st]?.variant??0,gateOpen,tiles,drawTile:art.drawArcadeTile,text:pixText});
  }
 
  function sprite(id,actor,cam,dead=false){
-  const type=actor.type||'hero',d=ENEMIES[type],scale=d?.scale||1.75,x=actor.x-cam,y=actor.y;
+  const type=actor.type||'hero',d=ENEMIES[type],scale=(d?.scale||1.75)*(actor.stageBoss&&type!=='golem'?1.18:1),x=actor.x-cam,y=actor.y;
   ellipse(ctx,x,y+1,9*scale,3.5,'#594d3c');if(!dead)ellipse(ctx,x,y,7*scale,2.4,'#4f4b3f');
   if(id==='hero'){
    if(actor.inv>0&&actor.hurt<=0&&Math.floor(actor.inv*22)%3===1)ctx.globalAlpha=.65;
@@ -382,7 +405,8 @@ function pixText(ctx,str,x,y,color='#f2eccb',size=1,align='left'){
   if(id==='hero'&&actor.attack?.kind==='dodge'&&Math.abs(actor.attack.vy)>Math.abs(actor.attack.vx))direction=actor.attack.vy>0?0:4;
   // Read attacks through articulated anticipation, impact and recovery rather
   // than artificial directional ground lines or warning rings.
-  const enemyAction=!dead&&d&&drawIronwoodEnemyAction(ctx,atlas,{actor,def:d,x,y,direction,scale,flash});
+  if(!dead&&d){drawIronwoodEntryPortal(ctx,actor,x,y,scale);if(drawIronwoodSkeletonRise(ctx,atlas,{actor,x,y,direction,scale,flash})){ctx.globalAlpha=1;return;}}
+  const enemyAction=type==='golem'?drawIronwoodKing(ctx,{actor,def:d,x,y,flash,dead}):!dead&&d&&drawIronwoodEnemyAction(ctx,atlas,{actor,def:d,x,y,direction,scale,flash});
   const rendered=enemyAction||art.drawArcadeSprite(ctx,atlas,{id:type,x,y,direction,action,frame,scale,flash});
   if(!rendered)actorFallback(ctx,type,x,y,direction,scale,flash);
   ctx.globalAlpha=1;
@@ -399,7 +423,7 @@ function pixText(ctx,str,x,y,color='#f2eccb',size=1,align='left'){
  function propSprite(d,cam){
   const x=d.x-cam,y=d.y;if(x<-30||x>W+30)return;
   ellipse(ctx,x,y+1,9,3,'#51463f');
-  if(d.hp<=0){for(let j=0;j<4;j++)rect(ctx,x-9+j*5,y-2-(j%2)*2,4,2,'#8d7862');return;}
+  if(d.hp<=0){drawIronwoodBrokenProp(ctx,d,cam);return;}
   if(d.type==='wood'){rect(ctx,x-9,y-14,18,14,'#51483b');rect(ctx,x-8,y-13,16,12,'#997756');rect(ctx,x-7,y-12,14,2,'#c7a576');for(let j=0;j<3;j++)rect(ctx,x-6+j*5,y-10,1,9,'#64533f');line(ctx,x-7,y-12,x+7,y-2,'#bda279',2);}
   else if(d.type==='urn'){polygon([[x-5,y-16],[x+5,y-16],[x+8,y-11],[x+7,y-3],[x+4,y],[x-5,y],[x-8,y-3],[x-8,y-11]],'#574e50');rect(ctx,x-5,y-13,10,10,'#9d8a78');rect(ctx,x-5,y-10,11,2,'#c5a988');rect(ctx,x-3,y-7,2,4,'#dac4ac');rect(ctx,x-6,y-17,13,2,'#c2a38b');}
   else if(d.type==='bud'){polygon([[x-8,y-3],[x-6,y-13],[x,y-17],[x+6,y-13],[x+8,y-3],[x,y]],'#4a5260');polygon([[x-5,y-3],[x-3,y-12],[x,y-15],[x+4,y-11],[x+5,y-3],[x,y-1]],'#a68baf');rect(ctx,x-1,y-12,2,7,'#d5cbb7');rect(ctx,x-8,y-2,4,2,'#7c916b');}
@@ -415,8 +439,8 @@ function pixText(ctx,str,x,y,color='#f2eccb',size=1,align='left'){
   pixText(ctx,'SCORE '+String(score).padStart(6,'0'),376,5,'#ffe4a6',1,'right');
   pixText(ctx,'BEST '+String(high).padStart(6,'0'),376,17,'#a5b7b2',1,'right');
   if(mode==='playing'){
-   const boss=enemies.find(e=>e.type==='golem');
-   if(boss){rect(ctx,90,40,204,13,'#392e37');pixText(ctx,boss.hp<boss.maxHp*.25?'KING  III - CHARGE':boss.hp<boss.maxHp*.46?'KING  II - RAGE':'IRONWOOD KING',192,42,'#f4d9aa',1,'center');rect(ctx,92,51,200,4,'#69474b');rect(ctx,92,51,200*boss.hp/boss.maxHp,4,'#de825e');}
+   const boss=enemies.find(e=>e.stageBoss||e.type==='golem');
+   if(boss){rect(ctx,90,40,204,13,'#392e37');pixText(ctx,boss.type==='golem'?(boss.hp<boss.maxHp*.25?'KING  III - CHARGE':boss.hp<boss.maxHp*.46?'KING  II - RAGE':'IRONWOOD KING'):boss.stageBoss,192,42,'#f4d9aa',1,'center');rect(ctx,92,51,200,4,'#69474b');rect(ctx,92,51,200*boss.hp/boss.maxHp,4,'#de825e');}
    else pixText(ctx,'WAVE '+(wave+1)+'/'+stageData[stage].waves.length+'   FOES '+enemies.length,192,34,'#f6e6b4',1,'center');
   }
   if(player?.riposte>0)pixText(ctx,'A COUNTER READY',376,35,'#c7e9b6',1,'right');
@@ -454,6 +478,7 @@ function pixText(ctx,str,x,y,color='#f2eccb',size=1,align='left'){
   if(disposed||!ctx)return false;ctx.save();ctx.imageSmoothingEnabled=false;
   let cx=mode==='title'?Math.sin(attract*.13)*25+10:camera;
   if(shake>0&&mode==='playing')cx+=Math.sin(time*94)*shake;
+  if(mode==='map'){drawIronwoodMap(ctx,stageData,{completed,ratings,selected:mapSelected,unlocked:unlocked(),text:pixText,marker:(x,y)=>drawIronwoodHero(ctx,{heroClass:player?.heroClass||selectedHero,dir:1},x,y,.5),won:campaignWon});ctx.restore();return true;}
   if(mode==='title'){
    drawIronwoodTitle(ctx,titleCover,{time:attract,highScore:high,text:pixText});
    heroSelection();ctx.restore();return true;
@@ -468,34 +493,63 @@ function pixText(ctx,str,x,y,color='#f2eccb',size=1,align='left'){
    if(b.friendly&&b.style==='arrow'){const f=Math.sign(b.vx);line(ctx,x-f*12,b.y-19,x+f*4,b.y-19,'#d9b77a',1);rect(ctx,x+f*3,b.y-20,2,3,'#f8ead0');rect(ctx,x-f*12,b.y-20,2,3,'#b2c69a');}
    else{ellipse(ctx,x,b.y-12,b.friendly?7:6,b.friendly?6:3,b.color);rect(ctx,x-2,b.y-14,4,4,'#fff6cf');}
   }
-  for(const f of fx){ctx.globalAlpha=clamp(f.life*4,0,1);const x=f.x-cx;if(f.kind==='text')pixText(ctx,f.value,x,f.y,f.c,1,'center');else if(f.kind==='dust')rect(ctx,x,f.y,3,2,f.c);else rect(ctx,x,f.y,2,2,f.c);}ctx.globalAlpha=1;
-  if(gateOpen&&mode==='playing'){const blink=Math.floor(time*4)%2;pixText(ctx,'CLEAR!  GO EAST >',192,65,blink?'#ffe39b':'#d3edae',1,'center');}
+  for(const f of fx){ctx.globalAlpha=clamp(f.life*4,0,1);const x=f.x-cx;if(f.kind==='text')pixText(ctx,f.value,x,f.y,f.c,1,'center');else if(f.kind==='prop-fragment')drawIronwoodFragment(ctx,f,cx);else if(f.kind==='dust')rect(ctx,x,f.y,3,2,f.c);else rect(ctx,x,f.y,2,2,f.c);}ctx.globalAlpha=1;
+  const exitCue=mode==='playing'?ironwoodGateCue({stage,arena:ARENA,stageCount:stageData.length,gateOpen,playerX:player.x,enemies}):null;
+  if(exitCue){
+   const ready=exitCue.kind==='ready',edge=ready?'#d5e6a6':'#e4b47e',mid=ready?'#283f3a':'#463339';
+   rect(ctx,74,50,236,25,'#20282d');rect(ctx,75,51,234,23,mid);rect(ctx,75,51,234,1,edge);
+   pixText(ctx,ready?'READY  NEXT LEVEL':'DEFEAT '+exitCue.count+' ENEM'+(exitCue.count===1?'Y':'IES'),192,54,edge,1,'center');
+   pixText(ctx,ready?'WALK EAST TO CONTINUE':exitCue.direction<0?'ENEMIES BEHIND YOU':'ENEMIES AHEAD',192,64,'#ede5cb',1,'center');
+   const blink=Math.floor(time*3)%2;
+   if(!ready||blink){const arrow=exitCue.direction,ax=arrow<0?88:295,ay=62;
+     rect(ctx,ax-5,ay-1,10,3,edge);rect(ctx,ax+arrow*4-1,ay-4,3,9,edge);rect(ctx,ax+arrow*7-1,ay-2,2,5,edge);}
+  }
   else if(banner>0&&mode==='playing'&&!enemies.some(e=>e.type==='golem')){rect(ctx,75,51,234,22,'#293c3c');rect(ctx,75,51,234,1,'#cfa873');pixText(ctx,stageData[stage]?.title||'ROAD',192,55,'#f9dca4',1,'center');pixText(ctx,stageData[stage]?.sub||'Fight!',192,65,'#d4e6c9',1,'center');}
   hud();
   if(mode==='paused')card('PAUSED','THE ROAD CAN WAIT','PRESS A TO RESUME');
   if(mode==='lost')card('FALLEN','SCORE '+String(score).padStart(6,'0'),'PRESS A TO TRY AGAIN');
-  if(mode==='won')card('SIEGE BROKEN','SCORE '+String(score).padStart(6,'0'),'PRESS A TO PLAY AGAIN');
+  if(mode==='won')card('SIEGE BROKEN','SCORE '+String(score).padStart(6,'0'),'A TO JOURNEY MAP');
   ctx.restore();return true;
  }
  function exportSave(){
   if(disposed||mode==='title'||!player)return null;
-  return clone({version:1,game:'ironwood-siege',random:random.state(),runSeed,mode,player:{...player,attack:player.attack?{...player.attack,hit:[...player.attack.hit]}:null},enemies,drops,bolts,fx,corpses,props,time,score,kills,high,stage,wave,gateOpen,waveClock,camera,shake,hitStop,uid,banner,attract,wasX,buffer,pendingX});
+  return clone({version:1,routeVersion:2,stageId:stageId(stage),completed:[...completed],ratings,mapSelected,campaignWon,replay,stageStats,game:'ironwood-siege',random:random.state(),runSeed,mode,player:{...player,attack:player.attack?{...player.attack,hit:[...player.attack.hit]}:null},enemies,drops,bolts,fx,corpses,props,time,score,kills,high,stage,wave,gateOpen,waveClock,camera,shake,hitStop,uid,banner,attract,wasX,buffer,pendingX});
  }
  function importSave(raw){
-  if(disposed||!raw||raw.version!==1||raw.game!=='ironwood-siege'||!['playing','paused','lost','won'].includes(raw.mode))return false;
+  if(disposed||!raw||raw.version!==1||raw.game!=='ironwood-siege'||!['playing','paused','lost','won','map'].includes(raw.mode))return false;
   try{
-   const v=clone(raw);if(!Number.isInteger(v.stage)||v.stage<0||v.stage>=stageData.length||!Number.isInteger(v.wave)||v.wave<0||v.wave>=stageData[v.stage].waves.length)return false;
+   const v=clone(raw);
+   if(v.routeVersion!==undefined&&v.routeVersion!==2)return false;
+   if(v.routeVersion!==2&&!rules.stages){
+    const oldCount=Array.isArray(v.props)&&v.props.length>=12?6:4,map=oldCount===6?IRONWOOD_OLD_SIX_STAGE_MAP:IRONWOOD_OLD_STAGE_MAP;
+    if(!Number.isInteger(v.stage)||v.stage<0||v.stage>=map.length)return false;
+    const old=v.stage,next=map[old],offset=(next-old)*ARENA;
+    if(v.player)v.player.x+=offset;v.camera+=offset;
+    for(const key of ['enemies','drops','bolts','fx','corpses'])if(Array.isArray(v[key]))for(const e of v[key]){e.x+=offset;if(Number.isFinite(e.targetX))e.targetX+=offset;}
+    const types=['wood','urn','bud','rune'],prior=v.props||[];
+    v.props=stageData.flatMap((_,i)=>[ {id:-1-i*2,x:i*ARENA+104,y:187,type:types[i%4],hp:1,reward:'stamina'}, {id:-2-i*2,x:i*ARENA+285,y:137,type:types[i%4],hp:2,reward:'heal'} ]);
+    for(const prop of prior){const oldI=Math.floor(prop.x/ARENA),mapped=map[oldI];if(mapped==null)continue;const j=oldI*2+(prop.id===-1-oldI*2?0:1),dst=mapped*2+j%2;v.props[dst]={...prop,id:-1-dst,x:prop.x+(mapped-oldI)*ARENA};}
+    if(Array.isArray(v.player?.attack?.hit))v.player.attack.hit=v.player.attack.hit.map(id=>{if(id>=0)return id;const k=-1-id,idx=Math.floor(k/2);return map[idx]===undefined?id:-1-map[idx]*2-k%2;});
+    v.stage=next;v.completed=stageData.slice(0,next+(v.mode==='won'?1:0)).map((s,i)=>ironwoodStageId(s,i));v.ratings=Object.fromEntries(v.completed.map(id=>[id,1]));v.mapSelected=next;v.campaignWon=v.mode==='won';v.stageStats={started:v.time,damage:0};
+   }
+   if(v.routeVersion===2&&v.stageId!==stageId(v.stage))return false;
+   if(!Number.isInteger(v.stage)||v.stage<0||v.stage>=stageData.length||!Number.isInteger(v.wave)||v.wave<0||v.wave>=stageData[v.stage].waves.length)return false;
    if(!v.player||!finite(v.player.x,0,stageData.length*ARENA)||!finite(v.player.y,MIN_Y,MAX_Y)||!finite(v.player.hp,0,100)||!finite(v.player.stamina,0,100)||!finite(v.random,0,4294967295)||!finite(v.time,0,1e7)||!finite(v.score,0,1e10)||!finite(v.kills,0,10000))return false;
    for(const key of ['enemies','drops','bolts','fx','corpses','props'])if(!Array.isArray(v[key])||v[key].length>200)return false;
    if(!Number.isFinite(v.runSeed)||!finite(v.high,0,1e10)||!finite(v.waveClock,0,200)||!finite(v.camera,0,stageData.length*ARENA)||!finite(v.uid,0,10000)||!finite(v.hitStop,0,2)||!finite(v.shake,0,100)||!finite(v.banner,0,5)||!finite(v.attract,0,1e7)||!finite(v.pendingX,0,1)||!finite(v.buffer,0,1))return false;
    if(v.props.some(e=>!finite(e.x,0,stageData.length*ARENA)||!finite(e.y,MIN_Y,MAX_Y)||!['wood','urn','bud','rune'].includes(e.type)||!['heal','stamina'].includes(e.reward)))return false;
    if(v.enemies.some(e=>!ENEMIES[e.type]||!finite(e.x,0,stageData.length*ARENA)||!finite(e.y,MIN_Y,MAX_Y)||!finite(e.hp,0,e.maxHp)))return false;
    if(v.player.attack){if(!['light','dodge','heavy'].includes(v.player.attack.kind)||!Array.isArray(v.player.attack.hit)||v.player.attack.hit.length>100)return false;v.player.attack.hit=new Set(v.player.attack.hit);}
-   if(v.player.heroClass!==undefined&&!IRONWOOD_HEROES.some(h=>h.id===v.player.heroClass))return false;v.player.heroClass=ironwoodHero(v.player.heroClass).id;if(v.player.mana==null)v.player.mana=100;if(!finite(v.player.mana,0,100))return false;if(!Number.isFinite(v.player.walkPhase))v.player.walkPhase=0;selectedHero=v.player.heroClass;choosingHero=false;random.restore(v.random);runSeed=v.runSeed;buildTerrain();mode=v.mode;player=v.player;enemies=v.enemies;drops=v.drops;bolts=v.bolts;fx=v.fx;corpses=v.corpses;props=v.props;time=v.time;score=v.score;kills=v.kills;high=Math.max(high,v.high||0,score);stage=v.stage;wave=v.wave;gateOpen=!!v.gateOpen;waveClock=v.waveClock;camera=v.camera;shake=v.shake;hitStop=v.hitStop;uid=v.uid;banner=v.banner;attract=v.attract;wasX=v.wasX;buffer=v.buffer;pendingX=v.pendingX;notify(true);return true;
+   const validIds=new Set(stageData.map((s,i)=>ironwoodStageId(s,i)));v.completed??=[];v.ratings??={};v.mapSelected??=v.stage;v.stageStats??={started:v.time,damage:0};
+   if(!Array.isArray(v.completed)||v.completed.length>stageData.length||new Set(v.completed).size!==v.completed.length||v.completed.some(id=>!validIds.has(id)))return false;
+   if(!v.ratings||typeof v.ratings!=='object'||Object.entries(v.ratings).some(([id,n])=>!validIds.has(id)||!Number.isInteger(n)||n<1||n>3||!v.completed.includes(id)))return false;
+   if(!Number.isInteger(v.mapSelected)||v.mapSelected<0||v.mapSelected>ironwoodUnlocked(stageData,new Set(v.completed))||!finite(v.stageStats.started,0,v.time)||!finite(v.stageStats.damage,0,1e6))return false;
+   if(v.replay&&(!v.completed.includes(stageId(v.stage))||!['score','kills','high','time','hp','mana','stamina','random'].every(k=>Number.isFinite(v.replay[k]))||v.replay.hp<0||v.replay.hp>100||v.replay.mana<0||v.replay.mana>100||v.replay.stamina<0||v.replay.stamina>100))return false;
+   if(v.player.heroClass!==undefined&&!IRONWOOD_HEROES.some(h=>h.id===v.player.heroClass))return false;v.player.heroClass=ironwoodHero(v.player.heroClass).id;if(v.player.mana==null)v.player.mana=100;if(!finite(v.player.mana,0,100))return false;if(!Number.isFinite(v.player.walkPhase))v.player.walkPhase=0;completed=new Set(v.completed);ratings={...v.ratings};mapSelected=v.mapSelected;mapAxis=0;campaignWon=!!v.campaignWon;replay=v.replay||null;stageStats=v.stageStats;selectedHero=v.player.heroClass;choosingHero=false;random.restore(v.random);runSeed=v.runSeed;buildTerrain();mode=v.mode;player=v.player;enemies=v.enemies;drops=v.drops;bolts=v.bolts;fx=v.fx;corpses=v.corpses;props=v.props;time=v.time;score=v.score;kills=v.kills;high=Math.max(high,v.high||0,score);stage=v.stage;wave=v.wave;gateOpen=!!v.gateOpen;waveClock=v.waveClock;camera=v.camera;shake=v.shake;hitStop=v.hitStop;uid=v.uid;banner=v.banner;attract=v.attract;wasX=v.wasX;buffer=v.buffer;pendingX=v.pendingX;notify(true);return true;
   }catch{return false;}
  }
  function dispose(){disposed=true;enemies=[];drops=[];bolts=[];fx=[];corpses=[];ctx=null;atlas=tiles=null;return true;}
  notify(true);
- return Object.freeze({start,confirmStart,selectHero,cycleHero,selectHeroAt,returnToTitle,restart,setPaused,dispose,draw,update,getState,assetsReady,snapshot,exportSave,importSave});
+ return Object.freeze({start,confirmStart,confirmMap,returnToMap,chooseMap,mapAt,selectHero,cycleHero,selectHeroAt,returnToTitle,restart,setPaused,dispose,draw,update,getState,assetsReady,snapshot,exportSave,importSave});
 }
 

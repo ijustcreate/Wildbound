@@ -56,6 +56,12 @@ export function markIceStress(f,tx,ty,now,depth,hits){
  if(!old&&f.cracks.size>=MAX_CRACKS)f.cracks.delete(f.cracks.keys().next().value);
  f.cracks.set(k,{x:tx*ICE_CELL,y:ty*ICE_CELL,hits:Math.min(ICE_BREAK_HITS-1,Math.max(prior,hits)),repairAt:now+REPAIR_GRACE,depth});
 }
+export function iceStrikeCue(f,x,y,now,broken=false,below=false){
+ if(broken)return 'iceShatter';
+ const v=f?.cracks.get(key(Math.floor(x/ICE_CELL),Math.floor(y/ICE_CELL)));
+ const hits=Math.max(1,Math.min(ICE_BREAK_HITS-1,v?repairedHits(v,now):1));
+ return (below?'iceBelow':'iceCrack')+hits;
+}
 export function strikeIce(f,x,y,now,depth){
  const tx=Math.floor(x/ICE_CELL),ty=Math.floor(y/ICE_CELL),k=key(tx,ty);
  if(f.tiles.has(k))return false;
@@ -153,10 +159,10 @@ function classicField(g,create=false){
 }
 export function classicIceMeltDepthAt(g,x,y){return thermalIceAt(classicField(g),x,y)?.depth??null;}
 export function classicIceRenderPatches(g,bounds){const f=classicField(g);return iceRenderPatches(f,f?.time||0,bounds);}
-export function hitClassicIce(g,x,y){
+export function hitClassicIce(g,x,y,actor={x,y}){
  const tx=Math.floor(x/ICE_CELL),ty=Math.floor(y/ICE_CELL);
  if(!classicField(g,true)||!classicBaseIce(g,x,y))return false;
- const f=classicField(g);return strikeIceOpening(f,x,y,f.time,'shallow',(cx,cy)=>classicBaseIce(g,cx,cy)?'shallow':null);
+ const f=classicField(g);if(thermalIceAt(f,x,y))return false;const broken=strikeIceOpening(f,x,y,f.time,'shallow',(cx,cy)=>classicBaseIce(g,cx,cy)?'shallow':null);g.onSound?.(iceStrikeCue(f,x,y,f.time,broken),actor);return broken;
 }
 export function classicLoadIce(g,cells,hits=null){
  const f=classicField(g,true);if(!f)return 0;let count=0;

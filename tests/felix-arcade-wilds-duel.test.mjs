@@ -50,7 +50,7 @@ test('double-tap dash, independent scores, and player-specific saved session res
  const solo=createWildsDuelGame({players:1,seed:123});assert.equal(solo.importSave(save),false);assert.equal(solo.getState().mode,'title');
  for(let i=0;i<200;i++){const input={x:i%50<25?1:0,action:i%8===0,p2:{x:-1,secondary:i%19===0}};g.update(1/60,input);clone.update(1/60,input);}assert.deepEqual(clone.inspect(),g.inspect());
  assert.equal(clone.importSave({...save,arena:99}),false);
- assert.ok(g.getState().playerScores[1]>0);
+ const close=g.exportSave();close.phase='fight';close.hitstop=0;for(const [i,x] of [[0,150],[1,180]])Object.assign(close.fighters[i],{x,y:181,vx:0,vy:0,stun:0,blockstun:0,knockdown:0,wakeInv:0,landRecovery:0,guard:false,attack:null,lastAttack:null,buffer:null,bufferTime:0,dirs:[]});assert(g.importSave(close));g.update(1/60,{p2:{attack:'light'}});frames(g,12);assert.ok(g.getState().playerScores[1]>0);
 });
 test('new round uses the next distinct stage',()=>{
  const g=createWildsDuelGame({players:2});g.start();const before=g.getState().arena;let last={};for(let i=0;i<15000&&g.getState().round===1;i++)g.update(1/60,{p2:pilot(g.inspect(),1,last)});
@@ -64,7 +64,7 @@ test('seven explicit buttons offer distinct attack frame data, directional varia
  }
  assert.equal(new Set(seen).size,7);
  const g=createWildsDuelGame({players:2});g.start();frames(g,110);g.update(1/60,{y:1,attack:'lightKick',p2:{y:1,attack:'heavy'}});assert.equal(g.inspect().fighters[0].attack.kind,'low');assert.equal(g.inspect().fighters[1].attack.kind,'uppercut');
- frames(g,60);g.update(1/60,{y:-1,attack:'heavyKick'});assert.equal(g.inspect().fighters[0].attack.kind,'airKick');
+ frames(g,60);g.update(1/60,{y:-1,attack:'heavyKick'});assert.equal(g.inspect().fighters[0].attack.kind,'airHeavyKick');
 });
 test('six-card grid selects independent fighters and a specified opening stage',()=>{
  const g=createWildsDuelGame({players:2});assert.equal(g.selectFighterAt(300,145,0),true);assert.equal(g.getState().selection[0],5);g.selectFighterAt(140,65,1);assert.equal(g.getState().selection[1],1);

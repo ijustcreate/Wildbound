@@ -17,6 +17,7 @@ import {recordTeamFinish} from './team-combat.mjs';
 import {recordWeaponCombo} from './weapon-combo-discovery.mjs';
 import {championPower} from './arena-drink-state.mjs';
 import {angerNorthernSquid} from './northern-rail.mjs';
+import {spawnParticleEffect} from './particles.mjs';
 export const DAMAGE_COLORS={physical:'#fff2cf',magic:'#c6a3ff',fire:'#ff9b57',ice:'#7ee5ff',poison:'#ade96e',spectral:'#7ebaff'};
 export function damageEnemy(target,amount,type='physical',context){
   if(target.kind==='hunter'&&target.night?.phase==='departing')return 0;
@@ -70,13 +71,17 @@ export function damageEnemy(target,amount,type='physical',context){
       target.wildRetaliation={owner:source.id,until:game.time+8};
     }
     recordEnemyPressure(game,target,source,amount,{heavy:!!context?.heavy,type});
-    const impact=frost?.kind!=='thermal_shock'?showHit():null;
+    const plant=['vine','carnivorous_flower'].includes(target.kind);
+    const impact=plant?null:frost?.kind!=='thermal_shock'?showHit():null;
+    if(plant&&game)spawnParticleEffect(game,dealt>=target.hp?'vine-sap-death':'vine-sap-hit',target.x,target.y-14,target.id);
+    if(target.kind==='slime'&&game){const biome=['forest','desert','ice','temple','beach','graveyard','house'].includes(target.slimeBiome)?target.slimeBiome:'forest';spawnParticleEffect(game,'slime-hit-'+biome,target.x,target.y-(target.wildSlimeRole==='boss'?30:11)-(target.jumpHeight||0),target.id);}
     if(target.kind==='skunk')markSkunkAttacked(context?.g,target,context?.p||context?.shot||null);
     if(target.kind==='chicken'&&!target.carriedBy&&target.hp>amount){
       const source=context?.p||context?.shot;target.state='flee';target.timer=0;target.calmPlacement=false;
       target.fleeTime=Math.max(target.fleeTime||0,3.2);target.fleeFromX=source?.x??target.x-(target.faceX||0)*32;target.fleeFromY=source?.y??target.y-(target.faceY||1)*32;
     }
     interruptShoreGoblin(target);interruptReaper(target);if(target.kind==='ghost'){interruptGhost(target);if(target.state==='windup'){target.state='recover';target.timer=.4;target.cooldown=.5;}}target.hp=Math.max(0,target.hp-amount);
+    if(plant&&!target.hp){delete target.houseVines;delete target.animationAction;delete target.poseTime;target.attack=0;}
     if(game&&(damageDebug.player||damageDebug.enemy)){
       const side=context?.shot?.hostile||source?.faction==='enemy'&&!source?.allyOwner?'enemy':'player';
       if(damageDebug[side])traceContact(game,side,target,context?.secondary?'Secondary damage contact':'Resolved damage contact');

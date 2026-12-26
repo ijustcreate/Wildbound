@@ -1,3 +1,4 @@
+import {wildDrinkPose} from './wild-drink-pose.mjs';
 import {paintWildEye} from './night-wildlife.mjs';
 import {fitHerdRig} from './herd-motion.mjs';
 import {creatureRenderSize} from './render-settings.mjs';
@@ -23,6 +24,7 @@ import {drawFoxPixels} from './fox-pixels.mjs';
 import {ensureFoxSwipe,FOX_KINDS} from './fox-attack-motion.mjs';
 import {defaultForestFoxMotion} from './forest-fox-rig.mjs';
 import {drawForestFoxPixels} from './forest-fox-pixels.mjs';
+import {defaultReedSharkFieldMotion,drawReedSharkFieldPixels} from './reed-shark-field-art.mjs';
 import {humanoidBaseMaterials} from './default-explorer-art.mjs';
 import {drawTurnaroundArm,drawTurnaroundLeg,drawTurnaroundSkull,drawTurnaroundTorso} from './explorer-turnaround-art.mjs';
 
@@ -30,10 +32,11 @@ export const HUNTER_EQUIPMENT = Object.freeze({ ...SAFARI_HUNTER_SET, hand1: 'ri
 
 // Positions and key deltas are absolute, as in the Animation Studio pose format.
 // Every factory call owns its joints, clips, palette and optional sprite layers.
-export const NIGHT_KINDS = ['carnivorous_flower', 'night_stalker', 'burrower', 'mimic_vine', 'poison_pod', 'carrion_pack', 'hunter', 'elephant', 'zebra', 'pelican','fox','squashling','chicken','scorpion_boss','werewolf','forest_fox'];
+export const NIGHT_KINDS = ['carnivorous_flower', 'night_stalker', 'burrower', 'mimic_vine', 'poison_pod', 'carrion_pack', 'hunter', 'elephant', 'zebra', 'pelican','fox','squashling','chicken','scorpion_boss','werewolf','forest_fox','reed_shark_field'];
 export const STAMPEDE_KINDS = ['elephant', 'zebra', 'pelican'];
 export const nightRigLabels = {
   forest_fox:'Forest fox / NPC 36512',
+  reed_shark_field:'Reed shark / wheat prowler',
   carnivorous_flower: 'Carnivorous flower / rooted jaws', night_stalker: 'Night stalker / crouching predator',
   burrower: 'Burrower / segmented ambusher', mimic_vine: 'Mimic vine / grasping tendril',
   poison_pod: 'Poison pod / spore sacs', carrion_pack: 'Carrion pack / scavenger',
@@ -215,6 +218,7 @@ const requestedDefaults=(kind,model)=>{const requested=requestedCreatureDefaults
 const upgradeRequested=(kind,model)=>{const upgraded=upgradeRequestedCreature(model,legacyNightMotion(kind));return kind==='werewolf'?ensureWerewolfTail(upgraded):upgraded;};
 function originalNightMotion(kind){const model=legacyNightMotion(kind);return ['zebra','fox','squashling','chicken','scorpion_boss','werewolf'].includes(kind)?requestedDefaults(kind,model):kind==='carnivorous_flower'?flowerDefaults(model):kind==='pelican'?ravenPelicanDefaults(model):kind==='elephant'?applyWowCreatureMotion(model,'elephant'):model;}
 export function defaultNightMotion(kind){
+ if(kind==='reed_shark_field')return defaultReedSharkFieldMotion();
  if(kind==='forest_fox')return defaultForestFoxMotion();
  const model=originalNightMotion(kind);
  return kind==='fox'?ensureFoxSwipe(model):kind==='elephant'||kind==='zebra'?fitHerdRig(model):model;
@@ -244,15 +248,22 @@ export function nightAction(kind, actor = {}, model = nightMotions[kind]) {
   if(actor.kind==='squashling'&&actor.pumpkinAwaken>0)return 'awaken';
   if(FOX_KINDS.has(kind)&&(actor.hp<=0||actor.dead))return 'death';
   if(FOX_KINDS.has(kind)&&(actor.hit>0||actor.flash>0)&&!actor.controlledAttack)return 'hit';
+  if(kind==='reed_shark_field'){
+    if(actor.hp<=0||actor.dead)return 'death';
+    if(actor.hit>0||actor.flash>0)return 'hit';
+    if(actor.state==='windup')return 'windup';
+    if(actor.state==='bite'||actor.animationAction==='bite')return 'bite';
+    if(actor.state==='recover')return 'recover';
+  }
   if (actor.animationAction) return valid(actor.animationAction) || 'idle';
   if (actor.hp <= 0 || actor.dead) return plantKinds.includes(kind) && model.clips.wilt ? 'wilt' : 'death';
   if (actor.hit > 0 || actor.flash > 0) return 'hit';
   if (actor.state === 'snared') return 'idle';
-  if(kind==='forest_fox'||kind==='fox'){
+  if(kind==='forest_fox'||kind==='fox'||kind==='reed_shark_field'){
     const phase=actor.night?.phase;
     if(phase==='windup')return valid('ready')||'idle';
     if(phase==='bite'||phase==='swipe')return valid(phase)||'idle';
-    if(kind==='forest_fox')return actor.moving?'run':'idle';
+    if(kind==='forest_fox'||kind==='reed_shark_field')return actor.moving?'run':'idle';
   }
   if(actor.faunaCombat){const phase=actor.faunaCombat.phase;if(kind==='zebra'&&phase==='windup')return valid('rear')||'idle';if(kind==='pelican')return valid(phase==='windup'?'flap':phase==='charge'?'charge':'fly')||'idle';}
   if(kind==='scorpion_boss'&&actor.night?.phase==='windup')return actor.night.strike==='sting'?'sting':'pincer';
@@ -333,7 +344,8 @@ export function nightFrame(kind, actor, time, model = nightMotions[kind]) {
 
 export function drawNightRig(c, actor, time, model = nightMotions[actor.sprite] || nightMotions[actor.kind], suppliedPose = null) {
   const kind = model.type, d = facingIndex(actor.faceX, actor.faceY), pal = model.palette, s = model.shape;
-  const pose = suppliedPose || poseAt(model, nightAction(kind, actor, model), nightFrame(kind, actor, time, model));
+  const base = suppliedPose || poseAt(model, nightAction(kind, actor, model), nightFrame(kind, actor, time, model)),pose=suppliedPose?base:wildDrinkPose(base,actor);
+  if(kind==='reed_shark_field')return drawReedSharkFieldPixels(c,model,pose,d,actor);
   if(kind==='forest_fox')return drawForestFoxPixels(c,actor.vixenPresto?{...model,palette:{...model.palette,body:'#bb5735',light:'#d47743',shade:'#87402d',cream:'#f5dfbd'},shape:{...model.shape,tailWidth:model.shape.tailWidth*1.15,headRadius:model.shape.headRadius*1.08}}:model,pose,d,actor);
   if(kind==='poison_pod')return drawPurpleBloom(c,model,pose,d);
   if(kind==='carnivorous_flower')return drawCarnivorous(c,actor,model,pose,d);

@@ -27,7 +27,12 @@ export function yewVotive(p,time){
  const ax=Math.round(p.x+dx),ay=Math.round(p.rootY+dy);
  return {ax,ay,x:ax+Math.round(32*Math.sin(a)),y:ay+Math.round(32*Math.cos(a))};
 }
-export function drawCemeteryTree(c,p,forest=false){
+// Same banded root-fixed sway as Bayou hanging moss. Five-second loop
+// matches the bounded native prop pose cache; only hanging strand tips move.
+export function cemeteryMossSway(time,seed,x,band){
+ return Math.round(Math.sin(time*Math.PI*2/5+seed*.137+x*.13)*2.2*band/2);
+}
+export function drawCemeteryTree(c,p,forest=false,time=0){
  const h=p.size||120,v=((p.variant||0)%5+5)%5,lean=[-.12,.18,-.06,.11,-.2][v],flip=v%2?-1:1;
  const seed=p.treeVariantSeed??p.seed??((p.artSourceX??p.x??0)+(p.artSourceY??p.y??0));
  const root=[0,-5],hip=[lean*h*.25,-h*.23],elbow=[lean*h*1.4,-h*.50],neck=[lean*h*.7,-h*.73],tip=[(lean+.09*flip)*h,-h];
@@ -81,7 +86,7 @@ export function drawCemeteryTree(c,p,forest=false){
     pixel(c,x-2,y,5,4,'#344b40');
     pixel(c,x-1,y-1,3,2,'#738058');
     for(let j=2;j<len;j+=3){
-     const u=x+Math.round(Math.sin(j*.28+n)*1.4+j*.09);
+     const u=x+Math.round(Math.sin(j*.28+n)*1.4+j*.09)+cemeteryMossSway(time,seed,x,Math.min(2,Math.floor(j/Math.max(1,len)*3)));
      pixel(c,u,y+j,2,4,'#263e38');
      pixel(c,u-1,y+j,1,3,j%2?'#647552':'#455e48');
      if((n+j)%4===0)pixel(c,u+2,y+j,2,2,'#829065');

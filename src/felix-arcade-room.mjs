@@ -5,7 +5,7 @@ import {openFelixAirHockey} from './felix-arcade-air-hockey.mjs';
 import {openFelixArcadeLeaderboard} from './felix-arcade-leaderboard.mjs';
 import {openFelixArcadeCabinet,isFelixArcadeOpen} from './felix-arcade-cabinet.mjs';
 
-export const inFelixArcade=(g,p)=>expeditionRoom(g,p)===FELIX_ARCADE_ROOM;
+export const inFelixArcade=(g,p)=>!p.room&&expeditionRoom(g,p)===FELIX_ARCADE_ROOM;
 export function felixArcadePrompt(g,p){
  if(!inFelixArcade(g,p)||p.ui||p.hp<=0||p.lobbyDisconnected||isFelixArcadeOpen(p.id))return '';
  const hearth=alleyFlooPrompt(g,p);if(hearth)return hearth;

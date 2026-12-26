@@ -150,7 +150,9 @@ export function drawStationCargo(c,kind,x,y,time=0,lantern){
   box(-14,-9,26,8,'#54675e','#91a08b','#354b46');r(x-3,y-21,9,14,'#3b514b');r(x-2,y-21,3,12,'#9ca68e');r(x-7,y-23,17,4,'#b2a47a');r(x+9,y-16,9,3,'#7c6345');r(x+15,y-21,3,12,'#b08253');
   for(let i=0;i<4;i++){const f=(time*.5+i*.24)%1,dx=Math.round(Math.sin(i+time)*6),dy=-27-Math.floor(f*32),w=4+Math.floor(f*5);c.save();c.globalAlpha*=(1-f)*.4;p([[dx-w,dy-2],[dx-w+2,dy-5],[dx+w-2,dy-5],[dx+w,dy-2],[dx+w,dy+2],[dx+w-2,dy+4],[dx-w+2,dy+4],[dx-w,dy+2]],'#d4ded0');c.restore();}
  }else if(kind==='pennants'){
-  r(x-37,y-56,75,2,'#695c42');for(let i=0;i<5;i++){const dx=-32+i*14,tip=dx+6+Math.round(Math.sin(time*2+i)*2);p([[dx,-54],[dx+11,-54],[tip,-36]],i%2?'#a75e61':'#c8ab6b');r(x+dx,y-54,11,2,i%2?'#d18b80':'#e4ca88');}
+  // Both ends visibly tie to timber poles; neither cable can float in midair.
+  for(const u of [-38,38]){r(x+u-2,y-61,5,61,'#554b37');r(x+u-1,y-59,2,54,'#b49b65');r(x+u-4,y-63,9,4,'#7b6747');r(x+u-3,y-58,7,3,'#d1b57b');}
+  r(x-38,y-56,77,2,'#695c42');for(let i=0;i<5;i++){const dx=-32+i*14,tip=dx+6+Math.round(Math.sin(time*2+i)*2);p([[dx,-54],[dx+11,-54],[tip,-36]],i%2?'#a75e61':'#c8ab6b');r(x+dx,y-54,11,2,i%2?'#d18b80':'#e4ca88');}
  }else if(kind==='weathercock'){
   r(x-2,y-54,4,54,'#47584a');r(x-1,y-52,1,50,'#9ca27a');const shift=Math.round(Math.sin(time*.5)*3);c.save();c.translate(shift,0);p([[-18,-58],[-21,-66],[-18,-69],[-14,-64],[-12,-68],[-8,-65],[-10,-59],[-4,-55],[7,-55],[11,-60],[11,-68],[15,-72],[20,-70],[20,-65],[24,-63],[19,-61],[18,-56],[13,-52],[4,-51],[-6,-52]],'#b59757');r(x+13,y-71,6,2,'#ddc37b');r(x+16,y-68,1,1,'#3b4939');r(x-3,y-52,3,7,'#8c7548');r(x+7,y-52,3,7,'#8c7548');r(x-24,y-46,48,2,'#b4a16d');c.restore();
  }else if(kind==='newspaper'){

@@ -52,17 +52,4 @@ export function northernCabooseCast(g,cs){
  });
 }
 
-const pixel=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);};
-export function drawNorthernTrainPuppy(c,actor,time,size=34){
- const scale=size/48,wag=Math.round(Math.sin(time*11)*2),step=actor.behavior==='rolling'||actor.behavior==='bridge'?Math.round(Math.sin(time*12)*1):0;
- c.save();c.translate(Math.round(actor.x),Math.round(actor.y));c.scale(scale,scale);
- pixel(c,-10,-1,20,3,'#192b294e');
- pixel(c,-8,-15,13,8,'#5b534e');pixel(c,-6,-16,10,7,'#766a61');pixel(c,-4,-12,8,4,'#d7c7a9');
- pixel(c,3,-21,10,9,'#71675f');pixel(c,5,-22,6,2,'#88796d');pixel(c,5,-19,6,5,'#ded0b4');
- pixel(c,2,-19,3,7,'#514943');pixel(c,10,-19,3,7,'#514943');pixel(c,7,-17,1,1,'#282b2c');pixel(c,11,-17,1,1,'#282b2c');
- pixel(c,12,-16,2,2,'#282b2c');pixel(c,8,-14,4,1,'#654d48');
- pixel(c,-12,-17,4,2,'#766a61');pixel(c,-15,-19+wag,3,3,'#8b7867');pixel(c,-17,-22+wag,3,3,'#a18b72');
- pixel(c,-7,-8,3,7+step,'#675c53');pixel(c,-1,-8,3,7-step,'#675c53');pixel(c,4,-8,3,7-step,'#675c53');pixel(c,9,-8,3,7+step,'#675c53');
- pixel(c,-5,-12,7,2,'#a64d42');pixel(c,0,-12,2,2,'#d4ae60');
- c.restore();
-}
+export {drawNorthernTrainPuppy} from './train-pooka-art.mjs';

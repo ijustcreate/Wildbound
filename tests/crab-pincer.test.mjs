@@ -8,6 +8,7 @@ import {crabBodyFacing,crabScuttleClip,upgradeCrabGait} from '../src/crab-scuttl
 import {poseAt} from '../src/player-motion.mjs';
 import {enterWildLands} from '../src/wild-lands.mjs';
 import {wildLandsSurface} from '../src/wild-lands-world.mjs';
+import {clearShot} from '../src/navigation.mjs';
 
 test('authored pincer movement stays attached and continuous across the strike phases',()=>{
  const rig=CREATURE_PACK_SUBJECTS.crab.data;
@@ -33,7 +34,11 @@ test('real Wild Lands crab lifts, pinches and recovers through the existing hit 
  const crab=g.enemies.find(e=>e.kind==='crab');
  assert.ok(crab?.wildSpawnKey);
  g.enemies=[crab];
- Object.assign(p,{x:crab.x+42*Math.cos(Math.PI/8),y:crab.y+42*Math.sin(Math.PI/8),swimming:false});
+ // Use a physically accessible spot, not the old fixed angle that now lies
+ // inside coastal rock/foundation scenery. Keep identical attack distance.
+ const approach=Array.from({length:16},(_,i)=>{const a=(i+1)*Math.PI/8;return {x:crab.x+42*Math.cos(a),y:crab.y+42*Math.sin(a)};}).find(q=>wildLandsSurface(t.design,q.x,q.y)==='grass'&&!g.blocked(q.x,q.y,8)&&clearShot(g,crab,q));
+ assert.ok(approach,'dry and unobstructed pincer target');
+ Object.assign(p,{...approach,swimming:false});
  assert.equal(wildLandsSurface(t.design,p.x,p.y),'grass');
  const phases=new Map(),startingHP=p.hp;
  for(let i=0;i<42;i++){

@@ -1,7 +1,7 @@
 import {beatFrame,beatTime,beats,plantGroup} from './pixel-beats.mjs';
 // Shared tree art has no world/catalog imports, so it can also paint editor sprites.
 import {forestSettings} from './forest-settings.mjs';
-import {applyTreeFall} from './tree-fall.mjs';
+import {applyTreeFall,treeFractureProfile,clipTreeFracture,paintTreeFracture} from './tree-fall.mjs';
 import {vegetationWindStrength,leafClusterMotion} from './vegetation-motion.mjs';
 import {MAPLE_BARK,mapleFoliageColors,paintMapleFoliageCluster} from './forest-maple-art.mjs';
 import {paintForestCanopy} from './forest-canopy-art.mjs';
@@ -440,12 +440,13 @@ export function drawPalmTree(c,p,time){
  drawSplitTree(c,p,()=>drawPalmTrunk(c,p),()=>drawPalmFronds(c,p,time));c.restore();
 }
 function drawSplitTree(c,p,trunk,upper){
- if(p.fallen){drawStump(c,p);return;}
- if(!p.falling){trunk();upper();return;}
- const pose=treeFallPose(p);
- c.save();c.beginPath();c.rect(-96,pose.cutY-1,192,48);c.clip();trunk();drawStump(c,p);c.restore();
+ if(!p.fallen&&!p.falling){trunk();upper();return;}
+ const pose=treeFallPose(p),[center,width]=p.kind==='palm'?[0,palmStructure(p).trunkWidth]:treeStemAt(forestTreeForm(p).trunk,pose.cutY);
+ const cut=treeFractureProfile(p,pose.cutY,width,center),wood=treeStumpPalette(p),colors={light:wood.highlight,mid:wood.bark,dark:wood.rings};
+ c.save();clipTreeFracture(c,cut,false);trunk();paintTreeFracture(c,cut,false,colors);c.restore();
+ if(p.fallen)return;
  c.save();c.translate(0,pose.cutY);applyTreeFall(c,p,pose.angle);c.translate(0,-pose.cutY);
- c.globalAlpha*=pose.alpha;c.beginPath();c.rect(-160,-200,320,200+pose.cutY);c.clip();trunk();upper();c.restore();
+ c.globalAlpha*=pose.alpha;clipTreeFracture(c,cut,true);trunk();upper();paintTreeFracture(c,cut,true,colors);c.restore();
 }
 export function drawStump(c,p){
  const colors=treeStumpPalette(p);

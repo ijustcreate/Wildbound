@@ -49,7 +49,11 @@ export function paintPumpkinItem(c,id){
   drawPumpkin(c,12,14,{carved:id==='jack_o_lantern'});return true;
 }
 export function drawPumpkinCrop(c,p){
-  pixel(c,p.x-18,p.y-3,36,7,'#443c2e');pixel(c,p.x-16,p.y-2,32,4,'#695236');
-  for(const side of [-1,1]){pixel(c,p.x+side*13-4,p.y-3,9,3,'#40543a');pixel(c,p.x+side*16-3,p.y-5,6,2,'#6c7b42');}
-  if(!p.picked)drawPumpkin(c,p.x,p.y-8);
+ const v=Number(p.variant)||0,x=p.x,y=p.y;
+ // A soft low vine runner with curved pixel steps and paired pointed leaves.
+ // No rectangular soil stripe under the fruit; runners join the adjacent bed.
+ const bend=(v%3-1)*3;
+ for(let i=0;i<26;i++){const dx=i-13,dy=Math.round(Math.sin(i*.22+v)*3)+bend;pixel(c,x+dx,y+dy,2,2,'#354c36');if(i%3===0)pixel(c,x+dx,y+dy,1,1,'#6b8450');}
+ for(const [i,side] of [[0,-1],[1,1],[2,-1],[3,1]]){const xx=x+side*(5+i*3),yy=y+Math.round(Math.sin(i*1.8+v)*4)-2;pixel(c,xx-3,yy,6,2,'#3a563b');pixel(c,xx-2,yy-2,4,4,'#597c47');pixel(c,xx-1,yy-3,2,2,'#89a35c');pixel(c,xx-3,yy+1,2,1,'#729650');}
+ if(!p.picked){const lift=v%3;drawPumpkin(c,x,y-8-lift);pixel(c,x+2,y-17-lift,3,1,'#6a824c');}
 }

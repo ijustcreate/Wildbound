@@ -4,7 +4,7 @@
 // License: docs/third-party/frog-crossing-kubow-license.md. No upstream art/audio.
 import {CROSSING_CARS,drawCrossingCar} from './felix-arcade-frog-car-art.mjs';
 export const CROSSING_WIDTH=384,CROSSING_HEIGHT=216;
-const COLS=13,ROWS=11,TW=26,TH=17,OX=23,OY=22,BW=COLS*TW,HOP_X=22,TONGUE_DURATION=.24,TONGUE_REACH=42;
+const COLS=13,ROWS=11,TW=26,TH=17,OX=23,OY=22,BW=COLS*TW,HOP_X=22,TONGUE_DURATION=.24,TONGUE_REACH=35;
 const NESTS=[1,3,6,9,11];
 const REGIONS=[
  {name:'MAPLE FORD',grass:'#426f44',grassLight:'#7a9c56',river:'#275e68',waterDeep:'#194452',ripple:'#4c8794',road:'#3d4349',stone:'#ae996c',accent:'#d8ed97'},
@@ -20,7 +20,7 @@ function rng(seed){let n=seed>>>0;const f=()=>{n=(n+0x6d2b79f5)|0;let t=Math.imu
 // carry is handled separately to permit moving platforms rather than DOM cells.
 export function crossingDestination(x,row,dir){switch(dir){case 'left':x=Math.max(TW/2,x-HOP_X);break;case 'right':x=Math.min(BW-TW/2,x+HOP_X);break;case 'up':row=Math.max(0,row-1);break;case 'down':row=Math.min(ROWS-1,row+1);break;}return {x,row}}
 export function crossingLaneObjects(lane,row,t,stage){
- if(!lane)return [];const kind=stage===1&&lane.kind==='turtle'?'log':lane.kind,speed=lane.dir*lane.speed*(1+(stage-1)*.15),length=lane.length+(stage===2&&row%2===0?8:0)-(stage===3&&kind==='log'&&row%2?5:0),space=kind==='cart'?Math.round(lane.space*.77)+(stage>=2&&row%2===0?6:0):lane.space,phase=t*speed+row*37;
+ if(!lane)return [];const kind=stage===1&&lane.kind==='turtle'?'log':lane.kind,speed=lane.dir*lane.speed*(stage===1?(lane.kind==='cart'?.75:.72):1+(stage-1)*.15),length=lane.length+(stage===2&&row%2===0?8:0)-(stage===3&&kind==='log'&&row%2?5:0),space=kind==='cart'?Math.round(lane.space*(stage===1?1.02:.77))+(stage>=2&&row%2===0?6:0):lane.space,phase=t*speed+row*37;
  let a=[];for(let j=-2;j<=Math.ceil(BW/space)+2;j++){let x=wrap(phase,space)+j*space,stable=j-Math.floor(phase/space),carIndex=wrap(row*7+stable*5+(stage-1)*3,14);
   const car=CROSSING_CARS[carIndex],len=kind==='cart'?Math.round(Math.min(space-24,car.id==='diesel-truck'?43:clamp(car.length/car.width*12*Math.pow(length/42,.26),18,35))):length;
   const dive=kind==='turtle'?wrap(t+row+stable*2,8):0;
@@ -30,12 +30,28 @@ export function crossingLaneObjects(lane,row,t,stage){
 function hit(a,b,r=5){return a>=b.x-r&&a<=b.x+b.len+r;}
 const frogPal={g:'#266c4b',G:'#91df7b',W:'#eaf6c9',k:'#16233a',l:'#d5e781'};
 function pixels(c,pattern,palette,x,y,s=1){for(let j=0;j<pattern.length;j++)for(let i=0;i<pattern[j].length;i++){const color=palette[pattern[j][i]];if(color){c.fillStyle=color;c.fillRect(Math.round(x+i*s),Math.round(y+j*s),s,s)}}}
-export function createFrogCrossingGame({canvas=null,seed=12345,highScore=0,onStateChange=null}={}){
- let c=canvas?.getContext?.('2d')||null,random=rng(seed),mode='title',stage=1,score=0,best=Math.max(0,highScore|0),lives=3,filled=[],x=(6.5)*TW,row=10,clock=35,time=0,hop=0,fromX=x,fromRow=row,dirHeld='',repeat=0,lastAction=false,freeze=0,notice='',noticeTime=0,maxAdvance=10,age=0,done=false,fx=[],facing='up',bonusHomes=0,bugs=[],tongue=0,tongueFacing='up',tongueHit=false,bonusBugs=0,freezeReason='';
+export function createFrogCrossingGame({canvas=null,seed=12345,highScore=0,onStateChange=null,onSound=null,onAmbience=null}={}){
+ let c=canvas?.getContext?.('2d')||null,random=rng(seed),mode='title',stage=1,score=0,best=Math.max(0,highScore|0),lives=3,filled=[],x=(6.5)*TW,row=10,clock=35,time=0,hop=0,fromX=x,fromRow=row,dirHeld='',repeat=0,lastAction=false,freeze=0,notice='',noticeTime=0,maxAdvance=10,age=0,done=false,fx=[],facing='up',bonusHomes=0,bugs=[],tongue=0,tongueFacing='up',tongueHit=false,bonusBugs=0,freezeReason='',waterGain=0,lastWaterGain=0,trafficCue=0,ambienceRefresh=0;
  function state(){return {mode,score,highScore:Math.max(best,score),stage,lives,level:stage,stageName:REGIONS[stage-1].name,clock,filled:filled.length,totalNests:NESTS.length,bonusHomes,bonusBugs,tongueReady:tongue<=0}}
- function emit(){onStateChange?.(state())} function setMode(m){if(mode!==m){mode=m;emit()}}
+ function emit(){onStateChange?.(state())}
+ function sound(id){try{onSound?.(id)}catch{}}
+ function ambience(level){try{onAmbience?.(level)}catch{}}
+ function stopAmbience(){waterGain=lastWaterGain=ambienceRefresh=0;ambience(0);}
+ function setMode(m){if(mode!==m){mode=m;if(m!=='playing')stopAmbience();emit()}}
+ function updateAmbience(dt){
+  const target=row<=4?1:row===5?.58:row===6?.18:0;
+  waterGain+=(target-waterGain)*Math.min(1,dt*2.4);
+  if(target===0&&waterGain<.02)waterGain=0;ambienceRefresh-=dt;if(Math.abs(waterGain-lastWaterGain)>.018||(waterGain===0&&lastWaterGain!==0)||(waterGain>0&&ambienceRefresh<=0)){lastWaterGain=waterGain;ambienceRefresh=.18;ambience(waterGain);}
+  trafficCue=Math.max(0,trafficCue-dt);
+  if(row>=5&&!freeze&&trafficCue<=0){
+    for(let ar=Math.max(6,row-1);ar<=Math.min(9,row+1);ar++){
+      const nearby=crossingLaneObjects(CROSSING_LANES[ar],ar,time,stage).some(o=>x>=o.x-25&&x<=o.x+o.len+25);
+      if(nearby){sound('car-near');trafficCue=.8;break;}
+    }
+  }
+ }
  function resetFrog(){x=6.5*TW;row=10;fromX=x;fromRow=row;hop=0;clock=35;maxAdvance=10;dirHeld='';repeat=0;lastAction=false;facing='up';tongue=0;tongueHit=false;freezeReason='';}
- function reset(){random=rng(seed);stage=1;score=0;lives=3;filled=[];time=0;freeze=0;notice='';noticeTime=0;fx=[];bonusHomes=0;bonusBugs=0;resetBugs();resetFrog();setMode('playing');emit()}
+ function reset(){stopAmbience();trafficCue=0;random=rng(seed);stage=1;score=0;lives=3;filled=[];time=0;freeze=0;notice='';noticeTime=0;fx=[];bonusHomes=0;bonusBugs=0;resetBugs();resetFrog();setMode('playing');emit()}
  function start(){if(mode==='title')reset()};function restart(){reset()};function setPaused(p){if(p&&mode==='playing'){dirHeld='';lastAction=false;setMode('paused')}else if(!p&&mode==='paused'){dirHeld='';lastAction=false;setMode('playing')}}
  function resetBugs(){
   // Tiny flying critters in approachable resting spots, banks and the river.
@@ -55,8 +71,8 @@ export function createFrogCrossingGame({canvas=null,seed=12345,highScore=0,onSta
    if(nearest){nearest.caught=true;tongueHit=true;bonusBugs++;score+=[60,100,80][nearest.kind];best=Math.max(best,score);const q=bugPosition(nearest);particles(OX+q.x,OY+q.y,'#f8e7a0',6);notice='BUG +'+[60,100,80][nearest.kind];noticeTime=.75;emit();}
  }
  function particles(cx,cy,color,count=15){for(let i=0;i<count;i++){let a=random()*Math.PI*2,s=10+random()*35;fx.push({x:cx,y:cy,vx:Math.cos(a)*s,vy:Math.sin(a)*s,t:.3+random()*.25,color});}}
- function die(reason){if(freeze)return;const water=reason==='SPLASH!'||reason==='MIND THE CURRENT';freezeReason=water?'water':'other';tongue=0;const py=OY+row*TH+TH/2;if(water){particles(OX+x,py,'#bdeaff',12);particles(OX+x,py,'#f3fcff',9);particles(OX+x,py,'#60abc9',8);}else particles(OX+x,py,'#ff9871');lives--;best=Math.max(best,score);notice=reason;noticeTime=1.1;freeze=.65;emit();if(lives<=0)setMode('lost');}
- function home(){const col=Math.floor(x/TW),n=NESTS.indexOf(col);if(n<0||filled.includes(n)){die('POND IS FULL');return}filled.push(n);const bonus=n===Math.floor(time/4)%NESTS.length;score+=250+Math.floor(clock)*5+(bonus?180:0);if(bonus)bonusHomes++;particles(OX+x,OY+TH/2,'#d5ef91');best=Math.max(best,score);notice=bonus?'FIREFLY HOME +180':'SAFE AT HOME!';noticeTime=.85;freeze=.58;freezeReason='home';tongue=0;if(filled.length===NESTS.length){score+=750*stage;best=Math.max(best,score);if(stage>=3){setMode('won');emit();return}stage++;filled=[];notice=REGIONS[stage-1].name;noticeTime=1.4;time=0;resetBugs();}emit()}
+ function die(reason){if(freeze)return;const water=reason==='SPLASH!'||reason==='MIND THE CURRENT';freezeReason=water?'water':'other';tongue=0;const py=OY+row*TH+TH/2;if(water){sound('splash');particles(OX+x,py,'#bdeaff',12);particles(OX+x,py,'#f3fcff',9);particles(OX+x,py,'#60abc9',8);}else particles(OX+x,py,'#ff9871');lives--;best=Math.max(best,score);notice=reason;noticeTime=1.1;freeze=.65;emit();if(lives<=0){sound('frog-loss');setMode('lost');}}
+ function home(){const col=Math.floor(x/TW),n=NESTS.indexOf(col);if(n<0||filled.includes(n)){die('POND IS FULL');return}filled.push(n);sound('home-arrive');const bonus=n===Math.floor(time/4)%NESTS.length;score+=250+Math.floor(clock)*5+(bonus?180:0);if(bonus)bonusHomes++;particles(OX+x,OY+TH/2,'#d5ef91');best=Math.max(best,score);notice=bonus?'FIREFLY HOME +180':'SAFE AT HOME!';noticeTime=.85;freeze=.58;freezeReason='home';tongue=0;if(filled.length===NESTS.length){score+=750*stage;best=Math.max(best,score);if(stage>=3){sound('frog-win');setMode('won');emit();return}stage++;filled=[];notice=REGIONS[stage-1].name;noticeTime=1.4;time=0;resetBugs();}emit()}
  function move(dir){if(hop>0||freeze)return;let dest=crossingDestination(x,row,dir);if(dest.x===x&&dest.row===row)return;fromX=x;fromRow=row;facing=dir;x=dest.x;row=dest.row;hop=.15;if(row<maxAdvance){score+=10*(maxAdvance-row);maxAdvance=row;}}
  function landing(dt){
   const lane=CROSSING_LANES[row];
@@ -66,7 +82,7 @@ export function createFrogCrossingGame({canvas=null,seed=12345,highScore=0,onSta
   if(lane.kind==='cart'){if(objects.some(o=>hit(x,o,4)))die('WATCH THE ROAD');}
   else{const platform=objects.find(o=>!o.submerged&&hit(x,o,-3));if(!platform){die('SPLASH!');return}x+=platform.speed*dt;if(x<4||x>BW-4)die('MIND THE CURRENT');}
  }
- function update(dt,input={}){if(done)return;dt=clamp(+dt||0,0,.05);age+=dt;if(mode!=='playing')return;time+=dt;noticeTime=Math.max(0,noticeTime-dt);fx=fx.filter(p=>{p.t-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;return p.t>0});if(freeze){freeze=Math.max(0,freeze-dt);if(!freeze)resetFrog();return}clock-=dt;if(clock<=0){die('TIME UP');return}const previous=hop;hop=Math.max(0,hop-dt-1e-9);const justLanded=previous>0&&hop===0;if(justLanded){landing(dt);if(freeze||mode!=='playing')return;}let d='';let ix=+input.x||0,iy=+input.y||0;if(Math.max(Math.abs(ix),Math.abs(iy))>.45)d=Math.abs(ix)>Math.abs(iy)?(ix>0?'right':'left'):(iy>0?'down':'up');const act=!!input.action;if(act&&!lastAction&&tongue<=0){tongue=TONGUE_DURATION;tongueFacing=d||facing;tongueHit=false;}lastAction=act;if(d!==dirHeld){dirHeld=d;repeat=0;if(d)move(d);}else if(d){repeat-=dt;if(repeat<=0&&hop===0){move(d);repeat=.15;}}updateTongue(dt);if(hop>0||justLanded)return;landing(dt);}
+ function update(dt,input={}){if(done)return;dt=clamp(+dt||0,0,.05);age+=dt;if(mode!=='playing')return;time+=dt;updateAmbience(dt);noticeTime=Math.max(0,noticeTime-dt);fx=fx.filter(p=>{p.t-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;return p.t>0});if(freeze){freeze=Math.max(0,freeze-dt);if(!freeze)resetFrog();return}clock-=dt;if(clock<=0){die('TIME UP');return}const previous=hop;hop=Math.max(0,hop-dt-1e-9);const justLanded=previous>0&&hop===0;if(justLanded){landing(dt);if(freeze||mode!=='playing')return;}let d='';let ix=+input.x||0,iy=+input.y||0;if(Math.max(Math.abs(ix),Math.abs(iy))>.45)d=Math.abs(ix)>Math.abs(iy)?(ix>0?'right':'left'):(iy>0?'down':'up');const act=!!input.action;if(act&&!lastAction&&tongue<=0){tongue=TONGUE_DURATION;tongueFacing=d||facing;tongueHit=false;}lastAction=act;if(d!==dirHeld){dirHeld=d;repeat=0;if(d)move(d);}else if(d){repeat-=dt;if(repeat<=0&&hop===0){move(d);repeat=.15;}}updateTongue(dt);if(hop>0||justLanded)return;landing(dt);}
  function text(s,x,y,col='#d7e4c9',size=9,align='left'){c.fillStyle=col;c.font=`bold ${size}px monospace`;c.textAlign=align;c.textBaseline='top';c.fillText(s,Math.round(x),Math.round(y));}
  function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));}
  function drawFrog(px,py,scale=2,dir='up',jump=0){
@@ -104,9 +120,15 @@ export function createFrogCrossingGame({canvas=null,seed=12345,highScore=0,onSta
     if(r!==0){rect(OX,yy+TH-2,BW,2,'#294c3d');
       for(let j=0;j<25;j++){const p=OX+wrap(j*27+7*r,BW),dy=2+(j*7+r)%11,w=7+(j*3)%10;
        const darker=j%3!==0?'#365c40':'#34553f';
-       rect(p,yy+dy,w,3,darker);rect(p+2,yy+dy-2,w-4,2,darker);rect(p+1,yy+dy+3,w-3,1,darker);
-       rect(p+1,yy+dy-1,2,2,t.grassLight);rect(p+4,yy+dy-2,1,3,t.grassLight);rect(p+7,yy+dy+1,2,1,t.grassLight);
-       if(j%5===0){rect(p+3,yy+dy-2,1,2,t.accent);rect(p+2,yy+dy-1,3,1,t.accent);}
+       // Broken moss clusters, tiny rooted blades and warm tips rather than
+       // filled rectangles. Their density varies at native one-pixel scale.
+       rect(p,yy+dy,w,2,darker);rect(p+2,yy+dy-1,w-4,1,darker);rect(p+3,yy+dy+2,w-5,1,darker);
+       for(let k=0;k<3;k++){const gx=p+2+k*3,gy=yy+dy-1+(j+k)%2;
+         rect(gx,gy,1,3,darker);rect(gx-1,gy+1,1,1,darker);
+         rect(gx,gy-1,1,2,t.grassLight);rect(gx+1,gy,1,1,t.grassLight);
+       }
+       if(j%7===0)rect(p+3,yy+dy-2,1,1,t.accent);
+       if(j%4===0){rect(p+8,yy+dy+1,1,2,'#9ab06d');rect(p+7,yy+dy,1,1,t.grassLight);}
       }
     }
    }else if(lane.kind==='cart'){
@@ -115,7 +137,8 @@ export function createFrogCrossingGame({canvas=null,seed=12345,highScore=0,onSta
    }else{
     rect(OX,yy,BW,TH,r%2?t.waterDeep:t.river);
     for(let j=0;j<15;j++){let p=OX+wrap(j*37+(lane.dir*time*7),BW);rect(p,yy+3+(j%3)*4,9,1,t.ripple);rect(p+2,yy+4+(j%3)*4,4,1,t.river);}
-    if(r===1||r===4){rect(OX,yy+(r===1?0:TH-2),BW,2,t.river);for(let j=0;j<COLS;j++){let q=OX+j*TW;rect(q+3,yy+(r===1?0:TH-1),8,1,t.ripple);}}
+    if(r===1){for(const j of NESTS){let q=OX+j*TW;rect(q+5,yy,16,1,t.river);rect(q+10,yy,6,1,t.ripple);}}
+    else if(r===4){rect(OX,yy+TH-2,BW,2,t.river);for(let j=0;j<COLS;j++)rect(OX+j*TW+3,yy+TH-1,8,1,t.ripple);}
    }
    for(let o of crossingLaneObjects(lane,r,time,stage))drawLaneObject(o,yy);
   }
@@ -127,7 +150,7 @@ export function createFrogCrossingGame({canvas=null,seed=12345,highScore=0,onSta
    rect(p+1,OY+2,24,TH-2,t.waterDeep);rect(p+2,OY+13,22,4,t.river);
    const leaf=occupied?'#8fb86c':'#79a458';rect(p+3,OY+7,21,6,'#274d3b');rect(p+5,OY+5,17,10,'#284b3d');rect(p+8,OY+4,11,12,'#284b3d');rect(p+4,OY+7,19,5,leaf);rect(p+6,OY+5,15,9,leaf);rect(p+9,OY+4,9,11,leaf);
    rect(p+10,OY+5,7,1,'#c5d391');rect(p+7,OY+7,2,5,'#abc579');rect(p+17,OY+9,6,3,t.waterDeep);rect(p+15,OY+10,3,1,t.waterDeep);rect(p+10,OY+9,4,1,'#447147');
-   if(occupied)drawFrog(p+TW/2,OY+10,1,'down');
+   if(occupied)drawFrog(p+TW/2,OY+8,2,'down');
    else if(bonus){rect(p+11,OY+6,4,5,'#c7a967');rect(p+12,OY+7,2,3,'#fff4aa');rect(p+8,OY+8,1,1,'#eada91');rect(p+17,OY+8,1,1,'#eada91');}
   }
   for(const b of bugs){if(b.caught)continue;const q=bugPosition(b),bx=OX+q.x,by=OY+q.y,flap=Math.floor(time*9+b.phase)%2;
@@ -159,9 +182,9 @@ export function createFrogCrossingGame({canvas=null,seed=12345,highScore=0,onSta
   if(v.tongue!==undefined&&(!Number.isFinite(v.tongue)||v.tongue<0||v.tongue>TONGUE_DURATION||!['up','down','left','right'].includes(v.tongueFacing)))return false;
   ({mode,stage,score,lives,x,row,clock,time,hop,fromX,fromRow,freeze,noticeTime,maxAdvance,age,facing,bonusHomes}=v);
   bonusBugs=Number.isInteger(v.bonusBugs)&&v.bonusBugs>=0?v.bonusBugs:0;resetBugs();if(v.bugs)bugs=v.bugs.map(b=>({...b}));
-  tongue=v.tongue||0;tongueFacing=v.tongueFacing||facing;tongueHit=!!v.tongueHit;freezeReason=['water','home','other'].includes(v.freezeReason)?v.freezeReason:(freeze&&['SPLASH!','MIND THE CURRENT'].includes(v.notice)?'water':'');best=Math.max(best,v.best,score);filled=[...v.filled];notice=typeof v.notice==='string'?v.notice.slice(0,32):'';random=rng(v.rng);fx=[];dirHeld='';repeat=0;lastAction=false;emit();return true;
+  tongue=v.tongue||0;tongueFacing=v.tongueFacing||facing;tongueHit=!!v.tongueHit;freezeReason=['water','home','other'].includes(v.freezeReason)?v.freezeReason:(freeze&&['SPLASH!','MIND THE CURRENT'].includes(v.notice)?'water':'');best=Math.max(best,v.best,score);filled=[...v.filled];notice=typeof v.notice==='string'?v.notice.slice(0,32):'';random=rng(v.rng);fx=[];dirHeld='';repeat=0;lastAction=false;trafficCue=0;stopAmbience();emit();return true;
  }
- function draw(){if(!c)return;c.imageSmoothingEnabled=false;drawBoard();if(mode!=='playing'){rect(54,59,276,99,'#102a2f');rect(57,62,270,93,'#2d5145');rect(60,65,264,87,'#172e30');const title=mode==='title'?'FROG CROSSING':mode==='paused'?'PAUSED':mode==='won'?'ALL NESTS SAFE!':'GAME OVER';text(title,192,74,'#cceaa1',20,'center');text(mode==='title'?'HOP WITH DIRECTIONS - A CATCHES BUGS':mode==='paused'?'CONTINUE YOUR CROSSING':'SCORE '+score,192,100,'#f1bf7d',8,'center');text(mode==='title'?'3 STAGES  â€¢  3 LIVES':mode==='lost'?'TRY THE CROSSING AGAIN':'BEST '+best,192,113,'#a4c4b0',9,'center');text(mode==='paused'?'PRESS START TO RESUME':mode==='title'?'PRESS START':'PRESS START TO PLAY AGAIN',192,138,'#d5f0b3',10,'center');}}
- function dispose(){done=true;c=null;fx=[];bugs=[];}
+ function draw(){if(!c)return;c.imageSmoothingEnabled=false;drawBoard();if(mode!=='playing'){rect(54,59,276,99,'#102a2f');rect(57,62,270,93,'#2d5145');rect(60,65,264,87,'#172e30');const title=mode==='title'?'FROG CROSSING':mode==='paused'?'PAUSED':mode==='won'?'ALL NESTS SAFE!':'GAME OVER';text(title,192,74,'#cceaa1',20,'center');text(mode==='title'?'HOP WITH DIRECTIONS - A CATCHES BUGS':mode==='paused'?'CONTINUE YOUR CROSSING':'SCORE '+score,192,100,'#f1bf7d',8,'center');text(mode==='title'?'3 STAGES - 3 LIVES':mode==='lost'?'TRY THE CROSSING AGAIN':'BEST '+best,192,113,'#a4c4b0',9,'center');if(mode!=='title')text(mode==='paused'?'PRESS START TO RESUME':'PRESS START TO PLAY AGAIN',192,138,'#d5f0b3',10,'center');}}
+ function dispose(){stopAmbience();done=true;c=null;fx=[];bugs=[];}
  return Object.freeze({getState:state,start,restart,setPaused,update,draw,dispose,exportSave,importSave,inspect:()=>({x,row,time,hop,freeze,filled:[...filled],notice,freezeReason,tongue,tongueFacing,bugs:bugs.map(b=>({...b,...bugPosition(b)})),particles:fx.map(p=>({...p})),objects:crossingLaneObjects(CROSSING_LANES[row],row,time,stage)})});
 }

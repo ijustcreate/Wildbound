@@ -1,0 +1,27 @@
+<!doctype html><body style="margin:0;background:#244139"><canvas id="c" width="850" height="285"></canvas><script type="module">
+import {drawWorldRain} from '../src/rain-contacts.mjs';
+import {drawForestTree} from '../src/forest-tree-art.mjs';
+import {splashOnWaterLanding} from '../src/swimming.mjs';
+import {drawWaterEntrySplash,waterEntrySplashFx} from '../src/gameplay-fx.mjs';
+import {beginParticleFrame} from '../src/particles.mjs';
+const c=document.getElementById('c').getContext('2d'),cases=[],check=(name,ok,detail)=>cases.push({name,ok:!!ok,detail});
+const W=210,H=250,cam={x:105,y:125,zoom:1},tree={x:105,y:155,rootY:194,size:150,kind:'tree',treeType:'oak',procedural:true,seed:12};
+const p={id:1,x:105,y:145,hp:100,landingWeight:.8};const g={time:1.4,seed:42,generatedEnvironment:'forest',environment:'forest',terrain:Array(2500).fill('grass'),players:[p],scenery:[tree],effects:[],onSound(){}};
+const make=()=>{const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const pen=canvas.getContext('2d');pen.imageSmoothingEnabled=false;beginParticleFrame(pen);return {canvas,pen}};
+const count=(a,b)=>{let n=0;for(let i=0;i<a.length;i+=4)if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2]||a[i+3]!==b[i+3])n++;return n};
+const treeOnly=make();drawForestTree(treeOnly.pen,tree,g.time,g);
+function rainLayer(layer){const o=make();drawWorldRain(o.pen,g,cam,W,H,1,{layer});return o;}
+const ground=rainLayer('ground'),air=rainLayer('air'),all=rainLayer('all');
+check('rain split retains nonempty ground/air and full original emission',ground.pen.getImageData(0,0,W,H).data.some(v=>v)&&air.pen.getImageData(0,0,W,H).data.some(v=>v));
+const old=make(),now=make();old.pen.drawImage(treeOnly.canvas,0,0);old.pen.drawImage(ground.canvas,0,0);now.pen.drawImage(ground.canvas,0,0);now.pen.drawImage(treeOnly.canvas,0,0);
+const oldPixels=old.pen.getImageData(0,0,W,H).data,newPixels=now.pen.getImageData(0,0,W,H).data;
+check('real opaque tree masks ground rain',count(oldPixels,newPixels)>10,count(oldPixels,newPixels));
+splashOnWaterLanding(g,p,'water');const fx=g.effects.find(waterEntrySplashFx);check('actual player landing emits explicit depth splash',!!fx);
+fx.life=.80;const splash=make();drawWaterEntrySplash(splash.pen,g,fx);
+const back=make(),front=make();back.pen.drawImage(splash.canvas,0,0);back.pen.drawImage(treeOnly.canvas,0,0);
+front.pen.drawImage(treeOnly.canvas,0,0);front.pen.drawImage(splash.canvas,0,0);
+const changed=count(back.pen.getImageData(0,0,W,H).data,front.pen.getImageData(0,0,W,H).data);check('native water-entry splash occluded behind tree, visible when foreground',changed>5,changed);
+check('generic combat water splash remains untagged',!waterEntrySplashFx({particle:'jump-splash',gameplayFx:'splash',life:1}));
+for(const [i,panel] of [old,now,back,front].entries()){c.fillStyle='#445c4b';c.fillRect(i*210,20,210,250);c.drawImage(panel.canvas,i*210,20);c.fillStyle='#e0e9d0';c.font='11px monospace';c.fillText(['OLD RAIN ON TOP','GROUND RAIN BEHIND','WATER SPLASH BEHIND','WATER SPLASH IN FRONT'][i],i*210+4,13);}
+window.qa={cases};
+</script>

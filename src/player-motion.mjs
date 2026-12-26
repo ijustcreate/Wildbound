@@ -22,7 +22,7 @@ import {drawPirateHook,drawWillyEyepatch} from './pirate-captain-gear.mjs';
 import {drawHeldGlaive} from './glaive-art.mjs';
 import {drawPatronService,poseTavernPatron} from './three-broomsticks-patrons.mjs';
 import {drawConductorCap,drawConductorDetails,drawConductorMoustache} from './train-conductor-art.mjs';
-import {drawTrainPassengerCoat,drawTrainPassengerHat,drawTrainPassengerMustache} from './train-northern-passenger-art.mjs';
+import {drawAnyaTrainHair,drawTrainPassengerCoat,drawTrainPassengerHat,drawTrainPassengerMustache} from './train-northern-passenger-art.mjs';
 import {pieces as atelierPieces} from './atelier-sets.mjs';
 import {atelierBody,atelierThigh,atelierSleeve} from './atelier-art.mjs';
 import {withHeadwearFit,fittedHeadwearPoint} from './live-edit-headwear.mjs';
@@ -1732,6 +1732,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     }finally{c.restore();}
   };
   const paintHair=(head,direction,pass)=>{
+    if(actor.trainPassengerStyle==='anya'&&!gear.head){drawAnyaTrainHair(c,head,direction,pass);return;}
     if(actor.previewHat&&!actor.previewHat.endsWith('_circlet')){
       c.save();
       c.beginPath();
@@ -3037,7 +3038,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
             drawItem(c, gear.head, h.x, h.y - 2, 14, cosmetics.dye);
           if(enlarged)c.restore();
         },d);
-      if(model.type==='skeleton_wizard')drawSkeletonWizardHat(c,h,d);
+      if(model.type==='skeleton_wizard'&&(!gear.head||boneHead))drawSkeletonWizardHat(c,h,d,actor.witchHatMotion??playerWitchHatMotion(actor,time,model,d));
       if(actor.nativeDeckhand&&(!gear.head||boneHead))drawDeckhandHeadwear(c,h,d,actor.pirateWreckHat);
       if(albumKit&&!gear.head)albumHead(c,h,d,albumKit);
       if(actor.brinebellCostume&&!gear.head)drawBrinebellHeadgear(c,h,d,actor.brinebellCostume);
@@ -3245,7 +3246,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     drawQueue=body.slice();
     for(const e of isolated)for(const [id,sprite]of Object.entries(e.layers))if(sprite.itemOnly){
       const native=queue.find(p=>p.id===id),base=body.find(p=>p.id===id),bone=sprite.bone||native?.bone||native?.bones?.[0]||'chest';
-      drawQueue.push({id:'Item '+e.id+' Ã‚Â· '+id,bone,bones:[bone],sprite,headwearFit:e.slot==='head'?actor.liveHeadwearFit:null,depth:(native?.depth??base?.depth??p[bone]?.depth??0)+.0001,attachmentOrder:base?{anchors:[id],behind:false}:native?.attachmentOrder});
+      drawQueue.push({id:'Item '+e.id+' · '+id,bone,bones:[bone],sprite,headwearFit:e.slot==='head'?actor.liveHeadwearFit:null,depth:(native?.depth??base?.depth??p[bone]?.depth??0)+.0001,attachmentOrder:base?{anchors:[id],behind:false}:native?.attachmentOrder});
     }
   }
   const legacyItemSprites=Object.assign({},...itemEntries.map(e=>Object.fromEntries(Object.entries(e.layers).filter(([,s])=>!s?.itemOnly))));

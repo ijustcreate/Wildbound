@@ -1,6 +1,7 @@
+import {steerOceanWhale,initialWhalePursuit} from './ocean-whale-pursuit.mjs';
 import {requestPartyTravel,togetherParty} from './party-travel.mjs';
 import {whaleDeepWater,whaleWaterRegion,WHALE_WATERS,randomWhaleShore,isWhaleShore} from './whale-waters.mjs';
-import {whaleBoatBlocked,whaleWaterWalkable,whaleDeckWalkable,WHALE_LADDER,WHALE_DOOR,WHALE_FISHING} from './whale-layout.mjs';
+import {whaleBoatBlocked,whaleWaterWalkable,whaleDeckWalkable,whaleCabinWalkable,WHALE_LADDER,WHALE_DOOR,WHALE_FISHING,WHALE_BARREL} from './whale-layout.mjs';
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
 import {startFlooTravel} from './floo-travel.mjs';
 import {hearthBlocks} from './floo-footprint.mjs';
@@ -46,8 +47,8 @@ export function enterWhale(g,p,{visit=false,index=0}={}){
  ensureRoom(g);
  const state=g.trainTest||g;state.whaleStartedAt??=clock(g);
  p.whaleReturn??={x:p.x,y:p.y};
- Object.assign(p,{room:WHALE_ROOM,roomX:visit?420+index%4*28:180,roomY:visit?275+Math.floor(index/4)*13:350,whaleDeck:visit,whaleCabin:visit,ui:null,swimming:!visit,diveDepth:0,jumpHeight:0,groundHeight:0,charge:0,moving:false});
- p.whaleArtVersion=2;p.whaleFade=1;delete p.whaleHunt;g.persist?.();
+ Object.assign(p,{room:WHALE_ROOM,roomX:visit?420+index%4*24:180,roomY:visit?280+Math.floor(index/4)*11:350,whaleDeck:visit,whaleCabin:visit,ui:null,swimming:!visit,diveDepth:0,jumpHeight:0,groundHeight:0,charge:0,moving:false});
+ p.whaleArtVersion=3;p.whaleFade=1;delete p.whaleHunt;g.persist?.();
 }
 export function washAshore(g,p,dead=false,{source='whale',safeOverride=null,persist=true}={}){
  // Death/outflow chooses a fresh random shore in the marked northern areas.
@@ -108,32 +109,34 @@ export function tickWhaleOcean(g,p,dt,{evade=false}={}){
  }
  if(!eligible){
   if(hunt){
-   // Keep the same world position while disappearing below the surface. This
-   // also stops imminent swallows, spray and black screen fade when airborne.
-   hunt.depth=clamp01(hunt.depth+step*.83);
+   // Maintain a slow residual glide while diving. Brief jumps never make
+   // the whole whale vanish; airborne players cannot be swallowed.
+   hunt.depth=clamp01(hunt.depth+step*.28);
    hunt.retreating=true;
+   steerOceanWhale(hunt,p,step,{retreat:true,water:(x,y)=>whaleDeepWater(d,x,y)});
   }
   return;
  }
  // A shore return is captured before committing a swallow; no teleport into unknown terrain.
  if(!p.whaleShore||!isWhaleShore(d,p.whaleShore)){p.whaleShore=randomWhaleShore(g,p);if(!p.whaleShore)return;}
- hunt=p.whaleHunt??={age:0,x:p.x+150,y:p.y,angle:0,region:region.id,depth:0};
+ const water=(x,y)=>whaleDeepWater(d,x,y);
+ hunt=p.whaleHunt??={age:0,...initialWhalePursuit(p,water),region:region.id,depth:0};
  // On re-entry re-emerge from the same position/depth; only resume the timed
  // attack after reaching the prior presentation, never a sudden lethal jump.
  const reemerging=hunt.depth>0;
- hunt.depth=clamp01(hunt.depth-step*.72);hunt.retreating=false;
+ hunt.depth=clamp01(hunt.depth-step*.58);hunt.retreating=false;
  if(!reemerging)hunt.age+=step;
- const visible=whaleShadowPose(hunt);
- const rise=Math.max(0,Math.min(1,(visible.age-13.5)/4)),a=hunt.age*.57,radius=150*(1-rise);
- const follow=1-Math.exp(-step*(rise?4:1.8));
- hunt.x+=(p.x+Math.cos(a)*radius-hunt.x)*follow;hunt.y+=(p.y+Math.sin(a)*radius*.55-hunt.y)*follow;
- const target=rise?-.15:a+Math.PI/2;hunt.angle+=Math.atan2(Math.sin(target-hunt.angle),Math.cos(target-hunt.angle))*Math.min(1,step*2.8);
+ steerOceanWhale(hunt,p,step,{water});
  if(reemerging)return;
- if(hunt.age>=5&&!hunt.warned){hunt.warned=true;g.message?.('Something enormous is circling below. Swim for the shallows!');}
+ if(hunt.age>=5&&!hunt.warned){hunt.warned=true;g.message?.('Something enormous is approaching below. Swim for the shallows!');}
  if(hunt.age>=13.5&&!hunt.breached){hunt.breached=true;g.onSound?.('splash',p);g.message?.('The shadow rises. Its jaws open beneath you!');}
- if(hunt.age>=18){
+ if(hunt.age>=18&&Math.hypot(p.x-hunt.x,p.y-hunt.y)<=38){
   if(togetherParty(g)){delete p.whaleHunt;p.whaleCooldown=clock(g)+20;g.message?.('The whale slips into deep water. The party stays together.');}
   else{g.onSound?.('splash',p);enterWhale(g,p);}
+ }else if(hunt.age>=23){
+  // A fast swimmer can actually outrun the lunge. Never swallow from
+  // a timer alone when the mouth has not reached them.
+  delete p.whaleHunt;p.whaleCooldown=clock(g)+16;g.message?.('The whale misses you and sinks back into the depths.');
  }
 }
 export function whalePrompt(p){
@@ -144,6 +147,7 @@ export function whalePrompt(p){
  }else if(p.whaleDeck){
   if(near(p,WHALE_DOOR.x,WHALE_DOOR.y,28))return 'ENTER CABIN';
   if(near(p,WHALE_FISHING.x,WHALE_FISHING.y,24))return 'FISH FROM STERN';
+  if(near(p,WHALE_BARREL.x,WHALE_BARREL.y,29))return 'SEARCH BARREL';
   if(near(p,WHALE_LADDER.deckX,WHALE_LADDER.deckY,28))return 'CLIMB DOWN';
  }else if(near(p,WHALE_LADDER.x,WHALE_LADDER.y,44))return 'CLIMB LADDER';
  return '';
@@ -151,10 +155,13 @@ export function whalePrompt(p){
 export function whaleRoomStep(g,p,input,old,dt){
  if(!inWhale(p))return false;
  ensureRoom(g);
- if(p.whaleArtVersion!==2){
-  if(p.whaleDeck&&!p.whaleCabin){p.roomX=WHALE_LADDER.deckX;p.roomY=WHALE_LADDER.deckY;}
+ if(p.whaleArtVersion!==3){
+  // Valid legacy deck/cabin positions remain exact; only unsafe older
+  // geometry or a previous art-version climb snaps to a known safe landing.
+  if(p.whaleDeck&&!p.whaleCabin&&(p.whaleArtVersion!==2||!whaleDeckWalkable(p.roomX,p.roomY))){p.roomX=WHALE_LADDER.deckX;p.roomY=WHALE_LADDER.deckY;}
+  else if(p.whaleCabin&&!whaleCabinWalkable(p.roomX,p.roomY)){p.roomX=455;p.roomY=282;}
   else if(!p.whaleDeck&&whaleBoatBlocked(p.roomX,p.roomY)){p.roomX=180;p.roomY=350;}
-  delete p.whaleClimb;delete p.whaleFishing;p.whaleArtVersion=2;
+  delete p.whaleClimb;delete p.whaleFishing;p.whaleArtVersion=3;
  }
  p.whaleFade=Math.max(0,(p.whaleFade||0)-dt*.7);
  if(p.whaleFall){p.whaleFall.age+=dt;p.roomX+=dt*24;p.moving=false;if(p.whaleFall.age>=1.25)washAshore(g,p,true);return true;}
@@ -186,10 +193,17 @@ export function whaleRoomStep(g,p,input,old,dt){
    const climb=prompt==='CLIMB LADDER'||prompt==='CLIMB DOWN',up=prompt==='CLIMB LADDER',cabin=prompt==='ENTER CABIN';
    const commit=party=>{for(const [i,q] of party.entries()){
     if(climb){q.whaleClimb={up,age:0,x:q.roomX,y:q.roomY};if(up)q.swimming=false;}
-    else{q.whaleCabin=cabin;q.roomX=(cabin?455:WHALE_DOOR.x)+i*8;q.roomY=cabin?282:WHALE_DOOR.y;if(cabin)discoverFloo(g,q,WHALE_HEARTH.id);}
+    else{q.whaleCabin=cabin;q.roomX=(cabin?455:WHALE_DOOR.x)+i*8;q.roomY=cabin?282:WHALE_DOOR.y+i*2;if(cabin)discoverFloo(g,q,WHALE_HEARTH.id);}
    }};
    if(requestPartyTravel(g,p,'whale:'+prompt,prompt.toLowerCase(),commit,{canJoin:q=>inWhale(q)&&!!q.whaleDeck===!!p.whaleDeck&&!!q.whaleCabin===!!p.whaleCabin&&!q.whaleClimb&&!q.whaleFall&&!q.whaleEscapeSequence}))return true;
    commit([p]);if(climb)return true;
+  }
+  else if(prompt==='SEARCH BARREL'){
+   const state=g.trainTest||g;
+   if(state.whaleBarrelSearched)g.message?.('Only old seawater and a coil of rope remain.');
+   else if(give(p.inventory,'silverfin',3)){state.whaleBarrelSearched=true;g.message?.('Three silverfin bait fish, neatly packed in a tin.');g.onSound?.('loot',p);g.persist?.();}
+   else g.message?.('Your backpack is full. The bait fish can wait here.');
+   return true;
   }
   else if(prompt==='FISH FROM STERN'){
    const rod=fishingPole(p);
@@ -200,11 +214,12 @@ export function whaleRoomStep(g,p,input,old,dt){
   else if(prompt){p.ui={shop:'npc-dialogue',npcId:'whale-resident',whale:true,hearth:prompt==='TEND FIREPLACE',index:0,ownerDevice:p.device};discoverFloo(g,p,WHALE_HEARTH.id);}
  }
  const tide=whaleTide(whaleTime(g)),nx=input.x||0,ny=input.y||0,n=Math.max(1,Math.hypot(nx,ny));
- const speed=p.whaleDeck?95:83;
+ const speed=p.whaleCabin?76:p.whaleDeck?95:83;
  let x=p.roomX+nx/n*speed*dt,y=p.roomY+ny/n*speed*dt;
  if(!p.whaleDeck){const current=whaleCurrent(p.roomX,p.roomY,whaleTime(g));x+=current.x*dt;y+=current.y*dt;}
- if(p.whaleCabin){x=Math.max(365,Math.min(540,x));y=Math.max(220,Math.min(290,y));
-  if(x<412&&y>218||x>503&&y>232&&y<273||hearthBlocks(WHALE_HEARTH,x,y,8,{x:p.roomX,y:p.roomY})){x=p.roomX;y=p.roomY;}
+ if(p.whaleCabin){
+  const clear=(u,v)=>whaleCabinWalkable(u,v)&&!hearthBlocks(WHALE_HEARTH,u,v,8,{x:p.roomX,y:p.roomY});
+  if(!clear(x,y)){if(clear(x,p.roomY))y=p.roomY;else if(clear(p.roomX,y))x=p.roomX;else{x=p.roomX;y=p.roomY;}}
  }
  else if(p.whaleDeck){if(!whaleDeckWalkable(x,y)){if(whaleDeckWalkable(p.roomX,y))x=p.roomX;else if(whaleDeckWalkable(x,p.roomY))y=p.roomY;else{x=p.roomX;y=p.roomY;}}}
  else{({x,y}=moveWhaleSwimmer(p.roomX,p.roomY,x-p.roomX,y-p.roomY,whaleTime(g)));}

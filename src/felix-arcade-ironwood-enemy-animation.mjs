@@ -96,8 +96,24 @@ function paintWolf(ctx,key,x,y,dir,scale,flash){
  }
  return true;
 }
+// The side-view atlas foreshortens the Ent's original root feet. Two short
+// grounded bark forks behind that centre foot restore the readable tripod;
+// the added forward root is staggered through the original walk/strike keys.
+function paintEntRoots(ctx,dir,scale,pose,flash){
+ const step=pose.action==='walk'?[0,1,2,1][((Math.floor(pose.frame)%4)+4)%4]:0;
+ const lunge=pose.phase==='strike'?2:0;
+ const paint=(x,y,w,h,color)=>{const x1=dir*x*scale,x2=dir*(x+w)*scale;ctx.fillStyle=flash&&color!=='#342a3d'?'#d9c8a4':color;ctx.fillRect(Math.round(Math.min(x1,x2)),Math.round(y*scale),Math.max(1,Math.round(Math.max(x1,x2))-Math.round(Math.min(x1,x2))),Math.max(1,Math.round((y+h)*scale)-Math.round(y*scale)));};
+ const outline='#342a3d',dark='#594633',mid='#896641',light='#c19c61';
+ // Far root is darker and shorter, partly occluded by the native centre foot.
+ paint(-6+step,-3,5,3,outline);paint(-7+step,-1,5,2,outline);
+ paint(-5+step,-2,4,2,dark);paint(-6+step,-1,3,1,mid);
+ // Third lead root grows from the lower trunk and bends down into a broad toe.
+ paint(0,-5,4,4,outline);paint(2,-3,4+lunge,3,outline);paint(4+lunge,-1-step,4,3,outline);
+ paint(1,-4,3,3,mid);paint(3,-2,3+lunge,2,dark);paint(4+lunge,0-step,3,1,mid);
+ paint(2,-4,1,2,light);paint(5+lunge,0-step,2,1,light);
+}
 export function drawIronwoodEnemyAction(ctx,atlas,{actor,def,x,y,direction,scale,flash=false}){
- const pose=ironwoodEnemyPose(actor,def);if(!pose)return false;
+ const pose=ironwoodEnemyPose(actor,def)||(actor?.type==='tree_ent'?{phase:'idle',action:actor.moving?'walk':'idle',frame:Math.floor((actor.anim||0)*(actor.moving?10:3)),sx:1,sy:1,dx:0,dy:0,charge:0}:null);if(!pose)return false;
  const dir=actor.dir||1;
  ctx.save();
  try{
@@ -108,6 +124,7 @@ export function drawIronwoodEnemyAction(ctx,atlas,{actor,def,x,y,direction,scale
   }
   ctx.translate(Math.round(x+pose.dx),Math.round(y+pose.dy));
   ctx.scale(pose.sx,pose.sy);
+  if(actor.type==='tree_ent'&&atlas)paintEntRoots(ctx,dir,scale,pose,flash);
   const ok=drawArcadeSprite(ctx,atlas,{id:actor.type,x:0,y:0,direction,scale,flash,action:pose.action,frame:pose.frame});
   // Tiny light held in the casting hand/eye, never a lane indicator or target
   // circle. Real bolt release remains at the simulation's existing strike.

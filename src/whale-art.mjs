@@ -6,7 +6,7 @@ import {drawSwimmer} from './swim-render.mjs';
 import {actionInputLabel} from './action-prompts.mjs';
 import {cameraSettings} from './multiplayer-camera.mjs';
 import {withWhaleBoat,whaleInflow} from './whale-fluid.mjs';
-import {drawWhaleWaterSurface,drawWhaleInflow,drawWhaleWake,drawWhaleReflections} from './whale-water-art.mjs';
+import {drawWhaleWaterSurface,drawWhaleInflow,drawWhaleWake,drawWhaleReflections,drawWhaleDrips} from './whale-water-art.mjs';
 import {drawWhaleLining,drawLiningGlints} from './whale-chamber-detail.mjs';
 import {drawFishingLine,fishingBobbing} from './water-fishing.mjs';
 import {cabinPoint,withCabinProjection} from './wayfarer-cutaway.mjs';
@@ -21,9 +21,9 @@ function sceneActors(c,g,p,animator,time,bob){
   if(q?.whaleClimb){a.faceX=0;a.faceY=-1;a.moving=true;a.swimming=false;a.step=(q.whaleClimb.age||0)*9;a.interactAnimation=.2;}
   if(q?.waterFishing){a.moving=false;}
   const paint=()=>{if(q&&!q.whaleDeck&&!q.whaleClimb){
-   drawSwimmer(c,{...a,swimming:true,attack:0},time,pose=>animator?.draw(c,pose,time,48));
+   drawSwimmer(c,{...a,swimming:true,attack:0},time,pose=>animator?.draw(c,pose,time,43));
    for(const side of [-1,1]){const wave=Math.sin(time*4+side)*2;line(c,'#9cbcb0aa',a.x+side*7,a.y+2,a.x+side*(16+wave),a.y,1);}
-  }else{animator?.drawPlayerShadow?.(c,a,time,48);animator?.draw(c,a,time,48);}
+  }else{animator?.drawPlayerShadow?.(c,a,time,43);animator?.draw(c,a,time,43);}
   };
   if(p.whaleCabin)withWhaleBoat(c,time,paint);
   else if(!q||q.whaleDeck||q.whaleClimb)withWhaleBoat(c,time,paint);else paint();
@@ -61,21 +61,22 @@ export function drawWhaleRoom(out,g,p,animator,view={width:640,height:480}){
  bellyWaterEffects(c,paintTime,tide);
  drawWhaleReflections(c,paintTime);
  drawWhaleInflow(c,time,paintTime);
+ drawWhaleDrips(c,paintTime);
  if(!p.whaleCabin)drawWhaleWake(c,paintTime);
- if(p.whaleCabin){nativeBoat(c,paintTime,true);c.fillStyle='#101b203b';c.fillRect(0,0,960,600);withWhaleBoat(c,paintTime,()=>withCabinProjection(c,()=>nativeCabin(c,paintTime,p)));}
- else nativeBoat(c,paintTime);
+ if(p.whaleCabin){nativeBoat(c,paintTime,true,!!(g.trainTest||g).whaleBarrelSearched);nativeBoatFront(c,paintTime);c.fillStyle='#101b203b';c.fillRect(0,0,960,600);withWhaleBoat(c,paintTime,()=>withCabinProjection(c,()=>nativeCabin(c,paintTime,p)));}
+ else nativeBoat(c,paintTime,false,!!(g.trainTest||g).whaleBarrelSearched);
  if(!p.whaleCabin)nativeLadder(c,paintTime);
  sceneActors(c,g,p,animator,paintTime,bob);
- nativeBoatFront(c,paintTime);
+ if(!p.whaleCabin)nativeBoatFront(c,paintTime);
  if(!p.whaleCabin)drawWhaleWake(c,paintTime,true);
  bellyLightParticles(c,paintTime,{inside:p.whaleCabin,fire:p.field?.whaleFire});
  if(p.whaleEscapeSequence){const age=p.whaleEscapeSequence.age;for(let i=0;i<12;i++){const phase=(age*.4+i*.13)%1;oval(c,440+phase*35+Math.sin(i)*12,225-phase*105,4+phase*15,3+phase*10,'#d0c5a725');}}
- const zoom=view.fullScreen&&!p.whaleCabin?Math.max(w/960,h/600):view.overview?Math.min(w/960,h/600):Math.min(w/(p.whaleCabin?680:960),h/(p.whaleCabin?460:600));
+ const zoom=p.whaleCabin?Math.min(w/470,h/365):view.fullScreen?Math.max(w/(p.whaleDeck?865:960),h/(p.whaleDeck?540:600)):Math.min(w/960,h/600);
  const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
  const half=w/(2*zoom),lead=p.roomX*.55+500*.45;
  const focus=clamp(lead,p.roomX-half*.72,p.roomX+half*.72);
- const cx=view.fullScreen&&!p.whaleCabin?clamp(focus,half,960-half):view.overview?480:p.whaleCabin?605:480;
- const cy=view.fullScreen&&!p.whaleCabin?clamp(p.roomY,h/(2*zoom),600-h/(2*zoom)):p.whaleCabin?285:300;
+ const cx=view.fullScreen&&!p.whaleCabin?clamp(focus,half,960-half):view.overview?480:p.whaleCabin?601:480;
+ const cy=view.fullScreen&&!p.whaleCabin?clamp(p.roomY,h/(2*zoom),600-h/(2*zoom)):p.whaleCabin?303:300;
  const shake=!reduced&&p.whaleEscapeSequence?Math.sin(time*25)*Math.min(3,p.whaleEscapeSequence.age):0;
  out.save();out.imageSmoothingEnabled=false;r(out,0,0,w,h,'#101821');out.save();
  out.translate(w/2,h/2);out.rotate(reduced?0:Math.sin(time*.61)*.008+Math.sin(time*.97)*.003);out.scale(1.025,1.025);out.translate(-w/2,-h/2);

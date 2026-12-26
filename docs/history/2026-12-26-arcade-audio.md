@@ -1,0 +1,14 @@
+# Arcade soundtrack and Midnight Hunt interaction feedback
+
+## Scope
+Only the 11 already bundled local MP3s listed in MUSIC_TRACKS and docs/SUNO_TRACK_BRIEF.md are processed. The brief documents independent existing recordings rather than matched arrangements or verified CC0 music; processing is authorized for the user's local game soundtrack, not a claim of additional distribution rights. No external tracks, franchise melodies, MIDI arrangements or new music files were added. Each of 13 cabinets has a separate track/processing profile; Prize Claw and Air Hockey use alternate pitch/rate/filter treatments because the existing source library has 11 recordings.
+
+The live chain is MediaElementSource -> high-pass -> mild quantized soft transfer WaveShaper -> low-pass -> gain -> existing master and compressor. Cabinet selection fades the existing adaptive music down without changing its timeline; exiting returns it. The one shared cabinet track handles local parties instead of playing several overlapping copies. Cabinet pause/obscuration/upgrade/title/result reduce the track level. Explicit preview, page visibility, master/music mute, and release paths preserve existing settings. Unsupported WebAudio construction fails safely with bounded retries and leaves world audio available.
+
+Midnight Hunt has original, brief, deterministic synthesized nonmusical cues via the existing SFX bus: start, wand, sword, other spells, hostile projectiles, enemy hit/death, boss entrance/hit/death, player hurt, experience and health pickup, level-up and choice, dash, sigil, key, treasure, locked/opened chest, wave, and results. Seven concurrent voices max with per-event throttles and priority replacement. A callback in the simulation has no influence over PRNG, physics, saved state, or gameplay. Closing, pausing, hiding, or muting stops ongoing cues.
+
+## Checks
+- 22 existing adaptive/scene audio tests plus 6 dedicated arcade tests passed. Checks include profile uniqueness, bundled source IDs, finite transfer curve, crossfade lifecycle, one voice, pause, settings, rejected/delayed play, bounded synthesis and cooldowns, unsupported graph fallback.
+- Muted isolated Electron native cabinet/audio fixture passed 13 assertions, zero renderer errors: real local MP3 decoding, live retro processing, paid start and autonomous combat, pause, exiting restores world share and releases cabinet graph, another cabinet uses a different recording, and mixer mute. Report: test-output/arcade-audio-native/report.json.
+- First QA pass identified a test pressing pause while an upgrade card owned input; corrected timing. Second refinement pass gives reused recordings contrasting slight playback rates and hardens unsupported graph cleanup/retry.
+- No human listening or actual iPhone hardware verification. No claim that transformed tracks are newly composed MIDI. No desktop package or web deployment performed by this task.

@@ -1,12 +1,13 @@
 // Original pixel-art faux-3D Prize Claw cabinet. Host owns RAF/input/closure.
-// No paid tokens or chance roll: aim precision, collision and deterministic grip.
+// One Wildbound gold per valid drop; deterministic mechanical grip and seeded rare slips.
 // MIT upstream neciszhang/claw3d GrabController.tsx revision e03644505f26ac2fbf801085f0c4e016e764a069:
 // staged close/hold/final squeeze, overlapping return motors, carried offset easing,
 // spring-damper swing and slip momentum adapted into deterministic 2.5D motion.
 // See docs/licenses/FELIX-ARCADE-CLAW-MIT.txt.
 import {ITEMS} from './items.mjs';
+import {paidArcadeStart,arcadeGold} from './felix-arcade-credit.mjs';
 import {drawSolidClawPrize} from './felix-arcade-claw-art.mjs';
-import {clawPrizeDef,ensureClawStock,reserveClawPrize,claimHeldClawPrize,clawOwnerKey,CLAW_CHUTE,clawFloorPosition,clawChuteContains} from './felix-arcade-claw-stock.mjs';
+import {clawPrizeDef,ensureClawStock,reserveClawPrize,claimHeldClawPrize,clawOwnerKey,CLAW_CHUTE,clawFloorPosition,clawChuteContains,clawSlipOutcome} from './felix-arcade-claw-stock.mjs';
 
 export const CLAW_WIDTH=384,CLAW_HEIGHT=216;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),lerp=(a,b,t)=>a+(b-a)*t;
@@ -34,8 +35,9 @@ export function createClawGame({canvas=null,game=null,hero=null,playerId=null,se
  const owner=hero||game?.players?.find(p=>p.id===playerId),record=game&&owner?ensureClawStock(game,{seed}):null;
  let ctx=canvas?.getContext?.('2d')||null;if(canvas){canvas.width=384;canvas.height=216;if(ctx)ctx.imageSmoothingEnabled=false}
  let disposed=false,mode='title',phase='aim',pausedFrom='playing',score=0,best=Math.max(0,Math.floor(Number(highScore)||0)),time=0,elapsed=0,acc=0;
- let x=home.x,z=home.z,target=null,descent=0,close=0,picked=null,pickInfo=null,travelFrom=null,slip=false,fallProgress=0,lastResult=null,notice='AIM THE SHADOW',noticeTime=5,wasAction=false,wasSpecial=false,wasTap=false,lastSig='',dirtyPositions=false;
+ let x=home.x,z=home.z,target=null,descent=0,close=0,picked=null,pickInfo=null,travelFrom=null,slip=false,slipOutcome=null,wiggle=0,fallProgress=0,lastResult=null,notice='AIM THE SHADOW',noticeTime=5,wasAction=false,wasSpecial=false,wasTap=false,lastSig='',dirtyPositions=false;
  const swing={x:0,z:0,vx:0,vz:0,mx:0,mz:0,px:x,pz:z};
+ const dropSwing={x:0,z:0,vx:0,vz:0,mx:0,mz:0};let aimVx=0,aimVz=0,aimQuiet=0;const hook=()=>({x:clamp(x+dropSwing.x,7,93),z:clamp(z+dropSwing.z,6,58)});
  let bodies=record?.entries?.filter(p=>p.status==='stock').map(settledBody)||[],heldAnim=null,settleClock=0,precision=false,attempts=0,lastAim={...home};
  const ownerId=clawOwnerKey(owner),held=()=>record?.entries?.filter(p=>p.status==='held'&&p.owner===ownerId)||[];
  const live=()=>bodies.filter(p=>p.status==='stock');
@@ -45,8 +47,8 @@ export function createClawGame({canvas=null,game=null,hero=null,playerId=null,se
  score=ownedScore();best=Math.max(best,score);
  const stillHere=()=>!disposed&&!!record&&game?.trainTest?.felixArcadeClaw===record;
  function state(){
-  const aim=clawGripTarget(live(),x,z);
-  return {title:'PRIZE CLAW',mode,score,highScore:best,time,phase,notice,noticeTime,precision,holdLabel:held().length?'CLAIM PRIZE':'FINE AIM',attempts,personalClaims:ownerClaims().length,remaining:safeCount(record,'stock'),reserved:held().length,collection:held().map(p=>({id:p.id,type:p.type,qty:p.qty})),claimed:safeCount(record,'claimed'),claw:{x,z,descent,closed:close,shadow:project(x,z,0)},selected:aim?{type:aim.p.type,name:iconName(aim.p.type),alignment:Math.max(0,1-aim.error),kind:aim.def.kind,mass:aim.def.mass,grip:aim.def.grip}:null,result:lastResult?{...lastResult}:null,prizes:live().map(p=>({id:p.id,type:p.type,qty:p.qty,x:p.x,z:p.z,h:p.h,screen:project(p.x,p.z,10+p.h)})),choices:[]}
+  const h=hook(),aim=clawGripTarget(live(),h.x,h.z);
+  return {title:'PRIZE CLAW',mode,score,highScore:best,time,phase,notice,noticeTime,precision,holdLabel:held().length?'CLAIM PRIZE':'FINE AIM',attempts,slip:slip?lastResult?.reason||'grip':null,carried:picked?{id:picked.id,wiggle}:null,personalClaims:ownerClaims().length,remaining:safeCount(record,'stock'),reserved:held().length,collection:held().map(p=>({id:p.id,type:p.type,qty:p.qty})),claimed:safeCount(record,'claimed'),claw:{x,z,hookX:h.x,hookZ:h.z,swayX:dropSwing.x,swayZ:dropSwing.z,descent,closed:close,shadow:project(h.x,h.z,0)},selected:aim?{type:aim.p.type,name:iconName(aim.p.type),alignment:Math.max(0,1-aim.error),kind:aim.def.kind,mass:aim.def.mass,grip:aim.def.grip}:null,result:lastResult?{...lastResult}:null,prizes:live().map(p=>({id:p.id,type:p.type,qty:p.qty,x:p.x,z:p.z,h:p.h,screen:project(p.x,p.z,10+p.h)})),choices:[]}
  }
  function notify(force=false){if(!onStateChange||disposed)return;const s=state(),sig=[s.mode,s.phase,s.score,s.remaining,s.reserved,s.precision,s.attempts,Math.floor(s.time),s.notice,Math.round(x),Math.round(z),s.selected?.type].join('|');if(force||sig!==lastSig){lastSig=sig;onStateChange(s)}}
  function note(text,secs=3.5){notice=text;noticeTime=secs}
@@ -68,7 +70,19 @@ export function createClawGame({canvas=null,game=null,hero=null,playerId=null,se
  function updateSwing(delta){const dt=Math.min(Math.max(delta,1e-4),.05),vx=(x-swing.px)/dt,vz=(z-swing.pz)/dt,ax=(vx-swing.mx)/dt,az=(vz-swing.mz)/dt;swing.mx=vx;swing.mz=vz;swing.px=x;swing.pz=z;
   swing.vx+=(-26*swing.x-4.2*swing.vx-ax*.045)*dt;swing.vz+=(-26*swing.z-4.2*swing.vz-az*.045)*dt;swing.x=clamp(swing.x+swing.vx*dt,-7,7);swing.z=clamp(swing.z+swing.vz*dt,-7,7)
  }
- function resetMechanism(){phase='aim';elapsed=0;descent=0;close=0;picked=null;pickInfo=null;travelFrom=null;fallProgress=0;slip=false;target=null;heldAnim=null;settleClock=0;x=home.x;z=home.z;wasAction=wasSpecial=wasTap=false;acc=0;resetSwing()}
+ function resetDropSwing(){Object.assign(dropSwing,{x:0,z:0,vx:0,vz:0,mx:0,mz:0});aimVx=aimVz=aimQuiet=0;}
+ function pendulum(dt,vx=0,vz=0){
+  // The cart/rope is a damped physical pendulum. A motionless start has
+  // precisely zero angle; actual cart acceleration swings the hook.
+  dropSwing.vx+=(-18*dropSwing.x-3.4*dropSwing.vx-(vx-dropSwing.mx)/dt*.16)*dt;
+  dropSwing.vz+=(-18*dropSwing.z-3.4*dropSwing.vz-(vz-dropSwing.mz)/dt*.16)*dt;
+  dropSwing.mx=vx;dropSwing.mz=vz;
+  dropSwing.x=clamp(dropSwing.x+dropSwing.vx*dt,-5,5);
+  dropSwing.z=clamp(dropSwing.z+dropSwing.vz*dt,-4,4);
+  if(Math.abs(dropSwing.x)+Math.abs(dropSwing.vx)<.005&&vx===0)dropSwing.x=dropSwing.vx=0;
+  if(Math.abs(dropSwing.z)+Math.abs(dropSwing.vz)<.005&&vz===0)dropSwing.z=dropSwing.vz=0;
+ }
+ function resetMechanism(){resetDropSwing();phase='aim';elapsed=0;descent=0;close=0;picked=null;pickInfo=null;travelFrom=null;fallProgress=0;slip=false;slipOutcome=null;wiggle=0;target=null;heldAnim=null;settleClock=0;x=home.x;z=home.z;wasAction=wasSpecial=wasTap=false;acc=0;resetSwing()}
  function start(){if(!stillHere()){mode='lost';note('ENTER AN ACTIVE WILDBOUND EXPEDITION');notify(true);return false}
   // Reset only the controls/animation. Stock and score are not rerolled.
   synchronize(true);bodies=record.entries.filter(p=>p.status==='stock').map(settledBody);score=ownedScore();best=Math.max(best,score);resetMechanism();mode='playing';
@@ -79,22 +93,22 @@ export function createClawGame({canvas=null,game=null,hero=null,playerId=null,se
  }
  function restart(){return start()}
  function setPaused(value=true){if(disposed)return false;if(value&&mode==='playing'){pausedFrom=mode;mode='paused';notify(true);return true}if(!value&&mode==='paused'){mode=pausedFrom;notify(true);return true}return false}
- function prepDrop(){if(phase!=='aim'||!live().length)return false;if(clawChuteContains(x,z)){note('MOVE OVER THE PRIZE BED',2);return false;}attempts++;lastAim={x,z};target=null;picked=null;pickInfo=null;slip=false;phase='lowering';elapsed=0;descent=0;close=0;lastResult=null;note('CLAW DESCENDING',2);return true}
+ function prepDrop(){if(phase!=='aim'||!live().length)return false;if(clawChuteContains(x,z)){note('MOVE OVER THE PRIZE BED',2);return false;}return paidArcadeStart(game,owner,()=>{attempts++;record.dropSerial=((record.dropSerial||0)+1)>>>0;slipOutcome=clawSlipOutcome(record.seed,record.dropSerial);wiggle=0;lastAim={x,z};target=null;picked=null;pickInfo=null;slip=false;phase='lowering';elapsed=0;descent=0;close=0;lastResult=null;note('CLAW DESCENDING',2);return true},{onDenied:()=>note('NEED 1 GOLD PER DROP',4)})}
  function chooseOnClose(){
-  const pickedInfo=clawGripTarget(live(),x,z);
-  if(pickedInfo){picked=pickedInfo.p;pickInfo={...pickedInfo,offX:picked.x-x,offZ:picked.z-z,centering:0};resetSwing();note('GRIPPED '+iconName(picked.type),2.5)}
+  const h=hook(),pickedInfo=clawGripTarget(live(),h.x,h.z);
+  if(pickedInfo){picked=pickedInfo.p;pickInfo={...pickedInfo,offX:picked.x-h.x,offZ:picked.z-h.z,centering:0};resetSwing();note('GRIPPED '+iconName(picked.type),2.5)}
   else{
    // A near miss gently shifts a nearby object rather than teleporting it.
-   let nearest=null,d=Infinity;for(const p of live()){const di=footprint(p,x,z);if(di<d){nearest=p;d=di}}
-   if(nearest&&d<9){const dx=nearest.x-x,dz=nearest.z-z,n=Math.max(.5,Math.hypot(dx,dz));nearest.vx+=dx/n*15;nearest.vz+=dz/n*12;dirtyPositions=true}
+   let nearest=null,d=Infinity;for(const p of live()){const di=footprint(p,h.x,h.z);if(di<d){nearest=p;d=di}}
+   if(nearest&&d<9){const dx=nearest.x-h.x,dz=nearest.z-h.z,n=Math.max(.5,Math.hypot(dx,dz));nearest.vx+=dx/n*15;nearest.vz+=dz/n*12;dirtyPositions=true}
    note('MISSED • LINE UP THE SHADOW',3)
   }
  }
- function releaseFall(p){if(!p)return;p.h=32;p.vh=0;p.vx=clamp(swing.mx*.5+swing.vx*1.5,-45,45);p.vz=clamp(swing.mz*.5+swing.vz*1.5,-35,35);Object.assign(p,clawFloorPosition(x,z,clawPrizeDef(p.type).radius));dirtyPositions=true;picked=null;pickInfo=null;slip=true;note('SLIPPED • AIM CLOSER TO CENTRE',4)}
+ function releaseFall(p,reason='grip'){if(!p)return;const q=clawPosition(),remain=1-(pickInfo?.centering||0),offX=(pickInfo?.offX||0)*remain+swing.x+wiggle,offZ=(pickInfo?.offZ||0)*remain+swing.z;const h=hook(),at=clawFloorPosition(h.x+offX,h.z+offZ,clawPrizeDef(p.type).radius);Object.assign(p,at);p.h=Math.max(3,project(at.x,at.z,0).y-10-(q.y+12+offZ*.85));p.vh=0;p.vx=clamp(swing.mx*.5+swing.vx*1.5+wiggle*3,-45,45);p.vz=clamp(swing.mz*.5+swing.vz*1.5,-35,35);dirtyPositions=true;picked=null;pickInfo=null;wiggle=0;slip=true;lastResult={ok:false,reason,type:p.type};note(reason==='top'?'GRIP SHOOK LOOSE AT THE TOP':reason==='travel'?'SLIPPED BEFORE THE CHUTE':'SLIPPED - AIM CLOSER TO CENTRE',4)}
  function settle(dt){
   const movable=live().filter(p=>p!==picked&&p!==heldAnim?.p);
   for(const p of movable){
-   if(p.h>0||Math.abs(p.vh)>.1){p.vh-=dt*112;p.h+=p.vh*dt;if(p.h<=0){p.h=0;p.vh=Math.abs(p.vh)>8?-p.vh*.19:0;p.vx*=.58;p.vz*=.58;dirtyPositions=true}}
+   if(p.h>0||Math.abs(p.vh)>.1){p.vh-=dt*112;p.h+=p.vh*dt;if(p.h<=0){p.h=0;const impact=Math.abs(p.vh);p.vh=impact>8?-p.vh*.19:0;p.vx*=.58;p.vz*=.58;if(impact>18){for(const b of movable){if(p===b||b.h>2)continue;const dx=b.x-p.x,dz=b.z-p.z,n=Math.max(.8,Math.hypot(dx,dz)),reach=clawPrizeDef(p.type).radius+clawPrizeDef(b.type).radius+2;if(n<reach){const force=Math.min(18,impact*.25)*(1-n/reach);b.vx+=dx/n*force;b.vz+=dz/n*force;}}}dirtyPositions=true}}
    if(Math.abs(p.vx)+Math.abs(p.vz)>.08){p.x+=p.vx*dt;p.z+=p.vz*dt;p.vx*=Math.pow(.14,dt);p.vz*=Math.pow(.14,dt);dirtyPositions=true}
    const at=clawFloorPosition(p.x,p.z,clawPrizeDef(p.type).radius);if(at.x!==p.x)p.vx*=-.38;if(at.z!==p.z)p.vz*=-.38;Object.assign(p,at);
   }
@@ -111,10 +125,10 @@ export function createClawGame({canvas=null,game=null,hero=null,playerId=null,se
  // objects gently aside; the properly centred candidate remains grippable.
  function nudgeClaw(dt,firmness){
   if(descent<.72)return;
-  const centered=clawGripTarget(live(),x,z)?.p;
+  const h=hook(),centered=clawGripTarget(live(),h.x,h.z)?.p;
   for(const p of live()){
    if(p===picked||p===centered||p.h>2)continue;
-   const def=clawPrizeDef(p.type),dx=p.x-x,dz=(p.z-z)*1.16,d=Math.hypot(dx,dz),reach=def.radius+lerp(6.6,2.1,close);
+   const def=clawPrizeDef(p.type),dx=p.x-h.x,dz=(p.z-h.z)*1.16,d=Math.hypot(dx,dz),reach=def.radius+lerp(6.6,2.1,close);
    if(d>=reach)continue;
    const nx=d>.001?dx/d:1,nz=d>.001?dz/d/1.16:0;
    const push=(reach-d)*55*firmness*dt/Math.max(.5,def.mass);
@@ -132,21 +146,22 @@ export function createClawGame({canvas=null,game=null,hero=null,playerId=null,se
  function tick(dt,input){
   if(mode!=='playing')return;time+=dt;noticeTime=Math.max(0,noticeTime-dt);settle(dt);
   if(phase==='aim'){
-   const dx=Number(input.x)||0,dz=Number(input.y)||0,mag=Math.hypot(dx,dz);
+   const beforeX=x,beforeZ=z,dx=Number(input.x)||0,dz=Number(input.y)||0,mag=Math.hypot(dx,dz);
    if(mag>.13){target=null;const s=(precision?.32:1)/Math.max(1,mag);x=clamp(x+dx*s*34*dt,7,93);z=clamp(z+dz*s*29*dt,6,58)}
    else if(target){const ax=target.x-x,az=target.z-z,d=Math.hypot(ax,az);if(d<.05){x=target.x;z=target.z;target=null}else{const k=Math.min(1,40*dt/d);x+=ax*k;z+=az*k}}
-   lastAim={x,z};if(dirtyPositions&&live().every(still)&&((settleClock+=dt)>.3)){synchronize(true);settleClock=0}
+   aimVx=(x-beforeX)/dt;aimVz=(z-beforeZ)/dt;pendulum(dt,aimVx,aimVz);if(Math.hypot(aimVx,aimVz)<.001){aimQuiet+=dt;if(aimQuiet>=.85)resetDropSwing();}else aimQuiet=0;lastAim={x,z};if(dirtyPositions&&live().every(still)&&((settleClock+=dt)>.3)){synchronize(true);settleClock=0}
    return
   }
   elapsed+=dt;
-  if(phase==='lowering'){descent=smooth(clamp(elapsed/.73,0,1));nudgeClaw(dt,.7);if(elapsed>=.73){descent=1;phase='closing';elapsed=0}}
-  else if(phase==='closing'){const t=clamp(elapsed/.36,0,1);close=t<.55?smooth(t/.55)*.82:t<.75?.82:.82+smooth((t-.75)/.25)*.18;nudgeClaw(dt,1.1);if(elapsed>=.36){close=1;chooseOnClose();phase='lifting';elapsed=0}}
-  else if(phase==='lifting'){const t=clamp(elapsed/.8,0,1);descent=1-smooth(t);if(pickInfo)pickInfo.centering=smooth(Math.min(1,t*2));if(picked)updateSwing(dt);if(elapsed>=.8){descent=0;phase='travel';elapsed=0;travelFrom={x,z}}}
+  if(phase==='lowering'){const beforeX=x,beforeZ=z;if(elapsed<=.25){const dx=Number(input.x)||0,dz=Number(input.y)||0,mag=Math.hypot(dx,dz);if(mag>.13){const speed=(precision?.32:1)/Math.max(1,mag);x=clamp(x+dx*34*speed*dt,7,93);z=clamp(z+dz*29*speed*dt,6,58);}}pendulum(dt,(x-beforeX)/dt,(z-beforeZ)/dt);descent=smooth(clamp(elapsed/.98,0,1));nudgeClaw(dt,.7);if(elapsed>=.98){descent=1;phase='closing';elapsed=0}}
+  else if(phase==='closing'){pendulum(dt);const t=clamp(elapsed/.36,0,1);close=t<.55?smooth(t/.55)*.82:t<.75?.82:.82+smooth((t-.75)/.25)*.18;nudgeClaw(dt,1.1);if(elapsed>=.36){close=1;chooseOnClose();phase='lifting';elapsed=0}}
+  else if(phase==='lifting'){pendulum(dt);const t=clamp(elapsed/.8,0,1);descent=1-smooth(t);if(pickInfo)pickInfo.centering=smooth(Math.min(1,t*2));if(picked){updateSwing(dt);if(slipOutcome==='top'&&t>.58){wiggle=Math.sin(elapsed*64)*Math.min(4,(t-.58)*11);if(t>.65)note('HOLDING ON...',1);}}if(elapsed>=.8){descent=0;if(picked&&slipOutcome==='top')releaseFall(picked,'top');phase='travel';elapsed=0;travelFrom={x,z};resetDropSwing()}}
   else if(phase==='travel'){
    const t=clamp(elapsed/1.2,0,1),tx=clamp(t/.84,0,1),tz=clamp((t-.16)/.84,0,1);x=lerp(travelFrom.x,chute.x,smooth(tx));z=lerp(travelFrom.z,chute.z,smooth(tz));if(picked)updateSwing(dt);
-   // No random failure roll. The retained off-center distance and mass set
+   // A seeded slip is selected once per paid attempt. Off-center mass also sets
    // grip strength. A weak, swaying catch can slip on acceleration.
-   if(picked&&pickInfo&&elapsed>.36&&!slip){
+   if(picked&&slipOutcome==='travel'&&t>.22){wiggle=Math.sin(elapsed*64)*Math.min(4,(t-.22)*17);if(t>.32)note('GRIP WOBBLING...',1);if(t>=.49)releaseFall(picked,'travel');}
+   if(picked&&pickInfo&&elapsed>.36&&!slip&&!slipOutcome){
     const sway=Math.hypot(swing.x,swing.z)/7;
     const gripLoss=pickInfo.error*.90+Math.max(0,pickInfo.def.mass-.75)*.19+sway*.26;
     if(gripLoss>1.045)releaseFall(picked);
@@ -208,11 +223,7 @@ export function createClawGame({canvas=null,game=null,hero=null,playerId=null,se
  function glass(a=.14){ctx.save();ctx.globalAlpha=a;poly([[17,33],[49,33],[17,161]],'#d6f7ff');poly([[267,34],[281,34],[236,167],[223,167]],'#c4efff');ctx.restore()}
  function drawPrize(p,pos=null,carried=false,overrideSize=null){
   const def=clawPrizeDef(p.type),s=pos||project(p.x,p.z,10+p.h),size=overrideSize??Math.round(def.size*(.93+p.z/200));
-  if(!carried){
-   const sh=project(p.x,p.z,0),sx=size*(def.kind==='weapon'?.38:.30),sy=def.kind==='weapon'?2:3;
-   ctx.save();ctx.globalAlpha=p.h>2?.23:.55;
-   poly([[sh.x-sx,sh.y],[sh.x-sx+2,sh.y-sy],[sh.x+sx-2,sh.y-sy],[sh.x+sx,sh.y],[sh.x+sx-2,sh.y+sy],[sh.x-sx+2,sh.y+sy]],'#151725');ctx.restore();
-  }
+  // Shadows are painted together before the pile; overlapping silhouettes retain one opacity.
   if(!drawSolidClawPrize(ctx,p,s.x,s.y,size)){
    const col=ITEMS[p.type]?.color||'#d1bc86';
    fill(s.x-6,s.y-7,12,16,'#483b48');fill(s.x-6,s.y-10,12,15,col);fill(s.x-3,s.y-12,6,3,'#e9d5a9');fill(s.x-4,s.y-6,2,8,'#d6c8b5')
@@ -237,6 +248,27 @@ export function createClawGame({canvas=null,game=null,hero=null,playerId=null,se
   ctx.restore();
   line(raised[0][0],raised[0][1],raised[1][0],raised[1][1],'#b2d8d8');
   line(raised[1][0],raised[1][1],raised[2][0],raised[2][1],'#aecbd2');
+ }
+ // Reusable native-size mask: one alpha for floor shadow union, and the
+ // crane shadow is clipped to actual material pixels on the top faces.
+ let surfaceMask=null;
+ function pathShadow(c,x,y,sx,sy){
+  c.moveTo(x-sx,y);c.lineTo(x-sx+2,y-sy);c.lineTo(x+sx-2,y-sy);c.lineTo(x+sx,y);c.lineTo(x+sx-2,y+sy);c.lineTo(x-sx+2,y+sy);c.closePath();
+ }
+ function pileShadows(prizes,shadow){
+  ctx.save();ctx.globalAlpha=.48;ctx.fillStyle='#151725';ctx.beginPath();
+  for(const p of prizes){const def=clawPrizeDef(p.type),size=Math.round(def.size*(.93+p.z/200)),sh=project(p.x,p.z,0);pathShadow(ctx,sh.x,sh.y,size*(def.kind==='weapon'?.38:.30),def.kind==='weapon'?2:3);}
+  if(!clawChuteContains(x,z))pathShadow(ctx,shadow.x,shadow.y,8,3);ctx.fill();ctx.restore();
+ }
+ function craneShadowFaces(prizes,shadow){
+  if(clawChuteContains(x,z)||typeof document==='undefined')return;
+  const near=prizes.filter(p=>Math.abs(project(p.x,p.z,0).x-shadow.x)<21&&Math.abs(project(p.x,p.z,0).y-shadow.y)<12);
+  if(!near.length)return;
+  if(!surfaceMask){surfaceMask=document.createElement('canvas');surfaceMask.width=384;surfaceMask.height=216;}
+  const c=surfaceMask.getContext('2d');c.clearRect(0,0,384,216);c.globalCompositeOperation='source-over';
+  for(const p of near){const def=clawPrizeDef(p.type),q=project(p.x,p.z,10+p.h),size=Math.round(def.size*(.93+p.z/200));drawSolidClawPrize(c,p,q.x,q.y,size);}
+  c.globalCompositeOperation='source-in';c.fillStyle='#1a2231';c.beginPath();pathShadow(c,shadow.x,shadow.y-8,8,4);c.fill();
+  c.globalCompositeOperation='source-over';ctx.save();ctx.globalAlpha=.31;ctx.drawImage(surfaceMask,0,0);ctx.restore();
  }
  function drawChuteFront(){
   const rim=chuteCorners(2,20,44,59,3),floor=chuteCorners(2,20,44,59);
@@ -276,8 +308,8 @@ export function createClawGame({canvas=null,game=null,hero=null,playerId=null,se
   for(let i=0;i<Math.min(2,lines.length);i++)text(lines[i].slice(0,max),x,y+i*9,'#eed1aa',7);
  }
  function clawPosition(){
-  const q=project(x,z,0),top=railY(z),tip=lerp(top+22,q.y-8,descent);
-  return {x:q.x,y:tip,top}
+  const h=hook(),q=project(h.x,h.z,0),cart=project(x,z,0),top=railY(z),tip=lerp(top+22,q.y-8,descent);
+  return {x:q.x,y:tip,top,cartX:cart.x}
  }
  function render(){
   if(!ctx||disposed)return false;
@@ -285,7 +317,7 @@ export function createClawGame({canvas=null,game=null,hero=null,playerId=null,se
   // Cabinet marquee, glass well, chrome/aluminium side rails and coin-free prize chute.
   fill(0,0,384,20,'#271f33');fill(0,19,384,1,'#d09967');
   fill(5,3,4,13,'#e7a360');fill(11,3,2,13,'#f7d5a2');
-  text('PRIZE CLAW',18,3,'#ffe3a2',13);text('FELIX’S ARCADE',285,6,'#b4dbd5',8,'right');fill(296,3,2,13,'#65bdb5');text('FREE PLAY',377,5,'#a4d7c2',9,'right');
+  text('PRIZE CLAW',18,3,'#ffe3a2',13);text('FELIX’S ARCADE',285,6,'#b4dbd5',8,'right');fill(296,3,2,13,'#65bdb5');text('1G/DROP '+arcadeGold(owner)+'G',377,5,'#a4d7c2',8,'right');
   frame(4,22,289,150,'#a9825f','#1c2434');fill(7,25,283,145,'#202c3e');
   // Lit alloy bevels and small structural corner fasteners stay stationary
   // when the trolley moves. The little rear glass corner is inset.
@@ -305,28 +337,25 @@ export function createClawGame({canvas=null,game=null,hero=null,playerId=null,se
   // The steel boundary is visible at floor level, distinct from the glass.
   line(41,103,12,166,'#b5a1b0',2);line(261,103,290,166,'#bdabba',2);
   drawChute();
-  const shadow=project(x,z);
-  // Only a physically grounded soft shadow: no colored target boxes,
-  // rarity glints, reticles, alignment meters or selectable prize outlines.
-  if(!clawChuteContains(x,z)){
-   ctx.save();ctx.globalAlpha=.55;
-   poly([[shadow.x-8,shadow.y],[shadow.x-5,shadow.y-3],[shadow.x+5,shadow.y-3],[shadow.x+8,shadow.y],[shadow.x+5,shadow.y+3],[shadow.x-5,shadow.y+3]],'#231e2d');ctx.restore()
-  }
-  for(const p of live().filter(p=>p!==picked&&p!==heldAnim?.p).sort((a,b)=>a.z-b.z))drawPrize(p);
+  const h=hook(),shadow=project(h.x,h.z);
+  // The full footprint is a single nonzero winding union with one alpha.
+  const pile=live().filter(p=>p!==picked&&p!==heldAnim?.p).sort((a,b)=>a.z-b.z);
+  pileShadows(pile,shadow);for(const p of pile)drawPrize(p);craneShadowFaces(pile,shadow);
   // Crane rails, trolley and tension cable. Floor shadow moves separately from crane depth.
   line(42,27,12,46,'#a3bec7',3);line(261,27,290,46,'#a3bec7',3);line(42,27,261,27,'#bdd7d8',2);line(12,46,290,46,'#718995',2);
   const q=clawPosition(),depthWidth=BACK_W+z*.96;
   line(CX-depthWidth/2,q.top,CX+depthWidth/2,q.top,'#526f82',5);line(CX-depthWidth/2,q.top-2,CX+depthWidth/2,q.top-2,'#c6d6d7',2);
-  frame(q.x-8,q.top-5,16,10,'#d2b17d','#678297');fill(q.x-6,q.top-4,12,2,'#f2db9d');fill(q.x-5,q.top+3,10,3,'#354857');
-  line(q.x,q.top+6,q.x,q.y-5,'#182535',2);line(q.x+1,q.top+6,q.x+1,q.y-5,'#bbd4d4');
+  frame(q.cartX-8,q.top-5,16,10,'#d2b17d','#678297');fill(q.cartX-6,q.top-4,12,2,'#f2db9d');fill(q.cartX-5,q.top+3,10,3,'#354857');
+  line(q.cartX,q.top+6,q.x,q.y-5,'#182535',2);line(q.cartX+1,q.top+6,q.x+1,q.y-5,'#bbd4d4');
   const spread=lerp(12,4,close);
   // A third/rear finger first, then the visible front jaws; the close
   // silhouette changes with the actual motor phases instead of a scale trick.
   line(q.x,q.y-1,q.x+Math.round(spread*.42),q.y+3,'#8998a7',3);
   line(q.x+Math.round(spread*.42),q.y+3,q.x+2,q.y+11,'#506779',2);
   frame(q.x-6,q.y-7,12,8,'#d8c3a1','#788e93');fill(q.x-4,q.y-7,8,2,'#f5dfb7');
+  if(picked){const remain=1-(pickInfo?.centering||0),offX=(pickInfo?.offX||0)*remain+swing.x+wiggle,offZ=(pickInfo?.offZ||0)*remain+swing.z;drawPrize(picked,{x:q.x+offX*2.35,y:q.y+12+offZ*.85},true)}
   for(const sign of [-1,1]){line(q.x+sign*5,q.y,q.x+sign*spread,q.y+6,'#d6d4c6',3);line(q.x+sign*spread,q.y+6,q.x+sign*(spread-2),q.y+14,'#a9bec0',2);line(q.x+sign*(spread-2),q.y+14,q.x+sign*(spread-5),q.y+15,'#f7e4ba',2)}
-  if(picked){const remain=1-(pickInfo?.centering||0),offX=(pickInfo?.offX||0)*remain+swing.x,offZ=(pickInfo?.offZ||0)*remain+swing.z;drawPrize(picked,{x:q.x+offX*2.35,y:q.y+12+offZ*.85},true)}
+
   if(heldAnim&&fallProgress<.57){
    const target=project(chute.x,chute.z,0),t=clamp(fallProgress/.57,0,1),fy=lerp(q.y+13,target.y+22,t*t);
    // The shaft occludes the descending prize before the front pocket
@@ -335,7 +364,7 @@ export function createClawGame({canvas=null,game=null,hero=null,playerId=null,se
    drawPrize(heldAnim.p,{x:target.x,y:fy},true);ctx.restore()
   }
   drawChuteFront();
-  glass(.09);fill(7,27,3,143,'#71939e');fill(288,27,3,143,'#71939e');fill(9,27,280,2,'#91b3bf');fill(9,168,280,2,'#d3bd94');
+  glass(.09);ctx.save();ctx.globalAlpha=.06+Math.abs(x-50)*.001;poly([[12+x*.16,29],[18+x*.16,29],[42+z*.24,168],[35+z*.24,168]],'#ecf7ff');ctx.restore();fill(7,27,3,143,'#71939e');fill(288,27,3,143,'#71939e');fill(9,27,280,2,'#91b3bf');fill(9,168,280,2,'#d3bd94');
   // Simple score/status panel, no target selection hint. The full collection
   // tray occupies the front compartment instead of the old text strip.
   frame(299,22,81,150,'#8b665e','#272737');
@@ -350,7 +379,7 @@ export function createClawGame({canvas=null,game=null,hero=null,playerId=null,se
   frame(177,175,203,38,'#735961','#221d30');
   text('STICK AIM    A DROP    X CLAIM',183,179,'#c5d7c8',7);
   text('X FINE AIM WHEN TRAY EMPTY',183,189,'#9bb0b8',6);
-  smallNotice(noticeTime>0?notice:held().length?'PRIZE READY IN POCKET':'FREE PLAY - AIM THE SHADOW',183,199,44);
+  smallNotice(noticeTime>0?notice:held().length?'PRIZE READY IN POCKET':'1 GOLD / DROP - AIM THE SHADOW',183,199,44);
   if(mode==='title'){ctx.save();ctx.globalAlpha=.78;fill(37,47,228,26,'#201527');ctx.restore();text('A START  •  TOUCH AIM',151,55,'#ffe2a6',12,'center')}
   if(mode==='paused'){ctx.save();ctx.globalAlpha=.8;fill(0,0,384,216,'#181322');ctx.restore();frame(84,76,216,59,'#b39576','#282235');text('PAUSED',192,84,'#ffe3ae',18,'center');text('RESUME OR EXIT',192,112,'#b8d8cb',10,'center')}
   if(mode==='won'||mode==='lost'){ctx.save();ctx.globalAlpha=.78;fill(0,0,384,216,'#181322');ctx.restore();frame(46,75,292,65,'#b39576','#282235');text(mode==='won'?'MACHINE EMPTY':'NO ACTIVE ADVENTURE',192,83,'#ffe2ad',15,'center');text(mode==='won'?'RESTOCKS IN A NEW ADVENTURE':'RETURN TO WILDBOUND',192,112,'#b8d8cb',10,'center')}

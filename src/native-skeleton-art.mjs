@@ -1,6 +1,7 @@
 import {limb,ellipse} from './player-motion.mjs';
 import {drawWreckPirateHat} from './pirate-wreck-hat.mjs';
 import {drawTurnaroundSkull} from './explorer-turnaround-art.mjs';
+import {drawWitchHat} from './witch-hat-art.mjs';
 
 // Bones follow the same animated attachment points as the living humanoid.
 // Paired forearm/shin bones and open rib gaps distinguish this from a grey body.
@@ -86,21 +87,12 @@ function paintSkeletonSkull(c,p,d,pal,visible){
  for(const x of [-2,0,2])rect(x,4,1,2,cream);
 }
 
-// Broad, readable witch-hat silhouette for the wizard study. The stepped
-// crown bends toward the facing in profile; rear views keep the brim closed.
-export function drawSkeletonWizardHat(c,h,d){
- const px=(x,y,w,color)=>{c.fillStyle=color;c.fillRect(Math.round(h.x+x),Math.round(h.y+y),w,1);};
- const ink='#211e2b',shade='#382b43',body='#51405e',light='#9a7daf',teal='#54d8c8';
- const profile=d===2||d===6,sign=d===2?-1:1;
- if(profile){
-  px(-sign*8,-8,16,ink);px(-sign*7,-7,14,shade);
-  px(-sign*7,-10,9,body);px(-sign*6,-12,8,body);px(-sign*4,-14,7,shade);px(-sign*1,-16,6,shade);px(sign*3,-18,4,ink);
-  px(sign*4,-18,2,light);px(-sign*6,-12,4,light);px(-sign*7,-7,9,light);
-  px(-sign*9,-6,18,ink);px(-sign*8,-6,15,teal);
- }else{
-  px(-8,-9,16,ink);px(-7,-8,14,shade);
-  px(-4,-10,9,body);px(-6,-11,13,body);px(-7,-12,14,shade);px(-6,-13,12,shade);px(-5,-14,9,body);px(-4,-15,6,body);px(-3,-16,3,light);
-  px(-9,-7,18,ink);px(-8,-7,16,teal);px(-7,-8,10,light);
-  if(d===4){px(-6,-9,12,shade);px(-5,-12,9,body);}
- }
+// Actual purchasable plum witch hat, fitted to the smaller native skeletal
+// skull. Keep the existing hat's authored eight directional silhouettes,
+// felt shading, leather band, metal clasp, and render-only cloth motion.
+// The native living fit sits lower; raise the skull-local anchor so sockets
+// and jaw remain uncovered, including the lower nape brim in north views.
+export function drawSkeletonWizardHat(c,h,d,motion){
+ const lift=[3,3,3,5,6,5,3,3][d]??3;
+ return drawWitchHat(c,{x:h.x,y:h.y-lift},d,'witch_hat_plum',motion);
 }

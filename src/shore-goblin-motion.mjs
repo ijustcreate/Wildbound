@@ -53,7 +53,8 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
  const frame=Number.isFinite(a.playerFrame)?a.playerFrame:a.hp<=0?Math.min(clip.length-1,(a.deathTimer??a.deathTime??0)*clip.fps):Number.isFinite(a.poseTime)?a.poseTime*(clip.length-1):t*clip.fps;
  const paddle=a.swimming&&a.hp>0&&['idle','run','walk','guard','spell_prepare'].includes(action);
  const pose=suppliedPose||(a.merlockSleeping?shoreSleepPose(m,a,t):paddle?shoreSwimPose(m,a,t):poseAt(m,action,frame)),p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)]));
- const pal={...m.palette,...(a.shoreColor===undefined?{}:SHORE_COLORS[((a.shoreColor%3)+3)%3])},q=[],role=a.shoreRole||'spear';
+ const frog=!!m.frogBody;
+ const pal={...m.palette,...(frog||a.shoreColor===undefined?{}:SHORE_COLORS[((a.shoreColor%3)+3)%3])},q=[],role=a.shoreRole||'spear';
  const add=(bone,id,bones,fn,depth=p[bone].depth,attachmentOrder)=>{if(m.visibility?.[bone]?.[d]!==false)q.push({bone,id,bones,depth,fn,attachmentOrder});};
  const normalize=v=>{const n=Math.hypot(...v)||1;return v.map(x=>x/n);},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],subtract=(a,b)=>a.map((v,i)=>v-b[i]);
  const forward=normalize(subtract(pose.nose,pose.head)),rawUp=subtract(pose.headTop,pose.head),dot=rawUp.reduce((s,v,i)=>s+v*forward[i],0),up=normalize(rawUp.map((v,i)=>v-forward[i]*dot)),side=normalize(cross(forward,up));
@@ -84,8 +85,9 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
     [p['ankle'+s],p['foot'+s],1.4,1.7,pal.body]]);
    const foot=pose['foot'+s],fwd=normalize(subtract(foot,pose['ankle'+s])),lateral=normalize(cross(fwd,bodyUp));
    const toe=(x,y)=>projectPoint(foot.map((v,i)=>v+lateral[i]*x+fwd[i]*y),d);
-   const outline=[[-3,-2],[3,-2],[4.5,4],[2,3],[1.5,5],[0,3.5],[-2,5],[-2.5,3],[-5,4]].map(v=>toe(...v));polygon(outline,pal.outline);
-   polygon([[-2,-1],[2,-1],[3.5,3],[1,3],[0,4],[-2,3],[-3.5,3]].map(v=>toe(...v)),pal.fin);
+   const outline=[[-3,-2],[3,-2],[4.5,4],[2,3],[1.5,5],[0,3.5],[-2,5],[-2.5,3],[-5,4]].map(([x,y])=>toe(x*(frog?1.15:1),y));polygon(outline,pal.outline);
+   polygon([[-2,-1],[2,-1],[3.5,3],[1,3],[0,4],[-2,3],[-3.5,3]].map(([x,y])=>toe(x*(frog?1.15:1),y)),pal.fin);
+   if(frog)for(const x of [-3,0,3]){const k=toe(x,3.3);ellipse(c,k.x,k.y,1,1,pal.finLight);}
   },(p['hip'+s].depth+p['foot'+s].depth)/2);
   add('shoulder'+s,'Shore arm '+s,['shoulder'+s,'elbow'+s,'hand'+s],()=>{
    const arm=[[p['shoulder'+s],p['elbow'+s],m.shape.armWidth*.9,m.shape.armWidth*.58,pal.body],
@@ -96,7 +98,7 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
    const h=p['hand'+s],elbow=p['elbow'+s],span=Math.hypot(h.x-elbow.x,h.y-elbow.y)||1;
    const tip={x:h.x+(h.x-elbow.x)*2.6/span,y:h.y+(h.y-elbow.y)*2.6/span};
    paintExplorerPart(c,'palm',{k:pal.outline,s:pal.shade,b:pal.fin,l:pal.finLight},h,tip,4.7,d>=5);
-   for(const k of [-1,0,1])pixelLine(c,{x:h.x+k*1.4,y:h.y+1},{x:h.x+k*2,y:h.y+3.5-Math.abs(k)},pal.fin,1.5);
+   for(const k of [-1,0,1]){const end={x:h.x+k*(frog?2.7:2),y:h.y+3.5-Math.abs(k)};pixelLine(c,{x:h.x+k*1.4,y:h.y+1},end,pal.fin,1.5);if(frog)ellipse(c,end.x,end.y,.9,.9,pal.finLight);}
   },(p['hand'+s].depth+p['shoulder'+s].depth)/2);
  }
  add('chest','Shore neck',['chest','head'],()=>{
@@ -121,6 +123,16 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
  },p.pelvis.depth+.3);
  add('head','Shore skull',['head','headTop','nose'],()=>{
   const w=m.shape.headWidth*.84,h=m.shape.headHeight*.82;
+  if(frog){
+   // Broad low amphibian skull, raised paired orbital domes, no fins or crest.
+   volume(head,0,2,-.5,w*1.17,7.6,h*.66,pal.outline);
+   volume(head,0,2,-.15,w*1.17-.9,6.9,h*.66-.6,pal.body);
+   volume(head,-.5,1.6,1.25,w*.89,5.4,h*.46,pal.light);
+   volume(head,0,6.4,-2.4,w*.85,3.5,2.7,pal.body);
+   if(rear)for(const sign of [-1,1]){const e=head(sign*m.shape.headWidth*.64,1.7,4.0);ellipse(c,e.x,e.y,4.0,3.3,pal.shade);ellipse(c,e.x,e.y-.15,3.35,2.7,pal.body);ellipse(c,e.x-.3,e.y-1.3,1.9,1.1,pal.light);}
+   if(!rear){const n1=head(-1.8,8.4,-.9),n2=head(1.8,8.4,-.9);for(const n of [n1,n2]){c.fillStyle=pal.shade;c.fillRect(Math.round(n.x),Math.round(n.y),1,1);}}
+   return;
+  }
   volume(head,0,1.5,.8,w,7,h,pal.outline);
   volume(head,0,1.5,1,w-1,6.3,h-.7,pal.body);
   volume(head,-1,1.2,2.2,w-2,5,h*.55,pal.light);
@@ -135,7 +147,7 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
   // A rounded lower throat keeps the pale underside readable beneath it.
   volume((x,y,z)=>at(pose.jaw,x,y,z),0,-1,-3,4.8,3.3,5,pal.cream);
  },p.head.depth+.4,{anchors:['Shore skull'],behind:false});
- add('crest','Shore dorsal crest',['crest','crestTip'],()=>{
+ if(!frog)add('crest','Shore dorsal crest',['crest','crestTip'],()=>{
   const expected=head(0,-3.2,6),offset={x:p.crest.x-expected.x,y:p.crest.y-expected.y},fan=points=>points.map(v=>{const p=head(...v);return {x:p.x+offset.x,y:p.y+offset.y};});
   // Three joined longitudinal spines plus small lateral spines retain thickness
   // and a recognizable silhouette from behind; no single triangular sail.
@@ -143,12 +155,23 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
   for(const points of fins){const projected=fan(points);polygon(hull(projected.flatMap(p=>[{x:p.x-1,y:p.y},{x:p.x+1,y:p.y}])),pal.outline);polygon(projected,pal.fin);pixelLine(c,projected[0],projected[1],pal.finLight,1);}
  },p.head.depth+(rear?3:-2));
  for(const s of ['L','R']){
-  add('fin'+s,'Shore cheek fin '+s,['fin'+s],()=>{
+  if(!frog)add('fin'+s,'Shore cheek fin '+s,['fin'+s],()=>{
    const sign=s==='L'?1:-1,origin=pose['fin'+s],fn=v=>at(origin,...v);
    polygon([[0,0,-1],[sign*4,-5,3],[sign*3,-3,-1],[sign*2,-5,-3],[0,-1,-3]].map(fn),pal.outline);
    polygon([[sign*.7,-.6,-1],[sign*3,-3.8,1.5],[sign*2,-2.5,-1],[sign*1.5,-3.4,-2]].map(fn),pal.fin);
   },p['fin'+s].depth+.2);
   const eye='eye'+s;add(eye,'Shore eye '+s,[eye],()=>{
+   if(frog){
+    const sign=s==='L'?1:-1,ex=m.shape.headWidth*.68*sign,eyeCenter=head(ex,2.6,4.2);
+    // Back view shows the green bulges without painting eyes through the skull.
+    const far=(d===2&&s==='R')||(d===6&&s==='L');if(far)return;
+    const w=3.7;
+    ellipse(c,eyeCenter.x,eyeCenter.y,w+1,w+1,pal.shade);ellipse(c,eyeCenter.x,eyeCenter.y,w,w,pal.body);
+    if(!rear){ellipse(c,eyeCenter.x,eyeCenter.y,w-.8,w-1.0,pal.eye);if(a.merlockSleeping){pixelLine(c,{x:eyeCenter.x-2,y:eyeCenter.y},{x:eyeCenter.x+2,y:eyeCenter.y},pal.shade,1);return;}
+     pixelLine(c,{x:eyeCenter.x-2,y:eyeCenter.y+.3},{x:eyeCenter.x+2,y:eyeCenter.y+.3},pal.outline,1.6);c.fillStyle=pal.bone;c.fillRect(Math.round(eyeCenter.x-1),Math.round(eyeCenter.y-1.8),1,1);}
+    else ellipse(c,eyeCenter.x-.5,eyeCenter.y-1.2,w*.52,w*.35,pal.light);
+    return;
+   }
    const e=p[eye];if(a.merlockSleeping){pixelLine(c,{x:e.x-2,y:e.y},{x:e.x+2,y:e.y},pal.shade,1.5);return;}
    const visibleFar=(d===1&&s==='R')||(d===7&&s==='L'),width=visibleFar?2.2:3.2;
    ellipse(c,e.x,e.y,width+1,4.6,pal.shade);ellipse(c,e.x,e.y,width,3.7,pal.eye);
@@ -158,13 +181,19 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
  }
  add('jaw','Shore jaw',['jaw'],()=>{
   const jaw=(x,y,z)=>at(pose.jaw,x,y,z);
-  volume(jaw,0,2,-.2,6.3,4,2.5,pal.outline);volume(jaw,0,2,0,5.7,3.5,1.9,pal.cream);
+  volume(jaw,0,2,-.2,frog?7.2:6.3,4,2.5,pal.outline);volume(jaw,0,2,0,frog?6.5:5.7,3.5,1.9,pal.cream);
  },p.jaw.depth+1);
  add('mouth','Shore mouth',['mouth'],()=>{
   const j=p.mouth,profile=d===2||d===6,diagonal=d===1||d===7,rx=profile?3.8:diagonal?5.2:6.3,ry=2.8;
   const u=normalize([head(0,0,1).x-head(0,0,0).x,head(0,0,1).y-head(0,0,0).y,0]),right={x:-u[1],y:u[0]};
   const mouth=(x,y)=>({x:j.x+right.x*x+u[0]*y,y:j.y+right.y*x+u[1]*y});
   const ring=(x,y,color)=>{const points=[];for(let i=0;i<12;i++){const a=i*Math.PI/6;points.push(mouth(Math.cos(a)*x,Math.sin(a)*y));}polygon(points,color);};
+  if(frog){
+   const opened=/attack|bite|cast|spell|cry/.test(action),width=rx*1.08;
+   if(opened){ring(width,ry*.75,pal.outline);ring(width-.6,ry*.55,pal.mouth);pixelLine(c,mouth(-width*.5,-.6),mouth(width*.5,-.6),'#a97a66',1);}
+   else{pixelLine(c,mouth(-width,0),mouth(-width*.48,-.7),pal.shade,1.5);pixelLine(c,mouth(-width*.48,-.7),mouth(width*.5,-.7),pal.shade,1.5);pixelLine(c,mouth(width*.5,-.7),mouth(width,0),pal.shade,1.5);}
+   return;
+  }
   ring(rx+1,ry+1,pal.outline);ring(rx,ry,pal.mouth);
   for(const x of profile?[-1,1]:[-rx*.65,0,rx*.65])polygon([mouth(x-.7,ry-.5),mouth(x+.7,ry-.5),mouth(x,ry-2)],pal.bone);
   pixelLine(c,mouth(-rx*.5,-ry+.5),mouth(rx*.5,-ry+.5),pal.fin,1);

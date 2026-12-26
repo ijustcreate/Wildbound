@@ -1,3 +1,4 @@
+import {cemeteryCandleSources} from './cemetery-candle-sources.mjs';
 import {COTTAGE} from './keeper-cottage.mjs';
 import {yewVotive} from './regions/cemetery/cemetery-tree-art.mjs';
 import {vaultIndex,vaultColors} from './cemetery-vaults.mjs';
@@ -22,7 +23,7 @@ export function cemeteryLights(props,mist,dark,time){
   const flame=(dx,z,radius)=>sources.push({owner:lightOwner(p),x:p.x+dx*scale,y:p.rootY??p.y,
    height:z*scale,radius,intensity:(p.kind==='cemetery_gate'?.76:.54)*dark,color:'#ffb460',flicker:.94+.06*Math.sin(time*9+p.x+dx)});
   if(p.kind===COTTAGE){flame(-45,24,104);flame(45,24,104);}
-  if(p.kind==='grave_candles')flame(p.variant?0:-4,14,76);
+  if(p.kind==='grave_candles')sources.push(...cemeteryCandleSources(p,time,dark));
   if(p.kind==='mausoleum'){
    flame(-34,19,96);flame(34,19,96);
    sources.push({owner:lightOwner(p),x:p.x,y:p.rootY??p.y,height:104*scale,
@@ -87,7 +88,7 @@ function surface(width,height,edge=false){
 // light, moving mist, damage or an editor pass always uses live compositing.
 const litProps=new Map();
 let retainedPixels=0;
-function retainedProp(p,frame,sky,mist,time,x,y,half){
+function retainedProp(p,frame,sky,mist,time,x,y,half,warmTree){
  if(!Number.isFinite(time)||mist||p.hp<p.maxHp||p.harvest||p.chipped)return;
  if(tree(p)?!(p.size>0&&p.size<=180):!['gravestone','cemetery_fence','grave_fence','grave_briar'].includes(p.kind))return;
  for(const s of frame.sources){
@@ -100,7 +101,7 @@ function retainedProp(p,frame,sky,mist,time,x,y,half){
  const briar=p.kind==='grave_briar';
  const key=[p.kind,p.x,p.y,p.rootY,p.size,p.seed,p.treeType,p.votive,p.wildCemeteryScale,p.variant,p.orientation,p.tilt,p.moss,
    p.rose,p.picked,p.roseBud,p.flowers,sky.moon,Math.floor(sky.strength*48+phase),
-   Math.floor(sky.x*48+phase),Math.floor(sky.y*48+phase),briar?Math.floor(time*5+phase):0].join('/');
+   Math.floor(sky.x*48+phase),Math.floor(sky.y*48+phase),briar?Math.floor(time*5+phase):tree(p)&&p.size>92&&!warmTree?Math.floor(time*5+phase)%25:0].join('/');
  let slot=litProps.get(p);
  if(slot?.key===key)return slot;
  if(!slot){
@@ -115,12 +116,12 @@ function retainedProp(p,frame,sky,mist,time,x,y,half){
  return slot;
 }
 export function paintCemeteryProp(ctx,p,frame,sky,mist,paint,view,warmTree,time){
- if(!sky||!p.graveyard||!live(p)||p.size>512)return paint(ctx);
+ if(!sky||!p.graveyard||(!live(p)&&!(tree(p)&&(p.falling||p.fallen||p.depleted)&&!p.destroyed))||p.size>512)return paint(ctx);
  const tall=tree(p),low=shrub(p),wide=p.kind==='cemetery_gate',building=p.kind==='mausoleum'||p.kind===COTTAGE;
  const ghost=p.kind==='resident'&&typeof p.id==='number';
- const half=ghost?48:tall?Math.ceil(p.size*.95+12):wide?120:building?Math.ceil(p.width/2+18):low?26:36;
+ const half=ghost?48:tall?Math.ceil(p.size*(p.falling?1.6:.95)+12):wide?120:building?Math.ceil(p.width/2+18):low?26:36;
  const up=ghost?74:tall?Math.ceil(p.size*1.4+16):building?Math.ceil(p.height+50):wide?88:low?42:64;
- const down=wide?64:24,w=half*2,h=up+down;
+ const down=tall&&p.falling?Math.ceil(p.size*.9+24):wide?64:24,w=half*2,h=up+down;
  const x=Math.round(p.x),y=Math.round(p.rootY??p.y),left=x-half,top=y-up;
  // Keep tree pose requests warm even when only the next camera move
  // will reveal the canopy. Skip the lighting and rim passes offscreen.
@@ -128,7 +129,7 @@ export function paintCemeteryProp(ctx,p,frame,sky,mist,paint,view,warmTree,time)
   if(tall)warmTree?.();
   return;
  }
- const cached=retainedProp(p,frame,sky,mist,time,x,y,half);
+ const cached=live(p)?retainedProp(p,frame,sky,mist,time,x,y,half,warmTree):null;
  // Warming the stream on hits preserves its normal readiness and LRU
  // behavior. A new full-resolution tree invalidates its preview immediately.
  const source=cached&&tall?warmTree?.():null;

@@ -5,12 +5,13 @@ import {give,ITEMS} from '../src/items.mjs';
 import {enterWildLandsByFloo} from '../src/lobby-floo.mjs';
 import {FELIX_ARCADE_ROOM} from '../src/felix-arcade-layout.mjs';
 import {saveSession,restoreSession} from '../src/session.mjs';
-import {createClawStock,ensureClawStock,sanitizeClawStock,awardClawPrize,reserveClawPrize,claimHeldClawPrize,clawPrizeDef,CLAW_CHUTE,clawChuteContains} from '../src/felix-arcade-claw-stock.mjs';
+import {createClawStock,ensureClawStock,sanitizeClawStock,awardClawPrize,reserveClawPrize,claimHeldClawPrize,clawPrizeDef,CLAW_CHUTE,clawChuteContains,clawSlipOutcome,CLAW_FRESH_STOCK_COUNT} from '../src/felix-arcade-claw-stock.mjs';
+import {clawExtrusionPixel,clawPrizeArtSpec} from '../src/felix-arcade-claw-art.mjs';
 import {createClawGame,clawGripTarget} from '../src/felix-arcade-claw.mjs';
 const count=(p,t)=>p.inventory.filter(i=>i?.type===t).reduce((n,i)=>n+i.qty,0)
 function newNative(random=.42){
  const g=new Game(()=>random,{deferWorld:true}),p=g.addPlayer('keyboard','Explorer'),q=g.addPlayer('pad:1','Friend');
- p.profileId='portrait-player-a';q.profileId='portrait-player-b';give(p.inventory,'floo_powder',2);
+ p.profileId='portrait-player-a';q.profileId='portrait-player-b';p.coins=q.coins=100;give(p.inventory,'floo_powder',2);
  assert.equal(enterWildLandsByFloo(g,p,FELIX_ARCADE_ROOM).ok,true);g.trainTest.preparing=false;
  return {g,p,q}
 }
@@ -27,7 +28,7 @@ test('native new expedition generates finite shared stock once; reopening and sa
 });
 test('stock has ordinary health supplies, varied weapons, actual jars, few essences and no exclusive developer items',()=>{
  for(let seed=1;seed<=30;seed++){
-  const stock=createClawStock(seed,'claw-test-'+seed);assert.equal(stock.entries.length,18);
+  const stock=createClawStock(seed,'claw-test-'+seed);assert.equal(stock.entries.length,CLAW_FRESH_STOCK_COUNT);
   assert.ok(stock.entries.filter(p=>p.type==='potion').length>=3);
   assert.equal(stock.entries.filter(p=>clawPrizeDef(p.type).kind==='weapon').length,4);
   assert.equal(stock.entries.filter(p=>clawPrizeDef(p.type).kind==='jar').length,3);
@@ -59,9 +60,9 @@ test('mid-lift cancellation and miss never grant; restart and reopen cannot rero
  const item=g.trainTest.felixArcadeClaw.entries.find(p=>p.type==='potion'),before=count(p,item.type);
  aim(machine,item.id);machine.update(.034,{action:true});step(machine,1.4);assert.ok(['closing','lifting'].includes(machine.getState().phase));machine.dispose();
  assert.equal(item.status,'stock');assert.equal(count(p,item.type),before);
- const other=createClawGame({game:g,hero:p});other.start();other.restart();assert.equal(other.getState().remaining,18);
+ const other=createClawGame({game:g,hero:p});other.start();other.restart();assert.equal(other.getState().remaining,CLAW_FRESH_STOCK_COUNT);
  // Far corner, deliberately outside any target radius.
- other.update(.034,{pointerX:15,pointerY:167,pointerTap:true});step(other,3);assert.equal(other.getState().selected,null);const state=drop(other);assert.equal(state.remaining,18);
+ other.update(.034,{pointerX:15,pointerY:167,pointerTap:true});step(other,3);assert.equal(other.getState().selected,null);const state=drop(other);assert.equal(state.remaining,CLAW_FRESH_STOCK_COUNT);
 });
 test('full backpack reserves winner-only item, no duplicate, claim after capacity frees; bottle metadata native',()=>{
  const {g,p,q}=newNative();const stock=ensureClawStock(g),item=stock.entries.find(i=>i.type.startsWith('caught_'));p.inventory=Array.from({length:32},()=>({type:'sword',qty:1}));
@@ -88,10 +89,10 @@ test('precision mode and last aim persist per owner and matching adventure; inte
  const item=g.trainTest.felixArcadeClaw.entries.find(p=>p.type==='potion');
  const before=count(p,item.type);aim(a,item.id);a.update(.034,{action:true});step(a,1.4);
  const snapshot=JSON.parse(JSON.stringify(a.exportSave()));a.dispose();
- const b=createClawGame({game:g,hero:p});assert.equal(b.importSave(snapshot),true);assert.equal(b.getState().phase,'aim');assert.equal(b.getState().mode,'paused');assert.equal(b.getState().attempts,1);assert.equal(b.getState().remaining,18);assert.equal(count(p,item.type),before);assert.ok(b.getState().precision);
+ const b=createClawGame({game:g,hero:p});assert.equal(b.importSave(snapshot),true);assert.equal(b.getState().phase,'aim');assert.equal(b.getState().mode,'paused');assert.equal(b.getState().attempts,1);assert.equal(b.getState().remaining,CLAW_FRESH_STOCK_COUNT);assert.equal(count(p,item.type),before);assert.ok(b.getState().precision);
  b.setPaused(false);aim(b,item.id);const delivered=drop(b);assert.equal(delivered.result.ok,true);assert.equal(count(p,item.type),before);assert.equal(delivered.reserved,1);const result=claim(b);assert.equal(count(p,item.type),before+item.qty);assert.equal(result.personalClaims,1);assert.ok(result.score>0);
  const afterScore=result.score;b.dispose();
- const c=createClawGame({game:g,hero:p});assert.equal(c.importSave(snapshot),true);assert.equal(c.getState().score,afterScore);assert.equal(c.getState().remaining,17);assert.equal(count(p,item.type),before+item.qty);
+ const c=createClawGame({game:g,hero:p});assert.equal(c.importSave(snapshot),true);assert.equal(c.getState().score,afterScore);assert.equal(c.getState().remaining,CLAW_FRESH_STOCK_COUNT-1);assert.equal(count(p,item.type),before+item.qty);
  const d=createClawGame({game:g,hero:q});assert.equal(d.importSave(snapshot),false);assert.equal(d.getState().score,0);
 });
 
@@ -118,4 +119,56 @@ test('claw starts and parks over physical shaft; closing jaws gently nudge neigh
  assert.equal(result.reserved,1);assert.equal(result.claw.x,CLAW_CHUTE.x);assert.equal(result.claw.z,CLAW_CHUTE.z);
  const moved=result.prizes.find(e=>e.id===neighbor.id);assert.ok(moved&&moved.x>before.x+.05);
  assert.ok(!clawChuteContains(moved.x,moved.z,clawPrizeDef(moved.type).radius));
+});
+
+test('seeded slip outcomes occur once per valid paid attempt at intended population rate',()=>{
+ let top=0,travel=0;const n=50000;for(let i=1;i<=n;i++){const outcome=clawSlipOutcome(1389,i);assert.equal(outcome,clawSlipOutcome(1389,i));if(outcome==='top')top++;if(outcome==='travel')travel++;}
+ assert(top/n>.09&&top/n<.11,top);assert(travel/(n-top)>.045&&travel/(n-top)<.055,travel);
+});
+function slipFixture(reason){
+ const {g,p}=newNative(),seed=Array.from({length:500},(_,i)=>i+1).find(s=>clawSlipOutcome(s,1)===reason);assert(seed);
+ const record=createClawStock(seed,'claw-slip-'+reason+'-'+seed);g.trainTest.felixArcadeClaw=record;
+ for(const e of record.entries)e.status='claimed';
+ const item=record.entries[0],neighbor=record.entries[1];Object.assign(item,{type:'potion',qty:1,x:55,z:28,status:'stock'});Object.assign(neighbor,{type:'potion',qty:1,x:66,z:28,status:'stock'});
+ const machine=createClawGame({game:g,hero:p});machine.start();aim(machine,item.id);
+ return {machine,g,p,item,neighbor,record,seed};
+}
+test('actual top and transit slips visibly shake, fall from suspended height, retain stock and charge exactly one gold',()=>{
+ for(const reason of ['top','travel']){
+ const {machine,g,p,item,record}=slipFixture(reason),before=p.coins,beforeItems=count(p,item.type);
+ machine.update(1/60,{action:true});let maxWiggle=0,maxHeight=0,sawPhase=false;
+ for(let i=0;i<330;i++){const st=machine.update(1/60,{});if(st.carried)maxWiggle=Math.max(maxWiggle,Math.abs(st.carried.wiggle));if(st.result?.reason===reason){sawPhase=true;maxHeight=Math.max(maxHeight,st.prizes.find(v=>v.id===item.id)?.h||0);}}
+ assert(sawPhase,reason);assert(maxWiggle>1,reason);assert(maxHeight>20,reason);assert.equal(machine.getState().phase,'aim');
+ assert.equal(record.dropSerial,1);assert.equal(p.coins,before-1);assert.equal(item.status,'stock');assert.equal(machine.getState().reserved,0);assert.equal(count(p,item.type),beforeItems);
+ assert.equal(claim(machine).reserved,0);assert.equal(count(p,item.type),beforeItems);
+ const saved=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));assert.equal(saved.trainTest.felixArcadeClaw.dropSerial,1);assert.equal(saved.trainTest.felixArcadeClaw.entries[0].status,'stock');
+ }
+});
+test('still hook is straight; x/z steering stops after quarter second and hook physically swings before grab',()=>{
+ const {machine,p}=slipFixture(null),gold=p.coins;
+ machine.update(1/60,{action:true});let st=machine.getState(),initial={x:st.claw.x,z:st.claw.z};
+ for(let i=0;i<20;i++)st=machine.update(1/60,{});
+ assert.equal(st.claw.hookX,st.claw.x);assert.equal(st.claw.hookZ,st.claw.z);assert.equal(st.claw.x,initial.x);assert.equal(st.claw.z,initial.z);
+ const second=slipFixture(null),m=second.machine;
+ m.update(1/60,{action:true,x:.7,y:.7});let peakX=0,peakZ=0;
+ for(let i=0;i<17;i++){st=m.update(1/60,{x:.7,y:.7});peakX=Math.max(peakX,Math.abs(st.claw.swayX));peakZ=Math.max(peakZ,Math.abs(st.claw.swayZ));}
+ assert(st.claw.x>initial.x+2&&st.claw.z>initial.z+2);assert(peakX>.2&&peakZ>.2);
+ const stopped={x:st.claw.x,z:st.claw.z};
+ for(let i=0;i<30;i++)st=m.update(1/60,{x:-1,y:-1});
+ assert.equal(st.claw.x,stopped.x);assert.equal(st.claw.z,stopped.z);assert.equal(second.p.coins,100-1);assert.equal(p.coins,gold-1);
+});
+test('new denser stock supports all 28 receipt IDs; legacy records do not replenish; edge shade retains material hue',()=>{
+ const old=createClawStock(6,'claw-legacy-test');old.entries=old.entries.slice(0,18);delete old.dropSerial;const migrated=sanitizeClawStock(old);assert.equal(migrated.entries.length,18);assert.equal(migrated.dropSerial,0);
+ const {g,p}=newNative();const stock=ensureClawStock(g);assert.equal(stock.entries.length,28);const last=stock.entries[27];assert.equal(last.id,'prize-27');assert(awardClawPrize(g,p,stock,last.id).ok);assert.equal(awardClawPrize(g,p,stock,last.id).ok,false);
+ const loaded=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));assert.equal(loaded.trainTest.felixArcadeClaw.entries[27].status,'claimed');
+ assert.deepEqual(clawExtrusionPixel(200,60,20,.56),[112,34,11]);assert(clawExtrusionPixel(20,60,200,.56)[2]>100);assert(clawPrizeArtSpec({type:'potion',id:'prize-1'}).flatten<.8);
+});
+
+test('recent cart motion persists into paid drop, whereas settled hook stays vertical; same fixed-step result with chunked frames',()=>{
+ const a=slipFixture(null),b=slipFixture(null);
+ for(const m of [a.machine,b.machine]){for(let i=0;i<10;i++)m.update(1/60,{x:.7,y:.5});m.update(1/60,{});m.update(1/60,{action:true});}
+ let s=a.machine.getState();assert(Math.abs(s.claw.swayX)>.05&&Math.abs(s.claw.swayZ)>.05);
+ for(let i=0;i<90;i++)a.machine.update(1/60,{});
+ for(let i=0;i<45;i++)b.machine.update(1/30,{});
+ const sa=a.machine.getState(),sb=b.machine.getState();assert.equal(sa.phase,sb.phase);assert.equal(sa.result?.reason,sb.result?.reason);assert.deepEqual(sa.claw,sb.claw);
 });

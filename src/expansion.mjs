@@ -292,7 +292,7 @@ export function drawHousePool(c,g,p){
 
 export function drawExpansion(c,g,visible=()=>true,{floorOnly=false,structuresOnly=false,lightPaint=null}={}){
  if(!structuresOnly){
-  for(const w of g.webs||[])if(visible(w,w.radius+12))drawGroundWeb(c,w);
+  for(const w of g.webs||[])if(visible(w,w.radius+12))drawGroundWeb(c,w,g.time,g);
   if(!g.house)return;
   if(g.generatedEnvironment==='house'){
     drawHouseFloor(c,g.house);

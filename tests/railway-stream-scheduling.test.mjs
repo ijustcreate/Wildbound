@@ -248,3 +248,14 @@ test('geometry-only stream entries consume cache budget and can be evicted',()=>
  assert.ok(!s.ready.has('old-grass'));
  assert.ok(['baseline','visible','current-grass'].every(key=>s.ready.has(key)));
 }));
+
+
+test('Hollowdeep camera plans only the authored cave regions and no surface baseline or distant wall tiles',()=>setup((t,s)=>{
+ t.preparing=false;t.design.activeRoom='caverns';t.viewZoom=1;
+ prepareRailwayView(t,{left:7560,top:5080,right:8500,bottom:5800},[{x:8000,y:5450}], 'cave');
+ const jobs=[...s.queue.values(),s.worker.messages.at(-1)].filter(j=>j?.args);
+ const regions=jobs.filter(j=>j.kind==='region');assert.ok(regions.length>0&&regions.length<=4);
+ assert.ok(regions.every(j=>[4,5].includes(j.args.cx)&&[2,3].includes(j.args.cy)));
+ const floor=jobs.filter(j=>j.kind==='floor');assert.ok(floor.length>0&&floor.every(j=>j.args.room==='caverns'&&j.args.x+j.args.span>6434&&j.args.x<9566&&j.args.y+j.args.span>3834&&j.args.y<5966));
+ assert.equal(s.baseline.size,0);assert.ok(jobs.every(j=>j.kind!=='water'));
+}));

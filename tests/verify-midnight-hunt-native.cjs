@@ -19,7 +19,7 @@ app.whenReady().then(async()=>{
  }
  assert(g.getState().mode==='upgrade','actual simulated gameplay earned upgrade');
  writeArcadeSave('midnight-hunt',qa.hero,g.exportSave());assert(qa.open('midnight-hunt'),'real cabinet opens with checkpoint');
- assert(qa.mode()==='upgrade','pending categorized card checkpoint restored');
+ assert(qa.mode()==='title','pending checkpoint waits on title');qa.click('.cab-start-choice');assert(qa.mode()==='upgrade','Continue restores pending categorized choice');
  const q=()=>qa.dialog();
  assert(q().querySelectorAll('.cab-choice').length===3,'three actual cabinet choice buttons');
  assert([...q().querySelectorAll('.cab-choice strong')].map(e=>e.textContent.split(' / ')[0]).join(',')==='SKILL,UPGRADE,ITEM','category labels ordered');

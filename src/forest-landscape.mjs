@@ -215,7 +215,7 @@ export function createForestScenery(seed, terrain, plan, {featuredTrees = false}
     if (chance > (.10 + density * .48)*Math.max(forestSettings.treeDensity,forestSettings.bushDensity,forestSettings.rockDensity)) continue;
     const tree = chance < (.055 + density * .31)*forestSettings.treeDensity;
     const kind=tree?'tree':chance>.3?'rock':'bush';const densityScale=forestSettings[tree?'treeDensity':kind==='rock'?'rockDensity':'bushDensity'];if(forestHash(cx+731,cy+seed)>densityScale)continue;
-    const size = tree ? (88 + forestHash(cx + seed, cy + 4) * 57)*forestSettings.treeSize : 25 + forestHash(cx, cy) * 23;
+    const size = tree ? (88 + forestHash(cx + seed, cy + 4) * 57)*forestSettings.treeSize : kind==='rock'?20+Math.pow(forestHash(cx,cy),1.45)*63:25+forestHash(cx,cy)*23;
     if(camps.some(site=>tentBlocked(site,x,rootY,tree?size*.26:12)))continue;
     const grove = forestNoise(x / 280 + 12, rootY / 280, seed);
     const treeType = forestTreeType(grove);if(tree&&!['oak','birch','pine','palm','bare','snow'].some(k=>forestSettings[k+'Weight']>0))continue;

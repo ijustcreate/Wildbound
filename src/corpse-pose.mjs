@@ -1,4 +1,5 @@
 import {articulated,deathPose} from './humanoid-death.mjs';
+import {defaultSkeletonMotion} from './skeleton-motion.mjs';
 const CLEANUP_START = .75;
 const CLEANUP_DURATION = .55;
 
@@ -55,7 +56,34 @@ export function corpsePose(actor,model){
   poseTime:1,deathTime:1,animationProgress:1,moving:false,step:0,
   jumpHeight:0,groundHeight:0,jumpVelocity:0,landTime:0,attack:0,charge:0,hit:0,flash:0,dashTime:0};
 }
+const looseBones=['skeleton','skeleton_unarmed'];
+let fallbackSkeletonDeathModel;
+// Reuse the existing articulated death solver for motion. Paint each bone as
+// a solid disconnected sprite instead of stretching the skin between joints.
+export function drawSkeletonBoneRagdoll(ctx,actor,model,contact,size){
+ if(!looseBones.includes(actor.kind))return false;
+ if(!articulated(model))model=fallbackSkeletonDeathModel??=defaultSkeletonMotion('skeleton');
+ if(!articulated(model))return false;
+ const t=Math.max(0,actor.deathTimer||0),joints=deathPose(actor,model),px=Math.max(1,size/58),unit=size/(Math.max(1,model.joints.head.position[2])*1.36);
+ const fade=Math.max(0,Math.min(1,(3.45-t)/1.2)),spread=1-Math.exp(-t*4.5),angle=Math.atan2(actor.faceX||0,actor.faceY??1),cs=Math.cos(angle),sn=Math.sin(angle);
+ const position=(j)=>{const p=joints[j];if(!p)return null;return {x:(p[0]*cs-p[1]*sn)*unit,y:(p[0]*sn+p[1]*cs)*unit*.55-p[2]*unit};};
+ const seed=(Number(actor.id)||0)*.77,parts=[];
+ const part=(a,b,n)=>{const pa=position(a),pb=position(b);if(!pa||!pb)return;const x=(pa.x+pb.x)/2+Math.cos(seed+n*2.4)*spread*size*.12,y=(pa.y+pb.y)/2+Math.sin(seed+n*2.4)*spread*size*.075;const len=Math.hypot(pb.x-pa.x,pb.y-pa.y),theta=Math.atan2(pb.y-pa.y,pb.x-pa.x)+Math.sin(seed+n)*spread*.7;parts.push({x,y,len,theta,n});};
+ for(const [i,[a,b]] of [['chest','pelvis'],['shoulderL','elbowL'],['elbowL','handL'],['shoulderR','elbowR'],['elbowR','handR'],['hipL','kneeL'],['kneeL','footL'],['hipR','kneeR'],['kneeR','footR'],['hipL','hipR']].entries())part(a,b,i);
+ let head=position('head');if(!head)return false;
+ head={x:head.x+Math.sin(seed)*spread*size*.15,y:head.y+spread*size*.04};parts.push({...head,head:true,n:11});
+ const dot=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(Math.round(x/px)*px,Math.round(y/px)*px,w*px,h*px);};
+ ctx.save();ctx.translate(contact.x,contact.y);ctx.globalAlpha*=fade;
+ for(const q of parts.sort((a,b)=>a.y-b.y)){
+  if(q.head){dot(q.x-4*px,q.y-4*px,8,7,'#586153');dot(q.x-3*px,q.y-5*px,6,8,'#d7d0af');dot(q.x-4*px,q.y-3*px,8,5,'#ded9b9');dot(q.x-3*px,q.y-4*px,5,2,'#f0e7c5');dot(q.x-3*px,q.y-1*px,2,2,'#343b3a');dot(q.x+px,q.y-1*px,2,2,'#343b3a');dot(q.x-px,q.y+px,2,1,'#454c45');dot(q.x-2*px,q.y+3*px,4,1,'#c8bc98');continue;}
+  const len=Math.max(3*px,Math.min(size*.27,q.len)),steps=Math.max(2,Math.round(len/px)),dx=Math.cos(q.theta),dy=Math.sin(q.theta);
+  for(let i=0;i<=steps;i++){const r=(i/steps-.5)*len,x=q.x+r*dx,y=q.y+r*dy,end=i===0||i===steps;dot(x-px,y, end?3:2,end?3:2,'#697160');dot(x-px,y-px,end?3:2,end?2:1,'#d9d1b0');if(end)dot(x,y-px,1,1,'#f0e7c5');}
+  if(q.n===0)for(const side of [-1,1])for(let k=0;k<3;k++){const r=(k-1)*2*px;dot(q.x+r*dx+side*dy*3*px,q.y+r*dy-side*dx*3*px,2,2,'#c6c2a0');}
+ }
+ ctx.restore();return true;
+}
 export function drawCorpse(ctx,actor,model,contact,size,draw){
+ if(drawSkeletonBoneRagdoll(ctx,actor,model,contact,size))return;
  const fade=actor.corpseCleanup?0:Math.max(0,Math.min(1,((actor.deathTimer||0)-1.15)/2.1));
  ctx.save();ctx.globalAlpha*=1-fade;
  ctx.translate(contact.x,contact.y);

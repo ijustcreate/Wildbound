@@ -32,36 +32,52 @@ function shape(c,points,color){ // integer scanline polygon, no antialias shimme
 function limb(c,a,b,z,col,hi){
  line(c,...a,...b,ink,z+2);line(c,...a,...b,col,z);line(c,a[0]+1,a[1]-1,b[0]+1,b[1]-1,hi,1);
 }
+// Jointed limbs share a continuous contour: draw both segment outlines,
+ // then the upper sleeve and forearm planes, so elbows don't acquire a dark
+ // double-joint or disconnected extra hand.
+function arm(c,a,e,h,p,clothed,far=false){
+ const upper=clothed?p.cloth:p.skin, lower=far?p.skin:p.mid;
+ line(c,...a,...e,ink,5);line(c,...e,...h,ink,5);
+ line(c,...a,...e,upper,3);line(c,...e,...h,lower,3);
+ line(c,a[0],a[1]-1,e[0],e[1]-1,far?p.skin:clothed?p.lightCloth:p.light,1);
+ line(c,e[0],e[1]-1,h[0],h[1]-1,far?p.skin:p.light,1);
+}
+function hand(c,x,y,p,far=false){
+ box(c,x-2,y-1,4,3,ink);box(c,x-1,y-1,3,2,far?p.skin:p.mid);
+ box(c,x-1,y-1,2,1,far?p.mid:p.light);
+}
+// Eight keyed contacts keep the native feet and gait timing.
 const gait=[
  [[-5,-1],[5,-5],0], [[-3,-1],[7,-3],1], [[1,-1],[-2,-1],0], [[5,-1],[-6,-4],1],
  [[4,-5],[-5,-1],0], [[7,-3],[-3,-1],1], [[-2,-1],[1,-1],0], [[-6,-4],[5,-1],1]
 ];
 export function ironwoodHeroPose(actor={}){
  const hero=ironwoodHero(actor.heroClass),a=actor.attack;
- const hurt=actor.hurt>0,rolling=a?.kind==='dodge',walking=actor.moving&&!a&&!hurt;
+ const hurt=actor.hurt>0,rolling=a?.kind==='dodge',jumping=actor.airborne===true||Number(actor.jumpHeight)>0,walking=actor.moving&&!a&&!hurt&&!jumping;
  const progress=a?clamp(a.elapsed/a.time,0,1):0;
  const phase=a?Math.min(5,Math.floor(progress*6)):0;
  const step=walking?Math.floor((actor.walkPhase??(actor.anim||0)*10))%8:0;
  const feet=walking?gait[(step+8)%8]:[[-4,-1],[4,-1],0];
- const body=rolling?[-Math.round(Math.sin(progress*Math.PI)*5),8+Math.round(Math.sin(progress*Math.PI)*4)]:hurt?[-5,5]:a&&hero.id==='barbarian'?[[-2,-1,-1,3,3,0][phase],[0,1,-1,2,1,0][phase]]:[0,walking?feet[2]:Math.floor((actor.anim||0)*1.8)%3===1?1:0];
- return {hero,action:hurt?'hurt':rolling?'dodge':a?.kind|| (walking?'walk':'idle'),phase,progress,step,feet,body};
+ const body=rolling?[[-2,1,4,5,2,0][phase],[7,4,1,2,6,3][phase]]:jumping?[1,-Math.min(12,Math.max(3,Number(actor.jumpHeight)||6))]:hurt?[-5,5]:a&&hero.id==='barbarian'?[[-2,-1,-1,3,3,0][phase],[0,1,-1,2,1,0][phase]]:[0,walking?feet[2]:Math.floor((actor.anim||0)*1.8)%3===1?1:0];
+ return {hero,action:hurt?'hurt':rolling?'dodge':jumping?'jump':a?.kind|| (walking?'walk':'idle'),phase,progress,step,feet,body};
 }
 function boot(c,x,y,p,back=false){box(c,x-2,y-4,5,4,ink);box(c,x-1,y-4,3,3,p.boot);box(c,x-1,y-3,3,1,back?shadow:'#a18165');box(c,x-1,y-1,5,2,ink);box(c,x,y-1,3,1,p.boot);}
 function sword(c,hand,tip,p){line(c,...hand,...tip,ink,5);line(c,...hand,...tip,p.metal,3);line(c,hand[0],hand[1]-1,tip[0],tip[1]-1,'#fff0ce',1);box(c,tip[0]-1,tip[1]-1,2,2,p.metal);
  const ang=Math.atan2(tip[1]-hand[1],tip[0]-hand[0]),v=[Math.round(Math.cos(ang+Math.PI/2)*4),Math.round(Math.sin(ang+Math.PI/2)*4)];
  line(c,hand[0]-v[0],hand[1]-v[1],hand[0]+v[0],hand[1]+v[1],ink,3);line(c,hand[0]-v[0],hand[1]-v[1],hand[0]+v[0],hand[1]+v[1],p.accent,1);}
-function bow(c,grip,draw,p,fan=false){const [x,y]=grip,top=[x+1,y-13],mid=[x+8,y],end=[x+1,y+13];
- line(c,...top,x+5,y-9,ink,3);line(c,x+5,y-9,...mid,ink,3);line(c,...mid,x+5,y+9,ink,3);line(c,x+5,y+9,...end,ink,3);
- line(c,...top,x+5,y-9,'#d6b577',1);line(c,x+5,y-9,...mid,'#b39159',1);line(c,...mid,x+5,y+9,'#b39159',1);line(c,x+5,y+9,...end,'#d6b577',1);
- const notch=[x+1-draw,y];line(c,...top,...notch,'#e8dbc0',1);line(c,...notch,...end,'#e8dbc0',1);
- if(draw>2){line(c,notch[0],y,x+11,y,'#f7e5aa',1);box(c,x+10,y-1,2,3,p.metal);if(fan){line(c,notch[0],y,x+11,y-4,'#d0f0bb',1);line(c,notch[0],y,x+11,y+4,'#d0f0bb',1);}}
+function bow(c,grip,draw,p,fan=false){const [x,y]=grip,top=[x-6,y-13],mid=[x,y],end=[x-6,y+13];
+ // The wooden stave's centre is the grip; the nock is behind it, not under the bow hand.
+ line(c,...top,x-2,y-9,ink,3);line(c,x-2,y-9,...mid,ink,3);line(c,...mid,x-2,y+9,ink,3);line(c,x-2,y+9,...end,ink,3);
+ line(c,...top,x-2,y-9,'#d6b577',1);line(c,x-2,y-9,...mid,'#b39159',1);line(c,...mid,x-2,y+9,'#b39159',1);line(c,x-2,y+9,...end,'#d6b577',1);
+ const notch=[x-6-draw,y];line(c,...top,...notch,'#e8dbc0',1);line(c,...notch,...end,'#e8dbc0',1);
+ if(draw>2){line(c,notch[0],y,x+9,y,'#f7e5aa',1);box(c,x+8,y-1,2,3,p.metal);if(fan){line(c,notch[0],y,x+9,y-4,'#d0f0bb',1);line(c,notch[0],y,x+9,y+4,'#d0f0bb',1);}}
 }
 function staff(c,hand,tip,p,glow){line(c,...hand,...tip,ink,4);line(c,...hand,...tip,'#a77954',2);line(c,hand[0]+1,hand[1],tip[0]+1,tip[1],'#e2b27b',1);
  box(c,tip[0]-3,tip[1]-4,7,8,ink);box(c,tip[0]-2,tip[1]-3,5,6,'#868fd1');box(c,tip[0]-1,tip[1]-2,3,3,glow?'#f5ffea':'#c6d7ff');box(c,tip[0],tip[1]+2,2,1,'#c59add');}
 function bodyArt(c,actor,pose,p){
  const {hero:h,action,phase,feet,body}=pose,roll=action==='dodge',hurt=action==='hurt',heavy=action==='heavy',cast=action==='light'||heavy,wizard=h.id==='wizard',archer=h.id==='archer';
- const [lean,bob]=body,baseX=lean,baseY=bob,hip=[baseX,-13+baseY],shoulder=[baseX,-25+baseY];
- let f1=feet[0],f2=feet[1];if(roll){f1=[-9,-1];f2=[6,-1];}else if(hurt){f1=[-9,-1];f2=[4,-1];}else if(cast){f1=[-5-(phase===3?3:0),-1];f2=[5+(phase>=3&&phase<5?3:0),-1];}
+ const [lean,bob]=body,baseX=lean,baseY=bob,hip=[baseX,-13+baseY],nearShoulder=[baseX+1,-25+baseY],farShoulder=[baseX-3,-25+baseY];
+ let f1=feet[0],f2=feet[1];if(roll){f1=[[-7,-1],[-10,-2],[-8,-5],[-3,-8],[-6,-1],[-4,-1]][phase];f2=[[5,-1],[5,-4],[5,-7],[3,-6],[7,-1],[4,-1]][phase];}else if(action==='jump'){f1=[-5,baseY+4];f2=[4,baseY+1];}else if(hurt){f1=[-9,-1];f2=[4,-1];}else if(cast){f1=[-5-(phase===3?3:0),-1];f2=[5+(phase>=3&&phase<5?3:0),-1];}
  // Far leg, arm and cape behind torso (two distinct silhouettes remain visible).
  const farK=[f1[0]-1,-7+baseY];limb(c,[hip[0]-2,hip[1]],farK,3,shadow,p.boot);limb(c,farK,[f1[0],f1[1]-3],3,p.boot,'#8d6e5a');boot(c,...f1,p,true);
  if(wizard||archer){
@@ -71,14 +87,21 @@ function bodyArt(c,actor,pose,p){
   line(c,baseX-7,-23+baseY,baseX-10-trail,-10+baseY,p.lightCloth,1);
  }
  const nearK=[f2[0]+(cast?2:1),-7+baseY];limb(c,[hip[0]+3,hip[1]],nearK,4,wizard?'#605773':p.cloth,p.lightCloth);limb(c,nearK,[f2[0],f2[1]-4],4,p.boot,'#9c8266');boot(c,...f2,p);
- let farHand=[baseX-3,-18+baseY],nearHand=[baseX+7,-18+baseY],elbow=[baseX+7,-22+baseY];
- if(action==='walk'){const swing=Math.round(Math.sin(pose.step*Math.PI/4)*5);nearHand=[baseX+6+swing,-19+baseY];farHand=[baseX-3-swing,-19+baseY];elbow=[baseX+6+swing/2,-23+baseY];}
- if(roll){nearHand=[baseX+10,-16+baseY];farHand=[baseX+2,-17+baseY];elbow=[baseX+5,-19+baseY];}
+ let farHand=[baseX-4,-17+baseY],nearHand=[baseX+6,-18+baseY],elbow=[baseX+3,-21+baseY],farElbow=[baseX-5,-21+baseY];
+ const pull=cast&&archer?[3,9,10,1,0,0][phase]:0;
+ if(action==='walk'){const swing=Math.round(Math.sin(pose.step*Math.PI/4)*5);
+   nearHand=[baseX+(archer?10:wizard?8:4)+Math.round(swing*((archer||wizard)?.35:1)),-18+baseY];
+   farHand=[baseX-3-swing,-18+baseY];elbow=[baseX+2+Math.round(swing*.45),-21+baseY];farElbow=[baseX-4-Math.round(swing*.42),-21+baseY];}
+ if(!cast&&archer){nearHand[0]+=3;elbow=[baseX+5,-21+baseY];}
+ if(!cast&&wizard){nearHand[0]+=2;elbow=[baseX+4,-21+baseY];}
+ if(roll||action==='jump'){nearHand=[baseX+(roll?[7,10,11,4,8,6][phase]:9),-19+baseY+(roll?[2,-1,-3,-3,1,1][phase]:0)];farHand=[baseX-4,-18+baseY];elbow=[baseX+4,-23+baseY];farElbow=[baseX-6,-22+baseY];}
  if(hurt){nearHand=[baseX-2,-24+baseY];farHand=[baseX-7,-20+baseY];elbow=[baseX+3,-23+baseY];}
- if(cast&&h.id==='barbarian'){nearHand=(heavy?[[-3,-22],[-3,-32],[6,-34],[13,-22],[11,-13],[6,-18]]:[[3,-21],[1,-27],[7,-28],[12,-19],[10,-14],[6,-18]])[phase];nearHand=[nearHand[0]+baseX,nearHand[1]+baseY];elbow=[baseX+Math.min(7,nearHand[0]-1),nearHand[1]-3];farHand=heavy?[nearHand[0]-3,nearHand[1]+3]:[baseX-5,-19+baseY];}
- if(cast&&archer){nearHand=[baseX+10,-22+baseY];farHand=[baseX+([4,1,-5,-5,3,4][phase]),-21+baseY];elbow=[baseX+4,-25+baseY];}
- if(cast&&wizard){nearHand=[baseX+(heavy?[5,1,2,8,10,4]:[6,3,5,11,9,5])[phase],-20+baseY+(heavy?[0,-8,-14,-12,-4,0]:[0,-6,-7,-3,-1,0])[phase]];farHand=[baseX-6,-17+baseY];elbow=[baseX+6,-23+baseY];}
- limb(c,[shoulder[0]-5,shoulder[1]+1],[baseX-6,-20+baseY],3,archer||wizard?p.cloth:p.skin,p.lightCloth);limb(c,[baseX-6,-20+baseY],farHand,3,p.skin,p.mid);
+ if(cast&&h.id==='barbarian'){nearHand=(heavy?[[-3,-22],[-3,-32],[6,-34],[13,-22],[11,-13],[6,-18]]:[[3,-21],[1,-27],[7,-28],[12,-19],[10,-14],[6,-18]])[phase];nearHand=[nearHand[0]+baseX,nearHand[1]+baseY];elbow=[baseX+([-3,-4,3,7,6,3][phase]),baseY+([-23,-26,-29,-22,-17,-21][phase])];farHand=heavy?[nearHand[0]-1,nearHand[1]+3]:[baseX-5,-19+baseY];farElbow=[baseX-5,-21+baseY];}
+ if(cast&&archer){nearHand=[baseX+13,-23+baseY];farHand=[nearHand[0]-6-pull,nearHand[1]];elbow=[baseX+7,-24+baseY];farElbow=[baseX-5,-23+baseY+(pull>2?0:4)];}
+ if(cast&&wizard){nearHand=[baseX+(heavy?[5,1,2,8,10,4]:[6,3,5,11,9,5])[phase],-20+baseY+(heavy?[0,-8,-14,-12,-4,0]:[0,-6,-7,-3,-1,0])[phase]];farHand=[baseX-6,-17+baseY];elbow=[baseX+3+Math.round((nearHand[0]-baseX)*.35),-24+baseY+Math.round((nearHand[1]+20-baseY)*.4)];farElbow=[baseX-5,-22+baseY];}
+ // Far arm is never painted twice. Draw the complete non-reaching far arm behind the torso.
+ const farReach=cast&&(archer||heavy&&h.id==='barbarian');
+ if(!farReach){arm(c,farShoulder,farElbow,farHand,p,archer||wizard,true);hand(c,...farHand,p,true);}
  // Torso tailored to class: broad leather cuirass vs fitted tunic vs full robe.
  const broad=h.id==='barbarian'?8:6;
  shape(c,[[baseX-broad,-26+baseY],[baseX+5,-27+baseY],[baseX+broad,-22+baseY],[baseX+5,-13+baseY],[baseX-5,-13+baseY],[baseX-broad+1,-22+baseY]],ink);
@@ -112,15 +135,15 @@ function bodyArt(c,actor,pose,p){
   line(c,hx-3,hy-5,hx+3,hy-4,p.accent,1);box(c,hx-1,hy-9,1,4,p.lightCloth);box(c,hx+1,hy-5,2,2,p.accent);
  }
  // Weapons are anchored to hands on EVERY frame and mirrored with the body.
- limb(c,[shoulder[0]+4,shoulder[1]+1],elbow,4,archer||wizard?p.cloth:p.skin,p.lightCloth);
- limb(c,elbow,nearHand,3,p.skin,p.mid);box(c,nearHand[0]-1,nearHand[1]-1,3,3,p.mid);
+ // Reaching far arm crosses the body once, beneath the weapon and near arm.
+ if(farReach)arm(c,farShoulder,farElbow,farHand,p,archer,true);
+ arm(c,nearShoulder,elbow,nearHand,p,archer||wizard);
  if(h.id==='barbarian'){
   const offsets=cast?(heavy?[[-17,-8],[-11,-20],[14,-19],[26,2],[22,13],[9,15]]:[[-13,-12],[-7,-20],[13,-15],[21,1],[13,14],[6,14]])[phase]:roll?[-12,4]:[7,13],tip=[nearHand[0]+offsets[0],nearHand[1]+offsets[1]];
-  sword(c,nearHand,tip,p);if(heavy){box(c,nearHand[0]-3,nearHand[1]+1,3,3,p.mid);}
+  sword(c,nearHand,tip,p);if(heavy&&cast)hand(c,...farHand,p,true);hand(c,...nearHand,p);
  }else if(archer){
-  const pull=cast?[3,9,10,1,0,0][phase]:0;bow(c,nearHand,pull,p,heavy);
-  if(cast){limb(c,[baseX-3,-24+baseY],[farHand[0]-3,farHand[1]],3,p.cloth,p.lightCloth);limb(c,[farHand[0]-3,farHand[1]],farHand,3,p.skin,p.mid);}
- }else{const tip=cast?(heavy?[[-1,-18],[-10,-15],[0,-22],[10,-20],[18,-8],[1,-18]]:[[2,-18],[0,-21],[4,-20],[20,-9],[14,-12],[4,-18]])[phase]:roll?[13,-9]:[0,-19];staff(c,nearHand,[nearHand[0]+tip[0],nearHand[1]+tip[1]],p,cast);}
+  bow(c,nearHand,pull,p,heavy);if(cast&&pull>0)hand(c,...farHand,p,true);hand(c,...nearHand,p);
+ }else{const tip=cast?(heavy?[[-1,-18],[-10,-15],[0,-22],[10,-20],[18,-8],[1,-18]]:[[2,-18],[0,-21],[4,-20],[20,-9],[14,-12],[4,-18]])[phase]:roll?[13,-9]:[0,-19];staff(c,nearHand,[nearHand[0]+tip[0],nearHand[1]+tip[1]],p,cast);hand(c,...nearHand,p);}
 }
 export function drawIronwoodHero(c,actor={},x=actor.x,y=actor.y,scale=1,flash=false){
  if(!c||!Number.isFinite(x)||!Number.isFinite(y))return false;

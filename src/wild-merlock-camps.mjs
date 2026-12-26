@@ -23,11 +23,17 @@ export const MERLOCK_CAMPS=[
  ['sunfish-bank',10328,8734,4],
  ['last-drift',12198,8610,3],
  ['ray-shore',14298,7484,5],
- ['east-flotsam',15330,4120,2]
+ ['east-flotsam',15330,4120,2],
+ ['bullywug-northwest',12384,-7686,3],
+ ['bullywug-north',13904,-7718,3],
+ ['bullywug-northeast',15186,-7336,3],
+ ['bullywug-east',17154,-4976,3],
+ ['bullywug-south',13988,-3066,3],
+ ['bullywug-west',11974,-5440,3]
 ].map(([id,x,y,count],i)=>{
  const key='merlock-camp:'+id;
  const members=ring.slice(0,count).map(([dx,dy],index)=>{
-  const post={key:key+':'+index,kind:'shore_goblin',role:roles[index],index,x:x+dx,y:y+dy};
+  const post={key:key+':'+index,kind:id.startsWith('bullywug-')?'bullywug':'shore_goblin',role:roles[index],index,x:x+dx,y:y+dy};
   // Older hibernated guards use the relocated default posts when they wake.
   if(relocatedCamps[id])post.layout=`${post.x},${post.y}`;
   return post;

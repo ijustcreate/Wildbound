@@ -13,11 +13,30 @@ export function carvePumpkin(g,p,index){
   p.ui.notice='Pumpkin carved! Equip your jack-o’-lantern or drop it on the ground.';
   g.uiRevision=(g.uiRevision||0)+1;g.onSound?.('harvest',p);g.persist?.();return true;
 }
+export const PUMPKIN_PICK_RANGE=34;
+export function nearbyCemeteryPumpkins(g,p){
+ const t=g?.trainTest;
+ if(t?.design?.wildLands&&!t.design.activeRoom){
+  const result=[],seen=new Set();
+  const add=o=>{if(o?.kind==='pumpkin_crop'&&!seen.has(o.id)){seen.add(o.id);result.push(o)}};
+  for(const crop of t.visibleForest||[])add(crop);
+  if(p)for(let by=Math.floor((p.y-80)/256);by<=Math.floor((p.y+80)/256);by++)for(let bx=Math.floor((p.x-80)/256);bx<=Math.floor((p.x+80)/256);bx++)for(const crop of t.nativeCollision?.get(bx+':'+by)||[])add(crop);
+  for(const crop of g.scenery||[])add(crop);
+  return result;
+ }
+ return g?.scenery||[];
+}
+export function nearestPickablePumpkin(g,p){
+ if(!p||p.room||p.ui||p.hp<=0)return null;
+ const wild=g.trainTest?.design?.wildLands&&!g.trainTest.design.activeRoom,foot=wild?0:14;
+ let best=null,distance=PUMPKIN_PICK_RANGE;
+ for(const s of nearbyCemeteryPumpkins(g,p)){if(s.kind!=='pumpkin_crop'||s.picked||s.depleted||wild&&g.trainTest.pickedPumpkins?.[s.id])continue;const d=Math.hypot(p.x-s.x,p.y+foot-(s.rootY??s.y));if(d<distance){distance=d;best=s;}}
+ return best;
+}
 export function pickPumpkin(g,p){
   const wild=g.trainTest?.design.wildLands&&!g.trainTest.design.activeRoom;
   if((!wild&&g.generatedEnvironment!=='graveyard')||g.phase!=='play'||p.room||p.ui||p.hp<=0)return false;
-  const crop=(g.scenery||[]).filter(s=>s.kind==='pumpkin_crop'&&!s.picked&&!s.depleted&&Math.hypot(p.x-s.x,p.y+14-(s.rootY??s.y))<60)
-    .sort((a,b)=>Math.hypot(p.x-a.x,p.y-a.y)-Math.hypot(p.x-b.x,p.y-b.y))[0];
+  const crop=nearestPickablePumpkin(g,p);
   if(!crop)return false;
   const inventory=structuredClone(p.inventory||[]);
   if(!give(inventory,'pumpkin',1)){g.message?.('Backpack full. The pumpkin stays in its patch.');return true;}

@@ -229,7 +229,7 @@ test('Rowan joins an older town once without moving existing villagers or changi
  for(const hour of [6,13,19,23]){
   g.sky.elapsed=(hour+18)%24*20;
   const a=brinebellSchedule(g,n),b=brinebellSchedule(g,native);
-  assert.equal(b.y,a.y);assert.equal(b.x-a.x,35);
+  assert.equal(b.y,a.y);if(hour===23){assert.equal(a.bedId,b.bedId);assert.notEqual(a.slot,b.slot);assert.ok(Math.abs(b.x-a.x)>=30);}else assert.equal(b.x-a.x,35);
   for(const p of [a,b])assert.equal(brinebellBlocked(t.design,p.x,p.y,8),false);
  }
 });

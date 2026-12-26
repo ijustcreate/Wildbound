@@ -1,3 +1,4 @@
+import {wildDrinkPose} from './wild-drink-pose.mjs';
 import {paintWildEye} from './night-wildlife.mjs';
 import {withCompanionClips} from './companion-motion.mjs';
 import { paintLayers } from "./render-order.mjs";
@@ -367,12 +368,13 @@ export function drawLion(
     basePose =
       suppliedPose ||
       poseAt(model, lionAction(actor), lionFrame(actor, time, model));
-  const pose=actor.combatRole==='charger'&&actor.tactics&&!actor.animationAction&&!suppliedPose?Object.fromEntries(Object.entries(basePose).map(([n,v])=>[n,[...v]])):basePose;
+  let pose=actor.combatRole==='charger'&&actor.tactics&&!actor.animationAction&&!suppliedPose?Object.fromEntries(Object.entries(basePose).map(([n,v])=>[n,[...v]])):basePose;
   if(actor.combatRole==='charger'&&actor.tactics?.phase==='recover'&&!actor.animationAction&&!suppliedPose){
     const t=Math.max(0,Math.min(1,1-actor.tactics.remaining/actor.tactics.duration)),wall=actor.roleMind?.lastRush==='wall';
     const recoil=wall?Math.sin(Math.min(1,t/.3)*Math.PI)*2:0,breath=Math.sin(time*8)*.2*(1-t);
     for(const [n,v]of Object.entries(pose))if(/^(head|neck|ear|eye|muzzle|face|nose|jaw)/.test(n)){v[1]-=recoil;v[2]+=breath;}
   }
+  if(actor.wildDrinkPose&&!suppliedPose)pose=wildDrinkPose(pose,actor);
   const p = Object.fromEntries(
       Object.entries(pose).map(([n, v]) => [n, projectPoint(v, direction)]),
     ),

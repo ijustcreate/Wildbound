@@ -18,10 +18,26 @@ function drawBlades(c,x,y,blades,scale,bend){
  }
 }
 
-export function drawRockGrass(c,p,root){
- drawBlades(c,p.x,root+2,ROCK_BLADES,Math.max(.5,Math.min(1.45,p.size/64)),0);
+export function forestRockGroundStyle(p){
+ const s=String(p.id??p.seed??[p.artSourceX??p.x,p.artSourceRootY??p.rootY??p.y].join(':'));
+ let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);
+ const n=h>>>0,scale=Math.max(.55,Math.min(1.5,p.size/64));
+ return {scale,side:n&1?1:-1,style:n%3,seed:n};
 }
-
+export function drawRockGrass(c,p,root){
+ const {scale,side,style,seed}=forestRockGroundStyle(p);
+ const blades=style===0?ROCK_BLADES:style===1?ROCK_BLADES.slice(0,4):ROCK_BLADES.slice(3);
+ drawBlades(c,p.x,root+2,blades,scale,0);
+ // Tiny scree, moss and grass at the contact foot. Not separate colliders.
+ for(let i=0;i<2+style;i++){
+  const vx=side*(8+i*4)+(seed>>(i*3)&3)-1,vy=3+(seed>>(i*2)&3);
+  const x=Math.round(p.x+vx*scale),y=Math.round(root+vy*scale);
+  const w=Math.max(2,Math.round((3+i%2)*scale));
+  c.fillStyle='#46524b';c.fillRect(x,y,w,2);
+  c.fillStyle=style===1?'#768653':'#8a9586';c.fillRect(x,y-1,w-1,1);
+  c.fillStyle='#b6bea3';c.fillRect(x+1,y-2,1,1);
+ }
+}
 export function drawMushroomGrass(c,x,y,scale,bend=0){
  drawBlades(c,x+1,y+1,MUSHROOM_BLADES,scale,bend);
 }

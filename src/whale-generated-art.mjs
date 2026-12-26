@@ -1,3 +1,5 @@
+import {cabinPoint} from './wayfarer-cutaway.mjs';
+import {boatPoint} from './whale-fluid.mjs';
 import {drawFlooFlame} from './floo-art.mjs';
 import {drawFlooRune,knowsFloo} from './floo-knowledge.mjs';
 // Native 960x600 room art with live water, lighting and mist.
@@ -70,8 +72,8 @@ export function bellyWaterEffects(c,time,tide){
 export function bellyLightParticles(c,time,{inside=false,fire=false}={}){
  c.save();
  const lamps=inside?[[532,196],[385,193],[500,193]]:[[194,202],[478,220],[514,278],[607,286],[665,349]];
- for(const [x,y]of lamps){const pulse=.84+Math.sin(time*4.3+x)*.06+Math.sin(time*7+y)*.04;bloom(c,x,y,inside?48:62,'#ffc56b52',pulse);}
- if(inside&&fire)bloom(c,440,245,70,'#ff96364a');
+ for(const [x,y]of lamps){const pulse=.84+Math.sin(time*4.3+x)*.06+Math.sin(time*7+y)*.04;const q=inside?cabinPoint(x,y):{x,y},pos=boatPoint(q.x,q.y,time);bloom(c,pos.x,pos.y,inside?48:62,'#ffc56b52',pulse);}
+ if(inside&&fire){const q=cabinPoint(440,245),pos=boatPoint(q.x,q.y,time);bloom(c,pos.x,pos.y,70,'#ff96364a');}
  for(let i=0;i<40;i++){
   const x=90+(random(i+211)*800+time*(2+i%3))%790,y=155+(random(i+300)*365-time*(2+i%4)+730)%365;
   if(x>260&&x<790&&y>185&&y<410)continue;

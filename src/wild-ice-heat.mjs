@@ -1,7 +1,7 @@
 import {equipmentIceHeatRadius} from './equipment-ice-heat.mjs';
 import {clearShot} from './navigation.mjs';
 import {submergedEquipment} from './swim-equipment.mjs';
-import {ICE_CELL as CELL,ICE_REFREEZE_SECONDS,ICE_BREAK_HITS,makeIceField,thermalIceAt,beginIceSample,heatIceCell,heatIceProp,strikeIceOpening,openIce,markIceStress,finishIceSample,iceRenderPatches,iceHeatEligible} from './ice-thermal.mjs';
+import {ICE_CELL as CELL,ICE_REFREEZE_SECONDS,ICE_BREAK_HITS,makeIceField,thermalIceAt,beginIceSample,heatIceCell,heatIceProp,strikeIceOpening,iceStrikeCue,openIce,markIceStress,finishIceSample,iceRenderPatches,iceHeatEligible} from './ice-thermal.mjs';
 
 // The procedural snow/ice raster is immutable. The sparse shared field is
 // disposable surface state, not a saved terrain mutation.
@@ -21,15 +21,15 @@ export function wildIceMeltDepthAt(t,x,y){
  return thermalIceAt(field(t),x,y)?.depth??null;
 }
 export function wildIceMeltAt(t,x,y){return !!wildIceMeltDepthAt(t,x,y);}
-export function hitWildIce(t,x,y,depth='water',depthAt){
+export function hitWildIce(t,x,y,depth='water',depthAt,notify=null,below=false){
  if(!isSurface(t)||wildIceMeltAt(t,x,y))return false;
- return strikeIceOpening(field(t,true),x,y,t.time,depth,depthAt);
+ const f=field(t,true),broken=strikeIceOpening(f,x,y,t.time,depth,depthAt);notify?.(iceStrikeCue(f,x,y,t.time,broken,below));return broken;
 }
 // Ceiling and surface impacts share the same 32 x 32 connected opening.
 // Only deep water supports the submerged strike.
-export function hitWildIceCeiling(t,x,y,depthAt){
+export function hitWildIceCeiling(t,x,y,depthAt,notify=null){
  if(!isSurface(t)||wildIceMeltAt(t,x,y)||depthAt(x,y)!=='water')return false;
- return hitWildIce(t,x,y,'water',depthAt);
+ return hitWildIce(t,x,y,'water',depthAt,notify,true);
 }
 // Vehicle footprints are sampled by the same native ice predicate as heat/jumps.
 // No immutable terrain mutation and no artificial repeated foot hits.

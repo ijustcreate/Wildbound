@@ -1,3 +1,4 @@
+import {cemeteryTrainObstacles,divertCemeteryTrainMist,deflectCemeteryTrainDust} from './cemetery-train-flow.mjs';
 // World-space density material. Keep the field on a fixed lattice as the camera
 // moves, and share its alpha with the character pass without a GPU readback.
 const fields=new WeakMap();
@@ -225,6 +226,7 @@ function update(m,bounds,time,forest,inside,party){
  m.frame=frame;m.x=(Math.floor(bounds.left/step)-7)*step;m.y=(Math.floor(bounds.top/step)-7)*step;
  flowX.fill(0);flowY.fill(0);mask.fill(1);
  for(const o of forest)if(o.graveyard)divert(m,o);
+ for(const o of m.trainObstacles||[])divertCemeteryTrainMist(m,o);
  disturb(m,party,time);
  if(m.region.size>1800){m.region.clear();m.fringe.clear();}
  function ground(i,j){
@@ -272,9 +274,10 @@ export function mistOpacity(m,p){
  const sample=(x,y)=>m.image.data[(y*m.w+x)*4+3]/255;
  return mix(mix(sample(i,j),sample(i+1,j),u-i),mix(sample(i,j+1),sample(i+1,j+1),u-i),v-j)*m.alpha*clamp(1-(p.jumpHeight||0)/32);
 }
-export function prepareCemeteryNight(view,bounds,time,dark,forest,subjects,inside,party=[],markers=forest){
+export function prepareCemeteryNight(view,bounds,time,dark,forest,subjects,inside,party=[],markers=forest,trainCars=[]){
  if(dark<=0||bounds.left>6500||bounds.right<1200||bounds.bottom<4300||bounds.top>9000)return null;
  const m=material(view,bounds);
+ m.trainObstacles=cemeteryTrainObstacles(trainCars,bounds);
  update(m,bounds,time,forest,inside,party);m.alpha=smooth(dark);
  m.lights=[];
  for(const route of flights(view,markers)){
@@ -338,7 +341,8 @@ export function drawCemeteryDust(c,m,bounds,time){
    for(const mote of cemeteryDustCell(i,j)){
    const {phase}=mote,t=time*(.46+phase/tau*.54)+phase;
    const pos=deflectCemeteryDust(mote.x+Math.sin(t)*11,mote.y+Math.cos(t*1.2)*9,m.lights);
-   const x=Math.round(pos.x),y=Math.round(pos.y);
+   const parted=m.trainObstacles?.length?deflectCemeteryTrainDust(pos.x,pos.y,m.trainObstacles):pos;if(parted.hidden)continue;
+   const x=Math.round(parted.x),y=Math.round(parted.y);
    if(!m.region.get(Math.round(x/64)*4096+Math.round(y/64)))continue;
    c.globalAlpha=m.alpha*(.06+.58*smooth(.5+.5*Math.sin(t*2.1)));
    const warm=phase>4.7,r=phase<.55?2:1;

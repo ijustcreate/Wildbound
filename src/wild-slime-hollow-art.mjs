@@ -1,6 +1,6 @@
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 import {mossbellPathAt} from './wild-lands-geography.mjs';
-import {WILD_SLIME_HOLLOW} from './wild-slime-hollow-site.mjs';
+import {WILD_SLIME_HOLLOW,MOSSBELL_SLIME_POOLS} from './wild-slime-hollow-site.mjs';
 
 const {x,y}=WILD_SLIME_HOLLOW;
 const groundBounds={left:x-320,top:y-288,right:x+320,bottom:y+300};
@@ -9,7 +9,7 @@ const fernBeds=[[-212,-118,1],[-157,-178,-1],[-79,-224,1],[76,-224,-1],
  [-99,207,-1],[-178,151,1],[-222,39,-1]];
 const coatedRoots=[[-233,-68,-1],[-164,-181,1],[190,-130,-1],[226,51,1],
  [160,155,-1],[-197,140,1]];
-const groundColors=['#62754e','#65764f','#6b7b52','#707e55','#75825a'];
+const groundColors=['#536944','#5b7147','#65764c','#6c7850','#777b50'];
 const treadColors=['#777953','#7d7d57','#85815a','#8a845c','#91865e'];
 let groundRaster;
 
@@ -48,19 +48,34 @@ function paintCoatedRoot(c,x,y,direction){
  pixelLine(c,point(-16,-2),point(-9,-4),'#918560',1);
 }
 
+function paintSlimePool(c,pool,index){
+ const {x,y,rx,ry}=pool;
+ // Solid dark wet-earth rim, rippled olive gel with a glossy offset
+ // highlight; native pixel clusters, no translucent circular decal.
+ for(let dy=-ry-6;dy<=ry+6;dy+=2)for(let dx=-rx-8;dx<=rx+8;dx+=2){
+  const n=noise((x+dx)>>1,(y+dy)>>1),d=Math.hypot(dx/rx,dy/ry)+Math.sin(dx*.16+dy*.12+index)*.09+Math.sin(dy*.21)*.05;
+  if(d>1.16)continue;
+  c.fillStyle=d>1?'#424f34':d>.88?'#61733d':d>.72?'#849b43':n>.9?'#99b84e':n<.11?'#546e38':'#769c42';
+  c.fillRect(x+dx,y+dy,2,2);
+ }
+ for(let j=0;j<4;j++){const ox=-rx*.6+j*rx*.33,oy=-ry*.42+Math.sin(j+index)*2;c.fillStyle=j%2?'#a8c66b':'#c5d98a';c.fillRect(Math.round(x+ox),Math.round(y+oy),j%2?5:9,2);}
+ for(let j=0;j<5;j++){const a=index+j*2.4,px=x+Math.cos(a)*(rx+3),py=y+Math.sin(a)*(ry+2);c.fillStyle='#6b7950';c.fillRect(Math.round(px),Math.round(py),4,2);}
+}
 function paintGround(c){
  const {left,top,right,bottom}=groundBounds;
  for(let wy=top;wy<bottom;wy+=4)for(let wx=left;wx<right;wx+=4){
   const dx=wx-x,dy=wy-y;
   const edge=Math.hypot(dx,dy)+Math.sin(dx*.034+dy*.021)*15+Math.sin(dy*.051)*9;
-  const fade=Math.max(0,Math.min(1,(264-edge)/86));
-  if(!fade)continue;
   const grain=noise(wx>>2,wy>>2);
+  const rim=252+Math.sin(dx*.028-dy*.017)*16+Math.sin(dx*.051+dy*.037)*11;
+  const coverage=Math.max(0,Math.min(1,(rim-edge)/42));
+  if(!coverage||grain>coverage)continue;
   const bands=Math.sin(dx*.014+dy*.032)*.95+Math.sin(dx*.059-dy*.022)*.46;
   const index=Math.max(0,Math.min(4,Math.round(2+bands+(grain-.5)*1.25)));
-  c.globalAlpha=fade;
+  c.globalAlpha=1;
   c.fillStyle=(mossbellPathAt(wx+2,wy+2)?treadColors:groundColors)[index];
   c.fillRect(wx,wy,4,4);
+  if(grain>.93&&!mossbellPathAt(wx+2,wy+2)){c.fillStyle=grain>.978?'#a3a575':'#46583b';c.fillRect(wx,wy,3,2);}
  }
  c.globalAlpha=1;
  // A worn apron connects the path to the checkpoint lamp.
@@ -72,6 +87,7 @@ function paintGround(c){
   c.fillStyle=treadColors[Math.abs(i+2*j)%5];c.fillRect(a,b,9,5);
   if((i+j)%3===0){c.fillStyle='#b6a579';c.fillRect(a,b,6,2);}
  }
+ for(const [i,pool] of MOSSBELL_SLIME_POOLS.entries())paintSlimePool(c,pool,i);
  fernBeds.forEach(([dx,dy,dir],i)=>paintFern(c,x+dx,y+dy,dir,i));
  coatedRoots.forEach(([dx,dy,dir])=>paintCoatedRoot(c,x+dx,y+dy,dir));
 }

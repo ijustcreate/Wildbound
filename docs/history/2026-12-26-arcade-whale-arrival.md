@@ -1,0 +1,9 @@
+# Arcade-to-whale black screen (BUG-01285, December 26)
+
+Reported: using Floo Powder from Felix's Arcade to the Wayfarer cabin in the whale belly leaves a black screen. The observed checkpoint had whale-stomach room, Felix's Arcade expedition return layer, and whaleFade=1. The older lobby-only fix had handled waiting for terrain rendering but this path still selected the Arcade early update branch: cabin simulation and the opaque arrival fade never advanced.
+
+Fix: exclude avatars who occupy a self-contained room from inFelixArcade; in the Arcade expedition-layer update branch route whale visitors through whaleRoomStep with their own previous/current input and Floo discovery. Do not change the return layer, player checkpoint fields, location, inventory, or routing of other players still in the Arcade.
+
+Native verification (muted separate profile): 32 checks; no renderer errors. Existing lobby-to-whale and homestead return checks retained, actual Arcade→whale arrival verified opaque initially, saved exact arrival shape and recovered it without editing checkpoint; both original and restored cabin fade complete, movement works, real cabin fireplace conversation travels back to Arcade, correct powder consumption. One co-op guest declined and remained independently mobile in Arcade while the whale guest's cabin displayed on a separate view without a permanent fade. Native screenshots inspected for restored cabin, return, and separate co-op scenes.
+
+Files: src/felix-arcade-room.mjs; src/train-test.mjs; tests/felix-arcade-floo.test.mjs; scripts/verify-whale-floo-black.cjs. Actual user save and running game not modified or stopped. Package identity and final native packaged copy verification recorded separately.

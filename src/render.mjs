@@ -43,7 +43,7 @@ import {drawRoofFragments} from './house-roof-damage.mjs';
 import {setPixelFxActorRenderer,setPixelFxPreviewActor} from './pixelfx-actor.mjs';
 import {WaterInteractionRenderer} from './water-interactions.mjs';
 import {escapedChocolateFrogs,drawChocolateFrog} from './chocolate-frogs.mjs';
-import {drawActorGameplayFx,drawGameplayAtmosphere,drawGameplayTransient,drawLootDropGlow} from './gameplay-fx.mjs';
+import {drawActorGameplayFx,drawGameplayAtmosphere,drawGroundRainAccents,waterEntrySplashFx,drawWaterEntrySplash,drawGameplayTransient,drawLootDropGlow} from './gameplay-fx.mjs';
 import {drawBedSleeper} from './house-living.mjs';
 import {activeHouseSeat,houseSeatDepth,houseSeatPose} from './house-chair-seating.mjs';
 import {drawRefinedFurniture} from './furniture-art.mjs';
@@ -115,7 +115,7 @@ import {drawBridges} from './bridges.mjs';
 import {vehicleSceneryDepth} from './vehicle-ground.mjs';
 import {terrainActorDepth} from './terrain-support.mjs';
 import {squirrelCanopyDepth} from './squirrel-canopy.mjs';
-import {drawSquirrelCanopyOverlap} from './squirrel-canopy-art.mjs';
+import {drawSquirrelCanopyOverlap,paintSquirrelHostGroup} from './squirrel-canopy-art.mjs';
 import {drawSwimmer,drawBreath,drawSwimBubbles,drawWaterline} from './swim-render.mjs';
 import {drawWaterActor} from './actor-water-art.mjs';
 import {drawOtterWater} from './otter-water.mjs';
@@ -134,7 +134,7 @@ import {drawPavingTile} from './house-paving.mjs';
 import {vegetationBlocked} from './house-surfaces.mjs';
 import {drawLivingEcosystem} from './living-ecosystem.mjs';
 import {drawNightEnemyEffects, nightEnemyOpacity} from './night-enemies.mjs';
-import {drawHousePlantTendrils} from './house-plant-tendril-art.mjs';
+import {drawHousePlantTendrils,drawPlantAnkleWrap} from './house-plant-tendril-art.mjs';
 import {drawNightEquipment} from './night-equipment.mjs';
 import {NIGHT_KINDS} from './night-rigs.mjs';
 import {drawTemple} from './temple.mjs';
@@ -150,6 +150,7 @@ import {overlookNorth} from './overlook-maze-layout.mjs';
 import {overlookMazeFor,overlookPartBroken} from './overlook-maze.mjs';
 import {drawOverlookGarden,overlookSubjects,drawOverlookSubject,drawOverlookClippings} from './overlook-maze-art.mjs';
 import { waterAt, isShallow, drawTracks, drawProp } from "./environment.mjs";
+import {boardWaterShadowPaths,shadowWaterContact} from './water-shadow-composite.mjs';
 import {playgroundActors,drawPlayground} from './playground-art.mjs';
 import {drawBansheeSteps} from './banshee-steps.mjs';
 import {drawChristmasGround,drawChristmasSpirit} from './christmas.mjs';
@@ -165,6 +166,7 @@ import {drawZombieTells} from './zombies.mjs';
 import {renderLOD,DecorationCache,ActorPoseCache} from './render-lod.mjs';
 import { drawRain, drawFog } from "./weather-art.mjs";
 import {drawPuddles,drawWetDrips} from './wet-weather.mjs';
+import {drawWaterElementalChannels} from './elemental-water-channel.mjs';
 import { drawPortal } from "./portal-art.mjs";
 import {
   CENTER,
@@ -580,8 +582,9 @@ export class Renderer {
     }
   }
   drawCombatEffects(game){const ctx=this.ctx;
+    const {w,h}=this.viewport;drawWaterElementalChannels(ctx,game,(e,m)=>this.visible(e,w,h,m));
     for (const fx of game.effects) {
-      if(fx.room||fx.swordPolish&&fx.swordPolish!=='impact')continue;
+      if(fx.room||waterEntrySplashFx(fx)||fx.swordPolish&&fx.swordPolish!=='impact')continue;
       if(fx.zonkoFirework){
         const {w,h}=this.viewport;
         if(this.visible(fx,w,h,240))drawZonkoFirework(ctx,fx);
@@ -754,6 +757,7 @@ export class Renderer {
     this.grassField ||= new GrassFieldRenderer();
     this.shaderGrass=!(dense&&underLoad(game))&&this.grassField.draw(ctx,game,this.camera,w,h,false,this.canvas);
     if(!this.shaderGrass)drawShadowGrassFallback(ctx,game,this.camera,w,h);
+    if(game.liveEditView?.weather!==false){drawRain(ctx,game,this.camera,w,h,false,'ground');drawGroundRainAccents(ctx,game,this.camera,w,h);}
     drawForestGround(ctx,game,p=>this.visible(p,w,h,160)&&(!this.lod||Math.abs(Math.floor(p.x+p.y))%(this.lod===1?2:4)===0),{dynamicShadows,shaderGrass:this.shaderGrass});
     drawShadowGroundFog(ctx,game,bridgeBounds,'base');
     drawForestSunlight(ctx,game,{left:this.camera.x-w/(2*this.camera.zoom),right:this.camera.x+w/(2*this.camera.zoom),top:this.camera.y-h/(2*this.camera.zoom),bottom:this.camera.y+h/(2*this.camera.zoom)},daylight(game)*(game.weather?.type==='monsoon'?.35:1));
@@ -766,6 +770,7 @@ export class Renderer {
       this.swampMist.prepare(game,game.time,this.camera,w,h);
       this.swampMist.draw(ctx,this.camera,w,h,false,true);
     }
+    this.waterShadowPaths=game.liveEditView?.shadows!==false?boardWaterShadowPaths(game,{left:bridgeBounds.sx*32,top:bridgeBounds.sy*32,right:(bridgeBounds.ex+1)*32,bottom:(bridgeBounds.ey+1)*32},(x,y)=>waterAt(game,x,y)):null;
     if(dynamicShadows){
       const cameraLeft=this.camera.x-w/(2*this.camera.zoom),cameraTop=this.camera.y-h/(2*this.camera.zoom);
       const minX=Math.floor(cameraLeft/1600),minY=Math.floor(cameraTop/1600),maxX=Math.floor((cameraLeft+w/this.camera.zoom)/1600),maxY=Math.floor((cameraTop+h/this.camera.zoom)/1600);
@@ -773,12 +778,13 @@ export class Renderer {
         ? (sharedWorldShadows.frame ??= prepareWorldShadowFrame(game, {shareRegions:true}))
         : prepareWorldShadowFrame(game);
       this.shadowFallbacks ||= new Map();
+      const waterShadowOpts={waterPaths:this.waterShadowPaths,waterTime:game.time,waterBounds:{left:bridgeBounds.sx*32,top:bridgeBounds.sy*32,right:(bridgeBounds.ex+1)*32,bottom:(bridgeBounds.ey+1)*32}};
       for (let cy=minY; cy<=maxY; cy++) for (let cx=minX; cx<=maxX; cx++) {
         const {left, top, casters, scenes} = shadows.region(cx,cy);
         if (scenes?.length) {
           for (const [index,scene] of scenes.entries()) {
             const sun = runtimeSun(game,scene.shadowMaps.lightAzimuth,scene.shadowMaps.lightElevation);
-            drawRealtimeWorldShadows(ctx,scene,left,top,{...shadows.options,...sun,casters:index===0?casters:[]});
+            drawRealtimeWorldShadows(ctx,scene,left,top,{...shadows.options,...sun,...waterShadowOpts,casters:index===0?casters:[]});
           }
         } else {
           const key = `${game.generatedEnvironment}:${cx}:${cy}`;
@@ -791,7 +797,7 @@ export class Renderer {
             if (this.shadowFallbacks.size>12) this.shadowFallbacks.delete(this.shadowFallbacks.keys().next().value);
           }
           const sun = runtimeSun(game,fallback.shadowMaps.lightAzimuth,fallback.shadowMaps.lightElevation);
-          drawRealtimeWorldShadows(ctx,fallback,left,top,{...shadows.options,...sun,casters});
+          drawRealtimeWorldShadows(ctx,fallback,left,top,{...shadows.options,...sun,...waterShadowOpts,casters});
         }
       }
     }
@@ -841,7 +847,7 @@ export class Renderer {
         ctx.save();const base=iceBase(d);clipSnow(ctx,game,d.x,base.y,d.size*2);
         const paint=c=>this.decorationCache.draw(c,d,this.lod,pen=>drawProp(pen, d, ['mangrove','old_cypress','wither_tree','thorn_fan','witch_fern','shadow_bloom'].includes(d.kind)&&this.lod<2?game.time:this.lod?0:game.time,game,{dynamicShadows,shaderGrass:this.shaderGrass,spriteLibrary:this.assets.library}) ||this.assets.draw(pen,d.kind,d.x,d.y,d.size),game,this.camera.zoom);
         if(dynamicShadows)this.worldLights.drawProp(ctx,d,paint,this.animator.lighting);else paint(ctx);
-        drawTreeWeb(ctx,d);ctx.restore();snowRim(ctx,game,d.x,base.y,d.size*.5);
+        drawTreeWeb(ctx,d,game.time,game);ctx.restore();snowRim(ctx,game,d.x,base.y,d.size*.5);
       }
     this.drawCombatGround(game,w,h);
     for(const player of game.players)drawMoonwalkShards(ctx,player);
@@ -956,8 +962,27 @@ export class Renderer {
     }
     const roofSubjects=houseRoofSubjects(game,(a,margin)=>this.visible(a,w,h,margin));
     for(const {geometry,depth} of roofSubjects)actors.push({houseRoof:geometry,drawDepth:depth});
+    for(const fx of game.effects||[])if(waterEntrySplashFx(fx)&&this.visible(fx,w,h,110))actors.push({waterEntrySplash:fx,drawDepth:fx.y});
     actors.sort((a, b) => a.drawDepth - b.drawDepth);
+    // Resolve each host once per frame; a perched actor may sort before its
+    // trunk in a view, so do not rely on the previous frame's alpha.
+    const frameFade=new Map(),frameTierFade=new WeakMap();
+    const canopyOpacity=tree=>{
+      const key=tree.id??`${tree.kind}:${Math.round(tree.x)}:${Math.round(tree.y)}`;
+      if(frameFade.has(key))return frameFade.get(key);
+      const obscures=!tree.fallen&&game.players.some(p=>isOccluded(tree,this.assets.library[tree.kind],p));
+      const old=this.canopyAlpha.get(key)??1,alpha=old+((obscures?.28:1)-old)*(1-Math.exp(-dt*9));
+      this.canopyAlpha.set(key,alpha);frameFade.set(key,alpha);return alpha;
+    };
+    const tierOpacity=tree=>{
+      if(frameTierFade.has(tree))return frameTierFade.get(tree);
+      const alpha=this.treeTierAlpha.get(tree)??{lower:1,upper:1};let lower=false,upper=false;
+      for(const player of game.players){if(this.splitChild&&this.cameraOwnerIds&&!this.cameraOwnerIds.includes(player.id))continue;const covered=forestTreeTierOcclusion(tree,player);lower||=covered.lower;upper||=covered.upper;}
+      const blend=1-Math.exp(-dt*9);alpha.lower+=((lower?.28:1)-alpha.lower)*blend;alpha.upper+=((upper?.28:1)-alpha.upper)*blend;
+      this.treeTierAlpha.set(tree,alpha);frameTierFade.set(tree,alpha);return alpha;
+    };
     for (const a of actors) {
+      if(a.waterEntrySplash){drawWaterEntrySplash(ctx,game,a.waterEntrySplash);continue;}
       if(a.houseRoof){drawHouseRoofGeometry(ctx,a.houseRoof,false);drawHouseRoofLightGeometry(ctx,game,a.houseRoof);continue;}
       if(a.campsite){drawCampsite(ctx,a.campsite,game.time,game,true,a.campPart,a.index);continue;}
       if(a.fence){drawHouseFenceBand(ctx,a.fence,a.band);continue;}
@@ -1002,22 +1027,15 @@ export class Renderer {
       if (a.isScenery) {
         if(['short_grass','tall_grass','grass'].includes(a.kind)&&vegetationBlocked(game,a.x,a.rootY??a.y+a.size*.4,Math.max(6,(a.size||20)*.35)))continue;
         if(isTwoTierForestTree(a)){
-          this.drawTwoTierTree(ctx,a,game,dt);
+          this.drawTwoTierTree(ctx,a,game,dt,tierOpacity);
           continue;
         }
-        const obscures = !a.fallen && game.players.some((p) =>
-            isOccluded(a, this.assets.library[a.kind], p),
-          ),
-          target = obscures ? 0.28 : 1,
-          alphaKey = a.id ?? `${a.kind}:${Math.round(a.x)}:${Math.round(a.y)}`,
-          old = this.canopyAlpha.get(alphaKey) ?? 1,
-          alpha = old + (target - old) * (1 - Math.exp(-dt * 9));
-        this.canopyAlpha.set(alphaKey, alpha);
+        const alpha=canopyOpacity(a.sourceProp??a);
         ctx.save();
         ctx.globalAlpha = alpha;const base=iceBase(a);clipSnow(ctx,game,a.x,base.y,a.size*2);
         const paint=c=>this.decorationCache.draw(c,a,this.lod,pen=>drawProp(pen,a.sourceProp||a,['mangrove','old_cypress','wither_tree','thorn_fan','witch_fern','shadow_bloom'].includes(a.kind)&&this.lod<2?game.time:this.lod?0:game.time,game,{dynamicShadows,shaderGrass:this.shaderGrass,spriteLibrary:this.assets.library}) ||this.assets.draw(pen,a.kind,a.x,a.y,a.size),game,this.camera.zoom);
         if(dynamicShadows){this.worldLights.drawProp(ctx,a,paint,this.animator.lighting);drawLeafShade(ctx,a,game.time,game.sky?.elapsed);}else paint(ctx);
-        drawTreeWeb(ctx,a);
+        drawTreeWeb(ctx,a,game.time,game);
         ctx.restore();snowRim(ctx,game,a.x,base.y,a.size*.5);
         continue;
       }
@@ -1044,9 +1062,10 @@ export class Renderer {
       if(a.kind==='elephant'&&!floating){
         drawElephantGround(ctx,a,game.time,size,{...contact,alpha:contact.alpha*snowShadow},dynamicShadows?runtimeSun(game).azimuth:undefined,game.liveEditView?.shadows!==false);
       }else if(game.liveEditView?.shadows!==false&&!a.carriedBy&&!a.bedRest&&!(a.kind==='squirrel'&&a.squirrelTree&&a.groundHeight>0)){
-        const alpha=a.swimming||floating?0:contact.alpha*snowShadow*corpseOpacity(cleanupProgress)*(1-Math.min(1,(a.sink||0)/48));
+        const wetPlayer=player&&(a.swimming||floating)&&this.waterShadowPaths;
+        const alpha=(a.swimming||floating)&&!wetPlayer?0:contact.alpha*snowShadow*corpseOpacity(cleanupProgress)*(1-Math.min(1,(a.sink||0)/48));
         if(alpha>0&&(player||a.kind==='forest_fox'&&dynamicShadows)&&!dense&&!groundLight(a)){
-          this.animator.drawPlayerShadow(ctx,a,game.time,size,{...contact,alpha},dynamicShadows?runtimeSun(game).azimuth:undefined);
+          this.animator.drawPlayerShadow(ctx,a,game.time,size,{...contact,alpha,waterShadow:!!wetPlayer,projectShadow:shadowWaterContact(this.waterShadowPaths,a.x,a.y,game.time,size,contact.projectShadow)},dynamicShadows?runtimeSun(game).azimuth:undefined);
         }else if(alpha>0)paintActorContact(ctx,contact,groundLight(a),alpha/contact.alpha);
       }
       if (player) {
@@ -1176,11 +1195,15 @@ export class Renderer {
         drawBedSleeper(ctx,a,game.time,this.animator);
       } else {
         // Crowd poses are already cached on their unlit rig surfaces.
-        const paint=actor=>this.actorPoseCache.draw(ctx,actor,this.animator.crowdIds?.has(actor.id)?0:this.lod,game.time,size,
-          (c,pose,time)=>this.animator.draw(c,pose,time,size));
-        if(a.sink)paint({...a,y:a.y+a.sink});
-        else drawWaterActor(ctx,game,a,size,paint,{footOffset:rigged?0:14});
-        drawSquirrelCanopyOverlap(ctx,game,a,size,game.time);
+        const body=pen=>{
+          const paint=actor=>this.actorPoseCache.draw(pen,actor,this.animator.crowdIds?.has(actor.id)?0:this.lod,game.time,size,
+            (c,pose,time)=>this.animator.draw(c,pose,time,size));
+          if(a.sink)paint({...a,y:a.y+a.sink});
+          else drawWaterActor(pen,game,a,size,paint,{footOffset:rigged?0:14});
+          drawSquirrelCanopyOverlap(pen,game,a,size,game.time);
+        };
+        if(a.kind==='squirrel')paintSquirrelHostGroup(ctx,game,a,(tree,tier)=>tier?(tierOpacity(tree)[tier]>.995?1:tierOpacity(tree)[tier]):canopyOpacity(tree),body,size);
+        else body(ctx);
         drawChristmasSpirit(ctx,a,game.time);
       }
       ctx.restore();
@@ -1294,6 +1317,7 @@ export class Renderer {
       }
       if(!player)drawFriendshipHearts(ctx,a,game.time);
       if(!player)drawJumanjiVines(ctx,a,game.time);
+      else drawPlantAnkleWrap(ctx,game,a);
       if(!player&&a.kind==='alan'&&a.hp>0&&!a.dialogueResolved){
         ctx.save();ctx.textAlign='center';ctx.font='bold 10px sans-serif';ctx.fillStyle='#c9e4a4';
         ctx.fillText('ALAN',a.x,a.y-58-(a.jumpHeight||0));
@@ -1362,7 +1386,7 @@ export class Renderer {
     }
     this.drawCombatEffects(game);
     drawGameplayAtmosphere(ctx,game,this.camera,w,h,(a,margin)=>this.visible(a,w,h,margin));
-    if(game.liveEditView?.weather!==false)drawRain(ctx, game, this.camera, w, h);
+    if(game.liveEditView?.weather!==false)drawRain(ctx, game, this.camera, w, h,false,'air');
     if(game.liveEditView?.weather!==false)drawWetDrips(ctx,game);
     drawFlocks(ctx,game,true,this.animator.lighting);
     drawFallingLeaves(ctx,game,p=>this.visible(p,w,h,160));
@@ -1614,7 +1638,7 @@ export class Renderer {
     if(this.sealFrame)output.drawImage(this.sealFrame,0,0,w,h);
     // No minimap, weather, blur layers or full-scene shader passes during warp.
   }
-  drawTwoTierTree(ctx,prop,game,dt){
+  drawTwoTierTree(ctx,prop,game,dt,tierOpacity){
     const tree=prop.sourceProp??prop;
     const base=iceBase(prop);
     const time=this.lod>=2?0:game.time;
@@ -1625,19 +1649,9 @@ export class Renderer {
       this.treeTierAlpha.delete(tree);
       if(this.dynamicShadows)this.worldLights.drawProp(ctx,tree,pen=>paint(pen),this.animator.lighting);
       else paint(ctx);
-      drawTreeWeb(ctx,tree);
+      drawTreeWeb(ctx,tree,time,game);
     }else{
-      const alpha=this.treeTierAlpha.get(tree)??{lower:1,upper:1};
-      let lower=false,upper=false;
-      for(const player of game.players){
-        if(this.splitChild&&this.cameraOwnerIds&&!this.cameraOwnerIds.includes(player.id))continue;
-        const covered=forestTreeTierOcclusion(tree,player);
-        lower||=covered.lower;upper||=covered.upper;
-      }
-      const blend=1-Math.exp(-dt*9);
-      alpha.lower+=((lower ? .28 : 1)-alpha.lower)*blend;
-      alpha.upper+=((upper ? .28 : 1)-alpha.upper)*blend;
-      this.treeTierAlpha.set(tree,alpha);
+      const alpha=tierOpacity(tree);
       for(const tier of ['lower','upper','roots']){
         ctx.globalAlpha=tier==='roots'||alpha[tier]>.995?1:alpha[tier];
         if(this.dynamicShadows)this.worldLights.drawProp(ctx,tree,pen=>paint(pen,tier),this.animator.lighting,tier);
@@ -1645,7 +1659,7 @@ export class Renderer {
         if(this.dynamicShadows&&tier==='lower')drawLeafShade(ctx,tree,time,game.sky?.elapsed);
       }
       ctx.globalAlpha=alpha.lower;
-      drawTreeWeb(ctx,tree);
+      drawTreeWeb(ctx,tree,time,game);
     }
     ctx.restore();
     snowRim(ctx,game,prop.x,base.y,prop.size*.5);

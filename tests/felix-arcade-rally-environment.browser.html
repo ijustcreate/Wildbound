@@ -36,7 +36,7 @@ async function run(){
  for(let i=0;i<34&&g.getState().mode==='playing';i++)g.update(1/60,{fire:true});ok('last-place player result appears at valid third lap immediately',g.getState().lap===3&&g.getState().mode==='lost'&&g.getState().finishTime>g.getState().time+20);g.draw();capture('immediate-final-result',c);
  g.dispose();
  // Real native cabinet ownership routes: keep X held across host frames.
- const make=(id,device)=>({id,device,name:'Road QA '+id,profileId:'road-qa-'+id,hp:100,wildLandsRoom:'felix-arcade'});
+ const make=(id,device)=>({id,device,name:'Road QA '+id,profileId:'road-qa-'+id,hp:100,coins:1000,wildLandsRoom:'felix-arcade'});
  const player=make(555,'keyboard'),game={phase:'play',players:[player],trainTest:{design:{activeRoom:'felix-arcade',wildLands:true},expeditionRoomActors:{}}};
  const modal=()=>document.querySelector('#felix-arcade-cabinet[open]'),frames=n=>{for(let i=0;i<n;i++)tickFelixArcadeCabinet(game,null,1/60);};
  ok('native Rally keyboard host opens',openFelixArcadeCabinet({game,playerId:555,gameId:'wildbound-rally',seed:42}));modal().querySelector('.cab-start').click();frames(200);

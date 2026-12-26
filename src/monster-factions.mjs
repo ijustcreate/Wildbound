@@ -2,7 +2,7 @@
 const factions=new Map();
 for(const [name,kinds] of Object.entries({
  undead:'skeleton skeleton_unarmed skeleton_deckhand skeleton_wizard frost_skeleton_mage zombie ghost evil_hand',
- humanoid:'shore_goblin imp',
+ humanoid:'shore_goblin bullywug imp',
  beast:'wolf boar snake beetle spider tiger monkey tarantula white_lion crab crocodile bat cave_monster anaconda scorpion slime spore vine carnivorous_flower eye_tentacle',
 }))for(const kind of kinds.split(' '))factions.set(kind,name);
 

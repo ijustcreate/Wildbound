@@ -7,11 +7,11 @@ const SERVICE_FIELDS=[
  'derailed','emergencyBrake','autoStationStop','requestedStop','lastArrivalKey','lastStationStop','passengerRest',
  'conductor','railwayTicket','conductorDestination','conductorWhistles','conductorSpeech','stationStopCache',
  'studentConversations','studentSpeech','studentFrogs','cocoaTaken','particles','stationCallout','arrivalBellCount',
- 'audioEngine','nextChuff','nextClack','nextBrakeFx','nextSmoke','nextSteam','nextSpark','whistleUntil','impactCooldown','nextSceneryImpact',
+ 'audioEngine','nextChuff','nextClack','nextBrakeFx','nextSmoke','nextSteam','nextSpark','whistleUntil','bellStartedAt','bellUntil','impactCooldown','nextSceneryImpact',
  'serviceDepartAt',
 ];
 const SAVE_FIELDS=SERVICE_FIELDS.filter(key=>!['route','otherRoutes','routeSegments','pendingRoute','stationStopCache','autoStationStop',
- 'audioEngine','nextChuff','nextClack','nextBrakeFx','nextSmoke','nextSteam','nextSpark','whistleUntil','impactCooldown','nextSceneryImpact','particles','cocoaTaken'].includes(key));
+ 'audioEngine','nextChuff','nextClack','nextBrakeFx','nextSmoke','nextSteam','nextSpark','whistleUntil','bellStartedAt','bellUntil','impactCooldown','nextSceneryImpact','particles','cocoaTaken'].includes(key));
 const cachedCars=new WeakMap();
 // Service letters and vehicle indices are geographic and never change.
 // Release 270+ swaps their train identities only. Old speech/conversation

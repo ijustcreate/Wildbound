@@ -6,6 +6,7 @@ import {treeType} from './forest-tree-art.mjs';
 import {addPixelShadowPolygon} from './pixel-shadow.mjs';
 
 import {drawTreeCaster} from './tree-cast-shadow.mjs';
+import {paintShadowWithWater} from './water-shadow-composite.mjs';
 import {drawCemeteryShadow} from './cemetery-shadow.mjs';
 
 const RADIANS = Math.PI / 180;
@@ -49,12 +50,14 @@ class SunShadowMask {
   const start=(y/this.step-this.top)*this.image.width+x/this.step-this.left;
   this.pixels.fill(sunTint,start,start+width/this.step);
  }
- draw(c,strength){
+ draw(c,strength,waterPaths,time){
   this.context.putImageData(this.image,0,0,0,0,this.width,this.height);
   c.globalAlpha*=.25*strength;
   c.imageSmoothingEnabled=false;
   const {step,left,top,width,height}=this;
-  c.drawImage(this.canvas,0,0,width,height,left*step,top*step,width*step,height*step);
+  const b={left:left*step,top:top*step,right:(left+width)*step,bottom:(top+height)*step};
+  const paint=()=>c.drawImage(this.canvas,0,0,width,height,b.left,b.top,width*step,height*step);
+  paintShadowWithWater(c,waterPaths,b,time,paint,{strip:16,stripPaint:(y0,y1)=>{const sy=(y0-b.top)/step,sh=(y1-y0)/step;c.drawImage(this.canvas,0,sy,width,sh,b.left,y0,width*step,y1-y0);}});
  }
 }
 
@@ -77,7 +80,7 @@ function resetSunShadowMask(view,bounds){
  return mask;
 }
 
-export function drawOutdoorSunShadows(c,game,props,actors,{strength=daylight(game),underCover=()=>false,bounds,view=c,moonlight=false,treesOnly=false,extraCasters}={}){
+export function drawOutdoorSunShadows(c,game,props,actors,{strength=daylight(game),underCover=()=>false,bounds,view=c,moonlight=false,treesOnly=false,extraCasters,waterPaths=null}={}){
  const elapsed=((game.sky?.elapsed??0)%DAY_LENGTH+DAY_LENGTH)%DAY_LENGTH;
  const lunar=moonlight&&elapsed>=300&&elapsed<450;
  if(lunar)strength=.31*Math.sin(Math.PI*(elapsed-300)/150);
@@ -116,7 +119,7 @@ export function drawOutdoorSunShadows(c,game,props,actors,{strength=daylight(gam
   const body={x:actor.x,y:actor.y,rx:radius*.84,ry:radius*.53,minZ:lift+2,maxZ:lift+(actor.height??(pet?19:30))};
   addSilhouette(raster,body,dx,dy,step,bounds,caps);
  }
- if(mask)mask.draw(c,strength);
+ if(mask)mask.draw(c,strength,waterPaths,game.time);
  else {c.fillStyle=`rgba(15,30,44,${.25*strength})`;c.fill();}
  c.restore();
 }

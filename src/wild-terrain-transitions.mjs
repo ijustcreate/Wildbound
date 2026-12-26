@@ -15,7 +15,7 @@ for(const color of [...Object.values(materials).flat(),...roads]){
  RGB.set(color,[hex>>>16,(hex>>>8)&255,hex&255]);
 }
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
-const groundKind=kind=>['forest','jungle','house'].includes(kind)?'grass':kind;
+const groundKind=kind=>['forest','jungle','house'].includes(kind)?'grass':kind==='frozen-water'?'ice':kind;
 const routeEdge=(x,y)=>52+7*Math.sin(x*.055+y*.035)+4*Math.sin(x*.109-y*.078);
 
 export function wildTrailCover(x,y){
@@ -32,6 +32,10 @@ export function paintWildTerrainTransition(c,x,y,originX,originY,scale,kindAt){
  }
  // The coast already has a continuous two-unit contour. A second coarse
  // gradient here used to lay squares of translucent grass over the sand.
+ // A real river can occupy a neighboring sample. Only on dry snow-to-
+ // grass tiles, treat these unavailable samples as the current land kind;
+ // otherwise a riverbank suppressed the entire snow transition stencil.
+ if(kinds.includes('ice')&&kinds.includes('grass')&&['ice','grass'].includes(kinds[4])&&!kinds.includes('beach'))for(let i=0;i<kinds.length;i++)if(kinds[i]==null)kinds[i]=kinds[4];
  const coast=kinds.includes('beach')&&kinds.some(k=>k==='grass'||k==='swamp'||k==='graveyard');
  const border=!coast&&kinds.every(kind=>materials[kind])&&new Set(kinds).size>1;
  const path=wildLandsTrailDistance(x+16,y+16)<98||

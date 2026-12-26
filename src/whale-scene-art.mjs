@@ -163,7 +163,12 @@ function cabinInside(c){
  r(c,350,171,208,131,'#342b29');
  for(let y=209;y<300;y+=9)for(let x=355;x<550;x+=49)timber(c,x,y,49,9,(x+y)%4);
  for(let x=354;x<554;x+=16){r(c,x,165,15,48,'#70523a');r(c,x+1,165,2,46,'#9b7851');r(c,x+13,165,2,46,'#4a392d');}
+ // Timber ribs, dented bronze fixtures and warm fibre grain follow the
+ // actual native pirate deck materials; bed/table remain their real size.
  r(c,349,162,210,5,'#342c27');r(c,351,161,205,2,'#b19060');
+ for(const x of [379,520]){r(c,x-15,170,30,32,'#493828');oval(c,x,186,15,15,'#3a3930');oval(c,x,186,12,12,'#b38d55');oval(c,x,186,9,9,'#243d45');line(c,'#6d9a97',x-6,181,x+1,178,1);r(c,x-1,178,2,16,'#816746');r(c,x-8,185,16,2,'#816746');}
+ for(const x of [358,429,548]){r(c,x,164,4,46,'#48372b');r(c,x+1,165,1,44,'#c4a57a');}
+ for(let y=216;y<300;y+=9){r(c,358,y,194,1,'#9e795240');for(let j=0;j<4;j++)r(c,365+((y*17+j*47)%180),y+3,2,1,'#463827');}
  for(const x of [350,550]){r(c,x,167,6,136,'#3b3029');r(c,x+1,167,2,132,'#be9b68');}
  drawWayfarerFurnishings(c);
  planter(c,369,194,61,0);planter(c,481,194,61,1);

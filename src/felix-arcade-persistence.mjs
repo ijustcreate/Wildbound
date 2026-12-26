@@ -23,15 +23,26 @@ export function arcadeProfileKey(hero){
 function safeGet(key){try{return globalThis.localStorage?.getItem(key)??null;}catch{return null;}}
 function safeSet(key,value){try{const storage=globalThis.localStorage;if(!storage)return false;value===null?storage.removeItem(key):storage.setItem(key,value);return true;}catch{return false;}}
 function safeParse(raw){try{return raw?JSON.parse(raw):null;}catch{return null;}}
-function idFor(gameId,hero){const profile=arcadeProfileKey(hero);return known.has(gameId)&&profile?PREFIX+'save:'+gameId+':'+encodeURIComponent(profile):null;}
-export function readArcadeSave(gameId,hero){
- const key=idFor(gameId,hero);if(!key)return null;
+const initialsOK=slot=>typeof slot==='string'&&/^[A-Z]{3}$/.test(slot);
+export const IRONWOOD_SAVE_WORDS=Object.freeze(['ASH','BARK','BIRCH','BLADE','BOAR','BONE','BRIAR','CAVE','CROW','DAWN','ELK','EMBER','FERN','FLINT','FOX','FROST','GATE','HART','IRON','IVY','KEEP','MOSS','OAK','OWL','PINE','RAVEN','ROOT','RUNE','SAGE','STAR','STONE','WOLF']);
+const wordSet=new Set(IRONWOOD_SAVE_WORDS);
+const initialsGames=new Set(['midnight-hunt','underhold','ironwood-siege']);
+const validSlot=(gameId,slot)=>gameId==='ironwood-siege'?typeof slot==='string'&&slot.split('-').length===3&&slot.split('-').every(w=>wordSet.has(w)):initialsOK(slot);
+export const displayArcadeSlot=slot=>slot==='legacy'?'LEGACY':String(slot||'').replaceAll('-',' ');
+function idFor(gameId,hero,slot='legacy'){const profile=arcadeProfileKey(hero);if(!known.has(gameId)||!profile)return null;const base=PREFIX+'save:'+gameId+':'+encodeURIComponent(profile);if(slot==='legacy'||slot==null)return base;return initialsGames.has(gameId)&&validSlot(gameId,slot)?base+':initials:'+slot:null;}
+export function arcadeInitialsSlots(gameId,hero){try{const storage=globalThis.localStorage,base=idFor(gameId,hero);if(!storage||!base||!initialsGames.has(gameId))return [];const prefix=base+':initials:';return Array.from({length:storage.length},(_,i)=>storage.key(i)).filter(k=>k?.startsWith(prefix)).map(k=>k.slice(prefix.length)).filter(slot=>validSlot(gameId,slot)).filter(slot=>readArcadeSave(gameId,hero,slot)).sort();}catch{return [];}}
+const lastKey=(gameId,hero)=>{const p=arcadeProfileKey(hero);return p&&initialsGames.has(gameId)?PREFIX+'initials-selected:'+gameId+':'+encodeURIComponent(p):null;};
+export function arcadeLastInitials(gameId,hero){const key=lastKey(gameId,hero),slot=key?safeGet(key):null;return validSlot(gameId,slot)||slot==='legacy'?slot:null;}
+export function rememberArcadeInitials(gameId,hero,slot){const key=lastKey(gameId,hero);return !!key&&(slot==='legacy'||validSlot(gameId,slot))&&safeSet(key,slot);}
+export function readArcadeSave(gameId,hero,slot='legacy'){
+ const key=idFor(gameId,hero,slot);if(!key)return null;
  const s=safeParse(safeGet(key));
  return s?.v===1&&s.gameId===gameId&&s.profile===arcadeProfileKey(hero)&&s.snapshot&&typeof s.snapshot==='object'?s.snapshot:null;
 }
-export function writeArcadeSave(gameId,hero,snapshot){
- const key=idFor(gameId,hero);if(!key)return false;
+export function writeArcadeSave(gameId,hero,snapshot,slot='legacy'){
+ const key=idFor(gameId,hero,slot);if(!key)return false;
  if(snapshot==null)return safeSet(key,null);
+ if(initialsGames.has(gameId)&&validSlot(gameId,slot)&&!readArcadeSave(gameId,hero,slot)&&arcadeInitialsSlots(gameId,hero).length>=8)return false;
  try{
   const raw=JSON.stringify({v:1,gameId,profile:arcadeProfileKey(hero),savedAt:Date.now(),snapshot});
   // Protect the other games from an unbounded particle list or storage quota

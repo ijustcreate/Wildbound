@@ -17,6 +17,7 @@ import {classicIceMeltDepthAt} from './ice-thermal.mjs';
 import {overlookNorth} from './overlook-maze-layout.mjs';
 import {vegetationBlocked} from './house-surfaces.mjs';
 import {setTreeFallDirection,treeFallVector,applyTreeFall} from './tree-fall.mjs';
+import {startSquirrelTreeHitEscape} from './squirrel-canopy.mjs';
 import {vegetationWindStrength} from './vegetation-motion.mjs';
 import {drawBushFire} from './bush-fire.mjs';
 import {drawJungleFern} from './fern-art.mjs';
@@ -40,6 +41,7 @@ import {hunterPets} from './hunter-pets.mjs';
 import {releasedCritters} from './living-ecosystem.mjs';
 import {boundlessTerrainAt} from './boundless-world.mjs';
 import {houseKeepsWorld} from './house-victory.mjs';
+import {slashableWildPlant,mushroomYield,drawWildPlantScars,drawMushroomPickPrompt} from './wild-plant-harvest.mjs';
 import {drawGraveyardProp} from './graveyard-art.mjs';
 import {tickFlamingTrees} from './crypt-gear.mjs';
 import {flies} from './navigation.mjs';
@@ -142,6 +144,7 @@ export function harvest(g, p, damage, range, onHit,{animate=true,clear=false}={}
   g.onSound(["rock","ice_rock","ice_spire"].includes(s.kind)?"mine":"harvest",p);
   s.hitAt = g.time;
   s.harvest = (s.harvest || 0) + Math.max(12, damage);
+  startSquirrelTreeHitEscape(g,s,p);
   const drop = (type, qty) => {
     g.dropLoot(p.x + p.faceX * 12, p.y + p.faceY * 12, type, qty, "Harvested");
     g.loot.at(-1).manualPickup = true;
@@ -362,6 +365,7 @@ export function drawTreeHarvestProgress(c,p,time){
 }
 
 export function drawProp(c, p, time,game={},renderOptions={}) {
+  if(p.depleted&&(slashableWildPlant(p)||mushroomYield(p)))return true;
   if(p.kind==='wild_campsite'){drawCampsite(c,p,game?.time??time,game);return true;}
   if(p.kind==='mossbell_checkpoint'){drawMossbellCheckpoint(c,p,time);return true;}
   // Boundless entrances and player-built floors can replace terrain after the
@@ -371,9 +375,9 @@ export function drawProp(c, p, time,game={},renderOptions={}) {
   // Forest resources use the existing faceted realm rock sprites; the old
   // woodland limestone silhouettes looked pale and marker-like at play scale.
   if(drawBushFire(c,p,game.time??time,()=>drawForestAsset(c,{...p,procedural:true},time,game)))return true;
-  if(p.kind!=='rock'&&(game.generatedEnvironment||game.environment)==='forest'&&!p.depleted&&!p.destroyed&&drawForestAsset(c,p,time,game))return true;
+  if(p.kind!=='rock'&&(game.generatedEnvironment||game.environment)==='forest'&&!p.depleted&&!p.destroyed&&drawForestAsset(c,p,time,game)){drawWildPlantScars(c,p);drawMushroomPickPrompt(c,game,p);return true;}
   if(['short_grass','tall_grass','grass'].includes(p.kind)&&vegetationBlocked(game,p.x,p.rootY??p.y+p.size*.4,Math.max(6,(p.size||20)*.35)))return true;
-  if(drawRealmProp(c,p,time,game,renderOptions))return true;
+  if(drawRealmProp(c,p,time,game,renderOptions)){drawMushroomPickPrompt(c,game,p);return true;}
   if(p.kind==='rock'&&p.procedural&&!p.depleted&&!p.destroyed&&(game.generatedEnvironment||game.environment)==='forest'){
     const rockKind=terrainHash(p.x,p.y)>.55?'peat_boulder':'limestone_shelf';
     if(drawRealmProp(c,{...p,kind:rockKind,realm:true},time,game,renderOptions)){
@@ -388,7 +392,7 @@ export function drawProp(c, p, time,game={},renderOptions={}) {
   if(renderOptions.shaderGrass&&p.kind==='tall_grass'&&!p.charred)return true;
   if(drawGrassProp(c,p,time,game.generatedEnvironment||game.environment,game))return true;
   if(drawGraveyardProp(c,p,time,game))return true;
-  if(drawBiomeProp(c,p,time,game,renderOptions))return true;
+  if(drawBiomeProp(c,p,time,game,renderOptions)){drawWildPlantScars(c,p);return true;}
   if(p.kind==='forest_ruin'){drawForestRuin(c,p);return true;}
   if(p.procedural&&['tree','snow_tree','palm','leafless_tree'].includes(p.kind)){
     const tier=renderOptions.treeTier;
@@ -397,7 +401,7 @@ export function drawProp(c, p, time,game={},renderOptions={}) {
     return true;
   }
   if(p.kind==='bush'){
-    if(!drawForestAsset(c,p,time,game,true))drawBush(c,p,time,{...renderOptions,windStrength:vegetationWindStrength(game)});
+    if(!drawForestAsset(c,p,time,game,true))drawBush(c,p,time,{...renderOptions,windStrength:vegetationWindStrength(game)});drawWildPlantScars(c,p);
     return true;
   }
   if(p.procedural&&p.kind==='fern'&&(game.generatedEnvironment||game.environment)==='forest'){

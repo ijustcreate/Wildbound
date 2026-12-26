@@ -24,12 +24,14 @@ test('Wild Lands ocean species live along native beaches and Tideglass, away fro
  assert.equal(wildCoastalHabitat(d,'crab',8300,7300),false,'Homestead');
  simulate(g,1);
  const animals=wildCoastalAnimals(g);
- assert.deepEqual([...new Set(animals.map(a=>a.kind))].sort(),['crab','fish','gull','pelican']);
- assert.ok(animals.length<=24);
+ assert.deepEqual([...new Set(animals.map(a=>a.kind))].sort(),['crab','fish','gull','pelican','sandpiper']);
+ assert.ok(animals.filter(a=>a.kind!=='sandpiper').length<=24);
+ assert.ok(animals.filter(a=>a.kind==='sandpiper').length<=12);
+ assert.equal(new Set(animals.map(a=>a.id)).size,animals.length);
  assert.ok(animals.some(a=>a.kind==='fish'&&a.x<1000));
  assert.ok(animals.some(a=>a.kind==='fish'&&a.x>18000));
  simulate(g,12);
- for(const a of wildCoastalAnimals(g).filter(a=>a.kind==='crab'||a.kind==='fish')){
+ for(const a of wildCoastalAnimals(g).filter(a=>a.kind==='crab'||a.kind==='fish'||a.kind==='sandpiper'&&!a.flight)){
   assert.ok(wildCoastalHabitat(d,a.kind,a.x,a.y),`${a.kind} ${a.id} kept its habitat while moving`);
  }
  g.players[0].x=8200;g.players[0].y=5000;

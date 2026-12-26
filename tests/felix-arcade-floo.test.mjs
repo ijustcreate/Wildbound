@@ -9,7 +9,7 @@ import {give} from '../src/items.mjs';
 import {expeditionRoom,expeditionLayersActive} from '../src/expedition-player-layers.mjs';
 import {trainWorldBlocked,trainPrompt} from '../src/train-test.mjs';
 import {saveSession,restoreSession} from '../src/session.mjs';
-import {knowsFloo} from '../src/floo-knowledge.mjs';
+import {knowsFloo,discoverFloo} from '../src/floo-knowledge.mjs';
 const powder=p=>p.inventory.filter(i=>i?.type==='floo_powder').reduce((n,i)=>n+i.qty,0);
 const advance=g=>{for(let i=0;i<9;i++)g.update(.05,{keyboard:{}})};
 test('first-time lobby visitor can select Felix’s Arcade, whole party lands safely, then saves/restores room',()=>{
@@ -67,4 +67,19 @@ test('shared no-split Floo decline leaves both explorers inside the arcade',()=>
   assert.equal(expeditionRoom(g,q),FELIX_ARCADE_ROOM);
   assert.equal(powder(p),0);
  }finally{if(old===undefined)delete globalThis.localStorage;else globalThis.localStorage=old;}
+});
+
+test('arcade Floo to whale ticks cabin fade and movement and recovers a saved arrival',()=>{
+ const g=new Game(()=>.42,{deferWorld:true}),p=g.addPlayer('keyboard','Explorer');g.persist=()=>{};
+ give(p.inventory,'floo_powder',3);discoverFloo(g,p,'whale-boat');
+ assert.equal(enterWildLandsByFloo(g,p,FELIX_ARCADE_ROOM).ok,true);g.trainTest.preparing=false;
+ Object.assign(p,FELIX_ARCADE_HEARTH.approach);assert.equal(interactFlooHearth(g,p),true);
+ flooDialogueAction(g,p,ALLEY_SHOP_HEARTH,'floo:whale-boat');advance(g);
+ assert.equal(p.room,'whale-stomach');assert.equal(p.whaleCabin,true);assert.equal(powder(p),1);
+ const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));restored.persist=()=>{};restored.trainTest.preparing=false;
+ const q=restored.players[0],oldX=q.roomX;
+ for(let i=0;i<45;i++)restored.update(.05,{keyboard:i<5?{x:1}:{}});
+ assert.equal(q.whaleFade,0,'arrival fade finishes even with arcade underlying scene');
+ assert.ok(q.roomX>oldX,'movement belongs to cabin instead of arcade');
+ assert.equal(expeditionRoom(restored,q),FELIX_ARCADE_ROOM,'return layer stays intact');
 });

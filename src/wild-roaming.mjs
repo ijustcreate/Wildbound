@@ -1,3 +1,4 @@
+import {tickWildDrink,cancelWildDrink} from './wild-drinking.mjs';
 import {avoidRivals} from './monster-factions.mjs';
 // Distances are world units, pace is a fraction of the actor's normal speed.
 // Only decide on new bearings at the end of a rest, never on every tick.
@@ -14,7 +15,7 @@ export const wildRoutines={
  ooze:['slime spore',25,.35,2],
  lumber:['forest_golem crystal_golem golem',36,.31,4.2],
  lookout:['spider_egg vine carnivorous_flower eye_tentacle',0,0,3.2],
- shore:['shore_goblin',42,.34,2.6],
+ shore:['shore_goblin bullywug',42,.34,2.6],
 };
 export const routineByKind=Object.fromEntries(Object.entries(wildRoutines).flatMap(([id,[names]])=>names.split(' ').map(k=>[k,id])));
 const states=new WeakMap();
@@ -28,6 +29,7 @@ function roll(s){
  return s.seed/4294967296;
 }
 export function stopWildRoam(e){
+ cancelWildDrink(e);
  if(!states.delete(e))return;
  e.moving=false;delete e.animationAction;delete e.poseTime;
  e.state='hunt';
@@ -35,9 +37,10 @@ export function stopWildRoam(e){
 function pause(e,s){
  s.walk=false;s.wait=s.rest*(.68+roll(s)*.72);
  e.moving=false;
- if(e.kind==='shore_goblin')e.animationAction='idle';
+ if(['shore_goblin','bullywug'].includes(e.kind))e.animationAction='idle';
 }
-export function tickWildRoam(g,e,dt,def,unsafe){
+export function tickWildRoam(g,e,dt,def,unsafe,surfaceAt){
+ if(tickWildDrink(g,e,dt,{unsafe,surfaceAt}))return;
  let s=states.get(e);
  if(!s){
   s={seed:seedFor(e.wildSpawnKey||e.id),walk:false};
@@ -92,5 +95,5 @@ export function tickWildRoam(g,e,dt,def,unsafe){
   return;
  }
  s.stuck=0;e.faceX=motion.x/step;e.faceY=motion.y/step;e.moving=true;
- if(e.kind==='shore_goblin')e.animationAction='walk';
+ if(['shore_goblin','bullywug'].includes(e.kind))e.animationAction='walk';
 }

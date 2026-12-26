@@ -90,7 +90,7 @@ test('gravestones, mausoleums and tree trunks block feet; plots and open gate do
   }
   const plot=g.graveyard.plots[0];assert.equal(graveyardBlocked(g,plot.x+22,plot.y+40,8),false);
   g.generatedEnvironment='forest';assert.equal(graveyardBlocked(g,352,500,8),false);
-  g.generatedEnvironment='graveyard';g.phase='won';assert.equal(graveyardBlocked(g,352,500,8),false);
+  g.generatedEnvironment='graveyard';g.phase='won';assert.equal(graveyardBlocked(g,352,500,8),true,'visible perimeter remains solid after event completion');
 });
 
 test('melee harvest checks range, direction and actor state; partial damage never rolls',()=>{

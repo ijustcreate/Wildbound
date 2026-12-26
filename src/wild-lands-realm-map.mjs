@@ -64,9 +64,11 @@ function realmBitmap(t,room,palette,twilight,geometry){
  const key=twilight?`twilight:${room}`:room;
  const byRoom=maps.get(t),cached=byRoom.get(key),regions=roomRegions(t,room);
  if(cached&&(regions===COTTAGE||regions===VAULTS||!regions||[...regions].every(([key,region])=>region===cached.regions.get(key))))return cached;
- const detail=room==='caverns'?3:1;
+ const detail=room==='caverns'?2:1;
  const bitmap=document.createElement('canvas');bitmap.width=bitmapWidth*detail;bitmap.height=bitmapHeight*detail;
  const pen=bitmap.getContext('2d'),tiles=[];
+ const image=room==='caverns'?pen.createImageData(bitmap.width,bitmap.height):null,inks=new Map();
+ const pixel=(x,y,color)=>{let rgb=inks.get(color);if(rgb===undefined){rgb=parseInt(color.slice(1),16);inks.set(color,rgb);}const p=(y*bitmap.width+x)*4;image.data[p]=rgb>>16;image.data[p+1]=(rgb>>8)&255;image.data[p+2]=rgb&255;image.data[p+3]=255;};
  for(let y=0;y<bitmapHeight;y++){
   const row=[];
   for(let x=0;x<bitmapWidth;x++)row.push(roomTile(regions,tileX+x,tileY+y));
@@ -90,10 +92,11 @@ function realmBitmap(t,room,palette,twilight,geometry){
     let color=palette.void;
     if(distance<0){color=tile==='water'?palette.water:tile==='shallow'?palette.shallow:distance> -6?palette.edge:palette.floor;}
     else if(distance<10)color=palette.rock;
-    pen.fillStyle=color;pen.fillRect(x*detail+i,y*detail+j,1,1);
+    pixel(x*detail+i,y*detail+j,color);
    }
   }else{pen.fillStyle=ink;pen.fillRect(x,y,1,1);}
  }
+ if(image)pen.putImageData(image,0,0);
  const result={bitmap,regions};byRoom.set(key,result);return result;
 }
 
@@ -104,7 +107,7 @@ export function drawWildLandsRealmMap(renderer,g,w,h){
  const {left,top,width,height,tileX,tileY,bitmapWidth,bitmapHeight}=geometry;
  const palette=twilight?twilightPalette:normal;
  const showClock=g.phase==='play',finalClock=showClock&&t.finalGame;
- const mw=renderer.webPopupMap?Math.min(w*.8,(h-62)*width/height):Math.min(renderer.splitChild?74:116,Math.round(w*.26),room===DEN?h*.42*width/height:Infinity),mh=mw*height/width;
+ const mw=renderer.webPopupMap?Math.min(w*.8,(h-62)*width/height):Math.min(renderer.splitChild?74:116,Math.round(w*.26),room===DEN||room==='caverns'?h*.24*width/height:Infinity),mh=mw*height/width;
  const {x,y}=placePlayMap(renderer,w,h,mw,mh,{above:17,below:finalClock?FINAL_CLOCK_SPACE+MAP_LABEL_SPACE:23});
  const ctx=renderer.ctx,{bitmap,regions}=realmBitmap(t,room,palette,twilight,geometry);
  const scale=mw/width,mapX=wx=>x+(wx-left)*scale,mapY=wy=>y+(wy-top)*scale;

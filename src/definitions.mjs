@@ -339,6 +339,7 @@ Object.assign(creatures.oathless_captain.behaviors,{jump:true,melee:true,dash:tr
 creatures.shore_goblin={...creatureDefaults('skeleton'),name:'Shore goblin',aiKind:'shore_goblin',startArea:'sand'};
 Object.assign(creatures.shore_goblin.stats,{hp:72,speed:65,damage:11,attackRange:52,detection:600});
 Object.assign(creatures.shore_goblin.behaviors,{requiredStartArea:true,jump:false,melee:true,hunt:true});
+creatures.bullywug={...structuredClone(creatures.shore_goblin),name:'Bullywug',aiKind:'shore_goblin'};
 creatures.dreadmane_lion={...creatureDefaults('lion'),name:'Dreadmane Lion',aiKind:'dreadmane_lion'};
 Object.assign(creatures.dreadmane_lion.stats,{hp:220,speed:76,damage:18,attackRange:72,detection:600,recovery:1,dashCooldown:5,dashSpeed:265,roarRange:125,roarCooldown:8});
 Object.assign(creatures.dreadmane_lion.behaviors,{jump:false,melee:true,dash:true,hunt:true});
@@ -348,6 +349,8 @@ for(const [kind,info] of Object.entries(REED_SHARKS)){
  Object.assign(creatures[kind].stats,{hp:info.hp,speed:info.speed,damage:info.damage,attackRange:info.radius+24,detection:126});
  Object.assign(creatures[kind].rig,{tailLength:0});
 }
+creatures.reed_shark_field={...creatureDefaults('forest_fox'),name:'Reed Shark',aiKind:'reed_shark_field',faction:'enemy'};
+Object.assign(creatures.reed_shark_field.stats,{hp:58,speed:83,damage:11,detection:125,attackRange:42,windup:.43,recovery:.65});
 creatures.slime={...creatureDefaults('slime'),name:'Location slime',aiKind:'slime'};
 Object.assign(creatures.slime.stats,{hp:46,speed:43,damage:8,attackRange:54,detection:420,windup:.72,recovery:1.05});
 Object.assign(creatures.slime.behaviors,{jump:false,melee:true,dash:false,hunt:true});

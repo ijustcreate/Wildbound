@@ -1,0 +1,19 @@
+<!doctype html><html><body style="margin:0;background:#1b2e20;overflow:hidden"><canvas id="c" width="900" height="315"></canvas><script type="module">
+import {GrassFieldRenderer} from '../src/grass-field.mjs';
+import {drawFirePatches} from '../src/hazards.mjs';
+import {drawProp} from '../src/environment.mjs';
+const c=document.getElementById('c').getContext('2d'),cases=[],check=(name,ok,detail)=>cases.push({name,ok:!!ok,detail});
+const W=300,H=270,cam={x:500,y:500,zoom:1},grass=new GrassFieldRenderer(),brush={kind:'bush',size:55,x:500,y:488,rootY:510,procedural:true,seed:23};
+const g={seed:42,bloom:3,environment:'forest',generatedEnvironment:'forest',terrain:Array(2500).fill('grass'),forestLandscape:{routeField:new Float32Array(10000).fill(200),routes:[],landmarks:[],cover:[],paving:{cells:Array(576).fill(0)}},phase:'play',time:1,players:[],enemies:[],scenery:[{id:'g',kind:'tall_grass',x:484,y:500,rootY:526,size:85,tuftSeed:19},{id:'w',kind:'tall_grass',x:525,y:500,rootY:535,size:92,tuftSeed:23,grassVariant:'wheat'}],firePatches:[{x:489,y:501}]};
+function panel(mode){const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const pen=canvas.getContext('2d');pen.fillStyle='#62754b';pen.fillRect(0,0,W,H);pen.translate(W/2-cam.x,H/2-cam.y);if(mode===1)drawFirePatches(pen,g);const ok=grass.draw(pen,g,cam,W,H,false,canvas);check('actual WebGL grass pass '+mode,ok,grass.failed);
+ if(mode!==1)drawFirePatches(pen,g);drawProp(pen,brush,1,g,{dynamicShadows:true});
+ const back=pen.getImageData(0,0,W,H).data;
+ if(mode===2){grass.draw(pen,g,cam,W,H,'wheat',canvas,[brush]);grass.draw(pen,g,cam,W,H,'meadow-props',canvas,[brush]);}
+ const final=pen.getImageData(0,0,W,H).data;return {canvas,back,final};}
+const old=panel(0),fire=panel(1),front=panel(2);let firePixels=0,brushPixels=0;
+for(let i=0;i<old.final.length;i+=4){if(old.final[i]!==fire.final[i]||old.final[i+1]!==fire.final[i+1]||old.final[i+2]!==fire.final[i+2])firePixels++;
+ if(front.back[i]!==front.final[i]||front.back[i+1]!==front.final[i+1]||front.back[i+2]!==front.final[i+2])brushPixels++;}
+check('fire beneath actual stalk pixels',firePixels>20,firePixels);check('foreground grass overlaps bush without any player nearby',brushPixels>20,brushPixels);
+for(const [i,data] of [old,fire,front].entries()){c.drawImage(data.canvas,i*300,25);c.fillStyle='#e7dfbc';c.font='13px monospace';c.fillText(['OLD FIRE ABOVE','FIRE BENEATH','BUSH FRONT SILHOUETTE'][i],i*300+8,15);}
+window.qa={cases};
+</script></body></html>

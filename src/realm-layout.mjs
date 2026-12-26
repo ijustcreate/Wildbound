@@ -8,7 +8,7 @@ export const REALM_NAMES = {swamp:'Bayou Marsh',caverns:'Hollowdeep Caverns',sha
 export const BAYOU_SHRINE_BASE = {width:76, depth:20};
 export const realmHash=(x,y)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n);};
 export const REALM_ASSETS = {
- swamp:{mangrove:{type:'tree',size:220},old_cypress:{type:'tree',size:240},cypress_knee:{type:'rock',size:28},peat_boulder:{type:'rock',size:60},marsh_reeds:{size:38},bayou_lily:{size:24},marsh_fern:{size:34},moss_log:{type:'log',size:76},bayou_shrine:{size:210},bayou_ruin:{size:120},bayou_snag:{size:150},bayou_landing:{size:110}},
+ swamp:{mangrove:{type:'tree',size:220},old_cypress:{type:'tree',size:240},cypress_knee:{type:'rock',size:28},peat_boulder:{type:'rock',size:60},marsh_reeds:{size:38},bayou_lily:{size:24},marsh_fern:{size:34},bayou_iris:{size:53},moss_log:{type:'log',size:76},bayou_shrine:{size:210},bayou_ruin:{size:120},bayou_snag:{size:150},bayou_landing:{size:110}},
  caverns:{limestone_shelf:{type:'rock',size:90},stalagmite:{type:'mineral',size:64},cave_crystal:{type:'crystal',size:65},amber_crystal:{type:'crystal',size:58},cave_mushroom:{size:42},cave_drip:{size:26},ceiling_stalactite:{type:'ceiling',size:46},cave_rubble:{size:40},...HOLLOWDEEP_REALM_ASSETS},
  shadow:{wither_tree:{type:'tree',size:150},root_arch:{type:'arch',size:155},shadow_obsidian:{type:'crystal',size:68},thorn_fan:{size:52},echo_fungus:{size:44},shadow_bloom:{size:36},ashen_log:{type:'log',size:80},veil_stone:{type:'rock',size:88},underworld_gate:{size:320},underworld_ribs:{size:190},soul_brazier:{size:65},...UNDERWORLD_DETAILS},
 };
@@ -56,13 +56,15 @@ export function realmWorld(seed,env,{authored=true,settings:overrides={},layout=
  // Pixel terrain edits are layered on generated topology, never on another save.
  for(const [id,kind]of Object.entries(saved?.tiles||{}))if(Number.isInteger(+id)&&+id>=0&&+id<2500&&REALM_TILES.includes(kind))terrain[+id]=kind;
  const kinds=Object.keys(REALM_ASSETS[env]).filter(k=>!realmAsset(k).authoredOnly&&realmAsset(k).type!=='ceiling'&&!Object.hasOwn(UNDERWORLD_DETAILS,k)&&!['bayou_shrine','bayou_ruin','bayou_snag','bayou_landing','underworld_gate','underworld_ribs','soul_brazier'].includes(k));
+ let irisCount=0;
  for(let i=0;i<1400&&scenery.length<settings.propDensity;i++){
   const x=80+realmHash(seed+i,73)*1440,y=80+realmHash(i,seed+91)*1440;
   const tile=terrain[Math.floor(y/32)*50+Math.floor(x/32)],r=realmHash(i+seed,9);
   if(['cave_void','shadow_void','water','bridge'].includes(tile)||Math.hypot(x-800,y-800)<245||route(x,y)<(swamp?30:48)||scenery.some(p=>Math.hypot(p.x-x,p.rootY-y)<(swamp?36:55)))continue;
   let kind=kinds[Math.floor(r*kinds.length)];
   if(env==='shadow'&&kind==='wither_tree'&&[-48,0,48].some(dx=>[-40,-80,-120].some(dy=>['water','shallow'].includes(terrain[Math.floor((y+dy)/32)*50+Math.floor((x+dx)/32)]))))continue;
-  if(env==='swamp')kind=tile==='shallow'?(r>.55?'bayou_lily':'marsh_reeds'):r<.12?'old_cypress':r<.25?'mangrove':r<.54?'marsh_fern':r<.71?'cypress_knee':r<.86?'moss_log':'peat_boulder';
+  if(env==='swamp')kind=tile==='shallow'?(r>.84?'bayou_iris':r>.55?'bayou_lily':'marsh_reeds'):r<.12?'old_cypress':r<.25?'mangrove':r<.41?'marsh_fern':r<.54?'bayou_iris':r<.71?'cypress_knee':r<.86?'moss_log':'peat_boulder';
+  if(kind==='bayou_iris'){if(irisCount>=16)kind=tile==='shallow'?'bayou_lily':'marsh_fern';else irisCount++;}
   if(env==='swamp'&&realmAsset(kind).type==='tree'&&scenery.some(p=>realmTree(p)&&Math.hypot(p.x-x,p.rootY-y)<105))continue;
   if(env==='shadow'&&kind==='root_arch'&&scenery.filter(p=>p.kind==='root_arch').length>=3)kind='wither_tree';
   if(env==='caverns'&&realmAsset(kind).type==='crystal'){

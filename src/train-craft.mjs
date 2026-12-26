@@ -58,7 +58,7 @@ export function paintTrainSeat(p,o,kind,P,details=true){
  // Narrow timber end caps; no taller cushion or new collision volume.
  for(const side of[-1,1]){const xx=x+(dy?side*(w/2-2):0),yy=y+(dx?side*(h/2-2):0);p.box(xx,yy,26,dy?3:w-4,dx?3:h-4,3,wood);p.line([[xx-(dy?0:w/2-3),yy-(dx?0:h/2-3),29],[xx+(dy?0:w/2-3),yy+(dx?0:h/2-3),29]],'#a87c56',1);}
 }
-export function paintTrainMachinery(p,car,P){
+export function paintTrainMachinery(p,car,P,bellAngle=0){
  const L=car.length,W=car.width,{rearX:x0,frontX:x1,radius:R,centerZ:zc,stackTop}=trainEngineProfile(car);
  const pipe=side=>{for(const x of[L*.04,L*.25])p.box(x,side*(R+1),zc-5,3,5,5,'#4b5655');p.line([[-L*.06,side*(R+2),zc-2],[L*.23,side*(R+2),zc-2],[L*.27,side*(R+2),zc-12],[L*.4,side*(R+2),zc-12]],shade(P.lining,.62),4);p.line([[-L*.06,side*(R+2),zc-1],[L*.23,side*(R+2),zc-1],[L*.27,side*(R+2),zc-11],[L*.4,side*(R+2),zc-11]],P.lining,2);};
  for(const x of[L*.04,L*.28])p.box(x,0,7,18,R*2+4,10,'#2e3e43',true);
@@ -95,8 +95,23 @@ export function paintTrainMachinery(p,car,P){
    p.line([[back-1.5,y-1,z],[back-1.5,y+1,z]],'#a29471',2);
   }
  }
- const fittings=[{x:L*.07,kind:'dome'},{x:L*.29,kind:'dome'},{x:L*.39,kind:'stack'}].sort((a,b)=>Math.sin(car.a)*(a.x-b.x));
+ const fittings=[{x:L*.07,kind:'bell'},{x:L*.29,kind:'dome'},{x:L*.39,kind:'stack'}].sort((a,b)=>Math.sin(car.a)*(a.x-b.x));
  for(const fitting of fittings){const x=fitting.x,skin=zc+R;
+  if(fitting.kind==='bell'){
+   // Brass bell hangs from a fixed yoke; only bell and clapper swing.
+   const pivot=skin+13,ang=bellAngle||0,cs=Math.cos(ang),sn=Math.sin(ang);
+   const tilt=([u,v,z])=>{const dx=u-x,dz=z-pivot;return [x+dx*cs+dz*sn,v,pivot+dz*cs-dx*sn];};
+   p.box(x,0,skin,13,10,2,'#74613e',true);
+   for(const side of [-1,1])p.line([[x,side*5,skin+1],[x,side*5,pivot]],'#524d3a',2);
+   p.line([[x,-5,pivot],[x,5,pivot]],'#c5a968',2);
+   const upper=ring(x,0,pivot-2,3.5,3.5).map(tilt),lower=ring(x,0,pivot-9,6.5,6.5).map(tilt),lip=ring(x,0,pivot-11,7,7).map(tilt);
+   const faces=upper.map((_,i)=>{const j=(i+1)%upper.length,a=(i+.5)*Math.PI*2/upper.length;return {i,j,depth:Math.sin(car.a)*Math.cos(a)+Math.cos(car.a)*Math.sin(a),light:.76+.28*Math.max(0,-Math.cos(a))};}).sort((a,b)=>a.depth-b.depth);
+   for(const {i,j,light} of faces){p.poly([upper[i],upper[j],lower[j],lower[i]],shade('#c39a57',light));p.poly([lower[i],lower[j],lip[j],lip[i]],shade('#d1ad69',light));}
+   p.poly(upper,'#e7cc85',true);
+   p.line([tilt([x,0,pivot-10]),tilt([x+1,0,pivot-13])],'#735335',2);
+   p.line([tilt([x-2,-3,pivot-4]),tilt([x-4,-4,pivot-8])],'#f8da8d',1);
+   continue;
+  }
   if(fitting.kind==='dome'){collar(p,x,0,skin-.5,8,8,1.5,shade(P.lining,.66),car.a);collar(p,x,0,skin+1,6,6,5,P.lining,car.a);p.poly(ring(x,0,skin+7,4,4),'#ead09b');continue;}
   collar(p,x,0,skin-.5,8,9,stackTop-6-(skin-.5),'#293940',car.a);
   const low=ring(x,0,stackTop-7,8,9),high=ring(x,0,stackTop-1,13,14);
@@ -105,7 +120,13 @@ export function paintTrainMachinery(p,car,P){
  }
  const front=L/2;p.poly([[front+18,0,7],[front,-W*.46,18],[front,W*.46,18]],'#26383d',true);
  for(let y=-30;y<=30;y+=10)p.line([[front+16,0,8],[front,y,18]],'#7a8980',2);
- if(Math.sin(car.a)>=-1e-6){collar(p,front-7,0,35,9,9,7,'#88734d',car.a);p.box(front-3,0,44,4,10,7,'#ffe7a2');p.box(front-2,-2,48,3,4,2,'#fff3c5');}
+ // Lamp casing stays attached to front deck. Only the actual forward face
+ // is luminous (not an extra screen-space square drawn over the locomotive).
+ if(Math.sin(car.a)>=-1e-6){collar(p,front-7,0,35,7,8,6,'#88734d',car.a);p.box(front-4,0,40,8,13,11,'#71604b',true);
+  const x=front+.3;p.poly([[x,-5,42],[x,-5,49],[x,-3,51],[x,3,51],[x,5,49],[x,5,42],[x,3,40],[x,-3,40]],'#e0b96a',true);
+  p.poly([[x+.4,-3,43],[x+.4,-3,48],[x+.4,-1,49],[x+.4,2,49],[x+.4,3,47],[x+.4,3,43]],'#fff0b1');
+  p.line([[x+.6,-2,48],[x+.6,1,48]],'#fff9dd',1);
+ }
  for(const side of[-1,1].filter(side=>side*Math.cos(car.a)>=-1e-6))pipe(side);
 }
 export function paintTrainCoachPanels(p,car,P){

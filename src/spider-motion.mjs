@@ -1,3 +1,4 @@
+import {tarantulaForm} from './tarantula-variants.mjs';
 import {paintWildEye} from './night-wildlife.mjs';
 import {dressSilkQueen} from './silk-queen-art.mjs';
 import {queenPose,queenSample} from './silk-queen-motion.mjs';
@@ -101,7 +102,8 @@ export function drawSpider(c,a,time,m,suppliedPose=null) {
  const sample=suppliedPose?null:spiderQueenSample(a,time,action);
  const pose=suppliedPose||(sample?queenPose(m,sample):poseAt(m,action,frame)),d=facingIndex(a.faceX,a.faceY);
  const direction=sample?.direction??d;
- const p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,direction)])),pal=m.palette,s=m.shape,layers=[];
+ const form=tarantulaForm(a);
+ const p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,direction)])),pal=form.palette?{...m.palette,...form.palette}:m.palette,s=form.shape?{...m.shape,...form.shape}:m.shape,layers=[];
  const visible=n=>m.visibility[n]?.[d]!==false;
  for(const side of sides)for(let i=0;i<4;i++){
   const r='leg'+i+side,k='knee'+i+side,f='foot'+i+side;

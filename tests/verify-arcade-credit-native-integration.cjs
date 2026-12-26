@@ -1,0 +1,7 @@
+const {app,BrowserWindow}=require('electron'),fs=require('fs'),path=require('path'),os=require('os');
+const root=process.cwd(),out=path.join(root,'test-output','arcade-credit');fs.mkdirSync(out,{recursive:true});app.setPath('userData',fs.mkdtempSync(path.join(os.tmpdir(),'wb-arcade-credit-integration-')));
+app.whenReady().then(async()=>{const w=new BrowserWindow({show:false,width:1280,height:720,useContentSize:true,webPreferences:{backgroundThrottling:false}});w.webContents.setAudioMuted(true);const errors=[];
+w.webContents.on('console-message',e=>{if(e.level==='error')errors.push(e.message)});
+try{await w.loadFile(path.join(root,'tests/felix-arcade-credit.browser.html'));let ready=false;for(let i=0;i<1200;i++){if(await w.webContents.executeJavaScript('typeof window.runCreditQA==="function"')){ready=true;break;}await new Promise(r=>setTimeout(r,50));}if(!ready)throw Error('credit fixture failed to initialize after 60s');
+const result=await w.webContents.executeJavaScript('window.runCreditQA()');Object.assign(result,{errors,muted:w.webContents.isAudioMuted()});fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(result,null,2));console.log(JSON.stringify({ok:result.ok,checks:result.checks?.length,errors,error:result.error,last:result.checks?.at(-1)}));app.exit(result.ok&&!errors.length?0:1);
+}catch(e){console.error(e,errors);fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({ok:false,error:e.message,errors,muted:w.webContents.isAudioMuted()},null,2));app.exit(1)}});

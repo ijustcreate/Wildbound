@@ -5,6 +5,7 @@ import {BRINEBELL_RIGS} from './brinebell-rigs.mjs';
 import {redwoodBearMotion,defaultRedwoodBearMotion,replaceRedwoodBearMotion,drawRedwoodBearRig} from './redwood-bear-motion.mjs';
 import {fireflyMotion,defaultFireflyMotion,replaceFireflyMotion,drawFireflyRig} from './firefly-motion.mjs';
 import {shoreGoblinMotion,defaultShoreGoblinMotion,replaceShoreGoblinMotion,drawShoreGoblin} from './shore-goblin-motion.mjs';
+import {bullywugMotion,defaultBullywugMotion,replaceBullywugMotion,drawBullywug} from './bullywug-rig.mjs';
 import {reaperMotion,defaultReaperMotion,replaceReaperMotion,drawReaper} from './reaper-motion.mjs';
 import {REED_SHARKS} from './reed-shark-data.mjs';
 import {reedSharkMotions,defaultReedSharkMotion,replaceReedSharkMotion,drawReedShark} from './reed-shark-motion.mjs';
@@ -126,6 +127,7 @@ export const RIG_SUBJECTS = {
  graveyard_cat:{name:'Cemetery cat / Honey rig',data:honeyCatMotion,defaults:defaultHoneyCat,replace:replaceHoneyCat,draw:drawHoneyCat,sprite:'graveyard_cat',selected:'head',palette:Object.keys(honeyCatMotion.palette),shapeKeys:Object.keys(honeyCatMotion.shape),tracks:['head','tailTip','frontPawL','rearPawR'],clip:'walk',scale:6},
  marsh_firefly:{name:'Marsh fireflies / drifting lights',data:fireflyMotion,defaults:defaultFireflyMotion,replace:replaceFireflyMotion,draw:drawFireflyRig,sprite:'marsh_firefly',selected:'lightA',palette:Object.keys(fireflyMotion.palette),shapeKeys:Object.keys(fireflyMotion.shape),tracks:['lightA','lightB','lightC'],clip:'fly',scale:6},
   ghost:{name:'Ghost / spectral humanoid',data:ghostMotion,defaults:defaultGhostMotion,replace:replaceGhostMotion,draw:drawGhost,sprite:'ghost',selected:'head',palette:['head','body','arms','legs'],tracks:['handL','handR','footL','footR'],clip:'claw',scale:5},
+  bullywug:{name:'Bullywug / frogfolk shore rig',data:bullywugMotion,defaults:defaultBullywugMotion,replace:replaceBullywugMotion,draw:drawBullywug,sprite:'bullywug',selected:'head',palette:Object.keys(bullywugMotion.palette),shapeKeys:Object.keys(bullywugMotion.shape),tracks:['handR','handL','footR','footL','mouth'],clip:'run',scale:6},
   shore_goblin:{name:'Shore goblin / Murloc motion',data:shoreGoblinMotion,defaults:defaultShoreGoblinMotion,replace:replaceShoreGoblinMotion,draw:drawShoreGoblin,sprite:'shore_goblin',selected:'head',palette:Object.keys(shoreGoblinMotion.palette),shapeKeys:Object.keys(shoreGoblinMotion.shape),tracks:['handR','handL','footR','footL','mouth'],clip:'run',scale:6},
   villager:{name:'Villager / April and friends',data:villagerMotion,defaults:defaultVillagerMotion,replace:replaceVillagerMotion,draw:drawVillager,sprite:'villager',selected:'head',palette:Object.keys(villagerMotion.palette),shapeKeys:Object.keys(villagerMotion.shape),tracks:['handR','handL','swordTip','footR','footL'],clip:'wave',scale:6},
   grim_reaper:{name:'Grim Reaper / equipped humanoid',data:reaperMotion,defaults:defaultReaperMotion,replace:replaceReaperMotion,draw:drawReaper,sprite:'grim_reaper',selected:'handR',palette:['head','body','arms','legs'],tracks:['handL','handR','footL','footR'],clip:'reaper_channel',scale:5},

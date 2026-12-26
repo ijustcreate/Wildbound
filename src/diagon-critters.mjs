@@ -4,6 +4,7 @@ import {BACKPACK_SLOTS,ITEMS,clearSlot,give,migrateLegacySupplies,take} from './
 import {critterContainer} from './critter-containers.mjs';
 import {DIAGON_CRITTER_SPECIES as SPECIES} from './diagon-critter-species.mjs';
 import {NOCTURNE_LANE,nocturneLaneX} from './alley-street-layout.mjs';
+import {REED_SHARK_HABITATS} from './reed-shark-data.mjs';
 
 const WILD_CRITTERS=[
  {id:'moonvein-west',kind:'moonvein_butterfly',stops:[[7312,4001],[7345,4023],[7356,3997],[7325,3983]]},
@@ -16,6 +17,14 @@ const WILD_CRITTERS=[
  {id:'cobble-nightglass',kind:'cobble_jumper',stops:[[9081,5502],[9119,5539],[9134,5505],[9122,5471]]},
 ].map(crit=>['gloamwhisker','cobble-signpost','cobble-threadneedle','cobble-nightglass'].includes(crit.id)?
  {...crit,stops:crit.stops.map(([x,y])=>[x>=8970?nocturneLaneX(x):x,y])}:crit);
+// A few ordinary, catchable monarchs favor real lavender flowers; unlike
+// treasure-site monarchs these don't claim buried treasure or alter its cue.
+export const LAVENDER_MONARCHS=Object.freeze(REED_SHARK_HABITATS.filter(f=>f.crop==='lavender'&&!f.room).flatMap((f,fieldIndex)=>Array.from({length:3},(_,i)=>{
+ const phase=(fieldIndex*3+i)*2.39996;
+ const cx=f.x+Math.cos(phase)*f.w*.23,cy=f.y+Math.sin(phase)*f.h*.20;
+ const stops=Array.from({length:5},(_,j)=>[Math.round(cx+Math.cos(phase+j*Math.PI*2/5)*26),Math.round(cy+Math.sin(phase+j*Math.PI*2/5)*20)]);
+ return {id:`lavender-monarch:${f.id}:${i}`,kind:'monarch_butterfly',stops,phase,lavender:true,site:{x:f.x,y:f.y}};
+})));
 const RESPAWN_SECONDS=360,RELEASE_LIMIT=12;
 const outdoors=g=>g.trainTest?.design?.wildLands&&!g.trainTest.design.activeRoom;
 const yard=g=>outdoors(g)&&g.house?.name==='The Garden Villa';
@@ -84,6 +93,10 @@ function population(g,blocked){
    if(!field.animals.has(id))field.pending.set(id,{id,site,phase:previous.get(id)?.phase??phase});
   }
   wakePatrols(g,field,blocked);
+  for(const def of LAVENDER_MONARCHS){
+   if((s.caughtUntil[def.id]||0)>t.time||!nearPatrol(g.players,def.site))continue;
+   delete s.caughtUntil[def.id];populate(def,def.phase);
+  }
  }else WILD_CRITTERS.forEach((def,i)=>{
   if((s.caughtUntil[def.id]||0)>t.time)return;
   delete s.caughtUntil[def.id];

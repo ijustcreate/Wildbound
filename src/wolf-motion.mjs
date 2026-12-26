@@ -1,3 +1,4 @@
+import {wildDrinkPose} from './wild-drink-pose.mjs';
 import {paintWildEye} from './night-wildlife.mjs';
 import {defaultLionMotion, lionAction, lionFrame} from './lion-motion.mjs';
 import {withCompanionClips} from './companion-motion.mjs';
@@ -42,7 +43,7 @@ export function replaceWolfMotion(m) {
   Object.assign(wolfMotion, withCompanionClips(structuredClone(m)));
 }
 export function drawWolf(c, actor, time, model=wolfMotion, suppliedPose=null) {
-  const d=facingIndex(actor.faceX,actor.faceY), pose=suppliedPose || poseAt(model,lionAction(actor),lionFrame(actor,time,model));
+  const d=facingIndex(actor.faceX,actor.faceY), base=suppliedPose || poseAt(model,lionAction(actor),lionFrame(actor,time,model)),pose=suppliedPose?base:wildDrinkPose(base,actor);
   const p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)]));
   const pal=actor.fernGladeAlpha?{...model.palette,body:'#4c5968',shade:'#252f3e',head:'#75838f',legs:'#394654',tail:'#4a5b6a',cream:'#c9d6d4',eyes:'#f3bc68'}:model.palette, q=[];
   const add=(bone,id,fn)=>q.push({bone,id,depth:p[bone].depth,fn});

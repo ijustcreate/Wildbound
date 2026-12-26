@@ -25,7 +25,7 @@ test('far observers never trigger climb; approaching player induces bounded hops
  assert.ok(maxLift>30&&maxAngle===Math.PI/2&&hopArc);assert.ok(hopCount<=2);assert.ok(!visits.has('descend')&&!visits.has('return'));assert.ok(a.groundHeight>0);
  g.players=[player(1,620,620)];tick(g,a,80);assert.ok(a.groundHeight>0,'at least four seconds of calm refuge');
  const calm=tick(g,a,260);assert.ok(calm.has('return')&&calm.has('descend'));assert.equal(a.groundHeight,0);
- for(let i=0;i<200;i++)assert.equal(tickSquirrelTree(g,a,.05,g.players),false);
+ for(let i=0;i<200;i++){tickSquirrelTree(g,a,.05,g.players);assert.equal(a.squirrelTree?.phase,'ground','calm squirrel can forage but never climbs');assert.equal(a.groundHeight||0,0);}
  g.players=[player(1,a.x+12,a.y+8)];const renewed=tick(g,a,180);assert.ok(renewed.has('climb')&&a.groundHeight>0);
 });
 test('falling occupied tree visibly leaps out, lands clear, flees and never vanishes',()=>{

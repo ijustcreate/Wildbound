@@ -1,0 +1,23 @@
+<!doctype html><body style="margin:0;background:#344b36"><canvas id="c" width="630" height="330"></canvas><script type="module">
+import {squirrelTreeAnchors} from '../src/squirrel-canopy.mjs';
+import {drawSquirrelCanopyOverlap,paintSquirrelHostGroup,squirrelHostOpacity} from '../src/squirrel-canopy-art.mjs';
+import {drawForestTree} from '../src/forest-tree-art.mjs';
+import {defaultSquirrelMouseMotion,drawSquirrelMouse} from '../src/squirrel-mouse-motion.mjs';
+const c=document.getElementById('c').getContext('2d'),cases=[],check=(name,ok,detail)=>cases.push({name,ok:!!ok,detail});
+const tree={id:'oak',x:105,y:140,rootY:175,size:100,kind:'tree',treeType:'oak',procedural:true,seed:123};
+const anchor=squirrelTreeAnchors(tree)[1],a={id:1,kind:'squirrel',hp:22,x:anchor.x,y:anchor.y,groundHeight:anchor.lift,squirrelTree:{phase:'perch',anchor},faceX:0,faceY:1,state:'idle',squirrelVariant:'red'};
+const g={scenery:[tree],time:1,players:[]},model=defaultSquirrelMouseMotion();
+function render(alpha,actor=a){
+ const canvas=document.createElement('canvas');canvas.width=210;canvas.height=270;const pen=canvas.getContext('2d');
+ paintSquirrelHostGroup(pen,g,actor,()=>alpha,ctx=>{ctx.save();ctx.translate(actor.x,actor.y-(actor.groundHeight||0));drawSquirrelMouse(ctx,actor,1,model);ctx.restore();drawSquirrelCanopyOverlap(ctx,g,actor,43,1);});
+ return {canvas,data:pen.getImageData(0,0,210,270).data};
+}
+const normal=render(1),fade=render(.4);let max=0,pixels=0,ratioFailures=0,maxOpaqueDifference=0,opaquePixels=0;for(let i=3;i<fade.data.length;i+=4){max=Math.max(max,fade.data[i]);if(normal.data[i]===255){opaquePixels++;maxOpaqueDifference=Math.max(maxOpaqueDifference,Math.abs(fade.data[i]-102));}if(normal.data[i]>100){pixels++;if(Math.abs(fade.data[i]-normal.data[i]*.4)>3)ratioFailures++;}}
+check('every combined squirrel and leaf pixel inherits actual 40% tree alpha',max<=103&&pixels>20&&opaquePixels>20&&ratioFailures/pixels<.015&&maxOpaqueDifference<=3,{max,pixels,ratioFailures,opaquePixels,maxOpaqueDifference});
+const ground={...a,groundHeight:0,squirrelTree:{phase:'ground'}};
+check('ground squirrel stays opaque',squirrelHostOpacity(g,ground,()=>.4)===1);
+check('midair hop stays opaque',squirrelHostOpacity(g,{...a,squirrelTree:{phase:'hop',anchor,next:anchor,elapsed:.5,duration:1}},()=>.4)===1);
+for(const [i,alpha] of [1,.4,.28].entries()){
+ c.save();c.translate(i*210,18);c.globalAlpha=alpha;drawForestTree(c,tree,1,g);c.globalAlpha=1;c.drawImage(render(alpha).canvas,0,0);c.fillStyle='#f1e6bf';c.font='12px monospace';c.fillText('HOST OPACITY '+alpha,10,12);c.restore();}
+window.qa={cases};
+</script>

@@ -2,6 +2,7 @@
 // single prioritized worker keeps ahead of the camera without unbounded work.
 import {wildHomesteadSource} from './wild-homestead-layout.mjs';
 import {wildLandsTop} from './wild-north-geography.mjs';
+import {HOLLOWDEEP_BOUNDS} from './hollowdeep-gallery.mjs';
 const JOB_TIMEOUT=15000;
 const COLD_WORKER_TIMEOUT=30000;
 export const RAILWAY_READY_BUDGET=128*1024*1024;
@@ -257,10 +258,11 @@ export function prepareRailwayView(t,bounds,players=[],viewId='shared'){
  const vx=last?(last.vx||0)*.7+clamp((cx-last.x)/dt,-800,800)*.3:0,vy=last?(last.vy||0)*.7+clamp((cy-last.y)/dt,-800,800)*.3:0,widthRate=last?(width-last.width)/dt:0;
  s.lastView=plan.lastView={x:cx,y:cy,width,vx,vy,time:now};
  if(plan.nextPlan>now)return;plan.nextPlan=now+150;plan.pinned.clear();
- const far=(t.viewZoom||1)<.3,margin=far?2048:900,lookX=vx*3,lookY=vy*3;
+ const cavern=room==='caverns',far=(t.viewZoom||1)<.3,margin=cavern?384:far?2048:900,lookX=vx*(cavern?1:3),lookY=vy*(cavern?1:3);
  const top=wildLandsTop(t.design);
  const area={left:Math.max(0,bounds.left-margin+Math.min(0,lookX)),right:Math.min(t.design.width,bounds.right+margin+Math.max(0,lookX)),top:Math.max(top,bounds.top-margin+Math.min(0,lookY)),bottom:Math.min(t.design.height,bounds.bottom+margin+Math.max(0,lookY))};
- s.prepareNearPoses=far&&(t.viewZoom||1)>.2&&widthRate< -30;
+ if(cavern){const b=HOLLOWDEEP_BOUNDS;area.left=Math.max(area.left,b.left-96);area.right=Math.min(area.right,b.right+96);area.top=Math.max(area.top,b.top-96);area.bottom=Math.min(area.bottom,b.bottom+96);}
+ s.prepareNearPoses=!cavern&&far&&(t.viewZoom||1)>.2&&widthRate< -30;
  const wanted=plan.wanted=new Set();
  const tileRanks=plan.tileRanks=new Map();
  const rank=(key,priority)=>tileRanks.set(key,Math.max(priority,tileRanks.get(key)||0));
@@ -301,7 +303,7 @@ export function prepareRailwayView(t,bounds,players=[],viewId='shared'){
   for(const p of players)regionRequest(t,s,p.x,p.y,220,wanted);
   for(const p of players)for(const dy of [-1600,0,1600])for(const dx of [-1600,0,1600]){
    const x=p.x+dx,y=p.y+dy;
-   if((dx||dy)&&x>=0&&y>=top&&x<t.design.width&&y<t.design.height)regionRequest(t,s,x,y,130,wanted);
+   if(!cavern&&(dx||dy)&&x>=0&&y>=top&&x<t.design.width&&y<t.design.height)regionRequest(t,s,x,y,130,wanted);
   }
   for(let row=Math.floor(area.top/1600);row<=Math.floor((area.bottom-.1)/1600);row++){
    for(let col=Math.floor(area.left/1600);col<=Math.floor((area.right-.1)/1600);col++){
@@ -315,7 +317,7 @@ export function prepareRailwayView(t,bounds,players=[],viewId='shared'){
     const nearArea={left:Math.max(0,cx-3600+Math.min(0,lookX)),right:Math.min(t.design.width,cx+3600+Math.max(0,lookX)),top:Math.max(top,cy-2400+Math.min(0,lookY)),bottom:Math.min(t.design.height,cy+2400+Math.max(0,lookY))};
     s.nearForecast=nearArea;floor(512,false,nearArea,115);
    }
-   if(!far&&widthRate>2000)floor(2048,true,{left:0,top:0,right:t.design.width,bottom:t.design.height},100);
+   if(!cavern&&!far&&widthRate>2000)floor(2048,true,{left:0,top:0,right:t.design.width,bottom:t.design.height},100);
   }else{
    for(let row=Math.max(0,Math.floor(bounds.top/1600));row<=Math.min(Math.ceil(t.design.height/1600)-1,Math.floor(bounds.bottom/1600));row++){
     for(let col=Math.max(0,Math.floor(bounds.left/1600));col<=Math.min(Math.ceil(t.design.width/1600)-1,Math.floor(bounds.right/1600));col++){

@@ -10,7 +10,7 @@ import {extinguishBurn} from './burn-status.mjs';
 const swimmers=new Set(['wolf','murk_wolf','fox','forest_fox','fox_kit','arctic_fox',
  'lion','white_lion','snow_leopard','dreadmane_lion','panther','tiger','boar',
  'crocodile','alligator','snake','anaconda','river_otter','elephant','zebra',
- 'rhino','water_elemental','shore_goblin','oathless_captain','hunter','werewolf',
+ 'rhino','water_elemental','shore_goblin','bullywug','oathless_captain','hunter','werewolf',
  'redwood_bear','bear','scooby_doo','krampus','necromancer','ranger','night_stalker']);
 const floating=new Set(['ghost','dementor','banshee_queen','flame_skull','arcane_eye','beholder','lesser_beholder','watcher','enchanted_book']);
 export const ICE_ENEMY_SINK_SECONDS=2.8;

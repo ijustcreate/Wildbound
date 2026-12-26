@@ -10,7 +10,7 @@ function canvas() {
     save(){this.depth++;this.calls.push(['save']);},restore(){assert.ok(this.depth>0);this.depth--;this.calls.push(['restore']);},
     translate(...args){this.calls.push(['translate',...args]);},scale(...args){this.calls.push(['scale',...args]);},
     rotate(angle){assert.ok(Number.isFinite(angle));this.calls.push(['rotate',angle]);},
-    beginPath(){this.calls.push(['begin']);},rect(...args){this.calls.push(['rect',...args]);},clip(){this.calls.push(['clip']);},
+    beginPath(){this.calls.push(['begin']);},moveTo(...args){this.calls.push(['move',...args]);},lineTo(...args){this.calls.push(['line',...args]);},closePath(){this.calls.push(['close']);},rect(...args){this.calls.push(['rect',...args]);},clip(){this.calls.push(['clip']);},
     fillRect(...args){assert.ok(args.every(Number.isFinite));assert.ok(args.every(Number.isInteger),'native integer pixels');this.calls.push(['pixel',...args,this.fillStyle]);}};
 }
 const setup=()=>({...graveyardWorld(75),seed:75,generatedEnvironment:'graveyard',phase:'play',bloom:3,time:0,random:()=>0,enemies:[]});
@@ -92,16 +92,16 @@ test('leafless tree felling rotates only clipped upper trunk, then leaves a grou
   for(const falling of [.2,.7,1.25]) {
     const c=canvas();drawGraveyardProp(c,{...p,falling,fallDirection:-1,depleted:falling>=1.2},2,g);
     const rotate=c.calls.findIndex(v=>v[0]==='rotate');assert.ok(rotate>0);
-    assert.ok(c.calls[rotate][1]<0);assert.ok(c.calls.slice(0,rotate).some(v=>v.at(-1)==='#c7bd95'),'cut/rings stay on root before rotation');
+    assert.ok(c.calls[rotate][1]<0);assert.ok(c.calls.slice(0,rotate).some(v=>v.at(-1)==='#9b9e80'),'cut/rings stay on root before rotation');
     assert.ok(c.calls.slice(rotate).some(v=>v[0]==='clip'),'upper piece is clipped above the cut');
-    const clip=c.calls.find(v=>v[0]==='rect');assert.equal(clip[2]+clip[4],-12);
+    const cut=c.calls.slice(0,rotate).filter(v=>v[0]==='line'&&Math.abs(v[1])<=11);assert.ok(new Set(cut.map(v=>v[2])).size>=4,'native jagged cut');
     assert.equal(c.depth,0);
   }
   for(const flags of [{fallen:true,depleted:true},{depleted:true}]) {
     const c=canvas();assert.equal(drawGraveyardProp(c,{...p,...flags},3,g),true);
     assert.ok(c.calls.some(v=>v[0]==='translate'&&v[1]===p.x&&v[2]===p.rootY));
-    assert.ok(c.calls.some(v=>v.at(-1)==='#c7bd95'));
-    assert.ok(c.calls.filter(v=>v[0]==='pixel').every(v=>v[2]>=-14),'no standing branches after depletion');
+    assert.ok(c.calls.some(v=>v.at(-1)==='#9b9e80'));
+    assert.equal(c.calls.filter(v=>v[0]==='clip').length,1,'only root half is clipped and visible after depletion');
     assert.equal(c.calls.some(v=>v[0]==='rotate'),false);assert.equal(c.depth,0);
   }
 });

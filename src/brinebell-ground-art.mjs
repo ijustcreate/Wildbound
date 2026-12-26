@@ -43,7 +43,7 @@ function groundChunk(col,row){
     c.fillStyle='#56887b';c.fillRect(x-1,y,7,2);c.fillRect(x+1,y-2,4,2);
     c.fillStyle='#8db396';c.fillRect(x,y-1,5,1);c.fillStyle='#b3c6a1';c.fillRect(x+2,y-2,2,1);
    }
-   else if(n>.945){c.fillStyle=land==='shallow'?'#a4c9ab':'#54979a';c.fillRect(x,y,3,1);}
+   else if(n>.945&&['water','shallow'].includes(land)){c.fillStyle=land==='shallow'?'#a4c9ab':'#54979a';c.fillRect(x,y,3,1);}
   }c.restore();
   const local=p=>({x:(p.x-frame.x)/pixel-X,y:(p.y-frame.y)/pixel-Y});
   for(const edge of [coastline,beaconIslet,eastShore]){

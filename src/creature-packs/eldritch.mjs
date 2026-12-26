@@ -124,7 +124,7 @@ const palette = {
   flying_raptor: { body: '#545663', shade: '#303441', light: '#a3a5ad', accent: '#90764f', face: '#eee8df', eye: '#f4d66c', outline: '#262833', breast: '#c7c7c6' },
   archangel: { body: '#a78963', shade: '#554a4c', light: '#f0e6d1', accent: '#72cdd1', face: '#f2d8b0', eye: '#fff2bc', outline: '#38323a', wing: '#dbe9ed', wingShade: '#8bb8c2' },
   watcher: { body: '#586992', shade: '#303957', light: '#98acd1', accent: '#e16993', face: '#d8bb9c', eye: '#fff5b4', outline: '#23253e' },
-  cave_monster: { body: '#586f67', shade: '#303e43', light: '#94a18a', accent: '#cf744d', face: '#c3a177', eye: '#f4cf6c', outline: '#252e32' },
+  cave_monster: { body: '#9c6649', shade: '#563f3c', light: '#d2a170', accent: '#e4cc9b', face: '#bd956b', eye: '#ffe66a', outline: '#2c232b' },
   tree_ent: { body: '#78563b', shade: '#453a2c', light: '#a47a4e', accent: '#5e8848', face: '#ccb274', eye: '#e8d775', outline: '#2d3024', leafShade: '#405d36', leafLight: '#91aa58' },
   spore: { body: '#8d638e', shade: '#4c3b65', light: '#c19ac6', accent: '#e6c85e', face: '#d8c0cc', eye: '#f8ed97', outline: '#30243f', sporeMid: '#a879ab', sporeGlow: '#d8b9db' },
 };
@@ -783,9 +783,15 @@ function drawEldritch(c, actor, time, model, suppliedPose) {
     if(profile){blob(c,p.halo,3,6,pal.outline);blob(c,p.halo,2,4,pal.accent);}else{blob(c, p.halo, 10, 2, pal.outline); blob(c,p.halo,8,1,pal.accent);blob(c, p.halo, 5, 1, pal.light);}
     link('handR', 'swordTip', 4, pal.outline); link('handR','swordTip',2,pal.accent);
   } else if (kind === 'cave_monster') {
-    for (let i = 0; i < 3; i++) for (const side of ['L', 'R']) { const id = `leg${i}${side}`; link('chest', id, 5, pal.outline); link('chest', id, 3, pal.body); link(id, `${id}Tip`, 3, pal.light); pixel(c, p[`${id}Tip`], -1, 0, 3, 1, pal.accent); }
-    link('pelvis', 'tailTip', 9, pal.outline); link('pelvis', 'tailTip', 6, pal.body); bodyMass(c, p.chest, 12, 9, pal); bodyMass(c, p.head, 9, 7, pal);
-    link('head', 'jaw', 5, pal.shade); headEye('eyeL'); headEye('eyeR'); pixel(c, p.head, -7, -2, 3, 2, pal.light); pixel(c, p.head, 4, 0, 3, 2, pal.accent);
+    // Six articulated, dark-sided amber legs and three armored body masses.
+    // Ivory claw points and the broad jaw separate the front from the tapered rear.
+    for (let i = 2; i >= 0; i--) for (const side of ['L', 'R']) { const id = `leg${i}${side}`,root=i===2?'pelvis':'chest',tip=`${id}Tip`; link(root,id,6,pal.outline); link(root,id,4,pal.body); link(id,tip,4,pal.outline); link(id,tip,2,pal.light); blob(c,p[id],2.5,2,pal.face); pixel(c,p[tip],-1,0,3,2,pal.accent); }
+    link('pelvis','tailTip',9,pal.outline);link('pelvis','tailTip',6,pal.shade);link('pelvis','tailTip',3,pal.body);
+    bodyMass(c,p.pelvis,10,7,pal); pixel(c,p.pelvis,-2,-6,3,10,pal.shade); pixel(c,p.pelvis,-6,-3,3,2,pal.light);
+    bodyMass(c,p.chest,12,9,pal); pixel(c,p.chest,-2,-7,3,12,pal.shade); pixel(c,p.chest,-8,-4,4,3,pal.light); pixel(c,p.chest,4,-4,4,3,pal.light);
+    bodyMass(c,p.head,9,7,pal); blob(c,p.jaw,6,3,pal.outline); blob(c,p.jaw,4,2,pal.shade);
+    for(const side of [-1,1])pixel(c,p.jaw,side*4-1,-1,3,3,pal.accent);
+    headEye('eyeL'); headEye('eyeR'); pixel(c,p.head,-6,-3,3,2,pal.light);
   } else if (kind === 'tree_ent') {
     // Give the elder a walking trunk, forked shoulders and root-feet first;
     // keep the canopy compact enough that these masses remain visible.

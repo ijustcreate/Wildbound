@@ -177,3 +177,11 @@ test('anaconda fang roll one third, pickup stack and native ground/inventory pix
  }
 });
 
+
+
+test('neck tapers into the full trunk, overlap permits tangential escape and close pursuit is not motionless',()=>{
+ const g=field(),e=snake(g,{cooldown:999}),p=g.players[0],b=anacondaBody(e);
+ assert.ok(b.segments[1].radius<b.segments[4].radius&&b.segments[4].radius<b.segments[7].radius);
+ const q=b.segments[20];Object.assign(p,{x:q.x,y:q.y});g.moveActor(p,0,40);assert.ok(Math.hypot(p.x-q.x,p.y-q.y)>25);
+ Object.assign(p,{x:e.x+31,y:e.y});const ox=e.x,oy=e.y;advance(g,e,40);assert.ok(Math.hypot(e.x-ox,e.y-oy)>10);
+});

@@ -1,0 +1,37 @@
+<!doctype html><meta charset=utf-8><style>body{margin:0;background:#263741}canvas{image-rendering:pixelated}</style><body><script type=module>
+import {drawWildsDuelFighter,wildsDuelPose} from '../src/felix-arcade-wilds-duel-fighters.mjs';
+import {WILDS_DUEL_FIGHTERS,createWildsDuelGame} from '../src/felix-arcade-wilds-duel.mjs';
+const checks=[],images={};const assert=(v,name)=>{if(!v)throw Error(name);checks.push(name)};
+const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const kinds=['idle','walk','crouch','jump','light','medium','heavy','lightKick','mediumKick','heavyKick','special','guard','hurt','down','throw','rising','crouchJab','crouchCross','lowRoundhouse','airHeavy','airHeavyKick'];
+const cols=7, rows=Math.ceil(kinds.length/cols),width=112*cols,height=124*rows;
+const hashes=new Set();
+for(const cfg of WILDS_DUEL_FIGHTERS){
+ const sheet=canvas(width,height*2),p=sheet.getContext('2d');p.fillStyle='#3b5053';p.fillRect(0,0,sheet.width,sheet.height);
+ for(const [i,face] of [1,-1].entries()){
+ const unique=new Set();
+ for(const [j,kind] of kinds.entries()){
+  const x=j%cols*112+55,y=(i*rows+Math.floor(j/cols))*124+108;
+  const f={cfg,x,y,face,hp:cfg.hp,grounded:!['jump','airHeavy','airHeavyKick'].includes(kind),crouch:kind==='crouch'||kind.startsWith('crouch')||kind==='lowRoundhouse',guard:kind==='guard',stun:kind==='hurt'?.3:0,knockdown:kind==='down'?.5:0,anim:{state_name:kind==='walk'?'walk':'idle',frame_index:kind==='walk'?3:0},attack:['idle','walk','crouch','jump','guard','hurt','down'].includes(kind)?null:{kind,t:.24,def:{start:.15,active:.16,total:.6}}};
+  const scratch=canvas(112,124);const sp=scratch.getContext('2d');
+  assert(drawWildsDuelFighter(sp,{...f,x:55,y:108},{x:55,y:108,face,scale:cfg.scale}),'Art '+cfg.id+' '+face+' '+kind);
+  unique.add(scratch.toDataURL());if(kind==='idle'&&face===1)hashes.add(scratch.toDataURL());p.drawImage(scratch,x-55,y-108);
+  p.fillStyle='#e5ceac';p.font='8px monospace';p.textAlign='center';p.fillText(kind.toUpperCase(),x,y+12);
+ }assert(unique.size>=18,cfg.id+' '+face+' distinct mechanic poses');
+ }
+ images[cfg.id]=sheet.toDataURL();
+}
+assert(hashes.size===6,'All six true distinct idle art silhouettes');
+const c=canvas(384,216);
+const expectedColors={hero:[83,122,80],skeleton:[215,201,164],werewolf:[143,95,72],skeleton_wizard:[89,74,123],imp:[179,78,67],golem:[126,143,127]};
+function countColor(data,rgb){let n=0;for(let i=0;i<data.length;i+=4)if(data[i]===rgb[0]&&data[i+1]===rgb[1]&&data[i+2]===rgb[2])n++;return n;}
+for(let i=0;i<6;i++){
+ const game=createWildsDuelGame({canvas:c,players:2});await game.assetsReady;
+ game.selectFighter(0,i);game.selectFighter(1,(i+1)%6);game.draw();if(i===0)images.roster=c.toDataURL();
+ game.start();game.draw();const v=game.inspect();assert(v.fighters[0].cfg.id===WILDS_DUEL_FIGHTERS[i].id&&v.fighters[1].cfg.id===WILDS_DUEL_FIGHTERS[(i+1)%6].id,'Actual engine P1/P2 selected '+i);
+ const pen=c.getContext('2d');
+ for(const f of v.fighters){const data=pen.getImageData(Math.max(0,Math.round(f.x)-43),60,86,123).data;assert(countColor(data,expectedColors[f.cfg.id])>5,'Actual match visible '+f.cfg.id+' in P'+(f.id+1));}
+ images['match-'+i]=c.toDataURL();game.dispose();
+}
+window.receipt={checks,images};
+</script></body>

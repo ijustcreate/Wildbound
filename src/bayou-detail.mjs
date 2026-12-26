@@ -50,7 +50,7 @@ export function paintBayouHabitat(c,lookup,ox,oy){
    if(patch>.4&&(i%3===0||i%7===0&&patch>.52))grass(c,x,y,seed,patch>.65);
    else if(i%4===0){r(c,x,y,2+i%3,1,i%2?'#8e9860':'#445f42');if(i%8===0)r(c,x+2,y+1,2,1,'#a69b66');}
    if(i%57===0&&patch>.52)drawBayouPlant(c,i%2?'fern':'iris',x,y,seed);
-   else if(i%149===0&&patch>.61)drawBayouPlant(c,'iris',x,y,seed);
+   else if(i%223===0&&patch>.61)drawBayouPlant(c,'iris',x,y,seed);
    if(i%43===0&&patch<.44){r(c,x-2,y,6,2,'#405b47');r(c,x,y,4,1,'#75917a');}
   }else if(s.height>.65&&s.height<1.12&&i%8===0)drawBayouPlant(c,['arrowhead','reeds','sedge','iris'][Math.floor(i/8)%4],x,y,seed);
   else if(s.height>-.5&&s.height<.6&&patch>.54&&i%13===0)drawBayouPlant(c,i%3?'duckweed':'lily',x,y,seed);

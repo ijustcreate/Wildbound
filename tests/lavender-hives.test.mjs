@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {expeditionActorsFor} from '../src/expedition-player-layers.mjs';
+import {Game} from '../src/core.mjs';
+import {enterWildLands} from '../src/wild-lands.mjs';
+import {nativeWildProps} from '../src/wild-native-biomes.mjs';
+import {streamRegion} from '../src/railway-stream.mjs';
+import {LAVENDER_HIVE_FIELDS,tickLavenderHives,tickLavenderHive,tickLavenderBee,lavenderHiveArrowHit} from '../src/lavender-hives.mjs';
+import {dropHiveHoney} from '../src/honeycomb.mjs';
+import {saveSession,restoreSession} from '../src/session.mjs';
+test('actual lavender field gets one native hanging hive, four ongoing commuters, bounded extra guards and permanent destroyed ledger',()=>{
+ const g=new Game(()=>.5),p=g.addPlayer('keyboard','Beekeeper');g.start();g.openingBoard=false;g.persist=()=>{};let buzz=0;g.onSound=n=>{if(n==='lavenderBeeBuzz')buzz++;};assert.ok(enterWildLands(g,{persistent:true}).ok);const t=g.trainTest;t.preparing=false;t.streamDisabled=true;
+ const f=LAVENDER_HIVE_FIELDS[0];Object.assign(p,{x:f.x,y:f.y,swimming:false});const tick=()=>{t.time+=.36;tickLavenderHives(g,t,[p],nativeWildProps,streamRegion);};
+ for(let i=0;i<20;i++)tick();const h=g.enemies.find(e=>e.kind==='bee_hive'&&e.lavenderHiveKey);assert.ok(h,'hive');const s=t.lavenderHiveState[h.lavenderHiveKey];assert.ok(s.treeId&&h.hiveLift>=22);
+ const bees=()=>g.enemies.filter(e=>e.kind==='bee'&&e.lavenderHiveKey===h.lavenderHiveKey&&e.hp>0);
+ assert.equal(bees().length,4);const e=bees()[0],first={x:e.x,y:e.y};for(let i=0;i<180;i++)tickLavenderBee(g,e,.05,[]);assert.ok(Math.hypot(e.x-first.x,e.y-first.y)>30);assert.ok(buzz>0&&buzz<=5);
+ Object.assign(p,{x:h.x,y:h.y});for(let i=0;i<20;i++)tick();assert.equal(bees().length,6);assert.equal(g.enemies.filter(e=>e.kind==='bee_hive'&&e.lavenderHiveKey).length,1);
+ assert.ok(lavenderHiveArrowHit(h,{x:h.x,y:h.y,z:h.hiveLift+15}));assert.ok(!lavenderHiveArrowHit(h,{x:h.x,y:h.y,z:0}));
+ const tree=nativeWildProps(t,{left:s.treeX-80,right:s.treeX+80,top:s.treeY-80,bottom:s.treeY+80}).find(o=>o.id===s.treeId);assert.ok(tree);tree.falling=.1;tick();for(let i=0;i<15;i++)tickLavenderHive(g,h,.05);assert.equal(h.hiveLift,0);assert.equal(s.lift,0);
+ h.hp=0;assert.ok(dropHiveHoney(g,h));assert.ok(!dropHiveHoney(g,h));assert.equal(s.destroyed,true);tick();assert.equal(bees().length,0);
+ const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));assert.equal(restored.trainTest.lavenderHiveState[h.lavenderHiveKey].destroyed,true);
+});

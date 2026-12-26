@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Muted Air Hockey QA</title><link rel="stylesheet" href="../src/felix-arcade-cabinet.css"><link rel="stylesheet" href="../src/felix-arcade-air-hockey.css"><style>*{box-sizing:border-box}body{margin:0;background:#12252c;min-height:100vh;color:white}#open{position:absolute;left:20px;top:20px}</style></head><body><button id="open">Open Air Hockey</button><script type="module">
 import {openFelixAirHockey,closeFelixAirHockey,tickFelixAirHockey,isFelixAirHockeyOpen,felixAirHockeyOwnsPad,felixAirHockeyPartnerCanMove,felixAirHockeyWorldCanSleep} from '../src/felix-arcade-air-hockey.mjs';
-const mkHero=(id,device)=>({id,device,hp:100,x:140,y:180,wildLandsRoom:'felix-arcade'});
+const mkHero=(id,device)=>({id,device,hp:100,coins:1000,x:140,y:180,wildLandsRoom:'felix-arcade'});
 let world,closed=[];
 const dialog=()=>document.querySelector('#felix-arcade-cabinet');
 const canvas=()=>dialog()?.querySelector('canvas');

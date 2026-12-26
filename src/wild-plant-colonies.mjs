@@ -4,9 +4,9 @@ import {isRailwayTree} from './railway-tree-clearance.mjs';
 import {creatures} from './definitions.mjs';
 export const WILD_PLANT_LAYOUT='woodland-colony-v1';
 export const WILD_PLANT_ROLES=Object.freeze({
- giant:{scale:1.7,health:1.65,damage:1.18,tendrils:3,range:250},
- sprout:{scale:.68,health:.48,damage:.68,tendrils:1,range:145},
- root:{scale:1,health:1,damage:1,tendrils:1,range:180},
+ giant:{scale:1.7,health:1.65,damage:1.18,tendrils:3,range:315},
+ sprout:{scale:.68,health:.48,damage:.68,tendrils:1,range:178},
+ root:{scale:1,health:1,damage:1,tendrils:1,range:225},
 });
 export const isWildPlant=e=>e?.kind==='carnivorous_flower'&&Object.hasOwn(WILD_PLANT_ROLES,e.wildPlantRole);
 export function initializeWildPlant(e,role,healthFraction=1){

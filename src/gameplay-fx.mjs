@@ -182,6 +182,18 @@ export function drawActorGameplayFx(c,g,a,size,layer='front'){
    {pxOptions:{...effect.pxOptions,palette}});
  }
 }
+// Player water-entry particles are rendered in the existing depth-sorted
+// scenery pass. Keep shot, spell, puddle, puck, net and other FX untouched.
+export function waterEntrySplashFx(fx){return !!(fx?.waterEntry&&!fx.room&&fx.trainCar==null&&fx.life>0);}
+export function drawWaterEntrySplash(c,g,fx){
+ c.save();c.globalAlpha*=Math.min(1,fx.life*2);drawGameplayTransient(c,g,fx);c.restore();
+}
+export function drawGroundRainAccents(c,g,camera,w,h){
+ if(g.phase!=='play'||g.players?.every(p=>p.room)||!['monsoon','thunderstorm'].includes(g.weather?.type))return;
+ const left=camera.x-w/camera.zoom/2,top=camera.y-h/camera.zoom/2,time=g.time||0;
+ for(let i=0;i<2;i++){const x=left+w/camera.zoom*(.3+i*.4),y=top+h/camera.zoom*(.65+i*.2);
+  if(!(g.house?.floors||[]).some(f=>x>=f.x&&x<f.x+f.w&&y>=f.y&&y<f.y+f.h))drawGameplayFx(c,'rain-splash',x,y,time+i*.3,20+i);}
+}
 // Only local accents: existing weather, fog, trees and collectible wildlife remain authoritative.
 export function drawGameplayAtmosphere(c,g,camera,w,h,visible=()=>true){
  if(g.phase!=='play'||g.players?.every(p=>p.room))return;
@@ -192,10 +204,6 @@ export function drawGameplayAtmosphere(c,g,camera,w,h,visible=()=>true){
  if(env==='forest'){
   const tree=(g.scenery||[]).find(a=>['tree','oak','pine'].includes(a.kind)&&!a.fallen&&visible(a,120));
   if(tree){c.save();c.globalAlpha*=.45;drawGameplayFx(c,'leaves',tree.x,tree.y-35,time,5);c.restore();}
- }
- if(['monsoon','thunderstorm'].includes(g.weather?.type))for(let i=0;i<2;i++){
-  const x=left+w/camera.zoom*(.3+i*.4),y=top+h/camera.zoom*(.65+i*.2);
-  if(!(g.house?.floors||[]).some(f=>x>=f.x&&x<f.x+f.w&&y>=f.y&&y<f.y+f.h))drawGameplayFx(c,'rain-splash',x,y,time+i*.3,20+i);
  }
  if(env==='ice'){c.save();c.globalAlpha*=.45;drawGameplayFx(c,'snow',camera.x,camera.y,time,11);c.restore();}
 }

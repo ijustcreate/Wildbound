@@ -1,0 +1,37 @@
+<!doctype html><html><body><script type="module">
+import {drawCar} from '../../src/car-art.mjs';
+import {carProject} from '../../src/car-projection.mjs';
+import {RALLY_CARS,RALLY_CAR_ATLAS} from '../../src/felix-arcade-rally-car-art.mjs';
+const car=RALLY_CARS.find(c=>c.id==='maple-sundae'),row=RALLY_CARS.indexOf(car),stage=document.createElement('canvas'),sheet=document.createElement('canvas');
+const g={time:0,players:[],scenery:[],terrain:Array(2500).fill('grass'),sky:{elapsed:30},mapMode:'boundless',generatedEnvironment:'forest'};
+const pc=stage.getContext('2d',{willReadFrequently:true}),out=sheet.getContext('2d',{willReadFrequently:true});
+const pic=new Image();pic.src='../../assets/felix-arcade/rally-native-cars.png';await pic.decode();
+sheet.width=RALLY_CAR_ATLAS.width;sheet.height=RALLY_CAR_ATLAS.height;out.drawImage(pic,0,0);
+const before=out.getImageData(0,0,sheet.width,sheet.height).data;
+window.bakeRow=()=>{
+ const C=80,H=32;stage.width=stage.height=384;const bounds=[],hashes=[];
+ out.clearRect(0,row*C,sheet.width,C);out.imageSmoothingEnabled=false;
+ for(let f=0;f<H;f++){
+  const v={...car.native,x:192,y:220,heading:f/H*Math.PI*2,wheelAngle:0,wheelRotation:0,braking:false,sink:0,seats:{},speed:0};
+  pc.clearRect(0,0,384,384);drawCar(pc,v,g);out.drawImage(stage,32,20,320,320,f*C,row*C,C,C);
+  const {data}=out.getImageData(f*C,row*C,C,C);let minX=C,minY=C,maxX=-1,maxY=-1,h=2166136261;
+  for(let i=0;i<data.length;i+=4){if(data[i+3]>16){let x=i/4%C,y=Math.floor(i/4/C);minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);}for(let k=0;k<4;k++)h=Math.imul(h^data[i+k],16777619);}
+  bounds.push([minX,minY,maxX,maxY]);hashes.push(h>>>0);
+ }
+ const after=out.getImageData(0,0,sheet.width,sheet.height).data;
+ let outside=0,inside=0;
+ for(let i=0;i<after.length;i++)if(after[i]!==before[i]){const y=Math.floor(i/4/sheet.width);if(y>=row*C&&y<(row+1)*C)inside++;else outside++;}
+ return {encoded:sheet.toDataURL('image/png'),row,bounds,distinct:new Set(hashes).size,outside,inside};
+};
+window.validateShell=()=>{
+ stage.width=stage.height=512;const samples=[];
+ for(let f=0;f<64;f++){
+  const v={...car.native,x:256,y:300,heading:f/64*Math.PI*2,wheelAngle:0,wheelRotation:0,seats:{},speed:0,sink:0};
+  pc.clearRect(0,0,512,512);drawCar(pc,v,g);
+  const probe=(x,y,z)=>{const p=carProject(v,x,y,z);return [...pc.getImageData(Math.round(p.x),Math.round(p.y),1,1).data];};
+  const sin=Math.sin(v.heading),cos=Math.cos(v.heading);samples.push({f,front:cos<-.1?probe(0,-27.4,76):null,side:Math.abs(sin)>.25?probe(Math.sign(sin)*44.3,-28,31):null});
+ }
+ return samples;
+};
+window.ready=true;
+</script></body></html>

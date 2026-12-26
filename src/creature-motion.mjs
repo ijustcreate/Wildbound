@@ -667,6 +667,8 @@ export function creatureAction(kind, a) {
     if (a.animationAction)
       return a.animationAction === "attack" ? "cast" : a.animationAction;
     if (a.hp<=0||a.state==="death") return "death";
+    if(a.speciesCombat?.channel&&a.speciesCombat.phase==='active')return 'cast';
+    if(a.speciesCombat?.phase==='windup')return 'windup';
     if (a.fireballsAttack > 0) return "cast";
     if(a.frozen>0||a.state==="snared")return "snared";
     if(!a.moving&&a.fireCooldown>0&&a.fireCooldown<.18)return "windup";
@@ -725,6 +727,8 @@ export function creatureFrame(kind, a, time, model = creatureMotions[kind]) {
   if (Number.isFinite(a.poseTime)) return a.poseTime * (clip.length - 1);
   if(isElementalSpirit(kind)&&model.elementalSpiritRevision){
     const phase=(v,d)=>Math.max(0,Math.min(1,1-v/d))*(clip.length-1);
+    if(action==='cast'&&a.speciesCombat?.channel)return 2+Math.sin(time*18)*.7;
+    if(action==='windup'&&a.speciesCombat?.phase==='windup')return phase(a.speciesCombat.remaining,a.speciesCombat.duration);
     if(action==='cast'&&a.fireballsAttack>0)return phase(a.fireballsAttack,.45);
     if(action==='windup'&&a.fireCooldown>0)return phase(a.fireCooldown,.18);
     if(action==='hurt'&&a.flash>0)return phase(a.flash,.2);
@@ -817,7 +821,7 @@ export function drawCreature(
   const p = Object.fromEntries(
       Object.entries(pose).map(([n, v]) => [n, projectPoint(v, d)]),
     ),
-    pal = model.palette,
+    pal = kind==='snake'&&actor.snakeVariant==='kingsnake'?{body:'#302a29',shade:'#1b2125',light:'#c2b28a',face:'#786e54',detail:'#f2ddb3',eye:'#d7b96f',outline:'#172022'}:kind==='snake'&&actor.snakeVariant==='rattlesnake'?{body:'#ac8957',shade:'#6d503a',light:'#ddbd81',face:'#c9a570',detail:'#e6c88c',eye:'#e6a84c',outline:'#473829'}:model.palette,
     s = model.shape;
   const visible = (n) => model.visibility[n]?.[d] !== false,
     queue = [],
@@ -1106,15 +1110,26 @@ export function drawCreature(
     for (let i = 1; i < chain.length; i++) {
       const a = chain[i - 1],
         b = chain[i],
-        w = Math.max(1, s.bodyWidth * (1 - i / (chain.length + 1)));
+        king=actor.snakeVariant==='kingsnake',rattler=actor.snakeVariant==='rattlesnake',
+        w = Math.max(1, s.bodyWidth * (rattler?1.16:king?.94:1) * (1 - i / (chain.length + 1)));
       add((p[a].depth + p[b].depth) / 2, () => {
-        line(a, b, w, pal.body);
-        ball(b, Math.max(0.5, w * 0.3), pal.light);
+        if(!king&&!rattler){line(a,b,w,pal.body);ball(b,Math.max(.5,w*.3),pal.light);return;}
+        // Both species keep the native eight-direction joint path; markings
+        // are anchored to segments and therefore travel with the animal.
+        line(a,b,w+1,pal.outline);line(a,b,w,pal.body);
+        const u=p[a],v=p[b],m={x:(u.x+v.x)/2,y:(u.y+v.y)/2},dx=v.x-u.x,dy=v.y-u.y,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;
+        if(king&&i>1){limb(c,{x:m.x+nx*w*.42,y:m.y+ny*w*.42},{x:m.x-nx*w*.42,y:m.y-ny*w*.42},Math.max(1,w*.26),pal.detail);}
+        if(rattler&&i>1&&i<10){const ax=dx/len,ay=dy/len;pixelPolygon(c,[{x:m.x+ax*w*.5,y:m.y+ay*w*.5},{x:m.x+nx*w*.37,y:m.y+ny*w*.37},{x:m.x-ax*w*.5,y:m.y-ay*w*.5},{x:m.x-nx*w*.37,y:m.y-ny*w*.37}],pal.detail);pixelPolygon(c,[{x:m.x+ax*w*.35,y:m.y+ay*w*.35},{x:m.x+nx*w*.22,y:m.y+ny*w*.22},{x:m.x-ax*w*.35,y:m.y-ay*w*.35},{x:m.x-nx*w*.22,y:m.y-ny*w*.22}],pal.shade);}
+        if(rattler&&b==='tailTip'){const wag=actor.state==='windup'?Math.sin(time*35)*1.5:0;for(let k=0;k<3;k++){ellipse(c,v.x+(dx/len)*k*1.7+nx*wag,v.y+(dy/len)*k*1.7+ny*wag,Math.max(.9,2.1-k*.4),Math.max(.6,1.5-k*.25),k%2?pal.shade:pal.detail);}}
       });
     }
     add(p.head.depth + 0.01, () => {
-      ball("head", s.headRadius, pal.body);
-      line("head", "jaw", 3, pal.face);
+      if(actor.snakeVariant==='rattlesnake'){
+        const h=p.head,j=p.jaw,dx=j.x-h.x,dy=j.y-h.y,n=Math.hypot(dx,dy)||1,nx=-dy/n,ny=dx/n,r=s.headRadius;
+        pixelPolygon(c,[{x:h.x+nx*r,y:h.y+ny*r},{x:h.x-nx*r,y:h.y-ny*r},{x:j.x-nx*r*.5,y:j.y-ny*r*.5},{x:j.x+nx*r*.5,y:j.y+ny*r*.5}],pal.outline);
+        ball('head',r*.79,pal.body);
+      }else ball('head',s.headRadius,pal.body);
+      line('head','jaw',3,pal.face);
       if (visible("tongue")) line("jaw", "tongue", 1, "#de6e71");
     });
   } else if (kind === "vine") {

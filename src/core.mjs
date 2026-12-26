@@ -23,7 +23,7 @@ import {tickSpeciesCombat,speciesPhase} from './enemy-species-combat.mjs';
 import {tickHornedKingPhase} from './horned-king-phase.mjs';
 import {reedShark} from './reed-shark-data.mjs';
 import {tickReedShark} from './reed-shark-encounters.mjs';
-import {tickWildBiomeLeash,tickWildSkirmish,wildBiomeTargets} from './wild-biome-spawns.mjs';
+import {tickWildBiomeLeash,tickWildSkirmish,wildBiomeTargets,applyNortheastShoreSpecies} from './wild-biome-spawns.mjs';
 import {tickWildSlimeBoss,wildSlimeTargets} from './wild-slime-boss-combat.mjs';
 import {voidMoonveilKill} from './void-moonveil-quest.mjs';
 import {settleRuneboundCatDeath,tickRuneboundCat} from './wild-runic-sanctuary.mjs';
@@ -48,6 +48,8 @@ import {deliverStudentParcels} from './train-students.mjs';
 import {deliverTvRecovery} from './tv-recovery.mjs';
 import {tickChocolateFrogs} from './chocolate-frogs.mjs';
 import {tickHouseLiving} from './house-living.mjs';
+import {slashWildPlant} from './wild-plant-harvest.mjs';
+import {harvestCemeteryIron} from './cemetery-fence-geometry.mjs';
 import {trainWorldBlocked,moveTrainRider,harvestNativeGravestone} from './train-test.mjs';
 import {movePirateShipPlayer} from './pirate-ship.mjs';
 import {settlePirateDefeat,tickPirateFighter} from './pirate-crew.mjs';
@@ -719,6 +721,7 @@ export function expeditionCameraTarget(game, w, h) {
   return (focusPlayers.some(p=>p.vehicleId)&&drivingCameraTarget(game,focusPlayers,target,w,height,{bounds}))||target;
 }
 export class Game {
+  squirrelSurfaceAt(x,y){return waterAt(this,x,y);}
   squirrelBiomeAt(x,y){const d=this.trainTest?.design;return d?.wildLands&&!d.activeRoom?squirrelNativeBiome(d,x,y):null;}
   navigateCreature(actor,target,dt){return navigateEnemy(this,actor,target,dt);}
   constructor(random = Math.random, {deferWorld=false} = {}) {
@@ -853,7 +856,7 @@ export class Game {
       dy *= 0.45;
     }
     const ground = actor.swimming&&(actor.underWildIce||actor.kind==='scooby_doo'&&actor.underBridge)?'water':waterAt(this, actor.x, actor.y + collisionOffset(this,collider));
-    const canSwim=this.players.includes(actor)||actor.iceEnemyWater?.mode==='swim'||actor.heroFollower===true||!!reedShark(actor.kind)||['snake','anaconda','shore_goblin','oathless_captain','river_otter','scooby_doo'].includes(actor.kind)||actor.villagerId==='april';
+    const canSwim=this.players.includes(actor)||actor.iceEnemyWater?.mode==='swim'||actor.heroFollower===true||!!reedShark(actor.kind)||['snake','anaconda','shore_goblin','bullywug','oathless_captain','river_otter','scooby_doo'].includes(actor.kind)||actor.villagerId==='april';
     const crossesWater=canSwim||actor.holidayReindeer;
     const frosted=reindeerFrostAt(this.trainTest||this,actor.x,actor.y);
     if(canSwim&&groundedForTerrain&&ground==='water'&&!frosted){dx*=.58;dy*=.58;}
@@ -897,7 +900,7 @@ export class Game {
     else actor.sink = Math.max(0, (actor.sink || 0) - 0.2);
     }
     actor.moving = moved > 0.01;
-    if(['snake','anaconda','shore_goblin','oathless_captain','river_otter'].includes(actor.kind)||actor.villagerId==='april')actor.swimming=waterAt(this,actor.x,actor.y)==='water';
+    if(['snake','anaconda','shore_goblin','bullywug','oathless_captain','river_otter'].includes(actor.kind)||actor.villagerId==='april')actor.swimming=waterAt(this,actor.x,actor.y)==='water';
     actor.step = (actor.step || 0) + moved * 0.13;
     if(actor.kind==='slime'&&groundedForTerrain&&moved>.01){
       const spacing=7,prior=(actor.oozeTrailDistance||0)%spacing;
@@ -1273,7 +1276,7 @@ export class Game {
     const structureWeapon=!isCharmed(p)&&(growthScale(p)>1.05||saberCut||handItems.some(id=>itemKind(id)==='sword'&&!ITEMS[id]?.energyBlade));
     const hedgeHit=!isCharmed(p)&&(blade||flame)&&damageOverlookMelee(this,p,environmentDamage,spin?spinRange:melee.range,spin,flame,saberCut);
     const structureHit=hedgeHit||!isCharmed(p)&&(damageSupplyChestMelee(this,p,environmentDamage,spin?spinRange:melee.range,spin)||structureWeapon&&damageStructureMelee(this,p,environmentDamage,spin?spinRange:melee.range,spin,saberCut));
-    const propHit=(saberCut||!grassHit)&&!isCharmed(p)&&(hitHogsmeadeDoor(this,p,environmentDamage,melee.range)||harvestNocturneGravestone(this,p,environmentDamage,melee.range)||harvestNativeGravestone(this,p,environmentDamage,melee.range)||harvestGravestone(this,p,environmentDamage,melee.range)||harvest(this, p, environmentDamage, melee.range, s=>{applyTorchHit(this,p,s);onFlamingHarvest(this,p,s);energyContact?.(s);},{animate:!saberCut,clear:saberCut}));
+    const propHit=structureWeapon&&slashWildPlant(this,p,environmentDamage,spin?spinRange:melee.range)||structureWeapon&&harvestCemeteryIron(this,p,environmentDamage,spin?spinRange:melee.range)||(saberCut||!grassHit)&&!isCharmed(p)&&(hitHogsmeadeDoor(this,p,environmentDamage,melee.range)||harvestNocturneGravestone(this,p,environmentDamage,melee.range)||harvestNativeGravestone(this,p,environmentDamage,melee.range)||harvestGravestone(this,p,environmentDamage,melee.range)||harvest(this, p, environmentDamage, melee.range, s=>{applyTorchHit(this,p,s);onFlamingHarvest(this,p,s);energyContact?.(s);},{animate:!saberCut,clear:saberCut}));
     stickHit=stickHit||propHit||grassHit;
     if(!isCharmed(p)&&ringBell(this,p,(spin?spinRange:melee.range)+12,true,spin))stickHit=true;
     if(structureHit||toyHit||playHit){stickHit=true;this.persist();}
@@ -1287,6 +1290,7 @@ export class Game {
     }
     }
     for (const e of meleeTargets) {
+      if(e.kind==='bee_hive'&&e.lavenderHiveKey&&(e.hiveLift||0)>Math.max(4,p.jumpHeight||0)+8)continue;
       if(p.swordDash?.hits.has(e))continue;
       let struckSection=null;
       const visible=point=>{
@@ -1731,6 +1735,7 @@ export class Game {
         initializeAnaconda(e,this);
       }
       if(mixedPlan){const origin=this.players.find(p=>p.id===mixedPlan.anchorId);if(origin){const length=distance(e,origin)||1;e.faceX=(origin.x-e.x)/length;e.faceY=(origin.y-e.y)/length;}e.cooldown=.7+i*.18;}
+      applyNortheastShoreSpecies(this,e);
       this.enemies.push(e);
       if(e.kind==='flame_skull')awakenSkull(this,e);
       if(this.event.graveRise){e.graveEmergence={elapsed:0,duration:GRAVE_EMERGENCE_SECONDS,origin:{x:e.x,y:e.y,groundY:e.y+14}};e.state='emerging';}
@@ -1950,7 +1955,7 @@ export class Game {
       if(e.hp>0&&e.kind==='bee_hive'){tickBeeHive(this,e,dt);continue;}
       if(e.hp>0&&e.kind==='bee'&&e.faction!=='ally'&&creatures[e.kind]?.faction!=='ally'){tickBee(this,e,dt,alive);continue;}
       if(e.hp>0&&WILD_FAUNA_KINDS.includes(e.kind)&&e.faction!=='ally'&&creatures[e.kind]?.faction!=='ally'){tickJump(e,dt,this,0);if(!foragePlayApple(this,e,dt))tickWildFauna(this,e,dt,alive);continue;}
-      if (!alive.length && e.kind!=='ghost' && e.kind!=='shore_goblin' && e.kind!=='zombie' && e.kind!=='dreadmane_lion' && e.kind!=='oathless_captain' && e.kind!=='grim_reaper' && e.faction!=='ally' && creatures[e.kind]?.faction!=='ally') {
+      if (!alive.length && e.kind!=='ghost' && e.kind!=='shore_goblin' && e.kind!=='bullywug' && e.kind!=='zombie' && e.kind!=='dreadmane_lion' && e.kind!=='oathless_captain' && e.kind!=='grim_reaper' && e.faction!=='ally' && creatures[e.kind]?.faction!=='ally') {
         if(e.kind==='banshee_queen'){cancelBansheeSkill(e);e.bansheeSafeTime=0;}forgetHiddenTarget(e);
         if(e.kind==='snake'){e.state='hunt';e.timer=0;e.dx=e.dy=0;}
         e.cooldown=Math.max(0,(e.cooldown||0)-dt);continue;
@@ -2016,7 +2021,7 @@ export class Game {
       if(e.kind==='banshee_queen'){tickBansheeQueen(this,e,alive.reduce((a,b)=>!a||distance(e,b)<distance(e,a)?b:a,null),dt,cfg?.stats,beh);continue;}
       if(e.kind==='grim_reaper'){tickReaper(this,e,alive,dt,cfg?.stats,beh);continue;}
       if(e.kind==='oathless_captain'){tickCaptain(this,e,alive,dt,cfg?.stats,beh);continue;}
-      if(e.kind==='shore_goblin'){tickShoreGoblin(this,e,alive,dt,cfg?.stats);continue;}
+      if(['shore_goblin','bullywug'].includes(e.kind)){tickShoreGoblin(this,e,alive,dt,cfg?.stats);continue;}
       if(e.kind==='dreadmane_lion'){tickDreadmaneLion(this,e,alive,dt,cfg?.stats,beh);continue;}
       if(e.kind==='zombie'){tickZombie(this,e,alive,dt,cfg?.stats,beh);continue;}
       if(unitStartingArea(e.kind)==='any'){const safe=realmSafeSpawn(this,e);if(!safe)continue;Object.assign(e,safe);}
@@ -2604,7 +2609,7 @@ export class Game {
       }
       // Keep the cleanup on the ordinary corpse path. Scripted deaths own their presentation.
       if(!e.wasSnared&&!e.boss&&!e.cryptBoss&&!e.nocturneBossRole&&!e.darkWizardId&&!e.tickTockCrocodile&&
-        !['skeleton_boss','anaconda','bee_hive'].includes(e.kind))e.corpseCleanup=true;
+        !['skeleton','skeleton_unarmed','skeleton_boss','anaconda','bee_hive'].includes(e.kind))e.corpseCleanup=true;
       if(e.kind!=='bee_hive'){summonGhost(this,e);summonNecromancerOnKill(this,e);}
       this.killedCreatures ??= Object.create(null);
       this.killedCreatures[e.kind] = (this.killedCreatures[e.kind] || 0) + 1;
@@ -2728,7 +2733,7 @@ export class Game {
       if(controlled)for(const key of ['jumpHeight','groundHeight','jumpVelocity','jumpAge','landTime'])p[key]=controlled[key]||0;
       tickPlayerIce(p,dt);
       if(!activeVehicle){
-        if(!controlled&&!tickBroomFlight(this,p,dt)&&!tickWingFlight(this,p,input,dt,collisionOffset(this,p))){const airborne=p.jumpHeight>0;tickJump(p,dt,this,collisionOffset(this,p));if(airborne&&!(p.jumpHeight>0)&&!p.groundHeight&&!p.room&&p.hp>0&&classicIceAt(this,p.x,p.y))hitClassicIce(this,p.x,p.y);}
+        if(!controlled&&!tickBroomFlight(this,p,dt)&&!tickWingFlight(this,p,input,dt,collisionOffset(this,p))){const airborne=p.jumpHeight>0;tickJump(p,dt,this,collisionOffset(this,p));if(airborne&&!(p.jumpHeight>0)&&!p.groundHeight&&!p.room&&p.hp>0&&classicIceAt(this,p.x,p.y))hitClassicIce(this,p.x,p.y,p);}
         tickQuicksand(this,p,input,dt);
         if(controlled)tickControlledWater(this,p,controlled,input,dt);else tickSwimming(this,p,input,dt);
       }

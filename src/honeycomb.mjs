@@ -1,10 +1,11 @@
+import {recordLavenderHiveDestroyed} from './lavender-hives.mjs';
 import {take} from './items.mjs';
 
 export const HONEYCOMB_HEAL=25;
 // Called by the normal death/loot pipeline; the marker also survives save/reload.
 export function dropHiveHoney(g,hive){
   if(hive?.kind!=='bee_hive'||hive.hp>0||hive.honeyDropped)return false;
-  hive.honeyDropped=true;
+  hive.honeyDropped=true;recordLavenderHiveDestroyed(g,hive);
   g.dropLoot(hive.x,hive.y+12,'honeycomb',3,'Broken beehive',true);
   return true;
 }

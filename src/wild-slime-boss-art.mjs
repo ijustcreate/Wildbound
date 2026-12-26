@@ -84,6 +84,15 @@ export function drawMireheart(c,boss,size,paint){
   c.restore();
 }
 
+export function drawPoolEmergence(c,enemy,size,time,paint){
+ const u=clamp((time-(enemy.wildSlimeReadyAt-1.15))/1.15);
+ if(u>=1)return paint(enemy,size);
+ c.save();const x=enemy.x,y=enemy.y;
+ c.translate(x,y);c.scale(.75+u*.25,Math.max(.12,Math.sin(u*Math.PI/2)));c.translate(-x,-y);
+ paint(enemy,size);
+ c.restore();
+ if(u>.16&&u<.9)impactRing(c,enemy,26,(u-.16)*.45);
+}
 export function drawMireheartHealth(c,boss,w,h){
   const width=Math.min(220,w*.55), x=Math.round((w-width)/2),y=Math.round(Math.max(24,Math.min(56,h*.13)));
   c.save();

@@ -13,7 +13,7 @@ export function splashOnWaterLanding(g,p,depth=waterAt(g,p.x,p.y)){
  const scale=(shallow?.34:.50)+weight*(shallow?.12:.20);
  const waterImpact=(shallow?.58:.88)+weight*(shallow?.17:.24);
  // Same native particle and sound, with the shared gameplay effect budget.
- if(emitGameplayFx(g,'splash',p,{particle:'jump-splash',life:1,scale,waterImpact}))g.onSound?.('splash',p);
+ if(emitGameplayFx(g,'splash',p,{particle:'jump-splash',life:1,scale,waterImpact,waterEntry:true}))g.onSound?.('splash',p);
 }
 export function waterLandingDepth(g,p){
  if(p.hp<=0||p.room||p.underWildIce||p.trainRide||p.trainDeck||p.pirateRide||p.vehicleId||p.playLogId||p.broomMount||p.wingHover||p.jumpHeight>0||p.groundHeight>0||p.trainGround>0||bridgeAt(g,p.x,p.y)&&!p.underBridge)return null;

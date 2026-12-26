@@ -1,3 +1,4 @@
+import {captureMireheartPlayer,mireheartCaptives,mireheartCaptive} from './mireheart-engulf.mjs';
 import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 import {clearShot} from './navigation.mjs';
 import {nearbyEnemyTrap,triggerEnemyTrap} from './enemy-traps.mjs';
@@ -5,6 +6,7 @@ import {WILD_SLIME_HOLLOW,wildSlimeSite,wildSlimeScene} from './wild-slime-hollo
 
 export const WILD_SLIME_ARENA_RADIUS = WILD_SLIME_HOLLOW.radius;
 export const WILD_SLIME_BOSS_SCALE = 2.55;
+export const MIREHEART_SCALE = WILD_SLIME_BOSS_SCALE*1.15;
 export const WILD_SLIME_ENTRY_TIME = 1.15;
 const SLAM_RADIUS = 56;
 const SLAM_REACH = 215;
@@ -19,7 +21,7 @@ export const isWildSlimeChallenger = p => p.hp>0&&!p.room&&!p.spectator&&!p.disc
 export function wildSlimeTargets(g,targets,actor){
   const site=wildSlimeSite(actor);
   if(!wildSlimeScene(g,site))return [];
-  return targets.filter(p=>g.players.includes(p)&&isWildSlimeChallenger(p)&&wildSlimeInArena(p,site));
+  return targets.filter(p=>g.players.includes(p)&&isWildSlimeChallenger(p)&&wildSlimeInArena(p,site)&&!mireheartCaptive(p));
 }
 
 function movePhase(boss,phase,duration,fields={}){
@@ -46,6 +48,8 @@ export function tickWildSlimeBoss(g,boss,dt,targets){
   if(!wildSlimeScene(g,wildSlimeSite(boss)))return;
   boss.flash=Math.max(0,(boss.flash||0)-dt);
   const move=boss.wildSlimeMove??movePhase(boss,'entry',WILD_SLIME_ENTRY_TIME);
+  if(boss.group===WILD_SLIME_HOLLOW.id&&mireheartCaptives(g,boss).length){boss.jumpHeight=0;return;}
+  const mire=boss.group===WILD_SLIME_HOLLOW.id,slamReach=mire?SLAM_REACH*1.12:SLAM_REACH,slamRadius=mire?SLAM_RADIUS*1.12:SLAM_RADIUS;
 
   if(move.phase==='entry'){
     // Tie the drop to the adds' release time, including the first partial frame.
@@ -83,9 +87,9 @@ export function tickWildSlimeBoss(g,boss,dt,targets){
       const target=targets.reduce((best,p)=>distance(boss,p)<distance(boss,best)?p:best);
       face(boss,target);
       const range=distance(boss,target);
-      if((boss.wildSlimeHops||0)>=2&&range<=SLAM_REACH&&clearShot(g,boss,target)&&
+      if((boss.wildSlimeHops||0)>=2&&range<=slamReach&&clearShot(g,boss,target)&&
         !g.blocked(target.x,target.y,14,false,false,false,0,0,false,boss)){
-        movePhase(boss,'windup',.85,{target:{x:target.x,y:target.y},radius:SLAM_RADIUS});
+        movePhase(boss,'windup',.85,{target:{x:target.x,y:target.y},radius:slamRadius});
         return;
       }
       const reach=Math.max(0,Math.min(56,range-36));
@@ -108,7 +112,7 @@ export function tickWildSlimeBoss(g,boss,dt,targets){
       const impact=landed?move.target:{x:boss.x,y:boss.y};
       if(landed&&damageDebug.enemy)traceCircle(g,'enemy',impact.x,impact.y,move.radius,'Giant slime slam',boss);
       if(landed)for(const p of targets){
-        if((p.jumpHeight||0)+(p.groundHeight||0)<16&&distance(impact,p)<=move.radius)g.hurt(p,boss.damage,boss);
+        if((p.jumpHeight||0)+(p.groundHeight||0)<16&&distance(impact,p)<=move.radius){const direct=mire&&distance(impact,p)<=20&&!(p.invuln>0);g.hurt(p,boss.damage,boss);if(direct&&p.hp>0){const grace=p.invuln;p.invuln=0;captureMireheartPlayer(g,boss,p);p.invuln=grace;}}
       }
       g.onSound?.('bossPhase',boss);
       movePhase(boss,'recover',RECOVERY_TIME,{target:impact,radius:move.radius});

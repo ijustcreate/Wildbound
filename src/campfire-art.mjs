@@ -6,7 +6,7 @@ const pixel=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.
 // particle renderer so it keeps the same crisp, seeded look as forest effects.
 export function drawCampfire(c,x,y,time=0,seed=0,flameSize=1){
   c.save();c.translate(Math.round(x),Math.round(y));
-  c.fillStyle='#15261f88';c.beginPath();c.ellipse(0,7,34,11,0,0,Math.PI*2);c.fill();
+  // Stones and logs supply their own contact shading; no detached oval shadow.
   const glow=c.createRadialGradient(0,-8,1,0,-8,58+Math.sin(time*5+seed)*4);glow.addColorStop(0,'#ffb84d66');glow.addColorStop(.42,'#ff79251c');glow.addColorStop(1,'#ff792500');c.fillStyle=glow;c.save();c.globalAlpha*=flameSize;c.fillRect(-62,-70,124,92);c.restore();
   for(const [dx,dy,w,h,shade] of [[-24,2,13,8,'#4c5147'],[-13,7,15,8,'#64685a'],[2,7,15,8,'#4f584c'],[15,1,13,8,'#70715d'],[-19,-4,12,7,'#5b6255'],[8,-4,13,7,'#5e6657']]){
     pixel(c,dx,dy,w,h,'#293b32');pixel(c,dx+1,dy-1,w-2,h-2,shade);

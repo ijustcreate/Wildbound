@@ -23,8 +23,9 @@ test('arrive by Floo, walk into the street and back inside the firebox',()=>{
  };
  const route=[[fire.x,fire.y+40],[h.x,h.y-57],[h.x,h.y+84]];
  for(const point of [...route,...route.reverse()])walk(...point);
- walk(fire.x,fire.y-5);
+ walk(fire.x,fire.y+12);
  assert.match(trainPrompt(g,p),/FLOO/);
+ assert.ok(trainWorldBlocked(g,fire.x,fire.y-5,8),'solid firebox cannot be entered');
  assert.ok(trainWorldBlocked(g,fire.x+20,fire.y-5,8));
  assert.ok(trainWorldBlocked(g,fire.x,fire.y-26,8));
  for(const f of h.furniture.filter(f=>f.brinebellPart==='herbbeds')){

@@ -1,0 +1,7 @@
+# Bubble Burrow native cavern wrap walls
+
+Alpha274 staging, feedback BUG-01323. Original native cabinet view had flat upright bars at the side screen edges and a ruler-straight ceiling line, even though horizontal actors wrap at all heights. User requested walls that visually feel like a passage rather than the world abruptly stopping.
+
+New `src/felix-arcade-bubble-burrow-walls.mjs` draws stepped native cavern ceiling, layered irregular stone jambs, continuous dark inset edge corridors, modest paired navigation runes, ledge continuations aligned only with original floor/platform edges, and faceted depth at genuine floor gaps. The passage art is deliberately behind actors; no new collision/spawn/jump/wrap changes. After visual review, strengthened irregular rock faces and reduced the number of bright navigation marks. Scoped call replacing old flat side/top border in `src/felix-arcade-bubble-burrow.mjs`.
+
+15/15 existing Bubble Burrow tests passed (both six-stage real-play wins, horizontal wrapping, both actual floor openings in every arena, no life penalty, controls and save restoration). New isolated muted Electron `tests/verify-bubble-burrow-wrap-native.cjs` reproduced the actual left-to-right wrap from x42 to x372 before and after, no renderer errors; native screenshots `test-output/bubble-burrow-wrap-walls` include entry, approach, exit and final cabinet. Final cabinet screenshot inspected after loaded assets. No package/deployment.

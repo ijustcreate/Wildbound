@@ -18,12 +18,20 @@ function pullCenter(g,x,y){
  }
  return sampled.topology.patches[sampled.topology.labels[ty*50+tx]];
 }
+/** Pull is gentle near the rim and sharply stronger inside the basin.
+ * Existing movement collision still controls the actual displacement. */
+export function quicksandPullRate(depth,normalizedRadius,struggling=false){
+ const inner=Math.max(0,Math.min(1,1-normalizedRadius));
+ const ramp=inner*inner;
+ return (12+Math.max(0,depth)*.9)*(1+3.1*ramp)*(struggling?.22+.48*ramp:1);
+}
 function tugInward(g,p,depth,struggling,dt){
  if(depth<=0||p.trainRide||p.trainDeck||p.pirateRide||p.vehicleId||p.broomMount||p.wingHover||p.swimming||!g.players?.includes(p)||!g.moveActor)return;
  const center=pullCenter(g,p.x,p.y);if(!center)return;
  const dx=center.x-p.x,dy=center.y-p.y,d=Math.hypot(dx,dy);if(d<=2)return;
  // Gradually stronger inward drift, reduced by actively struggling. moveActor applies the existing 0.32 sand speed and solid collision.
- const step=Math.min(d,dt*(12+depth*.9)*(struggling?.22:1));
+ const radial=center.rx&&center.ry?wildQuicksandRadius(center,p.x,p.y):d/(center.radius||64);
+ const step=Math.min(d,dt*quicksandPullRate(depth,radial,struggling));
  const vx=dx/d*step,vy=dy/d*step;
  if(waterAt(g,p.x+vx,p.y+vy)!=='quicksand')return;
  const moving=p.moving,walk=p.walking,stride=p.step;

@@ -1,4 +1,5 @@
 import {pixelLine} from './pixel-shapes.mjs';
+import {vegetationWind,vegetationWindStrength} from './vegetation-motion.mjs';
 
 const cache=new Map();
 const dissolving=new WeakMap();
@@ -48,7 +49,11 @@ function paint(c,x,y,radius){
  c.restore();
 }
 
-export function drawGroundWeb(c,w){
+export function groundWebMotion(w,time=0,g={}){
+ const pulse=vegetationWind(w.x,w.y,time,vegetationWindStrength(g));
+ return {x:Math.round(pulse*.8),y:Math.round(Math.sin(time*1.8+w.x*.013+w.y*.009)),s:1+Math.max(-.018,Math.min(.018,pulse*.007))};
+}
+export function drawGroundWeb(c,w,time=0,g={}){
  if(!Number.isFinite(w.x)||!Number.isFinite(w.y)||!Number.isFinite(w.radius)||w.radius<=0)return;
  if(w.clearProgress>=1)return;
  const radius=Math.min(220,Math.max(12,Math.round(w.radius/4)*4));
@@ -80,6 +85,9 @@ export function drawGroundWeb(c,w){
   }
   canvas=frame.canvas;
  }
- c.drawImage(canvas,Math.round(w.x-canvas.width/2),Math.round(w.y-canvas.height/2));
+ // The existing cached silk image breathes around its fixed collision centre;
+ // Canvas scale does not modify the web radius, dissolve mask or saved state.
+ const flow=groundWebMotion(w,time,g),width=Math.round(canvas.width*flow.s),height=canvas.height;
+ c.drawImage(canvas,Math.round(w.x-width/2+flow.x),Math.round(w.y-height/2+flow.y),width,height);
 }
 export const webRasterStats=()=>({entries:cache.size,limit:WEB_RASTER_LIMIT});

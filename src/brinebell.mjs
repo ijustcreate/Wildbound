@@ -1,3 +1,4 @@
+import {brinebellBedFor} from './brinebell-bed-routines.mjs';
 import {withStructureCollisionQueries} from './expansion.mjs';
 import {householdStory} from './brinebell-room-stories.mjs';
 import {tradeAction} from './brinebell-trade-motion.mjs';
@@ -18,7 +19,7 @@ const active=g=>g.trainTest?.design.wildLands&&!g.trainTest.design.activeRoom&&!
 const identity=p=>String(p.characterId??p.id);
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const notice=(g,text)=>{const t=g.trainTest;t.notice=text;t.noticeUntil=t.time+5;};
-const records=p=>((p.npcQuests??={}).brinebell??={met:[],errands:{}});
+const records=p=>{const q=((p.npcQuests??={}).brinebell??={met:[],errands:{}});if(!Array.isArray(q.met))q.met=[];if(!q.errands||typeof q.errands!=='object')q.errands={};return q;};
 const resident=n=>({id:n.id,x:n.work.x,y:n.work.y,step:0,faceX:0,faceY:1});
 export function brinebellState(g){
   const t=g.trainTest;if(!t?.design.wildLands)return null;
@@ -52,6 +53,7 @@ export function brinebellState(g){
     for(const n of BRINEBELL_CAST)if(!state.actors.some(a=>a.id===n.id))state.actors.push(resident(n));
     state.version=5;
   }
+  for(const n of BRINEBELL_CAST)if(!state.actors.some(a=>a.id===n.id))state.actors.push(resident(n));
   return state;
 }
 export function brinebellActors(g){
@@ -84,7 +86,7 @@ function walkResident(g,a,target,dt){
 export function brinebellSchedule(g,npc){
   const spec=npc.brinebellSpec||BRINEBELL_CAST.find(n=>n.id===npc.id);
   const hour=wildClockHour(g);
-  if(hour<5||hour>=22)return {...spec.home,activity:'sleeping'};
+  if(hour<5||hour>=22){const bed=brinebellBedFor(g.trainTest.design,spec);return bed?{...bed,activity:'sleeping'}:{...spec.home,activity:'resting at home'};}
   if(spec.key==='ena'&&(hour>=18||hour<7))return {...spec.work,activity:'tending the beacon'};
   if(spec.key==='pip')return {...spec.work,activity:hour<18?'watching the flock':'counting sheep'};
   if(spec.key==='tam')return {...spec.work,activity:'waiting for passengers'};
@@ -108,14 +110,16 @@ function tickVillage(g,state,dt,nearby){
     if(a.id==='brinebell_tam'&&(ferry?.route||ferry?.dock!=='brinebell')){a.moving=false;a.animationAction=ferry?.route?'scull_oar':'hold_oar';continue;}
     if(a.id==='brinebell_jory'&&fiddlePlaying(g,state)){a.moving=false;a.animationAction='play_violin';a.activity='playing a harbor reel';continue;}
     const speech=g.players.find(p=>p.ui?.brinebell===a.id);
-    if(speech){a.moving=false;a.faceX=speech.x-a.x;a.faceY=speech.y-a.y;continue;}
+    if(speech){a.moving=false;a.walking=false;a.animationAction='idle';delete a.sleepBedId;delete a.bedRest;a.faceX=speech.x-a.x;a.faceY=speech.y-a.y;continue;}
     const spec=a.brinebellSpec,route=g.trainTest.liveBrinebellRoutes?.[a.id]?.nodes;
     if(!nearby&&(!route?.length||!g.players.some(p=>distance(a,p)<1500)))continue;
     const target=route?.length?route[Math.floor(g.trainTest.time/12)%route.length]:brinebellSchedule(g,a);
     a.activity=target.activity||'walking an authored route';
     walkResident(g,a,target,dt);
-    const task=tradeAction(spec.key);
-    a.animationAction=a.moving?'walk':target.activity==='sleeping'?'sleep':target.activity==='working'&&Math.floor(g.time/4)%3===0?(task||'idle'):'idle';
+    const task=tradeAction(spec.key),asleep=target.activity==='sleeping'&&target.bedId&&distance(a,target)<3;
+    if(asleep){a.sleepBedId=target.bedId;a.bedRest=target.rest;a.sleepHouseId=target.houseId;a.bedRestAge=(a.bedRestAge||0)+dt;a.moving=false;a.walking=false;a.animationAction='sleep';}
+    else{delete a.sleepBedId;delete a.sleepHouseId;delete a.bedRest;delete a.bedRestAge;if(target.activity==='sleeping')a.activity='heading to bed';
+     a.animationAction=a.moving?'walk':target.activity==='working'&&Math.floor(g.time/4)%3===0?(task||'idle'):'idle';}
   }
   for(const [i,s] of state.sheep.entries()){
     const phase=Math.floor(g.trainTest.time/9)+i;
@@ -225,9 +229,10 @@ function reward(g,p,item,qty,cost){
   if(!give(draft,item,qty)){notice(g,'Make room in your backpack, then speak to me again.');return false;}
   p.inventory=draft;return true;
 }
+export function validBrinebellDialogue(g,p){return !!(p.ui?.brinebell&&active(g)&&brinebellActors(g).some(a=>a.id===p.ui.brinebell&&distance(a,p)<=95));}
 export function brinebellDialogue(g,p){
   const npc=brinebellActors(g).find(a=>a.id===p.ui?.brinebell),q=records(p);
-  if(!npc||distance(npc,p)>95||!active(g))return {choices:[goodbye]};
+  if(!npc||distance(npc,p)>95||!active(g))return {npc:npc||{name:'Brinebell resident',title:'Brinebell'},text:'The conversation has ended.',choices:[goodbye]};
   const key=npc.brinebellSpec.key,choices=[],errand=BRINEBELL_ERRANDS[key];
   let text={
     rowan_native:'I mark the deep water in blue. Those little crosses are rocks I found the hard way. Ask the boatwright how much a new keel costs.',
@@ -299,7 +304,7 @@ export function brinebellDialogueAction(g,p,action){
   const ui=p.ui,{npc,choices}=brinebellDialogue(g,p);
   if(action==='use')action=choices[ui.index]?.action;
   if(action?.startsWith('choice:'))action=choices[Number(action.slice(7))]?.action;
-  if(!npc||ui.ownerDevice!==p.device||action==='close'){p.ui=null;p.consumeInput=true;return true;}
+  if(!npc||!validBrinebellDialogue(g,p)||ui.ownerDevice!==p.device||action==='close'){p.ui=null;p.consumeInput=true;return true;}
   if(['next','down','prev','up'].includes(action)){ui.index=(ui.index+(['next','down'].includes(action)?1:-1)+choices.length)%choices.length;return true;}
   // Only actions offered by this dialogue can change inventory or progression.
   if(!choices.some(c=>c.action===action))return true;

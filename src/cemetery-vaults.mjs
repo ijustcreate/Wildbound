@@ -89,7 +89,7 @@ export function cemeteryTarget(t,p){
     const distance=Math.hypot(o.x-p.x,o.y-p.y);
     if(distance>=range)continue;
     if(o.rose&&!o.picked&&!t.pickedRoses?.[o.id]&&distance<37)nearest={bush:o,label:'PICK ROSES'};
-    else if(o.kind==='gravestone')nearest={stone:o,label:'READ HEADSTONE'};
+    else if(o.kind==='gravestone'&&distance<33)nearest={stone:o,label:'Read'};
     else if(o.kind==='mausoleum'&&p.y>=o.y-3&&Math.abs(o.x-p.x)<32){
      const i=cemeteryDoors.findIndex(d=>d.x===o.x&&d.y===o.y);
      if(i<0)continue;
@@ -137,17 +137,19 @@ const readings=new WeakMap();
 const epitaphs=['A light for every lost sailor','Her roses still bloom','He rang the last bell','The tide brought her home','At dusk we hear his song'];
 export function cemeteryPrompt(t,p){
  const target=cemeteryTarget(t,p),reading=readings.get(p);
- if(target?.stone?.id===tomorrowStone.id)return 'READ HEADSTONE · '+p.name;
+ if(target?.stone&&reading?.id===target.stone.id&&reading.until>t.time)return '';
  if(target?.shrine===1&&recordFor(t,p)?.step==='echo')return 'RECLAIM YOUR SHADOW';
  if(target?.shrine!=null&&reading?.shrine===target.shrine&&reading.until>t.time)return epitaphs[target.shrine];
- if(target?.stone&&reading?.id===target.stone.id&&reading.until>t.time)return 'IN MEMORY OF '+inscription(reading.id).toUpperCase();
  return target?.label;
 }
 import {requestPartyTravel} from './party-travel.mjs';
 export function useCemetery(g,p,agreed=false){
  const t=g.trainTest,target=cemeteryTarget(t,p);
  if(!target)return false;
- if(readTomorrow(g,p,target))return true;
+ if(readTomorrow(g,p,target)){
+  if(target.stone){readings.set(p,{id:target.stone.id,until:t.time+3});g.effects?.push({x:target.stone.x,y:target.stone.y-32,text:p.name,color:'#f4e8cb',life:3});}
+  return true;
+ }
  if(target.basket){
   t.notice='PIP  -  If found, follow him home. He knows the way.';t.noticeUntil=t.time+6;return true;
  }
@@ -186,7 +188,8 @@ export function useCemetery(g,p,agreed=false){
   return true;
  }
  if(target.stone){
-  readings.set(p,{id:target.stone.id,until:t.time+5});
+  readings.set(p,{id:target.stone.id,until:t.time+3});
+  g.effects?.push({x:target.stone.x,y:target.stone.y-32,text:inscription(target.stone.id),color:'#f4e8cb',life:3});
   g.onSound?.('ui',p);
   return true;
  }

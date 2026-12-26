@@ -110,24 +110,24 @@ function discRows(rx, ry, paint) {
  return rows;
 }
 
-export function drawCastleTowerShaft(c, x, y, radius, height) {
- const ry = 10;
- stack(c, x, y, `shaft:${radius}:${height}`, () => Array.from({length: height + 1}, (_, z) => {
-  const collar = z > height - 8, row = Math.floor(z / 13), mortar = z % 13 === 0;
+export function drawCastleTowerShaft(c, x, y, radius, height, style='stone') {
+ const ry = 10,brick=style==='campus-brick',course=brick?7:13,step=brick?15:24,brickColors=['#97594a','#a16550','#8e5147','#a96a54','#935649'];
+ stack(c, x, y, `shaft:${radius}:${height}:${style}`, () => Array.from({length: height + 1}, (_, z) => {
+  const collar = z > height - 8, row = Math.floor(z / course), mortar = z % course === 0;
   const r = radius + (collar ? 5 : 0);
   return discRows(r, ry, (slice, dy, edge) => {
    if (edge < 1) return;
-   slice.push([-edge, dy, 2 * edge + 1, 1, mortar ? '#47534f' : '#6d756e']);
+   slice.push([-edge, dy, 2 * edge + 1, 1, mortar ? (brick?'#776454':'#47534f') : (brick?'#855044':'#6d756e')]);
    if (mortar) return;
-   for (let p = -r - (row % 2) * 12, n = 0; p < edge; p += 24, n++) {
-    const a = Math.max(-edge, p), b = Math.min(edge + 1, p + 23), w = b - a;
+   for (let p = -r - (row % 2) * Math.floor(step/2), n = 0; p < edge; p += step, n++) {
+    const a = Math.max(-edge, p), b = Math.min(edge + 1, p + step-1), w = b - a;
     if (w < 1) continue;
-    const next = noise(n + 5, row + 1), bright = z % 13 === 12;
-    let color = bright ? '#b1b19a' : ashlar[Math.floor(next * ashlar.length)];
-    if (p + 12 > .39 * r) color = bright ? '#869083' : '#687670';
-    else if (p < -r * .53 && !bright) color = '#a8a897';
+    const next = noise(n + 5, row + 1), bright = z % course === course-1;
+    let color = brick?(bright?'#ba7c60':brickColors[Math.floor(next*brickColors.length)]):bright ? '#b1b19a' : ashlar[Math.floor(next * ashlar.length)];
+    if (p + Math.floor(step/2) > .39 * r) color = brick?(bright?'#a56a55':'#78483e'):bright ? '#869083' : '#687670';
+    else if (p < -r * .53 && !bright) color = brick?'#ab6d55':'#a8a897';
     if (z <= 10 && next > .32 && z < 3 + next * 8) color = next > .62 ? '#526948' : '#6a7950';
-    if (collar) color = z >= height - 3 ? '#a6a894' : '#5f6e6c';
+    if (collar) color = brick?(z>=height-3?'#bbaa8e':'#827665'):z >= height - 3 ? '#a6a894' : '#5f6e6c';
     slice.push([a, dy, w, 1, color]);
    }
   });

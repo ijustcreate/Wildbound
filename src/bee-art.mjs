@@ -37,7 +37,7 @@ export function drawBeePose(c,actor,time){
 export function drawBee(c,a,time,size=34){
  const d=facingIndex(a.faceX,a.faceY),flap=Math.floor((time*24+(a.id||0)*.17)%4),sting=a.attack>0||a.state==='sting',dead=a.hp<=0,key=[d,flap,sting,dead,!!a.nightWildEyes].join(':');let image=frames.get(key);
  if(!image&&globalThis.document){image=document.createElement('canvas');image.width=image.height=64;const ctx=image.getContext('2d');ctx.translate(32,32);drawBeePose(ctx,{...a,id:0},flap/24);if(frames.size>=128)frames.delete(frames.keys().next().value);frames.set(key,image);}
- const bob=dead?0:Math.round(Math.sin(time*7+(a.id||0))*1.5);
+ const bob=dead?0:Math.round(Math.sin(time*7+(a.id||0))*1.5-(a.beeLift||0));
  c.save();c.imageSmoothingEnabled=false;
  if(image)c.drawImage(image,Math.round(a.x-size*2/3),Math.round(a.y-size*2/3-8+bob),size*4/3,size*4/3);
  else {c.translate(a.x,a.y-8+bob);c.scale(size/48,size/48);drawBeePose(c,a,time);}

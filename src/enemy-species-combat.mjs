@@ -16,6 +16,7 @@ import {forgetHiddenTarget} from './enemy-sight.mjs';
 import {patrolTickTock,TICK_TOCK_SCALE,tickTockTargets} from './tick-tock-crocodile.mjs';
 import {BATWOOD_EDGE} from './halloween-town-layout.mjs';
 import {holidayWorldPoint} from './holiday-size.mjs';
+import {isWaterChannel,WATER_CHANNEL,waterChannelTick,wetElementalTrail,waterChannelReach} from './elemental-water-channel.mjs';
 // Only the old shared-contact/charge routes are replaced. Bespoke bosses,
 // wildlife, pack roles and user-edited AI retain their own controllers.
 export const SPECIES_ATTACKS=Object.freeze({
@@ -54,10 +55,20 @@ export function speciesPhase(e,phase,duration){
 }
 import {approachDelta} from './crowd-grid.mjs';
 import {decision} from './simulation-cadence.mjs';
+export function regularSkeletonAttack(base,e){
+ const weapon=e.equipment?.hand1;
+ if(weapon==='skeleton_long_axe')return {...base,windup:.79,active:.25,recover:1.04,range:74,arc:.05,damageScale:1.15};
+ if(weapon==='stick')return {...base,windup:.42,active:.18,recover:.59,range:45,arc:.32,damageScale:.78};
+ return base;
+}
 export function tickSpeciesCombat(g,e,dt,targets){
  let base=SPECIES_ATTACKS[e.kind];const cfg=creatures[e.kind];
  if(!base||e.combatRole||cfg?.edited&&!e.tickTockCrocodile&&!e.hornedKingPriest||e.faction==='ally'||e.controlledBy||e.hunterPet||e.pet)return false;
  if(e.hp<=0)return true;
+ if(e.kind==='skeleton')base=regularSkeletonAttack(base,e);
+ if(e.kind==='snake'&&e.snakeVariant==='rattlesnake')base={...base,windup:1.08,active:.19,recover:1.16,range:78,speed:295,width:22};
+ if(e.kind==='snake'&&e.snakeVariant==='kingsnake')base={...base,windup:.72,active:.18,recover:1,range:65,speed:270};
+ if(isWaterChannel(e))base={...base,...WATER_CHANNEL};
  if(e.tickTockCrocodile){
   if(e.tickTockSleeping||!g.trainTest?.design.wildLands||g.trainTest.design.activeRoom)return true;
   base=TICK_TOCK_RUSH;targets=tickTockTargets(g,e,targets);
@@ -99,6 +110,10 @@ export function tickSpeciesCombat(g,e,dt,targets){
   return true;
  }
  if(e.spawnReadyAt>g.time)return true;
+ if(e.kind==='snake'&&e.snakeVariant==='kingsnake'&&!e.snakeProvoked){
+  if(e.flash>0||e.hp<e.maxHp)e.snakeProvoked=true;
+  else{const p=chooseEnemyTarget(g,e,targets);if(p){const dx=e.x-p.x,dy=e.y-p.y,d=Math.hypot(dx,dy)||1;if(d<105){const stride=Math.min(d,e.speed*.78*dt);const x=e.x,y=e.y;g.moveActor(e,dx/d*stride,dy/d*stride);e.faceX=dx/d;e.faceY=dy/d;e.moving=Math.hypot(e.x-x,e.y-y)>.01;e.state='hunt';}else e.state='idle';}else e.state='idle';return true;}
+ }
  if(tickKitchenDisposition(g,e,dt))return true;
  if(e.kind==='bat'&&e.holidayTown==='holiday-halloween'){
   targets=targets.filter(target=>target.y<batwoodLimit);
@@ -146,12 +161,15 @@ export function tickSpeciesCombat(g,e,dt,targets){
  const targetId=e.pendingBanana?.targetId??s.targetId;
  const p=locked&&targetId!=null?targets.find(t=>t.id===targetId&&t.hp>0&&!t.room):chooseEnemyTarget(g,e,targets);
  if(!p){
+  if(e.kind==='boar')delete e.boarAlerted;
   speciesPhase(e,locked?'recover':'approach',locked?base.recover:0);
   if(e.tickTockCrocodile&&!locked)patrolTickTock(g,e,dt);
   e.pendingBanana=null;e.throwTime=0;
   return true;
  }
  const d=Math.hypot(p.x-e.x,p.y-e.y)||1,dx=(p.x-e.x)/d,dy=(p.y-e.y)/d,beh=cfg?.behaviors||{};
+ if(e.kind==='snake'&&e.snakeVariant==='rattlesnake'&&!locked&&d>130){e.state='idle';e.faceX=dx;e.faceY=dy;return true;}
+ if(e.kind==='boar'&&!e.boarAlerted&&clearShot(g,e,p)){e.boarAlerted=true;g.onSound?.('boarSpot',e);}
  const finisher=base.style==='combo'&&s.index%3===2,attack={...base,windup:base.windup*(finisher?1.4:1),recover:base.recover*(finisher?1.35:1),range:base.range*(finisher?1.18:1)};
  if(beh.banana&&tickBananaAttack(g,e,p,dt,s.phase==='approach',cfg.stats))return true;
  if(s.phase==='retreat'){
@@ -160,6 +178,7 @@ export function tickSpeciesCombat(g,e,dt,targets){
  }
  if(s.phase==='windup'){
   if(s.remaining>s.duration*.5){e.faceX=s.dx=dx;e.faceY=s.dy=dy;}
+  if(isWaterChannel(e)){s.channel=true;s.reach=waterChannelReach(g,e,s);s.width=WATER_CHANNEL.width;}
   s.remaining-=dt;e.timer=s.remaining;
   if(s.remaining<=0){
    if(s.support){
@@ -177,6 +196,9 @@ export function tickSpeciesCombat(g,e,dt,targets){
      g.arrows.push({id:g.nextId++,x:e.x,y:e.y,z:20,vx:s.dx*210,vy:s.dy*210,vz:0,damage:Math.max(1,e.damage-4),hostile:true,ice:true,...(e.duellingClubMatch&&{owner:e.id})});e.cooldown=2.8;
     }
     speciesPhase(e,'recover',base.recover);
+   }else if(base.style==='spell'&&isWaterChannel(e)){
+    const active=speciesPhase(e,'active',base.active);active.dx=s.dx;active.dy=s.dy;active.targetId=s.targetId;active.channel=true;active.width=base.width;active.reach=waterChannelReach(g,e,active);
+    e.cooldown=cfg.stats.fireCooldown||2.4;
    }else if(base.style==='spell'){
     if(clearShot(g,e,{x:e.x+s.dx*d,y:e.y+s.dy*d})){
      const water=e.kind==='water_elemental',angles=water?[-.2,0,.2]:[0],angle=Math.atan2(s.dy,s.dx);g.fireballs??=[];
@@ -190,10 +212,11 @@ export function tickSpeciesCombat(g,e,dt,targets){
      g.arrows.push({id:g.nextId++,ammoType:'arrow',shaftLength:24,x:e.x,y:e.y,z:20,vx:s.dx*270,vy:s.dy*270,vz:45,damage:e.damage,hostile:true});e.arrowsLeft--;e.attack=.3;
     }
     speciesPhase(e,'recover',base.recover);
-   }else{const active=speciesPhase(e,'active',base.active);active.rushContact=false;if(beh.jump&&base.style==='rush'&&!e.tickTockCrocodile)startJump(e);}
+   }else{const active=speciesPhase(e,'active',base.active);active.rushContact=false;if(e.kind==='boar')g.onSound?.('boarCharge',e);if(beh.jump&&base.style==='rush'&&!e.tickTockCrocodile)startJump(e);}
   }return true;
  }
  if(s.phase==='active'){
+  if(isWaterChannel(e)&&s.channel){waterChannelTick(g,e,s,dt,targets);s.remaining-=dt;e.timer=s.remaining;if(s.remaining<=0)speciesPhase(e,'recover',base.recover);return true;}
   let blocker;
   if(base.style==='rush'){
    const distance=base.speed*dt,steps=Math.max(1,Math.ceil(distance/4));let wall=false;
@@ -218,7 +241,7 @@ export function tickSpeciesCombat(g,e,dt,targets){
    s.struck=true;e.attack=base.active;
    if(damageDebug.enemy)traceCone(g,'enemy',e.x,e.y,attack.range,s.dx,s.dy,base.arc??.3,'Species melee • center test',e);
    for(const q of targets){const x=q.x-e.x,y=q.y-e.y,r=Math.hypot(x,y);if(r>attack.range||(x*s.dx+y*s.dy)/Math.max(1,r)<(base.arc??.3)||!clearShot(g,e,q))continue;
-    const hp=q.hp;g.hurt(q,e.damage*(finisher?1.25:1),e);
+    const hp=q.hp;g.hurt(q,e.damage*(base.damageScale??1)*(finisher?1.25:1),e);
     if(e.kind==='monkey'&&beh.steal!==false&&q.hp<hp&&q.traps>0){q.traps--;e.speciesStolen=true;}
    }
   }
@@ -271,7 +294,7 @@ export function tickSpeciesCombat(g,e,dt,targets){
    e.groupWait?.mode==='attack'&&!e.groupTurn&&g.time<e.groupWaitingUntil;
  if(enabled&&!circling&&e.cooldown<=0&&d<(base.style==='support'?65:attack.range)&&
     (!waiting||!enemyGroupBusy(g,e,p))&&(targetVisible??=clearShot(g,e,p))&&requestEnemyGroupTurn(g,e,p,{rush:base.style==='rush',flightSpeed:base.style==='ranged'?270:base.style==='spell'?(e.kind==='water_elemental'?150:190):0})){
-  const next=speciesPhase(e,'windup',attack.windup);next.targetId=p.id;next.bowBash=e.kind==='archer'&&base.style==='melee';next.style=base.style==='spell'?'ranged':base.style;next.reach=base.style==='rush'?base.speed*base.active+(base.width||0):attack.range;next.width=(base.width||13)*2;next.arc=Math.acos(base.arc??.3);return true;
+  const next=speciesPhase(e,'windup',attack.windup);next.targetId=p.id;next.bowBash=e.kind==='archer'&&base.style==='melee';next.channel=isWaterChannel(e);next.style=base.style==='spell'?'ranged':base.style;next.reach=base.style==='rush'?base.speed*base.active+(base.width||0):attack.range;next.width=isWaterChannel(e)?WATER_CHANNEL.width:(base.width||13)*2;next.arc=Math.acos(base.arc??.3);return true;
  }
  if(e.tickTockCrocodile){
   if(d>attack.range*.65&&!g.moveActor(e,dx*e.speed*dt,dy*e.speed*dt))patrolTickTock(g,e,dt);
@@ -294,6 +317,7 @@ export function tickSpeciesCombat(g,e,dt,targets){
   else if(backline&&!footwork.plant&&(d<145||allyInAttackLane(g,e,dx,dy,d,16))){const side=(Number(e.id)||0)%2?1:-1;navigateEnemy(g,e,{x:e.x-dx*55-dy*side*60,y:e.y-dy*55+dx*side*60},dt);}
   else if(d>(backline?260:occupied?80:attack.range*.8)){if(e.kitchenMonkey)navigateKitchenMonkey(g,e,p,dt);else navigateEnemy(g,e,p,dt);}
  }
+ if(isWaterChannel(e)&&Math.hypot(e.x-before.x,e.y-before.y)>.01)wetElementalTrail(g,e);
  if(e.kind==='fire_elemental'&&beh.fireTrail&&Math.hypot(e.x-before.x,e.y-before.y)>.01&&g.time>=(e.speciesTrailAt||0)){
   g.firePatches??=[];if(g.firePatches.length<60)g.firePatches.push({x:Math.floor(e.x/32)*32,y:Math.floor(e.y/32)*32,life:1.6,damage:cfg.stats.burnDamage||3,tick:0});e.speciesTrailAt=g.time+.44;
  }

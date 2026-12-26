@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf-8"><style>body{background:#384d4e;margin:0}canvas{image-rendering:pixelated}</style><body><script type="module">
+import {IRONWOOD_HEROES,drawIronwoodHero} from '../src/felix-arcade-ironwood-heroes.mjs';
+import {drawIronwoodEnemyAction} from '../src/felix-arcade-ironwood-enemy-animation.mjs';
+import {drawIronwoodEntryPortal,drawIronwoodSkeletonRise} from '../src/felix-arcade-ironwood-entry.mjs';
+import {ironwoodGateCue} from '../src/felix-arcade-ironwood-art.mjs';
+import {createIronwoodSiegeGame} from '../src/felix-arcade-ironwood-siege.mjs';
+import {loadArcadeSpriteAtlas,drawArcadeSprite} from '../src/felix-arcade-sprite-art.mjs';
+const checks=[],images={};const assert=(v,name)=>{if(!v)throw Error(name);checks.push(name);};const capture=(id,c)=>images[id]=c.toDataURL();
+function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
+const actions=['idle','walk','light','heavy','dodge','jump','hurt'];
+const sheet=canvas(640,76*actions.length*3*2),pen=sheet.getContext('2d');pen.fillStyle='#384d4e';pen.fillRect(0,0,sheet.width,sheet.height);
+for(const [i,hero] of IRONWOOD_HEROES.entries())for(const [j,dir] of [1,-1].entries())for(const [r,action] of actions.entries()){
+ const n=action==='walk'?8:action==='idle'?4:action==='hurt'?1:6;const s=canvas(80,76),p=s.getContext('2d'),hashes=new Set();
+ for(let f=0;f<n;f++){
+ const actor={heroClass:hero.id,dir,anim:f*.7,moving:action==='walk',walkPhase:f,hurt:action==='hurt'?.27:0,jumpHeight:action==='jump'?3+8*Math.sin((f+1)*Math.PI/7):0,attack:['light','heavy','dodge'].includes(action)?{kind:action,elapsed:f/6+.01,time:1}:null};
+ p.clearRect(0,0,80,76);drawIronwoodHero(p,actor,39,65);hashes.add(s.toDataURL());pen.drawImage(s,f*80,(j*21+i*7+r)*76);
+ }
+ assert(hashes.size>=(action==='hurt'?1:action==='idle'?2:action==='walk'?6:3),hero.id+' facing '+dir+' '+action);
+}
+capture('motion-sheet',sheet);
+const atlas=await loadArcadeSpriteAtlas(),ent=canvas(480,128),e=ent.getContext('2d');e.fillStyle='#384d4e';e.fillRect(0,0,480,128);
+for(const [row,dir] of [1,-1].entries())for(const [f,phase] of ['idle','approach','windup','strike','recover'].entries()){
+ const x=f*96+40,y=row*64+52;const a={type:'tree_ent',phase,dir,moving:phase==='approach',anim:.2,timer:.1,hp:100,maxHp:100};
+ assert(drawIronwoodEnemyAction(e,atlas,{actor:a,def:{style:'tank',wind:.86},x,y,direction:dir===1?6:2,scale:2}), 'Root Warden '+dir+' '+phase);
+}
+capture('root-warden',ent);
+const entry=canvas(400,90),ep=entry.getContext('2d');ep.fillStyle='#384d4e';ep.fillRect(0,0,400,90);
+for(const [i,q] of [.54,.42,.28,.14,.01].entries()){assert(drawIronwoodSkeletonRise(ep,atlas,{actor:{type:'skeleton',emerge:q},x:40+i*80,y:68,direction:6,scale:2}),'Skeleton rise '+q);drawIronwoodEntryPortal(ep,{entryPortal:q},40+i*80,68,2);}
+capture('entry',entry);
+const c=canvas(384,216),g=createIronwoodSiegeGame({canvas:c,seed:42});await g.assetsReady;g.start(42,'barbarian');
+const s=g.exportSave();s.player.x=425;s.player.y=166;s.camera=64;s.enemies[0].x=240;s.enemies[0].y=155;s.gateOpen=false;s.banner=0;
+assert(g.importSave(s),'Blocked fixture load');g.draw();capture('blocked',c);
+const cue=ironwoodGateCue({playerX:425,enemies:s.enemies});assert(cue?.kind==='blocked'&&cue.direction===-1&&cue.count===s.enemies.length,'Back arrow count actual gate approach');
+for(let i=0;i<120;i++)g.update(1/60,{x:1});assert(g.getState().stage===1&&!g.getState().gateOpen,'Cannot cross live-enemy gate');
+s.enemies=[];s.gateOpen=true;s.player.x=425;s.time=1/3;assert(g.importSave(s),'Ready gate fixture load');g.draw();capture('ready',c);
+assert(ironwoodGateCue({playerX:425,gateOpen:true,enemies:[]}).kind==='ready','Open gate READY');
+for(let i=0;i<100;i++){g.update(1/60,{x:1});if(g.getState().stage>1||g.getState().mode==='map')break;}
+assert(g.getState().stage>1||g.getState().mode==='map','Actual unlocked exit crosses to next level or map');window.receipt={checks,images};
+</script></body>

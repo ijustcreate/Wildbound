@@ -7,6 +7,9 @@ export function emergencyTrainBrake(g,p,car){
  cancelConductorDestination(t);t.engine=false;t.throttle=0;t.emergencyBrake=true;delete t.autoStationStop;delete t.requestedStop;
  t.notice='Emergency brake applied. Restart the engine at the console to release it.';t.noticeUntil=t.time+6;playTrainAudio(g.trainAudio,'brake',car||p,t.speed);return true;
 }
+// All manual/arrival bells share the same short damped motion epoch and cue.
+export function ringTrainBell(g,engine){const t=g.trainTest;if(!t)return false;t.bellStartedAt=t.time;playTrainAudio(g.trainAudio,'bell',engine,t.speed);return true;}
+export function trainBellAngle(time,startedAt){const age=time-startedAt;if(!Number.isFinite(age)||age<0||age>=1.2)return 0;return Math.round(Math.sin(age*Math.PI*7)*.38*(1-age/1.2)*20)/20;}
 export function trainBrakingPower(t){return t.design.brakePower*(t.emergencyBrake?3:1);}
 export function tickTrainJourney(g,dt,previousDistance,previousRoute,engine){
  const t=g.trainTest;
@@ -26,7 +29,7 @@ export function tickTrainJourney(g,dt,previousDistance,previousRoute,engine){
   playTrainAudio(g.trainAudio,'whistle',engine,t.speed);
   return;
  }
- t.arrivalBellCount=(t.arrivalBellCount||0)+1;t.stationCallout={name:stop.name,until:t.time+5};playTrainAudio(g.trainAudio,'bell',engine,t.speed);
+ t.arrivalBellCount=(t.arrivalBellCount||0)+1;t.stationCallout={name:stop.name,until:t.time+5};ringTrainBell(g,engine);
 }
 export function tickTrainRest(g,dt,cs){
  const t=g.trainTest;t.passengerRest??={};

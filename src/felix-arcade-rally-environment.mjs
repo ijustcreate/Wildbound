@@ -21,7 +21,7 @@ export function rallyLandscape(track,seed){
  const random=seededRandom((Number(seed)||42)^0x3a91e5d4),trees=[],plants=[],guards=guardPoints(track);
  const pond={x:397,y:302},pondRadius=clamp(nearestSample(track,pond).distance-track.width*.5-15,12,65);
  const safe=(p,margin)=>nearestSample(track,p).distance>track.width*.5+margin&&dist(p,pond)>pondRadius+9&&guards.every(g=>dist(g,p)>g.r);
- for(let i=0;i<950&&trees.length<96;i++){
+ for(let i=0;i<950&&trees.length<(track.terrain==='sky'?34:track.terrain==='desert'?54:track.terrain==='beach'?60:96);i++){
   const p={x:Math.round(left+13+random()*(right-left-26)),y:Math.round(top+13+random()*(bottom-top-26))};
   if(!safe(p,33)||trees.some(t=>dist(p,t)<26))continue;
   trees.push({...p,id:trees.length,radius:6+Math.floor(random()*4),size:.9+random()*.32,variant:Math.floor(random()*3)});
@@ -69,6 +69,10 @@ export function rallyTreeContact(r,profile,tree){
  return {x:(a*q.rx+b*q.fx)/len,y:(a*q.ry+b*q.fy)/len,overlap:over};
 }
 const palettes={
+ beach:{leaves:'#327b70',mid:'#5ca58b',hi:'#b8cf91',dark:'#366e65',wood:'#9a8058',bark:'#d1a96e',light:'#f3d69b',rail:'#b7a078',railHi:'#f4d6a0',post:'#8b785d',shadow:'#9fa58a',flower:'#f3d4b2',grass:'#a5bd83'},
+ desert:{leaves:'#577a53',mid:'#8c9c60',hi:'#c7c180',dark:'#4d684d',wood:'#996341',bark:'#bd8a55',light:'#e6c190',rail:'#ad7950',railHi:'#e4b779',post:'#83543d',shadow:'#936245',flower:'#d6a36d',grass:'#ba9561'},
+ shadow:{leaves:'#4c3e62',mid:'#836b9e',hi:'#c6abd9',dark:'#302a42',wood:'#493e57',bark:'#857294',light:'#c9b9d4',rail:'#8875aa',railHi:'#b7a4d1',post:'#665685',shadow:'#282437',flower:'#baa0e7',grass:'#9580b6'},
+ sky:{leaves:'#5e83af',mid:'#98b8d6',hi:'#dfecf3',dark:'#384d79',wood:'#697bb0',bark:'#96afd1',light:'#dbf0f1',rail:'#93b9db',railHi:'#d5ecf8',post:'#5f83aa',shadow:'#304161',flower:'#d7c6f0',grass:'#b1dddf'},
  forest:{leaves:'#355343',mid:'#51794a',hi:'#88a763',dark:'#243e37',wood:'#634c3c',bark:'#ab8759',light:'#dbc39b',rail:'#94724f',railHi:'#c4a676',post:'#66503b',shadow:'#385140',flower:'#e0c784',grass:'#91a96c'},
  snow:{leaves:'#40606a',mid:'#638589',hi:'#d8e6df',dark:'#304b54',wood:'#685d59',bark:'#ad9b85',light:'#ede9d4',rail:'#84999d',railHi:'#c5d9d4',post:'#59777e',shadow:'#6e9197',flower:'#d0eaff',grass:'#e2efe4'},
  amber:{leaves:'#79543d',mid:'#af7746',hi:'#e5b46b',dark:'#4c4938',wood:'#664838',bark:'#a47a50',light:'#e6bf94',rail:'#936947',railHi:'#d5a96c',post:'#684c38',shadow:'#5e6043',flower:'#dfa765',grass:'#b2a16c'}
@@ -108,10 +112,15 @@ function treeCanvas(){
 }
 function paintStanding(c,terrain,variant){
  const p=palettes[terrain]||palettes.forest;
+ // Palms, saguaro and floating crystal pillars have distinct silhouettes,
+ // but use the same rooted contact and falling-body geometry.
+ if(terrain==='beach'){line(c,24,50,21,15,p.wood,5);line(c,23,47,20,16,p.bark,2);for(let j=0;j<6;j++){const a=j*Math.PI/3,ex=21+Math.cos(a)*17,ey=15+Math.sin(a)*8;line(c,21,15,ex,ey,p.leaves,6);line(c,21,14,ex,ey-2,p.mid,2);rect(c,ex-2,ey,4,2,p.hi);}return;}
+ if(terrain==='desert'){line(c,24,50,24,13,p.dark,9);line(c,24,48,24,13,p.mid,6);line(c,22,47,22,14,p.hi,2);for(const sign of [-1,1]){const x=24+sign*10;line(c,24,33,x,33,p.dark,7);line(c,x,33,x,23+variant,p.dark,7);line(c,x,32,x,24+variant,p.mid,4);line(c,x-sign,31,x-sign,24+variant,p.hi,1);}return;}
+ if(terrain==='sky'){line(c,24,50,24,24,p.dark,9);flat(c,24,24,9,12,p.mid);rect(c,20,17,4,25,p.hi);rect(c,26,24,5,15,p.leaves);rect(c,22,10,5,8,p.hi);return;}
  // Anchor (24,50); tallest pines fit a 48×54 native cell.
  line(c,24,50,24,25,p.dark,7);line(c,24,49,24,26,p.wood,5);line(c,23,49,23,28,p.bark,2);
  line(c,22,48,16,50,p.dark,3);line(c,26,48,31,50,p.wood,3);rect(c,17,49,3,1,p.bark);
- if(terrain==='amber'||variant===2&&terrain==='forest'){crown(c,24,22,13+variant,p,variant,false);crown(c,24,10,9,p,variant+1,false);}
+ if(terrain==='shadow'||terrain==='amber'||variant===2&&terrain==='forest'){crown(c,24,22,13+variant,p,variant,false);crown(c,24,10,9,p,variant+1,false);}
  else pine(c,24,3+variant,41-variant*2,14-variant,p,terrain==='snow',variant);
 }
 function standingSprite(terrain,variant){const key=terrain+':'+variant;let sprite=sprites.get(key);if(sprite)return sprite;sprite=treeCanvas();if(!sprite)return null;paintStanding(sprite.getContext('2d'),terrain,variant);sprites.set(key,sprite);return sprite;}
@@ -158,7 +167,7 @@ export function drawRallyPlants(pen,layout,terrain,tiles,palette){
   const x=d.x,y=d.y,k=d.size;flat(pen,x,y,Math.max(2,6*k),Math.max(1,2*k),p.shadow);
   if(d.kind==='stone'){rect(pen,x-4*k,y-4*k,8*k,5*k,p.dark);rect(pen,x-3*k,y-5*k,6*k,5*k,terrain==='snow'?'#a4bec2':'#858b78');rect(pen,x-2*k,y-5*k,4*k,1,'#d8d6b2');}
   else if(d.kind==='flowers'){for(let i=0;i<4;i++){const dx=(i-1.5)*3*k,dy=(i%2)*2;line(pen,x+dx,y,x+dx,y-5*k-dy,p.grass);rect(pen,x+dx-1,y-5*k-dy,2,2,p.flower);}}
-  else if(tiles){const id=d.kind==='bush'?palette.plant:palette.tile2;drawArcadeTile(pen,tiles,{id,x:x-8*k,y:y-13*k,scale:k});}
+  else if(tiles&&!['sky','shadow','beach','desert'].includes(terrain)){const id=d.kind==='bush'?palette.plant:palette.tile2;drawArcadeTile(pen,tiles,{id,x:x-8*k,y:y-13*k,scale:k});}
   else for(let i=0;i<3;i++)line(pen,x+(i-1)*3,y,x+(i-1)*4,y-5*k,p.grass,2);
  }
 }

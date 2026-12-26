@@ -35,5 +35,6 @@ export function railwayFloorDetailAlpha(lod,far,now){
 }
 export function driverControlLines(text){
  const parts=String(text||'').split(/\s*·\s*/u).map(s=>s.trim()).filter(Boolean);
+ if(parts.length>4)return [...parts.slice(0,2),parts.slice(2,4).join(' · '),parts.slice(4).join(' · ')].filter(Boolean);
  return [...parts.slice(0,2),parts.slice(2).join(' · ')].filter(Boolean);
 }

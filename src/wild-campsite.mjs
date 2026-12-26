@@ -24,6 +24,24 @@ export function moveHomesteadWheatCamp(props,{surface,biome,env,cx,cy}={}){
  camp.y+=c.south;if(Number.isFinite(camp.rootY))camp.rootY+=c.south;
  return true;
 }
+// The top-right island has three generated forest clearings whose tents
+// crossed the Northwind approach and return rails even when the fire center
+// itself was outside the generic prop buffer. Surveyed dry, obstacle-free
+// replacements retain exact source IDs and all custom-edited placements.
+export const NORTHWIND_CAMPS=Object.freeze([
+ {cx:7,cy:-4,x:12196.691789006698,y:-5745.000316410791,at:[12165,-5800]},
+ {cx:8,cy:-4,x:13030.475829307572,y:-5783.226728273556,at:[13030,-5623]},
+ {cx:9,cy:-4,x:14787.340617484297,y:-5592.381922865519,at:[14851,-5584]},
+].map(c=>Object.freeze(c)));
+export function moveNorthwindRailCamp(props,{surface,biome,env,cx,cy}={}){
+ if(!surface||biome!=='forest'||env!=='forest')return false;
+ const c=NORTHWIND_CAMPS.find(site=>site.cx===cx&&site.cy===cy);if(!c)return false;
+ const camp=props.find(p=>p.kind==='wild_campsite'&&p.id==='wildbound:little-camp'&&Math.abs(p.x+cx*1600-c.x)<.001&&Math.abs(p.y+cy*1600-c.y)<.001);
+ if(!camp)return false;
+ const dx=c.at[0]-c.x,dy=c.at[1]-c.y;
+ camp.x+=dx;camp.y+=dy;if(Number.isFinite(camp.rootY))camp.rootY+=dy;
+ return true;
+}
 const logSeats=new WeakMap();
 function canSit(p){return p.hp>0&&!p.room&&!p.trainRide&&!p.pirateRide&&!p.vehicleId&&!p.broomMount&&!p.swimming&&!p.wingHover&&!p.controlledFollowerId&&!(p.jumpHeight>0)&&!(p.dashTime>0)&&!(p.stun>0)&&!(p.frozen>0)&&!(p.sleeping>0);}
 export function activeCampLog(g,p){

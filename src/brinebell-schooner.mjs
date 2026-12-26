@@ -36,13 +36,14 @@ function shipPoint(b,x,y,z,level=z){
 export function deckPosition(b,along,across=0){
  return shipPoint(b,along,across,0,14);
 }
-export function drawSchoonerWake(c,b){
+export function drawSchoonerWake(c,b,surface=()=> 'water'){
  for(const m of schoonerWake(b)){
   const life=1-m.age/2,cs=Math.cos(m.heading),sn=Math.sin(m.heading);
   c.save();c.globalAlpha*=Math.max(0,life)*.85;
   for(const side of [-1,1]){
    const spread=side*(8+19*m.age),x=m.x-sn*spread,y=m.y+cs*spread*.72;
-   pixelLine(c,{x,y},{x:x-6*cs-side*sn*3,y:y-4*sn+side*cs*2},side<0?'#b5d4c7':'#dfebd6',2);
+   const end={x:x-6*cs-side*sn*3,y:y-4*sn+side*cs*2};
+   if([0,.5,1].every(u=>['water','shallow'].includes(surface(x+(end.x-x)*u,y+(end.y-y)*u))))pixelLine(c,{x,y},end,side<0?'#b5d4c7':'#dfebd6',2);
   }
   c.restore();
  }

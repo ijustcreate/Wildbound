@@ -5,6 +5,7 @@ import {drawStarterChest} from './starter-chest.mjs';
 import {drawIceChest} from './ice-chest-art.mjs';
 import {ensureChestCritter,drawChestCritter} from './supply-chest-critters.mjs';
 import {supplyChestShape} from './terrain-support.mjs';
+import {supplyChestOffPath,supplyShelterRank} from './wild-chest-placement.mjs';
 // A small, seeded supply route, selected from ground reachable from the board.
 export const LEVEL_SUPPLIES = {
  swamp:{item:'fern_pendant',name:'Bayou supplies',color:'#bac77f'},
@@ -27,7 +28,7 @@ export function seedSupplyChests(g, force=false) {
  for(const [x,y] of [[800,688],[800,912],[656,800],[944,800]])if(clear(x,y)){queue.push({x,y});seen.add(x+','+y);}
  for(let head=0;head<queue.length;head++){
   const a=queue[head];
-  if(Math.hypot(a.x-800,a.y-800)>180 && [0,Math.PI/2,Math.PI,Math.PI*1.5].every(t=>clear(a.x+Math.cos(t)*20,a.y+Math.sin(t)*20)))candidates.push(a);
+  if(Math.hypot(a.x-800,a.y-800)>180 && supplyChestOffPath(g,a.x,a.y) && [0,Math.PI/2,Math.PI,Math.PI*1.5].every(t=>clear(a.x+Math.cos(t)*20,a.y+Math.sin(t)*20)))candidates.push(a);
   for(const [dx,dy] of [[step,0],[-step,0],[0,step],[0,-step]]){
    const x=a.x+dx,y=a.y+dy,key=x+','+y;
    if(x<64||y<64||x>1536||y>1536||seen.has(key))continue;
@@ -37,6 +38,8 @@ export function seedSupplyChests(g, force=false) {
  }
  // Shuffle once at generation, never while rendering or resuming a saved run.
  for(let i=candidates.length-1;i>0;i--){const j=Math.min(i,Math.floor(g.random()*(i+1)));[candidates[i],candidates[j]]=[candidates[j],candidates[i]];}
+ // Stable shuffled order within each shelter tier; no extra random rolls.
+ const shelter=new Map(candidates.map(a=>[a,supplyShelterRank(a,g.scenery)]));candidates.sort((a,b)=>shelter.get(b)-shelter.get(a));
  const count=1+Math.min(2,Math.floor(g.random()*3)),theme=LEVEL_SUPPLIES[g.generatedEnvironment]||LEVEL_SUPPLIES.forest;
  g.supplyChests=[];
  for(const a of candidates){

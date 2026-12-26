@@ -3,7 +3,7 @@
 import {openFelixArcadeCabinet,closeFelixArcadeCabinet,isFelixArcadeOpen,tickFelixArcadeCabinet,felixArcadePartnerCanMove,felixArcadeWorldCanSleep} from '../src/felix-arcade-cabinet.mjs';
 const receipt=document.querySelector('#receipt'),qs=new URLSearchParams(location.search),cases=[];
 const $=q=>document.querySelector(q),D=()=>$('#felix-arcade-cabinet'),canvas=()=>D()?.querySelector('canvas');
-const mkHero=(id,device)=>({id,device,hp:100,name:'Explorer',x:260,y:103,wildLandsRoom:'felix-arcade'});
+const mkHero=(id,device)=>({id,device,hp:100,coins:1000,name:'Explorer',x:260,y:103,wildLandsRoom:'felix-arcade'});
 const world=(...players)=>({phase:'play',players,trainTest:{design:{activeRoom:'felix-arcade',wildLands:true}}});
 let g=world(mkHero(1,'keyboard')),renderer=null,closed=[];
 function open(testWorld=g,idx=undefined){g=testWorld;return openFelixArcadeCabinet({game:g,playerId:g.players[0].id,controllerIndex:idx,onClose:reason=>closed.push(reason),seed:12345})}

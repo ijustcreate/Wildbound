@@ -54,6 +54,7 @@ import {homeChestAt,victoryRewards} from './victory-chest.mjs';
 import {resetTrials,trialSummary,TRIAL_LETTER} from './expedition-trials.mjs';
 import {trainingPoints,awardTrainingPoint} from './training-points.mjs';
 import {activeLevelUp,startLevelUp} from './level-up.mjs';
+import {pickWildMushroom} from './wild-plant-harvest.mjs';
 import {carvePumpkin,pickPumpkin} from './pumpkins.mjs';
 import {useChristmasItem,interactToyTrain,hitToyTrain} from './christmas.mjs';
 import {ensureSkeletonEquipment} from './skeleton-equipment.mjs';
@@ -75,6 +76,7 @@ import {returnHouseForVictory,resetHouseWorlds} from './house-worlds.mjs';
 import {closeMausoleumEntrances} from './mausoleum-crypt.mjs';
 import {dropRavenLoot,spawnRavenFlock} from './raven.mjs';
 import {spawnSurfaceEcology,releaseGraveyardCritter,interactGraveyardCat} from './graveyard-ecology.mjs';
+import {lavenderHiveArrowHit} from './lavender-hives.mjs';
 import {dropHiveHoney,useHoneycomb} from './honeycomb.mjs';
 import {inscription} from './cemetery-vaults.mjs';
 import {interactLichTreasure} from './lich-treasure.mjs';
@@ -1457,7 +1459,7 @@ export const adventureMethods = {
         if(!sealPriority&&!this.openingBoard&&!p.interactUsed&&edge('interact')&&openNpcDialogue(this,p)){p.interactUsed=true;p.doodadAttackConsumed=true;}
         // Harvest patches before generic loot/arrow handling so nearby drops
         // cannot swallow the cemetery's Interact press.
-        if(!sealPriority&&!this.openingBoard&&!p.interactUsed&&edge('interact')&&pickPumpkin(this,p)){p.interactUsed=true;p.charge=0;}
+        if(!sealPriority&&!this.openingBoard&&!p.interactUsed&&edge('interact')&&(pickPumpkin(this,p)||pickWildMushroom(this,p))){p.interactUsed=true;p.charge=0;}
         if (!sealPriority && !this.openingBoard && !p.interactUsed && edge('interact') && !this.nearbyLoot(p) && !this.nearbyArrow(p)) {
           const opened = !!p.ui||interactLichTreasure(this,p)||(edge('interact')&&openNpcDialogue(this,p))||(edge('interact')&&interactCreaturePackActor(this,p))||interactGraveyardCat(this,p)||interactOldWell(this,p)||openMerchant(this,p)||openHouseChest(this,p)||openSupplyChest(this,p)||(edge('interact')&&toggleDoor(this,p))||interactIce(this,p)||pickPumpkin(this,p);
           if(!opened&&!p.room&&(this.graveyard||this.mapMode==='boundless')){
@@ -1483,7 +1485,7 @@ export const adventureMethods = {
             if(interactHouseVehicle(this,p)||toggleGarageDoor(this,p)||openHouseChest(this,p)||openNpcDialogue(this,p)||interactGraveyardCat(this,p)||interactToyTrain(this,p)||interactMystery(this,p)||interactHouseLiving(this,p)||interactHouseSurface(this,p)||toggleWorldLight(this,p)){}
             else if (l) this.collect(p, l);
             else if (embeddedArrow) this.collectArrow(p, embeddedArrow);
-            else if (interactOldWell(this,p)||openMerchant(this,p)||openSupplyChest(this,p)||toggleDoor(this,p)||interactIce(this,p)||pickPumpkin(this,p)) {}
+            else if (interactOldWell(this,p)||openMerchant(this,p)||openSupplyChest(this,p)||toggleDoor(this,p)||interactIce(this,p)||pickPumpkin(this,p)||pickWildMushroom(this,p)) {}
             else if (cutLivingVines(this,p)) { this.onSound('harvest',p); this.message('Vines cut. The path is clear.'); this.persist(); }
             else if (this.victoryChest && dist(p, { x: 800, y: 914 }) < 60)
               this.openInventory(p, "victory");
@@ -1774,10 +1776,10 @@ export const adventureMethods = {
         const target = a.hostile
           ? [...this.players,...hunterPets(this),...(this.ghosts||[]).filter(p=>p.pet)].find((p) => !p.room && p.hp > 0 && !isCharmed(p) && samePirateCombatFloor(a,p) && hogwartsDuelTargetRule(this,a,p)!==false && dist(p, a) < 16 && clearShot(this,a,p))
           : playerCombatTargets(this,a,nearShot(a,19)).find((e) => e.kind==='anaconda'?anacondaProjectileHit(this,e,a,1,a.z):e.hp > 0 &&
-            (e.smokeMonsterRole ? a.z>0&&smokeMonsterProjectileHit(e,a,a.z,1) : e.practiceTarget
+            (e.kind==='bee_hive'&&e.lavenderHiveKey ? lavenderHiveArrowHit(e,a) : e.smokeMonsterRole ? a.z>0&&smokeMonsterProjectileHit(e,a,a.z,1) : e.practiceTarget
               ? a.z>0 && Math.hypot(a.x-e.x,(a.y-a.z)-(e.y-(e.practiceHitHeight??18)))<(e.practiceHitHeight===undefined?23:e.hitRadius)
               : dist(e,a)<(e.tickTockCrocodile?57:e.wildSlimeRole==='boss'?e.hitRadius:19) && a.z<38) && clearShot(this,a,e));
-        if (target && (target.practiceTarget || target.smokeMonsterRole || a.z < 38)) {
+        if (target && (target.practiceTarget || target.smokeMonsterRole || target.kind==='bee_hive'&&target.lavenderHiveKey || a.z < 38)) {
           if(damageDebug[a.hostile?'enemy':'player']&&!target.smokeMonsterRole&&target.kind!=='anaconda'){
             if(!a.hostile&&target.practiceTarget)traceCircle(this,'player',a.x,a.y-a.z+(target.practiceHitHeight??18),target.practiceHitHeight===undefined?23:target.hitRadius,'Arrow • projected practice probe',a,'sample');
             else traceCircle(this,a.hostile?'enemy':'player',a.x,a.y,a.hostile?16:target.tickTockCrocodile?57:target.wildSlimeRole==='boss'?target.hitRadius:19,'Arrow • resolved target radius',a,'area');

@@ -1,6 +1,7 @@
 // Authored at the 960x600 room grid. Palette/planes follow the native pirate ship.
 import {r,poly,line,oval,contour,paintWhaleCabin} from './whale-scene-art.mjs';
 import {applyWhaleBoat} from './whale-fluid.mjs';
+import {WHALE_BARREL} from './whale-layout.mjs';
 const C={ink:'#202c2e',hull:['#352c29','#50372b','#735036','#946b45'],deck:['#76543b','#886647','#9a7852'],rail:'#b39463',cloth:['#877f69','#aea58b','#d3c6a5','#e4d8b9']};
 const curved=(c,color,p)=>poly(c,color,contour(p));
 const stroke=(c,color,p,w=1)=>{const v=contour(p,false);for(let i=1;i<v.length;i++)line(c,color,...v[i-1],...v[i],w);};
@@ -10,7 +11,7 @@ function lantern(c,x,y){line(c,'#584a35',x,y-14,x,y-7,1);r(c,x-4,y-7,9,13,'#302e
 function barrel(c,x,y){oval(c,x,y+9,12,4,'#26333177');r(c,x-10,y-15,21,24,'#533e2c');for(let i=0;i<5;i++)r(c,x-8+i*4,y-14,3,22,['#765337','#a17c4d','#997347','#805b3b','#65472f'][i]);oval(c,x,y-15,10,4,'#b3935e');oval(c,x,y-15,7,2,'#685438');for(const v of [y-8,y+5]){r(c,x-10,v,21,3,'#414b47');r(c,x-9,v,17,1,'#859084');}}
 function chest(c,x,y){r(c,x-17,y-13,34,20,'#443727');r(c,x-15,y-12,30,17,'#7d6540');curved(c,'#ae8d55',[[x-17,y-13],[x-12,y-20],[x+12,y-20],[x+17,y-13]]);for(const u of [x-12,x+9]){r(c,u,y-18,3,24,'#46524a');r(c,u,y-18,1,24,'#a9b28b');}r(c,x-3,y-10,6,7,'#c1a26a');r(c,x-1,y-8,2,3,'#433b2d');}
 function hull(c){
- const rim=[[257,208],[342,242],[450,271],[588,267],[715,284],[790,289],[779,340],[740,361],[548,350],[410,320],[304,279]];
+ const rim=[[240,190],[335,215],[452,232],[588,237],[730,262],[792,283],[779,340],[745,369],[548,359],[410,327],[300,278]];
  curved(c,'#071c23aa',rim.map(([x,y])=>[x+8,y+53]));
  // Continuous strakes wrap the keel; no outlines around each tiny board.
  for(let i=6;i>=0;i--){const d=i*8;curved(c,C.hull[Math.min(3,Math.floor((6-i)/2))],rim.map(([x,y])=>[530+(x-530)*(1-i*.012),y+d]));}
@@ -25,12 +26,13 @@ function hull(c){
  for(const [x,y]of [[269,216],[338,244],[409,265],[718,285],[781,295]]){r(c,x-2,y-12,5,16,'#5a422c');r(c,x-2,y-12,2,14,'#b89968');}
  // Paired oars lashed to the side.
  for(let j=0;j<2;j++){line(c,'#3e3329',389,342+j*7,605,389+j*4,5);line(c,'#ae8952',389,340+j*7,605,387+j*4,2);poly(c,'#997343',[[587,380+j*4],[620,385+j*4],[629,394+j*4],[604,392+j*4]]);}
- barrel(c,730,322);chest(c,645,328);
+ chest(c,699,320);
  for(let j=0;j<4;j++)oval(c,361,270,12-j*2,5-j*.7,j%2?'#8f8056':'#bcac79');
  for(let i=0;i<5;i++){line(c,'#87917a',563+i*8,354,558+i*7,388,1);line(c,'#87917a',560,359+i*7,593,363+i*6,1);}for(const x of [562,579,596])oval(c,x,386,3,3,'#c39c58');
 }
 function cabin(c){
- // Small aft cabin, with the open foredeck remaining dominant.
+ // Full-size timber cabin anchored to the existing aft door.
+ c.save();c.translate(590,316);c.scale(1.14,1.25);c.translate(-590,-316);
  poly(c,'#3c3129',[[505,242],[655,260],[714,240],[713,313],[655,335],[505,302]]);
  for(let j=0;j<8;j++){const y=247+j*7;poly(c,j%2?'#805c3c':'#745236',[[507,y],[654,y+20],[654,y+26],[507,y+6]]);line(c,'#a17d50',508,y,653,y+20,1);}
  poly(c,'#553f2d',[[655,260],[714,240],[713,313],[655,335]]);
@@ -49,7 +51,7 @@ function cabin(c){
  r(c,519,277,5,8,'#697e70');r(c,520,277,3,2,'#d2c599');for(let i=0;i<3;i++)line(c,'#b6b8a4',535+i*4,287+i,538+i*4,281+i,1);
  for(let i=0;i<6;i++)line(c,'#c6a76f',519+i*4,311+i%3*2,523+i*4,313+i%3*2,1);
  lantern(c,516,273);lantern(c,612,282);
- r(c,668,221,12,22,'#414842');r(c,670,219,7,21,'#6d7567');r(c,666,216,16,5,'#343e3b');r(c,667,216,13,1,'#a1a38b');
+ r(c,668,221,12,22,'#414842');r(c,670,219,7,21,'#6d7567');r(c,666,216,16,5,'#343e3b');r(c,667,216,13,1,'#a1a38b');c.restore();
 }
 function mast(c,time){
  const sway=Math.sin(time*.6)*1.5;
@@ -67,11 +69,17 @@ function mast(c,time){
  poly(c,'#85765b',[[405,158],[419,156],[420,170],[407,174]]);line(c,'#c7b68c',407,160,418,158,1);
  lantern(c,477,220);for(const y of [93,128,233,269]){r(c,451,y,12,3,'#b9a373');r(c,451,y+3,12,1,'#514933');}
 }
-export function nativeBoat(c,time,cutaway=false){c.save();applyWhaleBoat(c,time);cached(c,'hull',hull);if(!cutaway)cached(c,'cabin',cabin);mast(c,time);c.restore();return true;}
+export function nativeBoat(c,time,cutaway=false,searched=false){
+ c.save();applyWhaleBoat(c,time);cached(c,'hull-v3',hull);if(!cutaway)cached(c,'cabin-v3',cabin);mast(c,time);
+ const {x,y}=WHALE_BARREL;barrel(c,x,y);
+ if(searched){oval(c,x,y-15,9,4,'#302f28');oval(c,x-12,y-21,11,4,'#8d7047');line(c,'#b69a6a',x-21,y-21,x-5,y-21,1);}
+ else{for(let i=0;i<3;i++){const u=x-5+i*4;oval(c,u,y-15,3,1,'#b7c9af');line(c,'#667c77',u-2,y-16,u+2,y-16,1);}}
+ c.restore();return true;
+}
 export function nativeBoatFront(c,time){
  c.save();applyWhaleBoat(c,time);
- for(const [x,y,u,v]of [[304,279,410,320],[410,320,548,350],[548,350,637,356],[690,357,740,361],[740,361,779,340]]){line(c,'#473727',x,y-6,u,v-6,5);line(c,'#b39360',x,y-8,u,v-8,2);}
- for(const [x,y]of [[304,279],[410,320],[548,350],[637,356],[690,357],[740,361],[779,340]]){r(c,x-2,y-17,5,20,'#4c3928');r(c,x-2,y-17,2,19,'#b89a67');}
+ for(const [x,y,u,v]of [[300,278,410,327],[410,327,548,359],[548,359,637,360],[690,365,745,369],[745,369,779,340]]){line(c,'#473727',x,y-6,u,v-6,5);line(c,'#b39360',x,y-8,u,v-8,2);}
+ for(const [x,y]of [[300,278],[410,327],[548,359],[637,360],[690,365],[745,369],[779,340]]){r(c,x-2,y-17,5,20,'#4c3928');r(c,x-2,y-17,2,19,'#b89a67');}
  // Clear ladder gate; rungs are in front of the hull but behind a climber.
  c.restore();
 }
@@ -110,7 +118,15 @@ export function nativeCabin(c,time,p){
  oval(c,551,272,3,3,'#b69c60');oval(c,551,272,1,1,'#3e4135');
  r(c,410,290,9,8,'#6c5138');r(c,409,289,11,2,'#b49160');r(c,412,285,5,4,'#c5b68d');
  poly(c,'#b89156',[[534,229],[538,223],[542,229],[540,233],[535,233]]);r(c,538,219,2,6,'#9f7846');line(c,'#c2b292',538,220,543,225,1);
- // Short threshold leaves the central exit and floor path clear.
- r(c,435,300,40,4,'#3e3227');r(c,435,300,40,1,'#b59a65');
+ // Interior-facing open door, substantial jambs and the actual clear exit
+ // landing. The opening faces the deck; no projected wall over the floor.
+ poly(c,'#213838',[[438,301],[472,301],[479,313],[430,313]]);
+ for(const x of [432,474]){
+  r(c,x,278,5,26,'#332a23');r(c,x+1,278,2,26,'#b19060');
+  r(c,x-1,277,7,3,'#9e7e52');
+ }
+ r(c,435,300,40,5,'#3e3227');r(c,435,300,40,1,'#d1ad73');
+ poly(c,'#775637',[[474,279],[489,284],[489,306],[474,302]]);line(c,'#b99861',475,280,488,284,1);r(c,482,295,2,2,'#e2c17e');
+ for(let i=0;i<3;i++)line(c,'#718887',439+i*10,308,438+i*10,311,1);
  return true;
 }

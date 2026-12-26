@@ -1,3 +1,5 @@
+import {railwaySurface} from './railway-water.mjs';
+import {drawBedSleeper} from './house-living.mjs';
 import {shadeHarborFloor,dressWindow} from './brinebell-room-art.mjs';
 import {drawHarborPlant} from './brinebell-flora.mjs';
 import {pixelLine} from './pixel-shapes.mjs';
@@ -116,6 +118,11 @@ export function brinebellSubjects(g,bounds,animator,owners){
  const ferryUnderway=boats.some(b=>b.ferry&&b.route);
  for(const a of [...actors,...brinebellSheep(g)])if(!(ferryUnderway&&a.id==='brinebell_tam')&&visible(bounds,a.x,a.y,90)){
   const scale=a.kind==='sheep'?38:48*(a.brinebellSpec?.scale||1);
+  if(a.sleepBedId&&a.bedRest){
+   const house=brinebellBuildings(g.trainTest.design).find(h=>h.id===a.sleepHouseId),bed=house?.furniture.find(f=>f.id===a.sleepBedId&&!f.destroyed);
+   if(bed&&occupied(house,g))result.push({depth:bed.y+bed.h+1,brinebellPaint:c=>drawBedSleeper(c,a,g.time,animator,scale)});
+   continue;
+  }
   result.push({depth:a.y,brinebellPaint(c){c.fillStyle='#25352b50';c.fillRect(a.x-9,a.y-1,18,3);animator.draw(c,a,g.time,scale);if(a.animationAction==='play_violin')drawFiddleNotes(c,a,g.time);}});
  }
  const focus=g.players.find(p=>owners?.includes(p.id))||g.players[0];
@@ -126,7 +133,7 @@ export function brinebellSubjects(g,bounds,animator,owners){
   vessels.push({...cradle,heading:-.12,stage});
  }
  for(const boat of vessels)if(visible(bounds,boat.x,boat.y,340)){
-  result.push({depth:boat.y-90,brinebellPaint:c=>drawSchoonerWake(c,boat)});
+  result.push({depth:boat.y-90,brinebellPaint:c=>drawSchoonerWake(c,boat,(x,y)=>railwaySurface(g.trainTest.design,x,y))});
   result.push({depth:boat.y-2,brinebellPaint:c=>{
    const crew=[],seat=(actor,along,across,size)=>{if(actor)crew.push({along,across,draw:q=>animator.draw(c,{...actor,...q,kind:actor.kind||'player',moving:false,swimming:false,jumpHeight:0,groundHeight:0,trainVisualLift:0},g.time,size)});};
    if(boat.ferry&&boat.route)seat(actors.find(a=>a.id==='brinebell_tam'),-43,0,46);

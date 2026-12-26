@@ -1,3 +1,4 @@
+import {cemeteryCandleSources} from './cemetery-candle-sources.mjs';
 import {excaliburAway} from './excalibur.mjs';
 import {wardrobeWildsLights} from './wardrobe-wilds-site.mjs';
 import {SUNSTONE} from './fern-glade.mjs';
@@ -100,6 +101,7 @@ export function lightSources(g,room=null) {
   if(g.villageCampState?.fire)sources.push({x:g.villageCampState.fire.x,y:g.villageCampState.fire.y,height:20,radius:150,intensity:.92,color:'#ffad4c',owner:`camp:${g.villageCampState.campId}`});
   for(const p of g.scenery||[])if(p.kind==='bayou_shrine'&&!p.depleted){const scale=p.size/128;for(const dx of [-25,31])sources.push({x:p.x+dx*scale,y:p.rootY-15*scale,height:26,radius:115,intensity:.55,color:'#efcf87',owner:'prop:'+p.id});}
   for(const p of g.scenery||[])if(p.realm&&!p.depleted&&!p.falling&&['cave_crystal','amber_crystal','shadow_obsidian','soul_brazier'].includes(p.kind))sources.push({x:p.x,y:p.rootY-(p.kind==='soul_brazier'?42:18),height:p.kind==='soul_brazier'?44:22,radius:p.kind==='soul_brazier'?145:100,intensity:p.kind==='soul_brazier'?.7:.55,color:p.kind==='amber_crystal'?'#e8bd78':p.kind==='shadow_obsidian'?'#84bfc7':p.kind==='soul_brazier'?'#70c9ed':'#91d9d1',owner:'prop:'+p.id});
+  if(!g.trainTest?.design?.wildLands&&daylight(g)<1)for(const p of g.scenery||[])if(p.kind==='grave_candles'&&(g.players||[]).some(a=>Math.hypot(a.x-p.x,a.y-p.y)<700))sources.push(...cemeteryCandleSources(p,g.time||0,1-daylight(g)));
   for(const p of g.scenery||[])if(p.kind==='soul_candles'&&!p.depleted){const scale=p.size/64;sources.push({x:p.x,y:p.rootY-25*scale,height:26*scale,radius:112,intensity:.63+Math.sin((g.time||0)*7+p.x)*.025,color:p.candleHue==='purple'?'#c282ff':'#ff75c8',owner:'prop:'+p.id});}
   for(const p of g.scenery||[])if(['wisp_lantern','moonwell','thorn_shrine','hollow_stump'].includes(p.kind)&&!p.depleted){const lift=p.kind==='wisp_lantern'?p.size*.48:p.kind==='thorn_shrine'?p.size*.42:p.size*.24;sources.push({x:p.x,y:p.rootY-lift,height:lift,radius:p.kind==='wisp_lantern'?115:135,intensity:p.kind==='wisp_lantern'?.58:.4,color:p.kind==='moonwell'?'#a8b6ed':'#ce9ce8',owner:'prop:'+p.id});}
   sources.push(...houseLightSources(g));

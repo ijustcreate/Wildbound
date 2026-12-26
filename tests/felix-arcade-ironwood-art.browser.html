@@ -2,24 +2,24 @@
 import {createIronwoodSiegeGame,IRONWOOD_STAGES} from '../src/felix-arcade-ironwood-siege.mjs';
 import {openFelixArcadeCabinet,closeFelixArcadeCabinet,tickFelixArcadeCabinet} from '../src/felix-arcade-cabinet.mjs';
 import {loadIronwoodCover,drawIronwoodStageBackdrop,IRONWOOD_SCENERY} from '../src/felix-arcade-ironwood-art.mjs';
-const player={id:1,device:'keyboard',name:'Art QA',profileId:'isolated-ironwood-art-qa',hp:100,wildLandsRoom:'felix-arcade'};
+const player={id:1,device:'keyboard',name:'Art QA',profileId:'isolated-ironwood-art-qa',hp:100,coins:1000,wildLandsRoom:'felix-arcade'};
 const game={phase:'play',players:[player],trainTest:{design:{wildLands:true,activeRoom:'felix-arcade'},expeditionRoomActors:{}}};
 const dialog=()=>document.querySelector('#felix-arcade-cabinet[open]');
 const frames=(n=1)=>{for(let i=0;i<n;i++)tickFelixArcadeCabinet(game,null,1/60)};
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 const cap=c=>c.toDataURL('image/png');
 const hash=(c)=>{const data=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let h=2166136261;for(const v of data){h^=v;h=Math.imul(h,16777619);}return h>>>0};
-function geometry(){const d=dialog(),c=d.querySelector('canvas.cab-game-screen'),a=c.getBoundingClientRect(),b=d.querySelector('.cab-menu-confirm').getBoundingClientRect(),shell=d.querySelector('.cab-shell').getBoundingClientRect(),deck=d.querySelector('.cab-control-deck').getBoundingClientRect();return {canvas:[a.width,a.height],bounds:[shell.width,shell.height],deckVisible:deck.bottom<=shell.bottom+1,confirmLocal:[(b.left-a.left)/a.width,(b.top-a.top)/a.height,b.width/a.width,b.height/a.height],mode:d.dataset.phase,choosing:d.dataset.heroChoosing,hash:hash(c),title:cap(c)}}
-window.openQA=async()=>{closeFelixArcadeCabinet();if(!openFelixArcadeCabinet({game,playerId:1,gameId:'ironwood-siege',seed:42}))throw Error('cabinet did not open');await pause(220);frames(20);await new Promise(requestAnimationFrame);frames(1);return geometry();};
+function geometry(){const d=dialog(),c=d.querySelector('canvas.cab-game-screen'),a=c.getBoundingClientRect(),b=(d.querySelector('.cab-start-choice')||d.querySelector('.cab-menu-confirm')).getBoundingClientRect(),shell=d.querySelector('.cab-shell').getBoundingClientRect(),deck=d.querySelector('.cab-control-deck').getBoundingClientRect();return {canvas:[a.width,a.height],bounds:[shell.width,shell.height],deckVisible:deck.bottom<=shell.bottom+1,confirmLocal:[(b.left-a.left)/a.width,(b.top-a.top)/a.height,b.width/a.width,b.height/a.height],mode:d.dataset.phase,choosing:d.dataset.heroChoosing,hash:hash(c),title:cap(c)}}
+window.openQA=async()=>{closeFelixArcadeCabinet();if(!openFelixArcadeCabinet({game,playerId:1,gameId:'ironwood-siege',seed:42}))throw Error('cabinet did not open');dialog().querySelector('.cab-profile-use')?.click();await pause(220);frames(20);await new Promise(requestAnimationFrame);frames(1);return geometry();};
 window.resizeQA=async()=>{await pause(200);frames(10);return geometry();};
-window.confirmQA=()=>{const d=dialog();d.querySelector('.cab-menu-confirm').click();frames();let selecting=d.dataset.heroChoosing==='true'&&d.dataset.phase==='title';let selection=cap(d.querySelector('canvas.cab-game-screen'));d.querySelector('.cab-start').click();frames(10);let playing=d.dataset.phase==='playing';let combat=cap(d.querySelector('canvas.cab-game-screen'));closeFelixArcadeCabinet();return {selecting,playing,selection,combat};};
+window.confirmQA=()=>{const d=dialog();(d.querySelector('.cab-start-choice')||d.querySelector('.cab-menu-confirm')).click();frames();let selecting=d.dataset.heroChoosing==='true'&&d.dataset.phase==='title';let selection=cap(d.querySelector('canvas.cab-game-screen'));d.querySelector('.cab-start').click();frames(10);let playing=d.dataset.phase==='playing';let combat=cap(d.querySelector('canvas.cab-game-screen'));closeFelixArcadeCabinet();return {selecting,playing,selection,combat};};
 window.stageQA=async()=>{
  const c=document.createElement('canvas');const engine=createIronwoodSiegeGame({canvas:c,seed:42});await engine.assetsReady;const cover=await loadIronwoodCover();if(!cover||cover.naturalWidth!==384||cover.naturalHeight!==216)throw Error('Native cover missing or incorrect dimensions');
  engine.start();const seed=engine.exportSave(),images={},stageHashes=[],motionHashes=[];
- for(let st=0;st<4;st++){
-  const save=structuredClone(seed);save.stage=st;save.wave=0;save.camera=448*st+28;save.player.x=save.camera+145;save.player.y=167;save.banner=0;save.enemies=save.enemies.map((e,i)=>({...e,type:IRONWOOD_STAGES[st].waves[0][i]||IRONWOOD_STAGES[st].waves[0][0],x:save.camera+235+i*34,y:155+i*12}));
-  if(!engine.importSave(save))throw Error('fixture save refused');engine.draw();images['stage-'+(st+1)]=cap(c);stageHashes.push(hash(c));
-  save.camera+=72;save.player.x+=72;engine.importSave(save);engine.draw();images['stage-'+(st+1)+'-scroll']=cap(c);motionHashes.push(hash(c));
+ for(const [biome,st] of [0,6,10,24].entries()){
+  const save=structuredClone(seed);save.stage=st;save.stageId=IRONWOOD_STAGES[st].id;save.completed=IRONWOOD_STAGES.slice(0,st).map(s=>s.id);save.mapSelected=st;save.wave=0;save.camera=448*st+28;save.player.x=save.camera+145;save.player.y=167;save.banner=0;save.enemies=save.enemies.map((e,i)=>({...e,type:IRONWOOD_STAGES[st].waves[0][i]||IRONWOOD_STAGES[st].waves[0][0],x:save.camera+235+i*34,y:155+i*12}));
+  if(!engine.importSave(save))throw Error('fixture save refused');engine.draw();images['stage-'+(biome+1)]=cap(c);stageHashes.push(hash(c));
+  save.camera+=72;save.player.x+=72;engine.importSave(save);engine.draw();images['stage-'+(biome+1)+'-scroll']=cap(c);motionHashes.push(hash(c));
  }
  engine.dispose();
  return {artNames:IRONWOOD_SCENERY,images,stageHashes,motionHashes};

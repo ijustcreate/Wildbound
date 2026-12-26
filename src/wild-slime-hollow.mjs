@@ -1,9 +1,8 @@
 import {count,give} from './items.mjs';
 import {waterAt} from './environment.mjs';
-import {MOSSBELL_TRAIL,WILD_SLIME_HOLLOW as hollow,CAVERN_SLIME_BASIN as basin,wildSlimeSite,wildSlimeScene} from './wild-slime-hollow-site.mjs';
+import {MOSSBELL_TRAIL,MOSSBELL_SLIME_POOLS,WILD_SLIME_HOLLOW as hollow,CAVERN_SLIME_BASIN as basin,wildSlimeSite,wildSlimeScene} from './wild-slime-hollow-site.mjs';
 import {WILD_SLIME_ENTRY_TIME,isWildSlimeChallenger,wildSlimeInArena} from './wild-slime-boss-combat.mjs';
 
-const ADD_POSITIONS=[[-135,-74],[129,-67],[-148,74],[144,82]];
 const REFILL_RANGE=35;
 const RETREAT_GRACE=2;
 const REWARD_SOURCE='Mossbell Hollow reward';
@@ -47,7 +46,7 @@ function spawnSlime(g,{role,x,y,variant,index,readyAt,party,site=hollow}){
  g.configureCreature(enemy,false);
  const hp=boss?290+Math.min(3,party-1)*75:38;
  Object.assign(enemy,{faction:'enemy',hp,maxHp:hp,speed:boss?49:43,damage:boss?26:8});
- if(boss)Object.assign(enemy,{name:site.bossName||'Mireheart',hitRadius:35,unattackable:true});
+ if(boss)Object.assign(enemy,{name:site.bossName||'Mireheart',hitRadius:site===hollow?40:35,unattackable:true});
  g.enemies.push(enemy);
 }
 
@@ -56,7 +55,7 @@ function startAttempt(g,state,party){
  state.lastChallengedAt=g.time;
  const readyAt=g.time+WILD_SLIME_ENTRY_TIME;
  spawnSlime(g,{role:'boss',x:hollow.x-12,y:hollow.y+130,variant:2,index:0,readyAt,party});
- ADD_POSITIONS.forEach(([dx,dy],index)=>spawnSlime(g,{role:'add',x:hollow.x+dx,y:hollow.y+dy,variant:index%3,index,readyAt,party}));
+ MOSSBELL_SLIME_POOLS.forEach(({x,y},index)=>spawnSlime(g,{role:'add',x,y,variant:index%3,index,readyAt,party}));
  g.message('Mossbell Hollow · Mireheart stirs.');
 }
 

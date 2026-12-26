@@ -4,8 +4,9 @@ import {vaultColors,vaultIndex} from './cemetery-vaults.mjs';
 import {drawCemeteryTree} from './regions/cemetery/cemetery-tree-art.mjs';
 import {drawHoneyCat} from './honey-cat.mjs';
 import {boundlessTerrainAt} from './boundless-world.mjs';
-import {applyTreeFall} from './tree-fall.mjs';
+import {applyTreeFall,treeFractureProfile,clipTreeFracture,paintTreeFracture} from './tree-fall.mjs';
 import {graveyardHash} from './graveyard-world.mjs';
+import {nearestPickablePumpkin} from './pumpkins.mjs';
 import {drawPumpkinCrop} from './pumpkin-art.mjs';
 import {forestNoise} from './forest-landscape.mjs';
 import {wildCemeteryClearingAt,wildCemeteryGraves,nearCemeteryWalk,wildCemeteryPathDistance} from './wild-cemetery-site.mjs';
@@ -251,16 +252,17 @@ function smallCemeteryBrush(c,scale,anchorX=0,anchorY=0){
   };
 }
 function fence(c,p) {
-  if(p.orientation==='vertical') {
-    pixel(c,-3,-47,5,64,'#202d2d');pixel(c,-1,-47,1,64,'#839189');
-    for(let y=-14;y<=16;y+=8){pixel(c,2,y-32,2,29,'#344441');pixel(c,2,y-35,2,3,'#a4aa92');}
-    pixel(c,2,-32,2,33,'#62726a');pixel(c,2,-15,2,33,'#384a44');
-  } else {
-    pixel(c,-16,-35,32,3,'#263735');pixel(c,-16,-16,32,3,'#263735');pixel(c,-16,-35,32,1,'#87968a');
-    for(let x=-16;x<=16;x+=8) {
-      pixel(c,x,-42,3,42,'#243330');pixel(c,x+1,-41,1,39,'#74877a');
-      pixel(c,x,-46,3,4,'#aab09a');pixel(c,x+1,-48,1,2,'#c0c4aa');
-    }
+  // Native thick wrought iron: dark charcoal cores, restrained gray edge,
+  // broad posts and paired rails. The root plane remains 32-unit segment.
+  const vertical=p.orientation==='vertical',damage=Number.isFinite(p.hp)&&p.hp<p.maxHp,crack=damage?Math.max(1,Math.floor((1-p.hp/p.maxHp)*3)):0;
+  if(vertical){
+    for(const y of [-16,0,16]){pixel(c,-4,y-42,8,44,'#172324');pixel(c,-2,y-40,3,40,'#596462');pixel(c,-4,y-46,8,5,'#293335');pixel(c,-1,y-48,3,3,'#717a77');}
+    pixel(c,-4,-36,8,34,'#202a2b');pixel(c,-4,-19,8,34,'#293333');pixel(c,-3,-36,2,34,'#59645e');
+    if(crack)pixel(c,-1,-20+crack*5,5,2,'#a16c4b');
+  }else{
+    for(const yy of [-35,-17]){pixel(c,-16,yy,32,5,'#20292b');pixel(c,-16,yy,32,1,'#616968');}
+    for(let x=-16;x<=16;x+=8){pixel(c,x-1,-43,5,43,'#182223');pixel(c,x,-42,2,40,'#485453');pixel(c,x-1,-47,5,4,'#283333');pixel(c,x+1,-49,2,3,'#6f7874');}
+    if(crack){pixel(c,6,-29,2,crack*4,'#a16c4b');pixel(c,7,-28,4,2,'#6f5545');}
   }
   if(Math.round(p.x+p.y)%3===0)ivy(c,-10,0,23,p.x);
 }
@@ -272,8 +274,8 @@ function gate(c,time,p) {
       pixel(c,x-5,y-30,10,32,'#53625a');pixel(c,x-3,y-29,6,29,'#859283');
       pixel(c,x-7,y-34,14,5,'#b0b29a');pixel(c,x-1,y-27,2,24,'#c1c3a7');
       // Folded leaves sit outside the walkable aperture, not across it.
-      if(vertical){pixel(c,x+4,y-22,22,3,'#75857a');pixel(c,x+4,y-9,22,2,'#75857a');for(let n=4;n<26;n+=6)pixel(c,x+n,y-26,2,25,'#344941');}
-      else{pixel(c,x-2,y+5,3,22,'#344941');pixel(c,x-1,y+5,1,22,'#91a28b');}
+      if(vertical){pixel(c,x+4,y-22,22,5,'#263033');pixel(c,x+4,y-9,22,4,'#263033');for(let n=4;n<26;n+=6){pixel(c,x+n,y-26,4,25,'#202a2b');pixel(c,x+n,y-26,1,23,'#596462');}}
+      else{pixel(c,x-3,y+5,6,22,'#202a2b');pixel(c,x-2,y+5,2,22,'#596462');}if(Number.isFinite(p.hp)&&p.hp<p.maxHp){pixel(c,x-4,y-15,7,2,'#a16c4b');}
     }
     return;
   }
@@ -283,8 +285,8 @@ function gate(c,time,p) {
     pixel(c,x-11,-58,22,6,'#b0b29a');pixel(c,x-9,-59,18,2,'#d3c8a5');
     pixel(c,x-2,-48,4,22,'#576c61');ivy(c,x+4,0,28,x);
     // Leaves are folded away from the opening, along the two post footprints.
-    pixel(c,x-2,8,4,47,'#2b3b37');pixel(c,x,8,1,46,'#8d9c89');
-    for(let y=12;y<54;y+=8){pixel(c,x-3,y-24,6,3,'#899783');pixel(c,x-2,y-21,4,18,'#354840');}
+    pixel(c,x-3,8,6,47,'#202a2b');pixel(c,x-2,8,2,46,'#596462');
+    for(let y=12;y<54;y+=8){pixel(c,x-4,y-24,8,4,'#596462');pixel(c,x-3,y-21,6,18,'#202a2b');}if(Number.isFinite(p.hp)&&p.hp<p.maxHp){pixel(c,x-3,-12,6,2,'#926746');pixel(c,x,-10,2,8,'#a87b54');}
     candle(c,x-1,-59,time,side);
   }
 }
@@ -417,19 +419,17 @@ function leaflessStump(c) {
   pixel(c,-1,-12,2,2,'#5c6756');ivy(c,-5,1,8,3);
 }
 
-function leaflessTree(c,p,forest=false) {
-  if(p.fallen || p.depleted&&!p.falling){leaflessStump(c);return;}
-  if(!p.falling){tree(c,p,forest);return;}
-  // Match tickEnvironment's 1.1s fall / 1.5s cleanup, pivoting at a fixed cut.
-  // Roots and stump stay outside the upper-trunk transform throughout the fall.
-  leaflessStump(c);
-  const cutY=-12,progress=Math.max(0,Math.min(1,p.falling/1.1));
-  const angle=(p.fallDirection || 1)*Math.PI/2*(.08*progress+.92*progress**2.2);
-  const h=p.size || 120;
+function leaflessTree(c,p,forest=false,time=0) {
+  if(!p.falling&&!p.fallen&&!p.depleted){tree(c,p,forest,time);return;}
+  // Keep the original roots and bark, not a replacement flat stump. Both halves
+  // share the exact seed-derived fracture and stay in the active light pass.
+  const cutY=-12,h=p.size||120,cut=treeFractureProfile(p,cutY,19),colors={light:'#9b9e80',mid:'#65706a',dark:'#384140'};
+  c.save();clipTreeFracture(c,cut,false,h+60);tree(c,p,forest,time);paintTreeFracture(c,cut,false,colors);c.restore();
+  if(p.fallen||p.depleted&&!p.falling)return;
+  const progress=Math.max(0,Math.min(1,p.falling/1.1)),angle=(p.fallDirection||1)*Math.PI/2*(.08*progress+.92*progress**2.2);
   c.save();c.translate(0,cutY);applyTreeFall(c,p,angle);c.translate(0,-cutY);
   c.globalAlpha*=Math.max(0,Math.min(1,(1.5-p.falling)/.25));
-  c.beginPath();c.rect(-h,-h-16,h*2,h+16+cutY);c.clip();
-  tree(c,p,forest);c.restore();
+  clipTreeFracture(c,cut,true,h+60);tree(c,p,forest,time);paintTreeFracture(c,cut,true,colors);c.restore();
 }
 
 export function drawGraveyardProp(c,p,time=0,g) {
@@ -452,11 +452,11 @@ export function drawGraveyardProp(c,p,time=0,g) {
   else if(p.kind==='cemetery_gate'||p.kind==='grave_gate')gate(c,time,p);
   else if(p.kind==='pumpkin_crop')drawPumpkinCrop(c,{...p,x:0,y:0});
   else if(p.kind==='mausoleum')mausoleum(brush,p,time);
-  else if(p.kind==='leafless_tree')leaflessTree(c,p);
-  else if(p.kind==='grave_forest_tree')leaflessTree(c,p,true);
+  else if(p.kind==='leafless_tree')leaflessTree(c,p,false,time);
+  else if(p.kind==='grave_forest_tree')leaflessTree(c,p,true,time);
   else {candle(brush,-5,0,time,p.x);if(p.variant)candle(brush,4,-2,time,p.y);pixel(brush,-10,2,19,3,'#4e5d43');}
-  if(p.kind==='pumpkin_crop'&&!p.picked&&(g?.players||[]).some(a=>!a.room&&!a.ui&&a.hp>0&&Math.hypot(a.x-p.x,a.y+14-(p.rootY??p.y))<60)){
-    c.fillStyle='#f4dfa7';c.font='bold 7px sans-serif';c.textAlign='center';c.fillText('INTERACT · GATHER',0,-34);
+  if(p.kind==='pumpkin_crop'&&!p.picked&&(g?.players||[]).some(a=>nearestPickablePumpkin(g,a)?.id===p.id)){
+    c.fillStyle='#f4dfa7';c.font='bold 7px sans-serif';c.textAlign='center';c.fillText('Pick Pumpkin',0,-28);
   }
   c.restore();return true;
 }

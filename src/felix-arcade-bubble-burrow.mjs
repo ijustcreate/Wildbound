@@ -28,6 +28,7 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 */
 import {drawArcadeSprite,drawArcadeTile,loadArcadeSpriteAtlas,loadArcadeTerrainAtlas} from './felix-arcade-sprite-art.mjs';
+import {drawBurrowCaveEdges} from './felix-arcade-bubble-burrow-walls.mjs';
 
 export const BUBBLE_BURROW_WIDTH=384,BUBBLE_BURROW_HEIGHT=216;
 const W=BUBBLE_BURROW_WIDTH,H=BUBBLE_BURROW_HEIGHT,LEFT=17,RIGHT=367,TOP=29,BOTTOM=208;
@@ -396,14 +397,10 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
   for(let j=0;j<16;j++){const x=LEFT+6+(j*43+stage*17)%335,y=TOP+12+(j*29+stage*7)%156;
    rect(ctx,x,y,3,1,t.wall);rect(ctx,x+2,y+2,2,1,t.deep);
   }
-  for(let x of [4,W-13]){
-   rect(ctx,x,29,9,179,t.wall);for(let y=34;y<209;y+=14){rect(ctx,x+1,y,7,2,t.deep);rect(ctx,x+1,y+3,3,1,t.edging);}
-  }
-  rect(ctx,LEFT,TOP-3,RIGHT-LEFT,3,t.wall);rect(ctx,LEFT,TOP-3,RIGHT-LEFT,1,t.edging);
+  drawBurrowCaveEdges(ctx,t,{width:W,top:TOP,bottom:BOTTOM,platforms:platformList});
   for(const p of platformList)platformArt(ctx,terrain,t,p);
   // Downward current and side warp indicators. Gaps are deliberate passageways.
   for(let x=LEFT+5;x<RIGHT-6;x+=13)if(!platformList.some(p=>p.y===199&&x>=p.x&&x<p.x+p.w)){rect(ctx,x,205,3,1,t.accent);rect(ctx,x+1,206,1,2,t.accent);}
-  for(const y of [60,102,144,183])for(const x of [12,371])poly(ctx,[[x,y],[x+(x<100?3:-3),y-2],[x+(x<100?3:-3),y+2]],t.edging);
   for(const f of fruits){const blink=f.t<1.25&&Math.floor(clock*12)%2;if(blink)continue;const x=Math.round(f.x),y=Math.round(f.y);rect(ctx,x-3,y-6,6,5,'#55445b');rect(ctx,x-2,y-7,4,5,f.color);rect(ctx,x-1,y-7,2,1,'#fff4ce');rect(ctx,x,y-9,1,2,'#85c19b');}
   for(const e of enemies)if(e.status==='active'){
    if(e.angry){rect(ctx,e.x-8,e.y-e.h-4,3,1,'#ec8b96');rect(ctx,e.x+5,e.y-e.h-4,3,1,'#ec8b96');}

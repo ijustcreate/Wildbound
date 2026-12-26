@@ -9,6 +9,7 @@ export function enemyTelegraph(e){
  const s=e.speciesCombat;
  if(s?.vigil)return null; // The crypt paints its locked ring or cross instead of a melee cone.
  if(e.kind==='dragon'&&e.fireAction&&e.fireActionTimer>0)return {shape:'cone',x:e.x,y:e.y,angle:Math.atan2(e.faceY,e.faceX)+(e.fireAction==='tail'?Math.PI:0),range:e.fireAction==='tail'?86:(e.flameRange||190),arc:e.fireAction==='tail'?Math.acos(-.8):Math.acos(.72)};
+ if(s?.phase==='windup'&&s.channel)return {shape:'lane',x:e.x,y:e.y,angle:Math.atan2(s.dy,s.dx),range:s.reach??285,width:s.width??30,start:0};
  if(s?.phase==='windup'&&s.style!=='ranged')return {shape:s.style==='rush'?'lane':'cone',x:e.x,y:e.y,angle:Math.atan2(s.dy,s.dx),range:s.reach||60,width:s.width||26,arc:s.arc,start:s.style==='rush'?-(s.width||26)/2:0};
  if(e.eldritchWindup>0&&e.eldritchAim){
   const a=e.eldritchAim,base={x:e.x,y:e.y,angle:Math.atan2(a.dy,a.dx)};
@@ -43,30 +44,36 @@ export function telegraphContour(a){
  const cos=Math.cos(a.angle||0),sin=Math.sin(a.angle||0);
  return points.map(([x,y])=>[Math.round(a.x+x*cos-y*sin),Math.round(a.y+x*sin+y*cos)]);
 }
-function pixelContour(c,points,size){
- const inset=(size-1)/2;c.beginPath();
- for(let i=0;i<points.length;i++){
-  let [x,y]=points[i];const [tx,ty]=points[(i+1)%points.length],dx=Math.abs(tx-x),dy=-Math.abs(ty-y),sx=x<tx?1:-1,sy=y<ty?1:-1;let error=dx+dy;
-  for(;;){c.rect(x-inset,y-inset,size,size);if(x===tx&&y===ty)break;const twice=2*error;if(twice>=dy){error+=dy;x+=sx;}if(twice<=dx){error+=dx;y+=sy;}}
- }
- c.fill();
+/** Inset native-pixel fill bands feather the warning inside its true hit footprint.
+ * The faint outer band never extends beyond the collision geometry.
+ * Annular warnings keep their safe center clear at every layer. */
+export function telegraphFillLayers(a){
+ const range=Math.max(1,Number(a.range)||1),inner=Math.max(0,Number(a.inner)||0);
+ const width=Number(a.width)||range,edge=Math.min(8,Math.max(0,(range-inner)*.22),['lane','cross'].includes(a.shape)?width*.28:range*.18);
+ const offsets=edge<1?[0]:[0,edge*.30,edge*.60,edge];
+ const colors=a.imminent?['#f2ad5e13','#efa45e1b','#ed9e5323','#f2b46c2a']:['#dfab6610','#dfab6614','#e1a86a16','#e3ad7219'];
+ return offsets.map((offset,i)=>{
+  const shape={...a,range:range-offset};
+  if(a.shape==='lane'){shape.width=Math.max(1,width-offset*2);shape.start=(a.start||0)+offset;}
+  if(a.shape==='cross')shape.width=Math.max(1,width-offset*2);
+  if(a.shape==='cone')shape.arc=Math.max(.015,(a.arc??1.1)-offset/range);
+  const contours=[telegraphContour(shape)];
+  if(inner)contours.push(telegraphContour({...shape,range:inner+offset}));
+  return {contours,color:colors[i]};
+ });
 }
 export function drawEnemyTelegraph(c,e){
  const a=enemyTelegraph(e);if(a)drawAttackFootprint(c,a);
 }
 export function drawAttackFootprint(c,a){
- const contours=[telegraphContour(a)];
- if(a.inner)contours.push(telegraphContour({...a,range:a.inner}));
- c.save();c.beginPath();
- for(const points of contours){
-  points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));
-  c.closePath();
- }
- // Cut the safe center out of annular attacks. Keep the pixel edge fixed as the strike approaches.
- c.fillStyle=a.imminent?'#e599522b':'#d5ad7210';c.fill('evenodd');
- for(const points of contours){
-  c.fillStyle='#173b408c';pixelContour(c,points,3);
-  c.fillStyle=a.imminent?'#ffd694':'#d5ad72bf';pixelContour(c,points,1);
+ c.save();
+ for(const {contours,color} of telegraphFillLayers(a)){
+  c.beginPath();
+  for(const points of contours){
+   points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));
+   c.closePath();
+  }
+  c.fillStyle=color;c.fill('evenodd');
  }
  c.restore();
 }

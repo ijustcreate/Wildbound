@@ -1,0 +1,35 @@
+<!doctype html><html><body style="margin:0;background:#202f26;overflow:hidden;color:white"><canvas id="c" width="800" height="650"></canvas><script type="module">
+import {tickHousePlantTendrils,cutHousePlantTendrils} from '../src/house-plant-tendrils.mjs';
+import {drawHousePlantTendrils,drawPlantAnkleWrap,vineFragmentPalette} from '../src/house-plant-tendril-art.mjs';
+import {drawNightRig} from '../src/night-rigs.mjs';
+import {drawParticleEffect,effects} from '../src/particles.mjs';
+import {drawCemeteryTree,cemeteryMossSway} from '../src/regions/cemetery/cemetery-tree-art.mjs';
+import {damageEnemy} from '../src/enemy-damage.mjs';
+const canvas=document.getElementById('c'),c=canvas.getContext('2d'),cases=[],check=(name,ok,detail)=>cases.push({name,ok:!!ok,detail});
+const e={id:3,x:55,y:130,hp:100,maxHp:100,damage:9,kind:'carnivorous_flower',faction:'enemy',wildPlantRole:'root',plantVariant:'maw',faceX:1,faceY:0,vineTendrilCount:1};
+const p={id:11,x:180,y:130,hp:100,faceX:-1,faceY:0};
+const g={time:0,enemies:[e],players:[p],effects:[],blocked:()=>false,projectileBlocked:()=>false,moveActor:(p,x,y)=>{p.x+=x;p.y+=y;return Math.hypot(x,y);},hurt:(p,d)=>p.hp-=d};
+const tick=(run=false)=>{if(run)p.x+=133*.05;g.time+=.05;tickHousePlantTendrils(g,e,.05,[p]);};
+const stage=(label,x,y)=>{c.save();c.translate(x,y);c.fillStyle='#b8ca9f';c.font='14px monospace';c.fillText(label,6,18);drawHousePlantTendrils(c,g,()=>true);c.save();c.translate(e.x,e.y);drawNightRig(c,e,g.time);c.restore();
+ c.fillStyle='#b2b7a4';c.fillRect(Math.round(p.x)-4,p.y-15,8,15);c.fillStyle='#534a3d';c.fillRect(Math.round(p.x)-5,p.y-3,5,3);c.fillRect(Math.round(p.x)+1,p.y-3,5,3);drawPlantAnkleWrap(c,g,p);
+ for(const f of g.effects.filter(f=>f.particle==='vine-sap-cut'))drawParticleEffect(c,f.particle,f.x,f.y,.14,f.seed);c.restore();};
+for(let i=0;i<15;i++)tick();stage('REACHING',0,0);
+for(let i=0;i<100&&e.houseVines?.[0].phase!=='holding';i++)tick();
+check('real plant grabs',e.houseVines[0].phase==='holding');const old=p.x;stage('ANKLE GRASP',260,0);
+for(let i=0;i<52;i++)tick(true);check('running pull contracts distance',p.x<old-50,{old,new:p.x});stage('CLOSE BITE',520,0);
+const v=e.houseVines[0];for(let i=0;i<40;i++)tick(true);check('bite reduces health repeatedly',p.hp<=82,p.hp);
+// New actual extended tendril for a visually readable long sever fragment.
+p.x=200;p.hp=100;e.houseVines=undefined;e.attack=0;for(let i=0;i<100&&e.houseVines?.[0].phase!=='holding';i++)tick();
+const long=e.houseVines[0],q=long.path[Math.max(2,Math.floor(long.path.length*.28))];p.x=q.x+8;p.y=q.y;p.faceX=-1;const cut=cutHousePlantTendrils(g,p,30,110,10);
+check('cut real tether',cut===1,cut);stage('FRESH GREEN CUT',0,185);
+for(let i=0;i<13;i++)tick();stage('BROWNING FRAGMENT',260,185);
+check('debris palette fresh green vs brown',vineFragmentPalette(.1).green!==vineFragmentPalette(.85).green);
+const enemy={...e,houseVines:undefined,hp:100,maxHp:100,kind:'carnivorous_flower',faction:'enemy',x:100,y:100};const damageGame={...g,effects:[],players:[]};
+damageEnemy(enemy,12,'physical',{g:damageGame,secondary:true});damageEnemy(enemy,1000,'physical',{g:damageGame,secondary:true});
+check('actual damage emits one green hit and one stronger death',damageGame.effects.filter(f=>f.particle==='vine-sap-hit').length===1&&damageGame.effects.filter(f=>f.particle==='vine-sap-death').length===1,damageGame.effects.map(f=>f.particle));
+c.save();c.translate(590,295);drawParticleEffect(c,'vine-sap-hit',0,0,.15,23);drawParticleEffect(c,'vine-sap-death',75,0,.2,23);c.fillStyle='#b8ca9f';c.fillText('GREEN SAP',0,-60);c.restore();
+const tp={size:180,variant:1,seed:23},moss=new Set();for(let i=0;i<30;i++)moss.add(cemeteryMossSway(i/6,23,12,2));
+check('moss fixed root, visible banded tip sway',cemeteryMossSway(1,23,12,0)===0&&moss.size>=4,[...moss]);
+for(let i=0;i<3;i++){c.save();c.translate(140+i*265,590);drawCemeteryTree(c,tp,true,i*1.6);c.fillStyle='#b8ca9f';c.fillText('MOSS '+i,0,26);c.restore();}
+window.qa={cases};
+</script></body></html>

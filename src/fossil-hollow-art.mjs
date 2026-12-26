@@ -1,5 +1,6 @@
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 import {runeboundCatCoat} from './runebound-cat-art.mjs';
+import {paintForestAsset} from './forest-props.mjs';
 
 export const FOSSIL_HOLLOW=Object.freeze({id:'fossil-hollow',name:'Fossil Hollow',x:14520,y:-6730});
 export const CAMP={x:FOSSIL_HOLLOW.x-225,y:FOSSIL_HOLLOW.y+170,seed:37};
@@ -62,28 +63,75 @@ function antlers(c,lit){
  [[64,12],[66,3],[73,-7],[77,-18],[76,-28]],[[69,-1],[65,-10],[66,-17]],[[75,-12],[83,-17],[86,-25]],[[77,-20],[81,-27],[82,-34]]
  ])bone(c,path,3,lit);
 }
+// Fused anatomical networks: the outline is drawn once across all joined
+// branches, then the bone mass and light planes. That removes dark seams at
+// antler forks and at the attachment of ribs/vertebrae without filling gaps.
+function fossilNetwork(c,paths,lit,far=false){
+ const colors=lit?(far?['#315c61','#5eaaaa','#9ed5c8']:['#387c81','#9ee4d5','#edfff1']):far?['#686653','#b3aa91','#d8cdb1']:['#6e6755','#c9bca0','#f0e0bf'];
+ for(let pass=0;pass<3;pass++)for(const path of paths){
+  const pts=path.pts??path,w=path.w??3,tip=path.tip??w;
+  for(let i=1;i<pts.length;i++){
+   const u=i/(pts.length-1),width=Math.max(1,Math.round(w+(tip-w)*u));
+   const a=pts[i-1],b=pts[i],lift=pass===2?-1:0;
+   // One-pixel bevel on upper plane; narrower at weathered tips.
+   pixelLine(c,{x:a[0],y:a[1]+lift},{x:b[0],y:b[1]+lift},colors[pass],pass===0?width+2:pass===1?width:Math.max(1,width-2));
+  }
+ }
+}
+const fossilAntlers=[
+ // The rear crown and its tines share actual junctions, not crossed outlines.
+ [{pts:[[46,14],[43,3],[41,-5],[43,-16],[42,-28],[37,-37]],w:4,tip:2},{pts:[[42,-11],[35,-16],[29,-25]],w:3,tip:1},{pts:[[42,-24],[49,-31],[48,-38]],w:3,tip:1}],
+ [{pts:[[64,12],[66,3],[73,-7],[77,-18],[76,-28]],w:4,tip:2},{pts:[[69,-1],[65,-10],[66,-17]],w:3,tip:1},{pts:[[75,-12],[83,-17],[86,-25]],w:3,tip:1},{pts:[[77,-20],[81,-27],[82,-34]],w:3,tip:1}],
+];
 function fossil(c,lit,front){
  const spine=[[-105,-46],[-98,-53],[-85,-52],[-74,-42],[-67,-29],[-54,-25],[-42,-25],[-26,-20],[-8,-13],[9,-6],[22,2],[33,10],[45,17]];
+ const ivory=lit?'#b9fae9':'#e5d6b7',shadow=lit?'#64a9aa':'#ae9f83',detail=lit?'#3e797f':'#8b8067';
  if(!front){
-  for(let i=1;i<spine.length;i++)bone(c,[spine[i-1],spine[i]],i<5?2:4,lit);
-  for(const [x,y] of spine.slice(4))P(c,lit?'#aff4df':'#d5c4a8',[[x-3,y],[x-3,y-5],[x-1,y-7],[x+2,y-1],[x+4,y+1],[x,y+3]]);
-  for(const path of [[[-50,-27],[-60,-18],[-70,-20],[-63,-31],[-52,-32],[-47,-25]],[[-61,-18],[-71,-6],[-83,-8],[-89,-2]],[[22,2],[30,-5],[38,2],[39,10],[30,12]],[[32,13],[24,28],[37,34],[48,33]]])bone(c,path,4,lit);
+  // Far ribs first, behind the backbone and proximal limb joints.
+  for(const {x,y,h} of ribs)fossilNetwork(c,[{pts:[[x,y],[x+1,y-7],[x+7,y-h*.67],[x+13,y-h],[x+17,y-h+1],[x+19,y-h+5]],w:3,tip:2}],lit,true);
+  fossilNetwork(c,[{pts:spine.slice(0,5),w:3,tip:3},{pts:spine.slice(4),w:5,tip:4}],lit);
+  // Vertebral processes sit *on* the spine and partially hide rib roots.
+  for(const [i,[x,y]] of spine.slice(4).entries()){
+   P(c,detail,[[x-4,y-1],[x-2,y-5],[x,y-6],[x+3,y-1],[x+5,y+2],[x+1,y+4],[x-3,y+2]]);
+   P(c,shadow,[[x-3,y-1],[x-1,y-4],[x+1,y-4],[x+3,y-1],[x+3,y+2],[x,y+3],[x-2,y+1]]);
+   P(c,ivory,[[x-2,y-2],[x-1,y-5],[x+1,y-3],[x+2,y],[x,y+1]]);
+   if(i%2===1){c.fillStyle=detail;c.fillRect(Math.round(x+2),Math.round(y+1),1,1);}
+  }
+  // Whole pelvis and folded limb are one anatomical piece, not stacked tubes.
+  fossilNetwork(c,[{pts:[[-50,-27],[-60,-18],[-70,-20],[-63,-31],[-52,-32],[-47,-25]],w:5},{pts:[[-61,-18],[-71,-6],[-83,-8],[-89,-2]],w:4,tip:3}],lit);
+  fossilNetwork(c,[{pts:[[22,2],[30,-5],[38,2],[39,10],[30,12]],w:4},{pts:[[32,13],[24,28],[37,34],[48,33]],w:4,tip:3}],lit);
  }
- for(const {x,y,h,front:hasFront} of ribs){
-  if(front&&!hasFront)continue;
-  const path=front?[[x-9,y+7],[x-13,y+h*.7],[x-11,y+h],[x-7,y+h+3],[x-4,y+h+3]]:[[x,y],[x+1,y-7],[x+7,y-h*.67],[x+13,y-h],[x+17,y-h+1],[x+19,y-h+5]];
-  bone(c,path,3,lit);
+ if(front){
+  for(const {x,y,h,front:hasFront} of ribs){
+   if(!hasFront)continue;
+   // Near rib joins the underside of the vertebra, curves outward and ends
+   // at the same grounded contact. The intentionally open ritual gap remains.
+   fossilNetwork(c,[{pts:[[x-1,y+1],[x-5,y+4],[x-9,y+7],[x-13,y+h*.7],[x-11,y+h],[x-7,y+h+3],[x-4,y+h+3]],w:3,tip:2}],lit);
+   if(!lit&&Math.round(x)%3===0){c.fillStyle='#8f956b';c.fillRect(Math.round(x-9),Math.round(y+h+1),2,1);}
+  }
+  return;
  }
- if(front)return;
- antlers(c,lit);
+ // Rear crown is quieter; the brighter near crown reads in front. Both roots
+ // are occluded by the skull's top plate, so they never appear pasted on.
+ fossilNetwork(c,fossilAntlers[0],lit,true);fossilNetwork(c,fossilAntlers[1],lit,false);
  const skull=[[38,14],[43,6],[53,4],[64,8],[72,14],[72,20],[83,25],[90,32],[88,38],[78,40],[66,35],[54,30],[46,29],[39,23]];
- P(c,ink,skull);P(c,lit?'#9eeadc':'#d4c3a4',skull.map(([x,y])=>[x,y-2]));
- P(c,lit?'#dbfff2':'#f4e4c5',[[43,12],[48,7],[56,6],[63,9],[66,14],[56,13],[51,17]]);
- P(c,ink,[[48,17],[52,14],[59,16],[60,22],[54,24],[48,21]]);
+ P(c,lit?'#426f71':'#756c59',skull);
+ P(c,lit?'#a5e9d9':'#cabb9e',[[40,14],[44,7],[53,5],[63,9],[70,15],[70,20],[82,26],[88,32],[86,36],[78,38],[66,33],[54,28],[46,27],[41,22]]);
+ P(c,ivory,[[43,13],[47,8],[53,6],[62,9],[67,14],[58,12],[54,15],[50,16],[47,20]]);
+ P(c,shadow,[[57,23],[65,24],[70,22],[75,27],[85,31],[86,35],[78,36],[67,31],[58,29]]);
+ // Orbital rim and nasal socket: small inner blue-grey shadow planes instead
+ // of two flat stickers. Cranium seams do not cross the antler roots.
+ P(c,detail,[[47,17],[52,14],[58,15],[61,19],[59,24],[53,25],[48,22]]);
+ P(c,ink,[[49,17],[53,15],[58,17],[59,21],[55,23],[50,21]]);
  P(c,ink,[[65,17],[68,17],[70,20],[69,23],[65,22]]);
  P(c,ink,[[80,27],[85,28],[88,32],[84,34],[81,32]]);
- for(let i=0;i<5;i++){const x=59+i*5,y=28+i*1.7;P(c,light,[[x,y],[x+3,y+1],[x+2,y+(i===2?7:4)]]);}
- bone(c,[[49,27],[58,34],[74,40],[86,40]],2,lit);
+ L(c,detail,1,[[55,6],[58,8],[59,11]]);L(c,ivory,1,[[49,15],[53,14],[57,15]]);
+ // A jointed lower jaw with retained tooth sockets and a dark interstice.
+ P(c,ink,[[49,25],[56,29],[68,34],[79,38],[87,38],[87,41],[77,42],[63,38],[55,33],[49,30]]);
+ fossilNetwork(c,[{pts:[[49,27],[58,34],[74,40],[86,40]],w:3,tip:2}],lit);
+ for(let i=0;i<5;i++){const x=59+i*5,y=28+i*1.7;P(c,ivory,[[x,y],[x+2,y+1],[x+2,y+(i===2?5:3)],[x+1,y+3]]);}
+ // Tiny patina below a damp, ground-contacting jaw and hinge.
+ if(!lit){c.fillStyle='#929775';c.fillRect(77,40,3,1);c.fillRect(49,33,2,1);}
 }
 function cat(c){
  const shade='#a7b3bc',cream='#f8f4e5',mid='#d8dfda';
@@ -136,6 +184,24 @@ function fossilGround(){
   L(pen,'#8ea457',1,[[x+1,y],[x+3,y-2]]);
   pen.fillStyle='#c4ba79';
   if(h>=4)pen.fillRect(x-2+lean,y-h-2,1,2);
+ }
+ // Existing woodland plant sprites, downsampled once to the landmark's
+ // native pixel grid and rooted among the feet, not in the ritual passage.
+ // Small clusters, not a ring of evenly spaced decorations.
+ const plantSprites=new Map();
+ const plants=[
+  [-103,-38,'forest_meadow_tuft',18],[-95,-10,'forest_woodland_daisy',17],[-90,2,'forest_moss_rock_scatter',19],[-82,4,'forest_meadow_tuft',19],
+  [-75,-9,'forest_round_shrub_dwarf',22],[-70,-22,'forest_meadow_tuft',18],[-62,2,'forest_woodland_daisy',16],[-56,13,'forest_meadow_tuft',18],
+  [-47,17,'forest_moss_rock_scatter',19],[-41,25,'forest_round_shrub_dwarf',23],[-35,22,'forest_woodland_daisy',15],[-35,-8,'forest_meadow_tuft',18],
+  [-14,29,'forest_meadow_tuft',19],[1,35,'forest_woodland_daisy',18],[9,33,'forest_moss_rock_scatter',19],[15,41,'forest_meadow_tuft',18],
+  [23,40,'forest_round_shrub_dwarf',23],[34,45,'forest_woodland_daisy',17],[49,43,'forest_meadow_tuft',20],[55,47,'forest_moss_rock_scatter',18],
+  [62,47,'forest_porcini_pair',19],[72,46,'forest_meadow_tuft',17],[88,45,'forest_woodland_daisy',18],[94,24,'forest_round_shrub_dwarf',22],
+  [104,39,'forest_meadow_tuft',18],[-110,-4,'forest_meadow_tuft',18],[-101,16,'forest_porcini_pair',18],[83,51,'forest_meadow_tuft',17]
+ ];
+ for(const [i,[x,y,id,size]] of plants.entries()){
+  const key=id+':'+i%4;let sprite=plantSprites.get(key);if(!sprite){sprite=document.createElement('canvas');sprite.width=sprite.height=64;paintForestAsset(sprite.getContext('2d'),id,i%4,{mushroomGrass:false});plantSprites.set(key,sprite);}
+  pen.fillStyle='#2b382640';pen.fillRect(x-3,y,7,2);pen.imageSmoothingEnabled=false;
+  pen.drawImage(sprite,Math.round(x-size*.5),Math.round(y-size*55/64),size,size);
  }
  layers.set('ground',base);
  return base;

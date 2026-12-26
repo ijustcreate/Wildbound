@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createWildboundRallyGame,RALLY_CARS,RALLY_TRACKS,RALLY_LAPS,rallyPoint,rallyInput,rallyCarContact,rallySurface} from '../src/felix-arcade-rally.mjs';
 import {RALLY_CARS as ALL_RALLY_CARS,RALLY_CAR_ATLAS,drawRallyCar} from '../src/felix-arcade-rally-car-art.mjs';
+import {LEGACY_COURSES,rallyBridgeLevel,sameRallyDeck} from '../src/felix-arcade-rally-courses.mjs';
 import {nearestSample,wrappedDelta,normalizeAngle} from '../src/felix-arcade-rally-geometry.mjs';
 const tick=(g,n,input={})=>{for(let i=0;i<n;i++)g.update(1/60,input)};
 test('12 selectable cars, preserved 13-car world atlas and distinct handling',()=>{
@@ -21,7 +22,7 @@ test('title carousel selection of every car, track cycling, analog title inputs 
  const g=createWildboundRallyGame();assert.equal(g.getState().mode,'title');
  for(let i=0;i<12;i++){assert.equal(g.selectCar(i),true);assert.equal(g.getState().selectedCar,RALLY_CARS[i].id);}
  g.cycleCar(1);assert.equal(g.getState().selectedCarIndex,0);g.update(.02,{x:1});assert.equal(g.getState().selectedCarIndex,1);g.update(.02,{x:1});assert.equal(g.getState().selectedCarIndex,1);g.update(.02,{});g.update(.02,{secondary:true});assert.equal(g.getState().selectedCarIndex,1);assert.equal(g.getState().trackIndex,1);g.update(.02,{secondary:true});assert.equal(g.getState().trackIndex,1);
- g.update(.02,{y:1});assert.equal(g.getState().selectedCarIndex,7);g.update(.02,{});g.update(.02,{x:-1});assert.equal(g.getState().selectedCarIndex,6);g.update(.02,{});g.update(.02,{x:-1});assert.equal(g.getState().selectedCarIndex,11);g.update(.02,{});g.update(.02,{y:-1});assert.equal(g.getState().selectedCarIndex,5);assert.equal(g.getState().trackIndex,1);g.selectTrack('ember');assert.equal(g.getState().trackIndex,2);g.cycleTrack(1);assert.equal(g.getState().trackIndex,0);assert.equal(g.selectCar('no'),false);
+ g.update(.02,{y:1});assert.equal(g.getState().selectedCarIndex,7);g.update(.02,{});g.update(.02,{x:-1});assert.equal(g.getState().selectedCarIndex,6);g.update(.02,{});g.update(.02,{x:-1});assert.equal(g.getState().selectedCarIndex,11);g.update(.02,{});g.update(.02,{y:-1});assert.equal(g.getState().selectedCarIndex,5);assert.equal(g.getState().trackIndex,1);g.selectTrack('ember');assert.equal(g.getState().trackIndex,2);g.cycleTrack(1);assert.equal(g.getState().trackIndex,3);g.selectTrack('sky');g.cycleTrack(1);assert.equal(g.getState().cupMode,true);g.cycleTrack(1);assert.equal(g.getState().trackIndex,0);assert.equal(g.selectCar('no'),false);
 });
 test('native chassis SAT rejects false overlap and separates real front/rear impacts',()=>{
  const a={profile:'rv',x:0,y:0,heading:0};
@@ -46,11 +47,11 @@ function drive(g,carIndex,limit=60*155,pace=1){
  }
  return g.getState();
 }
-test('each of 36 native car / track combos can complete all three valid laps',()=>{
+test('each of 60 native car / track combos can complete all three valid laps',()=>{
  let wins=0,losses=0;
- for(let t=0;t<3;t++)for(let c=0;c<12;c++){
+ for(let t=0;t<RALLY_TRACKS.length;t++)for(let c=0;c<12;c++){
   const g=createWildboundRallyGame({seed:42});g.selectCar(c);g.selectTrack(t);g.start();const s=drive(g,c);
-  assert.equal(s.lap,RALLY_LAPS,JSON.stringify([RALLY_CARS[c].id,t,s.mode,s.lap]));assert.ok(s.finishTime>0&&s.finishTime<60);assert.ok(s.finishPosition>=1&&s.finishPosition<=4);
+  assert.equal(s.lap,RALLY_LAPS,JSON.stringify([RALLY_CARS[c].id,t,s.mode,s.lap]));assert.ok(s.finishTime>0&&s.finishTime<85);assert.ok(s.finishPosition>=1&&s.finishPosition<=4);
   if(s.mode==='won')wins++;else if(s.mode==='lost')losses++;
  }
  assert.ok(wins>=30);
@@ -81,8 +82,8 @@ test('race resume restores physical progress, selection, score and deterministic
 });
 
 test('three biome hazards affect only a visible lane; draft reward requires a moving aligned rival',()=>{
- const positions=[[.28,-1,'gravel'],[.18,1,'ice'],[.40,1,'leaves']];
- for(let i=0;i<3;i++){const t=RALLY_TRACKS[i],q=rallyPoint(t,positions[i][0]*t.totalLength),near=nearestSample(t,q),side=positions[i][1];assert.equal(rallySurface(t,near,q),'road');assert.equal(rallySurface(t,near,{x:q.x+q.normalX*t.width*.36*side,y:q.y+q.normalY*t.width*.36*side}),positions[i][2]);}
+ const positions=[[.28,-1,'gravel'],[.18,1,'gravel'],[.40,1,'gravel'],[.39,1,'leaves'],[.40,1,'ice']];
+ for(let i=0;i<RALLY_TRACKS.length;i++){const t=RALLY_TRACKS[i],q=rallyPoint(t,positions[i][0]*t.totalLength),near=nearestSample(t,q),side=positions[i][1];assert.equal(rallySurface(t,near,q),'road');assert.equal(rallySurface(t,near,{x:q.x+q.normalX*t.width*.36*side,y:q.y+q.normalY*t.width*.36*side}),positions[i][2]);}
  const g=createWildboundRallyGame({seed:21});g.start();const snapshot=JSON.parse(JSON.stringify(g.exportSave())),p=snapshot.player;
  // Place the leader directly ahead and set the owner's draft meter near full
  // using a serialized scenario. A real game update must earn the rest.
@@ -93,19 +94,39 @@ test('three biome hazards affect only a visible lane; draft reward requires a mo
 });
 
 test('legacy 13-car garage and active Villa race migrate by stable identity, not shifted index',()=>{
- const a=createWildboundRallyGame(),b=createWildboundRallyGame();a.selectCar('rv');const original=a.exportSave();assert.equal(original.version,2);assert.ok(b.importSave({...original,version:1,selected:9}));assert.equal(b.getState().selectedCar,'rv');
- a.selectCar(0);a.start();tick(a,250,{fire:true});let old=a.exportSave();old={...old,version:1,selected:0,player:{...old.player,profile:'villa-car'}};
+ const a=createWildboundRallyGame(),b=createWildboundRallyGame();a.selectCar('rv');const original=a.exportSave();assert.equal(original.version,3);assert.ok(b.importSave({...original,version:1,selected:9}));assert.equal(b.getState().selectedCar,'rv');
+ a.selectCar(0);a.start();tick(a,250,{fire:true});let old=a.exportSave();old={...old,version:1,selected:0,player:{...old.player,profile:'villa-car'}};const tr=LEGACY_COURSES[0];for(const [i,r] of [old.player,...old.rivals].entries()){const q=rallyPoint(tr,70+i*30);Object.assign(r,{x:q.x,y:q.y,hint:q.index,lastDistance:70+i*30,progress:70+i*30,heading:q.angle+Math.PI/2});}
  assert.ok(b.importSave(old));assert.equal(b.getState().selectedCar,'court-car-0');assert.equal(b.snapshot().player.profile,'court-car-0');assert.equal(b.snapshot().player.x,old.player.x);assert.equal(b.getState().mode,'paused');assert.equal(b.selectCar('villa-car'),false);
 });
 
-test('three-race cup runs all three tracks, persists between races, and keeps a stable competitor roster',()=>{
+test('five-race cup runs all five tracks, persists between races, and keeps a stable competitor roster',()=>{
  let g=createWildboundRallyGame({seed:42});g.selectCar('court-car-0');assert.ok(g.selectTrack('cup'));assert.equal(g.getState().cupMode,true);g.start();let profiles=g.snapshot().rivals.map(r=>r.profile);
- for(let round=0;round<3;round++){
+ for(let round=0;round<RALLY_TRACKS.length;round++){
   assert.equal(g.getState().trackIndex,round);assert.equal(g.getState().cupRound,round+1);assert.deepEqual(g.snapshot().rivals.map(r=>r.profile),profiles);
   const result=drive(g,0);assert.equal(result.lap,3);assert.ok(result.finishPosition>=1&&result.finishPosition<=4);
   const save=g.exportSave();assert.equal(save.cup.results.length,round+1);assert.equal(save.cup.results[round].rows.length,4);assert.equal(result.cupStandings.length,4);
   const b=createWildboundRallyGame();assert.ok(b.importSave(save));assert.deepEqual(b.getState().cupStandings,g.getState().cupStandings);g=b;
-  if(round<2){assert.equal(g.getState().resultAction,'NEXT RACE');g.restart();}
+  if(round<RALLY_TRACKS.length-1){assert.equal(g.getState().resultAction,'NEXT RACE');g.restart();}
  }
  assert.equal(g.getState().resultTitle,'CUP RESULTS');assert.equal(g.getState().resultAction,'RACE AGAIN');g.restart();assert.equal(g.getState().cupRound,1);assert.equal(g.getState().trackIndex,0);
+});
+
+test('all five distinct themes and AI physically finish, including grade separated shadow crossing',()=>{
+ assert.deepEqual(RALLY_TRACKS.map(t=>t.terrain),['forest','beach','desert','shadow','sky']);
+ assert.equal(new Set(RALLY_TRACKS.map(t=>JSON.stringify(t.points))).size,5);
+ for(let i=0;i<RALLY_TRACKS.length;i++){const g=createWildboundRallyGame({seed:42});g.selectTrack(i);g.start();tick(g,60*100);assert(g.snapshot().rivals.every(r=>r.laps===3&&r.finishTime>0),RALLY_TRACKS[i].name);assert.equal(g.getState().mode,'playing');}
+ const t=RALLY_TRACKS[3],a=t.samples[2*34],b=t.samples[8*34];assert(Math.hypot(a.x-b.x,a.y-b.y)<.01);assert.equal(rallyBridgeLevel(t,{hint:a.index}),1);assert.equal(rallyBridgeLevel(t,{hint:b.index}),0);assert(!sameRallyDeck(t,{hint:a.index},{hint:b.index}));
+ const g=createWildboundRallyGame({seed:42});g.selectTrack('shadow');g.start();const d=g.exportSave();d.countdown=0;for(const [r,q] of [[d.player,a],[d.rivals[0],b]])Object.assign(r,{x:q.x,y:q.y,hint:q.index,heading:q.angle+Math.PI/2,lastDistance:q.distance,progress:q.distance,vx:0,vy:0,speed:0});
+ assert(g.importSave(d));g.setPaused(false);g.update(1/60,{});assert.equal(g.getState().collisions,0);assert(Math.abs(g.snapshot().player.hint-a.index)<4);
+});
+test('forest mud gap matches actual central contact and has two dry side lanes',()=>{
+ const t=RALLY_TRACKS[0],q=rallyPoint(t,.57*t.totalLength),near=nearestSample(t,q);assert.equal(rallySurface(t,near,q),'mud');
+ for(const side of [-1,1])assert.equal(rallySurface(t,near,{x:q.x+q.normalX*t.width*.43*side,y:q.y+q.normalY*t.width*.43*side}),'road');
+});
+test('legacy version two active race retains original road and exact car coordinates while new races use new geometry',()=>{
+ const g=createWildboundRallyGame({seed:42});g.selectTrack(1);g.start();const d=g.exportSave(),old=LEGACY_COURSES[1];
+ d.version=2;delete d.legacyCourse;
+ for(const [i,r] of [d.player,...d.rivals].entries()){const q=rallyPoint(old,100+i*40);Object.assign(r,{x:q.x,y:q.y,hint:q.index,lastDistance:100+i*40,progress:100+i*40,heading:q.angle+Math.PI/2});}
+ const restored=createWildboundRallyGame();assert(restored.importSave(d));assert.equal(restored.snapshot().track.name,'FROST PASS');assert.equal(restored.snapshot().player.x,d.player.x);assert(restored.exportSave().legacyCourse);
+ assert(restored.restart());assert.equal(restored.snapshot().track.name,'TIDELINE BEACH');
 });

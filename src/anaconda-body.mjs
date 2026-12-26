@@ -22,7 +22,7 @@ function resample(body) {
     const length = Math.hypot(b.x-a.x,b.y-a.y), t = clamp((wanted-walked)/(length||1),0,1);
     const p = body.segments[i] ||= {};
     p.x = a.x+(b.x-a.x)*t; p.y = a.y+(b.y-a.y)*t;
-    p.radius = i === 0 ? 16 : ANACONDA_RADIUS * Math.min(1, (ANACONDA_SEGMENTS-i)/9);
+    p.radius = i === 0 ? 16 : ANACONDA_RADIUS * Math.min(1, (ANACONDA_SEGMENTS-i)/9, .55+i*.095);
     left=Math.min(left,p.x-p.radius);right=Math.max(right,p.x+p.radius);top=Math.min(top,p.y-p.radius);bottom=Math.max(bottom,p.y+p.radius);
   }
   body.segments.length = ANACONDA_SEGMENTS;
@@ -94,7 +94,7 @@ export function anacondaBlocks(game,x,y,radius,elevation,from) {
     if(next.penetration<=0)continue;
     // A body moving beneath somebody must let them walk out of its footprint.
     const before=anacondaContact(e,from,radius);
-    if(before.penetration>0&&next.penetration<before.penetration-1e-6)continue;
+    if(before.penetration>0&&next.penetration<=before.penetration+.08)continue;
     return true;
   }
   return false;

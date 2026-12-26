@@ -288,29 +288,43 @@ export function drawStationLights(c,d,time,night,layer='both'){
 }
 
 const stationSets=new WeakMap();
-function seatStationCargo(world,entry,landing){
- const s=world.station,dx=landing.x-entry.x,dy=landing.y-entry.y,len2=dx*dx+dy*dy||1;
- const samples=platformSamples(world);
- for(const prop of s.props){
-  if(!['flower_tub','parcels','luggage_cart','trunks','brazier'].includes(prop.kind))continue;
-  // Leave the platform centre and the route from the doors clear.
-  const side=prop.kind==='luggage_cart'||prop.kind==='trunks'?1:prop.kind==='parcels'||prop.kind==='brazier'?-1:Math.sign(prop.x-s.x)||1;
-  const preferred={flower_tub:104,brazier:120,trunks:265}[prop.kind]??196;
-  const candidates=[];
-  for(const {near,far} of samples){
-   const x=Math.round(near.x*.37+far.x*.63),y=Math.round(near.y*.37+far.y*.63);
-   const u=clamp(((x-entry.x)*dx+(y-entry.y)*dy)/len2,0,1);
-   const distance=Math.hypot(x-entry.x-u*dx,y-entry.y-u*dy);
-   if(distance<82||Math.abs(x-s.x)<s.w/2+30&&Math.abs(y-s.y)<s.h/2+20)continue;
-   if(s.props.some(b=>b!==prop&&Math.hypot(b.x-x,b.y-y)<(b.kind==='brazier'||prop.kind==='brazier'?100:65)))continue;
-   const across=(x-entry.x)*entry.ny-(y-entry.y)*entry.nx;
-   candidates.push({x,y,score:Math.abs(distance-preferred)+(across*side<0?90:0)});
-  }
-  candidates.sort((a,b)=>a.score-b.score);
-  const spot=candidates.find(({x,y})=>[-26,0,26].every(u=>[-12,4].every(v=>stationHardscapeHeightAt(world,x+u,y+v)>0)));
-  if(spot)Object.assign(prop,{x:spot.x,y:spot.y});
- }
+// Native station baggage lives beside architectural walls or at the back edge
+// of the platform, never in the boarding corridor. No new collision shapes:
+ // stationAssetHouse uses these same ground anchors as painted subjects.
+const seatedKinds=new Set(['flower_tub','parcels','luggage_cart','trunks','brazier','owl_crate']);
+export function stationCargoClear(world,point,kind){
+ const s=world.station,entry=stationEntrance(s),landing=s.platformLanding||{x:s.x,y:s.platformY},dx=landing.x-entry.x,dy=landing.y-entry.y,len2=dx*dx+dy*dy||1;
+ const gap=(x,y)=>{const u=clamp(((x-entry.x)*dx+(y-entry.y)*dy)/len2,0,1);return Math.hypot(x-entry.x-u*dx,y-entry.y-u*dy);};
+ const half=kind==='luggage_cart'?28:23,depth=kind==='owl_crate'?13:16;
+ const probes=[-half,0,half].flatMap(u=>[-depth,4].map(v=>({x:point.x+u,y:point.y+v})));
+ return probes.every(q=>gap(q.x,q.y)>49&&stationEntrances(s).every(e=>{
+  const ax=(q.x-e.x)*e.nx+(q.y-e.y)*e.ny,across=(q.x-e.x)*e.ny-(q.y-e.y)*e.nx;
+  return ax<=-8||ax>128||Math.abs(across)>48;
+ })&&nearestTrainTrack(stationRoute(world),q.x,q.y).distance>world.gauge/2+61&&stationHardscapeHeightAt(world,q.x,q.y)>0&&
+ !(Math.abs(q.x-s.x)<s.w/2&&Math.abs(q.y-s.y)<s.h/2));
 }
+function seatStationCargo(world,entry,landing){
+ const s=world.station,samples=platformSamples(world),cargo=s.props.filter(p=>seatedKinds.has(p.kind)),placed=s.props.filter(p=>!seatedKinds.has(p.kind));
+ const points=[];
+ // Apron edge on the long facades, with generous room around all doors.
+ for(const y of [s.y+s.h/2+27,s.y-s.h/2-6])for(const offset of [-166,-110,110,166,-56,56])points.push({x:Math.round(s.x+offset),y:Math.round(y),wall:true});
+ // Back-most platform edges, with at least 65px of through-lane unoccupied.
+ for(const {near,far} of samples)points.push({x:Math.round(near.x*.18+far.x*.82),y:Math.round(near.y*.18+far.y*.82),wall:false});
+ for(const prop of cargo){
+  const options=points.filter(point=>stationCargoClear(world,point,prop.kind)&&!placed.some(other=>Math.hypot(other.x-point.x,other.y-point.y)<(other.kind==='brazier'||prop.kind==='brazier'?89:60)));
+  options.sort((a,b)=>(a.wall?0:1000)-(b.wall?0:1000)+Math.hypot(a.x-prop.x,a.y-prop.y)-Math.hypot(b.x-prop.x,b.y-prop.y));
+  const spot=options[0];
+  // Never preserve an obstructing cargo spawn merely because the site is small.
+  if(spot){Object.assign(prop,{x:spot.x,y:spot.y,seatedCargo:true,cargoAnchor:spot.wall?'wall':'platform-edge'});placed.push(prop);}
+ }
+ for(const prop of s.props.filter(p=>p.kind==='pennants')){
+  // Attach the string to the two posts at the front wall, away from its door.
+  const offsets=[-125,125],candidate=offsets.map(x=>({x:s.x+x,y:s.y+s.h/2+3})).find(q=>stationEntrances(s).every(e=>Math.hypot(q.x-e.x,q.y-e.y)>104));
+  if(candidate){Object.assign(prop,candidate,{stationAnchor:'facade-posts'});placed.includes(prop)||placed.push(prop);}
+ }
+ s.props=s.props.filter(p=>!seatedKinds.has(p.kind)||placed.includes(p));
+}
+
 export function railwayStations(d){
  if(d._stationContext||!d.wildLands)return d.station?[d]:[];
  if(d.activeRoom)return [];

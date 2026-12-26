@@ -230,11 +230,7 @@ export function tickPlayerPoison(g, dt) {
   }
 }
 
-export function tickHazards(g, dt) {
-  tickDestruction(g,dt);
-  tickMerchant(g,dt);
-  tickSnow(g,dt);
-  tickElementalFireballs(g,dt);
+export function tickFirePatches(g,dt){
   for (const f of g.firePatches || []) {
     f.life -= dt;
     f.tick -= dt;
@@ -262,6 +258,13 @@ export function tickHazards(g, dt) {
       }
   }
   g.firePatches = (g.firePatches || []).filter((f) => f.life > 0);
+}
+export function tickHazards(g, dt) {
+  tickDestruction(g,dt);
+  tickMerchant(g,dt);
+  tickSnow(g,dt);
+  tickElementalFireballs(g,dt);
+  tickFirePatches(g,dt);
   tickActorBurns(g,dt);
   for (const f of g.fireParticles) f.life -= dt;
   g.fireParticles = g.fireParticles.filter((f) => f.life > 0);
@@ -435,7 +438,7 @@ export function drawElementalFireballs(ctx,g) {
   }
 }
 
-export function drawHazards(ctx, g) {
+export function drawFirePatches(ctx,g){
   for (const f of g.firePatches || []) {
     ctx.fillStyle = f.color ? f.color+"50" : "#9c3b2670";
     ctx.fillRect(f.x, f.y, 32, 32);
@@ -444,6 +447,9 @@ export function drawHazards(ctx, g) {
     ctx.fillStyle = f.color ? "#e9c5ff" : "#ffd45d";
     ctx.fillRect(f.x + 12, f.y + 8, 5, 9);
   }
+}
+export function drawHazards(ctx, g) {
+  drawFirePatches(ctx,g);
   drawElementalFireballs(ctx,g);
   for (const c of g.lava) {
     ctx.fillStyle =

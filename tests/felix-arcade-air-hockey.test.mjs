@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {AIR_HOCKEY as C,createFelixAirHockeyEngine as make,sweptCircle,hockeyPanelToWorld,hockeyPanelVector,hockeyRankScore} from '../src/felix-arcade-air-hockey.mjs';
+import {AIR_HOCKEY as C,createFelixAirHockeyEngine as make,sweptCircle,hockeyPanelToWorld,hockeyPanelVector,hockeyRankScore,hockeySkaterPose,HOCKEY_DIFFICULTIES} from '../src/felix-arcade-air-hockey.mjs';
 const frame=(e,num=1)=>{for(let i=0;i<num;i++)e.tick(1/60);};
 function ready(match='duo',seed=10){const e=make({seed});e.start(match);frame(e,64);return e;}
 test('directed cabin engine starts, pauses, restarts and returns to lobby',()=>{
@@ -73,7 +73,7 @@ test('completed hockey wins score by CPU difficulty, margin and rally; unfinishe
 });
 
 test('rebalanced speed and puck sizes; touch target remains responsive',()=>{
- assert.equal(C.puckRadius,16);assert.equal(C.malletRadius,21);assert.equal(C.maxPuckSpeed,727.5);assert.equal(C.maxMalletSpeed,465);
+ assert.equal(C.puckRadius,16);assert.equal(C.malletRadius,21);assert.equal(C.maxPuckSpeed,727.5*.9);assert.equal(C.maxMalletSpeed,465*.9);
  const a=ready(),b=ready();const x=a.getState().mallets[0].x;a.setVector(0,1,0);b.setTarget(0,290,180);frame(a,1);frame(b,1);
  assert.ok(Math.abs(a.getState().mallets[0].x-x-C.maxMalletSpeed/60)<.01);assert.ok(b.getState().mallets[0].x-a.getState().mallets[0].x>1);
 });
@@ -82,9 +82,9 @@ test('larger disc scores in either mouth but cannot slip through the edge beside
  Object.assign(p,{x:side?C.width-20:20,y:C.height/2-C.goal/2+4,vx:dir*650,vy:0});frame(e,8);assert.deepEqual(e.getState().scores,[0,0]);assert.ok(p.x>=C.puckRadius-1&&p.x<=C.width-C.puckRadius+1);
  Object.assign(p,{x:side?C.width-10:10,y:C.height/2,vx:dir*650,vy:0});frame(e,5);assert.deepEqual(e.getState().scores,side?[1,0]:[0,1]);}
 });
-test('legacy small-puck checkpoint migrates velocity, rail and mallet clearances; v2 remains exact',()=>{
+test('legacy small-puck checkpoint migrates velocity, rail and mallet clearances; v3 remains exact',()=>{
  const a=ready(),old=a.exportSave();old.version=1;Object.assign(old.state.puck,{x:10,y:10,vx:960,vy:0});old.state.fastestShot=950;
- const b=make();assert.ok(b.importSave(old));assert.equal(b.getState().puck.vx,720);assert.equal(b.getState().puck.x,C.puckRadius);assert.equal(b.getState().puck.y,C.puckRadius);assert.equal(b.getState().fastestShot,712.5);
+ const b=make();assert.ok(b.importSave(old));assert.equal(b.getState().puck.vx,720*.9);assert.equal(b.getState().puck.x,C.puckRadius);assert.equal(b.getState().puck.y,C.puckRadius);assert.equal(b.getState().fastestShot,712.5*.9);
  const old2=a.exportSave();old2.version=1;const m=old2.state.mallets[0];Object.assign(old2.state.puck,{x:m.x,y:m.y-29,vx:0,vy:0});assert.ok(b.importSave(old2));assert.ok(Math.hypot(b.getState().puck.x-m.x,b.getState().puck.y-m.y)>=C.puckRadius+C.malletRadius);
  const c=make();assert.ok(c.importSave(b.exportSave()));assert.deepEqual(c.getState().puck,b.getState().puck);
 });
@@ -94,4 +94,29 @@ test('skater appearance is cosmetic only and persisted across restart/save; lega
  const {appearance:aa,...as}=a.getState(),{appearance:ba,...bs}=b.getState();assert.equal(aa,'mallets');assert.equal(ba,'skaters');assert.deepEqual(as,bs);
  const c=make();assert.ok(c.importSave(b.exportSave()));assert.equal(c.getState().appearance,'skaters');c.restart();assert.equal(c.getState().appearance,'skaters');
  const old=a.exportSave();old.version=1;delete old.state.appearance;assert.ok(c.importSave(old));assert.equal(c.getState().appearance,'mallets');
+});
+test('fresh easy CPU, exact ten-percent speed reductions and active classic save preference',()=>{
+ const a=make({seed:17});assert.equal(a.getState().difficulty,'rookie');assert.equal(HOCKEY_DIFFICULTIES[0].name,'EASY');
+ assert.equal(HOCKEY_DIFFICULTIES[0].speed,240*.9);assert.equal(HOCKEY_DIFFICULTIES[1].speed,315*.9);assert.equal(HOCKEY_DIFFICULTIES[2].speed,416.25*.9);
+ assert.equal(HOCKEY_DIFFICULTIES[0].serve,165*.9);assert.equal(HOCKEY_DIFFICULTIES[1].serve,195*.9);
+ a.start('solo','classic');frame(a,64);const d=a.exportSave();d.version=2;d.state.puck.vx=400;d.state.puck.vy=-200;d.state.fastestShot=710;
+ const b=make();assert(b.importSave(d));assert.equal(b.getState().difficulty,'classic');assert.equal(b.getState().puck.vx,360);assert.equal(b.getState().puck.vy,-180);assert.equal(b.getState().fastestShot,639);
+});
+test('skater side-facing landscape and forward/back portrait pose, animated idle and collision swing',()=>{
+ const a=ready(),s=a.getState(),m=s.mallets[0];
+ assert.deepEqual(hockeySkaterPose(m,0,s,false).direction,{x:1,y:0});assert.deepEqual(hockeySkaterPose(m,1,s,false).direction,{x:-1,y:0});
+ assert.deepEqual(hockeySkaterPose(m,0,s,true).direction,{x:0,y:-1});assert.deepEqual(hockeySkaterPose(m,1,s,true).direction,{x:0,y:1});
+ assert.notEqual(hockeySkaterPose(m,0,s,false).lean,hockeySkaterPose(m,0,{...s,time:s.time+.25},false).lean);
+ Object.assign(s.puck,{x:m.x+45,y:m.y,vx:-500,vy:0});frame(a,2);const hit=a.getStickSwings()[0];assert(hit&&hit.x>.8);assert(hockeySkaterPose(m,0,s,false,hit).swing);frame(a,20);assert.equal(a.getStickSwings()[0],null);
+});
+test('corner pin unseats puck from actual mallet overlap and does not repeatedly count fake rail banks',()=>{
+ const e=ready('solo',17),s=e.getState();s.difficulty='classic';s.serve=0;Object.assign(s.puck,{x:624,y:344,vx:0,vy:0});Object.assign(s.mallets[1],{x:616,y:336,vx:0,vy:0});s.lastHit=1;
+ let cleared=false;for(let i=0;i<240;i++){frame(e);const p=e.getState().puck,m=e.getState().mallets[1];if(p.x<580||p.y<300)cleared=true;assert(Number.isFinite(p.x)&&Number.isFinite(p.y));}
+ assert(cleared);assert(e.getState().bankShots[1]<12);
+});
+
+test('original legal Classic seed-17 100-second pilot no longer stalls lower-right nor inflates bank tally',()=>{
+ const h=make({seed:17});h.start('solo','classic');
+ for(let i=0;i<6000&&h.getState().mode==='playing';i++){const s=h.getState(),p=s.puck;const target=p.x<300?{x:p.x+Math.min(50,Math.max(-20,p.vx*.09)),y:p.y}:{x:110,y:180+(p.y-180)*.64};h.setTarget(0,target.x,target.y);h.tick(1/60);}
+ const s=h.getState();assert(s.bankShots[1]<200);assert(s.bestRally>10);assert(s.mode==='won'||Math.hypot(s.puck.vx,s.puck.vy)>30);
 });

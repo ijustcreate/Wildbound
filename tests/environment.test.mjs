@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "../src/core.mjs";
+import {squirrelTreeAnchors,tickSquirrelTree,squirrelRefugeTree} from "../src/squirrel-canopy.mjs";
 import {
   waterAt,
   harvest,
@@ -166,4 +167,16 @@ test("Named private chests survive saves and reject guest renaming", () => {
   g.openInventory(q, 1);
   g.inventoryAction(q, "rename:Mine");
   assert.equal(p.chestNames[1], "Weapons");
+});
+
+// First *actual* damaging harvest hit, not tree-depletion or a fake phase mutation.
+test('occupied tree immediately ejects the same live squirrel on the first real harvest contact',()=>{
+ const {g,p}=setup();const tree={id:'first-chop-refuge',kind:'tree',treeType:'oak',procedural:true,x:432,y:379,rootY:414,size:100,seed:7};
+ g.scenery=[tree];const base=propBase(tree);p.x=base.x-30;p.y=base.y-14;p.faceX=1;p.faceY=0;
+ const anchor=squirrelTreeAnchors(tree)[0];
+ const a={id:771,kind:'squirrel',hp:22,maxHp:22,speed:112,faction:'neutral',x:anchor.x,y:anchor.y,homeX:base.x,homeY:base.y+30,groundHeight:anchor.lift,faceX:0,faceY:1,state:'idle',squirrelTree:{phase:'perch',anchor,ground:{x:base.x,y:base.y+30},elapsed:0,duration:3,serial:1},squirrelForage:{phase:'eat',elapsed:.2,duration:2,serial:1}};
+ g.enemies=[a];p.faceX=-1;assert.equal(harvest(g,p,12,49),false);assert.equal(a.squirrelTree.phase,'perch');
+ p.faceX=1;assert.equal(harvest(g,p,12,49),true);assert.equal(tree.harvest,12);assert(!tree.falling);assert.equal(a.squirrelTree.phase,'drop');assert.equal(a.squirrelTree.leapOut,true);assert.equal(a.animationAction,'leap');assert.equal(a.hp,22);assert.equal(a.squirrelForage.phase,'idle');assert.equal(squirrelRefugeTree(g,a),null);
+ assert(g.enemies.includes(a));const startLift=a.groundHeight;let moved=false,escape=false;for(let i=0;i<60;i++){const x=a.x,y=a.y;tickSquirrelTree(g,a,.05,[p]);moved||=Math.hypot(a.x-x,a.y-y)>0;escape||=a.squirrelTree?.phase==='escape';assert(a.hp>0&&g.enemies.includes(a));if(a.squirrelTree?.phase==='ground'&&escape)break;}
+ assert(moved&&escape);assert.equal(a.groundHeight,0);assert(startLift>0);
 });

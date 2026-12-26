@@ -23,7 +23,7 @@ export function drawRainImpact(c,x,y,age,kind,wind=1){
  }
  c.restore();
 }
-export function drawWorldRain(c,g,camera,w,h,strength,{roofOnly=false,skipRoof=false,canopyAt=null}={}){
+export function drawWorldRain(c,g,camera,w,h,strength,{roofOnly=false,skipRoof=false,canopyAt=null,layer='all'}={}){
  if(strength<.01)return;
  const bounds=weatherBounds(camera,w,h),shelters=weatherShelters(g,bounds);
  const cell=Math.max(30,Math.ceil(25/camera.zoom)),time=g.time||0;
@@ -34,15 +34,18 @@ export function drawWorldRain(c,g,camera,w,h,strength,{roofOnly=false,skipRoof=f
   const x=i*cell+terrainHash(i+Math.floor(cycle),j+31)*cell,y=j*cell+terrainHash(i+61,j+Math.floor(cycle))*cell;
   const roof=rainRoofAt(shelters,x,y);
   if(roof==='sheltered'||roofOnly&&roof!=='roof'||skipRoof&&roof==='roof')continue;
-  const leaf=!roof&&canopyAt?.(x,y),contact=leaf??y;
+  const leaf=roof?null:canopyAt?.(x,y),contact=leaf??y;
   const wind=8+Math.sin(time*.55)*4;
   c.globalAlpha=(.52+.4*seed)*Math.min(1,strength*2);
   if(phase<.66){
+   if(layer==='ground')continue;
    const z=(1-phase/.66)*(64+seed*41),px=x+wind*z/70,py=contact-z;
    c.fillStyle=seed>.54?'#b1d0d3':'#89adb9';
    for(let k=0;k<3;k++)c.fillRect(Math.round(px-k*.6),Math.round(py+k*2),1,2);
   }else{
    const type=roof||(leaf!=null?'canopy':['water','shallow','floodbridge'].includes(waterAt(g,x,y))?'water':'ground');
+   const ground=type==='ground'||type==='water';
+   if(layer==='ground'&&!ground||layer==='air'&&ground)continue;
    drawRainImpact(c,x,contact,(phase-.66)/.34,type,wind/8);
   }
  }

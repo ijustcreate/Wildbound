@@ -229,8 +229,8 @@ export function createCrystalStackGame({canvas=null,seed=0x4c6a3351,highScore=0,
  if(canvas){canvas.width=W;canvas.height=H;if(c)c.imageSmoothingEnabled=false;}
  const baseSeed=finite(seed)>>>0, targetLines=clamp(Math.floor(finite(rules.targetLines)||100),1,10000);
  let high=Math.max(0,Math.floor(finite(highScore))),random=rng(baseSeed),disposed=false,mode='title',resumeMode='playing',clock=0,elapsed=0;
- let board=emptyBoard(),active=null,queue=[],held=null,holdUsed=false,score=0,lines=0,level=1,pieces=0,combo=-1,bestCombo=0,lastClear=0,quads=0,streak=0,spinClears=0,perfectClears=0,rotatedLast=false,spinPending=false,dropTrace=null,impact=null,prismBurst=null;
- let fallClock=0,lockClock=0,resets=0,clearClock=0,pendingRows=[],fx=[],banner='',bannerTime=0,prev={up:false,action:false,secondary:false,fire:false},hDir=0,hClock=0,didRepeat=false,sig='';
+ let board=emptyBoard(),active=null,queue=[],held=null,holdUsed=false,score=0,lines=0,level=1,pieces=0,combo=-1,bestCombo=0,lastClear=0,quads=0,streak=0,spinClears=0,perfectClears=0,rotatedLast=false,spinPending=false,dropTrace=null,impact=null,prismBurst=null,ripple=null;
+ let fallClock=0,lockClock=0,resets=0,clearClock=0,pendingRows=[],fx=[],banner='',bannerTime=0,prev={up:false,action:false,secondary:false,fire:false,drop:false},hDir=0,hClock=0,didRepeat=false,sig='';
  function getState(){return {title:'CRYSTAL STACK',mode,score,highScore:high,lines,level,pieces,combo:Math.max(0,combo),bestCombo,lastClear,quads,time:elapsed,targetLines,stratum:stratum(level).name,streak,spinClears,perfectClears,hold:held,holdLabel:held?'SWAP':'HOLD',next:queue.slice(0,3),canHold:!holdUsed,paused:mode==='paused'};}
  function notify(force=false){if(disposed||!onStateChange)return;const s=getState();const key=JSON.stringify([s.mode,s.score,s.highScore,s.lines,s.level,s.pieces,s.combo,s.bestCombo,s.lastClear,s.quads,s.streak,s.spinClears,s.perfectClears,s.hold,s.canHold,s.next,Math.floor(s.time)]);if(force||key!==sig){sig=key;onStateChange(s);}}
  function addScore(n){score+=n;high=Math.max(high,score);}
@@ -243,8 +243,8 @@ export function createCrystalStackGame({canvas=null,seed=0x4c6a3351,highScore=0,
   return true;
  }
  function start(newSeed=baseSeed){
-  if(disposed)return false;random=rng(finite(newSeed)>>>0);mode='playing';resumeMode='playing';elapsed=score=lines=pieces=lastClear=quads=bestCombo=0;level=1;combo=-1;streak=spinClears=perfectClears=0;rotatedLast=spinPending=false;dropTrace=null,impact=null,prismBurst=null;
-  board=emptyBoard();queue=[];active=null;held=null;holdUsed=false;fallClock=lockClock=resets=clearClock=0;pendingRows=[];fx=[];banner='';bannerTime=0;prev={up:false,action:false,secondary:false,fire:false};hDir=hClock=0;didRepeat=false;sig='';spawn();notify(true);return true;
+  if(disposed)return false;random=rng(finite(newSeed)>>>0);mode='playing';resumeMode='playing';elapsed=score=lines=pieces=lastClear=quads=bestCombo=0;level=1;combo=-1;streak=spinClears=perfectClears=0;rotatedLast=spinPending=false;dropTrace=null,impact=null,prismBurst=null,ripple=null;
+  board=emptyBoard();queue=[];active=null;held=null;holdUsed=false;fallClock=lockClock=resets=clearClock=0;pendingRows=[];fx=[];banner='';bannerTime=0;prev={up:false,action:false,secondary:false,fire:false,drop:false};hDir=hClock=0;didRepeat=false;sig='';spawn();notify(true);return true;
  }
  function restart(){return start();}
  function setPaused(value=true){
@@ -271,11 +271,31 @@ export function createCrystalStackGame({canvas=null,seed=0x4c6a3351,highScore=0,
  function ghost(){
   if(!active)return null;const q={...active};while(canPlace(board,{...q,y:q.y+1}))q.y++;return q;
  }
- function landing(cells,v,locked=true){
-  impact={cells:cells.map(([x,y])=>[x,y]),v,locked,t:0,duration:.18};
+ function landing(cells,v,locked=true,strength=1){
+  impact={cells:cells.map(([x,y])=>[x,y]),v,locked,t:0,duration:.18,strength};
+  // Trace pressure through existing occupied support columns. Visual only:
+  // no mutation to board, occupied cells, placement, or score.
+  const points=new Map(),has=(x,y)=>cells.some(([a,b])=>a===x&&b===y);
+  for(const [x,y] of cells){
+   if(has(x,y+1)||!board[y+1]?.[x])continue;
+   for(let depth=0;depth<4&&board[y+1+depth]?.[x];depth++){
+    const row=y+1+depth;const put=(cx,cy,d,scale)=>{const key=cy*COLS+cx,old=points.get(key);if(!old||scale>old.scale)points.set(key,{x:cx,y:cy,delay:d*.028,scale});};
+    put(x,row,depth,strength*Math.pow(.65,depth));
+    if(depth<2)for(const dx of [-1,1])if(board[row]?.[x+dx]&&!has(x+dx,row))put(x+dx,row,depth+1,strength*.45*Math.pow(.65,depth));
+   }
+  }
+  if(points.size)ripple={cells:[...points.values()],t:0,duration:.31,strength};
+ }
+ function drawContact(x,y,v,contact){
+  const k=clamp((ripple.t-contact.delay)/.20,0,1);
+  if(k<=0||k>=1){tile(c,BX+x*CELL,BY+y*CELL,v,CELL);return;}
+  // Two native pixels of compression on hard contact, then a small rebound.
+  const pulse=k<.30?Math.sin(k/.30*Math.PI/2):k<.63?Math.cos((k-.30)/.33*Math.PI)*.75+.25:-.5*Math.sin((1-k)/.37*Math.PI/2);
+  const sy=1-.25*contact.scale*pulse,sx=1+.12*contact.scale*pulse;
+  const px=BX+x*CELL,py=BY+y*CELL;c.save();c.beginPath();c.rect(BX,BY,COLS*CELL,ROWS*CELL);c.clip();c.translate(px+CELL/2,py+CELL);c.scale(sx,sy);c.translate(-px-CELL/2,-py-CELL);tile(c,px,py,v,CELL);c.restore();
  }
  function drawImpact(p){
-  const k=clamp(p.t/p.duration,0,1),squash=k<.38?1-.25*(k/.38):k<.72?.75+.37*((k-.38)/.34):1.12-.12*((k-.72)/.28);
+  const k=clamp(p.t/p.duration,0,1),raw=k<.38?1-.25*(k/.38):k<.72?.75+.37*((k-.38)/.34):1.12-.12*((k-.72)/.28),squash=1+(raw-1)*(p.strength??1);
   const sx=1+(1-squash)*.6,xMid=(Math.min(...p.cells.map(([x])=>x))+Math.max(...p.cells.map(([x])=>x))+1)*CELL/2+BX;
   const bottom=BY+(Math.max(...p.cells.map(([,y])=>y))+1)*CELL;
   c.save();c.beginPath();c.rect(BX,BY,COLS*CELL,ROWS*CELL);c.clip();
@@ -300,7 +320,7 @@ export function createCrystalStackGame({canvas=null,seed=0x4c6a3351,highScore=0,
  function finishClear(){
   if(!pendingRows.length)return;
   const num=pendingRows.length;
-  shatter(pendingRows);impact=null;
+  shatter(pendingRows);impact=null;ripple=null;
   // MIT source removeLine's gravity-preserving row shift, adapted to collect
   // all complete rows before clearing (flash phase), then compact bottom-up.
   // Sequential write/read pointers preserve the exact order of uncleared rows.
@@ -345,36 +365,36 @@ export function createCrystalStackGame({canvas=null,seed=0x4c6a3351,highScore=0,
   hClock+=dt;let interval=didRepeat?ARR:DAS;
   while(hClock>=interval){hClock-=interval;move(dir,0,true);didRepeat=true;interval=ARR;}
  }
- function advanceStep(dt,soft){
+ function advanceStep(dt,soft,slow){
   if(pendingRows.length){clearClock-=dt;if(clearClock<=0)finishClear();return;}
   if(!active)return;
   const interval=soft?Math.min(SOFT_FALL,Math.max(.055,BASE_FALL*Math.pow(.82,level-1))):Math.max(.055,BASE_FALL*Math.pow(.82,level-1));
-  fallClock+=dt;
+  fallClock+=dt*(slow&&!soft?.75:1);
   while(fallClock>=interval&&active){
-   fallClock-=interval;if(move(0,1)){if(soft){addScore(1);if(grounded())landing(pieceCells(active),value(active.type),false);}}
+   fallClock-=interval;if(move(0,1)){if(soft)addScore(1);if(grounded())landing(pieceCells(active),value(active.type),false,soft?.72:.48);}
    else{fallClock=0;break;}
   }
   if(active&&grounded()){lockClock+=dt;if(lockClock>=LOCK_DELAY)lock();}
   else if(active)lockClock=0;
  }
- function animateFx(dt){if(impact&&(impact.t+=dt)>=impact.duration)impact=null;if(prismBurst&&(prismBurst.t+=dt)>=prismBurst.duration)prismBurst=null;for(const p of fx){p.t-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=90*dt;}fx=fx.filter(p=>p.t>0);bannerTime=Math.max(0,bannerTime-dt);if(dropTrace){dropTrace.t-=dt;if(dropTrace.t<=0)dropTrace=null;}}
+ function animateFx(dt){if(ripple&&(ripple.t+=dt)>=ripple.duration)ripple=null;if(impact&&(impact.t+=dt)>=impact.duration)impact=null;if(prismBurst&&(prismBurst.t+=dt)>=prismBurst.duration)prismBurst=null;for(const p of fx){p.t-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=90*dt;}fx=fx.filter(p=>p.t>0);bannerTime=Math.max(0,bannerTime-dt);if(dropTrace){dropTrace.t-=dt;if(dropTrace.t<=0)dropTrace=null;}}
  function update(delta=0,input={}){
   if(disposed)return false;const dt=clamp(finite(delta),0,.25);clock+=dt;
   const x=finite(input.x),y=finite(input.y),up=y<-.55,dir=Math.abs(x)>.45?Math.sign(x):0,soft=y>.48;
-  const keys={up,action:!!input.action,secondary:!!input.secondary,fire:!!input.fire};
+  const keys={up,action:!!input.action,secondary:!!input.secondary,fire:!!input.fire,drop:!!input.drop};
   const edge=k=>keys[k]&&!prev[k];
   if(mode!=='playing'){prev=keys;return true;}
   elapsed+=dt;animateFx(dt);
   // Menu/hold/rotation/hard drop use edges; repeat is only for translation/down.
   if(active&&edge('secondary'))holdPiece();
-  if(active&&edge('up'))rotate(1);
+  if(active&&edge('action'))rotate(1);
   else if(active&&edge('fire'))rotate(-1);
-  const dropped=active&&edge('action')&&hardDrop();
+  const dropped=active&&edge('drop')&&hardDrop();
   prev=keys;
   if(!dropped&&active)stepHorizontal(dt,dir);
   else if(!dir){hDir=hClock=0;didRepeat=false;}
   // Deterministic fixed substep for lock delay, gravity and row clearing.
-  let left=dt;while(left>1e-7&&mode==='playing'){const step=Math.min(left,1/120);advanceStep(step,soft&&!dropped);left-=step;}
+  let left=dt;while(left>1e-7&&mode==='playing'){const step=Math.min(left,1/120);advanceStep(step,soft&&!dropped,up&&!dropped);left-=step;}
   notify();return true;
  }
  function drawGame(){
@@ -386,7 +406,7 @@ export function createCrystalStackGame({canvas=null,seed=0x4c6a3351,highScore=0,
   bevelWell(c,a);
   for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
    const px=BX+x*CELL,py=BY+y*CELL;rect(c,px+1,py+1,CELL-1,CELL-1,(x+y)%2?'#12202c':'#0e1b28');
-   if(board[y][x]&&!(impact?.locked&&impact.cells.some(([a,b])=>a===x&&b===y)))tile(c,px,py,board[y][x],CELL);
+   if(board[y][x]&&!(impact?.locked&&impact.cells.some(([a,b])=>a===x&&b===y))){const contact=ripple?.cells.find(q=>q.x===x&&q.y===y);if(contact)drawContact(x,y,board[y][x],contact);else tile(c,px,py,board[y][x],CELL);}
   }
   if(impact?.locked)drawImpact(impact);if(dropTrace){c.save();c.globalAlpha=Math.min(.25,dropTrace.t*1.9);for(const [x,y] of dropTrace.cells)rect(c,BX+x*CELL+3,BY+Math.max(0,y)*CELL,3,Math.min((ROWS-Math.max(0,y))*CELL,dropTrace.distance*CELL),dropTrace.color);c.restore();}
   if(pendingRows.length)for(const y of pendingRows){
@@ -423,23 +443,24 @@ export function createCrystalStackGame({canvas=null,seed=0x4c6a3351,highScore=0,
   panel(c,14,28,122,56,'SCORE','#cce4d5',a);
   text(c,fmt(score),75,49,'#e4f7cf',2,'center');
   text(c,'BEST '+fmt(high),75,70,'#8aaea9',1,'center');
-  panel(c,14,89,122,63,a.name,'#d4e1c7',a);
+  panel(c,14,89,122,58,a.name,'#d4e1c7',a);
   text(c,'LEVEL',22,108,'#a5bdc0',1);text(c,level,126,108,'#f0ddb1',1,'right');
   text(c,'LINES',22,121,'#a5bdc0',1);text(c,lines+'/'+targetLines,126,121,'#d2f3d3',1,'right');
-  rect(c,22,135,106,7,'#172630');
-  for(let k=0;k<5;k++){const seg=Math.min(1,Math.max(0,(lines/targetLines)*5-k));rect(c,23+k*21,136,19,5,'#293d48');if(seg)rect(c,23+k*21,136,Math.round(19*seg),5,palette[CRYSTAL_STACK_STRATA[k].gem].mid);rect(c,23+k*21,136,Math.round(19*seg),1,palette[CRYSTAL_STACK_STRATA[k].gem].light);}
-  panel(c,14,157,122,45,'RECORD','#cce4d5',a);
-  text(c,'TIME '+timeFmt(elapsed),22,177,'#c9dedf');
-  text(c,'CHAIN '+streak+'  T '+spinClears+'  Q '+quads,22,190,'#c9dedf');
+  rect(c,22,132,106,7,'#172630');
+  for(let k=0;k<5;k++){const seg=Math.min(1,Math.max(0,(lines/targetLines)*5-k));rect(c,23+k*21,133,19,5,'#293d48');if(seg)rect(c,23+k*21,133,Math.round(19*seg),5,palette[CRYSTAL_STACK_STRATA[k].gem].mid);rect(c,23+k*21,133,Math.round(19*seg),1,palette[CRYSTAL_STACK_STRATA[k].gem].light);}
+  panel(c,14,152,122,45,'RECORD','#cce4d5',a);
+  text(c,'TIME '+timeFmt(elapsed),22,172,'#c9dedf');
+  text(c,'CHAIN '+streak+'  T '+spinClears+'  Q '+quads,22,185,'#c9dedf');
   panel(c,250,28,120,50,held?'SWAP':'HOLD',holdUsed?'#829a9b':'#abdcc4',a);
   displayPiece(c,held,256,45,108,29,8,!holdUsed);
   panel(c,250,83,120,77,'NEXT','#cce4d5',a);
   for(let i=0;i<3;i++){
    const y=100+i*18;rect(c,258,y,104,16,(i===0?'#1a3b43':'#152933'));text(c,String(i+1),263,y+5,'#65858e');displayPiece(c,queue[i],277,y,77,16,7,i===0);
   }
-  panel(c,250,165,120,37,'CONTROLS','#cce4d5',a);
-  text(c,held?'A DROP / X SWAP':'A DROP / X HOLD',310,183,'#becfd0',1,'center');
-  text(c,'UP TURN / DOWN SOFT',310,193,'#8fabb4',1,'center');
+  panel(c,250,165,120,45,'CONTROLS','#cce4d5',a);
+  text(c,held?'A TURN / X SWAP':'A TURN / X HOLD',310,183,'#becfd0',1,'center');
+  text(c,'Y DROP / DOWN SOFT',310,191,'#8fabb4',1,'center');
+  text(c,'UP SLOW FALL',310,201,'#a6d9d3',1,'center');
   if(bannerTime>0&&banner){const bw=Math.max(98,textWidth(banner)+8);rect(c,192-bw/2,8,bw,12,'#173c45');text(c,banner,192,10,'#fff0b8',1,'center');}
   // Corner highlights and serial grid ticks.
   for(let j=0;j<ROWS;j+=5){rect(c,141,BY+j*CELL,2,1,'#d0e8bc');rect(c,241,BY+j*CELL,2,1,'#d0e8bc');}
@@ -456,10 +477,7 @@ export function createCrystalStackGame({canvas=null,seed=0x4c6a3351,highScore=0,
   text(c,'CRYSTAL',193,73,'#132c32',3,'center');text(c,'CRYSTAL',192,71,'#bfe7d8',3,'center');
   text(c,'STACK',193,95,'#1a3843',4,'center');text(c,'STACK',192,93,'#f0d9a0',4,'center');
   text(c,'BUILD. CLEAR. DESCEND.',192,126,'#a8c7c6',1,'center');
-  rect(c,116,153,152,26,'#537777');rect(c,118,155,148,22,'#17323d');
-  text(c,'PRESS START',192,161,'#fff2b8',2,'center');
-  text(c,'BEST '+fmt(high),192,185,'#aec6c7',1,'center');
-  text(c,targetLines+'-LINE CHALLENGE',192,198,'#759999',1,'center');
+  text(c,'BEST '+fmt(high)+' / '+targetLines+' LINES',192,146,'#aec6c7',1,'center');
  }
  function draw(){
   if(disposed||!c)return false;
@@ -479,7 +497,7 @@ export function createCrystalStackGame({canvas=null,seed=0x4c6a3351,highScore=0,
   if(disposed||!['playing','paused'].includes(mode))return null;
   return {v:1,kind:'crystal-stack',targetLines,random:random.state(),board:board.map(row=>Array.from(row)),active:active?{...active}:null,queue:queue.slice(),held,holdUsed,score,high,lines,level,pieces,combo,bestCombo,lastClear,quads,streak,spinClears,perfectClears,rotatedLast,spinPending,elapsed,clock,fallClock,lockClock,resets,clearClock,pendingRows:pendingRows.slice(),banner,bannerTime};
  }
- function importSave(save){
+ function importSave(save,validateOnly=false){
   const validNum=(v,max=1e9,min=0)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
   const int=(v,max,min=0)=>Number.isInteger(v)&&validNum(v,max,min);
   if(disposed||!save||save.v!==1||save.kind!=='crystal-stack'||save.targetLines!==targetLines||!int(save.random,0xffffffff)||!Array.isArray(save.board)||save.board.length!==ROWS||save.board.some(row=>!Array.isArray(row)||row.length!==COLS||row.some(n=>!int(n,7))))return false;
@@ -489,11 +507,12 @@ export function createCrystalStackGame({canvas=null,seed=0x4c6a3351,highScore=0,
   const nextBoard=save.board.map(row=>Uint8Array.from(row)),q=save.active;
   if(q){if(!IDS.includes(q.type)||!int(q.x,COLS,-4)||!int(q.y,ROWS,-4)||!int(q.rotation,3)||save.pendingRows.length||!canPlace(nextBoard,q))return false;}
   else if(!save.pendingRows.length||save.pendingRows.some(y=>!nextBoard[y].every(Boolean)))return false;
+  if(validateOnly)return true;
   board=nextBoard;active=q?{type:q.type,x:q.x,y:q.y,rotation:q.rotation}:null;queue=save.queue.slice();held=save.held;holdUsed=save.holdUsed;random=rng(save.random);
   ({score,lines,level,pieces,combo,bestCombo,lastClear,quads,streak,spinClears,perfectClears,rotatedLast,spinPending,elapsed,clock,fallClock,lockClock,resets,clearClock,banner,bannerTime}=save);
-  high=Math.max(high,save.high,score);pendingRows=save.pendingRows.slice();fx=[];dropTrace=null,impact=null,prismBurst=null;prev={up:false,action:false,secondary:false,fire:false};hDir=hClock=0;didRepeat=false;mode='paused';resumeMode='playing';notify(true);return true;
+  high=Math.max(high,save.high,score);pendingRows=save.pendingRows.slice();fx=[];dropTrace=null,impact=null,prismBurst=null,ripple=null;prev={up:false,action:false,secondary:false,fire:false,drop:false};hDir=hClock=0;didRepeat=false;mode='paused';resumeMode='playing';notify(true);return true;
  }
- function inspect(){return {state:getState(),board:board.map(row=>Array.from(row)),active:active?{...active,cells:pieceCells(active)}:null,ghost:ghost(),held,holdUsed,queue:queue.slice(),pendingRows:pendingRows.slice(),lockClock,fallClock,resets,disposed,effects:{impact:impact?{t:impact.t,locked:impact.locked}:null,burst:prismBurst?{quad:prismBurst.quad,t:prismBurst.t}:null,shards:fx.length}};}
+ function inspect(){return {state:getState(),board:board.map(row=>Array.from(row)),active:active?{...active,cells:pieceCells(active)}:null,ghost:ghost(),held,holdUsed,queue:queue.slice(),pendingRows:pendingRows.slice(),lockClock,fallClock,resets,disposed,effects:{ripple:ripple?{t:ripple.t,strength:ripple.strength,cells:ripple.cells.map(v=>({...v}))}:null,impact:impact?{t:impact.t,locked:impact.locked}:null,burst:prismBurst?{quad:prismBurst.quad,t:prismBurst.t}:null,shards:fx.length}};}
  function dispose(){if(disposed)return false;disposed=true;active=null;queue=[];board=emptyBoard();fx=[];pendingRows=[];c=null;return true;}
- notify(true);return Object.freeze({getState,start,restart,setPaused,dispose,draw,update,inspect,exportSave,importSave,assetsReady:Promise.resolve([])});
+ notify(true);return Object.freeze({getState,start,restart,setPaused,dispose,draw,update,inspect,exportSave,importSave,validateSave:save=>importSave(save,true),assetsReady:Promise.resolve([])});
 }

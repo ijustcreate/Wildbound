@@ -1,3 +1,5 @@
+import {drawShoreRockFoam} from './shore-rock-foam.mjs';
+
 import {beats} from './pixel-beats.mjs';
 import {drawShoreStarfish} from './shore-starfish-art.mjs';
 import {fillStrips,washColors,oceanWashPaths} from './ocean-wash.mjs';
@@ -483,10 +485,11 @@ export function drawWildWater(c,g,area,{wet,ocean,inland,lake,lagoon,coastalShal
   drawWaterGlints(c,area,lagoon,time,false);
  }
 
- if(!freshBanks.length&&!coastalBanks.length)return;
+ if(!freshBanks.length&&!coastalBanks.length&&!coastalShallows)return;
  return ()=>{
   if(freshBanks.length)drawFreshwaterBanks(c,freshBanks,time);
   if(coastalBanks.length)drawOceanWash(c,coastalBanks,time);
+  if(coastalBanks.length||coastalShallows){c.save();c.clip(wet);drawShoreRockFoam(c,g.trainTest?.visibleForest||g.scenery,{left,top,right:left+width,bottom:top+height},time,(x,y)=>wildOceanAt(x,y));c.restore();}
  };
 }
 

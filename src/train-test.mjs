@@ -12,7 +12,7 @@ import {tickCabin} from './rv-cabin.mjs';
 import {interactHouseVehicle,houseVehicleEntry,houseVehicleForPlayer} from './house-vehicles.mjs';
 import {observeFlooHearth} from './floo-travel.mjs';
 import {ALLEY_SHOP_HEARTH as DISCOVERY_SHOP} from './diagon-alley.mjs';
-import {tickWhaleOcean,whaleRoomStep} from './whale.mjs';
+import {tickWhaleOcean,whaleRoomStep,inWhale} from './whale.mjs';
 import {castFishing,tickFishing} from './water-fishing.mjs';
 import {equippedShield} from './items.mjs';
 import {tickMini} from './miniature-railway.mjs';
@@ -28,6 +28,7 @@ import {VAULTS,vaultBlocked,cemeteryPrompt,useCemetery} from './cemetery-vaults.
 import {lichTreasurePrompt} from './lich-treasure.mjs';
 import {DEN,denBlocked,tickDen,bundleTarget,cutBundle} from './spider-den.mjs';
 import {editedCollision} from './live-world-grid.mjs';
+import {pickWildMushroom} from './wild-plant-harvest.mjs';
 import {pickPumpkin} from './pumpkins.mjs';
 import {tickPartyResurrections} from './resurrection.mjs';
 import {atSleepTent,requestCampSleep} from './camp-sleep.mjs';
@@ -38,7 +39,7 @@ import {CAMP as HOLLOW_TENTS} from './fossil-hollow-art.mjs';
 import {nearbyStationTreat,feedStationCat} from './railway-station.mjs';
 import {nearbyCampsite,interactCampsite,campLogPrompt,tickCampLog} from './wild-campsite.mjs';
 import {trainEngineProfile} from './train-construction.mjs';
-import {emergencyTrainBrake,trainBrakingPower,tickTrainJourney,tickTrainRest,trainCarName,resetTrainJourney} from './train-journey.mjs';
+import {emergencyTrainBrake,ringTrainBell,trainBrakingPower,tickTrainJourney,tickTrainRest,trainCarName,resetTrainJourney} from './train-journey.mjs';
 import {cancelConductorDestination,unattendedTrainSpeed,finishUnattendedStop} from './train-autostop.mjs';
 import {advanceRailwayTicket,cancelRailwayTicket,finishRailwayTicket} from './train-ticket-service.mjs';
 import {tickTrainConductor,nearbyTrainConductor,interactTrainConductor,tickTrainConductorDialogue} from './train-conductor.mjs';
@@ -149,7 +150,7 @@ import {tickHogwartsDirections} from './hogwarts-portrait-directions.mjs';
 import {scoobyCase,scoobyCaseBlocked} from './scooby-case-layout.mjs';
 import {interactScoobyTunnel,scoobyTunnelPrompt,tickScoobyTunnel} from './scooby-tunnel-cases.mjs';
 import {greyhavenCastPrompt,interactGreyhavenCast,tickGreyhavenCast} from './greyhaven-cast.mjs';
-import {brinebellPrompt,interactBrinebell,tickBrinebell} from './brinebell.mjs';
+import {brinebellPrompt,interactBrinebell,tickBrinebell,validBrinebellDialogue} from './brinebell.mjs';
 import {inTrial,trialPrompt,interactTrial,tickTrial} from './sister-trial.mjs';
 import {trialRoom,trialBlocked} from './sister-layout.mjs';
 import {reedwatchPrompt,interactReedwatch,tickReedwatch} from './reedwatch.mjs';
@@ -174,9 +175,11 @@ import {onCourt,courtBlocked,courtWater} from './maple-court.mjs';
 import {updateFinalExploration,wardBlocks} from './final-expedition.mjs';
 import {tickWildBiomeSpawns,syncWildWebs} from './wild-biome-spawns.mjs';
 import {tickImpHazards} from './imps.mjs';
-import {tickElementalFireballs,tickPlayerPoison,tickStampede} from './hazards.mjs';
+import {tickElementalFireballs,tickFirePatches,tickPlayerPoison,tickStampede} from './hazards.mjs';
+import {tickWetWeather} from './wet-weather.mjs';
 import {tickActorBurns} from './burn-status.mjs';
 import {coastalSiteBlocked} from './wild-coastal-sites.mjs';
+import {tickMireheartCaptive} from './mireheart-engulf.mjs';
 import {interactWildSlimeCheckpoint,tickWildSlimeHollow,wildSlimeCheckpointPrompt} from './wild-slime-hollow.mjs';
 import {tickMoonveilSanctuary} from './wild-runic-sanctuary.mjs';
 import {beachPrompt,searchFallenStar,impactBlocked} from './fallen-star-beach.mjs';
@@ -187,7 +190,7 @@ import {redwoodGroundBlocked} from './redwood-layout.mjs';
 import {interactSunstone,sunstonePrompt} from './excalibur.mjs';
 import {interactRedwoodLake,interactRedwoodQuest,redwoodLakePrompt,redwoodQuestPrompt} from './redwood-quest.mjs';
 import {interactRedwoodClimb,moveRedwoodCanopy,redwoodCanopyActive,redwoodClimbPrompt,tickRedwoodGuide} from './redwood-traversal.mjs';
-import {catchableWildCoastalCritter,tickWildCoastalCritters} from './wild-coastal-critters.mjs';
+import {catchableWildCoastalCritter,tickWildCoastalCritters,tickWildCoastalPelicans} from './wild-coastal-critters.mjs';
 import {ambientDelta} from './simulation-cadence.mjs';
 import {inQuidditch,interactQuidditchScene,quidditchScenePrompt,tickQuidditchScene} from './quidditch-scene.mjs';
 import {quidditchFieldBlocked} from './quidditch-layout.mjs';
@@ -200,7 +203,7 @@ import {interactDiagonArena,tickDiagonArena} from './diagon-arena.mjs';
 import {hogsmeadeBlocked,hogsmeadePrompt,interactHogsmeade} from './hogsmeade.mjs';
 import {tickLupin} from './remus-lupin.mjs';
 import {tickShackBoggart} from './hogsmeade-boggart.mjs';
-import {controllerButtonNames,trainCabButtons} from './controls.mjs';
+import {controllerButtonNames,trainCabButtons,trainCabSignal} from './controls.mjs';
 import {railwayForestBlocked} from './railway-forest.mjs';
 import {railwaySurface,railwayTravelSurface} from './railway-water.mjs';
 import {expireEffects} from './particles.mjs';
@@ -551,6 +554,7 @@ export function trainInteraction(g,p,cs=null){
  if(!r&&openTrainTicketDialogue(g,p))return true;
  if(!r&&interactHogsmeade(g,p))return true;
  if(!r&&interactTideglass(g,p))return true;
+ if(!r&&t.design.wildLands&&pickWildMushroom(g,p))return true;
  if(!r&&t.design.wildLands&&!t.design.activeRoom&&pickPumpkin(g,p))return true;
  if(!r&&interactLagoonMermaid(g,p))return true;
  if(!r&&interactBayouGoblin(g,p))return true;
@@ -714,7 +718,7 @@ function worldTrainPrompt(g,p){
  if(r.driving){
   if(p.device==='keyboard')return 'J LEAVE CONTROLS · W/S OR ↑↓ THROTTLE · F WHISTLE · SPACE BRAKE';
   const buttons=trainCabButtons(g.mapping),label=action=>names[buttons[action]]||'BUTTON '+buttons[action];
-  return label('jump')+' LEAVE CONTROLS · LEFT STICK / D-PAD ↑↓ THROTTLE · '+label('attack')+' WHISTLE · '+label('dodge')+' BRAKE';
+  return label('jump')+' LEAVE CONTROLS · LEFT STICK / D-PAD ↑↓ THROTTLE · '+label('attack')+' WHISTLE · '+label('dodge')+' BRAKE'+' · '+(names[7]||'RT')+' + '+label('attack')+' BELL';
  }
  if(r.gangway)return 'GANGWAY · '+trainCarName(cs[r.car],true).toUpperCase()+' → '+trainCarName(cs[r.gangway.to],true).toUpperCase();
  const c=cs[r.car];
@@ -921,6 +925,7 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
  const t=g.trainTest,d=t.design;
  syncWildIceWater(t,p,controlledFollower(g,p)||p);
  const old=t.previous.get(p.id)||{},input=trainPlayerInput(g,p,inputs,old);
+ if(tickMireheartCaptive(g,p,dt,input,old)){t.previous.set(p.id,{...input});g.tickPlayerCombatTimers?.(p,dt);g.tickHeroVitals?.(p,dt);return;}
   if(input.interact&&!old.interact&&nearAlienEntrance(g,p)){t.previous.set(p.id,{...input});if(interactAlienCave(g,p))return;}
   const social=p.fate==='zombie'&&input.interact&&!old.interact&&/talk|speak|chat|greet|merchant|banker|conversation|shop|gringotts/i.test(trainPrompt(g,p)||'');
   const use=input.interact&&!old.interact&&!social&&!p.underWildIce;let jump=input.jump&&!old.jump;
@@ -930,7 +935,7 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
    // Each new jump press only strikes when the swimmer has floated to the
    // underside of the ice; a deep diver must first release Dive and rise.
    // A held key cannot repeat.
-   if(jump&&atWildIceCeiling(p,input)&&!p.ui&&!p.stun&&!p.rooted&&!p.sleeping&&hitNativeWildIceCeiling(t,p.x,p.y))delete p.underWildIce;
+   if(jump&&atWildIceCeiling(p,input)&&!p.ui&&!p.stun&&!p.rooted&&!p.sleeping&&hitNativeWildIceCeiling(t,p.x,p.y,cue=>g.onSound?.(cue,p)))delete p.underWildIce;
    input.jump=false;jump=false;input.dodge=false;p.dashTime=p.dashRecovery=0;
   }
   observeFlooHearth(g,p,DISCOVERY_SHOP);
@@ -977,6 +982,7 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
    }
    p.trainVisualLift=p.trainGround;return;
   }
+  if(p.ui?.brinebell&&!validBrinebellDialogue(g,p)){p.ui=null;p.consumeInput=false;}
   if(p.ui){
    p.charge=0;p.moving=false;
    if(p.ui.hockeyCoach)tickHockeyCoachDialogue(g,p);
@@ -1097,15 +1103,17 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
   // tickJump reaches contact only once per airtime. The world foot, before
   // this frame's horizontal displacement, owns the shared fatigue tile.
   if(jumpBeforeMovement>0&&!p.jumpHeight&&p.landTime>0&&!p.swimming&&!p.trainRide&&!p.pirateRide&&!p.vehicleId&&!p.broomMount&&!p.wingHover&&!p.room&&!p.groundHeight)
-   hitNativeWildIce(t,p.x,p.y);
+   hitNativeWildIce(t,p.x,p.y,cue=>g.onSound?.(cue,p));
   if(moveScale>0&&!p.dashTime&&!p.dashRecovery){const stride=jumpMotion(p,mx,my,moveScale,dt);if(stride){mx=stride.dx/(moveScale*dt);my=stride.dy/(moveScale*dt);}}
   const aboardShip=!!p.pirateRide;
   if(aboardShip)tickPirateShipPlayer(g,p,{x:mx*moveScale,y:my*moveScale},dt,use&&!picked);
   else if(r){
    if(r.driving){
-    if(input.dodge&&!old.dodge)emergencyTrainBrake(g,p,c);
+    const signal=trainCabSignal(input,old);
+    if(input.dodge&&!old.dodge&&signal!=='bell')emergencyTrainBrake(g,p,c);
     if(t.engine&&!t.emergencyBrake)t.throttle=clamp(t.throttle-clamp(input.y||0,-1,1)*dt*.4,0,1);
-    if(input.attack&&!old.attack&&t.speed>3&&t.time>(t.whistleUntil||0)){cue(g,'whistle',c);t.whistleUntil=t.time+2;}
+    if(signal==='bell'&&t.time>=(t.bellUntil||0)){ringTrainBell(g,c);t.bellUntil=t.time+.5;}
+    else if(signal==='whistle'&&t.speed>3&&t.time>(t.whistleUntil||0)){cue(g,'whistle',c);t.whistleUntil=t.time+2;}
    }
    else if(!r.seat){const dx=(Math.cos(c.a)*mx+Math.sin(c.a)*my)*moveScale*dt,dy=(-Math.sin(c.a)*mx+Math.cos(c.a)*my)*moveScale*dt;
     if(r.gangway){const [from,to]=trainGangwayEnds(cs,r),length=Math.max(1,dist(from,to)),axis={x:(to.x-from.x)/length,y:(to.y-from.y)/length};r.gangway.progress+=(mx*axis.x+my*axis.y)*moveScale*dt/length;r.y=clamp(r.y+dy,-10,10);if(r.gangway.progress>=1){const direction=r.gangway.direction;r.car=r.gangway.to;c=cs[r.car];r.x=-direction*(c.length/2-14);delete r.gangway;}else if(r.gangway.progress<=0){r.x=r.gangway.direction*(c.length/2-14);delete r.gangway;}}
@@ -1246,7 +1254,14 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
   // isolated arcade. Do not run wild encounters or surface terrain here.
   if(tickAlley(g,dt))return true;
   tickCharmStatuses(g,dt);g.tickWorldLoot?.(dt);
-  for(const p of g.players){if(inFelixArcade(g,p))tickFelixArcadeExplorer(g,p,dt,inputs);if(d.activeRoom!==FELIX_ARCADE_ROOM)break;}
+  for(const p of g.players){
+   // The whale is a self-contained player room over the expedition layer.
+   // A Floo visitor can retain the arcade as their return scene; do not tick
+   // that visitor as an arcade explorer or the opaque arrival fade never clears.
+   if(inWhale(p)){const old=t.previous.get(p.id)||{},input=trainPlayerInput(g,p,inputs,old);t.previous.set(p.id,{...input});observeFlooHearth(g,p,DISCOVERY_SHOP);whaleRoomStep(g,p,input,old,dt);}
+   else if(inFelixArcade(g,p))tickFelixArcadeExplorer(g,p,dt,inputs);
+   if(d.activeRoom!==FELIX_ARCADE_ROOM)break;
+  }
   if(d.activeRoom===FELIX_ARCADE_ROOM){
    const follow=(owner,pet)=>!!tickFlooCompanion(g,owner,pet);
    tickPetRoster(g);tickGhosts(g,dt);tickHunterPets(g,dt,inputs,follow);tickStationOwls(g,dt,follow);
@@ -1292,6 +1307,8 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
   if(coastDt>.100001)tickWildCoastalCritters(g,coastDt-.1);
   tickWildCoastalCritters(g,Math.min(coastDt,.1));
  }
+ // Flight remains smooth even when the ambient ground-critter cadence is throttled.
+ tickWildCoastalPelicans(g,dt);
  tickShackBoggart(g);
  if(g.portals.length)tickPortalClosures(g,dt,g.portals.filter(d=>d.railwayScene&&privateStoragePortal(d)));
  tickCharmStatuses(g,dt);inputs=tickPartyResurrections(g,dt,charmInputs(g,inputs));tickField(g,dt,inputs);g.tickWorldLoot?.(dt);tickPetRoster(g);tickGhosts(g,dt);tickVillagers(g,dt);
@@ -1363,6 +1380,7 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
   g.tickProjectiles?.(dt);tickBoardBananas(g,dt);g.tickCombatActors?.(dt);tickNightEnemyHazards(g,dt);rewardNightHunts(g);tickImpHazards(g,dt);
   if(g.enemies.some(enemy=>enemy.escaped))g.enemies=g.enemies.filter(enemy=>!enemy.escaped);
   if(d.activeRoom==='hogwarts-b1'&&t.hogwartsDuellingClub?.match)tickElementalFireballs(g,dt,true);
+  else if(d.wildLands&&!d.activeRoom){tickElementalFireballs(g,dt);tickFirePatches(g,dt);tickWetWeather(g,dt);}
  }finally{combatCollisionCars.delete(t);}
  tickActorBurns(g,dt);
  tickPlayerPoison(g,dt);

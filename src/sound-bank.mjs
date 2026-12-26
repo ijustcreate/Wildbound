@@ -158,9 +158,19 @@ CUES.pickup={files:oga('item_misc_01'),bus:'sfx',gain:.22,group:'reward',priorit
 CUES.chestOpen={files:oga('item_wood_01,lock_01,lock_02'),bus:'sfx',gain:.24,group:'interaction',priority:50,polyphony:4,cooldown:220,distance:520,maxDuration:1.1};
 CUES.woodBreak={files:oga('item_wood_01,wood_01'),bus:'sfx',gain:.3,group:'impact',priority:50,polyphony:5,cooldown:100,distance:620,maxDuration:.8};
 CUES.creatureStep={files:oga('creature_misc_01'),bus:'sfx',gain:.11,group:'footstep',priority:12,polyphony:4,cooldown:180,distance:360,maxDuration:.45};
+// Short distinct cues using existing project-local nonmusical effects.
+CUES.zombieGroan={files:['assets/sfx/creatures/monster-9.wav'],rate:.63,bus:'sfx',gain:.23,group:'creature',priority:52,polyphony:3,cooldown:500,distance:620,maxDuration:1.35};
+CUES.boarSpot={files:['assets/sfx/creatures/monster-5.wav'],rate:1.2,bus:'sfx',gain:.17,group:'creature',priority:48,polyphony:3,cooldown:400,distance:620,maxDuration:.6};
+CUES.boarCharge={files:['assets/sfx/creatures/snarl.ogg'],rate:.82,bus:'sfx',gain:.28,group:'creature',priority:65,polyphony:3,cooldown:240,distance:620,maxDuration:.7};
+CUES.boarDeath={files:oga('creature_die_01'),rate:.68,bus:'sfx',gain:.25,group:'critical',priority:85,polyphony:4,cooldown:180,distance:620,maxDuration:1.2};
+CUES.skeletonBoneCrack={files:oga('item_stone_01,item_wood_01'),rate:1.55,bus:'sfx',gain:.27,group:'critical',priority:85,polyphony:5,cooldown:100,distance:620,maxDuration:.42};
+CUES.bullywugCroak={synthesis:'bullywug-croak',files:[],bus:'sfx',gain:.29,group:'creature',priority:52,polyphony:3,cooldown:900,distance:420,maxDuration:.73};
 export const FAMILIES={gorilla:[9,.65],lion:[1,.75],tiger:[1,.7],white_lion:[1,.66],panther:[2,.85],snow_leopard:[2,.78],wolf:[3,1],crocodile:[4,.65],boar:[5,.9],snake:[6,1.5],bat:[7,1.9],beetle:[8,1.6],wasp:[8,2.2],bee:[8,2.3],vine:[6,.65],golem:[9,.5],monkey:[0,1],skeleton:[10,1.1],skeleton_unarmed:[10,1.2],skeleton_boss:[10,.65],archer:[10,1.05],skeleton_wizard:[10,.85],rhino:[5,.6],dragon:[9,.55],fire_elemental:[6,.65],spider:[8,1.25],baby_spider:[8,1.8],spider_egg:[8,.8]};
-Object.assign(FAMILIES,{forest_fox:[3,1.4],fox:[3,1.6],shore_goblin:[6,1.35],dreadmane_lion:[1,.6],oathless_captain:[10,.8],grim_reaper:[10,.55],banshee_queen:[6,.72],succubus:[6,.9],imp:[0,1.45],zombie:[9,.8],tarantula:[8,.85],anaconda:[6,.5],tsetse:[8,2.5],water_elemental:[6,1.1],frost_skeleton_mage:[10,.8],hunter:[10,1],night_stalker:[2,.75],carrion_pack:[3,.85],burrower:[9,.65],mimic_vine:[6,.8],carnivorous_flower:[6,.7],poison_pod:[8,.7],elephant:[9,.45],zebra:[5,1.1],pelican:[7,1.1],bee_hive:[8,.65]});
+Object.assign(FAMILIES,{forest_fox:[3,1.4],fox:[3,1.6],shore_goblin:[6,1.35],bullywug:[6,1.35],dreadmane_lion:[1,.6],oathless_captain:[10,.8],grim_reaper:[10,.55],banshee_queen:[6,.72],succubus:[6,.9],imp:[0,1.45],zombie:[9,.8],tarantula:[8,.85],anaconda:[6,.5],tsetse:[8,2.5],water_elemental:[6,1.1],frost_skeleton_mage:[10,.8],hunter:[10,1],night_stalker:[2,.75],carrion_pack:[3,.85],burrower:[9,.65],mimic_vine:[6,.8],carnivorous_flower:[6,.7],poison_pod:[8,.7],elephant:[9,.45],zebra:[5,1.1],pelican:[7,1.1],bee_hive:[8,.65]});
 export function creatureCue(kind,action){
+ if(kind==='bullywug')return {...CUES.bullywugCroak,key:'bullywugCroak:'+action,rate:action==='death'?.76:action==='hurt'?1.25:1,gain:action==='spawn'?.2:.29};
+ if(action==='death'&&['skeleton','skeleton_unarmed'].includes(kind))return {...CUES.skeletonBoneCrack,key:'skeletonBoneCrack'};
+ if(action==='death'&&kind==='boar')return {...CUES.boarDeath,key:'boarDeath'};
  const cue=creatureRecording(kind,action);
  const supplemental=action==='death'?oga('creature_die_01'):action==='hurt'?oga('creature_hurt_01,creature_hurt_02'):action==='spawn'?oga('creature_misc_01'):action==='attack'?oga('creature_monster_01'):[];
  if(/slime|squashling/i.test(kind))supplemental.push(...oga('creature_slime_01'));
@@ -191,5 +201,13 @@ function creatureRecording(kind,action){
  return {files:sources,rate:rate*(action==='death'?.75:action==='hurt'?1.15:1),gain:action==='spawn'?.28:.2,maxDuration:action==='spawn'?2:action==='death'?1.8:.75};
 }
 // Only bundled recordings may enter the decoder cache; custom cue objects still work.
+for(let level=1;level<=9;level++){
+ const rate=.75+level*.075;
+ CUES['iceCrack'+level]={...impact('impactGlass_light',.16),rate,fixedPitch:true,maxDuration:.30,group:'ice-impact',polyphony:3,cooldown:75,distance:440};
+ CUES['iceBelow'+level]={...impact('impactGlass_light',.20),rate:rate*.78,fixedPitch:true,lowpass:930,maxDuration:.34,group:'ice-impact',polyphony:3,cooldown:75,distance:380};
+}
+CUES.iceShatter={...impact('impactGlass_heavy',.29),rate:.85,fixedPitch:true,maxDuration:.75,group:'ice-impact',polyphony:3,cooldown:110,distance:620};
+CUES.lavenderBeeBuzz={synthesis:'lavender-bee-buzz',gain:.035,distance:200,group:'lavender-buzz',polyphony:1,priority:10,cooldown:1600,maxDuration:1.7};
+CUES.torchCrackle={synthesis:'torch-crackle',gain:.045,bus:'sfx',group:'torch-foley',priority:12,polyphony:2,cooldown:1300,distance:115,maxDuration:.35};
 export const SOUND_FILES=new Set(Object.values(CUES).flatMap(c=>c.files??[]));
 for(const kind of [...Object.keys(FAMILIES),'unknown'])for(const action of ['spawn','attack','hurt','death','windup','swoop','swipe','bite'])for(const file of creatureCue(kind,action).files)SOUND_FILES.add(file);

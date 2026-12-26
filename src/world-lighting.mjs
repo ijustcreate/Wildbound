@@ -21,7 +21,7 @@ function buildPropLightGeometry(p,tallHeight){
  const size=p.size||64,kind=String(p.kind||'').toLowerCase();
  const type=realmAsset(kind)?.type,tree=type==='tree'||/tree|palm|pine|cedar/.test(kind),bush=/bush|shrub|hedge|grave_briar/.test(kind);
  const rootY=Number.isFinite(p.rootY)?p.rootY:p.y+size*(tree&&kind!=='palm'?.35:.19),owner=lightOwner(p);
- const height=Math.max(2,p.lightHeight||p.height||tallHeight||size*(tree?1.05:bush?.65:.42));
+ const height=Math.max(2,p.lightHeight||p.height||tallHeight||size*(tree?1.05:bush?.65:kind==='cactus'?.9:.42));
  const rx=Math.max(3,(p.width||size)*.44),ry=Math.max(3,(p.depth||size*.4)*.5);
  const base={owner,x:p.x,y:rootY,rx,ry,minZ:0,maxZ:height,opacity:p.lightOpacity??1};
  if(p.depleted||p.destroyed||bush&&Number.isFinite(p.bushBurnAt)||p.lightBlocker===false)return {owner,x:p.x,y:rootY,height,rx,ry,tree,volumes:[]};
@@ -39,6 +39,12 @@ function buildPropLightGeometry(p,tallHeight){
    volumes.push(crown);
    if(tallHeight)volumes.push({...crown,rx:size*.37,ry:size*.25,minZ:height*.59,maxZ:height});
   }
+ }else if(kind==='cactus'){
+  // Match the exact five upright parts of the native desert cactus sprite:
+  // main stem, both arms and their separate connecting shoulders. A shared
+  // shadow mask unions these volumes instead of a broad flat boulder shape.
+  const k=size/64;
+  volumes=[[-7,0,14,48],[-22,11,8,33],[-19,10,16,17],[15,16,8,40],[4,15,16,22]].map(([left,z,w,top])=>({...base,x:p.x+(left+w/2)*k,y:rootY,rx:Math.max(1,w*k/2),ry:Math.max(1,3*k),minZ:z*k,maxZ:top*k,shape:'box'}));
  }else if(type==='arch'){
   volumes=[-.35,.35].map(dx=>({...base,x:p.x+size*dx,rx:size*.08,ry:size*.06,maxZ:size*.65,shape:'cylinder'}));
  }else if(['rock','mineral','crystal','log'].includes(type)||p.lightBlocker===true||/rock|boulder|stone|ruin|pillar|spire|cactus|log|stump|cache|chest|grave|tomb|sarcoph|crate|barrel/.test(kind)||bush){

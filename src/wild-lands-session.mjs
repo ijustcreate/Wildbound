@@ -13,15 +13,16 @@ import {trainRouteStations} from './train-autostop.mjs';
 import {hogwartsDuelSnapshotActors} from './hogwarts-duelling-rules.mjs';
 import {HOGWARTS_DUELLING_CLUB} from './hogwarts-duelling-club-layout.mjs';
 import {sanitizeDesktopRips} from './wildbound-desktop-rifts.mjs';
+import {migrateSavedChestAnchors} from './wild-chest-placement.mjs';
 
 const TRAIN_PROGRESS=[
- 'whaleStartedAt','hearthLit','felixArcadeClaw',
+ 'whaleStartedAt','whaleBarrelSearched','hearthLit','felixArcadeClaw',
  'cove','digging','brinebell','cutHarborPlants','liveBrinebellRoutes','greyhavenHorses','reedwatch',
  'distance','speed','throttle','engine','time','driver','doors','roof','derailed','emergencyBrake','homeStart','finalGame',
  'autoStationStop','requestedStop','lastArrivalKey','lastStationStop','passengerRest','conductor','railwayTicket','conductorDestination','conductorWhistles',
  'conductorSpeech','studentConversations','studentSpeech','studentFrogs','alleyActors','alleyMerchants',
  'alleyOpened','alleyOpenedAt','alleyReturn','wildLandsReturn','hollowActors','hollowSurfaceActors','spiderDen','hollowEncounter','mountainEncounter','damagedBuildings','destructionRevision','overlookMaze','quidditch','quidditchReturn','alleyQuidditchResult','nocturneDarkWizards','nocturneDarkWizardDrops',
- 'wildBiomeSpawns','wildBiomeRoomActors','diagonCritterState','nativeGravestoneDamage','pickedPumpkins','pickedRoses','tomorrowGraves','silkBundles','cemeteryStory','keeperHome','keeperAsleep','nocturneCemetery','hogsmeade','wrongTurnDoors',
+ 'wildBiomeSpawns','lavenderHiveState','wildBiomeRoomActors','diagonCritterState','nativeGravestoneDamage','nativeCemeteryIronDamage','nativePlantCuts','pickedWildMushrooms','pickedPumpkins','pickedRoses','tomorrowGraves','silkBundles','cemeteryStory','keeperHome','keeperAsleep','nocturneCemetery','hogsmeade','wrongTurnDoors',
  'pirateCrew','pirateWreckCrew','homesteadStockings',
  'arena','arenaSerial','wildCoastalCaught','alleyGroundLoot','arenaGroundLoot','pitchGroundLoot','pitchEntranceLoot','nocturneBoss','homesteadBoard','homeChest','treasureHistory','tickTockDefeated','hollowStalactites',
  'borginMirrorFight','borginMirrorClaims','borginMirrorReturns','greyhavenBridgeRaised','vigilSlide','vigilStage','wildSlimeHollow','cavernSlimeBasin','moonveilSanctuary','voidMoonveilQuest','fossilCamp','observatoryMeteors',
@@ -137,7 +138,7 @@ export function restoreWildLands(record) {
  train.preparing=typeof Worker!=='undefined';
  train.cocoaTaken=new Set(record.cocoaTaken||[]);
  train.openOwlCages=new Set(record.openOwlCages||[]);
- train.wildExploration={chests:structuredClone(record.sites?.chests||{}),opened:new Set(record.sites?.opened||[]),discovered:new Set(record.sites?.discovered||[]),nextCheck:0};
+ train.wildExploration={chests:migrateSavedChestAnchors(structuredClone(record.sites?.chests||{})),opened:new Set(record.sites?.opened||[]),discovered:new Set(record.sites?.discovered||[]),nextCheck:0};
  const bridge=railwayBridgeState(design);
  const north=[train.route,...train.otherRoutes].find(route=>route.id===NORTH_RAIL_ROUTE);
  const bridgeKey=key=>{

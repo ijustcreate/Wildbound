@@ -1,7 +1,7 @@
 import {syncHockeyChestProp} from './hockey-rink.mjs';
 import {fernGladeClearsScenery,sunstoneBlocked} from './fern-glade.mjs';
 import {syncRoseGrowth} from './rose-growth.mjs';
-import {tentBlocked,moveHomesteadWheatCamp} from './wild-campsite.mjs';
+import {tentBlocked,moveHomesteadWheatCamp,moveNorthwindRailCamp} from './wild-campsite.mjs';
 import {brinebellClearing,outlyingPierAt} from './brinebell-layout.mjs';
 import {reedwatchClearsScenery} from './reedwatch-layout.mjs';
 import {railwayStream,streamRegion} from './railway-stream.mjs';
@@ -16,16 +16,17 @@ import {ICE_CELL} from './ice-thermal.mjs';
 import {wildIceIndoorFloorAt,wildIceSurfaceProtectedAt} from './wild-ice-rail-cover.mjs';
 import {wildIceMeltDepthAt,wildIcePropMelted,tickWildIceHeat,hitWildIce,hitWildIceCeiling} from './wild-ice-heat.mjs';
 import {winterLakeBasinMetric} from './ice-world.mjs';
+import {thinTinyFrostmerePatches} from './frostmere-tiny-ice.mjs';
 import {FROSTMERE_FROZEN_LAKE_BOUNDS,frostmereFrozenLakeDepthAt} from './frostmere-lake-layout.mjs';
 import {stationHardscapeHeightAt} from './railway-station.mjs';
 import {drawRealmGround} from './realm-art.mjs';
-import {hollowdeepGalleryAt,hollowdeepDryCoreAt,hollowdeepClearedLaneAt,HOLLOWDEEP_DRESSING,hollowdeepInBounds} from './hollowdeep-gallery.mjs';
+import {hollowdeepGalleryAt,hollowdeepDryCoreAt,hollowdeepClearedLaneAt,HOLLOWDEEP_DRESSING,hollowdeepInBounds,HOLLOWDEEP_BOUNDS} from './hollowdeep-gallery.mjs';
 import {drawHollowdeepContour} from './hollowdeep-contour-art.mjs';
 import {HOLLOWDEEP_PROP_SITES,HOLLOWDEEP_PROPS,hollowdeepAuthoredProps} from './hollowdeep-props.mjs';
 import {realmProp} from './realm-layout.mjs';
 import {caveFloorEdges,drawCaveFloorCell,drawCavePoolCell} from './cave-floor-art.mjs';
 import {drawGraveyardGround} from './graveyard-art.mjs';
-import {chipGravestone,nearestGravestone} from './graveyard-world.mjs';
+import {chipGravestone,nearestGravestone,nativeGraveUnrest} from './graveyard-world.mjs';
 import {wildLandsGround,wildLandsSurface,wildLandsSurfaceAt,WILD_LANDS_GATES} from './wild-lands-world.mjs';
 import {coastalSiteGround} from './wild-coastal-sites.mjs';
 import {WILD_BRIDGES,jungleApproachDistance,wildLandsPaintedBiome,wildLandsPathAt,mossbellPathAt,moonveilPathAt,wildLandsTrailDistance} from './wild-lands-geography.mjs';
@@ -49,6 +50,8 @@ import {stationVegetationBlocked} from './wild-station-grounds.mjs';
 import {wildSurfaceRelics} from './wild-surface-relics.mjs';
 import {voidPyramidClearsScenery} from './twilight-pyramid-layout.mjs';
 import {cemeteryDoors} from './cemetery-vaults.mjs';
+import {applyWildPlantProgress} from './wild-plant-harvest.mjs';
+import {isCemeteryIron,cemeteryIronBlocked,prepareCemeteryIron} from './cemetery-fence-geometry.mjs';
 import {WILD_CEMETERY_SITE,wildCemeteryClearingAt,wildCemeteryProps,wildCemeteryPathDistance} from './wild-cemetery-site.mjs';
 
 const cemeteryScale=.8,graveSite=WILD_CEMETERY_SITE;
@@ -60,6 +63,7 @@ function railSafeIron(t,p,at=p){
  return [t.route,...(t.otherRoutes||[])].every(r=>!r||nearestTrainTrack(r,at.x,at.y).distance>clearance);
 }
 function fitNativeCemeteryProp(p){
+ if(isCemeteryIron(p))prepareCemeteryIron(p);
  if(p.kind==='mausoleum')p.doorOpen=true;
  if(p.kind==='gravestone'){
   p.flowers=p.plotId?Number(p.plotId.split(':')[1])%10===3:p.id.endsWith(':2');
@@ -121,9 +125,13 @@ function hollowdeepPassageAt(x,y){
 
 export function nativeWildWorld(t,x,y,biome=nativeWildBiome(t.design,x,y)){
  if(t.design.activeRoom===HOLLOW_ROOM||biome==='mountain'||biome==='tideglass'||biome==='desert')return null;
- const cx=Math.floor(x/1600),cy=Math.floor(y/1600),env=biome==='jungle'?'temple':biome==='house'?'forest':biome,key=[t.design.activeRoom||'surface',biome,env,cx,cy].join(':');t.wildNativeWorlds??=new Map();let record=t.wildNativeWorlds.get(key);if(record)return record;if(railwayStream(t)){streamRegion(t,x,y);return null;}
+ const cx=Math.floor(x/1600),cy=Math.floor(y/1600),env=biome==='jungle'?'temple':biome==='house'?'forest':biome,key=[t.design.activeRoom||'surface',biome,env,cx,cy].join(':');t.wildNativeWorlds??=new Map();let record=t.wildNativeWorlds.get(key);if(record)return record;
+ // Four immutable Hollowdeep regions supply authoritative collision and walls
+ // immediately. The worker still rasterizes detailed imagery independently.
+ if(t.design.activeRoom!=='caverns'&&railwayStream(t)){streamRegion(t,x,y);return null;}
  const seed=42+cx*71+cy*179,world=generateWorld(seed,env,{authored:false,featuredTrees:false});Object.assign(world,{seed,environment:env,generatedEnvironment:env,mapMode:'classic',phase:'play',bloom:3,time:0,players:[],enemies:[],spriteLibrary:{}});
  moveHomesteadWheatCamp(world.scenery,{surface:t.design.wildLands&&!t.design.activeRoom,biome,env,cx,cy});
+ moveNorthwindRailCamp(world.scenery,{surface:t.design.wildLands&&!t.design.activeRoom,biome,env,cx,cy});
  // The large world's river/coast stays authoritative; native dry ground fills its land.
  if(env==='beach')world.terrain=world.terrain.map(k=>['water','shallow','wood','bridge'].includes(k)?'sand':k);
  if(env==='swamp')world.terrain=world.terrain.map(k=>['water','shallow','bridge'].includes(k)?'mud':k);
@@ -161,6 +169,7 @@ export function nativeWildWorld(t,x,y,biome=nativeWildBiome(t.design,x,y)){
    return kind;
   });
  }
+ if(env==='ice'&&t.design.wildLands&&!t.design.activeRoom)world.terrain=thinTinyFrostmerePatches(world.terrain,cx,cy);
  if(t.design.activeRoom)world.terrain=world.terrain.map((kind,i)=>{
   const x=cx*1600+i%50*32+16,y=cy*1600+Math.floor(i/50)*32+16;
   if(t.design.activeRoom==='caverns'&&!hollowdeepInBounds(x,y))return 'cave_void';
@@ -302,6 +311,7 @@ export function nativeWildWorld(t,x,y,biome=nativeWildBiome(t.design,x,y)){
  return record;
 }
 function nativeWildBaseTile(t,x,y){
+ if(t.design.activeRoom==='caverns'&&!hollowdeepInBounds(x,y))return 'cave_void';
  if(t.design.wildLands&&!t.design.activeRoom&&inOverlookNorthApron(WILDS_OVERLOOK,x,y))return 'snow';
  if(t.design.wildLands&&!t.design.activeRoom){
   const depth=frostmereFrozenLakeDepthAt(Math.floor(x/32)*32+16,Math.floor(y/32)*32+16);
@@ -405,14 +415,14 @@ export function nativeWildIceDepthAt(t,x,y){
  const cx=Math.floor(x/ICE_CELL)*ICE_CELL+ICE_CELL/2,cy=Math.floor(y/ICE_CELL)*ICE_CELL+ICE_CELL/2;
  return (cx===x&&cy===y||!wildIceSurfaceProtectedAt(t,cx,cy))&&nativeIceVisibleAt(t,cx,cy)?depth:null;
 }
-export function hitNativeWildIce(t,x,y){
+export function hitNativeWildIce(t,x,y,notify=null){
  const depth=nativeWildIceDepthAt(t,x,y);
- return !!depth&&hitWildIce(t,x,y,depth,(cx,cy)=>nativeWildIceDepthAt(t,cx,cy));
+ return !!depth&&hitWildIce(t,x,y,depth,(cx,cy)=>nativeWildIceDepthAt(t,cx,cy),notify);
 }
 // Use the same authoritative visible-cover, water-depth and deck protection
 // query for each member of the shared jump fracture cluster.
-export function hitNativeWildIceCeiling(t,x,y){
- return hitWildIceCeiling(t,x,y,(cx,cy)=>nativeWildIceDepthAt(t,cx,cy));
+export function hitNativeWildIceCeiling(t,x,y,notify=null){
+ return hitWildIceCeiling(t,x,y,(cx,cy)=>nativeWildIceDepthAt(t,cx,cy),notify);
 }
 export function tickNativeWildIceHeat(g){
  const t=g.trainTest;if(!t?.design.wildLands||t.design.activeRoom)return;
@@ -464,6 +474,8 @@ export function nativeSwampFloor(t,r){
  }};
 }
 export function drawNativeWildTile(c,t,x,y,originX,originY,scale){
+ // No native region allocation or contour painting beyond the 64-unit wall fringe.
+ if(t.design.activeRoom==='caverns'){const b=HOLLOWDEEP_BOUNDS;if(x+32<b.left-64||x>b.right+64||y+32<b.top-64||y>b.bottom+64)return;}
  // Paint the same native snow field without allocating a generated lake for
  // this authored apron. The rail deck and walkway are painted above it.
  if(t.design.wildLands&&!t.design.activeRoom&&inOverlookNorthApron(WILDS_OVERLOOK,x+16,y+16)&&wildLandsSurface(t.design,x+16,y+16)==='grass'){
@@ -539,7 +551,9 @@ function indexNativeProps(t,props){
  for(const p of props)indexNativeProp(t,p,nativeBucket(p));
 }
 function indexNativeProp(t,p,bucket){
+  applyWildPlantProgress(t,p);
   if(p.rose)syncRoseGrowth(t,p);
+  if(isCemeteryIron(p))prepareCemeteryIron(p,t.nativeCemeteryIronDamage?.[p.id]);
   if(p.kind==='pumpkin_crop'&&t.pickedPumpkins?.[p.id])p.picked=true;
   if(p.kind==='gravestone'){
    (t.cemeteryMarkers??=new Set()).add(p);
@@ -679,7 +693,8 @@ export function nativeWildProps(t,bounds){collisionLayer(t);warmNativeRegion(t);
  const tracks=[t.route,...(t.otherRoutes??[])];
  const minRow=Math.floor(Math.max(wildLandsTop(t.design),bounds.top-220)/1600);
  for(let cy=minRow;cy<=Math.min(rows-1,Math.floor((bounds.bottom+220)/1600));cy++)for(let cx=Math.max(0,Math.floor((bounds.left-220)/1600));cx<=Math.min(columns-1,Math.floor((bounds.right+220)/1600));cx++){
- t.nativeKinds??=new Map();const kindKey=[t.design.activeRoom||'surface',cx,cy].join(':');let kinds=t.nativeKinds.get(kindKey);if(!kinds){
+ if(t.design.activeRoom==='caverns'){const b=HOLLOWDEEP_BOUNDS;if((cx+1)*1600<b.left||cx*1600>b.right||(cy+1)*1600<b.top||cy*1600>b.bottom)continue;}
+  t.nativeKinds??=new Map();const kindKey=[t.design.activeRoom||'surface',cx,cy].join(':');let kinds=t.nativeKinds.get(kindKey);if(!kinds){
   kinds=new Set();
   for(const dx of [50,350,650,950,1250,1550])for(const dy of [50,350,650,950,1250,1550]){
    const x=cx*1600+dx,y=cy*1600+dy;
@@ -756,6 +771,7 @@ export function nativeWildBlocked(t,x,y,r=8,from=null,overSmallRock=false){if(!s
     if(p.kind==='grave_briar'||p.depleted||p.falling||wildIcePropMelted(t,p)||clearPyramid&&onVoidPyramid(p))continue;
     if(overSmallRock&&['rock','ice_rock'].includes(p.kind)&&p.size<=105&&!p.beachCliff)continue;
     if((from?.wingHover||from?.broomMount)&&from.jumpHeight>=32&&['cemetery_fence','cemetery_gate','grave_fence','grave_gate'].includes(p.kind))continue;
+    if(isCemeteryIron(p)){if(cemeteryIronBlocked(p,x,y,r))return true;continue;}
     if(p.graveyardFootprint){
      const b=p.graveyardFootprint;
      if(Math.hypot(x-Math.max(b.x,Math.min(x,b.x+b.w)),y-Math.max(b.y,Math.min(y,b.y+b.h)))<r)return true;
@@ -780,6 +796,7 @@ export function harvestNativeGravestone(g,p,damage,range){
  if(!stone)return false;
  chipGravestone(g,p,stone,damage,t.time);
  (t.nativeGravestoneDamage??={})[stone.id]=stone.harvest;
+ if(stone.depleted)nativeGraveUnrest(g,p,stone);
  g.persist?.();return true;
 }
 

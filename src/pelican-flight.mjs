@@ -87,7 +87,7 @@ export function tickPelicanFlight(a,dt,rocks=[]){
  // A few decisive wingbeats followed by extended-wing glides. Use the
  // existing native fly clip's neutral extended-wing sample; no new sprite.
  const beat=s.wingAge%5,gliding=s.mode==='flight'&&beat>=2||s.mode==='approach'&&s.elapsed>s.duration*.35;
- a.playerFrame=gliding?0:(s.mode==='flight'?beat:s.wingAge)*6%12;
+ a.playerFrame=gliding?0:(s.mode==='flight'?beat:s.wingAge)*9%12;
  // Preserve the phase as a diagnostic and keep the original animator.
  s.gliding=gliding;
 }

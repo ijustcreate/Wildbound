@@ -1,0 +1,17 @@
+<!doctype html><meta charset=utf-8><style>body{background:#394547;margin:0}canvas{image-rendering:pixelated}</style><canvas id=scene width=800 height=700></canvas><script type=module>
+import {drawSkeleton,skeletonMotions} from '../src/skeleton-motion.mjs';
+import {WITCH_HAT_PALETTES} from '../src/witch-hat-art.mjs';
+const c=document.querySelector('canvas'),ctx=c.getContext('2d');ctx.imageSmoothingEnabled=false;ctx.fillStyle='#394547';ctx.fillRect(0,0,c.width,c.height);
+const checks=[],model=skeletonMotions.skeleton_wizard,rows=['idle','walk','cast','hurt','death'];const paintColors=Object.values(WITCH_HAT_PALETTES.witch_hat_plum).map(s=>s.match(/[a-f\d]{2}/gi).map(h=>parseInt(h,16)));
+for(const [r,action] of rows.entries())for(let d=0;d<8;d++){
+ const tmp=document.createElement('canvas');tmp.width=100;tmp.height=138;const p=tmp.getContext('2d'),clip=model.clips[action]||model.clips.idle;
+ const a={id:900+d,kind:'skeleton_wizard',hp:action==='death'?0:100,x:0,y:0,faceX:-Math.sin(d*Math.PI/4),faceY:Math.cos(d*Math.PI/4),animationAction:action,playerFrame:Math.floor(clip.length*.4),moving:action==='walk',attack:0};
+ p.translate(50,119);p.scale(2,2);drawSkeleton(p,a,1.1,model);
+ const data=p.getImageData(0,0,100,138).data;let count=0;
+ for(let i=0;i<data.length;i+=4)if(data[i+3]&&paintColors.some(rgb=>rgb[0]===data[i]&&rgb[1]===data[i+1]&&rgb[2]===data[i+2]))count++;
+ if(count<30)throw Error('Native plum hat missing '+action+' '+d+' '+count);
+ checks.push(action+' direction '+d+' native plum fitted');
+ ctx.drawImage(tmp,d*100,r*138);ctx.fillStyle='#e9d6ae';ctx.font='10px monospace';ctx.fillText(action+' '+d,d*100+8,r*138+130);
+}
+window.receipt={checks,png:c.toDataURL()};
+</script>

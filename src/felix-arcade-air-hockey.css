@@ -91,3 +91,10 @@ dialog#felix-arcade-cabinet.wb-felix-air-hockey{
 #felix-arcade-cabinet[data-portrait=true][data-match=solo] .ah-team1,
 #felix-arcade-cabinet[data-portrait=true][data-match=lobby] .ah-team1{transform:none}
 #felix-arcade-cabinet[data-portrait=true][data-match=solo] .ah-side2{transform:translateX(-50%)}
+
+/* Pixel-material cocktail cabinet, matching the upright control deck. */
+#felix-arcade-cabinet.wb-felix-air-hockey .ah-shell{border-radius:0;clip-path:var(--cab-step-cut);box-shadow:inset 2px 2px #d5af80,inset -3px -3px #171e28}
+#felix-arcade-cabinet.wb-felix-air-hockey .ah-frame{clip-path:var(--cab-small-cut);box-shadow:inset 0 2px #d9e5d8,inset 0 -2px #09191e}
+#felix-arcade-cabinet.wb-felix-air-hockey .ah-stage{clip-path:var(--cab-small-cut)}
+#felix-arcade-cabinet.wb-felix-air-hockey .ah-choice,#felix-arcade-cabinet.wb-felix-air-hockey .ah-small-button{border-radius:0;clip-path:var(--cab-small-cut);box-shadow:inset 1px 2px #e6dfc64d,inset -2px -3px #101a26}
+#felix-arcade-cabinet.wb-felix-air-hockey .ah-choice.ah-selected,#felix-arcade-cabinet.wb-felix-air-hockey .ah-choice:focus-visible,#felix-arcade-cabinet.wb-felix-air-hockey .ah-small-button:focus-visible{outline:2px solid #ffe5a1!important;outline-offset:-3px!important;box-shadow:inset 0 0 0 3px #f2d8a466}

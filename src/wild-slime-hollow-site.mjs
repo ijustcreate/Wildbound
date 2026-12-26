@@ -15,6 +15,7 @@ export const wildSlimeScene=(g,site)=>!!g.trainTest?.design?.wildLands&&!g.train
  (g.trainTest.design.activeRoom||null)===(site.room||null)&&(!site.room||!g.trainTest.activeTwilightReality);
 
 const {id,x,y,radius,entrance,checkpoint,checkpointApproach,approach}=WILD_SLIME_HOLLOW;
+export const MOSSBELL_SLIME_POOLS=Object.freeze([[-135,-74,31,18],[129,-67,27,17],[-148,74,29,17],[144,82,33,20]].map(([dx,dy,rx,ry])=>Object.freeze({x:x+dx,y:y+dy,rx,ry})));
 export const MOSSBELL_TRAIL=Object.freeze([
  approach,{x:12614,y:5008},{x:12630,y:4972},{x:12636,y:4940},checkpointApproach,
  entrance,{x:12614,y:4848},{x:12620,y:4808},{x:12628,y:4752},{x:12637,y:4704},

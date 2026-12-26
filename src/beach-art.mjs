@@ -1,3 +1,4 @@
+import {drawShoreRockFoam} from './shore-rock-foam.mjs';
 import {observeBabblefishCritter} from './babblefish-emotes.mjs';
 import {beachShore,BEACH_PIER} from './beach-world.mjs';
 import {waterAt} from './environment.mjs';
@@ -30,28 +31,8 @@ function beachBedAt(g,x,y){
 }
 
 function drawRockWash(c,g,left,top,right,bottom){
- const time=g.time||0;
- for(const rock of g.scenery||[]){
-  if(rock.kind!=='rock'||!rock.coastal||rock.depleted)continue;
-  const x=rock.x,y=rock.rootY??rock.y+rock.size*.19;
-  if(x<left-40||x>right+40||y<top-20||y>bottom+20)continue;
-  const kind=waterAt(g,x,y);
-  if(kind!=='shallow'&&kind!=='water')continue;
-  const tide=(1+Math.sin(time*.91+x*.068+y*.012))*.5;
-  const rx=(rock.beachFootprint?.[0]??rock.size*.24)+4+tide*7;
-  const ry=(rock.beachFootprint?.[1]??rock.size*.10)+3+tide*4;
-  for(let i=0;i<38;i++){
-   const angle=i*Math.PI/19+Math.sin(time*.62)*.11;
-   const crest=Math.sin(angle*7+x)+Math.sin(angle*4-time*1.1);
-   if(crest<-.42-tide*.85)continue;
-   const wx=x+Math.cos(angle)*(rx+crest),wy=y+Math.sin(angle)*(ry+crest*.7);
-   const water=waterAt(g,wx,wy);
-   if(water!=='shallow'&&water!=='water')continue;
-   rect(c,wx,wy,crest>.7?5:3,tide>.62?2:1,crest>.45?'#fff7d5b5':'#f5efbe70');
-  }
- }
+ drawShoreRockFoam(c,g.scenery,{left,top,right,bottom},g.time||0,(x,y)=>['shallow','water'].includes(waterAt(g,x,y)));
 }
-
 // The ground and sampled depth stay cached, while the tide advances on a
 // separate low-resolution layer shared by every viewport looking at the beach.
 export function drawBeachGround(c,g,{sx,sy,ex,ey}){

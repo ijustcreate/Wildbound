@@ -1,0 +1,25 @@
+<!doctype html><base href="/"><body style="margin:0;background:#0b181d;overflow:hidden"><canvas id="c" width="1200" height="860"></canvas><script type="module">
+import {Game} from '/src/core.mjs';
+import {Assets} from '/src/assets.mjs';
+import {Animator} from '/src/animation.mjs';
+import {enterWhale,whaleRoomStep,whalePrompt,WHALE_ROOM} from '/src/whale.mjs';
+import {drawWhaleRoom} from '/src/whale-art.mjs';
+import {WHALE_BARREL,WHALE_DOOR,whaleDeckWalkable,whaleCabinWalkable} from '/src/whale-layout.mjs';
+const cases=[],check=(name,ok,detail)=>cases.push({name,ok:!!ok,detail});
+const assets=new Assets();await assets.load();const animator=new Animator(assets);
+const g=new Game(()=>.5,{deferWorld:true}),p=g.addPlayer('keyboard','Test explorer');g.persist=()=>{};g.onSound=()=>{};g.phase='play';g.spriteLibrary=assets.library;g.time=1;
+enterWhale(g,p);p.whaleFade=0;g.time=31;
+const c=document.getElementById('c').getContext('2d');
+const panel=(x,y,w,h,title)=>{const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const pen=canvas.getContext('2d');drawWhaleRoom(pen,g,p,animator,{width:w,height:h,fullScreen:true});const data=pen.getImageData(0,0,w,h).data;let bright=0;for(let i=0;i<data.length;i+=4)if(data[i]+data[i+1]+data[i+2]>100)bright++;check(title+' rendered actual room',bright>w*h*.2,bright);c.drawImage(canvas,x,y);};
+panel(0,0,810,430,'Surging belly');
+p.whaleDeck=true;p.whaleCabin=false;p.roomX=590;p.roomY=316;g.time=12;
+for(let i=0;i<55;i++)whaleRoomStep(g,p,{y:-1},{},.025);
+check('upper cabin wall blocks actual player',whaleDeckWalkable(p.roomX,p.roomY)&&p.roomY>=309,p.roomY);
+panel(0,430,810,430,'Deck');
+p.roomX=WHALE_BARREL.x;p.roomY=WHALE_BARREL.y+18;check('real deck barrel prompt',whalePrompt(p)==='SEARCH BARREL');whaleRoomStep(g,p,{interact:true},{},.016);check('stock claimed one time',g.whaleBarrelSearched===true&&p.inventory.some(i=>i?.type==='silverfin'&&i.qty===3));
+whaleRoomStep(g,p,{interact:true},{},.016);check('reopen no duplicate',p.inventory.filter(i=>i?.type==='silverfin').reduce((n,i)=>n+i.qty,0)===3);
+p.roomX=WHALE_DOOR.x;p.roomY=WHALE_DOOR.y;whaleRoomStep(g,p,{interact:true},{},.016);check('actual door transition',p.whaleCabin&&p.room===WHALE_ROOM);g.time=16;
+panel(810,0,390,844,'Portrait cabin');
+p.roomX=455;p.roomY=282;whaleRoomStep(g,p,{interact:true},{},.016);check('interior threshold exits onto valid deck',!p.whaleCabin&&whaleDeckWalkable(p.roomX,p.roomY));
+window.qa={cases};
+</script>

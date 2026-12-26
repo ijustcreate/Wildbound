@@ -1,0 +1,6 @@
+<!doctype html><meta charset=utf-8><canvas id=sheet width=880 height=860></canvas><script type=module>
+import {initializeAnaconda,updateAnacondaBody} from '../src/anaconda-body.mjs';
+import {drawAnaconda,anacondaArtCacheSize} from '../src/anaconda-art.mjs';
+const c=document.querySelector('canvas'),ctx=c.getContext('2d');ctx.imageSmoothingEnabled=false;ctx.fillStyle='#526b48';ctx.fillRect(0,0,c.width,c.height);let checks=[];
+for(let row=0;row<4;row++)for(let col=0;col<2;col++){const d=row+col*4,a=d*Math.PI/4,e={id:d,x:500,y:500,faceX:Math.cos(a),faceY:Math.sin(a),hp:380,state:'idle'};initializeAnaconda(e);for(let j=0;j<2;j++){const px=col*440+j*220+110,py=row*215+100; e.state=j?'bite':'hunt';ctx.save();ctx.beginPath();ctx.rect(px-106,py-84,212,168);ctx.clip();ctx.translate(px,py);ctx.scale(2,2);ctx.translate(-e.x,-e.y);drawAnaconda(ctx,e);ctx.restore();ctx.fillStyle='#f6dfb0';ctx.font='13px monospace';ctx.textAlign='center';ctx.fillText(`D${d} ${j?'BITE':'IDLE'}`,px,py+91);checks.push(`direction ${d} ${e.state}`);}}
+window.receipt={checks,png:c.toDataURL(),cache:anacondaArtCacheSize()};</script>

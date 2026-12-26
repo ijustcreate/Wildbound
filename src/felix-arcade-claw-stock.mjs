@@ -4,7 +4,8 @@ import {ITEMS} from './items.mjs';
 import {givePickup} from './inventory-containers.mjs';
 import {expeditionPlayers} from './expedition-player-layers.mjs';
 
-const VERSION=1,MAX_STOCK=20;
+const VERSION=1,MAX_STOCK=28;
+export const CLAW_FRESH_STOCK_COUNT=28;
 export const CLAW_SUPPLIES=Object.freeze(['potion','stamina_potion','honeycomb','arrow','empty_jar','fruit','cave_crystal_shard']);
 export const CLAW_WEAPONS=Object.freeze(['sword','starter_sword','stick','torch','bow','boomerang','shield','critter_net','cinder_wand']);
 export const CLAW_JARS=Object.freeze(['caught_frog','caught_dragonfly','caught_marsh_firefly','caught_grave_moth','caught_crypt_beetle','caught_fairy']);
@@ -27,6 +28,7 @@ export function clawFloorPosition(x,z,radius=0){
 }
 const validOwner=value=>typeof value==='string'&&value.length>0&&value.length<=180;
 const validRun=value=>typeof value==='string'&&/^claw-[a-z0-9-]{1,70}$/i.test(value);
+export function clawSlipOutcome(seed,attempt){const roll=clawRandom((seed^Math.imul(attempt,0x9e3779b1))>>>0);if(roll()<.10)return 'top';return roll()<.05?'travel':null;}
 export function clawRandom(seed){let s=(Number(seed)||0x7af3391)>>>0;return()=>{s=(s+0x6d2b79f5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296}}
 const choose=(r,list)=>list.filter(t=>ALLOWED.has(t))[Math.floor(r()*list.filter(t=>ALLOWED.has(t)).length)]||'potion';
 export function clawPrizeDef(type){
@@ -44,6 +46,7 @@ function shuffle(list,r){for(let i=list.length-1;i>0;i--){const j=Math.floor(r()
 export function createClawStock(seed,runId){
  const key=(Number(seed)||1)>>>0,r=clawRandom(key),id=validRun(runId)?runId:'claw-'+key.toString(16);
  const types=['potion','potion','potion','stamina_potion','magic_essence','dark_essence',choose(r,CLAW_WEAPONS),choose(r,CLAW_WEAPONS),choose(r,CLAW_WEAPONS),choose(r,CLAW_WEAPONS),choose(r,CLAW_JARS),choose(r,CLAW_JARS),choose(r,CLAW_JARS),choose(r,CLAW_SUPPLIES),choose(r,CLAW_SUPPLIES),choose(r,CLAW_SUPPLIES),choose(r,CLAW_SUPPLIES),r()<.32?'legendary_essence':choose(r,CLAW_SUPPLIES)].map(t=>ALLOWED.has(t)?t:'potion');
+ while(types.length<CLAW_FRESH_STOCK_COUNT)types.push(choose(r,CLAW_SUPPLIES));
  shuffle(types,r);
  // Scatter a loose, varied pile rather than rows of identical spacing. Reserve
  // the physical chute and retain enough clearance for a deliberate lucky grab.
@@ -57,21 +60,21 @@ export function createClawStock(seed,runId){
    let gap=Infinity;
    for(const p of entries)gap=Math.min(gap,Math.hypot(p.x-x,(p.z-z)*1.16)-radius-clawPrizeDef(p.type).radius);
    // Prefer near-neighbours with irregular air gaps and occasional clusters.
-   const score=(gap<.4?-100+gap:Math.max(-30,15-Math.abs(gap-2.8)))+r()*2;
+   const score=(gap<.4?-100+gap:Math.max(-30,15-Math.abs(gap-.9)))+r()*2;
    if(score>bestScore){best={x,z};bestScore=score}
    if(!entries.length&&best)break;
   }
   const at=clawFloorPosition(best?.x??50,best?.z??24,radius);
   entries.push({id:'prize-'+i,type,qty,...at,status:'stock'});
  }
- return {version:VERSION,runId:id,seed:key,entries}
+ return {version:VERSION,runId:id,seed:key,dropSerial:0,entries}
 }
 /** Sanitize saved records. A malformed/empty existing record never restocks. */
 export function sanitizeClawStock(record){
  if(!record||typeof record!=='object')return null;
  const seed=(Number(record.seed)||1)>>>0,runId=validRun(record.runId)?record.runId:'claw-invalid-'+seed.toString(16),entries=[],seen=new Set();
  for(const p of Array.isArray(record.entries)?record.entries.slice(0,MAX_STOCK):[]){
-  if(!p||!/^prize-(?:[0-9]|1[0-9])$/.test(p.id)||seen.has(p.id)||!ALLOWED.has(p.type))continue;seen.add(p.id);
+  if(!p||!/^prize-(?:[0-9]|1[0-9]|2[0-7])$/.test(p.id)||seen.has(p.id)||!ALLOWED.has(p.type))continue;seen.add(p.id);
   const qty=Number(p.qty);if(!Number.isSafeInteger(qty)||qty<=0||qty>5||qty>(ITEMS[p.type]?.stack||1))continue;
   if(!Number.isFinite(p.x)||!Number.isFinite(p.z))continue;
   // Unknown statuses are quarantined, not made collectible.
@@ -79,7 +82,7 @@ export function sanitizeClawStock(record){
   if(status==='held'&&!validOwner(p.owner))status='claimed';
   entries.push({id:p.id,type:p.type,qty,x:clamp(p.x,7,93),z:clamp(p.z,6,58),status,...(status!=='stock'&&validOwner(p.owner)?{owner:p.owner}:{})});
  }
- return {version:VERSION,runId,seed,entries}
+ return {version:VERSION,runId,seed,dropSerial:Number.isSafeInteger(record.dropSerial)&&record.dropSerial>=0?Math.min(record.dropSerial,0xffffffff):0,entries}
 }
 const ownerKey=p=>validOwner(String(p?.profileId??p?.id??''))?String(p.profileId??p.id):null;
 const bitFor=entry=>1<<Number(entry.id.slice(6));

@@ -1,3 +1,4 @@
+import {paintShadowWithWater} from './water-shadow-composite.mjs';
 const DEFAULT_SIZE=512;
 
 // Local lights use finite 3-D volumes, unlike a sun height field's top-only
@@ -50,6 +51,7 @@ function footprintFor(shape){
   shadowLobe(x,y,-.51,.11,.52,.69)*.75,
   shadowLobe(x,y,-.09,-.18,.63,.77),
   shadowLobe(x,y,.44,.04,.54,.64)*.82);
+ if(name==='cactus')return (x,y)=>Math.max(shadowLobe(x,y,0,0,.23,1),shadowLobe(x,y,-.58,-.12,.18,.62),shadowLobe(x,y,.57,-.25,.18,.66),shadowLobe(x,y,-.3,.28,.4,.18),shadowLobe(x,y,.3,.05,.4,.18));
  if(name==='box')return (x,y)=>Math.abs(x)<=1&&Math.abs(y)<=1?1:0;
  if(name==='actor'||name==='humanoid')return (x,y)=>{const r=Math.hypot(x/.72,y);return r>1?0:1-r;};
  if(name==='quadruped'||/crocodile|elephant|lion|tiger|wolf|boar|rhino|zebra|dragon/.test(name))return (x,y)=>Math.max(0,1-Math.hypot(x/1.18,y/.58));
@@ -306,7 +308,9 @@ export function drawRealtimeWorldShadows(ctx,scene,worldX,worldY,options={}){
  const validation=validatedMaps.get(maps);
  let entry=canvasCache.get(maps);if(!entry||entry.key!==key||entry.validation!==validation||entry.pending){entry={key,validation,canvas:makeShadowCanvas(maps,{...options,darkness:1,canvas:entry?.canvas,originX:worldX,originY:worldY})};entry.pending=!!staticShadowFields.get(maps)?.pending;canvasCache.set(maps,entry);}
  if(!entry.canvas)return false;
- ctx.save();ctx.globalAlpha=options.darkness??maps.darkness;ctx.imageSmoothingEnabled=false;ctx.drawImage(entry.canvas,worldX,worldY,1600,1600);ctx.restore();return true;
+ ctx.save();ctx.globalAlpha=options.darkness??maps.darkness;ctx.imageSmoothingEnabled=false;const paint=()=>ctx.drawImage(entry.canvas,worldX,worldY,1600,1600);const b=options.waterBounds??{left:worldX,top:worldY,right:worldX+1600,bottom:worldY+1600};
+ const stripPaint=(a,z)=>{const y0=Math.max(a,worldY),y1=Math.min(z,worldY+1600);if(y1<=y0)return;const sy=(y0-worldY)*entry.canvas.height/1600,sh=(y1-y0)*entry.canvas.height/1600;ctx.drawImage(entry.canvas,0,sy,entry.canvas.width,sh,worldX,y0,1600,y1-y0);};
+ paintShadowWithWater(ctx,options.waterPaths,b,options.waterTime,paint,{strip:16,stripPaint});ctx.restore();return true;
 }
 
 /** Smooth clockwise sun azimuth across daytime; darkness still suppresses cast shadows. */

@@ -1,0 +1,25 @@
+<!doctype html><meta charset=utf-8><style>body{margin:0;background:#314934}canvas{image-rendering:pixelated}</style><canvas id=sheet width=800 height=1440></canvas><script type=module>
+import {defaultSquirrelMouseMotion,drawSquirrelMouse} from '../src/squirrel-mouse-motion.mjs';
+import {tickSquirrelTree} from '../src/squirrel-canopy.mjs';
+const c=document.querySelector('#sheet'),ctx=c.getContext('2d');ctx.imageSmoothingEnabled=false;ctx.fillStyle='#314934';ctx.fillRect(0,0,c.width,c.height);
+const model=defaultSquirrelMouseMotion(),checks=[];
+const assert=(v,n)=>{if(!v)throw Error(n);checks.push(n)};
+const phases=['dig','pull','carry','eat'];
+for(let row=0;row<12;row++)for(let d=0;d<8;d++){
+ const phase=phases[row%4],x=50+d*100,y=90+row*120;
+ const a={kind:'squirrel',squirrelVariant:row>=8?'coastal':row>=4?'gray':'red',hp:22,faceX:-Math.sin(d*Math.PI/4),faceY:Math.cos(d*Math.PI/4),state:'idle',animationAction:'forage_'+phase,squirrelForage:{phase,elapsed:phase==='eat'?.58:phase==='pull'?.28:.36,duration:phase==='pull'?.46:1.4}};
+ ctx.fillStyle='#3b533a';ctx.fillRect(x-40,y-15,80,18);ctx.fillStyle='#394535';ctx.fillRect(x-12,y-1,24,2);
+ ctx.save();ctx.translate(x,y);ctx.scale(2.3,2.3);
+ const result=drawSquirrelMouse(ctx,a,1.5,model);
+ ctx.restore();assert(result?.head&&result?.frontPawR,'Native '+phase+' '+d);
+ ctx.fillStyle='#eedcb0';ctx.font='10px monospace';ctx.textAlign='center';ctx.fillText((row>=8?'COAST ':row>=4?'GRAY ':'')+phase.toUpperCase()+' '+d,x,y+17);
+}
+const tree={id:'nativeoak',x:100,y:65,rootY:100,size:100,treeType:'oak',kind:'tree',procedural:true,seed:123};
+const g={seed:17,time:0,phase:'play',scenery:[tree],players:[],blocked:()=>false,moveActor(a,dx,dy){a.x+=dx;a.y+=dy;return Math.hypot(dx,dy);}};
+for(let id=1;id<=10;id++){
+ const a={id,x:155,y:150,kind:'squirrel',hp:22,faceX:0,faceY:1,faction:'neutral',state:'idle',speed:112,squirrelForage:{phase:'idle',serial:0,cooldown:0}};
+ let seen=new Set();for(let n=0;n<160;n++){g.time+=.05;tickSquirrelTree(g,a,.05,[]);seen.add(a.squirrelForage.phase);}
+ assert(seen.has('dig')&&seen.has('pull')&&seen.has('eat'),'Actual cycle '+id);
+}
+window.receipt={checks,png:c.toDataURL()};
+</script>

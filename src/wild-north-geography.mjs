@@ -43,6 +43,10 @@ function roundCoast(points){
 }
 const coasts=northCoasts.map(roundCoast);
 const hogwartsCoastBounds=coasts[0];
+// Only the second authored northern landmass: no castle island, central
+// islets, north-desert shore or southern mainland falls in this predicate.
+export function northeasternContinentAt(x,y){const c=coasts[1];return x>=c.left-40&&x<=c.right+40&&y>=c.top-40&&y<=c.bottom+40&&northernCoastMargin(x,y)>=-35;}
+
 
 export function castleIslandShoreRegion(x,y){
  const {left,right,top,bottom}=hogwartsCoastBounds;

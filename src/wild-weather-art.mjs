@@ -98,12 +98,16 @@ function lightning(c,g,viewer,w,h,strength){
  c.restore();
 }
 
-export function drawWildWeather(c,g,renderer,camera,w,h,dt){
- const viewer=weatherViewer(g,renderer,camera);
- const prior=views.get(renderer);
- const target=wildWeatherAt(g,viewer);
+export function prepareWildWeather(g,renderer,camera,dt){
+ const viewer=weatherViewer(g,renderer,camera),prior=views.get(renderer),target=wildWeatherAt(g,viewer);
  const value=easeWildWeather(prior?.game===g?prior:clear,target,dt);
- views.set(renderer,{game:g,...value});
+ views.set(renderer,{game:g,...value});return {viewer,value};
+}
+export function drawWildGroundRain(c,g,camera,w,h,frame){
+ if(frame?.value.rain>=.015)drawWorldRain(c,g,camera,w,h,frame.value.rain,{layer:'ground'});
+}
+export function drawWildWeather(c,g,renderer,camera,w,h,dt,prepared){
+ const {viewer,value}=prepared||prepareWildWeather(g,renderer,camera,dt);
  if(value.rain<.015&&value.snow<.015)return;
  c.save();
  if(value.rain>=.015){
@@ -111,7 +115,7 @@ export function drawWildWeather(c,g,renderer,camera,w,h,dt){
   c.fillStyle='#2e4d60';c.fillRect(0,0,w,h);
   c.save();
   c.translate(w/2,h/2);c.scale(camera.zoom,camera.zoom);c.translate(-camera.x,-camera.y);
-  drawWorldRain(c,g,camera,w,h,value.rain);
+  drawWorldRain(c,g,camera,w,h,value.rain,{layer:prepared?'air':'all'});
   c.restore();
   lightning(c,g,viewer,w,h,value.rain);
  }

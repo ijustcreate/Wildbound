@@ -1,6 +1,7 @@
-import {cypressFans,cypressFanScale,cypressLimbs} from './coastal-cypress-form.mjs';
+import {cypressFans,cypressLimbs,cypressVariation} from './coastal-cypress-form.mjs';
 import {drawPalmTree,drawStump,treeFallPose,TREE_CUT_Y} from './forest.mjs';
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
+import {applyTreeFall,treeFractureProfile,clipTreeFracture,paintTreeFracture} from './tree-fall.mjs';
 const hash=(x,y)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n);};
 const rect=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.ceil(w),Math.ceil(h));};
 const line=(c,x,y,xx,yy,color,width=1)=>pixelLine(c,{x,y},{x:xx,y:yy},color,width);
@@ -27,13 +28,13 @@ function cypressTrunk(c,p){
 
 function cypressCrown(c,p,time){
  for(const [i,fan] of cypressFans.entries()){
-  const seed=hash(p.x+i,p.rootY),wind=Math.round(Math.sin(time*1.1+seed)*.8);
-  c.save();c.translate(fan.x+wind,fan.y+Math.round(seed*2));c.scale(1,cypressFanScale[i]);
+  const seed=hash(cypressVariation(p).seed,i),wind=Math.round(Math.sin(time*1.1+seed)*.8);
+  c.save();c.translate(fan.x+wind,fan.y+Math.round(seed*2));const fanShape=cypressVariation(p).fans[i];c.scale(fanShape.width,fanShape.height);
   poly(c,fan.shape,'#284737');
   poly(c,fan.shape.map(([x,y])=>[x*.94,y*.80-.75]),'#375c3e');
   for(const [x,y,w] of fan.shoots){
    poly(c,[[x-3,y+2],[x+1,y-1],[x,y-3],[x+4,y-3],[x+w-3,y-6],[x+w-4,y-3],[x+w+3,y-4],[x+w,y-1],[x+4,y+1]],'#486e46');
-   const tip=hash(x+i,p.x);
+   const tip=hash(x+i,cypressVariation(p).seed);
    poly(c,[[x,y-1],[x+3,y-4],[x+5,y-4],[x+w-2,y-6],[x+w-3,y-3],[x+6,y-2],[x+3,y]],tip>.45?'#759455':'#63854e');
    if(tip>.65)line(c,x+3,y-4,x+6,y-5,'#9da969');
   }
@@ -42,9 +43,14 @@ function cypressCrown(c,p,time){
 }
 function cypress(c,p,time){
  c.save();c.translate(p.x,p.rootY);c.scale(p.size/96,p.size/96);
- if(p.fallen)drawStump(c,p);
- else if(p.falling){const pose=treeFallPose(p);c.save();c.beginPath();c.rect(-100,TREE_CUT_Y,200,40);c.clip();cypressTrunk(c,p);drawStump(c,p);c.restore();c.save();c.translate(0,pose.cutY);c.rotate(pose.angle);c.translate(0,-pose.cutY);c.globalAlpha*=pose.alpha;c.beginPath();c.rect(-110,-130,220,130+pose.cutY);c.clip();cypressTrunk(c,p);cypressCrown(c,p,time);c.restore();}
- else{cypressTrunk(c,p);cypressCrown(c,p,time);}c.restore();
+ // Coastal cypresses grow under prevailing winds, with seed-stable lean,
+ // crown breadth, height and mirrored bend. Root anchor is unchanged.
+ const form=cypressVariation(p),flip=form.flip;
+ c.transform(flip*form.width,0,form.lean,form.height,0,0);
+ if(p.fallen||p.falling){const pose=treeFallPose(p),cut=treeFractureProfile(p,pose.cutY,11),colors={light:'#c4aa75',mid:'#80664a',dark:'#4c4736'};
+  c.save();clipTreeFracture(c,cut,false);cypressTrunk(c,p);paintTreeFracture(c,cut,false,colors);c.restore();
+  if(!p.fallen){c.save();c.translate(0,pose.cutY);applyTreeFall(c,{...p,fallX:Number.isFinite(p.fallX)?p.fallX*flip:undefined,fallDirection:(p.fallDirection||1)*flip},pose.angle*flip);c.translate(0,-pose.cutY);c.globalAlpha*=pose.alpha;clipTreeFracture(c,cut,true);cypressTrunk(c,p);cypressCrown(c,p,time);paintTreeFracture(c,cut,true,colors);c.restore();}
+ }else{cypressTrunk(c,p);cypressCrown(c,p,time);}c.restore();
 }
 function arch(c,seed){
  for(const x of [-40,40])poly(c,[[x-22,-6],[x-12,-12],[x+19,-8],[x+25,0],[x+11,5],[x-14,4]],'#392d2866');

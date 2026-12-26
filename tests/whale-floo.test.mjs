@@ -19,9 +19,9 @@ test('mouse offers a lesson with wand, gifts once and trades food rather than se
  p.coins=10;witchAction(g,p,'buy');assert.equal(p.coins,10);give(p.inventory,'apple');witchAction(g,p,'trade:apple');assert.equal(p.coins,10);assert.equal(p.inventory.find(i=>i?.type==='floo_powder').qty,4);assert.ok(!p.inventory.some(i=>i?.type==='apple'));
 });
 test('unknown destinations are hidden and cannot be forged into lobby travel',()=>{
- const {g,p}=setup();give(p.inventory,'floo_powder',2);assert.deepEqual(lobbyFlooDestinations(p),[]);
+ const {g,p}=setup();give(p.inventory,'floo_powder',2);assert.deepEqual(lobbyFlooDestinations(p).map(h=>h.id),['felix-arcade']);
  assert.equal(enterWildLandsByFloo(g,p,'homestead').ok,false);assert.equal(p.inventory.find(i=>i?.type==='floo_powder').qty,2);
- discoverFloo(g,p,'homestead');assert.deepEqual(lobbyFlooDestinations(p).map(h=>h.id),['homestead']);
+ discoverFloo(g,p,'homestead');assert.deepEqual(lobbyFlooDestinations(p).map(h=>h.id).sort(),['felix-arcade','homestead']);
 });
 test('surges warn, push swimmers to rear death, and spare the deck',()=>{
  const {g,p}=setup();enterWhale(g,p);assert.equal(p.room,WHALE_ROOM);assert.ok(whaleTide(24).warning);assert.equal(whaleTide(31).strength,1);
@@ -44,7 +44,7 @@ test('room exit shortcut cannot bypass the escape and fishing shop is transactio
 test('approaching a hearth discovers only that hearth; unknown direct actions spend nothing',()=>{
  const {g,p:original}=setup();enterWildLands(g,{persistent:true});const p=g.players[0];Object.assign(p,{x:HOMESTEAD_HEARTH.x,y:HOMESTEAD_HEARTH.y-2});
  give(p.inventory,'floo_powder',2);assert.ok(startFlooTravel(g,p,ALLEY_SHOP_HEARTH));assert.ok(knowsFloo(p,'homestead'));
- assert.equal(flooDialogueView(g,p,ALLEY_SHOP_HEARTH).choices.filter(c=>c.action.startsWith('floo:')).length,0);
+ assert.deepEqual(flooDialogueView(g,p,ALLEY_SHOP_HEARTH).choices.filter(c=>c.action.startsWith('floo:')).map(c=>c.action),['floo:felix-arcade']);
  flooDialogueAction(g,p,ALLEY_SHOP_HEARTH,'floo:nocturne-curios');assert.equal(g.trainTest.flooTransfer,undefined);
 });
 test('Floo visits reach the cabin and return through the ordinary travel pipeline',()=>{

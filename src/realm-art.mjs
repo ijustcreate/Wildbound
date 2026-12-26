@@ -83,6 +83,19 @@ export function makeRealmSprite(kind){
   p([[18,7],[47,7],[39,23],[33,53],[27,28]],outline);p([[22,9],[33,10],[33,47],[28,26]],'#a8ada0');p([[33,10],[43,9],[36,23],[33,47]],'#687a78');r(26,11,3,13,'#d8d3b7');
  }else if(kind==='marsh_reeds'||kind==='thorn_fan'||kind==='marsh_fern'){
   for(const [x,h,d]of [[15,27,-8],[25,42,-3],[32,33,4],[40,45,5],[48,24,9]]){p([[29,61],[x-2,61-h],[x+d,54-h],[x+2,61-h],[34,61]],shadow?'#6c4d68':'#526e46');r(x,59-h,2,h-4,shadow?'#a17c96':'#9b9e5f');if(kind==='marsh_reeds')r(x-1,51-h,4,10,'#8e6845');else for(let j=1;j<4;j++)p([[x,61-h+j*7],[x-8,56-h+j*7],[x-3,64-h+j*7]],shadow?'#8c617d':'#7e9258');}
+ }else if(kind==='bayou_iris'){
+  // Raised swamp iris clusters share the muted purple/olive ground flowers,
+  // but the native root anchor is below their actual petals and stems.
+  s.occludes=true;
+  for(const [x,h,lean] of [[19,25,-5],[32,41,1],[44,30,6]]){
+   p([[31,61],[x-2,61-h*.63],[x+lean,61-h*.4],[x+4,59],[34,61]],'#35543d');
+   p([[32,60],[x+1,61-h*.65],[x+5,61-h*.45],[x+6,59]],'#738b51');
+   r(x,61-h,2,h,'#607b48');r(x,61-h+2,1,h-5,'#a1ad68');
+   const y=61-h;
+   p([[x-9,y-3],[x-7,y-8],[x-3,y-5],[x,y-10],[x+4,y-5],[x+8,y-8],[x+10,y-2],[x+4,y+4],[x-3,y+4]],'#63556c');
+   p([[x-7,y-3],[x-6,y-6],[x-2,y-4],[x,y-8],[x+3,y-3],[x+6,y-6],[x+8,y-1],[x+3,y+2],[x-3,y+1]],'#aa98b0');
+   r(x-3,y-2,6,2,'#c8b5c5');r(x,y-2,2,2,'#e1c883');
+  }
  }else if(kind==='bayou_lily'){
   o(31,54,23,7,'#294a3b');o(29,51,21,6,'#547854');p([[29,51],[49,47],[47,54]],'#243e35');o(28,45,8,4,'#e0d2ae');r(26,40,4,7,'#f0e6cb');r(26,44,5,2,'#e1b870');
  }else if(kind==='cave_mushroom'||kind==='echo_fungus'){

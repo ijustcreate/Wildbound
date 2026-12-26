@@ -46,9 +46,10 @@ import {loadLocationStorage,activeLocationDesign,applyDungeonDesign} from './src
 import {applyActiveHouse,applyChangedHouse} from './src/apply-house.mjs';
 import { GameAudio } from './src/audio.mjs';
 import { bindRallyAudioMixer } from './src/felix-arcade-rally-audio.mjs';
+import {ArcadeMusic,bindArcadeEffectsMixer,stopMidnightEffects,stopFrogEffects} from './src/felix-arcade-audio.mjs';
 import { creatureCue } from './src/sound-bank.mjs';
 import { openCharacterGallery } from "./src/character-gallery.mjs";
-import { controlLabels, KEYS, PAD_NAMES, DEFAULT_MAPPING, KEYBOARD_ACTION_CODES, normalizeMapping, serializeMapping, renderPlayerMappings, controllerFamily, controllerMenuButtons, controllerButtonNames, CONTROLLER_NAMES, vehiclePadInput, lobbyPadInput, isDpadButton, trainCabButtons, trainCabThrottleY } from "./src/controls.mjs";
+import { controlLabels, KEYS, PAD_NAMES, DEFAULT_MAPPING, KEYBOARD_ACTION_CODES, normalizeMapping, serializeMapping, renderPlayerMappings, controllerFamily, controllerMenuButtons, controllerButtonNames, CONTROLLER_NAMES, vehiclePadInput, lobbyPadInput, isDpadButton, trainCabButtons, trainCabThrottleY, trainCabSignalInput } from "./src/controls.mjs";
 import { mountTouchControls } from "./src/touch-controls.mjs";
 import { mountWebUpdate } from "./src/web-update.mjs";
 import {observatoryPartnerCanMove,placeObservatoryOverlay} from './src/observatory-ui.mjs';
@@ -241,7 +242,8 @@ function releaseControllerClaim(key) {
 }
 let soundEnabled = localStorage.getItem('wildbound-sound') !== 'off';
 let musicVolume = Number(localStorage.getItem('wildbound-music-volume') ?? .45);
-const audio = new GameAudio(); audio.enabled=soundEnabled; bindRallyAudioMixer(audio);
+const audio = new GameAudio(); audio.enabled=soundEnabled; bindRallyAudioMixer(audio);bindArcadeEffectsMixer(audio);
+const arcadeMusic=new ArcadeMusic({audio});
 let selectedMusic = musicTrack('curious-groove'), levelMusicKey=null, sceneMusicLevel=null, musicIntensity=0;
 const music = new AdaptiveMusic(),musicThreat=new CombatMusicThreat();
 music.setPair(levelMusicPair('lobby'));
@@ -258,11 +260,11 @@ function previewMusic(track){
  music.update({enabled:soundEnabled,volume:musicVolume*audio.settings.master,intensity:musicIntensity,preview:true},0);
  if(soundEnabled&&musicVolume>0)musicPreview.play().then(()=>{if(!soundEnabled||musicVolume<=0||!previewTrack)musicPreview.pause();}).catch(()=>{if(request===previewRequest){stopMusicPreview();$('music-status').textContent='Preview unavailable. Choose another track.';}});
 }
-function startMusic(){audio.unlock();music.enabled=soundEnabled;if(soundEnabled&&musicVolume>0){music.resume();if(previewTrack&&musicPreview.paused)musicPreview.play().then(()=>{if(!soundEnabled||musicVolume<=0||!previewTrack)musicPreview.pause();}).catch(()=>{});}}
+function startMusic(){audio.unlock();arcadeMusic.retry();music.enabled=soundEnabled;if(soundEnabled&&musicVolume>0){music.resume();if(previewTrack&&musicPreview.paused)musicPreview.play().then(()=>{if(!soundEnabled||musicVolume<=0||!previewTrack)musicPreview.pause();}).catch(()=>{});}}
 let pageAudioActive=document.visibilityState!=='hidden';
 function setPageAudioActive(active){
  pageAudioActive=active;
- if(!active){music.pause();musicPreview.pause();musicPreview.volume=0;audio.suspend();return;}
+ if(!active){music.pause();musicPreview.pause();musicPreview.volume=0;arcadeMusic.suspend();stopMidnightEffects();stopFrogEffects();audio.suspend();return;}
  audio.resume();if(music.activated&&soundEnabled&&musicVolume>0)music.resume();
 }
 window.addEventListener('pointerdown',startMusic);window.addEventListener('keydown',startMusic);
@@ -285,10 +287,17 @@ function routeMusic(dt=.016){
 let musicFadeTime=performance.now();
 setInterval(()=>{
  const now=performance.now(),dt=(now-musicFadeTime)/1000;musicFadeTime=now;
- if(!pageAudioActive){music.pause();musicPreview.pause();musicPreview.volume=0;return;}
-  if(designer?.dialog.open){musicPreview.pause();musicPreview.volume=0;return;}
+ if(!pageAudioActive){music.pause();musicPreview.pause();musicPreview.volume=0;arcadeMusic.suspend();stopMidnightEffects();stopFrogEffects();return;}
+  if(designer?.dialog.open){musicPreview.pause();musicPreview.volume=0;arcadeMusic.suspend();stopMidnightEffects();stopFrogEffects();return;}
  const target=soundEnabled?musicVolume*audio.settings.master*(performance.now()<(audio.duckUntil||0)?.4:1):0;
- music.update({enabled:soundEnabled,volume:musicVolume*audio.settings.master,intensity:musicIntensity,preview:!!previewTrack,duck:performance.now()<(audio.duckUntil||0)?.4:1},dt);
+ const cab=document.getElementById('felix-arcade-cabinet');
+ const cabActive=!!cab?.open,top=cabActive?[...document.querySelectorAll('dialog[open]')].at(-1):null;
+ const duck=performance.now()<(audio.duckUntil||0)?.4:1;
+ const cabMode=top!==cab?'obscured':cab?.dataset.phase||'playing';
+ const worldShare=arcadeMusic.update({id:cabActive?cab.dataset.game:null,mode:cabMode,enabled:soundEnabled,volume:musicVolume,active:pageAudioActive,preview:!!previewTrack,duck},dt);
+ if(!soundEnabled||!audio.settings.master||!audio.settings.sfx||!cabActive||cabMode==='paused'||cabMode==='obscured')stopMidnightEffects();
+ if(!soundEnabled||!audio.settings.master||!cabActive||cab.dataset.game!=='frog-crossing'||cabMode==='paused'||cabMode==='obscured')stopFrogEffects();
+ music.update({enabled:soundEnabled,volume:musicVolume*audio.settings.master,intensity:musicIntensity,preview:!!previewTrack,duck:duck*worldShare},dt);
  if(!soundEnabled||musicVolume<=0){musicPreview.pause();musicPreview.volume=0;return;}
  musicPreview.volume+=(Math.max(0,Math.min(1,previewTrack?target:0))-musicPreview.volume)*.12;
 }, 16);
@@ -2783,6 +2792,7 @@ function inputFrame() {
       ...(!joinedNow?vehiclePadInput(pad):{vehicleGas:0,vehicleBrake:0,vehicleReverse:false}),
       x: lootTogglePressed ? 0 : dead(pad.axes[0]),
       y: inCab?trainCabThrottleY(pad,dead(pad.axes[1])):dead(pad.axes[1]),
+      ...(inCab&&!joinedNow?trainCabSignalInput(pad):{}),
       aimX: continuousAim.x,
       aimY: continuousAim.y,
       horseSpur: !joinedNow && !!pad.buttons[2]?.pressed,

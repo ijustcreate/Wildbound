@@ -76,7 +76,7 @@ const patch=(t,p)=>wildIceRenderPatches(t).find(v=>p.x>=v.x&&p.x<v.x+v.size&&p.y
 test('native cover classification separates inner lake from shallow ice; both open with shared fatigue',()=>{
  const {g,p,t}=setup();p.equipment.hand1=null;
  assert.equal(nativeWildIceDepthAt(t,deep.x,deep.y),'water');assert.equal(nativeWildIceDepthAt(t,shore.x,shore.y),'shallow');
- const tiny={x:9008,y:5744};assert.equal(nativeWildIceDepthAt(t,tiny.x,tiny.y),'shallow');strike(t,{...tiny},WILD_ICE_BREAK_HITS);assert.equal(wildIceMeltDepthAt(t,tiny.x,tiny.y),'shallow');
+ let tiny=null;for(let y=5472;y<=6144&&!tiny;y+=32)for(let x=8640;x<=9536&&!tiny;x+=32){const cx=x+16,cy=y+16;if(nativeWildIceDepthAt(t,cx,cy)==='shallow'&&[[32,0],[-32,0],[0,32],[0,-32]].every(([dx,dy])=>nativeWildTile(t,cx+dx,cy+dy)!=='ice'))tiny={x:cx,y:cy};}assert.ok(tiny,'a retained isolated shallow ice patch');strike(t,{...tiny},WILD_ICE_BREAK_HITS);assert.equal(wildIceMeltDepthAt(t,tiny.x,tiny.y),'shallow');
  for(const point of [deep,shore]){
   place(p,point);strike(t,p,WILD_ICE_BREAK_HITS-1);
   assert.equal(wildIceMeltAt(t,p.x,p.y),false);assert.equal(patch(t,p).progress,.9);

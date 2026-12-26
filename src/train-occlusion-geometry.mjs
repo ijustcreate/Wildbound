@@ -126,7 +126,7 @@ export function trainOcclusionCacheStats(d){const c=caches.get(d);return {entrie
 // A mesh is reusable while its pose, material, doors and fade decisions match.
 export function trainOcclusionGeometry(ctx,d,car,part,options){
  if(d.art?.[car.kind+':'+part+':'+trainViewIndex(car.a)])return null;
- const frame=options.occlusionFrame,frameKey=part+':'+car.a+':'+(options.omitFurnitureId||'');
+ const frame=options.occlusionFrame,frameKey=part+':'+car.a+':'+(options.omitFurnitureId||'')+':'+(part==='machinery'?(options.bellAngle||0):0);
  if(frame?.parts.has(frameKey))return frame.parts.get(frameKey);
  let cache=caches.get(d);if(!cache){cache={meshes:new Map(),vertices:0};caches.set(d,cache);}
  const walls=trainPartVisibilitySignature(d,car,part,options);
@@ -134,7 +134,7 @@ export function trainOcclusionGeometry(ctx,d,car,part,options){
  const phase=car.kind==='tender'&&part==='body'?0:trainPartPhase(car,part,options.time||0);
  const doors=part==='furniture'?Object.entries(options.doors||{}).filter(([k])=>k.startsWith(car.id+':')):[];
  const cups=part==='furniture'?[...(options.cocoaTaken||[])].filter(k=>k.startsWith(car.id+':')):[];
- const key=JSON.stringify([d.trackRevision||0,car.id,car.kind,car.a,car.length,car.width,part,phase,part==='furniture'&&!!options.engine,options.omitFurnitureId||null,trainLiveryKey(d,car),d.interiors?.[car.id],doors,cups,walls]);
+ const key=JSON.stringify([d.trackRevision||0,car.id,car.kind,car.a,car.length,car.width,part,phase,part==='machinery'?(options.bellAngle||0):0,part==='furniture'&&!!options.engine,options.omitFurnitureId||null,trainLiveryKey(d,car),d.interiors?.[car.id],doors,cups,walls]);
  let mesh=cache.meshes.get(key);
  if(mesh){cache.meshes.delete(key);cache.meshes.set(key,mesh);}
  else {

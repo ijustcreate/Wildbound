@@ -181,7 +181,7 @@ function wheelSpokes(p,x,y,phase,r,from=0){
  }
 }
 function wheel(p,x,y,phase,large=true,details=true){const r=large?14:9,z=r-1,points=[];for(let i=0;i<16;i++){const a=i*Math.PI/8;points.push([x+Math.cos(a)*r,y,z+Math.sin(a)*r]);}p.poly(points,'#1c2630',true);const rim=points.map(v=>[x+(v[0]-x)*.82,y-.1,z+(v[2]-z)*.82]);p.poly(rim,'#78858a');p.poly(rim.map(v=>[x+(v[0]-x)*.72,y-.2,z+(v[2]-z)*.72]),'#37434d');if(details)wheelSpokes(p,x,y,phase,r);p.box(x,y,z-2,5,3,4,'#b4a78b');}
-export function drawTrainPart(ctx,d,car,part,{time=0,distance=0,speed=0,engine=false,doors={},painted=true,staticArt=false,riders=[],world=null,occlusionOnly=false,exteriorFront=false,signatureOnly=false,visibilityBits=null,cocoaTaken=new Set(),tablesOnly=false,furnitureForeground=false,riderClip=null,maskFaces=null,actorMask=false,opaqueFaces=null,opaqueRaster=null,opaqueLines=null,wallVisibility=null,primitiveSink=null,occlusionCapture=false,omitFurnitureId=null,wheelPass='all',wheelMotionOnly=false}={}){
+export function drawTrainPart(ctx,d,car,part,{time=0,distance=0,speed=0,engine=false,doors={},painted=true,staticArt=false,riders=[],world=null,occlusionOnly=false,exteriorFront=false,signatureOnly=false,visibilityBits=null,cocoaTaken=new Set(),tablesOnly=false,furnitureForeground=false,riderClip=null,maskFaces=null,actorMask=false,opaqueFaces=null,opaqueRaster=null,opaqueLines=null,wallVisibility=null,primitiveSink=null,occlusionCapture=false,omitFurnitureId=null,wheelPass='all',wheelMotionOnly=false,bellAngle=0}={}){
  const key=car.kind+':'+part+':'+trainViewIndex(car.a),custom=painted&&d.art?.[key];
  if(custom&&!occlusionOnly&&!riderClip){drawTrainPixelSprite(ctx,custom,-TRAIN_ART_SIZE.x,-TRAIN_ART_SIZE.y);if(part==='machinery'&&car.kind==='engine')drawTrainWreath(painter(ctx,car),car);if(part==='wheels')drawWheelMotion(painter(ctx,car),car,distance);return;}
  if(custom&&riderClip){const faces=[];drawTrainPart(ctx,d,car,part,{time,distance,speed,engine,doors,painted:false,staticArt,riders,world,riderClip,maskFaces:faces,tablesOnly,furnitureForeground});if(!faces.length)return;ctx.save();ctx.beginPath();for(const face of faces){const area=face.reduce((sum,[x,y],i)=>{const b=face[(i+1)%face.length];return sum+x*b[1]-y*b[0];},0);if(area<0)face.reverse();face.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();}ctx.clip();if(actorMask)ctx.globalCompositeOperation='source-atop';drawTrainPixelSprite(ctx,custom,-TRAIN_ART_SIZE.x,-TRAIN_ART_SIZE.y);ctx.restore();if(actorMask&&opaqueRaster&&ctx.globalAlpha>=.999&&custom.palette.every(color=>color==='transparent'||color.length===7||color.endsWith('ff'))){opaqueRaster.save();opaqueRaster.beginPath();for(const face of faces){face.forEach(([x,y],i)=>i?opaqueRaster.lineTo(x,y):opaqueRaster.moveTo(x,y));opaqueRaster.closePath();}opaqueRaster.clip();drawTrainPixelSprite(opaqueRaster,custom,-TRAIN_ART_SIZE.x,-TRAIN_ART_SIZE.y);opaqueRaster.restore();}return;}
@@ -284,7 +284,7 @@ export function drawTrainPart(ctx,d,car,part,{time=0,distance=0,speed=0,engine=f
   furniture.flush?.();
  }
  if(part==='machinery'&&car.kind==='engine'){
-  paintTrainMachinery(p,car,P);if(Math.sin(car.a)>=-1e-6)drawTrainWreath(p,car);
+  paintTrainMachinery(p,car,P,bellAngle);if(Math.sin(car.a)>=-1e-6)drawTrainWreath(p,car);
  }
  if(part==='trim'){
   if(car.kind==='caboose'){if(Math.sin(car.a)<=1e-6)for(const side of[-1,1]){p.box(-L/2-2,side*(W*.34),36,5,8,8,'#50232b',true);p.box(-L/2-5,side*(W*.34),39,3,5,4,'#f37557');}p.line([[-L/2+16,-W*.36,29],[-L/2+16,-W*.36,50],[-L/2+16,-15,50]],P.lining,2);p.line([[-L/2+16,W*.36,29],[-L/2+16,W*.36,50],[-L/2+16,15,50]],P.lining,2);}
@@ -395,7 +395,7 @@ function livePart(ctx,d,car,part,options,lookup=false){
  const phase=staticForeground||parkedCoal?0:trainPartPhase(car,part,options.time||0);
  const doors=furniture?Object.entries(options.doors||{}).filter(([k])=>k.startsWith(car.id+':')).map(([k,v])=>k+':'+v).join(','):'';
  const cups=furniture&&!options.occlusionOnly?[...(options.cocoaTaken||[])].filter(k=>k.startsWith(car.id+':')).join(','):'';
- const key=[d.trackRevision||0,car.id,part,angle,car.length,car.width,phase,furniture&&!options.occlusionOnly&&car.kind==='engine'&&options.engine?1:0,options.occlusionOnly?1:0,options.exteriorFront?1:0,walls,doors,cups,part==='wheels'?options.wheelPass:'',furniture?car.service:'',part==='body'&&!options.occlusionOnly&&car.kind==='tender'&&options.speed>0?1:0,livery].join('|');
+ const key=[d.trackRevision||0,car.id,part,angle,car.length,car.width,phase,part==='machinery'?(options.bellAngle||0):0,furniture&&!options.occlusionOnly&&car.kind==='engine'&&options.engine?1:0,options.occlusionOnly?1:0,options.exteriorFront?1:0,walls,doors,cups,part==='wheels'?options.wheelPass:'',furniture?car.service:'',part==='body'&&!options.occlusionOnly&&car.kind==='tender'&&options.speed>0?1:0,livery].join('|');
  let cache=livePartCaches.get(d);if(!cache){cache={images:new Map(),pixels:0};livePartCaches.set(d,cache);}let image=cache.images.get(key);
  if(image&&!railwayRasterReady(image.canvas)){cache.images.delete(key);cache.pixels-=image.pixels;image=null;}
  if(!image){

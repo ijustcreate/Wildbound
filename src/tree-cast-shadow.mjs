@@ -1,4 +1,4 @@
-import {cypressFans,cypressFanScale,cypressLimbs} from './coastal-cypress-form.mjs';
+import {cypressFans,cypressLimbs,cypressVariation} from './coastal-cypress-form.mjs';
 import {forestTreeForm,leafHabit,treeBase,treeSeason,treeStructure,treeType} from './forest-tree-art.mjs';
 import {palmStructure,palmTrunkPoint} from './forest-palm-art.mjs';
 import {addPixelShadowPolygon} from './pixel-shadow.mjs';
@@ -12,18 +12,19 @@ export function hasTreeCaster(p){
 // Coordinates are horizontal spread, ground depth, and height. In the game's
 // camera a point appears at (x, depth-height). Choose depth per branch, then
 // recover height from the artwork so the visible fork and its shadow agree.
-function cypressModel(limb,face){
+function cypressModel(form,limb,face){
  const depths=[-7,11,4,-12,2];
+ const point=(x,y,d)=>[form.flip*x*form.width+y*form.lean,d,d-y*form.height];
  for(const [x,y,u,v,w] of cypressLimbs){
   const depth=(px,py)=>py>=-42?0:px*.17;
   const a=depth(x,y),b=depth(u,v);
-  limb([x,a,a-y],[u,b,b-v],w+1,w*.66);
+  limb(point(x,y,a),point(u,v,b),(w+1)*form.width,w*.66*form.width);
  }
  for(const [i,fan] of cypressFans.entries()){
   const d=depths[i];
   face(fan.shape.map(([x,y])=>{
-   const screenY=y*cypressFanScale[i],groundY=d+screenY*.93;
-   return [fan.x+x,groundY,groundY-fan.y-screenY];
+   const screenY=y*form.fans[i].height,groundY=d+screenY*.93;
+   return point(fan.x+x*form.fans[i].width,fan.y+screenY,groundY);
   }));
  }
 }
@@ -91,7 +92,7 @@ function shadowSpans(p,shape,leaves,dx,dy,step){
    [b[0]+nx*rb,b[1]+ny*rb],[b[0]-nx*rb,b[1]-ny*rb]],step);
  }
  if(p.kind==='palm')palmModel(shape,limb,face);
- else if(p.coastal)cypressModel(limb,face);
+ else if(p.coastal)cypressModel(shape,limb,face);
  else woodlandModel(p,shape,leaves,limb,face);
  const spans=[];
  for(const [y,row] of rows){
@@ -107,7 +108,7 @@ function shadowSpans(p,shape,leaves,dx,dy,step){
 }
 export function drawTreeCaster(raster,p,game,dx,dy,step,bounds){
  if(!hasTreeCaster(p)||p.fallen||p.falling||p.depleted||p.destroyed)return false;
- const shape=p.kind==='palm'?palmStructure(p):p.coastal?cypressFans:treeStructure(p);
+ const shape=p.kind==='palm'?palmStructure(p):p.coastal?cypressVariation(p):treeStructure(p);
  const leaves=p.kind!=='leafless_tree'&&(treeSeason(p,game)!=='winter'||leafHabit(p)!=='deciduous');
  // Stagger subpixel changes across the grove so all crowns do not rebuild
  // in the same frame as the sun moves. The root remains on the world grid.

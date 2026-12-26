@@ -220,7 +220,7 @@ export function footprintHit(prop, sprite, x, y, radius = 8, from = null, footOf
   if(prop.graveyard)return false;
   if(prop.coastal){
     if(prop.falling||prop.depleted||!prop.beachFootprint)return false;
-    let [w,d]=prop.beachFootprint;const base=prop.rootY??prop.y;if(prop.kind==='rock'){w=Math.max(w,prop.size/3);d=Math.max(d,prop.size*(prop.beachCliff?.27:.22));}
+    let [w,d]=prop.beachFootprint;let base=prop.rootY??prop.y;if(prop.kind==='rock'){w=Math.max(w,prop.size/3);d=Math.max(d,prop.size*(prop.beachCliff?.27:.22));}else if(prop.kind==='beach_foundation'){/* Match the drawn front stone ledges without closing the opening. */ const scale=prop.size/28;w=Math.max(w,35*scale);d=Math.max(d,30*scale);base+=12*scale;}
     return touchesRect(x,y,radius,prop.x-w,prop.x+w,base-d,base);
   }
   if(prop.kind==='forest_ruin')return touchesRect(x,y,radius,prop.x-prop.width/2,prop.x+prop.width/2,prop.y-prop.depth,prop.y);

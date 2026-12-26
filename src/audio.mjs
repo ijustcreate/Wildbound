@@ -18,8 +18,10 @@ import {inRainPuddle} from './wet-weather.mjs';
 import {playThunder} from './thunder.mjs';
 import {CUES,creatureCue,SOUND_FILES} from './sound-bank.mjs';
 import {sparrowSound} from './sparrow-sound.mjs';
+import {nextTorchCrackle,synthesizeTorchCrackle} from './torch-crackle.mjs';
 import {synthesizeEnergyBlade} from './energy-blade-sound.mjs';
 import {synthesizeSkullLaugh} from './flame-skull-sound.mjs';
+import {synthesizeBullywugCroak} from './bullywug-croak.mjs';
 import {synthesizeHolidayCarol} from './holiday-carol-audio.mjs';
 import {synthesizeLobbyBell} from './lobby-bell-sound.mjs';
 import {synthesizeChess} from './wildbound-chess-audio.mjs';
@@ -126,6 +128,10 @@ function playPatter(audio,game,p,beat,alley=false){
  const material=footstepMaterial(game,p);
  const cue=groundedPatterCue(CUES[material],material,beat,!!p.walking,alley);
  if(cue)audio.play(cue,p);
+}
+function lavenderBeeBuzz(ctx){
+ const duration=1.7,b=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*duration),ctx.sampleRate),a=b.getChannelData(0);let phase=0;
+ for(let i=0;i<a.length;i++){const t=i/ctx.sampleRate,fade=Math.min(1,t/.16,(duration-t)/.18);phase+=2*Math.PI*(168+8*Math.sin(t*7)+3*Math.sin(t*19))/ctx.sampleRate;a[i]=fade*(.62*Math.sin(phase)+.22*Math.sin(phase*2)+.08*Math.sin(phase*3));}return b;
 }
 export function digSound(ctx){
  const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.4),ctx.sampleRate),out=buffer.getChannelData(0);
@@ -392,10 +398,12 @@ export class GameAudio {
    buffer=this.synthesized.get(cue.synthesis);
    if(!buffer){
     if(cue.synthesis==='flame-skull-laugh')buffer=synthesizeSkullLaugh(this.ctx);
+    else if(cue.synthesis==='bullywug-croak')buffer=synthesizeBullywugCroak(this.ctx);
     else if(cue.synthesis==='hogwarts-purr')buffer=hogwartsPurrBuffer(this.ctx);
     else if(cue.synthesis==='holiday-carol')buffer=synthesizeHolidayCarol(this.ctx);
     else if(cue.synthesis==='lobby-bell')buffer=synthesizeLobbyBell(this.ctx);
-    else if(cue.synthesis==='dig')buffer=digSound(this.ctx);
+    else if(cue.synthesis==='lavender-bee-buzz')buffer=lavenderBeeBuzz(this.ctx);
+    else if(cue.synthesis==='dig')buffer=digSound(this.ctx);else if(cue.synthesis==='torch-crackle')buffer=synthesizeTorchCrackle(this.ctx);
     else if(cue.synthesis.startsWith('chess-'))buffer=synthesizeChess(this.ctx,cue.synthesis);
     else if(cue.synthesis==='pool-springboard')buffer=synthesizePoolBoard(this.ctx);
     else if(['rare-find','cast-rise'].includes(cue.synthesis))buffer=feedbackTone(this.ctx,cue.synthesis);
@@ -540,7 +548,7 @@ export class GameAudio {
     if(p.robotRepaired&&!old.robotRepaired)this.play('repairDone',p);
     if(flying&&now-flightAt>(broom?760:520)){this.play(broom?'broomFlight':'flight',p);flightAt=now;}
    }
-   if(p.robotRepair?.progress>0)this.play('repair',p);
+   if(p.robotRepair?.progress>0)this.play('repair',p);if(nextTorchCrackle(this.torchCrackleAt??=new WeakMap(),p,this.ctx.currentTime,active&&game.phase==='play'&&this.enabled&&!!this.settings.master&&!!this.settings.sfx))this.play('torchCrackle',p);
    this.playerState.set(p,{contact,step:p.step,walking:p.walking,trainCar:p.trainRide?.car,trainX:p.trainRide?.x,trainY:p.trainRide?.y,x:pos.x,y:pos.y,room:p.room||null,air,offFoot,distance,beat,footfall,hp:p.hp,ui:!!p.ui,inventory:p.ui?JSON.stringify(p.inventory):null,burning:p.burning||0,slow:p.slow||0,gear:JSON.stringify(p.equipment),robotRepaired:!!p.robotRepaired,flightAt:flying?flightAt:0});
   }
   this.playerLevels=playerLevels;

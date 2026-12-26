@@ -34,6 +34,7 @@ export const usesLegacyWildFaunaArt = actor =>
   WILD_FAUNA_KINDS.includes(actor?.kind) && !['chicken','penguin','river_otter'].includes(actor.kind);
 import {beastMotions,beastMotionRevisions} from './beast-motion.mjs';
 import {beetleAction,beetleFrame} from './beetle-motion.mjs';
+import {tarantulaForm} from './tarantula-variants.mjs';
 import {spiderAction,spiderFrame,spiderQueenSample} from './spider-motion.mjs';
 import {ScarfInertia} from './school-scarves.mjs';
 import {headwearDrawSubject,recordHeadwearTarget,renderedHeadwearFit,wornHeadwear} from './live-edit-headwear.mjs';
@@ -246,7 +247,7 @@ export class Animator {
   }
   // Project the unlit rig alpha once, before scene effects and UI are added.
   drawPlayerShadow(ctx,actor,time,size=48,contact={},azimuth=215){
-    if(actor.carriedBy||actor.swimming||actor.underBridge)return;
+    if(actor.carriedBy||actor.swimming&&!contact.waterShadow||actor.underBridge)return;
     const mask=this.playerShadowMask??=document.createElement('canvas');
     const half=Math.ceil(size*1.6);
     if(mask.width!==half*2||mask.height!==half*2)mask.width=mask.height=half*2;
@@ -565,7 +566,7 @@ export class Animator {
         const sample=spiderQueenSample(actor,time,action);
         const poseFrame=this.reduceGaits&&!sample&&clip.loop&&this.crowdIds.has(actor.id)?Math.floor(frame):frame;
         const key=sample?[density,nameKey,beastMotionRevisions[nameKey],'queen',sample.direction,sample.mode,sample.t,sample.phase,sample.drive,!!actor.nightWildEyes].join(':'):
-          [density,nameKey,beastMotionRevisions[nameKey],facingIndex(actor.faceX,actor.faceY),action,poseFrame,actor.kind==='baby_spider',!!actor.denQueen,!!actor.nightWildEyes].join(':');
+          [density,nameKey,beastMotionRevisions[nameKey],facingIndex(actor.faceX,actor.faceY),action,poseFrame,actor.kind==='baby_spider',!!actor.denQueen,!!actor.nightWildEyes,tarantulaForm(actor).key].join(':');
         let surface=this.spiderFrames.get(key);
         if(!surface){surface=rigFrameSurface(64,density);const pen=surface.getContext('2d');rigSubject(nameKey).draw(pen,{...actor,playerFrame:poseFrame},time,model);rememberRigFrame(this.spiderFrames,key,surface,128*128*128);}
         ctx.imageSmoothingEnabled=false;ctx.drawImage(surface,Math.round(actor.x-size*4/3),Math.round(actor.y-size*4/3),size*8/3,size*8/3);return;
@@ -736,7 +737,7 @@ export class Animator {
       }
       if (
         ["lion", "tiger"].includes(nameKey) &&
-        !actor.animationAction &&
+        !actor.wildDrinkPose && !actor.animationAction &&
         !Number.isFinite(actor.playerFrame) &&
         !Number.isFinite(actor.poseTime) &&
         !actor.rigOverride &&
@@ -824,7 +825,7 @@ export class Animator {
       }
       const humanoid=!!(subject.data?.joints?.handL&&subject.data?.joints?.footL&&!subject.data.skeleton&&!subject.data.robot);
       // Native articulated pixel parts use a bounded surface at detail resolution.
-      const detailed=humanoid||['murk_wolf','dreadmane_lion','slime','forest_fox'].includes(nameKey);
+      const detailed=humanoid||['murk_wolf','dreadmane_lion','slime','forest_fox','reed_shark_field'].includes(nameKey);
       let surface=detailed?this.humanoidSurface:this.rigSurface;
       if(detailed&&tallHat){
         if(!this.tallHumanoidSurface){

@@ -1,0 +1,59 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="../src/felix-arcade-cabinet.css"><link rel="stylesheet" href="../src/felix-arcade-air-hockey.css"><style>body{background:#142027;margin:0}</style></head><body><script type="module">
+import {openFelixArcadeCabinet,closeFelixArcadeCabinet,tickFelixArcadeCabinet} from '../src/felix-arcade-cabinet.mjs';
+import {openFelixAirHockey,closeFelixAirHockey,tickFelixAirHockey} from '../src/felix-arcade-air-hockey.mjs';
+import {readArcadeSave} from '../src/felix-arcade-persistence.mjs';
+const d=()=>document.querySelector('#felix-arcade-cabinet'),checks=[],shots={};const ok=(condition,label)=>{if(!condition)throw Error(label);checks.push(label)};
+const hero=(id,coins=0,device='keyboard')=>({id,device,profileId:'credit-qa-'+id,name:'Credit QA '+id,hp:100,x:140,y:180,wildLandsRoom:'felix-arcade',coins,inventory:Array(32).fill(null),field:{}});
+const world=(...players)=>({phase:'play',players,trainTest:{design:{wildLands:true,activeRoom:'felix-arcade'},expeditionRoomActors:{}},persisted:0,persist(){this.persisted++;this.lastCoins=this.players.map(p=>p.coins)}});
+const step=(g,n=1)=>{for(let i=0;i<n;i++)tickFelixArcadeCabinet(g,null,1/60)};
+const hockeyStep=(g,n=1)=>{for(let i=0;i<n;i++)tickFelixAirHockey(g,null,1/60)};
+const click=(sel,g)=>{const b=d().querySelector(sel);if(!b)throw Error('Missing '+sel);b.click();step(g)};
+const begin=g=>{if(d().querySelector('.cab-profile-use'))click('.cab-profile-use',g);const choose=[...d().querySelectorAll('.cab-start-choice')].find(b=>b.textContent==='New Game');if(choose){choose.click();step(g)}else click(d().querySelector('.cab-menu-confirm')?'.cab-menu-confirm':'.cab-start',g);};
+const key=(code,g)=>{d().dispatchEvent(new KeyboardEvent('keydown',{code,bubbles:true}));step(g);d().dispatchEvent(new KeyboardEvent('keyup',{code,bubbles:true}));step(g)};
+const pad=(pressed=[],prev=[])=>d().stepFelixArcadeController({index:0,axes:[0,0],buttons:Array.from({length:16},(_,i)=>({pressed:pressed.includes(i)}))},Array.from({length:16},(_,i)=>prev.includes(i)),{confirm:0,back:1});
+const hc=label=>{const b=[...d().querySelectorAll('.ah-choice')].find(b=>b.textContent.includes(label));if(!b)throw Error('missing hockey '+label);b.click();};
+const mode=()=>d()?.dataset.phase;
+window.runCreditQA=async()=>{
+ try{
+ localStorage.clear();
+ const games=['midnight-hunt','star-runner','crystal-stack','ironwood-siege','underhold','burrow-blitz','bubble-burrow','frog-crossing','wilds-duel','wildbound-rally','ghost-maze'];
+ for(const [i,id] of games.entries()){
+  const p=hero(10+i),g=world(p);
+  ok(openFelixArcadeCabinet({game:g,playerId:p.id,gameId:id,seed:13}),id+' open');ok(p.coins===0,id+' open free');
+  begin(g);
+  if(id==='ironwood-siege'){ok(mode()==='title'&&d().dataset.heroChoosing==='true',id+' hero selection free');begin(g);}
+  ok(mode()==='title'&&p.coins===0&&g.persisted===0,id+' zero Gold blocked');
+  p.coins=3;begin(g);ok(mode()==='playing'&&p.coins===2&&g.lastCoins[0]===2,id+' new start exactly -1 and persisted');
+  key('KeyP',g);ok(mode()==='paused'&&p.coins===2,id+' pause free');key('KeyP',g);ok(mode()==='playing'&&p.coins===2,id+' resume free');
+  key('KeyP',g);if(d().querySelector('.cab-new-run')){p.coins=0;key('KeyX',g);ok(mode()==='paused'&&p.coins===0,id+' no Gold blocks restart');
+  p.coins=2;key('KeyX',g);ok(mode()==='playing'&&p.coins===1,id+' new run costs once');}else key('KeyP',g);
+  step(g,8);closeFelixArcadeCabinet('credit-test');
+  const saved=readArcadeSave(id,p,id==='ironwood-siege'?'ASH-FOX-OAK':['midnight-hunt','underhold'].includes(id)?'AAA':undefined);
+  if(saved){p.coins=0;ok(openFelixArcadeCabinet({game:g,playerId:p.id,gameId:id,seed:13}),id+' reopen saved');if(mode()==='title'){if(id==='wilds-duel')key('KeyV',g);else if(d().querySelector('.cab-start-choice'))click('.cab-start-choice:first-child',g);else begin(g);}if(mode()==='paused')click(d().querySelector('.cab-menu-confirm')?'.cab-menu-confirm':'.cab-start',g);ok(mode()==='playing'&&p.coins===0,id+' Continue free with empty purse');closeFelixArcadeCabinet('credit-resume');}
+ }
+ // Keyboard/controller press and release: same host run, no double charge.
+ const p=hero(50,2,'pad:0'),g=world(p);ok(openFelixArcadeCabinet({game:g,playerId:p.id,gameId:'star-runner',seed:8}),'pad host open');pad();pad([0]);step(g);pad([0],[0]);step(g,15);pad([], [0]);ok(mode()==='playing'&&p.coins===1,'controller held confirm costs once');closeFelixArcadeCabinet('pad');
+ const k=hero(51,2),kg=world(k);ok(openFelixArcadeCabinet({game:kg,playerId:k.id,gameId:'ghost-maze',seed:8}),'keyboard host open');key('KeyZ',kg);ok(mode()==='playing'&&k.coins===1,'keyboard start paid once');closeFelixArcadeCabinet('key');
+ // Native touch event sequence on physical Start: not a second credit on release.
+ const touch=hero(52,2),tw=world(touch);ok(openFelixArcadeCabinet({game:tw,playerId:touch.id,gameId:'bubble-burrow',seed:8}),'touch host open');const tb=d().querySelector('.cab-start');tb.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,pointerType:'touch',pointerId:12,isPrimary:true,button:0}));tb.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,cancelable:true,pointerType:'touch',pointerId:12,isPrimary:true,button:0}));tb.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1}));step(tw,8);ok(mode()==='playing'&&touch.coins===1,'touch press release click pays once');closeFelixArcadeCabinet('touch');
+ // Independent score race guest pays only if they start their own board.
+ const a=hero(60,3),b=hero(61,2,'pad:1'),co=world(a,b);ok(openFelixArcadeCabinet({game:co,playerId:a.id,gameId:'star-runner',seed:8}),'score race open');
+ click('.cab-invite-yes',co);ok(a.coins===3&&b.coins===2,'joining independent board free');click('.cab-party-confirm',co);ok(a.coins===3&&b.coins===1,'independent guest pays own new board');begin(co);ok(a.coins===2&&b.coins===1,'owner pays only own start');closeFelixArcadeCabinet('co');
+ const va=hero(62,2),vb=hero(63,0,'pad:1'),vs=world(va,vb);ok(openFelixArcadeCabinet({game:vs,playerId:va.id,gameId:'wilds-duel',seed:5}),'shared duel open');click('.cab-invite-yes',vs);begin(vs);ok(mode()==='playing'&&va.coins===1&&vb.coins===0,'shared duel owner only charged, guest joins free');closeFelixArcadeCabinet('duel');
+ // Air Hockey's distinct host.
+ const h=hero(70),hw=world(h);ok(openFelixAirHockey({game:hw,playerId:h.id,seed:10}),'hockey open free');hc('1 PLAYER');ok(h.coins===0&&hw.persisted===0&&d().dataset.match==='lobby','hockey zero Gold blocks start');h.coins=2;hc('1 PLAYER');hockeyStep(hw,2);ok(h.coins===1&&hw.lastCoins[0]===1&&d().dataset.match==='solo','hockey start paid once');
+ d().querySelector('.ah-small-button').click();hc('RESUME');ok(h.coins===1,'hockey pause resume free');closeFelixAirHockey('close');
+ h.coins=0;ok(openFelixAirHockey({game:hw,playerId:h.id,seed:10}),'hockey saved reopen');hc('CONTINUE');ok(h.coins===0&&d().dataset.match==='solo','hockey saved Continue free');closeFelixAirHockey('close');
+ const ha=hero(71,1),hb=hero(72,0,'pad:1'),hh=world(ha,hb);ok(openFelixAirHockey({game:hh,playerId:ha.id,seed:10}),'hockey invitation open');hc('JOIN');ok(ha.coins===0&&hb.coins===0&&d().dataset.match==='duo','hockey invitation host only pays, guest zero');closeFelixAirHockey('close');
+ // Physical claw drop is a credit, not cabinet entry, aim, or claim.
+ const c=hero(80,0),cw=world(c);ok(openFelixArcadeCabinet({game:cw,playerId:c.id,gameId:'prize-claw',seed:17}),'claw opens free');begin(cw);ok(mode()==='playing'&&c.coins===0,'claw aim free');
+ const canvas=d().querySelector('canvas'),rect=canvas.getBoundingClientRect(),prize=cw.trainTest.felixArcadeClaw.entries.find(p=>p.status==='stock');
+ const sx=151+(prize.x/100-.5)*(220+prize.z*.96),sy=102+prize.z*1.04;
+ canvas.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:rect.left+sx*rect.width/384,clientY:rect.top+sy*rect.height/216}));step(cw,180);
+ click('.cab-start',cw);step(cw,10);ok(c.coins===0,'claw empty-purse drop blocked');
+ c.coins=2;click('.cab-start',cw);step(cw,15);ok(c.coins===1,'claw one physical drop pays one');click('.cab-start',cw);step(cw,300);ok(c.coins===1,'claw repeated action during lift not charged');const reserved=cw.trainTest.felixArcadeClaw.entries.filter(p=>p.status==='held').length;
+ click('.cab-secondary',cw);ok(c.coins===1,'claw claim/fine aim free');closeFelixArcadeCabinet('claw');ok(c.coins===1,'claw close free');
+ return {ok:true,checks,reserved};
+ }catch(e){return {ok:false,checks,error:e.stack,dialog:d()?.innerText,mode:mode()};}
+}
+</script></body></html>

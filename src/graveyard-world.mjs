@@ -1,5 +1,6 @@
 // Self-contained generation: do not import world.mjs (which routes biomes here).
 // Coordinates are world pixels; rootY and graveyardFootprint are on the ground.
+import {isCemeteryIron,cemeteryIronBlocked,prepareCemeteryIron} from './cemetery-fence-geometry.mjs';
 import {zombieRole} from './zombie-roles.mjs';
 export const GRAVEYARD_TILE = 32;
 const regionalCollisionCache=new WeakMap();
@@ -45,13 +46,13 @@ export function graveyardTrailDistance(graveyard,x,y) {
 export function graveyardWorld(seed=0) {
   seed=Number.isFinite(seed)?seed:0;
   const terrain=Array(2500).fill('grass'),scenery=[];
-  const graveyard={version:1,featuresVersion:4,seed,bounds:{...GRAVEYARD_BOUNDS},safeArea:{...GRAVEYARD_SAFE_AREA},
+  const graveyard={version:1,featuresVersion:5,seed,bounds:{...GRAVEYARD_BOUNDS},safeArea:{...GRAVEYARD_SAFE_AREA},
     board:{x:800,y:800},gate:{...GRAVEYARD_GATE,open:true},plots:[],mausoleums:[],
     trail:[{x:800,y:880},{x:800,y:1264},{x:972,y:1344},{x:1024,y:1440},{x:904,y:1520},{x:904,y:1600}],
     trailWidth:96,breakEnemyKinds:[...GRAVE_BREAK_ENEMY_KINDS],breakCount:0};
   const prop=(kind,x,y,size,extra={}) => {
     const p={id:'graveyard:'+scenery.length,kind,x,y,rootY:y,size,procedural:true,graveyard:true,...extra};
-    scenery.push(p);return p;
+    if(isCemeteryIron(p))prepareCemeteryIron(p);scenery.push(p);return p;
   };
   for(let ty=0;ty<50;ty++)for(let tx=0;tx<50;tx++) {
     const x=tx*32+16,y=ty*32+16,n=graveyardHash(seed,tx,ty);
@@ -107,11 +108,15 @@ export function graveyardWorld(seed=0) {
   for(const [x,y,size] of [[400,808,126],[1200,820,138],[405,1142,118],[1200,1146,136],[616,396,100],[976,398,112],[400,492,188]])
     prop('leafless_tree',x,y,size,{variant:Math.floor(graveyardHash(seed,x,y)*3),
       graveyardFootprint:{x:x-10,y:y-7,w:20,h:14}});
-  // Two walkable pumpkin beds, below the final grave row and off the main path.
+  // Retain the twelve legacy crop IDs/coordinates for old harvest receipts.
+  // Extra clusters are appended with fixed IDs; existing scenery IDs remain
+  // unchanged. Subtle art variation makes the old beds less grid-like too.
   for(const [patch,x0] of [[0,520],[1,1040]])for(let row=0;row<2;row++)for(let col=0;col<3;col++)
     prop('pumpkin_crop',x0+col*40,1148+row*32,30,{patch,variant:col+row,picked:false});
+  const extraPumpkins=[[421,905],[465,902],[437,875],[583,781],[618,792],[626,821],[988,781],[1021,795],[1046,813],[1169,903],[1196,927],[1145,920]];
+
   // A dense outer canopy with an uninterrupted 96px walking lane through it.
-  for(let row=0;row<19;row++)for(let col=0;col<19 && scenery.length<GRAVEYARD_SCENERY_LIMIT;col++) {
+  for(let row=0;row<19;row++)for(let col=0;col<19 && scenery.length<GRAVEYARD_SCENERY_LIMIT-extraPumpkins.length;col++) {
     const x=48+col*84+(graveyardHash(seed,col,row)-.5)*28;
     const y=64+row*82+(graveyardHash(seed,row+59,col)-.5)*22;
     const gateApron=x>=GRAVEYARD_GATE.x-20 && x<=GRAVEYARD_GATE.x+GRAVEYARD_GATE.w+20 && y>=1160 && y<=1320;
@@ -120,6 +125,7 @@ export function graveyardWorld(seed=0) {
     prop('grave_forest_tree',Math.round(x),Math.round(y),size,{variant:Math.floor(graveyardHash(seed,col+31,row+17)*5),treeType:['oak','birch','pine','deadwood','willow'][Math.floor(graveyardHash(seed,col+7,row+3)*5)],
       graveyardFootprint:{x:Math.round(x)-11,y:Math.round(y)-8,w:22,h:16}});
   }
+  for(const [i,[x,y]] of extraPumpkins.entries())scenery.push({id:'cemetery-pumpkin-extra:'+i,kind:'pumpkin_crop',x,y,rootY:y,size:30,procedural:true,graveyard:true,patch:2+Math.floor(i/3),variant:i%5,picked:false});
   return {terrain,scenery,graveyard,house:null,webs:[],forestLandscape:null,graveyardVersion:1};
 }
 
@@ -135,8 +141,9 @@ export function graveyardBlocked(g,x,y,radius=8,flying=false,elevation=0,actor=n
     }
   radius=Number.isFinite(radius)?Math.max(0,radius):8;
     return candidates.some(p=>{
-    if(!p.graveyard||p.depleted||p.falling||!cemetery&&!p.boundlessRegion||g.phase==='won'&&p.kind!=='mausoleum')return false;
+    if(!p.graveyard||p.depleted||p.falling||!cemetery&&!p.boundlessRegion||g.phase==='won'&&p.kind!=='mausoleum'&&!isCemeteryIron(p))return false;
     if(actor?.wingHover&&elevation>=32&&['cemetery_fence','cemetery_gate'].includes(p.kind))return false;
+    if(isCemeteryIron(p))return cemeteryIronBlocked(p,x,y,radius);
     // Leave a clean approach to every mausoleum doorway. The structure still
     // blocks its walls, but the player can stand at the threshold and use the
     // interaction before or after the event opens the gate.
@@ -154,7 +161,7 @@ export function graveyardBlocked(g,x,y,radius=8,flying=false,elevation=0,actor=n
 // Add only the new props/apertures to older expeditions, preserving opened crypts,
 // broken graves, collected items, and all existing scenery IDs.
 export function upgradeCemeteryFeatures(g){
-  if(!active(g)||(g.graveyard.featuresVersion||0)>=4||g.phase==='won')return false;
+  if(!active(g)||(g.graveyard.featuresVersion||0)>=5||g.phase==='won')return false;
   const previous=g.graveyard.featuresVersion||0;
   const fresh=graveyardWorld(g.graveyard.seed??g.seed);
   if(previous<2){
@@ -172,11 +179,12 @@ export function upgradeCemeteryFeatures(g){
     const yew=fresh.scenery.find(p=>p.kind==='leafless_tree'&&p.x===400&&p.y===492);
     if(yew)g.scenery.push({...yew,id:'cemetery-extra:landmark-yew'});
   }
-  g.graveyard.featuresVersion=4;return true;
+  if(previous<5)for(const p of fresh.scenery.filter(p=>p.id.startsWith('cemetery-pumpkin-extra:')))if(!g.scenery.some(old=>old.id===p.id||old.kind===p.kind&&old.x===p.x&&old.y===p.y))g.scenery.push({...p});
+  g.graveyard.featuresVersion=5;return true;
 }
 
-function emerge(g,stone,plot,roll,disturber) {
-  const kind=GRAVE_BREAK_ENEMY_KINDS[Math.min(2,Math.floor(roll/GRAVE_BREAK_SPAWN_CHANCE*3))];
+function emerge(g,stone,plot,roll,disturber,native=false) {
+  const kind=native?(roll<GRAVE_BREAK_SPAWN_CHANCE/2?'skeleton':'zombie'):GRAVE_BREAK_ENEMY_KINDS[Math.min(2,Math.floor(roll/GRAVE_BREAK_SPAWN_CHANCE*3))];
   const id=Number.isInteger(g.nextId)?g.nextId++:'grave-undead:'+stone.id;
   const x=plot.x+plot.w/2,y=plot.y+Math.round(plot.h*.65)-14;
   const hp=kind==='ghost'?76:kind==='zombie'?80:55;
@@ -192,6 +200,17 @@ function emerge(g,stone,plot,roll,disturber) {
   (g.enemies ||= []).push(e);
   plot.emergedKind=kind;
   g.message?.(`The broken grave stirs. A ${kind} claws its way free!`);
+}
+
+// Native outdoor graves preserve their break state independently of streamed props.
+export function nativeGraveUnrest(g,p,stone){
+  if(!stone?.depleted||stone.breakRoll!=null)return false;
+  const roll=typeof g.random==='function'?g.random():graveyardHash(g.seed,stone.x,stone.rootY+173);
+  stone.breakRoll=roll;
+  if(!(roll>=0&&roll<GRAVE_BREAK_SPAWN_CHANCE))return false;
+  const plot={id:stone.id,x:stone.x-22,y:stone.rootY+2,w:44,h:68};
+  emerge(g,stone,plot,roll,p,true);
+  return true;
 }
 
 export function nearestGravestone(scenery,p,range,footOffset=14) {
@@ -235,7 +254,7 @@ export function harvestGravestone(g,p,damage,range=64) {
 /** Parent skips normal enemy AI while e.graveEmergence exists. Seconds, no catch-up. */
 export function tickGraveyard(g,dt) {
   upgradeCemeteryFeatures(g);
-  if(!active(g)||g.phase!=='play'||g.paused||!Number.isFinite(dt)||dt<=0)return false;
+  if((!active(g)&&!(g.trainTest?.design.wildLands&&!g.trainTest.design.activeRoom))||g.phase!=='play'||g.paused||!Number.isFinite(dt)||dt<=0)return false;
   let changed=false;
   for(const e of g.enemies || []) {
     const s=e.graveEmergence;if(!s)continue;

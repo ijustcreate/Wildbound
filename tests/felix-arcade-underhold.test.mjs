@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createUnderholdGame,underholdPath,UNDERHOLD_COLS as C,UNDERHOLD_ROWS as R,UNDERHOLD_TOOLS,underholdRoomOutput,underholdUpgradeCost} from '../src/felix-arcade-underhold.mjs';
 const cell=(x,y)=>y*C+x;
-function input(g){const tap=(x,y)=>{g.update(.034,{pointerX:x,pointerY:y,pointerTap:true});g.update(.034,{})};const tool=i=>tap(3+i*54+20,201),tile=(x,y)=>tap(3+x*18+9,20+y*18+9);return {tap,tool,tile,build:(i,x,y)=>{tool(i);tile(x,y)}}}
+function input(g){const tap=(x,y)=>{g.update(.034,{pointerX:x,pointerY:y,pointerTap:true});g.update(.034,{})};const tool=i=>tap(3+(i+1)%8*47+20,195),tile=(x,y)=>tap(3+x*18+9,20+y*18+9);return {tap,tool,tile,build:(i,x,y)=>{tool(i);tile(x,y)}}}
 const advance=(g,seconds)=>{for(let i=0;i<seconds*10&&g.getState().mode==='playing';i++)g.update(.1,{})};
 test('BFS shortest route, target set and nonmutating failed search',()=>{
  const grid=Array.from({length:C*R},()=>({kind:'rock'}));for(const i of [cell(2,2),cell(3,2),cell(4,2),cell(4,3),cell(4,4),cell(5,4)])grid[i].kind='floor';
@@ -11,7 +11,7 @@ test('BFS shortest route, target set and nonmutating failed search',()=>{
 });
 test('title/start/restart/pause, edge-latched directional cursor and tool',()=>{
  const g=createUnderholdGame({seed:88,highScore:99});assert.equal(g.getState().mode,'title');assert.equal(g.getState().highScore,99);g.start();
- const before=g.getState();g.update(.05,{x:1});assert.deepEqual(g.getState().cursor,[5,4]);g.update(.05,{x:1});assert.deepEqual(g.getState().cursor,[5,4]);g.update(.05,{secondary:true});assert.equal(g.getState().tool,'lair');g.update(.05,{secondary:true});assert.equal(g.getState().tool,'lair');
+ const before=g.getState();g.update(.05,{x:1});assert.deepEqual(g.getState().cursor,[5,4]);g.update(.05,{x:1});assert.deepEqual(g.getState().cursor,[5,4]);g.update(.05,{secondary:true});assert.equal(g.getState().tool,'dig');g.update(.05,{secondary:true});assert.equal(g.getState().tool,'dig');
  g.setPaused();const t=g.getState().time;g.update(.2,{x:1});assert.equal(g.getState().time,t);assert.equal(g.getState().mode,'paused');g.setPaused(false);g.update(.1,{});assert.ok(g.getState().time>t);
  g.restart();assert.equal(g.getState().mode,'playing');assert.deepEqual(g.getState().cursor,before.cursor);assert.equal(g.getState().gold,before.gold);g.dispose();assert.equal(g.start(),false);
 });
@@ -127,4 +127,32 @@ test('larger depths are winnable through real input with five raids each',()=>{
  for(let i=0;i<3400&&g.getState().mode==='playing';i++){const s=g.update(.1,{});if(s.gold>55&&s.rooms.trap<4)for(const j of path)if(s.tiles[j].kind==='floor'){build(5,j%cols,Math.floor(j/cols));break;}if(s.heart<80&&s.gold>22)build(6,4,4);if(s.gold>70&&s.rooms.food===1)build(2,5,2);if(s.gold>65&&s.rooms.lair===2)build(1,2,3);if(s.gold>65&&s.rooms.lair===3)build(1,2,5);}
  assert.equal(g.getState().mode,'won','depth '+depth);assert.equal(g.getState().kills,20);assert.equal(g.exportSave()?.nextDepth??null,depth===4?5:null);
  }
+});
+test('visible Use / Grab first, X cycles all eight tool hints and PAN arrows move exactly four cells',()=>{
+ const g=createUnderholdGame();g.start();const expected=['interact','dig','lair','food','train','gold','trap','repair'];
+ assert.deepEqual(UNDERHOLD_TOOLS.map(t=>t.id),expected);assert.equal(g.getState().tool,'interact');
+ for(let i=0;i<8;i++){assert.equal(g.getState().tool,expected[i]);assert.equal(g.getState().toolHint,UNDERHOLD_TOOLS[i].hint);assert.ok(g.getState().toolHint.length>16);g.update(.04,{secondary:true});g.update(.04,{});}
+ assert.equal(g.getState().tool,'interact');const {tap}=input(g);tap(374,9);assert.deepEqual(g.getState().cursor,[8,4]);tap(335,9);assert.deepEqual(g.getState().cursor,[4,4]);tap(349,9);assert.deepEqual(g.getState().cursor,[4,0]);tap(362,9);assert.deepEqual(g.getState().cursor,[4,4]);
+ for(let i=0;i<8;i++){tap(3+i*47+20,195);assert.equal(g.getState().tool,expected[i]);}
+ const legacy=g.exportSave();delete legacy.toolId;legacy.selected=0;const h=createUnderholdGame();assert(h.importSave(legacy));assert.equal(h.getState().tool,'dig');legacy.selected=7;assert(h.importSave(legacy));assert.equal(h.getState().tool,'interact');
+});
+test('three starter workers naturally interrupt jobs to fight and defeat a scout; no guard recruit required',()=>{
+ const g=createUnderholdGame({seed:1234});g.start();let defended=false,damaged=false;
+ for(let i=0;i<600&&g.getState().mode==='playing';i++){
+  const s=g.update(.1,{});defended ||= s.imps.some(a=>a.task==='defend');damaged ||= s.imps.some(a=>a.hp<a.maxHp);if(s.kills>0)break;
+ }
+ const s=g.getState();assert(defended&&damaged);assert(s.kills>=1);assert.equal(s.creatures,0);assert.equal(s.workers,3);
+ const copy=g.exportSave();if(copy){const h=createUnderholdGame();assert(h.importSave(copy));assert.deepEqual(h.getState().imps,s.imps);}
+});
+test('marked ore yields carried gold, deposit action credits exactly once and resumes another dig',()=>{
+ const g=createUnderholdGame({seed:1234});g.start();const {tool,tile}=input(g);tool(0);tile(2,1);tile(3,1);
+ const initial=g.getState().gold;let cargo=false,deposit=false,credit=false;
+ for(let i=0;i<250;i++){
+  const before=g.getState(),s=g.update(.1,{});
+  if(s.imps.some(a=>a.cargo>0)){cargo=true;if(!credit&&s.gold===before.gold)assert.equal(s.gold,initial);}
+  if(s.imps.some(a=>a.deposit>0)){deposit=true;const clone=createUnderholdGame();assert(clone.importSave(g.exportSave()));assert.deepEqual(clone.getState().imps,s.imps);}
+  if(s.gold>before.gold){const delta=s.gold-before.gold,used=before.imps.reduce((n,a)=>n+a.cargo,0)-s.imps.reduce((n,a)=>n+a.cargo,0);assert.equal(delta,used);credit=true;}
+  if(credit&&s.tiles[cell(2,1)].kind==='floor'&&s.tiles[cell(3,1)].kind==='floor'&&!s.imps.some(a=>a.cargo))break;
+ }
+ assert(cargo&&deposit&&credit);assert.equal(g.getState().tiles[cell(2,1)].kind,'floor');assert.equal(g.getState().tiles[cell(3,1)].kind,'floor');assert(g.getState().gold>initial);
 });

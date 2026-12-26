@@ -50,14 +50,29 @@ export const TRAIN_HEADLIGHT_LENGTH=420;
 export const TRAIN_HEADLIGHT_SPREAD=125;
 
 export function visibleTrainHeadlight(engine,view) {
- const origin=trainWorld(engine,engine.length*.48,0,38);
+ const origin=trainWorld(engine,engine.length/2+7,0,0);
  const corners=[[0,-9],[0,9],[-3,-5],[4,-5],[4,5],[-3,5],
   [TRAIN_HEADLIGHT_LENGTH,-TRAIN_HEADLIGHT_SPREAD],[TRAIN_HEADLIGHT_LENGTH,TRAIN_HEADLIGHT_SPREAD]];
  const cos=Math.cos(engine.a),sin=Math.sin(engine.a);
  let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
  for(const [x,y] of corners){
-  const px=origin.x+cos*x-sin*y,py=origin.y+sin*x+cos*y;
+  const px=origin.x+cos*x-sin*y,py=origin.y-(origin.z||0)+sin*x+cos*y;
   left=Math.min(left,px);right=Math.max(right,px);top=Math.min(top,py);bottom=Math.max(bottom,py);
  }
  if(intersects(view,left,top,right,bottom))return origin;
+}
+
+// Headlamp is a ground light, not a screen-space triangle over the train.
+// Paint before vehicles and structures so the train naturally occludes every
+// rear/side view. Nested tapered layers soften edges and fade to zero.
+export function paintTrainHeadlightBeam(ctx,engine,origin,dark=1){
+ if(!origin)return false;
+ ctx.save();ctx.translate(origin.x,origin.y-(origin.z||0));ctx.rotate(engine.a);ctx.globalCompositeOperation='screen';
+ const length=TRAIN_HEADLIGHT_LENGTH,spread=TRAIN_HEADLIGHT_SPREAD;
+ for(const [width,alpha] of [[1,.15],[.66,.18],[.33,.22]]){
+  const r=spread*width,light=ctx.createLinearGradient(0,0,length,0),a=alpha*Math.min(1,Math.max(0,dark)*1.8);
+  light.addColorStop(0,'rgba(255,228,156,'+(a*.65)+')');light.addColorStop(.12,'rgba(255,228,156,'+a+')');light.addColorStop(.56,'rgba(255,228,156,'+(a*.48)+')');light.addColorStop(.86,'rgba(255,228,156,'+(a*.08)+')');light.addColorStop(1,'rgba(255,228,156,0)');
+  ctx.fillStyle=light;ctx.beginPath();ctx.moveTo(0,-3*width);ctx.quadraticCurveTo(length*.48,-r*.45,length*.86,-r);ctx.quadraticCurveTo(length,-r*.5,length,0);ctx.quadraticCurveTo(length,r*.5,length*.86,r);ctx.quadraticCurveTo(length*.48,r*.45,0,3*width);ctx.closePath();ctx.fill();
+ }
+ ctx.restore();return true;
 }

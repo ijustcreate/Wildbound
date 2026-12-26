@@ -81,6 +81,7 @@ export function wildCemeteryGraves(){
  return WILD_CEMETERY_GRAVE_OFFSETS.map(([dx,dy],i)=>({id:`${WILD_CEMETERY_SITE.id}:gravestone:${i}`,x:cx+dx,y:cy+dy,variant:(i*3+1)%4,moss:.42+(i%4)*.13}));
 }
 
+const graveSitePumpkinId=i=>WILD_CEMETERY_SITE.id+":pumpkin:"+i;
 export function wildCemeteryProps(){
  const {x:cx,y:cy}=WILD_CEMETERY_SITE;
  const props=wildCemeteryGraves().map(({id,x,y,variant,moss},i)=>{
@@ -114,6 +115,14 @@ export function wildCemeteryProps(){
   props.push({id:'cemetery-thorn:'+i,kind:'grave_briar',x,y,rootY:y,size:34,variant:i,graveyard:true,_biome:'graveyard'});
  }
  for(let i=0;i<7;i++)props.push({id:'cemetery-rose:'+i,kind:'grave_briar',rose:true,x:3552+22*i,y:6267,rootY:6267,size:32,graveyard:true,variant:i});
+ // Small natural vine beds along the clearing margins, kept away from the
+ // main walks and existing stone footprints. Stable IDs preserve harvests.
+ const crops=[[-314,131],[-281,143],[-295,162],[296,111],[323,136],[282,145],[-107,-291],[-143,-300],[-128,-269],[142,263],[179,279],[155,301],[-338,212],[-362,183],[322,-249],[345,-223]];
+ for(const [i,[dx,dy]] of crops.entries()){
+  const x=cx+dx,y=cy+dy;
+  if(wildCemeteryPathDistance(x,y)<39||props.some(o=>o.graveyardFootprint&&x>o.graveyardFootprint.x-12&&x<o.graveyardFootprint.x+o.graveyardFootprint.w+12&&y>o.graveyardFootprint.y-12&&y<o.graveyardFootprint.y+o.graveyardFootprint.h+12))continue;
+  props.push({id:graveSitePumpkinId(i),kind:'pumpkin_crop',x,y,rootY:y,size:30,graveyard:true,procedural:true,nativeSource:'graveyard',_biome:'graveyard',patch:Math.floor(i/3),variant:i%5,picked:false});
+ }
  props.push({...lodge,graveyardFootprint:{...lodge.graveyardFootprint}});
  return props;
 }

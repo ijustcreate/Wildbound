@@ -200,6 +200,18 @@ export const WILD_RIVERS=[
 ];
 const riverDistance=spatialLines(WILD_RIVERS,250);
 export const wildLandsRiverDistance=(x,y)=>riverDistance(x,y);
+// Surveyed Bayou distributaries. Shared by the collision grid, shoreline
+// pixel mask, minimap and all water physics. Routes hug the dry sides of
+// existing cypress roots and keep the central station, bridge and shrine clear.
+export const BAYOU_DELTA_CHANNELS=Object.freeze([
+ [[13760,3135],[13715,3050],[13670,2960],[13705,2940],[13830,2940],[13990,2925],[14010,2810],[14020,2710],[14015,2585],[14020,2450],[14000,2320]],
+ [[14020,2710],[14105,2745],[14280,2710],[14410,2700],[14470,2620],[14565,2585],[14665,2600],[14780,2710],[14930,2780],[15100,2800]],
+ [[12390,3130],[12335,3085],[12308,3030],[12345,2985],[12425,2978]],
+]);
+const deltaDistance=spatialLines(BAYOU_DELTA_CHANNELS,104);
+export const bayouDeltaDistance=(x,y)=>x<12150||x>15200||y<2170||y>3260?Infinity:deltaDistance(x,y);
+export function bayouDeltaShallowAt(x,y){const distance=bayouDeltaDistance(x,y);return distance<35+4*Math.sin(x*.024+y*.018)+2*Math.sin(x*.065-y*.034);}
+
 export const WILD_TRAILS=[smooth([[.19,.20],[.205,.30],[.35,.40],[.50,.38],[.56,.50]]),smooth([[.19,.80],[.25,.70],[.37,.64],[.50,.72],[.50,.81]]),smooth([[.87,.50],[.79,.53],[.69,.49],[.61,.50]]),smooth([[.81,.20],[.81,.33],[.86,.50],[.82,.81]])];
 // Join the snow lane to the joke shop steps, skirting the east wall.
 for(const point of WILD_TRAILS[0]){
@@ -241,6 +253,7 @@ export function sketchBiome(x,y){
  return 'forest';
 }
 function bayouPoolAt(x,y,river){
+ if(bayouDeltaShallowAt(x,y))return true;
  const bankX=x-12535,bankY=y-2981;
  if(river>185&&Math.abs(bankX)<248&&Math.abs(bankY)<78){
   const bend=9*Math.sin(bankX*.014+.8)+3*Math.sin(bankX*.031);
@@ -283,7 +296,7 @@ export function sketchTile(x,y){
  else{
   if(offshore||beachMargin(x,y,shore)>0)biome='beach';
   const river=riverDistance(x,y);if(river<120)terrain=1;else if(river<175)terrain=2;
-  if(biome==='swamp'&&bayouPoolAt(x,y,river))terrain=2;
+  if(bayouDeltaShallowAt(x,y)||biome==='swamp'&&bayouPoolAt(x,y,river))terrain=2;
  }
  biomeCache[index]=WILD_BIOMES.indexOf(biome);terrainCache[index]=terrain;pathCache[index]=!terrain&&trailDistance(x,y)<52?1:0;return index;
 }
@@ -335,6 +348,7 @@ export function sketchSurfaceAt(x,y){
 // Distance fields are 1-Lipschitz: a tile farther than its half-diagonal
 // from every wet boundary cannot contain a shoreline pixel.
 export function sketchUniformSurfaceTile(x,y){
+ if(bayouDeltaDistance(x+16,y+16)<75)return null;
  if(x>14720&&x<15712&&y>416&&y<1344)return null;
  const desert=northDesertLandMargin(x+16,y+16,132);
  if(desert>57)return 'grass';

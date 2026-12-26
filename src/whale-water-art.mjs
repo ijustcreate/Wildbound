@@ -1,5 +1,6 @@
 import {r,line,oval,poly,contour,whaleWaterClip} from './whale-scene-art.mjs';
 import {whaleFish,whaleInflow,withWhaleBoat} from './whale-fluid.mjs';
+import {WHALE_WATER,whaleBoatBlocked,whaleWaterWalkable} from './whale-layout.mjs';
 
 let waterFrames;
 const reflectionSprites=new Map();
@@ -46,7 +47,19 @@ function waterTexture(time){
 }
 export function drawWhaleWaterSurface(c,time){
  c.save();whaleWaterClip(c,whaleInflow(time)*.7);c.imageSmoothingEnabled=false;
- c.drawImage(waterTexture(time),0,0,960,600);
+ for(const fish of whaleFish(time)){
+  if(!fish.visible||fish.alpha<=0)continue;
+  const {x,y,size:s,phase,alpha,dir}=fish,tail=Math.sin(phase)*2;
+  c.save();c.globalAlpha=alpha*.50;
+  c.translate(Math.round(x),Math.round(y));c.scale(dir,1);
+  poly(c,'#35686b',[[-s+1,0],[-s-5,-4+tail],[-s-3,tail],[-s-5,4+tail],[-s+1,2]]);
+  poly(c,'#3f7777',[[-4,-2],[0,-6],[4,-2]]);
+  oval(c,0,0,s,Math.max(2,s*.35),'#367078');
+  oval(c,1,-1,s-2,Math.max(1,s*.2),'#698f87');
+  line(c,'#719f95',0,-2,s-3,-2,1);line(c,'#416c69',-2,1,-5,4,1);r(c,s-2,-1,1,1,'#182d34');c.restore();
+ }
+ c.globalAlpha=.88;c.drawImage(waterTexture(time),0,0,960,600);
+ c.globalAlpha=1;
  // Broken arcs of reflected light spread across the surface.
  for(let i=0;i<26;i++){
   const x=90+(i*173.31+time*(7+i%3*3))%790,y=170+(i*79.7)%315;
@@ -63,18 +76,7 @@ export function drawWhaleWaterSurface(c,time){
   if(i%3===0)line(c,'#a7c9ad',x+len+2,y+2,x+len+5,y+2,1);
  }
  c.globalAlpha=1;
- for(const fish of whaleFish(time)){
-  if(!fish.visible||fish.alpha<=0)continue;
-  const {x,y,size:s,phase,alpha,dir}=fish,tail=Math.sin(phase)*2;
-  c.save();c.globalAlpha=alpha*.8;
-  c.translate(Math.round(x),Math.round(y));c.scale(dir,1);
-  oval(c,0,4,s+3,2,'#0c252d88');
-  poly(c,'#528c87',[[-s+1,0],[-s-5,-4+tail],[-s-3,tail],[-s-5,4+tail],[-s+1,2]]);
-  poly(c,'#3f7777',[[-4,-2],[0,-6],[4,-2]]);
-  oval(c,0,0,s,Math.max(2,s*.35),'#367078');
-  oval(c,1,-1,s-2,Math.max(1,s*.2),'#91b3a0');
-  line(c,'#bad0ac',0,-2,s-3,-2,1);line(c,'#416c69',-2,1,-5,4,1);r(c,s-2,-1,1,1,'#182d34');c.restore();
- }
+
  c.restore();
 }
 export function drawWhaleInflow(c,time,motionTime=time){
@@ -87,7 +89,7 @@ export function drawWhaleInflow(c,time,motionTime=time){
   const dx=3*q*q*83+6*q*t*(24-38)+3*t*t*(230-24);
   const dy=3*q*q*48+6*q*t*(287-140)+3*t*t*(327-287),n=Math.hypot(dx,dy);
   const end=Math.max(0,Math.min(1,(1-t)/.16));
-  const width=(23+Math.sin(t*Math.PI)*30+t*17)*(.18+.82*end);
+  const width=(23+Math.sin(t*Math.PI)*30+t*17)*(.65+.35*end)+t*t*26;
   return [Math.round(x-dy/n*u*width),Math.round(y+dx/n*u*width)];
  };
  const ribbon=(a,b,start=0,end=1,wobble=0)=>{
@@ -128,13 +130,13 @@ export function drawWhaleInflow(c,time,motionTime=time){
  }
  // Foam gathers in irregular clusters where the sheet breaks into the pool.
  for(let i=0;i<18;i++){
-  const x=181+(i*23%52),y=321+(i*17%16)+Math.sin(motionTime*1.7+i)*2;
+  const x=153+(i*37%117),y=317+(i*17%36)+Math.sin(motionTime*1.7+i)*2;
   oval(c,x,y,3+i%4,1+i%3,i%3?'#a5c8b0':'#d1ddbc');
  }
  for(let i=0;i<5;i++){
   const p=(motionTime*.45+i*.2)%1;
   c.globalAlpha=strength*(1-p)*.7;
-  const points=[];for(let j=0;j<12;j++){const a=-.1+j*.22;points.push([199+Math.cos(a)*(9+p*52),332+Math.sin(a)*(3+p*11)]);}
+  const points=[];for(let j=0;j<12;j++){const a=-.1+j*.22;points.push([218+Math.cos(a)*(18+p*78),333+Math.sin(a)*(6+p*21)]);}
   for(let j=1;j<points.length;j++)line(c,'#a8d0b6',...points[j-1],...points[j],1);
  }
  c.restore();
@@ -161,4 +163,32 @@ export function drawWhaleWake(c,time,front=false){
   }
   c.globalAlpha=1;
  });
+}
+
+// Fixed, sparse ceiling condensation ends at real water and never above
+// a deck actor. Draw before the vessel so plank silhouettes mask droplets.
+export function whaleDripSamples(time){
+ const points=[[132,301,106],[210,427,117],[324,468,92],[504,479,72],[720,459,123],[824,400,155],[744,188,49],[414,167,46],[141,224,93]];
+ return points.map(([x,y,top],i)=>({x,y,top,phase:((time*(.27+i%3*.055)+i*.381966)%1+1)%1})).filter(p=>whaleWaterWalkable(p.x,p.y)&&!whaleBoatBlocked(p.x,p.y));
+}
+export function drawWhaleDrips(c,time){
+ c.save();
+ for(const {x,y,top,phase} of whaleDripSamples(time)){
+  if(phase<.71){const t=phase/.71,py=top+(y-top)*t*t;c.globalAlpha=.38+t*.34;line(c,'#a8d0c1',x,py-6,x,py+1,1);r(c,x,py,2,3,'#8cc9c4');}
+  else{const t=(phase-.71)/.29;c.globalAlpha=.65*(1-t);const radius=3+t*18;
+   const arc=[];for(let j=0;j<=20;j++){const a=j*Math.PI/10;arc.push([x+Math.cos(a)*radius,y+Math.sin(a)*radius*.34]);}
+   for(let j=1;j<arc.length;j++)line(c,'#8ac5b8',...arc[j-1],...arc[j],1);
+   if(t<.55)for(const side of [-1,1])r(c,x+side*(3+t*7),y-Math.sin(t*Math.PI)*11,2,2,'#b6dbcc');
+  }
+ }
+ c.restore();c.save();whaleWaterClip(c,whaleInflow(time)*.7);
+ for(let j=0;j<12;j++){
+  const [u,v]=WHALE_WATER[j],x=480+(u-480)*.94,y=310+(v-310)*.94,t=((time*.34+j*.217)%1+1)%1;
+  if(!whaleWaterWalkable(x,y)||whaleBoatBlocked(x,y))continue;
+  c.globalAlpha=.24*(1-t);const radius=9+t*28;const arc=[];
+  for(let k=0;k<14;k++){const a=k*Math.PI/13;arc.push([x+Math.cos(a)*radius,y+Math.sin(a)*radius*.26]);}
+  for(let k=1;k<arc.length;k++)line(c,'#71a99c',...arc[k-1],...arc[k],1);
+  if(t<.2)r(c,x+3,y-2,2,1,'#b1d2c5');
+ }
+ c.restore();
 }

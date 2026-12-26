@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createIronwoodSiegeGame,IRONWOOD_HEROES} from '../src/felix-arcade-ironwood-siege.mjs';
+import {createIronwoodSiegeGame,IRONWOOD_HEROES,IRONWOOD_STAGES} from '../src/felix-arcade-ironwood-siege.mjs';
 import {ironwoodHeroPose} from '../src/felix-arcade-ironwood-heroes.mjs';
 const step=(g,n,input={})=>{for(let i=0;i<n;i++)g.update(1/60,input)};
 function setup(id,x=150){
  const g=createIronwoodSiegeGame({seed:42});g.start(42,id);
- const v=g.exportSave(),e=v.enemies[0];Object.assign(v.player,{x:55,y:166,dir:1});Object.assign(e,{x,y:166,phase:'approach',stun:99,hp:100,maxHp:100});
+ const v=g.exportSave(),e=v.enemies[0];Object.assign(v.player,{x:55,y:166,dir:1});Object.assign(e,{x,y:166,phase:'approach',stun:99,emerge:0,entryPortal:0,hp:100,maxHp:100});
  v.enemies=[e];v.props=[];assert.ok(g.importSave(v));return g;
 }
 test('hero selection is explicit, cycles once per direction edge, touch selects a card, and new runs retain the class',()=>{
@@ -57,11 +57,11 @@ test('taking a real enemy bolt cancels attack, applies visible hurt, reduces hea
 });
 
 
-test('Archer and Wizard can each beat all four original stages with normal movement and combat input',()=>{
+test('Archer and Wizard can each beat all twenty-five authored stages with normal movement and combat input',()=>{
  for(const type of ['archer','wizard']){
   const g=createIronwoodSiegeGame({seed:42});g.start(42,type);
-  for(let frame=0;frame<60*240&&g.getState().mode==='playing';frame++){
-   const {state,player:p,enemies,drops}=g.snapshot();let x=0,y=0,fire=false,secondary=false;
+  for(let frame=0;frame<60*1500&&['playing','map'].includes(g.getState().mode);frame++){
+   if(g.getState().mode==='map'){assert(g.confirmMap());continue;}const {state,player:p,enemies,drops}=g.snapshot();let x=0,y=0,fire=false,secondary=false;
    const cand=enemies.sort((a,b)=>Math.hypot(a.x-p.x,(a.y-p.y)*1.5)-Math.hypot(b.x-p.x,(b.y-p.y)*1.5))[0],heal=drops.find(d=>['heart','heal'].includes(d.kind));
    if(state.gateOpen){x=1;if(heal&&p.hp<90&&Math.abs(p.x-heal.x)<70)y=Math.sign(heal.y-p.y);}
    else if(heal&&p.hp<68&&Math.hypot(heal.x-p.x,heal.y-p.y)<100){x=Math.abs(heal.x-p.x)>8?Math.sign(heal.x-p.x):0;y=Math.abs(heal.y-p.y)>7?Math.sign(heal.y-p.y):0;}
@@ -73,6 +73,6 @@ test('Archer and Wizard can each beat all four original stages with normal movem
    }
    g.update(1/60,{x,y,fire,secondary});
   }
-  assert.equal(g.getState().mode,'won',JSON.stringify(g.getState()));assert.equal(g.getState().kills,22);assert.equal(g.getState().stage,4);
+  assert.equal(g.getState().mode,'won',JSON.stringify(g.getState()));assert.equal(g.getState().kills,IRONWOOD_STAGES.flatMap(s=>s.waves.flat()).length);assert.equal(g.getState().stage,25);assert.equal(g.getState().completedStages.length,25);
  }
 });

@@ -25,17 +25,20 @@ export function trainCabButtons(mapping=DEFAULT_MAPPING){
   const bindings={},used=new Set();
   for(const action of TRAIN_CAB_ACTIONS){
     const index=mapping[action]??DEFAULT_MAPPING[action];
-    if(!isDpadButton(index)&&!used.has(index)){bindings[action]=index;used.add(index);}
+    if(!isDpadButton(index)&&!used.has(index)&&!(action==='attack'&&index===7)){bindings[action]=index;used.add(index);}
   }
   for(const action of TRAIN_CAB_ACTIONS){
     if(bindings[action]!==undefined)continue;
     // A direction remapped elsewhere still cannot take over the cab's D-pad.
-    const index=[DEFAULT_MAPPING[action],0,2,3,7,9,4,5,6,8,10,11].find(i=>!used.has(i));
+    const index=[DEFAULT_MAPPING[action],0,2,3,7,9,4,5,6,8,10,11].find(i=>!used.has(i)&&!(action==='attack'&&i===7));
     bindings[action]=index;used.add(index);
   }
   return bindings;
 }
 
+// The physical right trigger is also the momentary bell modifier in a cab.
+export function trainCabSignalInput(pad){const rt=pad?.buttons?.[7];return {trainBellModifier:!!rt?.pressed||(rt?.value||0)>.45};}
+export function trainCabSignal(input={},old={}){return input.attack&&!old.attack?(input.trainBellModifier?'bell':'whistle'):null;}
 export function trainCabThrottleY(pad,stickY){
   const up=!!pad.buttons[12]?.pressed,down=!!pad.buttons[13]?.pressed;
   return up||down?Number(down)-Number(up):stickY;

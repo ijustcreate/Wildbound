@@ -86,7 +86,7 @@ export function drawFog(ctx, g, camera, w, h, roofs=[]) {
   ctx.drawImage(fogCanvas, 0, 0, outputW, outputH);
   ctx.restore();
 }
-export function drawRain(c,g,camera,w,h,roofOnly=false){
+export function drawRain(c,g,camera,w,h,roofOnly=false,layer='all'){
  if(!rainActive(g))return;
  const canopyAt=(x,y)=>{
   for(const p of nearbyScenery(g.scenery,x,y,0)){
@@ -94,5 +94,5 @@ export function drawRain(c,g,camera,w,h,roofOnly=false){
   }
   return null;
  };
- drawWorldRain(c,g,camera,w,h,weatherIntensity(g),{roofOnly,skipRoof:!roofOnly,canopyAt});
+ drawWorldRain(c,g,camera,w,h,weatherIntensity(g),{roofOnly,skipRoof:!roofOnly,canopyAt,layer});
 }

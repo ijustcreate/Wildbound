@@ -9,7 +9,7 @@ const minerals={
  hollowdeep_split_geode:{color:'132,185,225',radius:62,strength:.19},
  hollowdeep_glowcap_nest:{color:'119,191,168',radius:44,strength:.14},
 };
-const tileSize=32;
+const tileSize=32,terrainCache=new WeakMap();
 const stone=(c,points,color)=>pixelPolygon(c,points.map(([x,y])=>({x,y})),color);
 
 function portalSill(c,{x,y}){
@@ -25,12 +25,12 @@ function portalSill(c,{x,y}){
   c.restore();
 }
 
-export function drawCavernLight(c,{bounds,props,portal,time,tileAt}){
+export function drawCavernLight(c,{bounds,props,portal,time,tileAt,owner}){
   const {left,top,right,bottom}=bounds;
-  const regions=new Map();
+  let regions=owner&&terrainCache.get(owner);if(!regions){regions=new Map();if(owner)terrainCache.set(owner,regions);}
   const at=(x,y)=>{
     const tx=Math.floor(x/tileSize),ty=Math.floor(y/tileSize),id=`${tx},${ty}`;
-    if(!regions.has(id))regions.set(id,tileAt(tx*tileSize+16,ty*tileSize+16));
+    if(!regions.has(id)){if(regions.size>=8192)regions.delete(regions.keys().next().value);regions.set(id,tileAt(tx*tileSize+16,ty*tileSize+16));}
     return regions.get(id);
   };
   const inView=(x,y,margin)=>x>=left-margin&&x<=right+margin&&y>=top-margin&&y<=bottom+margin;

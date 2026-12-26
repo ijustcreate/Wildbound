@@ -69,7 +69,7 @@ export function drawWaterActor(c,g,actor,size,draw,options){
   if(!depth){draw(actor);return false;}
   const footY=actor.y+(options?.footOffset??0);
   const scale=Math.max(24,Math.min(128,size||48))*shrinkingScale(actor)*growthScale(actor);
-  if(actor.kind==='shore_goblin'&&actor.swimming){
+  if(['shore_goblin','bullywug'].includes(actor.kind)&&actor.swimming){
     drawWaterline(c,actor,g.time,draw,{shift:scale*.45*depth,radius:13,bob:actor.moving?1.6:.8});
     return true;
   }

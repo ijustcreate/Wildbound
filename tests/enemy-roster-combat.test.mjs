@@ -22,7 +22,7 @@ for(const [kind,attack]of Object.entries(SPECIES_ATTACKS))test(kind+' prepares, 
  let hits=0;g.hurt=(q,amount)=>{hits++;q.hp-=amount;};tickSpeciesCombat(g,e,.02,[p]);assert.equal(e.speciesCombat.phase,'windup',kind);assert.equal(hits,0);
  const warning=enemyTelegraph(e);if(attack.style==='rush')assert.equal(warning.width,attack.width*2,'lane matches the contact diameter');
  let recovered=false;for(let i=0;i<180;i++){g.time+=.02;tickSpeciesCombat(g,e,.02,[p]);if(combatPhase(e)==='recover'){recovered=true;break;}}
- assert.ok(recovered,kind);assert.ok(hits<=1,'one strike per target per attack');assert.ok(speciesOpeningDamage(g,e,100)>100);
+ assert.ok(recovered,kind);assert.ok(hits<=(kind==='water_elemental'?3:1),'single strike or bounded water-channel pulses');assert.ok(speciesOpeningDamage(g,e,100)>100);
 });
 test('locked rush misses a sidestep, stops at a wall, and a heavy preparation hit interrupts once',()=>{
  const {g,p,e}=setup('boar');tickSpeciesCombat(g,e,.02,[p]);for(let i=0;i<18;i++){g.time+=.02;tickSpeciesCombat(g,e,.02,[p]);}
@@ -108,8 +108,8 @@ test('warning contours retain footprint dimensions in native world pixels across
   const points=telegraphContour({shape,x:300,y:300,range:95,width:30,arc:.86,angle:facing*Math.PI/4});
   assert.ok(points.every(p=>p.every(Number.isInteger)));assert.ok(points.every(([x,y])=>Math.hypot(x-300,y-300)<=97));
  }
- let pixels=0;const c={save(){},restore(){},beginPath(){},closePath(){},moveTo(){},lineTo(){},fill(){},rect(x,y,w,h){assert.ok([x,y,w,h].every(Number.isInteger));pixels++;},arc(){assert.fail('no smooth warning arcs');},stroke(){assert.fail('no antialiased contour strokes');}};
- drawEnemyTelegraph(c,{kind:'golem',hp:100,x:300,y:300,state:'windup'});assert.ok(pixels>100,'a native pixel contour is drawn');
+ let fills=0;const colors=[];const c={save(){},restore(){},beginPath(){},closePath(){},moveTo(x,y){assert.ok(Number.isInteger(x)&&Number.isInteger(y));},lineTo(x,y){assert.ok(Number.isInteger(x)&&Number.isInteger(y));},fill(rule){assert.equal(rule,'evenodd');colors.push(this.fillStyle);fills++;},rect(){assert.fail('no hard pixel outline');},stroke(){assert.fail('no hard stroke');}};
+ drawEnemyTelegraph(c,{kind:'golem',hp:100,x:300,y:300,state:'windup'});assert.equal(fills,4,'four softly inset native-pixel fill bands');assert.equal(new Set(colors).size,4);
 });
 
 test('a healer left alone closes for its telegraphed staff attack instead of kiting forever',()=>{

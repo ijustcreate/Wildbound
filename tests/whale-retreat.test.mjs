@@ -9,9 +9,9 @@ const advance=(g,p,n,opts)=>{for(let i=0;i<n;i++)tickWhaleOcean(g,p,.1,opts);};
 test('a jump retains the same hunt, sinks smoothly, then resumes progress',()=>{
  const {g,p}=setup();advance(g,p,110);const h=p.whaleHunt,age=h.age,x=h.x,y=h.y,before=whaleShadowPose(h);
  p.jumpHeight=14;p.swimming=false;advance(g,p,5);
- assert.equal(p.whaleHunt,h);assert.equal(h.age,age);assert.equal(h.x,x);assert.equal(h.y,y);
+ assert.equal(p.whaleHunt,h);assert.equal(h.age,age);assert.ok(Math.hypot(h.x-x,h.y-y)<50,'gentle residual swimming during leap');
  const descending=whaleShadowPose(h);assert.ok(descending.scale<before.scale&&descending.opacity<before.opacity&&descending.opacity>0);
- advance(g,p,10);assert.equal(whaleShadowPose(h).opacity,0);assert.equal(h.age,age);
+ advance(g,p,10);assert.ok(whaleShadowPose(h).opacity>.5,'short water breaks keep the whale visibly present');assert.equal(h.age,age);
  p.swimming=true;p.jumpHeight=0;advance(g,p,5);assert.equal(p.whaleHunt,h);assert.ok(whaleShadowPose(h).opacity>0);assert.equal(h.age,age);
  advance(g,p,20);assert.ok(h.age>age);assert.equal(p.room,null);
 });
@@ -36,4 +36,13 @@ test('two swimmers keep independent hunts; a saved dive does not turn into an in
  const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g)))),rp=restored.players[0];
  assert.ok(rp.whaleHunt&&rp.whaleHunt.depth>0);rp.swimming=true;rp.jumpHeight=0;tickWhaleOcean(restored,rp,.1);
  assert.equal(rp.room,null);assert.ok(rp.whaleHunt.depth>=0);
+});
+
+test('moving swimmer is pursued with a bounded turn and coherent forward motion instead of orbit teleport',()=>{
+ const {g,p}=setup();p.faceX=1;p.faceY=0;advance(g,p,1);const h=p.whaleHunt,start=Math.hypot(p.x-h.x,p.y-h.y);let last={x:h.x,y:h.y,angle:h.angle};
+ for(let i=0;i<95;i++){p.x+=2.4;advance(g,p,1);assert.equal(p.whaleHunt,h);const ds=Math.hypot(h.x-last.x,h.y-last.y),turn=Math.abs(Math.atan2(Math.sin(h.angle-last.angle),Math.cos(h.angle-last.angle)));assert.ok(ds<=13);assert.ok(turn<=.23);last={x:h.x,y:h.y,angle:h.angle};}
+ assert.ok(Math.hypot(p.x-h.x,p.y-h.y)<start);assert.ok((p.x-h.x)*Math.cos(h.angle)+(p.y-h.y)*Math.sin(h.angle)>0,'head points toward swimmer');
+});
+test('expired lunge cannot swallow a swimmer when the whale is still distant',()=>{
+ const {g,p}=setup();advance(g,p,1);Object.assign(p.whaleHunt,{age:22.95,x:p.x-800,y:p.y,angle:0,speed:0});advance(g,p,1);assert.equal(p.room,null);assert.equal(p.whaleHunt,undefined);assert.ok(p.whaleCooldown>0);
 });

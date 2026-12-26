@@ -1,3 +1,4 @@
+import {tickLavenderHive,tickLavenderBee} from './lavender-hives.mjs';
 import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 import {enemyCanSeeTarget} from './enemy-sight.mjs';
 import {clearShot} from './navigation.mjs';
@@ -33,6 +34,7 @@ export function startBeeHive(g,group,bees){
  g.enemies.push(hive);return hive;
 }
 export function tickBeeHive(g,hive,dt){
+ if(hive.lavenderHiveKey){tickLavenderHive(g,hive,dt);return;}
  hive.broodRecovery=Math.max(0,(hive.broodRecovery||0)-dt);
  hive.flash=Math.max(0,(hive.flash||0)-dt);hive.moving=false;
  if(hive.hp<=0||g.phase!=='play'||g.openingBoard)return;
@@ -54,6 +56,7 @@ export function tickBee(g,e,dt,targets){
  if(e.state==='recover'&&e.timer>0){e.timer-=dt;return true;}
  e.state=e.attack>0?'sting':'hunt'; // Old saved windup/charge states migrate here.
  if(e.frozen>0)return true;
+ if(tickLavenderBee(g,e,dt,targets))return true;
  // Preserve the insect/spider rivalry without returning to the old dash AI.
  // Pick without temporary target arrays; only nearby, unobstructed spiders win.
  let target=null,best=300;

@@ -14,6 +14,7 @@ import {TWILIGHT_LIGHTHOUSE} from './wildbound-twilight-edge.mjs';
 import {NORTH_PYRAMID} from './wildbound-north-desert.mjs';
 import {FOSSIL_HOLLOW} from './fossil-hollow-art.mjs';
 import {REEDWATCH_CAMP} from './reedwatch-layout.mjs';
+import {EASTWOOD_CHEST_POSITION,EASTWOOD_CAMP_POSITION} from './wild-chest-placement.mjs';
 
 export const VEIL_GLAIVE_CHEST=Object.freeze({
  id:'veil-glaive-chest',name:'Veilkeeper’s Chest',x:8816,y:5370,kind:'glaive-chest',room:'shadow',item:'glaive',qty:1,reach:70
@@ -25,7 +26,7 @@ export const WILD_LANDS_SITES=[
  {id:'frost-cache',name:'Frozen Explorer Cache',x:8100,y:5200,kind:'stones',item:'potion',qty:2},
  {id:'cemetery-cache',name:'Forgotten Burial Ground',x:3700,y:6350,kind:'graves',item:'arrow',qty:12},
  REEDWATCH_CAMP,
- {id:'east-lookout',name:'Eastwood Lookout',x:13700,y:5100,kind:'camp',item:'arrow',qty:12},
+ {id:'east-lookout',name:'Eastwood Lookout',...EASTWOOD_CHEST_POSITION,campX:EASTWOOD_CAMP_POSITION.x,campY:EASTWOOD_CAMP_POSITION.y,kind:'camp',item:'arrow',qty:12,reach:75},
  WILD_SLIME_HOLLOW,
  MOONVEIL_CIRCLE,
  {id:'hearth',name:'The Old Homestead',x:8580,y:7456,kind:'garden',item:'potion',qty:2},

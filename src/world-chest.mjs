@@ -28,5 +28,7 @@ export function supplyLoot(box){
 export function siteChest(state,site){
  const boxes=state.chests??={};
  // Old saves only recorded whether the original reward had already dropped.
- return boxes[site.id]??={x:site.x,y:site.y,name:site.name,loot:state.opened.has(site.id)?[]:[{type:site.item,qty:site.qty||1}]};
+ const box=boxes[site.id]??={x:site.x,y:site.y,name:site.name,loot:state.opened.has(site.id)?[]:[{type:site.item,qty:site.qty||1}]};
+ // Physical authoring can move a cache; its saved inventory and ID never reroll.
+ box.x=site.x;box.y=site.y;return box;
 }

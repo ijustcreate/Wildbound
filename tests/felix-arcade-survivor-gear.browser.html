@@ -1,0 +1,50 @@
+<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;background:#172723;color:#e8dfb9;font:12px monospace}canvas{image-rendering:pixelated}#game{width:min(100%,768px);height:auto}#comparison{width:min(100%,768px);height:auto}h3{margin:4px}</style><h3>Current run</h3><canvas id="game"></canvas><h3>Original / selected loadout • 8 directions, 3 poses</h3><canvas id="comparison" width="256" height="192"></canvas><script type="module">
+import {createSurvivorGame,WEAPONS,PASSIVES} from '../src/felix-arcade-survivor.mjs';
+import {drawHuntEquippedHero,HUNT_GEAR_WEAPONS,huntVisualWeapon} from '../src/felix-arcade-survivor-gear.mjs';
+import {loadArcadeSpriteAtlas,drawArcadeSprite} from '../src/felix-arcade-sprite-art.mjs';
+const game=createSurvivorGame({canvas:document.querySelector('#game')});await game.assetsReady;
+const atlas=await loadArcadeSpriteAtlas(),c=document.querySelector('#comparison').getContext('2d');let checks=[];
+function assert(v,label){if(!v)throw Error(label);checks.push(label)}
+game.start();let save=game.exportSave();save.mode='upgrade';
+save.choices=[{id:'w:arrows',title:'Rowan Bow',description:'fixture'},{id:'p:might',title:'Iron Resolve',description:'fixture'},{id:'p:heart',title:'Campfire Heart',description:'fixture'}];
+assert(game.importSave(save),'Legacy save without visual field loads');
+assert(game.chooseUpgrade('w:arrows'),'Actual choice equips bow');
+assert(game.exportSave().p.visualWeapon==='arrows','Selected visible weapon retained');
+save=game.exportSave();save.mode='upgrade';save.choices=[{id:'p:might',title:'Iron Resolve',description:'fixture'},{id:'p:heart',title:'Campfire Heart',description:'fixture'},{id:'p:swift',title:'Travel Boots',description:'fixture'}];
+assert(game.importSave(save)&&game.chooseUpgrade('p:might'),'Actual passive selection grants armour');
+assert(game.exportSave().p.passives.might===1,'Actual passive persisted');
+const after=game.exportSave(),reload=createSurvivorGame();assert(reload.importSave(after),'Continue restores full gear');
+assert(huntVisualWeapon(reload.exportSave().p).id==='arrows','Restored visible bow');
+const p=after.p;p.passives=Object.fromEntries(Object.keys(PASSIVES).map(k=>[k,2]));p.weapons=[{id:'sword',level:3,cd:0},{id:'arrows',level:5,cd:0}];p.visualWeapon='arrows';
+for(const [r,action] of ['idle','walk','attack'].entries())for(let d=0;d<8;d++){
+ const x=d*32+16, y=r*64+27;drawArcadeSprite(c,atlas,{id:'hero',x,y,direction:d,action,frame:2});
+ drawHuntEquippedHero(c,p,{x,y:y+32,dir:d,action,frame:2,drawBase:()=>drawArcadeSprite(c,atlas,{id:'hero',x,y:y+32,direction:d,action,frame:2})});
+ const a=c.getImageData(x-16,y-27,32,32).data,b=c.getImageData(x-16,y+32-27,32,32).data;
+ assert(a.some((v,i)=>v!==b[i]),action+' facing '+d+' visibly differs');
+}
+const audit=document.createElement('canvas');audit.width=audit.height=32;const ac=audit.getContext('2d');
+function sample(loadout,d,action,f){ac.clearRect(0,0,32,32);drawHuntEquippedHero(ac,loadout,{x:16,y:27,dir:d,action,frame:f,drawBase:()=>drawArcadeSprite(ac,atlas,{id:'hero',x:16,y:27,direction:d,action,frame:f})});return ac.getImageData(0,0,32,32).data;}
+const diff=(a,b)=>a.some((v,i)=>v!==b[i]);
+for(const key of Object.keys(WEAPONS).filter(k=>k!=='flamepath')){
+ assert(Object.hasOwn(HUNT_GEAR_WEAPONS,key),'Weapon art '+key);
+ for(let d=0;d<8;d++)for(const action of ['idle','walk','attack']){
+  let visible=0;for(let f=0;f<4;f++){
+   const base=sample({weapons:[],passives:{}},d,action,f),item=sample({weapons:[{id:key,level:3}],passives:{}},d,action,f);
+   if(diff(base,item))visible++;
+  }
+  if(visible<1)throw Error('Invisible '+key+' '+d+' '+action);
+ }
+}
+checks.push('All 13 weapon silhouettes checked through 96 samples, visible in each facing/action loop');
+for(const key of Object.keys(PASSIVES)){
+ for(let d=0;d<8;d++){
+  let count=0;
+  for(const action of ['idle','walk','attack'])for(let f=0;f<4;f++){
+   const base=sample({weapons:[],passives:{}},d,action,f),item=sample({weapons:[],passives:{[key]:2}},d,action,f);
+   if(diff(base,item))count++;
+  }
+  if(count<8)throw Error('Passive not sufficiently visible '+key+' direction '+d+' '+count);
+ }
+}
+checks.push('Ten passive equipment layers visible in eight facings across full pose loops');
+game.draw();window.gearQA={checks,game,reload};</script>

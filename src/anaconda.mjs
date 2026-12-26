@@ -82,11 +82,12 @@ export function tickAnaconda(g,e,targets,dt,stats={},behaviors={}){
     const d=distance(e,target),dx=(target.x-e.x)/(d||1),dy=(target.y-e.y)/(d||1);
     if(behaviors.melee!==false&&e.cooldown<=0&&d<(stats.attackRange??145)&&clearShot(g,e,target)&&requestEnemyGroupTurn(g,e,target,{rush:true})){
       e.state='windup';e.timer=stats.windup??.9;e.dx=dx;e.dy=dy;e.faceX=dx;e.faceY=dy;e.anacondaTree=null;
-    }else if(behaviors.hunt!==false&&d>36&&(stats.detection==null||d<stats.detection)){
+    }else if(behaviors.hunt!==false&&(stats.detection==null||d<stats.detection)){
       if(g.house&&!clearShot(g,e,target))navigateEnemy(g,e,target,dt);
       else{
         const route=treeRoute(g,e,target,dt),sway=Math.sin(anacondaBody(e).distance/19+(e.id||0))*.64;
-        const vx=route?.x??dx-dy*sway,vy=route?.y??dy+dx*sway;
+        const tight=d<42, orbit=e.orbit||1,radial=clamp((d-32)/18,-.8,.8);
+        const vx=route?.x??(tight?dx*radial-dy*orbit:dx-dy*sway),vy=route?.y??(tight?dy*radial+dx*orbit:dy+dx*sway);
         const desired=Math.atan2(vy,vx),heading=e.anacondaHeading??Math.atan2(e.faceY??0,e.faceX??1);
         const delta=Math.atan2(Math.sin(desired-heading),Math.cos(desired-heading));
         e.anacondaHeading=heading+clamp(delta,-dt*3,dt*3);e.faceX=Math.cos(e.anacondaHeading);e.faceY=Math.sin(e.anacondaHeading);

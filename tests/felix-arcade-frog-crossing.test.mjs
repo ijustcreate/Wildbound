@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {createFrogCrossingGame,crossingDestination,crossingLaneObjects} from '../src/felix-arcade-frog-crossing.mjs';
 const step=(g,n=1,v={})=>{for(let i=0;i<n;i++)g.update(.025,v)};
-test('adapted directional boundaries, moving lanes wrap continuously',()=>{assert.deepEqual(crossingDestination(13,0,'up'),{x:13,row:0});assert.deepEqual(crossingDestination(325,10,'right'),{x:325,row:10});assert.equal(crossingDestination(169,10,'up').row,9);let l={kind:'log',dir:1,speed:30,length:70,space:120};let a=crossingLaneObjects(l,1,0,1),b=crossingLaneObjects(l,1,.1,1);assert.ok(a.some(o=>b.some(p=>Math.abs(p.x-o.x-3)<.01)));assert.ok(crossingLaneObjects(l,1,0,3)[0].speed>a[0].speed)});
+test('adapted directional boundaries, moving lanes wrap continuously',()=>{assert.deepEqual(crossingDestination(13,0,'up'),{x:13,row:0});assert.deepEqual(crossingDestination(325,10,'right'),{x:325,row:10});assert.equal(crossingDestination(169,10,'up').row,9);let l={kind:'log',dir:1,speed:30,length:70,space:120};let a=crossingLaneObjects(l,1,0,1),b=crossingLaneObjects(l,1,.1,1);assert.ok(a.some(o=>b.some(p=>Math.abs(p.x-o.x-2.16)<.01)));assert.ok(crossingLaneObjects(l,1,0,3)[0].speed>a[0].speed)});
 test('title/start, movement, pause freezes clock and restart',()=>{let g=createFrogCrossingGame({highScore:198});assert.equal(g.getState().mode,'title');g.start();assert.equal(g.getState().mode,'playing');step(g,1,{x:1});assert.equal(g.inspect().x,191);step(g,10);g.setPaused(true);let t=g.getState().clock;step(g,100,{y:-1});assert.equal(g.getState().clock,t);g.setPaused(false);step(g,1,{x:-1});assert.equal(g.inspect().x,169);g.restart();assert.equal(g.getState().lives,3);assert.equal(g.getState().highScore,198);g.dispose();let x=g.inspect().x;step(g,50,{x:1});assert.equal(g.inspect().x,x)});
 test('idle run times out naturally, costs life and eventually ends',()=>{let g=createFrogCrossingGame();g.start();step(g,4800);assert.equal(g.getState().mode,'lost');assert.equal(g.getState().lives,0)});
 test('real road hazards kill and safe jump survival occurs across different approach timings',()=>{let killed=0,safe=0;for(let delay=0;delay<8;delay++){let g=createFrogCrossingGame();g.start();step(g,delay*12);step(g,1,{y:-1});step(g,9);if(g.getState().lives===2)killed++;else if(g.inspect().row===9)safe++;}assert.ok(killed>0&&safe>0,`${killed}/${safe}`)});
@@ -36,7 +36,7 @@ test('all first-stage platforms are logs; later turtles submerge; all fourteen t
  const ids=new Set();for(let t=0;t<60;t+=.5){for(let row=1;row<=4;row++)assert(crossingLaneObjects(CROSSING_LANES[row],row,t,1).every(o=>o.kind==='log'&&!o.submerged));
   for(let row=6;row<=9;row++)for(const o of crossingLaneObjects(CROSSING_LANES[row],row,t,1))ids.add(o.carIndex);}
  assert.equal(ids.size,14);assert(crossingLaneObjects(CROSSING_LANES[2],2,3,2).some(o=>o.kind==='turtle'));
- const lane=CROSSING_LANES[6],a=crossingLaneObjects(lane,6,2.5,1),b=crossingLaneObjects(lane,6,2.6,1);assert(a.some(o=>b.some(v=>v.id===o.id&&v.carIndex===o.carIndex&&Math.abs(v.x-o.x-4.3)<.01)));
+ const lane=CROSSING_LANES[6],a=crossingLaneObjects(lane,6,2.5,1),b=crossingLaneObjects(lane,6,2.6,1);assert(a.some(o=>b.some(v=>v.id===o.id&&v.carIndex===o.carIndex&&Math.abs(v.x-o.x-3.225)<.01)));
 });
 test('water death immediately enters hidden splash state with blue-white particles, then respawns; legacy checkpoint restores',()=>{
  const g=createFrogCrossingGame();g.start();const v=g.exportSave();v.row=1;v.fromRow=1;v.hop=0;
@@ -44,4 +44,24 @@ test('water death immediately enters hidden splash state with blue-white particl
  assert(g.importSave(v));step(g,1);assert.equal(g.getState().lives,2);const s=g.inspect();assert.equal(s.freezeReason,'water');assert(s.freeze>0);assert(s.particles.some(p=>p.color==='#f3fcff'));assert(s.particles.every(p=>['#bdeaff','#f3fcff','#60abc9'].includes(p.color)));
  step(g,30);assert.equal(g.inspect().row,10);assert.equal(g.inspect().freezeReason,'');assert.equal(g.inspect().particles.length,0);
  const old=g.exportSave();for(const k of ['bonusBugs','bugs','tongue','tongueFacing','tongueHit','freezeReason'])delete old[k];assert(g.importSave(old));assert.equal(g.getState().bonusBugs,0);
+});
+
+test('stage one has wider car spacing, slower lanes, original later speeds and exact native body reach',()=>{
+ for(let r=1;r<10;r++){const lane=CROSSING_LANES[r];if(!lane)continue;
+  const a=crossingLaneObjects(lane,r,0,1),b=crossingLaneObjects(lane,r,0,2);
+  assert(Math.abs(a[0].speed)<Math.abs(lane.speed));assert.equal(b[0].speed,lane.speed*lane.dir*1.15);
+  if(lane.kind==='cart'){const gap1=a[1].x-a[0].x,gap2=b[1].x-b[0].x;assert(gap1>gap2);}
+ }
+});
+test('frog audio hooks proximity fade, nearby car, home and splash, pause and dispose silence',()=>{
+ let events=[],gains=[];const g=createFrogCrossingGame({onSound:i=>events.push(i),onAmbience:n=>gains.push(n)});g.start();
+ const snap=g.exportSave();snap.row=snap.fromRow=5;snap.x=snap.fromX=169;assert(g.importSave(snap));step(g,40);assert(Math.max(...gains)>.4);
+ g.setPaused(true);assert.equal(gains.at(-1),0);g.setPaused(false);
+ const d=g.exportSave();d.row=d.fromRow=1;d.x=d.fromX=Array.from({length:310},(_,i)=>i+10).find(x=>!crossingLaneObjects(CROSSING_LANES[1],1,d.time,1).some(o=>x>=o.x+3&&x<=o.x+o.len-3));assert(g.importSave(d));step(g);assert(events.includes('splash'));
+ g.restart();const h=g.exportSave();h.row=h.fromRow=0;h.x=h.fromX=169;assert(g.importSave(h));step(g);assert(events.includes('home-arrive'));g.dispose();assert.equal(gains.at(-1),0);
+});
+test('only fresh same-player Frog exits resume paused; long/other/finished checkpoints offer title',async()=>{
+ const {markFrogExit,consumeFrogReentry,FROG_REENTRY_GRACE_MS}=await import('../src/felix-arcade-frog-reentry.mjs');const a={profileId:'frog-a'},b={profileId:'frog-b'},g=createFrogCrossingGame();g.start();const save=g.exportSave();
+ markFrogExit(a,'playing',100);assert(!consumeFrogReentry(b,save,200));assert(consumeFrogReentry(a,save,200));assert(!consumeFrogReentry(a,save,300));
+ markFrogExit(a,'paused',1000);assert(!consumeFrogReentry(a,save,1001+FROG_REENTRY_GRACE_MS));markFrogExit(a,'won',2000);assert(!consumeFrogReentry(a,{...save,mode:'won'},2100));
 });

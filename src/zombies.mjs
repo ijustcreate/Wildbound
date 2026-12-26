@@ -71,6 +71,7 @@ export function tickZombie(g,e,targets,dt,stats={},behaviors={}){
  }
  if(e.zombieLastSeen)e.zombieLastSeen.remaining=Math.max(0,e.zombieLastSeen.remaining-dt);
  if(seen){
+  if(!e.zombieAggroNotified){e.zombieAggroNotified=true;g.onSound?.('zombieGroan',e);}
   const m=e.zombieLastSeen??={};
   m.id=seen.id;m.x=seen.x;m.y=seen.y;m.observed=true;
   // Give slow walkers enough time to reach a distant last sighting.
@@ -95,7 +96,7 @@ export function tickZombie(g,e,targets,dt,stats={},behaviors={}){
   }
   return;
  }
- if(!p){e.zombieLastSeen=null;e.state='idle';e.moving=false;return;}
+ if(!p){e.zombieLastSeen=null;delete e.zombieAggroNotified;e.state='idle';e.moving=false;return;}
  if((runner||boss)&&e.attack>0){e.moving=false;return;}
  const d=distance(e,p)||1;
  if(!seen&&d<=8){

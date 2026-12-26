@@ -1,3 +1,5 @@
+import {tarantulaScale} from './tarantula-variants.mjs';
+import {shoreGoblinScale} from './shore-goblin-scale.mjs';
 import {beholderPetFlies} from './beholder-pet-flight.mjs';
 import {reedShark} from './reed-shark-data.mjs';
 import {pathPeriod} from './simulation-cadence.mjs';
@@ -10,11 +12,11 @@ import {furnitureHeight} from './house-design.mjs';
 import {nearbyEnemyTrap,triggerEnemyTrap} from './enemy-traps.mjs';
 import {TICK_TOCK_BODY} from './tick-tock-crocodile.mjs';
 export const collisionOffset=(g,e)=>!e.kind||e.villagerId||e.kind==='scooby_doo'||rigSubject(e.kind)?0:e.kind==='slime'||e.kind==='shore_goblin'||e.kind==='anaconda'||e.kind==='dreadmane_lion'||e.kind==='oathless_captain'||e.kind==='grim_reaper'||e.kind==='succubus'||e.kind==='imp'||e.kind==='zombie'||e.kind==='ghost'||WILD_FAUNA_KINDS.includes(e.kind)?0:(g.house||g.generatedEnvironment==='ice')?(!e.kind||rigSubject(e.kind)?0:14):14;
-export const actorRadius=e=>reedShark(e.kind)?.radius??standardRadius(e);
+export const actorRadius=e=>reedShark(e.kind)?.radius??standardRadius(e)*tarantulaScale(e)*shoreGoblinScale(e);
 const standardRadius=e=>e.tickTockCrocodile?TICK_TOCK_BODY:e.villagerId?10:e.kind==='dreadmane_lion'?14:e.kind==='anaconda'?16:e.kind==='dragon'?42:e.kind==='elephant'?38:e.kind==='rhino'?34:['golem','gorilla'].includes(e.kind)?26:e.kind==='zebra'?16:e.kind==='baby_spider'?6:8;
-export const usesDoors=e=>e.heroFollower===true||['shore_goblin','grim_reaper','oathless_captain','hunter','banshee_queen','succubus','imp','zombie','ghost','monkey','skeleton','skeleton_unarmed','skeleton_boss','archer','skeleton_wizard'].includes(e.kind);
+export const usesDoors=e=>e.heroFollower===true||['shore_goblin','bullywug','grim_reaper','oathless_captain','hunter','banshee_queen','succubus','imp','zombie','ghost','monkey','skeleton','skeleton_unarmed','skeleton_boss','archer','skeleton_wizard'].includes(e.kind);
 export const flies=e=>beholderPetFlies(e)||e.flying===true||['pelican','bat','wasp','bee','tsetse','dragon','raven','crow','bird','dragonfly','fairy','grave_moth','butterfly'].includes(e.kind)||e.succubusFlightHeight>0||e.impFlightHeight>0;
-export const swims=e=>e.holidayReindeer||e.heroFollower===true||['snake','anaconda','shore_goblin','oathless_captain','scooby_doo'].includes(e.kind)||e.villagerId==='april';
+export const swims=e=>e.holidayReindeer||e.heroFollower===true||['snake','anaconda','shore_goblin','bullywug','oathless_captain','scooby_doo'].includes(e.kind)||e.villagerId==='april';
 export function clearShot(g,a,b,r=2){const d=Math.hypot(b.x-a.x,b.y-a.y),n=Math.max(1,Math.ceil(d/4));for(let i=1;i<n;i++)if(g.projectileBlocked(a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n,r,false,a))return false;return true;}
 export function advanceShot(g,b,dt,r=2){const dx=b.vx*dt,dy=b.vy*dt,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/4));for(let i=0;i<n;i++){const x=b.x+dx/n,y=b.y+dy/n;if(g.projectileBlocked(x,y,r,true,b)){b.life=0;return false;}b.x=x;b.y=y;}return true;}
 export function segmentOpen(from,to,blocked,spacing=6,endChecked=false){

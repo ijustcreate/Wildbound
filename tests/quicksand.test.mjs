@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Game} from '../src/core.mjs';
-import {tickQuicksand,tickQuicksandLoot,MAX_SAND_DEPTH} from '../src/quicksand.mjs';
+import {tickQuicksand,tickQuicksandLoot,MAX_SAND_DEPTH,quicksandPullRate} from '../src/quicksand.mjs';
 const setup=()=>{const g=new Game();g.phase='play';g.openingBoard=false;g.house=null;g.scenery=[];g.terrain.fill('quicksand');const p=g.addPlayer('keyboard');Object.assign(p,{x:300,y:300});return {g,p};};
 test('Idle player sinks fully, uses pool breath rules, and suffocates in quicksand',()=>{
  const {g,p}=setup();for(let i=0;i<200;i++)g.update(.05,{});assert.equal(p.sink,MAX_SAND_DEPTH);assert.equal(p.quicksandUnder,true);assert.ok(p.breath<20);assert.equal(p.breathVisible,1);assert.equal(p.hp,100);
@@ -33,4 +33,13 @@ test('connected classic sand gently pulls an idle player inward; outward struggl
  for(let i=0;i<40;i++)tickQuicksand(g,p,{},.05);
  assert.ok(p.x>start+6&&p.x<start+22,`${start} -> ${p.x}`);assert.equal(p.moving,undefined);
  const before=p.x;for(let i=0;i<20;i++)g.update(.05,{keyboard:{x:-1}});assert.ok(p.x<before-5,`${before} -> ${p.x}`);
+});
+
+test('quicksand pull escalates toward the center even when struggling',()=>{
+ for(const struggling of [false,true]){
+  const rim=quicksandPullRate(24,1,struggling),mid=quicksandPullRate(24,.5,struggling),center=quicksandPullRate(24,.05,struggling);
+  assert.ok(mid>rim*1.5&&center>mid*1.5);
+  assert.ok(center>rim*3);
+ }
+ assert.ok(quicksandPullRate(24,1,true)<quicksandPullRate(24,1,false));
 });

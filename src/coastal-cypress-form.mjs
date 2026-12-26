@@ -8,3 +8,13 @@ export const cypressFans=[
  {x:-7,y:-80,shape:[[-23,2],[-17,-2],[-19,-4],[-10,-5],[-5,-11],[0,-10],[7,-15],[12,-14],[10,-11],[20,-13],[18,-10],[31,-12],[26,-8],[35,-9],[27,-5],[17,-4],[12,-1],[4,-1],[-3,3],[-11,2],[-17,4]],shoots:[[-17,0,10],[-9,-4,12],[1,-8,11],[10,-8,12],[20,-8,9]]}
 ];
 export const cypressFanScale=[1.16,1.24,1.06,1.1,1.32];
+
+const hash=(x,y)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n);};
+const variations=new WeakMap();
+export function cypressVariation(p){
+ const seed=p.seed??p.treeVariantSeed??((p.artSourceX??p.x)+(p.artSourceY??p.y??p.rootY));
+ const cached=variations.get(p);if(cached?.seed===seed)return cached;
+ const form={seed,flip:hash(seed,17)>.5?-1:1,width:.79+hash(seed,21)*.37,lean:(hash(seed,23)-.5)*.27,height:.82+hash(seed,37)*.36};
+ form.fans=cypressFans.map((_,i)=>{const s=hash(seed,i+80);return {width:.84+s*.32,height:cypressFanScale[i]*(.78+hash(seed,i+9)*.42)};});
+ variations.set(p,form);return form;
+}

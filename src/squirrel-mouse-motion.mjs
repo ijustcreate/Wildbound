@@ -1,5 +1,7 @@
 import {defaultWizardMouseMotion,drawWizardMouse} from './wizard-mouse-motion.mjs';
 import {squirrelClimbAngle} from './squirrel-canopy.mjs';
+import {squirrelForagePose,drawSquirrelForageDetails} from './squirrel-foraging-art.mjs';
+import {poseAt} from './player-motion.mjs';
 
 const tailBones=['tailBase','tailA','tailMid','tailB','tailTip'];
 // The original five donor hinges remain. Their posed displacement is bent
@@ -52,14 +54,40 @@ export function defaultSquirrelMouseMotion(){
  return model;
 }
 
+export const GRAY_SQUIRREL_PALETTE=Object.freeze({outline:'#37343b',shade:'#65636a',body:'#85848a',light:'#b1afb1',belly:'#e8dfce',bellyShade:'#b8ad9d',ear:'#928d91',skin:'#6b6469',skinLight:'#c5b8ad',eye:'#29262c',tailShade:'#5b5b64',tail:'#81838b',tailLight:'#a8acb2',tailHoney:'#bfc2c6',tailUnder:'#f1e4cd',tailUnderShade:'#b8ad9d'});
+export const COASTAL_SQUIRREL_PALETTE=Object.freeze({...GRAY_SQUIRREL_PALETTE,outline:'#3f3b3b',shade:'#706b69',body:'#96938e',light:'#c0bcb1',tailShade:'#686665',tail:'#92928f',tailLight:'#b2b1a9',tailHoney:'#c9c8be'});
+const habitatModels=new WeakMap();
+export function squirrelHabitatModel(model,actor){
+ const coastal=actor?.squirrelVariant==='coastal',gray=actor?.squirrelVariant==='gray';
+ if(!coastal&&!gray)return model;
+ let cached=habitatModels.get(model);
+ if(!cached||cached.source!==model.palette||cached.shape!==model.shape){cached={source:model.palette,shape:model.shape,gray:{...model,palette:{...model.palette,...GRAY_SQUIRREL_PALETTE}},coastal:{...model,palette:{...model.palette,...COASTAL_SQUIRREL_PALETTE},shape:{...model.shape,tailWidth:(model.shape.tailWidth||10.2)*.78}}};habitatModels.set(model,cached);}
+ return coastal?cached.coastal:cached.gray;
+}
+// Keep every donor joint and timing. Only the coastal plume's already
+// posed chain is shortened about its own animated tail base.
+export function fitCoastalSquirrelPose(pose,actor){
+ if(!pose||actor?.squirrelVariant!=='coastal')return pose;
+ const root=pose.tailBase,copy={...pose};
+ for(const k of tailBones.slice(1))if(pose[k])copy[k]=pose[k].map((v,i)=>root[i]+(v-root[i])*.83);
+ return copy;
+}
 export function drawSquirrelMouse(c,actor,time,model,supplied=null){
+ model=squirrelHabitatModel(model,actor);
  // Keep all existing creature-pack actor states and alias names. Do not
  // reclassify the squirrel or let a copied mouse's cosmetic hat follow it.
  const explicit=actor.animationAction||actor.state;
  const action=actor.hp<=0||actor.dead?'death':actor.hit>0||actor.flash>0?'hurt':model.clips[explicit]?explicit:actor.jumpHeight>0?'leap':actor.moving?(actor.walking?'walk':'scamper'):'idle';
  const climb=squirrelClimbAngle(actor),visual={...actor,animationAction:action,wizardMouseHat:false,equipment:undefined};
- if(!climb||supplied||!c.rotate)return drawWizardMouse(c,visual,time,model,supplied);
+ // The cosmetic acorn is drawn in the native projected bone space, not
+ // spawned as inventory loot. A rear view occludes it behind the paws/head.
+ const forage=!supplied&&!climb&&actor.hp>0&&!actor.hit&&!actor.flash?fitCoastalSquirrelPose(squirrelForagePose(actor,time,model),actor):null;
+ if(forage){c.save();try{drawSquirrelForageDetails(c,actor,forage,'behind');const points=drawWizardMouse(c,visual,time,model,forage);drawSquirrelForageDetails(c,actor,forage,'front');return points;}finally{c.restore();}}
+
+ let effective=supplied;
+ if(actor.squirrelVariant==='coastal'){const clip=model.clips[action]||model.clips.idle,frame=actor.playerFrame??(Number.isFinite(actor.poseTime)?actor.poseTime*(clip.length-1):time*clip.fps+(actor.phase||0));effective=fitCoastalSquirrelPose(supplied||poseAt(model,action,frame),actor);}
+ if(!climb||supplied||!c.rotate)return drawWizardMouse(c,visual,time,model,effective);
  c.save();c.rotate(climb);
- try{return drawWizardMouse(c,{...visual,faceY:0},time,model,supplied);}
+ try{return drawWizardMouse(c,{...visual,faceY:0},time,model,effective);}
  finally{c.restore();}
 }

@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Arcade party QA</title><link rel="stylesheet" href="../src/felix-arcade-cabinet.css"><link rel="stylesheet" href="../src/felix-arcade-air-hockey.css"><style>body{margin:0;background:#243335;color:#ffedc7;font:14px system-ui}#result{white-space:pre-wrap;max-height:30vh;overflow:auto}</style></head><body><pre id="result"></pre><script type="module">
 import {openFelixArcadeCabinet,closeFelixArcadeCabinet,isFelixArcadeOpen,handleFelixArcadePadDisconnect,felixArcadeOwnsPad,felixArcadePartnerCanMove,tickFelixArcadeCabinet} from '../src/felix-arcade-cabinet.mjs';
 const results=[];const check=(name,ok,detail)=>{results.push({name,ok:!!ok,detail});if(!ok)throw Error(name);};
-const hero=(id,device)=>({id,device,name:'Player '+id,hp:100,wildLandsRoom:'felix-arcade'});
+const hero=(id,device)=>({id,device,name:'Player '+id,hp:100,coins:1000,wildLandsRoom:'felix-arcade'});
 const p=[hero(1,'keyboard'),hero(2,'pad:0'),hero(3,'pad:1'),hero(4,'pad:2'),hero(5,'pad:3')];
 const game={phase:'play',players:p,trainTest:{design:{activeRoom:'felix-arcade',wildLands:true},expeditionRoomActors:{}}};
 const pad=(index,held=[],axes=[0,0])=>({index,axes,buttons:Array.from({length:16},(_,i)=>({pressed:held.includes(i)}))});

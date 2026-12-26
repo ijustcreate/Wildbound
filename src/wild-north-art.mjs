@@ -1,6 +1,7 @@
 import {CAMPUS_SIDE_DOORS,HOGWARTS_APPROACH,HOGWARTS_CAMPUS_WALKS,HOGWARTS_COURTYARDS,HOGWARTS_ESTATE,HOGWARTS_TOWERS,HOGWARTS_WINGS,hogwartsCampusFixtures} from './wild-north-geography.mjs';
 import {drawCastleArch,drawCastleLantern,drawCastleStoneCourses,drawCastleTowerShaft,drawCastleTurretCover} from './wild-castle-exterior-stacks.mjs';
 import {paintWoodlandShrub} from './forest-shrub-art.mjs';
+import {drawCampusBrickCourses,drawCampusIvy,campusWingIvy} from './hogwarts-campus-masonry.mjs';
 
 const {x:castleX,y:castleY}=HOGWARTS_APPROACH;
 const slate={
@@ -217,11 +218,11 @@ function wingWindows({kind,x,y,w,d,h}){
 }
 
 function buttress(c,x,top,base){
- polygon(c,[[x-7,top],[x+5,top],[x+7,base-15],[x+11,base+4],[x-9,base+4],[x-7,base-14]],'#566158');
- polygon(c,[[x-7,top+1],[x-1,top+1],[x,base-13],[x+3,base+3],[x-9,base+3],[x-7,base-14]],'#a3a28d');
- rect(c,x-8,base-14,15,3,'#c0b99c');
- rect(c,x-9,base+1,19,3,'#6f796b');
- for(let y=top+11;y<base-14;y+=12)rect(c,x-7,y,12,1,'#778074');
+ polygon(c,[[x-7,top],[x+5,top],[x+7,base-15],[x+11,base+4],[x-9,base+4],[x-7,base-14]],'#80735f');
+ polygon(c,[[x-7,top+1],[x-1,top+1],[x,base-13],[x+3,base+3],[x-9,base+3],[x-7,base-14]],'#b5aa96');
+ rect(c,x-8,base-14,15,3,'#d1c3a5');
+ rect(c,x-9,base+1,19,3,'#837660');
+ for(let y=top+11;y<base-14;y+=12)rect(c,x-7,y,12,1,'#93856d');
 }
 
 function paintEntrance(c,base,front){
@@ -248,18 +249,23 @@ function paintEntrance(c,base,front){
 function paintWing(c,wing){
  const {kind,x,y,w,d,h}=wing,base=y+d,front=base-h;
  if(kind==='glasshouse'){paintGlasshouse(c,wing);return;}
- drawCastleStoneCourses(c,x,front,x+w,base,kind==='library'?23:20,10);
- rect(c,x+2,front+4,w-4,7,'#33454160');
- rect(c,x,base-12,w,4,'#777e6c');
- rect(c,x,base-13,w,2,'#a1a48a');
- rect(c,x,base,w,3,'#535f54');
+ drawCampusBrickCourses(c,x,front,x+w,base,Math.round(x+y));
+ rect(c,x+2,front+4,w-4,7,'#54373155');
+ rect(c,x,base-12,w,4,'#928775');
+ rect(c,x,base-13,w,2,'#c5b69a');
+ rect(c,x,base,w,3,'#776b5b');
  for(const [px,py,height] of wingWindows(wing))lancet(c,px,py,12,height);
  if(kind==='library'){
-  rect(c,x+3,front+45,w-6,3,'#5b6a63');
-  rect(c,x+3,front+44,w-6,1,'#a6aa90');
+  rect(c,x+3,front+45,w-6,3,'#8c7d68');
+  rect(c,x+3,front+44,w-6,1,'#c5b69b');
   for(const f of [.04,.35,.65,.96])buttress(c,x+w*f,front+6,base-1);
  }else{
   for(const px of [x+6,x+w-6])buttress(c,px,front+7,base-1);
+ }
+ const roots=campusWingIvy(wing);if(roots.length){
+  const clear=wingWindows(wing).map(([px,py,hh])=>({left:px-10,right:px+10,top:py-4,bottom:py+hh+5}));
+  if(kind==='entrance')clear.push({left:-28,right:28,top:base-55,bottom:base+2},{left:-65,right:-40,top:front+10,bottom:front+55},{left:40,right:65,top:front+10,bottom:front+55});
+  drawCampusIvy(c,{left:x,right:x+w,top:front+6,bottom:base-3},roots,clear);
  }
  if(kind==='entrance')paintEntrance(c,base,front);
  if(kind==='stores'){
@@ -274,7 +280,8 @@ function paintWing(c,wing){
    rect(c,x,y,w,4,'#97927f');
    rect(c,x,y,w,1,'#c9bea2');
    rect(c,x+14+i*6,y,1,4,'#726e62');
-  }
+  }
+
  }
  paintRoof(c,wing);
 }
@@ -293,13 +300,14 @@ function towerWindows(tower){
 function paintTower(c,tower){
  const {x,y,r,h}=tower,base=y+r,crown=base-h,spire=capHeight(r);
  ellipse(c,x,base-9,r+3,11,'#525f51');
- drawCastleTowerShaft(c,x,base-10,r,h-7);
+ drawCastleTowerShaft(c,x,base-10,r,h-7,'campus-brick');
  for(const band of [12,Math.floor(h*.47)]){
   c.save();c.beginPath();c.rect(x-r-2,base-band-2,r*2+4,12);c.clip();
   ellipse(c,x,base-band,r+1,8,'#66746b');
   ellipse(c,x,base-band-2,r+1,7,'#a7ab92');
   rect(c,x-r+7,base-band+1,r*1.4,1,'#c4bda4');c.restore();
  }
+ if(HOGWARTS_TOWERS.indexOf(tower)%2===0){const clear=towerWindows(tower).map(([px,py,hh])=>({left:px-10,right:px+10,top:py-4,bottom:py+hh+4}));if(clockTower(tower))clear.push({left:x-18,right:x+14,top:crown+13,bottom:crown+53});drawCampusIvy(c,{left:x-r+3,right:x+r-3,top:crown+14,bottom:base-5},[[x-r*.60,h*.54,r*.13,141+Math.round(x)]],clear);}
  for(const [px,py,height] of towerWindows(tower))lancet(c,px,py,13,height);
  if(clockTower(tower)){
   ellipse(c,x-2,crown+33,13,16,'#555c50');

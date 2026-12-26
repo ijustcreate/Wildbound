@@ -14,6 +14,7 @@ function fieldEdge(field,x,y,padX=0,padY=padX){
 }
 
 const fields=[...WILD_WHEAT_FIELDS,...REED_SHARK_HABITATS];
+export const FIELD_SHARK_WHEAT_HABITATS=Object.freeze(fields.filter(f=>!f.room&&(f.crop??'wheat')==='wheat'));
 // Wild lavender grows among ordinary meadow blades, including in the gaps.
 const bareBeds=fields.filter(field=>!field.room&&field.crop!=='lavender');
 export function bareCropBedAt(x,y){

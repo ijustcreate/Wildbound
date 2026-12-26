@@ -3,6 +3,7 @@
  * Cover art is original, palette-reduced to native cabinet resolution.
  * All stage geometry is authored here, with integer pixel silhouettes.
  */
+import {drawIronwoodLamp,drawIronwoodWallHalo} from './felix-arcade-ironwood-environment.mjs';
 export const IRONWOOD_TITLE_URL=new URL('../assets/felix-arcade/ironwood-siege-cover.png',import.meta.url);
 export const IRONWOOD_TITLE_SIZE=Object.freeze([384,216]);
 export const IRONWOOD_SCENERY=Object.freeze(['Bramble Road','Ruined Crossing','Roots of Night','Ironwood Keep']);
@@ -45,24 +46,40 @@ function drawFar(c,st){
  ridge(c,111,p.far,st+40,42,48);ridge(c,116,p.mid,st+84,26,64);
 }
 function pine(c,x,y,h,base,face,lite){
- const s=h/72;rect(c,x-3*s,y-25*s,6*s,24*s,base);rect(c,x-1*s,y-22*s,2*s,22*s,'#6d6751');
- for(let t=0;t<4;t++){
-  const cy=y-h+t*h*.21,rx=(9+t*5)*s,ry=(22+t*2)*s;
-  poly(c,[[x,cy],[x-rx,cy+ry],[x-rx*.52,cy+ry-1],[x-rx*.29,cy+ry+3*s],[x+rx*.33,cy+ry+2*s],[x+rx,cy+ry],[x+rx*.32,cy+ry*.29]],base);
-  poly(c,[[x,cy+1*s],[x-rx*.72,cy+ry*.79],[x-rx*.15,cy+ry*.71],[x+rx*.72,cy+ry*.82],[x+rx*.25,cy+ry*.34]],face);
-  rect(c,x-rx*.53,cy+ry*.71,rx*.50,2*s,lite);
-  rect(c,x-rx*.14,cy+ry*.46,rx*.24,2*s,lite);
+ const s=h/80,bend=(hash(x,y,7)-.5)*7*s;
+ const P=(xx,yy)=>[x+xx*s+bend*(1-yy/80),y-h+yy*s];
+ // One continuous silhouette, irregular branch tips, a visible trunk.
+ // No separately overlaid complete triangles.
+ rect(c,x-3*s,y-22*s,6*s,23*s,base);rect(c,x-1*s,y-20*s,2*s,20*s,'#75664a');
+ const crown=[[0,0],[-3,9],[-2,13],[-8,22],[-6,23],[-12,32],[-9,31],[-16,41],[-13,40],[-22,51],[-17,50],[-24,60],[-18,58],[-26,70],[-14,66],[-11,71],[-4,67],[2,70],[8,66],[13,70],[25,66],[21,59],[24,59],[17,49],[21,50],[14,39],[17,40],[11,31],[13,30],[7,21],[8,21],[3,10]];
+ poly(c,crown.map(([a,b])=>P(a,b)),base);
+ // Lit side follows contour; its breaks are boughs rather than identical
+ // triangles, with one coherent shadow plane on the opposite side.
+ const shade=[[0,5],[-3,16],[-7,24],[-5,25],[-11,34],[-9,35],[-16,43],[-13,45],[-21,53],[-16,54],[-23,64],[-14,61],[-9,64],[-3,58],[-1,45],[1,33],[1,21]];
+ poly(c,shade.map(([a,b])=>P(a,b)),face);
+ for(const [cy,rx] of [[20,6],[30,10],[41,14],[52,19],[63,22]]){
+  const off=(hash(x,cy,5)-.5)*3;
+  const cluster=[[-rx+2,cy+2],[-rx*.5,cy-3],[-rx*.30,cy-1],[-rx*.11,cy-4],[1,cy],[-rx*.08,cy+2],[-rx*.48,cy+2]];
+  poly(c,cluster.map(([a,b])=>P(a,b+off)),face);
+  const a=P(-rx*.65,cy-1+off);rect(c,a[0],a[1],Math.max(2,3*s),Math.max(1,s),lite);
+  const q=P(rx*.36,cy+2);rect(c,q[0],q[1],Math.max(2,rx*.27*s),Math.max(1,s),face);
  }
 }
 function broadleaf(c,x,y,h,base,face,lite){
- const s=h/80;
- poly(c,[[x-10*s,y],[x-6*s,y-15*s],[x-7*s,y-49*s],[x-19*s,y-59*s],[x-13*s,y-65*s],[x-1*s,y-53*s],[x+4*s,y-69*s],[x+12*s,y-67*s],[x+6*s,y-44*s],[x+8*s,y-13*s],[x+15*s,y]],base);
- poly(c,[[x-4*s,y-5*s],[x-4*s,y-46*s],[x+2*s,y-53*s],[x+6*s,y-18*s],[x+8*s,y-4*s]],'#625d42');
- rect(c,x-2*s,y-43*s,2*s,28*s,'#887850');
- for(let i=0;i<7;i++){const xx=x+(-27+i*9)*s,yy=y-(62+((i*7)%16))*s;
-  poly(c,[[xx-11*s,yy+7*s],[xx-10*s,yy],[xx-4*s,yy-6*s],[xx+7*s,yy-6*s],[xx+12*s,yy+3*s],[xx+10*s,yy+11*s],[xx,yy+15*s],[xx-9*s,yy+12*s]],base);
-  poly(c,[[xx-8*s,yy+5*s],[xx-5*s,yy-3*s],[xx+6*s,yy-4*s],[xx+9*s,yy+4*s],[xx+2*s,yy+9*s],[xx-5*s,yy+10*s]],face);
-  rect(c,xx-5*s,yy,7*s,2*s,lite);
+ const s=h/80,P=(xx,yy)=>[x+xx*s,y+yy*s],j=(hash(x,y,17)-.5)*5;
+ // Root flare and a forked trunk. The canopy is one irregular crown instead
+ // of seven repeated circular silhouettes stretching across a straight bar.
+ poly(c,[[-13,0],[-8,-10],[-8,-42],[-18,-58],[-15,-65],[-4,-52],[5,-66],[12,-63],[7,-42],[9,-13],[15,0]].map(([a,b])=>P(a,b)),base);
+ poly(c,[[-8,-2],[-4,-16],[-4,-43],[-13,-59],[-9,-57],[1,-45],[5,-15],[9,-3]].map(([a,b])=>P(a,b)),'#73664b');
+ poly(c,[[0,-6],[0,-39],[6,-56],[8,-54],[3,-37],[4,-10]].map(([a,b])=>P(a,b)),'#a08355');
+ const crown=[[-34,-58],[-31,-66],[-28,-69],[-25,-78],[-17,-82],[-10,-80],[-4,-87],[6,-88],[14,-83],[23,-82],[29,-76],[35,-75],[41,-67],[40,-60],[34,-54],[30,-47],[21,-46],[15,-49],[8,-44],[1,-47],[-6,-44],[-13,-49],[-22,-48],[-24,-54],[-30,-53]];
+ poly(c,crown.map(([a,b])=>P(a,b+j)),base);
+ const plane=[[-30,-62],[-26,-70],[-19,-76],[-13,-74],[-6,-82],[4,-84],[12,-80],[18,-81],[28,-73],[33,-72],[37,-66],[33,-61],[24,-58],[19,-61],[10,-56],[4,-60],[-4,-56],[-11,-61],[-17,-57],[-25,-58]];
+ poly(c,plane.map(([a,b])=>P(a,b+j)),face);
+ for(const [dx,dy,rx] of [[-21,-72,8],[-7,-79,8],[8,-78,9],[22,-70,9],[-18,-61,7],[2,-67,9],[19,-57,6]]){
+  const q=hash(x+dx,dy,15)>.5?1:-1;
+  poly(c,[[dx-rx,dy+3],[dx-rx+2,dy-2],[dx-2,dy-5],[dx+rx*.45,dy-4],[dx+rx,dy],[dx+rx*.5,dy+4],[dx-2,dy+5]].map(([a,b])=>P(a,b+j)),face);
+  const a=P(dx-rx*.6,dy-2+j);rect(c,a[0],a[1],Math.max(2,rx*.7*s),Math.max(1,2*s),lite);const b=P(dx+q*2,dy+1+j);rect(c,b[0],b[1],Math.max(1,3*s),Math.max(1,s),lite);
  }
 }
 function moss(c,x,y,p,s=1){poly(c,[[x-10*s,y],[x-7*s,y-5*s],[x-2*s,y-7*s],[x+6*s,y-6*s],[x+11*s,y]],p.dark);rect(c,x-7*s,y-4*s,8*s,2*s,p.leaf);rect(c,x-3*s,y-6*s,4*s,2*s,p.lite);}
@@ -96,7 +113,7 @@ function battlement(c,x,y,w,h,p,tower=false){
 }
 function drawMid(c,st){
  const p=pal[st];
- if(st===0){for(let x=-20;x<S+40;x+=32){let h=55+hash(x,2,st)*39;pine(c,x,116,h,p.dark,p.mid,p.far);}for(let x=36;x<S;x+=130)broadleaf(c,x,116,76,p.dark,p.leaf,p.lite);}
+ if(st===0){for(let x=-18,i=0;x<S+45;i++){let h=52+hash(i,2,st)*36;pine(c,x,116,h,p.dark,p.mid,p.far);x+=38+Math.floor(hash(i,9,st)*13);}for(let x=36;x<S;x+=130)broadleaf(c,x,116,76,p.dark,p.leaf,p.lite);}
  if(st===1){rect(c,0,104,S,13,'#496e70');for(let i=0;i<38;i++){const x=i*21,y=105+(i%3)*4;rect(c,x,y,12,1,'#8aa0a0');}for(let i=0;i<7;i++)oldArch(c,i*112-34,110,88,64+hash(i,8,1)*13,p,{cracked:i%3===1});}
  if(st===2){for(let i=0;i<10;i++){const x=i*83-22;rootTree(c,x,116,78+hash(i,8,2)*22,p);}}
  if(st===3){for(let i=0;i<4;i++){const x=i*192-14;battlement(c,x,116,192,53,p);battlement(c,x+12,116,51,91,p,true);battlement(c,x+136,116,46,77,p,true);}}
@@ -125,7 +142,7 @@ function drawNear(c,st){
    rect(c,x+2,y-50,47,4,'#a38b79');rect(c,x+3,y-51,43,1,'#cfaa90');
   }
   for(const x of [106,234,402,640]){rect(c,x-2,51,23,3,'#a88c73');poly(c,[[x,54],[x+18,54],[x+18,90],[x+9,99],[x,90]],'#9c5754');poly(c,[[x+4,57],[x+14,57],[x+14,86],[x+9,92],[x+4,86]],'#bd725a');rect(c,x+8,63,2,17,'#f1c078');rect(c,x+5,70,8,2,'#f1c078');}
-  for(const x of [80,270,374,460,626]){rect(c,x,98,3,17,p.dark);rect(c,x-3,96,9,4,'#8b6848');rect(c,x-1,93,5,5,'#dd925d');rect(c,x+1,91,2,5,'#ffe4a7');}
+  for(const x of [80,270,374,460,626]){drawIronwoodWallHalo(c,x+1,96);rect(c,x,98,3,17,p.dark);rect(c,x-3,96,9,4,'#8b6848');rect(c,x-1,93,5,5,'#dd925d');rect(c,x+1,91,2,5,'#ffe4a7');}
  }
 }
 function drawGround(c,st){
@@ -166,10 +183,28 @@ function layers(ctx,st){
 function tileStrip(ctx,cv,shift){
  const x=-r(mod(shift,S));ctx.drawImage(cv,x,0);if(x+S<W)ctx.drawImage(cv,x+S,0);
 }
-export function drawIronwoodStageBackdrop(ctx,cam,stage,{arena=A,stageCount=4,gateOpen=false,tiles=null,drawTile=null,text=null}={}){
- const n=mod(Number.isFinite(stage)?Math.floor(stage):0,4),camera=Number(cam)||0,p=pal[n],local=camera-stage*arena;ctx.save();ctx.imageSmoothingEnabled=false;
+/** No simulation changes: cue the real checkpoint when approached. */
+export function ironwoodGateCue({stage=0,arena=448,stageCount=4,gateOpen=false,playerX=0,enemies=[]}={}){
+ if(gateOpen)return {kind:'ready',direction:1,count:0};
+ if(stage>=stageCount-1||playerX<(stage+1)*arena-17-32)return null;
+ const live=enemies.filter(e=>e.hp>0);
+ if(!live.length)return null;
+ const behind=live.filter(e=>e.x<=playerX+1).length;
+ return {kind:'blocked',direction:behind>0?-1:1,count:live.length};
+}
+function pneVariant(ctx,x,p,v){pine(ctx,x-24,116,80+v*4,p.dark,p.leaf,p.lite);pine(ctx,x+20,116,98,p.dark,p.mid,p.lite);}
+export function drawIronwoodStageBackdrop(ctx,cam,stage,{arena=A,stageCount=4,biome=stage,variant=0,gateOpen=false,tiles=null,drawTile=null,text=null}={}){
+ const n=mod(Number.isFinite(biome)?Math.floor(biome):0,4),camera=Number(cam)||0,p=pal[n],local=camera-stage*arena;ctx.save();ctx.imageSmoothingEnabled=false;
  const cv=layers(ctx,n);
- if(cv){tileStrip(ctx,cv[0],local*.12);tileStrip(ctx,cv[1],local*.32);tileStrip(ctx,cv[2],local*.62);tileStrip(ctx,cv[3],camera);}
+ if(cv){tileStrip(ctx,cv[0],local*.12+variant*81);tileStrip(ctx,cv[1],local*.32+variant*109);tileStrip(ctx,cv[2],local*.62+variant*159);tileStrip(ctx,cv[3],camera+variant*67);}
+ // Each path retains its biome but features a different near-world landmark
+ // and light shift, outside the combat belt.
+ if(variant){const anchor=stage*arena+265-camera;if(anchor>-90&&anchor<W+90){
+   if(n===0){if(variant%2)pneVariant(ctx,anchor,p,variant);else broadleaf(ctx,anchor,116,104,p.dark,p.leaf,p.lite);}
+   else if(n===1)oldArch(ctx,anchor-50,114,100,74+variant%3*7,p,{cracked:true});
+   else if(n===2)rootTree(ctx,anchor,116,107+variant%2*8,p);
+   else battlement(ctx,anchor-25,116,50,78+variant%3*8,p,true);
+  }ctx.globalAlpha=.12;rect(ctx,0,0,W,118,variant%2?'#dbb574':'#435573');ctx.globalAlpha=1;}
  else { // Headless/testing contexts can draw a bounded, non-cached native scene.
   drawFar(ctx,n);drawMid(ctx,n);drawNear(ctx,n);drawGround(ctx,n);
  }
@@ -178,9 +213,18 @@ export function drawIronwoodStageBackdrop(ctx,cam,stage,{arena=A,stageCount=4,ga
  if(stage<stageCount-1&&gateX>-25&&gateX<W+30){
   rect(ctx,gateX-5,104,10,92,p.dark);rect(ctx,gateX-3,104,4,92,p.lite);rect(ctx,gateX-8,104,16,5,'#dec393');
   if(!gateOpen){for(let k=0;k<5;k++)rect(ctx,gateX-11+k*5,118,3,74,'#524e48');rect(ctx,gateX-12,137,24,5,'#986a55');}
-  else {rect(ctx,gateX-9,111,17,5,'#6ebd99');text?.(ctx,'GO >',gateX-8,89,'#d0f4ae',1,'center');}
+  else {
+   // A real timber wayfinding sign at the collision opening, visible before
+   // the player crosses the threshold. No change to world or gate position.
+   rect(ctx,gateX-9,111,17,5,'#6ebd99');
+   const sx=gateX-81,sy=94;rect(ctx,sx+10,sy+18,5,23,'#493c36');rect(ctx,sx+11,sy+18,2,22,'#b08a5d');
+   rect(ctx,sx,sy,77,21,'#2d3030');rect(ctx,sx+1,sy+1,75,19,'#9a754b');rect(ctx,sx+3,sy+3,71,15,'#4a3c36');
+   rect(ctx,sx+3,sy+3,71,1,'#d8b983');rect(ctx,sx+5,sy+5,1,1,'#cfb47e');rect(ctx,sx+70,sy+15,1,1,'#cfb47e');
+   text?.(ctx,'NEXT LEVEL',sx+37,sy+6,'#f7e1a6',1,'center');
+   rect(ctx,gateX-12,sy+21,11,3,'#d2e6b0');rect(ctx,gateX-4,sy+19,3,7,'#d2e6b0');rect(ctx,gateX-1,sy+21,2,3,'#d2e6b0');
+  }
  }
- const lamp=stage*arena+64-camera;if(tiles&&lamp>=-30&&lamp<W+20)drawTile?.(ctx,tiles,{id:'lantern',x:lamp,y:98,scale:1.5});
+ for(const offset of [76,330]){const lamp=stage*arena+offset-camera;if(lamp>=-45&&lamp<W+45)drawIronwoodLamp(ctx,lamp,127);}
  ctx.restore();return true;
 }
 const GL={

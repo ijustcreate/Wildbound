@@ -33,13 +33,14 @@ function ink(x,y,d,depth,north){
 function makeCanvas(){if(typeof OffscreenCanvas!=='undefined')return new OffscreenCanvas(SIZE,SIZE);if(typeof document==='undefined')return null;const c=document.createElement('canvas');c.width=c.height=SIZE;return c;}
 function paint(c,tx,ty,grid,kind){
  const wx=tx*32,wy=ty*32,open=(x,y)=>!!grid[(y-ty+2)*5+(x-tx+2)],zone=hollowdeepChamberAt(wx+16,wy+16),wet=kind==='water'||kind==='shallow';
+ const fullyOpen=grid.every(Boolean);
  const visible=[];for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)if(open(tx+dx,ty+dy))visible.push([wx+dx*32+16,wy+dy*32+16]);
  if(!visible.length){c.fillStyle=voidInk;c.fillRect(0,0,SIZE,SIZE);return;}
  for(let y=0;y<SIZE;y+=STEP){let start=0,last=null;for(let x=0;x<=SIZE;x+=STEP){let color=null;
-  if(x<SIZE){const sx=wx+x+1,sy=wy+y+1,d=hollowdeepContourDistance(sx,sy,open);
+  if(x<SIZE){const sx=wx+x+1,sy=wy+y+1,d=fullyOpen?-16:hollowdeepContourDistance(sx,sy,open);
    let depth=d;
    if(d>=14){let closest=Infinity;for(const [ox,oy] of visible)closest=Math.min(closest,Math.hypot(sx-ox,sy-oy));depth=Math.max(depth,closest-15);}
-   const north=hollowdeepContourDistance(sx,sy+24,open)<0||visible.some(([ox,oy])=>oy>sy&&Math.abs(ox-sx)<27&&oy-sy<77);
+   const north=fullyOpen||hollowdeepContourDistance(sx,sy+24,open)<0||visible.some(([ox,oy])=>oy>sy&&Math.abs(ox-sx)<27&&oy-sy<77);
    color=ink(sx,sy,d,depth,north);
    if(!color&&zone&&!wet){const v=Math.sin(sx*.032+sy*.019)+Math.cos(sy*.038-sx*.022);if(v>1.15&&Math.sin(sx*.092-sy*.071)>.05)color=ramps[zone.tone]?.[Number(v>1.65)]||null;}
   }
@@ -50,6 +51,7 @@ function paint(c,tx,ty,grid,kind){
 // exact surrounding native floor cells instead of a per-frame world scan.
 export function drawHollowdeepContour(c,x,y,tx,ty,kind,openAt){
  const grid=[];for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)grid.push(Number(openAt(tx+dx,ty+dy)));
+ if(grid.every(v=>!v)){c.fillStyle=voidInk;c.fillRect(x,y,SIZE,SIZE);return;}
  if(grid.every(Boolean)&&!hollowdeepChamberAt(tx*32+16,ty*32+16))return;
  const id=`${tx}:${ty}:${kind}:${grid.join('')}`;let image=cache.get(id);
  if(!image){image=makeCanvas();if(!image){c.save();c.translate(x,y);paint(c,tx,ty,grid,kind);c.restore();return;}paint(image.getContext('2d'),tx,ty,grid,kind);if(cache.size>=LIMIT)cache.delete(cache.keys().next().value);cache.set(id,image);}

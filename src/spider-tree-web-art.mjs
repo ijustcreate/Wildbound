@@ -1,7 +1,8 @@
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
+import {leafClusterMotion,vegetationWindStrength} from './vegetation-motion.mjs';
 
-export function drawTreeWeb(c,p){
- if(!p.webbed)return;
+export function drawTreeWeb(c,p,time=0,g={}){
+ if(!p.webbed||p.falling||p.fallen||p.depleted)return;
  const size=Math.max(18,p.size||40),cx=p.x,top=p.y-size*.56;
  c.save();c.globalAlpha*=.72;
  if(!['tree','palm','snow_tree','mangrove','old_cypress','grave_forest_tree','leafless_tree'].includes(p.kind)){
@@ -19,6 +20,8 @@ export function drawTreeWeb(c,p){
   }
   c.restore();return;
  }
+ const flow=leafClusterMotion(p.x,p.rootY??p.y,time,1,vegetationWindStrength(g));
+ c.translate(flow.x,flow.y);
  const fans=[
   {x:cx-size*.13,y:top+size*.24,rx:size*.2,ry:size*.22,start:-.95,end:.92},
   {x:cx+size*.13,y:top+size*.23,rx:size*.2,ry:size*.21,start:2.19,end:4.08},

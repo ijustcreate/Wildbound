@@ -3,7 +3,7 @@ import {FELIX_ARCADE_HEARTH,FELIX_ARCADE_ROOM} from './felix-arcade-layout.mjs';
 import {drawFlooFlame} from './floo-art.mjs';
 import {WHALE_HEARTH,inWhale,enterWhale} from './whale.mjs';
 import {discoverFloo,knowsFloo,drawFlooRune} from './floo-knowledge.mjs';
-import {brinebellHearth} from './brinebell-layout.mjs';
+import {brinebellHearth,brinebellBuildings} from './brinebell-layout.mjs';
 import {take} from './items.mjs';
 import {wildHomesteadHearth} from './wild-homestead-layout.mjs';
 import {HOGSMEADE_BUILDINGS,HOGSMEADE_PROPS} from './hogsmeade-layout.mjs';
@@ -220,6 +220,7 @@ export function flooFireGreen(g,id){
 export function drawKnownHearthRunes(c,g,shop,ownerIds){
  const viewers=g.players?.filter(p=>!ownerIds?.length||ownerIds.includes(p.id))||[];
  for(const h of network(g,shop))if(h.room===(g.trainTest.design.activeRoom||null)){
+  if(h.id==='brinebell-sedge-salve'){const home=brinebellBuildings(g.trainTest.design).find(b=>b.key==='herbs');if(!home||!viewers.some(p=>!p.room&&home.floors.some(f=>p.x>f.x&&p.x<f.x+f.w&&p.y>f.y&&p.y<f.y+f.h)))continue;}
   drawFlooRune(c,h.x+17,h.y-38,viewers.some(p=>knowsFloo(p,h.id)));
   const poke=g.trainTest.hearthPoke;if(poke?.id===h.id&&poke.until>g.trainTest.time){c.save();c.translate(h.x,h.y);c.scale(1,1+(poke.until-g.trainTest.time)*.35);drawFlooFlame(c,g.trainTest.time);c.restore();}
  }

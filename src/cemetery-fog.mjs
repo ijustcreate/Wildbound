@@ -62,7 +62,8 @@ export function cemeteryFogLights(g,camera,frame){
   return offsets.map((dx,i)=>({x:p.x+dx,y:(p.rootY??p.y)+(p.kind==='grave_candles'&&i?-2:0),height:p.kind==='cemetery_gate'?74:p.kind==='mausoleum'?20:15,
    radius:p.kind==='mausoleum'?100:78,intensity:.65,color:'#ffc47c',owner:'cemetery-flame:'+p.id+':'+i}));
  });
- const sources=[...(frame?.sources||[]).filter(s=>!s.room),...candles];
+ const existing=(frame?.sources||[]).filter(s=>!s.room),seen=new Set(existing.map(s=>s.owner));
+ const sources=[...existing,...candles.filter(s=>!seen.has(s.owner))];
  return sources.filter(s=>Number.isFinite(s.x)&&Number.isFinite(s.y)&&s.radius>0).map(s=>({...s,
   score:Math.max(0,1-Math.hypot(s.x-camera.x,s.y-camera.y)/(s.radius+600))*(s.inventoryLight?3:s.intensity??1)
  })).filter(s=>s.score>0).sort((a,b)=>b.score-a.score).slice(0,4);
